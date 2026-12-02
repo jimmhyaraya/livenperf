@@ -2,7 +2,8 @@
 /* LIVEnPERF boot splash (fork of SLOOP, based on Felucca).
  * Step 0 of the fork: the only change from SLOOP is this boot screen. The wordmark is drawn
  * as text (no bitmap), "LIVE" in white, "n" in grey, "PERF" in the four track colours, scaled
- * up 3/2 in place; under it "HELLO WORLD", the version and the lineage. */
+ * up 3/2 in place; under it "MADE FOR LIVE ARTISTS", the version,
+ * the lineage and the author. */
 #ifndef UI_SMALL                 /* compiled for size: not the audio path (gfx.c UI_SMALL); the host tests: nothing */
 #define UI_SMALL
 #endif
@@ -43,19 +44,20 @@ UI_SMALL static void lnp_logo_draw(uint32_t y)
     cv_blit(0, y);
 }
 
-/* the boot screen: the wordmark, HELLO WORLD, the version, where it comes from */
+/* the boot screen: the wordmark, the tagline, the version, where it comes from, the author */
 UI_SMALL static void sloop_splash(void)
 {
+    static const char *const T[5] = {"MADE FOR", "LIVE ARTISTS", "v" LNP_VERSION, "based on sloop / felucca",
+                                     "by jimmhy araya"};
+    static const uint8_t Y[5] = {0, 30, 66, 84, 102};
+    const uint16_t C[5] = {C_WHITE, C_WHITE, RGB(196, 196, 204), RGB(96, 96, 104), RGB(196, 196, 204)};
+    uint32_t i;
     lcd_fill(0, 0, 240, 240, C_BLACK);
-    lnp_logo_draw(56);
-    const char *v = FELUCCA_VERSION;
-    if (v[0] == 'S' && v[1] == 'L' && v[5] == ' ')
-        v += 6;                                         /* "SLOOP 2.8.5" -> "2.8.5" */
-    cv_begin(240, 66, C_BLACK);
-    cv_text(120 - text_w(&FONT_L, "HELLO WORLD") / 2, 0, &FONT_L, "HELLO WORLD", C_WHITE);
-    cv_text(120 - text_w(&FONT_S, "v" LNP_VERSION) / 2, 30, &FONT_S, "v" LNP_VERSION, RGB(196, 196, 204));
-    cv_text(120 - text_w(&FONT_S, "based on sloop / felucca") / 2, 48, &FONT_S,
-            "based on sloop / felucca", RGB(96, 96, 104));
-    cv_blit(0, 126);
-    (void)v;
+    lnp_logo_draw(36);
+    cv_begin(240, 120, C_BLACK);
+    for (i = 0; i < 5u; i++) {
+        const felucca_font_t *f = i < 2u ? &FONT_L : &FONT_S;
+        cv_text(120 - text_w(f, T[i]) / 2, Y[i], f, T[i], C[i]);
+    }
+    cv_blit(0, 96);
 }
