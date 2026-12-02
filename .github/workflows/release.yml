@@ -1,8 +1,11 @@
 name: release
 on:
   push:
-    tags: ['v*']                 # a tag v0.1 builds the release 0.1 and publishes it
-    branches: ['livenperf']      # a push to the branch only builds and tests (no release)
+    tags: ['v*']                 # a tag v0.1 builds the release 0.1, runs every test and publishes it
+    branches: ['livenperf']      # a push to the branch only builds (quick check, no tests, no release)
+concurrency:                     # a newer push to the branch replaces a branch build still running
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
 jobs:
   build:
     uses: zvenson/fm1-build/.github/workflows/build.yml@v1
@@ -14,4 +17,5 @@ jobs:
       # build.sh is not executable in git (mode 644, as in SLOOP): run it through sh
       build: if [ "$GITHUB_REF_TYPE" = tag ]; then sh ./build.sh --release "${GITHUB_REF_NAME#v}"; else sh ./build.sh; fi
       packages: build/*.fwsc
-      test: sh tests/run_tests.sh
+      # the full suite is long: on tags only, so nothing is published untested
+      test: if [ "$GITHUB_REF_TYPE" = tag ]; then sh tests/run_tests.sh; else echo "branch build: tests run on tags"; fi

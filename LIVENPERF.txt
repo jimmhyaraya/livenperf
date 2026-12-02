@@ -5,10 +5,11 @@ Firmware orientado a tocar en vivo para el M-VAVE FM-1. Es un fork de SLOOP 2.8.
 (github.com/isod89/sloop-fm1, commit bac9c05), que a su vez deriva de Felucca.
 Licencia GPL-3.0-only, igual que el proyecto original.
 
-ESTADO: FASE 0 ("HELLO WORLD")
-------------------------------
+ESTADO: FASE 0
+--------------
 El único cambio respecto de SLOOP 2.8.5 es la pantalla de inicio (firmware/src/splash.c):
-el logo LIVEnPERF, "HELLO WORLD", la versión y "based on sloop / felucca". Todo lo demás
+el logo LIVEnPERF, "MADE FOR LIVE ARTISTS", la versión, "based on sloop / felucca"
+y "by jimmhy araya". Todo lo demás
 es SLOOP sin cambios.
 
 Para ver la pantalla en el computador, sin FM-1: el test de UI de host
@@ -19,7 +20,8 @@ CÓMO SE COMPILA
 El paquete instalable (.fwsc) necesita el toolchain de JieLi para Linux y el AC79 SDK
 (ver BUILDING.md). La vía más simple es GitHub Actions: .github/workflows/release.yml usa
 el flujo comunitario zvenson/fm1-build@v1. Al subir un tag como v0.1, GitHub compila,
-corre los tests y publica el .fwsc como Release de ese tag.
+corre la suite completa de tests y publica el .fwsc como Release de ese tag.
+Cada push a la rama livenperf solo compila (sin tests ni Release), como chequeo rápido.
 
 Identidad del paquete: --release 0.1 genera FM-1_901. En la familia Felucca esa identidad
 no distingue firmwares (Felucca, SLOOP y otros usan FM-1_9XY); los instaladores los
