@@ -1,7 +1,8 @@
 name: release
 on:
   push:
-    tags: ['v*']
+    tags: ['v*']                 # a tag v0.1 builds the release 0.1 and publishes it
+    branches: ['livenperf']      # a push to the branch only builds and tests (no release)
 jobs:
   build:
     uses: zvenson/fm1-build/.github/workflows/build.yml@v1
@@ -10,6 +11,7 @@ jobs:
       id-token: write
       attestations: write
     with:
-      build: ./build.sh --release "${GITHUB_REF_NAME#v}"
+      # build.sh is not executable in git (mode 644, as in SLOOP): run it through sh
+      build: if [ "$GITHUB_REF_TYPE" = tag ]; then sh ./build.sh --release "${GITHUB_REF_NAME#v}"; else sh ./build.sh; fi
       packages: build/*.fwsc
       test: sh tests/run_tests.sh
