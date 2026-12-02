@@ -15,7 +15,9 @@ jobs:
       attestations: write
     with:
       # build.sh is not executable in git (mode 644, as in SLOOP): run it through sh
-      build: if [ "$GITHUB_REF_TYPE" = tag ]; then sh ./build.sh --release "${GITHUB_REF_NAME#v}"; else sh ./build.sh; fi
+      build: |
+        if [ "$GITHUB_REF_TYPE" = tag ]; then sh ./build.sh --release "${GITHUB_REF_NAME#v}"; else sh ./build.sh; fi
       packages: build/*.fwsc
       # the full suite is long: on tags only, so nothing is published untested
-      test: if [ "$GITHUB_REF_TYPE" = tag ]; then sh tests/run_tests.sh; else echo "branch build: tests run on tags"; fi
+      test: |
+        if [ "$GITHUB_REF_TYPE" = tag ]; then sh tests/run_tests.sh; else echo "branch build: the tests run on tags"; fi
