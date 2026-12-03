@@ -1366,7 +1366,10 @@ UI_SMALL static void lnp_stage_draw(void)
         fmt_int(b + str_len(b), (int32_t)lnp_scene + 1);
         str_cpy(b + str_len(b), "/", 2);
         fmt_int(b + str_len(b), (int32_t)lnp_scn_count());
-        cv_text(132, 2, &FONT_S, b, TE_COL[1]);
+        {                                                /* (a long name: left of PLAY / STOP, never under it) */
+            int32_t xs = 228 - (int32_t)text_w(&FONT_S, song.playing ? "PLAY" : "STOP") - (int32_t)text_w(&FONT_S, b);
+            cv_text(xs < 132 ? xs : 132, 2, &FONT_S, b, TE_COL[1]);
+        }
     }
     cv_text(236 - text_w(&FONT_S, song.playing ? "PLAY" : "STOP"), 2, &FONT_S, song.playing ? "PLAY" : "STOP",
             song.playing ? TE_COL[1] : C_DIM);

@@ -69,6 +69,8 @@ a { color: inherit; }
 .keys { margin: 12px 0 0; color: var(--dim); text-align: center; }
 .keys select { font: inherit; font-size: 12px; }
 .keys:not(:has(span:not([hidden]))) { display: none; }
+.manual { position: absolute; top: 16px; right: 60px; font-weight: 600; text-decoration: none; color: var(--fg); }
+.manual:hover { text-decoration: underline; }
 .info { position: absolute; top: 12px; right: 16px; width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer;
         background: var(--body); color: var(--label); font: 600 italic 16px/32px Georgia, "Times New Roman", serif; padding: 0; z-index: 2; }
 .info:hover, .info:focus-visible { color: var(--lit); outline: none; box-shadow: 0 0 0 2px var(--lit); }
@@ -107,6 +109,7 @@ kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--rul
   </select></span>
 </p>
 
+<a class="manual" href="../manual/">Manual</a>
 <button class="info" id="info" type="button" aria-label="Acerca de esta página" aria-haspopup="dialog">i</button>
 <dialog id="about" aria-labelledby="about-h">
   <form method="dialog"><button class="close" aria-label="Close">×</button></form>
@@ -124,7 +127,7 @@ kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--rul
   <h3>Créditos</h3>
   <p>LIVEnPERF por Jimmhy Araya, basado en SLOOP (isod89) y Felucca (Leo Kuroshita, Hügelton Instruments) · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a><br>
   Emulador web según el de Felucca y X0X (charlesvestal) · fuente DotGothic16, <a href="fonts/OFL.txt">SIL OFL 1.1</a></p>
-  <nav><a href="https://github.com/jimmhyaraya/livenperf">Código fuente</a></nav>
+  <nav><a href="../manual/">Manual de uso</a> · <a href="https://github.com/jimmhyaraya/livenperf">Código fuente</a></nav>
   <p><small>M-VAVE y FM-1 son marcas de sus respectivos dueños. LIVEnPERF no está afiliado ni respaldado por ellos.</small></p>
 </dialog>
 </main>

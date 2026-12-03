@@ -1,0 +1,286 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de LIVEnPERF</title>
+<meta name="description" content="Manual de uso de LIVEnPERF, firmware para tocar en vivo con el M-VAVE FM-1: canciones, setlist, escenas, modo Show y control por MIDI.">
+<style>
+:root {
+  --bg: #f4f4f1; --paper: #ffffff; --fg: #1b1b1d; --dim: #5d5d63; --rule: #dcdcd6;
+  --accent: #2f6fdf; --show: #d8382e; --reh: #2f6fdf; --ok: #1f8a4c; --warn: #a86500; --warn-bg: #fff6e5;
+  --kbd: #ececE8; color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141416; --paper: #1c1c1f; --fg: #ececee; --dim: #a1a1a8; --rule: #33333a;
+    --accent: #6ea1ff; --show: #ff6a5f; --reh: #6ea1ff; --ok: #5fd08f; --warn: #ffb547; --warn-bg: #2b2214;
+    --kbd: #2a2a30; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141416; --paper: #1c1c1f; --fg: #ececee; --dim: #a1a1a8; --rule: #33333a;
+  --accent: #6ea1ff; --show: #ff6a5f; --reh: #6ea1ff; --ok: #5fd08f; --warn: #ffb547; --warn-bg: #2b2214;
+  --kbd: #2a2a30; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+       font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+header, main, footer { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+header { padding-top: 40px; padding-bottom: 8px; }
+header h1 { margin: 0; font-size: 2.1rem; letter-spacing: -.01em; }
+header p { margin: 4px 0 0; color: var(--dim); }
+.cta { display: inline-block; margin-top: 16px; padding: 10px 18px; border-radius: 10px; background: var(--accent);
+       color: #fff; text-decoration: none; font-weight: 600; }
+nav.toc { margin: 24px 0 8px; padding: 14px 18px; background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; }
+nav.toc ol { margin: 0; padding-left: 1.3em; columns: 2; column-gap: 32px; }
+nav.toc a { color: var(--fg); text-decoration: none; }
+nav.toc a:hover { color: var(--accent); }
+section { margin: 40px 0; }
+h2 { font-size: 1.45rem; margin: 0 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+h3 { font-size: 1.1rem; margin: 24px 0 8px; }
+p, li { max-width: 70ch; }
+a { color: var(--accent); }
+kbd, .btn { display: inline-block; padding: 0 6px; border-radius: 5px; background: var(--kbd); border: 1px solid var(--rule);
+             font: 600 .82em/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
+.reh { color: var(--reh); font-weight: 700; }
+.show { color: var(--show); font-weight: 700; }
+.concepts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 12px 0; }
+.concepts div { background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px; }
+.concepts b { display: block; margin-bottom: 2px; }
+.concepts span { color: var(--dim); font-size: .93rem; }
+ol.steps { counter-reset: s; list-style: none; padding: 0; }
+ol.steps > li { counter-increment: s; position: relative; padding: 0 0 14px 44px; }
+ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%;
+                        background: var(--accent); color: #fff; font-weight: 700; display: grid; place-items: center; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: var(--paper); border: 1px solid var(--rule); border-radius: 12px;
+        overflow: hidden; font-size: .95rem; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--rule); }
+th { background: color-mix(in srgb, var(--rule) 45%, var(--paper)); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+.shot { display: grid; grid-template-columns: 240px 1fr; gap: 18px; align-items: start; margin: 18px 0; }
+.shot img { width: 240px; height: 240px; image-rendering: pixelated; border-radius: 8px; border: 1px solid var(--rule); background: #000; }
+.shot h3 { margin-top: 0; }
+@media (max-width: 600px) {
+  nav.toc ol { columns: 1; }
+  .shot { grid-template-columns: 1fr; }
+  .shot img { width: 100%; height: auto; max-width: 320px; }
+}
+.note { padding: 12px 16px; border-radius: 10px; background: var(--paper); border-left: 4px solid var(--accent); margin: 14px 0; }
+.warn { background: var(--warn-bg); border-left-color: var(--warn); }
+dl.faq dt { font-weight: 600; margin-top: 14px; }
+dl.faq dd { margin: 2px 0 0; color: var(--fg); }
+footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: .88rem; border-top: 1px solid var(--rule); margin-top: 48px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Manual de LIVEnPERF</h1>
+  <p>Firmware para tocar en vivo con el M-VAVE FM-1 · versión 0.2</p>
+  <a class="cta" href="../emu/">Probar en el emulador</a>
+</header>
+
+<main>
+<nav class="toc" aria-label="Contenido">
+  <ol>
+    <li><a href="#que-es">Qué es</a></li>
+    <li><a href="#primeros-pasos">Primeros pasos</a></li>
+    <li><a href="#botones">Los botones de un vistazo</a></li>
+    <li><a href="#canciones">Canciones y setlist</a></li>
+    <li><a href="#escenas">Sonidos y escenas</a></li>
+    <li><a href="#escenario">Pantalla ESCENARIO y modo Show</a></li>
+    <li><a href="#midi">Control por MIDI</a></li>
+    <li><a href="#mensajes">Mensajes y problemas frecuentes</a></li>
+    <li><a href="#instalar">Instalar y volver atrás</a></li>
+    <li><a href="#emulador">Usar el emulador</a></li>
+  </ol>
+</nav>
+
+<section id="que-es">
+  <h2>1. Qué es</h2>
+  <p>LIVEnPERF convierte el FM-1 en un instrumento para el escenario. Conserva los sonidos, efectos y arpegiador de SLOOP, y agrega canciones, un setlist y escenas que se cambian con un solo botón, con una mano libre (por ejemplo, con la guitarra colgada). El secuenciador y la grabación de SLOOP no están en la interfaz.</p>
+  <div class="concepts">
+    <div><b>Canción</b><span>Nombre, BPM, tonalidad, escala, compás, swing y hasta 8 sonidos. Caben 27.</span></div>
+    <div><b>Sonido</b><span>Un sonido completo de una pista (motor y todos sus ajustes) guardado en la canción.</span></div>
+    <div><b>Escena</b><span>Qué sonido toca cada pista, si suena la batería, el arpegiador y los efectos. Hasta 8 por canción.</span></div>
+    <div><b>Setlist</b><span>El orden de las canciones del show, hasta 32 posiciones.</span></div>
+  </div>
+  <p>El FM-1 tiene tres pistas de síntesis (1, 2 y 3, que comparten 8 voces) y una pista de batería (4). Hay dos modos:</p>
+  <ul>
+    <li><span class="reh">REH</span> (Ensayo): para crear y editar canciones, con todo el diseño de sonido de SLOOP.</li>
+    <li><span class="show">SHOW</span>: para tocar. Solo funcionan los controles de escenario y no se escribe nada en la memoria.</li>
+  </ul>
+</section>
+
+<section id="primeros-pasos">
+  <h2>2. Primeros pasos</h2>
+  <ol class="steps">
+    <li><b>Elegir los sonidos.</b> En la pantalla TRACKS, <b>ALGORITHM</b> elige la pista y <b>PRESETS</b> cambia su sonido. Los botones ENV, LFO, FX, EDIT y ARP abren las páginas para ajustarlo.</li>
+    <li><b>Ajustar la canción.</b> Tocar <span class="btn">SAVE</span>: se abre SETLIST. Tocar <span class="btn">SAVE</span> otra vez (o girar SELECT) pasa a SONG, donde se ajustan BPM, tonalidad, escala y compás.</li>
+    <li><b>Guardar.</b> En la página SONGS, elegir un espacio con KNOB 1 y girar <b>KNOB 4 dos veces</b> (el primer giro pide confirmación). La canción se agrega sola al final del setlist.</li>
+    <li><b>Ponerle nombre.</b> En la página NAME: KNOB 1 posición, KNOB 2 letra, KNOB 4 dos veces guarda.</li>
+    <li><b>Ir al escenario.</b> Tocar <span class="btn">SEQ</span>: aparece la pantalla ESCENARIO. Mantener <span class="btn">HOME</span> 3 segundos entra en <span class="show">SHOW</span>, y lo mismo para volver a <span class="reh">REH</span>.</li>
+  </ol>
+</section>
+
+<section id="botones">
+  <h2>3. Los botones de un vistazo</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Botón</th><th>En ESCENARIO (REH y SHOW)</th><th>En las demás pantallas (REH)</th></tr></thead>
+    <tbody>
+      <tr><td><span class="btn">ENV</span> <span class="btn">LFO</span></td><td>Escena anterior / siguiente</td><td>Páginas ENV y LFO del sonido</td></tr>
+      <tr><td><span class="btn">EDIT</span> <span class="btn">GLO</span></td><td>Canción anterior / siguiente del setlist</td><td>Páginas EDIT y GLO</td></tr>
+      <tr><td><span class="btn">SEQ</span></td><td>En SHOW abre la capa STAGE; en REH cierra ESCENARIO</td><td>Abre ESCENARIO</td></tr>
+      <tr><td><span class="btn">REC</span></td><td colspan="2">Tap tempo (desde el segundo toque)</td></tr>
+      <tr><td><span class="btn">PLAY</span></td><td colspan="2">Inicia y detiene el arpegiador sincronizado y el reloj MIDI. Al detener, se carga la canción en espera.</td></tr>
+      <tr><td><span class="btn">HOME</span></td><td>Toque: en SHOW muestra el setlist; en REH cierra ESCENARIO. Mantener 3 s: cambia entre REH y SHOW.</td><td>Vuelve a TRACKS (mantener: menú)</td></tr>
+      <tr><td><span class="btn">SAVE</span></td><td>Bloqueado en SHOW</td><td>Páginas de canciones, sonidos y escenas</td></tr>
+      <tr><td><span class="btn">OCT−</span> <span class="btn">OCT+</span></td><td colspan="2">Octava (ambos a la vez: octava 0)</td></tr>
+      <tr><td>Teclas</td><td colspan="2">Tocan la pista seleccionada. En la capa STAGE eligen escena o sonido.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>En <span class="show">SHOW</span> el resto de los controles queda bloqueado y la pantalla muestra <b>SHOW LOCK</b> al tocarlos. Solo se encienden los botones que funcionan.</p>
+</section>
+
+<section id="canciones">
+  <h2>4. Canciones y setlist</h2>
+  <p>Todo está en el grupo del botón <span class="btn">SAVE</span>. Cada toque de SAVE (o SELECT) pasa a la página siguiente. Las acciones que borran o graban piden <b>un segundo giro</b> de la misma perilla.</p>
+
+  <div class="shot"><img src="img/setlist.png" alt="Página SETLIST" loading="lazy">
+    <div><h3>SETLIST</h3><ul>
+      <li>KNOB 1: posición en el setlist.</li>
+      <li>KNOB 2: canción en esa posición ("--" la quita).</li>
+      <li>KNOB 3: mueve la canción hacia arriba o hacia abajo.</li>
+      <li>KNOB 4: va a esa canción.</li></ul></div></div>
+
+  <div class="shot"><img src="img/song.png" alt="Página SONG" loading="lazy">
+    <div><h3>SONG</h3><p>KNOB 1 BPM, KNOB 2 tonalidad, KNOB 3 escala y KNOB 4 compás de la canción cargada.</p></div></div>
+
+  <div class="shot"><img src="img/songs.png" alt="Página SONGS" loading="lazy">
+    <div><h3>SONGS</h3><ul>
+      <li>KNOB 1: espacio S01 a S27.</li>
+      <li>KNOB 2: cargar. KNOB 3: borrar. KNOB 4: guardar (cada uno con dos giros).</li></ul>
+      <p>Guardar guarda los sonidos de las pistas, BPM, swing, tonalidad, escala, compás y escenas.</p></div></div>
+
+  <div class="shot"><img src="img/name.png" alt="Página NAME" loading="lazy">
+    <div><h3>NAME</h3><p>Nombre de la canción cargada, hasta 12 caracteres: KNOB 1 posición, KNOB 2 letra, KNOB 3 borra, KNOB 4 (dos giros) guarda. La pantalla no tiene tildes ni Ñ (por ejemplo, ULTIMA).</p></div></div>
+
+  <div class="note"><b>Canción en espera (CUE).</b> Si la música está sonando al elegir otra canción, queda en espera y se carga al tocar PLAY para detener. En SHOW, tocar otra vez el mismo botón (EDIT o GLO) la carga de inmediato.</div>
+</section>
+
+<section id="escenas">
+  <h2>5. Sonidos y escenas</h2>
+  <div class="shot"><img src="img/sounds.png" alt="Página SOUNDS" loading="lazy">
+    <div><h3>SOUNDS</h3><p>Los 8 sonidos de la canción. La lista marca qué pista tiene cada uno (T1, T2, T3, DR).</p><ul>
+      <li>KNOB 1: sonido 1 a 8.</li>
+      <li>KNOB 2 (TO): lo carga en la pista seleccionada.</li>
+      <li>KNOB 3 (STORE): guarda el sonido de la pista seleccionada en ese número.</li>
+      <li>KNOB 4 (CLEAR): lo vacía (no si una pista lo está usando).</li></ul></div></div>
+
+  <div class="shot"><img src="img/scenes.png" alt="Página SCENES" loading="lazy">
+    <div><h3>SCENES</h3><p>KNOB 1 elige la escena; la última fila, <b>+ NEW</b>, crea una nueva copiando la anterior al girar otra perilla. KNOB 2, 3 y 4 eligen el sonido de las pistas 1, 2 y 3 ("--" = en silencio). El cambio se escucha al momento.</p>
+      <p>Si tres sonidos polifónicos suenan juntos aparece <b>3 POLY SOUNDS SHARE 8 VOICES</b>: se reparten las 8 voces.</p></div></div>
+
+  <h3>SCENES 2 y SCENES 3</h3>
+  <ul>
+    <li><b>SCENES 2</b>: KNOB 2 batería ON/OFF; KNOB 3 FX: <b>SND</b> (los envíos a delay y reverb de cada sonido) o <b>DRY</b> (las tres pistas sin envíos); KNOB 4 borra la escena (dos giros; la escena 1 no se borra).</li>
+    <li><b>SCENES 3</b>: KNOB 2, 3 y 4, el arpegiador de las pistas 1, 2 y 3: <b>SND</b> (el que trae el sonido), OFF, UP, DN…</li>
+  </ul>
+  <p>Un punto en la lista de escenas marca las que tienen arpegiador o FX propios. Esos ajustes no se graban en el sonido: al volver a una escena en SND, cada sonido recupera los suyos.</p>
+
+  <div class="shot"><img src="img/scn-name.png" alt="Página SCN NAME" loading="lazy">
+    <div><h3>SCN NAME</h3><p>Nombre de la escena, hasta 6 caracteres: KNOB 2 posición, KNOB 3 letra, KNOB 4 borra. Sin nombre se muestra "SCN 2". El nombre aparece en ESCENARIO y al cambiar de escena.</p></div></div>
+
+  <p>Las escenas se guardan solas 1,5 segundos después del último cambio (con la música detenida) y al guardar la canción.</p>
+</section>
+
+<section id="escenario">
+  <h2>6. Pantalla ESCENARIO y modo Show</h2>
+  <div class="shot"><img src="img/escenario-ensayo.png" alt="Pantalla ESCENARIO en ensayo" loading="lazy">
+    <div><h3>ESCENARIO</h3><p>Arriba: el modo (<span class="reh">REH</span> o <span class="show">SHOW</span>), la posición en el setlist, la escena y si suena (PLAY/STOP). Al centro: nombre de la canción, sonidos que suenan y BPM. Abajo: tonalidad, escala, compás y la siguiente canción.</p>
+      <p>Se abre con <span class="btn">SEQ</span>, o con <span class="btn">HOME</span> desde las páginas de canciones.</p></div></div>
+
+  <div class="shot"><img src="img/stage.png" alt="Capa STAGE" loading="lazy">
+    <div><h3>Capa STAGE (solo en SHOW)</h3><p>Tocar <span class="btn">SEQ</span> y luego una tecla blanca:</p><ul>
+      <li>Teclas blancas 1 a 8: escena 1 a 8.</li>
+      <li>Teclas blancas 9 a 16: sonido 1 a 8 en la pista seleccionada.</li></ul>
+      <p>Esa tecla no suena. SEQ otra vez cierra la capa sin cambios.</p></div></div>
+
+  <h3>Entrar y salir de SHOW</h3>
+  <ul>
+    <li>Mantener <span class="btn">HOME</span> 3 segundos en ESCENARIO. Una barra muestra el avance; si se suelta antes, no pasa nada.</li>
+    <li>Si la canción tiene cambios sin guardar aparece <b>NOT SAVED</b>: <span class="btn">GLO</span> guarda y entra, <span class="btn">EDIT</span> descarta y entra, <span class="btn">HOME</span> cancela.</li>
+    <li>Si el FM-1 se apaga en SHOW, al encender vuelve a SHOW con la primera canción del setlist.</li>
+    <li>En SHOW, un toque de <span class="btn">HOME</span> muestra el setlist; otro toque vuelve.</li>
+  </ul>
+</section>
+
+<section id="midi">
+  <h2>7. Control por MIDI</h2>
+  <p>Con un pedal o controlador MIDI se puede manejar el show sin tocar el FM-1. En <b>GLO → MIDI 4</b>: KNOB 1 <b>SHOW</b> elige el canal (OFF o 1 a 16) y KNOB 2 <b>PC</b> activa (SONG) o desactiva (OFF) el cambio de canción por Program Change. Se guarda con el setlist.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Mensaje (en el canal SHOW)</th><th>Acción</th></tr></thead>
+    <tbody>
+      <tr><td>Program Change n</td><td>Canción n+1 del setlist (PC 0 = primera). Con música, queda en espera.</td></tr>
+      <tr><td>CC 20 / CC 21</td><td>Canción anterior / siguiente</td></tr>
+      <tr><td>CC 22 / CC 23</td><td>Escena anterior / siguiente</td></tr>
+      <tr><td>CC 24</td><td>Tap tempo</td></tr>
+      <tr><td>CC 25, valor 0 a 7</td><td>Escena 1 a 8, directa</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>CC 20 a 24 actúan con valor 64 o más (lo que envía un pedal al pisarlo). Es recomendable usar para SHOW un canal distinto al de las pistas: esos CC y Program Change no llegan a las pistas.</p>
+</section>
+
+<section id="mensajes">
+  <h2>8. Mensajes y problemas frecuentes</h2>
+  <dl class="faq">
+    <dt>Una pista no suena</dt><dd>La escena actual la tiene en silencio ("--" en SCENES), o en la lista de sonidos no tiene ninguno asignado.</dd>
+    <dt>Elegí otra canción y no cambia</dt><dd>La música está sonando: la canción quedó en espera (NEXT). Se carga al detener con PLAY; en SHOW, también al tocar otra vez el mismo botón.</dd>
+    <dt>SHOW LOCK</dt><dd>Ese control está bloqueado en SHOW. Para editar, volver a REH (mantener HOME 3 s).</dd>
+    <dt>EXT CLOCK</dt><dd>El tempo viene de un reloj MIDI externo (GLO → SYSTEM → SYNC en USB o TRS), así que el tap tempo no cambia el BPM.</dd>
+    <dt>FIRST SCENE / LAST SCENE</dt><dd>No hay más escenas en esa dirección.</dd>
+    <dt>END OF SET</dt><dd>La canción cargada es la última del setlist.</dd>
+    <dt>¿Dónde quedó el sample USR4?</dt><dd>Su memoria guarda las canciones. USR1 a USR3 siguen disponibles.</dd>
+  </dl>
+</section>
+
+<section id="instalar">
+  <h2>9. Instalar y volver atrás</h2>
+  <div class="note warn"><b>Antes de instalar.</b> LIVEnPERF es un firmware no oficial; la instalación es bajo el propio riesgo de quien la realiza. Es recomendable hacer primero un respaldo del FM-1 con un Seeed XIAO RP2040 y <a href="https://github.com/kurogedelic/FM-1-transporter">FM-1 Transporter</a>. Lo que haya en el sample de usuario USR4 se pierde.</div>
+  <ul>
+    <li><b>Instalar</b>: igual que SLOOP, con el archivo <code>.fwsc</code> de la <a href="https://github.com/jimmhyaraya/livenperf/releases">página de versiones</a>.</li>
+    <li><b>Volver al firmware anterior</b>: instalar de nuevo ese firmware (SLOOP u otro) con el mismo método.</li>
+    <li><b>Modo de rescate USB</b>: mantener OCT− al encender.</li>
+    <li><b>Si no arranca</b>: recuperar con el XIAO RP2040 y FM-1 Transporter, usando el respaldo.</li>
+    <li><b>Antes de tocar en vivo</b>: revisar el uso de CPU en GLO → SYSTEM, KNOB 4 (con USB conectado) con las canciones del show.</li>
+  </ul>
+</section>
+
+<section id="emulador">
+  <h2>10. Usar el emulador</h2>
+  <p>El <a href="../emu/">emulador</a> corre el mismo firmware en el navegador, sin FM-1. Lo que se guarda queda en ese navegador. Atajos del teclado del computador:</p>
+  <ul>
+    <li><kbd>A</kbd> a <kbd>'</kbd>: teclas blancas; <kbd>W</kbd> a <kbd>[</kbd>: negras.</li>
+    <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− y OCT+.</li>
+    <li><kbd>1</kbd> a <kbd>=</kbd>: los botones, de FX a REC.</li>
+    <li><kbd>↑</kbd> <kbd>↓</kbd>: SELECT. <kbd>←</kbd> <kbd>→</kbd>: ALGORITHM.</li>
+    <li>Las perillas se giran arrastrando con el mouse o el dedo. Shift-clic deja un botón apretado (útil para mantener HOME 3 s).</li>
+  </ul>
+</section>
+</main>
+
+<footer>
+  LIVEnPERF por Jimmhy Araya, basado en SLOOP (isod89) y Felucca (Leo Kuroshita, Hügelton Instruments) ·
+  <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> ·
+  <a href="https://github.com/jimmhyaraya/livenperf">Código fuente</a><br>
+  M-VAVE y FM-1 son marcas de sus respectivos dueños. LIVEnPERF no está afiliado ni respaldado por ellos.
+</footer>
+</body>
+</html>
