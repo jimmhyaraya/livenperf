@@ -337,7 +337,7 @@ UI_SMALL static void note_mark(void)
 }
 UI_SMALL static int on_notes_page(void)
 {
-    return !ui.home && song.seq_mode && cur_page()->scope == SC_STEP && !is_drum(TSEL);
+    return LNP_SEQ_UI && !ui.home && song.seq_mode && cur_page()->scope == SC_STEP && !is_drum(TSEL);
 }
 /* the note's sheet (OCT+ held): KNOB 1 the row, KNOB 2 its value (MOVE: a step a detent); OCT+ acts (SLIDE on / off,
  * COPY: just after it, then MOVE moves the copy; DELETE), OCT- closes */
@@ -506,7 +506,8 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     if (is_drum(TSEL) && !page_for_drum(pg))
         return;                                           /* "DRUM TRACK": nothing to edit here */
     if (pg->scope == SC_STEP) {
-        step_edit(slot, steps);
+        if (LNP_SEQ_UI)                                   /* (LIVEnPERF: the NOTES page is out, its code too) */
+            step_edit(slot, steps);
         return;
     }
     if (pg->scope == SC_TRK) {
@@ -643,7 +644,7 @@ UI_SMALL static void midi_entry(void)                              /* (top of ui
         mono_hint = 0;
     }
     track_t *t = TSEL;
-    int on_page = mi_ok && song.seq_mode && cur_page()->scope == SC_STEP && !is_drum(t) && !song.rec && !rec_wait && !ft_on;
+    int on_page = LNP_SEQ_UI && mi_ok && song.seq_mode && cur_page()->scope == SC_STEP && !is_drum(t) && !song.rec && !rec_wait && !ft_on;
     int rec_arm = song.rec || rec_wait || ft_on;          /* (2.6) recording, armed or a free take: on which track */
     uint32_t rec_trk = ft_on ? ft_trk % NTRK : song.sel % NTRK;
     static uint8_t rh_st, rh_trk;                         /* its hint: 0 off, 1 not said yet, 2 said (or not needed) */
@@ -1308,7 +1309,7 @@ UI_SMALL static void ui_input(void)
             break;
         }
     }
-    if (song.seq_mode && cur_page()->scope == SC_STEP && !ui.sheet)
+    if (LNP_SEQ_UI && song.seq_mode && cur_page()->scope == SC_STEP && !ui.sheet)
         seq_entry(notes);                                 /* (and the MIDI keyboard's: midi_entry) */
 
     if (on_notes_page() && (s = panel_enc(EN_PRESET)) != 0) {   /* (2.7.2) NOTES: PRESETS zooms, 8 .. 64 steps */

@@ -768,12 +768,14 @@ UI_SMALL static void draw_graph(void)
         case GR_LFO:
             graph_lfo(t, c);
             break;
-        case GR_STEPS:
-            graph_steps(t, c);
+        case GR_STEPS:                                  /* (LIVEnPERF: the SEQ pages are out, their graphs too) */
+            if (LNP_SEQ_UI)
+                graph_steps(t, c);
             break;
         case GR_ROLL:
             cv_oy = 0;
-            graph_roll(t, c);
+            if (LNP_SEQ_UI)
+                graph_roll(t, c);
             break;
         case GR_SCALE:
             graph_scale(t, c);
@@ -989,7 +991,7 @@ UI_SMALL static void draw_columns(void)
         draw_column(3, "SAVE", "--", "", C_HI, -1, ICON_AUTO);
         return;
     }
-    if (cur_page()->scope == SC_STEP) {                 /* (2.7.2) NOTES: NOTE PITCH LEN FORCE of the note under edit */
+    if (LNP_SEQ_UI && cur_page()->scope == SC_STEP) {   /* (2.7.2) NOTES: NOTE PITCH LEN FORCE of the note under edit */
         const step_t *st = &TSEL->step[ui.cursor];
         char sn[8], sl[8], u[8], ln[8];
         int on = step_on(st);

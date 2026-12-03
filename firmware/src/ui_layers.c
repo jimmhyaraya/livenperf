@@ -335,14 +335,17 @@ UI_SMALL static void layer_key(uint32_t layer, uint32_t k, uint32_t down)
     if (!down) {
         if (w >= 0) {
             ui.step_held &= (uint16_t)~(1u << w);
+#if LNP_SEQ_UI                                          /* (LIVEnPERF: out of the interface, its flash freed) */
             if (layer == LY_STEP)
                 step_up((uint32_t)w);
+#endif
             if (layer == LY_MIX && w == 8)
                 fill_held = 0;                              /* GLO + key 9 let go: the fill ends */
         }
         return;
     }
     switch (layer) {
+#if LNP_SEQ_UI                                          /* (LIVEnPERF: out of the interface, its flash freed) */
     case LY_STEP:
         if (w < 0 && is_drum(TSEL)) {                   /* (2.7.1) the drum track: a black key picks the sound, unheard */
             int32_t b = drum_black_of(k);
@@ -359,6 +362,7 @@ UI_SMALL static void layer_key(uint32_t layer, uint32_t k, uint32_t down)
         ui.step_held |= (uint16_t)(1u << w);
         step_down((uint32_t)w);
         return;
+#endif
     case LY_SCALE: {                                    /* the key of the song: every synth part */
         uint32_t i, root = (53u + k) % 12u;
         for (i = 0; i < NPART; i++)
@@ -366,6 +370,7 @@ UI_SMALL static void layer_key(uint32_t layer, uint32_t k, uint32_t down)
         ui_say("KEY ", N_NOTE[root]);
         return;
     }
+#if LNP_SEQ_UI                                          /* (LIVEnPERF: out of the interface, its flash freed) */
     case LY_SONG: {                                     /* sections A..D: play, store; loop / song; SONG REC */
         char b[2] = {0, 0};
         if (w < 0)
@@ -427,6 +432,7 @@ UI_SMALL static void layer_key(uint32_t layer, uint32_t k, uint32_t down)
         }
         return;
     }
+#endif
     case LY_MIX:
         if (k == 1u) {                                      /* (2.6) the black key F#3: MIDI LEARN on / off */
             ml_toggle();
@@ -482,6 +488,7 @@ UI_SMALL static void layer_knobs(uint32_t layer)
     uint32_t k;
     int32_t s;
     track_t *t = TSEL;
+#if LNP_SEQ_UI                                          /* (LIVEnPERF: out of the interface, its flash freed) */
     if (layer == LY_STEP && ui.step_held) {              /* a step held: PRESETS the lock's value, ALGORITHM its parameter
                                                           * (neither browses a sound nor selects a track meanwhile) */
         if ((s = panel_enc(EN_PRESET)) != 0) {
@@ -493,6 +500,7 @@ UI_SMALL static void layer_knobs(uint32_t layer)
             lock_par_step(s);
         }
     }
+#endif
     for (k = 0; k < 4u; k++) {
         if ((s = panel_enc(EN_K1 + k)) == 0)
             continue;
@@ -510,6 +518,7 @@ UI_SMALL static void layer_knobs(uint32_t layer)
             else                                        /* the selected track's FILTER (2.4) */
                 t->p[P_TFLT] = (int16_t)clamp(t->p[P_TFLT] + accel(EN_K4, s, 127), -64, 63);
             break;
+#if LNP_SEQ_UI                                          /* (LIVEnPERF: out of the interface, its flash freed) */
         case LY_ERASE:
             if (k == 0u)
                 pattern_rotate(t, s);
@@ -518,10 +527,12 @@ UI_SMALL static void layer_knobs(uint32_t layer)
             else if (k == 2u)
                 pattern_transpose(t, s);
             break;
+#endif
         case LY_ROLL:
             if (k == 0u)
                 song.g[G_ROLL] = (int16_t)clamp(song.g[G_ROLL] + s, 0, 4);
             break;
+#if LNP_SEQ_UI                                          /* (LIVEnPERF: out of the interface, its flash freed) */
         case LY_STEP:
             if (ui.step_held) {                         /* SOUND / NOTE  LEVEL  RATCHET  NUDGE */
                 if (k == 0u && is_drum(t))
@@ -545,6 +556,7 @@ UI_SMALL static void layer_knobs(uint32_t layer)
                     ui.step_page = (uint8_t)((trk_len(t) - 1u) / 16u);
             }
             break;
+#endif
         case LY_SCALE:
             if (k == 0u) {
                 if (!is_drum(t))
@@ -808,6 +820,7 @@ UI_SMALL static void layer_screen_draw(void)
         }
         break;
     }
+#if LNP_SEQ_UI                                          /* (LIVEnPERF: out of the interface, its flash freed) */
     case LY_STEP: {                                     /* the 16 steps of the page */
         uint32_t len = trk_len(t), page = ui.step_page;
         for (i = 0; i < 16u; i++) {
@@ -915,6 +928,7 @@ UI_SMALL static void layer_screen_draw(void)
         }
         break;
     }
+#endif
     case LY_SCALE: {                                    /* the white keys' notes / chords; the root lit */
         uint32_t root = (uint32_t)trk[0].p[P_ROOT] % 12u, mask = SCALE_MASK[clamp(trk[0].p[P_SCALE], 0, NSCALES - 1)];
         col = TE_COL[1];
@@ -992,6 +1006,7 @@ UI_SMALL static void layer_screen_draw(void)
         }
         break;
     }
+#if LNP_SEQ_UI                                          /* (LIVEnPERF: out of the interface, its flash freed) */
     case LY_SONG: {                                     /* A..D (playing lit, next one framed), store, modes */
         uint32_t ready = arrangement_ready();
         static const char *const SL[4] = {"A", "B", "C", "D"};
@@ -1034,6 +1049,7 @@ UI_SMALL static void layer_screen_draw(void)
         tl[15].fg = TE_G4;
         break;
     }
+#endif
     default:
         break;
     }
