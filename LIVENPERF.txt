@@ -12,6 +12,7 @@ LIVEnPERF, "MADE FOR LIVE ARTISTS", la versión, "based on sloop / felucca" y "b
 araya"), las canciones y el setlist, la pantalla ESCENARIO, el modo SHOW y el retiro del
 secuenciador de la interfaz (secciones siguientes). El motor de sonido es el de SLOOP.
 Emulador en el navegador: https://jimmhyaraya.github.io/livenperf/emu/
+Manual de uso: https://jimmhyaraya.github.io/livenperf/manual/
 
 Para ver la pantalla en el computador, sin FM-1: el test de UI de host
 (tests/ui_pages_test.c, parte de tests/run_tests.sh) la dibuja en page-splash.ppm.
