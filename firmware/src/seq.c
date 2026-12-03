@@ -1594,13 +1594,29 @@ static void arp_remove(track_t *t, uint32_t note)
  * CHORD all the held notes together (the first 4), an octave higher each step through OCT. ORD (Felucca 1.4) always
  * plays the notes in the order they were pressed (up to 2.6 it played as UP unless ARP 2 ORD was PLAY) */
 enum { AM_OFF, AM_UP, AM_DN, AM_UPDN, AM_RND, AM_ORD, AM_REPEAT, AM_DNUP, AM_UP8, AM_CONV, AM_DIVG, AM_PINKY,
-       AM_THUMB, AM_WALK, AM_CHORD };
+       AM_THUMB, AM_WALK, AM_CHORD, AM_PAT };
+
+/* LIVEnPERF 6.3, PAT: the track's own notes (fixed, as recorded: the key played only starts them, nothing transposes
+ * them), in the order recorded, while a key is down (or HOLD keeps one). Each song sound keeps its own (lnp_song.c);
+ * recorded on ARP PAT with REC on (arp_prec: the track + 1), the keys then play straight, each note added */
+#define ARP_PATN 16u
+static uint8_t arp_pat[NPART][ARP_PATN], arp_plen[NPART];
+static volatile uint8_t arp_prec, arp_pgen;
 
 /* the arp's note list (its length returned, 0: nothing to play; up to 64, + 1 for UP+8): the held notes as they play
  * now (#191), each once (*cnt of them), sorted or as played, over OCT octaves */
 static uint32_t arp_list(const track_t *t, uint32_t *list, uint32_t *cnt)
 {
     uint32_t n = 0, len = 0, i, j, o, ti = trk_index(t), last = 0, m = (uint32_t)t->p[P_AMODE];
+    if (m == AM_PAT && ti < NPART && arp_plen[ti]) {  /* PAT: its notes as recorded (none yet: the keys, as UP) */
+        for (i = 0; i < arp_plen[ti] && i < ARP_PATN; i++)
+            list[i] = arp_pat[ti][i] & 127u;
+        *cnt = n = len = i;
+        for (o = 1; o < (uint32_t)t->p[P_AOCT]; o++)   /* (OCT: the notes again, an octave up each time) */
+            for (i = 0; i < n && len < 64u; i++)
+                list[len++] = (uint32_t)clamp((int32_t)list[i] + 12 * (int32_t)o, 0, 127);
+        return len;
+    }
     for (i = 0; i < t->nheld; i++) {               /* the notes as they play now (#191), each once */
         uint32_t x = t->held[i], s = held_key[ti][i];
         if (s) {                                    /* a key: through the scale as it is now */
@@ -1927,6 +1943,16 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
         }
     }
     arm_start(t);
+    if (arp_prec && t == &trk[(arp_prec - 1u) % NPART]) {   /* 6.3: recording the PAT notes: added, played straight */
+        uint32_t ti = (arp_prec - 1u) % NPART;
+        if (arp_plen[ti] < ARP_PATN) {
+            arp_pat[ti][arp_plen[ti]] = (uint8_t)note;
+            arp_plen[ti]++;
+            arp_pgen++;
+        }
+        trk_note_on(t, note, vel);
+        return;
+    }
     if (kh_on(t) && t->p[P_AHOLD] == 2) {         /* LIVEnPERF 6.2, HOLD TGL: a key latches its note, the same key
                                                    * again lets it go; the other notes held stay */
         uint32_t ti = trk_index(t) % NTRK, *m = &kh_set[ti][(note >> 5) & 3u], bit = 1u << (note & 31u);

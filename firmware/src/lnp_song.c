@@ -18,13 +18,13 @@
 #ifndef UI_SMALL
 #define UI_SMALL
 #endif
-#define LNP_SND 8u
+#define LNP_SND 7u                               /* (8 up to v0.2's phase 6.3: the 8th's room holds the PAT notes) */
 #define LNP_PER_BANK 3u
 #define LNP_BANKS 9u
 #define LNP_SONGS (LNP_PER_BANK * LNP_BANKS)
 #define LNP_SETMAX 32u
 #define LNP_USED 0xA6u
-#define LNP_VER 1u
+#define LNP_VER 2u                               /* 2: 7 sounds and their PAT notes (1: 8 sounds, the 8th dropped) */
 #define LNP_SET_MAGIC 0x3154534Cu               /* "LST1" */
 #define LNP_NONE 0xFFu
 enum { LNP_SND_EMPTY, LNP_SND_PART, LNP_SND_DRUM };
@@ -40,6 +40,9 @@ typedef struct {
     char name[12];                               /* ASCII 32..126, 0-padded */
     uint8_t rsv1[8];
     lnp_snd_t snd[LNP_SND];
+    uint8_t pat[LNP_SND][ARP_PATN];              /* (v2) each sound's PAT notes (seq.c arp_pat), plen[] of them */
+    uint8_t plen[LNP_SND];
+    uint8_t rsv2[37];
 } lnp_song_t;
 typedef struct {
     uint32_t magic;
@@ -117,7 +120,7 @@ UI_SMALL static const lnp_song_t *lnp_song(uint32_t k)
 UI_SMALL static int lnp_used(uint32_t k)
 {
     const lnp_song_t *s = lnp_song(k);
-    return s->used == LNP_USED && s->ver == LNP_VER && s->np >= 8u && s->np <= UP_PMAX && s->name[0];
+    return s->used == LNP_USED && (s->ver == 1u || s->ver == LNP_VER) && s->np >= 8u && s->np <= UP_PMAX && s->name[0];
 }
 UI_SMALL static void lnp_name(uint32_t k, char *b)        /* b holds 13 */
 {
@@ -148,7 +151,7 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
     if (cap) {
         lnp_song_t *s = &bk[k % LNP_PER_BANK];
         char nm[12];
-        if (s->used != LNP_USED || s->ver != LNP_VER)
+        if (s->used != LNP_USED || (s->ver != 1u && s->ver != LNP_VER))   /* (v1: kept, lnp_capture moves it on) */
             memset(s, 0, sizeof *s);
         if (lnp_cur != LNP_NONE && lnp_cur != k && lnp_used(lnp_cur)) {   /* saved as another song: all its sounds */
             memcpy(nm, s->name, sizeof nm);
@@ -300,6 +303,30 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
     d->p[P_MUTE] = mute;
 }
 
+/* 6.3: track t's PAT notes -> song s's sound n, and back (a v1 song, or no sound: none) */
+UI_SMALL static void lnp_pat_from(lnp_song_t *s, uint32_t n, uint32_t t)
+{
+    if (n >= LNP_SND)
+        return;
+    memset(s->pat[n], 0, ARP_PATN);
+    s->plen[n] = t < NPART ? (uint8_t)(arp_plen[t] <= ARP_PATN ? arp_plen[t] : ARP_PATN) : 0u;
+    if (s->plen[n])
+        memcpy(s->pat[n], arp_pat[t], s->plen[n]);
+}
+UI_SMALL static void lnp_pat_to(uint32_t t, const lnp_song_t *s, uint32_t n)
+{
+    uint32_t len = s->ver == LNP_VER && n < LNP_SND && s->plen[n] <= ARP_PATN ? s->plen[n] : 0u;
+    if (t >= NPART)
+        return;
+    if (arp_prec == t + 1u)
+        arp_prec = 0;                                    /* (another sound: its own notes, not recorded over) */
+    arp_plen[t] = 0;
+    if (len)
+        memcpy(arp_pat[t], s->pat[n], len);
+    arp_plen[t] = (uint8_t)len;
+    arp_pgen++;
+}
+
 UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as they are now -> s (its name kept) */
 {
     uint32_t i, j;
@@ -312,6 +339,9 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
         memset(s->name, 0, sizeof s->name);
         memcpy(s->name, nm, str_len(nm));
     }
+    if (s->ver != LNP_VER) {                             /* (v1: the 8th sound's bytes, now the PAT notes' room) */
+        memset(s->pat, 0, sizeof s->pat + sizeof s->plen + sizeof s->rsv2);
+    }
     s->used = LNP_USED;
     s->ver = LNP_VER;
     s->np = P_COUNT;
@@ -321,8 +351,10 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
     s->bpm = song.g[G_BPM];
     s->swing = song.g[G_SWING];
     for (i = 0; i < NPART; i++)                          /* each track into the sound it came from (phase 3: the */
-        if (lnp_tsnd[i] < LNP_SND)                       /* others, and the silent tracks, stay as stored) */
+        if (lnp_tsnd[i] < LNP_SND) {                     /* others, and the silent tracks, stay as stored) */
             lnp_snd_from(&s->snd[lnp_tsnd[i]], i);
+            lnp_pat_from(s, lnp_tsnd[i], i);
+        }
     lnp_snd_from(&s->snd[lnp_drum_snd % LNP_SND], TRK_DRUM);
     (void)j;
 }
@@ -373,6 +405,7 @@ UI_SMALL static void lnp_sound_to(track_t *t, const lnp_song_t *s, const lnp_snd
     t->preset = d->preset;
     fm1_irq_on();
     fm6_track_loaded(t);
+    lnp_pat_to(trk_index(t), s, (uint32_t)(d - s->snd));
     t->user = d->user <= UP_SLOTS && (!d->user || up_used(d->user - 1u)) ? d->user : 0u;
     if (t == TSEL)
         sync_reload = 1;
@@ -548,6 +581,8 @@ UI_SMALL static void lnp_midi_poll(void)
 UI_SMALL static void lnp_poll(void)
 {
     lnp_midi_poll();
+    if (arp_prec && (cur_page()->graph != GR_LPAT || arp_prec != song.sel + 1u || ui.home))
+        arp_prec = 0;                                    /* (6.3: REC only on ARP PAT, on its track) */
     if (lnp_cue != LNP_NONE && !song.playing)
         lnp_load_now(lnp_cue);
     if (lnp_set_dirty && !song.playing && !lnp_show && fm1_ms - lnp_set_t0 > 1500u)
@@ -615,10 +650,15 @@ UI_SMALL static int lnp_put_snd(uint32_t n, uint32_t t)
     if (k >= LNP_SONGS || !lnp_used(k) || n >= LNP_SND)
         return 1;
     memcpy(bk, lnp_bank_xip[b], sizeof(lnp_song_t) * LNP_PER_BANK);
+    if (bk[k % LNP_PER_BANK].ver != LNP_VER) {          /* (v1 -> v2: as lnp_capture) */
+        memset(bk[k % LNP_PER_BANK].pat, 0, sizeof bk->pat + sizeof bk->plen + sizeof bk->rsv2);
+        bk[k % LNP_PER_BANK].ver = LNP_VER;
+    }
     if (t < NTRK)
         lnp_snd_from(&bk[k % LNP_PER_BANK].snd[n], t);
     else
         memset(&bk[k % LNP_PER_BANK].snd[n], 0, sizeof(lnp_snd_t));
+    lnp_pat_from(&bk[k % LNP_PER_BANK], n, t);
 #if FELUCCA_FLASH
     if (flash_ok)
         rc = st_save(OBJ_SONG0 + b, bk, sizeof(lnp_song_t) * LNP_PER_BANK) ? 2 : 0;
@@ -662,7 +702,8 @@ UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signa
            (uint32_t)lnp_cue * 977u ^ (uint32_t)song.g[G_BPM] * 13u ^ (uint32_t)trk[0].p[P_ROOT] * 65537u ^
            (uint32_t)trk[0].p[P_SCALE] * 257u ^ (uint32_t)lnp_sig_now * 3u ^ (uint32_t)lnp_nm_pos * 7u ^
            (uint32_t)lnp_snd_sel * 65537u ^ (uint32_t)lnp_scn_sel * 0x3001u ^ (uint32_t)lnp_scene * 0x101u ^
-           (uint32_t)song.sel * 0x7F4A7C15u;
+           (uint32_t)song.sel * 0x7F4A7C15u ^ (uint32_t)arp_pgen * 0x9E3779B1u ^ (uint32_t)arp_prec * 0x51u ^
+           (uint32_t)TSEL->p[P_AMODE] * 0x1F1u;
 }
 
 UI_SMALL static void lnp_slot_label(char *b, uint32_t k)    /* "S07" */
@@ -690,6 +731,31 @@ UI_SMALL static void lnp_graph(uint32_t g)
 {
     int32_t row;
     char tag[4], nm[13];
+    if (g == GR_LPAT) {                                  /* 6.3: the selected track's PAT notes, 4 a row */
+        uint32_t ti = song.sel, i, n;
+        if (is_drum(TSEL) || ti >= NPART) {
+            cv_text(14, 40, &FONT_S, "SYNTH TRACKS ONLY", C_DIM);
+            return;
+        }
+        n = arp_plen[ti] <= ARP_PATN ? arp_plen[ti] : ARP_PATN;
+        tag[0] = 'T', tag[1] = (char)('1' + ti), tag[2] = 0;
+        cv_text(14, 4, &FONT_S, tag, TE_COL[ti & 3u]);
+        cv_text(40, 4, &FONT_S, arp_prec ? "REC: PLAY THE NOTES" : n ? "PAT NOTES" : "NO NOTES YET",
+                arp_prec ? RGB(255, 70, 70) : C_GRAY);
+        fmt_int(nm, (int32_t)n);
+        str_cpy(nm + str_len(nm), "/16", 4);
+        cv_text(196, 4, &FONT_S, nm, C_DIM);
+        for (i = 0; i < n; i++) {
+            uint32_t v = arp_pat[ti][i] & 127u;
+            str_cpy(nm, N_NOTE[v % 12u], 4);
+            fmt_int(nm + str_len(nm), (int32_t)(v / 12u) - 1);
+            cv_text(14 + (int32_t)(i % 4u) * 56, 24 + (int32_t)(i / 4u) * 16, &FONT_S, nm,
+                    i + 1u == n && arp_prec ? C_WHITE : C_HI);
+        }
+        if (TSEL->p[P_AMODE] != AM_PAT)
+            cv_text(14, 90, &FONT_S, "MODE PAT (KNOB 4) PLAYS THEM", C_DIM);
+        return;
+    }
     if (g == GR_LSET) {
         int32_t first = clamp((int32_t)lnp_pos - 3, 0, lnp_set.n + 1 > 7 ? (int32_t)lnp_set.n + 1 - 7 : 0);
         for (row = 0; row < 7; row++) {
@@ -764,8 +830,8 @@ UI_SMALL static void lnp_graph(uint32_t g)
             return;
         }
     }
-    if (g == GR_LSND) {                                  /* the 8 sounds, the track holding each */
-        for (row = 0; row < 8; row++) {
+    if (g == GR_LSND) {                                  /* the 7 sounds, the track holding each */
+        for (row = 0; row < (int32_t)LNP_SND; row++) {
             uint32_t n = (uint32_t)row, t;
             char hold[4] = {0, 0, 0, 0};
             const lnp_snd_t *d = &lnp_song(lnp_cur)->snd[n];
@@ -777,12 +843,10 @@ UI_SMALL static void lnp_graph(uint32_t g)
                     hold[0] = 'T', hold[1] = (char)('1' + t);
             if (d->kind == LNP_SND_DRUM)
                 str_cpy(hold, "DR", 4);
-            if (row > 6 && lnp_snd_sel < 7u)
-                break;                                   /* (7 rows: the 8th shown when it is the one picked) */
-            lnp_row(4 + (row - (lnp_snd_sel > 6u)) * 17, tag, nm, n == lnp_snd_sel,
+            lnp_row(4 + row * 17, tag, nm, n == lnp_snd_sel,
                     d->kind == LNP_SND_EMPTY ? C_DIM : n == lnp_snd_sel ? C_WHITE : C_HI, 0, 0);
             if (hold[0])
-                cv_text(200, 4 + (row - (lnp_snd_sel > 6u)) * 17, &FONT_S, hold, TE_COL[(n + 1u) & 3u]);
+                cv_text(200, 4 + row * 17, &FONT_S, hold, TE_COL[(n + 1u) & 3u]);
         }
         return;
     }
@@ -869,6 +933,16 @@ UI_SMALL static void lnp_graph(uint32_t g)
 UI_SMALL static void lnp_columns(uint32_t g)
 {
     char val[16], u[8];
+    if (g == GR_LPAT) {
+        int on = !is_drum(TSEL) && song.sel < NPART, any = on && arp_plen[song.sel % NPART];
+        draw_column(0, "REC", !on ? "--" : arp_prec ? "ON" : "OFF", "", on ? (arp_prec ? RGB(255, 70, 70) : VAL(0u)) : C_DIM,
+                    -1, ICON_AUTO);
+        draw_column(1, "UNDO", "--", "", any ? C_HI : C_DIM, -1, ICON_AUTO);
+        draw_column(2, "CLEAR", "--", "", any ? C_HI : C_DIM, -1, ICON_AUTO);
+        draw_column(3, "MODE", on ? N_AMODE[(uint32_t)TSEL->p[P_AMODE] % NELEM(N_AMODE)] : "--", "", on ? VAL(3u) : C_DIM, -1,
+                    ICON_AUTO);
+        return;
+    }
     if (g == GR_LSET) {
         int on = lnp_pos < lnp_set.n;
         uint32_t s = on ? lnp_set.slot[lnp_pos] : LNP_NONE;
@@ -910,7 +984,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
     if (g == GR_LSND) {
         int on = lnp_cur != LNP_NONE, full = on && lnp_song(lnp_cur)->snd[lnp_snd_sel].kind != LNP_SND_EMPTY;
         fmt_int(val, (int32_t)lnp_snd_sel + 1);
-        draw_column(0, "SOUND", on ? val : "--", on ? "/8" : "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
+        draw_column(0, "SOUND", on ? val : "--", on ? "/7" : "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
         u[0] = 'T', u[1] = (char)('1' + song.sel), u[2] = 0;
         if (is_drum(TSEL))
             str_cpy(u, "DR", sizeof u);
@@ -1014,6 +1088,25 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
 {
     if (!steps)
         return;
+    if (g == GR_LPAT) {                                  /* REC on / off, UNDO the last note, CLEAR (twice), MODE PAT / OFF */
+        uint32_t ti = song.sel;
+        if (is_drum(TSEL) || ti >= NPART)
+            return;
+        if (slot == 0u) {
+            arp_prec = steps > 0 ? (uint8_t)(ti + 1u) : 0u;
+            if (steps > 0 && arp_plen[ti] >= ARP_PATN)
+                ui_message("PAT FULL: UNDO / CLEAR");
+        } else if (slot == 1u && steps > 0 && arp_plen[ti]) {
+            arp_plen[ti]--;
+        } else if (slot == 2u && steps > 0 && arp_plen[ti] && lnp_armed(0xD8u, "CLEAR PAT")) {
+            arp_plen[ti] = 0;
+            ui_message("PAT CLEARED");
+        } else if (slot == 3u) {
+            TSEL->p[P_AMODE] = (int16_t)(steps > 0 ? AM_PAT : AM_OFF);
+        }
+        arp_pgen++;
+        return;
+    }
     if (g == GR_LSET) {
         if (slot == 0u) {
             lnp_pos = (uint8_t)clamp((int32_t)lnp_pos + steps, 0, lnp_set.n);

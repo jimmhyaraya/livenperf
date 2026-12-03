@@ -448,6 +448,37 @@ int main(void)
               "power cycle: 2 scenes, scene 1 loaded (eng %u)", trk[0].eng_req);
         lnp_scene_step(1);
         CHECK(lnp_scene == 1 && trk[0].eng_req == 5 && trk[1].p[P_MUTE] && TDRUM->p[P_MUTE], "next scene");
+        {                                                /* 6.3: each sound its own PAT notes, saved with the song */
+            song.sel = 0;
+            arp_plen[0] = 0;
+            lnp_knob(GR_LPAT, 0, 1);
+            CHECK(arp_prec == 1u, "ARP PAT: REC on, track 1");
+            arp_pat[0][0] = 67, arp_pat[0][1] = 71, arp_pat[0][2] = 74, arp_plen[0] = 3;
+            lnp_knob(GR_LPAT, 1, 1);
+            CHECK(arp_plen[0] == 2u, "ARP PAT: UNDO drops the last note");
+            lnp_knob(GR_LPAT, 3, 1);
+            CHECK(trk[0].p[P_AMODE] == AM_PAT, "ARP PAT: MODE PAT");
+            lnp_knob(GR_LPAT, 0, -1);
+            CHECK(lnp_unsaved(), "PAT notes changed: the song unsaved");
+            lnp_put(12, 1);
+            s12 = lnp_song(12);
+            CHECK(s12->ver == LNP_VER && s12->plen[4] == 2u && s12->pat[4][1] == 71u && s12->plen[0] == 0u,
+                  "the song: sound 5 keeps its 2 PAT notes, sound 1 none (%u %u)", s12->plen[4], s12->plen[0]);
+            lnp_scene_step(-1);
+            CHECK(arp_plen[0] == 0u, "scene 1: sound 1 on track 1, its (no) notes");
+            lnp_scene_step(1);
+            CHECK(arp_plen[0] == 2u && arp_pat[0][0] == 67u && arp_pat[0][1] == 71u, "scene 2: sound 5's notes back");
+            lnp_boot();
+            lnp_load_now(12);
+            lnp_scene_step(1);
+            CHECK(arp_plen[0] == 2u && arp_pat[0][1] == 71u, "power cycle: the PAT notes kept");
+            lnp_knob(GR_LPAT, 2, 1);
+            lnp_knob(GR_LPAT, 2, 1);
+            CHECK(arp_plen[0] == 0u, "ARP PAT: CLEAR (twice)");
+            trk[0].p[P_AMODE] = 0;
+            lnp_put(12, 1);
+            lnp_scene_step(-1);
+        }
         lnp_scene_step(1);
         CHECK(lnp_scene == 1, "no scene after the last");
         lnp_show_enter();

@@ -1900,6 +1900,34 @@ static void t_holdtgl(void)
     check(!sounding(t, 64), "HOLD TGL: E4 again: silence");
     t->p[P_AHOLD] = 0;
 }
+/* LIVEnPERF 6.3: ARP PAT, the track's own notes (fixed: any key starts them, none transposes them), recorded by keys */
+static void t_arppat(void)
+{
+    track_t *t = &trk[0];
+    uint32_t s3 = ((67u + 1u) * 131u + 71u + 1u) * 131u + 74u + 1u;
+    reset(120);
+    song.sel = 0; song.octave = 0;
+    t->p[P_AHOLD] = 0; t->p[P_AOCT] = 1; t->p[P_APROB] = 127; t->p[P_CHORD] = 0; t->p[P_TRANS] = 0; t->p[P_QUANT] = 0;
+    t->p[P_AMODE] = 0;
+    arp_prec = 1; arp_plen[0] = 0;                      /* REC: each key adds its note, and sounds as it is */
+    keys(1u << 7); run_block();
+    check(sounding(t, 60), "PAT REC: the key sounds straight");
+    keys(0); run_block(); run_block();
+    keys(1u << 11); keys(0);
+    check(arp_plen[0] == 2u && arp_pat[0][0] == 60u && arp_pat[0][1] == 64u, "PAT REC: C4 E4 recorded in order");
+    arp_prec = 0;
+    arp_pat[0][0] = 67; arp_pat[0][1] = 71; arp_pat[0][2] = 74; arp_plen[0] = 3;
+    t->p[P_AMODE] = 15;                                 /* AM_PAT */
+    run_block(); run_block();
+    keys(1u << 7);                                      /* C4 held: G4 B4 D5 */
+    check(arp_notes(t, 1500) == s3, "PAT: a key held plays the recorded notes (G4 B4 D5)");
+    keys(0); run_block(); run_block();
+    keys(1u << 9);                                      /* another key: the same notes, not transposed */
+    check(arp_notes(t, 1500) == s3, "PAT: another key, the same notes (no transposing)");
+    keys(0);
+    check(arp_notes(t, 200) == 0u, "PAT: the key up, the pattern stops");
+    t->p[P_AMODE] = 0; arp_plen[0] = 0; t->nheld = 0; t->arp_phys = 0;
+}
 static void t_arp191(void)
 {
     track_t *t = &trk[0];
@@ -2151,6 +2179,7 @@ int main(void)
     t_midich();
     t_arp191();
     t_holdtgl();
+    t_arppat();
     t_drdly();
     t_tflt();
     t_usbfull();
