@@ -2,7 +2,8 @@ name: release
 on:
   push:
     tags: ['v*']                 # a tag v0.1 builds the release 0.1, runs every test and publishes it
-    branches: ['livenperf']      # a push to the branch only builds (quick check, no tests, no release)
+    branches: ['livenperf',      # a push to the branch only builds (quick check, no tests, no release)
+               'release-check']  # a push here does what a tag does (release 0.0, every test) but publishes nothing
 concurrency:                     # a newer push to the branch replaces a branch build still running
   group: release-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_type == 'branch' }}
@@ -16,13 +17,15 @@ jobs:
     with:
       # build.sh is not executable in git (mode 644, as in SLOOP): run it through sh
       build: |
-        if [ "$GITHUB_REF_TYPE" = tag ]; then sh ./build.sh --release "${GITHUB_REF_NAME#v}"; else sh ./build.sh; fi
+        if [ "$GITHUB_REF_TYPE" = tag ]; then sh ./build.sh --release "${GITHUB_REF_NAME#v}"
+        elif [ "$GITHUB_REF_NAME" = release-check ]; then sh ./build.sh --release 0.0
+        else sh ./build.sh; fi
       packages: build/*.fwsc
       # the full suite is long: on tags only, so nothing is published untested. It tests build/felucca.fwsc (the
       # development build, as in SLOOP's own runs), so a tag makes that one too, then removes it: only the release
       # package (build/felucca-X.Y.fwsc) is published
       test: |
-        if [ "$GITHUB_REF_TYPE" = tag ]; then
+        if [ "$GITHUB_REF_TYPE" = tag ] || [ "$GITHUB_REF_NAME" = release-check ]; then
           sh ./build.sh > /dev/null
           r=0; sh tests/run_tests.sh || r=1
           rm -f build/felucca.fwsc
