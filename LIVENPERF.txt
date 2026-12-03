@@ -72,6 +72,8 @@ El secuenciador de SLOOP sigue en el código, pero la interfaz ya no lo ofrece:
   SAVE (toque) abre las canciones; mantenido, ya no maneja secciones.
   REC es tap tempo (dos toques o más); ya no graba ni borra la pista al mantenerlo.
   En la pista de batería, EDIT abre KIT y SOUND (sin la grilla de pasos).
+  La pantalla TRACKS muestra SWING, LEVEL y PAN; KNOB 3 queda libre (sin largo de patrón,
+  sin pasos, sin LOOP ni secciones).
   FX, ARP, SEL y GLO mantenidos funcionan como en SLOOP.
 Las pruebas heredadas del secuenciador de SLOOP se compilan con LNP_SEQ_UI=1, que restituye la
 interfaz original solo para ellas.
