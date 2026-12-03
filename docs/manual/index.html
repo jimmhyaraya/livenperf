@@ -222,6 +222,14 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
 
 <section id="midi">
   <h2>7. Control por MIDI</h2>
+  <h3>Escuchar solo un canal</h3>
+  <p>Para que el FM-1 descarte todo lo que no llegue por un canal, hay dos formas (heredadas de SLOOP, en GLO):</p>
+  <ul>
+    <li><b>Un solo canal para todo</b>: GLO → MIDI 2 → <b>IN</b> = CH n. Solo se escucha ese canal, que toca la pista seleccionada; el resto se descarta.</li>
+    <li><b>Un canal por pista</b>: GLO → MIDI → CH1, CH2, CH3 y CH4 (batería), y GLO → MIDI 2 → <b>OTHER</b> = OFF. Cada pista escucha su canal y los demás se descartan. Con OTHER = SEL (valor de fábrica), los canales sin pista tocan la pista seleccionada.</li>
+  </ul>
+  <p>El canal SHOW (abajo) se atiende en ambos casos. El reloj MIDI no tiene canal y se recibe igual.</p>
+  <h3>Navegar el show</h3>
   <p>Con un pedal o controlador MIDI se puede manejar el show sin tocar el FM-1. En <b>GLO → MIDI 4</b>: KNOB 1 <b>SHOW</b> elige el canal (OFF o 1 a 16) y KNOB 2 <b>PC</b> activa (SONG) o desactiva (OFF) el cambio de canción por Program Change. Se guarda con el setlist.</p>
   <div class="table-wrap">
   <table>
