@@ -133,7 +133,8 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <div class="levels">
     <div class="lvl side"><h4>Global <small>· botón GLO, vale para todo el equipo</small></h4><ul>
       <li>MIDI 1 a 3: canales de entrada y salida, reloj, filtro de canal (OTHER).</li>
-      <li>MIDI 4: canal SHOW, Program Change y CC 20 a 25 para navegar el show <span class="new">NEW</span></li>
+      <li>MIDI 4: canal SHOW y Program Change para navegar el show <span class="new">NEW</span></li>
+      <li>MIDI 5: mapa de la pedalera, un CC o NOTE por acción, con LEARN <span class="new">NEW</span></li>
       <li>SYSTEM (incluye la medición de CPU) y TEXTURE.</li>
       <li>Modos ENSAYO y SHOW (mantener HOME 3 s) y pantalla ESCENARIO <span class="new">NEW</span></li></ul></div>
     <div class="down">↓</div>
@@ -351,14 +352,27 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     <thead><tr><th>Mensaje (en el canal SHOW)</th><th>Acción</th></tr></thead>
     <tbody>
       <tr><td>Program Change n</td><td>Canción n+1 del setlist (PC 0 = primera). Con música, queda en espera.</td></tr>
-      <tr><td>CC 20 / CC 21</td><td>Canción anterior / siguiente</td></tr>
-      <tr><td>CC 22 / CC 23</td><td>Escena anterior / siguiente</td></tr>
-      <tr><td>CC 24</td><td>Tap tempo</td></tr>
-      <tr><td>CC 25, valor 0 a 7</td><td>Escena 1 a 8, directa</td></tr>
     </tbody>
   </table>
   </div>
-  <p>CC 20 a 24 actúan con valor 64 o más (lo que envía un pedal al pisarlo). Es recomendable usar para SHOW un canal distinto al de las pistas: esos CC y Program Change no llegan a las pistas.</p>
+  <h3>Mapa de la pedalera (GLO → MIDI 5) <span class="new">NEW</span></h3>
+  <p>Cada acción toma un CC o una NOTE del canal SHOW. KNOB 1 <b>ACTION</b>, KNOB 2 <b>TYPE</b> (CC, NOTE u OFF), KNOB 3 <b>NUMBER</b>, KNOB 4 <b>LEARN</b>: se gira a la derecha y se pisa el pedal; la acción toma lo que envía el pedal (si ese pedal tenía otra acción, la pierde). La pantalla muestra todas las acciones con su CC (C) o NOTE (N). Se guarda con el setlist.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Acción</th><th>Por defecto</th><th>Qué hace</th></tr></thead>
+    <tbody>
+      <tr><td>SONG- / SONG+</td><td>CC 20 / 21</td><td>Canción anterior / siguiente del setlist</td></tr>
+      <tr><td>SCN- / SCN+</td><td>CC 22 / 23</td><td>Escena anterior / siguiente</td></tr>
+      <tr><td>TAP</td><td>CC 24</td><td>Tap tempo (dos toques o más fijan el BPM, con el promedio de los últimos). Cada toque marca además un tiempo: la música se mueve al tiempo más cercano, así que un solo toque la vuelve a alinear con la banda sin cambiar el BPM.</td></tr>
+      <tr><td>SCN1-8</td><td>CC 25</td><td>Escena 1 a 8 directa: un CC por su valor (0 a 7); una NOTE n con las notas n a n+7</td></tr>
+      <tr><td>SND- / SND+</td><td>CC 26 / 27</td><td>Sonido anterior / siguiente de la canción en la pista seleccionada</td></tr>
+      <tr><td>LATCH</td><td>CC 28</td><td>Mantiene una tecla en la pista seleccionada (la tónica de la canción desde C4): su sonido queda sostenido, o su arpegio o PAT sigue sonando. Otra vez: la suelta. Un cambio de canción también la suelta.</td></tr>
+      <tr><td>MUTE</td><td>CC 29</td><td>Silencia el FM-1 de inmediato y suelta todas las notas; STAGE muestra MUTE en rojo. Otra vez: vuelve el sonido.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Un pedal actúa al pisarlo (un CC desde 64, una NOTE on). Es recomendable usar para SHOW un canal distinto al de las pistas: lo mapeado y los Program Change no llegan a las pistas. REC (tap tempo en el FM-1) también marca el tiempo, igual que TAP.</p>
+  <p>Conexión de la pedalera: la entrada MIDI TRS del FM-1 (tipo A), o USB a través de un computador. LIVEnPERF, igual que SLOOP y Felucca, no usa Bluetooth.</p>
 </section>
 
 <section id="mensajes">
