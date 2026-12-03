@@ -395,6 +395,9 @@ static inline int32_t send_thr(int32_t s, int32_t g) { return g ? s + (((127 * 2
 #define TSEL (&trk[song.sel])    /* the selected track */
 #define TDRUM (&trk[TRK_DRUM])
 static int is_drum(const track_t *t) { return t == TDRUM; }
+/* LIVEnPERF: tracks a scene silenced while they still ring (bit per track): no new notes, the tails go on (lnp_song.c
+ * mutes them once their voices are done) */
+static volatile uint8_t lnp_hush;
 /* silent: MUTE, or another track is soloed */
 static int trk_silent(const track_t *t)
 {

@@ -250,6 +250,100 @@ UI_SMALL static void lnp_setobj_find(void)
 #endif
     lnp_setobj_xip = p && len == sizeof(lnp_setobj_t) ? (const lnp_setobj_t *)p : 0;
 }
+/* phase 7.1: the drum grooves built in, a scene's choice (lnp_scn_t.drum bits 1..7: groove + 1, 0 none; bit 0: the drums
+ * on). Written into the drum track's steps when a scene asks for another one: the sequencer plays them with PLAY, at the
+ * song's tempo. A row: lane, level (LV_*), the steps it plays (bit i: step i, up to 16) */
+typedef struct {
+    uint8_t lane, lvl;
+    uint16_t on;
+} lnp_grow_t;
+typedef struct {
+    char name[7];
+    uint8_t len, div, first, n;                  /* steps, DIV (N_SDIV), its rows in LNP_GROW */
+} lnp_groove_t;
+static const lnp_grow_t LNP_GROW[] = {
+    {0, 0, 0x0501}, {2, 0, 0x1010}, {4, 0, 0x5555}, {0, 0, 0x0481},
+    {2, 0, 0x1010}, {4, 0, 0x4444}, {4, 3, 0x1111}, {0, 0, 0x0441},
+    {2, 0, 0x1010}, {4, 0, 0x5555}, {4, 2, 0xAAAA}, {0, 0, 0x0501},
+    {7, 0, 0x1010}, {4, 0, 0x1111}, {4, 2, 0x4444}, {0, 0, 0x0401},
+    {2, 0, 0x0100}, {4, 0, 0x5555}, {0, 0, 0x2449}, {2, 0, 0x1010},
+    {2, 2, 0x8280}, {4, 0, 0x5555}, {4, 2, 0xAAAA}, {0, 0, 0x1111},
+    {3, 0, 0x1010}, {5, 0, 0x4444}, {4, 0, 0x1111}, {4, 2, 0x4444},
+    {0, 0, 0x1111}, {3, 0, 0x1010}, {5, 0, 0x4444}, {13, 2, 0xFFFF},
+    {0, 0, 0x0481}, {2, 0, 0x1010}, {4, 0, 0x5555}, {0, 0, 0x0C01},
+    {2, 0, 0x1010}, {2, 2, 0x0280}, {4, 0, 0x5555}, {0, 0, 0x1111},
+    {2, 0, 0x4848}, {4, 0, 0x5555}, {0, 0, 0x0100}, {7, 0, 0x0100},
+    {4, 0, 0x4444}, {0, 0, 0x0101}, {13, 0, 0xDDDD}, {14, 0, 0x4444},
+    {0, 0, 0x9999}, {7, 0, 0x2449}, {13, 0, 0x5555}, {13, 2, 0xAAAA},
+    {0, 0, 0x9999}, {13, 2, 0xEEEE}, {13, 3, 0x1111}, {7, 0, 0x14A5},
+    {0, 0, 0x0141}, {2, 0, 0x0208}, {4, 0, 0x0B6D}, {12, 0, 0x0A69},
+    {6, 0, 0x0208}, {0, 0, 0x0041}, {2, 0, 0x0208}, {4, 0, 0x0FFF},
+    {0, 0, 0x0001}, {7, 0, 0x0110}, {4, 0, 0x0555}, {13, 2, 0xEEEE},
+    {13, 3, 0x1111}, {14, 0, 0x1424}, {15, 0, 0x0101}, {9, 0, 0x1049},
+    {10, 0, 0x4140}, {13, 0, 0x5555}, {13, 2, 0xAAAA}, {7, 0, 0x1110},
+    {7, 3, 0x0001},
+};
+static const lnp_groove_t LNP_GROOVE[] = {
+    {"ROCK", 16, 2, 0, 3},
+    {"ROCK 2", 16, 2, 3, 4},
+    {"POP", 16, 2, 7, 4},
+    {"BALAD", 16, 2, 11, 4},
+    {"HALF", 16, 2, 15, 3},
+    {"FUNK", 16, 2, 18, 5},
+    {"DISCO", 16, 2, 23, 5},
+    {"HOUSE", 16, 2, 28, 4},
+    {"HIPHOP", 16, 2, 32, 3},
+    {"BREAK", 16, 2, 35, 4},
+    {"DEMBOW", 16, 2, 39, 3},
+    {"REGGAE", 16, 2, 42, 3},
+    {"CUMBIA", 16, 2, 45, 3},
+    {"BOSSA", 16, 2, 48, 4},
+    {"SAMBA", 16, 2, 52, 4},
+    {"SHUFL", 12, 4, 56, 3},
+    {"JAZZ", 12, 4, 59, 2},
+    {"6/8", 12, 1, 61, 3},
+    {"WALTZ", 12, 2, 64, 3},
+    {"PERC", 16, 2, 67, 4},
+    {"TOMS", 16, 2, 71, 4},
+    {"CLICK", 16, 2, 75, 2},
+};
+#define LNP_NGROOVE NELEM(LNP_GROOVE)
+static uint8_t lnp_groove_now;                   /* the groove in the drum steps (+ 1), 0: none written */
+UI_SMALL static uint32_t lnp_scn_groove(const lnp_scn_t *sc)   /* a scene's groove + 1, 0: none */
+{
+    uint32_t g = (uint32_t)sc->drum >> 1;
+    return (sc->drum & 1u) && g <= LNP_NGROOVE ? g : 0u;
+}
+UI_SMALL static void lnp_groove_put(uint32_t g)  /* the drum steps <- groove g - 1 (0: emptied) */
+{
+    track_t *t = TDRUM;
+    uint32_t r, i;
+    if (g > LNP_NGROOVE)
+        g = 0;
+    fm1_irq_off();
+    memset(t->dstep, 0, sizeof t->dstep);
+    memset(t->micro, 0, sizeof t->micro);
+    memset(t->fill, 0, sizeof t->fill);
+    if (g) {
+        const lnp_groove_t *gv = &LNP_GROOVE[g - 1u];
+        for (r = gv->first; r < (uint32_t)gv->first + gv->n && r < NELEM(LNP_GROW); r++) {
+            const lnp_grow_t *w = &LNP_GROW[r];
+            for (i = 0; i < gv->len; i++)
+                if ((w->on >> i) & 1u) {
+                    dstep_t *d = &t->dstep[i];
+                    d->on[w->lane >> 3] |= (uint8_t)(1u << (w->lane & 7u));
+                    d->lvl[w->lane >> 2] = (uint8_t)((d->lvl[w->lane >> 2] & ~(3u << 2u * (w->lane & 3u))) |
+                                                     (uint32_t)w->lvl << 2u * (w->lane & 3u));
+                }
+        }
+        t->p[P_SLEN] = gv->len;
+        t->p[P_SDIV] = gv->div;
+    }
+    t->seq_active = g ? 1u : 0u;
+    fm1_irq_on();
+    lnp_groove_now = (uint8_t)g;
+}
+
 UI_SMALL static void lnp_scn_default(lnp_scn_t *sc)     /* scene 1: sounds 1, 2, 3 on tracks 1, 2, 3, the drums on */
 {
     memset(sc, 0, sizeof(lnp_scn_t) * LNP_SCN);
@@ -270,7 +364,8 @@ UI_SMALL static void lnp_scn_read(uint32_t k, lnp_scn_t *sc)    /* song k's scen
         for (t = 0; t < 3u; t++)
             if (sc[i].snd[t] >= LNP_SND)
                 sc[i].snd[t] = LNP_NONE;
-        sc[i].drum = sc[i].drum ? 1u : 0u;
+        if (!(sc[i].drum & 1u) || (uint32_t)(sc[i].drum >> 1) > LNP_NGROOVE)
+            sc[i].drum &= 1u;                            /* (7.1: a groove only with the drums on) */
     }
 }
 UI_SMALL static uint32_t lnp_scn_count(void)            /* scenes 1..n in use (scene 1 always) */
@@ -476,6 +571,14 @@ UI_SMALL static void lnp_ovr_one(uint32_t t, uint32_t k, int32_t v)   /* v < 0: 
         lnp_ovr &= (uint16_t)~b;
     }
 }
+UI_SMALL static int lnp_ringing(uint32_t t)               /* a voice of track t still sounding (its release too) */
+{
+    uint32_t i;
+    for (i = 0; i < NVOICE; i++)
+        if (trk[t].v[i].active)
+            return 1;
+    return 0;
+}
 UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
 {
     const lnp_song_t *s;
@@ -493,16 +596,28 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
                 lnp_sound_to(&trk[t], s, &s->snd[w], cut);
             }
             lnp_tsnd[t] = (uint8_t)w;
+            lnp_hush &= (uint8_t)~(1u << t);
             trk[t].p[P_MUTE] = 0;
         } else {
-            trk[t].p[P_MUTE] = 1;
+            if (!cut && !trk[t].p[P_MUTE] && lnp_ringing(t)) {   /* still sounding: no new notes, its notes released */
+                lnp_hush |= (uint8_t)(1u << t);          /* and their tails ring out (a song: cut, muted at once) */
+                kh_release(&trk[t]);
+                fm1_irq_off();
+                trk_all_off(&trk[t]);
+                fm1_irq_on();
+            } else {
+                lnp_hush &= (uint8_t)~(1u << t);
+                trk[t].p[P_MUTE] = 1;
+            }
             lnp_tsnd[t] = LNP_NONE;
         }
         lnp_ovr_one(t, 0, sc->arp[t] ? clamp(sc->arp[t] - 1, TP[P_AMODE].min, TP[P_AMODE].max) : -1);
         lnp_ovr_one(t, 1, (sc->dry >> t) & 1u ? 0 : -1);
         lnp_ovr_one(t, 2, (sc->dry >> t) & 1u ? 0 : -1);
     }
-    TDRUM->p[P_MUTE] = (int16_t)!sc->drum;
+    TDRUM->p[P_MUTE] = (int16_t)!(sc->drum & 1u);
+    if (lnp_scn_groove(sc) != lnp_groove_now && (lnp_scn_groove(sc) || lnp_groove_now))
+        lnp_groove_put(lnp_scn_groove(sc));             /* (7.1: none asked, none written: the steps left alone) */
     lnp_scene = (uint8_t)n;
     lnp_gen++;
     ui.force = 1;
@@ -581,6 +696,14 @@ UI_SMALL static void lnp_midi_poll(void)
 UI_SMALL static void lnp_poll(void)
 {
     lnp_midi_poll();
+    if (lnp_hush) {                                      /* (a scene's silent tracks: muted once their tails end) */
+        uint32_t t;
+        for (t = 0; t < NPART; t++)
+            if (((lnp_hush >> t) & 1u) && !lnp_ringing(t)) {
+                trk[t].p[P_MUTE] = 1;
+                lnp_hush &= (uint8_t)~(1u << t);
+            }
+    }
     if (arp_prec && (cur_page()->graph != GR_LPAT || arp_prec != song.sel + 1u || ui.home))
         arp_prec = 0;                                    /* (6.3: REC only on ARP PAT, on its track) */
     if (lnp_cue != LNP_NONE && !song.playing)
@@ -901,7 +1024,8 @@ UI_SMALL static void lnp_graph(uint32_t g)
                 cv_text((int32_t)x, y, &FONT_S, nm, w < LNP_SND ? TE_COL[t] : C_DIM);
                 x += 52;
             }
-            cv_text(188, y, &FONT_S, lnp_scn[sc].drum ? "DR" : "--", lnp_scn[sc].drum ? TE_COL[3] : C_DIM);
+            cv_text(188, y, &FONT_S, lnp_scn_groove(&lnp_scn[sc]) ? "GR" : (lnp_scn[sc].drum & 1u) ? "DR" : "--",
+                    (lnp_scn[sc].drum & 1u) ? TE_COL[3] : C_DIM);
             if (lnp_scn[sc].dry || lnp_scn[sc].arp[0] || lnp_scn[sc].arp[1] || lnp_scn[sc].arp[2])
                 cv_rect(206, y + 5, 3, 3, TE_COL[2]);         /* (its own arp / FX: a dot) */
             if (sc == lnp_scene)
@@ -1001,7 +1125,9 @@ UI_SMALL static void lnp_columns(uint32_t g)
         fmt_int(val, (int32_t)lnp_scn_sel + 1);
         draw_column(0, "SCENE", !on ? "--" : ex ? val : "NEW", "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
         if (g == GR_LSCN2) {
-            draw_column(1, "DRUMS", !ex ? "--" : lnp_scn[lnp_scn_sel].drum ? "ON" : "OFF", "", ex ? VAL(1u) : C_DIM, -1,
+            uint32_t gq = ex ? lnp_scn_groove(&lnp_scn[lnp_scn_sel]) : 0u;
+            draw_column(1, "DRUMS", !ex ? "--" : gq ? LNP_GROOVE[gq - 1u].name : (lnp_scn[lnp_scn_sel].drum & 1u) ? "KEYS" : "OFF", "",
+                        ex ? VAL(1u) : C_DIM, -1,
                         ICON_AUTO);
             draw_column(2, "FX", !ex ? "--" : lnp_scn[lnp_scn_sel].dry ? "DRY" : "SND", "", ex ? VAL(2u) : C_DIM, -1,
                         ICON_AUTO);
@@ -1306,7 +1432,9 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             lnp_gen++;
             return;
         } else if (slot == 1u) {
-            lnp_scn[sc].drum = steps > 0;
+            int32_t ix = (lnp_scn[sc].drum & 1u) ? 1 + (int32_t)lnp_scn_groove(&lnp_scn[sc]) : 0;   /* OFF, KEYS, the grooves */
+            ix = clamp(ix + steps, 0, (int32_t)LNP_NGROOVE + 1);
+            lnp_scn[sc].drum = (uint8_t)(ix ? ((uint32_t)(ix - 1) << 1) | 1u : 0u);
         } else if (slot == 2u) {
             lnp_scn[sc].dry = steps > 0 ? 7u : 0u;
         } else if (slot == 3u && steps > 0) {

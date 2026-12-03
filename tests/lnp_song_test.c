@@ -479,6 +479,69 @@ int main(void)
             lnp_put(12, 1);
             lnp_scene_step(-1);
         }
+        {                                                /* 7.1: a built-in groove a scene */
+            lnp_scene_step(1);
+            lnp_scn_sel = 1;
+            lnp_knob(GR_LSCN2, 1, 2);                    /* OFF -> KEYS -> ROCK */
+            CHECK(lnp_scn_groove(&lnp_scn[1]) == 1u && !TDRUM->p[P_MUTE], "SCENES 2: DRUMS ROCK, the drums on");
+            CHECK((TDRUM->dstep[0].on[0] & 1u) && (TDRUM->dstep[4].on[0] & 4u) && (TDRUM->dstep[2].on[0] & 16u) &&
+                  !(TDRUM->dstep[1].on[0] | TDRUM->dstep[1].on[1]) && TDRUM->p[P_SLEN] == 16 && TDRUM->p[P_SDIV] == 2,
+                  "ROCK written: kick 1, snare 5, hat 3, step 2 empty");
+            lnp_scene_step(-1);
+            CHECK(lnp_groove_now == 0u && !(TDRUM->dstep[0].on[0] | TDRUM->dstep[4].on[0]), "scene 1 (KEYS): the steps emptied");
+            lnp_knob(GR_LSCN2, 1, 30);
+            CHECK(lnp_scn_groove(&lnp_scn[1]) == LNP_NGROOVE, "the last groove (%u)", lnp_scn_groove(&lnp_scn[1]));
+            lnp_knob(GR_LSCN2, 1, -40);
+            CHECK(lnp_scn[1].drum == 0u && TDRUM->p[P_MUTE], "DRUMS all the way down: OFF");
+            lnp_knob(GR_LSCN2, 1, 1);
+            lnp_knob(GR_LSCN2, 1, 6);                    /* KEYS -> FUNK (6) */
+            frames(120);
+            lnp_boot();
+            lnp_load_now(12);
+            lnp_scene_step(1);
+            CHECK(lnp_scn_groove(&lnp_scn[1]) == 6u && lnp_groove_now == 6u, "power cycle: scene 2 keeps FUNK");
+            {                                            /* playing: a scene change keeps the time */
+                uint32_t a0, b0;
+                int16_t bpm = song.g[G_BPM];
+                lnp_scene_step(-1);
+                lnp_scn_sel = 0;
+                lnp_knob(GR_LSCN2, 1, 2);                /* scene 1: ROCK; scene 2: FUNK */
+                song.playing = 1;
+                frames(30);
+                a0 = TDRUM->seq_abs;
+                lnp_scene_step(1);
+                frames(1);
+                b0 = TDRUM->seq_abs;
+                frames(30);
+                CHECK(song.playing && song.g[G_BPM] == bpm && lnp_groove_now == 6u && b0 >= a0 && b0 - a0 <= 2u &&
+                      TDRUM->seq_abs > b0 && TDRUM->seq_idx == TDRUM->seq_abs % 16u,
+                      "playing, scene 2: FUNK goes on from the same place in the bar (%u -> %u -> %u)", a0, b0, TDRUM->seq_abs);
+                lnp_scene_step(-1);                      /* a tail: track 2 rings out into a scene without it */
+                frames(2);
+                trk[1].p[P_REL] = 100;
+                trk_note_on(&trk[1], 60, 100);
+                frames(2);
+                lnp_scene_step(1);                       /* scene 2: track 2 silent */
+                frames(1);
+                CHECK(lnp_ringing(1) && !trk[1].p[P_MUTE] && (lnp_hush & 2u), "scene change: track 2's tail rings on");
+                trk_note_on(&trk[1], 64, 100);
+                {
+                    uint32_t i, n64 = 0;
+                    for (i = 0; i < NVOICE; i++) n64 |= trk[1].v[i].active && trk[1].v[i].note == 64;
+                    CHECK(!n64, "a ringing-out track takes no new note");
+                }
+                frames(600);
+                CHECK(!lnp_ringing(1) && trk[1].p[P_MUTE] && !(lnp_hush & 2u), "its tail over: muted");
+                song.playing = 0;
+                frames(5);
+                lnp_scn_sel = 0;
+                lnp_knob(GR_LSCN2, 1, -1);
+                lnp_scn_sel = 1;
+            }
+            lnp_knob(GR_LSCN2, 1, -40);
+            frames(120);
+            lnp_scene_step(-1);
+        }
         lnp_scene_step(1);
         CHECK(lnp_scene == 1, "no scene after the last");
         lnp_show_enter();
