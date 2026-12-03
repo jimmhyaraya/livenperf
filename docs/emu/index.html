@@ -114,9 +114,9 @@ kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--rul
   <p>El firmware LIVEnPERF para el FM-1 corriendo en el navegador, compilado desde el mismo código fuente que va al equipo. No hace falta un FM-1. Lo que guardes queda en este navegador.</p>
   <h3>Teclado del computador</h3>
   <p class="kb">
-  <span><kbd>Z</kbd>–<kbd>'</kbd> <kbd>Q</kbd>–<kbd>O</kbd> teclas</span>
+  <span><kbd>A</kbd>–<kbd>'</kbd> teclas blancas, <kbd>W</kbd>–<kbd>[</kbd> negras</span>
+  <span><kbd>Z</kbd> <kbd>X</kbd> OCT− OCT+</span>
   <span><kbd>1</kbd>–<kbd>=</kbd> FX … REC</span>
-  <span><kbd>[</kbd> <kbd>]</kbd> OCT</span>
   <span><kbd>↑</kbd> <kbd>↓</kbd> SELECT</span>
   <span><kbd>←</kbd> <kbd>→</kbd> ALGORITHM</span>
   <span><kbd>Shift</kbd>-clic deja un botón apretado</span>
@@ -372,15 +372,14 @@ build(tall.matches ? "tall" : "wide");
 tall.addEventListener("change", () => build(tall.matches ? "tall" : "wide"));
 document.fonts?.load("16px DotGothic16").then(() => build(layout), () => {});   // the labels' width: the hit areas
 
-// the computer keyboard, every key one control: F3..A#4 on the Z (white) and A (black) rows, B4..G5 on Q..O
-// in semitones, the twelve buttons on the number row in the panel's order (held while the key is), [ ] OCT
+// the computer keyboard, laid out as most soft synths and DAWs do: F3..B4 on the A row (white) and the Q row (black),
+// Z / X the OCT buttons (the higher keys: OCT+ or the mouse), the twelve buttons on the number row in the panel's order
 const KEYMAP = {};
-["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM", "Comma", "Period", "Slash"].forEach((c, i) => KEYMAP[c] = { key: WHITE[i] });
-[["KeyS", 1], ["KeyD", 3], ["KeyF", 5], ["KeyH", 8], ["KeyJ", 10], ["KeyL", 13], ["Semicolon", 15], ["Quote", 17]].forEach(([c, k]) => KEYMAP[c] = { key: k });
-["KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "KeyY", "KeyU", "KeyI", "KeyO"].forEach((c, i) => KEYMAP[c] = { key: 18 + i });
+["KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyL", "Semicolon", "Quote"].forEach((c, i) => KEYMAP[c] = { key: WHITE[i] });
+[["KeyW", 1], ["KeyE", 3], ["KeyR", 5], ["KeyY", 8], ["KeyU", 10], ["KeyO", 13], ["KeyP", 15], ["BracketLeft", 17]].forEach(([c, k]) => KEYMAP[c] = { key: k });
 ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0", "Minus", "Equal"]
   .forEach((c, i) => KEYMAP[c] = { btn: B[[...ROW1, ...ROW2][i]] });
-Object.assign(KEYMAP, { BracketLeft: { btn: B["OCT-"] }, BracketRight: { btn: B["OCT+"] } });
+Object.assign(KEYMAP, { KeyZ: { btn: B["OCT-"] }, KeyX: { btn: B["OCT+"] } });
 const ARROWS = { ArrowUp: [EN.SELECT, 1], ArrowDown: [EN.SELECT, -1], ArrowRight: [EN.ALGORITHM, 1], ArrowLeft: [EN.ALGORITHM, -1] };
 addEventListener("keydown", (e) => {
   if (!node || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.(".hit.knob")) return;
