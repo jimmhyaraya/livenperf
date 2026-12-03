@@ -52,8 +52,8 @@ carga al detener (PLAY).
 Las canciones ocupan la memoria del sample de usuario USR4, que deja de estar disponible
 (USR1 a USR3 se mantienen). USR4 y USR3+4 ya no aparecen en las listas de SAMPLE, GRAIN ni de kits.
 
-SONIDOS Y ESCENAS (fase 3, primera versión)
--------------------------------------------
+SONIDOS Y ESCENAS (fase 3)
+--------------------------
 Cada canción tiene hasta 8 sonidos y hasta 8 escenas. Una escena dice qué sonido toca cada
 pista de síntesis (1 a 3, o ninguno) y si la batería suena. Al cargar una canción se aplica
 la escena 1. Una canción nueva parte con los sonidos 1 a 4 (las tres pistas y la batería) y una
@@ -66,13 +66,32 @@ escena.
             KNOB 2, 3 y 4 el sonido de las pistas 1, 2 y 3 ("--" = en silencio). Se escucha al
             momento. Si tres sonidos polifónicos suenan juntos se muestra un aviso (comparten
             8 voces).
-  SCENES 2  KNOB 2 batería ON/OFF; KNOB 3 ERASE borra la escena (la escena 1 no se borra).
+  SCENES 2  KNOB 2 batería ON/OFF; KNOB 3 FX: SND (los envíos DLY / REV de cada sonido) o
+            DRY (las tres pistas sin envíos); KNOB 4 ERASE borra la escena (la 1 no se borra).
+  SCENES 3  KNOB 2, 3 y 4 el arpegiador de las pistas 1, 2 y 3: SND (el del sonido), OFF, UP,
+            DN, ... Un punto en la lista marca las escenas con arpegiador o FX propios.
+  SCN NAME  KNOB 2 posición (1-6), KNOB 3 carácter, KNOB 4 DEL. Sin nombre se ve "SCN n".
+            El nombre aparece en ESCENARIO y en el aviso al cambiar de escena.
+El arpegiador y los envíos de una escena no se graban en el sonido: al guardar, cada sonido
+conserva sus propios valores, que vuelven en las escenas que dicen SND.
 Las escenas se guardan solas 1,5 s después del último cambio (con la música detenida) y al
 guardar la canción. SONGS > SAVE guarda cada pista en el sonido del que vino.
 En ESCENARIO (ensayo y Show): ENV y LFO pasan a la escena anterior y siguiente, al momento.
 En Show, SEQ abre la capa STAGE: la siguiente tecla blanca elige (1-8 escena, 9-16 sonido
 para la pista seleccionada); esa tecla no suena. SEQ otra vez la cierra.
-Pendiente de la fase 3: nombres de escena, estado del arpegiador y de los efectos por escena.
+
+NAVEGACIÓN POR MIDI (fase 4)
+----------------------------
+GLO > MIDI 4: KNOB 1 SHOW, el canal (OFF o 1-16), KNOB 2 PC (SONG u OFF). Se guarda con el setlist.
+En ese canal:
+  Program Change n     canción n+1 del setlist (con la música en marcha queda en espera)
+  CC 20 / CC 21        canción anterior / siguiente (valor 64 o más: un pedal al pisar)
+  CC 22 / CC 23        escena anterior / siguiente
+  CC 24                tap tempo
+  CC 25                escena directa: valor 0-7 = escena 1-8
+Esos CC y los Program Change del canal SHOW no llegan a las pistas. Con PC en OFF, los Program
+Change siguen cambiando el sonido de las pistas como en SLOOP.
+Con reloj MIDI externo (GLO > SYSTEM > SYNC en USB o TRS, y el reloj llegando) el tap tempo no cambia el BPM y muestra "EXT CLOCK".
 
 PANTALLA ESCENARIO, ENSAYO Y SHOW
 ---------------------------------
@@ -105,8 +124,8 @@ interfaz original solo para ellas.
 
 PRÓXIMOS PASOS
 --------------
-Ocultar USR4 en las listas de samples.
-Fase 3 (resto): nombres de escena, arpegiador y efectos por escena. Fase 4: navegación por MIDI. Revisar el aviso de costo de CPU antes de instalar en el FM-1.
+Medir el uso de CPU en el FM-1 (GLO > SYSTEM, KNOB 4) antes de usarlo en vivo.
+Fase 5 según la especificación.
 
 CRÉDITOS
 --------

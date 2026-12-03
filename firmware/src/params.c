@@ -385,7 +385,7 @@ enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE,
        FAM_COUNT };
 enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_SONG, SC_DRUM };
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
-       GR_SLCR, GR_INS, GR_LSET, GR_LSONG, GR_LLIB, GR_LNAME, GR_LSND, GR_LSCN, GR_LSCN2, GR_LSCN3, GR_LSCNN };   /* LIVEnPERF: SETLIST, SONG, SONGS, NAME (lnp_song.c) */
+       GR_SLCR, GR_INS, GR_LSET, GR_LSONG, GR_LLIB, GR_LNAME, GR_LSND, GR_LSCN, GR_LSCN2, GR_LSCN3, GR_LSCNN, GR_LMIDI };   /* LIVEnPERF: SETLIST, SONG, SONGS, NAME (lnp_song.c) */
 
 typedef struct {
     const char *title;
@@ -424,6 +424,7 @@ static const page_t PAGES[] = {
                                                                            * setting in these two pages (IN and OUT on
                                                                            * SYSTEM too, the drums' channel on DRUMS) */
     {"MIDI 3", FAM_GLO, SC_GLOBAL, GR_NONE, {G_FXCH, G_DRMAP, G_RMCH, G_CLKOUT}},   /* 2.7: the punch-in FX over MIDI */
+    {"MIDI 4", FAM_GLO, SC_GLOBAL, GR_LMIDI, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF: SHOW CH, PC (lnp_song.c) */
     {"TEXTURE", FAM_GLO, SC_GLOBAL, GR_NONE, {G_TXSRC, G_TXLVL, G_TXTONE, G_TXMOVE}},   /* 2.6: the bed under the mix */
     {"TEXTURE 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_TXRATE, G_TXWHEN, G_TXDUCK, 0xFF}},
     {"SETLIST", FAM_SAVE, SC_GLOBAL, GR_LSET, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF (lnp_song.c): POS SONG MOVE GO */

@@ -1240,7 +1240,7 @@ UI_SMALL static void ui_input(void)
         if (lnp_stage) {                                /* LIVEnPERF: HOME closes the stage screen, */
             lnp_stage = 0;
             ui.force = 1;
-        } else if (!ui.home && LNP_PAGE(cur_page())) {  /* and opens it from SETLIST / SONG / SONGS */
+        } else if (!ui.home && LNP_PAGE(cur_page()) && cur_fam() == FAM_SAVE) {   /* and opens it from SETLIST / SONG / SONGS */
             lnp_stage = 1;
             ui.force = 1;
         } else if (!ui.home && cur_page()->scope == SC_TRK && !vis_on)

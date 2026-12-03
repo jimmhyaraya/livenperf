@@ -1816,6 +1816,15 @@ static void drum_input(uint32_t lane, uint32_t lvl, uint32_t rat, int rec);
  * the UI turns them into the panel's buttons (ui_input.c remote_poll). An up waits until the down was seen, so a tap
  * sent as two messages at once is still a tap */
 #define REMOTE_CC0 102u
+/* LIVEnPERF (phase 4): the Show channel (GLO > MIDI 4 > SHOW CH, kept with the setlist): Program Change n the set's song
+ * n + 1 (PC: OFF leaves Program Change to the tracks), CC 20 / 21 the previous / next song, 22 / 23 the previous / next
+ * scene, 24 tap tempo (each from 64: a footswitch's press), 25 the scene 1..8 direct (value 0..7). Queued here for the
+ * UI (lnp_song.c lnp_midi_poll); the CCs 20..25 and the PCs of that channel go nowhere else */
+#define LNP_CC0 20u
+#define LNP_MQ 8u
+static volatile uint8_t lnp_mch, lnp_mpc_off;      /* the channel + 1 (0 OFF); 1: Program Change not taken */
+static volatile uint16_t lnp_mq[LNP_MQ];
+static volatile uint8_t lnp_mq_w, lnp_mq_r;
 static volatile uint32_t remote_lbl, remote_up;   /* labels held, labels let go (not yet seen down) */
 static void remote_cc(uint32_t k, uint32_t value)
 {
@@ -3458,6 +3467,14 @@ static void events_block(uint32_t n)
         mi_r++;
         if ((pkt & 15u) == 0xFu) {                    /* clock / transport: cable 0 USB, 1 TRS */
             mclk_event((pkt >> 8) & 0xFFu, ((pkt >> 4) & 15u) ? 2u : 1u);
+            continue;
+        }
+        if (lnp_mch && ch == lnp_mch - 1u &&
+            ((st == 0xC0u && !lnp_mpc_off) || (st == 0xB0u && d1 >= LNP_CC0 && d1 <= LNP_CC0 + 5u))) {
+            if ((uint8_t)(lnp_mq_w - lnp_mq_r) < LNP_MQ) {   /* LIVEnPERF: the Show channel, for the UI */
+                lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(st == 0xC0u ? 0x8000u | d1 : (d1 - LNP_CC0) << 8 | d2);
+                lnp_mq_w++;
+            }
             continue;
         }
         if (song.g[G_RMCH] && ch == (uint32_t)song.g[G_RMCH] - 1u && st == 0xB0u && d1 >= REMOTE_CC0 &&

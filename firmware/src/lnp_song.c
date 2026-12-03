@@ -231,6 +231,8 @@ UI_SMALL static void lnp_boot(void)
         lnp_show = 0;
     }
     lnp_ly_off = lnp_show ? 0xFEu : LNP_LY_REH;
+    lnp_mch = lnp_set.rsv[1] <= 16u ? lnp_set.rsv[1] : 0u;   /* (phase 4: the Show channel, PC on / off) */
+    lnp_mpc_off = lnp_set.rsv[2] & 1u;
 }
 
 /* -------------------------------------------------- tracks <-> a song --- */
@@ -506,8 +508,37 @@ UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next 
 }
 
 /* main loop, once a frame: a cued song at STOP; the setlist into flash 1.5 s after its last change, stopped */
+static void tap_tempo(void);
+static void lnp_step(int32_t d);
+/* phase 4: what the Show channel asked (seq.c lnp_mq), in the main loop as the buttons */
+UI_SMALL static void lnp_midi_poll(void)
+{
+    while (lnp_mq_r != lnp_mq_w) {
+        uint32_t e = lnp_mq[lnp_mq_r % LNP_MQ], k = (e >> 8) & 0x7Fu, v = e & 0x7Fu;
+        lnp_mq_r++;
+        if (e & 0x8000u) {                               /* PC n: the set's song n + 1 (playing: CUE) */
+            if (v < lnp_set.n)
+                lnp_go(lnp_set.slot[v]);
+            else
+                ui_message("NO SUCH SONG");
+        } else if (k == 5u) {                            /* CC 25: scene v + 1 */
+            if (lnp_cur != LNP_NONE && v < lnp_scn_count())
+                lnp_scene_go(v);
+            else
+                ui_message("NO SUCH SCENE");
+        } else if (v >= 64u) {
+            if (k < 2u)
+                lnp_step(k ? 1 : -1);
+            else if (k < 4u)
+                lnp_scene_step(k == 3u ? 1 : -1);
+            else
+                tap_tempo();
+        }
+    }
+}
 UI_SMALL static void lnp_poll(void)
 {
+    lnp_midi_poll();
     if (lnp_cue != LNP_NONE && !song.playing)
         lnp_load_now(lnp_cue);
     if (lnp_set_dirty && !song.playing && !lnp_show && fm1_ms - lnp_set_t0 > 1500u)
@@ -708,6 +739,13 @@ UI_SMALL static void lnp_graph(uint32_t g)
             x += w;
         }
         cv_text(14, 60, &FONT_S, "KNOB 4 TWICE: SAVE THE NAME", C_DIM);
+        return;
+    }
+    if (g == GR_LMIDI) {                                 /* what the Show channel does */
+        static const char *const L[5] = {"PC n     SONG n+1 OF THE SET", "CC 20/21 SONG - / +", "CC 22/23 SCENE - / +",
+                                         "CC 24    TAP TEMPO", "CC 25    SCENE 1-8 (0-7)"};
+        for (row = 0; row < 5; row++)
+            cv_text(14, 4 + row * 18, &FONT_S, L[row], !lnp_mch || (!row && lnp_mpc_off) ? C_DIM : C_HI);
         return;
     }
     if (g == GR_LSND || LNP_SCNPG(g)) {
@@ -915,6 +953,15 @@ UI_SMALL static void lnp_columns(uint32_t g)
                 str_cpy(val, "--", sizeof val);
             draw_column(t + 1u, TL[t], val, "", on ? VAL(t + 1u) : C_DIM, -1, ICON_AUTO);
         }
+        return;
+    }
+    if (g == GR_LMIDI) {
+        if (lnp_mch)
+            fmt_int(val, lnp_mch);
+        draw_column(0, "SHOW", lnp_mch ? val : "OFF", "", VAL(0u), -1, ICON_AUTO);
+        draw_column(1, "PC", lnp_mpc_off ? "OFF" : "SONG", "", lnp_mch ? VAL(1u) : C_DIM, -1, ICON_AUTO);
+        draw_column(2, "CC", "20-25", "", lnp_mch ? C_HI : C_DIM, -1, ICON_AUTO);
+        draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
         return;
     }
     if (g == GR_LLIB) {
@@ -1179,6 +1226,18 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
         }
         lnp_scn[sc].used = LNP_SCN_USED;
         lnp_scene_apply(sc, 0);
+        lnp_set_touch();
+        return;
+    }
+    if (g == GR_LMIDI) {                                 /* kept with the setlist */
+        if (slot == 0u)
+            lnp_mch = (uint8_t)clamp((int32_t)lnp_mch + steps, 0, 16);
+        else if (slot == 1u)
+            lnp_mpc_off = steps < 0;
+        else
+            return;
+        lnp_set.rsv[1] = lnp_mch;
+        lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & ~1u) | lnp_mpc_off);
         lnp_set_touch();
         return;
     }

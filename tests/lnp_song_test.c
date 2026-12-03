@@ -521,6 +521,66 @@ int main(void)
         lnp_knob(GR_LSCNN, 3, 1);
         lnp_set_save();
     }
+    {                                                    /* phase 4: the Show channel (GLO > MIDI 4) */
+        static int32_t ob[2u * 64u];
+        int16_t bpm0;
+        uint32_t i0;
+#define LNP_MIN(st, d1, d2) do { midi_in_q[mi_w % MQ] = ((st) >> 4) | (uint32_t)(st) << 8 | (uint32_t)(d1) << 16 | \
+                                 (uint32_t)(d2) << 24; mi_w++; mix_block(ob, 64); frames(2); } while (0)
+        mi_r = mi_w;
+        lnp_knob(GR_LMIDI, 0, 5);                        /* SHOW CH 5 */
+        CHECK(lnp_mch == 5 && lnp_set.rsv[1] == 5, "MIDI 4: SHOW CH 5");
+        CHECK(lnp_set.n >= 2u, "the set has two songs (%u)", (unsigned)lnp_set.n);
+        song.playing = 0;
+        LNP_MIN(0xC4u, 1, 0);                            /* PC 1 on channel 5: the set's song 2 */
+        CHECK(lnp_cur == lnp_set.slot[1], "PC 1: the set's song 2 (%u)", (unsigned)lnp_cur);
+        LNP_MIN(0xC3u, 0, 0);                            /* another channel: nothing */
+        CHECK(lnp_cur == lnp_set.slot[1], "PC on another channel: not the set's");
+        LNP_MIN(0xB4u, 20, 127);                         /* CC 20: the previous song */
+        CHECK(lnp_cur == lnp_set.slot[0], "CC 20: the previous song");
+        LNP_MIN(0xB4u, 21, 0);                           /* (a release: nothing) */
+        CHECK(lnp_cur == lnp_set.slot[0], "CC 21 at 0: nothing");
+        LNP_MIN(0xB4u, 21, 127);
+        CHECK(lnp_cur == lnp_set.slot[1], "CC 21: the next song");
+        lnp_scn_sel = 1;                                 /* a second scene, then CC 23 / 22 / 25 */
+        lnp_knob(GR_LSCN, 1, 1);
+        lnp_scene_apply(0, 0);
+        LNP_MIN(0xB4u, 23, 127);
+        CHECK(lnp_scene == 1, "CC 23: the next scene");
+        LNP_MIN(0xB4u, 22, 127);
+        CHECK(lnp_scene == 0, "CC 22: the previous scene");
+        LNP_MIN(0xB4u, 25, 1);
+        CHECK(lnp_scene == 1, "CC 25 = 1: scene 2");
+        LNP_MIN(0xB4u, 25, 7);
+        CHECK(lnp_scene == 1 && strcmp(ui.msg, "NO SUCH SCENE") == 0, "CC 25 = 7: no scene 8");
+        bpm0 = song.g[G_BPM];
+        for (i0 = 0; i0 < 3u; i0++) {                    /* CC 24: tap tempo, ~113 BPM (500 ms + the frames) */
+            LNP_MIN(0xB4u, 24, 127);
+            fm1_ms += 500u;
+        }
+        CHECK(song.g[G_BPM] >= 105 && song.g[G_BPM] <= 120, "CC 24: tap tempo (%d, was %d)", song.g[G_BPM], bpm0);
+        lnp_knob(GR_LMIDI, 1, -1);                       /* PC OFF: the tracks' again */
+        LNP_MIN(0xC4u, 0, 0);
+        CHECK(lnp_cur == lnp_set.slot[1], "PC OFF: the set does not move");
+        lnp_knob(GR_LMIDI, 1, 1);
+        song.playing = 1;
+        LNP_MIN(0xC4u, 0, 0);
+        CHECK(lnp_cur == lnp_set.slot[1] && lnp_cue == lnp_set.slot[0], "PC while playing: CUE");
+        song.playing = 0;
+        frames(2);
+        lnp_knob(GR_LMIDI, 0, -16);
+        CHECK(!lnp_mch, "SHOW CH OFF");
+        song.g[G_BPM] = bpm0;
+        song.g[G_SYNC] = 1;                              /* an external clock: tap does nothing, says so */
+        mclk.alive = 1;
+        mclk.last_ms = fm1_ms;
+        tap_tempo();
+        tap_tempo();
+        CHECK(song.g[G_BPM] == bpm0 && strcmp(ui.msg, "EXT CLOCK") == 0, "tap with an external clock: EXT CLOCK");
+        song.g[G_SYNC] = 0;
+        mclk.alive = 0;
+#undef LNP_MIN
+    }
     {                                                    /* USR4 out of the lists: its flash holds the songs */
         int32_t k1, seen4 = 0;
         for (k1 = 0; k1 < (int32_t)DRUM_KITS; k1++) {
