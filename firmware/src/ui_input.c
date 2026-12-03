@@ -1136,6 +1136,11 @@ UI_SMALL static void ui_input(void)
     midi_entry();                                       /* (the STEP page's MIDI notes: read every frame, 2.6) */
     if (lnp_home_poll())                                /* LIVEnPERF: HOME held 3 s, rehearsal <-> Show */
         return;
+    if (lnp_ask) {                                      /* RF-11: unsaved changes, before Show (lnp_song.c) */
+        kb_grid = 0;
+        lnp_ask_input(pressed, home);
+        return;
+    }
     if (lnp_show) {                                     /* Show: the stage controls only (lnp_song.c) */
         kb_grid = 0;
         lnp_show_input(pressed, home);

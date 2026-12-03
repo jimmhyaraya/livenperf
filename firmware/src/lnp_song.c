@@ -727,7 +727,7 @@ UI_SMALL static void lnp_stage_draw(void)
     char b[24], nm[13];
     uint32_t ring = lnp_home_held(), msg = ui.msg_t ? str_hash(2166136261u, ui.msg) : 0u, i, x;
     uint32_t sig = lnp_sig() ^ (uint32_t)song.playing * 0x9E3779B9u ^ (ring / 50u) * 40503u ^ msg ^ lnp_show * 7u ^
-                   lnp_show_list * 11u ^ (uint32_t)song.octave * 97u ^ (lnp_cue != LNP_NONE ? (ui.frame / 8u) & 1u : 0u);
+                   lnp_show_list * 11u ^ lnp_ask * 0x51ED27u ^ (uint32_t)song.octave * 97u ^ (lnp_cue != LNP_NONE ? (ui.frame / 8u) & 1u : 0u);
     int32_t at = lnp_set_index(lnp_cur), nx;
     if (!ui.force && sig == lnp_stage_sig)
         return;
@@ -763,6 +763,18 @@ UI_SMALL static void lnp_stage_draw(void)
     }
     cv_blit(0, 0);
     cv_begin(240, 120, C_BLACK);                         /* the bottom: BPM, key and time, the next song */
+    if (lnp_ask) {                                       /* RF-11: the question instead */
+        lnp_big(4, "NOT SAVED", RGB(255, 60, 60), 1, 1);
+        cv_text(8, 46, &FONT_S, "GLO   SAVE + SHOW", TE_COL[1]);
+        cv_text(8, 64, &FONT_S, "EDIT  DISCARD + SHOW", TE_COL[3]);
+        cv_text(8, 82, &FONT_S, "HOME  CANCEL", C_GRAY);
+        if (ui.msg_t) {
+            cv_rect(0, 100, 240, 20, C_WHITE);
+            cv_text(120 - (int32_t)text_w(&FONT_S, ui.msg) / 2, 102, &FONT_S, ui.msg, C_BLACK);
+        }
+        cv_blit(0, 120);
+        return;
+    }
     fmt_int(b, song.g[G_BPM]);
     lnp_big(0, b, C_WHITE, 2, 1);
     cv_text(196, 44, &FONT_S, "BPM", C_GRAY);
@@ -854,6 +866,7 @@ UI_SMALL static void lnp_show_exit(void)
     ui_message("REHEARSAL");
 }
 /* every pass of ui_input: HOME held 3 s switches the mode (both ways). 1: it just did */
+static int lnp_unsaved(void);
 UI_SMALL static int lnp_home_poll(void)
 {
     uint32_t down = (fm1_in.buttons >> panel.btn[B_HOME]) & 1u;
@@ -868,8 +881,15 @@ UI_SMALL static int lnp_home_poll(void)
         lnp_home_fired = 1;
         if (lnp_show)
             lnp_show_exit();
-        else
+        else if (!lnp_ask && lnp_unsaved()) {
+            lnp_ask = 1;                                 /* RF-11: save, discard or cancel first */
+            lnp_stage = 1;
+            ui.menu = 0;
+            ui.msg_t = 0;
+            ui.force = 1;
+        } else if (!lnp_ask) {
             lnp_show_enter();
+        }
         return 1;
     }
     return 0;
@@ -878,6 +898,50 @@ UI_SMALL static uint32_t lnp_home_held(void)            /* 0..1000 of the 3 s (t
 {
     int32_t d = (int32_t)(fm1_ms - lnp_home_t0);
     return lnp_home_t0 && !lnp_home_fired && d > 0 ? (uint32_t)d * 1000u / LNP_HOLD_MS : 0u;
+}
+
+/* RF-11: the loaded song's sound changed since it was saved (its record recaptured in the staging buffer and
+ * compared). No song loaded: nothing to lose */
+UI_SMALL static int lnp_unsaved(void)
+{
+    const lnp_song_t *o;
+    lnp_song_t *s;
+    if (lnp_cur == LNP_NONE || !(o = lnp_song(lnp_cur)))
+        return 0;
+    s = (lnp_song_t *)up_stage();
+    memcpy(s, o, sizeof *s);
+    lnp_capture(s, lnp_cur);
+    return memcmp(s, o, sizeof *s) != 0;
+}
+/* RF-11 asked: GLO saves the song and goes on to Show, EDIT puts the saved song back and goes on, HOME cancels.
+ * Every knob dropped; PLAY still plays */
+UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
+{
+    uint32_t k;
+    for (k = 0; k < NE; k++)
+        panel_enc(k);
+    if (pressed & (1u << panel.btn[B_PLAY]))
+        transport_req = song.playing ? 2 : 1;
+    if (pressed & (1u << panel.btn[B_GLO])) {
+        lnp_ask = 0;
+        if (lnp_put(lnp_cur, 1) == 2) {
+            ui_message("SAVE FAILED");
+            ui.force = 1;
+            return;
+        }
+        lnp_gen++;
+        lnp_show_enter();
+        ui_message("SAVED - SHOW");
+    } else if (pressed & (1u << panel.btn[B_EDIT])) {
+        lnp_ask = 0;
+        lnp_load_now(lnp_cur);
+        lnp_show_enter();
+        ui_message("DISCARDED - SHOW");
+    } else if (home == BT_TAP && !lnp_home_fired) {
+        lnp_ask = 0;
+        ui_message("CANCELLED");
+        ui.force = 1;
+    }
 }
 
 /* ui_input in Show: the buttons pressed (matrix bits), HOME's tap; every knob read and dropped */

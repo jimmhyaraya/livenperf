@@ -63,6 +63,8 @@ Mantener HOME 3 segundos en ESCENARIO cambia entre ENSAYO (REH, azul) y SHOW (ro
   el setlist. Nada se escribe en la memoria flash mientras dura el Show.
   Si el FM-1 se apaga en SHOW, al encender vuelve a SHOW con la primera canción del setlist.
   Mantener HOME 3 segundos vuelve a ENSAYO.
+  Si la canción cargada tiene cambios sin guardar al pedir SHOW, aparece "NOT SAVED":
+  GLO guarda y entra a SHOW, EDIT descarta (vuelve la canción guardada) y entra, HOME cancela.
 
 SECUENCIADOR FUERA DE LA INTERFAZ
 ---------------------------------
@@ -80,7 +82,7 @@ interfaz original solo para ellas.
 
 PRÓXIMOS PASOS
 --------------
-Aviso de cambios sin guardar al pasar de ENSAYO a SHOW. Ocultar USR4 en las listas de samples.
+Ocultar USR4 en las listas de samples.
 Fase 3: escenas (ENV / LFO), páginas SOUNDS / SCENES, capa STAGE en SEQ. Hasta 8 sonidos por
 canción en la interfaz. Revisar el aviso de costo de CPU antes de instalar en el FM-1.
 

@@ -105,6 +105,8 @@ static uint8_t lnp_stage, lnp_stage_last;                       /* LIVEnPERF: th
 static uint8_t lnp_show;                                        /* LIVEnPERF: Show mode (lnp_song.c): no edits, no writes */
 static int lnp_home_poll(void);
 static void lnp_show_input(uint32_t pressed, uint32_t home);
+static uint8_t lnp_ask;                                         /* LIVEnPERF: RF-11 asked (unsaved changes before Show) */
+static void lnp_ask_input(uint32_t pressed, uint32_t home);
 static void lnp_show_leds(uint8_t *nl, uint8_t *dl);
 static void lnp_stage_draw(void);
 static int lnp_stage_tap(uint32_t layer);

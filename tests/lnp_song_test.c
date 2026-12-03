@@ -235,6 +235,44 @@ int main(void)
     lnp_set_add(4);
     lnp_set_add(0);
     lnp_load_now(4);
+    {                                                    /* RF-11: unsaved changes before Show */
+        int16_t lv = trk[0].p[P_LEVEL];
+        CHECK(!lnp_unsaved(), "a song just loaded: nothing unsaved");
+        {                                                /* every engine, saved and loaded back: nothing unsaved */
+            uint32_t e, t1, bad = 0;
+            for (e = 0; e < NENGINES; e++) {
+                for (t1 = 0; t1 < 3u; t1++)
+                    set_sound(t1, (e + t1) % NENGINES, (e * 3u + t1) % ENGINES[(e + t1) % NENGINES]->npresets);
+                lnp_put(6, 1);
+                lnp_load_now(6);
+                frames(3);
+                if (lnp_unsaved())
+                    bad |= 1u << e;
+            }
+            CHECK(!bad, "save + load of every engine: nothing unsaved (engines %x)", bad);
+            lnp_put(6, 0);
+            lnp_load_now(4);
+        }
+        trk[0].p[P_LEVEL] = (int16_t)(lv - 9);
+        CHECK(lnp_unsaved(), "a level changed: unsaved");
+        hold_home(3200);
+        CHECK(lnp_ask && !lnp_show, "HOME held 3 s, unsaved: asked, still rehearsal");
+        press(B_HOME);
+        CHECK(!lnp_ask && !lnp_show && trk[0].p[P_LEVEL] == lv - 9, "HOME: cancelled, the change kept");
+        hold_home(3200);
+        press(B_EDIT);
+        CHECK(!lnp_ask && lnp_show && trk[0].p[P_LEVEL] == lv, "EDIT: discarded, Show (%d, was %d)", trk[0].p[P_LEVEL], lv);
+        hold_home(3200);
+        CHECK(!lnp_show, "back to rehearsal");
+        trk[0].p[P_LEVEL] = (int16_t)(lv - 9);
+        hold_home(3200);
+        press(B_GLO);
+        CHECK(!lnp_ask && lnp_show && !lnp_unsaved() && lnp_cur == 4, "GLO: saved, Show, the same song");
+        hold_home(3200);
+        trk[0].p[P_LEVEL] = lv;
+        lnp_put(4, 1);
+        CHECK(!lnp_show && !lnp_unsaved(), "rehearsal again, the song as it was");
+    }
     hold_home(1500);
     CHECK(!lnp_show, "HOME held 1.5 s: still rehearsal");
     hold_home(3200);
