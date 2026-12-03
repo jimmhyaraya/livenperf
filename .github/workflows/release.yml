@@ -31,4 +31,5 @@ jobs:
           rm -f build/felucca.fwsc
           exit $r
         fi
+        "$JIELI_TOOLCHAIN/common/bin/objdump" -t build/felucca.elf | python3 tools/lnp_size.py || true
         echo "branch build: the tests run on tags"
