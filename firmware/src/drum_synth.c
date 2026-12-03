@@ -102,7 +102,7 @@ static uint32_t ds_inc(int32_t p16) { return pitch_inc(clamp(p16, 0, 127 * 16 + 
 static uint16_t ds_blocks(uint32_t units2ms) { return (uint16_t)(units2ms * 2u * FS / 1000u / CTL); }
 
 /* the filter's coefficients for this block: the cutoff plus the envelope's share */
-static void ds_filter(dsv_t *s)
+static inline __attribute__((always_inline)) void ds_filter(dsv_t *s)   /* (LIVEnPERF: always inlined, as in SLOOP's builds) */
 {
     const dsnd_t *d = s->d;
     int32_t cut = s->cut + ((s->pe * (int32_t)d->fenv) >> 7), i, g, den;   /* (pe Q15 x steps << 8) */
