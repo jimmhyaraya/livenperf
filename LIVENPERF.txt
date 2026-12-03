@@ -40,15 +40,27 @@ Installing unofficial firmware is at your own risk.
 
 SONGS AND SETLIST
 -----------------
-The SAVE button opens the song pages (also from TRACKS). SELECT steps through them:
+The SAVE button opens the song pages (also from TRACKS). They are arranged in levels:
+SAVE (tap) goes one level down, HOME one level up, SELECT steps through the pages of a level.
+  Level 1  SETLIST, SONGS, PRESETS, USER, TOOLS. SAVE on SETLIST or SONGS: the song on that
+           row (loaded; cued if playing), its SCENES. SAVE on the others: SONG.
+  Level 2  SONG, NAME. SAVE: SCENES.
+  Level 3  SCENES, SCENES 2, SCENES 3, SCN LINK, SCN NAME. SAVE: SOUNDS, on the sound the
+           selected track plays in that scene.
+  Level 4  SOUNDS. SAVE: the EDIT pages of the track holding it (HOME comes back to SOUNDS).
+  Level 5  GROOVES (also SEQ tap). SEQ again: the drum GRID; SEQ or HOME: back.
+From level 1, HOME opens the STAGE screen; STAGE <-> TRACKS with HOME.
+SAVE held 1 s on any song page saves the loaded song again (a new song: SONGS, KNOB 4).
+PRESETS on the STAGE screen and on SONG, the scene pages and SOUNDS steps through the song's
+sounds on the selected track (elsewhere, SLOOP's presets).
   SETLIST  KNOB 1 position, KNOB 2 song at that position (-- removes it), KNOB 3 move,
-           KNOB 4 go to that song.
+           KNOB 4 go to that song. The last row, ADD: turn KNOB 2 there to add a song.
   SONG     KNOB 1 BPM, KNOB 2 key, KNOB 3 scale, KNOB 4 time signature.
   SONGS    KNOB 1 slot (S01 to S27), KNOB 2 load, KNOB 3 erase, KNOB 4 save
            (all three ask for a second turn to confirm).
   NAME     name of the loaded song: KNOB 1 position, KNOB 2 letter, KNOB 3 delete,
            KNOB 4 save.
-  SLOOP's pages follow (PRESETS, USER, SECTION, TOOLS).
+  SLOOP's PRESETS, USER and TOOLS pages sit on level 1 (SECTION is gone).
 A song stores the tracks' complete sounds, BPM, swing, key, scale, time signature and name.
 If the music is playing, the chosen song is cued and loads when it stops (PLAY).
 Songs use the memory of user sample slot USR4, which is no longer available (USR1 to USR3
@@ -82,7 +94,8 @@ Scenes save themselves 1.5 s after the last change (with the music stopped) and 
 is saved. SONGS > SAVE stores each track into the sound it came from.
 On the STAGE screen (rehearsal and Show): ENV and LFO go to the previous and next scene, at once.
 In Show, SEQ opens the STAGE layer: the next white key picks (1-8 scene, 9-15 sound for the
-selected track); that key does not sound. SEQ again closes it.
+selected track); that key does not sound. SEQ again closes it. In rehearsal, hold SEQ and tap
+the white key.
 Changing scenes while playing: the tempo and the groove's place in the bar are kept. A track
 the new scene silences releases its notes and lets its release ring out; a track that changes
 sound cuts the previous one in ~6 ms (one engine per track).
@@ -108,8 +121,8 @@ DRUM GROOVES
 Built-in: ROCK, ROCK 2, POP, BALAD, HALF, FUNK, DISCO, HOUSE, HIPHOP, BREAK, DEMBOW, REGGAE,
 CUMBIA, BOSSA, SAMBA, SHUFL, JAZZ, 6/8, WALTZ, PERC, TOMS, CLICK. They play with PLAY at the
 song's tempo; changing scene while playing, the new one continues at the same place in the bar.
-8 user grooves (USER 1-8), stored with the setlist. The drum grid is back: on the drum track,
-EDIT goes KIT -> SOUND -> GRID (white keys = steps, KNOB 1 sound).
+8 user grooves (USER 1-8), stored with the setlist. The drum grid is back: on GROOVES, SEQ
+opens the GRID (white keys = steps, KNOB 1 sound). On the drum track, EDIT goes KIT <-> SOUND.
   GROOVES   KNOB 1 the groove (the 22 built-in and USER 1-8); KNOB 2 LOAD (two turns) loads it
             into the drums to hear and edit it; KNOB 3 SAVE (two turns) stores the drums into
             the chosen USER slot (16 steps, the 6 sounds with the most hits); KNOB 4 CLEAR.
@@ -140,8 +153,11 @@ To listen to one channel only: GLO > MIDI 2 IN = CH n, or a track channel with O
 
 STAGE SCREEN, REHEARSAL AND SHOW
 --------------------------------
-SEQ (tap) opens and closes the STAGE screen; HOME also opens it from the song pages. There,
-EDIT and GLO go to the previous and next song of the setlist.
+HOME (tap) opens the STAGE screen from TRACKS and from level 1 of the song pages; on STAGE,
+HOME goes to TRACKS. There, EDIT and GLO go to the previous and next song of the setlist.
+REC held 1 s: MUTE (all sound off, MUTE in red on STAGE); held again: sound back.
+EDIT held + OCT- tap: the selected track's sound back as saved in the song.
+The visualizer is in the menu (HOME held): VISUALIZER, OCT+ opens it.
 Holding HOME for 3 seconds on the STAGE screen switches between REHEARSAL (REH, blue) and SHOW (red):
   In SHOW only EDIT / GLO (songs; the same button again while a song is cued loads it at once),
   ENV / LFO (scenes), SEQ (STAGE layer), PLAY, REC (tap tempo), OCT- / OCT+, MASTER and the
@@ -158,11 +174,11 @@ Holding HOME for 3 seconds on the STAGE screen switches between REHEARSAL (REH, 
 NOTE SEQUENCER OUT OF THE INTERFACE
 -----------------------------------
 SLOOP's sequencer is still in the code, but the interface no longer offers note sequencing:
-  SEQ (tap) opens the STAGE screen; held, it no longer opens the steps.
+  SEQ (tap) opens GROOVES and the drum GRID; held, it picks scenes and sounds (no steps).
   EDIT (tap) opens the EDIT pages; held, it no longer deletes notes or undoes.
-  SAVE (tap) opens the songs; held, it no longer handles sections.
-  REC is tap tempo (two taps or more); holding it no longer records or clears the track.
-  On the drum track, EDIT opens KIT, SOUND and GRID (the drum grid, for the user grooves).
+  SAVE (tap) opens the songs and goes a level down; held 1 s, it saves the song (no sections).
+  REC is tap tempo (two taps or more); held 1 s it is MUTE (no recording or clearing).
+  On the drum track, EDIT opens KIT and SOUND; the GRID (for the user grooves) is SEQ's.
   The TRACKS screen shows SWING, LEVEL and PAN; KNOB 3 is free (no pattern length, no steps,
   no LOOP or sections).
   FX, ARP, SEL and GLO held work as in SLOOP.

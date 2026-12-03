@@ -342,10 +342,19 @@ int main(void)
             }
             CHECK(TSEL->p[P_SLEN] == len0, "TRACKS: KNOB 3 leaves the pattern's length alone (%d, was %d)", TSEL->p[P_SLEN], len0);
         }
+        press(B_SEQ);                                    /* (nav) SEQ: GROOVES, then the drum GRID, and back */
+        CHECK(!lnp_stage && !ui.home && cur_page()->graph == GR_LGRV, "SEQ tapped: GROOVES");
         press(B_SEQ);
-        CHECK(lnp_stage, "SEQ tapped: the stage screen");
+        CHECK(on_drum_page() && drum_page == 0u && grid_keys_on(), "GROOVES, SEQ again: the drum GRID");
         press(B_SEQ);
-        CHECK(!lnp_stage && (ui.home || cur_page()->fam != FAM_SEQ), "SEQ again: the stage closes, no SEQ page");
+        CHECK(!ui.home && cur_page()->graph == GR_LGRV, "GRID, SEQ again: GROOVES");
+        press(B_SEQ);
+        press(B_HOME);
+        CHECK(!ui.home && cur_page()->graph == GR_LGRV, "GRID, HOME: up to GROOVES");
+        press(B_HOME);
+        CHECK(lnp_stage, "GROOVES, HOME: STAGE");
+        lnp_stage = 0;
+        go_home();
         for (k1 = 0; k1 < 3u; k1++) {
             hold_btn(held[k1], 1);
             frames(60);
@@ -362,26 +371,94 @@ int main(void)
         open_page(GR_TRK);
         press(B_SAVE);
         CHECK(!ui.home && cur_page()->fam == FAM_SAVE, "SAVE from TRACKS: the SAVE pages (no song arranger)");
-        open_page(GR_LSONG);                             /* SAVE once: the next page, as in SLOOP */
-        fm1_ms += 1000u;
-        press(B_SAVE);
-        CHECK(cur_page()->graph == GR_LLIB, "SAVE tapped once on SONG: the next page (SONGS)");
-        open_page(GR_LSET);                              /* SAVE twice, quickly: a level down */
+        open_page(GR_LSET);                              /* (nav) SAVE tapped: a level down */
         lnp_pos = 0;
-        fm1_ms += 1000u;
         press(B_SAVE);
-        press(B_SAVE);
-        CHECK(cur_page()->graph == GR_LSCN && lnp_cur == lnp_set.slot[0], "SETLIST, SAVE twice: the song's SCENES (%u)",
+        CHECK(cur_page()->graph == GR_LSCN && lnp_cur == lnp_set.slot[0], "SETLIST, SAVE: the song's SCENES (%u)",
               (unsigned)cur_page()->graph);
-        fm1_ms += 1000u;
+        for (k1 = 0; k1 < 12u; k1++) {
+            encs[panel.enc[EN_SELECT]] += 1;
+            frames(2);
+            CHECK(lnp_level(cur_page()) == 3u, "SCENES: SELECT stays on the scene pages (%u)", (unsigned)cur_page()->graph);
+        }
+        open_page(GR_LSCN);
         press(B_SAVE);
+        CHECK(cur_page()->graph == GR_LSND, "SCENES, SAVE: SOUNDS");
+        press(B_HOME);
+        CHECK(cur_page()->graph == GR_LSCN, "SOUNDS, HOME: SCENES");
+        press(B_HOME);
+        CHECK(cur_page()->graph == GR_LSONG, "SCENES, HOME: SONG");
+        press(B_HOME);
+        CHECK(cur_page()->graph == GR_LSET, "SONG, HOME: SETLIST");
+        press(B_HOME);
+        CHECK(lnp_stage, "SETLIST, HOME: STAGE");
+        press(B_HOME);
+        CHECK(!lnp_stage && (ui.home || cur_page()->fam == FAM_TRK), "STAGE, HOME: TRACKS");
+        press(B_HOME);
+        CHECK(lnp_stage, "TRACKS, HOME: STAGE");
+        lnp_stage = 0;
+        open_page(GR_LSONG);
         press(B_SAVE);
-        CHECK(cur_page()->graph == GR_LSND, "SCENES, SAVE twice: SOUNDS");
-        fm1_ms += 1000u;
+        CHECK(cur_page()->graph == GR_LSCN, "SONG, SAVE: SCENES");
+        open_page(GR_LSND);
         press(B_SAVE);
+        CHECK(cur_page()->fam == FAM_EDIT || strcmp(ui.msg, "NOT ON A TRACK: USE TO") == 0, "SOUNDS, SAVE: the sound's EDIT pages");
+        if (cur_page()->fam == FAM_EDIT) {
+            press(B_HOME);
+            CHECK(cur_page()->graph == GR_LSND, "the sound's EDIT pages, HOME: back to SOUNDS");
+        }
+        open_page(GR_LGRV);
         press(B_SAVE);
-        CHECK(cur_page()->fam == FAM_EDIT || strcmp(ui.msg, "NOT ON A TRACK: USE TO") == 0,
-              "SOUNDS, SAVE twice: the sound's EDIT pages");
+        CHECK(cur_page()->graph == GR_LGRV, "GROOVES, SAVE: no level below, it stays");
+        {                                                /* SAVE held 1 s: the song saved, no page change */
+            uint32_t t0 = fm1_ms, w = fl_erases + fl_progs;
+            open_page(GR_LSONG);
+            hold_btn(B_SAVE, 1);
+            while (fm1_ms - t0 < 1200u)
+                frames(1);
+            hold_btn(B_SAVE, 0);
+            frames(3);
+            CHECK(fl_erases + fl_progs > w && strcmp(ui.msg, "SONG SAVED") == 0, "SAVE held 1 s: SONG SAVED (%s)", ui.msg);
+            CHECK(cur_page()->graph == GR_LSONG, "SAVE held: the page stays");
+        }
+        {                                                /* PRESETS on STAGE: the song's next sound on the track */
+            uint32_t s0;
+            go_home();
+            song.sel = 0;
+            lnp_stage = 1;
+            s0 = lnp_tsnd[0];
+            encs[panel.enc[EN_PRESET]] += 2;
+            frames(3);
+            CHECK(lnp_stage && lnp_tsnd[0] != s0, "STAGE, PRESETS: the song's next sound (%u, was %u)", lnp_tsnd[0], s0);
+            encs[panel.enc[EN_PRESET]] -= 2;
+            frames(3);
+            CHECK(lnp_tsnd[0] == s0, "STAGE, PRESETS back: the sound before (%u)", lnp_tsnd[0]);
+            lnp_stage = 0;
+        }
+        {                                                /* REC held 1 s: MUTE; again: sound */
+            uint32_t r, t0;
+            for (r = 0; r < 2u; r++) {
+                t0 = fm1_ms;
+                hold_btn(B_REC, 1);
+                while (fm1_ms - t0 < 1200u)
+                    frames(1);
+                hold_btn(B_REC, 0);
+                frames(3);
+                CHECK(lnp_mute == (r == 0u), "REC held 1 s: mute %u", lnp_mute);
+            }
+        }
+        {                                                /* EDIT + OCT-: the sound as saved, the octave left alone */
+            int32_t oc = song.octave;
+            open_page(GR_TRK);
+            song.sel = 0;
+            hold_btn(B_EDIT, 1);
+            frames(3);
+            press(B_OCTDN);
+            hold_btn(B_EDIT, 0);
+            frames(3);
+            CHECK(strcmp(ui.msg, "SOUND AS SAVED") == 0 || strcmp(ui.msg, "NOT SAVED YET") == 0, "EDIT + OCT-: %s", ui.msg);
+            CHECK(song.octave == oc, "EDIT + OCT-: the octave left alone");
+        }
         open_page(GR_TRK);
         song.rec = 0;
         rec_wait = 0;
@@ -401,9 +478,7 @@ int main(void)
         press(B_EDIT);
         CHECK(drum_page == 2u, "EDIT again: SOUND");
         press(B_EDIT);
-        CHECK(drum_page == 0u && grid_keys_on(), "EDIT again: GRID (7.2: back, its keys the steps)");
-        press(B_EDIT);
-        CHECK(drum_page == 1u, "EDIT again: KIT");
+        CHECK(drum_page == 1u, "EDIT again: KIT (the GRID is SEQ's)");
         for (k1 = 0; k1 < 10u; k1++) {
             encs[panel.enc[EN_SELECT]] -= 1;
             frames(2);

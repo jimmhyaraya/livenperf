@@ -785,9 +785,8 @@ UI_SMALL static uint32_t btn_hold(uint32_t *t0, uint32_t label, uint32_t now, in
 /* a layer button tapped (pressed and let go, nothing touched): its pages, as before the layers */
 UI_SMALL static void layer_tap(uint32_t layer)
 {
-    if (!LNP_SEQ_UI && layer == LY_STEP) {               /* LIVEnPERF: SEQ opens / closes the stage screen (the sequencer's
-                                                         * pages are out of the interface, UX v0.2 level A) */
-        lnp_stage = (uint8_t)!lnp_stage;
+    if (!LNP_SEQ_UI && layer == LY_STEP) {               /* LIVEnPERF: SEQ is the rhythm: GROOVES, then the drum GRID */
+        lnp_seq_tap();
         ui.force = 1;
         return;
     }
@@ -800,7 +799,8 @@ UI_SMALL static void layer_tap(uint32_t layer)
     case LY_ERASE:
     case LY_STEP:
         if (on_drum_page()) {                             /* DRUMS: GRID -> KIT -> SOUND (LIVEnPERF 7.2: the GRID back) */
-            drum_page = (uint8_t)(LNP_DGRID ? (drum_page + 1u) % 3u : drum_page == 1u ? 2u : 1u);
+            drum_page = (uint8_t)(LNP_SEQ_UI && LNP_DGRID ? (drum_page + 1u) % 3u : drum_page == 1u ? 2u : 1u);   /* (LIVEnPERF:
+                                                           * EDIT KIT <-> SOUND, the GRID is SEQ's) */
             ui.force = 1;
             break;
         }
@@ -900,6 +900,8 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
             layer_tap(l);
         if (!d && down[l] && l == LY_SONG)
             chain_release();                              /* SAVE let go: the section taps of the hold (ui_layers.c) */
+        if (!LNP_SEQ_UI && ((lnp_ly_off >> l) & 1u))
+            lnp_hold(l, d, now - t0[l], &used[l], pressed);   /* (LIVEnPERF: SAVE, SEQ, EDIT held) */
         down[l] = (uint8_t)d;
         if (d && held == LY_PLAY && !((lnp_ly_off >> l) & 1u))   /* (LIVEnPERF: a layer whose hold is off only taps) */
             held = l;
@@ -1240,7 +1242,9 @@ UI_SMALL static void ui_input(void)
         return;
     }
 #endif
-    if (home == BT_TAP) {                               /* HOME acts on release: a hold opens the menu */
+    if (home == BT_TAP && !LNP_SEQ_UI) {
+        lnp_home_tap();                                 /* LIVEnPERF: a level up, from the top STAGE (lnp_song.c) */
+    } else if (home == BT_TAP) {                        /* HOME acts on release: a hold opens the menu */
         if (lnp_stage) {                                /* LIVEnPERF: HOME closes the stage screen, */
             lnp_stage = 0;
             ui.force = 1;
@@ -1320,6 +1324,9 @@ UI_SMALL static void ui_input(void)
         ui.zoom = (uint8_t)(clamp((int32_t)(int8_t)ui.zoom + (s > 0 ? 1 : -1), -1, 2));
         ui.force = 1;
     }
+    if (!LNP_SEQ_UI && (lnp_stage || (!ui.home && lnp_level(cur_page()) >= 2u && lnp_level(cur_page()) <= 4u)) &&
+        (s = panel_enc(EN_PRESET)) != 0)
+        lnp_snd_step(s > 0 ? 1 : -1);                   /* LIVEnPERF: on STAGE and the song's pages, the song's sounds */
     if ((s = panel_enc(EN_PRESET)) != 0 && (ui.home || cur_page()->graph == GR_BROWSE || cur_fam() == FAM_TRK)) {
         /* PRESETS browses the selected part's presets (all engines, then user presets) on HOME, the PRESETS
          * page and TRACKS only (the drum track: its kits); elsewhere a stray turn would throw away the sound

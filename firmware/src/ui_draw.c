@@ -847,8 +847,8 @@ UI_SMALL static uint32_t page_pos(uint32_t *n)
     uint32_t i, k = 0;
     *n = 0;
     for (i = 0; i < NPAGES; i++)
-        if (PAGES[i].fam == pg->fam && (i == ui.page || (page_shown(&PAGES[i]) && PAGES[i].scope != SC_SONG &&
-                                                         PAGES[i].scope != SC_DRUM))) {
+        if (PAGES[i].fam == pg->fam && lnp_level(&PAGES[i]) == lnp_level(pg) &&
+            (i == ui.page || (page_shown(&PAGES[i]) && PAGES[i].scope != SC_SONG && PAGES[i].scope != SC_DRUM))) {
             (*n)++;
             if (i == ui.page)
                 k = *n;

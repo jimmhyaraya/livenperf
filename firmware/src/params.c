@@ -429,21 +429,25 @@ static const page_t PAGES[] = {
     {"MIDI 5", FAM_GLO, SC_GLOBAL, GR_LPED, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 8: the pedal's map (lnp_song.c) */
     {"TEXTURE", FAM_GLO, SC_GLOBAL, GR_NONE, {G_TXSRC, G_TXLVL, G_TXTONE, G_TXMOVE}},   /* 2.6: the bed under the mix */
     {"TEXTURE 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_TXRATE, G_TXWHEN, G_TXDUCK, 0xFF}},
+    /* LIVEnPERF: the SAVE pages by level (lnp_song.c lnp_level): setlist (and SLOOP's library), song, scene, sound;
+     * GROOVES (SEQ). SAVE tapped goes a level down, HOME up, SELECT walks the pages of one level */
     {"SETLIST", FAM_SAVE, SC_GLOBAL, GR_LSET, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF (lnp_song.c): POS SONG MOVE GO */
-    {"SONG", FAM_SAVE, SC_GLOBAL, GR_LSONG, {0xFF, 0xFF, 0xFF, 0xFF}},     /* BPM KEY SCALE SIG */
     {"SONGS", FAM_SAVE, SC_GLOBAL, GR_LLIB, {0xFF, 0xFF, 0xFF, 0xFF}},     /* SLOT LOAD ERASE SAVE */
+    {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* browser: PRESETS knob / KNOB 1 */
+    {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},       /* user presets: SLOT LOAD ERASE SAVE */
+#if LNP_SEQ_UI                                          /* (LIVEnPERF, obs. 2: SECTION out of the interface) */
+    {"SECTION", FAM_SAVE, SC_GLOBAL, GR_SLOTS, {G_SLOT, 0xFF, G_LOAD, G_SAVE}},   /* ("PROJECT" before 2.7) */   /* (KNOB 2: ERASE, 2.6: ui_input.c) */
+#endif
+    {"TOOLS", FAM_SAVE, SC_GLOBAL, GR_NONE, {G_CLRSEQ, G_INITSND, 0xFF, G_NEWPRJ}},
+    {"SONG", FAM_SAVE, SC_GLOBAL, GR_LSONG, {0xFF, 0xFF, 0xFF, 0xFF}},     /* BPM KEY SCALE SIG */
     {"NAME", FAM_SAVE, SC_GLOBAL, GR_LNAME, {0xFF, 0xFF, 0xFF, 0xFF}},     /* the loaded song's name: POS CHAR DEL SAVE */
-    {"SOUNDS", FAM_SAVE, SC_GLOBAL, GR_LSND, {0xFF, 0xFF, 0xFF, 0xFF}},    /* the song's 8 sounds: SOUND TO-TRK STORE CLEAR */
     {"SCENES", FAM_SAVE, SC_GLOBAL, GR_LSCN, {0xFF, 0xFF, 0xFF, 0xFF}},    /* SCENE, the sound of tracks 1..3 */
     {"SCENES 2", FAM_SAVE, SC_GLOBAL, GR_LSCN2, {0xFF, 0xFF, 0xFF, 0xFF}}, /* DRUMS on / off, FX, ERASE */
     {"SCENES 3", FAM_SAVE, SC_GLOBAL, GR_LSCN3, {0xFF, 0xFF, 0xFF, 0xFF}}, /* tracks 1..3's arpeggiator */
     {"SCN LINK", FAM_SAVE, SC_GLOBAL, GR_LSCNL, {0xFF, 0xFF, 0xFF, 0xFF}}, /* 6.4: tracks 1..3 played together by the keys */
     {"SCN NAME", FAM_SAVE, SC_GLOBAL, GR_LSCNN, {0xFF, 0xFF, 0xFF, 0xFF}}, /* the scene's name and colour: POS CHAR COLOR */
+    {"SOUNDS", FAM_SAVE, SC_GLOBAL, GR_LSND, {0xFF, 0xFF, 0xFF, 0xFF}},    /* the song's 8 sounds: SOUND TO-TRK STORE CLEAR */
     {"GROOVES", FAM_SAVE, SC_GLOBAL, GR_LGRV, {0xFF, 0xFF, 0xFF, 0xFF}},  /* 7.2: GROOVE LOAD SAVE CLEAR (DRUMS > GRID edits) */
-    {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* browser: PRESETS knob / KNOB 1 */
-    {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},       /* user presets: SLOT LOAD ERASE SAVE */
-    {"SECTION", FAM_SAVE, SC_GLOBAL, GR_SLOTS, {G_SLOT, 0xFF, G_LOAD, G_SAVE}},   /* ("PROJECT" before 2.7) */   /* (KNOB 2: ERASE, 2.6: ui_input.c) */
-    {"TOOLS", FAM_SAVE, SC_GLOBAL, GR_NONE, {G_CLRSEQ, G_INITSND, 0xFF, G_NEWPRJ}},
     {"ARP", FAM_ARP, SC_TRACK, GR_NONE, {P_AMODE, P_ARATE, P_AOCT, P_AGATE}},   /* (2.7.2: its values large, as ARP 2:
                                                        * GR_ARP was never drawn, the middle stayed empty) */
     {"ARP 2", FAM_ARP, SC_TRACK, GR_NONE, {P_ASWING, P_APROB, P_AHOLD, P_AORDER}},

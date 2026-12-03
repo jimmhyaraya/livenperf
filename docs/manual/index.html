@@ -175,10 +175,10 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <h2>2. First steps</h2>
   <ol class="steps">
     <li><b>Pick the sounds.</b> On the TRACKS screen, <b>ALGORITHM</b> picks the track and <b>PRESETS</b> changes its sound. The ENV, LFO, FX, EDIT and ARP buttons open the pages to adjust it.</li>
-    <li><b>Set up the song.</b> Tap <span class="btn">SAVE</span>: SETLIST opens. Tap <span class="btn">SAVE</span> again (or turn SELECT) to reach SONG, where you set BPM, key, scale and time signature.</li>
-    <li><b>Save.</b> On the SONGS page, pick a slot with KNOB 1 and turn <b>KNOB 4 twice</b> (the first turn asks for confirmation). The song is added to the end of the setlist.</li>
+    <li><b>Set up the song.</b> Tap <span class="btn">SAVE</span>: SETLIST opens. Tap <span class="btn">SAVE</span> again to go into the song on that row (its SCENES), and <span class="btn">HOME</span> to go up to SONG, where you set BPM, key, scale and time signature.</li>
+    <li><b>Save.</b> A new song: on the SONGS page, pick a slot with KNOB 1 and turn <b>KNOB 4 twice</b> (the first turn asks for confirmation). The song is added to the end of the setlist. After that, <b>hold <span class="btn">SAVE</span> for 1 second</b> on any song page to save the loaded song again. <span class="new">NEW</span></li>
     <li><b>Name it.</b> On the NAME page: KNOB 1 position, KNOB 2 letter, KNOB 4 twice saves.</li>
-    <li><b>Go on stage.</b> Tap <span class="btn">SEQ</span>: the STAGE screen appears. Hold <span class="btn">HOME</span> for 3 seconds to enter <span class="show">SHOW</span>, and the same to go back to <span class="reh">REH</span>.</li>
+    <li><b>Go on stage.</b> Tap <span class="btn">HOME</span> until the STAGE screen appears (from TRACKS, one tap). Hold <span class="btn">HOME</span> for 3 seconds to enter <span class="show">SHOW</span>, and the same to go back to <span class="reh">REH</span>.</li>
   </ol>
 </section>
 
@@ -189,30 +189,49 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     <thead><tr><th>Button</th><th>On the STAGE screen (REH and SHOW)</th><th>On other screens (REH)</th></tr></thead>
     <tbody>
       <tr><td><span class="btn">ENV</span> <span class="btn">LFO</span></td><td>Previous / next scene</td><td>The sound's ENV and LFO pages</td></tr>
-      <tr><td><span class="btn">EDIT</span> <span class="btn">GLO</span></td><td>Previous / next song of the setlist</td><td>EDIT and GLO pages</td></tr>
-      <tr><td><span class="btn">SEQ</span></td><td>In SHOW opens the STAGE layer; in REH closes the STAGE screen</td><td>Opens the STAGE screen</td></tr>
-      <tr><td><span class="btn">REC</span></td><td colspan="2">Tap tempo (from the second tap)</td></tr>
+      <tr><td><span class="btn">EDIT</span> <span class="btn">GLO</span></td><td>Previous / next song of the setlist</td><td>EDIT and GLO pages. On the drum track, EDIT switches KIT ↔ SOUND. Holding EDIT and tapping OCT− puts the track's sound back as saved in the song. <span class="new">NEW</span></td></tr>
+      <tr><td><span class="btn">SEQ</span></td><td>In SHOW, tap: opens the STAGE layer</td><td>Tap: GROOVES; on GROOVES, the drum GRID, and back. Hold + a white key: picks a scene or a sound (see the STAGE layer). <span class="new">NEW</span></td></tr>
+      <tr><td><span class="btn">REC</span></td><td colspan="2">Tap: tap tempo (from the second tap). Hold 1 s: <b>MUTE</b>, all sound off and MUTE in red on the STAGE screen; hold again to bring the sound back. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">PLAY</span></td><td colspan="2">Starts and stops the drum grooves, the synced arpeggiator and the MIDI clock. On stop, the cued song loads.</td></tr>
-      <tr><td><span class="btn">HOME</span></td><td>Tap: in SHOW shows the setlist; in REH closes the STAGE screen. Hold 3 s: switches between REH and SHOW.</td><td>Back to TRACKS (hold: menu)</td></tr>
-      <tr><td><span class="btn">SAVE</span></td><td>Locked in SHOW</td><td>Song, sound, scene and groove pages</td></tr>
+      <tr><td><span class="btn">HOME</span></td><td>Tap: in REH goes to TRACKS; in SHOW shows the setlist. Hold 3 s: switches between REH and SHOW.</td><td>Tap: one level up; from the top level, and from TRACKS, to the STAGE screen. Hold: menu.</td></tr>
+      <tr><td><span class="btn">SAVE</span></td><td>Locked in SHOW</td><td>From TRACKS: opens the song pages. On them, tap: one level down; hold 1 s: saves the loaded song. <span class="new">NEW</span></td></tr>
+      <tr><td><span class="btn">SELECT</span></td><td>—</td><td>Moves between the pages of the same level.</td></tr>
+      <tr><td><span class="btn">PRESETS</span></td><td>In REH: the song's next / previous sound on the selected track</td><td>The same on SONG, the scene pages and SOUNDS; elsewhere, SLOOP's presets.</td></tr>
       <tr><td><span class="btn">OCT−</span> <span class="btn">OCT+</span></td><td colspan="2">Octave (both together: octave 0)</td></tr>
       <tr><td>Keys</td><td colspan="2">Play the selected track (and the linked ones). In the STAGE layer they pick a scene or a sound.</td></tr>
     </tbody>
   </table>
   </div>
   <p>In <span class="show">SHOW</span> the other controls are locked and the screen shows <b>SHOW LOCK</b> when you touch them. Only the working buttons light up.</p>
+
+  <h3 id="navigation">Moving through the song pages <span class="new">NEW</span></h3>
+  <p>The song pages are arranged in levels, from the setlist down to the grooves. <span class="btn">SAVE</span> goes one level down, <span class="btn">HOME</span> one level up, and <span class="btn">SELECT</span> moves between the pages of the same level.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Level</th><th>Pages (SELECT)</th><th>SAVE goes to</th></tr></thead>
+    <tbody>
+      <tr><td>1 · Setlist</td><td>SETLIST, SONGS, PRESETS, USER, TOOLS</td><td>SETLIST and SONGS: the song on that row (loaded, or cued if the music plays), its SCENES. Others: SONG.</td></tr>
+      <tr><td>2 · Song</td><td>SONG, NAME</td><td>SCENES</td></tr>
+      <tr><td>3 · Scenes</td><td>SCENES, SCENES 2, SCENES 3, SCN LINK, SCN NAME</td><td>SOUNDS, on the sound the selected track plays in that scene</td></tr>
+      <tr><td>4 · Sounds</td><td>SOUNDS</td><td>The EDIT pages of the track that holds that sound (HOME comes back to SOUNDS)</td></tr>
+      <tr><td>5 · Grooves</td><td>GROOVES (also with SEQ)</td><td>Nothing below. SEQ opens the drum GRID.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>From level 1, HOME opens the STAGE screen; from STAGE, HOME goes to TRACKS, and from TRACKS back to STAGE. The visualizer is now in the menu (hold HOME): <b>VISUALIZER</b>, OCT+ opens it.</p>
 </section>
 
 <section id="songs">
   <h2>4. Songs and setlist</h2>
-  <p>Everything is in the <span class="btn">SAVE</span> button's group. Each tap of SAVE (or SELECT) goes to the next page. Actions that erase or save ask for <b>a second turn</b> of the same knob.</p>
+  <p>Everything is in the <span class="btn">SAVE</span> button's group, arranged in levels (see <a href="#navigation">Moving through the song pages</a>). Actions that erase or save ask for <b>a second turn</b> of the same knob.</p>
 
   <div class="shot"><img src="img/setlist.png" alt="SETLIST page" loading="lazy">
     <div><h3>SETLIST</h3><ul>
       <li>KNOB 1: position in the setlist.</li>
       <li>KNOB 2: song at that position ("--" removes it).</li>
       <li>KNOB 3: moves the song up or down.</li>
-      <li>KNOB 4: goes to that song.</li></ul></div></div>
+      <li>KNOB 4: goes to that song.</li></ul>
+      <p>To add a song, move KNOB 1 to the last row, <b>ADD</b>, and turn KNOB 2 to pick it (the row reads <b>ADD: TURN KNOB 2</b>).</p></div></div>
 
   <div class="shot"><img src="img/song.png" alt="SONG page" loading="lazy">
     <div><h3>SONG</h3><p>KNOB 1 BPM, KNOB 2 key, KNOB 3 scale and KNOB 4 time signature of the loaded song.</p></div></div>
@@ -239,7 +258,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
       <li>KNOB 4 (CLEAR): empties it (not while a track uses it).</li></ul></div></div>
 
   <div class="shot"><img src="img/scenes.png" alt="SCENES page" loading="lazy">
-    <div><h3>SCENES</h3><p>KNOB 1 picks the scene; the last row, <b>+ NEW</b>, creates a new one by copying the previous one when you turn another knob. KNOB 2, 3 and 4 pick the sound of tracks 1, 2 and 3 ("--" = silent). You hear the change at once.</p>
+    <div><h3>SCENES</h3><p>Each row is a scene. The first column, under KNOB 1, shows the scene number, the drums (<b>DR</b>, <b>GR</b> or --) and a mark on the current scene; the next three, under KNOB 2, 3 and 4 and in their colors, show the sound of tracks 1, 2 and 3. KNOB 1 picks the scene; the last row, <b>+ NEW</b>, creates a new one by copying the previous one when you turn another knob. KNOB 2, 3 and 4 pick the sound of tracks 1, 2 and 3 ("--" = silent). You hear the change at once.</p>
       <p>If three polyphonic sounds play together, <b>3 POLY SOUNDS SHARE 8 VOICES</b> appears: they share the 8 voices.</p></div></div>
 
   <h3>Changing a scene's sound</h3>
@@ -265,7 +284,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <p>There are 8 slots, <b>USER 1</b> to <b>USER 8</b>, stored with the setlist and available to any song.</p>
   <ol class="steps">
     <li>In SAVE → <b>GROOVES</b>, KNOB 1 picks a groove as a starting point and KNOB 2 <b>LOAD</b> (two turns) loads it into the drums. You can also start from scratch.</li>
-    <li>Select the drum track and press <span class="btn">EDIT</span> until you reach <b>GRID</b> (KIT → SOUND → GRID). KNOB 1 picks the sound; each white key turns a step on or off; KNOB 4 changes the hit's strength. Press <span class="btn">PLAY</span> to hear it while you edit.</li>
+    <li>On GROOVES, tap <span class="btn">SEQ</span>: the drum <b>GRID</b> opens (SEQ or HOME go back to GROOVES). KNOB 1 picks the sound; each white key turns a step on or off; KNOB 4 changes the hit's strength. Press <span class="btn">PLAY</span> to hear it while you edit.</li>
     <li>Back in GROOVES, pick a USER slot with KNOB 1 and turn KNOB 3 <b>SAVE</b> twice. KNOB 4 <b>CLEAR</b> (two turns) erases it.</li>
     <li>In SCENES 2 → DRUMS, USER 1 to USER 8 come after the 22 built-in grooves.</li>
   </ol>
@@ -319,13 +338,13 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <h2>6. STAGE screen and Show mode</h2>
   <div class="shot"><img src="img/escenario-ensayo.png" alt="STAGE screen in rehearsal" loading="lazy">
     <div><h3>STAGE screen</h3><p>Top: the mode (<span class="reh">REH</span> or <span class="show">SHOW</span>), the setlist position, the scene and whether it is playing (PLAY/STOP). Middle: the song's name, the sounds playing and the BPM. Bottom: key, scale, time signature and the next song.</p>
-      <p>Open it with <span class="btn">SEQ</span>, or with <span class="btn">HOME</span> from the song pages.</p></div></div>
+      <p>Open it with <span class="btn">HOME</span> from TRACKS or from the top level of the song pages.</p></div></div>
 
   <div class="shot"><img src="img/stage.png" alt="STAGE layer" loading="lazy">
-    <div><h3>STAGE layer (SHOW only)</h3><p>Tap <span class="btn">SEQ</span> and then a white key:</p><ul>
+    <div><h3>STAGE layer</h3><p>In SHOW, tap <span class="btn">SEQ</span> and then a white key. In REH, hold <span class="btn">SEQ</span> and tap a white key. <span class="new">NEW</span></p><ul>
       <li>White keys 1 to 8: scene 1 to 8.</li>
       <li>White keys 9 to 15: sound 1 to 7 on the selected track.</li></ul>
-      <p>That key does not sound. SEQ again closes the layer without changes.</p></div></div>
+      <p>That key does not sound. In SHOW, SEQ again closes the layer without changes.</p></div></div>
 
   <h3>Entering and leaving SHOW</h3>
   <ul>

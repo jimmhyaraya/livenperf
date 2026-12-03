@@ -112,6 +112,10 @@ static void lnp_show_leds(uint8_t *nl, uint8_t *dl);
 static void lnp_stage_draw(void);
 static int lnp_stage_tap(uint32_t layer);
 static int lnp_save_tap(void);
+static void lnp_home_tap(void);
+static void lnp_snd_step(int32_t d);
+static void lnp_seq_tap(void);
+static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used, uint32_t *pressed);
 #define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LMIDI)
 static void hold_screen_draw(void);
 static uint8_t layer_shown;
@@ -536,16 +540,41 @@ UI_SMALL static void open_family(uint32_t fam)
 /* SELECT on a page: the previous / next page of its family, as tapping the button again but both ways,
  * stopping at the ends. Not the screens of their own (SONG, DRUMS) nor a family of one page (TRACKS):
  * 0 then, and SELECT is the tempo there */
+/* LIVEnPERF: the level of a SAVE page (0: not one): 1 setlist (and SLOOP's PRESETS, USER, TOOLS), 2 song, 3 scene,
+ * 4 sound, 5 the grooves (SEQ). SELECT and the page counter keep to one level */
+static uint32_t lnp_level(const page_t *p)
+{
+    if (LNP_SEQ_UI || p->fam != FAM_SAVE)
+        return 0;
+    switch (p->graph) {
+    case GR_LSONG:
+    case GR_LNAME:
+        return 2;
+    case GR_LSCN:
+    case GR_LSCN2:
+    case GR_LSCN3:
+    case GR_LSCNL:
+    case GR_LSCNN:
+        return 3;
+    case GR_LSND:
+        return 4;
+    case GR_LGRV:
+        return 5;
+    default:
+        return 1;
+    }
+}
 UI_SMALL static int page_walk(int32_t s)
 {
     const page_t *pg = cur_page();
     uint32_t i, fam = pg->fam, n = 0;
     int32_t cur = -1, to;
     uint8_t idx[16];                               /* (2.7: GLO has 9 pages with MIDI 3) */
-    if (ui.home || pg->scope == SC_SONG || pg->scope == SC_DRUM)
-        return 0;
+    if (ui.home || lnp_stage || pg->scope == SC_SONG || pg->scope == SC_DRUM)
+        return 0;                                  /* (LIVEnPERF: on STAGE, SELECT is the tempo) */
     for (i = 0; i < NPAGES && n < 16u; i++) {
-        if (PAGES[i].fam != fam || PAGES[i].scope == SC_SONG || PAGES[i].scope == SC_DRUM || !page_shown(&PAGES[i]))
+        if (PAGES[i].fam != fam || PAGES[i].scope == SC_SONG || PAGES[i].scope == SC_DRUM || !page_shown(&PAGES[i]) ||
+            lnp_level(&PAGES[i]) != lnp_level(pg))
             continue;
         if (i == ui.page)
             cur = (int32_t)n;

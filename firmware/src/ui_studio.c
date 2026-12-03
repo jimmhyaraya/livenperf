@@ -631,6 +631,10 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
     int32_t s;
     if (!LNP_DGRID && !drum_page)
         drum_page = 1;
+    if (home == 1u && !LNP_SEQ_UI && song.sel == TRK_DRUM) {
+        lnp_home_tap();                                 /* LIVEnPERF: a level up (GRID: GROOVES), as on every page */
+        return;
+    }
     if (song.sel != TRK_DRUM || home == 1u) {
         go_home();
         return;
