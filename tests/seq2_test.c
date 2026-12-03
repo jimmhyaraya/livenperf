@@ -1928,6 +1928,41 @@ static void t_arppat(void)
     check(arp_notes(t, 200) == 0u, "PAT: the key up, the pattern stops");
     t->p[P_AMODE] = 0; arp_plen[0] = 0; t->nheld = 0; t->arp_phys = 0;
 }
+/* LIVEnPERF 6.4: LINK, a key plays the scene's linked tracks together; its key up ends them all */
+static void t_link(void)
+{
+    track_t *a = &trk[0], *b = &trk[1], *c = &trk[2];
+    uint32_t i;
+    reset(120);
+    song.sel = 0; song.octave = 0;
+    for (i = 0; i < 3u; i++) {
+        trk[i].p[P_AMODE] = 0; trk[i].p[P_AHOLD] = 0; trk[i].p[P_CHORD] = 0; trk[i].p[P_TRANS] = 0;
+        trk[i].p[P_QUANT] = 0; trk[i].p[P_VOICE] = V_POLY; trk[i].p[P_REL] = 0; trk[i].p[P_MUTE] = 0;
+    }
+    lnp_link = 3u;                                      /* tracks 1 and 2 */
+    keys(1u << 7); run_block();
+    check(sounding(a, 60) && sounding(b, 60) && !sounding(c, 60), "LINK: C4 on tracks 1 and 2, not 3");
+    keys(0); run_block(); run_block();
+    check(!sounding(a, 60) && !sounding(b, 60), "LINK: the key up ends both");
+    lnp_link = 3u;
+    keys(1u << 7); run_block();
+    lnp_link = 0;                                       /* (the scene changed with the key down) */
+    keys(0); run_block(); run_block();
+    check(!sounding(b, 60), "LINK: unlinked while held, its note still ends");
+    b->p[P_AMODE] = 1; b->p[P_ARATE] = 2; b->p[P_AOCT] = 1; b->p[P_APROB] = 127; b->p[P_AHOLD] = 0;
+    song.sel = 1;
+    keys(1u << 7 | 1u << 11);                           /* track 2's arp running on C4 E4 */
+    arp_notes(b, 300);
+    {
+        uint32_t idx = b->arp_idx;
+        song.sel = 0; lnp_link = 3u;
+        keys(1u << 7 | 1u << 11 | 1u << 9);             /* a linked key from track 1: added, the arp not restarted */
+        run_block();
+        check(b->nheld == 3u && b->arp_idx >= idx, "LINK: a running arp takes the note, not restarted");
+    }
+    keys(0); run_block(); run_block();
+    lnp_link = 0; b->p[P_AMODE] = 0; b->nheld = 0; b->arp_phys = 0; song.sel = 0;
+}
 static void t_arp191(void)
 {
     track_t *t = &trk[0];
@@ -2180,6 +2215,7 @@ int main(void)
     t_arp191();
     t_holdtgl();
     t_arppat();
+    t_link();
     t_drdly();
     t_tflt();
     t_usbfull();

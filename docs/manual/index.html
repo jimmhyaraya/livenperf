@@ -145,7 +145,8 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     <div class="down">↓</div>
     <div class="lvl"><h4>Escena <span class="new">NEW</span> <small>· hasta 8 por canción</small></h4><ul>
       <li>Qué sonido toca cada pista 1, 2 y 3, o silencio.</li>
-      <li>Batería ON u OFF.</li>
+      <li>Batería: OFF, KEYS (solo desde las teclas) o uno de los 22 ritmos incluidos <span class="new">NEW</span></li>
+      <li>LINK: pistas que las teclas tocan juntas <span class="new">NEW</span></li>
       <li>Arpegiador por pista: el del sonido (SND) o un modo propio.</li>
       <li>FX: SND (los envíos de cada sonido) o DRY.</li>
       <li>Nombre de 6 letras y color.</li></ul></div>
@@ -237,10 +238,25 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
 
   <h3>SCENES 2 y SCENES 3</h3>
   <ul>
-    <li><b>SCENES 2</b>: KNOB 2 batería ON/OFF; KNOB 3 FX: <b>SND</b> (los envíos a delay y reverb de cada sonido) o <b>DRY</b> (las tres pistas sin envíos); KNOB 4 borra la escena (dos giros; la escena 1 no se borra).</li>
+    <li><b>SCENES 2</b>: KNOB 2 <b>DRUMS</b>: OFF, KEYS (la batería suena solo desde las teclas) o un ritmo incluido (ver abajo); KNOB 3 FX: <b>SND</b> (los envíos a delay y reverb de cada sonido) o <b>DRY</b> (las tres pistas sin envíos); KNOB 4 borra la escena (dos giros; la escena 1 no se borra).</li>
     <li><b>SCENES 3</b>: KNOB 2, 3 y 4, el arpegiador de las pistas 1, 2 y 3: <b>SND</b> (el que trae el sonido), OFF, UP, DN…</li>
   </ul>
-  <p>Un punto en la lista de escenas marca las que tienen arpegiador o FX propios. Esos ajustes no se graban en el sonido: al volver a una escena en SND, cada sonido recupera los suyos.</p>
+  <div class="shot" style="display:block"><h3>SCN LINK: tocar varias pistas a la vez <span class="new">NEW</span></h3>
+    <p>KNOB 2, 3 y 4 encienden <b>LINK</b> para las pistas 1, 2 y 3. En una escena con dos o tres pistas enlazadas, las teclas tocan todas las enlazadas a la vez, si la pista seleccionada es una de ellas. Cada pista toca la nota con su propia escala y transposición. Si una pista enlazada tiene el arpegiador andando, la nota se suma sin reiniciarlo. LINK viene apagado y se activa por escena. Cuenta las voces: tres sonidos polifónicos enlazados comparten las 8 voces.</p></div>
+
+  <h3>Ritmos de batería incluidos <span class="new">NEW</span></h3>
+  <p>En SCENES 2, KNOB 2 (<b>DRUMS</b>) elige el ritmo de la escena. Hay 22: ROCK, ROCK 2, POP, BALAD, HALF, FUNK, DISCO, HOUSE, HIPHOP, BREAK, DEMBOW, REGGAE, CUMBIA, BOSSA, SAMBA, SHUFL, JAZZ, 6/8, WALTZ, PERC, TOMS y CLICK (un metrónomo). Suena con <span class="btn">PLAY</span> al tempo de la canción, sigue el tap y cambia con la escena. Las teclas siguen tocando la batería encima.</p>
+  <p>Al cambiar de escena con la música sonando, el ritmo nuevo entra en el mismo lugar del compás, sin cortes de tiempo. En la lista de escenas, <b>GR</b> marca las escenas con ritmo y <b>DR</b> las que solo tienen batería por teclas.</p>
+
+  <h3>Cambiar de escena sin cortar las colas</h3>
+  <ul>
+    <li>Una pista que tiene el mismo sonido en las dos escenas sigue sonando sin cambios.</li>
+    <li>Una pista que la escena nueva deja en silencio ("--") suelta sus notas y deja sonar su release completo; no toma notas nuevas.</li>
+    <li>Si la escena nueva pone otro sonido en esa misma pista, el sonido anterior se apaga en pocos milisegundos (una pista tiene un solo motor). Para una cola larga entre estrofa y coro, es recomendable poner el sonido del coro en otra pista y dejar la de la estrofa en "--".</li>
+    <li>El delay y la reverb siguen sonando siempre.</li>
+  </ul>
+
+  <p>Un punto en la lista de escenas marca las que tienen arpegiador, FX o LINK propios. Esos ajustes no se graban en el sonido: al volver a una escena en SND, cada sonido recupera los suyos.</p>
 
   <div class="shot"><img src="img/scn-name.png" alt="Página SCN NAME" loading="lazy">
     <div><h3>SCN NAME</h3><p>Nombre y color de la escena: KNOB 2 posición, KNOB 3 letra (hasta 6; el espacio borra), KNOB 4 <b>COLOR</b>. Cada escena nueva toma un color distinto de una lista de 8, que se puede cambiar. En ESCENARIO, la escena se ve en una franja de su color, con su nombre (sin nombre: "SCENE 2").</p></div></div>

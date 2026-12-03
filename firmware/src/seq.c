@@ -44,6 +44,8 @@ static const uint16_t SCALE_MASK[] = {
 static uint32_t kb_prev;
 /* per key: what its press started, so its release ends the same (whatever the layer or track is now) */
 enum { KS_NONE, KS_NOTE, KS_DRUM, KS_ROLL, KS_ERASE, KS_FX, KS_UI, KS_MOD };   /* KS_MOD: a chord modifier (2.4) */
+static uint8_t kb_lnk[27], kb_lnt[27][NPART];   /* LIVEnPERF 6.4 LINK: the other tracks a key played, their notes */
+static volatile uint8_t lnp_link;                 /* the scene's linked tracks (bit per part; lnp_song.c): the keys play them all */
 static uint8_t kb_kind[27], kb_trk[27], kb_n[27], kb_nt[27][4], kb_root[27];   /* kb_root: a chord key's note (CHORD+) */
 static int8_t kb_oct[27];                   /* the octave buttons when the key went down (arp_add: held_key, #191) */
 static uint8_t last_note = 60;
@@ -2371,6 +2373,18 @@ static void key_down(uint32_t k)
             in_chord = 0;
             midi_out_note(mc, (uint32_t)kb_nt[k][i], 100u);
         }
+        kb_lnk[k] = 0;
+        if (sel < NPART && ((lnp_link >> sel) & 1u))  /* 6.4 LINK: the scene's other linked tracks, each its own note
+                                                     * for the key (its scale, TRN); an arp running there goes on */
+            for (i = 0; i < NPART; i++) {
+                uint32_t n2;
+                if (i == sel || !((lnp_link >> i) & 1u) || (n2 = kb_map(&trk[i], k)) == KB_SILENT)
+                    continue;
+                kb_lnk[k] |= (uint8_t)(1u << i);
+                kb_lnt[k][i] = (uint8_t)n2;
+                input_on(&trk[i], n2, 100);
+                midi_out_note(trk_midi_ch(i), n2, 100u);
+            }
         in_key = 0;
         /* the pen of the SEQ layer: the keys down now (a chord), else this note */
         if (!(kb_prev & ~(1u << k)) || pen_n >= 4u)
@@ -2411,6 +2425,18 @@ static void key_up(uint32_t k)
                 roll_end(i);
         return;
     case KS_NOTE:
+        for (i = 0; i < NPART; i++)                   /* 6.4 LINK: the linked tracks' notes too */
+            if ((kb_lnk[k] >> i) & 1u) {
+                uint32_t n2 = kb_lnt[k][i];
+                input_off(&trk[i], n2);
+                if (kh_on(&trk[i]) && kh_has(&trk[i], n2)) {
+                    kh_mo[i][(n2 >> 5) & 3u] |= 1u << (n2 & 31u);
+                    kh_mc[i] = (uint8_t)trk_midi_ch(i);
+                } else {
+                    midi_out_note(trk_midi_ch(i), n2, 0);
+                }
+            }
+        kb_lnk[k] = 0;
         mc = trk_midi_ch(kb_trk[k] % NTRK);
         for (i = 0; i < kb_n[k]; i++) {
             uint32_t n = kb_nt[k][i];

@@ -67,10 +67,12 @@ escena.
             KNOB 2, 3 y 4 el sonido de las pistas 1, 2 y 3 ("--" = en silencio). Se escucha al
             momento. Si tres sonidos polifónicos suenan juntos se muestra un aviso (comparten
             8 voces).
-  SCENES 2  KNOB 2 batería ON/OFF; KNOB 3 FX: SND (los envíos DLY / REV de cada sonido) o
+  SCENES 2  KNOB 2 DRUMS: OFF, KEYS (batería solo por teclas) o uno de 22 ritmos incluidos; KNOB 3 FX: SND (los envíos DLY / REV de cada sonido) o
             DRY (las tres pistas sin envíos); KNOB 4 ERASE borra la escena (la 1 no se borra).
   SCENES 3  KNOB 2, 3 y 4 el arpegiador de las pistas 1, 2 y 3: SND (el del sonido), OFF, UP,
             DN, ... Un punto en la lista marca las escenas con arpegiador o FX propios.
+  SCN LINK  KNOB 2, 3 y 4 LINK de las pistas 1, 2 y 3: con dos o más enlazadas, las teclas
+            tocan todas (si la pista seleccionada es una de ellas), cada una con su escala.
   SCN NAME  KNOB 2 posición (1-6), KNOB 3 carácter (el espacio borra), KNOB 4 COLOR (8 colores;
             cada escena nueva toma uno distinto). Sin nombre se ve "SCN n". En ESCENARIO la
             escena aparece en una franja de su color; el nombre también en el aviso al cambiar.
@@ -97,6 +99,14 @@ mantiene cualquier tecla. Las notas no se transportan con la tecla que se toca.
 Velocidad, gate, swing, octavas y HOLD son los de ARP y ARP 2. Cada sonido de la canción guarda
 su patrón al guardar la canción. Desde la 0.2 una canción tiene 7 sonidos (el espacio del
 octavo guarda los patrones); las canciones anteriores se leen, sin su sonido 8.
+
+RITMOS DE BATERÍA Y CAMBIO DE ESCENA (fase 7.1)
+-----------------------------------------------
+Ritmos: ROCK, ROCK 2, POP, BALAD, HALF, FUNK, DISCO, HOUSE, HIPHOP, BREAK, DEMBOW, REGGAE,
+CUMBIA, BOSSA, SAMBA, SHUFL, JAZZ, 6/8, WALTZ, PERC, TOMS, CLICK. Suenan con PLAY, al tempo de
+la canción; al cambiar de escena tocando, el nuevo sigue en el mismo lugar del compás.
+Una pista que la escena nueva deja en silencio suelta sus notas y deja sonar su release; una
+pista que cambia de sonido corta el anterior en ~6 ms (un motor por pista).
 
 NAVEGACIÓN POR MIDI (fase 4)
 ----------------------------

@@ -806,6 +806,7 @@ UI_SMALL static void draw_graph(void)
         case GR_LSCN:
         case GR_LSCN2:
         case GR_LSCN3:
+        case GR_LSCNL:
         case GR_LSCNN:
         case GR_LPAT:
         case GR_LMIDI:

@@ -59,7 +59,8 @@ typedef struct {
     uint8_t snd[3];                              /* tracks 1..3: the song's sound 0..7, LNP_NONE: silent */
     uint8_t drum;                                /* 1: the drum track plays */
     uint8_t arp[3];                              /* tracks 1..3's arpeggiator: 0 the sound's own, else 1 + P_AMODE */
-    uint8_t dry;                                 /* bit t: track t without its DLY / REV sends (0: the sound's) */
+    uint8_t dry;                                 /* bit t: track t without its DLY / REV sends (0: the sound's); bit 3 + t:
+                                                  * track t linked (6.4: the keys play the linked tracks together) */
     char name[6];                                /* ASCII 32..126, 0-padded; empty: "SCN n" (phase 3, v2) */
     uint8_t col;                                 /* its colour: 0 by its number (LNP_SCOL), 1..8 one of them (phase 6) */
 } lnp_scn_t;
@@ -571,6 +572,16 @@ UI_SMALL static void lnp_ovr_one(uint32_t t, uint32_t k, int32_t v)   /* v < 0: 
         lnp_ovr &= (uint16_t)~b;
     }
 }
+UI_SMALL static uint32_t lnp_scn_link(const lnp_scn_t *sc)   /* the tracks linked and sounding (2 or more, else none) */
+{
+    uint32_t t, m = 0, c = 0;
+    for (t = 0; t < NPART; t++)
+        if (((sc->dry >> (3u + t)) & 1u) && sc->snd[t] < LNP_SND) {
+            m |= 1u << t;
+            c++;
+        }
+    return c >= 2u ? m : 0u;
+}
 UI_SMALL static int lnp_ringing(uint32_t t)               /* a voice of track t still sounding (its release too) */
 {
     uint32_t i;
@@ -612,10 +623,11 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
             lnp_tsnd[t] = LNP_NONE;
         }
         lnp_ovr_one(t, 0, sc->arp[t] ? clamp(sc->arp[t] - 1, TP[P_AMODE].min, TP[P_AMODE].max) : -1);
-        lnp_ovr_one(t, 1, (sc->dry >> t) & 1u ? 0 : -1);
+        lnp_ovr_one(t, 1, (sc->dry >> t) & 1u ? 0 : -1);   /* (bits 0..2) */
         lnp_ovr_one(t, 2, (sc->dry >> t) & 1u ? 0 : -1);
     }
     TDRUM->p[P_MUTE] = (int16_t)!(sc->drum & 1u);
+    lnp_link = lnp_scn_link(sc);
     if (lnp_scn_groove(sc) != lnp_groove_now && (lnp_scn_groove(sc) || lnp_groove_now))
         lnp_groove_put(lnp_scn_groove(sc));             /* (7.1: none asked, none written: the steps left alone) */
     lnp_scene = (uint8_t)n;
@@ -817,7 +829,7 @@ UI_SMALL static uint32_t lnp_scn_poly(uint32_t n)
 }
 
 /* ------------------------------------------------------------ the pages --- */
-#define LNP_SCNPG(g) ((g) >= GR_LSCN && (g) <= GR_LSCNN)  /* SCENES, SCENES 2, SCENES 3, SCN NAME */
+#define LNP_SCNPG(g) ((g) >= GR_LSCN && (g) <= GR_LSCNN)  /* SCENES, SCENES 2, SCENES 3, SCN LINK, SCN NAME */
 static uint8_t lnp_sn_pos;                               /* SCN NAME: the character under edit */
 UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signature */
 {
@@ -1027,7 +1039,7 @@ UI_SMALL static void lnp_graph(uint32_t g)
             cv_text(188, y, &FONT_S, lnp_scn_groove(&lnp_scn[sc]) ? "GR" : (lnp_scn[sc].drum & 1u) ? "DR" : "--",
                     (lnp_scn[sc].drum & 1u) ? TE_COL[3] : C_DIM);
             if (lnp_scn[sc].dry || lnp_scn[sc].arp[0] || lnp_scn[sc].arp[1] || lnp_scn[sc].arp[2])
-                cv_rect(206, y + 5, 3, 3, TE_COL[2]);         /* (its own arp / FX: a dot) */
+                cv_rect(206, y + 5, 3, 3, TE_COL[2]);         /* (its own arp / FX / LINK: a dot) */
             if (sc == lnp_scene)
                 cv_text(214, y, &FONT_S, "<", C_WHITE);
         }
@@ -1129,7 +1141,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
             draw_column(1, "DRUMS", !ex ? "--" : gq ? LNP_GROOVE[gq - 1u].name : (lnp_scn[lnp_scn_sel].drum & 1u) ? "KEYS" : "OFF", "",
                         ex ? VAL(1u) : C_DIM, -1,
                         ICON_AUTO);
-            draw_column(2, "FX", !ex ? "--" : lnp_scn[lnp_scn_sel].dry ? "DRY" : "SND", "", ex ? VAL(2u) : C_DIM, -1,
+            draw_column(2, "FX", !ex ? "--" : (lnp_scn[lnp_scn_sel].dry & 7u) ? "DRY" : "SND", "", ex ? VAL(2u) : C_DIM, -1,
                         ICON_AUTO);
             draw_column(3, "ERASE", "--", "", ex && lnp_scn_sel ? C_HI : C_DIM, -1, ICON_AUTO);
             return;
@@ -1140,6 +1152,16 @@ UI_SMALL static void lnp_columns(uint32_t g)
                 uint32_t a = ex ? lnp_scn[lnp_scn_sel].arp[t] : 0u;
                 draw_column(t + 1u, AL[t], !ex ? "--" : a ? N_AMODE[(a - 1u) % NELEM(N_AMODE)] : "SND", "",
                             ex ? VAL(t + 1u) : C_DIM, -1, ICON_AUTO);
+            }
+            return;
+        }
+        if (g == GR_LSCNL) {                             /* 6.4: LINK 1..3 */
+            for (t = 0; t < 3u; t++) {
+                static const char *const KL[3] = {"LINK 1", "LINK 2", "LINK 3"};
+                int on = ex && ((lnp_scn[lnp_scn_sel].dry >> (3u + t)) & 1u);
+                draw_column(t + 1u, KL[t], !ex ? "--" : on ? "ON" : "OFF", "",
+                            !ex ? C_DIM : on && (lnp_scn_link(&lnp_scn[lnp_scn_sel]) >> t & 1u) ? TE_COL[t] : VAL(t + 1u),
+                            -1, ICON_AUTO);
             }
             return;
         }
@@ -1401,6 +1423,13 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
                 if (list[i] == w)
                     at = i;
             lnp_scn[sc].snd[slot - 1u] = list[(uint32_t)clamp((int32_t)at + steps, 0, (int32_t)c - 1)];
+        } else if (g == GR_LSCNL) {                      /* 6.4: LINK 1..3 on / off */
+            if (slot < 1u || slot > 3u)
+                return;
+            if (steps > 0)
+                lnp_scn[sc].dry |= (uint8_t)(1u << (2u + slot));
+            else
+                lnp_scn[sc].dry &= (uint8_t)~(1u << (2u + slot));
         } else if (g == GR_LSCN3) {                      /* ARP 1..3: SND (the sound's own), OFF, UP, .. */
             lnp_scn[sc].arp[slot - 1u] = (uint8_t)clamp((int32_t)lnp_scn[sc].arp[slot - 1u] + steps, 0,
                                                          TP[P_AMODE].max + 1);
@@ -1436,7 +1465,7 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             ix = clamp(ix + steps, 0, (int32_t)LNP_NGROOVE + 1);
             lnp_scn[sc].drum = (uint8_t)(ix ? ((uint32_t)(ix - 1) << 1) | 1u : 0u);
         } else if (slot == 2u) {
-            lnp_scn[sc].dry = steps > 0 ? 7u : 0u;
+            lnp_scn[sc].dry = (uint8_t)((lnp_scn[sc].dry & ~7u) | (steps > 0 ? 7u : 0u));
         } else if (slot == 3u && steps > 0) {
             uint32_t i;
             if (!sc) {

@@ -479,6 +479,23 @@ int main(void)
             lnp_put(12, 1);
             lnp_scene_step(-1);
         }
+        {                                                /* 6.4: SCN LINK */
+            lnp_scn_sel = 0;
+            lnp_knob(GR_LSCNL, 1, 1);
+            CHECK(lnp_link == 0u, "LINK: one track alone links nothing");
+            lnp_knob(GR_LSCNL, 2, 1);
+            CHECK(lnp_link == 3u && lnp_scn_link(&lnp_scn[0]) == 3u, "LINK 1 + LINK 2: tracks 1 and 2 (%u)", lnp_link);
+            lnp_knob(GR_LSCN2, 2, 1);
+            CHECK((lnp_scn[0].dry & 7u) == 7u && lnp_link == 3u, "FX DRY keeps the links");
+            lnp_knob(GR_LSCN2, 2, -1);
+            lnp_scene_step(1);
+            CHECK(lnp_link == 0u, "scene 2: no links");
+            lnp_scene_step(-1);
+            CHECK(lnp_link == 3u, "back to scene 1: linked");
+            lnp_knob(GR_LSCNL, 1, -1);
+            lnp_knob(GR_LSCNL, 2, -1);
+            CHECK(lnp_link == 0u && !(lnp_scn[0].dry >> 3), "LINK off");
+        }
         {                                                /* 7.1: a built-in groove a scene */
             lnp_scene_step(1);
             lnp_scn_sel = 1;
