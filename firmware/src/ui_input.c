@@ -1183,7 +1183,10 @@ UI_SMALL static void ui_input(void)
     pressed &= ~((on_song_page() ? 0u : 1u << panel.btn[B_REC]) | (1u << panel.btn[B_SAVE]));
 #else
     if (pressed & (1u << panel.btn[B_REC]))               /* LIVEnPERF: REC is the tap tempo (no recording, no clear hold) */
+    {
         tap_tempo();
+        lnp_rsq = 1;                                    /* (phase 8: the tap is a beat, the transport on it) */
+    }
     (void)holds_input;
     pressed &= ~((1u << panel.btn[B_REC]) | (1u << panel.btn[B_SAVE]));
 #endif

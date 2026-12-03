@@ -737,6 +737,76 @@ int main(void)
         CHECK(song.g[G_BPM] == bpm0 && strcmp(ui.msg, "EXT CLOCK") == 0, "tap with an external clock: EXT CLOCK");
         song.g[G_SYNC] = 0;
         mclk.alive = 0;
+        {                                                /* phase 8: the pedal (GLO > MIDI 5) */
+            uint32_t a0, s0;
+            for (a0 = 0; a0 < LNP_PA; a0++)
+                CHECK(lnp_ped[a0] == 20u + a0, "MIDI 5: action %u on CC %u by default", (unsigned)a0, (unsigned)(20u + a0));
+            lnp_knob(GR_LMIDI, 0, 5);
+            song.playing = 0;
+            song.sel = 0;
+            CHECK(lnp_snd_pick(0) && lnp_tsnd[0] == 0, "the track 1 on sound 1");
+            LNP_MIN(0xB4u, 27, 127);                     /* CC 27: SND + */
+            CHECK(lnp_tsnd[0] != 0 && lnp_tsnd[0] < LNP_SND, "CC 27: the next sound (%u)", (unsigned)lnp_tsnd[0]);
+            s0 = lnp_tsnd[0];
+            LNP_MIN(0xB4u, 26, 127);                     /* CC 26: SND - */
+            CHECK(lnp_tsnd[0] == 0, "CC 26: back to sound 1 (from %u)", (unsigned)s0);
+            lnp_knob(GR_LPED, 0, (int32_t)LNP_PA_LATCH); /* LATCH: LEARN a NOTE */
+            CHECK(lnp_pact == LNP_PA_LATCH, "MIDI 5: ACTION LATCH");
+            lnp_knob(GR_LPED, 3, 1);
+            CHECK(lnp_plearn, "LEARN waits for a press");
+            LNP_MIN(0x94u, 36, 100);
+            CHECK(!lnp_plearn && lnp_ped[LNP_PA_LATCH] == 0x80u + 36u, "LEARN: LATCH on NOTE 36 (%02X)",
+                  (unsigned)lnp_ped[LNP_PA_LATCH]);
+            CHECK(!lnp_latch, "the learning press does nothing else");
+            LNP_MIN(0x84u, 36, 0);
+            LNP_MIN(0x94u, 36, 100);                     /* NOTE 36: LATCH on, the key held on track 1 */
+            CHECK(lnp_latch && trk[0].nheld + trk[0].arp_phys + lnp_ringing(0) > 0, "NOTE 36: LATCH on, track 1 sounds");
+            LNP_MIN(0x84u, 36, 0);
+            CHECK(lnp_latch, "the note-off: still latched");
+            LNP_MIN(0x94u, 36, 100);
+            CHECK(!lnp_latch && strcmp(ui.msg, "LATCH OFF") == 0, "NOTE 36 again: LATCH off");
+            lnp_knob(GR_LPED, 3, 1);                     /* LEARN the same note for MUTE: LATCH lets it go */
+            lnp_knob(GR_LPED, 0, 1);
+            CHECK(!lnp_plearn && lnp_pact == LNP_PA_MUTE, "another action: LEARN off");
+            lnp_knob(GR_LPED, 3, 1);
+            LNP_MIN(0x94u, 36, 100);
+            CHECK(lnp_ped[LNP_PA_MUTE] == 0x80u + 36u && lnp_ped[LNP_PA_LATCH] == LNP_PED_OFF,
+                  "one action a pedal: MUTE takes NOTE 36, LATCH OFF");
+            LNP_MIN(0x94u, 36, 100);
+            CHECK(lnp_mute && strcmp(ui.msg, "MUTED") == 0, "NOTE 36: MUTED");
+            {
+                int32_t pk = 0, j;
+                for (j = 0; j < 4; j++)
+                    mix_block(ob, 64);
+                for (j = 0; j < 128; j++)
+                    pk = ob[j] > pk ? ob[j] : -ob[j] > pk ? -ob[j] : pk;
+                CHECK(pk < 64, "MUTED: silence, the DC blocker's tail at most (peak %d)", (int)pk);
+            }
+            LNP_MIN(0x94u, 36, 100);
+            CHECK(!lnp_mute, "NOTE 36 again: the sound back");
+            song.playing = 1;                            /* TAP: the transport onto the beat */
+            clk_beat = 9, clk_pos = BEAT_U * 3u / 4u;
+            LNP_MIN(0xB4u, 24, 127);
+            CHECK(clk_beat == 10u && clk_pos < BEAT_U / 4u, "TAP late in a beat: on to the next (%u, %u)", (unsigned)clk_beat,
+                  (unsigned)(clk_pos * 100u / BEAT_U));
+            clk_pos = BEAT_U / 5u;
+            LNP_MIN(0xB4u, 24, 127);
+            CHECK(clk_beat == 10u && clk_pos < BEAT_U / 5u, "TAP early in a beat: back to it (%u)", (unsigned)clk_beat);
+            song.playing = 0;
+            frames(2);
+            lnp_knob(GR_LPED, 1, 1);                     /* MUTE: TYPE NOTE -> OFF */
+            CHECK(lnp_ped[LNP_PA_MUTE] == LNP_PED_OFF, "TYPE OFF");
+            lnp_knob(GR_LPED, 1, -2);                    /* -> CC (its default number) */
+            CHECK(lnp_ped[LNP_PA_MUTE] == 29u, "TYPE CC: CC 29");
+            lnp_knob(GR_LPED, 2, 3);
+            CHECK(lnp_ped[LNP_PA_MUTE] == 32u, "NUMBER: CC 32");
+            lnp_set_save();                              /* kept with the setlist, through a power cycle */
+            memset(lnp_ped, 0, sizeof lnp_ped);
+            lnp_boot();
+            CHECK(lnp_ped[LNP_PA_MUTE] == 32u && lnp_ped[LNP_PA_LATCH] == LNP_PED_OFF && lnp_ped[LNP_PA_TAP] == 24u,
+                  "the map after a power cycle");
+            lnp_knob(GR_LMIDI, 0, -16);
+        }
 #undef LNP_MIN
     }
     {                                                    /* USR4 out of the lists: its flash holds the songs */

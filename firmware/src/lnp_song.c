@@ -77,8 +77,22 @@ typedef struct {
     lnp_set_t set;
     lnp_scn_t scn[LNP_PER_BANK * LNP_BANKS][LNP_SCN];
     lnp_ugr_t ugr[LNP_UGR];                      /* (7.2; an older object, without them, still read) */
+    uint8_t ped[12];                             /* (8) the pedal's map, LNP_PA actions, then LNP_PED_OK */
 } lnp_setobj_t;
 #define LNP_SETOBJ_V1 ((uint32_t)__builtin_offsetof(lnp_setobj_t, ugr))
+#define LNP_SETOBJ_V2 ((uint32_t)__builtin_offsetof(lnp_setobj_t, ped))
+/* phase 8: what each CC or NOTE of the Show channel does (GLO > MIDI 5). A byte an action: 0..127 that CC, 0x81..0xFF
+ * NOTE 1..127 (the same code seq.c lnp_pmap uses), 0x80 OFF. SCN 1-8: a CC by its value (0..7), a NOTE n by n..n + 7 */
+#define LNP_PA 10u
+#define LNP_PED_OFF 0x80u
+#define LNP_PED_OK 0xA5u
+enum { LNP_PA_SONGD, LNP_PA_SONGU, LNP_PA_SCND, LNP_PA_SCNU, LNP_PA_TAP, LNP_PA_SCN, LNP_PA_SNDD, LNP_PA_SNDU,
+       LNP_PA_LATCH, LNP_PA_MUTE };
+static const char *const LNP_PAN[LNP_PA] = {"SONG-", "SONG+", "SCN-", "SCN+", "TAP", "SCN1-8", "SND-", "SND+",
+                                            "LATCH", "MUTE"};
+static uint8_t lnp_ped[LNP_PA], lnp_pact;
+static uint16_t lnp_latch;                       /* the latched key, as seq.c lnp_lreq has it (0: none) */
+static void lnp_ped_sync(void);
 _Static_assert(sizeof(lnp_ugr_t) == 32u, "user groove layout");
 _Static_assert(sizeof(lnp_scn_t) == 16u, "scene layout");
 _Static_assert(sizeof(lnp_setobj_t) <= ST_PAYLOAD_MAX, "the setlist and every song's scenes: one storage object");
@@ -205,6 +219,8 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
     if (lnp_setobj_xip)
         memcpy(o, lnp_setobj_xip, lnp_setobj_len);
     o->set = lnp_set;
+    memcpy(o->ped, lnp_ped, LNP_PA);
+    o->ped[LNP_PA] = LNP_PED_OK;
     return o;
 }
 UI_SMALL static void lnp_set_save(void)
@@ -255,6 +271,12 @@ UI_SMALL static void lnp_boot(void)
     lnp_ly_off = lnp_show ? 0xFEu : LNP_LY_REH;
     lnp_mch = lnp_set.rsv[1] <= 16u ? lnp_set.rsv[1] : 0u;   /* (phase 4: the Show channel, PC on / off) */
     lnp_mpc_off = lnp_set.rsv[2] & 1u;
+    if (lnp_setobj_xip && lnp_setobj_len == sizeof(lnp_setobj_t) && lnp_setobj_xip->ped[LNP_PA] == LNP_PED_OK)
+        memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA);
+    else
+        for (b = 0; b < LNP_PA; b++)
+            lnp_ped[b] = (uint8_t)(20u + b);             /* (by default CC 20..29, phase 4's 20..25 as they were) */
+    lnp_ped_sync();
 }
 
 /* -------------------------------------------------- tracks <-> a song --- */
@@ -267,7 +289,8 @@ UI_SMALL static void lnp_setobj_find(void)
     if (flash_ok)
         p = st_xip(OBJ_SETLIST, &len);
 #endif
-    lnp_setobj_xip = p && (len == sizeof(lnp_setobj_t) || len == LNP_SETOBJ_V1) ? (const lnp_setobj_t *)p : 0;
+    lnp_setobj_xip = p && (len == sizeof(lnp_setobj_t) || len == LNP_SETOBJ_V2 || len == LNP_SETOBJ_V1) ?
+                     (const lnp_setobj_t *)p : 0;
     lnp_setobj_len = lnp_setobj_xip ? len : 0u;
 }
 /* phase 7.1: the drum grooves built in, a scene's choice (lnp_scn_t.drum bits 1..7: groove + 1, 0 none; bit 0: the drums
@@ -332,7 +355,7 @@ static const lnp_groove_t LNP_GROOVE[] = {
 UI_SMALL static const lnp_ugr_t *lnp_ugr(uint32_t i)   /* user groove i, 0: empty */
 {
     const lnp_ugr_t *u;
-    if (!lnp_setobj_xip || lnp_setobj_len != sizeof(lnp_setobj_t) || i >= LNP_UGR)
+    if (!lnp_setobj_xip || lnp_setobj_len < LNP_SETOBJ_V2 || i >= LNP_UGR)
         return 0;
     u = &lnp_setobj_xip->ugr[i];
     return u->len >= 1u && u->len <= 16u ? u : 0;
@@ -635,6 +658,8 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     char nm[13];
     if (!lnp_used(k))
         return;
+    if (lnp_latch)                                       /* (8: the pedal's LATCH let go with the song) */
+        lnp_lreq = (uint16_t)(lnp_latch & ~0x4000u), lnp_latch = 0;
     if (lnp_set_dirty && !lnp_show)
         lnp_set_save();                                  /* (the scenes edited of the song before: kept) */
     song.g[G_BPM] = (int16_t)clamp(s->bpm, GP[G_BPM].min, GP[G_BPM].max);
@@ -800,29 +825,135 @@ UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next 
 /* main loop, once a frame: a cued song at STOP; the setlist into flash 1.5 s after its last change, stopped */
 static void tap_tempo(void);
 static void lnp_step(int32_t d);
-/* phase 4: what the Show channel asked (seq.c lnp_mq), in the main loop as the buttons */
+/* phase 8: the pedal's map -> seq.c (what it takes from the Show channel; the TAP's code, resynced there) */
+UI_SMALL static void lnp_ped_sync(void)
+{
+    uint32_t m[8], a, c, k;
+    memset(m, 0, sizeof m);
+    for (a = 0; a < LNP_PA; a++)
+        if ((c = lnp_ped[a]) != LNP_PED_OFF)
+            for (k = 0; k < (a == LNP_PA_SCN && c > 0x80u ? 8u : 1u) && c + k < 256u; k++)
+                m[(c + k) >> 5] |= 1u << ((c + k) & 31u);
+    fm1_irq_off();
+    for (a = 0; a < 8u; a++)
+        lnp_pmap[a] = m[a];
+    lnp_ptap = lnp_ped[LNP_PA_TAP] == LNP_PED_OFF ? 0xFFFFu : lnp_ped[LNP_PA_TAP];
+    fm1_irq_on();
+}
+static void lnp_snd_label(char *b, uint32_t k, uint32_t n);
+/* the song's sound n into the selected track (the STAGE layer, the pedal's SND - / +); 0: not one it can take */
+UI_SMALL static int lnp_snd_pick(uint32_t n)
+{
+    const lnp_song_t *s;
+    uint32_t drum = is_drum(TSEL);
+    char nm[9];
+    if (lnp_cur == LNP_NONE || n >= LNP_SND)
+        return 0;
+    s = lnp_song(lnp_cur);
+    if (s->snd[n].kind == LNP_SND_EMPTY || drum != (s->snd[n].kind == LNP_SND_DRUM))
+        return 0;
+    lnp_sound_to(TSEL, s, &s->snd[n], 0);
+    if (drum) {
+        lnp_drum_snd = (uint8_t)n;
+    } else {
+        lnp_tsnd[song.sel] = (uint8_t)n;
+        TSEL->p[P_MUTE] = 0;
+        lnp_hush &= (uint8_t)~(1u << song.sel);          /* (a track a scene silenced: playing again) */
+    }
+    lnp_snd_label(nm, lnp_cur, n);
+    ui_say("SOUND ", nm);
+    return 1;
+}
+UI_SMALL static void lnp_snd_step(int32_t d)
+{
+    uint32_t cur = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u], i;
+    if (cur >= LNP_SND)
+        cur = 0;
+    for (i = 1; i < LNP_SND; i++)
+        if (lnp_snd_pick((uint32_t)((int32_t)cur + d * (int32_t)i + 2 * (int32_t)LNP_SND) % LNP_SND))
+            return;
+    ui_message("NO OTHER SOUND");
+}
+/* LATCH: a key held for the selected track (the song's key, C4 up): its sound sustained, or its arpeggio / PAT going */
+UI_SMALL static void lnp_latch_off(void)
+{
+    if (lnp_latch)
+        lnp_lreq = (uint16_t)(lnp_latch & ~0x4000u);
+    lnp_latch = 0;
+}
+UI_SMALL static void lnp_latch_tgl(void)
+{
+    if (lnp_latch) {
+        lnp_latch_off();
+        ui_message("LATCH OFF");
+    } else if (song.sel >= NPART) {
+        ui_message("NOT ON DRUMS");
+    } else {
+        lnp_latch = (uint16_t)(0xC000u | song.sel << 8 | (60u + (uint32_t)TSEL->p[P_ROOT] % 12u));
+        lnp_lreq = lnp_latch;
+        ui_message("LATCH ON");
+    }
+}
+/* phase 4 / 8: what the Show channel asked (seq.c lnp_mq), in the main loop as the buttons */
 UI_SMALL static void lnp_midi_poll(void)
 {
     while (lnp_mq_r != lnp_mq_w) {
-        uint32_t e = lnp_mq[lnp_mq_r % LNP_MQ], k = (e >> 8) & 0x7Fu, v = e & 0x7Fu;
+        uint32_t e = lnp_mq[lnp_mq_r % LNP_MQ], c = (e >> 7) & 0xFFu, v = e & 0x7Fu, a, m;
         lnp_mq_r++;
         if (e & 0x8000u) {                               /* PC n: the set's song n + 1 (playing: CUE) */
             if (v < lnp_set.n)
                 lnp_go(lnp_set.slot[v]);
             else
                 ui_message("NO SUCH SONG");
-        } else if (k == 5u) {                            /* CC 25: scene v + 1 */
-            if (lnp_cur != LNP_NONE && v < lnp_scn_count())
-                lnp_scene_go(v);
-            else
-                ui_message("NO SUCH SCENE");
-        } else if (v >= 64u) {
-            if (k < 2u)
-                lnp_step(k ? 1 : -1);
-            else if (k < 4u)
-                lnp_scene_step(k == 3u ? 1 : -1);
-            else
+            continue;
+        }
+        if (lnp_plearn) {                                /* LEARN: the first press, for the action shown */
+            if (v >= 64u && c != LNP_PED_OFF) {
+                for (a = 0; a < LNP_PA; a++)
+                    if (lnp_ped[a] == c)
+                        lnp_ped[a] = LNP_PED_OFF;        /* (one action a pedal: the one it had is let go) */
+                lnp_ped[lnp_pact] = (uint8_t)c;
+                lnp_plearn = 0;
+                lnp_ped_sync();
+                lnp_set_touch();
+                ui_message("LEARNED");
+                ui.force = 1;
+            }
+            continue;
+        }
+        for (a = 0; a < LNP_PA; a++) {
+            if ((m = lnp_ped[a]) == LNP_PED_OFF)
+                continue;
+            if (a == LNP_PA_SCN) {                       /* a CC by its value, NOTE n..n + 7 */
+                uint32_t sc = m < 128u ? (c == m ? v : 0xFFu) : c >= m && c < m + 8u && v >= 64u ? c - m : 0xFFu;
+                if (sc == 0xFFu)
+                    continue;
+                if (lnp_cur != LNP_NONE && sc < lnp_scn_count())
+                    lnp_scene_go(sc);
+                else
+                    ui_message("NO SUCH SCENE");
+                continue;
+            }
+            if (c != m || v < 64u)
+                continue;
+            if (a <= LNP_PA_SONGU)
+                lnp_step(a ? 1 : -1);
+            else if (a <= LNP_PA_SCNU)
+                lnp_scene_step(a == LNP_PA_SCNU ? 1 : -1);
+            else if (a == LNP_PA_TAP)
                 tap_tempo();
+            else if (a <= LNP_PA_SNDU)
+                lnp_snd_step(a == LNP_PA_SNDU ? 1 : -1);
+            else if (a == LNP_PA_LATCH)
+                lnp_latch_tgl();
+            else {                                       /* MUTE: the master at 0, every note let go; again: back */
+                lnp_mute ^= 1u;
+                if (lnp_mute) {
+                    lnp_latch_off();
+                    panic_req = (uint8_t)((1u << NTRK) - 1u);
+                }
+                ui_message(lnp_mute ? "MUTED" : "SOUND ON");
+            }
         }
     }
 }
@@ -837,6 +968,8 @@ UI_SMALL static void lnp_poll(void)
                 lnp_hush &= (uint8_t)~(1u << t);
             }
     }
+    if (lnp_plearn && cur_page()->graph != GR_LPED)
+        lnp_plearn = 0;                                  /* (8: LEARN only on MIDI 5) */
     if (arp_prec && (cur_page()->graph != GR_LPAT || arp_prec != song.sel + 1u || ui.home))
         arp_prec = 0;                                    /* (6.3: REC only on ARP PAT, on its track) */
     if (lnp_cue != LNP_NONE && !song.playing)
@@ -960,7 +1093,8 @@ UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signa
            (uint32_t)lnp_snd_sel * 65537u ^ (uint32_t)lnp_scn_sel * 0x3001u ^ (uint32_t)lnp_scene * 0x101u ^
            (uint32_t)song.sel * 0x7F4A7C15u ^ (uint32_t)arp_pgen * 0x9E3779B1u ^ (uint32_t)arp_prec * 0x51u ^
            (uint32_t)TSEL->p[P_AMODE] * 0x1F1u ^ (uint32_t)lnp_grv_sel * 0x2F9u ^ lnp_setobj_len * 3u ^
-           (uint32_t)(uintptr_t)lnp_setobj_xip;
+           (uint32_t)(uintptr_t)lnp_setobj_xip ^ (uint32_t)lnp_pact * 0x6F3u ^ (uint32_t)lnp_plearn * 0x7A1u ^
+           (uint32_t)lnp_mute * 0x3Bu;
 }
 
 UI_SMALL static void lnp_slot_label(char *b, uint32_t k)    /* "S07" */
@@ -1100,10 +1234,27 @@ UI_SMALL static void lnp_graph(uint32_t g)
         return;
     }
     if (g == GR_LMIDI) {                                 /* what the Show channel does */
-        static const char *const L[5] = {"PC n     SONG n+1 OF THE SET", "CC 20/21 SONG - / +", "CC 22/23 SCENE - / +",
-                                         "CC 24    TAP TEMPO", "CC 25    SCENE 1-8 (0-7)"};
-        for (row = 0; row < 5; row++)
+        static const char *const L[3] = {"PC n  SONG n+1 OF THE SET", "MIDI 5: WHAT EACH CC OR", "NOTE OF THIS CHANNEL DOES"};
+        for (row = 0; row < 3; row++)
             cv_text(14, 4 + row * 18, &FONT_S, L[row], !lnp_mch || (!row && lnp_mpc_off) ? C_DIM : C_HI);
+        return;
+    }
+    if (g == GR_LPED) {                                  /* 8: the pedal's map, every action */
+        if (!lnp_mch) {
+            cv_text(14, 30, &FONT_S, "MIDI 4: SET THE SHOW CH", C_DIM);
+            return;
+        }
+        for (row = 0; row < (int)LNP_PA; row++) {
+            char b[16];
+            uint32_t m = lnp_ped[row];
+            str_cpy(b, LNP_PAN[row], sizeof b);
+            cv_text(row < 5 ? 14 : 124, 4 + (row % 5) * 18, &FONT_S, b, row == lnp_pact ? C_HI : C_DIM);
+            if (m == LNP_PED_OFF)
+                str_cpy(b, "--", sizeof b);
+            else
+                str_cpy(b, m < 128u ? "C" : "N", sizeof b), fmt_int(b + 1, (int32_t)(m & 0x7Fu));
+            cv_text(row < 5 ? 72 : 182, 4 + (row % 5) * 18, &FONT_S, b, row == lnp_pact ? C_HI : C_DIM);
+        }
         return;
     }
     if (g == GR_LSND || LNP_SCNPG(g)) {
@@ -1352,8 +1503,18 @@ UI_SMALL static void lnp_columns(uint32_t g)
             fmt_int(val, lnp_mch);
         draw_column(0, "SHOW", lnp_mch ? val : "OFF", "", VAL(0u), -1, ICON_AUTO);
         draw_column(1, "PC", lnp_mpc_off ? "OFF" : "SONG", "", lnp_mch ? VAL(1u) : C_DIM, -1, ICON_AUTO);
-        draw_column(2, "CC", "20-25", "", lnp_mch ? C_HI : C_DIM, -1, ICON_AUTO);
+        draw_column(2, "MAP", "MIDI 5", "", lnp_mch ? C_HI : C_DIM, -1, ICON_AUTO);
         draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
+        return;
+    }
+    if (g == GR_LPED) {
+        uint32_t m = lnp_ped[lnp_pact];
+        draw_column(0, "ACTION", LNP_PAN[lnp_pact], "", VAL(0u), -1, ICON_AUTO);
+        draw_column(1, "TYPE", m == LNP_PED_OFF ? "OFF" : m < 128u ? "CC" : "NOTE", "", VAL(1u), -1, ICON_AUTO);
+        if (m != LNP_PED_OFF)
+            fmt_int(val, (int32_t)(m & 0x7Fu));
+        draw_column(2, "NUMBER", m == LNP_PED_OFF ? "--" : val, "", m == LNP_PED_OFF ? C_DIM : VAL(2u), -1, ICON_AUTO);
+        draw_column(3, "LEARN", lnp_plearn ? "PRESS" : "TURN", "", lnp_mch ? VAL(3u) : C_DIM, -1, ICON_AUTO);
         return;
     }
     if (g == GR_LLIB) {
@@ -1683,6 +1844,30 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
         lnp_set_touch();
         return;
     }
+    if (g == GR_LPED) {                                  /* 8: ACTION, TYPE, NUMBER, LEARN (kept with the setlist) */
+        uint32_t m = lnp_ped[lnp_pact], n = m == LNP_PED_OFF ? 20u + lnp_pact : m & 0x7Fu;
+        int32_t ty = m == LNP_PED_OFF ? 2 : m < 128u ? 0 : 1;
+        if (slot == 0u) {
+            lnp_pact = (uint8_t)clamp((int32_t)lnp_pact + steps, 0, LNP_PA - 1);
+            lnp_plearn = 0;
+            return;
+        }
+        if (slot == 3u) {                                /* right: the next press on the Show channel; left: not */
+            lnp_plearn = (uint8_t)(steps > 0 && lnp_mch);
+            ui_message(!lnp_mch ? "SET THE SHOW CH" : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
+            return;
+        }
+        if (slot == 1u)
+            ty = clamp(ty + steps, 0, 2);
+        else if (slot == 2u && ty < 2)
+            n = (uint32_t)clamp((int32_t)n + steps, ty, 127);   /* (NOTE 0 is OFF's code) */
+        else
+            return;
+        lnp_ped[lnp_pact] = (uint8_t)(ty == 2 ? LNP_PED_OFF : ty ? 0x80u | (n ? n : 1u) : n);
+        lnp_ped_sync();
+        lnp_set_touch();
+        return;
+    }
     if (g == GR_LMIDI) {                                 /* kept with the setlist */
         if (slot == 0u)
             lnp_mch = (uint8_t)clamp((int32_t)lnp_mch + steps, 0, 16);
@@ -1803,7 +1988,8 @@ UI_SMALL static void lnp_stage_draw(void)
         return;
     }
     cv_begin(240, 120, C_BLACK);                         /* the top: the mode, where in the set, the name, the sounds */
-    cv_text(4, 2, &FONT_S, lnp_show ? "SHOW" : "REH", lnp_show ? RGB(255, 60, 60) : TE_COL[0]);
+    cv_text(4, 2, &FONT_S, lnp_mute ? "MUTE" : lnp_show ? "SHOW" : "REH",   /* (8: MUTE over the mode while on) */
+            lnp_show || lnp_mute ? RGB(255, 60, 60) : TE_COL[0]);
     str_cpy(b, "SONG ", sizeof b);
     if (at >= 0) {
         fmt_int(b + 5, at + 1);
@@ -2084,6 +2270,7 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
         }
         case B_REC:
             tap_tempo();
+            lnp_rsq = 1;                                 /* (phase 8: a beat now) */
             break;
         case B_ENV:                                      /* the previous / next scene, at once */
         case B_LFO:
@@ -2118,23 +2305,8 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
             } else {
                 ui_message("NO SUCH SCENE");
             }
-        } else if (lnp_cur != LNP_NONE) {               /* a sound into the selected track */
-            const lnp_song_t *s = lnp_song(lnp_cur);
-            uint32_t n = (uint32_t)w - 8u, drum = is_drum(TSEL);
-            if (n >= LNP_SND || s->snd[n].kind == LNP_SND_EMPTY || drum != (s->snd[n].kind == LNP_SND_DRUM)) {
-                ui_message("NO SUCH SOUND");
-            } else {
-                lnp_sound_to(TSEL, s, &s->snd[n], 0);
-                if (drum)
-                    lnp_drum_snd = (uint8_t)n;
-                else
-                    lnp_tsnd[song.sel] = (uint8_t)n, TSEL->p[P_MUTE] = 0;
-                {
-                    char nm[9];
-                    lnp_snd_label(nm, lnp_cur, n);
-                    ui_say("SOUND ", nm);
-                }
-            }
+        } else if (!lnp_snd_pick((uint32_t)w - 8u)) {   /* a sound into the selected track */
+            ui_message("NO SUCH SOUND");
         }
     }
     lnp_kb_pick = lnp_pick;

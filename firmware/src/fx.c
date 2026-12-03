@@ -1226,7 +1226,7 @@ static void mix_block(int32_t *out, uint32_t n)
     dust_process(mix_l, mix_r, n);
     punch_process(mix_l, mix_r, n);
     djf_process(mix_l, mix_r, n);
-    m1 = (int32_t)song.master_q12;
+    m1 = lnp_mute ? 0 : (int32_t)song.master_q12;
     m0 = master_cur < 0 ? m1 : master_cur;
     master_cur = m1;
     if (n > CTL)
@@ -1244,7 +1244,7 @@ static void mix_block(int32_t *out, uint32_t n)
                 vis_tap[2u * i + 1u] = (int16_t)knee(mix_r[i]);
             }
             if (usb_full_now) {                         /* USB AUDIO = FULL: MASTER all the way up (4096) */
-                ul[i] = mix_l[i], ur[i] = mix_r[i];     /* (#4: x 4096 / 4096, every bit; it was floored to 4 LSB) */
+                ul[i] = lnp_mute ? 0 : mix_l[i], ur[i] = lnp_mute ? 0 : mix_r[i];     /* (#4: x 4096 / 4096, every bit; it was floored to 4 LSB) */
                 master_pre_usb(&ul[i], &ur[i]);
             }
         }

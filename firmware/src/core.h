@@ -398,6 +398,7 @@ static int is_drum(const track_t *t) { return t == TDRUM; }
 /* LIVEnPERF: tracks a scene silenced while they still ring (bit per track): no new notes, the tails go on (lnp_song.c
  * mutes them once their voices are done) */
 static volatile uint8_t lnp_hush;
+static volatile uint8_t lnp_mute;               /* LIVEnPERF phase 8: the pedal's MUTE, the master at 0 (fx.c, ramped) */
 /* silent: MUTE, or another track is soloed */
 static int trk_silent(const track_t *t)
 {

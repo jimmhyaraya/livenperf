@@ -1838,14 +1838,38 @@ static void drum_input(uint32_t lane, uint32_t lvl, uint32_t rat, int rec);
  * sent as two messages at once is still a tap */
 #define REMOTE_CC0 102u
 /* LIVEnPERF (phase 4): the Show channel (GLO > MIDI 4 > SHOW CH, kept with the setlist): Program Change n the set's song
- * n + 1 (PC: OFF leaves Program Change to the tracks), CC 20 / 21 the previous / next song, 22 / 23 the previous / next
- * scene, 24 tap tempo (each from 64: a footswitch's press), 25 the scene 1..8 direct (value 0..7). Queued here for the
- * UI (lnp_song.c lnp_midi_poll); the CCs 20..25 and the PCs of that channel go nowhere else */
-#define LNP_CC0 20u
+ * n + 1 (PC: OFF leaves Program Change to the tracks); the CCs and NOTEs mapped on GLO > MIDI 5 (phase 8; by default
+ * CC 20..29: song - / +, scene - / +, tap, scene 1..8 by value, sound - / +, latch, mute; a press from 64). Queued here
+ * for the UI (lnp_song.c lnp_midi_poll); what is mapped, and the PCs of that channel, go nowhere else */
 #define LNP_MQ 8u
 static volatile uint8_t lnp_mch, lnp_mpc_off;      /* the channel + 1 (0 OFF); 1: Program Change not taken */
 static volatile uint16_t lnp_mq[LNP_MQ];
 static volatile uint8_t lnp_mq_w, lnp_mq_r;
+/* phase 8 (the pedalboard, GLO > MIDI 5): which CCs (codes 0..127) and NOTEs (128 + n) of the Show channel are mapped
+ * (lnp_song.c lnp_ped_sync), LEARN taking any, the TAP's code (resynced here, on the message: no UI frame late), the
+ * REC button's tap (lnp_rsq), the latch's note on / off for the audio side (lnp_lreq: 0x8000 | on << 14 | track << 8 |
+ * note) */
+static volatile uint32_t lnp_pmap[8];
+static volatile uint8_t lnp_plearn, lnp_rsq;
+static volatile uint16_t lnp_ptap = 0xFFFFu, lnp_lreq;
+static int mclk_on(void);
+/* TAP: this moment is a beat. The transport moves to the nearest one (behind: on to it, ahead: back to it); a track
+ * the jump took past steps plays the step it is in now, not the ones skipped (no flam). The tempo stays (tap_tempo) */
+static void lnp_resync(void)
+{
+    uint32_t i, into, slen, abs;
+    if (!song.playing || mclk_on())
+        return;
+    if (clk_pos >= BEAT_U / 2u)
+        clk_beat++;
+    clk_pos = 0;
+    for (i = 0; i < NTRK; i++)
+        if (trk[i].seq_abs != SEQ_NONE) {
+            abs = trk_grid(&trk[i], &into, &slen);
+            if ((int32_t)(abs - trk[i].seq_abs) > 1)
+                trk[i].seq_abs = abs - 1u;
+        }
+}
 static volatile uint32_t remote_lbl, remote_up;   /* labels held, labels let go (not yet seen down) */
 static void remote_cc(uint32_t k, uint32_t value)
 {
@@ -3533,13 +3557,19 @@ static void events_block(uint32_t n)
             mclk_event((pkt >> 8) & 0xFFu, ((pkt >> 4) & 15u) ? 2u : 1u);
             continue;
         }
-        if (lnp_mch && ch == lnp_mch - 1u &&
-            ((st == 0xC0u && !lnp_mpc_off) || (st == 0xB0u && d1 >= LNP_CC0 && d1 <= LNP_CC0 + 5u))) {
-            if ((uint8_t)(lnp_mq_w - lnp_mq_r) < LNP_MQ) {   /* LIVEnPERF: the Show channel, for the UI */
-                lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(st == 0xC0u ? 0x8000u | d1 : (d1 - LNP_CC0) << 8 | d2);
-                lnp_mq_w++;
+        if (lnp_mch && ch == lnp_mch - 1u) {          /* LIVEnPERF: the Show channel, for the UI */
+            uint32_t code = st == 0xB0u ? d1 : st == 0x90u || st == 0x80u ? 128u + d1 : 0x200u;
+            uint32_t v = st == 0xB0u ? d2 : st == 0x90u && d2 ? 127u : 0u;
+            if ((st == 0xC0u && !lnp_mpc_off) ||
+                (code < 256u && (lnp_plearn || ((lnp_pmap[code >> 5] >> (code & 31u)) & 1u)))) {
+                if (code == lnp_ptap && v >= 64u && !lnp_plearn)
+                    lnp_resync();
+                if ((uint8_t)(lnp_mq_w - lnp_mq_r) < LNP_MQ) {
+                    lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(st == 0xC0u ? 0x8000u | d1 : code << 7 | v);
+                    lnp_mq_w++;
+                }
+                continue;
             }
-            continue;
         }
         if (song.g[G_RMCH] && ch == (uint32_t)song.g[G_RMCH] - 1u && st == 0xB0u && d1 >= REMOTE_CC0 &&
             d1 < REMOTE_CC0 + 14u) {                  /* 2.7: REMOTE (GLO > MIDI 3): the buttons over MIDI */
@@ -3654,6 +3684,20 @@ static void events_block(uint32_t n)
                         input_off(&trk[ti], w * 32u + b);
                     }
         mi_pen[0] = mi_pen[1] = mi_pen[2] = mi_pen[3] = 0;
+    }
+    if (lnp_rsq) {                                    /* (phase 8: REC's tap, a beat now) */
+        lnp_rsq = 0;
+        lnp_resync();
+    }
+    if (lnp_lreq) {                                   /* (phase 8: the pedal's latch, a key held or let go) */
+        uint32_t r = lnp_lreq, lt = (r >> 8) & 3u;
+        lnp_lreq = 0;
+        if (lt < NPART) {
+            if ((r >> 14) & 1u)
+                input_on(&trk[lt], r & 0x7Fu, 100u);
+            else
+                input_off(&trk[lt], r & 0x7Fu);
+        }
     }
     for (i = 0; i < NTRK; i++)
         seq_tick(&trk[i], adv);
