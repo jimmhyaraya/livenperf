@@ -479,10 +479,47 @@ int main(void)
         lnp_show_exit();
         frames(5);
         lnp_scn_sel = 1;
-        lnp_knob(GR_LSCN2, 2, 1);
-        lnp_knob(GR_LSCN2, 2, 1);
+        lnp_knob(GR_LSCN2, 3, 1);
+        lnp_knob(GR_LSCN2, 3, 1);
         CHECK(lnp_scn_count() == 1 && lnp_scene == 0, "SCENES 2 > ERASE: scene 2 gone");
         song.sel = 0;
+    }
+    {                                                    /* scenes: their arpeggiator, FX and name (phase 3, v2) */
+        lnp_scn_t rd[LNP_SCN];
+        lnp_snd_t cap;
+        char nb[8];
+        int16_t a0, d0 = 40;
+        uint32_t t1;
+        lnp_scn_sel = 0;
+        for (t1 = 0; t1 < 3u; t1++)
+            trk[t1].p[P_DLY] = d0;
+        a0 = trk[0].p[P_AMODE];
+        lnp_knob(GR_LSCN3, 1, 2);                        /* ARP 1: SND -> OFF -> UP */
+        CHECK(lnp_scn[0].arp[0] == 2 && trk[0].p[P_AMODE] == 1, "SCENES 3: ARP 1 UP on track 1 (%d)", trk[0].p[P_AMODE]);
+        lnp_knob(GR_LSCN2, 2, 1);                        /* FX: DRY */
+        CHECK(trk[0].p[P_DLY] == 0 && trk[1].p[P_DLY] == 0 && trk[2].p[P_REV] == 0, "SCENES 2: FX DRY, the sends at 0");
+        lnp_snd_from(&cap, 0);
+        CHECK(cap.p[P_AMODE] == a0 && cap.p[P_DLY] == d0, "a scene's arp / FX never saved into the sound");
+        lnp_knob(GR_LSCN3, 1, -5);
+        lnp_knob(GR_LSCN2, 2, -1);
+        CHECK(trk[0].p[P_AMODE] == a0 && trk[0].p[P_DLY] == d0 && trk[2].p[P_DLY] == d0,
+              "SND again: the track's own arp and sends back");
+        lnp_knob(GR_LSCNN, 2, 1);                        /* the name: "A", then "AB", DEL at 1: "B" */
+        lnp_knob(GR_LSCNN, 1, 1);
+        lnp_knob(GR_LSCNN, 2, 2);
+        CHECK(lnp_scn_name(0, nb) == 2 && strcmp(nb, "AB") == 0, "SCN NAME: AB (%s)", nb);
+        lnp_knob(GR_LSCNN, 1, -1);
+        lnp_knob(GR_LSCNN, 3, 1);
+        CHECK(lnp_scn_name(0, nb) == 1 && strcmp(nb, "B") == 0, "SCN NAME: DEL (%s)", nb);
+        lnp_knob(GR_LSCN3, 2, 1);                        /* ARP 2: OFF, kept with the setlist */
+        lnp_set_save();
+        lnp_scn_read(lnp_cur, rd);
+        CHECK(rd[0].name[0] == 'B' && rd[0].arp[1] == 1 && !rd[0].dry, "the scene's name and arp saved with the setlist");
+        lnp_scene_step(0);
+        CHECK(strcmp(ui.msg, "SCENE B") == 0, "said by its name (%s)", ui.msg);
+        lnp_knob(GR_LSCN3, 2, -1);
+        lnp_knob(GR_LSCNN, 3, 1);
+        lnp_set_save();
     }
     {                                                    /* USR4 out of the lists: its flash holds the songs */
         int32_t k1, seen4 = 0;

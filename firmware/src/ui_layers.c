@@ -25,8 +25,8 @@ static const uint8_t LAYER_BTN[LY_COUNT] = {NB, B_FX, B_EDIT, B_ARP, B_SEQ, B_SC
 static const char *const LAYER_NAME[LY_COUNT] = {"", "punch", "erase", "roll", "steps", "key", "mix", "song"};
 static void section_store(uint32_t s);                  /* project.c */
 static void section_load(uint32_t s);
-static uint8_t sec_armed;                               /* store over a used section: the key again within 3 s */
-static uint32_t sec_armed_ms;
+static uint8_t sec_armed __attribute__((unused));                               /* store over a used section: the key again within 3 s */
+static uint32_t sec_armed_ms __attribute__((unused));
 static uint8_t chain_tap[CHAIN_MAX], chain_taps;        /* the section keys tapped in this SAVE hold (the first
                                                          * is asked for at once; two or more: a chain on release) */
 #define TAP_MS 1000u                                    /* a press shorter than this, untouched: a tap (after 2.8.3: was
