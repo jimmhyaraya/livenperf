@@ -840,7 +840,8 @@ UI_SMALL static void layer_tap(uint32_t layer)
             studio_open(SC_SONG);
         else
 #endif
-        open_family(FAM_SAVE);
+        if (!lnp_save_tap())                            /* LIVEnPERF: SAVE twice, quickly: a level down */
+            open_family(FAM_SAVE);
         break;
     default:
         break;

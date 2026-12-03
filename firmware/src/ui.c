@@ -111,6 +111,7 @@ static void lnp_scene_step(int32_t d);                          /* LIVEnPERF: th
 static void lnp_show_leds(uint8_t *nl, uint8_t *dl);
 static void lnp_stage_draw(void);
 static int lnp_stage_tap(uint32_t layer);
+static int lnp_save_tap(void);
 #define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LMIDI)
 static void hold_screen_draw(void);
 static uint8_t layer_shown;

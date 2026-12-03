@@ -362,6 +362,26 @@ int main(void)
         open_page(GR_TRK);
         press(B_SAVE);
         CHECK(!ui.home && cur_page()->fam == FAM_SAVE, "SAVE from TRACKS: the SAVE pages (no song arranger)");
+        open_page(GR_LSONG);                             /* SAVE once: the next page, as in SLOOP */
+        fm1_ms += 1000u;
+        press(B_SAVE);
+        CHECK(cur_page()->graph == GR_LLIB, "SAVE tapped once on SONG: the next page (SONGS)");
+        open_page(GR_LSET);                              /* SAVE twice, quickly: a level down */
+        lnp_pos = 0;
+        fm1_ms += 1000u;
+        press(B_SAVE);
+        press(B_SAVE);
+        CHECK(cur_page()->graph == GR_LSCN && lnp_cur == lnp_set.slot[0], "SETLIST, SAVE twice: the song's SCENES (%u)",
+              (unsigned)cur_page()->graph);
+        fm1_ms += 1000u;
+        press(B_SAVE);
+        press(B_SAVE);
+        CHECK(cur_page()->graph == GR_LSND, "SCENES, SAVE twice: SOUNDS");
+        fm1_ms += 1000u;
+        press(B_SAVE);
+        press(B_SAVE);
+        CHECK(cur_page()->fam == FAM_EDIT || strcmp(ui.msg, "NOT ON A TRACK: USE TO") == 0,
+              "SOUNDS, SAVE twice: the sound's EDIT pages");
         open_page(GR_TRK);
         song.rec = 0;
         rec_wait = 0;

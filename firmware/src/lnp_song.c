@@ -2324,6 +2324,81 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
         ui_message("SHOW LOCK");
 }
 
+/* SAVE tapped twice, quickly, on a song page: a level down (UX: setlist -> song -> scenes -> sounds -> the sound).
+ * SETLIST / SONGS: the song on the row loaded (playing: cued, staying), its SCENES; SONG, NAME: SCENES; a scene
+ * page: SOUNDS, on the sound the selected track plays there; SOUNDS: the sound's track selected, its EDIT pages */
+UI_SMALL static void lnp_open_graph(uint32_t g)
+{
+    uint32_t i;
+    for (i = 0; i < NPAGES && PAGES[i].graph != g; i++)
+        ;
+    if (i >= NPAGES)
+        return;
+    lnp_stage = 0;
+    ui.page = (uint8_t)i;
+    ui.fam_last[PAGES[i].fam] = (uint8_t)i;
+    ui.home = 0;
+    page_entered();
+}
+UI_SMALL static int lnp_level_down(uint32_t g)        /* 0: no level below this page */
+{
+    uint32_t k = LNP_NONE, t;
+    if (g == GR_LSET || g == GR_LLIB) {
+        if (g == GR_LSET)
+            k = lnp_pos < lnp_set.n ? lnp_set.slot[lnp_pos] : LNP_NONE;
+        else
+            k = lnp_used(lnp_slot) ? lnp_slot : LNP_NONE;
+        if (k == LNP_NONE) {
+            ui_message("NO SONG HERE");
+            return 1;
+        }
+        if (k != lnp_cur && song.playing) {
+            lnp_go(k);                                   /* (cued: its scenes once it is loaded) */
+            return 1;
+        }
+        if (k != lnp_cur)
+            lnp_load_now(k);
+        lnp_scn_sel = lnp_scene;
+        lnp_open_graph(GR_LSCN);
+    } else if (g == GR_LSONG || g == GR_LNAME) {
+        lnp_scn_sel = lnp_scene;
+        lnp_open_graph(GR_LSCN);
+    } else if (g >= GR_LSCN && g <= GR_LSCNN) {
+        if (lnp_cur != LNP_NONE && lnp_scn_sel < lnp_scn_count()) {
+            t = is_drum(TSEL) ? lnp_drum_snd : lnp_scn[lnp_scn_sel].snd[song.sel % 3u];
+            if (t < LNP_SND)
+                lnp_snd_sel = (uint8_t)t;
+        }
+        lnp_open_graph(GR_LSND);
+    } else if (g == GR_LSND) {
+        for (t = 0; t < NPART && lnp_tsnd[t] != lnp_snd_sel; t++)
+            ;
+        if (t >= NPART && lnp_drum_snd == lnp_snd_sel)
+            t = TRK_DRUM;
+        if (t >= NTRK) {
+            ui_message("NOT ON A TRACK: USE TO");
+            return 1;
+        }
+        track_select(t);
+        open_family(FAM_EDIT);
+    } else {
+        return 0;
+    }
+    return 1;
+}
+static uint32_t lnp_dbl_t;
+static uint8_t lnp_dbl_pg = 0xFFu;
+UI_SMALL static int lnp_save_tap(void)                  /* 1: the tap was the second of two (handled here) */
+{
+    uint32_t pg = lnp_dbl_pg;
+    lnp_dbl_pg = 0xFFu;
+    if (pg != 0xFFu && fm1_ms - lnp_dbl_t < 400u && lnp_level_down(PAGES[pg].graph))
+        return 1;
+    if (!ui.home && !lnp_stage && cur_page()->fam == FAM_SAVE)
+        lnp_dbl_pg = ui.page, lnp_dbl_t = fm1_ms;        /* (the page the first tap leaves) */
+    return 0;
+}
+
 /* ui_leds in Show: only the stage buttons lit (the rest dark), PLAY as it was */
 UI_SMALL static void lnp_show_leds(uint8_t *nl, uint8_t *dl)
 {
