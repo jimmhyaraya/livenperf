@@ -108,6 +108,15 @@ la canción; al cambiar de escena tocando, el nuevo sigue en el mismo lugar del 
 Una pista que la escena nueva deja en silencio suelta sus notas y deja sonar su release; una
 pista que cambia de sonido corta el anterior en ~6 ms (un motor por pista).
 
+GROOVES PROPIOS (fase 7.2)
+--------------------------
+8 grooves propios (USER 1-8), guardados con el setlist. La grilla de batería volvió: en la
+pista de batería, EDIT pasa por KIT -> SOUND -> GRID (teclas blancas = pasos, KNOB 1 sonido).
+  GROOVES   KNOB 1 el groove (los 22 incluidos y USER 1-8); KNOB 2 LOAD (dos giros) lo carga
+            en la batería para escucharlo y editarlo; KNOB 3 SAVE (dos giros) guarda la batería
+            en el USER elegido (16 pasos, los 6 sonidos con más golpes); KNOB 4 CLEAR lo borra.
+En SCENES 2 > DRUMS, USER 1-8 aparecen después de los incluidos.
+
 NAVEGACIÓN POR MIDI (fase 4)
 ----------------------------
 GLO > MIDI 4: KNOB 1 SHOW, el canal (OFF o 1-16), KNOB 2 PC (SONG u OFF). Se guarda con el setlist.

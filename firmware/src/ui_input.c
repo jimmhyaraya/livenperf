@@ -799,8 +799,8 @@ UI_SMALL static void layer_tap(uint32_t layer)
         break;
     case LY_ERASE:
     case LY_STEP:
-        if (on_drum_page()) {                             /* DRUMS: KIT <-> SOUND (LIVEnPERF: no GRID) */
-            drum_page = (uint8_t)(LNP_SEQ_UI ? (drum_page + 1u) % 3u : drum_page == 1u ? 2u : 1u);
+        if (on_drum_page()) {                             /* DRUMS: GRID -> KIT -> SOUND (LIVEnPERF 7.2: the GRID back) */
+            drum_page = (uint8_t)(LNP_DGRID ? (drum_page + 1u) % 3u : drum_page == 1u ? 2u : 1u);
             ui.force = 1;
             break;
         }

@@ -154,6 +154,9 @@ static uint32_t dyn_bit[2];              /* OCT- / OCT+: ghost / hard on the dru
 static volatile uint8_t ly_lock = LY_PLAY;
 /* LIVEnPERF (UX v0.2, level A): the layers whose hold is off, a bit each. Rehearsal: EDIT (erase), SEQ (steps) and
  * SAVE (sections), the sequencer's; Show: all (lnp_song.c). Their buttons only tap; the keys play under them */
+#ifndef LNP_DGRID
+#define LNP_DGRID 1                      /* LIVEnPERF 7.2: the DRUMS GRID page back (the user grooves are made there) */
+#endif
 #ifndef LNP_SEQ_UI
 #define LNP_SEQ_UI 0                     /* 1: SLOOP's sequencer interface as it was (its host tests: tests/run_tests.sh) */
 #endif

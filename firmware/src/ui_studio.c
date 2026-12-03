@@ -139,7 +139,7 @@ UI_SMALL static void studio_open(uint32_t scope)
     for (i = 0; i < NPAGES; i++) if (PAGES[i].scope == scope) {
         ui.page = (uint8_t)i; ui.home = 0; song.seq_mode = 0; ui.force = 1;
         if (!LNP_SEQ_UI && scope == SC_DRUM && !drum_page)
-            drum_page = 1;                              /* (LIVEnPERF: the drums open on KIT, the GRID is out) */
+            drum_page = 1;                              /* (LIVEnPERF: the drums open on KIT; 7.2: the GRID after SOUND) */
         ui.msg_t = 0; ui.entry_open = 0; return;
     }
 }
@@ -373,7 +373,7 @@ UI_SMALL static void drum_screen_draw(void)
     static uint32_t head, title_sig, body_sig, footer;
     uint32_t i, j, len = (uint32_t)clamp(TDRUM->p[P_SLEN], 1, 64), kit = drum_kit(), sig, bank;
     if (drum_cursor >= len) drum_cursor = (uint8_t)(len - 1u);
-    if (!LNP_SEQ_UI && !drum_page)
+    if (!LNP_DGRID && !drum_page)
         drum_page = 1;                                 /* (LIVEnPERF: never the GRID, its code is out) */
     bank = drum_cursor / 16u;
     {
@@ -418,7 +418,7 @@ UI_SMALL static void drum_screen_draw(void)
     if (ui.force || sig != body_sig) {
         body_sig = sig;
         cv_begin(240, 100, C_BLACK);
-        if (LNP_SEQ_UI && !drum_page) {                /* GRID: the 16 lanes x 16 steps of this bank */
+        if (LNP_DGRID && !drum_page) {                /* GRID: the 16 lanes x 16 steps of this bank */
             int32_t lp = ui.sheet ? 5 : 6, ch = lp - 1;   /* (2.8.1) the lanes squeeze up to free the bottom for the sheet bar */
             for (i = 0; i < DRUM_LANES; i++) {
                 int32_t y = (int32_t)i * lp + 2;
@@ -476,7 +476,7 @@ UI_SMALL static void drum_screen_draw(void)
         static const char *const LG[4] = {"sound", "step", "hit", "level"}, *const LK[4] = {"kit", "level", "reverb", "pan"},
                                  *const LS[4] = {"sound", "tune", "decay", "level"};
         int32_t ratio[4];
-        if (LNP_SEQ_UI && !drum_page) {
+        if (LNP_DGRID && !drum_page) {
             const dstep_t *s = &TDRUM->dstep[drum_cursor];
             str_cpy(v[0], LANE_SHORT[drum_lane], 8);
             fmt_int(v[1], drum_cursor + 1);
@@ -519,7 +519,7 @@ static const uint8_t LV_UP[4] = {LV_GHOST, LV_SOFT, LV_NORM, LV_HARD};
 UI_SMALL static uint32_t lvl_rank(uint32_t lvl) { return lvl == LV_GHOST ? 0u : lvl == LV_SOFT ? 1u : lvl == LV_NORM ? 2u : 3u; }
 
 /* the GRID page shown, no layer held: its keys are steps (seq.c kb_grid) */
-UI_SMALL static int grid_keys_on(void) { return LNP_SEQ_UI && on_drum_page() && !drum_page && song.sel == TRK_DRUM && !ui.menu && !ui.sheet; }
+UI_SMALL static int grid_keys_on(void) { return LNP_DGRID && on_drum_page() && !drum_page && song.sel == TRK_DRUM && !ui.menu && !ui.sheet; }
 /* a key down on the GRID page: the white keys are the 16 steps of this page of steps for the sound of
  * KNOB 1 — an empty one is set (NORM; 2.7.1: silent, for live), a set one cleared. 2.7.1: the black keys pick the sound
  * (drum_black_pick), OCT- / OCT+ the page (steps 1-16, 17-32, 33-48, 49-64), as in the SEQ layer. The cursor follows */
@@ -629,13 +629,13 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
 {
     uint32_t k, b;
     int32_t s;
-    if (!LNP_SEQ_UI && !drum_page)
+    if (!LNP_DGRID && !drum_page)
         drum_page = 1;
     if (song.sel != TRK_DRUM || home == 1u) {
         go_home();
         return;
     }
-    if (LNP_SEQ_UI && !drum_page) {                    /* (2.7.2) OCT+ held: the hit's sheet; tapped: the page */
+    if (LNP_DGRID && !drum_page) {                    /* (2.7.2) OCT+ held: the hit's sheet; tapped: the page */
         uint32_t ev, ob = 1u << panel.btn[B_OCTDN];
         pressed = octp_filter(pressed, &ev);
         if (ev == 2u && !ui.sheet)
@@ -655,7 +655,7 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
     }
     for (k = 0; k < NB; k++) if ((pressed >> panel.btn[k]) & 1u) {
         b = k;
-        if ((b == B_OCTDN || b == B_OCTUP) && LNP_SEQ_UI && !drum_page) {   /* (2.7.1) GRID: OCT- / OCT+ the page of steps */
+        if ((b == B_OCTDN || b == B_OCTUP) && LNP_DGRID && !drum_page) {   /* (2.7.1) GRID: OCT- / OCT+ the page of steps */
             uint32_t len = trk_len(TDRUM), pages = (len + 15u) / 16u, pg = drum_cursor / 16u, idx;
             pg = (pg + (b == B_OCTUP ? 1u : pages - 1u)) % pages;
             idx = pg * 16u + drum_cursor % 16u;
@@ -668,7 +668,7 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
             else if (!song.playing && arrangement_enabled && !arr_valid(&arrangement, arrangement_ready())) ui_message("EMPTY SECTION: REC");
             else transport_req = song.playing ? 2 : 1;
         } else if (b == B_SEQ || b == B_EDIT) {
-            drum_page = (uint8_t)(LNP_SEQ_UI ? (drum_page + 1u) % 3u : drum_page == 1u ? 2u : 1u);   /* GRID -> KIT -> SOUND (2.7) */
+            drum_page = (uint8_t)(LNP_DGRID ? (drum_page + 1u) % 3u : drum_page == 1u ? 2u : 1u);   /* GRID -> KIT -> SOUND (2.7) */
             ui.msg_t = 0;
             ui.force = 1;
         } else if (b == B_SAVE) {
@@ -676,9 +676,9 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
             return;
         }
     }
-    if ((s = panel_enc(EN_SELECT)) && (uint32_t)clamp((int32_t)drum_page + s, !LNP_SEQ_UI, 2) != drum_page) {   /* SELECT: grid <-
+    if ((s = panel_enc(EN_SELECT)) && (uint32_t)clamp((int32_t)drum_page + s, !LNP_DGRID, 2) != drum_page) {   /* SELECT: grid <-
                                                                      * kit -> sound (2.7), its pages */
-        drum_page = (uint8_t)clamp((int32_t)drum_page + s, !LNP_SEQ_UI, 2);   /* (LIVEnPERF: kit <-> sound) */
+        drum_page = (uint8_t)clamp((int32_t)drum_page + s, !LNP_DGRID, 2);   /* (LIVEnPERF: kit <-> sound) */
         ui.msg_t = 0;
         ui.force = 1;
     }
@@ -701,9 +701,9 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
     for (k = 0; k < 4u; k++) if ((s = panel_enc(EN_K1 + k))) {
         ui.hot_col = (uint8_t)k;
         ui.hot_t = 40;
-        if (LNP_SEQ_UI && !drum_page && ui.sheet) {
+        if (LNP_DGRID && !drum_page && ui.sheet) {
             drum_sheet_knob(k, s);
-        } else if (LNP_SEQ_UI && !drum_page) {
+        } else if (LNP_DGRID && !drum_page) {
             dstep_t *st = &TDRUM->dstep[drum_cursor];
             if (k == 0) {                              /* the sound (heard: DRUM PREVIEW ON, 2.7.1) */
                 uint8_t l = (uint8_t)clamp(drum_lane + s, 0, DRUM_LANES - 1);

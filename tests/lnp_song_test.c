@@ -380,12 +380,14 @@ int main(void)
         press(B_EDIT);
         CHECK(drum_page == 2u, "EDIT again: SOUND");
         press(B_EDIT);
-        CHECK(drum_page == 1u, "EDIT again: KIT (no GRID)");
+        CHECK(drum_page == 0u && grid_keys_on(), "EDIT again: GRID (7.2: back, its keys the steps)");
+        press(B_EDIT);
+        CHECK(drum_page == 1u, "EDIT again: KIT");
         for (k1 = 0; k1 < 10u; k1++) {
             encs[panel.enc[EN_SELECT]] -= 1;
             frames(2);
         }
-        CHECK(drum_page == 1u, "SELECT back: the GRID not reached");
+        CHECK(drum_page == 0u, "SELECT back: the GRID (7.2)");
         go_home();
         song.sel = 0;
         lnp_show_enter();
@@ -479,6 +481,45 @@ int main(void)
             lnp_put(12, 1);
             lnp_scene_step(-1);
         }
+        {                                                /* 7.2: a user groove, from the drum steps */
+            uint32_t k;
+            lnp_grv_sel = 1;                             /* ROCK */
+            lnp_knob(GR_LGRV, 1, 1);
+            lnp_knob(GR_LGRV, 1, 1);
+            CHECK(lnp_groove_now == 0xFEu && (TDRUM->dstep[0].on[0] & 1u), "GROOVES: LOAD ROCK into the drum steps");
+            dstep_set(&TDRUM->dstep[1], 13, LV_SOFT, 0);  /* (as the GRID does) a shaker on step 2 */
+            lnp_knob(GR_LGRV, 2, 1);
+            lnp_knob(GR_LGRV, 2, 1);
+            CHECK(!lnp_ugr(0), "SAVE needs a USER groove");
+            lnp_knob(GR_LGRV, 0, (int32_t)LNP_NGROOVE);  /* USER 1 */
+            CHECK(lnp_grv_sel == LNP_NGROOVE + 1u, "GROOVE: USER 1");
+            lnp_knob(GR_LGRV, 2, 1);
+            lnp_knob(GR_LGRV, 2, 1);
+            CHECK(lnp_ugr(0) && lnp_ugr(0)->len == 16u && lnp_ugr(0)->lane[0] == 4u, "USER 1 saved, the hat the busiest");
+            {
+                uint32_t cell[DRUM_LANES], div = 0, len = lnp_groove_cells(LNP_NGROOVE + 1u, cell, &div);
+                CHECK(len == 16u && div == 2u && (cell[0] & 3u) == 1u && ((cell[13] >> 2) & 3u) == 2u && (cell[2] >> 8 & 3u) == 1u,
+                      "USER 1: the kick, the soft shaker, the snare as played");
+            }
+            lnp_scn_sel = 1;
+            lnp_knob(GR_LSCN2, 1, -40);
+            lnp_knob(GR_LSCN2, 1, 1 + (int32_t)LNP_NGROOVE + 1);   /* OFF -> KEYS -> .. USER 1 */
+            CHECK(lnp_scn_groove(&lnp_scn[1]) == LNP_NGROOVE + 1u && (TDRUM->dstep[1].on[1] & (1u << 5)),
+                  "scene 2: DRUMS USER 1, written (shaker on step 2)");
+            frames(120);
+            lnp_boot();
+            CHECK(lnp_ugr(0) && lnp_ugr(0)->lane[0] == 4u, "power cycle: USER 1 kept");
+            lnp_load_now(12);
+            lnp_grv_sel = LNP_NGROOVE + 1u;
+            lnp_knob(GR_LGRV, 3, 1);
+            lnp_knob(GR_LGRV, 3, 1);
+            CHECK(!lnp_ugr(0), "USER 1 cleared");
+            for (k = 0; k < 2u; k++)
+                CHECK(lnp_scn[k].used == LNP_SCN_USED || k, "the scenes untouched");
+            lnp_scn_sel = 1;
+            lnp_knob(GR_LSCN2, 1, -40);
+            frames(120);
+        }
         {                                                /* 6.4: SCN LINK */
             lnp_scn_sel = 0;
             lnp_knob(GR_LSCNL, 1, 1);
@@ -507,7 +548,7 @@ int main(void)
             lnp_scene_step(-1);
             CHECK(lnp_groove_now == 0u && !(TDRUM->dstep[0].on[0] | TDRUM->dstep[4].on[0]), "scene 1 (KEYS): the steps emptied");
             lnp_knob(GR_LSCN2, 1, 30);
-            CHECK(lnp_scn_groove(&lnp_scn[1]) == LNP_NGROOVE, "the last groove (%u)", lnp_scn_groove(&lnp_scn[1]));
+            CHECK(lnp_scn_groove(&lnp_scn[1]) == LNP_NGALL, "the last groove: USER 8 (%u)", lnp_scn_groove(&lnp_scn[1]));
             lnp_knob(GR_LSCN2, 1, -40);
             CHECK(lnp_scn[1].drum == 0u && TDRUM->p[P_MUTE], "DRUMS all the way down: OFF");
             lnp_knob(GR_LSCN2, 1, 1);

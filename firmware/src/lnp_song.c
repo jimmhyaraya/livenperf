@@ -64,10 +64,22 @@ typedef struct {
     char name[6];                                /* ASCII 32..126, 0-padded; empty: "SCN n" (phase 3, v2) */
     uint8_t col;                                 /* its colour: 0 by its number (LNP_SCOL), 1..8 one of them (phase 6) */
 } lnp_scn_t;
+/* 7.2: the user grooves, made on the DRUMS GRID and kept with the setlist: up to 16 steps, 6 sounds (lanes), each row
+ * 2 bits a step (0 none, 1 NORM, 2 SOFT, 3 HARD) */
+#define LNP_UGR 8u
+#define LNP_UGRL 6u
+typedef struct {
+    uint8_t len, div;                            /* steps (0: empty), DIV (N_SDIV) */
+    uint8_t lane[LNP_UGRL];
+    uint32_t row[LNP_UGRL];
+} lnp_ugr_t;
 typedef struct {
     lnp_set_t set;
     lnp_scn_t scn[LNP_PER_BANK * LNP_BANKS][LNP_SCN];
+    lnp_ugr_t ugr[LNP_UGR];                      /* (7.2; an older object, without them, still read) */
 } lnp_setobj_t;
+#define LNP_SETOBJ_V1 ((uint32_t)__builtin_offsetof(lnp_setobj_t, ugr))
+_Static_assert(sizeof(lnp_ugr_t) == 32u, "user groove layout");
 _Static_assert(sizeof(lnp_scn_t) == 16u, "scene layout");
 _Static_assert(sizeof(lnp_setobj_t) <= ST_PAYLOAD_MAX, "the setlist and every song's scenes: one storage object");
 _Static_assert(sizeof(lnp_snd_t) == 156u, "song sound layout");
@@ -88,6 +100,7 @@ static uint8_t lnp_set_dirty;
 static uint32_t lnp_set_t0, lnp_gen;
 static const lnp_song_t *lnp_bank_xip[LNP_BANKS];
 static const lnp_setobj_t *lnp_setobj_xip;      /* the setlist object in flash (with the scenes), 0: none / old */
+static uint32_t lnp_setobj_len;                  /* its length: sizeof, or LNP_SETOBJ_V1 (no user grooves yet) */
 static lnp_scn_t lnp_scn[LNP_SCN];               /* the loaded song's scenes (or the defaults: no song) */
 static uint8_t lnp_scene;                        /* the scene playing */
 static uint8_t lnp_tsnd[3] = {0, 1, 2};          /* the song's sound each part track holds, LNP_NONE: silent / none */
@@ -184,15 +197,19 @@ UI_SMALL static void lnp_set_clean(void)                 /* only songs that exis
         lnp_pos = lnp_set.n;
 }
 /* the setlist object: the set, every song's scenes as stored, the loaded song's from RAM; staged as a bank is */
-UI_SMALL static void lnp_set_save(void)
+UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object as it is now, staged (up_stage) */
 {
     lnp_setobj_t *o = (lnp_setobj_t *)up_stage();
     lnp_set.magic = LNP_SET_MAGIC;
+    memset(o, 0, sizeof *o);
     if (lnp_setobj_xip)
-        memcpy(o, lnp_setobj_xip, sizeof *o);
-    else
-        memset(o, 0, sizeof *o);
+        memcpy(o, lnp_setobj_xip, lnp_setobj_len);
     o->set = lnp_set;
+    return o;
+}
+UI_SMALL static void lnp_set_save(void)
+{
+    lnp_setobj_t *o = lnp_set_stage();
     if (lnp_cur < LNP_SONGS)
         memcpy(o->scn[lnp_cur], lnp_scn, sizeof lnp_scn);
 #if FELUCCA_FLASH
@@ -202,6 +219,7 @@ UI_SMALL static void lnp_set_save(void)
     lnp_setobj_find();
     lnp_set_dirty = 0;
 }
+
 UI_SMALL static void lnp_set_touch(void) { lnp_set_dirty = 1; lnp_set_t0 = fm1_ms; lnp_gen++; }
 
 /* power-on (felucca_init): the banks and the setlist */
@@ -249,7 +267,8 @@ UI_SMALL static void lnp_setobj_find(void)
     if (flash_ok)
         p = st_xip(OBJ_SETLIST, &len);
 #endif
-    lnp_setobj_xip = p && len == sizeof(lnp_setobj_t) ? (const lnp_setobj_t *)p : 0;
+    lnp_setobj_xip = p && (len == sizeof(lnp_setobj_t) || len == LNP_SETOBJ_V1) ? (const lnp_setobj_t *)p : 0;
+    lnp_setobj_len = lnp_setobj_xip ? len : 0u;
 }
 /* phase 7.1: the drum grooves built in, a scene's choice (lnp_scn_t.drum bits 1..7: groove + 1, 0 none; bit 0: the drums
  * on). Written into the drum track's steps when a scene asks for another one: the sequencer plays them with PLAY, at the
@@ -309,41 +328,143 @@ static const lnp_groove_t LNP_GROOVE[] = {
     {"CLICK", 16, 2, 75, 2},
 };
 #define LNP_NGROOVE NELEM(LNP_GROOVE)
+#define LNP_NGALL (LNP_NGROOVE + LNP_UGR)        /* the built-in ones, then USER 1..8 */
+UI_SMALL static const lnp_ugr_t *lnp_ugr(uint32_t i)   /* user groove i, 0: empty */
+{
+    const lnp_ugr_t *u;
+    if (!lnp_setobj_xip || lnp_setobj_len != sizeof(lnp_setobj_t) || i >= LNP_UGR)
+        return 0;
+    u = &lnp_setobj_xip->ugr[i];
+    return u->len >= 1u && u->len <= 16u ? u : 0;
+}
+UI_SMALL static void lnp_groove_name(uint32_t g, char *b)   /* groove g (1..LNP_NGALL): "ROCK", "USER 3" */
+{
+    if (g >= 1u && g <= LNP_NGROOVE) {
+        str_cpy(b, LNP_GROOVE[g - 1u].name, 8);
+    } else {
+        str_cpy(b, "USER ", 8);
+        b[5] = (char)('1' + (g - LNP_NGROOVE - 1u) % LNP_UGR);
+        b[6] = 0;
+    }
+}
+/* groove g as cells: 2 bits a step for each lane (cell[lane]), its steps and DIV; 0: nothing there */
+UI_SMALL static uint32_t lnp_groove_cells(uint32_t g, uint32_t *cell, uint32_t *div)
+{
+    uint32_t r, i, len = 0;
+    memset(cell, 0, sizeof(uint32_t) * DRUM_LANES);
+    if (g >= 1u && g <= LNP_NGROOVE) {
+        const lnp_groove_t *gv = &LNP_GROOVE[g - 1u];
+        for (r = gv->first; r < (uint32_t)gv->first + gv->n && r < NELEM(LNP_GROW); r++)
+            for (i = 0; i < gv->len; i++)
+                if ((LNP_GROW[r].on >> i) & 1u)
+                    cell[LNP_GROW[r].lane % DRUM_LANES] |= (LNP_GROW[r].lvl == LV_HARD ? 3u : LNP_GROW[r].lvl ? 2u : 1u) << 2u * i;
+        len = gv->len;
+        *div = gv->div;
+    } else if (g > LNP_NGROOVE && g <= LNP_NGALL) {
+        const lnp_ugr_t *u = lnp_ugr(g - LNP_NGROOVE - 1u);
+        if (u) {
+            for (r = 0; r < LNP_UGRL; r++)
+                if (u->lane[r] < DRUM_LANES)
+                    cell[u->lane[r]] |= u->row[r];
+            len = u->len;
+            *div = u->div;
+        }
+    }
+    return len;
+}
 static uint8_t lnp_groove_now;                   /* the groove in the drum steps (+ 1), 0: none written */
 UI_SMALL static uint32_t lnp_scn_groove(const lnp_scn_t *sc)   /* a scene's groove + 1, 0: none */
 {
     uint32_t g = (uint32_t)sc->drum >> 1;
-    return (sc->drum & 1u) && g <= LNP_NGROOVE ? g : 0u;
+    return (sc->drum & 1u) && g <= LNP_NGALL ? g : 0u;
 }
-UI_SMALL static void lnp_groove_put(uint32_t g)  /* the drum steps <- groove g - 1 (0: emptied) */
+UI_SMALL static void lnp_groove_put(uint32_t g)  /* the drum steps <- groove g (0: emptied) */
 {
     track_t *t = TDRUM;
-    uint32_t r, i;
-    if (g > LNP_NGROOVE)
-        g = 0;
+    uint32_t cell[DRUM_LANES], div = 2, len = g <= LNP_NGALL ? lnp_groove_cells(g, cell, &div) : 0u, l, i;
+    static const uint8_t LV_OF[4] = {LV_NORM, LV_NORM, LV_SOFT, LV_HARD};
     fm1_irq_off();
     memset(t->dstep, 0, sizeof t->dstep);
     memset(t->micro, 0, sizeof t->micro);
     memset(t->fill, 0, sizeof t->fill);
-    if (g) {
-        const lnp_groove_t *gv = &LNP_GROOVE[g - 1u];
-        for (r = gv->first; r < (uint32_t)gv->first + gv->n && r < NELEM(LNP_GROW); r++) {
-            const lnp_grow_t *w = &LNP_GROW[r];
-            for (i = 0; i < gv->len; i++)
-                if ((w->on >> i) & 1u) {
-                    dstep_t *d = &t->dstep[i];
-                    d->on[w->lane >> 3] |= (uint8_t)(1u << (w->lane & 7u));
-                    d->lvl[w->lane >> 2] = (uint8_t)((d->lvl[w->lane >> 2] & ~(3u << 2u * (w->lane & 3u))) |
-                                                     (uint32_t)w->lvl << 2u * (w->lane & 3u));
-                }
+    for (l = 0; len && l < DRUM_LANES; l++)
+        for (i = 0; i < len; i++) {
+            uint32_t v = (cell[l] >> 2u * i) & 3u;
+            if (v) {
+                dstep_t *d = &t->dstep[i];
+                d->on[l >> 3] |= (uint8_t)(1u << (l & 7u));
+                d->lvl[l >> 2] = (uint8_t)((d->lvl[l >> 2] & ~(3u << 2u * (l & 3u))) | (uint32_t)LV_OF[v] << 2u * (l & 3u));
+            }
         }
-        t->p[P_SLEN] = gv->len;
-        t->p[P_SDIV] = gv->div;
+    if (len) {
+        t->p[P_SLEN] = (int16_t)len;
+        t->p[P_SDIV] = (int16_t)div;
     }
-    t->seq_active = g ? 1u : 0u;
+    t->seq_active = len ? 1u : 0u;
     fm1_irq_on();
     lnp_groove_now = (uint8_t)g;
 }
+
+/* 7.2: the drum steps -> a user groove (its first 16 steps, the 6 sounds with the most hits): the sounds left out */
+UI_SMALL static uint32_t lnp_ugr_from(lnp_ugr_t *u)
+{
+    uint32_t len = trk_len(TDRUM) < 16u ? trk_len(TDRUM) : 16u, cnt[DRUM_LANES], l, i, r, used = 0, out = 0;
+    static const uint8_t V_OF[4] = {1, 2, 2, 3};          /* LV_NORM GHOST SOFT HARD -> 1 2 2 3 */
+    memset(u, 0, sizeof *u);
+    memset(u->lane, 0xFF, sizeof u->lane);
+    u->len = (uint8_t)len;
+    u->div = (uint8_t)TDRUM->p[P_SDIV];
+    for (l = 0; l < DRUM_LANES; l++)
+        for (i = 0, cnt[l] = 0; i < len; i++)
+            cnt[l] += dstep_has(&TDRUM->dstep[i], l) ? 1u : 0u;
+    for (r = 0; r < LNP_UGRL; r++) {                     /* the busiest sound left, each time */
+        uint32_t best = DRUM_LANES;
+        for (l = 0; l < DRUM_LANES; l++)
+            if (cnt[l] && (best == DRUM_LANES || cnt[l] > cnt[best]))
+                best = l;
+        if (best == DRUM_LANES)
+            break;
+        u->lane[r] = (uint8_t)best;
+        for (i = 0; i < len; i++)
+            if (dstep_has(&TDRUM->dstep[i], best))
+                u->row[r] |= (uint32_t)V_OF[dstep_lvl(&TDRUM->dstep[i], best) & 3u] << 2u * i;
+        cnt[best] = 0;
+        used++;
+    }
+    for (l = 0; l < DRUM_LANES; l++)
+        out += cnt[l] ? 1u : 0u;
+    return used ? out : 0xFFu;                           /* (0xFF: no hit at all) */
+}
+/* user groove slot <- the drum steps (clear: emptied), with the setlist. 0 ok, 1 no hits, 2 the flash failed, 3 none */
+UI_SMALL static int lnp_ugr_save(uint32_t slot, int clear, uint32_t *out)
+{
+    lnp_ugr_t u;
+    lnp_setobj_t *o;
+    int rc = 3;
+    *out = 0;
+    if (slot >= LNP_UGR)
+        return 1;
+    if (clear) {
+        memset(&u, 0, sizeof u);
+    } else if ((*out = lnp_ugr_from(&u)) == 0xFFu) {
+        *out = 0;
+        return 1;
+    }
+    o = lnp_set_stage();
+    if (lnp_cur < LNP_SONGS)
+        memcpy(o->scn[lnp_cur], lnp_scn, sizeof lnp_scn);
+    o->ugr[slot] = u;
+#if FELUCCA_FLASH
+    if (flash_ok)
+        rc = st_save(OBJ_SETLIST, o, sizeof *o) ? 2 : 0;
+#endif
+    lnp_setobj_find();
+    lnp_set_dirty = 0;
+    if (lnp_groove_now == LNP_NGROOVE + 1u + slot)
+        lnp_groove_now = 0xFEu;                          /* (the scenes write it again, as it is now) */
+    return rc;
+}
+static uint8_t lnp_grv_sel = 1;                          /* GROOVES: the groove under KNOB 1 (1..LNP_NGALL) */
 
 UI_SMALL static void lnp_scn_default(lnp_scn_t *sc)     /* scene 1: sounds 1, 2, 3 on tracks 1, 2, 3, the drums on */
 {
@@ -365,7 +486,7 @@ UI_SMALL static void lnp_scn_read(uint32_t k, lnp_scn_t *sc)    /* song k's scen
         for (t = 0; t < 3u; t++)
             if (sc[i].snd[t] >= LNP_SND)
                 sc[i].snd[t] = LNP_NONE;
-        if (!(sc[i].drum & 1u) || (uint32_t)(sc[i].drum >> 1) > LNP_NGROOVE)
+        if (!(sc[i].drum & 1u) || (uint32_t)(sc[i].drum >> 1) > LNP_NGALL)
             sc[i].drum &= 1u;                            /* (7.1: a groove only with the drums on) */
     }
 }
@@ -838,7 +959,8 @@ UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signa
            (uint32_t)trk[0].p[P_SCALE] * 257u ^ (uint32_t)lnp_sig_now * 3u ^ (uint32_t)lnp_nm_pos * 7u ^
            (uint32_t)lnp_snd_sel * 65537u ^ (uint32_t)lnp_scn_sel * 0x3001u ^ (uint32_t)lnp_scene * 0x101u ^
            (uint32_t)song.sel * 0x7F4A7C15u ^ (uint32_t)arp_pgen * 0x9E3779B1u ^ (uint32_t)arp_prec * 0x51u ^
-           (uint32_t)TSEL->p[P_AMODE] * 0x1F1u;
+           (uint32_t)TSEL->p[P_AMODE] * 0x1F1u ^ (uint32_t)lnp_grv_sel * 0x2F9u ^ lnp_setobj_len * 3u ^
+           (uint32_t)(uintptr_t)lnp_setobj_xip;
 }
 
 UI_SMALL static void lnp_slot_label(char *b, uint32_t k)    /* "S07" */
@@ -866,6 +988,32 @@ UI_SMALL static void lnp_graph(uint32_t g)
 {
     int32_t row;
     char tag[4], nm[13];
+    if (g == GR_LGRV) {                                  /* 7.2: the groove under KNOB 1, a row a sound */
+        uint32_t cell[DRUM_LANES], div = 2, len = lnp_groove_cells(lnp_grv_sel, cell, &div), l, i, y = 22;
+        lnp_groove_name(lnp_grv_sel, nm);
+        cv_text(14, 2, &FONT_S, nm, lnp_grv_sel > LNP_NGROOVE ? TE_COL[3] : C_HI);
+        if (!len) {
+            cv_text(14, 30, &FONT_S, "EMPTY: MAKE IT ON", C_DIM);
+            cv_text(14, 48, &FONT_S, "DRUMS > GRID, THEN SAVE", C_DIM);
+            return;
+        }
+        fmt_int(nm, (int32_t)len);
+        str_cpy(nm + str_len(nm), " x ", 4);
+        str_cpy(nm + str_len(nm), N_SDIV[div % NELEM(N_SDIV)], 5);
+        cv_text(150, 2, &FONT_S, nm, C_DIM);
+        for (l = 0; l < DRUM_LANES && y < 100u; l++) {
+            if (!cell[l])
+                continue;
+            cv_text(4, (int32_t)y - 3, &FONT_S, LANE_SHORT[l], C_GRAY);
+            for (i = 0; i < len; i++) {
+                uint32_t v = (cell[l] >> 2u * i) & 3u;
+                cv_rect(48 + (int32_t)i * 12, (int32_t)y, 10, 8, v == 3u ? C_WHITE : v == 2u ? TE_COL[1] : v ? TE_COL[3] :
+                        (i % 4u) ? C_DIM : C_GRAY);
+            }
+            y += 13;
+        }
+        return;
+    }
     if (g == GR_LPAT) {                                  /* 6.3: the selected track's PAT notes, 4 a row */
         uint32_t ti = song.sel, i, n;
         if (is_drum(TSEL) || ti >= NPART) {
@@ -1069,6 +1217,15 @@ UI_SMALL static void lnp_graph(uint32_t g)
 UI_SMALL static void lnp_columns(uint32_t g)
 {
     char val[16], u[8];
+    if (g == GR_LGRV) {
+        int user = lnp_grv_sel > LNP_NGROOVE, full = user && lnp_ugr(lnp_grv_sel - LNP_NGROOVE - 1u);
+        lnp_groove_name(lnp_grv_sel, val);
+        draw_column(0, "GROOVE", val, "", VAL(0u), -1, ICON_AUTO);
+        draw_column(1, "LOAD", "--", "", !user || full ? C_HI : C_DIM, -1, ICON_AUTO);
+        draw_column(2, "SAVE", "--", "", user ? C_HI : C_DIM, -1, ICON_AUTO);
+        draw_column(3, "CLEAR", "--", "", full ? C_HI : C_DIM, -1, ICON_AUTO);
+        return;
+    }
     if (g == GR_LPAT) {
         int on = !is_drum(TSEL) && song.sel < NPART, any = on && arp_plen[song.sel % NPART];
         draw_column(0, "REC", !on ? "--" : arp_prec ? "ON" : "OFF", "", on ? (arp_prec ? RGB(255, 70, 70) : VAL(0u)) : C_DIM,
@@ -1138,7 +1295,9 @@ UI_SMALL static void lnp_columns(uint32_t g)
         draw_column(0, "SCENE", !on ? "--" : ex ? val : "NEW", "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
         if (g == GR_LSCN2) {
             uint32_t gq = ex ? lnp_scn_groove(&lnp_scn[lnp_scn_sel]) : 0u;
-            draw_column(1, "DRUMS", !ex ? "--" : gq ? LNP_GROOVE[gq - 1u].name : (lnp_scn[lnp_scn_sel].drum & 1u) ? "KEYS" : "OFF", "",
+            if (gq)
+                lnp_groove_name(gq, val);
+            draw_column(1, "DRUMS", !ex ? "--" : gq ? val : (lnp_scn[lnp_scn_sel].drum & 1u) ? "KEYS" : "OFF", "",
                         ex ? VAL(1u) : C_DIM, -1,
                         ICON_AUTO);
             draw_column(2, "FX", !ex ? "--" : (lnp_scn[lnp_scn_sel].dry & 7u) ? "DRY" : "SND", "", ex ? VAL(2u) : C_DIM, -1,
@@ -1236,6 +1395,38 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
 {
     if (!steps)
         return;
+    if (g == GR_LGRV) {                                  /* GROOVE, LOAD (into the drum steps), SAVE (from them), CLEAR */
+        int user = lnp_grv_sel > LNP_NGROOVE, rc;
+        uint32_t us = user ? lnp_grv_sel - LNP_NGROOVE - 1u : 0u, out = 0;
+        lnp_gen++;
+        if (slot == 0u) {
+            lnp_grv_sel = (uint8_t)clamp((int32_t)lnp_grv_sel + steps, 1, (int32_t)LNP_NGALL);
+            ui.arm = 0;
+            return;
+        }
+        if (steps <= 0)
+            return;
+        if (slot == 1u) {                                /* LOAD: into the drum steps, to hear and edit (DRUMS > GRID) */
+            if (user && !lnp_ugr(us)) {
+                ui_message("EMPTY GROOVE");
+            } else if (lnp_armed(0xD9u, "LOAD GROOVE")) {
+                lnp_groove_put(lnp_grv_sel);
+                lnp_groove_now = 0xFEu;                  /* (a scene writes its own again) */
+                ui_message("LOADED: EDIT IN DRUMS GRID");
+            }
+        } else if (slot == 2u) {                         /* SAVE: the drum steps into this user groove */
+            if (!user) {
+                ui_message("SAVE INTO USER 1-8");
+            } else if (lnp_armed(0xDAu, "SAVE GROOVE")) {
+                rc = lnp_ugr_save(us, 0, &out);
+                ui_message(rc == 1 ? "NO DRUM HITS" : rc ? "SAVE FAILED" : out ? "SAVED: 6 SOUNDS KEPT" : "GROOVE SAVED");
+            }
+        } else if (slot == 3u && user && lnp_ugr(us) && lnp_armed(0xDBu, "CLEAR GROOVE")) {
+            rc = lnp_ugr_save(us, 1, &out);
+            ui_message(rc ? "CLEAR FAILED" : "GROOVE CLEARED");
+        }
+        return;
+    }
     if (g == GR_LPAT) {                                  /* REC on / off, UNDO the last note, CLEAR (twice), MODE PAT / OFF */
         uint32_t ti = song.sel;
         if (is_drum(TSEL) || ti >= NPART)
@@ -1462,7 +1653,7 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             return;
         } else if (slot == 1u) {
             int32_t ix = (lnp_scn[sc].drum & 1u) ? 1 + (int32_t)lnp_scn_groove(&lnp_scn[sc]) : 0;   /* OFF, KEYS, the grooves */
-            ix = clamp(ix + steps, 0, (int32_t)LNP_NGROOVE + 1);
+            ix = clamp(ix + steps, 0, (int32_t)LNP_NGALL + 1);
             lnp_scn[sc].drum = (uint8_t)(ix ? ((uint32_t)(ix - 1) << 1) | 1u : 0u);
         } else if (slot == 2u) {
             lnp_scn[sc].dry = (uint8_t)((lnp_scn[sc].dry & ~7u) | (steps > 0 ? 7u : 0u));
