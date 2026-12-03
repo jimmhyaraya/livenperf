@@ -18,6 +18,14 @@ jobs:
       build: |
         if [ "$GITHUB_REF_TYPE" = tag ]; then sh ./build.sh --release "${GITHUB_REF_NAME#v}"; else sh ./build.sh; fi
       packages: build/*.fwsc
-      # the full suite is long: on tags only, so nothing is published untested
+      # the full suite is long: on tags only, so nothing is published untested. It tests build/felucca.fwsc (the
+      # development build, as in SLOOP's own runs), so a tag makes that one too, then removes it: only the release
+      # package (build/felucca-X.Y.fwsc) is published
       test: |
-        if [ "$GITHUB_REF_TYPE" = tag ]; then sh tests/run_tests.sh; else echo "branch build: the tests run on tags"; fi
+        if [ "$GITHUB_REF_TYPE" = tag ]; then
+          sh ./build.sh > /dev/null
+          r=0; sh tests/run_tests.sh || r=1
+          rm -f build/felucca.fwsc
+          exit $r
+        fi
+        echo "branch build: the tests run on tags"
