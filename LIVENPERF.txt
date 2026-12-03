@@ -50,7 +50,7 @@ Una canción guarda los cuatro sonidos completos de las pistas, BPM, swing, tona
 escala, compás y nombre. Si la música está sonando, la canción elegida queda en espera y se
 carga al detener (PLAY).
 Las canciones ocupan la memoria del sample de usuario USR4, que deja de estar disponible
-(USR1 a USR3 se mantienen).
+(USR1 a USR3 se mantienen). USR4 y USR3+4 ya no aparecen en las listas de SAMPLE, GRAIN ni de kits.
 
 PANTALLA ESCENARIO, ENSAYO Y SHOW
 ---------------------------------

@@ -253,7 +253,7 @@ static void sample_spread(track_t *t, voice_t *v, uint32_t r)
 static const engine_t ENG_SAMPLE = {
     "SAMPLE", {"SET", "TONE"},
     {
-        {"SET", F_ENUM, 0, SMP_NALL - 1, 0, SMP_ALL_NAMES, 0},
+        {"SET", F_ENUM, 0, SMP_NALL - 1 - (SMP_USER_SLOTS - LNP_SMP_SLOTS), 0, SMP_ALL_NAMES, 0},   /* (LIVEnPERF: no USR4) */
         {"TUNE", F_SEMI, -24, 24, 0, 0, 0},
         {"BITS", F_INT, 0, 127, 0, 0, 0},
         {"LOOP", F_ENUM, 0, 1, 1, N_ONOFF_E, 0},

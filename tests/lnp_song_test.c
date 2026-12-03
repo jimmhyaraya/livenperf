@@ -399,6 +399,19 @@ int main(void)
     }
     song.playing = 0;
     frames(5);
+    {                                                    /* USR4 out of the lists: its flash holds the songs */
+        int32_t k1, seen4 = 0;
+        for (k1 = 0; k1 < (int32_t)DRUM_KITS; k1++) {
+            int16_t a = lnp_kit_step(k1, 1), b = lnp_kit_step(k1, -1);
+            if (LNP_KIT_OFF((uint32_t)a) || LNP_KIT_OFF((uint32_t)b))
+                seen4 = 1;
+        }
+        CHECK(!seen4, "the kit knobs never reach USR4 nor USR3+4");
+        CHECK(lnp_kit_step(DRUM_USR + 2, 1) == (int16_t)DRUM_SYN && lnp_kit_step(DRUM_SYN, -1) == (int16_t)(DRUM_USR + 2),
+              "USR3 <-> SYN1, one detent");
+        CHECK(strcmp(SMP_ALL_NAMES[ENG_SAMPLE.edit[0].max], "USR3") == 0, "SAMPLE > SET ends at USR3 (%s)",
+              SMP_ALL_NAMES[ENG_SAMPLE.edit[0].max]);
+    }
     printf("lnp_song: %s (%u songs, set of %u, %u erases)\n", fails ? "FAILED" : "ok", (unsigned)LNP_SONGS,
            (unsigned)lnp_set.n, (unsigned)fl_erases);
     return fails ? 1 : 0;

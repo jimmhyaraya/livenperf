@@ -987,7 +987,7 @@ UI_SMALL static void pc_poll(void)
         pc_req[i] = 0;
         n = r - 1u;
         if (is_drum(&trk[i])) {
-            if (n >= DRUM_KITS)
+            if (n >= DRUM_KITS || LNP_KIT_OFF(n))
                 continue;
             trk[i].p[P_E0] = (int16_t)n;
             if (&trk[i] == TSEL)

@@ -452,7 +452,7 @@ static const preset_t GRAIN_PRESETS[] = {
 static const engine_t ENG_GRAIN = {
     "GRAIN", {"GRAN", "SPRY"},
     {
-        {"SRC", F_ENUM, 0, SMP_NALL - 1, 0, SMP_ALL_NAMES, 0},
+        {"SRC", F_ENUM, 0, SMP_NALL - 1 - (SMP_USER_SLOTS - LNP_SMP_SLOTS), 0, SMP_ALL_NAMES, 0},   /* (LIVEnPERF: no USR4) */
         {"POS", F_PCT, 0, 127, 32, 0, 0},
         {"SIZE", F_PCT, 0, 127, 80, 0, 0},
         {"DENS", F_PCT, 0, 127, 80, 0, 0},
