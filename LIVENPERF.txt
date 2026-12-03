@@ -55,11 +55,11 @@ Las canciones ocupan la memoria del sample de usuario USR4, que deja de estar di
 
 SONIDOS Y ESCENAS (fase 3)
 --------------------------
-Cada canción tiene hasta 8 sonidos y hasta 8 escenas. Una escena dice qué sonido toca cada
+Cada canción tiene hasta 7 sonidos y hasta 8 escenas. Una escena dice qué sonido toca cada
 pista de síntesis (1 a 3, o ninguno) y si la batería suena. Al cargar una canción se aplica
 la escena 1. Una canción nueva parte con los sonidos 1 a 4 (las tres pistas y la batería) y una
 escena.
-  SOUNDS    KNOB 1 sonido 1-8 (la lista marca qué pista lo tiene: T1, T2, T3, DR);
+  SOUNDS    KNOB 1 sonido 1-7 (la lista marca qué pista lo tiene: T1, T2, T3, DR);
             KNOB 2 TO carga ese sonido en la pista seleccionada; KNOB 3 STORE guarda el sonido
             de la pista seleccionada en ese número; KNOB 4 CLEAR lo vacía (no si una pista lo usa).
             Las tres acciones piden un segundo giro. STORE y CLEAR graban al momento.
@@ -79,13 +79,24 @@ conserva sus propios valores, que vuelven en las escenas que dicen SND.
 Las escenas se guardan solas 1,5 s después del último cambio (con la música detenida) y al
 guardar la canción. SONGS > SAVE guarda cada pista en el sonido del que vino.
 En ESCENARIO (ensayo y Show): ENV y LFO pasan a la escena anterior y siguiente, al momento.
-En Show, SEQ abre la capa STAGE: la siguiente tecla blanca elige (1-8 escena, 9-16 sonido
+En Show, SEQ abre la capa STAGE: la siguiente tecla blanca elige (1-8 escena, 9-15 sonido
 para la pista seleccionada); esa tecla no suena. SEQ otra vez la cierra.
 
 HOLD TGL (fase 6)
 -----------------
 ARP > ARP 2 > HOLD tiene un tercer valor, TGL (con el arpegiador en OFF): cada tecla prende su
 nota y la misma tecla la apaga; las demás siguen sonando. Se guarda con el sonido.
+
+PATRÓN DE NOTAS FIJAS: ARP PAT (fase 6)
+---------------------------------------
+El arpegiador tiene un modo más, PAT: toca notas grabadas de antemano, en orden, mientras se
+mantiene cualquier tecla. Las notas no se transportan con la tecla que se toca.
+  ARP PAT   KNOB 1 REC (ON: cada tecla se agrega al patrón, hasta 16 notas, y suena tal cual;
+            se apaga al salir de la página o cambiar de pista); KNOB 2 UNDO borra la última;
+            KNOB 3 CLEAR (dos giros) lo borra todo; KNOB 4 MODE PAT / OFF.
+Velocidad, gate, swing, octavas y HOLD son los de ARP y ARP 2. Cada sonido de la canción guarda
+su patrón al guardar la canción. Desde la 0.2 una canción tiene 7 sonidos (el espacio del
+octavo guarda los patrones); las canciones anteriores se leen, sin su sonido 8.
 
 NAVEGACIÓN POR MIDI (fase 4)
 ----------------------------

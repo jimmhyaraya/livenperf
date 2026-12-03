@@ -1773,7 +1773,7 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
         } else if (lnp_cur != LNP_NONE) {               /* a sound into the selected track */
             const lnp_song_t *s = lnp_song(lnp_cur);
             uint32_t n = (uint32_t)w - 8u, drum = is_drum(TSEL);
-            if (s->snd[n].kind == LNP_SND_EMPTY || drum != (s->snd[n].kind == LNP_SND_DRUM)) {
+            if (n >= LNP_SND || s->snd[n].kind == LNP_SND_EMPTY || drum != (s->snd[n].kind == LNP_SND_DRUM)) {
                 ui_message("NO SUCH SOUND");
             } else {
                 lnp_sound_to(TSEL, s, &s->snd[n], 0);

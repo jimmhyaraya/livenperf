@@ -73,6 +73,19 @@ tr:last-child td { border-bottom: 0; }
 .warn { background: var(--warn-bg); border-left-color: var(--warn); }
 dl.faq dt { font-weight: 600; margin-top: 14px; }
 dl.faq dd { margin: 2px 0 0; color: var(--fg); }
+.new { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 5px; background: var(--accent); color: #fff;
+       font: 700 .68rem/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .04em; vertical-align: 2px; }
+.levels { margin: 14px 0; }
+.lvl { background: var(--paper); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 12px;
+       padding: 10px 14px; }
+.lvl h4 { margin: 0 0 4px; font-size: 1rem; }
+.lvl h4 small { color: var(--dim); font-weight: 400; }
+.lvl ul { margin: 0; padding-left: 1.2em; font-size: .93rem; }
+.lvl li { max-width: none; }
+.lvl.side { border-left-color: var(--dim); }
+.down { text-align: center; color: var(--dim); line-height: 1.4; font-size: 1.1rem; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 600px) { .pair { grid-template-columns: 1fr; } }
 footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: .88rem; border-top: 1px solid var(--rule); margin-top: 48px; }
 </style>
 </head>
@@ -103,7 +116,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <h2>1. Qué es</h2>
   <p>LIVEnPERF convierte el FM-1 en un instrumento para el escenario. Conserva los sonidos, efectos y arpegiador de SLOOP, y agrega canciones, un setlist y escenas que se cambian con un solo botón, con una mano libre (por ejemplo, con la guitarra colgada). El secuenciador y la grabación de SLOOP no están en la interfaz.</p>
   <div class="concepts">
-    <div><b>Canción</b><span>Nombre, BPM, tonalidad, escala, compás, swing y hasta 8 sonidos. Caben 27.</span></div>
+    <div><b>Canción</b><span>Nombre, BPM, tonalidad, escala, compás, swing y hasta 7 sonidos. Caben 27.</span></div>
     <div><b>Sonido</b><span>Un sonido completo de una pista (motor y todos sus ajustes) guardado en la canción.</span></div>
     <div><b>Escena</b><span>Qué sonido toca cada pista, si suena la batería, el arpegiador y los efectos. Hasta 8 por canción.</span></div>
     <div><b>Setlist</b><span>El orden de las canciones del show, hasta 32 posiciones.</span></div>
@@ -113,6 +126,42 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     <li><span class="reh">REH</span> (Ensayo): para crear y editar canciones, con todo el diseño de sonido de SLOOP.</li>
     <li><span class="show">SHOW</span>: para tocar. Solo funcionan los controles de escenario y no se escribe nada en la memoria.</li>
   </ul>
+
+  <h3 id="niveles">Qué se ajusta en cada nivel</h3>
+  <p>Cada nivel contiene al siguiente. La marca <span class="new">NEW</span> señala lo creado para LIVEnPERF; lo demás viene de SLOOP.</p>
+  <div class="levels">
+    <div class="lvl side"><h4>Global <small>· botón GLO, vale para todo el equipo</small></h4><ul>
+      <li>MIDI 1 a 3: canales de entrada y salida, reloj, filtro de canal (OTHER).</li>
+      <li>MIDI 4: canal SHOW, Program Change y CC 20 a 25 para navegar el show <span class="new">NEW</span></li>
+      <li>SYSTEM (incluye la medición de CPU) y TEXTURE.</li>
+      <li>Modos ENSAYO y SHOW (mantener HOME 3 s) y pantalla ESCENARIO <span class="new">NEW</span></li></ul></div>
+    <div class="down">↓</div>
+    <div class="lvl"><h4>Setlist <span class="new">NEW</span> <small>· uno, hasta 32 posiciones</small></h4><ul>
+      <li>El orden de las canciones del show, GO y la canción en espera (CUE) mientras suena la música.</li></ul></div>
+    <div class="down">↓</div>
+    <div class="lvl"><h4>Canción <span class="new">NEW</span> <small>· hasta 27</small></h4><ul>
+      <li>Nombre, BPM, tonalidad, escala, compás y swing.</li>
+      <li>Hasta 7 sonidos y hasta 8 escenas.</li></ul></div>
+    <div class="down">↓</div>
+    <div class="lvl"><h4>Escena <span class="new">NEW</span> <small>· hasta 8 por canción</small></h4><ul>
+      <li>Qué sonido toca cada pista 1, 2 y 3, o silencio.</li>
+      <li>Batería ON u OFF.</li>
+      <li>Arpegiador por pista: el del sonido (SND) o un modo propio.</li>
+      <li>FX: SND (los envíos de cada sonido) o DRY.</li>
+      <li>Nombre de 6 letras y color.</li></ul></div>
+    <div class="down">↓</div>
+    <div class="pair">
+      <div class="lvl"><h4>Sonido <small>· en la pista 1, 2 o 3</small></h4><ul>
+        <li>Motor, preset y todo su diseño: EDIT, ENV, LFO, FX.</li>
+        <li>Arpegiador: modo, velocidad, octavas, gate, swing, probabilidad.</li>
+        <li>Modo PAT y sus notas fijas (hasta 16) <span class="new">NEW</span></li>
+        <li>HOLD ON y HOLD TGL <span class="new">NEW</span> (solo TGL es nuevo).</li>
+        <li>Presets de usuario (USER).</li></ul></div>
+      <div class="lvl"><h4>Batería <small>· pista 4</small></h4><ul>
+        <li>Kit y ajustes de cada sonido de batería.</li>
+        <li>Se enciende o apaga por escena <span class="new">NEW</span></li></ul></div>
+    </div>
+  </div>
 </section>
 
 <section id="primeros-pasos">
@@ -176,8 +225,8 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
 <section id="escenas">
   <h2>5. Sonidos y escenas</h2>
   <div class="shot"><img src="img/sounds.png" alt="Página SOUNDS" loading="lazy">
-    <div><h3>SOUNDS</h3><p>Los 8 sonidos de la canción. La lista marca qué pista tiene cada uno (T1, T2, T3, DR).</p><ul>
-      <li>KNOB 1: sonido 1 a 8.</li>
+    <div><h3>SOUNDS</h3><p>Los 7 sonidos de la canción. La lista marca qué pista tiene cada uno (T1, T2, T3, DR).</p><ul>
+      <li>KNOB 1: sonido 1 a 7.</li>
       <li>KNOB 2 (TO): lo carga en la pista seleccionada.</li>
       <li>KNOB 3 (STORE): guarda el sonido de la pista seleccionada en ese número.</li>
       <li>KNOB 4 (CLEAR): lo vacía (no si una pista lo está usando).</li></ul></div></div>
@@ -206,6 +255,18 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   </ul>
   <p>HOLD se guarda con el sonido. Cargar otro sonido en la pista, o poner HOLD en OFF, suelta las notas retenidas.</p>
 
+  <h3>Un patrón de notas fijas (PAT) <span class="new">NEW</span></h3>
+  <p>El arpegiador puede tocar notas grabadas de antemano en vez de las teclas que se presionan. Cualquier tecla las dispara, suenan en el orden en que se grabaron mientras la tecla siga presionada, y no cambian según la tecla: siempre son las mismas notas. Sirve para un riff o un ostinato que se mantiene con un dedo.</p>
+  <p>En <span class="btn">ARP</span> → <b>ARP PAT</b>, con la pista seleccionada:</p>
+  <ul>
+    <li>KNOB 1 <b>REC</b> en ON: cada tecla que se toca se agrega al patrón (hasta 16 notas) y suena tal cual. Se apaga sola al salir de la página o cambiar de pista.</li>
+    <li>KNOB 2 <b>UNDO</b>: borra la última nota.</li>
+    <li>KNOB 3 <b>CLEAR</b> (dos giros): borra todo el patrón.</li>
+    <li>KNOB 4 <b>MODE</b>: PAT lo activa; hacia la izquierda, OFF.</li>
+  </ul>
+  <p>La velocidad, el gate, el swing y las octavas son los de ARP y ARP 2. HOLD también funciona: con HOLD ON, el patrón sigue después de soltar la tecla. Cada sonido de la canción guarda su propio patrón al guardar la canción, y una escena puede activar PAT en SCENES 3.</p>
+  <div class="note">Desde la versión 0.2, una canción tiene 7 sonidos en lugar de 8: el espacio del octavo guarda los patrones. Las canciones guardadas antes se leen sin problema, pero pierden su sonido 8.</div>
+
   <h3>Sonidos más gruesos: varios osciladores</h3>
   <p>El diseño de sonido es el de SLOOP: <span class="btn">EDIT</span> abre las páginas del motor de la pista seleccionada. Tres formas de sumar osciladores:</p>
   <ul>
@@ -224,7 +285,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <div class="shot"><img src="img/stage.png" alt="Capa STAGE" loading="lazy">
     <div><h3>Capa STAGE (solo en SHOW)</h3><p>Tocar <span class="btn">SEQ</span> y luego una tecla blanca:</p><ul>
       <li>Teclas blancas 1 a 8: escena 1 a 8.</li>
-      <li>Teclas blancas 9 a 16: sonido 1 a 8 en la pista seleccionada.</li></ul>
+      <li>Teclas blancas 9 a 15: sonido 1 a 7 en la pista seleccionada.</li></ul>
       <p>Esa tecla no suena. SEQ otra vez cierra la capa sin cambios.</p></div></div>
 
   <h3>Entrar y salir de SHOW</h3>
