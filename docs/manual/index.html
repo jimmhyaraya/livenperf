@@ -197,6 +197,14 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     <div><h3>SCN NAME</h3><p>Nombre de la escena, hasta 6 caracteres: KNOB 2 posición, KNOB 3 letra, KNOB 4 borra. Sin nombre se muestra "SCN 2". El nombre aparece en ESCENARIO y al cambiar de escena.</p></div></div>
 
   <p>Las escenas se guardan solas 1,5 segundos después del último cambio (con la música detenida) y al guardar la canción.</p>
+
+  <h3>Sonidos más gruesos: varios osciladores</h3>
+  <p>El diseño de sonido es el de SLOOP: <span class="btn">EDIT</span> abre las páginas del motor de la pista seleccionada. Tres formas de sumar osciladores:</p>
+  <ul>
+    <li><b>ANALOG</b> tiene dos osciladores. En EDIT → OSC: KNOB 1 WAVE (la onda de ambos), KNOB 2 DTN (desafina el segundo, 0 a 127 cents) y KNOB 3 MIX (0 = solo el primero; 64 = los dos por igual). Muchos presets traen MIX en 0: subirlo enciende el segundo.</li>
+    <li><b>TRIO</b> tiene tres osciladores. En EDIT → OSC: WAVE (16 combinaciones de ondas, ring y sync), INT2 e INT3 (el intervalo del oscilador 2 y 3, de −24 a +24 semitonos: −12 es una octava abajo, 7 una quinta) y DTN. Se elige con PRESETS entre los sonidos TRIO.</li>
+    <li><b>UNISON</b>, en cualquier motor: EDIT → VOICE → MODE = UNI apila varias voces por nota, y EDIT → VOICE 2 → DTUNE ajusta cuánto se separan. Usa más voces de las 8 que comparten las pistas.</li>
+  </ul>
 </section>
 
 <section id="escenario">
