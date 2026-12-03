@@ -800,6 +800,9 @@ UI_SMALL static void draw_graph(void)
         case GR_LSONG:
         case GR_LLIB:
         case GR_LNAME:
+        case GR_LSND:
+        case GR_LSCN:
+        case GR_LSCN2:
             cv_oy = 0;
             lnp_graph(pg->graph);
             break;

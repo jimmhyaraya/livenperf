@@ -399,6 +399,91 @@ int main(void)
     }
     song.playing = 0;
     frames(5);
+    {                                                    /* phase 3: the song's sounds and its scenes */
+        uint32_t k1, e1;
+        const lnp_song_t *s12;
+        go_home();
+        song.sel = 0;
+        set_sound(0, 1, 2);
+        set_sound(1, 3, 1);
+        set_sound(2, 0, 4);
+        lnp_cur = LNP_NONE;                              /* (a new song, from scratch) */
+        lnp_scn_default(lnp_scn);
+        lnp_tsnd[0] = 0, lnp_tsnd[1] = 1, lnp_tsnd[2] = 2;
+        lnp_drum_snd = 3;
+        lnp_slot = 12;
+        lnp_knob(GR_LLIB, 3, 1);
+        lnp_knob(GR_LLIB, 3, 1);
+        s12 = lnp_song(12);
+        CHECK(lnp_used(12) && lnp_cur == 12 && lnp_scn_count() == 1 && s12->snd[0].engine == 1 && s12->snd[3].kind == LNP_SND_DRUM,
+              "a new song: sounds 1..4 from the tracks, one scene");
+        set_sound(0, 5, 0);                              /* STORE: track 1's new sound as sound 5 */
+        lnp_snd_sel = 4;
+        lnp_knob(GR_LSND, 2, 1);
+        lnp_knob(GR_LSND, 2, 1);
+        s12 = lnp_song(12);
+        CHECK(s12->snd[4].kind == LNP_SND_PART && s12->snd[4].engine == 5 && lnp_tsnd[0] == 4 && s12->snd[0].engine == 1,
+              "SOUNDS > STORE: sound 5 = track 1's, sound 1 kept (tsnd %u)", lnp_tsnd[0]);
+        lnp_snd_sel = 0;                                 /* TO: sound 1 back into track 1 */
+        lnp_knob(GR_LSND, 1, 1);
+        lnp_knob(GR_LSND, 1, 1);
+        CHECK(trk[0].eng_req == 1 && lnp_tsnd[0] == 0, "SOUNDS > TO: sound 1 into track 1 (%u)", trk[0].eng_req);
+        lnp_knob(GR_LSCN, 0, 1);                         /* SCENES: NEW, track 1 plays sound 5, track 2 nothing */
+        CHECK(lnp_scn_sel == 1 && lnp_scn_count() == 1, "SCENES: the NEW row");
+        lnp_knob(GR_LSCN, 1, 3);
+        CHECK(lnp_scn_count() == 2 && lnp_scn[1].snd[0] == 4 && lnp_scene == 1 && trk[0].eng_req == 5,
+              "scene 2 made: track 1 on sound 5, heard (count %u, snd %u, eng %u)", lnp_scn_count(), lnp_scn[1].snd[0],
+              trk[0].eng_req);
+        lnp_knob(GR_LSCN, 2, -5);
+        CHECK(lnp_scn[1].snd[1] == LNP_NONE && trk[1].p[P_MUTE], "scene 2: track 2 silent");
+        lnp_knob(GR_LSCN2, 1, -1);
+        CHECK(!lnp_scn[1].drum && TDRUM->p[P_MUTE], "scene 2: the drums off");
+        CHECK(lnp_scn_poly(1) <= 3u, "the poly count");
+        frames(120);
+        CHECK(!lnp_set_dirty, "the scenes saved 1.5 s after the last change");
+        CHECK(!lnp_unsaved(), "a scene switched: nothing unsaved");
+        lnp_boot();                                      /* power cycle */
+        lnp_load_now(12);
+        CHECK(lnp_scn_count() == 2 && lnp_scene == 0 && trk[0].eng_req == 1 && !trk[1].p[P_MUTE] && !TDRUM->p[P_MUTE],
+              "power cycle: 2 scenes, scene 1 loaded (eng %u)", trk[0].eng_req);
+        lnp_scene_step(1);
+        CHECK(lnp_scene == 1 && trk[0].eng_req == 5 && trk[1].p[P_MUTE] && TDRUM->p[P_MUTE], "next scene");
+        lnp_scene_step(1);
+        CHECK(lnp_scene == 1, "no scene after the last");
+        lnp_show_enter();
+        e1 = fl_erases + fl_progs;
+        press(B_ENV);
+        CHECK(lnp_scene == 0 && trk[0].eng_req == 1, "Show: ENV, the previous scene");
+        press(B_LFO);
+        CHECK(lnp_scene == 1, "Show: LFO, the next scene");
+        press(B_SEQ);
+        CHECK(lnp_pick && lnp_kb_pick, "Show: SEQ opens the STAGE layer");
+        fm1_in.notes |= 1u;                              /* the first white key: scene 1 */
+        frames(3);
+        fm1_in.notes &= ~1u;
+        frames(3);
+        CHECK(!lnp_pick && lnp_scene == 0, "STAGE: white key 1, scene 1 (scene %u)", lnp_scene);
+        press(B_SEQ);
+        for (k1 = 0; k1 < 32u; k1++)                     /* the 13th white key (sound 5) */
+            if (punch_key(k1) == 12)
+                break;
+        fm1_in.notes |= 1u << k1;
+        frames(3);
+        fm1_in.notes &= ~(1u << k1);
+        frames(3);
+        CHECK(!lnp_pick && trk[0].eng_req == 5 && lnp_tsnd[0] == 4, "STAGE: white key 13, sound 5 into track 1");
+        press(B_SEQ);
+        press(B_SEQ);
+        CHECK(!lnp_pick, "STAGE: SEQ again closes it");
+        CHECK(fl_erases + fl_progs == e1, "Show: scenes, no flash write");
+        lnp_show_exit();
+        frames(5);
+        lnp_scn_sel = 1;
+        lnp_knob(GR_LSCN2, 2, 1);
+        lnp_knob(GR_LSCN2, 2, 1);
+        CHECK(lnp_scn_count() == 1 && lnp_scene == 0, "SCENES 2 > ERASE: scene 2 gone");
+        song.sel = 0;
+    }
     {                                                    /* USR4 out of the lists: its flash holds the songs */
         int32_t k1, seen4 = 0;
         for (k1 = 0; k1 < (int32_t)DRUM_KITS; k1++) {

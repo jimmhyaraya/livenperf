@@ -52,13 +52,36 @@ carga al detener (PLAY).
 Las canciones ocupan la memoria del sample de usuario USR4, que deja de estar disponible
 (USR1 a USR3 se mantienen). USR4 y USR3+4 ya no aparecen en las listas de SAMPLE, GRAIN ni de kits.
 
+SONIDOS Y ESCENAS (fase 3, primera versión)
+-------------------------------------------
+Cada canción tiene hasta 8 sonidos y hasta 8 escenas. Una escena dice qué sonido toca cada
+pista de síntesis (1 a 3, o ninguno) y si la batería suena. Al cargar una canción se aplica
+la escena 1. Una canción nueva parte con los sonidos 1 a 4 (las tres pistas y la batería) y una
+escena.
+  SOUNDS    KNOB 1 sonido 1-8 (la lista marca qué pista lo tiene: T1, T2, T3, DR);
+            KNOB 2 TO carga ese sonido en la pista seleccionada; KNOB 3 STORE guarda el sonido
+            de la pista seleccionada en ese número; KNOB 4 CLEAR lo vacía (no si una pista lo usa).
+            Las tres acciones piden un segundo giro. STORE y CLEAR graban al momento.
+  SCENES    KNOB 1 escena (la última fila, NEW, crea una copia de la anterior al editarla);
+            KNOB 2, 3 y 4 el sonido de las pistas 1, 2 y 3 ("--" = en silencio). Se escucha al
+            momento. Si tres sonidos polifónicos suenan juntos se muestra un aviso (comparten
+            8 voces).
+  SCENES 2  KNOB 2 batería ON/OFF; KNOB 3 ERASE borra la escena (la escena 1 no se borra).
+Las escenas se guardan solas 1,5 s después del último cambio (con la música detenida) y al
+guardar la canción. SONGS > SAVE guarda cada pista en el sonido del que vino.
+En ESCENARIO (ensayo y Show): ENV y LFO pasan a la escena anterior y siguiente, al momento.
+En Show, SEQ abre la capa STAGE: la siguiente tecla blanca elige (1-8 escena, 9-16 sonido
+para la pista seleccionada); esa tecla no suena. SEQ otra vez la cierra.
+Pendiente de la fase 3: nombres de escena, estado del arpegiador y de los efectos por escena.
+
 PANTALLA ESCENARIO, ENSAYO Y SHOW
 ---------------------------------
 SEQ (toque) abre y cierra la pantalla ESCENARIO; HOME también la abre desde las páginas de
 canciones. Ahí EDIT y GLO pasan a la canción anterior y siguiente del setlist.
 Mantener HOME 3 segundos en ESCENARIO cambia entre ENSAYO (REH, azul) y SHOW (rojo):
   En SHOW solo funcionan EDIT / GLO (canciones; el mismo botón otra vez mientras una canción
-  espera la carga de inmediato), PLAY, REC (tap tempo), OCT- / OCT+, MASTER y el teclado.
+  espera la carga de inmediato), ENV / LFO (escenas), SEQ (capa STAGE), PLAY, REC (tap tempo),
+  OCT- / OCT+, MASTER y el teclado.
   Las perillas y el resto de los botones quedan bloqueados ("SHOW LOCK"). HOME (toque) muestra
   el setlist. Nada se escribe en la memoria flash mientras dura el Show.
   Si el FM-1 se apaga en SHOW, al encender vuelve a SHOW con la primera canción del setlist.
@@ -83,8 +106,7 @@ interfaz original solo para ellas.
 PRÓXIMOS PASOS
 --------------
 Ocultar USR4 en las listas de samples.
-Fase 3: escenas (ENV / LFO), páginas SOUNDS / SCENES, capa STAGE en SEQ. Hasta 8 sonidos por
-canción en la interfaz. Revisar el aviso de costo de CPU antes de instalar en el FM-1.
+Fase 3 (resto): nombres de escena, arpegiador y efectos por escena. Fase 4: navegación por MIDI. Revisar el aviso de costo de CPU antes de instalar en el FM-1.
 
 CRÉDITOS
 --------

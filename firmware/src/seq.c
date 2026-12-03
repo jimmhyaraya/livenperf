@@ -157,6 +157,7 @@ static volatile uint8_t ly_lock = LY_PLAY;
 #endif
 #define LNP_LY_REH (LNP_SEQ_UI ? 0u : (1u << LY_ERASE) | (1u << LY_STEP) | (1u << LY_SONG))
 static volatile uint8_t lnp_ly_off = LNP_LY_REH;
+static volatile uint8_t lnp_kb_pick;     /* Show's STAGE layer open: a key picks a scene / sound, plays nothing (lnp_song.c) */
 static uint32_t lnp_ly_mask(void)
 {
     uint32_t l, m = 0;
@@ -2269,7 +2270,8 @@ static void key_down(uint32_t k)
     default:
         break;
     }
-    if (is_drum(t) && layer == LY_PLAY && kb_grid) {   /* the DRUMS grid page: a step key */
+    if (layer == LY_PLAY && ((is_drum(t) && kb_grid) || lnp_kb_pick)) {   /* the DRUMS grid page: a step key (LIVEnPERF:
+                                                       * or the STAGE layer's pick) */
         kb_kind[k] = KS_UI;
         kb_nt[k][0] = (uint8_t)KB_GRID;
         lk_push(KB_GRID, k, 1);

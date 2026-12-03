@@ -46,6 +46,23 @@ typedef struct {
     uint8_t n, rsv[3];
     uint8_t slot[LNP_SETMAX];                    /* the songs in the set, in order */
 } lnp_set_t;
+/* a scene (UX v0.2 4.1, phase 3): which of the song's sounds tracks 1..3 play (LNP_NONE: the track silent) and whether
+ * the drums play. Up to 8 a song; scene 1 always there. Kept with the setlist (OBJ_SETLIST: 40 B of setlist, then
+ * 27 x 8 scenes = 3,496 B, one storage object), the loaded song's in RAM (lnp_scn) */
+#define LNP_SCN 8u
+#define LNP_SCN_USED 0x5Cu
+typedef struct {
+    uint8_t used;                                /* LNP_SCN_USED */
+    uint8_t snd[3];                              /* tracks 1..3: the song's sound 0..7, LNP_NONE: silent */
+    uint8_t drum;                                /* 1: the drum track plays */
+    uint8_t rsv[11];                             /* (the arpeggiator's and the effects' state, a name: later) */
+} lnp_scn_t;
+typedef struct {
+    lnp_set_t set;
+    lnp_scn_t scn[LNP_PER_BANK * LNP_BANKS][LNP_SCN];
+} lnp_setobj_t;
+_Static_assert(sizeof(lnp_scn_t) == 16u, "scene layout");
+_Static_assert(sizeof(lnp_setobj_t) <= ST_PAYLOAD_MAX, "the setlist and every song's scenes: one storage object");
 _Static_assert(sizeof(lnp_snd_t) == 156u, "song sound layout");
 _Static_assert(sizeof(lnp_song_t) == 1280u, "song layout");
 _Static_assert(sizeof(lnp_song_t) * LNP_PER_BANK <= ST_PAYLOAD_MAX, "a bank fits one storage object");
@@ -63,6 +80,11 @@ static uint8_t lnp_pos, lnp_slot;                /* SETLIST: the position under 
 static uint8_t lnp_set_dirty;
 static uint32_t lnp_set_t0, lnp_gen;
 static const lnp_song_t *lnp_bank_xip[LNP_BANKS];
+static const lnp_setobj_t *lnp_setobj_xip;      /* the setlist object in flash (with the scenes), 0: none / old */
+static lnp_scn_t lnp_scn[LNP_SCN];               /* the loaded song's scenes (or the defaults: no song) */
+static uint8_t lnp_scene;                        /* the scene playing */
+static uint8_t lnp_tsnd[3] = {0, 1, 2};          /* the song's sound each part track holds, LNP_NONE: silent / none */
+static uint8_t lnp_drum_snd = 3;                 /* the song's sound the drum track holds */
 
 /* ------------------------------------------------------------ the flash --- */
 UI_SMALL static void lnp_bank_find(uint32_t b)
@@ -97,6 +119,9 @@ UI_SMALL static void lnp_name(uint32_t k, char *b)        /* b holds 13 */
 }
 
 static void lnp_capture(lnp_song_t *s, uint32_t k);
+static void lnp_scene_apply(uint32_t n, int cut);
+static void lnp_setobj_find(void);
+static void lnp_scn_default(lnp_scn_t *sc);
 static void lnp_load_now(uint32_t k);
 /* song k: captured from the tracks (cap 1, its name kept) or erased (cap 0); its bank staged, then saved. 0 ok */
 UI_SMALL static int lnp_put(uint32_t k, int cap)
@@ -112,8 +137,14 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
         memset(bk, 0, sizeof(lnp_song_t) * LNP_PER_BANK);
     if (cap) {
         lnp_song_t *s = &bk[k % LNP_PER_BANK];
+        char nm[12];
         if (s->used != LNP_USED || s->ver != LNP_VER)
             memset(s, 0, sizeof *s);
+        if (lnp_cur != LNP_NONE && lnp_cur != k && lnp_used(lnp_cur)) {   /* saved as another song: all its sounds */
+            memcpy(nm, s->name, sizeof nm);
+            memcpy(s, lnp_song(lnp_cur), sizeof *s);
+            memcpy(s->name, nm, sizeof nm);
+        }
         lnp_capture(s, k);
     } else {
         memset(&bk[k % LNP_PER_BANK], 0, sizeof(lnp_song_t));
@@ -138,13 +169,23 @@ UI_SMALL static void lnp_set_clean(void)                 /* only songs that exis
     if (lnp_pos > lnp_set.n)
         lnp_pos = lnp_set.n;
 }
+/* the setlist object: the set, every song's scenes as stored, the loaded song's from RAM; staged as a bank is */
 UI_SMALL static void lnp_set_save(void)
 {
+    lnp_setobj_t *o = (lnp_setobj_t *)up_stage();
     lnp_set.magic = LNP_SET_MAGIC;
+    if (lnp_setobj_xip)
+        memcpy(o, lnp_setobj_xip, sizeof *o);
+    else
+        memset(o, 0, sizeof *o);
+    o->set = lnp_set;
+    if (lnp_cur < LNP_SONGS)
+        memcpy(o->scn[lnp_cur], lnp_scn, sizeof lnp_scn);
 #if FELUCCA_FLASH
     if (flash_ok)
-        st_save(OBJ_SETLIST, &lnp_set, sizeof lnp_set);
+        st_save(OBJ_SETLIST, o, sizeof *o);
 #endif
+    lnp_setobj_find();
     lnp_set_dirty = 0;
 }
 UI_SMALL static void lnp_set_touch(void) { lnp_set_dirty = 1; lnp_set_t0 = fm1_ms; lnp_gen++; }
@@ -156,10 +197,20 @@ UI_SMALL static void lnp_boot(void)
     for (b = 0; b < LNP_BANKS; b++)
         lnp_bank_find(b);
     memset(&lnp_set, 0, sizeof lnp_set);
+    lnp_setobj_find();
+    if (lnp_setobj_xip)
+        memcpy(&lnp_set, &lnp_setobj_xip->set, sizeof lnp_set);
 #if FELUCCA_FLASH
-    if (flash_ok && (st_load(OBJ_SETLIST, &lnp_set, sizeof lnp_set) != (int)sizeof lnp_set || lnp_set.magic != LNP_SET_MAGIC))
+    else if (flash_ok && st_load(OBJ_SETLIST, &lnp_set, sizeof lnp_set) != (int)sizeof lnp_set)   /* (0.2 dev, before
+                                                         * the scenes: the set alone) */
         memset(&lnp_set, 0, sizeof lnp_set);
 #endif
+    if (lnp_set.magic != LNP_SET_MAGIC)
+        memset(&lnp_set, 0, sizeof lnp_set);
+    lnp_scn_default(lnp_scn);
+    lnp_scene = 0;
+    lnp_tsnd[0] = 0, lnp_tsnd[1] = 1, lnp_tsnd[2] = 2;
+    lnp_drum_snd = 3;
     lnp_set_clean();
     lnp_cur = lnp_cue = LNP_NONE;
     if (lnp_set.rsv[0] == 1u && lnp_set.n) {             /* switched off in Show: Show again, on the set's first song */
@@ -173,6 +224,67 @@ UI_SMALL static void lnp_boot(void)
 }
 
 /* -------------------------------------------------- tracks <-> a song --- */
+/* ------------------------------------------------------------- scenes --- */
+UI_SMALL static void lnp_setobj_find(void)
+{
+    const void *p = 0;
+    uint32_t len = 0;
+#if FELUCCA_FLASH
+    if (flash_ok)
+        p = st_xip(OBJ_SETLIST, &len);
+#endif
+    lnp_setobj_xip = p && len == sizeof(lnp_setobj_t) ? (const lnp_setobj_t *)p : 0;
+}
+UI_SMALL static void lnp_scn_default(lnp_scn_t *sc)     /* scene 1: sounds 1, 2, 3 on tracks 1, 2, 3, the drums on */
+{
+    memset(sc, 0, sizeof(lnp_scn_t) * LNP_SCN);
+    sc[0].used = LNP_SCN_USED;
+    sc[0].snd[0] = 0;
+    sc[0].snd[1] = 1;
+    sc[0].snd[2] = 2;
+    sc[0].drum = 1;
+}
+UI_SMALL static void lnp_scn_read(uint32_t k, lnp_scn_t *sc)    /* song k's scenes (none stored: the default) */
+{
+    uint32_t i, t;
+    if (lnp_setobj_xip && k < LNP_SONGS && lnp_setobj_xip->scn[k][0].used == LNP_SCN_USED)
+        memcpy(sc, lnp_setobj_xip->scn[k], sizeof(lnp_scn_t) * LNP_SCN);
+    else
+        lnp_scn_default(sc);
+    for (i = 0; i < LNP_SCN; i++) {                      /* (damaged values: silent) */
+        for (t = 0; t < 3u; t++)
+            if (sc[i].snd[t] >= LNP_SND)
+                sc[i].snd[t] = LNP_NONE;
+        sc[i].drum = sc[i].drum ? 1u : 0u;
+    }
+}
+UI_SMALL static uint32_t lnp_scn_count(void)            /* scenes 1..n in use (scene 1 always) */
+{
+    uint32_t n = 1;
+    while (n < LNP_SCN && lnp_scn[n].used == LNP_SCN_USED)
+        n++;
+    return n;
+}
+/* track t's sound -> d (the mute is the scene's: d keeps its own, 0 when d was empty) */
+UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
+{
+    const track_t *tr = &trk[t];
+    char nm[13];
+    uint32_t j;
+    int16_t mute = d->kind != LNP_SND_EMPTY ? d->p[P_MUTE] : 0;
+    trk_short_name(t, nm);
+    memset(d, 0, sizeof *d);
+    d->kind = is_drum(tr) ? LNP_SND_DRUM : LNP_SND_PART;
+    d->engine = tr->eng_req;
+    d->preset = tr->preset;
+    d->user = tr->user;
+    for (j = 0; j < 8u && nm[j]; j++)
+        d->name[j] = nm[j];
+    for (j = 0; j < P_COUNT; j++)
+        d->p[j] = tr->p[j];
+    d->p[P_MUTE] = mute;
+}
+
 UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as they are now -> s (its name kept) */
 {
     uint32_t i, j;
@@ -193,25 +305,16 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
     s->sig = lnp_sig_now < LNP_NSIG ? lnp_sig_now : 0u;
     s->bpm = song.g[G_BPM];
     s->swing = song.g[G_SWING];
-    memset(s->snd, 0, sizeof s->snd);
-    for (i = 0; i < NTRK && i < LNP_SND; i++) {
-        const track_t *t = &trk[i];
-        lnp_snd_t *d = &s->snd[i];
-        trk_short_name(i, nm);
-        d->kind = is_drum(t) ? LNP_SND_DRUM : LNP_SND_PART;
-        d->engine = t->eng_req;
-        d->preset = t->preset;
-        d->user = t->user;
-        for (j = 0; j < 8u && nm[j]; j++)
-            d->name[j] = nm[j];
-        for (j = 0; j < P_COUNT; j++)
-            d->p[j] = t->p[j];
-    }
+    for (i = 0; i < NPART; i++)                          /* each track into the sound it came from (phase 3: the */
+        if (lnp_tsnd[i] < LNP_SND)                       /* others, and the silent tracks, stay as stored) */
+            lnp_snd_from(&s->snd[lnp_tsnd[i]], i);
+    lnp_snd_from(&s->snd[lnp_drum_snd % LNP_SND], TRK_DRUM);
+    (void)j;
 }
 
 /* a song's sound into track t: engine, every value (its pattern parameters stay the track's: the sequencer is not
  * the song's), as up_load_to does it (the old sound fades, the ISR never sees half a sound) */
-UI_SMALL static void lnp_sound_to(track_t *t, const lnp_song_t *s, const lnp_snd_t *d)
+UI_SMALL static void lnp_sound_to(track_t *t, const lnp_song_t *s, const lnp_snd_t *d, int cut)
 {
     int16_t v[P_COUNT];
     uint32_t i;
@@ -246,7 +349,8 @@ UI_SMALL static void lnp_sound_to(track_t *t, const lnp_song_t *s, const lnp_snd
         if (param_kept(i) && i != P_LEVEL && i != P_PAN && i != P_MUTE)
             v[i] = t->p[i];                              /* (the mix is the song's; the pattern stays) */
     sound_change(t);
-    panic_req |= (uint8_t)(1u << trk_index(t));
+    if (cut)                                             /* (a song: its notes cut; a scene: they end with their release) */
+        panic_req |= (uint8_t)(1u << trk_index(t));
     fm1_irq_off();
     t->eng_req = d->engine;
     for (i = 0; i < P_COUNT; i++)
@@ -266,10 +370,20 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     char nm[13];
     if (!lnp_used(k))
         return;
+    if (lnp_set_dirty && !lnp_show)
+        lnp_set_save();                                  /* (the scenes edited of the song before: kept) */
     song.g[G_BPM] = (int16_t)clamp(s->bpm, GP[G_BPM].min, GP[G_BPM].max);
     song.g[G_SWING] = (int16_t)clamp(s->swing, GP[G_SWING].min, GP[G_SWING].max);
-    for (i = 0; i < NTRK && i < LNP_SND; i++)
-        lnp_sound_to(&trk[i], s, &s->snd[i]);
+    lnp_scn_read(k, lnp_scn);
+    for (i = 0, lnp_drum_snd = 3; i < LNP_SND; i++)      /* the drum sound: the first of its kind */
+        if (s->snd[i].kind == LNP_SND_DRUM) {
+            lnp_drum_snd = (uint8_t)i;
+            break;
+        }
+    lnp_sound_to(TDRUM, s, &s->snd[lnp_drum_snd], 1);
+    lnp_cur = (uint8_t)k;
+    lnp_tsnd[0] = lnp_tsnd[1] = lnp_tsnd[2] = LNP_NONE;
+    lnp_scene_apply(0, 1);
     for (i = 0; i < NPART; i++) {
         trk[i].p[P_ROOT] = (int16_t)(s->root % 12u);
         trk[i].p[P_SCALE] = (int16_t)clamp(s->scale, TP[P_SCALE].min, TP[P_SCALE].max);
@@ -297,6 +411,49 @@ UI_SMALL static void lnp_go(uint32_t k)
     lnp_name(k, nm);
     ui_say("NEXT: ", nm);
 }
+/* scene n of the loaded song: each part track its sound (loaded only when it changes: the same sound goes on
+ * sounding) or silent, the drums on / off. cut: the notes playing cut (a song), else they end with their release */
+UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
+{
+    const lnp_song_t *s;
+    const lnp_scn_t *sc;
+    uint32_t t;
+    if (lnp_cur == LNP_NONE || n >= LNP_SCN || lnp_scn[n].used != LNP_SCN_USED)
+        return;
+    s = lnp_song(lnp_cur);
+    sc = &lnp_scn[n];
+    for (t = 0; t < NPART; t++) {
+        uint32_t w = sc->snd[t];
+        if (w < LNP_SND && s->snd[w].kind == LNP_SND_PART) {
+            if (lnp_tsnd[t] != w)
+                lnp_sound_to(&trk[t], s, &s->snd[w], cut);
+            lnp_tsnd[t] = (uint8_t)w;
+            trk[t].p[P_MUTE] = 0;
+        } else {
+            trk[t].p[P_MUTE] = 1;
+            lnp_tsnd[t] = LNP_NONE;
+        }
+    }
+    TDRUM->p[P_MUTE] = (int16_t)!sc->drum;
+    lnp_scene = (uint8_t)n;
+    lnp_gen++;
+    ui.force = 1;
+}
+UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next scene (no wrap) */
+{
+    int32_t n = (int32_t)lnp_scene + d;
+    char b[4];
+    if (lnp_cur == LNP_NONE)
+        return;
+    if (n < 0 || n >= (int32_t)lnp_scn_count()) {
+        ui_message(n < 0 ? "FIRST SCENE" : "LAST SCENE");
+        return;
+    }
+    lnp_scene_apply((uint32_t)n, 0);
+    fmt_int(b, n + 1);
+    ui_say("SCENE ", b);
+}
+
 /* main loop, once a frame: a cued song at STOP; the setlist into flash 1.5 s after its last change, stopped */
 UI_SMALL static void lnp_poll(void)
 {
@@ -358,12 +515,61 @@ UI_SMALL static int lnp_put_name(uint32_t k, const char *n)
     return rc;
 }
 
+/* SOUNDS: the loaded song's sound n <- track t (STORE), or emptied (t = LNP_NONE, CLEAR); saved at once. 0 ok */
+UI_SMALL static int lnp_put_snd(uint32_t n, uint32_t t)
+{
+    uint32_t k = lnp_cur, b = k / LNP_PER_BANK;
+    lnp_song_t *bk = (lnp_song_t *)up_stage();
+    int rc = 3;
+    if (k >= LNP_SONGS || !lnp_used(k) || n >= LNP_SND)
+        return 1;
+    memcpy(bk, lnp_bank_xip[b], sizeof(lnp_song_t) * LNP_PER_BANK);
+    if (t < NTRK)
+        lnp_snd_from(&bk[k % LNP_PER_BANK].snd[n], t);
+    else
+        memset(&bk[k % LNP_PER_BANK].snd[n], 0, sizeof(lnp_snd_t));
+#if FELUCCA_FLASH
+    if (flash_ok)
+        rc = st_save(OBJ_SONG0 + b, bk, sizeof(lnp_song_t) * LNP_PER_BANK) ? 2 : 0;
+#endif
+    lnp_bank_find(b);
+    return rc;
+}
+static uint8_t lnp_snd_sel, lnp_scn_sel;               /* SOUNDS: the sound under the cursor; SCENES: the scene */
+UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k's sound n: its name, "EMPTY" */
+{
+    const lnp_snd_t *d = &lnp_song(k)->snd[n % LNP_SND];
+    uint32_t i;
+    if (d->kind == LNP_SND_EMPTY) {
+        str_cpy(b, "--", 9);
+        return;
+    }
+    for (i = 0; i < 8u && d->name[i] >= 32 && d->name[i] < 127; i++)
+        b[i] = d->name[i];
+    b[i] = 0;
+}
+/* scene n's tracks 1..3 polyphonic sounds (POLY / UNISON): more than 2 share the 8 voices (the ensayo's warning) */
+UI_SMALL static uint32_t lnp_scn_poly(uint32_t n)
+{
+    const lnp_song_t *s = lnp_song(lnp_cur);
+    uint32_t t, c = 0;
+    for (t = 0; t < 3u; t++) {
+        uint32_t w = lnp_scn[n].snd[t];
+        if (w < LNP_SND && s->snd[w].kind == LNP_SND_PART &&
+            (s->snd[w].p[P_VOICE] == V_POLY || s->snd[w].p[P_VOICE] == V_UNISON))
+            c++;
+    }
+    return c;
+}
+
 /* ------------------------------------------------------------ the pages --- */
 UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signature */
 {
     return lnp_gen * 2654435761u ^ (uint32_t)lnp_pos * 7919u ^ (uint32_t)lnp_slot * 104729u ^ (uint32_t)lnp_cur * 31u ^
            (uint32_t)lnp_cue * 977u ^ (uint32_t)song.g[G_BPM] * 13u ^ (uint32_t)trk[0].p[P_ROOT] * 65537u ^
-           (uint32_t)trk[0].p[P_SCALE] * 257u ^ (uint32_t)lnp_sig_now * 3u ^ (uint32_t)lnp_nm_pos * 7u;
+           (uint32_t)trk[0].p[P_SCALE] * 257u ^ (uint32_t)lnp_sig_now * 3u ^ (uint32_t)lnp_nm_pos * 7u ^
+           (uint32_t)lnp_snd_sel * 0x10001u ^ (uint32_t)lnp_scn_sel * 0x3001u ^ (uint32_t)lnp_scene * 0x101u ^
+           (uint32_t)song.sel * 0x7F4A7C15u;
 }
 
 UI_SMALL static void lnp_slot_label(char *b, uint32_t k)    /* "S07" */
@@ -451,6 +657,72 @@ UI_SMALL static void lnp_graph(uint32_t g)
         cv_text(14, 60, &FONT_S, "KNOB 4 TWICE: SAVE THE NAME", C_DIM);
         return;
     }
+    if (g == GR_LSND || g == GR_LSCN || g == GR_LSCN2) {
+        if (lnp_cur == LNP_NONE) {
+            cv_text(14, 30, &FONT_S, "LOAD OR SAVE A SONG", C_DIM);
+            cv_text(14, 48, &FONT_S, g == GR_LSND ? "FOR ITS SOUNDS" : "FOR ITS SCENES", C_DIM);
+            return;
+        }
+    }
+    if (g == GR_LSND) {                                  /* the 8 sounds, the track holding each */
+        for (row = 0; row < 8; row++) {
+            uint32_t n = (uint32_t)row, t;
+            char hold[4] = {0, 0, 0, 0};
+            const lnp_snd_t *d = &lnp_song(lnp_cur)->snd[n];
+            tag[0] = (char)('1' + n);
+            tag[1] = 0;
+            lnp_snd_label(nm, lnp_cur, n);
+            for (t = 0; t < 3u; t++)
+                if (lnp_tsnd[t] == n)
+                    hold[0] = 'T', hold[1] = (char)('1' + t);
+            if (d->kind == LNP_SND_DRUM)
+                str_cpy(hold, "DR", 4);
+            if (row > 6 && lnp_snd_sel < 7u)
+                break;                                   /* (7 rows: the 8th shown when it is the one picked) */
+            lnp_row(4 + (row - (lnp_snd_sel > 6u)) * 17, tag, nm, n == lnp_snd_sel,
+                    d->kind == LNP_SND_EMPTY ? C_DIM : n == lnp_snd_sel ? C_WHITE : C_HI, 0, 0);
+            if (hold[0])
+                cv_text(200, 4 + (row - (lnp_snd_sel > 6u)) * 17, &FONT_S, hold, TE_COL[(n + 1u) & 3u]);
+        }
+        return;
+    }
+    if (g == GR_LSCN || g == GR_LSCN2) {                 /* the scenes: tracks 1..3's sounds, the drums */
+        uint32_t n = lnp_scn_count(), i, t;
+        int32_t first = clamp((int32_t)lnp_scn_sel - 3, 0, (int32_t)n + 1 > 6 ? (int32_t)n + 1 - 6 : 0);
+        for (row = 0; row < 6; row++) {
+            uint32_t sc = (uint32_t)(first + row), x = 30;
+            int32_t y = 4 + row * 17;
+            int sel = sc == lnp_scn_sel;
+            if (sc > n || sc >= LNP_SCN)
+                break;
+            if (sel)
+                cv_rect(4, y + 6, 3, 3, C_WHITE);
+            tag[0] = (char)('1' + sc);
+            tag[1] = 0;
+            cv_text(14, y, &FONT_S, sc == n ? "+" : tag, sel ? C_WHITE : C_GRAY);
+            if (sc == n) {
+                cv_text(30, y, &FONT_S, "NEW", sel ? C_WHITE : C_DIM);
+                break;
+            }
+            for (t = 0; t < 3u; t++) {
+                uint32_t w = lnp_scn[sc].snd[t];
+                if (w < LNP_SND)
+                    lnp_snd_label(nm, lnp_cur, w);
+                else
+                    str_cpy(nm, "--", sizeof nm);
+                nm[5] = 0;
+                cv_text((int32_t)x, y, &FONT_S, nm, w < LNP_SND ? TE_COL[t] : C_DIM);
+                x += 52;
+            }
+            cv_text(188, y, &FONT_S, lnp_scn[sc].drum ? "DR" : "--", lnp_scn[sc].drum ? TE_COL[3] : C_DIM);
+            if (sc == lnp_scene)
+                cv_text(214, y, &FONT_S, "<", C_WHITE);
+        }
+        i = lnp_scn_sel < n ? lnp_scn_poly(lnp_scn_sel) : 0u;
+        if (i > 2u)
+            cv_text(14, 106, &FONT_S, "3 POLY SOUNDS SHARE 8 VOICES", TE_COL[2]);
+        return;
+    }
     if (g == GR_LSONG) {                                 /* the song loaded, large */
         char b[16];
         if (lnp_cur != LNP_NONE)
@@ -508,6 +780,43 @@ UI_SMALL static void lnp_columns(uint32_t g)
         draw_column(1, "CHAR", on ? c : "--", "", on ? VAL(1u) : C_DIM, -1, ICON_AUTO);
         draw_column(2, "DEL", "--", "", on ? C_HI : C_DIM, -1, ICON_AUTO);
         draw_column(3, "SAVE", "--", "", on ? C_HI : C_DIM, -1, ICON_AUTO);
+        return;
+    }
+    if (g == GR_LSND) {
+        int on = lnp_cur != LNP_NONE, full = on && lnp_song(lnp_cur)->snd[lnp_snd_sel].kind != LNP_SND_EMPTY;
+        fmt_int(val, (int32_t)lnp_snd_sel + 1);
+        draw_column(0, "SOUND", on ? val : "--", on ? "/8" : "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
+        u[0] = 'T', u[1] = (char)('1' + song.sel), u[2] = 0;
+        if (is_drum(TSEL))
+            str_cpy(u, "DR", sizeof u);
+        draw_column(1, "TO", full ? u : "--", "", full ? C_HI : C_DIM, -1, ICON_AUTO);
+        draw_column(2, "STORE", on ? u : "--", "", on ? C_HI : C_DIM, -1, ICON_AUTO);
+        draw_column(3, "CLEAR", "--", "", full ? C_HI : C_DIM, -1, ICON_AUTO);
+        return;
+    }
+    if (g == GR_LSCN || g == GR_LSCN2) {
+        int on = lnp_cur != LNP_NONE, ex = on && lnp_scn_sel < lnp_scn_count();
+        uint32_t t;
+        if (lnp_scn_sel >= LNP_SCN || (lnp_scn_sel > lnp_scn_count()))
+            lnp_scn_sel = (uint8_t)(lnp_scn_count() < LNP_SCN ? lnp_scn_count() : LNP_SCN - 1u);
+        fmt_int(val, (int32_t)lnp_scn_sel + 1);
+        draw_column(0, "SCENE", !on ? "--" : ex ? val : "NEW", "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
+        if (g == GR_LSCN2) {
+            draw_column(1, "DRUMS", !ex ? "--" : lnp_scn[lnp_scn_sel].drum ? "ON" : "OFF", "", ex ? VAL(1u) : C_DIM, -1,
+                        ICON_AUTO);
+            draw_column(2, "ERASE", "--", "", ex && lnp_scn_sel ? C_HI : C_DIM, -1, ICON_AUTO);
+            draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
+            return;
+        }
+        for (t = 0; t < 3u; t++) {
+            static const char *const TL[3] = {"TRK 1", "TRK 2", "TRK 3"};
+            uint32_t w = ex ? lnp_scn[lnp_scn_sel].snd[t] : LNP_NONE;
+            if (w < LNP_SND)
+                fmt_int(val, (int32_t)w + 1);
+            else
+                str_cpy(val, "--", sizeof val);
+            draw_column(t + 1u, TL[t], val, "", on ? VAL(t + 1u) : C_DIM, -1, ICON_AUTO);
+        }
         return;
     }
     if (g == GR_LLIB) {
@@ -632,6 +941,117 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
         lnp_gen++;
         return;
     }
+    if (g == GR_LSND) {
+        const lnp_song_t *s = lnp_song(lnp_cur);
+        uint32_t n = lnp_snd_sel, t = song.sel, drum = is_drum(TSEL);
+        if (lnp_cur == LNP_NONE)
+            return;
+        if (slot == 0u) {
+            lnp_snd_sel = (uint8_t)clamp((int32_t)lnp_snd_sel + steps, 0, LNP_SND - 1);
+            ui.arm = 0;
+        } else if (steps <= 0) {
+            return;
+        } else if (slot == 1u) {                         /* TO: the sound into the selected track */
+            if (s->snd[n].kind == LNP_SND_EMPTY)
+                ui_message("EMPTY SOUND");
+            else if (drum != (s->snd[n].kind == LNP_SND_DRUM))
+                ui_message(drum ? "NOT A DRUM SOUND" : "A DRUM SOUND");
+            else if (lnp_armed(0xD5u, "LOAD SOUND")) {
+                lnp_sound_to(TSEL, s, &s->snd[n], 1);
+                if (drum) {
+                    lnp_drum_snd = (uint8_t)n;
+                } else {
+                    lnp_tsnd[t] = (uint8_t)n;
+                    TSEL->p[P_MUTE] = 0;
+                }
+                ui_message("SOUND LOADED");
+            }
+        } else if (slot == 2u && lnp_armed(0xD6u, "STORE")) {   /* STORE: the selected track's sound into sound n */
+            if (lnp_put_snd(n, t) == 0) {
+                if (drum)
+                    lnp_drum_snd = (uint8_t)n;
+                else
+                    lnp_tsnd[t] = (uint8_t)n;
+                ui_message("SOUND STORED");
+            } else {
+                ui_message("STORE FAILED");
+            }
+        } else if (slot == 3u && s->snd[n].kind != LNP_SND_EMPTY && lnp_armed(0xD7u, "CLEAR")) {
+            uint32_t i, j;
+            if (lnp_tsnd[0] == n || lnp_tsnd[1] == n || lnp_tsnd[2] == n || lnp_drum_snd == n) {
+                ui_message("IN USE ON A TRACK");
+            } else if (lnp_put_snd(n, LNP_NONE) == 0) {
+                for (i = 0; i < LNP_SCN; i++)            /* (the scenes playing it: that track silent) */
+                    for (j = 0; j < 3u; j++)
+                        if (lnp_scn[i].snd[j] == n)
+                            lnp_scn[i].snd[j] = LNP_NONE;
+                lnp_set_touch();
+                ui_message("SOUND CLEARED");
+            } else {
+                ui_message("CLEAR FAILED");
+            }
+        }
+        lnp_gen++;
+        return;
+    }
+    if (g == GR_LSCN || g == GR_LSCN2) {
+        const lnp_song_t *s = lnp_song(lnp_cur);
+        uint32_t n = lnp_scn_count(), sc = lnp_scn_sel;
+        if (lnp_cur == LNP_NONE)
+            return;
+        if (slot == 0u) {
+            lnp_scn_sel = (uint8_t)clamp((int32_t)lnp_scn_sel + steps, 0, (int32_t)(n < LNP_SCN ? n : LNP_SCN - 1u));
+            if (lnp_scn_sel < n)
+                lnp_scene_apply(lnp_scn_sel, 0);         /* (heard as it is picked) */
+            ui.arm = 0;
+            lnp_gen++;
+            return;
+        }
+        if (sc >= n) {                                   /* NEW: an edit makes it, from the scene before */
+            if (sc >= LNP_SCN || g == GR_LSCN2)
+                return;
+            lnp_scn[sc] = lnp_scn[sc - 1u];
+            n = sc + 1u;
+        }
+        if (g == GR_LSCN) {                              /* TRK 1..3: "--" or one of the song's synth sounds */
+            uint8_t list[LNP_SND + 1u];
+            uint32_t c = 0, i, at = 0, w = lnp_scn[sc].snd[slot - 1u];
+            list[c++] = LNP_NONE;
+            for (i = 0; i < LNP_SND; i++)
+                if (s->snd[i].kind == LNP_SND_PART)
+                    list[c++] = (uint8_t)i;
+            for (i = 0; i < c; i++)
+                if (list[i] == w)
+                    at = i;
+            lnp_scn[sc].snd[slot - 1u] = list[(uint32_t)clamp((int32_t)at + steps, 0, (int32_t)c - 1)];
+        } else if (slot == 1u) {
+            lnp_scn[sc].drum = steps > 0;
+        } else if (slot == 2u && steps > 0) {
+            uint32_t i;
+            if (!sc) {
+                ui_message("SCENE 1 STAYS");
+                return;
+            }
+            if (!lnp_armed(0xD8u, "ERASE SCENE"))
+                return;
+            for (i = sc; i + 1u < LNP_SCN; i++)
+                lnp_scn[i] = lnp_scn[i + 1u];
+            memset(&lnp_scn[LNP_SCN - 1u], 0, sizeof(lnp_scn_t));
+            n--;
+            if (lnp_scn_sel >= n)
+                lnp_scn_sel = (uint8_t)(n - 1u);
+            lnp_scene_apply(lnp_scn_sel, 0);
+            lnp_set_touch();
+            ui_message("SCENE ERASED");
+            return;
+        } else {
+            return;
+        }
+        lnp_scn[sc].used = LNP_SCN_USED;
+        lnp_scene_apply(sc, 0);
+        lnp_set_touch();
+        return;
+    }
     if (g == GR_LLIB) {
         if (slot == 0u) {
             lnp_slot = (uint8_t)clamp((int32_t)lnp_slot + steps, 0, LNP_SONGS - 1);
@@ -658,6 +1078,7 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             if (lnp_put(lnp_slot, 1) == 0) {
                 lnp_cur = lnp_slot;
                 lnp_set_add(lnp_slot);
+                lnp_set_save();                          /* (its scenes with it, at once) */
                 ui_message("SONG SAVED");
             } else {
                 ui_message("SAVE FAILED");
@@ -673,6 +1094,7 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
  * GLO: the previous / next song of the set (cued while the music plays). Drawn only when something on it changed. */
 static uint32_t lnp_stage_sig;
 static uint8_t lnp_show_list;                           /* Show: HOME tapped, the setlist shown */
+static uint8_t lnp_pick;                                /* Show: SEQ tapped, the STAGE layer: the next white key picks */
 static uint32_t lnp_home_held(void);
 static void lnp_show_list_draw(void);
 
@@ -727,7 +1149,8 @@ UI_SMALL static void lnp_stage_draw(void)
     char b[24], nm[13];
     uint32_t ring = lnp_home_held(), msg = ui.msg_t ? str_hash(2166136261u, ui.msg) : 0u, i, x;
     uint32_t sig = lnp_sig() ^ (uint32_t)song.playing * 0x9E3779B9u ^ (ring / 50u) * 40503u ^ msg ^ lnp_show * 7u ^
-                   lnp_show_list * 11u ^ lnp_ask * 0x51ED27u ^ (uint32_t)song.octave * 97u ^ (lnp_cue != LNP_NONE ? (ui.frame / 8u) & 1u : 0u);
+                   lnp_show_list * 11u ^ lnp_ask * 0x51ED27u ^ lnp_pick * 0x2545F491u ^
+                   (uint32_t)lnp_scene * 0x9E37u ^ (uint32_t)(trk[0].p[P_MUTE] | trk[1].p[P_MUTE] << 1 | trk[2].p[P_MUTE] << 2) ^ (uint32_t)song.octave * 97u ^ (lnp_cue != LNP_NONE ? (ui.frame / 8u) & 1u : 0u);
     int32_t at = lnp_set_index(lnp_cur), nx;
     if (!ui.force && sig == lnp_stage_sig)
         return;
@@ -747,14 +1170,23 @@ UI_SMALL static void lnp_stage_draw(void)
         str_cpy(b + 5, "--", 3);
     }
     cv_text(48, 2, &FONT_S, b, C_GRAY);
-    cv_text(236 - text_w(&FONT_S, song.playing ? "PLAYING" : "STOPPED"), 2, &FONT_S, song.playing ? "PLAYING" : "STOPPED",
+    if (lnp_cur != LNP_NONE) {                           /* the scene: "SCN 2/3" */
+        str_cpy(b, "SCN ", sizeof b);
+        fmt_int(b + 4, (int32_t)lnp_scene + 1);
+        str_cpy(b + str_len(b), "/", 2);
+        fmt_int(b + str_len(b), (int32_t)lnp_scn_count());
+        cv_text(132, 2, &FONT_S, b, TE_COL[1]);
+    }
+    cv_text(236 - text_w(&FONT_S, song.playing ? "PLAY" : "STOP"), 2, &FONT_S, song.playing ? "PLAY" : "STOP",
             song.playing ? TE_COL[1] : C_DIM);
     if (lnp_cur != LNP_NONE)
         lnp_name(lnp_cur, nm);
     else
         str_cpy(nm, "NO SONG", sizeof nm);
     lnp_big(24, nm, lnp_cur != LNP_NONE ? C_WHITE : C_DIM, 3, 2);
-    for (i = 0, x = 4; i < NTRK; i++) {                  /* the sounds, in their tracks' colours */
+    for (i = 0, x = 4; i < NTRK; i++) {                  /* the sounds playing, in their tracks' colours (silent: */
+        if (trk[i].p[P_MUTE])                            /* left out) */
+            continue;
         trk_short_name(i, nm);
         nm[8] = 0;
         if (x + text_w(&FONT_S, nm) > 236u)
@@ -763,6 +1195,14 @@ UI_SMALL static void lnp_stage_draw(void)
     }
     cv_blit(0, 0);
     cv_begin(240, 120, C_BLACK);                         /* the bottom: BPM, key and time, the next song */
+    if (lnp_pick) {                                      /* STAGE (SEQ in Show): a key picks */
+        lnp_big(4, "PICK", TE_COL[1], 1, 1);
+        cv_text(8, 46, &FONT_S, "WHITE KEYS 1-8   SCENE", TE_COL[1]);
+        cv_text(8, 64, &FONT_S, "WHITE KEYS 9-16  SOUND", TE_COL[3]);
+        cv_text(8, 82, &FONT_S, "SEQ  CLOSE", C_GRAY);
+        cv_blit(0, 120);
+        return;
+    }
     if (lnp_ask) {                                       /* RF-11: the question instead */
         lnp_big(4, "NOT SAVED", RGB(255, 60, 60), 1, 1);
         cv_text(8, 46, &FONT_S, "GLO   SAVE + SHOW", TE_COL[1]);
@@ -857,6 +1297,8 @@ UI_SMALL static void lnp_show_enter(void)
 UI_SMALL static void lnp_show_exit(void)
 {
     lnp_show = 0;
+    lnp_pick = 0;
+    lnp_kb_pick = 0;
     lnp_ly_off = LNP_LY_REH;
     lnp_show_list = 0;
     lnp_stage = 0;
@@ -987,6 +1429,15 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
         case B_REC:
             tap_tempo();
             break;
+        case B_ENV:                                      /* the previous / next scene, at once */
+        case B_LFO:
+            lnp_pick = 0;
+            lnp_scene_step(b == B_LFO ? 1 : -1);
+            break;
+        case B_SEQ:                                      /* the STAGE layer: open / closed */
+            lnp_pick ^= 1u;
+            ui.force = 1;
+            break;
         case B_HOME:
             break;
         default:
@@ -994,6 +1445,46 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
             break;
         }
     }
+    while (lk_r != lk_w) {                               /* the keys the STAGE layer took (seq.c lnp_kb_pick) */
+        uint32_t e = lk_q[lk_r % LKQ];
+        int32_t w;
+        lk_r++;
+        if ((e >> 8) != KB_GRID || !((e >> 7) & 1u) || !lnp_pick)
+            continue;
+        w = punch_key(e & 31u);
+        if (w < 0 || w > 15)
+            continue;
+        lnp_pick = 0;
+        ui.force = 1;
+        if (w < 8) {
+            if ((uint32_t)w < lnp_scn_count()) {
+                char sb[4];
+                lnp_scene_apply((uint32_t)w, 0);
+                fmt_int(sb, w + 1);
+                ui_say("SCENE ", sb);
+            } else {
+                ui_message("NO SUCH SCENE");
+            }
+        } else if (lnp_cur != LNP_NONE) {               /* a sound into the selected track */
+            const lnp_song_t *s = lnp_song(lnp_cur);
+            uint32_t n = (uint32_t)w - 8u, drum = is_drum(TSEL);
+            if (s->snd[n].kind == LNP_SND_EMPTY || drum != (s->snd[n].kind == LNP_SND_DRUM)) {
+                ui_message("NO SUCH SOUND");
+            } else {
+                lnp_sound_to(TSEL, s, &s->snd[n], 0);
+                if (drum)
+                    lnp_drum_snd = (uint8_t)n;
+                else
+                    lnp_tsnd[song.sel] = (uint8_t)n, TSEL->p[P_MUTE] = 0;
+                {
+                    char nm[9];
+                    lnp_snd_label(nm, lnp_cur, n);
+                    ui_say("SOUND ", nm);
+                }
+            }
+        }
+    }
+    lnp_kb_pick = lnp_pick;
     if (lnp_cue == LNP_NONE)
         lnp_last_dir = 0;
     if (locked)
@@ -1003,7 +1494,7 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
 /* ui_leds in Show: only the stage buttons lit (the rest dark), PLAY as it was */
 UI_SMALL static void lnp_show_leds(uint8_t *nl, uint8_t *dl)
 {
-    static const uint8_t ON[] = {B_EDIT, B_GLO, B_REC, B_HOME, B_OCTDN, B_OCTUP};
+    static const uint8_t ON[] = {B_EDIT, B_GLO, B_REC, B_HOME, B_OCTDN, B_OCTUP, B_ENV, B_LFO, B_SEQ};
     uint32_t b, i;
     for (b = 0; b < NB; b++) {
         uint8_t q = led_pos[panel.btn[b]];
