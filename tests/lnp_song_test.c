@@ -328,7 +328,8 @@ int main(void)
     hold_home(3200);
     CHECK(!lnp_show && !lnp_stage, "HOME held 3 s in Show: rehearsal");
     lnp_boot();
-    CHECK(!lnp_show, "power cycle in rehearsal: rehearsal");
+    CHECK(!lnp_show && lnp_stage && lnp_cur == 4, "power cycle in rehearsal: rehearsal, STAGE on the set's first song (%u)",
+          lnp_cur);
     {                                                    /* UX v0.2 level A: the sequencer out of the interface */
         uint32_t k1, bpm;
         static const uint8_t held[3] = {B_SEQ, B_EDIT, B_SAVE};

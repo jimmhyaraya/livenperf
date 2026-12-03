@@ -265,8 +265,16 @@ UI_SMALL static void lnp_boot(void)
         lnp_show = 1;
         lnp_stage = 1;
         lnp_load_now(lnp_set.slot[0]);
-    } else {
+    } else {                                             /* rehearsal: STAGE too, on the set's first song (none: the first
+                                                          * song stored), not on SLOOP's screen */
         lnp_show = 0;
+        lnp_stage = 1;
+        for (b = 0; !lnp_set.n && b < LNP_SONGS && !lnp_used(b); b++)
+            ;
+        if (lnp_set.n)
+            lnp_load_now(lnp_set.slot[0]);
+        else if (b < LNP_SONGS)
+            lnp_load_now(b);
     }
     lnp_ly_off = lnp_show ? 0xFEu : LNP_LY_REH;
     lnp_mch = lnp_set.rsv[1] <= 16u ? lnp_set.rsv[1] : 0u;   /* (phase 4: the Show channel, PC on / off) */
