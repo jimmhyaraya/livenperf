@@ -1,0 +1,22 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# LIVEnPERF in the browser: the firmware's sources as the host tests build them (web/emu/livenperf_web.c), compiled
+# to WebAssembly with Emscripten, plus the page. After Felucca's and X0X's web/emu/build.sh (GPL-3.0).
+#   sh web/emu/build.sh   ->  build/emu/{index.html, worklet.js, livenperf.wasm, fonts/}   (OUT=dir to change it)
+# Published copy: OUT=docs/emu sh web/emu/build.sh (GitHub Pages: /emu/). Run after one ./build.sh (build/gen: the tables, the fonts, the samples).
+set -e
+cd "$(dirname "$0")/../.."
+[ -f build/gen/felucca_tables.h ] || { echo "emu: run ./build.sh once first (build/gen)"; exit 1; }
+command -v emcc >/dev/null 2>&1 || { echo "emu: no emcc (Emscripten)"; exit 1; }
+OUT=${OUT:-build/emu}
+VERSION=$(sed -n 's/^#define LNP_VERSION "\([^"]*\)".*/\1/p' firmware/src/splash.c | head -n 1)
+mkdir -p "$OUT/fonts"
+# shellcheck disable=SC2086
+emcc ${EMU_OPT:--O2} -ffp-contract=off -std=gnu99 -w ${EMU_CFLAGS:-} \
+    -Ibuild/gen -Ifirmware/src -Ifirmware/hal \
+    --no-entry -sSTANDALONE_WASM -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=67108864 -sFILESYSTEM=0 \
+    -o "$OUT/livenperf.wasm" web/emu/livenperf_web.c
+sed -e "s/@VERSION@/$VERSION/g" web/emu/index.html > "$OUT/index.html"
+cp web/emu/worklet.js "$OUT/"
+cp web/emu/fonts/* "$OUT/fonts/"
+echo "emu: $OUT ($(wc -c < "$OUT/livenperf.wasm" | tr -d ' ') B wasm, LIVEnPERF $VERSION)"
