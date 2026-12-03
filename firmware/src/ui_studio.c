@@ -771,6 +771,7 @@ static uint8_t rec_shown;
 /* the four tracks, compact, from y0: the one that records is framed in red */
 UI_SMALL static void rec_rows(uint32_t rt, uint32_t take, uint32_t y0, uint32_t *cache)
 {
+#if LNP_SEQ_UI                                          /* (LIVEnPERF: out of the interface, its flash freed) */
     uint32_t sig = rt * 3u + rec_wait + take * 5u + drum_kit() * 977u + y0, i, j;
     for (i = 0; i < NTRK; i++) {
         char b[16];
@@ -802,6 +803,9 @@ UI_SMALL static void rec_rows(uint32_t rt, uint32_t take, uint32_t y0, uint32_t 
         }
     }
     cv_blit(0, y0);
+#else
+    (void)rt, (void)take, (void)y0, (void)cache;
+#endif
 }
 
 /* REC armed (stopped: waiting for the first note, or PLAY), its count-in, or a free take running
@@ -810,6 +814,7 @@ UI_SMALL static void rec_rows(uint32_t rt, uint32_t take, uint32_t y0, uint32_t 
  * stay in view; the REC LED blinks while armed, is lit during the take. */
 UI_SMALL static void rec_screen_draw(void)
 {
+#if LNP_SEQ_UI                                          /* (LIVEnPERF: out of the interface, its flash freed) */
     static uint32_t head, body, rows, foot, dials;
     static uint8_t layout;
     uint32_t sig, take = ft_on, empty = take || project_empty(), rt = take ? ft_trk % NTRK : song.sel;
@@ -917,4 +922,7 @@ UI_SMALL static void rec_screen_draw(void)
             te_dials(184, lab, val, ratio, rt * 7u + count * 3u, &dials);
         }
     }
+#else
+                                                        /* (never armed: REC is the tap tempo) */
+#endif
 }

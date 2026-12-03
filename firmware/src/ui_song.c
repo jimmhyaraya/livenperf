@@ -18,6 +18,7 @@ UI_SMALL static void song_sane(void)                         /* a bad chain (bla
 /* SONG: the chain of sections (A..D in the track colours), bars of each, where the song is */
 UI_SMALL static void song_screen_draw(void)
 {
+#if LNP_SEQ_UI                                          /* (LIVEnPERF: out of the interface, its flash freed) */
     song_sane();
     uint32_t i, start = song_cursor > 3u ? song_cursor - 3u : 0u;
     static uint32_t previous;
@@ -82,10 +83,14 @@ UI_SMALL static void song_screen_draw(void)
     cv_text(4, 34, &FONT_S, "rec: store   save: chain", TE_G4);
     cv_text(4, 50, &FONT_S, "oct-: loop/song  oct+ x2: load", TE_G3);
     cv_blit(0, 172);
+#else
+    song_sane();
+#endif
 }
 
 UI_SMALL static void song_screen_input(uint32_t pressed, uint32_t home)
 {
+#if LNP_SEQ_UI                                          /* (LIVEnPERF: out of the interface, its flash freed) */
     uint32_t k, b;
     int32_t steps;
     song_sane();
@@ -151,4 +156,8 @@ UI_SMALL static void song_screen_input(uint32_t pressed, uint32_t home)
     }
     /* Unused encoders have no hidden action on this screen. */
     panel_enc(EN_SELECT); panel_enc(EN_ALGO); panel_enc(EN_PRESET);
+#else
+    (void)pressed, (void)home;
+    go_home();
+#endif
 }
