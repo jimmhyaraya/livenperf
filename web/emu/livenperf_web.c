@@ -166,6 +166,7 @@ static int st_prog(uint32_t off, const void *src, uint32_t n) { if (!FL_STORE_OK
 #include "../../firmware/src/storage.c"
 #include "../../firmware/src/upreset.c"
 #include "../../firmware/src/project.c"
+#include "../../firmware/src/lnp_song.c"
 /* ---- the ota hooks usb.c needs (felucca.c) */
 static uint32_t ota_now_ms(void) { return fm1_ms; }
 static void rx_take(void);
@@ -200,6 +201,7 @@ static void web_init(void)
     song.sel = 0;
     song.master_q12 = 2048;
     autosave_resume();
+    lnp_boot();
     song.g[G_SYNC] = (int16_t)lights_sync;
     song.g[G_MIDI] = (int16_t)lights_mout;
     song.g[G_ROUTE] = (int16_t)lights_min;
@@ -246,6 +248,7 @@ static void web_frame(void)
     ui_draw();
     autosave_tick();
     sections_flush();
+    lnp_poll();
 }
 
 /* every millisecond of device time: the boot, then the loop */

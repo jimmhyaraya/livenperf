@@ -97,6 +97,14 @@ static struct {
 UI_SMALL static const page_t *cur_page(void) { return &PAGES[ui.page]; }
 static int32_t accel(uint32_t role, int32_t s, int32_t range);   /* ui_input.c */
 static void layer_screen_draw(void);                            /* ui_layers.c */
+static uint32_t lnp_sig(void);                                  /* LIVEnPERF: lnp_song.c, the SETLIST / SONG / SONGS pages */
+static void lnp_graph(uint32_t g);
+static void lnp_columns(uint32_t g);
+static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps);
+static uint8_t lnp_stage, lnp_stage_last;                       /* LIVEnPERF: the ESCENARIO screen up; drawn last frame */
+static void lnp_stage_draw(void);
+static int lnp_stage_tap(uint32_t layer);
+#define LNP_PAGE(pg) ((pg)->graph == GR_LSET || (pg)->graph == GR_LSONG || (pg)->graph == GR_LLIB)
 static void hold_screen_draw(void);
 static uint8_t layer_shown;
 
@@ -500,6 +508,7 @@ UI_SMALL static void note_name(char *b, uint32_t n)
 
 UI_SMALL static void open_family(uint32_t fam)
 {
+    lnp_stage = 0;                                     /* (LIVEnPERF: a page over the stage screen) */
     if (!ui.home && cur_page()->fam == fam) {          /* same button again: next page */
         uint32_t i = ui.page + 1u;
         while (i < NPAGES && PAGES[i].fam == fam && !page_shown(&PAGES[i]))

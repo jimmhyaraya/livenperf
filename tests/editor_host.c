@@ -139,6 +139,7 @@ static int st_prog(uint32_t off, const void *src, uint32_t n) { if (!FL_STORE_OK
 #include "../firmware/src/storage.c"
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"
+#include "../firmware/src/lnp_song.c"         /* LIVEnPERF: songs and the setlist */
 /* ---- the ota hooks usb.c needs (felucca.c) */
 static uint32_t ota_now_ms(void) { return fm1_ms; }
 static void rx_take(void);
@@ -236,6 +237,7 @@ static void harness_init(void)
     persist_boot();
     for (i = 0; i < NPART; i++) { set_engine_of(&trk[i], TRK_DEF[i][0]); apply_preset_to(&trk[i], TRK_DEF[i][1]); trk[i].engine = trk[i].eng_req; }
     TDRUM->p[P_E0] = DRUM_DEFAULT_KIT;
+    lnp_boot();
     usb.config = 1;
 }
 

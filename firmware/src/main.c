@@ -184,6 +184,7 @@ UI_SMALL static void felucca_init(void)
     song.sel = 0;
     song.master_q12 = 2048;
     autosave_resume();                        /* the project as it was left (project.c) */
+    lnp_boot();                               /* LIVEnPERF: the songs and the setlist (lnp_song.c) */
     song.g[G_SYNC] = (int16_t)lights_sync;    /* a setting of the FM-1 (panel.c) */
     song.g[G_MIDI] = (int16_t)lights_mout;
     song.g[G_ROUTE] = (int16_t)lights_min;
@@ -357,6 +358,7 @@ UI_SMALL static void fm1_main(void)
 #if FELUCCA_ARRANGER
         sections_flush();                               /* live sections / the recorded song, when quiet */
 #endif
+        lnp_poll();                                     /* LIVEnPERF: a cued song at STOP, the setlist saved */
         felucca_dbg.stage = 9;
         while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */
             ui_input();

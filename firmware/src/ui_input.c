@@ -509,6 +509,10 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         tracks_edit(slot, steps);
         return;
     }
+    if (LNP_PAGE(pg)) {                                   /* LIVEnPERF: SETLIST / SONG / SONGS (lnp_song.c) */
+        lnp_knob(pg->graph, slot, steps);
+        return;
+    }
     if (pg->graph == GR_BROWSE) {                         /* KNOB 1: one preset, KNOB 2: the next / previous engine */
         if (slot == 0u && !is_drum(TSEL)) {
             uint32_t total, cur = preset_pos(&total);
@@ -776,6 +780,8 @@ UI_SMALL static uint32_t btn_hold(uint32_t *t0, uint32_t label, uint32_t now, in
 /* a layer button tapped (pressed and let go, nothing touched): its pages, as before the layers */
 UI_SMALL static void layer_tap(uint32_t layer)
 {
+    if (lnp_stage && lnp_stage_tap(layer))              /* LIVEnPERF: EDIT / GLO walk the set on the stage screen */
+        return;
     switch (layer) {
     case LY_FX:
         open_family(FAM_FX);
@@ -1199,7 +1205,13 @@ UI_SMALL static void ui_input(void)
     }
 #endif
     if (home == BT_TAP) {                               /* HOME acts on release: a hold opens the menu */
-        if (!ui.home && cur_page()->scope == SC_TRK && !vis_on)
+        if (lnp_stage) {                                /* LIVEnPERF: HOME closes the stage screen, */
+            lnp_stage = 0;
+            ui.force = 1;
+        } else if (!ui.home && LNP_PAGE(cur_page())) {  /* and opens it from SETLIST / SONG / SONGS */
+            lnp_stage = 1;
+            ui.force = 1;
+        } else if (!ui.home && cur_page()->scope == SC_TRK && !vis_on)
             vis_open();                                 /* HOME on HOME: the visualiser (ui_vis.c) */
         else {
             vis_on = 0;                                 /* (HOME again: back to the TRACKS screen) */

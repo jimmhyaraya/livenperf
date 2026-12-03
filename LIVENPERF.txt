@@ -34,10 +34,26 @@ OCT- al encender. Si el FM-1 no arranca en absoluto, la recuperación requiere F
 (github.com/kurogedelic/FM-1-transporter) con un Seeed XIAO RP2040.
 La instalación de firmware no oficial es bajo el propio riesgo de quien la realiza.
 
+CANCIONES Y SETLIST (fase 1, en desarrollo)
+-------------------------------------------
+Tres páginas nuevas en el grupo del botón SAVE (desde cualquier página que no sea TRACKS):
+  SETLIST  KNOB 1 posición, KNOB 2 canción en esa posición (-- la quita), KNOB 3 mover,
+           KNOB 4 ir a esa canción.
+  SONG     KNOB 1 BPM, KNOB 2 tonalidad, KNOB 3 escala, KNOB 4 compás.
+  SONGS    KNOB 1 espacio (S01 a S27), KNOB 2 cargar, KNOB 3 borrar, KNOB 4 guardar
+           (las tres acciones piden un segundo giro para confirmar).
+Una canción guarda los cuatro sonidos completos de las pistas, BPM, swing, tonalidad,
+escala y compás. Si la música está sonando, la canción elegida queda en espera y se carga
+al detener (PLAY). Desde estas páginas, HOME abre la pantalla ESCENARIO; ahí EDIT y GLO
+pasan a la canción anterior y siguiente del setlist, y HOME vuelve.
+Las canciones ocupan la memoria del sample de usuario USR4, que deja de estar disponible
+(USR1 a USR3 se mantienen).
+
 PRÓXIMOS PASOS
 --------------
-Fase 1: setlist, parámetros por canción (tonalidad, BPM, compás), lista de sonidos por
-canción, modo Show que bloquea la edición en vivo y tap tempo de un toque.
+Fase 1 (resto): nombres de canción, hasta 8 sonidos por canción.
+Fase 2: modo Show que bloquea la edición en vivo, tap tempo de un toque, retiro del
+secuenciador de la interfaz.
 
 CRÉDITOS
 --------

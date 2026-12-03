@@ -443,6 +443,8 @@ UI_SMALL static uint32_t graph_signature(void)
     }
     if (pg->graph == GR_SLCR && t->p[P_SLCR])        /* the SLICER's step playing */
         h ^= (sl[song.sel].idx + 1u) * 2654435761u;
+    if (LNP_PAGE(pg))                                /* LIVEnPERF: the setlist, the songs */
+        h ^= lnp_sig();
     if (pg->graph == GR_SLOTS)                       /* (a checksum over each slot) */
         for (i = 0; i < 4u; i++)
             h ^= (uint32_t)project_used(i) << (20u + i);
@@ -794,6 +796,12 @@ UI_SMALL static void draw_graph(void)
             cv_oy = 0;
             graph_user();
             break;
+        case GR_LSET:
+        case GR_LSONG:
+        case GR_LLIB:
+            cv_oy = 0;
+            lnp_graph(pg->graph);
+            break;
         default:
             if (big_page(pg)) {
                 cv_oy = 0;
@@ -802,7 +810,7 @@ UI_SMALL static void draw_graph(void)
             break;
         }
     }
-    top = !ui.home && !drum_note && (pg->graph == GR_BROWSE || pg->graph == GR_SLOTS || pg->graph == GR_USER ||
+    top = !ui.home && !drum_note && (pg->graph == GR_BROWSE || pg->graph == GR_SLOTS || pg->graph == GR_USER || LNP_PAGE(pg) ||
                                      pg->graph == GR_ROLL || big_page(pg));   /* these draw from the top */
     cv_oy = 0;
     if (ui.hot_t && settings.zoom && !(top && (big_page(pg) || pg->graph == GR_ROLL) && !drum_note)) {   /* (the big values show it already) */                 /* focus (menu ZOOM): the touched value, large and white */
@@ -964,6 +972,10 @@ UI_SMALL static void draw_columns(void)
         draw_column(3, "FAV", fav_has(fav_key()) ? "ON" : "--", "", VAL(3u), -1, ICON_NONE);   /* (2.7) KNOB 4 */
         return;
     }
+    if (LNP_PAGE(cur_page())) {                          /* LIVEnPERF: lnp_song.c */
+        lnp_columns(cur_page()->graph);
+        return;
+    }
     if (cur_page()->graph == GR_USER) {                  /* SLOT, then three GO buttons */
         int used = up_used(ui.uslot);
         up_slot_label(val, ui.uslot);
@@ -1113,6 +1125,20 @@ UI_SMALL static void ui_draw(void)
         ui_timers();
         ui.force = 0;
         return;
+    }
+    if (lnp_stage) {                                    /* LIVEnPERF: the stage screen (lnp_song.c) */
+        if (!lnp_stage_last)
+            lcd_fill(0, 0, 240, 240, C_BLACK);
+        lnp_stage_last = 1;
+        lnp_stage_draw();
+        ui_timers();
+        ui.force = 0;
+        return;
+    }
+    if (lnp_stage_last) {                               /* back from it */
+        lnp_stage_last = 0;
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        ui.force = 1;
     }
     if (vis_shown()) {                                  /* the visualiser over the TRACKS screen */
         vis_draw();
