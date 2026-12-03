@@ -5,12 +5,13 @@ Firmware orientado a tocar en vivo para el M-VAVE FM-1. Es un fork de SLOOP 2.8.
 (github.com/isod89/sloop-fm1, commit bac9c05), que a su vez deriva de Felucca.
 Licencia GPL-3.0-only, igual que el proyecto original.
 
-ESTADO: FASE 0
---------------
-El único cambio respecto de SLOOP 2.8.5 es la pantalla de inicio (firmware/src/splash.c):
-el logo LIVEnPERF, "MADE FOR LIVE ARTISTS", la versión, "based on sloop / felucca"
-y "by jimmhy araya". Todo lo demás
-es SLOOP sin cambios.
+ESTADO: FASE 2 EN DESARROLLO (0.2 dev)
+--------------------------------------
+Cambios respecto de SLOOP 2.8.5: la pantalla de inicio (firmware/src/splash.c: el logo
+LIVEnPERF, "MADE FOR LIVE ARTISTS", la versión, "based on sloop / felucca" y "by jimmhy
+araya"), las canciones y el setlist, la pantalla ESCENARIO, el modo SHOW y el retiro del
+secuenciador de la interfaz (secciones siguientes). El motor de sonido es el de SLOOP.
+Emulador en el navegador: https://jimmhyaraya.github.io/livenperf/emu/
 
 Para ver la pantalla en el computador, sin FM-1: el test de UI de host
 (tests/ui_pages_test.c, parte de tests/run_tests.sh) la dibuja en page-splash.ppm.
@@ -34,26 +35,52 @@ OCT- al encender. Si el FM-1 no arranca en absoluto, la recuperación requiere F
 (github.com/kurogedelic/FM-1-transporter) con un Seeed XIAO RP2040.
 La instalación de firmware no oficial es bajo el propio riesgo de quien la realiza.
 
-CANCIONES Y SETLIST (fase 1, en desarrollo)
--------------------------------------------
-Tres páginas nuevas en el grupo del botón SAVE (desde cualquier página que no sea TRACKS):
+CANCIONES Y SETLIST
+-------------------
+El botón SAVE abre las páginas de canciones (también desde TRACKS). Con SELECT se recorren:
   SETLIST  KNOB 1 posición, KNOB 2 canción en esa posición (-- la quita), KNOB 3 mover,
            KNOB 4 ir a esa canción.
   SONG     KNOB 1 BPM, KNOB 2 tonalidad, KNOB 3 escala, KNOB 4 compás.
   SONGS    KNOB 1 espacio (S01 a S27), KNOB 2 cargar, KNOB 3 borrar, KNOB 4 guardar
            (las tres acciones piden un segundo giro para confirmar).
+  NAME     nombre de la canción cargada: KNOB 1 posición, KNOB 2 letra, KNOB 3 borrar,
+           KNOB 4 guardar.
+  Después siguen las páginas de SLOOP (PRESETS, USER, SECTION, TOOLS).
 Una canción guarda los cuatro sonidos completos de las pistas, BPM, swing, tonalidad,
-escala y compás. Si la música está sonando, la canción elegida queda en espera y se carga
-al detener (PLAY). Desde estas páginas, HOME abre la pantalla ESCENARIO; ahí EDIT y GLO
-pasan a la canción anterior y siguiente del setlist, y HOME vuelve.
+escala, compás y nombre. Si la música está sonando, la canción elegida queda en espera y se
+carga al detener (PLAY).
 Las canciones ocupan la memoria del sample de usuario USR4, que deja de estar disponible
 (USR1 a USR3 se mantienen).
 
+PANTALLA ESCENARIO, ENSAYO Y SHOW
+---------------------------------
+SEQ (toque) abre y cierra la pantalla ESCENARIO; HOME también la abre desde las páginas de
+canciones. Ahí EDIT y GLO pasan a la canción anterior y siguiente del setlist.
+Mantener HOME 3 segundos en ESCENARIO cambia entre ENSAYO (REH, azul) y SHOW (rojo):
+  En SHOW solo funcionan EDIT / GLO (canciones; el mismo botón otra vez mientras una canción
+  espera la carga de inmediato), PLAY, REC (tap tempo), OCT- / OCT+, MASTER y el teclado.
+  Las perillas y el resto de los botones quedan bloqueados ("SHOW LOCK"). HOME (toque) muestra
+  el setlist. Nada se escribe en la memoria flash mientras dura el Show.
+  Si el FM-1 se apaga en SHOW, al encender vuelve a SHOW con la primera canción del setlist.
+  Mantener HOME 3 segundos vuelve a ENSAYO.
+
+SECUENCIADOR FUERA DE LA INTERFAZ
+---------------------------------
+El secuenciador de SLOOP sigue en el código, pero la interfaz ya no lo ofrece:
+  SEQ (toque) abre ESCENARIO; mantenido, ya no abre los pasos.
+  EDIT (toque) abre las páginas EDIT; mantenido, ya no borra notas ni hace deshacer.
+  SAVE (toque) abre las canciones; mantenido, ya no maneja secciones.
+  REC es tap tempo (dos toques o más); ya no graba ni borra la pista al mantenerlo.
+  En la pista de batería, EDIT abre KIT y SOUND (sin la grilla de pasos).
+  FX, ARP, SEL y GLO mantenidos funcionan como en SLOOP.
+Las pruebas heredadas del secuenciador de SLOOP se compilan con LNP_SEQ_UI=1, que restituye la
+interfaz original solo para ellas.
+
 PRÓXIMOS PASOS
 --------------
-Fase 1 (resto): nombres de canción, hasta 8 sonidos por canción.
-Fase 2: modo Show que bloquea la edición en vivo, tap tempo de un toque, retiro del
-secuenciador de la interfaz.
+Aviso de cambios sin guardar al pasar de ENSAYO a SHOW. Ocultar USR4 en las listas de samples.
+Fase 3: escenas (ENV / LFO), páginas SOUNDS / SCENES, capa STAGE en SEQ. Hasta 8 sonidos por
+canción en la interfaz. Revisar el aviso de costo de CPU antes de instalar en el FM-1.
 
 CRÉDITOS
 --------

@@ -138,6 +138,8 @@ UI_SMALL static void studio_open(uint32_t scope)
         rec_wait = 0;                                   /* (an arm does not follow into the song page) */
     for (i = 0; i < NPAGES; i++) if (PAGES[i].scope == scope) {
         ui.page = (uint8_t)i; ui.home = 0; song.seq_mode = 0; ui.force = 1;
+        if (!LNP_SEQ_UI && scope == SC_DRUM && !drum_page)
+            drum_page = 1;                              /* (LIVEnPERF: the drums open on KIT, the GRID is out) */
         ui.msg_t = 0; ui.entry_open = 0; return;
     }
 }
@@ -667,9 +669,9 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
             return;
         }
     }
-    if ((s = panel_enc(EN_SELECT)) && (uint32_t)clamp((int32_t)drum_page + s, 0, 2) != drum_page) {   /* SELECT: grid <-
+    if ((s = panel_enc(EN_SELECT)) && (uint32_t)clamp((int32_t)drum_page + s, !LNP_SEQ_UI, 2) != drum_page) {   /* SELECT: grid <-
                                                                      * kit -> sound (2.7), its pages */
-        drum_page = (uint8_t)clamp((int32_t)drum_page + s, 0, 2);
+        drum_page = (uint8_t)clamp((int32_t)drum_page + s, !LNP_SEQ_UI, 2);   /* (LIVEnPERF: kit <-> sound) */
         ui.msg_t = 0;
         ui.force = 1;
     }

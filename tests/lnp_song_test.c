@@ -19,6 +19,35 @@ static void set_sound(uint32_t t, uint32_t eng, uint32_t preset)
     trk[t].engine = trk[t].eng_req;
 }
 
+static void press(uint32_t b)                            /* a button tapped (down a few frames, then up) */
+{
+    fm1_in.buttons |= 1u << panel.btn[b];
+    edges_btn |= 1u << panel.btn[b];
+    frames(3);
+    fm1_in.buttons &= ~(1u << panel.btn[b]);
+    frames(3);
+}
+static void hold_home(uint32_t ms)
+{
+    uint32_t t0 = fm1_ms;
+    fm1_in.buttons |= 1u << panel.btn[B_HOME];
+    edges_btn |= 1u << panel.btn[B_HOME];
+    while (fm1_ms - t0 < ms)
+        frames(1);
+    fm1_in.buttons &= ~(1u << panel.btn[B_HOME]);
+    frames(3);
+}
+
+static void hold_btn(uint32_t b, int down)
+{
+    if (down) {
+        fm1_in.buttons |= 1u << panel.btn[b];
+        edges_btn |= 1u << panel.btn[b];
+    } else {
+        fm1_in.buttons &= ~(1u << panel.btn[b]);
+    }
+}
+
 static void open_page(uint8_t graph)
 {
     uint32_t i;
@@ -134,6 +163,30 @@ int main(void)
     frames(3);
     CHECK(lnp_cur == 0 && lnp_cue == LNP_NONE, "loaded at stop (cur %u)", lnp_cur);
 
+    /* a name: edited in NAME, saved, kept by a later SAVE of the song */
+    {
+        char b[13];
+        open_page(GR_LNAME);
+        lnp_knob(GR_LNAME, 2, 1);                        /* DEL x 12: empty */
+        for (i = 0; i < 12u; i++)
+            lnp_knob(GR_LNAME, 2, 1);
+        lnp_knob(GR_LNAME, 1, 13);                       /* M */
+        lnp_knob(GR_LNAME, 0, 1);
+        lnp_knob(GR_LNAME, 1, 1);                        /* A */
+        lnp_knob(GR_LNAME, 0, 1);
+        lnp_knob(GR_LNAME, 1, 25);                       /* Y */
+        lnp_knob(GR_LNAME, 0, 1);
+        lnp_knob(GR_LNAME, 1, 15);                       /* O */
+        lnp_knob(GR_LNAME, 3, 1);
+        lnp_knob(GR_LNAME, 3, 1);
+        lnp_name(lnp_cur, b);
+        CHECK(!strcmp(b, "MAYO"), "name \"%s\"", b);
+        CHECK(lnp_put(lnp_cur, 1) == 0, "save again");
+        lnp_name(lnp_cur, b);
+        CHECK(!strcmp(b, "MAYO"), "name kept by SAVE: \"%s\"", b);
+        CHECK(lnp_put_name(lnp_cur, "            ") == 1, "an empty name refused");
+    }
+
     /* the stage: EDIT / GLO walk the set */
     lnp_stage = 1;
     lnp_step(-1);
@@ -148,9 +201,9 @@ int main(void)
     /* the pages, turned at random (GO buttons too): values in range, the set clean */
     srand(7);
     for (i = 0; i < 6000u; i++) {
-        static const uint8_t G[3] = {GR_LSET, GR_LSONG, GR_LLIB};
+        static const uint8_t G[4] = {GR_LSET, GR_LSONG, GR_LLIB, GR_LNAME};
         if (i % 200u == 0u)
-            open_page(G[(i / 200u) % 3u]);
+            open_page(G[(i / 200u) % 4u]);
         encs[panel.enc[EN_K1 + (uint32_t)rand() % 4u]] += (rand() % 7) - 3;
         if (rand() % 50 == 0)
             song.playing ^= 1u;
@@ -174,6 +227,130 @@ int main(void)
               lnp_pos <= lnp_set.n && lnp_slot < LNP_SONGS, "fuzz %u: page state", i);
     }
     CHECK(fl_bad == before, "a flash access outside the store ranges (fuzz)");
+
+    /* Show: HOME held 3 s; the stage controls only; nothing written; kept through a power cycle */
+    song.playing = 0;
+    frames(5);
+    lnp_set.n = 0;
+    lnp_set_add(4);
+    lnp_set_add(0);
+    lnp_load_now(4);
+    hold_home(1500);
+    CHECK(!lnp_show, "HOME held 1.5 s: still rehearsal");
+    hold_home(3200);
+    CHECK(lnp_show && lnp_stage, "HOME held 3 s: Show");
+    {
+        uint32_t w = fl_erases + fl_progs, k1, bpm;
+        int16_t lvl = trk[0].p[P_LEVEL], e0 = trk[0].p[P_E0];
+        for (k1 = 0; k1 < 40u; k1++) {                   /* the knobs: locked */
+            encs[panel.enc[EN_K1]] += 3;
+            encs[panel.enc[EN_PRESET]] += 2;
+            encs[panel.enc[EN_ALGO]] += 1;
+            frames(1);
+        }
+        CHECK(trk[0].p[P_LEVEL] == lvl && trk[0].p[P_E0] == e0 && song.sel == 0, "Show: the knobs change nothing");
+        press(B_GLO);
+        CHECK(lnp_cur == 0, "Show: GLO, the next song (%u)", lnp_cur);
+        press(B_EDIT);
+        CHECK(lnp_cur == 4, "Show: EDIT, the previous song (%u)", lnp_cur);
+        press(B_PLAY);
+        frames(10);
+        CHECK(song.playing, "Show: PLAY plays");
+        press(B_GLO);
+        CHECK(lnp_cur == 4 && lnp_cue == 0, "Show: playing, GLO cues (cur %u cue %u)", lnp_cur, lnp_cue);
+        press(B_GLO);
+        CHECK(lnp_cur == 0 && lnp_cue == LNP_NONE, "Show: GLO again loads it at once (cur %u)", lnp_cur);
+        bpm = (uint32_t)song.g[G_BPM];
+        for (k1 = 0; k1 < 4u; k1++) {                    /* REC: tap tempo, 500 ms apart: 120 */
+            uint32_t t0 = fm1_ms;
+            press(B_REC);
+            while (fm1_ms - t0 < 500u)
+                frames(1);
+        }
+        CHECK(song.g[G_BPM] >= 115 && song.g[G_BPM] <= 122, "Show: REC taps ~120 BPM (the harness: 16 ms frames) (%d, was %u)", song.g[G_BPM], bpm);
+        press(B_PLAY);
+        frames(10);
+        press(B_SAVE);
+        press(B_FX);
+        press(B_SEQ);
+        CHECK(lnp_show && !ui.menu, "Show: the other buttons are locked");
+        press(B_HOME);
+        CHECK(lnp_show_list, "Show: HOME shows the setlist");
+        press(B_HOME);
+        CHECK(!lnp_show_list, "Show: HOME again, the stage");
+        for (k1 = 0; k1 < 300u; k1++)
+            frames(1);
+        CHECK(fl_erases + fl_progs == w, "Show: no flash write (%u)", fl_erases + fl_progs - w);
+    }
+    memset(&lnp_set, 0, sizeof lnp_set);
+    lnp_show = 0;
+    lnp_boot();
+    CHECK(lnp_show && lnp_cur == 4, "power cycle in Show: Show again, the set's first song (show %u cur %u)", lnp_show,
+          lnp_cur);
+    hold_home(3200);
+    CHECK(!lnp_show && !lnp_stage, "HOME held 3 s in Show: rehearsal");
+    lnp_boot();
+    CHECK(!lnp_show, "power cycle in rehearsal: rehearsal");
+    {                                                    /* UX v0.2 level A: the sequencer out of the interface */
+        uint32_t k1, bpm;
+        static const uint8_t held[3] = {B_SEQ, B_EDIT, B_SAVE};
+        open_page(GR_TRK);
+        press(B_SEQ);
+        CHECK(lnp_stage, "SEQ tapped: the stage screen");
+        press(B_SEQ);
+        CHECK(!lnp_stage && (ui.home || cur_page()->fam != FAM_SEQ), "SEQ again: the stage closes, no SEQ page");
+        for (k1 = 0; k1 < 3u; k1++) {
+            hold_btn(held[k1], 1);
+            frames(60);
+            CHECK(layer_now() == LY_PLAY && ui.layer == LY_PLAY && ly_lock == LY_PLAY,
+                  "button %u held: no layer (steps, erase, sections), the keys play", held[k1]);
+            hold_btn(held[k1], 0);
+            frames(5);
+        }
+        hold_btn(B_GLO, 1);
+        frames(5);
+        CHECK(layer_now() == LY_MIX, "GLO held: the mix layer still there");
+        hold_btn(B_GLO, 0);
+        frames(30);
+        open_page(GR_TRK);
+        press(B_SAVE);
+        CHECK(!ui.home && cur_page()->fam == FAM_SAVE, "SAVE from TRACKS: the SAVE pages (no song arranger)");
+        open_page(GR_TRK);
+        song.rec = 0;
+        rec_wait = 0;
+        bpm = (uint32_t)song.g[G_BPM];
+        for (k1 = 0; k1 < 4u; k1++) {                    /* REC: tap tempo, 400 ms apart: 150 */
+            uint32_t t0 = fm1_ms;
+            press(B_REC);
+            while (fm1_ms - t0 < 400u)
+                frames(1);
+        }
+        CHECK(!song.rec && !rec_wait, "rehearsal: REC records nothing");
+        CHECK(song.g[G_BPM] >= 143 && song.g[G_BPM] <= 155, "rehearsal: REC taps ~150 BPM (%d, was %u)", song.g[G_BPM], bpm);
+        song.sel = TRK_DRUM;
+        open_page(GR_TRK);
+        press(B_EDIT);
+        CHECK(on_drum_page() && drum_page == 1u, "drum track, EDIT: the drums on KIT (%u)", drum_page);
+        press(B_EDIT);
+        CHECK(drum_page == 2u, "EDIT again: SOUND");
+        press(B_EDIT);
+        CHECK(drum_page == 1u, "EDIT again: KIT (no GRID)");
+        for (k1 = 0; k1 < 10u; k1++) {
+            encs[panel.enc[EN_SELECT]] -= 1;
+            frames(2);
+        }
+        CHECK(drum_page == 1u, "SELECT back: the GRID not reached");
+        go_home();
+        song.sel = 0;
+        lnp_show_enter();
+        hold_btn(B_GLO, 1);
+        frames(5);
+        CHECK(layer_now() == LY_PLAY, "Show: GLO held, no layer under the stage controls");
+        hold_btn(B_GLO, 0);
+        frames(5);
+        lnp_show_exit();
+        frames(5);
+    }
     song.playing = 0;
     frames(5);
     printf("lnp_song: %s (%u songs, set of %u, %u erases)\n", fails ? "FAILED" : "ok", (unsigned)LNP_SONGS,

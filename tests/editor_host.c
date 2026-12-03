@@ -216,8 +216,10 @@ static void ui_frame(void)
     audio_blocks(22);
     ed_service();
     ui_input(); ui_leds(); ui_draw();
-    autosave_tick();
-    sections_flush();
+    if (!lnp_show) {
+        autosave_tick();
+        sections_flush();
+    }
     fm1_ms += 16;
 }
 

@@ -247,6 +247,8 @@ UI_SMALL static void ui_leds(void)
     if (lights_lvl)                                /* menu LIGHTS: every button glows, the lit ones stay full */
         for (k = 0; k < NB; k++)
             led_put(bl, panel.btn[k], 1);
+    if (lnp_show)
+        lnp_show_leds(nl, dl);                     /* LIVEnPERF: Show lights only the stage buttons */
     for (c = 0; c < FM1_NCOL; c++) {
         fm1_led[c] = nl[c];
         fm1_led_dim[c] = dl[c];
@@ -780,6 +782,12 @@ UI_SMALL static uint32_t btn_hold(uint32_t *t0, uint32_t label, uint32_t now, in
 /* a layer button tapped (pressed and let go, nothing touched): its pages, as before the layers */
 UI_SMALL static void layer_tap(uint32_t layer)
 {
+    if (!LNP_SEQ_UI && layer == LY_STEP) {               /* LIVEnPERF: SEQ opens / closes the stage screen (the sequencer's
+                                                         * pages are out of the interface, UX v0.2 level A) */
+        lnp_stage = (uint8_t)!lnp_stage;
+        ui.force = 1;
+        return;
+    }
     if (lnp_stage && lnp_stage_tap(layer))              /* LIVEnPERF: EDIT / GLO walk the set on the stage screen */
         return;
     switch (layer) {
@@ -788,8 +796,8 @@ UI_SMALL static void layer_tap(uint32_t layer)
         break;
     case LY_ERASE:
     case LY_STEP:
-        if (on_drum_page()) {                             /* DRUMS: GRID -> KIT -> SOUND (2.7) */
-            drum_page = (uint8_t)((drum_page + 1u) % 3u);
+        if (on_drum_page()) {                             /* DRUMS: KIT <-> SOUND (LIVEnPERF: no GRID) */
+            drum_page = (uint8_t)(LNP_SEQ_UI ? (drum_page + 1u) % 3u : drum_page == 1u ? 2u : 1u);
             ui.force = 1;
             break;
         }
@@ -798,7 +806,7 @@ UI_SMALL static void layer_tap(uint32_t layer)
                                                            * opened the synths' STEP page, not the drum grid) */
             break;
         }
-        if (layer == LY_ERASE && on_notes_page()) {     /* NOTES (2.7.2): EDIT deletes the note (a chord's others stay) */
+        if (layer == LY_ERASE && on_notes_page() && LNP_SEQ_UI) {   /* (LIVEnPERF: the NOTES page is out) */     /* NOTES (2.7.2): EDIT deletes the note (a chord's others stay) */
             undo_mark(TSEL, (undo_sess += 4u) | 3u);
             if (!step_on(&TSEL->step[ui.cursor]))
                 ui_message("NO NOTE");
@@ -820,15 +828,16 @@ UI_SMALL static void layer_tap(uint32_t layer)
     case LY_MIX:
         open_family(FAM_GLO);
         break;
-    case LY_SONG:                                         /* SAVE tapped: TRACKS -> the song, else the SAVE pages */
+    case LY_SONG:                                         /* SAVE tapped: the SAVE pages (LIVEnPERF: from TRACKS too; the
+                                                         * song arranger is out, UX v0.2 level A) */
+#if LNP_SEQ_UI
         if (on_song_page())
             arrangement_save();
-        else if (!ui.home && cur_page()->scope == SC_TRK)
-            studio_open(SC_SONG);
-        else if (on_drum_page())
+        else if ((!ui.home && cur_page()->scope == SC_TRK) || on_drum_page())
             studio_open(SC_SONG);
         else
-            open_family(FAM_SAVE);
+#endif
+        open_family(FAM_SAVE);
         break;
     default:
         break;
@@ -888,7 +897,7 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
         if (!d && down[l] && l == LY_SONG)
             chain_release();                              /* SAVE let go: the section taps of the hold (ui_layers.c) */
         down[l] = (uint8_t)d;
-        if (d && held == LY_PLAY)
+        if (d && held == LY_PLAY && !((lnp_ly_off >> l) & 1u))   /* (LIVEnPERF: a layer whose hold is off only taps) */
             held = l;
     }
     if (held != LY_PLAY && home == BT_TAP && !home_eat) {  /* held + HOME: locked open */
@@ -1123,7 +1132,15 @@ UI_SMALL static void ui_input(void)
     ml_poll();                                          /* MIDI LEARN: a CC came for the picked parameter (2.6) */
     page_fix();                                         /* (a page the track does not have: its neighbour, 2.6) */
     midi_entry();                                       /* (the STEP page's MIDI notes: read every frame, 2.6) */
-    if (home == BT_HOLD) {                              /* HOME held: open the menu, or leave it */
+    if (lnp_home_poll())                                /* LIVEnPERF: HOME held 3 s, rehearsal <-> Show */
+        return;
+    if (lnp_show) {                                     /* Show: the stage controls only (lnp_song.c) */
+        kb_grid = 0;
+        lnp_show_input(pressed, home);
+        return;
+    }
+    if (home == BT_HOLD && !lnp_stage) {                /* HOME held: open the menu, or leave it (LIVEnPERF: not on
+                                                         * the stage screen, where the hold goes on to Show) */
         if (ui.menu) {
             menu_close();
         } else {
@@ -1153,8 +1170,15 @@ UI_SMALL static void ui_input(void)
     }
     pressed &= ~(ly_bit[LY_FX] | ly_bit[LY_ERASE] | ly_bit[LY_ROLL] | ly_bit[LY_STEP] | ly_bit[LY_SCALE] | ly_bit[LY_MIX] |
                  ly_bit[LY_SONG]);
+#if LNP_SEQ_UI
     holds_input(pressed, fm1_ms);
     pressed &= ~((on_song_page() ? 0u : 1u << panel.btn[B_REC]) | (1u << panel.btn[B_SAVE]));
+#else
+    if (pressed & (1u << panel.btn[B_REC]))               /* LIVEnPERF: REC is the tap tempo (no recording, no clear hold) */
+        tap_tempo();
+    (void)holds_input;
+    pressed &= ~((1u << panel.btn[B_REC]) | (1u << panel.btn[B_SAVE]));
+#endif
     if (layered || ui.hold_kind) {                      /* a layer / a hold: the rest waits */
         if (!punch.hold && (s = panel_enc(EN_SELECT)) != 0) {   /* (the tempo always; not on the PUNCH page, FX held
                                                          * or locked: SELECT is its fade only, 2.8.1. Not read again

@@ -14,7 +14,7 @@
  * (project.c up_stage) as up_put does, and the tracks are captured straight into it. RAM: the setlist and a few values.
  *
  * UI (SAVE family, after TOOLS): SETLIST (POS, SONG, MOVE, GO), SONG (BPM, KEY, SCALE, SIG), SONGS (SLOT, LOAD,
- * ERASE, SAVE). A song chosen while the music plays waits (CUE) and loads at STOP. */
+ * ERASE, SAVE), NAME (the loaded song's name: POS, CHAR, DEL, SAVE). A song chosen while the music plays waits (CUE) and loads at STOP. */
 #ifndef UI_SMALL
 #define UI_SMALL
 #endif
@@ -97,6 +97,7 @@ UI_SMALL static void lnp_name(uint32_t k, char *b)        /* b holds 13 */
 }
 
 static void lnp_capture(lnp_song_t *s, uint32_t k);
+static void lnp_load_now(uint32_t k);
 /* song k: captured from the tracks (cap 1, its name kept) or erased (cap 0); its bank staged, then saved. 0 ok */
 UI_SMALL static int lnp_put(uint32_t k, int cap)
 {
@@ -161,6 +162,14 @@ UI_SMALL static void lnp_boot(void)
 #endif
     lnp_set_clean();
     lnp_cur = lnp_cue = LNP_NONE;
+    if (lnp_set.rsv[0] == 1u && lnp_set.n) {             /* switched off in Show: Show again, on the set's first song */
+        lnp_show = 1;
+        lnp_stage = 1;
+        lnp_load_now(lnp_set.slot[0]);
+    } else {
+        lnp_show = 0;
+    }
+    lnp_ly_off = lnp_show ? 0xFEu : LNP_LY_REH;
 }
 
 /* -------------------------------------------------- tracks <-> a song --- */
@@ -293,8 +302,60 @@ UI_SMALL static void lnp_poll(void)
 {
     if (lnp_cue != LNP_NONE && !song.playing)
         lnp_load_now(lnp_cue);
-    if (lnp_set_dirty && !song.playing && fm1_ms - lnp_set_t0 > 1500u)
+    if (lnp_set_dirty && !song.playing && !lnp_show && fm1_ms - lnp_set_t0 > 1500u)
         lnp_set_save();
+}
+
+/* ------------------------------------------------------------- the name --- */
+/* NAME: the loaded song's name edited in RAM (lnp_nm, 12 characters, spaces at the end dropped), saved by KNOB 4 */
+static const char LNP_CHARS[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.&'!?/#+";
+#define LNP_NCHARS (sizeof LNP_CHARS - 1u)
+static char lnp_nm[13];
+static uint8_t lnp_nm_for = LNP_NONE, lnp_nm_pos;
+
+UI_SMALL static void lnp_nm_sync(void)                   /* the buffer follows the loaded song */
+{
+    uint32_t i;
+    if (lnp_nm_for == lnp_cur)
+        return;
+    lnp_nm_for = lnp_cur;
+    lnp_nm_pos = 0;
+    memset(lnp_nm, ' ', 12);
+    lnp_nm[12] = 0;
+    if (lnp_cur != LNP_NONE) {
+        char b[13];
+        lnp_name(lnp_cur, b);
+        for (i = 0; b[i]; i++)
+            lnp_nm[i] = b[i];
+    }
+}
+UI_SMALL static uint32_t lnp_char_at(char c)
+{
+    uint32_t i;
+    for (i = 0; i < LNP_NCHARS; i++)
+        if (LNP_CHARS[i] == c)
+            return i;
+    return 0;
+}
+/* song k's name <- n (spaces at the end dropped; all spaces: not saved). 0 ok */
+UI_SMALL static int lnp_put_name(uint32_t k, const char *n)
+{
+    uint32_t b = k / LNP_PER_BANK, len = 12;
+    lnp_song_t *bk = (lnp_song_t *)up_stage();
+    int rc = 3;
+    while (len && n[len - 1u] == ' ')
+        len--;
+    if (k >= LNP_SONGS || !lnp_used(k) || !len || n[0] == ' ')
+        return 1;
+    memcpy(bk, lnp_bank_xip[b], sizeof(lnp_song_t) * LNP_PER_BANK);
+    memset(bk[k % LNP_PER_BANK].name, 0, 12);
+    memcpy(bk[k % LNP_PER_BANK].name, n, len);
+#if FELUCCA_FLASH
+    if (flash_ok)
+        rc = st_save(OBJ_SONG0 + b, bk, sizeof(lnp_song_t) * LNP_PER_BANK) ? 2 : 0;
+#endif
+    lnp_bank_find(b);
+    return rc;
 }
 
 /* ------------------------------------------------------------ the pages --- */
@@ -302,7 +363,7 @@ UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signa
 {
     return lnp_gen * 2654435761u ^ (uint32_t)lnp_pos * 7919u ^ (uint32_t)lnp_slot * 104729u ^ (uint32_t)lnp_cur * 31u ^
            (uint32_t)lnp_cue * 977u ^ (uint32_t)song.g[G_BPM] * 13u ^ (uint32_t)trk[0].p[P_ROOT] * 65537u ^
-           (uint32_t)trk[0].p[P_SCALE] * 257u ^ (uint32_t)lnp_sig_now * 3u;
+           (uint32_t)trk[0].p[P_SCALE] * 257u ^ (uint32_t)lnp_sig_now * 3u ^ (uint32_t)lnp_nm_pos * 7u;
 }
 
 UI_SMALL static void lnp_slot_label(char *b, uint32_t k)    /* "S07" */
@@ -367,6 +428,29 @@ UI_SMALL static void lnp_graph(uint32_t g)
         }
         return;
     }
+    if (g == GR_LNAME) {                                 /* the name, its character under edit marked */
+        uint32_t i, x = 12;
+        lnp_nm_sync();
+        if (lnp_cur == LNP_NONE) {
+            cv_text(14, 30, &FONT_S, "LOAD OR SAVE A SONG", C_DIM);
+            cv_text(14, 48, &FONT_S, "TO NAME IT", C_DIM);
+            return;
+        }
+        for (i = 0; i < 12u; i++) {
+            char c[2] = {lnp_nm[i], 0};
+            uint32_t w = 18;
+            if (i == lnp_nm_pos)
+                cv_rect((int32_t)x - 1, 40, (int32_t)w, 3, TE_COL[1]);
+            if (c[0] != ' ')
+                cv_text((int32_t)x + ((int32_t)w - (int32_t)text_w(&FONT_L, c)) / 2 - 1, 4, &FONT_L, c,
+                        i == lnp_nm_pos ? C_WHITE : C_HI);
+            else
+                cv_rect((int32_t)x + 5, 34, 6, 2, C_DIM);
+            x += w;
+        }
+        cv_text(14, 60, &FONT_S, "KNOB 4 TWICE: SAVE THE NAME", C_DIM);
+        return;
+    }
     if (g == GR_LSONG) {                                 /* the song loaded, large */
         char b[16];
         if (lnp_cur != LNP_NONE)
@@ -410,6 +494,20 @@ UI_SMALL static void lnp_columns(uint32_t g)
         draw_column(1, "KEY", N_NOTE[trk[0].p[P_ROOT] % 12], "", VAL(1u), -1, ICON_AUTO);
         draw_column(2, "SCALE", N_SCALE[trk[0].p[P_SCALE] % NELEM(N_SCALE)], "", VAL(2u), -1, ICON_AUTO);
         draw_column(3, "SIG", LNP_SIG[lnp_sig_now % LNP_NSIG], "", VAL(3u), -1, ICON_AUTO);
+        return;
+    }
+    if (g == GR_LNAME) {
+        int on = lnp_cur != LNP_NONE;
+        char c[4] = {0, 0, 0, 0};
+        lnp_nm_sync();
+        fmt_int(val, (int32_t)lnp_nm_pos + 1);
+        draw_column(0, "POS", on ? val : "--", on ? "/12" : "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
+        c[0] = lnp_nm[lnp_nm_pos];
+        if (c[0] == ' ')
+            str_cpy(c, "SPC", sizeof c);
+        draw_column(1, "CHAR", on ? c : "--", "", on ? VAL(1u) : C_DIM, -1, ICON_AUTO);
+        draw_column(2, "DEL", "--", "", on ? C_HI : C_DIM, -1, ICON_AUTO);
+        draw_column(3, "SAVE", "--", "", on ? C_HI : C_DIM, -1, ICON_AUTO);
         return;
     }
     if (g == GR_LLIB) {
@@ -512,6 +610,28 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
         lnp_gen++;
         return;
     }
+    if (g == GR_LNAME) {
+        uint32_t i;
+        lnp_nm_sync();
+        if (lnp_cur == LNP_NONE)
+            return;
+        if (slot == 0u) {
+            lnp_nm_pos = (uint8_t)clamp((int32_t)lnp_nm_pos + steps, 0, 11);
+        } else if (slot == 1u) {                         /* the character: A..Z first after the space, wrapping */
+            uint32_t c = lnp_char_at(lnp_nm[lnp_nm_pos]);
+            lnp_nm[lnp_nm_pos] = LNP_CHARS[((int32_t)c + steps % (int32_t)LNP_NCHARS + (int32_t)LNP_NCHARS) % (int32_t)LNP_NCHARS];
+        } else if (slot == 2u && steps > 0) {            /* DEL: the character out, the rest moves left */
+            for (i = lnp_nm_pos; i < 11u; i++)
+                lnp_nm[i] = lnp_nm[i + 1u];
+            lnp_nm[11] = ' ';
+        } else if (slot == 3u && steps > 0 && lnp_armed(0xD4u, "SAVE NAME")) {
+            int rc = lnp_put_name(lnp_cur, lnp_nm);
+            ui_message(rc == 0 ? "NAME SAVED" : rc == 1 ? "NAME EMPTY" : "SAVE FAILED");
+            lnp_nm_for = LNP_NONE;
+        }
+        lnp_gen++;
+        return;
+    }
     if (g == GR_LLIB) {
         if (slot == 0u) {
             lnp_slot = (uint8_t)clamp((int32_t)lnp_slot + steps, 0, LNP_SONGS - 1);
@@ -552,6 +672,9 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
  * time signature, its sounds, the next song. HOME on SETLIST / SONG / SONGS opens it, HOME again closes it; EDIT /
  * GLO: the previous / next song of the set (cued while the music plays). Drawn only when something on it changed. */
 static uint32_t lnp_stage_sig;
+static uint8_t lnp_show_list;                           /* Show: HOME tapped, the setlist shown */
+static uint32_t lnp_home_held(void);
+static void lnp_show_list_draw(void);
 
 /* s in FONT_L at canvas row y, scaled num/den (the splash's way: drawn small at the left, scaled in place from the
  * end); too wide for the screen: unscaled */
@@ -602,12 +725,19 @@ UI_SMALL static void lnp_step(int32_t d)
 UI_SMALL static void lnp_stage_draw(void)
 {
     char b[24], nm[13];
-    uint32_t sig = lnp_sig() ^ (uint32_t)song.playing * 0x9E3779B9u, i, x;
+    uint32_t ring = lnp_home_held(), msg = ui.msg_t ? str_hash(2166136261u, ui.msg) : 0u, i, x;
+    uint32_t sig = lnp_sig() ^ (uint32_t)song.playing * 0x9E3779B9u ^ (ring / 50u) * 40503u ^ msg ^ lnp_show * 7u ^
+                   lnp_show_list * 11u ^ (uint32_t)song.octave * 97u ^ (lnp_cue != LNP_NONE ? (ui.frame / 8u) & 1u : 0u);
     int32_t at = lnp_set_index(lnp_cur), nx;
     if (!ui.force && sig == lnp_stage_sig)
         return;
     lnp_stage_sig = sig;
-    cv_begin(240, 120, C_BLACK);                         /* the top: where in the set, the name, the sounds */
+    if (lnp_show && lnp_show_list) {
+        lnp_show_list_draw();
+        return;
+    }
+    cv_begin(240, 120, C_BLACK);                         /* the top: the mode, where in the set, the name, the sounds */
+    cv_text(4, 2, &FONT_S, lnp_show ? "SHOW" : "REH", lnp_show ? RGB(255, 60, 60) : TE_COL[0]);
     str_cpy(b, "SONG ", sizeof b);
     if (at >= 0) {
         fmt_int(b + 5, at + 1);
@@ -616,7 +746,7 @@ UI_SMALL static void lnp_stage_draw(void)
     } else {
         str_cpy(b + 5, "--", 3);
     }
-    cv_text(4, 2, &FONT_S, b, C_GRAY);
+    cv_text(48, 2, &FONT_S, b, C_GRAY);
     cv_text(236 - text_w(&FONT_S, song.playing ? "PLAYING" : "STOPPED"), 2, &FONT_S, song.playing ? "PLAYING" : "STOPPED",
             song.playing ? TE_COL[1] : C_DIM);
     if (lnp_cur != LNP_NONE)
@@ -642,13 +772,26 @@ UI_SMALL static void lnp_stage_draw(void)
     str_cpy(b + str_len(b), "  ", 3);
     str_cpy(b + str_len(b), LNP_SIG[lnp_sig_now % LNP_NSIG], 5);
     cv_text(120 - (int32_t)text_w(&FONT_L, b) / 2, 66, &FONT_L, b, TE_COL[2]);
-    nx = lnp_cue != LNP_NONE ? (int32_t)lnp_cue : at >= 0 && at + 1 < (int32_t)lnp_set.n ? lnp_set.slot[at + 1] : -1;
+    if (song.octave) {                                   /* the keys' octave, when moved */
+        str_cpy(b, song.octave > 0 ? "OCT +" : "OCT -", sizeof b);
+        fmt_int(b + 5, song.octave > 0 ? song.octave : -song.octave);
+        cv_text(4, 44, &FONT_S, b, TE_COL[3]);
+    }
+        nx = lnp_cue != LNP_NONE ? (int32_t)lnp_cue : at >= 0 && at + 1 < (int32_t)lnp_set.n ? lnp_set.slot[at + 1] : -1;
     if (nx >= 0) {
         str_cpy(b, lnp_cue != LNP_NONE ? "NEXT: " : "THEN: ", sizeof b);
         lnp_name((uint32_t)nx, b + 6);
         cv_text(4, 102, &FONT_S, b, lnp_cue != LNP_NONE ? TE_COL[3] : C_DIM);
     } else if (lnp_set.n) {
         cv_text(4, 102, &FONT_S, "END OF SET", C_DIM);
+    }
+    if (ui.msg_t) {                                      /* a message (SHOW LOCK, NEXT ..) over the last line */
+        cv_rect(0, 100, 240, 20, C_WHITE);
+        cv_text(120 - (int32_t)text_w(&FONT_S, ui.msg) / 2, 102, &FONT_S, ui.msg, C_BLACK);
+    }
+    if (ring) {                                          /* HOME held: the 3 s to the other mode, a bar */
+        cv_rect(0, 96, 240, 4, C_DIM);
+        cv_rect(0, 96, (int32_t)(ring * 240u / 1000u), 4, lnp_show ? TE_COL[0] : RGB(255, 60, 60));
     }
     cv_blit(0, 120);
 }
@@ -663,4 +806,185 @@ UI_SMALL static int lnp_stage_tap(uint32_t layer)
     lnp_stage = 0;
     ui.force = 1;
     return 0;
+}
+
+/* ------------------------------------------------------------ Show mode --- */
+/* Show (UX v0.2 5, 7): the stage screen only, the stage controls only, one hand; nothing written to flash.
+ *   EDIT / GLO     the previous / next song of the set (playing: it waits for STOP; the same button again: at once)
+ *   REC            tap tempo (from the second tap)
+ *   PLAY, OCT- / OCT+, MASTER, the keys   as always
+ *   HOME           tapped: the setlist (to look at), again: the stage; held 3 s: back to rehearsal (REH)
+ *   the rest       "SHOW LOCK" (ENV / LFO and SEQ: the scenes, phase 3)
+ * HOME held 3 s in rehearsal enters it. The mode is kept in the setlist object: a unit switched off in Show starts
+ * in Show, on the set's first song. */
+#define LNP_HOLD_MS 3000u
+static uint32_t lnp_home_t0;                             /* HOME down since (fm1_ms | 1), 0: up */
+static uint8_t lnp_home_fired, lnp_last_dir;
+
+UI_SMALL static void lnp_mode_save(void)                 /* the mode with the set (a transition: Show writes nothing) */
+{
+    lnp_set.rsv[0] = lnp_show;
+    lnp_set_save();
+}
+UI_SMALL static void lnp_show_enter(void)
+{
+    ui.menu = 0;
+    lnp_show = 1;
+    lnp_ly_off = 0xFEu;                                  /* (no layer under the stage controls: seq.c) */
+    ly_lock = LY_PLAY;
+    lnp_stage = 1;
+    lnp_show_list = 0;
+    ui.layer = LY_PLAY;
+    lnp_set_clean();
+    lnp_mode_save();
+    if (lnp_cur == LNP_NONE && lnp_set.n)
+        lnp_go(lnp_set.slot[0]);
+    ui.force = 1;
+    ui_message("SHOW");
+}
+UI_SMALL static void lnp_show_exit(void)
+{
+    lnp_show = 0;
+    lnp_ly_off = LNP_LY_REH;
+    lnp_show_list = 0;
+    lnp_stage = 0;
+    lnp_mode_save();
+    go_home();
+    ui.force = 1;
+    ui_message("REHEARSAL");
+}
+/* every pass of ui_input: HOME held 3 s switches the mode (both ways). 1: it just did */
+UI_SMALL static int lnp_home_poll(void)
+{
+    uint32_t down = (fm1_in.buttons >> panel.btn[B_HOME]) & 1u;
+    if (!down) {
+        lnp_home_t0 = 0;
+        lnp_home_fired = 0;
+        return 0;
+    }
+    if (!lnp_home_t0)
+        lnp_home_t0 = fm1_ms | 1u;
+    if (!lnp_home_fired && (int32_t)(fm1_ms - lnp_home_t0) >= (int32_t)LNP_HOLD_MS) {   /* (t0 may be fm1_ms + 1) */
+        lnp_home_fired = 1;
+        if (lnp_show)
+            lnp_show_exit();
+        else
+            lnp_show_enter();
+        return 1;
+    }
+    return 0;
+}
+UI_SMALL static uint32_t lnp_home_held(void)            /* 0..1000 of the 3 s (the ring), 0: not held */
+{
+    int32_t d = (int32_t)(fm1_ms - lnp_home_t0);
+    return lnp_home_t0 && !lnp_home_fired && d > 0 ? (uint32_t)d * 1000u / LNP_HOLD_MS : 0u;
+}
+
+/* ui_input in Show: the buttons pressed (matrix bits), HOME's tap; every knob read and dropped */
+UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
+{
+    uint32_t id, k, locked = 0;
+    for (k = 0; k < NE; k++)
+        if (panel_enc(k))
+            locked = 1;
+    if (home == BT_TAP && !lnp_home_fired) {
+        lnp_show_list ^= 1u;
+        ui.force = 1;
+    }
+    for (id = 0; id < 14u; id++) {
+        uint32_t b;
+        if (!((pressed >> id) & 1u))
+            continue;
+        b = panel_btn_of(id);
+        switch (b) {
+        case B_PLAY:
+            transport_req = song.playing ? 2 : 1;
+            break;
+        case B_OCTDN:
+        case B_OCTUP: {
+            uint32_t both = (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]);
+            if ((fm1_in.buttons & both) == both)
+                song.octave = 0;
+            else
+                song.octave += b == B_OCTDN ? (song.octave > -3 ? -1 : 0) : (song.octave < 3 ? 1 : 0);
+            break;
+        }
+        case B_EDIT:
+        case B_GLO: {
+            uint8_t dir = b == B_GLO ? 2u : 1u;
+            if (lnp_cue != LNP_NONE && lnp_last_dir == dir)
+                lnp_load_now(lnp_cue);                   /* the same button again: the song waiting, at once */
+            else
+                lnp_step(b == B_GLO ? 1 : -1);
+            lnp_last_dir = dir;
+            lnp_show_list = 0;
+            break;
+        }
+        case B_REC:
+            tap_tempo();
+            break;
+        case B_HOME:
+            break;
+        default:
+            locked = 1;
+            break;
+        }
+    }
+    if (lnp_cue == LNP_NONE)
+        lnp_last_dir = 0;
+    if (locked)
+        ui_message("SHOW LOCK");
+}
+
+/* ui_leds in Show: only the stage buttons lit (the rest dark), PLAY as it was */
+UI_SMALL static void lnp_show_leds(uint8_t *nl, uint8_t *dl)
+{
+    static const uint8_t ON[] = {B_EDIT, B_GLO, B_REC, B_HOME, B_OCTDN, B_OCTUP};
+    uint32_t b, i;
+    for (b = 0; b < NB; b++) {
+        uint8_t q = led_pos[panel.btn[b]];
+        if (q == 0xFF || b == B_PLAY)
+            continue;
+        nl[q >> 3] &= (uint8_t)~(1u << (q & 7u));
+        dl[q >> 3] &= (uint8_t)~(1u << (q & 7u));
+    }
+    for (i = 0; i < sizeof ON; i++)
+        led_put(dl, panel.btn[ON[i]], 1);                /* (the glow: these work) */
+    if (lnp_cue != LNP_NONE)
+        led_put(nl, panel.btn[B_GLO], (ui.frame / 8u) & 1u);   /* a song waits: GLO blinks */
+}
+
+/* the set as a list (HOME tapped in Show), the song playing and the one waiting marked */
+UI_SMALL static void lnp_show_list_draw(void)
+{
+    int32_t at = lnp_set_index(lnp_cur), first, row;
+    char tag[4], nm[13];
+    cv_begin(240, 120, C_BLACK);
+    cv_text(4, 2, &FONT_S, "SHOW", RGB(255, 60, 60));
+    cv_text(48, 2, &FONT_S, "SETLIST", C_GRAY);
+    first = clamp(at - 2, 0, lnp_set.n > 12u ? (int32_t)lnp_set.n - 12 : 0);
+    for (row = 0; row < 12 && first + row < (int32_t)lnp_set.n; row++) {
+        uint32_t i = (uint32_t)(first + row), y = 22u + (uint32_t)row * 17u;
+        uint8_t s = lnp_set.slot[i];
+        if (y + 16u > 120u) {
+            cv_blit(0, 0);
+            cv_begin(240, 120, C_BLACK);
+        }
+        y = y + 16u > 120u ? y - 120u + 2u : y;
+        tag[0] = (char)('0' + (i + 1u) / 10u);
+        tag[1] = (char)('0' + (i + 1u) % 10u);
+        tag[2] = 0;
+        lnp_name(s, nm);
+        cv_text(10, (int32_t)y, &FONT_S, tag, C_GRAY);
+        cv_text(40, (int32_t)y, &FONT_S, nm, s == lnp_cur ? C_WHITE : s == lnp_cue ? TE_COL[3] : C_HI);
+        if (s == lnp_cur)
+            cv_text(214, (int32_t)y, &FONT_S, "<", C_WHITE);
+        if (s == lnp_cue)
+            cv_text(200, (int32_t)y, &FONT_S, "NXT", TE_COL[3]);
+    }
+    cv_blit(0, row > 5 ? 120 : 0);
+    if (row <= 5) {
+        cv_begin(240, 120, C_BLACK);
+        cv_blit(0, 120);
+    }
 }

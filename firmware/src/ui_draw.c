@@ -799,6 +799,7 @@ UI_SMALL static void draw_graph(void)
         case GR_LSET:
         case GR_LSONG:
         case GR_LLIB:
+        case GR_LNAME:
             cv_oy = 0;
             lnp_graph(pg->graph);
             break;

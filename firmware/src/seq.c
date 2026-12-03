@@ -150,7 +150,22 @@ static uint32_t dyn_bit[2];              /* OCT- / OCT+: ghost / hard on the dru
 /* a layer locked open (its button held + HOME tapped: ui_input.c), LY_PLAY = none: the keys and knobs
  * stay in it with the button let go, as if it were held */
 static volatile uint8_t ly_lock = LY_PLAY;
-static uint32_t layer_buttons(void) { return fm1_in.buttons | (ly_lock != LY_PLAY ? ly_bit[ly_lock % LY_COUNT] : 0u); }
+/* LIVEnPERF (UX v0.2, level A): the layers whose hold is off, a bit each. Rehearsal: EDIT (erase), SEQ (steps) and
+ * SAVE (sections), the sequencer's; Show: all (lnp_song.c). Their buttons only tap; the keys play under them */
+#ifndef LNP_SEQ_UI
+#define LNP_SEQ_UI 0                     /* 1: SLOOP's sequencer interface as it was (its host tests: tests/run_tests.sh) */
+#endif
+#define LNP_LY_REH (LNP_SEQ_UI ? 0u : (1u << LY_ERASE) | (1u << LY_STEP) | (1u << LY_SONG))
+static volatile uint8_t lnp_ly_off = LNP_LY_REH;
+static uint32_t lnp_ly_mask(void)
+{
+    uint32_t l, m = 0;
+    for (l = LY_FX; l < LY_COUNT; l++)
+        if ((lnp_ly_off >> l) & 1u)
+            m |= ly_bit[l];
+    return m;
+}
+static uint32_t layer_buttons(void) { return (fm1_in.buttons | (ly_lock != LY_PLAY ? ly_bit[ly_lock % LY_COUNT] : 0u)) & ~lnp_ly_mask(); }
 /* the layer the keys are in: the held function button (FX, EDIT, ARP, SEQ, SEL, GLO in that order),
  * else the locked one */
 static uint32_t layer_now(void)

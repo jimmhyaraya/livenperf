@@ -246,8 +246,10 @@ static void web_frame(void)
     ui_input();
     ui_leds();
     ui_draw();
-    autosave_tick();
-    sections_flush();
+    if (!lnp_show) {
+        autosave_tick();
+        sections_flush();
+    }
     lnp_poll();
 }
 

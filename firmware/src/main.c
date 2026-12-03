@@ -354,10 +354,12 @@ UI_SMALL static void fm1_main(void)
         ui_leds();
         ui_draw();
         felucca_dbg.stage = 8;
-        autosave_tick();                                /* the working project into flash, when quiet */
+        if (!lnp_show) {                                /* LIVEnPERF: Show writes nothing to flash */
+            autosave_tick();                            /* the working project into flash, when quiet */
 #if FELUCCA_ARRANGER
-        sections_flush();                               /* live sections / the recorded song, when quiet */
+            sections_flush();                           /* live sections / the recorded song, when quiet */
 #endif
+        }
         lnp_poll();                                     /* LIVEnPERF: a cued song at STOP, the setlist saved */
         felucca_dbg.stage = 9;
         while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */
