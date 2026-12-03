@@ -1,11 +1,11 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Manual de LIVEnPERF</title>
-<meta name="description" content="Manual de uso de LIVEnPERF, firmware para tocar en vivo con el M-VAVE FM-1: canciones, setlist, escenas, modo Show y control por MIDI.">
+<title>LIVEnPERF Manual</title>
+<meta name="description" content="User manual for LIVEnPERF, live-performance firmware for the M-VAVE FM-1: songs, setlist, scenes, drum grooves, Show mode and MIDI control.">
 <style>
 :root {
   --bg: #f4f4f1; --paper: #ffffff; --fg: #1b1b1d; --dim: #5d5d63; --rule: #dcdcd6;
@@ -91,310 +91,318 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
 </head>
 <body>
 <header>
-  <h1>Manual de LIVEnPERF</h1>
-  <p>Firmware para tocar en vivo con el M-VAVE FM-1 · versión 0.2</p>
-  <a class="cta" href="../emu/">Probar en el emulador</a>
+  <h1>LIVEnPERF Manual</h1>
+  <p>Live-performance firmware for the M-VAVE FM-1 · version 0.2</p>
+  <a class="cta" href="../emu/">Try it in the emulator</a>
 </header>
 
 <main>
-<nav class="toc" aria-label="Contenido">
+<nav class="toc" aria-label="Contents">
   <ol>
-    <li><a href="#que-es">Qué es</a></li>
-    <li><a href="#primeros-pasos">Primeros pasos</a></li>
-    <li><a href="#botones">Los botones de un vistazo</a></li>
-    <li><a href="#canciones">Canciones y setlist</a></li>
-    <li><a href="#escenas">Sonidos y escenas</a></li>
-    <li><a href="#escenario">Pantalla ESCENARIO y modo Show</a></li>
-    <li><a href="#midi">Control por MIDI</a></li>
-    <li><a href="#mensajes">Mensajes y problemas frecuentes</a></li>
-    <li><a href="#instalar">Instalar y volver atrás</a></li>
-    <li><a href="#emulador">Usar el emulador</a></li>
+    <li><a href="#what">What it is</a></li>
+    <li><a href="#first-steps">First steps</a></li>
+    <li><a href="#buttons">The buttons at a glance</a></li>
+    <li><a href="#songs">Songs and setlist</a></li>
+    <li><a href="#scenes">Sounds and scenes</a></li>
+    <li><a href="#stage">STAGE screen and Show mode</a></li>
+    <li><a href="#midi">MIDI control</a></li>
+    <li><a href="#messages">Messages and common questions</a></li>
+    <li><a href="#install">Installing and going back</a></li>
+    <li><a href="#emulator">Using the emulator</a></li>
   </ol>
 </nav>
 
-<section id="que-es">
-  <h2>1. Qué es</h2>
-  <p>LIVEnPERF convierte el FM-1 en un instrumento para el escenario. Conserva los sonidos, efectos y arpegiador de SLOOP, y agrega canciones, un setlist y escenas que se cambian con un solo botón, con una mano libre (por ejemplo, con la guitarra colgada). El secuenciador y la grabación de SLOOP no están en la interfaz.</p>
+<section id="what">
+  <h2>1. What it is</h2>
+  <p>LIVEnPERF turns the FM-1 into an instrument for the stage. It keeps SLOOP's sounds, effects and arpeggiator, and adds songs, a setlist and scenes you change with a single button, with one hand free (for example, with a guitar on). SLOOP's note sequencer and recording are not in the interface.</p>
   <div class="concepts">
-    <div><b>Canción</b><span>Nombre, BPM, tonalidad, escala, compás, swing y hasta 7 sonidos. Caben 27.</span></div>
-    <div><b>Sonido</b><span>Un sonido completo de una pista (motor y todos sus ajustes) guardado en la canción.</span></div>
-    <div><b>Escena</b><span>Qué sonido toca cada pista, si suena la batería, el arpegiador y los efectos. Hasta 8 por canción.</span></div>
-    <div><b>Setlist</b><span>El orden de las canciones del show, hasta 32 posiciones.</span></div>
+    <div><b>Song</b><span>Name, BPM, key, scale, time signature, swing and up to 7 sounds. 27 fit.</span></div>
+    <div><b>Sound</b><span>A track's complete sound (engine and all its settings) stored in the song.</span></div>
+    <div><b>Scene</b><span>Which sound each track plays, the drums, the arpeggiator and the effects. Up to 8 per song.</span></div>
+    <div><b>Setlist</b><span>The order of the songs in the show, up to 32 positions.</span></div>
   </div>
-  <p>El FM-1 tiene tres pistas de síntesis (1, 2 y 3, que comparten 8 voces) y una pista de batería (4). Hay dos modos:</p>
+  <p>The FM-1 has three synth tracks (1, 2 and 3, sharing 8 voices) and a drum track (4). There are two modes:</p>
   <ul>
-    <li><span class="reh">REH</span> (Ensayo): para crear y editar canciones, con todo el diseño de sonido de SLOOP.</li>
-    <li><span class="show">SHOW</span>: para tocar. Solo funcionan los controles de escenario y no se escribe nada en la memoria.</li>
+    <li><span class="reh">REH</span> (Rehearsal): to create and edit songs, with all of SLOOP's sound design.</li>
+    <li><span class="show">SHOW</span>: to play. Only the stage controls work and nothing is written to memory.</li>
   </ul>
 
-  <h3 id="niveles">Qué se ajusta en cada nivel</h3>
-  <p>Cada nivel contiene al siguiente. La marca <span class="new">NEW</span> señala lo creado para LIVEnPERF; lo demás viene de SLOOP.</p>
+  <h3 id="levels">What you can set at each level</h3>
+  <p>Each level contains the next one. The <span class="new">NEW</span> mark shows what was created for LIVEnPERF; the rest comes from SLOOP.</p>
   <div class="levels">
-    <div class="lvl side"><h4>Global <small>· botón GLO, vale para todo el equipo</small></h4><ul>
-      <li>MIDI 1 a 3: canales de entrada y salida, reloj, filtro de canal (OTHER).</li>
-      <li>MIDI 4: canal SHOW, Program Change y CC 20 a 25 para navegar el show <span class="new">NEW</span></li>
-      <li>SYSTEM (incluye la medición de CPU) y TEXTURE.</li>
-      <li>Modos ENSAYO y SHOW (mantener HOME 3 s) y pantalla ESCENARIO <span class="new">NEW</span></li></ul></div>
+    <div class="lvl side"><h4>Global <small>· GLO button, applies to the whole unit</small></h4><ul>
+      <li>MIDI 1 to 3: input and output channels, clock, channel filter (OTHER).</li>
+      <li>MIDI 4: SHOW channel, Program Change and CC 20 to 25 to navigate the show <span class="new">NEW</span></li>
+      <li>SYSTEM (including the CPU meter) and TEXTURE.</li>
+      <li>REHEARSAL and SHOW modes (hold HOME 3 s) and the STAGE screen <span class="new">NEW</span></li></ul></div>
     <div class="down">↓</div>
-    <div class="lvl"><h4>Setlist <span class="new">NEW</span> <small>· uno, hasta 32 posiciones</small></h4><ul>
-      <li>El orden de las canciones del show, GO y la canción en espera (CUE) mientras suena la música.</li></ul></div>
+    <div class="lvl"><h4>Setlist <span class="new">NEW</span> <small>· one, up to 32 positions</small></h4><ul>
+      <li>The order of the show's songs, GO, and the cued song (CUE) while the music plays.</li></ul></div>
     <div class="down">↓</div>
-    <div class="lvl"><h4>Canción <span class="new">NEW</span> <small>· hasta 27</small></h4><ul>
-      <li>Nombre, BPM, tonalidad, escala, compás y swing.</li>
-      <li>Hasta 7 sonidos y hasta 8 escenas.</li></ul></div>
+    <div class="lvl"><h4>Song <span class="new">NEW</span> <small>· up to 27</small></h4><ul>
+      <li>Name, BPM, key, scale, time signature and swing.</li>
+      <li>Up to 7 sounds and up to 8 scenes.</li></ul></div>
     <div class="down">↔</div>
-    <div class="lvl side"><h4>Grooves propios <span class="new">NEW</span> <small>· USER 1 a 8, guardados con el setlist</small></h4><ul>
-      <li>Se arman en la grilla de batería y se guardan en SAVE → GROOVES; cualquier escena de cualquier canción los usa.</li></ul></div>
+    <div class="lvl side"><h4>User grooves <span class="new">NEW</span> <small>· USER 1 to 8, stored with the setlist</small></h4><ul>
+      <li>Made on the drum grid and saved in SAVE → GROOVES; any scene of any song can use them.</li></ul></div>
     <div class="down">↓</div>
-    <div class="lvl"><h4>Escena <span class="new">NEW</span> <small>· hasta 8 por canción</small></h4><ul>
-      <li>Qué sonido toca cada pista 1, 2 y 3, o silencio.</li>
-      <li>Batería: OFF, KEYS (solo desde las teclas) o uno de los 22 ritmos incluidos o de tus 8 grooves propios <span class="new">NEW</span></li>
-      <li>LINK: pistas que las teclas tocan juntas <span class="new">NEW</span></li>
-      <li>Arpegiador por pista: el del sonido (SND) o un modo propio.</li>
-      <li>FX: SND (los envíos de cada sonido) o DRY.</li>
-      <li>Nombre de 6 letras y color.</li></ul></div>
+    <div class="lvl"><h4>Scene <span class="new">NEW</span> <small>· up to 8 per song</small></h4><ul>
+      <li>Which sound tracks 1, 2 and 3 play, or silence.</li>
+      <li>Drums: OFF, KEYS (from the keys only), one of the 22 built-in grooves or one of your 8 user grooves <span class="new">NEW</span></li>
+      <li>LINK: tracks the keys play together <span class="new">NEW</span></li>
+      <li>Arpeggiator per track: the sound's own (SND) or a mode of its own.</li>
+      <li>FX: SND (each sound's sends) or DRY.</li>
+      <li>A 6-letter name and a color.</li></ul></div>
     <div class="down">↓</div>
     <div class="pair">
-      <div class="lvl"><h4>Sonido <small>· en la pista 1, 2 o 3</small></h4><ul>
-        <li>Motor, preset y todo su diseño: EDIT, ENV, LFO, FX.</li>
-        <li>Arpegiador: modo, velocidad, octavas, gate, swing, probabilidad.</li>
-        <li>Modo PAT y sus notas fijas (hasta 16) <span class="new">NEW</span></li>
-        <li>HOLD ON y HOLD TGL <span class="new">NEW</span> (solo TGL es nuevo).</li>
-        <li>Presets de usuario (USER).</li></ul></div>
-      <div class="lvl"><h4>Batería <small>· pista 4</small></h4><ul>
-        <li>Kit y ajustes de cada sonido de batería.</li>
-        <li>Se enciende o apaga por escena <span class="new">NEW</span></li></ul></div>
+      <div class="lvl"><h4>Sound <small>· on track 1, 2 or 3</small></h4><ul>
+        <li>Engine, preset and all its design: EDIT, ENV, LFO, FX.</li>
+        <li>Arpeggiator: mode, rate, octaves, gate, swing, probability.</li>
+        <li>PAT mode and its fixed notes (up to 16) <span class="new">NEW</span></li>
+        <li>HOLD ON and HOLD TGL <span class="new">NEW</span> (only TGL is new).</li>
+        <li>User presets (USER).</li></ul></div>
+      <div class="lvl"><h4>Drums <small>· track 4</small></h4><ul>
+        <li>Kit and the settings of each drum sound.</li>
+        <li>Drum grid (GRID), to make user grooves.</li>
+        <li>On, off or a groove per scene <span class="new">NEW</span></li></ul></div>
     </div>
   </div>
 </section>
 
-<section id="primeros-pasos">
-  <h2>2. Primeros pasos</h2>
+<section id="first-steps">
+  <h2>2. First steps</h2>
   <ol class="steps">
-    <li><b>Elegir los sonidos.</b> En la pantalla TRACKS, <b>ALGORITHM</b> elige la pista y <b>PRESETS</b> cambia su sonido. Los botones ENV, LFO, FX, EDIT y ARP abren las páginas para ajustarlo.</li>
-    <li><b>Ajustar la canción.</b> Tocar <span class="btn">SAVE</span>: se abre SETLIST. Tocar <span class="btn">SAVE</span> otra vez (o girar SELECT) pasa a SONG, donde se ajustan BPM, tonalidad, escala y compás.</li>
-    <li><b>Guardar.</b> En la página SONGS, elegir un espacio con KNOB 1 y girar <b>KNOB 4 dos veces</b> (el primer giro pide confirmación). La canción se agrega sola al final del setlist.</li>
-    <li><b>Ponerle nombre.</b> En la página NAME: KNOB 1 posición, KNOB 2 letra, KNOB 4 dos veces guarda.</li>
-    <li><b>Ir al escenario.</b> Tocar <span class="btn">SEQ</span>: aparece la pantalla ESCENARIO. Mantener <span class="btn">HOME</span> 3 segundos entra en <span class="show">SHOW</span>, y lo mismo para volver a <span class="reh">REH</span>.</li>
+    <li><b>Pick the sounds.</b> On the TRACKS screen, <b>ALGORITHM</b> picks the track and <b>PRESETS</b> changes its sound. The ENV, LFO, FX, EDIT and ARP buttons open the pages to adjust it.</li>
+    <li><b>Set up the song.</b> Tap <span class="btn">SAVE</span>: SETLIST opens. Tap <span class="btn">SAVE</span> again (or turn SELECT) to reach SONG, where you set BPM, key, scale and time signature.</li>
+    <li><b>Save.</b> On the SONGS page, pick a slot with KNOB 1 and turn <b>KNOB 4 twice</b> (the first turn asks for confirmation). The song is added to the end of the setlist.</li>
+    <li><b>Name it.</b> On the NAME page: KNOB 1 position, KNOB 2 letter, KNOB 4 twice saves.</li>
+    <li><b>Go on stage.</b> Tap <span class="btn">SEQ</span>: the STAGE screen appears. Hold <span class="btn">HOME</span> for 3 seconds to enter <span class="show">SHOW</span>, and the same to go back to <span class="reh">REH</span>.</li>
   </ol>
 </section>
 
-<section id="botones">
-  <h2>3. Los botones de un vistazo</h2>
+<section id="buttons">
+  <h2>3. The buttons at a glance</h2>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Botón</th><th>En ESCENARIO (REH y SHOW)</th><th>En las demás pantallas (REH)</th></tr></thead>
+    <thead><tr><th>Button</th><th>On the STAGE screen (REH and SHOW)</th><th>On other screens (REH)</th></tr></thead>
     <tbody>
-      <tr><td><span class="btn">ENV</span> <span class="btn">LFO</span></td><td>Escena anterior / siguiente</td><td>Páginas ENV y LFO del sonido</td></tr>
-      <tr><td><span class="btn">EDIT</span> <span class="btn">GLO</span></td><td>Canción anterior / siguiente del setlist</td><td>Páginas EDIT y GLO</td></tr>
-      <tr><td><span class="btn">SEQ</span></td><td>En SHOW abre la capa STAGE; en REH cierra ESCENARIO</td><td>Abre ESCENARIO</td></tr>
-      <tr><td><span class="btn">REC</span></td><td colspan="2">Tap tempo (desde el segundo toque)</td></tr>
-      <tr><td><span class="btn">PLAY</span></td><td colspan="2">Inicia y detiene el arpegiador sincronizado y el reloj MIDI. Al detener, se carga la canción en espera.</td></tr>
-      <tr><td><span class="btn">HOME</span></td><td>Toque: en SHOW muestra el setlist; en REH cierra ESCENARIO. Mantener 3 s: cambia entre REH y SHOW.</td><td>Vuelve a TRACKS (mantener: menú)</td></tr>
-      <tr><td><span class="btn">SAVE</span></td><td>Bloqueado en SHOW</td><td>Páginas de canciones, sonidos y escenas</td></tr>
-      <tr><td><span class="btn">OCT−</span> <span class="btn">OCT+</span></td><td colspan="2">Octava (ambos a la vez: octava 0)</td></tr>
-      <tr><td>Teclas</td><td colspan="2">Tocan la pista seleccionada. En la capa STAGE eligen escena o sonido.</td></tr>
+      <tr><td><span class="btn">ENV</span> <span class="btn">LFO</span></td><td>Previous / next scene</td><td>The sound's ENV and LFO pages</td></tr>
+      <tr><td><span class="btn">EDIT</span> <span class="btn">GLO</span></td><td>Previous / next song of the setlist</td><td>EDIT and GLO pages</td></tr>
+      <tr><td><span class="btn">SEQ</span></td><td>In SHOW opens the STAGE layer; in REH closes the STAGE screen</td><td>Opens the STAGE screen</td></tr>
+      <tr><td><span class="btn">REC</span></td><td colspan="2">Tap tempo (from the second tap)</td></tr>
+      <tr><td><span class="btn">PLAY</span></td><td colspan="2">Starts and stops the drum grooves, the synced arpeggiator and the MIDI clock. On stop, the cued song loads.</td></tr>
+      <tr><td><span class="btn">HOME</span></td><td>Tap: in SHOW shows the setlist; in REH closes the STAGE screen. Hold 3 s: switches between REH and SHOW.</td><td>Back to TRACKS (hold: menu)</td></tr>
+      <tr><td><span class="btn">SAVE</span></td><td>Locked in SHOW</td><td>Song, sound, scene and groove pages</td></tr>
+      <tr><td><span class="btn">OCT−</span> <span class="btn">OCT+</span></td><td colspan="2">Octave (both together: octave 0)</td></tr>
+      <tr><td>Keys</td><td colspan="2">Play the selected track (and the linked ones). In the STAGE layer they pick a scene or a sound.</td></tr>
     </tbody>
   </table>
   </div>
-  <p>En <span class="show">SHOW</span> el resto de los controles queda bloqueado y la pantalla muestra <b>SHOW LOCK</b> al tocarlos. Solo se encienden los botones que funcionan.</p>
+  <p>In <span class="show">SHOW</span> the other controls are locked and the screen shows <b>SHOW LOCK</b> when you touch them. Only the working buttons light up.</p>
 </section>
 
-<section id="canciones">
-  <h2>4. Canciones y setlist</h2>
-  <p>Todo está en el grupo del botón <span class="btn">SAVE</span>. Cada toque de SAVE (o SELECT) pasa a la página siguiente. Las acciones que borran o graban piden <b>un segundo giro</b> de la misma perilla.</p>
+<section id="songs">
+  <h2>4. Songs and setlist</h2>
+  <p>Everything is in the <span class="btn">SAVE</span> button's group. Each tap of SAVE (or SELECT) goes to the next page. Actions that erase or save ask for <b>a second turn</b> of the same knob.</p>
 
-  <div class="shot"><img src="img/setlist.png" alt="Página SETLIST" loading="lazy">
+  <div class="shot"><img src="img/setlist.png" alt="SETLIST page" loading="lazy">
     <div><h3>SETLIST</h3><ul>
-      <li>KNOB 1: posición en el setlist.</li>
-      <li>KNOB 2: canción en esa posición ("--" la quita).</li>
-      <li>KNOB 3: mueve la canción hacia arriba o hacia abajo.</li>
-      <li>KNOB 4: va a esa canción.</li></ul></div></div>
+      <li>KNOB 1: position in the setlist.</li>
+      <li>KNOB 2: song at that position ("--" removes it).</li>
+      <li>KNOB 3: moves the song up or down.</li>
+      <li>KNOB 4: goes to that song.</li></ul></div></div>
 
-  <div class="shot"><img src="img/song.png" alt="Página SONG" loading="lazy">
-    <div><h3>SONG</h3><p>KNOB 1 BPM, KNOB 2 tonalidad, KNOB 3 escala y KNOB 4 compás de la canción cargada.</p></div></div>
+  <div class="shot"><img src="img/song.png" alt="SONG page" loading="lazy">
+    <div><h3>SONG</h3><p>KNOB 1 BPM, KNOB 2 key, KNOB 3 scale and KNOB 4 time signature of the loaded song.</p></div></div>
 
-  <div class="shot"><img src="img/songs.png" alt="Página SONGS" loading="lazy">
+  <div class="shot"><img src="img/songs.png" alt="SONGS page" loading="lazy">
     <div><h3>SONGS</h3><ul>
-      <li>KNOB 1: espacio S01 a S27.</li>
-      <li>KNOB 2: cargar. KNOB 3: borrar. KNOB 4: guardar (cada uno con dos giros).</li></ul>
-      <p>Guardar guarda los sonidos de las pistas, BPM, swing, tonalidad, escala, compás y escenas.</p></div></div>
+      <li>KNOB 1: slot S01 to S27.</li>
+      <li>KNOB 2: load. KNOB 3: erase. KNOB 4: save (each with two turns).</li></ul>
+      <p>Saving stores the tracks' sounds, BPM, swing, key, scale, time signature and scenes.</p></div></div>
 
-  <div class="shot"><img src="img/name.png" alt="Página NAME" loading="lazy">
-    <div><h3>NAME</h3><p>Nombre de la canción cargada, hasta 12 caracteres: KNOB 1 posición, KNOB 2 letra, KNOB 3 borra, KNOB 4 (dos giros) guarda. La pantalla no tiene tildes ni Ñ (por ejemplo, ULTIMA).</p></div></div>
+  <div class="shot"><img src="img/name.png" alt="NAME page" loading="lazy">
+    <div><h3>NAME</h3><p>Name of the loaded song, up to 12 characters: KNOB 1 position, KNOB 2 letter, KNOB 3 deletes, KNOB 4 (two turns) saves. The screen has no accents.</p></div></div>
 
-  <div class="note"><b>Canción en espera (CUE).</b> Si la música está sonando al elegir otra canción, queda en espera y se carga al tocar PLAY para detener. En SHOW, tocar otra vez el mismo botón (EDIT o GLO) la carga de inmediato.</div>
+  <div class="note"><b>Cued song (CUE).</b> If the music is playing when you pick another song, it waits and loads when you press PLAY to stop. In SHOW, pressing the same button (EDIT or GLO) again loads it at once.</div>
 </section>
 
-<section id="escenas">
-  <h2>5. Sonidos y escenas</h2>
-  <div class="shot"><img src="img/sounds.png" alt="Página SOUNDS" loading="lazy">
-    <div><h3>SOUNDS</h3><p>Los 7 sonidos de la canción. La lista marca qué pista tiene cada uno (T1, T2, T3, DR).</p><ul>
-      <li>KNOB 1: sonido 1 a 7.</li>
-      <li>KNOB 2 (TO): lo carga en la pista seleccionada.</li>
-      <li>KNOB 3 (STORE): guarda el sonido de la pista seleccionada en ese número.</li>
-      <li>KNOB 4 (CLEAR): lo vacía (no si una pista lo está usando).</li></ul></div></div>
+<section id="scenes">
+  <h2>5. Sounds and scenes</h2>
+  <div class="shot"><img src="img/sounds.png" alt="SOUNDS page" loading="lazy">
+    <div><h3>SOUNDS</h3><p>The song's 7 sounds. The list shows which track holds each one (T1, T2, T3, DR).</p><ul>
+      <li>KNOB 1: sound 1 to 7.</li>
+      <li>KNOB 2 (TO): loads it into the selected track.</li>
+      <li>KNOB 3 (STORE): stores the selected track's sound under that number.</li>
+      <li>KNOB 4 (CLEAR): empties it (not while a track uses it).</li></ul></div></div>
 
-  <div class="shot"><img src="img/scenes.png" alt="Página SCENES" loading="lazy">
-    <div><h3>SCENES</h3><p>KNOB 1 elige la escena; la última fila, <b>+ NEW</b>, crea una nueva copiando la anterior al girar otra perilla. KNOB 2, 3 y 4 eligen el sonido de las pistas 1, 2 y 3 ("--" = en silencio). El cambio se escucha al momento.</p>
-      <p>Si tres sonidos polifónicos suenan juntos aparece <b>3 POLY SOUNDS SHARE 8 VOICES</b>: se reparten las 8 voces.</p></div></div>
+  <div class="shot"><img src="img/scenes.png" alt="SCENES page" loading="lazy">
+    <div><h3>SCENES</h3><p>KNOB 1 picks the scene; the last row, <b>+ NEW</b>, creates a new one by copying the previous one when you turn another knob. KNOB 2, 3 and 4 pick the sound of tracks 1, 2 and 3 ("--" = silent). You hear the change at once.</p>
+      <p>If three polyphonic sounds play together, <b>3 POLY SOUNDS SHARE 8 VOICES</b> appears: they share the 8 voices.</p></div></div>
 
-  <h3>SCENES 2 y SCENES 3</h3>
-  <ul>
-    <li><b>SCENES 2</b>: KNOB 2 <b>DRUMS</b>: OFF, KEYS (la batería suena solo desde las teclas) o un ritmo incluido (ver abajo); KNOB 3 FX: <b>SND</b> (los envíos a delay y reverb de cada sonido) o <b>DRY</b> (las tres pistas sin envíos); KNOB 4 borra la escena (dos giros; la escena 1 no se borra).</li>
-    <li><b>SCENES 3</b>: KNOB 2, 3 y 4, el arpegiador de las pistas 1, 2 y 3: <b>SND</b> (el que trae el sonido), OFF, UP, DN…</li>
-  </ul>
-  <div class="shot" style="display:block"><h3>SCN LINK: tocar varias pistas a la vez <span class="new">NEW</span></h3>
-    <p>KNOB 2, 3 y 4 encienden <b>LINK</b> para las pistas 1, 2 y 3. En una escena con dos o tres pistas enlazadas, las teclas tocan todas las enlazadas a la vez, si la pista seleccionada es una de ellas. Cada pista toca la nota con su propia escala y transposición. Si una pista enlazada tiene el arpegiador andando, la nota se suma sin reiniciarlo. LINK viene apagado y se activa por escena. Cuenta las voces: tres sonidos polifónicos enlazados comparten las 8 voces.</p></div>
-
-  <h3>Ritmos de batería incluidos <span class="new">NEW</span></h3>
-  <p>En SCENES 2, KNOB 2 (<b>DRUMS</b>) elige el ritmo de la escena. Hay 22: ROCK, ROCK 2, POP, BALAD, HALF, FUNK, DISCO, HOUSE, HIPHOP, BREAK, DEMBOW, REGGAE, CUMBIA, BOSSA, SAMBA, SHUFL, JAZZ, 6/8, WALTZ, PERC, TOMS y CLICK (un metrónomo). Suena con <span class="btn">PLAY</span> al tempo de la canción, sigue el tap y cambia con la escena. Las teclas siguen tocando la batería encima.</p>
-  <p>Al cambiar de escena con la música sonando, el ritmo nuevo entra en el mismo lugar del compás, sin cortes de tiempo. En la lista de escenas, <b>GR</b> marca las escenas con ritmo y <b>DR</b> las que solo tienen batería por teclas.</p>
-
-  <h3>Tus propios grooves <span class="new">NEW</span></h3>
-  <p>Hay 8 espacios, <b>USER 1</b> a <b>USER 8</b>, que se guardan con el setlist y sirven para cualquier canción.</p>
+  <h3>Changing a scene's sound</h3>
   <ol class="steps">
-    <li>En SAVE → <b>GROOVES</b>, KNOB 1 elige un ritmo como punto de partida y KNOB 2 <b>LOAD</b> (dos giros) lo carga en la batería. También se puede partir de cero.</li>
-    <li>Selecciona la pista de batería y abre <span class="btn">EDIT</span> hasta llegar a <b>GRID</b> (KIT → SOUND → GRID). KNOB 1 elige el sonido; cada tecla blanca prende o apaga un paso; KNOB 4 cambia la intensidad del golpe. Con <span class="btn">PLAY</span> se escucha mientras se edita.</li>
-    <li>De vuelta en GROOVES, elige un USER con KNOB 1 y gira KNOB 3 <b>SAVE</b> dos veces. KNOB 4 <b>CLEAR</b> (dos giros) lo borra.</li>
-    <li>En SCENES 2 → DRUMS, después de los 22 incluidos aparecen USER 1 a USER 8.</li>
+    <li>Build the sound on a track: select it and pick a preset with PRESETS, or edit it with EDIT.</li>
+    <li>Store it in the song: SAVE → <b>SOUNDS</b>, KNOB 1 picks the number (1 to 7) and KNOB 3 STORE (two turns) saves it.</li>
+    <li>Assign it in SAVE → <b>SCENES</b>: KNOB 1 picks the scene and KNOB 2, 3 or 4 pick the sound of track 1, 2 or 3. It is saved by itself.</li>
   </ol>
-  <p>Un groove propio guarda hasta 16 pasos y hasta 6 sonidos (los 6 con más golpes; si hay más, el aviso dice <b>SAVED: 6 SOUNDS KEPT</b>). Lo editado en la grilla se reemplaza al pasar a una escena con otro ritmo: conviene guardarlo antes.</p>
 
-  <h3>Cambiar de escena sin cortar las colas</h3>
+  <h3>SCENES 2 and SCENES 3</h3>
   <ul>
-    <li>Una pista que tiene el mismo sonido en las dos escenas sigue sonando sin cambios.</li>
-    <li>Una pista que la escena nueva deja en silencio ("--") suelta sus notas y deja sonar su release completo; no toma notas nuevas.</li>
-    <li>Si la escena nueva pone otro sonido en esa misma pista, el sonido anterior se apaga en pocos milisegundos (una pista tiene un solo motor). Para una cola larga entre estrofa y coro, es recomendable poner el sonido del coro en otra pista y dejar la de la estrofa en "--".</li>
-    <li>El delay y la reverb siguen sonando siempre.</li>
+    <li><b>SCENES 2</b>: KNOB 2 <b>DRUMS</b>: OFF, KEYS (drums from the keys only), a built-in groove or a user groove (see below); KNOB 3 FX: <b>SND</b> (each sound's delay and reverb sends) or <b>DRY</b> (the three tracks without sends); KNOB 4 erases the scene (two turns; scene 1 cannot be erased).</li>
+    <li><b>SCENES 3</b>: KNOB 2, 3 and 4, the arpeggiator of tracks 1, 2 and 3: <b>SND</b> (the sound's own), OFF, UP, DN, … PAT.</li>
+  </ul>
+  <div class="shot" style="display:block"><h3>SCN LINK: playing several tracks at once <span class="new">NEW</span></h3>
+    <p>KNOB 2, 3 and 4 turn <b>LINK</b> on for tracks 1, 2 and 3. In a scene with two or three linked tracks, the keys play all the linked ones together, as long as the selected track is one of them. Each track plays the note with its own scale and transpose. If a linked track's arpeggiator is running, the note joins it without restarting it. LINK is off by default and is set per scene. Mind the voices: three linked polyphonic sounds share the 8 voices.</p></div>
+
+  <h3>Built-in drum grooves <span class="new">NEW</span></h3>
+  <p>In SCENES 2, KNOB 2 (<b>DRUMS</b>) picks the scene's groove. There are 22: ROCK, ROCK 2, POP, BALAD, HALF, FUNK, DISCO, HOUSE, HIPHOP, BREAK, DEMBOW, REGGAE, CUMBIA, BOSSA, SAMBA, SHUFL, JAZZ, 6/8, WALTZ, PERC, TOMS and CLICK (a metronome). It plays with <span class="btn">PLAY</span> at the song's tempo, follows tap tempo and changes with the scene. The keys can still play the drums on top.</p>
+  <p>When you change scene while the music plays, the new groove comes in at the same place in the bar, with no break in time. In the scene list, <b>GR</b> marks scenes with a groove and <b>DR</b> those with drums from the keys only.</p>
+
+  <h3>Your own grooves <span class="new">NEW</span></h3>
+  <p>There are 8 slots, <b>USER 1</b> to <b>USER 8</b>, stored with the setlist and available to any song.</p>
+  <ol class="steps">
+    <li>In SAVE → <b>GROOVES</b>, KNOB 1 picks a groove as a starting point and KNOB 2 <b>LOAD</b> (two turns) loads it into the drums. You can also start from scratch.</li>
+    <li>Select the drum track and press <span class="btn">EDIT</span> until you reach <b>GRID</b> (KIT → SOUND → GRID). KNOB 1 picks the sound; each white key turns a step on or off; KNOB 4 changes the hit's strength. Press <span class="btn">PLAY</span> to hear it while you edit.</li>
+    <li>Back in GROOVES, pick a USER slot with KNOB 1 and turn KNOB 3 <b>SAVE</b> twice. KNOB 4 <b>CLEAR</b> (two turns) erases it.</li>
+    <li>In SCENES 2 → DRUMS, USER 1 to USER 8 come after the 22 built-in grooves.</li>
+  </ol>
+  <p>A user groove keeps up to 16 steps and up to 6 sounds (the 6 with the most hits; if there are more, the message says <b>SAVED: 6 SOUNDS KEPT</b>). Grid edits are replaced when you move to a scene with another groove, so save them first.</p>
+
+  <h3>Changing scene without cutting the tails</h3>
+  <ul>
+    <li>A track with the same sound in both scenes keeps sounding unchanged.</li>
+    <li>A track the new scene silences ("--") releases its notes and lets its release ring out; it takes no new notes.</li>
+    <li>If the new scene puts another sound on that same track, the previous sound fades in a few milliseconds (a track has a single engine). For a long tail between verse and chorus, put the chorus sound on another track and leave the verse track at "--".</li>
+    <li>Delay and reverb always keep sounding.</li>
   </ul>
 
-  <p>Un punto en la lista de escenas marca las que tienen arpegiador, FX o LINK propios. Esos ajustes no se graban en el sonido: al volver a una escena en SND, cada sonido recupera los suyos.</p>
+  <p>A dot in the scene list marks scenes with their own arpeggiator, FX or LINK. These settings are not written into the sound: back in a scene set to SND, each sound gets its own back.</p>
 
-  <div class="shot"><img src="img/scn-name.png" alt="Página SCN NAME" loading="lazy">
-    <div><h3>SCN NAME</h3><p>Nombre y color de la escena: KNOB 2 posición, KNOB 3 letra (hasta 6; el espacio borra), KNOB 4 <b>COLOR</b>. Cada escena nueva toma un color distinto de una lista de 8, que se puede cambiar. En ESCENARIO, la escena se ve en una franja de su color, con su nombre (sin nombre: "SCENE 2").</p></div></div>
+  <div class="shot"><img src="img/scn-name.png" alt="SCN NAME page" loading="lazy">
+    <div><h3>SCN NAME</h3><p>The scene's name and color: KNOB 2 position, KNOB 3 letter (up to 6; space deletes), KNOB 4 <b>COLOR</b>. Each new scene takes a different color from a list of 8, which you can change. On the STAGE screen the scene shows in a band of its color, with its name (without a name: "SCENE 2").</p></div></div>
 
-  <p>Las escenas se guardan solas 1,5 segundos después del último cambio (con la música detenida) y al guardar la canción.</p>
+  <p>Scenes save themselves 1.5 seconds after the last change (with the music stopped) and when the song is saved.</p>
 
-  <h3>Notas que quedan sonando (HOLD)</h3>
-  <p>En <span class="btn">ARP</span> → ARP 2 → <b>HOLD</b>, con el arpegiador en OFF:</p>
+  <h3>Notes that keep sounding (HOLD)</h3>
+  <p>In <span class="btn">ARP</span> → ARP 2 → <b>HOLD</b>, with the arpeggiator OFF:</p>
   <ul>
-    <li><b>ON</b>: las notas siguen sonando al soltar las teclas; el siguiente acorde reemplaza al anterior.</li>
-    <li><b>TGL</b>: cada tecla prende su nota y la misma tecla la apaga; las demás siguen. Útil para un colchón o un bajo constante mientras se toca la guitarra.</li>
+    <li><b>ON</b>: notes keep sounding when you let go of the keys; the next chord replaces the previous one.</li>
+    <li><b>TGL</b> <span class="new">NEW</span>: each key turns its note on and the same key turns it off; the others keep going. Useful for a pad or a steady bass while you play guitar.</li>
   </ul>
-  <p>HOLD se guarda con el sonido. Cargar otro sonido en la pista, o poner HOLD en OFF, suelta las notas retenidas.</p>
+  <p>HOLD is saved with the sound. Loading another sound on the track, or setting HOLD to OFF, releases the held notes.</p>
 
-  <h3>Un patrón de notas fijas (PAT) <span class="new">NEW</span></h3>
-  <p>El arpegiador puede tocar notas grabadas de antemano en vez de las teclas que se presionan. Cualquier tecla las dispara, suenan en el orden en que se grabaron mientras la tecla siga presionada, y no cambian según la tecla: siempre son las mismas notas. Sirve para un riff o un ostinato que se mantiene con un dedo.</p>
-  <p>En <span class="btn">ARP</span> → <b>ARP PAT</b>, con la pista seleccionada:</p>
+  <h3>A fixed-note pattern (PAT) <span class="new">NEW</span></h3>
+  <p>The arpeggiator can play notes recorded beforehand instead of the keys you press. Any key triggers them, they play in the order they were recorded while the key is held, and they do not change with the key: they are always the same notes. Useful for a riff or an ostinato held with one finger.</p>
+  <p>In <span class="btn">ARP</span> → <b>ARP PAT</b>, with the track selected:</p>
   <ul>
-    <li>KNOB 1 <b>REC</b> en ON: cada tecla que se toca se agrega al patrón (hasta 16 notas) y suena tal cual. Se apaga sola al salir de la página o cambiar de pista.</li>
-    <li>KNOB 2 <b>UNDO</b>: borra la última nota.</li>
-    <li>KNOB 3 <b>CLEAR</b> (dos giros): borra todo el patrón.</li>
-    <li>KNOB 4 <b>MODE</b>: PAT lo activa; hacia la izquierda, OFF.</li>
+    <li>KNOB 1 <b>REC</b> ON: each key you play is added to the pattern (up to 16 notes) and sounds as is. It turns off by itself when you leave the page or change track.</li>
+    <li>KNOB 2 <b>UNDO</b>: removes the last note.</li>
+    <li>KNOB 3 <b>CLEAR</b> (two turns): removes the whole pattern.</li>
+    <li>KNOB 4 <b>MODE</b>: PAT turns it on; to the left, OFF.</li>
   </ul>
-  <p>La velocidad, el gate, el swing y las octavas son los de ARP y ARP 2. HOLD también funciona: con HOLD ON, el patrón sigue después de soltar la tecla. Cada sonido de la canción guarda su propio patrón al guardar la canción, y una escena puede activar PAT en SCENES 3.</p>
-  <div class="note">Desde la versión 0.2, una canción tiene 7 sonidos en lugar de 8: el espacio del octavo guarda los patrones. Las canciones guardadas antes se leen sin problema, pero pierden su sonido 8.</div>
+  <p>Rate, gate, swing and octaves are those of ARP and ARP 2. HOLD works too: with HOLD ON, the pattern goes on after you let go of the key. Each sound of the song keeps its own pattern when the song is saved, and a scene can turn PAT on in SCENES 3.</p>
+  <div class="note">Since version 0.2, a song has 7 sounds instead of 8: the 8th sound's space holds the patterns. Songs saved earlier still load, but they lose their sound 8.</div>
 
-  <h3>Sonidos más gruesos: varios osciladores</h3>
-  <p>El diseño de sonido es el de SLOOP: <span class="btn">EDIT</span> abre las páginas del motor de la pista seleccionada. Tres formas de sumar osciladores:</p>
+  <h3>Fatter sounds: several oscillators</h3>
+  <p>Sound design is SLOOP's: <span class="btn">EDIT</span> opens the engine pages of the selected track. Three ways to add oscillators:</p>
   <ul>
-    <li><b>ANALOG</b> tiene dos osciladores. En EDIT → OSC: KNOB 1 WAVE (la onda de ambos), KNOB 2 DTN (desafina el segundo, 0 a 127 cents) y KNOB 3 MIX (0 = solo el primero; 64 = los dos por igual). Varios presets (como los 808 y SUB BASS) traen MIX en 0: subirlo enciende el segundo.</li>
-    <li><b>TRIO</b> tiene tres osciladores. En EDIT → OSC: WAVE (16 combinaciones de ondas, ring y sync), INT2 e INT3 (el intervalo del oscilador 2 y 3, de −24 a +24 semitonos: −12 es una octava abajo, 7 una quinta) y DTN. Se elige con PRESETS entre los sonidos TRIO.</li>
-    <li><b>UNISON</b>, en cualquier motor: EDIT → VOICE → MODE = UNI apila varias voces por nota, y EDIT → VOICE 2 → DTUNE ajusta cuánto se separan. Usa más voces de las 8 que comparten las pistas.</li>
+    <li><b>ANALOG</b> has two oscillators. In EDIT → OSC: KNOB 1 WAVE (the waveform of both), KNOB 2 DTN (detunes the second, 0 to 127 cents) and KNOB 3 MIX (0 = the first only; 64 = both equally). Several presets (such as the 808s and SUB BASS) have MIX at 0: raising it turns the second one on.</li>
+    <li><b>TRIO</b> has three oscillators. In EDIT → OSC: WAVE (16 combinations of waveforms, ring and sync), INT2 and INT3 (the interval of oscillators 2 and 3, from −24 to +24 semitones: −12 is an octave down, 7 a fifth) and DTN. Pick it with PRESETS among the TRIO sounds.</li>
+    <li><b>UNISON</b>, on any engine: EDIT → VOICE → MODE = UNI stacks several voices per note, and EDIT → VOICE 2 → DTUNE sets how far apart they are. It uses more of the 8 voices the tracks share.</li>
   </ul>
 </section>
 
-<section id="escenario">
-  <h2>6. Pantalla ESCENARIO y modo Show</h2>
-  <div class="shot"><img src="img/escenario-ensayo.png" alt="Pantalla ESCENARIO en ensayo" loading="lazy">
-    <div><h3>ESCENARIO</h3><p>Arriba: el modo (<span class="reh">REH</span> o <span class="show">SHOW</span>), la posición en el setlist, la escena y si suena (PLAY/STOP). Al centro: nombre de la canción, sonidos que suenan y BPM. Abajo: tonalidad, escala, compás y la siguiente canción.</p>
-      <p>Se abre con <span class="btn">SEQ</span>, o con <span class="btn">HOME</span> desde las páginas de canciones.</p></div></div>
+<section id="stage">
+  <h2>6. STAGE screen and Show mode</h2>
+  <div class="shot"><img src="img/escenario-ensayo.png" alt="STAGE screen in rehearsal" loading="lazy">
+    <div><h3>STAGE screen</h3><p>Top: the mode (<span class="reh">REH</span> or <span class="show">SHOW</span>), the setlist position, the scene and whether it is playing (PLAY/STOP). Middle: the song's name, the sounds playing and the BPM. Bottom: key, scale, time signature and the next song.</p>
+      <p>Open it with <span class="btn">SEQ</span>, or with <span class="btn">HOME</span> from the song pages.</p></div></div>
 
-  <div class="shot"><img src="img/stage.png" alt="Capa STAGE" loading="lazy">
-    <div><h3>Capa STAGE (solo en SHOW)</h3><p>Tocar <span class="btn">SEQ</span> y luego una tecla blanca:</p><ul>
-      <li>Teclas blancas 1 a 8: escena 1 a 8.</li>
-      <li>Teclas blancas 9 a 15: sonido 1 a 7 en la pista seleccionada.</li></ul>
-      <p>Esa tecla no suena. SEQ otra vez cierra la capa sin cambios.</p></div></div>
+  <div class="shot"><img src="img/stage.png" alt="STAGE layer" loading="lazy">
+    <div><h3>STAGE layer (SHOW only)</h3><p>Tap <span class="btn">SEQ</span> and then a white key:</p><ul>
+      <li>White keys 1 to 8: scene 1 to 8.</li>
+      <li>White keys 9 to 15: sound 1 to 7 on the selected track.</li></ul>
+      <p>That key does not sound. SEQ again closes the layer without changes.</p></div></div>
 
-  <h3>Entrar y salir de SHOW</h3>
+  <h3>Entering and leaving SHOW</h3>
   <ul>
-    <li>Mantener <span class="btn">HOME</span> 3 segundos en ESCENARIO. Una barra muestra el avance; si se suelta antes, no pasa nada.</li>
-    <li>Si la canción tiene cambios sin guardar aparece <b>NOT SAVED</b>: <span class="btn">GLO</span> guarda y entra, <span class="btn">EDIT</span> descarta y entra, <span class="btn">HOME</span> cancela.</li>
-    <li>Si el FM-1 se apaga en SHOW, al encender vuelve a SHOW con la primera canción del setlist.</li>
-    <li>En SHOW, un toque de <span class="btn">HOME</span> muestra el setlist; otro toque vuelve.</li>
+    <li>Hold <span class="btn">HOME</span> for 3 seconds on the STAGE screen. A bar shows the progress; let go early and nothing happens.</li>
+    <li>If the song has unsaved changes, <b>NOT SAVED</b> appears: <span class="btn">GLO</span> saves and enters, <span class="btn">EDIT</span> discards and enters, <span class="btn">HOME</span> cancels.</li>
+    <li>If the FM-1 is switched off in SHOW, it comes back in SHOW with the setlist's first song.</li>
+    <li>In SHOW, a tap of <span class="btn">HOME</span> shows the setlist; another tap goes back.</li>
   </ul>
 </section>
 
 <section id="midi">
-  <h2>7. Control por MIDI</h2>
-  <h3>Escuchar solo un canal</h3>
-  <p>Para que el FM-1 descarte todo lo que no llegue por un canal, hay dos formas (heredadas de SLOOP, en GLO):</p>
+  <h2>7. MIDI control</h2>
+  <h3>Listening to one channel only</h3>
+  <p>To make the FM-1 ignore everything that does not arrive on one channel, there are two ways (inherited from SLOOP, in GLO):</p>
   <ul>
-    <li><b>Un solo canal para todo</b>: GLO → MIDI 2 → <b>IN</b> = CH n. Solo se escucha ese canal, que toca la pista seleccionada; el resto se descarta.</li>
-    <li><b>Un canal por pista</b>: GLO → MIDI → CH1, CH2, CH3 y CH4 (batería), y GLO → MIDI 2 → <b>OTHER</b> = OFF. Cada pista escucha su canal y los demás se descartan. Con OTHER = SEL (valor de fábrica), los canales sin pista tocan la pista seleccionada.</li>
+    <li><b>One channel for everything</b>: GLO → MIDI 2 → <b>IN</b> = CH n. Only that channel is heard, and it plays the selected track; the rest is ignored.</li>
+    <li><b>One channel per track</b>: GLO → MIDI → CH1, CH2, CH3 and CH4 (drums), and GLO → MIDI 2 → <b>OTHER</b> = OFF. Each track listens to its channel and the rest is ignored. With OTHER = SEL (the factory value), channels without a track play the selected track.</li>
   </ul>
-  <p>El canal SHOW (abajo) se atiende en ambos casos. El reloj MIDI no tiene canal y se recibe igual.</p>
-  <h3>Navegar el show</h3>
-  <p>Con un pedal o controlador MIDI se puede manejar el show sin tocar el FM-1. En <b>GLO → MIDI 4</b>: KNOB 1 <b>SHOW</b> elige el canal (OFF o 1 a 16) y KNOB 2 <b>PC</b> activa (SONG) o desactiva (OFF) el cambio de canción por Program Change. Se guarda con el setlist.</p>
+  <p>The SHOW channel (below) is handled in both cases. MIDI clock has no channel and is always received.</p>
+  <h3>Navigating the show</h3>
+  <p>With a MIDI pedal or controller you can run the show without touching the FM-1. In <b>GLO → MIDI 4</b>: KNOB 1 <b>SHOW</b> picks the channel (OFF or 1 to 16) and KNOB 2 <b>PC</b> turns song changes by Program Change on (SONG) or off (OFF). Saved with the setlist.</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Mensaje (en el canal SHOW)</th><th>Acción</th></tr></thead>
+    <thead><tr><th>Message (on the SHOW channel)</th><th>Action</th></tr></thead>
     <tbody>
-      <tr><td>Program Change n</td><td>Canción n+1 del setlist (PC 0 = primera). Con música, queda en espera.</td></tr>
-      <tr><td>CC 20 / CC 21</td><td>Canción anterior / siguiente</td></tr>
-      <tr><td>CC 22 / CC 23</td><td>Escena anterior / siguiente</td></tr>
+      <tr><td>Program Change n</td><td>Song n+1 of the setlist (PC 0 = first). While playing, it is cued.</td></tr>
+      <tr><td>CC 20 / CC 21</td><td>Previous / next song</td></tr>
+      <tr><td>CC 22 / CC 23</td><td>Previous / next scene</td></tr>
       <tr><td>CC 24</td><td>Tap tempo</td></tr>
-      <tr><td>CC 25, valor 0 a 7</td><td>Escena 1 a 8, directa</td></tr>
+      <tr><td>CC 25, value 0 to 7</td><td>Scene 1 to 8, directly</td></tr>
     </tbody>
   </table>
   </div>
-  <p>CC 20 a 24 actúan con valor 64 o más (lo que envía un pedal al pisarlo). Es recomendable usar para SHOW un canal distinto al de las pistas: esos CC y Program Change no llegan a las pistas.</p>
+  <p>CC 20 to 24 act on a value of 64 or more (what a pedal sends when pressed). Use a channel for SHOW that differs from the tracks' channels: those CCs and Program Changes do not reach the tracks.</p>
 </section>
 
-<section id="mensajes">
-  <h2>8. Mensajes y problemas frecuentes</h2>
+<section id="messages">
+  <h2>8. Messages and common questions</h2>
   <dl class="faq">
-    <dt>Una pista no suena</dt><dd>La escena actual la tiene en silencio ("--" en SCENES), o en la lista de sonidos no tiene ninguno asignado.</dd>
-    <dt>Elegí otra canción y no cambia</dt><dd>La música está sonando: la canción quedó en espera (NEXT). Se carga al detener con PLAY; en SHOW, también al tocar otra vez el mismo botón.</dd>
-    <dt>SHOW LOCK</dt><dd>Ese control está bloqueado en SHOW. Para editar, volver a REH (mantener HOME 3 s).</dd>
-    <dt>EXT CLOCK</dt><dd>El tempo viene de un reloj MIDI externo (GLO → SYSTEM → SYNC en USB o TRS), así que el tap tempo no cambia el BPM.</dd>
-    <dt>FIRST SCENE / LAST SCENE</dt><dd>No hay más escenas en esa dirección.</dd>
-    <dt>END OF SET</dt><dd>La canción cargada es la última del setlist.</dd>
-    <dt>¿Dónde quedó el sample USR4?</dt><dd>Su memoria guarda las canciones. USR1 a USR3 siguen disponibles.</dd>
+    <dt>A track makes no sound</dt><dd>The current scene has it silent ("--" in SCENES), or it has no sound assigned in the sound list.</dd>
+    <dt>I picked another song and it does not change</dt><dd>The music is playing: the song is cued (NEXT). It loads when you stop with PLAY; in SHOW, also when you press the same button again.</dd>
+    <dt>SHOW LOCK</dt><dd>That control is locked in SHOW. To edit, go back to REH (hold HOME 3 s).</dd>
+    <dt>EXT CLOCK</dt><dd>The tempo comes from an external MIDI clock (GLO → SYSTEM → SYNC on USB or TRS), so tap tempo does not change the BPM.</dd>
+    <dt>FIRST SCENE / LAST SCENE</dt><dd>There are no more scenes in that direction.</dd>
+    <dt>END OF SET</dt><dd>The loaded song is the last one in the setlist.</dd>
+    <dt>Where did sample USR4 go?</dt><dd>Its memory stores the songs. USR1 to USR3 are still available.</dd>
   </dl>
 </section>
 
-<section id="instalar">
-  <h2>9. Instalar y volver atrás</h2>
-  <div class="note warn"><b>Antes de instalar.</b> LIVEnPERF es un firmware no oficial; la instalación es bajo el propio riesgo de quien la realiza. Es recomendable hacer primero un respaldo del FM-1 con un Seeed XIAO RP2040 y <a href="https://github.com/kurogedelic/FM-1-transporter">FM-1 Transporter</a>. Lo que haya en el sample de usuario USR4 se pierde.</div>
+<section id="install">
+  <h2>9. Installing and going back</h2>
+  <div class="note warn"><b>Before installing.</b> LIVEnPERF is unofficial firmware; you install it at your own risk. Back up your FM-1 first with a Seeed XIAO RP2040 and <a href="https://github.com/kurogedelic/FM-1-transporter">FM-1 Transporter</a>. Anything in user sample slot USR4 is lost.</div>
   <ul>
-    <li><b>Instalar</b>: igual que SLOOP, con el archivo <code>.fwsc</code> de la <a href="https://github.com/jimmhyaraya/livenperf/releases">página de versiones</a>.</li>
-    <li><b>Volver al firmware anterior</b>: instalar de nuevo ese firmware (SLOOP u otro) con el mismo método.</li>
-    <li><b>Modo de rescate USB</b>: mantener OCT− al encender.</li>
-    <li><b>Si no arranca</b>: recuperar con el XIAO RP2040 y FM-1 Transporter, usando el respaldo.</li>
-    <li><b>Antes de tocar en vivo</b>: revisar el uso de CPU en GLO → SYSTEM, KNOB 4 (con USB conectado) con las canciones del show.</li>
+    <li><b>Install</b>: the same way as SLOOP, with the <code>.fwsc</code> file from the <a href="https://github.com/jimmhyaraya/livenperf/releases">releases page</a>.</li>
+    <li><b>Go back to the previous firmware</b>: install that firmware again (SLOOP or another) with the same method.</li>
+    <li><b>USB rescue mode</b>: hold OCT− while powering on.</li>
+    <li><b>If it does not boot</b>: restore it with the XIAO RP2040 and FM-1 Transporter, from your backup.</li>
+    <li><b>Before playing live</b>: check the CPU load in GLO → SYSTEM, KNOB 4 (with USB connected) with the show's songs, especially with LINK and drum grooves.</li>
   </ul>
 </section>
 
-<section id="emulador">
-  <h2>10. Usar el emulador</h2>
-  <p>El <a href="../emu/">emulador</a> corre el mismo firmware en el navegador, sin FM-1. Lo que se guarda queda en ese navegador. Atajos del teclado del computador:</p>
+<section id="emulator">
+  <h2>10. Using the emulator</h2>
+  <p>The <a href="../emu/">emulator</a> runs the same firmware in the browser, without an FM-1. What you save stays in that browser. Computer keyboard shortcuts:</p>
   <ul>
-    <li><kbd>A</kbd> a <kbd>'</kbd>: teclas blancas; <kbd>W</kbd> a <kbd>[</kbd>: negras.</li>
-    <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− y OCT+.</li>
-    <li><kbd>1</kbd> a <kbd>=</kbd>: los botones, de FX a REC.</li>
+    <li><kbd>A</kbd> to <kbd>'</kbd>: white keys; <kbd>W</kbd> to <kbd>[</kbd>: black keys.</li>
+    <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− and OCT+.</li>
+    <li><kbd>1</kbd> to <kbd>=</kbd>: the buttons, from FX to REC.</li>
     <li><kbd>↑</kbd> <kbd>↓</kbd>: SELECT. <kbd>←</kbd> <kbd>→</kbd>: ALGORITHM.</li>
-    <li>Las perillas se giran arrastrando con el mouse o el dedo. Shift-clic deja un botón apretado (útil para mantener HOME 3 s).</li>
+    <li>Turn the knobs by dragging with the mouse or a finger. Shift-click keeps a button pressed (useful to hold HOME for 3 s).</li>
   </ul>
 </section>
 </main>
 
 <footer>
-  LIVEnPERF por Jimmhy Araya, basado en SLOOP (isod89) y Felucca (Leo Kuroshita, Hügelton Instruments) ·
+  LIVEnPERF by Jimmhy Araya, based on SLOOP (isod89) and Felucca (Leo Kuroshita, Hügelton Instruments) ·
   <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> ·
-  <a href="https://github.com/jimmhyaraya/livenperf">Código fuente</a><br>
-  M-VAVE y FM-1 son marcas de sus respectivos dueños. LIVEnPERF no está afiliado ni respaldado por ellos.
+  <a href="https://github.com/jimmhyaraya/livenperf">Source code</a><br>
+  M-VAVE and FM-1 are trademarks of their respective owners. LIVEnPERF is not affiliated with or endorsed by them.
 </footer>
 </body>
 </html>

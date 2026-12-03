@@ -1,171 +1,170 @@
 LIVEnPERF
 =========
 
-Firmware orientado a tocar en vivo para el M-VAVE FM-1. Es un fork de SLOOP 2.8.5
-(github.com/isod89/sloop-fm1, commit bac9c05), que a su vez deriva de Felucca.
-Licencia GPL-3.0-only, igual que el proyecto original.
+Live-performance firmware for the M-VAVE FM-1. It is a fork of SLOOP 2.8.5
+(github.com/isod89/sloop-fm1, commit bac9c05), which itself derives from Felucca.
+License GPL-3.0-only, the same as the original project.
 
-ESTADO: VERSIÓN 0.2 (PRUEBA, SIN MEDIR AÚN EN UN FM-1)
------------------------------------------------------
-Cambios respecto de SLOOP 2.8.5: la pantalla de inicio (firmware/src/splash.c: el logo
-LIVEnPERF, "MADE FOR LIVE ARTISTS", la versión, "based on sloop / felucca" y "by jimmhy
-araya"), las canciones y el setlist, la pantalla ESCENARIO, el modo SHOW, las escenas, el
-arpegiador PAT, LINK, los ritmos de batería y los grooves propios, y el retiro del
-secuenciador de notas de la interfaz (secciones siguientes). El motor de sonido es el de SLOOP.
-Emulador en el navegador: https://jimmhyaraya.github.io/livenperf/emu/
-Manual de uso: https://jimmhyaraya.github.io/livenperf/manual/
+STATUS: VERSION 0.2 (TEST RELEASE, NOT YET MEASURED ON AN FM-1)
+--------------------------------------------------------------
+Changes from SLOOP 2.8.5: the boot screen (firmware/src/splash.c: the LIVEnPERF logo,
+"MADE FOR LIVE ARTISTS", the version, "based on sloop / felucca" and "by jimmhy araya"),
+songs and the setlist, the STAGE screen, SHOW mode, scenes, the PAT arpeggiator, LINK, the
+drum grooves and user grooves, and the note sequencer removed from the interface (sections
+below). The sound engine is SLOOP's.
+Browser emulator: https://jimmhyaraya.github.io/livenperf/emu/
+User manual: https://jimmhyaraya.github.io/livenperf/manual/
 
-Para ver la pantalla en el computador, sin FM-1: el test de UI de host
-(tests/ui_pages_test.c, parte de tests/run_tests.sh) la dibuja en page-splash.ppm.
+To see the screen on a computer without an FM-1: the host UI test
+(tests/ui_pages_test.c, part of tests/run_tests.sh) draws it into page-splash.ppm.
 
-CÓMO SE COMPILA
----------------
-El paquete instalable (.fwsc) necesita el toolchain de JieLi para Linux y el AC79 SDK
-(ver BUILDING.md). La vía más simple es GitHub Actions: .github/workflows/release.yml usa
-el flujo comunitario zvenson/fm1-build@v1. Al subir un tag como v0.1, GitHub compila,
-corre la suite completa de tests y publica el .fwsc como Release de ese tag.
-Cada push a la rama livenperf solo compila (sin tests ni Release), como chequeo rápido.
-
-Identidad del paquete: --release 0.1 genera FM-1_901. En la familia Felucca esa identidad
-no distingue firmwares (Felucca, SLOOP y otros usan FM-1_9XY); los instaladores los
-distinguen por el texto de versión que responde el firmware.
-
-INSTALACIÓN Y RECUPERACIÓN
---------------------------
-Se instala igual que SLOOP (instalador web o tools/fm1_install.py). Rescate por USB: mantener
-OCT- al encender. Si el FM-1 no arranca en absoluto, la recuperación requiere FM-1-transporter
-(github.com/kurogedelic/FM-1-transporter) con un Seeed XIAO RP2040.
-La instalación de firmware no oficial es bajo el propio riesgo de quien la realiza.
-
-CANCIONES Y SETLIST
--------------------
-El botón SAVE abre las páginas de canciones (también desde TRACKS). Con SELECT se recorren:
-  SETLIST  KNOB 1 posición, KNOB 2 canción en esa posición (-- la quita), KNOB 3 mover,
-           KNOB 4 ir a esa canción.
-  SONG     KNOB 1 BPM, KNOB 2 tonalidad, KNOB 3 escala, KNOB 4 compás.
-  SONGS    KNOB 1 espacio (S01 a S27), KNOB 2 cargar, KNOB 3 borrar, KNOB 4 guardar
-           (las tres acciones piden un segundo giro para confirmar).
-  NAME     nombre de la canción cargada: KNOB 1 posición, KNOB 2 letra, KNOB 3 borrar,
-           KNOB 4 guardar.
-  Después siguen las páginas de SLOOP (PRESETS, USER, SECTION, TOOLS).
-Una canción guarda los cuatro sonidos completos de las pistas, BPM, swing, tonalidad,
-escala, compás y nombre. Si la música está sonando, la canción elegida queda en espera y se
-carga al detener (PLAY).
-Las canciones ocupan la memoria del sample de usuario USR4, que deja de estar disponible
-(USR1 a USR3 se mantienen). USR4 y USR3+4 ya no aparecen en las listas de SAMPLE, GRAIN ni de kits.
-
-SONIDOS Y ESCENAS (fase 3)
---------------------------
-Cada canción tiene hasta 7 sonidos y hasta 8 escenas. Una escena dice qué sonido toca cada
-pista de síntesis (1 a 3, o ninguno) y si la batería suena. Al cargar una canción se aplica
-la escena 1. Una canción nueva parte con los sonidos 1 a 4 (las tres pistas y la batería) y una
-escena.
-  SOUNDS    KNOB 1 sonido 1-7 (la lista marca qué pista lo tiene: T1, T2, T3, DR);
-            KNOB 2 TO carga ese sonido en la pista seleccionada; KNOB 3 STORE guarda el sonido
-            de la pista seleccionada en ese número; KNOB 4 CLEAR lo vacía (no si una pista lo usa).
-            Las tres acciones piden un segundo giro. STORE y CLEAR graban al momento.
-  SCENES    KNOB 1 escena (la última fila, NEW, crea una copia de la anterior al editarla);
-            KNOB 2, 3 y 4 el sonido de las pistas 1, 2 y 3 ("--" = en silencio). Se escucha al
-            momento. Si tres sonidos polifónicos suenan juntos se muestra un aviso (comparten
-            8 voces).
-  SCENES 2  KNOB 2 DRUMS: OFF, KEYS (batería solo por teclas) o uno de 22 ritmos incluidos; KNOB 3 FX: SND (los envíos DLY / REV de cada sonido) o
-            DRY (las tres pistas sin envíos); KNOB 4 ERASE borra la escena (la 1 no se borra).
-  SCENES 3  KNOB 2, 3 y 4 el arpegiador de las pistas 1, 2 y 3: SND (el del sonido), OFF, UP,
-            DN, ... Un punto en la lista marca las escenas con arpegiador o FX propios.
-  SCN LINK  KNOB 2, 3 y 4 LINK de las pistas 1, 2 y 3: con dos o más enlazadas, las teclas
-            tocan todas (si la pista seleccionada es una de ellas), cada una con su escala.
-  SCN NAME  KNOB 2 posición (1-6), KNOB 3 carácter (el espacio borra), KNOB 4 COLOR (8 colores;
-            cada escena nueva toma uno distinto). Sin nombre se ve "SCN n". En ESCENARIO la
-            escena aparece en una franja de su color; el nombre también en el aviso al cambiar.
-El arpegiador y los envíos de una escena no se graban en el sonido: al guardar, cada sonido
-conserva sus propios valores, que vuelven en las escenas que dicen SND.
-Las escenas se guardan solas 1,5 s después del último cambio (con la música detenida) y al
-guardar la canción. SONGS > SAVE guarda cada pista en el sonido del que vino.
-En ESCENARIO (ensayo y Show): ENV y LFO pasan a la escena anterior y siguiente, al momento.
-En Show, SEQ abre la capa STAGE: la siguiente tecla blanca elige (1-8 escena, 9-15 sonido
-para la pista seleccionada); esa tecla no suena. SEQ otra vez la cierra.
-
-HOLD TGL (fase 6)
------------------
-ARP > ARP 2 > HOLD tiene un tercer valor, TGL (con el arpegiador en OFF): cada tecla prende su
-nota y la misma tecla la apaga; las demás siguen sonando. Se guarda con el sonido.
-
-PATRÓN DE NOTAS FIJAS: ARP PAT (fase 6)
----------------------------------------
-El arpegiador tiene un modo más, PAT: toca notas grabadas de antemano, en orden, mientras se
-mantiene cualquier tecla. Las notas no se transportan con la tecla que se toca.
-  ARP PAT   KNOB 1 REC (ON: cada tecla se agrega al patrón, hasta 16 notas, y suena tal cual;
-            se apaga al salir de la página o cambiar de pista); KNOB 2 UNDO borra la última;
-            KNOB 3 CLEAR (dos giros) lo borra todo; KNOB 4 MODE PAT / OFF.
-Velocidad, gate, swing, octavas y HOLD son los de ARP y ARP 2. Cada sonido de la canción guarda
-su patrón al guardar la canción. Desde la 0.2 una canción tiene 7 sonidos (el espacio del
-octavo guarda los patrones); las canciones anteriores se leen, sin su sonido 8.
-
-RITMOS DE BATERÍA Y CAMBIO DE ESCENA (fase 7.1)
------------------------------------------------
-Ritmos: ROCK, ROCK 2, POP, BALAD, HALF, FUNK, DISCO, HOUSE, HIPHOP, BREAK, DEMBOW, REGGAE,
-CUMBIA, BOSSA, SAMBA, SHUFL, JAZZ, 6/8, WALTZ, PERC, TOMS, CLICK. Suenan con PLAY, al tempo de
-la canción; al cambiar de escena tocando, el nuevo sigue en el mismo lugar del compás.
-Una pista que la escena nueva deja en silencio suelta sus notas y deja sonar su release; una
-pista que cambia de sonido corta el anterior en ~6 ms (un motor por pista).
-
-GROOVES PROPIOS (fase 7.2)
---------------------------
-8 grooves propios (USER 1-8), guardados con el setlist. La grilla de batería volvió: en la
-pista de batería, EDIT pasa por KIT -> SOUND -> GRID (teclas blancas = pasos, KNOB 1 sonido).
-  GROOVES   KNOB 1 el groove (los 22 incluidos y USER 1-8); KNOB 2 LOAD (dos giros) lo carga
-            en la batería para escucharlo y editarlo; KNOB 3 SAVE (dos giros) guarda la batería
-            en el USER elegido (16 pasos, los 6 sonidos con más golpes); KNOB 4 CLEAR lo borra.
-En SCENES 2 > DRUMS, USER 1-8 aparecen después de los incluidos.
-
-NAVEGACIÓN POR MIDI (fase 4)
-----------------------------
-GLO > MIDI 4: KNOB 1 SHOW, el canal (OFF o 1-16), KNOB 2 PC (SONG u OFF). Se guarda con el setlist.
-En ese canal:
-  Program Change n     canción n+1 del setlist (con la música en marcha queda en espera)
-  CC 20 / CC 21        canción anterior / siguiente (valor 64 o más: un pedal al pisar)
-  CC 22 / CC 23        escena anterior / siguiente
-  CC 24                tap tempo
-  CC 25                escena directa: valor 0-7 = escena 1-8
-Esos CC y los Program Change del canal SHOW no llegan a las pistas. Con PC en OFF, los Program
-Change siguen cambiando el sonido de las pistas como en SLOOP.
-Con reloj MIDI externo (GLO > SYSTEM > SYNC en USB o TRS, y el reloj llegando) el tap tempo no cambia el BPM y muestra "EXT CLOCK".
-
-PANTALLA ESCENARIO, ENSAYO Y SHOW
----------------------------------
-SEQ (toque) abre y cierra la pantalla ESCENARIO; HOME también la abre desde las páginas de
-canciones. Ahí EDIT y GLO pasan a la canción anterior y siguiente del setlist.
-Mantener HOME 3 segundos en ESCENARIO cambia entre ENSAYO (REH, azul) y SHOW (rojo):
-  En SHOW solo funcionan EDIT / GLO (canciones; el mismo botón otra vez mientras una canción
-  espera la carga de inmediato), ENV / LFO (escenas), SEQ (capa STAGE), PLAY, REC (tap tempo),
-  OCT- / OCT+, MASTER y el teclado.
-  Las perillas y el resto de los botones quedan bloqueados ("SHOW LOCK"). HOME (toque) muestra
-  el setlist. Nada se escribe en la memoria flash mientras dura el Show.
-  Si el FM-1 se apaga en SHOW, al encender vuelve a SHOW con la primera canción del setlist.
-  Mantener HOME 3 segundos vuelve a ENSAYO.
-  Si la canción cargada tiene cambios sin guardar al pedir SHOW, aparece "NOT SAVED":
-  GLO guarda y entra a SHOW, EDIT descarta (vuelve la canción guardada) y entra, HOME cancela.
-
-SECUENCIADOR FUERA DE LA INTERFAZ
----------------------------------
-El secuenciador de SLOOP sigue en el código, pero la interfaz ya no lo ofrece:
-  SEQ (toque) abre ESCENARIO; mantenido, ya no abre los pasos.
-  EDIT (toque) abre las páginas EDIT; mantenido, ya no borra notas ni hace deshacer.
-  SAVE (toque) abre las canciones; mantenido, ya no maneja secciones.
-  REC es tap tempo (dos toques o más); ya no graba ni borra la pista al mantenerlo.
-  En la pista de batería, EDIT abre KIT y SOUND (sin la grilla de pasos).
-  La pantalla TRACKS muestra SWING, LEVEL y PAN; KNOB 3 queda libre (sin largo de patrón,
-  sin pasos, sin LOOP ni secciones).
-  FX, ARP, SEL y GLO mantenidos funcionan como en SLOOP.
-Las pruebas heredadas del secuenciador de SLOOP se compilan con LNP_SEQ_UI=1, que restituye la
-interfaz original solo para ellas.
-
-PRÓXIMOS PASOS
---------------
-Medir el uso de CPU en el FM-1 (GLO > SYSTEM, KNOB 4) antes de usarlo en vivo.
-Fase 5 según la especificación.
-
-CRÉDITOS
+BUILDING
 --------
-SLOOP por isod89. Felucca por Leo Kuroshita (@kurogedelic), Hügelton Instruments.
-Y cada proyecto acreditado en CREDITS / LICENSES.
+The installable package (.fwsc) needs the JieLi toolchain for Linux and the AC79 SDK
+(see BUILDING.md). The simplest route is GitHub Actions: .github/workflows/release.yml uses
+the community workflow zvenson/fm1-build@v1. Pushing a tag such as v0.2 builds the firmware,
+runs the full test suite and publishes the .fwsc as that tag's Release.
+Each push to the livenperf branch only builds (no tests, no Release) as a quick check; a push
+to release-check runs the full suite without publishing.
+
+Package identity: --release 0.2 produces FM-1_902. In the Felucca family this identity does
+not tell firmwares apart (Felucca, SLOOP and others use FM-1_9XY); installers tell them apart
+by the version text the firmware reports.
+
+INSTALLING AND RECOVERY
+-----------------------
+Install it the same way as SLOOP (web installer or tools/fm1_install.py). USB rescue: hold
+OCT- while powering on. If the FM-1 does not boot at all, recovery needs FM-1-transporter
+(github.com/kurogedelic/FM-1-transporter) with a Seeed XIAO RP2040.
+Installing unofficial firmware is at your own risk.
+
+SONGS AND SETLIST
+-----------------
+The SAVE button opens the song pages (also from TRACKS). SELECT steps through them:
+  SETLIST  KNOB 1 position, KNOB 2 song at that position (-- removes it), KNOB 3 move,
+           KNOB 4 go to that song.
+  SONG     KNOB 1 BPM, KNOB 2 key, KNOB 3 scale, KNOB 4 time signature.
+  SONGS    KNOB 1 slot (S01 to S27), KNOB 2 load, KNOB 3 erase, KNOB 4 save
+           (all three ask for a second turn to confirm).
+  NAME     name of the loaded song: KNOB 1 position, KNOB 2 letter, KNOB 3 delete,
+           KNOB 4 save.
+  SLOOP's pages follow (PRESETS, USER, SECTION, TOOLS).
+A song stores the tracks' complete sounds, BPM, swing, key, scale, time signature and name.
+If the music is playing, the chosen song is cued and loads when it stops (PLAY).
+Songs use the memory of user sample slot USR4, which is no longer available (USR1 to USR3
+remain). USR4 and USR3+4 no longer appear in the SAMPLE, GRAIN or kit lists.
+
+SOUNDS AND SCENES
+-----------------
+Each song has up to 7 sounds and up to 8 scenes. A scene says which sound each synth track
+plays (1 to 3, or none) and what the drums do. Loading a song applies scene 1. A new song
+starts with sounds 1 to 4 (the three tracks and the drums) and one scene.
+  SOUNDS    KNOB 1 sound 1-7 (the list shows which track holds it: T1, T2, T3, DR);
+            KNOB 2 TO loads that sound into the selected track; KNOB 3 STORE saves the
+            selected track's sound under that number; KNOB 4 CLEAR empties it (not while a
+            track uses it). All three ask for a second turn. STORE and CLEAR save at once.
+  SCENES    KNOB 1 scene (the last row, NEW, creates a copy of the previous one when edited);
+            KNOB 2, 3 and 4 the sound of tracks 1, 2 and 3 ("--" = silent). Heard at once.
+            If three polyphonic sounds play together a warning shows (they share 8 voices).
+  SCENES 2  KNOB 2 DRUMS: OFF, KEYS (drums from the keys only), one of 22 built-in grooves
+            or USER 1-8; KNOB 3 FX: SND (each sound's DLY / REV sends) or DRY (the three
+            tracks without sends); KNOB 4 ERASE deletes the scene (scene 1 stays).
+  SCENES 3  KNOB 2, 3 and 4 the arpeggiator of tracks 1, 2 and 3: SND (the sound's own), OFF,
+            UP, DN, ... A dot in the list marks scenes with their own arpeggiator, FX or LINK.
+  SCN LINK  KNOB 2, 3 and 4 LINK for tracks 1, 2 and 3: with two or more linked, the keys play
+            all of them (when the selected track is one of them), each with its own scale.
+  SCN NAME  KNOB 2 position (1-6), KNOB 3 character (space deletes), KNOB 4 COLOR (8 colors;
+            each new scene takes a different one). Without a name it shows "SCN n". On the
+            STAGE screen the scene shows in a band of its color; the name also shows on change.
+A scene's arpeggiator and sends are not written into the sound: when saving, each sound keeps
+its own values, which come back in scenes set to SND.
+Scenes save themselves 1.5 s after the last change (with the music stopped) and when the song
+is saved. SONGS > SAVE stores each track into the sound it came from.
+On the STAGE screen (rehearsal and Show): ENV and LFO go to the previous and next scene, at once.
+In Show, SEQ opens the STAGE layer: the next white key picks (1-8 scene, 9-15 sound for the
+selected track); that key does not sound. SEQ again closes it.
+Changing scenes while playing: the tempo and the groove's place in the bar are kept. A track
+the new scene silences releases its notes and lets its release ring out; a track that changes
+sound cuts the previous one in ~6 ms (one engine per track).
+
+HOLD TGL
+--------
+ARP > ARP 2 > HOLD has a third value, TGL (with the arpeggiator OFF): each key turns its note
+on and the same key turns it off; the others keep sounding. Saved with the sound.
+
+FIXED-NOTE PATTERN: ARP PAT
+---------------------------
+The arpeggiator has one more mode, PAT: it plays notes recorded beforehand, in order, while any
+key is held. The notes are not transposed by the key played.
+  ARP PAT   KNOB 1 REC (ON: each key is added to the pattern, up to 16 notes, and sounds as is;
+            it turns off when leaving the page or changing track); KNOB 2 UNDO removes the
+            last one; KNOB 3 CLEAR (two turns) removes all; KNOB 4 MODE PAT / OFF.
+Rate, gate, swing, octaves and HOLD are those of ARP and ARP 2. Each sound of the song keeps
+its pattern when the song is saved. Since 0.2 a song has 7 sounds (the 8th sound's space holds
+the patterns); older songs still load, without their sound 8.
+
+DRUM GROOVES
+------------
+Built-in: ROCK, ROCK 2, POP, BALAD, HALF, FUNK, DISCO, HOUSE, HIPHOP, BREAK, DEMBOW, REGGAE,
+CUMBIA, BOSSA, SAMBA, SHUFL, JAZZ, 6/8, WALTZ, PERC, TOMS, CLICK. They play with PLAY at the
+song's tempo; changing scene while playing, the new one continues at the same place in the bar.
+8 user grooves (USER 1-8), stored with the setlist. The drum grid is back: on the drum track,
+EDIT goes KIT -> SOUND -> GRID (white keys = steps, KNOB 1 sound).
+  GROOVES   KNOB 1 the groove (the 22 built-in and USER 1-8); KNOB 2 LOAD (two turns) loads it
+            into the drums to hear and edit it; KNOB 3 SAVE (two turns) stores the drums into
+            the chosen USER slot (16 steps, the 6 sounds with the most hits); KNOB 4 CLEAR.
+Edits in the grid are replaced when changing to a scene with another groove: save them first.
+
+MIDI NAVIGATION
+---------------
+GLO > MIDI 4: KNOB 1 SHOW, the channel (OFF or 1-16), KNOB 2 PC (SONG or OFF). Saved with the setlist.
+On that channel:
+  Program Change n     song n+1 of the setlist (cued while the music plays)
+  CC 20 / CC 21        previous / next song (value 64 or more: a pedal when pressed)
+  CC 22 / CC 23        previous / next scene
+  CC 24                tap tempo
+  CC 25                direct scene: value 0-7 = scene 1-8
+Those CCs and the SHOW channel's Program Changes do not reach the tracks. With PC OFF, Program
+Changes still change the tracks' sounds as in SLOOP.
+With an external MIDI clock (GLO > SYSTEM > SYNC on USB or TRS, and the clock arriving) tap
+tempo does not change the BPM and shows "EXT CLOCK".
+To listen to one channel only: GLO > MIDI 2 IN = CH n, or a track channel with OTHER = OFF.
+
+STAGE SCREEN, REHEARSAL AND SHOW
+--------------------------------
+SEQ (tap) opens and closes the STAGE screen; HOME also opens it from the song pages. There,
+EDIT and GLO go to the previous and next song of the setlist.
+Holding HOME for 3 seconds on the STAGE screen switches between REHEARSAL (REH, blue) and SHOW (red):
+  In SHOW only EDIT / GLO (songs; the same button again while a song is cued loads it at once),
+  ENV / LFO (scenes), SEQ (STAGE layer), PLAY, REC (tap tempo), OCT- / OCT+, MASTER and the
+  keyboard work.
+  The knobs and the other buttons are locked ("SHOW LOCK"). HOME (tap) shows the setlist.
+  Nothing is written to flash memory during the Show.
+  If the FM-1 is switched off in SHOW, it comes back in SHOW with the setlist's first song.
+  Holding HOME for 3 seconds goes back to REHEARSAL.
+  If the loaded song has unsaved changes when asking for SHOW, "NOT SAVED" appears:
+  GLO saves and enters SHOW, EDIT discards (the saved song comes back) and enters, HOME cancels.
+
+NOTE SEQUENCER OUT OF THE INTERFACE
+-----------------------------------
+SLOOP's sequencer is still in the code, but the interface no longer offers note sequencing:
+  SEQ (tap) opens the STAGE screen; held, it no longer opens the steps.
+  EDIT (tap) opens the EDIT pages; held, it no longer deletes notes or undoes.
+  SAVE (tap) opens the songs; held, it no longer handles sections.
+  REC is tap tempo (two taps or more); holding it no longer records or clears the track.
+  On the drum track, EDIT opens KIT, SOUND and GRID (the drum grid, for the user grooves).
+  The TRACKS screen shows SWING, LEVEL and PAN; KNOB 3 is free (no pattern length, no steps,
+  no LOOP or sections).
+  FX, ARP, SEL and GLO held work as in SLOOP.
+SLOOP's inherited sequencer tests are built with LNP_SEQ_UI=1, which restores the original
+interface for them only.
+
+NEXT STEPS
+----------
+Measure the CPU load on the FM-1 (GLO > SYSTEM, KNOB 4) before playing live.
+Flash: about 6.7 KB left for new features.
+
+CREDITS
+-------
+SLOOP by isod89. Felucca by Leo Kuroshita (@kurogedelic), Hügelton Instruments.
+And every project credited in CREDITS / LICENSES.
