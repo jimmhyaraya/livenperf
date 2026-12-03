@@ -504,21 +504,27 @@ int main(void)
         lnp_knob(GR_LSCN2, 2, -1);
         CHECK(trk[0].p[P_AMODE] == a0 && trk[0].p[P_DLY] == d0 && trk[2].p[P_DLY] == d0,
               "SND again: the track's own arp and sends back");
-        lnp_knob(GR_LSCNN, 2, 1);                        /* the name: "A", then "AB", DEL at 1: "B" */
+        lnp_knob(GR_LSCNN, 2, 1);                        /* the name: "A", then "AB", a space at 2: "A" again */
         lnp_knob(GR_LSCNN, 1, 1);
         lnp_knob(GR_LSCNN, 2, 2);
         CHECK(lnp_scn_name(0, nb) == 2 && strcmp(nb, "AB") == 0, "SCN NAME: AB (%s)", nb);
-        lnp_knob(GR_LSCNN, 1, -1);
-        lnp_knob(GR_LSCNN, 3, 1);
-        CHECK(lnp_scn_name(0, nb) == 1 && strcmp(nb, "B") == 0, "SCN NAME: DEL (%s)", nb);
+        lnp_knob(GR_LSCNN, 2, -2);
+        CHECK(lnp_scn_name(0, nb) == 1 && strcmp(nb, "A") == 0, "SCN NAME: a space at the end drops out (%s)", nb);
+        CHECK(lnp_scn_col(0) == 0 && lnp_scn_col(1) == 1, "phase 6: each scene its own colour by default");
+        lnp_knob(GR_LSCNN, 3, 1);                        /* COLOR: blue -> green */
+        CHECK(lnp_scn[0].col == 2 && lnp_scn_col(0) == 1, "SCN NAME > COLOR: the next one (%u)", (unsigned)lnp_scn[0].col);
         lnp_knob(GR_LSCN3, 2, 1);                        /* ARP 2: OFF, kept with the setlist */
         lnp_set_save();
         lnp_scn_read(lnp_cur, rd);
-        CHECK(rd[0].name[0] == 'B' && rd[0].arp[1] == 1 && !rd[0].dry, "the scene's name and arp saved with the setlist");
+        CHECK(rd[0].name[0] == 'A' && rd[0].arp[1] == 1 && !rd[0].dry && rd[0].col == 2,
+              "the scene's name, colour and arp saved with the setlist");
         lnp_scene_step(0);
-        CHECK(strcmp(ui.msg, "SCENE B") == 0, "said by its name (%s)", ui.msg);
+        CHECK(strcmp(ui.msg, "SCENE A") == 0, "said by its name (%s)", ui.msg);
         lnp_knob(GR_LSCN3, 2, -1);
-        lnp_knob(GR_LSCNN, 3, 1);
+        lnp_sn_pos = 0;
+        lnp_knob(GR_LSCNN, 2, -1);
+        lnp_knob(GR_LSCNN, 3, -1);
+        CHECK(lnp_scn_name(0, nb) == 0 && lnp_scn_col(0) == 0, "name and colour back");
         lnp_set_save();
     }
     {                                                    /* phase 4: the Show channel (GLO > MIDI 4) */

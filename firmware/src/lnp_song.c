@@ -58,7 +58,7 @@ typedef struct {
     uint8_t arp[3];                              /* tracks 1..3's arpeggiator: 0 the sound's own, else 1 + P_AMODE */
     uint8_t dry;                                 /* bit t: track t without its DLY / REV sends (0: the sound's) */
     char name[6];                                /* ASCII 32..126, 0-padded; empty: "SCN n" (phase 3, v2) */
-    uint8_t rsv;
+    uint8_t col;                                 /* its colour: 0 by its number (LNP_SCOL), 1..8 one of them (phase 6) */
 } lnp_scn_t;
 typedef struct {
     lnp_set_t set;
@@ -474,6 +474,15 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
     lnp_gen++;
     ui.force = 1;
 }
+/* phase 6: the scenes' colours, told apart on the small screen (a scene's own, or by its number: each new one another) */
+static const uint16_t LNP_SCOL[8] = {RGB(60, 140, 255), RGB(60, 220, 120), RGB(255, 210, 40), RGB(255, 140, 40),
+                                     RGB(255, 70, 70), RGB(230, 100, 230), RGB(60, 215, 230), RGB(225, 225, 225)};
+static const char *const LNP_SCOLN[8] = {"BLUE", "GREEN", "YELLW", "ORANG", "RED", "PINK", "CYAN", "WHITE"};
+UI_SMALL static uint32_t lnp_scn_col(uint32_t n)           /* scene n's colour, 0..7 */
+{
+    uint32_t c = n < LNP_SCN ? lnp_scn[n].col : 0u;
+    return c >= 1u && c <= 8u ? c - 1u : n % 8u;
+}
 /* scene n's name (b holds 7; spaces at the end dropped), 0 when it has none */
 UI_SMALL static uint32_t lnp_scn_name(uint32_t n, char *b)
 {
@@ -786,13 +795,14 @@ UI_SMALL static void lnp_graph(uint32_t g)
         }
         tag[0] = (char)('1' + lnp_scn_sel);
         tag[1] = 0;
-        cv_text(14, 14, &FONT_S, tag, C_GRAY);
+        cv_text(14, 14, &FONT_S, tag, LNP_SCOL[lnp_scn_col(lnp_scn_sel)]);
         for (i = 0; i < 6u; i++, x += 24) {
             c[0] = lnp_scn[lnp_scn_sel].name[i];
             if (i == lnp_sn_pos)
                 cv_rect((int32_t)x - 1, 40, 22, 3, TE_COL[1]);
             if (c[0] > ' ' && c[0] < 127)
-                cv_text((int32_t)x + (22 - (int32_t)text_w(&FONT_L, c)) / 2, 4, &FONT_L, c, i == lnp_sn_pos ? C_WHITE : C_HI);
+                cv_text((int32_t)x + (22 - (int32_t)text_w(&FONT_L, c)) / 2, 4, &FONT_L, c,
+                        i == lnp_sn_pos ? C_WHITE : LNP_SCOL[lnp_scn_col(lnp_scn_sel)]);
             else
                 cv_rect((int32_t)x + 8, 34, 6, 2, C_DIM);
         }
@@ -812,7 +822,7 @@ UI_SMALL static void lnp_graph(uint32_t g)
                 cv_rect(4, y + 6, 3, 3, C_WHITE);
             tag[0] = (char)('1' + sc);
             tag[1] = 0;
-            cv_text(14, y, &FONT_S, sc == n ? "+" : tag, sel ? C_WHITE : C_GRAY);
+            cv_text(14, y, &FONT_S, sc == n ? "+" : tag, sc == n ? C_GRAY : LNP_SCOL[lnp_scn_col(sc)]);
             if (sc == n) {
                 cv_text(30, y, &FONT_S, "NEW", sel ? C_WHITE : C_DIM);
                 break;
@@ -941,7 +951,8 @@ UI_SMALL static void lnp_columns(uint32_t g)
             if (c[0] <= ' ' || c[0] >= 127)
                 str_cpy(c, "SPC", sizeof c);
             draw_column(2, "CHAR", ex ? c : "--", "", ex ? VAL(2u) : C_DIM, -1, ICON_AUTO);
-            draw_column(3, "DEL", "--", "", ex ? C_HI : C_DIM, -1, ICON_AUTO);
+            draw_column(3, "COLOR", ex ? LNP_SCOLN[lnp_scn_col(lnp_scn_sel)] : "--", "",
+                        ex ? LNP_SCOL[lnp_scn_col(lnp_scn_sel)] : C_DIM, -1, ICON_AUTO);
             return;
         }
         for (t = 0; t < 3u; t++) {
@@ -1156,7 +1167,8 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             if (sc >= LNP_SCN || g != GR_LSCN)
                 return;
             lnp_scn[sc] = lnp_scn[sc - 1u];
-            memset(lnp_scn[sc].name, 0, sizeof lnp_scn[sc].name);   /* (its own name, later) */
+            memset(lnp_scn[sc].name, 0, sizeof lnp_scn[sc].name);   /* (its own name, later; */
+            lnp_scn[sc].col = 0;                                      /* its colour by its number) */
             n = sc + 1u;
         }
         if (g == GR_LSCN) {                              /* TRK 1..3: "--" or one of the song's synth sounds */
@@ -1181,16 +1193,17 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
                 lnp_gen++;
                 return;
             }
+            if (slot == 3u) {                            /* COLOR: the next / previous of the eight */
+                lnp_scn[sc].col = (uint8_t)(1u + (lnp_scn_col(sc) + 8u + (uint32_t)(steps % 8)) % 8u);
+                lnp_set_touch();
+                return;
+            }
             for (i = 0; i < 6u; i++)
                 if (nm[i] < 32 || nm[i] > 126)
                     nm[i] = ' ';
             if (slot == 2u) {
                 uint32_t c = lnp_char_at(nm[lnp_sn_pos]);
                 nm[lnp_sn_pos] = LNP_CHARS[((int32_t)c + steps % (int32_t)LNP_NCHARS + (int32_t)LNP_NCHARS) % (int32_t)LNP_NCHARS];
-            } else if (steps > 0) {                      /* DEL: the character out, the rest moves left */
-                for (i = lnp_sn_pos; i < 5u; i++)
-                    nm[i] = nm[i + 1u];
-                nm[5] = ' ';
             } else {
                 return;
             }
@@ -1368,7 +1381,7 @@ UI_SMALL static void lnp_stage_draw(void)
         fmt_int(b + str_len(b), (int32_t)lnp_scn_count());
         {                                                /* (a long name: left of PLAY / STOP, never under it) */
             int32_t xs = 228 - (int32_t)text_w(&FONT_S, song.playing ? "PLAY" : "STOP") - (int32_t)text_w(&FONT_S, b);
-            cv_text(xs < 132 ? xs : 132, 2, &FONT_S, b, TE_COL[1]);
+            cv_text(xs < 132 ? xs : 132, 2, &FONT_S, b, LNP_SCOL[lnp_scn_col(lnp_scene)]);
         }
     }
     cv_text(236 - text_w(&FONT_S, song.playing ? "PLAY" : "STOP"), 2, &FONT_S, song.playing ? "PLAY" : "STOP",
@@ -1378,6 +1391,14 @@ UI_SMALL static void lnp_stage_draw(void)
     else
         str_cpy(nm, "NO SONG", sizeof nm);
     lnp_big(24, nm, lnp_cur != LNP_NONE ? C_WHITE : C_DIM, 3, 2);
+    if (lnp_cur != LNP_NONE) {                           /* phase 6: the scene, a band in its colour */
+        if (!lnp_scn_name(lnp_scene, nm)) {
+            str_cpy(nm, "SCENE ", sizeof nm);
+            fmt_int(nm + 6, (int32_t)lnp_scene + 1);
+        }
+        cv_rect(0, 68, 240, 18, LNP_SCOL[lnp_scn_col(lnp_scene)]);
+        cv_text(120 - (int32_t)text_w(&FONT_S, nm) / 2, 71, &FONT_S, nm, C_BLACK);
+    }
     for (i = 0, x = 4; i < NTRK; i++) {                  /* the sounds playing, in their tracks' colours (silent: */
         if (trk[i].p[P_MUTE])                            /* left out) */
             continue;

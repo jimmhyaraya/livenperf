@@ -71,8 +71,9 @@ escena.
             DRY (las tres pistas sin envíos); KNOB 4 ERASE borra la escena (la 1 no se borra).
   SCENES 3  KNOB 2, 3 y 4 el arpegiador de las pistas 1, 2 y 3: SND (el del sonido), OFF, UP,
             DN, ... Un punto en la lista marca las escenas con arpegiador o FX propios.
-  SCN NAME  KNOB 2 posición (1-6), KNOB 3 carácter, KNOB 4 DEL. Sin nombre se ve "SCN n".
-            El nombre aparece en ESCENARIO y en el aviso al cambiar de escena.
+  SCN NAME  KNOB 2 posición (1-6), KNOB 3 carácter (el espacio borra), KNOB 4 COLOR (8 colores;
+            cada escena nueva toma uno distinto). Sin nombre se ve "SCN n". En ESCENARIO la
+            escena aparece en una franja de su color; el nombre también en el aviso al cambiar.
 El arpegiador y los envíos de una escena no se graban en el sonido: al guardar, cada sonido
 conserva sus propios valores, que vuelven en las escenas que dicen SND.
 Las escenas se guardan solas 1,5 s después del último cambio (con la música detenida) y al
