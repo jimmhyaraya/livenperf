@@ -27,7 +27,7 @@ jobs:
       test: |
         if [ "$GITHUB_REF_TYPE" = tag ] || [ "$GITHUB_REF_NAME" = release-check ]; then
           sh ./build.sh > /dev/null
-          r=0; TARGET_BUDGET_WARN=1 sh tests/run_tests.sh || r=1
+          r=0; TARGET_BUDGET_WARN=1 TARGET_DETAIL=1 sh tests/run_tests.sh || r=1
           rm -f build/felucca.fwsc
           exit $r
         fi

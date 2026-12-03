@@ -75,6 +75,25 @@ def cost(insns):
     return {"insns": len(insns), "loop": n, "div": divs, "call": calls, "cost": w}
 
 
+def detail(name, insns):
+    """TARGET_DETAIL=1 (LIVEnPERF): what an over-budget function has in its loops: each loop (head, end, depth),
+    every call and divide in them, to tell a call not inlined any more from a loop the compiler added"""
+    lo = insns[0][0]
+    heads = {}
+    for a, t in insns:
+        m = TARGET.search(t)
+        if m and lo <= int(m.group(1), 16) < a:
+            h = int(m.group(1), 16)
+            heads[h] = max(heads.get(h, a), a)
+    for h, e in sorted(heads.items()):
+        d = sum(1 for h2, e2 in heads.items() if h2 <= h <= e2)
+        print(f"  {name}: loop {h - lo:#06x}..{e - lo:#06x} depth {d}, {sum(1 for a, _ in insns if h <= a <= e)} insns")
+    for a, t in insns:
+        d = sum(1 for h, e in heads.items() if h <= a <= e)
+        if d and (t.startswith("call") or re.search(r"= r\d+ / r\d+", t)):
+            print(f"  {name}: +{a - lo:#06x} depth {d}: {t}")
+
+
 def main():
     if not os.path.exists(dis):
         print(f"target: skip ({dis} missing: run ./build.sh)")
@@ -109,6 +128,8 @@ def main():
                 fail += 1
             elif r["cost"] < b * (1 - TOL):
                 state = f"note: {(r['cost'] / b - 1) * 100:.0f} % (BUDGET_UPDATE=1 to keep it)"
+        if os.environ.get("TARGET_DETAIL") and state.startswith("OVER"):
+            detail(n, fns[n])
         print(f"target: {n:15s} {r['insns']:5d} instructions, {r['loop']:4d} in loops, {r['div']} divides, "
               f"{r['call']:2d} calls there: cost {r['cost']:5d} (budget {b if b is not None else '-'}) {state}")
     return 1 if fail else 0
