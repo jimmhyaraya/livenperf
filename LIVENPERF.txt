@@ -5,12 +5,13 @@ Firmware orientado a tocar en vivo para el M-VAVE FM-1. Es un fork de SLOOP 2.8.
 (github.com/isod89/sloop-fm1, commit bac9c05), que a su vez deriva de Felucca.
 Licencia GPL-3.0-only, igual que el proyecto original.
 
-ESTADO: FASE 2 EN DESARROLLO (0.2 dev)
---------------------------------------
+ESTADO: VERSIÓN 0.2 (PRUEBA, SIN MEDIR AÚN EN UN FM-1)
+-----------------------------------------------------
 Cambios respecto de SLOOP 2.8.5: la pantalla de inicio (firmware/src/splash.c: el logo
 LIVEnPERF, "MADE FOR LIVE ARTISTS", la versión, "based on sloop / felucca" y "by jimmhy
-araya"), las canciones y el setlist, la pantalla ESCENARIO, el modo SHOW y el retiro del
-secuenciador de la interfaz (secciones siguientes). El motor de sonido es el de SLOOP.
+araya"), las canciones y el setlist, la pantalla ESCENARIO, el modo SHOW, las escenas, el
+arpegiador PAT, LINK, los ritmos de batería y los grooves propios, y el retiro del
+secuenciador de notas de la interfaz (secciones siguientes). El motor de sonido es el de SLOOP.
 Emulador en el navegador: https://jimmhyaraya.github.io/livenperf/emu/
 Manual de uso: https://jimmhyaraya.github.io/livenperf/manual/
 
