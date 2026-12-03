@@ -98,7 +98,7 @@ UI_SMALL static void lnp_bank_find(uint32_t b)
     lnp_bank_xip[b] = p && len == sizeof(lnp_song_t) * LNP_PER_BANK ? (const lnp_song_t *)p : 0;
     lnp_gen++;
 }
-static const lnp_song_t lnp_song_none;
+static lnp_song_t lnp_song_none;                   /* (zeros, in RAM: a const one took 1,280 B of the app's flash) */
 UI_SMALL static const lnp_song_t *lnp_song(uint32_t k)
 {
     const lnp_song_t *bk = k < LNP_SONGS ? lnp_bank_xip[k / LNP_PER_BANK] : 0;
