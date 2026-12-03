@@ -1880,6 +1880,26 @@ static uint32_t arp_notes(const track_t *t, uint32_t blocks)   /* the notes the 
     return r;
 }
 static uint32_t set2(uint32_t a, uint32_t b) { return (a + 1u) * 131u + b + 1u; }
+/* LIVEnPERF 6.2: HOLD TGL (arp OFF), a key latches its note and the same key again lets it go; other notes stay */
+static void t_holdtgl(void)
+{
+    track_t *t = &trk[0];
+    reset(120);
+    song.sel = 0; song.octave = 0;
+    t->p[P_AMODE] = 0; t->p[P_AHOLD] = 2; t->p[P_TRANS] = 0; t->p[P_QUANT] = 0; t->p[P_CHORD] = 0;
+    t->p[P_VOICE] = V_POLY; t->p[P_REL] = 0;
+    keys(1u << 7); keys(0);                             /* C4 tapped: it goes on */
+    check(sounding(t, 60), "HOLD TGL: a tapped key goes on sounding");
+    keys(1u << 11); keys(0);                            /* E4 tapped: both */
+    check(sounding(t, 60) && sounding(t, 64), "HOLD TGL: another key joins it (no new chord)");
+    keys(1u << 7); keys(0);                             /* C4 again: it stops, E4 stays */
+    run_block(); run_block();
+    check(!sounding(t, 60) && sounding(t, 64), "HOLD TGL: the same key again lets it go, the other stays");
+    keys(1u << 11); keys(0);
+    run_block(); run_block();
+    check(!sounding(t, 64), "HOLD TGL: E4 again: silence");
+    t->p[P_AHOLD] = 0;
+}
 static void t_arp191(void)
 {
     track_t *t = &trk[0];
@@ -2130,6 +2150,7 @@ int main(void)
 {
     t_midich();
     t_arp191();
+    t_holdtgl();
     t_drdly();
     t_tflt();
     t_usbfull();

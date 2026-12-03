@@ -82,6 +82,11 @@ En ESCENARIO (ensayo y Show): ENV y LFO pasan a la escena anterior y siguiente, 
 En Show, SEQ abre la capa STAGE: la siguiente tecla blanca elige (1-8 escena, 9-16 sonido
 para la pista seleccionada); esa tecla no suena. SEQ otra vez la cierra.
 
+HOLD TGL (fase 6)
+-----------------
+ARP > ARP 2 > HOLD tiene un tercer valor, TGL (con el arpegiador en OFF): cada tecla prende su
+nota y la misma tecla la apaga; las demás siguen sonando. Se guarda con el sonido.
+
 NAVEGACIÓN POR MIDI (fase 4)
 ----------------------------
 GLO > MIDI 4: KNOB 1 SHOW, el canal (OFF o 1-16), KNOB 2 PC (SONG u OFF). Se guarda con el setlist.

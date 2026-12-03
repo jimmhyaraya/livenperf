@@ -1927,7 +1927,16 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
         }
     }
     arm_start(t);
-    if (kh_on(t)) {                               /* (2.7) KBD HOLD (before the free take's note: the held notes end
+    if (kh_on(t) && t->p[P_AHOLD] == 2) {         /* LIVEnPERF 6.2, HOLD TGL: a key latches its note, the same key
+                                                   * again lets it go; the other notes held stay */
+        uint32_t ti = trk_index(t) % NTRK, *m = &kh_set[ti][(note >> 5) & 3u], bit = 1u << (note & 31u);
+        if (*m & bit) {
+            *m &= ~bit;
+            input_off_now(t, note);
+            return;
+        }
+        *m |= bit;
+    } else if (kh_on(t)) {                        /* (2.7) KBD HOLD (before the free take's note: the held notes end
                                                    * there first, then this one starts) */
         uint32_t ti = trk_index(t) % NTRK;
         if (!kh_phys[ti])
