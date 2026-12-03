@@ -185,8 +185,16 @@ if [ -z "$SKIP_CPU_VALGRIND" ] && command -v valgrind >/dev/null 2>&1; then expo
 run "regression: golden renders, health, voices, CPU budget" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
 # SLICE (tests/slice_test.c) needs a FELUCCA_SLICE=1 build; the engine is not built by default
 
+# TARGET_BUDGET_WARN=1 (LIVEnPERF's CI, Jim's decision 2026-12-03): reported, not a failure. JieLi's toolchain
+# as fm1-build installs it inlines less than the one the budgets were taken with (SLOOP 2.8.5); to be looked at
+# before installing
+if [ -n "$TARGET_BUDGET_WARN" ]; then
+    echo "== regression: target cost of the render loops (a warning only: TARGET_BUDGET_WARN)"
+    python3 tests/target_budget.py build/felucca.dis tests/target_budget.txt || echo "target cost: OVER BUDGET (warning)"
+else
 run "regression: target cost of the render loops" python3 tests/target_budget.py \
     build/felucca.dis tests/target_budget.txt
+fi
 # the render split over the two cores (fx.c mix_units): the golden renders and tests/mix_split_test.c (three
 # FORMANT, FM6 or PHYS parts, S&H LFOs, mutes, the drums through the SLICER and the FILTER, the metronome: every
 # split of the units against none) under every mode of the host double of core 1, and under ThreadSanitizer
