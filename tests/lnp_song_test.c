@@ -295,6 +295,14 @@ int main(void)
         uint32_t k1, bpm;
         static const uint8_t held[3] = {B_SEQ, B_EDIT, B_SAVE};
         open_page(GR_TRK);
+        {
+            int16_t len0 = TSEL->p[P_SLEN];
+            for (k1 = 0; k1 < 20u; k1++) {
+                encs[panel.enc[EN_K3]] += 2;
+                frames(1);
+            }
+            CHECK(TSEL->p[P_SLEN] == len0, "TRACKS: KNOB 3 leaves the pattern's length alone (%d, was %d)", TSEL->p[P_SLEN], len0);
+        }
         press(B_SEQ);
         CHECK(lnp_stage, "SEQ tapped: the stage screen");
         press(B_SEQ);

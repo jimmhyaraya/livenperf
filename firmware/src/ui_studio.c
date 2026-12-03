@@ -201,7 +201,8 @@ UI_SMALL static void te_header(const char *title, uint16_t tc, uint32_t *cache, 
         loop_pos(TSEL, b);
         cv_text(122, 5, &FONT_S, b, C_WHITE);
     } else {
-        cv_text(122, 5, &FONT_S, arrangement_enabled ? "song" : "loop", TE_G3);
+        if (LNP_SEQ_UI)                                /* (LIVEnPERF: no loop / song mode in the interface) */
+            cv_text(122, 5, &FONT_S, arrangement_enabled ? "song" : "loop", TE_G3);
     }
     for (k = 0; k < 4u; k++)                           /* the four beats of the bar */
         cv_rect(104 + (int32_t)k * 9, 26, 7, 7, playing && beat % 4u == k ? (k ? C_WHITE : TE_RED) : TE_G2);
@@ -238,7 +239,7 @@ UI_SMALL static void studio_tracks_draw(void)
     static uint32_t head, rows[NTRK], footer;
     uint32_t i, j;
     int32_t sect = song.playing && live_sec >= 0 ? live_sec : (int32_t)song.g[G_SLOT] - 1;   /* (2.7.2) the section playing */
-    te_header("tracks", TE_G3, &head, sect);
+    te_header("tracks", TE_G3, &head, LNP_SEQ_UI ? sect : -1);   /* (LIVEnPERF: no sections) */
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         char b[24], e[16];
@@ -278,7 +279,7 @@ UI_SMALL static void studio_tracks_draw(void)
         } else if (silent) {
             cv_text(204, 1, &FONT_S, "mute", TE_G3);
         }
-        for (j = 0; j < 16u; j++) {                    /* the 16 steps in view */
+        for (j = 0; LNP_SEQ_UI && j < 16u; j++) {      /* the 16 steps in view (LIVEnPERF: the sequencer is out) */
             uint32_t p = bank * 16u + j, on = 0;
             if (len <= 16u) {
                 if (p < len) on = trk_step_on(t, p) ? 2u : 1u;
@@ -306,17 +307,19 @@ UI_SMALL static void studio_tracks_draw(void)
     {   /* KNOB 1 swing (the global groove), 2 level, 3 steps, 4 pan of the selected track */
         track_t *t = TSEL;
         static char v[4][8];
-        static const char *const lab[4] = {"swing", "level", "steps", "pan"};
+        static const char *const lab[4] = {"swing", "level", LNP_SEQ_UI ? "steps" : "", "pan"};
         const char *val[4] = {v[0], v[1], v[2], v[3]};
         int32_t ratio[4];
         uint32_t lvl = is_drum(t) ? song.g[G_DRLVL] : t->p[P_LEVEL];
         swing_str(v[0], song.g[G_SWING]);
         fmt_int(v[1], t->p[P_MUTE] ? 0 : (int32_t)lvl * 100 / 127);
         fmt_int(v[2], t->p[P_SLEN]);
+        if (!LNP_SEQ_UI)
+            v[2][0] = 0;                               /* (LIVEnPERF: KNOB 3 free, the pattern's length is out) */
         fmt_int(v[3], t->p[P_PAN]);
         ratio[0] = song.g[G_SWING] * 10;
         ratio[1] = t->p[P_MUTE] ? 0 : (int32_t)lvl * 1000 / 127;
-        ratio[2] = (t->p[P_SLEN] - 1) * 1000 / 63;
+        ratio[2] = LNP_SEQ_UI ? (t->p[P_SLEN] - 1) * 1000 / 63 : 0;
         ratio[3] = (t->p[P_PAN] + 64) * 1000 / 127;
         te_dials(184, lab, val, ratio, song.sel, &footer);
     }

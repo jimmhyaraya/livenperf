@@ -309,6 +309,8 @@ UI_SMALL static void tracks_edit(uint32_t slot, int32_t steps)
         d = is_drum(t) ? &GP[G_DRLVL] : &TP[P_LEVEL];
         break;
     case 2:
+        if (!LNP_SEQ_UI)
+            return;                                       /* (LIVEnPERF: KNOB 3 does nothing, the pattern's length is out) */
         vp = &t->p[P_SLEN];
         d = &TP[P_SLEN];
         break;
