@@ -469,7 +469,7 @@ UI_SMALL static void chain_release(void)
             chain_sec[i] = chain_tap[i];
         chain_i = 0;
         chain_bars = (uint8_t)section_bars(chain_tap[0]);   /* (the first plays already, or is asked for) */
-        chain_n = (uint8_t)(chain_taps < CHAIN_MAX ? chain_taps : CHAIN_MAX);
+        CHAIN_N_SET(chain_taps < CHAIN_MAX ? chain_taps : CHAIN_MAX);
         fm1_irq_on();
     }
     chain_taps = 0;

@@ -12,7 +12,7 @@ import re
 import sys
 from collections import defaultdict
 
-FUNC = re.compile(r"^([0-9a-f]+) <([^>]+)>:\s*$")
+FUNC = re.compile(r"^\s*([0-9a-f]+)\s+<([^>]+)>:\s*$")
 INSN = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 CALL = re.compile(r"\bcall\s+-?\d+\s+<([^+>:]+)")
 PUSH = re.compile(r"\[--sp\]\s*=\s*\{([^}]*)\}")
@@ -93,6 +93,11 @@ def main():
         return 1
     text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
     frames, calls, indirect, first = parse(text)
+    if not frames:
+        print("lnp_stack: no function found; the first lines:")
+        for ln in [x for x in text.splitlines() if x.strip()][:25]:
+            print("lnp_stack: | " + ln)
+        return 0
     if "--sample" in sys.argv:
         name = sys.argv[sys.argv.index("--sample") + 1]
         print(f"lnp_stack: the first instructions of {name}:")

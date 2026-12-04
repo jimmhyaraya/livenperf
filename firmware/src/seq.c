@@ -2637,14 +2637,28 @@ static void click_tick(void)
 /* ---- LIVE SECTIONS (SAVE held + key, ui_layers.c): a section asked for while playing starts on the
  * next bar, every track from its step 0 (as the song does). SONG REC writes the order you play into the
  * song chain (arrangement): each section with the bars it played, from the bar after the arm. */
+#if LNP_SEQ_UI
 static volatile int8_t live_req = -1;              /* section asked for (UI), applied on the next bar */
+#define LIVE_REQ_SET(v) (live_req = (int8_t)(v))
+#else                                              /* LIVEnPERF: no section is ever asked for (the sections and the
+                                                    * editor's chains are out): constants, their code leaves the build */
+#define live_req (-1)
+#define LIVE_REQ_SET(v) ((void)0)
+#endif
 static volatile int8_t live_sec = -1;              /* the section playing: last jumped to, loaded or stored */
 static uint32_t live_bar = 0xFFFFFFFFu;            /* clk_beat / 4 of the last bar seen (= bars the section played) */
 /* QUICK CHAIN (SAVE held, two or more section keys tapped): the sections in order, looped, each for the bars its
  * longest pattern takes (section_bars); the UI writes it whole with the IRQ off, chain_n last (0 = none) */
 #define CHAIN_MAX 8u
 static volatile uint8_t chain_sec[CHAIN_MAX];
-static volatile uint8_t chain_n, chain_i;          /* entries; the one playing (or asked for) */
+#if LNP_SEQ_UI
+static volatile uint8_t chain_n;                   /* entries (0: none) */
+#define CHAIN_N_SET(v) (chain_n = (uint8_t)(v))
+#else
+#define chain_n 0u
+#define CHAIN_N_SET(v) ((void)0)
+#endif
+static volatile uint8_t chain_i;                   /* the one playing (or asked for) */
 static volatile uint8_t chain_bars;                /* the bars it plays */
 static uint32_t section_bars(uint32_t s);         /* project.c (arranger_scene.c) */
 #if LNP_SEQ_UI
@@ -2713,11 +2727,11 @@ static void live_block(void)                       /* once a block while playing
     }
     if (chain_n && live_req < 0 && live_bar >= chain_bars) {   /* the chain: this entry has played its bars */
         chain_i = (uint8_t)((chain_i + 1u) % (chain_n < CHAIN_MAX ? chain_n : CHAIN_MAX));
-        live_req = (int8_t)(chain_sec[chain_i] & 3u);
+        LIVE_REQ_SET(chain_sec[chain_i] & 3u);
     }
     if (live_req >= 0) {
         uint32_t s = (uint32_t)live_req;
-        live_req = -1;
+        LIVE_REQ_SET(-1);
         {                                           /* (the UI asked for a section it checked: no hash here) */
             arrangement_apply(s);
             song.rec = 0;                           /* (a take does not run on into another section) */
@@ -2777,7 +2791,7 @@ static void seq_start(void)
     if (arrangement_enabled && !song.playing) {
         REC_WAIT_SET(0);                              /* song mode plays, it does not record */
         song_backup();
-        chain_n = 0;                               /* (the song, not a quick chain) */
+        CHAIN_N_SET(0);                            /* (the song, not a quick chain) */
     }
     if (!arrangement_start()) return;
 #endif
@@ -2805,8 +2819,8 @@ static void seq_stop(void)
 #if FELUCCA_ARRANGER
     if (song.playing)
         srec_stop();                                /* SONG REC: the order played so far is the song */
-    live_req = -1;
-    chain_n = 0;
+    LIVE_REQ_SET(-1);
+    CHAIN_N_SET(0);
 #endif
     fill_held = 0;                                  /* STOP ends a fill, held or armed */
     fill_arm = 0;
