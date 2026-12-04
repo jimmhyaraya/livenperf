@@ -149,7 +149,8 @@ int main(int argc, char **argv)
     }
     printf("soak: free takes %u, closed into a loop %u\n", ft_starts, ft_count);
     fflush(stdout);
-    if (minutes >= 3u)                                       /* (a shorter run may close none: a smoke test) */
+    if (LNP_SEQ_UI && minutes >= 3u)                         /* (a shorter run may close none: a smoke test; LIVEnPERF's
+                                                              * build has no free takes: REC never arms) */
         assert(ft_count > 0);
     printf("soak: random live use, bounded output, no hanging voices, idle after stop PASS\n");
     return 0;
