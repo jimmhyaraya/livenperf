@@ -177,6 +177,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     <li><b>Elegir los sonidos.</b> En la pantalla TRACKS (los cuatro instrumentos de la escena), <b>ALGORITHM</b> elige la pista que tocan las teclas y <b>KNOB 1</b> o <b>PRESETS</b> cambian su sonido. <span class="btn">SAVE</span> o <span class="btn">EDIT</span> abren sus páginas para ajustarlo; también ENV, LFO, FX y ARP.</li>
     <li><b>Ajustar la canción.</b> En ESCENARIO, tocar <span class="btn">SAVE</span>: se abren las SCENES de la canción. <span class="btn">HOME</span> sube a SONG, donde se ajustan BPM, tonalidad, escala y compás, y otra vez a SETLIST.</li>
     <li><b>Guardar.</b> Una canción nueva: en la página SONGS, elegir un espacio con KNOB 1 y girar <b>KNOB 4 dos veces</b> (el primer giro pide confirmación). La canción se agrega sola al final del setlist. Después, <b>mantener <span class="btn">SAVE</span> 1 segundo</b> en cualquier página de canciones vuelve a guardar la canción cargada. <span class="new">NEW</span></li>
+    <li><b>Guardar con la música detenida.</b> Mientras suena la música, lo que escribe la memoria flash (mantener SAVE, borrar y guardar en SONGS, guardar en NAME, STORE y CLEAR en SOUNDS, SAVE y CLEAR en GROOVES) muestra <b>STOP TO SAVE</b>: borrar la flash silencia el sonido unos 50 ms. Un cambio entre ENSAYO y SHOW hecho mientras suena se guarda al detener la música. <span class="new">NEW</span></li>
     <li><b>Ponerle nombre.</b> En la página NAME: KNOB 1 posición, KNOB 2 letra, KNOB 4 dos veces guarda.</li>
     <li><b>Ir al escenario.</b> Tocar <span class="btn">HOME</span> hasta que aparezca la pantalla ESCENARIO (desde TRACKS, un toque). Mantener <span class="btn">HOME</span> 3 segundos entra en <span class="show">SHOW</span>, y lo mismo para volver a <span class="reh">REH</span>.</li>
   </ol>
@@ -370,6 +371,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     <li>Mantener <span class="btn">HOME</span> 3 segundos en ESCENARIO. Una barra muestra el avance; si se suelta antes, no pasa nada.</li>
     <li>Si la canción tiene cambios sin guardar aparece <b>NOT SAVED</b>: <span class="btn">GLO</span> guarda y entra, <span class="btn">EDIT</span> descarta y entra, <span class="btn">HOME</span> cancela.</li>
     <li>Si el FM-1 se apaga en SHOW, al encender vuelve a SHOW con la primera canción del setlist.</li>
+    <li>Tras un reinicio que no es un apagado (el watchdog o una falla), el FM-1 vuelve de inmediato a la canción y la escena que estaba tocando, en el mismo modo, detenido, y muestra <b>RESUMED</b>. Solo una vez: un segundo reinicio antes de 10 segundos da el arranque habitual. <span class="new">NEW</span></li>
     <li>Al encender en ENSAYO, se abre la pantalla ESCENARIO con la primera canción del setlist (con el setlist vacío, la primera canción guardada). Los cambios que no se guardaron en una canción no se recuperan. <span class="new">NEW</span></li>
     <li>En SHOW, un toque de <span class="btn">HOME</span> muestra el setlist; otro toque vuelve.</li>
   </ul>
@@ -410,7 +412,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     </tbody>
   </table>
   </div>
-  <p>Un pedal actúa al pisarlo (un CC desde 64, una NOTE on). Es recomendable usar para SHOW un canal distinto al de las pistas: lo mapeado y los Program Change no llegan a las pistas. REC (tap tempo en el FM-1) también marca el tiempo, igual que TAP.</p>
+  <p>Un pedal actúa al pisarlo (un CC desde 64, una NOTE on), una vez: vuelve a actuar solo después de soltarlo (un CC bajo 64, una NOTE off), así un CC enviado dos veces no avanza dos veces. Es recomendable usar para SHOW un canal distinto al de las pistas: lo mapeado y los Program Change no llegan a las pistas. REC (tap tempo en el FM-1) también marca el tiempo, igual que TAP.</p>
   <p>Conexión de la pedalera: la entrada MIDI TRS del FM-1 (tipo A), o USB a través de un computador. LIVEnPERF, igual que SLOOP y Felucca, no usa Bluetooth.</p>
 </section>
 

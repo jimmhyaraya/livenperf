@@ -57,6 +57,9 @@ On a page with no level (EDIT, ENV, LFO, FX, ARP, GLO, the drums) SAVE tapped sa
 HOME goes back to the screen it was entered from.
 From level 1, HOME opens the STAGE screen; STAGE <-> TRACKS with HOME.
 SAVE held 1 s on any song page saves the loaded song again (a new song: SONGS, KNOB 4).
+While the music plays, what writes the flash memory (SAVE held, SONGS ERASE / SAVE, NAME SAVE,
+SOUNDS STORE / CLEAR, GROOVES SAVE / CLEAR, NOT SAVED's GLO) shows STOP TO SAVE: a flash erase
+silences the sound for about 50 ms. REHEARSAL / SHOW changed while playing is saved at the stop.
 Sounds, scenes, tracks: the song's 7 sounds are stored snapshots; a scene says which one each
 track loads; the 4 tracks (T1-T3, DR) are what plays. The keys play the selected track
 (ALGORITHM; underlined on STAGE) and EDIT, ENV, LFO, FX, ARP edit it. SCENES KNOB 2-4 select
@@ -162,7 +165,8 @@ KNOB 2 TYPE (CC, NOTE, OFF), KNOB 3 NUM, KNOB 4 LEARN (turn right, press the ped
   CC 26 / CC 27        SND- / SND+: previous / next sound of the song on the selected track
   CC 28                LATCH: holds a key on the selected track (its sound, arpeggio or PAT)
   CC 29                MUTE: silence and every note off; STAGE shows MUTE. Again: sound back.
-A pedal acts when pressed (CC value 64 or more, NOTE on). Saved with the setlist.
+A pedal acts when pressed (CC value 64 or more, NOTE on), once: it acts again only after it is
+released (CC value below 64, NOTE off), so a CC sent twice does not step twice. Saved with the setlist.
 What is mapped and the SHOW channel's Program Changes do not reach the tracks.
 Bluetooth MIDI is not available (like SLOOP and Felucca, the radio stays off): use the TRS MIDI
 input (type A) or USB through a computer. With PC OFF, Program
@@ -185,6 +189,9 @@ Holding HOME for 3 seconds on the STAGE screen switches between REHEARSAL (REH, 
   The knobs and the other buttons are locked ("SHOW LOCK"). HOME (tap) shows the setlist.
   Nothing is written to flash memory during the Show.
   If the FM-1 is switched off in SHOW, it comes back in SHOW with the setlist's first song.
+  After a reset that is not a power-off (the watchdog or a fault), it comes back at once on the song
+  and scene it was playing, in the same mode, stopped, and shows RESUMED (once: a second reset
+  within 10 s gives the usual start).
   At power-on in REHEARSAL the STAGE screen opens with the setlist's first song (empty setlist:
   the first stored song). Changes not saved into a song are not brought back.
   Holding HOME for 3 seconds goes back to REHEARSAL.
@@ -207,8 +214,12 @@ interface for them only.
 
 NEXT STEPS
 ----------
-Measure the CPU load on the FM-1 (GLO > SYSTEM, KNOB 4) before playing live.
-Flash: about 6.7 KB left for new features.
+Measure the CPU load on the FM-1 (GLO > SYSTEM, KNOB 4) before playing live. The host load test
+(tests/lnp_load_test.c) puts the heaviest show (three tracks of 8 voices, arpeggios, effects, drums)
+at about 2x SLOOP's reference case (DIGITAL + PHASE + VOICE, 3 + 3 + 2 notes, drums): the CPU %
+of that case on the FM-1, times that figure, is the show's. A scene change costs no more than the
+show itself. The figures are host ratios, not FM-1 measurements.
+Flash: about 0.4 KB left (the build measures it every time).
 
 CREDITS
 -------

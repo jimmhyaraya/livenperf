@@ -177,6 +177,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     <li><b>Pick the sounds.</b> On the TRACKS screen (the scene's four instruments), <b>ALGORITHM</b> picks the track the keys play and <b>KNOB 1</b> or <b>PRESETS</b> changes its sound. <span class="btn">SAVE</span> or <span class="btn">EDIT</span> open its pages to adjust it; ENV, LFO, FX and ARP too.</li>
     <li><b>Set up the song.</b> On the STAGE screen, tap <span class="btn">SAVE</span>: the song's SCENES open. <span class="btn">HOME</span> goes up to SONG, where you set BPM, key, scale and time signature, and once more to SETLIST.</li>
     <li><b>Save.</b> A new song: on the SONGS page, pick a slot with KNOB 1 and turn <b>KNOB 4 twice</b> (the first turn asks for confirmation). The song is added to the end of the setlist. After that, <b>hold <span class="btn">SAVE</span> for 1 second</b> on any song page to save the loaded song again. <span class="new">NEW</span></li>
+    <li><b>Stopped to save.</b> While the music plays, what writes the flash memory (SAVE held, SONGS erase and save, NAME save, SOUNDS STORE and CLEAR, GROOVES SAVE and CLEAR) shows <b>STOP TO SAVE</b>: erasing the flash silences the sound for about 50 ms. A change between REHEARSAL and SHOW made while playing is saved when the music stops. <span class="new">NEW</span></li>
     <li><b>Name it.</b> On the NAME page: KNOB 1 position, KNOB 2 letter, KNOB 4 twice saves.</li>
     <li><b>Go on stage.</b> Tap <span class="btn">HOME</span> until the STAGE screen appears (from TRACKS, one tap). Hold <span class="btn">HOME</span> for 3 seconds to enter <span class="show">SHOW</span>, and the same to go back to <span class="reh">REH</span>.</li>
   </ol>
@@ -370,6 +371,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     <li>Hold <span class="btn">HOME</span> for 3 seconds on the STAGE screen. A bar shows the progress; let go early and nothing happens.</li>
     <li>If the song has unsaved changes, <b>NOT SAVED</b> appears: <span class="btn">GLO</span> saves and enters, <span class="btn">EDIT</span> discards and enters, <span class="btn">HOME</span> cancels.</li>
     <li>If the FM-1 is switched off in SHOW, it comes back in SHOW with the setlist's first song.</li>
+    <li>After a reset that is not a power-off (the watchdog or a fault), the FM-1 comes back at once on the song and scene it was playing, in the same mode, stopped, and shows <b>RESUMED</b>. Only once: a second reset within 10 seconds gives the usual start. <span class="new">NEW</span></li>
     <li>At power-on in REHEARSAL, the STAGE screen opens with the setlist's first song (with an empty setlist, the first stored song). Changes not saved into a song are not brought back. <span class="new">NEW</span></li>
     <li>In SHOW, a tap of <span class="btn">HOME</span> shows the setlist; another tap goes back.</li>
   </ul>
@@ -410,7 +412,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     </tbody>
   </table>
   </div>
-  <p>A pedal acts when pressed (a CC from 64, a NOTE on). Use a channel for SHOW that differs from the tracks' channels: what is mapped, and the Program Changes, do not reach the tracks. REC (tap tempo on the FM-1) also places the beat, as TAP does.</p>
+  <p>A pedal acts when pressed (a CC from 64, a NOTE on), once: it acts again only after it is released (a CC below 64, a NOTE off), so a CC sent twice does not step twice. Use a channel for SHOW that differs from the tracks' channels: what is mapped, and the Program Changes, do not reach the tracks. REC (tap tempo on the FM-1) also places the beat, as TAP does.</p>
   <p>Connecting a pedal: the FM-1's TRS MIDI input (type A), or USB through a computer. LIVEnPERF, like SLOOP and Felucca, does not use Bluetooth.</p>
 </section>
 
