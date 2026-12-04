@@ -15,7 +15,11 @@ enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_VIS, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOW
 #if FELUCCA_CDC
        MI_SERIAL,
 #endif
-       MI_RATE, MI_FRESO, MI_ADV, MI_DPREV, MI_CPU1, MI_PANEL, MI_LCLEAR, MI_ABOUT, MI_COUNT };
+       MI_RATE, MI_FRESO,
+#if LNP_SEQ_UI
+       MI_ADV,                                     /* (LIVEnPERF: STEP ADVANCE only with the STEP page) */
+#endif
+       MI_DPREV, MI_CPU1, MI_PANEL, MI_LCLEAR, MI_ABOUT, MI_COUNT };
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "VISUALIZER", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
 #if !LNP_SEQ_UI
                                               "OUTPUT",
@@ -24,7 +28,11 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "VI
 #if FELUCCA_CDC
                                               "USB SERIAL",
 #endif
-                                              "USB RATE", "FILTER RESO", "STEP ADVANCE", "DRUM PREVIEW", "2ND CORE", "HARDWARE CALIBRATION", "MIDI LEARN CLEAR", "ABOUT"};
+                                              "USB RATE", "FILTER RESO",
+#if LNP_SEQ_UI
+                                              "STEP ADVANCE",
+#endif
+                                              "DRUM PREVIEW", "2ND CORE", "HARDWARE CALIBRATION", "MIDI LEARN CLEAR", "ABOUT"};
 enum { MS_SCREEN, MS_LIGHTS, MS_AUDIO, MS_SEQ, MS_SYSTEM, MS_COUNT };   /* (2.7.1: SEQ) */
 static const char *const MS_NAME[MS_COUNT] = {"SCREEN", "LIGHTS", "AUDIO", LNP_SEQ_UI ? "SEQ" : "MORE", "SYSTEM"};   /* (AUDIO: and USB) */
 /* rows of each (LIVEnPERF: OUTPUT in AUDIO, FILTER RESO moved to MORE, the old SEQ) */
@@ -70,7 +78,9 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
     case MI_ZOOM: return settings.zoom ? "ON" : "OFF";
     case MI_ACCEL: return knob_accel_off ? "OFF" : "ON";
     case MI_VIS: return "OCT+";                       /* (LIVEnPERF: HOME goes to STAGE, the visualiser is here) */   /* (2.7) the knobs speed up with a fast turn */
+#if LNP_SEQ_UI
     case MI_ADV: return step_adv_off ? "OFF" : "ON";      /* (2.7.1) the STEP page's cursor moves on when the keys are let go */
+#endif
     case MI_DPREV: return drum_preview ? "ON" : "OFF";     /* (2.7.1) a drum sound picked with a knob is heard */
     case MI_LIGHTS: return LIGHTS_NAME[lights_lvl % LIGHTS_N];
     case MI_KEYS:
@@ -261,9 +271,11 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
     case MI_ACCEL:                                     /* (2.7) right ON, left OFF; OCT+ toggles (ui_input.c accel) */
         knob_accel_off = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !knob_accel_off);
         break;
+#if LNP_SEQ_UI
     case MI_ADV:                                       /* (2.7.1) right ON, left OFF; OCT+ toggles (ui_input.c seq_entry) */
         step_adv_off = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !step_adv_off);
         break;
+#endif
     case MI_DPREV:                                     /* (2.7.1) right ON, left OFF; OCT+ toggles (ui_studio.c drum_hear) */
         drum_preview = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !drum_preview);
         break;
