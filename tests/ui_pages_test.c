@@ -577,7 +577,7 @@ int main(int argc, char **argv)
 
     /* ---- REC: press arms; held: the ring; to the end: cleared */
     go_home(); frame();
-    song.playing = 0; song.rec = 0; rec_wait = 0;
+    song.playing = 0; song.rec = 0; REC_WAIT_SET(0);
     tap(B_REC); check(rec_wait == 1, "REC tapped (stopped): armed");
     ui.force = 1; frame(); ppm("live-rec-ready");
     tap(B_REC); check(rec_wait == 0, "REC again: cancelled");
@@ -711,9 +711,9 @@ int main(int argc, char **argv)
         check(rec_count == 1u, "REC screen, MODE free: no START (the take starts on the first note)");
         rec_count = 0;
         trk[song.sel].p[P_SLEN] = 16;
-        rec_wait = 0; ft_on = 1; ft_t = (uint32_t)(5.4 * FS / CTL); ui.force = 1; ui_draw(); ppm("live-free-take");
+        REC_WAIT_SET(0); ft_on = 1; ft_t = (uint32_t)(5.4 * FS / CTL); ui.force = 1; ui_draw(); ppm("live-free-take");
         ft_on = 0; ft_t = 0; memcpy(trk, keep, sizeof keep);
-        rec_wait = 0; frame();
+        REC_WAIT_SET(0); frame();
     }
     for (i = 0; i < DRUM_KITS; i++) { TDRUM->p[P_E0] = (int16_t)i; ui.force = 1; drum_page = 1; frame(); }
     drum_page = 0;
@@ -1914,7 +1914,7 @@ int main(int argc, char **argv)
     {   /* 2.7: the editor's LIVE page (protocol v12, LIVE = 77): the FM-1's own code for each control; the reply */
         int ok = 1, bpm;
         go_home(); frames(2);
-        song.playing = 0; transport_req = 0; song.rec = 0; rec_wait = 0; arrangement_enabled = 0; live_req = -1;
+        song.playing = 0; transport_req = 0; song.rec = 0; REC_WAIT_SET(0); arrangement_enabled = 0; live_req = -1;
         live(0, 0, 0, 0);
         bpm = (int)(lv_out[3] | lv_out[4] << 7) - 8192;
         ok &= lv_n == 50u && lv_out[0] == 0 && !(lv_out[1] & 1u) && bpm == song.g[G_BPM] && lv_out[12] == song.sel && lv_out[32] == 0u
@@ -1994,7 +1994,7 @@ int main(int argc, char **argv)
         uint32_t j;
         int ok;
         transport_req = 2; frames(2);
-        song.rec = 0; rec_wait = 0; song.sel = 0; song.octave = 0; layer_unlock();
+        song.rec = 0; REC_WAIT_SET(0); song.sel = 0; song.octave = 0; layer_unlock();
         go_home(); frame();
         t->p[P_SLEN] = 16;
         for (j = 0; j < NSTEP; j++) step_clear(&t->step[j]);

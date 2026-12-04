@@ -64,7 +64,7 @@ static void reset(uint32_t bpm)
     blk = 0;
     song.g[G_BPM] = (int16_t)bpm;
     song.rec = 0;
-    rec_wait = 0;
+    REC_WAIT_SET(0);
     fm1_in.notes = fm1_in.buttons = 0;
     kb_prev = 0;
     memset(live_held, 0, sizeof live_held);          /* (2.8.3: the keys let go with kb_prev, as on the FM-1) */
@@ -727,14 +727,14 @@ static void t_recmode(void)
     rec_wait = 1;
     transport_req = 1; run_block();
     for (k = 0; k < bpb; k++) run_block();
-    rec_wait = 0;                                     /* REC again: cancelled */
+    REC_WAIT_SET(0);                                     /* REC again: cancelled */
     for (k = 0; k < 4u * bpb; k++) run_block();
     check(!ci_on && !song.playing && !song.rec, "REC START COUNT: REC during the count-in cancels it");
     rec_wait = 1;
     transport_req = 1; run_block();
     transport_req = 1; run_block();                   /* PLAY again: back to armed */
     check(!ci_on && rec_wait && !song.playing, "REC START COUNT: PLAY again during the count-in: back to armed");
-    rec_wait = 0;
+    REC_WAIT_SET(0);
     rec_tempo = 0, rec_count = 0;
 }
 
@@ -777,7 +777,7 @@ static void t_fixes24(void)
     check(!ci_on && song.playing && song.rec == 1u, "2.4: a MIDI START during the count-in starts and records at once");
     transport_req = 2; run_block();
     song.g[G_SYNC] = 0;
-    rec_wait = 0; rec_tempo = 0; rec_count = 0;
+    REC_WAIT_SET(0); rec_tempo = 0; rec_count = 0;
     mi_r = mi_w;
 
     /* swing on 8T: every beat the same */

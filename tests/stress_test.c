@@ -246,7 +246,7 @@ static void t_fuzz(uint32_t nframes)
             midi_in_q[mi_w % MQ] = 0x8u | ((0x80u | k) << 8) | i << 16; mi_w++;
             if (mi_w - mi_r >= MQ - 4u) sframe();
         }
-    song.rec = 0; rec_wait = 0;
+    song.rec = 0; REC_WAIT_SET(0);
     transport_req = 2;
     for (k = 0; k < NTRK; k++) trk[k].p[P_AMODE] = 0;
     for (f = 0; f < 30u * 1000u / 16u; f++) {           /* (a slow FM6 release, R4 35: several seconds) */

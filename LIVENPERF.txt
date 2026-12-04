@@ -209,6 +209,9 @@ SLOOP's sequencer is still in the code, but the interface no longer offers note 
   The TRACKS screen shows SWING, LEVEL and PAN; KNOB 3 is free (no pattern length, no steps,
   no LOOP or sections).
   FX, ARP, SEL and GLO held work as in SLOOP.
+  The web editor's LIVE page no longer offers REC, UNDO / REDO, the keys' ERASE, the pattern tools,
+  LOOP / SONG, SONG REC or the sections and chains; the firmware leaves them out (recording notes,
+  song mode and SONG REC are no longer in the build).
 SLOOP's inherited sequencer tests are built with LNP_SEQ_UI=1, which restores the original
 interface for them only.
 

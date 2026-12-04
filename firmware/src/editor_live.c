@@ -49,6 +49,9 @@ UI_SMALL static void ed_live(const uint8_t *a, uint32_t na)
                 fm1_irq_on();
             }
             break;
+#if LNP_SEQ_UI                                          /* (LIVEnPERF: REC, UNDO / REDO, ERASE, the pattern tools and the
+                                                         * chains of sections are out: the notes sequencer and the sections
+                                                         * are not LIVEnPERF's) */
         case 4:
             if (ft_on)
                 transport_req = 1;                   /* a free take (an empty project): REC closes it and the loop
@@ -60,8 +63,11 @@ UI_SMALL static void ed_live(const uint8_t *a, uint32_t na)
         case 5:
             ui_message(undo_swap(a[1] & 1u) ? (a[1] & 1u ? "REDO" : "UNDO") : "NOTHING TO UNDO");
             break;
+#endif
         case 6:                                         /* ROLL: the key 0x80 + note (keyboard_block leaves it alone) */
+#if LNP_SEQ_UI
         case 7:                                         /* ERASE */
+#endif
             if (na >= (a[0] == 6u ? 5u : 4u) && a[1] < NTRK) {
                 track_t *t = &trk[a[1]];
                 uint32_t nt = is_drum(t) ? a[2] & 15u : a[2] & 127u, down = a[a[0] == 6u ? 4 : 3] & 1u;
@@ -72,7 +78,9 @@ UI_SMALL static void ed_live(const uint8_t *a, uint32_t na)
                             roll_end(i);
                     if (down)
                         roll_start(0x80u | nt, t, nt, a[3] & 3u);
-                } else if (down) {
+                }
+#if LNP_SEQ_UI
+                else if (down) {
                     if (!erasing(t) || er_trk != a[1])
                         undo_erase_sess = (undo_sess += 4u) | 2u;
                     if (er_trk != a[1]) {
@@ -91,9 +99,11 @@ UI_SMALL static void ed_live(const uint8_t *a, uint32_t na)
                     else
                         er_notes[nt >> 5] &= ~(1u << (nt & 31u));
                 }
+#endif
                 fm1_irq_on();
             }
             break;
+#if LNP_SEQ_UI
         case 8:                                         /* the pattern: each change one undo */
             if (na >= 4u && a[1] < NTRK) {
                 int32_t d = a[3] & 1u ? 1 : -1;
@@ -129,6 +139,7 @@ UI_SMALL static void ed_live(const uint8_t *a, uint32_t na)
                 }
             }
             break;
+#endif
         case 10:
             thr_ed = (uint8_t)(a[1] & 3u);
             break;

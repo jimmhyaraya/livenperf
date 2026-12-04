@@ -574,7 +574,7 @@ int main(void)
         }
         open_page(GR_TRK);
         song.rec = 0;
-        rec_wait = 0;
+        REC_WAIT_SET(0);
         bpm = (uint32_t)song.g[G_BPM];
         for (k1 = 0; k1 < 4u; k1++) {                    /* REC: tap tempo, 400 ms apart: 150 */
             uint32_t t0 = fm1_ms;

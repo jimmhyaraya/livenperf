@@ -841,6 +841,10 @@
     .lvpad { height: 64px; }
     .lvfxpads { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
+  /* LIVEnPERF: the LIVE page's REC, UNDO / REDO, loop / song mode, SONG REC, sections and chains, the keys' ERASE and the
+   * pattern tools are out of the firmware (no notes sequencer, no sections): not offered */
+  [data-lvm="rec"], .lvundo, [data-lvm="loop"], [data-lvm="song"], [data-lvm="songrec"], .lvsecs, [data-lvm="kmode:erase"],
+  .lvpattools { display: none !important; }
 </style>
 </head>
 <body>

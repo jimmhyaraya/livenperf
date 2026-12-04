@@ -56,7 +56,7 @@ static void live_take(uint32_t ti, int voice, const char *what, int pass2)
     reset(ti, voice);
     SB = div_samples(2) / CTL;
     song.rec = (uint8_t)(1u << ti);
-    rec_wait = 0;
+    REC_WAIT_SET(0);
     transport_req = 1;
     block();
     /* (a pass already recorded under it, for the overdub case) */
@@ -128,7 +128,7 @@ static void overdub(uint32_t ti, int voice, const char *what, uint32_t rel)
     reset(ti, voice);
     SB = div_samples(2) / CTL;
     song.rec = (uint8_t)(1u << ti);
-    rec_wait = 0;
+    REC_WAIT_SET(0);
     transport_req = 1;
     block();
     for (k = 0; k < 16u * SB; k++) {                     /* pass 1: the scale, steps 2..7 */
@@ -187,7 +187,7 @@ static void mono_note(void)
     track_t *t = &trk[0];
     reset(0, -1);                                       /* 808 BOOM: LEGATO */
     song.rec = 1u;
-    rec_wait = 0;
+    REC_WAIT_SET(0);
     transport_req = 1;
     block();
     mono_hint = 0;

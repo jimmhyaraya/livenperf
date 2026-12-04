@@ -109,15 +109,17 @@ int main(int argc, char **argv)
         }
     memcpy(keep, trk, sizeof keep);
     go_home(); ui.force = 1; frame();
+#if LNP_SEQ_UI                            /* (LIVEnPERF: REC never arms, no count-in nor free take: these states
+                                          * exist only with SLOOP's interface; run_tests.sh builds this test both ways) */
     {   /* sloop-pro #6, on the FM-1: REC READY (a pattern: LENGTH, START, QUANT), on TRACKS: KNOB 3 (START) */
         uint32_t ok;
         rec_count = 0; trk[0].p[P_SLEN] = 32; song.sel = 0;
-        go_home(); rec_wait = 1; ui.force = 1; frame();
+        go_home(); REC_WAIT_SET(1); ui.force = 1; frame();
         encs[enc_of(EN_K3)] = 1; enc_late[enc_of(EN_K3)] = 1; frame(); frame();
         ok = rec_count == 1u && trk[0].p[P_SLEN] == 32;
         check(ok, "#6 REC READY, K3 START -> count: K2 LENGTH stays 2 bars");
         printf("knob_walk: (START %u, LENGTH %d steps)\n", rec_count, trk[0].p[P_SLEN]);
-        rec_wait = 0; rec_count = 0; frame();
+        REC_WAIT_SET(0); rec_count = 0; frame();
     }
     {   /* the count-in, a free take: KNOB 1..4 edit nothing (not the page under them either) */
         char what[256];
@@ -125,18 +127,19 @@ int main(int argc, char **argv)
         for (w = 0; w < 2u; w++)
             for (kn = 0; kn < 4u; kn++) {
                 go_home(); song.sel = 0; frame();
-                rec_wait = (uint8_t)!w, ci_on = (uint8_t)!w, ft_on = (uint8_t)w;
+                REC_WAIT_SET(!w), ci_on = (uint8_t)!w, ft_on = (uint8_t)w;
                 for (i = 0; i < 7u; i++)
                     encs[i] = enc_late[i] = 0;
                 snap(&s0);
                 encs[enc_of(EN_K1 + kn)] = 1; enc_late[enc_of(EN_K1 + kn)] = 1; frame(); frame();
                 snap(&s1);
                 n += changed(what, sizeof what) != 0u;
-                rec_wait = 0, ci_on = 0, ft_on = 0; frame();
+                REC_WAIT_SET(0), ci_on = 0, ft_on = 0; frame();
             }
         check(!n, "the count-in, a free take: K1..K4 change nothing");
         memcpy(trk, keep, sizeof keep);
     }
+#endif
     for (rec = 0; rec < 2u; rec++)
         for (t = 0; t < 2u; t++)
             for (pg = 0; pg <= NPAGES; pg++) {
@@ -152,7 +155,7 @@ int main(int argc, char **argv)
                     ui.page = (uint8_t)pg; ui.home = 0; song.seq_mode = 0;
                     name = PAGES[pg].title;
                 }
-                rec_wait = (uint8_t)rec;
+                REC_WAIT_SET(rec);
                 ui.force = 1; frame();
                 if (pg < NPAGES && (ui.page != pg || ui.home))
                     continue;                     /* (a page this track does not have) */
@@ -173,7 +176,7 @@ int main(int argc, char **argv)
                         break;                    /* (SELECT walked the pages) */
                 }
                 memcpy(trk, keep, sizeof keep);
-                rec_wait = 0;
+                REC_WAIT_SET(0);
             }
     check(!bad, "every page, HOME, REC READY (synth, drums): each knob alone changes one value at most");
     printf("knob_walk: %s\n", fails ? "FAIL" : "ok");

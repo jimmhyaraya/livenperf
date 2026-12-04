@@ -1064,7 +1064,7 @@ UI_SMALL static void holds_input(uint32_t pressed, uint32_t now_ms)
     }
     if (rec_down && rec_on && !eaten && !ui.hold_kind && now_ms - rec_t0 >= 700u) {
         song.rec = prev_rec;                              /* a hold: the press is undone */
-        rec_wait = prev_wait;
+        REC_WAIT_SET(prev_wait);
         ui.msg_t = 0;
         ui.hold_kind = 1;
         ui.hold_t0 = now_ms;

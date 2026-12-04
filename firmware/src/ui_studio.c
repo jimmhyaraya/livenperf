@@ -135,7 +135,7 @@ UI_SMALL static void studio_open(uint32_t scope)
 {
     uint32_t i;
     if (scope == SC_SONG && rec_wait)
-        rec_wait = 0;                                   /* (an arm does not follow into the song page) */
+        REC_WAIT_SET(0);                                   /* (an arm does not follow into the song page) */
     if (!LNP_SEQ_UI)
         lnp_mark();                                     /* (LIVEnPERF: HOME comes back here) */
     for (i = 0; i < NPAGES; i++) if (PAGES[i].scope == scope) {
@@ -159,7 +159,7 @@ UI_SMALL static void rec_toggle(void)
     }
     if (song.rec || rec_wait) {
         song.rec = 0;
-        rec_wait = 0;
+        REC_WAIT_SET(0);
         ui_message("REC OFF");
         return;
     }
@@ -167,7 +167,7 @@ UI_SMALL static void rec_toggle(void)
     if (song.playing)
         rec_begin();                    /* playing: record now */
     else
-        rec_wait = 1;                   /* stopped: the first note starts it */
+        REC_WAIT_SET(1);                   /* stopped: the first note starts it */
 }
 
 /* the loop position of track t: "bar.beat" in its pattern (1.1 .. ) */

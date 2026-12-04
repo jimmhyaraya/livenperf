@@ -1121,7 +1121,14 @@ UI_SMALL static void rec_release(track_t *t, uint32_t note)
  *   KNOB 3 START (TEMPO, or a project with notes): NOTE (the first note starts the loop, as above)
  *          or COUNT (PLAY clicks one bar, 4 beats, then the loop and the recording start; notes
  *          played meanwhile only sound). */
+#if LNP_SEQ_UI
 static volatile uint8_t rec_wait;             /* 1: armed, waits for a note */
+#define REC_WAIT_SET(v) (rec_wait = (uint8_t)(v))
+#else                                         /* LIVEnPERF: REC never arms a recording (tap tempo, MUTE; the editor's
+                                               * REC is out too): a constant, so the recording's code leaves the build */
+#define rec_wait 0u
+#define REC_WAIT_SET(v) ((void)(v))
+#endif
 static uint8_t rec_tempo;                     /* REC screen MODE: 0 FREE, 1 TEMPO (an empty project) */
 static uint8_t rec_count;                     /* REC screen START: 0 NOTE, 1 COUNT (one bar of clicks) */
 static volatile uint8_t ci_on;                /* the count-in runs (armed, COUNT, PLAY) */
@@ -1132,7 +1139,7 @@ static void seq_start(void);
 static void rec_begin(void)
 {
     song.rec = (uint8_t)(1u << (song.sel % NTRK));
-    rec_wait = 0;
+    REC_WAIT_SET(0);
     rec_go = 1;
 }
 
@@ -1367,7 +1374,7 @@ static void ft_start(track_t *t)
     ft_trk = (uint8_t)trk_index(t);
     ft_t = 0;
     ft_n = 0;
-    rec_wait = 0;
+    REC_WAIT_SET(0);
 }
 
 static void ft_note_on(uint32_t note, uint32_t vel)
@@ -2768,7 +2775,7 @@ static void seq_start(void)
 {
 #if FELUCCA_ARRANGER
     if (arrangement_enabled && !song.playing) {
-        rec_wait = 0;                              /* song mode plays, it does not record */
+        REC_WAIT_SET(0);                              /* song mode plays, it does not record */
         song_backup();
         chain_n = 0;                               /* (the song, not a quick chain) */
     }
@@ -3482,7 +3489,7 @@ static void events_block(uint32_t n)
         seq_stop();
         transport_req = 0;
         song.rec = 0;                               /* STOP ends the take (and the wait) */
-        rec_wait = 0;
+        REC_WAIT_SET(0);
         if (ft_on) {
             ft_on = 0;                              /* a free take: dropped */
             ft_bars = 0xFF;

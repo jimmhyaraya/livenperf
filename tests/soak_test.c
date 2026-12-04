@@ -54,8 +54,8 @@ int main(int argc, char **argv)
             }
             case 21: trk[rnd(NPART)].p[P_CHORD] = (int16_t)rnd(6); trk[rnd(NPART)].p[P_VOICE] = (int16_t)rnd(4); break;
             case 0: if (!ft_on || !rnd(16)) transport_req = song.playing ? 2 : 1; break;   /* (a free take: PLAY closes it) */
-            case 1: if (song.playing) rec_begin(); else rec_wait = 1; break;        /* REC */
-            case 2: song.rec = 0; rec_wait = 0; break;                            /* REC off */
+            case 1: if (song.playing) rec_begin(); else REC_WAIT_SET(1); break;        /* REC */
+            case 2: song.rec = 0; REC_WAIT_SET(0); break;                            /* REC off */
             case 3: { uint32_t s = rnd(NTRK); song.sel = (uint8_t)s; rec_follow(s); break; }   /* ALGO */
             case 4: TDRUM->p[P_E0] = (int16_t)rnd(DRUM_KITS); break;              /* kit */
             case 5: punch.req = (int8_t)(rnd(3) ? -1 : (int)rnd(PUNCH_NFX)); break;
@@ -85,7 +85,7 @@ int main(int argc, char **argv)
             arm_next = 1;
         } else if (arm_next && !transport_req) {
             arm_next = 0;
-            rec_wait = 1;
+            REC_WAIT_SET(1);
         }
         ft_btn_mask = 1u << 3;
         ft_drop_mask = 1u << 4;
