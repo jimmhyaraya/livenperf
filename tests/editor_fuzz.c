@@ -738,7 +738,7 @@ static void stop_all(void)
     cmdv(ED_LIVE, a, 2);
     transport_req = 2;
     audio_blocks(20);
-    arrangement_enabled = 0;
+    ARR_OFF();
 }
 static void midi_rand(void);
 static void scramble(void)                         /* other use in between (stopped after) */

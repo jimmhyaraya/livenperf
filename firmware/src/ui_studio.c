@@ -163,7 +163,7 @@ UI_SMALL static void rec_toggle(void)
         ui_message("REC OFF");
         return;
     }
-    arrangement_enabled = 0;
+    ARR_OFF();
     if (song.playing)
         rec_begin();                    /* playing: record now */
     else

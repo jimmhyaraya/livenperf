@@ -1451,7 +1451,7 @@ static void ft_close(void)
     song.g[G_BPM] = (int16_t)bpm;
     ft_bars = (uint8_t)bars;
 #if FELUCCA_ARRANGER
-    arrangement_enabled = 0;
+    ARR_OFF();
 #endif
     seq_start();                                      /* this is the downbeat: the loop plays */
 }
@@ -1878,7 +1878,7 @@ static void arm_start(track_t *t)
         return;                                   /* COUNT: PLAY counts in; a note only sounds */
     } else {
 #if FELUCCA_ARRANGER
-        arrangement_enabled = 0;
+        ARR_OFF();
 #endif
         seq_start();                              /* the note is the downbeat */
         if (song.playing)

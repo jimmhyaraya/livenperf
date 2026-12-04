@@ -4,7 +4,17 @@
 #include "arranger.h"
 static arr_config_t arrangement;
 static arr_clock_t arrangement_clock;
+#ifndef LNP_SEQ_UI
+#define LNP_SEQ_UI 0                                 /* (seq.c) */
+#endif
+#if LNP_SEQ_UI
 static uint8_t arrangement_enabled;
+#define ARR_OFF() (arrangement_enabled = 0)
+#else                                                /* LIVEnPERF: SLOOP's song mode is out of the interface, never on:
+                                                      * a constant, so its code leaves the build */
+#define arrangement_enabled 0
+#define ARR_OFF() ((void)0)
+#endif
 static uint32_t arrangement_ready(void);              /* project.c */
 static void arrangement_apply(uint32_t scene);         /* project.c */
 
