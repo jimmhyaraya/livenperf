@@ -507,6 +507,33 @@ int main(void)
             CHECK(fl_erases + fl_progs > w && strcmp(ui.msg, "SONG SAVED") == 0, "SAVE held 1 s: SONG SAVED (%s)", ui.msg);
             CHECK(cur_page()->graph == GR_LSONG, "SAVE held: the page stays");
         }
+        {                                                /* robustness 2: no flash erase under the music */
+            uint32_t t0, w = fl_erases + fl_progs;
+            song.playing = 1;
+            t0 = fm1_ms;
+            hold_btn(B_SAVE, 1);
+            while (fm1_ms - t0 < 1200u)
+                frames(1);
+            hold_btn(B_SAVE, 0);
+            frames(3);
+            CHECK(fl_erases + fl_progs == w && strcmp(ui.msg, "STOP TO SAVE") == 0, "playing: SAVE held, STOP TO SAVE (%s)",
+                  ui.msg);
+            open_page(GR_LLIB);
+            lnp_knob(GR_LLIB, 3, 1);
+            lnp_knob(GR_LLIB, 3, 1);
+            CHECK(fl_erases + fl_progs == w && strcmp(ui.msg, "STOP TO SAVE") == 0, "playing: SONGS SAVE, STOP TO SAVE (%s)",
+                  ui.msg);
+            lnp_show_enter();
+            CHECK(fl_erases + fl_progs == w && lnp_set.rsv[0] == 1u, "playing: Show entered, the mode in RAM, no write");
+            frames(3);
+            CHECK(fl_erases + fl_progs == w, "playing: still no write");
+            song.playing = 0;
+            frames(3);
+            CHECK(fl_erases + fl_progs > w, "stopped: the mode saved");
+            lnp_show_exit();
+            frames(3);
+            open_page(GR_LSONG);
+        }
         {                                                /* PRESETS on STAGE: the song's next sound on the track */
             uint32_t s0;
             go_home();

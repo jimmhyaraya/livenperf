@@ -914,6 +914,7 @@ UI_SMALL static void lnp_latch_tgl(void)
     }
 }
 /* phase 4 / 8: what the Show channel asked (seq.c lnp_mq), in the main loop as the buttons */
+static uint8_t lnp_mode_pend;                           /* the mode changed while playing: saved at the stop */
 static uint16_t lnp_ped_hi;                              /* the actions whose pedal is down (>= 64) */
 UI_SMALL static void lnp_midi_poll(void)
 {
@@ -982,6 +983,10 @@ UI_SMALL static void lnp_midi_poll(void)
 UI_SMALL static void lnp_poll(void)
 {
     lnp_midi_poll();
+    if (lnp_mode_pend && !song.playing && !transport_req) {   /* (the mode, changed while playing) */
+        lnp_mode_pend = 0;
+        lnp_set_save();
+    }
     if (((lnp_set.rsv[2] >> 1) & 1u) != fx_mono && !lnp_show) {   /* the menu's OUTPUT (STEREO / MONO): with the set */
         lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & ~2u) | (uint32_t)fx_mono << 1);
         lnp_set_touch();
@@ -1600,6 +1605,13 @@ UI_SMALL static void lnp_columns(uint32_t g)
 /* one detent arms a GO, a second one within ~1.5 s acts (as SAVE > USER) */
 UI_SMALL static int lnp_armed(uint32_t id, const char *what)
 {
+    if (song.playing && id >= 0xD0u && ((0xCDCu >> (id - 0xD0u)) & 1u)) {   /* (robustness 2: ERASE, SAVE, SAVE NAME,
+                                                          * STORE, CLEAR, SAVE / CLEAR GROOVE write the flash, whose
+                                                          * erase silences the sound ~50 ms: stopped only) */
+        ui.arm = 0;
+        ui_message("STOP TO SAVE");
+        return 0;
+    }
     if (ui.arm != id) {
         ui.arm = (uint8_t)id;
         ui.arm_t = 90;
@@ -2204,7 +2216,10 @@ static uint8_t lnp_home_fired, lnp_last_dir;
 UI_SMALL static void lnp_mode_save(void)                 /* the mode with the set (a transition: Show writes nothing) */
 {
     lnp_set.rsv[0] = lnp_show;
-    lnp_set_save();
+    if (song.playing)
+        lnp_mode_pend = 1;                               /* (robustness 2: no flash erase under the music) */
+    else
+        lnp_set_save();
 }
 UI_SMALL static void lnp_show_enter(void)
 {
@@ -2293,6 +2308,10 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
     if (pressed & (1u << panel.btn[B_PLAY]))
         transport_req = song.playing ? 2 : 1;
     if (pressed & (1u << panel.btn[B_GLO])) {
+        if (song.playing) {                              /* (robustness 2: a save stopped only) */
+            ui_message("STOP TO SAVE");
+            return;
+        }
         lnp_ask = 0;
         if (lnp_put(lnp_cur, 1) == 2) {
             ui_message("SAVE FAILED");
@@ -2640,6 +2659,8 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
         *used = 1;
         if (lnp_cur == LNP_NONE)
             ui_message("NO SONG: SONGS > SAVE");
+        else if (song.playing)
+            ui_message("STOP TO SAVE");                  /* (robustness 2: a flash erase silences ~50 ms) */
         else if (lnp_put(lnp_cur, 1) == 0) {
             lnp_set_save();
             ui_message("SONG SAVED");
