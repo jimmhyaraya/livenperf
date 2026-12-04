@@ -100,6 +100,7 @@ starts with sounds 1 to 4 (the three tracks and the drums) and one scene.
             UP, DN, ... A dot in the list marks scenes with their own arpeggiator, FX or LINK.
   SCN LINK  KNOB 2, 3 and 4 LINK for tracks 1, 2 and 3: with two or more linked, the keys play
             all of them (when the selected track is one of them), each with its own scale.
+            In SCENES 2, SCENES 3 and SCN LINK the list shows what each knob sets there.
   SCN NAME  KNOB 2 position (1-6), KNOB 3 character (space deletes), KNOB 4 COLOR (8 colors;
             each new scene takes a different one). Without a name it shows "SCN n". On the
             STAGE screen the scene shows in a band of its color; the name also shows on change.
@@ -151,8 +152,8 @@ MIDI NAVIGATION
 ---------------
 GLO > MIDI 4: KNOB 1 SHOW, the channel (OFF or 1-16), KNOB 2 PC (SONG or OFF). Saved with the setlist.
 On that channel, Program Change n = song n+1 of the setlist (cued while the music plays).
-GLO > MIDI 5 (the pedal map): each action takes a CC or a NOTE of that channel. KNOB 1 ACTION,
-KNOB 2 TYPE (CC, NOTE, OFF), KNOB 3 NUMBER, KNOB 4 LEARN (turn right, press the pedal). Defaults:
+GLO > MIDI 5 (the pedal map): each action takes a CC or a NOTE of that channel. KNOB 1 ACT,
+KNOB 2 TYPE (CC, NOTE, OFF), KNOB 3 NUM, KNOB 4 LEARN (turn right, press the pedal). Defaults:
   CC 20 / CC 21        SONG- / SONG+: previous / next song
   CC 22 / CC 23        SCN- / SCN+: previous / next scene
   CC 24                TAP: tap tempo; each tap also moves the music to the nearest beat
