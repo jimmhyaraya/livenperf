@@ -599,7 +599,7 @@ UI_SMALL static int page_walk(int32_t s)
             cur = (int32_t)n;
         idx[n++] = (uint8_t)i;
     }
-    all = n + (!LNP_SEQ_UI && lv == 2u ? 1u : 0u);
+    all = n + (trk ? 1u : 0u);                     /* (LIVEnPERF: MIX is gone, Jim 2026-12-04; from TRACKS, out) */
     if (trk)
         cur = (int32_t)n;
     if (all < 2u || cur < 0)

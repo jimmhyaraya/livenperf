@@ -653,7 +653,10 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
         return;
     }
     if (song.sel != TRK_DRUM || home == 1u) {
-        go_home();
+        if (LNP_SEQ_UI)
+            go_home();
+        else
+            open_family(FAM_EDIT);
         return;
     }
     if (LNP_DGRID && !drum_page) {                    /* (2.7.2) OCT+ held: the hit's sheet; tapped: the page */
@@ -714,7 +717,10 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
     if ((s = panel_enc(EN_ALGO)) && !ft_on) {
         track_select((uint32_t)clamp((int32_t)song.sel + s, 0, 3));
         if (song.sel != TRK_DRUM) {
-            go_home();
+            if (LNP_SEQ_UI)
+                go_home();
+            else
+                open_family(FAM_EDIT);                  /* (LIVEnPERF: MIX is gone: that track's sound) */
             return;
         }
     }

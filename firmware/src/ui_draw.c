@@ -855,8 +855,6 @@ UI_SMALL static uint32_t page_pos(uint32_t *n)
             if (i == ui.page)
                 k = *n;
         }
-    if (!LNP_SEQ_UI && lnp_level(pg) == 2u)
-        (*n)++;                                       /* (LIVEnPERF: the song's level ends on MIX, TRACKS) */
     return k;
 }
 
@@ -870,10 +868,10 @@ UI_SMALL static void draw_foot(void)
     const char *ename = is_drum(t) ? "DRUM" : e->name;
     int32_t x;
     pn[0] = 0;
-    if (is_drum(t))
-        str_cpy(pn, DRUM_KIT_NAMES[drum_kit()], sizeof pn);
-    else if (!LNP_SEQ_UI && lnp_foot_name(song.sel, pn))
+    if (!LNP_SEQ_UI && lnp_foot_name(song.sel, pn))
         ;                                              /* (a song's sound: its name in the song) */
+    else if (is_drum(t))
+        str_cpy(pn, DRUM_KIT_NAMES[drum_kit()], sizeof pn);
     else if (user_of(t) < UP_SLOTS)
         up_name(user_of(t), pn);                       /* a user preset */
     else if (e->npresets)
@@ -884,8 +882,16 @@ UI_SMALL static void draw_foot(void)
         uint32_t n, k = page_pos(&n);
         const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] : 0;   /* EDIT: the engine's */
         str_cpy(ti, pt ? pt : pg->title, 10);
-        if (!LNP_SEQ_UI && (ui.home || pg->scope == SC_TRK))
-            str_cpy(ti, "MIX", 10), k = lnp_mix_pos(&n);   /* LIVEnPERF: TRACKS is the song's MIX, its last page */
+        if (!LNP_SEQ_UI) {                             /* LIVEnPERF: the level's (or button's) name, not the page's
+                                                        * (Jim, 2026-12-04: "SONG 2/3", "PARTS 4/5", "ENV 2/2") */
+            static const char *const LVN[6] = {"", "SETLIST", "SONG", "PARTS", "SOUNDS", "GROOVES"};
+            static const char *const FMN[FAM_COUNT] = {"", "ENV", "LFO", "FX", "SEL", "EDIT", "GLO", "", "ARP", "", ""};
+            const char *ln = pg->fam == FAM_SAVE ? LVN[lnp_level(pg)] : FMN[pg->fam];
+            if (ln[0])
+                str_cpy(ti, ln, 10);
+            if (ui.home || pg->scope == SC_TRK)
+                str_cpy(ti, "SONG", 10), k = lnp_mix_pos(&n);   /* (TRACKS: the song's last page) */
+        }
         if (n > 1 || !LNP_SEQ_UI) {                    /* (LIVEnPERF: always, 1/1 too: where am I, how many) */
             str_cpy(ti + str_len(ti), " ", 4);
             fmt_int(ti + str_len(ti), (int32_t)k);

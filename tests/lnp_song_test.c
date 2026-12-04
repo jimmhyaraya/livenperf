@@ -174,9 +174,9 @@ int main(void)
     {
         char b[13];
         open_page(GR_LNAME);
-        lnp_knob(GR_LNAME, 2, 1);                        /* DEL x 12: empty */
+        lnp_knob(GR_LNAME, 5, 1);                        /* DEL x 12: empty */
         for (i = 0; i < 12u; i++)
-            lnp_knob(GR_LNAME, 2, 1);
+            lnp_knob(GR_LNAME, 5, 1);
         lnp_knob(GR_LNAME, 1, 13);                       /* M */
         lnp_knob(GR_LNAME, 0, 1);
         lnp_knob(GR_LNAME, 1, 1);                        /* A */
@@ -232,7 +232,7 @@ int main(void)
                 break;
             }
         CHECK(song.g[G_BPM] >= GP[G_BPM].min && song.g[G_BPM] <= GP[G_BPM].max && lnp_sig_now < LNP_NSIG &&
-              lnp_pos <= lnp_set.n && lnp_slot < LNP_SONGS, "fuzz %u: page state", i);
+              lnp_pos <= lnp_set.n + 1u && lnp_slot < LNP_SONGS, "fuzz %u: page state", i);
     }
     CHECK(fl_bad == before, "a flash access outside the store ranges (fuzz)");
 
@@ -391,8 +391,12 @@ int main(void)
         CHECK(strcmp(ui.msg, "HOLD SAVE: SAVE SONG") == 0, "EDIT, SAVE: how to save (%s)", ui.msg);
         go_home();
         lnp_stage = 1;
+        lnp_pos = 0;
         press(B_SAVE);
-        CHECK(!lnp_stage && cur_page()->graph == GR_LSONG, "STAGE, SAVE: the song's page, SONG");
+        CHECK(!lnp_stage && cur_page()->graph == GR_LSET && lnp_pos < lnp_set.n && lnp_set.slot[lnp_pos] == lnp_cur,
+              "STAGE, SAVE: the SETLIST, on the song loaded (pos %u)", (unsigned)lnp_pos);
+        press(B_SAVE);
+        CHECK(cur_page()->graph == GR_LSONG, "SETLIST, SAVE again: that song, SONG");
         press(B_SAVE);
         CHECK(cur_page()->graph == GR_LSCN && lnp_scn_sel == lnp_scene, "SONG, SAVE: its PARTS");
         open_page(GR_LSET);                              /* (nav) SAVE tapped: a level down */
@@ -405,13 +409,51 @@ int main(void)
         for (k1 = 0; k1 < 12u; k1++) {
             encs[panel.enc[EN_SELECT]] += 1;
             frames(2);
-            CHECK(ui.home || cur_page()->scope == SC_TRK || lnp_level(cur_page()) == 2u, "SONG: SELECT stays on the song's pages (%u)",
+            CHECK(!ui.home && lnp_level(cur_page()) == 2u, "SONG: SELECT stays on the song's pages, no MIX (%u)",
                   (unsigned)cur_page()->graph);
         }
-        CHECK((ui.home || cur_page()->scope == SC_TRK) && song.g[G_BPM] == bpm, "SONG: SELECT ends on MIX (TRACKS), the tempo untouched");
+        CHECK(cur_page()->graph == GR_LNAME && song.g[G_BPM] == bpm, "SONG: SELECT ends on NAME, the tempo untouched");
         encs[panel.enc[EN_SELECT]] -= 1;
         frames(2);
-        CHECK(!ui.home && cur_page()->graph == GR_LNAME, "MIX, SELECT back: NAME (%u)", (unsigned)cur_page()->graph);
+        CHECK(cur_page()->graph == GR_LSONG, "NAME, SELECT back: SONG (%u)", (unsigned)cur_page()->graph);
+        {                                                /* SONG KNOB 2: the song's SWING; NAME KNOB 3: its SIG */
+            int16_t sw = song.g[G_SWING];
+            uint8_t sg = lnp_sig_now;
+            lnp_knob(GR_LSONG, 1, 5);
+            CHECK(song.g[G_SWING] == (int16_t)clamp(sw + 5, GP[G_SWING].min, GP[G_SWING].max), "SONG KNOB 2: SWING");
+            song.g[G_SWING] = sw;
+            lnp_knob(GR_LNAME, 2, 1);
+            CHECK(lnp_sig_now == (sg + 1u < LNP_NSIG ? sg + 1u : sg), "NAME KNOB 3: the time signature");
+            lnp_sig_now = sg;
+        }
+        {                                                /* SETLIST + NEW SONG (SAVE): a copy, in the set, its NAME */
+            uint32_t used0 = 0, used1 = 0, q, n0 = lnp_set.n, c0 = lnp_cur;
+            for (q = 0; q < LNP_SONGS; q++)
+                used0 += lnp_used(q);
+            open_page(GR_LSET);
+            lnp_knob(GR_LSET, 0, 40);                    /* (the last row) */
+            CHECK(lnp_pos == lnp_set.n + 1u, "SETLIST: the last row is NEW SONG (%u)", (unsigned)lnp_pos);
+            song.playing = 0;
+            press(B_SAVE);
+            for (q = 0; q < LNP_SONGS; q++)
+                used1 += lnp_used(q);
+            CHECK(used1 == used0 + 1u && lnp_set.n == n0 + 1u && lnp_set.slot[n0] == lnp_cur && lnp_cur != c0 &&
+                  cur_page()->graph == GR_LNAME, "NEW SONG: one more song (%u -> %u), at the set's end, NAME (%u)",
+                  (unsigned)used0, (unsigned)used1, (unsigned)cur_page()->graph);
+            lnp_set.n = (uint8_t)n0;                     /* (the set as it was: the tests below count on it) */
+            lnp_put(lnp_cur, 0);
+            lnp_load_now(c0);
+        }
+        {                                                /* SOUNDS KNOB 3: the LEVEL of the track that plays the sound */
+            uint32_t n = lnp_tsnd[0];
+            int16_t l0 = trk[0].p[P_LEVEL];
+            open_page(GR_LSND);
+            lnp_snd_sel = (uint8_t)n;
+            lnp_knob(GR_LSND, 2, -3);
+            CHECK(n < LNP_SND && trk[0].p[P_LEVEL] == (int16_t)clamp(l0 - 3, TP[P_LEVEL].min, TP[P_LEVEL].max),
+                  "SOUNDS KNOB 3: the sound's LEVEL on track 1 (%d -> %d)", l0, trk[0].p[P_LEVEL]);
+            trk[0].p[P_LEVEL] = l0;
+        }
         open_page(GR_LSCN);
         press(B_SAVE);
         CHECK(cur_page()->graph == GR_LSND, "SCENES, SAVE: SOUNDS");
@@ -727,8 +769,8 @@ int main(void)
               "a new song: sounds 1..4 from the tracks, one scene");
         set_sound(0, 5, 0);                              /* STORE: track 1's new sound as sound 5 */
         lnp_snd_sel = 4;
-        lnp_knob(GR_LSND, 2, 1);
-        lnp_knob(GR_LSND, 2, 1);
+        lnp_knob(GR_LSND, 5, 1);
+        lnp_knob(GR_LSND, 5, 1);
         s12 = lnp_song(12);
         CHECK(s12->snd[4].kind == LNP_SND_PART && s12->snd[4].engine == 5 && lnp_tsnd[0] == 4 && s12->snd[0].engine == 1,
               "SOUNDS > STORE: sound 5 = track 1's, sound 1 kept (tsnd %u)", lnp_tsnd[0]);
@@ -757,8 +799,8 @@ int main(void)
             open_page(GR_LSND);
             lnp_knob(GR_LSND, 0, 1);
             lnp_knob(GR_LSND, 0, 2);                     /* sound 7, empty: nothing heard, then STORE */
-            lnp_knob(GR_LSND, 2, 1);
-            lnp_knob(GR_LSND, 2, 1);
+            lnp_knob(GR_LSND, 5, 1);
+            lnp_knob(GR_LSND, 5, 1);
             s12 = lnp_song(12);
             CHECK(s12->snd[6].kind == LNP_SND_PART && s12->snd[6].engine == 6 && trk[0].eng_req == 6 && !lnp_pv.on,
                   "STORE while browsing: what the track had (eng %u), the track given back (%u)", s12->snd[6].engine,
@@ -1107,7 +1149,7 @@ int main(void)
         scn_knob(GR_LSCN, 1, 1);
         lnp_scene_apply(0, 0);
         LNP_MIN(0xB4u, 23, 127);
-        CHECK(lnp_scene == 1, "CC 23: the next scene");
+        CHECK(lnp_scene == 1, "CC 23: the next scene (scene %u of %u, msg %s, playing %u)", (unsigned)lnp_scene, (unsigned)lnp_scn_count(), ui.msg, (unsigned)song.playing);
         LNP_MIN(0xB4u, 22, 127);
         CHECK(lnp_scene == 0, "CC 22: the previous scene");
         LNP_MIN(0xB4u, 25, 1);
