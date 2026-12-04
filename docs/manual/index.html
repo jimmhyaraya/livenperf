@@ -259,12 +259,12 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
 <section id="first-steps">
   <h2>2. First steps</h2>
   <ol class="steps">
-    <li><b>Pick the sounds.</b> On the TRACKS screen (the part's four instruments), <b>ALGORITHM</b> picks the track the keys play and <b>KNOB 1</b> or <b>PRESETS</b> changes its sound. <span class="btn">SAVE</span> or <span class="btn">EDIT</span> open its pages to adjust it; ENV, LFO, FX and ARP too.</li>
-    <li><b>Set up the song.</b> On the STAGE screen, tap <span class="btn">SAVE</span>: SONG opens, where you set BPM, key, scale and time signature. <span class="btn">SAVE</span> again opens the song's PARTS; <span class="btn">HOME</span> goes back up, to SONG and then SETLIST.</li>
+    <li><b>Pick the sounds.</b> <b>ALGORITHM</b> picks the track the keys play (T1, T2, T3, DR) and <b>PRESETS</b> changes its sound. To adjust a sound, go down with <span class="btn">SAVE</span>: STAGE → SONG → PARTS → SOUNDS → its EDIT pages. Away from STAGE, EDIT, ENV, LFO, FX, SEL and ARP open the selected track's pages directly.</li>
+    <li><b>Set up the song.</b> On the STAGE screen, tap <span class="btn">SAVE</span>: SONG opens, where you set BPM, key, scale and time signature. <span class="btn">SAVE</span> again opens the song's PARTS; <span class="btn">HOME</span> goes back up, one level each tap, to STAGE.</li>
     <li><b>Save.</b> A new song: on the SONGS page, pick a slot with KNOB 1 and turn <b>KNOB 4 twice</b> (the first turn asks for confirmation). The song is added to the end of the setlist. After that, <b>hold <span class="btn">SAVE</span> for 1 second</b> on any song page to save the loaded song again. <span class="new">NEW</span></li>
     <li><b>Stopped to save.</b> While the music plays, what writes the flash memory (SAVE held, SONGS erase and save, NAME save, SOUNDS STORE and CLEAR, GROOVES SAVE and CLEAR) shows <b>STOP TO SAVE</b>: erasing the flash silences the sound for about 50 ms. A change between REHEARSAL and SHOW made while playing is saved when the music stops. <span class="new">NEW</span></li>
     <li><b>Name it.</b> On the NAME page: KNOB 1 position, KNOB 2 letter, KNOB 4 twice saves.</li>
-    <li><b>Go on stage.</b> Tap <span class="btn">HOME</span> until the STAGE screen appears (from TRACKS, one tap). Hold <span class="btn">HOME</span> for 3 seconds to enter <span class="show">SHOW</span>, and the same to go back to <span class="reh">REH</span>.</li>
+    <li><b>Go on stage.</b> Tap <span class="btn">HOME</span> until the STAGE screen appears: each tap goes one level up, and STAGE is the top. Hold <span class="btn">HOME</span> for 3 seconds to enter <span class="show">SHOW</span>, and the same to go back to <span class="reh">REH</span>.</li>
   </ol>
 </section>
 
@@ -280,9 +280,10 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
       <tr><td><span class="btn">SEQ</span></td><td>In SHOW, tap: opens the STAGE layer</td><td>Tap: GROOVES; on GROOVES, the drum GRID, and back. Hold + a white key: picks a part or a sound (see the STAGE layer). <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">REC</span></td><td colspan="2">Tap: tap tempo (from the second tap). Hold 1 s: <b>MUTE</b>, all sound off and MUTE in red on the STAGE screen; hold again to bring the sound back. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">PLAY</span></td><td colspan="2">Starts and stops the drum grooves, the synced arpeggiator and the MIDI clock. On stop, the cued song loads.</td></tr>
-      <tr><td><span class="btn">HOME</span></td><td>Tap: in REH goes to TRACKS; in SHOW shows the setlist. Hold 3 s: switches between REH and SHOW.</td><td>Tap: on the song pages, one level up; on pages with no level (EDIT, ENV, LFO, FX, ARP, GLO, the drums), back to the screen you came from; from level 1 and from TRACKS, to the STAGE screen. Hold: menu.</td></tr>
-      <tr><td><span class="btn">SAVE</span></td><td>In REH: the song's page, SONG (again: its PARTS). Locked in SHOW.</td><td>Tap: into what is on the screen. TRACKS: the selected track's sound (as EDIT). Song pages: one level down. Hold 1 s: saves the loaded song. <span class="new">NEW</span></td></tr>
-      <tr><td><span class="btn">SELECT</span></td><td>—</td><td>Moves between the pages of the same level.</td></tr>
+      <tr><td><span class="btn">HOME</span></td><td>Tap: in REH nothing (STAGE is the top); in SHOW shows the setlist. Hold 3 s: switches between REH and SHOW (back in REH, on STAGE).</td><td>Tap: one level up, always to the same place whatever the way in (see below). Hold: menu. <span class="new">NEW</span></td></tr>
+      <tr><td><span class="btn">SAVE</span></td><td>In REH: the song's page, SONG (again: its PARTS). Locked in SHOW.</td><td>Tap: one level down, into what is on the screen. Hold 1 s: saves the loaded song. <span class="new">NEW</span></td></tr>
+      <tr><td><span class="btn">FX</span> <span class="btn">SEL</span> <span class="btn">ARP</span></td><td>Nothing (a message points to SAVE)</td><td>The selected track's FX, SEL (key, scale) and ARP pages</td></tr>
+      <tr><td><span class="btn">SELECT</span></td><td>Tempo</td><td>Moves between the pages of the same level (where there is only one: tempo).</td></tr>
       <tr><td><span class="btn">PRESETS</span></td><td>In REH: the song's next / previous sound on the selected track</td><td>The same on SONG, the part pages and SOUNDS; elsewhere, SLOOP's presets.</td></tr>
       <tr><td><span class="btn">OCT−</span> <span class="btn">OCT+</span></td><td colspan="2">Octave (both together: octave 0)</td></tr>
       <tr><td>Keys</td><td colspan="2">Play the selected track (and the linked ones). In the STAGE layer they pick a part or a sound.</td></tr>
@@ -292,20 +293,23 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <p>In <span class="show">SHOW</span> the other controls are locked and the screen shows <b>SHOW LOCK</b> when you touch them. Only the working buttons light up.</p>
 
   <h3 id="navigation">Moving through the song pages <span class="new">NEW</span></h3>
-  <p>The song pages are arranged in levels, from the setlist down to the grooves. <span class="btn">SAVE</span> goes one level down, <span class="btn">HOME</span> one level up, and <span class="btn">SELECT</span> moves between the pages of the same level.</p>
+  <p>All the screens form one tree, with STAGE at the top. <span class="btn">SAVE</span> goes one level down, into what is on the screen; <span class="btn">HOME</span> goes one level up, always to the same screen whatever the way you came in; <span class="btn">SELECT</span> moves between the pages of the same level. The bottom line of the STAGE screen reminds the stage buttons: <b>ENV&lt;PART&gt;LFO  EDIT&lt;SONG&gt;GLO</b>.</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Level</th><th>Pages (SELECT)</th><th>SAVE goes to</th></tr></thead>
+    <thead><tr><th>Level</th><th>Pages (SELECT)</th><th>SAVE goes to</th><th>HOME goes to</th></tr></thead>
     <tbody>
-      <tr><td>1 · Setlist</td><td>SETLIST, SONGS, PRESETS, USER, TOOLS</td><td>SETLIST and SONGS: the song on that row (loaded, or cued if the music plays), its PARTS. Others: SONG.</td></tr>
-      <tr><td>2 · Song</td><td>SONG, NAME</td><td>PARTS</td></tr>
-      <tr><td>3 · Parts</td><td>PARTS, PARTS 2, PARTS 3, PART LINK, PART NAME</td><td>SOUNDS, on the sound the selected track plays in that part</td></tr>
-      <tr><td>4 · Sounds</td><td>SOUNDS</td><td>The sound on the cursor: the EDIT pages of the track that holds it; on no track, it loads onto the selected one first (HOME comes back to SOUNDS)</td></tr>
-      <tr><td>5 · Grooves</td><td>GROOVES (also with SEQ)</td><td>Nothing below. SEQ opens the drum GRID. HOME: back to where SEQ opened it.</td></tr>
+      <tr><td>0 · Stage</td><td>STAGE</td><td>SONG</td><td>— (the top)</td></tr>
+      <tr><td>1 · Setlist</td><td>SETLIST, SONGS, PRESETS, USER, TOOLS</td><td>SETLIST and SONGS: the song on that row (loaded, or cued if the music plays), its SONG page. Others: SONG.</td><td>STAGE</td></tr>
+      <tr><td>2 · Song</td><td>SONG, NAME</td><td>PARTS</td><td>SETLIST</td></tr>
+      <tr><td>3 · Parts and tracks</td><td>PARTS, PARTS 2, PARTS 3, PART LINK, PART NAME, TRACKS</td><td>SOUNDS, on the sound the selected track plays in that part</td><td>SONG</td></tr>
+      <tr><td>4 · Sounds</td><td>SOUNDS</td><td>The sound on the cursor: the EDIT pages of the track that holds it; on no track, it loads onto the selected one first</td><td>PARTS</td></tr>
+      <tr><td>4 · Grooves</td><td>GROOVES (also with SEQ)</td><td>The drum GRID (as SEQ)</td><td>PARTS (from the GRID: GROOVES)</td></tr>
+      <tr><td>5 · The sound</td><td>EDIT, ENV, LFO, FX, SEL, ARP pages; the drums' KIT and SOUND</td><td>Nothing below (hold SAVE: save the song)</td><td>SOUNDS, on the selected track's sound (no song loaded: TRACKS)</td></tr>
+      <tr><td>Unit</td><td>GLO pages</td><td>—</td><td>STAGE</td></tr>
     </tbody>
   </table>
   </div>
-  <p>SAVE on the STAGE screen opens the song's page, SONG (level 2). From level 1, HOME opens the STAGE screen; from STAGE, HOME goes to TRACKS, and from TRACKS back to STAGE. GROOVES, opened with SEQ, goes back with HOME to where it was opened from. The visualizer is now in the menu (hold HOME): <b>VISUALIZER</b>, OCT+ opens it.</p>
+  <p>TRACKS (the part's four instruments) is the last page of level 3: SELECT past PART NAME. Leaving SHOW (HOME held 3 s) lands on STAGE. The visualizer is now in the menu (hold HOME): <b>VISUALIZER</b>, OCT+ opens it.</p>
 
   <h3 id="layers">Sounds, parts and tracks: where a sound is edited <span class="new">NEW</span></h3>
   <ul>
@@ -444,7 +448,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <h2>6. STAGE screen and Show mode</h2>
   <div class="shot"><img src="img/escenario-ensayo.png" alt="STAGE screen in rehearsal" loading="lazy">
     <div><h3>STAGE screen</h3><p>Top: the mode (<span class="reh">REH</span> or <span class="show">SHOW</span>), the setlist position, the part and whether it is playing (PLAY/STOP). Middle: the song's name, the sounds playing and the BPM. Bottom: key, scale, time signature and the next song.</p>
-      <p>Open it with <span class="btn">HOME</span> from TRACKS or from the top level of the song pages.</p></div></div>
+      <p>Open it with <span class="btn">HOME</span>, one tap per level, or from any GLO page. The bottom line reminds the stage buttons: ENV / LFO the part, EDIT / GLO the song.</p></div></div>
 
   <div class="shot"><img src="img/stage.png" alt="STAGE layer" loading="lazy">
     <div><h3>STAGE layer</h3><p>In SHOW, tap <span class="btn">SEQ</span> and then a white key. In REH, hold <span class="btn">SEQ</span> and tap a white key. <span class="new">NEW</span></p><ul>
@@ -507,6 +511,8 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <dl class="faq">
     <dt>A track makes no sound</dt><dd>The current part has it silent ("--" in PARTS), or it has no sound assigned in the sound list.</dd>
     <dt>I picked another song and it does not change</dt><dd>The music is playing: the song is cued (NEXT). It loads when you stop with PLAY; in SHOW, also when you press the same button again.</dd>
+    <dt>HOLD 3 S: SHOW</dt><dd>HOME tapped on the STAGE screen: it is the top, nothing is above it. Hold HOME 3 s to switch to SHOW. <span class="new">NEW</span></dd>
+    <dt>SAVE: INTO THE SONG</dt><dd>FX, SEL or ARP tapped on the STAGE screen: they do nothing there. SAVE goes into the song; away from STAGE these buttons open the sound's pages. <span class="new">NEW</span></dd>
     <dt>SHOW LOCK</dt><dd>That control is locked in SHOW. To edit, go back to REH (hold HOME 3 s).</dd>
     <dt>EXT CLOCK</dt><dd>The tempo comes from an external MIDI clock (GLO → SYSTEM → SYNC on USB or TRS), so tap tempo does not change the BPM.</dd>
     <dt>FIRST SONG / LAST SONG</dt><dd>There are no more songs in the setlist in that direction.</dd>

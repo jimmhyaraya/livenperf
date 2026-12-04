@@ -2,8 +2,8 @@ import json, re, sys, html, os
 from PIL import Image
 lang=sys.argv[1]; out=sys.argv[2]; imgrel=sys.argv[3]
 L=json.load(open('elk_out.json')); M=json.load(open('meta.json'))
-T={'en':{'hub':['Any screen in REH','(except STAGE)'],'back':['HOME: back to the screen','it was opened from'],'fam':['Sound pages','EDIT ENV LFO FX SEL ARP (panel 2)'],'famg':['GLO pages','the whole unit (panel 2)']},
-   'es':{'hub':['Cualquier pantalla en REH','(salvo ESCENARIO)'],'back':['HOME: vuelve a la pantalla','desde donde se abrió'],'fam':['Páginas del sonido','EDIT ENV LFO FX SEL ARP (panel 2)'],'famg':['Páginas GLO','todo el equipo (panel 2)']}}[lang]
+T={'en':{'hub':['Any screen in REH','(except STAGE)'],'back':['Menu closed: back','to the screen it was on'],'fam':['Sound pages','EDIT ENV LFO FX SEL ARP (panel 2)'],'famg':['GLO pages','the whole unit (panel 2)']},
+   'es':{'hub':['Cualquier pantalla en REH','(salvo ESCENARIO)'],'back':['Menú cerrado: vuelve','a la pantalla donde estaba'],'fam':['Páginas del sonido','EDIT ENV LFO FX SEL ARP (panel 2)'],'famg':['Páginas GLO','todo el equipo (panel 2)']}}[lang]
 ctitle={c[0]:(c[1] if lang=='en' else c[2]) for c in M['clusters']}
 names={}
 for c in M['clusters']:

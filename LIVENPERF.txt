@@ -40,22 +40,24 @@ Installing unofficial firmware is at your own risk.
 
 SONGS AND SETLIST
 -----------------
-The SAVE button opens the song pages (also from TRACKS). They are arranged in levels:
-SAVE (tap) goes one level down, HOME one level up, SELECT steps through the pages of a level.
+All the screens form one tree, with the STAGE screen at the top. SAVE (tap) goes one level
+down, into what is on the screen; HOME (tap) goes one level up, always to the same screen
+whatever the way in; SELECT steps through the pages of a level (where there is one: the tempo).
+  Level 0  STAGE. SAVE: SONG. HOME: nothing (the top; held 3 s: SHOW).
   Level 1  SETLIST, SONGS, PRESETS, USER, TOOLS. SAVE on SETLIST or SONGS: the song on that
-           row (loaded; cued if playing), its PARTS. SAVE on the others: SONG.
-  Level 2  SONG, NAME. SAVE: PARTS.
-  Level 3  PARTS, PARTS 2, PARTS 3, PART LINK, PART NAME. SAVE: SOUNDS, on the sound the
-           selected track plays in that part.
+           row (loaded; cued if playing), its SONG page. SAVE on the others: SONG. HOME: STAGE.
+  Level 2  SONG, NAME. SAVE: PARTS. HOME: SETLIST.
+  Level 3  PARTS, PARTS 2, PARTS 3, PART LINK, PART NAME, TRACKS (SELECT past PART NAME).
+           SAVE: SOUNDS, on the sound the selected track plays in that part. HOME: SONG.
   Level 4  SOUNDS. SAVE: the sound on the cursor, the EDIT pages of the track holding it; on no
            track, it loads onto the selected one first ("RHODES ON T1"; drum sounds only on DR).
-           HOME comes back to SOUNDS.
-  Level 5  GROOVES (also SEQ tap). SEQ again: the drum GRID; SEQ or HOME: back. HOME on GROOVES:
-           back to where SEQ opened it.
-SAVE on the STAGE screen: the song's page, SONG (again: its PARTS). SAVE on TRACKS: the selected track's sound (as EDIT).
-On a page with no level (EDIT, ENV, LFO, FX, ARP, GLO, the drums) SAVE tapped says HOLD SAVE, and
-HOME goes back to the screen it was entered from.
-From level 1, HOME opens the STAGE screen; STAGE <-> TRACKS with HOME.
+           HOME: PARTS.
+  Level 4  GROOVES (also SEQ tap). SAVE or SEQ: the drum GRID; HOME there: GROOVES.
+           HOME on GROOVES: PARTS.
+  Level 5  The sound's pages: EDIT, ENV, LFO, FX, SEL, ARP, the drums' KIT and SOUND. SAVE tapped
+           says HOLD SAVE. HOME: SOUNDS, on the selected track's sound (no song loaded: TRACKS).
+  GLO      The unit's pages. HOME: STAGE.
+Away from STAGE, EDIT, ENV, LFO, FX, SEL, ARP and GLO open their pages for the selected track.
 SAVE held 1 s on any song page saves the loaded song again (a new song: SONGS, KNOB 4).
 While the music plays, what writes the flash memory (SAVE held, SONGS ERASE / SAVE, NAME SAVE,
 SOUNDS STORE / CLEAR, GROOVES SAVE / CLEAR, NOT SAVED's GLO) shows STOP TO SAVE: a flash erase
@@ -183,8 +185,10 @@ To listen to one channel only: GLO > MIDI 2 IN = CH n, or a track channel with O
 
 STAGE SCREEN, REHEARSAL AND SHOW
 --------------------------------
-HOME (tap) opens the STAGE screen from TRACKS and from level 1 of the song pages; on STAGE,
-HOME goes to TRACKS. There, EDIT and GLO go to the previous and next song of the setlist.
+HOME (tap) climbs to the STAGE screen, one level per tap (from GLO, at once). On STAGE, EDIT and
+GLO go to the previous and next song of the setlist, ENV and LFO to the previous and next part;
+FX, SEL and ARP do nothing there ("SAVE: INTO THE SONG"). The bottom line reminds it:
+ENV<PART>LFO  EDIT<SONG>GLO.
 REC held 1 s: MUTE (all sound off, MUTE in red on STAGE); held again: sound back.
 EDIT held + OCT- tap: the selected track's sound back as saved in the song.
 The visualizer is in the menu (HOME held): VISUALIZER, OCT+ opens it.
@@ -200,7 +204,7 @@ Holding HOME for 3 seconds on the STAGE screen switches between REHEARSAL (REH, 
   within 10 s gives the usual start).
   At power-on in REHEARSAL the STAGE screen opens with the setlist's first song (empty setlist:
   the first stored song). Changes not saved into a song are not brought back.
-  Holding HOME for 3 seconds goes back to REHEARSAL.
+  Holding HOME for 3 seconds goes back to REHEARSAL, on the STAGE screen.
   If the loaded song has unsaved changes when asking for SHOW, "NOT SAVED" appears:
   GLO saves and enters SHOW, EDIT discards (the saved song comes back) and enters, HOME cancels.
 

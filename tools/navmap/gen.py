@@ -6,12 +6,11 @@ def nid(n): return 'n_'+re.sub(r'[^A-Za-z0-9]','_',n)
 CL=[ # cluster id, title EN, title ES, members, chain label
  ('c_show','SHOW mode','Modo SHOW',['SHOW STAGE','SHOW SETLIST','SHOW STAGE LAYER'],None),
  ('c_stage','STAGE screen (REH)','Pantalla ESCENARIO (REH)',['STAGE'],None),
- ('c_trk','Instruments','Instrumentos',['TRACKS'],None),
- ('c_l1','Level 1 · Setlist','Nivel 1 · Setlist',['SETLIST','SONGS','PRESETS','USER','TOOLS'],'SELECT +'),
+  ('c_l1','Level 1 · Setlist','Nivel 1 · Setlist',['SETLIST','SONGS','PRESETS','USER','TOOLS'],'SELECT +'),
  ('c_l2','Level 2 · Song','Nivel 2 · Canción',['SONG','NAME'],'SELECT +'),
- ('c_l3','Level 3 · Parts','Nivel 3 · Partes',['PARTS','PARTS 2','PARTS 3','PART LINK','PART NAME'],'SELECT +'),
+ ('c_l3','Level 3 · Parts and tracks','Nivel 3 · Partes y pistas',['PARTS','PARTS 2','PARTS 3','PART LINK','PART NAME','TRACKS'],'SELECT +'),
  ('c_l4','Level 4 · Sounds','Nivel 4 · Sonidos',['SOUNDS'],None),
- ('c_l5','Level 5 · Grooves','Nivel 5 · Grooves',['GROOVES'],None),
+ ('c_l5','Level 4 · Grooves (drums)','Nivel 4 · Grooves (batería)',['GROOVES'],None),
  ('c_drum','Drums (drum track)','Batería (pista DR)',['DRUMS GRID','DRUMS KIT','DRUMS SOUND'],None),
  ('c_edit','EDIT · the sound','EDIT · el sonido',['EDIT 1','EDIT 2','EDIT FILTER','VOICE','VOICE 2'],'EDIT / SELECT +'),
  ('c_env','ENV','ENV',['ENV','ENV DEST'],'ENV / SELECT +'),
@@ -45,7 +44,6 @@ for x,a,y in g['edges']:
     if a=='SELECT +' and member.get(xb)==member.get(yb) and FAM[member[xb]][4]: continue
     if a in fam_first and yb==fam_first[a] and not xb.startswith('SHOW') and xb!='STAGE': continue   # (the hub has them)
     if a=='SEQ' and yb=='GROOVES' and xb not in ('STAGE','DRUMS GRID','DRUMS KIT','DRUMS SOUND'): continue
-    if a=='HOME' and xb in ('GROOVES','DRUMS KIT','DRUMS SOUND'): continue    # (back: where it was opened)
     if a=='EDIT' and yb=='EDIT 1' and xb!='TRACKS': continue
     lab=a
     if x=='TRACKS (DR)' and a in ('SAVE','EDIT'): lab=a+' (DR)'
@@ -57,8 +55,8 @@ for x,a,y in g['edges']:
 # hub and back
 for b,f in fam_first.items(): add('hub','fam' if b!='GLO' else 'famg',b)
 add('hub',nid('GROOVES'),'SEQ'); add('hub',nid('MENU'),'HOME hold'); add('hub',nid('SHOW STAGE'),'HOME hold 3 s')
-add('fam','back','HOME'); add('famg','back','HOME')
-add(nid('GROOVES'),'back','HOME'); add(nid('DRUMS KIT'),'back','HOME'); add(nid('DRUMS SOUND'),'back','HOME'); add(nid('MENU'),'back','HOME hold')
+add('fam',nid('SOUNDS'),'HOME'); add('famg',nid('STAGE'),'HOME')
+add(nid('MENU'),'back','HOME hold')
 # one edge from a cluster when every page of it does the same
 inv={nid(m):c[0] for c in CL for m in c[3]}
 groups=collections.defaultdict(list)

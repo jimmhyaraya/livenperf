@@ -21,7 +21,7 @@ for r,(c,b) in enumerate(fam):
             lab=f'{b} / SELECT +'; lw=8+7.2*len(lab)
             S.append(f'<path class="ed" d="M{x+W},{y+36+H/2} L{x+W+GAP-2},{y+36+H/2}" marker-end="url(#ah2)"/>')
     # one label for the row
-    note={'en':f'Each arrow: {b} again or SELECT +.  SELECT − goes back.  HOME: back to the screen it was opened from.','es':f'Cada flecha: {b} otra vez o SELECT +.  SELECT − retrocede.  HOME: vuelve a la pantalla desde donde se abrió.'}[lang]
+    note={'en':f'Each arrow: {b} again or SELECT +.  SELECT − goes back.  HOME: up to SOUNDS (GLO: up to STAGE).','es':f'Cada flecha: {b} otra vez o SELECT +.  SELECT − retrocede.  HOME: sube a SOUNDS (GLO: sube a ESCENARIO).'}[lang]
     if b=='EDIT': note+={'en':'  On the drums (DR): DRUMS KIT and SOUND, panel 1.  EDIT FILTER: ANALOG only.','es':'  En la batería (DR): DRUMS KIT y SOUND, panel 1.  EDIT FILTER: solo ANALOG.'}[lang]
     S.append(f'<text class="rownote" x="{max(X0, 40+9.6*len(t))}" y="{y+26}">{html.escape(note)}</text>')
 S.append('</svg>')

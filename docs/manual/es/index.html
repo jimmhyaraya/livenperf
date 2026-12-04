@@ -259,12 +259,12 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
 <section id="primeros-pasos">
   <h2>2. Primeros pasos</h2>
   <ol class="steps">
-    <li><b>Elegir los sonidos.</b> En la pantalla TRACKS (los cuatro instrumentos de la parte), <b>ALGORITHM</b> elige la pista que tocan las teclas y <b>KNOB 1</b> o <b>PRESETS</b> cambian su sonido. <span class="btn">SAVE</span> o <span class="btn">EDIT</span> abren sus páginas para ajustarlo; también ENV, LFO, FX y ARP.</li>
-    <li><b>Ajustar la canción.</b> En ESCENARIO, tocar <span class="btn">SAVE</span>: se abre SONG, donde se ajustan BPM, tonalidad, escala y compás. Otro <span class="btn">SAVE</span> abre las PARTS de la canción; <span class="btn">HOME</span> sube de vuelta, a SONG y luego a SETLIST.</li>
+    <li><b>Elegir los sonidos.</b> <b>ALGORITHM</b> elige la pista que tocan las teclas (T1, T2, T3, DR) y <b>PRESETS</b> cambia su sonido. Para ajustar un sonido, se baja con <span class="btn">SAVE</span>: ESCENARIO → SONG → PARTS → SOUNDS → sus páginas EDIT. Fuera de ESCENARIO, EDIT, ENV, LFO, FX, SEL y ARP abren directamente las páginas de la pista seleccionada.</li>
+    <li><b>Ajustar la canción.</b> En ESCENARIO, tocar <span class="btn">SAVE</span>: se abre SONG, donde se ajustan BPM, tonalidad, escala y compás. Otro <span class="btn">SAVE</span> abre las PARTS de la canción; <span class="btn">HOME</span> sube de vuelta, un nivel por toque, hasta ESCENARIO.</li>
     <li><b>Guardar.</b> Una canción nueva: en la página SONGS, elegir un espacio con KNOB 1 y girar <b>KNOB 4 dos veces</b> (el primer giro pide confirmación). La canción se agrega sola al final del setlist. Después, <b>mantener <span class="btn">SAVE</span> 1 segundo</b> en cualquier página de canciones vuelve a guardar la canción cargada. <span class="new">NEW</span></li>
     <li><b>Guardar con la música detenida.</b> Mientras suena la música, lo que escribe la memoria flash (mantener SAVE, borrar y guardar en SONGS, guardar en NAME, STORE y CLEAR en SOUNDS, SAVE y CLEAR en GROOVES) muestra <b>STOP TO SAVE</b>: borrar la flash silencia el sonido unos 50 ms. Un cambio entre ENSAYO y SHOW hecho mientras suena se guarda al detener la música. <span class="new">NEW</span></li>
     <li><b>Ponerle nombre.</b> En la página NAME: KNOB 1 posición, KNOB 2 letra, KNOB 4 dos veces guarda.</li>
-    <li><b>Ir al escenario.</b> Tocar <span class="btn">HOME</span> hasta que aparezca la pantalla ESCENARIO (desde TRACKS, un toque). Mantener <span class="btn">HOME</span> 3 segundos entra en <span class="show">SHOW</span>, y lo mismo para volver a <span class="reh">REH</span>.</li>
+    <li><b>Ir al escenario.</b> Tocar <span class="btn">HOME</span> hasta que aparezca la pantalla ESCENARIO: cada toque sube un nivel y ESCENARIO es la cima. Mantener <span class="btn">HOME</span> 3 segundos entra en <span class="show">SHOW</span>, y lo mismo para volver a <span class="reh">REH</span>.</li>
   </ol>
 </section>
 
@@ -280,9 +280,10 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
       <tr><td><span class="btn">SEQ</span></td><td>En SHOW, toque: abre la capa STAGE</td><td>Toque: GROOVES; en GROOVES, la grilla GRID de batería, y de vuelta. Mantener + una tecla blanca: elige parte o sonido (ver la capa STAGE). <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">REC</span></td><td colspan="2">Toque: tap tempo (desde el segundo toque). Mantener 1 s: <b>MUTE</b>, silencia todo y muestra MUTE en rojo en ESCENARIO; mantener otra vez devuelve el sonido. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">PLAY</span></td><td colspan="2">Inicia y detiene los ritmos de batería, el arpegiador sincronizado y el reloj MIDI. Al detener, se carga la canción en espera.</td></tr>
-      <tr><td><span class="btn">HOME</span></td><td>Toque: en REH va a TRACKS; en SHOW muestra el setlist. Mantener 3 s: cambia entre REH y SHOW.</td><td>Toque: en las páginas de canciones, sube un nivel; en páginas sin nivel (EDIT, ENV, LFO, FX, ARP, GLO, la batería), vuelve a la pantalla desde donde se entró; desde el nivel 1 y desde TRACKS, va a ESCENARIO. Mantener: menú.</td></tr>
-      <tr><td><span class="btn">SAVE</span></td><td>En REH: la página de la canción, SONG (otra vez: sus PARTS). Bloqueado en SHOW.</td><td>Toque: entra en lo que está en pantalla. TRACKS: el sonido de la pista seleccionada (como EDIT). Páginas de canciones: baja un nivel. Mantener 1 s: guarda la canción cargada. <span class="new">NEW</span></td></tr>
-      <tr><td><span class="btn">SELECT</span></td><td>—</td><td>Recorre las páginas del mismo nivel.</td></tr>
+      <tr><td><span class="btn">HOME</span></td><td>Toque: en REH nada (ESCENARIO es la cima); en SHOW muestra el setlist. Mantener 3 s: cambia entre REH y SHOW (al volver a REH, en ESCENARIO).</td><td>Toque: sube un nivel, siempre al mismo lugar sin importar cómo se llegó (ver abajo). Mantener: menú. <span class="new">NEW</span></td></tr>
+      <tr><td><span class="btn">SAVE</span></td><td>En REH: la página de la canción, SONG (otra vez: sus PARTS). Bloqueado en SHOW.</td><td>Toque: baja un nivel, entra en lo que está en pantalla. Mantener 1 s: guarda la canción cargada. <span class="new">NEW</span></td></tr>
+      <tr><td><span class="btn">FX</span> <span class="btn">SEL</span> <span class="btn">ARP</span></td><td>Nada (un mensaje indica SAVE)</td><td>Las páginas FX, SEL (tonalidad, escala) y ARP de la pista seleccionada</td></tr>
+      <tr><td><span class="btn">SELECT</span></td><td>Tempo</td><td>Recorre las páginas del mismo nivel (donde hay una sola: tempo).</td></tr>
       <tr><td><span class="btn">PRESETS</span></td><td>En REH: sonido siguiente / anterior de la canción en la pista seleccionada</td><td>Lo mismo en SONG, las páginas de partes y SOUNDS; en el resto, los presets de SLOOP.</td></tr>
       <tr><td><span class="btn">OCT−</span> <span class="btn">OCT+</span></td><td colspan="2">Octava (ambos a la vez: octava 0)</td></tr>
       <tr><td>Teclas</td><td colspan="2">Tocan la pista seleccionada (y las enlazadas con LINK). En la capa STAGE eligen parte o sonido.</td></tr>
@@ -292,20 +293,23 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <p>En <span class="show">SHOW</span> el resto de los controles queda bloqueado y la pantalla muestra <b>SHOW LOCK</b> al tocarlos. Solo se encienden los botones que funcionan.</p>
 
   <h3 id="navegacion">Recorrer las páginas de canciones <span class="new">NEW</span></h3>
-  <p>Las páginas de canciones están ordenadas en niveles, desde el setlist hasta los grooves. <span class="btn">SAVE</span> baja un nivel, <span class="btn">HOME</span> sube un nivel y <span class="btn">SELECT</span> recorre las páginas del mismo nivel.</p>
+  <p>Todas las pantallas forman un solo árbol, con ESCENARIO en la cima. <span class="btn">SAVE</span> baja un nivel, entra en lo que está en pantalla; <span class="btn">HOME</span> sube un nivel, siempre a la misma pantalla sin importar por dónde se llegó; <span class="btn">SELECT</span> recorre las páginas del mismo nivel. La última línea de ESCENARIO recuerda sus botones: <b>ENV&lt;PART&gt;LFO  EDIT&lt;SONG&gt;GLO</b>.</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Nivel</th><th>Páginas (SELECT)</th><th>SAVE lleva a</th></tr></thead>
+    <thead><tr><th>Nivel</th><th>Páginas (SELECT)</th><th>SAVE lleva a</th><th>HOME lleva a</th></tr></thead>
     <tbody>
-      <tr><td>1 · Setlist</td><td>SETLIST, SONGS, PRESETS, USER, TOOLS</td><td>SETLIST y SONGS: la canción de esa fila (cargada, o en espera si suena la música), sus PARTS. Las demás: SONG.</td></tr>
-      <tr><td>2 · Canción</td><td>SONG, NAME</td><td>PARTS</td></tr>
-      <tr><td>3 · Partes</td><td>PARTS, PARTS 2, PARTS 3, PART LINK, PART NAME</td><td>SOUNDS, en el sonido que la pista seleccionada toca en esa parte</td></tr>
-      <tr><td>4 · Sonidos</td><td>SOUNDS</td><td>El sonido del cursor: las páginas EDIT de la pista que lo tiene; si ninguna lo tiene, primero se carga en la pista seleccionada (HOME vuelve a SOUNDS)</td></tr>
-      <tr><td>5 · Grooves</td><td>GROOVES (también con SEQ)</td><td>No hay nivel inferior. SEQ abre la grilla GRID. HOME: vuelve a donde SEQ la abrió.</td></tr>
+      <tr><td>0 · Escenario</td><td>ESCENARIO</td><td>SONG</td><td>— (la cima)</td></tr>
+      <tr><td>1 · Setlist</td><td>SETLIST, SONGS, PRESETS, USER, TOOLS</td><td>SETLIST y SONGS: la canción de esa fila (cargada, o en espera si suena la música), su página SONG. Las demás: SONG.</td><td>ESCENARIO</td></tr>
+      <tr><td>2 · Canción</td><td>SONG, NAME</td><td>PARTS</td><td>SETLIST</td></tr>
+      <tr><td>3 · Partes y pistas</td><td>PARTS, PARTS 2, PARTS 3, PART LINK, PART NAME, TRACKS</td><td>SOUNDS, en el sonido que la pista seleccionada toca en esa parte</td><td>SONG</td></tr>
+      <tr><td>4 · Sonidos</td><td>SOUNDS</td><td>El sonido del cursor: las páginas EDIT de la pista que lo tiene; si ninguna lo tiene, primero se carga en la pista seleccionada</td><td>PARTS</td></tr>
+      <tr><td>4 · Grooves</td><td>GROOVES (también con SEQ)</td><td>La grilla GRID de la batería (como SEQ)</td><td>PARTS (desde la GRID: GROOVES)</td></tr>
+      <tr><td>5 · El sonido</td><td>Páginas EDIT, ENV, LFO, FX, SEL, ARP; KIT y SOUND de la batería</td><td>Nada más abajo (mantener SAVE: guarda la canción)</td><td>SOUNDS, en el sonido de la pista seleccionada (sin canción cargada: TRACKS)</td></tr>
+      <tr><td>Equipo</td><td>Páginas GLO</td><td>—</td><td>ESCENARIO</td></tr>
     </tbody>
   </table>
   </div>
-  <p>SAVE en ESCENARIO abre la página de la canción, SONG (nivel 2). Desde el nivel 1, HOME abre ESCENARIO; desde ESCENARIO, HOME va a TRACKS, y desde TRACKS vuelve a ESCENARIO. GROOVES, abierta con SEQ, vuelve con HOME a donde se abrió. El visualizador ahora está en el menú (mantener HOME): <b>VISUALIZER</b>, OCT+ lo abre.</p>
+  <p>TRACKS (los cuatro instrumentos de la parte) es la última página del nivel 3: SELECT después de PART NAME. Al salir de SHOW (mantener HOME 3 s) se llega a ESCENARIO. El visualizador ahora está en el menú (mantener HOME): <b>VISUALIZER</b>, OCT+ lo abre.</p>
 
   <h3 id="capas">Sonidos, partes y pistas: dónde se edita un sonido <span class="new">NEW</span></h3>
   <ul>
@@ -444,7 +448,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <h2>6. Pantalla ESCENARIO y modo Show</h2>
   <div class="shot"><img src="../img/escenario-ensayo.png" alt="Pantalla ESCENARIO en ensayo" loading="lazy">
     <div><h3>ESCENARIO</h3><p>Arriba: el modo (<span class="reh">REH</span> o <span class="show">SHOW</span>), la posición en el setlist, la parte y si suena (PLAY/STOP). Al centro: nombre de la canción, sonidos que suenan y BPM. Abajo: tonalidad, escala, compás y la siguiente canción.</p>
-      <p>Se abre con <span class="btn">HOME</span> desde TRACKS o desde el nivel superior de las páginas de canciones.</p></div></div>
+      <p>Se abre con <span class="btn">HOME</span>, un toque por nivel, o desde cualquier página GLO. La última línea recuerda los botones de escenario: ENV / LFO la parte, EDIT / GLO la canción.</p></div></div>
 
   <div class="shot"><img src="../img/stage.png" alt="Capa STAGE" loading="lazy">
     <div><h3>Capa STAGE</h3><p>En SHOW, tocar <span class="btn">SEQ</span> y luego una tecla blanca. En REH, mantener <span class="btn">SEQ</span> y tocar una tecla blanca. <span class="new">NEW</span></p><ul>
@@ -507,6 +511,8 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <dl class="faq">
     <dt>Una pista no suena</dt><dd>La parte actual la tiene en silencio ("--" en PARTS), o en la lista de sonidos no tiene ninguno asignado.</dd>
     <dt>Elegí otra canción y no cambia</dt><dd>La música está sonando: la canción quedó en espera (NEXT). Se carga al detener con PLAY; en SHOW, también al tocar otra vez el mismo botón.</dd>
+    <dt>HOLD 3 S: SHOW</dt><dd>HOME tocado en ESCENARIO: es la cima, no hay nada arriba. Mantener HOME 3 s para pasar a SHOW. <span class="new">NEW</span></dd>
+    <dt>SAVE: INTO THE SONG</dt><dd>FX, SEL o ARP tocados en ESCENARIO: ahí no hacen nada. SAVE entra en la canción; fuera de ESCENARIO estos botones abren las páginas del sonido. <span class="new">NEW</span></dd>
     <dt>SHOW LOCK</dt><dd>Ese control está bloqueado en SHOW. Para editar, volver a REH (mantener HOME 3 s).</dd>
     <dt>EXT CLOCK</dt><dd>El tempo viene de un reloj MIDI externo (GLO → SYSTEM → SYNC en USB o TRS), así que el tap tempo no cambia el BPM.</dd>
     <dt>FIRST SONG / LAST SONG</dt><dd>No hay más canciones del setlist en esa dirección.</dd>

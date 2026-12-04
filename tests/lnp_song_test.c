@@ -327,7 +327,7 @@ int main(void)
     CHECK(lnp_show && lnp_cur == 4, "power cycle in Show: Show again, the set's first song (show %u cur %u)", lnp_show,
           lnp_cur);
     hold_home(3200);
-    CHECK(!lnp_show && !lnp_stage, "HOME held 3 s in Show: rehearsal");
+    CHECK(!lnp_show && lnp_stage, "HOME held 3 s in Show: rehearsal, on STAGE");
     lnp_boot();
     CHECK(!lnp_show && lnp_stage && lnp_cur == 4, "power cycle in rehearsal: rehearsal, STAGE on the set's first song (%u)",
           lnp_cur);
@@ -353,7 +353,7 @@ int main(void)
         press(B_HOME);
         CHECK(!ui.home && cur_page()->graph == GR_LGRV, "GRID, HOME: up to GROOVES");
         press(B_HOME);
-        CHECK(!lnp_stage && (ui.home || cur_page()->fam == FAM_TRK), "GROOVES, HOME: back to TRACKS, where SEQ opened it");
+        CHECK(!lnp_stage && cur_page()->graph == GR_LSCN, "GROOVES, HOME: up to PARTS, wherever SEQ came from");
         go_home();
         for (k1 = 0; k1 < 3u; k1++) {
             hold_btn(held[k1], 1);
@@ -370,9 +370,14 @@ int main(void)
         frames(30);
         open_page(GR_TRK);
         press(B_SAVE);
-        CHECK(!ui.home && (cur_page()->fam == FAM_EDIT || on_drum_page()), "SAVE from TRACKS: the track's sound, as EDIT");
+        CHECK(!ui.home && cur_page()->graph == GR_LSND, "SAVE from TRACKS (the part's level): SOUNDS");
         press(B_HOME);
-        CHECK(!ui.home && cur_page()->fam == FAM_TRK, "EDIT, HOME: back to TRACKS, where it was entered from");
+        CHECK(cur_page()->graph == GR_LSCN, "SOUNDS, HOME: PARTS (the tree, not where it came from)");
+        open_page(GR_TRK);
+        press(B_EDIT);
+        CHECK(!ui.home && (cur_page()->fam == FAM_EDIT || on_drum_page()), "TRACKS, EDIT: the track's sound");
+        press(B_HOME);
+        CHECK(cur_page()->graph == GR_LSND, "EDIT, HOME: up to SOUNDS (the tree, not TRACKS)");
         press(B_SAVE);
         press(B_SAVE);
         CHECK(strcmp(ui.msg, "HOLD SAVE: SAVE SONG") == 0, "EDIT, SAVE: how to save (%s)", ui.msg);
@@ -385,13 +390,20 @@ int main(void)
         open_page(GR_LSET);                              /* (nav) SAVE tapped: a level down */
         lnp_pos = 0;
         press(B_SAVE);
-        CHECK(cur_page()->graph == GR_LSCN && lnp_cur == lnp_set.slot[0], "SETLIST, SAVE: the song's SCENES (%u)",
+        CHECK(cur_page()->graph == GR_LSONG && lnp_cur == lnp_set.slot[0], "SETLIST, SAVE: the song's page, SONG (%u)",
               (unsigned)cur_page()->graph);
+        open_page(GR_LSCN);
+        bpm = song.g[G_BPM];
         for (k1 = 0; k1 < 12u; k1++) {
             encs[panel.enc[EN_SELECT]] += 1;
             frames(2);
-            CHECK(lnp_level(cur_page()) == 3u, "SCENES: SELECT stays on the scene pages (%u)", (unsigned)cur_page()->graph);
+            CHECK(ui.home || cur_page()->scope == SC_TRK || lnp_level(cur_page()) == 3u, "PARTS: SELECT stays on the part's pages (%u)",
+                  (unsigned)cur_page()->graph);
         }
+        CHECK((ui.home || cur_page()->scope == SC_TRK) && song.g[G_BPM] == bpm, "PARTS: SELECT ends on TRACKS, the tempo untouched");
+        encs[panel.enc[EN_SELECT]] -= 1;
+        frames(2);
+        CHECK(!ui.home && cur_page()->graph == GR_LSCNN, "TRACKS, SELECT back: PART NAME (%u)", (unsigned)cur_page()->graph);
         open_page(GR_LSCN);
         press(B_SAVE);
         CHECK(cur_page()->graph == GR_LSND, "SCENES, SAVE: SOUNDS");
@@ -404,9 +416,29 @@ int main(void)
         press(B_HOME);
         CHECK(lnp_stage, "SETLIST, HOME: STAGE");
         press(B_HOME);
-        CHECK(!lnp_stage && (ui.home || cur_page()->fam == FAM_TRK), "STAGE, HOME: TRACKS");
+        CHECK(lnp_stage && strcmp(ui.msg, "HOLD 3 S: SHOW") == 0, "STAGE, HOME: the top, it stays (%s)", ui.msg);
+        lnp_stage = 0;
+        go_home();
         press(B_HOME);
-        CHECK(lnp_stage, "TRACKS, HOME: STAGE");
+        CHECK(!lnp_stage && cur_page()->graph == GR_LSONG, "TRACKS, HOME: SONG");
+        open_family(FAM_GLO);
+        press(B_HOME);
+        CHECK(lnp_stage, "GLO, HOME: STAGE");
+        press(B_FX);
+        CHECK(lnp_stage && strcmp(ui.msg, "SAVE: INTO THE SONG") == 0, "STAGE, FX: it stays (%s)", ui.msg);
+        {                                                /* REC held 1 s on STAGE: MUTE, and again: sound */
+            uint32_t r, t0;
+            lnp_mute = 0;
+            for (r = 0; r < 2u; r++) {
+                t0 = fm1_ms;
+                hold_btn(B_REC, 1);
+                while (fm1_ms - t0 < 1100u)
+                    frames(1);
+                hold_btn(B_REC, 0);
+                frames(3);
+                CHECK(lnp_mute == (r == 0u) && lnp_stage, "STAGE, REC held 1 s: MUTE %s", r ? "off" : "on");
+            }
+        }
         lnp_stage = 0;
         open_page(GR_LSONG);
         press(B_SAVE);
@@ -498,7 +530,7 @@ int main(void)
         }
         open_page(GR_LGRV);
         press(B_SAVE);
-        CHECK(cur_page()->graph == GR_LGRV, "GROOVES, SAVE: no level below, it stays");
+        CHECK(on_drum_page() && drum_page == 0u, "GROOVES, SAVE: the drum GRID (as SEQ)");
         {                                                /* SAVE held 1 s: the song saved, no page change */
             uint32_t t0 = fm1_ms, w = fl_erases + fl_progs;
             open_page(GR_LSONG);
@@ -553,6 +585,7 @@ int main(void)
         }
         {                                                /* REC held 1 s: MUTE; again: sound */
             uint32_t r, t0;
+            lnp_mute = 0;
             for (r = 0; r < 2u; r++) {
                 t0 = fm1_ms;
                 hold_btn(B_REC, 1);
