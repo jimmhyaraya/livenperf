@@ -2034,7 +2034,7 @@ UI_SMALL static void lnp_step(int32_t d)
 UI_SMALL static void lnp_stage_draw(void)
 {
     char b[24], nm[13];
-    uint32_t ring = lnp_home_held(), msg = ui.msg_t ? str_hash(2166136261u, ui.msg) : 0u, i, x;
+    uint32_t ring = lnp_home_held(), msg = ui.msg_t ? str_hash(2166136261u, ui.msg) : 0u, i, x, w;
     uint32_t sig = lnp_sig() ^ (uint32_t)song.playing * 0x9E3779B9u ^ (ring / 50u) * 40503u ^ msg ^ lnp_show * 7u ^
                    lnp_show_list * 11u ^ lnp_ask * 0x51ED27u ^ lnp_pick * 0x2545F491u ^
                    (uint32_t)lnp_scene * 0x9E37u ^ (uint32_t)(trk[0].p[P_MUTE] | trk[1].p[P_MUTE] << 1 | trk[2].p[P_MUTE] << 2) ^ (uint32_t)song.octave * 97u ^ (lnp_cue != LNP_NONE ? (ui.frame / 8u) & 1u : 0u);
@@ -2085,11 +2085,14 @@ UI_SMALL static void lnp_stage_draw(void)
         cv_rect(0, 68, 240, 18, LNP_SCOL[lnp_scn_col(lnp_scene)]);
         cv_text(120 - (int32_t)text_w(&FONT_S, nm) / 2, 71, &FONT_S, nm, C_BLACK);
     }
+    for (i = 0, x = 0; i < NTRK; i++)                    /* (QA 8: four playing, 6 letters each, so the drums fit) */
+        x += !trk[i].p[P_MUTE];
+    w = x > 3u ? 6u : 8u;
     for (i = 0, x = 4; i < NTRK; i++) {                  /* the sounds playing, in their tracks' colours (silent: */
         if (trk[i].p[P_MUTE])                            /* left out) */
             continue;
         trk_short_name(i, nm);
-        nm[8] = 0;
+        nm[w] = 0;
         if (x + text_w(&FONT_S, nm) > 236u)
             break;
         {
