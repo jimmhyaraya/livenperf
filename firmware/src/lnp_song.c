@@ -1098,6 +1098,14 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
         b[i] = d->name[i];
     b[i] = 0;
 }
+/* QA 9: the footer names a song's sound as the song pages do ("RESO PLU"), not by its SLOOP preset */
+UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
+{
+    if (lnp_cur == LNP_NONE || t >= 3u || lnp_tsnd[t] >= LNP_SND)
+        return 0;
+    lnp_snd_label(b, lnp_cur, lnp_tsnd[t]);
+    return 1;
+}
 /* scene n's tracks 1..3 polyphonic sounds (POLY / UNISON): more than 2 share the 8 voices (the ensayo's warning) */
 UI_SMALL static uint32_t lnp_scn_poly(uint32_t n)
 {

@@ -116,6 +116,7 @@ static void lnp_home_tap(void);
 static void lnp_snd_step(int32_t d);
 static void lnp_seq_tap(void);
 static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used, uint32_t *pressed);
+static int lnp_foot_name(uint32_t t, char *b);                 /* LIVEnPERF: the footer, a song's sound (lnp_song.c) */
 static void lnp_mark(void);                                    /* LIVEnPERF: where HOME goes back to (lnp_song.c) */
 static uint16_t lnp_trk_label(uint32_t i, char *b, char *e);   /* LIVEnPERF: TRACKS, the instruments (lnp_song.c) */
 static void lnp_trk_snd(int32_t d);

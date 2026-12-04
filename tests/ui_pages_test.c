@@ -105,6 +105,7 @@ static void lnp_home_tap(void) {}
 static void lnp_snd_step(int32_t d) { (void)d; }
 static void lnp_seq_tap(void) {}
 static void lnp_mark(void) {}
+static int lnp_foot_name(uint32_t t, char *b) { (void)t; (void)b; return 0; }
 static uint16_t lnp_trk_label(uint32_t i, char *b, char *e) { (void)i; (void)b; (void)e; return 0; }
 static void lnp_trk_snd(int32_t d) { (void)d; }
 static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used, uint32_t *pressed) { (void)l; (void)d; (void)dt; (void)used; (void)pressed; }

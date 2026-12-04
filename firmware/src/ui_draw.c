@@ -868,6 +868,8 @@ UI_SMALL static void draw_foot(void)
     pn[0] = 0;
     if (is_drum(t))
         str_cpy(pn, DRUM_KIT_NAMES[drum_kit()], sizeof pn);
+    else if (!LNP_SEQ_UI && lnp_foot_name(song.sel, pn))
+        ;                                              /* (a song's sound: its name in the song) */
     else if (user_of(t) < UP_SLOTS)
         up_name(user_of(t), pn);                       /* a user preset */
     else if (e->npresets)
