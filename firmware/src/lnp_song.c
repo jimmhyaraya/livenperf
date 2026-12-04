@@ -2340,6 +2340,10 @@ UI_SMALL static void lnp_step(int32_t d)
     int32_t i = lnp_set_index(lnp_cue != LNP_NONE ? lnp_cue : lnp_cur);
     if (!lnp_set.n)
         return;
+    if (i >= 0 && (i + d < 0 || i + d >= (int32_t)lnp_set.n)) {
+        ui_message(d < 0 ? "FIRST SONG" : "LAST SONG");  /* (said, not silent) */
+        return;
+    }
     i = i < 0 ? 0 : clamp(i + d, 0, (int32_t)lnp_set.n - 1);
     if (lnp_set.slot[i] == lnp_cur && lnp_cue != LNP_NONE) {
         lnp_cue = LNP_NONE;                              /* (back to the one playing: nothing waits) */
@@ -2866,7 +2870,7 @@ UI_SMALL static void lnp_level_down(uint32_t g)
         lnp_open_graph(GR_LSONG);
     }
 }
-/* SAVE tapped: into what is on the screen. STAGE: the song's scenes; TRACKS: the selected track's sound (as EDIT);
+/* SAVE tapped: into what is on the screen. STAGE: the song (SONG); TRACKS: the selected track's sound (as EDIT);
  * a song page: a level down; a page with no level (already editing): how to save */
 UI_SMALL static int lnp_save_tap(void)
 {
@@ -2875,8 +2879,7 @@ UI_SMALL static int lnp_save_tap(void)
             ui_message("NO SONG: SONGS > SAVE");
             return 1;
         }
-        lnp_scn_sel = lnp_scene;
-        lnp_open_graph(GR_LSCN);
+        lnp_open_graph(GR_LSONG);                        /* (the song on the screen: SONG; SAVE again: its parts) */
     } else if (ui.home || cur_page()->scope == SC_TRK) {
         layer_tap(LY_ERASE);
     } else if (cur_page()->fam == FAM_SAVE) {

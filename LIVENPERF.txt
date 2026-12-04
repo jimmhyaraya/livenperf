@@ -52,7 +52,7 @@ SAVE (tap) goes one level down, HOME one level up, SELECT steps through the page
            HOME comes back to SOUNDS.
   Level 5  GROOVES (also SEQ tap). SEQ again: the drum GRID; SEQ or HOME: back. HOME on GROOVES:
            back to where SEQ opened it.
-SAVE on the STAGE screen: the song's PARTS. SAVE on TRACKS: the selected track's sound (as EDIT).
+SAVE on the STAGE screen: the song's page, SONG (again: its PARTS). SAVE on TRACKS: the selected track's sound (as EDIT).
 On a page with no level (EDIT, ENV, LFO, FX, ARP, GLO, the drums) SAVE tapped says HOLD SAVE, and
 HOME goes back to the screen it was entered from.
 From level 1, HOME opens the STAGE screen; STAGE <-> TRACKS with HOME.

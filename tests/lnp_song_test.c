@@ -194,7 +194,8 @@ int main(void)
     lnp_step(1);
     CHECK(lnp_cur == 0, "stage: next (%u)", lnp_cur);
     lnp_step(1);
-    CHECK(lnp_cur == 0, "stage: the end of the set stays (%u)", lnp_cur);
+    CHECK(lnp_cur == 0 && strcmp(ui.msg, "LAST SONG") == 0, "stage: the end of the set stays, said (%u, %s)", lnp_cur,
+          ui.msg);
     frames(2);
     lnp_stage = 0;
 
@@ -378,7 +379,9 @@ int main(void)
         go_home();
         lnp_stage = 1;
         press(B_SAVE);
-        CHECK(!lnp_stage && cur_page()->graph == GR_LSCN && lnp_scn_sel == lnp_scene, "STAGE, SAVE: the song's SCENES");
+        CHECK(!lnp_stage && cur_page()->graph == GR_LSONG, "STAGE, SAVE: the song's page, SONG");
+        press(B_SAVE);
+        CHECK(cur_page()->graph == GR_LSCN && lnp_scn_sel == lnp_scene, "SONG, SAVE: its PARTS");
         open_page(GR_LSET);                              /* (nav) SAVE tapped: a level down */
         lnp_pos = 0;
         press(B_SAVE);
