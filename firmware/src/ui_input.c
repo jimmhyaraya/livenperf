@@ -812,7 +812,10 @@ UI_SMALL static void layer_tap(uint32_t layer)
             ui.force = 1;
             break;
         }
-        if (is_drum(TSEL) && (layer == LY_STEP || (!ui.home && cur_page()->scope == SC_TRK))) {
+        if (is_drum(TSEL) && (layer == LY_STEP || !LNP_SEQ_UI || (!ui.home && cur_page()->scope == SC_TRK))) {   /* (LIVEnPERF:
+                                                          * EDIT on the drums: their KIT, from any page) */
+            if (!LNP_SEQ_UI)
+                drum_page = 1;
             studio_open(SC_DRUM);                         /* (2.7.1: SEQ from any page, ARP's too: up to 2.7 there it
                                                            * opened the synths' STEP page, not the drum grid) */
             break;

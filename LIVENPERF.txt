@@ -66,7 +66,7 @@ is a badge filled with its colour.
            says HOLD SAVE. HOME: SOUNDS, on the selected track's sound (no song loaded: SETLIST).
   GLO      The unit's pages. HOME: STAGE. GLO > SETUP: SAVE opens the unit's menu (screen,
            lights, audio, calibration, VISUALIZER); HOME closes it. Holding HOME opens no menu.
-Away from STAGE, EDIT, ENV, LFO, FX, SEL, ARP and GLO open their pages for the selected track.
+In rehearsal (STAGE included), EDIT, ENV, LFO, FX, SEL, ARP and GLO open their pages for the selected track.
 SAVE held 1 s on any song page saves the loaded song again (a new song: SETLIST, + NEW SONG).
 While the music plays, what writes the flash memory (SAVE held, SONGS ERASE / SAVE, NAME SAVE,
 SOUNDS STORE / CLEAR, GROOVES SAVE / CLEAR, NOT SAVED's GLO) shows STOP TO SAVE: a flash erase
@@ -74,7 +74,7 @@ silences the sound for about 50 ms. REHEARSAL / SHOW changed while playing is sa
 Sounds, parts, tracks: the song's 7 sounds are stored snapshots; a part says which one each
 track loads; the 4 tracks (T1-T3, DR) are what plays. The keys play the selected track
 (ALGORITHM; underlined on STAGE) and EDIT, ENV, LFO, FX, ARP edit it. PARTS KNOB 2-4 select
-that track too. In rehearsal, with edits not saved, ENV / LFO first say "NOT SAVED: AGAIN TO GO"
+that track too. In rehearsal, with edits not saved, a pedal's PART-/+ first says "NOT SAVED: AGAIN TO GO"
 (a new part may load over them); again within 2 s changes the part.
 The MIX (TRACKS) screen is gone: each sound's level is on SOUNDS (KNOB 3), the pan on VOICE 2,
 the song's swing on SONG (KNOB 2), the time signature on NAME (KNOB 3).
@@ -82,8 +82,9 @@ GLO > SETUP > AUDIO > OUTPUT: STEREO / MONO (left + right summed at the very end
 kept with the setlist). FILTER RESO moved to GLO > SETUP's MORE section.
 PRESETS on the STAGE screen and on SONG, the part pages and SOUNDS steps through the song's
 sounds on the selected track (elsewhere, SLOOP's presets).
-  SETLIST  KNOB 1 position, KNOB 2 song at that position, KNOB 3 move, KNOB 4 (SAVE): ENTER,
-           GO (load it here; playing: cue it), REMOVE (SAVE twice; the song stays in SONGS).
+  SETLIST  KNOB 1 position, KNOB 2 picks another song for it (SONG ?), KNOB 3 move, KNOB 4 (SAVE):
+           ENTER, GO (load it here; playing: cue it), REMOVE (SAVE twice; the song stays in SONGS),
+           CHANGE (the picked song at that position, SAVE twice).
            ADD row: pick a saved song with KNOB 2 and tap SAVE. Last row, + NEW SONG (SAVE): the
            loaded song copied to the first free slot, added at the set's end, NAME opens.
   SONG     KNOB 1 BPM, KNOB 2 swing, KNOB 3 key, KNOB 4 scale.
@@ -229,7 +230,8 @@ Holding HOME for 3 seconds on the STAGE screen switches between REHEARSAL (REH, 
   In SHOW only EDIT / GLO (songs; the same button again while a song is cued loads it at once),
   ENV / LFO (parts), SEQ (STAGE layer), PLAY, REC (tap tempo), OCT- / OCT+, MASTER and the
   keyboard work.
-  The knobs and the other buttons are locked ("SHOW LOCK"). HOME (tap) shows the setlist.
+  KNOB 1-4 are the stage knobs (FILTER, SPACE, DUST, PUNCH). SAVE, SELECT, PRESETS, FX, SEL, ARP
+  and the other knobs are locked ("SHOW LOCK"); the tempo comes from REC. HOME (tap) shows the setlist.
   Nothing is written to flash memory during the Show.
   If the FM-1 is switched off in SHOW, it comes back in SHOW with the setlist's first song.
   After a reset that is not a power-off (the watchdog or a fault), it comes back at once on the song

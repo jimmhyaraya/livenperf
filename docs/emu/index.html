@@ -100,7 +100,7 @@ kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--rul
 </div>
 
 <p class="keys">
-  <span id="midiknobs" hidden><label><input type="checkbox" id="knobson"> MIDI CC 20–27 mueven las perillas del panel</label>
+  <span id="midiknobs" hidden><label><input type="checkbox" id="knobson"> MIDI CC 20–27 move the panel knobs</label>
   <select id="knobmode" aria-label="How the controller sends CC 20–26" hidden>
     <option value="abs">absolute</option>
     <option value="bin">relative 64±n</option>
@@ -121,7 +121,8 @@ kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--rul
   <span><kbd>Z</kbd> <kbd>X</kbd> OCT− OCT+</span>
   <span><kbd>1</kbd>–<kbd>=</kbd> FX … REC</span>
   <span><kbd>↑</kbd> <kbd>↓</kbd> SELECT</span>
-  <span><kbd>←</kbd> <kbd>→</kbd> ALGORITHM</span>
+  <span><kbd>←</kbd> <kbd>→</kbd> ALGORITHM (a knob focused with Tab: the arrows turn that knob, <kbd>Esc</kbd> gives them back)</span>
+  <span>Mouse wheel or drag on a knob turns it (a wheel notch: one step)</span>
   <span><kbd>Shift</kbd>-click keeps a button pressed</span>
   </p>
   <h3>Credits</h3>
@@ -368,6 +369,7 @@ function bindKnob(k) {
   k.hit.addEventListener("keydown", (e) => {
     const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
     if (d) { turn(k, d); e.preventDefault(); e.stopPropagation(); }
+    else if (e.key === "Escape") k.hit.blur();                     // the arrows back to SELECT / ALGORITHM
   });
 }
 const tall = matchMedia("(orientation: portrait) and (max-width: 700px)");

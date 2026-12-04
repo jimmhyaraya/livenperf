@@ -568,6 +568,27 @@ int main(void)
             press(B_SAVE);
             press(B_SAVE);
             CHECK(lnp_set.n == n0, "SETLIST: ACTION REMOVE, SAVE twice: out of the set (%s)", ui.msg);
+            CHECK(lnp_set.n >= 2u, "SETLIST: two songs for CHANGE (%u)", (unsigned)lnp_set.n);
+            {                                            /* (review B2) KNOB 2 on a row only picks; CHANGE does */
+                uint8_t was = lnp_set.slot[0];
+                lnp_pos = 0;
+                encs[panel.enc[EN_K2]] += 1;
+                frames(2);
+                CHECK(lnp_set.slot[0] == was && lnp_repk < LNP_SONGS && lnp_act == 3u &&
+                          strcmp(ui.msg, "SAVE TWICE: CHANGE") == 0, "SETLIST, KNOB 2 on a row: only picks, CHANGE ready (%s)",
+                      ui.msg);
+                press(B_SAVE);
+                CHECK(lnp_set.slot[0] == was, "SETLIST, CHANGE: SAVE once asks (%s)", ui.msg);
+                press(B_SAVE);
+                CHECK(lnp_set.slot[0] != was && strcmp(ui.msg, "SONG CHANGED") == 0, "SETLIST, CHANGE, SAVE twice: changed (%s)",
+                      ui.msg);
+                lnp_set.slot[0] = was;
+                encs[panel.enc[EN_K2]] += 1;
+                frames(2);
+                encs[panel.enc[EN_K1]] += 1;
+                frames(2);
+                CHECK(lnp_repk == 0xFFu, "SETLIST, KNOB 1: the pick dropped");
+            }
             lnp_stage = 1;
         }
         {                                                /* REC held 1 s on STAGE: still sound (Jim: no MUTE on the tap) */
@@ -777,6 +798,11 @@ int main(void)
             frames(2);
         }
         CHECK(drum_page == 0u, "SELECT back: the GRID (7.2)");
+        open_page(GR_LSND);                              /* (review B1) EDIT on DR from a song page: KIT, not the GRID */
+        song.sel = TRK_DRUM;
+        drum_page = 0;
+        press(B_EDIT);
+        CHECK(on_drum_page() && drum_page == 1u, "DR selected, SOUNDS, EDIT: KIT (%u)", drum_page);
         go_home();
         song.sel = 0;
         lnp_show_enter();

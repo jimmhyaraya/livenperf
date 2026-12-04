@@ -17,10 +17,10 @@ UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENG
     return 0;
 }
 
-/* at most 5 characters, and no wider than maxw */
+/* at most 6 characters, and no wider than maxw */
 UI_SMALL static void fit(char *d, const char *src, const felucca_font_t *f, int32_t maxw)
 {
-    str_cpy(d, src, is_eng_name(src) ? 8 : 6);           /* engine names are kept whole */
+    str_cpy(d, src, is_eng_name(src) ? 8 : 7);           /* engine names are kept whole (else 6: REMOVE, CHANGE) */
     while (d[0] && text_w(f, d) > maxw)
         d[str_len(d) - 1u] = 0;
 }
@@ -135,7 +135,7 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     if (icon == ICON_AUTO)
         icon = icon_for_label(label);
     fit(l, label, &FONT_S, 54 - LABEL_X);
-    fit(v, val, &FONT_S, is_eng_name(val) ? 56 : 40);   /* engine names whole */
+    fit(v, val, &FONT_S, is_eng_name(val) ? 56 : unit[0] ? 40 : 48);   /* engine names whole; no unit: 6 letters */
     fit(u, unit, &FONT_S, 54 - text_w(&FONT_S, v) - 3);
     str_cpy(key, l, 8);                                 /* cache key: texts + colour + gauge */
     str_cpy(key + str_len(key), "|", 2);

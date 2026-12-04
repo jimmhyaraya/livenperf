@@ -165,7 +165,8 @@ UI_SMALL static void lnp_name(uint32_t k, char *b)        /* b holds 13 */
 static void lnp_capture(lnp_song_t *s, uint32_t k);
 static void lnp_pv_end(int give_back);
 static void lnp_pv_keys(uint32_t kind);
-static uint8_t lnp_act, lnp_act_run, lnp_act_pg = 0xFFu, lnp_addk = 0xFFu;   /* (lnp_addk: SETLIST's ADD row, the song SAVE adds) */   /* KNOB 4 ACTION: which, running it, on which page */
+static uint8_t lnp_act, lnp_act_run, lnp_act_pg = 0xFFu, lnp_addk = 0xFFu, lnp_repk = 0xFFu;   /* (lnp_repk: SETLIST, KNOB 2 on a row: the song CHANGE puts there, SAVE twice) */
+   /* (lnp_addk: SETLIST's ADD row, the song SAVE adds) */   /* KNOB 4 ACTION: which, running it, on which page */
 static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps);
 static uint8_t lnp_pv_osel;                      /* SOUNDS: the track the keys played before KNOB 1 lent them another (+ 1) */
 static void lnp_scene_apply(uint32_t n, int cut);
@@ -1564,7 +1565,7 @@ UI_SMALL static void lnp_graph_scnn(void) /* the scene's name, large, its charac
         else
             cv_rect((int32_t)x + 8, 34, 6, 2, C_DIM);
     }
-    cv_text(14, 60, &FONT_S, "SAVED WITH THE SETLIST", C_DIM);
+    cv_text(14, 60, &FONT_S, "SAVED WITH THE SONG", C_DIM);
     return;
 }
 UI_SMALL static void lnp_graph_scn(uint32_t g) /* the scenes: tracks 1..3's sounds, the drums */
@@ -1716,12 +1717,12 @@ UI_SMALL static void lnp_cols_set(void)
     fmt_int(u + 1, (int32_t)lnp_set.n);
     draw_column(0, "POS", on ? val : nw ? "NEW" : "ADD", on ? u : "", VAL(0u), -1, ICON_AUTO);
     if (on)
-        lnp_slot_label(val, s);
+        lnp_slot_label(val, lnp_repk < LNP_SONGS ? lnp_repk : s);
     else if (!nw && lnp_addk < LNP_SONGS && lnp_used(lnp_addk))   /* (the ADD row: the song SAVE adds) */
         lnp_slot_label(val, lnp_addk);
     else
         str_cpy(val, "--", sizeof val);
-    draw_column(1, "SONG", val, "", VAL(1u), -1, ICON_AUTO);
+    draw_column(1, on && lnp_repk < LNP_SONGS ? "SONG ?" : "SONG", val, "", VAL(1u), -1, ICON_AUTO);
     draw_column(2, "MOVE", on ? "<>" : "--", "", on ? C_HI : C_DIM, -1, ICON_AUTO);
     if (on)
         lnp_act_cols(3);
@@ -1943,16 +1944,16 @@ UI_SMALL static int lnp_armed(uint32_t id, const char *what)
  * (ENTER first where there is a level below) and SAVE runs it; then ACTION is the first again. What erases or
  * overwrites asks for SAVE twice (lnp_armed). Each action: its name << 3 | the knob code that does it (0: ENTER) */
 enum { LA_ENTER, LA_GO, LA_REMOVE, LA_LOAD, LA_SAVE, LA_ERASE, LA_TO, LA_STORE, LA_CLEAR, LA_UNDO, LA_LEARN, LA_INIT,
-       LA_CLRPAT, LA_NEW, LA_DEL };
+       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE };
 static const char *const LNP_AN[] = {"ENTER", "GO", "REMOVE", "LOAD", "SAVE", "ERASE", "TO", "STORE", "CLEAR", "UNDO",
-                                     "LEARN", "INIT", "CLR PAT", "NEW", "DEL"};
+                                     "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE"};
 #define LA(n, s) ((uint8_t)((n) << 3 | (s)))
 #define GR_TOOLS 0xFEu                                   /* (SLOOP's TOOLS has no graph of its own) */
 typedef struct {
     uint8_t g, dead, n, a[5];                            /* dead: bit c, KNOB c+1 did an action (now nothing) */
 } lnp_acts_t;
 static const lnp_acts_t LNP_ACTS[] = {
-    {GR_LSET, 0, 3, {LA(LA_ENTER, 0), LA(LA_GO, 3), LA(LA_REMOVE, 4)}},
+    {GR_LSET, 0, 4, {LA(LA_ENTER, 0), LA(LA_GO, 3), LA(LA_REMOVE, 4), LA(LA_CHANGE, 5)}},
     {GR_LLIB, 6, 4, {LA(LA_ENTER, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_ERASE, 2)}},
     {GR_LNAME, 0, 3, {LA(LA_ENTER, 0), LA(LA_SAVE, 3), LA(LA_DEL, 5)}},
     {GR_LSND, 2, 5, {LA(LA_ENTER, 0), LA(LA_TO, 1), LA(LA_STORE, 5), LA(LA_CLEAR, 3), LA(LA_INIT, 6)}},
@@ -2112,6 +2113,7 @@ UI_SMALL static void lnp_knob_set(uint32_t slot, int32_t steps)
     if (slot == 0u) {
         lnp_pos = (uint8_t)clamp((int32_t)lnp_pos + steps, 0, lnp_set.n + 1);
         ui.arm = 0;
+        lnp_repk = 0xFFu;
     } else if (slot == 1u) {                         /* the song at POS: the next / previous saved one (ADD row: the one
                                                       * SAVE adds; ACTION REMOVE takes a position out) */
         uint32_t n = 0, k, cur, i;
@@ -2121,7 +2123,7 @@ UI_SMALL static void lnp_knob_set(uint32_t slot, int32_t steps)
                 list[n++] = (uint8_t)k;
         if (!n)
             return;
-        cur = lnp_pos < lnp_set.n ? lnp_set.slot[lnp_pos] : lnp_addk;
+        cur = lnp_pos < lnp_set.n ? (lnp_repk < LNP_SONGS ? lnp_repk : lnp_set.slot[lnp_pos]) : lnp_addk;
         for (i = 0; i < n && list[i] != cur; i++)
             ;
         if (i >= n)
@@ -2134,8 +2136,21 @@ UI_SMALL static void lnp_knob_set(uint32_t slot, int32_t steps)
             lnp_gen++;
             return;
         }
-        lnp_set.slot[lnp_pos] = (uint8_t)k;
-        lnp_set_touch();
+        lnp_repk = (uint8_t)(k == lnp_set.slot[lnp_pos] ? 0xFFu : k);   /* (Jim's rule: a knob picks, SAVE does: the
+                                                      * row changes on CHANGE, SAVE twice) */
+        lnp_act = lnp_repk < LNP_SONGS ? 3u : 0u;
+        ui.arm = 0;
+        if (lnp_repk < LNP_SONGS)
+            ui_message("SAVE TWICE: CHANGE");
+    } else if (slot == 5u && lnp_pos < lnp_set.n) {   /* CHANGE: the song KNOB 2 picked, at POS */
+        if (lnp_repk >= LNP_SONGS || !lnp_used(lnp_repk))
+            ui_message("PICK A SONG: KNOB 2");
+        else if (lnp_armed(0xDDu, "CHANGE")) {
+            lnp_set.slot[lnp_pos] = lnp_repk;
+            lnp_repk = 0xFFu;
+            lnp_set_touch();
+            ui_message("SONG CHANGED");
+        }
     } else if (slot == 2u && lnp_pos < lnp_set.n) {   /* MOVE: one place up / down */
         int32_t to = clamp((int32_t)lnp_pos + (steps > 0 ? 1 : -1), 0, (int32_t)lnp_set.n - 1);
         uint8_t t = lnp_set.slot[to];
