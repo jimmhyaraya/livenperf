@@ -1369,14 +1369,30 @@ UI_SMALL static void lnp_graph(uint32_t g)
                 cv_text(44, y, &FONT_S, "<", C_WHITE);
             if (lnp_scn[sc].dry || lnp_scn[sc].arp[0] || lnp_scn[sc].arp[1] || lnp_scn[sc].arp[2])
                 cv_rect(54, y + 5, 3, 3, TE_COL[0]);          /* (its own arp / FX / LINK: a dot) */
-            for (t = 0; t < 3u; t++) {
-                uint32_t w = lnp_scn[sc].snd[t];
-                if (w < LNP_SND)
-                    lnp_snd_label(nm, lnp_cur, w);
-                else
-                    str_cpy(nm, "--", sizeof nm);
+            for (t = 0; t < 3u; t++) {                   /* (QA 5: each page shows what its knobs set) */
+                const lnp_scn_t *q = &lnp_scn[sc];
+                uint32_t w = q->snd[t], a, on = 1;
+                const char *v = "--";
+                if (g == GR_LSCN2) {                     /* DRUMS, FX, (ERASE) */
+                    if (t == 0u && (a = lnp_scn_groove(q)) != 0u)
+                        lnp_groove_name(a, nm), v = nm;
+                    else
+                        v = t == 0u ? ((q->drum & 1u) ? "KEYS" : "OFF") : t == 1u ? ((q->dry & 7u) ? "DRY" : "SND") : "";
+                } else if (g == GR_LSCN3) {              /* ARP 1..3 */
+                    a = q->arp[t];
+                    v = a ? N_AMODE[(a - 1u) % NELEM(N_AMODE)] : "SND", on = a != 0u;
+                } else if (g == GR_LSCNL) {              /* LINK 1..3 */
+                    on = (q->dry >> (3u + t)) & 1u;
+                    v = on ? "ON" : "OFF";
+                } else if (w < LNP_SND) {
+                    lnp_snd_label(nm, lnp_cur, w), v = nm;
+                } else {
+                    on = 0;
+                }
+                if (v != nm)
+                    str_cpy(nm, v, sizeof nm);
                 nm[5] = 0;
-                cv_text(64 + 60 * (int32_t)t, y, &FONT_S, nm, w < LNP_SND ? TE_COL[t + 1u] : C_DIM);
+                cv_text(64 + 60 * (int32_t)t, y, &FONT_S, nm, on ? TE_COL[t + 1u] : C_DIM);
             }
         }
         i = lnp_scn_sel < n ? lnp_scn_poly(lnp_scn_sel) : 0u;
