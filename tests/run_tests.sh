@@ -40,6 +40,8 @@ $CC -o "$OUT/storage_test" tests/storage_test.c
 run "flash storage (A/B, torn writes)" "$OUT/storage_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_song_test" tests/lnp_song_test.c -lm
 run "LIVEnPERF: songs, setlist, CUE, stage screen, the song pages fuzzed" "$OUT/lnp_song_test"
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_load_test" tests/lnp_load_test.c -lm
+run "LIVEnPERF: render load of the heaviest show against SLOOP's reference, scene changes by half buffer (host ratios)" "$OUT/lnp_load_test" q
 
 $CC -o "$OUT/recovery_test" tests/recovery_test.c
 run "application USB recovery and boot-loop guard" "$OUT/recovery_test"

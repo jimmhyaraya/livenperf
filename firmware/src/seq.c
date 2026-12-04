@@ -2640,7 +2640,14 @@ static volatile uint8_t chain_sec[CHAIN_MAX];
 static volatile uint8_t chain_n, chain_i;          /* entries; the one playing (or asked for) */
 static volatile uint8_t chain_bars;                /* the bars it plays */
 static uint32_t section_bars(uint32_t s);         /* project.c (arranger_scene.c) */
+#if LNP_SEQ_UI
 static volatile uint8_t srec;                      /* SONG REC: 0 off, 1 armed (from the next bar), 2 recording */
+#define SREC_SET(v) (srec = (v))
+#else                                              /* LIVEnPERF: SONG REC is out of the interface, never armed: a
+                                                    * constant, so its code leaves the build */
+#define srec 0u
+#define SREC_SET(v) ((void)0)
+#endif
 static arr_entry_t srec_e[ARR_STEPS];
 static volatile uint8_t srec_n;                    /* entries so far (the last one still growing) */
 static volatile uint8_t srec_done;                 /* the chain was written: n parts (0xFF: nothing played) */
@@ -2658,7 +2665,7 @@ static void srec_finish(void)                      /* (audio ISR, or the UI with
             arrangement.entry[i] = srec_e[i];
     }
     srec_done = (uint8_t)(n ? n : 0xFFu);
-    srec = 0;
+    SREC_SET(0);
     srec_n = 0;
 }
 static void srec_add(uint32_t s)
@@ -2679,7 +2686,7 @@ static void srec_stop(void)
         srec_e[srec_n - 1u].bars++;
     if (srec == 2u)
         srec_finish();
-    srec = 0;
+    SREC_SET(0);
 }
 static void seq_reset_tracks(uint32_t pos);
 static void live_block(void)                       /* once a block while playing a loop (not the song) */
@@ -2717,7 +2724,7 @@ static void live_block(void)                       /* once a block while playing
         }
     }
     if (srec == 1u && live_sec >= 0) {
-        srec = 2;
+        SREC_SET(2);
         srec_n = 0;
         srec_add((uint32_t)live_sec);
     }
