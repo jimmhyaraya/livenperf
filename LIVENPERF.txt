@@ -47,12 +47,13 @@ SAVE does, the knobs pick: a knob never runs anything. Where a page has actions,
 column is titled SAVE and shows what SAVE runs: ENTER (one level down) first, then the page's
 actions. Turn KNOB 4 to pick, tap SAVE to run; what erases or overwrites asks for SAVE twice
 ("SAVE AGAIN: CLEAR"). The bottom line of every page shows the selected track and its sound
-(T3 LOFI FLUTE) and the page with its place in the level (PARTS 1/5).
-  Level 0  STAGE. SAVE: SONG. HOME: nothing (the top; held 3 s: SHOW).
+(T3 LOFI FLUTE; on SOUNDS, the sound heard while browsing) and the level, or the button on a
+sound's pages and GLO, with the page's place in it (PARTS 1/5, SONG 2/2, ENV 2/2).
+  Level 0  STAGE. SAVE: the SETLIST, on the song loaded. HOME: nothing (the top; held 3 s: SHOW).
   Level 1  SETLIST, SONGS, PRESETS, USER, TOOLS. SAVE on SETLIST or SONGS: the song on that
-           row (loaded; cued if playing), its SONG page. PRESETS: SONG. USER (LOAD, SAVE,
+           row (loaded; cued if playing), its SONG page; on + NEW SONG, a new song. PRESETS: SONG. USER (LOAD, SAVE,
            ERASE) and TOOLS (INIT, CLR PAT, NEW): picked on KNOB 4, SAVE twice. HOME: STAGE.
-  Level 2  SONG, NAME, MIX (the TRACKS screen, SELECT past NAME). SAVE: PARTS. HOME: SETLIST.
+  Level 2  SONG, NAME. SAVE: PARTS. HOME: SETLIST.
   Level 3  PARTS, PARTS 2, PARTS 3, PART LINK, PART NAME. SAVE: SOUNDS, on the sound the
            selected track plays in that part (on the + NEW (SAVE) row: a new part). HOME: SONG.
   Level 4  SOUNDS. SAVE: the sound on the cursor, the EDIT pages of the track holding it; on no
@@ -61,11 +62,11 @@ actions. Turn KNOB 4 to pick, tap SAVE to run; what erases or overwrites asks fo
   Level 4  GROOVES (also SEQ tap). SAVE or SEQ: the drum GRID; HOME there: GROOVES.
            HOME on GROOVES: PARTS.
   Level 5  The sound's pages: EDIT, ENV, LFO, FX, SEL, ARP, the drums' KIT and SOUND. SAVE tapped
-           says HOLD SAVE. HOME: SOUNDS, on the selected track's sound (no song loaded: MIX).
+           says HOLD SAVE. HOME: SOUNDS, on the selected track's sound (no song loaded: SETLIST).
   GLO      The unit's pages. HOME: STAGE. GLO > SETUP: SAVE opens the unit's menu (screen,
            lights, audio, calibration, VISUALIZER); HOME closes it. Holding HOME opens no menu.
 Away from STAGE, EDIT, ENV, LFO, FX, SEL, ARP and GLO open their pages for the selected track.
-SAVE held 1 s on any song page saves the loaded song again (a new song: SONGS, KNOB 4 SAVE).
+SAVE held 1 s on any song page saves the loaded song again (a new song: SETLIST, + NEW SONG).
 While the music plays, what writes the flash memory (SAVE held, SONGS ERASE / SAVE, NAME SAVE,
 SOUNDS STORE / CLEAR, GROOVES SAVE / CLEAR, NOT SAVED's GLO) shows STOP TO SAVE: a flash erase
 silences the sound for about 50 ms. REHEARSAL / SHOW changed while playing is saved at the stop.
@@ -74,19 +75,21 @@ track loads; the 4 tracks (T1-T3, DR) are what plays. The keys play the selected
 (ALGORITHM; underlined on STAGE) and EDIT, ENV, LFO, FX, ARP edit it. PARTS KNOB 2-4 select
 that track too. In rehearsal, with edits not saved, ENV / LFO first say "NOT SAVED: AGAIN TO GO"
 (a new part may load over them); again within 2 s changes the part.
-MIX (TRACKS), the instruments: the part's name on top, each track's song sound ("--" silenced, "link"),
-the drums' groove. KNOB 1 SOUND (the part's sound on the track, heard), 2 LEVEL, 3 SWING, 4 PAN.
+The MIX (TRACKS) screen is gone: each sound's level is on SOUNDS (KNOB 3), the pan on VOICE 2,
+the song's swing on SONG (KNOB 2), the time signature on NAME (KNOB 3).
 GLO > SETUP > AUDIO > OUTPUT: STEREO / MONO (left + right summed at the very end, no track changed;
 kept with the setlist). FILTER RESO moved to GLO > SETUP's MORE section.
 PRESETS on the STAGE screen and on SONG, the part pages and SOUNDS steps through the song's
 sounds on the selected track (elsewhere, SLOOP's presets).
   SETLIST  KNOB 1 position, KNOB 2 song at that position, KNOB 3 move, KNOB 4 (SAVE): ENTER,
            GO (load it here; playing: cue it), REMOVE (SAVE twice; the song stays in SONGS).
-           The last row, ADD: pick the song with KNOB 2 and tap SAVE.
-  SONG     KNOB 1 BPM, KNOB 2 key, KNOB 3 scale, KNOB 4 time signature.
+           ADD row: pick a saved song with KNOB 2 and tap SAVE. Last row, + NEW SONG (SAVE): the
+           loaded song copied to the first free slot, added at the set's end, NAME opens.
+  SONG     KNOB 1 BPM, KNOB 2 swing, KNOB 3 key, KNOB 4 scale.
   SONGS    KNOB 1 slot (S01 to S27); KNOB 4 (SAVE): ENTER, LOAD, SAVE, ERASE
            (LOAD, SAVE and ERASE: SAVE twice).
-  NAME     name of the loaded song: KNOB 1 position, KNOB 2 letter; KNOB 4 (SAVE): ENTER,
+  NAME     name of the loaded song: KNOB 1 position, KNOB 2 letter, KNOB 3 time signature;
+           KNOB 4 (SAVE): ENTER,
            SAVE (twice: saves the name), DEL (deletes the character).
   SLOOP's PRESETS, USER and TOOLS pages sit on level 1 (SECTION is gone).
 A song stores the tracks' complete sounds, BPM, swing, key, scale, time signature and name.
@@ -100,7 +103,8 @@ Each song has up to 7 sounds and up to 8 parts. A part says which sound each syn
 plays (1 to 3, or none) and what the drums do. Loading a song applies part 1. A new song
 starts with sounds 1 to 4 (the three tracks and the drums) and one part.
   SOUNDS    KNOB 1 sound 1-7 (the list shows which track holds it: T1, T2, T3, DR);
-            KNOB 2 TRACK shows the selected track; KNOB 4 (SAVE): ENTER (edit it), TO (loads
+            KNOB 2 TRACK shows the selected track; KNOB 3 LEVEL, the level of the track that
+            plays the sound (a bar on each row); KNOB 4 (SAVE): ENTER (edit it), TO (loads
             it into the selected track), STORE (the selected track's sound under that number,
             SAVE twice), CLEAR (empties it, SAVE twice; not while a track uses it).
             STORE and CLEAR save at once.
@@ -226,8 +230,7 @@ SLOOP's sequencer is still in the code, but the interface no longer offers note 
   SAVE (tap) opens the songs and goes a level down; held 1 s, it saves the song (no sections).
   REC is tap tempo (two taps or more); no recording, no clearing, no MUTE.
   On the drum track, EDIT opens KIT and SOUND; the GRID (for the user grooves) is SEQ's.
-  The MIX (TRACKS) screen shows SWING, LEVEL and PAN; KNOB 3 is free (no pattern length, no steps,
-  no LOOP or sections).
+  The TRACKS screen is out of the interface (no pattern length, no steps, no LOOP or sections).
   FX, ARP, SEL and GLO held work as in SLOOP.
   The web editor's LIVE page no longer offers REC, UNDO / REDO, the keys' ERASE, the pattern tools,
   LOOP / SONG, SONG REC or the sections and chains; the firmware leaves them out (recording notes,

@@ -7,7 +7,7 @@ CL=[ # cluster id, title EN, title ES, members, chain label
  ('c_show','SHOW mode','Modo SHOW',['SHOW STAGE','SHOW SETLIST','SHOW STAGE LAYER'],None),
  ('c_stage','STAGE screen (REH)','Pantalla ESCENARIO (REH)',['STAGE'],None),
   ('c_l1','Level 1 · Setlist','Nivel 1 · Setlist',['SETLIST','SONGS','PRESETS','USER','TOOLS'],'SELECT +'),
- ('c_l2','Level 2 · Song and mix','Nivel 2 · Canción y mezcla',['SONG','NAME','TRACKS'],'SELECT +'),
+ ('c_l2','Level 2 · Song','Nivel 2 · Canción',['SONG','NAME'],'SELECT +'),
  ('c_l3','Level 3 · Parts','Nivel 3 · Partes',['PARTS','PARTS 2','PARTS 3','PART LINK','PART NAME'],'SELECT +'),
  ('c_l4','Level 4 · Sounds','Nivel 4 · Sonidos',['SOUNDS'],None),
  ('c_l5','Level 4 · Grooves (drums)','Nivel 4 · Grooves (batería)',['GROOVES'],None),
