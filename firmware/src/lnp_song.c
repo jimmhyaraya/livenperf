@@ -1671,373 +1671,404 @@ UI_SMALL static void lnp_set_add(uint32_t k)            /* a saved song not in t
     }
 }
 
+/* a name's character turned: A..Z first after the space, wrapping (song NAME, SCN NAME) */
+UI_SMALL static char lnp_char_step(char ch, int32_t steps)
+{
+    const int32_t n = (int32_t)LNP_NCHARS;
+    return LNP_CHARS[((int32_t)lnp_char_at(ch) + steps % n + n) % n];
+}
+UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* GROOVE, LOAD (into the drum steps), SAVE (from them), CLEAR */
+{
+    int user = lnp_grv_sel > LNP_NGROOVE, rc;
+    uint32_t us = user ? lnp_grv_sel - LNP_NGROOVE - 1u : 0u, out = 0;
+    lnp_gen++;
+    if (slot == 0u) {
+        lnp_grv_sel = (uint8_t)clamp((int32_t)lnp_grv_sel + steps, 1, (int32_t)LNP_NGALL);
+        ui.arm = 0;
+        return;
+    }
+    if (steps <= 0)
+        return;
+    if (slot == 1u) {                                /* LOAD: into the drum steps, to hear and edit (DRUMS > GRID) */
+        if (user && !lnp_ugr(us)) {
+            ui_message("EMPTY GROOVE");
+        } else if (lnp_armed(0xD9u, "LOAD GROOVE")) {
+            lnp_groove_put(lnp_grv_sel);
+            lnp_groove_now = 0xFEu;                  /* (a scene writes its own again) */
+            ui_message("LOADED: EDIT IN DRUMS GRID");
+        }
+    } else if (slot == 2u) {                         /* SAVE: the drum steps into this user groove */
+        if (!user) {
+            ui_message("SAVE INTO USER 1-8");
+        } else if (lnp_armed(0xDAu, "SAVE GROOVE")) {
+            rc = lnp_ugr_save(us, 0, &out);
+            ui_message(rc == 1 ? "NO DRUM HITS" : rc ? "SAVE FAILED" : out ? "SAVED: 6 SOUNDS KEPT" : "GROOVE SAVED");
+        }
+    } else if (slot == 3u && user && lnp_ugr(us) && lnp_armed(0xDBu, "CLEAR GROOVE")) {
+        rc = lnp_ugr_save(us, 1, &out);
+        ui_message(rc ? "CLEAR FAILED" : "GROOVE CLEARED");
+    }
+    return;
+}
+UI_SMALL static void lnp_knob_pat(uint32_t slot, int32_t steps) /* REC on / off, UNDO the last note, CLEAR (twice), MODE PAT / OFF */
+{
+    uint32_t ti = song.sel;
+    if (is_drum(TSEL) || ti >= NPART)
+        return;
+    if (slot == 0u) {
+        arp_prec = steps > 0 ? (uint8_t)(ti + 1u) : 0u;
+        if (steps > 0 && (arp_plen[ti] >= ARP_PATN || arp_psteps(ti) >= ARP_PSTEPS))
+            ui_message("PAT FULL: UNDO / CLEAR");
+    } else if (slot == 1u && steps > 0 && arp_plen[ti]) {   /* UNDO: the last note, or a run one step shorter */
+        uint8_t *e = &arp_pat[ti][arp_plen[ti] - 1u];
+        if (*e >= 0x80u && pat_dur(*e) > 1u)
+            (*e)--;
+        else
+            arp_plen[ti]--;
+    } else if (slot == 2u && steps > 0 && arp_plen[ti] && lnp_armed(0xD8u, "CLEAR PAT")) {
+        arp_plen[ti] = 0;
+        ui_message("PAT CLEARED");
+    } else if (slot == 3u) {
+        TSEL->p[P_AMODE] = (int16_t)(steps > 0 ? AM_PAT : AM_OFF);
+    }
+    arp_pgen++;
+    return;
+}
+UI_SMALL static void lnp_knob_set(uint32_t slot, int32_t steps)
+{
+    if (slot == 0u) {
+        lnp_pos = (uint8_t)clamp((int32_t)lnp_pos + steps, 0, lnp_set.n);
+        ui.arm = 0;
+    } else if (slot == 1u) {                         /* the song at POS: the next / previous saved one, "--" removes */
+        uint32_t n = 0, k, cur, i;
+        uint8_t list[LNP_SONGS + 1u];
+        for (k = 0; k < LNP_SONGS; k++)
+            if (lnp_used(k))
+                list[n++] = (uint8_t)k;
+        list[n++] = LNP_NONE;
+        cur = lnp_pos < lnp_set.n ? lnp_set.slot[lnp_pos] : LNP_NONE;
+        for (i = 0; i < n && list[i] != cur; i++)
+            ;
+        if (i >= n)
+            i = n - 1u;
+        k = list[(uint32_t)(((int32_t)i + steps % (int32_t)n + (int32_t)n) % (int32_t)n)];
+        if (k == LNP_NONE) {                         /* remove the position */
+            if (lnp_pos < lnp_set.n) {
+                for (i = lnp_pos; i + 1u < lnp_set.n; i++)
+                    lnp_set.slot[i] = lnp_set.slot[i + 1u];
+                lnp_set.n--;
+            }
+        } else if (lnp_pos < lnp_set.n) {
+            lnp_set.slot[lnp_pos] = (uint8_t)k;
+        } else if (lnp_set.n < LNP_SETMAX) {
+            lnp_set.slot[lnp_set.n++] = (uint8_t)k;
+        }
+        lnp_set_touch();
+    } else if (slot == 2u && lnp_pos < lnp_set.n) {   /* MOVE: one place up / down */
+        int32_t to = clamp((int32_t)lnp_pos + (steps > 0 ? 1 : -1), 0, (int32_t)lnp_set.n - 1);
+        uint8_t t = lnp_set.slot[to];
+        lnp_set.slot[to] = lnp_set.slot[lnp_pos];
+        lnp_set.slot[lnp_pos] = t;
+        lnp_pos = (uint8_t)to;
+        lnp_set_touch();
+    } else if (slot == 3u && steps > 0 && lnp_pos < lnp_set.n) {
+        lnp_go(lnp_set.slot[lnp_pos]);
+    }
+    lnp_gen++;
+    return;
+}
+UI_SMALL static void lnp_knob_song(uint32_t slot, int32_t steps)
+{
+    uint32_t i;
+    if (slot == 0u) {
+        song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_K1, steps, GP[G_BPM].max - GP[G_BPM].min), GP[G_BPM].min,
+                                       GP[G_BPM].max);
+    } else if (slot == 1u) {
+        int32_t r = ((int32_t)trk[0].p[P_ROOT] + steps % 12 + 12) % 12;
+        for (i = 0; i < NPART; i++)
+            trk[i].p[P_ROOT] = (int16_t)r;
+    } else if (slot == 2u) {
+        int32_t s = clamp(trk[0].p[P_SCALE] + steps, TP[P_SCALE].min, TP[P_SCALE].max);
+        for (i = 0; i < NPART; i++)
+            trk[i].p[P_SCALE] = (int16_t)s;
+    } else if (slot == 3u) {
+        lnp_sig_now = (uint8_t)clamp((int32_t)lnp_sig_now + steps, 0, (int32_t)LNP_NSIG - 1);
+    }
+    lnp_gen++;
+    return;
+}
+UI_SMALL static void lnp_knob_name(uint32_t slot, int32_t steps)
+{
+    uint32_t i;
+    lnp_nm_sync();
+    if (lnp_cur == LNP_NONE)
+        return;
+    if (slot == 0u) {
+        lnp_nm_pos = (uint8_t)clamp((int32_t)lnp_nm_pos + steps, 0, 11);
+    } else if (slot == 1u) {                         /* the character: A..Z first after the space, wrapping */
+        lnp_nm[lnp_nm_pos] = lnp_char_step(lnp_nm[lnp_nm_pos], steps);
+    } else if (slot == 2u && steps > 0) {            /* DEL: the character out, the rest moves left */
+        for (i = lnp_nm_pos; i < 11u; i++)
+            lnp_nm[i] = lnp_nm[i + 1u];
+        lnp_nm[11] = ' ';
+    } else if (slot == 3u && steps > 0 && lnp_armed(0xD4u, "SAVE NAME")) {
+        int rc = lnp_put_name(lnp_cur, lnp_nm);
+        ui_message(rc == 0 ? "NAME SAVED" : rc == 1 ? "NAME EMPTY" : "SAVE FAILED");
+        lnp_nm_for = LNP_NONE;
+    }
+    lnp_gen++;
+    return;
+}
+UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
+{
+    const lnp_song_t *s = lnp_song(lnp_cur);
+    uint32_t n = lnp_snd_sel, t = song.sel, drum = is_drum(TSEL);
+    if (lnp_cur == LNP_NONE)
+        return;
+    if (slot == 0u) {
+        lnp_snd_sel = (uint8_t)clamp((int32_t)lnp_snd_sel + steps, 0, LNP_SND - 1);
+        ui.arm = 0;
+    } else if (steps <= 0) {
+        return;
+    } else if (slot == 1u) {                         /* TO: the sound into the selected track */
+        if (s->snd[n].kind == LNP_SND_EMPTY)
+            ui_message("EMPTY SOUND");
+        else if (drum != (s->snd[n].kind == LNP_SND_DRUM))
+            ui_message(drum ? "NOT A DRUM SOUND" : "A DRUM SOUND");
+        else if (lnp_armed(0xD5u, "LOAD SOUND")) {
+            lnp_sound_to(TSEL, s, &s->snd[n], 1);
+            if (drum) {
+                lnp_drum_snd = (uint8_t)n;
+            } else {
+                lnp_tsnd[t] = (uint8_t)n;
+                TSEL->p[P_MUTE] = 0;
+            }
+            ui_message("SOUND LOADED");
+        }
+    } else if (slot == 2u && lnp_armed(0xD6u, "STORE")) {   /* STORE: the selected track's sound into sound n */
+        if (lnp_put_snd(n, t) == 0) {
+            if (drum)
+                lnp_drum_snd = (uint8_t)n;
+            else
+                lnp_tsnd[t] = (uint8_t)n;
+            ui_message("SOUND STORED");
+        } else {
+            ui_message("STORE FAILED");
+        }
+    } else if (slot == 3u && s->snd[n].kind != LNP_SND_EMPTY && lnp_armed(0xD7u, "CLEAR")) {
+        uint32_t i, j;
+        if (lnp_tsnd[0] == n || lnp_tsnd[1] == n || lnp_tsnd[2] == n || lnp_drum_snd == n) {
+            ui_message("IN USE ON A TRACK");
+        } else if (lnp_put_snd(n, LNP_NONE) == 0) {
+            for (i = 0; i < LNP_SCN; i++)            /* (the scenes playing it: that track silent) */
+                for (j = 0; j < 3u; j++)
+                    if (lnp_scn[i].snd[j] == n)
+                        lnp_scn[i].snd[j] = LNP_NONE;
+            lnp_set_touch();
+            ui_message("SOUND CLEARED");
+        } else {
+            ui_message("CLEAR FAILED");
+        }
+    }
+    lnp_gen++;
+    return;
+}
+UI_SMALL static void lnp_knob_scn(uint32_t g, uint32_t slot, int32_t steps)
+{
+    const lnp_song_t *s = lnp_song(lnp_cur);
+    uint32_t n = lnp_scn_count(), sc = lnp_scn_sel;
+    if (lnp_cur == LNP_NONE)
+        return;
+    if (slot == 0u) {
+        lnp_scn_sel = (uint8_t)clamp((int32_t)lnp_scn_sel + steps, 0, (int32_t)(n < LNP_SCN ? n : LNP_SCN - 1u));
+        if (lnp_scn_sel < n)
+            lnp_scene_apply(lnp_scn_sel, 0);         /* (heard as it is picked) */
+        ui.arm = 0;
+        lnp_gen++;
+        return;
+    }
+    if (sc >= n) {                                   /* NEW: an edit makes it, from the scene before */
+        if (sc >= LNP_SCN || g != GR_LSCN)
+            return;
+        lnp_scn[sc] = lnp_scn[sc - 1u];
+        memset(lnp_scn[sc].name, 0, sizeof lnp_scn[sc].name);   /* (its own name, later; */
+        lnp_scn[sc].col = 0;                                      /* its colour by its number) */
+        n = sc + 1u;
+    }
+    if (g == GR_LSCN) {                              /* TRK 1..3: "--" or one of the song's synth sounds */
+        uint8_t list[LNP_SND + 1u];
+        uint32_t c = 0, i, at = 0, w = lnp_scn[sc].snd[slot - 1u];
+        list[c++] = LNP_NONE;
+        for (i = 0; i < LNP_SND; i++)
+            if (s->snd[i].kind == LNP_SND_PART)
+                list[c++] = (uint8_t)i;
+        for (i = 0; i < c; i++)
+            if (list[i] == w)
+                at = i;
+        lnp_scn[sc].snd[slot - 1u] = list[(uint32_t)clamp((int32_t)at + steps, 0, (int32_t)c - 1)];
+        if (song.sel != slot - 1u)
+            track_select(slot - 1u);                 /* (the keys play the track just changed) */
+    } else if (g == GR_LSCNL) {                      /* 6.4: LINK 1..3 on / off */
+        if (slot < 1u || slot > 3u)
+            return;
+        if (steps > 0)
+            lnp_scn[sc].dry |= (uint8_t)(1u << (2u + slot));
+        else
+            lnp_scn[sc].dry &= (uint8_t)~(1u << (2u + slot));
+    } else if (g == GR_LSCN3) {                      /* ARP 1..3: SND (the sound's own), OFF, UP, .. */
+        lnp_scn[sc].arp[slot - 1u] = (uint8_t)clamp((int32_t)lnp_scn[sc].arp[slot - 1u] + steps, 0,
+                                                     TP[P_AMODE].max + 1);
+    } else if (g == GR_LSCNN) {                      /* the name: saved with the setlist (no SAVE) */
+        char *nm = lnp_scn[sc].name;
+        uint32_t i;
+        if (slot == 1u) {
+            lnp_sn_pos = (uint8_t)clamp((int32_t)lnp_sn_pos + steps, 0, 5);
+            lnp_gen++;
+            return;
+        }
+        if (slot == 3u) {                            /* COLOR: the next / previous of the eight */
+            lnp_scn[sc].col = (uint8_t)(1u + (lnp_scn_col(sc) + 8u + (uint32_t)(steps % 8)) % 8u);
+            lnp_set_touch();
+            return;
+        }
+        for (i = 0; i < 6u; i++)
+            if (nm[i] < 32 || nm[i] > 126)
+                nm[i] = ' ';
+        if (slot == 2u) {
+            nm[lnp_sn_pos] = lnp_char_step(nm[lnp_sn_pos], steps);
+        } else {
+            return;
+        }
+        for (i = 6u; i > 0u && nm[i - 1u] == ' '; i--)
+            nm[i - 1u] = 0;                          /* (0-padded, as stored) */
+        lnp_set_touch();
+        lnp_gen++;
+        return;
+    } else if (slot == 1u) {
+        int32_t ix = (lnp_scn[sc].drum & 1u) ? 1 + (int32_t)lnp_scn_groove(&lnp_scn[sc]) : 0;   /* OFF, KEYS, the grooves */
+        ix = clamp(ix + steps, 0, (int32_t)LNP_NGALL + 1);
+        lnp_scn[sc].drum = (uint8_t)(ix ? ((uint32_t)(ix - 1) << 1) | 1u : 0u);
+    } else if (slot == 2u) {
+        lnp_scn[sc].dry = (uint8_t)((lnp_scn[sc].dry & ~7u) | (steps > 0 ? 7u : 0u));
+    } else if (slot == 3u && steps > 0) {
+        uint32_t i;
+        if (!sc) {
+            ui_message("SCENE 1 STAYS");
+            return;
+        }
+        if (!lnp_armed(0xD8u, "ERASE SCENE"))
+            return;
+        for (i = sc; i + 1u < LNP_SCN; i++)
+            lnp_scn[i] = lnp_scn[i + 1u];
+        memset(&lnp_scn[LNP_SCN - 1u], 0, sizeof(lnp_scn_t));
+        n--;
+        if (lnp_scn_sel >= n)
+            lnp_scn_sel = (uint8_t)(n - 1u);
+        lnp_scene_apply(lnp_scn_sel, 0);
+        lnp_set_touch();
+        ui_message("SCENE ERASED");
+        return;
+    } else {
+        return;
+    }
+    lnp_scn[sc].used = LNP_SCN_USED;
+    lnp_scene_apply(sc, 0);
+    lnp_set_touch();
+    return;
+}
+UI_SMALL static void lnp_knob_ped(uint32_t slot, int32_t steps) /* 8: ACTION, TYPE, NUMBER, LEARN (kept with the setlist) */
+{
+    uint32_t m = lnp_ped[lnp_pact], n = m == LNP_PED_OFF ? 20u + lnp_pact : m & 0x7Fu;
+    int32_t ty = m == LNP_PED_OFF ? 2 : m < 128u ? 0 : 1;
+    if (slot == 0u) {
+        lnp_pact = (uint8_t)clamp((int32_t)lnp_pact + steps, 0, LNP_PA - 1);
+        lnp_plearn = 0;
+        return;
+    }
+    if (slot == 3u) {                                /* right: the next press on the Show channel; left: not */
+        lnp_plearn = (uint8_t)(steps > 0 && lnp_mch);
+        ui_message(!lnp_mch ? "SET THE SHOW CH" : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
+        return;
+    }
+    if (slot == 1u)
+        ty = clamp(ty + steps, 0, 2);
+    else if (slot == 2u && ty < 2)
+        n = (uint32_t)clamp((int32_t)n + steps, ty, 127);   /* (NOTE 0 is OFF's code) */
+    else
+        return;
+    lnp_ped[lnp_pact] = (uint8_t)(ty == 2 ? LNP_PED_OFF : ty ? 0x80u | (n ? n : 1u) : n);
+    lnp_ped_sync();
+    lnp_set_touch();
+    return;
+}
+UI_SMALL static void lnp_knob_midi(uint32_t slot, int32_t steps) /* kept with the setlist */
+{
+    if (slot == 0u)
+        lnp_mch = (uint8_t)clamp((int32_t)lnp_mch + steps, 0, 16);
+    else if (slot == 1u)
+        lnp_mpc_off = steps < 0;
+    else
+        return;
+    lnp_set.rsv[1] = lnp_mch;
+    lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & ~1u) | lnp_mpc_off);
+    lnp_set_touch();
+    return;
+}
+UI_SMALL static void lnp_knob_lib(uint32_t slot, int32_t steps)
+{
+    if (slot == 0u) {
+        lnp_slot = (uint8_t)clamp((int32_t)lnp_slot + steps, 0, LNP_SONGS - 1);
+        ui.arm = 0;
+        return;
+    }
+    if (steps <= 0)
+        return;
+    if (slot == 1u && lnp_used(lnp_slot) && lnp_armed(0xD1u, "LOAD")) {
+        lnp_go(lnp_slot);
+    } else if (slot == 2u && lnp_used(lnp_slot) && lnp_armed(0xD2u, "ERASE")) {
+        if (lnp_put(lnp_slot, 0) == 0) {
+            if (lnp_cur == lnp_slot)
+                lnp_cur = LNP_NONE;
+            if (lnp_cue == lnp_slot)
+                lnp_cue = LNP_NONE;
+            lnp_set_clean();
+            lnp_set_touch();
+            ui_message("SONG ERASED");
+        } else {
+            ui_message("ERASE FAILED");
+        }
+    } else if (slot == 3u && lnp_armed(0xD3u, "SAVE")) {
+        if (lnp_put(lnp_slot, 1) == 0) {
+            lnp_cur = lnp_slot;
+            lnp_set_add(lnp_slot);
+            lnp_set_save();                          /* (its scenes with it, at once) */
+            ui_message("SONG SAVED");
+        } else {
+            ui_message("SAVE FAILED");
+        }
+    }
+    lnp_gen++;
+}
+/* a knob turned on one of LIVEnPERF's pages (g: its graph), slot 0..3, steps (0: nothing) */
 UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
 {
     if (!steps)
         return;
-    if (g == GR_LGRV) {                                  /* GROOVE, LOAD (into the drum steps), SAVE (from them), CLEAR */
-        int user = lnp_grv_sel > LNP_NGROOVE, rc;
-        uint32_t us = user ? lnp_grv_sel - LNP_NGROOVE - 1u : 0u, out = 0;
-        lnp_gen++;
-        if (slot == 0u) {
-            lnp_grv_sel = (uint8_t)clamp((int32_t)lnp_grv_sel + steps, 1, (int32_t)LNP_NGALL);
-            ui.arm = 0;
-            return;
-        }
-        if (steps <= 0)
-            return;
-        if (slot == 1u) {                                /* LOAD: into the drum steps, to hear and edit (DRUMS > GRID) */
-            if (user && !lnp_ugr(us)) {
-                ui_message("EMPTY GROOVE");
-            } else if (lnp_armed(0xD9u, "LOAD GROOVE")) {
-                lnp_groove_put(lnp_grv_sel);
-                lnp_groove_now = 0xFEu;                  /* (a scene writes its own again) */
-                ui_message("LOADED: EDIT IN DRUMS GRID");
-            }
-        } else if (slot == 2u) {                         /* SAVE: the drum steps into this user groove */
-            if (!user) {
-                ui_message("SAVE INTO USER 1-8");
-            } else if (lnp_armed(0xDAu, "SAVE GROOVE")) {
-                rc = lnp_ugr_save(us, 0, &out);
-                ui_message(rc == 1 ? "NO DRUM HITS" : rc ? "SAVE FAILED" : out ? "SAVED: 6 SOUNDS KEPT" : "GROOVE SAVED");
-            }
-        } else if (slot == 3u && user && lnp_ugr(us) && lnp_armed(0xDBu, "CLEAR GROOVE")) {
-            rc = lnp_ugr_save(us, 1, &out);
-            ui_message(rc ? "CLEAR FAILED" : "GROOVE CLEARED");
-        }
-        return;
-    }
-    if (g == GR_LPAT) {                                  /* REC on / off, UNDO the last note, CLEAR (twice), MODE PAT / OFF */
-        uint32_t ti = song.sel;
-        if (is_drum(TSEL) || ti >= NPART)
-            return;
-        if (slot == 0u) {
-            arp_prec = steps > 0 ? (uint8_t)(ti + 1u) : 0u;
-            if (steps > 0 && (arp_plen[ti] >= ARP_PATN || arp_psteps(ti) >= ARP_PSTEPS))
-                ui_message("PAT FULL: UNDO / CLEAR");
-        } else if (slot == 1u && steps > 0 && arp_plen[ti]) {   /* UNDO: the last note, or a run one step shorter */
-            uint8_t *e = &arp_pat[ti][arp_plen[ti] - 1u];
-            if (*e >= 0x80u && pat_dur(*e) > 1u)
-                (*e)--;
-            else
-                arp_plen[ti]--;
-        } else if (slot == 2u && steps > 0 && arp_plen[ti] && lnp_armed(0xD8u, "CLEAR PAT")) {
-            arp_plen[ti] = 0;
-            ui_message("PAT CLEARED");
-        } else if (slot == 3u) {
-            TSEL->p[P_AMODE] = (int16_t)(steps > 0 ? AM_PAT : AM_OFF);
-        }
-        arp_pgen++;
-        return;
-    }
-    if (g == GR_LSET) {
-        if (slot == 0u) {
-            lnp_pos = (uint8_t)clamp((int32_t)lnp_pos + steps, 0, lnp_set.n);
-            ui.arm = 0;
-        } else if (slot == 1u) {                         /* the song at POS: the next / previous saved one, "--" removes */
-            uint32_t n = 0, k, cur, i;
-            uint8_t list[LNP_SONGS + 1u];
-            for (k = 0; k < LNP_SONGS; k++)
-                if (lnp_used(k))
-                    list[n++] = (uint8_t)k;
-            list[n++] = LNP_NONE;
-            cur = lnp_pos < lnp_set.n ? lnp_set.slot[lnp_pos] : LNP_NONE;
-            for (i = 0; i < n && list[i] != cur; i++)
-                ;
-            if (i >= n)
-                i = n - 1u;
-            k = list[(uint32_t)(((int32_t)i + steps % (int32_t)n + (int32_t)n) % (int32_t)n)];
-            if (k == LNP_NONE) {                         /* remove the position */
-                if (lnp_pos < lnp_set.n) {
-                    for (i = lnp_pos; i + 1u < lnp_set.n; i++)
-                        lnp_set.slot[i] = lnp_set.slot[i + 1u];
-                    lnp_set.n--;
-                }
-            } else if (lnp_pos < lnp_set.n) {
-                lnp_set.slot[lnp_pos] = (uint8_t)k;
-            } else if (lnp_set.n < LNP_SETMAX) {
-                lnp_set.slot[lnp_set.n++] = (uint8_t)k;
-            }
-            lnp_set_touch();
-        } else if (slot == 2u && lnp_pos < lnp_set.n) {   /* MOVE: one place up / down */
-            int32_t to = clamp((int32_t)lnp_pos + (steps > 0 ? 1 : -1), 0, (int32_t)lnp_set.n - 1);
-            uint8_t t = lnp_set.slot[to];
-            lnp_set.slot[to] = lnp_set.slot[lnp_pos];
-            lnp_set.slot[lnp_pos] = t;
-            lnp_pos = (uint8_t)to;
-            lnp_set_touch();
-        } else if (slot == 3u && steps > 0 && lnp_pos < lnp_set.n) {
-            lnp_go(lnp_set.slot[lnp_pos]);
-        }
-        lnp_gen++;
-        return;
-    }
-    if (g == GR_LSONG) {
-        uint32_t i;
-        if (slot == 0u) {
-            song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_K1, steps, GP[G_BPM].max - GP[G_BPM].min), GP[G_BPM].min,
-                                           GP[G_BPM].max);
-        } else if (slot == 1u) {
-            int32_t r = ((int32_t)trk[0].p[P_ROOT] + steps % 12 + 12) % 12;
-            for (i = 0; i < NPART; i++)
-                trk[i].p[P_ROOT] = (int16_t)r;
-        } else if (slot == 2u) {
-            int32_t s = clamp(trk[0].p[P_SCALE] + steps, TP[P_SCALE].min, TP[P_SCALE].max);
-            for (i = 0; i < NPART; i++)
-                trk[i].p[P_SCALE] = (int16_t)s;
-        } else if (slot == 3u) {
-            lnp_sig_now = (uint8_t)clamp((int32_t)lnp_sig_now + steps, 0, (int32_t)LNP_NSIG - 1);
-        }
-        lnp_gen++;
-        return;
-    }
-    if (g == GR_LNAME) {
-        uint32_t i;
-        lnp_nm_sync();
-        if (lnp_cur == LNP_NONE)
-            return;
-        if (slot == 0u) {
-            lnp_nm_pos = (uint8_t)clamp((int32_t)lnp_nm_pos + steps, 0, 11);
-        } else if (slot == 1u) {                         /* the character: A..Z first after the space, wrapping */
-            uint32_t c = lnp_char_at(lnp_nm[lnp_nm_pos]);
-            lnp_nm[lnp_nm_pos] = LNP_CHARS[((int32_t)c + steps % (int32_t)LNP_NCHARS + (int32_t)LNP_NCHARS) % (int32_t)LNP_NCHARS];
-        } else if (slot == 2u && steps > 0) {            /* DEL: the character out, the rest moves left */
-            for (i = lnp_nm_pos; i < 11u; i++)
-                lnp_nm[i] = lnp_nm[i + 1u];
-            lnp_nm[11] = ' ';
-        } else if (slot == 3u && steps > 0 && lnp_armed(0xD4u, "SAVE NAME")) {
-            int rc = lnp_put_name(lnp_cur, lnp_nm);
-            ui_message(rc == 0 ? "NAME SAVED" : rc == 1 ? "NAME EMPTY" : "SAVE FAILED");
-            lnp_nm_for = LNP_NONE;
-        }
-        lnp_gen++;
-        return;
-    }
-    if (g == GR_LSND) {
-        const lnp_song_t *s = lnp_song(lnp_cur);
-        uint32_t n = lnp_snd_sel, t = song.sel, drum = is_drum(TSEL);
-        if (lnp_cur == LNP_NONE)
-            return;
-        if (slot == 0u) {
-            lnp_snd_sel = (uint8_t)clamp((int32_t)lnp_snd_sel + steps, 0, LNP_SND - 1);
-            ui.arm = 0;
-        } else if (steps <= 0) {
-            return;
-        } else if (slot == 1u) {                         /* TO: the sound into the selected track */
-            if (s->snd[n].kind == LNP_SND_EMPTY)
-                ui_message("EMPTY SOUND");
-            else if (drum != (s->snd[n].kind == LNP_SND_DRUM))
-                ui_message(drum ? "NOT A DRUM SOUND" : "A DRUM SOUND");
-            else if (lnp_armed(0xD5u, "LOAD SOUND")) {
-                lnp_sound_to(TSEL, s, &s->snd[n], 1);
-                if (drum) {
-                    lnp_drum_snd = (uint8_t)n;
-                } else {
-                    lnp_tsnd[t] = (uint8_t)n;
-                    TSEL->p[P_MUTE] = 0;
-                }
-                ui_message("SOUND LOADED");
-            }
-        } else if (slot == 2u && lnp_armed(0xD6u, "STORE")) {   /* STORE: the selected track's sound into sound n */
-            if (lnp_put_snd(n, t) == 0) {
-                if (drum)
-                    lnp_drum_snd = (uint8_t)n;
-                else
-                    lnp_tsnd[t] = (uint8_t)n;
-                ui_message("SOUND STORED");
-            } else {
-                ui_message("STORE FAILED");
-            }
-        } else if (slot == 3u && s->snd[n].kind != LNP_SND_EMPTY && lnp_armed(0xD7u, "CLEAR")) {
-            uint32_t i, j;
-            if (lnp_tsnd[0] == n || lnp_tsnd[1] == n || lnp_tsnd[2] == n || lnp_drum_snd == n) {
-                ui_message("IN USE ON A TRACK");
-            } else if (lnp_put_snd(n, LNP_NONE) == 0) {
-                for (i = 0; i < LNP_SCN; i++)            /* (the scenes playing it: that track silent) */
-                    for (j = 0; j < 3u; j++)
-                        if (lnp_scn[i].snd[j] == n)
-                            lnp_scn[i].snd[j] = LNP_NONE;
-                lnp_set_touch();
-                ui_message("SOUND CLEARED");
-            } else {
-                ui_message("CLEAR FAILED");
-            }
-        }
-        lnp_gen++;
-        return;
-    }
     if (LNP_SCNPG(g)) {
-        const lnp_song_t *s = lnp_song(lnp_cur);
-        uint32_t n = lnp_scn_count(), sc = lnp_scn_sel;
-        if (lnp_cur == LNP_NONE)
-            return;
-        if (slot == 0u) {
-            lnp_scn_sel = (uint8_t)clamp((int32_t)lnp_scn_sel + steps, 0, (int32_t)(n < LNP_SCN ? n : LNP_SCN - 1u));
-            if (lnp_scn_sel < n)
-                lnp_scene_apply(lnp_scn_sel, 0);         /* (heard as it is picked) */
-            ui.arm = 0;
-            lnp_gen++;
-            return;
-        }
-        if (sc >= n) {                                   /* NEW: an edit makes it, from the scene before */
-            if (sc >= LNP_SCN || g != GR_LSCN)
-                return;
-            lnp_scn[sc] = lnp_scn[sc - 1u];
-            memset(lnp_scn[sc].name, 0, sizeof lnp_scn[sc].name);   /* (its own name, later; */
-            lnp_scn[sc].col = 0;                                      /* its colour by its number) */
-            n = sc + 1u;
-        }
-        if (g == GR_LSCN) {                              /* TRK 1..3: "--" or one of the song's synth sounds */
-            uint8_t list[LNP_SND + 1u];
-            uint32_t c = 0, i, at = 0, w = lnp_scn[sc].snd[slot - 1u];
-            list[c++] = LNP_NONE;
-            for (i = 0; i < LNP_SND; i++)
-                if (s->snd[i].kind == LNP_SND_PART)
-                    list[c++] = (uint8_t)i;
-            for (i = 0; i < c; i++)
-                if (list[i] == w)
-                    at = i;
-            lnp_scn[sc].snd[slot - 1u] = list[(uint32_t)clamp((int32_t)at + steps, 0, (int32_t)c - 1)];
-            if (song.sel != slot - 1u)
-                track_select(slot - 1u);                 /* (the keys play the track just changed) */
-        } else if (g == GR_LSCNL) {                      /* 6.4: LINK 1..3 on / off */
-            if (slot < 1u || slot > 3u)
-                return;
-            if (steps > 0)
-                lnp_scn[sc].dry |= (uint8_t)(1u << (2u + slot));
-            else
-                lnp_scn[sc].dry &= (uint8_t)~(1u << (2u + slot));
-        } else if (g == GR_LSCN3) {                      /* ARP 1..3: SND (the sound's own), OFF, UP, .. */
-            lnp_scn[sc].arp[slot - 1u] = (uint8_t)clamp((int32_t)lnp_scn[sc].arp[slot - 1u] + steps, 0,
-                                                         TP[P_AMODE].max + 1);
-        } else if (g == GR_LSCNN) {                      /* the name: saved with the setlist (no SAVE) */
-            char *nm = lnp_scn[sc].name;
-            uint32_t i;
-            if (slot == 1u) {
-                lnp_sn_pos = (uint8_t)clamp((int32_t)lnp_sn_pos + steps, 0, 5);
-                lnp_gen++;
-                return;
-            }
-            if (slot == 3u) {                            /* COLOR: the next / previous of the eight */
-                lnp_scn[sc].col = (uint8_t)(1u + (lnp_scn_col(sc) + 8u + (uint32_t)(steps % 8)) % 8u);
-                lnp_set_touch();
-                return;
-            }
-            for (i = 0; i < 6u; i++)
-                if (nm[i] < 32 || nm[i] > 126)
-                    nm[i] = ' ';
-            if (slot == 2u) {
-                uint32_t c = lnp_char_at(nm[lnp_sn_pos]);
-                nm[lnp_sn_pos] = LNP_CHARS[((int32_t)c + steps % (int32_t)LNP_NCHARS + (int32_t)LNP_NCHARS) % (int32_t)LNP_NCHARS];
-            } else {
-                return;
-            }
-            for (i = 6u; i > 0u && nm[i - 1u] == ' '; i--)
-                nm[i - 1u] = 0;                          /* (0-padded, as stored) */
-            lnp_set_touch();
-            lnp_gen++;
-            return;
-        } else if (slot == 1u) {
-            int32_t ix = (lnp_scn[sc].drum & 1u) ? 1 + (int32_t)lnp_scn_groove(&lnp_scn[sc]) : 0;   /* OFF, KEYS, the grooves */
-            ix = clamp(ix + steps, 0, (int32_t)LNP_NGALL + 1);
-            lnp_scn[sc].drum = (uint8_t)(ix ? ((uint32_t)(ix - 1) << 1) | 1u : 0u);
-        } else if (slot == 2u) {
-            lnp_scn[sc].dry = (uint8_t)((lnp_scn[sc].dry & ~7u) | (steps > 0 ? 7u : 0u));
-        } else if (slot == 3u && steps > 0) {
-            uint32_t i;
-            if (!sc) {
-                ui_message("SCENE 1 STAYS");
-                return;
-            }
-            if (!lnp_armed(0xD8u, "ERASE SCENE"))
-                return;
-            for (i = sc; i + 1u < LNP_SCN; i++)
-                lnp_scn[i] = lnp_scn[i + 1u];
-            memset(&lnp_scn[LNP_SCN - 1u], 0, sizeof(lnp_scn_t));
-            n--;
-            if (lnp_scn_sel >= n)
-                lnp_scn_sel = (uint8_t)(n - 1u);
-            lnp_scene_apply(lnp_scn_sel, 0);
-            lnp_set_touch();
-            ui_message("SCENE ERASED");
-            return;
-        } else {
-            return;
-        }
-        lnp_scn[sc].used = LNP_SCN_USED;
-        lnp_scene_apply(sc, 0);
-        lnp_set_touch();
+        lnp_knob_scn(g, slot, steps);
         return;
     }
-    if (g == GR_LPED) {                                  /* 8: ACTION, TYPE, NUMBER, LEARN (kept with the setlist) */
-        uint32_t m = lnp_ped[lnp_pact], n = m == LNP_PED_OFF ? 20u + lnp_pact : m & 0x7Fu;
-        int32_t ty = m == LNP_PED_OFF ? 2 : m < 128u ? 0 : 1;
-        if (slot == 0u) {
-            lnp_pact = (uint8_t)clamp((int32_t)lnp_pact + steps, 0, LNP_PA - 1);
-            lnp_plearn = 0;
-            return;
-        }
-        if (slot == 3u) {                                /* right: the next press on the Show channel; left: not */
-            lnp_plearn = (uint8_t)(steps > 0 && lnp_mch);
-            ui_message(!lnp_mch ? "SET THE SHOW CH" : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
-            return;
-        }
-        if (slot == 1u)
-            ty = clamp(ty + steps, 0, 2);
-        else if (slot == 2u && ty < 2)
-            n = (uint32_t)clamp((int32_t)n + steps, ty, 127);   /* (NOTE 0 is OFF's code) */
-        else
-            return;
-        lnp_ped[lnp_pact] = (uint8_t)(ty == 2 ? LNP_PED_OFF : ty ? 0x80u | (n ? n : 1u) : n);
-        lnp_ped_sync();
-        lnp_set_touch();
-        return;
-    }
-    if (g == GR_LMIDI) {                                 /* kept with the setlist */
-        if (slot == 0u)
-            lnp_mch = (uint8_t)clamp((int32_t)lnp_mch + steps, 0, 16);
-        else if (slot == 1u)
-            lnp_mpc_off = steps < 0;
-        else
-            return;
-        lnp_set.rsv[1] = lnp_mch;
-        lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & ~1u) | lnp_mpc_off);
-        lnp_set_touch();
-        return;
-    }
-    if (g == GR_LLIB) {
-        if (slot == 0u) {
-            lnp_slot = (uint8_t)clamp((int32_t)lnp_slot + steps, 0, LNP_SONGS - 1);
-            ui.arm = 0;
-            return;
-        }
-        if (steps <= 0)
-            return;
-        if (slot == 1u && lnp_used(lnp_slot) && lnp_armed(0xD1u, "LOAD")) {
-            lnp_go(lnp_slot);
-        } else if (slot == 2u && lnp_used(lnp_slot) && lnp_armed(0xD2u, "ERASE")) {
-            if (lnp_put(lnp_slot, 0) == 0) {
-                if (lnp_cur == lnp_slot)
-                    lnp_cur = LNP_NONE;
-                if (lnp_cue == lnp_slot)
-                    lnp_cue = LNP_NONE;
-                lnp_set_clean();
-                lnp_set_touch();
-                ui_message("SONG ERASED");
-            } else {
-                ui_message("ERASE FAILED");
-            }
-        } else if (slot == 3u && lnp_armed(0xD3u, "SAVE")) {
-            if (lnp_put(lnp_slot, 1) == 0) {
-                lnp_cur = lnp_slot;
-                lnp_set_add(lnp_slot);
-                lnp_set_save();                          /* (its scenes with it, at once) */
-                ui_message("SONG SAVED");
-            } else {
-                ui_message("SAVE FAILED");
-            }
-        }
-        lnp_gen++;
+    switch (g) {
+    case GR_LGRV: lnp_knob_grv(slot, steps); break;
+    case GR_LPAT: lnp_knob_pat(slot, steps); break;
+    case GR_LSET: lnp_knob_set(slot, steps); break;
+    case GR_LSONG: lnp_knob_song(slot, steps); break;
+    case GR_LNAME: lnp_knob_name(slot, steps); break;
+    case GR_LSND: lnp_knob_snd(slot, steps); break;
+    case GR_LPED: lnp_knob_ped(slot, steps); break;
+    case GR_LMIDI: lnp_knob_midi(slot, steps); break;
+    case GR_LLIB: lnp_knob_lib(slot, steps); break;
+    default: break;
     }
 }
 
