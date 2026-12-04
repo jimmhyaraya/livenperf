@@ -174,8 +174,8 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
 <section id="first-steps">
   <h2>2. First steps</h2>
   <ol class="steps">
-    <li><b>Pick the sounds.</b> On the TRACKS screen, <b>ALGORITHM</b> picks the track and <b>PRESETS</b> changes its sound. The ENV, LFO, FX, EDIT and ARP buttons open the pages to adjust it.</li>
-    <li><b>Set up the song.</b> Tap <span class="btn">SAVE</span>: SETLIST opens. Tap <span class="btn">SAVE</span> again to go into the song on that row (its SCENES), and <span class="btn">HOME</span> to go up to SONG, where you set BPM, key, scale and time signature.</li>
+    <li><b>Pick the sounds.</b> On the TRACKS screen (the scene's four instruments), <b>ALGORITHM</b> picks the track the keys play and <b>KNOB 1</b> or <b>PRESETS</b> changes its sound. <span class="btn">SAVE</span> or <span class="btn">EDIT</span> open its pages to adjust it; ENV, LFO, FX and ARP too.</li>
+    <li><b>Set up the song.</b> On the STAGE screen, tap <span class="btn">SAVE</span>: the song's SCENES open. <span class="btn">HOME</span> goes up to SONG, where you set BPM, key, scale and time signature, and once more to SETLIST.</li>
     <li><b>Save.</b> A new song: on the SONGS page, pick a slot with KNOB 1 and turn <b>KNOB 4 twice</b> (the first turn asks for confirmation). The song is added to the end of the setlist. After that, <b>hold <span class="btn">SAVE</span> for 1 second</b> on any song page to save the loaded song again. <span class="new">NEW</span></li>
     <li><b>Name it.</b> On the NAME page: KNOB 1 position, KNOB 2 letter, KNOB 4 twice saves.</li>
     <li><b>Go on stage.</b> Tap <span class="btn">HOME</span> until the STAGE screen appears (from TRACKS, one tap). Hold <span class="btn">HOME</span> for 3 seconds to enter <span class="show">SHOW</span>, and the same to go back to <span class="reh">REH</span>.</li>
@@ -193,8 +193,8 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
       <tr><td><span class="btn">SEQ</span></td><td>In SHOW, tap: opens the STAGE layer</td><td>Tap: GROOVES; on GROOVES, the drum GRID, and back. Hold + a white key: picks a scene or a sound (see the STAGE layer). <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">REC</span></td><td colspan="2">Tap: tap tempo (from the second tap). Hold 1 s: <b>MUTE</b>, all sound off and MUTE in red on the STAGE screen; hold again to bring the sound back. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">PLAY</span></td><td colspan="2">Starts and stops the drum grooves, the synced arpeggiator and the MIDI clock. On stop, the cued song loads.</td></tr>
-      <tr><td><span class="btn">HOME</span></td><td>Tap: in REH goes to TRACKS; in SHOW shows the setlist. Hold 3 s: switches between REH and SHOW.</td><td>Tap: one level up; from the top level, and from TRACKS, to the STAGE screen. Hold: menu.</td></tr>
-      <tr><td><span class="btn">SAVE</span></td><td>Locked in SHOW</td><td>From TRACKS: opens the song pages. On them, tap: one level down; hold 1 s: saves the loaded song. <span class="new">NEW</span></td></tr>
+      <tr><td><span class="btn">HOME</span></td><td>Tap: in REH goes to TRACKS; in SHOW shows the setlist. Hold 3 s: switches between REH and SHOW.</td><td>Tap: on the song pages, one level up; on pages with no level (EDIT, ENV, LFO, FX, ARP, GLO, the drums), back to the screen you came from; from level 1 and from TRACKS, to the STAGE screen. Hold: menu.</td></tr>
+      <tr><td><span class="btn">SAVE</span></td><td>In REH: the song's SCENES. Locked in SHOW.</td><td>Tap: into what is on the screen. TRACKS: the selected track's sound (as EDIT). Song pages: one level down. Hold 1 s: saves the loaded song. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">SELECT</span></td><td>—</td><td>Moves between the pages of the same level.</td></tr>
       <tr><td><span class="btn">PRESETS</span></td><td>In REH: the song's next / previous sound on the selected track</td><td>The same on SONG, the scene pages and SOUNDS; elsewhere, SLOOP's presets.</td></tr>
       <tr><td><span class="btn">OCT−</span> <span class="btn">OCT+</span></td><td colspan="2">Octave (both together: octave 0)</td></tr>
@@ -213,12 +213,29 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
       <tr><td>1 · Setlist</td><td>SETLIST, SONGS, PRESETS, USER, TOOLS</td><td>SETLIST and SONGS: the song on that row (loaded, or cued if the music plays), its SCENES. Others: SONG.</td></tr>
       <tr><td>2 · Song</td><td>SONG, NAME</td><td>SCENES</td></tr>
       <tr><td>3 · Scenes</td><td>SCENES, SCENES 2, SCENES 3, SCN LINK, SCN NAME</td><td>SOUNDS, on the sound the selected track plays in that scene</td></tr>
-      <tr><td>4 · Sounds</td><td>SOUNDS</td><td>The EDIT pages of the track that holds that sound (HOME comes back to SOUNDS)</td></tr>
-      <tr><td>5 · Grooves</td><td>GROOVES (also with SEQ)</td><td>Nothing below. SEQ opens the drum GRID.</td></tr>
+      <tr><td>4 · Sounds</td><td>SOUNDS</td><td>The sound on the cursor: the EDIT pages of the track that holds it; on no track, it loads onto the selected one first (HOME comes back to SOUNDS)</td></tr>
+      <tr><td>5 · Grooves</td><td>GROOVES (also with SEQ)</td><td>Nothing below. SEQ opens the drum GRID. HOME: back to where SEQ opened it.</td></tr>
     </tbody>
   </table>
   </div>
-  <p>From level 1, HOME opens the STAGE screen; from STAGE, HOME goes to TRACKS, and from TRACKS back to STAGE. The visualizer is now in the menu (hold HOME): <b>VISUALIZER</b>, OCT+ opens it.</p>
+  <p>SAVE on the STAGE screen opens the song's SCENES (level 3). From level 1, HOME opens the STAGE screen; from STAGE, HOME goes to TRACKS, and from TRACKS back to STAGE. GROOVES, opened with SEQ, goes back with HOME to where it was opened from. The visualizer is now in the menu (hold HOME): <b>VISUALIZER</b>, OCT+ opens it.</p>
+
+  <h3 id="layers">Sounds, scenes and tracks: where a sound is edited <span class="new">NEW</span></h3>
+  <ul>
+    <li><b>The song's sounds (1 to 7)</b> are stored snapshots: they do not play by themselves.</li>
+    <li><b>A scene</b> says which of them each track (T1, T2, T3) loads, and what the drums do.</li>
+    <li><b>The tracks</b> (T1, T2, T3, DR) are the four instruments that actually play. The keys play one of them, the <b>selected track</b> (ALGORITHM; LINK adds others), and EDIT, ENV, LFO, FX and ARP always edit that same track. It is underlined on the STAGE screen.</li>
+    <li>Holding <span class="btn">SAVE</span> for 1 second stores each track back into the sound it came from.</li>
+  </ul>
+  <p>In rehearsal, if the song has edits not saved, ENV / LFO (or a pedal's SCN−/+) first show <b>NOT SAVED: AGAIN TO GO</b>: a new scene may load another sound over the edited one. Pressing again within 2 seconds changes the scene.</p>
+
+  <h3 id="tracks">TRACKS: the instruments <span class="new">NEW</span></h3>
+  <p>The top shows the BPM, PLAY / STOP, the four beats of the bar (lit while playing, the first in red) and the scene's name in its color. Each row is a track: the song's sound it plays ("--" when the scene silences it; <b>link</b> when LINK joins it), and for the drums the scene's groove (or KEYS / OFF). The bar is its level and what it sounds.</p>
+  <ul>
+    <li>KNOB 1 <b>SOUND</b>: the scene's sound on the selected track, heard at once (as in SCENES). On the drums, the song's next drum sound.</li>
+    <li>KNOB 2 <b>LEVEL</b>, KNOB 3 <b>SWING</b> (the song's: the drum grooves and the synced arpeggiator), KNOB 4 <b>PAN</b>.</li>
+  </ul>
+  <p><b>Mono or stereo.</b> Everything is set in stereo. Menu (hold HOME) → AUDIO → <b>OUTPUT</b>: <b>MONO</b> sums left and right at the very end, without touching any track, to check or play a show in mono; <b>STEREO</b> brings it back. It is kept with the setlist. Wide sounds (detuned unison, chorus, opposite pans) may change when summed: check them in mono at rehearsal. <span class="new">NEW</span></p>
 </section>
 
 <section id="songs">
@@ -251,14 +268,14 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
 <section id="scenes">
   <h2>5. Sounds and scenes</h2>
   <div class="shot"><img src="img/sounds.png" alt="SOUNDS page" loading="lazy">
-    <div><h3>SOUNDS</h3><p>The song's 7 sounds. The list shows which track holds each one (T1, T2, T3, DR).</p><ul>
+    <div><h3>SOUNDS</h3><p>The song's 7 sounds. The list shows which track holds each one (T1, T2, T3, DR), in the track's color.</p><p><span class="btn">SAVE</span> opens the sound on the cursor for editing: the track that holds it, or, when no track does, the selected track, where it loads first (the screen says, for example, <b>RHODES ON T1</b>). A drum sound goes only to DR and a synth sound only to T1 to T3; otherwise the screen says which track to select. Hold SAVE to keep the edits.</p><ul>
       <li>KNOB 1: sound 1 to 7.</li>
       <li>KNOB 2 (TO): loads it into the selected track.</li>
       <li>KNOB 3 (STORE): stores the selected track's sound under that number.</li>
       <li>KNOB 4 (CLEAR): empties it (not while a track uses it).</li></ul></div></div>
 
   <div class="shot"><img src="img/scenes.png" alt="SCENES page" loading="lazy">
-    <div><h3>SCENES</h3><p>Each row is a scene. The first column, under KNOB 1, shows the scene number, the drums (<b>DR</b>, <b>GR</b> or --) and a mark on the current scene; the next three, under KNOB 2, 3 and 4 and in their colors, show the sound of tracks 1, 2 and 3. KNOB 1 picks the scene; the last row, <b>+ NEW</b>, creates a new one by copying the previous one when you turn another knob. KNOB 2, 3 and 4 pick the sound of tracks 1, 2 and 3 ("--" = silent). You hear the change at once.</p>
+    <div><h3>SCENES</h3><p>Each row is a scene. The first column, under KNOB 1, shows the scene number, the drums (<b>DR</b>, <b>GR</b> or --) and a mark on the current scene; the next three, under KNOB 2, 3 and 4 and in their colors, show the sound of tracks 1, 2 and 3. KNOB 1 picks the scene; the last row, <b>+ NEW</b>, creates a new one by copying the previous one when you turn another knob. KNOB 2, 3 and 4 pick the sound of tracks 1, 2 and 3 ("--" = silent) and select that track, so the keys play the sound you just picked.</p>
       <p>If three polyphonic sounds play together, <b>3 POLY SOUNDS SHARE 8 VOICES</b> appears: they share the 8 voices.</p></div></div>
 
   <h3>Changing a scene's sound</h3>

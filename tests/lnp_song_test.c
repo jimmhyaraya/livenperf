@@ -352,8 +352,7 @@ int main(void)
         press(B_HOME);
         CHECK(!ui.home && cur_page()->graph == GR_LGRV, "GRID, HOME: up to GROOVES");
         press(B_HOME);
-        CHECK(lnp_stage, "GROOVES, HOME: STAGE");
-        lnp_stage = 0;
+        CHECK(!lnp_stage && (ui.home || cur_page()->fam == FAM_TRK), "GROOVES, HOME: back to TRACKS, where SEQ opened it");
         go_home();
         for (k1 = 0; k1 < 3u; k1++) {
             hold_btn(held[k1], 1);
@@ -370,7 +369,16 @@ int main(void)
         frames(30);
         open_page(GR_TRK);
         press(B_SAVE);
-        CHECK(!ui.home && cur_page()->fam == FAM_SAVE, "SAVE from TRACKS: the SAVE pages (no song arranger)");
+        CHECK(!ui.home && (cur_page()->fam == FAM_EDIT || on_drum_page()), "SAVE from TRACKS: the track's sound, as EDIT");
+        press(B_HOME);
+        CHECK(!ui.home && cur_page()->fam == FAM_TRK, "EDIT, HOME: back to TRACKS, where it was entered from");
+        press(B_SAVE);
+        press(B_SAVE);
+        CHECK(strcmp(ui.msg, "HOLD SAVE: SAVE SONG") == 0, "EDIT, SAVE: how to save (%s)", ui.msg);
+        go_home();
+        lnp_stage = 1;
+        press(B_SAVE);
+        CHECK(!lnp_stage && cur_page()->graph == GR_LSCN && lnp_scn_sel == lnp_scene, "STAGE, SAVE: the song's SCENES");
         open_page(GR_LSET);                              /* (nav) SAVE tapped: a level down */
         lnp_pos = 0;
         press(B_SAVE);
@@ -402,10 +410,55 @@ int main(void)
         CHECK(cur_page()->graph == GR_LSCN, "SONG, SAVE: SCENES");
         open_page(GR_LSND);
         press(B_SAVE);
-        CHECK(cur_page()->fam == FAM_EDIT || strcmp(ui.msg, "NOT ON A TRACK: USE TO") == 0, "SOUNDS, SAVE: the sound's EDIT pages");
-        if (cur_page()->fam == FAM_EDIT) {
+        CHECK(cur_page()->fam == FAM_EDIT || on_drum_page() || strncmp(ui.msg, "SELECT", 6) == 0 ||
+              strncmp(ui.msg, "DRUM SOUND", 10) == 0, "SOUNDS, SAVE: the sound's EDIT pages (%s, sel %u)", ui.msg, song.sel);
+        if (cur_page()->fam == FAM_EDIT || on_drum_page()) {
             press(B_HOME);
             CHECK(cur_page()->graph == GR_LSND, "the sound's EDIT pages, HOME: back to SOUNDS");
+        }
+        {                                                /* (A) SOUNDS: SAVE on a sound no track holds */
+            uint32_t n, o;
+            go_home();
+            song.sel = 0;
+            for (n = 0; n < LNP_SND; n++)
+                if (lnp_song(lnp_cur)->snd[n].kind == LNP_SND_PART && lnp_tsnd[0] != n && lnp_tsnd[1] != n && lnp_tsnd[2] != n)
+                    break;
+            if (n < LNP_SND) {
+                open_page(GR_LSND);
+                lnp_snd_sel = (uint8_t)n;
+                press(B_SAVE);
+                CHECK(lnp_tsnd[0] == n && cur_page()->fam == FAM_EDIT && strstr(ui.msg, " ON T1") != 0,
+                      "SOUNDS, SAVE on a sound on no track: onto T1, its EDIT pages (%s)", ui.msg);
+                press(B_HOME);
+                CHECK(cur_page()->graph == GR_LSND, "and HOME: back to SOUNDS");
+            }
+            song.sel = TRK_DRUM;
+            for (n = 0; n < LNP_SND && lnp_song(lnp_cur)->snd[n].kind != LNP_SND_PART; n++)
+                ;
+            for (o = 0; o < 3u && lnp_tsnd[o] != n; o++)
+                ;
+            if (n < LNP_SND && o >= 3u) {
+                lnp_snd_sel = (uint8_t)n;
+                press(B_SAVE);
+                CHECK(strcmp(ui.msg, "SELECT T1, T2 OR T3") == 0, "a synth sound, the drums selected: said (%s)", ui.msg);
+            }
+            song.sel = 1;                                /* TRACKS KNOB 1: the scene's sound on the track */
+            open_page(GR_TRK);
+            o = lnp_scn[lnp_scene].snd[1];
+            encs[panel.enc[EN_K1]] += 2;
+            frames(3);
+            CHECK(lnp_scn[lnp_scene].snd[1] != o && lnp_tsnd[1] == lnp_scn[lnp_scene].snd[1],
+                  "TRACKS, KNOB 1: the scene's sound on track 2 (%u, was %u)", lnp_scn[lnp_scene].snd[1], o);
+            open_page(GR_LSCN);                          /* SCENES KNOB 4: track 3 selected, heard */
+            lnp_scn_sel = lnp_scene;
+            lnp_knob(GR_LSCN, 3, 1);
+            CHECK(song.sel == 2u, "SCENES, KNOB 4: track 3 selected (%u)", song.sel);
+            fx_mono = 1;                                 /* OUTPUT MONO: kept with the set */
+            frames(2);
+            CHECK(lnp_set.rsv[2] & 2u, "OUTPUT MONO: with the set");
+            fx_mono = 0;
+            frames(2);
+            CHECK(!(lnp_set.rsv[2] & 2u), "OUTPUT STEREO: with the set");
         }
         open_page(GR_LGRV);
         press(B_SAVE);
@@ -675,7 +728,10 @@ int main(void)
                 trk[1].p[P_REL] = 100;
                 trk_note_on(&trk[1], 60, 100);
                 frames(2);
-                lnp_scene_step(1);                       /* scene 2: track 2 silent */
+                lnp_scene_step(1);                       /* (rehearsal, RELEASE edited: NOT SAVED, held back) */
+                CHECK(lnp_scene == 0 && strcmp(ui.msg, "NOT SAVED: AGAIN TO GO") == 0,
+                      "rehearsal, an edit not saved: the scene change waits (%s)", ui.msg);
+                lnp_scene_step(1);                       /* again: scene 2, track 2 silent */
                 frames(1);
                 CHECK(lnp_ringing(1) && !trk[1].p[P_MUTE] && (lnp_hush & 2u), "scene change: track 2's tail rings on");
                 trk_note_on(&trk[1], 64, 100);

@@ -281,6 +281,7 @@ UI_SMALL static void lnp_boot(void)
     lnp_ly_off = lnp_show ? 0xFEu : LNP_LY_REH;
     lnp_mch = lnp_set.rsv[1] <= 16u ? lnp_set.rsv[1] : 0u;   /* (phase 4: the Show channel, PC on / off) */
     lnp_mpc_off = lnp_set.rsv[2] & 1u;
+    fx_mono = (uint8_t)((lnp_set.rsv[2] >> 1) & 1u);     /* (the menu's OUTPUT, with the set) */
     if (lnp_setobj_xip && lnp_setobj_len == sizeof(lnp_setobj_t) && lnp_setobj_xip->ped[LNP_PA] == LNP_PED_OK)
         memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA);
     else
@@ -820,6 +821,8 @@ UI_SMALL static void lnp_scene_go(uint32_t n)            /* scene n, heard at on
         fmt_int(b, (int32_t)n + 1);
     ui_say("SCENE ", b);
 }
+static int lnp_unsaved(void);
+static uint32_t lnp_nsv;                                 /* the scene change held back (NOT SAVED), since */
 UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next scene (no wrap) */
 {
     int32_t n = (int32_t)lnp_scene + d;
@@ -829,6 +832,12 @@ UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next 
         ui_message(n < 0 ? "FIRST SCENE" : "LAST SCENE");
         return;
     }
+    if (!lnp_show && n != (int32_t)lnp_scene && (!lnp_nsv || (int32_t)(fm1_ms - lnp_nsv) > 2000) && lnp_unsaved()) {   /* rehearsal, edits not saved: */
+        lnp_nsv = fm1_ms | 1u;                           /* a new scene may load over them, so a second press goes */
+        ui_message("NOT SAVED: AGAIN TO GO");
+        return;
+    }
+    lnp_nsv = 0;
     lnp_scene_go((uint32_t)n);
 }
 
@@ -964,6 +973,10 @@ UI_SMALL static void lnp_midi_poll(void)
 UI_SMALL static void lnp_poll(void)
 {
     lnp_midi_poll();
+    if (((lnp_set.rsv[2] >> 1) & 1u) != fx_mono && !lnp_show) {   /* the menu's OUTPUT (STEREO / MONO): with the set */
+        lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & ~2u) | (uint32_t)fx_mono << 1);
+        lnp_set_touch();
+    }
     {                                                    /* REC held 1 s: MUTE (rehearsal and Show) */
         static uint32_t t0;
         static uint8_t fired;
@@ -1291,13 +1304,13 @@ UI_SMALL static void lnp_graph(uint32_t g)
             lnp_snd_label(nm, lnp_cur, n);
             for (t = 0; t < 3u; t++)
                 if (lnp_tsnd[t] == n)
-                    hold[0] = 'T', hold[1] = (char)('1' + t);
-            if (d->kind == LNP_SND_DRUM)
-                str_cpy(hold, "DR", 4);
+                    hold[0] = 'T', hold[1] = (char)('1' + t), hold[3] = (char)t;
+            if (d->kind == LNP_SND_DRUM && lnp_drum_snd == n)
+                str_cpy(hold, "DR", 4), hold[3] = 3;     /* (the drums only when they play it) */
             lnp_row(4 + row * 17, tag, nm, n == lnp_snd_sel,
                     d->kind == LNP_SND_EMPTY ? C_DIM : n == lnp_snd_sel ? C_WHITE : C_HI, 0, 0);
             if (hold[0])
-                cv_text(200, 4 + row * 17, &FONT_S, hold, TE_COL[(n + 1u) & 3u]);
+                cv_text(200, 4 + row * 17, &FONT_S, hold, TE_COL[hold[3] & 3]);   /* (the track's colour) */
         }
         return;
     }
@@ -1792,6 +1805,8 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
                 if (list[i] == w)
                     at = i;
             lnp_scn[sc].snd[slot - 1u] = list[(uint32_t)clamp((int32_t)at + steps, 0, (int32_t)c - 1)];
+            if (song.sel != slot - 1u)
+                track_select(slot - 1u);                 /* (the keys play the track just changed) */
         } else if (g == GR_LSCNL) {                      /* 6.4: LINK 1..3 on / off */
             if (slot < 1u || slot > 3u)
                 return;
@@ -2050,7 +2065,12 @@ UI_SMALL static void lnp_stage_draw(void)
         nm[8] = 0;
         if (x + text_w(&FONT_S, nm) > 236u)
             break;
-        x = (uint32_t)cv_text((int32_t)x, 90, &FONT_S, nm, TE_COL[i & 3u]) + 10u;
+        {
+            uint32_t x1 = (uint32_t)cv_text((int32_t)x, 90, &FONT_S, nm, TE_COL[i & 3u]);
+            if (i == song.sel)                           /* (the track the keys play: underlined) */
+                cv_rect((int32_t)x, 107, (int32_t)(x1 - x), 2, TE_COL[i & 3u]);
+            x = x1 + 10u;
+        }
     }
     cv_blit(0, 0);
     cv_begin(240, 120, C_BLACK);                         /* the bottom: BPM, key and time, the next song */
@@ -2114,6 +2134,8 @@ UI_SMALL static int lnp_stage_tap(uint32_t layer)
         lnp_step(layer == LY_MIX ? 1 : -1);
         return 1;
     }
+    if (layer == LY_SONG)
+        return 0;                                        /* (SAVE: into the song, lnp_save_tap) */
     lnp_stage = 0;
     ui.force = 1;
     return 0;
@@ -2323,20 +2345,94 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
 /* The buttons (UX "filosofía de botones", 2026-12-03): SAVE tapped on a SAVE page goes a level down (setlist -> song ->
  * scene -> sound -> the sound's pages), held 1 s saves the song; HOME goes a level up, from the top to STAGE; SEQ: the
  * drums' GROOVES and GRID, held: scenes and sounds on the keys; EDIT + OCT-: the sound as saved; REC held 1 s: MUTE */
-static uint8_t lnp_from_snd;                            /* the sound's pages opened from SOUNDS: HOME goes back there */
-UI_SMALL static void lnp_open_graph(uint32_t g)
+/* TRACKS, the instruments screen (ui_studio.c): track i's song sound ("--": the scene silences it), the drums' groove,
+ * LINK; i = NTRK: the title, the scene. 0: no song (SLOOP's names) */
+UI_SMALL static uint16_t lnp_trk_label(uint32_t i, char *b, char *e)
 {
-    uint32_t i;
-    for (i = 0; i < NPAGES && PAGES[i].graph != g; i++)
-        ;
-    if (i >= NPAGES)
+    uint32_t gq;
+    if (lnp_cur == LNP_NONE)
+        return 0;
+    if (i >= NTRK) {
+        if (!lnp_scn_name(lnp_scene, b)) {
+            str_cpy(b, "SCENE ", 12);
+            fmt_int(b + 6, (int32_t)lnp_scene + 1);
+        }
+        return LNP_SCOL[lnp_scn_col(lnp_scene)];
+    }
+    if (i == TRK_DRUM) {
+        if ((gq = lnp_scn_groove(&lnp_scn[lnp_scene])) != 0)
+            lnp_groove_name(gq, e);
+        else
+            str_cpy(e, (lnp_scn[lnp_scene].drum & 1u) ? "keys" : "off", 16);
+        te_lower(e, e, 16);
+    } else {
+        if (lnp_tsnd[i] < LNP_SND)
+            lnp_snd_label(b, lnp_cur, lnp_tsnd[i]);
+        else
+            str_cpy(b, "--", 3);
+        if ((lnp_link >> i) & 1u)
+            str_cpy(e, "link", 16);
+    }
+    return 1;
+}
+/* TRACKS KNOB 1: the scene's sound on the selected track (as SCENES does), heard at once; the drums: the song's next */
+UI_SMALL static void lnp_trk_snd(int32_t d)
+{
+    uint8_t k = lnp_scn_sel;
+    if (!d || lnp_cur == LNP_NONE)
         return;
+    if (is_drum(TSEL)) {
+        lnp_snd_step(d > 0 ? 1 : -1);
+        return;
+    }
+    lnp_scn_sel = lnp_scene;
+    lnp_knob(GR_LSCN, song.sel + 1u, d > 0 ? 1 : -1);
+    lnp_scn_sel = k;
+}
+/* where HOME goes back to: from a page with no level (lnp_ret) and from GROOVES (lnp_gret); 0xFE STAGE, 0xFD TRACKS,
+ * 0xFF none (STAGE), else a page */
+static uint8_t lnp_ret = 0xFFu, lnp_gret = 0xFFu;
+UI_SMALL static int lnp_loose(void)                     /* a page with no level: EDIT, ENV, LFO, FX, ARP, GLO, the drums */
+{
+    return !lnp_stage && !ui.home && cur_page()->scope != SC_TRK && cur_page()->fam != FAM_SAVE;
+}
+UI_SMALL static uint32_t lnp_here(void)
+{
+    return lnp_stage ? 0xFEu : (ui.home || cur_page()->scope == SC_TRK) ? 0xFDu : ui.page;
+}
+UI_SMALL static void lnp_mark(void)                     /* (ui.c open_family, ui_studio.c studio_open) entering a page */
+{
+    if (!lnp_loose())
+        lnp_ret = (uint8_t)lnp_here();
+}
+UI_SMALL static void lnp_open_idx(uint32_t i)
+{
     lnp_stage = 0;
     vis_on = 0;
     ui.page = (uint8_t)i;
     ui.fam_last[PAGES[i].fam] = (uint8_t)i;
     ui.home = 0;
     page_entered();
+}
+UI_SMALL static void lnp_open_graph(uint32_t g)
+{
+    uint32_t i;
+    for (i = 0; i < NPAGES && PAGES[i].graph != g; i++)
+        ;
+    if (i < NPAGES)
+        lnp_open_idx(i);
+}
+UI_SMALL static void lnp_back(uint32_t r)               /* HOME: back where it came from */
+{
+    vis_on = 0;
+    if (r == 0xFDu) {
+        lnp_stage = 0;
+        go_home();
+    } else if (r < NPAGES) {
+        lnp_open_idx(r);
+    } else {
+        lnp_stage = 1;
+    }
 }
 UI_SMALL static void lnp_level_down(uint32_t g)
 {
@@ -2368,48 +2464,86 @@ UI_SMALL static void lnp_level_down(uint32_t g)
                 lnp_snd_sel = (uint8_t)t;
         }
         lnp_open_graph(GR_LSND);
-    } else if (g == GR_LSND) {                           /* the track that holds it, its EDIT pages */
-        for (t = 0; t < NPART && lnp_tsnd[t] != lnp_snd_sel; t++)
-            ;
-        if (t >= NPART && lnp_drum_snd == lnp_snd_sel)
-            t = TRK_DRUM;
-        if (t >= NTRK) {
-            ui_message("NOT ON A TRACK: USE TO");
+    } else if (g == GR_LSND) {                           /* the sound on the cursor: the track that holds it, its EDIT pages */
+        const lnp_song_t *s = lnp_song(lnp_cur);
+        uint32_t n = lnp_snd_sel, kd;
+        char nm[16];
+        if (lnp_cur == LNP_NONE || n >= LNP_SND)
             return;
+        kd = s->snd[n].kind;
+        for (t = 0; t < NPART && lnp_tsnd[t] != n; t++)
+            ;
+        if (t >= NPART)
+            t = lnp_drum_snd == n ? TRK_DRUM : NTRK;
+        if (t >= NTRK) {                                 /* on no track: onto the selected one, if it can take it */
+            if (kd == LNP_SND_EMPTY) {
+                ui_message("EMPTY SOUND");
+                return;
+            }
+            if ((kd == LNP_SND_DRUM) != (is_drum(TSEL) != 0)) {
+                ui_message(kd == LNP_SND_DRUM ? "DRUM SOUND: SELECT DR" : "SELECT T1, T2 OR T3");
+                return;
+            }
+            t = song.sel;
+            lnp_sound_to(TSEL, s, &s->snd[n], 1);
+            if (kd == LNP_SND_DRUM) {
+                lnp_drum_snd = (uint8_t)n;
+            } else {
+                lnp_tsnd[t] = (uint8_t)n;
+                TSEL->p[P_MUTE] = 0;
+                lnp_hush &= (uint8_t)~(1u << t);
+            }
+            lnp_snd_label(nm, lnp_cur, n);
+            str_cpy(nm + str_len(nm), kd == LNP_SND_DRUM ? " ON DR" : " ON T1", 8);
+            if (kd != LNP_SND_DRUM)
+                nm[str_len(nm) - 1u] = (char)('1' + t);
+            ui_message(nm);
         }
         track_select(t);
-        open_family(FAM_EDIT);
-        lnp_from_snd = 1;
+        if (is_drum(TSEL))
+            studio_open(SC_DRUM);
+        else
+            open_family(FAM_EDIT);
     } else if (g == GR_LGRV) {
         ui_message("NO LEVEL BELOW");
     } else {                                             /* PRESETS, USER, TOOLS: the song */
         lnp_open_graph(GR_LSONG);
     }
 }
-UI_SMALL static int lnp_save_tap(void)                  /* 1: a level down (on a SAVE page), 0: SAVE's pages */
+/* SAVE tapped: into what is on the screen. STAGE: the song's scenes; TRACKS: the selected track's sound (as EDIT);
+ * a song page: a level down; a page with no level (already editing): how to save */
+UI_SMALL static int lnp_save_tap(void)
 {
-    if (ui.home || lnp_stage || cur_page()->fam != FAM_SAVE)
-        return 0;
-    lnp_level_down(cur_page()->graph);
+    if (lnp_stage) {
+        if (lnp_cur == LNP_NONE) {
+            ui_message("NO SONG: SONGS > SAVE");
+            return 1;
+        }
+        lnp_scn_sel = lnp_scene;
+        lnp_open_graph(GR_LSCN);
+    } else if (ui.home || cur_page()->scope == SC_TRK) {
+        layer_tap(LY_ERASE);
+    } else if (cur_page()->fam == FAM_SAVE) {
+        lnp_level_down(cur_page()->graph);
+    } else {
+        ui_message("HOLD SAVE: SAVE SONG");
+    }
     return 1;
 }
 UI_SMALL static void lnp_home_tap(void)                 /* a level up; from the top (or no level), STAGE; STAGE <-> TRACKS */
 {
-    const page_t *pg = cur_page();
-    uint32_t lv = ui.home ? 0u : lnp_level(pg);
+    uint32_t lv = ui.home || lnp_stage ? 0u : lnp_level(cur_page());
     ui.force = 1;
     if (lnp_stage) {
         lnp_stage = 0;
         go_home();
-    } else if (lv >= 2u && lv <= 4u) {
+    } else if (lv >= 2u && lv <= 4u) {                   /* a song page: a level up */
         lnp_open_graph(lv == 2u ? GR_LSET : lv == 3u ? GR_LSONG : GR_LSCN);
-    } else if (!lnp_from_snd && on_drum_page() && !drum_page) {   /* the drum GRID (SEQ's): back to GROOVES */
-        lnp_open_graph(GR_LGRV);
-    } else if (lnp_from_snd && !ui.home && pg->fam != FAM_SAVE && pg->fam != FAM_TRK && pg->fam != FAM_GLO) {
-        lnp_from_snd = 0;
-        lnp_open_graph(GR_LSND);
-    } else {
-        lnp_from_snd = 0;
+    } else if (lv == 5u) {                               /* GROOVES: back where SEQ opened it from */
+        lnp_back(lnp_gret);
+    } else if (lnp_loose()) {                            /* no level: back to the screen it was entered from */
+        lnp_back(lnp_ret);
+    } else {                                             /* level 1, TRACKS: STAGE */
         vis_on = 0;
         lnp_stage = 1;
     }
@@ -2422,6 +2556,8 @@ UI_SMALL static void lnp_seq_tap(void)
         studio_open(SC_DRUM);
         drum_page = 0;                                  /* (after studio_open, which opens the drums on KIT) */
     } else {
+        if (!(on_drum_page() && !drum_page))
+            lnp_gret = (uint8_t)lnp_here();               /* (from the GRID: GROOVES keeps where it came from) */
         lnp_open_graph(GR_LGRV);
     }
 }

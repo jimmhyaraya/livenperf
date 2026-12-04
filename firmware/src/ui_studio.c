@@ -136,6 +136,8 @@ UI_SMALL static void studio_open(uint32_t scope)
     uint32_t i;
     if (scope == SC_SONG && rec_wait)
         rec_wait = 0;                                   /* (an arm does not follow into the song page) */
+    if (!LNP_SEQ_UI)
+        lnp_mark();                                     /* (LIVEnPERF: HOME comes back here) */
     for (i = 0; i < NPAGES; i++) if (PAGES[i].scope == scope) {
         ui.page = (uint8_t)i; ui.home = 0; song.seq_mode = 0; ui.force = 1;
         if (!LNP_SEQ_UI && scope == SC_DRUM && !drum_page)
@@ -239,7 +241,11 @@ UI_SMALL static void studio_tracks_draw(void)
     static uint32_t head, rows[NTRK], footer;
     uint32_t i, j;
     int32_t sect = song.playing && live_sec >= 0 ? live_sec : (int32_t)song.g[G_SLOT] - 1;   /* (2.7.2) the section playing */
-    te_header("tracks", TE_G3, &head, LNP_SEQ_UI ? sect : -1);   /* (LIVEnPERF: no sections) */
+    {
+        char tb[12];
+        uint16_t tc = LNP_SEQ_UI ? 0u : lnp_trk_label(NTRK, tb, 0);   /* (LIVEnPERF: the scene, in its colour) */
+        te_header(tc ? tb : "tracks", tc ? tc : TE_G3, &head, LNP_SEQ_UI ? sect : -1);   /* (LIVEnPERF: no sections) */
+    }
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         char b[24], e[16];
@@ -255,9 +261,12 @@ UI_SMALL static void studio_tracks_draw(void)
             trk_short_name(i, b);
             te_lower(e, ENGINES[t->eng_req % NENGINES]->name, sizeof e);
         }
+        if (!LNP_SEQ_UI)
+            lnp_trk_label(i, b, e);                     /* (LIVEnPERF: the song's sound, "--", the groove, LINK) */
         b[13] = 0;
         h = studio_hash(selected + level * 7u + silent * 997u + rec * 1999u + solo * 4999u + len * 37u +
                         song.playing * 7u + pos * 71u + bank * 13u, b);
+        h = studio_hash(h, e);
         for (j = 0; j < len; j++) h = h * 31u + (uint32_t)trk_step_on(t, j);
         if (!ui.force && h == rows[i]) continue;
         rows[i] = h;
@@ -307,19 +316,28 @@ UI_SMALL static void studio_tracks_draw(void)
     {   /* KNOB 1 swing (the global groove), 2 level, 3 steps, 4 pan of the selected track */
         track_t *t = TSEL;
         static char v[4][8];
-        static const char *const lab[4] = {"swing", "level", LNP_SEQ_UI ? "steps" : "", "pan"};
+        static const char *const lab[4] = {LNP_SEQ_UI ? "swing" : "sound", "level", LNP_SEQ_UI ? "steps" : "swing", "pan"};
         const char *val[4] = {v[0], v[1], v[2], v[3]};
         int32_t ratio[4];
         uint32_t lvl = is_drum(t) ? song.g[G_DRLVL] : t->p[P_LEVEL];
         swing_str(v[0], song.g[G_SWING]);
         fmt_int(v[1], t->p[P_MUTE] ? 0 : (int32_t)lvl * 100 / 127);
         fmt_int(v[2], t->p[P_SLEN]);
-        if (!LNP_SEQ_UI)
-            v[2][0] = 0;                               /* (LIVEnPERF: KNOB 3 free, the pattern's length is out) */
+        if (!LNP_SEQ_UI) {                             /* (LIVEnPERF: KNOB 1 the scene's sound, 3 the swing) */
+            char e[16];
+            str_cpy(v[2], v[0], 8);
+            if (is_drum(t))
+                str_cpy(v[0], DRUM_KIT_NAMES[drum_kit()], 8);
+            else if (!lnp_trk_label(song.sel, v[0], e))
+                trk_short_name(song.sel, v[0]);
+            v[0][6] = 0;
+        }
         fmt_int(v[3], t->p[P_PAN]);
         ratio[0] = song.g[G_SWING] * 10;
         ratio[1] = t->p[P_MUTE] ? 0 : (int32_t)lvl * 1000 / 127;
-        ratio[2] = LNP_SEQ_UI ? (t->p[P_SLEN] - 1) * 1000 / 63 : 0;
+        ratio[2] = LNP_SEQ_UI ? (t->p[P_SLEN] - 1) * 1000 / 63 : ratio[0];
+        if (!LNP_SEQ_UI)
+            ratio[0] = 500;
         ratio[3] = (t->p[P_PAN] + 64) * 1000 / 127;
         te_dials(184, lab, val, ratio, song.sel, &footer);
     }

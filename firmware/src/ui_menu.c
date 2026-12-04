@@ -7,19 +7,28 @@
  * OCT- closes (from ABOUT: back to the section). */
 /* ------------------------------------------------------------ menu --- */
 /* (2.7: USB SERIAL only in a build with the serial console, FELUCCA_CDC=1: the FM-1's build has none) */
-enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_VIS, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB,
+enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_VIS, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT,
+#if !LNP_SEQ_UI
+       MI_MONO,                                    /* (LIVEnPERF: OUTPUT STEREO / MONO) */
+#endif
+       MI_USB,
 #if FELUCCA_CDC
        MI_SERIAL,
 #endif
        MI_RATE, MI_FRESO, MI_ADV, MI_DPREV, MI_CPU1, MI_PANEL, MI_LCLEAR, MI_ABOUT, MI_COUNT };
-static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "VISUALIZER", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT", "USB AUDIO",
+static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "VISUALIZER", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
+#if !LNP_SEQ_UI
+                                              "OUTPUT",
+#endif
+                                              "USB AUDIO",
 #if FELUCCA_CDC
                                               "USB SERIAL",
 #endif
                                               "USB RATE", "FILTER RESO", "STEP ADVANCE", "DRUM PREVIEW", "2ND CORE", "HARDWARE CALIBRATION", "MIDI LEARN CLEAR", "ABOUT"};
 enum { MS_SCREEN, MS_LIGHTS, MS_AUDIO, MS_SEQ, MS_SYSTEM, MS_COUNT };   /* (2.7.1: SEQ) */
-static const char *const MS_NAME[MS_COUNT] = {"SCREEN", "LIGHTS", "AUDIO", "SEQ", "SYSTEM"};   /* (AUDIO: and USB) */
-static const uint8_t MS_FIRST[MS_COUNT + 1] = {MI_COLOR, MI_LIGHTS, MI_LOWCUT, MI_ADV, MI_CPU1, MI_COUNT};   /* rows of each */
+static const char *const MS_NAME[MS_COUNT] = {"SCREEN", "LIGHTS", "AUDIO", LNP_SEQ_UI ? "SEQ" : "MORE", "SYSTEM"};   /* (AUDIO: and USB) */
+/* rows of each (LIVEnPERF: OUTPUT in AUDIO, FILTER RESO moved to MORE, the old SEQ) */
+static const uint8_t MS_FIRST[MS_COUNT + 1] = {MI_COLOR, MI_LIGHTS, MI_LOWCUT, LNP_SEQ_UI ? MI_ADV : MI_FRESO, MI_CPU1, MI_COUNT};
 
 UI_SMALL static int mi_cpu1_have(void)                      /* the second core is running (cpu1.c; the host tests have no cpu1.c) */
 {
@@ -69,6 +78,9 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
         return KEYS_NAME[lights_keys % KEYS_N];
     case MI_NOTES: return lights_notes ? "ON" : "OFF";
     case MI_LOWCUT: return settings.lowcut ? "ON" : "OFF";
+#if !LNP_SEQ_UI
+    case MI_MONO: return fx_mono ? "MONO" : "STEREO";
+#endif
     case MI_USB: return usb_full ? "FULL" : "MASTER";
 #if FELUCCA_CDC
     case MI_SERIAL: return usb_serial ? "ON" : "OFF";
@@ -262,6 +274,11 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
         fx_lowcut = (uint8_t)(settings.lowcut != 0);
         break;
     }
+#if !LNP_SEQ_UI
+    case MI_MONO:                                      /* right MONO, left STEREO; OCT+ toggles (kept with the set) */
+        fx_mono = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !fx_mono);
+        break;
+#endif
     case MI_USB:                                       /* right FULL, left MASTER */
         usb_full = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !usb_full);
         break;

@@ -295,6 +295,12 @@ UI_SMALL static void tracks_edit(uint32_t slot, int32_t steps)
     track_t *t = TSEL;
     int16_t *vp;
     const param_desc_t *d;
+    if (!LNP_SEQ_UI && slot == 0u) {                    /* LIVEnPERF: KNOB 1 the scene's sound on the track, */
+        lnp_trk_snd(steps);                             /* 3 the swing (lnp_song.c) */
+        return;
+    }
+    if (!LNP_SEQ_UI && slot == 2u)
+        slot = 0;
     switch (slot) {
     case 0:
         vp = &song.g[G_SWING];

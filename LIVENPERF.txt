@@ -47,10 +47,25 @@ SAVE (tap) goes one level down, HOME one level up, SELECT steps through the page
   Level 2  SONG, NAME. SAVE: SCENES.
   Level 3  SCENES, SCENES 2, SCENES 3, SCN LINK, SCN NAME. SAVE: SOUNDS, on the sound the
            selected track plays in that scene.
-  Level 4  SOUNDS. SAVE: the EDIT pages of the track holding it (HOME comes back to SOUNDS).
-  Level 5  GROOVES (also SEQ tap). SEQ again: the drum GRID; SEQ or HOME: back.
+  Level 4  SOUNDS. SAVE: the sound on the cursor, the EDIT pages of the track holding it; on no
+           track, it loads onto the selected one first ("RHODES ON T1"; drum sounds only on DR).
+           HOME comes back to SOUNDS.
+  Level 5  GROOVES (also SEQ tap). SEQ again: the drum GRID; SEQ or HOME: back. HOME on GROOVES:
+           back to where SEQ opened it.
+SAVE on the STAGE screen: the song's SCENES. SAVE on TRACKS: the selected track's sound (as EDIT).
+On a page with no level (EDIT, ENV, LFO, FX, ARP, GLO, the drums) SAVE tapped says HOLD SAVE, and
+HOME goes back to the screen it was entered from.
 From level 1, HOME opens the STAGE screen; STAGE <-> TRACKS with HOME.
 SAVE held 1 s on any song page saves the loaded song again (a new song: SONGS, KNOB 4).
+Sounds, scenes, tracks: the song's 7 sounds are stored snapshots; a scene says which one each
+track loads; the 4 tracks (T1-T3, DR) are what plays. The keys play the selected track
+(ALGORITHM; underlined on STAGE) and EDIT, ENV, LFO, FX, ARP edit it. SCENES KNOB 2-4 select
+that track too. In rehearsal, with edits not saved, ENV / LFO first say "NOT SAVED: AGAIN TO GO"
+(a new scene may load over them); again within 2 s changes the scene.
+TRACKS, the instruments: the scene's name on top, each track's song sound ("--" silenced, "link"),
+the drums' groove. KNOB 1 SOUND (the scene's sound on the track, heard), 2 LEVEL, 3 SWING, 4 PAN.
+Menu > AUDIO > OUTPUT: STEREO / MONO (left + right summed at the very end, no track changed;
+kept with the setlist). FILTER RESO moved to the menu's MORE section.
 PRESETS on the STAGE screen and on SONG, the scene pages and SOUNDS steps through the song's
 sounds on the selected track (elsewhere, SLOOP's presets).
   SETLIST  KNOB 1 position, KNOB 2 song at that position (-- removes it), KNOB 3 move,

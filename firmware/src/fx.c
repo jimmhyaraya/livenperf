@@ -117,6 +117,7 @@ static void lim_block(lim_t *s, int32_t *l, int32_t *r, uint32_t n)
     }
     s->w = w;
 }
+static volatile uint8_t fx_mono;       /* LIVEnPERF: the menu's OUTPUT MONO, left + right summed at the very end */
 static volatile uint8_t fx_lowcut;     /* settings: 12 dB/oct ~110 Hz for the small speaker */
 static uint8_t flt_reso;               /* (2.7.2) menu AUDIO > FILTER RESO: 0..10, the track filter's resonance (fx.c
                                         * tflt_reso); 0 = the clean filter as before. One setting for every track's filter */
@@ -1239,6 +1240,8 @@ static void mix_block(int32_t *out, uint32_t n)
             ol[i] = MULQ12R(mix_l[i], m, 2);           /* (#4: rounded; (x >> 2) * m >> 10 floored to 4 LSB) */
             orr[i] = MULQ12R(mix_r[i], m, 2);
             master_pre(&ol[i], &orr[i]);
+            if (fx_mono)
+                ol[i] = orr[i] = (ol[i] + orr[i]) >> 1;
             if ((i & 1u)) {                             /* the visualiser: every other sample, as audio.c reads it */
                 vis_tap[2u * i] = (int16_t)knee(mix_l[i]);
                 vis_tap[2u * i + 1u] = (int16_t)knee(mix_r[i]);
@@ -1246,6 +1249,8 @@ static void mix_block(int32_t *out, uint32_t n)
             if (usb_full_now) {                         /* USB AUDIO = FULL: MASTER all the way up (4096) */
                 ul[i] = lnp_mute ? 0 : mix_l[i], ur[i] = lnp_mute ? 0 : mix_r[i];     /* (#4: x 4096 / 4096, every bit; it was floored to 4 LSB) */
                 master_pre_usb(&ul[i], &ur[i]);
+                if (fx_mono)
+                    ul[i] = ur[i] = (ul[i] + ur[i]) >> 1;
             }
         }
         lim_block(&lim_dac, ol, orr, n);
