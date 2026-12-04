@@ -648,6 +648,17 @@ int main(void)
             CHECK(trk[0].eng_req == 1 && lnp_pv.on, "SOUNDS, KNOB 1: sound 1 heard on track 1 (%u)", trk[0].eng_req);
             lnp_knob(GR_LSND, 0, 4);
             CHECK(trk[0].eng_req == 5 && lnp_tsnd[0] == 0, "KNOB 1: sound 5 heard, the track's sound still 1");
+            lnp_knob(GR_LSND, 0, -1);                    /* sound 4, the drums': the keys play DR, */
+            CHECK(song.sel == TRK_DRUM && lnp_pv.trk == TRK_DRUM && trk[0].eng_req == 6,
+                  "KNOB 1 on a drum sound: the keys on DR, track 1 given back (sel %u)", song.sel);
+            lnp_knob(GR_LSND, 0, 1);                     /* and back on sound 5: on track 1 again */
+            CHECK(song.sel == 0u && trk[0].eng_req == 5, "KNOB 1 on a synth sound: the keys on track 1 again");
+            lnp_knob(GR_LSND, 0, -1);
+            go_home();
+            lnp_poll();
+            CHECK(song.sel == 0u && !lnp_pv_osel, "SOUNDS left on the drum sound: the keys on track 1 again");
+            open_page(GR_LSND);
+            lnp_knob(GR_LSND, 0, 1);
             lnp_knob(GR_LSND, 0, 2);                     /* sound 7, empty: nothing heard, then STORE */
             lnp_knob(GR_LSND, 2, 1);
             lnp_knob(GR_LSND, 2, 1);

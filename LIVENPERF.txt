@@ -94,7 +94,8 @@ starts with sounds 1 to 4 (the three tracks and the drums) and one part.
             selected track's sound under that number; KNOB 4 CLEAR empties it (not while a
             track uses it). All three ask for a second turn. STORE and CLEAR save at once.
             KNOB 1 is heard as it browses (a drum sound on DR, else the selected synth track,
-            T1 if the drums are selected), only to listen: leaving SOUNDS gives the track back;
+            T1 if the drums are selected; the keys play it meanwhile), only to listen: leaving
+            SOUNDS gives the track back and the keys to the track selected before;
             TO keeps what is heard; STORE stores what the track had before browsing.
   PARTS    KNOB 1 part (the last row, NEW, creates a copy of the previous one when edited);
             KNOB 2, 3 and 4 the sound of tracks 1, 2 and 3 ("--" = silent). Heard at once.

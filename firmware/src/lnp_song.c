@@ -163,6 +163,8 @@ UI_SMALL static void lnp_name(uint32_t k, char *b)        /* b holds 13 */
 
 static void lnp_capture(lnp_song_t *s, uint32_t k);
 static void lnp_pv_end(int give_back);
+static void lnp_pv_keys(uint32_t kind);
+static uint8_t lnp_pv_osel;                      /* SOUNDS: the track the keys played before KNOB 1 lent them another (+ 1) */
 static void lnp_scene_apply(uint32_t n, int cut);
 static void lnp_setobj_find(void);
 static void lnp_scn_default(lnp_scn_t *sc);
@@ -1131,8 +1133,10 @@ UI_SMALL static void lnp_poll(void)
                 lnp_hush &= (uint8_t)~(1u << t);
             }
     }
-    if (lnp_pv.on && (lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_LSND))
-        lnp_pv_end(1);                                   /* (SOUNDS left: the track given back) */
+    if ((lnp_pv.on || lnp_pv_osel) && (lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_LSND)) {
+        lnp_pv_end(1);                                   /* (SOUNDS left: the track given back, */
+        lnp_pv_keys(LNP_SND_EMPTY);                      /* and the keys to the track selected before) */
+    }
     if (lnp_gpv.on && (lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_LGRV))
         lnp_gpv_end(1);                                  /* (GROOVES left: the drum steps given back) */
     if (lnp_plearn && cur_page()->graph != GR_LPED)
@@ -1982,6 +1986,21 @@ UI_SMALL static void lnp_knob_name(uint32_t slot, int32_t steps)
     lnp_gen++;
     return;
 }
+/* SOUNDS, KNOB 1: the keys play the track that sounds (a drum sound: DR; a synth sound with DR selected: T1) for a
+ * while; the track selected before (lnp_pv_osel - 1) given back on an empty sound, on leaving, before STORE / CLEAR */
+UI_SMALL static void lnp_pv_keys(uint32_t kind)
+{
+    uint32_t orig = lnp_pv_osel ? lnp_pv_osel - 1u : song.sel;
+    uint32_t want = kind == LNP_SND_DRUM ? TRK_DRUM : kind == LNP_SND_EMPTY ? orig : orig < NPART ? orig : 0u;
+    if (want != orig) {
+        if (!lnp_pv_osel)
+            lnp_pv_osel = (uint8_t)(orig + 1u);
+        track_select(want);
+    } else if (lnp_pv_osel) {
+        track_select(orig);
+        lnp_pv_osel = 0;
+    }
+}
 /* SOUNDS, KNOB 1: sound n heard on a track that can take it (a drum sound: the drums; else the selected synth track) */
 UI_SMALL static void lnp_pv_hear(uint32_t n)
 {
@@ -2021,8 +2040,15 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
     if (slot == 0u) {
         lnp_snd_sel = (uint8_t)clamp((int32_t)lnp_snd_sel + steps, 0, LNP_SND - 1);
         ui.arm = 0;
+        lnp_pv_keys(s->snd[lnp_snd_sel].kind);       /* (the keys play the track that sounds) */
         lnp_pv_hear(lnp_snd_sel);                    /* (heard as it is picked, given back on leaving) */
     } else if (steps <= 0) {
+        return;
+    } else if (lnp_pv_osel) {                        /* (a track lent to the keys: TO loads into it, kept; */
+        if (slot != 1u)                              /* STORE / CLEAR: the track selected before, first) */
+            lnp_pv_keys(LNP_SND_EMPTY);
+        lnp_pv_osel = 0;
+        lnp_knob_snd(slot, steps);
         return;
     } else if (slot == 1u) {                         /* TO: the sound into the selected track */
         if (s->snd[n].kind == LNP_SND_EMPTY)
