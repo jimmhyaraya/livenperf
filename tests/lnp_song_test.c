@@ -48,6 +48,13 @@ static void hold_btn(uint32_t b, int down)
     }
 }
 
+/* a part page's knob; on the NEW row SAVE makes the part first (Jim 2026-12-04: no knob makes one) */
+static void scn_knob(uint32_t g, uint32_t slot, int32_t steps)
+{
+    if (slot && lnp_scn_sel >= lnp_scn_count())
+        lnp_level_down(GR_LSCN);
+    lnp_knob(g, slot, steps);
+}
 static void open_page(uint8_t graph)
 {
     uint32_t i;
@@ -370,7 +377,8 @@ int main(void)
         frames(30);
         open_page(GR_TRK);
         press(B_SAVE);
-        CHECK(!ui.home && cur_page()->graph == GR_LSND, "SAVE from TRACKS (the part's level): SOUNDS");
+        CHECK(!ui.home && cur_page()->graph == GR_LSCN, "SAVE from TRACKS (MIX, the song's level): PARTS");
+        press(B_SAVE);
         press(B_HOME);
         CHECK(cur_page()->graph == GR_LSCN, "SOUNDS, HOME: PARTS (the tree, not where it came from)");
         open_page(GR_TRK);
@@ -392,18 +400,18 @@ int main(void)
         press(B_SAVE);
         CHECK(cur_page()->graph == GR_LSONG && lnp_cur == lnp_set.slot[0], "SETLIST, SAVE: the song's page, SONG (%u)",
               (unsigned)cur_page()->graph);
-        open_page(GR_LSCN);
+        open_page(GR_LSONG);
         bpm = song.g[G_BPM];
         for (k1 = 0; k1 < 12u; k1++) {
             encs[panel.enc[EN_SELECT]] += 1;
             frames(2);
-            CHECK(ui.home || cur_page()->scope == SC_TRK || lnp_level(cur_page()) == 3u, "PARTS: SELECT stays on the part's pages (%u)",
+            CHECK(ui.home || cur_page()->scope == SC_TRK || lnp_level(cur_page()) == 2u, "SONG: SELECT stays on the song's pages (%u)",
                   (unsigned)cur_page()->graph);
         }
-        CHECK((ui.home || cur_page()->scope == SC_TRK) && song.g[G_BPM] == bpm, "PARTS: SELECT ends on TRACKS, the tempo untouched");
+        CHECK((ui.home || cur_page()->scope == SC_TRK) && song.g[G_BPM] == bpm, "SONG: SELECT ends on MIX (TRACKS), the tempo untouched");
         encs[panel.enc[EN_SELECT]] -= 1;
         frames(2);
-        CHECK(!ui.home && cur_page()->graph == GR_LSCNN, "TRACKS, SELECT back: PART NAME (%u)", (unsigned)cur_page()->graph);
+        CHECK(!ui.home && cur_page()->graph == GR_LNAME, "MIX, SELECT back: NAME (%u)", (unsigned)cur_page()->graph);
         open_page(GR_LSCN);
         press(B_SAVE);
         CHECK(cur_page()->graph == GR_LSND, "SCENES, SAVE: SOUNDS");
@@ -420,12 +428,65 @@ int main(void)
         lnp_stage = 0;
         go_home();
         press(B_HOME);
-        CHECK(!lnp_stage && cur_page()->graph == GR_LSONG, "TRACKS, HOME: SONG");
+        CHECK(!lnp_stage && cur_page()->graph == GR_LSET, "MIX (TRACKS), HOME: SETLIST");
         open_family(FAM_GLO);
         press(B_HOME);
         CHECK(lnp_stage, "GLO, HOME: STAGE");
+        lnp_stage = 0;
+        open_page(GR_LSONG);
+        hold_home(1500);
+        CHECK(!ui.menu && !lnp_show && cur_page()->graph == GR_LSONG, "HOME held 1.5 s: no menu (SHOW only, at 3 s)");
+        open_page(GR_LSETUP);
+        press(B_SAVE);
+        CHECK(ui.menu == 1, "GLO > SETUP, SAVE: the menu");
+        press(B_HOME);
+        CHECK(!ui.menu && cur_page()->graph == GR_LSETUP, "the menu, HOME: closed, back on SETUP");
+        lnp_stage = 1;
         press(B_FX);
         CHECK(lnp_stage && strcmp(ui.msg, "SAVE: INTO THE SONG") == 0, "STAGE, FX: it stays (%s)", ui.msg);
+        {                                                /* SAVE does, the knobs pick (Jim 2026-12-04) */
+            uint32_t n0, sn;
+            lnp_stage = 0;
+            open_page(GR_LSCN);
+            n0 = lnp_scn_count();
+            lnp_scn_sel = (uint8_t)n0;                   /* the NEW row */
+            encs[panel.enc[EN_K2]] += 3;
+            frames(2);
+            CHECK(lnp_scn_count() == n0, "PARTS, NEW: a knob makes no part (%u)", lnp_scn_count());
+            press(B_SAVE);
+            CHECK(lnp_scn_count() == n0 + 1u && cur_page()->graph == GR_LSCN && strcmp(ui.msg, "PART ADDED") == 0,
+                  "PARTS, NEW, SAVE: the part made, still on PARTS (%u, %s)", lnp_scn_count(), ui.msg);
+            open_page(GR_LSND);
+            CHECK(lnp_act == 0, "SOUNDS: ACTION starts on ENTER");
+            sn = lnp_snd_sel;
+            encs[panel.enc[EN_K3]] += 2;                 /* (STORE's knob before: nothing now) */
+            frames(2);
+            CHECK(ui.arm == 0, "SOUNDS: KNOB 3 arms nothing");
+            encs[panel.enc[EN_K4]] += 2;
+            frames(2);
+            CHECK(lnp_act == 2u, "SOUNDS: KNOB 4 picks the ACTION, STORE (%u)", lnp_act);
+            press(B_SAVE);
+            CHECK(strcmp(ui.msg, "SAVE AGAIN: STORE") == 0 && cur_page()->graph == GR_LSND, "STORE: SAVE once asks (%s)", ui.msg);
+            press(B_SAVE);
+            CHECK(strcmp(ui.msg, "SOUND STORED") == 0 && lnp_act == 0, "STORE: SAVE again stores, ACTION back to ENTER (%s)",
+                  ui.msg);
+            lnp_snd_sel = (uint8_t)sn;
+            open_page(GR_LSET);
+            lnp_pos = lnp_set.n;                         /* the ADD row */
+            n0 = lnp_set.n;
+            encs[panel.enc[EN_K2]] += 1;
+            frames(2);
+            CHECK(lnp_set.n == n0, "SETLIST, ADD: KNOB 2 only picks");
+            press(B_SAVE);
+            CHECK(lnp_set.n == n0 + 1u && strcmp(ui.msg, "ADDED TO THE SET") == 0, "SETLIST, ADD, SAVE: added (%s)", ui.msg);
+            lnp_pos = (uint8_t)n0;
+            encs[panel.enc[EN_K4]] += 2;
+            frames(2);
+            press(B_SAVE);
+            press(B_SAVE);
+            CHECK(lnp_set.n == n0, "SETLIST: ACTION REMOVE, SAVE twice: out of the set (%s)", ui.msg);
+            lnp_stage = 1;
+        }
         {                                                /* REC held 1 s on STAGE: still sound (Jim: no MUTE on the tap) */
             uint32_t r, t0;
             lnp_mute = 0;
@@ -486,7 +547,7 @@ int main(void)
                   "TRACKS, KNOB 1: the scene's sound on track 2 (%u, was %u)", lnp_scn[lnp_scene].snd[1], o);
             open_page(GR_LSCN);                          /* SCENES KNOB 4: track 3 selected, heard */
             lnp_scn_sel = lnp_scene;
-            lnp_knob(GR_LSCN, 3, 1);
+            scn_knob(GR_LSCN, 3, 1);
             CHECK(song.sel == 2u, "SCENES, KNOB 4: track 3 selected (%u)", song.sel);
             fx_mono = 1;                                 /* OUTPUT MONO: kept with the set */
             frames(2);
@@ -727,15 +788,15 @@ int main(void)
                   "back as it was (kind %u, eng %u)", s12->snd[6].kind, trk[0].eng_req);
             lnp_snd_sel = 0;
         }
-        lnp_knob(GR_LSCN, 0, 1);                         /* SCENES: NEW, track 1 plays sound 5, track 2 nothing */
+        scn_knob(GR_LSCN, 0, 1);                         /* SCENES: NEW, track 1 plays sound 5, track 2 nothing */
         CHECK(lnp_scn_sel == 1 && lnp_scn_count() == 1, "SCENES: the NEW row");
-        lnp_knob(GR_LSCN, 1, 3);
+        scn_knob(GR_LSCN, 1, 3);
         CHECK(lnp_scn_count() == 2 && lnp_scn[1].snd[0] == 4 && lnp_scene == 1 && trk[0].eng_req == 5,
               "scene 2 made: track 1 on sound 5, heard (count %u, snd %u, eng %u)", lnp_scn_count(), lnp_scn[1].snd[0],
               trk[0].eng_req);
-        lnp_knob(GR_LSCN, 2, -5);
+        scn_knob(GR_LSCN, 2, -5);
         CHECK(lnp_scn[1].snd[1] == LNP_NONE && trk[1].p[P_MUTE], "scene 2: track 2 silent");
-        lnp_knob(GR_LSCN2, 1, -1);
+        scn_knob(GR_LSCN2, 1, -1);
         CHECK(!lnp_scn[1].drum && TDRUM->p[P_MUTE], "scene 2: the drums off");
         CHECK(lnp_scn_poly(1) <= 3u, "the poly count");
         frames(120);
@@ -770,9 +831,9 @@ int main(void)
             lnp_knob(GR_LPAT, 0, 1);
             CHECK(arp_prec == 1u, "ARP PAT: REC on, track 1");
             arp_pat[0][0] = 67, arp_pat[0][1] = 71, arp_pat[0][2] = 74, arp_plen[0] = 3;
-            lnp_knob(GR_LPAT, 1, 1);
+            lnp_knob(GR_LPAT, 4, 1);
             CHECK(arp_plen[0] == 2u, "ARP PAT: UNDO drops the last note");
-            lnp_knob(GR_LPAT, 3, 1);
+            lnp_knob(GR_LPAT, 1, 1);
             CHECK(trk[0].p[P_AMODE] == AM_PAT, "ARP PAT: MODE PAT");
             lnp_knob(GR_LPAT, 0, -1);
             CHECK(lnp_unsaved(), "PAT notes changed: the song unsaved");
@@ -788,8 +849,8 @@ int main(void)
             lnp_load_now(12);
             lnp_scene_step(1);
             CHECK(arp_plen[0] == 2u && arp_pat[0][1] == 71u, "power cycle: the PAT notes kept");
-            lnp_knob(GR_LPAT, 2, 1);
-            lnp_knob(GR_LPAT, 2, 1);
+            lnp_knob(GR_LPAT, 5, 1);
+            lnp_knob(GR_LPAT, 5, 1);
             CHECK(arp_plen[0] == 0u, "ARP PAT: CLEAR (twice)");
             trk[0].p[P_AMODE] = 0;
             lnp_put(12, 1);
@@ -820,8 +881,8 @@ int main(void)
                       "USER 1: the kick, the soft shaker, the snare as played");
             }
             lnp_scn_sel = 1;
-            lnp_knob(GR_LSCN2, 1, -40);
-            lnp_knob(GR_LSCN2, 1, 1 + (int32_t)LNP_NGROOVE + 1);   /* OFF -> KEYS -> .. USER 1 */
+            scn_knob(GR_LSCN2, 1, -40);
+            scn_knob(GR_LSCN2, 1, 1 + (int32_t)LNP_NGROOVE + 1);   /* OFF -> KEYS -> .. USER 1 */
             CHECK(lnp_scn_groove(&lnp_scn[1]) == LNP_NGROOVE + 1u && (TDRUM->dstep[1].on[1] & (1u << 5)),
                   "scene 2: DRUMS USER 1, written (shaker on step 2)");
             frames(120);
@@ -845,42 +906,42 @@ int main(void)
             for (k = 0; k < 2u; k++)
                 CHECK(lnp_scn[k].used == LNP_SCN_USED || k, "the scenes untouched");
             lnp_scn_sel = 1;
-            lnp_knob(GR_LSCN2, 1, -40);
+            scn_knob(GR_LSCN2, 1, -40);
             frames(120);
         }
         {                                                /* 6.4: SCN LINK */
             lnp_scn_sel = 0;
-            lnp_knob(GR_LSCNL, 1, 1);
+            scn_knob(GR_LSCNL, 1, 1);
             CHECK(lnp_link == 0u, "LINK: one track alone links nothing");
-            lnp_knob(GR_LSCNL, 2, 1);
+            scn_knob(GR_LSCNL, 2, 1);
             CHECK(lnp_link == 3u && lnp_scn_link(&lnp_scn[0]) == 3u, "LINK 1 + LINK 2: tracks 1 and 2 (%u)", lnp_link);
-            lnp_knob(GR_LSCN2, 2, 1);
+            scn_knob(GR_LSCN2, 2, 1);
             CHECK((lnp_scn[0].dry & 7u) == 7u && lnp_link == 3u, "FX DRY keeps the links");
-            lnp_knob(GR_LSCN2, 2, -1);
+            scn_knob(GR_LSCN2, 2, -1);
             lnp_scene_step(1);
             CHECK(lnp_link == 0u, "scene 2: no links");
             lnp_scene_step(-1);
             CHECK(lnp_link == 3u, "back to scene 1: linked");
-            lnp_knob(GR_LSCNL, 1, -1);
-            lnp_knob(GR_LSCNL, 2, -1);
+            scn_knob(GR_LSCNL, 1, -1);
+            scn_knob(GR_LSCNL, 2, -1);
             CHECK(lnp_link == 0u && !(lnp_scn[0].dry >> 3), "LINK off");
         }
         {                                                /* 7.1: a built-in groove a scene */
             lnp_scene_step(1);
             lnp_scn_sel = 1;
-            lnp_knob(GR_LSCN2, 1, 2);                    /* OFF -> KEYS -> ROCK */
+            scn_knob(GR_LSCN2, 1, 2);                    /* OFF -> KEYS -> ROCK */
             CHECK(lnp_scn_groove(&lnp_scn[1]) == 1u && !TDRUM->p[P_MUTE], "SCENES 2: DRUMS ROCK, the drums on");
             CHECK((TDRUM->dstep[0].on[0] & 1u) && (TDRUM->dstep[4].on[0] & 4u) && (TDRUM->dstep[2].on[0] & 16u) &&
                   !(TDRUM->dstep[1].on[0] | TDRUM->dstep[1].on[1]) && TDRUM->p[P_SLEN] == 16 && TDRUM->p[P_SDIV] == 2,
                   "ROCK written: kick 1, snare 5, hat 3, step 2 empty");
             lnp_scene_step(-1);
             CHECK(lnp_groove_now == 0u && !(TDRUM->dstep[0].on[0] | TDRUM->dstep[4].on[0]), "scene 1 (KEYS): the steps emptied");
-            lnp_knob(GR_LSCN2, 1, 30);
+            scn_knob(GR_LSCN2, 1, 30);
             CHECK(lnp_scn_groove(&lnp_scn[1]) == LNP_NGALL, "the last groove: USER 8 (%u)", lnp_scn_groove(&lnp_scn[1]));
-            lnp_knob(GR_LSCN2, 1, -40);
+            scn_knob(GR_LSCN2, 1, -40);
             CHECK(lnp_scn[1].drum == 0u && TDRUM->p[P_MUTE], "DRUMS all the way down: OFF");
-            lnp_knob(GR_LSCN2, 1, 1);
-            lnp_knob(GR_LSCN2, 1, 6);                    /* KEYS -> FUNK (6) */
+            scn_knob(GR_LSCN2, 1, 1);
+            scn_knob(GR_LSCN2, 1, 6);                    /* KEYS -> FUNK (6) */
             frames(120);
             lnp_boot();
             lnp_load_now(12);
@@ -891,7 +952,7 @@ int main(void)
                 int16_t bpm = song.g[G_BPM];
                 lnp_scene_step(-1);
                 lnp_scn_sel = 0;
-                lnp_knob(GR_LSCN2, 1, 2);                /* scene 1: ROCK; scene 2: FUNK */
+                scn_knob(GR_LSCN2, 1, 2);                /* scene 1: ROCK; scene 2: FUNK */
                 song.playing = 1;
                 frames(30);
                 a0 = TDRUM->seq_abs;
@@ -924,10 +985,10 @@ int main(void)
                 song.playing = 0;
                 frames(5);
                 lnp_scn_sel = 0;
-                lnp_knob(GR_LSCN2, 1, -1);
+                scn_knob(GR_LSCN2, 1, -1);
                 lnp_scn_sel = 1;
             }
-            lnp_knob(GR_LSCN2, 1, -40);
+            scn_knob(GR_LSCN2, 1, -40);
             frames(120);
             lnp_scene_step(-1);
         }
@@ -962,8 +1023,8 @@ int main(void)
         lnp_show_exit();
         frames(5);
         lnp_scn_sel = 1;
-        lnp_knob(GR_LSCN2, 3, 1);
-        lnp_knob(GR_LSCN2, 3, 1);
+        scn_knob(GR_LSCN2, 3, 1);
+        scn_knob(GR_LSCN2, 3, 1);
         CHECK(lnp_scn_count() == 1 && lnp_scene == 0, "SCENES 2 > ERASE: scene 2 gone");
         song.sel = 0;
     }
@@ -977,36 +1038,36 @@ int main(void)
         for (t1 = 0; t1 < 3u; t1++)
             trk[t1].p[P_DLY] = d0;
         a0 = trk[0].p[P_AMODE];
-        lnp_knob(GR_LSCN3, 1, 2);                        /* ARP 1: SND -> OFF -> UP */
+        scn_knob(GR_LSCN3, 1, 2);                        /* ARP 1: SND -> OFF -> UP */
         CHECK(lnp_scn[0].arp[0] == 2 && trk[0].p[P_AMODE] == 1, "SCENES 3: ARP 1 UP on track 1 (%d)", trk[0].p[P_AMODE]);
-        lnp_knob(GR_LSCN2, 2, 1);                        /* FX: DRY */
+        scn_knob(GR_LSCN2, 2, 1);                        /* FX: DRY */
         CHECK(trk[0].p[P_DLY] == 0 && trk[1].p[P_DLY] == 0 && trk[2].p[P_REV] == 0, "SCENES 2: FX DRY, the sends at 0");
         lnp_snd_from(&cap, 0);
         CHECK(cap.p[P_AMODE] == a0 && cap.p[P_DLY] == d0, "a scene's arp / FX never saved into the sound");
-        lnp_knob(GR_LSCN3, 1, -5);
-        lnp_knob(GR_LSCN2, 2, -1);
+        scn_knob(GR_LSCN3, 1, -5);
+        scn_knob(GR_LSCN2, 2, -1);
         CHECK(trk[0].p[P_AMODE] == a0 && trk[0].p[P_DLY] == d0 && trk[2].p[P_DLY] == d0,
               "SND again: the track's own arp and sends back");
-        lnp_knob(GR_LSCNN, 2, 1);                        /* the name: "A", then "AB", a space at 2: "A" again */
-        lnp_knob(GR_LSCNN, 1, 1);
-        lnp_knob(GR_LSCNN, 2, 2);
+        scn_knob(GR_LSCNN, 2, 1);                        /* the name: "A", then "AB", a space at 2: "A" again */
+        scn_knob(GR_LSCNN, 1, 1);
+        scn_knob(GR_LSCNN, 2, 2);
         CHECK(lnp_scn_name(0, nb) == 2 && strcmp(nb, "AB") == 0, "SCN NAME: AB (%s)", nb);
-        lnp_knob(GR_LSCNN, 2, -2);
+        scn_knob(GR_LSCNN, 2, -2);
         CHECK(lnp_scn_name(0, nb) == 1 && strcmp(nb, "A") == 0, "SCN NAME: a space at the end drops out (%s)", nb);
         CHECK(lnp_scn_col(0) == 0 && lnp_scn_col(1) == 1, "phase 6: each scene its own colour by default");
-        lnp_knob(GR_LSCNN, 3, 1);                        /* COLOR: blue -> green */
+        scn_knob(GR_LSCNN, 3, 1);                        /* COLOR: blue -> green */
         CHECK(lnp_scn[0].col == 2 && lnp_scn_col(0) == 1, "SCN NAME > COLOR: the next one (%u)", (unsigned)lnp_scn[0].col);
-        lnp_knob(GR_LSCN3, 2, 1);                        /* ARP 2: OFF, kept with the setlist */
+        scn_knob(GR_LSCN3, 2, 1);                        /* ARP 2: OFF, kept with the setlist */
         lnp_set_save();
         lnp_scn_read(lnp_cur, rd);
         CHECK(rd[0].name[0] == 'A' && rd[0].arp[1] == 1 && !rd[0].dry && rd[0].col == 2,
               "the scene's name, colour and arp saved with the setlist");
         lnp_scene_step(0);
         CHECK(strcmp(ui.msg, "PART A") == 0, "said by its name (%s)", ui.msg);
-        lnp_knob(GR_LSCN3, 2, -1);
+        scn_knob(GR_LSCN3, 2, -1);
         lnp_sn_pos = 0;
-        lnp_knob(GR_LSCNN, 2, -1);
-        lnp_knob(GR_LSCNN, 3, -1);
+        scn_knob(GR_LSCNN, 2, -1);
+        scn_knob(GR_LSCNN, 3, -1);
         CHECK(lnp_scn_name(0, nb) == 0 && lnp_scn_col(0) == 0, "name and colour back");
         lnp_set_save();
     }
@@ -1043,7 +1104,7 @@ int main(void)
         CHECK(lnp_cur == lnp_set.slot[1], "CC 21 twice then 0: one step on");
         LNP_MIN(0xB4u, 21, 0);
         lnp_scn_sel = 1;                                 /* a second scene, then CC 23 / 22 / 25 */
-        lnp_knob(GR_LSCN, 1, 1);
+        scn_knob(GR_LSCN, 1, 1);
         lnp_scene_apply(0, 0);
         LNP_MIN(0xB4u, 23, 127);
         CHECK(lnp_scene == 1, "CC 23: the next scene");

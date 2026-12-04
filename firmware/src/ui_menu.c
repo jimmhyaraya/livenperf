@@ -147,7 +147,8 @@ UI_SMALL static void draw_menu(void)
     if (ui.force)                                   /* head + rule + two bands cover rows 0..229 */
         lcd_fill(0, H_HEAD + 1 + 124 + 95, 240, 240 - (H_HEAD + 1 + 124 + 95), C_BLACK);
     cv_begin(240, H_HEAD, C_BLACK);
-    cv_text(4, 1, &FONT_S, ui.menu == 2 ? "ABOUT" : "MENU", C_HI);
+    cv_text(cv_text(4, 1, &FONT_S, ui.menu == 2 ? "ABOUT" : LNP_SEQ_UI ? "MENU" : "SETUP", C_HI) + 8, 1, &FONT_S,
+            LNP_SEQ_UI ? "" : "HOME=EXIT", C_DIM);   /* (LIVEnPERF: how to leave, always on screen) */
     if (ui.menu != 2) {                             /* the section and its number, as a page's "ENV DEST 2/2" */
         char t[16];
         str_cpy(t, MS_NAME[sec], sizeof t);
@@ -232,7 +233,7 @@ UI_SMALL static void draw_menu(void)
             if (MS_FIRST[sec + 1u] - MS_FIRST[sec] <= 3u) {   /* (SYSTEM has four rows with 2ND CORE: its fourth
                                                                * row, ABOUT, takes the help's place) */
                 cv_text(4, MI_Y0 + 3 * MI_DY + 6, &FONT_S, "SELECT SECTION  KNOB SETS", C_DIM);
-                cv_text(4, MI_Y0 + 3 * MI_DY + 22, &FONT_S, "OCT+ OK   OCT- CLOSE", C_DIM);   /* (rows .. 218) */
+                cv_text(4, MI_Y0 + 3 * MI_DY + 22, &FONT_S, LNP_SEQ_UI ? "OCT+ OK   OCT- CLOSE" : "OCT+ OK   HOME CLOSE", C_DIM);   /* (rows .. 218) */
             }
         }
         cv_oy = 0;
@@ -255,7 +256,8 @@ UI_SMALL static void menu_close(void)
         settings_save();                               /* palette / panel table, if changed */
     ui.menu = 0;
     ui.force = 1;
-    go_home();
+    if (LNP_SEQ_UI)
+        go_home();                                     /* (LIVEnPERF: back on GLO > SETUP, where SAVE opened it) */
 }
 
 /* item i: a knob turned s (> 0 right, < 0 left), or 0: OCT+ (steps round, toggles, or opens) */

@@ -257,7 +257,8 @@ UI_SMALL static void studio_tracks_draw(void)
             te_lower(e, "drums", sizeof e);
         } else {
             trk_short_name(i, b);
-            te_lower(e, ENGINES[t->eng_req % NENGINES]->name, sizeof e);
+            te_lower(e, LNP_SEQ_UI ? ENGINES[t->eng_req % NENGINES]->name : "", sizeof e);   /* (LIVEnPERF: the sound by
+                                                                     * its name; the engine on its EDIT pages) */
         }
         if (!LNP_SEQ_UI)
             lnp_trk_label(i, b, e);                     /* (LIVEnPERF: the song's sound, "--", the groove, LINK) */

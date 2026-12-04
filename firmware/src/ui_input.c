@@ -511,6 +511,8 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     int32_t v;
     if (is_drum(TSEL) && !page_for_drum(pg))
         return;                                           /* "DRUM TRACK": nothing to edit here */
+    if (!LNP_SEQ_UI && lnp_act_knob(slot, steps))         /* LIVEnPERF: KNOB 4 is ACTION, SAVE runs it (lnp_song.c) */
+        return;
     if (pg->scope == SC_STEP) {
         if (LNP_SEQ_UI)                                   /* (LIVEnPERF: the NOTES page is out, its code too) */
             step_edit(slot, steps);
@@ -548,7 +550,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         if (ui.arm != 0xE0u + slot) {                     /* one detent arms, a second one within ~1.5 s acts */
             ui.arm = (uint8_t)(0xE0u + slot);
             ui.arm_t = 90;
-            ui_say("AGAIN: ", UP_GO[slot - 1u]);
+            ui_say(LNP_AGAIN, UP_GO[slot - 1u]);
             return;
         }
         ui.arm = 0;
@@ -561,7 +563,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         if (ui.arm != 0xE8u) {                            /* one detent arms, a second one within ~1.5 s acts */
             ui.arm = 0xE8u;
             ui.arm_t = 90;
-            ui_say("AGAIN: ", "ERASE");
+            ui_say(LNP_AGAIN, "ERASE");
             return;
         }
         ui.arm = 0;
@@ -585,7 +587,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         *vp = 0;
         ui.arm = (uint8_t)id;
         ui.arm_t = 90;
-        ui_say("AGAIN: ", d->label);
+        ui_say(LNP_AGAIN, d->label);
         return;
     }
     ui.arm = 0;
@@ -1156,7 +1158,7 @@ UI_SMALL static void ui_input(void)
         lnp_show_input(pressed, home);
         return;
     }
-    if (home == BT_HOLD && !lnp_stage) {                /* HOME held: open the menu, or leave it (LIVEnPERF: not on
+    if (home == BT_HOLD && !lnp_stage && LNP_SEQ_UI) {   /* (LIVEnPERF: the menu is GLO > SETUP; HOME held: SHOW only) */                /* HOME held: open the menu, or leave it (LIVEnPERF: not on
                                                          * the stage screen, where the hold goes on to Show) */
         if (ui.menu) {
             menu_close();
@@ -1173,6 +1175,13 @@ UI_SMALL static void ui_input(void)
     if (ui.menu) {                                      /* HOME / REC taps do nothing here */
         punch.hold = 0;
         thr_req = 0;
+        if (!LNP_SEQ_UI && home == BT_TAP) {            /* LIVEnPERF: HOME a level up: ABOUT -> the menu -> SETUP */
+            if (ui.menu == 2)
+                ui.menu = 1, ui.force = 1;
+            else
+                menu_close();
+            return;
+        }
         if (!ui.home_t0)
             menu_input(pressed);
         return;

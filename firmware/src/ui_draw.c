@@ -78,7 +78,8 @@ UI_SMALL static void draw_head(void)
         cv_text(x + 12, 1, &FONT_S, "OCT", C_GRAY);
         cv_text(x + 40, 1, &FONT_S, b, C_HI);
     }
-    if (FELUCCA_ICONS) {                              /* the selected track: tape + number */
+    if (!LNP_SEQ_UI) {                                /* LIVEnPERF: the selected track is in the footer ("T3 RHODES") */
+    } else if (FELUCCA_ICONS) {                       /* the selected track: tape + number */
         cv_icon(156, 2, ICON_TAPE, C_GRAY);
         b[0] = (char)('1' + song.sel);
         b[1] = 0;
@@ -812,6 +813,7 @@ UI_SMALL static void draw_graph(void)
         case GR_LGRV:
         case GR_LPED:
         case GR_LMIDI:
+        case GR_LSETUP:
             cv_oy = 0;
             lnp_graph(pg->graph);
             break;
@@ -853,6 +855,8 @@ UI_SMALL static uint32_t page_pos(uint32_t *n)
             if (i == ui.page)
                 k = *n;
         }
+    if (!LNP_SEQ_UI && lnp_level(pg) == 2u)
+        (*n)++;                                       /* (LIVEnPERF: the song's level ends on MIX, TRACKS) */
     return k;
 }
 
@@ -874,13 +878,15 @@ UI_SMALL static void draw_foot(void)
         up_name(user_of(t), pn);                       /* a user preset */
     else if (e->npresets)
         str_cpy(pn, e->presets[TSEL->preset % e->npresets].name, sizeof pn);
-    if (ui.home) {
+    if (ui.home && LNP_SEQ_UI) {
         str_cpy(ti, "HOME", sizeof ti);
     } else {                                           /* page title + number in its family: "ENV DEST 2/2" */
         uint32_t n, k = page_pos(&n);
         const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] : 0;   /* EDIT: the engine's */
         str_cpy(ti, pt ? pt : pg->title, 10);
-        if (n > 1) {
+        if (!LNP_SEQ_UI && (ui.home || pg->scope == SC_TRK))
+            str_cpy(ti, "MIX", 10), k = lnp_mix_pos(&n);   /* LIVEnPERF: TRACKS is the song's MIX, its last page */
+        if (n > 1 || !LNP_SEQ_UI) {                    /* (LIVEnPERF: always, 1/1 too: where am I, how many) */
             str_cpy(ti + str_len(ti), " ", 4);
             fmt_int(ti + str_len(ti), (int32_t)k);
             str_cpy(ti + str_len(ti), "/", 4);
@@ -918,12 +924,19 @@ UI_SMALL static void draw_foot(void)
         }
     }
     x = 4;
-    if (FELUCCA_ICONS) {                              /* row 2: engine icon + name, preset, page */
+    if (!LNP_SEQ_UI) {                                /* LIVEnPERF row 2: "T3" in the track's colour, the sound, the page */
+        en[0] = is_drum(t) ? 'D' : 'T';
+        en[1] = is_drum(t) ? 'R' : (char)('1' + song.sel);
+        en[2] = 0;
+        x = cv_text(x, 20, &FONT_S, en, TE_COL[song.sel & 3u]);
+    } else if (FELUCCA_ICONS) {                       /* row 2: engine icon + name, preset, page */
         cv_icon(x, 21, engine_icon(ename), C_GRAY);
         x += 14;
     }
-    fit(en, ename, &FONT_S, 90 - (x - 4));
-    x = cv_text(x, 20, &FONT_S, en, C_HI);
+    if (LNP_SEQ_UI) {
+        fit(en, ename, &FONT_S, 90 - (x - 4));
+        x = cv_text(x, 20, &FONT_S, en, C_HI);
+    }
     {
         char pf[16];
         int32_t room = 236 - text_w(&FONT_S, ti) - 10 - (x + 10);
@@ -991,10 +1004,18 @@ UI_SMALL static void draw_columns(void)
         lnp_columns(cur_page()->graph);
         return;
     }
+    if (!LNP_SEQ_UI && cur_page()->fam == FAM_SAVE && cur_page()->graph == GR_NONE) {   /* TOOLS: KNOB 4 ACTION */
+        lnp_act_cols(0);
+        return;
+    }
     if (cur_page()->graph == GR_USER) {                  /* SLOT, then three GO buttons */
         int used = up_used(ui.uslot);
         up_slot_label(val, ui.uslot);
         draw_column(0, "SLOT", val, "", VAL(0u), (int32_t)ui.uslot * 1000 / (int32_t)(UP_SLOTS - 1u), ICON_AUTO);
+        if (!LNP_SEQ_UI) {                               /* LIVEnPERF: KNOB 4 ACTION, SAVE runs it */
+            lnp_act_cols(1);
+            return;
+        }
         draw_column(1, "LOAD", "--", "", used ? C_HI : C_DIM, -1, ICON_AUTO);
         draw_column(2, "ERASE", "--", "", used ? C_HI : C_DIM, -1, ICON_AUTO);
         draw_column(3, "SAVE", "--", "", C_HI, -1, ICON_AUTO);

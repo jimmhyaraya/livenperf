@@ -119,7 +119,10 @@ static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used, uint32_
 static int lnp_foot_name(uint32_t t, char *b);                 /* LIVEnPERF: the footer, a song's sound (lnp_song.c) */
 static uint16_t lnp_trk_label(uint32_t i, char *b, char *e);   /* LIVEnPERF: TRACKS, the instruments (lnp_song.c) */
 static void lnp_trk_snd(int32_t d);
-#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LMIDI)
+#define LNP_AGAIN (LNP_SEQ_UI ? "AGAIN: " : "SAVE AGAIN: ")   /* LIVEnPERF: SAVE confirms, not a knob */
+static int lnp_act_knob(uint32_t slot, int32_t steps);
+static void lnp_act_cols(uint32_t from);
+#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LSETUP)
 static void hold_screen_draw(void);
 static uint8_t layer_shown;
 
@@ -568,6 +571,15 @@ static uint32_t lnp_level(const page_t *p)
     }
 }
 static void go_home(void);
+/* LIVEnPERF: TRACKS is MIX, the song's level's last page (after SONG, NAME): its place, the level's count in *n */
+UI_SMALL static uint32_t lnp_mix_pos(uint32_t *n)
+{
+    uint32_t i, c = 1;
+    for (i = 0; i < NPAGES; i++)
+        c += lnp_level(&PAGES[i]) == 2u;
+    *n = c;
+    return c;
+}
 UI_SMALL static int page_walk(int32_t s)
 {
     const page_t *pg = cur_page();
@@ -576,9 +588,9 @@ UI_SMALL static int page_walk(int32_t s)
     uint8_t idx[16];                               /* (2.7: GLO has 9 pages with MIDI 3) */
     if (lnp_stage || (!trk && (ui.home || pg->scope == SC_SONG || pg->scope == SC_DRUM)))
         return 0;                                  /* (LIVEnPERF: on STAGE, SELECT is the tempo) */
-    if (trk)                                       /* LIVEnPERF: TRACKS is a page of the part's level, after PART NAME */
+    if (trk)                                       /* LIVEnPERF: TRACKS is MIX, a page of the song's level, after NAME */
         fam = FAM_SAVE;
-    lv = trk ? 3u : lnp_level(pg);
+    lv = trk ? 2u : lnp_level(pg);
     for (i = 0; i < NPAGES && n < 16u; i++) {
         if (PAGES[i].fam != fam || PAGES[i].scope == SC_SONG || PAGES[i].scope == SC_DRUM || !page_shown(&PAGES[i]) ||
             lnp_level(&PAGES[i]) != lv)
@@ -587,7 +599,7 @@ UI_SMALL static int page_walk(int32_t s)
             cur = (int32_t)n;
         idx[n++] = (uint8_t)i;
     }
-    all = n + (!LNP_SEQ_UI && lv == 3u ? 1u : 0u);
+    all = n + (!LNP_SEQ_UI && lv == 2u ? 1u : 0u);
     if (trk)
         cur = (int32_t)n;
     if (all < 2u || cur < 0)
