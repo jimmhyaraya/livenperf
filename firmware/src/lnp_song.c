@@ -914,6 +914,7 @@ UI_SMALL static void lnp_latch_tgl(void)
     }
 }
 /* phase 4 / 8: what the Show channel asked (seq.c lnp_mq), in the main loop as the buttons */
+static uint16_t lnp_ped_hi;                              /* the actions whose pedal is down (>= 64) */
 UI_SMALL static void lnp_midi_poll(void)
 {
     while (lnp_mq_r != lnp_mq_w) {
@@ -953,8 +954,16 @@ UI_SMALL static void lnp_midi_poll(void)
                     ui_message("NO SUCH SCENE");
                 continue;
             }
-            if (c != m || v < 64u)
+            if (c != m)
                 continue;
+            if (v < 64u || ((lnp_ped_hi >> a) & 1u)) {  /* (a press acts once: again only after a release, < 64; a
+                                                          * pedal or a controller that sends 127 twice, its CCs sent
+                                                          * again on a preset change, steps once) */
+                if (v < 64u)
+                    lnp_ped_hi &= ~(1u << a);
+                continue;
+            }
+            lnp_ped_hi |= 1u << a;
             if (a <= LNP_PA_SONGU)
                 lnp_step(a ? 1 : -1);
             else if (a <= LNP_PA_SCNU)

@@ -881,10 +881,21 @@ int main(void)
         CHECK(lnp_cur == lnp_set.slot[1], "PC on another channel: not the set's");
         LNP_MIN(0xB4u, 20, 127);                         /* CC 20: the previous song */
         CHECK(lnp_cur == lnp_set.slot[0], "CC 20: the previous song");
+        LNP_MIN(0xB4u, 20, 0);                           /* (let go) */
         LNP_MIN(0xB4u, 21, 0);                           /* (a release: nothing) */
         CHECK(lnp_cur == lnp_set.slot[0], "CC 21 at 0: nothing");
         LNP_MIN(0xB4u, 21, 127);
         CHECK(lnp_cur == lnp_set.slot[1], "CC 21: the next song");
+        LNP_MIN(0xB4u, 21, 0);                           /* (let go) */
+        LNP_MIN(0xB4u, 20, 127);                         /* (robustness 1: a press acts once) */
+        LNP_MIN(0xB4u, 20, 127);                         /* 127 again, no release between: nothing */
+        CHECK(lnp_cur == lnp_set.slot[0], "CC 20 sent twice without a release: one step back (%u)", (unsigned)lnp_cur);
+        LNP_MIN(0xB4u, 20, 0);
+        LNP_MIN(0xB4u, 21, 127);
+        LNP_MIN(0xB4u, 21, 127);
+        LNP_MIN(0xB4u, 21, 0);
+        CHECK(lnp_cur == lnp_set.slot[1], "CC 21 twice then 0: one step on");
+        LNP_MIN(0xB4u, 21, 0);
         lnp_scn_sel = 1;                                 /* a second scene, then CC 23 / 22 / 25 */
         lnp_knob(GR_LSCN, 1, 1);
         lnp_scene_apply(0, 0);
@@ -899,6 +910,7 @@ int main(void)
         bpm0 = song.g[G_BPM];
         for (i0 = 0; i0 < 3u; i0++) {                    /* CC 24: tap tempo, ~113 BPM (500 ms + the frames) */
             LNP_MIN(0xB4u, 24, 127);
+            LNP_MIN(0xB4u, 24, 0);                       /* (let go: the next press counts) */
             fm1_ms += 500u;
         }
         CHECK(song.g[G_BPM] >= 105 && song.g[G_BPM] <= 120, "CC 24: tap tempo (%d, was %d)", song.g[G_BPM], bpm0);
@@ -959,6 +971,7 @@ int main(void)
                   "one action a pedal: MUTE takes NOTE 36, LATCH OFF");
             LNP_MIN(0x94u, 36, 100);
             CHECK(lnp_mute && strcmp(ui.msg, "MUTED") == 0, "NOTE 36: MUTED");
+            LNP_MIN(0x84u, 36, 0);                       /* (let go: the next press counts) */
             {
                 int32_t pk = 0, j;
                 for (j = 0; j < 4; j++)
@@ -974,6 +987,7 @@ int main(void)
             LNP_MIN(0xB4u, 24, 127);
             CHECK(clk_beat == 10u && clk_pos < BEAT_U / 4u, "TAP late in a beat: on to the next (%u, %u)", (unsigned)clk_beat,
                   (unsigned)(clk_pos * 100u / BEAT_U));
+            LNP_MIN(0xB4u, 24, 0);                       /* (let go) */
             clk_pos = BEAT_U / 5u;
             LNP_MIN(0xB4u, 24, 127);
             CHECK(clk_beat == 10u && clk_pos < BEAT_U / 5u, "TAP early in a beat: back to it (%u)", (unsigned)clk_beat);

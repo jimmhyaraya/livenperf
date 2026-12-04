@@ -1902,6 +1902,7 @@ static void drum_input(uint32_t lane, uint32_t lvl, uint32_t rat, int rec);
 #define LNP_MQ 8u
 static volatile uint8_t lnp_mch, lnp_mpc_off;      /* the channel + 1 (0 OFF); 1: Program Change not taken */
 static volatile uint16_t lnp_mq[LNP_MQ];
+static uint8_t lnp_tap_hi;                         /* the TAP pedal is down (audio ISR) */
 static volatile uint8_t lnp_mq_w, lnp_mq_r;
 /* phase 8 (the pedalboard, GLO > MIDI 5): which CCs (codes 0..127) and NOTEs (128 + n) of the Show channel are mapped
  * (lnp_song.c lnp_ped_sync), LEARN taking any, the TAP's code (resynced here, on the message: no UI frame late), the
@@ -3620,8 +3621,11 @@ static void events_block(uint32_t n)
             uint32_t v = st == 0xB0u ? d2 : st == 0x90u && d2 ? 127u : 0u;
             if ((st == 0xC0u && !lnp_mpc_off) ||
                 (code < 256u && (lnp_plearn || ((lnp_pmap[code >> 5] >> (code & 31u)) & 1u)))) {
-                if (code == lnp_ptap && v >= 64u && !lnp_plearn)
-                    lnp_resync();
+                if (code == lnp_ptap) {                   /* (TAP: once a press, as lnp_midi_poll) */
+                    if (v >= 64u && !lnp_tap_hi && !lnp_plearn)
+                        lnp_resync();
+                    lnp_tap_hi = v >= 64u;
+                }
                 if ((uint8_t)(lnp_mq_w - lnp_mq_r) < LNP_MQ) {
                     lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(st == 0xC0u ? 0x8000u | d1 : code << 7 | v);
                     lnp_mq_w++;
