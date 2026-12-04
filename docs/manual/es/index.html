@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Manual de LIVEnPERF</title>
-<meta name="description" content="Manual de uso de LIVEnPERF, firmware para tocar en vivo con el M-VAVE FM-1: canciones, setlist, escenas, modo Show y control por MIDI.">
+<meta name="description" content="Manual de uso de LIVEnPERF, firmware para tocar en vivo con el M-VAVE FM-1: canciones, setlist, partes, modo Show y control por MIDI.">
 <style>
 :root {
   --bg: #f4f4f1; --paper: #ffffff; --fg: #1b1b1d; --dim: #5d5d63; --rule: #dcdcd6;
@@ -88,6 +88,45 @@ dl.faq dd { margin: 2px 0 0; color: var(--fg); }
 @media (max-width: 600px) { .pair { grid-template-columns: 1fr; } }
 .lang { margin-left: 12px; color: var(--accent); }
 footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: .88rem; border-top: 1px solid var(--rule); margin-top: 48px; }
+/* the one-page overview */
+#overview { margin: 28px 0 8px; }
+.ov-lead { font-size: 1.12rem; max-width: 62ch; }
+.ov-pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 16px 0 26px; }
+.ov-pillars div { background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px; }
+.ov-pillars svg { width: 28px; height: 28px; stroke: var(--accent); fill: none; stroke-width: 2; stroke-linecap: round;
+                  stroke-linejoin: round; display: block; margin-bottom: 6px; }
+.ov-pillars b { display: block; }
+.ov-pillars span { color: var(--dim); font-size: .92rem; line-height: 1.45; display: block; }
+.ov-tree { background: var(--paper); border: 1px solid var(--rule); border-radius: 14px; padding: 16px; }
+.ov-row { display: grid; grid-template-columns: 118px 1fr; gap: 12px; align-items: center; }
+.ov-row + .ov-row { margin-top: 4px; }
+.ov-name { font-weight: 700; font-size: .95rem; }
+.ov-name small { display: block; font-weight: 400; color: var(--dim); font-size: .8rem; line-height: 1.3; }
+.ov-items { display: flex; flex-wrap: wrap; gap: 8px; }
+.ov-chip { border: 1px solid var(--rule); border-radius: 9px; padding: 5px 10px; background: var(--bg); font-size: .9rem;
+           font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.ov-chip.on { border: 2px solid var(--accent); font-weight: 700; }
+.ov-chip.ghost { color: var(--dim); border-style: dashed; }
+.ov-part { border-radius: 9px; overflow: hidden; border: 1px solid var(--rule); min-width: 118px; flex: 1 1 118px; max-width: 170px;
+           font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; background: var(--bg); }
+.ov-part b { display: block; padding: 3px 8px; color: #111; font-size: .85rem; }
+.ov-part span { display: block; padding: 1px 8px; color: var(--dim); white-space: nowrap; }
+.ov-part span:last-child { padding-bottom: 6px; }
+.ov-arrow { grid-column: 2; color: var(--dim); font-size: .85rem; padding: 2px 0 2px 6px; }
+.ov-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.ov-modes div { background: var(--paper); border: 1px solid var(--rule); border-top: 4px solid var(--reh); border-radius: 12px;
+                padding: 10px 14px; font-size: .95rem; }
+.ov-modes div.s { border-top-color: var(--show); }
+.ov-modes p { margin: 4px 0 0; color: var(--dim); }
+.ov-gest { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 12px 0; }
+.ov-gest div { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 8px 12px; font-size: .93rem; }
+.ov-gest div > span:first-child { display: block; margin-bottom: 2px; }
+@media (max-width: 600px) {
+  .ov-row { grid-template-columns: 1fr; gap: 4px; }
+  .ov-arrow { grid-column: 1; }
+  .ov-modes { grid-template-columns: 1fr; }
+  .ov-part { max-width: none; flex-basis: 40%; }
+}
 </style>
 </head>
 <body>
@@ -98,13 +137,58 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
 </header>
 
 <main>
+<section id="overview">
+  <p class="ov-lead"><b>Un instrumento más de la banda.</b> LIVEnPERF convierte el FM-1 en un instrumento para tocar en vivo junto a la guitarra, el bajo y la batería, muchas veces en condiciones incómodas: una mano ocupada en otro instrumento, poca luz, sin tiempo para recorrer menús. Todo se prepara antes; en el escenario, cada cambio es un gesto simple.</p>
+  <div class="ov-pillars">
+    <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6M11 10V3.5a1.5 1.5 0 0 1 3 0V10M14 10V4.5a1.5 1.5 0 0 1 3 0V12M17 11a1.5 1.5 0 0 1 3 0v3a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-3l-2.5-4a1.5 1.5 0 0 1 2.5-1.6L8 13"/></svg><b>Una mano</b><span>Cada acción de escenario se hace con una mano; la otra sigue en el instrumento.</span></div>
+    <div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="3"/><path d="M12 2v6M9 5l3 3 3-3"/></svg><b>Gestos simples</b><span>Un botón, un resultado: parte siguiente, canción siguiente, tap tempo, silencio.</span></div>
+    <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L8 4.5M3.5 12l1.5 1.5 3-3M3.5 18l1.5 1.5 3-3"/></svg><b>Listo antes del show</b><span>Sonidos, patrones del arpegiador y ritmos de batería se preparan en el ensayo.</span></div>
+    <div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10.5 3.5h3"/><circle cx="7" cy="12" r=".8"/><circle cx="17" cy="12" r=".8"/><circle cx="8.5" cy="8" r=".8"/><circle cx="15.5" cy="8" r=".8"/><circle cx="12" cy="7" r=".8"/></svg><b>MIDI y pedalera</b><span>Una pedalera hace las mismas acciones, y el reloj puede seguir a la banda.</span></div>
+  </div>
+
+  <h3>Cómo se organiza un show</h3>
+  <div class="ov-tree" role="img" aria-label="Un setlist contiene canciones; cada canción tiene hasta 7 sonidos y hasta 8 partes; cada parte elige un sonido para cada pista y un ritmo de batería.">
+    <div class="ov-row"><div class="ov-name">SETLIST<small>el orden del show</small></div>
+      <div class="ov-items"><span class="ov-chip">1 OPENER</span><span class="ov-chip on">2 RIVER</span><span class="ov-chip">3 NEON</span><span class="ov-chip ghost">… hasta 32</span></div></div>
+    <div class="ov-row"><div class="ov-arrow">↓ cada canción guarda su tempo, tonalidad y sonidos</div></div>
+    <div class="ov-row"><div class="ov-name">CANCIÓN<small>RIVER · 96 BPM · re menor</small></div>
+      <div class="ov-items"><span class="ov-chip">PAD</span><span class="ov-chip">BASS</span><span class="ov-chip">LEAD</span><span class="ov-chip">KIT</span><span class="ov-chip ghost">… hasta 7 sonidos</span></div></div>
+    <div class="ov-row"><div class="ov-arrow">↓ y se toca por partes</div></div>
+    <div class="ov-row"><div class="ov-name">PARTES<small>hasta 8 por canción</small></div>
+      <div class="ov-items">
+        <div class="ov-part"><b style="background:#3c8cff">INTRO</b><span>T1 PAD</span><span>T2 --</span><span>T3 --</span><span>DR OFF</span></div>
+        <div class="ov-part"><b style="background:#3cdc78">VERSO</b><span>T1 PAD</span><span>T2 BASS</span><span>T3 --</span><span>DR ROCK</span></div>
+        <div class="ov-part"><b style="background:#ffd228">CORO</b><span>T1 PAD</span><span>T2 BASS</span><span>T3 LEAD</span><span>DR ROCK 2</span></div>
+        <div class="ov-part"><b style="background:#ff8c28">FINAL</b><span>T1 PAD</span><span>T2 --</span><span>T3 --</span><span>DR OFF</span></div>
+      </div></div>
+    <div class="ov-row"><div class="ov-arrow">Una parte indica cuál de los sonidos de la canción toca cada pista (T1, T2, T3) y qué hace la batería (DR).</div></div>
+  </div>
+
+  <h3>Dos modos</h3>
+  <div class="ov-modes">
+    <div><span class="reh">REH · Ensayo</span><p>Preparar: crear canciones, diseñar los sonidos, armar las partes y el setlist. Todo se guarda.</p></div>
+    <div class="s"><span class="show">SHOW</span><p>Tocar: solo funcionan los gestos de escenario y no se escribe nada en la memoria. Mantener <span class="btn">HOME</span> 3 s para cambiar.</p></div>
+  </div>
+
+  <h3>En el escenario, un gesto para cada cosa</h3>
+  <div class="ov-gest">
+    <div><span><span class="btn">ENV</span> <span class="btn">LFO</span></span>Parte anterior / siguiente, a tiempo</div>
+    <div><span><span class="btn">EDIT</span> <span class="btn">GLO</span></span>Canción anterior / siguiente (en espera si suena)</div>
+    <div><span><span class="btn">PLAY</span></span>Inicia / detiene ritmos, arpegiador y reloj</div>
+    <div><span><span class="btn">REC</span></span>Tap tempo; mantener 1 s: MUTE</div>
+    <div><span><span class="btn">SEQ</span>, luego una tecla blanca</span>Salta a la parte 1 a 8 (en SHOW)</div>
+    <div><span>Pedalera (MIDI)</span>Lo mismo con un pie; Program Change para las canciones</div>
+  </div>
+  <p>El diseño de sonido y la edición quedan para el ensayo. Las secciones siguientes explican cada nivel en detalle.</p>
+</section>
+
 <nav class="toc" aria-label="Contenido">
   <ol>
     <li><a href="#que-es">Qué es</a></li>
     <li><a href="#primeros-pasos">Primeros pasos</a></li>
     <li><a href="#botones">Los botones de un vistazo</a></li>
     <li><a href="#canciones">Canciones y setlist</a></li>
-    <li><a href="#escenas">Sonidos y escenas</a></li>
+    <li><a href="#partes">Sonidos y partes</a></li>
     <li><a href="#escenario">Pantalla ESCENARIO y modo Show</a></li>
     <li><a href="#midi">Control por MIDI</a></li>
     <li><a href="#mensajes">Mensajes y problemas frecuentes</a></li>
@@ -115,11 +199,11 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
 
 <section id="que-es">
   <h2>1. Qué es</h2>
-  <p>LIVEnPERF convierte el FM-1 en un instrumento para el escenario. Conserva los sonidos, efectos y arpegiador de SLOOP, y agrega canciones, un setlist y escenas que se cambian con un solo botón, con una mano libre (por ejemplo, con la guitarra colgada). Se recortaron algunas funciones de SLOOP, como el secuenciador de notas y la grabación, para hacer espacio a las funciones de escenario. El secuenciador de batería sigue disponible, a través de la grilla y los grooves.</p>
+  <p>LIVEnPERF convierte el FM-1 en un instrumento para el escenario. Conserva los sonidos, efectos y arpegiador de SLOOP, y agrega canciones, un setlist y partes que se cambian con un solo botón, con una mano libre (por ejemplo, con la guitarra colgada). Se recortaron algunas funciones de SLOOP, como el secuenciador de notas y la grabación, para hacer espacio a las funciones de escenario. El secuenciador de batería sigue disponible, a través de la grilla y los grooves.</p>
   <div class="concepts">
     <div><b>Canción</b><span>Nombre, BPM, tonalidad, escala, compás, swing y hasta 7 sonidos. Caben 27.</span></div>
     <div><b>Sonido</b><span>Un sonido completo de una pista (motor y todos sus ajustes) guardado en la canción.</span></div>
-    <div><b>Escena</b><span>Qué sonido toca cada pista, si suena la batería, el arpegiador y los efectos. Hasta 8 por canción.</span></div>
+    <div><b>Parte</b><span>Qué sonido toca cada pista, si suena la batería, el arpegiador y los efectos. Hasta 8 por canción.</span></div>
     <div><b>Setlist</b><span>El orden de las canciones del show, hasta 32 posiciones.</span></div>
   </div>
   <p>El FM-1 tiene tres pistas de síntesis (1, 2 y 3, que comparten 8 voces) y una pista de batería (4). Hay dos modos:</p>
@@ -143,12 +227,12 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     <div class="down">↓</div>
     <div class="lvl"><h4>Canción <span class="new">NEW</span> <small>· hasta 27</small></h4><ul>
       <li>Nombre, BPM, tonalidad, escala, compás y swing.</li>
-      <li>Hasta 7 sonidos y hasta 8 escenas.</li></ul></div>
+      <li>Hasta 7 sonidos y hasta 8 partes.</li></ul></div>
     <div class="down">↔</div>
     <div class="lvl side"><h4>Grooves propios <span class="new">NEW</span> <small>· USER 1 a 8, guardados con el setlist</small></h4><ul>
-      <li>Se arman en la grilla de batería y se guardan en SAVE → GROOVES; cualquier escena de cualquier canción los usa.</li></ul></div>
+      <li>Se arman en la grilla de batería y se guardan en SAVE → GROOVES; cualquier parte de cualquier canción los usa.</li></ul></div>
     <div class="down">↓</div>
-    <div class="lvl"><h4>Escena <span class="new">NEW</span> <small>· hasta 8 por canción</small></h4><ul>
+    <div class="lvl"><h4>Parte <span class="new">NEW</span> <small>· hasta 8 por canción</small></h4><ul>
       <li>Qué sonido toca cada pista 1, 2 y 3, o silencio.</li>
       <li>Batería: OFF, KEYS (solo desde las teclas) o uno de los 22 ritmos incluidos o de tus 8 grooves propios <span class="new">NEW</span></li>
       <li>LINK: pistas que las teclas tocan juntas <span class="new">NEW</span></li>
@@ -166,7 +250,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
       <div class="lvl"><h4>Batería <small>· pista 4</small></h4><ul>
         <li>Kit y ajustes de cada sonido de batería.</li>
         <li>Grilla de batería (GRID), para crear grooves propios.</li>
-        <li>Se enciende o apaga por escena <span class="new">NEW</span></li></ul></div>
+        <li>Se enciende o apaga por parte <span class="new">NEW</span></li></ul></div>
     </div>
   </div>
 </section>
@@ -174,8 +258,8 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
 <section id="primeros-pasos">
   <h2>2. Primeros pasos</h2>
   <ol class="steps">
-    <li><b>Elegir los sonidos.</b> En la pantalla TRACKS (los cuatro instrumentos de la escena), <b>ALGORITHM</b> elige la pista que tocan las teclas y <b>KNOB 1</b> o <b>PRESETS</b> cambian su sonido. <span class="btn">SAVE</span> o <span class="btn">EDIT</span> abren sus páginas para ajustarlo; también ENV, LFO, FX y ARP.</li>
-    <li><b>Ajustar la canción.</b> En ESCENARIO, tocar <span class="btn">SAVE</span>: se abren las SCENES de la canción. <span class="btn">HOME</span> sube a SONG, donde se ajustan BPM, tonalidad, escala y compás, y otra vez a SETLIST.</li>
+    <li><b>Elegir los sonidos.</b> En la pantalla TRACKS (los cuatro instrumentos de la parte), <b>ALGORITHM</b> elige la pista que tocan las teclas y <b>KNOB 1</b> o <b>PRESETS</b> cambian su sonido. <span class="btn">SAVE</span> o <span class="btn">EDIT</span> abren sus páginas para ajustarlo; también ENV, LFO, FX y ARP.</li>
+    <li><b>Ajustar la canción.</b> En ESCENARIO, tocar <span class="btn">SAVE</span>: se abren las PARTS de la canción. <span class="btn">HOME</span> sube a SONG, donde se ajustan BPM, tonalidad, escala y compás, y otra vez a SETLIST.</li>
     <li><b>Guardar.</b> Una canción nueva: en la página SONGS, elegir un espacio con KNOB 1 y girar <b>KNOB 4 dos veces</b> (el primer giro pide confirmación). La canción se agrega sola al final del setlist. Después, <b>mantener <span class="btn">SAVE</span> 1 segundo</b> en cualquier página de canciones vuelve a guardar la canción cargada. <span class="new">NEW</span></li>
     <li><b>Guardar con la música detenida.</b> Mientras suena la música, lo que escribe la memoria flash (mantener SAVE, borrar y guardar en SONGS, guardar en NAME, STORE y CLEAR en SOUNDS, SAVE y CLEAR en GROOVES) muestra <b>STOP TO SAVE</b>: borrar la flash silencia el sonido unos 50 ms. Un cambio entre ENSAYO y SHOW hecho mientras suena se guarda al detener la música. <span class="new">NEW</span></li>
     <li><b>Ponerle nombre.</b> En la página NAME: KNOB 1 posición, KNOB 2 letra, KNOB 4 dos veces guarda.</li>
@@ -189,17 +273,17 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <table>
     <thead><tr><th>Botón</th><th>En ESCENARIO (REH y SHOW)</th><th>En las demás pantallas (REH)</th></tr></thead>
     <tbody>
-      <tr><td><span class="btn">ENV</span> <span class="btn">LFO</span></td><td>Escena anterior / siguiente</td><td>Páginas ENV y LFO del sonido</td></tr>
+      <tr><td><span class="btn">ENV</span> <span class="btn">LFO</span></td><td>Parte anterior / siguiente</td><td>Páginas ENV y LFO del sonido</td></tr>
       <tr><td><span class="btn">EDIT</span> <span class="btn">GLO</span></td><td>Canción anterior / siguiente del setlist</td><td>Páginas EDIT y GLO. En la pista de batería, EDIT alterna KIT ↔ SOUND. Mantener EDIT y tocar OCT− devuelve el sonido de la pista a como está guardado en la canción. <span class="new">NEW</span></td></tr>
-      <tr><td><span class="btn">SEQ</span></td><td>En SHOW, toque: abre la capa STAGE</td><td>Toque: GROOVES; en GROOVES, la grilla GRID de batería, y de vuelta. Mantener + una tecla blanca: elige escena o sonido (ver la capa STAGE). <span class="new">NEW</span></td></tr>
+      <tr><td><span class="btn">SEQ</span></td><td>En SHOW, toque: abre la capa STAGE</td><td>Toque: GROOVES; en GROOVES, la grilla GRID de batería, y de vuelta. Mantener + una tecla blanca: elige parte o sonido (ver la capa STAGE). <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">REC</span></td><td colspan="2">Toque: tap tempo (desde el segundo toque). Mantener 1 s: <b>MUTE</b>, silencia todo y muestra MUTE en rojo en ESCENARIO; mantener otra vez devuelve el sonido. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">PLAY</span></td><td colspan="2">Inicia y detiene los ritmos de batería, el arpegiador sincronizado y el reloj MIDI. Al detener, se carga la canción en espera.</td></tr>
       <tr><td><span class="btn">HOME</span></td><td>Toque: en REH va a TRACKS; en SHOW muestra el setlist. Mantener 3 s: cambia entre REH y SHOW.</td><td>Toque: en las páginas de canciones, sube un nivel; en páginas sin nivel (EDIT, ENV, LFO, FX, ARP, GLO, la batería), vuelve a la pantalla desde donde se entró; desde el nivel 1 y desde TRACKS, va a ESCENARIO. Mantener: menú.</td></tr>
-      <tr><td><span class="btn">SAVE</span></td><td>En REH: las SCENES de la canción. Bloqueado en SHOW.</td><td>Toque: entra en lo que está en pantalla. TRACKS: el sonido de la pista seleccionada (como EDIT). Páginas de canciones: baja un nivel. Mantener 1 s: guarda la canción cargada. <span class="new">NEW</span></td></tr>
+      <tr><td><span class="btn">SAVE</span></td><td>En REH: las PARTS de la canción. Bloqueado en SHOW.</td><td>Toque: entra en lo que está en pantalla. TRACKS: el sonido de la pista seleccionada (como EDIT). Páginas de canciones: baja un nivel. Mantener 1 s: guarda la canción cargada. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">SELECT</span></td><td>—</td><td>Recorre las páginas del mismo nivel.</td></tr>
-      <tr><td><span class="btn">PRESETS</span></td><td>En REH: sonido siguiente / anterior de la canción en la pista seleccionada</td><td>Lo mismo en SONG, las páginas de escenas y SOUNDS; en el resto, los presets de SLOOP.</td></tr>
+      <tr><td><span class="btn">PRESETS</span></td><td>En REH: sonido siguiente / anterior de la canción en la pista seleccionada</td><td>Lo mismo en SONG, las páginas de partes y SOUNDS; en el resto, los presets de SLOOP.</td></tr>
       <tr><td><span class="btn">OCT−</span> <span class="btn">OCT+</span></td><td colspan="2">Octava (ambos a la vez: octava 0)</td></tr>
-      <tr><td>Teclas</td><td colspan="2">Tocan la pista seleccionada (y las enlazadas con LINK). En la capa STAGE eligen escena o sonido.</td></tr>
+      <tr><td>Teclas</td><td colspan="2">Tocan la pista seleccionada (y las enlazadas con LINK). En la capa STAGE eligen parte o sonido.</td></tr>
     </tbody>
   </table>
   </div>
@@ -211,29 +295,29 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <table>
     <thead><tr><th>Nivel</th><th>Páginas (SELECT)</th><th>SAVE lleva a</th></tr></thead>
     <tbody>
-      <tr><td>1 · Setlist</td><td>SETLIST, SONGS, PRESETS, USER, TOOLS</td><td>SETLIST y SONGS: la canción de esa fila (cargada, o en espera si suena la música), sus SCENES. Las demás: SONG.</td></tr>
-      <tr><td>2 · Canción</td><td>SONG, NAME</td><td>SCENES</td></tr>
-      <tr><td>3 · Escenas</td><td>SCENES, SCENES 2, SCENES 3, SCN LINK, SCN NAME</td><td>SOUNDS, en el sonido que la pista seleccionada toca en esa escena</td></tr>
+      <tr><td>1 · Setlist</td><td>SETLIST, SONGS, PRESETS, USER, TOOLS</td><td>SETLIST y SONGS: la canción de esa fila (cargada, o en espera si suena la música), sus PARTS. Las demás: SONG.</td></tr>
+      <tr><td>2 · Canción</td><td>SONG, NAME</td><td>PARTS</td></tr>
+      <tr><td>3 · Partes</td><td>PARTS, PARTS 2, PARTS 3, PART LINK, PART NAME</td><td>SOUNDS, en el sonido que la pista seleccionada toca en esa parte</td></tr>
       <tr><td>4 · Sonidos</td><td>SOUNDS</td><td>El sonido del cursor: las páginas EDIT de la pista que lo tiene; si ninguna lo tiene, primero se carga en la pista seleccionada (HOME vuelve a SOUNDS)</td></tr>
       <tr><td>5 · Grooves</td><td>GROOVES (también con SEQ)</td><td>No hay nivel inferior. SEQ abre la grilla GRID. HOME: vuelve a donde SEQ la abrió.</td></tr>
     </tbody>
   </table>
   </div>
-  <p>SAVE en ESCENARIO abre las SCENES de la canción (nivel 3). Desde el nivel 1, HOME abre ESCENARIO; desde ESCENARIO, HOME va a TRACKS, y desde TRACKS vuelve a ESCENARIO. GROOVES, abierta con SEQ, vuelve con HOME a donde se abrió. El visualizador ahora está en el menú (mantener HOME): <b>VISUALIZER</b>, OCT+ lo abre.</p>
+  <p>SAVE en ESCENARIO abre las PARTS de la canción (nivel 3). Desde el nivel 1, HOME abre ESCENARIO; desde ESCENARIO, HOME va a TRACKS, y desde TRACKS vuelve a ESCENARIO. GROOVES, abierta con SEQ, vuelve con HOME a donde se abrió. El visualizador ahora está en el menú (mantener HOME): <b>VISUALIZER</b>, OCT+ lo abre.</p>
 
-  <h3 id="capas">Sonidos, escenas y pistas: dónde se edita un sonido <span class="new">NEW</span></h3>
+  <h3 id="capas">Sonidos, partes y pistas: dónde se edita un sonido <span class="new">NEW</span></h3>
   <ul>
     <li><b>Los sonidos de la canción (1 a 7)</b> son fotos guardadas: no suenan por sí solos.</li>
-    <li><b>Una escena</b> dice cuál de ellos carga cada pista (T1, T2, T3) y qué hace la batería.</li>
+    <li><b>Una parte</b> dice cuál de ellos carga cada pista (T1, T2, T3) y qué hace la batería.</li>
     <li><b>Las pistas</b> (T1, T2, T3, DR) son los cuatro instrumentos que suenan de verdad. Las teclas tocan una de ellas, la <b>pista seleccionada</b> (ALGORITHM; LINK suma otras), y EDIT, ENV, LFO, FX y ARP editan siempre esa misma pista. En ESCENARIO aparece subrayada.</li>
     <li>Mantener <span class="btn">SAVE</span> 1 segundo guarda cada pista en el sonido del que vino.</li>
   </ul>
-  <p>En ensayo, si la canción tiene ediciones sin guardar, ENV / LFO (o SCN−/+ de una pedalera) primero muestran <b>NOT SAVED: AGAIN TO GO</b>: una escena nueva puede cargar otro sonido encima del editado. Volver a tocar antes de 2 segundos cambia la escena.</p>
+  <p>En ensayo, si la canción tiene ediciones sin guardar, ENV / LFO (o PART−/+ de una pedalera) primero muestran <b>NOT SAVED: AGAIN TO GO</b>: una parte nueva puede cargar otro sonido encima del editado. Volver a tocar antes de 2 segundos cambia la parte.</p>
 
   <h3 id="tracks">TRACKS: los instrumentos <span class="new">NEW</span></h3>
-  <p>Arriba: el BPM, PLAY / STOP, los cuatro pulsos del compás (encendidos al tocar, el primero en rojo) y el nombre de la escena en su color. Cada fila es una pista: el sonido de la canción que toca ("--" si la escena la calla; <b>link</b> si LINK la suma) y, en la batería, el groove de la escena (o KEYS / OFF). La barra es su volumen y lo que suena.</p>
+  <p>Arriba: el BPM, PLAY / STOP, los cuatro pulsos del compás (encendidos al tocar, el primero en rojo) y el nombre de la parte en su color. Cada fila es una pista: el sonido de la canción que toca ("--" si la parte la calla; <b>link</b> si LINK la suma) y, en la batería, el groove de la parte (o KEYS / OFF). La barra es su volumen y lo que suena.</p>
   <ul>
-    <li>KNOB 1 <b>SOUND</b>: el sonido de la escena en la pista seleccionada, que se escucha al momento (como en SCENES). En la batería, el siguiente sonido de batería de la canción.</li>
+    <li>KNOB 1 <b>SOUND</b>: el sonido de la parte en la pista seleccionada, que se escucha al momento (como en PARTS). En la batería, el siguiente sonido de batería de la canción.</li>
     <li>KNOB 2 <b>LEVEL</b>, KNOB 3 <b>SWING</b> (de la canción: los grooves de batería y el arpegiador sincronizado), KNOB 4 <b>PAN</b>.</li>
   </ul>
   <p><b>Mono o estéreo.</b> Todo se ajusta en estéreo. Menú (mantener HOME) → AUDIO → <b>OUTPUT</b>: <b>MONO</b> suma izquierda y derecha al final, sin tocar ninguna pista, para revisar o tocar un show en mono; <b>STEREO</b> lo devuelve. Se guarda con el setlist. Los sonidos anchos (unísono desafinado, chorus, paneos opuestos) pueden cambiar al sumarse: conviene revisarlos en mono en el ensayo. <span class="new">NEW</span></p>
@@ -258,7 +342,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     <div><h3>SONGS</h3><ul>
       <li>KNOB 1: espacio S01 a S27.</li>
       <li>KNOB 2: cargar. KNOB 3: borrar. KNOB 4: guardar (cada uno con dos giros).</li></ul>
-      <p>Guardar guarda los sonidos de las pistas, BPM, swing, tonalidad, escala, compás y escenas.</p></div></div>
+      <p>Guardar guarda los sonidos de las pistas, BPM, swing, tonalidad, escala, compás y partes.</p></div></div>
 
   <div class="shot"><img src="../img/name.png" alt="Página NAME" loading="lazy">
     <div><h3>NAME</h3><p>Nombre de la canción cargada, hasta 12 caracteres: KNOB 1 posición, KNOB 2 letra, KNOB 3 borra, KNOB 4 (dos giros) guarda. La pantalla no tiene tildes ni Ñ (por ejemplo, ULTIMA).</p></div></div>
@@ -266,8 +350,8 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <div class="note"><b>Canción en espera (CUE).</b> Si la música está sonando al elegir otra canción, queda en espera y se carga al tocar PLAY para detener. En SHOW, tocar otra vez el mismo botón (EDIT o GLO) la carga de inmediato.</div>
 </section>
 
-<section id="escenas">
-  <h2>5. Sonidos y escenas</h2>
+<section id="partes">
+  <h2>5. Sonidos y partes</h2>
   <div class="shot"><img src="../img/sounds.png" alt="Página SOUNDS" loading="lazy">
     <div><h3>SOUNDS</h3><p>Los 7 sonidos de la canción. La lista marca qué pista tiene cada uno (T1, T2, T3, DR), en el color de la pista.</p><p><span class="btn">SAVE</span> abre para editar el sonido del cursor: la pista que lo tiene o, si ninguna lo tiene, la pista seleccionada, donde primero se carga (la pantalla dice, por ejemplo, <b>RHODES ON T1</b>). Un sonido de batería va solo a DR y uno de sintetizador solo a T1 a T3; si no calza, la pantalla indica qué pista seleccionar. Mantener SAVE guarda las ediciones.</p><ul>
       <li>KNOB 1: sonido 1 a 7.</li>
@@ -275,29 +359,29 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
       <li>KNOB 3 (STORE): guarda el sonido de la pista seleccionada en ese número.</li>
       <li>KNOB 4 (CLEAR): lo vacía (no si una pista lo está usando).</li></ul></div></div>
 
-  <div class="shot"><img src="../img/scenes.png" alt="Página SCENES" loading="lazy">
-    <div><h3>SCENES</h3><p>Cada fila es una escena. La primera columna, bajo KNOB 1, muestra el número de escena, la batería (<b>DR</b>, <b>GR</b> o --) y una marca en la escena actual; las tres siguientes, bajo KNOB 2, 3 y 4 y en sus colores, muestran el sonido de las pistas 1, 2 y 3. KNOB 1 elige la escena; la última fila, <b>+ NEW</b>, crea una nueva copiando la anterior al girar otra perilla. KNOB 2, 3 y 4 eligen el sonido de las pistas 1, 2 y 3 ("--" = en silencio) y seleccionan esa pista, así las teclas tocan el sonido recién elegido.</p>
+  <div class="shot"><img src="../img/parts.png" alt="Página PARTS" loading="lazy">
+    <div><h3>PARTS</h3><p>Cada fila es una parte. La primera columna, bajo KNOB 1, muestra el número de parte, la batería (<b>DR</b>, <b>GR</b> o --) y una marca en la parte actual; las tres siguientes, bajo KNOB 2, 3 y 4 y en sus colores, muestran el sonido de las pistas 1, 2 y 3. KNOB 1 elige la parte; la última fila, <b>+ NEW</b>, crea una nueva copiando la anterior al girar otra perilla. KNOB 2, 3 y 4 eligen el sonido de las pistas 1, 2 y 3 ("--" = en silencio) y seleccionan esa pista, así las teclas tocan el sonido recién elegido.</p>
       <p>Si tres sonidos polifónicos suenan juntos aparece <b>3 POLY SOUNDS SHARE 8 VOICES</b>: se reparten las 8 voces.</p></div></div>
 
-  <h3>Cambiar el sonido de una escena</h3>
+  <h3>Cambiar el sonido de una parte</h3>
   <ol class="steps">
     <li>Arma el sonido en una pista: selecciónala y elige un preset con PRESETS, o edítalo con EDIT.</li>
     <li>Guárdalo en la canción: SAVE → <b>SOUNDS</b>, KNOB 1 elige el número (1 a 7) y KNOB 3 STORE (dos giros) lo guarda.</li>
-    <li>Asígnalo en SAVE → <b>SCENES</b>: KNOB 1 elige la escena y KNOB 2, 3 o 4 el sonido de la pista 1, 2 o 3. Se guarda solo.</li>
+    <li>Asígnalo en SAVE → <b>PARTS</b>: KNOB 1 elige la parte y KNOB 2, 3 o 4 el sonido de la pista 1, 2 o 3. Se guarda solo.</li>
   </ol>
 
-  <h3>SCENES 2 y SCENES 3</h3>
+  <h3>PARTS 2 y PARTS 3</h3>
   <ul>
-    <li><b>SCENES 2</b>: KNOB 2 <b>DRUMS</b>: OFF, KEYS (la batería suena solo desde las teclas) o un ritmo incluido (ver abajo); KNOB 3 FX: <b>SND</b> (los envíos a delay y reverb de cada sonido) o <b>DRY</b> (las tres pistas sin envíos); KNOB 4 borra la escena (dos giros; la escena 1 no se borra).</li>
-    <li><b>SCENES 3</b>: KNOB 2, 3 y 4, el arpegiador de las pistas 1, 2 y 3: <b>SND</b> (el que trae el sonido), OFF, UP, DN… PAT.</li>
+    <li><b>PARTS 2</b>: KNOB 2 <b>DRUMS</b>: OFF, KEYS (la batería suena solo desde las teclas) o un ritmo incluido (ver abajo); KNOB 3 FX: <b>SND</b> (los envíos a delay y reverb de cada sonido) o <b>DRY</b> (las tres pistas sin envíos); KNOB 4 borra la parte (dos giros; la parte 1 no se borra).</li>
+    <li><b>PARTS 3</b>: KNOB 2, 3 y 4, el arpegiador de las pistas 1, 2 y 3: <b>SND</b> (el que trae el sonido), OFF, UP, DN… PAT.</li>
   </ul>
-  <p>En SCENES 2, SCENES 3 y SCN LINK, la lista bajo cada perilla muestra, para cada escena, el valor que esa perilla ajusta en esa página (batería y FX, arpegiadores, LINK), no los sonidos. <span class="new">NEW</span></p>
-  <div class="shot" style="display:block"><h3>SCN LINK: tocar varias pistas a la vez <span class="new">NEW</span></h3>
-    <p>KNOB 2, 3 y 4 encienden <b>LINK</b> para las pistas 1, 2 y 3. En una escena con dos o tres pistas enlazadas, las teclas tocan todas las enlazadas a la vez, si la pista seleccionada es una de ellas. Cada pista toca la nota con su propia escala y transposición. Si una pista enlazada tiene el arpegiador andando, la nota se suma sin reiniciarlo. LINK viene apagado y se activa por escena. Cuenta las voces: tres sonidos polifónicos enlazados comparten las 8 voces.</p></div>
+  <p>En PARTS 2, PARTS 3 y PART LINK, la lista bajo cada perilla muestra, para cada parte, el valor que esa perilla ajusta en esa página (batería y FX, arpegiadores, LINK), no los sonidos. <span class="new">NEW</span></p>
+  <div class="shot" style="display:block"><h3>PART LINK: tocar varias pistas a la vez <span class="new">NEW</span></h3>
+    <p>KNOB 2, 3 y 4 encienden <b>LINK</b> para las pistas 1, 2 y 3. En una parte con dos o tres pistas enlazadas, las teclas tocan todas las enlazadas a la vez, si la pista seleccionada es una de ellas. Cada pista toca la nota con su propia escala y transposición. Si una pista enlazada tiene el arpegiador andando, la nota se suma sin reiniciarlo. LINK viene apagado y se activa por parte. Cuenta las voces: tres sonidos polifónicos enlazados comparten las 8 voces.</p></div>
 
   <h3>Ritmos de batería incluidos <span class="new">NEW</span></h3>
-  <p>En SCENES 2, KNOB 2 (<b>DRUMS</b>) elige el ritmo de la escena. Hay 22: ROCK, ROCK 2, POP, BALAD, HALF, FUNK, DISCO, HOUSE, HIPHOP, BREAK, DEMBOW, REGGAE, CUMBIA, BOSSA, SAMBA, SHUFL, JAZZ, 6/8, WALTZ, PERC, TOMS y CLICK (un metrónomo). Suena con <span class="btn">PLAY</span> al tempo de la canción, sigue el tap y cambia con la escena. Las teclas siguen tocando la batería encima.</p>
-  <p>Al cambiar de escena con la música sonando, el ritmo nuevo entra en el mismo lugar del compás, sin cortes de tiempo. En la lista de escenas, <b>GR</b> marca las escenas con ritmo y <b>DR</b> las que solo tienen batería por teclas.</p>
+  <p>En PARTS 2, KNOB 2 (<b>DRUMS</b>) elige el ritmo de la parte. Hay 22: ROCK, ROCK 2, POP, BALAD, HALF, FUNK, DISCO, HOUSE, HIPHOP, BREAK, DEMBOW, REGGAE, CUMBIA, BOSSA, SAMBA, SHUFL, JAZZ, 6/8, WALTZ, PERC, TOMS y CLICK (un metrónomo). Suena con <span class="btn">PLAY</span> al tempo de la canción, sigue el tap y cambia con la parte. Las teclas siguen tocando la batería encima.</p>
+  <p>Al cambiar de parte con la música sonando, el ritmo nuevo entra en el mismo lugar del compás, sin cortes de tiempo. En la lista de partes, <b>GR</b> marca las partes con ritmo y <b>DR</b> las que solo tienen batería por teclas.</p>
 
   <h3>Tus propios grooves <span class="new">NEW</span></h3>
   <p>Hay 8 espacios, <b>USER 1</b> a <b>USER 8</b>, que se guardan con el setlist y sirven para cualquier canción.</p>
@@ -305,24 +389,24 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     <li>En SAVE → <b>GROOVES</b>, KNOB 1 elige un ritmo como punto de partida y KNOB 2 <b>LOAD</b> (dos giros) lo carga en la batería. También se puede partir de cero.</li>
     <li>En GROOVES, tocar <span class="btn">SEQ</span>: se abre la grilla <b>GRID</b> de batería (SEQ o HOME vuelven a GROOVES). KNOB 1 elige el sonido; cada tecla blanca prende o apaga un paso; KNOB 4 cambia la intensidad del golpe. Con <span class="btn">PLAY</span> se escucha mientras se edita.</li>
     <li>De vuelta en GROOVES, elige un USER con KNOB 1 y gira KNOB 3 <b>SAVE</b> dos veces. KNOB 4 <b>CLEAR</b> (dos giros) lo borra.</li>
-    <li>En SCENES 2 → DRUMS, después de los 22 incluidos aparecen USER 1 a USER 8.</li>
+    <li>En PARTS 2 → DRUMS, después de los 22 incluidos aparecen USER 1 a USER 8.</li>
   </ol>
-  <p>Un groove propio guarda hasta 16 pasos y hasta 6 sonidos (los 6 con más golpes; si hay más, el aviso dice <b>SAVED: 6 SOUNDS KEPT</b>). Lo editado en la grilla se reemplaza al pasar a una escena con otro ritmo: conviene guardarlo antes.</p>
+  <p>Un groove propio guarda hasta 16 pasos y hasta 6 sonidos (los 6 con más golpes; si hay más, el aviso dice <b>SAVED: 6 SOUNDS KEPT</b>). Lo editado en la grilla se reemplaza al pasar a una parte con otro ritmo: conviene guardarlo antes.</p>
 
-  <h3>Cambiar de escena sin cortar las colas</h3>
+  <h3>Cambiar de parte sin cortar las colas</h3>
   <ul>
-    <li>Una pista que tiene el mismo sonido en las dos escenas sigue sonando sin cambios.</li>
-    <li>Una pista que la escena nueva deja en silencio ("--") suelta sus notas y deja sonar su release completo; no toma notas nuevas.</li>
-    <li>Si la escena nueva pone otro sonido en esa misma pista, el sonido anterior se apaga en pocos milisegundos (una pista tiene un solo motor). Para una cola larga entre estrofa y coro, es recomendable poner el sonido del coro en otra pista y dejar la de la estrofa en "--".</li>
+    <li>Una pista que tiene el mismo sonido en las dos partes sigue sonando sin cambios.</li>
+    <li>Una pista que la parte nueva deja en silencio ("--") suelta sus notas y deja sonar su release completo; no toma notas nuevas.</li>
+    <li>Si la parte nueva pone otro sonido en esa misma pista, el sonido anterior se apaga en pocos milisegundos (una pista tiene un solo motor). Para una cola larga entre estrofa y coro, es recomendable poner el sonido del coro en otra pista y dejar la de la estrofa en "--".</li>
     <li>El delay y la reverb siguen sonando siempre.</li>
   </ul>
 
-  <p>Un punto en la lista de escenas marca las que tienen arpegiador, FX o LINK propios. Esos ajustes no se graban en el sonido: al volver a una escena en SND, cada sonido recupera los suyos.</p>
+  <p>Un punto en la lista de partes marca las que tienen arpegiador, FX o LINK propios. Esos ajustes no se graban en el sonido: al volver a una parte en SND, cada sonido recupera los suyos.</p>
 
-  <div class="shot"><img src="../img/scn-name.png" alt="Página SCN NAME" loading="lazy">
-    <div><h3>SCN NAME</h3><p>Nombre y color de la escena: KNOB 2 posición, KNOB 3 letra (hasta 6; el espacio borra), KNOB 4 <b>COLOR</b>. Cada escena nueva toma un color distinto de una lista de 8, que se puede cambiar. En ESCENARIO, la escena se ve en una franja de su color, con su nombre (sin nombre: "SCENE 2").</p></div></div>
+  <div class="shot"><img src="../img/part-name.png" alt="Página PART NAME" loading="lazy">
+    <div><h3>PART NAME</h3><p>Nombre y color de la parte: KNOB 2 posición, KNOB 3 letra (hasta 6; el espacio borra), KNOB 4 <b>COLOR</b>. Cada parte nueva toma un color distinto de una lista de 8, que se puede cambiar. En ESCENARIO, la parte se ve en una franja de su color, con su nombre (sin nombre: "PART 2").</p></div></div>
 
-  <p>Las escenas se guardan solas 1,5 segundos después del último cambio (con la música detenida) y al guardar la canción.</p>
+  <p>Las partes se guardan solas 1,5 segundos después del último cambio (con la música detenida) y al guardar la canción.</p>
 
   <h3>Notas que quedan sonando (HOLD)</h3>
   <p>En <span class="btn">ARP</span> → ARP 2 → <b>HOLD</b>, con el arpegiador en OFF:</p>
@@ -342,7 +426,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     <li>KNOB 3 <b>CLEAR</b> (dos giros): borra todo el patrón.</li>
     <li>KNOB 4 <b>MODE</b>: PAT lo activa; hacia la izquierda, OFF.</li>
   </ul>
-  <p>Cada nota, y cada racha de silencios o ligaduras, es un evento: hasta 16 eventos y hasta 64 pasos (4 compases a 1/16; el contador muestra los pasos usados de 64). Cada paso dura un tick de RATE, así que las notas caen justo donde se ponen. La velocidad, el gate, el swing y las octavas son los de ARP y ARP 2. HOLD también funciona: con HOLD ON, el patrón sigue después de soltar la tecla. Cada sonido de la canción guarda su propio patrón al guardar la canción, y una escena puede activar PAT en SCENES 3.</p>
+  <p>Cada nota, y cada racha de silencios o ligaduras, es un evento: hasta 16 eventos y hasta 64 pasos (4 compases a 1/16; el contador muestra los pasos usados de 64). Cada paso dura un tick de RATE, así que las notas caen justo donde se ponen. La velocidad, el gate, el swing y las octavas son los de ARP y ARP 2. HOLD también funciona: con HOLD ON, el patrón sigue después de soltar la tecla. Cada sonido de la canción guarda su propio patrón al guardar la canción, y una parte puede activar PAT en PARTS 3.</p>
   <div class="note">Desde la versión 0.2, una canción tiene 7 sonidos en lugar de 8: el espacio del octavo guarda los patrones. Las canciones guardadas antes se leen sin problema, pero pierden su sonido 8.</div>
 
   <h3>Sonidos más gruesos: varios osciladores</h3>
@@ -357,12 +441,12 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
 <section id="escenario">
   <h2>6. Pantalla ESCENARIO y modo Show</h2>
   <div class="shot"><img src="../img/escenario-ensayo.png" alt="Pantalla ESCENARIO en ensayo" loading="lazy">
-    <div><h3>ESCENARIO</h3><p>Arriba: el modo (<span class="reh">REH</span> o <span class="show">SHOW</span>), la posición en el setlist, la escena y si suena (PLAY/STOP). Al centro: nombre de la canción, sonidos que suenan y BPM. Abajo: tonalidad, escala, compás y la siguiente canción.</p>
+    <div><h3>ESCENARIO</h3><p>Arriba: el modo (<span class="reh">REH</span> o <span class="show">SHOW</span>), la posición en el setlist, la parte y si suena (PLAY/STOP). Al centro: nombre de la canción, sonidos que suenan y BPM. Abajo: tonalidad, escala, compás y la siguiente canción.</p>
       <p>Se abre con <span class="btn">HOME</span> desde TRACKS o desde el nivel superior de las páginas de canciones.</p></div></div>
 
   <div class="shot"><img src="../img/stage.png" alt="Capa STAGE" loading="lazy">
     <div><h3>Capa STAGE</h3><p>En SHOW, tocar <span class="btn">SEQ</span> y luego una tecla blanca. En REH, mantener <span class="btn">SEQ</span> y tocar una tecla blanca. <span class="new">NEW</span></p><ul>
-      <li>Teclas blancas 1 a 8: escena 1 a 8.</li>
+      <li>Teclas blancas 1 a 8: parte 1 a 8.</li>
       <li>Teclas blancas 9 a 15: sonido 1 a 7 en la pista seleccionada.</li></ul>
       <p>Esa tecla no suena. En SHOW, SEQ otra vez cierra la capa sin cambios.</p></div></div>
 
@@ -371,7 +455,7 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     <li>Mantener <span class="btn">HOME</span> 3 segundos en ESCENARIO. Una barra muestra el avance; si se suelta antes, no pasa nada.</li>
     <li>Si la canción tiene cambios sin guardar aparece <b>NOT SAVED</b>: <span class="btn">GLO</span> guarda y entra, <span class="btn">EDIT</span> descarta y entra, <span class="btn">HOME</span> cancela.</li>
     <li>Si el FM-1 se apaga en SHOW, al encender vuelve a SHOW con la primera canción del setlist.</li>
-    <li>Tras un reinicio que no es un apagado (el watchdog o una falla), el FM-1 vuelve de inmediato a la canción y la escena que estaba tocando, en el mismo modo, detenido, y muestra <b>RESUMED</b>. Solo una vez: un segundo reinicio antes de 10 segundos da el arranque habitual. <span class="new">NEW</span></li>
+    <li>Tras un reinicio que no es un apagado (el watchdog o una falla), el FM-1 vuelve de inmediato a la canción y la parte que estaba tocando, en el mismo modo, detenido, y muestra <b>RESUMED</b>. Solo una vez: un segundo reinicio antes de 10 segundos da el arranque habitual. <span class="new">NEW</span></li>
     <li>Al encender en ENSAYO, se abre la pantalla ESCENARIO con la primera canción del setlist (con el setlist vacío, la primera canción guardada). Los cambios que no se guardaron en una canción no se recuperan. <span class="new">NEW</span></li>
     <li>En SHOW, un toque de <span class="btn">HOME</span> muestra el setlist; otro toque vuelve.</li>
   </ul>
@@ -403,9 +487,9 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
     <thead><tr><th>Acción</th><th>Por defecto</th><th>Qué hace</th></tr></thead>
     <tbody>
       <tr><td>SONG- / SONG+</td><td>CC 20 / 21</td><td>Canción anterior / siguiente del setlist</td></tr>
-      <tr><td>SCN- / SCN+</td><td>CC 22 / 23</td><td>Escena anterior / siguiente</td></tr>
+      <tr><td>PART- / PART+</td><td>CC 22 / 23</td><td>Parte anterior / siguiente</td></tr>
       <tr><td>TAP</td><td>CC 24</td><td>Tap tempo (dos toques o más fijan el BPM, con el promedio de los últimos). Cada toque marca además un tiempo: la música se mueve al tiempo más cercano, así que un solo toque la vuelve a alinear con la banda sin cambiar el BPM.</td></tr>
-      <tr><td>SCN1-8</td><td>CC 25</td><td>Escena 1 a 8 directa: un CC por su valor (0 a 7); una NOTE n con las notas n a n+7</td></tr>
+      <tr><td>PART#</td><td>CC 25</td><td>Parte 1 a 8 directa: un CC por su valor (0 a 7); una NOTE n con las notas n a n+7</td></tr>
       <tr><td>SND- / SND+</td><td>CC 26 / 27</td><td>Sonido anterior / siguiente de la canción en la pista seleccionada</td></tr>
       <tr><td>LATCH</td><td>CC 28</td><td>Mantiene una tecla en la pista seleccionada (la tónica de la canción desde C4): su sonido queda sostenido, o su arpegio o PAT sigue sonando. Otra vez: la suelta. Un cambio de canción también la suelta.</td></tr>
       <tr><td>MUTE</td><td>CC 29</td><td>Silencia el FM-1 de inmediato y suelta todas las notas; STAGE muestra MUTE en rojo. Otra vez: vuelve el sonido.</td></tr>
@@ -419,11 +503,11 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
 <section id="mensajes">
   <h2>8. Mensajes y problemas frecuentes</h2>
   <dl class="faq">
-    <dt>Una pista no suena</dt><dd>La escena actual la tiene en silencio ("--" en SCENES), o en la lista de sonidos no tiene ninguno asignado.</dd>
+    <dt>Una pista no suena</dt><dd>La parte actual la tiene en silencio ("--" en PARTS), o en la lista de sonidos no tiene ninguno asignado.</dd>
     <dt>Elegí otra canción y no cambia</dt><dd>La música está sonando: la canción quedó en espera (NEXT). Se carga al detener con PLAY; en SHOW, también al tocar otra vez el mismo botón.</dd>
     <dt>SHOW LOCK</dt><dd>Ese control está bloqueado en SHOW. Para editar, volver a REH (mantener HOME 3 s).</dd>
     <dt>EXT CLOCK</dt><dd>El tempo viene de un reloj MIDI externo (GLO → SYSTEM → SYNC en USB o TRS), así que el tap tempo no cambia el BPM.</dd>
-    <dt>FIRST SCENE / LAST SCENE</dt><dd>No hay más escenas en esa dirección.</dd>
+    <dt>FIRST PART / LAST PART</dt><dd>No hay más partes en esa dirección.</dd>
     <dt>END OF SET</dt><dd>La canción cargada es la última del setlist.</dd>
     <dt>¿Dónde quedó el sample USR4?</dt><dd>Su memoria guarda las canciones. USR1 a USR3 siguen disponibles.</dd>
   </dl>

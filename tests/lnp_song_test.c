@@ -900,7 +900,7 @@ int main(void)
         CHECK(rd[0].name[0] == 'A' && rd[0].arp[1] == 1 && !rd[0].dry && rd[0].col == 2,
               "the scene's name, colour and arp saved with the setlist");
         lnp_scene_step(0);
-        CHECK(strcmp(ui.msg, "SCENE A") == 0, "said by its name (%s)", ui.msg);
+        CHECK(strcmp(ui.msg, "PART A") == 0, "said by its name (%s)", ui.msg);
         lnp_knob(GR_LSCN3, 2, -1);
         lnp_sn_pos = 0;
         lnp_knob(GR_LSCNN, 2, -1);
@@ -950,7 +950,7 @@ int main(void)
         LNP_MIN(0xB4u, 25, 1);
         CHECK(lnp_scene == 1, "CC 25 = 1: scene 2");
         LNP_MIN(0xB4u, 25, 7);
-        CHECK(lnp_scene == 1 && strcmp(ui.msg, "NO SUCH SCENE") == 0, "CC 25 = 7: no scene 8");
+        CHECK(lnp_scene == 1 && strcmp(ui.msg, "NO SUCH PART") == 0, "CC 25 = 7: no scene 8");
         bpm0 = song.g[G_BPM];
         for (i0 = 0; i0 < 3u; i0++) {                    /* CC 24: tap tempo, ~113 BPM (500 ms + the frames) */
             LNP_MIN(0xB4u, 24, 127);

@@ -61,7 +61,7 @@ typedef struct {
     uint8_t arp[3];                              /* tracks 1..3's arpeggiator: 0 the sound's own, else 1 + P_AMODE */
     uint8_t dry;                                 /* bit t: track t without its DLY / REV sends (0: the sound's); bit 3 + t:
                                                   * track t linked (6.4: the keys play the linked tracks together) */
-    char name[6];                                /* ASCII 32..126, 0-padded; empty: "SCN n" (phase 3, v2) */
+    char name[6];                                /* ASCII 32..126, 0-padded; empty: "PART n" (phase 3, v2) */
     uint8_t col;                                 /* its colour: 0 by its number (LNP_SCOL), 1..8 one of them (phase 6) */
 } lnp_scn_t;
 /* 7.2: the user grooves, made on the DRUMS GRID and kept with the setlist: up to 16 steps, 6 sounds (lanes), each row
@@ -88,7 +88,7 @@ typedef struct {
 #define LNP_PED_OK 0xA5u
 enum { LNP_PA_SONGD, LNP_PA_SONGU, LNP_PA_SCND, LNP_PA_SCNU, LNP_PA_TAP, LNP_PA_SCN, LNP_PA_SNDD, LNP_PA_SNDU,
        LNP_PA_LATCH, LNP_PA_MUTE };
-static const char *const LNP_PAN[LNP_PA] = {"SONG-", "SONG+", "SCN-", "SCN+", "TAP", "SCN1-8", "SND-", "SND+",
+static const char *const LNP_PAN[LNP_PA] = {"SONG-", "SONG+", "PART-", "PART+", "TAP", "PART#", "SND-", "SND+",
                                             "LATCH", "MUTE"};
 static uint8_t lnp_ped[LNP_PA], lnp_pact;
 static uint16_t lnp_latch;                       /* the latched key, as seq.c lnp_lreq has it (0: none) */
@@ -853,7 +853,7 @@ UI_SMALL static void lnp_scene_go(uint32_t n)            /* scene n, heard at on
     lnp_scene_apply(n, 0);
     if (!lnp_scn_name(n, b))
         fmt_int(b, (int32_t)n + 1);
-    ui_say("SCENE ", b);
+    ui_say("PART ", b);
 }
 static int lnp_unsaved(void);
 static uint32_t lnp_nsv;                                 /* the scene change held back (NOT SAVED), since */
@@ -863,7 +863,7 @@ UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next 
     if (lnp_cur == LNP_NONE)
         return;
     if (n < 0 || n >= (int32_t)lnp_scn_count()) {
-        ui_message(n < 0 ? "FIRST SCENE" : "LAST SCENE");
+        ui_message(n < 0 ? "FIRST PART" : "LAST PART");
         return;
     }
     if (!lnp_show && n != (int32_t)lnp_scene && (!lnp_nsv || (int32_t)(fm1_ms - lnp_nsv) > 2000) && lnp_unsaved()) {   /* rehearsal, edits not saved: */
@@ -986,7 +986,7 @@ UI_SMALL static void lnp_midi_poll(void)
                 if (lnp_cur != LNP_NONE && sc < lnp_scn_count())
                     lnp_scene_go(sc);
                 else
-                    ui_message("NO SUCH SCENE");
+                    ui_message("NO SUCH PART");
                 continue;
             }
             if (c != m)
@@ -1393,7 +1393,7 @@ UI_SMALL static void lnp_graph_scnn(void) /* the scene's name, large, its charac
     uint32_t i, x = 48;
     char c[2] = {0, 0};
     if (lnp_scn_sel >= lnp_scn_count()) {
-        cv_text(14, 40, &FONT_S, "PICK A SCENE (KNOB 1)", C_DIM);
+        cv_text(14, 40, &FONT_S, "PICK A PART (KNOB 1)", C_DIM);
         return;
     }
     tag[0] = (char)('1' + lnp_scn_sel);
@@ -1493,7 +1493,7 @@ UI_SMALL static void lnp_graph(uint32_t g)
 {
     if ((g == GR_LSND || LNP_SCNPG(g)) && lnp_cur == LNP_NONE) {
         cv_text(14, 30, &FONT_S, "LOAD OR SAVE A SONG", C_DIM);
-        cv_text(14, 48, &FONT_S, g == GR_LSND ? "FOR ITS SOUNDS" : "FOR ITS SCENES", C_DIM);
+        cv_text(14, 48, &FONT_S, g == GR_LSND ? "FOR ITS SOUNDS" : "FOR ITS PARTS", C_DIM);
         return;
     }
     if (LNP_SCNPG(g) && g != GR_LSCNN) {
@@ -1603,7 +1603,7 @@ UI_SMALL static void lnp_cols_scn(uint32_t g)
     if (lnp_scn_sel >= LNP_SCN || (lnp_scn_sel > lnp_scn_count()))
         lnp_scn_sel = (uint8_t)(lnp_scn_count() < LNP_SCN ? lnp_scn_count() : LNP_SCN - 1u);
     fmt_int(val, (int32_t)lnp_scn_sel + 1);
-    draw_column(0, "SCENE", !on ? "--" : ex ? val : "NEW", "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
+    draw_column(0, "PART", !on ? "--" : ex ? val : "NEW", "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
     if (g == GR_LSCN2) {
         uint32_t gq = ex ? lnp_scn_groove(&lnp_scn[lnp_scn_sel]) : 0u;
         if (gq)
@@ -2025,10 +2025,10 @@ UI_SMALL static void lnp_knob_scn(uint32_t g, uint32_t slot, int32_t steps)
     } else if (slot == 3u && steps > 0) {
         uint32_t i;
         if (!sc) {
-            ui_message("SCENE 1 STAYS");
+            ui_message("PART 1 STAYS");
             return;
         }
-        if (!lnp_armed(0xD8u, "ERASE SCENE"))
+        if (!lnp_armed(0xD8u, "ERASE PART"))
             return;
         for (i = sc; i + 1u < LNP_SCN; i++)
             lnp_scn[i] = lnp_scn[i + 1u];
@@ -2038,7 +2038,7 @@ UI_SMALL static void lnp_knob_scn(uint32_t g, uint32_t slot, int32_t steps)
             lnp_scn_sel = (uint8_t)(n - 1u);
         lnp_scene_apply(lnp_scn_sel, 0);
         lnp_set_touch();
-        ui_message("SCENE ERASED");
+        ui_message("PART ERASED");
         return;
     } else {
         return;
@@ -2227,9 +2227,9 @@ UI_SMALL static void lnp_stage_draw(void)
         str_cpy(b + 5, "--", 3);
     }
     cv_text(48, 2, &FONT_S, b, C_GRAY);
-    if (lnp_cur != LNP_NONE) {                           /* the scene: "SCN 2/3", "VERSO 2/3" when named */
+    if (lnp_cur != LNP_NONE) {                           /* the scene: "PART 2/3", "VERSO 2/3" when named */
         if (!lnp_scn_name(lnp_scene, b))
-            str_cpy(b, "SCN", sizeof b);
+            str_cpy(b, "PART", sizeof b);
         str_cpy(b + str_len(b), " ", 2);
         fmt_int(b + str_len(b), (int32_t)lnp_scene + 1);
         str_cpy(b + str_len(b), "/", 2);
@@ -2248,8 +2248,8 @@ UI_SMALL static void lnp_stage_draw(void)
     lnp_big(24, nm, lnp_cur != LNP_NONE ? C_WHITE : C_DIM, 3, 2);
     if (lnp_cur != LNP_NONE) {                           /* phase 6: the scene, a band in its colour */
         if (!lnp_scn_name(lnp_scene, nm)) {
-            str_cpy(nm, "SCENE ", sizeof nm);
-            fmt_int(nm + 6, (int32_t)lnp_scene + 1);
+            str_cpy(nm, "PART ", sizeof nm);
+            fmt_int(nm + 5, (int32_t)lnp_scene + 1);
         }
         cv_rect(0, 68, 240, 18, LNP_SCOL[lnp_scn_col(lnp_scene)]);
         cv_text(120 - (int32_t)text_w(&FONT_S, nm) / 2, 71, &FONT_S, nm, C_BLACK);
@@ -2275,7 +2275,7 @@ UI_SMALL static void lnp_stage_draw(void)
     cv_begin(240, 120, C_BLACK);                         /* the bottom: BPM, key and time, the next song */
     if (lnp_pick) {                                      /* STAGE (SEQ in Show): a key picks */
         lnp_big(4, "PICK", TE_COL[1], 1, 1);
-        cv_text(8, 46, &FONT_S, "WHITE KEYS 1-8   SCENE", TE_COL[1]);
+        cv_text(8, 46, &FONT_S, "WHITE KEYS 1-8   PART", TE_COL[1]);
         cv_text(8, 64, &FONT_S, "WHITE KEYS 9-15  SOUND", TE_COL[3]);
         cv_text(8, 82, &FONT_S, "SEQ  CLOSE", C_GRAY);
         cv_blit(0, 120);
@@ -2560,8 +2560,8 @@ UI_SMALL static uint16_t lnp_trk_label(uint32_t i, char *b, char *e)
         return 0;
     if (i >= NTRK) {
         if (!lnp_scn_name(lnp_scene, b)) {
-            str_cpy(b, "SCENE ", 12);
-            fmt_int(b + 6, (int32_t)lnp_scene + 1);
+            str_cpy(b, "PART ", 12);
+            fmt_int(b + 5, (int32_t)lnp_scene + 1);
         }
         return LNP_SCOL[lnp_scn_col(lnp_scene)];
     }
@@ -2778,7 +2778,7 @@ UI_SMALL static void lnp_pick_key(uint32_t k)
         if ((uint32_t)w < lnp_scn_count())
             lnp_scene_go((uint32_t)w);
         else
-            ui_message("NO SUCH SCENE");
+            ui_message("NO SUCH PART");
     } else if (!lnp_snd_pick((uint32_t)w - 8u)) {
         ui_message("NO SUCH SOUND");
     }
