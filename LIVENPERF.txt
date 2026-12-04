@@ -222,7 +222,9 @@ Measure the CPU load on the FM-1 (GLO > SYSTEM, KNOB 4) before playing live. The
 at about 2x SLOOP's reference case (DIGITAL + PHASE + VOICE, 3 + 3 + 2 notes, drums): the CPU %
 of that case on the FM-1, times that figure, is the show's. A scene change costs no more than the
 show itself. The figures are host ratios, not FM-1 measurements.
-Flash: about 3.5 KB left (the build measures it every time).
+Flash: about 3.8 KB left (the build measures it every time). Stack: the build log estimates the worst chain
+(tools/lnp_stack.py): about 1.4 KB for the audio interrupt and 1.5 KB for the main loop, before the
+engines reached through pointers (the heaviest adds about 1.3 KB), of 7.9 KB and 24 KB.
 
 CREDITS
 -------
