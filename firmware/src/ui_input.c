@@ -1322,16 +1322,10 @@ UI_SMALL static void ui_input(void)
             break;
         }
         case B_ENV:
-            if (lnp_stage)                              /* LIVEnPERF: on the stage screen, the scenes */
-                lnp_scene_step(-1);
-            else
-                open_family(FAM_ENV);
+            open_family(FAM_ENV);                       /* (LIVEnPERF: the parts on STAGE are Show's) */
             break;
         case B_LFO:
-            if (lnp_stage)
-                lnp_scene_step(1);
-            else
-                open_family(FAM_LFO);
+            open_family(FAM_LFO);
             break;
         default:
             break;

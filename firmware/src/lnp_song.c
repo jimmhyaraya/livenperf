@@ -940,8 +940,8 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
     ui.force = 1;
 }
 /* phase 6: the scenes' colours, told apart on the small screen (a scene's own, or by its number: each new one another) */
-static const uint16_t LNP_SCOL[8] = {RGB(60, 140, 255), RGB(60, 220, 120), RGB(255, 210, 40), RGB(255, 140, 40),
-                                     RGB(255, 70, 70), RGB(230, 100, 230), RGB(60, 215, 230), RGB(225, 225, 225)};
+static const uint16_t LNP_SCOL[8] = {RGB(110, 155, 224), RGB(108, 190, 140), RGB(227, 207, 92), RGB(224, 102, 74),
+                                     RGB(208, 84, 112), RGB(183, 127, 196), RGB(111, 194, 201), RGB(216, 208, 196)};
 static const char *const LNP_SCOLN[8] = {"BLUE", "GREEN", "YELLW", "ORANG", "RED", "PINK", "CYAN", "WHITE"};
 UI_SMALL static uint32_t lnp_scn_col(uint32_t n)           /* scene n's colour, 0..7 */
 {
@@ -1138,6 +1138,16 @@ UI_SMALL static void lnp_midi_poll(void)
 UI_SMALL static void lnp_poll(void)
 {
     lnp_midi_poll();
+    if (!(lnp_set.rsv[2] & 0x80u)) {                     /* (once, after the boot's settings: the AMBER identity over a
+                                                          * palette kept from before; COLOR picks another after, kept) */
+        lnp_set.rsv[2] |= 0x80u;
+        theme_on = 0;
+        settings.palette = 1;
+        palette_set(1);
+        settings_later = 1;
+        lnp_set_touch();
+        ui.force = 1;
+    }
     lnp_drlink();
     if (lnp_rst.cur != lnp_cur || lnp_rst.scene != lnp_scene || lnp_rst.show != lnp_show ||
         (lnp_rst.tries && fm1_ms >= 10000u) || !lnp_rst_ok())
@@ -1579,17 +1589,18 @@ UI_SMALL static void lnp_graph_scn(uint32_t g) /* the scenes: tracks 1..3's soun
             cv_rect(4, y + 6, 3, 3, C_WHITE);
         tag[0] = (char)('1' + sc);
         tag[1] = 0;
-        cv_text(12, y, &FONT_S, sc == n ? "+" : tag, sc == n ? C_GRAY : LNP_INK(C_GRAY));
+        cv_text(8, y, &FONT_S, sc == n ? "+" : tag, sc == n ? C_GRAY : LNP_INK(C_GRAY));
         if (sc == n) {
-            cv_text(26, y, &FONT_S, sel ? "NEW (SAVE)" : "NEW", sel ? C_WHITE : C_DIM);
+            cv_text(20, y, &FONT_S, sel ? "NEW (SAVE)" : "NEW", sel ? C_WHITE : C_DIM);
             break;
         }
-        cv_text(24, y, &FONT_S, lnp_scn_groove(&lnp_scn[sc]) ? "GR" : (lnp_scn[sc].drum & 1u) ? "DR" : "--",
-                LNP_INK((lnp_scn[sc].drum & 1u) ? C_GRAY : C_DIM));
-        if (sc == lnp_scene)
-            cv_text(44, y, &FONT_S, "<", LNP_INK(C_WHITE));
-        if (lnp_scn[sc].dry || lnp_scn[sc].arp[0] || lnp_scn[sc].arp[1] || lnp_scn[sc].arp[2])
-            cv_rect(54, y + 5, 3, 3, LNP_INK(TE_COL[0]));          /* (its own arp / FX / LINK: a dot) */
+        if (lnp_scn_name(sc, nm)) {                  /* (Jim 2026-12-04: the part's name, not its drums: "DR" read
+                                                      * as a name; the drums are on PARTS 2) */
+            nm[5] = 0;
+            cv_text(18, y, &FONT_S, nm, LNP_INK(C_AMB));
+        }
+        if (sc == lnp_scene)                         /* (the part playing: its stripe wider; filled, a black one) */
+            cv_rect(fill ? 1 : 3, y - 1, 3, 17, fill ? C_BLACK : LNP_SCOL[lnp_scn_col(sc)]);
         for (t = 0; t < 3u; t++) {                   /* (QA 5: each page shows what its knobs set) */
             const lnp_scn_t *q = &lnp_scn[sc];
             uint32_t w = q->snd[t], a, on = 1;
@@ -1780,8 +1791,16 @@ UI_SMALL static void lnp_cols_scn(uint32_t g)
     uint32_t t;
     if (lnp_scn_sel >= LNP_SCN || (lnp_scn_sel > lnp_scn_count()))
         lnp_scn_sel = (uint8_t)(lnp_scn_count() < LNP_SCN ? lnp_scn_count() : LNP_SCN - 1u);
-    fmt_int(val, (int32_t)lnp_scn_sel + 1);
-    draw_column(0, "PART", !on ? "--" : ex ? val : "NEW", "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
+    {                                                /* (Jim 2026-12-04: which part these pages edit, by its name:
+                                                      * "PART 2" over "VERSE"; unnamed, its number) */
+        char lb[8];
+        int nmd = ex && lnp_scn_name(lnp_scn_sel, val);
+        str_cpy(lb, "PART ", sizeof lb);
+        fmt_int(lb + 5, (int32_t)lnp_scn_sel + 1);
+        if (!nmd)
+            fmt_int(val, (int32_t)lnp_scn_sel + 1);
+        draw_column(0, nmd ? lb : "PART", !on ? "--" : ex ? val : "NEW", "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
+    }
     if (g == GR_LSCN2) {
         uint32_t gq = ex ? lnp_scn_groove(&lnp_scn[lnp_scn_sel]) : 0u;
         if (gq)
@@ -2697,7 +2716,10 @@ UI_SMALL static void lnp_stage_draw(void)
         fmt_int(b + 5, song.octave > 0 ? song.octave : -song.octave);
         cv_text(4, 44, &FONT_S, b, C_AMB);
     }
-    cv_text(120 - (int32_t)text_w(&FONT_S, LNP_HINT) / 2, 87, &FONT_S, LNP_HINT, C_DIM);   /* the stage's buttons */
+    {
+        const char *h = lnp_show ? LNP_HINT : "SAVE:SETLIST  HOME 3S:SHOW";
+        cv_text(120 - (int32_t)text_w(&FONT_S, h) / 2, 87, &FONT_S, h, C_DIM);
+    }   /* the stage's buttons */
     nx = lnp_cue != LNP_NONE ? (int32_t)lnp_cue : at >= 0 && at + 1 < (int32_t)lnp_set.n ? lnp_set.slot[at + 1] : -1;
     if (nx >= 0) {
         str_cpy(b, lnp_cue != LNP_NONE ? "NEXT: " : "THEN: ", sizeof b);
@@ -2719,16 +2741,12 @@ UI_SMALL static void lnp_stage_draw(void)
 
 /* a layer button tapped on the stage: EDIT / GLO walk the set (1: taken); SAVE goes into the song (0: lnp_save_tap);
  * FX, SEL and ARP (a sound's pages) wait under SAVE, as in Show */
-UI_SMALL static int lnp_stage_tap(uint32_t layer)
+UI_SMALL static int lnp_stage_tap(uint32_t layer)    /* (Jim, 2026-12-04: in rehearsal STAGE is the top screen only,
+                                                       * the buttons open their pages, GLO the unit's; the stage
+                                                       * controls are Show's, lnp_show_input) */
 {
-    if (layer == LY_ERASE || layer == LY_MIX) {
-        lnp_step(layer == LY_MIX ? 1 : -1);
-        return 1;
-    }
-    if (layer == LY_SONG)
-        return 0;                                        /* (SAVE: into the song, lnp_save_tap) */
-    ui_message("SAVE: INTO THE SONG");
-    return 1;
+    (void)layer;
+    return 0;
 }
 
 /* ------------------------------------------------------------ Show mode --- */
@@ -2888,7 +2906,7 @@ UI_SMALL static void lnp_stage_knob(uint32_t k, int32_t st)
         u = "%";
     } else {
         lnp_pfx = (uint8_t)(((int32_t)lnp_pfx + (st > 0 ? 1 : -1) + (int32_t)PUNCH_NFX) % (int32_t)PUNCH_NFX);
-        lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & 3u) | (uint32_t)lnp_pfx << 2);
+        lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & 0x83u) | (uint32_t)lnp_pfx << 2);
         if (!lnp_show)
             lnp_set_touch();                             /* (kept with the set; in Show, nothing written) */
         if (lnp_pon)

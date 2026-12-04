@@ -160,7 +160,7 @@ static volatile uint8_t ly_lock = LY_PLAY;
 #ifndef LNP_SEQ_UI
 #define LNP_SEQ_UI 0                     /* 1: SLOOP's sequencer interface as it was (its host tests: tests/run_tests.sh) */
 #endif
-#define LNP_LY_REH (LNP_SEQ_UI ? 0u : (1u << LY_ERASE) | (1u << LY_STEP) | (1u << LY_SONG))
+#define LNP_LY_REH (LNP_SEQ_UI ? 0u : (1u << LY_ERASE) | (1u << LY_STEP) | (1u << LY_SONG) | (1u << LY_MIX))   /* (MIX: GLO held, SLOOP's mute / solo; off, Jim 2026-12-04) */
 static volatile uint8_t lnp_ly_off = LNP_LY_REH;
 static volatile uint8_t lnp_kb_pick;     /* Show's STAGE layer open: a key picks a scene / sound, plays nothing (lnp_song.c) */
 static uint32_t lnp_ly_mask(void)

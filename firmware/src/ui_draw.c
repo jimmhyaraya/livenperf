@@ -4,6 +4,8 @@
  * footer (steps + engine / preset / page). */
 static void draw_menu(void);
 static uint32_t str_hash(uint32_t h, const char *s);
+static void drum_std_cols(void);
+static void drum_std_pads(void);
 
 /* --------------------------------------------------------- drawing --- */
 UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENGINES[]->name strings */
@@ -744,6 +746,10 @@ UI_SMALL static void draw_graph(void)
     const track_t *t = TSEL;
     uint16_t c = TE_COL[song.sel & 3u];               /* LIVE: the curves in the track's colour */
     uint32_t sig, top, drum_note = !ui.home && is_drum(t) && !page_for_drum(pg);
+    if (!LNP_SEQ_UI && on_drum_page()) {
+        drum_std_pads();
+        return;
+    }
     if (!ui.home && pg->graph == GR_TRK) {
         draw_tracks();
         ui.graph_top = 1;                            /* the next graph draws its top rows again */
@@ -892,6 +898,8 @@ UI_SMALL static void draw_foot(void)
                 str_cpy(ti, ln, 10);
             if (ui.home || pg->scope == SC_TRK)
                 str_cpy(ti, "SONG", 10), k = lnp_mix_pos(&n);   /* (TRACKS: the song's last page) */
+            if (on_drum_page())
+                str_cpy(ti, "SND KIT", 10), k = drum_page, n = 2;   /* (the drums' KIT, SOUND: the sound's pages) */
         }
         if (n > 1 || !LNP_SEQ_UI) {                    /* (LIVEnPERF: always, 1/1 too: where am I, how many) */
             str_cpy(ti + str_len(ti), " ", 4);
@@ -956,11 +964,65 @@ UI_SMALL static void draw_foot(void)
     cv_text(236 - text_w(&FONT_S, ti), 20, &FONT_S, ti, C_GRAY);
     cv_blit(0, Y_FOOT);
 }
+/* LIVEnPERF (Jim 2026-12-04, screens 41, 42 "out of the norm"): KIT and SOUND in the pages' own frame: the header,
+ * the four columns, the 16 pads in the graph, the footer (SND KIT 1/2, 2/2); the knobs as before (drum_screen_input) */
+UI_SMALL static void drum_std_cols(void)
+{
+    char v[8];
+    uint32_t kit = drum_kit();
+    if (drum_page == 2u) {
+        draw_column(0, "SOUND", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
+        fmt_int(v, drum_tune[drum_lane]);
+        if (drum_tune[drum_lane] > 0) { v[0] = '+'; fmt_int(v + 1, drum_tune[drum_lane]); }
+        draw_column(1, "TUNE", v, "", VAL(1u), (drum_tune[drum_lane] - DRUM_TUNE_MIN) * 1000 / (DRUM_TUNE_MAX - DRUM_TUNE_MIN),
+                    ICON_AUTO);
+        fmt_int(v, drum_dec[drum_lane]);
+        if (drum_dec[drum_lane] > 0) { v[0] = '+'; fmt_int(v + 1, drum_dec[drum_lane]); }
+        draw_column(2, "DECAY", v, "", VAL(2u), (drum_dec[drum_lane] - DRUM_DEC_MIN) * 1000 / (DRUM_DEC_MAX - DRUM_DEC_MIN),
+                    ICON_AUTO);
+        fmt_int(v, song.g[G_DRLVL] * 100 / 127);
+        draw_column(3, "LEVEL", v, "%", VAL(3u), song.g[G_DRLVL] * 1000 / 127, ICON_AUTO);
+        return;
+    }
+    fmt_int(v, (int32_t)kit + 1);
+    draw_column(0, "KIT", v, "", VAL(0u), (int32_t)kit * 1000 / (int32_t)(DRUM_KITS - 1u), ICON_AUTO);
+    fmt_int(v, song.g[G_DRLVL] * 100 / 127);
+    draw_column(1, "LEVEL", v, "%", VAL(1u), song.g[G_DRLVL] * 1000 / 127, ICON_AUTO);
+    fmt_int(v, song.g[G_DRREV] * 100 / 127);
+    draw_column(2, "REVERB", v, "%", VAL(2u), song.g[G_DRREV] * 1000 / 127, ICON_AUTO);
+    fmt_int(v, TDRUM->p[P_PAN]);
+    draw_column(3, "PAN", v, "", VAL(3u), (TDRUM->p[P_PAN] + 64) * 1000 / 127, ICON_AUTO);
+}
+UI_SMALL static void drum_std_pads(void)
+{
+    static uint32_t psig;
+    uint32_t i, sig = drum_page * 7u + drum_lane * 977u + drum_kit() * 131u;
+    for (i = 0; i < DRUM_LANES; i++)
+        sig = sig * 5u + (uint32_t)(drum_tune[i] + 8) * 9u + (uint32_t)(drum_dec[i] + 4) + (pad_lit[i] != 0) * 3u;
+    if (!ui.force && sig == psig)
+        return;
+    psig = sig;
+    cv_begin(240, H_GRAPH, C_BLACK);
+    for (i = 0; i < DRUM_LANES; i++) {
+        int32_t x = 2 + (int32_t)(i % 4u) * 60, y = 6 + (int32_t)(i / 4u) * 27;
+        int sel = drum_page == 2u && i == drum_lane;
+        cv_rect(x, y, 56, 24, pad_lit[i] ? TE_COL[3] : sel ? C_AMB : TE_G1);
+        if (drum_page == 2u && (drum_tune[i] || drum_dec[i]))
+            cv_rect(x + 3, y + 3, 4, 4, TE_COL[3]);
+        te_text_c(x + 28, y + 4, LANE_SHORT[i], pad_lit[i] || sel ? C_BLACK : TE_G3);
+    }
+    cv_blit(0, Y_GRAPH);
+}
+
 UI_SMALL static void draw_columns(void)
 {
     uint32_t c;
     char val[12];
     const char *unit;
+    if (!LNP_SEQ_UI && on_drum_page()) {
+        drum_std_cols();
+        return;
+    }
     if (ui.home) {
         for (c = 0; c < 4u; c++) {
             int16_t *vp;
@@ -1202,7 +1264,7 @@ UI_SMALL static void ui_draw(void)
         ui.force = 0;
         return;
     }
-    if (on_drum_page()) {
+    if (on_drum_page() && (LNP_SEQ_UI || !drum_page)) {   /* (LIVEnPERF: KIT and SOUND in the pages' frame) */
         drum_screen_draw();
         ui_timers();
         ui.force = 0;

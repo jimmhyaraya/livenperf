@@ -372,7 +372,7 @@ int main(void)
         }
         hold_btn(B_GLO, 1);
         frames(5);
-        CHECK(layer_now() == LY_MIX, "GLO held: the mix layer still there");
+        CHECK(layer_now() == LY_PLAY, "GLO held: no layer (SLOOP's mute / solo gone, Jim 2026-12-04)");
         hold_btn(B_GLO, 0);
         frames(30);
         open_page(GR_TRK);
@@ -522,8 +522,11 @@ int main(void)
         press(B_HOME);
         CHECK(!ui.menu && cur_page()->graph == GR_LSETUP, "the menu, HOME: closed, back on SETUP");
         lnp_stage = 1;
-        press(B_FX);
-        CHECK(lnp_stage && strcmp(ui.msg, "SAVE: INTO THE SONG") == 0, "STAGE, FX: it stays (%s)", ui.msg);
+        press(B_GLO);
+        CHECK(!lnp_stage && cur_fam() == FAM_GLO, "STAGE in rehearsal, GLO: the unit's pages (GLOBAL)");
+        lnp_stage = 1;
+        press(B_ENV);
+        CHECK(!lnp_stage && cur_fam() == FAM_ENV, "STAGE in rehearsal, ENV: the sound's ENV (the parts: Show's)");
         {                                                /* SAVE does, the knobs pick (Jim 2026-12-04) */
             uint32_t n0, sn;
             lnp_stage = 0;

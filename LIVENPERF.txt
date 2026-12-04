@@ -101,8 +101,8 @@ remain). USR4 and USR3+4 no longer appear in the SAMPLE, GRAIN or kit lists.
 SCREEN AND GLO
 --------------
 Colours: the AMBER palette is the default (MENU > SCREEN > COLOR keeps the others; a unit with
-a palette already chosen keeps it). Text, values and lists in amber; colour only where it means
-something: each knob's label and bar (blue, green, yellow, orange), the part (STAGE band, PARTS:
+a palette chosen before is switched to AMBER once). Text, values and lists in amber; colour only where it means
+something: each knob's label and bar (SLOOP's blue, green, yellow, orange, muted and warm), the part (STAGE band, PARTS:
 the selected row filled, the others a stripe), the track (its badge, the sounds on STAGE) and red
 for alerts (SHOW, MUTE, NOT SAVED, 3 POLY SOUNDS). GLO: GLOBAL (CLICK, TUNE, SYNC, CLOCK out), MASTER
 (DUCK), MIDI, MIDI 2, MIDI 3 (SHOW, PC, DRMAP), MIDI 4 (pedal), SETUP (the menu, CPU). BPM and
@@ -216,10 +216,12 @@ To listen to one channel only: GLO > MIDI 2 IN = CH n, or a track channel with O
 
 STAGE SCREEN, REHEARSAL AND SHOW
 --------------------------------
-HOME (tap) climbs to the STAGE screen, one level per tap (from GLO, at once). On STAGE, EDIT and
-GLO go to the previous and next song of the setlist, ENV and LFO to the previous and next part;
-FX, SEL and ARP do nothing there ("SAVE: INTO THE SONG"). The bottom line reminds it:
-ENV<PART>LFO  EDIT<SONG>GLO.
+HOME (tap) climbs to the STAGE screen, one level per tap (from GLO, at once). In rehearsal STAGE
+is only the top screen: its buttons open their pages as anywhere (GLO: GLOBAL, the unit's pages);
+its bottom line says SAVE:SETLIST  HOME 3S:SHOW. In SHOW, EDIT and GLO go to the previous and next
+song of the setlist, ENV and LFO to the previous and next part (ENV<PART>LFO  EDIT<SONG>GLO).
+GLO held does nothing (SLOOP's mute / solo layer is off). The drums' KIT and SOUND use the pages'
+frame (footer SND KIT 1/2, 2/2). PARTS lists each part by number and name.
 REC is only the tap tempo: held, it does nothing else (MUTE is a pedal action, MIDI 4, CC 29).
 EDIT held + OCT- tap: the selected track's sound back as saved in the song.
 The visualizer is in GLO > SETUP (SAVE): VISUALIZER, OCT+ opens it.

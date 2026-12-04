@@ -79,13 +79,13 @@ typedef struct {
 _Static_assert(sizeof(theme_t) == 40u, "theme layout (the editor's Theme page writes these bytes)");
 static theme_t theme;                            /* the theme there is (theme_valid: project.c theme_check passed) */
 static uint8_t theme_valid, theme_on;
-/* the tracks' colours: full, two thirds, one third (the built-in ones as they always were) */
-static const uint16_t TE_COL_DEF[4] = {RGB(40, 124, 255), RGB(30, 204, 112), RGB(255, 198, 24), RGB(255, 98, 26)};
-static const uint16_t TE_MID_DEF[4] = {RGB(26, 82, 170), RGB(20, 136, 76), RGB(170, 132, 16), RGB(170, 66, 18)};
-static const uint16_t TE_DIM_DEF[4] = {RGB(14, 40, 86), RGB(10, 66, 38), RGB(86, 66, 8), RGB(86, 32, 8)};
-static uint16_t TE_COL[4] = {RGB(40, 124, 255), RGB(30, 204, 112), RGB(255, 198, 24), RGB(255, 98, 26)};
-static uint16_t TE_MID[4] = {RGB(26, 82, 170), RGB(20, 136, 76), RGB(170, 132, 16), RGB(170, 66, 18)};
-static uint16_t TE_DIM[4] = {RGB(14, 40, 86), RGB(10, 66, 38), RGB(86, 66, 8), RGB(86, 32, 8)};
+/* the tracks' colours: full, two thirds, one third (LIVEnPERF, Jim 2026-12-04: SLOOP's, muted and warm for the amber) */
+static const uint16_t TE_COL_DEF[4] = {RGB(110, 155, 224), RGB(108, 190, 140), RGB(227, 207, 92), RGB(224, 102, 74)};
+static const uint16_t TE_MID_DEF[4] = {RGB(73, 103, 149), RGB(72, 126, 93), RGB(151, 138, 61), RGB(149, 68, 49)};
+static const uint16_t TE_DIM_DEF[4] = {RGB(36, 51, 74), RGB(36, 63, 46), RGB(75, 69, 30), RGB(74, 34, 24)};
+static uint16_t TE_COL[4] = {RGB(110, 155, 224), RGB(108, 190, 140), RGB(227, 207, 92), RGB(224, 102, 74)};
+static uint16_t TE_MID[4] = {RGB(73, 103, 149), RGB(72, 126, 93), RGB(151, 138, 61), RGB(149, 68, 49)};
+static uint16_t TE_DIM[4] = {RGB(36, 51, 74), RGB(36, 63, 46), RGB(75, 69, 30), RGB(74, 34, 24)};
 static uint16_t rgb565_scale(uint32_t c, uint32_t num, uint32_t den)
 {
     uint32_t r = ((c >> 11) & 31u) * num / den, g = ((c >> 5) & 63u) * num / den, b = (c & 31u) * num / den;
