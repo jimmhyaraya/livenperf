@@ -42,6 +42,12 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_song_test" tes
 run "LIVEnPERF: songs, setlist, CUE, stage screen, the song pages fuzzed" "$OUT/lnp_song_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_load_test" tests/lnp_load_test.c -lm
 run "LIVEnPERF: render load of the heaviest show against SLOOP's reference, scene changes by half buffer (host ratios)" "$OUT/lnp_load_test" q
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_show_test" tests/lnp_show_test.c -lm
+run "LIVEnPERF: a whole set in SHOW (pedal, PC, scenes, STOP / PLAY), then the Show channel fuzzed: no flash write" "$OUT/lnp_show_test"
+if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base,signed-integer-overflow -fno-sanitize-recover=all -w \
+    -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_show_san" tests/lnp_show_test.c -lm 2>/dev/null; then
+    run "the same under ASan + UBSan" "$OUT/lnp_show_san"
+fi
 
 $CC -o "$OUT/recovery_test" tests/recovery_test.c
 run "application USB recovery and boot-loop guard" "$OUT/recovery_test"

@@ -32,4 +32,5 @@ jobs:
           exit $r
         fi
         "$JIELI_TOOLCHAIN/common/bin/objdump" -t build/felucca.elf | python3 tools/lnp_size.py || true
+        python3 tools/lnp_stack.py build/felucca.dis --sample fm1_alnk0_irq || true
         echo "branch build: the tests run on tags"
