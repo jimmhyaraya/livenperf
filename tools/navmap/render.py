@@ -28,7 +28,7 @@ def walk(n,ox,oy):
             S.append(f'<g class="note {cid}"><rect x="{x:.1f}" y="{y:.1f}" width="{c["width"]:.1f}" height="{c["height"]:.1f}" rx="35"/><text x="{x+c["width"]/2:.1f}" y="{y+31:.1f}">{html.escape(t[0])}</text><text x="{x+c["width"]/2:.1f}" y="{y+52:.1f}" class="sm">{html.escape(t[1])}</text></g>')
         else:
             m=names[cid]; f=imgrel+re.sub(r'[^A-Za-z0-9]','_',m).lower()+'.png'
-            S.append(f'<g class="nd" id="{cid}"><rect x="{x:.1f}" y="{y:.1f}" width="{c["width"]:.1f}" height="{c["height"]:.1f}" rx="8"/><text x="{x+c["width"]/2:.1f}" y="{y+17:.1f}">{html.escape(m)}</text><image href="{f}" x="{x+3:.1f}" y="{y+24:.1f}" width="{c["width"]-6:.1f}" height="{c["width"]-6:.1f}"/></g>')
+            S.append(f'<g class="nd" id="{cid}"><rect x="{x:.1f}" y="{y:.1f}" width="{c["width"]:.1f}" height="{c["height"]:.1f}" rx="8"/><text x="{x+c["width"]/2:.1f}" y="{y+17:.1f}">{html.escape("MIX (TRACKS)" if m=="TRACKS" else m)}</text><image href="{f}" x="{x+3:.1f}" y="{y+24:.1f}" width="{c["width"]-6:.1f}" height="{c["width"]-6:.1f}"/></g>')
 def offs(n,ox,oy,acc):
     acc[n['id']]=(ox,oy)
     for c in n.get('children',[]): offs(c,ox+c['x'],oy+c['y'],acc)

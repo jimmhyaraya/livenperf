@@ -7,8 +7,8 @@ CL=[ # cluster id, title EN, title ES, members, chain label
  ('c_show','SHOW mode','Modo SHOW',['SHOW STAGE','SHOW SETLIST','SHOW STAGE LAYER'],None),
  ('c_stage','STAGE screen (REH)','Pantalla ESCENARIO (REH)',['STAGE'],None),
   ('c_l1','Level 1 · Setlist','Nivel 1 · Setlist',['SETLIST','SONGS','PRESETS','USER','TOOLS'],'SELECT +'),
- ('c_l2','Level 2 · Song','Nivel 2 · Canción',['SONG','NAME'],'SELECT +'),
- ('c_l3','Level 3 · Parts and tracks','Nivel 3 · Partes y pistas',['PARTS','PARTS 2','PARTS 3','PART LINK','PART NAME','TRACKS'],'SELECT +'),
+ ('c_l2','Level 2 · Song and mix','Nivel 2 · Canción y mezcla',['SONG','NAME','TRACKS'],'SELECT +'),
+ ('c_l3','Level 3 · Parts','Nivel 3 · Partes',['PARTS','PARTS 2','PARTS 3','PART LINK','PART NAME'],'SELECT +'),
  ('c_l4','Level 4 · Sounds','Nivel 4 · Sonidos',['SOUNDS'],None),
  ('c_l5','Level 4 · Grooves (drums)','Nivel 4 · Grooves (batería)',['GROOVES'],None),
  ('c_drum','Drums (drum track)','Batería (pista DR)',['DRUMS GRID','DRUMS KIT','DRUMS SOUND'],None),
@@ -18,7 +18,7 @@ CL=[ # cluster id, title EN, title ES, members, chain label
  ('c_fx','FX','FX',['FX','FILTER','SLICER','INSERT','INSERT 2','DLY','REV/CHO'],'FX / SELECT +'),
  ('c_sel','SEL (key, scale)','SEL (tonalidad, escala)',['SEL','SEL 2'],'SEL / SELECT +'),
  ('c_arp','ARP','ARP',['ARP','ARP 2','ARP PAT'],'ARP / SELECT +'),
- ('c_glo','GLO · the whole unit','GLO · todo el equipo',['GLOBAL','MASTER','SYSTEM','DRUMS','MIDI','MIDI 2','MIDI 3','MIDI 4','MIDI 5','TEXTURE','TEXTURE 2'],'GLO / SELECT +'),
+ ('c_glo','GLO · the whole unit','GLO · todo el equipo',['GLOBAL','MASTER','SYSTEM','DRUMS','MIDI','MIDI 2','MIDI 3','MIDI 4','MIDI 5','TEXTURE','TEXTURE 2','SETUP'],'GLO / SELECT +'),
  ('c_menu','Menu','Menú',['MENU'],None),
 ]
 FAM={c[0]:c for c in CL}
@@ -54,9 +54,9 @@ for x,a,y in g['edges']:
     add(nid(xb),nid(yb),lab)
 # hub and back
 for b,f in fam_first.items(): add('hub','fam' if b!='GLO' else 'famg',b)
-add('hub',nid('GROOVES'),'SEQ'); add('hub',nid('MENU'),'HOME hold'); add('hub',nid('SHOW STAGE'),'HOME hold 3 s')
+add('hub',nid('GROOVES'),'SEQ'); add('hub',nid('SHOW STAGE'),'HOME hold 3 s')
 add('fam',nid('SOUNDS'),'HOME'); add('famg',nid('STAGE'),'HOME')
-add(nid('MENU'),'back','HOME hold')
+add('famg',nid('MENU'),'SETUP: SAVE'); add(nid('MENU'),'famg','HOME')
 # one edge from a cluster when every page of it does the same
 inv={nid(m):c[0] for c in CL for m in c[3]}
 groups=collections.defaultdict(list)
@@ -79,7 +79,6 @@ for c in CL:
 kids.append({'id':'fam','width':300,'height':70,'labels':[{'text':'fam'}]})
 kids.append({'id':'famg','width':300,'height':70,'labels':[{'text':'famg'}]})
 kids.append({'id':'hub','width':300,'height':70,'labels':[{'text':'hub'}]})
-kids.append({'id':'back','width':300,'height':70,'labels':[{'text':'back'}]})
 E=[{'id':f'e{i}','sources':[a],'targets':[b],'labels':[{'text':' / '.join(l),'width':8+7.2*len(' / '.join(l)),'height':18}]} for i,((a,b),l) in enumerate(edges.items())]
 G={'id':'root','layoutOptions':{'elk.algorithm':'layered','elk.direction':'RIGHT','elk.hierarchyHandling':'INCLUDE_CHILDREN',
    'elk.layered.spacing.nodeNodeBetweenLayers':'90','elk.spacing.nodeNode':'60','elk.spacing.edgeLabel':'4','elk.edgeLabels.inline':'false',

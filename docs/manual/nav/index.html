@@ -47,157 +47,154 @@ footer { padding: 24px 16px 48px; color: var(--dim); font-size: .88rem; border-t
 <div class="txt"><h2>How to read it</h2>
 <p>Each box is a real screen, captured from the firmware itself (REH mode, a song with two parts and a setlist of three). Each arrow is a button: <span class="btn">HOME</span> is a tap, <b>HOME hold</b> is pressing it about one second, <b>HOME hold 3 s</b> three seconds. The arrows were found by running the firmware and pressing every button on every screen.</p>
 <ul class="g">
-<li><b>Any screen in REH</b> (blue oval): from every screen except STAGE, the buttons EDIT, ENV, LFO, FX, SEL, ARP and GLO open their pages; SEQ opens GROOVES; HOME held opens the menu; HOME held 3 s goes to SHOW.</li>
-<li><b>The tree.</b> Every screen has one place above it, whatever the way in: STAGE &gt; SETLIST &gt; SONG &gt; PARTS (and TRACKS) &gt; SOUNDS (and GROOVES) &gt; the sound pages. <span class="btn">SAVE</span> goes one level down, into what is on the screen; <span class="btn">HOME</span> goes one level up. The GLO pages go up to STAGE. STAGE is the top.</li>
-<li><b>Menu closed</b> (orange oval): HOME held again closes the menu, back on the screen it was opened over.</li>
+<li><b>Any screen in REH</b> (blue oval): from every screen except STAGE, the buttons EDIT, ENV, LFO, FX, SEL, ARP and GLO open their pages; SEQ opens GROOVES; HOME held 3 s goes to SHOW.</li>
+<li><b>The tree.</b> Every screen has one place above it, whatever the way in: STAGE &gt; SETLIST &gt; SONG (and NAME, MIX) &gt; PARTS &gt; SOUNDS (and GROOVES) &gt; the sound pages. <span class="btn">SAVE</span> goes one level down, into what is on the screen; <span class="btn">HOME</span> goes one level up. The GLO pages go up to STAGE. STAGE is the top.</li>
+<li><b>Menu</b>: the unit's settings open from GLO &gt; SETUP with <span class="btn">SAVE</span>; <span class="btn">HOME</span> closes them, back on SETUP. Holding HOME opens no menu.</li>
 <li>A box with a title groups pages that <span class="btn">SELECT</span> moves between: SELECT + is the next page, SELECT − the previous one.</li>
 <li>Buttons that act without changing the screen are not drawn. On STAGE: <span class="btn">ENV</span> / <span class="btn">LFO</span> previous / next part, <span class="btn">EDIT</span> / <span class="btn">GLO</span> previous / next song, <span class="btn">REC</span> tap tempo, <span class="btn">PLAY</span>. Anywhere: <span class="btn">SAVE</span> held 1 s saves the song; <b>ALGORITHM</b> picks the track (T1, T2, T3, DR).</li>
 </ul></div>
 <div class="tools">Zoom: <button data-z="fit">Fit</button><button data-z="0.5">50 %</button><button data-z="1">100 %</button></div>
 <div class="txt"><h2>1. Songs, stage and Show</h2></div>
-<div class="map"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4850 2176" width="4850" height="2176" class="navmap" role="img">
+<div class="map"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 6116 1501" width="6116" height="1501" class="navmap" role="img">
 <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
-<g class="cl"><rect x="3427.0" y="1602.0" width="894.4" height="334.5" rx="14"/><text x="3441.0" y="1625.0">SHOW mode</text></g>
-<g class="nd" id="n_SHOW_STAGE"><rect x="3777.0" y="1716.5" width="180.0" height="206.0" rx="8"/><text x="3867.0" y="1733.5">SHOW STAGE</text><image href="img/show_stage.png" x="3780.0" y="1740.5" width="174.0" height="174.0"/></g>
-<g class="nd" id="n_SHOW_SETLIST"><rect x="4127.4" y="1682.2" width="180.0" height="206.0" rx="8"/><text x="4217.4" y="1699.2">SHOW SETLIST</text><image href="img/show_setlist.png" x="4130.4" y="1706.2" width="174.0" height="174.0"/></g>
-<g class="nd" id="n_SHOW_STAGE_LAYER"><rect x="3441.0" y="1636.0" width="180.0" height="206.0" rx="8"/><text x="3531.0" y="1653.0">SHOW STAGE LAYER</text><image href="img/show_stage_layer.png" x="3444.0" y="1660.0" width="174.0" height="174.0"/></g>
-<g class="cl"><rect x="2728.1" y="1602.0" width="208.0" height="254.0" rx="14"/><text x="2742.1" y="1625.0">STAGE screen (REH)</text></g>
-<g class="nd" id="n_STAGE"><rect x="2742.1" y="1636.0" width="180.0" height="206.0" rx="8"/><text x="2832.1" y="1653.0">STAGE</text><image href="img/stage.png" x="2745.1" y="1660.0" width="174.0" height="174.0"/></g>
-<g class="cl"><rect x="855.4" y="1417.0" width="1350.4" height="254.0" rx="14"/><text x="869.4" y="1440.0">Level 1 · Setlist</text></g>
-<g class="nd" id="n_SETLIST"><rect x="869.4" y="1451.0" width="180.0" height="206.0" rx="8"/><text x="959.4" y="1468.0">SETLIST</text><image href="img/setlist.png" x="872.4" y="1475.0" width="174.0" height="174.0"/></g>
-<g class="nd" id="n_SONGS"><rect x="1155.0" y="1451.0" width="180.0" height="206.0" rx="8"/><text x="1245.0" y="1468.0">SONGS</text><image href="img/songs.png" x="1158.0" y="1475.0" width="174.0" height="174.0"/></g>
-<g class="nd" id="n_PRESETS"><rect x="1440.6" y="1451.0" width="180.0" height="206.0" rx="8"/><text x="1530.6" y="1468.0">PRESETS</text><image href="img/presets.png" x="1443.6" y="1475.0" width="174.0" height="174.0"/></g>
-<g class="nd" id="n_USER"><rect x="1726.2" y="1451.0" width="180.0" height="206.0" rx="8"/><text x="1816.2" y="1468.0">USER</text><image href="img/user.png" x="1729.2" y="1475.0" width="174.0" height="174.0"/></g>
-<g class="nd" id="n_TOOLS"><rect x="2011.8" y="1451.0" width="180.0" height="206.0" rx="8"/><text x="2101.8" y="1468.0">TOOLS</text><image href="img/tools.png" x="2014.8" y="1475.0" width="174.0" height="174.0"/></g>
-<g class="cl"><rect x="3427.0" y="595.0" width="493.6" height="254.0" rx="14"/><text x="3441.0" y="618.0">Level 2 · Song</text></g>
-<g class="nd" id="n_SONG"><rect x="3441.0" y="629.0" width="180.0" height="206.0" rx="8"/><text x="3531.0" y="646.0">SONG</text><image href="img/song.png" x="3444.0" y="653.0" width="174.0" height="174.0"/></g>
-<g class="nd" id="n_NAME"><rect x="3726.6" y="629.0" width="180.0" height="206.0" rx="8"/><text x="3816.6" y="646.0">NAME</text><image href="img/name.png" x="3729.6" y="653.0" width="174.0" height="174.0"/></g>
-<g class="cl"><rect x="569.8" y="205.3" width="1636.0" height="425.7" rx="14"/><text x="583.8" y="228.3">Level 3 · Parts and tracks</text></g>
-<g class="nd" id="n_PARTS"><rect x="583.8" y="239.3" width="180.0" height="206.0" rx="8"/><text x="673.8" y="256.3">PARTS</text><image href="img/parts.png" x="586.8" y="263.3" width="174.0" height="174.0"/></g>
-<g class="nd" id="n_PARTS_2"><rect x="869.4" y="273.6" width="180.0" height="206.0" rx="8"/><text x="959.4" y="290.6">PARTS 2</text><image href="img/parts_2.png" x="872.4" y="297.6" width="174.0" height="174.0"/></g>
-<g class="nd" id="n_PARTS_3"><rect x="1155.0" y="307.9" width="180.0" height="206.0" rx="8"/><text x="1245.0" y="324.9">PARTS 3</text><image href="img/parts_3.png" x="1158.0" y="331.9" width="174.0" height="174.0"/></g>
-<g class="nd" id="n_PART_LINK"><rect x="1440.6" y="342.3" width="180.0" height="206.0" rx="8"/><text x="1530.6" y="359.3">PART LINK</text><image href="img/part_link.png" x="1443.6" y="366.3" width="174.0" height="174.0"/></g>
-<g class="nd" id="n_PART_NAME"><rect x="1726.2" y="376.6" width="180.0" height="206.0" rx="8"/><text x="1816.2" y="393.6">PART NAME</text><image href="img/part_name.png" x="1729.2" y="400.6" width="174.0" height="174.0"/></g>
-<g class="nd" id="n_TRACKS"><rect x="2011.8" y="410.9" width="180.0" height="206.0" rx="8"/><text x="2101.8" y="427.9">TRACKS</text><image href="img/tracks.png" x="2014.8" y="434.9" width="174.0" height="174.0"/></g>
-<g class="cl"><rect x="3550.9" y="197.0" width="208.0" height="254.0" rx="14"/><text x="3564.9" y="220.0">Level 4 · Sounds</text></g>
-<g class="nd" id="n_SOUNDS"><rect x="3564.9" y="231.0" width="180.0" height="206.0" rx="8"/><text x="3654.9" y="248.0">SOUNDS</text><image href="img/sounds.png" x="3567.9" y="255.0" width="174.0" height="174.0"/></g>
-<g class="cl"><rect x="3427.0" y="1222.9" width="208.0" height="254.0" rx="14"/><text x="3441.0" y="1245.9">Level 4 · Grooves (drums)</text></g>
-<g class="nd" id="n_GROOVES"><rect x="3441.0" y="1256.9" width="180.0" height="206.0" rx="8"/><text x="3531.0" y="1273.9">GROOVES</text><image href="img/grooves.png" x="3444.0" y="1280.9" width="174.0" height="174.0"/></g>
-<g class="cl"><rect x="2497.4" y="869.0" width="554.0" height="499.0" rx="14"/><text x="2511.4" y="892.0">Drums (drum track)</text></g>
-<g class="nd" id="n_DRUMS_GRID"><rect x="2511.4" y="1137.0" width="180.0" height="206.0" rx="8"/><text x="2601.4" y="1154.0">DRUMS GRID</text><image href="img/drums_grid.png" x="2514.4" y="1161.0" width="174.0" height="174.0"/></g>
-<g class="nd" id="n_DRUMS_KIT"><rect x="2857.4" y="1082.1" width="180.0" height="206.0" rx="8"/><text x="2947.4" y="1099.1">DRUMS KIT</text><image href="img/drums_kit.png" x="2860.4" y="1106.1" width="174.0" height="174.0"/></g>
-<g class="nd" id="n_DRUMS_SOUND"><rect x="2511.4" y="903.0" width="180.0" height="206.0" rx="8"/><text x="2601.4" y="920.0">DRUMS SOUND</text><image href="img/drums_sound.png" x="2514.4" y="927.0" width="174.0" height="174.0"/></g>
-<g class="cl"><rect x="1283.8" y="1731.0" width="208.0" height="254.0" rx="14"/><text x="1297.8" y="1754.0">Menu</text></g>
-<g class="nd" id="n_MENU"><rect x="1297.8" y="1765.0" width="180.0" height="206.0" rx="8"/><text x="1387.8" y="1782.0">MENU</text><image href="img/menu.png" x="1300.8" y="1789.0" width="174.0" height="174.0"/></g>
-<g class="note fam"><rect x="4538.2" y="131.5" width="300.0" height="70.0" rx="35"/><text x="4688.2" y="162.5">Sound pages</text><text x="4688.2" y="183.5" class="sm">EDIT ENV LFO FX SEL ARP (panel 2)</text></g>
-<g class="note famg"><rect x="1237.8" y="2045.0" width="300.0" height="70.0" rx="35"/><text x="1387.8" y="2076.0">GLO pages</text><text x="1387.8" y="2097.0" class="sm">the whole unit (panel 2)</text></g>
-<g class="note hub"><rect x="12.0" y="2045.0" width="300.0" height="70.0" rx="35"/><text x="162.0" y="2076.0">Any screen in REH</text><text x="162.0" y="2097.0" class="sm">(except STAGE)</text></g>
-<g class="note back"><rect x="2497.4" y="1512.0" width="300.0" height="70.0" rx="35"/><text x="2647.4" y="1543.0">Menu closed: back</text><text x="2647.4" y="1564.0" class="sm">to the screen it was on</text></g>
-<path class="ed" d="M1049.4,1554.0 L1155.0,1554.0" marker-end="url(#ah)"/>
-<path class="ed" d="M1335.0,1554.0 L1440.6,1554.0" marker-end="url(#ah)"/>
-<path class="ed" d="M1620.6,1554.0 L1726.2,1554.0" marker-end="url(#ah)"/>
-<path class="ed" d="M1906.2,1554.0 L2011.8,1554.0" marker-end="url(#ah)"/>
-<path class="ed" d="M3621.0,732.0 L3726.6,732.0" marker-end="url(#ah)"/>
-<path class="ed" d="M763.8,376.6 L869.4,376.6" marker-end="url(#ah)"/>
-<path class="ed" d="M1049.4,410.9 L1155.0,410.9" marker-end="url(#ah)"/>
-<path class="ed" d="M1335.0,445.3 L1440.6,445.3" marker-end="url(#ah)"/>
-<path class="ed" d="M1620.6,479.6 L1726.2,479.6" marker-end="url(#ah)"/>
-<path class="ed" d="M1906.2,513.9 L2011.8,513.9" marker-end="url(#ah)"/>
-<path class="ed" d="M2922.1,1687.5 L3066.4,1687.5 L3066.4,1630.0 L3370.0,1630.0 L3370.0,783.5 L3441.0,783.5" marker-end="url(#ah)"/>
-<path class="ed" d="M2922.1,1739.0 L3384.0,1739.0 L3384.0,1380.5 L3441.0,1380.5" marker-end="url(#ah)"/>
-<path class="ed" d="M2922.1,1790.5 L3066.4,1790.5 L3066.4,1852.0 L3767.0,1852.0 L3767.0,1840.1 L3777.0,1840.1" marker-end="url(#ah)"/>
-<path class="ed" d="M3621.0,1394.2 L4359.4,1394.2 L4359.4,111.0 L512.8,111.0 L512.8,342.3 L583.8,342.3" marker-end="url(#ah)"/>
-<path class="ed" d="M3621.0,1325.5 L4331.4,1325.5 L4331.4,859.0 L2426.4,859.0 L2426.4,1240.0 L2511.4,1240.0" marker-end="url(#ah)"/>
-<path class="ed" d="M3957.0,1853.8 L4117.4,1853.8 L4117.4,1836.7 L4127.4,1836.7" marker-end="url(#ah)"/>
-<path class="ed" d="M3777.0,1798.9 L3631.0,1798.9 L3631.0,1790.5 L3621.0,1790.5" marker-end="url(#ah)"/>
-<path class="ed" d="M763.8,307.9 L773.8,307.9 L773.8,262.6 L2220.8,262.6 L2220.8,251.6 L3564.9,251.6" marker-end="url(#ah)"/>
-<path class="ed" d="M2691.4,1274.3 L2701.4,1274.3 L2701.4,1298.1 L3441.0,1298.1" marker-end="url(#ah)"/>
-<path class="ed" d="M2691.4,1205.7 L2857.4,1205.7" marker-end="url(#ah)"/>
-<path class="ed" d="M4127.4,1785.2 L3957.0,1785.2" marker-end="url(#ah)"/>
-<path class="ed" d="M3621.0,1687.5 L4117.4,1687.5 L4117.4,1733.7 L4127.4,1733.7" marker-end="url(#ah)"/>
-<path class="ed" d="M3621.0,1739.0 L3767.0,1739.0 L3767.0,1757.7 L3777.0,1757.7" marker-end="url(#ah)"/>
-<path class="ed" d="M3744.9,299.7 L4331.4,299.7 L4331.4,187.0 L526.8,187.0 L526.8,290.8 L583.8,290.8" marker-end="url(#ah)"/>
-<path class="ed" d="M3744.9,368.3 L4458.2,368.3 L4458.2,166.5 L4538.2,166.5" marker-end="url(#ah)"/>
-<path class="ed" d="M1049.4,342.3 L1059.4,342.3 L1059.4,296.9 L2220.8,296.9 L2220.8,289.6 L3258.0,289.6 L3258.0,272.2 L3564.9,272.2" marker-end="url(#ah)"/>
-<path class="ed" d="M2191.8,479.6 L2220.8,479.6 L2220.8,441.6 L3314.0,441.6 L3314.0,354.6 L3564.9,354.6" marker-end="url(#ah)"/>
-<path class="ed" d="M3037.4,1185.1 L3342.0,1185.1 L3342.0,395.8 L3564.9,395.8" marker-end="url(#ah)"/>
-<path class="ed" d="M2857.4,1164.5 L2837.4,1164.5 L2837.4,1006.0 L2691.4,1006.0" marker-end="url(#ah)"/>
-<path class="ed" d="M1335.0,376.6 L1345.0,376.6 L1345.0,331.3 L2220.8,331.3 L2220.8,327.6 L3272.0,327.6 L3272.0,292.8 L3564.9,292.8" marker-end="url(#ah)"/>
-<path class="ed" d="M2191.8,548.3 L2220.8,548.3 L2220.8,1353.0 L2837.4,1353.0 L2837.4,1246.9 L2857.4,1246.9" marker-end="url(#ah)"/>
-<path class="ed" d="M2691.4,1057.5 L3066.4,1057.5 L3066.4,897.0 L3328.0,897.0 L3328.0,375.2 L3564.9,375.2" marker-end="url(#ah)"/>
-<path class="ed" d="M2691.4,954.5 L2847.4,954.5 L2847.4,1123.3 L2857.4,1123.3" marker-end="url(#ah)"/>
-<path class="ed" d="M1620.6,410.9 L1630.6,410.9 L1630.6,365.6 L3286.0,365.6 L3286.0,313.4 L3564.9,313.4" marker-end="url(#ah)"/>
-<path class="ed" d="M1906.2,445.3 L1916.2,445.3 L1916.2,399.9 L2220.8,399.9 L2220.8,403.6 L3300.0,403.6 L3300.0,334.0 L3564.9,334.0" marker-end="url(#ah)"/>
-<path class="ed" d="M312.0,2056.7 L322.0,2056.7 L322.0,149.0 L4538.2,149.0" marker-end="url(#ah)"/>
-<path class="ed" d="M312.0,2080.0 L1237.8,2080.0" marker-end="url(#ah)"/>
-<path class="ed" d="M312.0,2091.7 L336.0,2091.7 L336.0,2125.0 L3398.0,2125.0 L3398.0,1421.7 L3441.0,1421.7" marker-end="url(#ah)"/>
-<path class="ed" d="M312.0,2068.3 L336.0,2068.3 L336.0,1868.0 L1297.8,1868.0" marker-end="url(#ah)"/>
-<path class="ed" d="M312.0,2103.3 L322.0,2103.3 L322.0,2163.0 L3412.0,2163.0 L3412.0,1881.3 L3777.0,1881.3" marker-end="url(#ah)"/>
-<path class="ed" d="M4538.2,184.0 L4472.2,184.0 L4472.2,534.0 L3412.0,534.0 L3412.0,416.4 L3564.9,416.4" marker-end="url(#ah)"/>
-<path class="ed" d="M1537.8,2080.0 L2426.4,2080.0 L2426.4,1790.5 L2742.1,1790.5" marker-end="url(#ah)"/>
-<path class="ed" d="M1477.8,1868.0 L2412.4,1868.0 L2412.4,1547.0 L2497.4,1547.0" marker-end="url(#ah)"/>
-<path class="ed" d="M3920.6,722.0 L4345.4,722.0 L4345.4,73.0 L498.8,73.0 L498.8,1554.0 L869.4,1554.0" marker-end="url(#ah)"/>
-<path class="ed" d="M3920.6,732.0 L4373.4,732.0 L4373.4,35.0 L484.8,35.0 L484.8,393.8 L583.8,393.8" marker-end="url(#ah)"/>
-<path class="ed" d="M4321.4,1636.0 L4331.4,1636.0 L4331.4,1592.0 L2426.4,1592.0 L2426.4,1687.5 L2742.1,1687.5" marker-end="url(#ah)"/>
-<path class="ed" d="M2205.8,1461.0 L2220.8,1461.0 L2220.8,1739.0 L2742.1,1739.0" marker-end="url(#ah)"/>
-<path class="ed" d="M2205.8,1451.0 L3356.0,1451.0 L3356.0,732.0 L3441.0,732.0" marker-end="url(#ah)"/>
-<path class="ed" d="M2205.8,538.3 L2234.8,538.3 L2234.8,680.5 L3441.0,680.5" marker-end="url(#ah)"/>
-<path class="ed" d="M3051.4,1308.1 L3066.4,1308.1 L3066.4,1339.3 L3441.0,1339.3" marker-end="url(#ah)"/>
-<g class="lb"><rect x="1067.4" y="1556.0" width="69.6" height="20.0" rx="4"/><text x="1102.2" y="1570.5">SELECT +</text></g>
-<g class="lb"><rect x="1353.0" y="1556.0" width="69.6" height="20.0" rx="4"/><text x="1387.8" y="1570.5">SELECT +</text></g>
-<g class="lb"><rect x="1638.6" y="1556.0" width="69.6" height="20.0" rx="4"/><text x="1673.4" y="1570.5">SELECT +</text></g>
-<g class="lb"><rect x="1924.2" y="1556.0" width="69.6" height="20.0" rx="4"/><text x="1959.0" y="1570.5">SELECT +</text></g>
-<g class="lb"><rect x="3639.0" y="734.0" width="69.6" height="20.0" rx="4"/><text x="3673.8" y="748.5">SELECT +</text></g>
-<g class="lb"><rect x="781.8" y="378.6" width="69.6" height="20.0" rx="4"/><text x="816.6" y="393.1">SELECT +</text></g>
-<g class="lb"><rect x="1067.4" y="412.9" width="69.6" height="20.0" rx="4"/><text x="1102.2" y="427.4">SELECT +</text></g>
-<g class="lb"><rect x="1353.0" y="447.3" width="69.6" height="20.0" rx="4"/><text x="1387.8" y="461.8">SELECT +</text></g>
-<g class="lb"><rect x="1638.6" y="481.6" width="69.6" height="20.0" rx="4"/><text x="1673.4" y="496.1">SELECT +</text></g>
-<g class="lb"><rect x="1924.2" y="515.9" width="69.6" height="20.0" rx="4"/><text x="1959.0" y="530.4">SELECT +</text></g>
-<g class="lb"><rect x="3176.8" y="1606.0" width="40.8" height="20.0" rx="4"/><text x="3197.2" y="1620.5">SAVE</text></g>
-<g class="lb"><rect x="3180.4" y="1715.0" width="33.6" height="20.0" rx="4"/><text x="3197.2" y="1729.5">SEQ</text></g>
-<g class="lb"><rect x="3144.4" y="1828.0" width="105.6" height="20.0" rx="4"/><text x="3197.2" y="1842.5">HOME hold 3 s</text></g>
-<g class="lb"><rect x="2754.0" y="87.0" width="40.8" height="20.0" rx="4"/><text x="2774.4" y="101.5">HOME</text></g>
-<g class="lb"><rect x="3155.2" y="835.0" width="84.0" height="20.0" rx="4"/><text x="3197.2" y="849.5">SAVE / SEQ</text></g>
-<g class="lb"><rect x="4021.8" y="1855.8" width="40.8" height="20.0" rx="4"/><text x="4042.2" y="1870.3">HOME</text></g>
-<g class="lb"><rect x="3682.2" y="1800.9" width="33.6" height="20.0" rx="4"/><text x="3699.0" y="1815.4">SEQ</text></g>
-<g class="lb"><rect x="2754.0" y="227.6" width="40.8" height="20.0" rx="4"/><text x="2774.4" y="242.1">SAVE</text></g>
-<g class="lb"><rect x="3176.8" y="1274.1" width="40.8" height="20.0" rx="4"/><text x="3197.2" y="1288.6">HOME</text></g>
-<g class="lb"><rect x="2709.4" y="1207.7" width="120.0" height="20.0" rx="4"/><text x="2769.4" y="1222.2">EDIT / SELECT +</text></g>
-<g class="lb"><rect x="3975.0" y="1763.2" width="134.4" height="20.0" rx="4"/><text x="4042.2" y="1777.7">HOME / EDIT / GLO</text></g>
-<g class="lb"><rect x="3846.6" y="1665.5" width="40.8" height="20.0" rx="4"/><text x="3867.0" y="1680.0">HOME</text></g>
-<g class="lb"><rect x="3639.0" y="1717.0" width="120.0" height="20.0" rx="4"/><text x="3699.0" y="1731.5">SEQ / ENV / LFO</text></g>
-<g class="lb"><rect x="2754.0" y="163.0" width="40.8" height="20.0" rx="4"/><text x="2774.4" y="177.5">HOME</text></g>
-<g class="lb"><rect x="4409.4" y="344.3" width="40.8" height="20.0" rx="4"/><text x="4429.8" y="358.8">SAVE</text></g>
-<g class="lb"><rect x="2754.0" y="265.6" width="40.8" height="20.0" rx="4"/><text x="2774.4" y="280.1">SAVE</text></g>
-<g class="lb"><rect x="2682.0" y="417.6" width="184.8" height="20.0" rx="4"/><text x="2774.4" y="432.1">SAVE (T1–T3) / SAVE (DR)</text></g>
-<g class="lb"><rect x="3176.8" y="1161.1" width="40.8" height="20.0" rx="4"/><text x="3197.2" y="1175.6">HOME</text></g>
-<g class="lb"><rect x="2709.4" y="1008.0" width="120.0" height="20.0" rx="4"/><text x="2769.4" y="1022.5">EDIT / SELECT +</text></g>
-<g class="lb"><rect x="2754.0" y="303.6" width="40.8" height="20.0" rx="4"/><text x="2774.4" y="318.1">SAVE</text></g>
-<g class="lb"><rect x="2313.2" y="1329.0" width="76.8" height="20.0" rx="4"/><text x="2351.6" y="1343.5">EDIT (DR)</text></g>
-<g class="lb"><rect x="3176.8" y="873.0" width="40.8" height="20.0" rx="4"/><text x="3197.2" y="887.5">HOME</text></g>
-<g class="lb"><rect x="2749.0" y="932.5" width="40.8" height="20.0" rx="4"/><text x="2769.4" y="947.0">EDIT</text></g>
-<g class="lb"><rect x="2754.0" y="341.6" width="40.8" height="20.0" rx="4"/><text x="2774.4" y="356.1">SAVE</text></g>
-<g class="lb"><rect x="2754.0" y="379.6" width="40.8" height="20.0" rx="4"/><text x="2774.4" y="394.1">SAVE</text></g>
-<g class="lb"><rect x="2649.6" y="125.0" width="249.6" height="20.0" rx="4"/><text x="2774.4" y="139.5">EDIT / ENV / LFO / FX / SEL / ARP</text></g>
-<g class="lb"><rect x="421.6" y="2056.0" width="33.6" height="20.0" rx="4"/><text x="438.4" y="2070.5">GLO</text></g>
-<g class="lb"><rect x="2334.8" y="2101.0" width="33.6" height="20.0" rx="4"/><text x="2351.6" y="2115.5">SEQ</text></g>
-<g class="lb"><rect x="400.0" y="1844.0" width="76.8" height="20.0" rx="4"/><text x="438.4" y="1858.5">HOME hold</text></g>
-<g class="lb"><rect x="2298.8" y="2139.0" width="105.6" height="20.0" rx="4"/><text x="2351.6" y="2153.5">HOME hold 3 s</text></g>
-<g class="lb"><rect x="3851.3" y="510.0" width="40.8" height="20.0" rx="4"/><text x="3871.7" y="524.5">HOME</text></g>
-<g class="lb"><rect x="2331.2" y="2056.0" width="40.8" height="20.0" rx="4"/><text x="2351.6" y="2070.5">HOME</text></g>
-<g class="lb"><rect x="2313.2" y="1844.0" width="76.8" height="20.0" rx="4"/><text x="2351.6" y="1858.5">HOME hold</text></g>
-<g class="lb"><rect x="2754.0" y="49.0" width="40.8" height="20.0" rx="4"/><text x="2774.4" y="63.5">HOME</text></g>
-<g class="lb"><rect x="2754.0" y="11.0" width="40.8" height="20.0" rx="4"/><text x="2774.4" y="25.5">SAVE</text></g>
-<g class="lb"><rect x="3144.4" y="1568.0" width="105.6" height="20.0" rx="4"/><text x="3197.2" y="1582.5">HOME hold 3 s</text></g>
-<g class="lb"><rect x="2331.2" y="1715.0" width="40.8" height="20.0" rx="4"/><text x="2351.6" y="1729.5">HOME</text></g>
-<g class="lb"><rect x="2754.0" y="1427.0" width="40.8" height="20.0" rx="4"/><text x="2774.4" y="1441.5">SAVE</text></g>
-<g class="lb"><rect x="2754.0" y="656.5" width="40.8" height="20.0" rx="4"/><text x="2774.4" y="671.0">HOME</text></g>
-<g class="lb"><rect x="3180.4" y="1315.3" width="33.6" height="20.0" rx="4"/><text x="3197.2" y="1329.8">SEQ</text></g>
+<g class="cl"><rect x="3613.8" y="165.0" width="894.4" height="334.5" rx="14"/><text x="3627.8" y="188.0">SHOW mode</text></g>
+<g class="nd" id="n_SHOW_STAGE"><rect x="3963.8" y="279.5" width="180.0" height="206.0" rx="8"/><text x="4053.8" y="296.5">SHOW STAGE</text><image href="img/show_stage.png" x="3966.8" y="303.5" width="174.0" height="174.0"/></g>
+<g class="nd" id="n_SHOW_SETLIST"><rect x="4314.2" y="245.2" width="180.0" height="206.0" rx="8"/><text x="4404.2" y="262.2">SHOW SETLIST</text><image href="img/show_setlist.png" x="4317.2" y="269.2" width="174.0" height="174.0"/></g>
+<g class="nd" id="n_SHOW_STAGE_LAYER"><rect x="3627.8" y="199.0" width="180.0" height="206.0" rx="8"/><text x="3717.8" y="216.0">SHOW STAGE LAYER</text><image href="img/show_stage_layer.png" x="3630.8" y="223.0" width="174.0" height="174.0"/></g>
+<g class="cl"><rect x="2848.0" y="513.9" width="208.0" height="254.0" rx="14"/><text x="2862.0" y="536.9">STAGE screen (REH)</text></g>
+<g class="nd" id="n_STAGE"><rect x="2862.0" y="547.9" width="180.0" height="206.0" rx="8"/><text x="2952.0" y="564.9">STAGE</text><image href="img/stage.png" x="2865.0" y="571.9" width="174.0" height="174.0"/></g>
+<g class="cl"><rect x="27.0" y="1075.5" width="1350.4" height="402.3" rx="14"/><text x="41.0" y="1098.5">Level 1 · Setlist</text></g>
+<g class="nd" id="n_SETLIST"><rect x="41.0" y="1109.5" width="180.0" height="206.0" rx="8"/><text x="131.0" y="1126.5">SETLIST</text><image href="img/setlist.png" x="44.0" y="1133.5" width="174.0" height="174.0"/></g>
+<g class="nd" id="n_SONGS"><rect x="326.6" y="1257.8" width="180.0" height="206.0" rx="8"/><text x="416.6" y="1274.8">SONGS</text><image href="img/songs.png" x="329.6" y="1281.8" width="174.0" height="174.0"/></g>
+<g class="nd" id="n_PRESETS"><rect x="612.2" y="1223.5" width="180.0" height="206.0" rx="8"/><text x="702.2" y="1240.5">PRESETS</text><image href="img/presets.png" x="615.2" y="1247.5" width="174.0" height="174.0"/></g>
+<g class="nd" id="n_USER"><rect x="897.8" y="1189.2" width="180.0" height="206.0" rx="8"/><text x="987.8" y="1206.2">USER</text><image href="img/user.png" x="900.8" y="1213.2" width="174.0" height="174.0"/></g>
+<g class="nd" id="n_TOOLS"><rect x="1183.4" y="1189.2" width="180.0" height="206.0" rx="8"/><text x="1273.4" y="1206.2">TOOLS</text><image href="img/tools.png" x="1186.4" y="1213.2" width="174.0" height="174.0"/></g>
+<g class="cl"><rect x="1604.2" y="1141.2" width="779.2" height="322.7" rx="14"/><text x="1618.2" y="1164.2">Level 2 · Song and mix</text></g>
+<g class="nd" id="n_SONG"><rect x="1618.2" y="1243.8" width="180.0" height="206.0" rx="8"/><text x="1708.2" y="1260.8">SONG</text><image href="img/song.png" x="1621.2" y="1267.8" width="174.0" height="174.0"/></g>
+<g class="nd" id="n_NAME"><rect x="1903.8" y="1209.5" width="180.0" height="206.0" rx="8"/><text x="1993.8" y="1226.5">NAME</text><image href="img/name.png" x="1906.8" y="1233.5" width="174.0" height="174.0"/></g>
+<g class="nd" id="n_TRACKS"><rect x="2189.4" y="1175.2" width="180.0" height="206.0" rx="8"/><text x="2279.4" y="1192.2">MIX (TRACKS)</text><image href="img/tracks.png" x="2192.4" y="1199.2" width="174.0" height="174.0"/></g>
+<g class="cl"><rect x="4730.0" y="999.8" width="1350.4" height="254.0" rx="14"/><text x="4744.0" y="1022.8">Level 3 · Parts</text></g>
+<g class="nd" id="n_PARTS"><rect x="4744.0" y="1033.8" width="180.0" height="206.0" rx="8"/><text x="4834.0" y="1050.8">PARTS</text><image href="img/parts.png" x="4747.0" y="1057.8" width="174.0" height="174.0"/></g>
+<g class="nd" id="n_PARTS_2"><rect x="5029.6" y="1033.8" width="180.0" height="206.0" rx="8"/><text x="5119.6" y="1050.8">PARTS 2</text><image href="img/parts_2.png" x="5032.6" y="1057.8" width="174.0" height="174.0"/></g>
+<g class="nd" id="n_PARTS_3"><rect x="5315.2" y="1033.8" width="180.0" height="206.0" rx="8"/><text x="5405.2" y="1050.8">PARTS 3</text><image href="img/parts_3.png" x="5318.2" y="1057.8" width="174.0" height="174.0"/></g>
+<g class="nd" id="n_PART_LINK"><rect x="5600.8" y="1033.8" width="180.0" height="206.0" rx="8"/><text x="5690.8" y="1050.8">PART LINK</text><image href="img/part_link.png" x="5603.8" y="1057.8" width="174.0" height="174.0"/></g>
+<g class="nd" id="n_PART_NAME"><rect x="5886.4" y="1033.8" width="180.0" height="206.0" rx="8"/><text x="5976.4" y="1050.8">PART NAME</text><image href="img/part_name.png" x="5889.4" y="1057.8" width="174.0" height="174.0"/></g>
+<g class="cl"><rect x="4068.1" y="965.5" width="208.0" height="254.0" rx="14"/><text x="4082.1" y="988.5">Level 4 · Sounds</text></g>
+<g class="nd" id="n_SOUNDS"><rect x="4082.1" y="999.5" width="180.0" height="206.0" rx="8"/><text x="4172.1" y="1016.5">SOUNDS</text><image href="img/sounds.png" x="4085.1" y="1023.5" width="174.0" height="174.0"/></g>
+<g class="cl"><rect x="3727.4" y="534.5" width="208.0" height="254.0" rx="14"/><text x="3741.4" y="557.5">Level 4 · Grooves (drums)</text></g>
+<g class="nd" id="n_GROOVES"><rect x="3741.4" y="568.5" width="180.0" height="206.0" rx="8"/><text x="3831.4" y="585.5">GROOVES</text><image href="img/grooves.png" x="3744.4" y="592.5" width="174.0" height="174.0"/></g>
+<g class="cl"><rect x="2675.0" y="826.9" width="554.0" height="512.6" rx="14"/><text x="2689.0" y="849.9">Drums (drum track)</text></g>
+<g class="nd" id="n_DRUMS_GRID"><rect x="2689.0" y="1119.5" width="180.0" height="206.0" rx="8"/><text x="2779.0" y="1136.5">DRUMS GRID</text><image href="img/drums_grid.png" x="2692.0" y="1143.5" width="174.0" height="174.0"/></g>
+<g class="nd" id="n_DRUMS_KIT"><rect x="3035.0" y="881.5" width="180.0" height="206.0" rx="8"/><text x="3125.0" y="898.5">DRUMS KIT</text><image href="img/drums_kit.png" x="3038.0" y="905.5" width="174.0" height="174.0"/></g>
+<g class="nd" id="n_DRUMS_SOUND"><rect x="2689.0" y="860.9" width="180.0" height="206.0" rx="8"/><text x="2779.0" y="877.9">DRUMS SOUND</text><image href="img/drums_sound.png" x="2692.0" y="884.9" width="174.0" height="174.0"/></g>
+<g class="cl"><rect x="2675.0" y="117.0" width="208.0" height="254.0" rx="14"/><text x="2689.0" y="140.0">Menu</text></g>
+<g class="nd" id="n_MENU"><rect x="2689.0" y="151.0" width="180.0" height="206.0" rx="8"/><text x="2779.0" y="168.0">MENU</text><image href="img/menu.png" x="2692.0" y="175.0" width="174.0" height="174.0"/></g>
+<g class="note fam"><rect x="4730.0" y="869.8" width="300.0" height="70.0" rx="35"/><text x="4880.0" y="900.8">Sound pages</text><text x="4880.0" y="921.8" class="sm">EDIT ENV LFO FX SEL ARP (panel 2)</text></g>
+<g class="note famg"><rect x="1963.6" y="201.5" width="300.0" height="70.0" rx="35"/><text x="2113.6" y="232.5">GLO pages</text><text x="2113.6" y="253.5" class="sm">the whole unit (panel 2)</text></g>
+<g class="note hub"><rect x="1077.4" y="325.0" width="300.0" height="70.0" rx="35"/><text x="1227.4" y="356.0">Any screen in REH</text><text x="1227.4" y="377.0" class="sm">(except STAGE)</text></g>
+<path class="ed" d="M221.0,1246.8 L231.0,1246.8 L231.0,1360.8 L326.6,1360.8" marker-end="url(#ah)"/>
+<path class="ed" d="M506.6,1326.5 L612.2,1326.5" marker-end="url(#ah)"/>
+<path class="ed" d="M792.2,1292.2 L897.8,1292.2" marker-end="url(#ah)"/>
+<path class="ed" d="M1077.8,1292.2 L1183.4,1292.2" marker-end="url(#ah)"/>
+<path class="ed" d="M1798.2,1312.5 L1903.8,1312.5" marker-end="url(#ah)"/>
+<path class="ed" d="M2083.8,1278.2 L2189.4,1278.2" marker-end="url(#ah)"/>
+<path class="ed" d="M4924.0,1136.8 L5029.6,1136.8" marker-end="url(#ah)"/>
+<path class="ed" d="M5209.6,1136.8 L5315.2,1136.8" marker-end="url(#ah)"/>
+<path class="ed" d="M5495.2,1136.8 L5600.8,1136.8" marker-end="url(#ah)"/>
+<path class="ed" d="M5780.8,1136.8 L5886.4,1136.8" marker-end="url(#ah)"/>
+<path class="ed" d="M3042.0,702.4 L3244.0,702.4 L3244.0,801.9 L1533.2,801.9 L1533.2,1278.2 L1618.2,1278.2" marker-end="url(#ah)"/>
+<path class="ed" d="M3042.0,650.9 L3741.4,650.9" marker-end="url(#ah)"/>
+<path class="ed" d="M3042.0,599.4 L3244.0,599.4 L3244.0,415.0 L3953.8,415.0 L3953.8,403.1 L3963.8,403.1" marker-end="url(#ah)"/>
+<path class="ed" d="M1798.2,1381.2 L1808.2,1381.2 L1808.2,1425.5 L4687.0,1425.5 L4687.0,1205.5 L4744.0,1205.5" marker-end="url(#ah)"/>
+<path class="ed" d="M3921.4,637.2 L4645.0,637.2 L4645.0,1102.5 L4744.0,1102.5" marker-end="url(#ah)"/>
+<path class="ed" d="M3921.4,705.8 L4518.2,705.8 L4518.2,1349.5 L2590.0,1349.5 L2590.0,1222.5 L2689.0,1222.5" marker-end="url(#ah)"/>
+<path class="ed" d="M4143.8,416.8 L4304.2,416.8 L4304.2,399.7 L4314.2,399.7" marker-end="url(#ah)"/>
+<path class="ed" d="M3963.8,361.9 L3817.8,361.9 L3817.8,353.5 L3807.8,353.5" marker-end="url(#ah)"/>
+<path class="ed" d="M221.0,1178.2 L1519.2,1178.2 L1519.2,1312.5 L1618.2,1312.5" marker-end="url(#ah)"/>
+<path class="ed" d="M2083.8,1346.8 L2093.8,1346.8 L2093.8,1391.2 L2398.4,1391.2 L2398.4,1387.5 L4673.0,1387.5 L4673.0,1171.2 L4744.0,1171.2" marker-end="url(#ah)"/>
+<path class="ed" d="M2869.0,1256.8 L3244.0,1256.8 L3244.0,1228.8 L3556.8,1228.8 L3556.8,692.1 L3741.4,692.1" marker-end="url(#ah)"/>
+<path class="ed" d="M2869.0,1188.2 L3025.0,1188.2 L3025.0,1046.3 L3035.0,1046.3" marker-end="url(#ah)"/>
+<path class="ed" d="M4314.2,348.2 L4143.8,348.2" marker-end="url(#ah)"/>
+<path class="ed" d="M3807.8,250.5 L4304.2,250.5 L4304.2,296.7 L4314.2,296.7" marker-end="url(#ah)"/>
+<path class="ed" d="M3807.8,302.0 L3953.8,302.0 L3953.8,320.7 L3963.8,320.7" marker-end="url(#ah)"/>
+<path class="ed" d="M506.6,1395.2 L516.6,1395.2 L516.6,1439.5 L1519.2,1439.5 L1519.2,1381.2 L1618.2,1381.2" marker-end="url(#ah)"/>
+<path class="ed" d="M4262.1,1136.8 L4744.0,1136.8" marker-end="url(#ah)"/>
+<path class="ed" d="M4262.1,1068.2 L4532.2,1068.2 L4532.2,904.8 L4730.0,904.8" marker-end="url(#ah)"/>
+<path class="ed" d="M2369.4,1243.8 L2398.4,1243.8 L2398.4,815.9 L3542.8,815.9 L3542.8,523.5 L4673.0,523.5 L4673.0,1068.2 L4744.0,1068.2" marker-end="url(#ah)"/>
+<path class="ed" d="M3215.0,984.5 L3584.8,984.5 L3584.8,1040.7 L4082.1,1040.7" marker-end="url(#ah)"/>
+<path class="ed" d="M3035.0,963.9 L2869.0,963.9" marker-end="url(#ah)"/>
+<path class="ed" d="M792.2,1360.8 L802.2,1360.8 L802.2,1405.2 L1392.4,1405.2 L1392.4,1346.8 L1618.2,1346.8" marker-end="url(#ah)"/>
+<path class="ed" d="M2369.4,1312.5 L2412.4,1312.5 L2412.4,1108.5 L3015.0,1108.5 L3015.0,1005.1 L3035.0,1005.1" marker-end="url(#ah)"/>
+<path class="ed" d="M2869.0,1015.4 L2879.0,1015.4 L2879.0,1097.5 L3244.0,1097.5 L3244.0,1081.9 L4082.1,1081.9" marker-end="url(#ah)"/>
+<path class="ed" d="M2869.0,912.4 L2879.0,912.4 L2879.0,922.7 L3035.0,922.7" marker-end="url(#ah)"/>
+<path class="ed" d="M1377.4,339.0 L1392.4,339.0 L1392.4,35.0 L4687.0,35.0 L4687.0,887.3 L4730.0,887.3" marker-end="url(#ah)"/>
+<path class="ed" d="M1377.4,367.0 L1420.4,367.0 L1420.4,236.5 L1963.6,236.5" marker-end="url(#ah)"/>
+<path class="ed" d="M1377.4,381.0 L3514.8,381.0 L3514.8,609.7 L3741.4,609.7" marker-end="url(#ah)"/>
+<path class="ed" d="M1377.4,353.0 L1406.4,353.0 L1406.4,69.0 L3528.8,69.0 L3528.8,444.3 L3963.8,444.3" marker-end="url(#ah)"/>
+<path class="ed" d="M4730.0,922.3 L4659.0,922.3 L4659.0,1302.5 L3598.8,1302.5 L3598.8,1164.3 L4082.1,1164.3" marker-end="url(#ah)"/>
+<path class="ed" d="M2263.6,236.5 L2412.4,236.5 L2412.4,216.0 L2590.0,216.0 L2590.0,599.4 L2862.0,599.4" marker-end="url(#ah)"/>
+<path class="ed" d="M2263.6,254.0 L2689.0,254.0" marker-end="url(#ah)"/>
+<path class="ed" d="M2869.0,254.0 L3244.0,254.0 L3244.0,107.0 L2398.4,107.0 L2398.4,219.0 L2263.6,219.0" marker-end="url(#ah)"/>
+<path class="ed" d="M2383.4,1435.5 L2398.4,1435.5 L2398.4,1487.8 L12.0,1487.8 L12.0,1212.5 L41.0,1212.5" marker-end="url(#ah)"/>
+<path class="ed" d="M4508.2,199.0 L4518.2,199.0 L4518.2,509.5 L3528.8,509.5 L3528.8,777.9 L2590.0,777.9 L2590.0,702.4 L2862.0,702.4" marker-end="url(#ah)"/>
+<path class="ed" d="M1377.4,1168.2 L1392.4,1168.2 L1392.4,650.9 L2862.0,650.9" marker-end="url(#ah)"/>
+<path class="ed" d="M6080.4,1126.8 L6090.4,1126.8 L6090.4,1473.8 L1533.2,1473.8 L1533.2,1415.5 L1618.2,1415.5" marker-end="url(#ah)"/>
+<path class="ed" d="M6080.4,1116.8 L6104.4,1116.8 L6104.4,1335.5 L3584.8,1335.5 L3584.8,1123.1 L4082.1,1123.1" marker-end="url(#ah)"/>
+<path class="ed" d="M3229.0,1266.8 L3570.8,1266.8 L3570.8,733.3 L3741.4,733.3" marker-end="url(#ah)"/>
+<g class="lb"><rect x="239.0" y="1362.8" width="69.6" height="20.0" rx="4"/><text x="273.8" y="1377.3">SELECT +</text></g>
+<g class="lb"><rect x="524.6" y="1328.5" width="69.6" height="20.0" rx="4"/><text x="559.4" y="1343.0">SELECT +</text></g>
+<g class="lb"><rect x="810.2" y="1294.2" width="69.6" height="20.0" rx="4"/><text x="845.0" y="1308.7">SELECT +</text></g>
+<g class="lb"><rect x="1095.8" y="1294.2" width="69.6" height="20.0" rx="4"/><text x="1130.6" y="1308.7">SELECT +</text></g>
+<g class="lb"><rect x="1816.2" y="1290.5" width="69.6" height="20.0" rx="4"/><text x="1851.0" y="1305.0">SELECT +</text></g>
+<g class="lb"><rect x="2101.8" y="1256.2" width="69.6" height="20.0" rx="4"/><text x="2136.6" y="1270.7">SELECT +</text></g>
+<g class="lb"><rect x="4942.0" y="1138.8" width="69.6" height="20.0" rx="4"/><text x="4976.8" y="1153.3">SELECT +</text></g>
+<g class="lb"><rect x="5227.6" y="1138.8" width="69.6" height="20.0" rx="4"/><text x="5262.4" y="1153.3">SELECT +</text></g>
+<g class="lb"><rect x="5513.2" y="1138.8" width="69.6" height="20.0" rx="4"/><text x="5548.0" y="1153.3">SELECT +</text></g>
+<g class="lb"><rect x="5798.8" y="1138.8" width="69.6" height="20.0" rx="4"/><text x="5833.6" y="1153.3">SELECT +</text></g>
+<g class="lb"><rect x="2508.8" y="777.9" width="40.8" height="20.0" rx="4"/><text x="2529.2" y="792.4">SAVE</text></g>
+<g class="lb"><rect x="3397.6" y="626.9" width="33.6" height="20.0" rx="4"/><text x="3414.4" y="641.4">SEQ</text></g>
+<g class="lb"><rect x="3361.6" y="391.0" width="105.6" height="20.0" rx="4"/><text x="3414.4" y="405.5">HOME hold 3 s</text></g>
+<g class="lb"><rect x="3394.0" y="1401.5" width="40.8" height="20.0" rx="4"/><text x="3414.4" y="1416.0">SAVE</text></g>
+<g class="lb"><rect x="4596.2" y="613.2" width="40.8" height="20.0" rx="4"/><text x="4616.6" y="627.7">HOME</text></g>
+<g class="lb"><rect x="3372.4" y="1325.5" width="84.0" height="20.0" rx="4"/><text x="3414.4" y="1340.0">SAVE / SEQ</text></g>
+<g class="lb"><rect x="4208.6" y="418.8" width="40.8" height="20.0" rx="4"/><text x="4229.0" y="433.3">HOME</text></g>
+<g class="lb"><rect x="3869.0" y="363.9" width="33.6" height="20.0" rx="4"/><text x="3885.8" y="378.4">SEQ</text></g>
+<g class="lb"><rect x="1470.4" y="1154.2" width="40.8" height="20.0" rx="4"/><text x="1490.8" y="1168.7">SAVE</text></g>
+<g class="lb"><rect x="3394.0" y="1363.5" width="40.8" height="20.0" rx="4"/><text x="3414.4" y="1378.0">SAVE</text></g>
+<g class="lb"><rect x="3394.0" y="1204.8" width="40.8" height="20.0" rx="4"/><text x="3414.4" y="1219.3">HOME</text></g>
+<g class="lb"><rect x="2887.0" y="1190.2" width="120.0" height="20.0" rx="4"/><text x="2947.0" y="1204.7">EDIT / SELECT +</text></g>
+<g class="lb"><rect x="4161.8" y="326.2" width="134.4" height="20.0" rx="4"/><text x="4229.0" y="340.7">HOME / EDIT / GLO</text></g>
+<g class="lb"><rect x="4033.4" y="228.5" width="40.8" height="20.0" rx="4"/><text x="4053.8" y="243.0">HOME</text></g>
+<g class="lb"><rect x="3825.8" y="280.0" width="120.0" height="20.0" rx="4"/><text x="3885.8" y="294.5">SEQ / ENV / LFO</text></g>
+<g class="lb"><rect x="1470.4" y="1415.5" width="40.8" height="20.0" rx="4"/><text x="1490.8" y="1430.0">SAVE</text></g>
+<g class="lb"><rect x="4596.2" y="1112.8" width="40.8" height="20.0" rx="4"/><text x="4616.6" y="1127.3">HOME</text></g>
+<g class="lb"><rect x="4596.2" y="880.8" width="40.8" height="20.0" rx="4"/><text x="4616.6" y="895.3">SAVE</text></g>
+<g class="lb"><rect x="3322.0" y="791.9" width="184.8" height="20.0" rx="4"/><text x="3414.4" y="806.4">SAVE (T1–T3) / SAVE (DR)</text></g>
+<g class="lb"><rect x="3394.0" y="960.5" width="40.8" height="20.0" rx="4"/><text x="3414.4" y="975.0">HOME</text></g>
+<g class="lb"><rect x="2887.0" y="965.9" width="120.0" height="20.0" rx="4"/><text x="2947.0" y="980.4">EDIT / SELECT +</text></g>
+<g class="lb"><rect x="1470.4" y="1322.8" width="40.8" height="20.0" rx="4"/><text x="1490.8" y="1337.3">SAVE</text></g>
+<g class="lb"><rect x="2490.8" y="1084.5" width="76.8" height="20.0" rx="4"/><text x="2529.2" y="1099.0">EDIT (DR)</text></g>
+<g class="lb"><rect x="3394.0" y="1057.9" width="40.8" height="20.0" rx="4"/><text x="3414.4" y="1072.4">HOME</text></g>
+<g class="lb"><rect x="2926.6" y="900.7" width="40.8" height="20.0" rx="4"/><text x="2947.0" y="915.2">EDIT</text></g>
+<g class="lb"><rect x="2827.2" y="11.0" width="249.6" height="20.0" rx="4"/><text x="2952.0" y="25.5">EDIT / ENV / LFO / FX / SEL / ARP</text></g>
+<g class="lb"><rect x="1474.0" y="212.5" width="33.6" height="20.0" rx="4"/><text x="1490.8" y="227.0">GLO</text></g>
+<g class="lb"><rect x="2512.4" y="357.0" width="33.6" height="20.0" rx="4"/><text x="2529.2" y="371.5">SEQ</text></g>
+<g class="lb"><rect x="2476.4" y="45.0" width="105.6" height="20.0" rx="4"/><text x="2529.2" y="59.5">HOME hold 3 s</text></g>
+<g class="lb"><rect x="4038.1" y="1278.5" width="40.8" height="20.0" rx="4"/><text x="4058.5" y="1293.0">HOME</text></g>
+<g class="lb"><rect x="2508.8" y="192.0" width="40.8" height="20.0" rx="4"/><text x="2529.2" y="206.5">HOME</text></g>
+<g class="lb"><rect x="2483.6" y="230.0" width="91.2" height="20.0" rx="4"/><text x="2529.2" y="244.5">SETUP: SAVE</text></g>
+<g class="lb"><rect x="2508.8" y="83.0" width="40.8" height="20.0" rx="4"/><text x="2529.2" y="97.5">HOME</text></g>
+<g class="lb"><rect x="1470.4" y="1463.8" width="40.8" height="20.0" rx="4"/><text x="1490.8" y="1478.3">HOME</text></g>
+<g class="lb"><rect x="3361.6" y="753.9" width="105.6" height="20.0" rx="4"/><text x="3414.4" y="768.4">HOME hold 3 s</text></g>
+<g class="lb"><rect x="1973.4" y="626.9" width="40.8" height="20.0" rx="4"/><text x="1993.8" y="641.4">HOME</text></g>
+<g class="lb"><rect x="3394.0" y="1449.8" width="40.8" height="20.0" rx="4"/><text x="3414.4" y="1464.3">HOME</text></g>
+<g class="lb"><rect x="4596.2" y="1311.5" width="40.8" height="20.0" rx="4"/><text x="4616.6" y="1326.0">SAVE</text></g>
+<g class="lb"><rect x="3397.6" y="1242.8" width="33.6" height="20.0" rx="4"/><text x="3414.4" y="1257.3">SEQ</text></g>
 </svg></div>
-<div class="txt"><h2>2. Sound pages and GLO pages</h2><p>Each row is opened by its button from any screen in REH. EDIT also opens from SOUNDS (SAVE). HOME on any of them goes up to SOUNDS (with no song loaded: TRACKS); on the GLO pages, up to STAGE.</p></div>
-<div class="map"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2960 1952" width="2960" height="1952" class="navmap" role="img">
+<div class="txt"><h2>2. Sound pages and GLO pages</h2><p>Each row is opened by its button from any screen in REH. EDIT also opens from SOUNDS (SAVE). HOME on any of them goes up to SOUNDS (with no song loaded: MIX); on the GLO pages, up to STAGE.</p></div>
+<div class="map"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3210 1952" width="3210" height="1952" class="navmap" role="img">
 <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
-<g class="cl"><rect x="6" y="10" width="2948" height="262" rx="14"/><text x="20" y="36">EDIT · the sound</text></g>
+<g class="cl"><rect x="6" y="10" width="3198" height="262" rx="14"/><text x="20" y="36">EDIT · the sound</text></g>
 <g class="lb"><rect x="20" y="133.0" width="52.8" height="22" rx="4"/><text x="46.4" y="148.0">EDIT</text></g>
 <path class="ed" d="M74.8,144.0 L166,144.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="170" y="46" width="180" height="206" rx="8"/><text x="260.0" y="63">EDIT 1</text><image href="img/edit_1.png" x="173" y="70" width="174" height="174"/></g>
@@ -210,14 +207,14 @@ footer { padding: 24px 16px 48px; color: var(--dim); font-size: .88rem; border-t
 <path class="ed" d="M1100,149.0 L1168,149.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="1170" y="46" width="180" height="206" rx="8"/><text x="1260.0" y="63">VOICE 2</text><image href="img/voice_2.png" x="1173" y="70" width="174" height="174"/></g>
 <text class="rownote" x="193.6" y="36">Each arrow: EDIT again or SELECT +.  SELECT − goes back.  HOME: up to SOUNDS (GLO: up to STAGE).  On the drums (DR): DRUMS KIT and SOUND, panel 1.  EDIT FILTER: ANALOG only.</text>
-<g class="cl"><rect x="6" y="286" width="2948" height="262" rx="14"/><text x="20" y="312">ENV</text></g>
+<g class="cl"><rect x="6" y="286" width="3198" height="262" rx="14"/><text x="20" y="312">ENV</text></g>
 <g class="lb"><rect x="20" y="409.0" width="45.6" height="22" rx="4"/><text x="42.8" y="424.0">ENV</text></g>
 <path class="ed" d="M67.6,420.0 L166,420.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="170" y="322" width="180" height="206" rx="8"/><text x="260.0" y="339">ENV</text><image href="img/env.png" x="173" y="346" width="174" height="174"/></g>
 <path class="ed" d="M350,425.0 L418,425.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="420" y="322" width="180" height="206" rx="8"/><text x="510.0" y="339">ENV DEST</text><image href="img/env_dest.png" x="423" y="346" width="174" height="174"/></g>
 <text class="rownote" x="170" y="312">Each arrow: ENV again or SELECT +.  SELECT − goes back.  HOME: up to SOUNDS (GLO: up to STAGE).</text>
-<g class="cl"><rect x="6" y="562" width="2948" height="262" rx="14"/><text x="20" y="588">LFO</text></g>
+<g class="cl"><rect x="6" y="562" width="3198" height="262" rx="14"/><text x="20" y="588">LFO</text></g>
 <g class="lb"><rect x="20" y="685.0" width="45.6" height="22" rx="4"/><text x="42.8" y="700.0">LFO</text></g>
 <path class="ed" d="M67.6,696.0 L166,696.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="170" y="598" width="180" height="206" rx="8"/><text x="260.0" y="615">LFO</text><image href="img/lfo.png" x="173" y="622" width="174" height="174"/></g>
@@ -226,7 +223,7 @@ footer { padding: 24px 16px 48px; color: var(--dim); font-size: .88rem; border-t
 <path class="ed" d="M600,701.0 L668,701.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="670" y="598" width="180" height="206" rx="8"/><text x="760.0" y="615">LFO DEST</text><image href="img/lfo_dest.png" x="673" y="622" width="174" height="174"/></g>
 <text class="rownote" x="170" y="588">Each arrow: LFO again or SELECT +.  SELECT − goes back.  HOME: up to SOUNDS (GLO: up to STAGE).</text>
-<g class="cl"><rect x="6" y="838" width="2948" height="262" rx="14"/><text x="20" y="864">FX</text></g>
+<g class="cl"><rect x="6" y="838" width="3198" height="262" rx="14"/><text x="20" y="864">FX</text></g>
 <g class="lb"><rect x="20" y="961.0" width="38.4" height="22" rx="4"/><text x="39.2" y="976.0">FX</text></g>
 <path class="ed" d="M60.4,972.0 L166,972.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="170" y="874" width="180" height="206" rx="8"/><text x="260.0" y="891">FX</text><image href="img/fx.png" x="173" y="898" width="174" height="174"/></g>
@@ -243,14 +240,14 @@ footer { padding: 24px 16px 48px; color: var(--dim); font-size: .88rem; border-t
 <path class="ed" d="M1600,977.0 L1668,977.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="1670" y="874" width="180" height="206" rx="8"/><text x="1760.0" y="891">REV/CHO</text><image href="img/rev_cho.png" x="1673" y="898" width="174" height="174"/></g>
 <text class="rownote" x="170" y="864">Each arrow: FX again or SELECT +.  SELECT − goes back.  HOME: up to SOUNDS (GLO: up to STAGE).</text>
-<g class="cl"><rect x="6" y="1114" width="2948" height="262" rx="14"/><text x="20" y="1140">SEL (key, scale)</text></g>
+<g class="cl"><rect x="6" y="1114" width="3198" height="262" rx="14"/><text x="20" y="1140">SEL (key, scale)</text></g>
 <g class="lb"><rect x="20" y="1237.0" width="45.6" height="22" rx="4"/><text x="42.8" y="1252.0">SEL</text></g>
 <path class="ed" d="M67.6,1248.0 L166,1248.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="170" y="1150" width="180" height="206" rx="8"/><text x="260.0" y="1167">SEL</text><image href="img/sel.png" x="173" y="1174" width="174" height="174"/></g>
 <path class="ed" d="M350,1253.0 L418,1253.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="420" y="1150" width="180" height="206" rx="8"/><text x="510.0" y="1167">SEL 2</text><image href="img/sel_2.png" x="423" y="1174" width="174" height="174"/></g>
 <text class="rownote" x="193.6" y="1140">Each arrow: SEL again or SELECT +.  SELECT − goes back.  HOME: up to SOUNDS (GLO: up to STAGE).</text>
-<g class="cl"><rect x="6" y="1390" width="2948" height="262" rx="14"/><text x="20" y="1416">ARP</text></g>
+<g class="cl"><rect x="6" y="1390" width="3198" height="262" rx="14"/><text x="20" y="1416">ARP</text></g>
 <g class="lb"><rect x="20" y="1513.0" width="45.6" height="22" rx="4"/><text x="42.8" y="1528.0">ARP</text></g>
 <path class="ed" d="M67.6,1524.0 L166,1524.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="170" y="1426" width="180" height="206" rx="8"/><text x="260.0" y="1443">ARP</text><image href="img/arp.png" x="173" y="1450" width="174" height="174"/></g>
@@ -259,7 +256,7 @@ footer { padding: 24px 16px 48px; color: var(--dim); font-size: .88rem; border-t
 <path class="ed" d="M600,1529.0 L668,1529.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="670" y="1426" width="180" height="206" rx="8"/><text x="760.0" y="1443">ARP PAT</text><image href="img/arp_pat.png" x="673" y="1450" width="174" height="174"/></g>
 <text class="rownote" x="170" y="1416">Each arrow: ARP again or SELECT +.  SELECT − goes back.  HOME: up to SOUNDS (GLO: up to STAGE).</text>
-<g class="cl"><rect x="6" y="1666" width="2948" height="262" rx="14"/><text x="20" y="1692">GLO · the whole unit</text></g>
+<g class="cl"><rect x="6" y="1666" width="3198" height="262" rx="14"/><text x="20" y="1692">GLO · the whole unit</text></g>
 <g class="lb"><rect x="20" y="1789.0" width="45.6" height="22" rx="4"/><text x="42.8" y="1804.0">GLO</text></g>
 <path class="ed" d="M67.6,1800.0 L166,1800.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="170" y="1702" width="180" height="206" rx="8"/><text x="260.0" y="1719">GLOBAL</text><image href="img/global.png" x="173" y="1726" width="174" height="174"/></g>
@@ -283,6 +280,8 @@ footer { padding: 24px 16px 48px; color: var(--dim); font-size: .88rem; border-t
 <g class="nd"><rect x="2420" y="1702" width="180" height="206" rx="8"/><text x="2510.0" y="1719">TEXTURE</text><image href="img/texture.png" x="2423" y="1726" width="174" height="174"/></g>
 <path class="ed" d="M2600,1805.0 L2668,1805.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="2670" y="1702" width="180" height="206" rx="8"/><text x="2760.0" y="1719">TEXTURE 2</text><image href="img/texture_2.png" x="2673" y="1726" width="174" height="174"/></g>
+<path class="ed" d="M2850,1805.0 L2918,1805.0" marker-end="url(#ah2)"/>
+<g class="nd"><rect x="2920" y="1702" width="180" height="206" rx="8"/><text x="3010.0" y="1719">SETUP</text><image href="img/setup.png" x="2923" y="1726" width="174" height="174"/></g>
 <text class="rownote" x="232.0" y="1692">Each arrow: GLO again or SELECT +.  SELECT − goes back.  HOME: up to SOUNDS (GLO: up to STAGE).</text>
 </svg></div>
 <footer>LIVEnPERF by Jimmhy Araya, based on SLOOP (isod89) and Felucca (Leo Kuroshita, Hügelton Instruments) · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> · <a href="https://github.com/jimmhyaraya/livenperf">Source code</a><br>M-VAVE and FM-1 are trademarks of their respective owners. LIVEnPERF is not affiliated with or endorsed by them.</footer>
