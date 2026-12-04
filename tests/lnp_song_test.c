@@ -639,6 +639,47 @@ int main(void)
         lnp_knob(GR_LSND, 1, 1);
         lnp_knob(GR_LSND, 1, 1);
         CHECK(trk[0].eng_req == 1 && lnp_tsnd[0] == 0, "SOUNDS > TO: sound 1 into track 1 (%u)", trk[0].eng_req);
+        {                                                /* SOUNDS, KNOB 1: heard while browsing, given back */
+            open_page(GR_LSND);
+            song.sel = 0;
+            set_sound(0, 6, 0);                          /* (track 1 edited, not stored) */
+            lnp_snd_sel = 1;
+            lnp_knob(GR_LSND, 0, -1);
+            CHECK(trk[0].eng_req == 1 && lnp_pv.on, "SOUNDS, KNOB 1: sound 1 heard on track 1 (%u)", trk[0].eng_req);
+            lnp_knob(GR_LSND, 0, 4);
+            CHECK(trk[0].eng_req == 5 && lnp_tsnd[0] == 0, "KNOB 1: sound 5 heard, the track's sound still 1");
+            lnp_knob(GR_LSND, 0, 2);                     /* sound 7, empty: nothing heard, then STORE */
+            lnp_knob(GR_LSND, 2, 1);
+            lnp_knob(GR_LSND, 2, 1);
+            s12 = lnp_song(12);
+            CHECK(s12->snd[6].kind == LNP_SND_PART && s12->snd[6].engine == 6 && trk[0].eng_req == 6 && !lnp_pv.on,
+                  "STORE while browsing: what the track had (eng %u), the track given back (%u)", s12->snd[6].engine,
+                  trk[0].eng_req);
+            lnp_knob(GR_LSND, 0, -6);
+            CHECK(trk[0].eng_req == 1, "KNOB 1 back on sound 1: heard");
+            go_home();
+            lnp_poll();
+            CHECK(trk[0].eng_req == 6 && !lnp_pv.on, "SOUNDS left: track 1 given back (%u)", trk[0].eng_req);
+            open_page(GR_LSND);
+            lnp_knob(GR_LSND, 0, 4);
+            lnp_knob(GR_LSND, 1, 1);
+            lnp_knob(GR_LSND, 1, 1);
+            go_home();
+            lnp_poll();
+            CHECK(trk[0].eng_req == 5 && lnp_tsnd[0] == 4, "TO after browsing: kept (%u, tsnd %u)", trk[0].eng_req,
+                  lnp_tsnd[0]);
+            open_page(GR_LSND);                          /* (as before: sound 7 cleared, sound 1 on track 1) */
+            lnp_knob(GR_LSND, 0, -4);
+            lnp_knob(GR_LSND, 1, 1);
+            lnp_knob(GR_LSND, 1, 1);
+            lnp_knob(GR_LSND, 0, 6);
+            lnp_knob(GR_LSND, 3, 1);
+            lnp_knob(GR_LSND, 3, 1);
+            s12 = lnp_song(12);
+            CHECK(s12->snd[6].kind == LNP_SND_EMPTY && trk[0].eng_req == 1 && lnp_tsnd[0] == 0 && !lnp_pv.on,
+                  "back as it was (kind %u, eng %u)", s12->snd[6].kind, trk[0].eng_req);
+            lnp_snd_sel = 0;
+        }
         lnp_knob(GR_LSCN, 0, 1);                         /* SCENES: NEW, track 1 plays sound 5, track 2 nothing */
         CHECK(lnp_scn_sel == 1 && lnp_scn_count() == 1, "SCENES: the NEW row");
         lnp_knob(GR_LSCN, 1, 3);
@@ -717,10 +758,14 @@ int main(void)
             lnp_knob(GR_LGRV, 2, 1);
             lnp_knob(GR_LGRV, 2, 1);
             CHECK(!lnp_ugr(0), "SAVE needs a USER groove");
-            lnp_knob(GR_LGRV, 0, (int32_t)LNP_NGROOVE);  /* USER 1 */
-            CHECK(lnp_grv_sel == LNP_NGROOVE + 1u, "GROOVE: USER 1");
+            lnp_knob(GR_LGRV, 0, (int32_t)LNP_NGROOVE - 1);   /* the last built-in one, heard, */
+            lnp_knob(GR_LGRV, 0, 1);                     /* then USER 1 */
+            CHECK(lnp_grv_sel == LNP_NGROOVE + 1u && lnp_gpv.on && !(TDRUM->dstep[1].on[1] & (1u << 5)),
+                  "GROOVE: USER 1, the grooves on the way heard (the shaker not in them) on %u now %u", lnp_gpv.on, lnp_groove_now);
             lnp_knob(GR_LGRV, 2, 1);
             lnp_knob(GR_LGRV, 2, 1);
+            CHECK(!lnp_gpv.on && (TDRUM->dstep[1].on[1] & (1u << 5)) && lnp_groove_now == 0xFEu,
+                  "SAVE: the drum steps given back first (the shaker)");
             CHECK(lnp_ugr(0) && lnp_ugr(0)->len == 16u && lnp_ugr(0)->lane[0] == 4u, "USER 1 saved, the hat the busiest");
             {
                 uint32_t cell[DRUM_LANES], div = 0, len = lnp_groove_cells(LNP_NGROOVE + 1u, cell, &div);
@@ -740,6 +785,16 @@ int main(void)
             lnp_knob(GR_LGRV, 3, 1);
             lnp_knob(GR_LGRV, 3, 1);
             CHECK(!lnp_ugr(0), "USER 1 cleared");
+            open_page(GR_LGRV);                          /* KNOB 1 heard, GROOVES left: the steps given back */
+            {
+                dstep_t keep = TDRUM->dstep[1];
+                lnp_grv_sel = 2;
+                lnp_knob(GR_LGRV, 0, 1);
+                CHECK(lnp_gpv.on && lnp_groove_now == 3u, "GROOVES, KNOB 1: POP heard (%u)", lnp_groove_now);
+                go_home();
+                lnp_poll();
+                CHECK(!lnp_gpv.on && !memcmp(&TDRUM->dstep[1], &keep, sizeof keep), "GROOVES left: the steps given back");
+            }
             for (k = 0; k < 2u; k++)
                 CHECK(lnp_scn[k].used == LNP_SCN_USED || k, "the scenes untouched");
             lnp_scn_sel = 1;

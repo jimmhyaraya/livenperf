@@ -93,6 +93,9 @@ starts with sounds 1 to 4 (the three tracks and the drums) and one part.
             KNOB 2 TO loads that sound into the selected track; KNOB 3 STORE saves the
             selected track's sound under that number; KNOB 4 CLEAR empties it (not while a
             track uses it). All three ask for a second turn. STORE and CLEAR save at once.
+            KNOB 1 is heard as it browses (a drum sound on DR, else the selected synth track,
+            T1 if the drums are selected), only to listen: leaving SOUNDS gives the track back;
+            TO keeps what is heard; STORE stores what the track had before browsing.
   PARTS    KNOB 1 part (the last row, NEW, creates a copy of the previous one when edited);
             KNOB 2, 3 and 4 the sound of tracks 1, 2 and 3 ("--" = silent). Heard at once.
             If three polyphonic sounds play together a warning shows (they share 8 voices).
@@ -149,6 +152,8 @@ opens the GRID (white keys = steps, KNOB 1 sound). On the drum track, EDIT goes 
   GROOVES   KNOB 1 the groove (the 22 built-in and USER 1-8); KNOB 2 LOAD (two turns) loads it
             into the drums to hear and edit it; KNOB 3 SAVE (two turns) stores the drums into
             the chosen USER slot (16 steps, the 6 sounds with the most hits); KNOB 4 CLEAR.
+            KNOB 1 is heard as it browses (with PLAY); leaving GROOVES or SAVE gives the drum
+            steps back; LOAD keeps what is heard.
 Edits in the grid are replaced when changing to a part with another groove: save them first.
 
 MIDI NAVIGATION
