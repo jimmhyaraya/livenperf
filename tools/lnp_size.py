@@ -27,5 +27,5 @@ for r in sorted(rows, reverse=True):
 code = sum(s for s, k, _ in uniq if k == "F")
 data = sum(s for s, k, _ in uniq if k == "O")
 print(f"lnp_size: XIP {XIP_HI - XIP_LO} B; symbols: code {code} B, constants {data} B")
-for s, k, n in uniq[:120]:
+for s, k, n in uniq:                                   # (every symbol: the review of what fills the flash)
     print(f"lnp_size: {s:7d} {k} {n}")
