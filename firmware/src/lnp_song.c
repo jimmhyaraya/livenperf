@@ -1157,8 +1157,8 @@ UI_SMALL static void lnp_graph(uint32_t g)
         lnp_groove_name(lnp_grv_sel, nm);
         cv_text(14, 2, &FONT_S, nm, lnp_grv_sel > LNP_NGROOVE ? TE_COL[3] : C_HI);
         if (!len) {
-            cv_text(14, 30, &FONT_S, "EMPTY: MAKE IT ON", C_DIM);
-            cv_text(14, 48, &FONT_S, "DRUMS > GRID, THEN SAVE", C_DIM);
+            cv_text(14, 30, &FONT_S, "EMPTY: SEQ OPENS GRID,", C_DIM);
+            cv_text(14, 48, &FONT_S, "MAKE IT, THEN SAVE", C_DIM);
             return;
         }
         fmt_int(nm, (int32_t)len);
