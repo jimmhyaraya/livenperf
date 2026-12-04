@@ -1528,7 +1528,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
         }
         if (g == GR_LSCNL) {                             /* 6.4: LINK 1..3 */
             for (t = 0; t < 3u; t++) {
-                static const char *const KL[3] = {"LINK 1", "LINK 2", "LINK 3"};
+                static const char *const KL[3] = {"LNK 1", "LNK 2", "LNK 3"};
                 int on = ex && ((lnp_scn[lnp_scn_sel].dry >> (3u + t)) & 1u);
                 draw_column(t + 1u, KL[t], !ex ? "--" : on ? "ON" : "OFF", "",
                             !ex ? C_DIM : on && (lnp_scn_link(&lnp_scn[lnp_scn_sel]) >> t & 1u) ? TE_COL[t] : VAL(t + 1u),
