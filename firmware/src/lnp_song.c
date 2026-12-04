@@ -1453,7 +1453,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
             str_cpy(val, "--", sizeof val);
         draw_column(1, "SONG", val, "", VAL(1u), -1, ICON_AUTO);
         draw_column(2, "MOVE", on ? "<>" : "--", "", on ? C_HI : C_DIM, -1, ICON_AUTO);
-        draw_column(3, s == lnp_cue ? "NEXT" : "GO", "--", "", on ? C_HI : C_DIM, -1, ICON_AUTO);
+        draw_column(3, on && s == lnp_cue ? "NEXT" : "GO", "--", "", on ? C_HI : C_DIM, -1, ICON_AUTO);
         return;
     }
     if (g == GR_LSONG) {
