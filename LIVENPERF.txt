@@ -219,7 +219,7 @@ Measure the CPU load on the FM-1 (GLO > SYSTEM, KNOB 4) before playing live. The
 at about 2x SLOOP's reference case (DIGITAL + PHASE + VOICE, 3 + 3 + 2 notes, drums): the CPU %
 of that case on the FM-1, times that figure, is the show's. A scene change costs no more than the
 show itself. The figures are host ratios, not FM-1 measurements.
-Flash: about 0.4 KB left (the build measures it every time).
+Flash: about 0.7 KB left (the build measures it every time).
 
 CREDITS
 -------
