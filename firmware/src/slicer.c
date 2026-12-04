@@ -95,7 +95,7 @@ static void sl_enter(const track_t *t, sl_t *s)
         s->rec_on = 1;
         s->half_n = 0;
     } else if (s->rec >= 2u * SL_RAMP) {            /* a repeat: the last live step, looped */
-        uint32_t l = s->base / (uint32_t)song.g[G_BPM];   /* (in samples) */
+        uint32_t l = s->base / bpm_div();   /* (in samples) */
         while (l > 2u * SL_LEN)
             l >>= 1;                                /* (a long step: a half, a quarter .. of it) */
         s->loop = l < 2u * s->rec ? l : 2u * s->rec;

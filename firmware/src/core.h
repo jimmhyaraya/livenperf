@@ -340,6 +340,8 @@ typedef struct {
 
 static track_t trk[NTRK];        /* the instrument: three parts and the drum track */
 static song_t song;
+/* (LIVEnPERF, after Felucca #282: a divide by the BPM never by 0, a BPM out of range for a moment; its range is 40..240) */
+static inline uint32_t bpm_div(void) { return song.g[G_BPM] >= 40 ? (uint32_t)song.g[G_BPM] : 120u; }
 
 /* The transport clock (seq.c runs it). One unit = one sample at 1 BPM: a beat is BEAT_U units at any
  * tempo, and every division of it (1/4 .. 1/64, the triplets) is a whole number of units. The steps
@@ -369,9 +371,9 @@ static uint32_t dly_units(uint32_t d)
                                                                                          : BEAT_U * 3u / 2u;   /* 1/4D (2.6) */
 }
 /* length of one step (N_SDIV order) in samples at the song tempo (rounded down) */
-static uint32_t div_samples(uint32_t div) { return div_units(div) / (uint32_t)song.g[G_BPM]; }
+static uint32_t div_samples(uint32_t div) { return div_units(div) / bpm_div(); }
 /* length of the delay's TIME (N_DLY order) in samples at the song tempo (rounded down) */
-static uint32_t dly_samples(uint32_t d) { return dly_units(d) / (uint32_t)song.g[G_BPM]; }
+static uint32_t dly_samples(uint32_t d) { return dly_units(d) / bpm_div(); }
 /* SLOOP 2.6, after Felucca 1.5.1: REV THROW / ECHO THROW (FX held + OCT- / OCT+, ui_input.c): while held, every
  * track's send to the reverb / the delay goes full, gliding in and out (~12 ms); ECHO THROW also takes the delay's FDBK
  * up to 70 % if it is lower. The song's values never change, nothing is saved or recorded. thr_req: bit 0 the reverb,
