@@ -12,9 +12,9 @@ import re
 import sys
 from collections import defaultdict
 
-FUNC = re.compile(r"^\s*([0-9a-f]+)\s+<([^>]+)>:\s*$")
+FUNC = re.compile(r"^()([A-Za-z_.$][\w.$]*):\s*$")             # (the toolchain's objdump: "name:" alone)
 INSN = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
-CALL = re.compile(r"\bcall\s+-?\d+\s+<([^+>:]+)")
+CALL = re.compile(r"\bcall\s+-?\d+\s+<([^+>:\s]+)")
 PUSH = re.compile(r"\[--sp\]\s*=\s*\{([^}]*)\}")
 SPADD = re.compile(r"\bsp\s*\+=\s*-(\d+)\b|\bsp\s*=\s*sp\s*-\s*(\d+)\b|\bsp\s*-=\s*(\d+)\b")
 INDIRECT = re.compile(r"\bcall\s+r\d+\b|\bcallr\b|\bcall\s+\(")
