@@ -1424,7 +1424,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
     if (g == GR_LGRV) {
         int user = lnp_grv_sel > LNP_NGROOVE, full = user && lnp_ugr(lnp_grv_sel - LNP_NGROOVE - 1u);
         lnp_groove_name(lnp_grv_sel, val);
-        draw_column(0, "GROOVE", val, "", VAL(0u), -1, ICON_AUTO);
+        draw_column(0, "GRV", val, "", VAL(0u), -1, ICON_AUTO);
         draw_column(1, "LOAD", "--", "", !user || full ? C_HI : C_DIM, -1, ICON_AUTO);
         draw_column(2, "SAVE", "--", "", user ? C_HI : C_DIM, -1, ICON_AUTO);
         draw_column(3, "CLEAR", "--", "", full ? C_HI : C_DIM, -1, ICON_AUTO);
@@ -1562,11 +1562,11 @@ UI_SMALL static void lnp_columns(uint32_t g)
     }
     if (g == GR_LPED) {
         uint32_t m = lnp_ped[lnp_pact];
-        draw_column(0, "ACTION", LNP_PAN[lnp_pact], "", VAL(0u), -1, ICON_AUTO);
+        draw_column(0, "ACT", LNP_PAN[lnp_pact], "", VAL(0u), -1, ICON_AUTO);
         draw_column(1, "TYPE", m == LNP_PED_OFF ? "OFF" : m < 128u ? "CC" : "NOTE", "", VAL(1u), -1, ICON_AUTO);
         if (m != LNP_PED_OFF)
             fmt_int(val, (int32_t)(m & 0x7Fu));
-        draw_column(2, "NUMBER", m == LNP_PED_OFF ? "--" : val, "", m == LNP_PED_OFF ? C_DIM : VAL(2u), -1, ICON_AUTO);
+        draw_column(2, "NUM", m == LNP_PED_OFF ? "--" : val, "", m == LNP_PED_OFF ? C_DIM : VAL(2u), -1, ICON_AUTO);
         draw_column(3, "LEARN", lnp_plearn ? "PRESS" : "TURN", "", lnp_mch ? VAL(3u) : C_DIM, -1, ICON_AUTO);
         return;
     }
