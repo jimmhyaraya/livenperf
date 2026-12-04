@@ -104,8 +104,13 @@ Colours: the AMBER palette is the default (MENU > SCREEN > COLOR keeps the other
 a palette already chosen keeps it). Text, values and lists in amber; colour only where it means
 something: each knob's label and bar (blue, green, yellow, orange), the part (STAGE band, PARTS:
 the selected row filled, the others a stripe), the track (its badge, the sounds on STAGE) and red
-for alerts (SHOW, MUTE, NOT SAVED, 3 POLY SOUNDS). GLO > GLOBAL keeps CLICK and TUNE (BPM and
-swing are the song's, on SONG). TEXTURE is out of the build (fx.c LNP_TEXTURE, 0).
+for alerts (SHOW, MUTE, NOT SAVED, 3 POLY SOUNDS). GLO: GLOBAL (CLICK, TUNE, SYNC, CLOCK out), MASTER
+(DUCK), MIDI, MIDI 2, MIDI 3 (SHOW, PC, DRMAP), MIDI 4 (pedal), SETUP (the menu, CPU). BPM and
+swing are the song's (SONG); the drums' level, reverb and delay are the drum sound's (KIT, FX on
+DR); ROLL, FX CH, RMT and TEXTURE are gone.
+STAGE knobs (REH and SHOW): 1 FILTER (DJ filter), 2 SPACE (every reverb / delay send up at
+once), 3 DUST (lo-fi), 4 PUNCH (the punch-in effect the pedal's PUNCH holds). A bar under each
+on STAGE; a song loaded starts them clean.
 
 SOUNDS AND PARTS
 -----------------
@@ -186,9 +191,9 @@ Edits in the grid are replaced when changing to a part with another groove: save
 
 MIDI NAVIGATION
 ---------------
-GLO > MIDI 4: KNOB 1 SHOW, the channel (OFF or 1-16), KNOB 2 PC (SONG or OFF). Saved with the setlist.
+GLO > MIDI 3: KNOB 1 SHOW, the channel (OFF or 1-16), KNOB 2 PC (SONG or OFF), KNOB 4 DRMAP. Saved with the setlist.
 On that channel, Program Change n = song n+1 of the setlist (cued while the music plays).
-GLO > MIDI 5 (the pedal map): each action takes a CC or a NOTE of that channel. KNOB 1 ACT,
+GLO > MIDI 4 (the pedal map): each action takes a CC or a NOTE of that channel. KNOB 1 ACT,
 KNOB 2 TYPE (CC, NOTE, OFF), KNOB 3 NUM, KNOB 4 LEARN (tap SAVE, press the pedal). Defaults:
   CC 20 / CC 21        SONG- / SONG+: previous / next song
   CC 22 / CC 23        PART- / PART+: previous / next part
@@ -198,13 +203,14 @@ KNOB 2 TYPE (CC, NOTE, OFF), KNOB 3 NUM, KNOB 4 LEARN (tap SAVE, press the pedal
   CC 26 / CC 27        SND- / SND+: previous / next sound of the song on the selected track
   CC 28                LATCH: holds a key on the selected track (its sound, arpeggio or PAT)
   CC 29                MUTE: silence and every note off; STAGE shows MUTE. Again: sound back.
+  CC 30                PUNCH: while held, the punch-in effect picked on STAGE KNOB 4.
 A pedal acts when pressed (CC value 64 or more, NOTE on), once: it acts again only after it is
 released (CC value below 64, NOTE off), so a CC sent twice does not step twice. Saved with the setlist.
 What is mapped and the SHOW channel's Program Changes do not reach the tracks.
 Bluetooth MIDI is not available (like SLOOP and Felucca, the radio stays off): use the TRS MIDI
 input (type A) or USB through a computer. With PC OFF, Program
 Changes still change the tracks' sounds as in SLOOP.
-With an external MIDI clock (GLO > SYSTEM > SYNC on USB or TRS, and the clock arriving) tap
+With an external MIDI clock (GLO > GLOBAL > SYNC on USB or TRS, and the clock arriving) tap
 tempo does not change the BPM and shows "EXT CLOCK".
 To listen to one channel only: GLO > MIDI 2 IN = CH n, or a track channel with OTHER = OFF.
 
@@ -214,7 +220,7 @@ HOME (tap) climbs to the STAGE screen, one level per tap (from GLO, at once). On
 GLO go to the previous and next song of the setlist, ENV and LFO to the previous and next part;
 FX, SEL and ARP do nothing there ("SAVE: INTO THE SONG"). The bottom line reminds it:
 ENV<PART>LFO  EDIT<SONG>GLO.
-REC is only the tap tempo: held, it does nothing else (MUTE is a pedal action, MIDI 5, CC 29).
+REC is only the tap tempo: held, it does nothing else (MUTE is a pedal action, MIDI 4, CC 29).
 EDIT held + OCT- tap: the selected track's sound back as saved in the song.
 The visualizer is in GLO > SETUP (SAVE): VISUALIZER, OCT+ opens it.
 Holding HOME for 3 seconds on the STAGE screen switches between REHEARSAL (REH, blue) and SHOW (red):
@@ -251,7 +257,7 @@ interface for them only.
 
 NEXT STEPS
 ----------
-Measure the CPU load on the FM-1 (GLO > SYSTEM, KNOB 4) before playing live. The host load test
+Measure the CPU load on the FM-1 (GLO > SETUP, KNOB 4) before playing live. The host load test
 (tests/lnp_load_test.c) puts the heaviest show (three tracks of 8 voices, arpeggios, effects, drums)
 at about 2x SLOOP's reference case (DIGITAL + PHASE + VOICE, 3 + 3 + 2 notes, drums): the CPU %
 of that case on the FM-1, times that figure, is the show's. A part change costs no more than the

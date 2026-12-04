@@ -83,14 +83,15 @@ typedef struct {
 #define LNP_SETOBJ_V2 ((uint32_t)__builtin_offsetof(lnp_setobj_t, ped))
 /* phase 8: what each CC or NOTE of the Show channel does (GLO > MIDI 5). A byte an action: 0..127 that CC, 0x81..0xFF
  * NOTE 1..127 (the same code seq.c lnp_pmap uses), 0x80 OFF. SCN 1-8: a CC by its value (0..7), a NOTE n by n..n + 7 */
-#define LNP_PA 10u
+#define LNP_PA 11u                                /* (PUNCH, the 11th: an object with 10, its OK at [10], read) */
 #define LNP_PED_OFF 0x80u
 #define LNP_PED_OK 0xA5u
 enum { LNP_PA_SONGD, LNP_PA_SONGU, LNP_PA_SCND, LNP_PA_SCNU, LNP_PA_TAP, LNP_PA_SCN, LNP_PA_SNDD, LNP_PA_SNDU,
-       LNP_PA_LATCH, LNP_PA_MUTE };
+       LNP_PA_LATCH, LNP_PA_MUTE, LNP_PA_PUNCH };
 static const char *const LNP_PAN[LNP_PA] = {"SONG-", "SONG+", "PART-", "PART+", "TAP", "PART#", "SND-", "SND+",
-                                            "LATCH", "MUTE"};
+                                            "LATCH", "MUTE", "PUNCH"};
 static uint8_t lnp_ped[LNP_PA], lnp_pact;
+static uint8_t lnp_pfx = PX_STUT, lnp_pon;       /* STAGE KNOB 4: the punch-in effect the pedal's PUNCH holds; held */
 static uint16_t lnp_latch;                       /* the latched key, as seq.c lnp_lreq has it (0: none) */
 static void lnp_ped_sync(void);
 static void lnp_mute_tgl(void);
@@ -322,11 +323,13 @@ UI_SMALL static void lnp_boot(void)
     lnp_mch = lnp_set.rsv[1] <= 16u ? lnp_set.rsv[1] : 0u;   /* (phase 4: the Show channel, PC on / off) */
     lnp_mpc_off = lnp_set.rsv[2] & 1u;
     fx_mono = (uint8_t)((lnp_set.rsv[2] >> 1) & 1u);     /* (the menu's OUTPUT, with the set) */
+    for (b = 0; b < LNP_PA; b++)
+        lnp_ped[b] = (uint8_t)(20u + b);                 /* (by default CC 20..30, phase 4's 20..25 as they were) */
     if (lnp_setobj_xip && lnp_setobj_len == sizeof(lnp_setobj_t) && lnp_setobj_xip->ped[LNP_PA] == LNP_PED_OK)
         memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA);
-    else
-        for (b = 0; b < LNP_PA; b++)
-            lnp_ped[b] = (uint8_t)(20u + b);             /* (by default CC 20..29, phase 4's 20..25 as they were) */
+    else if (lnp_setobj_xip && lnp_setobj_len == sizeof(lnp_setobj_t) && lnp_setobj_xip->ped[LNP_PA - 1u] == LNP_PED_OK)
+        memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA - 1u);   /* (before PUNCH: its 10, PUNCH on CC 30) */
+    lnp_pfx = (uint8_t)(((lnp_set.rsv[2] >> 2) & 31u) < PUNCH_NFX ? (lnp_set.rsv[2] >> 2) & 31u : PX_STUT);
     lnp_ped_sync();
 }
 
@@ -612,14 +615,23 @@ UI_SMALL static uint32_t lnp_scn_count(void)            /* scenes 1..n in use (s
         n++;
     return n;
 }
-/* the drums' LEVEL is GLO > DRUMS LVL (song.g[G_DRLVL], what drums.c plays), not their track's P_LEVEL: a drum sound
- * keeps it in its P_LEVEL (batch 3: the SOUNDS LEVEL knob did nothing on the drums). 0: G_DRLVL -> the track, 1: back */
-UI_SMALL static void lnp_drlvl(int to_g)
+/* the drums play GLO's song.g[G_DRLVL], G_DRREV and G_DRDLY (drums.c), SLOOP's settings of the unit; LIVEnPERF keeps
+ * them in the drum sound, as its track's P_LEVEL, P_REV and P_DLY (the GLO review, Jim 2026-12-04: a song's drums
+ * their own level and sends). Linked both ways: what changed since the last look wins (KIT edits the G_ ones, FX (DR)
+ * and a song's sound the track's); once a frame (lnp_poll) and around each capture and load */
+UI_SMALL static void lnp_drlink(void)
 {
-    if (to_g)
-        song.g[G_DRLVL] = (int16_t)clamp(trk[TRK_DRUM].p[P_LEVEL], GP[G_DRLVL].min, GP[G_DRLVL].max);
-    else
-        trk[TRK_DRUM].p[P_LEVEL] = song.g[G_DRLVL];
+    static const uint8_t G[3] = {G_DRLVL, G_DRREV, G_DRDLY}, P[3] = {P_LEVEL, P_REV, P_DLY};
+    static int16_t last[3] = {-1, -1, -1};
+    uint32_t i;
+    for (i = 0; i < 3u; i++) {
+        int16_t *g = &song.g[G[i]], *q = &trk[TRK_DRUM].p[P[i]];
+        if (*g != last[i] || *q == last[i])
+            *q = *g;
+        else
+            *g = (int16_t)clamp(*q, 0, 127);
+        last[i] = *g;
+    }
 }
 /* track t's sound -> d (the mute is the scene's: d keeps its own, 0 when d was empty) */
 UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
@@ -629,7 +641,7 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
     uint32_t j;
     int16_t mute = d->kind != LNP_SND_EMPTY ? d->p[P_MUTE] : 0;
     if (t == TRK_DRUM)
-        lnp_drlvl(0);
+        lnp_drlink();
     trk_short_name(t, nm);
     memset(d, 0, sizeof *d);
     d->kind = is_drum(tr) ? LNP_SND_DRUM : LNP_SND_PART;
@@ -695,7 +707,7 @@ UI_SMALL static void lnp_pv_end(int give_back)
         t->p[i] = lnp_pv.p[i];
     fm1_irq_on();
     if (is_drum(t)) {
-        lnp_drlvl(1);
+        lnp_drlink();
         lnp_drum_snd = lnp_pv.tsnd;
     } else {
         fm6_track_loaded(t);
@@ -761,7 +773,7 @@ UI_SMALL static void lnp_sound_to(track_t *t, const lnp_song_t *s, const lnp_snd
             t->p[i] = v[i];
         fm1_irq_on();
         if (t == TDRUM)
-            lnp_drlvl(1);
+            lnp_drlink();
         return;
     }
     if (d->kind != LNP_SND_PART || d->engine >= NENGINES)
@@ -810,6 +822,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
         lnp_set_save();                                  /* (the scenes edited of the song before: kept) */
     song.g[G_BPM] = (int16_t)clamp(s->bpm, GP[G_BPM].min, GP[G_BPM].max);
     song.g[G_SWING] = (int16_t)clamp(s->swing, GP[G_SWING].min, GP[G_SWING].max);
+    song.g[G_FILT] = 0, song.g[G_DUST] = 0, fx_space = 0;   /* (the STAGE knobs: each song starts clean) */
     lnp_scn_read(k, lnp_scn);
     for (i = 0, lnp_drum_snd = 3; i < LNP_SND; i++)      /* the drum sound: the first of its kind */
         if (s->snd[i].kind == LNP_SND_DRUM) {
@@ -1092,6 +1105,13 @@ UI_SMALL static void lnp_midi_poll(void)
             }
             if (c != m)
                 continue;
+            if (a == LNP_PA_PUNCH) {                     /* PUNCH: the STAGE's KNOB 4 effect while it is held */
+                if (v >= 64u)
+                    punch.req = (int8_t)lnp_pfx, punch.keybit = 0, lnp_pon = 1;
+                else if (lnp_pon && !punch.keybit)
+                    punch.req = -1, lnp_pon = 0;
+                continue;
+            }
             if (v < 64u || ((lnp_ped_hi >> a) & 1u)) {  /* (a press acts once: again only after a release, < 64; a
                                                           * pedal or a controller that sends 127 twice, its CCs sent
                                                           * again on a preset change, steps once) */
@@ -1118,6 +1138,7 @@ UI_SMALL static void lnp_midi_poll(void)
 UI_SMALL static void lnp_poll(void)
 {
     lnp_midi_poll();
+    lnp_drlink();
     if (lnp_rst.cur != lnp_cur || lnp_rst.scene != lnp_scene || lnp_rst.show != lnp_show ||
         (lnp_rst.tries && fm1_ms >= 10000u) || !lnp_rst_ok())
         lnp_rst_put(lnp_rst.tries && fm1_ms < 10000u);   /* (10 s up: the resume worked, a later reset may again) */
@@ -1450,7 +1471,7 @@ UI_SMALL static void lnp_graph_name(void) /* the name, its character under edit 
 UI_SMALL static void lnp_graph_midi(void) /* what the Show channel does */
 {
     int32_t row;
-    static const char *const L[3] = {"PC n  SONG n+1 OF THE SET", "MIDI 5: WHAT EACH CC OR", "NOTE OF THIS CHANNEL DOES"};
+    static const char *const L[3] = {"PC n  SONG n+1 OF THE SET", "MIDI 4: WHAT EACH CC OR", "NOTE OF THIS CHANNEL DOES"};
     for (row = 0; row < 3; row++)
         cv_text(14, 4 + row * 18, &FONT_S, L[row], !lnp_mch || (!row && lnp_mpc_off) ? C_DIM : C_HI);
     return;
@@ -1822,8 +1843,8 @@ UI_SMALL static void lnp_cols_midi(void)
         fmt_int(val, lnp_mch);
     draw_column(0, "SHOW", lnp_mch ? val : "OFF", "", VAL(0u), -1, ICON_AUTO);
     draw_column(1, "PC", lnp_mpc_off ? "OFF" : "SONG", "", lnp_mch ? VAL(1u) : C_DIM, -1, ICON_AUTO);
-    draw_column(2, "MAP", "MIDI 5", "", lnp_mch ? C_HI : C_DIM, -1, ICON_AUTO);
-    draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
+    draw_column(2, "MAP", "MIDI4", "", lnp_mch ? C_HI : C_DIM, -1, ICON_AUTO);
+    draw_column(3, "DRMAP", N_DRMAP[song.g[G_DRMAP] & 1], "", VAL(3u), -1, ICON_AUTO);   /* (the GLO review: from MIDI 3) */
     return;
 }
 UI_SMALL static void lnp_cols_ped(void)
@@ -1862,8 +1883,16 @@ UI_SMALL static void lnp_columns(uint32_t g)
     case GR_LSND: lnp_cols_snd(); break;
     case GR_LMIDI: lnp_cols_midi(); break;
     case GR_LSETUP:
-        for (g = 0; g < 4u; g++)
+        for (g = 0; g < 3u; g++)
             draw_column(g, "", "", "", C_DIM, -1, ICON_AUTO);
+        {                                                /* (the GLO review: the CPU here; no USB host: its state) */
+            char v[8];
+            if (usb.config)
+                fmt_int(v, (int32_t)(song.cpu_q8 * 100u / 256u));
+            else
+                str_cpy(v, !usb.up ? "OFF" : usb.setups ? "ENUM" : usb.sof_seen ? "BUS" : "WAIT", sizeof v);
+            draw_column(3, usb.config ? "CPU" : "USB", v, usb.config ? "%" : "", C_HI, -1, ICON_AUTO);
+        }
         break;
     case GR_LPED: lnp_cols_ped(); break;
     case GR_LLIB: lnp_cols_lib(); break;
@@ -2182,7 +2211,7 @@ UI_SMALL static void lnp_pv_hear(uint32_t n)
     if (!lnp_pv.on) {
         lnp_pv.on = 1, lnp_pv.trk = (uint8_t)ti, lnp_pv.cur = lnp_cur, lnp_pv.scn = (uint8_t)lnp_scene;
         if (ti == TRK_DRUM)
-            lnp_drlvl(0);
+            lnp_drlink();
         for (i = 0; i < P_COUNT; i++)
             lnp_pv.p[i] = t->p[i];
         lnp_pv.eng = t->eng_req, lnp_pv.preset = t->preset, lnp_pv.user = t->user;
@@ -2217,11 +2246,11 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
         } else {
             int16_t v;
             if (h == TRK_DRUM)
-                lnp_drlvl(0);
+                lnp_drlink();
             v = (int16_t)clamp(trk[h].p[P_LEVEL] + steps, TP[P_LEVEL].min, TP[P_LEVEL].max);
             trk[h].p[P_LEVEL] = v;
             if (h == TRK_DRUM)
-                lnp_drlvl(1);
+                lnp_drlink();
             if (lnp_pv.on && lnp_pv.trk == h)
                 lnp_pv.p[P_LEVEL] = v;               /* (browsing on it: kept when it is given back) */
         }
@@ -2416,7 +2445,10 @@ UI_SMALL static void lnp_knob_midi(uint32_t slot, int32_t steps) /* kept with th
         lnp_mch = (uint8_t)clamp((int32_t)lnp_mch + steps, 0, 16);
     else if (slot == 1u)
         lnp_mpc_off = steps < 0;
-    else
+    else if (slot == 3u) {
+        song.g[G_DRMAP] = (int16_t)(steps > 0);          /* (a setting of the unit: SLOOP's autosave keeps it) */
+        return;
+    } else
         return;
     lnp_set.rsv[1] = lnp_mch;
     lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & ~1u) | lnp_mpc_off);
@@ -2548,7 +2580,9 @@ UI_SMALL static void lnp_stage_draw(void)
     uint32_t ring = lnp_home_held(), msg = ui.msg_t ? str_hash(2166136261u, ui.msg) : 0u, i, x, w;
     uint32_t sig = lnp_sig() ^ (uint32_t)song.playing * 0x9E3779B9u ^ (ring / 50u) * 40503u ^ msg ^ lnp_show * 7u ^
                    lnp_show_list * 11u ^ lnp_ask * 0x51ED27u ^ lnp_pick * 0x2545F491u ^
-                   (uint32_t)lnp_scene * 0x9E37u ^ (uint32_t)(trk[0].p[P_MUTE] | trk[1].p[P_MUTE] << 1 | trk[2].p[P_MUTE] << 2) ^ (uint32_t)song.octave * 97u ^ (lnp_cue != LNP_NONE ? (ui.frame / 8u) & 1u : 0u);
+                   (uint32_t)lnp_scene * 0x9E37u ^ (uint32_t)(trk[0].p[P_MUTE] | trk[1].p[P_MUTE] << 1 | trk[2].p[P_MUTE] << 2) ^ (uint32_t)song.octave * 97u ^ (lnp_cue != LNP_NONE ? (ui.frame / 8u) & 1u : 0u) ^
+                   (uint32_t)(song.g[G_FILT] + 64) * 0x10001u ^ (uint32_t)fx_space * 0x3B9ACA07u ^
+                   (uint32_t)song.g[G_DUST] * 0x27D4EB2Du ^ (uint32_t)lnp_pon * 0x165667B1u;
     int32_t at = lnp_set_index(lnp_cur), nx;
     if (!ui.force && sig == lnp_stage_sig)
         return;
@@ -2611,6 +2645,20 @@ UI_SMALL static void lnp_stage_draw(void)
             if (i == song.sel)                           /* (the track the keys play: underlined) */
                 cv_rect((int32_t)x, 107, (int32_t)(x1 - x), 2, TE_COL[i & 3u]);
             x = x1 + 10u;
+        }
+    }
+    {   /* the STAGE knobs, under each one, in its colour: FILTER from the middle, SPACE, DUST, PUNCH (full while held) */
+        int32_t v[4], c;
+        v[0] = song.g[G_FILT] * 26 / 64, v[1] = fx_space * 52 / 127, v[2] = song.g[G_DUST] * 52 / 127, v[3] = lnp_pon ? 52 : 0;
+        for (c = 0; c < 4; c++) {
+            int32_t xc = c * 60 + 4;
+            cv_rect(xc, 114, 52, 1, C_LINE);
+            if (c == 0) {
+                cv_rect(xc + 26 + (v[0] < 0 ? v[0] : 0), 112, v[0] < 0 ? -v[0] : v[0], 4, TE_COL[0]);
+                cv_rect(xc + 26, 111, 1, 6, C_DIM);
+            } else {
+                cv_rect(xc, 112, v[c], 4, TE_COL[c]);
+            }
         }
     }
     cv_blit(0, 0);
@@ -2816,13 +2864,54 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
     }
 }
 
-/* ui_input in Show: the buttons pressed (matrix bits), HOME's tap; every knob read and dropped */
+/* the STAGE's knobs, in rehearsal and Show (Jim, 2026-12-04): 1 FILTER (the DJ filter, G_FILT: left low-pass, right
+ * high-pass), 2 SPACE (both THROWs held that far, fx_space), 3 DUST (G_DUST), 4 PUNCH (the punch-in effect the
+ * pedal's PUNCH holds). A song loaded starts them clean (lnp_load_now); the value shows as a message */
+UI_SMALL static void lnp_stage_knob(uint32_t k, int32_t st)
+{
+    char b[24];
+    const char *u = "";
+    int32_t d = accel(EN_K1 + k, st, 127);
+    if (k == 0u) {
+        song.g[G_FILT] = (int16_t)clamp(song.g[G_FILT] + d, -64, 63);
+        str_cpy(b, "FILTER ", sizeof b);
+        param_format(&GP[G_FILT], song.g[G_FILT], b + 7, &u);
+    } else if (k == 1u) {
+        fx_space = (uint8_t)clamp((int32_t)fx_space + d, 0, 127);
+        str_cpy(b, "SPACE ", sizeof b);
+        fmt_int(b + 6, (int32_t)fx_space * 100 / 127);
+        u = "%";
+    } else if (k == 2u) {
+        song.g[G_DUST] = (int16_t)clamp(song.g[G_DUST] + d, 0, 127);
+        str_cpy(b, "DUST ", sizeof b);
+        fmt_int(b + 5, song.g[G_DUST] * 100 / 127);
+        u = "%";
+    } else {
+        lnp_pfx = (uint8_t)(((int32_t)lnp_pfx + (st > 0 ? 1 : -1) + (int32_t)PUNCH_NFX) % (int32_t)PUNCH_NFX);
+        lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & 3u) | (uint32_t)lnp_pfx << 2);
+        if (!lnp_show)
+            lnp_set_touch();                             /* (kept with the set; in Show, nothing written) */
+        if (lnp_pon)
+            punch.req = (int8_t)lnp_pfx;                 /* (held: the new one at once) */
+        str_cpy(b, "PUNCH ", sizeof b);
+        str_cpy(b + 6, PUNCH_NAME[lnp_pfx], sizeof b - 6);
+    }
+    str_cpy(b + str_len(b), u, 3);
+    ui_message(b);
+    ui.force = 1;
+}
+
+/* ui_input in Show: the buttons pressed (matrix bits), HOME's tap; the STAGE's knobs (the others read and dropped) */
 UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
 {
     uint32_t id, k, locked = 0;
-    for (k = 0; k < NE; k++)
-        if (panel_enc(k))
+    for (k = 0; k < NE; k++) {
+        int32_t st = panel_enc(k);
+        if (st && k >= EN_K1 && k <= EN_K4 && !lnp_show_list)
+            lnp_stage_knob(k - EN_K1, st);
+        else if (st)
             locked = 1;
+    }
     if (home == BT_TAP && !lnp_home_fired) {
         lnp_show_list ^= 1u;
         ui.force = 1;

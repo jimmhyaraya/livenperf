@@ -18,7 +18,7 @@ CL=[ # cluster id, title EN, title ES, members, chain label
  ('c_fx','FX','FX',['FX','FILTER','SLICER','INSERT','INSERT 2','DLY','REV/CHO'],'FX / SELECT +'),
  ('c_sel','SEL (key, scale)','SEL (tonalidad, escala)',['SEL','SEL 2'],'SEL / SELECT +'),
  ('c_arp','ARP','ARP',['ARP','ARP 2','ARP PAT'],'ARP / SELECT +'),
- ('c_glo','GLO · the whole unit','GLO · todo el equipo',['GLOBAL','MASTER','SYSTEM','DRUMS','MIDI','MIDI 2','MIDI 3','MIDI 4','MIDI 5','SETUP'],'GLO / SELECT +'),
+ ('c_glo','GLO · the whole unit','GLO · todo el equipo',['GLOBAL','MASTER','MIDI','MIDI 2','MIDI 3','MIDI 4','SETUP'],'GLO / SELECT +'),
  ('c_menu','Menu','Menú',['MENU'],None),
 ]
 FAM={c[0]:c for c in CL}

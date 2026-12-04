@@ -246,9 +246,9 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <div class="levels">
     <div class="lvl side"><h4>Global <small>· botón GLO, vale para todo el equipo</small></h4><ul>
       <li>MIDI 1 a 3: canales de entrada y salida, reloj, filtro de canal (OTHER).</li>
-      <li>MIDI 4: canal SHOW y Program Change para navegar el show <span class="new">NEW</span></li>
-      <li>MIDI 5: mapa de la pedalera, un CC o NOTE por acción, con LEARN <span class="new">NEW</span></li>
-      <li>GLOBAL: metrónomo (CLICK) y afinación. El BPM y el swing son de cada canción, en SONG. SYSTEM (incluye la medición de CPU).</li>
+      <li>MIDI 3: canal SHOW, Program Change para navegar el show y el mapa de batería (DRMAP) <span class="new">NEW</span></li>
+      <li>MIDI 4: mapa de la pedalera, un CC o NOTE por acción, con LEARN <span class="new">NEW</span></li>
+      <li>GLOBAL: metrónomo (CLICK), afinación, SYNC (de dónde viene el tempo) y salida de reloj MIDI. El BPM y el swing son de cada canción, en SONG. MASTER: ducking. SETUP: el menú del equipo y la medición de CPU.</li>
       <li>Modos ENSAYO y SHOW (mantener HOME 3 s) y pantalla ESCENARIO <span class="new">NEW</span></li></ul></div>
     <div class="down">↓</div>
     <div class="lvl"><h4>Setlist <span class="new">NEW</span> <small>· uno, hasta 32 posiciones</small></h4><ul>
@@ -306,7 +306,8 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
       <tr><td><span class="btn">ENV</span> <span class="btn">LFO</span></td><td>Parte anterior / siguiente</td><td>Páginas ENV y LFO del sonido</td></tr>
       <tr><td><span class="btn">EDIT</span> <span class="btn">GLO</span></td><td>Canción anterior / siguiente del setlist (en los extremos: FIRST SONG / LAST SONG)</td><td>Páginas EDIT y GLO. En la pista de batería, EDIT alterna KIT ↔ SOUND. Mantener EDIT y tocar OCT− devuelve el sonido de la pista a como está guardado en la canción. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">SEQ</span></td><td>En SHOW, toque: abre la capa STAGE</td><td>Toque: GROOVES; en GROOVES, la grilla GRID de batería, y de vuelta. Mantener + una tecla blanca: elige parte o sonido (ver la capa STAGE). <span class="new">NEW</span></td></tr>
-      <tr><td><span class="btn">REC</span></td><td colspan="2">Toque: tap tempo (desde el segundo toque). Mantenerlo no hace nada más, así un pie o un dedo apoyado nunca silencia el equipo. <b>MUTE</b> es una acción de pedal (MIDI 5). <span class="new">NEW</span></td></tr>
+      <tr><td><span class="btn">REC</span></td><td colspan="2">Toque: tap tempo (desde el segundo toque). Mantenerlo no hace nada más, así un pie o un dedo apoyado nunca silencia el equipo. <b>MUTE</b> es una acción de pedal (MIDI 4). <span class="new">NEW</span></td></tr>
+      <tr><td>KNOB 1 a 4</td><td>Las perillas de performance, en REH y SHOW: KNOB 1 <b>FILTER</b> (izquierda pasa bajos, derecha pasa altos, al centro apagado), KNOB 2 <b>SPACE</b> (sube a la vez todos los envíos de reverb y delay, hasta un lavado completo), KNOB 3 <b>DUST</b> (lo-fi), KNOB 4 <b>PUNCH</b> (elige uno de los 27 efectos punch-in, STUTTER, LOOP 8, STOP, REVERSE…, que la acción PUNCH de la pedalera toca mientras se mantiene). La pantalla muestra el valor; una barra bajo el lugar de cada perilla en STAGE indica dónde está. Al cargar una canción vuelven a cero. <span class="new">NEW</span></td><td>Los ajustes de la página</td></tr>
       <tr><td><span class="btn">PLAY</span></td><td colspan="2">Inicia y detiene los ritmos de batería, el arpegiador sincronizado y el reloj MIDI. Al detener, se carga la canción en espera.</td></tr>
       <tr><td><span class="btn">HOME</span></td><td>Toque: en REH nada (ESCENARIO es la cima); en SHOW muestra el setlist. Mantener 3 s: cambia entre REH y SHOW (al volver a REH, en ESCENARIO).</td><td>Toque: sube un nivel, siempre al mismo lugar sin importar cómo se llegó (ver abajo). Mantener 3 s: SHOW. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">SAVE</span></td><td>En REH: el SETLIST, en la canción cargada (otra vez: su página SONG). Bloqueado en SHOW.</td><td>Toque: baja un nivel, entra en lo que está en pantalla. Mantener 1 s: guarda la canción cargada. <span class="new">NEW</span></td></tr>
@@ -502,7 +503,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   </ul>
   <p>El canal SHOW (abajo) se atiende en ambos casos. El reloj MIDI no tiene canal y se recibe igual.</p>
   <h3>Navegar el show</h3>
-  <p>Con un pedal o controlador MIDI se puede manejar el show sin tocar el FM-1. En <b>GLO → MIDI 4</b>: KNOB 1 <b>SHOW</b> elige el canal (OFF o 1 a 16) y KNOB 2 <b>PC</b> activa (SONG) o desactiva (OFF) el cambio de canción por Program Change. Se guarda con el setlist.</p>
+  <p>Con un pedal o controlador MIDI se puede manejar el show sin tocar el FM-1. En <b>GLO → MIDI 3</b>: KNOB 1 <b>SHOW</b> elige el canal (OFF o 1 a 16) y KNOB 2 <b>PC</b> activa (SONG) o desactiva (OFF) el cambio de canción por Program Change. Se guarda con el setlist.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Mensaje (en el canal SHOW)</th><th>Acción</th></tr></thead>
@@ -511,7 +512,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
     </tbody>
   </table>
   </div>
-  <h3>Mapa de la pedalera (GLO → MIDI 5) <span class="new">NEW</span></h3>
+  <h3>Mapa de la pedalera (GLO → MIDI 4) <span class="new">NEW</span></h3>
   <p>Cada acción toma un CC o una NOTE del canal SHOW. KNOB 1 <b>ACT</b> (acción), KNOB 2 <b>TYPE</b> (CC, NOTE u OFF), KNOB 3 <b>NUM</b> (número), KNOB 4 muestra <b>LEARN</b>: se aprieta <span class="btn">SAVE</span> (la columna dice PRESS) y se pisa el pedal; otro SAVE cancela; la acción toma lo que envía el pedal (si ese pedal tenía otra acción, la pierde). La pantalla muestra todas las acciones con su CC (C) o NOTE (N). Se guarda con el setlist.</p>
   <div class="table-wrap">
   <table>
@@ -524,6 +525,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
       <tr><td>SND- / SND+</td><td>CC 26 / 27</td><td>Sonido anterior / siguiente de la canción en la pista seleccionada</td></tr>
       <tr><td>LATCH</td><td>CC 28</td><td>Mantiene una tecla en la pista seleccionada (la tónica de la canción desde C4): su sonido queda sostenido, o su arpegio o PAT sigue sonando. Otra vez: la suelta. Un cambio de canción también la suelta.</td></tr>
       <tr><td>MUTE</td><td>CC 29</td><td>Silencia el FM-1 de inmediato y suelta todas las notas; STAGE muestra MUTE en rojo. Otra vez: vuelve el sonido.</td></tr>
+      <tr><td>PUNCH</td><td>CC 30</td><td>Mientras se mantiene, toda la mezcla pasa por el efecto punch-in elegido en la KNOB 4 de STAGE (STUTTER por defecto); al soltar, vuelve la mezcla.</td></tr>
     </tbody>
   </table>
   </div>
@@ -545,7 +547,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
     <dt>HOLD 3 S: SHOW</dt><dd>HOME tocado en ESCENARIO: es la cima, no hay nada arriba. Mantener HOME 3 s para pasar a SHOW. <span class="new">NEW</span></dd>
     <dt>SAVE: INTO THE SONG</dt><dd>FX, SEL o ARP tocados en ESCENARIO: ahí no hacen nada. SAVE entra en la canción; fuera de ESCENARIO estos botones abren las páginas del sonido. <span class="new">NEW</span></dd>
     <dt>SHOW LOCK</dt><dd>Ese control está bloqueado en SHOW. Para editar, volver a REH (mantener HOME 3 s).</dd>
-    <dt>EXT CLOCK</dt><dd>El tempo viene de un reloj MIDI externo (GLO → SYSTEM → SYNC en USB o TRS), así que el tap tempo no cambia el BPM.</dd>
+    <dt>EXT CLOCK</dt><dd>El tempo viene de un reloj MIDI externo (GLO → GLOBAL → SYNC en USB o TRS), así que el tap tempo no cambia el BPM.</dd>
     <dt>FIRST SONG / LAST SONG</dt><dd>No hay más canciones del setlist en esa dirección.</dd>
     <dt>FIRST PART / LAST PART</dt><dd>No hay más partes en esa dirección.</dd>
     <dt>END OF SET</dt><dd>La canción cargada es la última del setlist.</dd>
@@ -561,7 +563,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
     <li><b>Volver al firmware anterior</b>: instalar de nuevo ese firmware (SLOOP u otro) con el mismo método.</li>
     <li><b>Modo de rescate USB</b>: mantener OCT− al encender.</li>
     <li><b>Si no arranca</b>: recuperar con el XIAO RP2040 y FM-1 Transporter, usando el respaldo.</li>
-    <li><b>Antes de tocar en vivo</b>: revisar el uso de CPU en GLO → SYSTEM, KNOB 4 (con USB conectado) con las canciones del show, sobre todo con LINK y ritmos de batería.</li>
+    <li><b>Antes de tocar en vivo</b>: revisar el uso de CPU en GLO → SETUP, KNOB 4 (con USB conectado) con las canciones del show, sobre todo con LINK y ritmos de batería.</li>
   </ul>
 </section>
 
@@ -581,8 +583,8 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <p>Todas las pantallas de esta versión, en el orden del árbol, con lo que hace cada una. <a href="../nav/es.html">El mapa de navegación</a> las muestra con capturas reales y los botones entre ellas. MIX (la pantalla TRACKS) ya no es parte de la interfaz: el volumen de cada sonido está en SOUNDS y el swing en SONG.</p>
   <ol class="screens">
 <li class="grp" style="list-style:none"><h4>Escenario y Show</h4></li>
-<li class="scr" value="1"><div class="row"><img src="../nav/img/stage.png" alt="STAGE" loading="lazy"><div><b>1. STAGE</b><br>La pantalla para tocar: canción, parte, sonidos que suenan, BPM, tonalidad y la canción siguiente. ENV / LFO cambian la parte, EDIT / GLO la canción, REC es tap tempo.</div></div></li>
-<li class="scr" value="2"><div class="row"><img src="../nav/img/show_stage.png" alt="SHOW STAGE" loading="lazy"><div><b>2. SHOW STAGE</b><br>ESCENARIO en modo SHOW: solo funcionan los controles de escenario y no se escribe nada en la memoria.</div></div></li>
+<li class="scr" value="1"><div class="row"><img src="../nav/img/stage.png" alt="STAGE" loading="lazy"><div><b>1. STAGE</b><br>La pantalla para tocar: canción, parte, sonidos que suenan, BPM, tonalidad y la canción siguiente. ENV / LFO cambian la parte, EDIT / GLO la canción, REC es tap tempo. KNOB 1 a 4: FILTER, SPACE, DUST y PUNCH, con una barra bajo cada una.</div></div></li>
+<li class="scr" value="2"><div class="row"><img src="../nav/img/show_stage.png" alt="SHOW STAGE" loading="lazy"><div><b>2. SHOW STAGE</b><br>ESCENARIO en modo SHOW: solo funcionan los controles de escenario y las cuatro perillas de performance, y no se escribe nada en la memoria.</div></div></li>
 <li class="scr" value="3"><div class="row"><img src="../nav/img/show_setlist.png" alt="SHOW SETLIST" loading="lazy"><div><b>3. SHOW SETLIST</b><br>En SHOW, HOME muestra el setlist, para ver en qué punto va el show.</div></div></li>
 <li class="scr" value="4"><div class="row"><img src="../nav/img/show_stage_layer.png" alt="STAGE LAYER" loading="lazy"><div><b>4. STAGE LAYER</b><br>En SHOW, SEQ y luego una tecla blanca: parte 1 a 8 o sonido 9 a 15 en la pista seleccionada.</div></div></li>
 <li class="grp" style="list-style:none"><h4>Nivel 1 · Setlist</h4></li>
@@ -626,20 +628,17 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 <li class="scr" value="38"><div class="row"><img src="../nav/img/arp.png" alt="ARP" loading="lazy"><div><b>38. ARP</b><br>Arpegiador: modo, velocidad, octavas y duración.</div></div></li>
 <li class="scr" value="39"><div class="row"><img src="../nav/img/arp_2.png" alt="ARP 2" loading="lazy"><div><b>39. ARP 2</b><br>Arpegiador: swing, probabilidad, HOLD y orden de notas.</div></div></li>
 <li class="scr" value="40"><div class="row"><img src="../nav/img/arp_pat.png" alt="ARP PAT" loading="lazy"><div><b>40. ARP PAT</b><br>El patrón de notas fijas: REC, MODE, UNDO y CLEAR.</div></div></li>
-<li class="scr" value="41"><div class="row"><img src="../nav/img/drums_kit.png" alt="DRUMS KIT" loading="lazy"><div><b>41. DRUMS KIT</b><br>El kit de la batería y sus ajustes.</div></div></li>
+<li class="scr" value="41"><div class="row"><img src="../nav/img/drums_kit.png" alt="DRUMS KIT" loading="lazy"><div><b>41. DRUMS KIT</b><br>El kit de la batería, su volumen y reverb (guardados en el sonido de batería de la canción).</div></div></li>
 <li class="scr" value="42"><div class="row"><img src="../nav/img/drums_sound.png" alt="DRUMS SOUND" loading="lazy"><div><b>42. DRUMS SOUND</b><br>Los ajustes de cada sonido del kit.</div></div></li>
 <li class="grp" style="list-style:none"><h4>El equipo · GLO</h4></li>
-<li class="scr" value="43"><div class="row"><img src="../nav/img/global.png" alt="GLOBAL" loading="lazy"><div><b>43. GLOBAL</b><br>El metrónomo (CLICK) y la afinación. El BPM y el swing pertenecen a cada canción: están en SONG.</div></div></li>
-<li class="scr" value="44"><div class="row"><img src="../nav/img/master.png" alt="MASTER" loading="lazy"><div><b>44. MASTER</b><br>Polvo (lo-fi), ducking, filtro y roll del master.</div></div></li>
-<li class="scr" value="45"><div class="row"><img src="../nav/img/system.png" alt="SYSTEM" loading="lazy"><div><b>45. SYSTEM</b><br>Entrada y salida MIDI, sincronía, ruteo e información (medidor de CPU).</div></div></li>
-<li class="scr" value="46"><div class="row"><img src="../nav/img/drums.png" alt="DRUMS (GLO)" loading="lazy"><div><b>46. DRUMS (GLO)</b><br>El canal de batería General MIDI, su nivel y los envíos de reverb / delay.</div></div></li>
-<li class="scr" value="47"><div class="row"><img src="../nav/img/midi.png" alt="MIDI" loading="lazy"><div><b>47. MIDI</b><br>El canal MIDI de cada pista y de la batería.</div></div></li>
-<li class="scr" value="48"><div class="row"><img src="../nav/img/midi_2.png" alt="MIDI 2" loading="lazy"><div><b>48. MIDI 2</b><br>Entrada MIDI, otros canales, salida MIDI y pitch bend.</div></div></li>
-<li class="scr" value="49"><div class="row"><img src="../nav/img/midi_3.png" alt="MIDI 3" loading="lazy"><div><b>49. MIDI 3</b><br>Efectos por MIDI, mapa de batería, canal remoto y salida de reloj.</div></div></li>
-<li class="scr" value="50"><div class="row"><img src="../nav/img/midi_4.png" alt="MIDI 4" loading="lazy"><div><b>50. MIDI 4</b><br>El canal SHOW y Program Change para elegir canciones.</div></div></li>
-<li class="scr" value="51"><div class="row"><img src="../nav/img/midi_5.png" alt="MIDI 5" loading="lazy"><div><b>51. MIDI 5</b><br>El mapa de la pedalera: un CC o NOTE por acción, con LEARN.</div></div></li>
-<li class="scr" value="52"><div class="row"><img src="../nav/img/setup.png" alt="SETUP" loading="lazy"><div><b>52. SETUP</b><br>La puerta al menú del equipo: SAVE lo abre.</div></div></li>
-<li class="scr" value="53"><div class="row"><img src="../nav/img/menu.png" alt="MENU" loading="lazy"><div><b>53. MENU</b><br>Pantalla, luces, audio (mono / estéreo), más (resonancia del filtro, calibración), visualizador y acerca de. HOME lo cierra.</div></div></li>
+<li class="scr" value="43"><div class="row"><img src="../nav/img/global.png" alt="GLOBAL" loading="lazy"><div><b>43. GLOBAL</b><br>El metrónomo (CLICK), la afinación, SYNC (de dónde viene el tempo) y la salida de reloj MIDI. El BPM y el swing pertenecen a cada canción: están en SONG.</div></div></li>
+<li class="scr" value="44"><div class="row"><img src="../nav/img/master.png" alt="MASTER" loading="lazy"><div><b>44. MASTER</b><br>Ducking: los sintetizadores bajan con el bombo. El filtro y el polvo están en las perillas de STAGE.</div></div></li>
+<li class="scr" value="45"><div class="row"><img src="../nav/img/midi.png" alt="MIDI" loading="lazy"><div><b>45. MIDI</b><br>El canal MIDI de cada pista y de la batería.</div></div></li>
+<li class="scr" value="46"><div class="row"><img src="../nav/img/midi_2.png" alt="MIDI 2" loading="lazy"><div><b>46. MIDI 2</b><br>Entrada MIDI, otros canales, salida MIDI y pitch bend.</div></div></li>
+<li class="scr" value="47"><div class="row"><img src="../nav/img/midi_3.png" alt="MIDI 3" loading="lazy"><div><b>47. MIDI 3</b><br>El canal SHOW, Program Change para elegir canciones y DRMAP (cómo las notas entrantes llegan a los sonidos de batería).</div></div></li>
+<li class="scr" value="48"><div class="row"><img src="../nav/img/midi_4.png" alt="MIDI 4" loading="lazy"><div><b>48. MIDI 4</b><br>El mapa de la pedalera: un CC o NOTE por acción (PUNCH incluido), con LEARN.</div></div></li>
+<li class="scr" value="49"><div class="row"><img src="../nav/img/setup.png" alt="SETUP" loading="lazy"><div><b>49. SETUP</b><br>La puerta al menú del equipo (SAVE lo abre) y la medición de CPU (con USB conectado).</div></div></li>
+<li class="scr" value="50"><div class="row"><img src="../nav/img/menu.png" alt="MENU" loading="lazy"><div><b>50. MENU</b><br>Pantalla, luces, audio (mono / estéreo), más (resonancia del filtro, calibración), visualizador y acerca de. HOME lo cierra.</div></div></li>
   </ol>
 </section>
 </main>

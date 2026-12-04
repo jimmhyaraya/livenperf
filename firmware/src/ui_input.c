@@ -1376,6 +1376,11 @@ UI_SMALL static void ui_input(void)
         int16_t *hv;
         if ((s = panel_enc(EN_K1 + k)) == 0)
             continue;
+        if (!LNP_SEQ_UI && lnp_stage) {                 /* LIVEnPERF: on STAGE, the performance knobs (not the page
+                                                         * under it, out of sight) */
+            lnp_stage_knob(k, s);
+            continue;
+        }
         if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || page_desc(pg, k, &hv) ||
             (pg->graph == GR_USER && k == 0u)) {     /* (not an empty column, nor "DRUM TRACK") */
             ui.hot_col = (uint8_t)k;

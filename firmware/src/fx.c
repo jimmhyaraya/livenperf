@@ -1188,8 +1188,10 @@ static void mix_block(int32_t *out, uint32_t n)
     {   /* REV / ECHO THROW (2.6): the sends glide to full and back over ~12 ms (17 blocks); set before the hand-off:
          * the units on both cores read them (send_thr) */
         uint32_t q = thr_req | thr_ed;                  /* (2.7: the editor's LIVE page too) */
-        thr_rev = (q & 1u) ? (thr_rev + 1928 > 32767 ? 32767 : thr_rev + 1928) : (thr_rev > 1928 ? thr_rev - 1928 : 0);
-        thr_dly = (q & 2u) ? (thr_dly + 1928 > 32767 ? 32767 : thr_dly + 1928) : (thr_dly > 1928 ? thr_dly - 1928 : 0);
+        int32_t sp = (int32_t)fx_space * 258, tr = (q & 1u) ? 32767 : sp, td = (q & 2u) ? 32767 : sp;   /* (SPACE: the
+                                                         * floor both glide to) */
+        thr_rev = thr_rev < tr ? (thr_rev + 1928 > tr ? tr : thr_rev + 1928) : (thr_rev - 1928 < tr ? tr : thr_rev - 1928);
+        thr_dly = thr_dly < td ? (thr_dly + 1928 > td ? td : thr_dly + 1928) : (thr_dly - 1928 < td ? td : thr_dly - 1928);
     }
     events_block(n);
     duck_block(n * (uint32_t)song.g[G_BPM]);

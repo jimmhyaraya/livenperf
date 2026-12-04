@@ -393,6 +393,7 @@ static volatile uint8_t thr_ed;          /* (2.7) the editor's LIVE page: its ow
 static volatile uint8_t ed_master;
 static volatile uint16_t ed_master_k = 0xFFFFu;
 static int32_t thr_rev, thr_dly;
+static volatile uint8_t fx_space;       /* LIVEnPERF: STAGE KNOB 2 (SPACE), 0..127: both THROWs held that far (lnp_song.c) */
 static inline int32_t send_thr(int32_t s, int32_t g) { return g ? s + (((127 * 258 - s) * g) >> 15) : s; }   /* s 0..32766 */
 #define TSEL (&trk[song.sel])    /* the selected track */
 #define TDRUM (&trk[TRK_DRUM])

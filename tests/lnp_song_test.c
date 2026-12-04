@@ -460,6 +460,37 @@ int main(void)
             CHECK(n < LNP_SND && song.g[G_DRLVL] == (int16_t)(l0 - 3), "SOUNDS KNOB 3 on the drum sound: DRUMS LVL (%d -> %d)",
                   l0, song.g[G_DRLVL]);
             song.g[G_DRLVL] = l0;
+            lnp_drlink();
+        }
+        {                                                /* the STAGE knobs (batch 4): FILTER, SPACE, DUST, PUNCH */
+            uint8_t pf = lnp_pfx;
+            lnp_stage_knob(0, -10);
+            lnp_stage_knob(1, 5);
+            lnp_stage_knob(2, 3);
+            CHECK(song.g[G_FILT] < 0 && fx_space > 0 && song.g[G_DUST] > 0 && strncmp(ui.msg, "DUST", 4) == 0,
+                  "STAGE knobs: FILTER LP, SPACE, DUST (%d %u %d)", song.g[G_FILT], fx_space, song.g[G_DUST]);
+            lnp_stage_knob(3, 1);
+            CHECK(lnp_pfx == (pf + 1u) % PUNCH_NFX && strncmp(ui.msg, "PUNCH ", 6) == 0, "STAGE KNOB 4: the next punch-in (%s)",
+                  ui.msg);
+            lnp_load_now(lnp_cur);
+            CHECK(song.g[G_FILT] == 0 && fx_space == 0 && song.g[G_DUST] == 0, "a song loaded: the STAGE knobs clean");
+            lnp_pfx = pf;
+            song.g[G_DRREV] = 33;                        /* the drums' REV: KIT (G_) and FX (DR) (the track's) linked */
+            lnp_drlink();
+            CHECK(trk[TRK_DRUM].p[P_REV] == 33, "drums REV: KIT -> the drum sound (%d)", trk[TRK_DRUM].p[P_REV]);
+            trk[TRK_DRUM].p[P_DLY] = 21;
+            lnp_drlink();
+            CHECK(song.g[G_DRDLY] == 21, "drums DLY: FX (DR) -> what drums.c plays (%d)", song.g[G_DRDLY]);
+            {                                            /* the pedal's PUNCH: held, the effect; let go, the mix */
+                uint32_t c = lnp_ped[LNP_PA_PUNCH];
+                CHECK(c != LNP_PED_OFF, "PUNCH: a pedal by default (%u)", c);
+                lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(c << 7 | 127u), lnp_mq_w++;
+                lnp_midi_poll();
+                CHECK(punch.req == (int8_t)lnp_pfx, "PUNCH held: the STAGE's effect (%d)", punch.req);
+                lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(c << 7), lnp_mq_w++;
+                lnp_midi_poll();
+                CHECK(punch.req == -1, "PUNCH let go: the mix back (%d)", punch.req);
+            }
         }
         open_page(GR_LSCN);
         press(B_SAVE);

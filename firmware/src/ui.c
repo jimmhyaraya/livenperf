@@ -112,6 +112,7 @@ static void lnp_scene_step(int32_t d);                          /* LIVEnPERF: th
 static void lnp_show_leds(uint8_t *nl, uint8_t *dl);
 static void lnp_stage_draw(void);
 static int lnp_stage_tap(uint32_t layer);
+static void lnp_stage_knob(uint32_t k, int32_t st);
 static int lnp_save_tap(void);
 static void lnp_home_tap(void);
 static void lnp_snd_step(int32_t d);

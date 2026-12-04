@@ -418,9 +418,6 @@ static const page_t PAGES[] = {
     {"VOICE 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_ALLOC, P_DETUNE, P_PAN, P_MUTE}},
 #if LNP_SEQ_UI
     {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_CLOCK, G_TUNE}},
-#else                                                   /* (LIVEnPERF: BPM and SWING are the song's, on SONG) */
-    {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_NONE, {G_CLOCK, G_TUNE, 0xFF, 0xFF}},
-#endif
     {"MASTER", FAM_GLO, SC_GLOBAL, GR_NONE, {G_DUST, G_DUCK, G_FILT, G_ROLL}},
     {"SYSTEM", FAM_GLO, SC_GLOBAL, GR_NONE, {G_MIDI, G_SYNC, G_ROUTE, G_INFO}},
     {"DRUMS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_DRCH, G_DRLVL, G_DRREV, G_DRDLY}},   /* GM kit on MIDI ch 10 */
@@ -429,11 +426,22 @@ static const page_t PAGES[] = {
                                                                            * setting in these two pages (IN and OUT on
                                                                            * SYSTEM too, the drums' channel on DRUMS) */
     {"MIDI 3", FAM_GLO, SC_GLOBAL, GR_NONE, {G_FXCH, G_DRMAP, G_RMCH, G_CLKOUT}},   /* 2.7: the punch-in FX over MIDI */
-    {"MIDI 4", FAM_GLO, SC_GLOBAL, GR_LMIDI, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF: SHOW CH, PC (lnp_song.c) */
-    {"MIDI 5", FAM_GLO, SC_GLOBAL, GR_LPED, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 8: the pedal's map (lnp_song.c) */
-#if LNP_SEQ_UI                                          /* (LIVEnPERF: no TEXTURE, not for the stage; fx.c LNP_TEXTURE) */
     {"TEXTURE", FAM_GLO, SC_GLOBAL, GR_NONE, {G_TXSRC, G_TXLVL, G_TXTONE, G_TXMOVE}},   /* 2.6: the bed under the mix */
     {"TEXTURE 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_TXRATE, G_TXWHEN, G_TXDUCK, 0xFF}},
+#else   /* LIVEnPERF (Jim, 2026-12-04, the GLO review): BPM and SWING the song's; DUST and FILT on the STAGE knobs; the
+         * drums' LVL, REV and DLY their sound's (KIT, FX); IN / OUT and the drums' channel once; ROLL, FX CH, RMT and
+         * TEXTURE gone; the CPU on SETUP; DR MAP on MIDI 3 */
+    {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_NONE, {G_CLOCK, G_TUNE, G_SYNC, G_CLKOUT}},
+    {"MASTER", FAM_GLO, SC_GLOBAL, GR_NONE, {G_DUCK, 0xFF, 0xFF, 0xFF}},
+    {"MIDI", FAM_GLO, SC_GLOBAL, GR_NONE, {G_CH1, G_CH2, G_CH3, G_DRCH}},
+    {"MIDI 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_ROUTE, G_CHOTH, G_MIDI, G_BEND}},
+#endif
+#if LNP_SEQ_UI
+    {"MIDI 4", FAM_GLO, SC_GLOBAL, GR_LMIDI, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF: SHOW CH, PC (lnp_song.c) */
+    {"MIDI 5", FAM_GLO, SC_GLOBAL, GR_LPED, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 8: the pedal's map (lnp_song.c) */
+#else
+    {"MIDI 3", FAM_GLO, SC_GLOBAL, GR_LMIDI, {0xFF, 0xFF, 0xFF, 0xFF}},   /* SHOW CH, PC, DR MAP (lnp_song.c) */
+    {"MIDI 4", FAM_GLO, SC_GLOBAL, GR_LPED, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the pedal's map (lnp_song.c) */
 #endif
 #if !LNP_SEQ_UI
     {"SETUP", FAM_GLO, SC_GLOBAL, GR_LSETUP, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF: SAVE opens the menu (not HOME held) */
