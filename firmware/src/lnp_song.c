@@ -1187,7 +1187,7 @@ UI_SMALL static void lnp_graph(uint32_t g)
         n = arp_plen[ti] <= ARP_PATN ? arp_plen[ti] : ARP_PATN;
         tag[0] = 'T', tag[1] = (char)('1' + ti), tag[2] = 0;
         cv_text(14, 4, &FONT_S, tag, TE_COL[ti & 3u]);
-        cv_text(40, 4, &FONT_S, arp_prec ? "REC: PLAY THE NOTES" : n ? "PAT NOTES" : "NO NOTES YET",
+        cv_text(40, 4, &FONT_S, arp_prec ? "REC: PLAY NOTES" : n ? "PAT NOTES" : "NO NOTES YET",
                 arp_prec ? RGB(255, 70, 70) : C_GRAY);
         fmt_int(nm, (int32_t)arp_psteps(ti));            /* (events: the steps they last, of 64) */
         str_cpy(nm + str_len(nm), "/64", 4);
