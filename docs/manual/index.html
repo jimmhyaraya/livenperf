@@ -335,11 +335,12 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <p>In <span class="btn">ARP</span> → <b>ARP PAT</b>, with the track selected:</p>
   <ul>
     <li>KNOB 1 <b>REC</b> ON: each key you play is added to the pattern (up to 16 notes) and sounds as is. It turns off by itself when you leave the page or change track.</li>
-    <li>KNOB 2 <b>UNDO</b>: removes the last note.</li>
+    <li>While REC is on, <span class="btn">OCT−</span> adds a <b>rest</b> and <span class="btn">OCT+</span> a <b>tie</b> (the note before goes on). Pressing the same one again makes that run one step longer, still one event: the screen shows <b>-3</b> for a rest of 3 steps and <b>_2</b> for a tie of 2. <span class="new">NEW</span></li>
+    <li>KNOB 2 <b>UNDO</b>: removes the last note, or makes the last run one step shorter.</li>
     <li>KNOB 3 <b>CLEAR</b> (two turns): removes the whole pattern.</li>
     <li>KNOB 4 <b>MODE</b>: PAT turns it on; to the left, OFF.</li>
   </ul>
-  <p>Rate, gate, swing and octaves are those of ARP and ARP 2. HOLD works too: with HOLD ON, the pattern goes on after you let go of the key. Each sound of the song keeps its own pattern when the song is saved, and a scene can turn PAT on in SCENES 3.</p>
+  <p>Each note, and each run of rests or ties, is one event: up to 16 events and up to 64 steps (4 bars at 1/16; the counter shows the steps used, of 64). Each event plays on one step of RATE, so the notes fall exactly where you put them. Rate, gate, swing and octaves are those of ARP and ARP 2. HOLD works too: with HOLD ON, the pattern goes on after you let go of the key. Each sound of the song keeps its own pattern when the song is saved, and a scene can turn PAT on in SCENES 3.</p>
   <div class="note">Since version 0.2, a song has 7 sounds instead of 8: the 8th sound's space holds the patterns. Songs saved earlier still load, but they lose their sound 8.</div>
 
   <h3>Fatter sounds: several oscillators</h3>

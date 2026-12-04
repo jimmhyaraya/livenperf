@@ -459,6 +459,39 @@ int main(void)
             fx_mono = 0;
             frames(2);
             CHECK(!(lnp_set.rsv[2] & 2u), "OUTPUT STEREO: with the set");
+            {                                            /* PAT events: a note, a tie of 2, a rest of 3, a note */
+                track_t *t = &trk[0];
+                uint32_t k;
+                uint8_t seen[7], sp = arp_plen[0], sv[ARP_PATN];
+                int16_t pr = t->p[P_APROB], oc = t->p[P_AOCT];
+                memcpy(sv, arp_pat[0], ARP_PATN);
+                arp_plen[0] = 4;
+                arp_pat[0][0] = 60, arp_pat[0][1] = 0x82, arp_pat[0][2] = 0xC3, arp_pat[0][3] = 62;
+                CHECK(arp_psteps(0) == 7u, "PAT: 4 events, 7 steps (%u)", arp_psteps(0));
+                t->p[P_APROB] = 127, t->p[P_AOCT] = 1;
+                arp_end(t);
+                t->arp_idx = 0xFFFFFFFFu;
+                for (k = 0; k < 7u; k++) {
+                    arp_pat_step(t, 0, 1000);
+                    seen[k] = t->arp_note;
+                }
+                CHECK(seen[0] == 60 && seen[1] == 60 && seen[2] == 60 && !seen[3] && !seen[4] && !seen[5] && seen[6] == 62,
+                      "PAT: the note held over its tie, silent over the rest (%u %u %u %u %u %u %u)", seen[0], seen[1],
+                      seen[2], seen[3], seen[4], seen[5], seen[6]);
+                arp_pat_step(t, 0, 1000);
+                CHECK(t->arp_note == 60, "PAT: round again (%u)", t->arp_note);
+                arp_end(t);
+                arp_plen[0] = 0;                         /* recording: OCT- three times, one rest of 3; OCT+ a tie */
+                arp_prec = 1;
+                arp_pat_ev(0xC0u), arp_pat_ev(0xC0u), arp_pat_ev(0xC0u), arp_pat_ev(0x80u);
+                CHECK(arp_plen[0] == 2u && arp_pat[0][0] == 0xC3u && arp_pat[0][1] == 0x81u, "PAT REC: runs, one event each");
+                arp_pat[0][1] = 0x80u | 61u;
+                CHECK(!arp_pat_ev(0x80u) || arp_psteps(0) <= ARP_PSTEPS, "PAT REC: 64 steps at most");
+                arp_prec = 0;
+                memcpy(arp_pat[0], sv, ARP_PATN);
+                arp_plen[0] = sp;
+                t->p[P_APROB] = pr, t->p[P_AOCT] = oc;
+            }
         }
         open_page(GR_LGRV);
         press(B_SAVE);

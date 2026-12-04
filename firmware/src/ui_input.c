@@ -1301,6 +1301,11 @@ UI_SMALL static void ui_input(void)
             uint32_t both = (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]);
             if (is_drum(TSEL))
                 break;                                  /* the drum track: ghost / hard while held (seq.c) */
+            if (!LNP_SEQ_UI && arp_prec) {              /* LIVEnPERF: recording PAT: OCT- a rest, OCT+ a tie */
+                if (!arp_pat_ev(b == B_OCTDN ? 0xC0u : 0x80u))
+                    ui_message("PAT FULL: UNDO / CLEAR");
+                break;
+            }
             if ((fm1_in.buttons & both) == both)
                 song.octave = 0;
             else

@@ -1607,6 +1607,32 @@ enum { AM_OFF, AM_UP, AM_DN, AM_UPDN, AM_RND, AM_ORD, AM_REPEAT, AM_DNUP, AM_UP8
 #define ARP_PATN 16u
 static uint8_t arp_pat[NPART][ARP_PATN], arp_plen[NPART];
 static volatile uint8_t arp_prec, arp_pgen;
+/* (PAT events) a byte is a note (0..127, one step) or a run: 0x80 | n a TIE (the note before goes on n steps),
+ * 0xC0 | n a REST (n steps silent); up to ARP_PSTEPS steps in all (4 bars of 1/16) */
+#define ARP_PSTEPS 64u
+static inline uint32_t pat_dur(uint32_t b) { return b < 0x80u ? 1u : (b & 63u) ? (b & 63u) : 1u; }
+static uint32_t arp_psteps(uint32_t ti)              /* the steps PAT ti lasts */
+{
+    uint32_t i, s = 0;
+    for (i = 0; i < arp_plen[ti] && i < ARP_PATN; i++)
+        s += pat_dur(arp_pat[ti][i]);
+    return s;
+}
+/* recording (REC on): OCT- a rest, OCT+ a tie, one step more; the same as the last event: that run one step longer */
+static int arp_pat_ev(uint32_t kind)
+{
+    uint32_t ti = (arp_prec - 1u) % NPART, n = arp_plen[ti];
+    if (!arp_prec || arp_psteps(ti) >= ARP_PSTEPS)
+        return 0;
+    if (n && n <= ARP_PATN && (arp_pat[ti][n - 1u] & 0xC0u) == kind && (arp_pat[ti][n - 1u] & 63u) < 63u)
+        arp_pat[ti][n - 1u]++;
+    else if (n < ARP_PATN)
+        arp_pat[ti][arp_plen[ti]++] = (uint8_t)(kind | 1u);
+    else
+        return 0;
+    arp_pgen++;
+    return 1;
+}
 
 /* the arp's note list (its length returned, 0: nothing to play; up to 64, + 1 for UP+8): the held notes as they play
  * now (#191), each once (*cnt of them), sorted or as played, over OCT octaves */
@@ -1615,8 +1641,11 @@ static uint32_t arp_list(const track_t *t, uint32_t *list, uint32_t *cnt)
     uint32_t n = 0, len = 0, i, j, o, ti = trk_index(t), last = 0, m = (uint32_t)t->p[P_AMODE];
     if (m == AM_PAT && ti < NPART && arp_plen[ti]) {  /* PAT: its notes as recorded (none yet: the keys, as UP) */
         for (i = 0; i < arp_plen[ti] && i < ARP_PATN; i++)
-            list[i] = arp_pat[ti][i] & 127u;
-        *cnt = n = len = i;
+            if (arp_pat[ti][i] < 0x80u)
+                list[len++] = arp_pat[ti][i];
+        if (!len)
+            list[len++] = 60u;
+        *cnt = n = len;
         for (o = 1; o < (uint32_t)t->p[P_AOCT]; o++)   /* (OCT: the notes again, an octave up each time) */
             for (i = 0; i < n && len < 64u; i++)
                 list[len++] = (uint32_t)clamp((int32_t)list[i] + 12 * (int32_t)o, 0, 127);
@@ -1751,6 +1780,31 @@ static int arp_step(track_t *t)
     return 1;
 }
 
+/* PAT, one step of the grid: a note starts (held through the ties after it), a tie goes on, a rest ends it. OCT: each
+ * pass of the pattern an octave up, as many as OCT */
+static void arp_pat_step(track_t *t, uint32_t ti, uint32_t slen)
+{
+    uint32_t tot = arp_psteps(ti), n = arp_plen[ti] < ARP_PATN ? arp_plen[ti] : ARP_PATN, i, at = 0, s, e, l;
+    if (!tot)
+        return;
+    t->arp_idx++;
+    s = t->arp_idx % tot;
+    for (i = 0; i < n && s >= at + pat_dur(arp_pat[ti][i]); i++)
+        at += pat_dur(arp_pat[ti][i]);
+    e = i < n ? arp_pat[ti][i] : 0xC1u;
+    if ((e & 0xC0u) == 0x80u)
+        return;                                     /* a tie: the note goes on */
+    arp_end(t);
+    if (e >= 0x80u || (uint32_t)(rng() & 127u) > (uint32_t)t->p[P_APROB])
+        return;                                     /* a rest (or PROB) */
+    for (l = 1, i++; i < n && (arp_pat[ti][i] & 0xC0u) == 0x80u; i++)
+        l += pat_dur(arp_pat[ti][i]);               /* the ties after it: held over them */
+    t->arp_note = (uint8_t)clamp((int32_t)e + 12 * (int32_t)((t->arp_idx / tot) % (uint32_t)(t->p[P_AOCT] > 0 ? t->p[P_AOCT] : 1)),
+                                 0, 127);
+    arp_play(t, t->arp_note);
+    t->arp_off = slen * (l - 1u) + slen * (uint32_t)t->p[P_AGATE] / 128u;
+}
+
 /* the arp, once per block: on the transport's grid of RATE (with its SWING) while playing, from the
  * first key while stopped. A new chord starts at once unless the grid is just ahead. While recording,
  * each note it plays is recorded (what you hear) */
@@ -1802,6 +1856,10 @@ static void arp_tick(track_t *t, uint32_t adv)
     }
     if (!fire)
         return;
+    if (t->p[P_AMODE] == AM_PAT && trk_index(t) < NPART && arp_plen[trk_index(t)]) {
+        arp_pat_step(t, trk_index(t), slen);           /* (PAT: its notes, ties and rests on the grid) */
+        return;
+    }
     arp_end(t);
     if ((uint32_t)(rng() & 127u) <= (uint32_t)t->p[P_APROB] && arp_step(t))
         t->arp_off = slen * (uint32_t)t->p[P_AGATE] / 128u;
@@ -1974,7 +2032,7 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
     arm_start(t);
     if (arp_prec && t == &trk[(arp_prec - 1u) % NPART]) {   /* 6.3: recording the PAT notes: added, played straight */
         uint32_t ti = (arp_prec - 1u) % NPART;
-        if (arp_plen[ti] < ARP_PATN) {
+        if (arp_plen[ti] < ARP_PATN && arp_psteps(ti) < ARP_PSTEPS) {
             arp_pat[ti][arp_plen[ti]] = (uint8_t)note;
             arp_plen[ti]++;
             arp_pgen++;

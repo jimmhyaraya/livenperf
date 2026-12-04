@@ -1189,17 +1189,24 @@ UI_SMALL static void lnp_graph(uint32_t g)
         cv_text(14, 4, &FONT_S, tag, TE_COL[ti & 3u]);
         cv_text(40, 4, &FONT_S, arp_prec ? "REC: PLAY THE NOTES" : n ? "PAT NOTES" : "NO NOTES YET",
                 arp_prec ? RGB(255, 70, 70) : C_GRAY);
-        fmt_int(nm, (int32_t)n);
-        str_cpy(nm + str_len(nm), "/16", 4);
-        cv_text(196, 4, &FONT_S, nm, C_DIM);
+        fmt_int(nm, (int32_t)arp_psteps(ti));            /* (events: the steps they last, of 64) */
+        str_cpy(nm + str_len(nm), "/64", 4);
+        cv_text(190, 4, &FONT_S, nm, C_DIM);
         for (i = 0; i < n; i++) {
-            uint32_t v = arp_pat[ti][i] & 127u;
-            str_cpy(nm, N_NOTE[v % 12u], 4);
-            fmt_int(nm + str_len(nm), (int32_t)(v / 12u) - 1);
+            uint32_t v = arp_pat[ti][i];
+            if (v >= 0x80u) {                            /* a run: "_3" a tie, "-3" a rest */
+                nm[0] = (v & 0xC0u) == 0x80u ? '_' : '-';
+                fmt_int(nm + 1, (int32_t)pat_dur(v));
+            } else {
+                str_cpy(nm, N_NOTE[v % 12u], 4);
+                fmt_int(nm + str_len(nm), (int32_t)(v / 12u) - 1);
+            }
             cv_text(14 + (int32_t)(i % 4u) * 56, 24 + (int32_t)(i / 4u) * 16, &FONT_S, nm,
                     i + 1u == n && arp_prec ? C_WHITE : C_HI);
         }
-        if (TSEL->p[P_AMODE] != AM_PAT)
+        if (arp_prec)
+            cv_text(14, 90, &FONT_S, "OCT- REST  OCT+ TIE", C_DIM);
+        else if (TSEL->p[P_AMODE] != AM_PAT)
             cv_text(14, 90, &FONT_S, "MODE PAT (KNOB 4) PLAYS THEM", C_DIM);
         return;
     }
@@ -1624,10 +1631,14 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             return;
         if (slot == 0u) {
             arp_prec = steps > 0 ? (uint8_t)(ti + 1u) : 0u;
-            if (steps > 0 && arp_plen[ti] >= ARP_PATN)
+            if (steps > 0 && (arp_plen[ti] >= ARP_PATN || arp_psteps(ti) >= ARP_PSTEPS))
                 ui_message("PAT FULL: UNDO / CLEAR");
-        } else if (slot == 1u && steps > 0 && arp_plen[ti]) {
-            arp_plen[ti]--;
+        } else if (slot == 1u && steps > 0 && arp_plen[ti]) {   /* UNDO: the last note, or a run one step shorter */
+            uint8_t *e = &arp_pat[ti][arp_plen[ti] - 1u];
+            if (*e >= 0x80u && pat_dur(*e) > 1u)
+                (*e)--;
+            else
+                arp_plen[ti]--;
         } else if (slot == 2u && steps > 0 && arp_plen[ti] && lnp_armed(0xD8u, "CLEAR PAT")) {
             arp_plen[ti] = 0;
             ui_message("PAT CLEARED");

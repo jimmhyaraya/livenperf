@@ -126,7 +126,11 @@ The arpeggiator has one more mode, PAT: it plays notes recorded beforehand, in o
 key is held. The notes are not transposed by the key played.
   ARP PAT   KNOB 1 REC (ON: each key is added to the pattern, up to 16 notes, and sounds as is;
             it turns off when leaving the page or changing track); KNOB 2 UNDO removes the
-            last one; KNOB 3 CLEAR (two turns) removes all; KNOB 4 MODE PAT / OFF.
+            last one (or a run one step shorter); KNOB 3 CLEAR (two turns) removes all; KNOB 4
+            MODE PAT / OFF. With REC on, OCT- adds a rest and OCT+ a tie (the note before goes on);
+            again: that run one step longer, still one event ("-3" a rest of 3, "_2" a tie of 2).
+Up to 16 events (a note, a run of rests or ties) and 64 steps (4 bars at 1/16), each step one
+tick of RATE: the notes fall where they were put.
 Rate, gate, swing, octaves and HOLD are those of ARP and ARP 2. Each sound of the song keeps
 its pattern when the song is saved. Since 0.2 a song has 7 sounds (the 8th sound's space holds
 the patterns); older songs still load, without their sound 8.

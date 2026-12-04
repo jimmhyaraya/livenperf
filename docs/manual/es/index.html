@@ -335,11 +335,12 @@ footer { padding-top: 24px; padding-bottom: 48px; color: var(--dim); font-size: 
   <p>En <span class="btn">ARP</span> → <b>ARP PAT</b>, con la pista seleccionada:</p>
   <ul>
     <li>KNOB 1 <b>REC</b> en ON: cada tecla que se toca se agrega al patrón (hasta 16 notas) y suena tal cual. Se apaga sola al salir de la página o cambiar de pista.</li>
-    <li>KNOB 2 <b>UNDO</b>: borra la última nota.</li>
+    <li>Con REC encendido, <span class="btn">OCT−</span> agrega un <b>silencio</b> y <span class="btn">OCT+</span> una <b>ligadura</b> (la nota anterior sigue sonando). Tocar otra vez el mismo alarga esa racha un paso y sigue siendo un solo evento: la pantalla muestra <b>-3</b> para un silencio de 3 pasos y <b>_2</b> para una ligadura de 2. <span class="new">NEW</span></li>
+    <li>KNOB 2 <b>UNDO</b>: borra la última nota, o acorta un paso la última racha.</li>
     <li>KNOB 3 <b>CLEAR</b> (dos giros): borra todo el patrón.</li>
     <li>KNOB 4 <b>MODE</b>: PAT lo activa; hacia la izquierda, OFF.</li>
   </ul>
-  <p>La velocidad, el gate, el swing y las octavas son los de ARP y ARP 2. HOLD también funciona: con HOLD ON, el patrón sigue después de soltar la tecla. Cada sonido de la canción guarda su propio patrón al guardar la canción, y una escena puede activar PAT en SCENES 3.</p>
+  <p>Cada nota, y cada racha de silencios o ligaduras, es un evento: hasta 16 eventos y hasta 64 pasos (4 compases a 1/16; el contador muestra los pasos usados de 64). Cada paso dura un tick de RATE, así que las notas caen justo donde se ponen. La velocidad, el gate, el swing y las octavas son los de ARP y ARP 2. HOLD también funciona: con HOLD ON, el patrón sigue después de soltar la tecla. Cada sonido de la canción guarda su propio patrón al guardar la canción, y una escena puede activar PAT en SCENES 3.</p>
   <div class="note">Desde la versión 0.2, una canción tiene 7 sonidos en lugar de 8: el espacio del octavo guarda los patrones. Las canciones guardadas antes se leen sin problema, pero pierden su sonido 8.</div>
 
   <h3>Sonidos más gruesos: varios osciladores</h3>
