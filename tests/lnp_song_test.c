@@ -869,7 +869,7 @@ int main(void)
         int16_t bpm0;
         uint32_t i0;
 #define LNP_MIN(st, d1, d2) do { midi_in_q[mi_w % MQ] = ((st) >> 4) | (uint32_t)(st) << 8 | (uint32_t)(d1) << 16 | \
-                                 (uint32_t)(d2) << 24; mi_w++; mix_block(ob, 64); frames(2); } while (0)
+                                 (uint32_t)(d2) << 24; mi_w++; mix_block(ob, CTL); frames(2); } while (0)
         mi_r = mi_w;
         lnp_knob(GR_LMIDI, 0, 5);                        /* SHOW CH 5 */
         CHECK(lnp_mch == 5 && lnp_set.rsv[1] == 5, "MIDI 4: SHOW CH 5");
@@ -962,7 +962,7 @@ int main(void)
             {
                 int32_t pk = 0, j;
                 for (j = 0; j < 4; j++)
-                    mix_block(ob, 64);
+                    mix_block(ob, CTL);
                 for (j = 0; j < 128; j++)
                     pk = ob[j] > pk ? ob[j] : -ob[j] > pk ? -ob[j] : pk;
                 CHECK(pk < 64, "MUTED: silence, the DC blocker's tail at most (peak %d)", (int)pk);
