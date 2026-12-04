@@ -426,7 +426,7 @@ int main(void)
         CHECK(lnp_stage, "GLO, HOME: STAGE");
         press(B_FX);
         CHECK(lnp_stage && strcmp(ui.msg, "SAVE: INTO THE SONG") == 0, "STAGE, FX: it stays (%s)", ui.msg);
-        {                                                /* REC held 1 s on STAGE: MUTE, and again: sound */
+        {                                                /* REC held 1 s on STAGE: still sound (Jim: no MUTE on the tap) */
             uint32_t r, t0;
             lnp_mute = 0;
             for (r = 0; r < 2u; r++) {
@@ -436,7 +436,7 @@ int main(void)
                     frames(1);
                 hold_btn(B_REC, 0);
                 frames(3);
-                CHECK(lnp_mute == (r == 0u) && lnp_stage, "STAGE, REC held 1 s: MUTE %s", r ? "off" : "on");
+                CHECK(!lnp_mute && lnp_stage, "STAGE, REC held 1 s: no MUTE (the tap's button never silences)");
             }
         }
         lnp_stage = 0;
@@ -583,7 +583,7 @@ int main(void)
             CHECK(lnp_tsnd[0] == s0, "STAGE, PRESETS back: the sound before (%u)", lnp_tsnd[0]);
             lnp_stage = 0;
         }
-        {                                                /* REC held 1 s: MUTE; again: sound */
+        {                                                /* REC held 1 s: no MUTE */
             uint32_t r, t0;
             lnp_mute = 0;
             for (r = 0; r < 2u; r++) {
@@ -593,7 +593,7 @@ int main(void)
                     frames(1);
                 hold_btn(B_REC, 0);
                 frames(3);
-                CHECK(lnp_mute == (r == 0u), "REC held 1 s: mute %u", lnp_mute);
+                CHECK(!lnp_mute, "REC held 1 s: no mute (%u)", lnp_mute);
             }
         }
         {                                                /* EDIT + OCT-: the sound as saved, the octave left alone */

@@ -1112,19 +1112,7 @@ UI_SMALL static void lnp_poll(void)
         lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & ~2u) | (uint32_t)fx_mono << 1);
         lnp_set_touch();
     }
-    {                                                    /* REC held 1 s: MUTE (rehearsal and Show) */
-        static uint32_t t0;
-        static uint8_t fired;
-        if (!((fm1_in.buttons >> panel.btn[B_REC]) & 1u)) {
-            t0 = 0;
-            fired = 0;
-        } else if (!t0) {
-            t0 = fm1_ms | 1u;
-        } else if (!fired && fm1_ms - t0 >= 1000u && !ui.menu) {
-            fired = 1;
-            lnp_mute_tgl();
-        }
-    }
+    /* (REC held is no MUTE: a foot kept on the tap must never silence the unit, Jim 2026-12-04; MUTE: the pedal) */
     if (lnp_hush) {                                      /* (a scene's silent tracks: muted once their tails end) */
         uint32_t t;
         for (t = 0; t < NPART; t++)
@@ -2706,7 +2694,7 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
 
 /* The buttons (UX "filosofía de botones", 2026-12-03): SAVE tapped on a SAVE page goes a level down (setlist -> song ->
  * scene -> sound -> the sound's pages), held 1 s saves the song; HOME goes a level up, from the top to STAGE; SEQ: the
- * drums' GROOVES and GRID, held: scenes and sounds on the keys; EDIT + OCT-: the sound as saved; REC held 1 s: MUTE */
+ * drums' GROOVES and GRID, held: scenes and sounds on the keys; EDIT + OCT-: the sound as saved; REC: the tap only */
 /* TRACKS, the instruments screen (ui_studio.c): track i's song sound ("--": the scene silences it), the drums' groove,
  * LINK; i = NTRK: the title, the scene. 0: no song (SLOOP's names) */
 UI_SMALL static uint16_t lnp_trk_label(uint32_t i, char *b, char *e)

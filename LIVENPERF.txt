@@ -189,7 +189,7 @@ HOME (tap) climbs to the STAGE screen, one level per tap (from GLO, at once). On
 GLO go to the previous and next song of the setlist, ENV and LFO to the previous and next part;
 FX, SEL and ARP do nothing there ("SAVE: INTO THE SONG"). The bottom line reminds it:
 ENV<PART>LFO  EDIT<SONG>GLO.
-REC held 1 s: MUTE (all sound off, MUTE in red on STAGE); held again: sound back.
+REC is only the tap tempo: held, it does nothing else (MUTE is a pedal action, MIDI 5, CC 29).
 EDIT held + OCT- tap: the selected track's sound back as saved in the song.
 The visualizer is in the menu (HOME held): VISUALIZER, OCT+ opens it.
 Holding HOME for 3 seconds on the STAGE screen switches between REHEARSAL (REH, blue) and SHOW (red):
@@ -214,7 +214,7 @@ SLOOP's sequencer is still in the code, but the interface no longer offers note 
   SEQ (tap) opens GROOVES and the drum GRID; held, it picks parts and sounds (no steps).
   EDIT (tap) opens the EDIT pages; held, it no longer deletes notes or undoes.
   SAVE (tap) opens the songs and goes a level down; held 1 s, it saves the song (no sections).
-  REC is tap tempo (two taps or more); held 1 s it is MUTE (no recording or clearing).
+  REC is tap tempo (two taps or more); no recording, no clearing, no MUTE.
   On the drum track, EDIT opens KIT and SOUND; the GRID (for the user grooves) is SEQ's.
   The TRACKS screen shows SWING, LEVEL and PAN; KNOB 3 is free (no pattern length, no steps,
   no LOOP or sections).
