@@ -36,7 +36,13 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "VI
 enum { MS_SCREEN, MS_LIGHTS, MS_AUDIO, MS_SEQ, MS_SYSTEM, MS_COUNT };   /* (2.7.1: SEQ) */
 static const char *const MS_NAME[MS_COUNT] = {"SCREEN", "LIGHTS", "AUDIO", LNP_SEQ_UI ? "SEQ" : "MORE", LNP_SEQ_UI ? "SYSTEM" : "SYS"};   /* (AUDIO: and USB) */
 /* rows of each (LIVEnPERF: OUTPUT in AUDIO, FILTER RESO moved to MORE, the old SEQ) */
-static const uint8_t MS_FIRST[MS_COUNT + 1] = {MI_COLOR, MI_LIGHTS, MI_LOWCUT, LNP_SEQ_UI ? MI_ADV : MI_FRESO, MI_CPU1, MI_COUNT};
+static const uint8_t MS_FIRST[MS_COUNT + 1] = {MI_COLOR, MI_LIGHTS, MI_LOWCUT,
+#if LNP_SEQ_UI
+                                                MI_ADV,
+#else
+                                                MI_FRESO,
+#endif
+                                                MI_CPU1, MI_COUNT};
 
 UI_SMALL static int mi_cpu1_have(void)                      /* the second core is running (cpu1.c; the host tests have no cpu1.c) */
 {
