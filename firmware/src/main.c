@@ -251,7 +251,8 @@ UI_SMALL static void fm1_main(void)
         panel_setup();                        /* OCT- + OCT+ held at power-on */
         settings_save();
     }
-    fm1_delay_ms(900);                                  /* (the logo stays a moment) */
+    if (!lnp_resumed)
+        fm1_delay_ms(900);                              /* (the logo stays a moment; not after a reset in a show) */
     lcd_fill(0, 0, 240, 240, C_BLACK);
 
     healthy_since = fm1_ms;
@@ -407,6 +408,7 @@ UI_SMALL void fm1_cstart(void)
     fm1_mailbox_clear();
     fm1_guard_enable(FM1_GUARD_STACK | FM1_GUARD_WRITE | FM1_GUARD_BUS | FM1_GUARD_PC);
     fm1_boot.p3_rst = (uint8_t)p3;
+    lnp_warm = !((p3 & 1u) && !(p3 & (4u | 0x40u)));   /* LIVEnPERF: not a power-on, the song and scene come back */
     fm1_boot.rst_src = src;
     fm1_boot.wdt_con = (uint8_t)wdt;
 #if FELUCCA_OTA

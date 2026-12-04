@@ -659,6 +659,23 @@ int main(void)
               "power cycle: 2 scenes, scene 1 loaded (eng %u)", trk[0].eng_req);
         lnp_scene_step(1);
         CHECK(lnp_scene == 1 && trk[0].eng_req == 5 && trk[1].p[P_MUTE] && TDRUM->p[P_MUTE], "next scene");
+        {                                                /* a reset that is not a power-on: the song and scene back */
+            lnp_poll();
+            lnp_warm = 1;
+            lnp_boot();
+            CHECK(lnp_resumed && lnp_cur == 12 && lnp_scene == 1 && trk[0].eng_req == 5 && trk[1].p[P_MUTE],
+                  "reset: song 13 scene 2 again (cur %u scene %u)", lnp_cur, lnp_scene);
+            lnp_boot();                                  /* reset again before 10 s: the usual boot */
+            CHECK(!lnp_resumed && lnp_scene == 0, "a second reset within 10 s: not resumed again");
+            lnp_load_now(12);
+            lnp_scene_step(1);
+            lnp_poll();
+            lnp_warm = 0;
+            lnp_boot();                                  /* power-on: forgotten */
+            CHECK(!lnp_resumed && lnp_scene == 0, "power-on: not resumed");
+            lnp_load_now(12);
+            lnp_scene_step(1);
+        }
         {                                                /* 6.3: each sound its own PAT notes, saved with the song */
             song.sel = 0;
             arp_plen[0] = 0;

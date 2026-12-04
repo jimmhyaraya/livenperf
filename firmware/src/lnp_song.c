@@ -240,6 +240,26 @@ UI_SMALL static void lnp_set_save(void)
 
 UI_SMALL static void lnp_set_touch(void) { lnp_set_dirty = 1; lnp_set_t0 = fm1_ms; lnp_gen++; }
 
+/* Robustness: a reset that is not a power-on (watchdog, fault) comes back on the song and scene it left, stopped.
+ * The record lives in .noinit RAM; a power-on clears it (main.c sets lnp_warm). tries: once only, so a song that
+ * resets the unit again gives the usual power-on next time. */
+#define LNP_RST_MAGIC 0x4C4B5031u
+static struct { uint32_t magic; uint8_t cur, scene, show, tries; uint32_t chk; } lnp_rst __attribute__((section(".noinit")));
+static uint8_t lnp_warm, lnp_resumed;
+static uint32_t lnp_scn_count(void);
+static uint32_t lnp_rst_sum(void)
+{
+    return ~(lnp_rst.magic + lnp_rst.cur + ((uint32_t)lnp_rst.scene << 8) + ((uint32_t)lnp_rst.show << 16) +
+             ((uint32_t)lnp_rst.tries << 24));
+}
+static int lnp_rst_ok(void) { return lnp_rst.magic == LNP_RST_MAGIC && lnp_rst.chk == lnp_rst_sum(); }
+static void lnp_rst_put(uint32_t tries)
+{
+    lnp_rst.magic = LNP_RST_MAGIC;
+    lnp_rst.cur = lnp_cur, lnp_rst.scene = lnp_scene, lnp_rst.show = lnp_show, lnp_rst.tries = (uint8_t)tries;
+    lnp_rst.chk = lnp_rst_sum();
+}
+
 /* power-on (felucca_init): the banks and the setlist */
 UI_SMALL static void lnp_boot(void)
 {
@@ -277,6 +297,20 @@ UI_SMALL static void lnp_boot(void)
             lnp_load_now(lnp_set.slot[0]);
         else if (b < LNP_SONGS)
             lnp_load_now(b);
+    }
+    lnp_resumed = 0;
+    if (!lnp_warm)
+        lnp_rst.magic = 0;
+    else if (lnp_rst_ok() && lnp_rst.tries < 1u && lnp_rst.cur < LNP_SONGS && lnp_used(lnp_rst.cur)) {
+        uint32_t k = lnp_rst.cur, sc = lnp_rst.scene;
+        lnp_rst.tries = 1, lnp_rst.chk = lnp_rst_sum();   /* (counted first: a reset in the load is the last try) */
+        lnp_show = lnp_rst.show & 1u;
+        lnp_load_now(k);
+        if (sc < lnp_scn_count())
+            lnp_scene_apply(sc, 1);
+        lnp_rst_put(1);                                  /* (a reset within 10 s: the usual boot) */
+        lnp_resumed = 1;
+        ui_say("RESUMED", "");
     }
     lnp_ly_off = lnp_show ? 0xFEu : LNP_LY_REH;
     lnp_mch = lnp_set.rsv[1] <= 16u ? lnp_set.rsv[1] : 0u;   /* (phase 4: the Show channel, PC on / off) */
@@ -983,6 +1017,9 @@ UI_SMALL static void lnp_midi_poll(void)
 UI_SMALL static void lnp_poll(void)
 {
     lnp_midi_poll();
+    if (lnp_rst.cur != lnp_cur || lnp_rst.scene != lnp_scene || lnp_rst.show != lnp_show ||
+        (lnp_rst.tries && fm1_ms >= 10000u) || !lnp_rst_ok())
+        lnp_rst_put(lnp_rst.tries && fm1_ms < 10000u);   /* (10 s up: the resume worked, a later reset may again) */
     if (lnp_mode_pend && !song.playing && !transport_req) {   /* (the mode, changed while playing) */
         lnp_mode_pend = 0;
         lnp_set_save();
