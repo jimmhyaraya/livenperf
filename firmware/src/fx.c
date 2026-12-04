@@ -963,6 +963,9 @@ static struct {
     djf_t f;                                            /* TONE */
 } tx = {.rnd = 0x2545F491};
 static inline int32_t tx_n16(void) { return (int32_t)(noise32(&tx.rnd) >> 16) - 32768; }   /* -32768 .. 32767 */
+#ifndef LNP_TEXTURE
+#define LNP_TEXTURE 0                                   /* LIVEnPERF: GLO > TEXTURE out (Jim, 2026-12-04) */
+#endif
 static void texture_reset(uint32_t src)
 {
     int32_t rnd = tx.rnd, g = tx.g;
@@ -1216,7 +1219,8 @@ static void mix_block(int32_t *out, uint32_t n)
             acc[0].sr[i] += acc[1].sr[i];
         }
     }
-    texture_mix(mix_l, mix_r, n);                       /* GLO > TEXTURE (2.6): the bed, dry; after both cores' units
+    if (LNP_TEXTURE)                                    /* (LIVEnPERF: off, not for the stage; its host tests set it) */
+        texture_mix(mix_l, mix_r, n);                   /* GLO > TEXTURE (2.6): the bed, dry; after both cores' units
                                                          * (what it adds does not depend on them: the same sum) */
     punch_freeze_feed(acc[0].sr, mix_l, mix_r, n);     /* punch-in FREEZE: the whole dry mix into the held reverb */
     fx_buses(acc[0].sc, acc[0].sd, acc[0].sr, wet_l, wet_r, n);

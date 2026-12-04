@@ -453,6 +453,13 @@ int main(void)
             CHECK(n < LNP_SND && trk[0].p[P_LEVEL] == (int16_t)clamp(l0 - 3, TP[P_LEVEL].min, TP[P_LEVEL].max),
                   "SOUNDS KNOB 3: the sound's LEVEL on track 1 (%d -> %d)", l0, trk[0].p[P_LEVEL]);
             trk[0].p[P_LEVEL] = l0;
+            n = lnp_drum_snd;                            /* (the drums: what drums.c plays, GLO > DRUMS LVL) */
+            l0 = song.g[G_DRLVL];
+            lnp_snd_sel = (uint8_t)n;
+            lnp_knob(GR_LSND, 2, -3);
+            CHECK(n < LNP_SND && song.g[G_DRLVL] == (int16_t)(l0 - 3), "SOUNDS KNOB 3 on the drum sound: DRUMS LVL (%d -> %d)",
+                  l0, song.g[G_DRLVL]);
+            song.g[G_DRLVL] = l0;
         }
         open_page(GR_LSCN);
         press(B_SAVE);
@@ -828,6 +835,14 @@ int main(void)
             s12 = lnp_song(12);
             CHECK(s12->snd[6].kind == LNP_SND_EMPTY && trk[0].eng_req == 1 && lnp_tsnd[0] == 0 && !lnp_pv.on,
                   "back as it was (kind %u, eng %u)", s12->snd[6].kind, trk[0].eng_req);
+            song.sel = 0;                                /* INIT (batch 3: TOOLS gone, an action of SOUNDS) */
+            lnp_knob(GR_LSND, 6, 1);
+            CHECK(strstr(ui.msg, "INIT") != 0 && trk[0].eng_req == 1, "SOUNDS > INIT: SAVE once asks (%s)", ui.msg);
+            lnp_knob(GR_LSND, 6, 1);
+            CHECK(strcmp(ui.msg, "SOUND INIT") == 0 && trk[0].eng_req == 1 && !lnp_pv.on, "SOUNDS > INIT: SAVE again inits (%s)",
+                  ui.msg);
+            lnp_knob(GR_LSND, 1, 1);                     /* (sound 1 back on track 1) */
+            lnp_knob(GR_LSND, 1, 1);
             lnp_snd_sel = 0;
         }
         scn_knob(GR_LSCN, 0, 1);                         /* SCENES: NEW, track 1 plays sound 5, track 2 nothing */

@@ -416,7 +416,11 @@ static const page_t PAGES[] = {
                                                                           * RES KTR (page_shown) */
     {"VOICE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, P_GLIDE, P_GLMODE, P_PRIO}},
     {"VOICE 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_ALLOC, P_DETUNE, P_PAN, P_MUTE}},
+#if LNP_SEQ_UI
     {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_CLOCK, G_TUNE}},
+#else                                                   /* (LIVEnPERF: BPM and SWING are the song's, on SONG) */
+    {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_NONE, {G_CLOCK, G_TUNE, 0xFF, 0xFF}},
+#endif
     {"MASTER", FAM_GLO, SC_GLOBAL, GR_NONE, {G_DUST, G_DUCK, G_FILT, G_ROLL}},
     {"SYSTEM", FAM_GLO, SC_GLOBAL, GR_NONE, {G_MIDI, G_SYNC, G_ROUTE, G_INFO}},
     {"DRUMS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_DRCH, G_DRLVL, G_DRREV, G_DRDLY}},   /* GM kit on MIDI ch 10 */
@@ -427,8 +431,10 @@ static const page_t PAGES[] = {
     {"MIDI 3", FAM_GLO, SC_GLOBAL, GR_NONE, {G_FXCH, G_DRMAP, G_RMCH, G_CLKOUT}},   /* 2.7: the punch-in FX over MIDI */
     {"MIDI 4", FAM_GLO, SC_GLOBAL, GR_LMIDI, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF: SHOW CH, PC (lnp_song.c) */
     {"MIDI 5", FAM_GLO, SC_GLOBAL, GR_LPED, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 8: the pedal's map (lnp_song.c) */
+#if LNP_SEQ_UI                                          /* (LIVEnPERF: no TEXTURE, not for the stage; fx.c LNP_TEXTURE) */
     {"TEXTURE", FAM_GLO, SC_GLOBAL, GR_NONE, {G_TXSRC, G_TXLVL, G_TXTONE, G_TXMOVE}},   /* 2.6: the bed under the mix */
     {"TEXTURE 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_TXRATE, G_TXWHEN, G_TXDUCK, 0xFF}},
+#endif
 #if !LNP_SEQ_UI
     {"SETUP", FAM_GLO, SC_GLOBAL, GR_LSETUP, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF: SAVE opens the menu (not HOME held) */
 #endif
@@ -441,7 +447,9 @@ static const page_t PAGES[] = {
 #if LNP_SEQ_UI                                          /* (LIVEnPERF, obs. 2: SECTION out of the interface) */
     {"SECTION", FAM_SAVE, SC_GLOBAL, GR_SLOTS, {G_SLOT, 0xFF, G_LOAD, G_SAVE}},   /* ("PROJECT" before 2.7) */   /* (KNOB 2: ERASE, 2.6: ui_input.c) */
 #endif
+#if LNP_SEQ_UI                                          /* (LIVEnPERF: no TOOLS; INIT is a SOUNDS action) */
     {"TOOLS", FAM_SAVE, SC_GLOBAL, GR_NONE, {G_CLRSEQ, G_INITSND, 0xFF, G_NEWPRJ}},
+#endif
     {"SONG", FAM_SAVE, SC_GLOBAL, GR_LSONG, {0xFF, 0xFF, 0xFF, 0xFF}},     /* BPM KEY SCALE SIG */
     {"NAME", FAM_SAVE, SC_GLOBAL, GR_LNAME, {0xFF, 0xFF, 0xFF, 0xFF}},     /* the loaded song's name: POS CHAR DEL SAVE */
     {"PARTS", FAM_SAVE, SC_GLOBAL, GR_LSCN, {0xFF, 0xFF, 0xFF, 0xFF}},    /* SCENE, the sound of tracks 1..3 */

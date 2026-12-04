@@ -164,14 +164,14 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     cv_begin(55, Y_SEP_END - Y_LABEL, C_BLACK);         /* x 4..58: the rule at 59 stays */
     if (FELUCCA_ICONS && icon != ICON_NONE && l[0])
         cv_icon(0, 1, icon, TE_COL[c & 3u]);            /* icon rows 1..10 = the label's cap height */
-    cv_text(l[0] ? LABEL_X : 0, 0, &FONT_S, l, C_GRAY);
+    cv_text(l[0] ? LABEL_X : 0, 0, &FONT_S, l, LNP_SEQ_UI ? C_GRAY : TE_COL[c & 3u]);   /* (LIVEnPERF: the knob's colour) */
     x = cv_text(0, Y_VALUE - Y_LABEL, &FONT_S, v, vc);
     cv_text(x + 3, Y_VALUE - Y_LABEL, &FONT_S, u, C_DIM);
     if (ratio >= 0) {                                   /* gauge: track, fill, 1 px end line */
         int32_t gy = Y_GAUGE - Y_LABEL;
         fx = ratio * gw / 1000;
         cv_rect(0, gy + 1, gw, 1, C_LINE);
-        cv_rect(0, gy, fx, 3, vc == C_DIM ? C_DIM : TE_DIM[c & 3u]);
+        cv_rect(0, gy, fx, 3, vc == C_DIM ? C_DIM : LNP_SEQ_UI ? TE_DIM[c & 3u] : TE_COL[c & 3u]);
         cv_rect(fx, gy - 1, 1, 5, vc == C_DIM ? C_HI : vc);
     }
     cv_blit(c * 60u + 4u, Y_LABEL);
@@ -885,7 +885,8 @@ UI_SMALL static void draw_foot(void)
         if (!LNP_SEQ_UI) {                             /* LIVEnPERF: the level's (or button's) name, not the page's
                                                         * (Jim, 2026-12-04: "SONG 2/3", "PARTS 4/5", "ENV 2/2") */
             static const char *const LVN[6] = {"", "SETLIST", "SONG", "PARTS", "SOUNDS", "GROOVES"};
-            static const char *const FMN[FAM_COUNT] = {"", "ENV", "LFO", "FX", "SEL", "EDIT", "GLO", "", "ARP", "", ""};
+            static const char *const FMN[FAM_COUNT] = {"", "SND ENV", "SND LFO", "SND FX", "SND SEL", "SND EDIT", "GLO", "",
+                                                        "SND ARP", "", ""};   /* (the sound's pages: SND, Jim) */
             const char *ln = pg->fam == FAM_SAVE ? LVN[lnp_level(pg)] : FMN[pg->fam];
             if (ln[0])
                 str_cpy(ti, ln, 10);
@@ -934,7 +935,8 @@ UI_SMALL static void draw_foot(void)
         en[0] = is_drum(t) ? 'D' : 'T';
         en[1] = is_drum(t) ? 'R' : (char)('1' + song.sel);
         en[2] = 0;
-        x = cv_text(x, 20, &FONT_S, en, TE_COL[song.sel & 3u]);
+        cv_rect(2, 19, text_w(&FONT_S, en) + 5, 18, TE_COL[song.sel & 3u]);   /* (identity: a filled badge) */
+        x = cv_text(x, 20, &FONT_S, en, C_BLACK) + 2;
     } else if (FELUCCA_ICONS) {                       /* row 2: engine icon + name, preset, page */
         cv_icon(x, 21, engine_icon(ename), C_GRAY);
         x += 14;
@@ -949,7 +951,7 @@ UI_SMALL static void draw_foot(void)
         str_cpy(pf, pn, sizeof pf);
         while (pf[0] && text_w(&FONT_S, pf) > room)
             pf[str_len(pf) - 1u] = 0;
-        cv_text(x + 10, 20, &FONT_S, pf, C_AMB);
+        cv_text(x + 10, 20, &FONT_S, pf, LNP_SEQ_UI ? C_AMB : C_HI);
     }
     cv_text(236 - text_w(&FONT_S, ti), 20, &FONT_S, ti, C_GRAY);
     cv_blit(0, Y_FOOT);

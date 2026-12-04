@@ -48,6 +48,7 @@ static void setup(void)
 {
     uint32_t k;
     harness_init();
+    settings.palette = 1; palette_set(1);              /* (the default: AMBER, LIVEnPERF's identity) */
     frames(200);
     for (k = 0; k < 3; k++) { song.g[G_BPM] = (int16_t)(90 + 8 * k); lnp_put(k, 1); lnp_load_now(k); }
     lnp_set.n = 3; for (k = 0; k < 3; k++) lnp_set.slot[k] = (uint8_t)k;

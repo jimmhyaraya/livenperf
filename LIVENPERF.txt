@@ -48,11 +48,12 @@ column is titled SAVE and shows what SAVE runs: ENTER (one level down) first, th
 actions. Turn KNOB 4 to pick, tap SAVE to run; what erases or overwrites asks for SAVE twice
 ("SAVE AGAIN: CLEAR"). The bottom line of every page shows the selected track and its sound
 (T3 LOFI FLUTE; on SOUNDS, the sound heard while browsing) and the level, or the button on a
-sound's pages and GLO, with the page's place in it (PARTS 1/5, SONG 2/2, ENV 2/2).
+sound's pages and GLO, with the page's place in it (PARTS 1/5, SONG 2/2; a sound's pages start with SND: SND EDIT 2/5, SND ENV 1/2). The track
+is a badge filled with its colour.
   Level 0  STAGE. SAVE: the SETLIST, on the song loaded. HOME: nothing (the top; held 3 s: SHOW).
-  Level 1  SETLIST, SONGS, PRESETS, USER, TOOLS. SAVE on SETLIST or SONGS: the song on that
+  Level 1  SETLIST, SONGS, PRESETS, USER. SAVE on SETLIST or SONGS: the song on that
            row (loaded; cued if playing), its SONG page; on + NEW SONG, a new song. PRESETS: SONG. USER (LOAD, SAVE,
-           ERASE) and TOOLS (INIT, CLR PAT, NEW): picked on KNOB 4, SAVE twice. HOME: STAGE.
+           ERASE): picked on KNOB 4, SAVE twice. HOME: STAGE.
   Level 2  SONG, NAME. SAVE: PARTS. HOME: SETLIST.
   Level 3  PARTS, PARTS 2, PARTS 3, PART LINK, PART NAME. SAVE: SOUNDS, on the sound the
            selected track plays in that part (on the + NEW (SAVE) row: a new part). HOME: SONG.
@@ -91,11 +92,20 @@ sounds on the selected track (elsewhere, SLOOP's presets).
   NAME     name of the loaded song: KNOB 1 position, KNOB 2 letter, KNOB 3 time signature;
            KNOB 4 (SAVE): ENTER,
            SAVE (twice: saves the name), DEL (deletes the character).
-  SLOOP's PRESETS, USER and TOOLS pages sit on level 1 (SECTION is gone).
+  SLOOP's PRESETS and USER pages sit on level 1 (SECTION and TOOLS are gone; INIT is on SOUNDS).
 A song stores the tracks' complete sounds, BPM, swing, key, scale, time signature and name.
 If the music is playing, the chosen song is cued and loads when it stops (PLAY).
 Songs use the memory of user sample slot USR4, which is no longer available (USR1 to USR3
 remain). USR4 and USR3+4 no longer appear in the SAMPLE, GRAIN or kit lists.
+
+SCREEN AND GLO
+--------------
+Colours: the AMBER palette is the default (MENU > SCREEN > COLOR keeps the others; a unit with
+a palette already chosen keeps it). Text, values and lists in amber; colour only where it means
+something: each knob's label and bar (blue, green, yellow, orange), the part (STAGE band, PARTS:
+the selected row filled, the others a stripe), the track (its badge, the sounds on STAGE) and red
+for alerts (SHOW, MUTE, NOT SAVED, 3 POLY SOUNDS). GLO > GLOBAL keeps CLICK and TUNE (BPM and
+swing are the song's, on SONG). TEXTURE is out of the build (fx.c LNP_TEXTURE, 0).
 
 SOUNDS AND PARTS
 -----------------
@@ -104,9 +114,10 @@ plays (1 to 3, or none) and what the drums do. Loading a song applies part 1. A 
 starts with sounds 1 to 4 (the three tracks and the drums) and one part.
   SOUNDS    KNOB 1 sound 1-7 (the list shows which track holds it: T1, T2, T3, DR);
             KNOB 2 TRACK shows the selected track; KNOB 3 LEVEL, the level of the track that
-            plays the sound (a bar on each row); KNOB 4 (SAVE): ENTER (edit it), TO (loads
+            plays the sound (a bar on each row; on the drum sound, GLO > DRUMS LVL); KNOB 4 (SAVE): ENTER (edit it), TO (loads
             it into the selected track), STORE (the selected track's sound under that number,
-            SAVE twice), CLEAR (empties it, SAVE twice; not while a track uses it).
+            SAVE twice), CLEAR (empties it, SAVE twice; not while a track uses it), INIT (the
+            selected track's sound to its engine's start, SAVE twice; not on the drums).
             STORE and CLEAR save at once.
             KNOB 1 is heard as it browses (a drum sound on DR, else the selected synth track,
             T1 if the drums are selected; the keys play it meanwhile), only to listen: leaving
@@ -165,7 +176,7 @@ CUMBIA, BOSSA, SAMBA, SHUFL, JAZZ, 6/8, WALTZ, PERC, TOMS, CLICK. They play with
 song's tempo; changing part while playing, the new one continues at the same place in the bar.
 8 user grooves (USER 1-8), stored with the setlist. The drum grid is back: on GROOVES, SEQ
 opens the GRID (white keys = steps, KNOB 1 sound). On the drum track, EDIT goes KIT <-> SOUND.
-  GROOVES   KNOB 1 the groove (the 22 built-in and USER 1-8); KNOB 4 (SAVE): ENTER (the GRID),
+  GROOVES   KNOB 1 the groove (the 22 built-in and USER 1-8, counted GRV k/30); KNOB 4 (SAVE): ENTER (the GRID),
             LOAD (SAVE twice) loads it into the drums to hear and edit it, SAVE (SAVE twice)
             stores the drums into the chosen USER slot (16 steps, the 6 sounds with the most
             hits), CLEAR (SAVE twice).

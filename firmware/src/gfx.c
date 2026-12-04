@@ -45,7 +45,8 @@ typedef struct {
 } palette_t;
 static const palette_t PALETTES[] = {
     {"GREEN", {RGB(0, 40, 12), RGB(0, 84, 30), RGB(16, 140, 54), RGB(56, 200, 92), RGB(120, 255, 146)}},
-    {"AMBER", {RGB(60, 26, 0), RGB(110, 50, 0), RGB(170, 82, 0), RGB(225, 120, 8), RGB(255, 166, 40)}},
+    {"AMBER", {RGB(74, 44, 8), RGB(122, 76, 16), RGB(176, 112, 32), RGB(255, 181, 74), RGB(255, 226, 176)}},
+    /* (LIVEnPERF's identity, "amber night", its default: lines #4A2C08, labels #B07020, text #FFB54A, values #FFE2B0) */
     {"CYAN", {RGB(0, 30, 50), RGB(0, 62, 96), RGB(16, 112, 160), RGB(56, 172, 222), RGB(140, 222, 255)}},
     {"RED", {RGB(52, 8, 8), RGB(100, 18, 14), RGB(170, 36, 26), RGB(226, 64, 48), RGB(255, 112, 92)}},
     {"GRAY", {RGB(40, 40, 40), RGB(80, 80, 80), RGB(130, 130, 130), RGB(186, 186, 186), RGB(226, 226, 226)}},
@@ -172,6 +173,12 @@ static void palette_set(uint32_t i)              /* built-in palette i, or the t
     pal_hi = cu ? theme.hi : 0xFFFFu;
     for (k = 0; k < 4u; k++)
         te_g[k] = te_gray(TE_G_DEF[k]);
+    if (!cu && i % NPALETTES == 1u) {            /* (LIVEnPERF, AMBER: the TE pages' greys from the palette, no grey) */
+        te_g[0] = RGB(40, 24, 4);
+        te_g[1] = pal[0];
+        te_g[2] = pal[2];
+        te_g[3] = pal[3];
+    }
     for (k = 0; k < 4u; k++) {
         TE_COL[k] = cu ? theme.trk[k] : TE_COL_DEF[k];
         TE_MID[k] = cu ? rgb565_scale(theme.trk[k], 2u, 3u) : TE_MID_DEF[k];
