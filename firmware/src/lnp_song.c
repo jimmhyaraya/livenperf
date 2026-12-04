@@ -2088,7 +2088,7 @@ UI_SMALL static void lnp_stage_draw(void)
     if (lnp_pick) {                                      /* STAGE (SEQ in Show): a key picks */
         lnp_big(4, "PICK", TE_COL[1], 1, 1);
         cv_text(8, 46, &FONT_S, "WHITE KEYS 1-8   SCENE", TE_COL[1]);
-        cv_text(8, 64, &FONT_S, "WHITE KEYS 9-16  SOUND", TE_COL[3]);
+        cv_text(8, 64, &FONT_S, "WHITE KEYS 9-15  SOUND", TE_COL[3]);
         cv_text(8, 82, &FONT_S, "SEQ  CLOSE", C_GRAY);
         cv_blit(0, 120);
         return;
