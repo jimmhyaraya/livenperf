@@ -1,0 +1,11 @@
+LIVEnPERF navigation map (docs/manual/nav/): every screen reached from STAGE, every button tried on each.
+
+Run from a scratch directory (it writes img/, shots/, pub/ and json files there):
+  cc -O1 -w -I<repo>/build/gen -I<repo>/firmware/src -I<repo>/firmware/hal -I<repo>/tests -o nav <repo>/tools/navmap/nav.c -lm
+  cp <repo>/tools/navmap/*.py <repo>/tools/navmap/layout.mjs .
+  npm install elkjs@0.9.3
+  python3 bfs.py        # the firmware on the host: screens and the button between them (graph.json, img/)
+  python3 gen.py        # the map's boxes and arrows (elk_in.json); the grouping is written by hand in it
+  node layout.mjs       # ELK layout (elk_out.json)
+  python3 page.py       # docs/manual/nav/index.html (EN), es.html (ES), img/
+Rerun after any change to the pages or the buttons.
