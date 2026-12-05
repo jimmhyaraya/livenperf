@@ -156,7 +156,7 @@ export class Store {
       so.ped = prev.ped.slice(); so.pcOn = prev.pcOn; so.midi = { ...prev.midi };
       const raw = new Uint8Array(Math.max(S.size, prev.raw.length));
       raw.set(so.raw.subarray(0, S.size)); raw.set(prev.raw.subarray(S.size), S.size);   // (rmt[]: the device's)
-      raw[6] = prev.raw[6]; raw[7] = (raw[7] & ~0x81) | (prev.raw[7] & 0x81);         // (the old SHOW channel, PC)
+      raw[6] = prev.raw[6];                                                            // (the old SHOW channel)
       so.raw = raw; so.orig = { ...so.orig, pcOn: so.pcOn, midi: { ...so.midi } };
     }
   }

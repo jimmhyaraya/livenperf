@@ -5,7 +5,7 @@ import { Store } from "./store.js";
 import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js";
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 
-export const EDITOR_VERSION = "0.1.9";
+export const EDITOR_VERSION = "0.1.10";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || ((navigator.language || "").startsWith("es") ? "es" : "en");
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -276,7 +276,7 @@ function pedalsTab() {
     h("section", { class: "card" }, h("h2", {}, T("pedals")),
       h("div", { class: "grid" },
         ...midiChannels(so),
-        h("label", { class: "f row" }, h("input", { type: "checkbox", checked: !!so.pcOn, onchange: (e) => { so.pcOn = e.target.checked ? 1 : 0; touched(); } }), h("span", {}, T("pcOn")))),
+        so.midi && so.midi.ok && h("label", { class: "f row" }, h("input", { type: "checkbox", checked: !!so.pcOn, onchange: (e) => { so.pcOn = e.target.checked ? 1 : 0; touched(); } }), h("span", {}, T("pcOn")))),
       h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("action")), h("th", {}, T("code")), h("th", {}, ""))), h("tbody", {}, rows)),
       dup.size ? h("p", { class: "banner err" }, "⚠ " + T("pedDupMsg", { c: [...dup].map((c) => (c < 128 ? "CC " + c : "NOTE " + (c - 128))).join(", ") })) : null),
     h("section", { class: "card" }, h("h2", {}, T("play")),

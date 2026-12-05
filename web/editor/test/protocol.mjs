@@ -146,17 +146,17 @@ await t("a file from someone else: keep this FM-1's pedal and remote maps", asyn
   st.fromFile(f, false); assert.equal(st.source, "device"); assert.ok(st.changeCount() > 0);
   st.fromFile(f, true); assert.equal(st.setobj.ped[0], 20);   // (QA E13b: the device's own map, not the last file's)
 });
-await t("0.5's channels in rmt[53..55] and PC on bit 7: written only when changed; a map of before (0) kept", async () => {
+await t("0.5's channels in rmt[53..55] and PC on rmt[54] bit 1: written only when changed; a map of before (0) kept", async () => {
   const { dev, rq } = connect();
   const big = new Uint8Array(LNP.SETOBJ.sizeRmt); big.set(dev.objs.get(LNP.OBJ_SETLIST)); big[3772] = 0x7E; big[3773] = 1;
   big[6] = 5;                                                   // (an old SHOW channel 5, rmt[55] 0: migrated)
   dev.objs.set(LNP.OBJ_SETLIST, big);
   const st = new Store(); await st.read(rq);
-  assert.deepEqual(st.setobj.midi, { ok: true, play: 2, multi: 0, pedal: 6, ctrl: 1 }); assert.equal(st.setobj.pcOn, 0);
+  assert.deepEqual(st.setobj.midi, { ok: true, play: 2, multi: 0, pc: 0, pedal: 6, ctrl: 1 }); assert.equal(st.setobj.pcOn, 0);
   assert.equal(st.changeCount(), 0);
   st.setobj.midi.pedal = 11; st.setobj.pcOn = 1; await st.send(rq);
   const o = dev.objs.get(LNP.OBJ_SETLIST);
-  assert.equal(o[3772 + 55], 12); assert.equal(o[3772 + 53], 0); assert.equal(o[7] & 0x81, 0x80);
+  assert.equal(o[3772 + 55], 12); assert.equal(o[3772 + 53], 0); assert.equal(o[3772 + 54], 2); assert.equal(o[7], big[7]);
   const b = new Store(); await b.read(rq); assert.equal(b.setobj.midi.pedal, 11); assert.equal(b.setobj.pcOn, 1);
 });
 console.log(`protocol: ${n} tests OK`);

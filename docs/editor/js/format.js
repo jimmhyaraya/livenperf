@@ -131,7 +131,8 @@ export function decodeSetobj(b) {
   if (len >= S.size && o[S.ext] === LNP.EXT_OK) { quant = o[S.ext + 1] & 3; countIn = o[S.ext + 2] & 1; ped[11] = o[S.ext + 3]; ped[12] = o[S.ext + 4]; }
   const r2 = set.rsv[2];
   const out = { raw: o, len, set, scn, ugr, ped, quant, countIn,
-    pcOn: (r2 >> 7) & 1, mono: (r2 >> 1) & 1, midi: decodeMidi(o, set) };
+    mono: (r2 >> 1) & 1, midi: decodeMidi(o, set) };
+  out.pcOn = out.midi.ok ? out.midi.pc : 0;                     // (3d699e3: PC ON is rmt[54] bit 1; rsv[2] bit 7 = AMBER, internal)
   out.orig = { pcOn: out.pcOn, mono: out.mono, midi: { ...out.midi } };
   return out;
 }
@@ -142,7 +143,7 @@ function decodeMidi(o, set) {
   const R = LNP.SETOBJ.rmt, ok = o.length >= LNP.SETOBJ.sizeRmt && o[R] === 0x7E && o[R + 1] <= 17 && o[R + 2] <= 2;
   if (!ok) return { ok: false };
   const mch = set.rsv[1] <= 16 ? set.rsv[1] : 0, p = o[R + 53], d = o[R + 55];
-  return { ok: true, play: p >= 1 && p <= 17 ? p : 2, multi: o[R + 54] === 1 ? 1 : 0,
+  return { ok: true, play: p >= 1 && p <= 17 ? p : 2, multi: o[R + 54] & 1, pc: (o[R + 54] >> 1) & 1,
     pedal: d >= 1 && d <= 18 ? d - 1 : mch ? mch + 1 : 1, ctrl: o[R + 1] };
 }
 export function encodeSetobj(d) {
@@ -153,11 +154,10 @@ export function encodeSetobj(d) {
   // only what the person changed is written: the FM-1's own bits (and a map of before, 0) stay as they came
   const was = d.orig || {};
   if (d.mono !== was.mono) o[7] = (o[7] & ~2) | ((d.mono & 1) << 1);
-  if (d.pcOn !== was.pcOn) o[7] = (o[7] & ~0x81) | (d.pcOn ? 0x80 : 1);          // (as lnp_pages: bit 7 ON, bit 0 OFF)
   const m = d.midi, mw = was.midi || {}, R = LNP.SETOBJ.rmt;
   if (m && m.ok && o.length >= LNP.SETOBJ.sizeRmt) {
     if (m.play !== mw.play) o[R + 53] = clamp(m.play, 1, 17);
-    if (m.multi !== mw.multi) o[R + 54] = m.multi ? 1 : 0;
+    if (m.multi !== mw.multi || d.pcOn !== was.pcOn) o[R + 54] = (o[R + 54] & ~3 & 0xFF) | (m.multi ? 1 : 0) | (d.pcOn ? 2 : 0);
     if (m.pedal !== mw.pedal) o[R + 55] = clamp(m.pedal, 0, 17) + 1;
     if (m.ctrl !== mw.ctrl) o[R + 1] = clamp(m.ctrl, 0, 17);
   }
