@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js?v=574e4ec0";
-import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=574e4ec0";
+import { LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js?v=efa2987d";
+import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=efa2987d";
 
 const SONG_IDS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);
 const ALL_IDS = [...SONG_IDS, LNP.OBJ_SETLIST];
@@ -32,7 +32,7 @@ export class Store {
   // a length the firmware stores: a bank 0 or 3,840; the setlist 0, one of its older sizes, or the current one
   static knownLength(id, len) {
     const S = LNP.SETOBJ;
-    return len === 0 || (id === LNP.OBJ_SETLIST ? [S.ugr, S.ped, S.ext, S.size].includes(len) : len === LNP.BANK_SIZE);
+    return len === 0 || (id === LNP.OBJ_SETLIST ? [S.ugr, S.ped, S.ext, S.size, S.sizeRmt].includes(len) : len === LNP.BANK_SIZE);
   }
   get dirty() { return !!this.source && this.changed().length > 0; }   // (nothing read or opened yet: nothing to lose)
   // what the person changed, counted as they see it: each song, the set's order, each song's parts, each groove,
@@ -50,7 +50,7 @@ export class Store {
     if (diff(0, 5) || diff(8, 40)) n++;                                       // the order
     for (let k = 0; k < LNP.SONGS; k++) if (diff(S.scn + k * 128, S.scn + (k + 1) * 128)) n++;   // a song's parts
     for (let g = 0; g < LNP.UGR; g++) if (diff(S.ugr + g * 32, S.ugr + (g + 1) * 32)) n++;      // a groove
-    if (diff(5, 8) || diff(S.ped, S.size)) n++;                               // pedals and play
+    if (diff(5, 8) || diff(S.ped, cur.length)) n++;                               // pedals and play
     return n;
   }
   setObjects(objs) {                    // Map id -> bytes (missing: empty)

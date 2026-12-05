@@ -117,4 +117,15 @@ await t("audit: device changed since read; a bank of unknown length; a partial s
   c4.dev.send = (b) => { if (once && b[4] === 36 && b[5] === 1) { once = false; c4.dev.put = null; } o4(b); };   // dropped mid-way
   await s4.send(c4.rq); const r4 = new Store(); await r4.read(c4.rq); assert.equal(r4.songs[0].bpm, 93);
 });
+await t("the setlist with the remote's map (3,828 B): read, edited, sent back with its tail as it came", async () => {
+  const { dev, rq } = connect();
+  const old = dev.objs.get(LNP.OBJ_SETLIST), big = new Uint8Array(LNP.SETOBJ.sizeRmt); big.set(old);
+  big[3772] = 0x7E; big[3773] = 3; for (let i = 3775; i < 3800; i++) big[i] = i & 127;
+  dev.objs.set(LNP.OBJ_SETLIST, big);
+  const st = new Store(); await st.read(rq);
+  assert.equal(st.bad.size, 0); assert.equal(st.changeCount(), 0);
+  st.setobj.quant = 2; await st.send(rq);
+  const now = dev.objs.get(LNP.OBJ_SETLIST);
+  assert.equal(now.length, 3828); assert.deepEqual(now.subarray(3772), big.subarray(3772));
+});
 console.log(`protocol: ${n} tests OK`);

@@ -59,7 +59,7 @@ export function validObject(id, d) {
   }
   if (id === LNP.OBJ_SETLIST) {
     const S = LNP.SETOBJ;
-    if (d.length !== S.size) return "setlist length";
+    if (d.length !== S.size && d.length !== S.sizeRmt) return "setlist length";
     if (v.getUint32(0, true) !== LNP.SET_MAGIC) return "magic";
     if (d[4] > LNP.SETMAX) return "n";
     for (let i = 0; i < d[4]; i++) if (d[8 + i] >= LNP.SONGS) return "slot";

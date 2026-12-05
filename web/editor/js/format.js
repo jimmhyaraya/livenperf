@@ -9,7 +9,8 @@ export const LNP = {
   UP_PMAX: 72, ARP_PATN: 16,
   SONG_SIZE: 1280, SND_SIZE: 156, SCN_SIZE: 16, UGR_SIZE: 32, BANK_SIZE: 3840,
   // lnp_setobj_t: set, scn, ugr (7.2), ped (8), ext (v0.3)
-  SETOBJ: { set: 0, scn: 40, ugr: 3496, ped: 3752, ext: 3764, size: 3772 },
+  SETOBJ: { set: 0, scn: 40, ugr: 3496, ped: 3752, ext: 3764, size: 3772, rmt: 3772, sizeRmt: 3828 },
+  // (the MIDI remote's map, rmt[56] after ext: kept byte for byte, the editor does not edit it yet)
   // backup object ids (contract v1 as agreed with the firmware, 2026-12-05: 40 the setlist, 41 + b song bank b)
   OBJ_SETLIST: 40, OBJ_SONG0: 41,
 };
@@ -100,8 +101,8 @@ export function defaultScene(n) {     // as the device makes scene 1 of a new so
 }
 export function decodeSetobj(b) {
   const S = LNP.SETOBJ, len = b ? b.length : 0;
-  const o = new Uint8Array(S.size);
-  if (b) o.set(b.subarray(0, Math.min(len, S.size)));
+  const o = new Uint8Array(Math.max(S.size, len));               // (all of it: a longer object's tail goes back as it came)
+  if (b) o.set(b);
   const v = new DataView(o.buffer);
   const ok = len >= 40 && v.getUint32(0, true) === LNP.SET_MAGIC;
   const n = ok && o[4] <= LNP.SETMAX ? o[4] : 0;
@@ -127,13 +128,13 @@ export function decodeSetobj(b) {
   if (len >= S.ext && o[S.ped + LNP.PA0] === LNP.PED_OK) for (let i = 0; i < LNP.PA0; i++) ped[i] = o[S.ped + i];
   else if (len >= S.ext && o[S.ped + LNP.PA0 - 1] === LNP.PED_OK) for (let i = 0; i < LNP.PA0 - 1; i++) ped[i] = o[S.ped + i];
   let quant = 0, countIn = 0;
-  if (len === S.size && o[S.ext] === LNP.EXT_OK) { quant = o[S.ext + 1] & 3; countIn = o[S.ext + 2] & 1; ped[11] = o[S.ext + 3]; ped[12] = o[S.ext + 4]; }
+  if (len >= S.size && o[S.ext] === LNP.EXT_OK) { quant = o[S.ext + 1] & 3; countIn = o[S.ext + 2] & 1; ped[11] = o[S.ext + 3]; ped[12] = o[S.ext + 4]; }
   const r2 = set.rsv[2];
   return { raw: o, len, set, scn, ugr, ped, quant, countIn,
     showCh: set.rsv[1] <= 16 ? set.rsv[1] : 0, pcOff: r2 & 1, mono: (r2 >> 1) & 1 };
 }
 export function encodeSetobj(d) {
-  const S = LNP.SETOBJ, o = Uint8Array.from(d.raw && d.raw.length === S.size ? d.raw : new Uint8Array(S.size)), v = new DataView(o.buffer);
+  const S = LNP.SETOBJ, o = Uint8Array.from(d.raw && d.raw.length >= S.size ? d.raw : new Uint8Array(S.size)), v = new DataView(o.buffer);
   v.setUint32(0, LNP.SET_MAGIC, true);
   const slots = d.set.slot.filter((k) => k < LNP.SONGS).slice(0, LNP.SETMAX);
   o[4] = slots.length; o.fill(0, 8, 40); slots.forEach((k, i) => { o[8 + i] = k; });
