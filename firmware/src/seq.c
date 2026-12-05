@@ -3098,6 +3098,9 @@ static void seq_tick(track_t *t, uint32_t adv)
             lock_step(t, idx);                       /* its parameter locks, before the block renders */
             t->rskip_lanes = 0;
             drum_step(t, &t->dstep[idx], skip);
+        } else if (!LNP_SEQ_UI) {
+            lock_step(t, NSTEP);                     /* LIVEnPERF: no melodic steps (SLOOP's sequencer is out) */
+            t->rskip_n = 0;
         } else {
             const step_t *s = &t->step[idx];
             uint32_t skip = 0, i, k;

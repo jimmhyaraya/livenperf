@@ -807,6 +807,12 @@ static job_t *add(uint32_t kind, const char *name)
     return j;
 }
 
+/* a render of SLOOP's step sequencer: only a LNP_SEQ_UI=1 build makes it (LIVEnPERF plays no melodic steps) */
+static int seq_only(const char *name)
+{
+    return !LNP_SEQ_UI && (!strcmp(name, "song/4track_mix") || !strcmp(name, "slicer/song_gate_stut"));
+}
+
 int main(int argc, char **argv)
 {
     const char *gpath = argc > 1 ? argv[1] : "tests/golden.txt";
@@ -859,13 +865,15 @@ int main(int argc, char **argv)
             j->pi = SEND_E[i][1];
             j->arg = (uint8_t)k0;
         }
-    add(J_SONG, "song/4track_mix");
+    if (LNP_SEQ_UI)                                  /* SLOOP's step sequencer: LIVEnPERF plays no melodic steps */
+        add(J_SONG, "song/4track_mix");              /* (run_tests.sh renders these two in a LNP_SEQ_UI=1 build) */
     {   /* the SLICER */
         job_t *j = add(J_SLICER, "slicer/gate/ANALOG_DARK_STR");
         j->e = 0, j->pi = 10, j->arg = 0;
         j = add(J_SLICER, "slicer/stut/DIGITAL_RHODES");
         j->e = 1, j->pi = 0, j->arg = 1;
-        add(J_SONG, "slicer/song_gate_stut")->arg = 1;
+        if (LNP_SEQ_UI)
+            add(J_SONG, "slicer/song_gate_stut")->arg = 1;
     }
     g1 = nj;
     {   /* determinism: the first preset render once more */
@@ -1006,7 +1014,7 @@ int main(int argc, char **argv)
                    hs, (double)r->frames / FS, r->peak, r->dc, r->free_s, r->tail_peak, r->tail_dc, r->vmax);
     }
     for (i = 0; i < ng; i++) {                      /* in the file, not rendered any more */
-        uint32_t k, found = 0;
+        uint32_t k, found = seq_only(gold[i].name);  /* (a LNP_SEQ_UI=1 render: kept, checked by that build) */
         for (k = g0; k < g1 && !found; k++)
             found = !strcmp(J[k].name, gold[i].name);
         if (!found) {
@@ -1030,6 +1038,9 @@ int main(int argc, char **argv)
                    "# Rewritten by GOLDEN_UPDATE=1 tests/run_tests.sh -- only for an intended change of the sound.\n");
         for (i = g0; i < g1; i++)
             fprintf(f, "%s %016llx\n", J[i].name, (unsigned long long)J[i].r.hash);
+        for (i = 0; i < ng; i++)                     /* the LNP_SEQ_UI=1 renders, as they were */
+            if (seq_only(gold[i].name))
+                fprintf(f, "%s %s\n", gold[i].name, gold[i].val);
         fclose(f);
         printf("regress: golden file %s rewritten (%u renders; %u had changed, %u new, %u gone)\n", gpath, g1 - g0,
                g_changed, g_new, g_gone);

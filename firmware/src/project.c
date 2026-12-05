@@ -383,6 +383,8 @@ UI_SMALL static int proj_import(project_t *q, const void *b, int n)
         memcpy(q, b, sizeof *q);
         return 1;
     }
+    if (!LNP_SEQ_UI)                               /* LIVEnPERF: no project from an older SLOOP (its defaults instead) */
+        return 0;
     return proj_from_v5(q, (const project_v5_t *)b, n) || proj_from_v4(q, (const project_v4_t *)b, n) ||
            proj_from_v3(q, (const project_v3_t *)b, n) ||
            proj_from_v2(q, (const project_v2_t *)b, n) || proj_from_v1(q, (const project_v1_t *)b, n);
