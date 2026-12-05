@@ -267,7 +267,9 @@ Holding HOME for 3 seconds on the STAGE screen switches between REHEARSAL (REH, 
   ALGORITHM the track and PRESETS the song's sounds on it (not saved). SAVE, FX, SEL and ARP
   are locked ("SHOW LOCK"). HOME (tap) shows the setlist
   (footer SETLIST k/n).
-  Nothing is written to flash memory during the Show.
+  Nothing is written to flash memory during the Show, and nothing done in it stays: back in
+  REH the song is as saved (tempo, swing, its part; the stage knobs at zero). Asking for the
+  part that plays puts its sounds back.
   If the FM-1 is switched off in SHOW, it comes back in SHOW with the setlist's first song.
   After a reset that is not a power-off (the watchdog or a fault), it comes back at once on the song
   and part it was playing, in the same mode, stopped, and shows RESUMED (once: a second reset

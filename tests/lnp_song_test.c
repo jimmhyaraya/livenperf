@@ -990,7 +990,22 @@ int main(void)
         CHECK(layer_now() == LY_PLAY, "Show: GLO held, no layer under the stage controls");
         hold_btn(B_GLO, 0);
         frames(5);
-        lnp_show_exit();
+        if (lnp_cur != LNP_NONE && lnp_tsnd[0] < LNP_SND) {   /* (UX Expert, Jim 2026-12-05) what Show does does not stay */
+            uint8_t t0 = lnp_tsnd[0];
+            song.playing = 0;
+            lnp_snd_step(1);
+            lnp_scene_go(lnp_scene);
+            CHECK(lnp_tsnd[0] == t0, "Show: the part asked again puts its sounds back (%u, %u)", lnp_tsnd[0], t0);
+            lnp_snd_step(1);
+            song.g[G_BPM] = (int16_t)(lnp_song(lnp_cur)->bpm + 7);
+            fx_space = 90;
+            lnp_show_exit();
+            CHECK(lnp_tsnd[0] == t0 && song.g[G_BPM] == lnp_song(lnp_cur)->bpm && !fx_space,
+                  "Show left: the song's tempo, its part, the STAGE knobs clean (%u, %d)", lnp_tsnd[0], song.g[G_BPM]);
+        } else {
+            CHECK(0, "Show: a song with a sound on T1 to test with");
+            lnp_show_exit();
+        }
         frames(5);
     }
     song.playing = 0;

@@ -291,6 +291,16 @@ UI_SMALL static void lnp_show_exit(void)
     lnp_show_list = 0;
     lnp_stage = 1;                                       /* (back on the same screen: STAGE, in rehearsal) */
     vis_on = 0;
+    if (lnp_cur != LNP_NONE) {                           /* what Show did does not stay (Jim, UX Expert 2026-12-05): the
+                                                         * song's tempo and swing as saved, the STAGE knobs clean, the
+                                                         * part as designed (only the tracks changed reload) */
+        const lnp_song_t *sv = lnp_song(lnp_cur);
+        song.g[G_BPM] = (int16_t)clamp(sv->bpm, GP[G_BPM].min, GP[G_BPM].max);
+        song.g[G_SWING] = (int16_t)clamp(sv->swing, GP[G_SWING].min, GP[G_SWING].max);
+        song.g[G_FILT] = 0, song.g[G_DUST] = 0, fx_space = 0;
+        lnp_gen++;
+        lnp_scene_apply(lnp_scene, 0);
+    }
     lnp_mode_save();
     ui.force = 1;
     ui_message("REHEARSAL");
