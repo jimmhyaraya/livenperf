@@ -166,7 +166,7 @@ static int st_prog(uint32_t off, const void *src, uint32_t n) { if (!FL_STORE_OK
 #include "../../firmware/src/storage.c"
 #include "../../firmware/src/upreset.c"
 #include "../../firmware/src/project.c"
-#include "../../firmware/src/lnp_song.c"
+#include "../../firmware/src/lnp.c"
 /* ---- the ota hooks usb.c needs (felucca.c) */
 static uint32_t ota_now_ms(void) { return fm1_ms; }
 static void rx_take(void);

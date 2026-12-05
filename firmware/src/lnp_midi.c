@@ -1,0 +1,217 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* LIVEnPERF: the live input. LATCH, the MIDI SHOW channel and the pedal map (lnp_midi_poll), QUANT's pending change
+ * (lnp_qpoll), END, and lnp_poll (the main loop's tick: the pedal, the cue, saving SONG / NAME by themselves). Was
+ * lnp_song.c (split 2026-12-05, no change). */
+
+/* LATCH: a key held for the selected track (the song's key, C4 up): its sound sustained, or its arpeggio / PAT going */
+UI_SMALL static void lnp_latch_off(void)
+{
+    if (lnp_latch)
+        lnp_lreq = (uint16_t)(lnp_latch & ~0x4000u);
+    lnp_latch = 0;
+}
+UI_SMALL static void lnp_latch_tgl(void)
+{
+    if (lnp_latch) {
+        lnp_latch_off();
+        ui_message("LATCH OFF");
+    } else if (song.sel >= NPART) {
+        ui_message("NOT ON DRUMS");
+    } else {
+        lnp_latch = (uint16_t)(0xC000u | song.sel << 8 | (60u + (uint32_t)TSEL->p[P_ROOT] % 12u));
+        lnp_lreq = lnp_latch;
+        ui_message("LATCH ON");
+    }
+}
+/* phase 4 / 8: what the Show channel asked (seq.c lnp_mq), in the main loop as the buttons */
+static uint8_t lnp_mode_pend;                           /* the mode changed while playing: saved at the stop */
+static uint16_t lnp_ped_hi;                              /* the actions whose pedal is down (>= 64) */
+UI_SMALL static void lnp_midi_poll(void)
+{
+    while (lnp_mq_r != lnp_mq_w) {
+        uint32_t e = lnp_mq[lnp_mq_r % LNP_MQ], c = (e >> 7) & 0xFFu, v = e & 0x7Fu, a, m;
+        lnp_mq_r++;
+        if (e & 0x8000u) {                               /* PC n: the set's song n + 1 (playing: CUE) */
+            if (v < lnp_set.n)
+                lnp_go(lnp_set.slot[v]);
+            else
+                ui_message("NO SUCH SONG");
+            continue;
+        }
+        if (lnp_plearn) {                                /* LEARN: the first press, for the action shown */
+            if (v >= 64u && c != LNP_PED_OFF) {
+                for (a = 0; a < LNP_PA; a++)
+                    if (lnp_ped[a] == c)
+                        lnp_ped[a] = LNP_PED_OFF;        /* (one action a pedal: the one it had is let go) */
+                lnp_ped[lnp_pact] = (uint8_t)c;
+                lnp_plearn = 0;
+                lnp_ped_sync();
+                lnp_set_touch();
+                ui_message("LEARNED");
+                ui.force = 1;
+            }
+            continue;
+        }
+        for (a = 0; a < LNP_PA; a++) {
+            if ((m = lnp_ped[a]) == LNP_PED_OFF)
+                continue;
+            if (a == LNP_PA_SCN) {                       /* a CC by its value, NOTE n..n + 7 */
+                uint32_t sc = m < 128u ? (c == m ? v : 0xFFu) : c >= m && c < m + 8u && v >= 64u ? c - m : 0xFFu;
+                if (sc == 0xFFu)
+                    continue;
+                if (lnp_cur != LNP_NONE && sc < lnp_scn_count())
+                    lnp_scene_go(sc);
+                else
+                    ui_message("NO SUCH PART");
+                continue;
+            }
+            if (c != m)
+                continue;
+            if (a == LNP_PA_DROP) {                      /* (v0.3) DROP: the drums' steps silent while it is held, */
+                if (v >= 64u)                            /* back on the one after it is let go */
+                    lnp_drop = 1, lnp_drop_s = LNP_S_NONE;
+                else if (lnp_drop && song.playing)
+                    lnp_drop_s = lnp_bar_at(1);
+                else
+                    lnp_drop = 0;
+                lnp_gen++;
+                continue;
+            }
+            if (a == LNP_PA_PUNCH) {                     /* PUNCH: the STAGE's KNOB 4 effect while it is held */
+                if (v >= 64u)
+                    punch.req = (int8_t)lnp_pfx, punch.keybit = 0, lnp_pon = 1;
+                else if (lnp_pon && !punch.keybit)
+                    punch.req = -1, lnp_pon = 0;
+                continue;
+            }
+            if (v < 64u || ((lnp_ped_hi >> a) & 1u)) {  /* (a press acts once: again only after a release, < 64; a
+                                                          * pedal or a controller that sends 127 twice, its CCs sent
+                                                          * again on a preset change, steps once) */
+                if (v < 64u)
+                    lnp_ped_hi &= ~(1u << a);
+                continue;
+            }
+            lnp_ped_hi |= 1u << a;
+            if (a <= LNP_PA_SONGU)
+                lnp_step(a ? 1 : -1);
+            else if (a <= LNP_PA_SCNU)
+                lnp_scene_step(a == LNP_PA_SCNU ? 1 : -1);
+            else if (a == LNP_PA_TAP)
+                tap_tempo();
+            else if (a <= LNP_PA_SNDU)
+                lnp_snd_step(a == LNP_PA_SNDU ? 1 : -1);
+            else if (a == LNP_PA_LATCH)
+                lnp_latch_tgl();
+            else if (a == LNP_PA_END)
+                lnp_end_tgl();
+            else
+                lnp_mute_tgl();
+        }
+    }
+}
+/* v0.3: what waits for its bar comes on it, the moment its last sixteenth is nearly over (a frame of the main loop
+ * early at most: LNP_QLEAD ms, so the notes of the one are the new part's); stopped: at once */
+#define LNP_QLEAD 30u
+UI_SMALL static void lnp_qpoll(void)
+{
+    int32_t d;
+    lnp_ci_e = lnp_cin ? LNP_SIGE[lnp_sig_now % LNP_NSIG] : 0u;   /* (seq.c: the count-in's bar) */
+    lnp_ci_c = LNP_SIGC[lnp_sig_now % LNP_NSIG];
+    if (lnp_qsong && lnp_cue == LNP_NONE)
+        lnp_qsong = 0;
+    if (lnp_qscn == LNP_NONE && !lnp_qsong)
+        return;
+    d = (int32_t)(lnp_qat - lnp_six());
+    if (song.playing && (d > 1 || (d == 1 && (BEAT_U / 4u - clk_pos % (BEAT_U / 4u)) / ((uint32_t)FS / 1000u) >
+                                                 LNP_QLEAD * (uint32_t)song.g[G_BPM])))
+        return;
+    if (lnp_qsong) {
+        lnp_load_now(lnp_cue);
+    } else {
+        uint32_t n = lnp_qscn;
+        lnp_qscn = LNP_NONE;
+        if (n < lnp_scn_count()) {
+            lnp_scene_now(n);
+            lnp_qscn = LNP_NONE;
+        }
+    }
+}
+UI_SMALL static void lnp_end_tgl(void)                   /* (v0.3) END: a crash on the next one, then STOP; again: not */
+{
+    if (!song.playing) {
+        ui_message("END: NOT PLAYING");
+        return;
+    }
+    if (lnp_end_s != LNP_S_NONE) {
+        lnp_end_s = LNP_S_NONE;
+        ui_message("END CANCELLED");
+    } else {
+        lnp_qscn = LNP_NONE, lnp_fill_s = LNP_S_NONE;   /* (the part waiting: not now) */
+        lnp_end_s = lnp_bar_at(1) == lnp_six() ? lnp_six() + 2u * LNP_SIGE[lnp_sig_now % LNP_NSIG] : lnp_bar_at(1);
+        ui_message("END ON THE NEXT ONE");
+    }
+    lnp_gen++;
+}
+UI_SMALL static void lnp_poll(void)
+{
+    static uint8_t lib_was;
+    int lib = !ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LLIB;
+    if (lib && !lib_was && lnp_cur != LNP_NONE)
+        lnp_slot = lnp_cur, ui.force = 1;                /* (Jim N9: SONGS opens on the song loaded, as SETLIST) */
+    lib_was = (uint8_t)lib;
+    lnp_midi_poll();
+    lnp_qpoll();
+    if (!(lnp_set.rsv[2] & 0x80u)) {                     /* (once, after the boot's settings: the AMBER identity over a
+                                                          * palette kept from before; COLOR picks another after, kept) */
+        lnp_set.rsv[2] |= 0x80u;
+        theme_on = 0;
+        settings.palette = 1;
+        palette_set(1);
+        settings_later = 1;
+        lnp_set_touch();
+        ui.force = 1;
+    }
+    lnp_drlink();
+    if (lnp_rst.cur != lnp_cur || lnp_rst.scene != lnp_scene || lnp_rst.show != lnp_show ||
+        (lnp_rst.tries && fm1_ms >= 10000u) || !lnp_rst_ok())
+        lnp_rst_put(lnp_rst.tries && fm1_ms < 10000u);   /* (10 s up: the resume worked, a later reset may again) */
+    if (lnp_mode_pend && !song.playing && !transport_req) {   /* (the mode, changed while playing) */
+        lnp_mode_pend = 0;
+        lnp_set_save();
+    }
+    if (((lnp_set.rsv[2] >> 1) & 1u) != fx_mono && !lnp_show) {   /* the menu's OUTPUT (STEREO / MONO): with the set */
+        lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & ~2u) | (uint32_t)fx_mono << 1);
+        lnp_set_touch();
+    }
+    /* (REC held is no MUTE: a foot kept on the tap must never silence the unit, Jim 2026-12-04; MUTE: the pedal) */
+    if (lnp_hush) {                                      /* (a scene's silent tracks: muted once their tails end) */
+        uint32_t t;
+        for (t = 0; t < NPART; t++)
+            if (((lnp_hush >> t) & 1u) && !lnp_ringing(t)) {
+                trk[t].p[P_MUTE] = 1;
+                lnp_hush &= (uint8_t)~(1u << t);
+            }
+    }
+    if ((lnp_pv.on || lnp_pv_osel) && (lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_LSND)) {
+        lnp_pv_end(1);                                   /* (SOUNDS left: the track given back, */
+        lnp_pv_keys(LNP_SND_EMPTY);                      /* and the keys to the track selected before) */
+    }
+    if (lnp_gpv.on && (lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_LGRV))
+        lnp_gpv_end(1);                                  /* (GROOVES left: the drum steps given back) */
+    if (lnp_plearn && cur_page()->graph != GR_LPED)
+        lnp_plearn = 0;                                  /* (8: LEARN only on MIDI 5) */
+    if (arp_prec && (cur_page()->graph != GR_LPAT || arp_prec != song.sel + 1u || ui.home))
+        arp_prec = 0;                                    /* (6.3: REC only on ARP PAT, on its track) */
+    if (lnp_cue != LNP_NONE && !song.playing)
+        lnp_load_now(lnp_cue);
+    if (lnp_set_dirty && !song.playing && !lnp_show && fm1_ms - lnp_set_t0 > 1500u)
+        lnp_set_save();
+    if (lnp_grid_sel && (lnp_stage || ui.home || ui.menu || !on_drum_page())) {   /* the GRID left (not for KIT): */
+        if (is_drum(TSEL))
+            track_select(lnp_grid_sel - 1u);            /* the track selected before it, back (Jim N3) */
+        lnp_grid_sel = 0;
+    }
+    if (lnp_hdr_t0 && !song.playing && !lnp_show && fm1_ms - lnp_hdr_t0 > 1500u)
+        lnp_put_hdr(lnp_cur);                            /* (SONG, NAME: by themselves, Jim O1 O2) */
+}

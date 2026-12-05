@@ -1,0 +1,771 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* LIVEnPERF: a song's tracks and parts. A song's sounds <-> the tracks, the parts (scenes: sounds, drums, arp, FX,
+ * name, colour, LINK, FILL), the grooves (GROOVES, the user grooves), the SOUNDS page's listening, loading a song,
+ * a part change (at once or on the bar), the song's next / previous sound. Was lnp_song.c's middle (split 2026-12-05,
+ * no change: felucca.c includes lnp.c, these files in this order, one unit). */
+
+/* -------------------------------------------------- tracks <-> a song --- */
+/* ------------------------------------------------------------- scenes --- */
+UI_SMALL static void lnp_setobj_find(void)
+{
+    const void *p = 0;
+    uint32_t len = 0;
+#if FELUCCA_FLASH
+    if (flash_ok)
+        p = st_xip(OBJ_SETLIST, &len);
+#endif
+    lnp_setobj_xip = p && (len == sizeof(lnp_setobj_t) || len == LNP_SETOBJ_V3 || len == LNP_SETOBJ_V2 ||
+                           len == LNP_SETOBJ_V1) ?
+                     (const lnp_setobj_t *)p : 0;
+    lnp_setobj_len = lnp_setobj_xip ? len : 0u;
+}
+/* phase 7.1: the drum grooves built in, a scene's choice (lnp_scn_t.drum bits 1..7: groove + 1, 0 none; bit 0: the drums
+ * on). Written into the drum track's steps when a scene asks for another one: the sequencer plays them with PLAY, at the
+ * song's tempo. A row: lane, level (LV_*), the steps it plays (bit i: step i, up to 16) */
+typedef struct {
+    uint8_t lane, lvl;
+    uint16_t on;
+} lnp_grow_t;
+typedef struct {
+    char name[7];
+    uint8_t len, div, first, n;                  /* steps, DIV (N_SDIV), its rows in LNP_GROW */
+} lnp_groove_t;
+static const lnp_grow_t LNP_GROW[] = {
+    {0, 0, 0x0501}, {2, 0, 0x1010}, {4, 0, 0x5555}, {0, 0, 0x0481},
+    {2, 0, 0x1010}, {4, 0, 0x4444}, {4, 3, 0x1111}, {0, 0, 0x0441},
+    {2, 0, 0x1010}, {4, 0, 0x5555}, {4, 2, 0xAAAA}, {0, 0, 0x0501},
+    {7, 0, 0x1010}, {4, 0, 0x1111}, {4, 2, 0x4444}, {0, 0, 0x0401},
+    {2, 0, 0x0100}, {4, 0, 0x5555}, {0, 0, 0x2449}, {2, 0, 0x1010},
+    {2, 2, 0x8280}, {4, 0, 0x5555}, {4, 2, 0xAAAA}, {0, 0, 0x1111},
+    {3, 0, 0x1010}, {5, 0, 0x4444}, {4, 0, 0x1111}, {4, 2, 0x4444},
+    {0, 0, 0x1111}, {3, 0, 0x1010}, {5, 0, 0x4444}, {13, 2, 0xFFFF},
+    {0, 0, 0x0481}, {2, 0, 0x1010}, {4, 0, 0x5555}, {0, 0, 0x0C01},
+    {2, 0, 0x1010}, {2, 2, 0x0280}, {4, 0, 0x5555}, {0, 0, 0x1111},
+    {2, 0, 0x4848}, {4, 0, 0x5555}, {0, 0, 0x0100}, {7, 0, 0x0100},
+    {4, 0, 0x4444}, {0, 0, 0x0101}, {13, 0, 0xDDDD}, {14, 0, 0x4444},
+    {0, 0, 0x9999}, {7, 0, 0x2449}, {13, 0, 0x5555}, {13, 2, 0xAAAA},
+    {0, 0, 0x9999}, {13, 2, 0xEEEE}, {13, 3, 0x1111}, {7, 0, 0x14A5},
+    {0, 0, 0x0141}, {2, 0, 0x0208}, {4, 0, 0x0B6D}, {12, 0, 0x0A69},
+    {6, 0, 0x0208}, {0, 0, 0x0041}, {2, 0, 0x0208}, {4, 0, 0x0FFF},
+    {0, 0, 0x0001}, {7, 0, 0x0110}, {4, 0, 0x0555}, {13, 2, 0xEEEE},
+    {13, 3, 0x1111}, {14, 0, 0x1424}, {15, 0, 0x0101}, {9, 0, 0x1049},
+    {10, 0, 0x4140}, {13, 0, 0x5555}, {13, 2, 0xAAAA}, {7, 0, 0x1110},
+    {7, 3, 0x0001},
+};
+static const lnp_groove_t LNP_GROOVE[] = {
+    {"ROCK", 16, 2, 0, 3},
+    {"ROCK 2", 16, 2, 3, 4},
+    {"POP", 16, 2, 7, 4},
+    {"BALAD", 16, 2, 11, 4},
+    {"HALF", 16, 2, 15, 3},
+    {"FUNK", 16, 2, 18, 5},
+    {"DISCO", 16, 2, 23, 5},
+    {"HOUSE", 16, 2, 28, 4},
+    {"HIPHOP", 16, 2, 32, 3},
+    {"BREAK", 16, 2, 35, 4},
+    {"DEMBOW", 16, 2, 39, 3},
+    {"REGGAE", 16, 2, 42, 3},
+    {"CUMBIA", 16, 2, 45, 3},
+    {"BOSSA", 16, 2, 48, 4},
+    {"SAMBA", 16, 2, 52, 4},
+    {"SHUFL", 12, 4, 56, 3},
+    {"JAZZ", 12, 4, 59, 2},
+    {"6/8", 12, 1, 61, 3},
+    {"WALTZ", 12, 2, 64, 3},
+    {"PERC", 16, 2, 67, 4},
+    {"TOMS", 16, 2, 71, 4},
+    {"CLICK", 16, 2, 75, 2},
+};
+#define LNP_NGROOVE NELEM(LNP_GROOVE)
+#define LNP_NGALL (LNP_NGROOVE + LNP_UGR)        /* the built-in ones, then USER 1..8 */
+UI_SMALL static const lnp_ugr_t *lnp_ugr(uint32_t i)   /* user groove i, 0: empty */
+{
+    const lnp_ugr_t *u;
+    if (!lnp_setobj_xip || lnp_setobj_len < LNP_SETOBJ_V2 || i >= LNP_UGR)
+        return 0;
+    u = &lnp_setobj_xip->ugr[i];
+    return u->len >= 1u && u->len <= 16u ? u : 0;
+}
+UI_SMALL static void lnp_groove_name(uint32_t g, char *b)   /* groove g (1..LNP_NGALL): "ROCK", "USER 3" */
+{
+    if (g >= 1u && g <= LNP_NGROOVE) {
+        str_cpy(b, LNP_GROOVE[g - 1u].name, 8);
+    } else {
+        str_cpy(b, "USER ", 8);
+        b[5] = (char)('1' + (g - LNP_NGROOVE - 1u) % LNP_UGR);
+        b[6] = 0;
+    }
+}
+/* groove g as cells: 2 bits a step for each lane (cell[lane]), its steps and DIV; 0: nothing there */
+UI_SMALL static uint32_t lnp_groove_cells(uint32_t g, uint32_t *cell, uint32_t *div)
+{
+    uint32_t r, i, len = 0;
+    memset(cell, 0, sizeof(uint32_t) * DRUM_LANES);
+    if (g >= 1u && g <= LNP_NGROOVE) {
+        const lnp_groove_t *gv = &LNP_GROOVE[g - 1u];
+        for (r = gv->first; r < (uint32_t)gv->first + gv->n && r < NELEM(LNP_GROW); r++)
+            for (i = 0; i < gv->len; i++)
+                if ((LNP_GROW[r].on >> i) & 1u)
+                    cell[LNP_GROW[r].lane % DRUM_LANES] |= (LNP_GROW[r].lvl == LV_HARD ? 3u : LNP_GROW[r].lvl ? 2u : 1u) << 2u * i;
+        len = gv->len;
+        *div = gv->div;
+    } else if (g > LNP_NGROOVE && g <= LNP_NGALL) {
+        const lnp_ugr_t *u = lnp_ugr(g - LNP_NGROOVE - 1u);
+        if (u) {
+            for (r = 0; r < LNP_UGRL; r++)
+                if (u->lane[r] < DRUM_LANES)
+                    cell[u->lane[r]] |= u->row[r];
+            len = u->len;
+            *div = u->div;
+        }
+    }
+    return len;
+}
+static uint8_t lnp_groove_now;                   /* the groove in the drum steps (+ 1), 0: none written */
+static uint8_t lnp_grv_ld;                       /* 0xFE above: the groove GROOVES' LOAD put in the steps */
+UI_SMALL static uint32_t lnp_scn_groove(const lnp_scn_t *sc)   /* a scene's groove + 1, 0: none */
+{
+    uint32_t g = (uint32_t)sc->drum >> 1;
+    return (sc->drum & 1u) && g <= LNP_NGALL ? g : 0u;
+}
+UI_SMALL static void lnp_groove_put(uint32_t g)  /* the drum steps <- groove g (0: emptied) */
+{
+    track_t *t = TDRUM;
+    uint32_t cell[DRUM_LANES], div = 2, len = g <= LNP_NGALL ? lnp_groove_cells(g, cell, &div) : 0u, l, i;
+    static const uint8_t LV_OF[4] = {LV_NORM, LV_NORM, LV_SOFT, LV_HARD};
+    fm1_irq_off();
+    memset(t->dstep, 0, sizeof t->dstep);
+    memset(t->micro, 0, sizeof t->micro);
+    memset(t->fill, 0, sizeof t->fill);
+    for (l = 0; len && l < DRUM_LANES; l++)
+        for (i = 0; i < len; i++) {
+            uint32_t v = (cell[l] >> 2u * i) & 3u;
+            if (v) {
+                dstep_t *d = &t->dstep[i];
+                d->on[l >> 3] |= (uint8_t)(1u << (l & 7u));
+                d->lvl[l >> 2] = (uint8_t)((d->lvl[l >> 2] & ~(3u << 2u * (l & 3u))) | (uint32_t)LV_OF[v] << 2u * (l & 3u));
+            }
+        }
+    if (len) {
+        t->p[P_SLEN] = (int16_t)len;
+        t->p[P_SDIV] = (int16_t)div;
+    }
+    t->seq_active = len ? 1u : 0u;
+    fm1_irq_on();
+    lnp_groove_now = (uint8_t)g;
+}
+/* GROOVES: KNOB 1 heard as it browses (with PLAY), for a while: the drum steps given back on leaving the page or
+ * before SAVE; LOAD keeps what is heard. Dropped, not given back, when the song or the part changed */
+static struct {
+    uint8_t on, cur, scn, now, act;
+    int16_t slen, sdiv;
+    dstep_t st[NSTEP];
+    int8_t micro[NSTEP];
+    uint8_t fill[NSTEP / 4];
+} lnp_gpv;
+UI_SMALL static void lnp_gpv_end(int give_back)
+{
+    track_t *t = TDRUM;
+    if (!lnp_gpv.on)
+        return;
+    lnp_gpv.on = 0;
+    if (!give_back || lnp_cur != lnp_gpv.cur || lnp_scene != lnp_gpv.scn)
+        return;
+    fm1_irq_off();
+    memcpy(t->dstep, lnp_gpv.st, sizeof t->dstep);
+    memcpy(t->micro, lnp_gpv.micro, sizeof t->micro);
+    memcpy(t->fill, lnp_gpv.fill, sizeof t->fill);
+    t->p[P_SLEN] = lnp_gpv.slen;
+    t->p[P_SDIV] = lnp_gpv.sdiv;
+    t->seq_active = lnp_gpv.act;
+    fm1_irq_on();
+    lnp_groove_now = lnp_gpv.now;
+}
+UI_SMALL static void lnp_gpv_hear(uint32_t g)
+{
+    track_t *t = TDRUM;
+    if (lnp_gpv.on && (lnp_gpv.cur != lnp_cur || lnp_gpv.scn != lnp_scene))
+        lnp_gpv_end(0);
+    if (!lnp_gpv.on) {
+        lnp_gpv.on = 1, lnp_gpv.cur = lnp_cur, lnp_gpv.scn = (uint8_t)lnp_scene, lnp_gpv.now = lnp_groove_now;
+        memcpy(lnp_gpv.st, t->dstep, sizeof t->dstep);
+        memcpy(lnp_gpv.micro, t->micro, sizeof t->micro);
+        memcpy(lnp_gpv.fill, t->fill, sizeof t->fill);
+        lnp_gpv.slen = t->p[P_SLEN], lnp_gpv.sdiv = t->p[P_SDIV], lnp_gpv.act = t->seq_active;
+    }
+    lnp_groove_put(g);
+}
+
+/* 7.2: the drum steps -> a user groove (its first 16 steps, the 6 sounds with the most hits): the sounds left out */
+UI_SMALL static uint32_t lnp_ugr_from(lnp_ugr_t *u)
+{
+    uint32_t len = trk_len(TDRUM) < 16u ? trk_len(TDRUM) : 16u, cnt[DRUM_LANES], l, i, r, used = 0, out = 0;
+    static const uint8_t V_OF[4] = {1, 2, 2, 3};          /* LV_NORM GHOST SOFT HARD -> 1 2 2 3 */
+    memset(u, 0, sizeof *u);
+    memset(u->lane, 0xFF, sizeof u->lane);
+    u->len = (uint8_t)len;
+    u->div = (uint8_t)TDRUM->p[P_SDIV];
+    for (l = 0; l < DRUM_LANES; l++)
+        for (i = 0, cnt[l] = 0; i < len; i++)
+            cnt[l] += dstep_has(&TDRUM->dstep[i], l) ? 1u : 0u;
+    for (r = 0; r < LNP_UGRL; r++) {                     /* the busiest sound left, each time */
+        uint32_t best = DRUM_LANES;
+        for (l = 0; l < DRUM_LANES; l++)
+            if (cnt[l] && (best == DRUM_LANES || cnt[l] > cnt[best]))
+                best = l;
+        if (best == DRUM_LANES)
+            break;
+        u->lane[r] = (uint8_t)best;
+        for (i = 0; i < len; i++)
+            if (dstep_has(&TDRUM->dstep[i], best))
+                u->row[r] |= (uint32_t)V_OF[dstep_lvl(&TDRUM->dstep[i], best) & 3u] << 2u * i;
+        cnt[best] = 0;
+        used++;
+    }
+    for (l = 0; l < DRUM_LANES; l++)
+        out += cnt[l] ? 1u : 0u;
+    return used ? out : 0xFFu;                           /* (0xFF: no hit at all) */
+}
+/* user groove slot <- the drum steps (clear: emptied), with the setlist. 0 ok, 1 no hits, 2 the flash failed, 3 none */
+UI_SMALL static int lnp_ugr_save(uint32_t slot, int clear, uint32_t *out)
+{
+    lnp_ugr_t u;
+    lnp_setobj_t *o;
+    int rc = 3;
+    *out = 0;
+    if (slot >= LNP_UGR)
+        return 1;
+    if (clear) {
+        memset(&u, 0, sizeof u);
+    } else if ((*out = lnp_ugr_from(&u)) == 0xFFu) {
+        *out = 0;
+        return 1;
+    }
+    o = lnp_set_stage();
+    if (lnp_cur < LNP_SONGS)
+        memcpy(o->scn[lnp_cur], lnp_scn, sizeof lnp_scn);
+    o->ugr[slot] = u;
+#if FELUCCA_FLASH
+    if (flash_ok)
+        rc = st_save(OBJ_SETLIST, o, sizeof *o) ? 2 : 0;
+#endif
+    lnp_setobj_find();
+    lnp_set_dirty = 0;
+    if (lnp_groove_now == LNP_NGROOVE + 1u + slot)
+        lnp_groove_now = 0xFEu, lnp_grv_ld = (uint8_t)(LNP_NGROOVE + 1u + slot);                          /* (the scenes write it again, as it is now) */
+    return rc;
+}
+static uint8_t lnp_grv_sel = 1;                          /* GROOVES: the groove under KNOB 1 (1..LNP_NGALL) */
+
+UI_SMALL static void lnp_scn_default(lnp_scn_t *sc)     /* scene 1: sounds 1, 2, 3 on tracks 1, 2, 3, the drums on */
+{
+    memset(sc, 0, sizeof(lnp_scn_t) * LNP_SCN);
+    sc[0].used = LNP_SCN_USED;
+    sc[0].snd[0] = 0;
+    sc[0].snd[1] = 1;
+    sc[0].snd[2] = 2;
+    sc[0].drum = 1;
+}
+UI_SMALL static void lnp_scn_read(uint32_t k, lnp_scn_t *sc)    /* song k's scenes (none stored: the default) */
+{
+    uint32_t i, t;
+    if (lnp_setobj_xip && k < LNP_SONGS && lnp_setobj_xip->scn[k][0].used == LNP_SCN_USED)
+        memcpy(sc, lnp_setobj_xip->scn[k], sizeof(lnp_scn_t) * LNP_SCN);
+    else
+        lnp_scn_default(sc);
+    for (i = 0; i < LNP_SCN; i++) {                      /* (damaged values: silent) */
+        for (t = 0; t < 3u; t++)
+            if (sc[i].snd[t] >= LNP_SND)
+                sc[i].snd[t] = LNP_NONE;
+        if (!(sc[i].drum & 1u) || (uint32_t)(sc[i].drum >> 1) > LNP_NGALL)
+            sc[i].drum &= 1u;                            /* (7.1: a groove only with the drums on) */
+    }
+}
+UI_SMALL static uint32_t lnp_scn_count(void)            /* scenes 1..n in use (scene 1 always) */
+{
+    uint32_t n = 1;
+    while (n < LNP_SCN && lnp_scn[n].used == LNP_SCN_USED)
+        n++;
+    return n;
+}
+/* the drums play GLO's song.g[G_DRLVL], G_DRREV and G_DRDLY (drums.c), SLOOP's settings of the unit; LIVEnPERF keeps
+ * them in the drum sound, as its track's P_LEVEL, P_REV and P_DLY (the GLO review, Jim 2026-12-04: a song's drums
+ * their own level and sends). Linked both ways: what changed since the last look wins (KIT edits the G_ ones, FX (DR)
+ * and a song's sound the track's); once a frame (lnp_poll) and around each capture and load */
+UI_SMALL static void lnp_drlink(void)
+{
+    static const uint8_t G[3] = {G_DRLVL, G_DRREV, G_DRDLY}, P[3] = {P_LEVEL, P_REV, P_DLY};
+    static int16_t last[3] = {-1, -1, -1};
+    uint32_t i;
+    for (i = 0; i < 3u; i++) {
+        int16_t *g = &song.g[G[i]], *q = &trk[TRK_DRUM].p[P[i]];
+        if (*g != last[i] || *q == last[i])
+            *q = *g;
+        else
+            *g = (int16_t)clamp(*q, 0, 127);
+        last[i] = *g;
+    }
+}
+/* track t's sound -> d (the mute is the scene's: d keeps its own, 0 when d was empty) */
+UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
+{
+    const track_t *tr = &trk[t];
+    char nm[13];
+    uint32_t j;
+    int16_t mute = d->kind != LNP_SND_EMPTY ? d->p[P_MUTE] : 0;
+    if (t == TRK_DRUM)
+        lnp_drlink();
+    trk_short_name(t, nm);
+    memset(d, 0, sizeof *d);
+    d->kind = is_drum(tr) ? LNP_SND_DRUM : LNP_SND_PART;
+    d->engine = tr->eng_req;
+    d->preset = tr->preset;
+    d->user = tr->user;
+    for (j = 0; j < 8u && nm[j]; j++)
+        d->name[j] = nm[j];
+    for (j = 0; j < P_COUNT; j++)
+        d->p[j] = tr->p[j];
+    for (j = 0; t < 3u && j < 3u; j++)                    /* (a scene's arp / FX over it: the sound's own values) */
+        if ((lnp_ovr >> (t + 3u * j)) & 1u)
+            d->p[LNP_OVR_P[j]] = lnp_keep[t][j];
+    d->p[P_MUTE] = mute;
+}
+
+/* 6.3: track t's PAT notes -> song s's sound n, and back (a v1 song, or no sound: none) */
+UI_SMALL static void lnp_pat_from(lnp_song_t *s, uint32_t n, uint32_t t)
+{
+    if (n >= LNP_SND)
+        return;
+    memset(s->pat[n], 0, ARP_PATN);
+    s->plen[n] = t < NPART ? (uint8_t)(arp_plen[t] <= ARP_PATN ? arp_plen[t] : ARP_PATN) : 0u;
+    if (s->plen[n])
+        memcpy(s->pat[n], arp_pat[t], s->plen[n]);
+}
+UI_SMALL static void lnp_pat_to(uint32_t t, const lnp_song_t *s, uint32_t n)
+{
+    uint32_t len = s->ver == LNP_VER && n < LNP_SND && s->plen[n] <= ARP_PATN ? s->plen[n] : 0u;
+    if (t >= NPART)
+        return;
+    if (arp_prec == t + 1u)
+        arp_prec = 0;                                    /* (another sound: its own notes, not recorded over) */
+    arp_plen[t] = 0;
+    if (len)
+        memcpy(arp_pat[t], s->pat[n], len);
+    arp_plen[t] = (uint8_t)len;
+    arp_pgen++;
+}
+
+/* SOUNDS: KNOB 1 heard as it browses, for a while (Jim, 2026-12-04): the track is given back on leaving the page or
+ * before anything is stored; TO keeps what is heard. Dropped, not given back, when the song or the part changed. */
+static struct {
+    uint8_t on, trk, cur, scn, tsnd, user, plen, hush, eng, preset;
+    int16_t p[P_COUNT];
+    uint8_t pat[ARP_PATN];
+} lnp_pv;
+UI_SMALL static void lnp_pv_end(int give_back)
+{
+    track_t *t = &trk[lnp_pv.trk];
+    uint32_t i, ti = lnp_pv.trk, bit = 1u << lnp_pv.trk;
+    if (!lnp_pv.on)
+        return;
+    lnp_pv.on = 0;
+    if (!give_back || lnp_cur != lnp_pv.cur || lnp_scene != lnp_pv.scn)
+        return;
+    if (!is_drum(t))
+        sound_change(t);
+    fm1_irq_off();
+    if (!is_drum(t))
+        t->eng_req = lnp_pv.eng, t->preset = lnp_pv.preset;
+    for (i = 0; i < P_COUNT; i++)
+        t->p[i] = lnp_pv.p[i];
+    fm1_irq_on();
+    if (is_drum(t)) {
+        lnp_drlink();
+        lnp_drum_snd = lnp_pv.tsnd;
+    } else {
+        fm6_track_loaded(t);
+        t->user = lnp_pv.user;
+        memcpy(arp_pat[ti], lnp_pv.pat, ARP_PATN);
+        arp_plen[ti] = lnp_pv.plen;
+        arp_pgen++;
+        lnp_tsnd[ti] = lnp_pv.tsnd;
+        lnp_hush = (uint8_t)((lnp_hush & ~bit) | (lnp_pv.hush & bit));
+    }
+    if (t == TSEL)
+        sync_reload = 1;
+}
+
+UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as they are now -> s (its name kept) */
+{
+    uint32_t i, j;
+    if (!s->name[0]) {                                   /* a new song: no name yet (Jim O3; shown as its slot) */
+        memset(s->name, 0, sizeof s->name);
+        s->name[0] = ' ';
+    }
+    (void)k;
+    if (s->ver != LNP_VER) {                             /* (v1: the 8th sound's bytes, now the PAT notes' room) */
+        memset(s->pat, 0, sizeof s->pat + sizeof s->plen + sizeof s->rsv2);
+    }
+    s->used = LNP_USED;
+    s->ver = LNP_VER;
+    s->np = P_COUNT;
+    s->root = (uint8_t)trk[0].p[P_ROOT];
+    s->scale = (uint8_t)trk[0].p[P_SCALE];
+    s->sig = lnp_sig_now < LNP_NSIG ? lnp_sig_now : 0u;
+    s->bpm = song.g[G_BPM];
+    s->swing = song.g[G_SWING];
+    for (i = 0; i < NPART; i++)                          /* each track into the sound it came from (phase 3: the */
+        if (lnp_tsnd[i] < LNP_SND) {                     /* others, and the silent tracks, stay as stored) */
+            lnp_snd_from(&s->snd[lnp_tsnd[i]], i);
+            lnp_pat_from(s, lnp_tsnd[i], i);
+        }
+    lnp_snd_from(&s->snd[lnp_drum_snd % LNP_SND], TRK_DRUM);
+    (void)j;
+}
+
+/* a song's sound into track t: engine, every value (its pattern parameters stay the track's: the sequencer is not
+ * the song's), as up_load_to does it (the old sound fades, the ISR never sees half a sound) */
+UI_SMALL static void lnp_sound_to(track_t *t, const lnp_song_t *s, const lnp_snd_t *d, int cut)
+{
+    int16_t v[P_COUNT];
+    uint32_t i;
+    if (is_drum(t)) {
+        if (d->kind != LNP_SND_DRUM)
+            return;
+        for (i = 0; i < P_COUNT; i++) {
+            const param_desc_t *pd = i == P_E0 ? &DRUM_KIT_DESC : i < P_E0 ? &TP[i] : 0;
+            v[i] = pd && i < s->np && (!param_kept(i) || i == P_LEVEL || i == P_PAN) ? (int16_t)clamp(d->p[i], pd->min, pd->max)
+                                                                              : t->p[i];   /* (the level too, as the synths') */
+        }
+        fm1_irq_off();
+        for (i = 0; i < P_COUNT; i++)
+            t->p[i] = v[i];
+        fm1_irq_on();
+        if (t == TDRUM)
+            lnp_drlink();
+        return;
+    }
+    if (d->kind != LNP_SND_PART || d->engine >= NENGINES)
+        return;
+    {
+        up_rec_t r;                                      /* (up_values: mapped by count and clamped for the engine) */
+        memset(&r, 0, sizeof r);
+        r.used = UP_USED;
+        r.ver = UP_VER;
+        r.engine = d->engine;
+        r.np = s->np;
+        r.name[0] = 'S';
+        for (i = 0; i < UP_PMAX; i++)
+            r.p[i] = d->p[i];
+        up_values(&r, v);
+    }
+    for (i = 0; i < P_COUNT; i++)
+        if (param_kept(i) && i != P_LEVEL && i != P_PAN && i != P_MUTE)
+            v[i] = t->p[i];                              /* (the mix is the song's; the pattern stays) */
+    sound_change(t);
+    if (cut)                                             /* (a song: its notes cut; a scene: they end with their release) */
+        panic_req |= (uint8_t)(1u << trk_index(t));
+    fm1_irq_off();
+    t->eng_req = d->engine;
+    for (i = 0; i < P_COUNT; i++)
+        t->p[i] = v[i];
+    t->preset = d->preset;
+    fm1_irq_on();
+    fm6_track_loaded(t);
+    lnp_pat_to(trk_index(t), s, (uint32_t)(d - s->snd));
+    t->user = d->user <= UP_SLOTS && (!d->user || up_used(d->user - 1u)) ? d->user : 0u;
+    if (t == TSEL)
+        sync_reload = 1;
+}
+
+static int lnp_unsaved(void);
+/* v0.3: the sixteenth the next phrase of QUANT's bars starts on (bars: that many instead, 0: QUANT's); on its first
+ * sixteenth already (a press a little late), this one: now */
+UI_SMALL static uint32_t lnp_bar_at(uint32_t bars)
+{
+    static const uint8_t QB[4] = {1, 1, 2, 4};
+    uint32_t p = 2u * LNP_SIGE[lnp_sig_now % LNP_NSIG] * (bars ? bars : QB[lnp_quant & 3u]), s = lnp_six();
+    return s % p ? (s / p + 1u) * p : s;
+}
+/* the fill over the last beat before part n (its FILL on, the drums playing, a sixteenth still to come) */
+UI_SMALL static void lnp_fill_arm(uint32_t n)
+{
+    uint32_t s = lnp_six(), f = lnp_qat > 4u ? lnp_qat - 4u : 0u;
+    lnp_fill_s = LNP_S_NONE;
+    if (n >= LNP_SCN || !(lnp_scn[n].col & 0x80u) || TDRUM->p[P_MUTE] || lnp_qat <= s + 1u)
+        return;
+    lnp_fill_e = lnp_qat;
+    lnp_fill_s = f > s ? f : s + 1u;
+}
+UI_SMALL static void lnp_load_now(uint32_t k)
+{
+    const lnp_song_t *s = lnp_song(k);
+    uint32_t i;
+    char nm[13];
+    if (!lnp_used(k))
+        return;
+    if (lnp_hdr_t0 && k != lnp_cur) {                    /* (SONG / NAME changed less than 1.5 s ago: kept first) */
+        if (!song.playing)
+            lnp_put_hdr(lnp_cur);
+        lnp_hdr_t0 = 0;
+    }
+    if (lnp_latch)                                       /* (8: the pedal's LATCH let go with the song) */
+        lnp_lreq = (uint16_t)(lnp_latch & ~0x4000u), lnp_latch = 0;
+    if (lnp_set_dirty && !lnp_show)
+        lnp_set_save();                                  /* (the scenes edited of the song before: kept) */
+    song.g[G_BPM] = (int16_t)clamp(s->bpm, GP[G_BPM].min, GP[G_BPM].max);
+    song.g[G_SWING] = (int16_t)clamp(s->swing, GP[G_SWING].min, GP[G_SWING].max);
+    song.g[G_FILT] = 0, song.g[G_DUST] = 0, fx_space = 0;   /* (the STAGE knobs: each song starts clean) */
+    lnp_scn_read(k, lnp_scn);
+    for (i = 0, lnp_drum_snd = 3; i < LNP_SND; i++)      /* the drum sound: the first of its kind */
+        if (s->snd[i].kind == LNP_SND_DRUM) {
+            lnp_drum_snd = (uint8_t)i;
+            break;
+        }
+    lnp_sound_to(TDRUM, s, &s->snd[lnp_drum_snd], 1);
+    lnp_cur = (uint8_t)k;
+    lnp_tsnd[0] = lnp_tsnd[1] = lnp_tsnd[2] = LNP_NONE;
+    lnp_ovr = 0;                                         /* (every sound loaded again: its own values) */
+    lnp_scene_apply(0, 1);
+    for (i = 0; i < NPART; i++) {
+        trk[i].p[P_ROOT] = (int16_t)(s->root % 12u);
+        trk[i].p[P_SCALE] = (int16_t)clamp(s->scale, TP[P_SCALE].min, TP[P_SCALE].max);
+    }
+    lnp_sig_now = s->sig < LNP_NSIG ? s->sig : 0u;
+    lnp_cur = (uint8_t)k;
+    lnp_cue = LNP_NONE;
+    lnp_qsong = 0, lnp_qscn = LNP_NONE;
+    lnp_fill_s = LNP_S_NONE;
+    lnp_gen++;
+    ui.force = 1;
+    lnp_name(k, nm);
+    ui_say("SONG ", nm);
+}
+/* a song asked for: at once when stopped, else at the next STOP (CUE) */
+UI_SMALL static void lnp_go(uint32_t k)
+{
+    char nm[13];
+    if (!lnp_used(k))
+        return;
+    if (!song.playing) {
+        lnp_load_now(k);
+        return;
+    }
+    lnp_cue = (uint8_t)k;
+    lnp_gen++;
+    lnp_name(k, nm);
+    if (lnp_quant && (lnp_show || (!lnp_set_dirty && !lnp_hdr_t0 && !lnp_unsaved()))) {   /* (v0.3 QUANT: on the bar;
+                                                         * rehearsal with something not saved: at STOP, as before) */
+        if (!lnp_qsong)
+            lnp_qat = lnp_bar_at(0);
+        lnp_qsong = 1, lnp_qscn = LNP_NONE;
+        lnp_fill_s = LNP_S_NONE;
+        ui_say("CUED: ", nm);
+        return;
+    }
+    ui_say("NEXT: ", nm);
+}
+/* scene n of the loaded song: each part track its sound (loaded only when it changes: the same sound goes on
+ * sounding) or silent, the drums on / off. cut: the notes playing cut (a song), else they end with their release */
+UI_SMALL static void lnp_ovr_one(uint32_t t, uint32_t k, int32_t v)   /* v < 0: the track's own value back */
+{
+    uint32_t b = 1u << (t + 3u * k), p = LNP_OVR_P[k];
+    if (v >= 0) {
+        if (!(lnp_ovr & b)) {
+            lnp_keep[t][k] = trk[t].p[p];
+            lnp_ovr |= (uint16_t)b;
+        }
+        trk[t].p[p] = (int16_t)v;
+    } else if (lnp_ovr & b) {
+        trk[t].p[p] = lnp_keep[t][k];
+        lnp_ovr &= (uint16_t)~b;
+    }
+}
+UI_SMALL static uint32_t lnp_scn_link(const lnp_scn_t *sc)   /* the tracks linked and sounding (2 or more, else none) */
+{
+    uint32_t t, m = 0, c = 0;
+    for (t = 0; t < NPART; t++)
+        if (((sc->dry >> (3u + t)) & 1u) && sc->snd[t] < LNP_SND) {
+            m |= 1u << t;
+            c++;
+        }
+    return c >= 2u ? m : 0u;
+}
+UI_SMALL static int lnp_ringing(uint32_t t)               /* a voice of track t still sounding (its release too) */
+{
+    uint32_t i;
+    for (i = 0; i < NVOICE; i++)
+        if (trk[t].v[i].active)
+            return 1;
+    return 0;
+}
+UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
+{
+    const lnp_song_t *s;
+    const lnp_scn_t *sc;
+    uint32_t t;
+    if (lnp_cur == LNP_NONE || n >= LNP_SCN || lnp_scn[n].used != LNP_SCN_USED)
+        return;
+    s = lnp_song(lnp_cur);
+    sc = &lnp_scn[n];
+    for (t = 0; t < NPART; t++) {
+        uint32_t w = sc->snd[t];
+        if (w < LNP_SND && s->snd[w].kind == LNP_SND_PART) {
+            if (lnp_tsnd[t] != w) {
+                lnp_ovr &= (uint16_t)~LNP_OVR_T(t);       /* (a new sound: its own arp and sends) */
+                lnp_sound_to(&trk[t], s, &s->snd[w], cut);
+            }
+            lnp_tsnd[t] = (uint8_t)w;
+            lnp_hush &= (uint8_t)~(1u << t);
+            trk[t].p[P_MUTE] = 0;
+        } else {
+            if (!cut && !trk[t].p[P_MUTE] && lnp_ringing(t)) {   /* still sounding: no new notes, its notes released */
+                lnp_hush |= (uint8_t)(1u << t);          /* and their tails ring out (a song: cut, muted at once) */
+                kh_release(&trk[t]);
+                fm1_irq_off();
+                trk_all_off(&trk[t]);
+                fm1_irq_on();
+            } else {
+                lnp_hush &= (uint8_t)~(1u << t);
+                trk[t].p[P_MUTE] = 1;
+            }
+            lnp_tsnd[t] = LNP_NONE;
+        }
+        lnp_ovr_one(t, 0, sc->arp[t] ? clamp(sc->arp[t] - 1, TP[P_AMODE].min, TP[P_AMODE].max) : -1);
+        lnp_ovr_one(t, 1, (sc->dry >> t) & 1u ? 0 : -1);   /* (bits 0..2) */
+        lnp_ovr_one(t, 2, (sc->dry >> t) & 1u ? 0 : -1);
+    }
+    TDRUM->p[P_MUTE] = (int16_t)!(sc->drum & 1u);
+    lnp_link = lnp_scn_link(sc);
+    if (lnp_scn_groove(sc) != lnp_groove_now && (lnp_scn_groove(sc) || lnp_groove_now))
+        lnp_groove_put(lnp_scn_groove(sc));             /* (7.1: none asked, none written: the steps left alone) */
+    lnp_scene = (uint8_t)n;
+    lnp_gen++;
+    ui.force = 1;
+}
+/* phase 6: the scenes' colours, told apart on the small screen (a scene's own, or by its number: each new one another) */
+static const uint16_t LNP_SCOL[8] = {RGB(110, 155, 224), RGB(108, 190, 140), RGB(227, 207, 92), RGB(224, 102, 74),
+                                     RGB(208, 84, 112), RGB(183, 127, 196), RGB(111, 194, 201), RGB(216, 208, 196)};
+static const char *const LNP_SCOLN[8] = {"BLUE", "GREEN", "YELLW", "ORANG", "RED", "PINK", "CYAN", "WHITE"};
+UI_SMALL static uint32_t lnp_scn_col(uint32_t n)           /* scene n's colour, 0..7 */
+{
+    uint32_t c = n < LNP_SCN ? lnp_scn[n].col & 15u : 0u;   /* (bit 7: FILL, v0.3) */
+    return c >= 1u && c <= 8u ? c - 1u : n % 8u;
+}
+/* scene n's name (b holds 7; spaces at the end dropped), 0 when it has none */
+UI_SMALL static uint32_t lnp_scn_name(uint32_t n, char *b)
+{
+    uint32_t i, l = 0;
+    for (i = 0; i < 6u; i++) {
+        char c = n < LNP_SCN ? lnp_scn[n].name[i] : 0;
+        b[i] = c >= 32 && c < 127 ? c : ' ';
+        if (b[i] != ' ')
+            l = i + 1u;
+    }
+    b[l] = 0;
+    return l;
+}
+UI_SMALL static void lnp_scene_go(uint32_t n)            /* scene n, heard at once, its name (or number) said */
+{
+    char b[8];
+    uint32_t nm = lnp_scn_name(n, b);
+    if (!nm)                                             /* no name: PART n, as on the band (C3-1) */
+        str_cpy(b, "PART ", sizeof b), fmt_int(b + 5, (int32_t)n + 1);
+    if ((lnp_quant & 3u) && !(lnp_quant & 0x80u) && song.playing && lnp_cur != LNP_NONE && n != lnp_scene) {   /* (v0.3
+                                                         * QUANT: it waits for the bar) */
+        uint32_t at = lnp_qscn == LNP_NONE ? lnp_bar_at(0) : lnp_qat;
+        if (at != lnp_six()) {
+            lnp_qat = at, lnp_qscn = (uint8_t)n;
+            lnp_fill_arm(n);
+            lnp_gen++;
+            ui_say("CUED: ", b);
+            return;
+        }
+    }
+    if (lnp_qscn != LNP_NONE && n == lnp_scene)
+        ui_message("PART KEPT");                         /* (the one playing asked again: nothing waits) */
+    else
+        ui_say(nm ? "PART " : "", b);
+    lnp_qscn = LNP_NONE;
+    lnp_fill_s = LNP_S_NONE;
+    lnp_scene_apply(n, 0);
+}
+UI_SMALL static void lnp_scene_now(uint32_t n)           /* (v0.3) the part that waited, on its bar */
+{
+    lnp_qscn = (uint8_t)n;
+    lnp_quant |= 0x80u;                                  /* (not queued again) */
+    lnp_scene_go(n);
+    lnp_quant &= 3u;
+}
+static uint32_t lnp_nsv;                                 /* the scene change held back (NOT SAVED), since */
+UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next scene (no wrap; from the one waiting) */
+{
+    int32_t n = (int32_t)(lnp_qscn != LNP_NONE ? lnp_qscn : lnp_scene) + d;
+    if (lnp_cur == LNP_NONE)
+        return;
+    if (n < 0 || n >= (int32_t)lnp_scn_count()) {
+        ui_message(n < 0 ? "FIRST PART" : "LAST PART");
+        return;
+    }
+    if (!lnp_show && n != (int32_t)lnp_scene && (!lnp_nsv || (int32_t)(fm1_ms - lnp_nsv) > 2000) && lnp_unsaved()) {   /* rehearsal, edits not saved: */
+        lnp_nsv = fm1_ms | 1u;                           /* a new scene may load over them, so a second press goes */
+        ui_message("NOT SAVED: AGAIN TO GO");
+        return;
+    }
+    lnp_nsv = 0;
+    lnp_scene_go((uint32_t)n);
+}
+
+/* main loop, once a frame: a cued song at STOP; the setlist into flash 1.5 s after its last change, stopped */
+static void tap_tempo(void);
+static void lnp_step(int32_t d);
+/* phase 8: the pedal's map -> seq.c (what it takes from the Show channel; the TAP's code, resynced there) */
+UI_SMALL static void lnp_ped_sync(void)
+{
+    uint32_t m[8], a, c, k;
+    memset(m, 0, sizeof m);
+    for (a = 0; a < LNP_PA; a++)
+        if ((c = lnp_ped[a]) != LNP_PED_OFF)
+            for (k = 0; k < (a == LNP_PA_SCN && c > 0x80u ? 8u : 1u) && c + k < 256u; k++)
+                m[(c + k) >> 5] |= 1u << ((c + k) & 31u);
+    fm1_irq_off();
+    for (a = 0; a < 8u; a++)
+        lnp_pmap[a] = m[a];
+    lnp_ptap = lnp_ped[LNP_PA_TAP] == LNP_PED_OFF ? 0xFFFFu : lnp_ped[LNP_PA_TAP];
+    fm1_irq_on();
+}
+static void lnp_snd_label(char *b, uint32_t k, uint32_t n);
+/* the song's sound n into the selected track (the STAGE layer, the pedal's SND - / +); 0: not one it can take */
+UI_SMALL static int lnp_snd_pick(uint32_t n)
+{
+    const lnp_song_t *s;
+    uint32_t drum = is_drum(TSEL);
+    char nm[9];
+    if (lnp_cur == LNP_NONE || n >= LNP_SND)
+        return 0;
+    s = lnp_song(lnp_cur);
+    if (s->snd[n].kind == LNP_SND_EMPTY || drum != (s->snd[n].kind == LNP_SND_DRUM))
+        return 0;
+    lnp_sound_to(TSEL, s, &s->snd[n], 0);
+    if (drum) {
+        lnp_drum_snd = (uint8_t)n;
+    } else {
+        lnp_tsnd[song.sel] = (uint8_t)n;
+        TSEL->p[P_MUTE] = 0;
+        lnp_hush &= (uint8_t)~(1u << song.sel);          /* (a track a scene silenced: playing again) */
+    }
+    lnp_snd_label(nm, lnp_cur, n);
+    ui_say("SOUND ", nm);
+    return 1;
+}
+UI_SMALL static void lnp_snd_step(int32_t d)
+{
+    uint32_t cur = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u], i;
+    if (cur >= LNP_SND)
+        cur = 0;
+    for (i = 1; i < LNP_SND; i++)
+        if (lnp_snd_pick((uint32_t)((int32_t)cur + d * (int32_t)i + 2 * (int32_t)LNP_SND) % LNP_SND))
+            return;
+    ui_message("NO OTHER SOUND");
+}

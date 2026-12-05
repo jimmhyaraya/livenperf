@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* LIVEnPERF's own layer, one unit with the rest (felucca.c, tests/editor_host.c and the emulator include this file
+ * where lnp_song.c was): the files in this order, each after what it uses.
+ *   lnp_song.c   songs, the setlist, the flash, the boot
+ *   lnp_parts.c  a song's tracks and parts, grooves, sounds, loading, a part change
+ *   lnp_midi.c   LATCH, the SHOW channel, the pedal, QUANT, END, the main loop's tick
+ *   lnp_pages.c  NAME, the footers, each LIVEnPERF page's graph, columns, SAVE action and knobs
+ *   lnp_stage.c  the STAGE screen, REHEARSAL / SHOW, the buttons on LIVEnPERF's pages */
+#include "lnp_song.c"
+#include "lnp_parts.c"
+#include "lnp_midi.c"
+#include "lnp_pages.c"
+#include "lnp_stage.c"
