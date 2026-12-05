@@ -102,11 +102,15 @@ export class Store {
       for (const id of moved) {
         const it = { id, len: (await bkList(rq)).find((x) => x.id === id)?.len ?? 0, crc: now.get(id) };
         if (!Store.knownLength(id, it.len)) continue;
-        const d = it.len ? await bkRead(rq, it) : null;
+        let d = null;
+        try { d = it.len ? await bkRead(rq, it) : null; }
+        catch (e) { if (e.key === "stale") e.key = "staleSend"; throw e; }   // (QA: it changed while sending, not reading)
         if (shown(id, d) !== shown(id, this.devRaw.get(id) || null)) continue;
         if (id === LNP.OBJ_SETLIST) { const so = decodeSetobj(d); this.setobj.raw = so.raw; this.setobj.set.rsv = so.set.rsv; }
         else decodeBank(d, id - LNP.OBJ_SONG0).forEach((x, i) => { this.songs[x.slot].raw = x.raw; });
         this.devRaw.set(id, d); this.devCrc.set(id, it.crc); quiet.push(id);
+        // (QA: the base follows the device, or its marks would count as a change of the person's)
+        this.base.set(id, id === LNP.OBJ_SETLIST ? encodeSetobj(decodeSetobj(d)) : encodeBank(decodeBank(d, id - LNP.OBJ_SONG0)));
       }
       moved = moved.filter((id) => !quiet.includes(id));
       if (moved.length) throw Object.assign(new DeviceError("changedOnDevice", `changed on the device: ${moved.join(", ")}`), { ids: moved });

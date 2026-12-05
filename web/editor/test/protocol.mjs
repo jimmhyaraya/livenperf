@@ -102,6 +102,10 @@ await t("audit: device changed since read; a bank of unknown length; a partial s
   st.setobj.quant = 1; const so = dev.objs.get(LNP.OBJ_SETLIST); so[7] |= 0x80; so[5] = 1;   // the FM-1's own marks only
   assert.deepEqual(await st.send(rq), [LNP.OBJ_SETLIST]);
   assert.equal(dev.objs.get(LNP.OBJ_SETLIST)[7] & 0x80, 0x80); assert.equal(dev.objs.get(LNP.OBJ_SETLIST)[5], 1);
+  st.setobj.quant = 3; dev.objs.get(LNP.OBJ_SETLIST)[5] = 0; dev.show = true;          // (QA 6af67f7d: refused in SHOW, count kept)
+  const before = st.changeCount();
+  await assert.rejects(st.send(rq), (e) => e.key === "showMode");
+  assert.equal(st.changeCount(), before); dev.show = false;
   const c2 = connect(); c2.dev.objs.set(LNP.OBJ_SONG0 + 2, new Uint8Array(100));
   const s2 = new Store(); await s2.read(c2.rq);
   assert.ok(s2.bad.has(LNP.OBJ_SONG0 + 2)); assert.ok(s2.songs[6].bad);
