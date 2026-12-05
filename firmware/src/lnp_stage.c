@@ -475,7 +475,7 @@ UI_SMALL static uint32_t lnp_home_held(void)            /* 0..1000 of the 3 s (t
 
 /* RF-11: the loaded song's sound changed since it was saved (its record recaptured in the staging buffer and
  * compared). No song loaded: nothing to lose */
-UI_SMALL static int lnp_unsaved(void)
+UI_SMALL static uint32_t lnp_cap_crc(void)               /* the song loaded as a save would write it now: its CRC */
 {
     const lnp_song_t *o;
     lnp_song_t *s;
@@ -484,7 +484,14 @@ UI_SMALL static int lnp_unsaved(void)
     s = (lnp_song_t *)up_stage();
     memcpy(s, o, sizeof *s);
     lnp_capture(s, lnp_cur);
-    return memcmp(s, o, sizeof *s) != 0;
+    return memcmp(s, o, sizeof *s) ? st_crc32(s, sizeof *s) | 1u : 0u;   /* (0: as stored) */
+}
+/* changed since it was stored or loaded: a song loaded as stored can still differ from what a save writes (QA D1:
+ * one written by the web editor, a value clamped on the load); what the load gave counts as saved */
+UI_SMALL static int lnp_unsaved(void)
+{
+    uint32_t c = lnp_cap_crc();
+    return c && c != lnp_load_crc;
 }
 /* RF-11 asked: GLO saves the song and goes on to Show, EDIT puts the saved song back and goes on, HOME cancels.
  * Every knob dropped; PLAY still plays */

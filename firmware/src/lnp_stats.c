@@ -1,0 +1,86 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* LIVEnPERF: STATS, the unit's own counters read over the editor's SysEx (Jim 2026-12-05, the hardware tests' phase 0:
+ * "the reading in the release"): what SLOOP's serial console showed (console.c, out of the FM-1 build for its 6-8 KB),
+ * read only, compact. cmd 96 STATS -> version, count, then count values (5 x 7 bits each, LSB first; LNP_ST_* below, in
+ * that order; a value the build does not have: 0). cmd 97 STATS_CLR: the maxima and the counts of trouble back to 0
+ * (audio_max_us, late, the voices shed and given up, the flash's longest write, USB's longest gap), then as 96.
+ * Nothing else is changed: safe in a show. The hardware's counters only in the FM-1 build (LNP_HW, felucca.c) */
+#ifndef LNP_HW
+#define LNP_HW 0
+#endif
+#define LNP_ED_STATS 96u
+#define LNP_ED_STATS_CLR 97u
+#define LNP_STATS_VER 1u
+enum { LNP_ST_UPTIME, LNP_ST_CPU_Q8, LNP_ST_AUDIO_MAX_US, LNP_ST_LATE, LNP_ST_HALVES, LNP_ST_SHED, LNP_ST_GIVEN_UP,
+       LNP_ST_C1_STATE, LNP_ST_C1_TIMEOUTS, LNP_ST_C1_GAVE_UP, LNP_ST_C1_BUSY_Q8, LNP_ST_C1_WAIT_Q8,
+       LNP_ST_STACK_MAIN, LNP_ST_STACK_SUP, LNP_ST_STACK_C1, LNP_ST_LOWRAM, LNP_ST_FLASH_OK, LNP_ST_BOOTS,
+       LNP_ST_PREV_RST, LNP_ST_RST_SRC, LNP_ST_CRASHES, LNP_ST_CRASH_PC, LNP_ST_USB_RESETS, LNP_ST_USB_SUSPENDS,
+       LNP_ST_USB_RETRIES, LNP_ST_USB_STALLS, LNP_ST_USB_MAX_GAP, LNP_ST_MIDI_RX, LNP_ST_MIDI_TX, LNP_ST_FLASH_MAX_MS,
+       LNP_ST_FLASH_WRITES, LNP_ST_SHOW, LNP_ST_SONG, LNP_ST_PART, LNP_ST_PLAYING, LNP_ST_N };
+#if LNP_HW
+static uint32_t lowram_state(void);                      /* main.c (after this file), as console.c has them */
+static uint32_t stack_free_main(void), stack_free_sup(void);
+#endif
+UI_SMALL static void lnp_bk_u35(uint32_t v) { uint32_t i; for (i = 0; i < 5u; i++) ed_b((v >> (7u * i)) & 127u); }
+UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1: a LIVEnPERF command (reply built) */
+{
+    uint32_t v[LNP_ST_N], i;
+    (void)a;
+    (void)na;
+    if (cmd != LNP_ED_STATS && cmd != LNP_ED_STATS_CLR)
+        return 0;
+    if (cmd == LNP_ED_STATS_CLR) {
+#if LNP_HW
+        felucca_dbg.max_us = 0, felucca_dbg.late = 0;
+#endif
+        shed_count = 0, voice_kills = 0, lnp_flash_max = 0, usb.max_gap = 0;
+    }
+    memset(v, 0, sizeof v);
+    v[LNP_ST_UPTIME] = fm1_ms;
+    v[LNP_ST_CPU_Q8] = song.cpu_q8;
+    v[LNP_ST_SHED] = shed_count;
+    v[LNP_ST_GIVEN_UP] = voice_kills;
+#if LNP_HW
+    v[LNP_ST_AUDIO_MAX_US] = felucca_dbg.max_us;
+    v[LNP_ST_LATE] = felucca_dbg.late;
+    v[LNP_ST_HALVES] = felucca_dbg.halves;
+#if FELUCCA_CPU1
+    v[LNP_ST_C1_STATE] = cpu1_state;
+    v[LNP_ST_C1_TIMEOUTS] = cpu1_timeouts;
+    v[LNP_ST_C1_GAVE_UP] = fm1_c1_gave_up;
+    v[LNP_ST_C1_BUSY_Q8] = cpu1_busy_q8;
+    v[LNP_ST_C1_WAIT_Q8] = cpu1_wait_q8;
+    v[LNP_ST_STACK_C1] = cpu1_stack_free();
+#endif
+    v[LNP_ST_STACK_MAIN] = stack_free_main();
+    v[LNP_ST_STACK_SUP] = stack_free_sup();
+    v[LNP_ST_LOWRAM] = lowram_state();
+    v[LNP_ST_BOOTS] = felucca_dbg.boots;
+    v[LNP_ST_PREV_RST] = felucca_dbg.prev_rst;
+    v[LNP_ST_RST_SRC] = fm1_boot.rst_src;
+    if (fm1_crash.magic == FM1_CRASH_MAGIC)
+        v[LNP_ST_CRASHES] = fm1_crash.count, v[LNP_ST_CRASH_PC] = fm1_crash.pc;
+#endif
+#if FELUCCA_FLASH
+    v[LNP_ST_FLASH_OK] = flash_ok;
+#endif
+    v[LNP_ST_USB_RESETS] = usb.resets;
+    v[LNP_ST_USB_SUSPENDS] = usb.suspends;
+    v[LNP_ST_USB_RETRIES] = usb.retries;
+    v[LNP_ST_USB_STALLS] = usb.frame_stalls;
+    v[LNP_ST_USB_MAX_GAP] = usb.max_gap;
+    v[LNP_ST_MIDI_RX] = usb.rx_pkts;
+    v[LNP_ST_MIDI_TX] = usb.tx_pkts;
+    v[LNP_ST_FLASH_MAX_MS] = lnp_flash_max;
+    v[LNP_ST_FLASH_WRITES] = lnp_flash_n;
+    v[LNP_ST_SHOW] = lnp_show;
+    v[LNP_ST_SONG] = lnp_cur;
+    v[LNP_ST_PART] = lnp_scene;
+    v[LNP_ST_PLAYING] = song.playing;
+    ed_b(LNP_STATS_VER);
+    ed_b(LNP_ST_N);
+    for (i = 0; i < LNP_ST_N; i++)
+        lnp_bk_u35(v[i]);
+    return 1;
+}

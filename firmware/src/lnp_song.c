@@ -147,6 +147,21 @@ static const uint8_t LNP_OVR_P[3] = {P_AMODE, P_DLY, P_REV};
 #define LNP_OVR_T(t) (0x49u << (t))
 
 /* ------------------------------------------------------------ the flash --- */
+#if FELUCCA_FLASH
+static uint32_t lnp_flash_max, lnp_flash_n;              /* (STATS, lnp_stats.c) the longest write (ms), the writes */
+UI_SMALL static int lnp_st_save(uint32_t obj, const void *p, uint32_t n)   /* st_save, timed */
+{
+    uint32_t t0 = fm1_ms;
+    int rc = st_save(obj, p, n);
+    t0 = fm1_ms - t0;
+    lnp_flash_n++;
+    if (t0 > lnp_flash_max)
+        lnp_flash_max = t0;
+    return rc;
+}
+#else
+static uint32_t lnp_flash_max, lnp_flash_n;
+#endif
 UI_SMALL static void lnp_bank_find(uint32_t b)
 {
     const void *p = 0;
@@ -187,6 +202,7 @@ static void lnp_capture(lnp_song_t *s, uint32_t k);
 static char lnp_nm[13];                          /* NAME: the loaded song's name under edit (lnp_nm_sync) */
 static uint8_t lnp_nm_for = LNP_NONE, lnp_nm_pos;
 static uint8_t lnp_grid_sel;                     /* the track selected before SEQ opened the GRID (+ 1), 0: none */
+static uint32_t lnp_load_crc;                     /* (lnp_unsaved) the song as loaded, a save's CRC of it; 0: as stored */
 static uint32_t lnp_hdr_t0;                      /* SONG / NAME: (fm1_ms | 1) of the last change not saved yet, 0: none */
 static void lnp_nm_to(lnp_song_t *s);
 static int lnp_put_hdr(uint32_t k);
@@ -233,9 +249,11 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
     }
 #if FELUCCA_FLASH
     if (flash_ok)
-        rc = st_save(OBJ_SONG0 + b, bk, sizeof(lnp_song_t) * LNP_PER_BANK) ? 2 : 0;
+        rc = lnp_st_save(OBJ_SONG0 + b, bk, sizeof(lnp_song_t) * LNP_PER_BANK) ? 2 : 0;
 #endif
     lnp_bank_find(b);
+    if (k == lnp_cur)
+        lnp_load_crc = 0;                                /* (stored as it is now) */
     return rc;
 }
 
@@ -273,7 +291,7 @@ UI_SMALL static void lnp_set_save(void)
         memcpy(o->scn[lnp_cur], lnp_scn, sizeof lnp_scn);
 #if FELUCCA_FLASH
     if (flash_ok)
-        st_save(OBJ_SETLIST, o, sizeof *o);
+        lnp_st_save(OBJ_SETLIST, o, sizeof *o);
 #endif
     lnp_setobj_find();
     lnp_set_dirty = 0;

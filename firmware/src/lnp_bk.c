@@ -127,7 +127,7 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         return 2;
     lnp_hdr_t0 = 0;                                      /* (SONG / NAME not saved yet: what was sent wins) */
 #if FELUCCA_FLASH
-    if (!flash_ok || st_save(set ? OBJ_SETLIST : OBJ_SONG0 + id - LNP_BK_SET - 1u, raw, n))
+    if (!flash_ok || lnp_st_save(set ? OBJ_SETLIST : OBJ_SONG0 + id - LNP_BK_SET - 1u, raw, n))
         return 4;
 #endif
     if (set) {

@@ -248,7 +248,7 @@ UI_SMALL static int lnp_ugr_save(uint32_t slot, int clear, uint32_t *out)
     o->ugr[slot] = u;
 #if FELUCCA_FLASH
     if (flash_ok)
-        rc = st_save(OBJ_SETLIST, o, sizeof *o) ? 2 : 0;
+        rc = lnp_st_save(OBJ_SETLIST, o, sizeof *o) ? 2 : 0;
 #endif
     lnp_setobj_find();
     lnp_set_dirty = 0;
@@ -480,6 +480,7 @@ UI_SMALL static void lnp_sound_to(track_t *t, const lnp_song_t *s, const lnp_snd
 }
 
 static int lnp_unsaved(void);
+static uint32_t lnp_cap_crc(void);
 /* v0.3: the sixteenth the next phrase of QUANT's bars starts on (bars: that many instead, 0: QUANT's); on its first
  * sixteenth already (a press a little late), this one: now */
 UI_SMALL static uint32_t lnp_bar_at(uint32_t bars)
@@ -539,6 +540,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     lnp_fill_s = LNP_S_NONE;
     lnp_gen++;
     ui.force = 1;
+    lnp_load_crc = lnp_cap_crc();                        /* (what the load gave: not "unsaved", QA D1) */
     lnp_name(k, nm);
     ui_say("SONG ", nm);
 }

@@ -68,7 +68,7 @@ UI_SMALL static int lnp_put_hdr(uint32_t k)
         lnp_nm_to(s);
 #if FELUCCA_FLASH
     if (flash_ok)
-        rc = st_save(OBJ_SONG0 + b, bk, sizeof(lnp_song_t) * LNP_PER_BANK) ? 2 : 0;
+        rc = lnp_st_save(OBJ_SONG0 + b, bk, sizeof(lnp_song_t) * LNP_PER_BANK) ? 2 : 0;
 #endif
     lnp_bank_find(b);
     return rc;
@@ -95,7 +95,7 @@ UI_SMALL static int lnp_put_snd(uint32_t n, uint32_t t)
     lnp_pat_from(&bk[k % LNP_PER_BANK], n, t);
 #if FELUCCA_FLASH
     if (flash_ok)
-        rc = st_save(OBJ_SONG0 + b, bk, sizeof(lnp_song_t) * LNP_PER_BANK) ? 2 : 0;
+        rc = lnp_st_save(OBJ_SONG0 + b, bk, sizeof(lnp_song_t) * LNP_PER_BANK) ? 2 : 0;
 #endif
     lnp_bank_find(b);
     return rc;

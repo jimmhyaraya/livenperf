@@ -5,7 +5,8 @@
  *     saves what waits first (stopped, out of Show only)
  *   - BK_GET reads them as stored; BK_PUT of what was read is taken back (rc 0)
  *   - a bank and a setlist changed and sent: stored, read again, the song loaded again from them
- *   - what is not valid is refused (rc 2) and nothing changes; while playing rc 3; a begin for 50: rc 5 */
+ *   - what is not valid is refused (rc 2) and nothing changes; while playing rc 3; a begin for 50: rc 5
+ *   - STATS (lnp_stats.c) reads the counters, STATS_CLR puts the counts of trouble back to 0; nothing written */
 #include "editor_host.c"
 
 static int fails;
@@ -146,6 +147,7 @@ int main(void)
         lnp_name(0, nm);
         CHECK(strcmp(nm, "OPENER") == 0 && !lnp_used(1) && lnp_cur == 0 && song.g[G_BPM] == 140 && !lnp_hdr_t0,
               "bank 1 sent: song 1 OPENER at 140 BPM, loaded again; song 2 gone (%s, %d)", nm, song.g[G_BPM]);
+        CHECK(!lnp_unsaved(), "bank 1 sent: the song loaded has nothing unsaved");
     }
     CHECK(lnp_set.n == 2 && lnp_set.slot[0] == 0 && lnp_set.slot[1] == 3, "song 2 gone: out of the set");
     frames(2);
@@ -190,6 +192,7 @@ int main(void)
     memcpy(bank, bank2, sizeof bank); bank[0].bpm = 9999;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 0 && song.g[G_BPM] == GP[G_BPM].max,
           "bank: BPM 9999 taken, loaded at the most (%d)", song.g[G_BPM]);
+    CHECK(!lnp_unsaved(), "bank: BPM 9999 sent and loaded: nothing unsaved (QA D1)");
     /* playing: rc 3 */
     song.playing = 1;
     CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 3, "playing: rc 3");
@@ -205,6 +208,34 @@ int main(void)
     CHECK(bk_list() == 24 && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
     for (i = 0; i < 8u; i++)
         CHECK(list_len[42 + i] == (i == 0u ? sizeof bank : 0u), "LIST: bank %u", (unsigned)(i + 2));
+
+    /* STATS (96) and STATS_CLR (97, lnp_stats.c): version 1, LNP_ST_N values of 5 x 7 bits; read only */
+    {
+        uint32_t v[LNP_ST_N];
+        w = fl_erases + fl_progs;
+        voice_kills = 3, shed_count = 2;
+        lnp_show = 1, lnp_scene = 1;
+        ed(LNP_ED_STATS, 0, 0);
+        CHECK(rx_n == 8u + 5u * LNP_ST_N && rx_last[4] == LNP_ED_STATS && rx_last[5] == 1u && rx_last[6] == LNP_ST_N,
+              "STATS: version 1, %u values (%u bytes)", (unsigned)LNP_ST_N, (unsigned)rx_n);
+        for (i = 0; i < LNP_ST_N && 7u + 5u * i + 5u <= rx_n; i++)
+            v[i] = r35(rx_last + 7 + 5 * i);
+        CHECK(v[LNP_ST_UPTIME] == fm1_ms && v[LNP_ST_GIVEN_UP] == 3u && v[LNP_ST_SHED] == 2u && v[LNP_ST_SHOW] == 1u &&
+                  v[LNP_ST_SONG] == lnp_cur && v[LNP_ST_PART] == 1u && v[LNP_ST_FLASH_OK] == 1u &&
+                  v[LNP_ST_FLASH_WRITES] > 0u,
+              "STATS: uptime, voices, Show, song, part, flash (%u %u %u %u %u %u %u %u %u / %u)", (unsigned)v[0],
+              (unsigned)v[LNP_ST_GIVEN_UP], (unsigned)v[LNP_ST_SHED], (unsigned)v[LNP_ST_SHOW], (unsigned)v[LNP_ST_SONG],
+              (unsigned)v[LNP_ST_PART], (unsigned)v[LNP_ST_FLASH_OK], (unsigned)v[LNP_ST_FLASH_WRITES],
+              (unsigned)v[LNP_ST_MIDI_RX], (unsigned)fm1_ms);
+        ed(LNP_ED_STATS_CLR, 0, 0);
+        for (i = 0; i < LNP_ST_N && 7u + 5u * i + 5u <= rx_n; i++)
+            v[i] = r35(rx_last + 7 + 5 * i);
+        CHECK(rx_last[4] == LNP_ED_STATS_CLR && v[LNP_ST_GIVEN_UP] == 0u && v[LNP_ST_SHED] == 0u &&
+                  v[LNP_ST_FLASH_MAX_MS] == 0u && voice_kills == 0u && lnp_show == 1u,
+              "STATS_CLR: the counts of trouble at 0, nothing else changed");
+        CHECK(fl_erases + fl_progs == w, "STATS: nothing written");
+        lnp_show = 0, lnp_scene = 0;
+    }
 
     printf("lnp_bk: %s\n", fails ? "FAILED" : "ok");
     return fails ? 1 : 0;

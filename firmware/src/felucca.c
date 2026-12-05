@@ -128,6 +128,7 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
 #endif
 #include "upreset.c"          /* user presets (read in the XIP window; the host test keeps a RAM mirror) */
 #include "project.c"
+#define LNP_HW 1                 /* (lnp_stats.c: the unit's own counters, in STATS) */
 #include "lnp.c"               /* LIVEnPERF: its own layer (lnp.c lists its files) */
 #if FELUCCA_OTA
 static uint8_t recovery_active;

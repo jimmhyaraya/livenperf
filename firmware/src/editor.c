@@ -691,6 +691,10 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         ed_send();
         return;
     }
+    if (lnp_on_ed_cmd(cmd, a, na)) {                       /* LIVEnPERF: STATS (lnp_stats.c) */
+        ed_send();
+        return;
+    }
     switch (cmd) {
     case ED_LIVE:                                          /* v12: the LIVE page */
         if (na < 1u)
