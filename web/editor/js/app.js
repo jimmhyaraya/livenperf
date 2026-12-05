@@ -5,7 +5,7 @@ import { Store } from "./store.js";
 import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js";
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 
-export const EDITOR_VERSION = "0.1.8";
+export const EDITOR_VERSION = "0.1.9";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || ((navigator.language || "").startsWith("es") ? "es" : "en");
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -246,6 +246,19 @@ function partsCard(k) {
 }
 
 // --------------------------------------------------------- pedals and play ---
+// 0.5's channels (GLO > MIDI on the FM-1): PLAY plays the selected track, PEDAL the pedal map, CONTROL the remote; MULTI the
+// tracks' own channels. Kept in the remote's map: a setlist object without it (an older FM-1) shows them as set there
+function midiChannels(so) {
+  const m = so.midi, ch = (from) => Array.from({ length: 16 }, (_, i) => [from + i, "CH " + (i + 1)]);
+  if (!m || !m.ok) return [h("p", { class: "note" }, T("chOnDevice"))];
+  const f = (label, input) => h("label", { class: "f" }, h("span", {}, label), input);
+  return [
+    f(T("chPlay"), sel([[1, T("off")], ...ch(2)], m.play, (v) => { m.play = v; render(); })),
+    f(T("chPedal"), sel([[0, T("off")], [1, T("same")], ...ch(2)], m.pedal, (v) => { m.pedal = v; render(); })),
+    f(T("chCtrl"), sel([[0, T("off")], [1, T("same")], ...ch(2)], m.ctrl, (v) => { m.ctrl = v; render(); })),
+    h("label", { class: "f row" }, h("input", { type: "checkbox", checked: !!m.multi, onchange: (e) => { m.multi = e.target.checked ? 1 : 0; touched(); } }), h("span", {}, T("chMulti"))),
+  ];
+}
 function pedalsTab() {
   const so = st.setobj;
   const codeEditor = (i) => {
@@ -262,8 +275,8 @@ function pedalsTab() {
   return [
     h("section", { class: "card" }, h("h2", {}, T("pedals")),
       h("div", { class: "grid" },
-        h("label", { class: "f" }, h("span", {}, T("showCh")), sel([[0, T("off")], ...Array.from({ length: 16 }, (_, i) => [i + 1, "CH " + (i + 1)])], so.showCh, (v) => { so.showCh = v; render(); })),
-        h("label", { class: "f row" }, h("input", { type: "checkbox", checked: !so.pcOff, onchange: (e) => { so.pcOff = e.target.checked ? 0 : 1; touched(); } }), h("span", {}, T("pcOn")))),
+        ...midiChannels(so),
+        h("label", { class: "f row" }, h("input", { type: "checkbox", checked: !!so.pcOn, onchange: (e) => { so.pcOn = e.target.checked ? 1 : 0; touched(); } }), h("span", {}, T("pcOn")))),
       h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("action")), h("th", {}, T("code")), h("th", {}, ""))), h("tbody", {}, rows)),
       dup.size ? h("p", { class: "banner err" }, "⚠ " + T("pedDupMsg", { c: [...dup].map((c) => (c < 128 ? "CC " + c : "NOTE " + (c - 128))).join(", ") })) : null),
     h("section", { class: "card" }, h("h2", {}, T("play")),

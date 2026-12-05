@@ -130,16 +130,37 @@ export function decodeSetobj(b) {
   let quant = 0, countIn = 0;
   if (len >= S.size && o[S.ext] === LNP.EXT_OK) { quant = o[S.ext + 1] & 3; countIn = o[S.ext + 2] & 1; ped[11] = o[S.ext + 3]; ped[12] = o[S.ext + 4]; }
   const r2 = set.rsv[2];
-  return { raw: o, len, set, scn, ugr, ped, quant, countIn,
-    showCh: set.rsv[1] <= 16 ? set.rsv[1] : 0, pcOff: r2 & 1, mono: (r2 >> 1) & 1 };
+  const out = { raw: o, len, set, scn, ugr, ped, quant, countIn,
+    pcOn: (r2 >> 7) & 1, mono: (r2 >> 1) & 1, midi: decodeMidi(o, set) };
+  out.orig = { pcOn: out.pcOn, mono: out.mono, midi: { ...out.midi } };
+  return out;
+}
+// 0.5's MIDI channels, in the remote's map (rmt[], after ext): as lnp_rmt_get reads them, 0 = a map of before (migrated)
+//   play  1 OFF, 2..17 CH 1..16          pedal 0 OFF, 1 SAME (as PLAY), 2..17 CH 1..16 (stored + 1)
+//   ctrl  0 OFF, 1 SAME, 2..17 CH 1..16  multi 0 / 1
+function decodeMidi(o, set) {
+  const R = LNP.SETOBJ.rmt, ok = o.length >= LNP.SETOBJ.sizeRmt && o[R] === 0x7E && o[R + 1] <= 17 && o[R + 2] <= 2;
+  if (!ok) return { ok: false };
+  const mch = set.rsv[1] <= 16 ? set.rsv[1] : 0, p = o[R + 53], d = o[R + 55];
+  return { ok: true, play: p >= 1 && p <= 17 ? p : 2, multi: o[R + 54] === 1 ? 1 : 0,
+    pedal: d >= 1 && d <= 18 ? d - 1 : mch ? mch + 1 : 1, ctrl: o[R + 1] };
 }
 export function encodeSetobj(d) {
   const S = LNP.SETOBJ, o = Uint8Array.from(d.raw && d.raw.length >= S.size ? d.raw : new Uint8Array(S.size)), v = new DataView(o.buffer);
   v.setUint32(0, LNP.SET_MAGIC, true);
   const slots = d.set.slot.filter((k) => k < LNP.SONGS).slice(0, LNP.SETMAX);
   o[4] = slots.length; o.fill(0, 8, 40); slots.forEach((k, i) => { o[8 + i] = k; });
-  o[6] = clamp(d.showCh, 0, 16);
-  o[7] = (o[7] & ~3) | (d.pcOff & 1) | ((d.mono & 1) << 1);
+  // only what the person changed is written: the FM-1's own bits (and a map of before, 0) stay as they came
+  const was = d.orig || {};
+  if (d.mono !== was.mono) o[7] = (o[7] & ~2) | ((d.mono & 1) << 1);
+  if (d.pcOn !== was.pcOn) o[7] = (o[7] & ~0x81) | (d.pcOn ? 0x80 : 1);          // (as lnp_pages: bit 7 ON, bit 0 OFF)
+  const m = d.midi, mw = was.midi || {}, R = LNP.SETOBJ.rmt;
+  if (m && m.ok && o.length >= LNP.SETOBJ.sizeRmt) {
+    if (m.play !== mw.play) o[R + 53] = clamp(m.play, 1, 17);
+    if (m.multi !== mw.multi) o[R + 54] = m.multi ? 1 : 0;
+    if (m.pedal !== mw.pedal) o[R + 55] = clamp(m.pedal, 0, 17) + 1;
+    if (m.ctrl !== mw.ctrl) o[R + 1] = clamp(m.ctrl, 0, 17);
+  }
   d.scn.forEach((row, k) => row.forEach((c, j) => {
     const p = S.scn + (k * LNP.SCN + j) * LNP.SCN_SIZE;
     o.fill(0, p, p + LNP.SCN_SIZE);
