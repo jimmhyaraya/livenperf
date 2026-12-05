@@ -61,7 +61,7 @@ JS='''<script>
 })();
 </script>'''
 TXT={'en':dict(lang='en',title='LIVEnPERF Navigation Map',h1='Annex: navigation map',
-  sub='Every screen of LIVEnPERF 0.2 and the button that leads from one to the next · <a href="../">Back to the manual</a> · <a href="es.html">Español</a>',
+  sub='Every screen of LIVEnPERF 0.3 and the button that leads from one to the next · <a href="../">Back to the manual</a> · <a href="es.html">Español</a>',
   read='''<h2>How to read it</h2>
 <p>Each box is a real screen, captured from the firmware itself (REH mode, a song with two parts and a setlist of three). Each arrow is a button: <span class="btn">HOME</span> is a tap, <b>HOME hold</b> is pressing it about one second, <b>HOME hold 3 s</b> three seconds. The arrows were found by running the firmware and pressing every button on every screen.</p>
 <ul class="g">
@@ -74,7 +74,7 @@ TXT={'en':dict(lang='en',title='LIVEnPERF Navigation Map',h1='Annex: navigation 
   p1='<h2>1. Songs, stage and Show</h2>', p2='<h2>2. Sound pages and GLO pages</h2><p>Each row is opened by its button from any screen in REH. EDIT also opens from SOUNDS (SAVE). HOME on any of them goes up to SOUNDS (with no song loaded: SETLIST); on the GLO pages, up to STAGE.</p>',
   tools='Zoom', fit='Fit'),
  'es':dict(lang='es',title='LIVEnPERF Mapa de navegación',h1='Anexo: mapa de navegación',
-  sub='Todas las pantallas de LIVEnPERF 0.2 y el botón que lleva de una a otra · <a href="../es/">Volver al manual</a> · <a href="index.html">English</a>',
+  sub='Todas las pantallas de LIVEnPERF 0.3 y el botón que lleva de una a otra · <a href="../es/">Volver al manual</a> · <a href="index.html">English</a>',
   read='''<h2>Cómo leerlo</h2>
 <p>Cada cuadro es una pantalla real, capturada del propio firmware (modo REH, una canción con dos partes y un setlist de tres). Cada flecha es un botón: <span class="btn">HOME</span> es un toque, <b>HOME hold</b> es mantenerlo cerca de un segundo, <b>HOME hold 3 s</b> tres segundos. Las flechas se obtuvieron ejecutando el firmware y probando cada botón en cada pantalla.</p>
 <ul class="g">

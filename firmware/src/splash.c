@@ -9,7 +9,7 @@
 #endif
 
 #define LNP_NAME    "LIVEnPERF"
-#define LNP_VERSION "0.2"
+#define LNP_VERSION "0.3"
 
 /* FONT_L is FONT_S doubled (2 x 2 screen pixels per font pixel), so a 3/2 scale gives 3 x 3 blocks: sharp,
  * 216 px wide for the 9 letters. Drawn small at the top left, then scaled in place from the end (each
