@@ -151,7 +151,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <body>
 <header>
   <h1><svg class="logo" role="img" aria-label="LIVEnPERF" viewBox="0 0 11 14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="4" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="6" width="11" height="1" fill="#FFB54A"/><rect x="1" y="7" width="9" height="1" fill="#FFB54A"/><rect x="2" y="9" width="7" height="1" fill="#D8922F"/><rect x="3" y="10" width="5" height="1" fill="#D8922F"/><rect x="4" y="12" width="3" height="1" fill="#B07020"/><rect x="5" y="13" width="1" height="1" fill="#B07020"/></svg>LIVEnPERF Manual</h1>
-  <p>Live-performance firmware for the <span class="nw">M-VAVE FM-1</span> · version 0.3 · <a href="es/">Español</a></p>
+  <p>Live-performance firmware for the <span class="nw">M-VAVE FM-1</span> · version 0.4 · <a href="es/">Español</a></p>
   <p class="hero-tag">Songs, parts, a setlist and one-gesture changes: the <span class="nw">FM-1</span> as an instrument in the band.</p>
   <a class="cta" href="../emu/?v=bb76ddb8">Try it in the emulator</a>
 </header>
@@ -601,7 +601,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <h2>9. Installing and going back</h2>
   <div class="note warn"><b>Before installing.</b> LIVEnPERF is unofficial firmware; you install it at your own risk. Back up your <span class="nw">FM-1</span> first with a Seeed XIAO <span class="nw">RP2040</span> and <a href="https://github.com/kurogedelic/FM-1-transporter"><span class="nw">FM-1</span> Transporter</a>. Anything in user sample slot USR4 is lost.</div>
   <ul>
-    <li><b>Install</b>: the same way as SLOOP, with the <code>.fwsc</code> file from the <a href="https://github.com/jimmhyaraya/livenperf/releases">releases page</a>.</li>
+    <li><b>Install</b>: download the <code>.fwsc</code> file from the <a href="https://github.com/jimmhyaraya/livenperf/releases">releases page</a> and install it over USB with <code>tools/fm1_install.py</code> from the repository (it needs Python with mido and python-rtmidi). The web installer on this site installs SLOOP 2.8.5, not LIVEnPERF. Songs and setlists saved with 0.2 and 0.3 still load.</li>
     <li><b>Go back to the previous firmware</b>: install that firmware again (SLOOP or another) with the same method.</li>
     <li><b>USB rescue mode</b>: hold OCT− while powering on.</li>
     <li><b>If it does not boot</b>: restore it with the XIAO <span class="nw">RP2040</span> and <span class="nw">FM-1</span> Transporter, from your backup.</li>
