@@ -6,6 +6,8 @@
 # with CORES=1 (the job inline, deferred to the wait), CORES=2 (a thread), CORES=2 CHAOS=7 (a slow, erratic
 # thread), CORES=2 CPU1_TIMEOUT_AT=K (a lost job: the fallback, then one core), CPU1_UNITS=0 (no split) and
 # CPU1_UNITS=15 (every unit that may go, goes); and mix_split_test must be clean under ThreadSanitizer.
+# mix_split_test builds with LNP_SEQ_UI=1: its scenes play chords on the synth tracks' steps, which LIVEnPERF's own
+# build leaves silent (seq.c, audit round 2); the render split is the same code either way.
 # Of regress only the golden renders, health, voices and crashes count here: its CPU budget is the default
 # run's business (tests/run_tests.sh), and a thread's hand-off is not in the baseline.
 # From the repo root, after tests/run_tests.sh built build/host/regress (it calls this script), or alone:
@@ -16,7 +18,7 @@ OUT=build/host
 CC="${CC:-cc} -O2 -w -Ibuild/gen -Ifirmware/src"
 fail=0
 [ -x "$OUT/regress" ] || $CC -o "$OUT/regress" tests/regress.c -lm || exit 1
-$CC -DLNP_TEXTURE=1 -o "$OUT/mix_split_test" tests/mix_split_test.c -lm || exit 1
+$CC -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -o "$OUT/mix_split_test" tests/mix_split_test.c -lm || exit 1
 
 golden() {   # $1 = the mode's name, the rest its env: regress's golden renders, health, voices, no crash
     name=$1; shift
@@ -47,7 +49,7 @@ split "CORES=2" CORES=2
 split "CORES=2 CHAOS=7" CORES=2 CHAOS=7
 split "CORES=2 CPU1_TIMEOUT_AT=700" CORES=2 CPU1_TIMEOUT_AT=700
 TSAN="${CC_UB:-cc} -O1 -g -w -fsanitize=thread -Ibuild/gen -Ifirmware/src"
-if $TSAN -DLNP_TEXTURE=1 -o "$OUT/mix_split_tsan" tests/mix_split_test.c -lm 2>/dev/null; then
+if $TSAN -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -o "$OUT/mix_split_tsan" tests/mix_split_test.c -lm 2>/dev/null; then
     if env CORES=2 CHAOS=3 TSAN_OPTIONS="halt_on_error=1" "$OUT/mix_split_tsan" QUICK > "$OUT/split_tsan.log" 2>&1; then
         echo "   under ThreadSanitizer (CORES=2 CHAOS=3, the splits 0, 15, -1): $(tail -n 1 "$OUT/split_tsan.log" | sed 's/.*: //'), no race"
     else
