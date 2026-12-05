@@ -151,7 +151,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <h1>LIVEnPERF Manual</h1>
   <p>Live-performance firmware for the M-VAVE FM-1 · version 0.2 · <a href="es/">Español</a></p>
   <p class="hero-tag">Songs, parts, a setlist and one-gesture changes: the FM-1 as an instrument in the band.</p>
-  <a class="cta" href="../emu/?v=6e9e7731">Try it in the emulator</a>
+  <a class="cta" href="../emu/?v=d201a7e0">Try it in the emulator</a>
 </header>
 
 <main>
@@ -246,8 +246,8 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <div class="levels">
     <div class="lvl side"><h4>Global <small>· GLO button, applies to the whole unit</small></h4><ul>
       <li>MIDI 1 to 3: input and output channels, clock, channel filter (OTHER).</li>
-      <li>MIDI 3: SHOW channel, Program Change to navigate the show, and the drum map (DRMAP) <span class="new">NEW</span></li>
-      <li>MIDI 4: the pedal map, a CC or NOTE for each action, with LEARN <span class="new">NEW</span></li>
+      <li>MIDI 3 (GLO 5/7): SHOW channel, Program Change to navigate the show, and the drum map (DRMAP) <span class="new">NEW</span></li>
+      <li>MIDI 4 (GLO 6/7): the pedal map, a CC or NOTE for each action, with LEARN <span class="new">NEW</span></li>
       <li>GLOBAL: metronome (CLICK), tuning, SYNC (where the tempo comes from) and MIDI clock out. BPM and swing are each song's, on SONG. MASTER: ducking. SETUP: the unit's menu and the CPU meter.</li>
       <li>REHEARSAL and SHOW modes (hold HOME 3 s) and the STAGE screen <span class="new">NEW</span></li></ul></div>
     <div class="down">↓</div>
@@ -310,7 +310,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
       <tr><td><span class="btn">REC</span></td><td colspan="2">Tap: tap tempo (from the second tap). Holding it does nothing else, so a foot or a finger left on it never silences the unit. <b>MUTE</b> is a pedal action (MIDI 4). <span class="new">NEW</span></td></tr>
       <tr><td>KNOB 1 to 4</td><td>The performance knobs, in REH and SHOW: KNOB 1 <b>FILTER</b> (left low-pass, right high-pass, center off), KNOB 2 <b>SPACE</b> (raises every reverb and delay send at once, up to a full wash), KNOB 3 <b>DUST</b> (lo-fi), KNOB 4 <b>PUNCH</b> (picks one of the 27 punch-in effects, STUTTER, LOOP 8, STOP, REVERSE…, that the pedal's PUNCH plays while held). The screen shows the value; a bar under each knob's place on STAGE shows where it is. A song loaded starts them clean. <span class="new">NEW</span></td><td>The page's settings</td></tr>
       <tr><td><span class="btn">PLAY</span></td><td colspan="2">Starts and stops the drum grooves, the synced arpeggiator and the MIDI clock. On stop, the cued song loads.</td></tr>
-      <tr><td><span class="btn">HOME</span></td><td>Tap: shows the setlist (again: STAGE). Hold 3 s: back to REH, on STAGE.</td><td>Tap: one level up, always to the same place whatever the way in (see below); on STAGE, the top, it reminds <b>HOLD 3 S: SHOW</b>. Hold 3 s: SHOW. <span class="new">NEW</span></td></tr>
+      <tr><td><span class="btn">HOME</span></td><td>Tap: shows the setlist (again: STAGE). Hold 3 s: back to REH, on STAGE.</td><td>Tap: one level up, always to the same place whatever the way in (see below; the one exception: a sound's page opened straight from STAGE goes back to STAGE); on STAGE, the top, it reminds <b>HOLD 3 S: SHOW</b>. Hold 3 s: SHOW. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">SAVE</span></td><td>Locked (SHOW LOCK)</td><td>Tap: one level down, into what is on the screen (on STAGE: the SETLIST, on the song loaded). Hold 1 s: saves the loaded song. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">FX</span> <span class="btn">SEL</span> <span class="btn">ARP</span></td><td>Locked (SHOW LOCK)</td><td>The selected track's FX, SEL (key, scale) and ARP pages</td></tr>
       <tr><td><span class="btn">SELECT</span></td><td>Tempo (not saved: SHOW writes nothing) <span class="new">NEW</span></td><td>Moves between the pages of the same level (where there is only one: tempo).</td></tr>
@@ -323,9 +323,9 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <p>In <span class="show">SHOW</span> the other controls are locked and the screen shows <b>SHOW LOCK</b> when you touch them. Only the working buttons light up.</p>
 
   <h3 id="navigation">Moving through the song pages <span class="new">NEW</span></h3>
-  <p>All the screens form one tree, with STAGE at the top. <span class="btn">SAVE</span> goes one level down, into what is on the screen; <span class="btn">HOME</span> goes one level up, always to the same screen whatever the way you came in; <span class="btn">SELECT</span> moves between the pages of the same level. The bottom line of every page shows the selected track and its sound (<b>T3 LOFI FLUTE</b>) and where you are: the level (or, on a sound's pages and GLO, the button) and the page's number in it (<b>PARTS 1/5</b>, <b>SONG 2/2</b>; the sound's pages start with SND: <b>SND EDIT 2/5</b>, <b>SND ENV 1/2</b>). The track is a badge filled with its color. On SOUNDS, while you browse, it names the sound you hear. The bottom line of the STAGE screen reminds its buttons: in SHOW <b>ENV&lt;PART&gt;LFO  EDIT&lt;SONG&gt;GLO</b>, in REH <b>SAVE:SETLIST  HOME 3S:SHOW</b>.</p>
+  <p>All the screens form one tree, with STAGE at the top. <span class="btn">SAVE</span> goes one level down, into what is on the screen; <span class="btn">HOME</span> goes one level up, always to the same screen whatever the way you came in (one exception: a sound's page opened straight from STAGE goes back to STAGE); <span class="btn">SELECT</span> moves between the pages of the same level. The bottom line of every page shows the selected track and its sound (<b>T3 LOFI FLUTE</b>) and where you are: the level (or, on a sound's pages and GLO, the button) and the page's number in it (<b>PARTS 1/5</b>, <b>SONG 2/2</b>; the sound's pages start with SND: <b>SND EDIT 2/5</b>, <b>SND ENV 1/2</b>). The track is a badge filled with its color. On SOUNDS, while you browse, it names the sound you hear. The bottom line of the STAGE screen reminds its buttons: in SHOW <b>ENV&lt;PART&gt;LFO  EDIT&lt;SONG&gt;GLO</b>, in REH <b>SAVE:SETLIST  HOME 3S:SHOW</b>.</p>
   <p><b>Screen colors.</b> <span class="new">NEW</span> Text, values and lists are amber (the AMBER palette, the default; MENU → SCREEN → COLOR keeps the other palettes). Color appears only where it means something: each knob's label and bar in its own color (SLOOP's blue, green, yellow and orange, muted and warm to sit with the amber), the part's color on STAGE and on PARTS (the selected part is filled with it), the track's color in its badge (<b>T1</b>, <b>DR</b>) and in the sounds playing on STAGE, and red for alerts (SHOW, MUTE, NOT SAVED). This version switches every unit to AMBER once; after that, the palette picked in COLOR is kept.</p>
-  <p><b>SAVE does, the knobs pick.</b> A knob never runs anything: it only picks a value. Where a page has something to do, the KNOB 4 column is titled <b>SAVE</b> and shows what <span class="btn">SAVE</span> will do: <b>ENTER</b> (one level down) first, then the page's actions (for example TO, STORE, CLEAR on SOUNDS). Turn KNOB 4 to pick, press SAVE to run it; afterwards it goes back to the first one. What erases or overwrites asks for <b>SAVE twice</b> (the screen says <b>SAVE AGAIN: CLEAR</b>). Two knobs act at once, on purpose: on SETLIST, KNOB 3 <b>MOVE</b> reorders the song right away; on PARTS, KNOB 1 makes the part it picks the one that plays. <span class="new">NEW</span></p>
+  <p><b>SAVE does, the knobs pick.</b> Save for the two exceptions below, a knob never runs anything: it only picks a value. Where a page has something to do, the KNOB 4 column is titled <b>SAVE</b> and shows what <span class="btn">SAVE</span> will do: <b>ENTER</b> (one level down) first where there is a level below, then the page's actions (for example TO, STORE, CLEAR on SOUNDS). SLOOP's PRESETS page keeps its own KNOB 4 (FAV); there SAVE goes down to SONG. Turn KNOB 4 to pick, press SAVE to run it; afterwards it goes back to the first one. What erases or overwrites asks for <b>SAVE twice</b> (the screen says <b>SAVE AGAIN: CLEAR</b>). Two knobs act at once, on purpose: on SETLIST, KNOB 3 <b>MOVE</b> reorders the song right away; on PARTS, KNOB 1 makes the part it picks the one that plays. <span class="new">NEW</span></p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Level</th><th>Pages (SELECT)</th><th>SAVE goes to</th><th>HOME goes to</th></tr></thead>
@@ -504,7 +504,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   </ul>
   <p>The SHOW channel (below) is handled in both cases. MIDI clock has no channel and is always received.</p>
   <h3>Navigating the show</h3>
-  <p>With a MIDI pedal or controller you can run the show without touching the FM-1. In <b>GLO → MIDI 3</b>: KNOB 1 <b>SHOW</b> picks the channel (OFF or 1 to 16) and KNOB 2 <b>PC</b> turns song changes by Program Change on (SONG) or off (OFF). Saved with the setlist.</p>
+  <p>With a MIDI pedal or controller you can run the show without touching the FM-1. In <b>GLO → MIDI 3 (GLO 5/7)</b>: KNOB 1 <b>SHOW</b> picks the channel (OFF or 1 to 16) and KNOB 2 <b>PC</b> turns song changes by Program Change on (SONG) or off (OFF). Saved with the setlist.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Message (on the SHOW channel)</th><th>Action</th></tr></thead>
@@ -513,7 +513,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
     </tbody>
   </table>
   </div>
-  <h3>Pedal map (GLO → MIDI 4) <span class="new">NEW</span></h3>
+  <h3>Pedal map (GLO → MIDI 4 (GLO 6/7)) <span class="new">NEW</span></h3>
   <p>Each action takes a CC or a NOTE of the SHOW channel. KNOB 1 <b>ACT</b> (action), KNOB 2 <b>TYPE</b> (CC, NOTE or OFF), KNOB 3 <b>NUM</b> (number), KNOB 4 shows <b>LEARN</b>: press <span class="btn">SAVE</span> (the column says PRESS) and press the pedal; SAVE again cancels; the action takes what the pedal sends (a pedal that had another action loses it). The screen lists every action with its CC (C) or NOTE (N). Saved with the setlist.</p>
   <div class="table-wrap">
   <table>
@@ -569,7 +569,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 
 <section id="emulator">
   <h2>10. Using the emulator</h2>
-  <p>The <a href="../emu/?v=6e9e7731">emulator</a> runs the same firmware in the browser, without an FM-1. What you save stays in that browser. Computer keyboard shortcuts:</p>
+  <p>The <a href="../emu/?v=d201a7e0">emulator</a> runs the same firmware in the browser, without an FM-1. What you save stays in that browser. Computer keyboard shortcuts:</p>
   <ul>
     <li><kbd>A</kbd> to <kbd>'</kbd>: white keys; <kbd>W</kbd> to <kbd>[</kbd>: black keys.</li>
     <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− and OCT+.</li>
@@ -635,8 +635,8 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 <li class="scr" value="44"><div class="row"><img src="nav/img/master.png" alt="MASTER" loading="lazy"><div><b>44. MASTER</b><br>Ducking: the synths dip with the kick. The filter and the dust are on the STAGE knobs.</div></div></li>
 <li class="scr" value="45"><div class="row"><img src="nav/img/midi.png" alt="MIDI" loading="lazy"><div><b>45. MIDI</b><br>The MIDI channel of each track and of the drums.</div></div></li>
 <li class="scr" value="46"><div class="row"><img src="nav/img/midi_2.png" alt="MIDI 2" loading="lazy"><div><b>46. MIDI 2</b><br>MIDI in, other channels, MIDI out and pitch bend.</div></div></li>
-<li class="scr" value="47"><div class="row"><img src="nav/img/midi_3.png" alt="MIDI 3" loading="lazy"><div><b>47. MIDI 3</b><br>The SHOW channel, Program Change to pick songs, and DRMAP (how incoming notes reach the drum sounds).</div></div></li>
-<li class="scr" value="48"><div class="row"><img src="nav/img/midi_4.png" alt="MIDI 4" loading="lazy"><div><b>48. MIDI 4</b><br>The pedal map: a CC or NOTE for each action (PUNCH included), with LEARN.</div></div></li>
+<li class="scr" value="47"><div class="row"><img src="nav/img/midi_3.png" alt="MIDI 3" loading="lazy"><div><b>47. MIDI 3</b> (GLO 5/7)<br>The SHOW channel, Program Change to pick songs, and DRMAP (how incoming notes reach the drum sounds).</div></div></li>
+<li class="scr" value="48"><div class="row"><img src="nav/img/midi_4.png" alt="MIDI 4" loading="lazy"><div><b>48. MIDI 4</b> (GLO 6/7)<br>The pedal map: a CC or NOTE for each action (PUNCH included), with LEARN.</div></div></li>
 <li class="scr" value="49"><div class="row"><img src="nav/img/setup.png" alt="SETUP" loading="lazy"><div><b>49. SETUP</b><br>The door to the unit&#x27;s menu (SAVE opens it), and the CPU meter (USB connected).</div></div></li>
 <li class="scr" value="50"><div class="row"><img src="nav/img/menu.png" alt="MENU" loading="lazy"><div><b>50. MENU</b><br>Screen, lights, audio (mono / stereo), more (filter resonance, calibration), visualizer and about. HOME closes it.</div></div></li>
   </ol>

@@ -151,7 +151,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <h1>Manual de LIVEnPERF</h1>
   <p>Firmware para tocar en vivo con el M-VAVE FM-1 · versión 0.2 · <a href="../">English</a></p>
   <p class="hero-tag">Canciones, partes, setlist y cambios con un solo gesto: el FM-1 como un instrumento más de la banda.</p>
-  <a class="cta" href="../../emu/?v=6e9e7731">Probar en el emulador</a>
+  <a class="cta" href="../../emu/?v=d201a7e0">Probar en el emulador</a>
 </header>
 
 <main>
@@ -246,8 +246,8 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <div class="levels">
     <div class="lvl side"><h4>Global <small>· botón GLO, vale para todo el equipo</small></h4><ul>
       <li>MIDI 1 a 3: canales de entrada y salida, reloj, filtro de canal (OTHER).</li>
-      <li>MIDI 3: canal SHOW, Program Change para navegar el show y el mapa de batería (DRMAP) <span class="new">NEW</span></li>
-      <li>MIDI 4: mapa de la pedalera, un CC o NOTE por acción, con LEARN <span class="new">NEW</span></li>
+      <li>MIDI 3 (GLO 5/7): canal SHOW, Program Change para navegar el show y el mapa de batería (DRMAP) <span class="new">NEW</span></li>
+      <li>MIDI 4 (GLO 6/7): mapa de la pedalera, un CC o NOTE por acción, con LEARN <span class="new">NEW</span></li>
       <li>GLOBAL: metrónomo (CLICK), afinación, SYNC (de dónde viene el tempo) y salida de reloj MIDI. El BPM y el swing son de cada canción, en SONG. MASTER: ducking. SETUP: el menú del equipo y la medición de CPU.</li>
       <li>Modos ENSAYO y SHOW (mantener HOME 3 s) y pantalla ESCENARIO <span class="new">NEW</span></li></ul></div>
     <div class="down">↓</div>
@@ -310,7 +310,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
       <tr><td><span class="btn">REC</span></td><td colspan="2">Toque: tap tempo (desde el segundo toque). Mantenerlo no hace nada más, así un pie o un dedo apoyado nunca silencia el equipo. <b>MUTE</b> es una acción de pedal (MIDI 4). <span class="new">NEW</span></td></tr>
       <tr><td>KNOB 1 a 4</td><td>Las perillas de performance, en REH y SHOW: KNOB 1 <b>FILTER</b> (izquierda pasa bajos, derecha pasa altos, al centro apagado), KNOB 2 <b>SPACE</b> (sube a la vez todos los envíos de reverb y delay, hasta un lavado completo), KNOB 3 <b>DUST</b> (lo-fi), KNOB 4 <b>PUNCH</b> (elige uno de los 27 efectos punch-in, STUTTER, LOOP 8, STOP, REVERSE…, que la acción PUNCH de la pedalera toca mientras se mantiene). La pantalla muestra el valor; una barra bajo el lugar de cada perilla en STAGE indica dónde está. Al cargar una canción vuelven a cero. <span class="new">NEW</span></td><td>Los ajustes de la página</td></tr>
       <tr><td><span class="btn">PLAY</span></td><td colspan="2">Inicia y detiene los ritmos de batería, el arpegiador sincronizado y el reloj MIDI. Al detener, se carga la canción en espera.</td></tr>
-      <tr><td><span class="btn">HOME</span></td><td>Toque: muestra el setlist (otra vez: ESCENARIO). Mantener 3 s: vuelve a REH, en ESCENARIO.</td><td>Toque: sube un nivel, siempre al mismo lugar sin importar cómo se llegó (ver abajo); en ESCENARIO, la cima, recuerda <b>HOLD 3 S: SHOW</b>. Mantener 3 s: SHOW. <span class="new">NEW</span></td></tr>
+      <tr><td><span class="btn">HOME</span></td><td>Toque: muestra el setlist (otra vez: ESCENARIO). Mantener 3 s: vuelve a REH, en ESCENARIO.</td><td>Toque: sube un nivel, siempre al mismo lugar sin importar cómo se llegó (ver abajo; la única excepción: una página del sonido abierta directo desde ESCENARIO vuelve a ESCENARIO); en ESCENARIO, la cima, recuerda <b>HOLD 3 S: SHOW</b>. Mantener 3 s: SHOW. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">SAVE</span></td><td>Bloqueado (SHOW LOCK)</td><td>Toque: baja un nivel, entra en lo que está en pantalla (en ESCENARIO: el SETLIST, en la canción cargada). Mantener 1 s: guarda la canción cargada. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">FX</span> <span class="btn">SEL</span> <span class="btn">ARP</span></td><td>Bloqueado (SHOW LOCK)</td><td>Las páginas FX, SEL (tonalidad, escala) y ARP de la pista seleccionada</td></tr>
       <tr><td><span class="btn">SELECT</span></td><td>Tempo (no se guarda: SHOW no escribe nada) <span class="new">NEW</span></td><td>Recorre las páginas del mismo nivel (donde hay una sola: tempo).</td></tr>
@@ -323,9 +323,9 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <p>En <span class="show">SHOW</span> el resto de los controles queda bloqueado y la pantalla muestra <b>SHOW LOCK</b> al tocarlos. Solo se encienden los botones que funcionan.</p>
 
   <h3 id="navegacion">Recorrer las páginas de canciones <span class="new">NEW</span></h3>
-  <p>Todas las pantallas forman un solo árbol, con ESCENARIO en la cima. <span class="btn">SAVE</span> baja un nivel, entra en lo que está en pantalla; <span class="btn">HOME</span> sube un nivel, siempre a la misma pantalla sin importar por dónde se llegó; <span class="btn">SELECT</span> recorre las páginas del mismo nivel. La línea de abajo de cada página muestra la pista seleccionada y su sonido (<b>T3 LOFI FLUTE</b>) y dónde se está: el nivel (o, en las páginas del sonido y GLO, el botón) y el número de la página en él (<b>PARTS 1/5</b>, <b>SONG 2/2</b>; las páginas del sonido empiezan con SND: <b>SND EDIT 2/5</b>, <b>SND ENV 1/2</b>). La pista aparece como una etiqueta rellena con su color. En SOUNDS, mientras se recorre, nombra el sonido que se escucha. La última línea de ESCENARIO recuerda sus botones: en SHOW <b>ENV&lt;PART&gt;LFO  EDIT&lt;SONG&gt;GLO</b>, en REH <b>SAVE:SETLIST  HOME 3S:SHOW</b>.</p>
+  <p>Todas las pantallas forman un solo árbol, con ESCENARIO en la cima. <span class="btn">SAVE</span> baja un nivel, entra en lo que está en pantalla; <span class="btn">HOME</span> sube un nivel, siempre a la misma pantalla sin importar por dónde se llegó (una excepción: una página del sonido abierta directo desde ESCENARIO vuelve a ESCENARIO); <span class="btn">SELECT</span> recorre las páginas del mismo nivel. La línea de abajo de cada página muestra la pista seleccionada y su sonido (<b>T3 LOFI FLUTE</b>) y dónde se está: el nivel (o, en las páginas del sonido y GLO, el botón) y el número de la página en él (<b>PARTS 1/5</b>, <b>SONG 2/2</b>; las páginas del sonido empiezan con SND: <b>SND EDIT 2/5</b>, <b>SND ENV 1/2</b>). La pista aparece como una etiqueta rellena con su color. En SOUNDS, mientras se recorre, nombra el sonido que se escucha. La última línea de ESCENARIO recuerda sus botones: en SHOW <b>ENV&lt;PART&gt;LFO  EDIT&lt;SONG&gt;GLO</b>, en REH <b>SAVE:SETLIST  HOME 3S:SHOW</b>.</p>
   <p><b>Colores de la pantalla.</b> <span class="new">NEW</span> Textos, valores y listas van en ámbar (la paleta AMBER, la predeterminada; MENU → SCREEN → COLOR conserva las demás paletas). El color aparece solo donde significa algo: la etiqueta y la barra de cada perilla en su color (el azul, verde, amarillo y naranjo de SLOOP, apagados y cálidos para combinar con el ámbar), el color de la parte en ESCENARIO y en PARTS (la parte seleccionada va rellena con él), el color de la pista en su etiqueta (<b>T1</b>, <b>DR</b>) y en los sonidos que suenan en ESCENARIO, y rojo para las alertas (SHOW, MUTE, NOT SAVED). Esta versión pasa cada equipo a AMBER una vez; después se respeta la paleta elegida en COLOR.</p>
-  <p><b>SAVE hace, las perillas eligen.</b> Ninguna perilla ejecuta nada: solo elige un valor. Donde una página tiene algo que hacer, la columna de KNOB 4 se titula <b>SAVE</b> y muestra lo que hará <span class="btn">SAVE</span>: primero <b>ENTER</b> (bajar un nivel) y luego las acciones de la página (por ejemplo TO, STORE, CLEAR en SOUNDS). Se elige girando KNOB 4 y se ejecuta con SAVE; después vuelve a la primera. Lo que borra o sobrescribe pide <b>SAVE dos veces</b> (la pantalla dice <b>SAVE AGAIN: CLEAR</b>). Dos perillas actúan al instante, a propósito: en SETLIST, KNOB 3 <b>MOVE</b> reordena la canción de inmediato; en PARTS, KNOB 1 hace sonar la parte que elige. <span class="new">NEW</span></p>
+  <p><b>SAVE hace, las perillas eligen.</b> Salvo las dos excepciones de más abajo, ninguna perilla ejecuta nada: solo elige un valor. Donde una página tiene algo que hacer, la columna de KNOB 4 se titula <b>SAVE</b> y muestra lo que hará <span class="btn">SAVE</span>: primero <b>ENTER</b> (bajar un nivel) donde hay un nivel abajo, y luego las acciones de la página (por ejemplo TO, STORE, CLEAR en SOUNDS). La página PRESETS de SLOOP conserva su propio KNOB 4 (FAV); ahí SAVE baja a SONG. Se elige girando KNOB 4 y se ejecuta con SAVE; después vuelve a la primera. Lo que borra o sobrescribe pide <b>SAVE dos veces</b> (la pantalla dice <b>SAVE AGAIN: CLEAR</b>). Dos perillas actúan al instante, a propósito: en SETLIST, KNOB 3 <b>MOVE</b> reordena la canción de inmediato; en PARTS, KNOB 1 hace sonar la parte que elige. <span class="new">NEW</span></p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Nivel</th><th>Páginas (SELECT)</th><th>SAVE lleva a</th><th>HOME lleva a</th></tr></thead>
@@ -504,7 +504,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   </ul>
   <p>El canal SHOW (abajo) se atiende en ambos casos. El reloj MIDI no tiene canal y se recibe igual.</p>
   <h3>Navegar el show</h3>
-  <p>Con un pedal o controlador MIDI se puede manejar el show sin tocar el FM-1. En <b>GLO → MIDI 3</b>: KNOB 1 <b>SHOW</b> elige el canal (OFF o 1 a 16) y KNOB 2 <b>PC</b> activa (SONG) o desactiva (OFF) el cambio de canción por Program Change. Se guarda con el setlist.</p>
+  <p>Con un pedal o controlador MIDI se puede manejar el show sin tocar el FM-1. En <b>GLO → MIDI 3 (GLO 5/7)</b>: KNOB 1 <b>SHOW</b> elige el canal (OFF o 1 a 16) y KNOB 2 <b>PC</b> activa (SONG) o desactiva (OFF) el cambio de canción por Program Change. Se guarda con el setlist.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Mensaje (en el canal SHOW)</th><th>Acción</th></tr></thead>
@@ -513,7 +513,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
     </tbody>
   </table>
   </div>
-  <h3>Mapa de la pedalera (GLO → MIDI 4) <span class="new">NEW</span></h3>
+  <h3>Mapa de la pedalera (GLO → MIDI 4 (GLO 6/7)) <span class="new">NEW</span></h3>
   <p>Cada acción toma un CC o una NOTE del canal SHOW. KNOB 1 <b>ACT</b> (acción), KNOB 2 <b>TYPE</b> (CC, NOTE u OFF), KNOB 3 <b>NUM</b> (número), KNOB 4 muestra <b>LEARN</b>: se aprieta <span class="btn">SAVE</span> (la columna dice PRESS) y se pisa el pedal; otro SAVE cancela; la acción toma lo que envía el pedal (si ese pedal tenía otra acción, la pierde). La pantalla muestra todas las acciones con su CC (C) o NOTE (N). Se guarda con el setlist.</p>
   <div class="table-wrap">
   <table>
@@ -569,7 +569,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 
 <section id="emulador">
   <h2>10. Usar el emulador</h2>
-  <p>El <a href="../../emu/?v=6e9e7731">emulador</a> corre el mismo firmware en el navegador, sin FM-1. Lo que se guarda queda en ese navegador. Atajos del teclado del computador:</p>
+  <p>El <a href="../../emu/?v=d201a7e0">emulador</a> corre el mismo firmware en el navegador, sin FM-1. Lo que se guarda queda en ese navegador. Atajos del teclado del computador:</p>
   <ul>
     <li><kbd>A</kbd> a <kbd>'</kbd>: teclas blancas; <kbd>W</kbd> a <kbd>[</kbd>: negras.</li>
     <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− y OCT+.</li>
@@ -635,8 +635,8 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 <li class="scr" value="44"><div class="row"><img src="../nav/img/master.png" alt="MASTER" loading="lazy"><div><b>44. MASTER</b><br>Ducking: los sintetizadores bajan con el bombo. El filtro y el polvo están en las perillas de STAGE.</div></div></li>
 <li class="scr" value="45"><div class="row"><img src="../nav/img/midi.png" alt="MIDI" loading="lazy"><div><b>45. MIDI</b><br>El canal MIDI de cada pista y de la batería.</div></div></li>
 <li class="scr" value="46"><div class="row"><img src="../nav/img/midi_2.png" alt="MIDI 2" loading="lazy"><div><b>46. MIDI 2</b><br>Entrada MIDI, otros canales, salida MIDI y pitch bend.</div></div></li>
-<li class="scr" value="47"><div class="row"><img src="../nav/img/midi_3.png" alt="MIDI 3" loading="lazy"><div><b>47. MIDI 3</b><br>El canal SHOW, Program Change para elegir canciones y DRMAP (cómo las notas entrantes llegan a los sonidos de batería).</div></div></li>
-<li class="scr" value="48"><div class="row"><img src="../nav/img/midi_4.png" alt="MIDI 4" loading="lazy"><div><b>48. MIDI 4</b><br>El mapa de la pedalera: un CC o NOTE por acción (PUNCH incluido), con LEARN.</div></div></li>
+<li class="scr" value="47"><div class="row"><img src="../nav/img/midi_3.png" alt="MIDI 3" loading="lazy"><div><b>47. MIDI 3</b> (GLO 5/7)<br>El canal SHOW, Program Change para elegir canciones y DRMAP (cómo las notas entrantes llegan a los sonidos de batería).</div></div></li>
+<li class="scr" value="48"><div class="row"><img src="../nav/img/midi_4.png" alt="MIDI 4" loading="lazy"><div><b>48. MIDI 4</b> (GLO 6/7)<br>El mapa de la pedalera: un CC o NOTE por acción (PUNCH incluido), con LEARN.</div></div></li>
 <li class="scr" value="49"><div class="row"><img src="../nav/img/setup.png" alt="SETUP" loading="lazy"><div><b>49. SETUP</b><br>La puerta al menú del equipo (SAVE lo abre) y la medición de CPU (con USB conectado).</div></div></li>
 <li class="scr" value="50"><div class="row"><img src="../nav/img/menu.png" alt="MENU" loading="lazy"><div><b>50. MENU</b><br>Pantalla, luces, audio (mono / estéreo), más (resonancia del filtro, calibración), visualizador y acerca de. HOME lo cierra.</div></div></li>
   </ol>

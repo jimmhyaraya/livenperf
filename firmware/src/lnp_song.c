@@ -1517,7 +1517,7 @@ UI_SMALL static void lnp_graph_name(void) /* the name, its character under edit 
 UI_SMALL static void lnp_graph_midi(void) /* what the Show channel does */
 {
     int32_t row;
-    static const char *const L[3] = {"PC n  SONG n+1 OF THE SET", "MIDI 4: WHAT EACH CC OR", "NOTE OF THIS CHANNEL DOES"};
+    static const char *const L[3] = {"PC n  SONG n+1 OF THE SET", "GLO 6/7: WHAT EACH CC OR", "NOTE OF THIS CHANNEL DOES"};
     for (row = 0; row < 3; row++)
         cv_text(14, 4 + row * 18, &FONT_S, L[row], !lnp_mch || (!row && lnp_mpc_off) ? C_DIM : C_HI);
     return;
@@ -1526,7 +1526,8 @@ UI_SMALL static void lnp_graph_ped(void) /* 8: the pedal's map, every action */
 {
     int32_t row;
     if (!lnp_mch) {
-        cv_text(14, 30, &FONT_S, "MIDI 4: SET THE SHOW CH", C_DIM);
+        cv_text(14, 22, &FONT_S, "SHOW CH OFF", C_DIM);
+        cv_text(14, 40, &FONT_S, "SET IT IN GLO 5/7", C_DIM);
         return;
     }
     for (row = 0; row < (int)LNP_PA; row++) {
@@ -2505,7 +2506,7 @@ UI_SMALL static void lnp_knob_ped(uint32_t slot, int32_t steps) /* 8: ACTION, TY
     }
     if (slot == 3u) {                                /* right: the next press on the Show channel; left: not */
         lnp_plearn = (uint8_t)(lnp_act_run ? !lnp_plearn && lnp_mch : steps > 0 && lnp_mch);   /* (SAVE: on / off) */
-        ui_message(!lnp_mch ? "SET THE SHOW CH" : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
+        ui_message(!lnp_mch ? "SHOW CH: GLO 5/7" : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
         return;
     }
     if (slot == 1u)

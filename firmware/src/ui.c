@@ -543,6 +543,14 @@ UI_SMALL static void open_family(uint32_t fam)
         ui.page = ui.fam_last[fam] && PAGES[ui.fam_last[fam]].fam == fam && page_shown(&PAGES[ui.fam_last[fam]])
                       ? ui.fam_last[fam] : (uint8_t)page_first(fam);
     }
+    if (!LNP_SEQ_UI && is_drum(TSEL) && !page_for_drum(&PAGES[ui.page])) {   /* (review C1-5: the drums open FX on
+                                                         * their first page, FILTER, not on a "DRUM TRACK" one) */
+        uint32_t i;
+        for (i = page_first(fam); i < NPAGES && PAGES[i].fam == fam && !page_for_drum(&PAGES[i]); i++)
+            ;
+        if (i < NPAGES && PAGES[i].fam == fam)
+            ui.page = (uint8_t)i;
+    }
     ui.fam_last[fam] = ui.page;
     ui.home = 0;
     page_entered();

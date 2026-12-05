@@ -862,6 +862,11 @@ int main(void)
               (unsigned)lnp_stage);
         press(B_HOME);
         CHECK(lnp_stage, "KIT opened from STAGE, HOME: STAGE at once (Jim O4)");
+        press(B_FX);                                     /* (review C1-5) DR, FX: its first page with something (FILTER) */
+        CHECK(!lnp_stage && cur_page()->fam == FAM_FX && page_for_drum(cur_page()), "DR, FX: a drum page (%s)",
+              cur_page()->title);
+        press(B_HOME);
+        CHECK(lnp_stage, "DR, FX from STAGE, HOME: STAGE");
         track_select(0);
         press(B_ENV);
         CHECK(!lnp_stage && cur_page()->fam == FAM_ENV, "STAGE, ENV: the sound's ENV page (%s stage %u fam %u home %u sel %u)", cur_page()->title, (unsigned)lnp_stage, (unsigned)cur_page()->fam, (unsigned)ui.home, (unsigned)song.sel);
