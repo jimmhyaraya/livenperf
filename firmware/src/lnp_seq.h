@@ -16,6 +16,9 @@ static volatile uint8_t lnp_link;                 /* the scene's linked tracks (
 #ifndef LNP_SEQ_UI
 #define LNP_SEQ_UI 0                     /* 1: SLOOP's sequencer interface as it was (its host tests: tests/run_tests.sh) */
 #endif
+#ifndef LNP_ED_SEQ                               /* 1: SLOOP's editor commands for the sequencer, projects and user */
+#define LNP_ED_SEQ LNP_SEQ_UI            /* presets over USB (editor.c; the web editor, option B: off) */
+#endif
 #define SONG_REC (LNP_SEQ_UI ? song.rec : 0u)
 #define FT_ON (LNP_SEQ_UI ? ft_on : 0u)
 static volatile uint8_t ft_on;           /* (SLOOP's: a free take runs; declared here for FT_ON) */

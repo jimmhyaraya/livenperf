@@ -241,6 +241,35 @@ int main(void)
     CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2) == 5u, "B2: a save on the unit during the transfer: rc 5");
     between = 0;
     CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2) == 0, "B2: sent again: rc 0");
+    /* (Auditor H1) Show entered during a transfer, SLOOP's settings (id 1): the commit writes nothing, rc 6 */
+    {
+        static uint8_t sb[4096];
+        uint32_t sl;
+        CHECK(bk_list() > 0 && list_has[1] && (sl = list_len[1]) && sl <= sizeof sb && bk_get(1, sb, sl) == sl,
+              "H1: settings read");
+        w = fl_erases + fl_progs;
+        saves_left = 0;
+        between = 0;
+        lnp_show = 0;
+        {
+            uint8_t a[12];
+            uint32_t n2 = 0, pos;
+            a[n2++] = 0; a[n2++] = 1; n2 += w35(a + n2, sl); n2 += w35(a + n2, st_crc32(sb, sl));
+            ed(ED_BK_PUT, a, n2);
+            CHECK(rx_n >= 9 && rx_last[7] == 0u, "H1: begin rc 0");
+            for (pos = 0; pos < sl; pos += 256) {
+                uint8_t d[700];
+                uint32_t c = sl - pos > 256 ? 256 : sl - pos, m = 0;
+                d[m++] = 1; d[m++] = 1; m += w35(d + m, pos); m += pack7(d + m, sb + pos, c);
+                ed(ED_BK_PUT, d, m);
+            }
+            lnp_show = 1;
+            a[0] = 2; a[1] = 1;
+            ed(ED_BK_PUT, a, 2);
+            CHECK(rx_n >= 9 && rx_last[7] == 6u && fl_erases + fl_progs == w, "H1: Show before the commit: rc 6, nothing written");
+            lnp_show = 0;
+        }
+    }
     /* (Auditor B0, B1) in Show, nothing written: rc 6 (3 playing); the samples neither while playing nor in Show */
     w = fl_erases + fl_progs;
     lnp_show = 1;
@@ -297,6 +326,13 @@ int main(void)
         CHECK(lnp_cur == 2 && !trk[0].p[P_MUTE] && !trk[1].p[P_MUTE] && trk[2].p[P_MUTE] && lnp_tsnd[0] == 0 &&
                   lnp_tsnd[1] == 1 && trk[0].p[P_LEVEL] == lv && !lnp_unsaved(),
               "D2: loaded, T1 and T2 heard with the sounds they had, T3 silent, nothing unsaved");
+        {
+            char a1[16], t1[13];
+            lnp_snd_label(a1, 2, 0);
+            trk_short_name(0, t1);
+            t1[8] = 0;
+            CHECK(strcmp(a1, t1) == 0 && strcmp(a1, "--") != 0, "D2: sound 1 named as T1's sound (%s, %s)", a1, t1);
+        }
         trk[0].p[P_LEVEL] = (int16_t)(lv > 60 ? 40 : 90);
         ui_400ms();
         CHECK(lnp_unsaved(), "D2: T1's level changed: unsaved");

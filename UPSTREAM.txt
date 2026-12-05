@@ -83,7 +83,7 @@ editor.c      ed_backup (LIST)    lnp_on_bk_list()              what waits to be
 editor.c      ed_backup (PUT)     lnp_on_bk_id()                a begin for 40..49 is taken
 editor.c      ed_bk_commit        lnp_on_bk_commit()            40..49 checked, stored, read again
 editor.c      ed_flash_busy       lnp_flash_busy()              no flash write while playing or in Show
-editor.c      ed_backup (PUT)     lnp_flash_rc()                a begin refused at once: 3 playing, 6 Show
+editor.c      ed_backup (PUT)     lnp_flash_rc()                begin and commit (every id) refused: 3 playing, 6 Show
 editor.c      SMP_BEGIN..END      lnp_flash_busy(), lnp_flash_rc()  the samples as every other write (6.)
 ui_draw.c     graph_signature     lnp_sig()                     redraw LIVEnPERF's pages when they change
 ui_draw.c     draw_graph          lnp_on_draw_graph(),          the drums' pages in the standard frame; the
@@ -145,6 +145,10 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     step_edit, the NOTES page; ui_draw.c the STEPS and ROLL graphs, the NOTES columns; editor_live.c ed_live
     (REC, UNDO, ERASE, the pattern tools, the chains); project.c proj_import (no project from an older SLOOP).
   - fx.c mix_block: GLO > TEXTURE only with LNP_TEXTURE=1 (its host tests).
+  - editor.c: with LNP_ED_SEQ=1 only (lnp_seq.h; LNP_SEQ_UI's value by default): STEP_GET / SET, PROJECT, UP_*,
+    TRACK_MIX, TRACK_STEP, DRUM_STEP, LOCK_*, MICRO_*, FILL_*, LIVE (editor_live.c) and the step pushes (WATCH's
+    STEP_CHANGED, ed_step_*). LIVEnPERF's web editor uses BK_* and the sound commands (option B, Jim 2026-12-05);
+    tests/editor_fuzz.sh builds editor_repro with LNP_ED_SEQ=1.
 4b. Data and identity (tables, colours, texts)
   - params.c: ARP mode PAT, HOLD TGL, the GLO pages (PLAY, MIDI 3 / 4, SETUP), the SAVE pages by level, ARP PAT,
     FILTER's TYPE only, short names DRMAP / RMT.

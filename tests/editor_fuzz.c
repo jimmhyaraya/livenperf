@@ -13,6 +13,9 @@
  * A failure prints the last operations (the reproducer) and aborts. */
 #include <stddef.h>
 #include "editor_host.c"
+#ifndef ED_LIVE                                         /* (LIVEnPERF: LNP_ED_SEQ off, 77 an unknown command: still sent) */
+#define ED_LIVE 77u
+#endif
 #include <sanitizer/common_interface_defs.h>
 
 static uint32_t sd = 1;

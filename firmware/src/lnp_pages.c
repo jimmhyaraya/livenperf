@@ -106,7 +106,15 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
     const lnp_snd_t *d = &lnp_song(k)->snd[n % LNP_SND];
     uint32_t i;
     if (d->kind == LNP_SND_EMPTY) {
+        char nm[13];
+        for (i = 0; k == lnp_cur && i < NPART && lnp_tsnd[i] != n % LNP_SND; i++)
+            ;
         str_cpy(b, "--", 9);
+        if (k == lnp_cur && i < NPART) {                 /* (an empty sound a track has taken, QA D2: the track's) */
+            trk_short_name(i, nm);
+            nm[8] = 0;
+            str_cpy(b, nm, 9);
+        }
         return;
     }
     for (i = 0; i < 8u && d->name[i] >= 32 && d->name[i] < 127; i++)

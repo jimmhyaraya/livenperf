@@ -35,6 +35,10 @@ enum { ED_INFO = 1, ED_GET, ED_SET, ED_DUMP, ED_DESC, ED_STEP_GET, ED_STEP_SET, 
 /* v11 (SLOOP 2.7): backup object 11 = your theme (gfx.c theme_t), the editor's Theme page */
 /* v12 (SLOOP 2.7): LIVE = 77, editor_live.c: the LIVE page (transport, sections, mix keys, punch-in FX, REC, undo) */
 #define ED_PROTO 12u                                   /* the protocol version INFO ends with */
+/* LIVEnPERF (the web editor, option B, Jim 2026-12-05): its own editor reads and writes blocks (BK_*, lnp_bk.c) and
+ * edits sounds (GET / SET / DESC / DUMP / PRESET / NAMES / TRACK / TRACK_DUMP / TRACK_PARAM / WATCH, FM6, SYN kits,
+ * samples). SLOOP's steps, locks, nudges, fill conditions, LIVE page, projects, track mix and user presets over USB:
+ * compiled with LNP_ED_SEQ only (lnp_seq.h; the code kept, as LNP_SEQ_UI keeps the sequencer) */
 
 static uint8_t ed_out[600];
 static uint32_t ed_n;
@@ -169,13 +173,16 @@ static struct {
     uint32_t pos, last_ms, run_ms, resets;
     int16_t v[ED_NV];                                    /* TSEL->p[], then song.g[] */
     uint16_t t[ED_NV];                                   /* ms (low 16 bits) of the last push */
+#if LNP_ED_SEQ
     uint32_t st[NSTEP];                                  /* step signatures */
+#endif
     int16_t tv[ED_NT];                                   /* v4: trk[k].p[ED_TIDS[j]] at k * 3 + j */
     uint16_t tt[ED_NT];
     uint32_t tpos;
 } ed_w;
 
 UI_SMALL static int16_t *ed_val(uint32_t i) { return i < P_COUNT ? &TSEL->p[i] : &song.g[i - P_COUNT]; }
+#if LNP_ED_SEQ
 UI_SMALL static uint32_t ed_step_sig(const track_t *t, uint32_t i)   /* all 10 bytes (a drum step's lanes too), v7: + its nudge and locks, v8: + its condition */
 {
     const uint8_t *b = (const uint8_t *)&t->step[i % NSTEP];
@@ -271,13 +278,16 @@ UI_SMALL static void ed_step_in(track_t *t, uint32_t i, const uint8_t *a, uint32
         }
     }
 }
+#endif
 UI_SMALL static void ed_shadow(void)                              /* the editor is in sync */
 {
     uint32_t i;
     for (i = 0; i < ED_NV; i++)
         ed_w.v[i] = *ed_val(i);
+#if LNP_ED_SEQ
     for (i = 0; i < NSTEP; i++)
         ed_w.st[i] = ed_step_sig(TSEL, i);
+#endif
     for (i = 0; i < ED_NT; i++)
         ed_w.tv[i] = trk[i / 3u].p[ED_TIDS[i % 3u]];
     ed_w.eng = (uint8_t)ed_eng(TSEL);
@@ -319,6 +329,7 @@ UI_SMALL static void ed_sync(void)                                /* main loop *
         ed_send();
         return;
     }
+#if LNP_ED_SEQ
     for (i = 0; i < NSTEP && n < ED_PUSH_MAX; i++) {
         uint32_t h = ed_step_sig(TSEL, i);
         if (h == ed_w.st[i])
@@ -332,6 +343,7 @@ UI_SMALL static void ed_sync(void)                                /* main loop *
         ed_send();
         n++;
     }
+#endif
     for (i = 0; i < ED_NV && n < ED_PUSH_MAX; i++) {    /* round robin: nothing starves */
         uint32_t k = (ed_w.pos + i) % ED_NV;
         int16_t v = *ed_val(k);
@@ -476,6 +488,8 @@ UI_SMALL static uint32_t ed_bk_commit(void)
 {
     uint8_t *raw = ED_BK_RAW;
     uint32_t id = ed_bk_id, n = ed_bk_len;
+    if (lnp_flash_busy())                                 /* (LIVEnPERF: PLAY or Show since the begin, every id: */
+        return lnp_flash_rc();                            /* nothing written; Auditor H1) */
     if (ed_bk_pos != n || st_crc32(raw, n) != ed_bk_crc)
         return 2;
     if (id == 1u)
@@ -671,7 +685,9 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
 #include "editor_fm6.c"                               /* v9: the FM6 patches (68..71) */
 #include "editor_dsyn.c"                              /* v10: the SYN drum kits (72..76) */
 
+#if LNP_ED_SEQ
 #include "editor_live.c"                              /* v12: the LIVE page (77) */
+#endif
 
 UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0 and F7 */
 {
@@ -698,11 +714,13 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         return;
     }
     switch (cmd) {
+#if LNP_ED_SEQ
     case ED_LIVE:                                          /* v12: the LIVE page */
         if (na < 1u)
             return;
         ed_live(a, na);
         break;
+#endif
     case ED_INFO:
         ed_str("FELUCCA " FELUCCA_VERSION, 24);
         ed_b(NENGINES);
@@ -758,6 +776,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             for (i = 0; i <= (uint32_t)(d->max - d->min) && i < 64u; i++)   /* (the 34 drum kits) */
                 ed_str(d->names[i], 8);
         break;
+#if LNP_ED_SEQ
     case ED_STEP_GET:
     case ED_STEP_SET:
         if (na < 1u || a[0] >= NSTEP)
@@ -772,6 +791,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         ed_b(a[0]);
         ed_step_out(TSEL, a[0]);
         break;
+#endif
     case ED_PRESET:                                        /* engine, preset */
         if (na < 2u || a[0] >= NENGINES)
             return;
@@ -782,6 +802,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         ed_b(ed_eng(TSEL));
         ed_b(TSEL->preset);
         break;
+#if LNP_ED_SEQ
     case ED_PROJECT:                                       /* 0 = load, 1 = save, 2 = query; slot 0..3 */
         if (na < 2u || a[0] > 2u)
             return;
@@ -800,6 +821,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         ed_b(a[1] & 3u);
         ed_b(project_used(a[1] & 3u));
         break;
+#endif
     case ED_NAMES:                                         /* preset names of an engine */
         if (na < 1u || a[0] >= NENGINES)
             return;
@@ -869,6 +891,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             ed_b(usr_nz[i] ? (h->data_len + 1023u) / 1024u : 0u);
         }
         break;
+#if LNP_ED_SEQ
     case ED_UP_LIST: {                                     /* start, count -> start, count, total, per slot: used, engine, name */
         uint32_t s0, cnt;
         if (na < 2u)
@@ -964,6 +987,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         ed_b(a[0]);
         ed_b(a[0] >= UP_SLOTS ? 1u : ed_flash_busy() ? 3u : up_put(a[0], 0) ? 2u : 0u);
         break;
+#endif
     case ED_WATCH:                                         /* on -> on */
         if (na < 1u)
             return;
@@ -994,6 +1018,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         }
         ed_b(song.solo & 15u);                            /* v5: the tracks soloed */
         break;
+#if LNP_ED_SEQ
     case ED_TRACK_MIX: {                                   /* track [, level v14, mute] -> track, level, mute */
         track_t *t;
         int16_t *lv;
@@ -1016,6 +1041,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         ed_b(t->p[P_MUTE] != 0);
         break;
     }
+#endif
     case ED_TRACK_DUMP:                                    /* track -> track, engine, preset, P_COUNT x v14 */
         if (na < 1u || a[0] >= NTRK)
             return;
@@ -1025,6 +1051,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         for (i = 0; i < P_COUNT; i++)
             ed_v(trk[a[0]].p[i]);
         break;
+#if LNP_ED_SEQ
     case ED_TRACK_STEP:                                    /* track, index [, step] -> track, index, step (as STEP_GET) */
         if (na < 2u || a[0] >= NTRK || a[1] >= NSTEP)
             return;
@@ -1074,6 +1101,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             ed_b(rt >> (7u * i));
         break;
     }
+#endif
     case ED_TRACK_PARAM: {                                 /* track, id [, v14] -> track, id, v14 */
         track_t *t;
         if (na < 2u || a[0] >= NTRK || a[1] >= P_COUNT)
@@ -1092,6 +1120,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         break;
     }
     /* v7 (SLOOP 2.4): the parameter locks and nudges of a track (core.h plock_t / micro, seq.c lock_step) */
+#if LNP_ED_SEQ
     case ED_LOCK_GET: {                                    /* track -> track, n, n x (step, param, v14) */
         const track_t *t;
         uint32_t n = 0;
@@ -1189,6 +1218,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         ed_b(step_fill(t, a[1]));
         break;
     }
+#endif
     default:
         return;
     }

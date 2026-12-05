@@ -21,8 +21,9 @@ S=${2:-1}
 "$OUT/editor_fuzz" 4 1 "$S"                  # every command over every engine / track / id / step
 "$OUT/editor_fuzz" 5 "$N" "$S"               # MIDI in only, then no note may be left held
 "$OUT/editor_fuzz" 6 $((N / 100)) "$S"       # backup / section / autosave round trips give the project back
-# the reproducers of what it found (tests/editor_repro.c): each must run clean once fixed
-${CC:-cc} -O1 -g -w -fsanitize=address,undefined -fno-sanitize=shift-base,signed-integer-overflow -fno-sanitize-recover=all \
+# the reproducers of what it found (tests/editor_repro.c): each must run clean once fixed (LNP_ED_SEQ: repro 2 stores
+# its user preset with UP_PUT, an editor command LIVEnPERF compiles out)
+${CC:-cc} -DLNP_ED_SEQ=1 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=shift-base,signed-integer-overflow -fno-sanitize-recover=all \
     -I"$OUT/gen" -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/editor_repro" tests/editor_repro.c -lm
 for r in 1 2 3; do "$OUT/editor_repro" $r; done
 # (2.8.4) power-on after an install: the parts sound as their sounds, a working project Clipper left: default sounds
