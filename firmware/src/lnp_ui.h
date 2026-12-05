@@ -40,7 +40,7 @@ static uint32_t lnp_level(const page_t *p);                     /* a SAVE page's
 /* USR4 and USR3+4 out of the kits the knobs and Program Change reach (USR4's flash holds the songs) */
 #define LNP_KIT_OFF(k) ((k) == DRUM_USR + 3u || (k) == DRUM_PAIR)
 static int16_t lnp_kit_step(int32_t k, int32_t s);
-static const char *lnp_up_name(void);                           /* USER SAVE: the sound's name (Jim N8; lnp_pages.c) */
+static const char *lnp_up_name(char *nm);                       /* USER SAVE: the sound's name (Jim N8; lnp_pages.c) */
 
 /* the hooks: one call each in the interface (UPSTREAM.txt lists where) */
 static void lnp_on_open_family(uint32_t fam);                   /* ui.c */

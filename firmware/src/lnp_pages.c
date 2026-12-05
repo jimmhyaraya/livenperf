@@ -135,16 +135,15 @@ UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
     return 1;
 }
 /* USER SAVE (Jim N8): the sound's name, as the footer shows it (upreset.c up_ui; moved from there 2026-12-05) */
-UI_SMALL static const char *lnp_up_name(void)
+UI_SMALL static const char *lnp_up_name(char *nm)                 /* nm: 16 bytes, the caller's */
 {
-    static char nm[16];
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
     nm[0] = 0;
     if (!LNP_SEQ_UI && !lnp_foot_name(song.sel, nm)) {
         if (user_of(TSEL) < UP_SLOTS)
             up_name(user_of(TSEL), nm);
         else if (e->npresets)
-            str_cpy(nm, e->presets[TSEL->preset % e->npresets].name, sizeof nm);
+            str_cpy(nm, e->presets[TSEL->preset % e->npresets].name, 16);
     }
     return nm;
 }

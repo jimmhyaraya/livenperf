@@ -374,7 +374,10 @@ UI_SMALL static void up_ui(uint32_t op, uint32_t k)     /* 0 load, 1 erase, 2 sa
         ui_message("STOP BEFORE SAVE");
         return;
     }
-    rc = op == 1u ? up_put(k, 0) : up_store(k, lnp_up_name());   /* (LIVEnPERF, Jim N8: the sound's name; lnp_pages.c) */
+    {
+        char nm[16];
+        rc = op == 1u ? up_put(k, 0) : up_store(k, lnp_up_name(nm));   /* (LIVEnPERF, Jim N8: the sound's name; lnp_pages.c) */
+    }
     if (rc == 3)
         ui_message("NO FLASH");                        /* (no RAM mirror to keep it in) */
     else if (rc)
