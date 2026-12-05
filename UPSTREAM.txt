@@ -99,12 +99,12 @@ ui_input.c    layer_tap           lnp_on_layer_tap(),           SEQ is the rhyth
                                   lnp_on_drum_open(),           on the drums opens KIT; SAVE twice goes a level
                                   lnp_save_tap()                down
 ui_input.c    layers_input        lnp_hold()                    SAVE / SEQ / EDIT held (their hold is ours)
-ui_input.c    ui_input            lnp_on_ui_input()             HOME held 3 s, RF-11's question, Show's controls
+ui_input.c    ui_input            lnp_on_ui_input()             HOME held 3 s, RF-11's question, Show's controls,
+                                                            PRESETS walks the levels in rehearsal
 ui_input.c    ui_input            lnp_on_menu_home()            HOME in the menu: a level up
 ui_input.c    ui_input            lnp_on_rec_tap()              REC is the tap tempo (no recording)
 ui_input.c    ui_input            lnp_on_home_tap()             HOME a level up
 ui_input.c    ui_input            lnp_on_oct()                  recording PAT: OCT- a rest, OCT+ a tie
-ui_input.c    ui_input            lnp_on_preset_enc()           PRESETS walks the song's sounds
 ui_input.c    ui_input            lnp_kit_step()                the kits skip USR4
 ui_input.c    ui_input            lnp_on_knob()                 STAGE's performance knobs
 ui_input.c    (end)               #include "lnp_ui.c"           the interface's hooks

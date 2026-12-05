@@ -55,6 +55,12 @@ static void scn_knob(uint32_t g, uint32_t slot, int32_t steps)
         lnp_level_down(GR_LSCN);
     lnp_knob(g, slot, steps);
 }
+static void wheel(int32_t d)                              /* a PRESETS detent, then past the wheel's pause */
+{
+    encs[panel.enc[EN_PRESET]] += d;
+    frames(2);
+    fm1_ms += 200;
+}
 static void open_page(uint8_t graph)
 {
     uint32_t i;
@@ -793,18 +799,51 @@ int main(void)
             frames(3);
             open_page(GR_LSONG);
         }
-        {                                                /* PRESETS on STAGE: the song's next sound on the track */
-            uint32_t s0;
+        {                                                /* PRESETS in rehearsal (Jim, UX Expert 2026-12-05): the levels */
+            uint32_t s0 = lnp_tsnd[0], w = fl_erases + fl_progs, k;
+            static const uint8_t LV[] = {GR_LSET, GR_LSONG, GR_LSCN, GR_LSND};
             go_home();
             song.sel = 0;
             lnp_stage = 1;
-            s0 = lnp_tsnd[0];
-            encs[panel.enc[EN_PRESET]] += 2;
-            frames(3);
-            CHECK(lnp_stage && lnp_tsnd[0] != s0, "STAGE, PRESETS: the song's next sound (%u, was %u)", lnp_tsnd[0], s0);
-            encs[panel.enc[EN_PRESET]] -= 2;
-            frames(3);
-            CHECK(lnp_tsnd[0] == s0, "STAGE, PRESETS back: the sound before (%u)", lnp_tsnd[0]);
+            wheel(-1);
+            CHECK(lnp_stage, "wheel: STAGE, up: stays (no wrap)");
+            for (k = 0; k < 4u; k++) {
+                wheel(1);
+                CHECK(!lnp_stage && cur_page()->graph == LV[k], "wheel: down to level %u (graph %u)", (unsigned)k + 1u,
+                      (unsigned)cur_page()->graph);
+            }
+            CHECK(lnp_set.slot[lnp_pos] == lnp_cur || lnp_set.n == 0u, "wheel: SETLIST on the song loaded");
+            wheel(1);
+            CHECK(on_drum_page() || cur_page()->fam == FAM_EDIT, "wheel: level 5, the sound's EDIT");
+            wheel(1);
+            CHECK(on_drum_page() || cur_page()->fam == FAM_EDIT, "wheel: level 5, down: stays");
+            encs[panel.enc[EN_PRESET]] -= 1;             /* two detents inside the pause: one level */
+            frames(1);
+            encs[panel.enc[EN_PRESET]] -= 1;
+            frames(1);
+            CHECK(cur_page()->graph == GR_LSND, "wheel: a pause after each level (graph %u)", (unsigned)cur_page()->graph);
+            fm1_ms += 200;
+            for (k = 0; k < 4u; k++)
+                wheel(-1);
+            CHECK(lnp_stage, "wheel: back up to STAGE");
+            CHECK(lnp_tsnd[0] == s0 && fl_erases + fl_progs == w, "wheel: nothing loaded or written");
+            lnp_stage = 0;
+            open_page(GR_LGRV);
+            wheel(-1);
+            CHECK(cur_page()->graph == GR_LSCN, "wheel: GROOVES, up: PARTS");
+            open_page(GR_LGRV);
+            lnp_level_down(GR_LGRV);
+            frames(2);
+            CHECK(on_drum_page() && !drum_page, "wheel: GROOVES, SAVE: the GRID");
+            wheel(1);
+            CHECK(on_drum_page() && !drum_page, "wheel: the GRID, down: nothing");
+            wheel(-1);
+            CHECK(cur_page()->graph == GR_LGRV, "wheel: the GRID, up: GROOVES (graph %u)", (unsigned)cur_page()->graph);
+            open_family(FAM_GLO);
+            k = ui.page;
+            wheel(1);
+            CHECK(ui.page == k && cur_page()->fam == FAM_GLO, "wheel: GLO, nothing");
+            go_home();
             lnp_stage = 0;
         }
         {                                                /* REC held 1 s: no MUTE */

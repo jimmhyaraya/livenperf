@@ -77,7 +77,8 @@ UI_SMALL static void lnp_stage_draw(void)
                    (uint32_t)song.g[G_DUST] * 0x27D4EB2Du ^ (uint32_t)lnp_pon * 0x165667B1u ^
                    (uint32_t)lnp_qscn * 0x2F0B3u ^ lnp_qsong * 0x61C8u ^ (lnp_end_s != LNP_S_NONE) * 0x7A3Bu ^
                    (uint32_t)lnp_drop * 0x1B873u ^ (uint32_t)ci_on * 0x3C6EFu ^
-                   (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE ? (ui.frame / 8u) & 1u : 0u) * 0x5BD1u;
+                   (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE ? (ui.frame / 8u) & 1u : 0u) * 0x5BD1u ^
+                   (fm1_ms / 4000u & 1u) * 0x2B5Fu;   /* (the rehearsal's hint, in turns) */
     int32_t at = lnp_set_index(lnp_cur), nx;
     if (!ui.force && sig == lnp_stage_sig)
         return;
@@ -213,7 +214,8 @@ UI_SMALL static void lnp_stage_draw(void)
         cv_text(4, 44, &FONT_S, b, C_AMB);
     }
     {
-        const char *h = lnp_show ? LNP_HINT : lnp_cur == LNP_NONE ? "SAVE: NEW SONG" : "SAVE:SETLIST  HOME 3S:SHOW";
+        const char *h = lnp_show ? LNP_HINT : lnp_cur == LNP_NONE ? "SAVE: NEW SONG" : (fm1_ms / 4000u) & 1u ?
+                        "PRESETS: A LEVEL UP / DOWN" : "SAVE:SETLIST  HOME 3S:SHOW";   /* (the wheel's levels, in turns) */
         cv_text(120 - (int32_t)text_w(&FONT_S, h) / 2, 87, &FONT_S, h, C_DIM);
     }   /* the stage's buttons */
     nx = lnp_cue != LNP_NONE ? (int32_t)lnp_cue : at >= 0 && at + 1 < (int32_t)lnp_set.n ? lnp_set.slot[at + 1] : -1;
@@ -767,6 +769,72 @@ UI_SMALL static void lnp_home_tap(void)
         if (n < LNP_SND)
             lnp_snd_sel = (uint8_t)n;
         lnp_open_graph(GR_LSND);
+    }
+}
+/* PRESETS in rehearsal (Jim, UX Expert 2026-12-05): the tree's levels, one a detent, a pause after each: 0 STAGE, 1
+ * SETLIST (on the song loaded), 2 SONG, 3 PARTS (the part playing), 4 SOUNDS (the selected track's sound), 5 its first
+ * EDIT page (DR: KIT). Nothing loaded, made or erased; no wrap. GROOVES goes up to PARTS, the GRID to GROOVES; GLO, the
+ * menu and a layer held: nothing. No song: STAGE and SETLIST only. Read first, so nothing else sees the wheel */
+UI_SMALL static void lnp_lvl_wheel(void)
+{
+    static uint32_t t0;
+    const page_t *pg = cur_page();
+    int32_t s, d, lv, to;
+    uint32_t i, n;
+    if (LNP_SEQ_UI || ui.menu || ui.hold_kind || layer_now() != LY_PLAY || !(s = panel_enc(EN_PRESET)))
+        return;
+    if (fm1_ms - t0 < 150u || (!lnp_stage && !ui.home && pg->fam == FAM_GLO))
+        return;
+    d = s > 0 ? 1 : -1;
+    t0 = fm1_ms;
+    if (lnp_stage)
+        lv = 0;
+    else if (on_drum_page() && !drum_page) {             /* the GRID: up to GROOVES, nothing below */
+        if (d < 0)
+            lnp_open_graph(GR_LGRV);
+        return;
+    } else if (ui.home || pg->scope == SC_TRK)
+        lv = 2;
+    else if (on_drum_page() || pg->fam != FAM_SAVE)
+        lv = 5;
+    else
+        lv = lnp_level(pg) == 5u ? 4 : (int32_t)lnp_level(pg);   /* (GROOVES: beside SOUNDS) */
+    to = clamp(lv + d, 0, lnp_cur == LNP_NONE ? 1 : 5);
+    if (to == lv)
+        return;
+    ui.force = 1;
+    switch (to) {
+    case 0:
+        if (on_drum_page())
+            lnp_open_graph(GR_LSND);                     /* (the drum screen reads the buttons: off it first) */
+        lnp_stage = 1;
+        break;
+    case 1:
+        for (i = 0; i < lnp_set.n && lnp_set.slot[i] != lnp_cur; i++)
+            ;
+        if (i < lnp_set.n)
+            lnp_pos = (uint8_t)i;
+        lnp_open_graph(GR_LSET);
+        break;
+    case 2:
+        lnp_open_graph(GR_LSONG);
+        break;
+    case 3:
+        lnp_scn_sel = lnp_scene;
+        lnp_open_graph(GR_LSCN);
+        break;
+    case 4:
+        n = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u];
+        if (n < LNP_SND)
+            lnp_snd_sel = (uint8_t)n;
+        lnp_open_graph(GR_LSND);
+        break;
+    default:
+        if (is_drum(TSEL))
+            studio_open(SC_DRUM);                        /* (it opens on KIT) */
+        else
+            open_family(FAM_EDIT);
+        break;
     }
 }
 /* SEQ tapped: GROOVES, and from there the drum track's GRID (and back) */

@@ -73,5 +73,5 @@ static int lnp_on_menu_home(uint32_t home);
 static uint32_t lnp_on_rec_tap(uint32_t pressed);
 static int lnp_on_home_tap(void);
 static int lnp_on_oct(uint32_t b);
-static void lnp_on_preset_enc(void);
+static void lnp_lvl_wheel(void);
 static int lnp_on_knob(uint32_t k, int32_t s);

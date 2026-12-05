@@ -105,6 +105,7 @@ static void lnp_grid_title(char *b) { b[0] = 0; }
 static int lnp_save_tap(void) { return 0; }
 static void lnp_home_tap(void) {}
 static void lnp_snd_step(int32_t d) { (void)d; }
+static void lnp_lvl_wheel(void) {}
 static void lnp_seq_tap(void) {}
 static int lnp_act_knob(uint32_t slot, int32_t steps) { (void)slot; (void)steps; return 0; }
 static void lnp_act_cols(uint32_t from) { (void)from; }

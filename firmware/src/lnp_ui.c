@@ -181,11 +181,12 @@ UI_SMALL static int32_t lnp_foot_badge(const track_t *t, char *en)
     return cv_text(4, 20, &FONT_S, en, C_BLACK) + 2;
 }
 /* the footer's depth (Jim, UX Expert 2026-12-05): five marks down the right edge, the tree's levels from SETLIST (top)
- * to the sound's pages (bottom), lit down to where you are; none on GLO, the menu, STAGE. Its shape is a table (the
- * logo's, still being chosen): each mark's width and left offset, 2 px high every 3 px. Its tones the palette's, top
+ * to the sound's pages (bottom), lit down to where you are; none on GLO, the menu, STAGE. Its shape is a table (a
+ * pick's outline): each mark two rows of 1 px, every 3 px, centred. Its tones the palette's, top
  * to bottom C_HI .. C_GRAY with the halves between (in AMBER #FFE2B0 #FFCB7D #FFB54A #D8922F #B07020); unlit C_LINE.
  * Drawn in the footer's canvas; the room it takes (the title moves left by it) */
-static const uint8_t LNP_DEPTH_W[5] = {11, 9, 7, 5, 3}, LNP_DEPTH_X[5] = {0, 1, 2, 3, 4};   /* (a pick: bars) */
+/* a pick's outline (Jim 2026-12-05, variant 2): each bar's two rows, centred in 11 px */
+static const uint8_t LNP_DEPTH_W[10] = {9, 11, 11, 11, 11, 9, 7, 5, 3, 1};
 #define LNP_DEPTH_WMAX 11
 UI_SMALL static uint16_t lnp_mix565(uint16_t a, uint16_t b)     /* halfway between two RGB565 colours */
 {
@@ -206,8 +207,9 @@ UI_SMALL static int32_t lnp_foot_depth(void)
         lv = lnp_level(pg) == 5u ? 4u : lnp_level(pg);   /* (GROOVES: beside SOUNDS) */
     c[0] = C_HI, c[2] = C_AMB, c[4] = C_GRAY;
     c[1] = lnp_mix565(c[0], c[2]), c[3] = lnp_mix565(c[2], c[4]);
-    for (i = 0; i < 5u; i++)
-        cv_rect(238 - LNP_DEPTH_WMAX + LNP_DEPTH_X[i], 21 + 3 * (int32_t)i, LNP_DEPTH_W[i], 2, i < lv ? c[i] : C_LINE);
+    for (i = 0; i < 10u; i++)
+        cv_rect(238 - LNP_DEPTH_WMAX + (LNP_DEPTH_WMAX - LNP_DEPTH_W[i]) / 2, 21 + 3 * (int32_t)(i >> 1) + (int32_t)(i & 1u),
+                LNP_DEPTH_W[i], 1, i >> 1 < lv ? c[i >> 1] : C_LINE);
     return LNP_DEPTH_WMAX + 4;
 }
 /* LIVEnPERF (Jim 2026-12-04, screens 41, 42 "out of the norm"): KIT and SOUND in the pages' own frame: the header,
@@ -509,6 +511,7 @@ UI_SMALL static int lnp_on_ui_input(uint32_t pressed, uint32_t home)
         lnp_show_input(pressed, home);
         return 1;
     }
+    lnp_lvl_wheel();                                     /* rehearsal: PRESETS walks the tree's levels (lnp_stage.c) */
     return 0;
 }
 UI_SMALL static int lnp_on_menu_home(uint32_t home) /* the menu: HOME a level up, ABOUT -> the menu -> SETUP */
@@ -558,15 +561,6 @@ UI_SMALL static int lnp_on_oct(uint32_t b)          /* recording PAT: OCT- a res
     if (!arp_pat_ev(b == B_OCTDN ? 0xC0u : 0x80u))
         ui_message("PAT FULL: UNDO / CLEAR");
     return 1;
-}
-UI_SMALL static void lnp_on_preset_enc(void)       /* PRESETS on STAGE and the song's pages: the song's sounds */
-{
-    int32_t s;
-    const page_t *pg = cur_page();
-    if (!LNP_SEQ_UI && (lnp_stage || (!ui.home && lnp_level(pg) >= 2u && lnp_level(pg) <= 4u && pg->graph != GR_BROWSE &&
-                                      pg->graph != GR_USER)) &&   /* (the library beside SOUNDS: SLOOP's browsing) */
-        (s = panel_enc(EN_PRESET)) != 0)
-        lnp_snd_step(s > 0 ? 1 : -1);
 }
 UI_SMALL static int lnp_on_knob(uint32_t k, int32_t s)   /* on STAGE, the performance knobs (not the page under it) */
 {
