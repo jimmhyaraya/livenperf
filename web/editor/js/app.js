@@ -5,7 +5,7 @@ import { Store } from "./store.js";
 import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js";
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 
-export const EDITOR_VERSION = "0.1.10";
+export const EDITOR_VERSION = "0.1.11";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || ((navigator.language || "").startsWith("es") ? "es" : "en");
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -254,7 +254,7 @@ function midiChannels(so) {
   const f = (label, input) => h("label", { class: "f" }, h("span", {}, label), input);
   return [
     f(T("chPlay"), sel([[1, T("off")], ...ch(2)], m.play, (v) => { m.play = v; render(); })),
-    f(T("chPedal"), sel([[0, T("off")], [1, T("same")], ...ch(2)], m.pedal, (v) => { m.pedal = v; render(); })),
+    f(T("chPedal"), sel([[0, T("off")], [1, T("sameCtrl")], ...ch(2)], m.pedal, (v) => { m.pedal = v; render(); })),
     f(T("chCtrl"), sel([[0, T("off")], [1, T("same")], ...ch(2)], m.ctrl, (v) => { m.ctrl = v; render(); })),
     h("label", { class: "f row" }, h("input", { type: "checkbox", checked: !!m.multi, onchange: (e) => { m.multi = e.target.checked ? 1 : 0; touched(); } }), h("span", {}, T("chMulti"))),
   ];
