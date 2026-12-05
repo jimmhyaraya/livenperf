@@ -3331,22 +3331,23 @@ static void events_block(uint32_t n)
             ft_bars = 0xFF;
         }
     }
-    if (ci_on) {                                    /* the count-in: 4 beats at the tempo, then go */
-        if ((!rec_wait && !lnp_ci_e) || song.playing) {
+    if (ci_on && lnp_ci_e && !rec_wait)
+        lnp_count_in(n);                            /* LIVEnPERF: COUNT IN, the song's bar in eighths (lnp_seq.c) */
+    else if (ci_on) {                               /* the count-in: 4 beats at the tempo, then go */
+        if (!rec_wait || song.playing) {
             ci_on = 0;                              /* (REC cancelled it, or it started some other way) */
         } else {
-            uint32_t b, e = lnp_ci_e && !rec_wait;  /* (LIVEnPERF: the song's bar, in eighths) */
+            uint32_t b;
             ci_u += n * (uint32_t)song.g[G_BPM];
-            b = ci_u / (e ? BEAT_U / 2u : BEAT_U);
-            if (b >= (e ? lnp_ci_e : 4u)) {
+            b = ci_u / BEAT_U;
+            if (b >= 4u) {
                 ci_on = 0;
                 seq_start();
-                if (song.playing && rec_wait)
+                if (song.playing)
                     rec_begin();
             } else if (b != ci_beat) {
                 ci_beat = (uint8_t)b;
-                if (!e || !(b % (lnp_ci_c ? lnp_ci_c : 2u)))
-                    click_on(0);
+                click_on(0);
             }
         }
     }

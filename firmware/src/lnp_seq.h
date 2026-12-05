@@ -91,5 +91,6 @@ static void lnp_on_key_down(uint32_t k, uint32_t sel);
 static void lnp_on_key_up(uint32_t k);
 static void lnp_on_mel_tick(track_t *t);
 static void lnp_grid_block(void);
+static void lnp_count_in(uint32_t n);
 static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
 static void lnp_on_ui_req(void);

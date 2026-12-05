@@ -213,6 +213,27 @@ static void lnp_grid_block(void)
     }
 }
 
+/* events_block, a count-in running: COUNT IN (v0.3), one bar of the song in eighths, a click every lnp_ci_c of them
+ * (2: the beats of 4/4, 3: of 6/8); then the transport starts (STOP or a start some other way ends it) */
+static void lnp_count_in(uint32_t n)
+{
+    uint32_t b;
+    if (song.playing) {
+        ci_on = 0;
+        return;
+    }
+    ci_u += n * (uint32_t)song.g[G_BPM];
+    b = ci_u / (BEAT_U / 2u);
+    if (b >= lnp_ci_e) {
+        ci_on = 0;
+        seq_start();
+    } else if (b != ci_beat) {
+        ci_beat = (uint8_t)b;
+        if (!(b % (lnp_ci_c ? lnp_ci_c : 2u)))
+            click_on(0);
+    }
+}
+
 /* ------------------------------------------------------- MIDI in (events_block) --- */
 /* a message on the Show channel, for the UI (1: taken, it goes nowhere else) */
 static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
