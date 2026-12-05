@@ -44,8 +44,6 @@ static const uint16_t SCALE_MASK[] = {
 static uint32_t kb_prev;
 /* per key: what its press started, so its release ends the same (whatever the layer or track is now) */
 enum { KS_NONE, KS_NOTE, KS_DRUM, KS_ROLL, KS_ERASE, KS_FX, KS_UI, KS_MOD };   /* KS_MOD: a chord modifier (2.4) */
-static uint8_t kb_lnk[27], kb_lnt[27][NPART];   /* LIVEnPERF 6.4 LINK: the other tracks a key played, their notes */
-static volatile uint8_t lnp_link;                 /* the scene's linked tracks (bit per part; lnp_song.c): the keys play them all */
 static uint8_t kb_kind[27], kb_trk[27], kb_n[27], kb_nt[27][4], kb_root[27];   /* kb_root: a chord key's note (CHORD+) */
 static int8_t kb_oct[27];                   /* the octave buttons when the key went down (arp_add: held_key, #191) */
 static uint8_t last_note = 60;
@@ -152,28 +150,7 @@ static uint32_t dyn_bit[2];              /* OCT- / OCT+: ghost / hard on the dru
 /* a layer locked open (its button held + HOME tapped: ui_input.c), LY_PLAY = none: the keys and knobs
  * stay in it with the button let go, as if it were held */
 static volatile uint8_t ly_lock = LY_PLAY;
-/* LIVEnPERF (UX v0.2, level A): the layers whose hold is off, a bit each. Rehearsal: EDIT (erase), SEQ (steps) and
- * SAVE (sections), the sequencer's; Show: all (lnp_song.c). Their buttons only tap; the keys play under them */
-#ifndef LNP_DGRID
-#define LNP_DGRID 1                      /* LIVEnPERF 7.2: the DRUMS GRID page back (the user grooves are made there) */
-#endif
-#ifndef LNP_SEQ_UI
-#define LNP_SEQ_UI 0                     /* 1: SLOOP's sequencer interface as it was (its host tests: tests/run_tests.sh) */
-#endif
-#define SONG_REC (LNP_SEQ_UI ? song.rec : 0u)
-#define FT_ON (LNP_SEQ_UI ? ft_on : 0u)
-static volatile uint8_t ft_on;
-#define LNP_LY_REH (LNP_SEQ_UI ? 0u : (1u << LY_ERASE) | (1u << LY_STEP) | (1u << LY_SONG) | (1u << LY_MIX))   /* (MIX: GLO held, SLOOP's mute / solo; off, Jim 2026-12-04) */
-static volatile uint8_t lnp_ly_off = LNP_LY_REH;
-static volatile uint8_t lnp_kb_pick;     /* Show's STAGE layer open: a key picks a scene / sound, plays nothing (lnp_song.c) */
-static uint32_t lnp_ly_mask(void)
-{
-    uint32_t l, m = 0;
-    for (l = LY_FX; l < LY_COUNT; l++)
-        if ((lnp_ly_off >> l) & 1u)
-            m |= ly_bit[l];
-    return m;
-}
+#include "lnp_seq.h"                     /* LIVEnPERF: its state in the sequencer, its hooks (lnp_seq.c, at the end) */
 static uint32_t layer_buttons(void) { return (fm1_in.buttons | (ly_lock != LY_PLAY ? ly_bit[ly_lock % LY_COUNT] : 0u)) & ~lnp_ly_mask(); }
 /* the layer the keys are in: the held function button (FX, EDIT, ARP, SEQ, SEL, GLO in that order),
  * else the locked one */
@@ -1124,13 +1101,8 @@ UI_SMALL static void rec_release(track_t *t, uint32_t note)
  *   KNOB 3 START (TEMPO, or a project with notes): NOTE (the first note starts the loop, as above)
  *          or COUNT (PLAY clicks one bar, 4 beats, then the loop and the recording start; notes
  *          played meanwhile only sound). */
-#if LNP_SEQ_UI
+#if LNP_SEQ_UI                                /* (LIVEnPERF: without it a constant, lnp_seq.h) */
 static volatile uint8_t rec_wait;             /* 1: armed, waits for a note */
-#define REC_WAIT_SET(v) (rec_wait = (uint8_t)(v))
-#else                                         /* LIVEnPERF: REC never arms a recording (tap tempo, MUTE; the editor's
-                                               * REC is out too): a constant, so the recording's code leaves the build */
-#define rec_wait 0u
-#define REC_WAIT_SET(v) ((void)(v))
 #endif
 static uint8_t rec_tempo;                     /* REC screen MODE: 0 FREE, 1 TEMPO (an empty project) */
 static uint8_t rec_count;                     /* REC screen START: 0 NOTE, 1 COUNT (one bar of clicks) */
@@ -1609,58 +1581,15 @@ static void arp_remove(track_t *t, uint32_t note)
  * CHORD all the held notes together (the first 4), an octave higher each step through OCT. ORD (Felucca 1.4) always
  * plays the notes in the order they were pressed (up to 2.6 it played as UP unless ARP 2 ORD was PLAY) */
 enum { AM_OFF, AM_UP, AM_DN, AM_UPDN, AM_RND, AM_ORD, AM_REPEAT, AM_DNUP, AM_UP8, AM_CONV, AM_DIVG, AM_PINKY,
-       AM_THUMB, AM_WALK, AM_CHORD, AM_PAT };
-
-/* LIVEnPERF 6.3, PAT: the track's own notes (fixed, as recorded: the key played only starts them, nothing transposes
- * them), in the order recorded, while a key is down (or HOLD keeps one). Each song sound keeps its own (lnp_song.c);
- * recorded on ARP PAT with REC on (arp_prec: the track + 1), the keys then play straight, each note added */
-#define ARP_PATN 16u
-static uint8_t arp_pat[NPART][ARP_PATN], arp_plen[NPART];
-static volatile uint8_t arp_prec, arp_pgen;
-/* (PAT events) a byte is a note (0..127, one step) or a run: 0x80 | n a TIE (the note before goes on n steps),
- * 0xC0 | n a REST (n steps silent); up to ARP_PSTEPS steps in all (4 bars of 1/16) */
-#define ARP_PSTEPS 64u
-static inline uint32_t pat_dur(uint32_t b) { return b < 0x80u ? 1u : (b & 63u) ? (b & 63u) : 1u; }
-static uint32_t arp_psteps(uint32_t ti)              /* the steps PAT ti lasts */
-{
-    uint32_t i, s = 0;
-    for (i = 0; i < arp_plen[ti] && i < ARP_PATN; i++)
-        s += pat_dur(arp_pat[ti][i]);
-    return s;
-}
-/* recording (REC on): OCT- a rest, OCT+ a tie, one step more; the same as the last event: that run one step longer */
-static int arp_pat_ev(uint32_t kind)
-{
-    uint32_t ti = (arp_prec - 1u) % NPART, n = arp_plen[ti];
-    if (!arp_prec || arp_psteps(ti) >= ARP_PSTEPS)
-        return 0;
-    if (n && n <= ARP_PATN && (arp_pat[ti][n - 1u] & 0xC0u) == kind && (arp_pat[ti][n - 1u] & 63u) < 63u)
-        arp_pat[ti][n - 1u]++;
-    else if (n < ARP_PATN)
-        arp_pat[ti][arp_plen[ti]++] = (uint8_t)(kind | 1u);
-    else
-        return 0;
-    arp_pgen++;
-    return 1;
-}
+       AM_THUMB, AM_WALK, AM_CHORD, AM_PAT };   /* (AM_PAT: LIVEnPERF, lnp_seq.c) */
 
 /* the arp's note list (its length returned, 0: nothing to play; up to 64, + 1 for UP+8): the held notes as they play
  * now (#191), each once (*cnt of them), sorted or as played, over OCT octaves */
 static uint32_t arp_list(const track_t *t, uint32_t *list, uint32_t *cnt)
 {
     uint32_t n = 0, len = 0, i, j, o, ti = trk_index(t), last = 0, m = (uint32_t)t->p[P_AMODE];
-    if (m == AM_PAT && ti < NPART && arp_plen[ti]) {  /* PAT: its notes as recorded (none yet: the keys, as UP) */
-        for (i = 0; i < arp_plen[ti] && i < ARP_PATN; i++)
-            if (arp_pat[ti][i] < 0x80u)
-                list[len++] = arp_pat[ti][i];
-        if (!len)
-            list[len++] = 60u;
-        *cnt = n = len;
-        for (o = 1; o < (uint32_t)t->p[P_AOCT]; o++)   /* (OCT: the notes again, an octave up each time) */
-            for (i = 0; i < n && len < 64u; i++)
-                list[len++] = (uint32_t)clamp((int32_t)list[i] + 12 * (int32_t)o, 0, 127);
-        return len;
-    }
+    if (m == AM_PAT && ti < NPART && arp_plen[ti])
+        return lnp_on_arp_list(t, list, cnt);    /* LIVEnPERF 6.3 PAT: its notes as recorded (lnp_seq.c) */
     for (i = 0; i < t->nheld; i++) {               /* the notes as they play now (#191), each once */
         uint32_t x = t->held[i], s = held_key[ti][i];
         if (s) {                                    /* a key: through the scale as it is now */
@@ -1790,31 +1719,6 @@ static int arp_step(track_t *t)
     return 1;
 }
 
-/* PAT, one step of the grid: a note starts (held through the ties after it), a tie goes on, a rest ends it. OCT: each
- * pass of the pattern an octave up, as many as OCT */
-static void arp_pat_step(track_t *t, uint32_t ti, uint32_t slen)
-{
-    uint32_t tot = arp_psteps(ti), n = arp_plen[ti] < ARP_PATN ? arp_plen[ti] : ARP_PATN, i, at = 0, s, e, l;
-    if (!tot)
-        return;
-    t->arp_idx++;
-    s = t->arp_idx % tot;
-    for (i = 0; i < n && s >= at + pat_dur(arp_pat[ti][i]); i++)
-        at += pat_dur(arp_pat[ti][i]);
-    e = i < n ? arp_pat[ti][i] : 0xC1u;
-    if ((e & 0xC0u) == 0x80u)
-        return;                                     /* a tie: the note goes on */
-    arp_end(t);
-    if (e >= 0x80u || (uint32_t)(rng() & 127u) > (uint32_t)t->p[P_APROB])
-        return;                                     /* a rest (or PROB) */
-    for (l = 1, i++; i < n && (arp_pat[ti][i] & 0xC0u) == 0x80u; i++)
-        l += pat_dur(arp_pat[ti][i]);               /* the ties after it: held over them */
-    t->arp_note = (uint8_t)clamp((int32_t)e + 12 * (int32_t)((t->arp_idx / tot) % (uint32_t)(t->p[P_AOCT] > 0 ? t->p[P_AOCT] : 1)),
-                                 0, 127);
-    arp_play(t, t->arp_note);
-    t->arp_off = slen * (l - 1u) + slen * (uint32_t)t->p[P_AGATE] / 128u;
-}
-
 /* the arp, once per block: on the transport's grid of RATE (with its SWING) while playing, from the
  * first key while stopped. A new chord starts at once unless the grid is just ahead. While recording,
  * each note it plays is recorded (what you hear) */
@@ -1866,10 +1770,8 @@ static void arp_tick(track_t *t, uint32_t adv)
     }
     if (!fire)
         return;
-    if (t->p[P_AMODE] == AM_PAT && trk_index(t) < NPART && arp_plen[trk_index(t)]) {
-        arp_pat_step(t, trk_index(t), slen);           /* (PAT: its notes, ties and rests on the grid) */
-        return;
-    }
+    if (lnp_on_arp_tick(t, slen))
+        return;                                     /* (LIVEnPERF PAT: its notes, ties and rests on the grid) */
     arp_end(t);
     if ((uint32_t)(rng() & 127u) <= (uint32_t)t->p[P_APROB] && arp_step(t))
         t->arp_off = slen * (uint32_t)t->p[P_AGATE] / 128u;
@@ -1905,58 +1807,6 @@ static void drum_input(uint32_t lane, uint32_t lvl, uint32_t rat, int rec);
  * the UI turns them into the panel's buttons (ui_input.c remote_poll). An up waits until the down was seen, so a tap
  * sent as two messages at once is still a tap */
 #define REMOTE_CC0 102u
-/* LIVEnPERF (phase 4): the Show channel (GLO > MIDI 4 > SHOW CH, kept with the setlist): Program Change n the set's song
- * n + 1 (PC: OFF leaves Program Change to the tracks); the CCs and NOTEs mapped on GLO > MIDI 5 (phase 8; by default
- * CC 20..29: song - / +, scene - / +, tap, scene 1..8 by value, sound - / +, latch, mute; a press from 64). Queued here
- * for the UI (lnp_song.c lnp_midi_poll); what is mapped, and the PCs of that channel, go nowhere else */
-#define LNP_MQ 8u
-/* LIVEnPERF v0.3 (Jim, the live functions 2..5): what plays on the transport's sixteenths (clk_beat * 4 + the
- * sixteenth it is in): the FILL (snare and toms) over the last beat before a part waiting for its bar, END (a crash and
- * a kick on the one, then STOP), DROP (the drums' steps silent; let go, back on the one); the COUNT IN's bar */
-#define LNP_S_NONE 0xFFFFFFFFu
-static volatile uint32_t lnp_fill_s = LNP_S_NONE, lnp_fill_e;   /* the fill's next hit, the sixteenth it leads to */
-static volatile uint32_t lnp_end_s = LNP_S_NONE;   /* END: the one it ends on */
-static volatile uint32_t lnp_drop_s = LNP_S_NONE;  /* DROP let go: the one the drums come back on */
-static volatile uint8_t lnp_drop;                  /* the drums' steps silent */
-static volatile uint8_t lnp_ci_e, lnp_ci_c;        /* COUNT IN: its bar in eighths (0: off), a click every c eighths */
-static uint32_t lnp_six(void) { return clk_beat * 4u + clk_pos / (BEAT_U / 4u); }
-static uint32_t lnp_dmask(void)                    /* the drum lanes the steps may play now */
-{
-    uint32_t s = lnp_six();
-    if (lnp_drop)
-        return 0u;
-    return lnp_fill_s != LNP_S_NONE && s + 4u >= lnp_fill_e && s < lnp_fill_e ? 0x0803u : 0xFFFFu;   /* (the fill's beat:
-                                                         * the kicks and the crash only) */
-}
-static volatile uint8_t lnp_mch, lnp_mpc_off;      /* the channel + 1 (0 OFF); 1: Program Change not taken */
-static volatile uint16_t lnp_mq[LNP_MQ];
-static uint8_t lnp_tap_hi;                         /* the TAP pedal is down (audio ISR) */
-static volatile uint8_t lnp_mq_w, lnp_mq_r;
-/* phase 8 (the pedalboard, GLO > MIDI 5): which CCs (codes 0..127) and NOTEs (128 + n) of the Show channel are mapped
- * (lnp_song.c lnp_ped_sync), LEARN taking any, the TAP's code (resynced here, on the message: no UI frame late), the
- * REC button's tap (lnp_rsq), the latch's note on / off for the audio side (lnp_lreq: 0x8000 | on << 14 | track << 8 |
- * note) */
-static volatile uint32_t lnp_pmap[8];
-static volatile uint8_t lnp_plearn, lnp_rsq;
-static volatile uint16_t lnp_ptap = 0xFFFFu, lnp_lreq;
-static int mclk_on(void);
-/* TAP: this moment is a beat. The transport moves to the nearest one (behind: on to it, ahead: back to it); a track
- * the jump took past steps plays the step it is in now, not the ones skipped (no flam). The tempo stays (tap_tempo) */
-static void lnp_resync(void)
-{
-    uint32_t i, into, slen, abs;
-    if (!song.playing || mclk_on())
-        return;
-    if (clk_pos >= BEAT_U / 2u)
-        clk_beat++;
-    clk_pos = 0;
-    for (i = 0; i < NTRK; i++)
-        if (trk[i].seq_abs != SEQ_NONE) {
-            abs = trk_grid(&trk[i], &into, &slen);
-            if ((int32_t)(abs - trk[i].seq_abs) > 1)
-                trk[i].seq_abs = abs - 1u;
-        }
-}
 static volatile uint32_t remote_lbl, remote_up;   /* labels held, labels let go (not yet seen down) */
 static void remote_cc(uint32_t k, uint32_t value)
 {
@@ -2059,26 +1909,9 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
         }
     }
     arm_start(t);
-    if (arp_prec && t == &trk[(arp_prec - 1u) % NPART]) {   /* 6.3: recording the PAT notes: added, played straight */
-        uint32_t ti = (arp_prec - 1u) % NPART;
-        if (arp_plen[ti] < ARP_PATN && arp_psteps(ti) < ARP_PSTEPS) {
-            arp_pat[ti][arp_plen[ti]] = (uint8_t)note;
-            arp_plen[ti]++;
-            arp_pgen++;
-        }
-        trk_note_on(t, note, vel);
-        return;
-    }
-    if (kh_on(t) && t->p[P_AHOLD] == 2) {         /* LIVEnPERF 6.2, HOLD TGL: a key latches its note, the same key
-                                                   * again lets it go; the other notes held stay */
-        uint32_t ti = trk_index(t) % NTRK, *m = &kh_set[ti][(note >> 5) & 3u], bit = 1u << (note & 31u);
-        if (*m & bit) {
-            *m &= ~bit;
-            input_off_now(t, note);
-            return;
-        }
-        *m |= bit;
-    } else if (kh_on(t)) {                        /* (2.7) KBD HOLD (before the free take's note: the held notes end
+    if (lnp_on_input(t, note, vel))
+        return;                                   /* (LIVEnPERF: PAT recording, HOLD TGL; lnp_seq.c) */
+    if (kh_on(t) && t->p[P_AHOLD] != 2) {         /* (2.7) KBD HOLD (before the free take's note: the held notes end
                                                    * there first, then this one starts) */
         uint32_t ti = trk_index(t) % NTRK;
         if (!kh_phys[ti])
@@ -2487,18 +2320,7 @@ static void key_down(uint32_t k)
             in_chord = 0;
             midi_out_note(mc, (uint32_t)kb_nt[k][i], 100u);
         }
-        kb_lnk[k] = 0;
-        if (sel < NPART && ((lnp_link >> sel) & 1u))  /* 6.4 LINK: the scene's other linked tracks, each its own note
-                                                     * for the key (its scale, TRN); an arp running there goes on */
-            for (i = 0; i < NPART; i++) {
-                uint32_t n2;
-                if (i == sel || !((lnp_link >> i) & 1u) || (n2 = kb_map(&trk[i], k)) == KB_SILENT)
-                    continue;
-                kb_lnk[k] |= (uint8_t)(1u << i);
-                kb_lnt[k][i] = (uint8_t)n2;
-                input_on(&trk[i], n2, 100);
-                midi_out_note(trk_midi_ch(i), n2, 100u);
-            }
+        lnp_on_key_down(k, sel);                    /* (LIVEnPERF 6.4 LINK: the linked tracks too) */
         in_key = 0;
         /* the pen of the SEQ layer: the keys down now (a chord), else this note */
         if (!(kb_prev & ~(1u << k)) || pen_n >= 4u)
@@ -2539,18 +2361,7 @@ static void key_up(uint32_t k)
                 roll_end(i);
         return;
     case KS_NOTE:
-        for (i = 0; i < NPART; i++)                   /* 6.4 LINK: the linked tracks' notes too */
-            if ((kb_lnk[k] >> i) & 1u) {
-                uint32_t n2 = kb_lnt[k][i];
-                input_off(&trk[i], n2);
-                if (kh_on(&trk[i]) && kh_has(&trk[i], n2)) {
-                    kh_mo[i][(n2 >> 5) & 3u] |= 1u << (n2 & 31u);
-                    kh_mc[i] = (uint8_t)trk_midi_ch(i);
-                } else {
-                    midi_out_note(trk_midi_ch(i), n2, 0);
-                }
-            }
-        kb_lnk[k] = 0;
+        lnp_on_key_up(k);                             /* (LIVEnPERF 6.4 LINK: the linked tracks' notes too) */
         mc = trk_midi_ch(kb_trk[k] % NTRK);
         for (i = 0; i < kb_n[k]; i++) {
             uint32_t n = kb_nt[k][i];
@@ -2658,13 +2469,8 @@ static void click_tick(void)
 /* ---- LIVE SECTIONS (SAVE held + key, ui_layers.c): a section asked for while playing starts on the
  * next bar, every track from its step 0 (as the song does). SONG REC writes the order you play into the
  * song chain (arrangement): each section with the bars it played, from the bar after the arm. */
-#if LNP_SEQ_UI
+#if LNP_SEQ_UI                                     /* (LIVEnPERF: without it a constant, lnp_seq.h) */
 static volatile int8_t live_req = -1;              /* section asked for (UI), applied on the next bar */
-#define LIVE_REQ_SET(v) (live_req = (int8_t)(v))
-#else                                              /* LIVEnPERF: no section is ever asked for (the sections and the
-                                                    * editor's chains are out): constants, their code leaves the build */
-#define live_req (-1)
-#define LIVE_REQ_SET(v) ((void)0)
 #endif
 static volatile int8_t live_sec = -1;              /* the section playing: last jumped to, loaded or stored */
 static uint32_t live_bar = 0xFFFFFFFFu;            /* clk_beat / 4 of the last bar seen (= bars the section played) */
@@ -2672,23 +2478,14 @@ static uint32_t live_bar = 0xFFFFFFFFu;            /* clk_beat / 4 of the last b
  * longest pattern takes (section_bars); the UI writes it whole with the IRQ off, chain_n last (0 = none) */
 #define CHAIN_MAX 8u
 static volatile uint8_t chain_sec[CHAIN_MAX];
-#if LNP_SEQ_UI
+#if LNP_SEQ_UI                                     /* (LIVEnPERF: without it a constant, lnp_seq.h) */
 static volatile uint8_t chain_n;                   /* entries (0: none) */
-#define CHAIN_N_SET(v) (chain_n = (uint8_t)(v))
-#else
-#define chain_n 0u
-#define CHAIN_N_SET(v) ((void)0)
 #endif
 static volatile uint8_t chain_i;                   /* the one playing (or asked for) */
 static volatile uint8_t chain_bars;                /* the bars it plays */
 static uint32_t section_bars(uint32_t s);         /* project.c (arranger_scene.c) */
-#if LNP_SEQ_UI
+#if LNP_SEQ_UI                                     /* (LIVEnPERF: without it a constant, lnp_seq.h) */
 static volatile uint8_t srec;                      /* SONG REC: 0 off, 1 armed (from the next bar), 2 recording */
-#define SREC_SET(v) (srec = (v))
-#else                                              /* LIVEnPERF: SONG REC is out of the interface, never armed: a
-                                                    * constant, so its code leaves the build */
-#define srec 0u
-#define SREC_SET(v) ((void)0)
 #endif
 static arr_entry_t srec_e[ARR_STEPS];
 static volatile uint8_t srec_n;                    /* entries so far (the last one still growing) */
@@ -3099,8 +2896,7 @@ static void seq_tick(track_t *t, uint32_t adv)
             t->rskip_lanes = 0;
             drum_step(t, &t->dstep[idx], skip);
         } else if (!LNP_SEQ_UI) {
-            lock_step(t, NSTEP);                     /* LIVEnPERF: no melodic steps (SLOOP's sequencer is out) */
-            t->rskip_n = 0;
+            lnp_on_mel_tick(t);                      /* LIVEnPERF: no melodic steps (SLOOP's sequencer is out) */
         } else {
             const step_t *s = &t->step[idx];
             uint32_t skip = 0, i, k;
@@ -3495,29 +3291,6 @@ static void clkout_block(uint32_t n)
     }
 }
 
-/* LIVEnPERF v0.3: the fill's hits, END, DROP's return, each on its sixteenth (one skipped by a TAP: not played) */
-static void lnp_grid_block(void)
-{
-    uint32_t s = lnp_six();
-    while (lnp_fill_s < lnp_fill_e && lnp_fill_s <= s) {
-        static const uint8_t FL[4] = {2, 2, 10, 9}, FV[4] = {76, 96, 104, 124};   /* snare, snare, high tom, low tom */
-        uint32_t k = (lnp_fill_s + 4u - lnp_fill_e) & 3u;
-        if (lnp_fill_s == s && !TDRUM->p[P_MUTE] && !lnp_drop)
-            trk_note_on(TDRUM, LANE_NOTE[FL[k]], FV[k]);
-        lnp_fill_s++;
-    }
-    if (lnp_fill_s >= lnp_fill_e)
-        lnp_fill_s = LNP_S_NONE;
-    if (s >= lnp_drop_s)
-        lnp_drop = 0, lnp_drop_s = LNP_S_NONE;
-    if (s >= lnp_end_s) {
-        lnp_end_s = LNP_S_NONE;
-        if (!TDRUM->p[P_MUTE])
-            trk_note_on(TDRUM, LANE_NOTE[11], 120), trk_note_on(TDRUM, LANE_NOTE[0], 120);   /* the crash, the kick */
-        seq_stop();
-    }
-}
-
 /* everything that happens between two rendered blocks: transport, input, the steps of every
  * track at the clock, the click, the rolls and the arps; then the clock moves on by n samples */
 static void events_block(uint32_t n)
@@ -3696,23 +3469,8 @@ static void events_block(uint32_t n)
             mclk_event((pkt >> 8) & 0xFFu, ((pkt >> 4) & 15u) ? 2u : 1u);
             continue;
         }
-        if (lnp_mch && ch == lnp_mch - 1u) {          /* LIVEnPERF: the Show channel, for the UI */
-            uint32_t code = st == 0xB0u ? d1 : st == 0x90u || st == 0x80u ? 128u + d1 : 0x200u;
-            uint32_t v = st == 0xB0u ? d2 : st == 0x90u && d2 ? 127u : 0u;
-            if ((st == 0xC0u && !lnp_mpc_off) ||
-                (code < 256u && (lnp_plearn || ((lnp_pmap[code >> 5] >> (code & 31u)) & 1u)))) {
-                if (code == lnp_ptap) {                   /* (TAP: once a press, as lnp_midi_poll) */
-                    if (v >= 64u && !lnp_tap_hi && !lnp_plearn)
-                        lnp_resync();
-                    lnp_tap_hi = v >= 64u;
-                }
-                if ((uint8_t)(lnp_mq_w - lnp_mq_r) < LNP_MQ) {
-                    lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(st == 0xC0u ? 0x8000u | d1 : code << 7 | v);
-                    lnp_mq_w++;
-                }
-                continue;
-            }
-        }
+        if (lnp_on_show_msg(st, ch, d1, d2))
+            continue;                                 /* (LIVEnPERF: the Show channel, for the UI; lnp_seq.c) */
         if (LNP_SEQ_UI && song.g[G_RMCH] && ch == (uint32_t)song.g[G_RMCH] - 1u && st == 0xB0u && d1 >= REMOTE_CC0 &&
             d1 < REMOTE_CC0 + 14u) {                  /* 2.7: REMOTE (GLO > MIDI 3): the buttons over MIDI */
             remote_cc(d1 - REMOTE_CC0, d2);
@@ -3827,20 +3585,7 @@ static void events_block(uint32_t n)
                     }
         mi_pen[0] = mi_pen[1] = mi_pen[2] = mi_pen[3] = 0;
     }
-    if (lnp_rsq) {                                    /* (phase 8: REC's tap, a beat now) */
-        lnp_rsq = 0;
-        lnp_resync();
-    }
-    if (lnp_lreq) {                                   /* (phase 8: the pedal's latch, a key held or let go) */
-        uint32_t r = lnp_lreq, lt = (r >> 8) & 3u;
-        lnp_lreq = 0;
-        if (lt < NPART) {
-            if ((r >> 14) & 1u)
-                input_on(&trk[lt], r & 0x7Fu, 100u);
-            else
-                input_off(&trk[lt], r & 0x7Fu);
-        }
-    }
+    lnp_on_ui_req();                                  /* (LIVEnPERF: REC's tap, the pedal's latch; lnp_seq.c) */
     for (i = 0; i < NTRK; i++)
         seq_tick(&trk[i], adv);
     click_tick();
@@ -3859,3 +3604,5 @@ static void events_block(uint32_t n)
 #endif
     }
 }
+
+#include "lnp_seq.c"                    /* LIVEnPERF: its hooks in the sequencer (state: lnp_seq.h) */

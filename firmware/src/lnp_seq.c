@@ -1,0 +1,259 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* LIVEnPERF in the sequencer: the hooks seq.c calls (one line each there), its state in lnp_seq.h. Included at the end
+ * of seq.c, so it sees all of seq.c. Moved here from seq.c 2026-12-05, no change (UPSTREAM.txt). */
+
+/* the layers whose hold is off (lnp_ly_off): their buttons left out of layer_buttons */
+static uint32_t lnp_ly_mask(void)
+{
+    uint32_t l, m = 0;
+    for (l = LY_FX; l < LY_COUNT; l++)
+        if ((lnp_ly_off >> l) & 1u)
+            m |= ly_bit[l];
+    return m;
+}
+
+/* ---------------------------------------------------------- PAT (6.3) --- */
+static inline uint32_t pat_dur(uint32_t b) { return b < 0x80u ? 1u : (b & 63u) ? (b & 63u) : 1u; }
+static uint32_t arp_psteps(uint32_t ti)              /* the steps PAT ti lasts */
+{
+    uint32_t i, s = 0;
+    for (i = 0; i < arp_plen[ti] && i < ARP_PATN; i++)
+        s += pat_dur(arp_pat[ti][i]);
+    return s;
+}
+/* recording (REC on): OCT- a rest, OCT+ a tie, one step more; the same as the last event: that run one step longer */
+static int arp_pat_ev(uint32_t kind)
+{
+    uint32_t ti = (arp_prec - 1u) % NPART, n = arp_plen[ti];
+    if (!arp_prec || arp_psteps(ti) >= ARP_PSTEPS)
+        return 0;
+    if (n && n <= ARP_PATN && (arp_pat[ti][n - 1u] & 0xC0u) == kind && (arp_pat[ti][n - 1u] & 63u) < 63u)
+        arp_pat[ti][n - 1u]++;
+    else if (n < ARP_PATN)
+        arp_pat[ti][arp_plen[ti]++] = (uint8_t)(kind | 1u);
+    else
+        return 0;
+    arp_pgen++;
+    return 1;
+}
+
+/* arp_list, PAT (a track with PAT notes): its notes as recorded (none yet: the keys, as UP) */
+static uint32_t lnp_on_arp_list(const track_t *t, uint32_t *list, uint32_t *cnt)
+{
+    uint32_t n, len = 0, i, o, ti = trk_index(t);
+    for (i = 0; i < arp_plen[ti] && i < ARP_PATN; i++)
+        if (arp_pat[ti][i] < 0x80u)
+            list[len++] = arp_pat[ti][i];
+    if (!len)
+        list[len++] = 60u;
+    *cnt = n = len;
+    for (o = 1; o < (uint32_t)t->p[P_AOCT]; o++)   /* (OCT: the notes again, an octave up each time) */
+        for (i = 0; i < n && len < 64u; i++)
+            list[len++] = (uint32_t)clamp((int32_t)list[i] + 12 * (int32_t)o, 0, 127);
+    return len;
+}
+
+/* PAT, one step of the grid: a note starts (held through the ties after it), a tie goes on, a rest ends it. OCT: each
+ * pass of the pattern an octave up, as many as OCT */
+static void arp_pat_step(track_t *t, uint32_t ti, uint32_t slen)
+{
+    uint32_t tot = arp_psteps(ti), n = arp_plen[ti] < ARP_PATN ? arp_plen[ti] : ARP_PATN, i, at = 0, s, e, l;
+    if (!tot)
+        return;
+    t->arp_idx++;
+    s = t->arp_idx % tot;
+    for (i = 0; i < n && s >= at + pat_dur(arp_pat[ti][i]); i++)
+        at += pat_dur(arp_pat[ti][i]);
+    e = i < n ? arp_pat[ti][i] : 0xC1u;
+    if ((e & 0xC0u) == 0x80u)
+        return;                                     /* a tie: the note goes on */
+    arp_end(t);
+    if (e >= 0x80u || (uint32_t)(rng() & 127u) > (uint32_t)t->p[P_APROB])
+        return;                                     /* a rest (or PROB) */
+    for (l = 1, i++; i < n && (arp_pat[ti][i] & 0xC0u) == 0x80u; i++)
+        l += pat_dur(arp_pat[ti][i]);               /* the ties after it: held over them */
+    t->arp_note = (uint8_t)clamp((int32_t)e + 12 * (int32_t)((t->arp_idx / tot) % (uint32_t)(t->p[P_AOCT] > 0 ? t->p[P_AOCT] : 1)),
+                                 0, 127);
+    arp_play(t, t->arp_note);
+    t->arp_off = slen * (l - 1u) + slen * (uint32_t)t->p[P_AGATE] / 128u;
+}
+
+/* arp_tick, on its grid: PAT plays its notes, ties and rests (1: done, the arp's own step not taken) */
+static int lnp_on_arp_tick(track_t *t, uint32_t slen)
+{
+    if (t->p[P_AMODE] == AM_PAT && trk_index(t) < NPART && arp_plen[trk_index(t)]) {
+        arp_pat_step(t, trk_index(t), slen);
+        return 1;
+    }
+    return 0;
+}
+
+/* ------------------------------------------------ the transport's sixteenths (v0.3) --- */
+static uint32_t lnp_six(void) { return clk_beat * 4u + clk_pos / (BEAT_U / 4u); }
+static uint32_t lnp_dmask(void)                    /* the drum lanes the steps may play now */
+{
+    uint32_t s = lnp_six();
+    if (lnp_drop)
+        return 0u;
+    return lnp_fill_s != LNP_S_NONE && s + 4u >= lnp_fill_e && s < lnp_fill_e ? 0x0803u : 0xFFFFu;   /* (the fill's beat:
+                                                         * the kicks and the crash only) */
+}
+/* TAP: this moment is a beat. The transport moves to the nearest one (behind: on to it, ahead: back to it); a track
+ * the jump took past steps plays the step it is in now, not the ones skipped (no flam). The tempo stays (tap_tempo) */
+static void lnp_resync(void)
+{
+    uint32_t i, into, slen, abs;
+    if (!song.playing || mclk_on())
+        return;
+    if (clk_pos >= BEAT_U / 2u)
+        clk_beat++;
+    clk_pos = 0;
+    for (i = 0; i < NTRK; i++)
+        if (trk[i].seq_abs != SEQ_NONE) {
+            abs = trk_grid(&trk[i], &into, &slen);
+            if ((int32_t)(abs - trk[i].seq_abs) > 1)
+                trk[i].seq_abs = abs - 1u;
+        }
+}
+
+/* ---------------------------------------------------------- the keys --- */
+/* input_on, after arm_start (1: the note is done, input_on returns):
+ *  - 6.3: recording the PAT notes: added, played straight
+ *  - 6.2, HOLD TGL (kh_on, HOLD 2): a key latches its note, the same key again lets it go; the other notes held stay
+ *    (latched: 0, and input_on's KBD HOLD is skipped, as it is for HOLD 2) */
+static int lnp_on_input(track_t *t, uint32_t note, uint32_t vel)
+{
+    if (arp_prec && t == &trk[(arp_prec - 1u) % NPART]) {
+        uint32_t ti = (arp_prec - 1u) % NPART;
+        if (arp_plen[ti] < ARP_PATN && arp_psteps(ti) < ARP_PSTEPS) {
+            arp_pat[ti][arp_plen[ti]] = (uint8_t)note;
+            arp_plen[ti]++;
+            arp_pgen++;
+        }
+        trk_note_on(t, note, vel);
+        return 1;
+    }
+    if (kh_on(t) && t->p[P_AHOLD] == 2) {
+        uint32_t ti = trk_index(t) % NTRK, *m = &kh_set[ti][(note >> 5) & 3u], bit = 1u << (note & 31u);
+        if (*m & bit) {
+            *m &= ~bit;
+            input_off_now(t, note);
+            return 1;
+        }
+        *m |= bit;
+    }
+    return 0;
+}
+
+/* key_down, a note key (in_key still set): 6.4 LINK, the scene's other linked tracks, each its own note for the key
+ * (its scale, TRN); an arp running there goes on */
+static void lnp_on_key_down(uint32_t k, uint32_t sel)
+{
+    uint32_t i;
+    kb_lnk[k] = 0;
+    if (sel < NPART && ((lnp_link >> sel) & 1u))
+        for (i = 0; i < NPART; i++) {
+            uint32_t n2;
+            if (i == sel || !((lnp_link >> i) & 1u) || (n2 = kb_map(&trk[i], k)) == KB_SILENT)
+                continue;
+            kb_lnk[k] |= (uint8_t)(1u << i);
+            kb_lnt[k][i] = (uint8_t)n2;
+            input_on(&trk[i], n2, 100);
+            midi_out_note(trk_midi_ch(i), n2, 100u);
+        }
+}
+
+/* key_up, a note key: 6.4 LINK, the linked tracks' notes too */
+static void lnp_on_key_up(uint32_t k)
+{
+    uint32_t i;
+    for (i = 0; i < NPART; i++)
+        if ((kb_lnk[k] >> i) & 1u) {
+            uint32_t n2 = kb_lnt[k][i];
+            input_off(&trk[i], n2);
+            if (kh_on(&trk[i]) && kh_has(&trk[i], n2)) {
+                kh_mo[i][(n2 >> 5) & 3u] |= 1u << (n2 & 31u);
+                kh_mc[i] = (uint8_t)trk_midi_ch(i);
+            } else {
+                midi_out_note(trk_midi_ch(i), n2, 0);
+            }
+        }
+    kb_lnk[k] = 0;
+}
+
+/* ---------------------------------------------------------- the clock --- */
+/* seq_tick, a melodic track: no melodic steps (SLOOP's sequencer is out) */
+static void lnp_on_mel_tick(track_t *t)
+{
+    lock_step(t, NSTEP);
+    t->rskip_n = 0;
+}
+
+/* v0.3: the fill's hits, END, DROP's return, each on its sixteenth (one skipped by a TAP: not played) */
+static void lnp_grid_block(void)
+{
+    uint32_t s = lnp_six();
+    while (lnp_fill_s < lnp_fill_e && lnp_fill_s <= s) {
+        static const uint8_t FL[4] = {2, 2, 10, 9}, FV[4] = {76, 96, 104, 124};   /* snare, snare, high tom, low tom */
+        uint32_t k = (lnp_fill_s + 4u - lnp_fill_e) & 3u;
+        if (lnp_fill_s == s && !TDRUM->p[P_MUTE] && !lnp_drop)
+            trk_note_on(TDRUM, LANE_NOTE[FL[k]], FV[k]);
+        lnp_fill_s++;
+    }
+    if (lnp_fill_s >= lnp_fill_e)
+        lnp_fill_s = LNP_S_NONE;
+    if (s >= lnp_drop_s)
+        lnp_drop = 0, lnp_drop_s = LNP_S_NONE;
+    if (s >= lnp_end_s) {
+        lnp_end_s = LNP_S_NONE;
+        if (!TDRUM->p[P_MUTE])
+            trk_note_on(TDRUM, LANE_NOTE[11], 120), trk_note_on(TDRUM, LANE_NOTE[0], 120);   /* the crash, the kick */
+        seq_stop();
+    }
+}
+
+/* ------------------------------------------------------- MIDI in (events_block) --- */
+/* a message on the Show channel, for the UI (1: taken, it goes nowhere else) */
+static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
+{
+    uint32_t code, v;
+    if (!lnp_mch || ch != lnp_mch - 1u)
+        return 0;
+    code = st == 0xB0u ? d1 : st == 0x90u || st == 0x80u ? 128u + d1 : 0x200u;
+    v = st == 0xB0u ? d2 : st == 0x90u && d2 ? 127u : 0u;
+    if ((st == 0xC0u && !lnp_mpc_off) ||
+        (code < 256u && (lnp_plearn || ((lnp_pmap[code >> 5] >> (code & 31u)) & 1u)))) {
+        if (code == lnp_ptap) {                   /* (TAP: once a press, as lnp_midi_poll) */
+            if (v >= 64u && !lnp_tap_hi && !lnp_plearn)
+                lnp_resync();
+            lnp_tap_hi = v >= 64u;
+        }
+        if ((uint8_t)(lnp_mq_w - lnp_mq_r) < LNP_MQ) {
+            lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(st == 0xC0u ? 0x8000u | d1 : code << 7 | v);
+            lnp_mq_w++;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+/* what the UI asked of the audio side (phase 8), before the tracks tick: REC's tap (a beat now), the pedal's latch (a
+ * key held or let go) */
+static void lnp_on_ui_req(void)
+{
+    if (lnp_rsq) {
+        lnp_rsq = 0;
+        lnp_resync();
+    }
+    if (lnp_lreq) {
+        uint32_t r = lnp_lreq, lt = (r >> 8) & 3u;
+        lnp_lreq = 0;
+        if (lt < NPART) {
+            if ((r >> 14) & 1u)
+                input_on(&trk[lt], r & 0x7Fu, 100u);
+            else
+                input_off(&trk[lt], r & 0x7Fu);
+        }
+    }
+}

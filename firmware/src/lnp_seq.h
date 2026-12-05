@@ -1,0 +1,95 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* LIVEnPERF in the sequencer: its state and its hooks' names. Included once, by seq.c (after its layers), so every
+ * build of seq.c has them (the firmware, the host tests, the preview, the emulator); the hooks themselves are in
+ * lnp_seq.c, included at the end of seq.c. Moved here from seq.c 2026-12-05, no change (UPSTREAM.txt). */
+
+/* 6.4 LINK: the other tracks a key played, their notes */
+static uint8_t kb_lnk[27], kb_lnt[27][NPART];
+static volatile uint8_t lnp_link;                 /* the scene's linked tracks (bit per part; lnp_parts.c): the keys play them all */
+
+/* (UX v0.2, level A): the layers whose hold is off, a bit each. Rehearsal: EDIT (erase), SEQ (steps) and SAVE
+ * (sections), the sequencer's; Show: all (lnp_stage.c). Their buttons only tap; the keys play under them */
+#ifndef LNP_DGRID
+#define LNP_DGRID 1                      /* 7.2: the DRUMS GRID page back (the user grooves are made there) */
+#endif
+#ifndef LNP_SEQ_UI
+#define LNP_SEQ_UI 0                     /* 1: SLOOP's sequencer interface as it was (its host tests: tests/run_tests.sh) */
+#endif
+#define SONG_REC (LNP_SEQ_UI ? song.rec : 0u)
+#define FT_ON (LNP_SEQ_UI ? ft_on : 0u)
+static volatile uint8_t ft_on;           /* (SLOOP's: a free take runs; declared here for FT_ON) */
+#define LNP_LY_REH (LNP_SEQ_UI ? 0u : (1u << LY_ERASE) | (1u << LY_STEP) | (1u << LY_SONG) | (1u << LY_MIX))   /* (MIX: GLO held, SLOOP's mute / solo; off, Jim 2026-12-04) */
+static volatile uint8_t lnp_ly_off = LNP_LY_REH;
+static volatile uint8_t lnp_kb_pick;     /* Show's STAGE layer open: a key picks a scene / sound, plays nothing (lnp_stage.c) */
+static uint32_t lnp_ly_mask(void);
+/* SLOOP's recording and sections, out of the interface: constants, so their code leaves the build (seq.c declares
+ * the variables only with LNP_SEQ_UI) */
+#if LNP_SEQ_UI
+#define REC_WAIT_SET(v) (rec_wait = (uint8_t)(v))
+#define LIVE_REQ_SET(v) (live_req = (int8_t)(v))
+#define CHAIN_N_SET(v) (chain_n = (uint8_t)(v))
+#define SREC_SET(v) (srec = (v))
+#else
+#define rec_wait 0u                      /* REC never arms a recording (tap tempo, MUTE; the editor's REC is out too) */
+#define REC_WAIT_SET(v) ((void)(v))
+#define live_req (-1)                    /* no section is ever asked for (the sections and the editor's chains are out) */
+#define LIVE_REQ_SET(v) ((void)0)
+#define chain_n 0u
+#define CHAIN_N_SET(v) ((void)0)
+#define srec 0u                          /* SONG REC is out of the interface, never armed */
+#define SREC_SET(v) ((void)0)
+#endif
+
+/* 6.3, PAT: the track's own notes (fixed, as recorded: the key played only starts them, nothing transposes them), in
+ * the order recorded, while a key is down (or HOLD keeps one). Each song sound keeps its own (lnp_parts.c); recorded
+ * on ARP PAT with REC on (arp_prec: the track + 1), the keys then play straight, each note added */
+#define ARP_PATN 16u
+static uint8_t arp_pat[NPART][ARP_PATN], arp_plen[NPART];
+static volatile uint8_t arp_prec, arp_pgen;
+/* (PAT events) a byte is a note (0..127, one step) or a run: 0x80 | n a TIE (the note before goes on n steps),
+ * 0xC0 | n a REST (n steps silent); up to ARP_PSTEPS steps in all (4 bars of 1/16) */
+#define ARP_PSTEPS 64u
+static inline uint32_t pat_dur(uint32_t b);
+static uint32_t arp_psteps(uint32_t ti);
+static int arp_pat_ev(uint32_t kind);
+
+/* (phase 4): the Show channel (GLO > MIDI 4 > SHOW CH, kept with the setlist): Program Change n the set's song n + 1
+ * (PC: OFF leaves Program Change to the tracks); the CCs and NOTEs mapped on GLO > MIDI 5 (phase 8; by default
+ * CC 20..29: song - / +, scene - / +, tap, scene 1..8 by value, sound - / +, latch, mute; a press from 64). Queued here
+ * for the UI (lnp_midi.c lnp_midi_poll); what is mapped, and the PCs of that channel, go nowhere else */
+#define LNP_MQ 8u
+/* v0.3 (Jim, the live functions 2..5): what plays on the transport's sixteenths (clk_beat * 4 + the sixteenth it is
+ * in): the FILL (snare and toms) over the last beat before a part waiting for its bar, END (a crash and a kick on the
+ * one, then STOP), DROP (the drums' steps silent; let go, back on the one); the COUNT IN's bar */
+#define LNP_S_NONE 0xFFFFFFFFu
+static volatile uint32_t lnp_fill_s = LNP_S_NONE, lnp_fill_e;   /* the fill's next hit, the sixteenth it leads to */
+static volatile uint32_t lnp_end_s = LNP_S_NONE;   /* END: the one it ends on */
+static volatile uint32_t lnp_drop_s = LNP_S_NONE;  /* DROP let go: the one the drums come back on */
+static volatile uint8_t lnp_drop;                  /* the drums' steps silent */
+static volatile uint8_t lnp_ci_e, lnp_ci_c;        /* COUNT IN: its bar in eighths (0: off), a click every c eighths */
+static uint32_t lnp_six(void);
+static uint32_t lnp_dmask(void);                   /* the drum lanes the steps may play now */
+static volatile uint8_t lnp_mch, lnp_mpc_off;      /* the channel + 1 (0 OFF); 1: Program Change not taken */
+static volatile uint16_t lnp_mq[LNP_MQ];
+static uint8_t lnp_tap_hi;                         /* the TAP pedal is down (audio ISR) */
+static volatile uint8_t lnp_mq_w, lnp_mq_r;
+/* phase 8 (the pedalboard, GLO > MIDI 5): which CCs (codes 0..127) and NOTEs (128 + n) of the Show channel are mapped
+ * (lnp_midi.c lnp_ped_sync), LEARN taking any, the TAP's code (resynced here, on the message: no UI frame late), the
+ * REC button's tap (lnp_rsq), the latch's note on / off for the audio side (lnp_lreq: 0x8000 | on << 14 | track << 8 |
+ * note) */
+static volatile uint32_t lnp_pmap[8];
+static volatile uint8_t lnp_plearn, lnp_rsq;
+static volatile uint16_t lnp_ptap = 0xFFFFu, lnp_lreq;
+static void lnp_resync(void);
+
+/* the hooks: one call each in seq.c (UPSTREAM.txt lists where) */
+static uint32_t lnp_on_arp_list(const track_t *t, uint32_t *list, uint32_t *cnt);
+static int lnp_on_arp_tick(track_t *t, uint32_t slen);
+static int lnp_on_input(track_t *t, uint32_t note, uint32_t vel);
+static void lnp_on_key_down(uint32_t k, uint32_t sel);
+static void lnp_on_key_up(uint32_t k);
+static void lnp_on_mel_tick(track_t *t);
+static void lnp_grid_block(void);
+static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
+static void lnp_on_ui_req(void);
