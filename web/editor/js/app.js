@@ -143,7 +143,10 @@ function libraryCard() {
     h("span", { class: "ctl" }, s.used
       ? h("button", { disabled: inSet(k) || st.setobj.set.slot.length >= LNP.SETMAX, onclick: (e) => { e.stopPropagation(); st.setobj.set.slot.push(k); render(); } }, "+ " + T("add"))
       : h("button", { onclick: (e) => { e.stopPropagation(); newSong(k); } }, "+ " + T("newSong")))));
-  return h("section", { class: "card" }, h("h2", {}, T("library")), h("ul", { class: "list" }, items));
+  const free = st.songs.findIndex((x) => !x.used);
+  return h("section", { class: "card" }, h("h2", {}, T("library"), h("span", { class: "sp" }),
+    h("button", { id: "bNew", class: "small", disabled: free < 0, title: free < 0 ? T("noEmpty") : slotLabel(free), onclick: () => newSong(free) }, "+ " + T("newSong"))),
+    h("ul", { class: "list" }, items));
 }
 // one column (a phone): the song is below the lists, so go to it
 function showSong() { const c = $("song"); if (c && window.matchMedia("(max-width: 820px)").matches) c.scrollIntoView({ behavior: "smooth", block: "start" }); }
@@ -152,7 +155,10 @@ function newSong(k, from) {
   s.slot = k;
   if (!from) {
     Object.assign(s, { used: true, ver: LNP.VER, np: st.info ? st.info.pcount : 71, name: "", bpm: 120, root: 0, scale: 1, sig: 0, swing: 0 });
-    s.snd = s.snd.map((x, i) => ({ ...x, kind: i < 3 ? 1 : i === 3 ? 2 : 0, engine: 0, preset: 0, user: 0, name: "", p: x.p.map(() => 0) }));
+    // its sounds: the selected song's (as the FM-1 does when a song is saved as another one); none: no sound stored, so
+    // the FM-1 keeps what its tracks have when the song loads, and SAVE there stores them
+    const src = cur != null && st.songs[cur] && st.songs[cur].used ? st.songs[cur] : null;
+    if (src) { s.snd = structuredClone(src.snd); s.pat = structuredClone(src.pat); s.np = src.np; }
   }
   st.songs[k] = s;
   st.setobj.scn[k] = from ? structuredClone(st.setobj.scn[from.slot]) : st.setobj.scn[k].map((_, j) => defaultScene(j));
@@ -198,7 +204,7 @@ function partsCard(k) {
   const s = st.songs[k], row = st.setobj.scn[k];
   let n = 1;
   while (n < LNP.SCN && row[n].used) n++;                    // (parts 1..n in use, as lnp_scn_count)
-  const sounds = [[LNP.NONE, "— " + T("silent")], ...s.snd.map((_, i) => [i, soundName(s, i)]).filter(([, l]) => l)];
+  const sounds = [[LNP.NONE, "— " + T("silent")], ...s.snd.map((_, i) => [i, soundName(s, i) || `${i + 1} ${T("empty")}`])];
   const arps = [[0, T("own")], ...AMODE.map((m, i) => [i + 1, m])];
   const cards = row.slice(0, n).map((c, j) => {
     const col = c.col >= 1 && c.col <= 8 ? c.col - 1 : j % 8;

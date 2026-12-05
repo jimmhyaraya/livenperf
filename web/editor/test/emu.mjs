@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The editor against the firmware itself: docs/emu/livenperf.wasm (the emulator's build), driven as the worklet
+// drives it, with the editor's Store over web_sysex. Run after the emulator is rebuilt: node web/editor/test/emu.mjs
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Link, splitFrames } from "../js/proto.js";
+import { Store } from "../js/store.js";
+import { LNP, decodeSetobj } from "../js/format.js";
+
+globalThis.btoa ??= (s) => Buffer.from(s, "binary").toString("base64");
+globalThis.atob ??= (s) => Buffer.from(s, "base64").toString("binary");
+const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+const mod = await WebAssembly.compile(readFileSync(join(root, "docs/emu/livenperf.wasm")));
+const imports = {};
+for (const i of WebAssembly.Module.imports(mod)) if (i.kind === "function") (imports[i.module] ??= {})[i.name] = () => 0;
+const ex = (await WebAssembly.instantiate(mod, imports)).exports;
+ex._initialize(); ex.web_nor_erase(); ex.web_master(700); ex.web_boot();
+const run = (ms) => { const n = Math.round(ms * 44.1); for (let k = 0; k < n; k += 512) ex.web_render(512); };
+run(3000);                                                       // (the boot)
+const link = new Link((d) => {
+  const n = d.length;
+  new Uint8Array(ex.memory.buffer, ex.web_sysex_buf(), n).set(d);
+  const len = ex.web_sysex(n);
+  const out = len ? Uint8Array.from(new Uint8Array(ex.memory.buffer, ex.web_sysex_out(), len)) : [];
+  setTimeout(() => { for (const f of splitFrames(out)) link.receive(f); run(20); }, 0);
+}, { timeout: 2000 });
+const rq = (r, o) => link.request(r, { ...o, timeout: 3000 });
+let n = 0;
+const t = async (name, f) => { await f(); n++; console.log("ok -", name); };
+
+let pcount;
+await t("INFO says LIVEnPERF contract 1; a fresh unit reads", async () => {
+  const st = new Store(); const info = await st.read(rq);
+  assert.equal(info.lnp, 1); assert.equal(info.songVer, LNP.VER); assert.equal(info.setVer, 3);
+  pcount = info.pcount;
+  console.log("   ", info.version, "pcount", info.pcount, "songs used", st.songs.filter((s) => s.used).length, "set", st.setobj.set.slot.length);
+});
+await t("write songs, parts, grooves, pedals; read back the same; nothing left to send", async () => {
+  const st = new Store(); await st.read(rq);
+  for (const [k, name, bpm] of [[0, "CONVERSION", 125], [1, "", 100], [5, "QUEDATE", 110]]) {
+    const s = st.songs[k];
+    Object.assign(s, { used: true, ver: LNP.VER, np: pcount, name, bpm, root: 11, scale: 2, sig: 0, swing: 10 });
+    s.snd = s.snd.map((x, i) => ({ ...x, kind: i < 3 ? 1 : i === 3 ? 2 : 0, engine: 0, preset: 0, user: 0, name: i === 0 ? "BAJO" : "" }));
+  }
+  st.setobj.set.slot = [5, 0, 1];
+  st.setobj.scn[0][1] = { used: true, snd: [0, LNP.NONE, 2], drum: 1, arp: [2, 0, 0], dry: 1 | 16, name: "CORO", col: 4, fill: 1 };
+  st.setobj.ugr[0] = { len: 16, div: 2, lane: [0, 2, 4, 5, 3, 7], row: [0x11111111, 0x04040404, 0x55555555, 0, 0, 0] };
+  st.setobj.ped[0] = 0x80 + 60; st.setobj.quant = 2; st.setobj.countIn = 1; st.setobj.showCh = 5;
+  const sent = await st.send(rq);
+  assert.deepEqual(sent, [LNP.OBJ_SONG0, LNP.OBJ_SONG0 + 1, LNP.OBJ_SETLIST]);
+  run(500);
+  const b = new Store(); await b.read(rq);
+  assert.equal(b.songs[0].name, "CONVERSION"); assert.equal(b.songs[0].bpm, 125); assert.equal(b.songs[0].snd[0].name, "BAJO");
+  assert.ok(b.songs[1].used); assert.equal(b.songs[1].name, "");
+  assert.deepEqual(b.setobj.set.slot, [5, 0, 1]);
+  assert.deepEqual(b.setobj.scn[0][1], st.setobj.scn[0][1]);
+  assert.deepEqual(b.setobj.ugr[0], st.setobj.ugr[0]);
+  assert.equal(b.setobj.ped[0], 188); assert.equal(b.setobj.quant, 2); assert.equal(b.setobj.countIn, 1); assert.equal(b.setobj.showCh, 5);
+  assert.equal(b.changeCount(), 0, "the device's own load changes nothing the editor sent");
+});
+await t("the firmware refuses a damaged setlist (rc 2) and keeps the old one", async () => {
+  const st = new Store(); await st.read(rq);
+  const bad = st.objectBytes(LNP.OBJ_SETLIST); bad[4] = 40;     // n > 32
+  const { bkWrite } = await import("../js/proto.js");
+  await assert.rejects(bkWrite(rq, LNP.OBJ_SETLIST, bad), (e) => e.key === "invalid");
+  const b = new Store(); await b.read(rq); assert.deepEqual(b.setobj.set.slot, [5, 0, 1]);
+});
+console.log(`emu: ${n} tests OK (the firmware's wasm)`);
+process.exit(0);

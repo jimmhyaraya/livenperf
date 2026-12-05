@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js?v=4b409fba";
-import { readInfo, bkList, bkRead, bkWrite, crc32 } from "./proto.js?v=4b409fba";
+import { LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js?v=fe421318";
+import { readInfo, bkList, bkRead, bkWrite, crc32 } from "./proto.js?v=fe421318";
 
 const SONG_IDS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);
 const ALL_IDS = [...SONG_IDS, LNP.OBJ_SETLIST];
@@ -62,8 +62,9 @@ export class Store {
     const work = keep ? { songs: this.songs, setobj: this.setobj } : null;
     this.setObjects(objs);
     this.source = "device";
-    // what the device will hold after its own load (defaults filled in): the base is that, so nothing shows as changed
-    for (const id of ALL_IDS) if (!this.base.get(id)) this.base.set(id, this.objectBytes(id));
+    // the base is what the device has, as the editor writes it (its own load fills in the same defaults: a song's
+    // parts never stored read as part 1), so only what the person changes counts and is sent
+    for (const id of ALL_IDS) this.base.set(id, this.objectBytes(id));
     if (work) Object.assign(this, work);
     return info;
   }

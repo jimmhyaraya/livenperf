@@ -62,8 +62,9 @@ export class Store {
     const work = keep ? { songs: this.songs, setobj: this.setobj } : null;
     this.setObjects(objs);
     this.source = "device";
-    // what the device will hold after its own load (defaults filled in): the base is that, so nothing shows as changed
-    for (const id of ALL_IDS) if (!this.base.get(id)) this.base.set(id, this.objectBytes(id));
+    // the base is what the device has, as the editor writes it (its own load fills in the same defaults: a song's
+    // parts never stored read as part 1), so only what the person changes counts and is sent
+    for (const id of ALL_IDS) this.base.set(id, this.objectBytes(id));
     if (work) Object.assign(this, work);
     return info;
   }
