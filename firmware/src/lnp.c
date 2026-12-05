@@ -17,3 +17,6 @@
 #include "lnp_rmt.c"
 #include "lnp_bk.c"
 #include "lnp_stats.c"
+#if LNP_TEST
+#include "lnp_test.c"            /* the hardware tests' build only: cmd 98 TEST */
+#endif

@@ -1,0 +1,116 @@
+LIVEnPERF HARDWARE TESTS - THE TEST COMMAND (draft 2, 2026-12-05: as built in firmware/src/lnp_test.c)
+The contract between the firmware's LNP_TEST build and tools/hil/ (the runner).
+The emulator bridge (tools/hil/emu_bridge.mjs) implements the same commands on the
+emulator's exports, so the runner and its suites are written and tested before the
+firmware side exists.
+
+0. WHAT IS ALREADY THERE (release, no change)
+   Frame: F0 7D 46 4C cmd args... F7 (the editor's SysEx). Numbers "u35" = 5 bytes,
+   7 bits each, LSB first.
+   cmd 1  INFO      identity (the editor's): "FELUCCA " + the version; a release's "0.5 BETA", a test build's
+                    "0.5 BETA-TEST" (compare without case), a development build's "SLOOP 2.8.5" (ui.c's default:
+                    the emulator's too; its own version is LNP_VERSION, splash.c).
+   cmd 96 STATS     -> ver(1) n(1) then n x u35 (lnp_stats.c order, LNP_ST_*).
+   cmd 97 STATS_CLR as 96, maxima and trouble counts zeroed first.
+   cmd 34/35 BK_LIST/BK_GET: used read-only by the runner (backup before an install,
+   data compared after an install and after the way back).
+   The release is also driven over plain MIDI with the MIDI remote's factory map
+   (0.5: GLO > MIDI CHANNELS, PLAY 1, CTRL SAME = channel 1, PEDAL SAME; other channels ignored): CC 102+k = button k in panel.c's B_* order (FX SEL ENV LFO EDIT GLO
+   HOME SAVE ARP SEQ PLAY REC OCT- OCT+), 127 down / 0 up; CC 116..119 KNOB 1..4,
+   86 SELECT, 87 PRESETS, 88 ALGORITHM (ABS); CC 3/9/14/15 FILTER/SPACE/DUST/PUNCH.
+   The runner reads GLO > REMOTE's map from STATE (below) on a test build and assumes
+   the factory map on a release.
+
+1. TEST, cmd 98, only in the LNP_TEST=1 build
+   Request:  F0 7D 46 4C 62 sub args... F7          (0x62 = 98)
+   Reply:    F0 7D 46 4C 62 sub rc data... F7
+   rc: 0 ok, 1 bad arguments, 2 locked (UNLOCK first, or the 60 s passed),
+       3 taken back (a real button, key or knob was touched: the person wins; locked),
+       4 the flash cap of this unlock is reached (writes refused until UNLOCK again).
+   A release build does not answer cmd 98 (the runner waits 500 ms, then knows it is
+   a release and runs only the STATS / MIDI suites).
+
+   sub 0 UNLOCK  args 'L' 'N' 'P' 'T'
+                 -> rc, proto(1) = 1, window_s(1) = 60, hdr_y(1) (rows excluded from the
+                    screen hash), cap u35 (flash writes allowed this unlock, default 200)
+                 TEST in red in the header (STAGE and the pages) while unlocked; the boot screen of a
+                 test build says "v0.5 TEST".
+                 Any TEST command restarts the 60 s; none for 60 s: locked, all released.
+   sub 1 LOCK    -> rc. Releases every injected button / key.
+   sub 2 BUTTONS args u35 mask (bit b = B_* b held; replaces the last mask) -> rc
+                 Merged as the MIDI remote's buttons are (fm1_remote_btn): the UI sees
+                 the matrix closed, edges as a real press. A bit set then cleared before the
+                 debounce saw it down is still held until it has (one press, never lost).
+   sub 3 ENC     args role(1) (EN_* order: SELECT ALGO PRESETS K1..K4), steps u35
+                 (two's complement, 32 bits) -> rc. Added as the remote's steps (lnp_rsteps),
+                 held at +-512 as they are. Role >= 7: rc 1.
+   sub 4 KEYS    args u35 mask (27 keys, fm1_in.notes bits) -> rc; as BUTTONS (held until seen)
+   sub 5 SCREEN  args op(1): 0 = reset the hash and ask a full redraw (ui.force),
+                 1 = read -> rc, crc u35, draws u35 (since the reset), idle_ms u35
+                 (since the last draw). draws bit 31: the hash's table was full (below).
+                 The hash (firmware/src/lnp_dhash.h, one source for the FM-1, the emulator
+                 and the host): what is on the screen, not how it got there. Each LCD
+                 primitive since the reset gets its own CRC-32 (zlib's, st_crc32's): a blit
+                 [0x01, x, y, w, h (2 bytes each LE), its pixels as sent to the panel (2 bytes
+                 LE each)], a fill [0x02, x, y, w, h, colour (2 bytes LE)], rows above hdr_y
+                 cut off (a primitive across hdr_y is clipped: y, h and the pixels its rows
+                 below). A table of 32 keeps the last primitive on each rectangle: one drawn
+                 over another's whole rectangle replaces it. The screen's CRC: CRC-32 over
+                 the table sorted by y, x, h, w, each [x, y, w, h (1 byte each), crc (4 LE)].
+                 So the same screen redrawn (the battery while charging, every 0.6 s; a
+                 second ui.force) keeps its hash, and the number of redraws does not matter.
+                 Read it after op 0 and ~300 ms (a full redraw); compare with the emulator's
+                 exports web_draw_crc_reset(y0, 0 = 20) / web_draw_crc / web_draw_count /
+                 web_draw_idle_ms after the same steps.
+   sub 6 MARKS   -> rc, n(1), then n x [type(1), code(1), t_us u35]; the ring (16) is
+                 emptied by the read. t_us: the FM-1's TIMER4 / 24 (wraps every 2^32 / 24 us,
+                 ~178.96 s; take differences modulo that); the host's and emulator's ms x 1000.
+                 type 1 MIDI_IN  a Show-channel / remote message taken (ISR), code = CC/NOTE
+                 type 2 ACTION   the UI applied a pedal-map action, code = LNP_PA_* (the remote's
+                                 buttons show as type 7)
+                 type 3 PART     the audio side switched the part, code = part
+                 type 4 SONG     a song loaded, code = slot (right after its PART 0)
+                 type 5 FLASH_B / 6 FLASH_E  a flash write began / ended, code = object id & 127
+                 type 7 BUTTON   a button edge seen by the UI (real or injected), code = B_*
+   sub 7 STATE   -> rc, show(1), song(1) (127 none), part(1), playing(1), level(1) (lnp_level;
+                 0 on STAGE and HOME), page id(1) (ui.page; 127 on STAGE), then two
+                 0-terminated ASCII strings: the title (<= 16: "STAGE", "SHOW", "HOME", a GLO
+                 page's footer title such as "MIDI CHANNELS", else the footer's level name) and
+                 the footer message on screen (<= 24, "" when none), then the MIDI in:
+                 rctl(1) (CTRL: 0 OFF, 1 SAME = PLAY's, 2..17 channel 1..16), rmode(1)
+                 (0 ABS, 1 REL64, 2 REL2C), 25 x code as 2 bytes (low 7 bits, then bit 7:
+                 0..127 a CC, 0x80 OFF, 0x81.. NOTE n = 0x80 + n), then play(1) (1 OFF, 2..17),
+                 pedal(1) (0 OFF, 1 SAME = CTRL's, 2..17), multi(1), pc_on(1), then 25 x
+                 channel(1) (0 = CTRL's, 1..16 its own).
+   sub 8 WDT     -> rc 0, then the main loop stops feeding the watchdog after 100 ms
+                 (a reset by the watchdog: STATS RST_SRC / PREV_RST show it; RESUMED).
+   sub 9 CAP     args u35 cap -> rc, writes u35 (flash writes since UNLOCK). Clears rc 4.
+   rc 4: once a write was refused (the cap reached), every reply says 4 until CAP or UNLOCK;
+   the command itself was done.
+
+2. SAFETY (as approved by Jim: D1 mixed)
+   - Never in a release: the whole of cmd 98 is under LNP_TEST; the CI names the file
+     felucca-<ver>-test.fwsc and never attaches it to a Release.
+   - Unlock window 60 s; a real control takes it back at once (rc 3 to every command until the next
+     UNLOCK): a key or button closed on the matrix's own scan, or a knob's contacts moved. (A knob
+     resting between two detents may chatter: turn it to a detent before a run.)
+   - Flash cap per unlock (sub 9), counted on every st_save (SLOOP's autosave too: felucca.c).
+   - Nothing in TEST changes what the release does when locked.
+
+3. AS BUILT (Developer, 2026-12-05)
+   - hdr_y = 20 (ui.c H_HEAD; on STAGE its first 20 rows: the transport, the battery, the unsaved mark,
+     TEST). Everything else below row 20 that changes by itself:
+       STAGE in REH with a song: the hint at the bottom alternates every 4 s (lnp_stage.c, fm1_ms / 4000).
+       STAGE: blinks every 8 UI frames while a part or song waits for its bar, END armed (lnp_stage.c).
+       STAGE: the ring while HOME is held.
+       Any page: a footer message lasts ~40 UI frames (~0.6 s) after the action that showed it.
+       GLO 8/8 DEVICE SETUP: the CPU %, live.
+       Playing: what follows the transport (the position, the steps). Hash screens stopped.
+     The battery's charging animation is in the header (out); its redraws of the STAGE's top half
+     leave the hash as it was (the table, above).
+   - Size: the release has none of it (LNP_TEST=0: no code; checked by the golden renders and the
+     size of the release build). The test build: lnp_test.c + lnp_dhash.h.
+   - Build: LNP_TEST=1 sh build.sh --release X.Y -> build/felucca-X.Y-test.fwsc. The workflow builds it
+     on release/v* and release-check, before the release's own, as the run's artifact; never on a
+     Release.
+   - Host test: tests/lnp_test_test.c (in tests/run_tests.sh).

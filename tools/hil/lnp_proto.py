@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""The wire format the hardware tests use: the editor's SysEx (F0 7D 46 4C cmd ... F7), INFO, STATS (cmd 96/97),
+BK_LIST / BK_GET (read only) and TEST (cmd 98, LNP_TEST builds only; TEST-PROTOCOL.txt)."""
+import struct
+import zlib
+
+HDR = bytes([0xF0, 0x7D, 0x46, 0x4C])
+INFO, BK_LIST, BK_GET, STATS, STATS_CLR, TEST = 1, 34, 35, 96, 97, 98
+
+# lnp_stats.c LNP_ST_* (STATS version 1), in order
+STATS_NAMES = ["uptime_ms", "cpu_q8", "audio_max_us", "late", "halves", "shed", "given_up",
+               "c1_state", "c1_timeouts", "c1_gave_up", "c1_busy_q8", "c1_wait_q8",
+               "stack_main", "stack_sup", "stack_c1", "lowram", "flash_ok", "boots",
+               "prev_rst", "rst_src", "crashes", "crash_pc", "usb_resets", "usb_suspends",
+               "usb_retries", "usb_stalls", "usb_max_gap", "midi_rx", "midi_tx", "flash_max_ms",
+               "flash_writes", "show", "song", "part", "playing"]
+
+# panel.c B_* (the MIDI remote's buttons CC 102 + k, TEST BUTTONS bit k) and EN_* (TEST ENC role)
+BUTTONS = ["FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"]
+ENCODERS = ["SELECT", "ALGO", "PRESETS", "K1", "K2", "K3", "K4"]
+# the remote's factory map (lnp_rmt.c): knobs K1..K4, SELECT, PRESETS, ALGORITHM; FILTER SPACE DUST PUNCH
+REMOTE_BTN_CC0 = 102
+REMOTE_KNOB_CC = {"K1": 116, "K2": 117, "K3": 118, "K4": 119, "SELECT": 86, "PRESETS": 87, "ALGO": 88}
+REMOTE_VALUE_CC = {"FILTER": 3, "SPACE": 9, "DUST": 14, "PUNCH": 15}
+
+TEST_RC = {0: "ok", 1: "bad arguments", 2: "locked", 3: "taken back (a real control was touched)", 4: "flash cap reached"}
+MARK_TYPES = {1: "MIDI_IN", 2: "ACTION", 3: "PART", 4: "SONG", 5: "FLASH_B", 6: "FLASH_E", 7: "BUTTON"}
+
+
+def u35(v):
+    v &= 0xFFFFFFFF
+    return bytes((v >> (7 * i)) & 127 for i in range(5))
+
+
+def r35(a, o=0):
+    return sum((a[o + i] & 127) << (7 * i) for i in range(5))
+
+
+def s32(v):
+    return v - (1 << 32) if v & 0x80000000 else v
+
+
+def frame(cmd, args=b""):
+    return HDR + bytes([cmd]) + bytes(args) + b"\xF7"
+
+
+def is_reply(f, cmd):
+    f = bytes(f)
+    return len(f) >= 6 and f[:4] == HDR and f[4] == cmd and f[-1] == 0xF7
+
+
+def unpack7(s):
+    out, i = bytearray(), 0
+    while i < len(s):
+        hi = s[i]
+        chunk = s[i + 1:i + 8]
+        for k, b in enumerate(chunk):
+            out.append(b | (((hi >> k) & 1) << 7))
+        i += 1 + len(chunk)
+    return bytes(out)
+
+
+def crc32(b):
+    return zlib.crc32(bytes(b)) & 0xFFFFFFFF
+
+
+def parse_info(f):
+    """INFO's reply: the version string (ASCII up to the first byte < 32) and the LIVEnPERF tail (its last 3 bytes:
+    lnp_proto, LNP_VER, set_ver)."""
+    body = f[5:-1]
+    z = body.index(0) if 0 in body else len(body)
+    txt = bytes(b for b in body[:z] if 32 <= b < 127).decode("ascii", "replace")
+    return {"raw": list(body), "text": txt, "lnp_proto": body[-3] if len(body) >= 3 else None,
+            "song_ver": body[-2] if len(body) >= 3 else None, "set_ver": body[-1] if len(body) >= 3 else None,
+            "test_build": "-test" in txt}
+
+
+def parse_stats(f):
+    body = f[5:-1]
+    ver, n = body[0], body[1]
+    vals = [r35(body, 2 + 5 * i) for i in range(n)]
+    d = {"ver": ver}
+    for i, v in enumerate(vals):
+        d[STATS_NAMES[i] if i < len(STATS_NAMES) else "v%d" % i] = v
+    d["cpu_pct"] = d.get("cpu_q8", 0) * 100.0 / 256.0
+    return d
+
+
+def parse_bk_list(f):
+    body = f[5:-1]
+    rc, n, items, p = body[0], body[1], [], 2
+    for _ in range(n):
+        if p + 11 > len(body):
+            break
+        items.append({"id": body[p], "len": r35(body, p + 1), "crc": r35(body, p + 6)})
+        p += 11
+    return rc, items
+
+
+def bk_get_req(obj, off, count):
+    return frame(BK_GET, bytes([obj]) + u35(off) + bytes([count & 127, count >> 7]))
+
+
+def parse_bk_get(f):
+    body = f[5:-1]
+    obj, rc, off, count = body[0], body[1], r35(body, 2), body[7] | (body[8] << 7)
+    return obj, rc, off, unpack7(body[9:])[:count] if rc == 0 else b""
+
+
+# ---- TEST (cmd 98) ----
+def test_req(sub, args=b""):
+    return frame(TEST, bytes([sub]) + bytes(args))
+
+
+def parse_test(f):
+    body = f[5:-1]
+    return body[0], body[1], bytes(body[2:])          # sub, rc, data
+
+
+def parse_marks(data):
+    n, out = data[0], []
+    for i in range(n):
+        o = 1 + 7 * i
+        out.append({"type": MARK_TYPES.get(data[o], data[o]), "code": data[o + 1], "t_us": r35(data, o + 2)})
+    return out
+
+
+def parse_state(data):
+    show, song, part, playing, level, page = data[:6]
+    rest = data[6:]
+    z1 = rest.index(0)
+    title = rest[:z1].decode("ascii", "replace")
+    rest = rest[z1 + 1:]
+    z2 = rest.index(0)
+    msg = rest[:z2].decode("ascii", "replace")
+    rest = rest[z2 + 1:]
+    d = {"show": show, "song": song, "part": part, "playing": playing, "level": level, "page": page,
+         "title": title, "message": msg}
+    if len(rest) >= 2 + 50 + 4 + 25:                   # (draft 2: codes in 2 bytes, then the channels)
+        d["rctl"], d["rmode"] = rest[0], rest[1]
+        d["rcodes"] = [rest[2 + 2 * i] | rest[3 + 2 * i] << 7 for i in range(25)]
+        d["play"], d["pedal"], d["multi"], d["pc_on"] = rest[52], rest[53], rest[54], rest[55]
+        d["rch"] = list(rest[56:81])
+    return d
+
+
+BK_PUT = 36
+
+
+def pack7(data):
+    out = bytearray()
+    for i in range(0, len(data), 7):
+        chunk = data[i:i + 7]
+        out.append(sum(((b >> 7) & 1) << k for k, b in enumerate(chunk)))
+        out += bytes(b & 127 for b in chunk)
+    return bytes(out)
+
+
+def parse_bk_put(f):
+    body = f[5:-1]
+    return body[0], body[1], body[2]                    # op, id, rc

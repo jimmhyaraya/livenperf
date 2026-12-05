@@ -24,11 +24,12 @@ static uint8_t nor[0x100000] __attribute__((aligned(4096)));
 #include <assert.h>
 static uint16_t screen[240*240];
 static void lcd_sync(void) {}
+#include "../firmware/src/lnp_dhash.h"        /* (LIVEnPERF: the screen's hash, as the FM-1's TEST build and the emulator) */
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
-{ uint32_t i,j; assert(x+w<=240 && y+h<=240); for(j=0;j<h;j++) for(i=0;i<w;i++) screen[(y+j)*240+x+i]=p[j*w+i]; }
+{ uint32_t i,j; lnp_dh_prim(1u,x,y,w,h,p,0); assert(x+w<=240 && y+h<=240); for(j=0;j<h;j++) for(i=0;i<w;i++) screen[(y+j)*240+x+i]=p[j*w+i]; }
 #include "../firmware/src/gfx.c"
 static void lcd_fill(uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint16_t c)
-{ uint32_t i,j; assert(x+w<=240&&y+h<=240); for(j=0;j<h;j++)for(i=0;i<w;i++)screen[(y+j)*240+x+i]=swap16(c); }
+{ uint32_t i,j; lnp_dh_prim(2u,x,y,w,h,0,c); assert(x+w<=240&&y+h<=240); for(j=0;j<h;j++)for(i=0;i<w;i++)screen[(y+j)*240+x+i]=swap16(c); }
 static int32_t encs[7];
 static uint32_t fm1_ticks(void) { return fm1_ms * 1000u * 24u; }
 #define FM1_TICKS_PER_US 24u
@@ -137,6 +138,10 @@ static int fl_erase4k_quiet(uint32_t off, uint32_t *took) { audio_silence(); ret
 static int st_erase(uint32_t off) { uint32_t took; if (!FL_STORE_OK(off, 0x1000u)) return -8; return fl_erase4k_quiet(off, &took); }
 static int st_prog(uint32_t off, const void *src, uint32_t n) { if (!FL_STORE_OK(off, n)) return -8; return fl_write(off, src, n); }
 #include "../firmware/src/storage.c"
+#if defined(LNP_TEST) && LNP_TEST                 /* (as felucca.c: every flash write counted while TEST is on) */
+static int lnp_t_st_save(uint32_t obj, const void *p, uint32_t n);
+#define st_save(o, p, n) lnp_t_st_save(o, p, n)
+#endif
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"
 #include "../firmware/src/lnp.c"              /* LIVEnPERF: its own layer (lnp.c) */

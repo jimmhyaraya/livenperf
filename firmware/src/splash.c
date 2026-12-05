@@ -9,7 +9,12 @@
 #endif
 
 #define LNP_NAME    "LIVEnPERF"
-#define LNP_VERSION "0.4"
+#define LNP_VERSION "0.5"
+#if LNP_TEST
+#define LNP_TEST_TAG " TEST"                             /* (the hardware tests' build: lnp_test.c) */
+#else
+#define LNP_TEST_TAG ""
+#endif
 
 /* FONT_L is FONT_S doubled (2 x 2 screen pixels per font pixel), so a 3/2 scale gives 3 x 3 blocks: sharp,
  * 216 px wide for the 9 letters. Drawn small at the top left, then scaled in place from the end (each
@@ -47,7 +52,7 @@ UI_SMALL static void lnp_logo_draw(uint32_t y)
 /* the boot screen: the wordmark, the tagline, the version, where it comes from, the author */
 UI_SMALL static void sloop_splash(void)
 {
-    static const char *const T[5] = {"MADE FOR", "LIVE ARTISTS", "v" LNP_VERSION, "based on sloop / felucca",
+    static const char *const T[5] = {"MADE FOR", "LIVE ARTISTS", "v" LNP_VERSION LNP_TEST_TAG, "based on sloop / felucca",
                                      "by jimmhy araya"};
     static const uint8_t Y[5] = {0, 30, 66, 84, 102};
     const uint16_t C[5] = {C_WHITE, C_WHITE, RGB(196, 196, 204), RGB(96, 96, 104), RGB(196, 196, 204)};

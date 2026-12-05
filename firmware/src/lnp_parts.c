@@ -535,6 +535,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     }
     lnp_sig_now = s->sig < LNP_NSIG ? s->sig : 0u;
     lnp_cur = (uint8_t)k;
+    LNP_T_MARK(4u, k);
     lnp_cue = LNP_NONE;
     lnp_qsong = 0, lnp_qscn = LNP_NONE;
     lnp_fill_s = LNP_S_NONE;
@@ -645,6 +646,7 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
     if (lnp_scn_groove(sc) != lnp_groove_now && (lnp_scn_groove(sc) || lnp_groove_now))
         lnp_groove_put(lnp_scn_groove(sc));             /* (7.1: none asked, none written: the steps left alone) */
     lnp_scene = (uint8_t)n;
+    LNP_T_MARK(3u, n);
     lnp_gen++;
     ui.force = 1;
 }

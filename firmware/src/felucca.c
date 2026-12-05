@@ -16,6 +16,12 @@
 
 #include "libc.c"
 #include "lcd.c"
+#ifndef LNP_TEST
+#define LNP_TEST 0               /* LIVEnPERF: 1 the hardware tests' build (tools/build.py LNP_TEST=1, never a release) */
+#endif
+#if LNP_TEST
+#include "lnp_test.h"            /* (the screen's hash on lcd_*, the watchdog for TEST sub 8) */
+#endif
 #include "gfx.c"
 #include "core.h"
 #include "cpu1.h"           /* the second core's job API (defined in cpu1.c; the host tests have their own) */
@@ -125,6 +131,10 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
 }
 #define ST_XIP_PTR(off) fm1_xip_ptr(off)   /* sloop-lab: storage.c st_xip, an object read where it is (fm1_xip.h) */
 #include "storage.c"
+#if LNP_TEST                     /* (LIVEnPERF: every flash write counted and capped while TEST is on, lnp_test.c) */
+static int lnp_t_st_save(uint32_t obj, const void *p, uint32_t n);
+#define st_save(o, p, n) lnp_t_st_save(o, p, n)
+#endif
 #endif
 #include "upreset.c"          /* user presets (read in the XIP window; the host test keeps a RAM mirror) */
 #include "project.c"

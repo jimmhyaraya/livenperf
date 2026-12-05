@@ -118,6 +118,7 @@ static void lnp_cols_tch(void);
 static void lnp_knob_tch(uint32_t slot, int32_t steps);
 static void lnp_code_lbl(char *b, uint32_t c);
 static uint32_t lnp_code_step(uint32_t c, int32_t steps);
+static int lnp_ped_busy(uint32_t c);                      /* (lnp_rmt.c: a code the pedal map cannot take) */
 static void lnp_graph_rmt(void);
 static void lnp_cols_rmt(uint32_t g);
 static void lnp_knob_rmt(uint32_t g, uint32_t slot, int32_t steps);

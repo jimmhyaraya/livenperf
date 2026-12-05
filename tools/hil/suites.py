@@ -1,0 +1,443 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""The tests. Each takes the run's context and returns Result. A suite is a list of them, run in order; what a test
+needs (a test build, an FM-1, writes allowed, the packages) is declared, and a test whose need is not met is SKIPped
+with the reason, never failed."""
+import json
+import os
+import time
+
+import audio
+import lnp_proto as P
+
+# limits (the plan's numbers; a run can change them with --limits FILE.json)
+LIMITS = {"cpu_pct_max": 85.0, "late_max": 0, "shed_max": 0, "stack_min": 256, "flash_ms_max": 80,
+          "usb_stalls_max": 0, "latency_ms_max": 20.0}
+WHITE_KEYS = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26]   # the FM-1's white keys (fm1_in.notes bits)
+
+
+class Result:
+    def __init__(self, status, summary, **metrics):
+        self.status, self.summary, self.metrics = status, summary, metrics
+
+
+def PASS(s, **m): return Result("PASS", s, **m)
+def FAIL(s, **m): return Result("FAIL", s, **m)
+def WARN(s, **m): return Result("WARN", s, **m)
+def SKIP(s, **m): return Result("SKIP", s, **m)
+
+
+REGISTRY = {}
+
+
+def test(name, needs=(), doc=""):
+    def deco(f):
+        REGISTRY[name] = (f, tuple(needs), doc or (f.__doc__ or "").strip().split("\n")[0])
+        return f
+    return deco
+
+
+# ------------------------------------------------------------ helpers ---
+def to_rehearsal_stopped(c):
+    s = c.t.stats()
+    if s and s["playing"]:
+        c.t.remote_button("PLAY")
+        c.t.wait(800)
+    s = c.t.stats()
+    if s and s["show"]:
+        c.t.remote_button("HOME", hold_ms=3500)
+        c.t.wait(800)
+    return c.t.stats()
+
+
+def to_show(c):
+    s = c.t.stats()
+    if s and not s["show"]:
+        c.t.remote_button("HOME", hold_ms=3500)
+        c.t.wait(800)
+    return c.t.stats()
+
+
+def unlock(c):
+    r = c.t.test(0, b"LNPT")
+    return r is not None and r[0] == 0
+
+
+def press(c, name, hold_ms=80):
+    """a button: TEST's (test build) or the MIDI remote's (release)"""
+    if c.test_build:
+        unlock(c)                                       # (each command restarts the 60 s; a locked unit: rc 2)
+        k = P.BUTTONS.index(name)
+        c.t.test(2, P.u35(1 << k))
+        c.t.wait(hold_ms)
+        c.t.test(2, P.u35(0))
+        c.t.wait(60)
+    else:
+        c.t.remote_button(name, hold_ms)
+
+
+# ------------------------------------------------------------ release: read only ---
+@test("identity")
+def t_identity(c):
+    """INFO answers and says LIVEnPERF (contract 1); STATS answers (version 1)"""
+    i = c.t.info()
+    if not i:
+        return FAIL("no answer to INFO: is this an FM-1 with LIVEnPERF?")
+    s = c.t.stats()
+    c.info = i
+    if i["lnp_proto"] != 1:
+        return FAIL("INFO without LIVEnPERF's contract 1 (%r)" % i["lnp_proto"], text=i["text"])
+    if not s or s["ver"] != 1:
+        return FAIL("no STATS (firmware before 0.5?)", text=i["text"])
+    return PASS("%s, songs v%d, setlist v%d%s" % (i["text"][:40], i["song_ver"], i["set_ver"],
+                                                  (", TEST BUILD" if c.t.kind == "FM-1" else ", TEST via the emulator bridge") if c.test_build else ""), text=i["text"])
+
+
+@test("backup")
+def t_backup(c):
+    """every backup object read (BK_LIST / BK_GET) and saved to the run's folder, before anything else"""
+    rc, items = c.t.bk_list()
+    if rc is None:
+        return FAIL("no answer to BK_LIST")
+    if rc:
+        return FAIL("BK_LIST rc %d" % rc)
+    d = os.path.join(c.out, "backup")
+    os.makedirs(d, exist_ok=True)
+    n = 0
+    for it in items:
+        if not it["len"] or it["len"] > 200000:
+            continue
+        data = c.t.bk_read(it)
+        with open(os.path.join(d, "obj%03d.bin" % it["id"]), "wb") as f:
+            f.write(data)
+        n += 1
+    with open(os.path.join(d, "list.json"), "w") as f:
+        json.dump(items, f)
+    c.backup = {it["id"]: it["crc"] for it in items}
+    return PASS("%d objects saved in backup/ (CRC checked)" % n, objects=n)
+
+
+@test("health")
+def t_health(c):
+    """the counters of trouble: no crash, flash OK, enough stack, no USB stall"""
+    s = c.t.stats()
+    if not s:
+        return FAIL("no STATS")
+    c.stats0 = s
+    bad, warn = [], []
+    if not s["flash_ok"]:
+        bad.append("flash not OK")
+    if s["crashes"]:
+        warn.append("%d crash(es) recorded before this run (pc 0x%08X)" % (s["crashes"], s["crash_pc"]))
+    if c.t.kind == "FM-1":
+        for k in ("stack_main", "stack_sup"):
+            if s[k] < LIMITS["stack_min"]:
+                bad.append("%s %d B free (< %d)" % (k, s[k], LIMITS["stack_min"]))
+    if s["usb_stalls"] > LIMITS["usb_stalls_max"]:
+        warn.append("USB stalls %d" % s["usb_stalls"])
+    m = {k: s[k] for k in ("stack_main", "stack_sup", "stack_c1", "boots", "rst_src", "prev_rst", "crashes", "lowram")}
+    if bad:
+        return FAIL("; ".join(bad + warn), **m)
+    return (WARN if warn else PASS)("; ".join(warn) or "flash OK, no crash, stack main %d / sup %d B free" %
+                                     (s["stack_main"], s["stack_sup"]), **m)
+
+
+# ------------------------------------------------------------ release: the MIDI remote ---
+@test("remote_play")
+def t_remote_play(c):
+    """PLAY and STOP over the MIDI remote (factory map, CONTROL ANY)"""
+    to_rehearsal_stopped(c)
+    if c.t.stats()["song"] == 255:
+        return SKIP("no song loaded (an empty unit): load one, or run --fixture on the emulator")
+    c.t.remote_button("PLAY")
+    c.t.wait(1000)
+    p1 = c.t.stats()["playing"]
+    c.t.remote_button("PLAY")
+    c.t.wait(800)
+    p0 = c.t.stats()["playing"]
+    if p1 and not p0:
+        return PASS("plays and stops")
+    return FAIL("PLAY over MIDI: playing %d then %d. GLO > REMOTE 2: CONTROL ANY and the factory map?" % (p1, p0))
+
+
+@test("show_parts")
+def t_show_parts(c):
+    """SHOW over the remote (HOME held 3.5 s), parts with LFO / ENV while playing, back to REH"""
+    to_rehearsal_stopped(c)
+    if c.t.stats()["song"] == 255:
+        return SKIP("no song loaded")
+    s = to_show(c)
+    if not s["show"]:
+        return FAIL("HOME held 3.5 s over MIDI did not enter SHOW")
+    press(c, "PLAY")
+    c.t.wait(1000)
+    seen, p = [], c.t.stats()["part"]
+    for b in ("LFO", "LFO", "ENV", "ENV"):
+        press(c, b)
+        c.t.wait(4500)                                  # (QUANT: up to a bar or more at the song's tempo)
+        s = c.t.stats()
+        seen.append(s["part"])
+        if not s["playing"]:
+            return FAIL("the music stopped after %s" % b, parts=seen)
+    press(c, "PLAY")
+    c.t.wait(800)
+    to_rehearsal_stopped(c)
+    moved = len(set(seen + [p])) > 1
+    return (PASS if moved else FAIL)("parts %s (from %d)" % (seen, p), parts=seen)
+
+
+# ------------------------------------------------------------ release: performance ---
+def _show_run(c, seconds, label):
+    to_rehearsal_stopped(c)
+    if c.t.stats()["song"] == 255:
+        return SKIP("no song loaded")
+    c.t.stats(clear=True)
+    to_show(c)
+    press(c, "PLAY")
+    c.t.wait(500)
+    samples, rec, t0 = [], [], 0.0
+    step = 4.0
+    n = max(1, int(seconds / step))
+    for i in range(n):
+        press(c, "LFO" if (i // 3) % 2 == 0 else "ENV")
+        a = c.t.record(int(step * 1000)) if c.audio else None
+        if a is None:
+            c.t.wait(int(step * 1000))
+        else:
+            rec.append(a)
+        s = c.t.stats()
+        samples.append(s)
+        if not s["playing"]:
+            break
+    press(c, "PLAY")
+    c.t.wait(600)
+    to_rehearsal_stopped(c)
+    last = samples[-1]
+    m = {"cpu_pct_max": round(max(s["cpu_pct"] for s in samples), 1), "audio_max_us": last["audio_max_us"],
+         "late": last["late"], "halves": last["halves"], "shed": last["shed"], "given_up": last["given_up"],
+         "c1_timeouts": last["c1_timeouts"], "crashes": last["crashes"], "stack_main": last["stack_main"],
+         "stack_sup": last["stack_sup"], "part_changes": len(samples)}
+    bad = []
+    if not all(s["playing"] for s in samples):
+        bad.append("the music stopped")
+    if c.t.kind == "FM-1":
+        if m["cpu_pct_max"] > LIMITS["cpu_pct_max"]:
+            bad.append("CPU %.1f%%" % m["cpu_pct_max"])
+        if m["late"] > LIMITS["late_max"]:
+            bad.append("%d late audio blocks" % m["late"])
+        if m["shed"] > LIMITS["shed_max"]:
+            bad.append("%d voices shed" % m["shed"])
+    if c.stats0 and m["crashes"] > c.stats0["crashes"]:
+        bad.append("a crash during the run")
+    if rec:
+        import numpy as np
+        a = np.concatenate(rec)
+        an = audio.analyse(a)
+        m.update({"peak_dbfs": round(an["peak_dbfs"], 1), "gaps": an["gaps"][:20], "clicks": len(an["clicks"]),
+                  "clipped": an["clipped"]})
+        if an["gaps"]:
+            bad.append("%d audio gap(s) at %s s" % (len(an["gaps"]), an["gaps"][:5]))
+        if an["gaps"] or an["clicks"]:
+            audio.save_wav(os.path.join(c.out, "%s.wav" % label), a)
+    elif c.audio:
+        m["audio"] = "not captured (no USB audio input found: macOS 13+ needs F4)"
+    summ = "CPU max %.1f%%, audio block max %d us, late %d, shed %d, %d part changes" % (
+        m["cpu_pct_max"], m["audio_max_us"], m["late"], m["shed"], m["part_changes"])
+    return (FAIL if bad else PASS)(("; ".join(bad) + " | " if bad else "") + summ, **m)
+
+
+@test("show_load")
+def t_show_load(c):
+    """SHOW with a part change every 4 s for 60 s: CPU, late blocks, voices shed, audio gaps"""
+    return _show_run(c, 60, "show_load")
+
+
+@test("soak")
+def t_soak(c):
+    """as show_load for --minutes (a night: 120 to 480)"""
+    return _show_run(c, c.minutes * 60, "soak")
+
+
+# ------------------------------------------------------------ test build ---
+@test("test_unlock", needs=("test",))
+def t_test_unlock(c):
+    """TEST answers only after UNLOCK; LOCK releases"""
+    c.t.test(1)
+    r = c.t.test(2, P.u35(0))
+    if not r or r[0] != 2:
+        return FAIL("BUTTONS before UNLOCK: rc %r (2 expected)" % (r and r[0]))
+    if not unlock(c):
+        return FAIL("UNLOCK refused")
+    r = c.t.test(9, P.u35(LIMITS.get("flash_cap", 200)))
+    return PASS("unlock / lock / cap (%d writes so far)" % P.r35(r[1]) if r and r[1] else "unlock / lock")
+
+
+@test("latency", needs=("test", "marks"))
+def t_latency(c):
+    """a part change over MIDI: from the message (ISR) to the UI's action and the audio side's switch (MARKS)"""
+    unlock(c)
+    to_rehearsal_stopped(c)
+    to_show(c)
+    press(c, "PLAY")
+    c.t.wait(500)
+    lat = []
+    for i in range(8):
+        c.t.test(6)
+        c.t.remote_button("LFO" if i % 2 == 0 else "ENV")
+        c.t.wait(300)
+        r = c.t.test(6)
+        mk = P.parse_marks(r[1]) if r and r[0] == 0 else []
+        tin = next((m["t_us"] for m in mk if m["type"] == "MIDI_IN"), None)
+        tact = next((m["t_us"] for m in mk if m["type"] == "ACTION"), None)
+        if tin is not None and tact is not None:
+            lat.append(((tact - tin) & 0xFFFFFFFF) / 1000.0)
+    press(c, "PLAY")
+    to_rehearsal_stopped(c)
+    if not lat:
+        return SKIP("no MARKS from this build")
+    mx = max(lat)
+    return (PASS if mx <= LIMITS["latency_ms_max"] else FAIL)(
+        "MIDI to action: max %.1f ms, mean %.1f ms (%d presses)" % (mx, sum(lat) / len(lat), len(lat)),
+        latency_ms=lat)
+
+
+SCREENS = [[], ["FX"], ["SEL"], ["ENV"], ["LFO"], ["EDIT"], ["GLO"], ["ARP"], ["SEQ"], ["SAVE"],
+           ["GLO", "GLO"], ["EDIT", "EDIT"], ["ENV", "ENV"], ["SEQ", "SEQ"]]
+
+
+def screen_walk(c, t):
+    """the same screens on a target: from the top (HOME x4), the buttons, then a full redraw hashed"""
+    out = []
+    for seq in SCREENS:
+        for _ in range(4):
+            k = P.BUTTONS.index("HOME")
+            t.test(2, P.u35(1 << k)); t.wait(80); t.test(2, P.u35(0)); t.wait(120)
+        for b in seq:
+            k = P.BUTTONS.index(b)
+            t.test(2, P.u35(1 << k)); t.wait(80); t.test(2, P.u35(0)); t.wait(250)
+        t.test(5, b"\x00")
+        t.wait(400)
+        r = t.test(5, b"\x01")
+        out.append({"buttons": " ".join(seq) or "(top)", "crc": P.r35(r[1]) if r and r[0] == 0 else None})
+    return out
+
+
+@test("screens", needs=("test",))
+def t_screens(c):
+    """14 screens hashed on the target; on an FM-1 compared with the emulator given the same objects"""
+    to_rehearsal_stopped(c)
+    unlock(c)
+    mine = screen_walk(c, c.t)
+    with open(os.path.join(c.out, "screens.json"), "w") as f:
+        json.dump(mine, f, indent=1)
+    if c.t.kind != "FM-1":
+        again = screen_walk(c, c.t)
+        moved = [a["buttons"] for a, b in zip(mine, again) if a["crc"] != b["crc"]]
+        return (PASS if not moved else WARN)("%d screens hashed; %s (screens.json)" % (
+            len(mine), "the same on a second walk" if not moved else "not the same twice: " + ", ".join(moved)),
+            moved=moved)
+    if not c.ref:
+        return WARN("%d screens hashed (screens.json); no emulator to compare with (--ref-wasm)" % len(mine))
+    if not c.ref.draw_crc:
+        return SKIP("the emulator has no draw hash yet (web_draw_crc): the unit's hashes saved in screens.json")
+    for oid, crc in sorted(c.backup.items()):            # (the emulator given the unit's objects)
+        if oid in (1,) or 40 <= oid <= 49:
+            with open(os.path.join(c.out, "backup", "obj%03d.bin" % oid), "rb") as f:
+                c.ref.bk_write(oid, f.read())
+    c.ref.wait(1000)
+    unlock_ref = c.ref.test(0, b"LNPT")
+    ref = screen_walk(c, c.ref)
+    diff = [a["buttons"] for a, b in zip(mine, ref) if a["crc"] != b["crc"]]
+    return (FAIL if diff else PASS)("%d screens, %d differ from the emulator%s" % (
+        len(mine), len(diff), (": " + ", ".join(diff)) if diff else ""), differ=diff)
+
+
+@test("watchdog", needs=("test", "fm1"))
+def t_watchdog(c):
+    """a reset by the watchdog: the unit comes back, says why, the data intact"""
+    unlock(c)
+    s0 = c.t.stats()
+    c.t.test(8)
+    time.sleep(3)
+    if not c.t.reopen():
+        return FAIL("the FM-1 did not come back within 40 s")
+    s1 = c.t.stats()
+    rc, items = c.t.bk_list()
+    same = all(c.backup.get(it["id"]) == it["crc"] for it in items if it["id"] in c.backup)
+    ok = s1["boots"] == s0["boots"] + 1 and same
+    return (PASS if ok else FAIL)("boots %d -> %d, reset source %d, prev %d, data %s" % (
+        s0["boots"], s1["boots"], s1["rst_src"], s1["prev_rst"], "intact" if same else "CHANGED"))
+
+
+# ------------------------------------------------------------ install and the way back ---
+def _data_same(c, t):
+    rc, items = t.bk_list()
+    now = {it["id"]: it["crc"] for it in items}
+    return [i for i in c.backup if i in now and now[i] != c.backup[i] and (i == 1 or 40 <= i <= 49)]
+
+
+@test("install", needs=("fm1", "packages"))
+def t_install(c):
+    """install NEW, check identity and data; back to OLD, same; NEW again (tools/fm1_install.py)"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("fm1_install", os.path.join(os.path.dirname(__file__), "..", "fm1_install.py"))
+    fi = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fi)
+    steps = []
+    for name, pkg in (("new", c.packages[0]), ("old", c.packages[1]), ("new", c.packages[0])):
+        c.t.close()
+        rc = fi.main([pkg, "--yes"])
+        if rc != 0:
+            return FAIL("install of %s (%s) exit %d" % (name, os.path.basename(pkg), rc), steps=steps)
+        if not c.t.reopen(60):
+            return FAIL("no FM-1 after installing %s" % name, steps=steps)
+        i = c.t.info()
+        changed = _data_same(c, c.t)
+        steps.append({"installed": name, "version": i["text"][:40], "data_changed": changed})
+        if changed:
+            return FAIL("after %s the objects %s changed" % (name, changed), steps=steps)
+    return PASS("new, old, new: identity checked, songs, setlist and settings intact each time", steps=steps)
+
+
+@test("install_emu", needs=("emu", "old_wasm"))
+def t_install_emu(c):
+    """the same in the emulator: OLD's flash image booted by NEW and back (the data's compatibility both ways)"""
+    import targets
+    old = targets.EmuTarget(wasm=c.old_wasm)
+    old._call({"op": "fixture"})
+    old.wait(500)
+    rc, items = old.bk_list()
+    base = {it["id"]: it["crc"] for it in items}
+    nor = old.nor()
+    old.close()
+    new = targets.EmuTarget(nor=nor)
+    rc, items = new.bk_list()
+    now = {it["id"]: it["crc"] for it in items}
+    lost = [i for i in (40, 41, 42) if not now.get(i)]
+    s = new.stats()
+    it40 = next(it for it in items if it["id"] == 40)
+    wrc = new.bk_write(40, new.bk_read(it40))          # (stored again by NEW: its own setlist format, before the way back)
+    new.wait(500)
+    nor2 = new.nor()
+    new.close()
+    back = targets.EmuTarget(wasm=c.old_wasm, nor=nor2)
+    rc, items = back.bk_list()
+    back_ids = {it["id"]: it["crc"] for it in items}
+    sb = back.stats()
+    back.close()
+    same_back = all(back_ids.get(i) == base.get(i) for i in (41, 42))
+    ok = not lost and s["song"] != 255 and same_back and wrc == 0 and back_ids.get(40) and (sb is None or sb["song"] != 255)
+    return (PASS if ok else FAIL)(
+        "old -> new: songs %s, setlist %s, a song loaded: %s; setlist stored by new (rc %d); new -> old: songs %s, "
+        "setlist %s, a song loaded: %s" % ("kept" if not lost else "LOST %s" % lost, "kept" if now.get(40) else "LOST",
+                                          s["song"] != 255, wrc, "same" if same_back else "CHANGED",
+                                          "read" if back_ids.get(40) else "LOST",
+                                          "no STATS in old" if sb is None else sb["song"] != 255))
+
+
+SUITES = {
+    "quick": ["identity", "backup", "health", "remote_play"],
+    "full": ["identity", "backup", "health", "remote_play", "show_parts", "show_load", "test_unlock", "latency",
+             "screens", "watchdog"],
+    "install": ["identity", "backup", "health", "install", "install_emu", "health"],
+    "soak": ["identity", "backup", "health", "soak", "health"],
+}

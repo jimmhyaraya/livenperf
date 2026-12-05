@@ -101,6 +101,10 @@ UI_SMALL static int32_t lnp_head_marks(int stage)
     mx = (!stage && usb.config && !usb.suspended ? bx - 28 : bx) - 9;
     if (lnp_dirty())
         cv_rect(mx, 7, 5, 5, RGB(255, 60, 60));
+#if LNP_TEST
+    if (lnp_t_on)                                        /* (the hardware tests: unlocked, lnp_test.c) */
+        mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, "TEST", RGB(255, 60, 60));
+#endif
     return mx - 5;
 }
 /* the pages' header, right of the BPM: the state that matters most, one at a time (PAT REC, LEARN, the part or song

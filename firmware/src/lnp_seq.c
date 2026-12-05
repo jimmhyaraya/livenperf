@@ -254,7 +254,7 @@ static void lnp_count_in(uint32_t n)
 static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
     uint32_t code, v;
-    if (!lnp_mch || ch != lnp_mch - 1u)
+    if (!lnp_mch || ch != lnp_mch - 1u || lnp_rlrn == 1u)   /* (the remote's LEARN waiting: it, first; QA C10-2) */
         return 0;
     code = st == 0xB0u ? d1 : st == 0x90u || st == 0x80u ? 128u + d1 : 0x200u;
     v = st == 0xB0u ? d2 : st == 0x90u && d2 ? 127u : 0u;
@@ -271,6 +271,7 @@ static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
             lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(st == 0xC0u ? 0x8000u | d1 : code << 7 | v);
             lnp_mq_w++;
         }
+        LNP_T_MARK(1u, d1);
         return 1;
     }
     if (st == 0xB0u && !lnp_rshare && !LNP_STDCC(d1) && !((lnp_rmap[d1 >> 5] >> (d1 & 31u)) & 1u)) {
@@ -294,6 +295,17 @@ static int32_t lnp_on_enc(uint32_t role)
     fm1_irq_on();
     return s;
 }
+#if LNP_TEST
+static int lnp_rmt_msg1(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
+static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
+{
+    int r = lnp_rmt_msg1(st, ch, d1, d2);
+    if (r && st != 0xC0u)
+        LNP_T_MARK(1u, d1);                              /* (TEST's marks: the remote's message taken) */
+    return r;
+}
+#define lnp_on_rmt_msg lnp_rmt_msg1
+#endif
 static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
     uint32_t code, v, i, r;
@@ -362,6 +374,9 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     }
     return 1;
 }
+#if LNP_TEST
+#undef lnp_on_rmt_msg
+#endif
 
 /* what the UI asked of the audio side (phase 8), before the tracks tick: REC's tap (a beat now), the pedal's latch (a
  * key held or let go) */

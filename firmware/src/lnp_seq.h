@@ -121,6 +121,25 @@ static volatile uint8_t lnp_pch = 1u, lnp_cch = 1u;
 #define LNP_CH_FREE(ch) (!LNP_SEQ_UI && ((ch) + 1u == lnp_pch || (ch) + 1u == lnp_cch || (ch) + 1u == lnp_mch))
 #define LNP_CHOTH(ch) (song.g[G_CHOTH] && (LNP_SEQ_UI || (ch) + 1u != lnp_pch))   /* (PLAY: the selected track) */
 static void remote_cc(uint32_t k, uint32_t value);
+/* the hardware tests' build (LNP_TEST=1, lnp_test.c): unlocked, the buttons it holds (matrix bits, with the remote's in
+ * ui_input.c remote_poll), the marks (TEST sub 6: 1 MIDI in taken, 2 an action, 3 a part, 4 a song, 5 / 6 a flash
+ * write begins / ends, 7 a button). The release: none of it */
+#ifndef LNP_TEST
+#define LNP_TEST 0
+#endif
+#if LNP_TEST
+static uint8_t lnp_t_on;
+static volatile uint32_t lnp_t_bm;
+static void lnp_t_mark(uint32_t type, uint32_t code);
+static void lnp_t_poll(void);
+#define LNP_T_ON() lnp_t_on
+#define LNP_T_BTN() lnp_t_bm
+#define LNP_T_MARK(t, c) lnp_t_mark(t, c)
+#else
+#define LNP_T_ON() 0u
+#define LNP_T_BTN() 0u
+#define LNP_T_MARK(t, c) ((void)0)
+#endif
 static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
 static int32_t lnp_on_enc(uint32_t role);
 #define LNP_RMT_ON() (lnp_ron != 0u)                    /* (ui_input.c remote_poll: the buttons kept) */

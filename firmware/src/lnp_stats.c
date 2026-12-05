@@ -22,12 +22,20 @@ enum { LNP_ST_UPTIME, LNP_ST_CPU_Q8, LNP_ST_AUDIO_MAX_US, LNP_ST_LATE, LNP_ST_HA
 static uint32_t lowram_state(void);                      /* main.c (after this file), as console.c has them */
 static uint32_t stack_free_main(void), stack_free_sup(void);
 #endif
+#if LNP_TEST
+#define LNP_ED_TEST 98u
+static int lnp_t_cmd(const uint8_t *a, uint32_t na);
+#endif
 UI_SMALL static void lnp_bk_u35(uint32_t v) { uint32_t i; for (i = 0; i < 5u; i++) ed_b((v >> (7u * i)) & 127u); }
 UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1: a LIVEnPERF command (reply built) */
 {
     uint32_t v[LNP_ST_N], i;
     (void)a;
     (void)na;
+#if LNP_TEST
+    if (cmd == LNP_ED_TEST)
+        return lnp_t_cmd(a, na);
+#endif
     if (cmd != LNP_ED_STATS && cmd != LNP_ED_STATS_CLR)
         return 0;
     if (cmd == LNP_ED_STATS_CLR) {

@@ -103,6 +103,33 @@ UI_SMALL static uint32_t lnp_rmt_std(uint32_t c)         /* 0 free, 1 a standard
     return c < 32u ? !(c == 3u || c == 9u || c == 14u || c == 15u || (c >= 20u && c <= 31u)) :
                      (c >= 33u && c <= 79u) || c == 84u || (c >= 91u && c <= 101u);
 }
+/* a code taken (the CODE knob skips it, QA C10-1): by another remote control on the same channel, or the pedal map's
+ * on the PEDAL channel when it is the same; the pedal's: another action's, or a remote control's on its channel */
+static uint32_t lnp_rc_ch(uint32_t i) { return lnp_rch[i] ? lnp_rch[i] : lnp_cch; }
+UI_SMALL static int lnp_rc_busy(uint32_t c)
+{
+    uint32_t i, ch = lnp_rc_ch(lnp_rsel);
+    if (lnp_rmt_std(c) == 2u)
+        return 1;                                        /* (reserved: LEARN refuses them too) */
+    for (i = 0; i < LNP_RC; i++)
+        if (i != lnp_rsel && lnp_rc[i] == c && lnp_rc_ch(i) == ch)
+            return 1;
+    for (i = 0; i < LNP_PA; i++)
+        if (lnp_ped[i] == c && lnp_mch == ch)
+            return 1;
+    return 0;
+}
+UI_SMALL static int lnp_ped_busy(uint32_t c)
+{
+    uint32_t i;
+    for (i = 0; i < LNP_PA; i++)
+        if (i != lnp_pact && lnp_ped[i] == c)
+            return 1;
+    for (i = 0; i < LNP_RC; i++)
+        if (lnp_rc[i] == c && lnp_rc_ch(i) == lnp_mch)
+            return 1;
+    return 0;
+}
 UI_SMALL static void lnp_rmt_take(uint32_t e, int sure)  /* LEARN: e = 0x8000 | ch << 8 | code */
 {
     uint32_t c = e & 0xFFu, ch = ((e >> 8) & 15u) + 1u, i;
@@ -114,10 +141,13 @@ UI_SMALL static void lnp_rmt_take(uint32_t e, int sure)  /* LEARN: e = 0x8000 | 
             ui_message(b);
             return;
         }
-    if (lnp_mch == ch && ((lnp_pmap[c >> 5] >> (c & 31u)) & 1u)) {
-        ui_message("USED BY THE PEDALS");
-        return;
-    }
+    for (i = 0; i < LNP_PA; i++)
+        if (lnp_mch == ch && lnp_ped[i] == c) {          /* (QA C10-2: which pedal action) */
+            str_cpy(b, "USED BY PEDAL ", sizeof b);
+            str_cpy(b + 14, LNP_PAN[i], sizeof b - 14);
+            ui_message(b);
+            return;
+        }
     if (lnp_rmt_std(c) == 2u) {
         ui_message("RESERVED: NOT ALLOWED");
         return;
@@ -227,7 +257,8 @@ UI_SMALL static void lnp_cols_rmt(uint32_t g)            /* GLO > REMOTE MAP: CT
     char val[16];
     uint32_t m = lnp_rc[lnp_rsel];
     (void)g;
-    fmt_int(val, (int32_t)lnp_rsel + 1);                 /* (k/25: where in the list, as LIBRARY's No.) */
+    fmt_int(val, (int32_t)lnp_rsel + 1);                 /* (k/25: where in the list, as LIBRARY's No.; PEDAL MAP's */
+    str_cpy(val + str_len(val), "/25", 4);               /* 13, all shown: the action's name) */
     draw_column(0, "CTRL", val, "", VAL(0u), -1, ICON_AUTO);
     lnp_code_lbl(val, m);
     draw_column(1, "CODE", val, "", VAL(1u), -1, ICON_AUTO);
@@ -265,7 +296,7 @@ UI_SMALL static void lnp_knob_rmt(uint32_t g, uint32_t slot, int32_t steps)
         return;
     }
     if (slot == 1u)                                      /* CODE: OFF, C0..C127, N1..N127 (LEARN the way in) */
-        lnp_rc[lnp_rsel] = (uint8_t)lnp_code_step(lnp_rc[lnp_rsel], accel(EN_K1 + 1u, steps, 255));
+        lnp_rc[lnp_rsel] = (uint8_t)lnp_code_walk(lnp_rc[lnp_rsel], accel(EN_K1 + 1u, steps, 255), lnp_rc_busy);
     else if (slot == 2u)                                 /* CH: SAME (CONTROL's) or its own */
         lnp_rch[lnp_rsel] = (uint8_t)clamp((int32_t)lnp_rch[lnp_rsel] + steps, 0, 16);
     else
@@ -340,12 +371,12 @@ UI_SMALL static void lnp_graph_tch(void)
             x = i;
     cv_text(14, 4, &FONT_S, lnp_multi ? "MULTI ON: EACH TRACK ALSO" : "MULTI OFF: KEYS ON PLAY ONLY", C_HI);
     cv_text(14, 22, &FONT_S, lnp_multi ? "PLAYS FROM ITS CHANNEL" : "(MULTI: GLO 3/8)", C_GRAY);
-    cv_text(14, 44, &FONT_S, "MIDI OUT: EACH TRACK ON IT", C_GRAY);
+    cv_text(14, 44, &FONT_S, "MIDI OUT: EACH TRACK'S CH", C_GRAY);
     if (x < 4u) {                                        /* (UX Expert: said plainly, not an error; out still on it) */
         uint32_t c = (uint32_t)song.g[x < 3u ? G_CH1 + x : G_DRCH];
         str_cpy(b, LNP_TCH_L[x], sizeof b);
-        str_cpy(b + 2, c == lnp_pch ? " = PLAY CH: NOT USED IN" : c == lnp_cch ? " = CTRL CH: NOT USED IN" :
-                       " = PEDAL CH: NOT USED IN", sizeof b - 2u);
+        str_cpy(b + 2, c == lnp_pch ? " = PLAY CH: NO OWN INPUT" : c == lnp_cch ? " = CTRL CH: NO OWN INPUT" :
+                       " = PEDAL CH: NO OWN INPUT", sizeof b - 2u);
         cv_text(14, 66, &FONT_S, b, C_DIM);
     }
 }

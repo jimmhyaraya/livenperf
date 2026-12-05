@@ -1,0 +1,263 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* LIVEnPERF hardware tests (Jim 2026-12-05, D1 mixed: the reading in the release, STATS; what drives the unit only in
+ * the LNP_TEST=1 build): cmd 98 TEST over the editor's SysEx, the contract with tools/hil/ in its TEST-PROTOCOL.txt.
+ * Reply F0 7D 46 4C 62 sub rc data F7; rc 0 ok, 1 bad arguments, 2 locked, 3 taken back by a real control (until the
+ * next UNLOCK), 4 the flash cap of this unlock reached (the command was done; the writes are refused).
+ * The safety: UNLOCK 'LNPT' opens a 60 s window, every TEST command restarts it; none for 60 s, a real button, key or
+ * knob, or LOCK: locked, every injected button and key let go. TEST in red in the header while unlocked (left out of
+ * the screen's hash), "vX.Y TEST" on the boot screen. Nothing here runs while locked. */
+#define LNP_T_WIN 60000u                                 /* (ms) */
+#define LNP_T_NMK 16u
+#define LNP_T_KEYS 0x7FFFFFFu                            /* (27 keys, fm1_in.notes) */
+#ifndef LNP_TEST_H
+static uint32_t lnp_t_wdt;                               /* (the FM-1's: lnp_test.h, the feeding wrapped) */
+#endif
+static uint8_t lnp_t_took, lnp_t_full;                   /* a real control took it back; a write was refused */
+static uint32_t lnp_t_t, lnp_t_btn, lnp_t_bpend, lnp_t_key, lnp_t_kpend, lnp_t_cap = 200u, lnp_t_wr, lnp_t_bwas;
+static struct { uint8_t type, code; uint32_t us; } lnp_t_mk[LNP_T_NMK];
+static volatile uint8_t lnp_t_mw, lnp_t_mr;
+#if LNP_HW
+static uint8_t lnp_t_enc[FM1_NENC];                      /* the knobs' contacts at the unlock / the last look */
+#endif
+static uint32_t lnp_t_us(void)
+{
+#if LNP_HW
+    return fm1_micros();                                 /* (TIMER4 / 24: wraps at 2^32 / 24 us, ~179 s) */
+#else
+    return fm1_ms * 1000u;
+#endif
+}
+static void lnp_t_mark(uint32_t type, uint32_t code)     /* (the audio side's and the UI's: IRQs off) */
+{
+    uint32_t f;
+    if (!lnp_t_on)
+        return;
+    f = irq_save();
+    if ((uint8_t)(lnp_t_mw - lnp_t_mr) < LNP_T_NMK) {
+        lnp_t_mk[lnp_t_mw % LNP_T_NMK].type = (uint8_t)type;
+        lnp_t_mk[lnp_t_mw % LNP_T_NMK].code = (uint8_t)code;
+        lnp_t_mk[lnp_t_mw % LNP_T_NMK].us = lnp_t_us();
+        lnp_t_mw++;
+    }
+    irq_restore(f);
+}
+#if FELUCCA_FLASH
+static int lnp_t_st_save(uint32_t obj, const void *p, uint32_t n)   /* every st_save (felucca.c): capped while unlocked */
+{
+    int rc;
+    if (lnp_t_on && lnp_t_wr >= lnp_t_cap) {
+        lnp_t_full = 1;
+        return -9;
+    }
+    lnp_t_mark(5u, obj);
+    rc = (st_save)(obj, p, n);
+    lnp_t_mark(6u, obj);
+    if (lnp_t_on)
+        lnp_t_wr++;
+    return rc;
+}
+#endif
+static void lnp_t_apply(void)                            /* what is held: the asked, and the pressed not yet seen down */
+{
+    uint32_t b, m = 0;
+    for (b = 0; b < NB; b++)
+        if (((lnp_t_bpend >> b) & 1u) && ((fm1_in.buttons >> panel.btn[b]) & 1u))
+            lnp_t_bpend &= ~(1u << b);
+    lnp_t_kpend &= ~fm1_in.notes;
+    for (b = 0; b < NB; b++)
+        if (((lnp_t_btn | lnp_t_bpend) >> b) & 1u)
+            m |= 1u << panel.btn[b];
+    lnp_t_bm = m;                                        /* (ui_input.c remote_poll: with the MIDI remote's) */
+#if LNP_HW
+    fm1_remote_keys = lnp_t_key | lnp_t_kpend;           /* (fm1_input.h: read as closed by the debounce) */
+#else
+    fm1_in.notes = lnp_t_key | lnp_t_kpend;              /* (the host's, the emulator's: no debounce) */
+#endif
+}
+static void lnp_t_lock(void)
+{
+    lnp_t_on = 0;
+    lnp_t_btn = lnp_t_bpend = lnp_t_key = lnp_t_kpend = 0;
+    lnp_t_bm = 0;
+#if LNP_HW
+    fm1_remote_keys = 0;
+#else
+    fm1_in.notes = 0;
+#endif
+    lnp_dh_on = 0;
+    ui.force = 1;                                        /* (TEST off the header) */
+}
+static void lnp_t_poll(void)                             /* lnp_poll, the main loop */
+{
+    uint32_t b, e;
+    if (!lnp_t_on)
+        return;
+    if (fm1_ms - lnp_t_t >= LNP_T_WIN) {
+        lnp_t_lock();
+        return;
+    }
+#if LNP_HW
+    {                                                    /* a real button, key or knob: the person wins */
+        uint32_t p, r, real = 0;
+        for (p = 0; p < FM1_NCOL; p++)
+            for (r = 1; r < 5u; r++)
+                if (FM1_KEYMAP[r][p] >= 0 && ((fm1_in.raw[p] >> r) & 1u))
+                    real = 1;
+        for (p = 0; p < FM1_NENC; p++)
+            if (fm1_in.enc_last[p] != lnp_t_enc[p])
+                real = 1, lnp_t_enc[p] = fm1_in.enc_last[p];
+        if (real) {
+            lnp_t_lock();
+            lnp_t_took = 1;
+            return;
+        }
+    }
+#endif
+    e = fm1_in.buttons & ~lnp_t_bwas;                    /* the buttons' edges the UI sees, by label */
+    lnp_t_bwas = fm1_in.buttons;
+    for (b = 0; b < NB; b++)
+        if ((e >> panel.btn[b]) & 1u)
+            lnp_t_mark(7u, b);
+    lnp_t_apply();
+}
+static uint32_t lnp_t_u35(const uint8_t *a)
+{
+    return (uint32_t)a[0] | (uint32_t)a[1] << 7 | (uint32_t)a[2] << 14 | (uint32_t)a[3] << 21 | (uint32_t)a[4] << 28;
+}
+static void lnp_t_str(const char *s, uint32_t n)         /* 0-terminated, n at most */
+{
+    while (*s && n--)
+        ed_b((uint8_t)*s++ & 127u);
+    ed_b(0);
+}
+static void lnp_t_state(void)
+{
+    const page_t *pg = cur_page();
+    char ti[17];
+    uint32_t i, k = 0, n = 0;
+    ed_b(lnp_show);
+    ed_b(lnp_cur & 127u);                                /* (LNP_NONE: 127) */
+    ed_b(lnp_scene & 127u);
+    ed_b(song.playing);
+    ed_b(ui.home || lnp_stage ? 0u : lnp_level(pg));
+    ed_b(lnp_stage ? 127u : ui.page & 127u);             /* (STAGE: 127) */
+    ti[0] = 0;
+    if (lnp_stage)
+        str_cpy(ti, lnp_show ? "SHOW" : "STAGE", sizeof ti);
+    else if (ui.home)
+        str_cpy(ti, "HOME", sizeof ti);
+    else if (lnp_glo_page()) {
+        uint32_t g = 0;
+        for (i = 0; i <= ui.page && i < NPAGES; i++)
+            g += PAGES[i].fam == FAM_GLO;
+        str_cpy(ti, g >= 1u && g <= NELEM(LNP_GLO_TI) ? LNP_GLO_TI[g - 1u] : "GLO", sizeof ti);
+    } else {
+        str_cpy(ti, pg->title ? pg->title : "", sizeof ti);
+        lnp_foot_title(pg, ti, &k, &n);
+    }
+    lnp_t_str(ti, 16u);
+    lnp_t_str(ui.msg_t ? ui.msg : "", 24u);
+    ed_b(lnp_rctl), ed_b(lnp_rmode);
+    for (i = 0; i < LNP_RC; i++)
+        ed_b(lnp_rc[i] & 127u), ed_b(lnp_rc[i] >> 7);    /* (a code: 7 bits and the 8th; NOTE n is 0x80 + n) */
+    ed_b(lnp_play), ed_b(lnp_pedset), ed_b(lnp_multi), ed_b(!lnp_mpc_off);
+    for (i = 0; i < LNP_RC; i++)
+        ed_b(lnp_rch[i]);
+}
+static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 98's reply */
+{
+    uint32_t sub = na ? a[0] : 127u, rc = 0, i, v;
+    ed_b(sub);
+    if (sub == 0u) {                                     /* UNLOCK 'LNPT' */
+        if (na < 5u || a[1] != 'L' || a[2] != 'N' || a[3] != 'P' || a[4] != 'T') {
+            ed_b(1);
+            return 1;
+        }
+        lnp_t_on = 1, lnp_t_took = 0, lnp_t_full = 0, lnp_t_t = fm1_ms, lnp_t_cap = 200u, lnp_t_wr = 0;
+        lnp_t_mr = lnp_t_mw, lnp_t_bwas = fm1_in.buttons;
+#if LNP_HW
+        for (i = 0; i < FM1_NENC; i++)
+            lnp_t_enc[i] = fm1_in.enc_last[i];
+#endif
+        lnp_dh_reset(LNP_DH_HDR);
+        ui.force = 1;
+        ed_b(0), ed_b(1), ed_b(LNP_T_WIN / 1000u), ed_b(LNP_DH_HDR);
+        lnp_bk_u35(lnp_t_cap);
+        return 1;
+    }
+    if (!lnp_t_on) {
+        ed_b(lnp_t_took ? 3u : 2u);
+        return 1;
+    }
+    lnp_t_t = fm1_ms;
+    switch (sub) {
+    case 1:                                              /* LOCK */
+        lnp_t_lock();
+        break;
+    case 2:                                              /* BUTTONS: B_* labels held */
+        if (na < 6u) { rc = 1; break; }
+        v = lnp_t_u35(a + 1) & ((1u << NB) - 1u);
+        lnp_t_bpend |= v & ~lnp_t_btn;
+        lnp_t_btn = v;
+        lnp_t_apply();
+        break;
+    case 3:                                              /* ENC: role (EN_*), steps (32 bits, two's complement) */
+        if (na < 7u || a[1] >= NE) { rc = 1; break; }
+        {
+            int32_t s = (int32_t)lnp_t_u35(a + 2), n;
+            uint32_t f = irq_save();
+            n = lnp_rsteps[a[1]] + (s > 512 ? 512 : s < -512 ? -512 : s);
+            lnp_rsteps[a[1]] = (int16_t)(n > 512 ? 512 : n < -512 ? -512 : n);
+            irq_restore(f);
+        }
+        break;
+    case 4:                                              /* KEYS */
+        if (na < 6u) { rc = 1; break; }
+        v = lnp_t_u35(a + 1) & LNP_T_KEYS;
+        lnp_t_kpend |= v & ~lnp_t_key;
+        lnp_t_key = v;
+        lnp_t_apply();
+        break;
+    case 5:                                              /* SCREEN: 0 reset + a full redraw, 1 read */
+        if (na < 2u || a[1] > 1u) { rc = 1; break; }
+        if (!a[1]) {
+            lnp_dh_reset(LNP_DH_HDR);
+            ui.force = 1;
+        }
+        break;
+    case 6: case 7: case 8:
+        break;
+    case 9:                                              /* CAP */
+        if (na < 6u) { rc = 1; break; }
+        lnp_t_cap = lnp_t_u35(a + 1);
+        lnp_t_full = 0;
+        break;
+    default:
+        rc = 1;
+    }
+    ed_b(rc ? rc : lnp_t_full ? 4u : 0u);
+    if (rc)
+        return 1;
+    if (sub == 5u && a[1]) {
+        lnp_bk_u35(lnp_dh_crc());
+        lnp_bk_u35(lnp_dh_draws | (uint32_t)lnp_dh_full << 31);   /* (bit 31: the table was full) */
+        lnp_bk_u35(fm1_ms - lnp_dh_ms);
+    } else if (sub == 6u) {
+        uint32_t f = irq_save(), w = lnp_t_mw;
+        irq_restore(f);
+        ed_b((uint8_t)(w - lnp_t_mr));
+        for (; lnp_t_mr != (uint8_t)w; lnp_t_mr++) {
+            ed_b(lnp_t_mk[lnp_t_mr % LNP_T_NMK].type);
+            ed_b(lnp_t_mk[lnp_t_mr % LNP_T_NMK].code & 127u);
+            lnp_bk_u35(lnp_t_mk[lnp_t_mr % LNP_T_NMK].us);
+        }
+    } else if (sub == 7u) {
+        lnp_t_state();
+    } else if (sub == 8u) {
+        lnp_t_wdt = (fm1_ms + 100u) | 1u;
+    } else if (sub == 9u) {
+        lnp_bk_u35(lnp_t_wr);
+    }
+    return 1;
+}

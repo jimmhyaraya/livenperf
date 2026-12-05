@@ -19,11 +19,15 @@ jobs:
       attestations: write
     with:
       # build.sh is not executable in git (mode 644, as in SLOOP): run it through sh
+      # release/v* and release-check also make the hardware tests' build first (LNP_TEST=1, cmd 98 TEST:
+      # felucca-X.Y-test.fwsc, for tools/hil/ only; an artifact, never on a Release), then the release's, last, so
+      # build/felucca.bin and the size report are the release's
       build: |
         case "$GITHUB_REF_NAME" in
-        release/v*) sh ./build.sh --release "${GITHUB_REF_NAME#release/v}"; exit $? ;;
+        release/v*) LNP_TEST=1 sh ./build.sh --release "${GITHUB_REF_NAME#release/v}" &&
+                    sh ./build.sh --release "${GITHUB_REF_NAME#release/v}"; exit $? ;;
         esac
-        if [ "$GITHUB_REF_NAME" = release-check ]; then sh ./build.sh --release 0.0
+        if [ "$GITHUB_REF_NAME" = release-check ]; then LNP_TEST=1 sh ./build.sh --release 0.0 && sh ./build.sh --release 0.0
         else sh ./build.sh; fi
       packages: build/*.fwsc
       # the full suite is long: on release branches only. It tests build/felucca.fwsc (the development build, as in

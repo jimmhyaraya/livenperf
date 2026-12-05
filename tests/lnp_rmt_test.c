@@ -270,6 +270,33 @@ int main(void)
     lnp_knob(GR_LRMT, 3, 1);                             /* SAVE again: taken */
     lnp_act_run = 0;
     CHECK(lnp_rc[11] == 7u && lnp_rch[11] == 0u, "LEARN CC 7: taken after SAVE (on CONTROL's channel: SAME)");
+    {                                                    /* QA C10-2: a pedal's CC on the same channel, LEARN waiting: */
+        uint8_t c0 = lnp_cur;                            /* its name, and the pedal's action not done */
+        lnp_knob(GR_LRMT, 3, 1);
+        midi(0xB0u, 21u, 127u);
+        midi(0xB0u, 21u, 0u);
+        frames(2);
+        CHECK(lnp_rc[11] == 7u && lnp_cur == c0 && strstr(ui.msg, "USED BY PEDAL SONG+"), "LEARN CC 21: used by the "
+              "pedal's SONG+, not done (%s)", ui.msg);
+        lnp_rlrn = 0;
+    }
+    {                                                    /* QA C10-1: CODE past the codes taken (and the reserved) */
+        uint32_t r0 = lnp_rsel, c0 = lnp_rc[1];
+        knob_accel_off = 1;
+        lnp_rsel = 1u;                                   /* SEL, CC 103: the buttons' 104..111 (PLAY's 112: a NOTE now) */
+        lnp_knob(GR_LRMT, 1, 1);
+        CHECK(lnp_rc[1] == 112u, "CODE SEL +1: past ENV..SEQ's, CC 112 (%u)", lnp_rc[1]);
+        lnp_knob(GR_LRMT, 1, 1);                         /* (REC's 113: CC 7 now, LEARN above) */
+        CHECK(lnp_rc[1] == 113u, "CODE SEL +1: CC 113 (%u)", lnp_rc[1]);
+        lnp_knob(GR_LRMT, 1, 1);                         /* 114..119 the buttons' and knobs', 120..127 reserved: N1 */
+        CHECK(lnp_rc[1] == 0x81u, "CODE SEL +1: past what is taken and reserved, N1 (%02X)", lnp_rc[1]);
+        lnp_knob(GR_LRMT, 1, -1);
+        lnp_knob(GR_LRMT, 1, -2);
+        CHECK(lnp_rc[1] == 103u, "CODE SEL -2: back, CC 103 (%u)", lnp_rc[1]);
+        lnp_rc[1] = (uint8_t)c0, lnp_rsel = (uint8_t)r0;
+        lnp_rmt_sync();
+        knob_accel_off = 0;
+    }
     go_home();
     frames(3);
     midi(0x99u, 36u, 100u);                              /* the pad plays and stops */

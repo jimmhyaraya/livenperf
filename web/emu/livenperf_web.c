@@ -35,11 +35,12 @@ static uint8_t nor[0x100000] __attribute__((aligned(4096)));
 static uint16_t screen[240*240];
 static uint32_t web_draws;
 static void lcd_sync(void) {}
+#include "../../firmware/src/lnp_dhash.h"   /* (the screen's hash, as the FM-1's TEST build: web_draw_crc) */
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
-{ uint32_t i,j; for(j=0;j<h&&y+j<240u;j++) for(i=0;i<w&&x+i<240u;i++) screen[(y+j)*240+x+i]=p[j*w+i]; web_draws++; }
+{ uint32_t i,j; lnp_dh_prim(1u,x,y,w,h,p,0); for(j=0;j<h&&y+j<240u;j++) for(i=0;i<w&&x+i<240u;i++) screen[(y+j)*240+x+i]=p[j*w+i]; web_draws++; }
 #include "../../firmware/src/gfx.c"
 static void lcd_fill(uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint16_t c)
-{ uint32_t i,j; for(j=0;j<h&&y+j<240u;j++)for(i=0;i<w&&x+i<240u;i++)screen[(y+j)*240+x+i]=swap16(c); web_draws++; }
+{ uint32_t i,j; lnp_dh_prim(2u,x,y,w,h,0,c); for(j=0;j<h&&y+j<240u;j++)for(i=0;i<w&&x+i<240u;i++)screen[(y+j)*240+x+i]=swap16(c); web_draws++; }
 static int32_t encs[7];
 static uint32_t fm1_ticks(void) { return fm1_ms * 1000u * 24u; }
 #define FM1_TICKS_PER_US 24u
@@ -400,6 +401,12 @@ EXPORT uint32_t web_mid_keys(void) { return led_keys(fm1_led_bg); }   /* the bac
 EXPORT uint16_t *web_screen(void) { return screen; }
 EXPORT uint32_t web_screen_draws(void) { return web_draws; }
 EXPORT uint32_t web_now_ms(void) { return fm1_ms; }
+/* the screen's hash (firmware/src/lnp_dhash.h, TEST-PROTOCOL.txt sub 5): reset (y0: the first row hashed, 0 = 20, the
+ * header's band), then the CRC, the primitives since, the ms since the last */
+EXPORT void web_draw_crc_reset(uint32_t y0) { lnp_dh_reset(y0 ? y0 : LNP_DH_HDR); ui.force = 1; }
+EXPORT uint32_t web_draw_crc(void) { return lnp_dh_crc(); }
+EXPORT uint32_t web_draw_count(void) { return lnp_dh_draws | (uint32_t)lnp_dh_full << 31; }
+EXPORT uint32_t web_draw_idle_ms(void) { return fm1_ms - lnp_dh_ms; }
 EXPORT uint32_t web_playing(void) { return song.playing; }
 EXPORT uint32_t web_sample_rate(void) { return FS; }
 

@@ -98,6 +98,9 @@ static volatile struct {
 /* SLOOP 2.7: buttons held over MIDI (GLO > MIDI 3 > REMOTE: src/ui_input.c remote_poll), bit i = button i: read as
  * closed by the debounce, so a remote press is a press like any other (taps, holds, layers) */
 static volatile uint32_t fm1_remote_btn;
+#if defined(LNP_TEST) && LNP_TEST
+static volatile uint32_t fm1_remote_keys;        /* LIVEnPERF, the hardware tests' build: the keys held by TEST */
+#endif
 static uint8_t fm1_led[FM1_NCOL];
 #ifndef FM1_GLOW_NS
 #define FM1_GLOW_NS 4000u        /* the glow pulse a frame (ns); a lit LED ~95 us: ~1/24 the brightness */
@@ -192,6 +195,10 @@ static void fm1__key(uint32_t id, uint32_t closed)
     uint32_t on = ((note ? fm1_in.notes : fm1_in.buttons) & bit) != 0u;
     if (!note && (fm1_remote_btn & bit))
         closed = 1;                                /* (2.7) held over MIDI */
+#if defined(LNP_TEST) && LNP_TEST
+    if (note && (fm1_remote_keys & bit))
+        closed = 1;                                /* (LIVEnPERF: held by TEST, lnp_test.c) */
+#endif
     if (closed == on) {                            /* agrees with the state: start over */
         *c = 0;
         return;

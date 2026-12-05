@@ -1727,11 +1727,16 @@ int main(void)
             CHECK(lnp_ped[LNP_PA_MUTE] == LNP_PED_OFF, "CODE OFF");
             lnp_knob(GR_LPED, 1, 1);                     /* -> its factory CC */
             CHECK(lnp_ped[LNP_PA_MUTE] == 29u, "CODE from OFF: CC 29, its factory one");
-            lnp_knob(GR_LPED, 1, 3);
-            CHECK(lnp_ped[LNP_PA_MUTE] == 32u, "CODE: CC 32");
-            lnp_knob(GR_LPED, 1, 127 - 32 + 36);
+            lnp_ped[LNP_PA_PUNCH] = 30u, lnp_ped[LNP_PA_END] = 31u, lnp_ped_sync();
+            lnp_knob(GR_LPED, 1, 1);
+            CHECK(lnp_ped[LNP_PA_MUTE] == 32u, "CODE: 30, 31 PUNCH's and END's: skipped, CC 32 (%u)", lnp_ped[LNP_PA_MUTE]);
+            lnp_knob(GR_LPED, 1, -1);
+            CHECK(lnp_ped[LNP_PA_MUTE] == 29u, "CODE back: past them, CC 29");
+            lnp_knob(GR_LPED, 1, 1);
+            lnp_knob(GR_LPED, 1, 127 - 32 + 36 - 1);     /* (DROP's 85 skipped: one step fewer) */
             CHECK(lnp_ped[LNP_PA_MUTE] == 0x80u + 36u, "CODE: past C127, N36 (%02X)", (unsigned)lnp_ped[LNP_PA_MUTE]);
-            lnp_knob(GR_LPED, 1, -(127 - 32 + 36));
+            lnp_knob(GR_LPED, 1, -(127 - 32 + 36 - 1));
+            CHECK(lnp_ped[LNP_PA_MUTE] == 32u, "CODE: back to CC 32 (%u)", lnp_ped[LNP_PA_MUTE]);
             knob_accel_off = 0;
             lnp_set_save();                              /* kept with the setlist, through a power cycle */
             memset(lnp_ped, 0, sizeof lnp_ped);

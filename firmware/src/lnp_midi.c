@@ -108,6 +108,7 @@ UI_SMALL static void lnp_midi_poll(void)
                 uint32_t sc = m < 128u ? (c == m ? v : 0xFFu) : c >= m && c < m + 8u && v ? c - m : 0xFFu;
                 if (sc == 0xFFu)
                     continue;
+                LNP_T_MARK(2u, a);
                 if (lnp_cur != LNP_NONE && sc < lnp_scn_count())
                     lnp_scene_go(sc);
                 else
@@ -124,6 +125,7 @@ UI_SMALL static void lnp_midi_poll(void)
                 continue;
             if (v)
                 lnp_ped_t[a] = fm1_ms;
+            LNP_T_MARK(2u, a);
             if (a == LNP_PA_DROP || a == LNP_PA_PUNCH) {
                 uint32_t on = v && !((lnp_ped_hi >> a) & 1u);
                 if (!on && !((lnp_ped_hi >> a) & 1u))
@@ -206,6 +208,9 @@ UI_SMALL static void lnp_poll(void)
     lib_was = (uint8_t)lib;
     lnp_midi_poll();
     lnp_rmt_poll();
+#if LNP_TEST
+    lnp_t_poll();
+#endif
     lnp_qpoll();
     if (!(lnp_set.rsv[2] & 0x80u)) {                     /* (once, after the boot's settings: the AMBER identity over a
                                                           * palette kept from before; COLOR picks another after, kept) */

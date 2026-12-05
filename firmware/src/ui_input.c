@@ -1102,7 +1102,7 @@ UI_SMALL static void remote_poll(void)
                                                      * never coming: REC would clear a track): every button up */
         remote_lbl = remote_up = 0;
         fm1_irq_on();
-        fm1_remote_btn = 0;
+        fm1_remote_btn = LNP_T_BTN();               /* (LIVEnPERF: TEST's, lnp_test.c; 0 in a release) */
         return;
     }
     for (l = 0; l < NB; l++) {
@@ -1116,7 +1116,7 @@ UI_SMALL static void remote_poll(void)
         if (remote_lbl & lb)
             m |= b;
     }
-    fm1_remote_btn = m;
+    fm1_remote_btn = m | LNP_T_BTN();
 }
 
 UI_SMALL static void ui_input(void)

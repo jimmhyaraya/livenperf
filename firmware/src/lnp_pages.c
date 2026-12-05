@@ -785,6 +785,24 @@ UI_SMALL static uint32_t lnp_code_step(uint32_t c, int32_t steps)
     k = clamp(k + steps, 0, 255);
     return k == 0 ? LNP_PED_OFF : k <= 128 ? (uint32_t)k - 1u : (uint32_t)k;
 }
+/* the same, a step at a time, past the codes busy() says are taken (QA C10-1: as LEARN, "a code already used is
+ * refused"); none free that way: where it was */
+UI_SMALL static uint32_t lnp_code_walk(uint32_t c, int32_t steps, int (*busy)(uint32_t))
+{
+    int32_t d = steps < 0 ? -1 : 1, n = steps < 0 ? -steps : steps;
+    while (n--) {
+        uint32_t k = c, t = 0;
+        do
+            k = lnp_code_step(k, d);
+        while (k != LNP_PED_OFF && busy(k) && ++t < 256u);
+        if (k != LNP_PED_OFF && busy(k))
+            break;
+        if (k == c)
+            break;
+        c = k;
+    }
+    return c;
+}
 UI_SMALL static void lnp_code_lbl(char *b, uint32_t c)  /* "C102", "N36", "OFF" */
 {
     if (c == LNP_PED_OFF || c == 128u) {
@@ -1437,7 +1455,7 @@ UI_SMALL static void lnp_knob_ped(uint32_t slot, int32_t steps) /* 8: ACTION, TY
     if (lnp_ped[lnp_pact] == LNP_PED_OFF && steps > 0)   /* (from OFF: its factory CC first, 20.., DROP 85) */
         lnp_ped[lnp_pact] = (uint8_t)(lnp_pact == LNP_PA_DROP ? 85u : 20u + lnp_pact);
     else
-        lnp_ped[lnp_pact] = (uint8_t)lnp_code_step(lnp_ped[lnp_pact], accel(EN_K1 + 1u, steps, 255));
+        lnp_ped[lnp_pact] = (uint8_t)lnp_code_walk(lnp_ped[lnp_pact], accel(EN_K1 + 1u, steps, 255), lnp_ped_busy);
     lnp_ped_sync();
     lnp_set_touch();
     return;
