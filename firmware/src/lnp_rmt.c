@@ -44,7 +44,7 @@ UI_SMALL static void lnp_rmt_sync(void)                  /* the codes in use (th
 UI_SMALL static uint32_t lnp_rmt_sig(void)
 {
     uint32_t h = (uint32_t)lnp_rsel * 0x9E37u ^ (uint32_t)lnp_rctl * 0x3F1u ^ (uint32_t)(lnp_rlrn != 0u) * 0x1B3u ^
-                 (uint32_t)lnp_mch * 0x7F07u ^ (uint32_t)lnp_play * 0x10003u ^ (uint32_t)lnp_pedset * 0x2F0001u ^
+                 (uint32_t)lnp_mch * 0x7F07u ^ (uint32_t)lnp_play * 65539u ^ (uint32_t)lnp_pedset * 0x2F0001u ^
                  (uint32_t)lnp_multi * 0x5000001u ^ (uint32_t)lnp_mpc_off * 0x777u, i;
     for (i = 0; i < 4u; i++)                             /* (the tracks' channels: MIDI 3/8, TRACK CH) */
         h = (h ^ (uint32_t)song.g[i < 3u ? G_CH1 + i : G_DRCH]) * 16777619u;
