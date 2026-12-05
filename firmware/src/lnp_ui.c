@@ -169,6 +169,10 @@ UI_SMALL static int lnp_on_user_cols(void)          /* USER: KNOB 4 ACTION, SAVE
     lnp_act_cols(1);
     return 1;
 }
+UI_SMALL static int lnp_glo_page(void)                   /* a GLO page shown (not HOME, the menu): its title in the */
+{                                                        /* footer (lnp_pages.c LNP_GLO_TI) */
+    return !LNP_SEQ_UI && !ui.home && !ui.menu && cur_page()->fam == FAM_GLO;
+}
 /* the footer's title: the level's (or button's) name, not the page's (Jim, 2026-12-04: "SONG 2/3", "PARTS 4/5",
  * "ENV 2/2"); k of n */
 UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uint32_t *n)
@@ -185,14 +189,18 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
         str_cpy(ti, "SND KIT", 10), *k = drum_page, *n = 2;   /* (the drums' KIT, SOUND: the sound's pages) */
     else if (on_drum_page())
         str_cpy(ti, "GRID", 10), *k = 1, *n = 1;   /* (the GRID: its own level under GROOVES, Jim N3) */
+    if (lnp_glo_page())
+        ti[0] = 0;                                 /* (GLO: its name in the badge, its title left; here "k/9") */
 }
 /* the footer's row 2: "T3" in the track's colour (a filled badge), then the sound and the page; x after it */
 UI_SMALL static int32_t lnp_foot_badge(const track_t *t, char *en)
 {
-    en[0] = is_drum(t) ? 'D' : 'T';
-    en[1] = is_drum(t) ? 'R' : (char)('1' + song.sel);
-    en[2] = 0;
-    cv_rect(2, 19, text_w(&FONT_S, en) + 5, 18, TE_COL[song.sel & 3u]);
+    int g = lnp_glo_page();                        /* (GLO: "GLO", no track: its pages are the unit's) */
+    en[0] = g ? 'G' : is_drum(t) ? 'D' : 'T';
+    en[1] = g ? 'L' : is_drum(t) ? 'R' : (char)('1' + song.sel);
+    en[2] = g ? 'O' : 0;
+    en[3] = 0;
+    cv_rect(2, 19, text_w(&FONT_S, en) + 5, 18, g ? C_GRAY : TE_COL[song.sel & 3u]);
     return cv_text(4, 20, &FONT_S, en, C_BLACK) + 2;
 }
 /* the pick (Jim, UX Expert 2026-12-05): the navigation's mark, top left on every screen at (2, 1), 11 x 14: five bars,

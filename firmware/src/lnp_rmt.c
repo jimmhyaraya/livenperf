@@ -190,12 +190,20 @@ UI_SMALL static void lnp_graph_rmt(void)
         cv_text(14, 40, &FONT_S, "CONTROL CH IN REMOTE 2", C_DIM);
         return;
     }
-    for (i = top; i < top + 7u && i < LNP_RC; i++) {
-        char b[16];
-        uint32_t y = 4u + (i - top) * 17u;
-        cv_text(14, (int)y, &FONT_S, LNP_RCN[i], i == lnp_rsel ? C_HI : C_DIM);
-        lnp_rmt_code(b, lnp_rc[i], lnp_rch[i]);
-        cv_text(100, (int)y, &FONT_S, b, i == lnp_rsel ? C_HI : C_DIM);
+    for (i = top; i < top + 7u && i < LNP_RC; i++) {     /* (the lists' rule, Jim 2026-12-05: the picked row a bar, */
+        char b[16];                                      /* black on amber; the code, its own channel if any) */
+        int32_t y = 4 + (int32_t)(i - top) * 17;
+        int sel = i == lnp_rsel;
+        if (sel)
+            cv_rect(0, y - 1, 240, 17, C_AMB);
+        cv_text(14, y, &FONT_S, LNP_RCN[i], sel ? C_BLACK : C_HI);
+        lnp_rmt_code(b, lnp_rc[i], 0);
+        cv_text(100, y, &FONT_S, b, sel ? C_BLACK : lnp_rc[i] == LNP_PED_OFF ? C_DIM : C_HI);
+        if (lnp_rch[i] && lnp_rc[i] != LNP_PED_OFF) {
+            str_cpy(b, "CH ", sizeof b);
+            fmt_int(b + 3, lnp_rch[i]);
+            cv_text(170, y, &FONT_S, b, sel ? C_BLACK : C_GRAY);
+        }
     }
 }
 UI_SMALL static void lnp_cols_rmt(uint32_t g)
@@ -215,7 +223,8 @@ UI_SMALL static void lnp_cols_rmt(uint32_t g)
         lnp_act_cols(3);
         return;
     }
-    draw_column(0, "CTRL", LNP_RCN[lnp_rsel], "", VAL(0u), -1, ICON_AUTO);
+    fmt_int(val, (int32_t)lnp_rsel + 1);                 /* (k/25: where in the list, as LIBRARY's No.) */
+    draw_column(0, "CTRL", val, "/25", VAL(0u), -1, ICON_AUTO);
     draw_column(1, "TYPE", m == LNP_PED_OFF ? "OFF" : m < 128u ? "CC" : "NOTE", "", VAL(1u), -1, ICON_AUTO);
     if (m != LNP_PED_OFF)
         fmt_int(val, (int32_t)(m & 0x7Fu));

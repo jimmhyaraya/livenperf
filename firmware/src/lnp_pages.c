@@ -121,10 +121,19 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
         b[i] = d->name[i];
     b[i] = 0;
 }
+/* GLO's pages, what each is for, in the footer in place of the track's sound (Jim, UX Expert 2026-12-05): by the
+ * page's place in GLO, 1..9 (13 letters at most; the MIDI pages' names may change with their redesign) */
+static const char *const LNP_GLO_TI[9] = {"CLICK + SYNC", "LIVE TIMING", "TRACK MIDI CH", "MIDI IN OUT", "SHOW MIDI",
+                                          "PEDAL MAP", "REMOTE MAP", "REMOTE SETUP", "DEVICE SETUP"};
 /* QA 9: the footer names a song's sound as the song pages do ("RESO PLU"), not by its SLOOP preset; the drums too */
 UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
 {
     uint32_t n = t == TRK_DRUM ? lnp_drum_snd : t < NPART ? lnp_tsnd[t] : LNP_SND;
+    if (lnp_glo_page()) {                                /* GLO: the page's title, not a sound */
+        uint32_t k = page_pos(&n);
+        str_cpy(b, k >= 1u && k <= 9u ? LNP_GLO_TI[k - 1u] : "", 16);
+        return 1;
+    }
     if (lnp_pv.on && lnp_pv.trk == t)                    /* (SOUNDS browsing: what is heard, Jim 2026-12-04) */
         n = lnp_snd_sel;
     if (lnp_cur == LNP_NONE || n >= LNP_SND)
