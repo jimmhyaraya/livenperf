@@ -44,7 +44,6 @@ UI_SMALL static void lnp_drop_hold(int on)               /* (v0.3) the drums' st
 }
 /* phase 4 / 8: what the Show channel asked (seq.c lnp_mq), in the main loop as the buttons */
 static uint8_t lnp_mode_pend;                           /* the mode changed while playing: saved at the stop */
-static uint16_t lnp_ped_hi;                              /* the actions whose pedal is down (>= 64) */
 UI_SMALL static void lnp_midi_poll(void)
 {
     while (lnp_mq_r != lnp_mq_w) {
@@ -58,7 +57,7 @@ UI_SMALL static void lnp_midi_poll(void)
             continue;
         }
         if (lnp_plearn) {                                /* LEARN: the first press, for the action shown */
-            if (v >= 64u && c != LNP_PED_OFF) {
+            if (v && c != LNP_PED_OFF) {
                 for (a = 0; a < LNP_PA; a++)
                     if (lnp_ped[a] == c)
                         lnp_ped[a] = LNP_PED_OFF;        /* (one action a pedal: the one it had is let go) */
@@ -75,7 +74,7 @@ UI_SMALL static void lnp_midi_poll(void)
             if ((m = lnp_ped[a]) == LNP_PED_OFF)
                 continue;
             if (a == LNP_PA_SCN) {                       /* a CC by its value, NOTE n..n + 7 */
-                uint32_t sc = m < 128u ? (c == m ? v : 0xFFu) : c >= m && c < m + 8u && v >= 64u ? c - m : 0xFFu;
+                uint32_t sc = m < 128u ? (c == m ? v : 0xFFu) : c >= m && c < m + 8u && v ? c - m : 0xFFu;
                 if (sc == 0xFFu)
                     continue;
                 if (lnp_cur != LNP_NONE && sc < lnp_scn_count())
@@ -86,22 +85,27 @@ UI_SMALL static void lnp_midi_poll(void)
             }
             if (c != m)
                 continue;
-            if (a == LNP_PA_DROP) {
-                lnp_drop_hold(v >= 64u);
+            /* (Jim 2026-12-05: whatever the pedal sends) any value above 0 is a press, 0 a release; one press in
+             * LNP_PED_DEB ms (a bounce, a message sent twice). DROP / PUNCH last while held: on at a press, off at a
+             * release, and a press while on is off too (a pedal that sends 127 only: on, off, in turns). The rest act
+             * at the press; a release does nothing */
+            if (v && fm1_ms - lnp_ped_t[a] < LNP_PED_DEB)
+                continue;
+            if (v)
+                lnp_ped_t[a] = fm1_ms;
+            if (a == LNP_PA_DROP || a == LNP_PA_PUNCH) {
+                uint32_t on = v && !((lnp_ped_hi >> a) & 1u);
+                if (!on && !((lnp_ped_hi >> a) & 1u))
+                    continue;                            /* (a release with nothing held) */
+                lnp_ped_hi = (uint16_t)(on ? lnp_ped_hi | 1u << a : lnp_ped_hi & ~(1u << a));
+                if (a == LNP_PA_DROP)
+                    lnp_drop_hold((int)on);
+                else
+                    lnp_punch_hold((int)on);
                 continue;
             }
-            if (a == LNP_PA_PUNCH) {
-                lnp_punch_hold(v >= 64u);
+            if (!v)
                 continue;
-            }
-            if (v < 64u || ((lnp_ped_hi >> a) & 1u)) {  /* (a press acts once: again only after a release, < 64; a
-                                                          * pedal or a controller that sends 127 twice, its CCs sent
-                                                          * again on a preset change, steps once) */
-                if (v < 64u)
-                    lnp_ped_hi &= ~(1u << a);
-                continue;
-            }
-            lnp_ped_hi |= 1u << a;
             if (a <= LNP_PA_SONGU)
                 lnp_step(a ? 1 : -1);
             else if (a <= LNP_PA_SCNU)

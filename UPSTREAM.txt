@@ -75,8 +75,13 @@ ui_draw.c     graph_signature     lnp_sig()                     redraw LIVEnPERF
 ui_draw.c     draw_graph          lnp_on_draw_graph(),          the drums' pages in the standard frame; the
                                   lnp_drum_hint(), lnp_on_graph()  "DRUM TRACK" hint; LIVEnPERF's pages
 ui_draw.c     page_pos            lnp_level()                   the page counter counts one level
-ui_draw.c     draw_head           lnp_head_pick(), lnp_pick_lv()  the pick (navigation level) top left; the
-                                                            transport and BPM move right by its room (0 px in SLOOP's)
+ui_draw.c     draw_head           lnp_head_pick(), lnp_head_sig(),  the pick (navigation level) top left; the
+                                  lnp_head_state()              transport and BPM right of it; the states (PAT REC,
+                                                                LEARN, a part / song waiting, OCT) and the red unsaved
+                                                                mark; messages leave the header (LNP_SEQ_UI only)
+ui_draw.c     draw_foot           lnp_msg_sig(), lnp_foot_msg() messages: a white bar over the screen's last line
+ui_draw.c     graph_browse,       lnp_row()                     LIBRARY and USER rows as the other lists: a bar,
+              graph_user                                        "<" on the one the track plays
 ui_draw.c     draw_foot           lnp_foot_name(),              the footer: the song's sound name, the level's
                                   lnp_foot_title(),             title ("SONG 2/3"), the "T3" badge
                                   lnp_foot_badge()

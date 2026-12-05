@@ -245,11 +245,8 @@ static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     v = st == 0xB0u ? d2 : st == 0x90u && d2 ? 127u : 0u;
     if ((st == 0xC0u && !lnp_mpc_off) ||
         (code < 256u && (lnp_plearn || ((lnp_pmap[code >> 5] >> (code & 31u)) & 1u)))) {
-        if (code == lnp_ptap) {                   /* (TAP: once a press, as lnp_midi_poll) */
-            if (v >= 64u && !lnp_tap_hi && !lnp_plearn)
-                lnp_resync();
-            lnp_tap_hi = v >= 64u;
-        }
+        if (code == lnp_ptap && v && !lnp_plearn)  /* (TAP: a beat now, any value above 0 a press) */
+            lnp_resync();
         if ((uint8_t)(lnp_mq_w - lnp_mq_r) < LNP_MQ) {
             lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(st == 0xC0u ? 0x8000u | d1 : code << 7 | v);
             lnp_mq_w++;

@@ -66,6 +66,75 @@ UI_SMALL static void lnp_step(int32_t d)
 }
 
 #define LNP_HINT "ENV<PART>LFO  EDIT<SONG>GLO"
+/* the header's right end (UX Expert, Jim 2026-12-05): [a state] [unsaved] [USB] [battery], as in draw_head */
+#define LNP_HEAD_R 205u                                  /* (the text's room ends here on STAGE: the mark, the battery) */
+static int lnp_unsaved(void);
+static uint8_t lnp_dirty_c;
+UI_SMALL static int lnp_dirty(void)                      /* lnp_unsaved, measured every 300 ms (a song's record) */
+{
+    static uint32_t t;
+    if (fm1_ms - t >= 300u) {
+        t = fm1_ms;
+        lnp_dirty_c = (uint8_t)(!lnp_show && lnp_unsaved());
+    }
+    return lnp_dirty_c;
+}
+/* the transport (stage: as the pages', at 28), the battery, USB (pages), the unsaved mark: red, left of them; its x */
+UI_SMALL static int32_t lnp_head_marks(int stage)
+{
+    int32_t lvl = batt_shown(), k, bx = 236 - 19, mx;
+    if (stage) {
+        if (song.playing || ci_on) {
+            for (k = 0; k < 5; k++)
+                cv_rect(28 + k * 2, 4 + k, 2, 10 - 2 * k, ci_on ? C_AMB : C_WHITE);
+        } else {
+            cv_rect(28, 5, 8, 8, C_HI);
+        }
+        cv_rect(bx, 4, 17, 1, C_GRAY);
+        cv_rect(bx, 12, 17, 1, C_GRAY);
+        cv_rect(bx, 4, 1, 9, C_GRAY);
+        cv_rect(bx + 16, 4, 1, 9, C_GRAY);
+        cv_rect(bx + 17, 6, 2, 5, C_GRAY);
+        for (k = 0; k < lvl; k++)
+            cv_rect(bx + 2 + k * 5, 6, 3, 5, lvl == 1 && batt_level() <= 1 ? C_WHITE : C_HI);
+    }
+    mx = (!stage && usb.config && !usb.suspended ? bx - 28 : bx) - 9;
+    if (lnp_dirty())
+        cv_rect(mx, 7, 5, 5, RGB(255, 60, 60));
+    return mx - 5;
+}
+/* the pages' header, right of the BPM: the state that matters most, one at a time (PAT REC, LEARN, the part or song
+ * waiting, OCT), in amber, right-aligned to the unsaved mark */
+UI_SMALL static void lnp_head_state(void)
+{
+    char t[12], nm[13];
+    int32_t r = lnp_head_marks(0);
+    t[0] = 0;
+    if (arp_prec)
+        str_cpy(t, "PAT REC", sizeof t);
+    else if (mlu.on)
+        str_cpy(t, "LEARN", sizeof t);
+    else if (lnp_qscn != LNP_NONE) {
+        str_cpy(t, "> ", sizeof t);
+        if (!lnp_scn_name(lnp_qscn, t + 2))
+            str_cpy(t + 2, "PART ", 6), fmt_int(t + 7, (int32_t)lnp_qscn + 1);
+    } else if (lnp_cue != LNP_NONE) {
+        lnp_name(lnp_cue, nm);
+        nm[6] = 0;
+        str_cpy(t, "> ", sizeof t);
+        str_cpy(t + 2, nm, sizeof t - 2);
+    } else if (song.octave) {
+        str_cpy(t, song.octave > 0 ? "OCT +" : "OCT -", sizeof t);
+        fmt_int(t + 5, song.octave > 0 ? song.octave : -song.octave);
+    }
+    if (t[0])
+        cv_text(r - text_w(&FONT_S, t), 1, &FONT_S, t, C_AMB);
+}
+UI_SMALL static uint32_t lnp_head_sig(void)
+{
+    return lnp_pick_lv() * 0x9E3779B1u ^ (uint32_t)lnp_dirty() * 0x2545Fu ^ (uint32_t)arp_prec * 0x6B43u ^
+           (uint32_t)lnp_qscn * 0x3C6EFu ^ (uint32_t)lnp_cue * 0x1B873u;
+}
 /* the STAGE knobs' names under their bars (UX Expert, Jim 2026-12-05): FLT SPC DST, then PUNCH's effect, red while it
  * plays; y in the canvas begun */
 UI_SMALL static void lnp_knob_names(int32_t y)
@@ -99,7 +168,8 @@ UI_SMALL static void lnp_stage_draw(void)
                    (uint32_t)lnp_drop * 0x1B873u ^ (uint32_t)ci_on * 0x3C6EFu ^ (uint32_t)lnp_pfx * 0x6F4F2u ^
                    (uint32_t)(lnp_latch != 0) * 0x2D51u ^
                    (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE ? (ui.frame / 8u) & 1u : 0u) * 0x5BD1u ^
-                   (fm1_ms / 4000u & 1u) * 0x2B5Fu;   /* (the rehearsal's hint, in turns) */
+                   (fm1_ms / 4000u & 1u) * 0x2B5Fu ^ (uint32_t)batt_shown() * 0x7F4Au ^   /* (the rehearsal's hint, in */
+                   (uint32_t)lnp_dirty() * 0x1F3Du;   /* turns; the header's battery and mark) */
     int32_t at = lnp_set_index(lnp_cur), nx;
     if (!ui.force && sig == lnp_stage_sig)
         return;
@@ -109,9 +179,11 @@ UI_SMALL static void lnp_stage_draw(void)
         return;
     }
     cv_begin(240, 120, C_BLACK);                         /* the top: the mode, where in the set, the name, the sounds */
-    x = (uint32_t)cv_text(2 + lnp_pick_draw(0), 2, &FONT_S, lnp_mute ? "MUTE" : lnp_drop ? "DROP" : lnp_show ? "SHOW" : "REH",
-                          lnp_show || lnp_mute || lnp_drop ? RGB(255, 60, 60) : C_AMB);   /* (the pick, level 0: unlit;
-                                                         * 8: MUTE over the mode while on; v0.3: DROP) */
+    lnp_pick_draw(0);                                    /* (UX Expert, Jim 2026-12-05: the pages' header, level 0) */
+    lnp_head_marks(1);                                   /* the transport, the battery, REH's unsaved mark */
+    x = (uint32_t)cv_text(44, 2, &FONT_S, lnp_mute ? "MUTE" : lnp_drop ? "DROP" : lnp_show ? "SHOW" : "REH",
+                          lnp_show || lnp_mute || lnp_drop ? RGB(255, 60, 60) : C_AMB) + 7u;   /* (8: MUTE over the
+                                                         * mode while on; v0.3: DROP) */
     str_cpy(b, "SONG ", sizeof b);
     if (at >= 0) {
         fmt_int(b + 5, at + 1);
@@ -120,25 +192,29 @@ UI_SMALL static void lnp_stage_draw(void)
     } else {
         str_cpy(b + 5, "--", 3);
     }
-    const char *pl = ci_on ? "COUNT" : song.playing ? "PLAY" : "STOP";   /* (v0.3: the count-in) */
     pt[0] = 0;
+    i = 0;
     if (lnp_cur != LNP_NONE) {                           /* the scene: "PART 2/3", "VERSO 2/3" when named */
+        char kn[10];
         if (!lnp_scn_name(lnp_scene, pt))
             str_cpy(pt, "PART", sizeof pt);
-        str_cpy(pt + str_len(pt), " ", 2);
-        fmt_int(pt + str_len(pt), (int32_t)lnp_scene + 1);
-        str_cpy(pt + str_len(pt), "/", 2);
-        fmt_int(pt + str_len(pt), (int32_t)lnp_scn_count());
+        str_cpy(kn, " ", sizeof kn);
+        fmt_int(kn + 1, (int32_t)lnp_scene + 1);
+        str_cpy(kn + str_len(kn), "/", 2);
+        fmt_int(kn + str_len(kn), (int32_t)lnp_scn_count());
+        w = text_w(&FONT_S, kn);                         /* (no room: "SONG " goes, then the part's name shortens) */
+        if (x + text_w(&FONT_S, b) + 7u + text_w(&FONT_S, pt) + w > LNP_HEAD_R)
+            i = 5;
+        while (str_len(pt) > 1u && x + text_w(&FONT_S, b + i) + 7u + text_w(&FONT_S, pt) + w > LNP_HEAD_R)
+            pt[str_len(pt) - 1u] = 0;
+        str_cpy(pt + str_len(pt), kn, sizeof pt - str_len(pt));
     }
-    w = x + 7u + text_w(&FONT_S, b) + 7u + text_w(&FONT_S, pt) + 8u + text_w(&FONT_S, pl);
-    x = (uint32_t)cv_text((int32_t)x + 7, 2, &FONT_S, w > 236u ? b + 5 : b, C_GRAY) + 7u;   /* (the pick's room: a set of
-                                                         * 10 or more, "10/16" without SONG when the line is full) */
-    if (pt[0]) {                                         /* (a long name: left of PLAY / STOP, never under it) */
-        int32_t xs = 228 - (int32_t)text_w(&FONT_S, pl) - (int32_t)text_w(&FONT_S, pt);   /* (review C4-2: COUNT too) */
+    x = (uint32_t)cv_text((int32_t)x, 2, &FONT_S, b + i, C_GRAY) + 7u;
+    if (pt[0]) {                                         /* (at 132, or left of the marks when long) */
+        int32_t xs = (int32_t)LNP_HEAD_R - (int32_t)text_w(&FONT_S, pt);
         xs = xs < 132 ? xs : 132;
         cv_text(xs > (int32_t)x ? xs : (int32_t)x, 2, &FONT_S, pt, LNP_SCOL[lnp_scn_col(lnp_scene)]);
     }
-    cv_text(236 - text_w(&FONT_S, pl), 2, &FONT_S, pl, song.playing || ci_on ? C_HI : C_DIM);
     if (lnp_cur != LNP_NONE)
         lnp_name(lnp_cur, nm);
     else
@@ -271,10 +347,7 @@ UI_SMALL static void lnp_stage_draw(void)
     } else if (lnp_set.n) {
         cv_text(4, 102, &FONT_S, "END OF SET", C_DIM);
     }
-    if (ui.msg_t) {                                      /* a message (SHOW LOCK, NEXT ..) over the last line */
-        cv_rect(0, 100, 240, 20, C_WHITE);
-        cv_text(120 - (int32_t)text_w(&FONT_S, ui.msg) / 2, 102, &FONT_S, ui.msg, C_BLACK);
-    }
+    lnp_foot_msg(100);                                   /* a message (SHOW LOCK, NEXT ..) over the last line */
     if (ring) {                                          /* HOME held: the 3 s to the other mode, a bar */
         cv_rect(0, 96, 240, 4, C_DIM);
         cv_rect(0, 96, (int32_t)(ring * 240u / 1000u), 4, lnp_show ? C_AMB : RGB(255, 60, 60));
@@ -1050,6 +1123,7 @@ UI_SMALL static void lnp_show_list_draw(void)
             cv_rect(0, Y_FOOT - 120 - 2, 240, 1, C_LINE);
             cv_text(4, Y_FOOT - 120 + 10, &FONT_S, "SHOW", RGB(255, 60, 60));
             cv_text(236 - (int32_t)text_w(&FONT_S, tag), Y_FOOT - 120 + 10, &FONT_S, tag, C_GRAY);
+            lnp_foot_msg(100);
         }
         cv_blit(0, half * 120);
     }

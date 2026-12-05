@@ -46,13 +46,13 @@ UI_SMALL static void draw_head(void)
     uint32_t sig = (uint32_t)song.playing * 3u + rec * 5u + (uint32_t)(song.octave + 8) * 11u + song.sel * 13131u +
                    (ui.msg_t ? str_hash(7u, ui.msg) : 0u) + (uint32_t)song.g[G_BPM] * 101u + (ui.bpm_t != 0) * 31u +
                    (uint32_t)batt_shown() * 7777u + (usb.config && !usb.suspended) * 99991u + mlu.on * 7919u +
-                   lnp_pick_lv() * 0x9E3779B1u;   /* (LIVEnPERF: the pick) */
+                   lnp_head_sig();                /* (LIVEnPERF: the pick, the states) */
     if (!ui.force && sig == ui.head_sig)
         return;
     ui.head_sig = sig;
     cv_begin(240, H_HEAD, C_BLACK);
     o = lnp_head_pick();                              /* LIVEnPERF: the pick, top left (0 px in SLOOP's interface) */
-    if (ui.msg_t) {
+    if (ui.msg_t && LNP_SEQ_UI) {                   /* (LIVEnPERF: the message on the last line, lnp_foot_msg) */
         cv_text(4 + o, 1, &FONT_S, ui.msg, C_HI);
         cv_blit(0, Y_HEAD);
         return;
@@ -72,7 +72,9 @@ UI_SMALL static void draw_head(void)
         x += 14;
     }
     x = cv_text(x, 1, &FONT_S, b, ui.bpm_t ? C_WHITE : C_HI);   /* white while SELECT turns it */
-    if (mlu.on) {                                     /* MIDI LEARN on (2.6, GLO + F#3): in the octave's place */
+    if (!LNP_SEQ_UI) {
+        lnp_head_state();                             /* LIVEnPERF: the states, right of the BPM */
+    } else if (mlu.on) {                              /* MIDI LEARN on (2.6, GLO + F#3): in the octave's place */
         cv_text(x + 12, 1, &FONT_S, "LEARN", C_AMB);
     } else if (song.octave) {
         str_cpy(b, song.octave > 0 ? "+" : "", 4);
@@ -480,6 +482,10 @@ UI_SMALL static void graph_browse(void)
             str_cpy(tag, preset_kind(n), sizeof tag);
             str_cpy(nm, ENGINES[e]->presets[k].name, sizeof nm);
         }
+        if (!LNP_SEQ_UI) {                               /* LIVEnPERF: the lists' row, a bar (lnp_pages.c) */
+            lnp_row(y, tag, nm, sel, C_GRAY, sel, 0);
+            continue;
+        }
         if (sel)
             cv_rect(4, y + 6, 3, 3, C_WHITE);
         cv_text(14, y, &FONT_S, tag, sel ? C_GRAY : C_DIM);
@@ -501,6 +507,10 @@ UI_SMALL static void graph_user(void)
             up_name(k, nm);
         else
             str_cpy(nm, "EMPTY", sizeof nm);
+        if (!LNP_SEQ_UI) {                               /* LIVEnPERF: the lists' row; "<" the one the track plays */
+            lnp_row(y, tag, nm, sel, used ? C_HI : C_DIM, user_of(TSEL) == k, 0);
+            continue;
+        }
         if (sel)
             cv_rect(4, y + 6, 3, 3, C_WHITE);
         cv_text(14, y, &FONT_S, tag, sel ? C_WHITE : C_GRAY);
@@ -890,7 +900,7 @@ UI_SMALL static void draw_foot(void)
     {   /* step markers: the playhead only when it is in the shown bank, the cursor only in SEQ */
         uint32_t ph = song.playing && t->seq_idx / 16u == ui.bank ? t->seq_idx : 0xFFu;
         sig = str_hash(0x9E3779B9u, s) + ph * 97u + (song.seq_mode ? ui.cursor : 0xFFu) * 3001u + steps_hash(t) +
-              ui.bank * 7u + (uint32_t)t->p[P_SLEN] * 13u;
+              ui.bank * 7u + (uint32_t)t->p[P_SLEN] * 13u + lnp_msg_sig();   /* (LIVEnPERF: its message) */
     }
     if (!ui.force && sig == ui.foot_sig)
         return;
@@ -932,6 +942,7 @@ UI_SMALL static void draw_foot(void)
         cv_text(x + 10, 20, &FONT_S, pf, LNP_SEQ_UI ? C_AMB : C_HI);
     }
     cv_text(236 - text_w(&FONT_S, ti), 20, &FONT_S, ti, C_GRAY);
+    lnp_foot_msg(18);                                 /* LIVEnPERF: a message over the last line */
     cv_blit(0, Y_FOOT);
 }
 UI_SMALL static void draw_columns(void)

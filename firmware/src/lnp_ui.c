@@ -119,7 +119,22 @@ UI_SMALL static int lnp_on_draw_graph(void)
 }
 UI_SMALL static int lnp_on_columns_top(void)
 {
-    if (LNP_SEQ_UI || !on_drum_page())
+    if (LNP_SEQ_UI)
+        return 0;
+    if (!ui.home && cur_page()->graph == GR_BROWSE && !on_drum_page()) {   /* LIBRARY (UX Expert, Jim 2026-12-05): FAV
+                                                         * on KNOB 3, SAVE's action in column 4, as USER */
+        uint32_t total, cur = preset_pos(&total);
+        char v[8], u[8];
+        fmt_int(v, (int32_t)cur + 1);
+        str_cpy(u, "/", 8);
+        fmt_int(u + 1, (int32_t)total);
+        draw_column(0, "No.", v, u, VAL(0u), -1, ICON_NONE);
+        draw_column(1, "ENG", ENGINES[TSEL->eng_req]->name, "", VAL(1u), -1, engine_icon(ENGINES[TSEL->eng_req]->name));
+        draw_column(2, "FAV", fav_has(fav_key()) ? "ON" : "--", "", VAL(2u), -1, ICON_NONE);
+        draw_column(3, "SAVE", "STORE", "", VAL(3u), -1, ICON_AUTO);
+        return 1;
+    }
+    if (!on_drum_page())
         return 0;
     drum_std_cols();
     return 1;
@@ -213,6 +228,19 @@ UI_SMALL static int32_t lnp_pick_draw(uint32_t lv)            /* drawn in the ca
         cv_rect(2 + (11 - LNP_PICK_W[i]) / 2, 1 + 3 * (int32_t)(i >> 1) + (int32_t)(i & 1u), LNP_PICK_W[i], 1,
                 i >> 1 < lv ? c[i >> 1] : C_LINE);
     return 14;
+}
+/* the one place for messages (UX Expert, Jim 2026-12-05): a white bar over the screen's last line, black letters
+ * centred, on every screen (y: the bar's top in the canvas begun, the screen's 220) */
+UI_SMALL static uint32_t lnp_msg_sig(void)
+{
+    return LNP_SEQ_UI || !ui.msg_t ? 0u : str_hash(0x51ED27u, ui.msg);
+}
+UI_SMALL static void lnp_foot_msg(int32_t y)
+{
+    if (LNP_SEQ_UI || !ui.msg_t)
+        return;
+    cv_rect(0, y, 240, 20, C_WHITE);
+    cv_text(120 - text_w(&FONT_S, ui.msg) / 2, y + 2, &FONT_S, ui.msg, C_BLACK);
 }
 /* ui_draw.c draw_head: the room before the transport (Jim: its square apart from the pick, not read as part of it) */
 UI_SMALL static int32_t lnp_head_pick(void)
@@ -571,7 +599,14 @@ UI_SMALL static int lnp_on_oct(uint32_t b)          /* recording PAT: OCT- a res
 }
 UI_SMALL static int lnp_on_knob(uint32_t k, int32_t s)   /* on STAGE, the performance knobs (not the page under it) */
 {
-    if (LNP_SEQ_UI || !lnp_stage)
+    if (LNP_SEQ_UI)
+        return 0;
+    if (!lnp_stage && !ui.home && k >= 2u && cur_page()->graph == GR_BROWSE) {   /* LIBRARY: KNOB 3 FAV, KNOB 4 none */
+        if (k == 2u && !is_drum(TSEL))
+            fav_toggle(s > 0);
+        return 1;
+    }
+    if (!lnp_stage)
         return 0;
     lnp_stage_knob(k, s);
     return 1;

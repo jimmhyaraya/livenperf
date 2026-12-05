@@ -61,6 +61,8 @@ static void wheel(int32_t d)                              /* a PRESETS detent, t
     frames(2);
     fm1_ms += 200;
 }
+#define PED(cc, v) (fm1_ms += 200, lnp_on_show_msg(0xB0u, 15u, (uint32_t)(cc), (uint32_t)(v)), frames(2),          \
+                        lnp_on_show_msg(0xB0u, 15u, (uint32_t)(cc), 0u), frames(2))   /* a pedal pressed, let go */
 static void open_page(uint8_t graph)
 {
     uint32_t i;
@@ -1612,8 +1614,8 @@ int main(void)
         CHECK(lnp_cur == lnp_set.slot[1], "CC 21: the next song");
         LNP_MIN(0xB4u, 21, 0);                           /* (let go) */
         LNP_MIN(0xB4u, 20, 127);                         /* (robustness 1: a press acts once) */
-        LNP_MIN(0xB4u, 20, 127);                         /* 127 again, no release between: nothing */
-        CHECK(lnp_cur == lnp_set.slot[0], "CC 20 sent twice without a release: one step back (%u)", (unsigned)lnp_cur);
+        LNP_MIN(0xB4u, 20, 127);                         /* 127 again at once (a bounce, Jim 2026-12-05: LNP_PED_DEB) */
+        CHECK(lnp_cur == lnp_set.slot[0], "CC 20 sent twice at once: one step back (%u)", (unsigned)lnp_cur);
         LNP_MIN(0xB4u, 20, 0);
         LNP_MIN(0xB4u, 21, 127);
         LNP_MIN(0xB4u, 21, 127);
@@ -1680,10 +1682,12 @@ int main(void)
                   (unsigned)lnp_ped[LNP_PA_LATCH]);
             CHECK(!lnp_latch, "the learning press does nothing else");
             LNP_MIN(0x84u, 36, 0);
+            fm1_ms += 200;                               /* (a person's next press: past LNP_PED_DEB) */
             LNP_MIN(0x94u, 36, 100);                     /* NOTE 36: LATCH on, the key held on track 1 */
             CHECK(lnp_latch && trk[0].nheld + trk[0].arp_phys + lnp_ringing(0) > 0, "NOTE 36: LATCH on, track 1 sounds");
             LNP_MIN(0x84u, 36, 0);
             CHECK(lnp_latch, "the note-off: still latched");
+            fm1_ms += 200;
             LNP_MIN(0x94u, 36, 100);
             CHECK(!lnp_latch && strcmp(ui.msg, "LATCH OFF") == 0, "NOTE 36 again: LATCH off");
             lnp_knob(GR_LPED, 3, 1);                     /* LEARN the same note for MUTE: LATCH lets it go */
@@ -1704,6 +1708,7 @@ int main(void)
                     pk = ob[j] > pk ? ob[j] : -ob[j] > pk ? -ob[j] : pk;
                 CHECK(pk < 64, "MUTED: silence, the DC blocker's tail at most (peak %d)", (int)pk);
             }
+            fm1_ms += 200;
             LNP_MIN(0x94u, 36, 100);
             CHECK(!lnp_mute, "NOTE 36 again: the sound back");
             song.playing = 1;                            /* TAP: the transport onto the beat */
@@ -1744,6 +1749,139 @@ int main(void)
               "USR3 <-> SYN1, one detent");
         CHECK(strcmp(SMP_ALL_NAMES[ENG_SAMPLE.edit[0].max], "USR3") == 0, "SAMPLE > SET ends at USR3 (%s)",
               SMP_ALL_NAMES[ENG_SAMPLE.edit[0].max]);
+    }
+    {                                                    /* Jim 2026-12-05: in Show the whole pedal map acts, whatever the
+                                                          * screen has locked (the setlist shown, the STAGE layer open) */
+        uint32_t a, w, sc0, c0;
+        int32_t tries;
+        song.playing = 0;
+        frames(3);
+        go_home();
+        lnp_stage = 0;
+        for (tries = 0; lnp_cur != LNP_NONE && lnp_scn_count() < 2u && tries < 3; tries++) {
+            lnp_scn_sel = (uint8_t)lnp_scn_count();      /* (a second part to step to) */
+            lnp_level_down(GR_LSCN);
+            frames(2);
+        }
+        for (a = 0; a < LNP_PA; a++)
+            lnp_ped[a] = (uint8_t)(20u + a);             /* CC 20 .. 32 */
+        lnp_ped_sync();
+        lnp_mch = 16;
+        lnp_mpc_off = 0;
+        lnp_show_enter();
+        frames(3);
+        CHECK(lnp_show && lnp_cur != LNP_NONE && lnp_set.n >= 2u && lnp_scn_count() >= 2u, "pedals in Show: a set, parts");
+        w = fl_erases + fl_progs;
+        for (tries = 0; tries < 2; tries++) {            /* plain, then with the screen locked */
+            lnp_show_list = (uint8_t)tries, lnp_pick = (uint8_t)tries;
+            c0 = lnp_cur;
+            PED(20 + LNP_PA_SONGU, 127);
+            CHECK(lnp_cur != c0, "pedals in Show (%d): SONG+", tries);
+            PED(20 + LNP_PA_SONGD, 127);
+            CHECK(lnp_cur == c0, "pedals in Show (%d): SONG-", tries);
+            sc0 = lnp_scene;
+            PED(20 + LNP_PA_SCNU, 127);
+            CHECK(lnp_scene != sc0, "pedals in Show (%d): PART+", tries);
+            PED(20 + LNP_PA_SCND, 127);
+            CHECK(lnp_scene == sc0, "pedals in Show (%d): PART-", tries);
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SCN, 1u);   /* (PART#: a CC by its value, no release) */
+            frames(2);
+            CHECK(lnp_scene == 1u, "pedals in Show (%d): PART# 2", tries);
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SCN, 0u);
+            frames(2);
+            CHECK(lnp_scene == 0u, "pedals in Show (%d): PART# 1", tries);
+            song.sel = 0;
+            sc0 = lnp_tsnd[0];
+            PED(20 + LNP_PA_SNDU, 127);
+            CHECK(lnp_tsnd[0] != sc0, "pedals in Show (%d): SND+", tries);
+            PED(20 + LNP_PA_SNDD, 127);
+            CHECK(lnp_tsnd[0] == sc0, "pedals in Show (%d): SND-", tries);
+            PED(20 + LNP_PA_TAP, 127);
+            PED(20 + LNP_PA_TAP, 127);                   /* (no crash, no lock; the tempo has its own test) */
+            PED(20 + LNP_PA_LATCH, 127);
+            CHECK(lnp_latch != 0u, "pedals in Show (%d): LATCH on", tries);
+            PED(20 + LNP_PA_LATCH, 127);
+            CHECK(!lnp_latch, "pedals in Show (%d): LATCH off", tries);
+            PED(20 + LNP_PA_MUTE, 127);
+            CHECK(lnp_mute, "pedals in Show (%d): MUTE", tries);
+            PED(20 + LNP_PA_MUTE, 127);
+            CHECK(!lnp_mute, "pedals in Show (%d): MUTE off", tries);
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_PUNCH, 127u);
+            frames(2);
+            CHECK(lnp_pon, "pedals in Show (%d): PUNCH held", tries);
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_PUNCH, 0u);
+            frames(2);
+            CHECK(!lnp_pon, "pedals in Show (%d): PUNCH let go", tries);
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_DROP, 127u);
+            frames(2);
+            CHECK(lnp_drop, "pedals in Show (%d): DROP held", tries);
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_DROP, 0u);
+            frames(2);
+            CHECK(!lnp_drop, "pedals in Show (%d): DROP let go (stopped)", tries);
+            song.playing = 1;
+            PED(20 + LNP_PA_END, 127);
+            CHECK(lnp_end_s != LNP_S_NONE, "pedals in Show (%d): END armed", tries);
+            PED(20 + LNP_PA_END, 127);
+            song.playing = 0;
+            lnp_end_s = LNP_S_NONE;
+            frames(2);
+            lnp_on_show_msg(0xC0u, 15u, 1u, 0u);         /* PC 2: the set's second song */
+            frames(2);
+            CHECK(lnp_cur == lnp_set.slot[1], "pedals in Show (%d): PC 2", tries);
+            lnp_on_show_msg(0xC0u, 15u, 0u, 0u);
+            frames(2);
+        }
+        {                                                /* (Jim 2026-12-05) a pedal that sends 127 only, a bounce */
+            c0 = lnp_cur;
+            fm1_ms += 200;
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);   /* (sent twice: one press) */
+            frames(2);
+            fm1_ms += 200;
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGD, 127u);
+            frames(2);
+            CHECK(lnp_cur == c0, "pedals, 127 only: SONG+ twice in 1 ms steps once, SONG- back (%u, %u)", lnp_cur, c0);
+            fm1_ms += 200;
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
+            frames(2);
+            fm1_ms += 200;
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGD, 127u);
+            frames(2);
+            CHECK(lnp_cur == c0, "pedals, 127 only: every press acts");
+            fm1_ms += 200;
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 64u);   /* (a toggle's 127, then its 0: one step) */
+            frames(2);
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 0u);
+            frames(2);
+            CHECK(lnp_cur != c0, "pedals: a release does nothing");
+            fm1_ms += 200;
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGD, 1u);
+            frames(2);
+            CHECK(lnp_cur == c0, "pedals: value 1 is a press");
+            fm1_ms += 200;
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_PUNCH, 127u);
+            frames(2);
+            CHECK(lnp_pon, "pedals, 127 only: PUNCH on");
+            fm1_ms += 200;
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_PUNCH, 127u);
+            frames(2);
+            CHECK(!lnp_pon, "pedals, 127 only: PUNCH's next press off");
+            fm1_ms += 200;
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_DROP, 127u);
+            frames(2);
+            fm1_ms += 200;
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_DROP, 127u);
+            frames(2);
+            CHECK(!lnp_drop, "pedals, 127 only: DROP on, off");
+            fm1_ms += 200;
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_DROP, 0u);   /* (a release with nothing held: nothing) */
+            frames(2);
+            CHECK(!lnp_drop, "pedals: DROP's release alone, nothing");
+        }
+        CHECK(fl_erases + fl_progs == w, "pedals in Show: nothing written");
+        lnp_show_list = 0, lnp_pick = 0;
+        lnp_show_exit();
+        frames(3);
     }
     printf("lnp_song: %s (%u songs, set of %u, %u erases)\n", fails ? "FAILED" : "ok", (unsigned)LNP_SONGS,
            (unsigned)lnp_set.n, (unsigned)fl_erases);

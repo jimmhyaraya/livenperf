@@ -734,6 +734,7 @@ UI_SMALL static void lnp_ped_sync(void)
         lnp_pmap[a] = m[a];
     lnp_ptap = lnp_ped[LNP_PA_TAP] == LNP_PED_OFF ? 0xFFFFu : lnp_ped[LNP_PA_TAP];
     fm1_irq_on();
+    lnp_ped_hi = 0;                                      /* (a new map: no pedal is down on it yet) */
 }
 static void lnp_snd_label(char *b, uint32_t k, uint32_t n);
 /* the song's sound n into the selected track (the STAGE layer, the pedal's SND - / +); 0: not one it can take */

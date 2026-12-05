@@ -95,6 +95,9 @@ enum { LNP_PA_SONGD, LNP_PA_SONGU, LNP_PA_SCND, LNP_PA_SCNU, LNP_PA_TAP, LNP_PA_
 static const char *const LNP_PAN[LNP_PA] = {"SONG-", "SONG+", "PART-", "PART+", "TAP", "PART#", "SND-", "SND+",
                                             "LATCH", "MUTE", "PUNCH", "END", "DROP"};
 static uint8_t lnp_ped[LNP_PA], lnp_pact;
+static uint16_t lnp_ped_hi;                      /* DROP / PUNCH on by their pedal (lnp_midi_poll) */
+static uint32_t lnp_ped_t[LNP_PA];               /* each action's last press (ms) */
+#define LNP_PED_DEB 150u                         /* (a second press within it: a bounce, ignored) */
 static uint8_t lnp_pfx = PX_STUT, lnp_pon;       /* STAGE KNOB 4: the punch-in effect the pedal's PUNCH holds; held */
 static uint16_t lnp_latch;                       /* the latched key, as seq.c lnp_lreq has it (0: none) */
 static void lnp_ped_sync(void);

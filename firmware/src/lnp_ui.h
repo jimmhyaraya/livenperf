@@ -52,6 +52,11 @@ static void lnp_on_graph(uint32_t g);
 static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uint32_t *n);
 static int32_t lnp_foot_badge(const track_t *t, char *en);
 static uint32_t lnp_pick_lv(void);
+static uint32_t lnp_head_sig(void);                             /* ui_draw.c draw_head: the pick's level, the states */
+static void lnp_head_state(void);                               /* .. the states (lnp_stage.c) */
+static uint32_t lnp_msg_sig(void);                              /* ui_draw.c draw_foot: the message's */
+static void lnp_foot_msg(int32_t y);                            /* .. the message, a white bar */
+static void lnp_row(int32_t y, const char *tag, const char *nm, int sel, uint16_t c, int cur, int cue);
 static int32_t lnp_pick_draw(uint32_t lv);
 static int32_t lnp_head_pick(void);                             /* ui_draw.c draw_head: the pick, top left; its room */
 static int lnp_on_columns_top(void);

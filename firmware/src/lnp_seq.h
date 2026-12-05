@@ -72,7 +72,6 @@ static uint32_t lnp_six(void);
 static uint32_t lnp_dmask(void);                   /* the drum lanes the steps may play now */
 static volatile uint8_t lnp_mch, lnp_mpc_off;      /* the channel + 1 (0 OFF); 1: Program Change not taken */
 static volatile uint16_t lnp_mq[LNP_MQ];
-static uint8_t lnp_tap_hi;                         /* the TAP pedal is down (audio ISR) */
 static volatile uint8_t lnp_mq_w, lnp_mq_r;
 /* phase 8 (the pedalboard, GLO > MIDI 5): which CCs (codes 0..127) and NOTEs (128 + n) of the Show channel are mapped
  * (lnp_midi.c lnp_ped_sync), LEARN taking any, the TAP's code (resynced here, on the message: no UI frame late), the
