@@ -65,8 +65,9 @@ UI_SMALL static void lnp_rmt_get(const uint8_t *r)       /* the map from the set
     lnp_rctl = ok ? r[1] : 1u;
     lnp_rmode = ok ? r[2] : 0u;
     lnp_play = ok && r[53] >= 1u && r[53] <= 17u ? r[53] : 2u;   /* (PLAY channel 1 by default; a map of before the */
-    lnp_multi = ok && r[54] == 1u;                       /* two channels: CONTROL ANY is SAME, the Show channel the */
+    lnp_multi = ok && (r[54] & 1u);                      /* two channels: CONTROL ANY is SAME, the Show channel the */
     lnp_pedset = ok && r[55] >= 1u && r[55] <= 18u ? r[55] - 1u : lnp_mch ? lnp_mch + 1u : 1u;   /* PEDAL's) */
+    lnp_mpc_off = !(ok && (r[54] & 2u));                 /* (PC: bit 1 of 54, OFF by default; rsv[2] bit 7 is AMBER's) */
     lnp_rmt_sync();
 }
 UI_SMALL static void lnp_rmt_put(uint8_t *r)
@@ -74,7 +75,7 @@ UI_SMALL static void lnp_rmt_put(uint8_t *r)
     uint32_t i;
     memset(r, 0, sizeof((lnp_setobj_t *)0)->rmt);
     r[0] = LNP_RMT_OK, r[1] = lnp_rctl, r[2] = lnp_rmode;
-    r[53] = lnp_play, r[54] = lnp_multi, r[55] = (uint8_t)(lnp_pedset + 1u);   /* (0 in 53, 55: a map of before) */
+    r[53] = lnp_play, r[54] = (uint8_t)(lnp_multi | !lnp_mpc_off << 1), r[55] = (uint8_t)(lnp_pedset + 1u);   /* (0 in 53, 55: a map of before) */
     for (i = 0; i < LNP_RC; i++)
         r[3u + i] = lnp_rc[i], r[3u + LNP_RC + i] = lnp_rch[i];
 }
@@ -245,9 +246,9 @@ UI_SMALL static void lnp_knob_rmt(uint32_t g, uint32_t slot, int32_t steps)
     }
     if (slot == 2u && lnp_act_run) {                     /* INIT (SAVE twice): the factory map; the channels kept */
         if (lnp_armed(0xD9u, "FACTORY MAP")) {
-            uint8_t p = lnp_play, d = lnp_pedset, mu = lnp_multi, c = lnp_rctl, md = lnp_rmode;
+            uint8_t p = lnp_play, d = lnp_pedset, mu = lnp_multi, c = lnp_rctl, md = lnp_rmode, pc = lnp_mpc_off;
             lnp_rmt_get(0);
-            lnp_play = p, lnp_pedset = d, lnp_multi = mu, lnp_rctl = c, lnp_rmode = md;
+            lnp_play = p, lnp_pedset = d, lnp_multi = mu, lnp_rctl = c, lnp_rmode = md, lnp_mpc_off = pc;
             lnp_rmt_sync();
             lnp_set_touch();
             ui_message("FACTORY MAP");
@@ -329,28 +330,34 @@ UI_SMALL static void lnp_knob_mch(uint32_t slot, int32_t steps)
     lnp_set_touch();
 }
 /* GLO > TRACK CH MULTI (5/8): each track's channel, in with MULTI, out always; never PLAY's, CTRL's, PEDAL's */
+static const char *const LNP_TCH_L[4] = {"T1", "T2", "T3", "DR"};
 UI_SMALL static void lnp_graph_tch(void)
 {
-    uint32_t i, x = 0;
-    for (i = 0; i < 4u; i++)
-        x |= (uint32_t)(LNP_CH_FREE((uint32_t)song.g[i < 3u ? G_CH1 + i : G_DRCH] - 1u) &&
-                        song.g[i < 3u ? G_CH1 + i : G_DRCH]) << i;
+    uint32_t i, x = 4u;
+    char b[28];
+    for (i = 4u; i--;)                                   /* (the first track on PLAY's, CTRL's or PEDAL's channel) */
+        if (song.g[i < 3u ? G_CH1 + i : G_DRCH] && LNP_CH_FREE((uint32_t)song.g[i < 3u ? G_CH1 + i : G_DRCH] - 1u))
+            x = i;
     cv_text(14, 4, &FONT_S, lnp_multi ? "MULTI ON: EACH TRACK ALSO" : "MULTI OFF: KEYS ON PLAY ONLY", C_HI);
     cv_text(14, 22, &FONT_S, lnp_multi ? "PLAYS FROM ITS CHANNEL" : "(MULTI: GLO 3/8)", C_GRAY);
     cv_text(14, 44, &FONT_S, "MIDI OUT: EACH TRACK ON IT", C_GRAY);
-    if (x)
-        cv_text(14, 66, &FONT_S, "DIM: PLAY/CTRL/PEDAL'S CH", C_DIM);
+    if (x < 4u) {                                        /* (UX Expert: said plainly, not an error; out still on it) */
+        uint32_t c = (uint32_t)song.g[x < 3u ? G_CH1 + x : G_DRCH];
+        str_cpy(b, LNP_TCH_L[x], sizeof b);
+        str_cpy(b + 2, c == lnp_pch ? " = PLAY CH: NOT USED IN" : c == lnp_cch ? " = CTRL CH: NOT USED IN" :
+                       " = PEDAL CH: NOT USED IN", sizeof b - 2u);
+        cv_text(14, 66, &FONT_S, b, C_DIM);
+    }
 }
 UI_SMALL static void lnp_cols_tch(void)
 {
-    static const char *const L[4] = {"T1", "T2", "T3", "DR"};
     uint32_t i;
     for (i = 0; i < 4u; i++) {
         int32_t c = song.g[i < 3u ? G_CH1 + i : G_DRCH];
         char v[8];
         if (c)
             fmt_int(v, c);
-        draw_column(i, L[i], c ? v : "OFF", "", c && LNP_CH_FREE((uint32_t)c - 1u) ? C_DIM : VAL(i), -1, ICON_AUTO);
+        draw_column(i, LNP_TCH_L[i], c ? v : "OFF", "", c && LNP_CH_FREE((uint32_t)c - 1u) ? C_DIM : VAL(i), -1, ICON_AUTO);
     }
 }
 UI_SMALL static void lnp_knob_tch(uint32_t slot, int32_t steps)   /* (a setting of the unit: SLOOP's autosave) */

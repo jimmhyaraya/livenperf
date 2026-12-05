@@ -356,6 +356,17 @@ int main(void)
         lnp_rmode = 0u;
     }
 
+    /* PC ON / OFF in rmt[54] bit 1; rsv[2] bit 7 is the AMBER identity's mark (Web Dev 2026-12-05: PC came on) */
+    CHECK((lnp_set.rsv[2] & 0x80u) && lnp_mpc_off, "AMBER's mark set at boot, PC still OFF");
+    lnp_set_save();
+    lnp_boot();
+    CHECK(lnp_mpc_off && !(lnp_setobj_xip->rmt[54] & 2u), "PC OFF after a power cycle");
+    lnp_mpc_off = 0;
+    lnp_set_save();
+    lnp_boot();
+    CHECK(!lnp_mpc_off && (lnp_setobj_xip->rmt[54] & 2u), "PC ON kept after a power cycle");
+    lnp_mpc_off = 1;
+
     /* kept with the setlist: a power cycle; the editor's object of before keeps the map */
     lnp_set_save();
     memset((void *)lnp_rc, 0, sizeof lnp_rc);

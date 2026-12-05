@@ -1454,8 +1454,7 @@ UI_SMALL static void lnp_knob_midi(uint32_t slot, int32_t steps) /* kept with th
         song.g[G_DRMAP] = (int16_t)(steps > 0);
         return;
     }
-    lnp_mpc_off = steps < 0;                             /* PC: kept with the set (bit 7 on: OFF by default, 0.5) */
-    lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & ~0x81u) | (lnp_mpc_off ? 1u : 0x80u));
+    lnp_mpc_off = steps < 0;                             /* PC: kept with the set (rmt[54] bit 1, OFF by default, 0.5) */
     lnp_set_touch();
     return;
 }
