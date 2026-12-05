@@ -153,7 +153,24 @@ int main(void)
     lnp_open_graph(GR_LRMT);
     frames(2);
     CHECK(cur_page()->graph == GR_LRMT, "GLO > REMOTE open");
-    lnp_knob(GR_LRMT, 0, 10);
+    {                                                    /* the list follows KNOB 1 (Jim 2026-12-05: CTRL changed, the */
+        uint32_t g0 = graph_signature(), g1, g2;         /* list stayed): its graph redrawn */
+        lnp_knob(GR_LRMT, 0, 10);
+        g1 = graph_signature();
+        lnp_rch[10] = 5u;
+        g2 = graph_signature();
+        lnp_rch[10] = 0u;
+        CHECK(g1 != g0 && g2 != g1, "REMOTE's list redrawn when KNOB 1 picks a control or a channel changes");
+        lnp_open_graph(GR_LPED);
+        frames(1);
+        g0 = graph_signature();
+        lnp_ped[0] ^= 1u;
+        g1 = graph_signature();
+        lnp_ped[0] ^= 1u;
+        CHECK(g1 != g0, "MIDI 4's list redrawn when a pedal's code changes");
+        lnp_open_graph(GR_LRMT);
+        frames(2);
+    }
     CHECK(lnp_rsel == 10u, "CTRL: PLAY");
     lnp_knob(GR_LRMT, 3, 1);
     CHECK(lnp_rlrn == 1u, "LEARN on");

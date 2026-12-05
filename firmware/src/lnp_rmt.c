@@ -31,6 +31,18 @@ UI_SMALL static void lnp_rmt_sync(void)                  /* the codes in use (th
     lnp_ron = (uint8_t)(lnp_rctl != 0u);
     fm1_irq_on();
 }
+/* the graph's signature (lnp_pages.c lnp_sig): REMOTE's and MIDI 4's lists redrawn when what they show changes (Jim
+ * 2026-12-05: KNOB 1 picked a control and the list stayed) */
+UI_SMALL static uint32_t lnp_rmt_sig(void)
+{
+    uint32_t h = (uint32_t)lnp_rsel * 0x9E37u ^ (uint32_t)lnp_rctl * 0x3F1u ^ (uint32_t)(lnp_rlrn != 0u) * 0x1B3u ^
+                 (uint32_t)lnp_mch * 0x7F07u, i;
+    for (i = 0; i < LNP_RC; i++)
+        h = (h ^ (uint32_t)lnp_rc[i] ^ (uint32_t)lnp_rch[i] << 8) * 16777619u;
+    for (i = 0; i < LNP_PA; i++)
+        h = (h ^ (uint32_t)lnp_ped[i]) * 16777619u;
+    return h;
+}
 UI_SMALL static void lnp_rmt_get(const uint8_t *r)       /* the map from the setlist object (0: the factory's) */
 {
     uint32_t i;

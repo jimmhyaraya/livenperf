@@ -109,6 +109,7 @@ static void lnp_ped_sync(void);
 static void lnp_rmt_put(uint8_t *r);
 static void lnp_rmt_get(const uint8_t *r);
 static void lnp_rmt_poll(void);
+static uint32_t lnp_rmt_sig(void);
 static void lnp_graph_rmt(void);
 static void lnp_cols_rmt(uint32_t g);
 static void lnp_knob_rmt(uint32_t g, uint32_t slot, int32_t steps);
