@@ -46,9 +46,20 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_show_test" tes
 run "LIVEnPERF: a whole set in SHOW (pedal, PC, scenes, STOP / PLAY), then the Show channel fuzzed: no flash write" "$OUT/lnp_show_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_trs_test" tests/lnp_trs_test.c -lm
 run "LIVEnPERF: TRS MIDI IN against Felucca #264 / #258 / #269 (ring by content, clock under CCs, 20 min drift) and an overrun" "$OUT/lnp_trs_test"
-if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base,signed-integer-overflow -fno-sanitize-recover=all -w \
+if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_show_san" tests/lnp_show_test.c -lm 2>/dev/null; then
     run "the same under ASan + UBSan" "$OUT/lnp_show_san"
+fi
+# Felucca #265 (ported): signed DSP arithmetic and FM6's phase wrap, under strict UBSan with nothing left out
+if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src \
+    -o "$OUT/lnp_signed_test" tests/lnp_signed_test.c -lm 2>/dev/null; then
+    run "signed DSP arithmetic (Felucca #265), strict ASan + UBSan" env ASAN_OPTIONS=detect_leaks=0 "$OUT/lnp_signed_test"
+fi
+# Felucca #321 (TRIO retrigger) and Felucca-Engines #4 (LOFI tone filter), which SLOOP carries its own way
+if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w -Ibuild/gen \
+    -Ifirmware/src -o "$OUT/lnp_upstream_test" tests/lnp_upstream_test.c -lm 2>/dev/null; then
+    run "TRIO retrigger keeps its filter, LOFI's WAVE under a note: no overflow (ASan + UBSan)" \
+        env ASAN_OPTIONS=detect_leaks=0 "$OUT/lnp_upstream_test"
 fi
 
 $CC -o "$OUT/recovery_test" tests/recovery_test.c
@@ -131,8 +142,8 @@ run "soak with SLOOP's interface (LNP_SEQ_UI=1): 3 minutes, recording and free t
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/stress_test" tests/stress_test.c -lm
 run "stress (2.4): FONT_L = FONT_S at 2x, hard random use of every 2.4 addition, clean stop" "$OUT/stress_test" "${STRESS_FRAMES:-40000}"
 # the same under AddressSanitizer + UBSan: any read or write out of bounds stops it (left shifts of negative values
-# and the FM6 phase's wrap-around are left out: the DSP's two's complement idioms, as every compiler builds them)
-ASAN="${CC_UB:-cc} -O1 -g -w -fsanitize=address,undefined -fno-sanitize=shift-base,signed-integer-overflow -fno-sanitize-recover=all -Ibuild/gen -Ifirmware/src -Ifirmware/hal"
+# are left out: the DSP's two's complement idiom, as every compiler builds it; signed overflow is checked since #265)
+ASAN="${CC_UB:-cc} -O1 -g -w -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -Ibuild/gen -Ifirmware/src -Ifirmware/hal"
 if $ASAN -o "$OUT/stress_asan" tests/stress_test.c -lm 2>/dev/null; then
     run "stress under ASan + UBSan (no access out of bounds)" "$OUT/stress_asan" "${STRESS_ASAN_FRAMES:-15000}" 7
 else
