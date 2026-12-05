@@ -113,6 +113,7 @@ export function makeMockDevice(opts = {}) {
         const op = r.b(), id = r.b(), ok = (rc) => reply(CMD.BK_PUT, [op, id, rc]);
         if (op === 0) {
           if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS))) { ok(5); return; }
+          if (dev.show) { ok(6); return; }
           const len = u35dec(r), crc = u35dec(r);
           dev.put = { id, len, crc, buf: new Uint8Array(len), pos: 0 };
           ok(0); return;
@@ -126,6 +127,7 @@ export function makeMockDevice(opts = {}) {
         if (op === 2) {
           const p = dev.put;
           if (dev.playing) { ok(3); return; }
+          if (dev.show) { ok(6); return; }
           dev.put = null;
           if (p.pos !== p.len || crc32(p.buf) !== p.crc) { ok(2); return; }
           const why = validObject(id, p.buf);

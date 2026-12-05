@@ -65,6 +65,9 @@ await t("refusals: playing (rc 3) and an old firmware", async () => {
   st.songs[0].bpm = 99; dev.playing = true;
   await assert.rejects(st.send(rq), (e) => e.key === "playing");
   assert.ok(st.dirty);                       // nothing lost: still to send
+  dev.playing = false; dev.show = true;
+  await assert.rejects(st.send(rq), (e) => e.key === "showMode");
+  dev.show = false;
   const old = connect({ legacy: true });
   await assert.rejects(readInfo(old.rq), (e) => e.key === "firmwareOld");
 });

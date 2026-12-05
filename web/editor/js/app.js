@@ -5,7 +5,7 @@ import { Store } from "./store.js";
 import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js";
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 
-export const EDITOR_VERSION = "0.1.2";
+export const EDITOR_VERSION = "0.1.3";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || ((navigator.language || "").startsWith("es") ? "es" : "en");
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -39,7 +39,7 @@ function sayErr(e) {
   console.error(e);
   const k = e && e.key;
   if (k === "read") say(T("read_", { d: e.message }), "err");
-  else if (k && STR.en[k]) sayK(k, { d: e.message }, k === "playing" ? "warn" : "err");
+  else if (k && STR.en[k]) sayK(k, { d: e.message }, k === "playing" || k === "showMode" ? "warn" : "err");
   else say(T("write", { d: (e && e.message) || e }), "err");
 }
 function progress(f) { const p = $("prog"); p.hidden = f == null; if (f != null) p.firstChild.style.width = Math.round(f * 100) + "%"; }

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=b9f9e5d5";
-import { Store } from "./store.js?v=b9f9e5d5";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=b9f9e5d5";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=b9f9e5d5";
+import { STR } from "./i18n.js?v=574e4ec0";
+import { Store } from "./store.js?v=574e4ec0";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=574e4ec0";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=574e4ec0";
 
-export const EDITOR_VERSION = "0.1.2";
+export const EDITOR_VERSION = "0.1.3";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || ((navigator.language || "").startsWith("es") ? "es" : "en");
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -39,7 +39,7 @@ function sayErr(e) {
   console.error(e);
   const k = e && e.key;
   if (k === "read") say(T("read_", { d: e.message }), "err");
-  else if (k && STR.en[k]) sayK(k, { d: e.message }, k === "playing" ? "warn" : "err");
+  else if (k && STR.en[k]) sayK(k, { d: e.message }, k === "playing" || k === "showMode" ? "warn" : "err");
   else say(T("write", { d: (e && e.message) || e }), "err");
 }
 function progress(f) { const p = $("prog"); p.hidden = f == null; if (f != null) p.firstChild.style.width = Math.round(f * 100) + "%"; }

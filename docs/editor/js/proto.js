@@ -190,7 +190,7 @@ export async function bkWrite(rq, id, d, progress = () => {}) {
 }
 async function bkWrite1(rq, id, d, progress) {
   let r = parse[CMD.BK_PUT](await rq(req.bkBegin(id, d.length, crc32(d)), { timeout: 1500, retries: 1 }));
-  if (r.rc) throw new DeviceError(r.rc === 3 ? "playing" : r.rc === 5 ? "firmwareOld" : "write", `begin ${id} rc ${r.rc}`);
+  if (r.rc) throw new DeviceError(r.rc === 3 ? "playing" : r.rc === 6 ? "showMode" : r.rc === 5 ? "firmwareOld" : "write", `begin ${id} rc ${r.rc}`);
   for (let off = 0; off < d.length; off += 256) {
     r = parse[CMD.BK_PUT](await rq(req.bkData(id, off, d.subarray(off, off + 256)), { timeout: 1500, retries: 1 }));
     if (r.rc) throw new DeviceError(r.rc === 5 ? "restart" : "write", `data ${id}+${off} rc ${r.rc}`);
@@ -198,6 +198,7 @@ async function bkWrite1(rq, id, d, progress) {
   }
   r = parse[CMD.BK_PUT](await rq(req.bkCommit(id), { timeout: 5000, retries: 0 }));
   if (r.rc === 3) throw new DeviceError("playing", "stop the music first");
+  if (r.rc === 6) throw new DeviceError("showMode", "the FM-1 is in SHOW");   // (Jim: in SHOW nothing is saved)
   if (r.rc === 2) throw new DeviceError("invalid", `object ${id} refused (rc 2)`);
   if (r.rc) throw new DeviceError("write", `commit ${id} rc ${r.rc}`);
 }

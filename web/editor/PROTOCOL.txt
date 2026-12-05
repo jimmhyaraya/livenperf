@@ -15,7 +15,8 @@ request). LIVEnPERF adds:
    in SHOW only).
    A commit is checked as a load: structural errors answer rc 2 (lengths, magics, versions, names, sound kinds,
    pattern lengths, part sounds, colours, groove steps); values out of range are clamped on load. rc 3 while the
-   music plays. After a commit the FM-1 reloads the set or the bank without a restart, in the same mode.
+   music plays, rc 6 in SHOW (nothing is saved in SHOW: Jim, 2026-12-05), at the begin and at the commit; SHOW
+   first. rc 5 in the middle: the device used its buffer, send the object again from its begin. After a commit the FM-1 reloads the set or the bank without a restart, in the same mode.
    The editor sends the changed banks first and the setlist last.
 
 3. The emulator (docs/emu) answers the same frames: web_sysex_buf / web_sysex / web_sysex_out / web_sysex_idle
