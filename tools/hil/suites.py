@@ -104,9 +104,9 @@ def t_backup(c):
     os.makedirs(d, exist_ok=True)
     n = 0
     for it in items:
-        if not it["len"] or it["len"] > 200000:
+        if it["len"] > 200000:
             continue
-        data = c.t.bk_read(it)
+        data = c.t.bk_read(it) if it["len"] else b""      # (an empty object: kept empty, so a copy can be made the same)
         with open(os.path.join(d, "obj%03d.bin" % it["id"]), "wb") as f:
             f.write(data)
         n += 1
@@ -287,7 +287,7 @@ def t_latency(c):
         r = c.t.test(6)
         mk = P.parse_marks(r[1]) if r and r[0] == 0 else []
         tin = next((m["t_us"] for m in mk if m["type"] == "MIDI_IN"), None)
-        tact = next((m["t_us"] for m in mk if m["type"] == "ACTION"), None)
+        tact = next((m["t_us"] for m in mk if m["type"] in ("ACTION", "BUTTON")), None)   # (a pedal: ACTION; the remote: BUTTON)
         if tin is not None and tact is not None:
             lat.append(((tact - tin) & 0xFFFFFFFF) / 1000.0)
     press(c, "PLAY")
@@ -300,13 +300,46 @@ def t_latency(c):
         latency_ms=lat)
 
 
+MOVING = {"(top)"}      # (REH STAGE's help changes every 4 s: Developer's list of what moves by itself, TEST-PROTOCOL.txt)
 SCREENS = [[], ["FX"], ["SEL"], ["ENV"], ["LFO"], ["EDIT"], ["GLO"], ["ARP"], ["SEQ"], ["SAVE"],
            ["GLO", "GLO"], ["EDIT", "EDIT"], ["ENV", "ENV"], ["SEQ", "SEQ"]]
 
 
+def tpress(t, name, hold_ms=80):
+    """a button on any target through TEST (unlocked here)"""
+    t.test(0, b"LNPT")
+    t.test(2, P.u35(1 << P.BUTTONS.index(name)))
+    t.wait(hold_ms)
+    t.test(2, P.u35(0))
+    t.wait(150)
+
+
+def first_song_part(t):
+    """stopped, the setlist's first song, part 1, back in REH: the same start on the unit and in the emulator (SHOW:
+    EDIT the song before, ENV the part before, until they stop moving)"""
+    s = t.stats()
+    if s["playing"]:
+        tpress(t, "PLAY"); t.wait(800)
+    if not t.stats()["show"]:
+        tpress(t, "HOME", 3500); t.wait(800)
+    if t.stats()["song"] == 255:                        # (no song loaded yet, as after a setlist written: the next one)
+        tpress(t, "GLO"); t.wait(500)
+    for b, k in (("EDIT", "song"), ("ENV", "part")):
+        for _ in range(34):
+            was = t.stats()[k]
+            tpress(t, b); t.wait(300)
+            if t.stats()[k] == was:
+                break
+    tpress(t, "HOME", 3500); t.wait(800)
+    s = t.stats()
+    return s["song"], s["part"], s["show"]
+
+
 def screen_walk(c, t):
-    """the same screens on a target: from the top (HOME x4), the buttons, then a full redraw hashed"""
+    """the same screens on a target: from the setlist's first song and part, the top (HOME x4), the buttons, then a
+    full redraw hashed"""
     out = []
+    c.start = first_song_part(t)
     for seq in SCREENS:
         for _ in range(4):
             k = P.BUTTONS.index("HOME")
@@ -317,7 +350,10 @@ def screen_walk(c, t):
         t.test(5, b"\x00")
         t.wait(400)
         r = t.test(5, b"\x01")
-        out.append({"buttons": " ".join(seq) or "(top)", "crc": P.r35(r[1]) if r and r[0] == 0 else None})
+        ok = r and r[0] in (0, 4)
+        draws = P.r35(r[1], 5) if ok else 0
+        out.append({"buttons": " ".join(seq) or "(top)", "crc": P.r35(r[1]) if ok else None,
+                    "full": bool(draws >> 31), "idle_ms": P.r35(r[1], 10) if ok else None})
     return out
 
 
@@ -329,12 +365,13 @@ def t_screens(c):
     mine = screen_walk(c, c.t)
     with open(os.path.join(c.out, "screens.json"), "w") as f:
         json.dump(mine, f, indent=1)
+    full = [a["buttons"] for a in mine if a["full"]]
     if c.t.kind != "FM-1":
         again = screen_walk(c, c.t)
-        moved = [a["buttons"] for a, b in zip(mine, again) if a["crc"] != b["crc"]]
+        moved = [a["buttons"] for a, b in zip(mine, again) if a["crc"] != b["crc"] and a["buttons"] not in MOVING]
         return (PASS if not moved else WARN)("%d screens hashed; %s (screens.json)" % (
-            len(mine), "the same on a second walk" if not moved else "not the same twice: " + ", ".join(moved)),
-            moved=moved)
+            len(mine), "the same on a second walk" if not moved else "not the same twice: " + ", ".join(moved)) +
+            ("; table full on " + ", ".join(full) if full else ""), moved=moved, full=full)
     if not c.ref:
         return WARN("%d screens hashed (screens.json); no emulator to compare with (--ref-wasm)" % len(mine))
     if not c.ref.draw_crc:
@@ -342,11 +379,20 @@ def t_screens(c):
     for oid, crc in sorted(c.backup.items()):            # (the emulator given the unit's objects)
         if oid in (1,) or 40 <= oid <= 49:
             with open(os.path.join(c.out, "backup", "obj%03d.bin" % oid), "rb") as f:
-                c.ref.bk_write(oid, f.read())
+                d = f.read()
+            if d:                                       # (an empty bank: empty in a new emulator already)
+                c.ref.bk_write(oid, d)
     c.ref.wait(1000)
-    unlock_ref = c.ref.test(0, b"LNPT")
+    import targets                                      # (booted again on that flash: the song loaded as on the unit)
+    nor, wasm = c.ref.nor(), c.ref.wasm
+    c.ref.close()
+    c.ref = targets.EmuTarget(wasm=wasm, nor=nor)
+    c.ref.test(0, b"LNPT")
     ref = screen_walk(c, c.ref)
-    diff = [a["buttons"] for a, b in zip(mine, ref) if a["crc"] != b["crc"]]
+    full = [a["buttons"] for a in mine + ref if a["full"]]
+    if full:
+        return WARN("the hash's table was full on %s: those screens are not comparable" % ", ".join(sorted(set(full))))
+    diff = [a["buttons"] for a, b in zip(mine, ref) if a["crc"] != b["crc"] and a["buttons"] not in MOVING]
     return (FAIL if diff else PASS)("%d screens, %d differ from the emulator%s" % (
         len(mine), len(diff), (": " + ", ".join(diff)) if diff else ""), differ=diff)
 

@@ -15,7 +15,7 @@ import { createInterface } from "node:readline";
 
 let ex = null, mem = () => new Uint8Array(ex.memory.buffer);
 const T = { unlocked: false, last: 0, btn: 0, keys: 0, marks: [], cap: 200, writes0: 0 };
-const FS = 44100, WINDOW_MS = 60000, HDR_Y = 26;
+const FS = 44100, WINDOW_MS = 60000, HDR_Y = 20;   // (lnp_dhash.h LNP_DH_HDR)
 
 function crc32(b) {
   let c = 0xFFFFFFFF;
@@ -93,7 +93,12 @@ function test(a) {                                       // a: the bytes after t
     case 3: { const role = a[1], st = r35(a, 2) | 0; if (role > 6) return rep(1); ex.web_enc(role, st); return rep(0); }
     case 4: T.keys = r35(a, 1) & ((1 << 27) - 1); ex.web_keys(T.keys); return rep(0);
     case 5: {
-      if (a[1] === 0) { if (ex.web_draw_crc_reset) ex.web_draw_crc_reset(); drawsAtReset = ex.web_screen_draws(); return rep(0); }
+      if (a[1] > 1) return rep(1);
+      if (ex.web_draw_crc) {                             // (the firmware's own hash, lnp_dhash.h: the same as the unit's)
+        if (a[1] === 0) { ex.web_draw_crc_reset(HDR_Y); return rep(0); }
+        return rep(0, u35(ex.web_draw_crc() >>> 0), u35(ex.web_draw_count() >>> 0), u35(ex.web_draw_idle_ms() >>> 0));
+      }
+      if (a[1] === 0) { drawsAtReset = ex.web_screen_draws(); return rep(0); }
       const d = ex.web_screen_draws(); if (d !== lastDraws) { lastDraws = d; lastDrawMs = ex.web_now_ms(); }
       const [c] = screenCrc();
       return rep(0, u35(c), u35(d - drawsAtReset), u35(ex.web_now_ms() - lastDrawMs));

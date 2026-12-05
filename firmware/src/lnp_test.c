@@ -15,7 +15,7 @@ static uint32_t lnp_t_wdt;                               /* (the FM-1's: lnp_tes
 #endif
 static uint8_t lnp_t_took, lnp_t_full;                   /* a real control took it back; a write was refused */
 static uint32_t lnp_t_t, lnp_t_btn, lnp_t_bpend, lnp_t_key, lnp_t_kpend, lnp_t_cap = 200u, lnp_t_wr, lnp_t_bwas;
-static struct { uint8_t type, code; uint32_t us; } lnp_t_mk[LNP_T_NMK];
+static struct { uint8_t type; uint16_t code; uint32_t us; } lnp_t_mk[LNP_T_NMK];
 static volatile uint8_t lnp_t_mw, lnp_t_mr;
 #if LNP_HW
 static uint8_t lnp_t_enc[FM1_NENC];                      /* the knobs' contacts at the unlock / the last look */
@@ -36,7 +36,7 @@ static void lnp_t_mark(uint32_t type, uint32_t code)     /* (the audio side's an
     f = irq_save();
     if ((uint8_t)(lnp_t_mw - lnp_t_mr) < LNP_T_NMK) {
         lnp_t_mk[lnp_t_mw % LNP_T_NMK].type = (uint8_t)type;
-        lnp_t_mk[lnp_t_mw % LNP_T_NMK].code = (uint8_t)code;
+        lnp_t_mk[lnp_t_mw % LNP_T_NMK].code = (uint16_t)code;
         lnp_t_mk[lnp_t_mw % LNP_T_NMK].us = lnp_t_us();
         lnp_t_mw++;
     }
@@ -249,7 +249,8 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 9
         ed_b((uint8_t)(w - lnp_t_mr));
         for (; lnp_t_mr != (uint8_t)w; lnp_t_mr++) {
             ed_b(lnp_t_mk[lnp_t_mr % LNP_T_NMK].type);
-            ed_b(lnp_t_mk[lnp_t_mr % LNP_T_NMK].code & 127u);
+            ed_b(lnp_t_mk[lnp_t_mr % LNP_T_NMK].code & 127u);   /* (2 bytes: a NOTE is 128 + n, a PC 256 + n) */
+            ed_b((lnp_t_mk[lnp_t_mr % LNP_T_NMK].code >> 7) & 127u);
             lnp_bk_u35(lnp_t_mk[lnp_t_mr % LNP_T_NMK].us);
         }
     } else if (sub == 7u) {

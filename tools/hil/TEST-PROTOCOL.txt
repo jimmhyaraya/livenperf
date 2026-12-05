@@ -62,15 +62,16 @@ firmware side exists.
                  Read it after op 0 and ~300 ms (a full redraw); compare with the emulator's
                  exports web_draw_crc_reset(y0, 0 = 20) / web_draw_crc / web_draw_count /
                  web_draw_idle_ms after the same steps.
-   sub 6 MARKS   -> rc, n(1), then n x [type(1), code(1), t_us u35]; the ring (16) is
+   sub 6 MARKS   -> rc, n(1), then n x [type(1), code(2: low 7 bits, then the rest), t_us u35]; the ring (16) is
                  emptied by the read. t_us: the FM-1's TIMER4 / 24 (wraps every 2^32 / 24 us,
                  ~178.96 s; take differences modulo that); the host's and emulator's ms x 1000.
-                 type 1 MIDI_IN  a Show-channel / remote message taken (ISR), code = CC/NOTE
-                 type 2 ACTION   the UI applied a pedal-map action, code = LNP_PA_* (the remote's
+                 type 1 MIDI_IN  a PEDAL-channel / remote message taken (ISR), code = CC n, NOTE 128 + n,
+                                 PC 256 + n
+                 type 2 ACTION   the UI applied a pedal-map action, code = LNP_PA_* (on purpose: the remote's
                                  buttons show as type 7)
                  type 3 PART     the audio side switched the part, code = part
                  type 4 SONG     a song loaded, code = slot (right after its PART 0)
-                 type 5 FLASH_B / 6 FLASH_E  a flash write began / ended, code = object id & 127
+                 type 5 FLASH_B / 6 FLASH_E  a flash write began / ended, code = object id
                  type 7 BUTTON   a button edge seen by the UI (real or injected), code = B_*
    sub 7 STATE   -> rc, show(1), song(1) (127 none), part(1), playing(1), level(1) (lnp_level;
                  0 on STAGE and HOME), page id(1) (ui.page; 127 on STAGE), then two

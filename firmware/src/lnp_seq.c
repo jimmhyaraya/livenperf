@@ -271,7 +271,7 @@ static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
             lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(st == 0xC0u ? 0x8000u | d1 : code << 7 | v);
             lnp_mq_w++;
         }
-        LNP_T_MARK(1u, d1);
+        LNP_T_MARK(1u, st == 0xC0u ? 0x100u | d1 : code);   /* (TEST's marks: CC n, NOTE 128 + n, PC 256 + n) */
         return 1;
     }
     if (st == 0xB0u && !lnp_rshare && !LNP_STDCC(d1) && !((lnp_rmap[d1 >> 5] >> (d1 & 31u)) & 1u)) {
@@ -301,7 +301,7 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
     int r = lnp_rmt_msg1(st, ch, d1, d2);
     if (r && st != 0xC0u)
-        LNP_T_MARK(1u, d1);                              /* (TEST's marks: the remote's message taken) */
+        LNP_T_MARK(1u, st == 0xB0u ? d1 : 128u + d1);                              /* (TEST's marks: the remote's message taken) */
     return r;
 }
 #define lnp_on_rmt_msg lnp_rmt_msg1

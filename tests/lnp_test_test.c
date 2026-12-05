@@ -119,7 +119,10 @@ int main(void)
     CHECK(rx_last[7] == 0u, "MARKS: emptied by the read");
     lnp_t_mark(1u, 100u);
     T1(6);
-    CHECK(rx_last[7] == 1u && rx_last[8] == 1u && rx_last[9] == 100u, "MARKS: a MIDI in, CC 100");
+    CHECK(rx_last[7] == 1u && rx_last[8] == 1u && rx_last[9] == 100u && rx_last[10] == 0u, "MARKS: a MIDI in, CC 100");
+    lnp_t_mark(1u, 128u + 36u);
+    T1(6);
+    CHECK(rx_last[7] == 1u && (rx_last[9] | rx_last[10] << 7) == 164u, "MARKS: NOTE 36 (code 164, 2 bytes)");
 
     /* STATE */
     CHECK(T1(7) == 0u, "STATE: rc 0");
