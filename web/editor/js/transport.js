@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// LIVEnPERF editor: the three ways to reach a device. Each gives {rq(r, opt), close(), name}.
+//   usb:  an FM-1 over USB-MIDI (Web MIDI with SysEx: Chrome / Edge on a computer, Chrome on Android)
+//   emu:  the LIVEnPERF emulator (docs/emu) in another tab of this site, by postMessage
+//   demo: a simulated FM-1 in this page (js/mock.js), with Jim's set
+import { Link, splitFrames } from "./proto.js";
+import { makeMockDevice } from "./mock.js";
+
+export const hasWebMidi = () => typeof navigator !== "undefined" && !!navigator.requestMIDIAccess;
+const FM1_PORT = /fm-1|felucca|sloop|livenperf|clipper|ota|composite|sinco|usb-midi/i;
+
+function linked(send, onPush) {
+  const link = new Link(send, { timeout: 400, onPush });
+  return { link, rq: (r, opt) => link.request(r, opt) };
+}
+
+export async function openUsb({ onPush, onLost } = {}) {
+  if (!hasWebMidi()) throw Object.assign(new Error("noMidi"), { key: "noMidi" });
+  let access;
+  try { access = await navigator.requestMIDIAccess({ sysex: true }); }
+  catch { throw Object.assign(new Error("denied"), { key: "denied" }); }
+  const live = (p) => p.state !== "disconnected" && FM1_PORT.test(p.name || "");
+  const ins = [...access.inputs.values()].filter(live), outs = [...access.outputs.values()].filter(live);
+  for (const input of ins) {
+    const output = outs.find((o) => o.name === input.name) || (outs.length === 1 ? outs[0] : null);
+    if (!output) continue;
+    const { link, rq } = linked((d) => output.send(d), onPush);
+    input.onmidimessage = (e) => link.receive(e.data);
+    try {
+      await rq([1, []], { timeout: 500, retries: 3 });          // INFO: the first one that answers is the FM-1
+      access.onstatechange = (e) => { if (e.port === input && e.port.state === "disconnected") { link.close(); onLost && onLost(); } };
+      return { name: input.name, rq, close: () => { link.close(); input.onmidimessage = null; access.onstatechange = null; } };
+    } catch { link.close(); input.onmidimessage = null; }
+  }
+  throw Object.assign(new Error("noDevice"), { key: "noDevice" });
+}
+
+// the emulator: opened in a tab of this site (or found already open); it answers {lnp: "ready"} once switched on
+let emuWin = null;
+export function openEmu({ onPush, onWaiting } = {}) {
+  const url = new URL("../emu/?editor=1", location.href).href;
+  if (!emuWin || emuWin.closed) emuWin = window.open(url, "livenperf-emu");
+  if (!emuWin) return Promise.reject(Object.assign(new Error("popup"), { key: "popup" }));
+  return new Promise((resolve, reject) => {
+    let id = 0, done = false;
+    const pend = new Map();
+    const { link, rq } = linked((d) => {
+      const k = ++id;
+      pend.set(k, true);
+      emuWin.postMessage({ lnp: "sysex", id: k, bytes: Array.from(d) }, location.origin);
+    }, onPush);
+    const onMsg = (e) => {
+      const m = e.data;
+      if (e.origin !== location.origin || e.source !== emuWin || !m || typeof m.lnp !== "string") return;
+      if (m.lnp === "ready" && !done) {
+        done = true; clearInterval(hello);
+        resolve({ name: "Emulator " + (m.version || ""), rq, close: () => { link.close(); window.removeEventListener("message", onMsg); } });
+      } else if (m.lnp === "sysex-reply") { pend.delete(m.id); for (const f of splitFrames(m.bytes)) link.receive(f); }
+      else if (m.lnp === "push") for (const f of splitFrames(m.bytes)) link.receive(f);
+    };
+    window.addEventListener("message", onMsg);
+    const t0 = Date.now();
+    const hello = setInterval(() => {                           // (it may be open already, and on)
+      if (emuWin.closed) { clearInterval(hello); window.removeEventListener("message", onMsg); if (!done) reject(Object.assign(new Error("emuClosed"), { key: "emuClosed" })); return; }
+      emuWin.postMessage({ lnp: "hello" }, location.origin);
+      if (onWaiting && Date.now() - t0 > 1500) onWaiting();
+    }, 500);
+  });
+}
+
+export function openDemo({ onPush } = {}) {
+  const dev = makeMockDevice({ latency: 3 });
+  const { link, rq } = linked((d) => dev.send(d), onPush);
+  dev.onmessage = (d) => link.receive(d);
+  return Promise.resolve({ name: "Demo FM-1", rq, close: () => link.close(), mock: dev });
+}

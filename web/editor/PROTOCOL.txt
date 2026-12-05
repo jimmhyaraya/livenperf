@@ -1,0 +1,30 @@
+LIVEnPERF editor door - USB protocol, contract v1 (agreed 2026-12-05 between the firmware and the web editor)
+
+The FM-1 keeps SLOOP's editor protocol (web/EDITOR_PROTOCOL.md: SysEx F0 7D 46 4C <cmd> ... F7, one reply per
+request). LIVEnPERF adds:
+
+1. INFO (cmd 1): after the protocol byte, three bytes: lnp_proto = 1, song_ver = LNP_VER (2), set_ver = 3.
+   The version string stays the inherited one. No lnp_proto byte: not LIVEnPERF, or a firmware without the door.
+   The editor writes nothing to a device whose lnp_proto differs from its own.
+
+2. Backup objects (BK_LIST 34, BK_GET 35, BK_PUT 36), as stored in flash (firmware/src/lnp_song.c):
+     40       the setlist object, lnp_setobj_t (3,772 B): the set, every song's parts, the user grooves,
+              the pedal map, QUANT / COUNT IN, the SHOW channel
+     41 + b   song bank b (b = 0..8): songs 3b, 3b+1, 3b+2, 3 x lnp_song_t = 3,840 B. An empty song is all zeros.
+   BK_LIST lists 40..49 (length 0: never saved). Before its snapshot the FM-1 saves what is pending (stopped and not
+   in SHOW only).
+   A commit is checked as a load: structural errors answer rc 2 (lengths, magics, versions, names, sound kinds,
+   pattern lengths, part sounds, colours, groove steps); values out of range are clamped on load. rc 3 while the
+   music plays. After a commit the FM-1 reloads the set or the bank without a restart, in the same mode.
+   The editor sends the changed banks first and the setlist last.
+
+3. The emulator (docs/emu) answers the same frames: web_sysex_buf / web_sysex / web_sysex_out / web_sysex_idle
+   (web/emu/livenperf_web.c), reached from the editor by postMessage through web/emu/index.html:
+     editor -> emu {lnp: "hello"} / {lnp: "sysex", id, bytes}
+     emu -> editor {lnp: "ready", version} / {lnp: "sysex-reply", id, bytes} / {lnp: "push", bytes}
+
+4. The editor's file: JSON {format: "livenperf-backup", version: 1, firmware, date, objects: [{id, len, crc, data}]},
+   data in base64, crc the CRC-32 (zlib) of the data. Checked before anything is used.
+
+A change to lnp_song_t, lnp_setobj_t, LNP_VER, LNP_PA, LNP_SIG or a range is announced to the editor;
+web/editor/test/layout.mjs compares the editor's offsets with lnp_song.c on every publish.

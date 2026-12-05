@@ -1,0 +1,313 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
+import { STR } from "./i18n.js?v=b35210ab";
+import { Store } from "./store.js?v=b35210ab";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=b35210ab";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=b35210ab";
+
+export const EDITOR_VERSION = "0.1";
+const $ = (id) => document.getElementById(id);
+let lang = localStorage.getItem("lnp-ed-lang") || ((navigator.language || "").startsWith("es") ? "es" : "en");
+const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
+function h(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "class") e.className = v;
+    else if (k === "style") e.setAttribute("style", v);
+    else if (k in e && k !== "list") e[k] = v;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : String(c));
+  return e;
+}
+const opt = (v, label, sel) => h("option", { value: v, selected: v === sel }, label);
+const sel = (vals, cur, onchange, attrs = {}) => h("select", { onchange: (e) => onchange(+e.target.value), ...attrs }, vals.map(([v, l]) => opt(v, l, cur)));
+
+const st = new Store();
+let dev = null, tab = "set", cur = null, busy = false;   // cur: the song shown (slot)
+const slotLabel = (k) => "S" + String(k + 1).padStart(2, "0");
+
+// ------------------------------------------------------------- messages ---
+let said = null;                                       // (the last message, said again in the other language)
+function say(text, kind = "", again) { const m = $("msg"); said = again || null; m.textContent = text; m.className = "banner " + kind; m.hidden = !text; }
+const sayK = (k, vars, kind = "") => say(T(k, vars), kind, () => sayK(k, vars, kind));
+function sayErr(e) {
+  console.error(e);
+  const k = e && e.key;
+  if (k === "read") say(T("read_", { d: e.message }), "err");
+  else if (k && STR.en[k]) sayK(k, { d: e.message }, k === "playing" ? "warn" : "err");
+  else say(T("write", { d: (e && e.message) || e }), "err");
+}
+function progress(f) { const p = $("prog"); p.hidden = f == null; if (f != null) p.firstChild.style.width = Math.round(f * 100) + "%"; }
+
+// --------------------------------------------------------------- header ---
+function header() {
+  document.documentElement.lang = lang;
+  for (const e of document.querySelectorAll("[data-t]")) e.textContent = T(e.dataset.t);
+  $("bLang").textContent = T("lang");
+  const s = $("status");
+  s.textContent = dev ? T("connectedTo", { name: dev.name }) : st.source === "file" ? T("fromFile") : T("notConnected");
+  s.className = "pill" + (dev ? " on" : "");
+  $("bOff").hidden = !dev;
+  for (const id of ["bUsb", "bEmu", "bDemo"]) $(id).hidden = !!dev;
+  $("bRead").disabled = !dev || busy;
+  const n = st.changed().length;
+  $("bSend").disabled = !dev || busy || !n;
+  $("bSend").textContent = n ? T("sendN", { n }) : T("send");
+  $("nomidi").hidden = hasWebMidi();
+  for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.tab === tab);
+}
+const touched = () => header();                       // a value changed: only the counts
+
+// ------------------------------------------------------------ connecting ---
+async function connect(how) {
+  if (busy) return;
+  busy = true; header();
+  try {
+    const onLost = () => { dev = null; say(T("noDevice"), "err"); header(); };
+    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn") }) : await openDemo();
+    if (how === "demo") sayK("demoNote", null, "ok"); else say("");
+    busy = false;
+    await read(true);
+  } catch (e) { dev = null; sayErr(e); }
+  finally { busy = false; header(); }
+}
+function disconnect() { if (dev) dev.close(); dev = null; say(""); header(); }
+async function read(force) {
+  if (!dev || busy) return;
+  if (!force && st.dirty && !confirm(T("confirmRead"))) return;
+  busy = true; header(); sayK("reading"); progress(0);
+  try {
+    await st.read(dev.rq, progress);
+    const used = st.songs.filter((s) => s.used).length;
+    sayK("readOk", { songs: used, set: st.setobj.set.slot.length }, "ok");
+    if (cur == null || !st.songs[cur].used) cur = st.setobj.set.slot[0] ?? st.songs.findIndex((s) => s.used);
+    if (cur < 0) cur = null;
+  } catch (e) { sayErr(e); }
+  finally { busy = false; progress(null); render(); }
+}
+async function send() {
+  if (!dev || busy) return;
+  busy = true; header(); sayK("sending"); progress(0);
+  try {
+    const ids = await st.send(dev.rq, progress);
+    ids.length ? sayK("sendOk", { n: ids.length }, "ok") : sayK("nothingToSend", null, "ok");
+  } catch (e) { sayErr(e); }
+  finally { busy = false; progress(null); render(); }
+}
+function saveFile() {
+  const blob = new Blob([JSON.stringify(st.toFile(), null, 1)], { type: "application/json" });
+  const a = h("a", { href: URL.createObjectURL(blob), download: `livenperf-set-${new Date().toISOString().slice(0, 10)}.json` });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function openFile(file) {
+  try {
+    st.fromFile(JSON.parse(await file.text()));
+    cur = st.setobj.set.slot[0] ?? null;
+    sayK("fileOk", null, "ok");
+  } catch (e) { console.error(e); sayK("badFile", null, "err"); }
+  render();
+}
+
+// ------------------------------------------------------------ the set tab ---
+function inSet(k) { return st.setobj.set.slot.includes(k); }
+function setlistCard() {
+  const slots = st.setobj.set.slot;
+  let dragFrom = null;
+  const move = (i, j) => { if (j < 0 || j >= slots.length) return; const [x] = slots.splice(i, 1); slots.splice(j, 0, x); render(); };
+  const items = slots.map((k, i) => {
+    const s = st.songs[k];
+    return h("li", { class: k === cur ? "sel" : "", draggable: true, onclick: () => { cur = k; render(); },
+      ondragstart: (e) => { dragFrom = i; e.currentTarget.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; },
+      ondragend: (e) => e.currentTarget.classList.remove("drag"),
+      ondragover: (e) => { e.preventDefault(); e.currentTarget.classList.add("over"); },
+      ondragleave: (e) => e.currentTarget.classList.remove("over"),
+      ondrop: (e) => { e.preventDefault(); if (dragFrom != null) move(dragFrom, i); } },
+    h("span", { class: "n" }, i + 1), h("span", { class: "nm" }, s.name || slotLabel(k)), h("span", { class: "meta" }, `${s.bpm} · ${NOTE[s.root]}`),
+    h("span", { class: "ctl" },
+      h("button", { title: T("up"), "aria-label": T("up"), onclick: (e) => { e.stopPropagation(); move(i, i - 1); } }, "▲"),
+      h("button", { title: T("down"), "aria-label": T("down"), onclick: (e) => { e.stopPropagation(); move(i, i + 1); } }, "▼"),
+      h("button", { title: T("remove"), "aria-label": T("remove"), onclick: (e) => { e.stopPropagation(); slots.splice(i, 1); render(); } }, "✕")));
+  });
+  return h("section", { class: "card" }, h("h2", {}, T("setlist"), h("span", { class: "sp" }), h("span", { class: "meta" }, `${slots.length}/${LNP.SETMAX}`)),
+    slots.length ? h("ol", { class: "list" }, items) : h("p", { class: "note" }, T("setEmpty")));
+}
+function libraryCard() {
+  const items = st.songs.map((s, k) => h("li", { class: (k === cur ? "sel " : "") + (s.used ? "" : "empty"), onclick: () => { if (s.used) { cur = k; render(); } } },
+    h("span", { class: "n" }, slotLabel(k)), h("span", { class: "nm" }, s.used ? s.name : T("empty")),
+    s.used ? h("span", { class: "meta" }, inSet(k) ? "●" : "") : null,
+    h("span", { class: "ctl" }, s.used
+      ? h("button", { disabled: inSet(k) || st.setobj.set.slot.length >= LNP.SETMAX, onclick: (e) => { e.stopPropagation(); st.setobj.set.slot.push(k); render(); } }, "+ " + T("add"))
+      : h("button", { onclick: (e) => { e.stopPropagation(); newSong(k); } }, "+ " + T("newSong")))));
+  return h("section", { class: "card" }, h("h2", {}, T("library")), h("ul", { class: "list" }, items));
+}
+function newSong(k, from) {
+  const s = from ? structuredClone(from) : emptySong(k);
+  s.slot = k;
+  if (!from) {
+    Object.assign(s, { used: true, ver: LNP.VER, np: st.info ? st.info.pcount : 71, name: "SONG " + (k + 1), bpm: 120, root: 0, scale: 1, sig: 0, swing: 0 });
+    s.snd = s.snd.map((x, i) => ({ ...x, kind: i < 3 ? 1 : i === 3 ? 2 : 0, engine: 0, preset: 0, user: 0, name: "", p: x.p.map(() => 0) }));
+  }
+  st.songs[k] = s;
+  st.setobj.scn[k] = from ? structuredClone(st.setobj.scn[from.slot]) : st.setobj.scn[k].map((_, j) => defaultScene(j));
+  cur = k; render();
+}
+function songCard() {
+  if (cur == null || !st.songs[cur] || !st.songs[cur].used) return h("section", { class: "card" }, h("p", { class: "empty-state" }, T("selectSong")));
+  const s = st.songs[cur], k = cur;
+  const f = (label, input) => h("label", { class: "f" }, h("span", {}, label), input);
+  const num = (key, lo, hi) => h("input", { type: "number", min: lo, max: hi, value: s[key], oninput: (e) => { s[key] = +e.target.value; touched(); },
+    onchange: (e) => { s[key] = Math.max(lo, Math.min(hi, Math.round(+e.target.value || lo))); render(); } });
+  const empties = () => st.songs.map((x, i) => (x.used ? null : i)).filter((i) => i != null);
+  const dup = sel([[-1, T("duplicate")], ...empties().map((i) => [i, slotLabel(i)])], -1, (to) => { if (to >= 0) newSong(to, s); });
+  const erase = h("button", { class: "small danger", onclick: () => {
+    if (!confirm(T("eraseQ", { name: s.name }))) return;
+    st.songs[k] = emptySong(k); st.setobj.set.slot = st.setobj.set.slot.filter((x) => x !== k); cur = st.setobj.set.slot[0] ?? null; render(); } }, T("erase"));
+  const head = h("section", { class: "card" },
+    h("h2", {}, `${T("song")} · ${slotLabel(k)}`, h("span", { class: "sp" }), dup, erase),
+    h("div", { class: "grid" },
+      f(T("name"), h("input", { type: "text", maxLength: 12, value: s.name, oninput: (e) => { s.name = cleanName(e.target.value, 12); touched(); }, onchange: () => render() })),
+      f(T("bpm"), num("bpm", 40, 240)),
+      f(T("key"), sel(NOTE.map((n, i) => [i, n]), s.root, (v) => { s.root = v; render(); })),
+      f(T("scale"), sel(SCALE.map((n, i) => [i, n]), s.scale, (v) => { s.scale = v; render(); })),
+      f(T("sig"), sel(SIG.map((n, i) => [i, n]), s.sig, (v) => { s.sig = v; render(); })),
+      f(T("swing"), num("swing", 0, 100))));
+  return [head, partsCard(k), soundsCard(s)];
+}
+function soundName(s, i) {
+  const d = s.snd[i];
+  if (!d || d.kind === 0) return null;
+  const eng = d.kind === 2 ? T("drums") : st.info && st.info.engines[d.engine] ? st.info.engines[d.engine] : "ENG " + d.engine;
+  return `${i + 1} ${d.name || eng}`;
+}
+function soundsCard(s) {
+  const rows = s.snd.map((d, i) => h("tr", {},
+    h("td", {}, i + 1), h("td", {}, T("kind")[d.kind] ?? d.kind),
+    h("td", {}, d.kind === 1 ? (st.info && st.info.engines[d.engine]) || "ENG " + d.engine : ""),
+    h("td", {}, d.kind ? h("input", { type: "text", maxLength: 8, value: d.name, oninput: (e) => { d.name = cleanName(e.target.value, 8); touched(); }, onchange: () => render() }) : "")));
+  return h("section", { class: "card" }, h("h2", {}, T("sounds")), h("p", { class: "note" }, T("soundsNote")),
+    h("table", { class: "ped" }, h("tbody", {}, rows)));
+}
+function partsCard(k) {
+  const s = st.songs[k], row = st.setobj.scn[k];
+  let n = 1;
+  while (n < LNP.SCN && row[n].used) n++;                    // (parts 1..n in use, as lnp_scn_count)
+  const sounds = [[LNP.NONE, "— " + T("silent")], ...s.snd.map((_, i) => [i, soundName(s, i)]).filter(([, l]) => l)];
+  const arps = [[0, T("own")], ...AMODE.map((m, i) => [i + 1, m])];
+  const cards = row.slice(0, n).map((c, j) => {
+    const col = c.col >= 1 && c.col <= 8 ? c.col - 1 : j % 8;
+    const bit = (b, on) => { c.dry = on ? c.dry | (1 << b) : c.dry & ~(1 << b); touched(); };
+    const trk = [0, 1, 2].map((t) => h("tr", {},
+      h("td", {}, T("track", { n: t + 1 })),
+      h("td", {}, sel(sounds, c.snd[t], (v) => { c.snd[t] = v; render(); })),
+      h("td", {}, sel(arps, c.arp[t], (v) => { c.arp[t] = v; touched(); }, { title: T("arp") }))));
+    const flags = [0, 1, 2].map((t) => h("div", {}, h("span", { class: "chk" }, T("track", { n: t + 1 }) + ":"),
+      h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!(c.dry & (1 << t)), onchange: (e) => bit(t, e.target.checked) }), T("noFx")),
+      h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!(c.dry & (8 << t)), onchange: (e) => bit(3 + t, e.target.checked) }), T("link"))));
+    return h("div", { class: "part", style: `--c:${SCOL[col]}` },
+      h("header", {}, h("b", {}, `${T("part")} ${j + 1}`),
+        h("input", { type: "text", maxLength: 6, value: c.name, placeholder: `PART ${j + 1}`, oninput: (e) => { c.name = cleanName(e.target.value, 6); touched(); } }),
+        j > 0 ? h("button", { class: "small danger", title: T("delPart"), onclick: () => { row.splice(j, 1); row.push(defaultScene(LNP.SCN)); render(); } }, "✕") : null),
+      h("table", {}, h("tbody", {}, trk,
+        h("tr", {}, h("td", {}, T("drums")), h("td", { colspan: 2 }, h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!c.drum, onchange: (e) => { c.drum = e.target.checked ? 1 : 0; touched(); } }), "ON"),
+          h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!c.fill, onchange: (e) => { c.fill = e.target.checked ? 1 : 0; touched(); } }), T("fill")))),
+        h("tr", {}, h("td", {}, T("colour")), h("td", { colspan: 2 }, sel([[0, T("auto")], ...SCOLN.map((x, i) => [i + 1, x])], c.col, (v) => { c.col = v; render(); }),
+          " ", h("span", { class: "swatch", style: `background:${SCOL[col]}` }))))),
+      h("details", {}, h("summary", { class: "note" }, `${T("noFx")} / ${T("link")}`), flags));
+  });
+  return h("section", { class: "card" }, h("h2", {}, T("parts"), h("span", { class: "sp" }),
+    h("button", { class: "small", disabled: n >= LNP.SCN, onclick: () => { row[n] = { ...structuredClone(row[n - 1]), used: true, name: "", col: 0, fill: 0 }; render(); } }, "+ " + T("addPart"))),
+    h("div", { class: "parts" }, cards));
+}
+
+// --------------------------------------------------------- pedals and play ---
+function pedalsTab() {
+  const so = st.setobj;
+  const codeEditor = (i) => {
+    const c = so.ped[i], kind = c === LNP.PED_OFF ? "off" : c < 128 ? "cc" : "note", val = c === LNP.PED_OFF ? 0 : c & 127;
+    const set = (k, v) => { so.ped[i] = k === "off" ? LNP.PED_OFF : k === "cc" ? Math.max(0, Math.min(127, v)) : 0x80 + Math.max(1, Math.min(127, v)); render(); };
+    return h("div", { class: "code" },
+      h("select", { onchange: (e) => set(e.target.value, e.target.value === "note" ? 60 : 20 + i) },
+        opt("off", T("off"), kind), opt("cc", "CC", kind), opt("note", "NOTE", kind)),
+      kind === "off" ? null : h("input", { type: "number", min: kind === "cc" ? 0 : 1, max: 127, value: val, onchange: (e) => set(kind, +e.target.value) }));
+  };
+  const rows = PED_ACTION.map((a, i) => h("tr", {}, h("td", {}, h("b", {}, a)), h("td", {}, codeEditor(i)), h("td", { class: "h" }, T("pedHelp")[a] || "")));
+  const dup = new Set(so.ped.filter((c, i) => c !== LNP.PED_OFF && so.ped.indexOf(c) !== i));
+  return [
+    h("section", { class: "card" }, h("h2", {}, T("pedals")),
+      h("div", { class: "grid" },
+        h("label", { class: "f" }, h("span", {}, T("showCh")), sel([[0, T("off")], ...Array.from({ length: 16 }, (_, i) => [i + 1, "CH " + (i + 1)])], so.showCh, (v) => { so.showCh = v; render(); })),
+        h("label", { class: "f row" }, h("input", { type: "checkbox", checked: !so.pcOff, onchange: (e) => { so.pcOff = e.target.checked ? 0 : 1; touched(); } }), h("span", {}, T("pcOn")))),
+      h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("action")), h("th", {}, T("code")), h("th", {}, ""))), h("tbody", {}, rows)),
+      dup.size ? h("p", { class: "note dirty" }, "⚠ " + [...dup].map((c) => (c < 128 ? "CC " + c : "NOTE " + (c - 128))).join(", ") + " ×2") : null),
+    h("section", { class: "card" }, h("h2", {}, T("play")),
+      h("div", { class: "grid" },
+        h("label", { class: "f" }, h("span", {}, T("quant")), sel(QUANT.map((q, i) => [i, q]), so.quant, (v) => { so.quant = v; touched(); })),
+        h("label", { class: "f" }, h("span", {}, T("countIn")), sel([[0, "OFF"], [1, "ON"]], so.countIn, (v) => { so.countIn = v; touched(); })),
+        h("label", { class: "f" }, h("span", {}, T("output")), sel([[0, T("stereo")], [1, T("mono")]], so.mono, (v) => { so.mono = v; touched(); })))),
+  ];
+}
+
+// --------------------------------------------------------------- grooves ---
+function groovesTab() {
+  const cycle = [0, 1, 3, 2];                                     // off, NORM, HARD, SOFT
+  const LANES0 = [0, 2, 4, 5, 3, 7];                             // a new groove: KICK SNARE HAT OPEN HAT CLAP RIM
+  const cards = st.setobj.ugr.map((g, gi) => {
+    const fresh = !g.len && g.row.every((x) => !x) && g.lane.every((x) => !x);   // (shown with LANES0, kept at the first step)
+    const lane = fresh ? LANES0 : g.lane;
+    const len = g.len || 16;
+    const rows = [0, 1, 2, 3, 4, 5].map((r) => h("tr", {},
+      h("td", { class: "l" }, sel([[255, "—"], ...DRUM_LANE.map((n, i) => [i, n])], lane[r] < 16 ? lane[r] : 255, (v) => { if (fresh) g.lane = LANES0.slice(); g.lane[r] = v; touched(); })),
+      ...Array.from({ length: 16 }, (_, i) => {
+        const v = (g.row[r] >>> (2 * i)) & 3, on = i < len;
+        return h("td", {}, h("button", { class: `st v${v}${i % 4 === 0 && i ? " b4" : ""}${on ? "" : " off"}`, disabled: !on, "aria-label": `${r + 1}:${i + 1}`,
+          onclick: (e) => {
+            const nv = cycle[(cycle.indexOf(v) + 1) % 4];
+            g.row[r] = ((g.row[r] & ~(3 << (2 * i))) | (nv << (2 * i))) >>> 0;
+            if (fresh) g.lane = LANES0.slice();
+            if (!g.len) { g.len = 16; render(); return; }
+            e.currentTarget.className = `st v${nv}${i % 4 === 0 && i ? " b4" : ""}`; touched();
+          } }));
+      })));
+    return h("section", { class: "card" },
+      h("h2", {}, T("groove", { n: gi + 1 }), h("span", { class: "sp" }),
+        h("label", { class: "f row" }, h("span", {}, T("steps")), sel([[0, "—"], ...Array.from({ length: 16 }, (_, i) => [i + 1, String(i + 1)])], g.len, (v) => { g.len = v; render(); })),
+        h("label", { class: "f row" }, h("span", {}, T("div")), sel(SDIV.map((d, i) => [i, d]), g.div, (v) => { g.div = v; touched(); })),
+        h("button", { class: "small", onclick: () => { g.len = 0; g.row = g.row.map(() => 0); render(); } }, T("clear"))),
+      h("div", { class: "gr" }, h("table", {}, h("tbody", {}, rows))));
+  });
+  return [h("p", { class: "note" }, T("groovesNote")), ...cards];
+}
+function helpTab() {
+  return h("section", { class: "card" }, h("h2", {}, T("help")), h("ol", { class: "help" }, T("helpText").map((t) => h("li", {}, t))),
+    h("p", { class: "note" }, hasWebMidi() ? "" : T("noMidi")));
+}
+
+// ---------------------------------------------------------------- render ---
+function render() {
+  header();
+  const m = $("main");
+  const y = window.scrollY;
+  m.replaceChildren();
+  if (tab === "set") m.append(h("div", { class: "cols" }, h("div", {}, setlistCard(), libraryCard()), h("div", {}, songCard())));
+  else if (tab === "pedals") m.append(...pedalsTab());
+  else if (tab === "grooves") m.append(...groovesTab());
+  else m.append(helpTab());
+  window.scrollTo(0, y);
+}
+
+$("bUsb").onclick = () => connect("usb");
+$("bEmu").onclick = () => connect("emu");
+$("bDemo").onclick = () => connect("demo");
+$("bOff").onclick = disconnect;
+$("bRead").onclick = () => read(false);
+$("bSend").onclick = send;
+$("bSave").onclick = saveFile;
+$("fOpen").onchange = (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ""; };
+$("bLang").onclick = () => { lang = lang === "es" ? "en" : "es"; localStorage.setItem("lnp-ed-lang", lang); if (said) said(); render(); };
+$("tabs").onclick = (e) => { const t = e.target.dataset.tab; if (t) { tab = t; render(); } };
+window.addEventListener("beforeunload", (e) => { if (dev && st.dirty) { e.preventDefault(); e.returnValue = T("unsaved"); } });
+if (new URLSearchParams(location.search).has("demo")) connect("demo");
+render();

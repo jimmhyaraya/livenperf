@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIVEnPERF Editor</title>
+<!-- SPDX-License-Identifier: GPL-3.0-only. LIVEnPERF's web editor: web/editor (published as docs/editor). -->
+<link rel="icon" href="pick.svg">
+<link rel="stylesheet" href="css/editor.css?v=@BUILD@">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="pick.svg" alt="" width="22" height="22"><b data-t="title"></b><span class="ver">v@VERSION@ · build @BUILD@</span></div>
+  <div class="conn">
+    <span id="status" class="pill" data-t="notConnected"></span>
+    <button id="bUsb" data-t="connect"></button>
+    <button id="bEmu" class="ghost" data-t="emu"></button>
+    <button id="bDemo" class="ghost" data-t="demo"></button>
+    <button id="bOff" class="ghost" data-t="disconnect" hidden></button>
+  </div>
+  <div class="acts">
+    <button id="bRead" data-t="read" disabled></button>
+    <button id="bSend" class="primary" data-t="send" disabled></button>
+    <button id="bSave" class="ghost" data-t="saveFile"></button>
+    <label class="btn ghost"><span data-t="openFile"></span><input id="fOpen" type="file" accept=".json,application/json" hidden></label>
+    <button id="bLang" class="ghost small"></button>
+  </div>
+</header>
+<div id="nomidi" class="banner warn" data-t="noMidi" hidden></div>
+<div id="msg" class="banner" hidden></div>
+<div id="prog" class="prog" hidden><i></i></div>
+<nav class="tabs" id="tabs">
+  <button data-tab="set" data-t="tabSet" class="on"></button>
+  <button data-tab="pedals" data-t="tabPedals"></button>
+  <button data-tab="grooves" data-t="tabGrooves"></button>
+  <button data-tab="help" data-t="tabAbout"></button>
+</nav>
+<main id="main"></main>
+<footer class="foot">LIVEnPERF · GPL-3.0 · <a href="../manual/">Manual</a> · <a href="../emu/">Emulator</a></footer>
+<script type="module" src="js/app.js?v=@BUILD@"></script>
+</body>
+</html>
