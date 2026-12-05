@@ -1,9 +1,12 @@
 name: release
 on:
   push:
-    tags: ['v*']                 # a tag v0.1 builds the release 0.1, runs every test and publishes it
+    # (Jim 2026-12-05: no firmware attached to a release until the hardware tests pass. The shared workflow
+    # attaches the packages to a tag's release, so tags start nothing here: a release on GitHub has the source
+    # only, and its package is this run's artifact "packages", for the testers)
     branches: ['livenperf',      # a push to the branch only builds (quick check, no tests, no release)
-               'release-check']  # a push here does what a tag does (release 0.0, every test) but publishes nothing
+               'release-check',  # release 0.0, every test, the package as an artifact
+               'release/v*']     # release/v0.4: release 0.4, every test, the package as an artifact (nothing published)
 concurrency:                     # a newer push to the branch replaces a branch build still running
   group: release-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_type == 'branch' }}
@@ -17,15 +20,17 @@ jobs:
     with:
       # build.sh is not executable in git (mode 644, as in SLOOP): run it through sh
       build: |
-        if [ "$GITHUB_REF_TYPE" = tag ]; then sh ./build.sh --release "${GITHUB_REF_NAME#v}"
-        elif [ "$GITHUB_REF_NAME" = release-check ]; then sh ./build.sh --release 0.0
+        case "$GITHUB_REF_NAME" in
+        release/v*) sh ./build.sh --release "${GITHUB_REF_NAME#release/v}"; exit $? ;;
+        esac
+        if [ "$GITHUB_REF_NAME" = release-check ]; then sh ./build.sh --release 0.0
         else sh ./build.sh; fi
       packages: build/*.fwsc
-      # the full suite is long: on tags only, so nothing is published untested. It tests build/felucca.fwsc (the
-      # development build, as in SLOOP's own runs), so a tag makes that one too, then removes it: only the release
-      # package (build/felucca-X.Y.fwsc) is published
+      # the full suite is long: on release branches only. It tests build/felucca.fwsc (the development build, as in
+      # SLOOP's own runs), so it makes that one too, then removes it: only the release package (build/felucca-X.Y.fwsc)
+      # is kept
       test: |
-        if [ "$GITHUB_REF_TYPE" = tag ] || [ "$GITHUB_REF_NAME" = release-check ]; then
+        if [ "$GITHUB_REF_NAME" = release-check ] || [ "${GITHUB_REF_NAME#release/v}" != "$GITHUB_REF_NAME" ]; then
           sh ./build.sh > /dev/null
           r=0; TARGET_BUDGET_WARN=1 TARGET_DETAIL=1 sh tests/run_tests.sh || r=1
           rm -f build/felucca.fwsc
