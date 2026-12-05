@@ -19,7 +19,8 @@ Base for every diff below: commit 2d25a9c (LIVEnPERF 0.1 = SLOOP 2.8.5 with its 
   the call to section 3.
 - Verification of a refactor (no behaviour change): the golden renders identical (tests/regress.c, 180 with
   LNP_SEQ_UI=0, 182 with LNP_SEQ_UI=1), the emulator's screens identical pixel for pixel (tools/navmap), the lnp_*
-  tests OK, the app's size within +-100 bytes.
+  tests OK, the app's size within +-300 bytes on JieLi (its code placement moves functions by ~100 bytes on unrelated
+  edits), or within +-100 bytes compiling the emulator on the PC with gcc -Os (web/emu/livenperf_web.c; steadier).
 
 
 2. LIVEnPERF'S OWN FILES (firmware/src)
