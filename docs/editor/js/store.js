@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js?v=9c023096";
-import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=9c023096";
+import { LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js?v=fae8b66b";
+import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=fae8b66b";
 
 const SONG_IDS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);
 const ALL_IDS = [...SONG_IDS, LNP.OBJ_SETLIST];
@@ -135,7 +135,9 @@ export class Store {
   }
   // keepMaps: the pedal map, the SHOW channel and the MIDI remote's map stay this FM-1's (a set from someone else)
   fromFile(f, keepMaps = false) {
-    const prev = this.setobj;
+    // (QA E13b: "this FM-1's maps" are the device's, as last read or sent, not the working copy's)
+    const devSet = this.source === "device" && this.base.get(LNP.OBJ_SETLIST);
+    const prev = devSet ? decodeSetobj(devSet) : this.setobj;
     if (!f || f.format !== "livenperf-backup" || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
     const objs = new Map();
     for (const o of f.objects) {

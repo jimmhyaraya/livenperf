@@ -135,7 +135,9 @@ export class Store {
   }
   // keepMaps: the pedal map, the SHOW channel and the MIDI remote's map stay this FM-1's (a set from someone else)
   fromFile(f, keepMaps = false) {
-    const prev = this.setobj;
+    // (QA E13b: "this FM-1's maps" are the device's, as last read or sent, not the working copy's)
+    const devSet = this.source === "device" && this.base.get(LNP.OBJ_SETLIST);
+    const prev = devSet ? decodeSetobj(devSet) : this.setobj;
     if (!f || f.format !== "livenperf-backup" || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
     const objs = new Map();
     for (const o of f.objects) {
