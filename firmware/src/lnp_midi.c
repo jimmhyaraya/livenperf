@@ -24,6 +24,24 @@ UI_SMALL static void lnp_latch_tgl(void)
         ui_message("LATCH ON");
     }
 }
+/* PUNCH and DROP held (the pedal, or FX / SEL in Show): on at the press, off at the release */
+UI_SMALL static void lnp_punch_hold(int on)              /* the STAGE's KNOB 4 effect */
+{
+    if (on)
+        punch.req = (int8_t)lnp_pfx, punch.keybit = 0, lnp_pon = 1;
+    else if (lnp_pon && !punch.keybit)
+        punch.req = -1, lnp_pon = 0;
+}
+UI_SMALL static void lnp_drop_hold(int on)               /* (v0.3) the drums' steps silent while held, back on the bar */
+{                                                        /* after it is let go */
+    if (on)
+        lnp_drop = 1, lnp_drop_s = LNP_S_NONE;
+    else if (lnp_drop && song.playing)
+        lnp_drop_s = lnp_bar_at(1);
+    else
+        lnp_drop = 0;
+    lnp_gen++;
+}
 /* phase 4 / 8: what the Show channel asked (seq.c lnp_mq), in the main loop as the buttons */
 static uint8_t lnp_mode_pend;                           /* the mode changed while playing: saved at the stop */
 static uint16_t lnp_ped_hi;                              /* the actions whose pedal is down (>= 64) */
@@ -68,21 +86,12 @@ UI_SMALL static void lnp_midi_poll(void)
             }
             if (c != m)
                 continue;
-            if (a == LNP_PA_DROP) {                      /* (v0.3) DROP: the drums' steps silent while it is held, */
-                if (v >= 64u)                            /* back on the one after it is let go */
-                    lnp_drop = 1, lnp_drop_s = LNP_S_NONE;
-                else if (lnp_drop && song.playing)
-                    lnp_drop_s = lnp_bar_at(1);
-                else
-                    lnp_drop = 0;
-                lnp_gen++;
+            if (a == LNP_PA_DROP) {
+                lnp_drop_hold(v >= 64u);
                 continue;
             }
-            if (a == LNP_PA_PUNCH) {                     /* PUNCH: the STAGE's KNOB 4 effect while it is held */
-                if (v >= 64u)
-                    punch.req = (int8_t)lnp_pfx, punch.keybit = 0, lnp_pon = 1;
-                else if (lnp_pon && !punch.keybit)
-                    punch.req = -1, lnp_pon = 0;
+            if (a == LNP_PA_PUNCH) {
+                lnp_punch_hold(v >= 64u);
                 continue;
             }
             if (v < 64u || ((lnp_ped_hi >> a) & 1u)) {  /* (a press acts once: again only after a release, < 64; a

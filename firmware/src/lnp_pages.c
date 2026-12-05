@@ -440,16 +440,17 @@ UI_SMALL static void lnp_graph_scn(uint32_t g) /* the scenes: tracks 1..3's soun
             cv_rect(4, y + 6, 3, 3, C_WHITE);
         tag[0] = (char)('1' + sc);
         tag[1] = 0;
-        cv_text(8, y, &FONT_S, sc == n ? "+" : tag, sc == n ? C_GRAY : LNP_INK(C_GRAY));
         if (sc == n) {
+            cv_text(8, y, &FONT_S, "+", C_GRAY);
             cv_text(20, y, &FONT_S, sel ? "NEW (SAVE)" : "NEW", sel ? C_WHITE : C_DIM);
             break;
         }
-        if (lnp_scn_name(sc, nm)) {                  /* (Jim 2026-12-04: the part's name, not its drums: "DR" read
-                                                      * as a name; the drums are on PART DRUMS) */
-            nm[5] = 0;
-            cv_text(18, y, &FONT_S, nm, LNP_INK(C_AMB));
-        }
+        if (lnp_scn_name(sc, nm))                    /* (Jim 2026-12-04: the part's name, not its drums: "DR" read
+                                                      * as a name; the drums are on PART DRUMS. Review C6-1: its six
+                                                      * letters in the number's place, the number in the footer) */
+            cv_text(8, y, &FONT_S, nm, LNP_INK(C_AMB));
+        else
+            cv_text(8, y, &FONT_S, tag, LNP_INK(C_GRAY));
         if (sc == lnp_scene)                         /* (the part playing: its stripe wider; filled, a black one) */
             cv_rect(fill ? 1 : 3, y - 1, 3, 17, fill ? C_BLACK : LNP_SCOL[lnp_scn_col(sc)]);
         for (t = 0; t < 3u; t++) {                   /* (QA 5: each page shows what its knobs set) */

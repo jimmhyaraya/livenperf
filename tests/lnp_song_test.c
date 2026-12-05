@@ -1041,12 +1041,39 @@ int main(void)
             encs[panel.enc[EN_ALGO]] -= 1;
             frames(2);
             CHECK(song.sel == 0u && fl_erases + fl_progs == w, "Show: back on T1, nothing written");
+            hold_btn(B_FX, 1);                           /* (UX Expert, Jim 2026-12-05) FX held: PUNCH */
+            frames(2);
+            CHECK(lnp_pon && punch.req == (int8_t)lnp_pfx && strcmp(ui.msg, "SHOW LOCK") != 0, "Show: FX held, PUNCH");
+            hold_btn(B_FX, 0);
+            frames(2);
+            CHECK(!lnp_pon && punch.req == -1, "Show: FX let go, PUNCH off");
+            hold_btn(B_SCL, 1);
+            frames(2);
+            CHECK(lnp_drop, "Show: SEL held, DROP");
+            hold_btn(B_SCL, 0);
+            frames(2);
+            CHECK(!lnp_drop, "Show: SEL let go (stopped), DROP off");
+            press(B_ARP);
+            CHECK(lnp_latch && ((lnp_latch >> 8) & 3u) == 0u, "Show: ARP, LATCH on T1");
+            encs[panel.enc[EN_ALGO]] += 1;
+            frames(2);
+            CHECK(lnp_latch && ((lnp_latch >> 8) & 3u) == 0u && song.sel == 1u, "Show: ALGORITHM, LATCH stays on T1");
+            encs[panel.enc[EN_ALGO]] -= 1;
+            frames(2);
+            press(B_ARP);
+            CHECK(!lnp_latch, "Show: ARP again, LATCH off");
+            press(B_ARP);
+            hold_btn(B_FX, 1);
+            frames(2);
+            CHECK(fl_erases + fl_progs == w, "Show: PUNCH, LATCH, nothing written");
             lnp_scene_go(lnp_scene);
             CHECK(lnp_tsnd[0] == t0, "Show: the part asked again puts its sounds back (%u, %u)", lnp_tsnd[0], t0);
             lnp_snd_step(1);
             song.g[G_BPM] = (int16_t)(lnp_song(lnp_cur)->bpm + 7);
             fx_space = 90;
             lnp_show_exit();
+            hold_btn(B_FX, 0);
+            CHECK(!lnp_latch && !lnp_pon, "Show left: LATCH and FX's PUNCH let go");
             CHECK(lnp_tsnd[0] == t0 && song.g[G_BPM] == lnp_song(lnp_cur)->bpm && !fx_space,
                   "Show left: the song's tempo, its part, the STAGE knobs clean (%u, %d)", lnp_tsnd[0], song.g[G_BPM]);
         } else {

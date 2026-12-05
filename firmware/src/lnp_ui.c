@@ -214,7 +214,11 @@ UI_SMALL static int32_t lnp_pick_draw(uint32_t lv)            /* drawn in the ca
                 i >> 1 < lv ? c[i >> 1] : C_LINE);
     return 14;
 }
-UI_SMALL static int32_t lnp_head_pick(void) { return lnp_pick_draw(lnp_pick_lv()); }   /* ui_draw.c draw_head */
+/* ui_draw.c draw_head: the room before the transport (Jim: its square apart from the pick, not read as part of it) */
+UI_SMALL static int32_t lnp_head_pick(void)
+{
+    return lnp_pick_draw(lnp_pick_lv()) ? 24 : 0;
+}
 /* LIVEnPERF (Jim 2026-12-04, screens 41, 42 "out of the norm"): KIT and SOUND in the pages' own frame: the header,
  * the four columns, the 16 pads in the graph, the footer (SND KIT 1/2, 2/2); the knobs as before (drum_screen_input) */
 UI_SMALL static void drum_std_cols(void)

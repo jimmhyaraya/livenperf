@@ -66,6 +66,26 @@ UI_SMALL static void lnp_step(int32_t d)
 }
 
 #define LNP_HINT "ENV<PART>LFO  EDIT<SONG>GLO"
+/* the STAGE knobs' names under their bars (UX Expert, Jim 2026-12-05): FLT SPC DST, then PUNCH's effect, red while it
+ * plays; y in the canvas begun */
+UI_SMALL static void lnp_knob_names(int32_t y)
+{
+    static const char *const KN[3] = {"FLT", "SPC", "DST"};
+    char pn[12];
+    uint32_t c, i, j;
+    str_cpy(pn, PUNCH_NAME[lnp_pfx % PUNCH_NFX], sizeof pn);
+    if (str_len(pn) > 7u) {                              /* (7 letters fit its column: KILL L / M / H, AUTOPAN, FADEOUT) */
+        if (pn[0] == 'K')
+            pn[6] = 0;
+        else
+            for (i = j = 0; (pn[j] = pn[i]) != 0; i++)
+                j += pn[i] != ' ' && pn[i] != '-';
+    }
+    for (c = 0; c < 4u; c++) {
+        const char *t = c < 3u ? KN[c] : pn;
+        cv_text((int32_t)c * 60 + 30 - text_w(&FONT_S, t) / 2, y, &FONT_S, t, c == 3u && lnp_pon ? RGB(255, 60, 60) : C_DIM);
+    }
+}
 UI_SMALL static void lnp_stage_draw(void)
 {
     char b[24], nm[13], pt[24];
@@ -76,7 +96,8 @@ UI_SMALL static void lnp_stage_draw(void)
                    (uint32_t)(song.g[G_FILT] + 64) * 65599u ^ (uint32_t)fx_space * 0x3B9ACA07u ^
                    (uint32_t)song.g[G_DUST] * 0x27D4EB2Du ^ (uint32_t)lnp_pon * 0x165667B1u ^
                    (uint32_t)lnp_qscn * 0x2F0B3u ^ lnp_qsong * 0x61C8u ^ (lnp_end_s != LNP_S_NONE) * 0x7A3Bu ^
-                   (uint32_t)lnp_drop * 0x1B873u ^ (uint32_t)ci_on * 0x3C6EFu ^
+                   (uint32_t)lnp_drop * 0x1B873u ^ (uint32_t)ci_on * 0x3C6EFu ^ (uint32_t)lnp_pfx * 0x6F4F2u ^
+                   (uint32_t)(lnp_latch != 0) * 0x2D51u ^
                    (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE ? (ui.frame / 8u) & 1u : 0u) * 0x5BD1u ^
                    (fm1_ms / 4000u & 1u) * 0x2B5Fu;   /* (the rehearsal's hint, in turns) */
     int32_t at = lnp_set_index(lnp_cur), nx;
@@ -181,6 +202,7 @@ UI_SMALL static void lnp_stage_draw(void)
             }
         }
     }
+    lnp_knob_names(116);                                 /* (the names straddle the two canvases: drawn in both) */
     cv_blit(0, 0);
     cv_begin(240, 120, C_BLACK);                         /* the bottom: BPM, key and time, the next song */
     if (lnp_pick) {                                      /* STAGE (SEQ in Show): a key picks */
@@ -204,14 +226,33 @@ UI_SMALL static void lnp_stage_draw(void)
         return;
     }
     fmt_int(b, song.g[G_BPM]);
-    lnp_big(0, b, C_HI, 2, 1);
-    cv_text(196, 44, &FONT_S, "BPM", C_GRAY);
+    lnp_big(5, b, C_HI, 2, 1);
+    lnp_knob_names(-4);
+    cv_text(196, 49, &FONT_S, "BPM", C_GRAY);
     str_cpy(b, N_NOTE[trk[0].p[P_ROOT] % 12], 4);
     str_cpy(b + str_len(b), " ", 2);
     str_cpy(b + str_len(b), N_SCALE[trk[0].p[P_SCALE] % NELEM(N_SCALE)], 6);
-    str_cpy(b + str_len(b), "  ", 3);
+    str_cpy(b + str_len(b), lnp_show ? " " : "  ", 3);
     str_cpy(b + str_len(b), LNP_SIG[lnp_sig_now % LNP_NSIG], 5);
-    cv_text(120 - (int32_t)text_w(&FONT_L, b) / 2, 62, &FONT_L, b, C_AMB);
+    if (lnp_show) {                                      /* Show (UX Expert, Jim 2026-12-05): key and time small, and
+                                                          * what the buttons hold: PCH, DRP, LAT, always in place */
+        static const char *const LB[3] = {"PCH", "DRP", "LAT"};
+        uint32_t on = (uint32_t)lnp_pon | (uint32_t)(lnp_drop != 0) << 1 | (uint32_t)(lnp_latch != 0) << 2;
+        cv_text(4, 66, &FONT_S, b, C_AMB);
+        for (i = 0; i < 3u; i++) {
+            int32_t bx = 136 + 35 * (int32_t)i;
+            uint16_t c = (on >> i) & 1u ? (i < 2u ? RGB(255, 60, 60) : C_AMB) : C_DIM;
+            if ((on >> i) & 1u) {
+                cv_rect(bx, 66, 30, 15, c);
+            } else {
+                cv_rect(bx, 66, 30, 1, c), cv_rect(bx, 80, 30, 1, c);
+                cv_rect(bx, 66, 1, 15, c), cv_rect(bx + 29, 66, 1, 15, c);
+            }
+            cv_text(bx + 15 - (int32_t)text_w(&FONT_S, LB[i]) / 2, 66, &FONT_S, LB[i], (on >> i) & 1u ? C_BLACK : c);
+        }
+    } else {
+        cv_text(120 - (int32_t)text_w(&FONT_L, b) / 2, 62, &FONT_L, b, C_AMB);
+    }
     if (song.octave) {                                   /* the keys' octave, when moved */
         str_cpy(b, song.octave > 0 ? "OCT +" : "OCT -", sizeof b);
         fmt_int(b + 5, song.octave > 0 ? song.octave : -song.octave);
@@ -257,6 +298,7 @@ UI_SMALL static int lnp_stage_tap(uint32_t layer)    /* (Jim, 2026-12-04: in reh
  *   REC            tap tempo (from the second tap)
  *   PLAY, OCT- / OCT+, MASTER, the keys   as always
  *   ALGORITHM, PRESETS   the track, the song's sounds on it (not saved; Show left: the song as saved)
+ *   FX / SEL held  PUNCH (KNOB 4's effect) / DROP, as their pedals; ARP tapped: LATCH on / off (let go leaving Show)
  *   HOME           tapped: the setlist (to look at), again: the stage; held 3 s: back to rehearsal (REH)
  *   the rest       "SHOW LOCK" (ENV / LFO and SEQ: the scenes, phase 3)
  * HOME held 3 s in rehearsal enters it. The mode is kept in the setlist object: a unit switched off in Show starts
@@ -272,6 +314,15 @@ UI_SMALL static void lnp_mode_save(void)                 /* the mode with the se
         lnp_mode_pend = 1;                               /* (robustness 2: no flash erase under the music) */
     else
         lnp_set_save();
+}
+static uint8_t lnp_sbtn;                                 /* Show: FX (1) / SEL (2) holding PUNCH / DROP */
+UI_SMALL static void lnp_show_btn_off(void)              /* FX / SEL let go (or Show left): their hold ends */
+{
+    uint32_t up = ~fm1_in.buttons | (uint32_t)!lnp_show * 0xFFFFFFFFu;
+    if ((lnp_sbtn & 1u) && ((up >> panel.btn[B_FX]) & 1u))
+        lnp_sbtn &= (uint8_t)~1u, lnp_punch_hold(0);
+    if ((lnp_sbtn & 2u) && ((up >> panel.btn[B_SCL]) & 1u))
+        lnp_sbtn &= (uint8_t)~2u, lnp_drop_hold(0);
 }
 UI_SMALL static void lnp_show_enter(void)
 {
@@ -292,6 +343,8 @@ UI_SMALL static void lnp_show_enter(void)
 UI_SMALL static void lnp_show_exit(void)
 {
     lnp_show = 0;
+    lnp_show_btn_off();                                  /* (FX / SEL's hold, ARP's LATCH: Show's, let go) */
+    lnp_latch_off();
     lnp_pick = 0;
     lnp_kb_pick = 0;
     lnp_ly_off = LNP_LY_REH;
@@ -437,6 +490,7 @@ UI_SMALL static void lnp_stage_knob(uint32_t k, int32_t st)
 UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
 {
     uint32_t id, k, locked = 0;
+    lnp_show_btn_off();
     for (k = 0; k < NE; k++) {
         int32_t st = panel_enc(k);
         if (st && k >= EN_K1 && k <= EN_K4 && !lnp_show_list)
@@ -498,6 +552,17 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
         case B_SEQ:                                      /* the STAGE layer: open / closed */
             lnp_pick ^= 1u;
             ui.force = 1;
+            break;
+        case B_FX:                                       /* (UX Expert, Jim 2026-12-05) FX held: PUNCH, as the pedal */
+            lnp_sbtn |= 1u;
+            lnp_punch_hold(1);
+            break;
+        case B_SCL:                                      /* SEL held: DROP */
+            lnp_sbtn |= 2u;
+            lnp_drop_hold(1);
+            break;
+        case B_ARP:                                      /* ARP tapped: LATCH on the selected track, again: off */
+            lnp_latch_tgl();
             break;
         case B_HOME:
             break;
