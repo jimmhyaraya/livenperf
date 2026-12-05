@@ -68,7 +68,7 @@ UI_SMALL static void lnp_step(int32_t d)
 #define LNP_HINT "ENV<PART>LFO  EDIT<SONG>GLO"
 UI_SMALL static void lnp_stage_draw(void)
 {
-    char b[24], nm[13];
+    char b[24], nm[13], pt[24];
     uint32_t ring = lnp_home_held(), msg = ui.msg_t ? str_hash(2166136261u, ui.msg) : 0u, i, x, w;
     uint32_t sig = lnp_sig() ^ (uint32_t)song.playing * 0x9E3779B9u ^ (ring / 50u) * 40503u ^ msg ^ lnp_show * 7u ^
                    lnp_show_list * 11u ^ lnp_ask * 0x51ED27u ^ lnp_pick * 0x2545F491u ^
@@ -88,9 +88,9 @@ UI_SMALL static void lnp_stage_draw(void)
         return;
     }
     cv_begin(240, 120, C_BLACK);                         /* the top: the mode, where in the set, the name, the sounds */
-    cv_text(4, 2, &FONT_S, lnp_mute ? "MUTE" : lnp_drop ? "DROP" : lnp_show ? "SHOW" : "REH",   /* (8: MUTE over the mode
-                                                         * while on; v0.3: DROP) */
-            lnp_show || lnp_mute || lnp_drop ? RGB(255, 60, 60) : C_AMB);
+    x = (uint32_t)cv_text(2 + lnp_pick_draw(0), 2, &FONT_S, lnp_mute ? "MUTE" : lnp_drop ? "DROP" : lnp_show ? "SHOW" : "REH",
+                          lnp_show || lnp_mute || lnp_drop ? RGB(255, 60, 60) : C_AMB);   /* (the pick, level 0: unlit;
+                                                         * 8: MUTE over the mode while on; v0.3: DROP) */
     str_cpy(b, "SONG ", sizeof b);
     if (at >= 0) {
         fmt_int(b + 5, at + 1);
@@ -99,19 +99,23 @@ UI_SMALL static void lnp_stage_draw(void)
     } else {
         str_cpy(b + 5, "--", 3);
     }
-    cv_text(48, 2, &FONT_S, b, C_GRAY);
     const char *pl = ci_on ? "COUNT" : song.playing ? "PLAY" : "STOP";   /* (v0.3: the count-in) */
+    pt[0] = 0;
     if (lnp_cur != LNP_NONE) {                           /* the scene: "PART 2/3", "VERSO 2/3" when named */
-        if (!lnp_scn_name(lnp_scene, b))
-            str_cpy(b, "PART", sizeof b);
-        str_cpy(b + str_len(b), " ", 2);
-        fmt_int(b + str_len(b), (int32_t)lnp_scene + 1);
-        str_cpy(b + str_len(b), "/", 2);
-        fmt_int(b + str_len(b), (int32_t)lnp_scn_count());
-        {                                                /* (a long name: left of PLAY / STOP, never under it) */
-            int32_t xs = 228 - (int32_t)text_w(&FONT_S, pl) - (int32_t)text_w(&FONT_S, b);   /* (review C4-2: COUNT too) */
-            cv_text(xs < 132 ? xs : 132, 2, &FONT_S, b, LNP_SCOL[lnp_scn_col(lnp_scene)]);
-        }
+        if (!lnp_scn_name(lnp_scene, pt))
+            str_cpy(pt, "PART", sizeof pt);
+        str_cpy(pt + str_len(pt), " ", 2);
+        fmt_int(pt + str_len(pt), (int32_t)lnp_scene + 1);
+        str_cpy(pt + str_len(pt), "/", 2);
+        fmt_int(pt + str_len(pt), (int32_t)lnp_scn_count());
+    }
+    w = x + 7u + text_w(&FONT_S, b) + 7u + text_w(&FONT_S, pt) + 8u + text_w(&FONT_S, pl);
+    x = (uint32_t)cv_text((int32_t)x + 7, 2, &FONT_S, w > 236u ? b + 5 : b, C_GRAY) + 7u;   /* (the pick's room: a set of
+                                                         * 10 or more, "10/16" without SONG when the line is full) */
+    if (pt[0]) {                                         /* (a long name: left of PLAY / STOP, never under it) */
+        int32_t xs = 228 - (int32_t)text_w(&FONT_S, pl) - (int32_t)text_w(&FONT_S, pt);   /* (review C4-2: COUNT too) */
+        xs = xs < 132 ? xs : 132;
+        cv_text(xs > (int32_t)x ? xs : (int32_t)x, 2, &FONT_S, pt, LNP_SCOL[lnp_scn_col(lnp_scene)]);
     }
     cv_text(236 - text_w(&FONT_S, pl), 2, &FONT_S, pl, song.playing || ci_on ? C_HI : C_DIM);
     if (lnp_cur != LNP_NONE)
@@ -954,10 +958,8 @@ UI_SMALL static void lnp_show_list_draw(void)
     first = clamp(at - 2, 0, lnp_set.n > 10u ? (int32_t)lnp_set.n - 10 : 0);
     for (half = 0; half < 2; half++) {                    /* (two 120-row canvases; the last one ends with the footer) */
         cv_begin(240, 120, C_BLACK);
-        if (!half) {
-            cv_text(4, 2, &FONT_S, "SHOW", RGB(255, 60, 60));
-            cv_text(48, 2, &FONT_S, "SETLIST", C_GRAY);
-        }
+        if (!half)                                       /* (the pick, as on STAGE) */
+            cv_text(cv_text(2 + lnp_pick_draw(0), 2, &FONT_S, "SHOW", RGB(255, 60, 60)) + 7, 2, &FONT_S, "SETLIST", C_GRAY);
         for (row = 0; row < 10 && first + row < (int32_t)lnp_set.n; row++) {   /* (10 rows: the footer below) */
             uint32_t i = (uint32_t)(first + row);
             int32_t y = 22 + row * 17 - half * 120;

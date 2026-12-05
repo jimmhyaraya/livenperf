@@ -41,30 +41,32 @@ UI_SMALL static void draw_head(void)
 {
     char b[16];
     uint32_t i;
-    int32_t x;
+    int32_t x, o;
     uint32_t rec = (SONG_REC >> song.sel) & 1u ? 2u : SONG_REC != 0u;   /* 2 the selected track armed, 1 another */
     uint32_t sig = (uint32_t)song.playing * 3u + rec * 5u + (uint32_t)(song.octave + 8) * 11u + song.sel * 13131u +
                    (ui.msg_t ? str_hash(7u, ui.msg) : 0u) + (uint32_t)song.g[G_BPM] * 101u + (ui.bpm_t != 0) * 31u +
-                   (uint32_t)batt_shown() * 7777u + (usb.config && !usb.suspended) * 99991u + mlu.on * 7919u;
+                   (uint32_t)batt_shown() * 7777u + (usb.config && !usb.suspended) * 99991u + mlu.on * 7919u +
+                   lnp_pick_lv() * 0x9E3779B1u;   /* (LIVEnPERF: the pick) */
     if (!ui.force && sig == ui.head_sig)
         return;
     ui.head_sig = sig;
     cv_begin(240, H_HEAD, C_BLACK);
+    o = lnp_head_pick();                              /* LIVEnPERF: the pick, top left (0 px in SLOOP's interface) */
     if (ui.msg_t) {
-        cv_text(4, 1, &FONT_S, ui.msg, C_HI);
+        cv_text(4 + o, 1, &FONT_S, ui.msg, C_HI);
         cv_blit(0, Y_HEAD);
         return;
     }
     if (song.playing) {                               /* > play, square stop */
         for (i = 0; i < 5u; i++)
-            cv_rect(4 + (int32_t)i * 2, 4 + (int32_t)i, 2, 10 - 2 * (int32_t)i, C_WHITE);
+            cv_rect(4 + o + (int32_t)i * 2, 4 + (int32_t)i, 2, 10 - 2 * (int32_t)i, C_WHITE);
     } else {
-        cv_rect(4, 5, 8, 8, C_HI);
+        cv_rect(4 + o, 5, 8, 8, C_HI);
     }
     if (rec)                                          /* recording armed: white = this track, gray = another */
-        te_disc(21, 9, 4, rec == 2u ? TE_RED : C_GRAY);
+        te_disc(21 + o, 9, 4, rec == 2u ? TE_RED : C_GRAY);
     fmt_int(b, song.g[G_BPM]);
-    x = 32;
+    x = 32 + o;
     if (FELUCCA_ICONS) {                              /* metronome, then the BPM */
         cv_icon(x, 2, ICON_TEMPO, C_GRAY);
         x += 14;
@@ -929,7 +931,7 @@ UI_SMALL static void draw_foot(void)
             pf[str_len(pf) - 1u] = 0;
         cv_text(x + 10, 20, &FONT_S, pf, LNP_SEQ_UI ? C_AMB : C_HI);
     }
-    cv_text(236 - lnp_foot_depth() - text_w(&FONT_S, ti), 20, &FONT_S, ti, C_GRAY);   /* (LIVEnPERF: the depth's dots) */
+    cv_text(236 - text_w(&FONT_S, ti), 20, &FONT_S, ti, C_GRAY);
     cv_blit(0, Y_FOOT);
 }
 UI_SMALL static void draw_columns(void)

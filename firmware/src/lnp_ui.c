@@ -180,38 +180,41 @@ UI_SMALL static int32_t lnp_foot_badge(const track_t *t, char *en)
     cv_rect(2, 19, text_w(&FONT_S, en) + 5, 18, TE_COL[song.sel & 3u]);
     return cv_text(4, 20, &FONT_S, en, C_BLACK) + 2;
 }
-/* the footer's depth (Jim, UX Expert 2026-12-05): five marks down the right edge, the tree's levels from SETLIST (top)
- * to the sound's pages (bottom), lit down to where you are; none on GLO, the menu, STAGE. Its shape is a table (a
- * pick's outline): each mark two rows of 1 px, every 3 px, centred. Its tones the palette's, top
- * to bottom C_HI .. C_GRAY with the halves between (in AMBER #FFE2B0 #FFCB7D #FFB54A #D8922F #B07020); unlit C_LINE.
- * Drawn in the footer's canvas; the room it takes (the title moves left by it) */
-/* a pick's outline (Jim 2026-12-05, variant 2): each bar's two rows, centred in 11 px */
-static const uint8_t LNP_DEPTH_W[10] = {9, 11, 11, 11, 11, 9, 7, 5, 3, 1};
-#define LNP_DEPTH_WMAX 11
+/* the pick (Jim, UX Expert 2026-12-05): the navigation's mark, top left on every screen at (2, 1), 11 x 14: five bars,
+ * the tree's levels from SETLIST (top) to the sound's pages (bottom), lit down to where you are; all unlit on STAGE
+ * (level 0), Show, GLO, the menu. Its shape a table (the pick's outline, variant 2): each bar two rows of 1 px, every
+ * 3 px, centred. Its tones the palette's, top to bottom C_HI .. C_GRAY with the halves between (in AMBER #FFE2B0
+ * #FFCB7D #FFB54A #D8922F #B07020); unlit C_LINE */
+static const uint8_t LNP_PICK_W[10] = {9, 11, 11, 11, 11, 9, 7, 5, 3, 1};
 UI_SMALL static uint16_t lnp_mix565(uint16_t a, uint16_t b)     /* halfway between two RGB565 colours */
 {
     return (uint16_t)((((a & 0xF7DEu) >> 1) + ((b & 0xF7DEu) >> 1)));
 }
-UI_SMALL static int32_t lnp_foot_depth(void)
+UI_SMALL static uint32_t lnp_pick_lv(void)               /* the level the pick shows, 0..5 */
 {
     const page_t *pg = cur_page();
-    uint32_t lv, i;
-    uint16_t c[5];
-    if (LNP_SEQ_UI || lnp_stage || ui.menu || (!ui.home && pg->fam == FAM_GLO))
+    if (LNP_SEQ_UI || lnp_stage || lnp_show || ui.menu || (!ui.home && pg->fam == FAM_GLO))
         return 0;
     if (ui.home || pg->scope == SC_TRK)
-        lv = 2;                                          /* (TRACKS: the song's level) */
-    else if (on_drum_page() || pg->fam != FAM_SAVE)
-        lv = 5;                                          /* the sound's pages, the drums' KIT / SOUND, the GRID */
-    else
-        lv = lnp_level(pg) == 5u ? 4u : lnp_level(pg);   /* (GROOVES: beside SOUNDS) */
+        return 2;                                        /* (TRACKS: the song's level) */
+    if (on_drum_page() || pg->fam != FAM_SAVE)
+        return 5;                                        /* the sound's pages, the drums' KIT / SOUND, the GRID */
+    return lnp_level(pg) == 5u ? 4u : lnp_level(pg);     /* (GROOVES: beside SOUNDS) */
+}
+UI_SMALL static int32_t lnp_pick_draw(uint32_t lv)            /* drawn in the canvas begun (its top the screen's); its room */
+{
+    uint32_t i;
+    uint16_t c[5];
+    if (LNP_SEQ_UI)
+        return 0;
     c[0] = C_HI, c[2] = C_AMB, c[4] = C_GRAY;
     c[1] = lnp_mix565(c[0], c[2]), c[3] = lnp_mix565(c[2], c[4]);
     for (i = 0; i < 10u; i++)
-        cv_rect(238 - LNP_DEPTH_WMAX + (LNP_DEPTH_WMAX - LNP_DEPTH_W[i]) / 2, 21 + 3 * (int32_t)(i >> 1) + (int32_t)(i & 1u),
-                LNP_DEPTH_W[i], 1, i >> 1 < lv ? c[i >> 1] : C_LINE);
-    return LNP_DEPTH_WMAX + 4;
+        cv_rect(2 + (11 - LNP_PICK_W[i]) / 2, 1 + 3 * (int32_t)(i >> 1) + (int32_t)(i & 1u), LNP_PICK_W[i], 1,
+                i >> 1 < lv ? c[i >> 1] : C_LINE);
+    return 14;
 }
+UI_SMALL static int32_t lnp_head_pick(void) { return lnp_pick_draw(lnp_pick_lv()); }   /* ui_draw.c draw_head */
 /* LIVEnPERF (Jim 2026-12-04, screens 41, 42 "out of the norm"): KIT and SOUND in the pages' own frame: the header,
  * the four columns, the 16 pads in the graph, the footer (SND KIT 1/2, 2/2); the knobs as before (drum_screen_input) */
 UI_SMALL static void drum_std_cols(void)
