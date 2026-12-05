@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=29100fd5";
-import { Store } from "./store.js?v=29100fd5";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=29100fd5";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=29100fd5";
+import { STR } from "./i18n.js?v=653ca865";
+import { Store } from "./store.js?v=653ca865";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=653ca865";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=653ca865";
 
 export const EDITOR_VERSION = "0.1.5";
 const $ = (id) => document.getElementById(id);
@@ -28,7 +28,7 @@ const sel = (vals, cur, onchange, attrs = {}) => h("select", { onchange: (e) => 
 const st = new Store();
 let dev = null, tab = "set", cur = null, busy = false;   // cur: the song shown (slot)
 const keyLabel = (s) => NOTE[s.root] + (s.scale === 2 ? "m" : s.scale === 1 ? "" : " " + SCALE[s.scale]);
-const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setlist") : `S${String((id - LNP.OBJ_SONG0) * 3 + 1).padStart(2, "0")}-S${String((id - LNP.OBJ_SONG0) * 3 + 3).padStart(2, "0")}`);
+const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : `S${String((id - LNP.OBJ_SONG0) * 3 + 1).padStart(2, "0")}-S${String((id - LNP.OBJ_SONG0) * 3 + 3).padStart(2, "0")}`);
 const slotLabel = (k) => "S" + String(k + 1).padStart(2, "0");
 
 // ------------------------------------------------------------- messages ---
