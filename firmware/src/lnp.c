@@ -6,9 +6,11 @@
  *   lnp_parts.c  a song's tracks and parts, grooves, sounds, loading, a part change
  *   lnp_midi.c   LATCH, the SHOW channel, the pedal, QUANT, END, the main loop's tick
  *   lnp_pages.c  NAME, the footers, each LIVEnPERF page's graph, columns, SAVE action and knobs
- *   lnp_stage.c  the STAGE screen, REHEARSAL / SHOW, the buttons on LIVEnPERF's pages */
+ *   lnp_stage.c  the STAGE screen, REHEARSAL / SHOW, the buttons on LIVEnPERF's pages
+ *   lnp_bk.c     the setlist and the songs through the editor's backup (the web editor) */
 #include "lnp_song.c"
 #include "lnp_parts.c"
 #include "lnp_midi.c"
 #include "lnp_pages.c"
 #include "lnp_stage.c"
+#include "lnp_bk.c"

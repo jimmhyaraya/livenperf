@@ -1,0 +1,152 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* LIVEnPERF: the setlist and the songs through the editor's backup (editor.c BK_LIST / GET / PUT), for the web editor
+ * (Jim 2026-12-05, D1 B; the contract: web/editor/PROTOCOL.txt). Object 40: the setlist object
+ * (lnp_setobj_t: the set, every song's parts, the user grooves, the pedal), 41..49: the song banks 1..9 (3 songs each,
+ * lnp_song_t). Read where they are stored; written whole, only while stopped, checked as a load would (what is
+ * structural refused, the values clamped when loaded as always), then read again as at power-on: the song loaded
+ * comes again from what was written. Ids away from SLOOP's 0..11 and 32..35, which grow upstream */
+#define LNP_BK_SET 40u
+#define LNP_BK_IDS 40, 41, 42, 43, 44, 45, 46, 47, 48, 49
+#define LNP_PROTO 1u                                     /* INFO's LIVEnPERF bytes: this contract's version, */
+#define LNP_SETVER 3u                                    /* the song's (LNP_VER), the setlist object's (with ext[]) */
+static void ed_b(uint32_t v);                            /* (editor.c, after this file) */
+
+UI_SMALL static int lnp_bk_txt(const char *s, uint32_t n)   /* ASCII 32..126, then only 0s */
+{
+    uint32_t i = 0;
+    while (i < n && s[i] >= 32 && s[i] < 127)
+        i++;
+    for (; i < n; i++)
+        if (s[i])
+            return 0;
+    return 1;
+}
+UI_SMALL static int lnp_bk_bank_ok(const lnp_song_t *s, uint32_t n)
+{
+    uint32_t k, i, j;
+    if (n != sizeof(lnp_song_t) * LNP_PER_BANK)
+        return 0;
+    for (k = 0; k < LNP_PER_BANK; k++, s++) {
+        if (!s->used)
+            continue;                                    /* (an empty slot) */
+        if (s->used != LNP_USED || (s->ver != 1u && s->ver != LNP_VER) || s->np < 8u || s->np > UP_PMAX ||
+            !lnp_bk_txt(s->name, sizeof s->name))
+            return 0;
+        for (i = 0; i < LNP_SND; i++) {
+            const lnp_snd_t *d = &s->snd[i];
+            if (d->kind > LNP_SND_DRUM || (d->kind == LNP_SND_PART && d->engine >= NENGINES) ||
+                !lnp_bk_txt(d->name, sizeof d->name) || s->plen[i] > ARP_PATN)
+                return 0;
+            for (j = 0; j < s->plen[i]; j++)
+                if (s->pat[i][j] > 127u)
+                    return 0;
+        }
+    }
+    return 1;
+}
+UI_SMALL static int lnp_bk_set_ok(const lnp_setobj_t *o, uint32_t n)
+{
+    uint32_t i, k, t;
+    if (n != sizeof *o || o->set.magic != LNP_SET_MAGIC || o->set.n > LNP_SETMAX || o->set.rsv[1] > 16u ||
+        o->ped[LNP_PA0] != LNP_PED_OK || o->ext[0] != LNP_EXT_OK || o->ext[1] > 3u || o->ext[2] > 1u)
+        return 0;
+    for (i = 0; i < o->set.n; i++)
+        if (o->set.slot[i] >= LNP_SONGS)
+            return 0;
+    for (k = 0; k < LNP_SONGS; k++)
+        for (i = 0; i < LNP_SCN; i++) {
+            const lnp_scn_t *c = &o->scn[k][i];
+            if (c->used != LNP_SCN_USED)
+                continue;                                /* (not in use: not read) */
+            for (t = 0; t < 3u; t++)
+                if (c->snd[t] >= LNP_SND && c->snd[t] != LNP_NONE)
+                    return 0;
+            if (!lnp_bk_txt(c->name, sizeof c->name) || (c->col & 0x70u) || (c->col & 15u) > 8u)
+                return 0;
+        }
+    for (i = 0; i < LNP_UGR; i++)
+        if (o->ugr[i].len >= 1u && o->ugr[i].len <= 16u && o->ugr[i].div >= NDIV_STEP)
+            return 0;
+    return 1;
+}
+
+/* BK_LIST, before its snapshot: what waits to be saved (the setlist, SONG / NAME), so the editor reads what the unit
+ * shows; stopped and out of Show only (in Show nothing is saved: what is stored is read) */
+UI_SMALL static void lnp_on_bk_list(void)
+{
+    if (song.playing || transport_req || lnp_show)
+        return;
+    if (lnp_hdr_t0 && lnp_cur != LNP_NONE)
+        lnp_put_hdr(lnp_cur);
+    if (lnp_set_dirty || !lnp_setobj_xip || lnp_setobj_len != sizeof(lnp_setobj_t))
+        lnp_set_save();                                  /* (an older or missing object: the editor gets the whole one) */
+}
+UI_SMALL static int lnp_on_bk_id(uint32_t id) { return id >= LNP_BK_SET && id <= LNP_BK_SET + LNP_BANKS; }
+UI_SMALL static const uint8_t *lnp_on_bk_obj(uint32_t id, uint32_t *len)   /* 0: not ours */
+{
+    if (id == LNP_BK_SET) {
+        *len = lnp_setobj_len;
+        return lnp_setobj_xip ? (const uint8_t *)lnp_setobj_xip : (const uint8_t *)&lnp_song_none;
+    }
+    if (lnp_on_bk_id(id)) {
+        const lnp_song_t *bk = lnp_bank_xip[id - LNP_BK_SET - 1u];
+        *len = bk ? (uint32_t)sizeof(lnp_song_t) * LNP_PER_BANK : 0u;
+        return bk ? (const uint8_t *)bk : (const uint8_t *)&lnp_song_none;
+    }
+    return 0;
+}
+/* after a write: the song loaded again from what is stored (scene 1; none left: the set's first, else none) */
+UI_SMALL static void lnp_bk_reload(void)
+{
+    uint32_t k = lnp_cur;
+    lnp_pv_end(0);
+    lnp_cue = LNP_NONE;
+    lnp_cur = LNP_NONE;
+    if (k < LNP_SONGS && lnp_used(k))
+        lnp_load_now(k);
+    else if (lnp_set.n)
+        lnp_load_now(lnp_set.slot[0]);
+    else {
+        lnp_scn_default(lnp_scn);
+        lnp_scene = 0;
+    }
+    lnp_gen++;
+    ui.force = 1;
+}
+/* BK_PUT's commit of 40..49 (raw: the staging RAM, n bytes, its CRC checked): editor.c's rc (0 ok, 1 not ours, 2 not
+ * valid, 3 playing, 4 flash) */
+UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint32_t n)
+{
+    uint32_t set = id == LNP_BK_SET, sn;
+    if (!lnp_on_bk_id(id))
+        return 1;
+    if (song.playing || transport_req)
+        return 3;
+    if (set ? !lnp_bk_set_ok((const lnp_setobj_t *)raw, n) : !lnp_bk_bank_ok((const lnp_song_t *)raw, n))
+        return 2;
+    lnp_hdr_t0 = 0;                                      /* (SONG / NAME not saved yet: what was sent wins) */
+#if FELUCCA_FLASH
+    if (!flash_ok || st_save(set ? OBJ_SETLIST : OBJ_SONG0 + id - LNP_BK_SET - 1u, raw, n))
+        return 4;
+#endif
+    if (set) {
+        lnp_set_dirty = 0;                               /* (the parts not saved yet: the same) */
+        lnp_set_read();
+    } else {
+        lnp_bank_find(id - LNP_BK_SET - 1u);
+        sn = lnp_set.n;
+        lnp_set_clean();                                 /* (a song gone leaves the set) */
+        if (lnp_set.n != sn)
+            lnp_set_touch();
+    }
+    lnp_bk_reload();
+    return 0;
+}
+/* INFO, after SLOOP's protocol byte: this is LIVEnPERF, the contract's version, the song's, the setlist object's */
+UI_SMALL static void lnp_on_ed_info(void)
+{
+    ed_b(LNP_PROTO);
+    ed_b(LNP_VER);
+    ed_b(LNP_SETVER);
+}

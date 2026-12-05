@@ -1,0 +1,211 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* LIVEnPERF's objects in the editor's backup (firmware/src/lnp_bk.c), through usb.c's SysEx as the web editor sends:
+ *   - INFO ends with LIVEnPERF's bytes (its contract 1, LNP_VER, the setlist object's 3)
+ *   - BK_LIST names 40 (the setlist object) and 41..49 (the song banks), their CRCs those of what is stored, and
+ *     saves what waits first (stopped, out of Show only)
+ *   - BK_GET reads them as stored; BK_PUT of what was read is taken back (rc 0)
+ *   - a bank and a setlist changed and sent: stored, read again, the song loaded again from them
+ *   - what is not valid is refused (rc 2) and nothing changes; while playing rc 3; a begin for 50: rc 5 */
+#include "editor_host.c"
+
+static int fails;
+#define CHECK(c, ...) do { if (!(c)) { printf("lnp_bk: FAIL " __VA_ARGS__); printf("\n"); fails++; } } while (0)
+
+static void frames(uint32_t n) { while (n--) { ui_frame(); lnp_poll(); } }
+static void ed(uint32_t cmd, const uint8_t *a, uint32_t na)
+{
+    uint8_t f[700];
+    f[0] = ED_HDR0; f[1] = ED_HDR1; f[2] = ED_HDR2; f[3] = (uint8_t)cmd;
+    if (na)
+        memcpy(f + 4, a, na);
+    usb_sysex(f, 4 + na);
+}
+static uint32_t pack7(uint8_t *o, const uint8_t *p, uint32_t n)
+{
+    uint32_t w = 0;
+    while (n) {
+        uint32_t k = n > 7u ? 7u : n, m = 0, i;
+        for (i = 0; i < k; i++) m |= (uint32_t)(p[i] >> 7) << i;
+        o[w++] = (uint8_t)m;
+        for (i = 0; i < k; i++) o[w++] = p[i] & 127u;
+        p += k; n -= k;
+    }
+    return w;
+}
+static uint32_t r35(const uint8_t *a) { uint32_t v = 0, i; for (i = 0; i < 5; i++) v |= (uint32_t)a[i] << (7 * i); return v; }
+static uint32_t w35(uint8_t *a, uint32_t v) { uint32_t i; for (i = 0; i < 5; i++) a[i] = (v >> (7 * i)) & 127u; return 5; }
+
+static uint32_t list_len[128], list_crc[128];
+static uint8_t list_has[128];
+static int bk_list(void)
+{
+    uint32_t i, n, p = 7;
+    ed(ED_BK_LIST, 0, 0);
+    memset(list_has, 0, sizeof list_has);
+    if (rx_n < 8 || rx_last[4] != ED_BK_LIST || rx_last[5])
+        return -1;
+    n = rx_last[6];
+    for (i = 0; i < n && p + 11 <= rx_n; i++, p += 11) {
+        uint32_t id = rx_last[p];
+        list_has[id] = 1, list_len[id] = r35(rx_last + p + 1), list_crc[id] = r35(rx_last + p + 6);
+    }
+    return (int)n;
+}
+static uint32_t bk_get(uint32_t id, uint8_t *out, uint32_t len)   /* the bytes read (len when all went well) */
+{
+    uint32_t off, got = 0;
+    for (off = 0; off < len; off += 256) {
+        uint8_t a[8];
+        uint32_t c = len - off > 256 ? 256 : len - off;
+        a[0] = (uint8_t)id; w35(a + 1, off); a[6] = c & 127u; a[7] = (uint8_t)(c >> 7);
+        ed(ED_BK_GET, a, 8);
+        if (rx_n < 16 || rx_last[6])
+            return got;
+        got += ed_unpack7(rx_last + 14, rx_n - 15, out + off, c);
+    }
+    return got;
+}
+static uint32_t bk_put(uint32_t id, const uint8_t *p, uint32_t len)   /* the commit's rc (or the step's that failed) */
+{
+    uint8_t a[700];
+    uint32_t n = 0, pos;
+    a[n++] = 0; a[n++] = (uint8_t)id; n += w35(a + n, len); n += w35(a + n, st_crc32(p, len));
+    ed(ED_BK_PUT, a, n);
+    if (rx_n < 9 || rx_last[7])
+        return rx_n < 9 ? 99u : rx_last[7];
+    for (pos = 0; pos < len; pos += 256) {
+        uint32_t c = len - pos > 256 ? 256 : len - pos;
+        n = 0; a[n++] = 1; a[n++] = (uint8_t)id; n += w35(a + n, pos);
+        n += pack7(a + n, p + pos, c);
+        ed(ED_BK_PUT, a, n);
+        if (rx_n < 9 || rx_last[7])
+            return rx_n < 9 ? 98u : rx_last[7];
+    }
+    a[0] = 2; a[1] = (uint8_t)id;
+    ed(ED_BK_PUT, a, 2);
+    return rx_n < 9 ? 97u : rx_last[7];
+}
+
+static lnp_setobj_t so, so2;
+static lnp_song_t bank[LNP_PER_BANK], bank2[LNP_PER_BANK];
+
+int main(void)
+{
+    uint32_t i, w, crc;
+    harness_init();
+    frames(5);
+    song.playing = 0;
+
+    /* songs 1, 2 and 4 stored (banks 1 and 2), the set: 2, 1, 4; song 1 with a second part */
+    song.g[G_BPM] = 100;
+    CHECK(lnp_put(0, 1) == 0 && lnp_put(1, 1) == 0 && lnp_put(3, 1) == 0, "songs stored");
+    lnp_set.n = 3, lnp_set.slot[0] = 1, lnp_set.slot[1] = 0, lnp_set.slot[2] = 3;
+    lnp_load_now(0);
+    lnp_scn[1] = lnp_scn[0];
+    memcpy(lnp_scn[1].name, "VERSE", 5);
+    lnp_set_touch();
+    frames(2);
+
+    /* INFO */
+    ed(ED_INFO, 0, 0);
+    CHECK(rx_n > 8 && rx_last[rx_n - 1] == 0xF7 && rx_last[rx_n - 4] == 1u && rx_last[rx_n - 3] == LNP_VER &&
+              rx_last[rx_n - 2] == 3u && rx_last[rx_n - 5] == ED_PROTO,
+          "INFO: SLOOP's protocol byte, then 1, LNP_VER, 3");
+
+    /* LIST in Show: nothing saved (the set waits) */
+    lnp_show = 1;
+    w = fl_erases + fl_progs;
+    CHECK(bk_list() > 0 && list_has[40] && fl_erases + fl_progs == w && lnp_set_dirty, "LIST in Show: nothing written");
+    lnp_show = 0;
+    /* LIST: the set saved first, then 40..49 as stored */
+    CHECK(bk_list() == 24 && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 10, the set saved first");
+    CHECK(list_has[40] && list_len[40] == sizeof(lnp_setobj_t) && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so),
+          "LIST: 40 the setlist object, its CRC");
+    CHECK(list_has[41] && list_len[41] == sizeof bank && list_crc[41] == st_crc32(lnp_bank_xip[0], sizeof bank) &&
+              list_has[42] && list_len[42] == sizeof bank && list_has[43] && list_len[43] == 0 && list_has[49],
+          "LIST: 41, 42 stored, 43 empty, up to 49");
+
+    /* GET, and PUT of what was read: taken (the unit's own objects pass the checks) */
+    CHECK(bk_get(40, (uint8_t *)&so, sizeof so) == sizeof so && memcmp(&so, lnp_setobj_xip, sizeof so) == 0, "GET 40");
+    CHECK(bk_get(41, (uint8_t *)bank, sizeof bank) == sizeof bank && memcmp(bank, lnp_bank_xip[0], sizeof bank) == 0,
+          "GET 41");
+    CHECK(so.set.n == 3 && so.set.slot[0] == 1 && memcmp(so.scn[0][1].name, "VERSE", 5) == 0, "GET 40: the set, the part");
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 0, "PUT 41 as read: rc 0");
+    CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 0, "PUT 40 as read: rc 0");
+
+    /* changed and sent: bank 1 (song 1 renamed, 140 BPM, song 2 erased), then the set (4, 1; a part renamed, QUANT) */
+    memcpy(bank2, bank, sizeof bank);
+    memset(bank2[0].name, 0, sizeof bank2[0].name);
+    memcpy(bank2[0].name, "OPENER", 6);
+    bank2[0].bpm = 140;
+    memset(&bank2[1], 0, sizeof bank2[1]);
+    lnp_hdr_t0 = fm1_ms | 1u;                            /* (a SONG change not saved yet: what is sent wins) */
+    CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 0, "PUT 41 changed: rc 0");
+    {
+        char nm[13];
+        lnp_name(0, nm);
+        CHECK(strcmp(nm, "OPENER") == 0 && !lnp_used(1) && lnp_cur == 0 && song.g[G_BPM] == 140 && !lnp_hdr_t0,
+              "bank 1 sent: song 1 OPENER at 140 BPM, loaded again; song 2 gone (%s, %d)", nm, song.g[G_BPM]);
+    }
+    CHECK(lnp_set.n == 2 && lnp_set.slot[0] == 0 && lnp_set.slot[1] == 3, "song 2 gone: out of the set");
+    frames(2);
+    so2 = so;
+    so2.set.n = 2, so2.set.slot[0] = 3, so2.set.slot[1] = 0;
+    memcpy(so2.scn[0][1].name, "CHORUS", 6);
+    so2.ext[1] = 2;                                      /* QUANT 2 BARS */
+    so2.set.rsv[1] = 5;                                  /* the Show channel 5 */
+    lnp_set_touch();                                     /* (a part change not saved yet: what is sent wins) */
+    CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2) == 0, "PUT 40 changed: rc 0");
+    CHECK(lnp_set.n == 2 && lnp_set.slot[0] == 3 && lnp_set.slot[1] == 0 && lnp_quant == 2u && lnp_mch == 5u &&
+              !lnp_set_dirty && lnp_cur == 0 && lnp_scn_count() == 2u && memcmp(lnp_scn[1].name, "CHORUS", 6) == 0,
+          "setlist sent: the set 4, 1, QUANT 2 BARS, SHOW CH 5, song 1's part CHORUS");
+    frames(100);                                         /* (nothing writes it over later) */
+    CHECK(memcmp(lnp_setobj_xip, &so2, sizeof so2) == 0, "setlist sent: stored as sent");
+
+    /* refused: rc 2, nothing written */
+    w = fl_erases + fl_progs;
+    so = so2; so.set.magic ^= 1u;
+    CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 2, "setlist: a wrong magic, rc 2");
+    so = so2; so.set.slot[1] = 27;
+    CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 2, "setlist: slot 27, rc 2");
+    so = so2; so.scn[0][1].snd[0] = 7;
+    CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 2, "setlist: a part on sound 8, rc 2");
+    so = so2; so.ext[0] = 0;
+    CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 2, "setlist: no ext mark, rc 2");
+    CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2 - 8) == 2, "setlist: short, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].used = 0x55;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: used 0x55, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].np = 200;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: np 200, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].snd[0].kind = 3;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a sound of kind 3, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].name[2] = 7;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a name with a control byte, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 2; bank[0].pat[0][1] = 200;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a PAT note 200, rc 2");
+    CHECK(fl_erases + fl_progs == w && memcmp(lnp_setobj_xip, &so2, sizeof so2) == 0 &&
+              memcmp(lnp_bank_xip[0], bank2, sizeof bank2) == 0,
+          "refused: nothing written");
+    /* a value out of range is taken, clamped when loaded */
+    memcpy(bank, bank2, sizeof bank); bank[0].bpm = 9999;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 0 && song.g[G_BPM] == GP[G_BPM].max,
+          "bank: BPM 9999 taken, loaded at the most (%d)", song.g[G_BPM]);
+    /* playing: rc 3 */
+    song.playing = 1;
+    CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 3, "playing: rc 3");
+    song.playing = 0;
+    /* an id that is not ours, a begin for 50: refused */
+    {
+        uint8_t a[12];
+        a[0] = 0; a[1] = 50; w35(a + 2, 16); w35(a + 7, 0);
+        ed(ED_BK_PUT, a, 12);
+        CHECK(rx_n >= 9 && rx_last[7] == 5u, "PUT begin 50: rc 5 (no such object)");
+    }
+    crc = st_crc32(lnp_bank_xip[0], sizeof bank);
+    CHECK(bk_list() == 24 && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
+    for (i = 0; i < 8u; i++)
+        CHECK(list_len[42 + i] == (i == 0u ? sizeof bank : 0u), "LIST: bank %u", (unsigned)(i + 2));
+
+    printf("lnp_bk: %s\n", fails ? "FAILED" : "ok");
+    return fails ? 1 : 0;
+}

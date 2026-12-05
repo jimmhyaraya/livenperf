@@ -31,6 +31,8 @@ lnp_parts.c    a song's tracks and parts, grooves, sounds, loading, a part chang
 lnp_midi.c     LATCH, the SHOW channel, the pedal, QUANT, END, the main loop's tick
 lnp_pages.c    NAME, the footers, each LIVEnPERF page's graph, columns, SAVE action and knobs; lnp_up_name
 lnp_stage.c    the STAGE screen, REHEARSAL / SHOW, the buttons on LIVEnPERF's pages
+lnp_bk.c       the setlist (object 40) and the song banks (41..49) through the editor's backup, for the web
+               editor (web/editor/PROTOCOL.txt); INFO's LIVEnPERF bytes
 lnp_core.h     state the audio side reads (SPACE, the scene's hush, MUTE, MONO, LNP_TEXTURE) and lnp_thr();
                included once, by core.h
 lnp_seq.h      state in the sequencer (LINK, PAT, FILL / END / DROP / COUNT IN, the Show channel's queue, the
@@ -71,6 +73,12 @@ ui.c          open_family         lnp_on_open_family(),         a page over STAG
                                   lnp_on_family_opened()        (Jim N6); the drums' first page (C1-5)
 ui.c          page_walk           lnp_page_walk()               SELECT walks one level of the SAVE pages
 ui.c          pc_poll             LNP_KIT_OFF()                 USR4 / USR3+4 out of the kits (the songs' flash)
+editor.c      ED_INFO             lnp_on_ed_info()              INFO: LIVEnPERF, its contract, the formats
+editor.c      ED_BK_IDS           LNP_BK_IDS                    the backup lists 40..49 too
+editor.c      ed_bk_obj           lnp_on_bk_obj()               40..49: read where they are stored
+editor.c      ed_backup (LIST)    lnp_on_bk_list()              what waits to be saved, first (stopped, no Show)
+editor.c      ed_backup (PUT)     lnp_on_bk_id()                a begin for 40..49 is taken
+editor.c      ed_bk_commit        lnp_on_bk_commit()            40..49 checked, stored, read again
 ui_draw.c     graph_signature     lnp_sig()                     redraw LIVEnPERF's pages when they change
 ui_draw.c     draw_graph          lnp_on_draw_graph(),          the drums' pages in the standard frame; the
                                   lnp_drum_hint(), lnp_on_graph()  "DRUM TRACK" hint; LIVEnPERF's pages

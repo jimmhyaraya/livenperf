@@ -301,12 +301,11 @@ static void lnp_rst_put(uint32_t tries)
     lnp_rst.chk = lnp_rst_sum();
 }
 
-/* power-on (felucca_init): the banks and the setlist */
-UI_SMALL static void lnp_boot(void)
+/* the setlist object as stored: the set, the Show channel, PC, OUTPUT, the pedal, QUANT, COUNT IN, PUNCH's effect (at
+ * power-on, and after the web editor wrote it: lnp_bk.c) */
+UI_SMALL static void lnp_set_read(void)
 {
     uint32_t b;
-    for (b = 0; b < LNP_BANKS; b++)
-        lnp_bank_find(b);
     memset(&lnp_set, 0, sizeof lnp_set);
     lnp_setobj_find();
     if (lnp_setobj_xip)
@@ -318,11 +317,35 @@ UI_SMALL static void lnp_boot(void)
 #endif
     if (lnp_set.magic != LNP_SET_MAGIC)
         memset(&lnp_set, 0, sizeof lnp_set);
+    lnp_set_clean();
+    lnp_mch = lnp_set.rsv[1] <= 16u ? lnp_set.rsv[1] : 0u;   /* (phase 4: the Show channel, PC on / off) */
+    lnp_mpc_off = lnp_set.rsv[2] & 1u;
+    fx_mono = (uint8_t)((lnp_set.rsv[2] >> 1) & 1u);     /* (the menu's OUTPUT, with the set) */
+    for (b = 0; b < LNP_PA; b++)
+        lnp_ped[b] = (uint8_t)(20u + b);                 /* (by default CC 20..30, phase 4's 20..25 as they were) */
+    if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V3 && lnp_setobj_xip->ped[LNP_PA0] == LNP_PED_OK)
+        memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA0);
+    else if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V3 && lnp_setobj_xip->ped[LNP_PA0 - 1u] == LNP_PED_OK)
+        memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA0 - 1u);   /* (before PUNCH: its 10, PUNCH on CC 30) */
+    lnp_quant = lnp_cin = 0;
+    if (lnp_setobj_xip && lnp_setobj_len == sizeof(lnp_setobj_t) && lnp_setobj_xip->ext[0] == LNP_EXT_OK) {
+        lnp_quant = lnp_setobj_xip->ext[1] & 3u, lnp_cin = lnp_setobj_xip->ext[2] & 1u;   /* (v0.3; before: NOW, OFF, */
+        lnp_ped[LNP_PA_END] = lnp_setobj_xip->ext[3], lnp_ped[LNP_PA_DROP] = lnp_setobj_xip->ext[4];   /* CC 31, 32) */
+    }
+    lnp_pfx = (uint8_t)(((lnp_set.rsv[2] >> 2) & 31u) < PUNCH_NFX ? (lnp_set.rsv[2] >> 2) & 31u : PX_STUT);
+    lnp_ped_sync();
+}
+/* power-on (felucca_init): the banks and the setlist */
+UI_SMALL static void lnp_boot(void)
+{
+    uint32_t b;
+    for (b = 0; b < LNP_BANKS; b++)
+        lnp_bank_find(b);
+    lnp_set_read();
     lnp_scn_default(lnp_scn);
     lnp_scene = 0;
     lnp_tsnd[0] = 0, lnp_tsnd[1] = 1, lnp_tsnd[2] = 2;
     lnp_drum_snd = 3;
-    lnp_set_clean();
     lnp_cur = lnp_cue = LNP_NONE;
     if (lnp_set.rsv[0] == 1u && lnp_set.n) {             /* switched off in Show: Show again, on the set's first song */
         lnp_show = 1;
@@ -354,20 +377,4 @@ UI_SMALL static void lnp_boot(void)
         ui_say("RESUMED", "");
     }
     lnp_ly_off = lnp_show ? 0xFEu : LNP_LY_REH;
-    lnp_mch = lnp_set.rsv[1] <= 16u ? lnp_set.rsv[1] : 0u;   /* (phase 4: the Show channel, PC on / off) */
-    lnp_mpc_off = lnp_set.rsv[2] & 1u;
-    fx_mono = (uint8_t)((lnp_set.rsv[2] >> 1) & 1u);     /* (the menu's OUTPUT, with the set) */
-    for (b = 0; b < LNP_PA; b++)
-        lnp_ped[b] = (uint8_t)(20u + b);                 /* (by default CC 20..30, phase 4's 20..25 as they were) */
-    if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V3 && lnp_setobj_xip->ped[LNP_PA0] == LNP_PED_OK)
-        memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA0);
-    else if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V3 && lnp_setobj_xip->ped[LNP_PA0 - 1u] == LNP_PED_OK)
-        memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA0 - 1u);   /* (before PUNCH: its 10, PUNCH on CC 30) */
-    lnp_quant = lnp_cin = 0;
-    if (lnp_setobj_xip && lnp_setobj_len == sizeof(lnp_setobj_t) && lnp_setobj_xip->ext[0] == LNP_EXT_OK) {
-        lnp_quant = lnp_setobj_xip->ext[1] & 3u, lnp_cin = lnp_setobj_xip->ext[2] & 1u;   /* (v0.3; before: NOW, OFF, */
-        lnp_ped[LNP_PA_END] = lnp_setobj_xip->ext[3], lnp_ped[LNP_PA_DROP] = lnp_setobj_xip->ext[4];   /* CC 31, 32) */
-    }
-    lnp_pfx = (uint8_t)(((lnp_set.rsv[2] >> 2) & 31u) < PUNCH_NFX ? (lnp_set.rsv[2] >> 2) & 31u : PX_STUT);
-    lnp_ped_sync();
 }

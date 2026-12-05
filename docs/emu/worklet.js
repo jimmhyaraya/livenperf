@@ -96,6 +96,19 @@ if (typeof registerProcessor === "function") {
       else if (m.type === "master") ex.web_master(m.value | 0);
       else if (m.type === "midi") ex.web_midi(m.data[0] | 0, m.data[1] | 0, m.data[2] | 0);
       else if (m.type === "visible") this.period = m.on ? 1 / 30 : 1 / 4;
+      else if (m.type === "sysex") this.sysex(m);
+    }
+
+    // the web editor's SysEx (index.html's bridge): one frame in, the firmware's reply out (none: an empty reply,
+    // as an FM-1 that does not answer; the editor times out). Needs the firmware's web_sysex exports
+    sysex(m) {
+      const ex = this.ex;
+      if (!ex.web_sysex) return;
+      const n = Math.min(m.bytes.length, 1024);
+      new Uint8Array(ex.memory.buffer, ex.web_sysex_buf(), n).set(m.bytes.slice(0, n));
+      const len = ex.web_sysex(n);
+      const out = len ? Array.from(new Uint8Array(ex.memory.buffer, ex.web_sysex_out(), len)) : [];
+      this.port.postMessage({ type: "sysex-reply", id: m.id, bytes: out });
     }
 
     publish() {
@@ -128,6 +141,8 @@ if (typeof registerProcessor === "function") {
         msg.sectors = storeSectors(new Uint8Array(mem, ex.web_nor(), ex.web_nor_size()));
       }
       if (msg.leds || msg.fb || msg.sectors || msg.load !== undefined) this.port.postMessage(msg, transfer);
+      const pushed = ex.web_sysex_idle ? ex.web_sysex_idle() : 0;   // WATCH's pushes, if the editor asked for them
+      if (pushed) this.port.postMessage({ type: "sysex-push", bytes: Array.from(new Uint8Array(mem, ex.web_sysex_out(), pushed)) });
     }
 
     // A click's down and up can arrive within one render quantum, but the FM-1's contacts never close for less than

@@ -392,3 +392,54 @@ EXPORT uint32_t web_screen_draws(void) { return web_draws; }
 EXPORT uint32_t web_now_ms(void) { return fm1_ms; }
 EXPORT uint32_t web_playing(void) { return song.playing; }
 EXPORT uint32_t web_sample_rate(void) { return FS; }
+
+/* the web editor (web/editor, through index.html's bridge and the worklet): a SysEx frame F0..F7 in, as the FM-1 takes
+ * it over USB (usb.c leaves it in sx_frame; ed_service answers in the main loop), the replies out as the FM-1 sends
+ * them (one or more frames F0..F7, one after the other). Contract v1, section 5 (web/editor/PROTOCOL.txt) */
+static uint8_t web_sx_in[1024], web_sx_out[4096];
+static uint32_t web_sx_n;
+static void rx_take(void)
+{
+    while (so_r != so_w) {
+        uint32_t pkt = sx_out_q[so_r % SXQ], cin = pkt & 15u, k, nb = cin == 4u || cin == 7u ? 3u : cin == 6u ? 2u : 1u;
+        so_r++;
+        for (k = 0; k < nb; k++)
+            if (web_sx_n < sizeof web_sx_out)
+                web_sx_out[web_sx_n++] = (uint8_t)(pkt >> (8u * (k + 1u)));
+    }
+}
+static void web_sx_service(void)                         /* (usb.c sends while configured only: so while it answers) */
+{
+    uint8_t c = usb.config;
+    usb.config = 1;
+    ed_service();
+    rx_take();
+    usb.config = c;
+}
+EXPORT uint8_t *web_sysex_buf(void) { return web_sx_in; }
+EXPORT uint8_t *web_sysex_out(void) { return web_sx_out; }
+EXPORT uint32_t web_sysex(uint32_t len)
+{
+    uint32_t a = len && web_sx_in[0] == 0xF0u ? 1u : 0u, b = len > sizeof web_sx_in ? sizeof web_sx_in : len;
+    web_sx_n = 0;
+    if (!web_booted)
+        return 0;
+    if (b > a && web_sx_in[b - 1u] == 0xF7u)
+        b--;
+    if (b - a > sizeof sx_frame)
+        return 0;
+    memcpy(sx_frame, web_sx_in + a, b - a);
+    sx_frame_len = b - a;
+    sx_ready = 1;
+    web_sx_service();
+    sx_ready = 0;                                        /* (a frame that is not the editor's: dropped) */
+    return web_sx_n;
+}
+EXPORT uint32_t web_sysex_idle(void)                     /* WATCH's pushes, without a request */
+{
+    web_sx_n = 0;
+    if (!web_booted)
+        return 0;
+    web_sx_service();
+    return web_sx_n;
+}
