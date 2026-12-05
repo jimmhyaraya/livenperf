@@ -307,15 +307,22 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     }
     if (!lnp_ron)
         return 0;
-    if (st != 0xB0u && !((lnp_rmap[code >> 5] >> (code & 31u)) & 1u) && ch + 1u != (uint32_t)song.g[G_DRCH] &&
-        (lnp_kb_pick || (kb_grid && is_drum(TSEL)))) {    /* the keys the FM-1's own are buttons for now (the STAGE's */
-        for (r = d1; r < 53u; r += 12u)                   /* pick, the drums' GRID): the key of the same place, F3..G5 */
-            ;
-        while (r > 79u)
-            r -= 12u;
+    if (st != 0xB0u && (v ? !((lnp_rmap[code >> 5] >> (code & 31u)) & 1u) && ch + 1u != (uint32_t)song.g[G_DRCH] &&
+                                (lnp_kb_pick || (kb_grid && is_drum(TSEL)))
+                          : (lnp_rkey[d1 >> 5] >> (d1 & 31u)) & 1u)) {
+        for (r = d1; r < 53u; r += 12u)                   /* the keys the FM-1's own are buttons for now (the STAGE's */
+            ;                                             /* pick, the drums' GRID): the key of the same place, F3..G5; */
+        while (r > 79u)                                   /* its note-off follows its note-on, not the mode of then (a */
+            r -= 12u;                                     /* note played as music stops as music) */
+        if (v)
+            lnp_rkey[d1 >> 5] |= 1u << (d1 & 31u);
+        else
+            lnp_rkey[d1 >> 5] &= ~(1u << (d1 & 31u));
         lk_push(KB_GRID, r - 53u, v != 0u);
         return 1;
     }
+    if (st != 0xB0u && v)                                 /* (a note-on as music: its note-off, music) */
+        lnp_rkey[d1 >> 5] &= ~(1u << (d1 & 31u));
     if (!((lnp_rmap[code >> 5] >> (code & 31u)) & 1u))
         return 0;
     for (i = 0; i < LNP_RC; i++)
@@ -331,15 +338,18 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     } else if (i < LNP_RC_FLT) {                          /* a knob: steps, by panel.c's role (EN_*: SELECT 0, ALGORITHM */
         static const uint8_t ROLE[7] = {3, 4, 5, 6, 0, 2, 1};   /* 1, PRESETS 2, KNOB 1..4 3..6) */
         r = ROLE[i - LNP_RC_K1];
+        int32_t n = 0;
         if (lnp_rmode == 1u)
-            lnp_rsteps[r] = (int16_t)(lnp_rsteps[r] + (int32_t)v - 64);
+            n = (int32_t)v - 64;
         else if (lnp_rmode == 2u)
-            lnp_rsteps[r] = (int16_t)(lnp_rsteps[r] + (v < 64u ? (int32_t)v : (int32_t)v - 128));
+            n = v < 64u ? (int32_t)v : (int32_t)v - 128;
         else {                                            /* ABS: the move since the last value (after 1 s still, or */
             if (fm1_ms - lnp_rlast_t[r] < 1000u)          /* the first: where it is, no jump) */
-                lnp_rsteps[r] = (int16_t)(lnp_rsteps[r] + (int32_t)v - lnp_rlast[r]);
+                n = (int32_t)v - lnp_rlast[r];
             lnp_rlast[r] = (uint8_t)v, lnp_rlast_t[r] = fm1_ms;
         }
+        n += lnp_rsteps[r];                               /* (a page that never reads that knob: held at +-512) */
+        lnp_rsteps[r] = (int16_t)(n > 512 ? 512 : n < -512 ? -512 : n);
     } else {
         lnp_rdv[i - LNP_RC_FLT] = (uint8_t)(0x80u | v);
     }

@@ -901,7 +901,14 @@ int main(int argc, char **argv)
             round_trip();
         } else if (mode == 5) {
             uint32_t k = 1 + rn(16), j;
-            for (j = 0; j < k; j++) midi_rand();
+            for (j = 0; j < k; j++) {
+                midi_rand();
+                if (rn(4) == 0) {                 /* the audio side reads it now and then while the STAGE picks */
+                    lnp_kb_pick = rn(3) == 0;     /* (a note-off follows its note-on, not the mode of then; the */
+                    aud(1);                       /* UI clears it each frame; not in the repro's log) */
+                    lnp_kb_pick = 0;
+                }
+            }
             if (rn(3) == 0) uart_rand();
             if (rn(2) == 0) aud(1 + rn(4));
             after();
