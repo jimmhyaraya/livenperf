@@ -142,5 +142,7 @@ await t("a file from someone else: keep this FM-1's pedal and remote maps", asyn
   st.fromFile(f, true);
   assert.equal(st.setobj.ped[0], 50); assert.equal(st.songs[0].bpm, 70); assert.equal(st.setobj.raw[3773], 5);
   st.fromFile(f, false); assert.equal(st.setobj.ped[0], 99);
+  assert.equal(st.source, "device"); assert.ok(st.changeCount() > 0);   // (QA E13: still the device's copy, still to send)
+  st.fromFile(f, false); assert.equal(st.source, "device"); assert.ok(st.changeCount() > 0);
 });
 console.log(`protocol: ${n} tests OK`);

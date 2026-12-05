@@ -148,6 +148,7 @@ export class Store {
     const base = this.base;
     this.setObjects(objs);
     if (this.source === "device") this.base = base;
+    else this.source = "file";
     if (keepMaps && prev) {
       const S = LNP.SETOBJ, so = this.setobj;
       so.ped = prev.ped.slice(); so.showCh = prev.showCh; so.pcOff = prev.pcOff;
@@ -155,6 +156,5 @@ export class Store {
       raw.set(so.raw.subarray(0, S.size)); raw.set(prev.raw.subarray(S.size), S.size);   // (rmt[]: the device's)
       so.raw = raw;
     }
-    else this.source = "file";
   }
 }

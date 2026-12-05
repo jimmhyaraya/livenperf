@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js?v=0bf774ae";
-import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=0bf774ae";
+import { LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js?v=9c023096";
+import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=9c023096";
 
 const SONG_IDS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);
 const ALL_IDS = [...SONG_IDS, LNP.OBJ_SETLIST];
@@ -148,6 +148,7 @@ export class Store {
     const base = this.base;
     this.setObjects(objs);
     if (this.source === "device") this.base = base;
+    else this.source = "file";
     if (keepMaps && prev) {
       const S = LNP.SETOBJ, so = this.setobj;
       so.ped = prev.ped.slice(); so.showCh = prev.showCh; so.pcOff = prev.pcOff;
@@ -155,6 +156,5 @@ export class Store {
       raw.set(so.raw.subarray(0, S.size)); raw.set(prev.raw.subarray(S.size), S.size);   // (rmt[]: the device's)
       so.raw = raw;
     }
-    else this.source = "file";
   }
 }
