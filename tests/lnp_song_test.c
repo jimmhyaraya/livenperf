@@ -1913,18 +1913,36 @@ int main(void)
             }
             song.playing = 0;
             frames(2);
-            fm1_ms += 200;                               /* a CC the map does not use (an expression pedal), 5 ms */
-            lnp_on_show_msg(0xB0u, 15u, 7u, 90u);        /* before a press: the press dropped */
+            fm1_ms += 200;                               /* two CCs the map does not use, 5 ms before a press: the */
+            lnp_on_show_msg(0xB0u, 15u, 7u, 90u);        /* press dropped */
+            lnp_on_show_msg(0xB0u, 15u, 11u, 90u);
             fm1_ms += 5;
             lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
             frames(3);
-            CHECK(lnp_cur == c0, "burst: CC 7, then SONG+ 5 ms later: dropped");
+            CHECK(lnp_cur == c0, "burst: CC 7 and 11, then SONG+ 5 ms later: dropped");
             fm1_ms += 200;
             lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
             fm1_ms += 10;                                /* (and 10 ms after it) */
             lnp_on_show_msg(0xB0u, 15u, 7u, 91u);
+            lnp_on_show_msg(0xB0u, 15u, 11u, 91u);
             frames(3);
-            CHECK(lnp_cur == c0, "burst: SONG+, then CC 7 10 ms later: dropped");
+            CHECK(lnp_cur == c0, "burst: SONG+, then CC 7 and 11 10 ms later: dropped");
+            {                                            /* (Auditor B3) an expression pedal on the Show channel: CC 7 */
+                uint32_t e;                              /* every 5 ms around a press; the press acts, once */
+                fm1_ms += 200;
+                for (e = 0; e < 40u; e++) {
+                    lnp_on_show_msg(0xB0u, 15u, 7u, 40u + e);
+                    if (e == 20u)
+                        lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
+                    fm1_ms += 5;
+                    if (!(e % 3u))
+                        lnp_poll();
+                }
+                frames(3);
+                CHECK(lnp_cur != c0, "burst: an expression pedal's CC 7 moving, SONG+ acts");
+                PED(20 + LNP_PA_SONGD, 127);
+                CHECK(lnp_cur == c0, "burst: and SONG- back");
+            }
             fm1_ms += 200;
             lnp_on_show_msg(0xB0u, 15u, 7u, 92u);
             fm1_ms += 30;                                /* 30 ms apart: a press */

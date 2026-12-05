@@ -273,8 +273,11 @@ static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
         }
         return 1;
     }
-    if (st == 0xB0u || st == 0x90u)                      /* (a CC / NOTE the map does not use: a burst, near a pedal) */
-        lnp_munm = lnp_mlast = fm1_ms;
+    if (st == 0xB0u || st == 0x90u) {                    /* a CC / NOTE the map does not use: a burst when another number */
+        if (code != lnp_mun_c && fm1_ms - lnp_mun_t < LNP_BURST)   /* comes within LNP_BURST (an expression pedal */
+            lnp_munm = lnp_mlast = fm1_ms;                /* repeats its one number: not one, Auditor B3) */
+        lnp_mun_c = (uint16_t)code, lnp_mun_t = fm1_ms;
+    }
     return 0;
 }
 

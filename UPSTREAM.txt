@@ -82,6 +82,9 @@ editor.c      ed_bk_obj           lnp_on_bk_obj()               40..49: read whe
 editor.c      ed_backup (LIST)    lnp_on_bk_list()              what waits to be saved, first (stopped, no Show)
 editor.c      ed_backup (PUT)     lnp_on_bk_id()                a begin for 40..49 is taken
 editor.c      ed_bk_commit        lnp_on_bk_commit()            40..49 checked, stored, read again
+editor.c      ed_flash_busy       lnp_flash_busy()              no flash write while playing or in Show
+editor.c      ed_backup (PUT)     lnp_flash_rc()                a begin refused at once: 3 playing, 6 Show
+editor.c      SMP_BEGIN..END      lnp_flash_busy(), lnp_flash_rc()  the samples as every other write (6.)
 ui_draw.c     graph_signature     lnp_sig()                     redraw LIVEnPERF's pages when they change
 ui_draw.c     draw_graph          lnp_on_draw_graph(),          the drums' pages in the standard frame; the
                                   lnp_drum_hint(), lnp_on_graph()  "DRUM TRACK" hint; LIVEnPERF's pages
@@ -187,6 +190,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   SLOOP 2.8.5 its own way; tests/lnp_upstream_test.c keeps them. (01bc1c0)
 - midi_uart.c um_drain / um_find: after a TRS ring overrun the input stayed deaf; it now finds the next message
   (LIVEnPERF's fix). Felucca #264 / #258 / #269 do not apply to SLOOP's input path; tests/lnp_trs_test.c. (3e3296c)
+- editor.c SMP_BEGIN / SMP_ERASE / SMP_WRITE / SMP_END: SLOOP erased and wrote the sample slots with no ed_flash_busy check,
+  so a sample upload while playing cut the audio for ~50 ms per sector (LIVEnPERF's fix: refused, 3 playing, 6
+  Show; an upload cut off by PLAY must start again with SMP_BEGIN); tests/lnp_bk_test.c. (Auditor B1)
 - Not ported: the timestamped USB queue behind Felucca's external-clock fix (a fixed 0-15 ms lag remains with an
   external clock).
 

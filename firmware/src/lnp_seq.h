@@ -74,11 +74,13 @@ static volatile uint8_t lnp_mch, lnp_mpc_off;      /* the channel + 1 (0 OFF); 1
 static volatile uint16_t lnp_mq[LNP_MQ];
 static volatile uint8_t lnp_mq_w, lnp_mq_r;
 /* the burst filter (Jim, 2026-12-05: a controller that sends all its CCs again on a preset change must not step the
- * show): the pedal map's messages wait until LNP_BURST ms pass with none; two codes or more in that time, or a CC
- * of the Show channel the map does not use, and the lot is dropped (lnp_midi.c). The ms of the first one waiting,
+ * show): the pedal map's messages wait until LNP_BURST ms pass with none; two codes or more in that time, or two CCs
+ * / NOTEs of the Show channel the map does not use (two numbers: an expression pedal is one), and the lot is dropped
+ * (lnp_midi.c). The ms of the first one waiting,
  * of the last one, of the last CC / NOTE the map does not use; TAP's beat taken at its press (1), applied (2) */
 #define LNP_BURST 20u
-static volatile uint32_t lnp_mfirst, lnp_mlast, lnp_munm = 0x80000000u;
+static volatile uint32_t lnp_mfirst, lnp_mlast, lnp_munm = 0x80000000u, lnp_mun_t = 0x80000000u;
+static volatile uint16_t lnp_mun_c = 0xFFFFu;           /* (the last CC / NOTE not mapped, its ms: two numbers, a burst) */
 static volatile uint8_t lnp_tq;
 static volatile uint32_t lnp_tq_beat, lnp_tq_pos;
 /* phase 8 (the pedalboard, GLO > MIDI 5): which CCs (codes 0..127) and NOTEs (128 + n) of the Show channel are mapped

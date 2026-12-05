@@ -470,7 +470,7 @@ static const uint8_t ED_BK_IDS[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 32, 33
                                                                                       * 10: MIDI LEARN (2.6) */
 
 /* a flash erase silences the audio for ~50 ms and stalls USB: only while stopped (as the panel) */
-UI_SMALL static uint32_t ed_flash_busy(void) { return song.playing || transport_req; }
+UI_SMALL static uint32_t ed_flash_busy(void) { return lnp_flash_busy(); }   /* (LIVEnPERF: in Show too, lnp_bk.c) */
 
 UI_SMALL static uint32_t ed_bk_commit(void)
 {
@@ -612,6 +612,8 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
         rc = 1;
         if (!flash_ok) {
             rc = 4;
+        } else if (op == 0u && lnp_flash_busy()) {
+            rc = lnp_flash_rc();                          /* (LIVEnPERF: 3 playing, 6 SHOW: refused at once) */
         } else if (op == 0u && na == 12u && (id <= 11u || lnp_on_bk_id(id))) {  /* begin: id, length (5), CRC-32 (5) */
             len = ed_bk_r32(a + 2);
             if (id >= 2u || len) {                        /* (the working project and the settings are never empty) */
@@ -813,7 +815,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         uint32_t rc;
         if (na < 1u || a[0] >= LNP_SMP_SLOTS || !flash_ok)
             return;
-        rc = ed_smp_erase(a[0], cmd == ED_SMP_ERASE) ? 1u : 0u;
+        rc = lnp_flash_busy() ? lnp_flash_rc() : ed_smp_erase(a[0], cmd == ED_SMP_ERASE) ? 1u : 0u;   /* (LIVEnPERF: 3 playing, 6 SHOW) */
         ed_smp_open[a[0]] = (uint8_t)(cmd == ED_SMP_BEGIN && !rc);
         ed_b(a[0]);
         ed_b(rc);
@@ -829,7 +831,10 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             rc = 1;
         else if (usr_nz[a[0]] || !ed_smp_open[a[0]])
             rc = 4;                                        /* slot in use: SMP_BEGIN first (voices read it) */
-        else {
+        else if (lnp_flash_busy()) {                       /* (LIVEnPERF: playing, the upload stopped: an erase cuts */
+            ed_smp_open[a[0]] = 0;                         /* the audio; SMP_BEGIN again) */
+            rc = 4;
+        } else {
             if (!(off & 0xFFFu))                           /* first write into a sector: erase it */
                 rc = fl_erase4k_quiet(ed_smp_slot(a[0]) + off, &took) ? 2u : 0u;
             if (!rc && fl_write(ed_smp_slot(a[0]) + off, ed_smp_buf, len))
@@ -845,6 +850,8 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
     case ED_SMP_END:                                       /* slot, pack7 header -> slot, rc */
         if (na < 2u || a[0] >= LNP_SMP_SLOTS || !flash_ok)
             return;
+        if (lnp_flash_busy())                              /* (LIVEnPERF: playing or Show since the last write: */
+            ed_smp_open[a[0]] = 0;                         /* the header not written, 6: SMP_BEGIN again) */
         ed_b(a[0]);
         ed_b((uint32_t)ed_smp_end(a[0], a + 1, na - 1u));
         break;

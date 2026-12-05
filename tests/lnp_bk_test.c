@@ -6,6 +6,10 @@
  *   - BK_GET reads them as stored; BK_PUT of what was read is taken back (rc 0)
  *   - a bank and a setlist changed and sent: stored, read again, the song loaded again from them
  *   - what is not valid is refused (rc 2) and nothing changes; while playing rc 3; a begin for 50: rc 5
+ *   - the unit's own use of the staging buffer: the unsaved check leaves an object being sent alone, a save cuts the
+ *     transfer off (rc 5); in Show nothing is written (rc 6, at the begin), the samples neither (Auditor B0, B1, B2)
+ *   - a song made in the editor with empty sounds: its tracks keep the sounds they have, what is changed on them
+ *     is marked unsaved and saved into those sounds (QA D2)
  *   - STATS (lnp_stats.c) reads the counters, STATS_CLR puts the counts of trouble back to 0; nothing written */
 #include "editor_host.c"
 
@@ -66,6 +70,7 @@ static uint32_t bk_get(uint32_t id, uint8_t *out, uint32_t len)   /* the bytes r
     }
     return got;
 }
+static void (*between)(void);                           /* what the unit does between two blocks of a PUT (0: nothing) */
 static uint32_t bk_put(uint32_t id, const uint8_t *p, uint32_t len)   /* the commit's rc (or the step's that failed) */
 {
     uint8_t a[700];
@@ -78,6 +83,8 @@ static uint32_t bk_put(uint32_t id, const uint8_t *p, uint32_t len)   /* the com
         uint32_t c = len - pos > 256 ? 256 : len - pos;
         n = 0; a[n++] = 1; a[n++] = (uint8_t)id; n += w35(a + n, pos);
         n += pack7(a + n, p + pos, c);
+        if (between)
+            between();
         ed(ED_BK_PUT, a, n);
         if (rx_n < 9 || rx_last[7])
             return rx_n < 9 ? 98u : rx_last[7];
@@ -87,6 +94,16 @@ static uint32_t bk_put(uint32_t id, const uint8_t *p, uint32_t len)   /* the com
     return rx_n < 9 ? 97u : rx_last[7];
 }
 
+static void ui_400ms(void) { fm1_ms += 400; frames(2); }   /* the header's unsaved check (every 300 ms) runs */
+static uint32_t saves_left;
+static void a_save(void)                                 /* a part changed on the unit, saved by itself 1.5 s later */
+{
+    if (saves_left && !--saves_left) {
+        lnp_set_touch();
+        fm1_ms += 1600;
+        frames(2);
+    }
+}
 static lnp_setobj_t so, so2;
 static lnp_song_t bank[LNP_PER_BANK], bank2[LNP_PER_BANK];
 
@@ -208,6 +225,88 @@ int main(void)
     CHECK(bk_list() == 24 && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
     for (i = 0; i < 8u; i++)
         CHECK(list_len[42 + i] == (i == 0u ? sizeof bank : 0u), "LIST: bank %u", (unsigned)(i + 2));
+
+    /* (Auditor B2) the staging buffer is the unit's too: the header's unsaved check between the blocks leaves the
+     * object alone; a save on the unit cuts the transfer off (rc 5: sent again), never a CRC gone wrong */
+    memcpy(bank, lnp_bank_xip[0], sizeof bank);
+    memset(bank[0].name, 0, sizeof bank[0].name);
+    memcpy(bank[0].name, "SET OPEN", 8);
+    bank[0].bpm = 97;
+    song.g[G_SWING] = 33;                                /* (the song loaded with a change: its capture differs) */
+    between = ui_400ms;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 0 && memcmp(lnp_bank_xip[0], bank, sizeof bank) == 0,
+          "B2: frames of 400 ms between the blocks: the bank taken as sent");
+    saves_left = 3;
+    between = a_save;
+    CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2) == 5u, "B2: a save on the unit during the transfer: rc 5");
+    between = 0;
+    CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2) == 0, "B2: sent again: rc 0");
+    /* (Auditor B0, B1) in Show, nothing written: rc 6 (3 playing); the samples neither while playing nor in Show */
+    w = fl_erases + fl_progs;
+    lnp_show = 1;
+    CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 6, "B0: in Show (stopped): rc 6 at the begin");
+    song.playing = 1;
+    CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 6, "B0: in Show and playing: rc 6");
+    song.playing = 0;
+    {
+        uint8_t a[2] = {0, 0};
+        ed(ED_SMP_BEGIN, a, 1);
+        CHECK(rx_n >= 8 && rx_last[6] == 6u, "B1: SMP_BEGIN in Show: rc 6");
+        lnp_show = 0;
+        song.playing = 1;
+        ed(ED_SMP_ERASE, a, 1);
+        CHECK(rx_n >= 8 && rx_last[6] == 3u, "B1: SMP_ERASE playing: rc 3");
+        song.playing = 0;
+        ed(ED_SMP_BEGIN, a, 1);                          /* begun stopped, Show before the header: not written */
+        CHECK(rx_n >= 8 && rx_last[6] == 0u, "B1: SMP_BEGIN stopped: rc 0");
+        w = fl_erases + fl_progs;
+        lnp_show = 1;
+        {
+            uint8_t h[600];
+            memset(h, 0, sizeof h);
+            h[0] = 0;
+            ed(ED_SMP_END, h, 1 + 2 + 480 * 8 / 7);
+        }
+        CHECK(rx_n >= 8 && rx_last[6] == 6u, "B1: SMP_END in Show: rc 6 (begin again)");
+        lnp_show = 0;
+    }
+    CHECK(fl_erases + fl_progs == w, "B0, B1: nothing written");
+
+    /* (QA D2) a song made in the editor: its sounds empty, its part on sounds 1 and 2 (as the web editor sends a new
+     * song). Loaded, its tracks keep the sounds they had and are those sounds: nothing unsaved; a change marked, and
+     * saved into the sounds */
+    {
+        int16_t lv;
+        memcpy(bank, lnp_bank_xip[0], sizeof bank);
+        bank[2] = bank[0];
+        memset(bank[2].name, 0, sizeof bank[2].name);
+        memcpy(bank[2].name, "NEW", 3);
+        for (i = 0; i < LNP_SND; i++)
+            if (bank[2].snd[i].kind == LNP_SND_PART)
+                memset(&bank[2].snd[i], 0, sizeof bank[2].snd[i]);
+        memcpy(&so, lnp_setobj_xip, sizeof so);
+        so.scn[2][0] = so.scn[0][0];
+        so.scn[2][0].snd[0] = 0, so.scn[2][0].snd[1] = 1, so.scn[2][0].snd[2] = LNP_NONE;
+        CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 0 && bk_put(40, (const uint8_t *)&so, sizeof so) == 0,
+              "D2: the new song and its part sent");
+        trk[0].p[P_MUTE] = 0, trk[1].p[P_MUTE] = 0;
+        lv = trk[0].p[P_LEVEL];
+        lnp_load_now(2);
+        frames(2);
+        ui_400ms();
+        CHECK(lnp_cur == 2 && !trk[0].p[P_MUTE] && !trk[1].p[P_MUTE] && trk[2].p[P_MUTE] && lnp_tsnd[0] == 0 &&
+                  lnp_tsnd[1] == 1 && trk[0].p[P_LEVEL] == lv && !lnp_unsaved(),
+              "D2: loaded, T1 and T2 heard with the sounds they had, T3 silent, nothing unsaved");
+        trk[0].p[P_LEVEL] = (int16_t)(lv > 60 ? 40 : 90);
+        ui_400ms();
+        CHECK(lnp_unsaved(), "D2: T1's level changed: unsaved");
+        CHECK(lnp_put(2, 1) == 0 && lnp_bank_xip[0][2].snd[0].kind == LNP_SND_PART &&
+                  lnp_bank_xip[0][2].snd[0].p[P_LEVEL] == trk[0].p[P_LEVEL] && lnp_bank_xip[0][2].snd[1].kind == LNP_SND_PART &&
+                  lnp_bank_xip[0][2].snd[2].kind == LNP_SND_EMPTY,
+              "D2: saved: sounds 1 and 2 are T1's and T2's, 3 still empty");
+        ui_400ms();
+        CHECK(!lnp_unsaved(), "D2: saved: nothing unsaved");
+    }
 
     /* STATS (96) and STATS_CLR (97, lnp_stats.c): version 1, LNP_ST_N values of 5 x 7 bits; read only */
     {

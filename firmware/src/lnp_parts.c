@@ -540,7 +540,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     lnp_fill_s = LNP_S_NONE;
     lnp_gen++;
     ui.force = 1;
-    lnp_load_crc = lnp_cap_crc();                        /* (what the load gave: not "unsaved", QA D1) */
+    lnp_load_crc = LNP_ED_STAGING() ? LNP_CRC_LATER : lnp_cap_crc();   /* (what the load gave: not "unsaved", QA D1) */
     lnp_name(k, nm);
     ui_say("SONG ", nm);
 }
@@ -613,8 +613,10 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
     sc = &lnp_scn[n];
     for (t = 0; t < NPART; t++) {
         uint32_t w = sc->snd[t];
-        if (w < LNP_SND && s->snd[w].kind == LNP_SND_PART) {
-            if (lnp_tsnd[t] != w) {
+        if (w < LNP_SND && s->snd[w].kind != LNP_SND_DRUM) {   /* (an empty sound, a song made in the editor: the
+                                                         * track keeps the sound it has and is it, so what is
+                                                         * changed on it is captured and saved; QA D2) */
+            if (lnp_tsnd[t] != w && s->snd[w].kind == LNP_SND_PART) {
                 lnp_ovr &= (uint16_t)~LNP_OVR_T(t);       /* (a new sound: its own arp and sends) */
                 lnp_sound_to(&trk[t], s, &s->snd[w], cut);
             }

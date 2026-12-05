@@ -12,6 +12,11 @@
 #define LNP_SETVER 3u                                    /* the song's (LNP_VER), the setlist object's (with ext[]) */
 static void ed_b(uint32_t v);                            /* (editor.c, after this file) */
 
+/* the editor writes the flash (a sector erase: the audio and MIDI stopped ~50 ms) only stopped and out of Show (Auditor
+ * B0, B1: editor.c ed_flash_busy, the samples' upload) */
+/* why the editor may not write the flash now: 6 SHOW (nothing saved there, Jim 2026-12-05), 3 playing, 0 free */
+UI_SMALL static uint32_t lnp_flash_rc(void) { return lnp_show ? 6u : song.playing || transport_req ? 3u : 0u; }
+UI_SMALL static uint32_t lnp_flash_busy(void) { return lnp_flash_rc() != 0u; }
 UI_SMALL static int lnp_bk_txt(const char *s, uint32_t n)   /* ASCII 32..126, then only 0s */
 {
     uint32_t i = 0;
@@ -115,14 +120,14 @@ UI_SMALL static void lnp_bk_reload(void)
     ui.force = 1;
 }
 /* BK_PUT's commit of 40..49 (raw: the staging RAM, n bytes, its CRC checked): editor.c's rc (0 ok, 1 not ours, 2 not
- * valid, 3 playing, 4 flash) */
+ * valid, 3 playing, 4 flash, 6 SHOW) */
 UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint32_t n)
 {
     uint32_t set = id == LNP_BK_SET, sn;
     if (!lnp_on_bk_id(id))
         return 1;
-    if (song.playing || transport_req)
-        return 3;
+    if (lnp_flash_busy())
+        return lnp_flash_rc();
     if (set ? !lnp_bk_set_ok((const lnp_setobj_t *)raw, n) : !lnp_bk_bank_ok((const lnp_song_t *)raw, n))
         return 2;
     lnp_hdr_t0 = 0;                                      /* (SONG / NAME not saved yet: what was sent wins) */

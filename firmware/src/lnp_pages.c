@@ -47,7 +47,7 @@ UI_SMALL static void lnp_hdr_touch(void) { lnp_hdr_t0 = fm1_ms | 1u; }
 UI_SMALL static int lnp_put_hdr(uint32_t k)
 {
     uint32_t b = k / LNP_PER_BANK, i;
-    lnp_song_t *bk = (lnp_song_t *)up_stage(), *s;
+    lnp_song_t *bk = (lnp_song_t *)lnp_stage_buf(), *s;
     int rc = 3;
     lnp_hdr_t0 = 0;
     if (k >= LNP_SONGS || !lnp_used(k))
@@ -78,7 +78,7 @@ UI_SMALL static int lnp_put_hdr(uint32_t k)
 UI_SMALL static int lnp_put_snd(uint32_t n, uint32_t t)
 {
     uint32_t k = lnp_cur, b = k / LNP_PER_BANK;
-    lnp_song_t *bk = (lnp_song_t *)up_stage();
+    lnp_song_t *bk = (lnp_song_t *)lnp_stage_buf();
     int rc = 3;
     lnp_pv_end(1);                                       /* (what the track had, not what is heard) */
     if (k >= LNP_SONGS || !lnp_used(k) || n >= LNP_SND)

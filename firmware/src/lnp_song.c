@@ -162,6 +162,22 @@ UI_SMALL static int lnp_st_save(uint32_t obj, const void *p, uint32_t n)   /* st
 #else
 static uint32_t lnp_flash_max, lnp_flash_n;
 #endif
+/* the staging buffer (project.c up_stage, proj_tmp) is the editor's too: BK_PUT gathers an object there, LIST keeps
+ * the working project's snapshot (object 0) there (editor.c, the same two flags: tentative definitions). A save on the
+ * unit takes it: the transfer is cut off, the editor answered rc 5 (it sends again, Auditor B2) instead of a CRC wrong */
+#if FELUCCA_FLASH
+static uint8_t ed_bk_valid, ed_bk_put;
+#define LNP_ED_STAGING() (ed_bk_put)
+#else
+#define LNP_ED_STAGING() 0
+#endif
+UI_SMALL static void *lnp_stage_buf(void)
+{
+#if FELUCCA_FLASH
+    ed_bk_put = 0, ed_bk_valid = 0;
+#endif
+    return up_stage();
+}
 UI_SMALL static void lnp_bank_find(uint32_t b)
 {
     const void *p = 0;
@@ -202,6 +218,7 @@ static void lnp_capture(lnp_song_t *s, uint32_t k);
 static char lnp_nm[13];                          /* NAME: the loaded song's name under edit (lnp_nm_sync) */
 static uint8_t lnp_nm_for = LNP_NONE, lnp_nm_pos;
 static uint8_t lnp_grid_sel;                     /* the track selected before SEQ opened the GRID (+ 1), 0: none */
+#define LNP_CRC_LATER 2u                         /* (lnp_load_crc: taken at the next look; a CRC taken is odd) */
 static uint32_t lnp_load_crc;                     /* (lnp_unsaved) the song as loaded, a save's CRC of it; 0: as stored */
 static uint32_t lnp_hdr_t0;                      /* SONG / NAME: (fm1_ms | 1) of the last change not saved yet, 0: none */
 static void lnp_nm_to(lnp_song_t *s);
@@ -220,7 +237,7 @@ static void lnp_load_now(uint32_t k);
 UI_SMALL static int lnp_put(uint32_t k, int cap)
 {
     uint32_t b = k / LNP_PER_BANK;
-    lnp_song_t *bk = (lnp_song_t *)up_stage();
+    lnp_song_t *bk = (lnp_song_t *)lnp_stage_buf();
     int rc = 3;
     if (k >= LNP_SONGS)
         return 1;
@@ -272,7 +289,7 @@ UI_SMALL static void lnp_set_clean(void)                 /* only songs that exis
 /* the setlist object: the set, every song's scenes as stored, the loaded song's from RAM; staged as a bank is */
 UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object as it is now, staged (up_stage) */
 {
-    lnp_setobj_t *o = (lnp_setobj_t *)up_stage();
+    lnp_setobj_t *o = (lnp_setobj_t *)lnp_stage_buf();
     lnp_set.magic = LNP_SET_MAGIC;
     memset(o, 0, sizeof *o);
     if (lnp_setobj_xip)

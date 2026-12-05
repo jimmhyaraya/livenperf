@@ -475,22 +475,30 @@ UI_SMALL static uint32_t lnp_home_held(void)            /* 0..1000 of the 3 s (t
 
 /* RF-11: the loaded song's sound changed since it was saved (its record recaptured in the staging buffer and
  * compared). No song loaded: nothing to lose */
-UI_SMALL static uint32_t lnp_cap_crc(void)               /* the song loaded as a save would write it now: its CRC */
+/* the song loaded as a save would write it now: its CRC (0: as stored). Captured in the staging buffer: not while the
+ * editor gathers an object there (the last one then, Auditor B2) */
+UI_SMALL static uint32_t lnp_cap_crc(void)
 {
+    static uint32_t last;
     const lnp_song_t *o;
     lnp_song_t *s;
+    if (LNP_ED_STAGING())
+        return last;
     if (lnp_cur == LNP_NONE || !(o = lnp_song(lnp_cur)))
-        return 0;
+        return last = 0;
     s = (lnp_song_t *)up_stage();
     memcpy(s, o, sizeof *s);
     lnp_capture(s, lnp_cur);
-    return memcmp(s, o, sizeof *s) ? st_crc32(s, sizeof *s) | 1u : 0u;   /* (0: as stored) */
+    return last = memcmp(s, o, sizeof *s) ? st_crc32(s, sizeof *s) | 1u : 0u;
 }
 /* changed since it was stored or loaded: a song loaded as stored can still differ from what a save writes (QA D1:
- * one written by the web editor, a value clamped on the load); what the load gave counts as saved */
+ * one written by the web editor, a value clamped on the load); what the load gave counts as saved (loaded while the
+ * editor was sending: taken at the first look after) */
 UI_SMALL static int lnp_unsaved(void)
 {
     uint32_t c = lnp_cap_crc();
+    if (lnp_load_crc == LNP_CRC_LATER && !LNP_ED_STAGING())
+        lnp_load_crc = c;
     return c && c != lnp_load_crc;
 }
 /* RF-11 asked: GLO saves the song and goes on to Show, EDIT puts the saved song back and goes on, HOME cancels.
