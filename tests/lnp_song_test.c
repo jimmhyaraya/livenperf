@@ -587,7 +587,8 @@ int main(void)
                 frames(2);
                 encs[panel.enc[EN_K1]] += 1;
                 frames(2);
-                CHECK(lnp_repk == 0xFFu, "SETLIST, KNOB 1: the pick dropped");
+                CHECK(lnp_repk == 0xFFu && lnp_act == 0u, "SETLIST, KNOB 1: the pick dropped, KNOB 4 on ENTER (%u)",
+                      (unsigned)lnp_act);
             }
             lnp_stage = 1;
         }
@@ -798,6 +799,13 @@ int main(void)
             frames(2);
         }
         CHECK(drum_page == 0u, "SELECT back: the GRID (7.2)");
+        go_home();                                       /* (review R2-1) EDIT on DR from STAGE in rehearsal: KIT */
+        lnp_stage = 1;
+        song.sel = TRK_DRUM;
+        drum_page = 0;
+        press(B_EDIT);
+        CHECK(!lnp_stage && on_drum_page() && drum_page == 1u, "DR selected, STAGE, EDIT: KIT (%u, stage %u)", drum_page,
+              (unsigned)lnp_stage);
         open_page(GR_LSND);                              /* (review B1) EDIT on DR from a song page: KIT, not the GRID */
         song.sel = TRK_DRUM;
         drum_page = 0;

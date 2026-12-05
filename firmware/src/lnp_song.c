@@ -1716,13 +1716,16 @@ UI_SMALL static void lnp_cols_set(void)
     str_cpy(u, "/", 8);
     fmt_int(u + 1, (int32_t)lnp_set.n);
     draw_column(0, "POS", on ? val : nw ? "NEW" : "ADD", on ? u : "", VAL(0u), -1, ICON_AUTO);
-    if (on)
-        lnp_slot_label(val, lnp_repk < LNP_SONGS ? lnp_repk : s);
+    if (on && lnp_repk < LNP_SONGS) {                  /* (a pick not yet CHANGEd: S03?) */
+        lnp_slot_label(val, lnp_repk);
+        str_cpy(val + str_len(val), "?", 2);
+    } else if (on)
+        lnp_slot_label(val, s);
     else if (!nw && lnp_addk < LNP_SONGS && lnp_used(lnp_addk))   /* (the ADD row: the song SAVE adds) */
         lnp_slot_label(val, lnp_addk);
     else
         str_cpy(val, "--", sizeof val);
-    draw_column(1, on && lnp_repk < LNP_SONGS ? "SONG ?" : "SONG", val, "", VAL(1u), -1, ICON_AUTO);
+    draw_column(1, "SONG", val, "", VAL(1u), -1, ICON_AUTO);
     draw_column(2, "MOVE", on ? "<>" : "--", "", on ? C_HI : C_DIM, -1, ICON_AUTO);
     if (on)
         lnp_act_cols(3);
@@ -2113,6 +2116,8 @@ UI_SMALL static void lnp_knob_set(uint32_t slot, int32_t steps)
     if (slot == 0u) {
         lnp_pos = (uint8_t)clamp((int32_t)lnp_pos + steps, 0, lnp_set.n + 1);
         ui.arm = 0;
+        if (lnp_repk < LNP_SONGS && lnp_act == 3u)
+            lnp_act = 0;                                 /* (review R2-2: the pick dropped, KNOB 4 back on ENTER) */
         lnp_repk = 0xFFu;
     } else if (slot == 1u) {                         /* the song at POS: the next / previous saved one (ADD row: the one
                                                       * SAVE adds; ACTION REMOVE takes a position out) */

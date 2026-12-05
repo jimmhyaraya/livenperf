@@ -151,7 +151,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <h1>LIVEnPERF Manual</h1>
   <p>Live-performance firmware for the M-VAVE FM-1 · version 0.2 · <a href="es/">Español</a></p>
   <p class="hero-tag">Songs, parts, a setlist and one-gesture changes: the FM-1 as an instrument in the band.</p>
-  <a class="cta" href="../emu/?v=7c9fa571">Try it in the emulator</a>
+  <a class="cta" href="../emu/?v=897e961d">Try it in the emulator</a>
 </header>
 
 <main>
@@ -363,7 +363,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <div class="shot"><img src="img/setlist.png" alt="SETLIST page" loading="lazy">
     <div><h3>SETLIST</h3><ul>
       <li>KNOB 1: position in the setlist.</li>
-      <li>KNOB 2: picks another song for that position (the column reads <b>SONG ?</b>); nothing changes until CHANGE. <span class="new">NEW</span></li>
+      <li>KNOB 2: picks another song for that position (the column shows it with a question mark, <b>S03?</b>); nothing changes until CHANGE. <span class="new">NEW</span></li>
       <li>KNOB 3: moves the song up or down.</li>
       <li>KNOB 4 (SAVE): ENTER (load it and open SONG), GO (load it here; playing: cue it), REMOVE (out of the setlist, SAVE twice; the song stays in SONGS), CHANGE (puts the song KNOB 2 picked at that position, SAVE twice).</li></ul>
       <p>To add a saved song, move KNOB 1 to the <b>ADD</b> row, pick the song with KNOB 2 and press <span class="btn">SAVE</span>. The last row, <b>+ NEW SONG (SAVE)</b>, creates a new song (a copy of the loaded one) and opens NAME. <span class="new">NEW</span></p></div></div>
@@ -474,7 +474,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <h2>6. STAGE screen and Show mode</h2>
   <div class="shot"><img src="img/escenario-ensayo.png" alt="STAGE screen in rehearsal" loading="lazy">
     <div><h3>STAGE screen</h3><p>Top: the mode (<span class="reh">REH</span> or <span class="show">SHOW</span>), the setlist position, the part and whether it is playing (PLAY/STOP). Middle: the song's name, the sounds playing and the BPM. Bottom: key, scale, time signature and the next song.</p>
-      <p>Open it with <span class="btn">HOME</span>, one tap per level, or from any GLO page. The bottom line reminds the stage buttons: ENV / LFO the part, EDIT / GLO the song.</p></div></div>
+      <p>Open it with <span class="btn">HOME</span>, one tap per level, or from any GLO page. The bottom line reminds its buttons: in REH <b>SAVE:SETLIST  HOME 3S:SHOW</b>; in SHOW <b>ENV&lt;PART&gt;LFO  EDIT&lt;SONG&gt;GLO</b> (ENV / LFO the part, EDIT / GLO the song).</p></div></div>
 
   <div class="shot"><img src="img/stage.png" alt="STAGE layer" loading="lazy">
     <div><h3>STAGE layer</h3><p>In SHOW, tap <span class="btn">SEQ</span> and then a white key. In REH, hold <span class="btn">SEQ</span> and tap a white key. <span class="new">NEW</span></p><ul>
@@ -568,13 +568,13 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 
 <section id="emulator">
   <h2>10. Using the emulator</h2>
-  <p>The <a href="../emu/?v=7c9fa571">emulator</a> runs the same firmware in the browser, without an FM-1. What you save stays in that browser. Computer keyboard shortcuts:</p>
+  <p>The <a href="../emu/?v=897e961d">emulator</a> runs the same firmware in the browser, without an FM-1. What you save stays in that browser. Computer keyboard shortcuts:</p>
   <ul>
     <li><kbd>A</kbd> to <kbd>'</kbd>: white keys; <kbd>W</kbd> to <kbd>[</kbd>: black keys.</li>
     <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− and OCT+.</li>
     <li><kbd>1</kbd> to <kbd>=</kbd>: the buttons, from FX to REC.</li>
     <li><kbd>↑</kbd> <kbd>↓</kbd>: SELECT. <kbd>←</kbd> <kbd>→</kbd>: ALGORITHM.</li>
-    <li>Turn the knobs by dragging with the mouse or a finger. Shift-click keeps a button pressed (useful to hold HOME for 3 s).</li>
+    <li>Turn the knobs by dragging with the mouse or a finger, or with the mouse wheel over a knob (a wheel notch: one step). A knob focused with Tab turns with the arrows; <kbd>Esc</kbd> gives them back to SELECT and ALGORITHM. The build number is in the page's About box. Shift-click keeps a button pressed (useful to hold HOME for 3 s).</li>
   </ul>
 </section>
 <section id="screens">

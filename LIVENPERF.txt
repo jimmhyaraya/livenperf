@@ -82,7 +82,7 @@ GLO > SETUP > AUDIO > OUTPUT: STEREO / MONO (left + right summed at the very end
 kept with the setlist). FILTER RESO moved to GLO > SETUP's MORE section.
 PRESETS on the STAGE screen and on SONG, the part pages and SOUNDS steps through the song's
 sounds on the selected track (elsewhere, SLOOP's presets).
-  SETLIST  KNOB 1 position, KNOB 2 picks another song for it (SONG ?), KNOB 3 move, KNOB 4 (SAVE):
+  SETLIST  KNOB 1 position, KNOB 2 picks another song for it (S03?), KNOB 3 move, KNOB 4 (SAVE):
            ENTER, GO (load it here; playing: cue it), REMOVE (SAVE twice; the song stays in SONGS),
            CHANGE (the picked song at that position, SAVE twice).
            ADD row: pick a saved song with KNOB 2 and tap SAVE. Last row, + NEW SONG (SAVE): the
