@@ -43,7 +43,7 @@ static int16_t lnp_kit_step(int32_t k, int32_t s);
 static const char *lnp_up_name(char *nm);                       /* USER SAVE: the sound's name (Jim N8; lnp_pages.c) */
 
 /* the hooks: one call each in the interface (UPSTREAM.txt lists where) */
-static void lnp_on_open_family(uint32_t fam);                   /* ui.c */
+static int lnp_on_open_family(uint32_t fam);                    /* ui.c */
 static void lnp_on_family_opened(uint32_t fam);
 static int lnp_page_walk(int32_t s);
 static int lnp_on_draw_graph(void);                             /* ui_draw.c */

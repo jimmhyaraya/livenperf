@@ -502,8 +502,8 @@ UI_SMALL static void note_name(char *b, uint32_t n)
 
 UI_SMALL static void open_family(uint32_t fam)
 {
-    lnp_on_open_family(fam);                           /* (LIVEnPERF: a page over the stage screen; Jim N6) */
-    if (!ui.home && cur_page()->fam == fam) {          /* same button again: next page */
+    int st = lnp_on_open_family(fam);                  /* (LIVEnPERF: a page over the stage screen; Jim N6) */
+    if (!st && !ui.home && cur_page()->fam == fam) {   /* same button again: next page */
         uint32_t i = ui.page + 1u;
         while (i < NPAGES && PAGES[i].fam == fam && !page_shown(&PAGES[i]))
             i++;                                        /* (not a page of another engine: EDIT > FILTER) */

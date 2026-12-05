@@ -99,6 +99,7 @@ UI_SMALL static void lnp_stage_draw(void)
         str_cpy(b + 5, "--", 3);
     }
     cv_text(48, 2, &FONT_S, b, C_GRAY);
+    const char *pl = ci_on ? "COUNT" : song.playing ? "PLAY" : "STOP";   /* (v0.3: the count-in) */
     if (lnp_cur != LNP_NONE) {                           /* the scene: "PART 2/3", "VERSO 2/3" when named */
         if (!lnp_scn_name(lnp_scene, b))
             str_cpy(b, "PART", sizeof b);
@@ -107,14 +108,11 @@ UI_SMALL static void lnp_stage_draw(void)
         str_cpy(b + str_len(b), "/", 2);
         fmt_int(b + str_len(b), (int32_t)lnp_scn_count());
         {                                                /* (a long name: left of PLAY / STOP, never under it) */
-            int32_t xs = 228 - (int32_t)text_w(&FONT_S, song.playing ? "PLAY" : "STOP") - (int32_t)text_w(&FONT_S, b);
+            int32_t xs = 228 - (int32_t)text_w(&FONT_S, pl) - (int32_t)text_w(&FONT_S, b);   /* (review C4-2: COUNT too) */
             cv_text(xs < 132 ? xs : 132, 2, &FONT_S, b, LNP_SCOL[lnp_scn_col(lnp_scene)]);
         }
     }
-    {
-        const char *pl = ci_on ? "COUNT" : song.playing ? "PLAY" : "STOP";   /* (v0.3: the count-in) */
-        cv_text(236 - text_w(&FONT_S, pl), 2, &FONT_S, pl, song.playing || ci_on ? C_HI : C_DIM);
-    }
+    cv_text(236 - text_w(&FONT_S, pl), 2, &FONT_S, pl, song.playing || ci_on ? C_HI : C_DIM);
     if (lnp_cur != LNP_NONE)
         lnp_name(lnp_cur, nm);
     else

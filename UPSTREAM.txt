@@ -67,7 +67,7 @@ seq.c         seq_stop            lnp_fill_s = ... = NONE       STOP cancels wha
 seq.c         (end)               #include "lnp_seq.c"          the sequencer's hooks
 voice.c       trk_note_on         lnp_hush test                 a part change: no new notes on a ringing track
 ui.c          (after protos)      #include "lnp_ui.h"           the interface's LIVEnPERF state and names
-ui.c          open_family         lnp_on_open_family(),         a page over STAGE; a button opens its first page
+ui.c          open_family         lnp_on_open_family(),         a page over STAGE; a button opens its first page (from STAGE too)
                                   lnp_on_family_opened()        (Jim N6); the drums' first page (C1-5)
 ui.c          page_walk           lnp_page_walk()               SELECT walks one level of the SAVE pages
 ui.c          pc_poll             LNP_KIT_OFF()                 USR4 / USR3+4 out of the kits (the songs' flash)

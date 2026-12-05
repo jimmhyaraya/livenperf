@@ -42,13 +42,16 @@ UI_SMALL static uint32_t lnp_mix_pos(uint32_t *n)
 
 /* open_family, first: a page over the stage screen (HOME goes back there, Jim O4); Jim N6: a button opens its family's
  * first page (FX as EDIT, ENV, LFO), SAVE where it was left */
-UI_SMALL static void lnp_on_open_family(uint32_t fam)
+UI_SMALL static int lnp_on_open_family(uint32_t fam)   /* 1: opened from the stage screen (review C4-1: GLO from
+                                                         * STAGE opens on GLO 1, not on the page after the one left) */
 {
-    if (lnp_stage)
+    int st = lnp_stage;
+    if (st)
         lnp_from_stg = 1;
     lnp_stage = 0;
     if (!LNP_SEQ_UI && fam != FAM_SAVE)
         ui.fam_last[fam] = 0;
+    return st;
 }
 /* open_family, last (review C1-5): the drums open a family on its first page they use (FX: FILTER), not on a
  * "DRUM TRACK" one */
