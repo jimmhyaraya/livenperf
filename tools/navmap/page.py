@@ -1,5 +1,14 @@
 import sys, subprocess, os, shutil
 import pathlib
+
+import re as _re
+def _nowrap(s):   # keep FM-1, M-VAVE and the like on one line (Jim: "FM-" / "1" split across lines)
+    pat=_re.compile(r'M-VAVE FM-1|FM-1-transporter|M-VAVE|FM-1|GPL-3\.0|RP2040')
+    out,pos=[],0
+    for m in _re.finditer(r'<(title|script|style|svg)\b.*?</\1>|<[^>]+>',s,_re.S):
+        out.append(pat.sub(lambda k:'<span class="nw">'+k.group(0)+'</span>',s[pos:m.start()])); out.append(m.group(0)); pos=m.end()
+    out.append(pat.sub(lambda k:'<span class="nw">'+k.group(0)+'</span>',s[pos:]))
+    return ''.join(out).replace('</style>','.nw{white-space:nowrap}\n</style>',1)
 D=str(pathlib.Path(__file__).resolve().parents[2]/'docs/manual/nav')+'/'
 os.makedirs(D+'img',exist_ok=True)
 CSS='''
@@ -105,6 +114,6 @@ for L,fn in [('en','index.html'),('es','es.html')]:
 {FOOT}
 {JS}
 </body></html>'''
-    open(D+fn,'w').write(h)
+    open(D+fn,'w').write(_nowrap(h))
 for f in os.listdir('pub/img'): shutil.copy('pub/img/'+f, D+'img/'+f)
 print('ok')

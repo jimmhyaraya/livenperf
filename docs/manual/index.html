@@ -145,27 +145,28 @@ ol.screens li.scr::marker { font-weight: 700; }
 ol.screens li b { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align: -6px; display: inline-block; background: #000; padding: 4px; border-radius: 6px; box-sizing: content-box; }
+.nw{white-space:nowrap}
 </style>
 </head>
 <body>
 <header>
   <h1><svg class="logo" role="img" aria-label="LIVEnPERF" viewBox="0 0 11 14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="4" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="6" width="11" height="1" fill="#FFB54A"/><rect x="1" y="7" width="9" height="1" fill="#FFB54A"/><rect x="2" y="9" width="7" height="1" fill="#D8922F"/><rect x="3" y="10" width="5" height="1" fill="#D8922F"/><rect x="4" y="12" width="3" height="1" fill="#B07020"/><rect x="5" y="13" width="1" height="1" fill="#B07020"/></svg>LIVEnPERF Manual</h1>
-  <p>Live-performance firmware for the M-VAVE FM-1 · version 0.3 · <a href="es/">Español</a></p>
-  <p class="hero-tag">Songs, parts, a setlist and one-gesture changes: the FM-1 as an instrument in the band.</p>
+  <p>Live-performance firmware for the <span class="nw">M-VAVE FM-1</span> · version 0.3 · <a href="es/">Español</a></p>
+  <p class="hero-tag">Songs, parts, a setlist and one-gesture changes: the <span class="nw">FM-1</span> as an instrument in the band.</p>
   <a class="cta" href="../emu/?v=1c99700e">Try it in the emulator</a>
 </header>
 
 <main>
 <section id="why">
   <h2>Why LIVEnPERF</h2>
-  <p class="ov-lead"><b>Your FM-1, ready for the stage.</b> LIVEnPERF is free firmware that turns the M-VAVE FM-1 into a live instrument: songs with their own sounds and parts, a setlist, changes with a single gesture and control from a pedal, made to hold up for a whole show.</p>
+  <p class="ov-lead"><b>Your <span class="nw">FM-1</span>, ready for the stage.</b> LIVEnPERF is free firmware that turns the <span class="nw">M-VAVE FM-1</span> into a live instrument: songs with their own sounds and parts, a setlist, changes with a single gesture and control from a pedal, made to hold up for a whole show.</p>
   <div class="who">
-    <div><b>Who makes it</b>I am Jimmhy Araya, a musician who plays live. I wanted the FM-1 on stage next to my guitar, and I did not find a firmware that suited that use and was solid enough for a show: the ones I found are made for composing and sequencing, and I needed one made for playing. So I am designing LIVEnPERF for my own performances.</div>
-    <div class="pledge"><b>My commitment</b>I use LIVEnPERF myself, on stage. My commitment to the community is to keep it, and this manual, always up to date. It is free software (GPL-3.0), built on the work of SLOOP and Felucca; comments and bug reports are welcome on <a href="https://github.com/jimmhyaraya/livenperf">GitHub</a>.</div>
+    <div><b>Who makes it</b>I am Jimmhy Araya, a musician who plays live. I wanted the <span class="nw">FM-1</span> on stage next to my guitar, and I did not find a firmware that suited that use and was solid enough for a show: the ones I found are made for composing and sequencing, and I needed one made for playing. So I am designing LIVEnPERF for my own performances.</div>
+    <div class="pledge"><b>My commitment</b>I use LIVEnPERF myself, on stage. My commitment to the community is to keep it, and this manual, always up to date. It is free software (<span class="nw">GPL-3.0</span>), built on the work of SLOOP and Felucca; comments and bug reports are welcome on <a href="https://github.com/jimmhyaraya/livenperf">GitHub</a>.</div>
   </div>
 </section>
 <section id="overview">
-  <p class="ov-lead"><b>An instrument in the band.</b> LIVEnPERF turns the FM-1 into an instrument you play live next to the guitar, the bass and the drums, often in awkward spots: one hand on another instrument, a dark stage, no time to look at menus. Everything is prepared beforehand; on stage, each change is one simple gesture.</p>
+  <p class="ov-lead"><b>An instrument in the band.</b> LIVEnPERF turns the <span class="nw">FM-1</span> into an instrument you play live next to the guitar, the bass and the drums, often in awkward spots: one hand on another instrument, a dark stage, no time to look at menus. Everything is prepared beforehand; on stage, each change is one simple gesture.</p>
   <div class="ov-pillars">
     <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6M11 10V3.5a1.5 1.5 0 0 1 3 0V10M14 10V4.5a1.5 1.5 0 0 1 3 0V12M17 11a1.5 1.5 0 0 1 3 0v3a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-3l-2.5-4a1.5 1.5 0 0 1 2.5-1.6L8 13"/></svg><b>One hand</b><span>Every stage action works with one hand, the other stays on your instrument.</span></div>
     <div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="3"/><path d="M12 2v6M9 5l3 3 3-3"/></svg><b>Simple gestures</b><span>One button, one result: next part, next song, tap tempo, mute.</span></div>
@@ -229,14 +230,14 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <section id="what">
   <h2>1. What it is</h2>
-  <p>LIVEnPERF turns the FM-1 into an instrument for the stage. It keeps SLOOP's sounds, effects and arpeggiator, and adds songs, a setlist and parts you change with a single button, with one hand free (for example, with a guitar on). Some SLOOP features, such as the note sequencer and recording, were trimmed to make room for the stage features. The drum sequencer is still available, through the drum grid and the grooves.</p>
+  <p>LIVEnPERF turns the <span class="nw">FM-1</span> into an instrument for the stage. It keeps SLOOP's sounds, effects and arpeggiator, and adds songs, a setlist and parts you change with a single button, with one hand free (for example, with a guitar on). Some SLOOP features, such as the note sequencer and recording, were trimmed to make room for the stage features. The drum sequencer is still available, through the drum grid and the grooves.</p>
   <div class="concepts">
     <div><b>Song</b><span>Name, BPM, key, scale, time signature, swing and up to 7 sounds. 27 fit.</span></div>
     <div><b>Sound</b><span>A track's complete sound (engine and all its settings) stored in the song.</span></div>
     <div><b>Part</b><span>Which sound each track plays, the drums, the arpeggiator and the effects. Up to 8 per song.</span></div>
     <div><b>Setlist</b><span>The order of the songs in the show, up to 32 positions.</span></div>
   </div>
-  <p>The FM-1 has three synth tracks (1, 2 and 3, sharing 8 voices) and a drum track (4). There are two modes:</p>
+  <p>The <span class="nw">FM-1</span> has three synth tracks (1, 2 and 3, sharing 8 voices) and a drum track (4). There are two modes:</p>
   <ul>
     <li><span class="reh">REH</span> (Rehearsal): to create and edit songs, with all of SLOOP's sound design.</li>
     <li><span class="show">SHOW</span>: to play. Only the stage controls work and nothing is written to memory.</li>
@@ -490,8 +491,8 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <ul>
     <li>Hold <span class="btn">HOME</span> for 3 seconds on the STAGE screen. A bar shows the progress; let go early and nothing happens.</li>
     <li>If the song has unsaved changes, <b>NOT SAVED</b> appears: <span class="btn">GLO</span> saves and enters, <span class="btn">EDIT</span> discards and enters, <span class="btn">HOME</span> cancels.</li>
-    <li>If the FM-1 is switched off in SHOW, it comes back in SHOW with the setlist's first song.</li>
-    <li>After a reset that is not a power-off (the watchdog or a fault), the FM-1 comes back at once on the song and part it was playing, in the same mode, stopped, and shows <b>RESUMED</b>. Only once: a second reset within 10 seconds gives the usual start. <span class="new">NEW</span></li>
+    <li>If the <span class="nw">FM-1</span> is switched off in SHOW, it comes back in SHOW with the setlist's first song.</li>
+    <li>After a reset that is not a power-off (the watchdog or a fault), the <span class="nw">FM-1</span> comes back at once on the song and part it was playing, in the same mode, stopped, and shows <b>RESUMED</b>. Only once: a second reset within 10 seconds gives the usual start. <span class="new">NEW</span></li>
     <li>At power-on in REHEARSAL, the STAGE screen opens with the setlist's first song (with an empty setlist, the first stored song). Changes not saved into a song are not brought back. <span class="new">NEW</span></li>
     <li>In SHOW, a tap of <span class="btn">HOME</span> shows the setlist (its footer: <b>SETLIST k/n</b>, where the show is); another tap goes back.</li>
   </ul>
@@ -510,14 +511,14 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <section id="midi">
   <h2>7. MIDI control</h2>
   <h3>Listening to one channel only</h3>
-  <p>To make the FM-1 ignore everything that does not arrive on one channel, there are two ways (inherited from SLOOP, in GLO):</p>
+  <p>To make the <span class="nw">FM-1</span> ignore everything that does not arrive on one channel, there are two ways (inherited from SLOOP, in GLO):</p>
   <ul>
     <li><b>One channel for everything</b>: GLO → MIDI 2 → <b>IN</b> = CH n. Only that channel is heard, and it plays the selected track; the rest is ignored.</li>
     <li><b>One channel per track</b>: GLO → MIDI → CH1, CH2, CH3 and CH4 (drums), and GLO → MIDI 2 → <b>OTHER</b> = OFF. Each track listens to its channel and the rest is ignored. With OTHER = SEL (the factory value), channels without a track play the selected track.</li>
   </ul>
   <p>The SHOW channel (below) is handled in both cases. MIDI clock has no channel and is always received.</p>
   <h3>Navigating the show</h3>
-  <p>With a MIDI pedal or controller you can run the show without touching the FM-1. In <b>GLO → MIDI 3 (GLO 5/7)</b>: KNOB 1 <b>SHOW</b> picks the channel (OFF or 1 to 16) and KNOB 2 <b>PC</b> turns song changes by Program Change on (SONG) or off (OFF). Saved with the setlist.</p>
+  <p>With a MIDI pedal or controller you can run the show without touching the <span class="nw">FM-1</span>. In <b>GLO → MIDI 3 (GLO 5/7)</b>: KNOB 1 <b>SHOW</b> picks the channel (OFF or 1 to 16) and KNOB 2 <b>PC</b> turns song changes by Program Change on (SONG) or off (OFF). Saved with the setlist.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Message (on the SHOW channel)</th><th>Action</th></tr></thead>
@@ -538,21 +539,21 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
       <tr><td>PART#</td><td>CC 25</td><td>Part 1 to 8 directly: a CC by its value (0 to 7); a NOTE n by notes n to n+7</td></tr>
       <tr><td>SND- / SND+</td><td>CC 26 / 27</td><td>Previous / next sound of the song on the selected track</td></tr>
       <tr><td>LATCH</td><td>CC 28</td><td>Holds a key on the selected track (the song's key, C4 up): its sound sustains, or its arpeggio or PAT keeps going. Again: lets it go. A song change also lets it go.</td></tr>
-      <tr><td>MUTE</td><td>CC 29</td><td>Silences the FM-1 at once and lets every note go; STAGE shows MUTE in red. Again: the sound is back.</td></tr>
+      <tr><td>MUTE</td><td>CC 29</td><td>Silences the <span class="nw">FM-1</span> at once and lets every note go; STAGE shows MUTE in red. Again: the sound is back.</td></tr>
       <tr><td>PUNCH</td><td>CC 30</td><td>While held, the whole mix goes through the punch-in effect picked on STAGE's KNOB 4 (STUTTER by default); released, the mix is back.</td></tr>
       <tr><td>END</td><td>CC 31</td><td>Ends the song on the next first beat: a crash and a kick, then STOP. Again before it: cancelled. <span class="new">NEW</span></td></tr>
       <tr><td>DROP</td><td>CC 32</td><td>While held, the drums' groove is silent and the rest goes on; released, the drums come back on the next first beat. <span class="new">NEW</span></td></tr>
     </tbody>
   </table>
   </div>
-  <p>A pedal acts when pressed (a CC from 64, a NOTE on), once: it acts again only after it is released (a CC below 64, a NOTE off), so a CC sent twice does not step twice. Use a channel for SHOW that differs from the tracks' channels: what is mapped, and the Program Changes, do not reach the tracks. REC (tap tempo on the FM-1) also places the beat, as TAP does.</p>
-  <p>Connecting a pedal: the FM-1's TRS MIDI input (type A), or USB through a computer. LIVEnPERF, like SLOOP and Felucca, does not use Bluetooth.</p>
+  <p>A pedal acts when pressed (a CC from 64, a NOTE on), once: it acts again only after it is released (a CC below 64, a NOTE off), so a CC sent twice does not step twice. Use a channel for SHOW that differs from the tracks' channels: what is mapped, and the Program Changes, do not reach the tracks. REC (tap tempo on the <span class="nw">FM-1</span>) also places the beat, as TAP does.</p>
+  <p>Connecting a pedal: the <span class="nw">FM-1</span>'s TRS MIDI input (type A), or USB through a computer. LIVEnPERF, like SLOOP and Felucca, does not use Bluetooth.</p>
   <h3 id="trs">A keyboard and a pedalboard on the TRS input <span class="new">NEW</span></h3>
-  <p>The FM-1 has one MIDI input, a 3.5 mm TRS jack. It takes type A adapters (the MIDI standard). For a type B device, use a type B adapter, or set the device to type A if it has that switch.</p>
+  <p>The <span class="nw">FM-1</span> has one MIDI input, a 3.5 mm TRS jack. It takes type A adapters (the MIDI standard). For a type B device, use a type B adapter, or set the device to type A if it has that switch.</p>
   <p>One input carries both devices, so their messages must be merged first:</p>
   <ul>
     <li><b>MIDI THRU</b> only repeats what comes into a device; it does not add what that device plays. A pedalboard plugged into a keyboard's MIDI IN does not come out of the keyboard's MIDI OUT unless the keyboard has a <b>MIDI MERGE</b> (or "soft thru") option.</li>
-    <li>Without that option, put a small <b>MIDI merger</b> (two inputs, one output) in front of the FM-1.</li>
+    <li>Without that option, put a small <b>MIDI merger</b> (two inputs, one output) in front of the <span class="nw">FM-1</span>.</li>
   </ul>
   <p>Give each device its own channel:</p>
   <ul>
@@ -586,19 +587,19 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <section id="install">
   <h2>9. Installing and going back</h2>
-  <div class="note warn"><b>Before installing.</b> LIVEnPERF is unofficial firmware; you install it at your own risk. Back up your FM-1 first with a Seeed XIAO RP2040 and <a href="https://github.com/kurogedelic/FM-1-transporter">FM-1 Transporter</a>. Anything in user sample slot USR4 is lost.</div>
+  <div class="note warn"><b>Before installing.</b> LIVEnPERF is unofficial firmware; you install it at your own risk. Back up your <span class="nw">FM-1</span> first with a Seeed XIAO <span class="nw">RP2040</span> and <a href="https://github.com/kurogedelic/FM-1-transporter"><span class="nw">FM-1</span> Transporter</a>. Anything in user sample slot USR4 is lost.</div>
   <ul>
     <li><b>Install</b>: the same way as SLOOP, with the <code>.fwsc</code> file from the <a href="https://github.com/jimmhyaraya/livenperf/releases">releases page</a>.</li>
     <li><b>Go back to the previous firmware</b>: install that firmware again (SLOOP or another) with the same method.</li>
     <li><b>USB rescue mode</b>: hold OCT− while powering on.</li>
-    <li><b>If it does not boot</b>: restore it with the XIAO RP2040 and FM-1 Transporter, from your backup.</li>
+    <li><b>If it does not boot</b>: restore it with the XIAO <span class="nw">RP2040</span> and <span class="nw">FM-1</span> Transporter, from your backup.</li>
     <li><b>Before playing live</b>: check the CPU load in GLO → SETUP, KNOB 4 (with USB connected) with the show's songs, especially with LINK and drum grooves.</li>
   </ul>
 </section>
 
 <section id="emulator">
   <h2>10. Using the emulator</h2>
-  <p>The <a href="../emu/?v=1c99700e">emulator</a> runs the same firmware in the browser, without an FM-1. What you save stays in that browser. Computer keyboard shortcuts:</p>
+  <p>The <a href="../emu/?v=1c99700e">emulator</a> runs the same firmware in the browser, without an <span class="nw">FM-1</span>. What you save stays in that browser. Computer keyboard shortcuts:</p>
   <ul>
     <li><kbd>A</kbd> to <kbd>'</kbd>: white keys; <kbd>W</kbd> to <kbd>[</kbd>: black keys.</li>
     <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− and OCT+.</li>
@@ -675,9 +676,9 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <footer>
   LIVEnPERF by Jimmhy Araya, based on SLOOP (isod89) and Felucca (Leo Kuroshita, Hügelton Instruments) ·
-  <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> ·
+  <a href="https://www.gnu.org/licenses/gpl-3.0.html"><span class="nw">GPL-3.0</span></a> ·
   <a href="https://github.com/jimmhyaraya/livenperf">Source code</a><br>
-  M-VAVE and FM-1 are trademarks of their respective owners. LIVEnPERF is not affiliated with or endorsed by them.
+  <span class="nw">M-VAVE</span> and <span class="nw">FM-1</span> are trademarks of their respective owners. LIVEnPERF is not affiliated with or endorsed by them.
 </footer>
 </body>
 </html>
