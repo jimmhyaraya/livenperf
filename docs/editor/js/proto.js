@@ -183,12 +183,17 @@ export async function bkRead(rq, it, progress = () => {}) {
   if (crc32(data) !== it.crc) throw new DeviceError("stale", `object ${it.id}: CRC`);
   return data;
 }
+// rc 5 in the middle (the device dropped the transfer: another use of its buffer) -> the object again from its begin, once
 export async function bkWrite(rq, id, d, progress = () => {}) {
+  try { return await bkWrite1(rq, id, d, progress); }
+  catch (e) { if (e.key !== "restart") throw e; return bkWrite1(rq, id, d, progress); }
+}
+async function bkWrite1(rq, id, d, progress) {
   let r = parse[CMD.BK_PUT](await rq(req.bkBegin(id, d.length, crc32(d)), { timeout: 1500, retries: 1 }));
   if (r.rc) throw new DeviceError(r.rc === 3 ? "playing" : r.rc === 5 ? "firmwareOld" : "write", `begin ${id} rc ${r.rc}`);
   for (let off = 0; off < d.length; off += 256) {
     r = parse[CMD.BK_PUT](await rq(req.bkData(id, off, d.subarray(off, off + 256)), { timeout: 1500, retries: 1 }));
-    if (r.rc) throw new DeviceError("write", `data ${id}+${off} rc ${r.rc}`);
+    if (r.rc) throw new DeviceError(r.rc === 5 ? "restart" : "write", `data ${id}+${off} rc ${r.rc}`);
     progress(Math.min(256, d.length - off));
   }
   r = parse[CMD.BK_PUT](await rq(req.bkCommit(id), { timeout: 5000, retries: 0 }));

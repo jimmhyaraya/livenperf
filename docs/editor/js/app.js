@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=b2584bc2";
-import { Store } from "./store.js?v=b2584bc2";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=b2584bc2";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=b2584bc2";
+import { STR } from "./i18n.js?v=b9f9e5d5";
+import { Store } from "./store.js?v=b9f9e5d5";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=b9f9e5d5";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=b9f9e5d5";
 
-export const EDITOR_VERSION = "0.1.1";
+export const EDITOR_VERSION = "0.1.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || ((navigator.language || "").startsWith("es") ? "es" : "en");
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -28,6 +28,7 @@ const sel = (vals, cur, onchange, attrs = {}) => h("select", { onchange: (e) => 
 const st = new Store();
 let dev = null, tab = "set", cur = null, busy = false;   // cur: the song shown (slot)
 const keyLabel = (s) => NOTE[s.root] + (s.scale === 2 ? "m" : s.scale === 1 ? "" : " " + SCALE[s.scale]);
+const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setlist") : `S${String((id - LNP.OBJ_SONG0) * 3 + 1).padStart(2, "0")}-S${String((id - LNP.OBJ_SONG0) * 3 + 3).padStart(2, "0")}`);
 const slotLabel = (k) => "S" + String(k + 1).padStart(2, "0");
 
 // ------------------------------------------------------------- messages ---
@@ -83,7 +84,8 @@ async function read(force, keep = false) {
   try {
     await st.read(dev.rq, progress, keep);
     const used = st.songs.filter((s) => s.used).length;
-    sayK("readOk", { songs: used, set: st.setobj.set.slot.length }, "ok");
+    if (st.bad.size) sayK("badObjects", { list: [...st.bad].map(objName).join(", ") }, "err");
+    else sayK("readOk", { songs: used, set: st.setobj.set.slot.length }, "ok");
     if (cur == null || !st.songs[cur].used) cur = st.setobj.set.slot[0] ?? st.songs.findIndex((s) => s.used);
     if (cur < 0) cur = null;
   } catch (e) { sayErr(e); }
@@ -94,9 +96,19 @@ async function send() {
   busy = true; header(); sayK("sending"); progress(0);
   try {
     const n = st.changeCount();
-    const ids = await st.send(dev.rq, progress);
+    let ids;
+    try { ids = await st.send(dev.rq, progress); }
+    catch (e) {
+      if (e.key !== "changedOnDevice") throw e;
+      progress(null);
+      if (!confirm(T("changedOnDevice"))) { busy = false; await read(true); return; }   // (cancel: read again)
+      ids = await st.send(dev.rq, progress, true);
+    }
     ids.length ? sayK("sendOk", { n }, "ok") : sayK("nothingToSend", null, "ok");
-  } catch (e) { sayErr(e); }
+  } catch (e) {
+    if (e.done && e.done.length) sayK("partial", { done: e.done.map(objName).join(", "), left: e.left.map(objName).join(", "), why: T(e.key && STR.en[e.key] ? e.key : "write", { d: e.message }) }, "err");
+    else sayErr(e);
+  }
   finally { busy = false; progress(null); render(); }
 }
 function saveFile() {
@@ -127,7 +139,7 @@ function setlistCard() {
       ondragover: (e) => { e.preventDefault(); e.currentTarget.classList.add("over"); },
       ondragleave: (e) => e.currentTarget.classList.remove("over"),
       ondrop: (e) => { e.preventDefault(); if (dragFrom != null) move(dragFrom, i); } },
-    h("span", { class: "n" }, i + 1), h("span", { class: "nm" }, s.name || slotLabel(k)), h("span", { class: "meta" }, `${s.bpm} · ${keyLabel(s)}`),
+    h("span", { class: "n" }, i + 1), h("span", { class: "nm", "data-k": k }, s.name || slotLabel(k)), h("span", { class: "meta" }, `${s.bpm} · ${keyLabel(s)}`),
     h("span", { class: "ctl" },
       h("button", { title: T("up"), "aria-label": T("up"), onclick: (e) => { e.stopPropagation(); move(i, i - 1); } }, "▲"),
       h("button", { title: T("down"), "aria-label": T("down"), onclick: (e) => { e.stopPropagation(); move(i, i + 1); } }, "▼"),
@@ -138,12 +150,12 @@ function setlistCard() {
 }
 function libraryCard() {
   const items = st.songs.map((s, k) => h("li", { class: (k === cur ? "sel " : "") + (s.used ? "" : "empty"), onclick: () => { if (s.used) { cur = k; render(); showSong(); } } },
-    h("span", { class: "n" }, slotLabel(k)), h("span", { class: "nm" }, s.used ? s.name || slotLabel(k) : T("empty")),
+    h("span", { class: "n" }, slotLabel(k)), h("span", { class: "nm", "data-k": s.bad ? null : k }, s.bad ? T("unreadable") : s.used ? s.name || slotLabel(k) : T("empty")),
     s.used ? h("span", { class: "meta" }, inSet(k) ? "●" : "") : null,
     h("span", { class: "ctl" }, s.used
       ? h("button", { disabled: inSet(k) || st.setobj.set.slot.length >= LNP.SETMAX, onclick: (e) => { e.stopPropagation(); st.setobj.set.slot.push(k); render(); } }, "+ " + T("add"))
-      : h("button", { onclick: (e) => { e.stopPropagation(); newSong(k); } }, "+ " + T("newSong")))));
-  const free = st.songs.findIndex((x) => !x.used);
+      : s.bad ? null : h("button", { onclick: (e) => { e.stopPropagation(); newSong(k); } }, "+ " + T("newSong")))));
+  const free = st.songs.findIndex((x) => !x.used && !x.bad);
   return h("section", { class: "card" }, h("h2", {}, T("library"), h("span", { class: "sp" }),
     h("button", { id: "bNew", class: "small", disabled: free < 0, title: free < 0 ? T("noEmpty") : slotLabel(free), onclick: () => newSong(free) }, "+ " + T("newSong"))),
     h("ul", { class: "list" }, items));
@@ -170,7 +182,7 @@ function songCard() {
   const f = (label, input) => h("label", { class: "f" }, h("span", {}, label), input);
   const num = (key, lo, hi) => h("input", { type: "number", min: lo, max: hi, value: s[key], oninput: (e) => { s[key] = +e.target.value; touched(); },
     onchange: (e) => { s[key] = Math.max(lo, Math.min(hi, Math.round(+e.target.value || lo))); render(); } });
-  const empties = () => st.songs.map((x, i) => (x.used ? null : i)).filter((i) => i != null);
+  const empties = () => st.songs.map((x, i) => (x.used || x.bad ? null : i)).filter((i) => i != null);
   const dup = sel([[-1, T("duplicate")], ...empties().map((i) => [i, slotLabel(i)])], -1, (to) => { if (to >= 0) newSong(to, s); });
   const erase = h("button", { class: "small danger", onclick: () => {
     if (!confirm(T("eraseQ", { name: s.name }))) return;
@@ -300,7 +312,11 @@ function helpTab() {
 // ---------------------------------------------------------------- render ---
 // (QA W1) leaving a text field must not draw the page again: the click that left it would land on a removed element.
 // The field shows its normalized value in place; only the lists are drawn again
-function renderLists() { const l = $("lists"); if (l) l.replaceChildren(setlistCard(), libraryCard()); header(); }
+// (the elements stay: a click that starts as the field loses focus still lands; only the names change)
+function renderLists() {
+  for (const e of document.querySelectorAll("#lists .nm[data-k]")) { const x = st.songs[+e.dataset.k]; e.textContent = x.used ? x.name || slotLabel(+e.dataset.k) : T("empty"); }
+  header();
+}
 function render() {
   header();
   const m = $("main");

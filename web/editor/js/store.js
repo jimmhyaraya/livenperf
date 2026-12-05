@@ -2,12 +2,17 @@
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
 import { LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js";
-import { readInfo, bkList, bkRead, bkWrite, crc32 } from "./proto.js";
+import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js";
 
 const SONG_IDS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);
 const ALL_IDS = [...SONG_IDS, LNP.OBJ_SETLIST];
 const eq = (a, b) => a && b && a.length === b.length && a.every((x, i) => x === b[i]);
 
+// what the editor shows of an object (its decoded fields), to tell a change the person could see from one they could not
+function shown(id, d) {
+  const strip = (o) => JSON.stringify(o, (k, v) => (k === "raw" || k === "len" || k === "rsv" ? undefined : v));
+  return id === LNP.OBJ_SETLIST ? strip(decodeSetobj(d)) : strip(decodeBank(d, id - LNP.OBJ_SONG0));
+}
 export class Store {
   constructor() { this.clear(); }
   clear() {
@@ -16,11 +21,19 @@ export class Store {
     this.setobj = decodeSetobj(null);
     this.base = new Map();              // id -> the bytes as last read from / sent to the device (or loaded from a file)
     this.source = null;                 // "device" | "file" | null
+    this.devCrc = new Map();
+    this.devRaw = new Map();            // id -> the device's bytes as read (to see what changed there before a send)            // id -> the CRC the device listed when it was read (sent: what was written)
+    this.bad = new Set();               // objects of a length this editor does not know: shown empty, never sent
   }
   bankBytes(b) { return encodeBank(this.songs.slice(b * LNP.PER_BANK, (b + 1) * LNP.PER_BANK)); }
   objectBytes(id) { return id === LNP.OBJ_SETLIST ? encodeSetobj(this.setobj) : this.bankBytes(id - LNP.OBJ_SONG0); }
   // the objects whose bytes differ from what the device has
-  changed() { return ALL_IDS.filter((id) => !eq(this.objectBytes(id), this.base.get(id))); }
+  changed() { return ALL_IDS.filter((id) => !this.bad.has(id) && !eq(this.objectBytes(id), this.base.get(id))); }
+  // a length the firmware stores: a bank 0 or 3,840; the setlist 0, one of its older sizes, or the current one
+  static knownLength(id, len) {
+    const S = LNP.SETOBJ;
+    return len === 0 || (id === LNP.OBJ_SETLIST ? [S.ugr, S.ped, S.ext, S.size].includes(len) : len === LNP.BANK_SIZE);
+  }
   get dirty() { return !!this.source && this.changed().length > 0; }   // (nothing read or opened yet: nothing to lose)
   // what the person changed, counted as they see it: each song, the set's order, each song's parts, each groove,
   // the pedal map and play settings
@@ -54,11 +67,15 @@ export class Store {
   async read(rq, progress = () => {}, keep = false) {
     const info = await readInfo(rq);
     const items = (await bkList(rq)).filter((it) => ALL_IDS.includes(it.id));
+    const bad = new Set(items.filter((it) => !Store.knownLength(it.id, it.len)).map((it) => it.id));
     const total = items.reduce((s, it) => s + it.len, 0) || 1;
     let done = 0;
     const objs = new Map();
-    for (const it of items) if (it.len) objs.set(it.id, await bkRead(rq, it, (n) => progress((done += n) / total)));
+    for (const it of items) if (it.len && !bad.has(it.id)) objs.set(it.id, await bkRead(rq, it, (n) => progress((done += n) / total)));
     this.info = info;
+    this.bad = bad;
+    this.devCrc = new Map(ALL_IDS.map((id) => [id, (items.find((it) => it.id === id) || { crc: 0 }).crc]));
+    this.devRaw = new Map(ALL_IDS.map((id) => [id, objs.get(id) || null]));
     const work = keep ? { songs: this.songs, setobj: this.setobj } : null;
     this.setObjects(objs);
     this.source = "device";
@@ -66,18 +83,44 @@ export class Store {
     // parts never stored read as part 1), so only what the person changes counts and is sent
     for (const id of ALL_IDS) this.base.set(id, this.objectBytes(id));
     if (work) Object.assign(this, work);
+    for (const id of bad) for (let i = 0; i < LNP.PER_BANK && id !== LNP.OBJ_SETLIST; i++) this.songs[(id - LNP.OBJ_SONG0) * 3 + i].bad = true;
     return info;
   }
   // banks first, the setlist last; a slot in the set that points to an empty song is dropped (the device does it too)
-  async send(rq, progress = () => {}) {
+  // force: write even when the device changed since it was read (W-B1: otherwise error "changedOnDevice").
+  // A failure in the middle tells what was written (error.done): banks go before the set, so that state is valid
+  async send(rq, progress = () => {}, force = false) {
     this.setobj.set.slot = this.setobj.set.slot.filter((k) => this.songs[k] && this.songs[k].used);
     const ids = this.changed().sort((a, b) => (a === LNP.OBJ_SETLIST) - (b === LNP.OBJ_SETLIST));
+    if (!ids.length) return ids;
+    if (this.source === "device" && !force) {
+      const now = new Map((await bkList(rq)).map((it) => [it.id, it.crc]));
+      let moved = ids.filter((id) => (now.get(id) ?? 0) !== (this.devCrc.get(id) ?? 0));
+      // what changed there may be only what the editor does not show (the FM-1 keeps its SHOW state, the PUNCH effect,
+      // its own marks in the setlist): taken in silently, the person's edits on top; anything the editor shows: asked
+      const quiet = [];
+      for (const id of moved) {
+        const it = { id, len: (await bkList(rq)).find((x) => x.id === id)?.len ?? 0, crc: now.get(id) };
+        if (!Store.knownLength(id, it.len)) continue;
+        const d = it.len ? await bkRead(rq, it) : null;
+        if (shown(id, d) !== shown(id, this.devRaw.get(id) || null)) continue;
+        if (id === LNP.OBJ_SETLIST) { const so = decodeSetobj(d); this.setobj.raw = so.raw; this.setobj.set.rsv = so.set.rsv; }
+        else decodeBank(d, id - LNP.OBJ_SONG0).forEach((x, i) => { this.songs[x.slot].raw = x.raw; });
+        this.devRaw.set(id, d); this.devCrc.set(id, it.crc); quiet.push(id);
+      }
+      moved = moved.filter((id) => !quiet.includes(id));
+      if (moved.length) throw Object.assign(new DeviceError("changedOnDevice", `changed on the device: ${moved.join(", ")}`), { ids: moved });
+    }
     const blobs = ids.map((id) => [id, this.objectBytes(id)]);
     const total = blobs.reduce((s, [, d]) => s + d.length, 0) || 1;
     let done = 0;
+    const written = [];
     for (const [id, d] of blobs) {
-      await bkWrite(rq, id, d, (n) => progress((done += n) / total));
+      try { await bkWrite(rq, id, d, (n) => progress((done += n) / total)); }
+      catch (e) { e.done = written; e.left = ids.filter((x) => !written.includes(x)); throw e; }
       this.base.set(id, d);
+      this.devCrc.set(id, crc32(d)); this.devRaw.set(id, d);
+      written.push(id);
     }
     return ids;
   }

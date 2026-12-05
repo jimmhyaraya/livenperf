@@ -3,11 +3,12 @@
 //   usb:  an FM-1 over USB-MIDI (Web MIDI with SysEx: Chrome / Edge on a computer, Chrome on Android)
 //   emu:  the LIVEnPERF emulator (docs/emu) in another tab of this site, by postMessage
 //   demo: a simulated FM-1 in this page (js/mock.js), with Jim's set
-import { Link, splitFrames } from "./proto.js?v=b2584bc2";
-import { makeMockDevice } from "./mock.js?v=b2584bc2";
+import { Link, splitFrames } from "./proto.js?v=b9f9e5d5";
+import { makeMockDevice } from "./mock.js?v=b9f9e5d5";
 
 export const hasWebMidi = () => typeof navigator !== "undefined" && !!navigator.requestMIDIAccess;
-const FM1_PORT = /fm-1|felucca|sloop|livenperf|clipper|ota|composite|sinco|usb-midi/i;
+// the FM-1's own names first; the generic USB names (what some systems call it) only when none of those answers
+const FM1_PORT = /fm-1|fm1|m-vave|felucca|sloop|livenperf/i, GENERIC_PORT = /usb-midi|composite|sinco|clipper/i;
 
 function linked(send, onPush) {
   const link = new Link(send, { timeout: 400, onPush });
@@ -19,7 +20,8 @@ export async function openUsb({ onPush, onLost } = {}) {
   let access;
   try { access = await navigator.requestMIDIAccess({ sysex: true }); }
   catch { throw Object.assign(new Error("denied"), { key: "denied" }); }
-  const live = (p) => p.state !== "disconnected" && FM1_PORT.test(p.name || "");
+  for (const re of [FM1_PORT, GENERIC_PORT]) {
+  const live = (p) => p.state !== "disconnected" && re.test(p.name || "");
   const ins = [...access.inputs.values()].filter(live), outs = [...access.outputs.values()].filter(live);
   for (const input of ins) {
     const output = outs.find((o) => o.name === input.name) || (outs.length === 1 ? outs[0] : null);
@@ -31,6 +33,7 @@ export async function openUsb({ onPush, onLost } = {}) {
       access.onstatechange = (e) => { if (e.port === input && e.port.state === "disconnected") { link.close(); onLost && onLost(); } };
       return { name: input.name, rq, close: () => { link.close(); input.onmidimessage = null; access.onstatechange = null; } };
     } catch { link.close(); input.onmidimessage = null; }
+  }
   }
   throw Object.assign(new Error("noDevice"), { key: "noDevice" });
 }

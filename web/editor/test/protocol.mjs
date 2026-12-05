@@ -90,4 +90,28 @@ await t("QA 0.1: counts, blank names, accents, reconnect keeps changes", async (
   const st3 = st2; await st3.read(rq, () => {}, true);      // reconnect, keeping the work
   assert.equal(st3.songs[0].bpm, 111); assert.equal(st3.changeCount(), 1);
 });
+await t("audit: device changed since read; a bank of unknown length; a partial send; rc 5 restarts", async () => {
+  const { dev, rq } = connect(); const st = new Store(); await st.read(rq);
+  st.songs[0].bpm = 90;
+  dev.objs.get(LNP.OBJ_SONG0)[20] ^= 1;                                  // saved on the FM-1 meanwhile
+  await assert.rejects(st.send(rq), (e) => e.key === "changedOnDevice" && e.ids[0] === LNP.OBJ_SONG0);
+  assert.deepEqual(await st.send(rq, () => {}, true), [LNP.OBJ_SONG0]);
+  st.setobj.quant = 1; const so = dev.objs.get(LNP.OBJ_SETLIST); so[7] |= 0x80; so[5] = 1;   // the FM-1's own marks only
+  assert.deepEqual(await st.send(rq), [LNP.OBJ_SETLIST]);
+  assert.equal(dev.objs.get(LNP.OBJ_SETLIST)[7] & 0x80, 0x80); assert.equal(dev.objs.get(LNP.OBJ_SETLIST)[5], 1);
+  const c2 = connect(); c2.dev.objs.set(LNP.OBJ_SONG0 + 2, new Uint8Array(100));
+  const s2 = new Store(); await s2.read(c2.rq);
+  assert.ok(s2.bad.has(LNP.OBJ_SONG0 + 2)); assert.ok(s2.songs[6].bad);
+  s2.songs[6].used = true; assert.ok(!s2.changed().includes(LNP.OBJ_SONG0 + 2));   // never sent
+  const c3 = connect(); const s3 = new Store(); await s3.read(c3.rq);
+  s3.songs[0].bpm = 91; s3.songs[3].bpm = 92; s3.setobj.quant = 3;
+  let calls = 0; const orig = c3.dev.send;
+  c3.dev.send = (b) => { if (b[4] === 36 && b[5] === 2 && b[6] === LNP.OBJ_SONG0 + 1) { c3.dev.playing = true; } orig(b); };
+  await assert.rejects(s3.send(c3.rq), (e) => e.key === "playing" && e.done[0] === LNP.OBJ_SONG0 && e.left.includes(LNP.OBJ_SETLIST));
+  c3.dev.playing = false;
+  const c4 = connect(); const s4 = new Store(); await s4.read(c4.rq); s4.songs[0].bpm = 93;
+  const o4 = c4.dev.send; let once = true;
+  c4.dev.send = (b) => { if (once && b[4] === 36 && b[5] === 1) { once = false; c4.dev.put = null; } o4(b); };   // dropped mid-way
+  await s4.send(c4.rq); const r4 = new Store(); await r4.read(c4.rq); assert.equal(r4.songs[0].bpm, 93);
+});
 console.log(`protocol: ${n} tests OK`);
