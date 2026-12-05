@@ -7,7 +7,11 @@
  * OCT- closes (from ABOUT: back to the section). */
 /* ------------------------------------------------------------ menu --- */
 /* (2.7: USB SERIAL only in a build with the serial console, FELUCCA_CDC=1: the FM-1's build has none) */
-enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_VIS, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT,
+enum { MI_COLOR, MI_ZOOM, MI_ACCEL,
+#if LNP_SEQ_UI
+       MI_VIS,                                     /* (LIVEnPERF: the visualiser out, Jim 2026-12-05) */
+#endif
+       MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT,
 #if !LNP_SEQ_UI
        MI_MONO,                                    /* (LIVEnPERF: OUTPUT STEREO / MONO) */
 #endif
@@ -20,7 +24,11 @@ enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_VIS, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOW
        MI_ADV,                                     /* (LIVEnPERF: STEP ADVANCE only with the STEP page) */
 #endif
        MI_DPREV, MI_CPU1, MI_PANEL, MI_LCLEAR, MI_ABOUT, MI_COUNT };
-static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "VISUALIZER", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
+static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL",
+#if LNP_SEQ_UI
+                                              "VISUALIZER",
+#endif
+                                              "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
 #if !LNP_SEQ_UI
                                               "OUTPUT",
 #endif
@@ -55,7 +63,8 @@ UI_SMALL static int mi_cpu1_have(void)                      /* the second core i
 static const char *const LIGHTS_NAME[LIGHTS_N] = {"OFF", "LOW", "MID", "HIGH"};   /* every button lit, the labels readable */
 static const char *const KEYS_NAME[KEYS_N] = {"OFF", "C KEYS", "WHITE KEYS", "ALL KEYS"};      /* keys lit too, at the LIGHTS level */
 #define MI_Y0 26                                   /* the first row, under the section tabs */
-#define MI_DY 50                                   /* a row: the label, the value in large type */
+#define MI_DY (LNP_SEQ_UI ? 50 : 38)               /* a row: the label, the value in large type (LIVEnPERF, Jim N5:
+                                                    * the value beside the label, the rows above the standard footer) */
 
 UI_SMALL static uint32_t mi_sec(uint32_t i)                 /* the section of item i */
 {
@@ -83,8 +92,8 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
         return PALETTES[settings.palette % NPALETTES].name;
     case MI_ZOOM: return settings.zoom ? "ON" : "OFF";
     case MI_ACCEL: return knob_accel_off ? "OFF" : "ON";
-    case MI_VIS: return "OCT+";                       /* (LIVEnPERF: HOME goes to STAGE, the visualiser is here) */   /* (2.7) the knobs speed up with a fast turn */
 #if LNP_SEQ_UI
+    case MI_VIS: return "OCT+";                       /* (the visualiser; out of LIVEnPERF) */
     case MI_ADV: return step_adv_off ? "OFF" : "ON";      /* (2.7.1) the STEP page's cursor moves on when the keys are let go */
 #endif
     case MI_DPREV: return drum_preview ? "ON" : "OFF";     /* (2.7.1) a drum sound picked with a knob is heard */
@@ -141,11 +150,21 @@ UI_SMALL static void draw_menu(void)
                    settings.zoom * 104729u + lights_lvl * 1299709u + lights_keys * 15485863u + ml_count() * 2654435u +
                    lights_notes * 32452843u + usb_full * 49979687u + usb_serial * 86028121u + usb_rate * 15486719u + theme_shown() * 32452867u + theme.crc + cpu1_off * 122949829u +
                    knob_accel_off * 179424673u + drum_preview * 236887691u + step_adv_off * 373587883u + flt_reso * 512927357u;
+    uint32_t std = !LNP_SEQ_UI && ui.menu != 2u;   /* LIVEnPERF (Jim N5): the pages' own header and footer ("SETUP 2/5") */
+    if (std) {
+        str_cpy(lnp_menu_ti, "SETUP ", sizeof lnp_menu_ti);
+        fmt_int(lnp_menu_ti + str_len(lnp_menu_ti), (int32_t)sec + 1);
+        str_cpy(lnp_menu_ti + str_len(lnp_menu_ti), "/", 2);
+        fmt_int(lnp_menu_ti + str_len(lnp_menu_ti), MS_COUNT);
+        draw_head();
+        draw_foot();
+    }
     if (!ui.force && sig == ui.menu_sig)
         return;
     ui.menu_sig = sig;
     if (ui.force)                                   /* head + rule + two bands cover rows 0..229 */
         lcd_fill(0, H_HEAD + 1 + 124 + 95, 240, 240 - (H_HEAD + 1 + 124 + 95), C_BLACK);
+    if (!std) {
     cv_begin(240, H_HEAD, C_BLACK);
     cv_text(cv_text(4, 1, &FONT_S, ui.menu == 2 ? "ABOUT" : LNP_SEQ_UI ? "MENU" : "SETUP", C_HI) + 8, 1, &FONT_S,
             LNP_SEQ_UI ? "" : "HOME=EXIT", C_DIM);   /* (LIVEnPERF: how to leave, always on screen) */
@@ -159,9 +178,11 @@ UI_SMALL static void draw_menu(void)
         cv_text(236 - text_w(&FONT_S, t), 1, &FONT_S, t, C_GRAY);
     }
     cv_blit(0, Y_HEAD);
+    }
     lcd_fill(0, H_HEAD, 240, 1, C_LINE);
-    for (pass = 0; pass < 2u; pass++) {             /* the canvas holds 124 rows: draw in two bands */
-        cv_begin(240, pass ? 95u : 124u, C_BLACK);
+    for (pass = 0; pass < 2u; pass++) {             /* the canvas holds 124 rows: draw in two bands (LIVEnPERF: down
+                                                     * to the footer, its rule at Y_FOOT - 2) */
+        cv_begin(240, pass ? (std ? (uint32_t)(Y_FOOT - H_HEAD - 1 - 124) : 95u) : 124u, C_BLACK);
         cv_oy = pass ? -124 : 0;
         if (ui.menu == 2) {
             cv_text(4, 4, &FONT_L, "SLOOP", C_WHITE);
@@ -171,7 +192,11 @@ UI_SMALL static void draw_menu(void)
             cv_text(4, 54, &FONT_S, FELUCCA_VERSION, C_HI);
             cv_text(236 - text_w(&FONT_S, __DATE__), 54, &FONT_S, __DATE__, C_GRAY);   /* build date */
             cv_text(cv_text(4, 72, &FONT_S, "LEO KUROSHITA", C_HI) + 8, 72, &FONT_S, "@KUROGEDELIC", C_AMB);
-            cv_text(4, 88, &FONT_S, "H\xDCGELTON INSTRUMENTS", C_HI);   /* Latin-1 U-umlaut */
+            {                                           /* (an ASCII font: the U-umlaut's dots drawn over the U) */
+                int32_t ux = cv_text(4, 88, &FONT_S, "H", C_HI);
+                cv_text(4, 88, &FONT_S, "HUGELTON INSTRUMENTS", C_HI);
+                cv_rect(ux + 2, 88, 2, 2, C_HI), cv_rect(ux + 5, 88, 2, 2, C_HI);
+            }
             cv_text(4, 104, &FONT_S, "HUGELTON.COM", C_AMB);
 #if FELUCCA_CPU1
             {
@@ -207,9 +232,23 @@ UI_SMALL static void draw_menu(void)
                 const char *v = mi_value(i, &vc);
                 char k[4] = {'K', (char)('1' + r), 0, 0};
                 cv_rect(4, y + 2, 4, MI_DY - 8, cur ? C_WHITE : TE_COL[r & 3u]);   /* the knob's colour */
-                xv = cv_text(14, y, &FONT_S, k, TE_COL[r & 3u]);
-                cv_text(xv + 6, y, &FONT_S, MI_NAME[i], cur ? C_WHITE : C_GRAY);
-                if (v[0] && text_w(&FONT_L, v) <= 222) {
+                xv = cv_text(14, y + 2 * !LNP_SEQ_UI, &FONT_S, k, TE_COL[r & 3u]);
+                xv = cv_text(xv + 6, y + 2 * !LNP_SEQ_UI, &FONT_S, MI_NAME[i], cur ? C_WHITE : C_GRAY);
+                if (!LNP_SEQ_UI) {                      /* (N5: the value at the right, on the label's line; what goes
+                                                         * with it under the label) */
+                    uint16_t c = cur && vc == C_HI ? C_WHITE : vc;
+                    int32_t room = 236 - (xv + 8);
+                    const char *a = v[0] ? v : "SAVE OPENS";
+                    if (!v[0])
+                        c = cur ? C_WHITE : C_DIM;
+                    if (text_w(&FONT_L, a) <= room)
+                        cv_text(236 - text_w(&FONT_L, a), y + 2, &FONT_L, a, c);
+                    else if (text_w(&FONT_S, a) <= room)
+                        cv_text(236 - text_w(&FONT_S, a), y + 2, &FONT_S, a, c);
+                    else
+                        cv_text(236 - text_w(&FONT_S, a), y + 18, &FONT_S, a, c);
+                    xv = 14 - 8;                        /* (the swatches and the notes: under the label) */
+                } else if (v[0] && text_w(&FONT_L, v) <= 222) {
                     xv = cv_text(14, y + 16, &FONT_L, v, cur && vc == C_HI ? C_WHITE : vc);
                 } else if (v[0]) {                      /* (too wide for the large type: WHITE KEYS) */
                     xv = cv_text(14, y + 24, &FONT_S, v, cur && vc == C_HI ? C_WHITE : vc);
@@ -219,23 +258,25 @@ UI_SMALL static void draw_menu(void)
                 if (i == MI_COLOR) {                    /* the palette's colours */
                     uint32_t q;
                     for (q = 0; q < 5u; q++)
-                        cv_rect(xv + 10 + (int32_t)q * 14, y + 28, 10, 10, pal[q]);
+                        cv_rect(xv + 10 + (int32_t)q * 14, LNP_SEQ_UI ? y + 28 : y + 22, 10, 10, pal[q]);
                 }
                 if (i == MI_RATE && usb_rate != usb_rate_now())
-                    cv_text(xv + 8, y + 30, &FONT_S, "RESTART", C_AMB);   /* (usb.c: at the next start) */
+                    cv_text(xv + 8, LNP_SEQ_UI ? y + 30 : y + 20, &FONT_S, "RESTART", C_AMB);   /* (usb.c: at the next start) */
 #if FELUCCA_CDC
                 if (i == MI_SERIAL && usb_serial != usb_cdc_now())
-                    cv_text(xv + 8, y + 30, &FONT_S, "RESTART", C_AMB);   /* (usb.c: at the next start) */
+                    cv_text(xv + 8, LNP_SEQ_UI ? y + 30 : y + 20, &FONT_S, "RESTART", C_AMB);   /* (usb.c: at the next start) */
 #endif
                 if (i == MI_CPU1 && !mi_cpu1_have())
-                    cv_text(xv + 8, y + 30, &FONT_S, "NOT RUNNING", C_AMB);   /* (cpu1.c: ABOUT says 1 CORE) */
+                    cv_text(xv + 8, LNP_SEQ_UI ? y + 30 : y + 20, &FONT_S, "NOT RUNNING", C_AMB);   /* (cpu1.c: ABOUT says 1 CORE) */
             }
             if (MS_FIRST[sec + 1u] - MS_FIRST[sec] <= 3u) {   /* (SYSTEM has four rows with 2ND CORE: its fourth
                                                                * row, ABOUT, takes the help's place) */
-                cv_text(4, MI_Y0 + 3 * MI_DY + 6, &FONT_S, "SELECT SECTION  KNOB SETS", C_DIM);
-                cv_text(4, MI_Y0 + 3 * MI_DY + 22, &FONT_S, LNP_SEQ_UI ? "OCT+ OK   OCT- CLOSE" : "OCT+ OK   HOME CLOSE", C_DIM);   /* (rows .. 218) */
+                cv_text(4, MI_Y0 + 3 * MI_DY + (LNP_SEQ_UI ? 6 : 2), &FONT_S, "SELECT SECTION  KNOB SETS", C_DIM);
+                cv_text(4, MI_Y0 + 3 * MI_DY + (LNP_SEQ_UI ? 22 : 18), &FONT_S, LNP_SEQ_UI ? "OCT+ OK   OCT- CLOSE" : "SAVE OK   HOME CLOSE", C_DIM);   /* (rows .. 218) */
             }
         }
+        if (std)
+            cv_rect(0, Y_FOOT - 2 - H_HEAD - 1, 240, 1, C_LINE);   /* (the footer's rule) */
         cv_oy = 0;
         cv_blit(0, H_HEAD + 1 + pass * 124u);
     }
@@ -357,6 +398,7 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
             ui.force = 1;
         }
         break;
+#if LNP_SEQ_UI
     case MI_VIS:
         if (!s) {
             ui.menu = 0;
@@ -364,6 +406,7 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
             ui.force = 1;
         }
         break;
+#endif
     case MI_ABOUT:
         if (!s) {
             ui.menu = 2;
@@ -379,7 +422,7 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
 UI_SMALL static void menu_input(uint32_t pressed)
 {
     int32_t s;
-    uint32_t k, ok = (pressed >> panel.btn[B_OCTUP]) & 1u, back = (pressed >> panel.btn[B_OCTDN]) & 1u;
+    uint32_t k, ok = ((pressed >> panel.btn[B_OCTUP]) | (LNP_SEQ_UI ? 0u : pressed >> panel.btn[B_SAVE])) & 1u, back = (pressed >> panel.btn[B_OCTDN]) & 1u;
     uint32_t sel = ui.menu_sel % MI_COUNT, sec = mi_sec(sel), n = MS_FIRST[sec + 1u] - MS_FIRST[sec];
     if (back) {
         if (ui.menu == 2)

@@ -25,7 +25,7 @@ FONTS = Path(__file__).resolve().parents[1] / "assets" / "fonts"
 # anti-aliasing at their design size and enlarged by an integer factor
 # SLOOP 2.6: Terminus Bold (the same 8 x 16 cell and advances as the regular one: no layout moves), drawn in
 # capitals only (gfx.c glyph); the regular ter-u16n.bdf stays for the web editor's font (gen_webfont.py)
-SIZES = [("S", "ter-u16b.bdf", 16, 1, True, 32, 255),   # Latin-1 (Hügelton needs the umlaut)
+SIZES = [("S", "ter-u16b.bdf", 16, 1, True, 32, 126),   # ASCII (LIVEnPERF: the screen has no accents; the U-umlaut of Hugelton drawn by hand, ui_menu.c)
          ("L", "ter-u16b.bdf", 16, 2, True, 32, 95)]   # values / titles: digits, signs, capitals
 PAD = 2
 

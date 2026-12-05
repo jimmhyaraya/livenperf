@@ -977,7 +977,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             ed_b(trk[i].preset);
             ed_v(i == TRK_DRUM ? song.g[G_DRLVL] : trk[i].p[P_LEVEL]);
             ed_b(trk[i].p[P_MUTE] != 0);
-            ed_b((song.rec >> i) & 1u);
+            ed_b((SONG_REC >> i) & 1u);
         }
         ed_b(song.solo & 15u);                            /* v5: the tracks soloed */
         break;

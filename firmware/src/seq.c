@@ -160,6 +160,9 @@ static volatile uint8_t ly_lock = LY_PLAY;
 #ifndef LNP_SEQ_UI
 #define LNP_SEQ_UI 0                     /* 1: SLOOP's sequencer interface as it was (its host tests: tests/run_tests.sh) */
 #endif
+#define SONG_REC (LNP_SEQ_UI ? song.rec : 0u)
+#define FT_ON (LNP_SEQ_UI ? ft_on : 0u)
+static volatile uint8_t ft_on;
 #define LNP_LY_REH (LNP_SEQ_UI ? 0u : (1u << LY_ERASE) | (1u << LY_STEP) | (1u << LY_SONG) | (1u << LY_MIX))   /* (MIX: GLO held, SLOOP's mute / solo; off, Jim 2026-12-04) */
 static volatile uint8_t lnp_ly_off = LNP_LY_REH;
 static volatile uint8_t lnp_kb_pick;     /* Show's STAGE layer open: a key picks a scene / sound, plays nothing (lnp_song.c) */
@@ -1003,7 +1006,7 @@ UI_SMALL static void rec_hold(track_t *t, uint32_t idx, uint32_t len, uint32_t a
     step_t *s;
     if (!t->rh_n)
         return;
-    if (!((song.rec >> trk_index(t)) & 1u) || t->rh_ties + 1u >= len) {
+    if (!((SONG_REC >> trk_index(t)) & 1u) || t->rh_ties + 1u >= len) {
         t->rh_n = 0;                                /* disarmed, or the whole pattern is this note */
         return;
     }
@@ -1107,11 +1110,11 @@ UI_SMALL static void rec_release(track_t *t, uint32_t note)
 }
 
 /* LIVE recording, no click needed (REC: ui_input.c rec_toggle).
- *  playing: REC records the selected track at once (song.rec), quantised, overdub.
+ *  playing: REC records the selected track at once (SONG_REC), quantised, overdub.
  *  stopped: REC arms (rec_wait). The first note played on the selected track:
  *   - a project with notes: starts the transport, that note is step 1, recording on.
  *     PLAY while armed starts the transport and the recording together.
- *   - an empty project: a FREE TAKE (ft_on). Play freely, as long as you like: no tempo, no
+ *   - an empty project: a FREE TAKE (FT_ON). Play freely, as long as you like: no tempo, no
  *     grid. REC on the next downbeat closes the loop: its length sets the tempo (1, 2 or 4
  *     bars, the nearest the current tempo; within 3 % of it the tempo is kept), the notes are
  *     quantised to 1/16 into it with their lengths, and the loop plays on. PLAY drops the take.
@@ -1149,7 +1152,7 @@ static void rec_begin(void)
 typedef struct { uint16_t t, d; uint8_t note, vel; } ft_ev_t;   /* in blocks from the first note; drums: lane, level */
 static ft_ev_t ft_ev[FT_MAX];
 static uint32_t ft_n;
-static volatile uint8_t ft_on;                /* a free take runs */
+
 static uint8_t ft_trk;
 static volatile uint32_t ft_t;                /* blocks since its first note */
 static volatile uint32_t ft_btn_mask;         /* the REC button (the UI sets it): closes the take */
@@ -1466,7 +1469,7 @@ static void ft_close(void)
 /* the UI: a REC / PLAY press is this one's (it runs the take, or just closed it): not the UI's */
 static int ft_owns_press(void)
 {
-    return ft_on || (ft_closed && (uint32_t)(fm1_ms - ft_close_ms) < 300u);
+    return FT_ON || (ft_closed && (uint32_t)(fm1_ms - ft_close_ms) < 300u);
 }
 
 /* a free take, once per block: REC closes it, PLAY drops it (their press, timed here, not by the UI) */
@@ -1474,7 +1477,7 @@ static void ft_block(void)
 {
     uint32_t b = fm1_in.buttons & (ft_btn_mask | ft_drop_mask), press = b & ~ft_btn_prev;
     ft_btn_prev = b;
-    if (!ft_on)
+    if (!FT_ON)
         return;
     ft_t++;
     if (press & ft_drop_mask) {
@@ -1756,7 +1759,7 @@ static void arp_play(track_t *t, uint32_t n)
 {
     trk_note_on(t, n, 100);
     seq_out_on(t, n, 100);
-    if (((song.rec >> trk_index(t)) & 1u) && song.playing)
+    if (((SONG_REC >> trk_index(t)) & 1u) && song.playing)
         rec_note(t, n, 100, 0, 0);
 }
 
@@ -2010,7 +2013,7 @@ static void kh_release(track_t *t)                  /* every held note ends */
         for (b = 0; b < 32u; b++)
             if ((kh_set[ti][w] >> b) & 1u) {
                 uint32_t n = w * 32u + b;
-                if (ft_on && t == &trk[ft_trk % NTRK])
+                if (FT_ON && t == &trk[ft_trk % NTRK])
                     ft_note_off(n);
                 rec_release(t, n);
                 live_set(t, n, 0);                /* (2.8.3: no longer held for a player) */
@@ -2068,20 +2071,20 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
             return;                               /* (already held, in this chord: it sounds) */
         kh_set[ti][(note >> 5) & 3u] |= 1u << (note & 31u);
     }
-    if (ft_on && t == &trk[ft_trk % NTRK])
+    if (FT_ON && t == &trk[ft_trk % NTRK])
         ft_note_on(note, vel);
     if (t->p[P_AMODE]) {
         arp_add(t, note);                         /* (the arp records the notes it plays) */
         return;
     }
-    if (t->p[P_VOICE] != V_POLY && (((song.rec >> trk_index(t)) & 1u) || (ft_on && ft_trk == trk_index(t)))) {   /* (2.8.3) one
+    if (t->p[P_VOICE] != V_POLY && (((SONG_REC >> trk_index(t)) & 1u) || (FT_ON && ft_trk == trk_index(t)))) {   /* (2.8.3) one
                                                   * note at a time (recording, or a free take): say so */
         const uint32_t *h = live_held[trk_index(t) % NTRK];
         if (h[0] | h[1] | h[2] | h[3])
             mono_hint = 1;
     }
     live_set(t, note, 1);                         /* (2.8.3) held by its key: the sequencer leaves it alone */
-    if (((song.rec >> trk_index(t)) & 1u) && song.playing)
+    if (((SONG_REC >> trk_index(t)) & 1u) && song.playing)
         rec_note(t, note, vel, 0, 1);
     if (in_chord)                                 /* a chord from the keys: maybe strummed (voice.c) */
         trk_note_chord(t, in_chord, in_chord_n, in_chord_i, vel);
@@ -2092,7 +2095,7 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
 static void input_off(track_t *t, uint32_t note)
 {
     if (is_drum(t)) {
-        if (ft_on && ft_trk == TRK_DRUM)
+        if (FT_ON && ft_trk == TRK_DRUM)
             ft_note_off(midi_drum_lane(note));
         return;
     }
@@ -2109,7 +2112,7 @@ static void input_off(track_t *t, uint32_t note)
 }
 static void input_off_now(track_t *t, uint32_t note)
 {
-    if (ft_on && t == &trk[ft_trk % NTRK])
+    if (FT_ON && t == &trk[ft_trk % NTRK])
         ft_note_off(note);
     rec_release(t, note);
     arp_remove(t, note);                            /* both: the note may have started in the */
@@ -2126,9 +2129,9 @@ static void drum_input(uint32_t lane, uint32_t lvl, uint32_t rat, int rec)
     lane &= 15u;
     pen_lane = (uint8_t)lane;
     arm_start(t);
-    if (ft_on && ft_trk == TRK_DRUM)
+    if (FT_ON && ft_trk == TRK_DRUM)
         ft_note_on(lane, lvl);
-    if (rec && ((song.rec >> TRK_DRUM) & 1u) && song.playing)
+    if (rec && ((SONG_REC >> TRK_DRUM) & 1u) && song.playing)
         rec_hit(t, lane, lvl, rat);
     trk_note_on(t, LANE_NOTE[lane], lvl_vel(lvl, 100));
 }
@@ -2170,7 +2173,7 @@ static void roll_hit(uint32_t r)
     track_t *t = &trk[roll[r].trk % NTRK];
     uint32_t u = BEAT_U / roll_den(), su = div_units((uint32_t)t->p[P_SDIV]);
     uint32_t hits = su / u, rat = hits > 4u ? 3u : hits > 1u ? hits - 1u : 0u;
-    uint32_t armed = ((song.rec >> trk_index(t)) & 1u) && song.playing, later, abs = 0, rec = 0;
+    uint32_t armed = ((SONG_REC >> trk_index(t)) & 1u) && song.playing, later, abs = 0, rec = 0;
     if (armed) {                                     /* one recorded hit a step: the ratchet does the rest */
         abs = rec_target(t, &later);
         rec = abs != roll[r].rec_abs;
@@ -2191,7 +2194,7 @@ static void roll_hit(uint32_t r)
     roll[r].off = u / 2u;
     if (rec)
         rec_note(t, roll[r].note, 100, rat, 0);
-    if (ft_on && t == &trk[ft_trk % NTRK])
+    if (FT_ON && t == &trk[ft_trk % NTRK])
         ft_note_on(roll[r].note, 100), ft_note_off(roll[r].note);
 }
 
@@ -2543,7 +2546,7 @@ static void key_up(uint32_t k)
         }
         return;
     case KS_DRUM:
-        if (ft_on && ft_trk == TRK_DRUM)
+        if (FT_ON && ft_trk == TRK_DRUM)
             ft_note_off(kb_nt[k][0]);
         mc = trk_midi_ch(TRK_DRUM);
         midi_out_note(mc, (uint32_t)LANE_NOTE[kb_nt[k][0] & 15u], 0);
@@ -2610,7 +2613,7 @@ static void keyboard_block(void)
  * (an arm follows too: it waits for a note on the track selected; a free take stays on its track) */
 static void rec_follow(uint32_t sel)
 {
-    if (song.rec)
+    if (SONG_REC)
         song.rec = (uint8_t)(1u << (sel % NTRK));
 }
 
@@ -2628,7 +2631,7 @@ static void click_tick(void)
     if (!song.playing || clk_beat == click_last)
         return;
     click_last = clk_beat;
-    if (mode == CLICK_ON || (mode == CLICK_REC && song.rec))
+    if (mode == CLICK_ON || (mode == CLICK_REC && SONG_REC))
         click_on(clk_beat % 4u == 0u);
 }
 
@@ -3484,7 +3487,7 @@ static void events_block(uint32_t n)
         transport_req = 0;
         if (ext && ci_on)
             ci_on = 0;
-        if (ft_on) {
+        if (FT_ON) {
             ft_close();                             /* (PLAY from elsewhere: the editor) */
         } else if (ci_on) {
             ci_on = 0;                              /* PLAY again during the count-in: back to armed */
@@ -3504,7 +3507,7 @@ static void events_block(uint32_t n)
         transport_req = 0;
         song.rec = 0;                               /* STOP ends the take (and the wait) */
         REC_WAIT_SET(0);
-        if (ft_on) {
+        if (FT_ON) {
             ft_on = 0;                              /* a free take: dropped */
             ft_bars = 0xFF;
         }

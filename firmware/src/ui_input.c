@@ -222,9 +222,9 @@ UI_SMALL static void ui_leds(void)
     }
     led_put(nl, panel.btn[ui.layer != LY_PLAY ? LAYER_BTN[ui.layer] : cur_btn()],
             ly_lock == LY_PLAY || ((fm1_ms / 300u) & 1u) != 0u || (fm1_in.buttons & ly_bit[ly_lock % LY_COUNT]) != 0u);   /* locked: blinks */
-    led_put(nl, panel.btn[B_PLAY], play_led() || (song.playing && !song.rec && ft_on) ||
+    led_put(nl, panel.btn[B_PLAY], play_led() || (song.playing && !SONG_REC && FT_ON) ||
                                       (ci_on && ci_u % BEAT_U < BEAT_U / 4u));   /* (the count-in's beats) */
-    led_put(nl, panel.btn[B_REC], song.rec != 0u || ft_on || (rec_wait && ((fm1_ms / 125u) & 1u)) ||
+    led_put(nl, panel.btn[B_REC], SONG_REC != 0u || FT_ON || (rec_wait && ((fm1_ms / 125u) & 1u)) ||
                                      (ui.hold_kind == 1u && ((fm1_ms / 60u) & 1u)));   /* blinks: armed; fast: clearing */
     if (ui.layer == LY_FX) {                       /* FX: OCT- / OCT+ lit while REV / ECHO THROW (2.6) */
         led_put(nl, panel.btn[B_OCTDN], ((thr_req | thr_ed) & 1u) != 0u);
@@ -652,9 +652,9 @@ UI_SMALL static void midi_entry(void)                              /* (top of ui
         mono_hint = 0;
     }
     track_t *t = TSEL;
-    int on_page = LNP_SEQ_UI && mi_ok && song.seq_mode && cur_page()->scope == SC_STEP && !is_drum(t) && !song.rec && !rec_wait && !ft_on;
-    int rec_arm = song.rec || rec_wait || ft_on;          /* (2.6) recording, armed or a free take: on which track */
-    uint32_t rec_trk = ft_on ? ft_trk % NTRK : song.sel % NTRK;
+    int on_page = LNP_SEQ_UI && mi_ok && song.seq_mode && cur_page()->scope == SC_STEP && !is_drum(t) && !SONG_REC && !rec_wait && !FT_ON;
+    int rec_arm = SONG_REC || rec_wait || FT_ON;          /* (2.6) recording, armed or a free take: on which track */
+    uint32_t rec_trk = FT_ON ? ft_trk % NTRK : song.sel % NTRK;
     static uint8_t rh_st, rh_trk;                         /* its hint: 0 off, 1 not said yet, 2 said (or not needed) */
     if (!rec_arm)
         rh_st = 0;
@@ -724,7 +724,7 @@ UI_SMALL static void seq_entry(uint32_t pressed)
     step_t *st = &t->step[ui.cursor];
     uint32_t k;
     mi_ok = 1;                                            /* (next frame, midi_entry may write) */
-    if (is_drum(t) || song.rec || rec_wait || ft_on)
+    if (is_drum(t) || SONG_REC || rec_wait || FT_ON)
         return;
     for (k = 0; k < 27u; k++) {
         uint32_t note;
@@ -1064,7 +1064,7 @@ UI_SMALL static void holds_input(uint32_t pressed, uint32_t now_ms)
     /* REC */
     if (pressed & rb) {
         eaten = (uint8_t)ft_owns_press();                 /* (the press closed a free take: seq.c) */
-        prev_rec = song.rec;
+        prev_rec = SONG_REC;
         prev_wait = rec_wait;
         rec_t0 = now_ms;
         rec_on = 1;
@@ -1243,12 +1243,12 @@ UI_SMALL static void ui_input(void)
             enc_hold |= 1u << EN_SELECT;
         }
     }
-    if (rec_wait && !ft_on && !ci_on) {                 /* the REC screen, armed: how it records */
+    if (rec_wait && !FT_ON && !ci_on) {                 /* the REC screen, armed: how it records */
         rec_knobs();                                    /* (tempo and sound still work; the track too: */
         enc_hold |= 15u << EN_K1;                       /* (after 2.8.3, sloop-pro #6) KNOB 1..4 are the REC screen's this
                                                          * pass: a detent counted after rec_knobs read it never reaches
                                                          * the page under it too (K3 START also moved TRACKS' LEN) */
-    } else if (rec_wait || ft_on) {                     /* the arm follows) */
+    } else if (rec_wait || FT_ON) {                     /* the arm follows) */
         for (k = 0; k < 4u; k++)                        /* a take / the count-in: KNOB 1..4 edit nothing */
             panel_enc(EN_K1 + k);
         enc_hold |= 15u << EN_K1;
@@ -1357,16 +1357,18 @@ UI_SMALL static void ui_input(void)
         else if (total)
             preset_go((uint32_t)(((int32_t)cur + s % (int32_t)total + (int32_t)total) % (int32_t)total));
     }
-    if ((s = panel_enc(EN_ALGO)) != 0 && !ft_on)     /* ALGORITHM: the selected track, on every page (not in a take) */
+    if ((s = panel_enc(EN_ALGO)) != 0 && !FT_ON)     /* ALGORITHM: the selected track, on every page (not in a take) */
         track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
-    if (vis_shown() && !rec_wait && !ft_on) {           /* the visualiser: SELECT its style; KNOB 1..4 (the TRACKS
+    if (vis_shown() && !rec_wait && !FT_ON) {           /* the visualiser: SELECT its style; KNOB 1..4 (the TRACKS
                                                          * screen's, out of sight) do nothing */
         if ((s = panel_enc(EN_SELECT)) != 0)
             vis_select(s);
         for (k = 0; k < 4u; k++)
             panel_enc(EN_K1 + k);
     }
-    if ((s = panel_enc(EN_SELECT)) != 0 && (rec_wait || ft_on || !page_walk(s))) {   /* SELECT: the pages of the
+    if ((s = panel_enc(EN_SELECT)) != 0 && !LNP_SEQ_UI && !lnp_stage) {
+        page_walk(s);                                   /* (LIVEnPERF, Jim N1: the pages only; the tempo on STAGE) */
+    } else if (s && (!LNP_SEQ_UI || rec_wait || FT_ON || !page_walk(s))) {   /* SELECT: the pages of the
                                                      * family shown, else (and on the REC screen) the tempo */
         song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), GP[G_BPM].min, GP[G_BPM].max);
         ui.bpm_t = 40;                              /* the header's BPM lights up; no message over the header */

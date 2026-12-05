@@ -463,6 +463,8 @@ int main(void)
             uint32_t used0 = 0, used1 = 0, q, n0 = lnp_set.n, c0 = lnp_cur;
             for (q = 0; q < LNP_SONGS; q++)
                 used0 += lnp_used(q);
+            if (lnp_scn_count() > 1u)
+                lnp_scene_apply(1, 1);                   /* (Jim N4: the song before on its PART 2) */
             open_page(GR_LSET);
             lnp_knob(GR_LSET, 0, 40);                    /* (the last row) */
             CHECK(lnp_pos == lnp_set.n + 1u, "SETLIST: the last row is NEW SONG (%u)", (unsigned)lnp_pos);
@@ -481,6 +483,8 @@ int main(void)
                 CHECK(!strcmp(nb, sl) && lnp_nm[0] == ' ' && !lnp_scn_name(0, sl), "NEW SONG: no name (%s), parts unnamed",
                       nb);
             }
+            CHECK(lnp_scene == 0u && lnp_scn_sel == 0u, "NEW SONG: on its first part (Jim N4: %u %u)", (unsigned)lnp_scene,
+                  (unsigned)lnp_scn_sel);
             lnp_set.n = (uint8_t)n0;                     /* (the set as it was: the tests below count on it) */
             lnp_put(lnp_cur, 0);
             lnp_load_now(c0);
@@ -885,6 +889,50 @@ int main(void)
         press(B_EDIT);
         CHECK(on_drum_page() && drum_page == 1u, "DR selected, SOUNDS, EDIT: KIT (%u)", drum_page);
         go_home();
+        {                                                /* long review round 2 (Jim N1 N3 N5 N6 N7) */
+            int16_t b0;
+            uint32_t pf;
+            track_select(0);
+            open_page(GR_LSND);
+            b0 = song.g[G_BPM];
+            encs[panel.enc[EN_SELECT]] += 1;
+            frames(2);
+            CHECK(song.g[G_BPM] == b0 && cur_page()->graph == GR_LSND, "N1: SELECT on SOUNDS 1/1, no tempo (%d -> %d)",
+                  b0, song.g[G_BPM]);
+            open_page(GR_LGRV);
+            lnp_seq_tap();
+            frames(2);
+            CHECK(on_drum_page() && is_drum(TSEL), "N3: GROOVES, SEQ: the GRID, on DR");
+            press(B_HOME);
+            frames(2);
+            CHECK(!on_drum_page() && song.sel == 0u, "N3: out of the GRID, the track before it (T%u)", song.sel + 1u);
+            go_home();
+            open_page(GR_TRK);
+            lnp_stage = 0;
+            press(B_FX);
+            pf = ui.page;
+            encs[panel.enc[EN_SELECT]] += 1;
+            frames(2);
+            CHECK(ui.page != pf && cur_page()->fam == FAM_FX, "N6: SELECT, the next FX page");
+            go_home();
+            open_page(GR_TRK);
+            lnp_stage = 0;
+            press(B_FX);
+            CHECK(ui.page == pf, "N6: FX opens on its first page again (%s)", cur_page()->title);
+            go_home();
+            for (pf = 0; pf < NPAGES && PAGES[pf].id[0] != P_FTYPE; pf++)
+                ;
+            CHECK(pf < NPAGES && PAGES[pf].id[1] == 0xFFu && PAGES[pf].id[2] == 0xFFu && PAGES[pf].id[3] == 0xFFu,
+                  "N7: EDIT > FILTER, the TYPE only (CUT RES KTR on EDIT 2)");
+            open_page(GR_LSETUP);
+            press(B_SAVE);
+            frames(2);
+            CHECK(ui.menu == 1u && !strcmp(lnp_menu_ti, "SETUP 1/5"), "N5: SETUP, the footer's title (%s)", lnp_menu_ti);
+            press(B_HOME);
+            frames(2);
+            CHECK(!ui.menu && cur_page()->graph == GR_LSETUP, "N5: HOME closes the menu");
+            go_home();
+        }
         song.sel = 0;
         lnp_show_enter();
         hold_btn(B_GLO, 1);

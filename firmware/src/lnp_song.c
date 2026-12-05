@@ -170,6 +170,7 @@ UI_SMALL static void lnp_name(uint32_t k, char *b)        /* b holds 13 */
 static void lnp_capture(lnp_song_t *s, uint32_t k);
 static char lnp_nm[13];                          /* NAME: the loaded song's name under edit (lnp_nm_sync) */
 static uint8_t lnp_nm_for = LNP_NONE, lnp_nm_pos;
+static uint8_t lnp_grid_sel;                     /* the track selected before SEQ opened the GRID (+ 1), 0: none */
 static uint32_t lnp_hdr_t0;                      /* SONG / NAME: (fm1_ms | 1) of the last change not saved yet, 0: none */
 static void lnp_nm_to(lnp_song_t *s);
 static int lnp_put_hdr(uint32_t k);
@@ -1199,6 +1200,11 @@ UI_SMALL static void lnp_poll(void)
         lnp_load_now(lnp_cue);
     if (lnp_set_dirty && !song.playing && !lnp_show && fm1_ms - lnp_set_t0 > 1500u)
         lnp_set_save();
+    if (lnp_grid_sel && (lnp_stage || ui.home || ui.menu || !on_drum_page())) {   /* the GRID left (not for KIT): */
+        if (is_drum(TSEL))
+            track_select(lnp_grid_sel - 1u);            /* the track selected before it, back (Jim N3) */
+        lnp_grid_sel = 0;
+    }
     if (lnp_hdr_t0 && !song.playing && !lnp_show && fm1_ms - lnp_hdr_t0 > 1500u)
         lnp_put_hdr(lnp_cur);                            /* (SONG, NAME: by themselves, Jim O1 O2) */
 }
@@ -1643,8 +1649,11 @@ UI_SMALL static void lnp_graph_scn(uint32_t g) /* the scenes: tracks 1..3's soun
             uint32_t w = q->snd[t], a, on = 1;
             const char *v = "--";
             if (g == GR_LSCN2) {                     /* DRUMS, FX, (ERASE) */
-                if (t == 0u && (a = lnp_scn_groove(q)) != 0u)
+                if (t == 0u && (a = lnp_scn_groove(q)) != 0u) {
                     lnp_groove_name(a, nm), v = nm;
+                    if (nm[4] == ' ')                /* (review C2-2: "USER3" in five letters, not "USER") */
+                        nm[4] = nm[5], nm[5] = 0;
+                }
                 else
                     v = t == 0u ? ((q->drum & 1u) ? "KEYS" : "OFF") : t == 1u ? ((q->dry & 7u) ? "DRY" : "SND") : "";
             } else if (g == GR_LSCN3) {              /* ARP 1..3 */
@@ -1719,10 +1728,14 @@ UI_SMALL static void lnp_graph(uint32_t g)
     }
 }
 
-UI_SMALL static uint32_t lnp_grid_pos(uint32_t *n)       /* the GRID's footer: GROOVES k/n, the groove picked */
+UI_SMALL static void lnp_grid_title(char *b)              /* the GRID's top line (Jim N3): "GRV 3/30 ROCK" */
 {
-    *n = LNP_NGALL;
-    return lnp_grv_sel;
+    str_cpy(b, "GRV ", 5);
+    fmt_int(b + 4, (int32_t)lnp_grv_sel);
+    str_cpy(b + str_len(b), "/", 2);
+    fmt_int(b + str_len(b), (int32_t)LNP_NGALL);
+    str_cpy(b + str_len(b), " ", 2);
+    lnp_groove_name(lnp_grv_sel, b + str_len(b));
 }
 UI_SMALL static void lnp_cols_grv(void)
 {
@@ -2112,7 +2125,7 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* GROOVE, LOAD 
             lnp_gpv_end(0);                          /* (what is heard: kept) */
             lnp_groove_put(lnp_grv_sel);
             lnp_groove_now = 0xFEu;                  /* (a scene writes its own again) */
-            ui_message("LOADED: EDIT IN DRUMS GRID");
+            ui_message("LOADED: EDIT IN GRID");   /* (review C2-1: it fits, the page's name) */
         }
     } else if (slot == 2u) {                         /* SAVE: the drum steps into this user groove */
         if (!user) {
@@ -3144,6 +3157,8 @@ UI_SMALL static void lnp_level_down(uint32_t g)
                 lnp_cur = (uint8_t)k;
                 for (n = 0; n < LNP_SCN; n++)            /* (its parts as the song copied, but not their names: Jim O9) */
                     memset(lnp_scn[n].name, 0, sizeof lnp_scn[n].name);
+                lnp_scene_apply(0, 1);                   /* (it opens on its first part, as a song loaded: Jim N4) */
+                lnp_scn_sel = 0;
                 lnp_set_add(k);
                 lnp_set_save();
                 lnp_pos = (uint8_t)(lnp_set.n - 1u);
@@ -3319,6 +3334,8 @@ UI_SMALL static void lnp_home_tap(void)
 UI_SMALL static void lnp_seq_tap(void)
 {
     if (!ui.home && !lnp_stage && cur_page()->graph == GR_LGRV) {
+        if (!is_drum(TSEL))
+            lnp_grid_sel = (uint8_t)(song.sel + 1u);    /* (the track given back on leaving the GRID, Jim N3) */
         track_select(TRK_DRUM);
         studio_open(SC_DRUM);
         drum_page = 0;                                  /* (after studio_open, which opens the drums on KIT) */

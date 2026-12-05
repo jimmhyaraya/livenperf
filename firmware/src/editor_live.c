@@ -53,7 +53,7 @@ UI_SMALL static void ed_live(const uint8_t *a, uint32_t na)
                                                          * chains of sections are out: the notes sequencer and the sections
                                                          * are not LIVEnPERF's) */
         case 4:
-            if (ft_on)
+            if (FT_ON)
                 transport_req = 1;                   /* a free take (an empty project): REC closes it and the loop
                                                       * plays, as the REC button (seq.c ft_block); PLAY does the same */
             else
@@ -164,7 +164,7 @@ UI_SMALL static void ed_live(const uint8_t *a, uint32_t na)
     ed_b(a[0]);
     ed_b((song.playing != 0) | (transport_req != 0) << 1 | (arrangement_enabled != 0) << 2 |
          (arrangement_clock.running != 0) << 3 | (fill_now != 0) << 4 | (fill_arm != 0) << 5 | (srec != 0) << 6);
-    ed_b((rec_wait != 0) | (undo.valid && !undo.undone) << 1 | (undo.valid && undo.undone) << 2 | (ft_on != 0) << 3);
+    ed_b((rec_wait != 0) | (undo.valid && !undo.undone) << 1 | (undo.valid && undo.undone) << 2 | (FT_ON != 0) << 3);
     ed_v(song.g[G_BPM]);
     ed_b((uint32_t)(live_sec + 1));
     ed_b((uint32_t)(live_req + 1));
@@ -172,7 +172,7 @@ UI_SMALL static void ed_live(const uint8_t *a, uint32_t na)
     ed_b(chain_i);
     ed_b(m);
     ed_b(song.solo & 15u);
-    ed_b(song.rec & 15u);
+    ed_b(SONG_REC & 15u);
     ed_b(song.sel);
     ed_b((uint32_t)(punch.req + 1));
     ed_b(clamp((int32_t)((song.cpu_q8 * 100u) >> 8), 0, 127));

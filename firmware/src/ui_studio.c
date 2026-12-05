@@ -155,7 +155,7 @@ UI_SMALL static void rec_toggle(void)
         ui_message("STOP THE SONG FIRST");
         return;
     }
-    if (song.rec || rec_wait) {
+    if (SONG_REC || rec_wait) {
         song.rec = 0;
         REC_WAIT_SET(0);
         ui_message("REC OFF");
@@ -184,7 +184,7 @@ UI_SMALL static void te_header(const char *title, uint16_t tc, uint32_t *cache, 
 {
     char b[12];
     uint32_t beat = clk_beat, k, playing = song.playing;
-    uint32_t sig = studio_hash((uint32_t)song.g[G_BPM] * 7u + playing * 3u + (song.rec != 0) * 1999u +
+    uint32_t sig = studio_hash((uint32_t)song.g[G_BPM] * 7u + playing * 3u + (SONG_REC != 0) * 1999u +
                                (playing ? beat * 131u + TSEL->seq_idx * 7919u : 0u) + (uint32_t)song.g[G_CLOCK] * 77u +
                                arrangement_enabled * 5u + (ui.bpm_t != 0) * 104729u + song.solo * 37u, title);
     sig = sig * 31u + tc;
@@ -206,7 +206,7 @@ UI_SMALL static void te_header(const char *title, uint16_t tc, uint32_t *cache, 
     }
     for (k = 0; k < 4u; k++)                           /* the four beats of the bar */
         cv_rect(104 + (int32_t)k * 9, 26, 7, 7, playing && beat % 4u == k ? (k ? C_WHITE : TE_RED) : TE_G2);
-    if (song.rec) {
+    if (SONG_REC) {
         te_disc(224, 12, 8, TE_RED);
         cv_text(176, 4, &FONT_S, "rec", TE_RED);
         if (song.g[G_CLOCK] != 0)                       /* the click is on */
@@ -249,7 +249,7 @@ UI_SMALL static void studio_tracks_draw(void)
         char b[24], e[16];
         uint32_t selected = song.sel == i, len = (uint32_t)clamp(t->p[P_SLEN], 1, 64);
         uint32_t level = i == TRK_DRUM ? song.g[G_DRLVL] : t->p[P_LEVEL];
-        uint32_t silent = trk_silent(t) || !level, pos = t->seq_idx % len, rec = (song.rec >> i) & 1u;
+        uint32_t silent = trk_silent(t) || !level, pos = t->seq_idx % len, rec = (SONG_REC >> i) & 1u;
         uint32_t solo = (song.solo >> i) & 1u, bank = song.playing ? pos / 16u : 0u, h;
         uint16_t col = TE_COL[i], dim = TE_DIM[i];
         if (i == TRK_DRUM) {
@@ -714,7 +714,7 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
                 ui.force = 1;
             }
     }
-    if ((s = panel_enc(EN_ALGO)) && !ft_on) {
+    if ((s = panel_enc(EN_ALGO)) && !FT_ON) {
         track_select((uint32_t)clamp((int32_t)song.sel + s, 0, 3));
         if (song.sel != TRK_DRUM) {
             if (LNP_SEQ_UI)
@@ -848,7 +848,7 @@ UI_SMALL static void rec_screen_draw(void)
 #if LNP_SEQ_UI                                          /* (LIVEnPERF: out of the interface, its flash freed) */
     static uint32_t head, body, rows, foot, dials;
     static uint8_t layout;
-    uint32_t sig, take = ft_on, empty = take || project_empty(), rt = take ? ft_trk % NTRK : song.sel;
+    uint32_t sig, take = FT_ON, empty = take || project_empty(), rt = take ? ft_trk % NTRK : song.sel;
     uint32_t blink = (fm1_ms / 250u) & 1u, secs = take ? ft_t * CTL / FS : 0u, bars = 0, bpm = 0;
     uint32_t lay = take ? 1u : 2u, free = empty && !rec_tempo && !take, count = ci_on;
     if (take)

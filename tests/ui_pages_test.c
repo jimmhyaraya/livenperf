@@ -101,7 +101,7 @@ static void lnp_scene_step(int32_t d) { (void)d; }
 static void lnp_show_leds(uint8_t *nl, uint8_t *dl) { (void)nl; (void)dl; }
 static int lnp_stage_tap(uint32_t layer) { (void)layer; lnp_stage = 0; return 0; }
 static void lnp_stage_knob(uint32_t k, int32_t st) { (void)k; (void)st; }
-static uint32_t lnp_grid_pos(uint32_t *n) { *n = 1; return 1; }
+static void lnp_grid_title(char *b) { b[0] = 0; }
 static int lnp_save_tap(void) { return 0; }
 static void lnp_home_tap(void) {}
 static void lnp_snd_step(int32_t d) { (void)d; }

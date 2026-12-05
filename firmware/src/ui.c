@@ -540,8 +540,10 @@ UI_SMALL static void open_family(uint32_t fam)
             i = page_first(fam);
         ui.page = (uint8_t)i;
     } else {
-        ui.page = ui.fam_last[fam] && PAGES[ui.fam_last[fam]].fam == fam && page_shown(&PAGES[ui.fam_last[fam]])
-                      ? ui.fam_last[fam] : (uint8_t)page_first(fam);
+        ui.page = (LNP_SEQ_UI || fam == FAM_SAVE) && ui.fam_last[fam] && PAGES[ui.fam_last[fam]].fam == fam &&
+                          page_shown(&PAGES[ui.fam_last[fam]])
+                      ? ui.fam_last[fam] : (uint8_t)page_first(fam);   /* (LIVEnPERF, Jim N6: a button opens its first
+                                                         * page, FX as EDIT, ENV, LFO) */
     }
     if (!LNP_SEQ_UI && is_drum(TSEL) && !page_for_drum(&PAGES[ui.page])) {   /* (review C1-5: the drums open FX on
                                                          * their first page, FILTER, not on a "DRUM TRACK" one) */

@@ -42,7 +42,8 @@ SONGS AND SETLIST
 -----------------
 All the screens form one tree, with the STAGE screen at the top. SAVE (tap) goes one level
 down, into what is on the screen; HOME (tap) goes one level up, always to the same screen
-whatever the way in; SELECT steps through the pages of a level (where there is one: the tempo).
+whatever the way in; SELECT steps through the pages of a level (on STAGE: the tempo); a button
+always opens on its first page.
 SAVE does, the knobs pick: a knob never runs anything. Where a page has actions, the KNOB 4
 column is titled SAVE and shows what SAVE runs: ENTER (one level down) first, then the page's
 actions. Turn KNOB 4 to pick, tap SAVE to run; what erases or overwrites asks for SAVE twice
@@ -67,7 +68,8 @@ is a badge filled with its colour.
            Opened straight from STAGE (EDIT, ENV, LFO, FX, SEL, ARP): HOME goes back to STAGE in
            one tap (Jim's one exception to the tree).
   GLO      The unit's pages. HOME: STAGE. GLO > SETUP: SAVE opens the unit's menu (screen,
-           lights, audio, calibration, VISUALIZER); HOME closes it. Holding HOME opens no menu.
+           lights, audio, calibration; inside, SAVE runs the cursor's item and the footer
+           reads SETUP k/5); HOME closes it. Holding HOME opens no menu.
 In rehearsal (STAGE included), EDIT, ENV, LFO, FX, SEL, ARP and GLO open their pages for the selected track.
 SAVE held 1 s on any song page saves the sounds' edits into the loaded song (a new song: SETLIST,
 + NEW SONG; it starts with no name, shown as its slot S07, and keeps the copied song's sounds and
@@ -187,7 +189,8 @@ Built-in: ROCK, ROCK 2, POP, BALAD, HALF, FUNK, DISCO, HOUSE, HIPHOP, BREAK, DEM
 CUMBIA, BOSSA, SAMBA, SHUFL, JAZZ, 6/8, WALTZ, PERC, TOMS, CLICK. They play with PLAY at the
 song's tempo; changing part while playing, the new one continues at the same place in the bar.
 8 user grooves (USER 1-8), stored with the setlist. The drum grid is back: on GROOVES, SEQ
-opens the GRID (white keys = steps, KNOB 1 sound), in the pages' frame (footer GROOVES k/30). On the drum track, EDIT goes KIT <-> SOUND.
+opens the GRID (white keys = steps, KNOB 1 sound), in the pages' frame (the groove on top, footer GRID 1/1;
+leaving it gives back the track selected before). On the drum track, EDIT goes KIT <-> SOUND.
   GROOVES   KNOB 1 the groove (the 22 built-in and USER 1-8, counted GRV k/30); KNOB 4 (SAVE): ENTER (the GRID),
             LOAD (SAVE twice) loads it into the drums to hear and edit it, SAVE (SAVE twice)
             stores the drums into the chosen USER slot (16 steps, the 6 sounds with the most
@@ -231,7 +234,6 @@ GLO held does nothing (SLOOP's mute / solo layer is off). The drums' KIT and SOU
 frame (footer SND KIT 1/2, 2/2). PARTS lists each part by number and name.
 REC is only the tap tempo: held, it does nothing else (MUTE is a pedal action, MIDI 4, CC 29).
 EDIT held + OCT- tap: the selected track's sound back as saved in the song.
-The visualizer is in GLO > SETUP (SAVE): VISUALIZER, OCT+ opens it.
 Holding HOME for 3 seconds on the STAGE screen switches between REHEARSAL (REH, blue) and SHOW (red):
   In SHOW only EDIT / GLO (songs; the same button again while a song is cued loads it at once),
   ENV / LFO (parts), SEQ (STAGE layer), PLAY, REC (tap tempo), OCT- / OCT+, MASTER and the

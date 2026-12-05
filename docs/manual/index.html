@@ -151,7 +151,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <h1>LIVEnPERF Manual</h1>
   <p>Live-performance firmware for the M-VAVE FM-1 · version 0.2 · <a href="es/">Español</a></p>
   <p class="hero-tag">Songs, parts, a setlist and one-gesture changes: the FM-1 as an instrument in the band.</p>
-  <a class="cta" href="../emu/?v=d201a7e0">Try it in the emulator</a>
+  <a class="cta" href="../emu/?v=3673e4ec">Try it in the emulator</a>
 </header>
 
 <main>
@@ -289,7 +289,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <ol class="steps">
     <li><b>Pick the sounds.</b> <b>ALGORITHM</b> picks the track the keys play (T1, T2, T3, DR) and <b>PRESETS</b> changes its sound. To adjust a sound, go down with <span class="btn">SAVE</span>: STAGE → SETLIST → SONG → PARTS → SOUNDS → its EDIT pages. In REH (STAGE included), EDIT, ENV, LFO, FX, SEL and ARP open the selected track's pages directly.</li>
     <li><b>Set up the song.</b> On the STAGE screen, tap <span class="btn">SAVE</span>: the SETLIST opens, its cursor on the song loaded. <span class="btn">SAVE</span> again opens that song's SONG page, where you set BPM, swing, key and scale (the time signature is on NAME). SONG and NAME save themselves 1.5 seconds after the last change, with the music stopped, as the parts do. <span class="btn">SAVE</span> once more opens its PARTS; <span class="btn">HOME</span> goes back up, one level each tap, to STAGE.</li>
-    <li><b>A new song.</b> On the SETLIST, move KNOB 1 to the last row, <b>+ NEW SONG (SAVE)</b>, and press <span class="btn">SAVE</span>: the loaded song is copied to the first free slot, added to the end of the setlist, and NAME opens to name it. A new song starts with no name (the lists show its slot, <b>S07</b>) and keeps the sounds and parts of the copied one, but not the parts' names. <b>Hold <span class="btn">SAVE</span> for 1 second</b> on any song page to save the sounds' edits into the song. The list of all the songs, SONGS, is one SELECT away from the SETLIST. <span class="new">NEW</span></li>
+    <li><b>A new song.</b> On the SETLIST, move KNOB 1 to the last row, <b>+ NEW SONG (SAVE)</b>, and press <span class="btn">SAVE</span>: the loaded song is copied to the first free slot, added to the end of the setlist, and NAME opens to name it; it starts on its first part. A new song starts with no name (the lists show its slot, <b>S07</b>) and keeps the sounds and parts of the copied one, but not the parts' names. <b>Hold <span class="btn">SAVE</span> for 1 second</b> on any song page to save the sounds' edits into the song. The list of all the songs, SONGS, is one SELECT away from the SETLIST. <span class="new">NEW</span></li>
     <li><b>Stopped to save.</b> While the music plays, what writes the flash memory (SAVE held, SONGS erase and save, SOUNDS STORE and CLEAR, GROOVES SAVE and CLEAR) shows <b>STOP TO SAVE</b>; what saves itself (SONG, NAME, the parts) waits for the stop: erasing the flash silences the sound for about 50 ms. A change between REHEARSAL and SHOW made while playing is saved when the music stops. <span class="new">NEW</span></li>
     <li><b>Name it.</b> On the NAME page, as on PART NAME: KNOB 2 position, KNOB 3 letter; KNOB 1 is the time signature. The name saves itself. <span class="new">NEW</span></li>
     <li><b>An empty unit.</b> With no song stored, STAGE shows <b>NO SONG</b> and its bottom line says <b>SAVE: NEW SONG</b>: <span class="btn">SAVE</span> makes the first song from the sounds on the tracks and opens NAME. <span class="new">NEW</span></li>
@@ -313,7 +313,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
       <tr><td><span class="btn">HOME</span></td><td>Tap: shows the setlist (again: STAGE). Hold 3 s: back to REH, on STAGE.</td><td>Tap: one level up, always to the same place whatever the way in (see below; the one exception: a sound's page opened straight from STAGE goes back to STAGE); on STAGE, the top, it reminds <b>HOLD 3 S: SHOW</b>. Hold 3 s: SHOW. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">SAVE</span></td><td>Locked (SHOW LOCK)</td><td>Tap: one level down, into what is on the screen (on STAGE: the SETLIST, on the song loaded). Hold 1 s: saves the loaded song. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">FX</span> <span class="btn">SEL</span> <span class="btn">ARP</span></td><td>Locked (SHOW LOCK)</td><td>The selected track's FX, SEL (key, scale) and ARP pages</td></tr>
-      <tr><td><span class="btn">SELECT</span></td><td>Tempo (not saved: SHOW writes nothing) <span class="new">NEW</span></td><td>Moves between the pages of the same level (where there is only one: tempo).</td></tr>
+      <tr><td><span class="btn">SELECT</span></td><td>Tempo (not saved: SHOW writes nothing) <span class="new">NEW</span></td><td>Moves between the pages of the same level; on STAGE, the tempo (the song's BPM is also SONG, KNOB 1). <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">PRESETS</span></td><td>Locked (SHOW LOCK)</td><td>On STAGE, SONG, the part pages and SOUNDS: the song's next / previous sound on the selected track; elsewhere, SLOOP's presets.</td></tr>
       <tr><td><span class="btn">OCT−</span> <span class="btn">OCT+</span></td><td colspan="2">Octave (both together: octave 0)</td></tr>
       <tr><td>Keys</td><td colspan="2">Play the selected track (and the linked ones). In the STAGE layer they pick a part or a sound.</td></tr>
@@ -323,7 +323,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <p>In <span class="show">SHOW</span> the other controls are locked and the screen shows <b>SHOW LOCK</b> when you touch them. Only the working buttons light up.</p>
 
   <h3 id="navigation">Moving through the song pages <span class="new">NEW</span></h3>
-  <p>All the screens form one tree, with STAGE at the top. <span class="btn">SAVE</span> goes one level down, into what is on the screen; <span class="btn">HOME</span> goes one level up, always to the same screen whatever the way you came in (one exception: a sound's page opened straight from STAGE goes back to STAGE); <span class="btn">SELECT</span> moves between the pages of the same level. The bottom line of every page shows the selected track and its sound (<b>T3 LOFI FLUTE</b>) and where you are: the level (or, on a sound's pages and GLO, the button) and the page's number in it (<b>PARTS 1/5</b>, <b>SONG 2/2</b>; the sound's pages start with SND: <b>SND EDIT 2/5</b>, <b>SND ENV 1/2</b>). The track is a badge filled with its color. On SOUNDS, while you browse, it names the sound you hear. The bottom line of the STAGE screen reminds its buttons: in SHOW <b>ENV&lt;PART&gt;LFO  EDIT&lt;SONG&gt;GLO</b>, in REH <b>SAVE:SETLIST  HOME 3S:SHOW</b>.</p>
+  <p>All the screens form one tree, with STAGE at the top. <span class="btn">SAVE</span> goes one level down, into what is on the screen; <span class="btn">HOME</span> goes one level up, always to the same screen whatever the way you came in (one exception: a sound's page opened straight from STAGE goes back to STAGE); <span class="btn">SELECT</span> moves between the pages of the same level, and a button (EDIT, ENV, LFO, FX, SEL, ARP, GLO) always opens on its first page. The bottom line of every page shows the selected track and its sound (<b>T3 LOFI FLUTE</b>) and where you are: the level (or, on a sound's pages and GLO, the button) and the page's number in it (<b>PARTS 1/5</b>, <b>SONG 2/2</b>; the sound's pages start with SND: <b>SND EDIT 2/5</b>, <b>SND ENV 1/2</b>). The track is a badge filled with its color. On SOUNDS, while you browse, it names the sound you hear. The bottom line of the STAGE screen reminds its buttons: in SHOW <b>ENV&lt;PART&gt;LFO  EDIT&lt;SONG&gt;GLO</b>, in REH <b>SAVE:SETLIST  HOME 3S:SHOW</b>.</p>
   <p><b>Screen colors.</b> <span class="new">NEW</span> Text, values and lists are amber (the AMBER palette, the default; MENU → SCREEN → COLOR keeps the other palettes). Color appears only where it means something: each knob's label and bar in its own color (SLOOP's blue, green, yellow and orange, muted and warm to sit with the amber), the part's color on STAGE and on PARTS (the selected part is filled with it), the track's color in its badge (<b>T1</b>, <b>DR</b>) and in the sounds playing on STAGE, and red for alerts (SHOW, MUTE, NOT SAVED). This version switches every unit to AMBER once; after that, the palette picked in COLOR is kept.</p>
   <p><b>SAVE does, the knobs pick.</b> Save for the two exceptions below, a knob never runs anything: it only picks a value. Where a page has something to do, the KNOB 4 column is titled <b>SAVE</b> and shows what <span class="btn">SAVE</span> will do: <b>ENTER</b> (one level down) first where there is a level below, then the page's actions (for example TO, STORE, CLEAR on SOUNDS). SLOOP's PRESETS page keeps its own KNOB 4 (FAV); there SAVE goes down to SONG. Turn KNOB 4 to pick, press SAVE to run it; afterwards it goes back to the first one. What erases or overwrites asks for <b>SAVE twice</b> (the screen says <b>SAVE AGAIN: CLEAR</b>). Two knobs act at once, on purpose: on SETLIST, KNOB 3 <b>MOVE</b> reorders the song right away; on PARTS, KNOB 1 makes the part it picks the one that plays. <span class="new">NEW</span></p>
   <div class="table-wrap">
@@ -335,13 +335,13 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
       <tr><td>2 · Song</td><td>SONG, NAME</td><td>PARTS</td><td>SETLIST</td></tr>
       <tr><td>3 · Parts</td><td>PARTS, PARTS 2, PARTS 3, PART LINK, PART NAME</td><td>SOUNDS, on the sound the selected track plays in that part. On the <b>+ NEW (SAVE)</b> row: makes the new part</td><td>SONG</td></tr>
       <tr><td>4 · Sounds</td><td>SOUNDS</td><td>The sound on the cursor: the EDIT pages of the track that holds it; on no track, it loads onto the selected one first</td><td>PARTS</td></tr>
-      <tr><td>4 · Grooves</td><td>GROOVES (also with SEQ)</td><td>The drum GRID (as SEQ)</td><td>PARTS (from the GRID: GROOVES)</td></tr>
+      <tr><td>4 · Grooves</td><td>GROOVES (also with SEQ)</td><td>The drum GRID (as SEQ): the groove on its top line, footer GRID 1/1; leaving it gives back the track selected before</td><td>PARTS (from the GRID: GROOVES)</td></tr>
       <tr><td>5 · The sound</td><td>EDIT, ENV, LFO, FX, SEL, ARP pages; the drums' KIT and SOUND</td><td>Nothing below (hold SAVE: save the song)</td><td>SOUNDS, on the selected track's sound (no song loaded: SETLIST). Opened straight from STAGE (EDIT, ENV, LFO, FX, SEL, ARP): STAGE, in one tap, the one exception to the tree <span class="new">NEW</span></td></tr>
       <tr><td>Unit</td><td>GLO pages</td><td>—</td><td>STAGE</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Leaving SHOW (HOME held 3 s) lands on STAGE. The unit's settings (screen, lights, audio, calibration) are in <b>GLO → SETUP</b>: <span class="btn">SAVE</span> opens them and <span class="btn">HOME</span> closes them; holding HOME no longer opens a menu. The visualizer is there: <b>VISUALIZER</b>, OCT+ opens it.</p>
+  <p>Leaving SHOW (HOME held 3 s) lands on STAGE. The unit's settings (screen, lights, audio, calibration) are in <b>GLO → SETUP</b>: <span class="btn">SAVE</span> opens them and <span class="btn">HOME</span> closes them; holding HOME no longer opens a menu. Inside, SAVE runs what the cursor is on, and the footer shows the section as any page does (<b>SETUP 2/5</b>).</p>
 
   <h3 id="layers">Sounds, parts and tracks: where a sound is edited <span class="new">NEW</span></h3>
   <ul>
@@ -569,7 +569,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 
 <section id="emulator">
   <h2>10. Using the emulator</h2>
-  <p>The <a href="../emu/?v=d201a7e0">emulator</a> runs the same firmware in the browser, without an FM-1. What you save stays in that browser. Computer keyboard shortcuts:</p>
+  <p>The <a href="../emu/?v=3673e4ec">emulator</a> runs the same firmware in the browser, without an FM-1. What you save stays in that browser. Computer keyboard shortcuts:</p>
   <ul>
     <li><kbd>A</kbd> to <kbd>'</kbd>: white keys; <kbd>W</kbd> to <kbd>[</kbd>: black keys.</li>
     <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− and OCT+.</li>
@@ -604,11 +604,11 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 <li class="grp" style="list-style:none"><h4>Level 4 · Sounds and grooves</h4></li>
 <li class="scr" value="16"><div class="row"><img src="nav/img/sounds.png" alt="SOUNDS" loading="lazy"><div><b>16. SOUNDS</b><br>The song&#x27;s 7 sounds: listen, LEVEL (on the drum sound, the drums&#x27; level), load onto a track (TO), store, clear, INIT (the track&#x27;s sound to its starting point); SAVE edits the sound.</div></div></li>
 <li class="scr" value="17"><div class="row"><img src="nav/img/grooves.png" alt="GROOVES" loading="lazy"><div><b>17. GROOVES</b><br>The 22 built-in grooves and the 8 user ones, counted on KNOB 1 (GRV 5/30): listen, load, save and clear.</div></div></li>
-<li class="scr" value="18"><div class="row"><img src="nav/img/drums_grid.png" alt="DRUMS GRID" loading="lazy"><div><b>18. DRUMS GRID</b><br>The drum track&#x27;s step grid (white keys = steps), to make user grooves; footer GROOVES k/30.</div></div></li>
+<li class="scr" value="18"><div class="row"><img src="nav/img/drums_grid.png" alt="DRUMS GRID" loading="lazy"><div><b>18. DRUMS GRID</b><br>The drum track&#x27;s step grid (white keys = steps), to make user grooves; the groove on its top line (GRV k/30), footer GRID 1/1; leaving it gives back the track selected before.</div></div></li>
 <li class="grp" style="list-style:none"><h4>Level 5 · The sound (selected track; the footer says SND EDIT, SND ENV, SND LFO, SND FX, SND SEL, SND ARP)</h4></li>
 <li class="scr" value="19"><div class="row"><img src="nav/img/edit_1.png" alt="EDIT 1" loading="lazy"><div><b>19. EDIT 1</b><br>The engine&#x27;s first four settings (their names change with the engine).</div></div></li>
 <li class="scr" value="20"><div class="row"><img src="nav/img/edit_2.png" alt="EDIT 2" loading="lazy"><div><b>20. EDIT 2</b><br>The engine&#x27;s next four settings.</div></div></li>
-<li class="scr" value="21"><div class="row"><img src="nav/img/edit_filter.png" alt="FILTER (EDIT)" loading="lazy"><div><b>21. FILTER (EDIT)</b><br>Filter type, cutoff, resonance and key tracking (ANALOG engine only).</div></div></li>
+<li class="scr" value="21"><div class="row"><img src="nav/img/edit_filter.png" alt="FILTER (EDIT)" loading="lazy"><div><b>21. FILTER (EDIT)</b><br>The filter type (ANALOG engine only); cutoff, resonance and key tracking are on EDIT 2.</div></div></li>
 <li class="scr" value="22"><div class="row"><img src="nav/img/voice.png" alt="VOICE" loading="lazy"><div><b>22. VOICE</b><br>Voice mode (mono, poly, unison), glide, glide mode and note priority.</div></div></li>
 <li class="scr" value="23"><div class="row"><img src="nav/img/voice_2.png" alt="VOICE 2" loading="lazy"><div><b>23. VOICE 2</b><br>Voice allocation, detune, pan and mute.</div></div></li>
 <li class="scr" value="24"><div class="row"><img src="nav/img/env.png" alt="ENV" loading="lazy"><div><b>24. ENV</b><br>The envelope: attack, decay, sustain and release.</div></div></li>
@@ -638,7 +638,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 <li class="scr" value="47"><div class="row"><img src="nav/img/midi_3.png" alt="MIDI 3" loading="lazy"><div><b>47. MIDI 3</b> (GLO 5/7)<br>The SHOW channel, Program Change to pick songs, and DRMAP (how incoming notes reach the drum sounds).</div></div></li>
 <li class="scr" value="48"><div class="row"><img src="nav/img/midi_4.png" alt="MIDI 4" loading="lazy"><div><b>48. MIDI 4</b> (GLO 6/7)<br>The pedal map: a CC or NOTE for each action (PUNCH included), with LEARN.</div></div></li>
 <li class="scr" value="49"><div class="row"><img src="nav/img/setup.png" alt="SETUP" loading="lazy"><div><b>49. SETUP</b><br>The door to the unit&#x27;s menu (SAVE opens it), and the CPU meter (USB connected).</div></div></li>
-<li class="scr" value="50"><div class="row"><img src="nav/img/menu.png" alt="MENU" loading="lazy"><div><b>50. MENU</b><br>Screen, lights, audio (mono / stereo), more (filter resonance, calibration), visualizer and about. HOME closes it.</div></div></li>
+<li class="scr" value="50"><div class="row"><img src="nav/img/menu.png" alt="MENU" loading="lazy"><div><b>50. MENU</b><br>Screen, lights, audio (mono / stereo), more (filter resonance, calibration) and about, with the pages' header and footer (SETUP 1/5). SAVE runs what the cursor is on; HOME closes it.</div></div></li>
   </ol>
 </section>
 </main>

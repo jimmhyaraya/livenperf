@@ -6,7 +6,7 @@ static void draw_menu(void);
 static uint32_t str_hash(uint32_t h, const char *s);
 static void drum_std_cols(void);
 static void drum_std_pads(void);
-static uint32_t lnp_grid_pos(uint32_t *n);
+static void lnp_grid_title(char *b);
 
 /* --------------------------------------------------------- drawing --- */
 UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENGINES[]->name strings */
@@ -45,7 +45,7 @@ UI_SMALL static void draw_head(void)
     char b[16];
     uint32_t i;
     int32_t x;
-    uint32_t rec = (song.rec >> song.sel) & 1u ? 2u : song.rec != 0u;   /* 2 the selected track armed, 1 another */
+    uint32_t rec = (SONG_REC >> song.sel) & 1u ? 2u : SONG_REC != 0u;   /* 2 the selected track armed, 1 another */
     uint32_t sig = (uint32_t)song.playing * 3u + rec * 5u + (uint32_t)(song.octave + 8) * 11u + song.sel * 13131u +
                    (ui.msg_t ? str_hash(7u, ui.msg) : 0u) + (uint32_t)song.g[G_BPM] * 101u + (ui.bpm_t != 0) * 31u +
                    (uint32_t)batt_shown() * 7777u + (usb.config && !usb.suspended) * 99991u + mlu.on * 7919u;
@@ -582,7 +582,7 @@ UI_SMALL static void draw_tracks(void)
     for (c = 0; c < NTRK; c++) {
         track_t *t = &trk[c];
         uint32_t x0 = c * 60u + 4u, sel = c == song.sel, lvl = trk_level(c), mute = !lvl || t->p[P_MUTE];
-        uint32_t arm = (song.rec >> c) & 1u, st = arm ? (song.playing ? 1u : 2u) : mute ? 3u : 0u, sig;
+        uint32_t arm = (SONG_REC >> c) & 1u, st = arm ? (song.playing ? 1u : 2u) : mute ? 3u : 0u, sig;
         uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u, row = 0xFFFFu;
         int32_t pk, m;
         char b[16];
@@ -867,6 +867,7 @@ UI_SMALL static uint32_t page_pos(uint32_t *n)
     return k;
 }
 
+static char lnp_menu_ti[12];                            /* (the setup menu's footer title, "SETUP 2/5": ui_menu.c, Jim N5) */
 UI_SMALL static void draw_foot(void)
 {
     char s[48], pn[16], en[10], ti[20];
@@ -904,7 +905,7 @@ UI_SMALL static void draw_foot(void)
             if (on_drum_page() && drum_page)
                 str_cpy(ti, "SND KIT", 10), k = drum_page, n = 2;   /* (the drums' KIT, SOUND: the sound's pages) */
             else if (on_drum_page())
-                str_cpy(ti, "GROOVES", 10), k = lnp_grid_pos(&n);   /* (the GRID, below GROOVES: the groove, Jim F1) */
+                str_cpy(ti, "GRID", 10), k = 1, n = 1;   /* (the GRID: its own level under GROOVES, Jim N3) */
         }
         if (n > 1 || !LNP_SEQ_UI) {                    /* (LIVEnPERF: always, 1/1 too: where am I, how many) */
             str_cpy(ti + str_len(ti), " ", 4);
@@ -913,6 +914,8 @@ UI_SMALL static void draw_foot(void)
             fmt_int(ti + str_len(ti), (int32_t)n);
         }
     }
+    if (!LNP_SEQ_UI && ui.menu)
+        str_cpy(ti, lnp_menu_ti, sizeof ti);
     str_cpy(s, ename, sizeof s);
     s[str_len(s) + 1u] = 0;
     s[str_len(s)] = (char)('1' + song.sel);
@@ -1017,9 +1020,13 @@ UI_SMALL static void drum_std_grid(void)               /* GRID (Jim F1): the 16 
     uint32_t i, j, len = (uint32_t)clamp(TDRUM->p[P_SLEN], 1, 64), bank = drum_cursor / 16u;
     uint32_t sig = drum_lane * 7u + drum_cursor * 101u + song.playing * 71u + len * 3u + ui.sheet * 7919u +
                    (uint32_t)(TDRUM->micro[drum_cursor] + 64) * 104729u + step_fill(TDRUM, drum_cursor) * 13u;
-    int32_t lp = ui.sheet ? 6 : 7, ch = lp - 1;
+    int32_t lp = ui.sheet ? 5 : 6, ch = lp - 1;
+    char tt[24];
     if (song.playing)
         sig = sig * 31u + TDRUM->seq_idx;
+    lnp_grid_title(tt);
+    for (i = 0; tt[i]; i++)
+        sig = sig * 31u + (uint8_t)tt[i];
     for (i = 0; i < DRUM_LANES; i++)
         sig = sig * 3u + (pad_lit[i] != 0);
     for (i = 0; i < len; i++) {
@@ -1032,8 +1039,9 @@ UI_SMALL static void drum_std_grid(void)               /* GRID (Jim F1): the 16 
         return;
     gsig = sig;
     cv_begin(240, H_GRAPH, C_BLACK);
+    cv_text(12, 1, &FONT_S, tt, C_HI);                  /* the groove, on top (Jim N3) */
     for (i = 0; i < DRUM_LANES; i++) {
-        int32_t y = (int32_t)i * lp + 4;
+        int32_t y = (int32_t)i * lp + 20;
         cv_rect(2, y, 6, ch, pad_lit[i] ? C_WHITE : i == drum_lane ? TE_COL[3] : TE_G2);
         for (j = 0; j < 16u; j++) {
             uint32_t p = bank * 16u + j;
@@ -1288,7 +1296,7 @@ UI_SMALL static void ui_draw(void)
         lcd_fill(0, 0, 240, 240, C_BLACK);
         ui.force = 1;
     }
-    if ((rec_wait || ft_on) && !ui.menu && !on_song_page()) {   /* armed / free take */
+    if ((rec_wait || FT_ON) && !ui.menu && !on_song_page()) {   /* armed / free take */
         rec_screen_draw();
         ui_timers();
         ui.force = 0;
