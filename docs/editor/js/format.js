@@ -124,7 +124,7 @@ export function decodeSetobj(b) {
       row: [0, 1, 2, 3, 4, 5].map((r) => (has ? v.getUint32(p + 8 + 4 * r, true) : 0)) });
   }
   // the pedal map: defaults CC 20..32 (lnp_boot), the stored one when its mark is there
-  const ped = PED_ACTION.map((_, i) => 20 + i);
+  const ped = PED_ACTION.map((_, i) => (i === 12 ? 85 : 20 + i));   // (DROP CC 85: 32 is the bank select's LSB)
   if (len >= S.ext && o[S.ped + LNP.PA0] === LNP.PED_OK) for (let i = 0; i < LNP.PA0; i++) ped[i] = o[S.ped + i];
   else if (len >= S.ext && o[S.ped + LNP.PA0 - 1] === LNP.PED_OK) for (let i = 0; i < LNP.PA0 - 1; i++) ped[i] = o[S.ped + i];
   let quant = 0, countIn = 0;

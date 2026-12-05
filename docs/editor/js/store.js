@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js?v=653ca865";
-import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=653ca865";
+import { LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js?v=0bf774ae";
+import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=0bf774ae";
 
 const SONG_IDS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);
 const ALL_IDS = [...SONG_IDS, LNP.OBJ_SETLIST];
@@ -133,7 +133,9 @@ export class Store {
     return { format: "livenperf-backup", version: 1, firmware: this.info ? this.info.version : null, date: new Date().toISOString(),
       objects: ALL_IDS.map((id) => { const d = this.objectBytes(id); return { id, len: d.length, crc: crc32(d), data: b64(d) }; }) };
   }
-  fromFile(f) {
+  // keepMaps: the pedal map, the SHOW channel and the MIDI remote's map stay this FM-1's (a set from someone else)
+  fromFile(f, keepMaps = false) {
+    const prev = this.setobj;
     if (!f || f.format !== "livenperf-backup" || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
     const objs = new Map();
     for (const o of f.objects) {
@@ -146,6 +148,13 @@ export class Store {
     const base = this.base;
     this.setObjects(objs);
     if (this.source === "device") this.base = base;
+    if (keepMaps && prev) {
+      const S = LNP.SETOBJ, so = this.setobj;
+      so.ped = prev.ped.slice(); so.showCh = prev.showCh; so.pcOff = prev.pcOff;
+      const raw = new Uint8Array(Math.max(S.size, prev.raw.length));
+      raw.set(so.raw.subarray(0, S.size)); raw.set(prev.raw.subarray(S.size), S.size);   // (rmt[]: the device's)
+      so.raw = raw;
+    }
     else this.source = "file";
   }
 }

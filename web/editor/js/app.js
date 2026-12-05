@@ -5,7 +5,7 @@ import { Store } from "./store.js";
 import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js";
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 
-export const EDITOR_VERSION = "0.1.5";
+export const EDITOR_VERSION = "0.1.6";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || ((navigator.language || "").startsWith("es") ? "es" : "en");
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -118,7 +118,8 @@ function saveFile() {
 }
 async function openFile(file) {
   try {
-    st.fromFile(JSON.parse(await file.text()));
+    // (Designer: a set from someone else would replace this FM-1's pedal and remote maps: asked)
+    st.fromFile(JSON.parse(await file.text()), st.source === "device" && !confirm(T("fileMaps")));
     cur = st.setobj.set.slot[0] ?? null;
     sayK("fileOk", null, "ok");
   } catch (e) { console.error(e); sayK("badFile", null, "err"); }
