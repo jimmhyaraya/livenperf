@@ -446,7 +446,7 @@ UI_SMALL static void lnp_graph_scn(uint32_t g) /* the scenes: tracks 1..3's soun
             break;
         }
         if (lnp_scn_name(sc, nm)) {                  /* (Jim 2026-12-04: the part's name, not its drums: "DR" read
-                                                      * as a name; the drums are on PARTS 2) */
+                                                      * as a name; the drums are on PART DRUMS) */
             nm[5] = 0;
             cv_text(18, y, &FONT_S, nm, LNP_INK(C_AMB));
         }

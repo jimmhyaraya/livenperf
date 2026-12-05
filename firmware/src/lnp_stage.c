@@ -631,6 +631,11 @@ UI_SMALL static void lnp_level_down(uint32_t g)
         lnp_scene_apply(k, 0);
         lnp_set_touch();
         ui_message("PART ADDED");
+    } else if (g == GR_LSCN2) {                          /* PART DRUMS: GROOVES, on the part's groove (the first if OFF /
+                                                         * KEYS; UX Expert, Jim 2026-12-05) */
+        t = lnp_cur != LNP_NONE && lnp_scn_sel < lnp_scn_count() ? lnp_scn_groove(&lnp_scn[lnp_scn_sel]) : 0u;
+        lnp_grv_sel = (uint8_t)(t ? t : 1u);
+        lnp_open_graph(GR_LGRV);
     } else if (g >= GR_LSCN && g <= GR_LSCNN) {          /* SOUNDS, on what the selected track plays in that scene */
         if (lnp_cur != LNP_NONE && lnp_scn_sel < lnp_scn_count()) {
             t = is_drum(TSEL) ? lnp_drum_snd : lnp_scn[lnp_scn_sel].snd[song.sel % 3u];
@@ -715,7 +720,7 @@ UI_SMALL static int lnp_save_tap(void)
     return 1;
 }
 /* HOME tapped: a level up the tree, always to the same place whatever the way in (Jim, 2026-12-04):
- *   STAGE > SETLIST (SONGS, PRESETS, USER, TOOLS) > SONG (NAME, MIX: TRACKS) > PARTS (2, 3, LINK, NAME)
+ *   STAGE > SETLIST (SONGS, LIBRARY, USER) > SONG (NAME, MIX: TRACKS) > PARTS (DRUMS, FILL, ARP, LINK, NAME)
  *   > SOUNDS (and GROOVES, the drums' parts) > the sound's pages (EDIT, ENV, LFO, FX, SEL, ARP, the drums' KIT / SOUND); the GRID > GROOVES;
  *   GLO (the unit's settings) > STAGE. STAGE is the top */
 UI_SMALL static void lnp_home_tap(void)
