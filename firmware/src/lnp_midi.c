@@ -205,6 +205,7 @@ UI_SMALL static void lnp_poll(void)
         lnp_slot = lnp_cur, ui.force = 1;                /* (Jim N9: SONGS opens on the song loaded, as SETLIST) */
     lib_was = (uint8_t)lib;
     lnp_midi_poll();
+    lnp_rmt_poll();
     lnp_qpoll();
     if (!(lnp_set.rsv[2] & 0x80u)) {                     /* (once, after the boot's settings: the AMBER identity over a
                                                           * palette kept from before; COLOR picks another after, kept) */

@@ -94,6 +94,27 @@ static volatile uint32_t lnp_pmap[8];
 static volatile uint8_t lnp_plearn, lnp_rsq;
 static volatile uint16_t lnp_ptap = 0xFFFFu, lnp_lreq;
 static void lnp_resync(void);
+/* the MIDI remote (Jim 2026-12-05, lnp_rmt.c, GLO > REMOTE): 25 controls, the 14 buttons in panel.c's order, KNOB
+ * 1..4, SELECT, PRESETS, ALGORITHM (steps, as the FM-1's knobs), then FILTER, SPACE, DUST and PUNCH's effect (a value,
+ * whatever the screen). Each a code as the pedal's (0..127 a CC, 0x81.. a NOTE, 0x80 OFF) and a channel (0: CONTROL's,
+ * 1..16 its own, learned). CONTROL: 0 OFF, 1 ANY, 2..17 channel 1..16; the knobs ABS, REL 64 or REL 2C (lnp_rmode).
+ * The audio side (lnp_on_rmt_msg) holds the buttons as SLOOP's REMOTE did (seq.c remote_cc), adds the knobs' steps and
+ * keeps the direct values for the UI; LEARN takes the next CC or NOTE of any channel (lnp_rlrn: 1 waiting, then 0x8000
+ * | channel << 8 | code) */
+#define LNP_RC 25u
+enum { LNP_RC_K1 = 14, LNP_RC_SEL = 18, LNP_RC_PRE, LNP_RC_ALG, LNP_RC_FLT, LNP_RC_SPC, LNP_RC_DST, LNP_RC_PCH };
+static volatile uint8_t lnp_rc[LNP_RC], lnp_rch[LNP_RC], lnp_rctl = 1, lnp_rmode, lnp_ron = 1, lnp_rshare = 1;
+static volatile uint32_t lnp_rmap[8];                   /* the codes a control has (lnp_rmt_sync) */
+static volatile int16_t lnp_rsteps[7];                  /* the knobs' steps, by panel.c's role (lnp_on_enc) */
+static volatile uint8_t lnp_rlast[7], lnp_rdv[4];       /* ABS: the last value; the direct ones: value + 0x80 when new */
+static volatile uint32_t lnp_rlast_t[7], lnp_rbt[14];   /* ABS: its time; when each button went down */
+static volatile uint16_t lnp_rlrn;
+static void remote_cc(uint32_t k, uint32_t value);
+static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
+static int32_t lnp_on_enc(uint32_t role);
+#define LNP_RMT_ON() (lnp_ron != 0u)                    /* (ui_input.c remote_poll: the buttons kept) */
+/* the CCs a keyboard sends as music (modulation, breath, foot, volume, pan, expression, the pedals): never a burst */
+#define LNP_STDCC(c) ((c) < 12u ? (0xC96u >> (c)) & 1u : (c) >= 64u && (c) <= 67u)
 
 /* the hooks: one call each in seq.c (UPSTREAM.txt lists where) */
 static uint32_t lnp_on_arp_list(const track_t *t, uint32_t *list, uint32_t *cnt);

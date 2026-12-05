@@ -1,0 +1,254 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* LIVEnPERF's MIDI remote (firmware/src/lnp_rmt.c, lnp_seq.c lnp_on_rmt_msg), MIDI in through seq.c's queue as USB
+ * and TRS bring it:
+ *   - the factory map: CC 102 + k the buttons (PLAY plays and stops), CC 116 KNOB 1 (steps: ABS with no jump at the
+ *     first touch, REL 64, REL 2C), CC 3 / 14 FILTER and DUST as values; any channel (CONTROL ANY)
+ *   - CONTROL on a channel: the others ignored; OFF: nothing
+ *   - a button that never lets go is let go after 5 s; HOME over MIDI switches the mode only at its let-go (3..5 s)
+ *   - LEARN: a NOTE on channel 10 becomes PLAY (that channel only); a standard CC asks SAVE again; CC 64 never; a
+ *     code another control has: refused
+ *   - the keys of another keyboard pick parts while the STAGE layer picks (lk_q, as the FM-1's keys)
+ *   - kept with the setlist object (power cycle); an object of before (3,772 B) sent by the editor keeps the map
+ *   - DROP's factory pedal is CC 85 */
+#include "editor_host.c"
+
+static int fails;
+#define CHECK(c, ...) do { if (!(c)) { printf("lnp_rmt: FAIL " __VA_ARGS__); printf("\n"); fails++; } } while (0)
+
+static void frames(uint32_t n)                          /* (the matrix's debounce as fm1_input.h: held over MIDI = closed) */
+{
+    while (n--) {
+        uint32_t old = fm1_in.buttons;
+        fm1_in.buttons = fm1_remote_btn;
+        edges_btn |= fm1_in.buttons & ~old;
+        ui_frame();
+        lnp_poll();
+    }
+}
+static void ed(uint32_t cmd, const uint8_t *a, uint32_t na)
+{
+    uint8_t f[700];
+    f[0] = ED_HDR0; f[1] = ED_HDR1; f[2] = ED_HDR2; f[3] = (uint8_t)cmd;
+    if (na)
+        memcpy(f + 4, a, na);
+    usb_sysex(f, 4 + na);
+}
+static void midi(uint32_t st, uint32_t d1, uint32_t d2)
+{
+    midi_in_q[mi_w % MQ] = (st >> 4) | st << 8 | d1 << 16 | d2 << 24;
+    mi_w++;
+    frames(2);
+}
+
+int main(void)
+{
+    uint32_t i;
+    int16_t f0;
+    harness_init();
+    frames(5);
+    song.playing = 0;
+    lnp_show = 0;
+    lnp_stage = 0;
+
+    CHECK(lnp_rctl == 1u && lnp_rmode == 0u && lnp_rc[10] == 112u && lnp_rc[LNP_RC_K1] == 116u &&
+              lnp_rc[LNP_RC_FLT] == 3u && lnp_rc[LNP_RC_PCH] == 15u && lnp_ron,
+          "factory map: CONTROL ANY, ABS, PLAY CC 112, KNOB 1 CC 116, FILTER CC 3, PUNCH CC 15");
+    CHECK(lnp_ped[LNP_PA_DROP] == 85u, "DROP's pedal: CC 85 by default (%u)", lnp_ped[LNP_PA_DROP]);
+
+    /* PLAY over MIDI, channel 3 (ANY) */
+    midi(0xB2u, 112u, 127u);
+    midi(0xB2u, 112u, 0u);
+    frames(3);
+    CHECK(song.playing || transport_req, "CC 112 on channel 3: PLAY");
+    midi(0xB2u, 112u, 127u);
+    midi(0xB2u, 112u, 0u);
+    frames(3);
+    CHECK(!song.playing, "CC 112 again: STOP");
+
+    /* the direct ones: FILTER all the way down, DUST at 100 */
+    midi(0xB0u, 3u, 0u);
+    midi(0xB0u, 14u, 127u);
+    frames(2);
+    CHECK(song.g[G_FILT] == -64 && song.g[G_DUST] == 127, "CC 3 = FILTER -64, CC 14 = DUST 127 (%d %d)",
+          song.g[G_FILT], song.g[G_DUST]);
+    midi(0xB0u, 3u, 64u);
+    frames(2);
+    CHECK(song.g[G_FILT] == 0, "CC 3 at 64: FILTER at its middle");
+
+    /* KNOB 1 on the STAGE (FILTER): ABS, the first touch no jump, then the move */
+    lnp_stage = 1;
+    frames(2);
+    f0 = song.g[G_FILT];
+    fm1_ms += 2000;
+    midi(0xB0u, 116u, 100u);
+    frames(2);
+    CHECK(song.g[G_FILT] == f0, "KNOB 1 ABS: the first value, no jump (%d %d)", f0, song.g[G_FILT]);
+    midi(0xB0u, 116u, 110u);
+    frames(2);
+    CHECK(song.g[G_FILT] > f0, "KNOB 1 ABS: up 10, FILTER up (%d %d)", f0, song.g[G_FILT]);
+    f0 = song.g[G_FILT];
+    lnp_rmode = 1;                                       /* REL 64: 62 = two down */
+    midi(0xB0u, 116u, 62u);
+    frames(2);
+    CHECK(song.g[G_FILT] < f0, "KNOB 1 REL 64: down (%d %d)", f0, song.g[G_FILT]);
+    f0 = song.g[G_FILT];
+    lnp_rmode = 2;                                       /* REL 2C: 3 up */
+    midi(0xB0u, 116u, 3u);
+    frames(2);
+    CHECK(song.g[G_FILT] > f0, "KNOB 1 REL 2C: up (%d %d)", f0, song.g[G_FILT]);
+    lnp_rmode = 0;
+    lnp_stage = 0;
+
+    /* CONTROL on channel 5: channel 1 ignored; OFF: nothing */
+    lnp_rctl = 6;
+    frames(1);
+    midi(0xB0u, 112u, 127u);
+    midi(0xB0u, 112u, 0u);
+    frames(3);
+    CHECK(!song.playing && !transport_req, "CONTROL 5: CC 112 on channel 1 ignored");
+    midi(0xB4u, 112u, 127u);
+    midi(0xB4u, 112u, 0u);
+    frames(3);
+    CHECK(song.playing || transport_req, "CONTROL 5: CC 112 on channel 5 plays");
+    midi(0xB4u, 112u, 127u);
+    midi(0xB4u, 112u, 0u);
+    frames(3);
+    lnp_rctl = 0;
+    frames(1);
+    midi(0xB4u, 112u, 127u);
+    midi(0xB4u, 112u, 0u);
+    frames(3);
+    CHECK(!song.playing && !transport_req && !lnp_ron, "CONTROL OFF: nothing");
+    lnp_rctl = 1;
+    frames(1);
+
+    /* R1: a button held, its let-go lost: up after 5 s. HOME held 3.5 s then let go: Show; stuck: no mode */
+    midi(0xB0u, 102u, 127u);                             /* FX, never let go */
+    frames(2);
+    CHECK((remote_lbl & 1u) != 0u, "FX held over MIDI");
+    for (i = 0; i < 400u && (remote_lbl & 1u); i++)
+        frames(1);
+    CHECK(!(remote_lbl & 1u) && i > 250u && i < 400u, "FX let go by itself after 5 s (%u frames)", (unsigned)i);
+    frames(5);
+    midi(0xB0u, 108u, 127u);                             /* HOME, stuck */
+    for (i = 0; i < 400u; i++)
+        frames(1);
+    CHECK(!lnp_show && !(remote_lbl & (1u << 6)), "HOME stuck: let go at 5 s, the mode unchanged");
+    frames(5);
+    midi(0xB0u, 108u, 127u);                             /* HOME held 3.5 s, then let go */
+    for (i = 0; i < 220u; i++)
+        frames(1);
+    CHECK(!lnp_show, "HOME over MIDI held 3.5 s: not yet");
+    midi(0xB0u, 108u, 0u);
+    frames(5);
+    CHECK(lnp_show, "HOME over MIDI let go after 3.5 s: Show");
+    midi(0xB0u, 108u, 127u);
+    for (i = 0; i < 220u; i++)
+        frames(1);
+    midi(0xB0u, 108u, 0u);
+    frames(5);
+    CHECK(!lnp_show, "and again: rehearsal");
+
+    /* LEARN on GLO > REMOTE: PLAY = NOTE 36 on channel 10 */
+    lnp_open_graph(GR_LRMT);
+    frames(2);
+    CHECK(cur_page()->graph == GR_LRMT, "GLO > REMOTE open");
+    lnp_knob(GR_LRMT, 0, 10);
+    CHECK(lnp_rsel == 10u, "CTRL: PLAY");
+    lnp_knob(GR_LRMT, 3, 1);
+    CHECK(lnp_rlrn == 1u, "LEARN on");
+    midi(0x99u, 36u, 100u);
+    midi(0x89u, 36u, 0u);
+    frames(2);
+    CHECK(lnp_rc[10] == 112u && lnp_rpend && strstr(ui.msg, "PLAYS"), "LEARN NOTE 36 / 10: a note that plays, asks (%s)",
+          ui.msg);
+    lnp_act_run = 1;
+    lnp_knob(GR_LRMT, 3, 1);                             /* SAVE again: taken */
+    lnp_act_run = 0;
+    CHECK(lnp_rc[10] == 128u + 36u && lnp_rch[10] == 10u && !lnp_rlrn, "LEARN: PLAY = NOTE 36 / 10 (%u %u)",
+          lnp_rc[10], lnp_rch[10]);
+    lnp_knob(GR_LRMT, 0, 1);                             /* REC: CC 7 (VOLUME) asks; CC 64 never; NOTE 36 / 10: PLAY's */
+    lnp_knob(GR_LRMT, 3, 1);
+    midi(0xB0u, 64u, 127u);
+    frames(2);
+    CHECK(lnp_rc[11] == 113u && strstr(ui.msg, "NOT ALLOWED"), "LEARN CC 64: not allowed (%s)", ui.msg);
+    lnp_knob(GR_LRMT, 3, 1);
+    midi(0x99u, 36u, 100u);
+    frames(2);
+    CHECK(lnp_rc[11] == 113u && strstr(ui.msg, "USED BY PLAY"), "LEARN NOTE 36 / 10: used by PLAY (%s)", ui.msg);
+    lnp_knob(GR_LRMT, 3, 1);
+    midi(0xB0u, 7u, 100u);
+    frames(2);
+    CHECK(lnp_rc[11] == 113u && lnp_rpend && strstr(ui.msg, "STANDARD"), "LEARN CC 7: asks (%s)", ui.msg);
+    lnp_act_run = 1;
+    lnp_knob(GR_LRMT, 3, 1);                             /* SAVE again: taken */
+    lnp_act_run = 0;
+    CHECK(lnp_rc[11] == 7u && lnp_rch[11] == 1u, "LEARN CC 7: taken after SAVE");
+    go_home();
+    frames(3);
+    midi(0x99u, 36u, 100u);                              /* the pad plays and stops */
+    midi(0x89u, 36u, 0u);
+    frames(3);
+    CHECK(song.playing || transport_req, "NOTE 36 on channel 10: PLAY");
+    midi(0x99u, 36u, 100u);
+    midi(0x89u, 36u, 0u);
+    frames(3);
+    CHECK(!song.playing, "NOTE 36 on channel 10 again: STOP");
+    midi(0xB0u, 112u, 127u);                             /* (CC 112 is nobody's now) */
+    midi(0xB0u, 112u, 0u);
+    frames(3);
+    CHECK(!song.playing && !transport_req, "CC 112: not PLAY any more");
+
+    /* the keys as the FM-1's while the STAGE layer picks */
+    {
+        uint32_t w0 = lk_w;
+        lnp_kb_pick = 1;                                 /* (the UI sets it each frame: the audio side's look, alone) */
+        CHECK(lnp_on_rmt_msg(0x90u, 0u, 62u, 100u) && lnp_on_rmt_msg(0x80u, 0u, 62u, 0u), "a key: taken");
+        CHECK(lk_w == w0 + 2u && (lk_q[w0 % LKQ] >> 8) == KB_GRID && ((lk_q[w0 % LKQ] >> 7) & 1u) &&
+                  (lk_q[w0 % LKQ] & 31u) == 62u - 53u,
+              "a key of another keyboard: the STAGE's pick, the FM-1's key of that note");
+        lnp_kb_pick = 0;
+        lk_r = lk_w;
+    }
+
+    /* kept with the setlist: a power cycle; the editor's object of before keeps the map */
+    lnp_set_save();
+    memset((void *)lnp_rc, 0, sizeof lnp_rc);
+    lnp_boot();
+    CHECK(lnp_rc[10] == 128u + 36u && lnp_rch[10] == 10u && lnp_rc[11] == 7u, "the map after a power cycle");
+    CHECK(lnp_setobj_len == sizeof(lnp_setobj_t) && lnp_setobj_xip->rmt[0] == LNP_RMT_OK, "stored: 3,828 B, rmt[] ok");
+    {
+        static lnp_setobj_t o;
+        uint8_t a[700];
+        uint32_t n = 0, pos, len = LNP_SETOBJ_V4, crc;
+        memcpy(&o, lnp_setobj_xip, sizeof o);
+        crc = st_crc32(&o, len);
+        a[n++] = 0; a[n++] = 40;
+        for (i = 0; i < 5; i++) a[n++] = (len >> (7 * i)) & 127u;
+        for (i = 0; i < 5; i++) a[n++] = (crc >> (7 * i)) & 127u;
+        ed(ED_BK_PUT, a, n);
+        CHECK(rx_n >= 9 && rx_last[7] == 0u, "PUT 40 of 3,772 B: begun");
+        for (pos = 0; pos < len; pos += 256) {
+            uint32_t c = len - pos > 256 ? 256 : len - pos, m = 0, k, w = 0;
+            const uint8_t *p = (const uint8_t *)&o + pos;
+            a[m++] = 1; a[m++] = 40;
+            for (i = 0; i < 5; i++) a[m++] = (pos >> (7 * i)) & 127u;
+            for (k = 0; k < c; k += 7) {
+                uint32_t q = c - k > 7 ? 7 : c - k, hb = 0, j;
+                for (j = 0; j < q; j++) hb |= (uint32_t)(p[k + j] >> 7) << j;
+                a[m++] = (uint8_t)hb;
+                for (j = 0; j < q; j++) a[m++] = p[k + j] & 127u;
+            }
+            (void)w;
+            ed(ED_BK_PUT, a, m);
+        }
+        a[0] = 2; a[1] = 40;
+        ed(ED_BK_PUT, a, 2);
+        CHECK(rx_n >= 9 && rx_last[7] == 0u && lnp_setobj_len == sizeof(lnp_setobj_t) && lnp_rc[10] == 128u + 36u &&
+                  lnp_rch[10] == 10u,
+              "PUT 40 of 3,772 B (an editor of before): taken, the remote's map kept (rc %u)", rx_last[7]);
+    }
+
+    printf("lnp_rmt: %s\n", fails ? "FAILED" : "ok");
+    return fails ? 1 : 0;
+}

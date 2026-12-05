@@ -440,32 +440,48 @@ UI_SMALL static void lnp_show_exit(void)
 }
 /* every pass of ui_input: HOME held 3 s switches the mode (both ways). 1: it just did */
 static int lnp_unsaved(void);
+static void lnp_home_mode(void);
 UI_SMALL static int lnp_home_poll(void)
 {
-    uint32_t down = (fm1_in.buttons >> panel.btn[B_HOME]) & 1u;
-    if (!down) {
+    uint32_t down = (fm1_in.buttons >> panel.btn[B_HOME]) & 1u, rm = lnp_home_rm;
+    int32_t held = lnp_home_t0 ? (int32_t)(fm1_ms - lnp_home_t0) : 0;
+    if (down && ((fm1_remote_btn >> panel.btn[B_HOME]) & 1u))
+        lnp_home_rm = 1;                                 /* (held over MIDI: the mode only at its let-go, after 3 s and */
+    if (!down) {                                         /* before the 5 s a stuck one is let go at: R1, lnp_rmt.c) */
         lnp_home_t0 = 0;
+        lnp_home_rm = 0;
+        if (rm && !lnp_home_fired && held >= (int32_t)LNP_HOLD_MS && held < 5000) {
+            lnp_home_fired = 1;
+            lnp_home_mode();
+            lnp_home_fired = 0;
+            return 1;
+        }
         lnp_home_fired = 0;
         return 0;
     }
     if (!lnp_home_t0)
         lnp_home_t0 = fm1_ms | 1u;
-    if (!lnp_home_fired && (int32_t)(fm1_ms - lnp_home_t0) >= (int32_t)LNP_HOLD_MS) {   /* (t0 may be fm1_ms + 1) */
+    if (!lnp_home_fired && !lnp_home_rm && (int32_t)(fm1_ms - lnp_home_t0) >= (int32_t)LNP_HOLD_MS) {   /* (t0 may be
+                                                         * fm1_ms + 1) */
         lnp_home_fired = 1;
-        if (lnp_show)
-            lnp_show_exit();
-        else if (!lnp_ask && lnp_unsaved()) {
-            lnp_ask = 1;                                 /* RF-11: save, discard or cancel first */
-            lnp_stage = 1;
-            ui.menu = 0;
-            ui.msg_t = 0;
-            ui.force = 1;
-        } else if (!lnp_ask) {
-            lnp_show_enter();
-        }
+        lnp_home_mode();
         return 1;
     }
     return 0;
+}
+UI_SMALL static void lnp_home_mode(void)                 /* HOME held 3 s: the other mode */
+{
+    if (lnp_show)
+        lnp_show_exit();
+    else if (!lnp_ask && lnp_unsaved()) {
+        lnp_ask = 1;                                     /* RF-11: save, discard or cancel first */
+        lnp_stage = 1;
+        ui.menu = 0;
+        ui.msg_t = 0;
+        ui.force = 1;
+    } else if (!lnp_ask) {
+        lnp_show_enter();
+    }
 }
 UI_SMALL static uint32_t lnp_home_held(void)            /* 0..1000 of the 3 s (the ring), 0: not held */
 {

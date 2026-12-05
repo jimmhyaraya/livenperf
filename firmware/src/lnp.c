@@ -14,5 +14,6 @@
 #include "lnp_midi.c"
 #include "lnp_pages.c"
 #include "lnp_stage.c"
+#include "lnp_rmt.c"
 #include "lnp_bk.c"
 #include "lnp_stats.c"

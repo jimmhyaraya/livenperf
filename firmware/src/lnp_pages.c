@@ -339,7 +339,7 @@ UI_SMALL static void lnp_graph_name(void) /* the name, its character under edit 
 UI_SMALL static void lnp_graph_midi(void) /* what the Show channel does */
 {
     int32_t row;
-    static const char *const L[3] = {"PC n  SONG n+1 OF THE SET", "GLO 6/7: WHAT EACH CC OR", "NOTE OF THIS CHANNEL DOES"};
+    static const char *const L[3] = {"PC n  SONG n+1 OF THE SET", "GLO 6/9: WHAT EACH CC OR", "NOTE OF THIS CHANNEL DOES"};
     for (row = 0; row < 3; row++)
         cv_text(14, 4 + row * 18, &FONT_S, L[row], !lnp_mch || (!row && lnp_mpc_off) ? C_DIM : C_HI);
     return;
@@ -349,7 +349,7 @@ UI_SMALL static void lnp_graph_ped(void) /* 8: the pedal's map, every action */
     int32_t row;
     if (!lnp_mch) {
         cv_text(14, 22, &FONT_S, "SHOW CH OFF", C_DIM);
-        cv_text(14, 40, &FONT_S, "SET IT IN GLO 5/7", C_DIM);
+        cv_text(14, 40, &FONT_S, "SET IT IN GLO 5/9", C_DIM);
         return;
     }
     for (row = 0; row < (int)LNP_PA; row++) {
@@ -547,6 +547,8 @@ UI_SMALL static void lnp_graph(uint32_t g)
         cv_text(14, 44, &FONT_S, "MORE SYS (CALIBRATION)", C_GRAY);
         break;
     case GR_LPED: lnp_graph_ped(); break;
+    case GR_LRMT:
+    case GR_LRMT2: lnp_graph_rmt(); break;
     case GR_LSND: lnp_graph_snd(); break;
     case GR_LSCNN: lnp_graph_scnn(); break;
     case GR_LSONG: lnp_graph_song(); break;
@@ -820,6 +822,8 @@ UI_SMALL static void lnp_columns(uint32_t g)
         }
         break;
     case GR_LPED: lnp_cols_ped(); break;
+    case GR_LRMT:
+    case GR_LRMT2: lnp_cols_rmt(g); break;
     case GR_LLIB: lnp_cols_lib(); break;
     default: break;
     }
@@ -866,6 +870,8 @@ static const lnp_acts_t LNP_ACTS[] = {
     {GR_LGRV, 6, 4, {LA(LA_ENTER, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 2), LA(LA_CLEAR, 3)}},
     {GR_LPAT, 4, 2, {LA(LA_UNDO, 4), LA(LA_CLEAR, 5)}},
     {GR_LPED, 0, 1, {LA(LA_LEARN, 3)}},
+    {GR_LRMT, 0, 1, {LA(LA_LEARN, 3)}},
+    {GR_LRMT2, 0, 1, {LA(LA_INIT, 3)}},
     {GR_USER, 6, 3, {LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_ERASE, 2)}},
 };
 UI_SMALL static const lnp_acts_t *lnp_acts(void)          /* the page's actions (0: none) */
@@ -1394,7 +1400,7 @@ UI_SMALL static void lnp_knob_ped(uint32_t slot, int32_t steps) /* 8: ACTION, TY
     }
     if (slot == 3u) {                                /* right: the next press on the Show channel; left: not */
         lnp_plearn = (uint8_t)(lnp_act_run ? !lnp_plearn && lnp_mch : steps > 0 && lnp_mch);   /* (SAVE: on / off) */
-        ui_message(!lnp_mch ? "SHOW CH: GLO 5/7" : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
+        ui_message(!lnp_mch ? "SHOW CH: GLO 5/9" : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
         return;
     }
     if (slot == 1u)
@@ -1476,6 +1482,8 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
     case GR_LNAME: lnp_knob_name(slot, steps); break;
     case GR_LSND: lnp_knob_snd(slot, steps); break;
     case GR_LPED: lnp_knob_ped(slot, steps); break;
+    case GR_LRMT:
+    case GR_LRMT2: lnp_knob_rmt(g, slot, steps); break;
     case GR_LMIDI: lnp_knob_midi(slot, steps); break;
     case GR_LPLAY:                                       /* (v0.3) kept with the setlist; DUCK by SLOOP's autosave */
         if (slot == 3u) {

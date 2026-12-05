@@ -53,7 +53,7 @@ UI_SMALL static int lnp_bk_bank_ok(const lnp_song_t *s, uint32_t n)
 UI_SMALL static int lnp_bk_set_ok(const lnp_setobj_t *o, uint32_t n)
 {
     uint32_t i, k, t;
-    if (n != sizeof *o || o->set.magic != LNP_SET_MAGIC || o->set.n > LNP_SETMAX || o->set.rsv[1] > 16u ||
+    if ((n != sizeof *o && n != LNP_SETOBJ_V4) || o->set.magic != LNP_SET_MAGIC || o->set.n > LNP_SETMAX || o->set.rsv[1] > 16u ||
         o->ped[LNP_PA0] != LNP_PED_OK || o->ext[0] != LNP_EXT_OK || o->ext[1] > 3u || o->ext[2] > 1u)
         return 0;
     for (i = 0; i < o->set.n; i++)
@@ -73,6 +73,13 @@ UI_SMALL static int lnp_bk_set_ok(const lnp_setobj_t *o, uint32_t n)
     for (i = 0; i < LNP_UGR; i++)
         if (o->ugr[i].len >= 1u && o->ugr[i].len <= 16u && o->ugr[i].div >= NDIV_STEP)
             return 0;
+    if (n == sizeof *o) {                                /* (0.5: the MIDI remote's map) */
+        if (o->rmt[0] != LNP_RMT_OK || o->rmt[1] > 17u || o->rmt[2] > 2u)
+            return 0;
+        for (i = 0; i < LNP_RC; i++)
+            if (o->rmt[3u + LNP_RC + i] > 16u)
+                return 0;
+    }
     return 1;
 }
 
@@ -131,6 +138,10 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
     if (set ? !lnp_bk_set_ok((const lnp_setobj_t *)raw, n) : !lnp_bk_bank_ok((const lnp_song_t *)raw, n))
         return 2;
     lnp_hdr_t0 = 0;                                      /* (SONG / NAME not saved yet: what was sent wins) */
+    if (set && n == LNP_SETOBJ_V4) {                     /* (an editor before 0.5: the unit's remote map kept) */
+        lnp_rmt_put(((lnp_setobj_t *)(uintptr_t)raw)->rmt);
+        n = sizeof(lnp_setobj_t);
+    }
 #if FELUCCA_FLASH
     if (!flash_ok || lnp_st_save(set ? OBJ_SETLIST : OBJ_SONG0 + id - LNP_BK_SET - 1u, raw, n))
         return 4;

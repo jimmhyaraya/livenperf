@@ -1266,7 +1266,7 @@ int main(void)
             lnp_quant = 0;
             lnp_qpoll();
             c = lnp_ped[LNP_PA_DROP];
-            CHECK(lnp_ped[LNP_PA_END] == 31u && c == 32u, "END, DROP: CC 31, 32 by default (%u %u)", lnp_ped[LNP_PA_END], c);
+            CHECK(lnp_ped[LNP_PA_END] == 31u && c == 85u, "END, DROP: CC 31, 85 by default (%u %u)", lnp_ped[LNP_PA_END], c);
             lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(c << 7 | 127u), lnp_mq_w++;
             lnp_midi_poll();
             CHECK(lnp_drop && lnp_dmask() == 0u, "DROP held: the drums' steps silent");
@@ -1663,7 +1663,7 @@ int main(void)
         {                                                /* phase 8: the pedal (GLO > MIDI 5) */
             uint32_t a0, s0;
             for (a0 = 0; a0 < LNP_PA; a0++)
-                CHECK(lnp_ped[a0] == 20u + a0, "MIDI 5: action %u on CC %u by default", (unsigned)a0, (unsigned)(20u + a0));
+                CHECK(lnp_ped[a0] == (a0 == LNP_PA_DROP ? 85u : 20u + a0), "MIDI 5: action %u on CC %u by default (DROP 85, 0.5)", (unsigned)a0, (unsigned)lnp_ped[a0]);
             lnp_knob(GR_LMIDI, 0, 5);
             song.playing = 0;
             song.sel = 0;
@@ -1764,7 +1764,8 @@ int main(void)
             frames(2);
         }
         for (a = 0; a < LNP_PA; a++)
-            lnp_ped[a] = (uint8_t)(20u + a);             /* CC 20 .. 32 */
+            lnp_ped[a] = (uint8_t)(20u + a);             /* CC 20 .. 31, DROP its default 85 (0.5) */
+        lnp_ped[LNP_PA_DROP] = 85u;
         lnp_ped_sync();
         lnp_mch = 16;
         lnp_mpc_off = 0;
@@ -1812,10 +1813,10 @@ int main(void)
             lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_PUNCH, 0u);
             frames(2);
             CHECK(!lnp_pon, "pedals in Show (%d): PUNCH let go", tries);
-            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_DROP, 127u);
+            lnp_on_show_msg(0xB0u, 15u, 85u, 127u);
             frames(2);
             CHECK(lnp_drop, "pedals in Show (%d): DROP held", tries);
-            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_DROP, 0u);
+            lnp_on_show_msg(0xB0u, 15u, 85u, 0u);
             frames(2);
             CHECK(!lnp_drop, "pedals in Show (%d): DROP let go (stopped)", tries);
             song.playing = 1;
@@ -1867,14 +1868,14 @@ int main(void)
             frames(2);
             CHECK(!lnp_pon, "pedals, 127 only: PUNCH's next press off");
             fm1_ms += 200;
-            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_DROP, 127u);
+            lnp_on_show_msg(0xB0u, 15u, 85u, 127u);
             frames(2);
             fm1_ms += 200;
-            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_DROP, 127u);
+            lnp_on_show_msg(0xB0u, 15u, 85u, 127u);
             frames(2);
             CHECK(!lnp_drop, "pedals, 127 only: DROP on, off");
             fm1_ms += 200;
-            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_DROP, 0u);   /* (a release with nothing held: nothing) */
+            lnp_on_show_msg(0xB0u, 15u, 85u, 0u);   /* (a release with nothing held: nothing) */
             frames(2);
             CHECK(!lnp_drop, "pedals: DROP's release alone, nothing");
         }
@@ -1913,20 +1914,49 @@ int main(void)
             }
             song.playing = 0;
             frames(2);
-            fm1_ms += 200;                               /* two CCs the map does not use, 5 ms before a press: the */
-            lnp_on_show_msg(0xB0u, 15u, 7u, 90u);        /* press dropped */
-            lnp_on_show_msg(0xB0u, 15u, 11u, 90u);
-            fm1_ms += 5;
-            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
-            frames(3);
-            CHECK(lnp_cur == c0, "burst: CC 7 and 11, then SONG+ 5 ms later: dropped");
-            fm1_ms += 200;
-            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
-            fm1_ms += 10;                                /* (and 10 ms after it) */
-            lnp_on_show_msg(0xB0u, 15u, 7u, 91u);
-            lnp_on_show_msg(0xB0u, 15u, 11u, 91u);
-            frames(3);
-            CHECK(lnp_cur == c0, "burst: SONG+, then CC 7 and 11 10 ms later: dropped");
+            {                                            /* (0.5) the Show channel shared with the keys or the remote */
+                uint8_t ct = lnp_rctl;                   /* (by default: CONTROL ANY, other channels play): CCs the */
+                int16_t oth = song.g[G_CHOTH];           /* map does not use never drop a press, nor a keyboard's */
+                fm1_ms += 200;                           /* volume / sustain */
+                lnp_on_show_msg(0xB0u, 15u, 12u, 90u);
+                lnp_on_show_msg(0xB0u, 15u, 13u, 90u);
+                lnp_on_show_msg(0xB0u, 15u, 64u, 127u);
+                fm1_ms += 5;
+                lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
+                frames(3);
+                CHECK(lnp_cur != c0 && lnp_rshare, "burst: shared channel, CC 12, 13, 64, then SONG+: SONG+ acts");
+                PED(20 + LNP_PA_SONGD, 127);
+                CHECK(lnp_cur == c0, "burst: and SONG- back");
+                lnp_rctl = 0, song.g[G_CHOTH] = 1;       /* the Show channel its own: the rule as before */
+                frames(2);
+                CHECK(!lnp_rshare, "burst: the Show channel not shared");
+                fm1_ms += 200;                           /* two CCs the map does not use, 5 ms before a press: the */
+                lnp_on_show_msg(0xB0u, 15u, 12u, 90u);   /* press dropped */
+                lnp_on_show_msg(0xB0u, 15u, 13u, 90u);
+                fm1_ms += 5;
+                lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
+                frames(3);
+                CHECK(lnp_cur == c0, "burst: CC 12 and 13, then SONG+ 5 ms later: dropped");
+                fm1_ms += 200;
+                lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
+                fm1_ms += 10;                            /* (and 10 ms after it) */
+                lnp_on_show_msg(0xB0u, 15u, 12u, 91u);
+                lnp_on_show_msg(0xB0u, 15u, 13u, 91u);
+                frames(3);
+                CHECK(lnp_cur == c0, "burst: SONG+, then CC 12 and 13 10 ms later: dropped");
+                fm1_ms += 200;                           /* the music's CCs and notes: never */
+                lnp_on_show_msg(0xB0u, 15u, 7u, 90u);
+                lnp_on_show_msg(0xB0u, 15u, 64u, 127u);
+                lnp_on_show_msg(0x90u, 15u, 60u, 100u);
+                lnp_on_show_msg(0x90u, 15u, 64u, 100u);
+                fm1_ms += 5;
+                lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
+                frames(3);
+                CHECK(lnp_cur != c0, "burst: CC 7, sustain and a chord, then SONG+: SONG+ acts");
+                PED(20 + LNP_PA_SONGD, 127);
+                lnp_rctl = ct, song.g[G_CHOTH] = oth;
+                frames(2);
+            }
             {                                            /* (Auditor B3) an expression pedal on the Show channel: CC 7 */
                 uint32_t e;                              /* every 5 ms around a press; the press acts, once */
                 fm1_ms += 200;
@@ -1944,11 +1974,11 @@ int main(void)
                 CHECK(lnp_cur == c0, "burst: and SONG- back");
             }
             fm1_ms += 200;
-            lnp_on_show_msg(0xB0u, 15u, 7u, 92u);
+            lnp_on_show_msg(0xB0u, 15u, 12u, 92u);
             fm1_ms += 30;                                /* 30 ms apart: a press */
             lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
             frames(3);
-            CHECK(lnp_cur != c0, "burst: CC 7 30 ms before SONG+: SONG+ acts");
+            CHECK(lnp_cur != c0, "burst: CC 12 30 ms before SONG+: SONG+ acts");
             PED(20 + LNP_PA_SONGD, 127);
             CHECK(lnp_cur == c0, "burst: then a single press acts (SONG-)");
             fm1_ms += 200;                               /* PUNCH held, then a burst of 0s: let go (its release kept) */

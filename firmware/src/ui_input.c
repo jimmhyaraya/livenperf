@@ -1094,7 +1094,7 @@ UI_SMALL static void remote_poll(void)
     static int16_t ch_was = -1;
     static uint8_t usb_was;
     uint32_t l, m = 0;
-    int drop = !song.g[G_RMCH] || (ch_was > 0 && song.g[G_RMCH] != ch_was) || (usb_was && !usb.config);
+    int drop = (!song.g[G_RMCH] && !LNP_RMT_ON()) || (ch_was > 0 && song.g[G_RMCH] != ch_was) || (usb_was && !usb.config);
     ch_was = song.g[G_RMCH];                        /* (OFF -> a channel: nothing held yet, what just came in stays) */
     usb_was = (uint8_t)(usb.config != 0);
     if (drop) {

@@ -238,11 +238,13 @@ static void web_master_poll(void)
     song.master_q12 = (k10 * k10) >> 8;
 }
 
+static void web_btn_merge(void);
 /* one pass of main.c's loop (what the browser has) */
 static void web_frame(void)
 {
     web_master_poll();
     felucca_dbg.ui_frames++;
+    web_btn_merge();
     ui_input();
     ui_leds();
     ui_draw();
@@ -267,6 +269,7 @@ static void web_tick_ms(void)
         web_last_frame = fm1_ms;
         web_frame();
     } else {
+        web_btn_merge();
         ui_input();
     }
 }
@@ -330,14 +333,21 @@ EXPORT void web_boot(void)
 }
 
 /* input by printed label: buttons bit b = B_FX .. B_OCTUP, keys bit k = key k (F3 .. G5), encoders by role */
+static uint32_t web_btn;                                 /* the page's buttons (matrix ids); the MIDI remote's join them */
+static void web_btn_merge(void)                          /* (fm1_input.h: a button held over MIDI reads as closed) */
+{
+    uint32_t m = web_btn | fm1_remote_btn, old = fm1_in.buttons;
+    edges_btn |= m & ~old;
+    fm1_in.buttons = m;
+}
 EXPORT void web_buttons(uint32_t labels)
 {
-    uint32_t m = 0, b, old = fm1_in.buttons;
+    uint32_t m = 0, b;
     for (b = 0; b < NB; b++)
         if ((labels >> b) & 1u)
             m |= 1u << panel.btn[b];
-    edges_btn |= m & ~old;
-    fm1_in.buttons = m;
+    web_btn = m;
+    web_btn_merge();
 }
 EXPORT void web_keys(uint32_t mask) { fm1_in.notes = mask & ((1u << 27) - 1u); }
 EXPORT void web_enc(uint32_t role, int32_t n)

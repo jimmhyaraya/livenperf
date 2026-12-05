@@ -79,11 +79,15 @@ typedef struct {
     lnp_ugr_t ugr[LNP_UGR];                      /* (7.2; an older object, without them, still read) */
     uint8_t ped[12];                             /* (8) the pedal's map, its first LNP_PA0 actions, then LNP_PED_OK */
     uint8_t ext[8];                              /* (v0.3) LNP_EXT_OK, QUANT, COUNT IN, the pedal's END and DROP, 3 spare */
+    uint8_t rmt[56];                             /* (0.5) the MIDI remote: LNP_RMT_OK, CONTROL, the knobs' mode, the 25
+                                                  * controls' codes, their channels, 3 spare (lnp_rmt.c) */
 } lnp_setobj_t;
 #define LNP_SETOBJ_V1 ((uint32_t)__builtin_offsetof(lnp_setobj_t, ugr))
 #define LNP_SETOBJ_V2 ((uint32_t)__builtin_offsetof(lnp_setobj_t, ped))
 #define LNP_SETOBJ_V3 ((uint32_t)__builtin_offsetof(lnp_setobj_t, ext))
 #define LNP_EXT_OK 0x5Eu
+#define LNP_SETOBJ_V4 ((uint32_t)__builtin_offsetof(lnp_setobj_t, rmt))
+#define LNP_RMT_OK 0x7Eu
 /* phase 8: what each CC or NOTE of the Show channel does (GLO > MIDI 5). A byte an action: 0..127 that CC, 0x81..0xFF
  * NOTE 1..127 (the same code seq.c lnp_pmap uses), 0x80 OFF. SCN 1-8: a CC by its value (0..7), a NOTE n by n..n + 7 */
 #define LNP_PA0 11u                               /* (PUNCH, the 11th: an object with 10, its OK at [10], read) */
@@ -95,12 +99,19 @@ enum { LNP_PA_SONGD, LNP_PA_SONGU, LNP_PA_SCND, LNP_PA_SCNU, LNP_PA_TAP, LNP_PA_
 static const char *const LNP_PAN[LNP_PA] = {"SONG-", "SONG+", "PART-", "PART+", "TAP", "PART#", "SND-", "SND+",
                                             "LATCH", "MUTE", "PUNCH", "END", "DROP"};
 static uint8_t lnp_ped[LNP_PA], lnp_pact;
+static uint8_t lnp_home_rm;                       /* HOME held over MIDI (lnp_stage.c lnp_home_poll) */
 static uint16_t lnp_ped_hi;                      /* DROP / PUNCH on by their pedal (lnp_midi_poll) */
 static uint32_t lnp_ped_t[LNP_PA];               /* each action's last press (ms) */
 #define LNP_PED_DEB 150u                         /* (a second press within it: a bounce, ignored) */
 static uint8_t lnp_pfx = PX_STUT, lnp_pon;       /* STAGE KNOB 4: the punch-in effect the pedal's PUNCH holds; held */
 static uint16_t lnp_latch;                       /* the latched key, as seq.c lnp_lreq has it (0: none) */
 static void lnp_ped_sync(void);
+static void lnp_rmt_put(uint8_t *r);
+static void lnp_rmt_get(const uint8_t *r);
+static void lnp_rmt_poll(void);
+static void lnp_graph_rmt(void);
+static void lnp_cols_rmt(uint32_t g);
+static void lnp_knob_rmt(uint32_t g, uint32_t slot, int32_t steps);
 static void lnp_mute_tgl(void);
 static void lnp_end_tgl(void);
 static void lnp_pick_key(uint32_t k);
@@ -299,6 +310,7 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
     o->ped[LNP_PA0] = LNP_PED_OK;
     o->ext[0] = LNP_EXT_OK, o->ext[1] = lnp_quant, o->ext[2] = lnp_cin;
     o->ext[3] = lnp_ped[LNP_PA_END], o->ext[4] = lnp_ped[LNP_PA_DROP];
+    lnp_rmt_put(o->rmt);
     return o;
 }
 UI_SMALL static void lnp_set_save(void)
@@ -357,17 +369,19 @@ UI_SMALL static void lnp_set_read(void)
     lnp_mpc_off = lnp_set.rsv[2] & 1u;
     fx_mono = (uint8_t)((lnp_set.rsv[2] >> 1) & 1u);     /* (the menu's OUTPUT, with the set) */
     for (b = 0; b < LNP_PA; b++)
-        lnp_ped[b] = (uint8_t)(20u + b);                 /* (by default CC 20..30, phase 4's 20..25 as they were) */
+        lnp_ped[b] = (uint8_t)(20u + b);                 /* (by default CC 20..31, phase 4's 20..25 as they were; */
+    lnp_ped[LNP_PA_DROP] = 85u;                          /* DROP CC 85: 32 is the bank select's LSB, Jim 2026-12-05) */
     if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V3 && lnp_setobj_xip->ped[LNP_PA0] == LNP_PED_OK)
         memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA0);
     else if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V3 && lnp_setobj_xip->ped[LNP_PA0 - 1u] == LNP_PED_OK)
         memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA0 - 1u);   /* (before PUNCH: its 10, PUNCH on CC 30) */
     lnp_quant = lnp_cin = 0;
-    if (lnp_setobj_xip && lnp_setobj_len == sizeof(lnp_setobj_t) && lnp_setobj_xip->ext[0] == LNP_EXT_OK) {
+    if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V4 && lnp_setobj_xip->ext[0] == LNP_EXT_OK) {
         lnp_quant = lnp_setobj_xip->ext[1] & 3u, lnp_cin = lnp_setobj_xip->ext[2] & 1u;   /* (v0.3; before: NOW, OFF, */
         lnp_ped[LNP_PA_END] = lnp_setobj_xip->ext[3], lnp_ped[LNP_PA_DROP] = lnp_setobj_xip->ext[4];   /* CC 31, 32) */
     }
     lnp_pfx = (uint8_t)(((lnp_set.rsv[2] >> 2) & 31u) < PUNCH_NFX ? (lnp_set.rsv[2] >> 2) & 31u : PX_STUT);
+    lnp_rmt_get(lnp_setobj_xip && lnp_setobj_len == sizeof(lnp_setobj_t) ? lnp_setobj_xip->rmt : 0);
     lnp_ped_sync();
 }
 /* power-on (felucca_init): the banks and the setlist */

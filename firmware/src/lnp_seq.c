@@ -273,12 +273,77 @@ static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
         }
         return 1;
     }
-    if (st == 0xB0u || st == 0x90u) {                    /* a CC / NOTE the map does not use: a burst when another number */
-        if (code != lnp_mun_c && fm1_ms - lnp_mun_t < LNP_BURST)   /* comes within LNP_BURST (an expression pedal */
-            lnp_munm = lnp_mlast = fm1_ms;                /* repeats its one number: not one, Auditor B3) */
-        lnp_mun_c = (uint16_t)code, lnp_mun_t = fm1_ms;
+    if (st == 0xB0u && !lnp_rshare && !LNP_STDCC(d1) && !((lnp_rmap[d1 >> 5] >> (d1 & 31u)) & 1u)) {
+        if (code != lnp_mun_c && fm1_ms - lnp_mun_t < LNP_BURST)   /* a CC the maps do not use: a burst when another */
+            lnp_munm = lnp_mlast = fm1_ms;                /* number comes within LNP_BURST (an expression pedal repeats */
+        lnp_mun_c = (uint16_t)code, lnp_mun_t = fm1_ms;   /* its one: not one, Auditor B3). Notes, the music's CCs and */
+    }                                                     /* the remote's never; none when the Show channel is a */
+    return 0;                                             /* keyboard's or CONTROL's too (Jim 2026-12-05) */
+}
+
+/* the MIDI remote (lnp_seq.h), after the Show channel: 1 the message was the remote's (or LEARN's) */
+/* panel.c panel_enc, a knob read: the remote's steps for it, taken */
+static int32_t lnp_on_enc(uint32_t role)
+{
+    int32_t s;
+    if (role >= 7u || !lnp_rsteps[role])
+        return 0;
+    fm1_irq_off();
+    s = lnp_rsteps[role];
+    lnp_rsteps[role] = 0;
+    fm1_irq_on();
+    return s;
+}
+static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
+{
+    uint32_t code, v, i, r;
+    if (st != 0xB0u && st != 0x90u && st != 0x80u)
+        return 0;
+    code = st == 0xB0u ? d1 : 128u + d1;
+    v = st == 0x80u ? 0u : d2;
+    if (lnp_rlrn == 1u && (st == 0xB0u || v) && code != 128u) {   /* LEARN: this one (its let-go: the next, after) */
+        lnp_rlrn = (uint16_t)(0x8000u | ch << 8 | code);
+        return 1;
     }
-    return 0;
+    if (!lnp_ron)
+        return 0;
+    if (st != 0xB0u && !((lnp_rmap[code >> 5] >> (code & 31u)) & 1u) && ch + 1u != (uint32_t)song.g[G_DRCH] &&
+        (lnp_kb_pick || (kb_grid && is_drum(TSEL)))) {    /* the keys the FM-1's own are buttons for now (the STAGE's */
+        for (r = d1; r < 53u; r += 12u)                   /* pick, the drums' GRID): the key of the same place, F3..G5 */
+            ;
+        while (r > 79u)
+            r -= 12u;
+        lk_push(KB_GRID, r - 53u, v != 0u);
+        return 1;
+    }
+    if (!((lnp_rmap[code >> 5] >> (code & 31u)) & 1u))
+        return 0;
+    for (i = 0; i < LNP_RC; i++)
+        if (lnp_rc[i] == code && (lnp_rch[i] ? ch + 1u == lnp_rch[i] : lnp_rctl == 1u || ch + 2u == lnp_rctl))
+            break;
+    if (i == LNP_RC)
+        return 0;
+    if (i < 14u) {                                        /* a button: held while 64 and up (a NOTE: while down) */
+        v = st == 0xB0u ? v : v ? 127u : 0u;
+        if (v >= 64u && !((remote_lbl >> i) & 1u))
+            lnp_rbt[i] = fm1_ms | 1u;
+        remote_cc(i, v);
+    } else if (i < LNP_RC_FLT) {                          /* a knob: steps, by panel.c's role (EN_*: SELECT 0, ALGORITHM */
+        static const uint8_t ROLE[7] = {3, 4, 5, 6, 0, 2, 1};   /* 1, PRESETS 2, KNOB 1..4 3..6) */
+        r = ROLE[i - LNP_RC_K1];
+        if (lnp_rmode == 1u)
+            lnp_rsteps[r] = (int16_t)(lnp_rsteps[r] + (int32_t)v - 64);
+        else if (lnp_rmode == 2u)
+            lnp_rsteps[r] = (int16_t)(lnp_rsteps[r] + (v < 64u ? (int32_t)v : (int32_t)v - 128));
+        else {                                            /* ABS: the move since the last value (after 1 s still, or */
+            if (fm1_ms - lnp_rlast_t[r] < 1000u)          /* the first: where it is, no jump) */
+                lnp_rsteps[r] = (int16_t)(lnp_rsteps[r] + (int32_t)v - lnp_rlast[r]);
+            lnp_rlast[r] = (uint8_t)v, lnp_rlast_t[r] = fm1_ms;
+        }
+    } else {
+        lnp_rdv[i - LNP_RC_FLT] = (uint8_t)(0x80u | v);
+    }
+    return 1;
 }
 
 /* what the UI asked of the audio side (phase 8), before the tracks tick: REC's tap (a beat now), the pedal's latch (a
