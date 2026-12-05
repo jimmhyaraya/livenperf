@@ -4,9 +4,6 @@
  * footer (steps + engine / preset / page). */
 static void draw_menu(void);
 static uint32_t str_hash(uint32_t h, const char *s);
-static void drum_std_cols(void);
-static void drum_std_pads(void);
-static void lnp_grid_title(char *b);
 
 /* --------------------------------------------------------- drawing --- */
 UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENGINES[]->name strings */
@@ -747,10 +744,8 @@ UI_SMALL static void draw_graph(void)
     const track_t *t = TSEL;
     uint16_t c = TE_COL[song.sel & 3u];               /* LIVE: the curves in the track's colour */
     uint32_t sig, top, drum_note = !ui.home && is_drum(t) && !page_for_drum(pg);
-    if (!LNP_SEQ_UI && on_drum_page()) {
-        drum_std_pads();
-        return;
-    }
+    if (lnp_on_draw_graph())
+        return;                                      /* (LIVEnPERF: the drums' pages in the pages' frame) */
     if (!ui.home && pg->graph == GR_TRK) {
         draw_tracks();
         ui.graph_top = 1;                            /* the next graph draws its top rows again */
@@ -765,11 +760,12 @@ UI_SMALL static void draw_graph(void)
     if (ui.home) {
         graph_scope(c);
     } else if (drum_note) {                          /* a page the drum track has no use for */
-        static const char *const L[3] = {"DRUM TRACK", LNP_SEQ_UI ? "SEQ  TRACKS  GLO DRUMS" : "SELECT T1, T2 OR T3",
-                                         "SENDS: KIT  SELECT >"};   /* (FX: the drums' sends are on KIT, C1-5) */
-        const char *l1 = !LNP_SEQ_UI && pg->graph == GR_FX ? L[2] : L[1];
+        static const char *const L[2] = {"DRUM TRACK", LNP_SEQ_UI ? "SEQ  TRACKS  GLO DRUMS" : "SELECT T1, T2 OR T3"};
+        const char *l1 = lnp_drum_hint(pg, L[1]);    /* (LIVEnPERF, C1-5: FX, the drums' sends are on KIT) */
         cv_text((240 - text_w(&FONT_S, L[0])) / 2, 26, &FONT_S, L[0], C_HI);
         cv_text((240 - text_w(&FONT_S, l1)) / 2, 52, &FONT_S, l1, C_DIM);
+    } else if (LNP_PAGE(pg)) {
+        lnp_on_graph(pg->graph);                     /* LIVEnPERF: its pages (lnp_pages.c) */
     } else {
         switch (pg->graph) {
         case GR_ADSR:
@@ -807,26 +803,6 @@ UI_SMALL static void draw_graph(void)
         case GR_USER:
             cv_oy = 0;
             graph_user();
-            break;
-        case GR_LSET:
-        case GR_LSONG:
-        case GR_LLIB:
-        case GR_LNAME:
-        case GR_LSND:
-        case GR_LSCN:
-        case GR_LSCN2:
-        case GR_LSCNF:
-        case GR_LSCN3:
-        case GR_LSCNL:
-        case GR_LSCNN:
-        case GR_LPAT:
-        case GR_LGRV:
-        case GR_LPED:
-        case GR_LMIDI:
-        case GR_LPLAY:
-        case GR_LSETUP:
-            cv_oy = 0;
-            lnp_graph(pg->graph);
             break;
         default:
             if (big_page(pg)) {
@@ -869,7 +845,6 @@ UI_SMALL static uint32_t page_pos(uint32_t *n)
     return k;
 }
 
-static char lnp_menu_ti[12];                            /* (the setup menu's footer title, "SETUP 2/5": ui_menu.c, Jim N5) */
 UI_SMALL static void draw_foot(void)
 {
     char s[48], pn[16], en[10], ti[20];
@@ -894,21 +869,8 @@ UI_SMALL static void draw_foot(void)
         uint32_t n, k = page_pos(&n);
         const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] : 0;   /* EDIT: the engine's */
         str_cpy(ti, pt ? pt : pg->title, 10);
-        if (!LNP_SEQ_UI) {                             /* LIVEnPERF: the level's (or button's) name, not the page's
-                                                        * (Jim, 2026-12-04: "SONG 2/3", "PARTS 4/5", "ENV 2/2") */
-            static const char *const LVN[6] = {"", "SETLIST", "SONG", "PARTS", "SOUNDS", "GROOVES"};
-            static const char *const FMN[FAM_COUNT] = {"", "SND ENV", "SND LFO", "SND FX", "SND SEL", "SND EDIT", "GLO", "",
-                                                        "SND ARP", "", ""};   /* (the sound's pages: SND, Jim) */
-            const char *ln = pg->fam == FAM_SAVE ? LVN[lnp_level(pg)] : FMN[pg->fam];
-            if (ln[0])
-                str_cpy(ti, ln, 10);
-            if (ui.home || pg->scope == SC_TRK)
-                str_cpy(ti, "SONG", 10), k = lnp_mix_pos(&n);   /* (TRACKS: the song's last page) */
-            if (on_drum_page() && drum_page)
-                str_cpy(ti, "SND KIT", 10), k = drum_page, n = 2;   /* (the drums' KIT, SOUND: the sound's pages) */
-            else if (on_drum_page())
-                str_cpy(ti, "GRID", 10), k = 1, n = 1;   /* (the GRID: its own level under GROOVES, Jim N3) */
-        }
+        if (!LNP_SEQ_UI)
+            lnp_foot_title(pg, ti, &k, &n);            /* LIVEnPERF: the level's (or button's) name, not the page's */
         if (n > 1 || !LNP_SEQ_UI) {                    /* (LIVEnPERF: always, 1/1 too: where am I, how many) */
             str_cpy(ti + str_len(ti), " ", 4);
             fmt_int(ti + str_len(ti), (int32_t)k);
@@ -949,13 +911,9 @@ UI_SMALL static void draw_foot(void)
         }
     }
     x = 4;
-    if (!LNP_SEQ_UI) {                                /* LIVEnPERF row 2: "T3" in the track's colour, the sound, the page */
-        en[0] = is_drum(t) ? 'D' : 'T';
-        en[1] = is_drum(t) ? 'R' : (char)('1' + song.sel);
-        en[2] = 0;
-        cv_rect(2, 19, text_w(&FONT_S, en) + 5, 18, TE_COL[song.sel & 3u]);   /* (identity: a filled badge) */
-        x = cv_text(x, 20, &FONT_S, en, C_BLACK) + 2;
-    } else if (FELUCCA_ICONS) {                       /* row 2: engine icon + name, preset, page */
+    if (!LNP_SEQ_UI)
+        x = lnp_foot_badge(t, en);                    /* LIVEnPERF row 2: "T3" in the track's colour, the sound, the page */
+    else if (FELUCCA_ICONS) {                         /* row 2: engine icon + name, preset, page */
         cv_icon(x, 21, engine_icon(ename), C_GRAY);
         x += 14;
     }
@@ -974,146 +932,13 @@ UI_SMALL static void draw_foot(void)
     cv_text(236 - text_w(&FONT_S, ti), 20, &FONT_S, ti, C_GRAY);
     cv_blit(0, Y_FOOT);
 }
-/* LIVEnPERF (Jim 2026-12-04, screens 41, 42 "out of the norm"): KIT and SOUND in the pages' own frame: the header,
- * the four columns, the 16 pads in the graph, the footer (SND KIT 1/2, 2/2); the knobs as before (drum_screen_input) */
-UI_SMALL static void drum_std_cols(void)
-{
-    char v[8];
-    uint32_t kit = drum_kit();
-    if (!drum_page) {                                   /* GRID (Jim F1): the lane, the step, its hit and level */
-        const dstep_t *s = &TDRUM->dstep[drum_cursor];
-        uint32_t len = (uint32_t)clamp(TDRUM->p[P_SLEN], 1, 64), on = dstep_has(s, drum_lane);
-        draw_column(0, "SOUND", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
-        fmt_int(v, drum_cursor + 1);
-        draw_column(1, "STEP", v, "", VAL(1u), (int32_t)drum_cursor * 1000 / (int32_t)(len > 1u ? len - 1u : 1u), ICON_AUTO);
-        draw_column(2, "HIT", on ? "ON" : "--", "", VAL(2u), on ? 1000 : 0, ICON_AUTO);
-        str_cpy(v, on ? LV_NAME[dstep_lvl(s, drum_lane)] : "--", sizeof v);
-        for (len = 0; v[len]; len++)
-            v[len] = (char)(v[len] >= 'a' && v[len] <= 'z' ? v[len] - 32 : v[len]);
-        draw_column(3, "LEVEL", v, "", VAL(3u), on ? (int32_t)lvl_rank(dstep_lvl(s, drum_lane)) * 333 : 0, ICON_AUTO);
-        return;
-    }
-    if (drum_page == 2u) {
-        draw_column(0, "SOUND", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
-        fmt_int(v, drum_tune[drum_lane]);
-        if (drum_tune[drum_lane] > 0) { v[0] = '+'; fmt_int(v + 1, drum_tune[drum_lane]); }
-        draw_column(1, "TUNE", v, "", VAL(1u), (drum_tune[drum_lane] - DRUM_TUNE_MIN) * 1000 / (DRUM_TUNE_MAX - DRUM_TUNE_MIN),
-                    ICON_AUTO);
-        fmt_int(v, drum_dec[drum_lane]);
-        if (drum_dec[drum_lane] > 0) { v[0] = '+'; fmt_int(v + 1, drum_dec[drum_lane]); }
-        draw_column(2, "DECAY", v, "", VAL(2u), (drum_dec[drum_lane] - DRUM_DEC_MIN) * 1000 / (DRUM_DEC_MAX - DRUM_DEC_MIN),
-                    ICON_AUTO);
-        fmt_int(v, song.g[G_DRLVL] * 100 / 127);
-        draw_column(3, "LEVEL", v, "%", VAL(3u), song.g[G_DRLVL] * 1000 / 127, ICON_AUTO);
-        return;
-    }
-    fmt_int(v, (int32_t)kit + 1);
-    draw_column(0, "KIT", v, "", VAL(0u), (int32_t)kit * 1000 / (int32_t)(DRUM_KITS - 1u), ICON_AUTO);
-    fmt_int(v, song.g[G_DRLVL] * 100 / 127);
-    draw_column(1, "LEVEL", v, "%", VAL(1u), song.g[G_DRLVL] * 1000 / 127, ICON_AUTO);
-    fmt_int(v, song.g[G_DRREV] * 100 / 127);
-    draw_column(2, "REVERB", v, "%", VAL(2u), song.g[G_DRREV] * 1000 / 127, ICON_AUTO);
-    fmt_int(v, TDRUM->p[P_PAN]);
-    draw_column(3, "PAN", v, "", VAL(3u), (TDRUM->p[P_PAN] + 64) * 1000 / 127, ICON_AUTO);
-}
-UI_SMALL static void drum_std_grid(void)               /* GRID (Jim F1): the 16 lanes x 16 steps of this bank */
-{
-    static uint32_t gsig;
-    uint32_t i, j, len = (uint32_t)clamp(TDRUM->p[P_SLEN], 1, 64), bank = drum_cursor / 16u;
-    uint32_t sig = drum_lane * 7u + drum_cursor * 101u + song.playing * 71u + len * 3u + ui.sheet * 7919u +
-                   (uint32_t)(TDRUM->micro[drum_cursor] + 64) * 104729u + step_fill(TDRUM, drum_cursor) * 13u;
-    int32_t lp = ui.sheet ? 5 : 6, ch = lp - 1;
-    char tt[24];
-    if (song.playing)
-        sig = sig * 31u + TDRUM->seq_idx;
-    lnp_grid_title(tt);
-    for (i = 0; tt[i]; i++)
-        sig = sig * 31u + (uint8_t)tt[i];
-    for (i = 0; i < DRUM_LANES; i++)
-        sig = sig * 3u + (pad_lit[i] != 0);
-    for (i = 0; i < len; i++) {
-        const dstep_t *st = &TDRUM->dstep[i];
-        sig = sig * 31u + dstep_mask(st);
-        sig = sig * 31u + st->lvl[0] + st->lvl[1] * 7u + st->lvl[2] * 49u + st->lvl[3] * 343u;
-        sig = sig * 31u + st->rat[0] + st->rat[1] * 7u + st->rat[2] * 49u + st->rat[3] * 343u;
-    }
-    if (!ui.force && sig == gsig)
-        return;
-    gsig = sig;
-    cv_begin(240, H_GRAPH, C_BLACK);
-    cv_text(12, 1, &FONT_S, tt, C_HI);                  /* the groove, on top (Jim N3) */
-    for (i = 0; i < DRUM_LANES; i++) {
-        int32_t y = (int32_t)i * lp + 20;
-        cv_rect(2, y, 6, ch, pad_lit[i] ? C_WHITE : i == drum_lane ? TE_COL[3] : TE_G2);
-        for (j = 0; j < 16u; j++) {
-            uint32_t p = bank * 16u + j;
-            const dstep_t *st = &TDRUM->dstep[p < NSTEP ? p : 0];
-            uint16_t c;
-            if (p >= len)
-                continue;
-            c = dstep_has(st, i) ? lvl_col(dstep_lvl(st, i)) : i == drum_lane ? TE_G2 : TE_G1;
-            if (song.playing && p == TDRUM->seq_idx && c == TE_G1)
-                c = TE_G2;
-            cv_rect(12 + (int32_t)j * 14, y, 12, ch, c);
-            if (dstep_has(st, i) && dstep_rat(st, i)) {
-                uint32_t r;
-                for (r = 0; r < dstep_rat(st, i); r++)
-                    cv_rect(13 + (int32_t)j * 14 + (int32_t)r * 3, y + 1, 2, 1, C_BLACK);
-            }
-            if (p == drum_cursor && i == drum_lane) {
-                cv_rect(11 + (int32_t)j * 14, y - 1, 14, 1, C_WHITE);
-                cv_rect(11 + (int32_t)j * 14, y + ch, 14, 1, C_WHITE);
-            }
-        }
-    }
-    if (ui.sheet) {                                     /* OCT+ held: the hit's sheet, a strip at the bottom */
-        const dstep_t *st = &TDRUM->dstep[drum_cursor];
-        char r[4], nu[8];
-        const char *val[6] = {r, nu, FILL_N[step_fill(TDRUM, drum_cursor) % 3u], "", "", ""};
-        int8_t m = TDRUM->micro[drum_cursor];
-        str_cpy(r, dstep_has(st, drum_lane) ? "x1" : "--", 4);
-        if (dstep_has(st, drum_lane))
-            r[1] = (char)('1' + dstep_rat(st, drum_lane));
-        fmt_int(nu, m);
-        if (m > 0) { nu[0] = '+'; fmt_int(nu + 1, m); }
-        sheet_bar(H_GRAPH - 24, DSHEET_N, val, ui.sheet - 1u, TE_DIM[3]);
-    }
-    cv_blit(0, Y_GRAPH);
-}
-UI_SMALL static void drum_std_pads(void)
-{
-    static uint32_t psig;
-    uint32_t i, sig = drum_page * 7u + drum_lane * 977u + drum_kit() * 131u;
-    if (!drum_page) {
-        drum_std_grid();
-        return;
-    }
-    for (i = 0; i < DRUM_LANES; i++)
-        sig = sig * 5u + (uint32_t)(drum_tune[i] + 8) * 9u + (uint32_t)(drum_dec[i] + 4) + (pad_lit[i] != 0) * 3u;
-    if (!ui.force && sig == psig)
-        return;
-    psig = sig;
-    cv_begin(240, H_GRAPH, C_BLACK);
-    for (i = 0; i < DRUM_LANES; i++) {
-        int32_t x = 2 + (int32_t)(i % 4u) * 60, y = 6 + (int32_t)(i / 4u) * 27;
-        int sel = drum_page == 2u && i == drum_lane;
-        cv_rect(x, y, 56, 24, pad_lit[i] ? TE_COL[3] : sel ? C_AMB : TE_G1);
-        if (drum_page == 2u && (drum_tune[i] || drum_dec[i]))
-            cv_rect(x + 3, y + 3, 4, 4, TE_COL[3]);
-        te_text_c(x + 28, y + 4, LANE_SHORT[i], pad_lit[i] || sel ? C_BLACK : TE_G3);
-    }
-    cv_blit(0, Y_GRAPH);
-}
-
 UI_SMALL static void draw_columns(void)
 {
     uint32_t c;
     char val[12];
     const char *unit;
-    if (!LNP_SEQ_UI && on_drum_page()) {
-        drum_std_cols();
-        return;
-    }
+    if (lnp_on_columns_top())
+        return;                                          /* (LIVEnPERF: the drums' pages in the pages' frame) */
     if (ui.home) {
         for (c = 0; c < 4u; c++) {
             int16_t *vp;
@@ -1161,22 +986,14 @@ UI_SMALL static void draw_columns(void)
         draw_column(3, "FAV", fav_has(fav_key()) ? "ON" : "--", "", VAL(3u), -1, ICON_NONE);   /* (2.7) KNOB 4 */
         return;
     }
-    if (LNP_PAGE(cur_page())) {                          /* LIVEnPERF: lnp_song.c */
-        lnp_columns(cur_page()->graph);
-        return;
-    }
-    if (!LNP_SEQ_UI && cur_page()->fam == FAM_SAVE && cur_page()->graph == GR_NONE) {   /* TOOLS: KNOB 4 ACTION */
-        lnp_act_cols(0);
-        return;
-    }
+    if (lnp_on_columns(cur_page()))
+        return;                                          /* LIVEnPERF: its pages (lnp_pages.c) */
     if (cur_page()->graph == GR_USER) {                  /* SLOT, then three GO buttons */
         int used = up_used(ui.uslot);
         up_slot_label(val, ui.uslot);
         draw_column(0, "SLOT", val, "", VAL(0u), (int32_t)ui.uslot * 1000 / (int32_t)(UP_SLOTS - 1u), ICON_AUTO);
-        if (!LNP_SEQ_UI) {                               /* LIVEnPERF: KNOB 4 ACTION, SAVE runs it */
-            lnp_act_cols(1);
-            return;
-        }
+        if (lnp_on_user_cols())
+            return;                                      /* (LIVEnPERF: KNOB 4 ACTION, SAVE runs it) */
         draw_column(1, "LOAD", "--", "", used ? C_HI : C_DIM, -1, ICON_AUTO);
         draw_column(2, "ERASE", "--", "", used ? C_HI : C_DIM, -1, ICON_AUTO);
         draw_column(3, "SAVE", "--", "", C_HI, -1, ICON_AUTO);
@@ -1323,20 +1140,8 @@ UI_SMALL static void ui_draw(void)
         ui.force = 0;
         return;
     }
-    if (lnp_stage) {                                    /* LIVEnPERF: the stage screen (lnp_song.c) */
-        if (!lnp_stage_last)
-            lcd_fill(0, 0, 240, 240, C_BLACK);
-        lnp_stage_last = 1;
-        lnp_stage_draw();
-        ui_timers();
-        ui.force = 0;
-        return;
-    }
-    if (lnp_stage_last) {                               /* back from it */
-        lnp_stage_last = 0;
-        lcd_fill(0, 0, 240, 240, C_BLACK);
-        ui.force = 1;
-    }
+    if (lnp_on_draw())
+        return;                                         /* LIVEnPERF: the stage screen (lnp_stage.c) */
     if (vis_shown()) {                                  /* the visualiser over the TRACKS screen */
         vis_draw();
         ui_timers();

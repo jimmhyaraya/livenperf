@@ -239,11 +239,7 @@ UI_SMALL static void studio_tracks_draw(void)
     static uint32_t head, rows[NTRK], footer;
     uint32_t i, j;
     int32_t sect = song.playing && live_sec >= 0 ? live_sec : (int32_t)song.g[G_SLOT] - 1;   /* (2.7.2) the section playing */
-    {
-        char tb[12];
-        uint16_t tc = LNP_SEQ_UI ? 0u : lnp_trk_label(NTRK, tb, 0);   /* (LIVEnPERF: the scene, in its colour) */
-        te_header(tc ? tb : "tracks", tc ? tc : TE_G3, &head, LNP_SEQ_UI ? sect : -1);   /* (LIVEnPERF: no sections) */
-    }
+    lnp_on_tracks_head(&head, sect);                   /* (LIVEnPERF: the scene, in its colour; no sections) */
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         char b[24], e[16];
@@ -322,22 +318,12 @@ UI_SMALL static void studio_tracks_draw(void)
         swing_str(v[0], song.g[G_SWING]);
         fmt_int(v[1], t->p[P_MUTE] ? 0 : (int32_t)lvl * 100 / 127);
         fmt_int(v[2], t->p[P_SLEN]);
-        if (!LNP_SEQ_UI) {                             /* (LIVEnPERF: KNOB 1 the scene's sound, 3 the swing) */
-            char e[16];
-            str_cpy(v[2], v[0], 8);
-            if (is_drum(t))
-                str_cpy(v[0], DRUM_KIT_NAMES[drum_kit()], 8);
-            else if (!lnp_trk_label(song.sel, v[0], e))
-                trk_short_name(song.sel, v[0]);
-            v[0][6] = 0;
-        }
         fmt_int(v[3], t->p[P_PAN]);
         ratio[0] = song.g[G_SWING] * 10;
         ratio[1] = t->p[P_MUTE] ? 0 : (int32_t)lvl * 1000 / 127;
-        ratio[2] = LNP_SEQ_UI ? (t->p[P_SLEN] - 1) * 1000 / 63 : ratio[0];
-        if (!LNP_SEQ_UI)
-            ratio[0] = 500;
+        ratio[2] = (t->p[P_SLEN] - 1) * 1000 / 63;
         ratio[3] = (t->p[P_PAN] + 64) * 1000 / 127;
+        lnp_on_tracks_vals(t, v, ratio);               /* (LIVEnPERF: KNOB 1 the scene's sound, 3 the swing) */
         te_dials(184, lab, val, ratio, song.sel, &footer);
     }
 }
@@ -646,17 +632,10 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
 {
     uint32_t k, b;
     int32_t s;
-    if (!LNP_DGRID && !drum_page)
-        drum_page = 1;
-    if (home == 1u && !LNP_SEQ_UI && song.sel == TRK_DRUM) {
-        lnp_home_tap();                                 /* LIVEnPERF: a level up (GRID: GROOVES), as on every page */
-        return;
-    }
+    if (lnp_on_drum_input(home))
+        return;                                         /* LIVEnPERF: HOME a level up (GRID: GROOVES), as on every page */
     if (song.sel != TRK_DRUM || home == 1u) {
-        if (LNP_SEQ_UI)
-            go_home();
-        else
-            open_family(FAM_EDIT);
+        lnp_drum_leave();                               /* (LIVEnPERF: MIX is gone, that track's sound) */
         return;
     }
     if (LNP_DGRID && !drum_page) {                    /* (2.7.2) OCT+ held: the hit's sheet; tapped: the page */
@@ -717,10 +696,7 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
     if ((s = panel_enc(EN_ALGO)) && !FT_ON) {
         track_select((uint32_t)clamp((int32_t)song.sel + s, 0, 3));
         if (song.sel != TRK_DRUM) {
-            if (LNP_SEQ_UI)
-                go_home();
-            else
-                open_family(FAM_EDIT);                  /* (LIVEnPERF: MIX is gone: that track's sound) */
+            lnp_drum_leave();                           /* (LIVEnPERF: MIX is gone: that track's sound) */
             return;
         }
     }

@@ -34,21 +34,6 @@ static const char *const DRUM_KIT_STYLES[] = {"STUDIO", "SOFT", "PUNCHY", "BRIGH
                                               "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH"};
 _Static_assert(sizeof(DRUM_KIT_NAMES) / sizeof(DRUM_KIT_NAMES[0]) == DRUM_KITS, "a name per kit");
 static uint32_t drum_kit(void) { return (uint32_t)clamp(TDRUM->p[P_E0], 0, DRUM_KITS - 1); }
-/* LIVEnPERF: USR4 and USR3+4 out of the kits the knobs and Program Change reach (USR4's flash holds the songs) */
-#define LNP_KIT_OFF(k) ((k) == DRUM_USR + 3u || (k) == DRUM_PAIR)
-static int16_t lnp_kit_step(int32_t k, int32_t s)       /* kit k moved s kits, the ones out skipped */
-{
-    int32_t d = s > 0 ? 1 : -1, n = s > 0 ? s : -s, j;
-    k = clamp(k, 0, DRUM_KITS - 1);
-    while (n-- > 0) {
-        for (j = k + d; j >= 0 && j < (int32_t)DRUM_KITS && LNP_KIT_OFF((uint32_t)j); j += d)
-            ;
-        if (j < 0 || j >= (int32_t)DRUM_KITS)
-            break;
-        k = j;
-    }
-    return (int16_t)k;
-}
 #define DRUM_DEFAULT_KIT DRUM_SAMPLED   /* power-on: 808 */
 
 static struct {

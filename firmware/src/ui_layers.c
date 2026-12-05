@@ -310,10 +310,8 @@ UI_SMALL static void steps_held_fill(void)
 UI_SMALL static void tap_tempo(void)
 {
     uint32_t now = fm1_ms, i, sum = 0;
-    if (mclk_on()) {                                    /* LIVEnPERF: the clock rules the tempo (UX v0.2, RF-07) */
-        ui_message("EXT CLOCK");
-        return;
-    }
+    if (lnp_on_tap_tempo())
+        return;                                         /* LIVEnPERF: the clock rules the tempo (UX v0.2, RF-07) */
     if (ui.tap_n && now - ui.tap_ms[(ui.tap_n - 1u) & 3u] > 2000u)
         ui.tap_n = 0;                                   /* a pause: a new count */
     ui.tap_ms[ui.tap_n & 3u] = now;

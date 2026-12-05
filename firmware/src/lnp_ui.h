@@ -1,0 +1,76 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* LIVEnPERF in the interface: its state, the names of its functions the interface calls (lnp_pages.c, lnp_stage.c ...,
+ * or the host tests' doubles) and of its hooks (lnp_ui.c, included at the end of ui_input.c). Included once, by ui.c.
+ * Moved here from ui.c, ui_draw.c and drums.c 2026-12-05, no change (UPSTREAM.txt). */
+
+static uint32_t lnp_sig(void);                                  /* LIVEnPERF: lnp_song.c, the SETLIST / SONG / SONGS pages */
+static void lnp_graph(uint32_t g);
+static void lnp_columns(uint32_t g);
+static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps);
+static uint8_t lnp_stage, lnp_stage_last;                       /* LIVEnPERF: the ESCENARIO screen up; drawn last frame */
+static uint8_t lnp_from_stg;                                    /* a sound's page opened from STAGE: HOME goes back there (Jim, O4) */
+static uint8_t lnp_show;                                        /* LIVEnPERF: Show mode (lnp_song.c): no edits, no writes */
+static int lnp_home_poll(void);
+static void lnp_show_input(uint32_t pressed, uint32_t home);
+static uint8_t lnp_ask;                                         /* LIVEnPERF: RF-11 asked (unsaved changes before Show) */
+static void lnp_ask_input(uint32_t pressed, uint32_t home);
+static void lnp_scene_step(int32_t d);                          /* LIVEnPERF: the previous / next scene (lnp_song.c) */
+static void lnp_show_leds(uint8_t *nl, uint8_t *dl);
+static void lnp_stage_draw(void);
+static int lnp_stage_tap(uint32_t layer);
+static void lnp_stage_knob(uint32_t k, int32_t st);
+static int lnp_save_tap(void);
+static void lnp_home_tap(void);
+static void lnp_snd_step(int32_t d);
+static void lnp_seq_tap(void);
+static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used, uint32_t *pressed);
+static int lnp_foot_name(uint32_t t, char *b);                 /* LIVEnPERF: the footer, a song's sound (lnp_song.c) */
+static uint16_t lnp_trk_label(uint32_t i, char *b, char *e);   /* LIVEnPERF: TRACKS, the instruments (lnp_song.c) */
+static void lnp_trk_snd(int32_t d);
+#define LNP_AGAIN (LNP_SEQ_UI ? "AGAIN: " : "SAVE AGAIN: ")   /* LIVEnPERF: SAVE confirms, not a knob */
+static int lnp_act_knob(uint32_t slot, int32_t steps);
+static void lnp_act_cols(uint32_t from);
+#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LSETUP)
+static char lnp_menu_ti[12];                                    /* (the setup menu's footer title, "SETUP 2/5": ui_menu.c, Jim N5) */
+static void drum_std_cols(void);                               /* the drums' pages in the pages' frame (lnp_ui.c) */
+static void drum_std_pads(void);
+static void lnp_grid_title(char *b);                            /* (the GRID's title: the groove; lnp_pages.c) */
+static uint32_t lnp_level(const page_t *p);                     /* a SAVE page's level (lnp_ui.c) */
+/* USR4 and USR3+4 out of the kits the knobs and Program Change reach (USR4's flash holds the songs) */
+#define LNP_KIT_OFF(k) ((k) == DRUM_USR + 3u || (k) == DRUM_PAIR)
+static int16_t lnp_kit_step(int32_t k, int32_t s);
+static const char *lnp_up_name(void);                           /* USER SAVE: the sound's name (Jim N8; lnp_pages.c) */
+
+/* the hooks: one call each in the interface (UPSTREAM.txt lists where) */
+static void lnp_on_open_family(uint32_t fam);                   /* ui.c */
+static void lnp_on_family_opened(uint32_t fam);
+static int lnp_page_walk(int32_t s);
+static int lnp_on_draw_graph(void);                             /* ui_draw.c */
+static const char *lnp_drum_hint(const page_t *pg, const char *l1);
+static void lnp_on_graph(uint32_t g);
+static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uint32_t *n);
+static int32_t lnp_foot_badge(const track_t *t, char *en);
+static int lnp_on_columns_top(void);
+static int lnp_on_columns(const page_t *pg);
+static int lnp_on_user_cols(void);
+static int lnp_on_draw(void);
+static uint32_t lnp_on_menu_draw(uint32_t sec);                 /* ui_menu.c */
+static void lnp_text_hugelton(int32_t y);
+static int32_t lnp_menu_value(int32_t y, int32_t xv, const char *v, uint16_t vc, int cur);
+static void lnp_on_tracks_head(uint32_t *head, int32_t sect);   /* ui_studio.c */
+static void lnp_on_tracks_vals(const track_t *t, char (*v)[8], int32_t *ratio);
+static int lnp_on_drum_input(uint32_t home);
+static void lnp_drum_leave(void);
+static int lnp_on_tap_tempo(void);                              /* ui_layers.c */
+static int lnp_on_tracks_knob(uint32_t *slot, int32_t steps);   /* ui_input.c */
+static int lnp_on_edit_param(const page_t *pg, uint32_t slot, int32_t steps);
+static int lnp_on_layer_tap(uint32_t layer);
+static void lnp_on_drum_open(void);
+static int lnp_on_ui_input(uint32_t pressed, uint32_t home);
+static int lnp_on_menu_home(uint32_t home);
+static uint32_t lnp_on_rec_tap(uint32_t pressed);
+static int lnp_on_home_tap(void);
+static int lnp_on_oct(uint32_t b);
+static void lnp_on_preset_enc(void);
+static int lnp_on_knob(uint32_t k, int32_t s);

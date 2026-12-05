@@ -98,34 +98,7 @@ static struct {
 UI_SMALL static const page_t *cur_page(void) { return &PAGES[ui.page]; }
 static int32_t accel(uint32_t role, int32_t s, int32_t range);   /* ui_input.c */
 static void layer_screen_draw(void);                            /* ui_layers.c */
-static uint32_t lnp_sig(void);                                  /* LIVEnPERF: lnp_song.c, the SETLIST / SONG / SONGS pages */
-static void lnp_graph(uint32_t g);
-static void lnp_columns(uint32_t g);
-static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps);
-static uint8_t lnp_stage, lnp_stage_last;                       /* LIVEnPERF: the ESCENARIO screen up; drawn last frame */
-static uint8_t lnp_from_stg;                                    /* a sound's page opened from STAGE: HOME goes back there (Jim, O4) */
-static uint8_t lnp_show;                                        /* LIVEnPERF: Show mode (lnp_song.c): no edits, no writes */
-static int lnp_home_poll(void);
-static void lnp_show_input(uint32_t pressed, uint32_t home);
-static uint8_t lnp_ask;                                         /* LIVEnPERF: RF-11 asked (unsaved changes before Show) */
-static void lnp_ask_input(uint32_t pressed, uint32_t home);
-static void lnp_scene_step(int32_t d);                          /* LIVEnPERF: the previous / next scene (lnp_song.c) */
-static void lnp_show_leds(uint8_t *nl, uint8_t *dl);
-static void lnp_stage_draw(void);
-static int lnp_stage_tap(uint32_t layer);
-static void lnp_stage_knob(uint32_t k, int32_t st);
-static int lnp_save_tap(void);
-static void lnp_home_tap(void);
-static void lnp_snd_step(int32_t d);
-static void lnp_seq_tap(void);
-static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used, uint32_t *pressed);
-static int lnp_foot_name(uint32_t t, char *b);                 /* LIVEnPERF: the footer, a song's sound (lnp_song.c) */
-static uint16_t lnp_trk_label(uint32_t i, char *b, char *e);   /* LIVEnPERF: TRACKS, the instruments (lnp_song.c) */
-static void lnp_trk_snd(int32_t d);
-#define LNP_AGAIN (LNP_SEQ_UI ? "AGAIN: " : "SAVE AGAIN: ")   /* LIVEnPERF: SAVE confirms, not a knob */
-static int lnp_act_knob(uint32_t slot, int32_t steps);
-static void lnp_act_cols(uint32_t from);
-#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LSETUP)
+#include "lnp_ui.h"                                              /* LIVEnPERF: its state and hooks in the interface (lnp_ui.c) */
 static void hold_screen_draw(void);
 static uint8_t layer_shown;
 
@@ -529,9 +502,7 @@ UI_SMALL static void note_name(char *b, uint32_t n)
 
 UI_SMALL static void open_family(uint32_t fam)
 {
-    if (lnp_stage)
-        lnp_from_stg = 1;
-    lnp_stage = 0;                                     /* (LIVEnPERF: a page over the stage screen) */
+    lnp_on_open_family(fam);                           /* (LIVEnPERF: a page over the stage screen; Jim N6) */
     if (!ui.home && cur_page()->fam == fam) {          /* same button again: next page */
         uint32_t i = ui.page + 1u;
         while (i < NPAGES && PAGES[i].fam == fam && !page_shown(&PAGES[i]))
@@ -540,19 +511,10 @@ UI_SMALL static void open_family(uint32_t fam)
             i = page_first(fam);
         ui.page = (uint8_t)i;
     } else {
-        ui.page = (LNP_SEQ_UI || fam == FAM_SAVE) && ui.fam_last[fam] && PAGES[ui.fam_last[fam]].fam == fam &&
-                          page_shown(&PAGES[ui.fam_last[fam]])
-                      ? ui.fam_last[fam] : (uint8_t)page_first(fam);   /* (LIVEnPERF, Jim N6: a button opens its first
-                                                         * page, FX as EDIT, ENV, LFO) */
+        ui.page = ui.fam_last[fam] && PAGES[ui.fam_last[fam]].fam == fam && page_shown(&PAGES[ui.fam_last[fam]])
+                      ? ui.fam_last[fam] : (uint8_t)page_first(fam);
     }
-    if (!LNP_SEQ_UI && is_drum(TSEL) && !page_for_drum(&PAGES[ui.page])) {   /* (review C1-5: the drums open FX on
-                                                         * their first page, FILTER, not on a "DRUM TRACK" one) */
-        uint32_t i;
-        for (i = page_first(fam); i < NPAGES && PAGES[i].fam == fam && !page_for_drum(&PAGES[i]); i++)
-            ;
-        if (i < NPAGES && PAGES[i].fam == fam)
-            ui.page = (uint8_t)i;
-    }
+    lnp_on_family_opened(fam);                         /* (LIVEnPERF, review C1-5: the drums' first page) */
     ui.fam_last[fam] = ui.page;
     ui.home = 0;
     page_entered();
@@ -561,76 +523,31 @@ UI_SMALL static void open_family(uint32_t fam)
 /* SELECT on a page: the previous / next page of its family, as tapping the button again but both ways,
  * stopping at the ends. Not the screens of their own (SONG, DRUMS) nor a family of one page (TRACKS):
  * 0 then, and SELECT is the tempo there */
-/* LIVEnPERF: the level of a SAVE page (0: not one): 1 setlist (and SLOOP's PRESETS, USER, TOOLS), 2 song, 3 scene,
- * 4 sound, 5 the grooves (SEQ). SELECT and the page counter keep to one level */
-static uint32_t lnp_level(const page_t *p)
-{
-    if (LNP_SEQ_UI || p->fam != FAM_SAVE)
-        return 0;
-    switch (p->graph) {
-    case GR_LSONG:
-    case GR_LNAME:
-        return 2;
-    case GR_LSCN:
-    case GR_LSCN2:
-    case GR_LSCNF:
-    case GR_LSCN3:
-    case GR_LSCNL:
-    case GR_LSCNN:
-        return 3;
-    case GR_LSND:
-        return 4;
-    case GR_LGRV:
-        return 5;
-    default:
-        return 1;
-    }
-}
-static void go_home(void);
-/* LIVEnPERF: TRACKS is MIX, the song's level's last page (after SONG, NAME): its place, the level's count in *n */
-UI_SMALL static uint32_t lnp_mix_pos(uint32_t *n)
-{
-    uint32_t i, c = 1;
-    for (i = 0; i < NPAGES; i++)
-        c += lnp_level(&PAGES[i]) == 2u;
-    *n = c;
-    return c;
-}
 UI_SMALL static int page_walk(int32_t s)
 {
     const page_t *pg = cur_page();
-    uint32_t i, fam = pg->fam, n = 0, lv, trk = !LNP_SEQ_UI && (ui.home || pg->scope == SC_TRK), all;
+    uint32_t i, fam = pg->fam, n = 0;
     int32_t cur = -1, to;
     uint8_t idx[16];                               /* (2.7: GLO has 9 pages with MIDI 3) */
-    if (lnp_stage || (!trk && (ui.home || pg->scope == SC_SONG || pg->scope == SC_DRUM)))
-        return 0;                                  /* (LIVEnPERF: on STAGE, SELECT is the tempo) */
-    if (trk)                                       /* LIVEnPERF: TRACKS is MIX, a page of the song's level, after NAME */
-        fam = FAM_SAVE;
-    lv = trk ? 2u : lnp_level(pg);
+    if (!LNP_SEQ_UI || lnp_stage)
+        return lnp_page_walk(s);                   /* LIVEnPERF: its levels; on STAGE, SELECT is the tempo (lnp_ui.c) */
+    if (ui.home || pg->scope == SC_SONG || pg->scope == SC_DRUM)
+        return 0;
     for (i = 0; i < NPAGES && n < 16u; i++) {
-        if (PAGES[i].fam != fam || PAGES[i].scope == SC_SONG || PAGES[i].scope == SC_DRUM || !page_shown(&PAGES[i]) ||
-            lnp_level(&PAGES[i]) != lv)
+        if (PAGES[i].fam != fam || PAGES[i].scope == SC_SONG || PAGES[i].scope == SC_DRUM || !page_shown(&PAGES[i]))
             continue;
-        if (!trk && i == ui.page)
+        if (i == ui.page)
             cur = (int32_t)n;
         idx[n++] = (uint8_t)i;
     }
-    all = n + (trk ? 1u : 0u);                     /* (LIVEnPERF: MIX is gone, Jim 2026-12-04; from TRACKS, out) */
-    if (trk)
-        cur = (int32_t)n;
-    if (all < 2u || cur < 0)
+    if (n < 2u || cur < 0)
         return 0;
-    to = clamp(cur + s, 0, (int32_t)all - 1);
-    if (to == cur)
-        return 1;
-    if ((uint32_t)to == n) {
-        go_home();
-        return 1;
+    to = clamp(cur + s, 0, (int32_t)n - 1);
+    if (to != cur) {
+        ui.page = idx[to];
+        ui.fam_last[fam] = ui.page;
+        page_entered();
     }
-    ui.home = 0;
-    ui.page = idx[to];
-    ui.fam_last[fam] = ui.page;
-    page_entered();
     return 1;
 }
 

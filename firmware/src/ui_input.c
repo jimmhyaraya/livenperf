@@ -295,12 +295,8 @@ UI_SMALL static void tracks_edit(uint32_t slot, int32_t steps)
     track_t *t = TSEL;
     int16_t *vp;
     const param_desc_t *d;
-    if (!LNP_SEQ_UI && slot == 0u) {                    /* LIVEnPERF: KNOB 1 the scene's sound on the track, */
-        lnp_trk_snd(steps);                             /* 3 the swing (lnp_song.c) */
-        return;
-    }
-    if (!LNP_SEQ_UI && slot == 2u)
-        slot = 0;
+    if (lnp_on_tracks_knob(&slot, steps))
+        return;                                         /* LIVEnPERF: KNOB 1 the scene's sound, 3 the swing (lnp_ui.c) */
     switch (slot) {
     case 0:
         vp = &song.g[G_SWING];
@@ -511,8 +507,8 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     int32_t v;
     if (is_drum(TSEL) && !page_for_drum(pg))
         return;                                           /* "DRUM TRACK": nothing to edit here */
-    if (!LNP_SEQ_UI && lnp_act_knob(slot, steps))         /* LIVEnPERF: KNOB 4 is ACTION, SAVE runs it (lnp_song.c) */
-        return;
+    if (lnp_on_edit_param(pg, slot, steps))
+        return;                                           /* LIVEnPERF: KNOB 4 ACTION; its pages' knobs (lnp_ui.c) */
     if (pg->scope == SC_STEP) {
         if (LNP_SEQ_UI)                                   /* (LIVEnPERF: the NOTES page is out, its code too) */
             step_edit(slot, steps);
@@ -520,10 +516,6 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     }
     if (pg->scope == SC_TRK) {
         tracks_edit(slot, steps);
-        return;
-    }
-    if (LNP_PAGE(pg)) {                                   /* LIVEnPERF: SETLIST / SONG / SONGS (lnp_song.c) */
-        lnp_knob(pg->graph, slot, steps);
         return;
     }
     if (pg->graph == GR_BROWSE) {                         /* KNOB 1: one preset, KNOB 2: the next / previous engine */
@@ -793,13 +785,8 @@ UI_SMALL static uint32_t btn_hold(uint32_t *t0, uint32_t label, uint32_t now, in
 /* a layer button tapped (pressed and let go, nothing touched): its pages, as before the layers */
 UI_SMALL static void layer_tap(uint32_t layer)
 {
-    if (!LNP_SEQ_UI && layer == LY_STEP) {               /* LIVEnPERF: SEQ is the rhythm: GROOVES, then the drum GRID */
-        lnp_seq_tap();
-        ui.force = 1;
-        return;
-    }
-    if (lnp_stage && lnp_stage_tap(layer))              /* LIVEnPERF: EDIT / GLO walk the set on the stage screen */
-        return;
+    if (lnp_on_layer_tap(layer))
+        return;                                           /* LIVEnPERF: SEQ the rhythm; the stage screen (lnp_ui.c) */
     switch (layer) {
     case LY_FX:
         open_family(FAM_FX);
@@ -814,16 +801,12 @@ UI_SMALL static void layer_tap(uint32_t layer)
         }
         if (is_drum(TSEL) && (layer == LY_STEP || !LNP_SEQ_UI || (!ui.home && cur_page()->scope == SC_TRK))) {   /* (LIVEnPERF:
                                                           * EDIT on the drums: their KIT, from any page) */
-            if (!LNP_SEQ_UI) {
-                drum_page = 1;
-                lnp_from_stg |= lnp_stage;                /* (review R2-1: from STAGE too, a page over it) */
-                lnp_stage = 0;
-            }
+            lnp_on_drum_open();                           /* (LIVEnPERF: on KIT; review R2-1, from STAGE too) */
             studio_open(SC_DRUM);                         /* (2.7.1: SEQ from any page, ARP's too: up to 2.7 there it
                                                            * opened the synths' STEP page, not the drum grid) */
             break;
         }
-        if (layer == LY_ERASE && on_notes_page() && LNP_SEQ_UI) {   /* (LIVEnPERF: the NOTES page is out) */     /* NOTES (2.7.2): EDIT deletes the note (a chord's others stay) */
+        if (layer == LY_ERASE && on_notes_page()) {     /* NOTES (2.7.2): EDIT deletes the note (a chord's others stay) */
             undo_mark(TSEL, (undo_sess += 4u) | 3u);
             if (!step_on(&TSEL->step[ui.cursor]))
                 ui_message("NO NOTE");
@@ -1152,20 +1135,10 @@ UI_SMALL static void ui_input(void)
     ml_poll();                                          /* MIDI LEARN: a CC came for the picked parameter (2.6) */
     page_fix();                                         /* (a page the track does not have: its neighbour, 2.6) */
     midi_entry();                                       /* (the STEP page's MIDI notes: read every frame, 2.6) */
-    if (lnp_home_poll())                                /* LIVEnPERF: HOME held 3 s, rehearsal <-> Show */
-        return;
-    if (lnp_ask) {                                      /* RF-11: unsaved changes, before Show (lnp_song.c) */
-        kb_grid = 0;
-        lnp_ask_input(pressed, home);
-        return;
-    }
-    if (lnp_show) {                                     /* Show: the stage controls only (lnp_song.c) */
-        kb_grid = 0;
-        lnp_show_input(pressed, home);
-        return;
-    }
-    if (home == BT_HOLD && !lnp_stage && LNP_SEQ_UI) {   /* (LIVEnPERF: the menu is GLO > SETUP; HOME held: SHOW only) */                /* HOME held: open the menu, or leave it (LIVEnPERF: not on
-                                                         * the stage screen, where the hold goes on to Show) */
+    if (lnp_on_ui_input(pressed, home))
+        return;                                         /* LIVEnPERF: HOME held 3 s, RF-11's question, Show (lnp_ui.c) */
+    if (home == BT_HOLD && !lnp_stage && LNP_SEQ_UI) {  /* HOME held: open the menu, or leave it (LIVEnPERF: not on the
+                                                         * stage screen; its menu is GLO > SETUP, HOME held is Show) */
         if (ui.menu) {
             menu_close();
         } else {
@@ -1181,13 +1154,8 @@ UI_SMALL static void ui_input(void)
     if (ui.menu) {                                      /* HOME / REC taps do nothing here */
         punch.hold = 0;
         thr_req = 0;
-        if (!LNP_SEQ_UI && home == BT_TAP) {            /* LIVEnPERF: HOME a level up: ABOUT -> the menu -> SETUP */
-            if (ui.menu == 2)
-                ui.menu = 1, ui.force = 1;
-            else
-                menu_close();
-            return;
-        }
+        if (lnp_on_menu_home(home))
+            return;                                     /* LIVEnPERF: HOME a level up: ABOUT -> the menu -> SETUP */
         if (!ui.home_t0)
             menu_input(pressed);
         return;
@@ -1206,13 +1174,7 @@ UI_SMALL static void ui_input(void)
     holds_input(pressed, fm1_ms);
     pressed &= ~((on_song_page() ? 0u : 1u << panel.btn[B_REC]) | (1u << panel.btn[B_SAVE]));
 #else
-    if (pressed & (1u << panel.btn[B_REC]))               /* LIVEnPERF: REC is the tap tempo (no recording, no clear hold) */
-    {
-        tap_tempo();
-        lnp_rsq = 1;                                    /* (phase 8: the tap is a beat, the transport on it) */
-    }
-    (void)holds_input;
-    pressed &= ~((1u << panel.btn[B_REC]) | (1u << panel.btn[B_SAVE]));
+    pressed = lnp_on_rec_tap(pressed);                  /* LIVEnPERF: REC is the tap tempo (lnp_ui.c) */
 #endif
     if (layered || ui.hold_kind) {                      /* a layer / a hold: the rest waits */
         if (!punch.hold && (s = panel_enc(EN_SELECT)) != 0) {   /* (the tempo always; not on the PUNCH page, FX held
@@ -1263,16 +1225,8 @@ UI_SMALL static void ui_input(void)
         return;
     }
 #endif
-    if (home == BT_TAP && !LNP_SEQ_UI) {
-        lnp_home_tap();                                 /* LIVEnPERF: a level up, from the top STAGE (lnp_song.c) */
-    } else if (home == BT_TAP) {                        /* HOME acts on release: a hold opens the menu */
-        if (lnp_stage) {                                /* LIVEnPERF: HOME closes the stage screen, */
-            lnp_stage = 0;
-            ui.force = 1;
-        } else if (!ui.home && LNP_PAGE(cur_page()) && cur_fam() == FAM_SAVE) {   /* and opens it from SETLIST / SONG / SONGS */
-            lnp_stage = 1;
-            ui.force = 1;
-        } else if (!ui.home && cur_page()->scope == SC_TRK && !vis_on)
+    if (home == BT_TAP && !lnp_on_home_tap()) {         /* HOME acts on release: a hold opens the menu (LIVEnPERF first) */
+        if (!ui.home && cur_page()->scope == SC_TRK && !vis_on)
             vis_open();                                 /* HOME on HOME: the visualiser (ui_vis.c) */
         else {
             vis_on = 0;                                 /* (HOME again: back to the TRACKS screen) */
@@ -1316,11 +1270,8 @@ UI_SMALL static void ui_input(void)
             uint32_t both = (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]);
             if (is_drum(TSEL))
                 break;                                  /* the drum track: ghost / hard while held (seq.c) */
-            if (!LNP_SEQ_UI && arp_prec) {              /* LIVEnPERF: recording PAT: OCT- a rest, OCT+ a tie */
-                if (!arp_pat_ev(b == B_OCTDN ? 0xC0u : 0x80u))
-                    ui_message("PAT FULL: UNDO / CLEAR");
-                break;
-            }
+            if (lnp_on_oct(b))
+                break;                                  /* LIVEnPERF: recording PAT, OCT- a rest, OCT+ a tie */
             if ((fm1_in.buttons & both) == both)
                 song.octave = 0;
             else
@@ -1344,9 +1295,7 @@ UI_SMALL static void ui_input(void)
         ui.zoom = (uint8_t)(clamp((int32_t)(int8_t)ui.zoom + (s > 0 ? 1 : -1), -1, 2));
         ui.force = 1;
     }
-    if (!LNP_SEQ_UI && (lnp_stage || (!ui.home && lnp_level(cur_page()) >= 2u && lnp_level(cur_page()) <= 4u)) &&
-        (s = panel_enc(EN_PRESET)) != 0)
-        lnp_snd_step(s > 0 ? 1 : -1);                   /* LIVEnPERF: on STAGE and the song's pages, the song's sounds */
+    lnp_on_preset_enc();                                /* LIVEnPERF: on STAGE and the song's pages, the song's sounds */
     if ((s = panel_enc(EN_PRESET)) != 0 && (ui.home || cur_page()->graph == GR_BROWSE || cur_fam() == FAM_TRK)) {
         /* PRESETS browses the selected part's presets (all engines, then user presets) on HOME, the PRESETS
          * page and TRACKS only (the drum track: its kits); elsewhere a stray turn would throw away the sound
@@ -1378,11 +1327,8 @@ UI_SMALL static void ui_input(void)
         int16_t *hv;
         if ((s = panel_enc(EN_K1 + k)) == 0)
             continue;
-        if (!LNP_SEQ_UI && lnp_stage) {                 /* LIVEnPERF: on STAGE, the performance knobs (not the page
-                                                         * under it, out of sight) */
-            lnp_stage_knob(k, s);
-            continue;
-        }
+        if (lnp_on_knob(k, s))
+            continue;                                   /* LIVEnPERF: on STAGE, the performance knobs (lnp_ui.c) */
         if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || page_desc(pg, k, &hv) ||
             (pg->graph == GR_USER && k == 0u)) {     /* (not an empty column, nor "DRUM TRACK") */
             ui.hot_col = (uint8_t)k;
@@ -1471,3 +1417,5 @@ timeout:
     ui.force = 1;
     ui_message("SETUP CANCELLED");
 }
+
+#include "lnp_ui.c"                     /* LIVEnPERF: its hooks in the interface (state: lnp_ui.h, from ui.c) */

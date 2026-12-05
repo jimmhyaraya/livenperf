@@ -134,6 +134,20 @@ UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
     }
     return 1;
 }
+/* USER SAVE (Jim N8): the sound's name, as the footer shows it (upreset.c up_ui; moved from there 2026-12-05) */
+UI_SMALL static const char *lnp_up_name(void)
+{
+    static char nm[16];
+    const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
+    nm[0] = 0;
+    if (!LNP_SEQ_UI && !lnp_foot_name(song.sel, nm)) {
+        if (user_of(TSEL) < UP_SLOTS)
+            up_name(user_of(TSEL), nm);
+        else if (e->npresets)
+            str_cpy(nm, e->presets[TSEL->preset % e->npresets].name, sizeof nm);
+    }
+    return nm;
+}
 /* scene n's tracks 1..3 polyphonic sounds (POLY / UNISON): more than 2 share the 8 voices (the ensayo's warning) */
 UI_SMALL static uint32_t lnp_scn_poly(uint32_t n)
 {

@@ -150,15 +150,7 @@ UI_SMALL static void draw_menu(void)
                    settings.zoom * 104729u + lights_lvl * 1299709u + lights_keys * 15485863u + ml_count() * 2654435u +
                    lights_notes * 32452843u + usb_full * 49979687u + usb_serial * 86028121u + usb_rate * 15486719u + theme_shown() * 32452867u + theme.crc + cpu1_off * 122949829u +
                    knob_accel_off * 179424673u + drum_preview * 236887691u + step_adv_off * 373587883u + flt_reso * 512927357u;
-    uint32_t std = !LNP_SEQ_UI && ui.menu != 2u;   /* LIVEnPERF (Jim N5): the pages' own header and footer ("SETUP 2/5") */
-    if (std) {
-        str_cpy(lnp_menu_ti, "SETUP ", sizeof lnp_menu_ti);
-        fmt_int(lnp_menu_ti + str_len(lnp_menu_ti), (int32_t)sec + 1);
-        str_cpy(lnp_menu_ti + str_len(lnp_menu_ti), "/", 2);
-        fmt_int(lnp_menu_ti + str_len(lnp_menu_ti), MS_COUNT);
-        draw_head();
-        draw_foot();
-    }
+    uint32_t std = lnp_on_menu_draw(sec);           /* LIVEnPERF (Jim N5): the pages' own header and footer ("SETUP 2/5") */
     if (!ui.force && sig == ui.menu_sig)
         return;
     ui.menu_sig = sig;
@@ -192,11 +184,7 @@ UI_SMALL static void draw_menu(void)
             cv_text(4, 54, &FONT_S, FELUCCA_VERSION, C_HI);
             cv_text(236 - text_w(&FONT_S, __DATE__), 54, &FONT_S, __DATE__, C_GRAY);   /* build date */
             cv_text(cv_text(4, 72, &FONT_S, "LEO KUROSHITA", C_HI) + 8, 72, &FONT_S, "@KUROGEDELIC", C_AMB);
-            {                                           /* (an ASCII font: the U-umlaut's dots drawn over the U) */
-                int32_t ux = cv_text(4, 88, &FONT_S, "H", C_HI);
-                cv_text(4, 88, &FONT_S, "HUGELTON INSTRUMENTS", C_HI);
-                cv_rect(ux + 2, 88, 2, 2, C_HI), cv_rect(ux + 5, 88, 2, 2, C_HI);
-            }
+            lnp_text_hugelton(88);                      /* (LIVEnPERF: an ASCII font, the U-umlaut's dots drawn) */
             cv_text(4, 104, &FONT_S, "HUGELTON.COM", C_AMB);
 #if FELUCCA_CPU1
             {
@@ -234,21 +222,9 @@ UI_SMALL static void draw_menu(void)
                 cv_rect(4, y + 2, 4, MI_DY - 8, cur ? C_WHITE : TE_COL[r & 3u]);   /* the knob's colour */
                 xv = cv_text(14, y + 2 * !LNP_SEQ_UI, &FONT_S, k, TE_COL[r & 3u]);
                 xv = cv_text(xv + 6, y + 2 * !LNP_SEQ_UI, &FONT_S, MI_NAME[i], cur ? C_WHITE : C_GRAY);
-                if (!LNP_SEQ_UI) {                      /* (N5: the value at the right, on the label's line; what goes
-                                                         * with it under the label) */
-                    uint16_t c = cur && vc == C_HI ? C_WHITE : vc;
-                    int32_t room = 236 - (xv + 8);
-                    const char *a = v[0] ? v : "SAVE OPENS";
-                    if (!v[0])
-                        c = cur ? C_WHITE : C_DIM;
-                    if (text_w(&FONT_L, a) <= room)
-                        cv_text(236 - text_w(&FONT_L, a), y + 2, &FONT_L, a, c);
-                    else if (text_w(&FONT_S, a) <= room)
-                        cv_text(236 - text_w(&FONT_S, a), y + 2, &FONT_S, a, c);
-                    else
-                        cv_text(236 - text_w(&FONT_S, a), y + 18, &FONT_S, a, c);
-                    xv = 14 - 8;                        /* (the swatches and the notes: under the label) */
-                } else if (v[0] && text_w(&FONT_L, v) <= 222) {
+                if (!LNP_SEQ_UI)                        /* (LIVEnPERF, N5: the value at the right, on the label's line) */
+                    xv = lnp_menu_value(y, xv, v, vc, cur);
+                else if (v[0] && text_w(&FONT_L, v) <= 222) {
                     xv = cv_text(14, y + 16, &FONT_L, v, cur && vc == C_HI ? C_WHITE : vc);
                 } else if (v[0]) {                      /* (too wide for the large type: WHITE KEYS) */
                     xv = cv_text(14, y + 24, &FONT_S, v, cur && vc == C_HI ? C_WHITE : vc);

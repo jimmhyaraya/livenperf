@@ -374,18 +374,7 @@ UI_SMALL static void up_ui(uint32_t op, uint32_t k)     /* 0 load, 1 erase, 2 sa
         ui_message("STOP BEFORE SAVE");
         return;
     }
-    {
-        char nm[16];                                   /* (LIVEnPERF, Jim N8: the sound's name, as the footer shows it) */
-        const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
-        nm[0] = 0;
-        if (!LNP_SEQ_UI && !lnp_foot_name(song.sel, nm)) {
-            if (user_of(TSEL) < UP_SLOTS)
-                up_name(user_of(TSEL), nm);
-            else if (e->npresets)
-                str_cpy(nm, e->presets[TSEL->preset % e->npresets].name, sizeof nm);
-        }
-        rc = op == 1u ? up_put(k, 0) : up_store(k, nm);
-    }
+    rc = op == 1u ? up_put(k, 0) : up_store(k, lnp_up_name());   /* (LIVEnPERF, Jim N8: the sound's name; lnp_pages.c) */
     if (rc == 3)
         ui_message("NO FLASH");                        /* (no RAM mirror to keep it in) */
     else if (rc)
