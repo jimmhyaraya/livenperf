@@ -531,11 +531,11 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li>KNOB 1 <b>PLAY</b>: the channel whose notes play the selected track (1 from the factory, or OFF).</li>
     <li>KNOB 2 <b>CTRL</b>: the MIDI remote's channel (<a href="#remote">below</a>). SAME (the factory value) uses PLAY's; or 1 to 16, or OFF.</li>
     <li>KNOB 3 <b>PEDAL</b>: the pedal map's channel, which also takes the Program Changes. SAME (the factory value) uses CTRL's; or 1 to 16, or OFF.</li>
-    <li>KNOB 4 <b>MULTI</b>: OFF (the factory value) or ON. With MULTI ON, each track also plays from its own channel, set on <b>GLO → TRACK CH MULTI (GLO 5/8)</b>: T1, T2, T3 and DR. That page skips the PLAY, CTRL and PEDAL channels, and shows a track dimmed when its channel is one of them. MIDI out always goes through the tracks' channels.</li>
+    <li>KNOB 4 <b>MULTI</b>: OFF (the factory value) or ON. With MULTI ON, each track also plays from its own channel, set on <b>GLO → TRACK CH MULTI (GLO 5/8)</b>: T1, T2, T3 and DR. That page skips the PLAY, CTRL and PEDAL channels; when a track shares one of them, the page says so (<b>T1 = PLAY CH: NOT USED IN</b>). MIDI out always goes through the tracks' channels.</li>
   </ul>
   <p>From the factory everything is on channel 1: a keyboard plays, and the remote and the pedal map answer on the same channel, told apart by message type and number. To keep them apart, give the remote or the pedalboard its own channel.</p>
   <h3>Navigating the show</h3>
-  <p>With a MIDI pedal or controller you can run the show without touching the <span class="nw">FM-1</span>. On <b>GLO → MIDI OPTIONS (GLO 4/8)</b>, KNOB 1 <b>PC</b> turns song changes by Program Change on (SONG) or off (OFF, the factory value). The other knobs are OUT (what MIDI out sends: KEYS or SEQ too), BEND (pitch bend range) and DRMAP (how incoming notes reach the drum sounds). Saved with the setlist. <span class="new">NEW</span></p>
+  <p>With a MIDI pedal or controller you can run the show without touching the <span class="nw">FM-1</span>. On <b>GLO → MIDI OPTIONS (GLO 4/8)</b>, KNOB 1 <b>PC</b> turns song changes by Program Change on (SONG) or off (OFF: the factory value, and also the value after updating from 0.4). The other knobs are OUT (what MIDI out sends: KEYS or SEQ too), BEND (pitch bend range) and DRMAP (how incoming notes reach the drum sounds). Saved with the setlist. <span class="new">NEW</span></p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Message (on the PEDAL channel)</th><th>Action</th></tr></thead>
