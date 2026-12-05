@@ -76,8 +76,10 @@ static void test_descriptors(void)
     check("device descriptor: 18 bytes, type 1, EP0 64", dv[0] == 18 && dv[1] == 1 && dv[7] == 64);
     check(RATES == 0 ? "bcdDevice bumped for the audio input at 44.1 / 48 kHz (x.2x)" :
           RATES == 1 ? "bcdDevice of the audio input at 44.1 only (x.1x, as 2.4)" : "bcdDevice of 48 kHz only (x.3x)",
-          (dv[12] & 0xF0u) == (RATES == 0 ? 0x20u : RATES == 1 ? 0x10u : 0x30u) && dv[13] == 3);
+          (dv[12] & 0x70u) == (RATES == 0 ? 0x20u : RATES == 1 ? 0x10u : 0x30u) && dv[13] == 3);
     check("bcdDevice +0.08: the AC collection's order of 2.7.2 (the audio streaming interface first)", (dv[12] & 0x0Eu) == 0x08u);
+    check("bcdDevice +0.80: MIDI the last interface (LIVEnPERF 0.5, Felucca 1.8.3 #67)",
+          (dv[12] & 0x80u) == (FELUCCA_UAC_MIDI_LAST ? 0x80u : 0u));
     check(CDC_SHOWN ? "device class misc / IAD (EF 02 01)" : "device class 0 (per interface)",
           CDC_SHOWN ? dv[4] == 0xEF && dv[5] == 2 && dv[6] == 1 : dv[4] == 0);
     check("configuration: type 2, wTotalLength = the bytes sent", c[1] == 2 && total == n);
@@ -180,6 +182,10 @@ static void test_descriptors(void)
     check("AC header: UAC 1.00, length 8 + collection", ac_ok);
     check("AC header wTotalLength = the class-specific AC descriptors", ac_len_left == 0 && ac_total == ac_wt);
     check("AC collection: the MIDI and audio streaming interfaces", coll_ok);
+    check(FELUCCA_UAC_MIDI_LAST ? "interfaces: 0 audio control, 1 audio streaming, 2 MIDI (macOS 13-15)"
+                                : "interfaces: 0 audio control, 1 MIDI, 2 audio streaming",
+          if_class[0] == 1 && if_sub[0] == 1 && if_sub[1] == (FELUCCA_UAC_MIDI_LAST ? 2 : 3) &&
+          if_sub[2] == (FELUCCA_UAC_MIDI_LAST ? 3 : 2));
     check("input terminal 1: 2 ch, L R, not USB streaming", it_ok);
     check("output terminal 2: USB streaming, source 1", ot_ok);
     check("AS alt 0 has no endpoint", alt0_ok);

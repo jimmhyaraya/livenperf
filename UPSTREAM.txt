@@ -33,6 +33,9 @@ lnp_pages.c    NAME, the footers, each LIVEnPERF page's graph, columns, SAVE act
 lnp_stage.c    the STAGE screen, REHEARSAL / SHOW, the buttons on LIVEnPERF's pages
 lnp_rmt.c      the MIDI remote: its map (GLO > REMOTE, REMOTE 2), LEARN with the channel, the direct values, R1
 lnp_stats.c    STATS (96) / STATS_CLR (97): the counters console.c showed, read only, over the editor's SysEx
+lnp_test.c     the hardware tests' build only (LNP_TEST=1): cmd 98 TEST for tools/hil/ (TEST-PROTOCOL.txt there)
+lnp_test.h     the same build: the screen's hash on lcd_blit / lcd_fill, the watchdog's feeding; felucca.c, after lcd.c
+lnp_dhash.h    the screen's hash itself, for that build, the emulator (web/emu) and the host (tests/editor_host.c)
 lnp_bk.c       the setlist (object 40) and the song banks (41..49) through the editor's backup, for the web
                editor (web/editor/PROTOCOL.txt); INFO's LIVEnPERF bytes
 lnp_core.h     state the audio side reads (SPACE, the scene's hush, MUTE, MONO, LNP_TEXTURE) and lnp_thr();
@@ -174,6 +177,12 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   input_on's KBD HOLD skipped for HOLD TGL, the AM_PAT value).
   web/make_site.py: the site's root (docs/index.html) goes to the manual, not to the SLOOP installer (nothing
   public offers an install before the hardware tests, Jim 2026-12-05).
+4d. The hardware tests' build (LNP_TEST=1 only; a release compiles none of it): felucca.c (LNP_TEST's default,
+  lnp_test.h after lcd.c, st_save through lnp_t_st_save after storage.c), hal/fm1_input.h (fm1_remote_keys: the
+  keys held by TEST, read as closed by the debounce), ui_input.c remote_poll (TEST's buttons with the remote's:
+  LNP_T_BTN(), 0 in a release), tools/build.py (LNP_TEST=1: felucca-X.Y-test.fwsc, version "-TEST"),
+  .github/workflows/release.yml (that build first on release/v* and release-check), tests/editor_host.c and
+  web/emu/livenperf_web.c (the screen's hash on their lcd stand-ins, off unless asked).
 
 
 5. WHERE EACH INHERITED FILE COMES FROM
@@ -194,6 +203,13 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 
 6. FIXES ALREADY PORTED (from upstream, or LIVEnPERF's own in an inherited file)
 --------------------------------------------------------------------------------
+- usb.c, Felucca 1.8.3 (felucca-bsp chip/usb.c FELUCCA_UAC_MIDI_LAST=1; Felucca #67, fm1-loom#7): the interfaces
+  0 audio control, 1 audio streaming, 2 MIDI (SLOOP had MIDI as 1): macOS 13-15 show no USB audio input while MIDI
+  sits between audio control and audio streaming, whatever the AC collection's order (SLOOP 2.7.2 ported only that
+  order, Felucca 1.5.1). bcdDevice +0.80, as Felucca's. The loader (no audio) is unchanged. FELUCCA_UAC_MIDI_LAST=0
+  builds SLOOP's layout; tests/uac_test.c checks both. TO VERIFY ON A REAL FM-1 (tools/hil, the Mac): the audio input
+  appears on macOS 26 (and 13-15 if at hand), MIDI and the editor still work on macOS, Windows and Linux, the update
+  (M-UPGRADE / fm1_install.py) still finds the unit.
 - lcd.c LCD_SEQ: the ST7789V's whole setup from Felucca 1.8.4 (c614d5a; Felucca #339, #338, #334): newer FM-1
   panels showed washed-out colours or a blank screen. (eeed5c6)
 - core.h bpm_div(), punch.c, slicer.c: every divide by the BPM through bpm_div, never by 0 (after Felucca #282).

@@ -174,9 +174,21 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
 /* interfaces: 0 audio control, 1 MIDI streaming, 2 audio streaming (FELUCCA_UAC), then CDC's two.
  * bcdDevice: 3.00 MIDI, +0.01 CDC, +0.10 the audio input, +0.20 more with 48 kHz (2.5), +0.08 the audio
  * streaming interface first in the AC collection (2.7.2, UAC_BCD_AS) (hosts cache descriptors per version) */
-#define UAC_BCD_AS (0x08 * FELUCCA_UAC)
+#define UAC_BCD_AS (0x08 * FELUCCA_UAC + 0x80 * FELUCCA_UAC_MIDI_LAST)
 #define CDC_IF (2 + FELUCCA_UAC)
-#define UAC_AS_IF 2u
+/* LIVEnPERF 0.5, after Felucca 1.8.3 (felucca-bsp chip/usb.c FELUCCA_UAC_MIDI_LAST=1; Felucca #67, fm1-loom#7, bisected
+ * on macOS 15.8.1): the interface ORDER matters to macOS 13-15, the collection's does not. With MIDI streaming as
+ * interface 1, between audio control and audio streaming, no audio device appears whatever the collection says;
+ * with audio streaming right after audio control and MIDI last, it does. 0: SLOOP's layout (AC, MIDI, AS).
+ * bcdDevice +0.80 (as Felucca's): the hosts cache descriptors per version. Only on a real FM-1 can this be seen */
+#ifndef FELUCCA_UAC_MIDI_LAST
+#define FELUCCA_UAC_MIDI_LAST FELUCCA_UAC
+#endif
+#if FELUCCA_UAC_MIDI_LAST && !FELUCCA_UAC
+#error "FELUCCA_UAC_MIDI_LAST needs FELUCCA_UAC"
+#endif
+#define UAC_AS_IF (2u - FELUCCA_UAC_MIDI_LAST)
+#define USB_MIDI_IF (1 + FELUCCA_UAC_MIDI_LAST)
 #define CFG_LEN (101 + 74 * FELUCCA_CDC + 74 * FELUCCA_UAC + 3 * FELUCCA_UAC_48K)
 #define USB_NIF (2 + FELUCCA_UAC + 2 * FELUCCA_CDC)
 #if FELUCCA_CDC
@@ -203,13 +215,36 @@ static const uint8_t CFG_DESC[] = {
      * first, the walk runs past the shortened list and gives up before the audio streaming interface, and no
      * audio input appears (MIDI still works). Listed last, MIDI is dropped at the end. The class spec gives the
      * order no meaning (Windows, Linux, macOS 26 take each listed interface on its own) */
-    10, 0x24, 1, 0x00, 0x01, 31, 0, 2, UAC_AS_IF, 1,
+    10, 0x24, 1, 0x00, 0x01, 31, 0, 2, UAC_AS_IF, USB_MIDI_IF,
     12, 0x24, 2, 1, 0x03, 0x06, 0, 2, 0x03, 0x00, 0, 0, /* input terminal 1: line, 2 ch (L R) */
     9, 0x24, 3, 2, 0x01, 0x01, 0, 1, 0,                 /* output terminal 2: USB streaming, from 1 */
 #else
     9, 0x24, 1, 0x00, 0x01, 9, 0, 1, 1,
 #endif
-    9, 4, 1, 0, 2, 1, 3, 0, 0,
+#if FELUCCA_UAC_MIDI_LAST                               /* (LIVEnPERF 0.5: audio streaming first, MIDI last) */
+    9, 4, UAC_AS_IF, 0, 0, 1, 2, 0, 0,                  /* IF1 audio streaming, alt 0: no bandwidth */
+    9, 4, UAC_AS_IF, 1, 1, 1, 2, 0, 0,                  /* alt 1: the stream */
+    7, 0x24, 1, 2, 1, 0x01, 0x00,                       /* AS general: terminal 2, delay 1, PCM */
+#if FELUCCA_UAC_48K
+    14, 0x24, 2, 1, 2, 2, 16, 2, 0x44, 0xAC, 0x00, 0x80, 0xBB, 0x00,   /* type I: 2 ch, 16 bit, 44100 / 48000 */
+#else
+    11, 0x24, 2, 1, 2, 2, 16, 1, UAC_RATE & 0xFF, (UAC_RATE >> 8) & 0xFF, UAC_RATE >> 16,
+                                                        /* type I: 2 ch, 16 bit, one rate */
+#endif
+    9, 5, 0x84, 0x05, UAC_MAXP & 0xFF, UAC_MAXP >> 8, 1, 0, 0,   /* EP4 IN isochronous async, 1 ms */
+    7, 0x25, 1, 0x01, 0, 0, 0,                          /* CS endpoint: sampling frequency control */
+    9, 4, USB_MIDI_IF, 0, 2, 1, 3, 0, 0,                /* MIDI streaming (IF 1; IF 2 with FELUCCA_UAC_MIDI_LAST) */
+    7, 0x24, 1, 0x00, 0x01, 0x41, 0x00,
+    6, 0x24, 2, 1, 1, 0,
+    6, 0x24, 2, 2, 2, 0,
+    9, 0x24, 3, 1, 3, 1, 2, 1, 0,
+    9, 0x24, 3, 2, 4, 1, 1, 1, 0,
+    9, 5, 0x01, 2, 64, 0, 0, 0, 0,
+    5, 0x25, 1, 1, 1,
+    9, 5, 0x81, 2, 64, 0, 0, 0, 0,
+    5, 0x25, 1, 1, 3,
+#else
+    9, 4, USB_MIDI_IF, 0, 2, 1, 3, 0, 0,                /* MIDI streaming (IF 1; IF 2 with FELUCCA_UAC_MIDI_LAST) */
     7, 0x24, 1, 0x00, 0x01, 0x41, 0x00,
     6, 0x24, 2, 1, 1, 0,
     6, 0x24, 2, 2, 2, 0,
@@ -231,6 +266,7 @@ static const uint8_t CFG_DESC[] = {
 #endif
     9, 5, 0x84, 0x05, UAC_MAXP & 0xFF, UAC_MAXP >> 8, 1, 0, 0,   /* EP4 IN isochronous async, 1 ms */
     7, 0x25, 1, 0x01, 0, 0, 0,                          /* CS endpoint: sampling frequency control */
+#endif
 #endif
 #if FELUCCA_CDC
     8, 0x0B, CDC_IF, 2, 2, 2, 1, 0,                     /* IAD: CDC ACM (IF 2-3, 3-4) */
