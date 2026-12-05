@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 """Make the site (GitHub Pages):
 
-  index.html                  redirect to the installer
+  index.html                  redirect to the manual (LIVEnPERF)
   firmware/felucca-VER.fwsc   the package
   webapp/installer/index.html index_pkg.html with fm1pkg.js, fm1ota.js and the metadata inlined
   webapp/editor/index.html    editor.html (+ fukiai.ttf, FUKIAI-LICENSE.txt)
@@ -160,10 +160,10 @@ def main(pkg, version, out):
     elif (ed / dsp.name).exists():
         (ed / dsp.name).unlink()  # never serve an old audio build as the current one
     app_files(out, version, name)
-    (out / "index.html").write_text(
-        '<!doctype html><meta charset="utf-8"><title>SLOOP</title>'
-        '<meta http-equiv="refresh" content="0; url=webapp/installer/">'
-        '<a href="webapp/installer/">SLOOP installer</a>\n', encoding="utf-8")
+    (out / "index.html").write_text(  # LIVEnPERF: the site's root is the manual, no installer (Jim 2026-12-05)
+        '<!doctype html><meta charset="utf-8"><title>LIVEnPERF</title>'
+        '<meta http-equiv="refresh" content="0; url=manual/">'
+        '<a href="manual/">LIVEnPERF manual</a>\n', encoding="utf-8")
     print(f"site: {out}: webapp/installer ({len(html)} B), webapp/editor, firmware/{name} ({len(raw)} B, {product})")
 
 

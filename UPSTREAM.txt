@@ -168,6 +168,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   taps, the SELECT knob, the HOME hold, SAVE's tap), ui_draw.c (draw_foot's title and row 2), ui_studio.c
   (studio_open on KIT, TRACKS' labels), ui_menu.c (menu_close, menu_input's SAVE), seq.c (key_down's STAGE pick,
   input_on's KBD HOLD skipped for HOLD TGL, the AM_PAT value).
+  web/make_site.py: the site's root (docs/index.html) goes to the manual, not to the SLOOP installer (nothing
+  public offers an install before the hardware tests, Jim 2026-12-05).
 
 
 5. WHERE EACH INHERITED FILE COMES FROM
