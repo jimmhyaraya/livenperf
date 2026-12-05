@@ -112,7 +112,7 @@ UI_SMALL static void lnp_head_state(void)
     t[0] = 0;
     if (arp_prec)
         str_cpy(t, "PAT REC", sizeof t);
-    else if (mlu.on)
+    else if (mlu.on || lnp_plearn)                       /* (C7-1: the pedal's LEARN, GLO > MIDI 4, too) */
         str_cpy(t, "LEARN", sizeof t);
     else if (lnp_qscn != LNP_NONE) {
         str_cpy(t, "> ", sizeof t);
@@ -133,7 +133,7 @@ UI_SMALL static void lnp_head_state(void)
 UI_SMALL static uint32_t lnp_head_sig(void)
 {
     return lnp_pick_lv() * 0x9E3779B1u ^ (uint32_t)lnp_dirty() * 0x2545Fu ^ (uint32_t)arp_prec * 0x6B43u ^
-           (uint32_t)lnp_qscn * 0x3C6EFu ^ (uint32_t)lnp_cue * 0x1B873u;
+           (uint32_t)lnp_qscn * 0x3C6EFu ^ (uint32_t)lnp_cue * 0x1B873u ^ (uint32_t)lnp_plearn * 0x7F4A7u;
 }
 /* the STAGE knobs' names under their bars (UX Expert, Jim 2026-12-05): FLT SPC DST, then PUNCH's effect, red while it
  * plays; y in the canvas begun */

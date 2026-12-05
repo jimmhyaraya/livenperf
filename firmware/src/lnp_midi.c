@@ -44,11 +44,42 @@ UI_SMALL static void lnp_drop_hold(int on)               /* (v0.3) the drums' st
 }
 /* phase 4 / 8: what the Show channel asked (seq.c lnp_mq), in the main loop as the buttons */
 static uint8_t lnp_mode_pend;                           /* the mode changed while playing: saved at the stop */
+/* the burst filter (Jim 2026-12-05; seq.c lnp_on_show_msg): a controller that sends its CCs again on a preset change
+ * must not step the show. What is mapped waits LNP_BURST ms with no CC / NOTE on the Show channel (LNP_BURST_MAX at
+ * most); then two codes or more, or a CC / NOTE the map does not use near them, is a burst: its presses are dropped
+ * (its releases kept: a DROP / PUNCH held lets go; PC is not filtered). LEARN takes all */
+#define LNP_BURST_MAX 250u
 UI_SMALL static void lnp_midi_poll(void)
 {
-    while (lnp_mq_r != lnp_mq_w) {
+    uint32_t burst = 0;
+    uint8_t w = lnp_mq_w;                                /* (what came before the look; the rest, next frame) */
+    if (lnp_mq_r != w && !lnp_plearn) {
+        uint8_t i;
+        uint32_t c0 = 0xFFFFu, n = 0, e;
+        if (fm1_ms - lnp_mlast < LNP_BURST && fm1_ms - lnp_mfirst < LNP_BURST_MAX)
+            return;
+        for (i = lnp_mq_r; i != w; i++) {
+            if ((e = lnp_mq[i % LNP_MQ]) & 0x8000u)
+                continue;
+            n++;
+            if (c0 == 0xFFFFu)
+                c0 = (e >> 7) & 0xFFu;
+            else if (c0 != ((e >> 7) & 0xFFu))
+                burst = 1;
+        }
+        e = lnp_mfirst - LNP_BURST;                      /* (a CC / NOTE not mapped from LNP_BURST before the first) */
+        burst |= n && lnp_munm - e <= fm1_ms - e;
+        if (burst) {
+            lnp_tq = 0;
+            ui_message("MIDI BURST IGNORED");
+        } else if (lnp_tq == 1u)
+            lnp_tq = 2;
+    }
+    while (lnp_mq_r != w) {
         uint32_t e = lnp_mq[lnp_mq_r % LNP_MQ], c = (e >> 7) & 0xFFu, v = e & 0x7Fu, a, m;
         lnp_mq_r++;
+        if (burst && v && !(e & 0x8000u))
+            continue;
         if (e & 0x8000u) {                               /* PC n: the set's song n + 1 (playing: CUE) */
             if (v < lnp_set.n)
                 lnp_go(lnp_set.slot[v]);

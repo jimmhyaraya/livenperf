@@ -101,20 +101,35 @@ static uint32_t lnp_dmask(void)                    /* the drum lanes the steps m
 }
 /* TAP: this moment is a beat. The transport moves to the nearest one (behind: on to it, ahead: back to it); a track
  * the jump took past steps plays the step it is in now, not the ones skipped (no flam). The tempo stays (tap_tempo) */
-static void lnp_resync(void)
+static void lnp_resync_trk(void)
 {
     uint32_t i, into, slen, abs;
-    if (!song.playing || mclk_on())
-        return;
-    if (clk_pos >= BEAT_U / 2u)
-        clk_beat++;
-    clk_pos = 0;
     for (i = 0; i < NTRK; i++)
         if (trk[i].seq_abs != SEQ_NONE) {
             abs = trk_grid(&trk[i], &into, &slen);
             if ((int32_t)(abs - trk[i].seq_abs) > 1)
                 trk[i].seq_abs = abs - 1u;
         }
+}
+static void lnp_resync(void)
+{
+    if (!song.playing || mclk_on())
+        return;
+    if (clk_pos >= BEAT_U / 2u)
+        clk_beat++;
+    clk_pos = 0;
+    lnp_resync_trk();
+}
+/* the TAP pedal's beat, applied once the burst filter let it through (lnp_midi.c): the moment of the press is the beat
+ * (taken in lnp_on_show_msg), the transport moved by what played since (up to a beat later; past that, not) */
+static void lnp_tap_at(void)
+{
+    uint32_t el = (clk_beat - lnp_tq_beat) * BEAT_U + clk_pos - lnp_tq_pos;
+    if (!song.playing || mclk_on() || clk_beat - lnp_tq_beat > 1u || el > BEAT_U)
+        return;
+    clk_beat = lnp_tq_beat + (lnp_tq_pos >= BEAT_U / 2u) + el / BEAT_U;
+    clk_pos = el % BEAT_U;
+    lnp_resync_trk();
 }
 
 /* ---------------------------------------------------------- the keys --- */
@@ -245,14 +260,21 @@ static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     v = st == 0xB0u ? d2 : st == 0x90u && d2 ? 127u : 0u;
     if ((st == 0xC0u && !lnp_mpc_off) ||
         (code < 256u && (lnp_plearn || ((lnp_pmap[code >> 5] >> (code & 31u)) & 1u)))) {
-        if (code == lnp_ptap && v && !lnp_plearn)  /* (TAP: a beat now, any value above 0 a press) */
-            lnp_resync();
+        if (st != 0xC0u && !lnp_plearn) {               /* (the burst filter's times; TAP: the beat is now, any */
+            if (lnp_mq_w == lnp_mq_r || fm1_ms - lnp_mlast >= LNP_BURST)  /* value above 0 a press, applied */
+                lnp_mfirst = fm1_ms;                                        /* once let through) */
+            lnp_mlast = fm1_ms;
+            if (code == lnp_ptap && v && song.playing)
+                lnp_tq_beat = clk_beat, lnp_tq_pos = clk_pos, lnp_tq = 1;
+        }
         if ((uint8_t)(lnp_mq_w - lnp_mq_r) < LNP_MQ) {
             lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(st == 0xC0u ? 0x8000u | d1 : code << 7 | v);
             lnp_mq_w++;
         }
         return 1;
     }
+    if (st == 0xB0u || st == 0x90u)                      /* (a CC / NOTE the map does not use: a burst, near a pedal) */
+        lnp_munm = lnp_mlast = fm1_ms;
     return 0;
 }
 
@@ -263,6 +285,10 @@ static void lnp_on_ui_req(void)
     if (lnp_rsq) {
         lnp_rsq = 0;
         lnp_resync();
+    }
+    if (lnp_tq == 2u) {
+        lnp_tq = 0;
+        lnp_tap_at();
     }
     if (lnp_lreq) {
         uint32_t r = lnp_lreq, lt = (r >> 8) & 3u;

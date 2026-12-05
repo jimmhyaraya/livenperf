@@ -58,7 +58,7 @@ static int arp_pat_ev(uint32_t kind);
  * (PC: OFF leaves Program Change to the tracks); the CCs and NOTEs mapped on GLO > MIDI 5 (phase 8; by default
  * CC 20..29: song - / +, scene - / +, tap, scene 1..8 by value, sound - / +, latch, mute; a press from 64). Queued here
  * for the UI (lnp_midi.c lnp_midi_poll); what is mapped, and the PCs of that channel, go nowhere else */
-#define LNP_MQ 8u
+#define LNP_MQ 16u
 /* v0.3 (Jim, the live functions 2..5): what plays on the transport's sixteenths (clk_beat * 4 + the sixteenth it is
  * in): the FILL (snare and toms) over the last beat before a part waiting for its bar, END (a crash and a kick on the
  * one, then STOP), DROP (the drums' steps silent; let go, back on the one); the COUNT IN's bar */
@@ -73,6 +73,14 @@ static uint32_t lnp_dmask(void);                   /* the drum lanes the steps m
 static volatile uint8_t lnp_mch, lnp_mpc_off;      /* the channel + 1 (0 OFF); 1: Program Change not taken */
 static volatile uint16_t lnp_mq[LNP_MQ];
 static volatile uint8_t lnp_mq_w, lnp_mq_r;
+/* the burst filter (Jim, 2026-12-05: a controller that sends all its CCs again on a preset change must not step the
+ * show): the pedal map's messages wait until LNP_BURST ms pass with none; two codes or more in that time, or a CC
+ * of the Show channel the map does not use, and the lot is dropped (lnp_midi.c). The ms of the first one waiting,
+ * of the last one, of the last CC / NOTE the map does not use; TAP's beat taken at its press (1), applied (2) */
+#define LNP_BURST 20u
+static volatile uint32_t lnp_mfirst, lnp_mlast, lnp_munm = 0x80000000u;
+static volatile uint8_t lnp_tq;
+static volatile uint32_t lnp_tq_beat, lnp_tq_pos;
 /* phase 8 (the pedalboard, GLO > MIDI 5): which CCs (codes 0..127) and NOTEs (128 + n) of the Show channel are mapped
  * (lnp_midi.c lnp_ped_sync), LEARN taking any, the TAP's code (resynced here, on the message: no UI frame late), the
  * REC button's tap (lnp_rsq), the latch's note on / off for the audio side (lnp_lreq: 0x8000 | on << 14 | track << 8 |

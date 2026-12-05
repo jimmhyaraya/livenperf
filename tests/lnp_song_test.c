@@ -1595,7 +1595,7 @@ int main(void)
         int16_t bpm0;
         uint32_t i0;
 #define LNP_MIN(st, d1, d2) do { midi_in_q[mi_w % MQ] = ((st) >> 4) | (uint32_t)(st) << 8 | (uint32_t)(d1) << 16 | \
-                                 (uint32_t)(d2) << 24; mi_w++; mix_block(ob, CTL); frames(2); } while (0)
+                                 (uint32_t)(d2) << 24; mi_w++; mix_block(ob, CTL); frames(3); } while (0)
         mi_r = mi_w;
         lnp_knob(GR_LMIDI, 0, 5);                        /* SHOW CH 5 */
         CHECK(lnp_mch == 5 && lnp_set.rsv[1] == 5, "MIDI 4: SHOW CH 5");
@@ -1637,7 +1637,7 @@ int main(void)
         for (i0 = 0; i0 < 3u; i0++) {                    /* CC 24: tap tempo, ~113 BPM (500 ms + the frames) */
             LNP_MIN(0xB4u, 24, 127);
             LNP_MIN(0xB4u, 24, 0);                       /* (let go: the next press counts) */
-            fm1_ms += 500u;
+            fm1_ms += 436u;                              /* (+ 6 frames: 532 ms) */
         }
         CHECK(song.g[G_BPM] >= 105 && song.g[G_BPM] <= 120, "CC 24: tap tempo (%d, was %d)", song.g[G_BPM], bpm0);
         lnp_knob(GR_LMIDI, 1, -1);                       /* PC OFF: the tracks' again */
@@ -1877,6 +1877,79 @@ int main(void)
             lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_DROP, 0u);   /* (a release with nothing held: nothing) */
             frames(2);
             CHECK(!lnp_drop, "pedals: DROP's release alone, nothing");
+        }
+        {                                                /* (Jim 2026-12-05) a controller that sends all its CCs again */
+            uint32_t k, sn0;                             /* on a preset change: nothing steps */
+            for (k = 0; k < 2u; k++) {                   /* stopped, then playing (END, TAP) */
+                song.playing = k;
+                c0 = lnp_cur, sc0 = lnp_scene, sn0 = lnp_tsnd[0];
+                fm1_ms += 200;
+                for (a = 0; a < 64u; a++)                /* CC 0 .. 63 at 127, within the same ms (USB) */
+                    lnp_on_show_msg(0xB0u, 15u, a, 127u);
+                frames(3);
+                CHECK(lnp_cur == c0 && lnp_scene == sc0 && lnp_tsnd[0] == sn0 && !lnp_latch && !lnp_mute && !lnp_pon &&
+                          !lnp_drop && lnp_end_s == LNP_S_NONE && !lnp_tq,
+                      "burst (%u): CC 0..63 at once, nothing acts", (unsigned)k);
+                CHECK(strcmp(ui.msg, "MIDI BURST IGNORED") == 0, "burst (%u): said (%s)", (unsigned)k, ui.msg);
+                fm1_ms += 200;
+                for (a = 0; a < 40u; a++) {              /* one a ms (DIN at 31250 baud), the UI looking between */
+                    lnp_on_show_msg(0xB0u, 15u, a, a & 1u ? 0u : 100u);
+                    fm1_ms++;
+                    if (!(a % 5u))
+                        lnp_poll();
+                }
+                frames(3);
+                CHECK(lnp_cur == c0 && lnp_scene == sc0 && lnp_tsnd[0] == sn0 && !lnp_latch && !lnp_mute && !lnp_pon &&
+                          !lnp_drop && lnp_end_s == LNP_S_NONE,
+                      "burst (%u): CC 0..39 over 40 ms, nothing acts", (unsigned)k);
+                fm1_ms += 200;                           /* the mapped ones only: SONG+, PART+, MUTE, END */
+                lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
+                lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SCNU, 127u);
+                lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_MUTE, 127u);
+                lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_END, 127u);
+                frames(3);
+                CHECK(lnp_cur == c0 && lnp_scene == sc0 && !lnp_mute && lnp_end_s == LNP_S_NONE,
+                      "burst (%u): four pedals' CCs at once, nothing acts", (unsigned)k);
+            }
+            song.playing = 0;
+            frames(2);
+            fm1_ms += 200;                               /* a CC the map does not use (an expression pedal), 5 ms */
+            lnp_on_show_msg(0xB0u, 15u, 7u, 90u);        /* before a press: the press dropped */
+            fm1_ms += 5;
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
+            frames(3);
+            CHECK(lnp_cur == c0, "burst: CC 7, then SONG+ 5 ms later: dropped");
+            fm1_ms += 200;
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
+            fm1_ms += 10;                                /* (and 10 ms after it) */
+            lnp_on_show_msg(0xB0u, 15u, 7u, 91u);
+            frames(3);
+            CHECK(lnp_cur == c0, "burst: SONG+, then CC 7 10 ms later: dropped");
+            fm1_ms += 200;
+            lnp_on_show_msg(0xB0u, 15u, 7u, 92u);
+            fm1_ms += 30;                                /* 30 ms apart: a press */
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 127u);
+            frames(3);
+            CHECK(lnp_cur != c0, "burst: CC 7 30 ms before SONG+: SONG+ acts");
+            PED(20 + LNP_PA_SONGD, 127);
+            CHECK(lnp_cur == c0, "burst: then a single press acts (SONG-)");
+            fm1_ms += 200;                               /* PUNCH held, then a burst of 0s: let go (its release kept) */
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_PUNCH, 127u);
+            frames(3);
+            CHECK(lnp_pon, "burst: PUNCH held");
+            fm1_ms += 500;
+            for (a = 0; a < 64u; a++)
+                lnp_on_show_msg(0xB0u, 15u, a, 0u);
+            frames(3);
+            CHECK(!lnp_pon && !lnp_mute && lnp_cur == c0, "burst of 0s: PUNCH let go, nothing else");
+            fm1_ms += 200;                               /* PC 2 with the CCs: the song (PC is not filtered) */
+            lnp_on_show_msg(0xC0u, 15u, 1u, 0u);
+            for (a = 0; a < 64u; a++)
+                lnp_on_show_msg(0xB0u, 15u, a, 127u);
+            frames(3);
+            CHECK(lnp_cur == lnp_set.slot[1] && !lnp_mute && !lnp_latch, "burst with PC 2: the song, nothing else");
+            lnp_on_show_msg(0xC0u, 15u, 0u, 0u);
+            frames(3);
         }
         CHECK(fl_erases + fl_progs == w, "pedals in Show: nothing written");
         lnp_show_list = 0, lnp_pick = 0;
