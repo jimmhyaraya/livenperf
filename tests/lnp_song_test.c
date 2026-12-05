@@ -327,10 +327,9 @@ int main(void)
     {
         uint32_t w = fl_erases + fl_progs, k1, bpm;
         int16_t lvl = trk[0].p[P_LEVEL], e0 = trk[0].p[P_E0];
-        for (k1 = 0; k1 < 40u; k1++) {                   /* the knobs: locked */
+        for (k1 = 0; k1 < 40u; k1++) {                   /* KNOB 1: the STAGE's FILTER, not the sound (ALGORITHM and
+                                                          * PRESETS: the track and its sound, Jim 2026-12-05) */
             encs[panel.enc[EN_K1]] += 3;
-            encs[panel.enc[EN_PRESET]] += 2;
-            encs[panel.enc[EN_ALGO]] += 1;
             frames(1);
         }
         CHECK(trk[0].p[P_LEVEL] == lvl && trk[0].p[P_E0] == e0 && song.sel == 0, "Show: the knobs change nothing");
@@ -832,9 +831,8 @@ int main(void)
             wheel(-1);
             CHECK(cur_page()->graph == GR_LSCN, "wheel: GROOVES, up: PARTS");
             open_page(GR_LGRV);
-            lnp_level_down(GR_LGRV);
-            frames(2);
-            CHECK(on_drum_page() && !drum_page, "wheel: GROOVES, SAVE: the GRID");
+            wheel(1);
+            CHECK(on_drum_page() && !drum_page, "wheel: GROOVES, down: its GRID (UX Expert)");
             wheel(1);
             CHECK(on_drum_page() && !drum_page, "wheel: the GRID, down: nothing");
             wheel(-1);
@@ -1031,8 +1029,18 @@ int main(void)
         frames(5);
         if (lnp_cur != LNP_NONE && lnp_tsnd[0] < LNP_SND) {   /* (UX Expert, Jim 2026-12-05) what Show does does not stay */
             uint8_t t0 = lnp_tsnd[0];
+            uint32_t w = fl_erases + fl_progs;
             song.playing = 0;
-            lnp_snd_step(1);
+            ui.msg[0] = 0;
+            wheel(1);                                    /* (the knobs themselves: Revisor C5-2) */
+            CHECK(lnp_show && lnp_tsnd[0] != t0 && strcmp(ui.msg, "SHOW LOCK") != 0,
+                  "Show: PRESETS steps T1's sound (%u, was %u; %s)", lnp_tsnd[0], t0, ui.msg);
+            encs[panel.enc[EN_ALGO]] += 1;
+            frames(2);
+            CHECK(song.sel == 1u && strcmp(ui.msg, "SHOW LOCK") != 0, "Show: ALGORITHM picks the track (%u)", song.sel);
+            encs[panel.enc[EN_ALGO]] -= 1;
+            frames(2);
+            CHECK(song.sel == 0u && fl_erases + fl_progs == w, "Show: back on T1, nothing written");
             lnp_scene_go(lnp_scene);
             CHECK(lnp_tsnd[0] == t0, "Show: the part asked again puts its sounds back (%u, %u)", lnp_tsnd[0], t0);
             lnp_snd_step(1);

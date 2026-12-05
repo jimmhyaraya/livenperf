@@ -252,6 +252,7 @@ UI_SMALL static int lnp_stage_tap(uint32_t layer)    /* (Jim, 2026-12-04: in reh
  *   EDIT / GLO     the previous / next song of the set (playing: it waits for STOP; the same button again: at once)
  *   REC            tap tempo (from the second tap)
  *   PLAY, OCT- / OCT+, MASTER, the keys   as always
+ *   ALGORITHM, PRESETS   the track, the song's sounds on it (not saved; Show left: the song as saved)
  *   HOME           tapped: the setlist (to look at), again: the stage; held 3 s: back to rehearsal (REH)
  *   the rest       "SHOW LOCK" (ENV / LFO and SEQ: the scenes, phase 3)
  * HOME held 3 s in rehearsal enters it. The mode is kept in the setlist object: a unit switched off in Show starts
@@ -427,7 +428,8 @@ UI_SMALL static void lnp_stage_knob(uint32_t k, int32_t st)
     ui.force = 1;
 }
 
-/* ui_input in Show: the buttons pressed (matrix bits), HOME's tap; the STAGE's knobs (the others read and dropped) */
+/* ui_input in Show: the buttons pressed (matrix bits), HOME's tap; the STAGE's knobs, ALGORITHM the track, PRESETS its
+ * sound from the song's (the others read and dropped) */
 UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
 {
     uint32_t id, k, locked = 0;
@@ -435,7 +437,13 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
         int32_t st = panel_enc(k);
         if (st && k >= EN_K1 && k <= EN_K4 && !lnp_show_list)
             lnp_stage_knob(k - EN_K1, st);
-        else if (st && k == EN_SELECT) {                 /* the tempo (Jim F3); not saved: Show writes nothing */
+        else if (st && k == EN_ALGO && !lnp_show_list && !lnp_pick) {   /* the track (UX Expert, Jim 2026-12-05) */
+            track_select((uint32_t)clamp((int32_t)song.sel + (st > 0 ? 1 : -1), 0, NTRK - 1));
+            ui.force = 1;
+        } else if (st && k == EN_PRESET && !lnp_show_list && !lnp_pick) {
+            lnp_snd_step(st > 0 ? 1 : -1);               /* the song's sounds on it; nothing saved */
+            ui.force = 1;
+        } else if (st && k == EN_SELECT) {                 /* the tempo (Jim F3); not saved: Show writes nothing */
             song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, st, 200), GP[G_BPM].min, GP[G_BPM].max);
             lnp_gen++;
         } else if (st)
@@ -773,8 +781,9 @@ UI_SMALL static void lnp_home_tap(void)
 }
 /* PRESETS in rehearsal (Jim, UX Expert 2026-12-05): the tree's levels, one a detent, a pause after each: 0 STAGE, 1
  * SETLIST (on the song loaded), 2 SONG, 3 PARTS (the part playing), 4 SOUNDS (the selected track's sound), 5 its first
- * EDIT page (DR: KIT). Nothing loaded, made or erased; no wrap. GROOVES goes up to PARTS, the GRID to GROOVES; GLO, the
- * menu and a layer held: nothing. No song: STAGE and SETLIST only. Read first, so nothing else sees the wheel */
+ * EDIT page (DR: KIT). Nothing loaded, made or erased; no wrap. GROOVES goes up to PARTS and down to its GRID, the
+ * GRID up to GROOVES; GLO, the menu and a layer held: nothing. No song: STAGE and SETLIST only. Read first, so nothing
+ * else sees the wheel */
 UI_SMALL static void lnp_lvl_wheel(void)
 {
     static uint32_t t0;
@@ -797,8 +806,15 @@ UI_SMALL static void lnp_lvl_wheel(void)
         lv = 2;
     else if (on_drum_page() || pg->fam != FAM_SAVE)
         lv = 5;
-    else
-        lv = lnp_level(pg) == 5u ? 4 : (int32_t)lnp_level(pg);   /* (GROOVES: beside SOUNDS) */
+    else if (pg->graph == GR_LGRV) {                    /* GROOVES: down to its GRID (as SAVE), up to PARTS */
+        if (d > 0) {
+            ui.force = 1;
+            lnp_level_down(GR_LGRV);
+            return;
+        }
+        lv = 4;
+    } else
+        lv = (int32_t)lnp_level(pg);
     to = clamp(lv + d, 0, lnp_cur == LNP_NONE ? 1 : 5);
     if (to == lv)
         return;
