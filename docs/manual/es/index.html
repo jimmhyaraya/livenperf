@@ -599,6 +599,59 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li>No compartas un mismo canal entre los dos: un Program Change del teclado cambiaría la canción, y un pedal asignado a NOTE tomaría esas teclas.</li>
   </ul>
   <p>Con el ajuste de fábrica (IN = NOTES), el canal 1 toca siempre la pista 1, no la seleccionada.</p>
+  <h3 id="controllers">Qué controladores funcionan <span class="new">NEW</span></h3>
+  <p>Una evaluación en papel: lo que dicen las especificaciones publicadas de cada equipo sobre su conexión a la entrada MIDI del <span class="nw">FM-1</span>. Nada de esto se ha probado en hardware, y los equipos son ejemplos, no recomendaciones.</p>
+  <ul>
+    <li><b>Qué acepta el <span class="nw">FM-1</span></b>: una entrada MIDI TRS de 3,5 mm, tipo A. No alimenta al equipo conectado. Su puerto USB-C funciona con un computador o una tablet; el <span class="nw">FM-1</span> no es USB host, por lo que un controlador USB no se conecta directo.</li>
+    <li><b>Bluetooth</b>: LIVEnPERF no admite MIDI por Bluetooth. Requeriría una gran cantidad de software adicional y sería inestable en vivo, por lo que no se recomienda.</li>
+  </ul>
+  <ul>
+    <li><b>Compatible</b>: salida MIDI en un jack TRS de 3,5 mm tipo A; basta un cable estéreo de 3,5 mm.</li>
+    <li><b>Con adaptador</b>: una salida MIDI DIN de 5 pines usa un cable o adaptador DIN a TRS de 3,5 mm tipo A; una salida TRS tipo B usa un conversor de tipo B a A.</li>
+    <li><b>Con caja USB host</b>: un controlador solo USB necesita entre ambos una caja USB host MIDI con salida DIN o TRS, por ejemplo la <a href="https://www.cme-pro.com/h2midi-pro/">CME H2MIDI Pro</a>, y luego un cable DIN a TRS tipo A.</li>
+    <li><b>No compatible</b>: controladores solo Bluetooth.</li>
+  </ul>
+  <div class="table-wrap">
+  <table>
+    <caption style="text-align:left;font-weight:600;padding:6px 0">Pedaleras y controladores de pie</caption>
+    <thead><tr><th>Equipo</th><th>Salida MIDI</th><th>Veredicto</th><th>Verificado en</th></tr></thead>
+    <tbody>
+      <tr><td>Paint Audio MIDI Captain STD</td><td>Salida MIDI DIN de 5 pines</td><td><b style="color:#9a7600">Con adaptador</b></td><td><a href="https://manuals.plus/paintaudio/midi-captain-mini-6-controller-with-hid-multi-state-cycling-manual">fuente</a></td></tr>
+      <tr><td>Paint Audio MIDI Captain MINI 6 / NANO 4</td><td>Salida MIDI; el fabricante no nombra el tipo de conector</td><td><b style="color:#9a7600">Con adaptador</b></td><td>no confirmado por el fabricante</td></tr>
+      <tr><td>M-VAVE Chocolate Plus</td><td>Jack de 3,5 mm configurable como salida MIDI; tipo TRS (A o B) no publicado. Probar primero con un cable estéreo; si no llega nada, un conversor de tipo B a A</td><td><b style="color:#9a7600">Compatible o con adaptador</b></td><td>no confirmado por el fabricante</td></tr>
+      <tr><td>M-VAVE Chocolate (original)</td><td>USB-C y Bluetooth; su jack de 3,5 mm está documentado como entrada</td><td><b style="color:#b5601a">Con caja USB host</b></td><td>no confirmado por el fabricante</td></tr>
+      <tr><td>Livtra NEXFOOT</td><td>Salida MIDI TRS de 3,5 mm, tipo no indicado</td><td><b style="color:#9a7600">Compatible o con adaptador</b></td><td>no confirmado por el fabricante</td></tr>
+      <tr><td>Morningstar MC6 MkII / MC6 Pro / MC8</td><td>Salida MIDI DIN de 5 pines; sus puertos TRS de 6,35 mm se pueden configurar como salida MIDI (cable TRS de 6,35 a 3,5 mm)</td><td><b style="color:#9a7600">Con adaptador</b></td><td><a href="https://morningstarengineering.atlassian.net/wiki/x/AgDtL">fuente</a></td></tr>
+      <tr><td>Xsonic AIRSTEP</td><td>MIDI de 5 pines; sus jacks TRS son para footswitch y expresión</td><td><b style="color:#9a7600">Con adaptador</b></td><td><a href="https://www.andertons.co.uk/footswitches/xsonic-airstep-smart-midi-controller-footswitch">ficha del distribuidor</a></td></tr>
+      <tr><td>Behringer FCB1010</td><td>Salida MIDI DIN de 5 pines, alimentación de red</td><td><b style="color:#9a7600">Con adaptador</b></td><td>no confirmado por el fabricante</td></tr>
+      <tr><td>Hotone Ampero Control</td><td>MIDI out / thru de 5 pines, 9 a 18 V</td><td><b style="color:#9a7600">Con adaptador</b></td><td>especificaciones del fabricante</td></tr>
+      <tr><td>Pedales solo Bluetooth (pasapáginas, footswitches inalámbricos)</td><td>Solo Bluetooth</td><td><b style="color:#c23b22">No compatible</b></td><td>—</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <caption style="text-align:left;font-weight:600;padding:6px 0">Teclados y controladores de pads</caption>
+    <thead><tr><th>Equipo</th><th>Salida MIDI</th><th>Veredicto</th><th>Verificado en</th></tr></thead>
+    <tbody>
+      <tr><td>Novation Launchkey Mini MK3 / MK4</td><td>Salida MIDI TRS de 3,5 mm, tipo A</td><td><b style="color:#2f8a52">Compatible</b></td><td><a href="https://support.novationmusic.com/hc/de/articles/360009110480-Novation-3-5mm-TRS-MIDI-ports-compatibility">fuente</a></td></tr>
+      <tr><td>Novation Launchpad Pro MK3</td><td>Salida MIDI TRS de 3,5 mm, tipo A</td><td><b style="color:#2f8a52">Compatible</b></td><td><a href="https://support.novationmusic.com/hc/de/articles/360009110480-Novation-3-5mm-TRS-MIDI-ports-compatibility">fuente</a></td></tr>
+      <tr><td>Novation Circuit, Circuit Mono Station, Launchpad Pro (original)</td><td>Salida MIDI TRS de 3,5 mm, tipo B: conversor de tipo B a A</td><td><b style="color:#9a7600">Con adaptador</b></td><td><a href="https://support.novationmusic.com/hc/de/articles/360009110480-Novation-3-5mm-TRS-MIDI-ports-compatibility">fuente</a></td></tr>
+      <tr><td>M-VAVE SMK-25</td><td>Jack de 3,5 mm compartido entre sustain y salida MIDI, tipo no indicado</td><td><b style="color:#9a7600">Compatible o con adaptador</b></td><td>no confirmado por el fabricante</td></tr>
+      <tr><td>Akai MPK Mini Plus</td><td>Salida MIDI de 5 pines (sus jacks de 3,5 mm son CV/Gate, no MIDI)</td><td><b style="color:#9a7600">Con adaptador</b></td><td><a href="https://support.akaipro.com/en/support/solutions/articles/69000872106-akai-mpk-mini-plus-setting-up-with-external-midi-devices">fuente</a></td></tr>
+      <tr><td>Akai MPK Mini IV</td><td>Salida MIDI de 5 pines de tamaño completo</td><td><b style="color:#9a7600">Con adaptador</b></td><td><a href="https://www.musicradar.com/music-tech/weve-completely-reimagined-whats-possible-in-a-compact-controller-akai-unveils-mpk-mini-iv-with-pitch-and-mod-wheels-new-keybed-and-full-size-midi-output">artículo de prensa</a></td></tr>
+      <tr><td>Akai MPK Mini MK3 y anteriores</td><td>Solo USB</td><td><b style="color:#b5601a">Con caja USB host</b></td><td>no confirmado por el fabricante</td></tr>
+      <tr><td>Arturia MiniLab 3</td><td>Salida MIDI DIN de 5 pines; sin computador necesita un cargador USB</td><td><b style="color:#9a7600">Con adaptador</b></td><td><a href="https://www.arturia.com/products/hybrid-synths/minilab-3/overview">fuente</a></td></tr>
+      <tr><td>Arturia KeyStep 37 mk2</td><td>MIDI DIN de 5 pines, entrada y salida (sus jacks de 3,5 mm son de sincronía, no MIDI)</td><td><b style="color:#9a7600">Con adaptador</b></td><td><a href="https://support.arturia.com/hc/en-us/articles/24770905471004-KeyStep-37-mk2-General-Questions">fuente</a></td></tr>
+      <tr><td>Korg nanoKEY2, nanoKONTROL2, microKEY, Nektar SE25 y similares</td><td>Solo USB (versiones Bluetooth: el Bluetooth no se puede usar)</td><td><b style="color:#b5601a">Con caja USB host</b></td><td>no confirmado por el fabricante</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li><b>CC fijos</b>: un controlador que envía números de CC definidos por su fabricante igual funciona, con LEARN en las páginas del remoto y de la pedalera. Los CC que ya controlan el sonido (1 modulación, 7 volumen, 10 paneo, 11 expresión, 64 sustain) pueden cambiar también la pista seleccionada: es recomendable evitarlos para botones, o dar al controlador su propio canal.</li>
+    <li><b>Switches de pie</b>: es recomendable usar switches momentáneos. Un switch tipo toggle ejecuta una acción de un golpe (END, parte siguiente) solo una de cada dos pisadas.</li>
+    <li><b>Teclado y pedalera juntos</b>: ver <a href="#trs">Un teclado y una pedalera en la entrada TRS</a>.</li>
+  </ul>
 </section>
 
 <section id="mensajes">
