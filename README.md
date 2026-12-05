@@ -13,8 +13,8 @@ Songs, parts, a setlist and one-gesture changes: the FM-1 as an instrument in th
 </p>
 
 > [!WARNING]
-> **LIVEnPERF has NOT been tested on real FM-1 hardware. Do not install it.**
-> There is no approved installer yet. Please do not flash any build from this repository or its Releases onto your FM-1 until the hardware tests are complete.
+> **LIVEnPERF is NOT approved for real FM-1 hardware yet. Do not install it.**
+> There is no installer. Please do not flash any build from this repository onto your FM-1 until a build is approved for hardware.
 > You can try LIVEnPERF safely in the web emulator: https://jimmhyaraya.github.io/livenperf/emu/
 
 ## What it is
@@ -34,7 +34,7 @@ Everything is described in the [manual](https://jimmhyaraya.github.io/livenperf/
 
 ## Status
 
-The firmware and the web editor have been reviewed and tested in the emulator. Hardware tests on a real FM-1 are still pending: audio, USB, physical pedals and controllers, and saving while sending have not been checked yet. A tested build will be announced here.
+The firmware and the web editor have been reviewed and tested in the emulator. LIVEnPERF is not approved for real FM-1 hardware yet. When a build is approved, it will be announced here.
 
 ## Credits and license
 
