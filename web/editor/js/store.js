@@ -133,7 +133,9 @@ export class Store {
     return { format: "livenperf-backup", version: 1, firmware: this.info ? this.info.version : null, date: new Date().toISOString(),
       objects: ALL_IDS.map((id) => { const d = this.objectBytes(id); return { id, len: d.length, crc: crc32(d), data: b64(d) }; }) };
   }
-  fromFile(f) {
+  // keepMaps: the pedal map, the SHOW channel and the MIDI remote's map stay this FM-1's (a set from someone else)
+  fromFile(f, keepMaps = false) {
+    const prev = this.setobj;
     if (!f || f.format !== "livenperf-backup" || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
     const objs = new Map();
     for (const o of f.objects) {
@@ -146,6 +148,13 @@ export class Store {
     const base = this.base;
     this.setObjects(objs);
     if (this.source === "device") this.base = base;
+    if (keepMaps && prev) {
+      const S = LNP.SETOBJ, so = this.setobj;
+      so.ped = prev.ped.slice(); so.showCh = prev.showCh; so.pcOff = prev.pcOff;
+      const raw = new Uint8Array(Math.max(S.size, prev.raw.length));
+      raw.set(so.raw.subarray(0, S.size)); raw.set(prev.raw.subarray(S.size), S.size);   // (rmt[]: the device's)
+      so.raw = raw;
+    }
     else this.source = "file";
   }
 }

@@ -132,4 +132,15 @@ await t("the setlist with the remote's map (3,828 B): read, edited, sent back wi
   const now = dev.objs.get(LNP.OBJ_SETLIST);
   assert.equal(now.length, 3828); assert.deepEqual(now.subarray(3772), big.subarray(3772));
 });
+await t("a file from someone else: keep this FM-1's pedal and remote maps", async () => {
+  const { dev, rq } = connect();
+  const big = new Uint8Array(LNP.SETOBJ.sizeRmt); big.set(dev.objs.get(LNP.OBJ_SETLIST)); big[3772] = 0x7E; big[3773] = 5;
+  dev.objs.set(LNP.OBJ_SETLIST, big);
+  const st = new Store(); await st.read(rq); st.setobj.ped[0] = 50;
+  const other = new Store(); await other.read(rq); other.setobj.ped[0] = 99; other.songs[0].bpm = 70;
+  const f = JSON.parse(JSON.stringify(other.toFile()));
+  st.fromFile(f, true);
+  assert.equal(st.setobj.ped[0], 50); assert.equal(st.songs[0].bpm, 70); assert.equal(st.setobj.raw[3773], 5);
+  st.fromFile(f, false); assert.equal(st.setobj.ped[0], 99);
+});
 console.log(`protocol: ${n} tests OK`);
