@@ -1597,8 +1597,8 @@ int main(void)
 #define LNP_MIN(st, d1, d2) do { midi_in_q[mi_w % MQ] = ((st) >> 4) | (uint32_t)(st) << 8 | (uint32_t)(d1) << 16 | \
                                  (uint32_t)(d2) << 24; mi_w++; mix_block(ob, CTL); frames(3); } while (0)
         mi_r = mi_w;
-        lnp_knob(GR_LMIDI, 0, 5);                        /* SHOW CH 5 */
-        CHECK(lnp_mch == 5 && lnp_set.rsv[1] == 5, "MIDI 4: SHOW CH 5");
+        lnp_knob(GR_LMCH, 2, 5), lnp_knob(GR_LMIDI, 0, 1);   /* PEDAL CH 5 (SAME + 5), PC ON (0.5) */
+        CHECK(lnp_mch == 5 && lnp_pedset == 6u && !lnp_mpc_off, "MIDI CHANNELS: PEDAL CH 5, PC ON");
         CHECK(lnp_set.n >= 2u, "the set has two songs (%u)", (unsigned)lnp_set.n);
         song.playing = 0;
         LNP_MIN(0xC4u, 1, 0);                            /* PC 1 on channel 5: the set's song 2 */
@@ -1640,16 +1640,16 @@ int main(void)
             fm1_ms += 436u;                              /* (+ 6 frames: 532 ms) */
         }
         CHECK(song.g[G_BPM] >= 105 && song.g[G_BPM] <= 120, "CC 24: tap tempo (%d, was %d)", song.g[G_BPM], bpm0);
-        lnp_knob(GR_LMIDI, 1, -1);                       /* PC OFF: the tracks' again */
+        lnp_knob(GR_LMIDI, 0, -1);                       /* PC OFF: the tracks' again */
         LNP_MIN(0xC4u, 0, 0);
         CHECK(lnp_cur == lnp_set.slot[1], "PC OFF: the set does not move");
-        lnp_knob(GR_LMIDI, 1, 1);
+        lnp_knob(GR_LMIDI, 0, 1);
         song.playing = 1;
         LNP_MIN(0xC4u, 0, 0);
         CHECK(lnp_cur == lnp_set.slot[1] && lnp_cue == lnp_set.slot[0], "PC while playing: CUE");
         song.playing = 0;
         frames(2);
-        lnp_knob(GR_LMIDI, 0, -16);
+        lnp_knob(GR_LMCH, 2, -17);
         CHECK(!lnp_mch, "SHOW CH OFF");
         song.g[G_BPM] = bpm0;
         song.g[G_SYNC] = 1;                              /* an external clock: tap does nothing, says so */
@@ -1664,7 +1664,7 @@ int main(void)
             uint32_t a0, s0;
             for (a0 = 0; a0 < LNP_PA; a0++)
                 CHECK(lnp_ped[a0] == (a0 == LNP_PA_DROP ? 85u : 20u + a0), "MIDI 5: action %u on CC %u by default (DROP 85, 0.5)", (unsigned)a0, (unsigned)lnp_ped[a0]);
-            lnp_knob(GR_LMIDI, 0, 5);
+            lnp_knob(GR_LMCH, 2, 6);   /* (PEDAL 5: from OFF, 0.5) */
             song.playing = 0;
             song.sel = 0;
             CHECK(lnp_snd_pick(0) && lnp_tsnd[0] == 0, "the track 1 on sound 1");
@@ -1722,18 +1722,23 @@ int main(void)
             CHECK(clk_beat == 10u && clk_pos < BEAT_U / 5u, "TAP early in a beat: back to it (%u)", (unsigned)clk_beat);
             song.playing = 0;
             frames(2);
-            lnp_knob(GR_LPED, 1, 1);                     /* MUTE: TYPE NOTE -> OFF */
-            CHECK(lnp_ped[LNP_PA_MUTE] == LNP_PED_OFF, "TYPE OFF");
-            lnp_knob(GR_LPED, 1, -2);                    /* -> CC (its default number) */
-            CHECK(lnp_ped[LNP_PA_MUTE] == 29u, "TYPE CC: CC 29");
-            lnp_knob(GR_LPED, 2, 3);
-            CHECK(lnp_ped[LNP_PA_MUTE] == 32u, "NUMBER: CC 32");
+            knob_accel_off = 1;                          /* (0.5: CODE, one knob: OFF, C0..127, N1..127) */
+            lnp_knob(GR_LPED, 1, -300);                  /* MUTE: NOTE 36 -> OFF */
+            CHECK(lnp_ped[LNP_PA_MUTE] == LNP_PED_OFF, "CODE OFF");
+            lnp_knob(GR_LPED, 1, 1);                     /* -> its factory CC */
+            CHECK(lnp_ped[LNP_PA_MUTE] == 29u, "CODE from OFF: CC 29, its factory one");
+            lnp_knob(GR_LPED, 1, 3);
+            CHECK(lnp_ped[LNP_PA_MUTE] == 32u, "CODE: CC 32");
+            lnp_knob(GR_LPED, 1, 127 - 32 + 36);
+            CHECK(lnp_ped[LNP_PA_MUTE] == 0x80u + 36u, "CODE: past C127, N36 (%02X)", (unsigned)lnp_ped[LNP_PA_MUTE]);
+            lnp_knob(GR_LPED, 1, -(127 - 32 + 36));
+            knob_accel_off = 0;
             lnp_set_save();                              /* kept with the setlist, through a power cycle */
             memset(lnp_ped, 0, sizeof lnp_ped);
             lnp_boot();
             CHECK(lnp_ped[LNP_PA_MUTE] == 32u && lnp_ped[LNP_PA_LATCH] == LNP_PED_OFF && lnp_ped[LNP_PA_TAP] == 24u,
                   "the map after a power cycle");
-            lnp_knob(GR_LMIDI, 0, -16);
+            lnp_knob(GR_LMCH, 2, -17);
         }
 #undef LNP_MIN
     }
@@ -1767,7 +1772,7 @@ int main(void)
             lnp_ped[a] = (uint8_t)(20u + a);             /* CC 20 .. 31, DROP its default 85 (0.5) */
         lnp_ped[LNP_PA_DROP] = 85u;
         lnp_ped_sync();
-        lnp_mch = 16;
+        lnp_pedset = 17u, lnp_rmt_sync();               /* (the PEDAL channel 16, 0.5) */
         lnp_mpc_off = 0;
         lnp_show_enter();
         frames(3);
@@ -1915,9 +1920,10 @@ int main(void)
             song.playing = 0;
             frames(2);
             {                                            /* (0.5) the Show channel shared with the keys or the remote */
-                uint8_t ct = lnp_rctl;                   /* (by default: CONTROL ANY, other channels play): CCs the */
-                int16_t oth = song.g[G_CHOTH];           /* map does not use never drop a press, nor a keyboard's */
-                fm1_ms += 200;                           /* volume / sustain */
+                uint8_t ct = lnp_rctl;                   /* (CTRL on the PEDAL's channel, 16): CCs the map does not */
+                int16_t oth = song.g[G_CHOTH];           /* use never drop a press, nor a keyboard's volume / sustain */
+                lnp_rctl = 17u, lnp_rmt_sync();
+                fm1_ms += 200;
                 lnp_on_show_msg(0xB0u, 15u, 12u, 90u);
                 lnp_on_show_msg(0xB0u, 15u, 13u, 90u);
                 lnp_on_show_msg(0xB0u, 15u, 64u, 127u);

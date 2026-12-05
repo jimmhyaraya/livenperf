@@ -84,7 +84,7 @@ static uint8_t lights_mout;                    /* GLO > SYSTEM > MIDI (G_MIDI): 
 static uint8_t lights_min;                     /* GLO > SYSTEM > IN (G_ROUTE): 0 NOTES, 1 CLOCK only, 2..17 (2.6) CH 1..16 only */
 /* 2.6: GLO > MIDI CH1 CH2 CH3, GLO > DRUMS > CH, GLO > MIDI > OTHER: settings of the FM-1 (kept with the MIDI LEARN map
  * after the SYN kits: project.c midi_part), mirrored in song.g (felucca_init) */
-#define MIDI_SET_DEF {1, 2, 3, 10, 0, 2, 0, 0, 0, 0}   /* CH1 CH2 CH3, drums, OTHER, (2.6) BEND, (2.7) FX CH, DR MAP, REMOTE,
+#define MIDI_SET_DEF {1, 2, 3, 10, !LNP_SEQ_UI, 2, 0, 0, 0, 0}   /* CH1 CH2 CH3, drums, OTHER (LIVEnPERF: OFF, lnp_rmt_sync), (2.6) BEND, (2.7) FX CH, DR MAP, REMOTE,
                                                      * CLK OUT */
 static uint8_t midi_set[10] = MIDI_SET_DEF;
 static uint8_t fxfade;                          /* (2.7.2) FX layer SELECT (FX held): the punch-in FX fade, 0..15 (punch.c);

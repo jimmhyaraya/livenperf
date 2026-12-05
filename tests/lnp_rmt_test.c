@@ -40,6 +40,18 @@ static void midi(uint32_t st, uint32_t d1, uint32_t d2)
     frames(2);
 }
 
+static uint32_t held_on(uint32_t k)                      /* voices of track k with their gate on */
+{
+    uint32_t v, n = 0;
+    for (v = 0; v < NVOICE; v++)
+        n += trk[k].v[v].active && trk[k].v[v].gate;
+    return n;
+}
+static void note(uint32_t ch, uint32_t n, uint32_t on)
+{
+    midi((on ? 0x90u : 0x80u) | ch, n, on ? 100u : 0u);
+    audio_blocks(4);
+}
 int main(void)
 {
     uint32_t i;
@@ -52,16 +64,23 @@ int main(void)
 
     CHECK(lnp_rctl == 1u && lnp_rmode == 0u && lnp_rc[10] == 112u && lnp_rc[LNP_RC_K1] == 116u &&
               lnp_rc[LNP_RC_FLT] == 3u && lnp_rc[LNP_RC_PCH] == 15u && lnp_ron,
-          "factory map: CONTROL ANY, ABS, PLAY CC 112, KNOB 1 CC 116, FILTER CC 3, PUNCH CC 15");
+          "factory map: CONTROL SAME, ABS, PLAY CC 112, KNOB 1 CC 116, FILTER CC 3, PUNCH CC 15");
+    CHECK(lnp_play == 2u && lnp_pedset == 1u && !lnp_multi && lnp_pch == 1u && lnp_cch == 1u && lnp_mch == 1u &&
+              song.g[G_ROUTE] == 2 && song.g[G_CHOTH] == 1 && lnp_mpc_off,
+          "factory channels: PLAY 1, CTRL and PEDAL SAME (1), MULTI OFF, PC OFF; SLOOP's IN = CH 1, OTHER OFF");
     CHECK(lnp_ped[LNP_PA_DROP] == 85u, "DROP's pedal: CC 85 by default (%u)", lnp_ped[LNP_PA_DROP]);
 
-    /* PLAY over MIDI, channel 3 (ANY) */
+    /* PLAY over MIDI on CONTROL's channel (SAME: 1); channel 3: nobody's, ignored (Jim 2026-12-05) */
     midi(0xB2u, 112u, 127u);
     midi(0xB2u, 112u, 0u);
     frames(3);
-    CHECK(song.playing || transport_req, "CC 112 on channel 3: PLAY");
-    midi(0xB2u, 112u, 127u);
-    midi(0xB2u, 112u, 0u);
+    CHECK(!song.playing && !transport_req, "CC 112 on channel 3: ignored");
+    midi(0xB0u, 112u, 127u);
+    midi(0xB0u, 112u, 0u);
+    frames(3);
+    CHECK(song.playing || transport_req, "CC 112 on channel 1: PLAY");
+    midi(0xB0u, 112u, 127u);
+    midi(0xB0u, 112u, 0u);
     frames(3);
     CHECK(!song.playing, "CC 112 again: STOP");
 
@@ -149,6 +168,56 @@ int main(void)
     frames(5);
     CHECK(!lnp_show, "and again: rehearsal");
 
+    /* the two channels (Jim 2026-12-05): PLAY's notes the selected track; the others nobody's; MULTI: each track its
+     * own channel too, PLAY's still the selected one (T1 on PLAY's channel: not T1's) */
+    {
+        uint32_t k;
+        song.playing = 0;
+        song.sel = 1;
+        note(0, 60, 1);
+        CHECK(held_on(1) && !held_on(0), "PLAY 1: a note plays the selected track (T2)");
+        note(0, 60, 0);
+        note(1, 62, 1);
+        note(15, 64, 1);
+        CHECK(!held_on(0) && !held_on(1) && !held_on(2), "MULTI OFF: channels 2 and 16 nobody's");
+        note(1, 62, 0), note(15, 64, 0);
+        lnp_multi = 1, lnp_rmt_sync();
+        CHECK(song.g[G_ROUTE] == 0 && song.g[G_CHOTH] == 1, "MULTI: SLOOP's IN = NOTES, OTHER OFF");
+        note(1, 62, 1);
+        CHECK(held_on(1) == 1u, "MULTI: channel 2, T2's own");
+        song.sel = 2;
+        note(0, 60, 1);
+        CHECK(held_on(2) && !held_on(0), "MULTI: PLAY's channel 1 the selected (T3), not T1 (CH1 = 1)");
+        note(15, 64, 1);
+        for (k = 0; k < NPART; k++)
+            CHECK(held_on(k) <= 1u, "MULTI: channel 16 nobody's (%u: %u)", (unsigned)k, (unsigned)held_on(k));
+        note(1, 62, 0), note(0, 60, 0), note(15, 64, 0);
+        audio_blocks(200);
+        lnp_multi = 0, lnp_rmt_sync();
+        song.sel = 0;
+        /* TRACK CH: PLAY's, CTRL's and PEDAL's channels skipped; CTRL on 5 */
+        lnp_rctl = 6, lnp_pedset = 8u, lnp_rmt_sync();   /* (CTRL 5, PEDAL 7) */
+        song.g[G_CH2] = 4;
+        lnp_knob_tch(1, 1);
+        CHECK(song.g[G_CH2] == 6, "TRACK CH: 4 -> 6, 5 (CTRL's) skipped (%d)", song.g[G_CH2]);
+        lnp_knob_tch(1, 1);
+        CHECK(song.g[G_CH2] == 8, "TRACK CH: 6 -> 8, 7 (PEDAL's) skipped (%d)", song.g[G_CH2]);
+        song.g[G_CH2] = 2;
+        note(4, 60, 1);
+        CHECK(!held_on(0) && !held_on(1) && !held_on(2), "CTRL 5: a note there not mapped: nothing");
+        note(4, 60, 0);
+        /* PC: the PEDAL channel's only, ON: a song; else nothing */
+        lnp_mpc_off = 1;
+        {
+            uint32_t pc0 = pc_req[0];
+            midi(0xC0u, 3u, 0u);
+            midi(0xC6u, 3u, 0u);
+            frames(3);
+            CHECK(pc_req[0] == pc0, "PC OFF: nothing on PLAY's or PEDAL's channel");
+        }
+        lnp_rctl = 1, lnp_pedset = 1u, lnp_rmt_sync();
+    }
+
     /* LEARN on GLO > REMOTE: PLAY = NOTE 36 on channel 10 */
     lnp_open_graph(GR_LRMT);
     frames(2);
@@ -200,7 +269,7 @@ int main(void)
     lnp_act_run = 1;
     lnp_knob(GR_LRMT, 3, 1);                             /* SAVE again: taken */
     lnp_act_run = 0;
-    CHECK(lnp_rc[11] == 7u && lnp_rch[11] == 1u, "LEARN CC 7: taken after SAVE");
+    CHECK(lnp_rc[11] == 7u && lnp_rch[11] == 0u, "LEARN CC 7: taken after SAVE (on CONTROL's channel: SAME)");
     go_home();
     frames(3);
     midi(0x99u, 36u, 100u);                              /* the pad plays and stops */

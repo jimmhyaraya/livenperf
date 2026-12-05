@@ -122,16 +122,16 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
     b[i] = 0;
 }
 /* GLO's pages, what each is for, in the footer in place of the track's sound (Jim, UX Expert 2026-12-05): by the
- * page's place in GLO, 1..9 (13 letters at most; the MIDI pages' names may change with their redesign) */
-static const char *const LNP_GLO_TI[9] = {"CLICK + SYNC", "LIVE TIMING", "TRACK MIDI CH", "MIDI IN OUT", "SHOW MIDI",
-                                          "PEDAL MAP", "REMOTE MAP", "REMOTE SETUP", "DEVICE SETUP"};
+ * page's place in GLO, 1..8 (14 letters at most; the MIDI pages' names may change with their redesign) */
+static const char *const LNP_GLO_TI[8] = {"CLICK + SYNC", "LIVE TIMING", "MIDI CHANNELS", "MIDI OPTIONS",
+                                          "TRACK CH MULTI", "PEDAL MAP", "REMOTE MAP", "DEVICE SETUP"};
 /* QA 9: the footer names a song's sound as the song pages do ("RESO PLU"), not by its SLOOP preset; the drums too */
 UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
 {
     uint32_t n = t == TRK_DRUM ? lnp_drum_snd : t < NPART ? lnp_tsnd[t] : LNP_SND;
     if (lnp_glo_page()) {                                /* GLO: the page's title, not a sound */
         uint32_t k = page_pos(&n);
-        str_cpy(b, k >= 1u && k <= 9u ? LNP_GLO_TI[k - 1u] : "", 16);
+        str_cpy(b, k >= 1u && k <= NELEM(LNP_GLO_TI) ? LNP_GLO_TI[k - 1u] : "", 16);
         return 1;
     }
     if (lnp_pv.on && lnp_pv.trk == t)                    /* (SOUNDS browsing: what is heard, Jim 2026-12-04) */
@@ -345,32 +345,33 @@ UI_SMALL static void lnp_graph_name(void) /* the name, its character under edit 
     cv_text(14, 60, &FONT_S, "SAVED WITH THE SONG", C_DIM);
     return;
 }
-UI_SMALL static void lnp_graph_midi(void) /* what the Show channel does */
+UI_SMALL static void lnp_graph_midi(void) /* GLO > MIDI OPTIONS (4/8): what each does */
 {
     int32_t row;
-    static const char *const L[3] = {"PC n  SONG n+1 OF THE SET", "GLO 6/9: WHAT EACH CC OR", "NOTE OF THIS CHANNEL DOES"};
-    for (row = 0; row < 3; row++)
-        cv_text(14, 4 + row * 18, &FONT_S, L[row], !lnp_mch || (!row && lnp_mpc_off) ? C_DIM : C_HI);
+    static const char *const L[4] = {"PC n ON PEDAL CH: SONG n+1", "OUT: THE KEYS, OR SEQ TOO", "BEND: PITCH BEND RANGE",
+                                     "DRMAP: THE DRUMS' NOTES"};
+    for (row = 0; row < 4; row++)
+        cv_text(14, 4 + row * 18, &FONT_S, L[row], !row && (lnp_mpc_off || !lnp_mch) ? C_DIM : C_HI);
     return;
 }
 UI_SMALL static void lnp_graph_ped(void) /* 8: the pedal's map, every action */
 {
     int32_t row;
     if (!lnp_mch) {
-        cv_text(14, 22, &FONT_S, "SHOW CH OFF", C_DIM);
-        cv_text(14, 40, &FONT_S, "SET IT IN GLO 5/9", C_DIM);
+        cv_text(14, 22, &FONT_S, "PEDAL CH OFF", C_DIM);
+        cv_text(14, 40, &FONT_S, "SET IT IN GLO 3/8", C_DIM);
         return;
     }
-    for (row = 0; row < (int)LNP_PA; row++) {
+    for (row = 0; row < (int)LNP_PA; row++) {            /* (the lists' rule: the picked one a bar) */
         char b[16];
         uint32_t m = lnp_ped[row];
+        int32_t x = row < 7 ? 14 : 124, y = 4 + (row % 7) * 17, sel = row == lnp_pact;
+        if (sel)
+            cv_rect(x - 12, y - 1, 116, 17, C_AMB);
         str_cpy(b, LNP_PAN[row], sizeof b);
-        cv_text(row < 7 ? 14 : 124, 4 + (row % 7) * 17, &FONT_S, b, row == lnp_pact ? C_HI : C_DIM);
-        if (m == LNP_PED_OFF)
-            str_cpy(b, "--", sizeof b);
-        else
-            str_cpy(b, m < 128u ? "C" : "N", sizeof b), fmt_int(b + 1, (int32_t)(m & 0x7Fu));
-        cv_text(row < 7 ? 72 : 182, 4 + (row % 7) * 17, &FONT_S, b, row == lnp_pact ? C_HI : C_DIM);
+        cv_text(x, y, &FONT_S, b, sel ? C_BLACK : C_HI);
+        lnp_code_lbl(b, m);
+        cv_text(x + 58, y, &FONT_S, b, sel ? C_BLACK : m == LNP_PED_OFF ? C_DIM : C_HI);
     }
     return;
 }
@@ -552,12 +553,15 @@ UI_SMALL static void lnp_graph(uint32_t g)
         break;
     case GR_LSETUP:                                      /* the menu's door: what is behind it */
         cv_text(14, 4, &FONT_S, "SAVE: OPEN THE SETUP", C_HI);
+        cv_text(14, 62, &FONT_S, "KNOBS: HOW THE REMOTE'S", C_DIM);
+        cv_text(14, 80, &FONT_S, "KNOBS COUNT (ABS, REL)", C_DIM);
         cv_text(14, 26, &FONT_S, "SCREEN LIGHTS AUDIO", C_GRAY);
         cv_text(14, 44, &FONT_S, "MORE SYS (CALIBRATION)", C_GRAY);
         break;
     case GR_LPED: lnp_graph_ped(); break;
-    case GR_LRMT:
-    case GR_LRMT2: lnp_graph_rmt(); break;
+    case GR_LRMT: lnp_graph_rmt(); break;
+    case GR_LMCH: lnp_graph_mch(); break;
+    case GR_LTCH: lnp_graph_tch(); break;
     case GR_LSND: lnp_graph_snd(); break;
     case GR_LSCNN: lnp_graph_scnn(); break;
     case GR_LSONG: lnp_graph_song(); break;
@@ -763,26 +767,41 @@ UI_SMALL static void lnp_cols_scn(uint32_t g)
     }
     return;
 }
-UI_SMALL static void lnp_cols_midi(void)
+UI_SMALL static void lnp_cols_midi(void)                 /* PC, OUT, BEND, DRMAP */
 {
     char val[16];
-    if (lnp_mch)
-        fmt_int(val, lnp_mch);
-    draw_column(0, "SHOW", lnp_mch ? val : "OFF", "", VAL(0u), -1, ICON_AUTO);
-    draw_column(1, "PC", lnp_mpc_off ? "OFF" : "SONG", "", lnp_mch ? VAL(1u) : C_DIM, -1, ICON_AUTO);
-    draw_column(2, "MAP", "MIDI4", "", lnp_mch ? C_HI : C_DIM, -1, ICON_AUTO);
-    draw_column(3, "DRMAP", N_DRMAP[song.g[G_DRMAP] & 1], "", VAL(3u), -1, ICON_AUTO);   /* (the GLO review: from MIDI 3) */
+    const char *u = "";
+    draw_column(0, "PC", lnp_mpc_off ? "OFF" : "SONG", "", lnp_mch ? VAL(0u) : C_DIM, -1, ICON_AUTO);
+    draw_column(1, "OUT", N_MOUT[song.g[G_MIDI] & 1], "", VAL(1u), -1, ICON_AUTO);
+    param_format(&GP[G_BEND], song.g[G_BEND], val, &u);
+    draw_column(2, "BEND", val, u, VAL(2u), -1, ICON_AUTO);
+    draw_column(3, "DRMAP", N_DRMAP[song.g[G_DRMAP] & 1], "", VAL(3u), -1, ICON_AUTO);
     return;
+}
+/* a code of the pedal map or the remote: OFF, C0..C127, N1..N127 as one knob (UX Expert 2026-12-05: CODE) */
+UI_SMALL static uint32_t lnp_code_step(uint32_t c, int32_t steps)
+{
+    int32_t k = c == LNP_PED_OFF ? 0 : c < 128u ? (int32_t)c + 1 : (int32_t)c;   /* (a NOTE n is 128 + n: itself) */
+    k = clamp(k + steps, 0, 255);
+    return k == 0 ? LNP_PED_OFF : k <= 128 ? (uint32_t)k - 1u : (uint32_t)k;
+}
+UI_SMALL static void lnp_code_lbl(char *b, uint32_t c)  /* "C102", "N36", "OFF" */
+{
+    if (c == LNP_PED_OFF || c == 128u) {
+        str_cpy(b, "OFF", 4);
+        return;
+    }
+    b[0] = c < 128u ? 'C' : 'N';
+    fmt_int(b + 1, (int32_t)(c & 0x7Fu));
 }
 UI_SMALL static void lnp_cols_ped(void)
 {
     char val[16];
     uint32_t m = lnp_ped[lnp_pact];
     draw_column(0, "ACT", LNP_PAN[lnp_pact], "", VAL(0u), -1, ICON_AUTO);
-    draw_column(1, "TYPE", m == LNP_PED_OFF ? "OFF" : m < 128u ? "CC" : "NOTE", "", VAL(1u), -1, ICON_AUTO);
-    if (m != LNP_PED_OFF)
-        fmt_int(val, (int32_t)(m & 0x7Fu));
-    draw_column(2, "NUM", m == LNP_PED_OFF ? "--" : val, "", m == LNP_PED_OFF ? C_DIM : VAL(2u), -1, ICON_AUTO);
+    lnp_code_lbl(val, m);
+    draw_column(1, "CODE", val, "", VAL(1u), -1, ICON_AUTO);
+    draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
     lnp_act_cols(3);
     return;
 }
@@ -818,9 +837,12 @@ UI_SMALL static void lnp_columns(uint32_t g)
         draw_column(3, "DUCK", v, "%", VAL(3u), song.g[G_DUCK] * 1000 / 127, ICON_AUTO);
         break;
     }
-    case GR_LSETUP:
-        for (g = 0; g < 3u; g++)
+    case GR_LSETUP: {
+        static const char *const MD[3] = {"ABS", "REL64", "REL2C"};
+        draw_column(0, "KNOBS", MD[lnp_rmode % 3u], "", VAL(0u), -1, ICON_AUTO);   /* (the remote's, UX Expert) */
+        for (g = 1; g < 3u; g++)
             draw_column(g, "", "", "", C_DIM, -1, ICON_AUTO);
+    }
         {                                                /* (the GLO review: the CPU here; no USB host: its state) */
             char v[8];
             if (usb.config)
@@ -831,8 +853,9 @@ UI_SMALL static void lnp_columns(uint32_t g)
         }
         break;
     case GR_LPED: lnp_cols_ped(); break;
-    case GR_LRMT:
-    case GR_LRMT2: lnp_cols_rmt(g); break;
+    case GR_LRMT: lnp_cols_rmt(g); break;
+    case GR_LMCH: lnp_cols_mch(); break;
+    case GR_LTCH: lnp_cols_tch(); break;
     case GR_LLIB: lnp_cols_lib(); break;
     default: break;
     }
@@ -879,8 +902,7 @@ static const lnp_acts_t LNP_ACTS[] = {
     {GR_LGRV, 6, 4, {LA(LA_ENTER, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 2), LA(LA_CLEAR, 3)}},
     {GR_LPAT, 4, 2, {LA(LA_UNDO, 4), LA(LA_CLEAR, 5)}},
     {GR_LPED, 0, 1, {LA(LA_LEARN, 3)}},
-    {GR_LRMT, 0, 1, {LA(LA_LEARN, 3)}},
-    {GR_LRMT2, 0, 1, {LA(LA_INIT, 3)}},
+    {GR_LRMT, 0, 2, {LA(LA_LEARN, 3), LA(LA_INIT, 2)}},
     {GR_USER, 6, 3, {LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_ERASE, 2)}},
 };
 UI_SMALL static const lnp_acts_t *lnp_acts(void)          /* the page's actions (0: none) */
@@ -1400,8 +1422,6 @@ UI_SMALL static void lnp_knob_scn(uint32_t g, uint32_t slot, int32_t steps)
 }
 UI_SMALL static void lnp_knob_ped(uint32_t slot, int32_t steps) /* 8: ACTION, TYPE, NUMBER, LEARN (kept with the setlist) */
 {
-    uint32_t m = lnp_ped[lnp_pact], n = m == LNP_PED_OFF ? 20u + lnp_pact : m & 0x7Fu;
-    int32_t ty = m == LNP_PED_OFF ? 2 : m < 128u ? 0 : 1;
     if (slot == 0u) {
         lnp_pact = (uint8_t)clamp((int32_t)lnp_pact + steps, 0, LNP_PA - 1);
         lnp_plearn = 0;
@@ -1409,33 +1429,33 @@ UI_SMALL static void lnp_knob_ped(uint32_t slot, int32_t steps) /* 8: ACTION, TY
     }
     if (slot == 3u) {                                /* right: the next press on the Show channel; left: not */
         lnp_plearn = (uint8_t)(lnp_act_run ? !lnp_plearn && lnp_mch : steps > 0 && lnp_mch);   /* (SAVE: on / off) */
-        ui_message(!lnp_mch ? "SHOW CH: GLO 5/9" : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
+        ui_message(!lnp_mch ? "PEDAL CH: GLO 3/8" : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
         return;
     }
-    if (slot == 1u)
-        ty = clamp(ty + steps, 0, 2);
-    else if (slot == 2u && ty < 2)
-        n = (uint32_t)clamp((int32_t)n + steps, ty, 127);   /* (NOTE 0 is OFF's code) */
-    else
+    if (slot != 1u)
         return;
-    lnp_ped[lnp_pact] = (uint8_t)(ty == 2 ? LNP_PED_OFF : ty ? 0x80u | (n ? n : 1u) : n);
+    if (lnp_ped[lnp_pact] == LNP_PED_OFF && steps > 0)   /* (from OFF: its factory CC first, 20.., DROP 85) */
+        lnp_ped[lnp_pact] = (uint8_t)(lnp_pact == LNP_PA_DROP ? 85u : 20u + lnp_pact);
+    else
+        lnp_ped[lnp_pact] = (uint8_t)lnp_code_step(lnp_ped[lnp_pact], accel(EN_K1 + 1u, steps, 255));
     lnp_ped_sync();
     lnp_set_touch();
     return;
 }
 UI_SMALL static void lnp_knob_midi(uint32_t slot, int32_t steps) /* kept with the setlist */
 {
-    if (slot == 0u)
-        lnp_mch = (uint8_t)clamp((int32_t)lnp_mch + steps, 0, 16);
-    else if (slot == 1u)
-        lnp_mpc_off = steps < 0;
-    else if (slot == 3u) {
-        song.g[G_DRMAP] = (int16_t)(steps > 0);          /* (a setting of the unit: SLOOP's autosave keeps it) */
+    if (slot == 1u) {                                    /* (OUT, BEND, DRMAP: settings of the unit, SLOOP's autosave) */
+        song.g[G_MIDI] = (int16_t)(steps > 0);
         return;
-    } else
+    } else if (slot == 2u) {
+        song.g[G_BEND] = (int16_t)clamp(song.g[G_BEND] + steps, GP[G_BEND].min, GP[G_BEND].max);
         return;
-    lnp_set.rsv[1] = lnp_mch;
-    lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & ~1u) | lnp_mpc_off);
+    } else if (slot == 3u) {
+        song.g[G_DRMAP] = (int16_t)(steps > 0);
+        return;
+    }
+    lnp_mpc_off = steps < 0;                             /* PC: kept with the set (bit 7 on: OFF by default, 0.5) */
+    lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & ~0x81u) | (lnp_mpc_off ? 1u : 0x80u));
     lnp_set_touch();
     return;
 }
@@ -1491,8 +1511,15 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
     case GR_LNAME: lnp_knob_name(slot, steps); break;
     case GR_LSND: lnp_knob_snd(slot, steps); break;
     case GR_LPED: lnp_knob_ped(slot, steps); break;
-    case GR_LRMT:
-    case GR_LRMT2: lnp_knob_rmt(g, slot, steps); break;
+    case GR_LRMT: lnp_knob_rmt(g, slot, steps); break;
+    case GR_LMCH: lnp_knob_mch(slot, steps); break;
+    case GR_LSETUP:                                      /* KNOB 1: the remote's knobs (ABS, REL 64, REL 2C) */
+        if (slot == 0u) {
+            lnp_rmode = (uint8_t)clamp((int32_t)lnp_rmode + steps, 0, 2);
+            lnp_set_touch();
+        }
+        break;
+    case GR_LTCH: lnp_knob_tch(slot, steps); break;
     case GR_LMIDI: lnp_knob_midi(slot, steps); break;
     case GR_LPLAY:                                       /* (v0.3) kept with the setlist; DUCK by SLOOP's autosave */
         if (slot == 3u) {

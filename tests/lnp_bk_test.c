@@ -172,7 +172,7 @@ int main(void)
     so2.set.n = 2, so2.set.slot[0] = 3, so2.set.slot[1] = 0;
     memcpy(so2.scn[0][1].name, "CHORUS", 6);
     so2.ext[1] = 2;                                      /* QUANT 2 BARS */
-    so2.set.rsv[1] = 5;                                  /* the Show channel 5 */
+    so2.rmt[55] = 7;                                     /* the PEDAL channel 5 (0.5: rmt[55] = PEDAL + 1, ch 5 = 6) */
     lnp_set_touch();                                     /* (a part change not saved yet: what is sent wins) */
     CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2) == 0, "PUT 40 changed: rc 0");
     CHECK(lnp_set.n == 2 && lnp_set.slot[0] == 3 && lnp_set.slot[1] == 0 && lnp_quant == 2u && lnp_mch == 5u &&

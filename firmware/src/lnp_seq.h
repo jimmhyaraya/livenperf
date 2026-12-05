@@ -97,7 +97,7 @@ static void lnp_resync(void);
 /* the MIDI remote (Jim 2026-12-05, lnp_rmt.c, GLO > REMOTE): 25 controls, the 14 buttons in panel.c's order, KNOB
  * 1..4, SELECT, PRESETS, ALGORITHM (steps, as the FM-1's knobs), then FILTER, SPACE, DUST and PUNCH's effect (a value,
  * whatever the screen). Each a code as the pedal's (0..127 a CC, 0x81.. a NOTE, 0x80 OFF) and a channel (0: CONTROL's,
- * 1..16 its own, learned). CONTROL: 0 OFF, 1 ANY, 2..17 channel 1..16; the knobs ABS, REL 64 or REL 2C (lnp_rmode).
+ * 1..16 its own, learned). CONTROL: 0 OFF, 1 SAME (PLAY's), 2..17 channel 1..16; the knobs ABS, REL 64 or REL 2C (lnp_rmode).
  * The audio side (lnp_on_rmt_msg) holds the buttons as SLOOP's REMOTE did (seq.c remote_cc), adds the knobs' steps and
  * keeps the direct values for the UI; LEARN takes the next CC or NOTE of any channel (lnp_rlrn: 1 waiting, then 0x8000
  * | channel << 8 | code) */
@@ -111,6 +111,15 @@ static volatile uint32_t lnp_rlast_t[7], lnp_rbt[14];   /* ABS: its time; when e
 static uint32_t lnp_rkey[4];                            /* the notes taken as keys at their note-on (the ISR's): their */
                                                         /* note-off follows, whatever the mode is by then */
 static volatile uint16_t lnp_rlrn;
+/* MIDI in (Jim 2026-12-05, two channels): PLAY's notes play the selected track; CONTROL the remote (SAME: PLAY's);
+ * PEDAL the pedal map and PC (SAME: CONTROL's); MULTI on: each track its own channel too (GLO > MIDI 3/8); every
+ * other channel ignored. The settings (lnp_rmt.c, kept in rmt[]): PLAY 1 OFF / 2..17, PEDAL 0 OFF / 1 SAME / 2..17;
+ * lnp_rctl CONTROL 0 OFF / 1 SAME / 2..17. What they come to (lnp_rmt_sync), the channel + 1 (0 none): lnp_pch,
+ * lnp_cch, lnp_mch; seq.c's routing by SLOOP's IN (CH n, or NOTES with MULTI) and OTHER = OFF, and these two: */
+static uint8_t lnp_play = 2u, lnp_pedset = 1u, lnp_multi;
+static volatile uint8_t lnp_pch = 1u, lnp_cch = 1u;
+#define LNP_CH_FREE(ch) (!LNP_SEQ_UI && ((ch) + 1u == lnp_pch || (ch) + 1u == lnp_cch || (ch) + 1u == lnp_mch))
+#define LNP_CHOTH(ch) (song.g[G_CHOTH] && (LNP_SEQ_UI || (ch) + 1u != lnp_pch))   /* (PLAY: the selected track) */
 static void remote_cc(uint32_t k, uint32_t value);
 static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
 static int32_t lnp_on_enc(uint32_t role);

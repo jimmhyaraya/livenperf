@@ -297,6 +297,8 @@ static int32_t lnp_on_enc(uint32_t role)
 static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
     uint32_t code, v, i, r;
+    if (st == 0xC0u)                                      /* (a Program Change not the PEDAL channel's: nothing, as */
+        return !LNP_SEQ_UI;                               /* every other channel, Jim 2026-12-05) */
     if (st != 0xB0u && st != 0x90u && st != 0x80u)
         return 0;
     code = st == 0xB0u ? d1 : 128u + d1;
@@ -307,7 +309,7 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     }
     if (!lnp_ron)
         return 0;
-    if (st != 0xB0u && (v ? !((lnp_rmap[code >> 5] >> (code & 31u)) & 1u) && ch + 1u != (uint32_t)song.g[G_DRCH] &&
+    if (st != 0xB0u && (v ? !((lnp_rmap[code >> 5] >> (code & 31u)) & 1u) && ch + 1u == lnp_pch &&
                                 (lnp_kb_pick || (kb_grid && is_drum(TSEL)))
                           : (lnp_rkey[d1 >> 5] >> (d1 & 31u)) & 1u)) {
         static const int8_t WC[12] = {0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6};   /* the white keys from C; the */
@@ -331,7 +333,7 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     if (!((lnp_rmap[code >> 5] >> (code & 31u)) & 1u))
         return 0;
     for (i = 0; i < LNP_RC; i++)
-        if (lnp_rc[i] == code && (lnp_rch[i] ? ch + 1u == lnp_rch[i] : lnp_rctl == 1u || ch + 2u == lnp_rctl))
+        if (lnp_rc[i] == code && ch + 1u == (lnp_rch[i] ? lnp_rch[i] : lnp_cch))
             break;
     if (i == LNP_RC)
         return 0;

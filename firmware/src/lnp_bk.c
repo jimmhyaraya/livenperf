@@ -74,7 +74,8 @@ UI_SMALL static int lnp_bk_set_ok(const lnp_setobj_t *o, uint32_t n)
         if (o->ugr[i].len >= 1u && o->ugr[i].len <= 16u && o->ugr[i].div >= NDIV_STEP)
             return 0;
     if (n == sizeof *o) {                                /* (0.5: the MIDI remote's map) */
-        if (o->rmt[0] != LNP_RMT_OK || o->rmt[1] > 17u || o->rmt[2] > 2u)
+        if (o->rmt[0] != LNP_RMT_OK || o->rmt[1] > 17u || o->rmt[2] > 2u || o->rmt[53] > 17u || o->rmt[54] > 1u ||
+            o->rmt[55] > 18u)
             return 0;
         for (i = 0; i < LNP_RC; i++)
             if (o->rmt[3u + LNP_RC + i] > 16u)

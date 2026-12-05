@@ -153,8 +153,12 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     TRACK_MIX, TRACK_STEP, DRUM_STEP, LOCK_*, MICRO_*, FILL_*, LIVE (editor_live.c) and the step pushes (WATCH's
     STEP_CHANGED, ed_step_*). LIVEnPERF's web editor uses BK_* and the sound commands (option B, Jim 2026-12-05);
     tests/editor_fuzz.sh builds editor_repro with LNP_ED_SEQ=1.
+  - seq.c midi_own / midi_track / midi_route (0.5, Jim 2026-12-05, two channels): LNP_CH_FREE(ch) (PLAY's, CTRL's,
+    PEDAL's channel: no track's) and LNP_CHOTH(ch) (OTHER = OFF but PLAY's channel: the selected track) in place of
+    song.g[G_CHOTH]; lnp_rmt_sync sets IN (CH n, or NOTES with MULTI) and OTHER = OFF. panel.c MIDI_SET_DEF: OTHER
+    OFF by default (the MIDI part, editor object 10, not listed while default).
 4b. Data and identity (tables, colours, texts)
-  - params.c: ARP mode PAT, HOLD TGL, the GLO pages (PLAY, MIDI 3 / 4, REMOTE, REMOTE 2, SETUP), the SAVE pages by level, ARP PAT,
+  - params.c: ARP mode PAT, HOLD TGL, the GLO pages (PLAY, MIDI CHANNELS / OPTIONS / TRACK CH, PEDALS, REMOTE, SETUP), the SAVE pages by level, ARP PAT,
     FILTER's TYPE only, short names DRMAP / RMT.
   - ui_menu.c: the menu's items (OUTPUT MONO; VISUALIZER and STEP ADVANCE only with LNP_SEQ_UI), sections, the row
     height, positions and the HOME / SAVE texts.

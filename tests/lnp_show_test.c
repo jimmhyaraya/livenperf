@@ -103,7 +103,7 @@ int main(void)
     }
     lnp_set.n = 3;
     lnp_set.slot[0] = 0, lnp_set.slot[1] = 1, lnp_set.slot[2] = 2;
-    lnp_mch = 1;
+    lnp_pedset = 2u, lnp_rmt_sync();
     lnp_set.rsv[1] = 1;
     lnp_set_save();
     lnp_load_now(0);

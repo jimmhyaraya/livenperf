@@ -110,6 +110,14 @@ static void lnp_rmt_put(uint8_t *r);
 static void lnp_rmt_get(const uint8_t *r);
 static void lnp_rmt_poll(void);
 static uint32_t lnp_rmt_sig(void);
+static void lnp_graph_mch(void);
+static void lnp_cols_mch(void);
+static void lnp_knob_mch(uint32_t slot, int32_t steps);
+static void lnp_graph_tch(void);
+static void lnp_cols_tch(void);
+static void lnp_knob_tch(uint32_t slot, int32_t steps);
+static void lnp_code_lbl(char *b, uint32_t c);
+static uint32_t lnp_code_step(uint32_t c, int32_t steps);
 static void lnp_graph_rmt(void);
 static void lnp_cols_rmt(uint32_t g);
 static void lnp_knob_rmt(uint32_t g, uint32_t slot, int32_t steps);
@@ -366,8 +374,8 @@ UI_SMALL static void lnp_set_read(void)
     if (lnp_set.magic != LNP_SET_MAGIC)
         memset(&lnp_set, 0, sizeof lnp_set);
     lnp_set_clean();
-    lnp_mch = lnp_set.rsv[1] <= 16u ? lnp_set.rsv[1] : 0u;   /* (phase 4: the Show channel, PC on / off) */
-    lnp_mpc_off = lnp_set.rsv[2] & 1u;
+    lnp_mch = lnp_set.rsv[1] <= 16u ? lnp_set.rsv[1] : 0u;   /* (phase 4: the Show channel, PC on / off; 0.5: the */
+    lnp_mpc_off = !(lnp_set.rsv[2] & 0x80u);             /* channel in rmt[] (lnp_rmt_get), PC bit 7: OFF by default) */
     fx_mono = (uint8_t)((lnp_set.rsv[2] >> 1) & 1u);     /* (the menu's OUTPUT, with the set) */
     for (b = 0; b < LNP_PA; b++)
         lnp_ped[b] = (uint8_t)(20u + b);                 /* (by default CC 20..31, phase 4's 20..25 as they were; */

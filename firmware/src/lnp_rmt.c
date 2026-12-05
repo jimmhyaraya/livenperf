@@ -21,22 +21,33 @@ UI_SMALL static void lnp_rmt_sync(void)                  /* the codes in use (th
     for (i = 0; i < LNP_RC; i++)
         if ((c = lnp_rc[i]) != LNP_PED_OFF && c != 128u)
             m[c >> 5] |= 1u << (c & 31u);
-    sh = lnp_rctl == 1u || lnp_rctl == lnp_mch + 1u || !song.g[G_CHOTH] || song.g[G_DRCH] == lnp_mch;
-    for (i = 0; i < 3u; i++)
-        sh |= song.g[G_CH1 + i] == lnp_mch;
-    fm1_irq_off();
-    for (i = 0; i < 8u; i++)
-        lnp_rmap[i] = lnp_rctl ? m[i] : 0u;
-    lnp_rshare = (uint8_t)sh;
-    lnp_ron = (uint8_t)(lnp_rctl != 0u);
-    fm1_irq_on();
+    {                                                    /* the channels (lnp_seq.h): PLAY, CONTROL (SAME: PLAY's), */
+        uint32_t p = lnp_play >= 2u ? lnp_play - 1u : 0u;   /* PEDAL (SAME: CONTROL's); 0 none */
+        uint32_t c = lnp_rctl == 1u ? p : lnp_rctl ? lnp_rctl - 1u : 0u;
+        uint32_t d = lnp_pedset == 1u ? c : lnp_pedset ? lnp_pedset - 1u : 0u;
+        if (!LNP_SEQ_UI) {                               /* (SLOOP's routing: IN = CH n, or NOTES with MULTI; OTHER */
+            song.g[G_CHOTH] = 1;                         /* OFF: the other channels nobody's) */
+            song.g[G_ROUTE] = (int16_t)(lnp_multi ? 0u : p ? p + 1u : 1u);
+        }
+        sh = d && (d == p || d == c);                   /* (the Show channel shared: no extra burst rule) */
+        fm1_irq_off();
+        for (i = 0; i < 8u; i++)
+            lnp_rmap[i] = c ? m[i] : 0u;
+        lnp_rshare = (uint8_t)sh;
+        lnp_ron = (uint8_t)(c != 0u);
+        lnp_pch = (uint8_t)p, lnp_cch = (uint8_t)c, lnp_mch = (uint8_t)d;
+        fm1_irq_on();
+    }
 }
 /* the graph's signature (lnp_pages.c lnp_sig): REMOTE's and MIDI 4's lists redrawn when what they show changes (Jim
  * 2026-12-05: KNOB 1 picked a control and the list stayed) */
 UI_SMALL static uint32_t lnp_rmt_sig(void)
 {
     uint32_t h = (uint32_t)lnp_rsel * 0x9E37u ^ (uint32_t)lnp_rctl * 0x3F1u ^ (uint32_t)(lnp_rlrn != 0u) * 0x1B3u ^
-                 (uint32_t)lnp_mch * 0x7F07u, i;
+                 (uint32_t)lnp_mch * 0x7F07u ^ (uint32_t)lnp_play * 0x10003u ^ (uint32_t)lnp_pedset * 0x2F0001u ^
+                 (uint32_t)lnp_multi * 0x5000001u ^ (uint32_t)lnp_mpc_off * 0x777u, i;
+    for (i = 0; i < 4u; i++)                             /* (the tracks' channels: MIDI 3/8, TRACK CH) */
+        h = (h ^ (uint32_t)song.g[i < 3u ? G_CH1 + i : G_DRCH]) * 16777619u;
     for (i = 0; i < LNP_RC; i++)
         h = (h ^ (uint32_t)lnp_rc[i] ^ (uint32_t)lnp_rch[i] << 8) * 16777619u;
     for (i = 0; i < LNP_PA; i++)
@@ -53,6 +64,9 @@ UI_SMALL static void lnp_rmt_get(const uint8_t *r)       /* the map from the set
     }
     lnp_rctl = ok ? r[1] : 1u;
     lnp_rmode = ok ? r[2] : 0u;
+    lnp_play = ok && r[53] >= 1u && r[53] <= 17u ? r[53] : 2u;   /* (PLAY channel 1 by default; a map of before the */
+    lnp_multi = ok && r[54] == 1u;                       /* two channels: CONTROL ANY is SAME, the Show channel the */
+    lnp_pedset = ok && r[55] >= 1u && r[55] <= 18u ? r[55] - 1u : lnp_mch ? lnp_mch + 1u : 1u;   /* PEDAL's) */
     lnp_rmt_sync();
 }
 UI_SMALL static void lnp_rmt_put(uint8_t *r)
@@ -60,10 +74,11 @@ UI_SMALL static void lnp_rmt_put(uint8_t *r)
     uint32_t i;
     memset(r, 0, sizeof((lnp_setobj_t *)0)->rmt);
     r[0] = LNP_RMT_OK, r[1] = lnp_rctl, r[2] = lnp_rmode;
+    r[53] = lnp_play, r[54] = lnp_multi, r[55] = (uint8_t)(lnp_pedset + 1u);   /* (0 in 53, 55: a map of before) */
     for (i = 0; i < LNP_RC; i++)
         r[3u + i] = lnp_rc[i], r[3u + LNP_RC + i] = lnp_rch[i];
 }
-_Static_assert(3u + 2u * LNP_RC <= sizeof(((lnp_setobj_t *)0)->rmt), "the remote's map: the setlist object's rmt[]");
+_Static_assert(3u + 2u * LNP_RC <= 53u && sizeof(((lnp_setobj_t *)0)->rmt) == 56u, "the remote's map: rmt[], 53..55 the channels");
 
 UI_SMALL static void lnp_rmt_code(char *b, uint32_t c, uint32_t ch)   /* "C116", "N36/10", "--" */
 {
@@ -114,7 +129,7 @@ UI_SMALL static void lnp_rmt_take(uint32_t e, int sure)  /* LEARN: e = 0x8000 | 
         return;
     }
     lnp_rc[lnp_rsel] = (uint8_t)c;
-    lnp_rch[lnp_rsel] = (uint8_t)ch;
+    lnp_rch[lnp_rsel] = (uint8_t)(ch == lnp_cch ? 0u : ch);   /* (on CONTROL's channel: SAME, it follows CONTROL) */
     lnp_rpend = 0;
     lnp_rmt_sync();
     lnp_set_touch();
@@ -185,9 +200,9 @@ UI_SMALL static void lnp_rmt_poll(void)
 UI_SMALL static void lnp_graph_rmt(void)
 {
     uint32_t i, top = lnp_rsel >= 7u ? lnp_rsel - 6u : 0u;
-    if (!lnp_rctl) {
+    if (!lnp_cch) {
         cv_text(14, 22, &FONT_S, "REMOTE OFF", C_DIM);
-        cv_text(14, 40, &FONT_S, "CONTROL CH IN REMOTE 2", C_DIM);
+        cv_text(14, 40, &FONT_S, "CTRL CHANNEL: GLO 3/8", C_DIM);
         return;
     }
     for (i = top; i < top + 7u && i < LNP_RC; i++) {     /* (the lists' rule, Jim 2026-12-05: the picked row a bar, */
@@ -206,54 +221,37 @@ UI_SMALL static void lnp_graph_rmt(void)
         }
     }
 }
-UI_SMALL static void lnp_cols_rmt(uint32_t g)
+UI_SMALL static void lnp_cols_rmt(uint32_t g)            /* GLO > REMOTE MAP: CTRL, CODE, CH, LEARN / INIT */
 {
     char val[16];
     uint32_t m = lnp_rc[lnp_rsel];
-    if (g == GR_LRMT2) {
-        static const char *const MD[3] = {"ABS", "REL64", "REL2C"};
-        if (lnp_rctl >= 2u)
-            fmt_int(val, (int32_t)lnp_rctl - 1);
-        draw_column(0, "CONTROL", !lnp_rctl ? "OFF" : lnp_rctl == 1u ? "ANY" : val, "", VAL(0u), -1, ICON_AUTO);
-        draw_column(1, "KNOBS", MD[lnp_rmode % 3u], "", VAL(1u), -1, ICON_AUTO);
-        str_cpy(val, "CH CTL", sizeof val);              /* (the control's name above, its channel whole: QA C8-1) */
-        if (lnp_rch[lnp_rsel])
-            fmt_int(val + 3, lnp_rch[lnp_rsel]);
-        draw_column(2, LNP_RCN[lnp_rsel], val, "", VAL(2u), -1, ICON_AUTO);
-        lnp_act_cols(3);
-        return;
-    }
+    (void)g;
     fmt_int(val, (int32_t)lnp_rsel + 1);                 /* (k/25: where in the list, as LIBRARY's No.) */
-    draw_column(0, "CTRL", val, "/25", VAL(0u), -1, ICON_AUTO);
-    draw_column(1, "TYPE", m == LNP_PED_OFF ? "OFF" : m < 128u ? "CC" : "NOTE", "", VAL(1u), -1, ICON_AUTO);
-    if (m != LNP_PED_OFF)
-        fmt_int(val, (int32_t)(m & 0x7Fu));
-    draw_column(2, "NUM", m == LNP_PED_OFF ? "--" : val, "", m == LNP_PED_OFF ? C_DIM : VAL(2u), -1, ICON_AUTO);
+    draw_column(0, "CTRL", val, "", VAL(0u), -1, ICON_AUTO);
+    lnp_code_lbl(val, m);
+    draw_column(1, "CODE", val, "", VAL(1u), -1, ICON_AUTO);
+    if (lnp_rch[lnp_rsel])
+        fmt_int(val, lnp_rch[lnp_rsel]);
+    draw_column(2, "CH", lnp_rch[lnp_rsel] ? val : "SAME", "", m == LNP_PED_OFF ? C_DIM : VAL(2u), -1, ICON_AUTO);
     lnp_act_cols(3);
 }
 UI_SMALL static void lnp_knob_rmt(uint32_t g, uint32_t slot, int32_t steps)
 {
-    uint32_t m = lnp_rc[lnp_rsel], n = m == LNP_PED_OFF ? 0u : m & 0x7Fu;
-    int32_t ty = m == LNP_PED_OFF ? 2 : m < 128u ? 0 : 1;
-    if (g == GR_LRMT2) {
-        if (slot == 0u)
-            lnp_rctl = (uint8_t)clamp((int32_t)lnp_rctl + steps, 0, 17);
-        else if (slot == 1u)
-            lnp_rmode = (uint8_t)clamp((int32_t)lnp_rmode + steps, 0, 2);
-        else if (slot == 2u)
-            lnp_rch[lnp_rsel] = (uint8_t)clamp((int32_t)lnp_rch[lnp_rsel] + steps, 0, 16);
-        else if (slot == 3u && lnp_armed(0xD9u, "FACTORY MAP")) {
-            lnp_rmt_get(0);
-            ui_message("FACTORY MAP");
-        } else
-            return;
-        lnp_rmt_sync();
-        lnp_set_touch();
-        return;
-    }
+    (void)g;
     if (slot == 0u) {
         lnp_rsel = (uint8_t)clamp((int32_t)lnp_rsel + steps, 0, LNP_RC - 1);
         lnp_rlrn = 0, lnp_rpend = 0;
+        return;
+    }
+    if (slot == 2u && lnp_act_run) {                     /* INIT (SAVE twice): the factory map; the channels kept */
+        if (lnp_armed(0xD9u, "FACTORY MAP")) {
+            uint8_t p = lnp_play, d = lnp_pedset, mu = lnp_multi, c = lnp_rctl, md = lnp_rmode;
+            lnp_rmt_get(0);
+            lnp_play = p, lnp_pedset = d, lnp_multi = mu, lnp_rctl = c, lnp_rmode = md;
+            lnp_rmt_sync();
+            lnp_set_touch();
+            ui_message("FACTORY MAP");
+        }
         return;
     }
     if (slot == 3u) {                                    /* LEARN (SAVE): on; again: off. A standard one waiting: taken */
@@ -261,17 +259,112 @@ UI_SMALL static void lnp_knob_rmt(uint32_t g, uint32_t slot, int32_t steps)
             lnp_rmt_take(lnp_rpend, 1);
             return;
         }
-        lnp_rlrn = (uint16_t)(lnp_act_run ? !lnp_rlrn && lnp_rctl : steps > 0 && lnp_rctl);
-        ui_message(!lnp_rctl ? "REMOTE OFF: REMOTE 2" : lnp_rlrn ? "MOVE OR PRESS IT" : "LEARN OFF");
+        lnp_rlrn = (uint16_t)(lnp_act_run ? !lnp_rlrn && lnp_cch : steps > 0 && lnp_cch);
+        ui_message(!lnp_cch ? "CTRL CH OFF: GLO 3/8" : lnp_rlrn ? "MOVE OR PRESS IT" : "LEARN OFF");
         return;
     }
-    if (slot == 1u)
-        ty = clamp(ty + steps, 0, 2);
-    else if (slot == 2u && ty < 2)
-        n = (uint32_t)clamp((int32_t)n + steps, ty, 127);
+    if (slot == 1u)                                      /* CODE: OFF, C0..C127, N1..N127 (LEARN the way in) */
+        lnp_rc[lnp_rsel] = (uint8_t)lnp_code_step(lnp_rc[lnp_rsel], accel(EN_K1 + 1u, steps, 255));
+    else if (slot == 2u)                                 /* CH: SAME (CONTROL's) or its own */
+        lnp_rch[lnp_rsel] = (uint8_t)clamp((int32_t)lnp_rch[lnp_rsel] + steps, 0, 16);
     else
         return;
-    lnp_rc[lnp_rsel] = (uint8_t)(ty == 2 ? LNP_PED_OFF : ty ? 0x80u | (n ? n : 1u) : n);
     lnp_rmt_sync();
     lnp_set_touch();
 }
+
+/* GLO > MIDI CHANNELS (3/8, Jim 2026-12-05): PLAY, CTRL, PEDAL, MULTI; what each comes to */
+static const char *const LNP_CHN[3] = {"KEYS", "PADS KNOBS", "PEDALS"};
+UI_SMALL static void lnp_ch_lbl(char *b, uint32_t c)     /* "CH 5", "OFF" */
+{
+    if (!c) {
+        str_cpy(b, "OFF", 4);
+        return;
+    }
+    str_cpy(b, "CH ", 4);
+    fmt_int(b + 3, (int32_t)c);
+}
+UI_SMALL static void lnp_graph_mch(void)
+{
+    char b[12];
+    uint32_t i, e[3] = {lnp_pch, lnp_cch, lnp_mch};
+    for (i = 0; i < 3u; i++) {
+        cv_text(14, 4 + (int32_t)i * 17, &FONT_S, LNP_CHN[i], e[i] ? C_HI : C_DIM);
+        lnp_ch_lbl(b, e[i]);
+        cv_text(130, 4 + (int32_t)i * 17, &FONT_S, b, e[i] ? C_HI : C_DIM);
+    }
+    cv_text(14, 62, &FONT_S, "KEYS PLAY THE TRACK IN USE", C_GRAY);
+    cv_text(14, 80, &FONT_S, lnp_multi ? "MULTI: TRACK CH, GLO 5/8" : "ALL OTHER CHANNELS: IGNORED", C_DIM);
+}
+UI_SMALL static void lnp_cols_mch(void)
+{
+    char v[3][8];
+    uint8_t s[3] = {lnp_play >= 2u ? (uint8_t)(lnp_play - 1u) : 0u, lnp_rctl, lnp_pedset};
+    static const char *const L[3] = {"PLAY", "CTRL", "PEDAL"};
+    uint32_t i;
+    for (i = 0; i < 3u; i++) {
+        if (i && s[i] == 1u)
+            str_cpy(v[i], "SAME", 8);
+        else if (!s[i])
+            str_cpy(v[i], "OFF", 8);
+        else
+            fmt_int(v[i], (int32_t)s[i] - (i ? 1 : 0));
+        draw_column(i, L[i], v[i], "", VAL(i), -1, ICON_AUTO);
+    }
+    draw_column(3, "MULTI", lnp_multi ? "ON" : "OFF", "", VAL(3u), -1, ICON_AUTO);
+}
+UI_SMALL static void lnp_knob_mch(uint32_t slot, int32_t steps)
+{
+    if (slot == 0u)
+        lnp_play = (uint8_t)clamp((int32_t)lnp_play + steps, 1, 17);
+    else if (slot == 1u)
+        lnp_rctl = (uint8_t)clamp((int32_t)lnp_rctl + steps, 0, 17);
+    else if (slot == 2u)
+        lnp_pedset = (uint8_t)clamp((int32_t)lnp_pedset + steps, 0, 17);
+    else
+        lnp_multi = steps > 0;
+    lnp_plearn = 0, lnp_rlrn = 0;
+    lnp_rmt_sync();
+    lnp_ped_sync();
+    lnp_set_touch();
+}
+/* GLO > TRACK CH MULTI (5/8): each track's channel, in with MULTI, out always; never PLAY's, CTRL's, PEDAL's */
+UI_SMALL static void lnp_graph_tch(void)
+{
+    uint32_t i, x = 0;
+    for (i = 0; i < 4u; i++)
+        x |= (uint32_t)(LNP_CH_FREE((uint32_t)song.g[i < 3u ? G_CH1 + i : G_DRCH] - 1u) &&
+                        song.g[i < 3u ? G_CH1 + i : G_DRCH]) << i;
+    cv_text(14, 4, &FONT_S, lnp_multi ? "MULTI ON: EACH TRACK ALSO" : "MULTI OFF: KEYS ON PLAY ONLY", C_HI);
+    cv_text(14, 22, &FONT_S, lnp_multi ? "PLAYS FROM ITS CHANNEL" : "(MULTI: GLO 3/8)", C_GRAY);
+    cv_text(14, 44, &FONT_S, "MIDI OUT: EACH TRACK ON IT", C_GRAY);
+    if (x)
+        cv_text(14, 66, &FONT_S, "DIM: PLAY/CTRL/PEDAL'S CH", C_DIM);
+}
+UI_SMALL static void lnp_cols_tch(void)
+{
+    static const char *const L[4] = {"T1", "T2", "T3", "DR"};
+    uint32_t i;
+    for (i = 0; i < 4u; i++) {
+        int32_t c = song.g[i < 3u ? G_CH1 + i : G_DRCH];
+        char v[8];
+        if (c)
+            fmt_int(v, c);
+        draw_column(i, L[i], c ? v : "OFF", "", c && LNP_CH_FREE((uint32_t)c - 1u) ? C_DIM : VAL(i), -1, ICON_AUTO);
+    }
+}
+UI_SMALL static void lnp_knob_tch(uint32_t slot, int32_t steps)   /* (a setting of the unit: SLOOP's autosave) */
+{
+    uint32_t gi = slot < 3u ? G_CH1 + slot : G_DRCH;
+    int32_t c = song.g[gi], d = steps > 0 ? 1 : -1, n = steps < 0 ? -steps : steps;
+    while (n--) {
+        int32_t k = c + d;
+        while (k >= 1 && k <= 16 && LNP_CH_FREE((uint32_t)k - 1u))   /* (PLAY's, CTRL's, PEDAL's: skipped) */
+            k += d;
+        if (k < 0 || k > 16)
+            break;
+        c = k;
+    }
+    song.g[gi] = (int16_t)c;
+}
+

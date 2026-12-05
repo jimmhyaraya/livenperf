@@ -2927,6 +2927,8 @@ static void seq_tick(track_t *t, uint32_t adv)
 static track_t *midi_own(uint32_t ch)
 {
     uint32_t i;
+    if (LNP_CH_FREE(ch))                              /* (LIVEnPERF: PLAY, CONTROL, PEDAL are no track's) */
+        return 0;
     if (song.g[G_DRCH] && ch + 1u == (uint32_t)song.g[G_DRCH])
         return TDRUM;
     for (i = 0; i < NPART; i++)
@@ -2938,7 +2940,7 @@ static track_t *midi_own(uint32_t ch)
 static track_t *midi_track(uint32_t ch)
 {
     track_t *t = midi_own(ch);
-    return t ? t : song.g[G_CHOTH] ? 0 : TSEL;
+    return t ? t : LNP_CHOTH(ch) ? 0 : TSEL;           /* (LIVEnPERF: PLAY's channel, the selected) */
 }
 
 /* a channel that plays the selected track: its note-off goes to the track its note-on went to,
@@ -2960,7 +2962,7 @@ static track_t *midi_route(uint32_t ch, uint32_t note, int on)
     track_t *t = midi_own(ch);
     if (t)
         return t;                                     /* a track's own channel (GLO > MIDI, GLO > DRUMS > CH) */
-    if (song.g[G_CHOTH] && (on || !midi_sel_get(ch, note)))
+    if (LNP_CHOTH(ch) && (on || !midi_sel_get(ch, note)))   /* (LIVEnPERF: PLAY's channel, the selected) */
         return 0;                                     /* OTHER = OFF: nothing (a note-off only ends what a note-on of
                                                        * that channel started on the selected track, before) */
     t = TSEL;
