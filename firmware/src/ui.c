@@ -573,6 +573,7 @@ static uint32_t lnp_level(const page_t *p)
         return 2;
     case GR_LSCN:
     case GR_LSCN2:
+    case GR_LSCNF:
     case GR_LSCN3:
     case GR_LSCNL:
     case GR_LSCNN:

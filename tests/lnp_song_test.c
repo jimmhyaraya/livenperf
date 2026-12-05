@@ -889,6 +889,24 @@ int main(void)
         press(B_EDIT);
         CHECK(on_drum_page() && drum_page == 1u, "DR selected, SOUNDS, EDIT: KIT (%u)", drum_page);
         go_home();
+        {                                                /* review round 2: Jim N8 (USER SAVE: the sound's name), N9 */
+            char fn[16], un[16];
+            uint32_t sl = UP_SLOTS - 1u;
+            track_select(0);
+            song.playing = 0;
+            lnp_foot_name(0, fn);
+            up_ui(2, sl);
+            up_name(sl, un);
+            CHECK(up_used(sl) && !strcmp(un, fn), "N8: USER SAVE names the preset as the sound (%s / %s)", un, fn);
+            up_ui(1, sl);
+            open_page(GR_LSET);
+            lnp_slot = (uint8_t)((lnp_cur + 1u) % LNP_SONGS);
+            encs[panel.enc[EN_SELECT]] += 1;
+            frames(2);
+            CHECK(cur_page()->graph == GR_LLIB && lnp_slot == lnp_cur, "N9: SONGS opens on the song loaded (%u, %u)",
+                  (unsigned)lnp_slot, (unsigned)lnp_cur);
+            go_home();
+        }
         {                                                /* long review round 2 (Jim N1 N3 N5 N6 N7) */
             int16_t b0;
             uint32_t pf;
@@ -903,6 +921,17 @@ int main(void)
             lnp_seq_tap();
             frames(2);
             CHECK(on_drum_page() && is_drum(TSEL), "N3: GROOVES, SEQ: the GRID, on DR");
+            {                                            /* (review C2-3) the title: the groove in the steps */
+                char gt[24];
+                uint8_t gn = lnp_groove_now;
+                lnp_groove_now = 0;
+                lnp_grid_title(gt);
+                CHECK(!strcmp(gt, "GRV --"), "C2-3: no groove in the steps, GRID says GRV -- (%s)", gt);
+                lnp_groove_now = 1;
+                lnp_grid_title(gt);
+                CHECK(!strncmp(gt, "GRV 1/", 6), "C2-3: groove 1 in the steps, its name (%s)", gt);
+                lnp_groove_now = gn;
+            }
             press(B_HOME);
             frames(2);
             CHECK(!on_drum_page() && song.sel == 0u, "N3: out of the GRID, the track before it (T%u)", song.sel + 1u);
@@ -1054,6 +1083,115 @@ int main(void)
               "power cycle: 2 scenes, scene 1 loaded (eng %u)", trk[0].eng_req);
         lnp_scene_step(1);
         CHECK(lnp_scene == 1 && trk[0].eng_req == 5 && trk[1].p[P_MUTE] && TDRUM->p[P_MUTE], "next scene");
+        {                                                /* v0.3 (Jim): QUANT, FILL, COUNT IN, END, DROP */
+            uint32_t k, at, bar, col1 = lnp_scn[1].col, c, fills = 0;
+            lnp_scene_go(0);
+            bar = 2u * LNP_SIGE[lnp_sig_now % LNP_NSIG];  /* (sixteenths) */
+            lnp_scn[1].col |= 0x80u;                     /* PART 2: FILL */
+            lnp_quant = 1;
+            transport_req = 1;
+            frames(2);
+            CHECK(song.playing && !ci_on, "QUANT: PLAY (COUNT IN OFF: at once)");
+            for (k = 0; k < 400u && lnp_six() % bar != 5u; k++)
+                frames(1);
+            lnp_scene_step(1);
+            CHECK(lnp_scene == 0 && lnp_qscn == 1u && lnp_qat % bar == 0u && lnp_qat > lnp_six() && lnp_fill_s != LNP_S_NONE &&
+                  lnp_fill_e == lnp_qat, "QUANT 1 BAR: PART+ waits for the bar (%u, now %u), its fill armed", lnp_qat,
+                  lnp_six());
+            at = lnp_qat;
+            for (k = 0; k < 400u && lnp_scene == 0u; k++) {
+                if (lnp_six() + 4u >= at && lnp_dmask() != 0xFFFFu)
+                    fills++;
+                frames(1);
+            }
+            CHECK(lnp_scene == 1u && lnp_six() + 1u >= at && lnp_six() <= at + 1u && lnp_qscn == LNP_NONE,
+                  "QUANT: PART 2 on its bar (at %u, now %u)", at, lnp_six());
+            CHECK(fills > 0u && lnp_fill_s == LNP_S_NONE, "FILL: the last beat the fill's (%u frames), then done", fills);
+            for (k = 0; k < 400u && lnp_six() % bar != 3u; k++)
+                frames(1);
+            lnp_scene_step(-1);
+            CHECK(lnp_qscn == 0u && lnp_scene == 1u, "PART-: PART 1 waits (%u)", lnp_qscn);
+            lnp_scene_step(1);
+            CHECK(lnp_qscn == LNP_NONE && lnp_scene == 1u, "then PART+: the one playing, nothing waits (%u)", lnp_qscn);
+            lnp_quant = 0;
+            lnp_scene_step(-1);
+            CHECK(lnp_scene == 0u, "QUANT NOW: at once");
+            lnp_quant = 2;
+            lnp_scene_step(1);
+            CHECK(lnp_qscn == LNP_NONE || lnp_qat % (2u * bar) == 0u, "QUANT 2 BARS: on a 2-bar phrase (%u)", lnp_qat);
+            lnp_quant = 1;
+            lnp_qscn = LNP_NONE;
+            for (k = 0; k < LNP_SONGS && (k == lnp_cur || !lnp_used(k)); k++)
+                ;
+            if (k < LNP_SONGS) {                         /* a song, on the bar: it loads there and the music goes on */
+                uint32_t q = k, was = lnp_cur;
+                lnp_show = 1;
+                lnp_go(q);
+                at = lnp_qat;
+                CHECK(lnp_qsong && lnp_cue == q && lnp_cur == was, "QUANT: a song asked for waits for the bar");
+                for (k = 0; k < 400u && lnp_cur != q; k++)
+                    frames(1);
+                CHECK(lnp_cur == q && song.playing && lnp_six() + 1u >= at && lnp_six() <= at + 1u && !lnp_qsong,
+                      "QUANT: the song on its bar, still playing (at %u, now %u)", at, lnp_six());
+                lnp_show = 0;
+                lnp_load_now(was);
+                lnp_quant = 0;
+                lnp_scene_go(1);
+            }
+            lnp_quant = 0;
+            lnp_qpoll();
+            c = lnp_ped[LNP_PA_DROP];
+            CHECK(lnp_ped[LNP_PA_END] == 31u && c == 32u, "END, DROP: CC 31, 32 by default (%u %u)", lnp_ped[LNP_PA_END], c);
+            lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(c << 7 | 127u), lnp_mq_w++;
+            lnp_midi_poll();
+            CHECK(lnp_drop && lnp_dmask() == 0u, "DROP held: the drums' steps silent");
+            for (k = 0; k < 400u && lnp_six() % bar != 6u; k++)
+                frames(1);
+            lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(c << 7), lnp_mq_w++;
+            lnp_midi_poll();
+            at = lnp_drop_s;
+            CHECK(lnp_drop && at % bar == 0u && at > lnp_six(), "DROP let go: back on the one (%u)", at);
+            for (k = 0; k < 400u && lnp_drop; k++)
+                frames(1);
+            CHECK(!lnp_drop && lnp_six() >= at && lnp_six() <= at + 2u, "DROP: the drums back on the one (%u, %u)", at,
+                  lnp_six());
+            for (k = 0; k < 400u && lnp_six() % bar != 2u; k++)
+                frames(1);
+            lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(lnp_ped[LNP_PA_END] << 7 | 127u), lnp_mq_w++;
+            lnp_midi_poll();
+            at = lnp_end_s;
+            CHECK(at % bar == 0u && at > lnp_six(), "END: on the next one (%u)", at);
+            for (k = 0; k < 400u && song.playing; k++)
+                frames(1);
+            CHECK(!song.playing && lnp_six() >= at && lnp_six() <= at + 2u && lnp_end_s == LNP_S_NONE,
+                  "END: stopped on the one (%u, %u)", at, lnp_six());
+            lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(lnp_ped[LNP_PA_END] << 7), lnp_mq_w++;
+            lnp_midi_poll();
+            lnp_cin = 1;
+            frames(1);
+            transport_req = 1;
+            frames(3);
+            CHECK(!song.playing && ci_on, "COUNT IN: clicks first");
+            for (k = 0; k < 600u && !song.playing; k++)
+                frames(1);
+            at = (uint32_t)(240000u / (uint32_t)song.g[G_BPM] / 16u) * LNP_SIGE[lnp_sig_now % LNP_NSIG] / 8u;
+            CHECK(song.playing && k + 4u >= at && k <= at + 4u, "COUNT IN: a bar, then PLAY (%u frames, a bar %u)", k, at);
+            transport_req = 2;
+            frames(2);
+            lnp_cin = 0;
+            lnp_quant = 3;
+            lnp_cin = 1;
+            lnp_set_save();
+            lnp_quant = 0, lnp_cin = 0, lnp_ped[LNP_PA_END] = 7;
+            lnp_boot();
+            CHECK(lnp_quant == 3u && lnp_cin == 1u && lnp_ped[LNP_PA_END] == 31u, "QUANT, COUNT IN, END: kept with the set");
+            lnp_quant = 0, lnp_cin = 0;
+            frames(1);
+            lnp_scn[1].col = (uint8_t)col1;
+            lnp_set_save();
+            lnp_load_now(12);
+            lnp_scene_step(1);
+        }
         {                                                /* a reset that is not a power-on: the song and scene back */
             lnp_poll();
             lnp_warm = 1;

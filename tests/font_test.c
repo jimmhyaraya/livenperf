@@ -4,11 +4,14 @@
  * (assets/fonts/ter-u16b.bdf, read here); every glyph of FONT_S (1x, Latin-1) and FONT_L (2x) in several colours, at
  * several offsets (clipped at every edge of the canvas, and with a graph y offset), hashed, and the same through the
  * 4-bit format (anti-aliased fonts); the advance and bitmap widths (text_w: the layout of 2.5, unchanged); the data
- * size. Exit status: the number of failed checks. */
+ * size. Exit status: the number of failed checks.
+ * LIVEnPERF (2026-12-05, Jim): FONT_S holds ASCII only (32..126); every other character draws as '?', checked here
+ * against the BDF; the hashes below are of that font (the glyphs 32..126 the same pixels and widths as before). */
 #include <stdint.h>
-#define FONT_S_HASH 0x1c34aa9cu         /* Terminus Bold, capitals (2.6) */
-#define FONT_L_HASH 0x730ceccbu
-#define FONT_W_HASH 0x6840d800u         /* the widths of 2.5 (the regular font's): the same */
+#define FONT_S_HASH 0x6848c161u         /* Terminus Bold, capitals (2.6), ASCII (LIVEnPERF) */
+#define FONT_L_HASH 0xd1b0daa5u
+#define FONT_W_HASH 0xf29980c4u         /* the widths of 2.5 (the regular font's), of 32..126 */
+#define NG ((uint32_t)FONT_S.last - FONT_S.first + 1u)   /* FONT_S's glyphs */
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -70,7 +73,7 @@ static uint32_t capital(uint32_t c) { return (c >= 'a' && c <= 'z') || (c >= 0xE
 int main(int argc, char **argv)
 {
     uint32_t hs = render_all(&FONT_S, 255u), hl = render_all(&FONT_L, 95u), wsum = 0, c;
-    for (c = 0; c < 224u; c++) wsum = wsum * 31u + FONT_S.adv[c] * 7u + FONT_S.bw[c];
+    for (c = 0; c < NG; c++) wsum = wsum * 31u + FONT_S.adv[c] * 7u + FONT_S.bw[c];
     for (c = 0; c < 64u; c++) wsum = wsum * 31u + FONT_L.adv[c] * 7u + FONT_L.bw[c];
     if (argc > 1) {
         printf("%08x %08x %08x %u\n", hs, hl, wsum, (unsigned)sizeof FONT_S_DATA);
@@ -83,7 +86,7 @@ int main(int argc, char **argv)
         for (c = 32; got && c < 256u; c++) {
             uint32_t k = capital(c);
             if (c >= 127u && c < 160u) continue;            /* (C1 controls: '?') */
-            if (!bdf_has[k]) k = '?';
+            if (!bdf_has[k] || k > FONT_S.last) k = '?';    /* (LIVEnPERF: past ASCII, '?') */
             cv_begin(12, 16, 0);
             s[0] = (char)c;
             cv_text(FONT_PAD, 0, &FONT_S, s, 0xFFFFu);
@@ -94,7 +97,7 @@ int main(int argc, char **argv)
                 }
             n++;
         }
-        check(got && n == 191u && wrong == 0, "every character 32..255: the Terminus Bold pixels of its capital (ter-u16b.bdf)");
+        check(got && n == 191u && wrong == 0, "every character 32..255: Terminus Bold, its capital (past ASCII: '?')");
         cv_begin(240, 16, 0); cv_text(0, 0, &FONT_S, "kick snare h\xfcgelton", 0xFFFFu); x = hash_cv(1u);
         cv_begin(240, 16, 0); cv_text(0, 0, &FONT_S, "KICK SNARE H\xdcGELTON", 0xFFFFu);
         check(x == hash_cv(1u) && text_w(&FONT_S, "kick") == text_w(&FONT_S, "KICK"), "lower case shows as capitals, in the same place");
@@ -105,9 +108,12 @@ int main(int argc, char **argv)
     {   /* the 4-bit path (anti-aliased fonts) still draws: FONT_S unpacked to 2 pixels a byte, the same pixels */
         static uint8_t d4[21504];
         static uint16_t off4[224];
+        uint32_t n4 = 0;
         felucca_font_t s4 = FONT_S, l4 = FONT_L;
         uint32_t g, n = 0, y, xx;
-        for (g = 0; g < 224u; g++) {
+        for (g = 0; g < NG; g++)
+            n4 += FONT_S.h * ((FONT_S.bw[g] + 1u) / 2u);
+        for (g = 0; g < NG; g++) {
             uint32_t w = FONT_S.bw[g], bpr = (w + 1u) / 2u;
             off4[g] = (uint16_t)n;
             for (y = 0; y < FONT_S.h; y++)
@@ -119,10 +125,10 @@ int main(int argc, char **argv)
             n += FONT_S.h * bpr;
         }
         s4.data = l4.data = d4; s4.off = l4.off = off4; s4.bits = l4.bits = 0;
-        check(n == 21504u && render_all(&s4, 255u) == FONT_S_HASH && render_all(&l4, 95u) == FONT_L_HASH,
+        check(n == n4 && render_all(&s4, 255u) == FONT_S_HASH && render_all(&l4, 95u) == FONT_L_HASH,
               "the 4-bit format (anti-aliased fonts) still draws the same pixels");
     }
-    check(sizeof FONT_S_DATA == 5376u && FONT_S.bits == 1u, "the Terminus bitmaps at 1 bit a pixel: 5376 bytes (21504 at 4 bits)");
+    check(sizeof FONT_S_DATA == NG * 24u && NG == 95u && FONT_S.bits == 1u, "the Terminus bitmaps at 1 bit a pixel: 95 glyphs, 2280 bytes");
     printf("%s\n", bad ? "FONT TEST FAILED" : "font test passed");
     return bad;
 }

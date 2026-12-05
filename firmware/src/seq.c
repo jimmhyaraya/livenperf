@@ -1910,6 +1910,24 @@ static void drum_input(uint32_t lane, uint32_t lvl, uint32_t rat, int rec);
  * CC 20..29: song - / +, scene - / +, tap, scene 1..8 by value, sound - / +, latch, mute; a press from 64). Queued here
  * for the UI (lnp_song.c lnp_midi_poll); what is mapped, and the PCs of that channel, go nowhere else */
 #define LNP_MQ 8u
+/* LIVEnPERF v0.3 (Jim, the live functions 2..5): what plays on the transport's sixteenths (clk_beat * 4 + the
+ * sixteenth it is in): the FILL (snare and toms) over the last beat before a part waiting for its bar, END (a crash and
+ * a kick on the one, then STOP), DROP (the drums' steps silent; let go, back on the one); the COUNT IN's bar */
+#define LNP_S_NONE 0xFFFFFFFFu
+static volatile uint32_t lnp_fill_s = LNP_S_NONE, lnp_fill_e;   /* the fill's next hit, the sixteenth it leads to */
+static volatile uint32_t lnp_end_s = LNP_S_NONE;   /* END: the one it ends on */
+static volatile uint32_t lnp_drop_s = LNP_S_NONE;  /* DROP let go: the one the drums come back on */
+static volatile uint8_t lnp_drop;                  /* the drums' steps silent */
+static volatile uint8_t lnp_ci_e, lnp_ci_c;        /* COUNT IN: its bar in eighths (0: off), a click every c eighths */
+static uint32_t lnp_six(void) { return clk_beat * 4u + clk_pos / (BEAT_U / 4u); }
+static uint32_t lnp_dmask(void)                    /* the drum lanes the steps may play now */
+{
+    uint32_t s = lnp_six();
+    if (lnp_drop)
+        return 0u;
+    return lnp_fill_s != LNP_S_NONE && s + 4u >= lnp_fill_e && s < lnp_fill_e ? 0x0803u : 0xFFFFu;   /* (the fill's beat:
+                                                         * the kicks and the crash only) */
+}
 static volatile uint8_t lnp_mch, lnp_mpc_off;      /* the channel + 1 (0 OFF); 1: Program Change not taken */
 static volatile uint16_t lnp_mq[LNP_MQ];
 static uint8_t lnp_tap_hi;                         /* the TAP pedal is down (audio ISR) */
@@ -2828,6 +2846,7 @@ static void seq_stop(void)
     fill_held = 0;                                  /* STOP ends a fill, held or armed */
     fill_arm = 0;
     fill_bar_on = 0;
+    lnp_fill_s = lnp_end_s = lnp_drop_s = LNP_S_NONE;   /* (LIVEnPERF: what waited for a one) */
     song.playing = 0;
     for (i = 0; i < NTRK; i++) {
         seq_release(&trk[i]);
@@ -2948,7 +2967,7 @@ static void seq_step(track_t *t, const step_t *s, uint32_t slen, uint32_t skip)
 /* play one drum step: each lane a hit (skip: lanes already played by live recording, or rolling) */
 static void drum_step(track_t *t, const dstep_t *s, uint32_t skip)
 {
-    uint32_t l, m = dstep_mask(s) & ~skip & ~roll_lanes(t) & ~(uint32_t)drum_mute;
+    uint32_t l, m = dstep_mask(s) & ~skip & ~roll_lanes(t) & ~(uint32_t)drum_mute & lnp_dmask();
     seq_out_track_off(t);                           /* the last step's hits end here */
     for (l = 0; m; l++, m >>= 1)
         if (m & 1u) {
@@ -2965,7 +2984,7 @@ static void seq_ratchets(track_t *t, uint32_t into, uint32_t slen)
         return;                                     /* (its condition failed: no hit at all) */
     if (is_drum(t)) {
         const dstep_t *s = &t->dstep[t->seq_idx % NSTEP];
-        uint32_t m = dstep_mask(s) & ~roll_lanes(t) & ~(uint32_t)drum_mute;
+        uint32_t m = dstep_mask(s) & ~roll_lanes(t) & ~(uint32_t)drum_mute & lnp_dmask();
         for (i = 0; m; i++, m >>= 1) {
             uint32_t hits = 1u + dstep_rat(s, i), h, done;
             if (!(m & 1u) || hits == 1u)
@@ -3473,6 +3492,29 @@ static void clkout_block(uint32_t n)
     }
 }
 
+/* LIVEnPERF v0.3: the fill's hits, END, DROP's return, each on its sixteenth (one skipped by a TAP: not played) */
+static void lnp_grid_block(void)
+{
+    uint32_t s = lnp_six();
+    while (lnp_fill_s < lnp_fill_e && lnp_fill_s <= s) {
+        static const uint8_t FL[4] = {2, 2, 10, 9}, FV[4] = {76, 96, 104, 124};   /* snare, snare, high tom, low tom */
+        uint32_t k = (lnp_fill_s + 4u - lnp_fill_e) & 3u;
+        if (lnp_fill_s == s && !TDRUM->p[P_MUTE] && !lnp_drop)
+            trk_note_on(TDRUM, LANE_NOTE[FL[k]], FV[k]);
+        lnp_fill_s++;
+    }
+    if (lnp_fill_s >= lnp_fill_e)
+        lnp_fill_s = LNP_S_NONE;
+    if (s >= lnp_drop_s)
+        lnp_drop = 0, lnp_drop_s = LNP_S_NONE;
+    if (s >= lnp_end_s) {
+        lnp_end_s = LNP_S_NONE;
+        if (!TDRUM->p[P_MUTE])
+            trk_note_on(TDRUM, LANE_NOTE[11], 120), trk_note_on(TDRUM, LANE_NOTE[0], 120);   /* the crash, the kick */
+        seq_stop();
+    }
+}
+
 /* everything that happens between two rendered blocks: transport, input, the steps of every
  * track at the clock, the click, the rolls and the arps; then the clock moves on by n samples */
 static void events_block(uint32_t n)
@@ -3491,9 +3533,9 @@ static void events_block(uint32_t n)
             ft_close();                             /* (PLAY from elsewhere: the editor) */
         } else if (ci_on) {
             ci_on = 0;                              /* PLAY again during the count-in: back to armed */
-        } else if (!ext && rec_wait && rec_count && !song.playing && !mclk_on() &&
-                   !(project_empty() && !rec_tempo)) {
-            ci_on = 1;                              /* COUNT: one bar of clicks first (below) */
+        } else if (!ext && ((rec_wait && rec_count && !(project_empty() && !rec_tempo)) || lnp_ci_e) && !song.playing &&
+                   !mclk_on()) {
+            ci_on = 1;                              /* COUNT: one bar of clicks first (below; LIVEnPERF: COUNT IN) */
             ci_u = 0;
             ci_beat = 0;
             click_on(1);
@@ -3503,6 +3545,7 @@ static void events_block(uint32_t n)
                 rec_begin();                        /* PLAY while armed: record from the top */
         }
     } else if (transport_req == 2u) {
+        ci_on = 0;                                  /* (a count-in: STOP ends it too) */
         seq_stop();
         transport_req = 0;
         song.rec = 0;                               /* STOP ends the take (and the wait) */
@@ -3513,25 +3556,28 @@ static void events_block(uint32_t n)
         }
     }
     if (ci_on) {                                    /* the count-in: 4 beats at the tempo, then go */
-        if (!rec_wait || song.playing) {
+        if ((!rec_wait && !lnp_ci_e) || song.playing) {
             ci_on = 0;                              /* (REC cancelled it, or it started some other way) */
         } else {
-            uint32_t b;
+            uint32_t b, e = lnp_ci_e && !rec_wait;  /* (LIVEnPERF: the song's bar, in eighths) */
             ci_u += n * (uint32_t)song.g[G_BPM];
-            b = ci_u / BEAT_U;
-            if (b >= 4u) {
+            b = ci_u / (e ? BEAT_U / 2u : BEAT_U);
+            if (b >= (e ? lnp_ci_e : 4u)) {
                 ci_on = 0;
                 seq_start();
-                if (song.playing)
+                if (song.playing && rec_wait)
                     rec_begin();
             } else if (b != ci_beat) {
                 ci_beat = (uint8_t)b;
-                click_on(0);
+                if (!e || !(b % (lnp_ci_c ? lnp_ci_c : 2u)))
+                    click_on(0);
             }
         }
     }
     if (rec_wait && song.playing)
         rec_begin();                                /* started some other way: record now */
+    if (!LNP_SEQ_UI && song.playing)
+        lnp_grid_block();
     adv = mclk_on() && song.playing ? mclk_adv(n) : n * (uint32_t)song.g[G_BPM];   /* (after a START) */
     clkout_block(n);                                  /* (2.7) CLK OUT */
     ft_block();

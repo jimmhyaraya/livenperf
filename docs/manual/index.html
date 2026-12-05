@@ -151,7 +151,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <h1>LIVEnPERF Manual</h1>
   <p>Live-performance firmware for the M-VAVE FM-1 · version 0.2 · <a href="es/">Español</a></p>
   <p class="hero-tag">Songs, parts, a setlist and one-gesture changes: the FM-1 as an instrument in the band.</p>
-  <a class="cta" href="../emu/?v=3673e4ec">Try it in the emulator</a>
+  <a class="cta" href="../emu/?v=5b5560de">Try it in the emulator</a>
 </header>
 
 <main>
@@ -248,7 +248,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
       <li>MIDI 1 to 3: input and output channels, clock, channel filter (OTHER).</li>
       <li>MIDI 3 (GLO 5/7): SHOW channel, Program Change to navigate the show, and the drum map (DRMAP) <span class="new">NEW</span></li>
       <li>MIDI 4 (GLO 6/7): the pedal map, a CC or NOTE for each action, with LEARN <span class="new">NEW</span></li>
-      <li>GLOBAL: metronome (CLICK), tuning, SYNC (where the tempo comes from) and MIDI clock out. BPM and swing are each song's, on SONG. MASTER: ducking. SETUP: the unit's menu and the CPU meter.</li>
+      <li>GLOBAL: metronome (CLICK), tuning, SYNC (where the tempo comes from) and MIDI clock out. BPM and swing are each song's, on SONG. PLAY: QUANT, COUNT IN and ducking. SETUP: the unit's menu and the CPU meter.</li>
       <li>REHEARSAL and SHOW modes (hold HOME 3 s) and the STAGE screen <span class="new">NEW</span></li></ul></div>
     <div class="down">↓</div>
     <div class="lvl"><h4>Setlist <span class="new">NEW</span> <small>· one, up to 32 positions</small></h4><ul>
@@ -492,6 +492,16 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
     <li>At power-on in REHEARSAL, the STAGE screen opens with the setlist's first song (with an empty setlist, the first stored song). Changes not saved into a song are not brought back. <span class="new">NEW</span></li>
     <li>In SHOW, a tap of <span class="btn">HOME</span> shows the setlist (its footer: <b>SETLIST k/n</b>, where the show is); another tap goes back.</li>
   </ul>
+  <h3 id="live">On the bar: QUANT, COUNT IN, FILL, END and DROP <span class="new">NEW</span></h3>
+  <p><b>GLO → PLAY</b> (GLO 2/7) holds two settings, kept with the setlist: <b>QUANT</b> (KNOB 1) and <b>COUNT</b> (KNOB 2). KNOB 4 is DUCK, as before. Bars follow the song's time signature (NAME, KNOB 1) and are counted from PLAY.</p>
+  <ul>
+    <li><b>QUANT: NOW, 1 BAR, 2 BARS or 4 BARS.</b> With NOW, a part changes at once, as before. Otherwise a part asked for while the music plays (PART- / PART+ and PART# on the pedal, ENV / LFO on STAGE in SHOW, the STAGE layer) waits and comes in on the first beat of the next bar, or of the next 2- or 4-bar phrase. STAGE shows it blinking in the right half of the part's band (<b>&gt; CHORUS</b>). Asking again moves it on (two PART+: two parts ahead); asking for the part playing cancels it. A press on the bar's first sixteenth counts as on time: the part changes at once. KNOB 1 on the PARTS pages always changes at once.</li>
+    <li><b>Songs on the bar.</b> With QUANT on, a song asked for while playing (SONG- / SONG+, a PC, the setlist) loads on the bar and the music goes on, with its tempo and its first part. In REH with changes not saved, it waits for STOP, as with NOW.</li>
+    <li><b>COUNT IN: OFF or 1 BAR.</b> With 1 BAR, PLAY first clicks one bar (accent on the first beat; 6/8 and 12/8 click every dotted quarter) and then starts; STAGE shows COUNT. PLAY or STOP during the clicks cancels. A MIDI START from outside never counts in.</li>
+    <li><b>FILL, per part</b> (PARTS → <b>PART FILL</b>, KNOB 2): when QUANT brings in a part with FILL on and the drums are playing, the last beat before it is a fill (snare, snare, high tom, low tom, one per sixteenth); the groove keeps only its kicks and crash on that beat. Off by default.</li>
+    <li><b>END</b> (pedal, CC 31): the music ends on the next first beat with a crash and a kick, then stops. Again before it: cancelled. STAGE shows <b>&gt; END</b> in red.</li>
+    <li><b>DROP</b> (pedal, CC 32): while it is held, the drums' groove is silent and the rest goes on; let go, the drums come back on the next first beat. STAGE shows DROP in red. It needs a pedal that sends its release (a momentary CC, or a NOTE).</li>
+  </ul>
 </section>
 
 <section id="midi">
@@ -527,6 +537,8 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
       <tr><td>LATCH</td><td>CC 28</td><td>Holds a key on the selected track (the song's key, C4 up): its sound sustains, or its arpeggio or PAT keeps going. Again: lets it go. A song change also lets it go.</td></tr>
       <tr><td>MUTE</td><td>CC 29</td><td>Silences the FM-1 at once and lets every note go; STAGE shows MUTE in red. Again: the sound is back.</td></tr>
       <tr><td>PUNCH</td><td>CC 30</td><td>While held, the whole mix goes through the punch-in effect picked on STAGE's KNOB 4 (STUTTER by default); released, the mix is back.</td></tr>
+      <tr><td>END</td><td>CC 31</td><td>Ends the song on the next first beat: a crash and a kick, then STOP. Again before it: cancelled. <span class="new">NEW</span></td></tr>
+      <tr><td>DROP</td><td>CC 32</td><td>While held, the drums' groove is silent and the rest goes on; released, the drums come back on the next first beat. <span class="new">NEW</span></td></tr>
     </tbody>
   </table>
   </div>
@@ -569,7 +581,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 
 <section id="emulator">
   <h2>10. Using the emulator</h2>
-  <p>The <a href="../emu/?v=3673e4ec">emulator</a> runs the same firmware in the browser, without an FM-1. What you save stays in that browser. Computer keyboard shortcuts:</p>
+  <p>The <a href="../emu/?v=5b5560de">emulator</a> runs the same firmware in the browser, without an FM-1. What you save stays in that browser. Computer keyboard shortcuts:</p>
   <ul>
     <li><kbd>A</kbd> to <kbd>'</kbd>: white keys; <kbd>W</kbd> to <kbd>[</kbd>: black keys.</li>
     <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− and OCT+.</li>
@@ -598,47 +610,48 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 <li class="grp" style="list-style:none"><h4>Level 3 · Parts</h4></li>
 <li class="scr" value="11"><div class="row"><img src="nav/img/parts.png" alt="PARTS" loading="lazy"><div><b>11. PARTS</b><br>Each part with its number and name, and the sound of each synth track in it; + NEW (SAVE) adds a part. The pages after it edit the part picked here.</div></div></li>
 <li class="scr" value="12"><div class="row"><img src="nav/img/parts_2.png" alt="PARTS 2" loading="lazy"><div><b>12. PARTS 2</b><br>The part&#x27;s drums (OFF, KEYS or a groove), its effect sends (SND or DRY), and ERASE.</div></div></li>
-<li class="scr" value="13"><div class="row"><img src="nav/img/parts_3.png" alt="PARTS 3" loading="lazy"><div><b>13. PARTS 3</b><br>The arpeggiator of each track in the part.</div></div></li>
-<li class="scr" value="14"><div class="row"><img src="nav/img/part_link.png" alt="PART LINK" loading="lazy"><div><b>14. PART LINK</b><br>Which tracks the keys play together in the part.</div></div></li>
-<li class="scr" value="15"><div class="row"><img src="nav/img/part_name.png" alt="PART NAME" loading="lazy"><div><b>15. PART NAME</b><br>The part&#x27;s name and color.</div></div></li>
+<li class="scr" value="13"><div class="row"><img src="nav/img/part_fill.png" alt="PART FILL" loading="lazy"><div><b>13. PART FILL</b><br>FILL ON / OFF: a drum fill on the last beat before this part, when QUANT brings it in. <span class="new">NEW</span></div></div></li>
+<li class="scr" value="14"><div class="row"><img src="nav/img/parts_3.png" alt="PARTS 3" loading="lazy"><div><b>14. PARTS 3</b><br>The arpeggiator of each track in the part.</div></div></li>
+<li class="scr" value="15"><div class="row"><img src="nav/img/part_link.png" alt="PART LINK" loading="lazy"><div><b>15. PART LINK</b><br>Which tracks the keys play together in the part.</div></div></li>
+<li class="scr" value="16"><div class="row"><img src="nav/img/part_name.png" alt="PART NAME" loading="lazy"><div><b>16. PART NAME</b><br>The part&#x27;s name and color.</div></div></li>
 <li class="grp" style="list-style:none"><h4>Level 4 · Sounds and grooves</h4></li>
-<li class="scr" value="16"><div class="row"><img src="nav/img/sounds.png" alt="SOUNDS" loading="lazy"><div><b>16. SOUNDS</b><br>The song&#x27;s 7 sounds: listen, LEVEL (on the drum sound, the drums&#x27; level), load onto a track (TO), store, clear, INIT (the track&#x27;s sound to its starting point); SAVE edits the sound.</div></div></li>
-<li class="scr" value="17"><div class="row"><img src="nav/img/grooves.png" alt="GROOVES" loading="lazy"><div><b>17. GROOVES</b><br>The 22 built-in grooves and the 8 user ones, counted on KNOB 1 (GRV 5/30): listen, load, save and clear.</div></div></li>
-<li class="scr" value="18"><div class="row"><img src="nav/img/drums_grid.png" alt="DRUMS GRID" loading="lazy"><div><b>18. DRUMS GRID</b><br>The drum track&#x27;s step grid (white keys = steps), to make user grooves; the groove on its top line (GRV k/30), footer GRID 1/1; leaving it gives back the track selected before.</div></div></li>
+<li class="scr" value="17"><div class="row"><img src="nav/img/sounds.png" alt="SOUNDS" loading="lazy"><div><b>17. SOUNDS</b><br>The song&#x27;s 7 sounds: listen, LEVEL (on the drum sound, the drums&#x27; level), load onto a track (TO), store, clear, INIT (the track&#x27;s sound to its starting point); SAVE edits the sound.</div></div></li>
+<li class="scr" value="18"><div class="row"><img src="nav/img/grooves.png" alt="GROOVES" loading="lazy"><div><b>18. GROOVES</b><br>The 22 built-in grooves and the 8 user ones, counted on KNOB 1 (GRV 5/30): listen, load, save and clear.</div></div></li>
+<li class="scr" value="19"><div class="row"><img src="nav/img/drums_grid.png" alt="DRUMS GRID" loading="lazy"><div><b>19. DRUMS GRID</b><br>The drum track&#x27;s step grid (white keys = steps), to make user grooves; the groove on its top line (GRV k/30), footer GRID 1/1; leaving it gives back the track selected before.</div></div></li>
 <li class="grp" style="list-style:none"><h4>Level 5 · The sound (selected track; the footer says SND EDIT, SND ENV, SND LFO, SND FX, SND SEL, SND ARP)</h4></li>
-<li class="scr" value="19"><div class="row"><img src="nav/img/edit_1.png" alt="EDIT 1" loading="lazy"><div><b>19. EDIT 1</b><br>The engine&#x27;s first four settings (their names change with the engine).</div></div></li>
-<li class="scr" value="20"><div class="row"><img src="nav/img/edit_2.png" alt="EDIT 2" loading="lazy"><div><b>20. EDIT 2</b><br>The engine&#x27;s next four settings.</div></div></li>
-<li class="scr" value="21"><div class="row"><img src="nav/img/edit_filter.png" alt="FILTER (EDIT)" loading="lazy"><div><b>21. FILTER (EDIT)</b><br>The filter type (ANALOG engine only); cutoff, resonance and key tracking are on EDIT 2.</div></div></li>
-<li class="scr" value="22"><div class="row"><img src="nav/img/voice.png" alt="VOICE" loading="lazy"><div><b>22. VOICE</b><br>Voice mode (mono, poly, unison), glide, glide mode and note priority.</div></div></li>
-<li class="scr" value="23"><div class="row"><img src="nav/img/voice_2.png" alt="VOICE 2" loading="lazy"><div><b>23. VOICE 2</b><br>Voice allocation, detune, pan and mute.</div></div></li>
-<li class="scr" value="24"><div class="row"><img src="nav/img/env.png" alt="ENV" loading="lazy"><div><b>24. ENV</b><br>The envelope: attack, decay, sustain and release.</div></div></li>
-<li class="scr" value="25"><div class="row"><img src="nav/img/env_dest.png" alt="ENV DEST" loading="lazy"><div><b>25. ENV DEST</b><br>How much the envelope moves the filter, the pitch and the shape; times in note values.</div></div></li>
-<li class="scr" value="26"><div class="row"><img src="nav/img/lfo.png" alt="LFO" loading="lazy"><div><b>26. LFO</b><br>Rate, wave, phase and fade-in.</div></div></li>
-<li class="scr" value="27"><div class="row"><img src="nav/img/lfo_2.png" alt="LFO 2" loading="lazy"><div><b>27. LFO 2</b><br>Sync to tempo, retrigger and polarity.</div></div></li>
-<li class="scr" value="28"><div class="row"><img src="nav/img/lfo_dest.png" alt="LFO DEST" loading="lazy"><div><b>28. LFO DEST</b><br>How much the LFO moves pitch, filter, shape and volume.</div></div></li>
-<li class="scr" value="29"><div class="row"><img src="nav/img/fx.png" alt="FX" loading="lazy"><div><b>29. FX</b><br>The track&#x27;s distortion, chorus, delay and reverb amounts.</div></div></li>
-<li class="scr" value="30"><div class="row"><img src="nav/img/filter.png" alt="FILTER (FX)" loading="lazy"><div><b>30. FILTER (FX)</b><br>The track&#x27;s filter.</div></div></li>
-<li class="scr" value="31"><div class="row"><img src="nav/img/slicer.png" alt="SLICER" loading="lazy"><div><b>31. SLICER</b><br>A rhythmic volume cut: on, pattern, rate and depth.</div></div></li>
-<li class="scr" value="32"><div class="row"><img src="nav/img/insert.png" alt="INSERT" loading="lazy"><div><b>32. INSERT</b><br>The track&#x27;s insert effect: type and three settings.</div></div></li>
-<li class="scr" value="33"><div class="row"><img src="nav/img/insert_2.png" alt="INSERT 2" loading="lazy"><div><b>33. INSERT 2</b><br>The insert effect&#x27;s dry / wet mix.</div></div></li>
-<li class="scr" value="34"><div class="row"><img src="nav/img/dly.png" alt="DLY" loading="lazy"><div><b>34. DLY</b><br>The shared delay: time, feedback, color and level (whole unit).</div></div></li>
-<li class="scr" value="35"><div class="row"><img src="nav/img/rev_cho.png" alt="REV/CHO" loading="lazy"><div><b>35. REV/CHO</b><br>The shared reverb (size, damping) and chorus (rate, depth) (whole unit).</div></div></li>
-<li class="scr" value="36"><div class="row"><img src="nav/img/sel.png" alt="SEL" loading="lazy"><div><b>36. SEL</b><br>Key, scale, note quantize and chord.</div></div></li>
-<li class="scr" value="37"><div class="row"><img src="nav/img/sel_2.png" alt="SEL 2" loading="lazy"><div><b>37. SEL 2</b><br>Transpose, strum and voice leading of the chords.</div></div></li>
-<li class="scr" value="38"><div class="row"><img src="nav/img/arp.png" alt="ARP" loading="lazy"><div><b>38. ARP</b><br>Arpeggiator: mode, rate, octaves and gate.</div></div></li>
-<li class="scr" value="39"><div class="row"><img src="nav/img/arp_2.png" alt="ARP 2" loading="lazy"><div><b>39. ARP 2</b><br>Arpeggiator: swing, probability, HOLD and note order.</div></div></li>
-<li class="scr" value="40"><div class="row"><img src="nav/img/arp_pat.png" alt="ARP PAT" loading="lazy"><div><b>40. ARP PAT</b><br>The fixed-note pattern: REC, MODE, UNDO and CLEAR.</div></div></li>
-<li class="scr" value="41"><div class="row"><img src="nav/img/drums_kit.png" alt="DRUMS KIT" loading="lazy"><div><b>41. DRUMS KIT</b><br>The drum track&#x27;s kit, level, reverb and pan, with the 16 pads (footer SND KIT 1/2). Level and reverb are kept in the song&#x27;s drum sound.</div></div></li>
-<li class="scr" value="42"><div class="row"><img src="nav/img/drums_sound.png" alt="DRUMS SOUND" loading="lazy"><div><b>42. DRUMS SOUND</b><br>One drum sound of the kit: its tune and decay, and the drums&#x27; level (footer SND KIT 2/2).</div></div></li>
+<li class="scr" value="20"><div class="row"><img src="nav/img/edit_1.png" alt="EDIT 1" loading="lazy"><div><b>20. EDIT 1</b><br>The engine&#x27;s first four settings (their names change with the engine).</div></div></li>
+<li class="scr" value="21"><div class="row"><img src="nav/img/edit_2.png" alt="EDIT 2" loading="lazy"><div><b>21. EDIT 2</b><br>The engine&#x27;s next four settings.</div></div></li>
+<li class="scr" value="22"><div class="row"><img src="nav/img/edit_filter.png" alt="FILTER (EDIT)" loading="lazy"><div><b>22. FILTER (EDIT)</b><br>The filter type (ANALOG engine only); cutoff, resonance and key tracking are on EDIT 2.</div></div></li>
+<li class="scr" value="23"><div class="row"><img src="nav/img/voice.png" alt="VOICE" loading="lazy"><div><b>23. VOICE</b><br>Voice mode (mono, poly, unison), glide, glide mode and note priority.</div></div></li>
+<li class="scr" value="24"><div class="row"><img src="nav/img/voice_2.png" alt="VOICE 2" loading="lazy"><div><b>24. VOICE 2</b><br>Voice allocation, detune, pan and mute.</div></div></li>
+<li class="scr" value="25"><div class="row"><img src="nav/img/env.png" alt="ENV" loading="lazy"><div><b>25. ENV</b><br>The envelope: attack, decay, sustain and release.</div></div></li>
+<li class="scr" value="26"><div class="row"><img src="nav/img/env_dest.png" alt="ENV DEST" loading="lazy"><div><b>26. ENV DEST</b><br>How much the envelope moves the filter, the pitch and the shape; times in note values.</div></div></li>
+<li class="scr" value="27"><div class="row"><img src="nav/img/lfo.png" alt="LFO" loading="lazy"><div><b>27. LFO</b><br>Rate, wave, phase and fade-in.</div></div></li>
+<li class="scr" value="28"><div class="row"><img src="nav/img/lfo_2.png" alt="LFO 2" loading="lazy"><div><b>28. LFO 2</b><br>Sync to tempo, retrigger and polarity.</div></div></li>
+<li class="scr" value="29"><div class="row"><img src="nav/img/lfo_dest.png" alt="LFO DEST" loading="lazy"><div><b>29. LFO DEST</b><br>How much the LFO moves pitch, filter, shape and volume.</div></div></li>
+<li class="scr" value="30"><div class="row"><img src="nav/img/fx.png" alt="FX" loading="lazy"><div><b>30. FX</b><br>The track&#x27;s distortion, chorus, delay and reverb amounts.</div></div></li>
+<li class="scr" value="31"><div class="row"><img src="nav/img/filter.png" alt="FILTER (FX)" loading="lazy"><div><b>31. FILTER (FX)</b><br>The track&#x27;s filter.</div></div></li>
+<li class="scr" value="32"><div class="row"><img src="nav/img/slicer.png" alt="SLICER" loading="lazy"><div><b>32. SLICER</b><br>A rhythmic volume cut: on, pattern, rate and depth.</div></div></li>
+<li class="scr" value="33"><div class="row"><img src="nav/img/insert.png" alt="INSERT" loading="lazy"><div><b>33. INSERT</b><br>The track&#x27;s insert effect: type and three settings.</div></div></li>
+<li class="scr" value="34"><div class="row"><img src="nav/img/insert_2.png" alt="INSERT 2" loading="lazy"><div><b>34. INSERT 2</b><br>The insert effect&#x27;s dry / wet mix.</div></div></li>
+<li class="scr" value="35"><div class="row"><img src="nav/img/dly.png" alt="DLY" loading="lazy"><div><b>35. DLY</b><br>The shared delay: time, feedback, color and level (whole unit).</div></div></li>
+<li class="scr" value="36"><div class="row"><img src="nav/img/rev_cho.png" alt="REV/CHO" loading="lazy"><div><b>36. REV/CHO</b><br>The shared reverb (size, damping) and chorus (rate, depth) (whole unit).</div></div></li>
+<li class="scr" value="37"><div class="row"><img src="nav/img/sel.png" alt="SEL" loading="lazy"><div><b>37. SEL</b><br>Key, scale, note quantize and chord.</div></div></li>
+<li class="scr" value="38"><div class="row"><img src="nav/img/sel_2.png" alt="SEL 2" loading="lazy"><div><b>38. SEL 2</b><br>Transpose, strum and voice leading of the chords.</div></div></li>
+<li class="scr" value="39"><div class="row"><img src="nav/img/arp.png" alt="ARP" loading="lazy"><div><b>39. ARP</b><br>Arpeggiator: mode, rate, octaves and gate.</div></div></li>
+<li class="scr" value="40"><div class="row"><img src="nav/img/arp_2.png" alt="ARP 2" loading="lazy"><div><b>40. ARP 2</b><br>Arpeggiator: swing, probability, HOLD and note order.</div></div></li>
+<li class="scr" value="41"><div class="row"><img src="nav/img/arp_pat.png" alt="ARP PAT" loading="lazy"><div><b>41. ARP PAT</b><br>The fixed-note pattern: REC, MODE, UNDO and CLEAR.</div></div></li>
+<li class="scr" value="42"><div class="row"><img src="nav/img/drums_kit.png" alt="DRUMS KIT" loading="lazy"><div><b>42. DRUMS KIT</b><br>The drum track&#x27;s kit, level, reverb and pan, with the 16 pads (footer SND KIT 1/2). Level and reverb are kept in the song&#x27;s drum sound.</div></div></li>
+<li class="scr" value="43"><div class="row"><img src="nav/img/drums_sound.png" alt="DRUMS SOUND" loading="lazy"><div><b>43. DRUMS SOUND</b><br>One drum sound of the kit: its tune and decay, and the drums&#x27; level (footer SND KIT 2/2).</div></div></li>
 <li class="grp" style="list-style:none"><h4>The unit · GLO</h4></li>
-<li class="scr" value="43"><div class="row"><img src="nav/img/global.png" alt="GLOBAL" loading="lazy"><div><b>43. GLOBAL</b><br>The metronome (CLICK), the tuning, SYNC (where the tempo comes from) and the MIDI clock out. BPM and swing belong to each song: they are on SONG.</div></div></li>
-<li class="scr" value="44"><div class="row"><img src="nav/img/master.png" alt="MASTER" loading="lazy"><div><b>44. MASTER</b><br>Ducking: the synths dip with the kick. The filter and the dust are on the STAGE knobs.</div></div></li>
-<li class="scr" value="45"><div class="row"><img src="nav/img/midi.png" alt="MIDI" loading="lazy"><div><b>45. MIDI</b><br>The MIDI channel of each track and of the drums.</div></div></li>
-<li class="scr" value="46"><div class="row"><img src="nav/img/midi_2.png" alt="MIDI 2" loading="lazy"><div><b>46. MIDI 2</b><br>MIDI in, other channels, MIDI out and pitch bend.</div></div></li>
-<li class="scr" value="47"><div class="row"><img src="nav/img/midi_3.png" alt="MIDI 3" loading="lazy"><div><b>47. MIDI 3</b> (GLO 5/7)<br>The SHOW channel, Program Change to pick songs, and DRMAP (how incoming notes reach the drum sounds).</div></div></li>
-<li class="scr" value="48"><div class="row"><img src="nav/img/midi_4.png" alt="MIDI 4" loading="lazy"><div><b>48. MIDI 4</b> (GLO 6/7)<br>The pedal map: a CC or NOTE for each action (PUNCH included), with LEARN.</div></div></li>
-<li class="scr" value="49"><div class="row"><img src="nav/img/setup.png" alt="SETUP" loading="lazy"><div><b>49. SETUP</b><br>The door to the unit&#x27;s menu (SAVE opens it), and the CPU meter (USB connected).</div></div></li>
-<li class="scr" value="50"><div class="row"><img src="nav/img/menu.png" alt="MENU" loading="lazy"><div><b>50. MENU</b><br>Screen, lights, audio (mono / stereo), more (filter resonance, calibration) and about, with the pages' header and footer (SETUP 1/5). SAVE runs what the cursor is on; HOME closes it.</div></div></li>
+<li class="scr" value="44"><div class="row"><img src="nav/img/global.png" alt="GLOBAL" loading="lazy"><div><b>44. GLOBAL</b><br>The metronome (CLICK), the tuning, SYNC (where the tempo comes from) and the MIDI clock out. BPM and swing belong to each song: they are on SONG.</div></div></li>
+<li class="scr" value="45"><div class="row"><img src="nav/img/play.png" alt="PLAY" loading="lazy"><div><b>45. PLAY</b><br>QUANT (parts and songs on the bar), COUNT IN (a bar of clicks before PLAY) and DUCK (the synths dip with the kick).</div></div></li>
+<li class="scr" value="46"><div class="row"><img src="nav/img/midi.png" alt="MIDI" loading="lazy"><div><b>46. MIDI</b><br>The MIDI channel of each track and of the drums.</div></div></li>
+<li class="scr" value="47"><div class="row"><img src="nav/img/midi_2.png" alt="MIDI 2" loading="lazy"><div><b>47. MIDI 2</b><br>MIDI in, other channels, MIDI out and pitch bend.</div></div></li>
+<li class="scr" value="48"><div class="row"><img src="nav/img/midi_3.png" alt="MIDI 3" loading="lazy"><div><b>48. MIDI 3</b> (GLO 5/7)<br>The SHOW channel, Program Change to pick songs, and DRMAP (how incoming notes reach the drum sounds).</div></div></li>
+<li class="scr" value="49"><div class="row"><img src="nav/img/midi_4.png" alt="MIDI 4" loading="lazy"><div><b>49. MIDI 4</b> (GLO 6/7)<br>The pedal map: a CC or NOTE for each action (PUNCH, END and DROP included), with LEARN.</div></div></li>
+<li class="scr" value="50"><div class="row"><img src="nav/img/setup.png" alt="SETUP" loading="lazy"><div><b>50. SETUP</b><br>The door to the unit&#x27;s menu (SAVE opens it), and the CPU meter (USB connected).</div></div></li>
+<li class="scr" value="51"><div class="row"><img src="nav/img/menu.png" alt="MENU" loading="lazy"><div><b>51. MENU</b><br>Screen, lights, audio (mono / stereo), more (filter resonance, calibration) and about, with the pages' header and footer (SETUP 1/5). SAVE runs what the cursor is on; HOME closes it.</div></div></li>
   </ol>
 </section>
 </main>

@@ -815,6 +815,7 @@ UI_SMALL static void draw_graph(void)
         case GR_LSND:
         case GR_LSCN:
         case GR_LSCN2:
+        case GR_LSCNF:
         case GR_LSCN3:
         case GR_LSCNL:
         case GR_LSCNN:
@@ -822,6 +823,7 @@ UI_SMALL static void draw_graph(void)
         case GR_LGRV:
         case GR_LPED:
         case GR_LMIDI:
+        case GR_LPLAY:
         case GR_LSETUP:
             cv_oy = 0;
             lnp_graph(pg->graph);

@@ -151,7 +151,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <h1>Manual de LIVEnPERF</h1>
   <p>Firmware para tocar en vivo con el M-VAVE FM-1 · versión 0.2 · <a href="../">English</a></p>
   <p class="hero-tag">Canciones, partes, setlist y cambios con un solo gesto: el FM-1 como un instrumento más de la banda.</p>
-  <a class="cta" href="../../emu/?v=3673e4ec">Probar en el emulador</a>
+  <a class="cta" href="../../emu/?v=5b5560de">Probar en el emulador</a>
 </header>
 
 <main>
@@ -248,7 +248,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
       <li>MIDI 1 a 3: canales de entrada y salida, reloj, filtro de canal (OTHER).</li>
       <li>MIDI 3 (GLO 5/7): canal SHOW, Program Change para navegar el show y el mapa de batería (DRMAP) <span class="new">NEW</span></li>
       <li>MIDI 4 (GLO 6/7): mapa de la pedalera, un CC o NOTE por acción, con LEARN <span class="new">NEW</span></li>
-      <li>GLOBAL: metrónomo (CLICK), afinación, SYNC (de dónde viene el tempo) y salida de reloj MIDI. El BPM y el swing son de cada canción, en SONG. MASTER: ducking. SETUP: el menú del equipo y la medición de CPU.</li>
+      <li>GLOBAL: metrónomo (CLICK), afinación, SYNC (de dónde viene el tempo) y salida de reloj MIDI. El BPM y el swing son de cada canción, en SONG. PLAY: QUANT, COUNT IN y ducking. SETUP: el menú del equipo y la medición de CPU.</li>
       <li>Modos ENSAYO y SHOW (mantener HOME 3 s) y pantalla ESCENARIO <span class="new">NEW</span></li></ul></div>
     <div class="down">↓</div>
     <div class="lvl"><h4>Setlist <span class="new">NEW</span> <small>· uno, hasta 32 posiciones</small></h4><ul>
@@ -492,6 +492,16 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
     <li>Al encender en ENSAYO, se abre la pantalla ESCENARIO con la primera canción del setlist (con el setlist vacío, la primera canción guardada). Los cambios que no se guardaron en una canción no se recuperan. <span class="new">NEW</span></li>
     <li>En SHOW, un toque de <span class="btn">HOME</span> muestra el setlist (su pie: <b>SETLIST k/n</b>, en qué punto va el show); otro toque vuelve.</li>
   </ul>
+  <h3 id="live">A tiempo: QUANT, COUNT IN, FILL, END y DROP <span class="new">NEW</span></h3>
+  <p><b>GLO → PLAY</b> (GLO 2/7) tiene dos ajustes, que se guardan con el setlist: <b>QUANT</b> (KNOB 1) y <b>COUNT</b> (KNOB 2). KNOB 4 es DUCK, como antes. Los compases siguen el compás de la canción (NAME, KNOB 1) y se cuentan desde PLAY.</p>
+  <ul>
+    <li><b>QUANT: NOW, 1 BAR, 2 BARS o 4 BARS.</b> Con NOW, la parte cambia en el acto, como antes. Si no, una parte pedida con la música sonando (PART- / PART+ y PART# en la pedalera, ENV / LFO en ESCENARIO en SHOW, la capa STAGE) espera y entra en el primer tiempo del compás siguiente, o de la frase siguiente de 2 o 4 compases. ESCENARIO la muestra parpadeando en la mitad derecha de la franja de la parte (<b>&gt; CHORUS</b>). Pedir otra vez la adelanta (dos PART+: dos partes más allá); pedir la parte que suena la cancela. Un toque en la primera semicorchea del compás cuenta como a tiempo: la parte cambia en el acto. KNOB 1 en las páginas PARTS cambia siempre en el acto.</li>
+    <li><b>Canciones a tiempo.</b> Con QUANT activo, una canción pedida con la música sonando (SONG- / SONG+, un PC, el setlist) se carga en el compás y la música sigue, con su tempo y su primera parte. En ENSAYO con cambios sin guardar, espera a STOP, igual que con NOW.</li>
+    <li><b>COUNT IN: OFF o 1 BAR.</b> Con 1 BAR, PLAY primero marca un compás de click (acento en el primer tiempo; 6/8 y 12/8 marcan cada negra con puntillo) y luego arranca; ESCENARIO muestra COUNT. PLAY o STOP durante el click lo cancela. Un START MIDI externo nunca hace cuenta previa.</li>
+    <li><b>FILL, por parte</b> (PARTS → <b>PART FILL</b>, KNOB 2): cuando QUANT trae una parte con FILL activo y la batería suena, el último tiempo antes de ella es un redoble (caja, caja, tom agudo, tom grave, uno por semicorchea); en ese tiempo el groove conserva solo sus bombos y su crash. Viene apagado.</li>
+    <li><b>END</b> (pedal, CC 31): la música termina en el próximo primer tiempo con un crash y un bombo, y se detiene. Otra vez antes de eso: se cancela. ESCENARIO muestra <b>&gt; END</b> en rojo.</li>
+    <li><b>DROP</b> (pedal, CC 32): mientras se mantiene, el groove de la batería se calla y el resto sigue; al soltar, la batería vuelve en el próximo primer tiempo. ESCENARIO muestra DROP en rojo. Necesita un pedal que mande cuando se suelta (un CC momentáneo, o una NOTE).</li>
+  </ul>
 </section>
 
 <section id="midi">
@@ -527,6 +537,8 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
       <tr><td>LATCH</td><td>CC 28</td><td>Mantiene una tecla en la pista seleccionada (la tónica de la canción desde C4): su sonido queda sostenido, o su arpegio o PAT sigue sonando. Otra vez: la suelta. Un cambio de canción también la suelta.</td></tr>
       <tr><td>MUTE</td><td>CC 29</td><td>Silencia el FM-1 de inmediato y suelta todas las notas; STAGE muestra MUTE en rojo. Otra vez: vuelve el sonido.</td></tr>
       <tr><td>PUNCH</td><td>CC 30</td><td>Mientras se mantiene, toda la mezcla pasa por el efecto punch-in elegido en la KNOB 4 de STAGE (STUTTER por defecto); al soltar, vuelve la mezcla.</td></tr>
+      <tr><td>END</td><td>CC 31</td><td>Termina la canción en el próximo primer tiempo: un crash y un bombo, y luego STOP. Otra vez antes de eso: se cancela. <span class="new">NEW</span></td></tr>
+      <tr><td>DROP</td><td>CC 32</td><td>Mientras se mantiene, el groove de la batería se calla y el resto sigue; al soltar, la batería vuelve en el próximo primer tiempo. <span class="new">NEW</span></td></tr>
     </tbody>
   </table>
   </div>
@@ -569,7 +581,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 
 <section id="emulador">
   <h2>10. Usar el emulador</h2>
-  <p>El <a href="../../emu/?v=3673e4ec">emulador</a> corre el mismo firmware en el navegador, sin FM-1. Lo que se guarda queda en ese navegador. Atajos del teclado del computador:</p>
+  <p>El <a href="../../emu/?v=5b5560de">emulador</a> corre el mismo firmware en el navegador, sin FM-1. Lo que se guarda queda en ese navegador. Atajos del teclado del computador:</p>
   <ul>
     <li><kbd>A</kbd> a <kbd>'</kbd>: teclas blancas; <kbd>W</kbd> a <kbd>[</kbd>: negras.</li>
     <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− y OCT+.</li>
@@ -598,47 +610,48 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 <li class="grp" style="list-style:none"><h4>Nivel 3 · Partes</h4></li>
 <li class="scr" value="11"><div class="row"><img src="../nav/img/parts.png" alt="PARTS" loading="lazy"><div><b>11. PARTS</b><br>Cada parte con su número y nombre, y el sonido de cada pista de sintetizador en ella; + NEW (SAVE) agrega una parte. Las páginas siguientes editan la parte elegida aquí.</div></div></li>
 <li class="scr" value="12"><div class="row"><img src="../nav/img/parts_2.png" alt="PARTS 2" loading="lazy"><div><b>12. PARTS 2</b><br>La batería de la parte (OFF, KEYS o un groove), sus envíos de efectos (SND o DRY) y ERASE.</div></div></li>
-<li class="scr" value="13"><div class="row"><img src="../nav/img/parts_3.png" alt="PARTS 3" loading="lazy"><div><b>13. PARTS 3</b><br>El arpegiador de cada pista en la parte.</div></div></li>
-<li class="scr" value="14"><div class="row"><img src="../nav/img/part_link.png" alt="PART LINK" loading="lazy"><div><b>14. PART LINK</b><br>Qué pistas tocan juntas las teclas en la parte.</div></div></li>
-<li class="scr" value="15"><div class="row"><img src="../nav/img/part_name.png" alt="PART NAME" loading="lazy"><div><b>15. PART NAME</b><br>El nombre y el color de la parte.</div></div></li>
+<li class="scr" value="13"><div class="row"><img src="../nav/img/part_fill.png" alt="PART FILL" loading="lazy"><div><b>13. PART FILL</b><br>FILL ON / OFF: un redoble de batería en el último tiempo antes de esta parte, cuando QUANT la trae. <span class="new">NEW</span></div></div></li>
+<li class="scr" value="14"><div class="row"><img src="../nav/img/parts_3.png" alt="PARTS 3" loading="lazy"><div><b>14. PARTS 3</b><br>El arpegiador de cada pista en la parte.</div></div></li>
+<li class="scr" value="15"><div class="row"><img src="../nav/img/part_link.png" alt="PART LINK" loading="lazy"><div><b>15. PART LINK</b><br>Qué pistas tocan juntas las teclas en la parte.</div></div></li>
+<li class="scr" value="16"><div class="row"><img src="../nav/img/part_name.png" alt="PART NAME" loading="lazy"><div><b>16. PART NAME</b><br>El nombre y el color de la parte.</div></div></li>
 <li class="grp" style="list-style:none"><h4>Nivel 4 · Sonidos y grooves</h4></li>
-<li class="scr" value="16"><div class="row"><img src="../nav/img/sounds.png" alt="SOUNDS" loading="lazy"><div><b>16. SOUNDS</b><br>Los 7 sonidos de la canción: escuchar, LEVEL (en el sonido de batería, el volumen de la batería), cargar en una pista (TO), guardar, vaciar, INIT (el sonido de la pista a su punto de partida); SAVE edita el sonido.</div></div></li>
-<li class="scr" value="17"><div class="row"><img src="../nav/img/grooves.png" alt="GROOVES" loading="lazy"><div><b>17. GROOVES</b><br>Los 22 grooves incluidos y los 8 de usuario, contados en la PERILLA 1 (GRV 5/30): escuchar, cargar, guardar y borrar.</div></div></li>
-<li class="scr" value="18"><div class="row"><img src="../nav/img/drums_grid.png" alt="DRUMS GRID" loading="lazy"><div><b>18. DRUMS GRID</b><br>La grilla de pasos de la batería (teclas blancas = pasos), para crear grooves de usuario; el groove en su línea de arriba (GRV k/30), pie GRID 1/1; al salir vuelve la pista que estaba seleccionada.</div></div></li>
+<li class="scr" value="17"><div class="row"><img src="../nav/img/sounds.png" alt="SOUNDS" loading="lazy"><div><b>17. SOUNDS</b><br>Los 7 sonidos de la canción: escuchar, LEVEL (en el sonido de batería, el volumen de la batería), cargar en una pista (TO), guardar, vaciar, INIT (el sonido de la pista a su punto de partida); SAVE edita el sonido.</div></div></li>
+<li class="scr" value="18"><div class="row"><img src="../nav/img/grooves.png" alt="GROOVES" loading="lazy"><div><b>18. GROOVES</b><br>Los 22 grooves incluidos y los 8 de usuario, contados en la PERILLA 1 (GRV 5/30): escuchar, cargar, guardar y borrar.</div></div></li>
+<li class="scr" value="19"><div class="row"><img src="../nav/img/drums_grid.png" alt="DRUMS GRID" loading="lazy"><div><b>19. DRUMS GRID</b><br>La grilla de pasos de la batería (teclas blancas = pasos), para crear grooves de usuario; el groove en su línea de arriba (GRV k/30), pie GRID 1/1; al salir vuelve la pista que estaba seleccionada.</div></div></li>
 <li class="grp" style="list-style:none"><h4>Nivel 5 · El sonido (pista seleccionada; el pie dice SND EDIT, SND ENV, SND LFO, SND FX, SND SEL, SND ARP)</h4></li>
-<li class="scr" value="19"><div class="row"><img src="../nav/img/edit_1.png" alt="EDIT 1" loading="lazy"><div><b>19. EDIT 1</b><br>Los primeros cuatro ajustes del motor (sus nombres cambian según el motor).</div></div></li>
-<li class="scr" value="20"><div class="row"><img src="../nav/img/edit_2.png" alt="EDIT 2" loading="lazy"><div><b>20. EDIT 2</b><br>Los cuatro ajustes siguientes del motor.</div></div></li>
-<li class="scr" value="21"><div class="row"><img src="../nav/img/edit_filter.png" alt="FILTER (EDIT)" loading="lazy"><div><b>21. FILTER (EDIT)</b><br>El tipo de filtro (solo motor ANALOG); corte, resonancia y seguimiento de teclado están en EDIT 2.</div></div></li>
-<li class="scr" value="22"><div class="row"><img src="../nav/img/voice.png" alt="VOICE" loading="lazy"><div><b>22. VOICE</b><br>Modo de voz (mono, poli, unísono), glide, modo de glide y prioridad de notas.</div></div></li>
-<li class="scr" value="23"><div class="row"><img src="../nav/img/voice_2.png" alt="VOICE 2" loading="lazy"><div><b>23. VOICE 2</b><br>Asignación de voces, desafinación, paneo y mute.</div></div></li>
-<li class="scr" value="24"><div class="row"><img src="../nav/img/env.png" alt="ENV" loading="lazy"><div><b>24. ENV</b><br>La envolvente: ataque, decaimiento, sostenido y relajación.</div></div></li>
-<li class="scr" value="25"><div class="row"><img src="../nav/img/env_dest.png" alt="ENV DEST" loading="lazy"><div><b>25. ENV DEST</b><br>Cuánto mueve la envolvente el filtro, la afinación y la forma; tiempos en figuras musicales.</div></div></li>
-<li class="scr" value="26"><div class="row"><img src="../nav/img/lfo.png" alt="LFO" loading="lazy"><div><b>26. LFO</b><br>Velocidad, onda, fase y entrada gradual.</div></div></li>
-<li class="scr" value="27"><div class="row"><img src="../nav/img/lfo_2.png" alt="LFO 2" loading="lazy"><div><b>27. LFO 2</b><br>Sincronía con el tempo, reinicio y polaridad.</div></div></li>
-<li class="scr" value="28"><div class="row"><img src="../nav/img/lfo_dest.png" alt="LFO DEST" loading="lazy"><div><b>28. LFO DEST</b><br>Cuánto mueve el LFO la afinación, el filtro, la forma y el volumen.</div></div></li>
-<li class="scr" value="29"><div class="row"><img src="../nav/img/fx.png" alt="FX" loading="lazy"><div><b>29. FX</b><br>Cantidad de distorsión, chorus, delay y reverb de la pista.</div></div></li>
-<li class="scr" value="30"><div class="row"><img src="../nav/img/filter.png" alt="FILTER (FX)" loading="lazy"><div><b>30. FILTER (FX)</b><br>El filtro de la pista.</div></div></li>
-<li class="scr" value="31"><div class="row"><img src="../nav/img/slicer.png" alt="SLICER" loading="lazy"><div><b>31. SLICER</b><br>Un corte rítmico de volumen: encendido, patrón, velocidad y profundidad.</div></div></li>
-<li class="scr" value="32"><div class="row"><img src="../nav/img/insert.png" alt="INSERT" loading="lazy"><div><b>32. INSERT</b><br>El efecto de inserción de la pista: tipo y tres ajustes.</div></div></li>
-<li class="scr" value="33"><div class="row"><img src="../nav/img/insert_2.png" alt="INSERT 2" loading="lazy"><div><b>33. INSERT 2</b><br>La mezcla seco / húmedo del efecto de inserción.</div></div></li>
-<li class="scr" value="34"><div class="row"><img src="../nav/img/dly.png" alt="DLY" loading="lazy"><div><b>34. DLY</b><br>El delay compartido: tiempo, realimentación, color y nivel (todo el equipo).</div></div></li>
-<li class="scr" value="35"><div class="row"><img src="../nav/img/rev_cho.png" alt="REV/CHO" loading="lazy"><div><b>35. REV/CHO</b><br>La reverb compartida (tamaño, amortiguación) y el chorus (velocidad, profundidad) (todo el equipo).</div></div></li>
-<li class="scr" value="36"><div class="row"><img src="../nav/img/sel.png" alt="SEL" loading="lazy"><div><b>36. SEL</b><br>Tonalidad, escala, ajuste de notas a la escala y acorde.</div></div></li>
-<li class="scr" value="37"><div class="row"><img src="../nav/img/sel_2.png" alt="SEL 2" loading="lazy"><div><b>37. SEL 2</b><br>Transposición, rasgueo y conducción de voces de los acordes.</div></div></li>
-<li class="scr" value="38"><div class="row"><img src="../nav/img/arp.png" alt="ARP" loading="lazy"><div><b>38. ARP</b><br>Arpegiador: modo, velocidad, octavas y duración.</div></div></li>
-<li class="scr" value="39"><div class="row"><img src="../nav/img/arp_2.png" alt="ARP 2" loading="lazy"><div><b>39. ARP 2</b><br>Arpegiador: swing, probabilidad, HOLD y orden de notas.</div></div></li>
-<li class="scr" value="40"><div class="row"><img src="../nav/img/arp_pat.png" alt="ARP PAT" loading="lazy"><div><b>40. ARP PAT</b><br>El patrón de notas fijas: REC, MODE, UNDO y CLEAR.</div></div></li>
-<li class="scr" value="41"><div class="row"><img src="../nav/img/drums_kit.png" alt="DRUMS KIT" loading="lazy"><div><b>41. DRUMS KIT</b><br>El kit de la batería, su volumen, reverb y paneo, con los 16 pads (pie SND KIT 1/2). Volumen y reverb se guardan en el sonido de batería de la canción.</div></div></li>
-<li class="scr" value="42"><div class="row"><img src="../nav/img/drums_sound.png" alt="DRUMS SOUND" loading="lazy"><div><b>42. DRUMS SOUND</b><br>Un sonido del kit: su afinación y decaimiento, y el volumen de la batería (pie SND KIT 2/2).</div></div></li>
+<li class="scr" value="20"><div class="row"><img src="../nav/img/edit_1.png" alt="EDIT 1" loading="lazy"><div><b>20. EDIT 1</b><br>Los primeros cuatro ajustes del motor (sus nombres cambian según el motor).</div></div></li>
+<li class="scr" value="21"><div class="row"><img src="../nav/img/edit_2.png" alt="EDIT 2" loading="lazy"><div><b>21. EDIT 2</b><br>Los cuatro ajustes siguientes del motor.</div></div></li>
+<li class="scr" value="22"><div class="row"><img src="../nav/img/edit_filter.png" alt="FILTER (EDIT)" loading="lazy"><div><b>22. FILTER (EDIT)</b><br>El tipo de filtro (solo motor ANALOG); corte, resonancia y seguimiento de teclado están en EDIT 2.</div></div></li>
+<li class="scr" value="23"><div class="row"><img src="../nav/img/voice.png" alt="VOICE" loading="lazy"><div><b>23. VOICE</b><br>Modo de voz (mono, poli, unísono), glide, modo de glide y prioridad de notas.</div></div></li>
+<li class="scr" value="24"><div class="row"><img src="../nav/img/voice_2.png" alt="VOICE 2" loading="lazy"><div><b>24. VOICE 2</b><br>Asignación de voces, desafinación, paneo y mute.</div></div></li>
+<li class="scr" value="25"><div class="row"><img src="../nav/img/env.png" alt="ENV" loading="lazy"><div><b>25. ENV</b><br>La envolvente: ataque, decaimiento, sostenido y relajación.</div></div></li>
+<li class="scr" value="26"><div class="row"><img src="../nav/img/env_dest.png" alt="ENV DEST" loading="lazy"><div><b>26. ENV DEST</b><br>Cuánto mueve la envolvente el filtro, la afinación y la forma; tiempos en figuras musicales.</div></div></li>
+<li class="scr" value="27"><div class="row"><img src="../nav/img/lfo.png" alt="LFO" loading="lazy"><div><b>27. LFO</b><br>Velocidad, onda, fase y entrada gradual.</div></div></li>
+<li class="scr" value="28"><div class="row"><img src="../nav/img/lfo_2.png" alt="LFO 2" loading="lazy"><div><b>28. LFO 2</b><br>Sincronía con el tempo, reinicio y polaridad.</div></div></li>
+<li class="scr" value="29"><div class="row"><img src="../nav/img/lfo_dest.png" alt="LFO DEST" loading="lazy"><div><b>29. LFO DEST</b><br>Cuánto mueve el LFO la afinación, el filtro, la forma y el volumen.</div></div></li>
+<li class="scr" value="30"><div class="row"><img src="../nav/img/fx.png" alt="FX" loading="lazy"><div><b>30. FX</b><br>Cantidad de distorsión, chorus, delay y reverb de la pista.</div></div></li>
+<li class="scr" value="31"><div class="row"><img src="../nav/img/filter.png" alt="FILTER (FX)" loading="lazy"><div><b>31. FILTER (FX)</b><br>El filtro de la pista.</div></div></li>
+<li class="scr" value="32"><div class="row"><img src="../nav/img/slicer.png" alt="SLICER" loading="lazy"><div><b>32. SLICER</b><br>Un corte rítmico de volumen: encendido, patrón, velocidad y profundidad.</div></div></li>
+<li class="scr" value="33"><div class="row"><img src="../nav/img/insert.png" alt="INSERT" loading="lazy"><div><b>33. INSERT</b><br>El efecto de inserción de la pista: tipo y tres ajustes.</div></div></li>
+<li class="scr" value="34"><div class="row"><img src="../nav/img/insert_2.png" alt="INSERT 2" loading="lazy"><div><b>34. INSERT 2</b><br>La mezcla seco / húmedo del efecto de inserción.</div></div></li>
+<li class="scr" value="35"><div class="row"><img src="../nav/img/dly.png" alt="DLY" loading="lazy"><div><b>35. DLY</b><br>El delay compartido: tiempo, realimentación, color y nivel (todo el equipo).</div></div></li>
+<li class="scr" value="36"><div class="row"><img src="../nav/img/rev_cho.png" alt="REV/CHO" loading="lazy"><div><b>36. REV/CHO</b><br>La reverb compartida (tamaño, amortiguación) y el chorus (velocidad, profundidad) (todo el equipo).</div></div></li>
+<li class="scr" value="37"><div class="row"><img src="../nav/img/sel.png" alt="SEL" loading="lazy"><div><b>37. SEL</b><br>Tonalidad, escala, ajuste de notas a la escala y acorde.</div></div></li>
+<li class="scr" value="38"><div class="row"><img src="../nav/img/sel_2.png" alt="SEL 2" loading="lazy"><div><b>38. SEL 2</b><br>Transposición, rasgueo y conducción de voces de los acordes.</div></div></li>
+<li class="scr" value="39"><div class="row"><img src="../nav/img/arp.png" alt="ARP" loading="lazy"><div><b>39. ARP</b><br>Arpegiador: modo, velocidad, octavas y duración.</div></div></li>
+<li class="scr" value="40"><div class="row"><img src="../nav/img/arp_2.png" alt="ARP 2" loading="lazy"><div><b>40. ARP 2</b><br>Arpegiador: swing, probabilidad, HOLD y orden de notas.</div></div></li>
+<li class="scr" value="41"><div class="row"><img src="../nav/img/arp_pat.png" alt="ARP PAT" loading="lazy"><div><b>41. ARP PAT</b><br>El patrón de notas fijas: REC, MODE, UNDO y CLEAR.</div></div></li>
+<li class="scr" value="42"><div class="row"><img src="../nav/img/drums_kit.png" alt="DRUMS KIT" loading="lazy"><div><b>42. DRUMS KIT</b><br>El kit de la batería, su volumen, reverb y paneo, con los 16 pads (pie SND KIT 1/2). Volumen y reverb se guardan en el sonido de batería de la canción.</div></div></li>
+<li class="scr" value="43"><div class="row"><img src="../nav/img/drums_sound.png" alt="DRUMS SOUND" loading="lazy"><div><b>43. DRUMS SOUND</b><br>Un sonido del kit: su afinación y decaimiento, y el volumen de la batería (pie SND KIT 2/2).</div></div></li>
 <li class="grp" style="list-style:none"><h4>El equipo · GLO</h4></li>
-<li class="scr" value="43"><div class="row"><img src="../nav/img/global.png" alt="GLOBAL" loading="lazy"><div><b>43. GLOBAL</b><br>El metrónomo (CLICK), la afinación, SYNC (de dónde viene el tempo) y la salida de reloj MIDI. El BPM y el swing pertenecen a cada canción: están en SONG.</div></div></li>
-<li class="scr" value="44"><div class="row"><img src="../nav/img/master.png" alt="MASTER" loading="lazy"><div><b>44. MASTER</b><br>Ducking: los sintetizadores bajan con el bombo. El filtro y el polvo están en las perillas de STAGE.</div></div></li>
-<li class="scr" value="45"><div class="row"><img src="../nav/img/midi.png" alt="MIDI" loading="lazy"><div><b>45. MIDI</b><br>El canal MIDI de cada pista y de la batería.</div></div></li>
-<li class="scr" value="46"><div class="row"><img src="../nav/img/midi_2.png" alt="MIDI 2" loading="lazy"><div><b>46. MIDI 2</b><br>Entrada MIDI, otros canales, salida MIDI y pitch bend.</div></div></li>
-<li class="scr" value="47"><div class="row"><img src="../nav/img/midi_3.png" alt="MIDI 3" loading="lazy"><div><b>47. MIDI 3</b> (GLO 5/7)<br>El canal SHOW, Program Change para elegir canciones y DRMAP (cómo las notas entrantes llegan a los sonidos de batería).</div></div></li>
-<li class="scr" value="48"><div class="row"><img src="../nav/img/midi_4.png" alt="MIDI 4" loading="lazy"><div><b>48. MIDI 4</b> (GLO 6/7)<br>El mapa de la pedalera: un CC o NOTE por acción (PUNCH incluido), con LEARN.</div></div></li>
-<li class="scr" value="49"><div class="row"><img src="../nav/img/setup.png" alt="SETUP" loading="lazy"><div><b>49. SETUP</b><br>La puerta al menú del equipo (SAVE lo abre) y la medición de CPU (con USB conectado).</div></div></li>
-<li class="scr" value="50"><div class="row"><img src="../nav/img/menu.png" alt="MENU" loading="lazy"><div><b>50. MENU</b><br>Pantalla, luces, audio (mono / estéreo), más (resonancia del filtro, calibración) y acerca de, con la cabecera y el pie de las páginas (SETUP 1/5). SAVE ejecuta lo del cursor; HOME lo cierra.</div></div></li>
+<li class="scr" value="44"><div class="row"><img src="../nav/img/global.png" alt="GLOBAL" loading="lazy"><div><b>44. GLOBAL</b><br>El metrónomo (CLICK), la afinación, SYNC (de dónde viene el tempo) y la salida de reloj MIDI. El BPM y el swing pertenecen a cada canción: están en SONG.</div></div></li>
+<li class="scr" value="45"><div class="row"><img src="../nav/img/play.png" alt="PLAY" loading="lazy"><div><b>45. PLAY</b><br>QUANT (partes y canciones a tiempo), COUNT IN (un compás de click antes de PLAY) y DUCK (los sintetizadores bajan con el bombo).</div></div></li>
+<li class="scr" value="46"><div class="row"><img src="../nav/img/midi.png" alt="MIDI" loading="lazy"><div><b>46. MIDI</b><br>El canal MIDI de cada pista y de la batería.</div></div></li>
+<li class="scr" value="47"><div class="row"><img src="../nav/img/midi_2.png" alt="MIDI 2" loading="lazy"><div><b>47. MIDI 2</b><br>Entrada MIDI, otros canales, salida MIDI y pitch bend.</div></div></li>
+<li class="scr" value="48"><div class="row"><img src="../nav/img/midi_3.png" alt="MIDI 3" loading="lazy"><div><b>48. MIDI 3</b> (GLO 5/7)<br>El canal SHOW, Program Change para elegir canciones y DRMAP (cómo las notas entrantes llegan a los sonidos de batería).</div></div></li>
+<li class="scr" value="49"><div class="row"><img src="../nav/img/midi_4.png" alt="MIDI 4" loading="lazy"><div><b>49. MIDI 4</b> (GLO 6/7)<br>El mapa de la pedalera: un CC o NOTE por acción (PUNCH, END y DROP incluidos), con LEARN.</div></div></li>
+<li class="scr" value="50"><div class="row"><img src="../nav/img/setup.png" alt="SETUP" loading="lazy"><div><b>50. SETUP</b><br>La puerta al menú del equipo (SAVE lo abre) y la medición de CPU (con USB conectado).</div></div></li>
+<li class="scr" value="51"><div class="row"><img src="../nav/img/menu.png" alt="MENU" loading="lazy"><div><b>51. MENU</b><br>Pantalla, luces, audio (mono / estéreo), más (resonancia del filtro, calibración) y acerca de, con la cabecera y el pie de las páginas (SETUP 1/5). SAVE ejecuta lo del cursor; HOME lo cierra.</div></div></li>
   </ol>
 </section>
 </main>

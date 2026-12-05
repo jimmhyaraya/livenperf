@@ -113,8 +113,8 @@ Colours: the AMBER palette is the default (MENU > SCREEN > COLOR keeps the other
 a palette chosen before is switched to AMBER once). Text, values and lists in amber; colour only where it means
 something: each knob's label and bar (SLOOP's blue, green, yellow, orange, muted and warm), the part (STAGE band, PARTS:
 the selected row filled, the others a stripe), the track (its badge, the sounds on STAGE) and red
-for alerts (SHOW, MUTE, NOT SAVED, 3 POLY SOUNDS). GLO: GLOBAL (CLICK, TUNE, SYNC, CLOCK out), MASTER
-(DUCK), MIDI, MIDI 2, MIDI 3 (GLO 5/7: SHOW, PC, DRMAP), MIDI 4 (GLO 6/7: pedal), SETUP (the menu, CPU). BPM and
+for alerts (SHOW, MUTE, NOT SAVED, 3 POLY SOUNDS). GLO: GLOBAL (CLICK, TUNE, SYNC, CLOCK out), PLAY
+(QUANT, COUNT IN, DUCK), MIDI, MIDI 2, MIDI 3 (GLO 5/7: SHOW, PC, DRMAP), MIDI 4 (GLO 6/7: pedal), SETUP (the menu, CPU). BPM and
 swing are the song's (SONG); the drums' level, reverb and delay are the drum sound's (KIT, FX on
 DR); ROLL, FX CH, RMT and TEXTURE are gone.
 STAGE knobs (REH and SHOW): 1 FILTER (DJ filter), 2 SPACE (every reverb / delay send up at
@@ -199,6 +199,20 @@ leaving it gives back the track selected before). On the drum track, EDIT goes K
             steps back; LOAD keeps what is heard.
 Edits in the grid are replaced when changing to a part with another groove: save them first.
 
+ON THE BAR (v0.3)
+-----------------
+GLO > PLAY (GLO 2/7), kept with the setlist: KNOB 1 QUANT (NOW, 1 BAR, 2 BARS, 4 BARS), KNOB 2 COUNT (OFF,
+1 BAR), KNOB 4 DUCK. Bars follow the song's time signature, counted from PLAY.
+  QUANT    a part asked for while playing (pedal PART-/+/#, STAGE ENV/LFO in SHOW, the STAGE layer) comes in
+           on the next bar (or 2- / 4-bar phrase); STAGE shows "> CHORUS" blinking. Again: further on; the part
+           playing: cancelled; on the bar's first sixteenth: at once. A song asked for while playing loads on the
+           bar and the music goes on (REH with changes not saved: at STOP). KNOB 1 on PARTS: always at once.
+  COUNT    PLAY clicks one bar first (6/8, 12/8: dotted quarters); STAGE shows COUNT. Not after a MIDI START.
+  FILL     PARTS > PART FILL, KNOB 2: a part brought in by QUANT, drums playing, gets a fill on the last beat
+           (snare, snare, high tom, low tom; the groove keeps its kicks and crash). Off by default.
+  END      pedal CC 31: a crash and a kick on the next first beat, then STOP. STAGE: "> END" in red.
+  DROP     pedal CC 32: held, the drums' groove silent; let go, back on the next first beat. STAGE: DROP.
+
 MIDI NAVIGATION
 ---------------
 GLO > MIDI 3 (GLO 5/7): KNOB 1 SHOW, the channel (OFF or 1-16), KNOB 2 PC (SONG or OFF), KNOB 4 DRMAP. Saved with the setlist.
@@ -214,6 +228,8 @@ KNOB 2 TYPE (CC, NOTE, OFF), KNOB 3 NUM, KNOB 4 LEARN (tap SAVE, press the pedal
   CC 28                LATCH: holds a key on the selected track (its sound, arpeggio or PAT)
   CC 29                MUTE: silence and every note off; STAGE shows MUTE. Again: sound back.
   CC 30                PUNCH: while held, the punch-in effect picked on STAGE KNOB 4.
+  CC 31                END: a crash and a kick on the next first beat, then STOP (again: cancelled).
+  CC 32                DROP: while held, the drums' groove silent; let go, back on the next first beat.
 A pedal acts when pressed (CC value 64 or more, NOTE on), once: it acts again only after it is
 released (CC value below 64, NOTE off), so a CC sent twice does not step twice. Saved with the setlist.
 What is mapped and the SHOW channel's Program Changes do not reach the tracks.
