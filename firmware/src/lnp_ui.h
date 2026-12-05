@@ -51,6 +51,7 @@ static const char *lnp_drum_hint(const page_t *pg, const char *l1);
 static void lnp_on_graph(uint32_t g);
 static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uint32_t *n);
 static int32_t lnp_foot_badge(const track_t *t, char *en);
+static int32_t lnp_foot_depth(void);                            /* ui_draw.c draw_foot: the five dots */
 static int lnp_on_columns_top(void);
 static int lnp_on_columns(const page_t *pg);
 static int lnp_on_user_cols(void);

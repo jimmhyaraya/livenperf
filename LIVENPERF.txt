@@ -49,16 +49,20 @@ column is titled SAVE and shows what SAVE runs: ENTER (one level down) first, th
 actions. Turn KNOB 4 to pick, tap SAVE to run; what erases or overwrites asks for SAVE twice
 ("SAVE AGAIN: CLEAR"). The bottom line of every page shows the selected track and its sound
 (T3 LOFI FLUTE; on SOUNDS, the sound heard while browsing) and the level, or the button on a
-sound's pages and GLO, with the page's place in it (PARTS 1/5, SONG 2/2; a sound's pages start with SND: SND EDIT 2/5, SND ENV 1/2). The track
-is a badge filled with its colour.
+sound's pages and GLO, with the page's place in it (PARTS 1/6, SONG 2/2, SOUNDS 2/3; a sound's pages start with SND: SND EDIT 2/5, SND ENV 1/2). The track
+is a badge filled with its colour. Five short bars at the footer's right edge, widest on top, show
+the depth in the tree: lit from the top down to the level (none on STAGE and GLO).
   Level 0  STAGE. SAVE: the SETLIST, on the song loaded. HOME: nothing (the top; held 3 s: SHOW).
-  Level 1  SETLIST, SONGS, PRESETS, USER. SAVE on SETLIST or SONGS: the song on that
-           row (loaded; cued if playing), its SONG page; on + NEW SONG, a new song. PRESETS: SONG. USER (LOAD, SAVE,
-           ERASE): picked on KNOB 4, SAVE twice. HOME: STAGE.
+  Level 1  SETLIST, SONGS. SAVE: the song on that row (loaded; cued if playing), its SONG
+           page; on + NEW SONG, a new song. HOME: STAGE.
   Level 2  SONG, NAME. SAVE: PARTS. HOME: SETLIST.
-  Level 3  PARTS, PARTS 2, PARTS 3, PART LINK, PART NAME. SAVE: SOUNDS, on the sound the
-           selected track plays in that part (on the + NEW (SAVE) row: a new part). HOME: SONG.
-  Level 4  SOUNDS. SAVE: the sound on the cursor, the EDIT pages of the track holding it; on no
+  Level 3  PARTS, PART DRUMS, PART FILL, PART ARP, PART LINK, PART NAME. SAVE: SOUNDS, on the
+           sound the selected track plays in that part; from PART DRUMS, GROOVES on the part's
+           groove (the first one if OFF or KEYS). On the + NEW (SAVE) row: a new part. HOME: SONG.
+  Level 4  SOUNDS, LIBRARY, USER. LIBRARY (SLOOP's PRESETS page): SAVE twice stores the sound
+           picked into the song, in the one SOUNDS has on its cursor, and goes back to SOUNDS.
+           USER (LOAD, SAVE, ERASE): picked on KNOB 4, SAVE twice. HOME: PARTS.
+           SOUNDS, SAVE: the sound on the cursor, the EDIT pages of the track holding it; on no
            track, it loads onto the selected one first ("RHODES ON T1"; drum sounds only on DR).
            HOME: PARTS.
   Level 4  GROOVES (also SEQ tap). SAVE or SEQ: the drum GRID; HOME there: GROOVES.
@@ -101,7 +105,7 @@ sounds on the selected track (elsewhere, SLOOP's presets).
            (LOAD, SAVE and ERASE: SAVE twice).
   NAME     name of the loaded song, as PART NAME: KNOB 2 position, KNOB 3 letter; KNOB 1 time
            signature; KNOB 4 (SAVE): ENTER, DEL (deletes the character). Saved by itself.
-  SLOOP's PRESETS and USER pages sit on level 1 (SECTION and TOOLS are gone; INIT is on SOUNDS).
+  SLOOP's PRESETS (LIBRARY) and USER pages sit beside SOUNDS (SECTION and TOOLS are gone; INIT is on SOUNDS).
 A song stores the tracks' complete sounds, BPM, swing, key, scale, time signature and name.
 If the music is playing, the chosen song is cued and loads when it stops (PLAY).
 Songs use the memory of user sample slot USR4, which is no longer available (USR1 to USR3
@@ -140,14 +144,14 @@ starts with sounds 1 to 4 (the three tracks and the drums) and one part.
   PARTS    KNOB 1 part (on the last row, + NEW (SAVE), SAVE creates a copy of the previous one);
             KNOB 2, 3 and 4 the sound of tracks 1, 2 and 3 ("--" = silent). Heard at once.
             If three polyphonic sounds play together a warning shows (they share 8 voices).
-  PARTS 2  KNOB 2 DRUMS: OFF, KEYS (drums from the keys only), one of 22 built-in grooves
+  PART DRUMS  KNOB 2 DRUMS: OFF, KEYS (drums from the keys only), one of 22 built-in grooves
             or USER 1-8; KNOB 3 FX: SND (each sound's DLY / REV sends) or DRY (the three
-            tracks without sends); KNOB 4 (SAVE) ERASE, SAVE twice, deletes the part (part 1 stays).
-  PARTS 3  KNOB 2, 3 and 4 the arpeggiator of tracks 1, 2 and 3: SND (the sound's own), OFF,
+            tracks without sends); KNOB 4 (SAVE) ERASE, SAVE twice, deletes the part (part 1 stays); ENTER opens GROOVES on the part's groove.
+  PART ARP  KNOB 2, 3 and 4 the arpeggiator of tracks 1, 2 and 3: SND (the sound's own), OFF,
             UP, DN, ... A dot in the list marks parts with their own arpeggiator, FX or LINK.
   PART LINK  KNOB 2, 3 and 4 LINK for tracks 1, 2 and 3: with two or more linked, the keys play
             all of them (when the selected track is one of them), each with its own scale.
-            In PARTS 2, PARTS 3 and PART LINK the list shows what each knob sets there.
+            In PART DRUMS, PART ARP and PART LINK the list shows what each knob sets there.
   PART NAME  KNOB 2 position (1-6), KNOB 3 character (space deletes), KNOB 4 COLOR (8 colors;
             each new part takes a different one). Without a name it shows "PART n". On the
             STAGE screen the part shows in a band of its color; the name also shows on change.
@@ -259,8 +263,9 @@ Holding HOME for 3 seconds on the STAGE screen switches between REHEARSAL (REH, 
   In SHOW only EDIT / GLO (songs; the same button again while a song is cued loads it at once),
   ENV / LFO (parts), SEQ (STAGE layer), PLAY, REC (tap tempo), OCT- / OCT+, MASTER and the
   keyboard work.
-  KNOB 1-4 are the stage knobs (FILTER, SPACE, DUST, PUNCH), SELECT the tempo (not saved). SAVE,
-  PRESETS, FX, SEL, ARP and ALGORITHM are locked ("SHOW LOCK"). HOME (tap) shows the setlist
+  KNOB 1-4 are the stage knobs (FILTER, SPACE, DUST, PUNCH), SELECT the tempo (not saved),
+  ALGORITHM the track and PRESETS the song's sounds on it (not saved). SAVE, FX, SEL and ARP
+  are locked ("SHOW LOCK"). HOME (tap) shows the setlist
   (footer SETLIST k/n).
   Nothing is written to flash memory during the Show.
   If the FM-1 is switched off in SHOW, it comes back in SHOW with the setlist's first song.

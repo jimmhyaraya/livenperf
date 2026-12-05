@@ -151,7 +151,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <h1>LIVEnPERF Manual</h1>
   <p>Live-performance firmware for the M-VAVE FM-1 · version 0.3 · <a href="es/">Español</a></p>
   <p class="hero-tag">Songs, parts, a setlist and one-gesture changes: the FM-1 as an instrument in the band.</p>
-  <a class="cta" href="../emu/?v=62a6802a">Try it in the emulator</a>
+  <a class="cta" href="../emu/?v=b2db00b2">Try it in the emulator</a>
 </header>
 
 <main>
@@ -314,7 +314,8 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
       <tr><td><span class="btn">SAVE</span></td><td>Locked (SHOW LOCK)</td><td>Tap: one level down, into what is on the screen (on STAGE: the SETLIST, on the song loaded). Hold 1 s: saves the loaded song. <span class="new">NEW</span></td></tr>
       <tr><td><span class="btn">FX</span> <span class="btn">SEL</span> <span class="btn">ARP</span></td><td>Locked (SHOW LOCK)</td><td>The selected track's FX, SEL (key, scale) and ARP pages</td></tr>
       <tr><td><span class="btn">SELECT</span></td><td>Tempo (not saved: SHOW writes nothing) <span class="new">NEW</span></td><td>Moves between the pages of the same level; on STAGE, the tempo (the song's BPM is also SONG, KNOB 1). <span class="new">NEW</span></td></tr>
-      <tr><td><span class="btn">PRESETS</span></td><td>Locked (SHOW LOCK)</td><td>On STAGE, SONG, the part pages and SOUNDS: the song's next / previous sound on the selected track; elsewhere, SLOOP's presets.</td></tr>
+      <tr><td><span class="btn">ALGORITHM</span></td><td>The selected track (T1, T2, T3, DR) <span class="new">NEW</span></td><td>The selected track, on every page</td></tr>
+      <tr><td><span class="btn">PRESETS</span></td><td>The song's next / previous sound on the selected track; not saved <span class="new">NEW</span></td><td>On STAGE, SONG, the part pages and SOUNDS: the song's next / previous sound on the selected track; on LIBRARY, USER and elsewhere, SLOOP's presets.</td></tr>
       <tr><td><span class="btn">OCT−</span> <span class="btn">OCT+</span></td><td colspan="2">Octave (both together: octave 0)</td></tr>
       <tr><td>Keys</td><td colspan="2">Play the selected track (and the linked ones). In the STAGE layer they pick a part or a sound.</td></tr>
     </tbody>
@@ -323,18 +324,18 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   <p>In <span class="show">SHOW</span> the other controls are locked and the screen shows <b>SHOW LOCK</b> when you touch them. Only the working buttons light up.</p>
 
   <h3 id="navigation">Moving through the song pages <span class="new">NEW</span></h3>
-  <p>All the screens form one tree, with STAGE at the top. <span class="btn">SAVE</span> goes one level down, into what is on the screen; <span class="btn">HOME</span> goes one level up, always to the same screen whatever the way you came in (one exception: a sound's page opened straight from STAGE goes back to STAGE); <span class="btn">SELECT</span> moves between the pages of the same level, and a button (EDIT, ENV, LFO, FX, SEL, ARP, GLO) always opens on its first page. The bottom line of every page shows the selected track and its sound (<b>T3 LOFI FLUTE</b>) and where you are: the level (or, on a sound's pages and GLO, the button) and the page's number in it (<b>PARTS 1/5</b>, <b>SONG 2/2</b>; the sound's pages start with SND: <b>SND EDIT 2/5</b>, <b>SND ENV 1/2</b>). The track is a badge filled with its color. On SOUNDS, while you browse, it names the sound you hear. The bottom line of the STAGE screen reminds its buttons: in SHOW <b>ENV&lt;PART&gt;LFO  EDIT&lt;SONG&gt;GLO</b>, in REH <b>SAVE:SETLIST  HOME 3S:SHOW</b>.</p>
+  <p>All the screens form one tree, with STAGE at the top. <span class="btn">SAVE</span> goes one level down, into what is on the screen; <span class="btn">HOME</span> goes one level up, always to the same screen whatever the way you came in (one exception: a sound's page opened straight from STAGE goes back to STAGE); <span class="btn">SELECT</span> moves between the pages of the same level, and a button (EDIT, ENV, LFO, FX, SEL, ARP, GLO) always opens on its first page. The bottom line of every page shows the selected track and its sound (<b>T3 LOFI FLUTE</b>) and where you are: the level (or, on a sound's pages and GLO, the button) and the page's number in it (<b>PARTS 1/6</b>, <b>SONG 2/2</b>, <b>SOUNDS 2/3</b>; the sound's pages start with SND: <b>SND EDIT 2/5</b>, <b>SND ENV 1/2</b>). The track is a badge filled with its color. At its right edge, five short bars, widest on top, show how deep you are in the tree: lit from the top down to your level (SETLIST lights one, the sound's pages all five; GROOVES and the GRID count as SOUNDS and the sound's pages). STAGE and the GLO pages have none. <span class="new">NEW</span> On SOUNDS, while you browse, it names the sound you hear. The bottom line of the STAGE screen reminds its buttons: in SHOW <b>ENV&lt;PART&gt;LFO  EDIT&lt;SONG&gt;GLO</b>, in REH <b>SAVE:SETLIST  HOME 3S:SHOW</b>.</p>
   <p><b>Screen colors.</b> <span class="new">NEW</span> Text, values and lists are amber (the AMBER palette, the default; MENU → SCREEN → COLOR keeps the other palettes). Color appears only where it means something: each knob's label and bar in its own color (SLOOP's blue, green, yellow and orange, muted and warm to sit with the amber), the part's color on STAGE and on PARTS (the selected part is filled with it), the track's color in its badge (<b>T1</b>, <b>DR</b>) and in the sounds playing on STAGE, and red for alerts (SHOW, MUTE, NOT SAVED). This version switches every unit to AMBER once; after that, the palette picked in COLOR is kept.</p>
-  <p><b>SAVE does, the knobs pick.</b> Save for the two exceptions below, a knob never runs anything: it only picks a value. Where a page has something to do, the KNOB 4 column is titled <b>SAVE</b> and shows what <span class="btn">SAVE</span> will do: <b>ENTER</b> (one level down) first where there is a level below, then the page's actions (for example TO, STORE, CLEAR on SOUNDS). SLOOP's PRESETS page keeps its own KNOB 4 (FAV); there SAVE goes down to SONG. Turn KNOB 4 to pick, press SAVE to run it; afterwards it goes back to the first one. What erases or overwrites asks for <b>SAVE twice</b> (the screen says <b>SAVE AGAIN: CLEAR</b>). Two knobs act at once, on purpose: on SETLIST, KNOB 3 <b>MOVE</b> reorders the song right away; on PARTS, KNOB 1 makes the part it picks the one that plays. <span class="new">NEW</span></p>
+  <p><b>SAVE does, the knobs pick.</b> Save for the two exceptions below, a knob never runs anything: it only picks a value. Where a page has something to do, the KNOB 4 column is titled <b>SAVE</b> and shows what <span class="btn">SAVE</span> will do: <b>ENTER</b> (one level down) first where there is a level below, then the page's actions (for example TO, STORE, CLEAR on SOUNDS). SLOOP's preset browser (LIBRARY) keeps its own KNOB 4 (FAV); there SAVE twice stores the sound into the song (see the table). Turn KNOB 4 to pick, press SAVE to run it; afterwards it goes back to the first one. What erases or overwrites asks for <b>SAVE twice</b> (the screen says <b>SAVE AGAIN: CLEAR</b>). Two knobs act at once, on purpose: on SETLIST, KNOB 3 <b>MOVE</b> reorders the song right away; on PARTS, KNOB 1 makes the part it picks the one that plays. <span class="new">NEW</span></p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Level</th><th>Pages (SELECT)</th><th>SAVE goes to</th><th>HOME goes to</th></tr></thead>
     <tbody>
       <tr><td>0 · Stage</td><td>STAGE</td><td>SETLIST, on the song loaded</td><td>— (the top)</td></tr>
-      <tr><td>1 · Setlist</td><td>SETLIST, SONGS, PRESETS, USER</td><td>SETLIST and SONGS: the song on that row (loaded, or cued if the music plays), its SONG page; on the SETLIST's <b>+ NEW SONG (SAVE)</b> row, a new song. PRESETS: SONG. USER (KNOB 4: LOAD, SAVE, ERASE): SAVE twice runs it.</td><td>STAGE</td></tr>
+      <tr><td>1 · Setlist</td><td>SETLIST, SONGS</td><td>The song on that row (loaded, or cued if the music plays), its SONG page; on the SETLIST's <b>+ NEW SONG (SAVE)</b> row, a new song.</td><td>STAGE</td></tr>
       <tr><td>2 · Song</td><td>SONG, NAME</td><td>PARTS</td><td>SETLIST</td></tr>
-      <tr><td>3 · Parts</td><td>PARTS, PARTS 2, PARTS 3, PART LINK, PART NAME</td><td>SOUNDS, on the sound the selected track plays in that part. On the <b>+ NEW (SAVE)</b> row: makes the new part</td><td>SONG</td></tr>
-      <tr><td>4 · Sounds</td><td>SOUNDS</td><td>The sound on the cursor: the EDIT pages of the track that holds it; on no track, it loads onto the selected one first</td><td>PARTS</td></tr>
+      <tr><td>3 · Parts</td><td>PARTS, PART DRUMS, PART FILL, PART ARP, PART LINK, PART NAME</td><td>SOUNDS, on the sound the selected track plays in that part; from PART DRUMS, GROOVES, on the part's groove (the first one when its drums are OFF or KEYS). On the <b>+ NEW (SAVE)</b> row: makes the new part</td><td>SONG</td></tr>
+      <tr><td>4 · Sounds</td><td>SOUNDS, LIBRARY, USER <span class="new">NEW</span></td><td>SOUNDS: the sound on the cursor, the EDIT pages of the track that holds it (on no track, it loads onto the selected one first). LIBRARY (every factory sound and user preset): SAVE twice stores the sound you picked into the song, in the sound that SOUNDS has on its cursor, and goes back to SOUNDS. USER (KNOB 4: LOAD, SAVE, ERASE): SAVE twice runs it.</td><td>PARTS</td></tr>
       <tr><td>4 · Grooves</td><td>GROOVES (also with SEQ)</td><td>The drum GRID (as SEQ): the groove on its top line, footer GRID 1/1; leaving it gives back the track selected before</td><td>PARTS (from the GRID: GROOVES)</td></tr>
       <tr><td>5 · The sound</td><td>EDIT, ENV, LFO, FX, SEL, ARP pages; the drums' KIT and SOUND</td><td>Nothing below (hold SAVE: save the song)</td><td>SOUNDS, on the selected track's sound (no song loaded: SETLIST). Opened straight from STAGE (EDIT, ENV, LFO, FX, SEL, ARP): STAGE, in one tap, the one exception to the tree <span class="new">NEW</span></td></tr>
       <tr><td>Unit</td><td>GLO pages</td><td>—</td><td>STAGE</td></tr>
@@ -394,7 +395,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
       <li>KNOB 4 (SAVE): ENTER (edit it), TO (loads it into the selected track), STORE (stores the selected track's sound under that number, SAVE twice), CLEAR (empties it, SAVE twice; not while a track uses it), INIT (takes the selected track's sound back to its engine's starting point, SAVE twice; not on the drums).</li></ul></div></div>
 
   <div class="shot"><img src="img/parts.png" alt="PARTS page" loading="lazy">
-    <div><h3>PARTS</h3><p>Each row is a part. The first column, under KNOB 1, shows the part number and its name (the drums are on PARTS 2); the part playing has a wider stripe; the next three, under KNOB 2, 3 and 4, show the sound of tracks 1, 2 and 3. The selected part is filled with its color; the others show it as a stripe on the left. KNOB 1 picks the part; on the last row, <b>+ NEW (SAVE)</b>, <span class="btn">SAVE</span> creates a new one by copying the previous one (no knob creates it). KNOB 2, 3 and 4 pick the sound of tracks 1, 2 and 3 ("--" = silent) and select that track, so the keys play the sound you just picked. PARTS 2, PARTS 3, PART LINK and PART NAME edit the part picked here: the KNOB 1 column shows it by name (<b>PART 2</b> over <b>VERSE</b>). <span class="new">NEW</span></p>
+    <div><h3>PARTS</h3><p>Each row is a part. The first column, under KNOB 1, shows the part number and its name (the drums are on PART DRUMS); the part playing has a wider stripe; the next three, under KNOB 2, 3 and 4, show the sound of tracks 1, 2 and 3. The selected part is filled with its color; the others show it as a stripe on the left. KNOB 1 picks the part; on the last row, <b>+ NEW (SAVE)</b>, <span class="btn">SAVE</span> creates a new one by copying the previous one (no knob creates it). KNOB 2, 3 and 4 pick the sound of tracks 1, 2 and 3 ("--" = silent) and select that track, so the keys play the sound you just picked. PART DRUMS, PART FILL, PART ARP, PART LINK and PART NAME edit the part picked here: the KNOB 1 column shows it by name (<b>PART 2</b> over <b>VERSE</b>). <span class="new">NEW</span></p>
       <p>If three polyphonic sounds play together, <b>3 POLY SOUNDS SHARE 8 VOICES</b> appears: they share the 8 voices.</p></div></div>
 
   <h3>Changing a part's sound</h3>
@@ -404,17 +405,17 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
     <li>Assign it in SAVE → <b>PARTS</b>: KNOB 1 picks the part and KNOB 2, 3 or 4 pick the sound of track 1, 2 or 3. It is saved by itself.</li>
   </ol>
 
-  <h3>PARTS 2 and PARTS 3</h3>
+  <h3>PART DRUMS and PART ARP</h3>
   <ul>
-    <li><b>PARTS 2</b>: KNOB 2 <b>DRUMS</b>: OFF, KEYS (drums from the keys only), a built-in groove or a user groove (see below); KNOB 3 FX: <b>SND</b> (each sound's delay and reverb sends) or <b>DRY</b> (the three tracks without sends); KNOB 4 (SAVE) on ERASE and SAVE twice erases the part (part 1 cannot be erased).</li>
-    <li><b>PARTS 3</b>: KNOB 2, 3 and 4, the arpeggiator of tracks 1, 2 and 3: <b>SND</b> (the sound's own), OFF, UP, DN, … PAT.</li>
+    <li><b>PART DRUMS</b>: KNOB 2 <b>DRUMS</b>: OFF, KEYS (drums from the keys only), a built-in groove or a user groove (see below); KNOB 3 FX: <b>SND</b> (each sound's delay and reverb sends) or <b>DRY</b> (the three tracks without sends); KNOB 4 (SAVE) on ERASE and SAVE twice erases the part (part 1 cannot be erased). KNOB 4 on ENTER and SAVE opens GROOVES on the part's groove, to hear or edit it.</li>
+    <li><b>PART ARP</b>: KNOB 2, 3 and 4, the arpeggiator of tracks 1, 2 and 3: <b>SND</b> (the sound's own), OFF, UP, DN, … PAT.</li>
   </ul>
-  <p>In PARTS 2, PARTS 3 and PART LINK the list under each knob shows, for every part, the value that knob sets on that page (drums and FX, the arpeggiators, LINK), not the sounds. <span class="new">NEW</span></p>
+  <p>In PART DRUMS, PART ARP and PART LINK the list under each knob shows, for every part, the value that knob sets on that page (drums and FX, the arpeggiators, LINK), not the sounds. <span class="new">NEW</span></p>
   <div class="shot" style="display:block"><h3>PART LINK: playing several tracks at once <span class="new">NEW</span></h3>
     <p>KNOB 2, 3 and 4 turn <b>LINK</b> on for tracks 1, 2 and 3. In a part with two or three linked tracks, the keys play all the linked ones together, as long as the selected track is one of them. Each track plays the note with its own scale and transpose. If a linked track's arpeggiator is running, the note joins it without restarting it. LINK is off by default and is set per part. Mind the voices: three linked polyphonic sounds share the 8 voices.</p></div>
 
   <h3>Built-in drum grooves <span class="new">NEW</span></h3>
-  <p>In PARTS 2, KNOB 2 (<b>DRUMS</b>) picks the part's groove. There are 22: ROCK, ROCK 2, POP, BALAD, HALF, FUNK, DISCO, HOUSE, HIPHOP, BREAK, DEMBOW, REGGAE, CUMBIA, BOSSA, SAMBA, SHUFL, JAZZ, 6/8, WALTZ, PERC, TOMS and CLICK (a metronome). It plays with <span class="btn">PLAY</span> at the song's tempo, follows tap tempo and changes with the part. The keys can still play the drums on top.</p>
+  <p>In PART DRUMS, KNOB 2 (<b>DRUMS</b>) picks the part's groove. There are 22: ROCK, ROCK 2, POP, BALAD, HALF, FUNK, DISCO, HOUSE, HIPHOP, BREAK, DEMBOW, REGGAE, CUMBIA, BOSSA, SAMBA, SHUFL, JAZZ, 6/8, WALTZ, PERC, TOMS and CLICK (a metronome). It plays with <span class="btn">PLAY</span> at the song's tempo, follows tap tempo and changes with the part. The keys can still play the drums on top.</p>
   <p>When you change part while the music plays, the new groove comes in at the same place in the bar, with no break in time. In the part list, <b>GR</b> marks parts with a groove and <b>DR</b> those with drums from the keys only.</p>
 
   <h3>Your own grooves <span class="new">NEW</span></h3>
@@ -423,7 +424,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
     <li>In SAVE → <b>GROOVES</b>, KNOB 1 picks a groove as a starting point (with <span class="btn">PLAY</span> on, each one is heard as you pass it; leaving GROOVES gives the drums back what they had) and KNOB 4 on <b>LOAD</b> plus SAVE twice keeps it in the drums. You can also start from scratch.</li>
     <li>On GROOVES, tap <span class="btn">SEQ</span>: the drum <b>GRID</b> opens, in the pages' frame: its footer says <b>GROOVES</b> and the groove's number (SEQ or HOME go back to GROOVES). KNOB 1 picks the sound; each white key turns a step on or off; KNOB 4 changes the hit's strength. Press <span class="btn">PLAY</span> to hear it while you edit.</li>
     <li>Back in GROOVES, pick a USER slot with KNOB 1, KNOB 4 on <b>SAVE</b> and press SAVE twice. <b>CLEAR</b> (SAVE twice) erases it. KNOB 4 on ENTER and SAVE opens the GRID.</li>
-    <li>In PARTS 2 → DRUMS, USER 1 to USER 8 come after the 22 built-in grooves.</li>
+    <li>In PART DRUMS → DRUMS, USER 1 to USER 8 come after the 22 built-in grooves.</li>
   </ol>
   <p>A user groove keeps up to 16 steps and up to 6 sounds (the 6 with the most hits; if there are more, the message says <b>SAVED: 6 SOUNDS KEPT</b>). Grid edits are replaced when you move to a part with another groove, so save them first.</p>
 
@@ -459,7 +460,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
     <li>KNOB 2 <b>MODE</b>: PAT turns it on; to the left, OFF.</li>
     <li>KNOB 4 (SAVE): <b>UNDO</b> removes the last note, or makes the last run one step shorter; <b>CLEAR</b> (SAVE twice) removes the whole pattern.</li>
   </ul>
-  <p>Each note, and each run of rests or ties, is one event: up to 16 events and up to 64 steps (4 bars at 1/16; the counter shows the steps used, of 64). Each event plays on one step of RATE, so the notes fall exactly where you put them. Rate, gate, swing and octaves are those of ARP and ARP 2. HOLD works too: with HOLD ON, the pattern goes on after you let go of the key. Each sound of the song keeps its own pattern when the song is saved, and a part can turn PAT on in PARTS 3.</p>
+  <p>Each note, and each run of rests or ties, is one event: up to 16 events and up to 64 steps (4 bars at 1/16; the counter shows the steps used, of 64). Each event plays on one step of RATE, so the notes fall exactly where you put them. Rate, gate, swing and octaves are those of ARP and ARP 2. HOLD works too: with HOLD ON, the pattern goes on after you let go of the key. Each sound of the song keeps its own pattern when the song is saved, and a part can turn PAT on in PART ARP.</p>
   <div class="note">Since version 0.2, a song has 7 sounds instead of 8: the 8th sound's space holds the patterns. Songs saved earlier still load, but they lose their sound 8.</div>
 
   <h3>Fatter sounds: several oscillators</h3>
@@ -595,7 +596,7 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 
 <section id="emulator">
   <h2>10. Using the emulator</h2>
-  <p>The <a href="../emu/?v=62a6802a">emulator</a> runs the same firmware in the browser, without an FM-1. What you save stays in that browser. Computer keyboard shortcuts:</p>
+  <p>The <a href="../emu/?v=b2db00b2">emulator</a> runs the same firmware in the browser, without an FM-1. What you save stays in that browser. Computer keyboard shortcuts:</p>
   <ul>
     <li><kbd>A</kbd> to <kbd>'</kbd>: white keys; <kbd>W</kbd> to <kbd>[</kbd>: black keys.</li>
     <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− and OCT+.</li>
@@ -616,20 +617,20 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
 <li class="grp" style="list-style:none"><h4>Level 1 · Setlist</h4></li>
 <li class="scr" value="5"><div class="row"><img src="nav/img/setlist.png" alt="SETLIST" loading="lazy"><div><b>5. SETLIST</b><br>The order of the show: add, move and remove songs; + NEW SONG creates a song.</div></div></li>
 <li class="scr" value="6"><div class="row"><img src="nav/img/songs.png" alt="SONGS" loading="lazy"><div><b>6. SONGS</b><br>The 27 song slots: load, save and erase.</div></div></li>
-<li class="scr" value="7"><div class="row"><img src="nav/img/presets.png" alt="PRESETS" loading="lazy"><div><b>7. PRESETS</b><br>Every factory sound and user preset, with its type and engine; loads it onto the selected track (from SLOOP).</div></div></li>
-<li class="scr" value="8"><div class="row"><img src="nav/img/user.png" alt="USER" loading="lazy"><div><b>8. USER</b><br>The 32 user presets: load, save and erase (from SLOOP).</div></div></li>
 <li class="grp" style="list-style:none"><h4>Level 2 · Song</h4></li>
-<li class="scr" value="9"><div class="row"><img src="nav/img/song.png" alt="SONG" loading="lazy"><div><b>9. SONG</b><br>BPM, swing, key and scale of the loaded song; saved by itself.</div></div></li>
-<li class="scr" value="10"><div class="row"><img src="nav/img/name.png" alt="NAME" loading="lazy"><div><b>10. NAME</b><br>The song&#x27;s name (KNOB 2 position, KNOB 3 letter) and its time signature (KNOB 1); saved by itself.</div></div></li>
+<li class="scr" value="7"><div class="row"><img src="nav/img/song.png" alt="SONG" loading="lazy"><div><b>7. SONG</b><br>BPM, swing, key and scale of the loaded song; saved by itself.</div></div></li>
+<li class="scr" value="8"><div class="row"><img src="nav/img/name.png" alt="NAME" loading="lazy"><div><b>8. NAME</b><br>The song&#x27;s name (KNOB 2 position, KNOB 3 letter) and its time signature (KNOB 1); saved by itself.</div></div></li>
 <li class="grp" style="list-style:none"><h4>Level 3 · Parts</h4></li>
-<li class="scr" value="11"><div class="row"><img src="nav/img/parts.png" alt="PARTS" loading="lazy"><div><b>11. PARTS</b><br>Each part with its number and name, and the sound of each synth track in it; + NEW (SAVE) adds a part. The pages after it edit the part picked here.</div></div></li>
-<li class="scr" value="12"><div class="row"><img src="nav/img/parts_2.png" alt="PARTS 2" loading="lazy"><div><b>12. PARTS 2</b><br>The part&#x27;s drums (OFF, KEYS or a groove), its effect sends (SND or DRY), and ERASE.</div></div></li>
-<li class="scr" value="13"><div class="row"><img src="nav/img/part_fill.png" alt="PART FILL" loading="lazy"><div><b>13. PART FILL</b><br>FILL ON / OFF: a drum fill on the last beat before this part, when QUANT brings it in. <span class="new">NEW</span></div></div></li>
-<li class="scr" value="14"><div class="row"><img src="nav/img/parts_3.png" alt="PARTS 3" loading="lazy"><div><b>14. PARTS 3</b><br>The arpeggiator of each track in the part.</div></div></li>
-<li class="scr" value="15"><div class="row"><img src="nav/img/part_link.png" alt="PART LINK" loading="lazy"><div><b>15. PART LINK</b><br>Which tracks the keys play together in the part.</div></div></li>
-<li class="scr" value="16"><div class="row"><img src="nav/img/part_name.png" alt="PART NAME" loading="lazy"><div><b>16. PART NAME</b><br>The part&#x27;s name and color.</div></div></li>
+<li class="scr" value="9"><div class="row"><img src="nav/img/parts.png" alt="PARTS" loading="lazy"><div><b>9. PARTS</b><br>Each part with its number and name, and the sound of each synth track in it; + NEW (SAVE) adds a part. The pages after it edit the part picked here.</div></div></li>
+<li class="scr" value="10"><div class="row"><img src="nav/img/part_drums.png" alt="PART DRUMS" loading="lazy"><div><b>10. PART DRUMS</b><br>The part&#x27;s drums (OFF, KEYS or a groove), its effect sends (SND or DRY), and ERASE; SAVE (ENTER) opens GROOVES on the part&#x27;s groove.</div></div></li>
+<li class="scr" value="11"><div class="row"><img src="nav/img/part_fill.png" alt="PART FILL" loading="lazy"><div><b>11. PART FILL</b><br>FILL ON / OFF: a drum fill on the last beat before this part, when QUANT brings it in. <span class="new">NEW</span></div></div></li>
+<li class="scr" value="12"><div class="row"><img src="nav/img/part_arp.png" alt="PART ARP" loading="lazy"><div><b>12. PART ARP</b><br>The arpeggiator of each track in the part.</div></div></li>
+<li class="scr" value="13"><div class="row"><img src="nav/img/part_link.png" alt="PART LINK" loading="lazy"><div><b>13. PART LINK</b><br>Which tracks the keys play together in the part.</div></div></li>
+<li class="scr" value="14"><div class="row"><img src="nav/img/part_name.png" alt="PART NAME" loading="lazy"><div><b>14. PART NAME</b><br>The part&#x27;s name and color.</div></div></li>
 <li class="grp" style="list-style:none"><h4>Level 4 · Sounds and grooves</h4></li>
-<li class="scr" value="17"><div class="row"><img src="nav/img/sounds.png" alt="SOUNDS" loading="lazy"><div><b>17. SOUNDS</b><br>The song&#x27;s 7 sounds: listen, LEVEL (on the drum sound, the drums&#x27; level), load onto a track (TO), store, clear, INIT (the track&#x27;s sound to its starting point); SAVE edits the sound.</div></div></li>
+<li class="scr" value="15"><div class="row"><img src="nav/img/sounds.png" alt="SOUNDS" loading="lazy"><div><b>15. SOUNDS</b><br>The song&#x27;s 7 sounds: listen, LEVEL (on the drum sound, the drums&#x27; level), load onto a track (TO), store, clear, INIT (the track&#x27;s sound to its starting point); SAVE edits the sound.</div></div></li>
+<li class="scr" value="16"><div class="row"><img src="nav/img/library.png" alt="LIBRARY" loading="lazy"><div><b>16. LIBRARY</b><br>Every factory sound and user preset, with its type and engine; loads it onto the selected track (from SLOOP). SAVE twice stores it into the song, in the sound SOUNDS has on its cursor. <span class="new">NEW</span></div></div></li>
+<li class="scr" value="17"><div class="row"><img src="nav/img/user.png" alt="USER" loading="lazy"><div><b>17. USER</b><br>The 32 user presets: load, save and erase (from SLOOP).</div></div></li>
 <li class="scr" value="18"><div class="row"><img src="nav/img/grooves.png" alt="GROOVES" loading="lazy"><div><b>18. GROOVES</b><br>The 22 built-in grooves and the 8 user ones, counted on KNOB 1 (GRV 5/30): listen, load, save and clear.</div></div></li>
 <li class="scr" value="19"><div class="row"><img src="nav/img/drums_grid.png" alt="DRUMS GRID" loading="lazy"><div><b>19. DRUMS GRID</b><br>The drum track&#x27;s step grid (white keys = steps), to make user grooves; the groove on its top line (GRV k/30), footer GRID 1/1; leaving it gives back the track selected before.</div></div></li>
 <li class="grp" style="list-style:none"><h4>Level 5 · The sound (selected track; the footer says SND EDIT, SND ENV, SND LFO, SND FX, SND SEL, SND ARP)</h4></li>

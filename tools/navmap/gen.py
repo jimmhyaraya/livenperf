@@ -6,10 +6,10 @@ def nid(n): return 'n_'+re.sub(r'[^A-Za-z0-9]','_',n)
 CL=[ # cluster id, title EN, title ES, members, chain label
  ('c_show','SHOW mode','Modo SHOW',['SHOW STAGE','SHOW SETLIST','SHOW STAGE LAYER'],None),
  ('c_stage','STAGE screen (REH)','Pantalla ESCENARIO (REH)',['STAGE'],None),
-  ('c_l1','Level 1 · Setlist','Nivel 1 · Setlist',['SETLIST','SONGS','PRESETS','USER'],'SELECT +'),
+  ('c_l1','Level 1 · Setlist','Nivel 1 · Setlist',['SETLIST','SONGS'],'SELECT +'),
  ('c_l2','Level 2 · Song','Nivel 2 · Canción',['SONG','NAME'],'SELECT +'),
- ('c_l3','Level 3 · Parts','Nivel 3 · Partes',['PARTS','PARTS 2','PARTS 3','PART LINK','PART NAME'],'SELECT +'),
- ('c_l4','Level 4 · Sounds','Nivel 4 · Sonidos',['SOUNDS'],None),
+ ('c_l3','Level 3 · Parts','Nivel 3 · Partes',['PARTS','PART DRUMS','PART FILL','PART ARP','PART LINK','PART NAME'],'SELECT +'),
+ ('c_l4','Level 4 · Sounds','Nivel 4 · Sonidos',['SOUNDS','LIBRARY','USER'],'SELECT +'),
  ('c_l5','Level 4 · Grooves (drums)','Nivel 4 · Grooves (batería)',['GROOVES'],None),
  ('c_drum','Drums (drum track)','Batería (pista DR)',['DRUMS GRID','DRUMS KIT','DRUMS SOUND'],None),
  ('c_edit','EDIT · the sound','EDIT · el sonido',['EDIT 1','EDIT 2','EDIT FILTER','VOICE','VOICE 2'],'EDIT / SELECT +'),
@@ -18,7 +18,7 @@ CL=[ # cluster id, title EN, title ES, members, chain label
  ('c_fx','FX','FX',['FX','FILTER','SLICER','INSERT','INSERT 2','DLY','REV/CHO'],'FX / SELECT +'),
  ('c_sel','SEL (key, scale)','SEL (tonalidad, escala)',['SEL','SEL 2'],'SEL / SELECT +'),
  ('c_arp','ARP','ARP',['ARP','ARP 2','ARP PAT'],'ARP / SELECT +'),
- ('c_glo','GLO · the whole unit','GLO · todo el equipo',['GLOBAL','MASTER','MIDI','MIDI 2','MIDI 3','MIDI 4','SETUP'],'GLO / SELECT +'),
+ ('c_glo','GLO · the whole unit','GLO · todo el equipo',['GLOBAL','PLAY','MIDI','MIDI 2','MIDI 3','MIDI 4','SETUP'],'GLO / SELECT +'),
  ('c_menu','Menu','Menú',['MENU'],None),
 ]
 FAM={c[0]:c for c in CL}
@@ -34,7 +34,7 @@ def add(a,b,lab):
 for c in CL:
     if c[4] and c[0] not in famclusters:
         for x,y in zip(c[3],c[3][1:]): add(nid(x),nid(y),c[4])
-core={'STAGE','TRACKS','SETLIST','SONGS','PRESETS','USER','SONG','NAME','PARTS','PARTS 2','PARTS 3','PART LINK','PART NAME','SOUNDS','GROOVES','DRUMS GRID','DRUMS KIT','DRUMS SOUND','SHOW STAGE','SHOW SETLIST','SHOW STAGE LAYER'}
+core={'STAGE','TRACKS','SETLIST','SONGS','SONG','NAME','PARTS','PART DRUMS','PART FILL','PART ARP','PART LINK','PART NAME','SOUNDS','LIBRARY','USER','GROOVES','DRUMS GRID','DRUMS KIT','DRUMS SOUND','SHOW STAGE','SHOW SETLIST','SHOW STAGE LAYER'}
 fam_first={'EDIT':'EDIT 1','ENV':'ENV','LFO':'LFO','FX':'FX','SEL':'SEL','ARP':'ARP','GLO':'GLOBAL'}
 for x,a,y in g['edges']:
     xb,yb=base(x),base(y)

@@ -929,7 +929,7 @@ UI_SMALL static void draw_foot(void)
             pf[str_len(pf) - 1u] = 0;
         cv_text(x + 10, 20, &FONT_S, pf, LNP_SEQ_UI ? C_AMB : C_HI);
     }
-    cv_text(236 - text_w(&FONT_S, ti), 20, &FONT_S, ti, C_GRAY);
+    cv_text(236 - lnp_foot_depth() - text_w(&FONT_S, ti), 20, &FONT_S, ti, C_GRAY);   /* (LIVEnPERF: the depth's dots) */
     cv_blit(0, Y_FOOT);
 }
 UI_SMALL static void draw_columns(void)

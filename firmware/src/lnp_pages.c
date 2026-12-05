@@ -900,6 +900,7 @@ UI_SMALL static void lnp_act_cols(uint32_t from)        /* KNOB 4: ACTION; the k
 }
 static void edit_param(uint32_t slot, int32_t steps);
 static void lnp_level_down(uint32_t g);
+static void lnp_open_graph(uint32_t g);
 /* SAVE tapped on a page with actions: the one KNOB 4 shows (1: the page has some) */
 UI_SMALL static int lnp_act_do(void)
 {
@@ -1161,6 +1162,27 @@ UI_SMALL static void lnp_pv_hear(uint32_t n)
         t->p[P_MUTE] = 0;
         lnp_hush &= (uint8_t)~(1u << ti);
     }
+}
+/* PRESETS, SAVE twice: the selected track's sound into the song's sound SOUNDS has on its cursor, then SOUNDS */
+UI_SMALL static void lnp_lib_store(void)
+{
+    uint32_t n = lnp_snd_sel, t = song.sel;
+    if (lnp_cur == LNP_NONE) {
+        ui_message("NO SONG LOADED");
+        return;
+    }
+    if (!lnp_armed(0xD6u, "STORE"))
+        return;
+    if (lnp_put_snd(n, t) != 0) {
+        ui_message("STORE FAILED");
+        return;
+    }
+    if (is_drum(TSEL))
+        lnp_drum_snd = (uint8_t)n;
+    else
+        lnp_tsnd[t] = (uint8_t)n;
+    lnp_open_graph(GR_LSND);
+    ui_message("SOUND STORED");
 }
 UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
 {

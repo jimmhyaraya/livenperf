@@ -915,8 +915,29 @@ int main(void)
             b0 = song.g[G_BPM];
             encs[panel.enc[EN_SELECT]] += 1;
             frames(2);
-            CHECK(song.g[G_BPM] == b0 && cur_page()->graph == GR_LSND, "N1: SELECT on SOUNDS 1/1, no tempo (%d -> %d)",
+            CHECK(song.g[G_BPM] == b0 && cur_page()->graph == GR_BROWSE, "N1: SELECT on SOUNDS: the library, no tempo (%d -> %d)",
                   b0, song.g[G_BPM]);
+            {                                            /* UX Expert (Jim 2026-12-05): PRESETS and USER beside SOUNDS */
+                uint32_t k, n, gq;
+                k = page_pos(&n);
+                CHECK(k == 2u && n == 3u, "UX: PRESETS is SOUNDS 2/3 (%u/%u)", (unsigned)k, (unsigned)n);
+                song.playing = 0;
+                lnp_snd_sel = lnp_tsnd[0];               /* (the track's own sound: stored back where it is) */
+                lnp_save_tap();
+                CHECK(cur_page()->graph == GR_BROWSE, "UX: PRESETS, SAVE once: asks again");
+                lnp_save_tap();
+                CHECK(cur_page()->graph == GR_LSND && !strcmp(ui.msg, "SOUND STORED"),
+                      "UX: PRESETS, SAVE twice: stored, back on SOUNDS (%s)", ui.msg);
+                open_page(GR_BROWSE);
+                press(B_HOME);
+                CHECK(cur_page()->graph == GR_LSCN, "UX: HOME from PRESETS: PARTS");
+                open_page(GR_LSCN2);
+                lnp_scn_sel = lnp_scene;
+                gq = lnp_scn_groove(&lnp_scn[lnp_scn_sel]);
+                lnp_save_tap();
+                CHECK(cur_page()->graph == GR_LGRV && lnp_grv_sel == (gq ? gq : 1u),
+                      "UX: SAVE on PART DRUMS: GROOVES on the part's groove (%u, %u)", (unsigned)lnp_grv_sel, (unsigned)gq);
+            }
             open_page(GR_LGRV);
             lnp_seq_tap();
             frames(2);
