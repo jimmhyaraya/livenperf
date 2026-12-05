@@ -16,7 +16,15 @@ emcc ${EMU_OPT:--O2} -ffp-contract=off -std=gnu99 -w ${EMU_CFLAGS:-} \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal \
     --no-entry -sSTANDALONE_WASM -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=67108864 -sFILESYSTEM=0 \
     -o "$OUT/livenperf.wasm" web/emu/livenperf_web.c
-sed -e "s/@VERSION@/$VERSION/g" web/emu/index.html > "$OUT/index.html"
+# the build: a hash of what the page loads; its files are fetched with ?v=BUILD, so a publish is seen on a plain reload
+# (GitHub Pages caches 10 min); the published copy also stamps the manual's links to the emulator
+BUILD=$(cat "$OUT/livenperf.wasm" web/emu/worklet.js web/emu/index.html web/emu/fonts/* | sha256sum | cut -c1-8)
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@BUILD@/$BUILD/g" web/emu/index.html > "$OUT/index.html"
+if [ "$OUT" = docs/emu ]; then
+    for m in docs/manual/index.html docs/manual/es/index.html; do
+        sed -i -e "s#href=\"\(\(\.\./\)\{1,2\}\)emu/\(?v=[0-9a-f]*\)\{0,1\}\"#href=\"\1emu/?v=$BUILD\"#g" "$m"
+    done
+fi
 cp web/emu/worklet.js "$OUT/"
 cp web/emu/fonts/* "$OUT/fonts/"
-echo "emu: $OUT ($(wc -c < "$OUT/livenperf.wasm" | tr -d ' ') B wasm, LIVEnPERF $VERSION)"
+echo "emu: $OUT ($(wc -c < "$OUT/livenperf.wasm" | tr -d ' ') B wasm, LIVEnPERF $VERSION, build $BUILD)"
