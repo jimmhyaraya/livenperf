@@ -37,7 +37,8 @@ export const QUANT = ["NOW", "1 BAR", "2 BARS", "4 BARS"];
 
 const rdStr = (b, o, n) => { let s = ""; for (let i = 0; i < n && b[o + i] >= 32 && b[o + i] < 127; i++) s += String.fromCharCode(b[o + i]); return s; };
 const wrStr = (b, o, n, s) => { b.fill(0, o, o + n); const t = cleanName(s, n); for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
-export const cleanName = (s, n) => String(s ?? "").toUpperCase().replace(/[^\x20-\x7E]/g, "").slice(0, n);
+// accents and Ñ become their plain letter (QUÉDATE -> QUEDATE, Ñ -> N), anything else not ASCII goes (the device's font)
+export const cleanName = (s, n) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^\x20-\x7E]/g, "").slice(0, n);
 
 // ---------------------------------------------------------------- songs ---
 // A song keeps its raw bytes (`raw`), so every field the editor does not know survives a round trip.
@@ -61,7 +62,7 @@ export function encodeSong(s) {
   b[O.used] = LNP.USED; b[O.ver] = s.ver || LNP.VER; b[O.np] = s.np;
   b[O.root] = s.root % 12; b[O.scale] = s.scale; b[O.sig] = s.sig;
   v.setInt16(O.bpm, clamp(s.bpm, 40, 240), true); v.setInt16(O.swing, clamp(s.swing, 0, 100), true);
-  wrStr(b, O.name, 12, s.name || "SONG");
+  wrStr(b, O.name, 12, s.name || " ");              // (no name: a space, the device shows the slot, S07)
   s.snd.forEach((d, k) => {
     const o = O.snd + k * LNP.SND_SIZE;
     b[o] = d.kind; b[o + 1] = d.engine; b[o + 2] = d.preset; b[o + 3] = d.user;

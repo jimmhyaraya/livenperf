@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Link, readInfo } from "../js/proto.js";
 import { makeMockDevice } from "../js/mock.js";
 import { Store } from "../js/store.js";
-import { LNP, encodeSong, decodeSong, encodeSetobj, decodeSetobj } from "../js/format.js";
+import { LNP, cleanName, encodeSong, decodeSong, encodeSetobj, decodeSetobj } from "../js/format.js";
 
 globalThis.btoa ??= (s) => Buffer.from(s, "binary").toString("base64");
 globalThis.atob ??= (s) => Buffer.from(s, "base64").toString("binary");
@@ -75,5 +75,19 @@ await t("file round trip", async () => {
   const st2 = new Store(); st2.fromFile(f);
   assert.equal(st2.songs[2].bpm, 77); assert.equal(st2.source, "file");
   f.objects[0].crc ^= 1; assert.throws(() => new Store().fromFile(f));
+});
+await t("QA 0.1: counts, blank names, accents, reconnect keeps changes", async () => {
+  const { rq } = connect(); const st = new Store(); await st.read(rq);
+  st.songs[1].bpm = 99; st.songs[2].bpm = 98; st.setobj.quant = 1; st.setobj.ped[0] = 40; st.setobj.showCh = 3;
+  st.setobj.scn[1][0].drum = 0; st.setobj.ugr[0].len = 8;
+  assert.equal(st.changeCount(), 5);                       // 2 songs, pedals+play, 1 song's parts, 1 groove
+  assert.equal(cleanName("Quédate ñu", 12), "QUEDATE NU");
+  const s = st.songs[22]; Object.assign(s, { used: true, ver: 2, np: 71, name: "" }); st.setobj.set.slot.push(22);
+  await st.send(rq);
+  const st2 = new Store(); await st2.read(rq);
+  assert.ok(st2.songs[22].used); assert.equal(st2.songs[22].name, ""); assert.equal(st2.setobj.set.slot.at(-1), 22);
+  st2.songs[0].bpm = 111;
+  const st3 = st2; await st3.read(rq, () => {}, true);      // reconnect, keeping the work
+  assert.equal(st3.songs[0].bpm, 111); assert.equal(st3.changeCount(), 1);
 });
 console.log(`protocol: ${n} tests OK`);

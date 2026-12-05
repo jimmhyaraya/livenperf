@@ -87,3 +87,17 @@ table.ped td.h { color: var(--dim); font-size: 13px; }
 .empty-state { color: var(--dim); padding: 30px 10px; text-align: center; }
 ol.help li { margin-bottom: 6px; }
 .dirty { color: var(--amber); }
+
+/* (QA 0.1: E7 phones, E8, E9) */
+.grid { grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); }
+.parts { grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); }
+.cols > div { min-width: 0; }
+.chk.off { opacity: .4; }
+tr.dup td { background: rgba(255, 90, 74, .08); }
+.dupw { color: var(--red); }
+@media (pointer: coarse) {
+  .list .ctl { display: flex; }
+  .list .ctl button { padding: 6px 10px; font-size: 14px; }
+  .st { width: 38px; height: 38px; }
+}
+@media (max-width: 480px) { main { padding: 10px; } .top { padding: 8px 10px; } .part table td:first-child { white-space: normal; } }

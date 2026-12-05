@@ -21,8 +21,27 @@ export class Store {
   objectBytes(id) { return id === LNP.OBJ_SETLIST ? encodeSetobj(this.setobj) : this.bankBytes(id - LNP.OBJ_SONG0); }
   // the objects whose bytes differ from what the device has
   changed() { return ALL_IDS.filter((id) => !eq(this.objectBytes(id), this.base.get(id))); }
-  get dirty() { return this.changed().length > 0; }
+  get dirty() { return !!this.source && this.changed().length > 0; }   // (nothing read or opened yet: nothing to lose)
+  // what the person changed, counted as they see it: each song, the set's order, each song's parts, each groove,
+  // the pedal map and play settings
+  changeCount() {
+    let n = 0;
+    if (!this.source) return 0;
+    for (let b = 0; b < LNP.BANKS; b++) {
+      const id = LNP.OBJ_SONG0 + b, cur = this.objectBytes(id), base = this.base.get(id) || new Uint8Array(LNP.BANK_SIZE);
+      for (let i = 0; i < LNP.PER_BANK; i++) if (!eq(cur.subarray(i * LNP.SONG_SIZE, (i + 1) * LNP.SONG_SIZE), base.subarray(i * LNP.SONG_SIZE, (i + 1) * LNP.SONG_SIZE))) n++;
+    }
+    const S = LNP.SETOBJ, cur = this.objectBytes(LNP.OBJ_SETLIST), base = this.base.get(LNP.OBJ_SETLIST);
+    if (!base) return n + 1;
+    const diff = (a, z) => !eq(cur.subarray(a, z), base.subarray(a, z));
+    if (diff(0, 5) || diff(8, 40)) n++;                                       // the order
+    for (let k = 0; k < LNP.SONGS; k++) if (diff(S.scn + k * 128, S.scn + (k + 1) * 128)) n++;   // a song's parts
+    for (let g = 0; g < LNP.UGR; g++) if (diff(S.ugr + g * 32, S.ugr + (g + 1) * 32)) n++;      // a groove
+    if (diff(5, 8) || diff(S.ped, S.size)) n++;                               // pedals and play
+    return n;
+  }
   setObjects(objs) {                    // Map id -> bytes (missing: empty)
+    this.songs = this.songs.slice();                     // (a new array: read(keep) holds on to the old one)
     for (let b = 0; b < LNP.BANKS; b++) {
       const d = objs.get(LNP.OBJ_SONG0 + b);
       decodeBank(d && d.length ? d : null, b).forEach((s, i) => { this.songs[b * 3 + i] = s; });
@@ -31,7 +50,8 @@ export class Store {
     this.setobj = decodeSetobj(so && so.length ? so : null);
     this.base = new Map(ALL_IDS.map((id) => [id, objs.get(id) && objs.get(id).length ? objs.get(id) : null]));
   }
-  async read(rq, progress = () => {}) {
+  // keep: the working copy stays (changes not sent yet); only what the device has is read, to compare with
+  async read(rq, progress = () => {}, keep = false) {
     const info = await readInfo(rq);
     const items = (await bkList(rq)).filter((it) => ALL_IDS.includes(it.id));
     const total = items.reduce((s, it) => s + it.len, 0) || 1;
@@ -39,10 +59,12 @@ export class Store {
     const objs = new Map();
     for (const it of items) if (it.len) objs.set(it.id, await bkRead(rq, it, (n) => progress((done += n) / total)));
     this.info = info;
+    const work = keep ? { songs: this.songs, setobj: this.setobj } : null;
     this.setObjects(objs);
     this.source = "device";
     // what the device will hold after its own load (defaults filled in): the base is that, so nothing shows as changed
     for (const id of ALL_IDS) if (!this.base.get(id)) this.base.set(id, this.objectBytes(id));
+    if (work) Object.assign(this, work);
     return info;
   }
   // banks first, the setlist last; a slot in the set that points to an empty song is dropped (the device does it too)
