@@ -310,15 +310,20 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     if (st != 0xB0u && (v ? !((lnp_rmap[code >> 5] >> (code & 31u)) & 1u) && ch + 1u != (uint32_t)song.g[G_DRCH] &&
                                 (lnp_kb_pick || (kb_grid && is_drum(TSEL)))
                           : (lnp_rkey[d1 >> 5] >> (d1 & 31u)) & 1u)) {
-        for (r = d1; r < 53u; r += 12u)                   /* the keys the FM-1's own are buttons for now (the STAGE's */
-            ;                                             /* pick, the drums' GRID): the key of the same place, F3..G5; */
-        while (r > 79u)                                   /* its note-off follows its note-on, not the mode of then (a */
-            r -= 12u;                                     /* note played as music stops as music) */
+        static const int8_t WC[12] = {0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6};   /* the white keys from C; the */
+        static const int8_t BC[12] = {-1, 0, -1, 1, -1, -1, 2, -1, 3, -1, 4, -1}; /* black ones */
+        for (r = d1; r < 60u; r += 12u)                   /* the keys the FM-1's own are buttons for now (the STAGE's */
+            ;                                             /* pick, the drums' GRID): by the place from C (design D: */
+        while (r > 86u)                                   /* C4 = the first white key, part 1; C4..D6 as the FM-1's */
+            r -= 12u;                                     /* 16 white + 11 black, the rest folded in by octaves); its */
+        r -= 60u;                                         /* note-off follows its note-on, not the mode of then (a */
+        r = WC[r % 12u] >= 0 ? punch_key_of_fx(r / 12u * 7u + (uint32_t)WC[r % 12u])   /* note played as music stops */
+                             : PUNCH_BLACK[r / 12u * 5u + (uint32_t)BC[r % 12u]];      /* as music) */
         if (v)
             lnp_rkey[d1 >> 5] |= 1u << (d1 & 31u);
         else
             lnp_rkey[d1 >> 5] &= ~(1u << (d1 & 31u));
-        lk_push(KB_GRID, r - 53u, v != 0u);
+        lk_push(KB_GRID, r, v != 0u);
         return 1;
     }
     if (st != 0xB0u && v)                                 /* (a note-on as music: its note-off, music) */

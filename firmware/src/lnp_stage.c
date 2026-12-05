@@ -112,7 +112,7 @@ UI_SMALL static void lnp_head_state(void)
     t[0] = 0;
     if (arp_prec)
         str_cpy(t, "PAT REC", sizeof t);
-    else if (mlu.on || lnp_plearn)                       /* (C7-1: the pedal's LEARN, GLO > MIDI 4, too) */
+    else if (mlu.on || lnp_plearn || lnp_rlrn)           /* (C7-1: the pedal's LEARN, GLO > MIDI 4, too; the remote's) */
         str_cpy(t, "LEARN", sizeof t);
     else if (lnp_qscn != LNP_NONE) {
         str_cpy(t, "> ", sizeof t);
