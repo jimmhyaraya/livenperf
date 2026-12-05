@@ -249,8 +249,9 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <div class="levels">
     <div class="lvl side"><h4>Global <small>· botón GLO, vale para todo el equipo</small></h4><ul>
       <li>MIDI 1 a 3: canales de entrada y salida, reloj, filtro de canal (OTHER).</li>
-      <li>MIDI 3 (GLO 5/7): canal SHOW, Program Change para navegar el show y el mapa de batería (DRMAP) <span class="new">NEW</span></li>
-      <li>MIDI 4 (GLO 6/7): mapa de la pedalera, un CC o NOTE por acción, con LEARN <span class="new">NEW</span></li>
+      <li>MIDI 3 (GLO 5/9): canal SHOW, Program Change para navegar el show y el mapa de batería (DRMAP) <span class="new">NEW</span></li>
+      <li>MIDI 4 (GLO 6/9): mapa de la pedalera, un CC o NOTE por acción, con LEARN <span class="new">NEW</span></li>
+      <li>REMOTE y REMOTE 2 (GLO 7/9 y 8/9): el control remoto MIDI, otro teclado o controlador como panel del <span class="nw">FM-1</span> <span class="new">NEW</span></li>
       <li>GLOBAL: metrónomo (CLICK), afinación, SYNC (de dónde viene el tempo) y salida de reloj MIDI. El BPM y el swing son de cada canción, en SONG. PLAY: QUANT, COUNT IN y ducking. SETUP: el menú del equipo y la medición de CPU.</li>
       <li>Modos ENSAYO y SHOW (mantener HOME 3 s) y pantalla ESCENARIO <span class="new">NEW</span></li></ul></div>
     <div class="down">↓</div>
@@ -504,21 +505,21 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <p>En SHOW, tres botones que en REH editan pasan a ser gestos de interpretación. Ninguno graba nada, y al salir de SHOW se sueltan los tres.</p>
   <ul>
     <li><b>FX mantenido: PUNCH.</b> Mientras se mantiene, toda la mezcla pasa por el efecto elegido en KNOB 4, igual que con el pedal (CC 30). Al soltar, vuelve la mezcla.</li>
-    <li><b>SEL mantenido: DROP.</b> Mientras se mantiene, el groove de la batería se calla y el resto sigue, igual que con el pedal (CC 32). Al soltar, si la música suena, la batería vuelve en el compás siguiente.</li>
+    <li><b>SEL mantenido: DROP.</b> Mientras se mantiene, el groove de la batería se calla y el resto sigue, igual que con el pedal (CC 85). Al soltar, si la música suena, la batería vuelve en el compás siguiente.</li>
     <li><b>ARP con un toque: LATCH.</b> La pista seleccionada sigue sonando sola, con su arpegio, su patrón o una nota sostenida, sin tocar una tecla: las manos quedan libres para la guitarra. Otro toque lo apaga.</li>
     <li><b>MUTE y END</b> siguen solo en el pedal (CC 29 y CC 31).</li>
   </ul>
   <p>Las casillas PCH, DRP y LAT de ESCENARIO muestran cuál está activo.</p>
 
   <h3 id="live">A tiempo: QUANT, COUNT IN, FILL, END y DROP <span class="new">NEW</span></h3>
-  <p><b>GLO → PLAY</b> (GLO 2/7) tiene dos ajustes, que se guardan con el setlist: <b>QUANT</b> (KNOB 1) y <b>COUNT</b> (KNOB 2). KNOB 4 es DUCK, como antes. Los compases siguen el compás de la canción (NAME, KNOB 1) y se cuentan desde PLAY.</p>
+  <p><b>GLO → PLAY</b> (GLO 2/9) tiene dos ajustes, que se guardan con el setlist: <b>QUANT</b> (KNOB 1) y <b>COUNT</b> (KNOB 2). KNOB 4 es DUCK, como antes. Los compases siguen el compás de la canción (NAME, KNOB 1) y se cuentan desde PLAY.</p>
   <ul>
     <li><b>QUANT: NOW, 1 BAR, 2 BARS o 4 BARS.</b> Con NOW, la parte cambia en el acto, como antes. Si no, una parte pedida con la música sonando (PART- / PART+ y PART# en la pedalera, ENV / LFO en ESCENARIO en SHOW, la capa STAGE) espera y entra en el primer tiempo del compás siguiente, o de la frase siguiente de 2 o 4 compases. ESCENARIO la muestra parpadeando en la mitad derecha de la franja de la parte (<b>&gt; CHORUS</b>). Pedir otra vez la adelanta (dos PART+: dos partes más allá); pedir la parte que suena la cancela. Un toque en la primera semicorchea del compás cuenta como a tiempo: la parte cambia en el acto. KNOB 1 en las páginas PARTS cambia siempre en el acto.</li>
     <li><b>Canciones a tiempo.</b> Con QUANT activo, una canción pedida con la música sonando (SONG- / SONG+, un PC, el setlist) se carga en el compás y la música sigue, con su tempo y su primera parte. En ENSAYO con cambios sin guardar, espera a STOP, igual que con NOW.</li>
     <li><b>COUNT IN: OFF o 1 BAR.</b> Con 1 BAR, PLAY primero marca un compás de click (acento en el primer tiempo; 6/8 y 12/8 marcan cada negra con puntillo) y luego arranca; ESCENARIO muestra COUNT. PLAY o STOP durante el click lo cancela. Un START MIDI externo nunca hace cuenta previa.</li>
     <li><b>FILL, por parte</b> (PARTS → <b>PART FILL</b>, KNOB 2): cuando QUANT trae una parte con FILL activo y la batería suena, el último tiempo antes de ella es un redoble (caja, caja, tom agudo, tom grave, uno por semicorchea); en ese tiempo el groove conserva solo sus bombos y su crash. Viene apagado.</li>
     <li><b>END</b> (pedal, CC 31): la música termina en el próximo primer tiempo con un crash y un bombo, y se detiene. Otra vez antes de eso: se cancela. ESCENARIO muestra <b>&gt; END</b> en rojo.</li>
-    <li><b>DROP</b> (pedal, CC 32): mientras se mantiene, el groove de la batería se calla y el resto sigue; al soltar, la batería vuelve en el próximo primer tiempo. ESCENARIO rellena su casilla DRP. En SHOW, mantener SEL hace lo mismo. Con un pedal que solo manda 127, una pisada saca la batería y la siguiente la devuelve.</li>
+    <li><b>DROP</b> (pedal, CC 85): mientras se mantiene, el groove de la batería se calla y el resto sigue; al soltar, la batería vuelve en el próximo primer tiempo. ESCENARIO rellena su casilla DRP. En SHOW, mantener SEL hace lo mismo. Con un pedal que solo manda 127, una pisada saca la batería y la siguiente la devuelve.</li>
   </ul>
 </section>
 
@@ -532,7 +533,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   </ul>
   <p>El canal SHOW (abajo) se atiende en ambos casos. El reloj MIDI no tiene canal y se recibe igual.</p>
   <h3>Navegar el show</h3>
-  <p>Con un pedal o controlador MIDI se puede manejar el show sin tocar el <span class="nw">FM-1</span>. En <b>GLO → MIDI 3 (GLO 5/7)</b>: KNOB 1 <b>SHOW</b> elige el canal (OFF o 1 a 16) y KNOB 2 <b>PC</b> activa (SONG) o desactiva (OFF) el cambio de canción por Program Change. Se guarda con el setlist. El canal SHOW viene en OFF de fábrica: mientras no se configure, la pedalera no hace nada. <span class="new">NEW</span></p>
+  <p>Con un pedal o controlador MIDI se puede manejar el show sin tocar el <span class="nw">FM-1</span>. En <b>GLO → MIDI 3 (GLO 5/9)</b>: KNOB 1 <b>SHOW</b> elige el canal (OFF o 1 a 16) y KNOB 2 <b>PC</b> activa (SONG) o desactiva (OFF) el cambio de canción por Program Change. Se guarda con el setlist. El canal SHOW viene en OFF de fábrica: mientras no se configure, la pedalera no hace nada. <span class="new">NEW</span></p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Mensaje (en el canal SHOW)</th><th>Acción</th></tr></thead>
@@ -541,7 +542,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     </tbody>
   </table>
   </div>
-  <h3>Mapa de la pedalera (GLO → MIDI 4 (GLO 6/7)) <span class="new">NEW</span></h3>
+  <h3>Mapa de la pedalera (GLO → MIDI 4 (GLO 6/9)) <span class="new">NEW</span></h3>
   <p>Cada acción toma un CC o una NOTE del canal SHOW. KNOB 1 <b>ACT</b> (acción), KNOB 2 <b>TYPE</b> (CC, NOTE u OFF), KNOB 3 <b>NUM</b> (número), KNOB 4 muestra <b>LEARN</b>: se aprieta <span class="btn">SAVE</span> (la columna dice PRESS) y se pisa el pedal; otro SAVE cancela; la acción toma lo que envía el pedal (si ese pedal tenía otra acción, la pierde). La pantalla muestra todas las acciones con su CC (C) o NOTE (N). Se guarda con el setlist.</p>
   <div class="table-wrap">
   <table>
@@ -556,12 +557,34 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
       <tr><td>MUTE</td><td>CC 29</td><td>Silencia el <span class="nw">FM-1</span> de inmediato y suelta todas las notas; STAGE muestra MUTE en rojo. Otra vez: vuelve el sonido.</td></tr>
       <tr><td>PUNCH</td><td>CC 30</td><td>Mientras se mantiene, toda la mezcla pasa por el efecto punch-in elegido en la KNOB 4 de STAGE (STUTTER por defecto); al soltar, vuelve la mezcla.</td></tr>
       <tr><td>END</td><td>CC 31</td><td>Termina la canción en el próximo primer tiempo: un crash y un bombo, y luego STOP. Otra vez antes de eso: se cancela. <span class="new">NEW</span></td></tr>
-      <tr><td>DROP</td><td>CC 32</td><td>Mientras se mantiene, el groove de la batería se calla y el resto sigue; al soltar, la batería vuelve en el próximo primer tiempo. <span class="new">NEW</span></td></tr>
+      <tr><td>DROP</td><td>CC 85</td><td>Mientras se mantiene, el groove de la batería se calla y el resto sigue; al soltar, la batería vuelve en el próximo primer tiempo. Antes de la 0.5 el CC de fábrica era 32 (el 32 es el bank select fino); un mapa ya guardado conserva su CC. <span class="new">NEW</span></td></tr>
     </tbody>
   </table>
   </div>
-  <p>Sirve cualquier pedal o botón: cada mensaje con valor mayor que 0 cuenta como una pisada (también una NOTE on), con una protección de 150 ms contra rebotes. PUNCH y DROP duran mientras se pisa; con un pedal que solo manda 127, una pisada los enciende y la siguiente los apaga. Un pedal en modo toggle (127 y luego 0) actúa solo en una de cada dos pisadas en las acciones de un golpe: es recomendable ponerlo en modo momentáneo. Un controlador que manda varios CC de golpe (como muchos al cambiar de preset) no se toma como pisadas: dos o más pedales mapeados distintos en menos de 20 ms, o cualquier CC o NOTE no mapeado del canal SHOW dentro de 20 ms de una pisada, se ignoran, y la línea de abajo dice <b>MIDI BURST IGNORED</b>. Los Program Change y las sueltas (PUNCH, DROP) se aplican igual. Por eso cada pisada espera unos 20 ms (TAP marca el pulso en el instante en que se pisó), dos pedales pisados a la vez se ignoran, y un pedal de expresión va en otro canal MIDI, no en el canal SHOW. <span class="new">NEW</span> Es recomendable usar para SHOW un canal distinto al de las pistas: lo mapeado y los Program Change no llegan a las pistas. REC (tap tempo en el <span class="nw">FM-1</span>) también marca el tiempo, igual que TAP.</p>
+  <p>Sirve cualquier pedal o botón: cada mensaje con valor mayor que 0 cuenta como una pisada (también una NOTE on), con una protección de 150 ms contra rebotes. PUNCH y DROP duran mientras se pisa; con un pedal que solo manda 127, una pisada los enciende y la siguiente los apaga. Un pedal en modo toggle (127 y luego 0) actúa solo en una de cada dos pisadas en las acciones de un golpe: es recomendable ponerlo en modo momentáneo. Un controlador que manda varios CC de golpe (como muchos al cambiar de preset) no se toma como pisadas: dos o más pedales mapeados distintos en menos de 20 ms, u otro CC no mapeado del canal SHOW dentro de 20 ms de una pisada, se ignoran, y la línea de abajo dice <b>MIDI BURST IGNORED</b>. Los Program Change y las sueltas (PUNCH, DROP) se aplican igual. Las notas, el sostenido, el volumen, la expresión y los demás CC que tocan música (1, 2, 4, 7, 10, 11, 64 a 67) nunca anulan una pisada, así que un pedal de expresión puede compartir el canal SHOW. <span class="new">NEW</span> Cada pisada espera unos 20 ms (TAP marca el pulso en el instante en que se pisó), y dos pedales pisados a la vez se ignoran. Es recomendable usar para SHOW un canal distinto al de las pistas: lo mapeado y los Program Change no llegan a las pistas. REC (tap tempo en el <span class="nw">FM-1</span>) también marca el tiempo, igual que TAP.</p>
   <p>Conexión de la pedalera: la entrada MIDI TRS del <span class="nw">FM-1</span> (tipo A), o USB a través de un computador. LIVEnPERF, igual que SLOOP y Felucca, no usa Bluetooth.</p>
+  <h3 id="remote">El control remoto MIDI: el <span class="nw">FM-1</span> desde otro teclado <span class="new">NEW</span></h3>
+  <p>Cualquier teclado o controlador MIDI puede manejar el <span class="nw">FM-1</span> como si fuera su propio panel. Funciona de fábrica, en cualquier canal, con CC que el estándar MIDI deja libres:</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Control</th><th>CC de fábrica</th><th>Qué hace</th></tr></thead>
+    <tbody>
+      <tr><td>Los 14 botones (FX, SEL, ENV, LFO, EDIT, GLO, HOME, SAVE, ARP, SEQ, PLAY, REC, OCT−, OCT+)</td><td>CC 102 a 115, en ese orden</td><td>Se presionan (valor 64 o más) y se sueltan (menos de 64) como los reales: incluye mantener, capas y gestos sostenidos</td></tr>
+      <tr><td>KNOB 1 a 4</td><td>CC 116 a 119</td><td>Las perillas de la pantalla en que se está</td></tr>
+      <tr><td>SELECT, PRESETS, ALGORITHM</td><td>CC 86, 87, 88</td><td>Las tres ruedas, paso a paso</td></tr>
+      <tr><td>FILTER, SPACE, DUST, efecto PUNCH</td><td>CC 3, 9, 14, 15</td><td>Los cuatro controles de interpretación de ESCENARIO, muestre lo que muestre la pantalla</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li><b>GLO → REMOTE (GLO 7/9)</b>: KNOB 1 <b>CTRL</b> elige el control, KNOB 2 <b>TYPE</b> (CC, NOTE u OFF), KNOB 3 <b>NUM</b>. KNOB 4 es <b>LEARN</b>: se presiona <span class="btn">SAVE</span> y luego se mueve o presiona el control en el controlador; toma el CC o NOTE y el canal por el que llegó, así que pads en un canal y perillas en otro funcionan como un solo controlador. Los CC 0, 32, 64 y 120 a 127 se rechazan (RESERVED: NOT ALLOWED); un CC que toca música o una NOTE pide SAVE otra vez; un código que ya usan los pedales u otro control se rechaza, y la pantalla dice cuál.</li>
+    <li><b>GLO → REMOTE 2 (GLO 8/9)</b>: KNOB 1 <b>CONTROL</b> fija el canal del remoto: OFF, ANY (el valor de fábrica) o 1 a 16. KNOB 2 <b>KNOBS</b> fija cómo se leen las perillas: ABS (absoluto; el primer movimiento nunca salta), REL64 o REL2C (encoders relativos). KNOB 3 <b>CH</b> da al control elegido su propio canal (CTL: el de CONTROL). KNOB 4 <b>INIT</b> repone el mapa de fábrica (SAVE dos veces).</li>
+    <li>El remoto y los pedales pueden compartir canal: se distinguen por tipo de mensaje y número.</li>
+    <li>En SHOW, mientras la capa ESCENARIO elige partes y sonidos, las teclas de otro teclado también los eligen; con la GRID de la batería en pantalla, actúan como las teclas del <span class="nw">FM-1</span>.</li>
+    <li>Un botón que nunca se suelta (un cable desconectado, un interruptor tipo toggle) se suelta solo a los 5&nbsp;s. <span class="btn">HOME</span> por MIDI cambia entre REH y SHOW cuando se suelta después de 3&nbsp;s y antes de 5&nbsp;s.</li>
+    <li>Es recomendable poner los botones del controlador en modo momentáneo. Por TRS el controlador se conecta directo; por USB el <span class="nw">FM-1</span> necesita un host entre ambos (un computador o una caja USB host).</li>
+    <li>El mapa se guarda con el setlist y es el mismo para todas las canciones.</li>
+  </ul>
   <h3 id="trs">Un teclado y una pedalera en la entrada TRS <span class="new">NEW</span></h3>
   <p>El <span class="nw">FM-1</span> tiene una sola entrada MIDI, un jack TRS de 3,5 mm. Usa adaptadores tipo A (el estándar MIDI). Para un equipo tipo B, usa un adaptador tipo B, o pon el equipo en tipo A si tiene ese selector.</p>
   <p>Una sola entrada lleva los dos equipos, así que sus mensajes deben juntarse antes:</p>
@@ -602,9 +625,11 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <section id="instalar">
   <h2>9. Instalar y volver atrás</h2>
-  <div class="note warn"><b>Antes de instalar.</b> LIVEnPERF es un firmware no oficial; la instalación es bajo el propio riesgo de quien la realiza. Es recomendable hacer primero un respaldo del <span class="nw">FM-1</span> con un Seeed XIAO <span class="nw">RP2040</span> y <a href="https://github.com/kurogedelic/FM-1-transporter"><span class="nw">FM-1</span> Transporter</a>. Lo que haya en el sample de usuario USR4 se pierde.</div>
+  <div class="note warn"><b>Aún sin pruebas en hardware: no instalar.</b> LIVEnPERF todavía no ha pasado sus pruebas en un <span class="nw">FM-1</span> real, por lo que no se publica un instalador. Se solicita no buscarlo ni instalar ninguna compilación del repositorio. Mientras tanto, LIVEnPERF se puede probar en el <a href="../../emu/?v=9f1d490d">emulador</a>; esta sección explicará la instalación cuando las pruebas en hardware se completen.</div>
+  <p>Lo que implicará instalar, para prepararse:</p>
   <ul>
-    <li><b>Instalar</b>: se descarga el archivo <code>.fwsc</code> de la <a href="https://github.com/jimmhyaraya/livenperf/releases">página de versiones</a> y se instala por USB con <code>tools/fm1_install.py</code> del repositorio (necesita Python con mido y python-rtmidi). El instalador web de este sitio instala SLOOP 2.8.5, no LIVEnPERF. Las canciones y setlists guardados con 0.2 y 0.3 siguen cargando.</li>
+    <li><b>Respaldar primero</b>: LIVEnPERF es un firmware no oficial; la instalación es bajo el propio riesgo de quien la realiza. Es recomendable respaldar el <span class="nw">FM-1</span> con un Seeed XIAO <span class="nw">RP2040</span> y <a href="https://github.com/kurogedelic/FM-1-transporter"><span class="nw">FM-1</span> Transporter</a>. Lo que haya en el sample de usuario USR4 se pierde.</li>
+    <li><b>Instalar</b>: por USB con <code>tools/fm1_install.py</code> del repositorio (Python con mido y python-rtmidi). El instalador web de este sitio instala SLOOP 2.8.5, no LIVEnPERF.</li>
     <li><b>Volver al firmware anterior</b>: instalar de nuevo ese firmware (SLOOP u otro) con el mismo método.</li>
     <li><b>Modo de rescate USB</b>: mantener OCT− al encender.</li>
     <li><b>Si no arranca</b>: recuperar con el XIAO <span class="nw">RP2040</span> y <span class="nw">FM-1</span> Transporter, usando el respaldo.</li>
@@ -634,7 +659,8 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><b>Respaldo</b>: guardar toda la configuración en un archivo (.json) y volver a abrirlo.</li>
     <li><b>A tener en cuenta</b>: los nombres no llevan acentos (QUÉDATE queda QUEDATE); un código de pedal repetido se marca en rojo; FILL necesita la batería encendida; borrar una parte, o desconectar con cambios sin enviar, pide confirmación. En el teléfono, se toca una canción para abrirla; los botones para moverla están siempre a la vista.</li>
   </ul>
-  <p>El editor está en inglés y en español.</p>
+  <p>Una canción creada en el editor parte con los sonidos que ya tienen las pistas; lo que se cambie después en el <span class="nw">FM-1</span> se guarda en ella, como en cualquier canción. <span class="new">NEW</span></p>
+  <p>El editor está en inglés y en español. El editor web de SLOOP no funciona con LIVEnPERF: desde la 0.5 el firmware deja fuera los comandos de pasos, proyectos y presets de SLOOP. <span class="new">NEW</span></p>
 </section>
 <section id="pantallas">
   <h2>Anexo: todas las pantallas</h2>
@@ -694,10 +720,12 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <li class="scr" value="45"><div class="row"><img src="../nav/img/play.png" alt="PLAY" loading="lazy"><div><b>45. PLAY</b><br>QUANT (partes y canciones a tiempo), COUNT IN (un compás de click antes de PLAY) y DUCK (los sintetizadores bajan con el bombo).</div></div></li>
 <li class="scr" value="46"><div class="row"><img src="../nav/img/midi.png" alt="MIDI" loading="lazy"><div><b>46. MIDI</b><br>El canal MIDI de cada pista y de la batería.</div></div></li>
 <li class="scr" value="47"><div class="row"><img src="../nav/img/midi_2.png" alt="MIDI 2" loading="lazy"><div><b>47. MIDI 2</b><br>Entrada MIDI, otros canales, salida MIDI y pitch bend.</div></div></li>
-<li class="scr" value="48"><div class="row"><img src="../nav/img/midi_3.png" alt="MIDI 3" loading="lazy"><div><b>48. MIDI 3</b> (GLO 5/7)<br>El canal SHOW, Program Change para elegir canciones y DRMAP (cómo las notas entrantes llegan a los sonidos de batería).</div></div></li>
-<li class="scr" value="49"><div class="row"><img src="../nav/img/midi_4.png" alt="MIDI 4" loading="lazy"><div><b>49. MIDI 4</b> (GLO 6/7)<br>El mapa de la pedalera: un CC o NOTE por acción (PUNCH, END y DROP incluidos), con LEARN.</div></div></li>
-<li class="scr" value="50"><div class="row"><img src="../nav/img/setup.png" alt="SETUP" loading="lazy"><div><b>50. SETUP</b><br>La puerta al menú del equipo (SAVE lo abre) y la medición de CPU (con USB conectado).</div></div></li>
-<li class="scr" value="51"><div class="row"><img src="../nav/img/menu.png" alt="MENU" loading="lazy"><div><b>51. MENU</b><br>Pantalla, luces, audio (mono / estéreo), más (resonancia del filtro, calibración) y acerca de, con la cabecera y el pie de las páginas (SETUP 1/5). SAVE ejecuta lo del cursor; HOME lo cierra.</div></div></li>
+<li class="scr" value="48"><div class="row"><img src="../nav/img/midi_3.png" alt="MIDI 3" loading="lazy"><div><b>48. MIDI 3</b> (GLO 5/9)<br>El canal SHOW, Program Change para elegir canciones y DRMAP (cómo las notas entrantes llegan a los sonidos de batería).</div></div></li>
+<li class="scr" value="49"><div class="row"><img src="../nav/img/midi_4.png" alt="MIDI 4" loading="lazy"><div><b>49. MIDI 4</b> (GLO 6/9)<br>El mapa de la pedalera: un CC o NOTE por acción (PUNCH, END y DROP incluidos), con LEARN.</div></div></li>
+<li class="scr" value="50"><div class="row"><img src="../nav/img/remote.png" alt="REMOTE" loading="lazy"><div><b>50. REMOTE</b> (GLO 7/9)<br>El mapa del control remoto MIDI: cada uno de los 25 controles con su CC o NOTE (y canal), con LEARN. <span class="new">NEW</span></div></div></li>
+<li class="scr" value="51"><div class="row"><img src="../nav/img/remote_2.png" alt="REMOTE 2" loading="lazy"><div><b>51. REMOTE 2</b> (GLO 8/9)<br>El canal CONTROL del remoto (OFF, ANY, 1 a 16), el modo de las perillas, un canal por control y el mapa de fábrica. <span class="new">NEW</span></div></div></li>
+<li class="scr" value="52"><div class="row"><img src="../nav/img/setup.png" alt="SETUP" loading="lazy"><div><b>52. SETUP</b> (GLO 9/9)<br>La puerta al menú del equipo (SAVE lo abre) y la medición de CPU (con USB conectado).</div></div></li>
+<li class="scr" value="53"><div class="row"><img src="../nav/img/menu.png" alt="MENU" loading="lazy"><div><b>53. MENU</b><br>Pantalla, luces, audio (mono / estéreo), más (resonancia del filtro, calibración) y acerca de, con la cabecera y el pie de las páginas (SETUP 1/5). SAVE ejecuta lo del cursor; HOME lo cierra.</div></div></li>
   </ol>
 </section>
 </main>
