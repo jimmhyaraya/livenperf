@@ -178,7 +178,7 @@ function songCard() {
   const head = h("section", { class: "card" },
     h("h2", {}, `${T("song")} · ${slotLabel(k)}`, h("span", { class: "sp" }), dup, erase),
     h("div", { class: "grid" },
-      f(T("name"), h("input", { type: "text", maxLength: 12, value: s.name, placeholder: slotLabel(k), oninput: (e) => { s.name = cleanName(e.target.value, 12); touched(); }, onchange: () => render() })),
+      f(T("name"), h("input", { type: "text", maxLength: 12, value: s.name, placeholder: slotLabel(k), oninput: (e) => { s.name = cleanName(e.target.value, 12); touched(); }, onchange: (e) => { e.target.value = s.name; renderLists(); } })),
       f(T("bpm"), num("bpm", 40, 240)),
       f(T("key"), sel(NOTE.map((n, i) => [i, n]), s.root, (v) => { s.root = v; render(); })),
       f(T("scale"), sel(SCALE.map((n, i) => [i, n]), s.scale, (v) => { s.scale = v; render(); })),
@@ -196,7 +196,7 @@ function soundsCard(s) {
   const rows = s.snd.map((d, i) => h("tr", {},
     h("td", {}, i + 1), h("td", {}, T("kind")[d.kind] ?? d.kind),
     h("td", {}, d.kind === 1 ? (st.info && st.info.engines[d.engine]) || "ENG " + d.engine : ""),
-    h("td", {}, d.kind ? h("input", { type: "text", maxLength: 8, value: d.name, oninput: (e) => { d.name = cleanName(e.target.value, 8); touched(); }, onchange: () => render() }) : "")));
+    h("td", {}, d.kind ? h("input", { type: "text", maxLength: 8, value: d.name, oninput: (e) => { d.name = cleanName(e.target.value, 8); touched(); }, onchange: (e) => { e.target.value = d.name; } }) : "")));
   return h("section", { class: "card" }, h("h2", {}, T("sounds")), h("p", { class: "note" }, T("soundsNote")),
     h("table", { class: "ped" }, h("tbody", {}, rows)));
 }
@@ -218,7 +218,7 @@ function partsCard(k) {
       h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!(c.dry & (8 << t)), onchange: (e) => bit(3 + t, e.target.checked) }), T("link"))));
     return h("div", { class: "part", style: `--c:${SCOL[col]}` },
       h("header", {}, h("b", {}, `${T("part")} ${j + 1}`),
-        h("input", { type: "text", maxLength: 6, value: c.name, placeholder: `PART ${j + 1}`, oninput: (e) => { c.name = cleanName(e.target.value, 6); touched(); }, onchange: () => render() }),
+        h("input", { type: "text", maxLength: 6, value: c.name, placeholder: `PART ${j + 1}`, oninput: (e) => { c.name = cleanName(e.target.value, 6); touched(); }, onchange: (e) => { e.target.value = c.name; } }),
         j > 0 ? h("button", { class: "small danger", title: T("delPart"), onclick: () => { if (!confirm(T("delPartQ", { n: j + 1 }))) return; row.splice(j, 1); row.push(defaultScene(LNP.SCN)); render(); } }, "✕") : null),
       h("table", {}, h("tbody", {}, trk,
         h("tr", {}, h("td", {}, T("drums")), h("td", { colspan: 2 }, h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!c.drum, onchange: (e) => { c.drum = e.target.checked ? 1 : 0; render(); } }), "ON"),
@@ -298,12 +298,15 @@ function helpTab() {
 }
 
 // ---------------------------------------------------------------- render ---
+// (QA W1) leaving a text field must not draw the page again: the click that left it would land on a removed element.
+// The field shows its normalized value in place; only the lists are drawn again
+function renderLists() { const l = $("lists"); if (l) l.replaceChildren(setlistCard(), libraryCard()); header(); }
 function render() {
   header();
   const m = $("main");
   const y = window.scrollY;
   m.replaceChildren();
-  if (tab === "set") m.append(h("div", { class: "cols" }, h("div", {}, setlistCard(), libraryCard()), h("div", { id: "song" }, songCard())));
+  if (tab === "set") m.append(h("div", { class: "cols" }, h("div", { id: "lists" }, setlistCard(), libraryCard()), h("div", { id: "song" }, songCard())));
   else if (tab === "pedals") m.append(...pedalsTab());
   else if (tab === "grooves") m.append(...groovesTab());
   else m.append(helpTab());

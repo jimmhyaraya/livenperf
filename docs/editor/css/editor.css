@@ -101,3 +101,4 @@ tr.dup td { background: rgba(255, 90, 74, .08); }
   .st { width: 38px; height: 38px; }
 }
 @media (max-width: 480px) { main { padding: 10px; } .top { padding: 8px 10px; } .part table td:first-child { white-space: normal; } }
+ol.help { padding-left: 1.4em; } .card { overflow-wrap: anywhere; }   /* (QA W2) */
