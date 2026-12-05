@@ -7,7 +7,7 @@
  *   - a button that never lets go is let go after 5 s; HOME over MIDI switches the mode only at its let-go (3..5 s)
  *   - LEARN: a NOTE on channel 10 becomes PLAY (that channel only); a standard CC asks SAVE again; CC 64 never; a
  *     code another control has: refused
- *   - the keys of another keyboard pick parts while the STAGE layer picks (lk_q, as the FM-1's keys)
+ *   - the keys of another keyboard pick parts while the STAGE layer picks (lk_q, as the FM-1's keys, from C: C4 part 1)
  *   - kept with the setlist object (power cycle); an object of before (3,772 B) sent by the editor keeps the map
  *   - DROP's factory pedal is CC 85 */
 #include "editor_host.c"
@@ -205,8 +205,22 @@ int main(void)
         lnp_kb_pick = 1;                                 /* (the UI sets it each frame: the audio side's look, alone) */
         CHECK(lnp_on_rmt_msg(0x90u, 0u, 62u, 100u) && lnp_on_rmt_msg(0x80u, 0u, 62u, 0u), "a key: taken");
         CHECK(lk_w == w0 + 2u && (lk_q[w0 % LKQ] >> 8) == KB_GRID && ((lk_q[w0 % LKQ] >> 7) & 1u) &&
-                  (lk_q[w0 % LKQ] & 31u) == 62u - 53u,
-              "a key of another keyboard: the STAGE's pick, the FM-1's key of that note");
+                  punch_key(lk_q[w0 % LKQ] & 31u) == 1,
+              "a key of another keyboard: the STAGE's pick, by its place from C (D4: the second white key, part 2)");
+        {                                                /* C4 part 1, C3 folded in too, C5 part 8, D6 the 16th; black */
+            static const uint8_t N[6] = {60, 48, 72, 86, 61, 85};   /* C#4 the first black, C#6 the last */
+            static const int8_t W[6] = {0, 0, 7, 15, -1, -1};
+            uint32_t j;
+            for (j = 0; j < 6u; j++) {
+                uint32_t w1 = lk_w, k;
+                lnp_on_rmt_msg(0x90u, 0u, N[j], 100u);
+                lnp_on_rmt_msg(0x80u, 0u, N[j], 0u);
+                k = lk_q[w1 % LKQ] & 31u;
+                CHECK(lk_w == w1 + 2u && punch_key(k) == W[j] &&
+                          (W[j] >= 0 || k == (j == 4u ? PUNCH_BLACK[0] : PUNCH_BLACK[10])),
+                      "note %u: the FM-1's key %u", N[j], (unsigned)k);
+            }
+        }
         lnp_kb_pick = 0;
         lk_r = lk_w;
         /* a note-off follows its note-on, not the mode of then (Auditor R1: a note held as music while the STAGE

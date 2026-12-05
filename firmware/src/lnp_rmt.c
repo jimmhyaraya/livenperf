@@ -196,9 +196,10 @@ UI_SMALL static void lnp_cols_rmt(uint32_t g)
             fmt_int(val, (int32_t)lnp_rctl - 1);
         draw_column(0, "CONTROL", !lnp_rctl ? "OFF" : lnp_rctl == 1u ? "ANY" : val, "", VAL(0u), -1, ICON_AUTO);
         draw_column(1, "KNOBS", MD[lnp_rmode % 3u], "", VAL(1u), -1, ICON_AUTO);
+        str_cpy(val, "CH CTL", sizeof val);              /* (the control's name above, its channel whole: QA C8-1) */
         if (lnp_rch[lnp_rsel])
-            fmt_int(val, lnp_rch[lnp_rsel]);
-        draw_column(2, "CH", lnp_rch[lnp_rsel] ? val : "CTL", LNP_RCN[lnp_rsel], VAL(2u), -1, ICON_AUTO);
+            fmt_int(val + 3, lnp_rch[lnp_rsel]);
+        draw_column(2, LNP_RCN[lnp_rsel], val, "", VAL(2u), -1, ICON_AUTO);
         lnp_act_cols(3);
         return;
     }

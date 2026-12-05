@@ -153,7 +153,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <h1><svg class="logo" role="img" aria-label="LIVEnPERF" viewBox="0 0 11 14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="4" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="6" width="11" height="1" fill="#FFB54A"/><rect x="1" y="7" width="9" height="1" fill="#FFB54A"/><rect x="2" y="9" width="7" height="1" fill="#D8922F"/><rect x="3" y="10" width="5" height="1" fill="#D8922F"/><rect x="4" y="12" width="3" height="1" fill="#B07020"/><rect x="5" y="13" width="1" height="1" fill="#B07020"/></svg>Manual de LIVEnPERF</h1>
   <p>Firmware para tocar en vivo con el <span class="nw">M-VAVE FM-1</span> · versión 0.4 · <a href="../">English</a></p>
   <p class="hero-tag">Canciones, partes, setlist y cambios con un solo gesto: el <span class="nw">FM-1</span> como un instrumento más de la banda.</p>
-  <a class="cta" href="../../emu/?v=261bf164">Probar en el emulador</a>
+  <a class="cta" href="../../emu/?v=5e1c966b">Probar en el emulador</a>
 </header>
 
 <main>
@@ -577,10 +577,10 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   </table>
   </div>
   <ul>
-    <li><b>GLO → REMOTE (GLO 7/9)</b>: KNOB 1 <b>CTRL</b> elige el control, KNOB 2 <b>TYPE</b> (CC, NOTE u OFF), KNOB 3 <b>NUM</b>. KNOB 4 es <b>LEARN</b>: se presiona <span class="btn">SAVE</span> y luego se mueve o presiona el control en el controlador; toma el CC o NOTE y el canal por el que llegó, así que pads en un canal y perillas en otro funcionan como un solo controlador. Los CC 0, 32, 64 y 120 a 127 se rechazan (RESERVED: NOT ALLOWED); un CC que toca música o una NOTE pide SAVE otra vez; un código que ya usan los pedales u otro control se rechaza, y la pantalla dice cuál.</li>
-    <li><b>GLO → REMOTE 2 (GLO 8/9)</b>: KNOB 1 <b>CONTROL</b> fija el canal del remoto: OFF, ANY (el valor de fábrica) o 1 a 16. KNOB 2 <b>KNOBS</b> fija cómo se leen las perillas: ABS (absoluto; el primer movimiento nunca salta), REL64 o REL2C (encoders relativos). KNOB 3 <b>CH</b> da al control elegido su propio canal (CTL: el de CONTROL). KNOB 4 <b>INIT</b> repone el mapa de fábrica (SAVE dos veces).</li>
+    <li><b>GLO → REMOTE (GLO 7/9)</b>: KNOB 1 <b>CTRL</b> elige el control, KNOB 2 <b>TYPE</b> (CC, NOTE u OFF), KNOB 3 <b>NUM</b>. KNOB 4 es <b>LEARN</b>: se presiona <span class="btn">SAVE</span> (la cabecera muestra LEARN mientras espera) y luego se mueve o presiona el control en el controlador; toma el CC o NOTE y el canal por el que llegó, así que pads en un canal y perillas en otro funcionan como un solo controlador. Los CC 0, 32, 64 y 120 a 127 se rechazan (RESERVED: NOT ALLOWED); un CC que toca música o una NOTE pide SAVE otra vez; un código que ya usan los pedales u otro control se rechaza, y la pantalla dice cuál.</li>
+    <li><b>GLO → REMOTE 2 (GLO 8/9)</b>: KNOB 1 <b>CONTROL</b> fija el canal del remoto: OFF, ANY (el valor de fábrica) o 1 a 16. KNOB 2 <b>KNOBS</b> fija cómo se leen las perillas: ABS (absoluto; el primer movimiento nunca salta), REL64 o REL2C (encoders relativos). KNOB 3, titulado con el nombre del control elegido, le da su propio canal: <b>CH CTL</b> (el de CONTROL) o <b>CH n</b>. KNOB 4 <b>INIT</b> repone el mapa de fábrica (SAVE dos veces).</li>
     <li>El remoto y los pedales pueden compartir canal: se distinguen por tipo de mensaje y número.</li>
-    <li>En SHOW, mientras la capa ESCENARIO elige partes y sonidos, las teclas de otro teclado también los eligen; con la GRID de la batería en pantalla, actúan como las teclas del <span class="nw">FM-1</span>.</li>
+    <li>Mientras las teclas del <span class="nw">FM-1</span> funcionan como botones (la capa ESCENARIO eligiendo partes y sonidos, SEQ mantenido o la GRID de la batería), las teclas de otro teclado hacen lo mismo, por posición desde Do: C4 = parte 1, D4 = parte 2 … C5 = parte 8, D5 a D6 = sonidos 9 a 16; las negras C#4 a C#6 son las 11 negras del <span class="nw">FM-1</span> (GRID). Las demás octavas se pliegan sobre estas: C3 o C2 también dan la parte 1.</li>
     <li>Un botón que nunca se suelta (un cable desconectado, un interruptor tipo toggle) se suelta solo a los 5&nbsp;s. <span class="btn">HOME</span> por MIDI cambia entre REH y SHOW cuando se suelta después de 3&nbsp;s y antes de 5&nbsp;s.</li>
     <li>Es recomendable poner los botones del controlador en modo momentáneo. Por TRS el controlador se conecta directo; por USB el <span class="nw">FM-1</span> necesita un host entre ambos (un computador o una caja USB host).</li>
     <li>El mapa se guarda con el setlist y es el mismo para todas las canciones.</li>
@@ -625,7 +625,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <section id="instalar">
   <h2>9. Instalar y volver atrás</h2>
-  <div class="note warn"><b>Aún sin pruebas en hardware: no instalar.</b> LIVEnPERF todavía no ha pasado sus pruebas en un <span class="nw">FM-1</span> real, por lo que no se publica un instalador. Se solicita no buscarlo ni instalar ninguna compilación del repositorio. Mientras tanto, LIVEnPERF se puede probar en el <a href="../../emu/?v=9f1d490d">emulador</a>; esta sección explicará la instalación cuando las pruebas en hardware se completen.</div>
+  <div class="note warn"><b>Aún sin pruebas en hardware: no instalar.</b> LIVEnPERF todavía no ha pasado sus pruebas en un <span class="nw">FM-1</span> real, por lo que no se publica un instalador. Se solicita no buscarlo ni instalar ninguna compilación del repositorio. Mientras tanto, LIVEnPERF se puede probar en el <a href="../../emu/?v=5e1c966b">emulador</a>; esta sección explicará la instalación cuando las pruebas en hardware se completen.</div>
   <p>Lo que implicará instalar, para prepararse:</p>
   <ul>
     <li><b>Respaldar primero</b>: LIVEnPERF es un firmware no oficial; la instalación es bajo el propio riesgo de quien la realiza. Es recomendable respaldar el <span class="nw">FM-1</span> con un Seeed XIAO <span class="nw">RP2040</span> y <a href="https://github.com/kurogedelic/FM-1-transporter"><span class="nw">FM-1</span> Transporter</a>. Lo que haya en el sample de usuario USR4 se pierde.</li>
@@ -639,7 +639,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <section id="emulador">
   <h2>10. Usar el emulador</h2>
-  <p>El <a href="../../emu/?v=261bf164">emulador</a> corre el mismo firmware en el navegador, sin <span class="nw">FM-1</span>. Lo que se guarda queda en ese navegador. Atajos del teclado del computador:</p>
+  <p>El <a href="../../emu/?v=5e1c966b">emulador</a> corre el mismo firmware en el navegador, sin <span class="nw">FM-1</span>. Lo que se guarda queda en ese navegador. Atajos del teclado del computador:</p>
   <ul>
     <li><kbd>A</kbd> a <kbd>'</kbd>: teclas blancas; <kbd>W</kbd> a <kbd>[</kbd>: negras.</li>
     <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− y OCT+.</li>
