@@ -22,6 +22,7 @@ static volatile uint8_t um_ring[UM_RING] __attribute__((aligned(16)));
 static struct {
     uint32_t rd, bytes, drops, msgs;
     uint8_t st, need, got, d0, sysex;
+    uint8_t lost, scan;          /* (LIVEnPERF) the ring overran: the reader looks for where the DMA writes */
 } um;
 
 static void uart_midi_init(void)                   /* before timer5_start(): PORTH RMW */
@@ -78,11 +79,32 @@ static void um_byte(uint32_t b)
     }
 }
 
+/* (LIVEnPERF) after an overrun the DMA writes somewhere ahead of the reader, which waits on an emptied
+ * slot: the bytes would wait a whole lap of the ring (128 bytes: with a pedal, minutes) and then come
+ * out of order. Lost, the reader looks (every 4 ms) for the first byte written after an empty slot,
+ * where the DMA started again, and goes on from there. */
+static void um_find(void)
+{
+    uint32_t i, s;
+    if (++um.scan & 7u)
+        return;
+    for (i = 1; i <= UM_RING; i++) {
+        s = (um.rd + i) & (UM_RING - 1u);
+        if (um_ring[s] != UM_EMPTY && um_ring[(s - 1u) & (UM_RING - 1u)] == UM_EMPTY) {
+            um.rd = s;
+            um.lost = 0;
+            return;
+        }
+    }
+}
+
 /* the bytes the DMA has written since the last call; a received UM_EMPTY (line
  * noise) is passed over once the byte after it has landed */
 static void um_drain(void)
 {
     uint32_t n;
+    if (um.lost)
+        um_find();
     for (n = 0; n < UM_RING; n++) {
         uint32_t b = um_ring[um.rd];
         if (b == UM_EMPTY) {
@@ -94,6 +116,12 @@ static void um_drain(void)
         um.rd = (um.rd + 1u) & (UM_RING - 1u);
         um.bytes++;
         um_byte(b);                                /* a UM_EMPTY is an unknown realtime byte: ignored */
+    }
+    if (n == UM_RING) {                            /* (LIVEnPERF) a whole ring at once: it overran (41 ms of a */
+        um.lost = 1;                               /* full line unread: the flash erased, interrupts off). What */
+        um.st = 0;                                 /* was read is out of order: no running status from it, and */
+        um.drops++;                                /* the MIDI notes held end (seq.c), none left hanging */
+        midi_in_lost = 1;
     }
 }
 
