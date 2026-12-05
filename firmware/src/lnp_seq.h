@@ -108,6 +108,8 @@ static volatile uint32_t lnp_rmap[8];                   /* the codes a control h
 static volatile int16_t lnp_rsteps[7];                  /* the knobs' steps, by panel.c's role (lnp_on_enc) */
 static volatile uint8_t lnp_rlast[7], lnp_rdv[4];       /* ABS: the last value; the direct ones: value + 0x80 when new */
 static volatile uint32_t lnp_rlast_t[7], lnp_rbt[14];   /* ABS: its time; when each button went down */
+static uint32_t lnp_rkey[4];                            /* the notes taken as keys at their note-on (the ISR's): their */
+                                                        /* note-off follows, whatever the mode is by then */
 static volatile uint16_t lnp_rlrn;
 static void remote_cc(uint32_t k, uint32_t value);
 static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);

@@ -121,7 +121,10 @@ UI_SMALL static void lnp_rmt_poll(void)
         const char *u = "%";
         if (!(v & 0x80u))
             continue;
-        lnp_rdv[i] = 0;
+        fm1_irq_off();                                   /* taken only if still the same: one the ISR wrote just now */
+        if (lnp_rdv[i] == v)                             /* stays for the next tick */
+            lnp_rdv[i] = 0;
+        fm1_irq_on();
         v &= 127u;
         if (i == 0u) {
             song.g[G_FILT] = (int16_t)((int32_t)v - 64);

@@ -209,6 +209,51 @@ int main(void)
               "a key of another keyboard: the STAGE's pick, the FM-1's key of that note");
         lnp_kb_pick = 0;
         lk_r = lk_w;
+        /* a note-off follows its note-on, not the mode of then (Auditor R1: a note held as music while the STAGE
+         * began to pick stopped as a key, and its voice sounded on) */
+        w0 = lk_w;
+        CHECK(!lnp_on_rmt_msg(0x90u, 0u, 64u, 100u), "a note as music");
+        lnp_kb_pick = 1;
+        CHECK(!lnp_on_rmt_msg(0x80u, 0u, 64u, 0u) && lk_w == w0, "its note-off while the STAGE picks: still music");
+        CHECK(lnp_on_rmt_msg(0x90u, 0u, 65u, 100u), "a note as a key");
+        lnp_kb_pick = 0;
+        CHECK(lnp_on_rmt_msg(0x90u, 0u, 65u, 0u) && lk_w == w0 + 2u && !((lk_q[(w0 + 1u) % LKQ] >> 7) & 1u),
+              "its note-off (velocity 0) after the STAGE: the key let go, not music");
+        CHECK(!lnp_on_rmt_msg(0x80u, 0u, 65u, 0u), "then that note is music again");
+        lk_r = lk_w;
+    }
+    {                                                    /* the same over the queue, with the voices (16 channels) */
+        uint32_t c, k, n = 0;
+        for (c = 0; c < 16u; c++)
+            midi(0x90u | c, 60u, 100u);
+        audio_blocks(8);
+        lnp_kb_pick = 1;
+        for (c = 0; c < 16u; c++) {
+            uint32_t st = 0x80u | c;
+            midi_in_q[mi_w % MQ] = (st >> 4) | st << 8 | 60u << 16;
+            mi_w++;
+            audio_blocks(1);
+        }
+        audio_blocks(2);
+        lnp_kb_pick = 0;
+        audio_blocks(4u * FS / CTL);
+        frames(2);
+        for (k = 0; k < NPART; k++)
+            for (c = 0; c < NVOICE; c++)
+                n += trk[k].v[c].active && trk[k].v[c].gate;
+        CHECK(n == 0u, "no voice held after note-offs while the STAGE picked (%u)", (unsigned)n);
+        lk_r = lk_w;
+    }
+
+    /* a knob's steps on a page that never reads them: held at +-512 (Auditor R3) */
+    {
+        uint32_t j;
+        lnp_rmode = 1u;
+        for (j = 0; j < 40u; j++)
+            lnp_on_rmt_msg(0xB0u, 0u, 116u, 127u);
+        CHECK(lnp_rsteps[3] == 512, "steps held at 512 (%d)", lnp_rsteps[3]);
+        lnp_rsteps[3] = 0;
+        lnp_rmode = 0u;
     }
 
     /* kept with the setlist: a power cycle; the editor's object of before keeps the map */
