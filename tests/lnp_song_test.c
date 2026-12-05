@@ -1098,6 +1098,19 @@ int main(void)
             CHECK(lnp_scene == 0 && lnp_qscn == 1u && lnp_qat % bar == 0u && lnp_qat > lnp_six() && lnp_fill_s != LNP_S_NONE &&
                   lnp_fill_e == lnp_qat, "QUANT 1 BAR: PART+ waits for the bar (%u, now %u), its fill armed", lnp_qat,
                   lnp_six());
+            {                                            /* C3-1: CUED: the band's words (no name: PART 2) */
+                char nm[8], w[16] = "CUED: ";
+                char sv[sizeof lnp_scn[1].name];
+                memcpy(sv, lnp_scn[1].name, sizeof sv);
+                if (!lnp_scn_name(1, nm))
+                    str_cpy(nm, "PART 2", sizeof nm);
+                str_cpy(w + 6, nm, sizeof w - 6);
+                CHECK(strcmp(ui.msg, w) == 0, "QUANT: the part waiting said as on the band (%s)", ui.msg);
+                memset(lnp_scn[1].name, ' ', sizeof sv);
+                lnp_scene_step(-1), lnp_scene_step(1);
+                CHECK(strcmp(ui.msg, "CUED: PART 2") == 0, "QUANT: a part with no name: CUED: PART 2 (%s)", ui.msg);
+                memcpy(lnp_scn[1].name, sv, sizeof sv);
+            }
             at = lnp_qat;
             for (k = 0; k < 400u && lnp_scene == 0u; k++) {
                 if (lnp_six() + 4u >= at && lnp_dmask() != 0xFFFFu)

@@ -1033,8 +1033,9 @@ UI_SMALL static uint32_t lnp_scn_name(uint32_t n, char *b)
 UI_SMALL static void lnp_scene_go(uint32_t n)            /* scene n, heard at once, its name (or number) said */
 {
     char b[8];
-    if (!lnp_scn_name(n, b))
-        fmt_int(b, (int32_t)n + 1);
+    uint32_t nm = lnp_scn_name(n, b);
+    if (!nm)                                             /* no name: PART n, as on the band (C3-1) */
+        str_cpy(b, "PART ", sizeof b), fmt_int(b + 5, (int32_t)n + 1);
     if ((lnp_quant & 3u) && !(lnp_quant & 0x80u) && song.playing && lnp_cur != LNP_NONE && n != lnp_scene) {   /* (v0.3
                                                          * QUANT: it waits for the bar) */
         uint32_t at = lnp_qscn == LNP_NONE ? lnp_bar_at(0) : lnp_qat;
@@ -1049,7 +1050,7 @@ UI_SMALL static void lnp_scene_go(uint32_t n)            /* scene n, heard at on
     if (lnp_qscn != LNP_NONE && n == lnp_scene)
         ui_message("PART KEPT");                         /* (the one playing asked again: nothing waits) */
     else
-        ui_say("PART ", b);
+        ui_say(nm ? "PART " : "", b);
     lnp_qscn = LNP_NONE;
     lnp_fill_s = LNP_S_NONE;
     lnp_scene_apply(n, 0);
