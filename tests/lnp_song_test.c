@@ -170,28 +170,61 @@ int main(void)
     frames(3);
     CHECK(lnp_cur == 0 && lnp_cue == LNP_NONE, "loaded at stop (cur %u)", lnp_cur);
 
-    /* a name: edited in NAME, saved, kept by a later SAVE of the song */
+    /* a name: edited in NAME (KNOB 2 position, KNOB 3 letter, as PART NAME), saved by itself 1.5 s later, stopped
+     * (Jim O1 O2), kept by a later SAVE of the song; SONG's BPM too; all spaces: not named, shown as its slot */
     {
         char b[13];
+        int16_t bpm0;
         open_page(GR_LNAME);
         lnp_knob(GR_LNAME, 5, 1);                        /* DEL x 12: empty */
         for (i = 0; i < 12u; i++)
             lnp_knob(GR_LNAME, 5, 1);
-        lnp_knob(GR_LNAME, 1, 13);                       /* M */
-        lnp_knob(GR_LNAME, 0, 1);
-        lnp_knob(GR_LNAME, 1, 1);                        /* A */
-        lnp_knob(GR_LNAME, 0, 1);
-        lnp_knob(GR_LNAME, 1, 25);                       /* Y */
-        lnp_knob(GR_LNAME, 0, 1);
-        lnp_knob(GR_LNAME, 1, 15);                       /* O */
-        lnp_knob(GR_LNAME, 3, 1);
-        lnp_knob(GR_LNAME, 3, 1);
+        lnp_knob(GR_LNAME, 2, 13);                       /* M */
+        lnp_knob(GR_LNAME, 1, 1);
+        lnp_knob(GR_LNAME, 2, 1);                        /* A */
+        lnp_knob(GR_LNAME, 1, 1);
+        lnp_knob(GR_LNAME, 2, 25);                       /* Y */
+        lnp_knob(GR_LNAME, 1, 1);
+        lnp_knob(GR_LNAME, 2, 15);                       /* O */
+        frames(1);
+        CHECK(lnp_hdr_t0 != 0, "NAME: a change waits to be saved");
+        fm1_ms += 1600;
+        frames(1);
         lnp_name(lnp_cur, b);
-        CHECK(!strcmp(b, "MAYO"), "name \"%s\"", b);
+        CHECK(!strcmp(b, "MAYO") && !lnp_hdr_t0, "NAME saved by itself: \"%s\"", b);
         CHECK(lnp_put(lnp_cur, 1) == 0, "save again");
         lnp_name(lnp_cur, b);
         CHECK(!strcmp(b, "MAYO"), "name kept by SAVE: \"%s\"", b);
-        CHECK(lnp_put_name(lnp_cur, "            ") == 1, "an empty name refused");
+        open_page(GR_LSONG);
+        bpm0 = song.g[G_BPM];
+        lnp_knob(GR_LSONG, 0, 3);
+        fm1_ms += 1600;
+        frames(1);
+        CHECK(lnp_song(lnp_cur)->bpm == song.g[G_BPM] && song.g[G_BPM] != bpm0, "SONG: the BPM saved by itself (%d)",
+              lnp_song(lnp_cur)->bpm);
+        lnp_knob(GR_LSONG, 0, -3);
+        fm1_ms += 1600;
+        frames(1);
+        open_page(GR_LNAME);
+        lnp_knob(GR_LNAME, 1, -20);
+        for (i = 0; i < 13u; i++)
+            lnp_knob(GR_LNAME, 5, 1);
+        fm1_ms += 1600;
+        frames(1);
+        lnp_name(lnp_cur, b);
+        CHECK(b[0] == 'S' && strlen(b) == 3u, "a name of spaces: shown as the slot (\"%s\")", b);
+        lnp_knob(GR_LNAME, 1, -20);
+        lnp_knob(GR_LNAME, 2, 13);                       /* M */
+        lnp_knob(GR_LNAME, 1, 1);
+        lnp_knob(GR_LNAME, 2, 1);                        /* A */
+        lnp_knob(GR_LNAME, 1, 1);
+        lnp_knob(GR_LNAME, 2, 25);                       /* Y */
+        lnp_knob(GR_LNAME, 1, 1);
+        lnp_knob(GR_LNAME, 2, 15);                       /* O */
+        fm1_ms += 1600;
+        frames(1);
+        lnp_name(lnp_cur, b);
+        CHECK(!strcmp(b, "MAYO"), "named again: \"%s\"", b);
     }
 
     /* the stage: EDIT / GLO walk the set */
@@ -416,14 +449,14 @@ int main(void)
         encs[panel.enc[EN_SELECT]] -= 1;
         frames(2);
         CHECK(cur_page()->graph == GR_LSONG, "NAME, SELECT back: SONG (%u)", (unsigned)cur_page()->graph);
-        {                                                /* SONG KNOB 2: the song's SWING; NAME KNOB 3: its SIG */
+        {                                                /* SONG KNOB 2: the song's SWING; NAME KNOB 1: its SIG */
             int16_t sw = song.g[G_SWING];
             uint8_t sg = lnp_sig_now;
             lnp_knob(GR_LSONG, 1, 5);
             CHECK(song.g[G_SWING] == (int16_t)clamp(sw + 5, GP[G_SWING].min, GP[G_SWING].max), "SONG KNOB 2: SWING");
             song.g[G_SWING] = sw;
-            lnp_knob(GR_LNAME, 2, 1);
-            CHECK(lnp_sig_now == (sg + 1u < LNP_NSIG ? sg + 1u : sg), "NAME KNOB 3: the time signature");
+            lnp_knob(GR_LNAME, 0, 1);
+            CHECK(lnp_sig_now == (sg + 1u < LNP_NSIG ? sg + 1u : sg), "NAME KNOB 1: the time signature");
             lnp_sig_now = sg;
         }
         {                                                /* SETLIST + NEW SONG (SAVE): a copy, in the set, its NAME */
@@ -440,8 +473,29 @@ int main(void)
             CHECK(used1 == used0 + 1u && lnp_set.n == n0 + 1u && lnp_set.slot[n0] == lnp_cur && lnp_cur != c0 &&
                   cur_page()->graph == GR_LNAME, "NEW SONG: one more song (%u -> %u), at the set's end, NAME (%u)",
                   (unsigned)used0, (unsigned)used1, (unsigned)cur_page()->graph);
+            {                                            /* (Jim O3 O9) no name yet (its slot shown); parts unnamed */
+                char nb[13], sl[13];
+                lnp_name(lnp_cur, nb);
+                lnp_slot_label(sl, lnp_cur);
+                lnp_nm_sync();
+                CHECK(!strcmp(nb, sl) && lnp_nm[0] == ' ' && !lnp_scn_name(0, sl), "NEW SONG: no name (%s), parts unnamed",
+                      nb);
+            }
             lnp_set.n = (uint8_t)n0;                     /* (the set as it was: the tests below count on it) */
             lnp_put(lnp_cur, 0);
+            lnp_load_now(c0);
+        }
+        {                                                /* (Jim O8) STAGE, no song: SAVE makes one, NAME */
+            uint32_t n0 = lnp_set.n, c0 = lnp_cur;
+            lnp_cur = LNP_NONE;
+            lnp_stage = 1;
+            song.playing = 0;
+            press(B_SAVE);
+            CHECK(lnp_cur != LNP_NONE && lnp_set.n == n0 + 1u && cur_page()->graph == GR_LNAME,
+                  "STAGE, no song, SAVE: a new song, NAME (%u)", (unsigned)cur_page()->graph);
+            lnp_set.n = (uint8_t)n0;
+            if (lnp_cur != LNP_NONE)
+                lnp_put(lnp_cur, 0);
             lnp_load_now(c0);
         }
         {                                                /* SOUNDS KNOB 3: the LEVEL of the track that plays the sound */
@@ -806,6 +860,20 @@ int main(void)
         press(B_EDIT);
         CHECK(!lnp_stage && on_drum_page() && drum_page == 1u, "DR selected, STAGE, EDIT: KIT (%u, stage %u)", drum_page,
               (unsigned)lnp_stage);
+        press(B_HOME);
+        CHECK(lnp_stage, "KIT opened from STAGE, HOME: STAGE at once (Jim O4)");
+        track_select(0);
+        press(B_ENV);
+        CHECK(!lnp_stage && cur_page()->fam == FAM_ENV, "STAGE, ENV: the sound's ENV page (%s stage %u fam %u home %u sel %u)", cur_page()->title, (unsigned)lnp_stage, (unsigned)cur_page()->fam, (unsigned)ui.home, (unsigned)song.sel);
+        encs[panel.enc[EN_SELECT]] += 1;
+        frames(2);
+        press(B_HOME);
+        CHECK(lnp_stage, "ENV from STAGE, SELECT, HOME: STAGE (Jim O4)");
+        lnp_stage = 0;                                   /* (open_page opens by the family button: not from STAGE here) */
+        open_page(GR_LSND);
+        press(B_SAVE);
+        press(B_HOME);
+        CHECK(!lnp_stage && cur_page()->graph == GR_LSND, "a sound's page from SOUNDS, HOME: SOUNDS (the tree) (%s %u %s)", cur_page()->title, (unsigned)lnp_stage, ui.msg);
         open_page(GR_LSND);                              /* (review B1) EDIT on DR from a song page: KIT, not the GRID */
         song.sel = TRK_DRUM;
         drum_page = 0;
@@ -1121,6 +1189,16 @@ int main(void)
         CHECK(lnp_scene == 1, "no scene after the last");
         lnp_show_enter();
         e1 = fl_erases + fl_progs;
+        {                                                /* (Jim F3) SELECT: the tempo in Show, not saved */
+            int16_t b0 = song.g[G_BPM];
+            ui.msg[0] = 0;
+            encs[panel.enc[EN_SELECT]] += 2;
+            frames(2);
+            CHECK(song.g[G_BPM] > b0 && strcmp(ui.msg, "SHOW LOCK") != 0, "Show: SELECT, the tempo (%d -> %d)", b0,
+                  song.g[G_BPM]);
+            encs[panel.enc[EN_SELECT]] -= 2;
+            frames(2);
+        }
         press(B_ENV);
         CHECK(lnp_scene == 0 && trk[0].eng_req == 1, "Show: ENV, the previous scene");
         press(B_LFO);

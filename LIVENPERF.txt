@@ -64,11 +64,18 @@ is a badge filled with its colour.
            HOME on GROOVES: PARTS.
   Level 5  The sound's pages: EDIT, ENV, LFO, FX, SEL, ARP, the drums' KIT and SOUND. SAVE tapped
            says HOLD SAVE. HOME: SOUNDS, on the selected track's sound (no song loaded: SETLIST).
+           Opened straight from STAGE (EDIT, ENV, LFO, FX, SEL, ARP): HOME goes back to STAGE in
+           one tap (Jim's one exception to the tree).
   GLO      The unit's pages. HOME: STAGE. GLO > SETUP: SAVE opens the unit's menu (screen,
            lights, audio, calibration, VISUALIZER); HOME closes it. Holding HOME opens no menu.
 In rehearsal (STAGE included), EDIT, ENV, LFO, FX, SEL, ARP and GLO open their pages for the selected track.
-SAVE held 1 s on any song page saves the loaded song again (a new song: SETLIST, + NEW SONG).
-While the music plays, what writes the flash memory (SAVE held, SONGS ERASE / SAVE, NAME SAVE,
+SAVE held 1 s on any song page saves the sounds' edits into the loaded song (a new song: SETLIST,
++ NEW SONG; it starts with no name, shown as its slot S07, and keeps the copied song's sounds and
+parts but not the parts' names). SONG, NAME and the parts save themselves 1.5 s after the last
+change, stopped. Empty unit: STAGE says SAVE: NEW SONG, and SAVE makes the first song.
+The knobs only pick, with two exceptions on purpose: SETLIST KNOB 3 MOVE reorders at once,
+PARTS KNOB 1 makes the picked part the one that plays.
+While the music plays, what writes the flash memory (SAVE held, SONGS ERASE / SAVE,
 SOUNDS STORE / CLEAR, GROOVES SAVE / CLEAR, NOT SAVED's GLO) shows STOP TO SAVE: a flash erase
 silences the sound for about 50 ms. REHEARSAL / SHOW changed while playing is saved at the stop.
 Sounds, parts, tracks: the song's 7 sounds are stored snapshots; a part says which one each
@@ -77,7 +84,7 @@ track loads; the 4 tracks (T1-T3, DR) are what plays. The keys play the selected
 that track too. In rehearsal, with edits not saved, a pedal's PART-/+ first says "NOT SAVED: AGAIN TO GO"
 (a new part may load over them); again within 2 s changes the part.
 The MIX (TRACKS) screen is gone: each sound's level is on SOUNDS (KNOB 3), the pan on VOICE 2,
-the song's swing on SONG (KNOB 2), the time signature on NAME (KNOB 3).
+the song's swing on SONG (KNOB 2), the time signature on NAME (KNOB 1).
 GLO > SETUP > AUDIO > OUTPUT: STEREO / MONO (left + right summed at the very end, no track changed;
 kept with the setlist). FILTER RESO moved to GLO > SETUP's MORE section.
 PRESETS on the STAGE screen and on SONG, the part pages and SOUNDS steps through the song's
@@ -87,12 +94,11 @@ sounds on the selected track (elsewhere, SLOOP's presets).
            CHANGE (the picked song at that position, SAVE twice).
            ADD row: pick a saved song with KNOB 2 and tap SAVE. Last row, + NEW SONG (SAVE): the
            loaded song copied to the first free slot, added at the set's end, NAME opens.
-  SONG     KNOB 1 BPM, KNOB 2 swing, KNOB 3 key, KNOB 4 scale.
+  SONG     KNOB 1 BPM, KNOB 2 swing, KNOB 3 key, KNOB 4 scale (saved by itself).
   SONGS    KNOB 1 slot (S01 to S27); KNOB 4 (SAVE): ENTER, LOAD, SAVE, ERASE
            (LOAD, SAVE and ERASE: SAVE twice).
-  NAME     name of the loaded song: KNOB 1 position, KNOB 2 letter, KNOB 3 time signature;
-           KNOB 4 (SAVE): ENTER,
-           SAVE (twice: saves the name), DEL (deletes the character).
+  NAME     name of the loaded song, as PART NAME: KNOB 2 position, KNOB 3 letter; KNOB 1 time
+           signature; KNOB 4 (SAVE): ENTER, DEL (deletes the character). Saved by itself.
   SLOOP's PRESETS and USER pages sit on level 1 (SECTION and TOOLS are gone; INIT is on SOUNDS).
 A song stores the tracks' complete sounds, BPM, swing, key, scale, time signature and name.
 If the music is playing, the chosen song is cued and loads when it stops (PLAY).
@@ -181,7 +187,7 @@ Built-in: ROCK, ROCK 2, POP, BALAD, HALF, FUNK, DISCO, HOUSE, HIPHOP, BREAK, DEM
 CUMBIA, BOSSA, SAMBA, SHUFL, JAZZ, 6/8, WALTZ, PERC, TOMS, CLICK. They play with PLAY at the
 song's tempo; changing part while playing, the new one continues at the same place in the bar.
 8 user grooves (USER 1-8), stored with the setlist. The drum grid is back: on GROOVES, SEQ
-opens the GRID (white keys = steps, KNOB 1 sound). On the drum track, EDIT goes KIT <-> SOUND.
+opens the GRID (white keys = steps, KNOB 1 sound), in the pages' frame (footer GROOVES k/30). On the drum track, EDIT goes KIT <-> SOUND.
   GROOVES   KNOB 1 the groove (the 22 built-in and USER 1-8, counted GRV k/30); KNOB 4 (SAVE): ENTER (the GRID),
             LOAD (SAVE twice) loads it into the drums to hear and edit it, SAVE (SAVE twice)
             stores the drums into the chosen USER slot (16 steps, the 6 sounds with the most
@@ -230,8 +236,9 @@ Holding HOME for 3 seconds on the STAGE screen switches between REHEARSAL (REH, 
   In SHOW only EDIT / GLO (songs; the same button again while a song is cued loads it at once),
   ENV / LFO (parts), SEQ (STAGE layer), PLAY, REC (tap tempo), OCT- / OCT+, MASTER and the
   keyboard work.
-  KNOB 1-4 are the stage knobs (FILTER, SPACE, DUST, PUNCH). SAVE, SELECT, PRESETS, FX, SEL, ARP
-  and the other knobs are locked ("SHOW LOCK"); the tempo comes from REC. HOME (tap) shows the setlist.
+  KNOB 1-4 are the stage knobs (FILTER, SPACE, DUST, PUNCH), SELECT the tempo (not saved). SAVE,
+  PRESETS, FX, SEL, ARP and ALGORITHM are locked ("SHOW LOCK"). HOME (tap) shows the setlist
+  (footer SETLIST k/n).
   Nothing is written to flash memory during the Show.
   If the FM-1 is switched off in SHOW, it comes back in SHOW with the setlist's first song.
   After a reset that is not a power-off (the watchdog or a fault), it comes back at once on the song

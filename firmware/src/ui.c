@@ -103,6 +103,7 @@ static void lnp_graph(uint32_t g);
 static void lnp_columns(uint32_t g);
 static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps);
 static uint8_t lnp_stage, lnp_stage_last;                       /* LIVEnPERF: the ESCENARIO screen up; drawn last frame */
+static uint8_t lnp_from_stg;                                    /* a sound's page opened from STAGE: HOME goes back there (Jim, O4) */
 static uint8_t lnp_show;                                        /* LIVEnPERF: Show mode (lnp_song.c): no edits, no writes */
 static int lnp_home_poll(void);
 static void lnp_show_input(uint32_t pressed, uint32_t home);
@@ -528,6 +529,8 @@ UI_SMALL static void note_name(char *b, uint32_t n)
 
 UI_SMALL static void open_family(uint32_t fam)
 {
+    if (lnp_stage)
+        lnp_from_stg = 1;
     lnp_stage = 0;                                     /* (LIVEnPERF: a page over the stage screen) */
     if (!ui.home && cur_page()->fam == fam) {          /* same button again: next page */
         uint32_t i = ui.page + 1u;

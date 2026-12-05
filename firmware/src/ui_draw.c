@@ -6,6 +6,7 @@ static void draw_menu(void);
 static uint32_t str_hash(uint32_t h, const char *s);
 static void drum_std_cols(void);
 static void drum_std_pads(void);
+static uint32_t lnp_grid_pos(uint32_t *n);
 
 /* --------------------------------------------------------- drawing --- */
 UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENGINES[]->name strings */
@@ -898,8 +899,10 @@ UI_SMALL static void draw_foot(void)
                 str_cpy(ti, ln, 10);
             if (ui.home || pg->scope == SC_TRK)
                 str_cpy(ti, "SONG", 10), k = lnp_mix_pos(&n);   /* (TRACKS: the song's last page) */
-            if (on_drum_page())
+            if (on_drum_page() && drum_page)
                 str_cpy(ti, "SND KIT", 10), k = drum_page, n = 2;   /* (the drums' KIT, SOUND: the sound's pages) */
+            else if (on_drum_page())
+                str_cpy(ti, "GROOVES", 10), k = lnp_grid_pos(&n);   /* (the GRID, below GROOVES: the groove, Jim F1) */
         }
         if (n > 1 || !LNP_SEQ_UI) {                    /* (LIVEnPERF: always, 1/1 too: where am I, how many) */
             str_cpy(ti + str_len(ti), " ", 4);
@@ -970,6 +973,19 @@ UI_SMALL static void drum_std_cols(void)
 {
     char v[8];
     uint32_t kit = drum_kit();
+    if (!drum_page) {                                   /* GRID (Jim F1): the lane, the step, its hit and level */
+        const dstep_t *s = &TDRUM->dstep[drum_cursor];
+        uint32_t len = (uint32_t)clamp(TDRUM->p[P_SLEN], 1, 64), on = dstep_has(s, drum_lane);
+        draw_column(0, "SOUND", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
+        fmt_int(v, drum_cursor + 1);
+        draw_column(1, "STEP", v, "", VAL(1u), (int32_t)drum_cursor * 1000 / (int32_t)(len > 1u ? len - 1u : 1u), ICON_AUTO);
+        draw_column(2, "HIT", on ? "ON" : "--", "", VAL(2u), on ? 1000 : 0, ICON_AUTO);
+        str_cpy(v, on ? LV_NAME[dstep_lvl(s, drum_lane)] : "--", sizeof v);
+        for (len = 0; v[len]; len++)
+            v[len] = (char)(v[len] >= 'a' && v[len] <= 'z' ? v[len] - 32 : v[len]);
+        draw_column(3, "LEVEL", v, "", VAL(3u), on ? (int32_t)lvl_rank(dstep_lvl(s, drum_lane)) * 333 : 0, ICON_AUTO);
+        return;
+    }
     if (drum_page == 2u) {
         draw_column(0, "SOUND", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
         fmt_int(v, drum_tune[drum_lane]);
@@ -993,10 +1009,73 @@ UI_SMALL static void drum_std_cols(void)
     fmt_int(v, TDRUM->p[P_PAN]);
     draw_column(3, "PAN", v, "", VAL(3u), (TDRUM->p[P_PAN] + 64) * 1000 / 127, ICON_AUTO);
 }
+UI_SMALL static void drum_std_grid(void)               /* GRID (Jim F1): the 16 lanes x 16 steps of this bank */
+{
+    static uint32_t gsig;
+    uint32_t i, j, len = (uint32_t)clamp(TDRUM->p[P_SLEN], 1, 64), bank = drum_cursor / 16u;
+    uint32_t sig = drum_lane * 7u + drum_cursor * 101u + song.playing * 71u + len * 3u + ui.sheet * 7919u +
+                   (uint32_t)(TDRUM->micro[drum_cursor] + 64) * 104729u + step_fill(TDRUM, drum_cursor) * 13u;
+    int32_t lp = ui.sheet ? 6 : 7, ch = lp - 1;
+    if (song.playing)
+        sig = sig * 31u + TDRUM->seq_idx;
+    for (i = 0; i < DRUM_LANES; i++)
+        sig = sig * 3u + (pad_lit[i] != 0);
+    for (i = 0; i < len; i++) {
+        const dstep_t *st = &TDRUM->dstep[i];
+        sig = sig * 31u + dstep_mask(st);
+        sig = sig * 31u + st->lvl[0] + st->lvl[1] * 7u + st->lvl[2] * 49u + st->lvl[3] * 343u;
+        sig = sig * 31u + st->rat[0] + st->rat[1] * 7u + st->rat[2] * 49u + st->rat[3] * 343u;
+    }
+    if (!ui.force && sig == gsig)
+        return;
+    gsig = sig;
+    cv_begin(240, H_GRAPH, C_BLACK);
+    for (i = 0; i < DRUM_LANES; i++) {
+        int32_t y = (int32_t)i * lp + 4;
+        cv_rect(2, y, 6, ch, pad_lit[i] ? C_WHITE : i == drum_lane ? TE_COL[3] : TE_G2);
+        for (j = 0; j < 16u; j++) {
+            uint32_t p = bank * 16u + j;
+            const dstep_t *st = &TDRUM->dstep[p < NSTEP ? p : 0];
+            uint16_t c;
+            if (p >= len)
+                continue;
+            c = dstep_has(st, i) ? lvl_col(dstep_lvl(st, i)) : i == drum_lane ? TE_G2 : TE_G1;
+            if (song.playing && p == TDRUM->seq_idx && c == TE_G1)
+                c = TE_G2;
+            cv_rect(12 + (int32_t)j * 14, y, 12, ch, c);
+            if (dstep_has(st, i) && dstep_rat(st, i)) {
+                uint32_t r;
+                for (r = 0; r < dstep_rat(st, i); r++)
+                    cv_rect(13 + (int32_t)j * 14 + (int32_t)r * 3, y + 1, 2, 1, C_BLACK);
+            }
+            if (p == drum_cursor && i == drum_lane) {
+                cv_rect(11 + (int32_t)j * 14, y - 1, 14, 1, C_WHITE);
+                cv_rect(11 + (int32_t)j * 14, y + ch, 14, 1, C_WHITE);
+            }
+        }
+    }
+    if (ui.sheet) {                                     /* OCT+ held: the hit's sheet, a strip at the bottom */
+        const dstep_t *st = &TDRUM->dstep[drum_cursor];
+        char r[4], nu[8];
+        const char *val[6] = {r, nu, FILL_N[step_fill(TDRUM, drum_cursor) % 3u], "", "", ""};
+        int8_t m = TDRUM->micro[drum_cursor];
+        str_cpy(r, dstep_has(st, drum_lane) ? "x1" : "--", 4);
+        if (dstep_has(st, drum_lane))
+            r[1] = (char)('1' + dstep_rat(st, drum_lane));
+        fmt_int(nu, m);
+        if (m > 0) { nu[0] = '+'; fmt_int(nu + 1, m); }
+        sheet_bar(H_GRAPH - 24, DSHEET_N, val, ui.sheet - 1u, TE_DIM[3]);
+    }
+    cv_blit(0, Y_GRAPH);
+}
 UI_SMALL static void drum_std_pads(void)
 {
     static uint32_t psig;
     uint32_t i, sig = drum_page * 7u + drum_lane * 977u + drum_kit() * 131u;
+    if (!drum_page) {
+        drum_std_grid();
+        return;
+    }
     for (i = 0; i < DRUM_LANES; i++)
         sig = sig * 5u + (uint32_t)(drum_tune[i] + 8) * 9u + (uint32_t)(drum_dec[i] + 4) + (pad_lit[i] != 0) * 3u;
     if (!ui.force && sig == psig)
@@ -1264,7 +1343,7 @@ UI_SMALL static void ui_draw(void)
         ui.force = 0;
         return;
     }
-    if (on_drum_page() && (LNP_SEQ_UI || !drum_page)) {   /* (LIVEnPERF: KIT and SOUND in the pages' frame) */
+    if (on_drum_page() && LNP_SEQ_UI) {                 /* (LIVEnPERF: GRID, KIT and SOUND in the pages' frame) */
         drum_screen_draw();
         ui_timers();
         ui.force = 0;

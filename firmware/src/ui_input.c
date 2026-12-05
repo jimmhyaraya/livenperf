@@ -816,7 +816,8 @@ UI_SMALL static void layer_tap(uint32_t layer)
                                                           * EDIT on the drums: their KIT, from any page) */
             if (!LNP_SEQ_UI) {
                 drum_page = 1;
-                lnp_stage = 0;                            /* (review R2-1: from STAGE too, a page over it) */
+                lnp_from_stg |= lnp_stage;                /* (review R2-1: from STAGE too, a page over it) */
+                lnp_stage = 0;
             }
             studio_open(SC_DRUM);                         /* (2.7.1: SEQ from any page, ARP's too: up to 2.7 there it
                                                            * opened the synths' STEP page, not the drum grid) */
