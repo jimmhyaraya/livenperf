@@ -1,0 +1,175 @@
+LIVEnPERF - WHAT IS OURS, WHAT IS INHERITED, AND HOW AN UPSTREAM FIX COMES IN
+===========================================================================
+Version of 5 Dec 2026. LIVEnPERF is a fork of SLOOP 2.8.5, which is a fork of Felucca (Leo Kuroshita, Hugelton
+Instruments). This file lists every place where LIVEnPERF touches an inherited file, so that a fix published by
+Felucca or SLOOP can be ported without guessing what we changed. Keep it up to date in the same commit as the change.
+
+Base for every diff below: commit 2d25a9c (LIVEnPERF 0.1 = SLOOP 2.8.5 with its boot screen).
+    git diff 2d25a9c -- firmware/src/<file>
+
+
+1. THE RULE
+-----------
+- LIVEnPERF's code lives in its own files (section 2). An inherited file gets, at most, a named call into them
+  (lnp_on_xxx(), one or two lines) or a compile switch (LNP_SEQ_UI, LNP_DGRID, LNP_TEXTURE).
+- Do not touch the engines (eng_*.c, engines.c, fm6_*.c, phys_*.c, drum_synth.c), the DSP (dsp.c, fx.c, voice.c,
+  slicer.c, punch.c), usb.c, midi_uart.c, audio.c or firmware/hal/ except to port a fix from Felucca or SLOOP, or to
+  fix a bug of theirs that LIVEnPERF found (with a test, and listed in section 6).
+- A new LIVEnPERF feature that needs a hook: add the logic to an lnp_ file, add one call in the inherited file, and add
+  the call to section 3.
+- Verification of a refactor (no behaviour change): the golden renders identical (tests/regress.c, 180 with
+  LNP_SEQ_UI=0, 182 with LNP_SEQ_UI=1), the emulator's screens identical pixel for pixel (tools/navmap), the lnp_*
+  tests OK, the app's size within +-100 bytes.
+
+
+2. LIVEnPERF'S OWN FILES (firmware/src)
+---------------------------------------
+lnp.c          lists the files below; felucca.c, tests/editor_host.c and the emulator include it after project.c
+lnp_song.c     songs, the setlist, the flash, the boot
+lnp_parts.c    a song's tracks and parts, grooves, sounds, loading, a part change
+lnp_midi.c     LATCH, the SHOW channel, the pedal, QUANT, END, the main loop's tick
+lnp_pages.c    NAME, the footers, each LIVEnPERF page's graph, columns, SAVE action and knobs; lnp_up_name
+lnp_stage.c    the STAGE screen, REHEARSAL / SHOW, the buttons on LIVEnPERF's pages
+lnp_core.h     state the audio side reads (SPACE, the scene's hush, MUTE, MONO, LNP_TEXTURE) and lnp_thr();
+               included once, by core.h
+lnp_seq.h      state in the sequencer (LINK, PAT, FILL / END / DROP / COUNT IN, the Show channel's queue, the
+               LNP_SEQ_UI constants); included once, by seq.c
+lnp_seq.c      the sequencer's hooks; included at the end of seq.c
+lnp_ui.h       state and names in the interface; included once, by ui.c
+lnp_ui.c       the interface's hooks; included at the end of ui_input.c (the last interface file)
+splash.c       the boot screen (LIVEnPERF's since 0.1; SLOOP's file name kept)
+
+
+3. THE HOOKS: ONE CALL EACH IN AN INHERITED FILE
+------------------------------------------------
+file          function            call                          why
+core.h        (after is_drum)     #include "lnp_core.h"         the audio state below
+fx.c          mix_block           lnp_thr() x2                  STAGE SPACE: the THROW sends glide to its floor
+main.c        felucca_init        lnp_boot()                    load the setlist and the song at power-on
+main.c        fm1_main            lnp_poll()                    the main loop's tick: pedal, cue, saving
+felucca.c     (after project.c)   #include "lnp.c"              LIVEnPERF's files
+seq.c         (after ly_lock)     #include "lnp_seq.h"          the sequencer's LIVEnPERF state
+seq.c         layer_buttons       & ~lnp_ly_mask()              layers whose hold is off only tap (UX v0.2)
+seq.c         arp_list            lnp_on_arp_list()             ARP PAT: the recorded notes (6.3)
+seq.c         arp_tick            lnp_on_arp_tick()             ARP PAT: notes, ties and rests on the grid
+seq.c         input_on            lnp_on_input()                PAT recording; HOLD TGL (6.2)
+seq.c         key_down            lnp_on_key_down()             LINK: the linked tracks play too (6.4)
+seq.c         key_up              lnp_on_key_up()               LINK: their notes end
+seq.c         drum_step,          & lnp_dmask()                 DROP silences the drums; the FILL's beat
+              seq_ratchets
+seq.c         seq_tick            lnp_on_mel_tick()             no melodic steps (SLOOP's sequencer is out)
+seq.c         events_block        lnp_count_in()                COUNT IN: the song's bar (v0.3)
+seq.c         events_block        lnp_grid_block()              FILL, END, DROP's return on their sixteenth
+seq.c         events_block        lnp_on_show_msg()             the Show channel: PC, the pedal's CCs / notes
+seq.c         events_block        lnp_on_ui_req()               REC's tap, the pedal's latch, on the audio side
+seq.c         seq_stop            lnp_fill_s = ... = NONE       STOP cancels what waited for a one
+seq.c         (end)               #include "lnp_seq.c"          the sequencer's hooks
+voice.c       trk_note_on         lnp_hush test                 a part change: no new notes on a ringing track
+ui.c          (after protos)      #include "lnp_ui.h"           the interface's LIVEnPERF state and names
+ui.c          open_family         lnp_on_open_family(),         a page over STAGE; a button opens its first page
+                                  lnp_on_family_opened()        (Jim N6); the drums' first page (C1-5)
+ui.c          page_walk           lnp_page_walk()               SELECT walks one level of the SAVE pages
+ui.c          pc_poll             LNP_KIT_OFF()                 USR4 / USR3+4 out of the kits (the songs' flash)
+ui_draw.c     graph_signature     lnp_sig()                     redraw LIVEnPERF's pages when they change
+ui_draw.c     draw_graph          lnp_on_draw_graph(),          the drums' pages in the standard frame; the
+                                  lnp_drum_hint(), lnp_on_graph()  "DRUM TRACK" hint; LIVEnPERF's pages
+ui_draw.c     page_pos            lnp_level()                   the page counter counts one level
+ui_draw.c     draw_foot           lnp_foot_name(),              the footer: the song's sound name, the level's
+                                  lnp_foot_title(),             title ("SONG 2/3"), the "T3" badge
+                                  lnp_foot_badge()
+ui_draw.c     draw_columns        lnp_on_columns_top(),         the drums' columns; LIVEnPERF's pages; KNOB 4
+                                  lnp_on_columns(),             ACTION on TOOLS and USER
+                                  lnp_on_user_cols()
+ui_draw.c     ui_draw             lnp_on_draw()                 the STAGE screen
+ui_menu.c     draw_menu           lnp_on_menu_draw(),           SETUP in the pages' frame (Jim N5); ABOUT's
+                                  lnp_text_hugelton(),          umlaut in an ASCII font; the value at the right
+                                  lnp_menu_value()
+ui_studio.c   studio_tracks_draw  lnp_on_tracks_head(),         TRACKS: the part's name and colour, the sounds,
+                                  lnp_trk_label(),              KNOB 1 sound / 3 swing
+                                  lnp_on_tracks_vals()
+ui_studio.c   drum_screen_input   lnp_on_drum_input(),          HOME a level up; leaving goes to the track's
+                                  lnp_drum_leave(),             sound; the kits skip USR4
+                                  lnp_kit_step()
+ui_layers.c   tap_tempo           lnp_on_tap_tempo()            an external clock rules the tempo (RF-07)
+ui_input.c    ui_leds             lnp_show_leds()               Show lights only the stage buttons
+ui_input.c    tracks_edit         lnp_on_tracks_knob()          TRACKS: KNOB 1 the sound, 3 the swing
+ui_input.c    edit_param          lnp_on_edit_param()           KNOB 4 ACTION; LIVEnPERF's pages' knobs
+ui_input.c    layer_tap           lnp_on_layer_tap(),           SEQ is the rhythm; the stage screen's taps; EDIT
+                                  lnp_on_drum_open(),           on the drums opens KIT; SAVE twice goes a level
+                                  lnp_save_tap()                down
+ui_input.c    layers_input        lnp_hold()                    SAVE / SEQ / EDIT held (their hold is ours)
+ui_input.c    ui_input            lnp_on_ui_input()             HOME held 3 s, RF-11's question, Show's controls
+ui_input.c    ui_input            lnp_on_menu_home()            HOME in the menu: a level up
+ui_input.c    ui_input            lnp_on_rec_tap()              REC is the tap tempo (no recording)
+ui_input.c    ui_input            lnp_on_home_tap()             HOME a level up
+ui_input.c    ui_input            lnp_on_oct()                  recording PAT: OCT- a rest, OCT+ a tie
+ui_input.c    ui_input            lnp_on_preset_enc()           PRESETS walks the song's sounds
+ui_input.c    ui_input            lnp_kit_step()                the kits skip USR4
+ui_input.c    ui_input            lnp_on_knob()                 STAGE's performance knobs
+ui_input.c    (end)               #include "lnp_ui.c"           the interface's hooks
+upreset.c     up_ui               lnp_up_name()                 USER SAVE stores the sound's name (Jim N8)
+
+
+4. OTHER CHANGES IN INHERITED FILES (not hooks)
+-----------------------------------------------
+4a. Compile switches: SLOOP code LIVEnPERF does not use, kept for its host tests (LNP_SEQ_UI=1 builds it as it was)
+  - seq.c: SONG_REC / FT_ON in place of song.rec / ft_on where LIVEnPERF never records; rec_wait, live_req,
+    chain_n, srec declared only with LNP_SEQ_UI (constants in lnp_seq.h otherwise); the Remote and FX channels
+    (events_block) only with LNP_SEQ_UI; the count-in's start also for COUNT IN; STOP ends a count-in.
+  - arranger.c: arrangement_enabled / ARR_OFF (SLOOP's song mode never on).
+  - ui_layers.c layer_key / layer_knobs / layer_screen_draw: the STEP, ERASE and SONG layers; chain_release.
+  - ui_song.c song_screen_draw / _input; ui_studio.c rec_rows / rec_screen_draw / te_header ("loop / song"), the
+    drum GRID by LNP_DGRID; ui_vis.c vis_shown; ui_input.c on_notes_page, midi_entry, seq_entry, holds_input,
+    step_edit, the NOTES page; ui_draw.c the STEPS and ROLL graphs, the NOTES columns; editor_live.c ed_live
+    (REC, UNDO, ERASE, the pattern tools, the chains); project.c proj_import (no project from an older SLOOP).
+  - fx.c mix_block: GLO > TEXTURE only with LNP_TEXTURE=1 (its host tests).
+4b. Data and identity (tables, colours, texts)
+  - params.c: ARP mode PAT, HOLD TGL, the GLO pages (PLAY, MIDI 3 / 4, SETUP), the SAVE pages by level, ARP PAT,
+    FILTER's TYPE only, short names DRMAP / RMT.
+  - ui_menu.c: the menu's items (OUTPUT MONO; VISUALIZER and STEP ADVANCE only with LNP_SEQ_UI), sections, the row
+    height, positions and the HOME / SAVE texts.
+  - gfx.c: the AMBER palette (LIVEnPERF's default), GRAY's name, the tracks' colours, AMBER's TE greys
+    (palette_set). panel.c: AMBER the default palette. ui.c VAL, ui_draw.c fit / draw_column / draw_head: the
+    knob's colour on the label and the bar, 6-letter values.
+  - storage.c: the setlist and the 9 song banks at 0xE7000..0xFAFFF (what was the user sample slot USR4);
+    eng_sample.c / eng_grain.c / editor.c: USR4 out of the sample slots (LNP_SMP_SLOTS).
+  - main.c: no logo wait after a warm reset in a show (lnp_resumed, lnp_warm); Show writes nothing to flash.
+4c. Small edits (one or two lines, each marked "LIVEnPERF" in its comment): ui_input.c (the drums' EDIT / SEQ
+  taps, the SELECT knob, the HOME hold, SAVE's tap), ui_draw.c (draw_foot's title and row 2), ui_studio.c
+  (studio_open on KIT, TRACKS' labels), ui_menu.c (menu_close, menu_input's SAVE), seq.c (key_down's STAGE pick,
+  input_on's KBD HOLD skipped for HOLD TGL, the AM_PAT value).
+
+
+5. WHERE EACH INHERITED FILE COMES FROM
+--------------------------------------
+Felucca (Leo Kuroshita / Hugelton Instruments; ported into SLOOP from Felucca 1.0 to 1.6.1, see SLOOP's README),
+as SLOOP 2.8.5 left it:
+  audio.c console.c core.h drums.c dsp.c editor.c editor_fm6.c eng_analog.c eng_digital.c eng_drawbar.c eng_fm6.c
+  eng_formant.c eng_grain.c eng_lofi.c eng_noise.c eng_phase.c eng_phys.c eng_sample.c eng_slice.c eng_trio.c
+  engines.c felucca.c fm6_bank.c fm6_core.c (Dexed / msfa, Apache-2.0) fx.c gfx.c icons.c lcd.c libc.c main.c
+  midi_uart.c ota.c panel.c params.c phys_dsp.c phys_symp.c project.c seq.c slicer.c storage.c ui.c ui_draw.c
+  ui_input.c ui_menu.c upreset.c usb.c voice.c; firmware/hal/ fm1_*.h, fm1_isr.S, fm1_vec.S
+SLOOP's own (2.x):
+  arranger.c arranger.h arranger_scene.c bootguard.h drum_synth.c editor_dsyn.c (2.5) editor_live.c (2.7)
+  fm1_flash_id.h preset_trim.h punch.c recovery.c uac_fir.h ui_layers.c ui_song.c ui_studio.c ui_vis.c (2.4)
+SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee by Kerem Kilic):
+  cpu1.c cpu1.h scratch.h; firmware/hal/fm1_cpu1.S fm1_cpu1.h
+
+
+6. FIXES ALREADY PORTED (from upstream, or LIVEnPERF's own in an inherited file)
+--------------------------------------------------------------------------------
+- lcd.c LCD_SEQ: the ST7789V's whole setup from Felucca 1.8.4 (c614d5a; Felucca #339, #338, #334): newer FM-1
+  panels showed washed-out colours or a blank screen. (eeed5c6)
+- core.h bpm_div(), punch.c, slicer.c: every divide by the BPM through bpm_div, never by 0 (after Felucca #282).
+  (73a615e)
+- fx.c dc_block / lowcut1, fm6_core.c (phase wraps, LFO, velocity), eng_phys.c: signed arithmetic without overflow
+  or a shift of a negative (Felucca #265, 1.7.0); tests/lnp_signed_test.c. (01bc1c0)
+- Felucca #321 (TRIO retriggered in its release) and Felucca-Engines #4 (LOFI's tone multiply): already fixed in
+  SLOOP 2.8.5 its own way; tests/lnp_upstream_test.c keeps them. (01bc1c0)
+- midi_uart.c um_drain / um_find: after a TRS ring overrun the input stayed deaf; it now finds the next message
+  (LIVEnPERF's fix). Felucca #264 / #258 / #269 do not apply to SLOOP's input path; tests/lnp_trs_test.c. (3e3296c)
+- Not ported: the timestamped USB queue behind Felucca's external-clock fix (a fixed 0-15 ms lag remains with an
+  external clock).
+
+To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
+same function, apply it by hand, add a test that fails without it, and add a line to this section.
