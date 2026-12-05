@@ -393,15 +393,11 @@ static volatile uint8_t thr_ed;          /* (2.7) the editor's LIVE page: its ow
 static volatile uint8_t ed_master;
 static volatile uint16_t ed_master_k = 0xFFFFu;
 static int32_t thr_rev, thr_dly;
-static volatile uint8_t fx_space;       /* LIVEnPERF: STAGE KNOB 2 (SPACE), 0..127: both THROWs held that far (lnp_song.c) */
 static inline int32_t send_thr(int32_t s, int32_t g) { return g ? s + (((127 * 258 - s) * g) >> 15) : s; }   /* s 0..32766 */
 #define TSEL (&trk[song.sel])    /* the selected track */
 #define TDRUM (&trk[TRK_DRUM])
 static int is_drum(const track_t *t) { return t == TDRUM; }
-/* LIVEnPERF: tracks a scene silenced while they still ring (bit per track): no new notes, the tails go on (lnp_song.c
- * mutes them once their voices are done) */
-static volatile uint8_t lnp_hush;
-static volatile uint8_t lnp_mute;               /* LIVEnPERF phase 8: the pedal's MUTE, the master at 0 (fx.c, ramped) */
+#include "lnp_core.h"                    /* LIVEnPERF: the state its audio side reads (SPACE, the scene's hush, MUTE, MONO) */
 /* silent: MUTE, or another track is soloed */
 static int trk_silent(const track_t *t)
 {

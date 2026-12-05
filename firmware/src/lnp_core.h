@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* LIVEnPERF in the engine's core: the state its audio side reads (voice.c, fx.c) and the one helper fx.c calls. Included
+ * once, by core.h. Moved here from core.h and fx.c 2026-12-05, no change (UPSTREAM.txt). */
+
+static volatile uint8_t fx_space;       /* STAGE KNOB 2 (SPACE), 0..127: both THROWs held that far (lnp_stage.c) */
+/* tracks a scene silenced while they still ring (bit per track): no new notes, the tails go on (lnp_parts.c mutes them
+ * once their voices are done; voice.c trk_note_on) */
+static volatile uint8_t lnp_hush;
+static volatile uint8_t lnp_mute;       /* phase 8: the pedal's MUTE, the master at 0 (fx.c, ramped) */
+static volatile uint8_t fx_mono;        /* the menu's OUTPUT MONO, left + right summed at the very end (fx.c) */
+#ifndef LNP_TEXTURE
+#define LNP_TEXTURE 0                   /* GLO > TEXTURE out (Jim, 2026-12-04; its host tests set it) */
+#endif
+/* a THROW's send (fx.c mix_block, thr_rev / thr_dly) one block on: to full while held, else to SPACE's floor, 1928 a
+ * block either way */
+static inline int32_t lnp_thr(int32_t x, uint32_t held)
+{
+    int32_t t = held ? 32767 : (int32_t)fx_space * 258;
+    return x < t ? (x + 1928 > t ? t : x + 1928) : (x - 1928 < t ? t : x - 1928);
+}

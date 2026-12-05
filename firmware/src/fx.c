@@ -117,7 +117,6 @@ static void lim_block(lim_t *s, int32_t *l, int32_t *r, uint32_t n)
     }
     s->w = w;
 }
-static volatile uint8_t fx_mono;       /* LIVEnPERF: the menu's OUTPUT MONO, left + right summed at the very end */
 static volatile uint8_t fx_lowcut;     /* settings: 12 dB/oct ~110 Hz for the small speaker */
 static uint8_t flt_reso;               /* (2.7.2) menu AUDIO > FILTER RESO: 0..10, the track filter's resonance (fx.c
                                         * tflt_reso); 0 = the clean filter as before. One setting for every track's filter */
@@ -963,9 +962,6 @@ static struct {
     djf_t f;                                            /* TONE */
 } tx = {.rnd = 0x2545F491};
 static inline int32_t tx_n16(void) { return (int32_t)(noise32(&tx.rnd) >> 16) - 32768; }   /* -32768 .. 32767 */
-#ifndef LNP_TEXTURE
-#define LNP_TEXTURE 0                                   /* LIVEnPERF: GLO > TEXTURE out (Jim, 2026-12-04) */
-#endif
 static void texture_reset(uint32_t src)
 {
     int32_t rnd = tx.rnd, g = tx.g;
@@ -1188,10 +1184,8 @@ static void mix_block(int32_t *out, uint32_t n)
     {   /* REV / ECHO THROW (2.6): the sends glide to full and back over ~12 ms (17 blocks); set before the hand-off:
          * the units on both cores read them (send_thr) */
         uint32_t q = thr_req | thr_ed;                  /* (2.7: the editor's LIVE page too) */
-        int32_t sp = (int32_t)fx_space * 258, tr = (q & 1u) ? 32767 : sp, td = (q & 2u) ? 32767 : sp;   /* (SPACE: the
-                                                         * floor both glide to) */
-        thr_rev = thr_rev < tr ? (thr_rev + 1928 > tr ? tr : thr_rev + 1928) : (thr_rev - 1928 < tr ? tr : thr_rev - 1928);
-        thr_dly = thr_dly < td ? (thr_dly + 1928 > td ? td : thr_dly + 1928) : (thr_dly - 1928 < td ? td : thr_dly - 1928);
+        thr_rev = lnp_thr(thr_rev, q & 1u);             /* (LIVEnPERF: to SPACE's floor when let go; lnp_core.h) */
+        thr_dly = lnp_thr(thr_dly, q & 2u);
     }
     events_block(n);
     duck_block(n * (uint32_t)song.g[G_BPM]);
