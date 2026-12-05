@@ -239,6 +239,11 @@ Changes still change the tracks' sounds as in SLOOP.
 With an external MIDI clock (GLO > GLOBAL > SYNC on USB or TRS, and the clock arriving) tap
 tempo does not change the BPM and shows "EXT CLOCK".
 To listen to one channel only: GLO > MIDI 2 IN = CH n, or a track channel with OTHER = OFF.
+A keyboard and a pedalboard together on the TRS input (one input: merge them first). MIDI THRU
+does not add what a device plays: use a keyboard with MIDI MERGE (soft thru) or a small MIDI merger.
+Pedalboard on its own channel (e.g. 16) = GLO > MIDI 3 SHOW, mapped on MIDI 4; keyboard on another
+(e.g. 1) with GLO > MIDI 2 IN = CH 1 (it plays the selected track; SHOW still works). Never one
+channel for both. Factory IN = NOTES: channel 1 always plays track 1.
 
 STAGE SCREEN, REHEARSAL AND SHOW
 --------------------------------

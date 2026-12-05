@@ -544,6 +544,20 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   </div>
   <p>Un pedal actúa al pisarlo (un CC desde 64, una NOTE on), una vez: vuelve a actuar solo después de soltarlo (un CC bajo 64, una NOTE off), así un CC enviado dos veces no avanza dos veces. Es recomendable usar para SHOW un canal distinto al de las pistas: lo mapeado y los Program Change no llegan a las pistas. REC (tap tempo en el FM-1) también marca el tiempo, igual que TAP.</p>
   <p>Conexión de la pedalera: la entrada MIDI TRS del FM-1 (tipo A), o USB a través de un computador. LIVEnPERF, igual que SLOOP y Felucca, no usa Bluetooth.</p>
+  <h3 id="trs">Un teclado y una pedalera en la entrada TRS <span class="new">NEW</span></h3>
+  <p>El FM-1 tiene una sola entrada MIDI, un jack TRS de 3,5 mm. Usa adaptadores tipo A (el estándar MIDI). Para un equipo tipo B, usa un adaptador tipo B, o pon el equipo en tipo A si tiene ese selector.</p>
+  <p>Una sola entrada lleva los dos equipos, así que sus mensajes deben juntarse antes:</p>
+  <ul>
+    <li><b>MIDI THRU</b> solo repite lo que entra a un equipo; no agrega lo que ese equipo toca. Una pedalera conectada al MIDI IN de un teclado no sale por el MIDI OUT del teclado, salvo que el teclado tenga la opción <b>MIDI MERGE</b> (o "soft thru").</li>
+    <li>Sin esa opción, pon un <b>MIDI merger</b> pequeño (dos entradas, una salida) antes del FM-1.</li>
+  </ul>
+  <p>Da a cada equipo su propio canal:</p>
+  <ul>
+    <li><b>Pedalera</b>: un canal propio, por ejemplo el 16. Pon ese canal en GLO → MIDI 3 → <b>SHOW</b> y asigna sus CC o notas en GLO → MIDI 4. Los mensajes asignados y los Program Change del canal SHOW nunca suenan.</li>
+    <li><b>Teclado</b>: otro canal, por ejemplo el 1. Pon GLO → MIDI 2 → <b>IN</b> = CH 1: el teclado toca la pista seleccionada y los demás canales se ignoran (el canal SHOW sigue funcionando).</li>
+    <li>No compartas un mismo canal entre los dos: un Program Change del teclado cambiaría la canción, y un pedal asignado a NOTE tomaría esas teclas.</li>
+  </ul>
+  <p>Con el ajuste de fábrica (IN = NOTES), el canal 1 toca siempre la pista 1, no la seleccionada.</p>
 </section>
 
 <section id="mensajes">

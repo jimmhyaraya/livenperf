@@ -544,6 +544,20 @@ ol.screens h4 { margin: 18px 0 4px 0; font-size: 1rem; list-style: none; }
   </div>
   <p>A pedal acts when pressed (a CC from 64, a NOTE on), once: it acts again only after it is released (a CC below 64, a NOTE off), so a CC sent twice does not step twice. Use a channel for SHOW that differs from the tracks' channels: what is mapped, and the Program Changes, do not reach the tracks. REC (tap tempo on the FM-1) also places the beat, as TAP does.</p>
   <p>Connecting a pedal: the FM-1's TRS MIDI input (type A), or USB through a computer. LIVEnPERF, like SLOOP and Felucca, does not use Bluetooth.</p>
+  <h3 id="trs">A keyboard and a pedalboard on the TRS input <span class="new">NEW</span></h3>
+  <p>The FM-1 has one MIDI input, a 3.5 mm TRS jack. It takes type A adapters (the MIDI standard). For a type B device, use a type B adapter, or set the device to type A if it has that switch.</p>
+  <p>One input carries both devices, so their messages must be merged first:</p>
+  <ul>
+    <li><b>MIDI THRU</b> only repeats what comes into a device; it does not add what that device plays. A pedalboard plugged into a keyboard's MIDI IN does not come out of the keyboard's MIDI OUT unless the keyboard has a <b>MIDI MERGE</b> (or "soft thru") option.</li>
+    <li>Without that option, put a small <b>MIDI merger</b> (two inputs, one output) in front of the FM-1.</li>
+  </ul>
+  <p>Give each device its own channel:</p>
+  <ul>
+    <li><b>Pedalboard</b>: its own channel, for example 16. Set GLO → MIDI 3 → <b>SHOW</b> to that channel and map its CCs or notes on GLO → MIDI 4. Mapped messages and Program Changes on the SHOW channel never play a sound.</li>
+    <li><b>Keyboard</b>: another channel, for example 1. Set GLO → MIDI 2 → <b>IN</b> = CH 1: the keyboard plays the selected track and the other channels are ignored (the SHOW channel still works).</li>
+    <li>Do not share one channel between them: a keyboard's Program Change would change the song, and a pedal mapped to NOTEs would take those keys.</li>
+  </ul>
+  <p>With the factory setting (IN = NOTES), channel 1 always plays track 1, not the selected track.</p>
 </section>
 
 <section id="messages">
