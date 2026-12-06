@@ -321,5 +321,8 @@ await test("setlist object V5 (3,844 B, SMK-37 faders): PERFORM reads the same m
   const raw = new Uint8Array(LNP.SETOBJ.sizeFad);
   const so = FMT.decodeSetobj(raw), M = PF.mapFrom(so);
   assert.deepEqual([M.filter.code, M.punch.code, M.ctrl], [3, 30, 1]);
+  raw[LNP.SETOBJ.ext + 5] = 77; raw[LNP.SETOBJ.ext + 6] = 88; raw[3839] = 99;          // (pads' pressure, faders)
+  const back = FMT.encodeSetobj(FMT.decodeSetobj(raw));
+  assert.equal(back.length, 3840); assert.deepEqual([back[LNP.SETOBJ.ext + 5], back[LNP.SETOBJ.ext + 6], back[3839]], [77, 88, 99]);
 });
 console.log(`app: ${n} tests passed (total)`);
