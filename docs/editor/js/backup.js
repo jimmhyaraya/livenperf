@@ -7,13 +7,13 @@
 //   32..34 the sample slots USR1..3     40 the setlist                 41..49 the song banks
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj } from "./format.js?v=0a26d5fe";
-import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=0a26d5fe";
+import { LNP, encodeSetobj, decodeSetobj } from "./format.js?v=4a986771";
+import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=4a986771";
 
 export const FORMAT = "livenperf-backup", VERSION = 2;
 const SONGS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);   // (41..49: S01-S27; App Developer)
 // in the order they are written back: sounds before the songs that use them, the songs' banks before the setlist,
-// the theme before the settings (they say whether it is shown, SLOOP's order), the samples last (the slowest)
+// the theme before the settings (the settings say whether it is shown: editor.c ed_bk_commit), the samples last (the slowest)
 export const GROUPS = [
   { key: "gSongs", ids: [...SONGS, LNP.OBJ_SETLIST], on: true },
   { key: "gSounds", ids: [6, 7, 8, 9, 50], on: true },   // (50: the LIBRARY favourites, after the presets they name)
@@ -76,7 +76,9 @@ export async function restore(rq, m, keys, progress = () => {}) {
   for (const id of SONGS) if (want.has(id) && !want.get(id).length) want.set(id, new Uint8Array(LNP.BANK_SIZE));
   if (want.has(LNP.OBJ_SETLIST) && !want.get(LNP.OBJ_SETLIST).length) want.set(LNP.OBJ_SETLIST, encodeSetobj(decodeSetobj(null)));
   if (keys.includes("gGlobal")) {
-    // (SLOOP: a backup without object 10 had the MIDI part at its defaults; without 11, no theme)
+    // (BK_LIST leaves out 10 while the MIDI part is the default and 11 while there is no theme (editor.c ed_bk_obj): a
+    // backup without them had those; the default as project.c midi_part_fill writes MIDI_SET_DEF: 16 empty LEARN
+    // entries, CH 1 2 3, drums 10, BEND 2)
     if (!want.has(10)) { const d = new Uint8Array(40); d.set([1, 2, 3, 10, 2], 32); want.set(10, d); }
     if (!want.has(11)) want.set(11, new Uint8Array(0));
   }
