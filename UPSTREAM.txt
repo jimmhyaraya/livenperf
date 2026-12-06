@@ -87,6 +87,7 @@ editor.c      ed_bk_obj           lnp_on_bk_obj()               40..49: read whe
 editor.c      ed_backup (LIST)    lnp_on_bk_list()              what waits to be saved, first (stopped, no Show)
 editor.c      ed_backup (GET)     lnp_on_bk_get()               the snapshot of 0 kept while the editor reads (3 s)
 project.c     persist_boot        lnp_flash_id                  the flash's JEDEC id kept (STATS, the installer; DevOps P1)
+felucca.c     st_erase, st_prog   FL_ERR_LATE_READY -> 0        a slow part's late end counts as done (read back after)
 recovery.c    recovery_main       "LIVEnPERF USB RESCUE"        the rescue screen's title (text only; DevOps P3)
 editor.c      ed_service          lnp_state_poll()              STATE's pushes (cmd 100, the Companion app)
 editor.c      ed_backup (PUT)     lnp_on_bk_id()                a begin for 40..49 is taken

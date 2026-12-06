@@ -116,18 +116,25 @@ static int fl_erase4k_quiet(uint32_t off, uint32_t *took)
     irq_restore(f);
     return rc;
 }
+/* LIVEnPERF (Auditor F3): an erase or a program that ended late (FL_ERR_LATE_READY, hal/fm1_flash_wait.h: the part did
+ * finish, a slow one) counts as done; storage.c reads the whole record back after a save, so a write that did not
+ * take is still caught */
 static int st_erase(uint32_t off)
 {
     uint32_t took;
+    int rc;
     if (!FL_STORE_OK(off, 0x1000u))
         return -8;
-    return fl_erase4k_quiet(off, &took);
+    rc = fl_erase4k_quiet(off, &took);
+    return rc == FL_ERR_LATE_READY ? 0 : rc;
 }
 static int st_prog(uint32_t off, const void *src, uint32_t n)
 {
+    int rc;
     if (!FL_STORE_OK(off, n))
         return -8;
-    return fl_write(off, src, n);
+    rc = fl_write(off, src, n);
+    return rc == FL_ERR_LATE_READY ? 0 : rc;
 }
 #define ST_XIP_PTR(off) fm1_xip_ptr(off)   /* sloop-lab: storage.c st_xip, an object read where it is (fm1_xip.h) */
 #include "storage.c"

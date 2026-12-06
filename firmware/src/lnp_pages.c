@@ -1544,6 +1544,10 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
         } else if (slot == 5u && lnp_act_run) {          /* FACTORY (SAVE twice): stopped, out of Show */
             if (song.playing || transport_req || lnp_show)
                 ui_message("STOP FIRST");
+#if FELUCCA_FLASH
+            else if (!flash_ok)
+                ui_message(LNP_NOFL);                    /* (nothing is written on a part not known) */
+#endif
             else if (lnp_armed(0xDEu, "ERASE ALL")) {
                 ui_message("ERASING: KEEP POWER ON");
                 lnp_fac_t = fm1_ms | 1u;
