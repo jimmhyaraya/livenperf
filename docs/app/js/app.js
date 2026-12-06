@@ -2,23 +2,25 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=daa94ba5";
-import { Connection } from "./conn.js?v=daa94ba5";
-import { webMidiBackend } from "./midi/webmidi.js?v=daa94ba5";
-import { nativeBackend } from "./midi/native.js?v=daa94ba5";
-import { emuBackend } from "./midi/emu.js?v=daa94ba5";
-import { demoBackend } from "./midi/demo.js?v=daa94ba5";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=daa94ba5";
-import { History, KEEP } from "./history.js?v=daa94ba5";
-import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=daa94ba5";
-import { LiveState } from "./state.js?v=daa94ba5";
-import * as NT from "./notes.js?v=daa94ba5";
-import * as PF from "./perform.js?v=daa94ba5";
+import { STR } from "./i18n.js?v=7bad16c9";
+import { Connection } from "./conn.js?v=7bad16c9";
+import { webMidiBackend } from "./midi/webmidi.js?v=7bad16c9";
+import { nativeBackend } from "./midi/native.js?v=7bad16c9";
+import * as RC from "./rec.js?v=7bad16c9";
+import * as PT from "./pitch.js?v=7bad16c9";
+import { emuBackend } from "./midi/emu.js?v=7bad16c9";
+import { demoBackend } from "./midi/demo.js?v=7bad16c9";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=7bad16c9";
+import { History, KEEP } from "./history.js?v=7bad16c9";
+import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=7bad16c9";
+import { LiveState } from "./state.js?v=7bad16c9";
+import * as NT from "./notes.js?v=7bad16c9";
+import * as PF from "./perform.js?v=7bad16c9";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
 
-export const APP_VERSION = "0.3.0";
+export const APP_VERSION = "0.4.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-app-lang") || "en";      // (Jim: English by default, Spanish only when chosen)
 const T = (k, v) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split(`{${a}}`).join(b); return s; };
@@ -110,7 +112,9 @@ function connect(m, fromClick) {
   conn.on("ready", onReady);
   conn.on("status", onStatus);
   live = new LiveState(conn);
-  live.on(() => { header(); if (tab === "stage") render(); else if (tab === "perform" && !pf.touching && !pf.held.size) render(); });
+  live.on(() => {
+    if (rc.rec && rc.rec.on && live.s && rc.rec.mark(recLabel(live.s), true) && tab === "rec") render();
+    header(); if (tab === "stage") render(); else if (tab === "perform" && !pf.touching && !pf.held.size) render(); });
   conn.start();
   if (fromClick) tab = "set";
   header(); render();
@@ -465,7 +469,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build daa94ba5" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 7bad16c9" })),
     h("div", { class: "conn" },
       conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
         h("button", { onclick: disconnect }, T("disconnect"))] : [
@@ -507,11 +511,228 @@ async function openSet(e) {
   } catch { banner("badFile", null, "err"); }
 }
 
+
+// ------------------------------------------------------------------- REC ---
+// Package 3 REHEARSAL: records the unit's USB audio (an audio input of the phone / computer) with markers from the
+// live state, and a tuner on the phone's microphone. Nothing is sent to the unit.
+const rc = { takes: null, rec: null, stream: null, ctx: null, an: [], dev: localStorage.getItem("lnp-rec-dev") || "",
+  devs: [], open: null, url: null, err: null, raf: 0, tuner: null, a4: +(localStorage.getItem("lnp-a4") || 440), est: null };
+const recOk = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && globalThis.MediaRecorder);
+function recLabel(L) {
+  if (!L) return "";
+  if (!L.playing) return "STOP";
+  const s = L.song != null && st.songs[L.song];
+  return ((s && s.used && s.name.trim()) || (L.song != null ? "SONG " + (L.song + 1) : "")) + " · " + partName(L.song, L.part);
+}
+async function recDevices() {
+  try { rc.devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput"); } catch { rc.devs = []; }
+  return rc.devs;
+}
+function audioOpts(id) {
+  return { audio: { ...(id ? { deviceId: { exact: id } } : {}), echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+    channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 } } };
+}
+// the unit's audio input: the one chosen before, else the one whose name is the unit's, else the default (asked once)
+async function recOpen() {
+  if (rc.stream) return rc.stream;
+  rc.err = null;
+  let id = rc.dev;
+  try {
+    if (!id || !(await recDevices()).some((d) => d.deviceId === id)) {
+      let tmp = null;
+      if (!(await recDevices()).some((d) => d.label)) tmp = await navigator.mediaDevices.getUserMedia(audioOpts(""));
+      const ds = await recDevices(), fm = ds.find((d) => RC.AUDIO_PORT.test(d.label));
+      id = fm ? fm.deviceId : "";
+      if (tmp && !fm) { rc.stream = tmp; recMeter(); return tmp; }
+      if (tmp) tmp.getTracks().forEach((t) => t.stop());
+    }
+    rc.stream = await navigator.mediaDevices.getUserMedia(audioOpts(id));
+    await recDevices();
+    rc.stream.getTracks().forEach((t) => { t.onended = () => { if (rc.stream && rc.stream.getTracks().includes(t)) recLost(); }; });
+    recMeter();
+    return rc.stream;
+  } catch (e) { rc.err = e && e.name === "NotAllowedError" ? T("recDenied") : T("recNoInput"); recClose(); throw e; }
+}
+function recClose() {
+  if (rc.rec && rc.rec.on) return;                       // (never while recording)
+  if (rc.stream) rc.stream.getTracks().forEach((t) => t.stop());
+  rc.stream = null; rc.an = [];
+  if (rc.ctx) { rc.ctx.close().catch(() => {}); rc.ctx = null; }
+}
+function recMeter() {
+  try {
+    rc.ctx = rc.ctx || new AudioContext();
+    rc.ctx.resume().catch(() => {});                       // (created after an await: some browsers start it suspended)
+    const src = rc.ctx.createMediaStreamSource(rc.stream), n = Math.min(2, (rc.stream.getAudioTracks()[0].getSettings().channelCount) || 2);
+    const split = rc.ctx.createChannelSplitter(2); src.connect(split);
+    rc.an = [];
+    for (let c = 0; c < n; c++) { const a = rc.ctx.createAnalyser(); a.fftSize = 1024; split.connect(a, c); rc.an.push(a); }
+  } catch { rc.an = []; }
+  recLoop();
+}
+function recLoop() {
+  cancelAnimationFrame(rc.raf);
+  const buf = new Float32Array(1024);
+  const step = () => {
+    const box = document.getElementById("recmeter");
+    if (!box) { rc.raf = 0; return; }
+    const bars = box.children;
+    rc.an.forEach((a, i) => {
+      a.getFloatTimeDomainData(buf);
+      let pk = 0; for (const v of buf) pk = Math.max(pk, Math.abs(v));
+      const db = pk > 0 ? 20 * Math.log10(pk) : -90, w = Math.max(0, Math.min(1, (db + 60) / 60));
+      if (bars[i]) { bars[i].firstChild.style.width = (w * 100) + "%"; bars[i].classList.toggle("clip", pk >= 0.99); }
+    });
+    const t = document.getElementById("rectime");
+    if (t && rc.rec && rc.rec.on) t.textContent = RC.fmtTime(rc.rec.elapsed);
+    rc.raf = requestAnimationFrame(step);
+  };
+  rc.raf = requestAnimationFrame(step);
+}
+async function recStart() {
+  try {
+    if (rc.tuner) tunerStop();
+    const stream = await recOpen();
+    rc.rec = new RC.Recorder({ takes: rc.takes, stream });
+    rc.rec.onerror = () => banner("recFail", null, "err");
+    const L = live && live.s, s = L && L.song != null && st.songs[L.song];
+    await rc.rec.start((s && s.used && s.name.trim()) || "");
+    if (L) rc.rec.mark(recLabel(L), true);
+    keepAwake(true);
+  } catch (e) { console.error(e); if (!rc.err) banner("recFail", null, "err"); rc.rec = null; }
+  render();
+}
+async function recStop() {
+  if (!rc.rec) return;
+  const t = await rc.rec.stop().catch(() => null);
+  rc.rec = null; keepAwake(tab === "stage");
+  if (t) rc.open = t.id;
+  render();
+}
+function recLost() {                                     // the unit's audio went away (cable out): what was taken is kept
+  if (rc.rec && rc.rec.on) { recStop(); banner("recLost", null, "warn"); }
+  else { rc.stream = null; rc.an = []; if (tab === "rec") render(); }
+}
+async function recShare(t) {
+  const blob = await rc.takes.blob(t.id), name = RC.Takes.fileName(t);
+  const file = new File([blob], name, { type: blob.type });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } }
+  catch (e) { if (e && e.name === "AbortError") return; }
+  const a = h("a", { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+// the tuner: the phone's own microphone (the default input), never while recording
+async function tunerStart() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const ctx = new AudioContext(), src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser();
+    ctx.resume().catch(() => {});
+    an.fftSize = 4096; src.connect(an);
+    rc.tuner = { stream, ctx, an, hist: [], raf: 0, t: 0 };
+    const buf = new Float32Array(an.fftSize);
+    const step = (now) => {
+      const tu = rc.tuner, box = document.getElementById("tuner");
+      if (!tu) return;
+      if (!box) { tunerStop(); return; }
+      if (now - tu.t > 80) {
+        tu.t = now; an.getFloatTimeDomainData(buf);
+        const r = PT.detect(buf, ctx.sampleRate);
+        if (r) { tu.hist.push(r.freq); if (tu.hist.length > 3) tu.hist.shift(); } else tu.hist = [];
+        const f = tu.hist.length ? [...tu.hist].sort((a, b) => a - b)[tu.hist.length >> 1] : 0;
+        const n = f ? PT.noteOf(f, rc.a4) : null;
+        box.querySelector(".tn").textContent = n ? n.name : "–";
+        box.querySelector(".to").textContent = n ? n.octave : "";
+        box.querySelector(".tc").textContent = n ? (n.cents > 0 ? "+" : "") + n.cents + "¢ · " + f.toFixed(1) + " Hz" : T("tunerPlay");
+        const nd = box.querySelector(".needle");
+        nd.style.left = (50 + (n ? Math.max(-50, Math.min(50, n.cents)) : 0)) + "%";
+        box.classList.toggle("in", !!n && Math.abs(n.cents) <= 3);
+      }
+      tu.raf = requestAnimationFrame(step);
+    };
+    rc.tuner.raf = requestAnimationFrame(step);
+  } catch (e) { banner(e && e.name === "NotAllowedError" ? "recDenied" : "recNoInput", null, "err"); rc.tuner = null; }
+  render();
+}
+function tunerStop() {
+  const tu = rc.tuner; rc.tuner = null;
+  if (!tu) return;
+  cancelAnimationFrame(tu.raf); tu.stream.getTracks().forEach((t) => t.stop()); tu.ctx.close().catch(() => {});
+}
+async function viewRec() {
+  if (!rc.takes) rc.takes = new RC.Takes(kv);
+  if (!recOk()) return [h("h1", {}, "REC"), h("p", { class: "muted" }, T("recNoApi"))];
+  const on = !!(rc.rec && rc.rec.on), L = live && live.s;
+  const list = await rc.takes.list();
+  if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then((e) => { rc.est = e; const x = document.getElementById("recspace"); if (x) x.textContent = recSpace(); }).catch(() => {});
+  const devSel = rc.devs.some((d) => d.label) ? h("select", { disabled: on, onchange: (e) => { rc.dev = e.target.value; localStorage.setItem("lnp-rec-dev", rc.dev); recClose(); recOpen().then(render, render); } },
+    rc.devs.map((d) => h("option", { value: d.deviceId, selected: rc.stream && rc.stream.getAudioTracks()[0] && rc.stream.getAudioTracks()[0].getSettings().deviceId === d.deviceId }, d.label || d.deviceId.slice(0, 8)))) : null;
+  const unitIn = rc.devs.find((d) => RC.AUDIO_PORT.test(d.label));
+  const meter = h("div", { id: "recmeter", class: "meter" }, (rc.an.length ? rc.an : [0]).map(() => h("div", { class: "lvl" }, h("i"))));
+  if (rc.stream) setTimeout(recLoop, 0);
+  const head = [
+    h("h1", {}, "REC"),
+    h("p", { class: "sub" }, T("recSub")),
+    rc.err ? h("p", { class: "hint err" }, rc.err) : null,
+    rc.stream ? [h("label", { class: "f" }, h("span", {}, T("recInput")), devSel), unitIn || !rc.devs.some((d) => d.label) ? null : h("p", { class: "hint" }, T("recNoUnit")), meter]
+      : h("button", { class: "outline", onclick: () => recOpen().then(render, render) }, T("recListen")),
+    h("div", { class: "recbar" },
+      on ? h("button", { class: "rec on", onclick: recStop }, "■ " + T("recStop")) : h("button", { class: "rec", onclick: recStart }, "● REC"),
+      h("span", { id: "rectime", class: "rt" }, on ? RC.fmtTime(rc.rec.elapsed) : ""),
+      on ? h("button", { class: "small outline", onclick: () => { const m = rc.rec.mark(T("recMarkN", { n: rc.rec.take.marks.filter((x) => !x.auto).length + 1 })); if (m) render(); } }, T("recMark")) : null),
+    on ? h("p", { class: "hint" }, (L ? recLabel(L) + " · " : "") + T("recKeep")) : null,
+    on && rc.rec.take.marks.length ? h("p", { class: "hint" }, rc.rec.take.marks.map((m) => RC.fmtTime(m.t) + " " + m.label).join("  ·  ")) : null,
+  ];
+  const box = h("div", { class: "list" });
+  if (!list.length) box.append(h("p", { class: "muted" }, T("recNone")));
+  for (const t of list) {
+    if (on && t.id === rc.rec.take.id) continue;
+    const open = rc.open === t.id, when = new Date(t.at).toLocaleString(lang === "es" ? "es-CL" : "en-US", { dateStyle: "medium", timeStyle: "short" });
+    const card = h("div", { class: "card take" + (open ? " open" : "") },
+      h("div", { class: "row", onclick: () => { rc.open = open ? null : t.id; render(); } },
+        h("button", { class: "star" + (t.fav ? " on" : ""), onclick: async (e) => { e.stopPropagation(); await rc.takes.fav(t.id, !t.fav); render(); } }, t.fav ? "★" : "☆"),
+        h("span", { class: "t" }, t.title || T("recUntitled")),
+        h("span", { class: "m" }, when + " · " + (t.done ? RC.fmtTime(t.dur) : T("recRecovered")) + (t.marks.length ? " · " + T(t.marks.length === 1 ? "recMarks1" : "recMarks", { n: t.marks.length }) : ""))));
+    if (open) {
+      const audio = h("audio", { controls: true, preload: "metadata" });
+      rc.takes.blob(t.id).then((b) => { if (rc.url) URL.revokeObjectURL(rc.url); rc.url = URL.createObjectURL(b); audio.src = rc.url; });
+      audio.addEventListener("loadedmetadata", () => {         // (a recorder's WebM has no length: scanned once, then seeking works)
+        if (audio.duration !== Infinity) return;
+        const back = () => { audio.removeEventListener("durationchange", back); audio.currentTime = 0; };
+        audio.addEventListener("durationchange", back); audio.currentTime = 1e9;
+      }, { once: true });
+      card.append(audio,
+        t.marks.length ? h("div", { class: "marks" }, t.marks.map((m) => h("button", { class: "small outline" + (m.auto ? "" : " mine"), onclick: () => { audio.currentTime = m.t / 1000; audio.play().catch(() => {}); } }, RC.fmtTime(m.t) + " " + m.label))) : null,
+        h("label", { class: "f" }, h("span", {}, T("recTitle")), h("input", { value: t.title || "", maxlength: 60, onchange: async (e) => { await rc.takes.rename(t.id, e.target.value); render(); } })),
+        h("div", { class: "acts" },
+          h("button", { class: "small", onclick: () => recShare(t) }, T("recShare")),
+          h("button", { class: "small outline", onclick: async () => { if (confirm(T("recDelAsk", { t: t.title || when }))) { await rc.takes.del(t.id); rc.open = null; render(); } } }, T("recDel"))));
+    }
+    box.append(card);
+  }
+  const tuner = rc.tuner
+    ? h("div", { id: "tuner", class: "card tuner" },
+        h("div", { class: "tnote" }, h("span", { class: "tn" }, "–"), h("span", { class: "to" })),
+        h("div", { class: "scale" }, h("i", { class: "needle" }), h("i", { class: "mid" })),
+        h("p", { class: "tc" }, T("tunerPlay")),
+        h("div", { class: "acts" },
+          h("button", { class: "small outline", onclick: () => { rc.a4 = Math.max(430, rc.a4 - 1); localStorage.setItem("lnp-a4", rc.a4); render(); } }, "−"),
+          h("span", { class: "m" }, "A4 = " + rc.a4 + " Hz"),
+          h("button", { class: "small outline", onclick: () => { rc.a4 = Math.min(450, rc.a4 + 1); localStorage.setItem("lnp-a4", rc.a4); render(); } }, "+"),
+          h("button", { class: "small", onclick: () => { tunerStop(); render(); } }, T("tunerOff"))))
+    : h("button", { class: "outline", disabled: on, onclick: tunerStart }, T("tunerOn"));
+  return [head, h("h2", {}, T("recTakes")), box, h("p", { id: "recspace", class: "hint" }, recSpace()), h("h2", {}, T("tuner")), tuner, h("p", { class: "hint" }, T("tunerNote"))];
+}
+function recSpace() {
+  const e = rc.est;
+  if (!e || !e.quota) return "";
+  return T("recSpace", { used: Math.round((e.usage || 0) / 1048576), free: Math.round((e.quota - (e.usage || 0)) / 1048576), min: Math.round((e.quota - (e.usage || 0)) / 1440000) });
+}
+
 // ---------------------------------------------------------------- render ---
 let renderN = 0;
 async function render() {
   const n = ++renderN, main = $("main");
-  const v = tab === "perform" ? viewPerform() : tab === "stage" ? viewStage() : tab === "set" ? viewSet() : tab === "backup" ? await viewBackup() : viewMore();
+  const v = tab === "perform" ? viewPerform() : tab === "stage" ? viewStage() : tab === "set" ? viewSet() : tab === "rec" ? await viewRec() : tab === "backup" ? await viewBackup() : viewMore();
   if (n !== renderN) return;
   main.replaceChildren(...[v].flat(3).filter(Boolean));
   renderSub();
@@ -525,10 +746,14 @@ async function main() {
   if (await loadWork(kv, st) && st.dirty) banner("restored", null, "ok");
   notes = NT.upgrade((await kv.get("notes")) || {}, st.songs);     // (after the working copy: old notes take its names)
   lastSnap = await hist.last();
-  for (const b of $("tabs").children) b.onclick = () => { pfReleaseAll(); tab = b.dataset.tab; ordering = false; lastPart = null; keepAwake(tab === "stage"); header(); render(); };
+  for (const b of $("tabs").children) b.onclick = () => {
+    pfReleaseAll(); tab = b.dataset.tab; ordering = false; lastPart = null; keepAwake(tab === "stage" || !!(rc.rec && rc.rec.on));
+    if (tab !== "rec") { tunerStop(); recClose(); }            // (the microphone is let go when REC is left, except while recording)
+    header(); render();
+  };
   // the browser gives no event when the phone wakes up with the cable already out: look again then
   for (const ev of ["pagehide", "blur"]) window.addEventListener(ev, pfReleaseAll);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) pfReleaseAll(); if (!document.hidden) { if (conn && !conn.ready) conn.look(true); if (tab === "stage") keepAwake(true); } });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pfReleaseAll(); if (!document.hidden) { if (conn && !conn.ready) conn.look(true); if (tab === "stage" || (rc.rec && rc.rec.on)) keepAwake(true); } });
   setInterval(renderSub, 30000);
   header();
   const m = mode();

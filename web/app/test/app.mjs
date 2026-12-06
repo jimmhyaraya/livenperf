@@ -326,3 +326,49 @@ await test("setlist object V5 (3,844 B, SMK-37 faders): PERFORM reads the same m
   assert.equal(back.length, 3840); assert.deepEqual([back[LNP.SETOBJ.ext + 5], back[LNP.SETOBJ.ext + 6], back[3839]], [77, 88, 99]);
 });
 console.log(`app: ${n} tests passed (total)`);
+
+const RC = await import("../js/rec.js"), PT = await import("../js/pitch.js");
+await test("REHEARSAL: a take is written every second, markers kept, survives a stop, shared under a clear name", async () => {
+  let t = 0; const recs = [];
+  class FakeMR {
+    constructor(stream, o) { this.mimeType = o.mimeType; recs.push(this); }
+    static isTypeSupported(m) { return m === "audio/mp4"; }
+    start() { this.state = "recording"; }
+    tick(s) { this.ondataavailable({ data: new Blob([s]) }); }
+    stop() { this.tick("end"); this.state = "inactive"; setTimeout(() => this.onstop(), 0); }
+  }
+  const kv = memoryKv(), takes = new RC.Takes(kv);
+  const r = new RC.Recorder({ takes, stream: {}, MR: FakeMR, now: () => t });
+  assert.equal(r.mime, "audio/mp4");
+  const at = new Date(2026, 11, 6, 19, 55).getTime();
+  await r.start("LUZ", at);
+  const mr = recs[0];
+  t = 1000; mr.tick("a"); r.mark("LUZ · INTRO", true);
+  t = 2000; mr.tick("b"); r.mark("LUZ · INTRO", true); r.mark("LUZ · CORO", true); r.mark("guitar out", false);
+  // (closed here, before stop: what was written plays, the take is listed)
+  await r.chain;
+  let l = await takes.list();
+  assert.equal(l.length, 1); assert.equal(l[0].done, false); assert.equal(await (await takes.blob(l[0].id)).text(), "ab");
+  t = 3500; const tk = await r.stop();
+  assert.equal(tk.dur, 3500); assert.equal(tk.done, true);
+  assert.deepEqual(tk.marks.map((m) => [m.t, m.label]), [[1000, "LUZ · INTRO"], [2000, "LUZ · CORO"], [2000, "guitar out"]]);
+  assert.equal(await (await takes.blob(tk.id)).text(), "abend");
+  assert.equal(RC.Takes.fileName(tk), "LIVEnPERF 2026-12-06 19-55 LUZ.m4a");
+  await takes.fav(tk.id, true); assert.equal((await takes.get(tk.id)).fav, true);
+  await takes.del(tk.id); assert.equal((await takes.list()).length, 0); assert.equal((await kv.keys("takec/")).length, 0);
+});
+await test("tuner: guitar strings found within 2 cents; silence and noise give nothing", async () => {
+  const sr = 48000, N = 4096;
+  for (const [f, name] of [[82.41, "E"], [110, "A"], [146.83, "D"], [196, "G"], [246.94, "B"], [329.63, "E"]]) {
+    const x = new Float32Array(N);
+    for (let i = 0; i < N; i++) { const p = (f * i / sr) % 1; x[i] = 0.3 * (2 * p - 1) + 0.1 * Math.sin(2 * Math.PI * 2 * f * i / sr); }
+    const r = PT.detect(x, sr), n = PT.noteOf(r.freq);
+    assert.equal(n.name, name); assert.ok(Math.abs(1200 * Math.log2(r.freq / f)) < 2, f + " Hz");
+  }
+  assert.equal(PT.detect(new Float32Array(N), sr), null);
+  let s = 1; const noise = Float32Array.from({ length: N }, () => ((s = (s * 16807) % 2147483647) / 2147483647 - 0.5));
+  assert.equal(PT.detect(noise, sr), null);
+  assert.deepEqual(PT.noteOf(442, 440), { midi: 69, name: "A", octave: 4, cents: 8 });
+  assert.equal(PT.noteOf(432, 432).cents, 0);
+});
+console.log(`app: ${n} tests passed (total)`);
