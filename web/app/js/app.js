@@ -126,6 +126,7 @@ function onStatus(d) {
 async function readNow(c = conn, manual = false) {
   if (!c || !c.ready || busy) return;
   if (c.dev && !c.quiet) { banner(c.dev.show ? "showMode" : "playing", null, "warn"); return; }
+  if (!c.dev && !confirm(T("readAsk"))) return;          // (state unknown: the person confirms it is stopped)
   banner(null);
   try {
     busy = "read";
@@ -144,6 +145,7 @@ async function readNow(c = conn, manual = false) {
 async function autoBackup(c = conn, manual = false) {
   if (!c || !c.ready || backingUp != null) return;
   if (!c.quiet && !(manual && !c.dev)) { if (manual) banner(c.dev && c.dev.show ? "showMode" : "playing", null, "warn"); return; }
+  if (manual && !c.dev && busy !== "read" && !confirm(T("readAsk"))) return;
   backingUp = 0; render();
   try {
     // (it stops if the music starts or SHOW comes on: the next quiet moment takes it again)
