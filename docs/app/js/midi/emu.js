@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only OR MIT
 // LIVEnPERF Companion: the emulator (docs/emu, web only: it never goes inside the native app, GPLv3 vs the stores).
 // Same bridge as the web editor (web/editor/PROTOCOL.txt section 3), seen as one MIDI port.
-import { makePort } from "./port.js?v=df6491d6";
+import { makePort } from "./port.js?v=79e7110b";
 import { splitFrames } from "#core/proto.js";
 
 export function emuBackend(win = globalThis.window) {
