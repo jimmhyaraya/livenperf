@@ -2087,6 +2087,7 @@ int main(void)
             wheel(1);
             CHECK(cur_page()->graph == GR_LSET && strcmp(ui.msg, "NO SONG: SAVE=NEW SONG") == 0,
                   "no song: the wheel stops on SETLIST, said (%s)", ui.msg);
+            CHECK(lnp_pos == lnp_set.n + 1u, "no song: SETLIST on NEW SONG, so SAVE makes it (row %u of %u)", lnp_pos, lnp_set.n);
             lnp_cur = (uint8_t)c0;
         }
     }

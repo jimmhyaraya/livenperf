@@ -1013,6 +1013,9 @@ UI_SMALL static void lnp_lvl_wheel(void)
             ;
         if (i < lnp_set.n)
             lnp_pos = (uint8_t)i;
+        else if (lnp_cur == LNP_NONE)
+            lnp_pos = (uint8_t)(lnp_set.n + 1u);         /* (no song: on NEW SONG, so SAVE makes it, as the wheel's
+                                                         * NO SONG: SAVE=NEW SONG says, QA C14-1) */
         lnp_open_graph(GR_LSET);
         break;
     case 2:
