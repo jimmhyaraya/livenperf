@@ -2,8 +2,8 @@
 // Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js?v=1e1bffa4";
-import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=1e1bffa4";
+import { LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js?v=ccdab3b9";
+import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=ccdab3b9";
 
 const SONG_IDS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);
 const ALL_IDS = [...SONG_IDS, LNP.OBJ_SETLIST];
@@ -33,7 +33,7 @@ export class Store {
   // a length the firmware stores: a bank 0 or 3,840; the setlist 0, one of its older sizes, or the current one
   static knownLength(id, len) {
     const S = LNP.SETOBJ;
-    return len === 0 || (id === LNP.OBJ_SETLIST ? [S.ugr, S.ped, S.ext, S.size, S.sizeRmt].includes(len) : len === LNP.BANK_SIZE);
+    return len === 0 || (id === LNP.OBJ_SETLIST ? [S.ugr, S.ped, S.ext, S.size, S.sizeRmt, S.sizeFad].includes(len) : len === LNP.BANK_SIZE);
   }
   get dirty() { return !!this.source && this.changed().length > 0; }   // (nothing read or opened yet: nothing to lose)
   // what the person changed, counted as they see it: each song, the set's order, each song's parts, each groove,
@@ -152,13 +152,20 @@ export class Store {
     this.setObjects(objs);
     if (this.source === "device") this.base = base;
     else this.source = "file";
+    // a file without the faders (or older) on a unit that has them: the unit's stay (a file never resets what it lacks)
+    if (devSet && prev.fad && !this.setobj.fad) {
+      const so = this.setobj, raw = new Uint8Array(prev.raw.length);
+      raw.set(prev.raw); raw.set(so.raw.subarray(0, Math.min(so.raw.length, prev.raw.length)));
+      so.raw = raw; so.fad = prev.fad.map((f) => ({ ...f })); so.orig = { ...so.orig, fad: prev.fad.map((f) => ({ ...f })) };
+    }
     if (keepMaps && prev) {
       const S = LNP.SETOBJ, so = this.setobj;
       so.ped = prev.ped.slice(); so.pcOn = prev.pcOn; so.midi = { ...prev.midi };
+      if (prev.fad) so.fad = prev.fad.map((f) => ({ ...f }));
       const raw = new Uint8Array(Math.max(S.size, prev.raw.length));
       raw.set(so.raw.subarray(0, S.size)); raw.set(prev.raw.subarray(S.size), S.size);   // (rmt[]: the device's)
       raw[6] = prev.raw[6];                                                            // (the old SHOW channel)
-      so.raw = raw; so.orig = { ...so.orig, pcOn: so.pcOn, midi: { ...so.midi } };
+      so.raw = raw; so.orig = { ...so.orig, pcOn: so.pcOn, midi: { ...so.midi }, fad: so.fad && so.fad.map((f) => ({ ...f })) };
     }
   }
 }

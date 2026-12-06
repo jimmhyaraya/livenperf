@@ -3,8 +3,8 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=1e1bffa4";
-import { LNP, OFF, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong } from "./format.js?v=1e1bffa4";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=ccdab3b9";
+import { LNP, OFF, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong } from "./format.js?v=ccdab3b9";
 
 const NENG = 12, PCOUNT = 71;
 const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
@@ -13,7 +13,7 @@ const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
   ["DE VOLAR", 120, 7, 0], ["QUEDATE", 110, 7, 1], ["VAGA EN TREN", 138, 4, 0], ["INTERMITENC", 130, 11, 1],
   ["BELLEZA", 155, 7, 1], ["COMO SOY YO", 84, 0, 0], ["FUERA DE AQU", 147, 5, 0], ["SE TE HACE T", 126, 0, 1]];
 
-export function demoObjects() {
+export function demoObjects(board = 0) {
   const songs = [];
   for (let k = 0; k < LNP.SONGS; k++) {
     const s = emptySong(k), d = DEMO[k];
@@ -31,7 +31,9 @@ export function demoObjects() {
   so.scn[0][1] = { used: true, snd: [0, 1, 0xFF], drum: 1, arp: [0, 0, 0], dry: 0, name: "VERSE", col: 2, fill: 0 };
   so.scn[0][2] = { used: true, snd: [0, 1, 2], drum: 1, arp: [0, 0, 0], dry: 0, name: "CHORUS", col: 4, fill: 1 };
   so.scn[0][0].name = "INTRO";
-  objs.set(LNP.OBJ_SETLIST, encodeSetobj(so));
+  const set = encodeSetobj(so);
+  if (board === 1) { const v5 = new Uint8Array(LNP.SETOBJ.sizeFad); v5.set(set); objs.set(LNP.OBJ_SETLIST, v5); }   // (V5: the faders, the factory's)
+  else objs.set(LNP.OBJ_SETLIST, set);
   // the rest of a unit, as BK_LIST names it (full backup): the settings, SLOOP's projects (empty), the preset banks
   // and the FM6 bank (empty), the SYN kits, the sample slots (empty)
   const fill = (n, seed) => Uint8Array.from({ length: n }, (_, i) => (i * 31 + seed) & 255);
@@ -67,7 +69,8 @@ export function validObject(id, d) {
   }
   if (id === LNP.OBJ_SETLIST) {
     const S = LNP.SETOBJ;
-    if (d.length !== S.size && d.length !== S.sizeRmt) return "setlist length";
+    if (d.length !== S.size && d.length !== S.sizeRmt && d.length !== S.sizeFad) return "setlist length";
+    if (d.length === S.sizeFad) for (let i = 0; i < 8; i++) { const a = d[S.fad + 2 * i]; if ((a & 0x80) && ((a & 15) > 14 || ((a >> 4) & 7) > 4)) return "fader"; }
     if (v.getUint32(0, true) !== LNP.SET_MAGIC) return "magic";
     if (d[4] > LNP.SETMAX) return "n";
     for (let i = 0; i < d[4]; i++) if (d[8 + i] >= LNP.SONGS) return "slot";
@@ -139,7 +142,7 @@ function soundSide(dev) {
 
 // -> {send(bytes), onmessage}: a MIDI port pair in one object
 export function makeMockDevice(opts = {}) {
-  const objs = opts.objects || demoObjects();
+  const objs = opts.objects || demoObjects(opts.board);
   const dev = { objs, playing: false, writes: 0, onmessage: null, put: null, log: [] };
   const reply = (cmd, args) => setTimeout(() => dev.onmessage && dev.onmessage(Uint8Array.from(frame(cmd, args))), opts.latency ?? 2);
   const sound = soundSide(dev);
@@ -154,7 +157,7 @@ export function makeMockDevice(opts = {}) {
         const s = (t) => [...Array.from(t, (c) => c.charCodeAt(0)), 0];
         const engines = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];
         reply(CMD.INFO, [...s("FELUCCA SLOOP 2.8.5"), NENG, PCOUNT, 45, 64, 63, ...engines.flatMap(s), 4, 12,
-          ...(opts.legacy ? [] : [opts.lnp ?? 1, LNP.VER, 3])]);
+          ...(opts.legacy ? [] : [opts.lnp ?? 1, LNP.VER, 3, ...(opts.board != null ? [opts.board] : [])])]);
         return;
       }
       case CMD.PING: reply(CMD.PING, [0]); return;

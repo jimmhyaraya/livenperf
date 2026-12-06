@@ -73,9 +73,9 @@ export function openEmu({ onPush, onWaiting, onRestart } = {}) {
   });
 }
 
-export function openDemo({ onPush } = {}) {
-  const dev = makeMockDevice({ latency: 3 });
+export function openDemo({ onPush, board = 0 } = {}) {
+  const dev = makeMockDevice({ latency: 3, board });
   const { link, rq } = linked((d) => dev.send(d), onPush);
   dev.onmessage = (d) => link.receive(d);
-  return Promise.resolve({ name: "Demo FM-1", rq, close: () => link.close(), mock: dev });
+  return Promise.resolve({ name: board === 1 ? "Demo SMK-37" : "Demo FM-1", rq, close: () => link.close(), mock: dev });
 }

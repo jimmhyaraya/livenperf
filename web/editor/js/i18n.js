@@ -176,3 +176,15 @@ Object.assign(STR.es, {
   patEmpty: "Todavía no hay notas.", patNote: "Nota", patOct: "Octava", patAddNote: "Nota", patRest: "Silencio", patTie: "Ligadura",
   patCount: "{n}/16 eventos · {s}/64 pasos",
 });
+
+// the SMK-37's faders (setlist object V5)
+Object.assign(STR.en, {
+  fadTitle: "Faders (SMK-37)", fadNote: "The 4 faders, in 2 banks (FADER BANK switches them): what each position moves, for every song. A fader does nothing after a song, part or bank change until it crosses its value (pickup).",
+  fadPos: "Fader", fadDest: "Moves", fadTrack: "Track", fadArg: "Number", fadFactory: "factory", fadReset: "Factory",
+  fadParam: "Sound parameter", fadCc: "MIDI CC", fadSel: "Selected", fadDrums: "Drums",
+});
+Object.assign(STR.es, {
+  fadTitle: "Faders (SMK-37)", fadNote: "Los 4 faders, en 2 bancos (FADER BANK los cambia): qué mueve cada posición, para todas las canciones. Tras cambiar de canción, parte o banco, un fader no actúa hasta cruzar su valor (pickup).",
+  fadPos: "Fader", fadDest: "Mueve", fadTrack: "Pista", fadArg: "Número", fadFactory: "fábrica", fadReset: "Fábrica",
+  fadParam: "Parámetro del sonido", fadCc: "MIDI CC", fadSel: "Seleccionada", fadDrums: "Batería",
+});

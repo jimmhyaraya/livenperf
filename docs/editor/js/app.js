@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=1e1bffa4";
-import { Store } from "./store.js?v=1e1bffa4";
-import { patDur, patSteps } from "./format.js?v=1e1bffa4";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=1e1bffa4";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=1e1bffa4";
-import * as BK from "./backup.js?v=1e1bffa4";
-import { SoundEditor, groupsFor } from "./sound.js?v=1e1bffa4";
+import { STR } from "./i18n.js?v=ccdab3b9";
+import { Store } from "./store.js?v=ccdab3b9";
+import { patDur, patSteps } from "./format.js?v=ccdab3b9";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=ccdab3b9";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=ccdab3b9";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=ccdab3b9";
+import * as BK from "./backup.js?v=ccdab3b9";
+import { SoundEditor, groupsFor } from "./sound.js?v=ccdab3b9";
 
-export const EDITOR_VERSION = "0.3.2";
+export const EDITOR_VERSION = "0.3.3";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -74,14 +75,14 @@ async function connect(how) {
   busy = true; header();
   try {
     const onLost = () => { dev = null; say(T("noDevice"), "err"); header(); };
-    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo();
+    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0 });
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
     busy = false;
     await read(true, st.dirty && !confirm(T("confirmRead")));   // (keep: changes not sent stay, compared with this device)
   } catch (e) { dev = null; sayErr(e); }
   finally { busy = false; header(); }
 }
-function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); if (d0) d0.close(); }); dev = null; say(""); render(); }
+function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); if (d0) d0.close(); }); dev = null; fadNames = null; say(""); render(); }
 async function read(force, keep = false) {
   if (!dev || busy) return;
   if (!force && st.dirty && !confirm(T("confirmRead"))) return;
@@ -398,6 +399,38 @@ function midiChannels(so) {
     h("label", { class: "f row" }, h("input", { type: "checkbox", checked: !!m.multi, onchange: (e) => { m.multi = e.target.checked ? 1 : 0; touched(); } }), h("span", {}, T("chMulti"))),
   ];
 }
+// the SMK-37's 4 faders x 2 banks (setlist object V5, shown only when INFO says SMK-37): destination, track, number
+let fadNames = null;                                     // (P_* labels for SOUND PARAM, from the unit's DESC: once)
+function fadParamNames() {
+  if (fadNames || !dev || !st.info) return;
+  fadNames = {};
+  const se = editorFor(), ids = Array.from({ length: st.info.pe0 }, (_, i) => i);
+  sq(async () => { const d = await se.describe(0, ids); for (const i of ids) if (d[i] && d[i].label) fadNames[i] = d[i].label; render(); });
+}
+function fadersCard(so) {
+  if (!so.fad || !st.info || st.info.board !== 1) return null;
+  fadParamNames();
+  const pc = st.info.pcount || 71, pe0 = st.info.pe0 || 63;
+  const pname = (i) => (i >= pe0 ? "E" + (i - pe0 + 1) : (fadNames && fadNames[i]) || "P " + i);
+  const tracks = [[0, T("fadSel")], [1, "T1"], [2, "T2"], [3, "T3"], [4, T("fadDrums")]];
+  const rows = so.fad.map((f, i) => {
+    const edit = (ch) => { so.fad[i] = { ...f, on: 1, ...ch }; render(); };
+    const glob = FAD_GLOBAL.has(f.dest);
+    const arg = f.dest === FAD_SOUND ? sel(Array.from({ length: pc }, (_, k) => [k, pname(k)]), f.arg, (v) => edit({ arg: v }))
+      : f.dest === FAD_CC ? h("input", { type: "number", min: 0, max: 127, value: f.arg, onchange: (e) => edit({ arg: Math.max(0, Math.min(127, +e.target.value || 0)) }) })
+      : "";
+    return h("tr", {},
+      h("td", {}, h("b", {}, (i < 4 ? "A" : "B") + ((i % 4) + 1)), f.on ? "" : h("span", { class: "note" }, " (" + T("fadFactory") + ")")),
+      h("td", {}, sel(FAD_DEST.map((n, k) => [k, k === FAD_SOUND ? T("fadParam") : k === FAD_CC ? T("fadCc") : n]), f.dest,
+        (v) => edit({ dest: v, arg: v === FAD_CC ? (f.dest === FAD_CC ? f.arg : 1) : 0 }))),
+      h("td", {}, glob ? "" : sel(tracks, f.track, (v) => edit({ track: v }))),
+      h("td", {}, arg),
+      h("td", {}, f.on ? h("button", { class: "small", onclick: () => { so.fad[i] = fadFactory(i); render(); } }, T("fadReset")) : ""));
+  });
+  return h("section", { class: "card" }, h("h2", {}, T("fadTitle")), h("p", { class: "note" }, T("fadNote")),
+    h("table", { class: "ped fad" }, h("thead", {}, h("tr", {}, h("th", {}, T("fadPos")), h("th", {}, T("fadDest")), h("th", {}, T("fadTrack")), h("th", {}, T("fadArg")), h("th", {}, ""))),
+      h("tbody", {}, rows)));
+}
 function pedalsTab() {
   const so = st.setobj;
   const codeEditor = (i) => {
@@ -418,6 +451,7 @@ function pedalsTab() {
         so.midi && so.midi.ok && h("label", { class: "f row" }, h("input", { type: "checkbox", checked: !!so.pcOn, onchange: (e) => { so.pcOn = e.target.checked ? 1 : 0; touched(); } }), h("span", {}, T("pcOn")))),
       h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("action")), h("th", {}, T("code")), h("th", {}, ""))), h("tbody", {}, rows)),
       dup.size ? h("p", { class: "banner err" }, "⚠ " + T("pedDupMsg", { c: [...dup].map((c) => (c < 128 ? "CC " + c : "NOTE " + (c - 128))).join(", ") })) : null),
+    fadersCard(so),
     h("section", { class: "card" }, h("h2", {}, T("play")),
       h("div", { class: "grid" },
         h("label", { class: "f" }, h("span", {}, T("quant")), sel(QUANT.map((q, i) => [i, q]), so.quant, (v) => { so.quant = v; touched(); })),

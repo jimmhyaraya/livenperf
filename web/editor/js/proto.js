@@ -126,7 +126,7 @@ export const parse = {
     const r = new Reader(a);
     const o = { version: r.s(), nengines: r.b(), pcount: r.b(), gcount: r.b(), nstep: r.b(), pe0: r.b() };
     o.engines = Array.from({ length: o.nengines }, () => r.s());
-    for (const k of ["ntrk", "proto", "lnp", "songVer", "setVer"]) o[k] = r.more ? r.b() : 0;
+    for (const k of ["ntrk", "proto", "lnp", "songVer", "setVer", "board"]) o[k] = r.more ? r.b() : 0;   // (board: 0 FM-1, 1 SMK-37)
     return o;
   },
   [CMD.BK_LIST](a) {
