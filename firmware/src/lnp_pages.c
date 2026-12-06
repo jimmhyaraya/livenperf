@@ -1236,6 +1236,21 @@ UI_SMALL static void lnp_pv_hear(uint32_t n)
     }
 }
 /* PRESETS, SAVE twice: the selected track's sound into the song's sound SOUNDS has on its cursor, then SOUNDS */
+/* STORE done (SOUNDS, LIBRARY): track t holds sound n now (as TO: the part's own until the song is saved), and another
+ * track playing n takes what was stored: it played the sound's old values under its name (QA C15-1) */
+UI_SMALL static void lnp_snd_stored(uint32_t n, uint32_t t)
+{
+    const lnp_song_t *s = lnp_song(lnp_cur);
+    uint32_t i;
+    if (is_drum(&trk[t])) {
+        lnp_drum_snd = (uint8_t)n;
+        return;
+    }
+    lnp_tsnd[t] = (uint8_t)n;
+    for (i = 0; i < NPART; i++)
+        if (i != t && lnp_tsnd[i] == n)
+            lnp_sound_to(&trk[i], s, &s->snd[n], 0);
+}
 UI_SMALL static void lnp_lib_store(void)
 {
     uint32_t n = lnp_snd_sel, t = song.sel;
@@ -1249,10 +1264,7 @@ UI_SMALL static void lnp_lib_store(void)
         ui_message("STORE FAILED");
         return;
     }
-    if (is_drum(TSEL))
-        lnp_drum_snd = (uint8_t)n;
-    else
-        lnp_tsnd[t] = (uint8_t)n;
+    lnp_snd_stored(n, t);
     lnp_open_graph(GR_LSND);
     ui_message("SOUND STORED");
 }
@@ -1316,10 +1328,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
         }
     } else if (slot == 5u && lnp_armed(0xD6u, "STORE")) {   /* STORE: the selected track's sound into sound n */
         if (lnp_put_snd(n, t) == 0) {
-            if (drum)
-                lnp_drum_snd = (uint8_t)n;
-            else
-                lnp_tsnd[t] = (uint8_t)n;
+            lnp_snd_stored(n, t);
             ui_message("SOUND STORED");
         } else {
             ui_message("STORE FAILED");
