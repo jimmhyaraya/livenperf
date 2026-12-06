@@ -8,7 +8,7 @@
 //
 // states: "off" (not started) | "searching" (no FM-1 yet) | "ready" | "lost" (had one, looking for it again)
 import { Link, readInfo, req } from "#core/proto.js";
-import { candidates } from "./midi/port.js?v=dfa31c35";
+import { candidates } from "./midi/port.js?v=81f91198";
 
 const STATS = 96;
 
@@ -165,6 +165,11 @@ export class Connection {
     p.then(done, done);
     return p;
   };
+  // a plain MIDI message (PERFORM): straight to the port, beside the request queue; false when there is no FM-1
+  midi(bytes) {
+    if (!this.port || !this.ready) return false;
+    try { this.port.send(Uint8Array.from(bytes)); return true; } catch { return false; }
+  }
   // a write (send, restore): one at a time; the heartbeat waits; if the cable goes, it fails and nothing retries it
   async write(fn) {
     if (!this.ready) throw Object.assign(new Error("offline"), { key: "offline" });

@@ -244,3 +244,43 @@ await test("lyrics follow the song, never the slot", async () => {
   assert.equal(NT.noteFor(n2, s2, 0).state, "ambiguous");
 });
 console.log(`app: ${n} tests passed (total)`);
+
+const PF = await import("../js/perform.js");
+const FMT = await import("#core/format.js");
+await test("PERFORM: the FM-1's own maps (factory, changed channels, OFF, NOTE codes)", async () => {
+  const raw = new Uint8Array(LNP.SETOBJ.sizeRmt);
+  let M = PF.mapFrom(FMT.decodeSetobj(raw));                       // a map of before / blank: the factory one
+  assert.deepEqual([M.filter.code, M.space.code, M.dust.code], [3, 9, 14]);
+  assert.deepEqual([M.ctrl, M.pedal], [1, 1]);
+  assert.deepEqual(PF.msg(M.filter, 100), [0xB0, 3, 100]);
+  assert.deepEqual(PF.msg(M.punch, 127), [0xB0, 30, 127]);         // PUNCH = CC 20 + 10
+  assert.deepEqual(PF.msg(M.drop, 0), [0xB0, 85, 0]);
+  // a map of 0.5: PLAY 5, CONTROL 7, PEDAL SAME (= CONTROL), FILTER on its own channel 12, SPACE OFF, DUST a NOTE
+  const R = LNP.SETOBJ.rmt, r = (i, v) => { raw[R + i] = v; };
+  r(0, 0x7E); r(1, 8); r(2, 0); r(53, 6); r(55, 2);
+  for (let i = 0; i < 25; i++) { r(3 + i, 0x80); r(28 + i, 0); }
+  r(3 + 21, 74); r(28 + 21, 12); r(3 + 22, 0x80); r(3 + 23, 128 + 60);
+  M = PF.mapFrom(FMT.decodeSetobj(raw));
+  assert.deepEqual([M.ctrl, M.pedal], [7, 7]);
+  assert.deepEqual(PF.msg(M.filter, 5), [0xBB, 74, 5]);
+  assert.equal(PF.usable(M.space), false, "OFF: the button is not offered");
+  assert.deepEqual(PF.msg(M.dust, 90), [0x96, 60, 127]); assert.deepEqual(PF.msg(M.dust, 0), [0x86, 60, 0]);
+  r(1, 0); M = PF.mapFrom(FMT.decodeSetobj(raw));                  // CONTROL OFF: no remote, PEDAL SAME = none
+  assert.equal(PF.usable(M.dust), false); assert.equal(PF.usable(M.punch), false);
+  assert.equal(PF.usable(M.filter), true, "a control with its own channel still listens");
+});
+await test("PERFORM: two pedal codes never reach the FM-1 together (burst filter); releases are never held back", async () => {
+  let t = 0; const sent = [], timers = [];
+  const p = new PF.Pacer((b) => sent.push([t, b[1], b[2]]), { gap: 120, now: () => t, later: (f, ms) => timers.push([t + ms, f]) });
+  const run = (to) => { for (;;) { timers.sort((a, b) => a[0] - b[0]); if (!timers.length || timers[0][0] > to) break; const [at, f] = timers.shift(); t = at; f(); } t = to; };
+  p.push(30, [0xB0, 30, 127], true); p.push(30, [0xB0, 30, 0], false);   // PUNCH tap: same code, at once
+  p.push(85, [0xB0, 85, 127], true);                                      // DROP right after: waits
+  assert.deepEqual(sent.map((s) => s[1] + ":" + s[2]), ["30:127", "30:0"]);
+  run(200);
+  assert.deepEqual(sent[2], [120, 85, 127]);
+  t = 150; p.push(28, [0xB0, 28, 127], true); p.push(85, [0xB0, 85, 0], false);   // LATCH waits, DROP's release behind it
+  assert.equal(sent.length, 3);
+  p.cut();                                                                 // the app goes away: presses dropped, releases sent
+  assert.deepEqual(sent.slice(3).map((s) => s[1] + ":" + s[2]), ["85:0"]);
+});
+console.log(`app: ${n} tests passed (total)`);

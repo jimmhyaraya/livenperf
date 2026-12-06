@@ -2,22 +2,23 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=dfa31c35";
-import { Connection } from "./conn.js?v=dfa31c35";
-import { webMidiBackend } from "./midi/webmidi.js?v=dfa31c35";
-import { nativeBackend } from "./midi/native.js?v=dfa31c35";
-import { emuBackend } from "./midi/emu.js?v=dfa31c35";
-import { demoBackend } from "./midi/demo.js?v=dfa31c35";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=dfa31c35";
-import { History, KEEP } from "./history.js?v=dfa31c35";
-import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=dfa31c35";
-import { LiveState } from "./state.js?v=dfa31c35";
-import * as NT from "./notes.js?v=dfa31c35";
+import { STR } from "./i18n.js?v=81f91198";
+import { Connection } from "./conn.js?v=81f91198";
+import { webMidiBackend } from "./midi/webmidi.js?v=81f91198";
+import { nativeBackend } from "./midi/native.js?v=81f91198";
+import { emuBackend } from "./midi/emu.js?v=81f91198";
+import { demoBackend } from "./midi/demo.js?v=81f91198";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=81f91198";
+import { History, KEEP } from "./history.js?v=81f91198";
+import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=81f91198";
+import { LiveState } from "./state.js?v=81f91198";
+import * as NT from "./notes.js?v=81f91198";
+import * as PF from "./perform.js?v=81f91198";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
 
-export const APP_VERSION = "0.2.0";
+export const APP_VERSION = "0.3.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-app-lang") || "en";      // (Jim: English by default, Spanish only when chosen)
 const T = (k, v) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split(`{${a}}`).join(b); return s; };
@@ -109,13 +110,13 @@ function connect(m, fromClick) {
   conn.on("ready", onReady);
   conn.on("status", onStatus);
   live = new LiveState(conn);
-  live.on(() => { header(); if (tab === "stage") render(); });
+  live.on(() => { header(); if (tab === "stage") render(); else if (tab === "perform" && !pf.touching && !pf.held.size) render(); });
   conn.start();
   if (fromClick) tab = "set";
   header(); render();
 }
 function openEmu() { if (backend && backend.kind === "emu") { try { backend.launch(); } catch (e) { bannerErr(e); } } else connect("emu", true); }
-function disconnect() { if (conn) conn.stop(); conn = null; live = null; backend = null; localStorage.removeItem("lnp-app-mode"); header(); render(); }
+function disconnect() { pfReleaseAll(); if (conn) conn.stop(); conn = null; live = null; backend = null; localStorage.removeItem("lnp-app-mode"); header(); render(); }
 
 // every connection: read the FM-1 (merged with what the app kept), then back it up. Nothing is written.
 // Reading everything (BK_LIST) costs the FM-1 tens of ms of screen and buttons (Core Developer, 2026-12-06): it is
@@ -337,6 +338,86 @@ async function keepAwake(on) {
   } catch { wake = null; }
 }
 
+// --------------------------------------------------------------- PERFORM ---
+// The phone as performance controls (package 1). Interpretive only: allowed in SHOW, nothing saved. Every hold is let
+// go when the finger lifts, the touch is cancelled, the app goes to the background or the tab changes.
+const pf = { x: 64, y: 0, dust: 0, base: null, touching: false, held: new Set(), snap: true, lastSent: {}, t: 0 };
+function pfMap() { return st.source ? PF.mapFrom(st.setobj) : null; }
+function pfSend(m, v, key) {
+  if (!PF.usable(m) || !conn) return;
+  if (key && pf.lastSent[key] === v) return;
+  if (conn.midi(PF.msg(m, v)) && key) pf.lastSent[key] = v;
+}
+// the pedal map's actions (PUNCH, DROP, LATCH, MUTE, END) go paced: the FM-1 drops two pedal codes that come together
+const pfPacer = new PF.Pacer((b) => { if (conn) conn.midi(b); });
+function pfPedal(m, v) { if (PF.usable(m) && conn) pfPacer.push(m.code, PF.msg(m, v), v > 0); }
+function pfReleaseAll() {
+  const M = pfMap();
+  for (const k of pf.held) if (M) pfPedal(M[k], 0);
+  pfPacer.cut();
+  pf.held.clear();
+  document.querySelectorAll(".hold.on").forEach((e) => e.classList.remove("on"));
+}
+function viewPerform() {
+  if (!conn || !conn.ready) return [h("h1", {}, "PERFORM"), h("p", { class: "muted" }, T("pfOff"))];
+  const M = pfMap();
+  if (!M || needRead) return [h("h1", {}, "PERFORM"), h("p", { class: "muted" }, T("pfRead"))];
+  const L = live && live.s;
+  if (L && !pf.touching) { pf.x = L.filter; pf.y = L.space; pf.dust = L.dust; }
+  const pad = h("div", { class: "xy" }, h("i", { class: "dot" }), h("span", { class: "lx" }, "FILTER"), h("span", { class: "ly" }, "SPACE"));
+  const out = h("div", { class: "pfv" });
+  const place = () => {
+    const d = pad.firstChild; d.style.left = (pf.x / 127 * 100) + "%"; d.style.top = (100 - pf.y / 127 * 100) + "%";
+    out.textContent = `FILTER ${pf.x - 64 > 0 ? "+" : ""}${pf.x - 64} · SPACE ${pf.y} · DUST ${pf.dust}`;
+  };
+  const at = (e) => {
+    const r = pad.getBoundingClientRect();
+    pf.x = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * 127);
+    pf.y = Math.round(Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height)) * 127);
+    place();
+    const now = performance.now();
+    if (now - pf.t < 8) return;                                   // (about 120 messages a second at most per axis)
+    pf.t = now; pfSend(M.filter, pf.x, "filter"); pfSend(M.space, pf.y, "space");
+  };
+  pad.addEventListener("pointerdown", (e) => {
+    pad.setPointerCapture(e.pointerId); pf.touching = true;
+    pf.base = L ? { x: L.filter, y: L.space } : pf.base || { x: pf.x, y: pf.y };   // (where SNAP BACK returns)
+    at(e);
+  });
+  pad.addEventListener("pointermove", (e) => { if (pf.touching) at(e); });
+  const up = () => {
+    if (!pf.touching) return;
+    pf.touching = false; pf.t = 0;
+    if (pf.snap && pf.base) { pf.x = pf.base.x; pf.y = pf.base.y; place(); }
+    pfSend(M.filter, pf.x, "filter"); pfSend(M.space, pf.y, "space");      // (the last place, never left behind by the throttle)
+  };
+  pad.addEventListener("pointerup", up); pad.addEventListener("pointercancel", up); pad.addEventListener("lostpointercapture", up);
+  const dust = h("input", { type: "range", min: 0, max: 127, value: pf.dust, class: "dust",
+    oninput: (e) => { pf.dust = +e.target.value; place(); pfSend(M.dust, pf.dust, "dust"); } });
+  const hold = (k, label, lit) => {
+    const b = h("button", { class: "hold " + k + (lit ? " lit" : ""), disabled: !PF.usable(M[k]) }, label);
+    const on = (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); if (pf.held.has(k)) return; pf.held.add(k); b.classList.add("on"); pfPedal(M[k], 127); };
+    const off = () => { if (!pf.held.has(k)) return; pf.held.delete(k); b.classList.remove("on"); pfPedal(M[k], 0); };
+    b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointercancel", off); b.addEventListener("lostpointercapture", off);
+    b.addEventListener("contextmenu", (e) => e.preventDefault());
+    return b;
+  };
+  const tap = (k, label, lit) => h("button", { class: "tap " + (lit ? "lit" : ""), disabled: !PF.usable(M[k]),
+    onclick: () => { pfPedal(M[k], 127); pfPedal(M[k], 0); } }, label);
+  const missing = ["filter", "space", "dust", "punch", "drop", "latch"].filter((k) => !PF.usable(M[k]));
+  setTimeout(place, 0);
+  return [
+    h("div", { class: "pfhd" }, h("h1", {}, "PERFORM"), h("label", { class: "snap" }, h("input", { type: "checkbox", checked: pf.snap, onchange: (e) => { pf.snap = e.target.checked; } }), " SNAP BACK")),
+    pad, out,
+    h("label", { class: "f" }, h("span", {}, "DUST"), dust),
+    h("div", { class: "pfb" }, hold("punch", "PUNCH", L && L.punch), hold("drop", "DROP", L && L.drop)),
+    h("p", { class: "hint" }, L ? "PUNCH: " + (PF.PUNCH_NAME[L.punchFx] || "?") : ""),
+    h("div", { class: "pfb" }, tap("latch", "LATCH", L && L.latch), tap("mute", "MUTE", L && L.mute), tap("end", "END", false)),
+    missing.length ? h("p", { class: "hint" }, T("pfMissing", { list: missing.map((k) => k.toUpperCase()).join(", ") })) : null,
+    h("p", { class: "hint" }, T("pfNote")),
+  ];
+}
+
 // ---------------------------------------------------------------- BACKUP ---
 async function viewBackup() {
   const all = await hist.list();
@@ -381,7 +462,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build dfa31c35" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 81f91198" })),
     h("div", { class: "conn" },
       conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
         h("button", { onclick: disconnect }, T("disconnect"))] : [
@@ -427,7 +508,7 @@ async function openSet(e) {
 let renderN = 0;
 async function render() {
   const n = ++renderN, main = $("main");
-  const v = tab === "stage" ? viewStage() : tab === "set" ? viewSet() : tab === "backup" ? await viewBackup() : viewMore();
+  const v = tab === "perform" ? viewPerform() : tab === "stage" ? viewStage() : tab === "set" ? viewSet() : tab === "backup" ? await viewBackup() : viewMore();
   if (n !== renderN) return;
   main.replaceChildren(...[v].flat(3).filter(Boolean));
   renderSub();
@@ -441,9 +522,10 @@ async function main() {
   if (await loadWork(kv, st) && st.dirty) banner("restored", null, "ok");
   notes = NT.upgrade((await kv.get("notes")) || {}, st.songs);     // (after the working copy: old notes take its names)
   lastSnap = await hist.last();
-  for (const b of $("tabs").children) b.onclick = () => { tab = b.dataset.tab; ordering = false; lastPart = null; keepAwake(tab === "stage"); header(); render(); };
+  for (const b of $("tabs").children) b.onclick = () => { pfReleaseAll(); tab = b.dataset.tab; ordering = false; lastPart = null; keepAwake(tab === "stage"); header(); render(); };
   // the browser gives no event when the phone wakes up with the cable already out: look again then
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (conn && !conn.ready) conn.look(true); if (tab === "stage") keepAwake(true); } });
+  for (const ev of ["pagehide", "blur"]) window.addEventListener(ev, pfReleaseAll);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pfReleaseAll(); if (!document.hidden) { if (conn && !conn.ready) conn.look(true); if (tab === "stage") keepAwake(true); } });
   setInterval(renderSub, 30000);
   header();
   const m = mode();

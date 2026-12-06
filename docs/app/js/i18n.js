@@ -5,7 +5,10 @@ import { STR as ED } from "#core/i18n.js";
 
 const EN = {
   title: "LIVEnPERF Companion", lang: "ES",
-  tabStage: "STAGE", tabSet: "SET", tabBackup: "BACKUP", tabMore: "MORE",
+  tabStage: "STAGE", tabPerform: "PERFORM",
+  pfOff: "Connect the FM-1 to play its FILTER, SPACE, DUST, PUNCH, DROP and LATCH from here.", pfRead: "The app needs to read the FM-1 first (its MIDI maps).",
+  pfMissing: "Not mapped on this FM-1 (or its channel is OFF): {list}. Check GLO > MIDI on the FM-1.",
+  pfNote: "Uses the FM-1's own MIDI remote and pedal maps. Nothing is saved: works in SHOW too. Lifting the finger lets PUNCH and DROP go.", tabSet: "SET", tabBackup: "BACKUP", tabMore: "MORE",
   stageOff: "Connect the FM-1 to follow it here: song, part, lyrics, next part and next song.",
   stageWait: "Waiting for the FM-1…", stageNoFw: "This FM-1's firmware does not report its state yet (it needs a LIVEnPERF version with STATE). SET and BACKUP work as usual.",
   noLyrics: "No lyrics for this song. Add them in SET > the song > Lyrics and notes.", nextPart: "NEXT PART", nextSong: "NEXT SONG", inBars: "in {n} bars", inBar1: "in 1 bar", noSongOn: "No song loaded on the FM-1.",
@@ -47,7 +50,10 @@ const EN = {
 };
 const ES = {
   title: "LIVEnPERF Companion", lang: "EN",
-  tabStage: "ESCENARIO", tabSet: "SET", tabBackup: "RESPALDO", tabMore: "MÁS",
+  tabStage: "ESCENARIO", tabPerform: "PERFORM",
+  pfOff: "Conecta el FM-1 para tocar desde aquí FILTER, SPACE, DUST, PUNCH, DROP y LATCH.", pfRead: "La app necesita leer primero el FM-1 (sus mapas MIDI).",
+  pfMissing: "Sin asignar en este FM-1 (o su canal está en OFF): {list}. Revisa GLO > MIDI en el FM-1.",
+  pfNote: "Usa los mapas MIDI del remoto y del pedal del propio FM-1. No guarda nada: funciona también en SHOW. Al levantar el dedo se sueltan PUNCH y DROP.", tabSet: "SET", tabBackup: "RESPALDO", tabMore: "MÁS",
   stageOff: "Conecta el FM-1 para seguirlo aquí: canción, parte, letra, próxima parte y próxima canción.",
   stageWait: "Esperando al FM-1…", stageNoFw: "El firmware de este FM-1 aún no informa su estado (necesita una versión de LIVEnPERF con STATE). SET y RESPALDO funcionan igual.",
   noLyrics: "Esta canción no tiene letra. Agrégala en SET > la canción > Letra y notas.", nextPart: "PRÓXIMA PARTE", nextSong: "PRÓXIMA CANCIÓN", inBars: "en {n} compases", inBar1: "en 1 compás", noSongOn: "No hay canción cargada en el FM-1.",
