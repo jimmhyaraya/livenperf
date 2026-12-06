@@ -194,6 +194,8 @@ def _show_run(c, seconds, label):
     to_show(c)
     press(c, "PLAY")
     c.t.wait(500)
+    if c.test_build and c.t.kind != "FM-1":           # (the emulator's demo songs play no notes: a key held, to hear)
+        c.t.test(4, P.u35(1 << 5))
     samples, rec, t0 = [], [], 0.0
     step = 4.0
     n = max(1, int(seconds / step))
@@ -208,6 +210,8 @@ def _show_run(c, seconds, label):
         samples.append(s)
         if not s["playing"]:
             break
+    if c.test_build and c.t.kind != "FM-1":
+        c.t.test(4, P.u35(0))
     press(c, "PLAY")
     c.t.wait(600)
     to_rehearsal_stopped(c)
