@@ -2,15 +2,15 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=e300e0dd";
-import { Connection } from "./conn.js?v=e300e0dd";
-import { webMidiBackend } from "./midi/webmidi.js?v=e300e0dd";
-import { nativeBackend } from "./midi/native.js?v=e300e0dd";
-import { emuBackend } from "./midi/emu.js?v=e300e0dd";
-import { demoBackend } from "./midi/demo.js?v=e300e0dd";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=e300e0dd";
-import { History, KEEP } from "./history.js?v=e300e0dd";
-import { saveWork, loadWork, readMerged, takeDevice } from "./work.js?v=e300e0dd";
+import { STR } from "./i18n.js?v=6c1e057a";
+import { Connection } from "./conn.js?v=6c1e057a";
+import { webMidiBackend } from "./midi/webmidi.js?v=6c1e057a";
+import { nativeBackend } from "./midi/native.js?v=6c1e057a";
+import { emuBackend } from "./midi/emu.js?v=6c1e057a";
+import { demoBackend } from "./midi/demo.js?v=6c1e057a";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=6c1e057a";
+import { History, KEEP } from "./history.js?v=6c1e057a";
+import { saveWork, loadWork, readMerged, takeDevice } from "./work.js?v=6c1e057a";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
@@ -250,7 +250,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build e300e0dd" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 6c1e057a" })),
     h("div", { class: "conn" },
       conn ? h("button", { onclick: disconnect }, T("disconnect")) : [
         h("button", { class: "primary", onclick: () => connect("usb", true), disabled: !can }, T("connectUsb")),

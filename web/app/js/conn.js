@@ -19,6 +19,7 @@ export class Connection {
     this.info = null; this.port = null; this.link = null; this.name = "";
     this.err = null;                                  // why the last look found nothing (key), for the screen
     this.writing = 0;
+    this.inflight = 0;                                // requests of the app on the wire or queued
     this.lastRx = 0;
     this.opts = { heartbeat: HEARTBEAT_MS, look: LOOK_MS, ...opts };
     this.h = { state: new Set(), push: new Set(), ready: new Set() };
@@ -114,7 +115,7 @@ export class Connection {
     let misses = 0;
     this._beat = setInterval(async () => {
       const link = this.link;
-      if (!link || link.cur || link.q.length || this.writing) return;
+      if (!link || this.inflight || this.writing) return;   // (counted here: the Link's insides are not ours)
       if (Date.now() - this.lastRx < this.opts.heartbeat) { misses = 0; return; }
       try { await link.request(req.ping(), { timeout: 800, retries: 0 }); misses = 0; }
       catch { if (this.link === link && ++misses >= HEARTBEAT_MISSES) this.lose(); }
@@ -123,7 +124,11 @@ export class Connection {
   // the request function every module of the editor takes (store.read, bkList, capture...)
   rq = (r, o) => {
     if (!this.link) return Promise.reject(Object.assign(new Error("offline"), { key: "offline" }));
-    return this.link.request(r, o);
+    this.inflight++;
+    const done = () => { this.inflight--; };
+    const p = this.link.request(r, o);
+    p.then(done, done);
+    return p;
   };
   // a write (send, restore): one at a time; the heartbeat waits; if the cable goes, it fails and nothing retries it
   async write(fn) {
