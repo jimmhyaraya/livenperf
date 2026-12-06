@@ -131,15 +131,15 @@ await t("sounds: ANALOG WAVE SYNC / SUB rename E1 / E2 (fresh describe); PHASE E
   await se.open(d, 0, true); run(50);
   const w = await se.describe(0, [63]);
   assert.deepEqual(w[63].names.slice(0, 7), ["SAW", "SQR", "TRI", "SIN", "PWM", "SYNC", "SUB"]);
-  // DESC answers the engine's static table (editor.c ed_tdesc): DTN / MIX keep their names, ranges as SYNC / SUB's.
-  // When the firmware answers the device's names, these become SYNC / SUB (the editor already asks again)
+  // DESC answers the engine's desc hook (2eb6fca), as the FM-1 shows them: the editor asks again after a change
   await se.set(d, 63, 5); run(20);
   const e1 = (await se.describe(0, [64], true))[64];
-  assert.ok(["SYNC", "DTN"].includes(e1.label), e1.label); assert.equal(e1.max, 127);
+  assert.equal(e1.label, "SYNC"); assert.equal(e1.max, 127);
   await se.set(d, 63, 6); run(20);
   const e2 = (await se.describe(0, [65], true))[65];
-  assert.ok(["SUB", "MIX"].includes(e2.label), e2.label); assert.equal(e2.max, 127);
-  console.log("    WAVE SYNC: E1", e1.label, "; SUB: E2", e2.label);
+  assert.equal(e2.label, "SUB"); assert.equal(e2.max, 127);
+  await se.set(d, 63, 0); run(20);
+  assert.equal((await se.describe(0, [64], true))[64].label, "DTN", "SAW: DTN again");
   const ph = info.engines.indexOf("PHASE");
   assert.ok(ph >= 0, "PHASE engine");
   await se.preset(d, ph, 0); run(50);
@@ -148,6 +148,13 @@ await t("sounds: ANALOG WAVE SYNC / SUB rename E1 / E2 (fresh describe); PHASE E
   const nm = (await se.presetNames(ph)).list;
   assert.ok(nm.some((x) => /FOLD/.test(x)), "FOLD presets: " + nm.join(","));
   await se.close(); run(50);
+});
+await t("PAT with ties and rests: the FM-1 takes it and gives it back (4d075a8)", async () => {
+  const st = new Store(); await st.read(rq);
+  const k = st.songs.findIndex((x) => x.used); assert.ok(k >= 0);
+  st.songs[k].pat[0] = [60, 0x82, 0xC3, 64, 67];
+  run(500); await st.send(rq); run(500);
+  const b = new Store(); await b.read(rq); assert.deepEqual(b.songs[k].pat[0], [60, 0x82, 0xC3, 64, 67]);
 });
 console.log(`emu: ${n} tests OK (the firmware's wasm)`);
 process.exit(0);
