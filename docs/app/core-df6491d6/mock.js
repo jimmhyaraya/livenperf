@@ -92,6 +92,7 @@ export function validObject(id, d) {
     return null;
   }
   if (id === 50) return d.length === 32 ? null : "favourites length";
+  if ((id === 6 || id === 7) && d.length && (d.length !== 3080 || v.getUint32(0, true) !== 0x31425055 || v.getUint16(4, true) !== 192 || v.getUint16(6, true) !== 16)) return "user bank";   // (editor.c: up_bank_t)
   if (id >= 1 && id <= 11) return null;                        // (SLOOP's objects: the firmware's own checks)
   return "id";
 }
