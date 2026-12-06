@@ -1,7 +1,7 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: GPL-3.0-only OR MIT
 // LIVEnPERF Companion: the emulator (docs/emu, web only: it never goes inside the native app, GPLv3 vs the stores).
 // Same bridge as the web editor (web/editor/PROTOCOL.txt section 3), seen as one MIDI port.
-import { makePort } from "./port.js?v=6c1e057a";
+import { makePort } from "./port.js?v=af40477c";
 import { splitFrames } from "#core/proto.js";
 
 export function emuBackend(win = globalThis.window) {
@@ -27,7 +27,15 @@ export function emuBackend(win = globalThis.window) {
     available: () => !!win,
     // opens the emulator's tab (from a click: browsers block pop-ups otherwise)
     launch() {
-      if (!emuWin || emuWin.closed) emuWin = win.open(new URL("../emu/?editor=1", win.location.href).href, "livenperf-emu");
+      // (an emulator window already open, even from before this page was reloaded, is found by its name and kept
+      // as it is: navigating it again would switch it off. QA A1)
+      if (!emuWin || emuWin.closed) {
+        const w = win.open("", "livenperf-emu");
+        let blank = true;
+        try { blank = !w || w.location.href === "about:blank"; } catch { /* another site: open ours */ }
+        if (w && blank) w.location.href = new URL("../emu/?editor=1", win.location.href).href;
+        emuWin = w;
+      }
       if (!emuWin) throw Object.assign(new Error("popup"), { key: "popup" });
       watch();
       emuWin.postMessage({ lnp: "hello" }, win.location.origin);

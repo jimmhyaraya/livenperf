@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: GPL-3.0-only OR MIT
 // LIVEnPERF Companion: the working copy survives everything (the app closed, the phone off, the cable out):
 //   saved on the phone after every change, with the FM-1's bytes it was based on;
 //   on the next connection, merged object by object (a song bank of 3 songs, or the setlist) with what the FM-1 has:

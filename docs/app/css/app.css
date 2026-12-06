@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-only. LIVEnPERF Companion: phone first, dark, the FM-1's amber. */
+/* SPDX-License-Identifier: GPL-3.0-only OR MIT. LIVEnPERF Companion: phone first, dark, the FM-1's amber. */
 :root { --bg: #0e0d0c; --card: #1c1a18; --card2: #26231f; --ink: #f2ede6; --dim: #9a948c; --amber: #ffb547; --red: #e5484d; --ok: #6cbe8c;
   --r: 14px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: dark; }
 * { box-sizing: border-box; }

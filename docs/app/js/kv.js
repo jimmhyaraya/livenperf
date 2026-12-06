@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: GPL-3.0-only OR MIT
 // LIVEnPERF Companion: the phone's own storage (the working copy, the backups, the song notes). IndexedDB in the
 // browser and in the native app's web view (both keep it until the app is removed); a Map for the tests.
 //   kv = {get(key), put(key, value), del(key), keys(prefix) -> sorted keys}
