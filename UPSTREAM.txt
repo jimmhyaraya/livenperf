@@ -94,6 +94,7 @@ recovery.c    recovery_main       "LIVEnPERF USB RESCUE"        the rescue scree
 editor.c      ed_service          lnp_state_poll()              STATE's pushes (cmd 100, the Companion app)
 editor.c      ed_backup (PUT)     lnp_on_bk_id()                a begin for 40..49 is taken
 editor.c      ed_bk_commit        lnp_on_bk_commit()            40..49 checked, stored, read again
+editor.c      ed_tdesc            e->desc                       DESC: an engine's mode labels (SYNC / SUB), as shown
 panel.c       panel_enc           + lnp_on_enc()                the MIDI remote's knob steps (0.5)
 ui_input.c    remote_poll         LNP_RMT_ON()                  the remote's buttons kept with SLOOP's REMOTE off
 ui_input.c    remote_poll         keep = lnp_rtrs               USB gone: the buttons held by TRS stay held

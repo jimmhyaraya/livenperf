@@ -382,11 +382,14 @@ UI_SMALL static void ed_sync(void)                                /* main loop *
 
 /* descriptor of parameter id of track t: the engine parameters of the engine it asked for
  * (t->engine follows in the audio ISR, after a short fade) */
-static const param_desc_t *ed_tdesc(const track_t *t, uint32_t id)   /* the static ones: an engine's */
-{                                                                     /* desc hook is the device display only */
+static const param_desc_t *ed_tdesc(const track_t *t, uint32_t id)   /* the static ones, but an engine's */
+{                                                                     /* desc hook (LIVEnPERF: ANALOG SYNC / SUB) */
     if(is_drum(t) && id==P_E0) return &DRUM_KIT_DESC;
-    if (id >= P_E0 && id <= P_E7)
-        return &ENGINES[t->eng_req % NENGINES]->edit[id - P_E0];
+    if (id >= P_E0 && id <= P_E7) {                   /* (LIVEnPERF 0.6: the labels the device shows, Web Developer; */
+        const engine_t *e = ENGINES[t->eng_req % NENGINES];   /* a desc hook keeps edit[k]'s range) */
+        const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;
+        return d ? d : &e->edit[id - P_E0];
+    }
     return &TP[id];
 }
 /* descriptor and value slot of (scope, id): scope 0 = the selected track, 1 = global */
