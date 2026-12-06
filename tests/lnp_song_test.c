@@ -2091,6 +2091,55 @@ int main(void)
             lnp_cur = (uint8_t)c0;
         }
     }
+    {   /* GLO > DEVICE SETUP, FACTORY (Jim 2026-12-06): SAVE twice, stopped and out of Show; every object of the store
+         * erased (only its own copies: a sector it does not own stays, the radio's calibration), the samples kept, a
+         * reset; the next power-on as a new unit. ACTION first: SETUP, SAVE opens the menu as before */
+        uint32_t o, c, fo = 0, sc0, sc1, nset = lnp_set.n;
+        st_hdr_t h;
+        song.playing = 0, lnp_show = 0, transport_req = 0;
+        open_page(GR_LSETUP);
+        CHECK(lnp_act == 0 && lnp_set.n && lnp_cur != LNP_NONE, "SETUP: ACTION starts on SETUP (a set, a song)");
+        press(B_SAVE);
+        CHECK(ui.menu == 1, "SETUP: SAVE opens the menu");
+        ui.menu = 0;
+        open_page(GR_LSETUP);
+        encs[panel.enc[EN_K4]] += 1;
+        frames(2);
+        CHECK(lnp_act == 1u, "SETUP: KNOB 4 picks FACTORY (%u)", lnp_act);
+        song.playing = 1;
+        press(B_SAVE);
+        CHECK(strcmp(ui.msg, "STOP FIRST") == 0 && !lnp_fac_t, "FACTORY playing: refused (%s)", ui.msg);
+        song.playing = 0;
+        encs[panel.enc[EN_K4]] += 1;
+        frames(2);
+        for (o = 0; o < OBJ_COUNT && !fo; o++)           /* a copy the store does not hold: a mark there */
+            for (c = 0; c < 2u && !fo; c++)
+                if (st_head(o, c, &h))
+                    fo = st_sector(o, c);
+        CHECK(fo != 0, "a copy not written yet");
+        nor[fo] = 0x55, nor[fo + 1] = 0xAA, nor[fo + 2] = 0xAA, nor[fo + 3] = 0x55;
+        sc0 = st_crc32(nor + 0xA0000u, 0xDC000u - 0xA0000u);
+        press(B_SAVE);
+        CHECK(strcmp(ui.msg, "SAVE AGAIN: ERASE ALL") == 0 && !lnp_fac_t, "FACTORY: SAVE once asks (%s)", ui.msg);
+        press(B_SAVE);
+        CHECK(strcmp(ui.msg, "ERASING: KEEP POWER ON") == 0 && lnp_fac_t && !lnp_rebooted, "FACTORY: SAVE again (%s)", ui.msg);
+        fm1_ms += 200;
+        frames(2);
+        CHECK(lnp_rebooted == 1, "FACTORY: then a reset");
+        for (o = 0, c = 0; o < OBJ_COUNT; o++)
+            c += st_current(o, &h) >= 0;
+        CHECK(c == 0, "FACTORY: no object left (%u)", c);
+        sc1 = st_crc32(nor + 0xA0000u, 0xDC000u - 0xA0000u);
+        CHECK(nor[fo] == 0x55 && nor[fo + 1] == 0xAA && nor[fo + 3] == 0x55, "FACTORY: a sector not the store's: kept");
+        CHECK(sc0 == sc1, "FACTORY: the user samples kept");
+        memset(proj_slot, 0xA5, sizeof proj_slot[0]);    /* (as RAM after a reset: what the boot must not take) */
+        lnp_rebooted = 0;
+        persist_boot();
+        lnp_boot();
+        for (o = 0, c = 0; o < LNP_SONGS; o++)
+            c += lnp_used(o) != 0;
+        CHECK(lnp_set.n == 0 && lnp_cur == LNP_NONE && c == 0 && nset, "after it: no set, no song (%u, %u)", lnp_set.n, c);
+    }
     printf("lnp_song: %s (%u songs, set of %u, %u erases)\n", fails ? "FAILED" : "ok", (unsigned)LNP_SONGS,
            (unsigned)lnp_set.n, (unsigned)fl_erases);
     return fails ? 1 : 0;

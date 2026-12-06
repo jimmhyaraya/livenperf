@@ -212,6 +212,7 @@ UI_SMALL static void lnp_poll(void)
     lnp_t_poll();
 #endif
     lnp_qpoll();
+    lnp_factory_poll();
     if (!(lnp_set.rsv[2] & 0x80u)) {                     /* (once, after the boot's settings: the AMBER identity over a
                                                           * palette kept from before; COLOR picks another after, kept) */
         lnp_set.rsv[2] |= 0x80u;

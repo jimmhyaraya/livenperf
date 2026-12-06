@@ -365,6 +365,38 @@ static void lnp_rst_put(uint32_t tries)
     lnp_rst.chk = lnp_rst_sum();
 }
 
+/* GLO > DEVICE SETUP, FACTORY (Jim, 2026-12-06): every object this firmware stores (the settings, SLOOP's projects,
+ * presets and autosave, the FM6 bank, the setlist and the songs) erased, then a reset: the unit starts as new. Only
+ * the copies that hold this store's commit record (what another firmware or the unit's maker keeps there stays as
+ * it is: the radio's calibration); the user samples stay too. Stopped and out of Show only (lnp_pages.c). Run a
+ * frame after it was asked, so the screen says it first */
+#ifdef FM1_P3_PR_PWR
+#define LNP_REBOOT() fm1_reboot()
+#else
+static uint8_t lnp_rebooted;                             /* (the host tests and the emulator: a reset asked) */
+#define LNP_REBOOT() (lnp_rebooted = 1)
+#endif
+static uint32_t lnp_fac_t;
+UI_SMALL static void lnp_factory_poll(void)
+{
+#if FELUCCA_FLASH
+    uint32_t o, c;
+    st_hdr_t h;
+    if (!lnp_fac_t || fm1_ms - lnp_fac_t < 100u)
+        return;
+    lnp_fac_t = 0;
+    for (o = 0; o < OBJ_COUNT; o++)
+        for (c = 0; c < 2u; c++)
+            if (!st_head(o, c, &h)) {
+                st_erase(st_sector(o, c));
+                fm1_wdt_feed();
+            }
+    memset(proj_slot, 0, sizeof proj_slot);              /* (.noinit: a warm reset would write them back) */
+    lnp_rst.magic = 0;                                   /* (nor the song and part come back) */
+    LNP_REBOOT();
+#endif
+}
+
 /* the setlist object as stored: the set, the Show channel, PC, OUTPUT, the pedal, QUANT, COUNT IN, PUNCH's effect (at
  * power-on, and after the web editor wrote it: lnp_bk.c) */
 UI_SMALL static void lnp_set_read(void)
