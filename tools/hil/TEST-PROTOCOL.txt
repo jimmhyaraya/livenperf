@@ -63,7 +63,8 @@ firmware side exists.
                  exports web_draw_crc_reset(y0, 0 = 20) / web_draw_crc / web_draw_count /
                  web_draw_idle_ms after the same steps.
    sub 6 MARKS   -> rc, n(1), then n x [type(1), code(2: low 7 bits, then the rest), t_us u35]; the ring (16) is
-                 emptied by the read. t_us: the FM-1's TIMER4 / 24 (wraps every 2^32 / 24 us,
+                 emptied by the read. n's bit 6 (64): marks were dropped since the last read (the ring was
+                 full); the count is n & 31. t_us: the FM-1's TIMER4 / 24 (wraps every 2^32 / 24 us,
                  ~178.96 s; take differences modulo that); the host's and emulator's ms x 1000.
                  type 1 MIDI_IN  a PEDAL-channel / remote message taken (ISR), code = CC n, NOTE 128 + n,
                                  PC 256 + n

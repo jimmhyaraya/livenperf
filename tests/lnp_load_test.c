@@ -164,8 +164,8 @@ static load_res_t load_best(const load_case_t *c, uint32_t n)
     }
     for (i = 0; i < LOAD_NBLK; i += HALF_FRAMES / CTL) {     /* by halves: the deadline is a half (5.8 ms) */
         uint32_t j, h = 0;
-        for (j = 0; j < HALF_FRAMES / CTL; j++)
-            h += blk_min[i + j];
+        for (j = 0; j < HALF_FRAMES / CTL && i + j < LOAD_NBLK; j++)   /* (LOAD_NBLK not a whole number of halves: */
+            h += blk_min[i + j];                         /* the last one short, Auditor C1) */
         sum += h;
         if (h > mx)
             mx = h;

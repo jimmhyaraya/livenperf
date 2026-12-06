@@ -117,8 +117,10 @@ def parse_test(f):
     return body[0], body[1], bytes(body[2:])          # sub, rc, data
 
 
-def parse_marks(data):
-    n, out = data[0], []
+def parse_marks(data, info=None):
+    n, out = data[0] & 31, []                          # (bit 6: marks dropped since the last read, the ring full)
+    if info is not None:
+        info["lost"] = bool(data[0] & 64)
     for i in range(n):
         o = 1 + 8 * i                                  # (draft 2: the code in 2 bytes, CC n / NOTE 128+n / PC 256+n)
         out.append({"type": MARK_TYPES.get(data[o], data[o]), "code": data[o + 1] | data[o + 2] << 7,

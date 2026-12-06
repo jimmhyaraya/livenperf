@@ -16,7 +16,7 @@ static uint32_t lnp_t_wdt;                               /* (the FM-1's: lnp_tes
 static uint8_t lnp_t_took, lnp_t_full;                   /* a real control took it back; a write was refused */
 static uint32_t lnp_t_t, lnp_t_btn, lnp_t_bpend, lnp_t_key, lnp_t_kpend, lnp_t_cap = 200u, lnp_t_wr, lnp_t_bwas;
 static struct { uint8_t type; uint16_t code; uint32_t us; } lnp_t_mk[LNP_T_NMK];
-static volatile uint8_t lnp_t_mw, lnp_t_mr;
+static volatile uint8_t lnp_t_mw, lnp_t_mr, lnp_t_mlost;   /* (lost: the ring was full, a mark dropped) */
 #if LNP_HW
 static uint8_t lnp_t_enc[FM1_NENC];                      /* the knobs' contacts at the unlock / the last look */
 #endif
@@ -39,6 +39,8 @@ static void lnp_t_mark(uint32_t type, uint32_t code)     /* (the audio side's an
         lnp_t_mk[lnp_t_mw % LNP_T_NMK].code = (uint16_t)code;
         lnp_t_mk[lnp_t_mw % LNP_T_NMK].us = lnp_t_us();
         lnp_t_mw++;
+    } else {
+        lnp_t_mlost = 1;                                 /* (said in MARKS' n, bit 6: Auditor C4) */
     }
     irq_restore(f);
 }
@@ -175,7 +177,7 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 9
             return 1;
         }
         lnp_t_on = 1, lnp_t_took = 0, lnp_t_full = 0, lnp_t_t = fm1_ms, lnp_t_cap = 200u, lnp_t_wr = 0;
-        lnp_t_mr = lnp_t_mw, lnp_t_bwas = fm1_in.buttons;
+        lnp_t_mr = lnp_t_mw, lnp_t_mlost = 0, lnp_t_bwas = fm1_in.buttons;
 #if LNP_HW
         for (i = 0; i < FM1_NENC; i++)
             lnp_t_enc[i] = fm1_in.enc_last[i];
@@ -244,9 +246,11 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 9
         lnp_bk_u35(lnp_dh_draws | (uint32_t)lnp_dh_full << 31);   /* (bit 31: the table was full) */
         lnp_bk_u35(fm1_ms - lnp_dh_ms);
     } else if (sub == 6u) {
-        uint32_t f = irq_save(), w = lnp_t_mw;
+        uint32_t f = irq_save(), w = lnp_t_mw, lost = lnp_t_mlost;
+        lnp_t_mlost = 0;
         irq_restore(f);
-        ed_b((uint8_t)(w - lnp_t_mr));
+        ed_b((uint8_t)((w - lnp_t_mr) & 31u) | (uint8_t)(lost << 6));   /* (n <= 16; bit 6: marks dropped since the
+                                                         * last read, the ring full) */
         for (; lnp_t_mr != (uint8_t)w; lnp_t_mr++) {
             ed_b(lnp_t_mk[lnp_t_mr % LNP_T_NMK].type);
             ed_b(lnp_t_mk[lnp_t_mr % LNP_T_NMK].code & 127u);   /* (2 bytes: a NOTE is 128 + n, a PC 256 + n) */

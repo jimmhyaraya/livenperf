@@ -12,7 +12,7 @@ static const char *const LNP_RCN[LNP_RC] = {"FX", "SEL", "ENV", "LFO", "EDIT", "
                                             "PLAY", "REC", "OCT-", "OCT+", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4",
                                             "SELECT", "PRESETS", "ALGO", "FILTER", "SPACE", "DUST", "PUNCH"};
 static const uint8_t LNP_RDEF[LNP_RC - 14u] = {116, 117, 118, 119, 86, 87, 88, 3, 9, 14, 15};
-static uint8_t lnp_rsel, lnp_rask;                       /* GLO > REMOTE: the control picked; LEARN waits for SAVE */
+static uint8_t lnp_rsel;                                 /* GLO > REMOTE: the control picked */
 static uint16_t lnp_rpend;                               /* (what LEARN took, to be confirmed: 0x8000 | ch << 8 | code) */
 
 UI_SMALL static void lnp_rmt_sync(void)                  /* the codes in use (the ISR's look-up), the channels shared */

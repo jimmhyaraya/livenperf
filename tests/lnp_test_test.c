@@ -123,6 +123,12 @@ int main(void)
     lnp_t_mark(1u, 128u + 36u);
     T1(6);
     CHECK(rx_last[7] == 1u && (rx_last[9] | rx_last[10] << 7) == 164u, "MARKS: NOTE 36 (code 164, 2 bytes)");
+    for (n = 0; n < 20u; n++)                            /* (Auditor C4) the ring full: said in n's bit 6 */
+        lnp_t_mark(1u, n);
+    T1(6);
+    CHECK(rx_last[7] == (16u | 64u), "MARKS: 16, bit 6 (dropped) (%u)", rx_last[7]);
+    T1(6);
+    CHECK(rx_last[7] == 0u, "MARKS: the drop said once");
 
     /* STATE */
     CHECK(T1(7) == 0u, "STATE: rc 0");
