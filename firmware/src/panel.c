@@ -5,15 +5,28 @@
  * OCT+ while powering on), which asks for each label in turn. The learned
  * table lives in .noinit and, with FELUCCA_FLASH, in flash with the settings
  * (project.c). */
+#ifndef FM1_NBTN                         /* (host tests with their own input stand-ins: the FM-1's) */
+#define FM1_NBTN 14u
+#endif
+#ifndef FM1_NENC
+#define FM1_NENC 7u
+#endif
 /* (B_SCL: the button printed SEL, the key / scale button between FX and ENV) */
 enum { B_FX, B_SCL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC,
        B_OCTDN, B_OCTUP, NB };
 enum { EN_SELECT, EN_ALGO, EN_PRESET, EN_K1, EN_K2, EN_K3, EN_K4, NE };
 static const char *const B_NAME[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE",
                                         "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"};
+#if BOARD_SMK37
+/* SMK-37 Pro: the knobs as printed, in the SMK layout (PO 2026-12-06, Snoop37's "SMK"): K1-K4 KNOB 1-4, K5 MASTER
+ * (smk_input.h SMK_ENC_MASTER), K6 SELECT, K7 PRESETS, K8 ALGORITHM */
+static const char *const E_NAME[NE] = {"K6 SELECT", "K8 ALGORITHM", "K7 PRESETS", "K1", "K2", "K3", "K4"};
+#define PANEL_MAGIC 0x4C4E5331u          /* "LNS1" (LIVEnPERF, SMK-37 Pro): bump when PANEL_DEFAULT changes */
+#else
 static const char *const E_NAME[NE] = {"SELECT", "ALGORITHM", "PRESETS", "KNOB 1", "KNOB 2",
                                         "KNOB 3", "KNOB 4"};
 #define PANEL_MAGIC 0x50414E35u          /* "PAN5": bump when PANEL_DEFAULT changes */
+#endif
 
 typedef struct {
     uint32_t magic;
@@ -23,20 +36,34 @@ typedef struct {
 } panel_t;
 panel_t panel __attribute__((section(".noinit")));
 
+#if BOARD_SMK37
+/* SMK-37 Pro (smk_input.h button ids, confirmed on a unit by Snoop37; the printed SMK label -> the FM-1 function):
+ * FX = FX, SCALE = SEL, CHORD = ENV, NOTE REPEAT = LFO, PARA = EDIT, GLOBE = GLO, PATCH = HOME, BT = SAVE,
+ * ARP, SEQ as printed, SEQ PLAY = PLAY, SEQ REC = REC, OCTAVE- / + as printed. KNOB BANK, FADER BANK, < and > are
+ * the SMK's own (ui_input.c). Encoder e is the knob printed K(e + 1) (smk_input.h). HARDWARE CALIBRATION (OCT- + OCT+
+ * at power-on) re-teaches all of it. */
+static const panel_t PANEL_DEFAULT = {
+    PANEL_MAGIC,
+    {14, 8, 9, 7, 13, 10, 12, 11, 6, 15, 16, 17, 4, 5},
+    {5, 7, 6, 0, 1, 2, 3},                           /* SELECT = K6, ALGORITHM = K8, PRESETS = K7, KNOB 1-4 = K1-K4 */
+    {1, 1, 1, 1, 1, 1, 1},
+};
+#else
 static const panel_t PANEL_DEFAULT = {
     PANEL_MAGIC,
     {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1},   /* PLAY = 12, REC = 13 */
     {0, 1, 6, 2, 3, 4, 5},                           /* SELECT = enc 0, ALGORITHM = enc 1, PRESETS = enc 6 */
     {1, 1, 1, 1, 1, 1, 1},
 };
+#endif
 
 UI_SMALL static void panel_init(void)                     /* also after a flash load: ids are used as array indexes and shifts */
 {
     uint32_t i, ok = panel.magic == PANEL_MAGIC;
     for (i = 0; ok && i < NB; i++)
-        ok = panel.btn[i] < 14u;
+        ok = panel.btn[i] < FM1_NBTN;
     for (i = 0; ok && i < NE; i++)
-        ok = panel.enc[i] < 7u && (panel.dir[i] == 1 || panel.dir[i] == -1);
+        ok = panel.enc[i] < FM1_NENC && (panel.dir[i] == 1 || panel.dir[i] == -1);
     if (!ok)
         panel = PANEL_DEFAULT;
 }

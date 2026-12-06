@@ -2128,6 +2128,22 @@ static uint32_t key_lvl(void)
     return (b & dyn_bit[0]) ? LV_GHOST : (b & dyn_bit[1]) ? LV_HARD : LV_NORM;
 }
 
+#if BOARD_SMK37
+/* SMK-37 Pro (Snoop37): velocity keys and pads. A key's velocity (a pad: its white key's, smk_input.h), as KEY VELOCITY
+ * sets it (smk_vel.h); on the drum track it picks the level unless OCT- / OCT+ is held */
+static uint32_t key_vel(uint32_t k) { return vel_apply(vel_mode, fm1_in.key_vel[SMK_KEY_F3 + k]); }
+static uint32_t smk_vel_lvl(uint32_t v)            /* a velocity -> the drum level, unless OCT- / OCT+ is held */
+{
+    if (fm1_in.buttons & (dyn_bit[0] | dyn_bit[1]))
+        return key_lvl();
+    return vel_drum_lvl(v);
+}
+static uint32_t key_lvl_of(uint32_t k) { return smk_vel_lvl(key_vel(k)); }
+#else
+#define key_vel(k) 100u
+#define key_lvl_of(k) key_lvl()
+#endif
+
 /* CHORD+: the modifiers held (the black keys down in chord mode) */
 static uint32_t chord_mods(void)
 {
@@ -2277,7 +2293,7 @@ static void key_down(uint32_t k)
         return;
     }
     if (is_drum(t)) {                                 /* the drum track: the key's lane */
-        uint32_t lane = lane_of_key(k), lvl = key_lvl();
+        uint32_t lane = lane_of_key(k), lvl = key_lvl_of(k);
         kb_nt[k][0] = (uint8_t)lane;
         kb_n[k] = 1;
         if (layer == LY_ROLL) {
@@ -2322,9 +2338,9 @@ static void key_down(uint32_t k)
             in_chord = kb_n[k] > 1u ? kb_nt[k] : 0;
             in_chord_n = kb_n[k];
             in_chord_i = i;
-            input_on(t, kb_nt[k][i], 100);
+            input_on(t, kb_nt[k][i], key_vel(k));
             in_chord = 0;
-            midi_out_note(mc, (uint32_t)kb_nt[k][i], 100u);
+            midi_out_note(mc, (uint32_t)kb_nt[k][i], key_vel(k));
         }
         lnp_on_key_down(k, sel);                    /* (LIVEnPERF 6.4 LINK: the linked tracks too) */
         in_key = 0;
@@ -2421,10 +2437,63 @@ static void audition_block(void)
             trk_note_on(TDRUM, LANE_NOTE[l], lvl_vel((lv >> (2u * l)) & 3u, 100));
 }
 
+#if BOARD_SMK37
+/* the SMK's 10 keys beyond the FM-1's 27 (C3..E3 below, G#5..C6 above), in PLAY (Snoop37). A synth track: plain notes,
+ * chromatic from the FM-1 key map (53 = F3), with OCT and TRANS. The drum track: more drums (a white key a sound, a
+ * black key the white key's left of it): C3 KICK, D3 SNARE, E3 HAT below; A5 OPEN HAT, B5 CRASH, C6 RIDE above
+ * (G#5: COWBELL, G5's). Only the 16 lanes: songs stay FM-1 compatible. */
+static uint8_t ext_note[FM1_NKEY], ext_trk[FM1_NKEY];   /* note + 1 sounding, 0 = none; 0x80 | lane: a drum */
+static const int8_t EXT_LANE[FM1_NKEY] = {0, 0, 2, 2, 4, [32] = 15, [33] = 5, [34] = 5, [35] = 11, [36] = 12};
+static void ext_keys_block(void)
+{
+    int32_t e;
+    while ((e = smk_extkey_take()) >= 0) {
+        uint32_t k = (uint32_t)e >> 8, v = vel_apply(vel_mode, (uint32_t)e & 0xFFu), sel = song.sel % NTRK, mc;
+        track_t *t = &trk[sel];
+        if (k >= FM1_NKEY)
+            continue;                                     /* (the pads' other modes: lnp_smk.c, later) */
+        if (!v) {
+            if (ext_note[k] & 0x80u) {                    /* a drum key let go */
+                mc = trk_midi_ch(TRK_DRUM);
+                midi_out_note(mc, (uint32_t)LANE_NOTE[ext_note[k] & 15u], 0);
+                ext_note[k] = 0;
+            } else if (ext_note[k]) {
+                t = &trk[ext_trk[k] % NTRK];
+                mc = trk_midi_ch(ext_trk[k] % NTRK);
+                input_off(t, ext_note[k] - 1u);
+                midi_out_note(mc, ext_note[k] - 1u, 0);
+                ext_note[k] = 0;
+            }
+            continue;
+        }
+        if (layer_now() != LY_PLAY || ext_note[k])
+            continue;
+        if (is_drum(t)) {                                 /* more drums */
+            uint32_t lane = (uint32_t)EXT_LANE[k] & 15u, lvl = smk_vel_lvl(v);
+            ext_note[k] = (uint8_t)(0x80u | lane);
+            drum_input(lane, lvl, 0, 1);
+            midi_out_note(trk_midi_ch(TRK_DRUM), (uint32_t)LANE_NOTE[lane], lvl_vel(lvl, 100));
+            continue;
+        }
+        {
+            uint32_t n = (uint32_t)clamp(53 + (int32_t)k - (int32_t)SMK_KEY_F3 + 12 * song.octave + t->p[P_TRANS], 0, 127);
+            ext_note[k] = (uint8_t)(n + 1u);
+            ext_trk[k] = (uint8_t)sel;
+            mc = trk_midi_ch(sel);
+            input_on(t, n, v);
+            midi_out_note(mc, n, v);
+        }
+    }
+}
+#endif
+
 static void keyboard_block(void)
 {
     uint32_t cur = fm1_in.notes, ch = cur ^ kb_prev, k, r;
     audition_block();
+#if BOARD_SMK37
+    ext_keys_block();
+#endif
     /* (2.7: MUTE mode stays when EDIT is let go, until a black key again: the mutes at hand, live; 2.6 went back to
      * erasing) */
     if (!(layer_buttons() & ly_bit[LY_ROLL]))         /* ARP up (and not locked): the rolls end (the keys stay silent) */

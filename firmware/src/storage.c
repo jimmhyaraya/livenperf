@@ -54,6 +54,106 @@ static uint32_t st_crc32(const void *p, uint32_t n)   /* zlib CRC-32, 4 bits per
     return ~c;
 }
 
+#if BOARD_SMK37
+/* SMK-37 Pro (LIVEnPERF; Snoop37's store, DevOps' map, fm1_flash_map.h): every SLOOP object in FL_DATA 0x9D000..0xBAFFF
+ * (the stock VM), A/B neighbours: projects 0x9D000..0xA4FFF, user preset banks 0xA5000..0xA8FFF, autosave 0xA9000 /
+ * 0xAA000, FM6 bank 0xAB000 / 0xAC000, settings 0xAD000 / 0xAE000; the owner tag 0xAF000; 0xB0000..0xBAFFF spare.
+ * The setlist and the 9 song banks in FL_LNP 0xC2000..0xD5FFF, as the FM-1's (the same format: the editor and the app do
+ * not change). Never near BTIF / USRTRIM (0xC0000..0xC1FFF), the stock resources (0xF4000..) or key_mac (0xFF000) */
+#define ST_SMK_BASE 0x9D000u
+#define ST_SMK_SECTORS (2u * OBJ_SETLIST)
+#define ST_OWNER_OFF (ST_SMK_BASE + ST_SMK_SECTORS * ST_SECTOR)
+_Static_assert(OBJ_SETLIST == 9 && OBJ_SONG0 == OBJ_SETLIST + 1, "the SLOOP objects come first, then the songs");
+_Static_assert(ST_OWNER_OFF + ST_SECTOR <= FL_DATA_HI, "SMK store: past FL_DATA");
+_Static_assert(FL_LNP_LO + 2u * (OBJ_COUNT - OBJ_SETLIST) * ST_SECTOR == FL_LNP_HI, "SMK: the setlist and songs fill FL_LNP");
+UI_SMALL static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1) */
+{
+    static const uint8_t ORDER[OBJ_SETLIST] = {
+        [OBJ_PROJECT0] = 0, [OBJ_PROJECT0 + 1] = 1, [OBJ_PROJECT0 + 2] = 2, [OBJ_PROJECT0 + 3] = 3,
+        [OBJ_UPRESET0] = 4, [OBJ_UPRESET0 + 1] = 5, [OBJ_AUTOSAVE] = 6, [OBJ_FM6BANK] = 7, [OBJ_SETTINGS] = 8};
+    if (obj >= OBJ_SETLIST)
+        return FL_LNP_LO + ((obj - OBJ_SETLIST) * 2u + (copy & 1u)) * ST_SECTOR;
+    return ST_SMK_BASE + (ORDER[obj] * 2u + (copy & 1u)) * ST_SECTOR;
+}
+
+/* The owner of the store (Snoop37). Several FM-1 firmwares are ported to the SMK-37 with the same board layer and this
+ * same store area, each with its own object formats: a firmware must never parse another's data. The sector after the
+ * objects holds "SMK37DATA" + the firmware family ("LNP"). Ours: load as ever. Anything else (erased: the stock
+ * firmware's VM, or a SLOOP / Snoop37 store): clear the SLOOP objects and take the store. The songs (FL_LNP) check
+ * themselves (magic, type, CRC); calibration, BT pairing and key_mac are outside: never touched */
+static uint8_t st_owner_cleared;                /* (the UI may say so) */
+UI_SMALL static void st_owner_check(void)
+{
+    static const char FAM[] = "LNP";
+    uint8_t tag[16], want[16];
+    uint32_t i, ours = 1, s;
+    for (i = 0; i < 16u; i++)
+        want[i] = i < 9u ? (uint8_t)"SMK37DATA"[i] : i - 9u < sizeof FAM - 1u ? (uint8_t)FAM[i - 9u] : 0u;
+    if (st_read(ST_OWNER_OFF, tag, 16))
+        return;
+    for (i = 0; i < 16u; i++)
+        ours &= tag[i] == want[i];
+    if (ours)
+        return;
+    for (s = 0; s < ST_SMK_SECTORS; s++)
+        st_erase(ST_SMK_BASE + s * ST_SECTOR);
+    st_owner_cleared = 1;
+    st_erase(ST_OWNER_OFF);
+    st_prog(ST_OWNER_OFF, want, 16);
+}
+
+/* The stock firmware's mapping in USRFLASH (fm1_flash_map.h FL_STOCKTAG; Snoop37): global settings at 0xC2000 (magic
+ * A3 3A), 8 presets from 0xC3000, the end marker "usrdata\0" at 0xEAFF8. While the marker is there the stock firmware
+ * loads the area as it is and never rebuilds it, so after a return to stock our songs would be its mapping. So the
+ * marker's sector is erased (the stock firmware then rebuilds its factory mapping at its next start): before our first
+ * erase in USRFLASH (felucca.c fl_erase4k_quiet: st_stock_touch), and at boot when the marker sits over data that is
+ * not the stock mapping (st_stock_boot). An intact stock mapping stays as it is until a song or a sample is stored */
+static int st_stock_tagged(void)
+{
+    static const uint8_t TAG[8] = {'u', 's', 'r', 'd', 'a', 't', 'a', 0};
+    uint8_t t[8];
+    uint32_t i;
+    if (st_read(FL_STOCKTAG_OFF, t, 8))
+        return 0;
+    for (i = 0; i < 8u; i++)
+        if (t[i] != TAG[i])
+            return 0;
+    return 1;
+}
+static int st_stock_intact(void)                /* the marker over the stock layout (none of our data there) */
+{
+    static const uint32_t PRESET[2] = {0xC3000u, 0xD7000u};   /* presets 0, 4 */
+    uint8_t b[9];
+    uint32_t k, i;
+    if (!st_stock_tagged() || st_read(FL_USRF_LO, b, 2) || b[0] != 0xA3u || b[1] != 0x3Au)
+        return 0;
+    for (k = 0; k < 2u; k++) {
+        if (st_read(PRESET[k], b, 9))
+            return 0;
+        for (i = 5; i < 9u; i++)
+            if (b[i] & 0x80u)
+                return 0;                       /* not a preset's key notes (erased, or ours) */
+    }
+    return 1;
+}
+static void st_stock_release(void)              /* erase the marker's sector (later calls: nothing to do) */
+{
+    if (st_stock_tagged())
+        st_erase(FL_STOCKTAG_LO);
+}
+static void st_stock_touch(uint32_t off)        /* an erase at off: in USRFLASH, the marker first */
+{
+    if (off >= FL_USRF_LO && off < FL_USRF_HI)
+        st_stock_release();
+}
+static void st_stock_boot(void)                 /* the marker over data that is not the stock mapping: released */
+{
+    if (st_stock_tagged() && !st_stock_intact())
+        st_stock_release();
+}
+#else
+static void st_owner_check(void) {}
+static void st_stock_boot(void) {}
 UI_SMALL static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1) */
 {
     if (obj == OBJ_SETTINGS)
@@ -70,6 +170,7 @@ UI_SMALL static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset
         return 0xDC000u + (obj - OBJ_UPRESET0) * 2u * ST_SECTOR + copy * ST_SECTOR;
     return 0x97000u + (obj - OBJ_PROJECT0) * 2u * ST_SECTOR + copy * ST_SECTOR;
 }
+#endif /* BOARD_SMK37 */
 
 #include "scratch.h"                          /* sloop-lab: the payload buffer is the main loop's shared scratch */
 #define st_buf (main_scratch.st)

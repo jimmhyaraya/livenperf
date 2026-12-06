@@ -21,13 +21,17 @@ jobs:
       # build.sh is not executable in git (mode 644, as in SLOOP): run it through sh
       # release/v* and release-check also make the hardware tests' build first (LNP_TEST=1, cmd 98 TEST:
       # felucca-X.Y-test.fwsc, for tools/hil/ only; an artifact, never on a Release), then the release's, last, so
-      # build/felucca.bin and the size report are the release's
+      # build/felucca.bin and the size report are the release's. The SMK-37 Pro's two (BOARD=smk37, Jim 2026-12-06:
+      # livenperf-smk37-X.Y-test.fwsc, livenperf-smk37-X.Y.fwsc) go first, the FM-1's after them
       build: |
         case "$GITHUB_REF_NAME" in
-        release/v*) LNP_TEST=1 sh ./build.sh --release "${GITHUB_REF_NAME#release/v}" &&
-                    sh ./build.sh --release "${GITHUB_REF_NAME#release/v}"; exit $? ;;
+        release/v*) V="${GITHUB_REF_NAME#release/v}"
+                    LNP_TEST=1 BOARD=smk37 sh ./build.sh --release "$V" && BOARD=smk37 sh ./build.sh --release "$V" &&
+                    LNP_TEST=1 sh ./build.sh --release "$V" && sh ./build.sh --release "$V"; exit $? ;;
         esac
-        if [ "$GITHUB_REF_NAME" = release-check ]; then LNP_TEST=1 sh ./build.sh --release 0.0 && sh ./build.sh --release 0.0
+        if [ "$GITHUB_REF_NAME" = release-check ]; then
+          LNP_TEST=1 BOARD=smk37 sh ./build.sh --release 0.0 && BOARD=smk37 sh ./build.sh --release 0.0 &&
+          LNP_TEST=1 sh ./build.sh --release 0.0 && sh ./build.sh --release 0.0
         else sh ./build.sh; fi
       packages: build/*.fwsc
       # the full suite is long: on release branches only. It tests build/felucca.fwsc (the development build, as in
@@ -49,4 +53,11 @@ jobs:
           "$JIELI_TOOLCHAIN/common/bin/objdump" -t build/felucca.elf | python3 tools/lnp_size.py | sed 's/^lnp_size:/lnp_size_test:/' || true
           sh ./build.sh > /dev/null 2>&1 || true
         else echo "lnp_size_test: the LNP_TEST=1 build failed"; fi
+        # the SMK-37 Pro (BOARD=smk37): its release and test builds, their app sizes (its app slot: 0x97400 = 619,520 B)
+        for t in 0 1; do
+          if LNP_TEST=$t BOARD=smk37 sh ./build.sh > /tmp/smk$t.log 2>&1; then
+            ls -l build/felucca.bin | awk -v t=$t '{print "lnp_size_smk" (t == "1" ? "_test" : "") ": app " $5 " B of 619520"}'
+          else echo "lnp_size_smk: the BOARD=smk37 LNP_TEST=$t build failed"; tail -30 /tmp/smk$t.log; fi
+        done
+        sh ./build.sh > /dev/null 2>&1 || true
         echo "branch build: the tests run on tags"

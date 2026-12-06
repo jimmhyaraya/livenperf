@@ -615,7 +615,7 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
         lnp_show_list ^= 1u;
         ui.force = 1;
     }
-    for (id = 0; id < 14u; id++) {
+    for (id = 0; id < FM1_NBTN; id++) {
         uint32_t b;
         if (!((pressed >> id) & 1u))
             continue;
@@ -1119,11 +1119,10 @@ UI_SMALL static void lnp_show_leds(uint8_t *nl, uint8_t *dl)
     static const uint8_t ON[] = {B_EDIT, B_GLO, B_REC, B_HOME, B_OCTDN, B_OCTUP, B_ENV, B_LFO, B_SEQ};
     uint32_t b, i;
     for (b = 0; b < NB; b++) {
-        uint8_t q = led_pos[panel.btn[b]];
-        if (q == 0xFF || b == B_PLAY)
+        if (b == B_PLAY)
             continue;
-        nl[q >> 3] &= (uint8_t)~(1u << (q & 7u));
-        dl[q >> 3] &= (uint8_t)~(1u << (q & 7u));
+        led_clr(nl, panel.btn[b]);
+        led_clr(dl, panel.btn[b]);
     }
     for (i = 0; i < sizeof ON; i++)
         led_put(dl, panel.btn[ON[i]], 1);                /* (the glow: these work) */

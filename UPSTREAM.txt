@@ -46,6 +46,8 @@ lnp_seq.c      the sequencer's hooks; included at the end of seq.c
 lnp_ui.h       state and names in the interface; included once, by ui.c
 lnp_ui.c       the interface's hooks; included at the end of ui_input.c (the last interface file)
 splash.c       the boot screen (LIVEnPERF's since 0.1; SLOOP's file name kept)
+lnp_smk.c      the SMK-37 Pro build only (BOARD_SMK37=1): the pads' colours (the tracks' notes and the scale),
+               the hooks for the pads, faders and pressure (lnp_smk_leds, lnp_smk_poll); lnp.c includes it
 
 
 3. THE HOOKS: ONE CALL EACH IN AN INHERITED FILE
@@ -199,6 +201,29 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   web/emu/livenperf_web.c (the screen's hash on their lcd stand-ins, off unless asked).
 
 
+4e. The SMK-37 Pro build (BOARD_SMK37=1, tools/build.py BOARD=smk37; the FM-1 build compiles none of it and is
+  unchanged). One code base, two packages (livenperf-X.Y.fwsc, livenperf-smk37-X.Y.fwsc). Board support from Snoop37
+  (genkigenki/sloop-fm1, snoop37 259c7bb, M. Geisler, GPL-3.0; diff against its base 4ec1ac8), section 5.
+  - hal/fm1_flash_map.h (new): the flash map per board; hal/fm1_flash.h takes it (FL_GUARD: the SMK's protected
+    ranges refused by the driver itself); hal/fm1_flash_id.h: the JEDEC list per board (SMK 0xEB6014, 0x856014).
+  - hal/fm1_lcd_hw.h: the SMK's LCD pins (SPI1 group A, no backlight) and the pad LEDs on group B; lcd.c: the SMK's
+    panel init, padled_set / padled_flush. hal/fm1_cc.h: BOARD_SMK37, SMK_MODEL. hal/fm1_input.h: FM1_NBTN,
+    FM1_OCT_BOTH (bootguard.h uses them).
+  - felucca.c: smk_input.h in place of fm1_input.h, no fm1_adc.h, no UART MIDI IN (TRS = MIDI OUT, smk_uart_tx.h /
+    smk_midi_out.h), smk_vel.h / smk_wheel.h; the identity "SMK-37 Pro_900"; st_erase also the stock marker sector.
+  - main.c: the wheels (smk_wheels -> voice.c perf_bend / perf_modw, the selected track), the TRS MIDI OUT's tick,
+    the velocity trim, the pads' flush. seq.c: key velocity (key_vel), the 10 keys outside the FM-1's 27
+    (ext_keys_block). usb.c midi_out_event: the TRS jack too.
+  - storage.c: the SLOOP objects in 0x9D000.., LIVEnPERF's setlist and songs in 0xC2000-0xD5FFF, the owner tag
+    ("SMK37DATA" + "LNP") and the stock "usrdata" marker (st_owner_check, st_stock_*; project.c persist_boot calls
+    them, empty on the FM-1). eng_sample.c: one user sample slot (0xD6000). ota.c: staging 0xBB000, the SMK's parm
+    id and board checks. loader/: the SMK's app and recovery ranges.
+  - panel.c / ui_input.c / lnp_stage.c: 18 buttons and 8 encoders (FM1_NBTN, FM1_NENC; the SMK's default map), one
+    LED byte per id (led_put / led_clr). lnp_test.c: the SMK's controls in TEST.
+  - tools/build.py, fm1pkg_make.py, fm1_install.py: BOARD=smk37, its package and the Pro's flash part.
+    .github/workflows/release.yml: both boards built (sizes as lnp_size_smk lines). tests/smk_flash_test.c: no
+    write reaches 0x0-0x3FFF, 0xC0000-0xC1FFF, 0xEB000-0xF3FFF, 0xF4000-0xFDFFF or 0xFF000+ (DevOps).
+
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
 Felucca (Leo Kuroshita / Hugelton Instruments; ported into SLOOP from Felucca 1.0 to 1.6.1, see SLOOP's README),
@@ -211,6 +236,9 @@ as SLOOP 2.8.5 left it:
 SLOOP's own (2.x):
   arranger.c arranger.h arranger_scene.c bootguard.h drum_synth.c editor_dsyn.c (2.5) editor_live.c (2.7)
   fm1_flash_id.h preset_trim.h punch.c recovery.c uac_fir.h ui_layers.c ui_song.c ui_studio.c ui_vis.c (2.4)
+Snoop37 (genkigenki/sloop-fm1, snoop37 259c7bb, M. Geisler; the SMK-37 Pro build only):
+  firmware/hal/smk_input.h smk_uart_tx.h; firmware/src/smk_midi_out.h smk_padlight.h smk_vel.h smk_wheel.h
+  (BEND_DEF 2); the SMK parts of fm1_lcd_hw.h, fm1_flash_map.h, lcd.c, tools/build.py, fm1pkg_make.py, fm1_install.py
 SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee by Kerem Kilic):
   cpu1.c cpu1.h scratch.h; firmware/hal/fm1_cpu1.S fm1_cpu1.h
 

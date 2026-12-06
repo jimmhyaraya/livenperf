@@ -41,11 +41,21 @@ static uint32_t pow2_q16(int32_t d16)
  * smp_zone_t layout (off relative to the slot's data at +512) + IMA ADPCM data. */
 #include "../hal/fm1_xip.h"   /* relative: hostsim includes this file too */
 #define SMP_USER_SLOTS 4
+#define SMP_USER_SIZE 0x14000u
+#if BOARD_SMK37
+/* SMK-37 Pro (LIVEnPERF, DevOps' map): one user slot, USR1, in the former stock USR2 0xD6000..0xE9FFF (FL_SMP); USR2..4
+ * have no flash (their offset a dummy no flash window accepts) */
+#define LNP_SMP_SLOTS 1u
+#define SMP_USER_BASE 0xD6000u
+#define SMP_USER_OFF(k) ((k) < LNP_SMP_SLOTS ? SMP_USER_BASE : 0xEA000u)
+#include "../hal/fm1_flash_map.h"   /* (FL_SMP: macros only) */
+_Static_assert(SMP_USER_BASE == FL_SMP_LO && SMP_USER_BASE + SMP_USER_SIZE == FL_SMP_HI, "SMK: the user slot is FL_SMP");
+#else
 #define LNP_SMP_SLOTS 3u                            /* LIVEnPERF: USR1..USR3 (USR4: the songs, lnp_song.c) */
 #define SMP_USER_BASE 0xA0000u                      /* USR1..USR3: 0xA0000..0xDBFFF */
 #define SMP_USER4_BASE 0xE7000u                     /* USR4 (2.4): the free flash after the FM6 bank, 0xE7000..0xFAFFF */
-#define SMP_USER_SIZE 0x14000u
 #define SMP_USER_OFF(k) ((k) < 3u ? SMP_USER_BASE + (k) * SMP_USER_SIZE : SMP_USER4_BASE)
+#endif
 #define SMP_USER_DATA 512u
 #define SMP_USER_MAGIC 0x504D5346u                  /* "FSMP" */
 #define SMP_NALL (SMP_NSETS + SMP_USER_SLOTS)

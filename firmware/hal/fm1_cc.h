@@ -8,3 +8,14 @@
 #pragma once
 
 #define FM1_INLINE static inline __attribute__((always_inline))
+
+/* LIVEnPERF (from Snoop37, genkigenki/sloop-fm1 snoop37 259c7bb, GPL-3.0): the target board. 0 = M-Vave FM-1 (the
+ * default), 1 = M-Vave SMK-37 Pro (the same AC791N, SPL and update loader; another panel, flash map and flash part).
+ * build.py sets it from BOARD=smk37. SMK_MODEL: the model name the SMK build reports (SMK-37 Pro, SMK-37 Elite and
+ * MKE-P37 are one keyboard under three names; M-Vave's updater only takes a unit's own package) */
+#ifndef BOARD_SMK37
+#define BOARD_SMK37 0
+#endif
+#if BOARD_SMK37 && !defined(SMK_MODEL)
+#define SMK_MODEL "SMK-37 Pro"
+#endif

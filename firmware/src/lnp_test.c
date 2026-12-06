@@ -102,10 +102,22 @@ static void lnp_t_poll(void)                             /* lnp_poll, the main l
 #if LNP_HW
     {                                                    /* a real button, key or knob: the person wins */
         uint32_t p, r, real = 0;
+#if BOARD_SMK37
+        (void)r;                                         /* SMK-37: a keybed key, a button row (5, 6) or a pad down */
+        if (fm1_in.keys)
+            real = 1;
+        for (p = 0; p < FM1_NCOL; p++)
+            if (fm1_in.raw[p] & 0x60u)
+                real = 1;
+        for (p = 0; p < SMK_NPAD; p++)
+            if (fm1_in.pad_st[p])
+                real = 1;
+#else
         for (p = 0; p < FM1_NCOL; p++)
             for (r = 1; r < 5u; r++)
                 if (FM1_KEYMAP[r][p] >= 0 && ((fm1_in.raw[p] >> r) & 1u))
                     real = 1;
+#endif
         for (p = 0; p < FM1_NENC; p++)
             if (fm1_in.enc_last[p] != lnp_t_enc[p])
                 real = 1, lnp_t_enc[p] = fm1_in.enc_last[p];

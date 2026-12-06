@@ -310,4 +310,5 @@ engines reached through pointers (the heaviest adds about 1.3 KB), of 7.9 KB and
 CREDITS
 -------
 SLOOP by isod89. Felucca by Leo Kuroshita (@kurogedelic), Hügelton Instruments.
+SMK-37 Pro board support: Snoop37 by genkigenki (M. Geisler).
 And every project credited in CREDITS / LICENSES.
