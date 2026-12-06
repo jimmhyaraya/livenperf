@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
+// the setlist last: contract v1 section 3). A file on the computer holds the same objects.
+import { LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js";
+import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js";
+
+const SONG_IDS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);
+const ALL_IDS = [...SONG_IDS, LNP.OBJ_SETLIST];
+const eq = (a, b) => a && b && a.length === b.length && a.every((x, i) => x === b[i]);
+
+// what the editor shows of an object (its decoded fields), to tell a change the person could see from one they could not
+function shown(id, d) {
+  const strip = (o) => JSON.stringify(o, (k, v) => (k === "raw" || k === "len" || k === "rsv" ? undefined : v));
+  return id === LNP.OBJ_SETLIST ? strip(decodeSetobj(d)) : strip(decodeBank(d, id - LNP.OBJ_SONG0));
+}
+export class Store {
+  constructor() { this.clear(); }
+  clear() {
+    this.info = null;
+    this.songs = Array.from({ length: LNP.SONGS }, (_, k) => decodeBank(null, Math.floor(k / 3))[k % 3]);
+    this.setobj = decodeSetobj(null);
+    this.base = new Map();              // id -> the bytes as last read from / sent to the device (or loaded from a file)
+    this.source = null;                 // "device" | "file" | null
+    this.devCrc = new Map();
+    this.devRaw = new Map();            // id -> the device's bytes as read (to see what changed there before a send)            // id -> the CRC the device listed when it was read (sent: what was written)
+    this.bad = new Set();               // objects of a length this editor does not know: shown empty, never sent
+  }
+  bankBytes(b) { return encodeBank(this.songs.slice(b * LNP.PER_BANK, (b + 1) * LNP.PER_BANK)); }
+  objectBytes(id) { return id === LNP.OBJ_SETLIST ? encodeSetobj(this.setobj) : this.bankBytes(id - LNP.OBJ_SONG0); }
+  // the objects whose bytes differ from what the device has
+  changed() { return ALL_IDS.filter((id) => !this.bad.has(id) && !eq(this.objectBytes(id), this.base.get(id))); }
+  // a length the firmware stores: a bank 0 or 3,840; the setlist 0, one of its older sizes, or the current one
+  static knownLength(id, len) {
+    const S = LNP.SETOBJ;
+    return len === 0 || (id === LNP.OBJ_SETLIST ? [S.ugr, S.ped, S.ext, S.size, S.sizeRmt].includes(len) : len === LNP.BANK_SIZE);
+  }
+  get dirty() { return !!this.source && this.changed().length > 0; }   // (nothing read or opened yet: nothing to lose)
+  // what the person changed, counted as they see it: each song, the set's order, each song's parts, each groove,
+  // the pedal map and play settings
+  changeCount() {
+    let n = 0;
+    if (!this.source) return 0;
+    for (let b = 0; b < LNP.BANKS; b++) {
+      const id = LNP.OBJ_SONG0 + b, cur = this.objectBytes(id), base = this.base.get(id) || new Uint8Array(LNP.BANK_SIZE);
+      for (let i = 0; i < LNP.PER_BANK; i++) if (!eq(cur.subarray(i * LNP.SONG_SIZE, (i + 1) * LNP.SONG_SIZE), base.subarray(i * LNP.SONG_SIZE, (i + 1) * LNP.SONG_SIZE))) n++;
+    }
+    const S = LNP.SETOBJ, cur = this.objectBytes(LNP.OBJ_SETLIST), base = this.base.get(LNP.OBJ_SETLIST);
+    if (!base) return n + 1;
+    const diff = (a, z) => !eq(cur.subarray(a, z), base.subarray(a, z));
+    if (diff(0, 5) || diff(8, 40)) n++;                                       // the order
+    for (let k = 0; k < LNP.SONGS; k++) if (diff(S.scn + k * 128, S.scn + (k + 1) * 128)) n++;   // a song's parts
+    for (let g = 0; g < LNP.UGR; g++) if (diff(S.ugr + g * 32, S.ugr + (g + 1) * 32)) n++;      // a groove
+    if (diff(5, 8) || diff(S.ped, cur.length)) n++;                               // pedals and play
+    return n;
+  }
+  setObjects(objs) {                    // Map id -> bytes (missing: empty)
+    this.songs = this.songs.slice();                     // (a new array: read(keep) holds on to the old one)
+    for (let b = 0; b < LNP.BANKS; b++) {
+      const d = objs.get(LNP.OBJ_SONG0 + b);
+      decodeBank(d && d.length ? d : null, b).forEach((s, i) => { this.songs[b * 3 + i] = s; });
+    }
+    const so = objs.get(LNP.OBJ_SETLIST);
+    this.setobj = decodeSetobj(so && so.length ? so : null);
+    this.base = new Map(ALL_IDS.map((id) => [id, objs.get(id) && objs.get(id).length ? objs.get(id) : null]));
+  }
+  // keep: the working copy stays (changes not sent yet); only what the device has is read, to compare with
+  async read(rq, progress = () => {}, keep = false) {
+    const info = await readInfo(rq);
+    const items = (await bkList(rq)).filter((it) => ALL_IDS.includes(it.id));
+    const bad = new Set(items.filter((it) => !Store.knownLength(it.id, it.len)).map((it) => it.id));
+    const total = items.reduce((s, it) => s + it.len, 0) || 1;
+    let done = 0;
+    const objs = new Map();
+    for (const it of items) if (it.len && !bad.has(it.id)) objs.set(it.id, await bkRead(rq, it, (n) => progress((done += n) / total)));
+    this.info = info;
+    this.bad = bad;
+    this.devCrc = new Map(ALL_IDS.map((id) => [id, (items.find((it) => it.id === id) || { crc: 0 }).crc]));
+    this.devRaw = new Map(ALL_IDS.map((id) => [id, objs.get(id) || null]));
+    const work = keep ? { songs: this.songs, setobj: this.setobj } : null;
+    this.setObjects(objs);
+    this.source = "device";
+    // the base is what the device has, as the editor writes it (its own load fills in the same defaults: a song's
+    // parts never stored read as part 1), so only what the person changes counts and is sent
+    for (const id of ALL_IDS) this.base.set(id, this.objectBytes(id));
+    if (work) Object.assign(this, work);
+    for (const id of bad) for (let i = 0; i < LNP.PER_BANK && id !== LNP.OBJ_SETLIST; i++) this.songs[(id - LNP.OBJ_SONG0) * 3 + i].bad = true;
+    return info;
+  }
+  // banks first, the setlist last; a slot in the set that points to an empty song is dropped (the device does it too)
+  // force: write even when the device changed since it was read (W-B1: otherwise error "changedOnDevice").
+  // A failure in the middle tells what was written (error.done): banks go before the set, so that state is valid
+  async send(rq, progress = () => {}, force = false) {
+    this.setobj.set.slot = this.setobj.set.slot.filter((k) => this.songs[k] && this.songs[k].used);
+    const ids = this.changed().sort((a, b) => (a === LNP.OBJ_SETLIST) - (b === LNP.OBJ_SETLIST));
+    if (!ids.length) return ids;
+    if (this.source === "device" && !force) {
+      const now = new Map((await bkList(rq)).map((it) => [it.id, it.crc]));
+      let moved = ids.filter((id) => (now.get(id) ?? 0) !== (this.devCrc.get(id) ?? 0));
+      // what changed there may be only what the editor does not show (the FM-1 keeps its SHOW state, the PUNCH effect,
+      // its own marks in the setlist): taken in silently, the person's edits on top; anything the editor shows: asked
+      const quiet = [];
+      for (const id of moved) {
+        const it = { id, len: (await bkList(rq)).find((x) => x.id === id)?.len ?? 0, crc: now.get(id) };
+        if (!Store.knownLength(id, it.len)) continue;
+        let d = null;
+        try { d = it.len ? await bkRead(rq, it) : null; }
+        catch (e) { if (e.key === "stale") e.key = "staleSend"; throw e; }   // (QA: it changed while sending, not reading)
+        if (shown(id, d) !== shown(id, this.devRaw.get(id) || null)) continue;
+        if (id === LNP.OBJ_SETLIST) { const so = decodeSetobj(d); this.setobj.raw = so.raw; this.setobj.set.rsv = so.set.rsv; }
+        else decodeBank(d, id - LNP.OBJ_SONG0).forEach((x, i) => { this.songs[x.slot].raw = x.raw; });
+        this.devRaw.set(id, d); this.devCrc.set(id, it.crc); quiet.push(id);
+        // (QA: the base follows the device, or its marks would count as a change of the person's)
+        this.base.set(id, id === LNP.OBJ_SETLIST ? encodeSetobj(decodeSetobj(d)) : encodeBank(decodeBank(d, id - LNP.OBJ_SONG0)));
+      }
+      moved = moved.filter((id) => !quiet.includes(id));
+      if (moved.length) throw Object.assign(new DeviceError("changedOnDevice", `changed on the device: ${moved.join(", ")}`), { ids: moved });
+    }
+    const blobs = ids.map((id) => [id, this.objectBytes(id)]);
+    const total = blobs.reduce((s, [, d]) => s + d.length, 0) || 1;
+    let done = 0;
+    const written = [];
+    for (const [id, d] of blobs) {
+      try { await bkWrite(rq, id, d, (n) => progress((done += n) / total)); }
+      catch (e) { e.done = written; e.left = ids.filter((x) => !written.includes(x)); throw e; }
+      this.base.set(id, d);
+      this.devCrc.set(id, crc32(d)); this.devRaw.set(id, d);
+      written.push(id);
+    }
+    return ids;
+  }
+  toFile() {
+    const b64 = (d) => btoa(String.fromCharCode(...d));
+    return { format: "livenperf-backup", version: 1, firmware: this.info ? this.info.version : null, date: new Date().toISOString(),
+      objects: ALL_IDS.map((id) => { const d = this.objectBytes(id); return { id, len: d.length, crc: crc32(d), data: b64(d) }; }) };
+  }
+  // keepMaps: the pedal map, the SHOW channel and the MIDI remote's map stay this FM-1's (a set from someone else)
+  fromFile(f, keepMaps = false) {
+    // (QA E13b: "this FM-1's maps" are the device's, as last read or sent, not the working copy's)
+    const devSet = this.source === "device" && this.base.get(LNP.OBJ_SETLIST);
+    const prev = devSet ? decodeSetobj(devSet) : this.setobj;
+    if (!f || f.format !== "livenperf-backup" || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
+    const objs = new Map();
+    for (const o of f.objects) {
+      if (!ALL_IDS.includes(o.id)) continue;               // (SLOOP's objects in a full backup: not this editor's)
+      const d = Uint8Array.from(atob(o.data), (c) => c.charCodeAt(0));
+      if (d.length !== o.len || crc32(d) !== o.crc) throw new Error("badFile");
+      objs.set(o.id, d);
+    }
+    // a file replaces the working copy, but the device still has what it had: keep the device's base for SEND
+    const base = this.base;
+    this.setObjects(objs);
+    if (this.source === "device") this.base = base;
+    else this.source = "file";
+    if (keepMaps && prev) {
+      const S = LNP.SETOBJ, so = this.setobj;
+      so.ped = prev.ped.slice(); so.pcOn = prev.pcOn; so.midi = { ...prev.midi };
+      const raw = new Uint8Array(Math.max(S.size, prev.raw.length));
+      raw.set(so.raw.subarray(0, S.size)); raw.set(prev.raw.subarray(S.size), S.size);   // (rmt[]: the device's)
+      raw[6] = prev.raw[6];                                                            // (the old SHOW channel)
+      so.raw = raw; so.orig = { ...so.orig, pcOn: so.pcOn, midi: { ...so.midi } };
+    }
+  }
+}

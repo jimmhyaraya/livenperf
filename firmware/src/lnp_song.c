@@ -190,9 +190,12 @@ static uint32_t lnp_flash_max, lnp_flash_n;
 /* the staging buffer (project.c up_stage, proj_tmp) is the editor's too: BK_PUT gathers an object there, LIST keeps
  * the working project's snapshot (object 0) there (editor.c, the same two flags: tentative definitions). A save on the
  * unit takes it: the transfer is cut off, the editor answered rc 5 (it sends again, Auditor B2) instead of a CRC wrong */
+static uint32_t lnp_bk_rd;                               /* the editor's last LIST or GET (lnp_bk.c) */
 #if FELUCCA_FLASH
 static uint8_t ed_bk_valid, ed_bk_put;
-#define LNP_ED_STAGING() (ed_bk_put)
+/* the snapshot of 0 kept while the editor reads (3 s after its last LIST or GET): the unsaved check waits, after
+ * that it takes the buffer and the snapshot is gone (GET: rc 5, LIST again) instead of a CRC wrong (App Developer) */
+#define LNP_ED_STAGING() (ed_bk_put || (ed_bk_valid && fm1_ms - lnp_bk_rd < 3000u))
 #else
 #define LNP_ED_STAGING() 0
 #endif

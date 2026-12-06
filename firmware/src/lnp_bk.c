@@ -89,6 +89,7 @@ UI_SMALL static int lnp_bk_set_ok(const lnp_setobj_t *o, uint32_t n)
  * shows; stopped and out of Show only (in Show nothing is saved: what is stored is read) */
 UI_SMALL static void lnp_on_bk_list(void)
 {
+    lnp_bk_rd = fm1_ms;                                  /* (the snapshot taken now: kept while the editor reads) */
     if (song.playing || transport_req || lnp_show)
         return;
     if (lnp_hdr_t0 && lnp_cur != LNP_NONE)
@@ -96,6 +97,7 @@ UI_SMALL static void lnp_on_bk_list(void)
     if (lnp_set_dirty || !lnp_setobj_xip || lnp_setobj_len != sizeof(lnp_setobj_t))
         lnp_set_save();                                  /* (an older or missing object: the editor gets the whole one) */
 }
+UI_SMALL static void lnp_on_bk_get(void) { lnp_bk_rd = fm1_ms; }   /* BK_GET: the editor still reads */
 UI_SMALL static int lnp_on_bk_id(uint32_t id) { return (id >= LNP_BK_SET && id <= LNP_BK_SET + LNP_BANKS) || id == LNP_BK_FAV; }
 UI_SMALL static const uint8_t *lnp_on_bk_obj(uint32_t id, uint32_t *len)   /* 0: not ours */
 {

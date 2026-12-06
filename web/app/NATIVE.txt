@@ -1,0 +1,23 @@
+LIVEnPERF Companion - the native app (plan and contract; nothing native is built yet)
+
+Why native on iPhone: no browser on iOS has Web MIDI or WebUSB (all of them use Safari's engine), and Capacitor's
+web view on iOS is that same engine. So the native app adds one MIDI module per platform; the web code stays as is.
+
+Shell: Capacitor, with docs/app as its web content (minus the emulator, which is GPLv3 and stays on the web).
+
+Plugin "LnpMidi" (the only native code). js/midi/native.js uses it when window.Capacitor.Plugins.LnpMidi exists.
+  list()               -> {ports: [{id, name}]}   USB MIDI ports with an input and an output, connected now
+  open({id})           -> {}                       rejects when the port is not there
+  send({id, data})     -> {}                       data: number[], one complete message (a SysEx frame F0..F7)
+  close({id})          -> {}
+  event "message"      {id, data: number[]}        one complete message (SysEx reassembled from USB packets)
+  event "state"        {id, state: "connected" | "disconnected"}
+  iOS:      CoreMIDI (MIDIClientCreateWithBlock, MIDIInputPortCreateWithProtocol, MIDISendEventList / MIDISend);
+            the FM-1 is class compliant, so no driver. Notifications give "state".
+  Android:  android.media.midi (MidiManager, DeviceCallback for "state", MidiInputPort / MidiOutputPort);
+            needs the USB host feature (USB-C OTG).
+
+To decide before the stores (not blocking the web version):
+  - Licence of the app's code for the App Store (asked to Jim on 2026-12-06).
+  - Keep the screen awake on stage; behaviour when the app goes to the background (iOS suspends it; it reconnects
+    on return, already handled by conn.js on visibility).
