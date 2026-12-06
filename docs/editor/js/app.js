@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=04d0c8c1";
-import { Store } from "./store.js?v=04d0c8c1";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=04d0c8c1";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=04d0c8c1";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=04d0c8c1";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=04d0c8c1";
-import * as BK from "./backup.js?v=04d0c8c1";
-import { UP, soundFile, readSoundFile, soundNeeds, decodeUpBank, encodeUpBank, mapByCount, upName } from "./soundfile.js?v=04d0c8c1";
-import { bkList, bkRead, bkWrite } from "./proto.js?v=04d0c8c1";
-import { SoundEditor, groupsFor } from "./sound.js?v=04d0c8c1";
+import { STR } from "./i18n.js?v=21a2873c";
+import { Store } from "./store.js?v=21a2873c";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=21a2873c";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=21a2873c";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=21a2873c";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=21a2873c";
+import * as BK from "./backup.js?v=21a2873c";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, decodeUpBank, encodeUpBank, mapByCount, upName } from "./soundfile.js?v=21a2873c";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=21a2873c";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, rootFromName } from "./samples.js?v=21a2873c";
+import { FM6 } from "./fm6.js?v=21a2873c";
+const SMP_SLOTS = SMP_P.SLOTS;
+import { SoundEditor, groupsFor } from "./sound.js?v=21a2873c";
 
-export const EDITOR_VERSION = "0.5.0";
+export const EDITOR_VERSION = "0.6.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -523,28 +526,56 @@ function helpTab() {
 }
 
 // ------------------------------------------------- sounds to share (.lnpsound) ---
-// one sound or a pack, from a song or from the unit's USER presets; see js/soundfile.js
-const fileSafe = (n) => String(n || "sound").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 _-]/g, "").trim().replace(/ +/g, "-") || "sound";
-function exportSounds(list, name) {
-  const f = soundFile(list, st.info || { engines: [], pcount: list[0].np, pe0: list[0].np - 8 });
-  const blob = new Blob([JSON.stringify(f, null, 1)], { type: "application/json" });
-  const a = h("a", { href: URL.createObjectURL(blob), download: `${fileSafe(name)}.lnpsound` });
+// one sound or a pack, from a song or from the unit's USER presets; see js/soundfile.js. With a device, what a sound uses
+// of its unit (a USR sample, an FM6 bank patch) can travel with it, and goes to the slot the person picks on import
+const fileSafe = (n) => String(n || "sound").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9 _-]/g, "").trim().replace(/ +/g, "-") || "sound";
+const SHARED_ENG = new Set(["SAMPLE", "GRAIN", "SLICE", "FM6", "DRUM"]);
+const engOf = (d) => (d.kind === 2 ? "DRUM" : (st.info && st.info.engines[d.engine]) || "");
+function download(bytes, name, type = "application/octet-stream") {
+  const a = h("a", { href: URL.createObjectURL(new Blob([bytes], { type })), download: name });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  const needs = [...new Set(list.flatMap((d) => d.needs || []))];
-  sayK(needs.length ? "exportNeeds" : "exportOk", { n: list.length, list: needs.join(", ") }, needs.length ? "warn" : "ok");
 }
-// a song's sound as the file takes it: what it needs of its unit, when the editor has seen its engine's names
-function songSoundOut(s, k) {
-  const d = s.snd[k], np = s.np || (st.info && st.info.pcount) || 72;
-  const descs = sed && sed.slot === s.slot && sed.k === k ? sed.desc : editorDescs(d);
-  return { name: d.name, kind: d.kind, engine: d.engine, np, p: d.p.slice(0, np), pat: s.pat[k] || [], needs: st.info ? soundNeeds({ ...d, p: d.p }, descs, np - 8) : [] };
+// what a sound links to on this unit ([{id, value, name}]): the names of its engine's values, from the unit (DESC answers
+// for the selected track's engine: the sound goes on a track for a moment and the track comes back as it was)
+async function linksOf(d) {
+  if (!dev || !st.info || !SHARED_ENG.has(engOf(d))) return [];
+  const pe0 = st.info.pe0, eng = d.kind === 2 ? st.info.nengines : d.engine, ids = Array.from({ length: 8 }, (_, k) => pe0 + k);
+  const se = editorFor(), p = mapByCount(d.p, d.np || st.info.pcount, st.info.pcount);
+  if (!ids.every((id) => se.descs.has(`${eng}:${id}`))) {
+    await soundClose1();
+    const x = { kind: d.kind, engine: d.engine, preset: 0, user: 0, name: "", np: st.info.pcount, p: p.slice() };
+    try { await se.open(x, d.kind === 2 ? 3 : 0); await se.describe(eng, ids); } finally { await se.close(); }
+  }
+  const descs = {};
+  for (const id of ids) descs[id] = se.descs.get(`${eng}:${id}`);
+  return soundLinks({ p }, descs, pe0);
 }
-function editorDescs(d) {                              // (the engine's names, if a sound of that engine was open before)
-  if (!sedCache || !st.info) return {};
-  const out = {}, eng = d.kind === 2 ? st.info.nengines : d.engine;
-  for (let k = 0; k < 8; k++) { const q = sedCache.se.descs.get(`${eng}:${st.info.pe0 + k}`); if (q) out[st.info.pe0 + k] = q; }
-  return out;
+// list: [{name, kind, engine, np, p, pat?, seq?}] -> a .lnpsound file (asks whether to take the samples / patches along)
+function exportSounds(list, name) {
+  sq(async () => {
+    const out = [];
+    let asked = null;
+    for (const d of list) {
+      const links = await linksOf(d), x = { ...d, needs: linkNeeds(links), attach: [] };
+      const can = links.filter(attachable);
+      if (can.length) {
+        if (asked == null) asked = confirm(T("attachQ", { list: [...new Set(list.length > 1 ? [T("theirs")] : can.map((l) => l.name))].join(", ") }));
+        if (asked) for (const l of can) {
+          const data = l.name.startsWith("USR") ? await readSampleImg(slotOf(l.name) - 1) : await readFm6Patch(slotOf(l.name) - 1);
+          if (data) x.attach.push({ type: l.name.startsWith("USR") ? "sample" : "fm6", from: l.name, id: l.id, value: l.value, data: b64(data) });
+        }
+      }
+      if (x.attach.length) x.needs = x.needs.filter((n) => !x.attach.some((a) => a.from === n || (a.type === "fm6" && n === "FM6 bank")));
+      out.push(x);
+    }
+    const f = soundFile(out, st.info || { engines: [], pcount: list[0].np, pe0: list[0].np - 8 });
+    download(JSON.stringify(f, null, 1), `${fileSafe(name)}.lnpsound`, "application/json");
+    const needs = [...new Set(out.flatMap((d) => d.needs))], took = out.flatMap((d) => d.attach.map((a) => a.from));
+    say(T("exportOk", { n: out.length }) + (took.length ? " " + T("exportTook", { list: took.join(", ") }) : "") + (needs.length ? " " + T("exportNeeds", { list: needs.join(", ") }) : ""), needs.length ? "warn" : "ok");
+  });
 }
+const songSoundOut = (s, k) => ({ name: s.snd[k].name, kind: s.snd[k].kind, engine: s.snd[k].engine, np: s.np || (st.info && st.info.pcount) || 72,
+  p: s.snd[k].p.slice(0, s.np || 72), pat: s.pat[k] || [] });
 function soundFilePicker(label, take, disabled = false) {
   return h("label", { class: "btn small ghost" + (disabled ? " off" : "") }, h("span", {}, label),
     h("input", { type: "file", accept: ".lnpsound,.json,application/json", hidden: true, disabled,
@@ -557,37 +588,64 @@ function readSounds(f) {                               // -> {sounds, warnings} 
   try { return readSoundFile(f, st.info); }
   catch (e) { sayK(e.message === "soundNewer" ? "soundNewer" : "badSound", null, "err"); return null; }
 }
-const SHARED_ENG = new Set(["SAMPLE", "GRAIN", "SLICE", "FM6", "DRUM"]);
 function importNotes(r, extra = []) {                  // the warnings, in the person's language
   const w = r.warnings.map(([k, v]) => T(k, v)).concat(extra);
   const needs = [...new Set(r.sounds.flatMap((d) => d.needs))];
   if (needs.length) w.push(T("importNeeds", { list: needs.join(", ") }));
-  else if (r.sounds.some((d) => SHARED_ENG.has(d.engineName))) w.push(T("importMayNeed"));
+  else if (r.sounds.some((d) => SHARED_ENG.has(d.engineName) && !d.attach.length)) w.push(T("importMayNeed"));
   return w;
+}
+// what came with the sounds: each to a slot the person picks (a used one only when they say so); the sound then names it
+async function placeAttachments(sounds, notes) {
+  for (const d of sounds) for (const a of d.attach) {
+    if (!dev) { notes.push(T("attachNoDevice", { from: a.from })); continue; }
+    const isS = a.type === "sample", data = unb64(a.data);
+    if (isS ? !slotInfo(data) : data.length !== 128) { notes.push(T("attachBad", { from: a.from })); continue; }
+    const slots = isS ? await readSampleSlots() : (await readFm6()).slots.map((pk, k) => ({ k, name: pk ? FM6.name(FM6.unpack(pk)) : null }));
+    const label = (x) => (isS ? "USR" : "B") + (x.k + 1) + ": " + (x.name || T("emptySlot"));
+    const free = slots.find((x) => !x.name), what = isS ? slotInfo(data).name : FM6.name(FM6.unpack(data));
+    const ans = prompt(T(isS ? "attachSampleQ" : "attachFm6Q", { name: what, from: a.from, list: slots.map(label).join("\n") }), String(((free || slots[0]).k) + 1));
+    const k = ans == null ? -1 : (+String(ans).replace(/\D/g, "") || 0) - 1;
+    if (!slots[k]) { notes.push(T("attachSkipped", { from: a.from })); continue; }
+    if (slots[k].name && !confirm(T("attachReplace", { slot: label(slots[k]), name: what }))) { notes.push(T("attachSkipped", { from: a.from })); continue; }
+    if (isS) await smpWrite(dev.rq, k, data, () => {});
+    else { const b = await readFm6(); b.slots[k] = FM6.pack(FM6.unpack(data)); await bkWrite(dev.rq, 8, FM6.bankObj(b.slots)); }
+    const to = (isS ? "USR" : "B") + (k + 1);
+    d.p[a.id] = relink(a.value, a.from, to);
+    notes.push(T("attachPlaced", { name: what, to }));
+    if (users && !busyUsers) users = null;            // (the Library reads the unit again when it is shown)
+  }
 }
 function importToSong(s, f) {
   const r = readSounds(f);
   if (!r) return;
-  let put = 0;
-  const extra = [];
-  for (const d of r.sounds) {
-    const hasDrums = s.snd.some((x) => x.kind === 2);
-    if (d.kind === 2 && hasDrums) { extra.push(T("importDrumsHas", { name: d.name || "DRUMS" })); continue; }
-    const k = d.kind === 2 ? s.snd.map((x) => !x.kind).lastIndexOf(true) : s.snd.findIndex((x) => !x.kind);
-    if (k < 0) { extra.push(T("importFull", { n: r.sounds.length - put })); break; }
+  sq(async () => {
+    const extra = [], take = [];
+    for (const d of r.sounds) {
+      if (d.kind === 2 && (s.snd.some((x) => x.kind === 2) || take.some((x) => x.kind === 2))) { extra.push(T("importDrumsHas", { name: d.name || "DRUMS" })); continue; }
+      take.push(d);
+    }
+    const room = s.snd.filter((x) => !x.kind).length;
+    if (take.length > room) extra.push(T("importFull", { n: take.length - room }));
+    const put = take.slice(0, room);
+    await placeAttachments(put, extra);
     songToNp(s, st.info.pcount);
-    s.snd[k] = { kind: d.kind, engine: d.engine, preset: 0, user: 0, name: cleanName(d.name, 8), p: d.p.slice() };
-    s.pat[k] = d.kind === 1 ? d.pat.slice() : [];
-    put++;
-  }
-  if (put) { s.used = true; touched(); }
-  const w = importNotes(r, extra);
-  say(T("importSongOk", { n: put }) + (w.length ? " " + w.join(" ") : ""), w.length ? "warn" : "ok");
-  render();
+    for (const d of put) {
+      const k = d.kind === 2 ? s.snd.map((x) => !x.kind).lastIndexOf(true) : s.snd.findIndex((x) => !x.kind);
+      s.snd[k] = { kind: d.kind, engine: d.engine, preset: 0, user: 0, name: cleanName(d.name, 8), p: d.p.slice() };
+      s.pat[k] = d.kind === 1 ? d.pat.slice() : [];
+    }
+    if (put.length) { s.used = true; touched(); }
+    const w = importNotes(r, extra);
+    say(T("importSongOk", { n: put.length }) + (w.length ? " " + w.join(" ") : ""), w.length ? "warn" : "ok");
+    render();
+  });
 }
 
-// the unit's USER presets (1..32): objects 6 and 7, read and written whole
-let users = null;                                      // {raw: [bank 6, bank 7], recs: [32], err}
+// ---- the unit's library: USER presets (objects 6, 7), user samples (USR1.., SMP_*), the FM6 bank (object 8)
+let users = null;                                      // {raw: [bank 6, bank 7], recs: [32], sel} | {err}
+let busyUsers = false;                                 // (an import into USER: its own read follows)
+let lib = null;                                        // {smp: [{k, name, seconds}], fm6: {raw, slots}} | {err}
 async function readUsers() {
   if (!dev || busy) return;
   busy = true; header();
@@ -595,9 +653,35 @@ async function readUsers() {
     const items = await bkList(dev.rq), raw = [];
     for (const id of [UP.OBJ0, UP.OBJ0 + 1]) { const it = items.find((x) => x.id === id); raw.push(it && it.len ? await bkRead(dev.rq, it) : new Uint8Array(0)); }
     users = { raw, recs: raw.flatMap((b) => decodeUpBank(b)), sel: new Set() };
+    lib = { smp: await readSampleSlots(), fm6: await readFm6() };
   } catch (e) { users = { err: true }; sayErr(e); }
   finally { busy = false; render(); }
 }
+const smpSlots = () => (st.info && st.info.board === 1 ? 1 : SMP_SLOTS);
+// the user sample slots: their header only (name, length); BK objects 32.. as BK_LIST names them
+async function readSampleSlots() {
+  const items = await bkList(dev.rq), out = [];
+  for (let k = 0; k < smpSlots(); k++) {
+    const it = items.find((x) => x.id === 32 + k);
+    if (!it || !it.len) { out.push({ k, name: null }); continue; }
+    const g = parse[CMD.BK_GET](await dev.rq(req.bkGet(32 + k, 0, 32), { timeout: 1500, retries: 2 }));
+    const hd = new Uint8Array(SMP.HDR_LEN); hd.set(g.data.slice(0, 32));
+    const i = slotInfo(hd);
+    out.push({ k, name: i ? i.name || "USR" + (k + 1) : null, seconds: i ? i.seconds : 0 });
+  }
+  return out;
+}
+async function readSampleImg(k) {
+  const it = (await bkList(dev.rq)).find((x) => x.id === 32 + k);
+  return it && it.len ? bkRead(dev.rq, it) : null;
+}
+async function readFm6() {
+  const it = (await bkList(dev.rq)).find((x) => x.id === 8);
+  const raw = it && it.len ? await bkRead(dev.rq, it) : new Uint8Array(0), slots = FM6.bankUnobj(raw);
+  if (!slots) throw new Error("FM6 bank: unknown format");
+  return { raw, slots };
+}
+async function readFm6Patch(k) { return (await readFm6()).slots[k] || null; }
 // recs2: the 32 as they should be; writes the banks that changed
 async function writeUsers(recs2, okKey, vars) {
   if (!dev || busy || !users || users.err) return false;
@@ -625,8 +709,11 @@ async function importToUsers(f) {
   if (slots.length < synth.length) extra.push(T("importFull", { n: synth.length - slots.length }));
   if (!slots.length) { say(importNotes(r, extra).join(" "), "warn"); return; }
   if (!confirm(T("toUserQ", { n: slots.length, list: slots.map((i) => i + 1).join(", ") }))) return;
+  const take = synth.slice(0, slots.length);
+  busy = true; busyUsers = true; header();
+  try { await placeAttachments(take, extra); } catch (e) { sayErr(e); } finally { busy = false; busyUsers = false; }
   const recs2 = users.recs.slice();
-  slots.forEach((i, j) => { const d = synth[j]; recs2[i] = { engine: d.engine, np: st.info.pcount, name: upName(d.name), p: d.p.slice(), seq: d.seq }; });
+  slots.forEach((i, j) => { const d = take[j]; recs2[i] = { engine: d.engine, np: st.info.pcount, name: upName(d.name), p: d.p.slice(), seq: d.seq }; });
   const w = importNotes(r, extra);
   if (await writeUsers(recs2, "importUserOk", { n: slots.length }) && w.length) say(T("importUserOk", { n: slots.length }) + " " + w.join(" "), "warn");
 }
@@ -642,27 +729,91 @@ async function songSoundToUser(s, k) {
   recs2[i] = { engine: d.engine, np: st.info.pcount, name: upName(name), p: mapByCount(d.p, np, st.info.pcount), seq: null };
   await writeUsers(recs2, "toUserOk", { n: i + 1, name: upName(name) });
 }
-function usersTab() {
-  if (!dev) return [h("section", { class: "card" }, h("h2", {}, T("usersTitle")), h("p", { class: "note" }, T("usersNeedsDevice")))];
-  if (!users || users.err) {
+// a long write (a sample, the FM6 bank), the device's refusals said; then the library read again
+async function libWrite(f, okKey, vars) {
+  if (!dev || busy) return;
+  busy = true; header(); progress(0);
+  try { await f(); sayK(okKey, vars, "ok"); }
+  catch (e) { sayErr(e); }
+  finally { busy = false; progress(null); await readUsers(); }
+}
+let smpLoop = false;
+async function uploadSample(k, file) {
+  let x;
+  try { x = await decodeAudio(await file.arrayBuffer()); } catch (e) { console.error(e); sayK("smpBadFile", { name: file.name }, "err"); return; }
+  const base = file.name.replace(/\.[^.]*$/, "");
+  let built;
+  try { built = slotImage(fileSafe(base).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "SAMPLE", x, { root: rootFromName(base), loop: smpLoop }); }
+  catch (e) { sayK("smpBadFile", { name: file.name }, "err"); return; }
+  const cur = lib.smp[k];
+  if (!confirm(T(cur.name ? "smpReplaceQ" : "smpSendQ", { k: k + 1, old: cur.name || "", name: file.name, s: built.seconds.toFixed(1) }) + (built.cut ? "\n" + T("smpCut", { s: slotSeconds().toFixed(1) }) : ""))) return;
+  const total = built.img.length - SMP.DATA_OFF;
+  let done = 0;
+  await libWrite(() => smpWrite(dev.rq, k, built.img, (n) => { done += n; progress(done / total); }), "smpSent", { k: k + 1, s: built.seconds.toFixed(1) });
+}
+function fm6Import(file) {
+  sq(async () => {
+    let r;
+    try { r = FM6.parseSysex(new Uint8Array(await file.arrayBuffer())); } catch { r = { voices: [] }; }
+    if (!r.voices.length) { sayK("fm6NoVoice", { name: file.name }, "err"); return; }
+    const slots = lib.fm6.slots.slice(), free = slots.map((x, k) => (x ? -1 : k)).filter((k) => k >= 0);
+    const whole = r.voices.length > 1 && confirm(T("fm6WholeQ", { n: r.voices.length, m: Math.min(r.voices.length, FM6.BANK_N) }));
+    const to = whole ? Array.from({ length: Math.min(r.voices.length, FM6.BANK_N) }, (_, k) => k) : free.slice(0, r.voices.length);
+    if (!to.length) { sayK("fm6Full", null, "warn"); return; }
+    if (!whole && !confirm(T("fm6FreeQ", { n: to.length, list: to.map((k) => "B" + (k + 1)).join(", "), more: r.voices.length - to.length }))) return;
+    to.forEach((k, j) => { slots[k] = FM6.pack(r.voices[j].v); });
+    await libWrite(() => bkWrite(dev.rq, 8, FM6.bankObj(slots)), "fm6Sent", { n: to.length });
+  });
+}
+function libraryTab() {
+  const card = (title, ...body) => h("section", { class: "card" }, h("h2", {}, title), ...body);
+  if (!dev) return [card(T("usersTitle"), h("p", { class: "note" }, T("usersNeedsDevice")))];
+  if (!users || users.err || !lib) {
     if (!users && !busy) readUsers();
-    return [h("section", { class: "card" }, h("h2", {}, T("usersTitle")), users ? h("button", { class: "small", disabled: busy, onclick: readUsers }, T("reload")) : h("p", { class: "note" }, T("usersLoading")))];
+    return [card(T("usersTitle"), users ? h("button", { class: "small", disabled: busy, onclick: readUsers }, T("reload")) : h("p", { class: "note" }, T("usersLoading")))];
   }
   const sel = users.sel, used = users.recs.filter(Boolean).length;
   const rows = users.recs.map((r, i) => r ? h("tr", {},
-    h("td", {}, h("input", { type: "checkbox", checked: sel.has(i), onchange: (e) => { e.target.checked ? sel.add(i) : sel.delete(i); render(); } })),
+    h("td", { class: "c" }, h("input", { type: "checkbox", checked: sel.has(i), onchange: (e) => { e.target.checked ? sel.add(i) : sel.delete(i); render(); } })),
     h("td", { class: "n" }, "U" + (i + 1)), h("td", {}, h("b", {}, r.name)), h("td", { class: "note" }, st.info.engines[r.engine] || "?"),
     h("td", { class: "r" },
-      h("button", { class: "small", onclick: () => exportSounds([recOut(r)], r.name) }, T("exportSound")),
+      h("button", { class: "small", disabled: busy, onclick: () => exportSounds([recOut(r)], r.name) }, T("exportSound")),
       h("button", { class: "small danger", disabled: busy, title: T("deleteUser"), "aria-label": T("deleteUser"),
         onclick: () => { if (!confirm(T("deleteUserQ", { n: i + 1, name: r.name }))) return; const recs2 = users.recs.slice(); recs2[i] = null; writeUsers(recs2, "deleteUserOk", { n: i + 1 }); } }, "✕"))) : null).filter(Boolean);
-  return [h("section", { class: "card" }, h("h2", {}, T("usersTitle"), h("span", { class: "sp" }),
-      h("button", { class: "small", disabled: !sel.size, onclick: () => exportSounds([...sel].sort((a, b) => a - b).map((i) => recOut(users.recs[i])), sel.size === 1 ? users.recs[[...sel][0]].name : `livenperf-${sel.size}-sounds`) }, T("exportSel", { n: sel.size })),
+  const audioPick = (k) => h("label", { class: "btn small ghost" + (busy ? " off" : "") }, h("span", {}, T(lib.smp[k].name ? "smpReplace" : "smpUpload")),
+    h("input", { type: "file", accept: "audio/*,.wav,.aif,.aiff", hidden: true, disabled: busy, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) uploadSample(k, f); } }));
+  const smpRows = lib.smp.map((x) => h("tr", {},
+    h("td", { class: "n" }, "USR" + (x.k + 1)), h("td", {}, x.name ? h("b", {}, x.name) : h("span", { class: "note" }, T("emptySlot"))),
+    h("td", { class: "note" }, x.name ? x.seconds.toFixed(1) + " s" : ""),
+    h("td", { class: "r" }, audioPick(x.k),
+      x.name ? h("button", { class: "small danger", disabled: busy, title: T("smpErase"), "aria-label": T("smpErase"),
+        onclick: () => { if (confirm(T("smpEraseQ", { k: x.k + 1, name: x.name }))) libWrite(() => smpWrite(dev.rq, x.k, new Uint8Array(0)), "smpErased", { k: x.k + 1 }); } }, "✕") : null)));
+  const fmUsed = lib.fm6.slots.filter(Boolean).length;
+  const fmRows = lib.fm6.slots.map((pk, k) => pk ? h("tr", {}, h("td", { class: "n" }, "B" + (k + 1)), h("td", {}, h("b", {}, FM6.name(FM6.unpack(pk)) || "?")),
+    h("td", { class: "r" },
+      h("button", { class: "small", onclick: () => download(FM6.singleSysex(FM6.unpack(pk)), `${fileSafe(FM6.name(FM6.unpack(pk)))}.syx`) }, ".syx"),
+      h("button", { class: "small danger", disabled: busy, title: T("fm6Clear"), "aria-label": T("fm6Clear"),
+        onclick: () => { if (!confirm(T("fm6ClearQ", { k: k + 1 }))) return; const s2 = lib.fm6.slots.slice(); s2[k] = null; libWrite(() => bkWrite(dev.rq, 8, FM6.bankObj(s2)), "fm6Cleared", { k: k + 1 }); } }, "✕"))) : null).filter(Boolean);
+  return [
+    h("section", { class: "card" }, h("h2", {}, T("usersTitle"), h("span", { class: "sp" }),
+      h("button", { class: "small", disabled: !sel.size || busy, onclick: () => exportSounds([...sel].sort((a, b) => a - b).map((i) => recOut(users.recs[i])), sel.size === 1 ? users.recs[[...sel][0]].name : `livenperf-${sel.size}-sounds`) }, T("exportSel", { n: sel.size })),
       soundFilePicker(T("importSound"), importToUsers, busy || used >= UP.SLOTS),
       h("button", { class: "small ghost", disabled: busy, onclick: readUsers }, T("reload"))),
-    h("p", { class: "note" }, T("usersNote")),
-    rows.length ? h("table", { class: "snd" }, h("tbody", {}, rows)) : h("p", { class: "note" }, T("usersNone")),
-    h("p", { class: "note" }, T("usersFree", { n: UP.SLOTS - used })))];
+      h("p", { class: "note" }, T("usersNote")),
+      rows.length ? h("table", { class: "snd" }, h("tbody", {}, rows)) : h("p", { class: "note" }, T("usersNone")),
+      h("p", { class: "note" }, T("usersFree", { n: UP.SLOTS - used }))),
+    h("section", { class: "card" }, h("h2", {}, T("smpTitle")),
+      h("p", { class: "note" }, T("smpNote", { s: slotSeconds().toFixed(1), n: lib.smp.length })),
+      h("label", { class: "f row" }, h("input", { type: "checkbox", checked: smpLoop, onchange: (e) => { smpLoop = e.target.checked; } }), h("span", {}, T("smpLoop"))),
+      h("table", { class: "snd" }, h("tbody", {}, smpRows))),
+    h("section", { class: "card" }, h("h2", {}, T("fm6Title"), h("span", { class: "sp" }),
+      h("label", { class: "btn small ghost" + (busy ? " off" : "") }, h("span", {}, T("fm6Import")),
+        h("input", { type: "file", accept: ".syx,.SYX,.bin,application/octet-stream", hidden: true, disabled: busy, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) fm6Import(f); } })),
+      h("button", { class: "small", disabled: !fmUsed, onclick: () => download(FM6.bankSysex(lib.fm6.slots.map((pk) => (pk ? FM6.unpack(pk) : null))), "livenperf-fm6-bank.syx") }, T("fm6ExportBank"))),
+      h("p", { class: "note" }, T("fm6Note")),
+      fmRows.length ? h("table", { class: "snd" }, h("tbody", {}, fmRows)) : h("p", { class: "note" }, T("fm6Empty")),
+      h("p", { class: "note" }, T("fm6Free", { n: FM6.BANK_N - fmUsed }))),
+  ];
 }
 
 // ------------------------------------------------------------ the backup tab ---
@@ -760,7 +911,7 @@ function render() {
   else if (tab === "pedals") m.append(...pedalsTab());
   else if (tab === "grooves") m.append(...groovesTab());
   else if (tab === "backup") m.append(...backupTab());
-  else if (tab === "users") m.append(...usersTab());
+  else if (tab === "users") m.append(...libraryTab());
   else m.append(helpTab());
   window.scrollTo(0, y);
 }

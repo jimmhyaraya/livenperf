@@ -7,7 +7,8 @@
 //   { format: "livenperf-sound", version: 1, from: {firmware, board, pcount, pe0}, sounds: [sound...] }
 //   sound: { name, kind: 1 synth | 2 drums, engine: its name (ANALOG, FM6, DRUM...), np: how many values, p: [np values]
 //            (by count: the last 8 the engine's, as the unit maps a user preset), pat?: PAT bytes (a song's sound),
-//            seq?: {note: [16], flags: [16]} (a user preset's), needs?: ["USR1", "FM6 bank", "kit"...] }
+//            seq?: {note: [16], flags: [16]} (a user preset's), needs?: ["USR1", "FM6 bank", "SYN kits"...],
+//            attach?: [{type: "sample" | "fm6", from: "USR1" | "B3", id, value, data (base64)}] (what it uses, with it) }
 // A value the target firmware lacks takes its default; one it has more of is left out (said in the warnings).
 import { LNP, P_AT, P_AT_DEF } from "./format.js";
 
@@ -72,7 +73,7 @@ export function soundFile(sounds, info) {
     from: { firmware: info.version || "", board: info.board || 0, pcount: info.pcount, pe0: info.pe0 },
     sounds: sounds.map((d) => ({ name: d.name || "", kind: d.kind, engine: eng(d), np: d.np, p: d.p.slice(0, d.np),
       ...(d.pat && d.pat.length ? { pat: d.pat.slice() } : {}), ...(d.seq ? { seq: d.seq } : {}),
-      ...(d.needs && d.needs.length ? { needs: d.needs } : {}) })) };
+      ...(d.needs && d.needs.length ? { needs: d.needs } : {}), ...(d.attach && d.attach.length ? { attach: d.attach } : {}) })) };
 }
 // -> {sounds: [{name, kind, engine (index on this unit), np: info.pcount, p, pat, seq, needs}], warnings: [key, args]}
 // throws Error("badSound" | "soundNewer") for a file this editor cannot take
@@ -91,7 +92,9 @@ export function readSoundFile(f, info) {
     const pat = Array.isArray(x.pat) ? x.pat.filter((b) => Number.isInteger(b) && b >= 0 && b < 256 && (b < 128 || b & 63)).slice(0, LNP.ARP_PATN) : [];
     const seq = x.seq && Array.isArray(x.seq.note) && Array.isArray(x.seq.flags) ? { note: x.seq.note.slice(0, 16).map((b) => b & 127), flags: x.seq.flags.slice(0, 16).map((b) => b & 255) } : null;
     const needs = Array.isArray(x.needs) ? x.needs.map(String).slice(0, 8) : [];
-    sounds.push({ name: String(x.name || "").slice(0, 12), kind, engine, np: np2, p: mapByCount(x.p, np, np2), pat, seq, needs,
+    const attach = Array.isArray(x.attach) ? x.attach.filter((a) => a && (a.type === "sample" ? /^USR\d$/.test(a.from) : a.type === "fm6" && /^B\d+$/.test(a.from))
+      && Number.isInteger(a.id) && a.id >= np - 8 && a.id < np && Number.isInteger(a.value) && typeof a.data === "string").map((a) => ({ ...a, id: a.id - np + np2 })) : [];
+    sounds.push({ name: String(x.name || "").slice(0, 12), kind, engine, np: np2, p: mapByCount(x.p, np, np2), pat, seq, needs, attach,
       engineName: kind === 2 ? "DRUM" : info.engines[engine] });
   }
   if (f.from && f.from.board === 1 && !info.board && sounds.some((d) => d.kind === 1 && d.p[P_AT] !== P_AT_DEF && np2 > P_AT))
@@ -101,14 +104,27 @@ export function readSoundFile(f, info) {
 
 // what a sound uses that stays on its unit, from the unit's own names of its engine's values (DESC, while it is on a track):
 // a user sample (USR1..), a user drum synth kit (SYN1..), a patch of the FM6 bank (B1..). descs: {id: {label, min, names}}
-export function soundNeeds(d, descs, pe0) {
+// -> [{id, value, name}]: the parameter, its value and what it names ("USR3+4": two slots, not one)
+export function soundLinks(d, descs, pe0) {
   const out = [];
   for (let k = 0; k < 8; k++) {
-    const q = descs[pe0 + k], n = q && q.names && q.names[d.p[pe0 + k] - q.min];
+    const id = pe0 + k, q = descs[id], v = d.p[id];
+    let n = q && q.names && q.names[v - q.min];
+    if (q && !n && q.label === "PTCH" && q.max >= 27) { const nf = q.max + 1 - 27; n = v < nf ? "F" + (v + 1) : "B" + (v - nf + 1); }   // (FM6: F1.., then the bank's 27; DESC sends no names for a number)
     if (!n) continue;
-    if (/^USR\d/.test(n)) out.push(...n.match(/USR\d/g).concat(/\+(\d)/.test(n) ? ["USR" + n.match(/\+(\d)/)[1]] : []));
-    else if (/^SYN\d/.test(n)) out.push("SYN kits");
-    else if (q.label === "PTCH" && /^B\d/.test(n)) out.push("FM6 bank");
+    if (/^USR\d/.test(n) || /^SYN\d/.test(n) || (q.label === "PTCH" && /^B\d+$/.test(n))) out.push({ id, value: v, name: n });
   }
-  return [...new Set(out)];
+  return out;
 }
+export const linkNeeds = (links) => [...new Set(links.flatMap((l) => (/^USR\d\+\d/.test(l.name) ? ["USR" + l.name[3], "USR" + l.name[5]]
+  : /^USR/.test(l.name) ? [l.name] : /^SYN/.test(l.name) ? ["SYN kits"] : ["FM6 bank"])))];
+export const soundNeeds = (d, descs, pe0) => linkNeeds(soundLinks(d, descs, pe0));
+// what can travel with a sound: a whole user sample slot (USRn, one slot) or one FM6 bank patch (Bn)
+//   attach: {type: "sample", from: "USR2", id, value, data: base64 of the slot image}
+//           {type: "fm6", from: "B4", id, value, data: base64 of the 128-byte packed voice}
+export const attachable = (l) => /^USR\d$/.test(l.name) || /^B\d+$/.test(l.name);
+export const slotOf = (name) => +name.replace(/^\D+/, "");      // USR2 -> 2, B14 -> 14
+export const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(s); };
+export const unb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+// the value a linked parameter takes when what it names goes to another slot (USR1..USR4 and B1..B27 are named in a row)
+export const relink = (value, from, to) => value + (slotOf(to) - slotOf(from));
