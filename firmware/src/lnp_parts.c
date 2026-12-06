@@ -523,7 +523,8 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     char nm[13];
     if (!lnp_used(k))
         return;
-    if (lnp_hdr_t0 && k != lnp_cur) {                    /* (SONG / NAME changed less than 1.5 s ago: kept first) */
+    if (lnp_hdr_t0) {                                    /* (SONG / NAME changed less than 1.5 s ago: kept first; the same
+                                                         * song too, at another place of the set: Auditor P1) */
         if (!song.playing)
             lnp_put_hdr(lnp_cur);
         lnp_hdr_t0 = 0;

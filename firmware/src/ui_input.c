@@ -1095,15 +1095,19 @@ UI_SMALL static void remote_poll(void)
     static uint8_t usb_was;
     uint32_t l, m = 0;
     int drop = (!song.g[G_RMCH] && !LNP_RMT_ON()) || (ch_was > 0 && song.g[G_RMCH] != ch_was) || (usb_was && !usb.config);
+    uint32_t keep = drop && LNP_RMT_ON() && !(ch_was > 0 && song.g[G_RMCH] != ch_was) ? lnp_rtrs : 0u;   /* LIVEnPERF:
+                                                     * the USB link gone, what the remote holds by TRS stays (P2) */
     ch_was = song.g[G_RMCH];                        /* (OFF -> a channel: nothing held yet, what just came in stays) */
     usb_was = (uint8_t)(usb.config != 0);
     if (drop) {
         fm1_irq_off();                              /* REMOTE OFF, another channel, or the USB link gone (a let-go
                                                      * never coming: REC would clear a track): every button up */
-        remote_lbl = remote_up = 0;
+        remote_lbl &= keep, remote_up &= keep;
         fm1_irq_on();
-        fm1_remote_btn = LNP_T_BTN();               /* (LIVEnPERF: TEST's, lnp_test.c; 0 in a release) */
-        return;
+        if (!remote_lbl) {                          /* (LIVEnPERF: some kept: on as below, not let go for a frame) */
+            fm1_remote_btn = LNP_T_BTN();           /* (LIVEnPERF: TEST's, lnp_test.c; 0 in a release) */
+            return;
+        }
     }
     for (l = 0; l < NB; l++) {
         uint32_t b = 1u << panel.btn[l], lb = 1u << l;

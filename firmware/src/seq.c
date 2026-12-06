@@ -3472,6 +3472,7 @@ static void events_block(uint32_t n)
             mclk_event((pkt >> 8) & 0xFFu, ((pkt >> 4) & 15u) ? 2u : 1u);
             continue;
         }
+        lnp_msrc = (uint8_t)(((pkt >> 4) & 15u) != 0u);   /* (LIVEnPERF: cable 1 TRS, for lnp_on_show_msg / rmt_msg) */
         if (lnp_on_show_msg(st, ch, d1, d2))
             continue;                                 /* (LIVEnPERF: the Show channel, for the UI; lnp_seq.c) */
         if (lnp_on_rmt_msg(st, ch, d1, d2))

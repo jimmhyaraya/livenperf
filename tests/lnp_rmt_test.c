@@ -195,6 +195,20 @@ int main(void)
         usb.config = 0;
         frames(3);
         CHECK(!(remote_lbl & 3u) && !lnp_pon && !lnp_ped_hi, "USB gone: FX, SEL and PUNCH let go at once");
+        usb.config = 1;
+        frames(3);
+        midi_in_q[mi_w % MQ] = 0x10u | 0xBu | 0xB0u << 8 | 102u << 16 | 127u << 24;   /* FX by TRS (cable 1) */
+        mi_w++;
+        midi(0xB0u, 103u, 127u);                         /* SEL by USB */
+        frames(5);
+        usb.config = 0;
+        frames(3);
+        CHECK((remote_lbl & 3u) == 1u, "USB gone: what TRS holds stays held, what USB held let go (%x; Auditor P2)",
+              remote_lbl & 3u);
+        midi_in_q[mi_w % MQ] = 0x10u | 0xBu | 0xB0u << 8 | 102u << 16;
+        mi_w++;
+        frames(5);
+        CHECK(!(remote_lbl & 3u), "TRS: its let-go comes");
         usb.config = c0;
         midi(0xB0u, 108u, 127u);
         for (i = 0; i < 220u; i++)

@@ -541,6 +541,7 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
         ui_message("SAVED - SHOW");
     } else if (pressed & (1u << panel.btn[B_EDIT])) {
         lnp_ask = 0;
+        lnp_hdr_t0 = 0;                                  /* (SONG / NAME not kept either) */
         lnp_load_now(lnp_cur);
         lnp_show_enter();
         ui_message("DISCARDED - SHOW");

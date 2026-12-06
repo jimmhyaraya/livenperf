@@ -748,6 +748,33 @@ static void ams(void)
     check("AMS 1..3, AMD 0: the voice within 25 % of the AMS 0 one; every voice below 2 x VOICE_FS", worst < 0.25 && pk < 2.0 * VOICE_FS);
 }
 
+/* 10. (LIVEnPERF, Felucca #315) a part away from FM6 while its patch is written 256 times, then back on FM6: the
+ * ISR's copy is made again (an 8-bit gen came back to the same value and the old patch played on) */
+static void eff_wrap(void)
+{
+    static uint8_t a[FP_SIZE + 1u], b2[FP_SIZE + 1u];
+    track_t *t = &trk[0];
+    uint32_t i;
+    init_patch(a);
+    a[FP_ALG] = 3;
+    init_patch(b2);
+    b2[FP_ALG] = 17;
+    t->engine = t->eng_req = ENGI_FM6;
+    fm6_set_patch(0, a);
+    fm6_sync(t);
+    check("eff: the patch taken", fm6_eff[0].p[FP_ALG] == 3);
+    t->eng_req = (ENGI_FM6 + 1u) % NENGINES;
+    engine_block(t);
+    for (i = 0; i < 256u; i++)
+        fm6_set_patch(0, i == 255u ? b2 : a);
+    t->eng_req = ENGI_FM6;
+    engine_block(t);
+    fm6_sync(t);
+    printf("fm6: back on FM6 after 256 writes: ALG %u (17 expected)\n", fm6_eff[0].p[FP_ALG]);
+    check("eff: back on FM6, the patch written meanwhile (Felucca #315)", t->engine == ENGI_FM6 &&
+          fm6_eff[0].p[FP_ALG] == 17);
+}
+
 int main(int argc, char **argv)
 {
     uint32_t pi;
@@ -759,6 +786,7 @@ int main(int argc, char **argv)
     ams();
     formats();
     voices();
+    eff_wrap();
     if (!getenv("NOCOST"))
         cost();
     bank();

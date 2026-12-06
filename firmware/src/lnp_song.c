@@ -102,6 +102,7 @@ static const char *const LNP_PAN[LNP_PA] = {"SONG-", "SONG+", "PART-", "PART+", 
 static uint8_t lnp_ped[LNP_PA], lnp_pact;
 static uint8_t lnp_home_rm;                       /* HOME held over MIDI (lnp_stage.c lnp_home_poll) */
 static uint16_t lnp_ped_hi;                      /* DROP / PUNCH on by their pedal (lnp_midi_poll) */
+static uint16_t lnp_ped_trs;                     /* of those, the ones a TRS pedal holds (USB gone: still held, P2) */
 static uint32_t lnp_ped_t[LNP_PA];               /* each action's last press (ms) */
 #define LNP_PED_DEB 150u                         /* (a second press within it: a bounce, ignored) */
 static uint8_t lnp_pfx = PX_STUT, lnp_pon;       /* STAGE KNOB 4: the punch-in effect the pedal's PUNCH holds; held */

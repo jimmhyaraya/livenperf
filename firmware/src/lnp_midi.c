@@ -131,6 +131,7 @@ UI_SMALL static void lnp_midi_poll(void)
                 if (!on && !((lnp_ped_hi >> a) & 1u))
                     continue;                            /* (a release with nothing held) */
                 lnp_ped_hi = (uint16_t)(on ? lnp_ped_hi | 1u << a : lnp_ped_hi & ~(1u << a));
+                lnp_ped_trs = (uint16_t)(on && (e >> 16 & 1u) ? lnp_ped_trs | 1u << a : lnp_ped_trs & ~(1u << a));
                 if (a == LNP_PA_DROP)
                     lnp_drop_hold((int)on);
                 else

@@ -71,10 +71,12 @@ seq.c         events_block        lnp_count_in()                COUNT IN: the so
 seq.c         events_block        lnp_grid_block()              FILL, END, DROP's return on their sixteenth
 seq.c         events_block        lnp_on_show_msg()             the Show channel: PC, the pedal's CCs / notes
 seq.c         events_block        lnp_on_rmt_msg()              the MIDI remote: buttons, knobs, LEARN (0.5)
+seq.c         events_block        lnp_msrc = cable              USB or TRS, for the two above (USB gone: TRS holds)
 seq.c         events_block        lnp_on_ui_req()               REC's tap, the pedal's latch, on the audio side
 seq.c         seq_stop            lnp_fill_s = ... = NONE       STOP cancels what waited for a one
 seq.c         (end)               #include "lnp_seq.c"          the sequencer's hooks
 voice.c       trk_note_on         lnp_hush test                 a part change: no new notes on a ringing track
+voice.c       engine_block        fm6_eff_drop()                Felucca #315 port: FM6's copy made again on return
 ui.c          (after protos)      #include "lnp_ui.h"           the interface's LIVEnPERF state and names
 ui.c          open_family         lnp_on_open_family(),         a page over STAGE; a button opens its first page (from STAGE too)
                                   lnp_on_family_opened()        (Jim N6); the drums' first page (C1-5)
@@ -94,6 +96,7 @@ editor.c      ed_backup (PUT)     lnp_on_bk_id()                a begin for 40..
 editor.c      ed_bk_commit        lnp_on_bk_commit()            40..49 checked, stored, read again
 panel.c       panel_enc           + lnp_on_enc()                the MIDI remote's knob steps (0.5)
 ui_input.c    remote_poll         LNP_RMT_ON()                  the remote's buttons kept with SLOOP's REMOTE off
+ui_input.c    remote_poll         keep = lnp_rtrs               USB gone: the buttons held by TRS stay held
 editor.c      ed_flash_busy       lnp_flash_busy()              no flash write while playing or in Show
 editor.c      ed_backup (PUT)     lnp_flash_rc()                begin and commit (every id) refused: 3 playing, 6 Show
 editor.c      SMP_BEGIN..END      lnp_flash_busy(), lnp_flash_rc()  the samples as every other write (6.)
@@ -235,6 +238,10 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   XIP while busy. hal/fm1_flash_wait.h written again (GPL), tests/flash_wait_test.c. The loader shares the driver.
   fl_write goes on past a page done late and gives -4 at the end; felucca.c st_erase / st_prog count it as done
   (storage.c reads the record back). Auditor F3.
+- eng_fm6.c fm6_pgen / fm6_eff[].gen 32 bits, fm6_eff_drop (voice.c engine_block, a part leaving FM6), RING_PUBLISH
+  between the gen and the copy in fm6_sync (Felucca #315, b250074): a part back on FM6 after its patch was written 256
+  times played the old one (LIVEnPERF changes engines at every part and song). tests/fm6_test.c eff_wrap. Felucca #316
+  (nd_late, the chains) does not apply here. (Auditor)
 - Not ported: the timestamped USB queue behind Felucca's external-clock fix (a fixed 0-15 ms lag remains with an
   external clock).
 

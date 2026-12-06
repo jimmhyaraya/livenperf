@@ -41,11 +41,13 @@ typedef struct {                 /* a part's FM6 state: its engine arena (engine
 #define FM6_PACKED 128u
 
 static uint8_t fm6_patch[NPART][FP_SIZE + 1u];  /* the parts' patches (main loop writes, then fm6_pgen) */
-static volatile uint8_t fm6_pgen[NPART];         /* +1 after each write of fm6_patch[t] */
+static volatile uint32_t fm6_pgen[NPART];        /* +1 after each write of fm6_patch[t] (LIVEnPERF, Felucca #315: 32 bits,
+                                                 * no wrap back to a stale gen) */
 static uint8_t fm6_slot[NPART];                  /* the PTCH value last loaded (main loop); 0xFF = none */
 static struct {                                  /* the patch through the macros: the audio ISR's copy */
     uint8_t p[FP_SIZE + 1u];
-    uint8_t gen, alg, fb, ok;
+    uint32_t gen;                                /* (LIVEnPERF, Felucca #315: as fm6_pgen) */
+    uint8_t alg, fb, ok;
     int16_t e[7];                                /* P_E0..P_E6 it was made with */
     int32_t dt[6];                               /* DTUN: per operator, Q24 log2 */
 } fm6_eff[NPART];
@@ -223,6 +225,14 @@ static void fm6_poll(void)
     }
 }
 
+/* the part left FM6: its ISR copy no longer trusted, made again when it comes back (LIVEnPERF, Felucca #315) */
+static void fm6_eff_drop(const track_t *t)
+{
+    uint32_t tr = (uint32_t)(t - trk);
+    if (tr < NPART)
+        fm6_eff[tr].ok = 0;
+}
+
 /* -------------------------------------------------------------- macros --- */
 /* the patch through E0..E6 (audio ISR; cheap when nothing changed) */
 static void fm6_sync(const track_t *t)
@@ -239,6 +249,7 @@ static void fm6_sync(const track_t *t)
             return;
     }
     fm6_eff[tr].gen = fm6_pgen[tr];
+    RING_PUBLISH();                                 /* (LIVEnPERF, Felucca #315: the gen read before the patch) */
     memcpy(fm6_eff[tr].p, fm6_patch[tr], FP_SIZE);
     for (k = 0; k < 7u; k++)
         fm6_eff[tr].e[k] = e[k];

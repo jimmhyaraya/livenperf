@@ -669,6 +669,8 @@ static void engine_block(track_t *t)
             return;                                     /* (2.6) FM6: the new notes wait for the preset's patch
                                                          * (eng_fm6.c fm6_poll, main loop): not a note of the old */
         t->engine = t->eng_req % NENGINES;
+        if (t->engine != ENGI_FM6)                      /* LIVEnPERF (Felucca #315): FM6's copy made again on return */
+            fm6_eff_drop(t);
         t->xf_on = 0;
         t->pold = 0;
         t->nmono = 0;
