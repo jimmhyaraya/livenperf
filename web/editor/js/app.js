@@ -5,8 +5,9 @@ import { Store } from "./store.js";
 import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js";
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 import * as BK from "./backup.js";
+import { SoundEditor, groupsFor } from "./sound.js";
 
-export const EDITOR_VERSION = "0.2.8";
+export const EDITOR_VERSION = "0.3.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -79,10 +80,11 @@ async function connect(how) {
   } catch (e) { dev = null; sayErr(e); }
   finally { busy = false; header(); }
 }
-function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; if (dev) dev.close(); dev = null; say(""); header(); }
+function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); if (d0) d0.close(); }); dev = null; say(""); render(); }
 async function read(force, keep = false) {
   if (!dev || busy) return;
   if (!force && st.dirty && !confirm(T("confirmRead"))) return;
+  await sq(soundClose1);
   busy = true; header(); sayK("reading"); progress(0);
   try {
     await st.read(dev.rq, progress, keep);
@@ -122,6 +124,7 @@ function saveFile() {
 async function openFile(file) {
   try {
     // (Designer: a set from someone else would replace this FM-1's pedal and remote maps: asked)
+    await sq(soundClose1);
     const f = JSON.parse(await file.text());
     st.fromFile(f, st.source === "device" && !confirm(T("fileMaps")));
     cur = st.setobj.set.slot[0] ?? null;
@@ -209,13 +212,109 @@ function soundName(s, i) {
   const eng = d.kind === 2 ? T("drums") : st.info && st.info.engines[d.engine] ? st.info.engines[d.engine] : "ENG " + d.engine;
   return `${i + 1} ${d.name || eng}`;
 }
+// ------------------------------------------------------------- sounds ---
+// A song has up to 7 sounds; its parts say which sound each track plays. A sound is made and edited with the FM-1 (or
+// the emulator) as the instrument: it plays on one of its tracks while open (js/sound.js), and Done puts that track back
+let sed = null;                                        // the sound open: {slot, k, d, t, se, desc, names, busy, snap}
+let sedQ = Promise.resolve(), sedCache = null;         // (one change at a time on the wire; DESC / NAMES kept per device)
+const sq = (f) => (sedQ = sedQ.then(f).catch((e) => { console.error(e); if (sed) sed.busy = false; sayErr(e); render(); }));
+const usesOf = (slot, k) => (st.songs[slot].snd[k].kind === 2                // (the drums: every part with the drums on)
+  ? st.setobj.scn[slot].flatMap((c, j) => (c.used && c.drum ? [`P${j + 1}`] : []))
+  : st.setobj.scn[slot].flatMap((c, j) => (c.used ? c.snd.map((x, t) => (x === k ? `P${j + 1}·T${t + 1}` : null)).filter(Boolean) : [])));
+const engName = (d) => (d.kind === 2 ? T("drums") : (st.info && st.info.engines[d.engine]) || "ENG " + d.engine);
+const blankSound = (kind) => { const p = new Array(LNP.UP_PMAX).fill(0); p[0] = 104; return { kind, engine: kind === 2 ? 12 : 0, preset: 0, user: 0, name: kind === 2 ? "DRUMS" : "", p }; };
+function editorFor() {
+  if (!sedCache || sedCache.dev !== dev) sedCache = { dev, se: new SoundEditor(dev.rq, st.info) };
+  return sedCache.se;
+}
+async function soundMeta() {
+  const d = sed.d, se = sed.se;
+  sed.names = d.kind === 1 ? await se.presetNames(d.engine) : null;
+  sed.desc = await se.describe(d.kind === 2 ? st.info.nengines : d.engine, groupsFor(d.kind, st.info.pe0).flatMap((g) => g[1]));
+}
+function soundOpen(s, k, fresh = false, t = null) {
+  if (!dev || !st.info) { sayK("soundNeedsDevice", null, "warn"); return; }
+  sq(async () => {
+    await soundClose1();
+    const d = s.snd[k];
+    if (t == null) { const u = st.setobj.scn[s.slot].find((c) => c.used && c.snd.includes(k)); t = d.kind === 2 ? 3 : u ? u.snd.indexOf(k) : 0; }
+    d.np = s.np || st.info.pcount;
+    sed = { slot: s.slot, k, d, t, se: editorFor(), busy: true, snap: structuredClone(d) };
+    render();
+    try { await sed.se.open(d, t, fresh); await soundMeta(); if (fresh) { if (d.kind === 1) d.name = cleanName(sed.names.list[d.preset] || "", 8); sed.snap = structuredClone(d); } }
+    catch (e) { const x = sed; sed = null; if (fresh) Object.assign(d, blankSound(0), { kind: 0, name: "" }); try { await x.se.close(); } catch {} throw e; }
+    sed.busy = false; say(""); render();
+  });
+}
+async function soundClose1() { if (!sed) return; const x = sed; sed = null; try { await x.se.close(); } catch (e) { console.error(e); } }   // (a lost device: nothing to put back)
+const soundClose = () => sq(async () => { await soundClose1(); render(); });
 function soundsCard(s) {
-  const rows = s.snd.map((d, i) => h("tr", {},
-    h("td", {}, i + 1), h("td", {}, T("kind")[d.kind] ?? d.kind),
-    h("td", {}, d.kind === 1 ? (st.info && st.info.engines[d.engine]) || "ENG " + d.engine : ""),
-    h("td", {}, d.kind ? h("input", { type: "text", maxLength: 8, value: d.name, oninput: (e) => { d.name = cleanName(e.target.value, 8); touched(); }, onchange: (e) => { e.target.value = d.name; } }) : "")));
-  return h("section", { class: "card" }, h("h2", {}, T("sounds")), h("p", { class: "note" }, T("soundsNote")),
-    h("table", { class: "ped" }, h("tbody", {}, rows)));
+  const used = s.snd.map((d, k) => [d, k]).filter(([d]) => d.kind);
+  const free = s.snd.findIndex((d) => !d.kind), hasDrums = used.some(([d]) => d.kind === 2);
+  const rows = used.map(([d, k]) => {
+    const u = usesOf(s.slot, k), open = sed && sed.slot === s.slot && sed.k === k;
+    return h("tr", { class: open ? "sel" : "" },
+      h("td", { class: "n" }, k + 1),
+      h("td", {}, h("b", {}, d.name || engName(d))),
+      h("td", { class: "note" }, d.kind === 2 ? T("drums") : engName(d)),
+      h("td", { class: "note" }, u.length ? T("usedBy", { list: u.join(" ") }) : T("notUsed")),
+      h("td", { class: "r" },
+        h("button", { class: "small", disabled: !dev || open, title: dev ? "" : T("soundNeedsDevice"), onclick: () => soundOpen(s, k) }, T("editSound")),
+        h("button", { class: "small danger", disabled: open, title: T("deleteSound"), "aria-label": T("deleteSound"),
+          onclick: () => { if (!confirm(T("deleteSoundQ", { n: k + 1, uses: u.length ? T("usedBy", { list: u.join(" ") }) : T("notUsed") }))) return; s.snd[k] = Object.assign(blankSound(0), { kind: 0, name: "", p: new Array(LNP.UP_PMAX).fill(0) }); render(); } }, "✕")));
+  });
+  // (a kit goes to the last free slot: the first ones are what new parts play on tracks 1..3)
+  const add = (kind) => { const k = kind === 2 ? s.snd.map((d) => !d.kind).lastIndexOf(true) : free; s.snd[k] = blankSound(kind); soundOpen(s, k, kind === 1); };
+  return h("section", { class: "card", id: "sounds" },
+    h("h2", {}, T("sounds"), h("span", { class: "sp" }),
+      h("button", { class: "small", disabled: !dev || free < 0, onclick: () => add(1) }, "+ " + T("newSound")),
+      hasDrums ? null : h("button", { class: "small", disabled: !dev || free < 0, onclick: () => add(2) }, "+ " + T("newDrums"))),
+    h("p", { class: "note" }, T(dev ? "soundsNote" : "soundsNoteOff")),
+    used.length ? h("table", { class: "snd" }, h("tbody", {}, rows)) : h("p", { class: "note" }, T("noSounds")),
+    free >= 0 ? h("p", { class: "note" }, T("freeSlots", { n: s.snd.filter((d) => !d.kind).length })) : null,
+    sed && sed.slot === s.slot ? soundEditor(s) : null);
+}
+function soundEditor(s) {
+  const d = sed.d, se = sed.se, busy = sed.busy;
+  if (busy || !sed.desc) return h("div", { class: "sed" }, h("p", { class: "note" }, T("soundLoading")));
+  const live = (id, v) => {                              // the latest value of a control goes to the FM-1 (as you move it)
+    sed.want = sed.want || {}; sed.fly = sed.fly || new Set();
+    sed.want[id] = v;
+    if (sed.fly.has(id)) return;
+    sed.fly.add(id);
+    const x = sed;
+    sq(async () => { while (x.want[id] !== undefined) { const w = x.want[id]; delete x.want[id]; await x.se.set(x.d, id, w); } x.fly.delete(id); touched(); });
+  };
+  const ctl = (id) => {
+    const q = sed.desc[id];
+    if (!q || !q.label || q.max <= q.min) return null;
+    const v = d.p[id];
+    if (q.fmt === 8 && q.names.length) return h("label", { class: "f" }, h("span", {}, q.label), sel(q.names.map((n, i) => [q.min + i, n]), v, (x) => live(id, x)));
+    const out = h("output", {}, v + (q.unit ? " " + q.unit : ""));
+    return h("label", { class: "f knob" }, h("span", {}, q.label, " ", out),
+      h("input", { type: "range", min: q.min, max: q.max, value: v, oninput: (e) => { out.textContent = e.target.value + (q.unit ? " " + q.unit : ""); live(id, +e.target.value); } }));
+  };
+  const titles = sed.names ? sed.names.titles : [];
+  const groups = groupsFor(d.kind, st.info.pe0).flatMap(([g, ids]) => (g === "gEngine" ? [[titles[0] || T("gEngine"), ids.slice(0, 4)], [titles[1] || T("gEngine"), ids.slice(4)]] : [[T(g), ids]]));
+  const reload = (f) => sq(async () => { sed.busy = true; render(); await f(); await soundMeta(); sed.busy = false; render(); });
+  const pick = (engine, preset) => reload(async () => {
+    const old = sed.names && sed.names.list[d.preset];
+    await se.preset(d, engine, preset);
+    const nm = (await se.presetNames(d.engine)).list[d.preset];
+    if (!d.name || d.name === cleanName(old || "", 8)) d.name = cleanName(nm || "", 8);
+  });
+  return h("div", { class: "sed" },
+    h("h3", {}, T("soundN", { n: sed.k + 1 })),
+    h("p", { class: "note live" }, T("soundLive", { t: sed.t === 3 ? T("drums") : sed.t + 1 })),
+    h("div", { class: "row" },
+      h("label", { class: "f" }, h("span", {}, T("name")), h("input", { type: "text", maxLength: 8, value: d.name, oninput: (e) => { d.name = cleanName(e.target.value, 8); touched(); }, onchange: (e) => { e.target.value = d.name; renderLists(); } })),
+      d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("engine")), sel(st.info.engines.map((n, i) => [i, n]), d.engine, (e) => pick(e, 0))) : null,
+      d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("preset")), sel(sed.names.list.map((n, i) => [i, n]), d.preset, (p) => pick(d.engine, p))) : null,
+      d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("playsOn")), sel([0, 1, 2].map((t) => [t, T("track", { n: t + 1 })]), sed.t, (t) => { const k = sed.k; sq(async () => { await soundClose1(); }); soundOpen(s, k, false, t); })) : null),
+    groups.map(([title, ids]) => { const c = ids.map(ctl).filter(Boolean); return c.length ? h("fieldset", { class: "pg" }, h("legend", {}, title), c) : null; }),
+    h("div", { class: "row" },
+      h("button", { class: "small", onclick: () => reload(async () => { Object.assign(d, structuredClone(sed.snap)); await se.load(d); }) }, T("revert")),
+      h("button", { class: "small primary", onclick: soundClose }, T("done"))));
 }
 function partsCard(k) {
   const s = st.songs[k], row = st.setobj.scn[k];
@@ -413,6 +512,7 @@ function renderLists() {
   header();
 }
 function render() {
+  if (sed && (sed.slot !== cur || tab !== "set")) soundClose();   // (another song or page: the FM-1's track back)
   header();
   const m = $("main");
   const y = window.scrollY;

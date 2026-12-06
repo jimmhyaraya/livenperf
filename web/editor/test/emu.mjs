@@ -95,5 +95,32 @@ await t("full backup: a sample, the sounds and the songs come back as they were 
   const b = new Store(); await b.read(rq); assert.equal(b.songs[0].name, "CONVERSION");
   assert.ok(b.songs.slice(6).every((x) => !x.used), "a bank empty in the backup: its songs unused");
 });
+await t("sounds: open a song's sound on track 2, a preset, a parameter; close puts the track back", async () => {
+  const { SoundEditor, soundIds } = await import("../js/sound.js");
+  const { readInfo } = await import("../js/proto.js");
+  const info = await readInfo(rq);
+  const se = new SoundEditor(rq, info);
+  const before = await se.dump(1), sel0 = (await rq([27, []]))[0];
+  const d = { kind: 1, engine: 2, preset: 0, user: 0, name: "", np: info.pcount, p: new Array(72).fill(0) };
+  d.p[0] = 90; d.p[39] = -10;                                   // (level and pan: the song's)
+  await se.open(d, 1); run(50);
+  const names = await se.presetNames(0);
+  assert.ok(names.list.length > 5 && names.titles[0]);
+  await se.preset(d, 0, 4); run(50);                            // ANALOG, ACID 303
+  assert.equal(d.engine, 0); assert.equal(d.preset, 4); assert.equal(d.p[0], 90, "level kept"); assert.equal(d.p[39], -10);
+  const desc = await se.describe(0, [63, 67, 10]);
+  assert.equal(desc[67].label, "CUT"); assert.equal(desc[10].names[0], "SIN");
+  assert.equal(await se.set(d, 67, 500), 127, "clamped as the FM-1 does");
+  const on = await se.dump(1); assert.equal(on.p[67], 127); assert.equal(on.engine, 0);
+  await se.close(); run(50);
+  const back = await se.dump(1);
+  for (const id of soundIds(1, info.pcount)) assert.equal(back.p[id], before.p[id], "param " + id);
+  assert.equal(back.engine, before.engine); assert.equal((await rq([27, []]))[0], sel0);
+  // the drum track: its kit
+  const dr = { kind: 2, engine: 12, preset: 0, user: 0, name: "", np: info.pcount, p: new Array(72).fill(0) }; dr.p[63] = 5; dr.p[0] = 100;
+  const b3 = await se.dump(3);
+  await se.open(dr, 3); assert.equal((await se.dump(3)).p[63], 5);
+  await se.close(); assert.equal((await se.dump(3)).p[63], b3.p[63]);
+});
 console.log(`emu: ${n} tests OK (the firmware's wasm)`);
 process.exit(0);

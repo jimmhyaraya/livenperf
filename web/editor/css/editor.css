@@ -110,3 +110,18 @@ ol.help { padding-left: 1.4em; } .card { overflow-wrap: anywhere; }   /* (QA W2)
 /* five tabs: on a phone they wrap instead of hiding Backup and Help off screen */
 .tabs { flex-wrap: wrap; }
 @media (max-width: 520px) { .tabs button { padding: 8px 10px; } }
+/* the sounds */
+table.snd { width: 100%; border-collapse: collapse; }
+table.snd td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.snd td.n { width: 2em; color: var(--label); }
+table.snd td.r { text-align: right; white-space: nowrap; }
+table.snd tr.sel td { background: rgba(255, 176, 0, .08); }
+.sed { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.sed h3 { margin: 0 0 4px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+.sed .row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin: 8px 0; }
+.sed .live { color: var(--amber); }
+.sed fieldset.pg { border: 1px solid var(--line); border-radius: 6px; margin: 10px 0; padding: 8px 10px 10px; display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 8px 14px; }
+.sed fieldset.pg legend { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--label); padding: 0 4px; }
+.sed .knob input[type=range] { width: 100%; accent-color: var(--amber); }
+.sed .knob output { color: var(--amber); font-variant-numeric: tabular-nums; }

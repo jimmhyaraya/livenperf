@@ -30,7 +30,7 @@ export const STR = {
     add: "Add to set", remove: "Remove from set", up: "Up", down: "Down", newSong: "New song", duplicate: "Duplicate to…", erase: "Erase",
     eraseQ: "Erase song {name}? It leaves the set too.", empty: "(empty)", pickSlot: "Pick an empty slot", noEmpty: "No empty slot left.",
     song: "Song", name: "Name", bpm: "BPM", key: "Key", scale: "Scale", sig: "Time sig.", swing: "Swing",
-    selectSong: "Pick a song in the setlist or the library.", sounds: "Sounds", soundsNote: "The sounds are made on the FM-1 (SOUNDS). Here you can rename them. A new song starts with the sounds of the song selected; with none, it keeps what the FM-1 is playing until you save it there.",
+    selectSong: "Pick a song in the setlist or the library.", sounds: "Sounds", soundsNote: "A song has up to 7 sounds; its parts choose which sound each track plays. Edit a sound and you hear it on the FM-1 while you change it; Done puts the FM-1 back as it was. Send writes the song with its sounds.",
     kind: ["empty", "synth", "drums"], parts: "Parts", addPart: "Add part", delPart: "Delete", part: "Part",
     track: "Track {n}", drums: "Drums", silent: "silent", own: "sound's own", arp: "Arp", noFx: "No FX", link: "Link", fill: "Fill", colour: "Colour", auto: "auto",
     pedals: "Pedal map and MIDI channels", chPlay: "PLAY channel (notes)", chPedal: "PEDAL channel (this map)", chCtrl: "CONTROL channel (the remote)", chMulti: "MULTI: each track on its own channel", same: "SAME as PLAY", sameCtrl: "SAME as CONTROL", chOnDevice: "The MIDI channels are set on the FM-1 (GLO > MIDI): this FM-1's firmware is older than the editor's channels page.", off: "OFF", pcOn: "Program Change picks the song", action: "Action", code: "Pedal sends",
@@ -38,7 +38,7 @@ export const STR = {
     pedHelp: { "SONG-": "previous song", "SONG+": "next song", "PART-": "previous part", "PART+": "next part", TAP: "tap tempo", "PART#": "part by value (CC 0-7) or by note (n..n+7)", "SND-": "previous sound", "SND+": "next sound", LATCH: "hold the notes", MUTE: "mute all", PUNCH: "punch-in effect while held", END: "end the song on the bar", DROP: "drop the drums while held" },
     grooves: "User grooves", groovesNote: "8 grooves of up to 16 steps, 6 drum sounds each. Click a step: normal, hard, soft, off.",
     groove: "Groove {n}", steps: "Steps", div: "Step", sound: "Sound", clear: "Clear",
-    help: "How it works", helpText: ["Connect: an FM-1 by USB (Chrome or Edge), the emulator in another tab, or the demo.", "Read from FM-1: the editor reads the set, the songs, the parts, the grooves and the pedal map.", "Edit here. Nothing changes on the FM-1 until you press Send.", "Send to FM-1: only what changed is written, with the music stopped. Songs first, then the set.", "Save file keeps the set and the songs on your computer, to edit them offline or load them on another FM-1.", "Backup (tab): everything on the FM-1 in one file (sounds, samples and settings too), and restore it later to this or another FM-1."],
+    help: "How it works", helpText: ["Connect: an FM-1 by USB (Chrome or Edge), the emulator in another tab, or the demo.", "Read from FM-1: the editor reads the set, the songs, the parts, the grooves and the pedal map.", "Edit here. Nothing changes on the FM-1 until you press Send.", "Send to FM-1: only what changed is written, with the music stopped. Songs first, then the set.", "Save file keeps the set and the songs on your computer, to edit them offline or load them on another FM-1.", "Sounds (in each song): make or edit a sound while you hear it on the FM-1 or the emulator; Done leaves the FM-1 as it was, and Send stores the song with its sounds.", "Backup (tab): everything on the FM-1 in one file (sounds, samples and settings too), and restore it later to this or another FM-1."],
     lang: "ES",
   },
   es: {
@@ -77,7 +77,7 @@ export const STR = {
     pedHelp: { "SONG-": "canción anterior", "SONG+": "canción siguiente", "PART-": "parte anterior", "PART+": "parte siguiente", TAP: "tap tempo", "PART#": "parte por valor (CC 0-7) o por nota (n..n+7)", "SND-": "sonido anterior", "SND+": "sonido siguiente", LATCH: "mantener las notas", MUTE: "silenciar todo", PUNCH: "efecto punch-in mientras se pisa", END: "terminar la canción en el compás", DROP: "sacar la batería mientras se pisa" },
     grooves: "Grooves propios", groovesNote: "8 grooves de hasta 16 pasos, 6 sonidos de batería cada uno. Clic en un paso: normal, fuerte, suave, nada.",
     groove: "Groove {n}", steps: "Pasos", div: "Paso", sound: "Sonido", clear: "Limpiar",
-    help: "Cómo funciona", helpText: ["Conecta: un FM-1 por USB (Chrome o Edge), el emulador en otra pestaña, o la demo.", "Leer del FM-1: el editor lee el set, las canciones, las partes, los grooves y la pedalera.", "Edita aquí. Nada cambia en el FM-1 hasta que presiones Enviar.", "Enviar al FM-1: se escribe solo lo que cambió, con la música detenida. Primero las canciones, después el set.", "Guardar archivo deja el set y las canciones en tu computador, para editarlos sin conexión o cargarlos en otro FM-1.", "Respaldo (pestaña): todo lo del FM-1 en un archivo (también sonidos, samples y ajustes), para restaurarlo después en este u otro FM-1."],
+    help: "Cómo funciona", helpText: ["Conecta: un FM-1 por USB (Chrome o Edge), el emulador en otra pestaña, o la demo.", "Leer del FM-1: el editor lee el set, las canciones, las partes, los grooves y la pedalera.", "Edita aquí. Nada cambia en el FM-1 hasta que presiones Enviar.", "Enviar al FM-1: se escribe solo lo que cambió, con la música detenida. Primero las canciones, después el set.", "Guardar archivo deja el set y las canciones en tu computador, para editarlos sin conexión o cargarlos en otro FM-1.", "Sonidos (en cada canción): crea o edita un sonido mientras lo escuchas en el FM-1 o el emulador; Listo deja el FM-1 como estaba, y Enviar guarda la canción con sus sonidos.", "Respaldo (pestaña): todo lo del FM-1 en un archivo (también sonidos, samples y ajustes), para restaurarlo después en este u otro FM-1."],
     lang: "EN",
   },
 };
@@ -134,4 +134,29 @@ Object.assign(STR.es, {
   busyNow: "La música empezó o el FM-1 entró en SHOW durante la transferencia. Detenla, sal de SHOW y restaura de nuevo.",
   fileFull: "Este es un respaldo completo: el editor abrió sus canciones y su set. Para restaurar también sonidos y samples, usa la pestaña Respaldo.",
   oSettings: "ajustes", oProject: "proyecto {x}", oPresets: "presets de usuario {n}", oFm6: "banco FM6", oSyn: "kits SYN", oMidi: "MIDI LEARN", oTheme: "tema", oFav: "favoritos de LIBRARY",
+});
+
+// the sounds (js/sound.js)
+Object.assign(STR.en, {
+  soundsNoteOff: "A song has up to 7 sounds; its parts choose which sound each track plays. To make or edit a sound, connect the FM-1 or the emulator: you hear the sound on it while you edit.",
+  soundNeedsDevice: "Connect the FM-1 or the emulator to make or edit sounds: they play on it while you edit.",
+  newSound: "New sound", newDrums: "Drum kit", editSound: "Edit", deleteSound: "Delete sound",
+  deleteSoundQ: "Delete sound {n}? {uses}. A part that plays it keeps whatever that FM-1 track has.",
+  usedBy: "used by {list}", notUsed: "not used by any part", noSounds: "This song has no sounds yet.", freeSlots: "{n} free sound slot(s).",
+  soundN: "Sound {n}", soundLive: "Playing on the FM-1, track {t}. Done puts that track back as it was.", soundLoading: "Loading the sound on the FM-1…",
+  engine: "Engine", preset: "Start from preset", playsOn: "Hear it on", revert: "Undo changes", done: "Done",
+  soundShow: "The FM-1 is in SHOW: sounds are not edited there. Leave SHOW to edit sounds.",
+  gEngine: "Engine", gEnv: "Envelope", gLfo: "LFO", gArp: "Arpeggiator", gVoice: "Voice", gSlicer: "Slicer", gFx: "Effects", gMix: "Level and pan", gKit: "Kit",
+});
+Object.assign(STR.es, {
+  soundsNote: "Una canción tiene hasta 7 sonidos; sus partes eligen qué sonido toca cada pista. Al editar un sonido lo escuchas en el FM-1 mientras lo cambias; Listo deja el FM-1 como estaba. Enviar guarda la canción con sus sonidos.",
+  soundsNoteOff: "Una canción tiene hasta 7 sonidos; sus partes eligen qué sonido toca cada pista. Para crear o editar un sonido, conecta el FM-1 o el emulador: lo escuchas ahí mientras lo editas.",
+  soundNeedsDevice: "Conecta el FM-1 o el emulador para crear o editar sonidos: suenan ahí mientras los editas.",
+  newSound: "Sonido nuevo", newDrums: "Kit de batería", editSound: "Editar", deleteSound: "Borrar sonido",
+  deleteSoundQ: "¿Borrar el sonido {n}? {uses}. Una parte que lo toque queda con lo que tenga esa pista del FM-1.",
+  usedBy: "lo usa {list}", notUsed: "ninguna parte lo usa", noSounds: "Esta canción todavía no tiene sonidos.", freeSlots: "{n} espacio(s) libre(s) para sonidos.",
+  soundN: "Sonido {n}", soundLive: "Sonando en el FM-1, pista {t}. Listo deja esa pista como estaba.", soundLoading: "Cargando el sonido en el FM-1…",
+  engine: "Motor", preset: "Partir de preset", playsOn: "Escucharlo en", revert: "Deshacer cambios", done: "Listo",
+  soundShow: "El FM-1 está en SHOW: ahí no se editan sonidos. Sal de SHOW para editarlos.",
+  gEngine: "Motor", gEnv: "Envolvente", gLfo: "LFO", gArp: "Arpegiador", gVoice: "Voz", gSlicer: "Slicer", gFx: "Efectos", gMix: "Nivel y paneo", gKit: "Kit",
 });

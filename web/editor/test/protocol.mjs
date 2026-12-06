@@ -217,4 +217,20 @@ await t("a set file (Save file, version 1) restores as songs and setlist only", 
   // and a full backup opens in the editor as a set (its other objects left out)
   const st2 = new Store(); st2.fromFile(fileOf(await BK.capture(A.rq, null))); assert.equal(st2.songs[0].name, "CONVERSION");
 });
+await t("sounds: a sound opened on a track, a preset, a value clamped; Done puts the track back; SHOW refuses", async () => {
+  const { SoundEditor } = await import("../js/sound.js");
+  const { dev, rq } = connect(); const st = new Store(); const info = await st.read(rq);
+  const se = new SoundEditor(rq, info), before = JSON.stringify(dev.trk[1]);
+  const d = structuredClone(st.songs[0].snd[1]); d.p[0] = 100;
+  await se.open(d, 1);
+  assert.equal(dev.trk[1].engine, d.engine); assert.equal(dev.trk[1].p[0], 100);
+  await se.preset(d, 3, 2); assert.equal(d.engine, 3); assert.equal(d.preset, 2); assert.equal(d.p[0], 100, "level stays the song's");
+  assert.equal(d.p[64], dev.trk[1].p[64]);
+  assert.equal(await se.set(d, 1, 999), 127);
+  await se.close(); assert.equal(JSON.stringify(dev.trk[1]), before);
+  st.songs[0].snd[1] = d; assert.deepEqual(await st.send(rq), [LNP.OBJ_SONG0]);
+  const b = new Store(); await b.read(rq); assert.equal(b.songs[0].snd[1].engine, 3); assert.equal(b.songs[0].snd[1].p[1], 127);
+  dev.show = true;
+  await assert.rejects(se.open(structuredClone(d), 0), (e) => e.key === "soundShow");
+});
 console.log(`protocol: ${n} tests OK`);
