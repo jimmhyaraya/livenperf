@@ -410,6 +410,45 @@ int main(void)
         CHECK(bk_put(50, (const uint8_t *)f0, sizeof f0) == 0u && !memcmp(fav, f0, sizeof f0), "PUT 50: back as they were");
     }
 
+    {   /* STATE (lnp_state.c, web/app/STATE.txt v1): GET, WATCH and its pushes (a field changed, 33 ms apart), the
+         * watch's end (10 s without a request), UNWATCH; a sub it does not know: rc 1 */
+        uint8_t a1[1];
+        int16_t f0 = song.g[G_FILT];
+        usb.config = 1;
+        a1[0] = 0;
+        ed(99, a1, 1);
+        CHECK(rx_n == 5 + 2 + 21 + 1 && rx_last[4] == 99 && rx_last[5] == 0 && rx_last[6] == 0 && rx_last[7] == 1 &&
+                  rx_last[7 + 4] == (lnp_cur == LNP_NONE ? 127 : lnp_cur) && rx_last[7 + 14] == song.g[G_FILT] + 64 &&
+                  rx_last[7 + 11] == (song.g[G_BPM] & 127) && rx_last[7 + 12] == (song.g[G_BPM] >> 7),
+              "STATE GET: sub 0, rc 0, 21 bytes (%u)", (unsigned)rx_n);
+        a1[0] = 1;
+        ed(99, a1, 1);
+        CHECK(rx_last[4] == 99 && rx_last[5] == 1 && rx_last[6] == 0 && lnp_sv_on, "STATE WATCH: on, the state now");
+        rx_n = 0;
+        fm1_ms += 50; ed_service(); rx_take();
+        CHECK(rx_n == 0, "STATE WATCH: nothing changed, nothing pushed");
+        song.g[G_FILT] = 30 - 64;
+        fm1_ms += 50; ed_service(); rx_take();
+        CHECK(rx_n == 5 + 21 + 1 && rx_last[4] == 100 && rx_last[5 + 14] == 30, "STATE: FILTER moved, pushed (cmd 100)");
+        rx_n = 0;
+        song.g[G_FILT] = 31 - 64;
+        fm1_ms += 10; ed_service(); rx_take();
+        CHECK(rx_n == 0, "STATE: 10 ms after a push, not yet");
+        fm1_ms += 30; ed_service(); rx_take();
+        CHECK(rx_n && rx_last[5 + 14] == 31, "STATE: 33 ms after, pushed");
+        fm1_ms += 10001; song.g[G_FILT] = 32 - 64; rx_n = 0;
+        ed_service(); rx_take();
+        CHECK(rx_n == 0 && !lnp_sv_on, "STATE: 10 s without a request, the watch ends");
+        ed(99, a1, 1);
+        a1[0] = 2;
+        ed(99, a1, 1);
+        CHECK(rx_n == 5 + 2 + 1 && rx_last[5] == 2 && rx_last[6] == 0 && !lnp_sv_on, "STATE UNWATCH: rc 0, off");
+        a1[0] = 5;
+        ed(99, a1, 1);
+        CHECK(rx_last[5] == 5 && rx_last[6] == 1, "STATE, a sub it does not know: rc 1");
+        song.g[G_FILT] = f0;
+    }
+
     printf("lnp_bk: %s\n", fails ? "FAILED" : "ok");
     return fails ? 1 : 0;
 }
