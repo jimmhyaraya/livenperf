@@ -107,7 +107,7 @@ firmware side exists.
    sub 12 FADER  (SMK-37 Pro) args n(1) 0..3, on(1), value(1) 0..127 -> rc. on 1: fader n reads value; on 0: the
                  real one again (60 ms quiet, then every fader caught again where it is). LOCK gives them all back.
    STATE on the SMK-37 Pro ends with 'S' and 25 bytes: play, fader bank, PUNCH DEPTH, its wet now, the
-                 selected sound's AFTERTOUCH (P_AT, 7 bits and 7 bits: SENS | DEST << 4 | AMOUNT + 64 << 7), the selected track, LEVEL T1 T2 T3 DR, the stage
+                 selected sound's AFTERTOUCH (P_AT, 7 bits and 7 bits: SENS | DEST << 4 | AMOUNT << 7, signed), the selected track, LEVEL T1 T2 T3 DR, the stage
                  FILTER + 64, the faders caught (4 bits), PLAY's pressure now, the cued part, the tracks muted by the
                  pads (4 bits), the stage pads on, the 4 faders' readings, P_MUTE T1 T2 T3 DR.
    rc 4: once a write was refused (the cap reached), every reply says 4 until CAP or UNLOCK;

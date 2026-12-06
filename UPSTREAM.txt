@@ -238,7 +238,7 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     side in lnp_on_ui_req (midi_out_event's ring has one producer).
     AFTERTOUCH, the sound's (Jim 2026-12-06: per sound, after Felucca 1.8; the global GLO > PADS of cc2d037 gone,
     setlist object ext[5..6] spare again): core.h P_AT, one parameter just before P_E0 (SENS | DEST << 4 |
-    AMOUNT + 64 << 7, lnp_core.h LNP_AT_*: the stores had room for one, UP_PMAX); params.c its value and the page
+    AMOUNT << 7, signed: the editor's v14, lnp_core.h LNP_AT_*: the stores had room for one, UP_PMAX); params.c its value and the page
     EDIT > PRESSURE (BOARD_SMK37, GR_LAT, lnp_smk.c). voice.c track_render, beside the wheels (BOARD_SMK37, marked):
     perf_at[t], each track's pressure from its PLAY pads, to PITCH, the cutoff, the shape or a vibrato of its own.
     project.c: format 7 ("FUN7", x[] one byte more for P_AT's 14 bits); format 6 read and converted (proj_from_v6:
