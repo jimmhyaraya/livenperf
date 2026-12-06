@@ -531,7 +531,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li>KNOB 1 <b>PLAY</b>: the channel whose notes play the selected track (1 from the factory, or OFF).</li>
     <li>KNOB 2 <b>CTRL</b>: the MIDI remote's channel (<a href="#remote">below</a>). SAME (the factory value) uses PLAY's; or 1 to 16, or OFF.</li>
     <li>KNOB 3 <b>PEDAL</b>: the pedal map's channel, which also takes the Program Changes. SAME (the factory value) uses CTRL's; or 1 to 16, or OFF.</li>
-    <li>KNOB 4 <b>MULTI</b>: OFF (the factory value) or ON. With MULTI ON, each track also plays from its own channel, set on <b>GLO → TRACK CH MULTI (GLO 5/8)</b>: T1, T2, T3 and DR. That page skips the PLAY, CTRL and PEDAL channels; when a track shares one of them, the page says so (<b>T1 = PLAY CH: NO OWN INPUT</b>). MIDI out always goes through the tracks' channels (the page shows <b>MIDI OUT: EACH TRACK'S CH</b>).</li>
+    <li>KNOB 4 <b>MULTI</b>: OFF (the factory value) or ON. With MULTI ON, each track also plays from its own channel, set on <b>GLO → TRACK CH MULTI (GLO 5/8)</b>: T1, T2, T3 and DR. That page skips the PLAY, CTRL and PEDAL channels, except a track's own factory channel (T1 can go back to 1 even when it is PLAY's); when a track shares one of them, the page says so (<b>T1 = PLAY CH: NO OWN INPUT</b>). MIDI out always goes through the tracks' channels (the page shows <b>MIDI OUT: EACH TRACK'S CH</b>).</li>
   </ul>
   <p>From the factory everything is on channel 1: a keyboard plays, and the remote and the pedal map answer on the same channel, told apart by message type and number. To keep them apart, give the remote or the pedalboard its own channel.</p>
   <h3>Navigating the show</h3>
