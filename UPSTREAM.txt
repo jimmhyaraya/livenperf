@@ -162,7 +162,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     OFF by default (the MIDI part, editor object 10, not listed while default).
 4b. Data and identity (tables, colours, texts)
   - params.c: ARP mode PAT, HOLD TGL, the GLO pages (PLAY, MIDI CHANNELS / OPTIONS / TRACK CH, PEDALS, REMOTE, SETUP), the SAVE pages by level, ARP PAT,
-    FILTER's TYPE only, short names DRMAP / RMT.
+    FILTER's TYPE only, short names DRMAP / RMT. F_LFOHZ shown a digit finer (tools/gen_tables.py LFO_HZ_X1000:
+    every knob step a value of its own, Jim J1; marked edit).
   - ui_menu.c: the menu's items (OUTPUT MONO; VISUALIZER and STEP ADVANCE only with LNP_SEQ_UI), sections, the row
     height, positions and the HOME / SAVE texts.
   - gfx.c: the AMBER palette (LIVEnPERF's default), GRAY's name, the tracks' colours, AMBER's TE greys
