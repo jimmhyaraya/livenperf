@@ -214,11 +214,20 @@ int main(void)
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a sound of kind 3, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].name[2] = 7;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a name with a control byte, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 2; bank[0].pat[0][1] = 200;
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a PAT note 200, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 2; bank[0].pat[0][1] = 0xC0u;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a PAT rest of 0 steps, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 2; bank[0].pat[0][0] = 0xBFu; bank[0].pat[0][1] = 0xFFu;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a PAT of 126 steps, rc 2");
     CHECK(fl_erases + fl_progs == w && memcmp(lnp_setobj_xip, &so2, sizeof so2) == 0 &&
               memcmp(lnp_bank_xip[0], bank2, sizeof bank2) == 0,
           "refused: nothing written");
+    memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 3;   /* (as REC makes them: a note, a tie, a rest; Web Developer) */
+    bank[0].pat[0][0] = 60u, bank[0].pat[0][1] = 0x82u, bank[0].pat[0][2] = 0xC3u;
+    w = bk_put(41, (const uint8_t *)bank, sizeof bank);
+    CHECK(w == 0 && lnp_bank_xip[0][0].pat[0][1] == 0x82u,
+          "bank: a PAT with a tie and a rest, taken");
+    CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 0, "bank: back as it was");
+    w = fl_erases + fl_progs;
     /* a value out of range is taken, clamped when loaded */
     memcpy(bank, bank2, sizeof bank); bank[0].bpm = 9999;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 0 && song.g[G_BPM] == GP[G_BPM].max,
@@ -371,7 +380,7 @@ int main(void)
             v[i] = r35(rx_last + 7 + 5 * i);
         CHECK(v[LNP_ST_UPTIME] == fm1_ms && v[LNP_ST_GIVEN_UP] == 3u && v[LNP_ST_SHED] == 2u && v[LNP_ST_SHOW] == 1u &&
                   v[LNP_ST_SONG] == lnp_cur && v[LNP_ST_PART] == 1u && v[LNP_ST_FLASH_OK] == 1u &&
-                  v[LNP_ST_FLASH_WRITES] > 0u,
+                  v[LNP_ST_FLASH_WRITES] > 0u && v[LNP_ST_FLASH_ID] == 0x856014u && LNP_ST_FLASH_ID == 35,
               "STATS: uptime, voices, Show, song, part, flash (%u %u %u %u %u %u %u %u %u / %u)", (unsigned)v[0],
               (unsigned)v[LNP_ST_GIVEN_UP], (unsigned)v[LNP_ST_SHED], (unsigned)v[LNP_ST_SHOW], (unsigned)v[LNP_ST_SONG],
               (unsigned)v[LNP_ST_PART], (unsigned)v[LNP_ST_FLASH_OK], (unsigned)v[LNP_ST_FLASH_WRITES],
@@ -383,6 +392,19 @@ int main(void)
                   v[LNP_ST_FLASH_MAX_MS] == 0u && voice_kills == 0u && lnp_show == 1u,
               "STATS_CLR: the counts of trouble at 0, nothing else changed");
         CHECK(fl_erases + fl_progs == w, "STATS: nothing written");
+        {   /* a flash part fm1_flash_id.h does not know (DevOps P2): said at power-on and on a save of the set */
+            uint8_t ok0 = flash_ok, sh = lnp_show;
+            flash_ok = 0, lnp_show = 0;
+            ui.msg[0] = 0;
+            lnp_boot();
+            CHECK(strcmp(ui.msg, "UNKNOWN FLASH: NO SAVES") == 0 && ui.msg_t == 255, "no flash: said at power-on (%s)", ui.msg);
+            ui.msg[0] = 0;
+            lnp_set_save();
+            CHECK(strcmp(ui.msg, "UNKNOWN FLASH: NO SAVES") == 0 && fl_erases + fl_progs == w, "no flash: a set save says it");
+            flash_ok = ok0;
+            lnp_boot();
+            lnp_show = sh;
+        }
         lnp_show = 0, lnp_scene = 0;
     }
 

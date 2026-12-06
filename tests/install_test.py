@@ -97,8 +97,16 @@ class FakeFM1:
             if link.gen == self.gen and not link.closed:
                 link.q.put(bytes(pkt))
 
+    stats_flash = None                                  # (jedec id, flash_ok): answers LIVEnPERF's STATS (cmd 96)
+
     def rx(self, d):
-        if d == I.HS_QUERY:
+        if d == bytes([0xF0, 0x7D, 0x46, 0x4C, 96, 0xF7]):
+            if self.stats_flash:
+                v = [0] * 36
+                v[35], v[16] = self.stats_flash
+                self.tx(bytes([0xF0, 0x7D, 0x46, 0x4C, 96, 1, 36]) +
+                        bytes((x >> (7 * k)) & 127 for x in v for k in range(5)) + b"\xF7")
+        elif d == I.HS_QUERY:
             t = self.identity.encode()
             self.tx(b"\xF0" + I.pack7(bytes([0, 0x59, 0x11, 0, 0, 0]) + t + bytes(28 - len(t))) + b"\xF7")
         elif d == I.UPGRADE:
@@ -228,6 +236,15 @@ def installs():
     dev = FakeFM1(image, identity="ota-FM-1_900", name="Felucca Update")
     rc, out, err = cli(["--info"], dev)
     ok(rc == 0 and "update loader" in out, "--info: device in update mode")
+
+    dev = FakeFM1(image, identity="FM-1_905", name="Felucca")
+    dev.stats_flash = (0xB36014, 1)
+    rc, out, err = cli(["--info"], dev)
+    ok(rc == 0 and "0xB36014 UC25HQ80, saves on" in out, "--info: LIVEnPERF's flash part (STATS)")
+    dev.stats_flash = (0xC84014, 0)
+    rc, out, err = cli(["--info"], dev)
+    ok(rc == 0 and "0xC84014 UNKNOWN part, NOT USED" in out, "--info: a flash part not known, said")
+    ok("flash:" not in cli(["--info"], FakeFM1(image, identity="FM-1_905"))[1], "--info: a firmware without STATS: no flash line")
 
 
 def errors():

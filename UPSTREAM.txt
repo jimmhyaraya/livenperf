@@ -46,6 +46,8 @@ lnp_seq.c      the sequencer's hooks; included at the end of seq.c
 lnp_ui.h       state and names in the interface; included once, by ui.c
 lnp_ui.c       the interface's hooks; included at the end of ui_input.c (the last interface file)
 splash.c       the boot screen (LIVEnPERF's since 0.1; SLOOP's file name kept)
+lnp_smk.c      the SMK-37 Pro build only (BOARD_SMK37=1): the pads' colours (the tracks' notes and the scale),
+               the hooks for the pads, faders and pressure (lnp_smk_leds, lnp_smk_poll); lnp.c includes it
 
 
 3. THE HOOKS: ONE CALL EACH IN AN INHERITED FILE
@@ -71,10 +73,12 @@ seq.c         events_block        lnp_count_in()                COUNT IN: the so
 seq.c         events_block        lnp_grid_block()              FILL, END, DROP's return on their sixteenth
 seq.c         events_block        lnp_on_show_msg()             the Show channel: PC, the pedal's CCs / notes
 seq.c         events_block        lnp_on_rmt_msg()              the MIDI remote: buttons, knobs, LEARN (0.5)
+seq.c         events_block        lnp_msrc = cable              USB or TRS, for the two above (USB gone: TRS holds)
 seq.c         events_block        lnp_on_ui_req()               REC's tap, the pedal's latch, on the audio side
 seq.c         seq_stop            lnp_fill_s = ... = NONE       STOP cancels what waited for a one
 seq.c         (end)               #include "lnp_seq.c"          the sequencer's hooks
 voice.c       trk_note_on         lnp_hush test                 a part change: no new notes on a ringing track
+voice.c       engine_block        fm6_eff_drop()                Felucca #315 port: FM6's copy made again on return
 ui.c          (after protos)      #include "lnp_ui.h"           the interface's LIVEnPERF state and names
 ui.c          open_family         lnp_on_open_family(),         a page over STAGE; a button opens its first page (from STAGE too)
                                   lnp_on_family_opened()        (Jim N6); the drums' first page (C1-5)
@@ -86,11 +90,16 @@ editor.c      ED_BK_IDS           LNP_BK_IDS                    the backup lists
 editor.c      ed_bk_obj           lnp_on_bk_obj()               40..49: read where they are stored
 editor.c      ed_backup (LIST)    lnp_on_bk_list()              what waits to be saved, first (stopped, no Show)
 editor.c      ed_backup (GET)     lnp_on_bk_get()               the snapshot of 0 kept while the editor reads (3 s)
+project.c     persist_boot        lnp_flash_id                  the flash's JEDEC id kept (STATS, the installer; DevOps P1)
+felucca.c     st_erase, st_prog   FL_ERR_LATE_READY -> 0        a slow part's late end counts as done (read back after)
+recovery.c    recovery_main       "LIVEnPERF USB RESCUE"        the rescue screen's title (text only; DevOps P3)
 editor.c      ed_service          lnp_state_poll()              STATE's pushes (cmd 100, the Companion app)
 editor.c      ed_backup (PUT)     lnp_on_bk_id()                a begin for 40..49 is taken
 editor.c      ed_bk_commit        lnp_on_bk_commit()            40..49 checked, stored, read again
+editor.c      ed_tdesc            e->desc                       DESC: an engine's mode labels (SYNC / SUB), as shown
 panel.c       panel_enc           + lnp_on_enc()                the MIDI remote's knob steps (0.5)
 ui_input.c    remote_poll         LNP_RMT_ON()                  the remote's buttons kept with SLOOP's REMOTE off
+ui_input.c    remote_poll         keep = lnp_rtrs               USB gone: the buttons held by TRS stay held
 editor.c      ed_flash_busy       lnp_flash_busy()              no flash write while playing or in Show
 editor.c      ed_backup (PUT)     lnp_flash_rc()                begin and commit (every id) refused: 3 playing, 6 Show
 editor.c      SMP_BEGIN..END      lnp_flash_busy(), lnp_flash_rc()  the samples as every other write (6.)
@@ -153,6 +162,10 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     drum GRID by LNP_DGRID; ui_vis.c vis_shown; ui_input.c on_notes_page, midi_entry, seq_entry, holds_input,
     step_edit, the NOTES page; ui_draw.c the STEPS and ROLL graphs, the NOTES columns; editor_live.c ed_live
     (REC, UNDO, ERASE, the pattern tools, the chains); project.c proj_import (no project from an older SLOOP).
+  - (Auditor A/B, Jim 2026-12-06, ~6 KB) seq.c rec_hold / rec_release (no hold to record), lock_step (no parameter
+    lock made or played), the ERASE layer's key_down and seq_tick erase, the arranger's clock; ui_layers.c the MIX
+    layer (layer_key / layer_knobs / layer_screen_draw); ui_input.c keys_lit's STEP / MIX / ERASE; ui_song.c
+    on_song_page; ui_draw.c the REC hold screen. All behind LNP_SEQ_UI: their layers are off (LNP_LY_REH, 0xFE).
   - fx.c mix_block: GLO > TEXTURE only with LNP_TEXTURE=1 (its host tests).
   - editor.c: with LNP_ED_SEQ=1 only (lnp_seq.h; LNP_SEQ_UI's value by default): STEP_GET / SET, PROJECT, UP_*,
     TRACK_MIX, TRACK_STEP, DRUM_STEP, LOCK_*, MICRO_*, FILL_*, LIVE (editor_live.c) and the step pushes (WATCH's
@@ -186,7 +199,32 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   LNP_T_BTN(), 0 in a release), tools/build.py (LNP_TEST=1: felucca-X.Y-test.fwsc, version "-TEST"),
   .github/workflows/release.yml (that build first on release/v* and release-check), tests/editor_host.c and
   web/emu/livenperf_web.c (the screen's hash on their lcd stand-ins, off unless asked).
+  hal/fm1_input.h and hal/smk_input.h fm1__frame (fm1_t_ktk / fm1_t_kbits: the frame a key went down) and seq.c
+  keyboard_block (LNP_T_BLK(): the audio block's place in its half) for TEST's KEY / SOUND marks (a key's latency).
 
+
+4e. The SMK-37 Pro build (BOARD_SMK37=1, tools/build.py BOARD=smk37; the FM-1 build compiles none of it and is
+  unchanged). One code base, two packages (livenperf-X.Y.fwsc, livenperf-smk37-X.Y.fwsc). Board support from Snoop37
+  (genkigenki/sloop-fm1, snoop37 259c7bb, M. Geisler, GPL-3.0; diff against its base 4ec1ac8), section 5.
+  - hal/fm1_flash_map.h (new): the flash map per board; hal/fm1_flash.h takes it (FL_GUARD: the SMK's protected
+    ranges refused by the driver itself); hal/fm1_flash_id.h: the JEDEC list per board (SMK 0xEB6014, 0x856014).
+  - hal/fm1_lcd_hw.h: the SMK's LCD pins (SPI1 group A, no backlight) and the pad LEDs on group B; lcd.c: the SMK's
+    panel init, padled_set / padled_flush. hal/fm1_cc.h: BOARD_SMK37, SMK_MODEL. hal/fm1_input.h: FM1_NBTN,
+    FM1_OCT_BOTH (bootguard.h uses them).
+  - felucca.c: smk_input.h in place of fm1_input.h, no fm1_adc.h, no UART MIDI IN (TRS = MIDI OUT, smk_uart_tx.h /
+    smk_midi_out.h), smk_vel.h / smk_wheel.h; the identity "SMK-37 Pro_900"; st_erase also the stock marker sector.
+  - main.c: the wheels (smk_wheels -> voice.c perf_bend / perf_modw, the selected track), the TRS MIDI OUT's tick,
+    the velocity trim, the pads' flush. seq.c: key velocity (key_vel), the 10 keys outside the FM-1's 27
+    (ext_keys_block). usb.c midi_out_event: the TRS jack too.
+  - storage.c: the SLOOP objects in 0x9D000.., LIVEnPERF's setlist and songs in 0xC2000-0xD5FFF, the owner tag
+    ("SMK37DATA" + "LNP") and the stock "usrdata" marker (st_owner_check, st_stock_*; project.c persist_boot calls
+    them, empty on the FM-1). eng_sample.c: one user sample slot (0xD6000). ota.c: staging 0xBB000, the SMK's parm
+    id and board checks. loader/: the SMK's app and recovery ranges.
+  - panel.c / ui_input.c / lnp_stage.c: 18 buttons and 8 encoders (FM1_NBTN, FM1_NENC; the SMK's default map), one
+    LED byte per id (led_put / led_clr). lnp_test.c: the SMK's controls in TEST.
+  - tools/build.py, fm1pkg_make.py, fm1_install.py: BOARD=smk37, its package and the Pro's flash part.
+    .github/workflows/release.yml: both boards built (sizes as lnp_size_smk lines). tests/smk_flash_test.c: no
+    write reaches 0x0-0x3FFF, 0xC0000-0xC1FFF, 0xEB000-0xF3FFF, 0xF4000-0xFDFFF or 0xFF000+ (DevOps).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
@@ -200,6 +238,9 @@ as SLOOP 2.8.5 left it:
 SLOOP's own (2.x):
   arranger.c arranger.h arranger_scene.c bootguard.h drum_synth.c editor_dsyn.c (2.5) editor_live.c (2.7)
   fm1_flash_id.h preset_trim.h punch.c recovery.c uac_fir.h ui_layers.c ui_song.c ui_studio.c ui_vis.c (2.4)
+Snoop37 (genkigenki/sloop-fm1, snoop37 259c7bb, M. Geisler; the SMK-37 Pro build only):
+  firmware/hal/smk_input.h smk_uart_tx.h; firmware/src/smk_midi_out.h smk_padlight.h smk_vel.h smk_wheel.h
+  (BEND_DEF 2); the SMK parts of fm1_lcd_hw.h, fm1_flash_map.h, lcd.c, tools/build.py, fm1pkg_make.py, fm1_install.py
 SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee by Kerem Kilic):
   cpu1.c cpu1.h scratch.h; firmware/hal/fm1_cpu1.S fm1_cpu1.h
 
@@ -226,6 +267,20 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - editor.c SMP_BEGIN / SMP_ERASE / SMP_WRITE / SMP_END: SLOOP erased and wrote the sample slots with no ed_flash_busy check,
   so a sample upload while playing cut the audio for ~50 ms per sector (LIVEnPERF's fix: refused, 3 playing, 6
   Show; an upload cut off by PLAY must start again with SMP_BEGIN); tests/lnp_bk_test.c. (Auditor B1)
+- hal/fm1_flash.h erase / page program (felucca-bsp chip/fm1_flash_wait.h, Nov 2026; DevOps P4): a part still busy at
+  the bound (500 ms / 10 ms) made the driver turn the XIP back on while it erased, the next fetch garbage. Now waited
+  out up to 2 s / 50 ms (-4 if late, as before), a part stuck past that reset (0x66, 0x99), then the chip; never the
+  XIP while busy. hal/fm1_flash_wait.h written again (GPL), tests/flash_wait_test.c. The loader shares the driver.
+  fl_write goes on past a page done late and gives -4 at the end; felucca.c st_erase / st_prog count it as done
+  (storage.c reads the record back). Auditor F3.
+- eng_fm6.c fm6_pgen / fm6_eff[].gen 32 bits, fm6_eff_drop (voice.c engine_block, a part leaving FM6), RING_PUBLISH
+  between the gen and the copy in fm6_sync (Felucca #315, b250074): a part back on FM6 after its patch was written 256
+  times played the old one (LIVEnPERF changes engines at every part and song). tests/fm6_test.c eff_wrap. Felucca #316
+  (nd_late, the chains) does not apply here. (Auditor)
+- eng_analog.c WAVE SYNC / SUB (analog_render_x, analog_desc) and eng_phase.c FOLD (E7, phase_xfade with a buffer
+  pair a part for the two cores) from Felucca-Engines 9a304aa (MIT, Felucca #104); presets HARD SYNC, SUB SAW, FOLD
+  BASS, FOLD LEAD (ui.c BANK). WAVE 0..4 and FOLD 0 render as before, bit for bit (tests/golden.txt). Felucca #316
+  (nd_late, the chains) does not apply. (Jim via Product Owner, 2026-12-06)
 - Not ported: the timestamped USB queue behind Felucca's external-clock fix (a fixed 0-15 ms lag remains with an
   external clock).
 

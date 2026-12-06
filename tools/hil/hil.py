@@ -36,6 +36,7 @@ def main(argv=None):
     ap.add_argument("--audio-device", type=int, help="the FM-1's USB audio input (sounddevice index)")
     ap.add_argument("--no-audio", action="store_true", help="do not capture the audio")
     ap.add_argument("--minutes", type=float, default=60, help="soak: how long")
+    ap.add_argument("--play", type=float, default=0, help="keylat_play: seconds a person plays the keys (0: skipped)")
     ap.add_argument("--packages", nargs=2, metavar=("NEW", "OLD"), help="install: the two .fwsc")
     ap.add_argument("--old-wasm", help="install_emu: the emulator of the version before (git show v0.4:docs/emu/livenperf.wasm)")
     ap.add_argument("--ref-wasm", help="screens on an FM-1: the emulator of the same version to compare with")
@@ -63,6 +64,7 @@ def main(argv=None):
     c.out = a.out or os.path.join(os.path.dirname(os.path.abspath(__file__)), "out", time.strftime("%Y%m%d-%H%M%S"))
     os.makedirs(c.out, exist_ok=True)
     c.audio, c.minutes, c.packages, c.old_wasm = not a.no_audio, a.minutes, a.packages, a.old_wasm
+    c.play = a.play
     c.backup, c.stats0, c.info, c.ref = {}, None, None, None
     try:
         c.t = targets.EmuTarget(wasm=a.wasm) if a.target == "emu" else targets.FM1Target(a.port, a.audio_device)
@@ -79,7 +81,7 @@ def main(argv=None):
     if c.test_build:
         c.t.test(1)
     have = {"test": c.test_build, "marks": c.test_build, "fm1": a.target == "fm1", "emu": a.target == "emu",
-            "packages": bool(a.packages), "old_wasm": bool(a.old_wasm)}
+            "packages": bool(a.packages), "old_wasm": bool(a.old_wasm), "person": a.play > 0}
     if a.target == "emu":
         have["marks"] = False                           # (the emulator has no MARKS ring)
     results = []

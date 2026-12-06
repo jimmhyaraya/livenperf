@@ -30,7 +30,7 @@ UI_SMALL static int lnp_bk_txt(const char *s, uint32_t n)   /* ASCII 32..126, th
 }
 UI_SMALL static int lnp_bk_bank_ok(const lnp_song_t *s, uint32_t n)
 {
-    uint32_t k, i, j;
+    uint32_t k, i, j, st;
     if (n != sizeof(lnp_song_t) * LNP_PER_BANK)
         return 0;
     for (k = 0; k < LNP_PER_BANK; k++, s++) {
@@ -44,9 +44,13 @@ UI_SMALL static int lnp_bk_bank_ok(const lnp_song_t *s, uint32_t n)
             if (d->kind > LNP_SND_DRUM || (d->kind == LNP_SND_PART && d->engine >= NENGINES) ||
                 !lnp_bk_txt(d->name, sizeof d->name) || s->plen[i] > ARP_PATN)
                 return 0;
-            for (j = 0; j < s->plen[i]; j++)
-                if (s->pat[i][j] > 127u)
+            for (j = 0, st = 0; j < s->plen[i]; j++) {    /* a note, or a tie (0x80 | n) / a rest (0xC0 | n), n 1..63 */
+                if (s->pat[i][j] > 127u && !(s->pat[i][j] & 63u))
                     return 0;
+                st += pat_dur(s->pat[i][j]);
+            }
+            if (st > ARP_PSTEPS)                          /* (as REC makes them: Web Developer, 2026-12-06) */
+                return 0;
         }
     }
     return 1;

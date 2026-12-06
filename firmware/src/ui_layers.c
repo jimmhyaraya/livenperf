@@ -436,6 +436,8 @@ UI_SMALL static void layer_key(uint32_t layer, uint32_t k, uint32_t down)
     }
 #endif
     case LY_MIX:
+        if (!LNP_SEQ_UI)                                /* (LIVEnPERF: the MIX layer is off, lnp_ly_off; Auditor A) */
+            break;
         if (k == 1u) {                                      /* (2.6) the black key F#3: MIDI LEARN on / off */
             ml_toggle();
         } else if (w >= 0 && w < 4) {
@@ -577,6 +579,8 @@ UI_SMALL static void layer_knobs(uint32_t layer)
             break;
         case LY_MIX: {
             int16_t *lv = k == TRK_DRUM ? &song.g[G_DRLVL] : &trk[k].p[P_LEVEL];
+            if (!LNP_SEQ_UI)                            /* (LIVEnPERF: the MIX layer is off, lnp_ly_off; Auditor A) */
+                break;
             *lv = (int16_t)clamp(*lv + accel(EN_K1 + k, s, 127), 0, 127);
             break;
         }
@@ -973,6 +977,8 @@ UI_SMALL static void layer_screen_draw(void)
         break;
     }
     case LY_MIX: {                                      /* mute 1..4, solo 1..4, fill / fill bar, tap */
+        if (!LNP_SEQ_UI)                                /* (LIVEnPERF: the MIX layer is off, lnp_ly_off; Auditor A) */
+            break;
         col = C_WHITE;
         str_cpy(sub, "mute  solo  fill  tap", sizeof sub);
         for (i = 0; i < 4u; i++) {

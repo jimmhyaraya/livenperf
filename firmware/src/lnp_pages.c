@@ -184,7 +184,7 @@ static uint8_t lnp_sn_pos;                               /* SCN NAME: the charac
 UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signature */
 {
     return lnp_gen * 2654435761u ^ (uint32_t)lnp_pos * 7919u ^ (uint32_t)lnp_slot * 104729u ^ (uint32_t)lnp_cur * 31u ^
-           (uint32_t)lnp_cue * 977u ^ (uint32_t)song.g[G_BPM] * 13u ^ (uint32_t)trk[0].p[P_ROOT] * 65537u ^
+           (uint32_t)lnp_cue * 977u ^ (uint32_t)lnp_spos * 0x3F1u ^ (uint32_t)lnp_qpos * 0x2E9u ^ (uint32_t)song.g[G_BPM] * 13u ^ (uint32_t)trk[0].p[P_ROOT] * 65537u ^
            (uint32_t)trk[0].p[P_SCALE] * 257u ^ (uint32_t)lnp_sig_now * 3u ^ (uint32_t)lnp_nm_pos * 7u ^
            (uint32_t)lnp_snd_sel * 65537u ^ (uint32_t)lnp_scn_sel * 0x3001u ^ (uint32_t)lnp_scene * 0x101u ^
            (uint32_t)song.sel * 0x7F4A7C15u ^ (uint32_t)arp_pgen * 0x9E3779B1u ^ (uint32_t)arp_prec * 0x51u ^
@@ -299,7 +299,8 @@ UI_SMALL static void lnp_graph_set(void)
         tag[1] = (char)('0' + (i + 1u) % 10u);
         tag[2] = 0;
         lnp_name(lnp_set.slot[i], nm);
-        lnp_row(y, tag, nm, sel, sel ? C_WHITE : C_HI, lnp_set.slot[i] == lnp_cur, lnp_set.slot[i] == lnp_cue);
+        lnp_row(y, tag, nm, sel, sel ? C_WHITE : C_HI, (int32_t)i == lnp_at(lnp_cur, lnp_spos),
+                (int32_t)i == lnp_at(lnp_cue, lnp_qpos));   /* (by place: a song can be there twice) */
     }
     return;
 }
@@ -1544,6 +1545,10 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
         } else if (slot == 5u && lnp_act_run) {          /* FACTORY (SAVE twice): stopped, out of Show */
             if (song.playing || transport_req || lnp_show)
                 ui_message("STOP FIRST");
+#if FELUCCA_FLASH
+            else if (!flash_ok)
+                ui_message(LNP_NOFL);                    /* (nothing is written on a part not known) */
+#endif
             else if (lnp_armed(0xDEu, "ERASE ALL")) {
                 ui_message("ERASING: KEEP POWER ON");
                 lnp_fac_t = fm1_ms | 1u;

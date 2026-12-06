@@ -8,6 +8,7 @@ static volatile uint8_t fx_space;       /* STAGE KNOB 2 (SPACE), 0..127: both TH
  * once their voices are done; voice.c trk_note_on) */
 static volatile uint8_t lnp_hush;
 static volatile uint8_t lnp_mute;       /* phase 8: the pedal's MUTE, the master at 0 (fx.c, ramped) */
+static uint32_t lnp_flash_id;           /* the flash's JEDEC id read at power-on (project.c persist_boot; lnp_stats.c) */
 static volatile uint8_t fx_mono;        /* the menu's OUTPUT MONO, left + right summed at the very end (fx.c) */
 #ifndef LNP_TEXTURE
 #define LNP_TEXTURE 0                   /* GLO > TEXTURE out (Jim, 2026-12-04; its host tests set it) */

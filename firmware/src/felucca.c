@@ -6,15 +6,25 @@
 #include "fm1_sys.h"
 #include "fm1_irq.h"
 #include "fm1_guard.h"
+#if BOARD_SMK37
+#include "smk_input.h"           /* SMK-37 Pro (Snoop37): keys with velocity, buttons, knobs, LEDs, pads, faders, wheels,
+                                  * battery; the FM-1's input API */
+#else
 #include "fm1_input.h"
+#endif
 #include "fm1_timer.h"
 #include "fm1_audio.h"
+#if !BOARD_SMK37
 #include "fm1_adc.h"
+#endif
 #include "fm1_lcd_hw.h"
 #include "fm1_cpu1.h"      /* the second core (X0X): started in main.c, used by the render later */
 #include "felucca_tables.h"
 
 #include "libc.c"
+#if BOARD_SMK37
+#include "smk_padlight.h"        /* SMK-37: the pads' brightness, every pad colour through it (lcd.c padled_set) */
+#endif
 #include "lcd.c"
 #ifndef LNP_TEST
 #define LNP_TEST 0               /* LIVEnPERF: 1 the hardware tests' build (tools/build.py LNP_TEST=1, never a release) */
@@ -41,7 +51,11 @@
 #define FELUCCA_CPU1 1          /* the second core (cpu1.c); 0: one core, as SLOOP 2.5 */
 #endif
 #ifndef FELUCCA_ID
+#if BOARD_SMK37
+#define FELUCCA_ID SMK_MODEL "_900"   /* package identity (build.py: the .fwsc marker string) */
+#else
 #define FELUCCA_ID "FM-1_900"    /* package identity (build.py: the .fwsc marker string) */
+#endif
 #endif
 #ifndef FELUCCA_CDC
 #define FELUCCA_CDC 0            /* USB CDC-ACM serial console, a developer's tool (menu USB SERIAL). 2.7: out of the FM-1
@@ -53,15 +67,31 @@
 #ifndef FELUCCA_UAC_TONE
 #define FELUCCA_UAC_TONE 0       /* bench: the USB input sends test triangles instead of the music */
 #endif
+#if BOARD_SMK37
+#include "smk_uart_tx.h"
+#include "smk_midi_out.h"        /* SMK-37: TRS MIDI OUT (UART1 TX, PC7), fed by usb.c midi_out_event (Snoop37) */
+#endif
 #include "usb.c"
 #ifndef FELUCCA_UART
+#if BOARD_SMK37
+#define FELUCCA_UART 0           /* SMK-37 Pro: the jack is MIDI OUT, there is no MIDI IN; PH8 is a key-matrix row there
+                                  * and must never become UART RX (Snoop37) */
+#else
 #define FELUCCA_UART 1           /* TRS MIDI IN on UART1 (3.5 mm jack) */
+#endif
+#endif
+#if BOARD_SMK37 && FELUCCA_UART
+#error "BOARD_SMK37: midi_uart.c is the FM-1 MIDI IN driver (RX on PH8, a key-matrix row on the SMK)"
 #endif
 #if FELUCCA_UART
 #include "midi_uart.c"
 #endif
 #define FELUCCA_ARRANGER 1
 #include "arranger.c"
+#if BOARD_SMK37
+#include "smk_vel.h"             /* SMK-37: key and pad velocity (read by seq.c) */
+#include "smk_wheel.h"           /* SMK-37: the wheels (main.c smk_wheels, voice.c) */
+#endif
 #include "seq.c"
 #include "audio.c"
 #include "cpu1.c"           /* the second core: boot, self-test, state (ABOUT, console) */
@@ -107,27 +137,48 @@ static void audio_silence(void)                 /* IRQs off: the DMA would loop 
 }
 /* a sector erase with the audio silenced inside the same interrupts-off window (silenced before it, the
  * audio interrupt could render a fresh half that the DMA then loops for the whole erase: a buzz) */
+#if BOARD_SMK37
+static void st_stock_touch(uint32_t off);        /* storage.c: the stock mapping's end marker, before USRFLASH */
+#endif
 static int fl_erase4k_quiet(uint32_t off, uint32_t *took)
 {
+#if BOARD_SMK37
+    uint32_t f;
+    int rc;
+    st_stock_touch(off);                         /* (an erase in the stock USRFLASH: its marker goes first) */
+    f = irq_save();
+#else
     uint32_t f = irq_save();
     int rc;
+#endif
     audio_silence();
     rc = FL_FAR(fl_erase4k_ram)(off, took);
     irq_restore(f);
     return rc;
 }
+/* LIVEnPERF (Auditor F3): an erase or a program that ended late (FL_ERR_LATE_READY, hal/fm1_flash_wait.h: the part did
+ * finish, a slow one) counts as done; storage.c reads the whole record back after a save, so a write that did not
+ * take is still caught */
 static int st_erase(uint32_t off)
 {
     uint32_t took;
+    int rc;
+#if BOARD_SMK37
+    if (!FL_STORE_OK(off, 0x1000u) && !FL_STOCKTAG_OK(off, 0x1000u))
+#else
     if (!FL_STORE_OK(off, 0x1000u))
+#endif
         return -8;
-    return fl_erase4k_quiet(off, &took);
+    rc = fl_erase4k_quiet(off, &took);
+    return rc == FL_ERR_LATE_READY ? 0 : rc;
 }
 static int st_prog(uint32_t off, const void *src, uint32_t n)
 {
+    int rc;
     if (!FL_STORE_OK(off, n))
         return -8;
-    return fl_write(off, src, n);
+    rc = fl_write(off, src, n);
+    return rc == FL_ERR_LATE_READY ? 0 : rc;
 }
 #define ST_XIP_PTR(off) fm1_xip_ptr(off)   /* sloop-lab: storage.c st_xip, an object read where it is (fm1_xip.h) */
 #include "storage.c"
@@ -142,7 +193,11 @@ static int lnp_t_st_save(uint32_t obj, const void *p, uint32_t n);
 #include "lnp.c"               /* LIVEnPERF: its own layer (lnp.c lists its files) */
 #if FELUCCA_OTA
 static uint8_t recovery_active;
+#if BOARD_SMK37
+#define OTA_IDENTITY (recovery_active ? SMK_MODEL "_000" : FELUCCA_ID)
+#else
 #define OTA_IDENTITY (recovery_active ? "FM-1_000" : FELUCCA_ID)
+#endif
 /* 2.7 beta: the update (ota.c) keeps its own buffers, as in 2.6: the update path never shares RAM */
 #include "ota.c"
 static void recovery_poll(void);

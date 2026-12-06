@@ -17,6 +17,10 @@ static uint8_t lnp_ask;                                         /* LIVEnPERF: RF
 static void lnp_ask_input(uint32_t pressed, uint32_t home);
 static void lnp_scene_step(int32_t d);                          /* LIVEnPERF: the previous / next scene (lnp_song.c) */
 static void lnp_show_leds(uint8_t *nl, uint8_t *dl);
+#if BOARD_SMK37
+static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl);   /* LIVEnPERF, lnp_smk.c: the SMK-37's */
+static void lnp_smk_poll(void);                                 /* button LEDs and pads; its faders and pedal (main loop) */
+#endif
 static void lnp_stage_draw(void);
 static int lnp_stage_tap(uint32_t layer);
 static void lnp_stage_knob(uint32_t k, int32_t st);

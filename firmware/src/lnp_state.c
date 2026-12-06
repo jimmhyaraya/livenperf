@@ -16,16 +16,14 @@ static uint32_t lnp_sv_t;
 UI_SMALL static uint32_t lnp_sv_slot(uint32_t k) { return k < LNP_SONGS ? k : 127u; }
 UI_SMALL static void lnp_sv_fill(uint8_t *s)
 {
-    uint32_t i, bar = 2u * LNP_SIGE[lnp_sig_now % LNP_NSIG], six = song.playing ? lnp_six() : 0u, b;
+    uint32_t bar = 2u * LNP_SIGE[lnp_sig_now % LNP_NSIG], six = song.playing ? lnp_six() : 0u, b;
     const page_t *pg = cur_page();
     memset(s, 0, LNP_SV_N);
     s[0] = 1;
     s[1] = (uint8_t)((song.playing != 0) | (lnp_show != 0) << 1 | (ci_on != 0) << 2 | (lnp_latch != 0) << 3 |
                      (lnp_pon != 0) << 4 | (lnp_drop != 0) << 5 | (lnp_mute != 0) << 6);
-    s[2] = 127;
-    for (i = lnp_set.n; i--;)                            /* (its first place; the cursor's when it points to it) */
-        if (lnp_set.slot[i] == lnp_cur && (s[2] == 127u || i == lnp_pos))
-            s[2] = (uint8_t)i;
+    b = (uint32_t)lnp_at(lnp_cur, lnp_spos);            /* (its place in the set: the one GLO / EDIT / a row gave) */
+    s[2] = b < lnp_set.n ? (uint8_t)b : 127u;
     s[3] = lnp_set.n;
     s[4] = (uint8_t)lnp_sv_slot(lnp_cur);
     s[5] = lnp_scene & 127u;

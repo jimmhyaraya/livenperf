@@ -3,13 +3,23 @@ LIVEnPERF editor door - USB protocol, contract v1 (agreed 2026-12-05 between the
 The FM-1 keeps SLOOP's editor protocol (web/EDITOR_PROTOCOL.md: SysEx F0 7D 46 4C <cmd> ... F7, one reply per
 request). LIVEnPERF adds:
 
-1. INFO (cmd 1): after the protocol byte, three bytes: lnp_proto = 1, song_ver = LNP_VER (2), set_ver = 3.
+1. INFO (cmd 1): after the protocol byte, three bytes: lnp_proto = 1, song_ver = LNP_VER (2), set_ver = 3; then one
+   byte board: 0 FM-1, 1 SMK-37 (a firmware without it reads as an FM-1; agreed with Core Developer 2026-12-06).
    The version string stays the inherited one. No lnp_proto byte: not LIVEnPERF, or a firmware without the door.
    The editor writes nothing to a device whose lnp_proto differs from its own.
 
 2. Backup objects (BK_LIST 34, BK_GET 35, BK_PUT 36), as stored in flash (firmware/src/lnp_song.c):
-     40       the setlist object, lnp_setobj_t (3,772 B): the set, every song's parts, the user grooves,
-              the pedal map, QUANT / COUNT IN, the SHOW channel
+     40       the setlist object, lnp_setobj_t: the set, every song's parts, the user grooves, the pedal map,
+              QUANT / COUNT IN, the SHOW channel (V3 3,772 B); + rmt[56], the MIDI remote's map and 0.5's channels
+              (V4 3,828 B); + fad[16], the SMK-37's faders (V5 3,844 B, the same object on both boards: unused on
+              the FM-1). The editor reads and writes all three; any other length is left alone (read only).
+              fad: 2 bytes per position A1..A4, B1..B4. fad[2i] bit 7 set = the person's, bits 0-3 destination
+              (0 OFF, 1 LEVEL, 2 FILTER, 3 SPACE, 4 DUST, 5 PUNCH DEPTH, 6 MASTER, 7 REVERB SEND, 8 DELAY SEND,
+              9-12 KNOB 1-4, 13 SOUND PARAM, 14 MIDI CC), bits 4-6 track (0 SEL, 1-3 T1-T3, 4 DR); bit 7 clear =
+              the factory's (A: LEVEL T1, T2, T3, DR; B: FILTER, SPACE, DUST, PUNCH DEPTH). fad[2i+1] = the CC (14)
+              or the P_* id (13), else 0. The editor writes only the positions the person changed. A V4 object
+              written to a V5 unit sets the faders to the factory's (a full restore of an older backup does this);
+              opening a file without faders in the editor keeps the unit's.
      41 + b   song bank b (b = 0..8): songs 3b, 3b+1, 3b+2, 3 x lnp_song_t = 3,840 B. An empty song is all zeros.
    BK_LIST lists 40..49 (length 0: never saved). Before its snapshot the FM-1 saves what is pending (stopped and not
    in SHOW only).

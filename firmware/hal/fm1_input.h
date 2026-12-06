@@ -61,6 +61,7 @@
 #define FM1_NCOL 11u
 #define FM1_NKEY 41u              /* ids: 0..13 buttons, 14..40 note keys */
 #define FM1_NENC 7u
+#define FM1_NBTN 14u              /* buttons: ids 0..13 (the SMK-37's smk_input.h: 18) */
 
 
 /* key id at (physical column, packed row bit), -1 = none */
@@ -77,6 +78,7 @@ static const uint8_t FM1_ENC[FM1_NENC][4] = {
     {0, 0, 1, 0}, {2, 0, 3, 0}, {8, 1, 9, 1}, {8, 0, 9, 0}, {6, 0, 7, 0}, {4, 0, 5, 0}, {0, 5, 1, 5},
 };
 enum { FM1_BTN_OCT_DOWN = 0, FM1_BTN_OCT_UP = 1 };
+#define FM1_OCT_BOTH (1u << FM1_BTN_OCT_DOWN | 1u << FM1_BTN_OCT_UP)
 
 static const int8_t FM1_LED_PORT[6] = {-1, FM1_PA, FM1_PA, FM1_PH, FM1_PH, -1};
 static const uint8_t FM1_LED_BIT[6] = {0, 9, 10, 6, 9, 0};
@@ -100,6 +102,7 @@ static volatile struct {
 static volatile uint32_t fm1_remote_btn;
 #if defined(LNP_TEST) && LNP_TEST
 static volatile uint32_t fm1_remote_keys;        /* LIVEnPERF, the hardware tests' build: the keys held by TEST */
+static volatile uint32_t fm1_t_ktk, fm1_t_kbits; /* (the same build: the frame a key went down, TEST's KEY marks) */
 #endif
 static uint8_t fm1_led[FM1_NCOL];
 #ifndef FM1_GLOW_NS
@@ -291,6 +294,15 @@ static void fm1__frame(void)
             *sub = 0;
         }
     }
+#if defined(LNP_TEST) && LNP_TEST
+    {   /* (LIVEnPERF: the keys down since the last frame, real or TEST's, and when: lnp_test.c KEY / SOUND marks) */
+        static uint32_t was;
+        uint32_t nw = fm1_in.notes & ~was;
+        was = fm1_in.notes;
+        if (nw)
+            fm1_t_ktk = fm1_ticks(), fm1_t_kbits = nw;
+    }
+#endif
     fm1_in.frames++;
 }
 

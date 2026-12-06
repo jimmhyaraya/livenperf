@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-3.0-only OR MIT
+// Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
+// LIVEnPERF editor: making and editing a song's sounds with the FM-1 (or the emulator) as the instrument. A song keeps
+// each sound as the FM-1 stores it (format.js snd: kind, engine, preset, name, p[] = a track's P_COUNT values). While a
+// sound is open, it plays on one of the FM-1's tracks: every change is sent there (TRACK_PARAM) and read back as the
+// FM-1 took it, so the song gets exactly what the FM-1 would have stored. Closing puts back what that track had.
+// Commands (web/EDITOR_PROTOCOL.md): INFO, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, PRESET 8, DESC 5, NAMES 10,
+// STATS 96 (LIVEnPERF, read only: index 31 SHOW, 34 playing).
+import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=ccdab3b9";
+
+const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, STATS: 96 };
+export const DRUM_TRACK = 3;
+// what a track keeps when a sound loads (ui.c param_kept): the key, the pattern, the chord, the track filter, STRUM,
+// VLEAD, MUTE. LEVEL and PAN are kept by a preset but a song's sound brings its own (lnp_parts.c lnp_sound_to)
+const KEPT = new Set([25, 26, 27, 28, 29, 30, 31, 32, 40, 49, 50, 51, 52]);
+const MIX = [0, 39];
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+// the panel's pages, by parameter id (P_* of core.h, P_COUNT 71, P_E0 63)
+export function groupsFor(kind, pe0 = 63) {
+  const fx = [...range(33, 36), ...range(53, 57)];
+  if (kind === 2) return [["gKit", [pe0]], ["gMix", MIX], ["gFx", fx]];
+  return [["gEngine", range(pe0, pe0 + 7)], ["gEnv", range(1, 8)], ["gLfo", [...range(9, 16), ...range(59, 62)]],
+    ["gArp", range(17, 24)], ["gVoice", [37, 38, 41, 42, 43, 44, 58]], ["gSlicer", range(45, 48)], ["gFx", fx], ["gMix", MIX]];
+}
+// the ids a sound carries to the FM-1 (and back)
+export function soundIds(kind, np, pe0 = 63) {
+  if (kind === 2) return [pe0, ...MIX, ...range(33, 36), ...range(53, 57)].filter((i) => i < np);
+  return range(0, np - 1).filter((i) => !KEPT.has(i));
+}
+export function parseDesc(a) {
+  if (!a || a.length < 3) return null;
+  const r = new Reader(a);
+  const d = { scope: r.b(), id: r.b(), fmt: r.b(), min: r.v(), max: r.v(), def: r.v(), label: r.s(), unit: r.s(), names: [] };
+  while (r.more) d.names.push(r.s());
+  return d;
+}
+const parseDump = (a) => { const r = new Reader(a); const t = r.b(), engine = r.b(), preset = r.b(), p = []; while (r.more) p.push(r.v()); return { t, engine, preset, p }; };
+
+export class SoundEditor {
+  constructor(rq, info) { this.rq = rq; this.info = info; this.descs = new Map(); this.names = new Map(); this.t = null; }
+  ask(cmd, args = [], timeout = 800) { return this.rq([cmd, args], { timeout, retries: 1 }); }
+  // {show, playing} or null (a firmware without STATS)
+  async state() {
+    try {
+      const a = await this.ask(C.STATS, [], 1200), r = new Reader(a);
+      if (r.b() !== 1) return null;
+      const n = r.b(), v = [];
+      for (let i = 0; i < n; i++) v.push(u35dec(r));
+      return { show: !!v[31], playing: !!v[34] };
+    } catch { return null; }
+  }
+  async presetNames(engine) {
+    if (!this.names.has(engine)) {
+      const r = new Reader(await this.ask(C.NAMES, [engine]));
+      r.b(); const n = r.b(), list = [];
+      for (let i = 0; i < n; i++) list.push(r.s());
+      this.names.set(engine, { list, titles: r.more ? [r.s(), r.more ? r.s() : ""] : ["", ""] });
+    }
+    return this.names.get(engine);
+  }
+  // the description of each id of a sound, as the track (selected) shows it with its engine now
+  // fresh: ask again for the engine's ids: an engine can rename or hide them by the value of another (ANALOG: WAVE SYNC
+  // shows E1 as SYNC, SUB shows E2 as SUB), so after a change of an engine id the cache of its 8 is stale
+  async describe(engineByte, ids, fresh = false) {
+    const out = {};
+    for (const id of ids) {
+      const key = id >= this.info.pe0 ? `${engineByte}:${id}` : engineByte === this.info.nengines ? `d:${id}` : `c:${id}`;
+      if (fresh && id >= this.info.pe0) this.descs.delete(key);
+      if (!this.descs.has(key)) this.descs.set(key, parseDesc(await this.ask(C.DESC, [0, id])));
+      out[id] = this.descs.get(key);
+    }
+    return out;
+  }
+  async dump(t) { return parseDump(await this.ask(C.TRACK_DUMP, [t])); }
+  async select(t) { const a = await this.ask(C.TRACK, [t]); return a[0]; }
+  async param(id, v) {
+    const a = await this.ask(C.TRACK_PARAM, [this.t, id, ...v14enc(v)]);
+    return a.length >= 4 ? v14dec(a[2], a[3]) : v;
+  }
+  // put sound d on track t (d's kind: 1 a synth sound on tracks 0..2, 2 drums on the drum track): remember the track
+  // to put it back on close. -> the sound as the FM-1 took it ({engine, preset, p})
+  // fresh: a new sound: it becomes d.engine's preset d.preset (a drum sound: d's kit, level and pan)
+  async open(d, t, fresh = false) {
+    const st = await this.state();
+    if (st && st.show) throw new DeviceError("soundShow", "SHOW");
+    const q = await this.ask(C.TRACK, []);
+    this.sel0 = q[0];
+    this.t = t;
+    this.kind = d.kind;
+    this.before = await this.dump(t);
+    await this.select(t);
+    return fresh && this.kind === 1 ? this.preset(d, d.engine, d.preset) : this.load(d);
+  }
+  async load(d) {
+    const np = d.np || this.info.pcount;
+    if (this.kind === 1) await this.ask(C.PRESET, [d.engine, d.preset], 1500);
+    for (const id of soundIds(this.kind, np, this.info.pe0)) d.p[id] = await this.param(id, d.p[id]);
+    const now = await this.dump(this.t);
+    if (this.kind === 1) { d.engine = now.engine; d.preset = now.preset; }
+    return now;
+  }
+  // a factory preset (and its engine): the sound becomes it; its level and pan stay the song's
+  async preset(d, engine, preset) {
+    const keep = MIX.map((id) => d.p[id]);
+    await this.ask(C.PRESET, [engine, preset], 1500);
+    const now = await this.dump(this.t);
+    d.engine = now.engine; d.preset = now.preset;
+    for (const id of soundIds(1, d.np || this.info.pcount, this.info.pe0)) d.p[id] = now.p[id];
+    for (let k = 0; k < MIX.length; k++) d.p[MIX[k]] = await this.param(MIX[k], keep[k]);
+    return now;
+  }
+  async set(d, id, v) { d.p[id] = await this.param(id, v); return d.p[id]; }
+  // the track as it was before open, and the selection
+  async close() {
+    if (this.t == null) return;
+    const t = this.t, b = this.before;
+    this.t = null;
+    try {
+      await this.select(t);
+      if (b.engine < this.info.nengines) await this.ask(C.PRESET, [b.engine, b.preset], 1500);
+      this.t = t;
+      for (const id of soundIds(b.engine < this.info.nengines ? 1 : 2, b.p.length, this.info.pe0)) await this.param(id, b.p[id]);
+      this.t = null;
+      if (this.sel0 !== t) await this.select(this.sel0);
+    } finally { this.t = null; }
+  }
+}

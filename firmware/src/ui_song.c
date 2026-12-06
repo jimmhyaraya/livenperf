@@ -3,7 +3,8 @@
  * stopped transport. The four existing project slots are sections A..D. */
 static uint8_t song_cursor, song_store_armed, song_load_armed __attribute__((unused));
 static uint32_t song_store_t __attribute__((unused));   /* when REC or OCT+ asked for its confirmation (ms) */
-UI_SMALL static int on_song_page(void) { return !ui.home && cur_page()->scope == SC_SONG; }
+UI_SMALL static int on_song_page(void) { return LNP_SEQ_UI && !ui.home && cur_page()->scope == SC_SONG; }   /* (LIVEnPERF:
+                                                     * no SONG page, lnp_ui.c; its screen and the arranger out, Auditor A) */
 UI_SMALL static void song_sane(void)                         /* a bad chain (blank / damaged settings): defaults */
 {
     uint32_t i, ok = arrangement.count >= 1u && arrangement.count <= ARR_STEPS;

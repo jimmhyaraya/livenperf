@@ -41,7 +41,7 @@ We want to release LIVEnPERF responsibly. We are building an automated test suit
 
 ## Credits and license
 
-LIVEnPERF is free software under the [GPL-3.0](LICENSE). It is a fork of [SLOOP](https://github.com/isod89/sloop-fm1) by isod89, which grew out of [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita / Hügelton Instruments. The sound engines are theirs. See [LICENSING.md](LICENSING.md) for third-party licenses. SLOOP's original README is kept in [SLOOP-README.md](SLOOP-README.md).
+LIVEnPERF is free software under the [GPL-3.0](LICENSE). It is a fork of [SLOOP](https://github.com/isod89/sloop-fm1) by isod89, which grew out of [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita / Hügelton Instruments. The sound engines are theirs. The SMK-37 Pro board support comes from [Snoop37](https://github.com/genkigenki/sloop-fm1) by genkigenki (GPL-3.0). See [LICENSING.md](LICENSING.md) for third-party licenses. SLOOP's original README is kept in [SLOOP-README.md](SLOOP-README.md).
 
 Building from source: [BUILDING.md](BUILDING.md).
 

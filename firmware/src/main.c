@@ -73,6 +73,9 @@ void fm1_timer5_irq(void)
     fm1_timer5_ack();
     felucca_dbg.timer_irqs++;
     fm1_input_tick();
+#if BOARD_SMK37
+    smo_tick();                                 /* TRS MIDI OUT: a byte when the last has gone (also nested) */
+#endif
     {   /* milliseconds from the 24 MHz TIMER4 (robust to a late tick) */
         static uint32_t last, acc;
         acc += t0 - last;
@@ -125,6 +128,20 @@ UI_SMALL static void hexs(char *b, uint32_t v)
         b[i] = "0123456789ABCDEF"[(v >> (28u - 4u * i)) & 15u];
     b[8] = 0;
 }
+
+#if BOARD_SMK37
+/* the wheels (Snoop37: mux C address 4 = pitch, 5 = mod; smk_wheel.h, calibrating themselves): pitch BEND semitones,
+ * mod 0..127, up = more (voice.c perf_*) */
+static void smk_wheels(void)
+{
+    static smk_pw_t pw;
+    static smk_mw_t mw;
+    if (fm1_in.frames < 300u)                     /* (the readings settle) */
+        return;
+    perf_bend = smk_pw_bend(&pw, &wcal, fm1_in.wheel[0], fm1_ms, bend_up, bend_dn);
+    perf_modw = smk_mw_val(&mw, &wcal, fm1_in.wheel[1]);
+}
+#endif
 
 UI_SMALL static void fm1_fault(const fm1_crash_t *c)
 {
@@ -227,6 +244,10 @@ UI_SMALL static void fm1_main(void)
     felucca_dbg.prev_rst = fm1_boot.p3_rst;
     fm1_input_init();
     fm1_adc_init();
+#if BOARD_SMK37 && FELUCCA_FLASH
+    if (flash_ok)                                   /* the factory key / pad velocity curves (USRTRIM, read only) */
+        smk_trim_load(fm1_xip_ptr(SMK_TRIM_FLASH));
+#endif
     panel_init();
     felucca_init();
     cpu1_boot();                                        /* the second core: at power-on, before the audio and the
@@ -243,11 +264,14 @@ UI_SMALL static void fm1_main(void)
 #if FELUCCA_UART
     uart_midi_init();
 #endif
+#if BOARD_SMK37
+    smk_uart1_tx_init();                                /* TRS MIDI OUT (PORTC, IOMAP RMW: before TIMER5) */
+#endif
     timer5_start();
     fm1_guard_lock_top();
     fm1_irq_enable_all();
     fm1_delay_ms(30);
-    if ((fm1_in.buttons & 3u) == 3u) {
+    if ((fm1_in.buttons & FM1_OCT_BOTH) == FM1_OCT_BOTH) {
         panel_setup();                        /* OCT- + OCT+ held at power-on */
         settings_save();
     }
@@ -282,6 +306,24 @@ UI_SMALL static void fm1_main(void)
                     else
                         k10 = (ed_master - 1u) * 1023u / 126u;
                 }
+#if BOARD_SMK37
+                {   /* the volume knob (K5) is endless here, with no position to see: a turn shows MASTER and its
+                     * level (Snoop37) */
+                    static int32_t shown = -1;
+                    if (shown >= 0 && a != shown) {
+                        uint32_t p = (uint32_t)a * 100u / 1023u;
+                        char d[5] = {0}, *q = d;
+                        if (p >= 100u)
+                            *q++ = '1';
+                        if (p >= 10u)
+                            *q++ = (char)('0' + p / 10u % 10u);
+                        *q++ = (char)('0' + p % 10u);
+                        *q = '%';
+                        ui_say("MASTER ", d);
+                    }
+                    shown = a;
+                }
+#endif
                 song.master_q12 = (k10 * k10) >> 8;            /* 0 .. ~4096 */
             }
         }
@@ -353,6 +395,11 @@ UI_SMALL static void fm1_main(void)
         ui_input();
         felucca_dbg.stage = 2;
         ui_leds();
+#if BOARD_SMK37
+        smk_wheels();
+        lnp_smk_poll();                                 /* (LIVEnPERF, lnp_smk.c: faders, pedal) */
+        padled_flush();                                 /* the pads' colours, between LCD transfers */
+#endif
         ui_draw();
         felucca_dbg.stage = 8;
         if (!lnp_show) {                                /* LIVEnPERF: Show writes nothing to flash */
@@ -365,6 +412,9 @@ UI_SMALL static void fm1_main(void)
         felucca_dbg.stage = 9;
         while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */
             ui_input();
+#if BOARD_SMK37
+            smk_wheels();                       /* (bends follow the wheel, not the screen) */
+#endif
 #if FELUCCA_OTA
             ed_service();                       /* editor replies without waiting for the next frame */
 #endif

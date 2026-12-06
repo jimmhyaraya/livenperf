@@ -217,6 +217,22 @@ UI_SMALL static void lnp_rmt_poll(void)
                                                          * from Show left */
         else if (((remote_lbl >> i) & 1u) && !((remote_up >> i) & 1u) && fm1_ms - lnp_rbt[i] > 5000u)
             remote_cc(i, 0);
+    {   /* USB gone (a cable pulled, a computer asleep): what its pedal map or remote held is let go, no let-go will come
+         * (App Developer, 2026-12-06). What TRS holds stays held: TRS has no such sign (Auditor P2) */
+        static uint8_t up;
+        static uint32_t rs;
+        if (up && (!usb.config || usb.resets != rs)) {
+            for (i = 0; i < 14u; i++)
+                if (((remote_lbl >> i) & 1u) && !((remote_up >> i) & 1u) && !((lnp_rtrs >> i) & 1u))
+                    remote_cc(i, 0);
+            if ((lnp_ped_hi & ~lnp_ped_trs) >> LNP_PA_DROP & 1u)
+                lnp_drop_hold(0);
+            if ((lnp_ped_hi & ~lnp_ped_trs) >> LNP_PA_PUNCH & 1u)
+                lnp_punch_hold(0);
+            lnp_ped_hi &= lnp_ped_trs;
+        }
+        up = (uint8_t)(usb.config != 0), rs = usb.resets;
+    }
     if (lnp_rlrn & 0x8000u) {
         uint32_t e = lnp_rlrn;
         lnp_rlrn = 0;

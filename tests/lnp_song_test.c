@@ -242,8 +242,54 @@ int main(void)
     lnp_step(1);
     CHECK(lnp_cur == 0, "stage: next (%u)", lnp_cur);
     lnp_step(1);
-    CHECK(lnp_cur == 0 && strcmp(ui.msg, "LAST SONG") == 0, "stage: the end of the set stays, said (%u, %s)", lnp_cur,
-          ui.msg);
+    CHECK(lnp_cur == 0 && strcmp(ui.msg, "LAST SONG") == 0 && ui.msg_t > 80u, "stage: the end of the set stays, said long "
+          "enough to read (%u, %s)", lnp_cur, ui.msg);
+    {
+        uint8_t n0 = lnp_set.n;
+        lnp_set.n = 0;
+        ui.msg[0] = 0;
+        lnp_step(1);
+        CHECK(strcmp(ui.msg, "THE SET IS EMPTY") == 0, "stage: no set, said (%s)", ui.msg);
+        lnp_set.n = n0;
+    }
+    {   /* a song twice in the set: GLO / EDIT go by place (QA, Jim's set [S1,S1,S2,S3,S2] 2026-12-06) */
+        lnp_set_t keep = lnp_set;
+        uint8_t pl[4];
+        lnp_set.n = 0;
+        lnp_set.slot[lnp_set.n++] = 4;
+        lnp_set.slot[lnp_set.n++] = 4;
+        lnp_set.slot[lnp_set.n++] = 0;
+        lnp_set.slot[lnp_set.n++] = 4;
+        lnp_want = 0;
+        lnp_load_now(4);
+        for (i = 0; i < 3u; i++) {
+            lnp_step(1);
+            pl[i] = (uint8_t)lnp_at(lnp_cur, lnp_spos);
+        }
+        CHECK(pl[0] == 1 && pl[1] == 2 && pl[2] == 3 && lnp_cur == 4, "stage: the same song twice, GLO goes on by "
+              "place (%u %u %u)", pl[0], pl[1], pl[2]);
+        lnp_step(1);
+        CHECK(lnp_spos == 3 && strcmp(ui.msg, "LAST SONG") == 0, "stage: the last place, said (%u)", lnp_spos);
+        lnp_step(-1);
+        lnp_step(-1);
+        CHECK(lnp_spos == 1 && lnp_cur == 4, "stage: EDIT back by place too (%u)", lnp_spos);
+        song.playing = 1;
+        lnp_step(1);
+        CHECK(lnp_cue == 0 && lnp_qpos == 2, "stage: playing, GLO cues the next place (cue %u at %u)", lnp_cue, lnp_qpos);
+        lnp_step(1);
+        CHECK(lnp_cue == 4 && lnp_qpos == 3 && lnp_cur == 4, "stage: playing, the same song at a later place waits (cue "
+              "%u at %u)", lnp_cue, lnp_qpos);
+        lnp_step(-1);
+        lnp_step(-1);
+        CHECK(lnp_cue == LNP_NONE && lnp_spos == 1, "stage: back to the place playing, nothing waits (cue %u)", lnp_cue);
+        lnp_step(1);
+        lnp_step(1);
+        song.playing = 0;
+        lnp_load_now(lnp_cue);
+        CHECK(lnp_cur == 4 && lnp_spos == 3 && lnp_cue == LNP_NONE, "stage: the cue loaded, at its place (%u)", lnp_spos);
+        lnp_set = keep;
+        lnp_load_now(0);
+    }
     frames(2);
     lnp_stage = 0;
 
@@ -2094,7 +2140,8 @@ int main(void)
     {   /* GLO > DEVICE SETUP, FACTORY (Jim 2026-12-06): SAVE twice, stopped and out of Show; every object of the store
          * erased (only its own copies: a sector it does not own stays, the radio's calibration), the samples kept, a
          * reset; the next power-on as a new unit. ACTION first: SETUP, SAVE opens the menu as before */
-        uint32_t o, c, fo = 0, sc0, sc1, nset = lnp_set.n;
+        uint32_t o, c, fo = 0, sc0, sc1, nset = lnp_set.n, w0;
+        panel_t pk;
         st_hdr_t h;
         song.playing = 0, lnp_show = 0, transport_req = 0;
         open_page(GR_LSETUP);
@@ -2121,6 +2168,20 @@ int main(void)
         sc0 = st_crc32(nor + 0xA0000u, 0xDC000u - 0xA0000u);
         press(B_SAVE);
         CHECK(strcmp(ui.msg, "SAVE AGAIN: ERASE ALL") == 0 && !lnp_fac_t, "FACTORY: SAVE once asks (%s)", ui.msg);
+        flash_ok = 0;                                    /* (a part not known: nothing erased, said; Auditor F2) */
+        w0 = fl_erases;
+        lnp_fac_t = fm1_ms | 1u;
+        fm1_ms += 200;
+        frames(2);
+        CHECK(!lnp_rebooted && fl_erases == w0 && strcmp(ui.msg, "UNKNOWN FLASH: NO SAVES") == 0,
+              "FACTORY, a flash not known: nothing erased (%s)", ui.msg);
+        flash_ok = 1;
+        settings.palette = 3, settings.lowcut = 1, settings.magic = SETTINGS_MAGIC;
+        panel.btn[0] ^= 1u, panel.btn[1] ^= 1u;          /* (a calibrated map: kept) */
+        open_page(GR_LSETUP);
+        encs[panel.enc[EN_K4]] += 1;
+        frames(2);
+        press(B_SAVE);
         press(B_SAVE);
         CHECK(strcmp(ui.msg, "ERASING: KEEP POWER ON") == 0 && lnp_fac_t && !lnp_rebooted, "FACTORY: SAVE again (%s)", ui.msg);
         fm1_ms += 200;
@@ -2132,10 +2193,21 @@ int main(void)
         sc1 = st_crc32(nor + 0xA0000u, 0xDC000u - 0xA0000u);
         CHECK(nor[fo] == 0x55 && nor[fo + 1] == 0xAA && nor[fo + 3] == 0x55, "FACTORY: a sector not the store's: kept");
         CHECK(sc0 == sc1, "FACTORY: the user samples kept");
+        CHECK(settings.magic == 0 && lnp_rst.magic == LNP_FAC_MAGIC, "FACTORY: the theme, LOW CUT as new (Auditor F1) (%x %x)", (unsigned)settings.magic, (unsigned)lnp_rst.magic);
         memset(proj_slot, 0xA5, sizeof proj_slot[0]);    /* (as RAM after a reset: what the boot must not take) */
         lnp_rebooted = 0;
+        pk = panel;
         persist_boot();
+        settings_init();
+        panel_init();
         lnp_boot();
+        {
+            persist_t q;
+            CHECK(st_load(OBJ_SETTINGS, &q, sizeof q) >= (int)PERSIST_SIZE_V22 && !memcmp(&q.panel, &pk, sizeof pk) &&
+                      q.palette == settings.palette && settings.palette != 3u && !settings.lowcut && !lnp_rst.magic,
+                  "after it: the settings stored as new, the panel's map kept (palette %u)", (unsigned)settings.palette);
+        }
+        panel.btn[0] ^= 1u, panel.btn[1] ^= 1u;
         for (o = 0, c = 0; o < LNP_SONGS; o++)
             c += lnp_used(o) != 0;
         CHECK(lnp_set.n == 0 && lnp_cur == LNP_NONE && c == 0 && nset, "after it: no set, no song (%u, %u)", lnp_set.n, c);

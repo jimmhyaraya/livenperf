@@ -1115,7 +1115,7 @@ UI_SMALL static void ui_draw(void)
             ui_message("ERASED");
     }
     if (!ui.menu && (ui.layer != LY_PLAY || ui.hold_kind)) {   /* a layer held / a hold to confirm */
-        if (ui.hold_kind)
+        if (LNP_SEQ_UI && ui.hold_kind)                 /* (LIVEnPERF: REC is the tap, no hold to confirm; Auditor B) */
             hold_screen_draw();
         else
             layer_screen_draw();

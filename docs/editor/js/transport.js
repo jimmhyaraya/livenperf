@@ -3,8 +3,8 @@
 //   usb:  an FM-1 over USB-MIDI (Web MIDI with SysEx: Chrome / Edge on a computer, Chrome on Android)
 //   emu:  the LIVEnPERF emulator (docs/emu) in another tab of this site, by postMessage
 //   demo: a simulated FM-1 in this page (js/mock.js), with Jim's set
-import { Link, splitFrames } from "./proto.js?v=36130182";
-import { makeMockDevice } from "./mock.js?v=36130182";
+import { Link, splitFrames } from "./proto.js?v=ccdab3b9";
+import { makeMockDevice } from "./mock.js?v=ccdab3b9";
 
 export const hasWebMidi = () => typeof navigator !== "undefined" && !!navigator.requestMIDIAccess;
 // the FM-1's own names first; the generic USB names (what some systems call it) only when none of those answers
@@ -56,9 +56,11 @@ export function openEmu({ onPush, onWaiting, onRestart } = {}) {
       const m = e.data;
       if (e.origin !== location.origin || e.source !== emuWin || !m || typeof m.lnp !== "string") return;
       if (m.lnp === "ready" && !done) {
-        done = true; clearInterval(hello);
+        done = Date.now(); clearInterval(hello);
         resolve({ name: "Emulator " + (m.version || ""), rq, close: () => { link.close(); window.removeEventListener("message", onMsg); } });
-      } else if (m.lnp === "ready" && onRestart) onRestart();   // (switched on again: a reload, or GLO > RESET) else if (m.lnp === "sysex-reply") { pend.delete(m.id); for (const f of splitFrames(m.bytes)) link.receive(f); }
+      } else if (m.lnp === "ready") { if (onRestart && Date.now() - done > 3000) onRestart(); }   // (on again: a reload, GLO > RESET;
+                                                       // a late answer to the hellos of the connection is not one)
+      else if (m.lnp === "sysex-reply") { pend.delete(m.id); for (const f of splitFrames(m.bytes)) link.receive(f); }
       else if (m.lnp === "push") for (const f of splitFrames(m.bytes)) link.receive(f);
     };
     window.addEventListener("message", onMsg);
@@ -71,9 +73,9 @@ export function openEmu({ onPush, onWaiting, onRestart } = {}) {
   });
 }
 
-export function openDemo({ onPush } = {}) {
-  const dev = makeMockDevice({ latency: 3 });
+export function openDemo({ onPush, board = 0 } = {}) {
+  const dev = makeMockDevice({ latency: 3, board });
   const { link, rq } = linked((d) => dev.send(d), onPush);
   dev.onmessage = (d) => link.receive(d);
-  return Promise.resolve({ name: "Demo FM-1", rq, close: () => link.close(), mock: dev });
+  return Promise.resolve({ name: board === 1 ? "Demo SMK-37" : "Demo FM-1", rq, close: () => link.close(), mock: dev });
 }

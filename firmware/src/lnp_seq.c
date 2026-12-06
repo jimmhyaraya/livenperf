@@ -166,6 +166,7 @@ static int lnp_on_input(track_t *t, uint32_t note, uint32_t vel)
 static void lnp_on_key_down(uint32_t k, uint32_t sel)
 {
     uint32_t i;
+    LNP_T_KEY(k);                                       /* (the hardware tests' build: the key's latency marks) */
     kb_lnk[k] = 0;
     if (sel < NPART && ((lnp_link >> sel) & 1u))
         for (i = 0; i < NPART; i++) {
@@ -268,7 +269,7 @@ static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
                 lnp_tq_beat = clk_beat, lnp_tq_pos = clk_pos, lnp_tq = 1;
         }
         if ((uint8_t)(lnp_mq_w - lnp_mq_r) < LNP_MQ) {
-            lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(st == 0xC0u ? 0x8000u | d1 : code << 7 | v);
+            lnp_mq[lnp_mq_w % LNP_MQ] = (st == 0xC0u ? 0x8000u | d1 : code << 7 | v) | (uint32_t)lnp_msrc << 16;
             lnp_mq_w++;
         }
         LNP_T_MARK(1u, st == 0xC0u ? 0x100u | d1 : code);   /* (TEST's marks: CC n, NOTE 128 + n, PC 256 + n) */
@@ -351,8 +352,12 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
         return 0;
     if (i < 14u) {                                        /* a button: held while 64 and up (a NOTE: while down) */
         v = st == 0xB0u ? v : v ? 127u : 0u;
-        if (v >= 64u && !((remote_lbl >> i) & 1u))
+        if (v >= 64u && !((remote_lbl >> i) & 1u)) {
             lnp_rbt[i] = fm1_ms | 1u;
+            lnp_rtrs = (uint16_t)(lnp_msrc ? lnp_rtrs | 1u << i : lnp_rtrs & ~(1u << i));   /* (its origin: P2) */
+        } else if (v < 64u) {
+            lnp_rtrs &= (uint16_t)~(1u << i);
+        }
         remote_cc(i, v);
     } else if (i < LNP_RC_FLT) {                          /* a knob: steps, by panel.c's role (EN_*: SELECT 0, ALGORITHM */
         static const uint8_t ROLE[7] = {3, 4, 5, 6, 0, 2, 1};   /* 1, PRESETS 2, KNOB 1..4 3..6) */

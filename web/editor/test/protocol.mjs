@@ -217,4 +217,54 @@ await t("a set file (Save file, version 1) restores as songs and setlist only", 
   // and a full backup opens in the editor as a set (its other objects left out)
   const st2 = new Store(); st2.fromFile(fileOf(await BK.capture(A.rq, null))); assert.equal(st2.songs[0].name, "CONVERSION");
 });
+await t("sounds: a sound opened on a track, a preset, a value clamped; Done puts the track back; SHOW refuses", async () => {
+  const { SoundEditor } = await import("../js/sound.js");
+  const { dev, rq } = connect(); const st = new Store(); const info = await st.read(rq);
+  const se = new SoundEditor(rq, info), before = JSON.stringify(dev.trk[1]);
+  const d = structuredClone(st.songs[0].snd[1]); d.p[0] = 100;
+  await se.open(d, 1);
+  assert.equal(dev.trk[1].engine, d.engine); assert.equal(dev.trk[1].p[0], 100);
+  await se.preset(d, 3, 2); assert.equal(d.engine, 3); assert.equal(d.preset, 2); assert.equal(d.p[0], 100, "level stays the song's");
+  assert.equal(d.p[64], dev.trk[1].p[64]);
+  assert.equal(await se.set(d, 1, 999), 127);
+  await se.close(); assert.equal(JSON.stringify(dev.trk[1]), before);
+  st.songs[0].snd[1] = d; assert.deepEqual(await st.send(rq), [LNP.OBJ_SONG0]);
+  const b = new Store(); await b.read(rq); assert.equal(b.songs[0].snd[1].engine, 3); assert.equal(b.songs[0].snd[1].p[1], 127);
+  dev.show = true;
+  await assert.rejects(se.open(structuredClone(d), 0), (e) => e.key === "soundShow");
+});
+await t("PAT: notes, ties and rests kept as the FM-1 stores them (0x80 | n tie, 0xC0 | n rest)", async () => {
+  const { rq } = connect(); const st = new Store(); await st.read(rq);
+  st.songs[0].pat[0] = [60, 0x82, 0xC3, 64, 67]; await st.send(rq);
+  const b = new Store(); await b.read(rq); assert.deepEqual(b.songs[0].pat[0], [60, 0x82, 0xC3, 64, 67]);
+});
+await t("SMK-37: INFO says board 1; the faders (setlist V5, 3,844 B) read as the factory's, edited, sent, read back", async () => {
+  const { FAD_CC, FAD_SOUND } = await import("../js/format.js");
+  const { dev, rq } = connect({ board: 1 }); const st = new Store(); const info = await st.read(rq);
+  assert.equal(info.board, 1);
+  assert.equal(st.setobj.fad.length, 8); assert.deepEqual(st.setobj.fad.map((f) => [f.on, f.dest, f.track]),
+    [[0, 1, 1], [0, 1, 2], [0, 1, 3], [0, 1, 4], [0, 2, 0], [0, 3, 0], [0, 4, 0], [0, 5, 0]]);
+  st.setobj.fad[0] = { on: 1, dest: FAD_CC, track: 0, arg: 74 };
+  st.setobj.fad[7] = { on: 1, dest: FAD_SOUND, track: 2, arg: 67 };
+  st.setobj.fad[5] = { on: 1, dest: 3, track: 2, arg: 9 };       // (SPACE: global, its track and number are not stored)
+  assert.deepEqual(await st.send(rq), [LNP.OBJ_SETLIST]);
+  const o = dev.objs.get(LNP.OBJ_SETLIST), F = LNP.SETOBJ.fad;
+  assert.equal(o.length, 3844);
+  assert.deepEqual(Array.from(o.subarray(F, F + 16)), [0x8E, 74, 0, 0, 0, 0, 0, 0, 0, 0, 0x83, 0, 0, 0, 0x8D | (2 << 4), 67]);
+  const b = new Store(); await b.read(rq);
+  assert.deepEqual(b.setobj.fad[0], { on: 1, dest: FAD_CC, track: 0, arg: 74 }); assert.equal(b.setobj.fad[1].on, 0);
+  assert.equal(b.changed().length, 0);
+});
+await t("SMK-37: a file without faders keeps the unit's; an FM-1 (no board byte) shows none", async () => {
+  const { dev, rq } = connect({ board: 1 }); const st = new Store(); await st.read(rq);
+  st.setobj.fad[2] = { on: 1, dest: 7, track: 3, arg: 0 }; await st.send(rq);
+  const old = new Store(); old.setObjects(new Map([[LNP.OBJ_SETLIST, encodeSetobj(decodeSetobj(null))]])); old.source = "file";
+  const f = JSON.parse(JSON.stringify(old.toFile()));
+  await st.read(rq); st.fromFile(f, false);
+  assert.equal(st.setobj.fad[2].dest, 7); assert.equal(st.objectBytes(LNP.OBJ_SETLIST).length, 3844);
+  await st.send(rq); assert.equal(dev.objs.get(LNP.OBJ_SETLIST)[LNP.SETOBJ.fad + 4], 0x80 | 7 | (3 << 4));
+  const c = connect(); const s2 = new Store(); const i2 = await s2.read(c.rq);
+  assert.equal(i2.board, 0); assert.equal(s2.setobj.fad, null);
+  assert.ok(Store.knownLength(LNP.OBJ_SETLIST, 3844));
+});
 console.log(`protocol: ${n} tests OK`);

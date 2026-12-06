@@ -4,6 +4,26 @@
 /* ----------------------------------------------------------- LEDs --- */
 /* The LED picture is built off-line and copied one byte per column: clearing
  * and relighting would let the 10 kHz scan catch the dark gap and flicker. */
+#if BOARD_SMK37
+/* SMK-37 Pro (LIVEnPERF, after Snoop37): one byte per id. Ids 0..18 are the button LEDs (smk_input.h); the note keys
+ * (no LEDs of their own) take LED_KEY0 + k, and ui_leds shows the white keys F3..G5 on the 16 RGB pads */
+#define LED_BUF 64u
+#define LED_KEY0 32u
+#define LED_KEY(k) (LED_KEY0 + (k))
+static void led_pos_init(void) {}
+static void led_put(uint8_t *nl, uint32_t id, int on)
+{
+    if (id < LED_BUF && on)
+        nl[id] = 1;
+}
+static void led_clr(uint8_t *nl, uint32_t id)
+{
+    if (id < LED_BUF)
+        nl[id] = 0;
+}
+#else
+#define LED_BUF FM1_NCOL
+#define LED_KEY(k) (14u + (k))
 static uint8_t led_pos[41];                        /* (col << 3) | row bit, 0xFF = none */
 
 UI_SMALL static void led_pos_init(void)
@@ -24,6 +44,13 @@ UI_SMALL static void led_put(uint8_t *nl, uint32_t id, int on)
     if (q != 0xFF && on)
         nl[q >> 3] |= (uint8_t)(1u << (q & 7u));
 }
+UI_SMALL static void led_clr(uint8_t *nl, uint32_t id)   /* (LIVEnPERF: lnp_stage.c lnp_show_leds) */
+{
+    uint8_t q = led_pos[id];
+    if (q != 0xFF)
+        nl[q >> 3] &= (uint8_t)~(1u << (q & 7u));
+}
+#endif
 
 static const uint8_t FAM_BTN[FAM_COUNT] = {B_HOME, B_ENV, B_LFO, B_FX, B_SCL, B_EDIT, B_GLO, B_SAVE,
                                            B_ARP, B_SEQ, B_HOME};   /* button of each page family (TRACKS: HOME) */
@@ -110,6 +137,8 @@ UI_SMALL static uint32_t keys_lit(void)
         return punch.req >= 0 ? 1u << punch_key_of_fx((uint32_t)punch.req) : 0u;
     case LY_STEP: {                                /* the steps that play; the playhead blinks */
         uint32_t len = trk_len(t);
+        if (!LNP_SEQ_UI)                           /* (LIVEnPERF: the STEP, MIX and ERASE layers are off; Auditor A) */
+            return 0u;
         for (i = 0; i < 16u; i++) {
             uint32_t idx = ui.step_page * 16u + i, on;
             if (idx >= len)
@@ -129,6 +158,8 @@ UI_SMALL static uint32_t keys_lit(void)
             return (blink ? scale_keys(1) : 0u) | keys_sounding(t) | fm1_in.notes;
         return scale_keys(0) & ~(blink ? 0u : scale_keys(1));
     case LY_MIX:                                   /* tracks heard: 1..4; soloed: 5..8; a fill: 9, armed / on: 10; tap: the beat */
+        if (!LNP_SEQ_UI)
+            return 0u;
         for (i = 0; i < 4u; i++) {
             if (!trk_silent(&trk[i]))
                 m |= 1u << key_of_white(i);
@@ -143,6 +174,8 @@ UI_SMALL static uint32_t keys_lit(void)
             m |= 1u << key_of_white(15);
         return m;
     case LY_ERASE:                                 /* the sounds the pattern holds (NOTES: dim, the hits lit) */
+        if (!LNP_SEQ_UI)
+            return 0u;
         return (lights_notes ? 0u : erase_lanes(t)) | fm1_in.notes | (lights_notes ? keys_sounding(t) : 0u);
     default:                                       /* playing, ARP roll, SAVE song, every page and the menu */
         break;
@@ -213,7 +246,7 @@ UI_SMALL static uint32_t lights_keys_mask(void)
 
 UI_SMALL static void ui_leds(void)
 {
-    uint8_t nl[FM1_NCOL] = {0}, dl[FM1_NCOL] = {0}, bl[FM1_NCOL] = {0};
+    uint8_t nl[LED_BUF] = {0}, dl[LED_BUF] = {0}, bl[LED_BUF] = {0};
     uint32_t k, c, keys, guide, back;
     static uint8_t ready;
     if (!ready) {
@@ -240,21 +273,26 @@ UI_SMALL static void ui_leds(void)
     guide = (keys_guide() | keys_notes_dim()) & ~keys;
     back = lights_keys_mask() & ~keys & ~guide;
     for (k = 0; k < 27u; k++) {
-        led_put(nl, 14u + k, (int)((keys >> k) & 1u));
-        led_put(dl, 14u + k, (int)((guide >> k) & 1u));
-        led_put(bl, 14u + k, (int)((back >> k) & 1u));
+        led_put(nl, LED_KEY(k), (int)((keys >> k) & 1u));
+        led_put(dl, LED_KEY(k), (int)((guide >> k) & 1u));
+        led_put(bl, LED_KEY(k), (int)((back >> k) & 1u));
     }
     if (lights_lvl)                                /* menu LIGHTS: every button glows, the lit ones stay full */
         for (k = 0; k < NB; k++)
             led_put(bl, panel.btn[k], 1);
     if (lnp_show)
         lnp_show_leds(nl, dl);                     /* LIVEnPERF: Show lights only the stage buttons */
+#if BOARD_SMK37
+    (void)c;
+    lnp_smk_leds(nl, dl, bl);                      /* (LIVEnPERF, lnp_smk.c: the buttons on / off, the pads) */
+#else
     for (c = 0; c < FM1_NCOL; c++) {
         fm1_led[c] = nl[c];
         fm1_led_dim[c] = dl[c];
         fm1_led_bg[c] = (uint8_t)(bl[c] & ~nl[c]);
     }
     fm1_led_bg_ns = LIGHTS_NS[lights_lvl % LIGHTS_N];
+#endif
 }
 
 /* ---------------------------------------------------------- input --- */
@@ -1095,15 +1133,19 @@ UI_SMALL static void remote_poll(void)
     static uint8_t usb_was;
     uint32_t l, m = 0;
     int drop = (!song.g[G_RMCH] && !LNP_RMT_ON()) || (ch_was > 0 && song.g[G_RMCH] != ch_was) || (usb_was && !usb.config);
+    uint32_t keep = drop && LNP_RMT_ON() && !(ch_was > 0 && song.g[G_RMCH] != ch_was) ? lnp_rtrs : 0u;   /* LIVEnPERF:
+                                                     * the USB link gone, what the remote holds by TRS stays (P2) */
     ch_was = song.g[G_RMCH];                        /* (OFF -> a channel: nothing held yet, what just came in stays) */
     usb_was = (uint8_t)(usb.config != 0);
     if (drop) {
         fm1_irq_off();                              /* REMOTE OFF, another channel, or the USB link gone (a let-go
                                                      * never coming: REC would clear a track): every button up */
-        remote_lbl = remote_up = 0;
+        remote_lbl &= keep, remote_up &= keep;
         fm1_irq_on();
-        fm1_remote_btn = LNP_T_BTN();               /* (LIVEnPERF: TEST's, lnp_test.c; 0 in a release) */
-        return;
+        if (!remote_lbl) {                          /* (LIVEnPERF: some kept: on as below, not let go for a frame) */
+            fm1_remote_btn = LNP_T_BTN();           /* (LIVEnPERF: TEST's, lnp_test.c; 0 in a release) */
+            return;
+        }
     }
     for (l = 0; l < NB; l++) {
         uint32_t b = 1u << panel.btn[l], lb = 1u << l;
@@ -1250,7 +1292,7 @@ UI_SMALL static void ui_input(void)
         if (ev)
             ui.force = 1;
     }
-    for (id = 0; id < 14u; id++) {
+    for (id = 0; id < FM1_NBTN; id++) {
         if (!((pressed >> id) & 1u))
             continue;
         b = panel_btn_of(id);
@@ -1374,7 +1416,7 @@ UI_SMALL static void panel_setup(void)
             if (fm1_ms - t0 > SETUP_IDLE_MS)
                 goto timeout;
         }
-        for (id = 0; id < 14u; id++)
+        for (id = 0; id < FM1_NBTN; id++)
             if (((p & ~used) >> id) & 1u)
                 break;
         panel.btn[i] = (uint8_t)id;
@@ -1386,17 +1428,17 @@ UI_SMALL static void panel_setup(void)
         int32_t st = 0;
         draw_text_box(0, 80, 240, &FONT_S, "TURN RIGHT", C_GRAY, 1);
         draw_text_box(0, 100, 240, &FONT_L, E_NAME[i], C_WHITE, 1);
-        for (e = 0; e < 7u; e++)
+        for (e = 0; e < FM1_NENC; e++)
             fm1_enc_take(e);
         t0 = fm1_ms;
         for (;;) {
             fm1_wdt_feed();
             if (fm1_ms - t0 > SETUP_IDLE_MS)
                 goto timeout;
-            for (e = 0; e < 7u; e++)
+            for (e = 0; e < FM1_NENC; e++)
                 if (!((used >> e) & 1u) && (st = fm1_enc_take(e)) != 0)
                     break;
-            if (e < 7u)
+            if (e < FM1_NENC)
                 break;
         }
         panel.enc[i] = (uint8_t)e;

@@ -82,7 +82,7 @@ UI_SMALL static void lnp_midi_poll(void)
             continue;
         if (e & 0x8000u) {                               /* PC n: the set's song n + 1 (playing: CUE) */
             if (v < lnp_set.n)
-                lnp_go(lnp_set.slot[v]);
+                lnp_want = (uint8_t)v, lnp_go(lnp_set.slot[v]);   /* (that place: a song can be there twice) */
             else
                 ui_message("NO SUCH SONG");
             continue;
@@ -131,6 +131,7 @@ UI_SMALL static void lnp_midi_poll(void)
                 if (!on && !((lnp_ped_hi >> a) & 1u))
                     continue;                            /* (a release with nothing held) */
                 lnp_ped_hi = (uint16_t)(on ? lnp_ped_hi | 1u << a : lnp_ped_hi & ~(1u << a));
+                lnp_ped_trs = (uint16_t)(on && (e >> 16 & 1u) ? lnp_ped_trs | 1u << a : lnp_ped_trs & ~(1u << a));
                 if (a == LNP_PA_DROP)
                     lnp_drop_hold((int)on);
                 else

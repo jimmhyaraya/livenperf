@@ -11,7 +11,7 @@ import lnp_proto as P
 
 # limits (the plan's numbers; a run can change them with --limits FILE.json)
 LIMITS = {"cpu_pct_max": 85.0, "late_max": 0, "shed_max": 0, "stack_min": 256, "flash_ms_max": 80,
-          "usb_stalls_max": 0, "latency_ms_max": 20.0}
+          "usb_stalls_max": 0, "latency_ms_max": 20.0, "keylat_ms_max": 15.0}
 WHITE_KEYS = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26]   # the FM-1's white keys (fm1_in.notes bits)
 
 
@@ -304,6 +304,69 @@ def t_latency(c):
         latency_ms=lat)
 
 
+
+def _keylat_pairs(marks, pend):
+    """KEY / SOUND marks -> [(key, ms)]: each SOUND with the KEY of the same key before it"""
+    out = []
+    for m in marks:
+        if m["type"] == "KEY":
+            pend[m["code"]] = m["t_us"]
+        elif m["type"] == "SOUND" and m["code"] in pend:
+            out.append((m["code"], P.us_diff(pend.pop(m["code"]), m["t_us"]) / 1000.0))
+    return out
+
+
+def _keylat_result(lat, how):
+    if not lat:
+        return SKIP("no KEY / SOUND marks (%s): a build before them, or the selected track is the drums' or "
+                    "silent; select T1-T3 and run again" % how)
+    ms = sorted(x for _, x in lat)
+    mean, mx = sum(ms) / len(ms), ms[-1]
+    return (PASS if mx <= LIMITS["keylat_ms_max"] else FAIL)(
+        "key down to its first sample out (%s): min %.1f, mean %.1f, max %.1f ms (%d notes; plus the key's travel "
+        "before the scan and the codec's filter)" % (how, ms[0], mean, mx, len(ms)), keylat_ms=[x for _, x in lat])
+
+
+@test("keylat", needs=("test", "marks"))
+def t_keylat(c):
+    """a key's latency inside the unit: the scan frame that saw it down to its first sample out (TEST's keys)"""
+    unlock(c)
+    to_rehearsal_stopped(c)
+    unlock(c)
+    c.t.test(6)
+    lat, pend = [], {}
+    for i in range(3):
+        for k in WHITE_KEYS:
+            c.t.test(4, P.u35(1 << k))
+            c.t.wait(90 + 17 * (k % 5))                  # (spread over the audio halves)
+            c.t.test(4, P.u35(0))
+            c.t.wait(60)
+            r = c.t.test(6)
+            if r and r[0] == 0:
+                lat += _keylat_pairs(P.parse_marks(r[1]), pend)
+    c.t.test(1)
+    return _keylat_result(lat, "TEST's keys")
+
+
+@test("keylat_play", needs=("test", "marks", "person"))
+def t_keylat_play(c):
+    """the same with a person playing the keys (WATCH: nothing injected, the real keys do not lock TEST)"""
+    unlock(c)
+    to_rehearsal_stopped(c)
+    unlock(c)
+    r = c.t.test(10)
+    if not r or r[0] != 0:
+        return SKIP("no WATCH in this build")
+    print("    play single notes on the white keys, one at a time, for %d s" % c.play)
+    lat, pend, t_end = [], {}, time.time() + c.play
+    while time.time() < t_end:
+        c.t.wait(250)
+        r = c.t.test(6)                                   # (each read restarts the 60 s window)
+        if r and r[0] == 0:
+            lat += _keylat_pairs(P.parse_marks(r[1]), pend)
+    c.t.test(1)
+    return _keylat_result(lat, "played")
+
 MOVING = {"(top)"}      # (REH STAGE's help changes every 4 s: Developer's list of what moves by itself, TEST-PROTOCOL.txt)
 SCREENS = [[], ["FX"], ["SEL"], ["ENV"], ["LFO"], ["EDIT"], ["GLO"], ["ARP"], ["SEQ"], ["SAVE"],
            ["GLO", "GLO"], ["EDIT", "EDIT"], ["ENV", "ENV"], ["SEQ", "SEQ"]]
@@ -487,7 +550,8 @@ def t_install_emu(c):
 SUITES = {
     "quick": ["identity", "backup", "health", "remote_play"],
     "full": ["identity", "backup", "health", "remote_play", "show_parts", "show_load", "test_unlock", "latency",
-             "screens", "watchdog"],
+             "keylat", "screens", "watchdog"],
+    "keylat": ["identity", "health", "keylat", "keylat_play", "health"],
     "install": ["identity", "backup", "health", "install", "install_emu", "health"],
     "soak": ["identity", "backup", "health", "soak", "health"],
 }

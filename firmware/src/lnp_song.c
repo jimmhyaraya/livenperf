@@ -27,6 +27,7 @@
 #define LNP_VER 2u                               /* 2: 7 sounds and their PAT notes (1: 8 sounds, the 8th dropped) */
 #define LNP_SET_MAGIC 0x3154534Cu               /* "LST1" */
 #define LNP_NONE 0xFFu
+#define LNP_NOFL "UNKNOWN FLASH: NO SAVES"     /* (a flash part fm1_flash_id.h does not know: DevOps P2) */
 enum { LNP_SND_EMPTY, LNP_SND_PART, LNP_SND_DRUM };
 typedef struct {
     uint8_t kind, engine, preset, user;          /* LNP_SND_*, the engine, its factory preset, user preset + 1 (0 none) */
@@ -101,6 +102,7 @@ static const char *const LNP_PAN[LNP_PA] = {"SONG-", "SONG+", "PART-", "PART+", 
 static uint8_t lnp_ped[LNP_PA], lnp_pact;
 static uint8_t lnp_home_rm;                       /* HOME held over MIDI (lnp_stage.c lnp_home_poll) */
 static uint16_t lnp_ped_hi;                      /* DROP / PUNCH on by their pedal (lnp_midi_poll) */
+static uint16_t lnp_ped_trs;                     /* of those, the ones a TRS pedal holds (USB gone: still held, P2) */
 static uint32_t lnp_ped_t[LNP_PA];               /* each action's last press (ms) */
 #define LNP_PED_DEB 150u                         /* (a second press within it: a bounce, ignored) */
 static uint8_t lnp_pfx = PX_STUT, lnp_pon;       /* STAGE KNOB 4: the punch-in effect the pedal's PUNCH holds; held */
@@ -148,6 +150,8 @@ static uint32_t lnp_qat;                                /* their bar: a sixteent
 static lnp_set_t lnp_set;
 static uint8_t lnp_cur = LNP_NONE;               /* the song loaded (slot), LNP_NONE: none */
 static uint8_t lnp_cue = LNP_NONE;               /* a song waiting for STOP */
+static uint8_t lnp_spos = LNP_NONE, lnp_qpos = LNP_NONE;   /* their places in the set (a song can be there twice: QA, */
+static uint8_t lnp_want = LNP_NONE;              /* Jim's set 2026-12-06); the place asked for with the next lnp_go */
 static uint8_t lnp_sig_now;                      /* the loaded song's time signature (SONG > SIG) */
 static uint8_t lnp_pos, lnp_slot;                /* SETLIST: the position under edit; SONGS: the slot */
 static uint8_t lnp_set_dirty;
@@ -338,6 +342,8 @@ UI_SMALL static void lnp_set_save(void)
 #if FELUCCA_FLASH
     if (flash_ok)
         lnp_st_save(OBJ_SETLIST, o, sizeof *o);
+    else
+        ui_message(LNP_NOFL);
 #endif
     lnp_setobj_find();
     lnp_set_dirty = 0;
@@ -349,6 +355,7 @@ UI_SMALL static void lnp_set_touch(void) { lnp_set_dirty = 1; lnp_set_t0 = fm1_m
  * The record lives in .noinit RAM; a power-on clears it (main.c sets lnp_warm). tries: once only, so a song that
  * resets the unit again gives the usual power-on next time. */
 #define LNP_RST_MAGIC 0x4C4B5031u
+#define LNP_FAC_MAGIC 0x4C4E5046u                        /* a RESET (lnp_factory_poll) just done */
 static struct { uint32_t magic; uint8_t cur, scene, show, tries; uint32_t chk; } lnp_rst __attribute__((section(".noinit")));
 static uint8_t lnp_warm, lnp_resumed;
 static uint32_t lnp_scn_count(void);
@@ -360,6 +367,8 @@ static uint32_t lnp_rst_sum(void)
 static int lnp_rst_ok(void) { return lnp_rst.magic == LNP_RST_MAGIC && lnp_rst.chk == lnp_rst_sum(); }
 static void lnp_rst_put(uint32_t tries)
 {
+    if (lnp_rst.magic == LNP_FAC_MAGIC)
+        return;                                          /* (a RESET waits for its reset: kept) */
     lnp_rst.magic = LNP_RST_MAGIC;
     lnp_rst.cur = lnp_cur, lnp_rst.scene = lnp_scene, lnp_rst.show = lnp_show, lnp_rst.tries = (uint8_t)tries;
     lnp_rst.chk = lnp_rst_sum();
@@ -385,6 +394,10 @@ UI_SMALL static void lnp_factory_poll(void)
     if (!lnp_fac_t || fm1_ms - lnp_fac_t < 100u)
         return;
     lnp_fac_t = 0;
+    if (!flash_ok) {                                     /* (a part not known: never written, Auditor F2) */
+        ui_message(LNP_NOFL);
+        return;
+    }
     for (o = 0; o < OBJ_COUNT; o++)
         for (c = 0; c < 2u; c++)
             if (!st_head(o, c, &h)) {
@@ -392,8 +405,9 @@ UI_SMALL static void lnp_factory_poll(void)
                 fm1_wdt_feed();
             }
     memset(proj_slot, 0, sizeof proj_slot);              /* (.noinit: a warm reset would write them back) */
-    lnp_rst.magic = 0;                                   /* (nor the song and part come back) */
-    LNP_REBOOT();
+    settings.magic = 0;                                  /* (.noinit too: the theme, LOW CUT as new, Auditor F1) */
+    lnp_rst.magic = LNP_FAC_MAGIC;                       /* (nor the song and part come back; the next boot stores the */
+    LNP_REBOOT();                                        /* settings with the panel's map kept: lnp_boot) */
 #endif
 }
 
@@ -461,7 +475,11 @@ UI_SMALL static void lnp_boot(void)
             lnp_load_now(b);
     }
     lnp_resumed = 0;
-    if (!lnp_warm)
+#if FELUCCA_FLASH
+    if (lnp_rst.magic == LNP_FAC_MAGIC && flash_ok)      /* after a RESET: the settings as new, the buttons' and knobs' */
+        settings_save();                                 /* map (panel, .noinit) kept, so a power-off loses no calibration */
+#endif
+    if (!lnp_warm || lnp_rst.magic == LNP_FAC_MAGIC)
         lnp_rst.magic = 0;
     else if (lnp_rst_ok() && lnp_rst.tries < 1u && lnp_rst.cur < LNP_SONGS && lnp_used(lnp_rst.cur)) {
         uint32_t k = lnp_rst.cur, sc = lnp_rst.scene;
@@ -475,4 +493,10 @@ UI_SMALL static void lnp_boot(void)
         ui_say("RESUMED", "");
     }
     lnp_ly_off = lnp_show ? 0xFEu : LNP_LY_REH;
+#if FELUCCA_FLASH
+    if (!flash_ok) {                                     /* (a flash part not known: nothing is ever written, said) */
+        ui_message(LNP_NOFL);
+        ui.msg_t = 255;
+    }
+#endif
 }

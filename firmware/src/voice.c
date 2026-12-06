@@ -12,6 +12,15 @@
  * declicks it); one of the part's own is restarted in place. Extra UNISON
  * voices only start when there is room. The drum track has its own voices (drums.c). */
 static uint32_t vage;                                   /* voice ages: one clock for every part */
+#if BOARD_SMK37
+/* the SMK-37 Pro's wheels (main.c smk_wheels; Snoop37), on the selected synth track: the pitch wheel bends (1/4096
+ * semitone, BEND 2 semitones, smk_wheel.h), the mod wheel adds a vibrato of its own (a triangle at SMK_VIB_HZ from the
+ * 24 MHz time base, not the preset's LFO; 0..127 = up to +-1 semitone) */
+#define SMK_VIB_HZ 6u
+#define SMK_VIB_K (SMK_VIB_HZ * 179u)          /* phase per TIMER4 tick: 2^32 / 24e6 = 178.96 */
+static volatile int32_t perf_bend;
+static volatile int32_t perf_modw;
+#endif
 /* engines that play recorded material (a position, not a phase): no phases kept or spread */
 #if FELUCCA_SLICE
 static int eng_sampled(const engine_t *e) { return e == &ENG_SAMPLE || e == &ENG_SLICE; }
@@ -669,6 +678,8 @@ static void engine_block(track_t *t)
             return;                                     /* (2.6) FM6: the new notes wait for the preset's patch
                                                          * (eng_fm6.c fm6_poll, main loop): not a note of the old */
         t->engine = t->eng_req % NENGINES;
+        if (t->engine != ENGI_FM6)                      /* LIVEnPERF (Felucca #315): FM6's copy made again on return */
+            fm6_eff_drop(t);
         t->xf_on = 0;
         t->pold = 0;
         t->nmono = 0;
@@ -863,6 +874,14 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         {   /* the pitch in 1/4096 semitone: glide, LFO, the pitch envelope; the fraction goes into the increment */
             int32_t q = (v->pitch_cur << 8) + v->pitch_frac + ((lfo * p[P_LD_PIT] * 3) >> 7) +
                         ((v->penv * p[P_ED_PIT] * 3) >> 7) + bendq;
+#if BOARD_SMK37
+            if (t == TSEL) {                            /* the wheels: bend and vibrato */
+                uint32_t ph = fm1_ticks() * SMK_VIB_K;
+                int32_t tri = (int32_t)((ph >> 15) & 0xFFFFu);
+                tri = (ph & 0x80000000u ? 0xFFFF - tri : tri) - 32768;   /* triangle, +-32767 */
+                q += perf_bend + ((tri * perf_modw) >> 10);
+            }
+#endif
             pitch = (q >> 8) + tune;
             m.pitch16 = clamp(pitch, 0, 2047);
             m.inc = pitch_inc(m.pitch16);
