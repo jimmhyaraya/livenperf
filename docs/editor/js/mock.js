@@ -3,8 +3,8 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=ccdab3b9";
-import { LNP, OFF, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong } from "./format.js?v=ccdab3b9";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=1f01b5af";
+import { LNP, OFF, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong } from "./format.js?v=1f01b5af";
 
 const NENG = 12, PCOUNT = 71;
 const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
@@ -70,7 +70,10 @@ export function validObject(id, d) {
   if (id === LNP.OBJ_SETLIST) {
     const S = LNP.SETOBJ;
     if (d.length !== S.size && d.length !== S.sizeRmt && d.length !== S.sizeFad) return "setlist length";
-    if (d.length === S.sizeFad) for (let i = 0; i < 8; i++) { const a = d[S.fad + 2 * i]; if ((a & 0x80) && ((a & 15) > 14 || ((a >> 4) & 7) > 4)) return "fader"; }
+    if (d.length === S.sizeFad) for (let i = 0; i < 8; i++) {          // (lnp_bk.c: a SOUND PARAM's id as LNP_FD_POK)
+      const c = d[S.fad + i] & 31, id = (d[S.fad + i] >> 5) | (((d[S.fad + 8 + (i >> 1)] >> (4 * (i & 1))) & 15) << 3);
+      if (c >= 27 && !(id < 71 && (id >= 63 || (DESC0[id][0] !== 8 && DESC0[id][2] - DESC0[id][1] >= 16 && id !== 29)))) return "fader param";
+    }
     if (v.getUint32(0, true) !== LNP.SET_MAGIC) return "magic";
     if (d[4] > LNP.SETMAX) return "n";
     for (let i = 0; i < d[4]; i++) if (d[8 + i] >= LNP.SONGS) return "slot";
