@@ -284,3 +284,36 @@ await test("PERFORM: two pedal codes never reach the FM-1 together (burst filter
   assert.deepEqual(sent.slice(3).map((s) => s[1] + ":" + s[2]), ["85:0"]);
 });
 console.log(`app: ${n} tests passed (total)`);
+
+const UMP = await import("../js/midi/ump.js");
+await test("iOS: MIDI bytes <-> UMP words (SysEx of any length, notes, CC, program change, clock)", async () => {
+  const msgs = [[0xB0, 3, 100], [0x90, 60, 127], [0xC5, 7], [0xF8], [0xF2, 1, 2], [0xF0, 0xF7], [0xF0, 1, 2, 3, 4, 5, 6, 0xF7], [0xF0, 1, 2, 3, 4, 5, 6, 7, 0xF7]];
+  const big = [0xF0, 0x7D, 0x46, 0x4C]; for (let i = 0; i < 3900; i++) big.push(i & 0x7F); big.push(0xF7); msgs.push(big);
+  assert.deepEqual(UMP.toUmp([0xB0, 3, 100]), [0x20B00364]);
+  assert.deepEqual(UMP.toUmp([0xF0, 1, 2, 3, 0xF7]), [0x30030102, 0x03000000]);
+  const got = [];
+  const r2 = new UMP.UmpReader((b) => got.push(Array.from(b)));
+  for (const m of msgs) r2.feed(UMP.toUmp(m));
+  assert.deepEqual(got, msgs);
+});
+const { nativeBackend } = await import("../js/midi/native.js");
+await test("iOS module (fake CoreMIDI): the app talks UMP to it, gets whole SysEx back, sees the cable go", async () => {
+  const ls = {}, sent = [];
+  const P = {
+    list: async () => ({ ump: true, ports: [{ id: "77", name: "FM-1" }] }),
+    open: async () => ({}), close: async () => ({}),
+    send: async (o) => { sent.push(o); return {}; },
+    addListener: (ev, f) => { ls[ev] = f; },
+  };
+  const be = nativeBackend({ Plugins: { LnpMidi: P } });
+  assert.ok(be.available());
+  const port = await be.open("77"); const rx = []; let closed = 0;
+  port.onmessage = (b) => rx.push(Array.from(b)); port.onclose = () => closed++;
+  port.send(Uint8Array.from([0xF0, 0x7D, 0x46, 0x4C, 25, 0xF7]));
+  assert.deepEqual(sent[0].words, UMP.toUmp([0xF0, 0x7D, 0x46, 0x4C, 25, 0xF7]));
+  const reply = [0xF0, 0x7D, 0x46, 0x4C, 25, 1, 2, 3, 4, 5, 6, 7, 0xF7], w = UMP.toUmp(reply);
+  ls.message({ id: "77", words: w.slice(0, 2) }); ls.message({ id: "77", words: w.slice(2) });   // (two CoreMIDI packets)
+  assert.deepEqual(rx, [reply]);
+  ls.state({ id: "77", state: "disconnected" }); assert.equal(closed, 1);
+});
+console.log(`app: ${n} tests passed (total)`);

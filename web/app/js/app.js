@@ -332,6 +332,8 @@ function viewStage() {
   return view;
 }
 async function keepAwake(on) {
+  const N = globalThis.Capacitor && globalThis.Capacitor.Plugins && globalThis.Capacitor.Plugins.LnpMidi;
+  if (N && N.keepAwake) { N.keepAwake({ on: !!on }).catch(() => {}); return; }   // (the native app: the system's idle timer)
   try {
     if (on && !wake && navigator.wakeLock) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); }
     else if (!on && wake) { await wake.release(); wake = null; }

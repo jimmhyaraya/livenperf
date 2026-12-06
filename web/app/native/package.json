@@ -1,0 +1,17 @@
+{
+  "name": "livenperf-companion-native",
+  "private": true,
+  "version": "0.3.0",
+  "description": "LIVEnPERF Companion: the native shell (Capacitor) around docs/app. See README.txt.",
+  "license": "GPL-3.0-only OR MIT",
+  "scripts": {
+    "build": "sh build.sh"
+  },
+  "dependencies": {
+    "@capacitor/core": "9.1.0",
+    "@capacitor/ios": "9.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.0"
+  }
+}
