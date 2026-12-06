@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=0a26d5fe";
-import { Store } from "./store.js?v=0a26d5fe";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=0a26d5fe";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=0a26d5fe";
-import * as BK from "./backup.js?v=0a26d5fe";
+import { STR } from "./i18n.js?v=4a986771";
+import { Store } from "./store.js?v=4a986771";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=4a986771";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=4a986771";
+import * as BK from "./backup.js?v=4a986771";
 
-export const EDITOR_VERSION = "0.2.5";
+export const EDITOR_VERSION = "0.2.6";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
