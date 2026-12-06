@@ -73,6 +73,10 @@ export const req = {
   bkData: (id, off, bytes) => [CMD.BK_PUT, [1, id & 0x7F, ...u35enc(off), ...pack7(bytes)]],
   bkCommit: (id) => [CMD.BK_PUT, [2, id & 0x7F]],
   bkAbort: (id) => [CMD.BK_PUT, [3, id & 0x7F]],
+  smpBegin: (k) => [CMD.SMP_BEGIN, [k & 0x7F]],
+  smpWrite: (k, off, bytes) => [CMD.SMP_WRITE, [k & 0x7F, off & 0x7F, (off >> 7) & 0x7F, (off >> 14) & 0x7F, ...pack7(bytes)]],
+  smpEnd: (k, hdr) => [CMD.SMP_END, [k & 0x7F, ...pack7(hdr)]],
+  smpErase: (k) => [CMD.SMP_ERASE, [k & 0x7F]],
 };
 export const parse = {
   // INFO: the inherited version string ("FELUCCA SLOOP 2.8.5"), counts, engine names, NTRK, protocol, then LIVEnPERF's
@@ -98,11 +102,17 @@ export const parse = {
     return { id, rc, off, count, data: unpack7(a.slice(r.i)) };
   },
   [CMD.BK_PUT](a) { const r = new Reader(a); return { op: r.b(), id: r.b(), rc: r.b() }; },
+  [CMD.SMP_BEGIN](a) { return { slot: a[0], rc: a[1] }; },
+  [CMD.SMP_END](a) { return { slot: a[0], rc: a[1] }; },
+  [CMD.SMP_ERASE](a) { return { slot: a[0], rc: a[1] }; },
+  [CMD.SMP_WRITE](a) { return { slot: a[0], off: a[1] | (a[2] << 7) | (a[3] << 14), rc: a[4] }; },
 };
 export function replyMatches(cmd, args, a) {
   switch (cmd) {
     case CMD.BK_GET: return a[0] === args[0] && [0, 1, 2, 3, 4].every((k) => a[2 + k] === args[1 + k]);
     case CMD.BK_PUT: return a[0] === args[0] && a[1] === args[1];
+    case CMD.SMP_BEGIN: case CMD.SMP_END: case CMD.SMP_ERASE: return a[0] === args[0];
+    case CMD.SMP_WRITE: return [0, 1, 2, 3].every((k) => a[k] === args[k]);
     default: return true;
   }
 }
@@ -201,4 +211,28 @@ async function bkWrite1(rq, id, d, progress) {
   if (r.rc === 6) throw new DeviceError("showMode", "the FM-1 is in SHOW");   // (Jim: in SHOW nothing is saved)
   if (r.rc === 2) throw new DeviceError("invalid", `object ${id} refused (rc 2)`);
   if (r.rc) throw new DeviceError("write", `commit ${id} rc ${r.rc}`);
+}
+
+// ------------------------------------------------------- the sample slots ---
+// A user sample slot USR1..3 (backup objects 32..34): the header (480 bytes) at 0, the ADPCM data from 512. Written as
+// the firmware takes it (editor.c ED_SMP_*): BEGIN (erases the header), the data in 256-byte steps, END with the
+// header (checked there, CRC of the data included); an empty object: ERASE. LIVEnPERF answers 3 playing, 6 SHOW at
+// BEGIN, 4 when the music started in the middle (BEGIN again), END 6 likewise.
+export const SMP = { DATA_OFF: 512, HDR_LEN: 480, SLOTS: 3 };
+export async function smpWrite(rq, k, d, progress = () => {}) {
+  if (!d.length) {
+    const e = parse[CMD.SMP_ERASE](await rq(req.smpErase(k), { timeout: 4000, retries: 0 }));
+    if (e.rc) throw new DeviceError(e.rc === 3 ? "playing" : e.rc === 6 ? "showMode" : "write", `USR${k + 1} erase rc ${e.rc}`);
+    return;
+  }
+  let r = parse[CMD.SMP_BEGIN](await rq(req.smpBegin(k), { timeout: 1500, retries: 0 }));
+  if (r.rc) throw new DeviceError(r.rc === 3 ? "playing" : r.rc === 6 ? "showMode" : "write", `USR${k + 1} begin rc ${r.rc}`);
+  const data = d.subarray(SMP.DATA_OFF);
+  for (let off = 0; off < data.length; off += 256) {
+    const w = parse[CMD.SMP_WRITE](await rq(req.smpWrite(k, SMP.DATA_OFF + off, data.subarray(off, off + 256)), { timeout: 1500, retries: 1 }));
+    if (w.rc) throw new DeviceError(w.rc === 4 ? "busyNow" : "write", `USR${k + 1} write +${off} rc ${w.rc}`);
+    progress(Math.min(256, data.length - off));
+  }
+  r = parse[CMD.SMP_END](await rq(req.smpEnd(k, d.subarray(0, SMP.HDR_LEN)), { timeout: 2500, retries: 0 }));
+  if (r.rc) throw new DeviceError(r.rc === 6 ? "busyNow" : r.rc === 2 || r.rc === 3 || r.rc === 5 ? "invalid" : "write", `USR${k + 1} end rc ${r.rc}`);
 }

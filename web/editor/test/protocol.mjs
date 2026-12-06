@@ -20,6 +20,7 @@ const t = async (name, f) => { await f(); n++; console.log("ok -", name); };
 await t("codec round trip is byte-exact on the demo", async () => {
   const { dev } = connect();
   for (const [id, d] of dev.objs) {
+    if (id < LNP.OBJ_SETLIST) continue;                            // (the full backup's other objects)
     if (id === LNP.OBJ_SETLIST) assert.deepEqual(encodeSetobj(decodeSetobj(d)), d);
     else for (let i = 0; i < 3; i++) { const s = d.subarray(i * 1280, (i + 1) * 1280); assert.deepEqual(encodeSong(decodeSong(s, i)), Uint8Array.from(s)); }
   }
@@ -158,5 +159,62 @@ await t("0.5's channels in rmt[53..55] and PC on rmt[54] bit 1: written only whe
   const o = dev.objs.get(LNP.OBJ_SETLIST);
   assert.equal(o[3772 + 55], 12); assert.equal(o[3772 + 53], 0); assert.equal(o[3772 + 54], 2); assert.equal(o[7], big[7]);
   const b = new Store(); await b.read(rq); assert.equal(b.setobj.midi.pedal, 11); assert.equal(b.setobj.pcOn, 1);
+});
+
+// ---------------------------------------------------------- the full backup (file version 2) ---
+const BK = await import("../js/backup.js");
+const { smpWrite, crc32 } = await import("../js/proto.js");
+const { testSample } = await import("./sample.mjs");
+const fileOf = (f) => JSON.parse(JSON.stringify(f));
+await t("full backup: everything listed, back to another unit by groups; the settings stay that unit's", async () => {
+  const A = connect(); const sa = new Store(); const info = await sa.read(A.rq);
+  await smpWrite(A.rq, 1, testSample());
+  A.dev.objs.set(6, Uint8Array.from({ length: 300 }, (_, i) => i & 255));
+  sa.songs[0].name = "OTRA"; await sa.send(A.rq);
+  const f = fileOf(await BK.capture(A.rq, info));
+  assert.equal(f.version, 2); assert.equal(f.kind, "full");
+  assert.deepEqual(f.objects.map((o) => o.id).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 32, 33, 34, 40, 41, 42, 43]);
+  const m = BK.objectsOf(f), sum = BK.summary(m);
+  assert.deepEqual(sum.filter((g) => g.on).map((g) => g.key), ["gSongs", "gSounds", "gSamples"]);
+  const B = connect({ objects: new Map([...connect().dev.objs].map(([id, d]) => [id, id === 1 ? new Uint8Array(220).fill(9) : d])) });
+  const r = await BK.restore(B.rq, m, sum.filter((g) => g.on).map((g) => g.key));
+  assert.deepEqual(r.failed, []); assert.deepEqual(r.skipped, []);
+  assert.deepEqual(r.written, [6, 7, 8, 9, 41, 42, 43, 40, 32, 33, 34], "sounds, songs, set, samples");
+  for (const id of [6, 7, 8, 9, 33, 40, 41, 42, 43]) assert.deepEqual(B.dev.objs.get(id), m.get(id), "object " + id);
+  assert.deepEqual(B.dev.objs.get(1), new Uint8Array(220).fill(9), "the settings: not picked");
+  const sb = new Store(); await sb.read(B.rq); assert.equal(sb.songs[0].name, "OTRA");
+});
+await t("restore: SHOW / playing stop it at once; nothing written after", async () => {
+  const A = connect(); const m = BK.objectsOf(fileOf(await BK.capture(A.rq, null)));
+  const B = connect(); B.dev.show = true;
+  await assert.rejects(BK.restore(B.rq, m, ["gSongs", "gSounds"]), (e) => e.key === "showMode" && e.at === 6 && e.result.written.length === 0);
+  assert.equal(B.dev.writes, 0);
+  const C = connect(); C.dev.playing = true;
+  await assert.rejects(BK.restore(C.rq, m, ["gSamples"]), (e) => e.key === "playing" && e.at === 32);
+});
+await t("restore: an object this firmware lacks is skipped; a refused bank keeps the setlist off", async () => {
+  const A = connect(); const m = BK.objectsOf(fileOf(await BK.capture(A.rq, null)));
+  const B = connect({ noIds: [9] });
+  const r = await BK.restore(B.rq, m, ["gSounds"]);
+  assert.deepEqual(r.skipped, [{ id: 9, why: "notHere" }]); assert.deepEqual(r.written, [6, 7, 8]);
+  const bad = new Map(m); const bank = Uint8Array.from(m.get(LNP.OBJ_SONG0 + 1)); bank[0] = 7; bad.set(LNP.OBJ_SONG0 + 1, bank);
+  const C = connect(); const before = C.dev.objs.get(LNP.OBJ_SETLIST);
+  const r2 = await BK.restore(C.rq, bad, ["gSongs"]);
+  assert.deepEqual(r2.failed, [{ id: LNP.OBJ_SONG0 + 1, why: "refused" }]);
+  assert.deepEqual(r2.skipped, [{ id: LNP.OBJ_SETLIST, why: "songsFailed" }]);
+  assert.equal(C.dev.objs.get(LNP.OBJ_SETLIST), before);
+});
+await t("restore: settings picked from a backup without MIDI LEARN / theme write their defaults; a damaged file is refused", async () => {
+  const A = connect(); const f = fileOf(await BK.capture(A.rq, null));
+  const B = connect(); const r = await BK.restore(B.rq, BK.objectsOf(f), ["gGlobal"]);
+  assert.deepEqual(r.written, [11, 10, 1]); assert.equal(B.dev.objs.get(10).length, 40); assert.equal(B.dev.objs.get(11).length, 0);
+  f.objects[0].data = btoa("xx"); assert.throws(() => BK.objectsOf(f), /badFile/);
+});
+await t("a set file (Save file, version 1) restores as songs and setlist only", async () => {
+  const A = connect(); const st = new Store(); await st.read(A.rq);
+  const sum = BK.summary(BK.objectsOf(fileOf(st.toFile())));
+  assert.deepEqual(sum.filter((g) => g.ids.length).map((g) => g.key), ["gSongs"]);
+  // and a full backup opens in the editor as a set (its other objects left out)
+  const st2 = new Store(); st2.fromFile(fileOf(await BK.capture(A.rq, null))); assert.equal(st2.songs[0].name, "CONVERSION");
 });
 console.log(`protocol: ${n} tests OK`);

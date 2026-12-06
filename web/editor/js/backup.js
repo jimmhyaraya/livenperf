@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// LIVEnPERF editor: the full backup (file version 2). Everything the FM-1 lists in BK_LIST that is the person's,
+// read into one file; restored by groups the person picks. The objects (web/EDITOR_PROTOCOL.md v6 + contract v1):
+//   1 the settings (persist_t: the panel calibration, colours, lights...)   10 the MIDI part (MIDI LEARN, channels)
+//   11 your theme                       2..5 SLOOP's projects A..D (kept from the SLOOP firmware)
+//   6, 7 the user preset banks          8 the FM6 patch bank           9 the SYN drum kits
+//   32..34 the sample slots USR1..3     40 the setlist                 41..43 the song banks
+// Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
+import { LNP, encodeSetobj, decodeSetobj } from "./format.js";
+import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js";
+
+export const FORMAT = "livenperf-backup", VERSION = 2;
+const SONGS = [LNP.OBJ_SONG0, LNP.OBJ_SONG0 + 1, LNP.OBJ_SONG0 + 2];
+// in the order they are written back: sounds before the songs that use them, the songs' banks before the setlist,
+// the theme before the settings (they say whether it is shown, SLOOP's order), the samples last (the slowest)
+export const GROUPS = [
+  { key: "gSongs", ids: [...SONGS, LNP.OBJ_SETLIST], on: true },
+  { key: "gSounds", ids: [6, 7, 8, 9], on: true },
+  { key: "gSamples", ids: [32, 33, 34], on: true },
+  { key: "gProjects", ids: [2, 3, 4, 5], on: false },
+  { key: "gGlobal", ids: [11, 10, 1], on: false },        // (the panel's calibration is this FM-1's: off by default)
+];
+export const ORDER = ["gSounds", "gProjects", "gSongs", "gGlobal", "gSamples"];
+export const IDS = GROUPS.flatMap((g) => g.ids);
+const isSample = (id) => id >= 32 && id < 32 + SMP.SLOTS;
+const b64 = (d) => { let s = ""; for (let i = 0; i < d.length; i += 4096) s += String.fromCharCode.apply(null, d.subarray(i, i + 4096)); return btoa(s); };
+
+// everything from the device -> the file (once more from the LIST if the device changed while it was read)
+export async function capture(rq, info, progress = () => {}) {
+  for (let pass = 0; ; pass++) {
+    try {
+      const items = (await bkList(rq)).filter((it) => IDS.includes(it.id));
+      const total = items.reduce((s, it) => s + it.len, 0) || 1;
+      let done = 0;
+      const objects = [];
+      for (const it of items) {
+        const d = it.len ? await bkRead(rq, it, (n) => progress((done += n) / total)) : new Uint8Array(0);
+        objects.push({ id: it.id, len: d.length, crc: crc32(d), data: b64(d) });
+      }
+      return { format: FORMAT, version: VERSION, kind: "full", firmware: info ? info.version : null,
+        songVer: info ? info.songVer : null, setVer: info ? info.setVer : null, date: new Date().toISOString(), objects };
+    } catch (e) { if (e.key !== "stale" || pass) throw e; }
+  }
+}
+
+// a file -> Map id -> bytes (every object checked against its length and CRC; ids this editor does not know: left out)
+export function objectsOf(f) {
+  if (!f || f.format !== FORMAT || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
+  const m = new Map();
+  for (const o of f.objects) {
+    if (!IDS.includes(o.id)) continue;
+    const d = Uint8Array.from(atob(o.data || ""), (c) => c.charCodeAt(0));
+    if (d.length !== o.len || crc32(d) !== o.crc >>> 0) throw new Error("badFile");
+    m.set(o.id, d);
+  }
+  return m;
+}
+// what a file holds, per group: {key, ids present, bytes}
+export function summary(m) {
+  return GROUPS.map((g) => {
+    const ids = g.ids.filter((id) => m.has(id));
+    return { key: g.key, on: g.on, ids, bytes: ids.reduce((s, id) => s + m.get(id).length, 0),
+      used: ids.filter((id) => m.get(id).length).length };
+  });
+}
+
+// write the picked groups back. -> {written: [ids], skipped: [{id, why}], failed: [{id, why}]}
+// Playing / SHOW stop it all (nothing else would be taken); an object the firmware refuses (rc 2) or does not know
+// (rc 5 / 1 at its begin) is reported and the rest goes on, except the setlist after a song bank that failed
+// (a set that points to songs not written).
+export async function restore(rq, m, keys, progress = () => {}) {
+  const want = new Map(m);
+  // a bank or a setlist the unit never wrote is listed empty, but the firmware takes no empty one: written as the
+  // FM-1 reads an empty one (songs unused; the default set)
+  for (const id of SONGS) if (want.has(id) && !want.get(id).length) want.set(id, new Uint8Array(LNP.BANK_SIZE));
+  if (want.has(LNP.OBJ_SETLIST) && !want.get(LNP.OBJ_SETLIST).length) want.set(LNP.OBJ_SETLIST, encodeSetobj(decodeSetobj(null)));
+  if (keys.includes("gGlobal")) {
+    // (SLOOP: a backup without object 10 had the MIDI part at its defaults; without 11, no theme)
+    if (!want.has(10)) { const d = new Uint8Array(40); d.set([1, 2, 3, 10, 2], 32); want.set(10, d); }
+    if (!want.has(11)) want.set(11, new Uint8Array(0));
+  }
+  const ids = ORDER.filter((k) => keys.includes(k)).flatMap((k) => GROUPS.find((g) => g.key === k).ids).filter((id) => want.has(id));
+  const total = ids.reduce((s, id) => s + Math.max(0, want.get(id).length - (isSample(id) ? SMP.DATA_OFF : 0)), 0) || 1;
+  let done = 0;
+  const out = { written: [], skipped: [], failed: [] };
+  for (const id of ids) {
+    const d = want.get(id);
+    if (id === LNP.OBJ_SETLIST && out.failed.some((f) => SONGS.includes(f.id))) { out.skipped.push({ id, why: "songsFailed" }); continue; }
+    try {
+      if (isSample(id)) await smpWrite(rq, id - 32, d, (n) => progress((done += n) / total));
+      else await bkWrite(rq, id, d, (n) => progress((done += n) / total));
+      out.written.push(id);
+    } catch (e) {
+      if (e.key === "playing" || e.key === "showMode" || e.key === "busyNow" || !(e instanceof DeviceError)) { e.result = out; e.at = id; throw e; }
+      if (e.key === "firmwareOld") out.skipped.push({ id, why: "notHere" });
+      else out.failed.push({ id, why: e.key === "invalid" ? "refused" : "write" });
+    }
+  }
+  return out;
+}

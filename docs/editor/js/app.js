@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=cec31340";
-import { Store } from "./store.js?v=cec31340";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=cec31340";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=cec31340";
+import { STR } from "./i18n.js?v=76eb950d";
+import { Store } from "./store.js?v=76eb950d";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=76eb950d";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=76eb950d";
+import * as BK from "./backup.js?v=76eb950d";
 
-export const EDITOR_VERSION = "0.1.11";
+export const EDITOR_VERSION = "0.2.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || ((navigator.language || "").startsWith("es") ? "es" : "en");
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -28,7 +29,9 @@ const sel = (vals, cur, onchange, attrs = {}) => h("select", { onchange: (e) => 
 const st = new Store();
 let dev = null, tab = "set", cur = null, busy = false;   // cur: the song shown (slot)
 const keyLabel = (s) => NOTE[s.root] + (s.scale === 2 ? "m" : s.scale === 1 ? "" : " " + SCALE[s.scale]);
-const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : `S${String((id - LNP.OBJ_SONG0) * 3 + 1).padStart(2, "0")}-S${String((id - LNP.OBJ_SONG0) * 3 + 3).padStart(2, "0")}`);
+const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : id >= LNP.OBJ_SONG0 ? `S${String((id - LNP.OBJ_SONG0) * 3 + 1).padStart(2, "0")}-S${String((id - LNP.OBJ_SONG0) * 3 + 3).padStart(2, "0")}`
+  : id === 1 ? T("oSettings") : id <= 5 ? T("oProject", { x: "ABCD"[id - 2] }) : id <= 7 ? T("oPresets", { n: id - 5 }) : id === 8 ? T("oFm6") : id === 9 ? T("oSyn")
+  : id === 10 ? T("oMidi") : id === 11 ? T("oTheme") : "USR" + (id - 31));
 const slotLabel = (k) => "S" + String(k + 1).padStart(2, "0");
 
 // ------------------------------------------------------------- messages ---
@@ -119,9 +122,10 @@ function saveFile() {
 async function openFile(file) {
   try {
     // (Designer: a set from someone else would replace this FM-1's pedal and remote maps: asked)
-    st.fromFile(JSON.parse(await file.text()), st.source === "device" && !confirm(T("fileMaps")));
+    const f = JSON.parse(await file.text());
+    st.fromFile(f, st.source === "device" && !confirm(T("fileMaps")));
     cur = st.setobj.set.slot[0] ?? null;
-    sayK("fileOk", null, "ok");
+    sayK(f.kind === "full" ? "fileFull" : "fileOk", null, "ok");
   } catch (e) { console.error(e); sayK("badFile", null, "err"); }
   render();
 }
@@ -323,6 +327,82 @@ function helpTab() {
     h("p", { class: "note" }, hasWebMidi() ? "" : T("noMidi")));
 }
 
+// ------------------------------------------------------------ the backup tab ---
+let rs = null;                                         // the backup file picked to restore: {name, f, m, sum, pick}
+async function backupAll() {
+  if (!dev || busy) return;
+  if (st.dirty && !confirm(T("bkDirty"))) return;
+  busy = true; header(); sayK("bkReading"); progress(0);
+  try {
+    const f = await BK.capture(dev.rq, st.info, progress);
+    const text = JSON.stringify(f);
+    const blob = new Blob([text], { type: "application/json" });
+    const a = h("a", { href: URL.createObjectURL(blob), download: `livenperf-backup-${new Date().toISOString().slice(0, 10)}.json` });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    sayK("bkOk", { n: f.objects.length, kb: Math.round(f.objects.reduce((s, o) => s + o.len, 0) / 1024) }, "ok");
+  } catch (e) { sayErr(e); }
+  finally { busy = false; progress(null); render(); }
+}
+async function pickRestore(file) {
+  try {
+    const f = JSON.parse(await file.text()), m = BK.objectsOf(f), sum = BK.summary(m);
+    rs = { name: file.name, f, m, sum, pick: new Set(sum.filter((g) => g.on && g.ids.length).map((g) => g.key)) };
+    say("");
+  } catch (e) { console.error(e); rs = null; sayK("badFile", null, "err"); }
+  render();
+}
+async function restoreNow() {
+  if (!dev || busy || !rs || !rs.pick.size) return;
+  const keys = BK.ORDER.filter((k) => rs.pick.has(k));
+  const list = keys.map((k) => T(k)).join("; ");
+  if (!confirm(T("rsConfirm", { list }) + (keys.includes("gSongs") && st.dirty ? "\n\n" + T("rsDirty") : ""))) return;
+  busy = true; header(); sayK("rsRunning", null, "warn"); progress(0);
+  const names = (a) => a.map((x) => objName(x.id ?? x)).join(", ");
+  let text, kind;                                      // (a function: said again in the other language)
+  try {
+    const r = await BK.restore(dev.rq, rs.m, keys, progress);
+    text = () => {
+      const parts = [T("rsOk", { list: names(r.written) || T("rsNothing") })];
+      const sk = r.skipped.filter((x) => x.why === "notHere");
+      if (sk.length) parts.push(T("rsSkipped", { list: names(sk) }));
+      if (r.failed.length) parts.push(T("rsFailed", { list: names(r.failed) }));
+      if (r.skipped.some((x) => x.why === "songsFailed")) parts.push(T("rsSetSkipped"));
+      return parts.join(" ");
+    };
+    kind = r.failed.length ? "err" : "ok";
+  } catch (e) {
+    console.error(e);
+    const why = () => T(e.key && STR.en[e.key] ? e.key : "write", { d: e.message });
+    text = () => (e.result ? T("rsStopped", { at: objName(e.at), why: why(), done: names(e.result.written) || T("rsNothing") }) : why());
+    kind = "err";
+  }
+  busy = false; progress(null);
+  await read(true);                                    // (the editor shows what the FM-1 has now)
+  const again = () => say(text(), kind, again);
+  again();
+}
+function backupTab() {
+  const pickBox = (g) => h("label", { class: "chk" + (g.ids.length ? "" : " off") },
+    h("input", { type: "checkbox", checked: rs.pick.has(g.key), disabled: !g.ids.length,
+      onchange: (e) => { e.target.checked ? rs.pick.add(g.key) : rs.pick.delete(g.key); render(); } }),
+    h("span", {}, T(g.key), " ", h("span", { class: "note" }, g.ids.length ? `(${g.used ? Math.max(1, Math.round(g.bytes / 1024)) + "\u00a0KB" : T("rsEmpty")})` : `(${T("rsNone")})`)));
+  return [
+    h("section", { class: "card" }, h("h2", {}, T("bkTitle")), h("p", {}, T("bkText")),
+      h("button", { class: "primary", disabled: !dev || busy, onclick: backupAll }, T("bkBtn")),
+      dev ? null : h("p", { class: "note" }, T("bkNeedsDevice"))),
+    h("section", { class: "card" }, h("h2", {}, T("rsTitle")), h("p", {}, T("rsText")),
+      h("label", { class: "btn ghost" }, h("span", {}, T("rsChoose")), h("input", { type: "file", accept: ".json,application/json", hidden: true,
+        onchange: (e) => { if (e.target.files[0]) pickRestore(e.target.files[0]); e.target.value = ""; } })),
+      rs ? h("div", { class: "restore" },
+        h("p", { class: "note" }, T("rsFile", { name: rs.name, date: String(rs.f.date || "?").slice(0, 10), n: rs.m.size })),
+        rs.f.kind === "full" ? null : h("p", { class: "note" }, T("rsSetOnly")),
+        h("div", { class: "picks" }, rs.sum.map(pickBox)),
+        h("p", { class: "note" }, T("rsGlobalNote")),
+        h("button", { class: "primary", disabled: !dev || busy || !rs.pick.size, onclick: restoreNow }, T("rsBtn")),
+        dev ? null : h("p", { class: "note" }, T("bkNeedsDevice"))) : null),
+  ];
+}
+
 // ---------------------------------------------------------------- render ---
 // (QA W1) leaving a text field must not draw the page again: the click that left it would land on a removed element.
 // The field shows its normalized value in place; only the lists are drawn again
@@ -339,6 +419,7 @@ function render() {
   if (tab === "set") m.append(h("div", { class: "cols" }, h("div", { id: "lists" }, setlistCard(), libraryCard()), h("div", { id: "song" }, songCard())));
   else if (tab === "pedals") m.append(...pedalsTab());
   else if (tab === "grooves") m.append(...groovesTab());
+  else if (tab === "backup") m.append(...backupTab());
   else m.append(helpTab());
   window.scrollTo(0, y);
 }

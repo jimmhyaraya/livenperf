@@ -26,6 +26,13 @@ request). LIVEnPERF adds:
 
 4. The editor's file: JSON {format: "livenperf-backup", version: 1, firmware, date, objects: [{id, len, crc, data}]},
    data in base64, crc the CRC-32 (zlib) of the data. Checked before anything is used.
+   Version 1 (Save file): objects 40..43 only. Version 2 (Backup tab, kind "full", editor 0.2): every object
+   BK_LIST names among 1..11, 32..34 and 40..43 (not 0, the working project; not 35, USR4 = the songs' flash),
+   plus songVer and setVer from INFO. Restored by groups in this order: sounds 6-9, SLOOP projects 2-5, song
+   banks 41-43 then the setlist 40, settings 11 10 1, samples 32-34 (SMP_BEGIN / WRITE / END, or SMP_ERASE when
+   empty). A bank or setlist listed empty is written as an empty bank / the default set (the firmware takes no
+   empty one). rc 3 / 6 (and SMP rc 4) stop the restore; an id the firmware does not know (begin rc 5) is
+   skipped; rc 2 is reported and the rest goes on, except the setlist after a refused bank.
 
 A change to lnp_song_t, lnp_setobj_t, LNP_VER, LNP_PA, LNP_SIG or a range is announced to the editor;
 web/editor/test/layout.mjs compares the editor's offsets with lnp_song.c on every publish.

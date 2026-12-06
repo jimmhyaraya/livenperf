@@ -31,6 +31,12 @@ export function demoObjects() {
   so.scn[0][2] = { used: true, snd: [0, 1, 2], drum: 1, arp: [0, 0, 0], dry: 0, name: "CHORUS", col: 4, fill: 1 };
   so.scn[0][0].name = "INTRO";
   objs.set(LNP.OBJ_SETLIST, encodeSetobj(so));
+  // the rest of a unit, as BK_LIST names it (full backup): the settings, SLOOP's projects (empty), the preset banks
+  // and the FM6 bank (empty), the SYN kits, the sample slots (empty)
+  const fill = (n, seed) => Uint8Array.from({ length: n }, (_, i) => (i * 31 + seed) & 255);
+  objs.set(1, fill(220, 1));
+  for (const id of [2, 3, 4, 5, 6, 7, 8, 32, 33, 34]) objs.set(id, new Uint8Array(0));
+  objs.set(9, fill(1464, 9));
   return objs;
 }
 
@@ -76,7 +82,16 @@ export function validObject(id, d) {
     for (let g = 0; g < LNP.UGR; g++) { const p = S.ugr + g * LNP.UGR_SIZE; if (d[p] >= 1 && d[p] <= 16 && d[p + 1] >= SDIV.length) return "groove div"; }
     return null;
   }
+  if (id >= 1 && id <= 11) return null;                        // (SLOOP's objects: the firmware's own checks)
   return "id";
+}
+// a sample header as the firmware checks it at SMP_END (editor.c ed_smp_end): "FSMP", version 1, zones 1..16, the data's CRC
+function sampleHeader(h, data) {
+  const v = new DataView(h.buffer, h.byteOffset, h.byteLength);
+  if (h.length !== 480 || v.getUint32(0, true) !== 0x504D5346 || v.getUint16(4, true) !== 1 || !h[6] || h[6] > 16) return 2;
+  const len = v.getUint32(16, true);
+  if (len > data.length) return 2;
+  return crc32(data.subarray(0, len)) === v.getUint32(20, true) ? 0 : 3;
 }
 
 // -> {send(bytes), onmessage}: a MIDI port pair in one object
@@ -98,6 +113,29 @@ export function makeMockDevice(opts = {}) {
         return;
       }
       case CMD.PING: reply(CMD.PING, [0]); return;
+      case CMD.SMP_BEGIN: case CMD.SMP_ERASE: {
+        const k = r.b();
+        if (k >= 3) return;                                       // (USR4: the songs' flash; no reply, as the firmware)
+        const rc = dev.playing ? 3 : dev.show ? 6 : 0;
+        if (!rc) { objs.set(32 + k, new Uint8Array(0)); dev.smp = f.cmd === CMD.SMP_BEGIN ? { k, data: new Uint8Array(0x14000 - 512).fill(0xFF), max: 0 } : null; }
+        reply(f.cmd, [k, rc]); return;
+      }
+      case CMD.SMP_WRITE: {
+        const k = r.b(), a1 = r.b(), a2 = r.b(), a3 = r.b(), off = a1 | (a2 << 7) | (a3 << 14), data = unpack7(f.a.slice(r.i));
+        const rc = off < 512 || (off & 255) || !data.length ? 1 : !dev.smp || dev.smp.k !== k ? 4 : dev.playing || dev.show ? (dev.smp = null, 4) : 0;
+        if (!rc) { dev.smp.data.set(data, off - 512); dev.smp.max = Math.max(dev.smp.max, off - 512 + data.length); }
+        reply(CMD.SMP_WRITE, [k, a1, a2, a3, rc]); return;
+      }
+      case CMD.SMP_END: {
+        const k = r.b(), hdr = unpack7(f.a.slice(r.i));
+        if (!dev.smp || dev.smp.k !== k || dev.playing || dev.show) { dev.smp = null; reply(CMD.SMP_END, [k, 6]); return; }
+        const rc = sampleHeader(hdr, dev.smp.data);
+        if (!rc) {
+          const len = new DataView(hdr.buffer, hdr.byteOffset).getUint32(16, true), o = new Uint8Array(512 + len).fill(0xFF);
+          o.set(hdr); o.set(dev.smp.data.subarray(0, len), 512); objs.set(32 + k, o); dev.writes++;
+        }
+        dev.smp = null; reply(CMD.SMP_END, [k, rc]); return;
+      }
       case CMD.BK_LIST: {
         const ids = [...objs.keys()].sort((a, b) => a - b);
         reply(CMD.BK_LIST, [0, ids.length, ...ids.flatMap((id) => [id, ...u35enc(objs.get(id).length), ...u35enc(crc32(objs.get(id)))])]);
@@ -112,7 +150,7 @@ export function makeMockDevice(opts = {}) {
       case CMD.BK_PUT: {
         const op = r.b(), id = r.b(), ok = (rc) => reply(CMD.BK_PUT, [op, id, rc]);
         if (op === 0) {
-          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS))) { ok(5); return; }
+          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS) || (id >= 1 && id <= 11 && !(opts.noIds || []).includes(id)))) { ok(5); return; }
           if (dev.show) { ok(6); return; }
           const len = u35dec(r), crc = u35dec(r);
           dev.put = { id, len, crc, buf: new Uint8Array(len), pos: 0 };

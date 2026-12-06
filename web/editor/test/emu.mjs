@@ -67,5 +67,28 @@ await t("the firmware refuses a damaged setlist (rc 2) and keeps the old one", a
   await assert.rejects(bkWrite(rq, LNP.OBJ_SETLIST, bad), (e) => e.key === "invalid");
   const b = new Store(); await b.read(rq); assert.deepEqual(b.setobj.set.slot, [5, 0, 1]);
 });
+await t("full backup: a sample, the sounds and the songs come back as they were (restore after changes)", async () => {
+  const BK = await import("../js/backup.js");
+  const { smpWrite, bkList, crc32 } = await import("../js/proto.js");
+  const { testSample } = await import("./sample.mjs");
+  const smp = testSample();
+  await smpWrite(rq, 0, smp); run(200);
+  const st = new Store(); const info = await st.read(rq);
+  const f = JSON.parse(JSON.stringify(await BK.capture(rq, info)));
+  const m = BK.objectsOf(f);
+  console.log("    objects", f.objects.map((o) => `${o.id}:${o.len}`).join(" "));
+  assert.deepEqual(m.get(32).subarray(0, 480), smp.subarray(0, 480)); assert.deepEqual(m.get(32).subarray(512), smp.subarray(512));
+  // change things: the sample erased, a song renamed
+  await smpWrite(rq, 0, new Uint8Array(0));
+  st.songs[0].name = "CAMBIADA"; await st.send(rq); run(300);
+  const r = await BK.restore(rq, m, ["gSongs", "gSounds", "gSamples", "gGlobal"]);
+  console.log("    written", r.written.join(" "), "skipped", JSON.stringify(r.skipped), "failed", JSON.stringify(r.failed));
+  assert.deepEqual(r.failed, []);
+  run(500);
+  const now = new Map((await bkList(rq)).map((it) => [it.id, it]));
+  for (const id of [9, 32, 33, 34, 40, 41, 42, 43, 6, 7, 8]) if (m.has(id) && (id < 40 || m.get(id).length)) assert.equal(now.get(id).crc, crc32(m.get(id)), "object " + id);
+  const b = new Store(); await b.read(rq); assert.equal(b.songs[0].name, "CONVERSION");
+  assert.ok(b.songs.slice(6).every((x) => !x.used), "a bank empty in the backup: its songs unused");
+});
 console.log(`emu: ${n} tests OK (the firmware's wasm)`);
 process.exit(0);
