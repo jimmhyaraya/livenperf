@@ -192,3 +192,43 @@ Object.assign(STR.es, {
 // the sound's AFTERTOUCH (P_AT, 0.6): the SMK-37's pad pressure
 Object.assign(STR.en, { gAt: "Pad pressure (aftertouch)", atSens: "Sensitivity", atDest: "Moves", atAmt: "Amount" });
 Object.assign(STR.es, { gAt: "Presión de los pads (aftertouch)", atSens: "Sensibilidad", atDest: "Mueve", atAmt: "Cantidad" });
+
+// sounds to share (.lnpsound) and the unit's USER presets
+Object.assign(STR.en, {
+  tabUsers: "User sounds", usersTitle: "User sounds (USER 1-32)", usersLoading: "Reading the user sounds…",
+  usersNote: "The sounds saved on the unit as USER (SAVE > USER). Export one or several to share them as a .lnpsound file; Import puts a file's sounds in free USER slots.",
+  usersNeedsDevice: "Connect the FM-1 or the emulator to see its user sounds.", usersNone: "No user sounds yet.", usersFree: "{n} free USER slot(s).",
+  exportSound: "Export", exportSoundT: "Save this sound as a .lnpsound file, to share it", exportSel: "Export selected ({n})",
+  importSound: "Import sound", reload: "Read again",
+  toUser: "Save as USER", toUserT: "Save this sound in a free USER slot of the unit",
+  toUserName: "Name of the sound in USER {n} (up to 12 characters):", toUserOk: "Saved as USER {n}: {name}.",
+  toUserQ: "Write {n} sound(s) to USER {list}?", importUserOk: "{n} sound(s) saved as USER.", userFull: "Every USER slot is used: delete one first.",
+  deleteUser: "Delete user sound", deleteUserQ: "Delete USER {n} ({name}) from the unit? Songs that use it keep their own copy of the sound.", deleteUserOk: "USER {n} deleted.",
+  exportOk: "Exported {n} sound(s).", exportNeeds: "Exported {n} sound(s). They use {list} of this unit: that does not travel in the file.",
+  importSongOk: "{n} sound(s) added to this song: Edit to hear them, Send to keep them.",
+  importNeeds: "The file says the sound uses {list} of the unit it came from: here it plays whatever this unit has there.",
+  importMayNeed: "A sample, drum kit or FM6 patch sound plays what this unit has in that place.",
+  importDrumsHas: "{name}: this song already has drums.", importFull: "{n} sound(s) did not fit: no free slot.", importNoDrumsUser: "Drum sounds cannot be USER sounds: they were left out.",
+  soundBad: "{name}: damaged, left out.", soundNoEngine: "{name}: this firmware has no {engine} engine, left out.", soundNewerParams: "{name}: made with a newer firmware; parameters this one lacks were left out.",
+  soundPressure: "Pad pressure comes from an SMK-37: kept, but the FM-1 does not use it.",
+  badSound: "This file is not a LIVEnPERF sound.", soundNewer: "This sound file is from a newer editor: reload the page to update it.",
+});
+Object.assign(STR.es, {
+  tabUsers: "Sonidos USER", usersTitle: "Sonidos de usuario (USER 1-32)", usersLoading: "Leyendo los sonidos de usuario…",
+  usersNote: "Los sonidos guardados en el equipo como USER (SAVE > USER). Exporta uno o varios para compartirlos como archivo .lnpsound; Importar pone los sonidos de un archivo en espacios USER libres.",
+  usersNeedsDevice: "Conecta el FM-1 o el emulador para ver sus sonidos de usuario.", usersNone: "Todavía no hay sonidos de usuario.", usersFree: "{n} espacio(s) USER libre(s).",
+  exportSound: "Exportar", exportSoundT: "Guardar este sonido como archivo .lnpsound, para compartirlo", exportSel: "Exportar selección ({n})",
+  importSound: "Importar sonido", reload: "Leer de nuevo",
+  toUser: "Guardar como USER", toUserT: "Guardar este sonido en un espacio USER libre del equipo",
+  toUserName: "Nombre del sonido en USER {n} (hasta 12 caracteres):", toUserOk: "Guardado como USER {n}: {name}.",
+  toUserQ: "¿Escribir {n} sonido(s) en USER {list}?", importUserOk: "{n} sonido(s) guardado(s) como USER.", userFull: "Todos los espacios USER están ocupados: borra uno primero.",
+  deleteUser: "Borrar sonido de usuario", deleteUserQ: "¿Borrar USER {n} ({name}) del equipo? Las canciones que lo usan conservan su propia copia del sonido.", deleteUserOk: "USER {n} borrado.",
+  exportOk: "{n} sonido(s) exportado(s).", exportNeeds: "{n} sonido(s) exportado(s). Usan {list} de este equipo: eso no viaja en el archivo.",
+  importSongOk: "{n} sonido(s) agregado(s) a esta canción: Editar para oírlos, Enviar para guardarlos.",
+  importNeeds: "El archivo indica que el sonido usa {list} del equipo de origen: aquí suena lo que este equipo tenga en ese lugar.",
+  importMayNeed: "Un sonido de sample, kit de batería o patch FM6 suena con lo que este equipo tenga en ese lugar.",
+  importDrumsHas: "{name}: esta canción ya tiene batería.", importFull: "{n} sonido(s) no cupieron: no hay espacio libre.", importNoDrumsUser: "Los sonidos de batería no pueden ser USER: se omitieron.",
+  soundBad: "{name}: dañado, se omitió.", soundNoEngine: "{name}: este firmware no tiene el motor {engine}, se omitió.", soundNewerParams: "{name}: hecho con un firmware más nuevo; se omitieron parámetros que este no tiene.",
+  soundPressure: "La presión de pads viene de un SMK-37: se conserva, pero el FM-1 no la usa.",
+  badSound: "Este archivo no es un sonido de LIVEnPERF.", soundNewer: "Este archivo de sonido es de un editor más nuevo: recarga la página para actualizarlo.",
+});

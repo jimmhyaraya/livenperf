@@ -2091,6 +2091,34 @@ int main(void)
         trk[1].p[P_LEVEL] = (int16_t)(trk[1].p[P_LEVEL] > 50 ? 20 : 90);
         CHECK(lnp_unsaved(), "C11-2: the adopted sound edited: unsaved");
     }
+    {                                                    /* QA C15-1: STORE from a track into a sound another track
+                                                         * plays: both play what was stored, and after a restart too */
+        uint32_t k = LNP_SONGS - 2u;
+        int16_t v;
+        lnp_show = 0;
+        song.playing = 0;
+        set_sound(0, 2, 3);
+        set_sound(2, 5, 1);
+        CHECK(lnp_put(k, 1) == 0, "C15-1: a song saved");
+        lnp_load_now(k);
+        lnp_scn[0].snd[0] = 0, lnp_scn[0].snd[1] = LNP_NONE, lnp_scn[0].snd[2] = 2;
+        lnp_set_touch();
+        lnp_set_save();
+        lnp_load_now(k);
+        CHECK(lnp_tsnd[0] == 0 && lnp_tsnd[2] == 2, "C15-1: T1 plays sound 1, T3 sound 3");
+        track_select(2);
+        set_sound(2, 4, 2);                              /* (T3: another sound, as LIBRARY's KNOB 1 gives it) */
+        v = trk[2].p[P_E0 + 1u];
+        lnp_snd_sel = 0;
+        ui.arm = 0;
+        lnp_knob_snd(5, 1), lnp_knob_snd(5, 1);          /* (STORE: SAVE twice) */
+        CHECK(lnp_song(k)->snd[0].engine == 4u && lnp_tsnd[2] == 0 && trk[0].eng_req == 4u && trk[0].p[P_E0 + 1u] == v,
+              "C15-1: stored into sound 1: T3 holds it, T1 plays it as stored (engine %u, E2 %d / %d)",
+              (unsigned)trk[0].eng_req, trk[0].p[P_E0 + 1u], v);
+        lnp_load_now(k);
+        CHECK(lnp_tsnd[0] == 0 && trk[0].eng_req == 4u && trk[0].p[P_E0 + 1u] == v,
+              "C15-1: loaded again (as after a restart): T1 the same");
+    }
     {                                                    /* 0.6: a song stored before P_AT (np one less): its sounds
                                                          * load by count, and a sound written into it brings them all */
         uint32_t k = LNP_SONGS - 1u, b0 = k / LNP_PER_BANK, i;
@@ -2099,6 +2127,7 @@ int main(void)
         lnp_show = 0;
         song.playing = 0;
         CHECK(lnp_put(k, 1) == 0 && lnp_song(k)->np == P_COUNT, "0.6: a song saved with today's count");
+        lnp_load_now(k);                                 /* (STORE writes into the song loaded) */
         memcpy(bk, lnp_bank_xip[b0], sizeof(lnp_song_t) * LNP_PER_BANK);
         s = &bk[k % LNP_PER_BANK];
         for (i = 0; i < LNP_SND; i++) {                  /* (as 0.5 stored it: P_E0.. one place down, no P_AT) */

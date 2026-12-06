@@ -22,15 +22,19 @@ jobs:
       # release/v* and release-check also make the hardware tests' build first (LNP_TEST=1, cmd 98 TEST:
       # felucca-X.Y-test.fwsc, for tools/hil/ only; an artifact, never on a Release), then the release's, last, so
       # build/felucca.bin and the size report are the release's. The SMK-37 Pro's two (BOARD=smk37, Jim 2026-12-06:
-      # livenperf-smk37-X.Y-test.fwsc, livenperf-smk37-X.Y.fwsc) go first, the FM-1's after them
+      # livenperf-smk37-X.Y-test.fwsc, livenperf-smk37-X.Y.fwsc) go first, then the SMK-37 Elite's (MODEL=elite, the same
+      # build under the Elite's name: livenperf-smk37-elite-X.Y[-test].fwsc; Jim 2026-12-06), the FM-1's after them
       build: |
         case "$GITHUB_REF_NAME" in
         release/v*) V="${GITHUB_REF_NAME#release/v}"
                     LNP_TEST=1 BOARD=smk37 sh ./build.sh --release "$V" && BOARD=smk37 sh ./build.sh --release "$V" &&
+                    LNP_TEST=1 BOARD=smk37 MODEL=elite sh ./build.sh --release "$V" &&
+                    BOARD=smk37 MODEL=elite sh ./build.sh --release "$V" &&
                     LNP_TEST=1 sh ./build.sh --release "$V" && sh ./build.sh --release "$V"; exit $? ;;
         esac
         if [ "$GITHUB_REF_NAME" = release-check ]; then
           LNP_TEST=1 BOARD=smk37 sh ./build.sh --release 0.0 && BOARD=smk37 sh ./build.sh --release 0.0 &&
+          LNP_TEST=1 BOARD=smk37 MODEL=elite sh ./build.sh --release 0.0 && BOARD=smk37 MODEL=elite sh ./build.sh --release 0.0 &&
           LNP_TEST=1 sh ./build.sh --release 0.0 && sh ./build.sh --release 0.0
         else sh ./build.sh; fi
       packages: build/*.fwsc
@@ -59,5 +63,10 @@ jobs:
             ls -l build/felucca.bin | awk -v t=$t '{print "lnp_size_smk" (t == "1" ? "_test" : "") ": app " $5 " B of 619520"}'
           else echo "lnp_size_smk: the BOARD=smk37 LNP_TEST=$t build failed"; tail -30 /tmp/smk$t.log; fi
         done
+        # the SMK-37 Elite (MODEL=elite): its package and identity (the app as the Pro's, only the name differs)
+        if BOARD=smk37 MODEL=elite sh ./build.sh > /tmp/smke.log 2>&1; then
+          ls -l build/felucca.bin | awk '{print "lnp_size_smk_elite: app " $5 " B of 619520"}'
+          python3 -c "import sys; sys.path.insert(0, 'tools'); import fm1_install as I; print('lnp_size_smk_elite: identity', I.product_of(open('build/livenperf-smk37-elite.fwsc', 'rb').read()))" || true
+        else echo "lnp_size_smk_elite: the MODEL=elite build failed"; tail -30 /tmp/smke.log; fi
         sh ./build.sh > /dev/null 2>&1 || true
         echo "branch build: the tests run on tags"

@@ -93,8 +93,9 @@ int main(void)
           !FL_STORE_OK(0xEA000u, 0x1000u) && !FL_GUARD(0xEA000u, 256u));
     check("ota.c staging 0xBB000-0xBFFFF inside FL_OTA, below BTIF", FL_GUARD(0xBB000u, 0x5000u) && 0xBB000u + 0x5000u <= FL_CAL_LO);
     check("FL_PLAIN_LO = the VM start 0x9D000", FL_PLAIN_LO == 0x9D000u);
-    check("FL_JEDEC_OK: 0xEB6014 (SMK-37 Pro) and 0x856014 (Elite) only, not the FM-1's UC25HQ80",
-          FL_JEDEC_OK(0xEB6014u) && FL_JEDEC_OK(0x856014u) && !FL_JEDEC_OK(0xB36014u) && !FL_JEDEC_OK(0u) &&
+    check("FL_JEDEC_OK: 0xEB6014, 0x856014 (Puya) and 0xB36014 (UC25HQ80) on both SMK models, nothing else",
+          FL_JEDEC_OK(0xEB6014u) && FL_JEDEC_OK(0x856014u) && FL_JEDEC_OK(0xB36014u) && !FL_JEDEC_OK(0u) &&
+          !FL_JEDEC_OK(0xEF4014u) &&
           !FL_JEDEC_OK(0xFFFFFFu) && !FL_JEDEC_OK(0xEB6015u));
     printf("%s\n", bad ? "SMK FLASH TEST FAILED" : "smk flash test passed");
     return bad != 0;

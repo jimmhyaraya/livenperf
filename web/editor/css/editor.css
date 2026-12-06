@@ -140,3 +140,7 @@ table.snd tr.sel td { background: rgba(255, 176, 0, .08); }
   table.fad td:empty { display: none; }
   table.fad select, table.fad input { max-width: 100%; }
 }
+/* a file picker shown as a small button (Import sound), also inside a card's title */
+.btn.small { padding: 4px 8px; font-size: 13px; text-transform: none; letter-spacing: normal; font-weight: 400; display: inline-block; }
+.btn.off { opacity: .45; pointer-events: none; }
+table.snd td.n { white-space: nowrap; }
