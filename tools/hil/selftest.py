@@ -78,7 +78,7 @@ def main():
     with open(lim, "w") as f:
         f.write('{"stack_min": 0}')                     # (the emulator has no stack to measure)
     rc = hil.main(["--target", "fm1", "--no-audio", "--limits", lim, "--out", "/tmp/hil-selftest", "--ref-wasm", os.path.join(targets.ROOT, "docs", "emu", "livenperf.wasm"), "--suite",
-                   "identity,backup,health,remote_play,show_parts,show_load,test_unlock,screens"])   # (no watchdog)
+                   "identity,backup,health,remote_play,show_parts,show_load,test_unlock,keylat,screens"])   # (no watchdog)
     targets.FM1Target.wait = real_wait
     emu.close()
     print("selftest: %s" % ("ok" if ok and rc == 0 else "FAILED"))

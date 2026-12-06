@@ -75,6 +75,14 @@ firmware side exists.
                  type 4 SONG     a song loaded, code = slot (right after its PART 0)
                  type 5 FLASH_B / 6 FLASH_E  a flash write began / ended, code = object id
                  type 7 BUTTON   a button edge seen by the UI (real or injected), code = B_*
+                 type 8 KEY      a key down (real or injected; the FM-1 / SMK-37 only), code = key (0..26):
+                                 t_us = the scan frame that saw it (after the debounce on the FM-1, at the
+                                 second contact on the SMK-37)
+                 type 9 SOUND    right after its KEY, when that key's note starts a synth track's note:
+                                 t_us = when its first sample leaves the I2S (the half rendered starts one
+                                 half, 5.8 ms, after its interrupt, plus the note's CTL block in it). A
+                                 drum track or a silent key: no SOUND, and its KEY neither. SOUND - KEY = the
+                                 unit's latency, without the key's travel and the codec's filter.
    sub 7 STATE   -> rc, show(1), song(1) (127 none), part(1), playing(1), level(1) (lnp_level;
                  0 on STAGE and HOME), page id(1) (ui.page; 127 on STAGE), then two
                  0-terminated ASCII strings: the title (<= 16: "STAGE", "SHOW", "HOME", a GLO
@@ -88,6 +96,9 @@ firmware side exists.
    sub 8 WDT     -> rc 0, then the main loop stops feeding the watchdog after 100 ms
                  (a reset by the watchdog: STATS RST_SRC / PREV_RST show it; RESUMED).
    sub 9 CAP     args u35 cap -> rc, writes u35 (flash writes since UNLOCK). Clears rc 4.
+   sub 10 WATCH  -> rc. Until LOCK, UNLOCK or the window's end: nothing injected (BUTTONS, ENC, KEYS: rc 1,
+                 those held let go), and a real control does not take TEST back; the marks go on, so a
+                 person can play while the host reads MARKS (each read restarts the 60 s).
    rc 4: once a write was refused (the cap reached), every reply says 4 until CAP or UNLOCK;
    the command itself was done.
 

@@ -24,7 +24,14 @@ REMOTE_KNOB_CC = {"K1": 116, "K2": 117, "K3": 118, "K4": 119, "SELECT": 86, "PRE
 REMOTE_VALUE_CC = {"FILTER": 3, "SPACE": 9, "DUST": 14, "PUNCH": 15}
 
 TEST_RC = {0: "ok", 1: "bad arguments", 2: "locked", 3: "taken back (a real control was touched)", 4: "flash cap reached"}
-MARK_TYPES = {1: "MIDI_IN", 2: "ACTION", 3: "PART", 4: "SONG", 5: "FLASH_B", 6: "FLASH_E", 7: "BUTTON"}
+MARK_TYPES = {1: "MIDI_IN", 2: "ACTION", 3: "PART", 4: "SONG", 5: "FLASH_B", 6: "FLASH_E", 7: "BUTTON",
+              8: "KEY", 9: "SOUND"}
+US_WRAP = (1 << 32) // 24 + 1                      # (the unit's t_us: TIMER4 / 24, back to 0 after ~178.96 s)
+
+
+def us_diff(a, b):
+    """b - a in us, across the wrap of the unit's clock"""
+    return (b - a) % US_WRAP
 
 
 def u35(v):

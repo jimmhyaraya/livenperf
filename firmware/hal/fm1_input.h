@@ -102,6 +102,7 @@ static volatile struct {
 static volatile uint32_t fm1_remote_btn;
 #if defined(LNP_TEST) && LNP_TEST
 static volatile uint32_t fm1_remote_keys;        /* LIVEnPERF, the hardware tests' build: the keys held by TEST */
+static volatile uint32_t fm1_t_ktk, fm1_t_kbits; /* (the same build: the frame a key went down, TEST's KEY marks) */
 #endif
 static uint8_t fm1_led[FM1_NCOL];
 #ifndef FM1_GLOW_NS
@@ -293,6 +294,15 @@ static void fm1__frame(void)
             *sub = 0;
         }
     }
+#if defined(LNP_TEST) && LNP_TEST
+    {   /* (LIVEnPERF: the keys down since the last frame, real or TEST's, and when: lnp_test.c KEY / SOUND marks) */
+        static uint32_t was;
+        uint32_t nw = fm1_in.notes & ~was;
+        was = fm1_in.notes;
+        if (nw)
+            fm1_t_ktk = fm1_ticks(), fm1_t_kbits = nw;
+    }
+#endif
     fm1_in.frames++;
 }
 

@@ -126,7 +126,7 @@ static volatile uint8_t lnp_pch = 1u, lnp_cch = 1u;
 static void remote_cc(uint32_t k, uint32_t value);
 /* the hardware tests' build (LNP_TEST=1, lnp_test.c): unlocked, the buttons it holds (matrix bits, with the remote's in
  * ui_input.c remote_poll), the marks (TEST sub 6: 1 MIDI in taken, 2 an action, 3 a part, 4 a song, 5 / 6 a flash
- * write begins / ends, 7 a button). The release: none of it */
+ * write begins / ends, 7 a button, 8 / 9 a key down / its first sample out). The release: none of it */
 #ifndef LNP_TEST
 #define LNP_TEST 0
 #endif
@@ -135,13 +135,19 @@ static uint8_t lnp_t_on;
 static volatile uint32_t lnp_t_bm;
 static void lnp_t_mark(uint32_t type, uint32_t code);
 static void lnp_t_poll(void);
+static void lnp_t_blk(void);
+static void lnp_t_klat(uint32_t k);
 #define LNP_T_ON() lnp_t_on
 #define LNP_T_BTN() lnp_t_bm
 #define LNP_T_MARK(t, c) lnp_t_mark(t, c)
+#define LNP_T_BLK() lnp_t_blk()                          /* (seq.c keyboard_block: each audio block) */
+#define LNP_T_KEY(k) lnp_t_klat(k)
 #else
 #define LNP_T_ON() 0u
 #define LNP_T_BTN() 0u
 #define LNP_T_MARK(t, c) ((void)0)
+#define LNP_T_BLK() ((void)0)
+#define LNP_T_KEY(k) ((void)0)
 #endif
 static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
 static int32_t lnp_on_enc(uint32_t role);

@@ -2490,6 +2490,7 @@ static void ext_keys_block(void)
 static void keyboard_block(void)
 {
     uint32_t cur = fm1_in.notes, ch = cur ^ kb_prev, k, r;
+    LNP_T_BLK();                                      /* (LIVEnPERF, the hardware tests' build: KEY / SOUND marks) */
     audition_block();
 #if BOARD_SMK37
     ext_keys_block();

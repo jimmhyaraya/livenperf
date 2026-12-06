@@ -16,7 +16,7 @@ static uint32_t lnp_sv_t;
 UI_SMALL static uint32_t lnp_sv_slot(uint32_t k) { return k < LNP_SONGS ? k : 127u; }
 UI_SMALL static void lnp_sv_fill(uint8_t *s)
 {
-    uint32_t i, bar = 2u * LNP_SIGE[lnp_sig_now % LNP_NSIG], six = song.playing ? lnp_six() : 0u, b;
+    uint32_t bar = 2u * LNP_SIGE[lnp_sig_now % LNP_NSIG], six = song.playing ? lnp_six() : 0u, b;
     const page_t *pg = cur_page();
     memset(s, 0, LNP_SV_N);
     s[0] = 1;

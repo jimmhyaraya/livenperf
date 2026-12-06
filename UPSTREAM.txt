@@ -199,6 +199,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   LNP_T_BTN(), 0 in a release), tools/build.py (LNP_TEST=1: felucca-X.Y-test.fwsc, version "-TEST"),
   .github/workflows/release.yml (that build first on release/v* and release-check), tests/editor_host.c and
   web/emu/livenperf_web.c (the screen's hash on their lcd stand-ins, off unless asked).
+  hal/fm1_input.h and hal/smk_input.h fm1__frame (fm1_t_ktk / fm1_t_kbits: the frame a key went down) and seq.c
+  keyboard_block (LNP_T_BLK(): the audio block's place in its half) for TEST's KEY / SOUND marks (a key's latency).
 
 
 4e. The SMK-37 Pro build (BOARD_SMK37=1, tools/build.py BOARD=smk37; the FM-1 build compiles none of it and is

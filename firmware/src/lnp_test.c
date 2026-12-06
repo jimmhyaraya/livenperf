@@ -14,6 +14,7 @@
 static uint32_t lnp_t_wdt;                               /* (the FM-1's: lnp_test.h, the feeding wrapped) */
 #endif
 static uint8_t lnp_t_took, lnp_t_full;                   /* a real control took it back; a write was refused */
+static uint8_t lnp_t_watch;                              /* WATCH (sub 10): the marks only, the person plays */
 static uint32_t lnp_t_t, lnp_t_btn, lnp_t_bpend, lnp_t_key, lnp_t_kpend, lnp_t_cap = 200u, lnp_t_wr, lnp_t_bwas;
 static struct { uint8_t type; uint16_t code; uint32_t us; } lnp_t_mk[LNP_T_NMK];
 static volatile uint8_t lnp_t_mw, lnp_t_mr, lnp_t_mlost;   /* (lost: the ring was full, a mark dropped) */
@@ -28,7 +29,7 @@ static uint32_t lnp_t_us(void)
     return fm1_ms * 1000u;
 #endif
 }
-static void lnp_t_mark(uint32_t type, uint32_t code)     /* (the audio side's and the UI's: IRQs off) */
+static void lnp_t_mark_at(uint32_t type, uint32_t code, uint32_t us)   /* (the audio side's and the UI's: IRQs off) */
 {
     uint32_t f;
     if (!lnp_t_on)
@@ -37,12 +38,46 @@ static void lnp_t_mark(uint32_t type, uint32_t code)     /* (the audio side's an
     if ((uint8_t)(lnp_t_mw - lnp_t_mr) < LNP_T_NMK) {
         lnp_t_mk[lnp_t_mw % LNP_T_NMK].type = (uint8_t)type;
         lnp_t_mk[lnp_t_mw % LNP_T_NMK].code = (uint16_t)code;
-        lnp_t_mk[lnp_t_mw % LNP_T_NMK].us = lnp_t_us();
+        lnp_t_mk[lnp_t_mw % LNP_T_NMK].us = us;
         lnp_t_mw++;
     } else {
         lnp_t_mlost = 1;                                 /* (said in MARKS' n, bit 6: Auditor C4) */
     }
     irq_restore(f);
+}
+static void lnp_t_mark(uint32_t type, uint32_t code) { lnp_t_mark_at(type, code, lnp_t_us()); }
+/* A key's latency (Jim 2026-12-06, the SMK-37 Pro first): KEY (8) at the scan frame that saw the key down (the HAL's
+ * fm1_t_ktk: after the debounce on the FM-1, at the second contact on the SMK-37), SOUND (9) when the note's first
+ * sample leaves the I2S: the half being rendered starts playing one half after its interrupt, and the note starts at
+ * its CTL block. Not in it: the key's travel before the scan sees it, the codec's own filter (a fraction of a ms) */
+#if LNP_HW
+#define LNP_T_HALF_TK ((uint32_t)((uint64_t)HALF_FRAMES * 1000000u * FM1_TICKS_PER_US / FS))
+#define LNP_T_CTL_TK ((uint32_t)((uint64_t)CTL * 1000000u * FM1_TICKS_PER_US / FS))
+static uint8_t lnp_t_hh = 2u, lnp_t_bk;
+static uint32_t lnp_t_h0;
+#endif
+static void lnp_t_blk(void)                              /* seq.c keyboard_block, every audio block: its place */
+{
+#if LNP_HW
+    uint32_t h = fm1_audio_free_half(), now = fm1_ticks();
+    if (h != lnp_t_hh || now - lnp_t_h0 > LNP_T_HALF_TK + LNP_T_HALF_TK / 2u)
+        lnp_t_hh = (uint8_t)h, lnp_t_bk = 0, lnp_t_h0 = now;      /* (a new half: its first block, ~its interrupt) */
+    else if (lnp_t_bk < 255u)
+        lnp_t_bk++;
+#endif
+}
+static void lnp_t_klat(uint32_t k)                       /* lnp_on_key_down (audio side): a key's note starts now */
+{
+#if LNP_HW
+    uint32_t tk = fm1_t_ktk;
+    if (!lnp_t_on || k >= 27u || !((fm1_t_kbits >> k) & 1u) || fm1_ticks() - tk > 50000u * FM1_TICKS_PER_US)
+        return;                                          /* (a key not from the scan, or a stale frame) */
+    fm1_t_kbits &= ~(1u << k);
+    lnp_t_mark_at(8u, k, tk / FM1_TICKS_PER_US);
+    lnp_t_mark_at(9u, k, (lnp_t_h0 + LNP_T_HALF_TK + lnp_t_bk * LNP_T_CTL_TK) / FM1_TICKS_PER_US);
+#else
+    (void)k;
+#endif
 }
 #if FELUCCA_FLASH
 static int lnp_t_st_save(uint32_t obj, const void *p, uint32_t n)   /* every st_save (felucca.c): capped while unlocked */
@@ -80,6 +115,7 @@ static void lnp_t_apply(void)                            /* what is held: the as
 static void lnp_t_lock(void)
 {
     lnp_t_on = 0;
+    lnp_t_watch = 0;
     lnp_t_btn = lnp_t_bpend = lnp_t_key = lnp_t_kpend = 0;
     lnp_t_bm = 0;
 #if LNP_HW
@@ -121,7 +157,7 @@ static void lnp_t_poll(void)                             /* lnp_poll, the main l
         for (p = 0; p < FM1_NENC; p++)
             if (fm1_in.enc_last[p] != lnp_t_enc[p])
                 real = 1, lnp_t_enc[p] = fm1_in.enc_last[p];
-        if (real) {
+        if (real && !lnp_t_watch) {                      /* (WATCH: nothing injected, the person plays) */
             lnp_t_lock();
             lnp_t_took = 1;
             return;
@@ -188,7 +224,7 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 9
             ed_b(1);
             return 1;
         }
-        lnp_t_on = 1, lnp_t_took = 0, lnp_t_full = 0, lnp_t_t = fm1_ms, lnp_t_cap = 200u, lnp_t_wr = 0;
+        lnp_t_on = 1, lnp_t_took = 0, lnp_t_full = 0, lnp_t_t = fm1_ms, lnp_t_cap = 200u, lnp_t_wr = 0, lnp_t_watch = 0;
         lnp_t_mr = lnp_t_mw, lnp_t_mlost = 0, lnp_t_bwas = fm1_in.buttons;
 #if LNP_HW
         for (i = 0; i < FM1_NENC; i++)
@@ -210,14 +246,14 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 9
         lnp_t_lock();
         break;
     case 2:                                              /* BUTTONS: B_* labels held */
-        if (na < 6u) { rc = 1; break; }
+        if (na < 6u || lnp_t_watch) { rc = 1; break; }
         v = lnp_t_u35(a + 1) & ((1u << NB) - 1u);
         lnp_t_bpend |= v & ~lnp_t_btn;
         lnp_t_btn = v;
         lnp_t_apply();
         break;
     case 3:                                              /* ENC: role (EN_*), steps (32 bits, two's complement) */
-        if (na < 7u || a[1] >= NE) { rc = 1; break; }
+        if (na < 7u || a[1] >= NE || lnp_t_watch) { rc = 1; break; }
         {
             int32_t s = (int32_t)lnp_t_u35(a + 2), n;
             uint32_t f = irq_save();
@@ -227,7 +263,7 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 9
         }
         break;
     case 4:                                              /* KEYS */
-        if (na < 6u) { rc = 1; break; }
+        if (na < 6u || lnp_t_watch) { rc = 1; break; }
         v = lnp_t_u35(a + 1) & LNP_T_KEYS;
         lnp_t_kpend |= v & ~lnp_t_key;
         lnp_t_key = v;
@@ -246,6 +282,11 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 9
         if (na < 6u) { rc = 1; break; }
         lnp_t_cap = lnp_t_u35(a + 1);
         lnp_t_full = 0;
+        break;
+    case 10:                                             /* WATCH: the marks while the person plays */
+        lnp_t_watch = 1;
+        lnp_t_btn = lnp_t_bpend = lnp_t_key = lnp_t_kpend = 0;
+        lnp_t_apply();
         break;
     default:
         rc = 1;

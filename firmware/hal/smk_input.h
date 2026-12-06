@@ -157,6 +157,7 @@ static volatile struct {
  * closed by the debounce (smk__buttons), as fm1_input.h does */
 static volatile uint32_t fm1_remote_btn;
 static volatile uint32_t fm1_remote_keys;        /* LIVEnPERF, the hardware tests' build: the keys held by TEST */
+static volatile uint32_t fm1_t_ktk, fm1_t_kbits; /* (the same build: the frame a key went down, TEST's KEY marks) */
 #if defined(LNP_TEST) && LNP_TEST
 #define SMK_TKEYS fm1_remote_keys                /* (LIVEnPERF: held by TEST, lnp_test.c, as fm1_input.h) */
 #else
@@ -456,11 +457,15 @@ static void fm1__frame(void)
     smk__leds();
 #if defined(LNP_TEST) && LNP_TEST
     {   /* (LIVEnPERF: the keys TEST holds, as pressed keys) */
-        static uint32_t tk;
-        uint32_t k = fm1_remote_keys;
+        static uint32_t tk, was;
+        uint32_t k = fm1_remote_keys, nw;
         fm1_in.notes_pressed |= k & ~tk & ~(fm1_in.knotes | fm1_in.pnotes);
         tk = k;
         fm1_in.notes = fm1_in.knotes | fm1_in.pnotes | k;
+        nw = fm1_in.notes & ~was;                    /* the keys down since the last frame, and when (KEY marks) */
+        was = fm1_in.notes;
+        if (nw)
+            fm1_t_ktk = now, fm1_t_kbits = nw;
     }
 #endif
     fm1_in.frames++;

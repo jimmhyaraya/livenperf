@@ -166,6 +166,7 @@ static int lnp_on_input(track_t *t, uint32_t note, uint32_t vel)
 static void lnp_on_key_down(uint32_t k, uint32_t sel)
 {
     uint32_t i;
+    LNP_T_KEY(k);                                       /* (the hardware tests' build: the key's latency marks) */
     kb_lnk[k] = 0;
     if (sel < NPART && ((lnp_link >> sel) & 1u))
         for (i = 0; i < NPART; i++) {
