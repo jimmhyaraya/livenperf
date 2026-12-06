@@ -110,6 +110,8 @@ UI_SMALL static uint32_t keys_lit(void)
         return punch.req >= 0 ? 1u << punch_key_of_fx((uint32_t)punch.req) : 0u;
     case LY_STEP: {                                /* the steps that play; the playhead blinks */
         uint32_t len = trk_len(t);
+        if (!LNP_SEQ_UI)                           /* (LIVEnPERF: the STEP, MIX and ERASE layers are off; Auditor A) */
+            return 0u;
         for (i = 0; i < 16u; i++) {
             uint32_t idx = ui.step_page * 16u + i, on;
             if (idx >= len)
@@ -129,6 +131,8 @@ UI_SMALL static uint32_t keys_lit(void)
             return (blink ? scale_keys(1) : 0u) | keys_sounding(t) | fm1_in.notes;
         return scale_keys(0) & ~(blink ? 0u : scale_keys(1));
     case LY_MIX:                                   /* tracks heard: 1..4; soloed: 5..8; a fill: 9, armed / on: 10; tap: the beat */
+        if (!LNP_SEQ_UI)
+            return 0u;
         for (i = 0; i < 4u; i++) {
             if (!trk_silent(&trk[i]))
                 m |= 1u << key_of_white(i);
@@ -143,6 +147,8 @@ UI_SMALL static uint32_t keys_lit(void)
             m |= 1u << key_of_white(15);
         return m;
     case LY_ERASE:                                 /* the sounds the pattern holds (NOTES: dim, the hits lit) */
+        if (!LNP_SEQ_UI)
+            return 0u;
         return (lights_notes ? 0u : erase_lanes(t)) | fm1_in.notes | (lights_notes ? keys_sounding(t) : 0u);
     default:                                       /* playing, ARP roll, SAVE song, every page and the menu */
         break;

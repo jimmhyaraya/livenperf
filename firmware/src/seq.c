@@ -981,7 +981,7 @@ UI_SMALL static int hold_only(track_t *t, step_t *s, uint32_t idx)
 UI_SMALL static void rec_hold(track_t *t, uint32_t idx, uint32_t len, uint32_t abs)
 {
     step_t *s;
-    if (!t->rh_n)
+    if (!LNP_SEQ_UI || !t->rh_n)                    /* (LIVEnPERF: no recording, rh_n stays 0; Auditor A) */
         return;
     if (!((SONG_REC >> trk_index(t)) & 1u) || t->rh_ties + 1u >= len) {
         t->rh_n = 0;                                /* disarmed, or the whole pattern is this note */
@@ -1035,6 +1035,8 @@ UI_SMALL static void rec_hold(track_t *t, uint32_t idx, uint32_t len, uint32_t a
 UI_SMALL static void rec_release(track_t *t, uint32_t note)
 {
     uint32_t i, k = 0, into, slen, half, lat, early, len = trk_len(t);
+    if (!LNP_SEQ_UI)                                /* (LIVEnPERF: no recording, no hold to let go; Auditor A) */
+        return;
     for (i = 0; i < t->rh_n; i++)
         if (t->rh_note[i] != note)
             t->rh_note[k++] = t->rh_note[i];
@@ -1199,6 +1201,8 @@ static void locks_clear(track_t *t)          /* no lock, no nudge (an empty patt
 static void lock_step(track_t *t, uint32_t idx)
 {
     uint32_t i, k, n = 0;
+    if (!LNP_SEQ_UI)                                /* (LIVEnPERF: no parameter locks are made or played; Auditor A) */
+        return;
     for (i = 0; i < t->lk_n && i < NLOCK; i++) {      /* in force, no lock here: back to the base (or the knob) */
         uint32_t p = t->lk_param[i] % P_COUNT, has = 0;
         for (k = 0; k < NLOCK; k++)
@@ -2228,6 +2232,8 @@ static void key_down(uint32_t k)
         lk_push(layer, k, 1);
         return;
     case LY_ERASE:
+        if (!LNP_SEQ_UI)                              /* (LIVEnPERF: the ERASE layer is off, lnp_ly_off; Auditor A) */
+            return;
         if (is_drum(t) && punch_key(k) < 0) {        /* (2.6) a black key: erase <-> mute */
             er_mute = (uint8_t)!er_mute;
             return;
@@ -2877,7 +2883,7 @@ static void seq_tick(track_t *t, uint32_t adv)
         t->rat_lanes = 0;
         if (!idx)
             t->pass++;                               /* a new pass of the loop (recording: one undo) */
-        if (erasing(t))
+        if (LNP_SEQ_UI && erasing(t))                /* (LIVEnPERF: the ERASE layer is off; Auditor A) */
             erase_step(t, idx);                      /* EDIT + key held: gone as it passes */
         t->seq_skip = (uint8_t)!step_plays(t, idx);
         if (t->seq_skip) {                           /* its fill condition fails: as a REST with no lock */
@@ -3361,7 +3367,7 @@ static void events_block(uint32_t n)
     clkout_block(n);                                  /* (2.7) CLK OUT */
     ft_block();
 #if FELUCCA_ARRANGER
-    if (song.playing && arrangement_clock.running) {
+    if (arrangement_enabled && song.playing && arrangement_clock.running) {   /* (LIVEnPERF: never, Auditor A) */
         int scene = arr_next(&arrangement_clock, &arrangement, FS);
         if (scene == ARR_DONE) {
             arrangement_clock.running = 1;          /* (arr_next cleared it: seq_stop brings the loop back) */
