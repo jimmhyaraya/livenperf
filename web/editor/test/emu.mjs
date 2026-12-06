@@ -108,19 +108,19 @@ await t("sounds: open a song's sound on track 2, a preset, a parameter; close pu
   assert.ok(names.list.length > 5 && names.titles[0]);
   await se.preset(d, 0, 4); run(50);                            // ANALOG, ACID 303
   assert.equal(d.engine, 0); assert.equal(d.preset, 4); assert.equal(d.p[0], 90, "level kept"); assert.equal(d.p[39], -10);
-  const desc = await se.describe(0, [63, 67, 10]);
-  assert.equal(desc[67].label, "CUT"); assert.equal(desc[10].names[0], "SIN");
-  assert.equal(await se.set(d, 67, 500), 127, "clamped as the FM-1 does");
-  const on = await se.dump(1); assert.equal(on.p[67], 127); assert.equal(on.engine, 0);
+  const E = info.pe0, desc = await se.describe(0, [E, E + 4, 10]);
+  assert.equal(desc[E + 4].label, "CUT"); assert.equal(desc[10].names[0], "SIN");
+  assert.equal(await se.set(d, E + 4, 500), 127, "clamped as the FM-1 does");
+  const on = await se.dump(1); assert.equal(on.p[E + 4], 127); assert.equal(on.engine, 0);
   await se.close(); run(50);
   const back = await se.dump(1);
   for (const id of soundIds(1, info.pcount)) assert.equal(back.p[id], before.p[id], "param " + id);
   assert.equal(back.engine, before.engine); assert.equal((await rq([27, []]))[0], sel0);
   // the drum track: its kit
-  const dr = { kind: 2, engine: 12, preset: 0, user: 0, name: "", np: info.pcount, p: new Array(72).fill(0) }; dr.p[63] = 5; dr.p[0] = 100;
+  const dr = { kind: 2, engine: 12, preset: 0, user: 0, name: "", np: info.pcount, p: new Array(72).fill(0) }; dr.p[E] = 5; dr.p[0] = 100;
   const b3 = await se.dump(3);
-  await se.open(dr, 3); assert.equal((await se.dump(3)).p[63], 5);
-  await se.close(); assert.equal((await se.dump(3)).p[63], b3.p[63]);
+  await se.open(dr, 3); assert.equal((await se.dump(3)).p[E], 5);
+  await se.close(); assert.equal((await se.dump(3)).p[E], b3.p[E]);
 });
 await t("sounds: ANALOG WAVE SYNC / SUB rename E1 / E2 (fresh describe); PHASE E7 is FOLD", async () => {
   const { SoundEditor } = await import("../js/sound.js");
@@ -128,22 +128,23 @@ await t("sounds: ANALOG WAVE SYNC / SUB rename E1 / E2 (fresh describe); PHASE E
   const info = await readInfo(rq);
   const se = new SoundEditor(rq, info);
   const d = { kind: 1, engine: 0, preset: 0, user: 0, name: "", np: info.pcount, p: new Array(72).fill(0) };
+  const E = info.pe0;
   await se.open(d, 0, true); run(50);
-  const w = await se.describe(0, [63]);
-  assert.deepEqual(w[63].names.slice(0, 7), ["SAW", "SQR", "TRI", "SIN", "PWM", "SYNC", "SUB"]);
+  const w = await se.describe(0, [E]);
+  assert.deepEqual(w[E].names.slice(0, 7), ["SAW", "SQR", "TRI", "SIN", "PWM", "SYNC", "SUB"]);
   // DESC answers the engine's desc hook (2eb6fca), as the FM-1 shows them: the editor asks again after a change
-  await se.set(d, 63, 5); run(20);
-  const e1 = (await se.describe(0, [64], true))[64];
+  await se.set(d, E, 5); run(20);
+  const e1 = (await se.describe(0, [E + 1], true))[E + 1];
   assert.equal(e1.label, "SYNC"); assert.equal(e1.max, 127);
-  await se.set(d, 63, 6); run(20);
-  const e2 = (await se.describe(0, [65], true))[65];
+  await se.set(d, E, 6); run(20);
+  const e2 = (await se.describe(0, [E + 2], true))[E + 2];
   assert.equal(e2.label, "SUB"); assert.equal(e2.max, 127);
-  await se.set(d, 63, 0); run(20);
-  assert.equal((await se.describe(0, [64], true))[64].label, "DTN", "SAW: DTN again");
+  await se.set(d, E, 0); run(20);
+  assert.equal((await se.describe(0, [E + 1], true))[E + 1].label, "DTN", "SAW: DTN again");
   const ph = info.engines.indexOf("PHASE");
   assert.ok(ph >= 0, "PHASE engine");
   await se.preset(d, ph, 0); run(50);
-  const e7 = (await se.describe(ph, [70]))[70];
+  const e7 = (await se.describe(ph, [E + 7]))[E + 7];
   assert.equal(e7.label, "FOLD"); assert.equal(e7.max, 127);
   const nm = (await se.presetNames(ph)).list;
   assert.ok(nm.some((x) => /FOLD/.test(x)), "FOLD presets: " + nm.join(","));
@@ -164,7 +165,7 @@ await t("faders (setlist V5, 3,840 B): written, refused when SOUND PARAM is not 
   assert.equal((await bkList(rq)).find((x) => x.id === LNP.OBJ_SETLIST).len, 3840);
   assert.equal(st.setobj.fad.length, 8); assert.equal(st.setobj.fad[0].on, 0);
   st.setobj.fad[0] = { on: 1, dest: FAD_CC, track: 0, arg: 74 };
-  st.setobj.fad[6] = { on: 1, dest: FAD_SOUND, track: 2, arg: 67 };   // (CUT, an engine id)
+  st.setobj.fad[6] = { on: 1, dest: FAD_SOUND, track: 2, arg: 67 };   // (an engine id: E4 from 0.6)
   st.setobj.fad[3] = { on: 1, dest: 7, track: 4, arg: 0 };            // REVERB SEND, DR
   run(500); assert.deepEqual(await st.send(rq), [LNP.OBJ_SETLIST]); run(500);
   const b = new Store(); await b.read(rq);

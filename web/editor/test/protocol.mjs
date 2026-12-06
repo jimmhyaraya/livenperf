@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Link, readInfo } from "../js/proto.js";
 import { makeMockDevice } from "../js/mock.js";
 import { Store } from "../js/store.js";
-import { LNP, cleanName, encodeSong, decodeSong, encodeSetobj, decodeSetobj } from "../js/format.js";
+import { LNP, cleanName, encodeSong, decodeSong, encodeSetobj, decodeSetobj, emptySong as emptySongX } from "../js/format.js";
 
 globalThis.btoa ??= (s) => Buffer.from(s, "binary").toString("base64");
 globalThis.atob ??= (s) => Buffer.from(s, "base64").toString("binary");
@@ -276,4 +276,19 @@ await t("SMK-37: a file without faders keeps the unit's; an FM-1 (no board byte)
   assert.equal(i2.board, 0); assert.equal(s2.setobj.fad, null);
   assert.ok(Store.knownLength(LNP.OBJ_SETLIST, 3840)); assert.ok(!Store.knownLength(LNP.OBJ_SETLIST, 3844));
 });
+await t("0.6: a song from before (np 71) to np 72 as the unit does: E1..E8 move up, P_AT takes its default", async () => {
+  const { songToNp, P_AT, P_AT_DEF, atPack, atUnpack } = await import("../js/format.js");
+  const s = emptySongFor();
+  s.snd[0].p = Array.from({ length: 72 }, (_, i) => (i < 71 ? i + 1000 : 0));
+  assert.ok(songToNp(s, 72)); assert.equal(s.np, 72);
+  assert.equal(s.snd[0].p[62], 1062); assert.equal(s.snd[0].p[P_AT], P_AT_DEF);
+  for (let k = 0; k < 8; k++) assert.equal(s.snd[0].p[64 + k], 1063 + k);
+  assert.ok(!songToNp(s, 72), "once");
+  assert.deepEqual(atUnpack(P_AT_DEF), { sens: 5, dest: 2, amt: 32 }); assert.equal(atPack({ sens: 5, dest: 2, amt: 32 }), P_AT_DEF);
+  assert.deepEqual(atUnpack(atPack({ sens: 10, dest: 4, amt: -64 })), { sens: 10, dest: 4, amt: -64 }); assert.equal(atPack({ sens: 10, dest: 4, amt: -64 }), -8192 + 4 * 16 + 10);
+});
+function emptySongFor() {
+  const s = decodeSong(encodeSong({ ...emptySongX(), used: true, ver: LNP.VER, np: 71, name: "OLD", bpm: 100, root: 0, scale: 1, sig: 0, swing: 0 }), 0);
+  return s;
+}
 console.log(`protocol: ${n} tests OK`);
