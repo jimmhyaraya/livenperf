@@ -206,6 +206,10 @@ int main(void)
     so = so2; so.ext[0] = 0;
     CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 2, "setlist: no ext mark, rc 2");
     CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2 - 8) == 2, "setlist: short, rc 2");
+    so = so2; so.ext[5] = 0x80u + LNP_AT_N;
+    CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 2, "setlist: PLAY's pressure to nowhere, rc 2");
+    so = so2; so.ext[5] = 0x02u;
+    CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 2, "setlist: PLAY's pressure without its mark, rc 2");
     so = so2; so.fad[1] = (uint8_t)(LNP_FD_CPRM + 1u | (P_SLEN & 7u) << 5);
     so.fad[8] = (uint8_t)((so.fad[8] & 15u) | (P_SLEN >> 3) << 4);
     CHECK(LNP_FD_ARG(so.fad, 1) == P_SLEN && bk_put(40, (const uint8_t *)&so, sizeof so) == 2,
@@ -240,8 +244,13 @@ int main(void)
         CHECK(bk_put(40, (const uint8_t *)&so2, LNP_SETOBJ_V5) == 0 && memcmp(lnp_fad, so.fad, 12) == 0 &&
                   memcmp(lnp_setobj_xip->fad, so.fad, 12) == 0 && lnp_setobj_xip->set.n == so2.set.n,
               "setlist of 0.5 (%u B): the unit's faders kept", (unsigned)LNP_SETOBJ_V5);
-        CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2) == 0 && memcmp(lnp_fad, f0, 12) == 0,
-              "setlist as before: the factory's faders");
+        so.ext[5] = 0x82u, so.ext[6] = 100u;              /* (PLAY's pressure: VIBRATO 100) */
+        CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 0 && lnp_atd == 2u && lnp_ata == 100u &&
+                  lnp_setobj_xip->ext[5] == 0x82u && lnp_setobj_xip->ext[6] == 100u,
+              "setlist: PLAY's pressure VIBRATO 100, loaded and kept");
+        CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2) == 0 && memcmp(lnp_fad, f0, 12) == 0 &&
+                  (so2.ext[5] ? lnp_atd == (so2.ext[5] & 127u) : lnp_atd == 1u && lnp_ata == 64u),
+              "setlist as before: the factory's faders, its pressure");
         w = fl_erases + fl_progs;
     }
     memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 3;   /* (as REC makes them: a note, a tie, a rest; Web Developer) */

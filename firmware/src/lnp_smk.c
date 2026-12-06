@@ -106,6 +106,26 @@ static void lnp_on_ext_pad(uint32_t k, uint32_t v)
     input_on(t, n, v);
     midi_out_note(trk_midi_ch(sel), n, v);
 }
+/* PLAY's pressure: the hardest of the pads held on a synth track, as channel aftertouch on its MIDI channel (on a
+ * change, at most every 10 ms; 0 when let go) */
+static uint8_t lnp_pp_at, lnp_pp_ch = 0xFFu;           /* what was sent, on which channel */
+static uint32_t lnp_pp_at_t;
+UI_SMALL static void lnp_smk_pressure(void)
+{
+    uint32_t p, a = 0, ch = 0xFFu;
+    for (p = 0; p < SMK_NPAD; p++)
+        if (lnp_pp_note[p] && !((lnp_pp_drum >> p) & 1u) && fm1_in.pad_press[p] > a)
+            a = fm1_in.pad_press[p], ch = trk_midi_ch(lnp_pp_trk[p] % NTRK);
+    perf_atv = lnp_atd == 2u ? (int32_t)(a * lnp_ata / 127u) : 0;   /* (GLO > PADS: the sound's own, global) */
+    perf_atc = lnp_atd == 1u ? (int32_t)(a * lnp_ata) : 0;
+    if (a == lnp_pp_at || (a && fm1_ms - lnp_pp_at_t < 10u))
+        return;
+    if (!a)
+        ch = lnp_pp_ch;                                  /* (let go: 0 where it went) */
+    lnp_pp_at = (uint8_t)a, lnp_pp_at_t = fm1_ms, lnp_pp_ch = (uint8_t)ch;
+    if (ch <= 15u)
+        lnp_ui_midi(0x0Du | (0xD0u | ch) << 8 | a << 16);
+}
 UI_SMALL static void lnp_smk_play_leds(void)         /* the track's colour: the roots full, the rest dim; held white */
 {
     const track_t *t = &trk[song.sel % NTRK];
@@ -375,7 +395,7 @@ static void lnp_fd_set(uint32_t i, uint32_t v)
         break;
     case LNP_FD_CC:
         if (lnp_cch >= 1u && lnp_cch <= 16u)
-            midi_out_event(0x0Bu | (0xB0u | (lnp_cch - 1u)) << 8 | (uint32_t)lnp_fd_arg(i) << 16 | v << 24);
+            lnp_ui_midi(0x0Bu | (0xB0u | (lnp_cch - 1u)) << 8 | (uint32_t)lnp_fd_arg(i) << 16 | v << 24);
         str_cpy(b, "CC ", sizeof b), fmt_int(b + 3, lnp_fd_arg(i));
         break;
     default:
@@ -535,6 +555,38 @@ UI_SMALL static void lnp_smk_pwet(void)
     lnp_pwet = (uint8_t)w;
 }
 
+/* GLO > PADS: PLAY's pressure, where it goes and how much (KNOB 1, KNOB 2); its MIDI always the channel aftertouch */
+static const char *const LNP_ATN[LNP_AT_N] = {"OFF", "FILTER", "VIBRATO"};
+UI_SMALL static void lnp_graph_pads(void)
+{
+    cv_text(14, 4, &FONT_S, "PLAY MODE: PRESS A PAD HARDER", C_HI);
+    cv_text(14, 22, &FONT_S, lnp_atd == 1u ? "THE FILTER OPENS MORE" : lnp_atd == 2u ? "MORE VIBRATO" : "THE SOUND STAYS AS IT IS",
+            lnp_atd ? C_HI : C_DIM);
+    cv_text(14, 44, &FONT_S, "MIDI OUT: CHANNEL AFTERTOUCH", C_GRAY);
+    cv_text(14, 62, &FONT_S, "PLAY: KNOB BANK + FADER BANK", C_GRAY);
+}
+UI_SMALL static void lnp_cols_pads(void)
+{
+    char v[8];
+    draw_column(0, "PRESS", LNP_ATN[lnp_atd % LNP_AT_N], "", VAL(0u), -1, ICON_AUTO);
+    fmt_int(v, (int32_t)lnp_ata * 100 / 127), str_cpy(v + str_len(v), "%", 2);
+    draw_column(1, "AMOUNT", v, "", lnp_atd ? VAL(1u) : C_DIM, -1, ICON_AUTO);
+    draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
+    draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
+}
+UI_SMALL static void lnp_knob_pads(uint32_t slot, int32_t steps)
+{
+    if (lnp_show)
+        return;                                          /* (SHOW: nothing edited) */
+    if (slot == 0u)
+        lnp_atd = (uint8_t)clamp((int32_t)lnp_atd + (steps > 0 ? 1 : -1), 0, LNP_AT_N - 1);
+    else if (slot == 1u)
+        lnp_ata = (uint8_t)clamp((int32_t)lnp_ata + accel(EN_K1 + 1u, steps, 127), 0, 127);
+    else
+        return;
+    lnp_set_touch();
+}
+
 /* the main loop, every frame: the stage pads, the pedal, the faders (next: the pressure) */
 UI_SMALL static void lnp_smk_poll(void)
 {
@@ -542,6 +594,7 @@ UI_SMALL static void lnp_smk_poll(void)
     lnp_smk_pedal();
     lnp_faders();
     lnp_smk_pwet();
+    lnp_smk_pressure();
     if (!lnp_show && lnp_smk_muted) {                    /* SHOW over: the tracks it muted, back */
         for (p = 0; p < NTRK; p++)
             if ((lnp_smk_muted >> p) & 1u)
