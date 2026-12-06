@@ -253,7 +253,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
       <li>MIDI CHANNELS (GLO 3/8): the PLAY channel (the keys), the CTRL channel (the remote), the PEDAL channel (the pedal map) and MULTI <span class="new">NEW</span></li>
       <li>MIDI OPTIONS (GLO 4/8): Program Change for songs, MIDI out, pitch bend range and the drum map (DRMAP). TRACK CH MULTI (GLO 5/8): each track's own channel.</li>
       <li>PEDAL MAP (GLO 6/8) and REMOTE MAP (GLO 7/8): what each pedal does, and another keyboard or controller as the <span class="nw">FM-1</span>'s panel <span class="new">NEW</span></li>
-      <li>DEVICE SETUP (GLO 8/8): the unit's menu, how the remote's knobs are read, and the CPU meter.</li>
+      <li>DEVICE SETUP (GLO 8/8): the unit's menu, how the remote's knobs are read, the CPU meter and the factory reset.</li>
       <li>REHEARSAL and SHOW modes (hold HOME 3 s) and the STAGE screen <span class="new">NEW</span></li></ul></div>
     <div class="down">↓</div>
     <div class="lvl"><h4>Setlist <span class="new">NEW</span> <small>· one, up to 32 positions</small></h4><ul>
@@ -352,7 +352,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     </tbody>
   </table>
   </div>
-  <p>Leaving SHOW (HOME held 3 s) lands on STAGE. The unit's settings (screen, lights, audio, calibration) are in <b>GLO → DEVICE SETUP</b>: <span class="btn">SAVE</span> opens them and <span class="btn">HOME</span> closes them. Inside, SAVE runs what the cursor is on, and the footer shows the section as any page does (<b>SETUP 2/5</b>).</p>
+  <p>Leaving SHOW (HOME held 3 s) lands on STAGE. The unit's settings (screen, lights, audio, calibration) are in <b>GLO → DEVICE SETUP</b>: with KNOB 4 on SETUP, <span class="btn">SAVE</span> opens them and <span class="btn">HOME</span> closes them. Inside, SAVE runs what the cursor is on, and the footer shows the section as any page does (<b>SETUP 2/5</b>).</p>
 
   <h3 id="layers">Sounds, parts and tracks: where a sound is edited</h3>
   <ul>
@@ -589,7 +589,8 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   </div>
   <ul>
     <li><b>GLO → REMOTE MAP (GLO 7/8)</b>: KNOB 1 <b>CTRL</b> picks the control (1/25 to 25/25, marked in the list), KNOB 2 <b>CODE</b> (OFF, C0 to C127 or N1 to N127; the knob skips codes another control or a pedal already uses, and the reserved ones), KNOB 3 <b>CH</b> gives it its own channel (SAME: the CTRL channel; or 1 to 16). KNOB 4 picks the action: <b>LEARN</b> or <b>INIT</b>. For LEARN, press <span class="btn">SAVE</span> (the header shows LEARN while it waits), then move or press the control on your controller; it takes the CC or NOTE and the channel it came on (SAME when it is the CTRL channel), so pads on one channel and knobs on another work as one controller. CCs 0, 32, 64 and 120 to 127 are refused (RESERVED: NOT ALLOWED); a CC that plays music or a NOTE asks for SAVE again; a code the pedals or another control already use is refused without triggering it, and the screen says which one (<b>USED BY PEDAL</b> and the action, for a pedal on the same channel). INIT brings back the factory map (SAVE twice): each control goes back to SAME, and the PLAY, CTRL and PEDAL channels are kept.</li>
-    <li><b>GLO → DEVICE SETUP (GLO 8/8)</b>: KNOB 1 <b>KNOBS</b> sets how the remote's knobs are read: ABS (absolute; the first move never jumps), REL64 or REL2C (relative encoders).</li>
+    <li><b>GLO → DEVICE SETUP (GLO 8/8)</b>: KNOB 1 <b>KNOBS</b> sets how the remote's knobs are read: ABS (absolute; the first move never jumps), REL64 or REL2C (relative encoders). KNOB 3 shows the CPU load (with USB connected). KNOB 4 (SAVE) picks <b>SETUP</b> (opens the unit's menu) or <b>RESET</b>.</li>
+    <li><b>Factory reset</b> (GLO → DEVICE SETUP, KNOB 4 on RESET, SAVE twice: <b>SAVE AGAIN: ERASE ALL</b>): only with the music stopped and out of SHOW (otherwise <b>STOP FIRST</b>). It erases the settings, the setlist, the songs and their parts, the user grooves, the pedal and remote maps, the MIDI channels, the LIBRARY favorites and the user presets; the user samples are kept. The unit then restarts as new. A full backup with the web editor beforehand is recommended (see <a href="#backup">Full backup and restore</a>).</li>
     <li>The remote and the pedals can share a channel: they are told apart by message type and number.</li>
     <li>While the <span class="nw">FM-1</span>'s keys work as buttons (the STAGE layer picking parts and sounds, SEQ held, or the drums' GRID), another keyboard's keys do the same, by position from C: C4 = part 1, D4 = part 2 … C5 = part 8, D5 to D6 = sounds 9 to 16; the black keys C#4 to C#6 are the <span class="nw">FM-1</span>'s 11 black keys (GRID). Other octaves fold onto these: C3 or C2 also give part 1.</li>
     <li>A button that is never released (a cable pulled, a toggle switch) is released by itself after 5&nbsp;s. In SHOW, FX (PUNCH) and SEL (DROP) held over MIDI are the exception: they last as long as they are held. <span class="btn">HOME</span> over MIDI switches between REH and SHOW when it is released after 3&nbsp;s and before 5&nbsp;s.</li>
@@ -697,7 +698,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><b>Go back to the previous firmware</b>: install that firmware again (SLOOP or another) with the same method.</li>
     <li><b>USB rescue mode</b>: hold OCT− while powering on.</li>
     <li><b>If it does not boot</b>: restore it with the XIAO <span class="nw">RP2040</span> and <span class="nw">FM-1</span> Transporter, from your backup.</li>
-    <li><b>Before playing live</b>: check the CPU load in GLO → DEVICE SETUP, KNOB 4 (with USB connected) with the show's songs, especially with LINK and drum grooves.</li>
+    <li><b>Before playing live</b>: check the CPU load in GLO → DEVICE SETUP, KNOB 3 (with USB connected) with the show's songs, especially with LINK and drum grooves.</li>
   </ul>
 </section>
 
@@ -709,7 +710,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− and OCT+.</li>
     <li><kbd>1</kbd> to <kbd>=</kbd>: the buttons, from FX to REC.</li>
     <li><kbd>↑</kbd> <kbd>↓</kbd>: SELECT. <kbd>←</kbd> <kbd>→</kbd>: ALGORITHM.</li>
-    <li>Turn the knobs by dragging with the mouse or a finger, or with the mouse wheel over a knob (a wheel notch: one step). A knob focused with Tab turns with the arrows; <kbd>Esc</kbd> gives them back to SELECT and ALGORITHM. The build number is in the page's About box. Shift-click keeps a button pressed (useful to hold HOME for 3 s).</li>
+    <li>Turn the knobs by dragging with the mouse or a finger, or with the mouse wheel over a knob (a wheel notch: one step). A knob focused with Tab turns with the arrows; <kbd>Esc</kbd> gives them back to SELECT and ALGORITHM. The build number is in the page's About box (i), which also has <b>Erase the emulator's data</b>: it erases only what the emulator saved in that browser. Shift-click keeps a button pressed (useful to hold HOME for 3 s).</li>
   </ul>
 </section>
 <section id="editor">
@@ -810,7 +811,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <li class="scr" value="48"><div class="row"><img src="nav/img/midi_3.png" alt="TRACK CH MULTI" loading="lazy"><div><b>48. TRACK CH MULTI</b> (GLO 5/8)<br>Each track's own channel: heard with MULTI ON, and always used for MIDI out.</div></div></li>
 <li class="scr" value="49"><div class="row"><img src="nav/img/pedals.png" alt="PEDAL MAP" loading="lazy"><div><b>49. PEDAL MAP</b> (GLO 6/8)<br>The pedal map: a CC or NOTE for each action (PUNCH, END and DROP included), with LEARN.</div></div></li>
 <li class="scr" value="50"><div class="row"><img src="nav/img/remote.png" alt="REMOTE MAP" loading="lazy"><div><b>50. REMOTE MAP</b> (GLO 7/8)<br>The MIDI remote's map: each of the 25 controls with its CC or NOTE and channel, with LEARN and INIT.</div></div></li>
-<li class="scr" value="51"><div class="row"><img src="nav/img/setup.png" alt="DEVICE SETUP" loading="lazy"><div><b>51. DEVICE SETUP</b> (GLO 8/8)<br>The door to the unit&#x27;s menu (SAVE opens it), how the remote&#x27;s knobs are read (KNOBS), and the CPU meter (USB connected).</div></div></li>
+<li class="scr" value="51"><div class="row"><img src="nav/img/setup.png" alt="DEVICE SETUP" loading="lazy"><div><b>51. DEVICE SETUP</b> (GLO 8/8)<br>The door to the unit&#x27;s menu (SAVE opens it), how the remote&#x27;s knobs are read (KNOBS), the CPU meter (USB connected) and the factory reset (RESET, SAVE twice).</div></div></li>
 <li class="scr" value="52"><div class="row"><img src="nav/img/menu.png" alt="MENU" loading="lazy"><div><b>52. MENU</b><br>Screen, lights, audio (mono / stereo), more (filter resonance, calibration) and about, with the pages' header and footer (SETUP 1/5). SAVE runs what the cursor is on; HOME closes it.</div></div></li>
   </ol>
 </section>
