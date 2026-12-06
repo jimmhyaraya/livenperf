@@ -59,8 +59,7 @@ UI_SMALL static int lnp_bk_set_ok(const lnp_setobj_t *o, uint32_t n)
 {
     uint32_t i, k, t;
     if ((n != sizeof *o && n != LNP_SETOBJ_V5 && n != LNP_SETOBJ_V4) || o->set.magic != LNP_SET_MAGIC || o->set.n > LNP_SETMAX || o->set.rsv[1] > 16u ||
-        o->ped[LNP_PA0] != LNP_PED_OK || o->ext[0] != LNP_EXT_OK || o->ext[1] > 3u || o->ext[2] > 1u ||
-        (o->ext[5] && (o->ext[5] < 0x80u || o->ext[5] >= 0x80u + LNP_AT_N)) || o->ext[6] > 127u)
+        o->ped[LNP_PA0] != LNP_PED_OK || o->ext[0] != LNP_EXT_OK || o->ext[1] > 3u || o->ext[2] > 1u)
         return 0;
     for (i = 0; i < o->set.n; i++)
         if (o->set.slot[i] >= LNP_SONGS)

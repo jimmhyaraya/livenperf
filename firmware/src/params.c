@@ -141,6 +141,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_LSYNC] = PE("SYNC", N_LSYNC, 0),           /* LFO 2: OFF = RATE, as before */
     [P_LTRIG] = PE("TRIG", N_LTRIG, 0),
     [P_LPOL] = PE("POL", N_LPOL, 0),
+    [P_AT] = PD("AT", F_INT, 0, 16383, 12325),    /* LIVEnPERF 0.6 AFTERTOUCH, packed (core.h): SENS 5, CUT, +32 */
 };
 /* a preset's extra parameters (preset_t.x) into p, each clamped to its range */
 static void preset_extras(int16_t *p, const preset_t *pr)
@@ -388,7 +389,7 @@ enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE,
        FAM_COUNT };
 enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_SONG, SC_DRUM };
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
-       GR_SLCR, GR_INS, GR_LSET, GR_LSONG, GR_LLIB, GR_LNAME, GR_LSND, GR_LSCN, GR_LSCN2, GR_LSCNF, GR_LSCN3, GR_LSCNL, GR_LSCNN, GR_LGRV, GR_LPAT, GR_LPED, GR_LMIDI, GR_LPLAY, GR_LRMT, GR_LMCH, GR_LTCH, GR_LSETUP, GR_LFAD, GR_LPADS };   /* LIVEnPERF: SETLIST, SONG, SONGS, NAME (lnp_song.c) */
+       GR_SLCR, GR_INS, GR_LSET, GR_LSONG, GR_LLIB, GR_LNAME, GR_LSND, GR_LSCN, GR_LSCN2, GR_LSCNF, GR_LSCN3, GR_LSCNL, GR_LSCNN, GR_LGRV, GR_LPAT, GR_LPED, GR_LMIDI, GR_LPLAY, GR_LRMT, GR_LMCH, GR_LTCH, GR_LSETUP, GR_LFAD, GR_LAT };   /* LIVEnPERF: SETLIST, SONG, SONGS, NAME (lnp_song.c) */
 
 typedef struct {
     const char *title;
@@ -423,6 +424,9 @@ static const page_t PAGES[] = {
 #endif
     {"VOICE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, P_GLIDE, P_GLMODE, P_PRIO}},
     {"VOICE 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_ALLOC, P_DETUNE, P_PAN, P_MUTE}},
+#if BOARD_SMK37
+    {"PRESSURE", FAM_EDIT, SC_TRACK, GR_LAT, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 0.6: AFTERTOUCH (lnp_smk.c) */
+#endif
 #if LNP_SEQ_UI
     {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_CLOCK, G_TUNE}},
     {"MASTER", FAM_GLO, SC_GLOBAL, GR_NONE, {G_DUST, G_DUCK, G_FILT, G_ROLL}},
@@ -452,7 +456,6 @@ static const page_t PAGES[] = {
     {"REMOTE", FAM_GLO, SC_GLOBAL, GR_LRMT, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.5) the MIDI remote's map (lnp_rmt.c) */
 #if BOARD_SMK37
     {"FADERS", FAM_GLO, SC_GLOBAL, GR_LFAD, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.6) the SMK-37's faders (lnp_smk.c) */
-    {"PADS", FAM_GLO, SC_GLOBAL, GR_LPADS, {0xFF, 0xFF, 0xFF, 0xFF}},    /* (0.6) the SMK-37's pads: PLAY's pressure */
 #endif
 #endif
 #if !LNP_SEQ_UI

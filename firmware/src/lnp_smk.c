@@ -107,18 +107,24 @@ static void lnp_on_ext_pad(uint32_t k, uint32_t v)
     input_on(t, n, v);
     midi_out_note(trk_midi_ch(sel), n, v);
 }
-/* PLAY's pressure: the hardest of the pads held on a synth track, as channel aftertouch on its MIDI channel (on a
- * change, at most every 10 ms; 0 when let go) */
+/* PLAY's pressure: each track's, the hardest of its pads held, for its sound's AFTERTOUCH (P_AT, voice.c); the hardest
+ * of all as channel aftertouch on its MIDI channel (on a change, at most every 10 ms; 0 when let go) */
 static uint8_t lnp_pp_at, lnp_pp_ch = 0xFFu;           /* what was sent, on which channel */
 static uint32_t lnp_pp_at_t;
 UI_SMALL static void lnp_smk_pressure(void)
 {
-    uint32_t p, a = 0, ch = 0xFFu;
+    uint32_t p, a = 0, ch = 0xFFu, t;
+    uint8_t at[NTRK] = {0};
     for (p = 0; p < SMK_NPAD; p++)
-        if (lnp_pp_note[p] && !((lnp_pp_drum >> p) & 1u) && fm1_in.pad_press[p] > a)
-            a = fm1_in.pad_press[p], ch = trk_midi_ch(lnp_pp_trk[p] % NTRK);
-    perf_atv = lnp_atd == 2u ? (int32_t)(a * lnp_ata / 127u) : 0;   /* (GLO > PADS: the sound's own, global) */
-    perf_atc = lnp_atd == 1u ? (int32_t)(a * lnp_ata) : 0;
+        if (lnp_pp_note[p] && !((lnp_pp_drum >> p) & 1u)) {
+            t = lnp_pp_trk[p] % NTRK;
+            if (fm1_in.pad_press[p] > at[t])
+                at[t] = fm1_in.pad_press[p];
+            if (fm1_in.pad_press[p] > a)
+                a = fm1_in.pad_press[p], ch = trk_midi_ch(t);
+        }
+    for (t = 0; t < NTRK; t++)
+        perf_at[t] = at[t];
     if (a == lnp_pp_at || (a && fm1_ms - lnp_pp_at_t < 10u))
         return;
     if (!a)
@@ -561,36 +567,48 @@ UI_SMALL static void lnp_smk_pwet(void)
     lnp_pwet = (uint8_t)w;
 }
 
-/* GLO > PADS: PLAY's pressure, where it goes and how much (KNOB 1, KNOB 2); its MIDI always the channel aftertouch */
-static const char *const LNP_ATN[LNP_AT_N] = {"OFF", "FILTER", "VIBRATO"};
-UI_SMALL static void lnp_graph_pads(void)
+/* EDIT > PRESSURE: the sound's AFTERTOUCH (P_AT, lnp_core.h; after Felucca 1.8): KNOB 1 SENS (OFF, 1 firm .. 10 light),
+ * KNOB 2 where it goes, KNOB 3 how much and which way; the pads' pressure in PLAY, its MIDI the channel aftertouch */
+static const char *const LNP_ATN[LNP_AT_NDST] = {"OFF", "PITCH", "FILTER", "SHAPE", "VIBRATO"};
+UI_SMALL static void lnp_graph_at(void)
 {
-    cv_text(14, 4, &FONT_S, "PLAY MODE: PRESS A PAD HARDER", C_HI);
-    cv_text(14, 22, &FONT_S, lnp_atd == 1u ? "THE FILTER OPENS MORE" : lnp_atd == 2u ? "MORE VIBRATO" : "THE SOUND STAYS AS IT IS",
-            lnp_atd ? C_HI : C_DIM);
-    cv_text(14, 44, &FONT_S, "MIDI OUT: CHANNEL AFTERTOUCH", C_GRAY);
-    cv_text(14, 62, &FONT_S, "PLAY: KNOB BANK + FADER BANK", C_GRAY);
+    uint32_t v = (uint32_t)TSEL->p[P_AT], on = LNP_AT_SENS(v) && LNP_AT_DST(v) && LNP_AT_AMT(v);
+    static const char *const W[LNP_AT_NDST] = {"", "THE PITCH BENDS", "THE FILTER MOVES", "THE TONE CHANGES", "IT VIBRATES"};
+    cv_text(14, 4, &FONT_S, "THIS SOUND, PRESSED HARDER:", C_HI);
+    cv_text(14, 22, &FONT_S, on ? W[LNP_AT_DST(v) % LNP_AT_NDST] : "IT STAYS AS IT IS", on ? C_HI : C_DIM);
+    cv_text(14, 44, &FONT_S, "PADS IN PLAY: KNOB BANK + FADER BANK", C_GRAY);
+    cv_text(14, 62, &FONT_S, "MIDI OUT: CHANNEL AFTERTOUCH", C_GRAY);
 }
-UI_SMALL static void lnp_cols_pads(void)
+UI_SMALL static void lnp_cols_at(void)
 {
     char v[8];
-    draw_column(0, "PRESS", LNP_ATN[lnp_atd % LNP_AT_N], "", VAL(0u), -1, ICON_AUTO);
-    fmt_int(v, (int32_t)lnp_ata * 100 / 127), str_cpy(v + str_len(v), "%", 2);
-    draw_column(1, "AMOUNT", v, "", lnp_atd ? VAL(1u) : C_DIM, -1, ICON_AUTO);
-    draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
+    uint32_t p = (uint32_t)TSEL->p[P_AT], s = LNP_AT_SENS(p), d = LNP_AT_DST(p) % LNP_AT_NDST;
+    int32_t a = LNP_AT_AMT(p);
+    if (s)
+        fmt_int(v, (int32_t)s);
+    else
+        str_cpy(v, "OFF", sizeof v);
+    draw_column(0, "SENS", v, "", VAL(0u), -1, ICON_AUTO);
+    draw_column(1, "DEST", LNP_ATN[d], "", s ? VAL(1u) : C_DIM, -1, ICON_AUTO);
+    v[0] = a > 0 ? '+' : 0, fmt_int(v + (a > 0), a);
+    draw_column(2, "AMOUNT", v, "", s && d ? VAL(2u) : C_DIM, -1, ICON_AUTO);
     draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
 }
-UI_SMALL static void lnp_knob_pads(uint32_t slot, int32_t steps)
+UI_SMALL static void lnp_knob_at(uint32_t slot, int32_t steps)
 {
-    if (lnp_show)
-        return;                                          /* (SHOW: nothing edited) */
+    uint32_t p = (uint32_t)TSEL->p[P_AT], s = LNP_AT_SENS(p), d = LNP_AT_DST(p) % LNP_AT_NDST;
+    int32_t a = LNP_AT_AMT(p);
+    if (lnp_show || is_drum(TSEL))
+        return;                                          /* (SHOW: nothing edited; the drums: their pads are the lanes) */
     if (slot == 0u)
-        lnp_atd = (uint8_t)clamp((int32_t)lnp_atd + (steps > 0 ? 1 : -1), 0, LNP_AT_N - 1);
+        s = (uint32_t)clamp((int32_t)s + (steps > 0 ? 1 : -1), 0, 10);
     else if (slot == 1u)
-        lnp_ata = (uint8_t)clamp((int32_t)lnp_ata + accel(EN_K1 + 1u, steps, 127), 0, 127);
+        d = (uint32_t)clamp((int32_t)d + (steps > 0 ? 1 : -1), 0, LNP_AT_NDST - 1);
+    else if (slot == 2u)
+        a = clamp(a + accel(EN_K1 + 2u, steps, 127), -64, 63);
     else
         return;
-    lnp_set_touch();
+    TSEL->p[P_AT] = LNP_AT_PACK(s, d, a);
 }
 
 /* the main loop, every frame: the stage pads, the pedal, the faders (next: the pressure) */

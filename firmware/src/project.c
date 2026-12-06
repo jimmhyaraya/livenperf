@@ -6,7 +6,9 @@
  * the transport is stopped and nothing sounds) and comes back at power-on: SLOOP starts where you
  * left it.
  *
- * Formats: 6 ("FUN6", written, SLOOP 2.6): format 5 with the ten parameters of 2.6 (P_ITYPE .. P_LPOL, just
+ * Formats: 7 ("FUN7", written, LIVEnPERF 0.6): format 6 with AFTERTOUCH (P_AT, just before P_E0, 14 bits) in two more
+ * bytes; 6 read and converted (P_AT at its default, a lock on P_E0.. moved).
+ * 6 ("FUN6", SLOOP 2.6): format 5 with the ten parameters of 2.6 (P_ITYPE .. P_LPOL, just
  * before P_E0: the INSERT, the ANALOG filter TYPE, ENV SYNC, LFO 2) in a byte each, and each step's nudge (6 bits)
  * and fill condition (2 bits) in one byte: format 5 was full (3840 bytes, one flash object), this is 3816.
  * Read and converted: 5 ("FUN5", SLOOP 2.4 .. 2.5: format 4 plus, per track, the nudge of each step (micro), NLOCK
@@ -24,7 +26,8 @@
 #ifndef UI_SMALL                 /* (2.7) compiled for size: not the audio path (gfx.c UI_SMALL); the host tests: nothing */
 #define UI_SMALL
 #endif
-#define PROJ_MAGIC 0x46554E36u                 /* "FUN6": format 5 + the 2.6 parameters, nudge and condition in a byte */
+#define PROJ_MAGIC 0x46554E37u                 /* "FUN7" (LIVEnPERF 0.6): format 6 + AFTERTOUCH's two bytes */
+#define PROJ_MAGIC_V6 0x46554E36u              /* "FUN6": format 5 + the 2.6 parameters, nudge and condition in a byte */
 #define PROJ_MAGIC_V5 0x46554E35u              /* "FUN5": format 4 + per-step nudge, parameter locks, fill conditions (SLOOP 2.4) */
 #define PROJ_MAGIC_V4 0x46554E34u              /* "FUN4": four tracks, P_COUNT parameters each, 10-byte steps; read only */
 #define PROJ_MAGIC_V3 0x46554E33u              /* "FUN3": SLOOP 1.x; read only */
@@ -44,11 +47,13 @@ _Static_assert(G_DRDLY == PROJ_NG && G_TXSRC == PROJ_NG + 5u,
 _Static_assert(G_FXFADE == G_CLKOUT + 1u && G_COUNT == G_FXFADE + 1u, "G_FXFADE (2.7.2) is the last global, a setting of the FM-1");
 #define PROJ_NC6 ((uint32_t)P_ITYPE)           /* format 6: the parameters kept in 16 bits, P_LEVEL .. P_VLEAD (as 5), */
 #define PROJ_NX6 ((uint32_t)(P_E0 - P_ITYPE))  /* the 2.6 ones in a byte (0..127), then P_E0 .. P_E7 */
-_Static_assert(PROJ_NC6 == PROJ_NP_V5 - 8u && PROJ_NX6 == 10u, "format 6: format 5's parameters, then ten bytes");
+#define PROJ_NX_V6 10u                         /* (format 6: the ten of 2.6; 7: then P_AT in two bytes) */
+_Static_assert(PROJ_NC6 == PROJ_NP_V5 - 8u && PROJ_NX6 == PROJ_NX_V6 + 1u && P_AT == P_ITYPE + PROJ_NX_V6,
+               "format 7: format 5's parameters, the ten bytes of 2.6, AFTERTOUCH's two");
 typedef struct {                               /* one track; the drum track ignores engine / preset */
     int16_t p[PROJ_NC6];                       /* P_LEVEL .. P_VLEAD (pt_get, pt_set) */
     int16_t e[8];                              /* P_E0 .. P_E7 */
-    uint8_t x[PROJ_NX6];                       /* P_ITYPE .. P_LPOL (2.6) */
+    uint8_t x[PROJ_NX6 + 1u];                  /* P_ITYPE .. P_LPOL (2.6), P_AT low byte, high (LIVEnPERF 0.6) */
     uint8_t engine, preset;
     union {
         step_t step[NSTEP];
@@ -66,12 +71,15 @@ typedef struct {
 } project_t;
 static int16_t pt_get(const proj_trk_t *t, uint32_t id)   /* p[id] of a stored track */
 {
-    return id < PROJ_NC6 ? t->p[id] : id < P_E0 ? (int16_t)t->x[id - PROJ_NC6] : t->e[(id - P_E0) & 7u];
+    return id < PROJ_NC6 ? t->p[id] : id == P_AT ? (int16_t)(t->x[PROJ_NX_V6] | t->x[PROJ_NX_V6 + 1u] << 8) :
+           id < P_E0 ? (int16_t)t->x[id - PROJ_NC6] : t->e[(id - P_E0) & 7u];   /* (LIVEnPERF: P_AT's two bytes) */
 }
 UI_SMALL static void pt_set(proj_trk_t *t, uint32_t id, int32_t v)
 {
     if (id < PROJ_NC6)
         t->p[id] = (int16_t)v;
+    else if (id == P_AT)                                /* (LIVEnPERF 0.6: 14 bits in two bytes) */
+        t->x[PROJ_NX_V6] = (uint8_t)v, t->x[PROJ_NX_V6 + 1u] = (uint8_t)((uint32_t)clamp(v, 0, 32767) >> 8);
     else if (id < P_E0)
         t->x[id - PROJ_NC6] = (uint8_t)clamp(v, 0, 255);
     else
@@ -83,6 +91,25 @@ UI_SMALL static void pt_set_mf(proj_trk_t *t, uint32_t i, int32_t micro, uint32_
 {
     t->mf[i] = (uint8_t)(((uint32_t)micro & 63u) | (fill & 3u) << 6);
 }
+typedef struct {                               /* a track of format 6 (SLOOP 2.6 .. LIVEnPERF 0.5), read only */
+    int16_t p[PROJ_NC6];
+    int16_t e[8];
+    uint8_t x[PROJ_NX_V6];
+    uint8_t engine, preset;
+    union {
+        step_t step[NSTEP];
+        dstep_t dstep[NSTEP];
+    };
+    uint8_t mf[NSTEP];
+    plock_t lock[NLOCK];
+} proj_trk_v6_t;
+typedef struct {                               /* format 6, read only */
+    uint32_t magic, size;
+    int16_t g[PROJ_NG];
+    uint8_t sel, drdly, rsv[2];
+    proj_trk_v6_t t[NTRK];
+    uint32_t sum;
+} project_v6_t;
 typedef struct {                               /* a track of format 5 (SLOOP 2.4 .. 2.5), read only */
     int16_t p[PROJ_NP_V5];
     uint8_t engine, preset;
@@ -307,6 +334,39 @@ UI_SMALL static int proj_from_v5(project_t *q, const project_v5_t *v5, int n)
     return 1;
 }
 
+/* a format 6 project -> slot q as format 7: the same, AFTERTOUCH at its default, a lock on P_E0.. moved */
+UI_SMALL static int proj_from_v6(project_t *q, const project_v6_t *v6, int n)
+{
+    uint32_t i, k;
+    if (n != (int)sizeof *v6 || v6->magic != PROJ_MAGIC_V6 || v6->size != sizeof *v6 ||
+        v6->sum != proj_hash(v6, sizeof *v6 - 4u))
+        return 0;
+    memset(q, 0, sizeof *q);
+    q->magic = PROJ_MAGIC;
+    q->size = sizeof *q;
+    memcpy(q->g, v6->g, sizeof q->g);
+    q->sel = v6->sel, q->drdly = v6->drdly;
+    memcpy(q->rsv, v6->rsv, sizeof q->rsv);
+    for (i = 0; i < NTRK; i++) {
+        const proj_trk_v6_t *s = &v6->t[i];
+        proj_trk_t *d = &q->t[i];
+        proj_trk_plain(d);
+        memcpy(d->p, s->p, sizeof d->p);
+        memcpy(d->e, s->e, sizeof d->e);
+        memcpy(d->x, s->x, PROJ_NX_V6);
+        d->engine = s->engine, d->preset = s->preset;
+        memcpy(d->step, s->step, sizeof d->step);
+        memcpy(d->mf, s->mf, sizeof d->mf);
+        for (k = 0; k < NLOCK; k++) {
+            d->lock[k] = s->lock[k];
+            if (s->lock[k].step != LOCK_FREE && s->lock[k].param >= P_ITYPE + PROJ_NX_V6)   /* P_E0.. of format 6 */
+                d->lock[k].param = (uint8_t)(s->lock[k].param + (P_E0 - (P_ITYPE + PROJ_NX_V6)));
+        }
+    }
+    q->sum = proj_sum(q);
+    return 1;
+}
+
 /* a format 3 project -> slot q as format 6 */
 UI_SMALL static void proj_from_v3_ok(project_t *q, const project_v3_t *v3)
 {
@@ -383,6 +443,8 @@ UI_SMALL static int proj_import(project_t *q, const void *b, int n)
         memcpy(q, b, sizeof *q);
         return 1;
     }
+    if (proj_from_v6(q, (const project_v6_t *)b, n))   /* (LIVEnPERF 0.6: format 6, 0.5's and SLOOP 2.6's) */
+        return 1;
     if (!LNP_SEQ_UI)                               /* LIVEnPERF: no project from an older SLOOP (its defaults instead) */
         return 0;
     return proj_from_v5(q, (const project_v5_t *)b, n) || proj_from_v4(q, (const project_v4_t *)b, n) ||

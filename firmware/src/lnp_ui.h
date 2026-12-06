@@ -23,10 +23,10 @@ static void lnp_smk_poll(void);                                 /* button LEDs a
 static void lnp_graph_fad(void);                                /* GLO > FADERS (lnp_smk.c) */
 static void lnp_cols_fad(void);
 static void lnp_knob_fad(uint32_t slot, int32_t steps);
-static void lnp_graph_pads(void);                               /* GLO > PADS (lnp_smk.c) */
-static void lnp_cols_pads(void);
-static void lnp_knob_pads(uint32_t slot, int32_t steps);
-#define LNP_GLO_OF "/10"                                        /* (GLO's pages: FADERS the 8th, PADS the 9th) */
+static void lnp_graph_at(void);                                 /* EDIT > PRESSURE, the sound's AFTERTOUCH (lnp_smk.c) */
+static void lnp_cols_at(void);
+static void lnp_knob_at(uint32_t slot, int32_t steps);
+#define LNP_GLO_OF "/9"                                         /* (GLO's pages: FADERS the 8th) */
 #else
 #define LNP_GLO_OF "/8"
 #endif
@@ -44,7 +44,7 @@ static void lnp_trk_snd(int32_t d);
 #define LNP_AGAIN (LNP_SEQ_UI ? "AGAIN: " : "SAVE AGAIN: ")   /* LIVEnPERF: SAVE confirms, not a knob */
 static int lnp_act_knob(uint32_t slot, int32_t steps);
 static void lnp_act_cols(uint32_t from);
-#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LPADS)
+#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LAT)
 static char lnp_menu_ti[12];                                    /* (the setup menu's footer title, "SETUP 2/5": ui_menu.c, Jim N5) */
 static void drum_std_cols(void);                               /* the drums' pages in the pages' frame (lnp_ui.c) */
 static void drum_std_pads(void);

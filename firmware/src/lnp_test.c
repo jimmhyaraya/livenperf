@@ -243,7 +243,8 @@ static void lnp_t_state(void)
         ed_b(lnp_rch[i]);
 #if BOARD_SMK37
     ed_b('S');                                           /* (the SMK-37's: its pads, faders and pressure) */
-    ed_b(lnp_smk_play), ed_b(lnp_fbank), ed_b(lnp_pdepth & 127u), ed_b(lnp_pwet & 127u), ed_b(lnp_atd), ed_b(lnp_ata);
+    ed_b(lnp_smk_play), ed_b(lnp_fbank), ed_b(lnp_pdepth & 127u), ed_b(lnp_pwet & 127u),
+        ed_b((uint32_t)TSEL->p[P_AT] & 127u), ed_b(((uint32_t)TSEL->p[P_AT] >> 7) & 127u);   /* (the sound's AFTERTOUCH) */
     ed_b(song.sel & 127u);
     for (i = 0; i < NTRK; i++)
         ed_b((uint8_t)clamp(trk[i].p[P_LEVEL], 0, 127));

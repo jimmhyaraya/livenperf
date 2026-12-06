@@ -20,7 +20,7 @@ BUTTONS = ["FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ
 ENCODERS = ["SELECT", "ALGO", "PRESETS", "K1", "K2", "K3", "K4"]
 # the SMK-37 Pro's own buttons: TEST BUTTONS bits 14.. (lnp_test.c LNP_T_NBX)
 SMK_BUTTONS = ["KNOB BANK", "FADER BANK", "<", ">"]
-SMK_STATE = ["play", "fbank", "pdepth", "pwet", "atd", "ata", "sel", "lvl1", "lvl2", "lvl3", "lvldr", "filter",
+SMK_STATE = ["play", "fbank", "pdepth", "pwet", "at_lo", "at_hi", "sel", "lvl1", "lvl2", "lvl3", "lvldr", "filter",
              "fcaught", "pp_at", "cued", "smk_muted", "stage_pads", "fader1", "fader2", "fader3", "fader4",
              "mute1", "mute2", "mute3", "mutedr"]
 

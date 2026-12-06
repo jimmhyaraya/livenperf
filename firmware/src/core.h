@@ -70,6 +70,10 @@ enum {                          /* per-track parameters */
     P_FTYPE,                                   /* ANALOG's filter TYPE: LP (as before) / BP / HP (eng_analog.c) */
     P_ESYNC,                                   /* ENV SYNC: ATK DEC REL as note values of the tempo (voice.c) */
     P_LSYNC, P_LTRIG, P_LPOL,                  /* LFO 2: SYNC to the tempo, TRIG (NOTE / FREE), POL (BI / UNI) (voice.c) */
+    P_AT,                                      /* LIVEnPERF 0.6, after Felucca 1.8's three: AFTERTOUCH, the sound's, in
+                                                * one value (the stores have room for one parameter more, UP_PMAX):
+                                                * SENS 0..10 (0 OFF) | DEST << 4 | (AMOUNT + 64) << 7 (LNP_AT_*,
+                                                * lnp_core.h; voice.c; the SMK-37's pads in PLAY). Projects: format 7 */
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
     P_COUNT
 };

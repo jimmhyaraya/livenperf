@@ -236,8 +236,14 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     marks (lnp_stage.c lnp_head_marks, lnp_ui.h LNP_SMK_PLAY, 0 on the FM-1).
     The UI's MIDI out (the faders' CC, PLAY's channel aftertouch) through lnp_seq.c lnp_ui_midi, sent by the audio
     side in lnp_on_ui_req (midi_out_event's ring has one producer).
-    PLAY's pressure on the sound (GLO > PADS, global, setlist object ext[5] / ext[6]): voice.c, beside the wheels,
-    perf_atv (the vibrato's depth with the mod wheel's) and perf_atc (the selected track's cutoff), marked LIVEnPERF.
+    AFTERTOUCH, the sound's (Jim 2026-12-06: per sound, after Felucca 1.8; the global GLO > PADS of cc2d037 gone,
+    setlist object ext[5..6] spare again): core.h P_AT, one parameter just before P_E0 (SENS | DEST << 4 |
+    AMOUNT + 64 << 7, lnp_core.h LNP_AT_*: the stores had room for one, UP_PMAX); params.c its value and the page
+    EDIT > PRESSURE (BOARD_SMK37, GR_LAT, lnp_smk.c). voice.c track_render, beside the wheels (BOARD_SMK37, marked):
+    perf_at[t], each track's pressure from its PLAY pads, to PITCH, the cutoff, the shape or a vibrato of its own.
+    project.c: format 7 ("FUN7", x[] one byte more for P_AT's 14 bits); format 6 read and converted (proj_from_v6:
+    P_AT its default, the locks on P_E0.. one up). Songs and user presets map by count (np), as before; a song
+    written into (lnp_parts.c lnp_song_np) has all its sounds brought to today's count first.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
