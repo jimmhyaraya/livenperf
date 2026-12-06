@@ -251,6 +251,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     project.c: format 7 ("FUN7", x[] one byte more for P_AT's 14 bits); format 6 read and converted (proj_from_v6:
     P_AT its default, the locks on P_E0.. one up). Songs and user presets map by count (np), as before; a song
     written into (lnp_parts.c lnp_song_np) has all its sounds brought to today's count first.
+    web/test_web.mjs (marked): SLOOP's editor (web/editor.html) keeps SLOOP's layout (P_E0 63, it names no device of
+    72): its v7 and LIVE pro checks read core.h without P_AT, and check P_AT sits just before P_E0.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

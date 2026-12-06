@@ -220,5 +220,44 @@ await t("USER presets: a sound written to USER 3 through BK_PUT 6, read back the
   const it2 = (await bkList(rq)).find((x) => x.id === 6);
   assert.equal(SF.decodeUpBank(await bkRead(rq, it2))[2], null);
 });
+await t("library: an audio file to USR2 (SMP_*), a DX7 bank to the FM6 bank (object 8); a SAMPLE sound on USR2 links it", async () => {
+  const { slotImage, slotInfo } = await import("../js/samples.js");
+  const { FM6 } = await import("../js/fm6.js");
+  const SF = await import("../js/soundfile.js");
+  const { bkList, bkRead, bkWrite, smpWrite, readInfo } = await import("../js/proto.js");
+  const { SoundEditor } = await import("../js/sound.js");
+  const info = await readInfo(rq);
+  const x = Array.from({ length: 11025 }, (_, i) => Math.sin(i / 8) * 0.8);
+  const { img } = slotImage("TONO", x, { root: 57 });
+  await smpWrite(rq, 1, img); run(200);
+  const it = (await bkList(rq)).find((o) => o.id === 33);
+  const back = await bkRead(rq, it);
+  assert.equal(slotInfo(back).name, "TONO"); assert.deepEqual(back.subarray(512, img.length), img.subarray(512));
+  // the FM6 bank: three DX7 voices from a 32-voice SysEx
+  const r = FM6.parseSysex(FM6.bankSysex([FM6.factory(0), FM6.factory(2), FM6.factory(5)]));
+  assert.equal(r.voices.length, 32);
+  const slots = new Array(27).fill(null); slots[0] = FM6.pack(r.voices[0].v); slots[4] = FM6.pack(r.voices[2].v);
+  await bkWrite(rq, 8, FM6.bankObj(slots)); run(200);
+  const b8 = FM6.bankUnobj(await bkRead(rq, (await bkList(rq)).find((o) => o.id === 8)));
+  assert.equal(FM6.name(FM6.unpack(b8[0])), "TINE EP"); assert.equal(FM6.name(FM6.unpack(b8[4])), "WOOD BARS"); assert.equal(b8[1], null);
+  // the unit's own names: SAMPLE's SET on USR2 and FM6's PTCH on B5 are links
+  const se = new SoundEditor(rq, info), E = info.pe0;
+  const sm = info.engines.indexOf("SAMPLE"), fm = info.engines.indexOf("FM6");
+  const d = { kind: 1, engine: sm, preset: 0, user: 0, name: "", np: info.pcount, p: new Array(72).fill(0) };
+  await se.open(d, 0, true); run(50);
+  const set = (await se.describe(sm, [E]))[E], k = set.names.indexOf("USR2");
+  assert.ok(k >= 0, "SET names USR2: " + set.names.join(","));
+  await se.set(d, E, set.min + k);
+  const ds = await se.describe(sm, Array.from({ length: 8 }, (_, i) => E + i));
+  assert.deepEqual(SF.soundLinks(d, ds, E).map((l) => l.name), ["USR2"]);
+  await se.preset(d, fm, 0); run(50);
+  const dp = await se.describe(fm, Array.from({ length: 8 }, (_, i) => E + i)), pt = Object.values(dp).find((q) => q && q.label === "PTCH");
+  assert.ok(pt, "FM6 has PTCH");
+  const pid = +Object.keys(dp).find((i) => dp[i] === pt);
+  await se.set(d, pid, pt.max + 1 - 27 + 4);                    // B5 (F1.. first, then the bank's 27)
+  assert.deepEqual(SF.soundLinks(d, dp, E).map((l) => l.name), ["B5"]);
+  assert.equal(SF.relink(d.p[pid], "B5", "B7") - d.p[pid], 2);
+  await se.close(); run(50);
+});
 console.log(`emu: ${n} tests OK (the firmware's wasm)`);
 process.exit(0);
