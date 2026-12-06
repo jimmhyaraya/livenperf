@@ -6,8 +6,8 @@
 //   6, 7 the user preset banks          8 the FM6 patch bank           9 the SYN drum kits
 //   32..34 the sample slots USR1..3     40 the setlist                 41..43 the song banks
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj } from "./format.js?v=76eb950d";
-import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=76eb950d";
+import { LNP, encodeSetobj, decodeSetobj } from "./format.js?v=d872a8b9";
+import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=d872a8b9";
 
 export const FORMAT = "livenperf-backup", VERSION = 2;
 const SONGS = [LNP.OBJ_SONG0, LNP.OBJ_SONG0 + 1, LNP.OBJ_SONG0 + 2];

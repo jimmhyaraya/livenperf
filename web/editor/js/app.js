@@ -6,7 +6,7 @@ import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION,
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 import * as BK from "./backup.js";
 
-export const EDITOR_VERSION = "0.2.0";
+export const EDITOR_VERSION = "0.2.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || ((navigator.language || "").startsWith("es") ? "es" : "en");
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -372,7 +372,8 @@ async function restoreNow() {
     kind = r.failed.length ? "err" : "ok";
   } catch (e) {
     console.error(e);
-    const why = () => T(e.key && STR.en[e.key] ? e.key : "write", { d: e.message });
+    const k = e.key === "playing" ? "rsPlaying" : e.key === "showMode" ? "rsShow" : e.key;   // (QA RB-3: restore's words)
+    const why = () => T(k && STR.en[k] ? k : "write", { d: e.message });
     text = () => (e.result ? T("rsStopped", { at: objName(e.at), why: why(), done: names(e.result.written) || T("rsNothing") }) : why());
     kind = "err";
   }
