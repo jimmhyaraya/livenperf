@@ -2094,7 +2094,8 @@ int main(void)
     {   /* GLO > DEVICE SETUP, FACTORY (Jim 2026-12-06): SAVE twice, stopped and out of Show; every object of the store
          * erased (only its own copies: a sector it does not own stays, the radio's calibration), the samples kept, a
          * reset; the next power-on as a new unit. ACTION first: SETUP, SAVE opens the menu as before */
-        uint32_t o, c, fo = 0, sc0, sc1, nset = lnp_set.n;
+        uint32_t o, c, fo = 0, sc0, sc1, nset = lnp_set.n, w0;
+        panel_t pk;
         st_hdr_t h;
         song.playing = 0, lnp_show = 0, transport_req = 0;
         open_page(GR_LSETUP);
@@ -2121,6 +2122,20 @@ int main(void)
         sc0 = st_crc32(nor + 0xA0000u, 0xDC000u - 0xA0000u);
         press(B_SAVE);
         CHECK(strcmp(ui.msg, "SAVE AGAIN: ERASE ALL") == 0 && !lnp_fac_t, "FACTORY: SAVE once asks (%s)", ui.msg);
+        flash_ok = 0;                                    /* (a part not known: nothing erased, said; Auditor F2) */
+        w0 = fl_erases;
+        lnp_fac_t = fm1_ms | 1u;
+        fm1_ms += 200;
+        frames(2);
+        CHECK(!lnp_rebooted && fl_erases == w0 && strcmp(ui.msg, "UNKNOWN FLASH: NO SAVES") == 0,
+              "FACTORY, a flash not known: nothing erased (%s)", ui.msg);
+        flash_ok = 1;
+        settings.palette = 3, settings.lowcut = 1, settings.magic = SETTINGS_MAGIC;
+        panel.btn[0] ^= 1u, panel.btn[1] ^= 1u;          /* (a calibrated map: kept) */
+        open_page(GR_LSETUP);
+        encs[panel.enc[EN_K4]] += 1;
+        frames(2);
+        press(B_SAVE);
         press(B_SAVE);
         CHECK(strcmp(ui.msg, "ERASING: KEEP POWER ON") == 0 && lnp_fac_t && !lnp_rebooted, "FACTORY: SAVE again (%s)", ui.msg);
         fm1_ms += 200;
@@ -2132,10 +2147,21 @@ int main(void)
         sc1 = st_crc32(nor + 0xA0000u, 0xDC000u - 0xA0000u);
         CHECK(nor[fo] == 0x55 && nor[fo + 1] == 0xAA && nor[fo + 3] == 0x55, "FACTORY: a sector not the store's: kept");
         CHECK(sc0 == sc1, "FACTORY: the user samples kept");
+        CHECK(settings.magic == 0 && lnp_rst.magic == LNP_FAC_MAGIC, "FACTORY: the theme, LOW CUT as new (Auditor F1) (%x %x)", (unsigned)settings.magic, (unsigned)lnp_rst.magic);
         memset(proj_slot, 0xA5, sizeof proj_slot[0]);    /* (as RAM after a reset: what the boot must not take) */
         lnp_rebooted = 0;
+        pk = panel;
         persist_boot();
+        settings_init();
+        panel_init();
         lnp_boot();
+        {
+            persist_t q;
+            CHECK(st_load(OBJ_SETTINGS, &q, sizeof q) >= (int)PERSIST_SIZE_V22 && !memcmp(&q.panel, &pk, sizeof pk) &&
+                      q.palette == settings.palette && settings.palette != 3u && !settings.lowcut && !lnp_rst.magic,
+                  "after it: the settings stored as new, the panel's map kept (palette %u)", (unsigned)settings.palette);
+        }
+        panel.btn[0] ^= 1u, panel.btn[1] ^= 1u;
         for (o = 0, c = 0; o < LNP_SONGS; o++)
             c += lnp_used(o) != 0;
         CHECK(lnp_set.n == 0 && lnp_cur == LNP_NONE && c == 0 && nset, "after it: no set, no song (%u, %u)", lnp_set.n, c);

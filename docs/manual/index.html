@@ -153,7 +153,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <h1><svg class="logo" role="img" aria-label="LIVEnPERF" viewBox="0 0 11 14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="4" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="6" width="11" height="1" fill="#FFB54A"/><rect x="1" y="7" width="9" height="1" fill="#FFB54A"/><rect x="2" y="9" width="7" height="1" fill="#D8922F"/><rect x="3" y="10" width="5" height="1" fill="#D8922F"/><rect x="4" y="12" width="3" height="1" fill="#B07020"/><rect x="5" y="13" width="1" height="1" fill="#B07020"/></svg>LIVEnPERF Manual</h1>
   <p>Live-performance firmware for the <span class="nw">M-VAVE FM-1</span> · version 0.5 · <a href="es/">Español</a></p>
   <p class="hero-tag">Songs, parts, a setlist and one-gesture changes: the <span class="nw">FM-1</span> as an instrument in the band.</p>
-  <a class="cta" href="../emu/?v=857d2910">Try it in the emulator</a>
+  <a class="cta" href="../emu/?v=b046619f">Try it in the emulator</a>
 </header>
 
 <main>
@@ -690,7 +690,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <section id="install">
   <h2>9. Installing and going back</h2>
-  <div class="note warn"><b>Not approved for real hardware yet: do not install.</b> LIVEnPERF is not approved for a real <span class="nw">FM-1</span> yet, so no installer is published. Please do not look for one or flash any build from the repository. Until then, try LIVEnPERF in the <a href="../emu/?v=857d2910">emulator</a>; this section will explain installing once a build is approved for hardware.<br><br>We want to release LIVEnPERF responsibly. We are building an automated test suite that runs on a real <span class="nw">FM-1</span>, covering errors, installation and going back, and performance. It will run in iterations, and the firmware file will be published only when a build passes it and is verified on real hardware.</div>
+  <div class="note warn"><b>Not approved for real hardware yet: do not install.</b> LIVEnPERF is not approved for a real <span class="nw">FM-1</span> yet, so no installer is published. Please do not look for one or flash any build from the repository. Until then, try LIVEnPERF in the <a href="../emu/?v=b046619f">emulator</a>; this section will explain installing once a build is approved for hardware.<br><br>We want to release LIVEnPERF responsibly. We are building an automated test suite that runs on a real <span class="nw">FM-1</span>, covering errors, installation and going back, and performance. It will run in iterations, and the firmware file will be published only when a build passes it and is verified on real hardware.</div>
   <p>What installing will involve, so you can prepare:</p>
   <ul>
     <li><b>Back up first</b>: LIVEnPERF is unofficial firmware, installed at your own risk. Back up your <span class="nw">FM-1</span> with a Seeed XIAO <span class="nw">RP2040</span> and <a href="https://github.com/kurogedelic/FM-1-transporter"><span class="nw">FM-1</span> Transporter</a>. Anything in user sample slot USR4 is lost.</li>
@@ -704,7 +704,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <section id="emulator">
   <h2>10. Using the emulator</h2>
-  <p>The <a href="../emu/?v=857d2910">emulator</a> runs the same firmware in the browser, without an <span class="nw">FM-1</span>. What you save stays in that browser. Computer keyboard shortcuts:</p>
+  <p>The <a href="../emu/?v=b046619f">emulator</a> runs the same firmware in the browser, without an <span class="nw">FM-1</span>. What you save stays in that browser. Computer keyboard shortcuts:</p>
   <ul>
     <li><kbd>A</kbd> to <kbd>'</kbd>: white keys; <kbd>W</kbd> to <kbd>[</kbd>: black keys.</li>
     <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− and OCT+.</li>
@@ -715,12 +715,13 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 </section>
 <section id="editor">
   <h2>11. The web editor</h2>
-  <p>The <a href="../editor/">LIVEnPERF editor</a> (version 0.2, a preview) sets up the show from a computer or a phone, with the songs on a big screen. It works with this version of LIVEnPERF; with an older firmware it says to update.</p>
+  <p>The <a href="../editor/">LIVEnPERF editor</a> (version 0.3, a preview) sets up the show from a computer or a phone, with the songs on a big screen. It works with this version of LIVEnPERF; with an older firmware it says to update.</p>
   <ul>
     <li><b>Connect</b> an <span class="nw">FM-1</span> by USB (Chrome or Edge on a computer, Chrome on Android; Safari, iPhone and iPad have no Web MIDI and the editor says so), the emulator open in another tab, or a simulated Demo.</li>
     <li><b>Read</b> from the <span class="nw">FM-1</span>, edit, then <b>Send</b>: only what changed is sent, with the music stopped (if it is playing, the editor warns). The loaded song reloads from what was sent, on part 1; changes not yet saved on the <span class="nw">FM-1</span> (SONG, NAME or parts) are dropped, because what is sent wins. Reading first saves what is pending on the <span class="nw">FM-1</span>, when it is stopped and in REH; in SHOW the editor reads what was already saved.</li>
     <li><b>Sending safely</b>: in SHOW nothing is saved, so Send waits (<b>FM-1 in SHOW: leave SHOW to send</b>) and the changes stay in the editor. Before sending, the editor checks whether the <span class="nw">FM-1</span> changed since it was read; if something it shows was saved on the unit, it asks: overwrite with the editor's, or read again (what was not sent is lost). If a send is cut halfway, the editor says what was written and asks to send again. A memory block it does not recognize shows as <b>(unreadable)</b> and is never sent.</li>
-    <li><b>What it edits</b>: the setlist order; the 27 songs (new, duplicate, delete); each song's name, BPM, key, scale, time signature and swing; its parts, up to 8 (name, color, the sound of tracks 1 to 3 or silence, ARP, drums, FILL, LINK); the sounds' names; the pedal map (13 actions to a CC or NOTE) and Program Change; the MIDI channels PLAY, PEDAL and CONTROL, and MULTI, as on GLO → MIDI CHANNELS; QUANT and COUNT IN; mono or stereo output; the 8 user grooves on a grid.</li>
+    <li><b>What it edits</b>: the setlist order; the 27 songs (new, duplicate, delete); each song's name, BPM, key, scale, time signature and swing; its parts, up to 8 (name, color, the sound of tracks 1 to 3 or silence, ARP, drums, FILL, LINK); the sounds (see below); the pedal map (13 actions to a CC or NOTE) and Program Change; the MIDI channels PLAY, PEDAL and CONTROL, and MULTI, as on GLO → MIDI CHANNELS; QUANT and COUNT IN; mono or stereo output; the 8 user grooves on a grid.</li>
+    <li><b>Sounds</b>: each song lists its sounds (up to 7) and the parts that use them, with <b>+ New sound</b>, <b>+ Drum kit</b>, <b>Edit</b> and <b>✕</b> (delete). While a sound is edited it plays on the <span class="nw">FM-1</span> or the emulator, on the track picked in <b>Hear it on</b>. <b>Engine</b> changes the engine, <b>Start from preset</b> loads a starting point, and every setting is on its page: the engine's two pages, Envelope, LFO, Arpeggiator, Voice, Slicer, Effects, and Level and pan. <b>Undo changes</b> goes back to how the sound started; <b>Done</b> puts the <span class="nw">FM-1</span> back as it was; <b>Send</b> saves the song with its sounds. It needs the connection, and sounds are not edited while the <span class="nw">FM-1</span> is in SHOW.</li>
     <li><b>Save file</b>: saves the set and the songs to a file (.json), to edit them offline or load them on another <span class="nw">FM-1</span>; <b>Open file</b> opens it again. Opening a file asks whether to keep this <span class="nw">FM-1</span>'s pedal and remote maps, its MIDI channels and PC, or take the file's.</li>
     <li><b>Good to know</b>: names take no accents (QUÉDATE becomes QUEDATE); a repeated pedal code shows in red; FILL needs the drums on; deleting a part, or disconnecting with changes not sent, asks first. On a phone, tap a song to open it; the buttons that move it are always shown.</li>
   </ul>
@@ -731,14 +732,14 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><b>Restore</b>: choose a backup file and tick the groups to restore. What is ticked replaces what the <span class="nw">FM-1</span> has, empty slots included, and it cannot be undone: if unsure, back up the <span class="nw">FM-1</span> first. The <span class="nw">FM-1</span> checks each memory block before keeping it. The samples are the slowest part and can take minutes.</li>
     <li><b>The unit's settings</b> (panel calibration, colors, MIDI LEARN, theme) come unticked: the panel calibration belongs to each <span class="nw">FM-1</span>, so leave them unticked when moving to another unit.</li>
     <li>With the music playing or in SHOW, the <span class="nw">FM-1</span> accepts nothing: stop the music and leave SHOW first.</li>
-    <li>A useful way to work: prepare the whole show in the <a href="../emu/?v=857d2910">emulator</a>, back it up, and restore it on the real <span class="nw">FM-1</span>. Restoring is not flashing: it copies your setup, and the firmware is installed separately.</li>
+    <li>A useful way to work: prepare the whole show in the <a href="../emu/?v=b046619f">emulator</a>, back it up, and restore it on the real <span class="nw">FM-1</span>. Restoring is not flashing: it copies your setup, and the firmware is installed separately.</li>
   </ul>
   <p>A song made in the editor starts with the sounds the tracks already have; what you change afterwards on the <span class="nw">FM-1</span> is saved in it, as in any song.</p>
   <p>The editor is in English and Spanish. The SLOOP web editor does not work with LIVEnPERF, which leaves out SLOOP's step, project and preset commands; the SLOOP editor's old address opens this editor.</p>
 </section>
 <section id="app">
   <h2>12. The Companion app</h2>
-  <p>The <a href="../app/">LIVEnPERF Companion</a> (version 0.1, a preview) keeps the show on a phone: the setlist, the songs and their lyrics, and a backup of the <span class="nw">FM-1</span>. It works in Chrome on Android and in Chrome or Edge on a computer, with the <span class="nw">FM-1</span> on a USB cable. iPhone and iPad browsers have no Web MIDI, so it does not work there. Without an <span class="nw">FM-1</span>, it opens the emulator or a Demo.</p>
+  <p>The <a href="../app/">LIVEnPERF Companion</a> (version 0.3, a preview) keeps the show on a phone: the setlist, the songs and their lyrics, and a backup of the <span class="nw">FM-1</span>. It works in Chrome on Android and in Chrome or Edge on a computer, with the <span class="nw">FM-1</span> on a USB cable. iPhone and iPad browsers have no Web MIDI, so it does not work there. Without an <span class="nw">FM-1</span>, it opens the emulator or a Demo.</p>
   <ul>
     <li><b>Setlist</b>: reorder the songs, add them from the library (the songs not in the set) and remove them from the set.</li>
     <li><b>Song</b>: name, BPM, key, scale, time signature and swing.</li>
@@ -747,6 +748,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><b>Automatic backup</b>: every time the <span class="nw">FM-1</span> connects, the app keeps a copy of it on the phone, reading only what changed; the last 30 versions stay. <b>Restore to FM-1</b> writes a backup's songs and setlist (and, if ticked, sounds and samples); what the <span class="nw">FM-1</span> has at that moment is backed up first.</li>
     <li><b>The show comes first</b>: the app reads and backs up the <span class="nw">FM-1</span> only when it is stopped and out of SHOW. Otherwise it waits and does it by itself when the music stops.</li>
     <li><b>Share setlist (file)</b> saves the setlist and its songs to a file; <b>Open a setlist file</b> loads one into the app. The pedal and MIDI maps stay as they are, and nothing reaches the <span class="nw">FM-1</span> until SEND.</li>
+    <li><b>PERFORM</b>: the phone plays the <span class="nw">FM-1</span>'s performance controls. An XY pad moves FILTER (X) and SPACE (Y), with <b>SNAP BACK</b> to return to where it was when the finger lifts; a slider moves DUST; PUNCH and DROP last while the finger is down, with the PUNCH effect picked on KNOB 4 shown; LATCH, MUTE and END take one tap. It uses the <span class="nw">FM-1</span>'s own remote and pedal maps, including what was changed with LEARN; a function set to OFF shows its button disabled. It saves nothing, so it works in SHOW. It needs the USB connection and the <span class="nw">FM-1</span> read once (SET or BACKUP tab). If the cable comes out while PUNCH or DROP is held, press PUNCH or DROP again, in the app or on the <span class="nw">FM-1</span>, to turn it off.</li>
     <li>If the cable is unplugged, the app reconnects by itself. The app is in English and Spanish.</li>
   </ul>
 </section>
