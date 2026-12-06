@@ -13,11 +13,12 @@ const src = readFileSync(join(root, "firmware/src/lnp_song.c"), "utf8");
 const defs = src.split("\n").filter((l) => /^#define LNP_\w+ /.test(l) && !/[{}]|__builtin|\bP_|lnp_/.test(l)).join("\n");
 const types = [...src.matchAll(/typedef struct \{[\s\S]*?\} (\w+);/g)].map((m) => m[0]).join("\n");
 const hasRmt = /uint8_t rmt\[/.test(src);                       // (the MIDI remote's map, after ext)
+const hasFad = /uint8_t fad\[/.test(src);                       // (V5: the SMK-37's faders, after rmt)
 const fields = {
   lnp_snd_t: OFF.snd, lnp_song_t: OFF.song, lnp_set_t: OFF.set, lnp_scn_t: OFF.scn, lnp_ugr_t: OFF.ugr,
-  lnp_setobj_t: { set: LNP.SETOBJ.set, scn: LNP.SETOBJ.scn, ugr: LNP.SETOBJ.ugr, ped: LNP.SETOBJ.ped, ext: LNP.SETOBJ.ext, ...(hasRmt ? { rmt: LNP.SETOBJ.rmt } : {}) },
+  lnp_setobj_t: { set: LNP.SETOBJ.set, scn: LNP.SETOBJ.scn, ugr: LNP.SETOBJ.ugr, ped: LNP.SETOBJ.ped, ext: LNP.SETOBJ.ext, ...(hasRmt ? { rmt: LNP.SETOBJ.rmt } : {}), ...(hasFad ? { fad: LNP.SETOBJ.fad } : {}) },
 };
-const sizes = { lnp_snd_t: LNP.SND_SIZE, lnp_song_t: LNP.SONG_SIZE, lnp_scn_t: LNP.SCN_SIZE, lnp_ugr_t: LNP.UGR_SIZE, lnp_setobj_t: hasRmt ? LNP.SETOBJ.sizeRmt : LNP.SETOBJ.size, lnp_set_t: 40 };
+const sizes = { lnp_snd_t: LNP.SND_SIZE, lnp_song_t: LNP.SONG_SIZE, lnp_scn_t: LNP.SCN_SIZE, lnp_ugr_t: LNP.UGR_SIZE, lnp_setobj_t: hasFad ? LNP.SETOBJ.sizeFad : hasRmt ? LNP.SETOBJ.sizeRmt : LNP.SETOBJ.size, lnp_set_t: 40 };
 const consts = { LNP_SND: LNP.SND, LNP_PER_BANK: LNP.PER_BANK, LNP_BANKS: LNP.BANKS, LNP_SETMAX: LNP.SETMAX, LNP_USED: LNP.USED,
   LNP_VER: LNP.VER, LNP_SET_MAGIC: LNP.SET_MAGIC, LNP_SCN: LNP.SCN, LNP_SCN_USED: LNP.SCN_USED, LNP_UGR: LNP.UGR, LNP_UGRL: LNP.UGRL,
   LNP_PA0: LNP.PA0, LNP_PA: LNP.PA, LNP_PED_OK: LNP.PED_OK, LNP_EXT_OK: LNP.EXT_OK, LNP_PED_OFF: LNP.PED_OFF };

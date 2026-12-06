@@ -15,7 +15,7 @@ UI_SMALL static void lnp_setobj_find(void)
     if (flash_ok)
         p = st_xip(OBJ_SETLIST, &len);
 #endif
-    lnp_setobj_xip = p && (len == sizeof(lnp_setobj_t) || len == LNP_SETOBJ_V4 || len == LNP_SETOBJ_V3 || len == LNP_SETOBJ_V2 ||
+    lnp_setobj_xip = p && (len == sizeof(lnp_setobj_t) || len == LNP_SETOBJ_V5 || len == LNP_SETOBJ_V4 || len == LNP_SETOBJ_V3 || len == LNP_SETOBJ_V2 ||
                            len == LNP_SETOBJ_V1) ?
                      (const lnp_setobj_t *)p : 0;
     lnp_setobj_len = lnp_setobj_xip ? len : 0u;

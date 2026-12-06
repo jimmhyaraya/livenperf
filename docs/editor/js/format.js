@@ -10,9 +10,9 @@ export const LNP = {
   UP_PMAX: 72, ARP_PATN: 16,
   SONG_SIZE: 1280, SND_SIZE: 156, SCN_SIZE: 16, UGR_SIZE: 32, BANK_SIZE: 3840,
   // lnp_setobj_t: set, scn, ugr (7.2), ped (8), ext (v0.3)
-  SETOBJ: { set: 0, scn: 40, ugr: 3496, ped: 3752, ext: 3764, size: 3772, rmt: 3772, sizeRmt: 3828, fad: 3828, sizeFad: 3844 },
+  SETOBJ: { set: 0, scn: 40, ugr: 3496, ped: 3752, ext: 3764, size: 3772, rmt: 3772, sizeRmt: 3828, fad: 3828, sizeFad: 3840 },
   // (the MIDI remote's map, rmt[56] after ext: kept byte for byte, the editor does not edit it yet)
-  // (V5: the SMK-37's faders, fad[16] after rmt: 2 bytes per position A1..A4, B1..B4; the same object on the FM-1, unused)
+  // (V5: the SMK-37's faders, fad[12] after rmt, packed: 3,840 B is the storage's payload; the same object on the FM-1, unused)
   // backup object ids (contract v1 as agreed with the firmware, 2026-12-05: 40 the setlist, 41 + b song bank b)
   OBJ_SETLIST: 40, OBJ_SONG0: 41,
 };
@@ -26,14 +26,33 @@ export const OFF = {
 };
 
 export const SND_KIND = ["EMPTY", "PART", "DRUM"];
-// the SMK-37's faders (lnp_setobj_t fad[16], V5): position i = bank A (0..3), B (4..7).
-//   fad[2i]   bit 7 set: the person's; bits 0-3 the destination, bits 4-6 the track. Bit 7 clear: the factory's
-//   fad[2i+1] the destination's number: a MIDI CC (14) or a P_* parameter (13), else 0
+// the SMK-37's faders (lnp_setobj_t fad[12], V5, lnp_song.c LNP_FD_CODE / LNP_FD_ARG): position i = A1..A4, B1..B4.
+//   fad[i] bits 0-4 its code (0: the factory's), bits 5-7 its number's bits 0-2; fad[8 + i/2] its bits 3-6 (low
+//   nibble for an even i). Codes: 1 OFF, 2 FILTER, 3 SPACE, 4 DUST, 5 PUNCH DEPTH, 6 MASTER, 7-10 KNOB 1-4, 11 MIDI CC
+//   (the CC), and per track t (0 SEL, 1-3 T1-T3, 4 DR): 12+t LEVEL, 17+t REVERB SEND, 22+t DELAY SEND, 27+t SOUND PARAM
+//   (a P_* id). The editor's model: {on, dest, track, arg}, dest an index of FAD_DEST
 export const FAD_DEST = ["OFF", "LEVEL", "FILTER", "SPACE", "DUST", "PUNCH DEPTH", "MASTER", "REVERB SEND", "DELAY SEND",
   "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4", "SOUND PARAM", "MIDI CC"];
 export const FAD_TRACK = ["SEL", "T1", "T2", "T3", "DR"];
-export const FAD_GLOBAL = new Set([0, 2, 3, 4, 5, 6]);           // (no track: the whole FM-1's)
+export const FAD_GLOBAL = new Set([0, 2, 3, 4, 5, 6, 9, 10, 11, 12, 14]);   // (no track: KNOB acts on the selected one, CC goes out on CONTROL)
 export const FAD_SOUND = 13, FAD_CC = 14, FADERS = 8;
+const FAD_PER_TRACK = { 1: 12, 7: 17, 8: 22, 13: 27 };            // dest -> its first code (track 0)
+export function fadCode(f) {
+  if (!f.on) return 0;
+  if (f.dest === 0) return 1;
+  if (f.dest >= 2 && f.dest <= 6) return f.dest;
+  if (f.dest >= 9 && f.dest <= 12) return f.dest - 2;
+  if (f.dest === FAD_CC) return 11;
+  return FAD_PER_TRACK[f.dest] + clamp(f.track, 0, 4);
+}
+export function fadOfCode(c, arg) {
+  if (c === 1) return { on: 1, dest: 0, track: 0, arg: 0 };
+  if (c >= 2 && c <= 6) return { on: 1, dest: c, track: 0, arg: 0 };
+  if (c >= 7 && c <= 10) return { on: 1, dest: c + 2, track: 0, arg: 0 };
+  if (c === 11) return { on: 1, dest: FAD_CC, track: 0, arg };
+  for (const [d, c0] of Object.entries(FAD_PER_TRACK)) if (c >= c0 && c < c0 + 5) return { on: 1, dest: +d, track: c - c0, arg: +d === FAD_SOUND ? arg : 0 };
+  return null;
+}
 export const fadFactory = (i) => (i < 4 ? { on: 0, dest: 1, track: i + 1, arg: 0 } : { on: 0, dest: [2, 3, 4, 5][i - 4], track: 0, arg: 0 });
 export const NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 export const SCALE = ["CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM", "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"];
@@ -153,11 +172,10 @@ export function decodeSetobj(b) {
 // the faders (V5): null for an object without them (an older firmware); a position the person never set is the factory's
 export function decodeFad(o, len = o.length) {
   if (len < LNP.SETOBJ.sizeFad) return null;
+  const F = LNP.SETOBJ.fad;
   return Array.from({ length: FADERS }, (_, i) => {
-    const a = o[LNP.SETOBJ.fad + 2 * i], b = o[LNP.SETOBJ.fad + 2 * i + 1];
-    if (!(a & 0x80)) return fadFactory(i);
-    const dest = (a & 15) < FAD_DEST.length ? a & 15 : 0;
-    return { on: 1, dest, track: Math.min((a >> 4) & 7, 4), arg: b & 127 };
+    const c = o[F + i] & 31, arg = (o[F + i] >> 5) | (((o[F + 8 + (i >> 1)] >> (4 * (i & 1))) & 15) << 3);
+    return (c && fadOfCode(c, arg)) || fadFactory(i);
   });
 }
 const fadSame = (x, y) => !!x && !!y && x.on === y.on && x.dest === y.dest && x.track === y.track && x.arg === y.arg;
@@ -188,10 +206,9 @@ export function encodeSetobj(d) {
   }
   if (d.fad && o.length >= S.sizeFad) d.fad.forEach((f, i) => {     // (only the positions the person changed)
     if (was.fad && fadSame(f, was.fad[i])) return;
-    const F = S.fad + 2 * i;
-    if (!f.on) { o[F] = 0; o[F + 1] = 0; return; }
-    const dest = clamp(f.dest, 0, FAD_DEST.length - 1), arg = dest === FAD_SOUND || dest === FAD_CC ? clamp(f.arg, 0, 127) : 0;
-    o[F] = 0x80 | dest | (FAD_GLOBAL.has(dest) ? 0 : clamp(f.track, 0, 4) << 4); o[F + 1] = arg;
+    const F = S.fad, c = fadCode(f), arg = c === 11 || c >= 27 ? clamp(f.arg, 0, 127) : 0, n = F + 8 + (i >> 1), sh = 4 * (i & 1);
+    o[F + i] = c | ((arg & 7) << 5);
+    o[n] = (o[n] & ~(15 << sh) & 0xFF) | ((arg >> 3) << sh);
   });
   d.scn.forEach((row, k) => row.forEach((c, j) => {
     const p = S.scn + (k * LNP.SCN + j) * LNP.SCN_SIZE;

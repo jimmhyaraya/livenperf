@@ -9,7 +9,7 @@ import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 import * as BK from "./backup.js";
 import { SoundEditor, groupsFor } from "./sound.js";
 
-export const EDITOR_VERSION = "0.3.3";
+export const EDITOR_VERSION = "0.3.4";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -400,29 +400,39 @@ function midiChannels(so) {
   ];
 }
 // the SMK-37's 4 faders x 2 banks (setlist object V5, shown only when INFO says SMK-37): destination, track, number
-let fadNames = null;                                     // (P_* labels for SOUND PARAM, from the unit's DESC: once)
+let fadNames = null;                                     // (SOUND PARAM's choices, from the unit's DESC: once)
+const P_SLEN = 29;                                       // (the P_* order never changes: Core Developer)
 function fadParamNames() {
   if (fadNames || !dev || !st.info) return;
   fadNames = {};
   const se = editorFor(), ids = Array.from({ length: st.info.pe0 }, (_, i) => i);
-  sq(async () => { const d = await se.describe(0, ids); for (const i of ids) if (d[i] && d[i].label) fadNames[i] = d[i].label; render(); });
+  sq(async () => {                                       // (as LNP_FD_POK: no list of names, a range of 16 or more, not LEN)
+    const d = await se.describe(0, ids);
+    for (const i of ids) if (d[i] && d[i].label && !d[i].names.length && d[i].max - d[i].min >= 16 && i !== P_SLEN) fadNames[i] = d[i].label;
+    render();
+  });
 }
 function fadersCard(so) {
   if (!so.fad || !st.info || st.info.board !== 1) return null;
   fadParamNames();
-  const pc = st.info.pcount || 71, pe0 = st.info.pe0 || 63;
-  const pname = (i) => (i >= pe0 ? "E" + (i - pe0 + 1) : (fadNames && fadNames[i]) || "P " + i);
+  const pe0 = st.info.pe0 || 63;
+  const params = (cur) => {                              // the unit's parameters a fader may move, then the engine's 8
+    const l = Object.entries(fadNames || {}).map(([i, n]) => [+i, n]);
+    for (let k = 0; k < 8; k++) l.push([pe0 + k, "ENGINE " + (k + 1)]);
+    if (!l.some(([i]) => i === cur)) l.unshift([cur, "P " + cur]);
+    return l;
+  };
   const tracks = [[0, T("fadSel")], [1, "T1"], [2, "T2"], [3, "T3"], [4, T("fadDrums")]];
   const rows = so.fad.map((f, i) => {
     const edit = (ch) => { so.fad[i] = { ...f, on: 1, ...ch }; render(); };
     const glob = FAD_GLOBAL.has(f.dest);
-    const arg = f.dest === FAD_SOUND ? sel(Array.from({ length: pc }, (_, k) => [k, pname(k)]), f.arg, (v) => edit({ arg: v }))
+    const arg = f.dest === FAD_SOUND ? sel(params(f.arg), f.arg, (v) => edit({ arg: v }))
       : f.dest === FAD_CC ? h("input", { type: "number", min: 0, max: 127, value: f.arg, onchange: (e) => edit({ arg: Math.max(0, Math.min(127, +e.target.value || 0)) }) })
       : "";
     return h("tr", {},
       h("td", {}, h("b", {}, (i < 4 ? "A" : "B") + ((i % 4) + 1)), f.on ? "" : h("span", { class: "note" }, " (" + T("fadFactory") + ")")),
       h("td", {}, sel(FAD_DEST.map((n, k) => [k, k === FAD_SOUND ? T("fadParam") : k === FAD_CC ? T("fadCc") : n]), f.dest,
-        (v) => edit({ dest: v, arg: v === FAD_CC ? (f.dest === FAD_CC ? f.arg : 1) : 0 }))),
+        (v) => edit({ dest: v, track: FAD_GLOBAL.has(v) ? 0 : f.track, arg: v === FAD_CC ? (f.dest === FAD_CC ? f.arg : 1) : v === FAD_SOUND ? (f.dest === FAD_SOUND ? f.arg : pe0) : 0 }))),
       h("td", {}, glob ? "" : sel(tracks, f.track, (v) => edit({ track: v }))),
       h("td", {}, arg),
       h("td", {}, f.on ? h("button", { class: "small", onclick: () => { so.fad[i] = fadFactory(i); render(); } }, T("fadReset")) : ""));

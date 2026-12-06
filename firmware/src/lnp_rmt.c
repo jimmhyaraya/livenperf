@@ -252,7 +252,7 @@ UI_SMALL static void lnp_graph_rmt(void)
     uint32_t i, top = lnp_rsel >= 7u ? lnp_rsel - 6u : 0u;
     if (!lnp_cch) {
         cv_text(14, 22, &FONT_S, "REMOTE OFF", C_DIM);
-        cv_text(14, 40, &FONT_S, "CTRL CHANNEL: GLO 3/8", C_DIM);
+        cv_text(14, 40, &FONT_S, "CTRL CHANNEL: GLO 3" LNP_GLO_OF, C_DIM);
         return;
     }
     for (i = top; i < top + 7u && i < LNP_RC; i++) {     /* (the lists' rule, Jim 2026-12-05: the picked row a bar, */
@@ -311,7 +311,7 @@ UI_SMALL static void lnp_knob_rmt(uint32_t g, uint32_t slot, int32_t steps)
             return;
         }
         lnp_rlrn = (uint16_t)(lnp_act_run ? !lnp_rlrn && lnp_cch : steps > 0 && lnp_cch);
-        ui_message(!lnp_cch ? "CTRL CH OFF: GLO 3/8" : lnp_rlrn ? "MOVE OR PRESS IT" : "LEARN OFF");
+        ui_message(!lnp_cch ? "CTRL CH OFF: GLO 3" LNP_GLO_OF : lnp_rlrn ? "MOVE OR PRESS IT" : "LEARN OFF");
         return;
     }
     if (slot == 1u)                                      /* CODE: OFF, C0..C127, N1..N127 (LEARN the way in) */
@@ -345,7 +345,7 @@ UI_SMALL static void lnp_graph_mch(void)
         cv_text(130, 4 + (int32_t)i * 17, &FONT_S, b, e[i] ? C_HI : C_DIM);
     }
     cv_text(14, 62, &FONT_S, "KEYS PLAY THE TRACK IN USE", C_GRAY);
-    cv_text(14, 80, &FONT_S, lnp_multi ? "MULTI: TRACK CH, GLO 5/8" : "ALL OTHER CHANNELS: IGNORED", C_DIM);
+    cv_text(14, 80, &FONT_S, lnp_multi ? "MULTI: TRACK CH, GLO 5" LNP_GLO_OF : "ALL OTHER CHANNELS: IGNORED", C_DIM);
 }
 UI_SMALL static void lnp_cols_mch(void)
 {
@@ -389,7 +389,7 @@ UI_SMALL static void lnp_graph_tch(void)
         if (song.g[i < 3u ? G_CH1 + i : G_DRCH] && LNP_CH_FREE((uint32_t)song.g[i < 3u ? G_CH1 + i : G_DRCH] - 1u))
             x = i;
     cv_text(14, 4, &FONT_S, lnp_multi ? "MULTI ON: EACH TRACK ALSO" : "MULTI OFF: KEYS ON PLAY ONLY", C_HI);
-    cv_text(14, 22, &FONT_S, lnp_multi ? "PLAYS FROM ITS CHANNEL" : "(MULTI: GLO 3/8)", C_GRAY);
+    cv_text(14, 22, &FONT_S, lnp_multi ? "PLAYS FROM ITS CHANNEL" : "(MULTI: GLO 3" LNP_GLO_OF ")", C_GRAY);
     cv_text(14, 44, &FONT_S, "MIDI OUT: EACH TRACK'S CH", C_GRAY);
     if (x < 4u) {                                        /* (UX Expert: said plainly, not an error; out still on it) */
         uint32_t c = (uint32_t)song.g[x < 3u ? G_CH1 + x : G_DRCH];

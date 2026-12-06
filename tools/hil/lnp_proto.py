@@ -72,14 +72,16 @@ def crc32(b):
 
 
 def parse_info(f):
-    """INFO's reply: the version string (ASCII up to the first byte < 32) and the LIVEnPERF tail (its last 3 bytes:
-    lnp_proto, LNP_VER, set_ver)."""
+    """INFO's reply: the version string (ASCII up to the first byte < 32) and the LIVEnPERF tail: lnp_proto, LNP_VER,
+    set_ver, and from 0.6 the board (0 FM-1, 1 SMK-37 Pro; set_ver is 3 or more, so a last byte of 0 / 1 is it)."""
     body = f[5:-1]
     z = body.index(0) if 0 in body else len(body)
     txt = bytes(b for b in body[:z] if 32 <= b < 127).decode("ascii", "replace")
-    return {"raw": list(body), "text": txt, "lnp_proto": body[-3] if len(body) >= 3 else None,
-            "song_ver": body[-2] if len(body) >= 3 else None, "set_ver": body[-1] if len(body) >= 3 else None,
-            "test_build": "-test" in txt}
+    nb = len(body) >= 4 and body[-1] <= 1
+    t = body[:-1] if nb else body
+    return {"raw": list(body), "text": txt, "lnp_proto": t[-3] if len(t) >= 3 else None,
+            "song_ver": t[-2] if len(t) >= 3 else None, "set_ver": t[-1] if len(t) >= 3 else None,
+            "board": (body[-1] if nb else 0), "test_build": "-test" in txt}
 
 
 def parse_stats(f):

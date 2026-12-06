@@ -302,7 +302,7 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
     for (i = 0; i < n; i++) {
         int32_t x = l[i], y = r[i], wl = x, wr = y, m = (x + y) >> 1;
         int32_t fx = punch.cur;
-        uint32_t target = want == fx ? 32767u : 0u;
+        uint32_t target = want == fx ? LNP_PUNCH_WET() : 0u;   /* (LIVEnPERF: PUNCH DEPTH, lnp_core.h) */
         if (!punch_owns(fx, punch.w))                   /* (a held loop keeps its material) */
             punch_ring[punch.w & (PUNCH_N - 1u)] = (int16_t)clamp(m >> 3, -32768, 32767);
         switch (fx) {
@@ -429,10 +429,10 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
             wl = wr = punch_ring_fx(fx);
             break;
         }
-        if ((uint32_t)punch.g < target)
-            punch.g = punch.g + pstep > 32767 ? 32767 : punch.g + pstep;
+        if ((uint32_t)punch.g < target)                 /* (LIVEnPERF: to the target, not past it; 32767 / 0 as before) */
+            punch.g = (uint32_t)(punch.g + pstep) > target ? (int32_t)target : punch.g + pstep;
         else if ((uint32_t)punch.g > target)
-            punch.g = punch.g < pstep ? 0 : punch.g - pstep;
+            punch.g = (uint32_t)punch.g < target + (uint32_t)pstep ? (int32_t)target : punch.g - pstep;
         l[i] = x + ((((wl - x) >> 3) * (punch.g >> 3)) >> 9);   /* (no 32-bit overflow) */
         r[i] = y + ((((wr - y) >> 3) * (punch.g >> 3)) >> 9);
         punch.w++;

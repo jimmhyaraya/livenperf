@@ -123,8 +123,12 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
 }
 /* GLO's pages, what each is for, in the footer in place of the track's sound (Jim, UX Expert 2026-12-05): by the
  * page's place in GLO, 1..8 (14 letters at most; the MIDI pages' names may change with their redesign) */
-static const char *const LNP_GLO_TI[8] = {"CLICK + SYNC", "LIVE TIMING", "MIDI CHANNELS", "MIDI OPTIONS",
-                                          "TRACK CH MULTI", "PEDAL MAP", "REMOTE MAP", "DEVICE SETUP"};
+static const char *const LNP_GLO_TI[] = {"CLICK + SYNC", "LIVE TIMING", "MIDI CHANNELS", "MIDI OPTIONS",
+                                         "TRACK CH MULTI", "PEDAL MAP", "REMOTE MAP",
+#if BOARD_SMK37
+                                         "FADERS",                       /* (the SMK-37's, lnp_smk.c) */
+#endif
+                                         "DEVICE SETUP"};
 /* QA 9: the footer names a song's sound as the song pages do ("RESO PLU"), not by its SLOOP preset; the drums too */
 UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
 {
@@ -360,7 +364,7 @@ UI_SMALL static void lnp_graph_ped(void) /* 8: the pedal's map, every action */
     int32_t row;
     if (!lnp_mch) {
         cv_text(14, 22, &FONT_S, "PEDAL CH OFF", C_DIM);
-        cv_text(14, 40, &FONT_S, "SET IT IN GLO 3/8", C_DIM);
+        cv_text(14, 40, &FONT_S, "SET IT IN GLO 3" LNP_GLO_OF, C_DIM);
         return;
     }
     for (row = 0; row < (int)LNP_PA; row++) {            /* (the lists' rule: the picked one a bar) */
@@ -562,6 +566,9 @@ UI_SMALL static void lnp_graph(uint32_t g)
         break;
     case GR_LPED: lnp_graph_ped(); break;
     case GR_LRMT: lnp_graph_rmt(); break;
+#if BOARD_SMK37
+    case GR_LFAD: lnp_graph_fad(); break;
+#endif
     case GR_LMCH: lnp_graph_mch(); break;
     case GR_LTCH: lnp_graph_tch(); break;
     case GR_LSND: lnp_graph_snd(); break;
@@ -875,6 +882,9 @@ UI_SMALL static void lnp_columns(uint32_t g)
         break;
     case GR_LPED: lnp_cols_ped(); break;
     case GR_LRMT: lnp_cols_rmt(g); break;
+#if BOARD_SMK37
+    case GR_LFAD: lnp_cols_fad(); break;
+#endif
     case GR_LMCH: lnp_cols_mch(); break;
     case GR_LTCH: lnp_cols_tch(); break;
     case GR_LLIB: lnp_cols_lib(); break;
@@ -1455,7 +1465,7 @@ UI_SMALL static void lnp_knob_ped(uint32_t slot, int32_t steps) /* 8: ACTION, TY
     }
     if (slot == 3u) {                                /* right: the next press on the Show channel; left: not */
         lnp_plearn = (uint8_t)(lnp_act_run ? !lnp_plearn && lnp_mch : steps > 0 && lnp_mch);   /* (SAVE: on / off) */
-        ui_message(!lnp_mch ? "PEDAL CH: GLO 3/8" : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
+        ui_message(!lnp_mch ? "PEDAL CH: GLO 3" LNP_GLO_OF : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
         return;
     }
     if (slot != 1u)
@@ -1537,6 +1547,9 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
     case GR_LSND: lnp_knob_snd(slot, steps); break;
     case GR_LPED: lnp_knob_ped(slot, steps); break;
     case GR_LRMT: lnp_knob_rmt(g, slot, steps); break;
+#if BOARD_SMK37
+    case GR_LFAD: lnp_knob_fad(slot, steps); break;
+#endif
     case GR_LMCH: lnp_knob_mch(slot, steps); break;
     case GR_LSETUP:                                      /* KNOB 1: the remote's knobs (ABS, REL 64, REL 2C) */
         if (slot == 0u) {

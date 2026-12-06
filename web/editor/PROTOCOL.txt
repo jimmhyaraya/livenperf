@@ -11,15 +11,18 @@ request). LIVEnPERF adds:
 2. Backup objects (BK_LIST 34, BK_GET 35, BK_PUT 36), as stored in flash (firmware/src/lnp_song.c):
      40       the setlist object, lnp_setobj_t: the set, every song's parts, the user grooves, the pedal map,
               QUANT / COUNT IN, the SHOW channel (V3 3,772 B); + rmt[56], the MIDI remote's map and 0.5's channels
-              (V4 3,828 B); + fad[16], the SMK-37's faders (V5 3,844 B, the same object on both boards: unused on
-              the FM-1). The editor reads and writes all three; any other length is left alone (read only).
-              fad: 2 bytes per position A1..A4, B1..B4. fad[2i] bit 7 set = the person's, bits 0-3 destination
-              (0 OFF, 1 LEVEL, 2 FILTER, 3 SPACE, 4 DUST, 5 PUNCH DEPTH, 6 MASTER, 7 REVERB SEND, 8 DELAY SEND,
-              9-12 KNOB 1-4, 13 SOUND PARAM, 14 MIDI CC), bits 4-6 track (0 SEL, 1-3 T1-T3, 4 DR); bit 7 clear =
-              the factory's (A: LEVEL T1, T2, T3, DR; B: FILTER, SPACE, DUST, PUNCH DEPTH). fad[2i+1] = the CC (14)
-              or the P_* id (13), else 0. The editor writes only the positions the person changed. A V4 object
-              written to a V5 unit sets the faders to the factory's (a full restore of an older backup does this);
-              opening a file without faders in the editor keeps the unit's.
+              (V4 3,828 B); + fad[12], the SMK-37's faders (V5 3,840 B = the storage's payload limit, ST_PAYLOAD_MAX;
+              the same object on both boards: unused on the FM-1). The editor reads and writes all three; any other
+              length is left alone (read only). fad (lnp_song.c LNP_FD_CODE / LNP_FD_ARG), positions i = 0..7
+              (A1..A4, B1..B4): fad[i] bits 0-4 the code (0 = the factory's), bits 5-7 the number's bits 0-2;
+              fad[8 + i/2] the number's bits 3-6 (low nibble for an even i, high for an odd one). Codes: 1 OFF,
+              2 FILTER, 3 SPACE, 4 DUST, 5 PUNCH DEPTH, 6 MASTER, 7-10 KNOB 1-4 (the selected track, its open page),
+              11 MIDI CC (number = the CC, sent on the CONTROL channel); per track t (0 SEL, 1-3 T1-T3, 4 DR):
+              12+t LEVEL, 17+t REVERB SEND, 22+t DELAY SEND, 27+t SOUND PARAM (number = a P_* id: below P_E0 without
+              a list of names, a range of 16 or more and not P_SLEN, or P_E0..P_E7; else rc 2, LNP_FD_POK). Factory:
+              A = 13-16 (LEVEL T1, T2, T3, DR), B = 2-5. The editor writes only the positions the person changed.
+              A V4 object (3,828 B) written to a V5 unit keeps the unit's faders (firmware); opening a file without
+              faders in the editor keeps the unit's too.
      41 + b   song bank b (b = 0..8): songs 3b, 3b+1, 3b+2, 3 x lnp_song_t = 3,840 B. An empty song is all zeros.
    BK_LIST lists 40..49 (length 0: never saved). Before its snapshot the FM-1 saves what is pending (stopped and not
    in SHOW only).
