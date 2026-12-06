@@ -30,4 +30,5 @@ Layers (everything above the transport is the same in the web and in the native 
   #core/...             the web editor's modules (web/editor/js: format, proto, store, backup, mock, i18n), shared
                         as they are through an import map. Their owner is Web Developer; they are not copied here.
 
+Licence: GPL-3.0-only OR MIT (LICENSING-APP.txt, ARAMAR SpA). The emulator stays GPL-3.0 only.
 Tests: node --import ./test/register.mjs test/app.mjs   (publish.sh runs them, then writes docs/app)

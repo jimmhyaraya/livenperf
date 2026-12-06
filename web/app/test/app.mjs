@@ -39,9 +39,9 @@ await test("cable out -> lost at once; cable in -> ready again by itself", async
 await test("silent device (port open, no answers) -> lost by the heartbeat, back when it answers", async () => {
   const be = demoBackend({ latency: 1 }), c = new Connection(be, fast);
   c.start(); await until(() => c.ready);
-  const send = be.device.send; be.device.send = () => {};
+  be.silence(true);
   await until(() => c.state === "lost", 3000, "heartbeat loss");
-  be.device.send = send; await until(() => c.ready, 3000, "back");
+  be.silence(false); await until(() => c.ready, 3000, "back");
   c.stop();
 });
 
@@ -179,5 +179,24 @@ await test("the emulator's port (any name) is tried; a USB port with a stranger'
   assert.deepEqual(candidates([{ id: 1, name: "IAC Bus" }, { id: 2, name: "FM-1" }, { id: 3, name: "USB-MIDI" }]).map((p) => p.id), [2, 3]);
   const be = demoBackend({ latency: 0 }); be.kind = "emu"; const list = be.list; be.list = async () => (await list()).map((p) => ({ ...p, name: "Emulator 0.5" }));
   const c = new Connection(be, fast); c.start(); await until(() => c.ready); c.stop();
+});
+console.log(`app: ${n} tests passed (total)`);
+await test("PING status: playing / SHOW known; older firmware unknown", async () => {
+  const be = demoBackend({ latency: 0 }), c = new Connection(be, fast);
+  c.start(); await until(() => c.ready);
+  assert.deepEqual(c.dev, { playing: false, show: false }); assert.ok(c.quiet);
+  be.device.playing = true; await until(() => c.dev && c.dev.playing, 2000, "playing seen");
+  assert.ok(!c.quiet);
+  be.device.playing = false; be.device.show = true; await until(() => c.dev && c.dev.show && !c.dev.playing, 2000, "show seen");
+  c.stop();
+  const old = demoBackend({ latency: 0, oldPing: true }), c2 = new Connection(old, fast);
+  c2.start(); await until(() => c2.ready); assert.equal(c2.dev, null); assert.ok(!c2.quiet); c2.stop();
+});
+await test("the backup stops when the music starts", async () => {
+  const be = demoBackend({ latency: 2 }), c = new Connection(be, fast), h = new History(memoryKv());
+  c.start(); await until(() => c.ready);
+  setTimeout(() => { be.device.playing = true; }, 30);
+  await assert.rejects(h.take(c.rq, c.info, c.name, () => {}, async () => !(await c.stillQuiet())), (e) => e.key === "stopped");
+  c.stop();
 });
 console.log(`app: ${n} tests passed (total)`);

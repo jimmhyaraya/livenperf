@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: GPL-3.0-only OR MIT
 // LIVEnPERF Companion: the automatic backup. On every connection the FM-1's objects (the same list as the web
 // editor's full backup, file version 2) are kept on the phone, with history:
 //   - only what changed is read: each object is stored once per CRC ("blob/<id>/<crc>/<len>"), so a connection that
@@ -40,7 +40,8 @@ export class History {
     const total = need.reduce((s, it) => s + it.len, 0) || 1;
     let done = 0;
     for (const it of need) {
-      if (shouldStop()) throw Object.assign(new Error("stopped"), { key: "stopped" });
+      // (asked before each object: a PING, so the music starting is seen at once)
+      if (await shouldStop()) throw Object.assign(new Error("stopped"), { key: "stopped" });
       const d = await bkRead(rq, it, (n) => progress((done += n) / total));
       await this.kv.put(blobKey(it), d);
     }

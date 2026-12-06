@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: GPL-3.0-only OR MIT
 // LIVEnPERF Companion: the native backend, for the app built with Capacitor. The native side is a plugin named
 // "LnpMidi" (one per platform: CoreMIDI on iOS, android.media.midi on Android) with this contract (docs: NATIVE.txt):
 //   list()                 -> {ports: [{id: string, name: string}]}     ports with an input and an output, connected

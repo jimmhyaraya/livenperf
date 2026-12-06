@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: GPL-3.0-only OR MIT
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
@@ -15,7 +15,7 @@ import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
 
-export const APP_VERSION = "0.1.0";
+export const APP_VERSION = "0.1.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-app-lang") || "en";      // (Jim: English by default, Spanish only when chosen)
 const T = (k, v) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split(`{${a}}`).join(b); return s; };
@@ -84,30 +84,53 @@ function connect(m, fromClick) {
   if (conn) { conn.stop(); conn = null; }
   backend = pickBackend(m);
   if (m === "usb" && !backend.available()) { banner("noMidiHere", null, "warn"); backend = null; header(); render(); return; }
-  if (m === "emu") { try { backend.launch(); } catch (e) { if (fromClick) bannerErr(e); } }
+  if (m === "emu" && fromClick) { try { backend.launch(); } catch (e) { bannerErr(e); } }
   localStorage.setItem("lnp-app-mode", m);
   conn = new Connection(backend);
   conn.on("state", (s) => {
     header();
-    if (s === "lost") banner("stLost", null, "warn");
+    if (backend && backend.kind === "emu" && s !== "ready") banner("emuHint", null, "warn", () => [h("button", { class: "small", onclick: openEmu }, T("openEmu"))]);
+    else if (s === "lost") banner("stLost", null, "warn");
     else if (s === "searching" && conn.err && conn.err !== "noDevice") banner(conn.err, null, "warn");
     if (s !== "ready") render();
   });
   conn.on("ready", onReady);
+  conn.on("status", onStatus);
   conn.start();
   if (fromClick) tab = "set";
   header(); render();
 }
+function openEmu() { if (backend && backend.kind === "emu") { try { backend.launch(); } catch (e) { bannerErr(e); } } else connect("emu", true); }
 function disconnect() { if (conn) conn.stop(); conn = null; backend = null; localStorage.removeItem("lnp-app-mode"); header(); render(); }
 
 // every connection: read the FM-1 (merged with what the app kept), then back it up. Nothing is written.
+// Reading everything (BK_LIST) costs the FM-1 tens of ms of screen and buttons (Core Developer, 2026-12-06): it is
+// done only when the FM-1 says it is stopped and not in SHOW; while it plays the app waits; with a firmware that does
+// not say (PING without its status byte) only when the person taps READ.
+let needRead = false, backedConn = null;
 async function onReady() {
   const c = conn;
+  banner(null);
+  needRead = true;
+  if (c.quiet) return readNow(c);
+  if (c.dev) banner("waitStop", null, "warn");
+  render();
+}
+function onStatus(d) {
+  const c = conn;
+  if (!c || !c.ready) return;
+  if (needRead && c.quiet) readNow(c);
+  else if (!needRead && c.quiet && backedConn !== c && backingUp == null && !busy) autoBackup(c);
+  else if (needRead && d) { banner("waitStop", null, "warn"); render(); }
+}
+async function readNow(c = conn, manual = false) {
+  if (!c || !c.ready || busy) return;
+  if (c.dev && !c.quiet) { banner(c.dev.show ? "showMode" : "playing", null, "warn"); return; }
   banner(null);
   try {
     busy = "read";
     const r = await readMerged(c.rq, st, (f) => progress(f));
-    progress(null); busy = null;
+    progress(null); busy = null; needRead = false;
     conflicts = r.conflicts;
     if (conflicts.length) banner("conflict", { list: conflicts.map(objName).join(", ") }, "warn", () => [
       h("button", { class: "small", onclick: () => { takeDevice(st, conflicts); conflicts = []; changed(); banner(null); } }, T("takeFm1")),
@@ -115,15 +138,17 @@ async function onReady() {
     else if (r.took.length) banner("took", { list: r.took.map(objName).join(", ") }, "ok");
     await saveWork(kv, st);
     render();
-    await autoBackup(c);
+    await autoBackup(c, manual);
   } catch (e) { progress(null); busy = null; if (conn === c && c.ready) bannerErr(e); render(); }
 }
-async function autoBackup(c = conn) {
+async function autoBackup(c = conn, manual = false) {
   if (!c || !c.ready || backingUp != null) return;
+  if (!c.quiet && !(manual && !c.dev)) { if (manual) banner(c.dev && c.dev.show ? "showMode" : "playing", null, "warn"); return; }
   backingUp = 0; render();
   try {
-    const r = await hist.take(c.rq, c.info, c.name, (f) => { backingUp = f; renderSub(); }, () => !c.ready);
-    lastSnap = r.snap;
+    // (it stops if the music starts or SHOW comes on: the next quiet moment takes it again)
+    const r = await hist.take(c.rq, c.info, c.name, (f) => { backingUp = f; renderSub(); }, async () => !(await c.stillQuiet()));
+    lastSnap = r.snap; backedConn = c;
   } catch (e) { if (c.ready && e.key !== "stopped") bannerErr(e); }
   finally { backingUp = null; render(); }
 }
@@ -141,7 +166,7 @@ function renderSub() {
   const e = document.querySelector("#sub");
   if (!e) return;
   const n = setSlots().length;
-  e.textContent = T("songsN", { n }) + " · " + (backingUp != null ? T("backingUp", { p: Math.round(backingUp * 100) }) : lastSnap ? T("backedAgo", { t: ago(lastSnap.seen || lastSnap.date) }) : T("notBacked"));
+  e.textContent = T(n === 1 ? "songs1" : "songsN", { n }) + " · " + (backingUp != null ? T("backingUp", { p: Math.round(backingUp * 100) }) : lastSnap ? T("backedAgo", { t: ago(lastSnap.seen || lastSnap.date) }) : T("notBacked"));
 }
 function viewSet() {
   const slots = setSlots(), lib = st.songs.filter((s) => s.used && !slots.includes(s.slot));
@@ -151,6 +176,7 @@ function viewSet() {
   return [
     h("h1", {}, T("setlist")), h("p", { class: "sub", id: "sub" }),
     !st.source && !conn ? h("p", { class: "muted" }, T("choose")) : null,
+    conn && conn.ready && needRead && !busy ? h("button", { class: "primary", style: "width:100%;margin-bottom:12px", onclick: () => readNow(conn, true) }, T("readFm1")) : null,
     st.source && !slots.length ? h("p", { class: "muted" }, T("emptySet")) : null,
     h("div", { class: "list" }, slots.map((k, i) => {
       const s = st.songs[k];
@@ -162,7 +188,7 @@ function viewSet() {
           h("button", { title: T("remove"), onclick: () => { st.setobj.set.slot = st.setobj.set.slot.filter((x) => x !== k); changed(); } }, "✕"))
           : [h("span", { class: "b" }, s.bpm), h("span", { class: "k" }, keyLabel(s))]);
     })),
-    ordering && lib.length ? [h("h2", {}, T("library")), h("div", { class: "list" }, lib.map((s) =>
+    (ordering || !slots.length) && lib.length ? [h("h2", {}, T("library")), h("div", { class: "list" }, lib.map((s) =>
       h("div", { class: "row lib" }, h("span", { class: "nm" }, s.name || "S" + String(s.slot + 1).padStart(2, "0")), h("span", { class: "b" }, s.bpm),
         h("button", { class: "small", disabled: st.setobj.set.slot.length >= LNP.SETMAX, onclick: () => { st.setobj.set.slot = [...st.setobj.set.slot, s.slot]; changed(); } }, "+ " + T("add")))))] : null,
     st.source ? h("div", { class: "bar" },
@@ -172,6 +198,7 @@ function viewSet() {
 }
 async function send() {
   if (!conn || !conn.ready) { banner("offline", null, "warn"); return; }
+  if (conn.dev && !conn.quiet) { banner(conn.dev.show ? "showMode" : "playing", null, "warn"); return; }   // (not even asked)
   busy = "send"; render();
   try {
     await conn.write((rq) => st.send(rq, (f) => progress(f)));
@@ -218,7 +245,7 @@ async function viewBackup() {
     let sounds = false;
     box.append(h("div", { class: "card snap" },
       h("span", { class: "t" }, new Date(s.date).toLocaleString(lang === "es" ? "es-CL" : "en-US", { dateStyle: "medium", timeStyle: "short" }) + (i === 0 && conn && conn.ready ? " · " + T("current") : "")),
-      h("span", { class: "m" }, [s.device, s.firmware, T("objects", { n: s.objects.length, kb })].filter(Boolean).join(" · ")),
+      h("span", { class: "m" }, [s.device, T("objects", { n: s.objects.length, kb })].filter(Boolean).join(" · ")),
       h("div", { class: "acts" },
         h("button", { class: "small", onclick: async () => download(await hist.toFile(s), `livenperf-backup-${new Date(s.date).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`) }, T("saveFile")),
         i > 0 || !(conn && conn.ready) ? [
@@ -226,13 +253,14 @@ async function viewBackup() {
           h("button", { class: "small outline", disabled: !(conn && conn.ready), onclick: () => doRestore(s, sounds) }, T("restore"))] : null)));
   });
   return [h("h1", {}, T("history")), h("p", { class: "sub" }, T("historyNote", { n: KEEP })),
-    h("div", { class: "bar", style: "position:static" }, h("button", { disabled: !(conn && conn.ready) || backingUp != null, onclick: () => autoBackup() }, T("backupNow"))), box];
+    h("div", { class: "bar", style: "position:static" }, h("button", { disabled: !(conn && conn.ready) || backingUp != null, onclick: () => autoBackup(conn, true) }, T("backupNow"))), box];
 }
 async function doRestore(s, sounds) {
+  if (conn.dev && !conn.quiet) { banner(conn.dev.show ? "showMode" : "playing", null, "warn"); return; }
   if (!confirm(T("restoreAsk"))) return;
   busy = "restore";
   try {
-    await autoBackup();                                       // (what the FM-1 has now is kept first)
+    await autoBackup(conn, true);                             // (what the FM-1 has now is kept first)
     const m = await hist.objects(s);
     const keys = sounds ? ["gSongs", "gSounds", "gSamples"] : ["gSongs"];
     const out = await conn.write((rq) => restore(rq, m, keys, (f) => progress(f)));
@@ -252,7 +280,8 @@ function viewMore() {
   return [
     h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build @BUILD@" })),
     h("div", { class: "conn" },
-      conn ? h("button", { onclick: disconnect }, T("disconnect")) : [
+      conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
+        h("button", { onclick: disconnect }, T("disconnect"))] : [
         h("button", { class: "primary", onclick: () => connect("usb", true), disabled: !can }, T("connectUsb")),
         !can ? h("p", { class: "hint" }, T("noMidiHere")) : null,
         nativeBackend().available() ? null : h("button", { onclick: () => connect("emu", true) }, T("useEmu")),
@@ -263,7 +292,7 @@ function viewMore() {
       h("button", { onclick: () => { lang = lang === "en" ? "es" : "en"; localStorage.setItem("lnp-app-lang", lang); header(); if (bannerAgain) bannerAgain(); render(); } }, lang === "en" ? "Español" : "English")),
     h("p", {}, T("about")),
     h("p", {}, h("a", { href: "../manual/" }, T("manual")), " · ", h("a", { href: "../editor/" }, T("editor"))),
-    h("p", { class: "hint" }, "GPL-3.0 · LIVEnPERF"),
+    h("p", { class: "hint" }, "LIVEnPERF · GPL-3.0 or MIT · © 2026 ARAMAR SpA"),
   ];
 }
 function download(obj, name) {
@@ -315,7 +344,7 @@ async function main() {
   setInterval(renderSub, 30000);
   header();
   const m = mode();
-  if (m === "usb" || m === "demo") connect(m, false);        // (the emulator needs a click to open its window)
+  if (m) connect(m, false);                                  // (the emulator: its window needs a click, offered in the banner)
   else if (!st.source) tab = "more";
   header(); render();
 }

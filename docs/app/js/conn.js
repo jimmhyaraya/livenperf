@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: GPL-3.0-only OR MIT
 // LIVEnPERF Companion: the connection to the FM-1, built for the stage:
 //   - finds the FM-1 among the backend's ports (INFO with the LIVEnPERF door), and keeps it;
 //   - notices a lost cable at once (port closed) or within ~4 s (no answer to a PING while idle);
@@ -8,7 +8,7 @@
 //
 // states: "off" (not started) | "searching" (no FM-1 yet) | "ready" | "lost" (had one, looking for it again)
 import { Link, readInfo, req } from "#core/proto.js";
-import { candidates } from "./midi/port.js?v=6c1e057a";
+import { candidates } from "./midi/port.js?v=e1dd6c20";
 
 const HEARTBEAT_MS = 2000, HEARTBEAT_MISSES = 2, LOOK_MS = [1000, 2000, 3000, 5000];
 
@@ -19,10 +19,11 @@ export class Connection {
     this.info = null; this.port = null; this.link = null; this.name = "";
     this.err = null;                                  // why the last look found nothing (key), for the screen
     this.writing = 0;
-    this.inflight = 0;                                // requests of the app on the wire or queued
+    this.inflight = 0;
+    this.dev = null;                                  // {playing, show} from PING's status byte; null: firmware without it                                // requests of the app on the wire or queued
     this.lastRx = 0;
     this.opts = { heartbeat: HEARTBEAT_MS, look: LOOK_MS, ...opts };
-    this.h = { state: new Set(), push: new Set(), ready: new Set() };
+    this.h = { state: new Set(), push: new Set(), ready: new Set(), status: new Set() };
     this._looking = false; this._timer = null; this._beat = null; this._tries = 0; this._gen = 0;
     this._unsub = null;
   }
@@ -92,6 +93,8 @@ export class Connection {
       if (gen !== this._gen) { link.close(); port.close(); return false; }
       this.port = port; this.link = link; this.info = info; this.name = p.name; this.err = null;
       this.lastRx = Date.now();
+      try { this.setDev(await link.request(req.ping(), { timeout: 800, retries: 1 })); } catch { this.dev = null; }
+      if (gen !== this._gen) { link.close(); port.close(); this.port = this.link = null; return false; }
       this.beat();
       this.set("ready");
       this.emit("ready", info);
@@ -116,11 +119,28 @@ export class Connection {
     this._beat = setInterval(async () => {
       const link = this.link;
       if (!link || this.inflight || this.writing) return;   // (counted here: the Link's insides are not ours)
-      if (Date.now() - this.lastRx < this.opts.heartbeat) { misses = 0; return; }
-      try { await link.request(req.ping(), { timeout: 800, retries: 0 }); misses = 0; }
+      if (Date.now() - this.lastRx < this.opts.heartbeat && this.dev && !this.dev.playing && !this.dev.show) { misses = 0; return; }   // (while it plays: asked every beat, to know when it stops)
+      try { this.setDev(await link.request(req.ping(), { timeout: 800, retries: 0 })); misses = 0; }
       catch { if (this.link === link && ++misses >= HEARTBEAT_MISSES) this.lose(); }
     }, this.opts.heartbeat);
   }
+  // PING's reply: [0] (older firmware) or [0, status]: bit 0 playing, bit 1 SHOW (proposed to Core Developer 2026-12-06)
+  setDev(a) {
+    const d = a && a.length > 1 ? { playing: !!(a[1] & 1), show: !!(a[1] & 2) } : null;
+    const was = JSON.stringify(this.dev);
+    this.dev = d;
+    if (JSON.stringify(d) !== was) this.emit("status", d);
+    return d;
+  }
+  async status() {
+    if (!this.link) return null;
+    return this.setDev(await this.link.request(req.ping(), { timeout: 800, retries: 1 }));
+  }
+  // reading everything (LIST) costs the FM-1 tens of ms of screen and buttons: only when it says it is stopped and
+  // not in SHOW. Unknown (older firmware): only when the person asks.
+  // for long reads: false as soon as the FM-1 plays, goes to SHOW or is gone (asks it: the heartbeat waits while busy)
+  async stillQuiet() { if (!this.ready) return false; if (!this.dev) return true; try { await this.status(); } catch { return false; } return this.quiet; }
+  get quiet() { return !!this.dev && !this.dev.playing && !this.dev.show; }
   // the request function every module of the editor takes (store.read, bkList, capture...)
   rq = (r, o) => {
     if (!this.link) return Promise.reject(Object.assign(new Error("offline"), { key: "offline" }));

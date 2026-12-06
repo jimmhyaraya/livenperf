@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: GPL-3.0-only OR MIT
 // LIVEnPERF Companion: the MIDI transport, swappable. Everything above this layer (the connection, the protocol, the
 // screens) talks only to a Backend and the Ports it opens, so the same code runs on the web today and inside the
 // native app later (Capacitor + one small MIDI module per platform: CoreMIDI on iOS, android.media.midi on Android).

@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: GPL-3.0-only OR MIT
 # LIVEnPERF Companion (web): run the tests, then copy the app to docs/app (GitHub Pages: /app/).
 #   sh web/app/publish.sh          (OUT=dir to put it elsewhere)
 # The web editor's modules (web/editor/js, Web Developer's) are copied as they are into core-BUILD/: one source of
@@ -13,7 +13,7 @@ BUILD=$(cat index.html manifest.webmanifest css/*.css js/*.js js/midi/*.js pick.
 rm -rf "$OUT"
 mkdir -p "$OUT/css" "$OUT/js/midi" "$OUT/core-$BUILD"
 sed -e "s/@BUILD@/$BUILD/g" -e "s#\"\.\./editor/js/\"#\"./core-$BUILD/\"#" index.html > "$OUT/index.html"
-cp css/*.css "$OUT/css/"; cp manifest.webmanifest pick.svg "$OUT/"
+cp css/*.css "$OUT/css/"; cp manifest.webmanifest pick.svg "$OUT/"; cp ../../LICENSING-APP.txt "$OUT/LICENSE.txt"
 for f in js/*.js js/midi/*.js; do
   sed -e "s/@BUILD@/$BUILD/g" -e "s/\(from \"\.\.\{0,1\}\/[a-z0-9/]*\.js\)\"/\1?v=$BUILD\"/g" "$f" > "$OUT/$f"
 done

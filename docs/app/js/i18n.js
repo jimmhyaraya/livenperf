@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: GPL-3.0-only OR MIT
 // LIVEnPERF Companion: texts. English by default; Spanish only when chosen (Jim, 2026-12-06). The device's error
 // keys (playing, showMode, invalid, stale...) come from the web editor's i18n.js, so both say the same.
 import { STR as ED } from "#core/i18n.js";
@@ -12,8 +12,10 @@ const EN = {
   noMidiHere: "This browser cannot talk to MIDI devices (Web MIDI). Use Chrome on Android or Chrome / Edge on a computer. On iPhone the native app will do it. The Demo works here.",
   popup: "The browser blocked the emulator's window. Allow pop-ups for this site and tap Emulator again.",
   offline: "The FM-1 is not connected. Your changes stay in the app.", busy: "Another transfer is running. Try again in a moment.",
-  setlist: "SETLIST", songsN: "{n} songs", backedAgo: "backed up {t}", notBacked: "no backup yet", backingUp: "backing up… {p}%",
-  emptySet: "The setlist is empty. Add songs from the library below.",
+  setlist: "SETLIST", songsN: "{n} songs", songs1: "1 song", readFm1: "READ FM-1",
+  waitStop: "The FM-1 is playing or in SHOW: the app reads and backs it up when it stops, so the show is never slowed down.",
+  emuHint: "Turn the emulator on (Power on in its window).", openEmu: "Open the emulator", backedAgo: "backed up {t}", notBacked: "no backup yet", backingUp: "backing up… {p}%",
+  emptySet: "The setlist is empty. Add songs from the library.",
   library: "Library (songs not in the set)", add: "Add", order: "ORDER", done: "DONE",
   send: "SEND TO FM-1", sendN: "SEND TO FM-1 ({n})", sending: "Sending… {p}%", sent: "Sent to the FM-1.", nothing: "Nothing to send.",
   reading: "Reading the FM-1… {p}%", restored: "Your changes from last time are back (not sent yet).",
@@ -43,8 +45,10 @@ const ES = {
   noMidiHere: "Este navegador no puede hablar con equipos MIDI (Web MIDI). Usa Chrome en Android o Chrome / Edge en un computador. En iPhone lo hará la app nativa. La Demo funciona aquí.",
   popup: "El navegador bloqueó la ventana del emulador. Permite ventanas emergentes para este sitio y toca Emulador otra vez.",
   offline: "El FM-1 no está conectado. Tus cambios quedan en la app.", busy: "Hay otra transferencia en curso. Intenta en un momento.",
-  setlist: "SETLIST", songsN: "{n} canciones", backedAgo: "respaldado {t}", notBacked: "sin respaldo aún", backingUp: "respaldando… {p}%",
-  emptySet: "El setlist está vacío. Agrega canciones de la biblioteca de abajo.",
+  setlist: "SETLIST", songsN: "{n} canciones", songs1: "1 canción", readFm1: "LEER FM-1",
+  waitStop: "El FM-1 está sonando o en SHOW: la app lo lee y respalda cuando se detenga, para no frenar el show.",
+  emuHint: "Enciende el emulador (Power on en su ventana).", openEmu: "Abrir el emulador", backedAgo: "respaldado {t}", notBacked: "sin respaldo aún", backingUp: "respaldando… {p}%",
+  emptySet: "El setlist está vacío. Agrega canciones de la biblioteca.",
   library: "Biblioteca (canciones fuera del set)", add: "Agregar", order: "ORDENAR", done: "LISTO",
   send: "ENVIAR AL FM-1", sendN: "ENVIAR AL FM-1 ({n})", sending: "Enviando… {p}%", sent: "Enviado al FM-1.", nothing: "No hay nada que enviar.",
   reading: "Leyendo el FM-1… {p}%", restored: "Volvieron tus cambios de la vez anterior (aún sin enviar).",
