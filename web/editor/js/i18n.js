@@ -85,6 +85,7 @@ export const STR = {
 // the full backup (js/backup.js)
 Object.assign(STR.en, {
   tabBackup: "Backup",
+  emuRestarted: "The emulator started again (reloaded or reset): its memory may have changed. Read from it before you send.",
   rsPlaying: "The FM-1 is playing. Stop the music and restore again.", rsShow: "The FM-1 is in SHOW: nothing is saved there. Leave SHOW and restore again.",
   bkTitle: "Full backup of the FM-1",
   bkText: "Saves everything on the FM-1 in one file on this computer: songs, setlist, parts, grooves, pedals and the remote's map, your sound presets and favourites, the FM6 bank, the SYN kits, the samples USR1-USR3, the SLOOP projects and the settings.",
@@ -110,6 +111,7 @@ Object.assign(STR.en, {
 });
 Object.assign(STR.es, {
   tabBackup: "Respaldo",
+  emuRestarted: "El emulador se reinició (recarga o RESET): su memoria pudo cambiar. Léelo antes de enviar.",
   rsPlaying: "El FM-1 está sonando. Detén la música y restaura de nuevo.", rsShow: "El FM-1 está en SHOW: ahí no se guarda nada. Sal de SHOW y restaura de nuevo.",
   bkTitle: "Respaldo completo del FM-1",
   bkText: "Guarda todo lo del FM-1 en un archivo en este computador: canciones, setlist, partes, grooves, pedalera y mapa del remoto, tus presets de sonido y favoritos, el banco FM6, los kits SYN, los samples USR1-USR3, los proyectos SLOOP y los ajustes.",

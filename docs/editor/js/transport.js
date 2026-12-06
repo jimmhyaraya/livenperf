@@ -3,8 +3,8 @@
 //   usb:  an FM-1 over USB-MIDI (Web MIDI with SysEx: Chrome / Edge on a computer, Chrome on Android)
 //   emu:  the LIVEnPERF emulator (docs/emu) in another tab of this site, by postMessage
 //   demo: a simulated FM-1 in this page (js/mock.js), with Jim's set
-import { Link, splitFrames } from "./proto.js?v=cd8d2482";
-import { makeMockDevice } from "./mock.js?v=cd8d2482";
+import { Link, splitFrames } from "./proto.js?v=36130182";
+import { makeMockDevice } from "./mock.js?v=36130182";
 
 export const hasWebMidi = () => typeof navigator !== "undefined" && !!navigator.requestMIDIAccess;
 // the FM-1's own names first; the generic USB names (what some systems call it) only when none of those answers
@@ -40,7 +40,7 @@ export async function openUsb({ onPush, onLost } = {}) {
 
 // the emulator: opened in a tab of this site (or found already open); it answers {lnp: "ready"} once switched on
 let emuWin = null;
-export function openEmu({ onPush, onWaiting } = {}) {
+export function openEmu({ onPush, onWaiting, onRestart } = {}) {
   const url = new URL("../emu/?editor=1", location.href).href;
   if (!emuWin || emuWin.closed) emuWin = window.open(url, "livenperf-emu");
   if (!emuWin) return Promise.reject(Object.assign(new Error("popup"), { key: "popup" }));
@@ -58,7 +58,7 @@ export function openEmu({ onPush, onWaiting } = {}) {
       if (m.lnp === "ready" && !done) {
         done = true; clearInterval(hello);
         resolve({ name: "Emulator " + (m.version || ""), rq, close: () => { link.close(); window.removeEventListener("message", onMsg); } });
-      } else if (m.lnp === "sysex-reply") { pend.delete(m.id); for (const f of splitFrames(m.bytes)) link.receive(f); }
+      } else if (m.lnp === "ready" && onRestart) onRestart();   // (switched on again: a reload, or GLO > RESET) else if (m.lnp === "sysex-reply") { pend.delete(m.id); for (const f of splitFrames(m.bytes)) link.receive(f); }
       else if (m.lnp === "push") for (const f of splitFrames(m.bytes)) link.receive(f);
     };
     window.addEventListener("message", onMsg);
