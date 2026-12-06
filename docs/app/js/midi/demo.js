@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only OR MIT
 // LIVEnPERF Companion: the demo, a simulated FM-1 in the page (the web editor's js/mock.js, with its checks).
 // unplug() / plug() let the tests (and anyone curious) pull the virtual cable.
-import { makePort } from "./port.js?v=4babcf63";
+import { makePort } from "./port.js?v=af40477c";
 import { makeMockDevice } from "#core/mock.js";
 
 export function demoBackend(opts = {}) {

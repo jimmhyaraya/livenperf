@@ -8,7 +8,7 @@
 //   addListener("message", ({id, data}) => {})     one complete message (the plugin reassembles SysEx)
 //   addListener("state",   ({id, state}) => {})    state: "connected" | "disconnected"
 // Nothing else of the app changes between the web and the native build.
-import { makePort } from "./port.js?v=4babcf63";
+import { makePort } from "./port.js?v=af40477c";
 
 export function nativeBackend(cap = globalThis.Capacitor) {
   const P = cap && cap.Plugins && cap.Plugins.LnpMidi;
