@@ -181,7 +181,7 @@ await test("the emulator's port (any name) is tried; a USB port with a stranger'
   const c = new Connection(be, fast); c.start(); await until(() => c.ready); c.stop();
 });
 console.log(`app: ${n} tests passed (total)`);
-await test("PING status: playing / SHOW known; older firmware unknown", async () => {
+await test("STATS status: playing / SHOW known; a firmware without STATS: unknown", async () => {
   const be = demoBackend({ latency: 0 }), c = new Connection(be, fast);
   c.start(); await until(() => c.ready);
   assert.deepEqual(c.dev, { playing: false, show: false }); assert.ok(c.quiet);
@@ -189,7 +189,7 @@ await test("PING status: playing / SHOW known; older firmware unknown", async ()
   assert.ok(!c.quiet);
   be.device.playing = false; be.device.show = true; await until(() => c.dev && c.dev.show && !c.dev.playing, 2000, "show seen");
   c.stop();
-  const old = demoBackend({ latency: 0, oldPing: true }), c2 = new Connection(old, fast);
+  const old = demoBackend({ latency: 0, noStats: true }), c2 = new Connection(old, fast);
   c2.start(); await until(() => c2.ready); assert.equal(c2.dev, null); assert.ok(!c2.quiet); c2.stop();
 });
 await test("the backup stops when the music starts", async () => {

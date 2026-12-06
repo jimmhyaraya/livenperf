@@ -10,6 +10,8 @@
 import { Link, readInfo, req } from "#core/proto.js";
 import { candidates } from "./midi/port.js";
 
+const STATS = 96;
+
 const HEARTBEAT_MS = 2000, HEARTBEAT_MISSES = 2, LOOK_MS = [1000, 2000, 3000, 5000];
 
 export class Connection {
@@ -93,7 +95,8 @@ export class Connection {
       if (gen !== this._gen) { link.close(); port.close(); return false; }
       this.port = port; this.link = link; this.info = info; this.name = p.name; this.err = null;
       this.lastRx = Date.now();
-      try { this.setDev(await link.request(req.ping(), { timeout: 800, retries: 1 })); } catch { this.dev = null; }
+      this.hasStats = null; this.dev = null;
+      try { await this.status(); } catch { this.dev = null; }     // (no STATS: an older firmware; PING keeps the heartbeat)
       if (gen !== this._gen) { link.close(); port.close(); this.port = this.link = null; return false; }
       this.beat();
       this.set("ready");
@@ -120,21 +123,33 @@ export class Connection {
       const link = this.link;
       if (!link || this.inflight || this.writing) return;   // (counted here: the Link's insides are not ours)
       if (Date.now() - this.lastRx < this.opts.heartbeat && this.dev && !this.dev.playing && !this.dev.show) { misses = 0; return; }   // (while it plays: asked every beat, to know when it stops)
-      try { this.setDev(await link.request(req.ping(), { timeout: 800, retries: 0 })); misses = 0; }
+      try {
+        if (this.hasStats) this.setDev(await link.request([STATS, []], { timeout: 800, retries: 0 }));
+        else await link.request(req.ping(), { timeout: 800, retries: 0 });
+        misses = 0;
+      }
       catch { if (this.link === link && ++misses >= HEARTBEAT_MISSES) this.lose(); }
     }, this.opts.heartbeat);
   }
-  // PING's reply: [0] (older firmware) or [0, status]: bit 0 playing, bit 1 SHOW (proposed to Core Developer 2026-12-06)
+  // the FM-1's state, read with STATS (cmd 96, read only; firmware/src/lnp_stats.c, in every release since 0.5):
+  // ver, n, then n u35 values; 31 SHOW, 34 playing. NEVER 97 (STATS_CLR: it clears the diagnostic counters).
+  // A firmware without it (no answer): unknown, and the app reads only when the person asks.
   setDev(a) {
-    const d = a && a.length > 1 ? { playing: !!(a[1] & 1), show: !!(a[1] & 2) } : null;
+    let d = null;
+    if (a && a.length >= 2 && a[0] >= 1) {
+      const n = a[1], val = (i) => (i < n && a.length >= 2 + 5 * (i + 1) ? [0, 1, 2, 3, 4].reduce((v, k) => v + a[2 + 5 * i + k] * 2 ** (7 * k), 0) : null);
+      const show = val(31), play = val(34);
+      if (show != null && play != null) d = { playing: !!play, show: !!show };
+    }
     const was = JSON.stringify(this.dev);
     this.dev = d;
     if (JSON.stringify(d) !== was) this.emit("status", d);
     return d;
   }
   async status() {
-    if (!this.link) return null;
-    return this.setDev(await this.link.request(req.ping(), { timeout: 800, retries: 1 }));
+    if (!this.link || this.hasStats === false) return null;
+    try { const d = this.setDev(await this.link.request([STATS, []], { timeout: 800, retries: 1 })); this.hasStats = true; return d; }
+    catch (e) { if (this.hasStats == null) this.hasStats = false; throw e; }
   }
   // reading everything (LIST) costs the FM-1 tens of ms of screen and buttons: only when it says it is stopped and
   // not in SHOW. Unknown (older firmware): only when the person asks.

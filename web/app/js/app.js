@@ -106,7 +106,7 @@ function disconnect() { if (conn) conn.stop(); conn = null; backend = null; loca
 // every connection: read the FM-1 (merged with what the app kept), then back it up. Nothing is written.
 // Reading everything (BK_LIST) costs the FM-1 tens of ms of screen and buttons (Core Developer, 2026-12-06): it is
 // done only when the FM-1 says it is stopped and not in SHOW; while it plays the app waits; with a firmware that does
-// not say (PING without its status byte) only when the person taps READ.
+// not say (no STATS, cmd 96) only when the person taps READ.
 let needRead = false, backedConn = null;
 async function onReady() {
   const c = conn;

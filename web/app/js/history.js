@@ -40,7 +40,7 @@ export class History {
     const total = need.reduce((s, it) => s + it.len, 0) || 1;
     let done = 0;
     for (const it of need) {
-      // (asked before each object: a PING, so the music starting is seen at once)
+      // (asked before each object, with STATS: the music starting is seen at once)
       if (await shouldStop()) throw Object.assign(new Error("stopped"), { key: "stopped" });
       const d = await bkRead(rq, it, (n) => progress((done += n) / total));
       await this.kv.put(blobKey(it), d);
