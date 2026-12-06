@@ -792,7 +792,8 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
 #if FELUCCA_FLASH
     persist_t p;
     uint32_t f = irq_save();
-    flash_ok = FL_JEDEC_OK(FL_FAR(fl_jedec_ram)());      /* a known 1 MiB part (fm1_flash_id.h), else stay RAM-only */
+    lnp_flash_id = FL_FAR(fl_jedec_ram)();               /* LIVEnPERF: the part's id kept (STATS, the installer) */
+    flash_ok = FL_JEDEC_OK(lnp_flash_id);                /* a known 1 MiB part (fm1_flash_id.h), else stay RAM-only */
     irq_restore(f);
     if (!flash_ok)
         return;

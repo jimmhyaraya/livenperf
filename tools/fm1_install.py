@@ -464,15 +464,42 @@ class Progress:
             self.line = False
 
 
+FLASH_PARTS = {0x856014: "Puya P25Q80", 0xB36014: "UC25HQ80"}
+
+
+def flash_info(link, wait=1.0):
+    """LIVEnPERF's STATS (cmd 96, read only): the flash part's JEDEC id and whether the firmware uses it; None from a
+    firmware without it (SLOOP, Felucca, LIVEnPERF before 0.5's flash id)"""
+    link.drain()
+    if not link.send(bytes([0xF0, 0x7D, 0x46, 0x4C, 96, 0xF7])):
+        return None
+    end = time.monotonic() + wait
+    while (left := end - time.monotonic()) > 0:
+        p = link.read(left)
+        if p is None:
+            break
+        if len(p) > 8 and p[1:5] == bytes([0x7D, 0x46, 0x4C, 96]):
+            n = p[6]
+            val = lambda i: sum((p[7 + 5 * i + k] & 127) << (7 * k) for k in range(5)) if i < n and 7 + 5 * i + 5 < len(p) else None
+            ok, jid = val(16), val(35)
+            return None if jid is None else (jid, ok)
+    return None
+
+
 def run(a, backend, out, ask):
     up = Updater(backend, a.port)
     if a.info:
         dev = up.find()
         if not dev:
             raise not_found(up)
+        fl = None if dev.id.loader else flash_info(dev.link)
         dev.link.close()
         mode = "update loader (update not finished)" if dev.id.loader else "running"
         print(f"{dev.id.text}  [{mode}]  port: {dev.name}", file=out)
+        if fl:
+            jid, ok = fl
+            print(f"flash: 0x{jid:06X} {FLASH_PARTS.get(jid, 'UNKNOWN part')}, "
+                  + ("saves on" if ok else "NOT USED: nothing is saved"), file=out)
         return 0
     product, image = load_package(a.package, a.force)
     print(f"package: {product}  ({a.package})", file=out)
