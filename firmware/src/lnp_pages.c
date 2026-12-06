@@ -555,6 +555,7 @@ UI_SMALL static void lnp_graph(uint32_t g)
         cv_text(14, 4, &FONT_S, "SAVE: OPEN THE SETUP", C_HI);
         cv_text(14, 62, &FONT_S, "KNOBS: HOW THE REMOTE'S", C_DIM);
         cv_text(14, 80, &FONT_S, "KNOBS COUNT (ABS, REL)", C_DIM);
+        cv_text(14, 98, &FONT_S, "RESET: FACTORY STATE", C_DIM);
         cv_text(14, 26, &FONT_S, "SCREEN LIGHTS AUDIO", C_GRAY);
         cv_text(14, 44, &FONT_S, "MORE SYS (CALIBRATION)", C_GRAY);
         break;
@@ -859,8 +860,8 @@ UI_SMALL static void lnp_columns(uint32_t g)
     case GR_LSETUP: {
         static const char *const MD[3] = {"ABS", "REL64", "REL2C"};
         draw_column(0, "KNOBS", MD[lnp_rmode % 3u], "", VAL(0u), -1, ICON_AUTO);   /* (the remote's, UX Expert) */
-        for (g = 1; g < 3u; g++)
-            draw_column(g, "", "", "", C_DIM, -1, ICON_AUTO);
+        draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
+        lnp_act_cols(3);                                 /* (KNOB 4: SETUP, RESET) */
     }
         {                                                /* (the GLO review: the CPU here; no USB host: its state) */
             char v[8];
@@ -868,7 +869,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
                 fmt_int(v, (int32_t)(song.cpu_q8 * 100u / 256u));
             else
                 str_cpy(v, !usb.up ? "OFF" : usb.setups ? "ENUM" : usb.sof_seen ? "BUS" : "WAIT", sizeof v);
-            draw_column(3, usb.config ? "CPU" : "USB", v, usb.config ? "%" : "", C_HI, -1, ICON_AUTO);
+            draw_column(2, usb.config ? "CPU" : "USB", v, usb.config ? "%" : "", C_HI, -1, ICON_AUTO);
         }
         break;
     case GR_LPED: lnp_cols_ped(); break;
@@ -904,9 +905,9 @@ UI_SMALL static int lnp_armed(uint32_t id, const char *what)
  * (ENTER first where there is a level below) and SAVE runs it; then ACTION is the first again. What erases or
  * overwrites asks for SAVE twice (lnp_armed). Each action: its name << 3 | the knob code that does it (0: ENTER) */
 enum { LA_ENTER, LA_GO, LA_REMOVE, LA_LOAD, LA_SAVE, LA_ERASE, LA_TO, LA_STORE, LA_CLEAR, LA_UNDO, LA_LEARN, LA_INIT,
-       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE };
+       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_SETUP, LA_FACTORY };
 static const char *const LNP_AN[] = {"ENTER", "GO", "REMOVE", "LOAD", "SAVE", "ERASE", "TO", "STORE", "CLEAR", "UNDO",
-                                     "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE"};
+                                     "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE", "SETUP", "RESET"};
 #define LA(n, s) ((uint8_t)((n) << 3 | (s)))
 #define GR_TOOLS 0xFEu                                   /* (SLOOP's TOOLS has no graph of its own) */
 typedef struct {
@@ -923,6 +924,7 @@ static const lnp_acts_t LNP_ACTS[] = {
     {GR_LPED, 0, 1, {LA(LA_LEARN, 3)}},
     {GR_LRMT, 0, 2, {LA(LA_LEARN, 3), LA(LA_INIT, 2)}},
     {GR_USER, 6, 3, {LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_ERASE, 2)}},
+    {GR_LSETUP, 0, 2, {LA(LA_SETUP, 4), LA(LA_FACTORY, 5)}},
 };
 UI_SMALL static const lnp_acts_t *lnp_acts(void)          /* the page's actions (0: none) */
 {
@@ -979,6 +981,8 @@ UI_SMALL static int lnp_act_do(void)
         lnp_level_down(cur_page()->graph);
         return 1;
     }
+    if ((a >> 3) == LA_SETUP)
+        return 0;                                        /* (SAVE opens the menu: lnp_stage.c) */
     lnp_act_run = 1;
     if (LNP_PAGE(cur_page()))
         lnp_knob(cur_page()->graph, k, 1);
@@ -1537,6 +1541,13 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
         if (slot == 0u) {
             lnp_rmode = (uint8_t)clamp((int32_t)lnp_rmode + steps, 0, 2);
             lnp_set_touch();
+        } else if (slot == 5u && lnp_act_run) {          /* FACTORY (SAVE twice): stopped, out of Show */
+            if (song.playing || transport_req || lnp_show)
+                ui_message("STOP FIRST");
+            else if (lnp_armed(0xDEu, "ERASE ALL")) {
+                ui_message("ERASING: KEEP POWER ON");
+                lnp_fac_t = fm1_ms | 1u;
+            }
         }
         break;
     case GR_LTCH: lnp_knob_tch(slot, steps); break;
