@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=1f01b5af";
-import { Store } from "./store.js?v=1f01b5af";
-import { patDur, patSteps } from "./format.js?v=1f01b5af";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=1f01b5af";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=1f01b5af";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=1f01b5af";
-import * as BK from "./backup.js?v=1f01b5af";
-import { SoundEditor, groupsFor } from "./sound.js?v=1f01b5af";
+import { STR } from "./i18n.js?v=4b42cabd";
+import { Store } from "./store.js?v=4b42cabd";
+import { patDur, patSteps } from "./format.js?v=4b42cabd";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=4b42cabd";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=4b42cabd";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=4b42cabd";
+import * as BK from "./backup.js?v=4b42cabd";
+import { SoundEditor, groupsFor } from "./sound.js?v=4b42cabd";
 
-export const EDITOR_VERSION = "0.3.4";
+export const EDITOR_VERSION = "0.3.5";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
