@@ -106,6 +106,24 @@ static void lnp_on_ext_pad(uint32_t k, uint32_t v)
     input_on(t, n, v);
     midi_out_note(trk_midi_ch(sel), n, v);
 }
+/* PLAY's pressure: the hardest of the pads held on a synth track, as channel aftertouch on its MIDI channel (on a
+ * change, at most every 10 ms; 0 when let go) */
+static uint8_t lnp_pp_at, lnp_pp_ch = 0xFFu;           /* what was sent, on which channel */
+static uint32_t lnp_pp_at_t;
+UI_SMALL static void lnp_smk_pressure(void)
+{
+    uint32_t p, a = 0, ch = 0xFFu;
+    for (p = 0; p < SMK_NPAD; p++)
+        if (lnp_pp_note[p] && !((lnp_pp_drum >> p) & 1u) && fm1_in.pad_press[p] > a)
+            a = fm1_in.pad_press[p], ch = trk_midi_ch(lnp_pp_trk[p] % NTRK);
+    if (a == lnp_pp_at || (a && fm1_ms - lnp_pp_at_t < 10u))
+        return;
+    if (!a)
+        ch = lnp_pp_ch;                                  /* (let go: 0 where it went) */
+    lnp_pp_at = (uint8_t)a, lnp_pp_at_t = fm1_ms, lnp_pp_ch = (uint8_t)ch;
+    if (ch <= 15u)
+        lnp_ui_midi(0x0Du | (0xD0u | ch) << 8 | a << 16);
+}
 UI_SMALL static void lnp_smk_play_leds(void)         /* the track's colour: the roots full, the rest dim; held white */
 {
     const track_t *t = &trk[song.sel % NTRK];
@@ -375,7 +393,7 @@ static void lnp_fd_set(uint32_t i, uint32_t v)
         break;
     case LNP_FD_CC:
         if (lnp_cch >= 1u && lnp_cch <= 16u)
-            midi_out_event(0x0Bu | (0xB0u | (lnp_cch - 1u)) << 8 | (uint32_t)lnp_fd_arg(i) << 16 | v << 24);
+            lnp_ui_midi(0x0Bu | (0xB0u | (lnp_cch - 1u)) << 8 | (uint32_t)lnp_fd_arg(i) << 16 | v << 24);
         str_cpy(b, "CC ", sizeof b), fmt_int(b + 3, lnp_fd_arg(i));
         break;
     default:
@@ -542,6 +560,7 @@ UI_SMALL static void lnp_smk_poll(void)
     lnp_smk_pedal();
     lnp_faders();
     lnp_smk_pwet();
+    lnp_smk_pressure();
     if (!lnp_show && lnp_smk_muted) {                    /* SHOW over: the tracks it muted, back */
         for (p = 0; p < NTRK; p++)
             if ((lnp_smk_muted >> p) & 1u)
