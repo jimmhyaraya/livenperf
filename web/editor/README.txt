@@ -18,3 +18,6 @@ Without an FM-1: the emulator (opened by the Emulator button) or the Demo (a sim
   PROTOCOL.txt                the contract with the firmware
 
 Only web/editor, docs/editor and the emulator page's bridge belong to the editor; the firmware is not touched here.
+
+Before publishing a change to transport.js or the emulator's bridge, also run test/bridge.cjs (Playwright, the
+editor and the emulator in a browser; docs/ served on :8766).

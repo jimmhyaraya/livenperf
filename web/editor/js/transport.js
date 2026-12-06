@@ -56,9 +56,11 @@ export function openEmu({ onPush, onWaiting, onRestart } = {}) {
       const m = e.data;
       if (e.origin !== location.origin || e.source !== emuWin || !m || typeof m.lnp !== "string") return;
       if (m.lnp === "ready" && !done) {
-        done = true; clearInterval(hello);
+        done = Date.now(); clearInterval(hello);
         resolve({ name: "Emulator " + (m.version || ""), rq, close: () => { link.close(); window.removeEventListener("message", onMsg); } });
-      } else if (m.lnp === "ready" && onRestart) onRestart();   // (switched on again: a reload, or GLO > RESET) else if (m.lnp === "sysex-reply") { pend.delete(m.id); for (const f of splitFrames(m.bytes)) link.receive(f); }
+      } else if (m.lnp === "ready") { if (onRestart && Date.now() - done > 3000) onRestart(); }   // (on again: a reload, GLO > RESET;
+                                                       // a late answer to the hellos of the connection is not one)
+      else if (m.lnp === "sysex-reply") { pend.delete(m.id); for (const f of splitFrames(m.bytes)) link.receive(f); }
       else if (m.lnp === "push") for (const f of splitFrames(m.bytes)) link.receive(f);
     };
     window.addEventListener("message", onMsg);

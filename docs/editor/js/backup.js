@@ -8,8 +8,8 @@
 //   32..34 the sample slots USR1..3     40 the setlist                 41..49 the song banks
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj } from "./format.js?v=36130182";
-import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=36130182";
+import { LNP, encodeSetobj, decodeSetobj } from "./format.js?v=7ba39f85";
+import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=7ba39f85";
 
 export const FORMAT = "livenperf-backup", VERSION = 2;
 const SONGS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);   // (41..49: S01-S27; App Developer)
