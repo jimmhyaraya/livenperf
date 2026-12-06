@@ -34,6 +34,9 @@ RUN
   python3 tools/hil/hil.py --model pro --suite smk          SMK-37 test build (Pro or Elite: --model elite): its stage
                                                             pads, the faders' pickup, PLAY (a pad's note and pressure),
                                                             a pad's and a key's latency (TEST's pads and keys)
+  python3 tools/hil/hil.py --model pro --suite smk --look   + smk_leds: a person looks at the pads for 12 s while it
+                                                            plays (steady colours, no pink / blue flicker, each pad lit
+                                                            in PLAY) and answers y / n; a song must be loaded
   --model fm1|pro|elite: the unit in your hands (its label; an Elite with an older firmware reports a Pro). The report
   names it with the port and the flash part (STATS); a run on the wrong board stops (exit 2). install needs it.
   python3 tools/hil/hil.py --suite soak --minutes 240       a night in SHOW, STATS every 4 s

@@ -26,7 +26,13 @@ import targets  # noqa: E402
 
 
 class Ctx:
-    pass
+    def ask(self, q):
+        """a person's yes / no (None: no answer, no terminal)"""
+        try:
+            a = input(q).strip().lower()
+        except EOFError:
+            return None
+        return True if a[:1] in ("y", "s") else False if a[:1] == "n" else None
 
 
 def main(argv=None):
@@ -38,6 +44,7 @@ def main(argv=None):
     ap.add_argument("--no-audio", action="store_true", help="do not capture the audio")
     ap.add_argument("--minutes", type=float, default=60, help="soak: how long")
     ap.add_argument("--play", type=float, default=0, help="keylat_play: seconds a person plays the keys (0: skipped)")
+    ap.add_argument("--look", action="store_true", help="a person at the unit answers what they see (smk_leds)")
     ap.add_argument("--model", choices=["fm1", "pro", "elite"],
                     help="the device in your hands, from its label (an SMK-37 Elite may report a Pro); in the report, "
                          "and install's --model")
@@ -86,7 +93,8 @@ def main(argv=None):
     if c.test_build:
         c.t.test(1)
     have = {"test": c.test_build, "marks": c.test_build, "fm1": a.target == "fm1", "emu": a.target == "emu",
-            "packages": bool(a.packages and a.model), "old_wasm": bool(a.old_wasm), "person": a.play > 0}
+            "packages": bool(a.packages and a.model), "old_wasm": bool(a.old_wasm), "person": a.play > 0,
+            "look": a.look}
     i0 = c.t.info()
     have["smk"] = bool(i0 and i0.get("board") == 1)      # (INFO's last byte: the SMK-37, Pro and Elite)
     s0 = c.t.stats() if a.target == "fm1" else None

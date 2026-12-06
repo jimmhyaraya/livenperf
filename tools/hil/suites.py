@@ -718,6 +718,33 @@ def t_padlat(c):
     return _keylat_result(lat, "TEST's pads")
 
 
+@test("smk_leds", needs=("test", "smk", "look"))
+def t_smk_leds(c):
+    """LOOK: the pads' colours steady while it plays, the parts cued and the pads lit in PLAY (a person says)"""
+    st = _smk(c)
+    if st is None:
+        return SKIP("not an SMK-37 Pro")
+    _smk_play(c, 0)
+    if c.t.stats()["song"] == 255:
+        return SKIP("no song loaded: load one")
+    press(c, "PLAY")                                            # (transport on: audio and the pads' blinking)
+    t_end = time.time() + 12
+    print("    LOOK at the 16 pads for 12 s: the colours must stay steady (no pink / blue flashes, no flicker)")
+    while time.time() < t_end:
+        for p in (1, 2, 0):                                     # (top row: cue parts 2, 3, 1: their colours blink)
+            _pads(c, 1 << p); _pads(c, 0, wait=1200)
+    _smk_play(c, 1)
+    for p in range(8, 16):                                      # (PLAY: each pad lit while held)
+        _pads(c, 1 << p, wait=300); _pads(c, 0, wait=150)
+    _smk_play(c, 0)
+    press(c, "PLAY")
+    c.t.test(1)
+    a = c.ask("    steady colours, no pink / blue flicker, every pad lit in PLAY? [y/n] ")
+    if a is None:
+        return SKIP("no answer")
+    return PASS("steady, seen by a person") if a else FAIL("the person saw flicker or a pad wrong")
+
+
 SUITES = {
     "quick": ["identity", "backup", "health", "remote_play"],
     "full": ["identity", "backup", "health", "remote_play", "show_parts", "show_load", "test_unlock", "latency",
@@ -725,5 +752,5 @@ SUITES = {
     "keylat": ["identity", "health", "keylat", "keylat_play", "health"],
     "install": ["identity", "backup", "health", "install", "install_emu", "health"],
     "soak": ["identity", "backup", "health", "soak", "health"],
-    "smk": ["identity", "health", "smk_pads", "smk_faders", "smk_play", "padlat", "keylat", "health"],
+    "smk": ["identity", "health", "smk_pads", "smk_faders", "smk_play", "smk_leds", "padlat", "keylat", "health"],
 }
