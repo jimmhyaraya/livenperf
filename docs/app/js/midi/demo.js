@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only OR MIT
 // LIVEnPERF Companion: the demo, a simulated FM-1 in the page (the web editor's js/mock.js, with its checks).
 // unplug() / plug() let the tests (and anyone curious) pull the virtual cable.
-import { makePort } from "./port.js?v=7bad16c9";
+import { makePort } from "./port.js?v=3ac04f76";
 import { makeMockDevice } from "#core/mock.js";
 import { decodeSetobj, decodeBank, LNP } from "#core/format.js";
-import { encodeState } from "../state.js?v=7bad16c9";
+import { encodeState } from "../state.js?v=3ac04f76";
 
 export function demoBackend(opts = {}) {
   const dev = opts.device || makeMockDevice({ latency: opts.latency ?? 3, ...(opts.mock || {}) });
@@ -14,7 +14,7 @@ export function demoBackend(opts = {}) {
   dev.onmessage = (d) => { if (plugged && port) port._rx(d); };
   // a small FM-1 transport for the demo (STATE.txt v1): the set in order, parts every 4 bars, QUANT 1 bar
   const sim = {
-    watched: false, timer: null, pos: 0, part: 0, next: null, barsLeft: null, six: 0, bar: 0, cue: null,
+    watched: false, screen: null, timer: null, pos: 0, part: 0, next: null, barsLeft: null, six: 0, bar: 0, cue: null,
     set() { const so = decodeSetobj(dev.objs.get(LNP.OBJ_SETLIST)); return { so, slots: so.set.slot }; },
     song(slot) { return slot == null ? null : decodeBank(dev.objs.get(LNP.OBJ_SONG0 + Math.floor(slot / 3)), Math.floor(slot / 3))[slot % 3]; },
     parts(so, slot) { const n = so.scn[slot].filter((p) => p.used).length; return Math.max(1, n); },
@@ -28,6 +28,11 @@ export function demoBackend(opts = {}) {
       const rep = (args) => setTimeout(() => plugged && port && !silent && port._rx(Uint8Array.from([0xF0, 0x7D, 0x46, 0x4C, 99, ...args, 0xF7])), opts.latency ?? 3);
       if (sub === 1) sim.watched = true;
       if (sub === 2) { sim.watched = false; rep([2, 0]); return; }
+      if (sub === 3) {                                     // SCREEN (package 5): the screen's title; opts.noScreen: older
+        if (opts.noScreen) { rep([3, 1]); return; }
+        const t = sim.screen || (dev.show ? "SHOW STAGE" : "STAGE");
+        rep([3, 0, ...[...t].map((c) => c.charCodeAt(0) & 127), 0]); return;
+      }
       rep([sub, 0, ...encodeState(sim.state())]);
     },
     tick() {

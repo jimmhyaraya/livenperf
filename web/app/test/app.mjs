@@ -372,3 +372,28 @@ await test("tuner: guitar strings found within 2 cents; silence and noise give n
   assert.equal(PT.noteOf(432, 432).cents, 0);
 });
 console.log(`app: ${n} tests passed (total)`);
+
+const HL = await import("../js/help.js"), { annex } = await import("../tools/help-build.mjs");
+const { readScreen } = await import("../js/state.js");
+await test("DISCOVER: the manual's screens, found by the unit's screen title, or by STAGE / level without it", async () => {
+  const { readFileSync } = await import("node:fs");
+  const en = annex(readFileSync(new URL("../../../docs/manual/index.html", import.meta.url), "utf8"), "screens");
+  const es = annex(readFileSync(new URL("../../../docs/manual/es/index.html", import.meta.url), "utf8"), "pantallas");
+  assert.ok(en.length >= 40); assert.equal(en.length, es.length);
+  assert.deepEqual(en.map((e) => e.title), es.map((e) => e.title), "the same screens in both languages");
+  const at = (q) => { const r = HL.locate(en, q); return r && r.n ? HL.byN(en, r.n).title : r && r.group; };
+  assert.equal(at({ screen: "PART FILL" }), "PART FILL");
+  assert.equal(at({ screen: "REMOTE MAP" }), "REMOTE MAP");
+  assert.equal(at({ screen: "FILTER (FX)" }), "FILTER (FX)");
+  assert.equal(at({ screen: "DRUMS GRID" }), "DRUMS GRID");
+  assert.equal(at({ stage: true, show: true }), "SHOW STAGE");
+  assert.match(at({ level: 3 }), /^Level 3/);
+  assert.equal(HL.locate(en, { level: 0 }), null);
+  // the demo answers SCREEN; an older firmware does not
+  const be = demoBackend({ latency: 0 }), c = new Connection(be, fast);
+  c.start(); await until(() => c.ready);
+  assert.equal(await readScreen(c), "STAGE"); be.sim.screen = "PARTS"; assert.equal(await readScreen(c), "PARTS"); c.stop();
+  const be2 = demoBackend({ latency: 0, noScreen: true }), c2 = new Connection(be2, fast);
+  c2.start(); await until(() => c2.ready); assert.equal(await readScreen(c2), null); c2.stop();
+});
+console.log(`app: ${n} tests passed (total)`);

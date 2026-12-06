@@ -41,3 +41,16 @@ export class LiveState {
     } catch { this.supported = false; this.emit(); }
   }
 }
+
+// STATE sub 3 SCREEN: the title of the screen the unit shows, as the manual's annex names it (package 5).
+// null when the firmware does not have it (rc != 0, or an empty or no answer).
+export async function readScreen(conn) {
+  try {
+    const a = await conn.rq([STATE, [3]], { timeout: 600, retries: 0 });
+    if (!a || a[0] !== 3 || a[1] !== 0) return null;
+    let s = "";
+    for (let i = 2; i < a.length && a[i]; i++) s += String.fromCharCode(a[i]);
+    return s.trim() || null;
+  } catch { return null; }
+}
+

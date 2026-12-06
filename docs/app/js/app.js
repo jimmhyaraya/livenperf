@@ -2,25 +2,27 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=7bad16c9";
-import { Connection } from "./conn.js?v=7bad16c9";
-import { webMidiBackend } from "./midi/webmidi.js?v=7bad16c9";
-import { nativeBackend } from "./midi/native.js?v=7bad16c9";
-import * as RC from "./rec.js?v=7bad16c9";
-import * as PT from "./pitch.js?v=7bad16c9";
-import { emuBackend } from "./midi/emu.js?v=7bad16c9";
-import { demoBackend } from "./midi/demo.js?v=7bad16c9";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=7bad16c9";
-import { History, KEEP } from "./history.js?v=7bad16c9";
-import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=7bad16c9";
-import { LiveState } from "./state.js?v=7bad16c9";
-import * as NT from "./notes.js?v=7bad16c9";
-import * as PF from "./perform.js?v=7bad16c9";
+import { STR } from "./i18n.js?v=3ac04f76";
+import { Connection } from "./conn.js?v=3ac04f76";
+import { webMidiBackend } from "./midi/webmidi.js?v=3ac04f76";
+import { nativeBackend } from "./midi/native.js?v=3ac04f76";
+import * as RC from "./rec.js?v=3ac04f76";
+import * as PT from "./pitch.js?v=3ac04f76";
+import * as HL from "./help.js?v=3ac04f76";
+import { readScreen } from "./state.js?v=3ac04f76";
+import { emuBackend } from "./midi/emu.js?v=3ac04f76";
+import { demoBackend } from "./midi/demo.js?v=3ac04f76";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=3ac04f76";
+import { History, KEEP } from "./history.js?v=3ac04f76";
+import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=3ac04f76";
+import { LiveState } from "./state.js?v=3ac04f76";
+import * as NT from "./notes.js?v=3ac04f76";
+import * as PF from "./perform.js?v=3ac04f76";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
 
-export const APP_VERSION = "0.4.0";
+export const APP_VERSION = "0.5.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-app-lang") || "en";      // (Jim: English by default, Spanish only when chosen)
 const T = (k, v) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split(`{${a}}`).join(b); return s; };
@@ -114,6 +116,8 @@ function connect(m, fromClick) {
   live = new LiveState(conn);
   live.on(() => {
     if (rc.rec && rc.rec.on && live.s && rc.rec.mark(recLabel(live.s), true) && tab === "rec") render();
+    const hk = live.s ? live.s.page + "|" + live.s.level + "|" + live.s.show : "";
+    if (hk !== hp.at) { hp.at = hk; if (hp.open && hp.view == null) { helpPoll(); helpRender(); } }   // (a push is 33 ms: the help only when the screen moved)
     header(); if (tab === "stage") render(); else if (tab === "perform" && !pf.touching && !pf.held.size) render(); });
   conn.start();
   if (fromClick) tab = "set";
@@ -469,7 +473,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 7bad16c9" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 3ac04f76" })),
     h("div", { class: "conn" },
       conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
         h("button", { onclick: disconnect }, T("disconnect"))] : [
@@ -728,6 +732,94 @@ function recSpace() {
   return T("recSpace", { used: Math.round((e.usage || 0) / 1048576), free: Math.round((e.quota - (e.usage || 0)) / 1048576), min: Math.round((e.quota - (e.usage || 0)) / 1440000) });
 }
 
+
+// ------------------------------------------------------------------ HELP ---
+// Package 5 DISCOVER: the "?" in the header opens the manual's page of the screen the FM-1 shows now (the manual's
+// "Every screen" annex, Marketing's text, built into help.json), all the screens to browse, and a first-use tour.
+const hp = { data: null, open: false, view: null, screen: null, timer: 0, at: null, tour: -1 };
+const NATIVE = !!nativeBackend().available();
+const WEB_BASE = "https://jimmhyaraya.github.io/livenperf/";
+const manualUrl = () => (NATIVE ? WEB_BASE : "../") + (lang === "es" ? "manual/es/" : "manual/");
+async function helpData() {
+  if (!hp.data) { try { hp.data = await (await fetch("help.json?v=3ac04f76")).json(); } catch { hp.data = { en: [], es: [] }; } }
+  return hp.data;
+}
+function helpWhere() {
+  const L = live && live.s, ready = conn && conn.ready;
+  if (!ready || !L) return null;
+  return HL.locate(hp.data.en, { screen: hp.screen, stage: L.page == null, show: L.show, level: L.level });
+}
+async function helpPoll() {
+  if (!hp.open || !conn || !conn.ready) return;
+  const t = await readScreen(conn);
+  if (t !== hp.screen) { hp.screen = t; if (hp.open && hp.view == null) helpRender(); }
+}
+async function helpOpen(on) {
+  hp.open = on; hp.view = null; clearInterval(hp.timer);
+  $("help").hidden = !on;
+  if (!on) return;
+  await helpData();
+  hp.screen = null; helpPoll();
+  hp.timer = setInterval(helpPoll, 1000);
+  helpRender();
+}
+function helpEntry(n) {
+  const e = HL.byN(hp.data[lang] || hp.data.en, n) || HL.byN(hp.data.en, n);
+  if (!e) return null;
+  return h("div", { class: "hentry" },
+    h("h2", {}, e.title + (e.sub ? " · " + e.sub : "")), h("p", { class: "m" }, e.grp),
+    e.img ? h("img", { src: "help-img/" + e.img, alt: e.title, loading: "lazy" }) : null,
+    h("p", {}, e.text));
+}
+function helpRender() {
+  const box = $("help");
+  if (!hp.open || !hp.data) return;
+  const list = hp.data[lang] || hp.data.en, L = live && live.s;
+  const close = h("button", { class: "small outline hclose", onclick: () => helpOpen(false) }, "✕");
+  let now;
+  if (hp.view != null) now = [h("button", { class: "small outline", onclick: () => { hp.view = null; helpRender(); } }, "‹ " + T("helpBack")), helpEntry(hp.view)];
+  else {
+    const w = helpWhere();
+    const status = !(conn && conn.ready) ? T("helpOff") : !live || live.supported === false ? T("helpNoState")
+      : w && w.exact ? T("helpFollow") : T("helpLevel");
+    now = [h("p", { class: "hint" }, status)];
+    if (w && w.n) now.push(helpEntry(w.n));
+    else if (w && w.group) now.push(h("h2", {}, (list.find((x) => w.ns.includes(x.n)) || {}).grp || w.group),
+      h("div", { class: "hlist" }, w.ns.map((n) => { const e = HL.byN(list, n); return e && h("button", { class: "small outline", onclick: () => { hp.view = n; helpRender(); } }, e.title); })));
+    if (backend && backend.kind === "demo" && conn && conn.ready) now.push(h("label", { class: "f" }, h("span", {}, T("helpDemoScreen")),
+      h("select", { onchange: (e) => { backend.sim.screen = e.target.value || null; helpPoll(); } },
+        [h("option", { value: "" }, "STAGE")].concat(hp.data.en.map((e) => h("option", { value: e.title, selected: backend.sim.screen === e.title }, e.title))))));
+  }
+  const groups = [];
+  for (const e of list) { let g = groups[groups.length - 1]; if (!g || g.name !== e.grp) groups.push(g = { name: e.grp, items: [] }); g.items.push(e); }
+  box.replaceChildren(h("div", { class: "hsheet" },
+    h("div", { class: "hhead" }, h("h1", {}, T("help")), close),
+    ...[now].flat(2).filter(Boolean),
+    h("h2", {}, T("helpAll")),
+    ...groups.map((g) => h("details", {}, h("summary", {}, g.name), h("div", { class: "hlist" }, g.items.map((e) => h("button", { class: "small outline", onclick: () => { hp.view = e.n; helpRender(); box.scrollTop = 0; } }, e.title))))),
+    h("div", { class: "acts" },
+      h("a", { class: "btn small", href: manualUrl(), target: "_blank", rel: "noopener" }, T("helpManual")),
+      NATIVE ? null : h("a", { class: "btn small outline", href: "../emu/", target: "_blank", rel: "noopener" }, T("helpEmu")),
+      h("button", { class: "small outline", onclick: () => { helpOpen(false); tourShow(0); } }, T("tourAgain")))));
+}
+// the first-use tour: four cards, once (MORE has it again)
+const TOUR = ["tour1", "tour2", "tour3", "tour4"];
+function tourShow(i) {
+  hp.tour = i;
+  const box = $("help");
+  if (i < 0 || i >= TOUR.length) { box.hidden = true; localStorage.setItem("lnp-tour", "1"); return; }
+  box.hidden = false;
+  box.replaceChildren(h("div", { class: "hsheet tour" },
+    h("img", { class: "tpick", src: "pick.svg", alt: "", width: 48, height: 48 }),
+    h("p", { class: "m" }, (i + 1) + " / " + TOUR.length),
+    h("h1", {}, T(TOUR[i] + "t")),
+    h("p", {}, T(TOUR[i])),
+    i === TOUR.length - 1 && !NATIVE ? h("p", {}, h("a", { href: "../emu/", target: "_blank", rel: "noopener" }, T("helpEmu"))) : null,
+    h("div", { class: "acts" },
+      h("button", { class: "small outline", onclick: () => tourShow(-1) }, T("tourSkip")),
+      h("button", { class: "small primary", onclick: () => tourShow(i + 1) }, i === TOUR.length - 1 ? T("tourDone") : T("tourNext")))));
+}
+
 // ---------------------------------------------------------------- render ---
 let renderN = 0;
 async function render() {
@@ -755,6 +847,8 @@ async function main() {
   for (const ev of ["pagehide", "blur"]) window.addEventListener(ev, pfReleaseAll);
   document.addEventListener("visibilitychange", () => { if (document.hidden) pfReleaseAll(); if (!document.hidden) { if (conn && !conn.ready) conn.look(true); if (tab === "stage" || (rc.rec && rc.rec.on)) keepAwake(true); } });
   setInterval(renderSub, 30000);
+  $("helpbtn").onclick = () => helpOpen(!hp.open);
+  if (!localStorage.getItem("lnp-tour")) setTimeout(() => tourShow(0), 300);
   header();
   const m = mode();
   if (m) connect(m, false);                                  // (the emulator: its window needs a click, offered in the banner)
