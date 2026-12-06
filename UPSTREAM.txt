@@ -234,6 +234,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     marks (lnp_stage.c lnp_head_marks, lnp_ui.h LNP_SMK_PLAY, 0 on the FM-1).
     The UI's MIDI out (the faders' CC, PLAY's channel aftertouch) through lnp_seq.c lnp_ui_midi, sent by the audio
     side in lnp_on_ui_req (midi_out_event's ring has one producer).
+    PLAY's pressure on the sound (GLO > PADS, global, setlist object ext[5] / ext[6]): voice.c, beside the wheels,
+    perf_atv (the vibrato's depth with the mod wheel's) and perf_atc (the selected track's cutoff), marked LIVEnPERF.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

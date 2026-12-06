@@ -20,6 +20,7 @@ static uint32_t vage;                                   /* voice ages: one clock
 #define SMK_VIB_K (SMK_VIB_HZ * 179u)          /* phase per TIMER4 tick: 2^32 / 24e6 = 178.96 */
 static volatile int32_t perf_bend;
 static volatile int32_t perf_modw;
+static volatile int32_t perf_atv, perf_atc;    /* LIVEnPERF: the pads' pressure (lnp_smk.c): vibrato as the wheel's, cutoff */
 #endif
 /* engines that play recorded material (a position, not a phase): no phases kept or spread */
 #if FELUCCA_SLICE
@@ -879,7 +880,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 uint32_t ph = fm1_ticks() * SMK_VIB_K;
                 int32_t tri = (int32_t)((ph >> 15) & 0xFFFFu);
                 tri = (ph & 0x80000000u ? 0xFFFF - tri : tri) - 32768;   /* triangle, +-32767 */
-                q += perf_bend + ((tri * perf_modw) >> 10);
+                q += perf_bend + ((tri * (perf_modw + perf_atv)) >> 10);   /* (LIVEnPERF: + the pressure's) */
             }
 #endif
             pitch = (q >> 8) + tune;
@@ -893,6 +894,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         m.cutoff = ((lfo * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7);
         if (v->vel > 110)                               /* accent opens the filter with the env */
             m.cutoff += (m.envq15 * 24) >> 7;
+#if BOARD_SMK37
+        if (t == TSEL)                                  /* LIVEnPERF: the pads' pressure opens it (lnp_smk.c) */
+            m.cutoff += perf_atc;
+#endif
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
         e->render(t, v, out, n, &m);
         nr++;

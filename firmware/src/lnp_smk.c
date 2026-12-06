@@ -116,6 +116,8 @@ UI_SMALL static void lnp_smk_pressure(void)
     for (p = 0; p < SMK_NPAD; p++)
         if (lnp_pp_note[p] && !((lnp_pp_drum >> p) & 1u) && fm1_in.pad_press[p] > a)
             a = fm1_in.pad_press[p], ch = trk_midi_ch(lnp_pp_trk[p] % NTRK);
+    perf_atv = lnp_atd == 2u ? (int32_t)(a * lnp_ata / 127u) : 0;   /* (GLO > PADS: the sound's own, global) */
+    perf_atc = lnp_atd == 1u ? (int32_t)(a * lnp_ata) : 0;
     if (a == lnp_pp_at || (a && fm1_ms - lnp_pp_at_t < 10u))
         return;
     if (!a)
@@ -551,6 +553,38 @@ UI_SMALL static void lnp_smk_pwet(void)
     if (((lnp_smk_held >> LNP_SP_PUNCH) & 1u) && !(lnp_sbtn & 1u))
         w = w * (LNP_SMK_PFLOOR + fm1_in.pad_press[LNP_SP_PUNCH]) / (LNP_SMK_PFLOOR + 127u);
     lnp_pwet = (uint8_t)w;
+}
+
+/* GLO > PADS: PLAY's pressure, where it goes and how much (KNOB 1, KNOB 2); its MIDI always the channel aftertouch */
+static const char *const LNP_ATN[LNP_AT_N] = {"OFF", "FILTER", "VIBRATO"};
+UI_SMALL static void lnp_graph_pads(void)
+{
+    cv_text(14, 4, &FONT_S, "PLAY MODE: PRESS A PAD HARDER", C_HI);
+    cv_text(14, 22, &FONT_S, lnp_atd == 1u ? "THE FILTER OPENS MORE" : lnp_atd == 2u ? "MORE VIBRATO" : "THE SOUND STAYS AS IT IS",
+            lnp_atd ? C_HI : C_DIM);
+    cv_text(14, 44, &FONT_S, "MIDI OUT: CHANNEL AFTERTOUCH", C_GRAY);
+    cv_text(14, 62, &FONT_S, "PLAY: KNOB BANK + FADER BANK", C_GRAY);
+}
+UI_SMALL static void lnp_cols_pads(void)
+{
+    char v[8];
+    draw_column(0, "PRESS", LNP_ATN[lnp_atd % LNP_AT_N], "", VAL(0u), -1, ICON_AUTO);
+    fmt_int(v, (int32_t)lnp_ata * 100 / 127), str_cpy(v + str_len(v), "%", 2);
+    draw_column(1, "AMOUNT", v, "", lnp_atd ? VAL(1u) : C_DIM, -1, ICON_AUTO);
+    draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
+    draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
+}
+UI_SMALL static void lnp_knob_pads(uint32_t slot, int32_t steps)
+{
+    if (lnp_show)
+        return;                                          /* (SHOW: nothing edited) */
+    if (slot == 0u)
+        lnp_atd = (uint8_t)clamp((int32_t)lnp_atd + (steps > 0 ? 1 : -1), 0, LNP_AT_N - 1);
+    else if (slot == 1u)
+        lnp_ata = (uint8_t)clamp((int32_t)lnp_ata + accel(EN_K1 + 1u, steps, 127), 0, 127);
+    else
+        return;
+    lnp_set_touch();
 }
 
 /* the main loop, every frame: the stage pads, the pedal, the faders (next: the pressure) */
