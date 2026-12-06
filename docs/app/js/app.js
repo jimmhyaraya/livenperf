@@ -2,17 +2,17 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=412ed678";
-import { Connection } from "./conn.js?v=412ed678";
-import { webMidiBackend } from "./midi/webmidi.js?v=412ed678";
-import { nativeBackend } from "./midi/native.js?v=412ed678";
-import { emuBackend } from "./midi/emu.js?v=412ed678";
-import { demoBackend } from "./midi/demo.js?v=412ed678";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=412ed678";
-import { History, KEEP } from "./history.js?v=412ed678";
-import { saveWork, loadWork, readMerged, takeDevice } from "./work.js?v=412ed678";
-import { LiveState } from "./state.js?v=412ed678";
-import * as NT from "./notes.js?v=412ed678";
+import { STR } from "./i18n.js?v=dfa31c35";
+import { Connection } from "./conn.js?v=dfa31c35";
+import { webMidiBackend } from "./midi/webmidi.js?v=dfa31c35";
+import { nativeBackend } from "./midi/native.js?v=dfa31c35";
+import { emuBackend } from "./midi/emu.js?v=dfa31c35";
+import { demoBackend } from "./midi/demo.js?v=dfa31c35";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=dfa31c35";
+import { History, KEEP } from "./history.js?v=dfa31c35";
+import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=dfa31c35";
+import { LiveState } from "./state.js?v=dfa31c35";
+import * as NT from "./notes.js?v=dfa31c35";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
@@ -171,6 +171,9 @@ async function autoBackup(c = conn, manual = false) {
     // (it stops if the music starts or SHOW comes on: the next quiet moment takes it again)
     const r = await hist.take(c.rq, c.info, c.name, (f) => { backingUp = f; renderSub(); }, async () => !(await c.stillQuiet()));
     lastSnap = r.snap; backedConn = c;
+    // (QA: songs made on the FM-1 after the app read it: the backup sees them; the app's copy follows, merged)
+    const moved = r.snap.objects.filter((o) => WORK_IDS.includes(o.id) && (o.crc >>> 0) !== ((st.devCrc.get(o.id) ?? 0) >>> 0));
+    if (moved.length && st.source === "device" && !busy) { backingUp = null; await readNow(c); return; }
   } catch (e) { if (c.ready && e.key !== "stopped") bannerErr(e); }
   finally { backingUp = null; render(); }
 }
@@ -352,7 +355,7 @@ async function viewBackup() {
           h("button", { class: "small outline", disabled: !(conn && conn.ready), onclick: () => doRestore(s, sounds) }, T("restore"))] : null)));
   });
   return [h("h1", {}, T("history")), h("p", { class: "sub" }, T("historyNote", { n: KEEP })),
-    h("div", { class: "bar", style: "position:static" }, h("button", { disabled: !(conn && conn.ready) || backingUp != null, onclick: () => autoBackup(conn, true) }, T("backupNow"))), box];
+    h("div", { class: "bar", style: "position:static" }, h("button", { disabled: !(conn && conn.ready) || backingUp != null, onclick: () => readNow(conn, true) }, T("backupNow"))), box];
 }
 async function doRestore(s, sounds) {
   try { await conn.status(); } catch { /* unknown */ }
@@ -378,7 +381,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 412ed678" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build dfa31c35" })),
     h("div", { class: "conn" },
       conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
         h("button", { onclick: disconnect }, T("disconnect"))] : [
