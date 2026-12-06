@@ -153,7 +153,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <h1><svg class="logo" role="img" aria-label="LIVEnPERF" viewBox="0 0 11 14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="4" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="6" width="11" height="1" fill="#FFB54A"/><rect x="1" y="7" width="9" height="1" fill="#FFB54A"/><rect x="2" y="9" width="7" height="1" fill="#D8922F"/><rect x="3" y="10" width="5" height="1" fill="#D8922F"/><rect x="4" y="12" width="3" height="1" fill="#B07020"/><rect x="5" y="13" width="1" height="1" fill="#B07020"/></svg>Manual de LIVEnPERF</h1>
   <p>Firmware para tocar en vivo con el <span class="nw">M-VAVE FM-1</span> · versión 0.5 · <a href="../">English</a></p>
   <p class="hero-tag">Canciones, partes, setlist y cambios con un solo gesto: el <span class="nw">FM-1</span> como un instrumento más de la banda.</p>
-  <a class="cta" href="../../emu/?v=12151ecb">Probar en el emulador</a>
+  <a class="cta" href="../../emu/?v=966320b5">Probar en el emulador</a>
 </header>
 
 <main>
@@ -692,7 +692,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <section id="instalar">
   <h2>9. Instalar y volver atrás</h2>
-  <div class="note warn"><b>Aún no aprobado para hardware: no instalar.</b> LIVEnPERF todavía no está aprobado para un <span class="nw">FM-1</span> real, por lo que no se publica un instalador. Se solicita no buscarlo ni instalar ninguna compilación del repositorio. Mientras tanto, LIVEnPERF se puede probar en el <a href="../../emu/?v=12151ecb">emulador</a>; esta sección explicará la instalación cuando una versión quede aprobada para hardware.<br><br>LIVEnPERF busca publicarse de forma responsable. Se está construyendo una suite de pruebas automáticas que se ejecuta en un <span class="nw">FM-1</span> real y cubre errores, instalación y vuelta atrás, y rendimiento. Se ejecutará en iteraciones, y el archivo del firmware se publicará solo cuando una versión la pase y quede verificada en hardware real.</div>
+  <div class="note warn"><b>Aún no aprobado para hardware: no instalar.</b> LIVEnPERF todavía no está aprobado para un <span class="nw">FM-1</span> real, por lo que no se publica un instalador. Se solicita no buscarlo ni instalar ninguna compilación del repositorio. Mientras tanto, LIVEnPERF se puede probar en el <a href="../../emu/?v=966320b5">emulador</a>; esta sección explicará la instalación cuando una versión quede aprobada para hardware.<br><br>LIVEnPERF busca publicarse de forma responsable. Se está construyendo una suite de pruebas automáticas que se ejecuta en un <span class="nw">FM-1</span> real y cubre errores, instalación y vuelta atrás, y rendimiento. Se ejecutará en iteraciones, y el archivo del firmware se publicará solo cuando una versión la pase y quede verificada en hardware real.</div>
   <p>Lo que implicará instalar, para prepararse:</p>
   <ul>
     <li><b>Respaldar primero</b>: LIVEnPERF es un firmware no oficial; la instalación es bajo el propio riesgo de quien la realiza. Es recomendable respaldar el <span class="nw">FM-1</span> con un Seeed XIAO <span class="nw">RP2040</span> y <a href="https://github.com/kurogedelic/FM-1-transporter"><span class="nw">FM-1</span> Transporter</a>. Lo que haya en el sample de usuario USR4 se pierde.</li>
@@ -706,7 +706,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <section id="emulador">
   <h2>10. Usar el emulador</h2>
-  <p>El <a href="../../emu/?v=12151ecb">emulador</a> corre el mismo firmware en el navegador, sin <span class="nw">FM-1</span>. Lo que se guarda queda en ese navegador. Atajos del teclado del computador:</p>
+  <p>El <a href="../../emu/?v=966320b5">emulador</a> corre el mismo firmware en el navegador, sin <span class="nw">FM-1</span>. Lo que se guarda queda en ese navegador. Atajos del teclado del computador:</p>
   <ul>
     <li><kbd>A</kbd> a <kbd>'</kbd>: teclas blancas; <kbd>W</kbd> a <kbd>[</kbd>: negras.</li>
     <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− y OCT+.</li>
@@ -734,7 +734,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><b>Restaurar</b>: se elige un archivo de respaldo y se marcan los grupos que se restauran. Lo marcado reemplaza lo que tiene el <span class="nw">FM-1</span>, incluidos los espacios vacíos, y no se puede deshacer: ante la duda, respaldar antes el <span class="nw">FM-1</span>. El <span class="nw">FM-1</span> revisa cada bloque de memoria antes de guardarlo. Los samples son lo más lento y pueden tardar minutos.</li>
     <li><b>Los ajustes del equipo</b> (calibración del panel, colores, MIDI LEARN, tema) vienen sin marcar: la calibración del panel es de cada <span class="nw">FM-1</span>, así que conviene dejarlos sin marcar al pasar a otro equipo.</li>
     <li>Con la música sonando o en SHOW, el <span class="nw">FM-1</span> no acepta nada: primero se detiene la música y se sale de SHOW.</li>
-    <li>Una forma práctica de trabajar: preparar todo el show en el <a href="../../emu/?v=12151ecb">emulador</a>, respaldarlo y restaurarlo en el <span class="nw">FM-1</span> real. Restaurar no es flashear: copia la configuración, y el firmware se instala aparte.</li>
+    <li>Una forma práctica de trabajar: preparar todo el show en el <a href="../../emu/?v=966320b5">emulador</a>, respaldarlo y restaurarlo en el <span class="nw">FM-1</span> real. Restaurar no es flashear: copia la configuración, y el firmware se instala aparte.</li>
   </ul>
   <p>Una canción creada en el editor parte con los sonidos que ya tienen las pistas; lo que se cambie después en el <span class="nw">FM-1</span> se guarda en ella, como en cualquier canción.</p>
   <p>El editor está en inglés y en español. El editor web de SLOOP no funciona con LIVEnPERF, que deja fuera los comandos de pasos, proyectos y presets de SLOOP; la antigua dirección del editor de SLOOP abre este editor.</p>
