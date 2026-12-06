@@ -224,6 +224,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><a href="#install">Installing and going back</a></li>
     <li><a href="#emulator">Using the emulator</a></li>
     <li><a href="#editor">The web editor</a></li>
+    <li><a href="#app">The Companion app</a></li>
     <li><a href="#screens">Annex: every screen</a></li>
     <li><a href="nav/">Annex: navigation map</a> (every screen, every button)</li>
   </ol>
@@ -733,6 +734,20 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   </ul>
   <p>A song made in the editor starts with the sounds the tracks already have; what you change afterwards on the <span class="nw">FM-1</span> is saved in it, as in any song.</p>
   <p>The editor is in English and Spanish. The SLOOP web editor does not work with LIVEnPERF, which leaves out SLOOP's step, project and preset commands; the SLOOP editor's old address opens this editor.</p>
+</section>
+<section id="app">
+  <h2>12. The Companion app</h2>
+  <p>The <a href="../app/">LIVEnPERF Companion</a> (version 0.1, a preview) keeps the show on a phone: the setlist, the songs and their lyrics, and a backup of the <span class="nw">FM-1</span>. It works in Chrome on Android and in Chrome or Edge on a computer, with the <span class="nw">FM-1</span> on a USB cable. iPhone and iPad browsers have no Web MIDI, so it does not work there. Without an <span class="nw">FM-1</span>, it opens the emulator or a Demo.</p>
+  <ul>
+    <li><b>Setlist</b>: reorder the songs, add them from the library (the songs not in the set) and remove them from the set.</li>
+    <li><b>Song</b>: name, BPM, key, scale, time signature and swing.</li>
+    <li><b>Lyrics and notes</b>: kept on the phone and in shared set files; the <span class="nw">FM-1</span> does not store them.</li>
+    <li><b>SEND TO FM-1</b>: sends only what changed. If something changed both on the <span class="nw">FM-1</span> and in the app, the app keeps its own version and SEND overwrites the <span class="nw">FM-1</span>; <b>Use the FM-1's</b> takes the unit's version instead.</li>
+    <li><b>Automatic backup</b>: every time the <span class="nw">FM-1</span> connects, the app keeps a copy of it on the phone, reading only what changed; the last 30 versions stay. <b>Restore to FM-1</b> writes a backup's songs and setlist (and, if ticked, sounds and samples); what the <span class="nw">FM-1</span> has at that moment is backed up first.</li>
+    <li><b>The show comes first</b>: the app reads and backs up the <span class="nw">FM-1</span> only when it is stopped and out of SHOW. Otherwise it waits and does it by itself when the music stops.</li>
+    <li><b>Share setlist (file)</b> saves the setlist and its songs to a file; <b>Open a setlist file</b> loads one into the app. The pedal and MIDI maps stay as they are, and nothing reaches the <span class="nw">FM-1</span> until SEND.</li>
+    <li>If the cable is unplugged, the app reconnects by itself. The app is in English and Spanish.</li>
+  </ul>
 </section>
 <section id="screens">
   <h2>Annex: every screen</h2>
