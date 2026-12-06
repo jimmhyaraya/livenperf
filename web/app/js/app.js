@@ -278,6 +278,9 @@ function sections(text, slot) {
   out.push(cur);
   return out.filter((x) => x.title || x.lines.some((l) => l.trim()));
 }
+// a line of chord symbols only (Dm, Bb, F#m7, Cmaj7, Dsus4, C/G, N.C.); "Final", "Baila", "Dame" are words (QA D2)
+const CHORD = /^(?:[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add|M)?\d*(?:(?:sus|add|maj|b|#)\d+)*(?:\/[A-G](?:#|b)?)?|N\.?C\.?|[|\-x%])$/;
+const isChordLine = (l) => { const t = String(l).trim().split(/\s+/); return !!t[0] && t.every((w) => CHORD.test(w)); };
 function viewStage() {
   if (!conn || !conn.ready) return [h("h1", {}, "STAGE"), h("p", { class: "muted" }, T("stageOff"))];
   const L = live && live.s;
@@ -298,7 +301,7 @@ function viewStage() {
     h("h1", { class: "big" }, sg ? sg.name || "S" + String(L.song + 1).padStart(2, "0") : "—"),
     h("p", { class: "sub" }, sg ? [`${partName(L.song, L.part)} ${L.part + 1} / ${nParts}`, keyLabel(sg), SIG[sg.sig] || ""].join(" · ") : ""),
     h("div", { class: "card lyrics" }, secs.length ? secs.map((x) => h("div", { class: "sec" + (x.part === L.part ? " on" : ""), "data-part": x.part ?? "" },
-      x.title ? h("div", { class: "st" }, x.title) : null, x.lines.map((l) => h("div", { class: /^\s*([A-G][#b]?m?\S*\s*)+$/.test(l) && l.trim() ? "ch" : "ly" }, l || "\u00a0"))))
+      x.title ? h("div", { class: "st" }, x.title) : null, x.lines.map((l) => h("div", { class: isChordLine(l) ? "ch" : "ly" }, l || "\u00a0"))))
       : h("p", { class: "muted" }, T("noLyrics"))),
     L.next != null ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextPart")), h("b", {}, partName(L.song, L.next) + (L.barsLeft != null ? " · " + T(L.barsLeft === 1 ? "inBar1" : "inBars", { n: L.barsLeft }) : ""))) : null,
     ns ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextSong")), h("b", {}, `${L.setPos != null && L.cue == null ? L.setPos + 2 + "/" + L.setN + "  " : ""}${ns.name}`), h("span", { class: "b" }, ns.bpm)) : null,

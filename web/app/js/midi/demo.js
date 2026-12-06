@@ -47,7 +47,7 @@ export function demoBackend(opts = {}) {
     },
     play() { if (dev.playing) return; dev.playing = true; sim.six = 15; sim.bar = -1; sim.part = 0; sim.next = null; sim.tick(); },
     stop() { dev.playing = false; clearTimeout(sim.timer); sim.six = 0; sim.bar = 0; sim.next = null; sim.barsLeft = null;
-      if (sim.cue != null) { sim.pos = sim.cue; sim.cue = null; } sim.push(); },
+      if (sim.cue != null) { sim.pos = sim.cue; sim.cue = null; sim.part = 0; } sim.push(); },   // (QA D1: a new song starts at part 1)
     nextSong() { const n = sim.set().slots.length; if (dev.playing) sim.cue = Math.min(n - 1, sim.pos + 1); else { sim.pos = Math.min(n - 1, sim.pos + 1); sim.part = 0; } sim.push(); },
     toggleShow() { dev.show = !dev.show; sim.push(); },
   };

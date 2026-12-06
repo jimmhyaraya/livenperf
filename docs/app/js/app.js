@@ -2,16 +2,16 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=ea2a735d";
-import { Connection } from "./conn.js?v=ea2a735d";
-import { webMidiBackend } from "./midi/webmidi.js?v=ea2a735d";
-import { nativeBackend } from "./midi/native.js?v=ea2a735d";
-import { emuBackend } from "./midi/emu.js?v=ea2a735d";
-import { demoBackend } from "./midi/demo.js?v=ea2a735d";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=ea2a735d";
-import { History, KEEP } from "./history.js?v=ea2a735d";
-import { saveWork, loadWork, readMerged, takeDevice } from "./work.js?v=ea2a735d";
-import { LiveState } from "./state.js?v=ea2a735d";
+import { STR } from "./i18n.js?v=7c7a975a";
+import { Connection } from "./conn.js?v=7c7a975a";
+import { webMidiBackend } from "./midi/webmidi.js?v=7c7a975a";
+import { nativeBackend } from "./midi/native.js?v=7c7a975a";
+import { emuBackend } from "./midi/emu.js?v=7c7a975a";
+import { demoBackend } from "./midi/demo.js?v=7c7a975a";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=7c7a975a";
+import { History, KEEP } from "./history.js?v=7c7a975a";
+import { saveWork, loadWork, readMerged, takeDevice } from "./work.js?v=7c7a975a";
+import { LiveState } from "./state.js?v=7c7a975a";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
@@ -278,6 +278,9 @@ function sections(text, slot) {
   out.push(cur);
   return out.filter((x) => x.title || x.lines.some((l) => l.trim()));
 }
+// a line of chord symbols only (Dm, Bb, F#m7, Cmaj7, Dsus4, C/G, N.C.); "Final", "Baila", "Dame" are words (QA D2)
+const CHORD = /^(?:[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add|M)?\d*(?:(?:sus|add|maj|b|#)\d+)*(?:\/[A-G](?:#|b)?)?|N\.?C\.?|[|\-x%])$/;
+const isChordLine = (l) => { const t = String(l).trim().split(/\s+/); return !!t[0] && t.every((w) => CHORD.test(w)); };
 function viewStage() {
   if (!conn || !conn.ready) return [h("h1", {}, "STAGE"), h("p", { class: "muted" }, T("stageOff"))];
   const L = live && live.s;
@@ -298,7 +301,7 @@ function viewStage() {
     h("h1", { class: "big" }, sg ? sg.name || "S" + String(L.song + 1).padStart(2, "0") : "—"),
     h("p", { class: "sub" }, sg ? [`${partName(L.song, L.part)} ${L.part + 1} / ${nParts}`, keyLabel(sg), SIG[sg.sig] || ""].join(" · ") : ""),
     h("div", { class: "card lyrics" }, secs.length ? secs.map((x) => h("div", { class: "sec" + (x.part === L.part ? " on" : ""), "data-part": x.part ?? "" },
-      x.title ? h("div", { class: "st" }, x.title) : null, x.lines.map((l) => h("div", { class: /^\s*([A-G][#b]?m?\S*\s*)+$/.test(l) && l.trim() ? "ch" : "ly" }, l || "\u00a0"))))
+      x.title ? h("div", { class: "st" }, x.title) : null, x.lines.map((l) => h("div", { class: isChordLine(l) ? "ch" : "ly" }, l || "\u00a0"))))
       : h("p", { class: "muted" }, T("noLyrics"))),
     L.next != null ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextPart")), h("b", {}, partName(L.song, L.next) + (L.barsLeft != null ? " · " + T(L.barsLeft === 1 ? "inBar1" : "inBars", { n: L.barsLeft }) : ""))) : null,
     ns ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextSong")), h("b", {}, `${L.setPos != null && L.cue == null ? L.setPos + 2 + "/" + L.setN + "  " : ""}${ns.name}`), h("span", { class: "b" }, ns.bpm)) : null,
@@ -358,7 +361,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build ea2a735d" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 7c7a975a" })),
     h("div", { class: "conn" },
       conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
         h("button", { onclick: disconnect }, T("disconnect"))] : [
