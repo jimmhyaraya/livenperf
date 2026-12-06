@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// LIVEnPERF editor: the setlist and song formats, byte for byte as firmware/src/lnp_song.c stores them
+// (little-endian, the structs' own layout; test/layout.mjs checks every offset against the C source with gcc).
+// The firmware is the single source of truth: change lnp_song.c first, then this table.
+
+export const LNP = {
+  SND: 7, PER_BANK: 3, BANKS: 9, SONGS: 27, SETMAX: 32, SCN: 8, UGR: 8, UGRL: 6, PA0: 11, PA: 13,
+  USED: 0xA6, VER: 2, SET_MAGIC: 0x3154534C, NONE: 0xFF, SCN_USED: 0x5C, PED_OK: 0xA5, EXT_OK: 0x5E, PED_OFF: 0x80,
+  UP_PMAX: 72, ARP_PATN: 16,
+  SONG_SIZE: 1280, SND_SIZE: 156, SCN_SIZE: 16, UGR_SIZE: 32, BANK_SIZE: 3840,
+  // lnp_setobj_t: set, scn, ugr (7.2), ped (8), ext (v0.3)
+  SETOBJ: { set: 0, scn: 40, ugr: 3496, ped: 3752, ext: 3764, size: 3772, rmt: 3772, sizeRmt: 3828 },
+  // (the MIDI remote's map, rmt[56] after ext: kept byte for byte, the editor does not edit it yet)
+  // backup object ids (contract v1 as agreed with the firmware, 2026-12-05: 40 the setlist, 41 + b song bank b)
+  OBJ_SETLIST: 40, OBJ_SONG0: 41,
+};
+// offsets inside the structs (checked by test/layout.mjs)
+export const OFF = {
+  snd: { kind: 0, engine: 1, preset: 2, user: 3, name: 4, p: 12 },
+  song: { used: 0, ver: 1, np: 2, root: 3, scale: 4, sig: 5, bpm: 8, swing: 10, name: 12, snd: 32, pat: 1124, plen: 1236 },
+  set: { magic: 0, n: 4, rsv: 5, slot: 8 },
+  scn: { used: 0, snd: 1, drum: 4, arp: 5, dry: 8, name: 9, col: 15 },
+  ugr: { len: 0, div: 1, lane: 2, row: 8 },
+};
+
+export const SND_KIND = ["EMPTY", "PART", "DRUM"];
+export const NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+export const SCALE = ["CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM", "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"];
+export const SIG = ["4/4", "3/4", "2/4", "5/4", "6/8", "7/8", "12/8"];
+export const AMODE = ["OFF", "UP", "DN", "UPDN", "RND", "ORD", "REPEAT", "DNUP", "UP+8", "CONV", "DIVG", "PINKY", "THUMB", "WALK", "CHORD", "PAT"];
+export const SDIV = ["1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1BAR", "2BAR"];
+export const SCOL = ["#6E9BE0", "#6CBE8C", "#E3CF5C", "#E0664A", "#D05470", "#B77FC4", "#6FC2C9", "#D8D0C4"];
+export const SCOLN = ["BLUE", "GREEN", "YELLW", "ORANG", "RED", "PINK", "CYAN", "WHITE"];
+export const DRUM_LANE = ["KICK", "KICK 2", "SNARE", "CLAP", "HAT", "OPEN HAT", "PEDAL", "RIM",
+  "SNARE 2", "LOW TOM", "HI TOM", "CRASH", "RIDE", "SHAKER", "CONGA", "COWBELL"];
+export const PED_ACTION = ["SONG-", "SONG+", "PART-", "PART+", "TAP", "PART#", "SND-", "SND+", "LATCH", "MUTE", "PUNCH", "END", "DROP"];
+export const QUANT = ["NOW", "1 BAR", "2 BARS", "4 BARS"];
+
+const rdStr = (b, o, n) => { let s = ""; for (let i = 0; i < n && b[o + i] >= 32 && b[o + i] < 127; i++) s += String.fromCharCode(b[o + i]); return s; };
+const wrStr = (b, o, n, s) => { b.fill(0, o, o + n); const t = cleanName(s, n); for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+// accents and Ñ become their plain letter (QUÉDATE -> QUEDATE, Ñ -> N), anything else not ASCII goes (the device's font)
+export const cleanName = (s, n) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^\x20-\x7E]/g, "").slice(0, n);
+
+// ---------------------------------------------------------------- songs ---
+// A song keeps its raw bytes (`raw`), so every field the editor does not know survives a round trip.
+export function decodeSong(b, slot) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), O = OFF.song;
+  const used = b[O.used] === LNP.USED && (b[O.ver] === 1 || b[O.ver] === LNP.VER) && b[O.np] >= 8 && b[O.np] <= LNP.UP_PMAX && b[O.name] >= 32 && b[O.name] < 127;
+  const s = { slot, used, raw: Uint8Array.from(b), ver: b[O.ver], np: b[O.np], root: b[O.root] % 12, scale: b[O.scale], sig: b[O.sig],
+    bpm: v.getInt16(O.bpm, true), swing: v.getInt16(O.swing, true), name: rdStr(b, O.name, 12).replace(/ +$/, ""), snd: [], pat: [] };
+  for (let k = 0; k < LNP.SND; k++) {
+    const o = O.snd + k * LNP.SND_SIZE, p = [];
+    for (let i = 0; i < LNP.UP_PMAX; i++) p.push(v.getInt16(o + OFF.snd.p + 2 * i, true));
+    s.snd.push({ kind: b[o], engine: b[o + 1], preset: b[o + 2], user: b[o + 3], name: rdStr(b, o + OFF.snd.name, 8), p });
+    const plen = Math.min(b[O.plen + k], LNP.ARP_PATN);
+    s.pat.push(Array.from(b.subarray(O.pat + k * LNP.ARP_PATN, O.pat + k * LNP.ARP_PATN + plen)));
+  }
+  return s;
+}
+export function encodeSong(s) {
+  if (!s.used) return new Uint8Array(LNP.SONG_SIZE);            // an empty song: zeros (lnp_put erase)
+  const b = Uint8Array.from(s.raw ?? new Uint8Array(LNP.SONG_SIZE)), v = new DataView(b.buffer), O = OFF.song;
+  b[O.used] = LNP.USED; b[O.ver] = s.ver || LNP.VER; b[O.np] = s.np;
+  b[O.root] = s.root % 12; b[O.scale] = s.scale; b[O.sig] = s.sig;
+  v.setInt16(O.bpm, clamp(s.bpm, 40, 240), true); v.setInt16(O.swing, clamp(s.swing, 0, 100), true);
+  wrStr(b, O.name, 12, s.name || " ");              // (no name: a space, the device shows the slot, S07)
+  s.snd.forEach((d, k) => {
+    const o = O.snd + k * LNP.SND_SIZE;
+    b[o] = d.kind; b[o + 1] = d.engine; b[o + 2] = d.preset; b[o + 3] = d.user;
+    wrStr(b, o + OFF.snd.name, 8, d.name);
+    d.p.forEach((x, i) => v.setInt16(o + OFF.snd.p + 2 * i, x, true));
+    const pat = (s.pat[k] || []).slice(0, LNP.ARP_PATN);
+    b.fill(0, O.pat + k * LNP.ARP_PATN, O.pat + (k + 1) * LNP.ARP_PATN);
+    pat.forEach((n, i) => { b[O.pat + k * LNP.ARP_PATN + i] = n & 127; });
+    b[O.plen + k] = pat.length;
+  });
+  return b;
+}
+export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(x) || 0)));
+
+export function decodeBank(b, bank) {
+  const out = [];
+  for (let i = 0; i < LNP.PER_BANK; i++) {
+    const k = bank * LNP.PER_BANK + i;
+    out.push(b && b.length === LNP.BANK_SIZE ? decodeSong(b.subarray(i * LNP.SONG_SIZE, (i + 1) * LNP.SONG_SIZE), k) : emptySong(k));
+  }
+  return out;
+}
+export function encodeBank(songs) {
+  const b = new Uint8Array(LNP.BANK_SIZE);
+  songs.forEach((s, i) => b.set(encodeSong(s), i * LNP.SONG_SIZE));
+  return b;
+}
+export function emptySong(slot) { return decodeSong(new Uint8Array(LNP.SONG_SIZE), slot); }
+
+// --------------------------------------------------------- the setlist ---
+// a scene (a PART on the device): snd[t] the song's sound on track t (0xFF silent), drum on/off, arp[t] 0 = the sound's own
+// else 1 + arp mode, dry bit t = track t without DLY/REV, bit 3 + t = track t LINKed, col 0 by number / 1..8, fill = bit 7
+export function defaultScene(n) {     // as the device makes scene 1 of a new song (lnp_scn_default): parts 1..3, drums on
+  return { used: n === 0, snd: [0, 1, 2], drum: 1, arp: [0, 0, 0], dry: 0, name: "", col: 0, fill: 0 };
+}
+export function decodeSetobj(b) {
+  const S = LNP.SETOBJ, len = b ? b.length : 0;
+  const o = new Uint8Array(Math.max(S.size, len));               // (all of it: a longer object's tail goes back as it came)
+  if (b) o.set(b);
+  const v = new DataView(o.buffer);
+  const ok = len >= 40 && v.getUint32(0, true) === LNP.SET_MAGIC;
+  const n = ok && o[4] <= LNP.SETMAX ? o[4] : 0;
+  const set = { n, slot: Array.from(o.subarray(8, 8 + n)), rsv: [o[5], o[6], o[7]] };
+  const scn = [];
+  for (let k = 0; k < LNP.SONGS; k++) {
+    const row = [];
+    for (let j = 0; j < LNP.SCN; j++) {
+      const p = S.scn + (k * LNP.SCN + j) * LNP.SCN_SIZE;
+      row.push(len >= S.ugr ? { used: o[p] === LNP.SCN_USED, snd: [o[p + 1], o[p + 2], o[p + 3]], drum: o[p + 4] & 1,
+        arp: [o[p + 5], o[p + 6], o[p + 7]], dry: o[p + 8], name: rdStr(o, p + 9, 6), col: o[p + 15] & 15, fill: o[p + 15] >> 7 } : defaultScene(j));
+    }
+    scn.push(row[0].used ? row : row.map((_, j) => defaultScene(j)));   // (lnp_scn_read: none stored, the default)
+  }
+  const ugr = [];
+  for (let g = 0; g < LNP.UGR; g++) {
+    const p = S.ugr + g * LNP.UGR_SIZE, has = len >= S.ped;
+    ugr.push({ len: has ? Math.min(o[p], 16) : 0, div: has ? o[p + 1] : 2, lane: Array.from(o.subarray(p + 2, p + 8)),
+      row: [0, 1, 2, 3, 4, 5].map((r) => (has ? v.getUint32(p + 8 + 4 * r, true) : 0)) });
+  }
+  // the pedal map: defaults CC 20..32 (lnp_boot), the stored one when its mark is there
+  const ped = PED_ACTION.map((_, i) => (i === 12 ? 85 : 20 + i));   // (DROP CC 85: 32 is the bank select's LSB)
+  if (len >= S.ext && o[S.ped + LNP.PA0] === LNP.PED_OK) for (let i = 0; i < LNP.PA0; i++) ped[i] = o[S.ped + i];
+  else if (len >= S.ext && o[S.ped + LNP.PA0 - 1] === LNP.PED_OK) for (let i = 0; i < LNP.PA0 - 1; i++) ped[i] = o[S.ped + i];
+  let quant = 0, countIn = 0;
+  if (len >= S.size && o[S.ext] === LNP.EXT_OK) { quant = o[S.ext + 1] & 3; countIn = o[S.ext + 2] & 1; ped[11] = o[S.ext + 3]; ped[12] = o[S.ext + 4]; }
+  const r2 = set.rsv[2];
+  const out = { raw: o, len, set, scn, ugr, ped, quant, countIn,
+    mono: (r2 >> 1) & 1, midi: decodeMidi(o, set) };
+  out.pcOn = out.midi.ok ? out.midi.pc : 0;                     // (3d699e3: PC ON is rmt[54] bit 1; rsv[2] bit 7 = AMBER, internal)
+  out.orig = { pcOn: out.pcOn, mono: out.mono, midi: { ...out.midi } };
+  return out;
+}
+// 0.5's MIDI channels, in the remote's map (rmt[], after ext): as lnp_rmt_get reads them, 0 = a map of before (migrated)
+//   play  1 OFF, 2..17 CH 1..16          pedal 0 OFF, 1 SAME (as PLAY), 2..17 CH 1..16 (stored + 1)
+//   ctrl  0 OFF, 1 SAME, 2..17 CH 1..16  multi 0 / 1
+function decodeMidi(o, set) {
+  const R = LNP.SETOBJ.rmt, ok = o.length >= LNP.SETOBJ.sizeRmt && o[R] === 0x7E && o[R + 1] <= 17 && o[R + 2] <= 2;
+  if (!ok) return { ok: false };
+  const mch = set.rsv[1] <= 16 ? set.rsv[1] : 0, p = o[R + 53], d = o[R + 55];
+  return { ok: true, play: p >= 1 && p <= 17 ? p : 2, multi: o[R + 54] & 1, pc: (o[R + 54] >> 1) & 1,
+    pedal: d >= 1 && d <= 18 ? d - 1 : mch ? mch + 1 : 1, ctrl: o[R + 1] };
+}
+export function encodeSetobj(d) {
+  const S = LNP.SETOBJ, o = Uint8Array.from(d.raw && d.raw.length >= S.size ? d.raw : new Uint8Array(S.size)), v = new DataView(o.buffer);
+  v.setUint32(0, LNP.SET_MAGIC, true);
+  const slots = d.set.slot.filter((k) => k < LNP.SONGS).slice(0, LNP.SETMAX);
+  o[4] = slots.length; o.fill(0, 8, 40); slots.forEach((k, i) => { o[8 + i] = k; });
+  // only what the person changed is written: the FM-1's own bits (and a map of before, 0) stay as they came
+  const was = d.orig || {};
+  if (d.mono !== was.mono) o[7] = (o[7] & ~2) | ((d.mono & 1) << 1);
+  const m = d.midi, mw = was.midi || {}, R = LNP.SETOBJ.rmt;
+  if (m && m.ok && o.length >= LNP.SETOBJ.sizeRmt) {
+    if (m.play !== mw.play) o[R + 53] = clamp(m.play, 1, 17);
+    if (m.multi !== mw.multi || d.pcOn !== was.pcOn) o[R + 54] = (o[R + 54] & ~3 & 0xFF) | (m.multi ? 1 : 0) | (d.pcOn ? 2 : 0);
+    if (m.pedal !== mw.pedal) o[R + 55] = clamp(m.pedal, 0, 17) + 1;
+    if (m.ctrl !== mw.ctrl) o[R + 1] = clamp(m.ctrl, 0, 17);
+  }
+  d.scn.forEach((row, k) => row.forEach((c, j) => {
+    const p = S.scn + (k * LNP.SCN + j) * LNP.SCN_SIZE;
+    o.fill(0, p, p + LNP.SCN_SIZE);
+    if (!c.used) return;
+    o[p] = LNP.SCN_USED; o[p + 1] = c.snd[0]; o[p + 2] = c.snd[1]; o[p + 3] = c.snd[2]; o[p + 4] = c.drum & 1;
+    o[p + 5] = c.arp[0]; o[p + 6] = c.arp[1]; o[p + 7] = c.arp[2]; o[p + 8] = c.dry; wrStr(o, p + 9, 6, c.name); o[p + 15] = clamp(c.col & 15, 0, 8) | (c.fill ? 0x80 : 0);
+  }));
+  d.ugr.forEach((g, i) => {
+    const p = S.ugr + i * LNP.UGR_SIZE;
+    o[p] = clamp(g.len, 0, 16); o[p + 1] = clamp(g.div, 0, SDIV.length - 1); g.lane.forEach((x, r) => { o[p + 2 + r] = x; });
+    g.row.forEach((x, r) => v.setUint32(p + 8 + 4 * r, x >>> 0, true));
+  });
+  for (let i = 0; i < LNP.PA0; i++) o[S.ped + i] = d.ped[i];
+  o[S.ped + LNP.PA0] = LNP.PED_OK;
+  o[S.ext] = LNP.EXT_OK; o[S.ext + 1] = d.quant & 3; o[S.ext + 2] = d.countIn & 1; o[S.ext + 3] = d.ped[11]; o[S.ext + 4] = d.ped[12];
+  return o;
+}
+// a pedal code: 0..127 CC n, 0x81..0xFF NOTE 1..127, 0x80 OFF
+export const pedLabel = (c) => (c === LNP.PED_OFF ? "OFF" : c < 128 ? `CC ${c}` : `NOTE ${c - 128}`);
