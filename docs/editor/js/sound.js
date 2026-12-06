@@ -6,7 +6,7 @@
 // FM-1 took it, so the song gets exactly what the FM-1 would have stored. Closing puts back what that track had.
 // Commands (web/EDITOR_PROTOCOL.md): INFO, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, PRESET 8, DESC 5, NAMES 10,
 // STATS 96 (LIVEnPERF, read only: index 31 SHOW, 34 playing).
-import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=b8741063";
+import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=1e1bffa4";
 
 const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, STATS: 96 };
 export const DRUM_TRACK = 3;
@@ -59,10 +59,13 @@ export class SoundEditor {
     return this.names.get(engine);
   }
   // the description of each id of a sound, as the track (selected) shows it with its engine now
-  async describe(engineByte, ids) {
+  // fresh: ask again for the engine's ids: an engine can rename or hide them by the value of another (ANALOG: WAVE SYNC
+  // shows E1 as SYNC, SUB shows E2 as SUB), so after a change of an engine id the cache of its 8 is stale
+  async describe(engineByte, ids, fresh = false) {
     const out = {};
     for (const id of ids) {
       const key = id >= this.info.pe0 ? `${engineByte}:${id}` : engineByte === this.info.nengines ? `d:${id}` : `c:${id}`;
+      if (fresh && id >= this.info.pe0) this.descs.delete(key);
       if (!this.descs.has(key)) this.descs.set(key, parseDesc(await this.ask(C.DESC, [0, id])));
       out[id] = this.descs.get(key);
     }

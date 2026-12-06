@@ -8,7 +8,7 @@ import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 import * as BK from "./backup.js";
 import { SoundEditor, groupsFor } from "./sound.js";
 
-export const EDITOR_VERSION = "0.3.1";
+export const EDITOR_VERSION = "0.3.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -312,7 +312,13 @@ function soundEditor(s) {
     if (sed.fly.has(id)) return;
     sed.fly.add(id);
     const x = sed;
-    sq(async () => { while (x.want[id] !== undefined) { const w = x.want[id]; delete x.want[id]; await x.se.set(x.d, id, w); } x.fly.delete(id); touched(); });
+    sq(async () => {
+      while (x.want[id] !== undefined) { const w = x.want[id]; delete x.want[id]; await x.se.set(x.d, id, w); }
+      x.fly.delete(id); touched();
+      if (x.d.kind !== 1 || id < st.info.pe0 || sed !== x) return;   // an engine id: the engine may rename or hide its others
+      const ids = Array.from({ length: 8 }, (_, i) => st.info.pe0 + i), nd = await x.se.describe(x.d.engine, ids, true);
+      if (sed === x && ids.some((i) => JSON.stringify(nd[i]) !== JSON.stringify(x.desc[i]))) { Object.assign(x.desc, nd); render(); }
+    });
   };
   const ctl = (id) => {
     const q = sed.desc[id];

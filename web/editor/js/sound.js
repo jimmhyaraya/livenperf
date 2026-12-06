@@ -59,10 +59,13 @@ export class SoundEditor {
     return this.names.get(engine);
   }
   // the description of each id of a sound, as the track (selected) shows it with its engine now
-  async describe(engineByte, ids) {
+  // fresh: ask again for the engine's ids: an engine can rename or hide them by the value of another (ANALOG: WAVE SYNC
+  // shows E1 as SYNC, SUB shows E2 as SUB), so after a change of an engine id the cache of its 8 is stale
+  async describe(engineByte, ids, fresh = false) {
     const out = {};
     for (const id of ids) {
       const key = id >= this.info.pe0 ? `${engineByte}:${id}` : engineByte === this.info.nengines ? `d:${id}` : `c:${id}`;
+      if (fresh && id >= this.info.pe0) this.descs.delete(key);
       if (!this.descs.has(key)) this.descs.set(key, parseDesc(await this.ask(C.DESC, [0, id])));
       out[id] = this.descs.get(key);
     }
