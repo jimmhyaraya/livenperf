@@ -166,3 +166,6 @@ static void lnp_grid_block(void);
 static void lnp_count_in(uint32_t n);
 static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
 static void lnp_on_ui_req(void);
+#if BOARD_SMK37
+static void lnp_on_ext_pad(uint32_t k, uint32_t v);   /* seq.c ext_keys_block: a pad in PLAY (lnp_smk.c) */
+#endif

@@ -2450,8 +2450,10 @@ static void ext_keys_block(void)
     while ((e = smk_extkey_take()) >= 0) {
         uint32_t k = (uint32_t)e >> 8, v = vel_apply(vel_mode, (uint32_t)e & 0xFFu), sel = song.sel % NTRK, mc;
         track_t *t = &trk[sel];
-        if (k >= FM1_NKEY)
-            continue;                                     /* (the pads' other modes: lnp_smk.c, later) */
+        if (k >= FM1_NKEY) {                              /* LIVEnPERF: the pads' PLAY mode (lnp_smk.c) */
+            lnp_on_ext_pad(k, v);
+            continue;
+        }
         if (!v) {
             if (ext_note[k] & 0x80u) {                    /* a drum key let go */
                 mc = trk_midi_ch(TRK_DRUM);
