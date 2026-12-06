@@ -610,6 +610,7 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
     if (cmd == ED_BK_GET) {                               /* id, off (5), count (2) -> id, rc, off, count, data */
         uint32_t off = na >= 6u ? ed_bk_r32(a + 1) : 0u, count = na >= 8u ? (uint32_t)a[6] | (uint32_t)a[7] << 7 : 0u;
         p = na >= 1u ? ed_bk_obj(a[0], &len) : 0;
+        lnp_on_bk_get();                                  /* LIVEnPERF: the snapshot of 0 kept while the editor reads */
         rc = na != 8u || !p || !count || count > 256u || off > len || count > len - off ? 1u
              : !ed_bk_valid || (a[0] == 0u && ed_bk_put) ? 5u : 0u;   /* 5: LIST first (the snapshot is gone) */
         ed_b(na ? a[0] : 127u);

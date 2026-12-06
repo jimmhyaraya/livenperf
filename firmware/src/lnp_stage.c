@@ -508,7 +508,7 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
         return last;
     if (lnp_cur == LNP_NONE || !(o = lnp_song(lnp_cur)))
         return last = 0;
-    s = (lnp_song_t *)up_stage();
+    s = (lnp_song_t *)lnp_stage_buf();                    /* (the editor's snapshot, if any, is gone) */
     memcpy(s, o, sizeof *s);
     lnp_capture(s, lnp_cur);
     return last = memcmp(s, o, sizeof *s) ? st_crc32(s, sizeof *s) | 1u : 0u;
