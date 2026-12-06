@@ -80,6 +80,7 @@ export function validObject(id, d) {
     if (d[6] > 16) return "show channel";
     if (d[S.ped + LNP.PA0] !== LNP.PED_OK) return "ped mark";
     if (d[S.ext] !== LNP.EXT_OK || d[S.ext + 1] > 3 || d[S.ext + 2] > 1) return "ext";
+    if (d[S.ext + 5] && (d[S.ext + 5] < 0x80 || d[S.ext + 5] > 0x82)) return "pad pressure";   // (cc2d037: SMK GLO > PADS)
     for (let k = 0; k < LNP.SONGS * LNP.SCN; k++) {
       const p = S.scn + k * LNP.SCN_SIZE;
       if (d[p] !== LNP.SCN_USED) continue;

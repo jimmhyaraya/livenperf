@@ -256,6 +256,10 @@ await t("SMK-37: INFO says board 1; the faders (setlist V5, 3,840 B) read as the
   const b = new Store(); await b.read(rq);
   assert.deepEqual(b.setobj.fad[0], { on: 1, dest: FAD_CC, track: 0, arg: 74 }); assert.equal(b.setobj.fad[1].on, 0);
   assert.equal(b.changed().length, 0);
+  // ext[5], ext[6]: the SMK's pad pressure (cc2d037), the unit's: kept as they came when the set is edited
+  const E = LNP.SETOBJ.ext; o[E + 5] = 0x82; o[E + 6] = 99;
+  const c = new Store(); await c.read(rq); c.setobj.quant = (c.setobj.quant + 1) & 3; await c.send(rq);
+  assert.equal(dev.objs.get(LNP.OBJ_SETLIST)[E + 5], 0x82); assert.equal(dev.objs.get(LNP.OBJ_SETLIST)[E + 6], 99);
 });
 await t("SMK-37: a file without faders keeps the unit's; an FM-1 (no board byte) shows none", async () => {
   const FAD_SOUND_ = 13;
