@@ -2077,6 +2077,18 @@ int main(void)
         ui.msg[0] = 0;
         lnp_knob_pat(4, 1);
         CHECK(strcmp(ui.msg, "NOTHING TO UNDO") == 0, "J4: PAT, UNDO with nothing: said (%s)", ui.msg);
+        {                                                /* (Jim 2026-12-06) no song: the wheel says why it stops */
+            uint32_t c0 = lnp_cur;
+            lnp_cur = LNP_NONE;
+            go_home();
+            lnp_stage = 1;
+            wheel(1);
+            ui.msg[0] = 0;
+            wheel(1);
+            CHECK(cur_page()->graph == GR_LSET && strcmp(ui.msg, "NO SONG: SAVE=NEW SONG") == 0,
+                  "no song: the wheel stops on SETLIST, said (%s)", ui.msg);
+            lnp_cur = (uint8_t)c0;
+        }
     }
     printf("lnp_song: %s (%u songs, set of %u, %u erases)\n", fails ? "FAILED" : "ok", (unsigned)LNP_SONGS,
            (unsigned)lnp_set.n, (unsigned)fl_erases);

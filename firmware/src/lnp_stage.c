@@ -995,8 +995,12 @@ UI_SMALL static void lnp_lvl_wheel(void)
     } else
         lv = (int32_t)lnp_level(pg);
     to = clamp(lv + d, 0, lnp_cur == LNP_NONE ? 1 : 5);
-    if (to == lv)
+    if (to == lv) {
+        if (lnp_cur == LNP_NONE && lv == 1 && d > 0)
+            ui_message("NO SONG: SAVE=NEW SONG");        /* (nothing below SETLIST yet: said, Jim 2026-12-06;
+                                                             * ui.msg holds 23) */
         return;
+    }
     ui.force = 1;
     switch (to) {
     case 0:
