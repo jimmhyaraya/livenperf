@@ -178,5 +178,24 @@ await t("faders (setlist V5, 3,840 B): written, refused when SOUND PARAM is not 
   await bkWrite(rq, LNP.OBJ_SETLIST, v4); run(500);
   const c = new Store(); await c.read(rq); assert.deepEqual(c.setobj.fad[0], { on: 1, dest: FAD_CC, track: 0, arg: 74 });
 });
+await t("0.6 P_AT (signed, 252bc22): a negative amount written and read, Done puts it back", async () => {
+  const { SoundEditor } = await import("../js/sound.js");
+  const { readInfo } = await import("../js/proto.js");
+  const { P_AT, P_AT_DEF, atPack, atUnpack } = await import("../js/format.js");
+  const info = await readInfo(rq);
+  assert.equal(info.pcount, 72); assert.equal(info.pe0, 64);
+  const se = new SoundEditor(rq, info);
+  const before = await se.dump(2);
+  console.log("    track 3's P_AT before:", before.p[P_AT]);
+  const q = (await se.describe(0, [P_AT]))[P_AT]; assert.equal(q.min, -8192); assert.equal(q.max, 8191);
+  const d = { kind: 1, engine: 1, preset: 0, user: 0, name: "", np: info.pcount, p: new Array(72).fill(0) };
+  await se.open(d, 2, true); run(50);
+  console.log("    after a factory preset:", d.p[P_AT]);
+  const v = atPack({ sens: 9, dest: 4, amt: -40 });
+  assert.equal(await se.set(d, P_AT, v), v);
+  assert.deepEqual(atUnpack((await se.dump(2)).p[P_AT]), { sens: 9, dest: 4, amt: -40 });
+  await se.close(); run(50);
+  assert.equal((await se.dump(2)).p[P_AT], before.p[P_AT]);
+});
 console.log(`emu: ${n} tests OK (the firmware's wasm)`);
 process.exit(0);
