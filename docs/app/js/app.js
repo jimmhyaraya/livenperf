@@ -2,18 +2,18 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=5fac2635";
-import { Connection } from "./conn.js?v=5fac2635";
-import { webMidiBackend } from "./midi/webmidi.js?v=5fac2635";
-import { nativeBackend } from "./midi/native.js?v=5fac2635";
-import { emuBackend } from "./midi/emu.js?v=5fac2635";
-import { demoBackend } from "./midi/demo.js?v=5fac2635";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=5fac2635";
-import { History, KEEP } from "./history.js?v=5fac2635";
-import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=5fac2635";
-import { LiveState } from "./state.js?v=5fac2635";
-import * as NT from "./notes.js?v=5fac2635";
-import * as PF from "./perform.js?v=5fac2635";
+import { STR } from "./i18n.js?v=daa94ba5";
+import { Connection } from "./conn.js?v=daa94ba5";
+import { webMidiBackend } from "./midi/webmidi.js?v=daa94ba5";
+import { nativeBackend } from "./midi/native.js?v=daa94ba5";
+import { emuBackend } from "./midi/emu.js?v=daa94ba5";
+import { demoBackend } from "./midi/demo.js?v=daa94ba5";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=daa94ba5";
+import { History, KEEP } from "./history.js?v=daa94ba5";
+import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=daa94ba5";
+import { LiveState } from "./state.js?v=daa94ba5";
+import * as NT from "./notes.js?v=daa94ba5";
+import * as PF from "./perform.js?v=daa94ba5";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
@@ -465,7 +465,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 5fac2635" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build daa94ba5" })),
     h("div", { class: "conn" },
       conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
         h("button", { onclick: disconnect }, T("disconnect"))] : [
