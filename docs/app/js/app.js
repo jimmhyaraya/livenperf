@@ -2,16 +2,16 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=d5ddaf22";
-import { Connection } from "./conn.js?v=d5ddaf22";
-import { webMidiBackend } from "./midi/webmidi.js?v=d5ddaf22";
-import { nativeBackend } from "./midi/native.js?v=d5ddaf22";
-import { emuBackend } from "./midi/emu.js?v=d5ddaf22";
-import { demoBackend } from "./midi/demo.js?v=d5ddaf22";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=d5ddaf22";
-import { History, KEEP } from "./history.js?v=d5ddaf22";
-import { saveWork, loadWork, readMerged, takeDevice } from "./work.js?v=d5ddaf22";
-import { LiveState } from "./state.js?v=d5ddaf22";
+import { STR } from "./i18n.js?v=ea2a735d";
+import { Connection } from "./conn.js?v=ea2a735d";
+import { webMidiBackend } from "./midi/webmidi.js?v=ea2a735d";
+import { nativeBackend } from "./midi/native.js?v=ea2a735d";
+import { emuBackend } from "./midi/emu.js?v=ea2a735d";
+import { demoBackend } from "./midi/demo.js?v=ea2a735d";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=ea2a735d";
+import { History, KEEP } from "./history.js?v=ea2a735d";
+import { saveWork, loadWork, readMerged, takeDevice } from "./work.js?v=ea2a735d";
+import { LiveState } from "./state.js?v=ea2a735d";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
@@ -326,7 +326,7 @@ async function viewBackup() {
       h("span", { class: "t" }, new Date(s.date).toLocaleString(lang === "es" ? "es-CL" : "en-US", { dateStyle: "medium", timeStyle: "short" }) + (i === 0 && conn && conn.ready ? " · " + T("current") : "")),
       h("span", { class: "m" }, [s.device, T("objects", { n: s.objects.length, kb })].filter(Boolean).join(" · ")),
       h("div", { class: "acts" },
-        h("button", { class: "small", onclick: async () => download(await hist.toFile(s), `livenperf-backup-${new Date(s.date).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`) }, T("saveFile")),
+        h("button", { class: "small", onclick: async () => download({ ...(await hist.toFile(s)), companion: { notes } }, `livenperf-backup-${new Date(s.date).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`) }, T("saveFile")),
         i > 0 || !(conn && conn.ready) ? [
           h("label", { class: "small muted" }, h("input", { type: "checkbox", style: "width:auto;min-height:0", onchange: (e) => { sounds = e.target.checked; } }), " ", T("restoreSounds")),
           h("button", { class: "small outline", disabled: !(conn && conn.ready), onclick: () => doRestore(s, sounds) }, T("restore"))] : null)));
@@ -358,7 +358,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build d5ddaf22" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build ea2a735d" })),
     h("div", { class: "conn" },
       conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
         h("button", { onclick: disconnect }, T("disconnect"))] : [

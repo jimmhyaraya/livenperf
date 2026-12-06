@@ -326,7 +326,7 @@ async function viewBackup() {
       h("span", { class: "t" }, new Date(s.date).toLocaleString(lang === "es" ? "es-CL" : "en-US", { dateStyle: "medium", timeStyle: "short" }) + (i === 0 && conn && conn.ready ? " · " + T("current") : "")),
       h("span", { class: "m" }, [s.device, T("objects", { n: s.objects.length, kb })].filter(Boolean).join(" · ")),
       h("div", { class: "acts" },
-        h("button", { class: "small", onclick: async () => download(await hist.toFile(s), `livenperf-backup-${new Date(s.date).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`) }, T("saveFile")),
+        h("button", { class: "small", onclick: async () => download({ ...(await hist.toFile(s)), companion: { notes } }, `livenperf-backup-${new Date(s.date).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`) }, T("saveFile")),
         i > 0 || !(conn && conn.ready) ? [
           h("label", { class: "small muted" }, h("input", { type: "checkbox", style: "width:auto;min-height:0", onchange: (e) => { sounds = e.target.checked; } }), " ", T("restoreSounds")),
           h("button", { class: "small outline", disabled: !(conn && conn.ready), onclick: () => doRestore(s, sounds) }, T("restore"))] : null)));
