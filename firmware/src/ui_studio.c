@@ -679,9 +679,11 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
             return;
         }
     }
-    if ((s = panel_enc(EN_SELECT)) && (uint32_t)clamp((int32_t)drum_page + s, !LNP_DGRID, 2) != drum_page) {   /* SELECT: grid <-
+    k = LNP_SEQ_UI ? !LNP_DGRID : 1u;                  /* (LIVEnPERF QA C11-1: the GRID a level of its own, 1/1: */
+    if ((s = panel_enc(EN_SELECT)) && (LNP_SEQ_UI || drum_page) &&   /* SELECT neither leaves it nor comes back to it) */
+        (uint32_t)clamp((int32_t)drum_page + s, (int32_t)k, 2) != drum_page) {   /* SELECT: grid <-
                                                                      * kit -> sound (2.7), its pages */
-        drum_page = (uint8_t)clamp((int32_t)drum_page + s, !LNP_DGRID, 2);   /* (LIVEnPERF: kit <-> sound) */
+        drum_page = (uint8_t)clamp((int32_t)drum_page + s, (int32_t)k, 2);   /* (LIVEnPERF: kit <-> sound) */
         ui.msg_t = 0;
         ui.force = 1;
     }

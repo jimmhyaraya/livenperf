@@ -437,6 +437,8 @@ UI_SMALL static void lnp_show_exit(void)
         song.g[G_FILT] = 0, song.g[G_DUST] = 0, fx_space = 0;
         lnp_gen++;
         lnp_scene_apply(lnp_scene, 0);
+        lnp_load_crc = LNP_ED_STAGING() ? LNP_CRC_LATER : lnp_cap_crc();   /* (the song as saved, on the part Show
+                                                         * left: not "unsaved", QA C11-2) */
     }
     lnp_mode_save();
     ui.force = 1;

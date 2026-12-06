@@ -895,7 +895,12 @@ int main(void)
             encs[panel.enc[EN_SELECT]] -= 1;
             frames(2);
         }
-        CHECK(drum_page == 0u, "SELECT back: the GRID (7.2)");
+        CHECK(drum_page == 1u, "SELECT back: KIT, not the GRID (a level of its own, GRID 1/1: QA C11-1)");
+        drum_page = 0;
+        encs[panel.enc[EN_SELECT]] += 3;
+        frames(2);
+        CHECK(drum_page == 0u, "GRID: SELECT stays there (QA C11-1)");
+        drum_page = 1;
         go_home();                                       /* (review R2-1) EDIT on DR from STAGE in rehearsal: KIT */
         lnp_stage = 1;
         song.sel = TRK_DRUM;
@@ -2014,6 +2019,31 @@ int main(void)
         lnp_show_list = 0, lnp_pick = 0;
         lnp_show_exit();
         frames(3);
+    }
+    {                                                    /* QA C11-2: a part giving a track an empty sound (a song
+                                                         * of the web editor's) is not an edit: still saved */
+        uint32_t k = LNP_SONGS - 1u;
+        lnp_show = 0;
+        song.playing = 0;
+        CHECK(lnp_put(k, 1) == 0, "C11-2: a song saved");
+        lnp_load_now(k);
+        lnp_scn[0].snd[0] = 0, lnp_scn[0].snd[1] = LNP_NONE, lnp_scn[0].snd[2] = LNP_NONE;
+        lnp_scn[1] = lnp_scn[0];
+        lnp_scn[1].used = LNP_SCN_USED, lnp_scn[1].snd[1] = 1;
+        lnp_set_touch();
+        lnp_set_save();
+        CHECK(lnp_put_snd(1, LNP_NONE) == 0 && lnp_song(k)->snd[1].kind == LNP_SND_EMPTY, "C11-2: sound 2 empty");
+        lnp_load_now(k);
+        CHECK(!lnp_unsaved() && lnp_tsnd[1] == LNP_NONE, "C11-2: loaded, saved");
+        lnp_show_enter();
+        lnp_scene_step(1);
+        lnp_show_exit();
+        CHECK(lnp_scene == 1 && lnp_tsnd[1] == 1 && !lnp_unsaved(), "C11-2: part 2 in SHOW, back: still saved");
+        lnp_scene_step(-1);
+        lnp_scene_step(1);
+        CHECK(lnp_scene == 1 && !lnp_unsaved(), "C11-2: part 1 and 2 again in rehearsal: still saved");
+        trk[1].p[P_LEVEL] = (int16_t)(trk[1].p[P_LEVEL] > 50 ? 20 : 90);
+        CHECK(lnp_unsaved(), "C11-2: the adopted sound edited: unsaved");
     }
     printf("lnp_song: %s (%u songs, set of %u, %u erases)\n", fails ? "FAILED" : "ok", (unsigned)LNP_SONGS,
            (unsigned)lnp_set.n, (unsigned)fl_erases);

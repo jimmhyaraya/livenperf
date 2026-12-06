@@ -172,8 +172,12 @@ static const uint8_t LNP_OVR_P[3] = {P_AMODE, P_DLY, P_REV};
 static uint32_t lnp_flash_max, lnp_flash_n;              /* (STATS, lnp_stats.c) the longest write (ms), the writes */
 UI_SMALL static int lnp_st_save(uint32_t obj, const void *p, uint32_t n)   /* st_save, timed */
 {
-    uint32_t t0 = fm1_ms;
-    int rc = st_save(obj, p, n);
+    uint32_t t0 = fm1_ms, ol = 0;
+    const void *o = st_xip(obj, &ol);
+    int rc;
+    if (o && ol == n && !memcmp(o, p, n))                /* (the same already stored: nothing written, no erase heard; */
+        return 0;                                        /* a mode change, SAVE on a saved song: QA C11-3) */
+    rc = st_save(obj, p, n);
     t0 = fm1_ms - t0;
     lnp_flash_n++;
     if (t0 > lnp_flash_max)

@@ -117,8 +117,8 @@ ui_studio.c   studio_tracks_draw  lnp_on_tracks_head(),         TRACKS: the part
                                   lnp_trk_label(),              KNOB 1 sound / 3 swing
                                   lnp_on_tracks_vals()
 ui_studio.c   drum_screen_input   lnp_on_drum_input(),          HOME a level up; leaving goes to the track's
-                                  lnp_drum_leave(),             sound; the kits skip USR4
-                                  lnp_kit_step()
+                                  lnp_drum_leave(),             sound; the kits skip USR4; SELECT stays in the
+                                  lnp_kit_step()                GRID or in KIT <-> SOUND (QA C11-1, marked edit)
 ui_layers.c   tap_tempo           lnp_on_tap_tempo()            an external clock rules the tempo (RF-07)
 ui_input.c    ui_leds             lnp_show_leds()               Show lights only the stage buttons
 ui_input.c    tracks_edit         lnp_on_tracks_knob()          TRACKS: KNOB 1 the sound, 3 the swing

@@ -607,11 +607,18 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
 {
     const lnp_song_t *s;
     const lnp_scn_t *sc;
-    uint32_t t;
+    uint32_t t, adopt = 0;
     if (lnp_cur == LNP_NONE || n >= LNP_SCN || lnp_scn[n].used != LNP_SCN_USED)
         return;
     s = lnp_song(lnp_cur);
     sc = &lnp_scn[n];
+    for (t = 0; !lnp_show && t < NPART; t++)             /* (QA C11-2: a sound new on a track, a save would write it as
+                                                         * the track has it: an empty one, a value the song's (the
+                                                         * scale) where the web editor wrote another. Not an edit: a
+                                                         * song saved before the part change is still saved; Show's
+                                                         * part changes: lnp_show_exit) */
+        adopt |= sc->snd[t] < LNP_SND && lnp_tsnd[t] != sc->snd[t] && s->snd[sc->snd[t]].kind != LNP_SND_DRUM;
+    adopt = adopt && !LNP_ED_STAGING() && lnp_load_crc != LNP_CRC_LATER && !lnp_unsaved();
     for (t = 0; t < NPART; t++) {
         uint32_t w = sc->snd[t];
         if (w < LNP_SND && s->snd[w].kind != LNP_SND_DRUM) {   /* (an empty sound, a song made in the editor: the
@@ -646,6 +653,8 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
     if (lnp_scn_groove(sc) != lnp_groove_now && (lnp_scn_groove(sc) || lnp_groove_now))
         lnp_groove_put(lnp_scn_groove(sc));             /* (7.1: none asked, none written: the steps left alone) */
     lnp_scene = (uint8_t)n;
+    if (adopt)
+        lnp_load_crc = lnp_cap_crc();
     LNP_T_MARK(3u, n);
     lnp_gen++;
     ui.force = 1;
