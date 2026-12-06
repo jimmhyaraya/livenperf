@@ -31,11 +31,13 @@ RUN
                                                             screens (with --ref-wasm docs/emu/livenperf.wasm), watchdog
   python3 tools/hil/hil.py --suite keylat --play 30         test build: a key's latency, TEST's keys then 30 s of
                                                             a person playing single notes (T1-T3 selected, stopped)
-  python3 tools/hil/hil.py --suite smk                      SMK-37 Pro test build: its stage pads, the faders'
-                                                            pickup, PLAY (a pad's note and pressure), a pad's and a
-                                                            key's latency (TEST's pads and keys; skipped elsewhere)
+  python3 tools/hil/hil.py --model pro --suite smk          SMK-37 test build (Pro or Elite: --model elite): its stage
+                                                            pads, the faders' pickup, PLAY (a pad's note and pressure),
+                                                            a pad's and a key's latency (TEST's pads and keys)
+  --model fm1|pro|elite: the unit in your hands (its label; an Elite with an older firmware reports a Pro). The report
+  names it with the port and the flash part (STATS); a run on the wrong board stops (exit 2). install needs it.
   python3 tools/hil/hil.py --suite soak --minutes 240       a night in SHOW, STATS every 4 s
-  python3 tools/hil/hil.py --suite install --packages NEW.fwsc OLD.fwsc
+  python3 tools/hil/hil.py --suite install --model fm1 --packages NEW.fwsc OLD.fwsc
   python3 tools/hil/hil.py --target emu --fixture --suite full    the same on the emulator (a demo setlist)
   python3 tools/hil/selftest.py                             the runner itself, with a simulated FM-1
   Report: tools/hil/out/<time>/report.txt and report.json; a .wav where the audio showed a gap or a click.

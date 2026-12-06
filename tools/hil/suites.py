@@ -498,7 +498,7 @@ def t_install(c):
     steps = []
     for name, pkg in (("new", c.packages[0]), ("old", c.packages[1]), ("new", c.packages[0])):
         c.t.close()
-        rc = fi.main([pkg, "--yes"])
+        rc = fi.main([pkg, "--yes", "--model", c.model])   # (the model given by hand, hil.py --model)
         if rc != 0:
             return FAIL("install of %s (%s) exit %d" % (name, os.path.basename(pkg), rc), steps=steps)
         if not c.t.reopen(60):

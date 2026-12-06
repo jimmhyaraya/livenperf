@@ -184,7 +184,9 @@ def pkgfile(name, raw):
     return str(p)
 
 
-def cli(args, dev, answer=True):
+def cli(args, dev, answer=True, model="fm1"):
+    if model and "--info" not in args and "--model" not in args:   # (LIVEnPERF: the model chosen by hand)
+        args = [*args, "--model", model]
     out, err = io.StringIO(), io.StringIO()
     old, sys.stderr = sys.stderr, err
     try:
@@ -295,7 +297,7 @@ def errors():
     rc, out, err = cli([plain, "--yes"], dev)
     ok(rc == 2 and "no Felucca update loader" in err and dev.sent == [], "package without the loader marker -> exit 2, no MIDI")
     dev = FakeFM1(I.logical_image(package(marker=False)))
-    rc, out, err = cli([plain, "--yes", "--force"], dev)
+    rc, out, err = cli([plain, "--yes", "--force"], dev)   # (--model fm1: the FM-1 confirmed, as --fm1)
     ok(rc == 0 and dev.bad == 0, "... installs with --force")
     dev = FakeFM1(image)
     rc, out, err = cli([pkgfile("damaged.fwsc", package(damage=True)), "--yes"], dev)
@@ -304,6 +306,46 @@ def errors():
     ok(rc == 2 and "too short" in err, "not a package -> exit 2")
     rc, out, err = cli([str(TMP / "missing.fwsc"), "--yes"], FakeFM1(image))
     ok(rc == 2, "missing file -> exit 2")
+
+
+def models():
+    """LIVEnPERF (Jim 2026-12-06: FM-1, SMK-37 Pro, SMK-37 Elite): --model by hand, the package's model checked,
+    another SMK-37 model reported asks again; --uboot: the loader started, then the soft key, nothing written"""
+    raw = package()
+    image = I.logical_image(raw)
+    p = pkgfile("ok.fwsc", raw)
+    dev = FakeFM1(image)
+    rc, out, err = cli([p, "--yes"], dev, model=None)
+    ok(rc == 2 and "--model" in err and dev.sent == [], "no --model -> exit 2, no MIDI")
+    dev = FakeFM1(image)
+    rc, out, err = cli([p, "--yes", "--model", "pro"], dev)
+    ok(rc == 6 and "is for FM-1" in err and dev.sent == [], "an FM-1 package, --model pro -> exit 6, no MIDI")
+    el = package("SMK-37 Elite_900")
+    eli = I.logical_image(el)
+    pe = pkgfile("elite.fwsc", el)
+    dev = FakeFM1(eli, identity="SMK-37 Elite_016", name="SMK-37 Elite", after_write="SMK-37 Elite_900")
+    rc, out, err = cli([pe, "--yes", "--model", "pro"], dev)
+    ok(rc == 6 and "SMK-37 Elite" in err and dev.sent == [], "an Elite package, --model pro -> exit 6, no MIDI")
+    dev = FakeFM1(eli, identity="SMK-37 Elite_016", name="SMK-37 Elite", after_write="SMK-37 Elite_900")
+    rc, out, err = cli([pe, "--yes", "--model", "elite"], dev, answer=False)
+    ok(rc == 0 and dev.bad == 0 and "done: the FM-1 runs SMK-37 Elite_900" in out,
+       "an Elite reporting Elite, --model elite: installed, nothing asked")
+    dev = FakeFM1(eli, identity="SMK-37 Pro_016", name="SMK-37 Pro", after_write="SMK-37 Elite_900")
+    rc, out, err = cli([pe, "--yes", "--model", "elite"], dev, answer=False)
+    ok(rc == 1 and dev.upgrades == 0 and "reports SMK-37 Pro" in out, "an Elite reporting Pro: asked, no -> cancelled")
+    dev = FakeFM1(eli, identity="SMK-37 Pro_016", name="SMK-37 Pro", after_write="SMK-37 Elite_900")
+    rc, out, err = cli([pe, "--yes", "--model", "elite"], dev)
+    ok(rc == 0 and dev.bad == 0 and "SMK-37 Elite_900" in out, "an Elite reporting Pro: asked, yes -> installed")
+    dev = FakeFM1(image)
+    rc, out, err = cli([p, "--yes", "--uboot"], dev)
+    ok(rc == 0 and dev.upgrades == 1 and dev.sent[-1] == I.UBOOT and I.UPGRADE not in dev.sent[dev.sent.index(I.UBOOT) - 1:]
+       and "UBOOT" in out, "--uboot: step 1 only (the loader started), then the soft key; the app never written")
+    dev = FakeFM1(image, identity="ota-FM-1_900", name="Felucca Update")
+    rc, out, err = cli([p, "--yes", "--uboot"], dev)
+    ok(rc == 0 and dev.upgrades == 0 and dev.sent[-1] == I.UBOOT, "--uboot in our loader: the soft key at once")
+    dev = FakeFM1(image)
+    rc, out, err = cli([pkgfile("plain.fwsc", package(marker=False)), "--yes", "--uboot", "--force"], dev)
+    ok(rc == 2 and I.UBOOT not in dev.sent, "--uboot with a package without our loader -> exit 2, no key")
 
 
 def against_js():
@@ -324,6 +366,7 @@ def against_js():
 wire()
 installs()
 errors()
+models()
 against_js()
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"INSTALL TESTS FAILED ({failed})" if failed else "install tests passed")

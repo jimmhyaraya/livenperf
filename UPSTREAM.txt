@@ -227,6 +227,13 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   - panel.c / ui_input.c / lnp_stage.c: 18 buttons and 8 encoders (FM1_NBTN, FM1_NENC; the SMK's default map), one
     LED byte per id (led_put / led_clr). lnp_test.c: the SMK's controls in TEST.
   - tools/build.py, fm1pkg_make.py, fm1_install.py: BOARD=smk37, its package and the Pro's flash part.
+  - (Jim 2026-12-06: FM-1, SMK-37 Pro and SMK-37 Elite, three packages) release.yml: the MODEL=elite builds
+    (livenperf-smk37-elite-X.Y[-test].fwsc, identity SMK-37 Elite_9XY, loader ota-SMK-37 Elite_9XY, recovery
+    SMK-37 Elite_000; build.py's MODEL as Snoop37's), lnp_size_smk_elite lines. hal/fm1_flash_id.h: no part tied to
+    a model; 0xB36014 (UC25HQ80) accepted on the SMK too. tools/fm1_install.py (marked LIVEnPERF): --model
+    fm1|pro|elite required (the device in hand; an Elite with an older firmware reports a Pro: asked again when the
+    reported SMK model differs), the package's model checked; --uboot (as Skiff's): step 1 only, then the UBOOT soft
+    key, for a factory backup. tools/hil: --model, the device, port and flash part in the report.
     .github/workflows/release.yml: both boards built (sizes as lnp_size_smk lines). tests/smk_flash_test.c: no
     write reaches 0x0-0x3FFF, 0xC0000-0xC1FFF, 0xEB000-0xF3FFF, 0xF4000-0xFDFFF or 0xFF000+ (DevOps).
   - LIVEnPERF's own (lnp_smk.c): the stage pads and their colours, the pedal's NEXT PART, the faders (2 banks x 4,

@@ -9,8 +9,16 @@ step 2, the loader reads the whole package and writes it. In both steps the
 device asks (SysEx read requests on the logical image) and we answer. Then
 the FM-1 restarts and the installed identity is checked.
 
-  fm1_install.py PACKAGE.fwsc [--port NAME] [--yes] [--force] [--fm1]
+  fm1_install.py PACKAGE.fwsc --model fm1|pro|elite [--port NAME] [--yes] [--force] [--fm1]
+  fm1_install.py PACKAGE.fwsc --model pro|elite --uboot [--port NAME] [--yes]
   fm1_install.py --info [--port NAME]
+
+LIVEnPERF (Jim 2026-12-06: FM-1, SMK-37 Pro and SMK-37 Elite): --model is the device in your hands, read from its
+label or box, never from what it reports (an SMK-37 Elite with an older firmware reports itself as a Pro). The
+package must be that model's; when the device reports another model of the SMK-37 family, the install asks again.
+--model fm1 is the FM-1 confirmation (--fm1). --uboot (DevOps, as Skiff's): the package's update loader is started
+(nothing of the app is written, the factory firmware too), then sent the UBOOT soft key: the chip's mask-ROM UBOOT,
+to back up the whole flash (jl-uboot-tool). Power-cycled, the device comes back in update mode: install again.
 
 If the FM-1 is still in update mode (an earlier install was cut off), the
 install finishes the write. Needs mido with python-rtmidi.
@@ -46,6 +54,8 @@ PORT_RE = re.compile(r"fm-1|smk|elite|mke-p37|starry|felucca|sloop|clipper|melod
 # (the FM-1 and the SMK-37 family under SLOOP / Felucca, under CLIPPER, the other SMK-37 ports, the update loaders,
 # the stock firmware: as web/fm1ota.js PORT_RE)
 OWN_LOADER_RE = re.compile(r"ota-(FM-1|SMK-37 Pro|SMK-37 Elite|MKE-P37)_9\d\d", re.I)   # SLOOP's own update loader
+UBOOT = bytes([0xF0, 0x22, 0x24, 0x35, 0x7D, 0xF7])   # LIVEnPERF: the soft key (usb.c, loader.c): mask-ROM UBOOT
+MODELS = {"fm1": "FM-1", "pro": "SMK-37 Pro", "elite": "SMK-37 Elite"}   # LIVEnPERF: --model, the device in hand
 
 # seconds; the tests shorten them
 DELAY = {"open": 0.3, "start": 2.0, "reply": 0.01, "loader": 3.0, "reboot": 3.0, "retry": 1.0,
@@ -54,7 +64,7 @@ DELAY = {"open": 0.3, "start": 2.0, "reply": 0.01, "loader": 3.0, "reboot": 3.0,
 
 EXIT = {"usage": 2, "badpkg": 2, "notfound": 3, "model": 6, "lost": 4, "stopped": 4, "badreq": 4,
         "noloader": 5, "noreturn": 5, "mismatch": 6, "foreign": 6,
-        "fm1pkg": 6, "board": 6, "fm1confirm": 6}
+        "fm1pkg": 6, "board": 6, "fm1confirm": 6, "nomodel": 2, "pkgmodel": 6}
 
 
 class InstallError(Exception):
@@ -401,6 +411,28 @@ class Updater:
                                f"{served} requests. Replug the USB cable and run the install again to finish")
         step("write", 100)
 
+    def uboot(self, dev, image, product, step=lambda *a: None):
+        """LIVEnPERF (DevOps): the package's loader started (step 1 only: nothing of the app written), then the
+        UBOOT soft key: the device in the chip's mask-ROM UBOOT, for a whole-flash backup"""
+        if is_stock(image):
+            dev.link.close()
+            raise InstallError("badpkg", "--uboot needs a LIVEnPERF package (its update loader), not a stock one")
+        refusal = board_refusal(model_of(dev.id.text), image)
+        if refusal:
+            dev.link.close()
+            raise refusal
+        if not same_keyboard(dev.id.text, product):
+            dev.link.close()
+            raise InstallError("model", f"the device is {dev.id.text}, the package is for {product}")
+        if dev.id.loader and not OWN_LOADER_RE.fullmatch(dev.id.text):
+            dev.link.close()
+            raise InstallError("foreign", f"the device is in the update mode of another firmware ({dev.id.text})")
+        ota = dev if dev.id.loader else self.check(dev, image, step)
+        step("uboot")
+        ota.link.send(UBOOT)
+        time.sleep(DELAY["start"])
+        ota.link.close()
+
     def verify(self, product, step):
         step("reboot")
         time.sleep(DELAY["reboot"])
@@ -618,6 +650,7 @@ class Progress:
         else:
             self.end()
             msg = {"start": f"starting the update on {a}", "loader": "switching to update mode",
+                   "uboot": "sending UBOOT (mask ROM)",
                    "reboot": "restarting", "done": f"done: the FM-1 runs {a}"}[k]
             print(msg, file=self.out, flush=True)
 
@@ -631,7 +664,7 @@ class Progress:
             self.line = False
 
 
-FLASH_PARTS = {0x856014: "Puya P25Q80", 0xB36014: "UC25HQ80", 0xEB6014: "SMK-37 Pro part"}
+FLASH_PARTS = {0x856014: "Puya P25Q80", 0xB36014: "UC25HQ80", 0xEB6014: "SMK-37 part (0xEB)"}
 
 
 def flash_info(link, wait=1.0):
@@ -668,18 +701,48 @@ def run(a, backend, out, ask):
             print(f"flash: 0x{jid:06X} {FLASH_PARTS.get(jid, 'UNKNOWN part')}, "
                   + ("saves on" if ok else "NOT USED: nothing is saved"), file=out)
         return 0
+    if not a.model:                      # LIVEnPERF: the model chosen by hand, never taken from the device
+        raise InstallError("nomodel", "choose the model in your hands: --model fm1, --model pro (SMK-37 Pro) or "
+                                      "--model elite (SMK-37 Elite), from its label or box. An SMK-37 Elite with an "
+                                      "older firmware reports itself as a Pro")
     product, image = load_package(a.package, a.force)
     print(f"package: {product}  ({a.package})", file=out)
+    want = MODELS[a.model]
+    pb = package_board(image)
+    if model_of(product).upper() != want.upper() or pb == ("smk" if a.model == "fm1" else "fm1"):
+        raise InstallError("pkgmodel", f"the package is for {model_of(product)}, the model you chose is {want}: "
+                                       f"use the {want} package (nothing was sent)")
     dev = up.find()
     if not dev:
         raise not_found(up)
     print(f"device:  {dev.id.text}  ({dev.name})" + ("  in update mode: the write will be finished" if dev.id.loader else ""),
           file=out)
+    dm = model_of(dev.id.text)
+    if a.model != "fm1" and SMK_MODEL_RE.fullmatch(dm) and dm.upper() != want.upper():
+        print(f"the device reports {dm}, you chose {want} (an Elite with an older firmware reports a Pro)", file=out)
+        if not ask(f"Is the device in your hands an {want}? [y/N] "):
+            dev.link.close()
+            print("cancelled: run again with the model on its label (--model pro / elite)", file=out)
+            return 1
+    if a.uboot:
+        if not a.yes and not ask("Start the update loader and put the device in UBOOT (nothing is written to "
+                                 "the app)? [y/N] "):
+            dev.link.close()
+            print("cancelled", file=out)
+            return 1
+        prog = Progress(out)
+        try:
+            up.uboot(dev, image, product, prog)
+        finally:
+            prog.end()
+        print("UBOOT: back up the whole flash now (jl-uboot-tool). Then power-cycle: the device starts in update "
+              "mode; run this install again (without --uboot) to finish, or install the stock package", file=out)
+        return 0
     if not a.yes and not ask("Install? Do not unplug the FM-1 while writing. [y/N] "):
         dev.link.close()
         print("cancelled", file=out)
         return 1
-    fm1_ok = a.fm1                       # a stock package not laid out for the SMK-37: only on an FM-1, confirmed
+    fm1_ok = a.fm1 or a.model == "fm1"   # a stock package not laid out for the SMK-37: only on an FM-1, confirmed
     if (not fm1_ok and not a.yes and is_stock(image) and package_board(image) != "smk"
             and not SMK_MODEL_RE.fullmatch(model_of(dev.id.text))):
         print(FM1_CONFIRM_MSG, file=out)
@@ -707,6 +770,8 @@ def main(argv=None, backend=None, out=sys.stdout, ask=ask_tty):
     ap.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     ap.add_argument("--force", action="store_true", help="install a package without the Felucca loader marker")
     ap.add_argument("--fm1", action="store_true", help="the device is an FM-1: a stock package not laid out for the SMK-37 may be written (never to an SMK-37)")
+    ap.add_argument("--model", choices=sorted(MODELS), help="LIVEnPERF: the device in your hands (its label): fm1, pro (SMK-37 Pro), elite (SMK-37 Elite); needed to install")
+    ap.add_argument("--uboot", action="store_true", help="LIVEnPERF: start the package's update loader (nothing written) and put the device in mask-ROM UBOOT, for a flash backup")
     a = ap.parse_args(argv)
     if bool(a.info) == bool(a.package):
         ap.error("give a PACKAGE.fwsc or --info")
