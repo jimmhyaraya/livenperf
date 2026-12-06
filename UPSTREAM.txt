@@ -191,7 +191,7 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   taps, the SELECT knob, the HOME hold, SAVE's tap), ui_draw.c (draw_foot's title and row 2), ui_studio.c
   (studio_open on KIT, TRACKS' labels), ui_menu.c (menu_close, menu_input's SAVE), seq.c (key_down's STAGE pick,
   input_on's KBD HOLD skipped for HOLD TGL, the AM_PAT value), punch.c punch_process (the wet's target
-  LNP_PUNCH_WET(), the PUNCH DEPTH a fader sets, lnp_core.h; the ramp stops at it: at 127, the FM-1's, as it was).
+  LNP_PUNCH_WET(), the PUNCH DEPTH a fader sets and the PUNCH pad's pressure, lnp_core.h lnp_pwet; the ramp stops at it: at 127, the FM-1's, as it was).
   web/make_site.py: the site's root (docs/index.html) goes to the manual, not to the SLOOP installer (nothing
   public offers an install before the hardware tests, Jim 2026-12-05).
 4d. The hardware tests' build (LNP_TEST=1 only; a release compiles none of it): felucca.c (LNP_TEST's default,

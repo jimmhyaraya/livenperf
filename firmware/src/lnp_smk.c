@@ -454,12 +454,24 @@ UI_SMALL static void lnp_knob_fad(uint32_t slot, int32_t steps)
     lnp_fd_store(i, d, t, a);
 }
 
+/* the PUNCH pad's pressure: while it holds the effect (not FX held in SHOW) the depth goes from a third of PUNCH
+ * DEPTH (touched) to all of it (pressed hard) [the curve to tune on the unit]; else PUNCH DEPTH as it is */
+#define LNP_SMK_PFLOOR 48u
+UI_SMALL static void lnp_smk_pwet(void)
+{
+    uint32_t w = lnp_pdepth;
+    if (((lnp_smk_held >> LNP_SP_PUNCH) & 1u) && !(lnp_sbtn & 1u))
+        w = w * (LNP_SMK_PFLOOR + fm1_in.pad_press[LNP_SP_PUNCH]) / (LNP_SMK_PFLOOR + 127u);
+    lnp_pwet = (uint8_t)w;
+}
+
 /* the main loop, every frame: the stage pads, the pedal, the faders (next: the pressure) */
 UI_SMALL static void lnp_smk_poll(void)
 {
     uint32_t st = (lnp_stage || lnp_show) != 0, hits, p, f;
     lnp_smk_pedal();
     lnp_faders();
+    lnp_smk_pwet();
     if (!lnp_show && lnp_smk_muted) {                    /* SHOW over: the tracks it muted, back */
         for (p = 0; p < NTRK; p++)
             if ((lnp_smk_muted >> p) & 1u)
