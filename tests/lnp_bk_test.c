@@ -214,11 +214,20 @@ int main(void)
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a sound of kind 3, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].name[2] = 7;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a name with a control byte, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 2; bank[0].pat[0][1] = 200;
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a PAT note 200, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 2; bank[0].pat[0][1] = 0xC0u;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a PAT rest of 0 steps, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 2; bank[0].pat[0][0] = 0xBFu; bank[0].pat[0][1] = 0xFFu;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a PAT of 126 steps, rc 2");
     CHECK(fl_erases + fl_progs == w && memcmp(lnp_setobj_xip, &so2, sizeof so2) == 0 &&
               memcmp(lnp_bank_xip[0], bank2, sizeof bank2) == 0,
           "refused: nothing written");
+    memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 3;   /* (as REC makes them: a note, a tie, a rest; Web Developer) */
+    bank[0].pat[0][0] = 60u, bank[0].pat[0][1] = 0x82u, bank[0].pat[0][2] = 0xC3u;
+    w = bk_put(41, (const uint8_t *)bank, sizeof bank);
+    CHECK(w == 0 && lnp_bank_xip[0][0].pat[0][1] == 0x82u,
+          "bank: a PAT with a tie and a rest, taken");
+    CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 0, "bank: back as it was");
+    w = fl_erases + fl_progs;
     /* a value out of range is taken, clamped when loaded */
     memcpy(bank, bank2, sizeof bank); bank[0].bpm = 9999;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 0 && song.g[G_BPM] == GP[G_BPM].max,

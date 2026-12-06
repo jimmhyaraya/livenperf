@@ -265,6 +265,7 @@ static int fl_erase4k(uint32_t off, uint32_t *took_us)
 static int fl_write(uint32_t off, const uint8_t *src_ram, uint32_t n)
 {
     uint32_t took;
+    int late = 0;
     while (n) {
         uint32_t chunk = 256u - (off & 0xFFu);
         int rc;
@@ -273,10 +274,11 @@ static int fl_write(uint32_t off, const uint8_t *src_ram, uint32_t n)
         f = irq_save();
         rc = FL_FAR(fl_prog_ram)(off, src_ram, chunk, &took);
         irq_restore(f);
-        if (rc) return rc;
+        if (rc == FL_ERR_LATE_READY) late = rc;  /* LIVEnPERF (Auditor F3): a page done late is done: the rest goes on */
+        else if (rc) return rc;
         off += chunk; src_ram += chunk; n -= chunk;
     }
-    return 0;
+    return late;
 }
 
 /* Read back through XIP (needs fl_plain_window_init) and compare. */

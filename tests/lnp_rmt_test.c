@@ -178,6 +178,32 @@ int main(void)
     CHECK(!(remote_lbl & 3u) && i > 200u && i < 400u, "rehearsal: FX and SEL let go 5 s after Show left (%u frames)",
           (unsigned)i);
 
+    {   /* USB gone while held (App Developer): in Show FX / SEL let go at once, the pedal's PUNCH / DROP too */
+        uint8_t c0 = usb.config;
+        usb.config = 1;
+        midi(0xB0u, 108u, 127u);
+        for (i = 0; i < 220u; i++)
+            frames(1);
+        midi(0xB0u, 108u, 0u);
+        frames(5);
+        midi(0xB0u, 102u, 127u);
+        midi(0xB0u, 103u, 127u);
+        frames(5);
+        lnp_ped_hi |= 1u << LNP_PA_PUNCH;
+        lnp_punch_hold(1);
+        CHECK(lnp_show && (remote_lbl & 3u) == 3u && lnp_pon, "Show, USB: FX, SEL and PUNCH held");
+        usb.config = 0;
+        frames(3);
+        CHECK(!(remote_lbl & 3u) && !lnp_pon && !lnp_ped_hi, "USB gone: FX, SEL and PUNCH let go at once");
+        usb.config = c0;
+        midi(0xB0u, 108u, 127u);
+        for (i = 0; i < 220u; i++)
+            frames(1);
+        midi(0xB0u, 108u, 0u);
+        frames(5);
+        CHECK(!lnp_show, "back to rehearsal");
+    }
+
     /* the two channels (Jim 2026-12-05): PLAY's notes the selected track; the others nobody's; MULTI: each track its
      * own channel too, PLAY's still the selected one (T1 on PLAY's channel: not T1's) */
     {

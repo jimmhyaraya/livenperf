@@ -233,6 +233,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   the bound (500 ms / 10 ms) made the driver turn the XIP back on while it erased, the next fetch garbage. Now waited
   out up to 2 s / 50 ms (-4 if late, as before), a part stuck past that reset (0x66, 0x99), then the chip; never the
   XIP while busy. hal/fm1_flash_wait.h written again (GPL), tests/flash_wait_test.c. The loader shares the driver.
+  fl_write goes on past a page done late and gives -4 at the end; felucca.c st_erase / st_prog count it as done
+  (storage.c reads the record back). Auditor F3.
 - Not ported: the timestamped USB queue behind Felucca's external-clock fix (a fixed 0-15 ms lag remains with an
   external clock).
 
