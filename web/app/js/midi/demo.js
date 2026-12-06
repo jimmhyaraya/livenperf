@@ -61,6 +61,7 @@ export function demoBackend(opts = {}) {
       port = makePort("demo", "Demo FM-1", (d) => {
         if (!plugged || silent) return;
         if (!opts.noState && d.length === 7 && d[4] === 99) { sim.cmd(d[5]); return; }
+        if (opts.noStats && d[4] === 96) return;           // (an older firmware: no answer; the editor's mock has STATS now)
         if (!opts.noStats && d.length === 6 && d[4] === 96) {
           const v = Array(35).fill(0); v[31] = dev.show ? 1 : 0; v[32] = 127; v[34] = dev.playing ? 1 : 0;
           const args = [1, 35, ...v.flatMap((x) => [0, 1, 2, 3, 4].map((k) => (x >> (7 * k)) & 127))];

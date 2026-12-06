@@ -317,3 +317,9 @@ await test("iOS module (fake CoreMIDI): the app talks UMP to it, gets whole SysE
   ls.state({ id: "77", state: "disconnected" }); assert.equal(closed, 1);
 });
 console.log(`app: ${n} tests passed (total)`);
+await test("setlist object V5 (3,844 B, SMK-37 faders): PERFORM reads the same maps", async () => {
+  const raw = new Uint8Array(LNP.SETOBJ.sizeFad);
+  const so = FMT.decodeSetobj(raw), M = PF.mapFrom(so);
+  assert.deepEqual([M.filter.code, M.punch.code, M.ctrl], [3, 30, 1]);
+});
+console.log(`app: ${n} tests passed (total)`);

@@ -13,7 +13,7 @@ const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
   ["DE VOLAR", 120, 7, 0], ["QUEDATE", 110, 7, 1], ["VAGA EN TREN", 138, 4, 0], ["INTERMITENC", 130, 11, 1],
   ["BELLEZA", 155, 7, 1], ["COMO SOY YO", 84, 0, 0], ["FUERA DE AQU", 147, 5, 0], ["SE TE HACE T", 126, 0, 1]];
 
-export function demoObjects() {
+export function demoObjects(board = 0) {
   const songs = [];
   for (let k = 0; k < LNP.SONGS; k++) {
     const s = emptySong(k), d = DEMO[k];
@@ -31,7 +31,9 @@ export function demoObjects() {
   so.scn[0][1] = { used: true, snd: [0, 1, 0xFF], drum: 1, arp: [0, 0, 0], dry: 0, name: "VERSE", col: 2, fill: 0 };
   so.scn[0][2] = { used: true, snd: [0, 1, 2], drum: 1, arp: [0, 0, 0], dry: 0, name: "CHORUS", col: 4, fill: 1 };
   so.scn[0][0].name = "INTRO";
-  objs.set(LNP.OBJ_SETLIST, encodeSetobj(so));
+  const set = encodeSetobj(so);
+  if (board === 1) { const v5 = new Uint8Array(LNP.SETOBJ.sizeFad); v5.set(set); objs.set(LNP.OBJ_SETLIST, v5); }   // (V5: the faders, the factory's)
+  else objs.set(LNP.OBJ_SETLIST, set);
   // the rest of a unit, as BK_LIST names it (full backup): the settings, SLOOP's projects (empty), the preset banks
   // and the FM6 bank (empty), the SYN kits, the sample slots (empty)
   const fill = (n, seed) => Uint8Array.from({ length: n }, (_, i) => (i * 31 + seed) & 255);
@@ -60,14 +62,15 @@ export function validObject(id, d) {
         if (s[o] > 2 || (s[o] === 1 && s[o + 1] >= NENG)) return "sound kind/engine";
         for (let j = 0; j < 8; j++) if (s[o + 4 + j] > 127) return "sound name";
         if (s[O.plen + k] > LNP.ARP_PATN) return "plen";
-        for (let j = 0; j < LNP.ARP_PATN; j++) if (s[O.pat + k * LNP.ARP_PATN + j] >= 128) return "pat note";
+        for (let j = 0; j < s[O.plen + k]; j++) { const x = s[O.pat + k * LNP.ARP_PATN + j]; if (x >= 128 && !(x & 63)) return "pat run"; }   // (a tie / rest run 1..63)
       }
     }
     return null;
   }
   if (id === LNP.OBJ_SETLIST) {
     const S = LNP.SETOBJ;
-    if (d.length !== S.size && d.length !== S.sizeRmt) return "setlist length";
+    if (d.length !== S.size && d.length !== S.sizeRmt && d.length !== S.sizeFad) return "setlist length";
+    if (d.length === S.sizeFad) for (let i = 0; i < 8; i++) { const a = d[S.fad + 2 * i]; if ((a & 0x80) && ((a & 15) > 14 || ((a >> 4) & 7) > 4)) return "fader"; }
     if (v.getUint32(0, true) !== LNP.SET_MAGIC) return "magic";
     if (d[4] > LNP.SETMAX) return "n";
     for (let i = 0; i < d[4]; i++) if (d[8 + i] >= LNP.SONGS) return "slot";
@@ -97,14 +100,56 @@ function sampleHeader(h, data) {
   return crc32(data.subarray(0, len)) === v.getUint32(20, true) ? 0 : 3;
 }
 
+// the sound side, enough for the editor's sound page (js/sound.js): 4 tracks (3 synth + drums), DESC of ids 0..62 as
+// the firmware answers them (labels, ranges, enums), the engine's 8 as E1..E8 0..127 (the drum track's first: KIT),
+// 6 presets an engine, STATS (index 31 SHOW, 34 playing)
+const DESC0 = [[6,0,127,104,"LVL",""],[3,0,127,10,"ATK",""],[3,0,127,70,"DEC",""],[1,0,127,90,"SUS",""],[3,0,127,60,"REL",""],[2,-64,63,0,"FLT",""],[2,-64,63,0,"PIT",""],[2,-64,63,0,"SHP",""],[0,-64,63,0,"TRIM",""],[4,0,127,60,"RATE",""],[8,0,4,0,"WAVE","SIN/TRI/SAW/SQR/S&H"],[0,0,127,0,"PHS",""],[3,0,127,0,"FADE",""],[2,-64,63,0,"PIT",""],[2,-64,63,0,"FLT",""],[2,-64,63,0,"SHP",""],[1,0,127,0,"AMP",""],[8,0,15,0,"MODE","OFF/UP/DN/UPDN/RND/ORD"],[8,0,5,2,"RATE","1/4/1/8/1/16/1/32/8T/16T"],[0,1,4,1,"OCT",""],[1,1,127,64,"GATE",""],[14,0,100,0,"SWG",""],[1,0,127,127,"PROB",""],[8,0,2,0,"HOLD","OFF/ON/TGL"],[8,0,1,0,"ORD","NOTE/PLAY"],[10,0,11,0,"ROOT",""],[8,0,15,0,"SCL","CHR/MAJ/MIN/DOR/MIX/PEN"],[8,0,2,0,"QNT","OFF/SNAP/WHITE"],[7,-24,24,0,"TRN",""],[13,1,64,16,"LEN",""],[8,0,8,2,"DIV","1/4/1/8/1/16/1/32/8T/16T"],[14,0,100,0,"SWG",""],[1,1,127,64,"GATE",""],[1,0,127,0,"DST",""],[1,0,127,0,"CHO",""],[1,0,127,0,"DLY",""],[1,0,127,0,"REV",""],[8,0,3,0,"VCE","POLY/MONO/LEG/UNI"],[3,0,127,0,"GLD",""],[2,-64,63,0,"PAN",""],[8,0,1,0,"MUTE","OFF/ON"],[8,0,1,0,"GLMOD","RATE/TIME"],[8,0,2,0,"PRIO","LAST/LOW/HIGH"],[8,0,1,0,"ALLOC","ROT/REUSE"],[0,0,127,40,"DTUNE",""],[8,0,2,0,"SLCR","OFF/GATE/STUT"],[0,1,16,1,"PAT",""],[8,0,5,1,"RATE","1/8/1/16/1/32/8T/16T/32T"],[1,0,127,127,"DEPTH",""],[8,0,5,0,"CHORD","OFF/TRIAD/7TH/9TH/SUS4/POWER"],[15,-64,63,0,"FILT",""],[0,-60,60,0,"STRUM",""],[8,0,1,0,"VLEAD","OFF/ON"],[8,0,8,0,"INSRT","OFF/SOFT/HARD/FOLD/FUZZ/CRUSH"],[1,0,127,64,"INS","A"],[1,0,127,96,"INS","B"],[1,0,127,96,"INS","C"],[1,0,127,127,"MIX",""],[8,0,2,0,"TYPE","LP/BP/HP"],[8,0,1,0,"ESYNC","OFF/ON"],[8,0,10,0,"SYNC","OFF/4BAR/2BAR/1BAR/1/2/1/4"],[8,0,1,0,"TRIG","NOTE/FREE"],[8,0,1,0,"POL","BI/UNI"]];
+const descOf = (t, id) => {
+  if (id < 63) { const [fmt, min, max, def, label, n] = DESC0[id]; const names = n ? n.split("/") : []; while (fmt === 8 && names.length < max - min + 1) names.push("V" + names.length); return { fmt, min, max, def, label, names }; }
+  if (t === 3 && id === 63) return { fmt: 8, min: 0, max: 9, def: 0, label: "KIT", names: Array.from({ length: 10 }, (_, i) => "KIT " + i) };
+  return { fmt: 1, min: 0, max: 127, def: 64, label: "E" + (id - 62), names: [] };
+};
+const v14 = (v) => { const x = v + 8192; return [x & 127, x >> 7]; };
+const str = (t) => [...Array.from(t, (c) => c.charCodeAt(0)), 0];
+function soundSide(dev) {
+  const fresh = (t) => ({ engine: t === 3 ? 12 : t, preset: 0, p: Array.from({ length: 71 }, (_, i) => descOf(t, i).def) });
+  dev.trk = [0, 1, 2, 3].map(fresh); dev.sel = 0;
+  return (cmd, r, a, reply) => {
+    const T = dev.trk;
+    switch (cmd) {
+      case 27: if (a.length && a[0] < 4) dev.sel = a[0]; reply(27, [dev.sel, 4, ...T.flatMap((x) => [x.engine, x.preset, ...v14(x.p[0]), 0, 0]), 0]); return true;
+      case 29: { const x = T[a[0]]; if (!x) return true; reply(29, [a[0], x.engine, x.preset, ...x.p.flatMap(v14)]); return true; }
+      case 31: {
+        const x = T[a[0]], id = a[1]; if (!x || id >= 71) return true;
+        if (a.length >= 4) { const d = descOf(a[0], id), v = (a[2] | (a[3] << 7)) - 8192; x.p[id] = Math.max(d.min, Math.min(d.max, v)); }
+        reply(31, [a[0], id, ...v14(x.p[id])]); return true;
+      }
+      case 8: {
+        const x = T[dev.sel]; if (a[0] >= 12 || dev.sel === 3) return true;
+        const keep = [0, 39, 40, 25, 26, 27, 28, 29, 30, 31, 32, 49, 50, 51, 52].map((i) => [i, x.p[i]]);
+        x.engine = a[0]; x.preset = Math.min(a[1], 5);
+        x.p = x.p.map((_, i) => (i >= 63 ? (x.engine * 7 + x.preset * 11 + i) % 128 : descOf(dev.sel, i).def));
+        for (const [i, v] of keep) x.p[i] = v;
+        reply(8, [x.engine, x.preset]); return true;
+      }
+      case 5: { const d = descOf(dev.sel, a[1]); reply(5, [a[0], a[1], d.fmt, ...v14(d.min), ...v14(d.max), ...v14(d.def), ...str(d.label), 0, ...d.names.flatMap(str)]); return true; }
+      case 10: reply(10, [a[0], 6, ...Array.from({ length: 6 }, (_, i) => str(`E${a[0]} PRESET ${i + 1}`)).flat(), ...str("OSC"), ...str("FLT")]); return true;
+      case 96: { const v = new Array(35).fill(0); v[31] = dev.show ? 1 : 0; v[34] = dev.playing ? 1 : 0; reply(96, [1, 35, ...v.flatMap((x) => u35enc(x))]); return true; }
+      default: return false;
+    }
+  };
+}
+
 // -> {send(bytes), onmessage}: a MIDI port pair in one object
 export function makeMockDevice(opts = {}) {
-  const objs = opts.objects || demoObjects();
+  const objs = opts.objects || demoObjects(opts.board);
   const dev = { objs, playing: false, writes: 0, onmessage: null, put: null, log: [] };
   const reply = (cmd, args) => setTimeout(() => dev.onmessage && dev.onmessage(Uint8Array.from(frame(cmd, args))), opts.latency ?? 2);
+  const sound = soundSide(dev);
   dev.send = (bytes) => {
     const f = unframe(bytes);
     if (!f) return;
+    if (sound(f.cmd, null, f.a, reply)) { dev.log.push(f.cmd); return; }
     const r = new Reader(f.a);
     dev.log.push(f.cmd);
     switch (f.cmd) {
@@ -112,7 +157,7 @@ export function makeMockDevice(opts = {}) {
         const s = (t) => [...Array.from(t, (c) => c.charCodeAt(0)), 0];
         const engines = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];
         reply(CMD.INFO, [...s("FELUCCA SLOOP 2.8.5"), NENG, PCOUNT, 45, 64, 63, ...engines.flatMap(s), 4, 12,
-          ...(opts.legacy ? [] : [opts.lnp ?? 1, LNP.VER, 3])]);
+          ...(opts.legacy ? [] : [opts.lnp ?? 1, LNP.VER, 3, ...(opts.board != null ? [opts.board] : [])])]);
         return;
       }
       case CMD.PING: reply(CMD.PING, [0]); return;

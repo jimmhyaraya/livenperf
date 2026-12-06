@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only OR MIT
 // LIVEnPERF Companion: the demo, a simulated FM-1 in the page (the web editor's js/mock.js, with its checks).
 // unplug() / plug() let the tests (and anyone curious) pull the virtual cable.
-import { makePort } from "./port.js?v=82ff443b";
+import { makePort } from "./port.js?v=3f191570";
 import { makeMockDevice } from "#core/mock.js";
 import { decodeSetobj, decodeBank, LNP } from "#core/format.js";
-import { encodeState } from "../state.js?v=82ff443b";
+import { encodeState } from "../state.js?v=3f191570";
 
 export function demoBackend(opts = {}) {
   const dev = opts.device || makeMockDevice({ latency: opts.latency ?? 3, ...(opts.mock || {}) });
@@ -61,6 +61,7 @@ export function demoBackend(opts = {}) {
       port = makePort("demo", "Demo FM-1", (d) => {
         if (!plugged || silent) return;
         if (!opts.noState && d.length === 7 && d[4] === 99) { sim.cmd(d[5]); return; }
+        if (opts.noStats && d[4] === 96) return;           // (an older firmware: no answer; the editor's mock has STATS now)
         if (!opts.noStats && d.length === 6 && d[4] === 96) {
           const v = Array(35).fill(0); v[31] = dev.show ? 1 : 0; v[32] = 127; v[34] = dev.playing ? 1 : 0;
           const args = [1, 35, ...v.flatMap((x) => [0, 1, 2, 3, 4].map((k) => (x >> (7 * k)) & 127))];
