@@ -2,16 +2,17 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=7c7a975a";
-import { Connection } from "./conn.js?v=7c7a975a";
-import { webMidiBackend } from "./midi/webmidi.js?v=7c7a975a";
-import { nativeBackend } from "./midi/native.js?v=7c7a975a";
-import { emuBackend } from "./midi/emu.js?v=7c7a975a";
-import { demoBackend } from "./midi/demo.js?v=7c7a975a";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=7c7a975a";
-import { History, KEEP } from "./history.js?v=7c7a975a";
-import { saveWork, loadWork, readMerged, takeDevice } from "./work.js?v=7c7a975a";
-import { LiveState } from "./state.js?v=7c7a975a";
+import { STR } from "./i18n.js?v=56e7bad9";
+import { Connection } from "./conn.js?v=56e7bad9";
+import { webMidiBackend } from "./midi/webmidi.js?v=56e7bad9";
+import { nativeBackend } from "./midi/native.js?v=56e7bad9";
+import { emuBackend } from "./midi/emu.js?v=56e7bad9";
+import { demoBackend } from "./midi/demo.js?v=56e7bad9";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=56e7bad9";
+import { History, KEEP } from "./history.js?v=56e7bad9";
+import { saveWork, loadWork, readMerged, takeDevice } from "./work.js?v=56e7bad9";
+import { LiveState } from "./state.js?v=56e7bad9";
+import * as NT from "./notes.js?v=56e7bad9";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
@@ -37,7 +38,9 @@ const sel = (vals, cur, on) => h("select", { onchange: (e) => on(+e.target.value
 // ------------------------------------------------------------------ state ---
 let kv, hist, conn = null, backend = null, tab = "set", ordering = false;
 const st = new Store();
-let notes = {};                     // slot -> text (phone only)
+let notes = {};                     // slot -> {name, text} (phone only; js/notes.js: they follow the song, not the slot)
+const saveNotes = () => kv.put("notes", notes).catch(console.error);
+function noteOf(k) { const r = NT.noteFor(notes, st.songs, k); if (r.state === "moved") saveNotes(); return r; }
 let lastSnap = null, backingUp = null, busy = null, conflicts = [];
 let live = null, lastPart = null, wake = null;
 const mode = () => localStorage.getItem("lnp-app-mode");          // "usb" | "emu" | "demo" | null
@@ -232,6 +235,16 @@ async function send() {
     else bannerErr(e);
   } finally { busy = null; progress(null); render(); }
 }
+// lyrics saved for another song, or for a name two songs share: not shown, said, and the person decides
+function noteWarn(k, again) {
+  const r = noteOf(k);
+  if (r.state === "orphan") return h("div", { class: "banner warn" }, T("lyrOrphan", { name: r.name || "?" }),
+    h("div", { class: "acts" }, h("button", { class: "small", onclick: () => { NT.adopt(notes, st.songs, k); saveNotes(); again(); } }, T("lyrAdopt")),
+      h("button", { class: "small ghost", onclick: () => { delete notes[k]; saveNotes(); again(); } }, T("lyrDrop"))));
+  if (r.state === "ambiguous") return h("div", { class: "banner warn" }, T("lyrAmbig"));
+  if (r.dup) return h("div", { class: "banner warn" }, T("lyrDup"));
+  return null;
+}
 function songSheet(k) {
   const s = st.songs[k], sh = $("sheet");
   const set = (f, v) => { s[f] = v; changed(); };
@@ -241,7 +254,7 @@ function songSheet(k) {
   sh.replaceChildren(
     h("div", { class: "hd" }, h("h1", {}, s.name || T("song")), h("button", { class: "small", onclick: close }, T("close"))),
     h("label", { class: "f" }, h("span", {}, T("name")), h("input", { value: s.name, maxlength: 12, autocapitalize: "characters",
-      onchange: (e) => { const v = cleanName(e.target.value, 12).trim(); e.target.value = v; set("name", v); } })),
+      onchange: (e) => { const v = cleanName(e.target.value, 12).trim(); e.target.value = v; NT.renameNote(notes, k, v); saveNotes(); set("name", v); } })),
     h("div", { class: "grid2" },
       h("label", { class: "f" }, h("span", {}, T("bpm")), num("bpm", 40, 240)),
       h("label", { class: "f" }, h("span", {}, T("sig")), sel(SIG.map((x, i) => [i, x]), s.sig, (v) => set("sig", v)))),
@@ -249,8 +262,9 @@ function songSheet(k) {
       h("label", { class: "f" }, h("span", {}, T("key")), sel(NOTE.map((x, i) => [i, x]), s.root, (v) => set("root", v))),
       h("label", { class: "f" }, h("span", {}, T("scale")), sel(SCALE.map((x, i) => [i, x]), s.scale, (v) => set("scale", v)))),
     h("label", { class: "f" }, h("span", {}, T("swing")), num("swing", 0, 100)),
-    h("label", { class: "f" }, h("span", {}, T("notes")), h("textarea", { value: notes[k] || "",
-      oninput: (e) => { notes[k] = e.target.value; kv.put("notes", notes).catch(console.error); } })),
+    noteWarn(k, () => songSheet(k)),
+    h("label", { class: "f" }, h("span", {}, T("notes")), h("textarea", { value: noteOf(k).text,
+      oninput: (e) => { NT.setNote(notes, st.songs, k, e.target.value); saveNotes(); } })),
     h("p", { class: "hint" }, T("notesHint")));
   sh.hidden = false;
 }
@@ -287,7 +301,8 @@ function viewStage() {
   if (!L) return [h("h1", {}, "STAGE"), h("p", { class: "muted" }, live && live.supported === false ? T("stageNoFw") : T("stageWait"))];
   const sg = L.song != null ? st.songs[L.song] : null, slots = setSlots();
   const nParts = L.song != null ? Math.max(1, st.setobj.scn[L.song].filter((p) => p.used).length) : 1;
-  const secs = sections(L.song != null ? notes[L.song] : "", L.song);
+  const nr = L.song != null ? noteOf(L.song) : { text: "", state: "none" };
+  const secs = sections(nr.text, L.song);
   const nextSlot = L.cue != null ? L.cue : L.setPos != null ? slots[L.setPos + 1] : null;
   const ns = nextSlot != null ? st.songs[nextSlot] : null;
   const dots = h("div", { class: "dots" }, [0, 1, 2, 3].map((i) => h("i", { class: L.playing && Math.floor(L.six / 4) === i ? "on" : "" })));
@@ -302,7 +317,7 @@ function viewStage() {
     h("p", { class: "sub" }, sg ? [`${partName(L.song, L.part)} ${L.part + 1} / ${nParts}`, keyLabel(sg), SIG[sg.sig] || ""].join(" · ") : ""),
     h("div", { class: "card lyrics" }, secs.length ? secs.map((x) => h("div", { class: "sec" + (x.part === L.part ? " on" : ""), "data-part": x.part ?? "" },
       x.title ? h("div", { class: "st" }, x.title) : null, x.lines.map((l) => h("div", { class: isChordLine(l) ? "ch" : "ly" }, l || "\u00a0"))))
-      : h("p", { class: "muted" }, T("noLyrics"))),
+      : h("p", { class: "muted" }, nr.state === "orphan" || nr.state === "ambiguous" ? T("lyrHeld") : T("noLyrics"))),
     L.next != null ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextPart")), h("b", {}, partName(L.song, L.next) + (L.barsLeft != null ? " · " + T(L.barsLeft === 1 ? "inBar1" : "inBars", { n: L.barsLeft }) : ""))) : null,
     ns ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextSong")), h("b", {}, `${L.setPos != null && L.cue == null ? L.setPos + 2 + "/" + L.setN + "  " : ""}${ns.name}`), h("span", { class: "b" }, ns.bpm)) : null,
     demo,
@@ -361,7 +376,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 7c7a975a" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 56e7bad9" })),
     h("div", { class: "conn" },
       conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
         h("button", { onclick: disconnect }, T("disconnect"))] : [
@@ -397,7 +412,7 @@ async function openSet(e) {
     const f = JSON.parse(await file.text());
     if (!confirm(T("openAsk"))) return;
     st.fromFile(f, true);
-    if (f.companion && f.companion.notes) { notes = { ...notes, ...f.companion.notes }; await kv.put("notes", notes); }
+    if (f.companion && f.companion.notes) { notes = { ...notes, ...NT.upgrade(f.companion.notes, st.songs) }; await saveNotes(); }
     await saveWork(kv, st);
     tab = "set"; banner("opened", null, "ok"); header(); render();
   } catch { banner("badFile", null, "err"); }
@@ -418,8 +433,8 @@ async function main() {
   try { kv = await idbKv(); } catch { kv = memoryKv(); }
   keepStorage();
   hist = new History(kv);
-  notes = (await kv.get("notes")) || {};
   if (await loadWork(kv, st) && st.dirty) banner("restored", null, "ok");
+  notes = NT.upgrade((await kv.get("notes")) || {}, st.songs);     // (after the working copy: old notes take its names)
   lastSnap = await hist.last();
   for (const b of $("tabs").children) b.onclick = () => { tab = b.dataset.tab; ordering = false; lastPart = null; keepAwake(tab === "stage"); header(); render(); };
   // the browser gives no event when the phone wakes up with the cable already out: look again then

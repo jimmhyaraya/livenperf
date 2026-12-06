@@ -223,4 +223,24 @@ await test("live state: a firmware without STATE -> unsupported, nothing else ch
   const be = demoBackend({ latency: 0, noState: true }), c = new Connection(be, fast), ls = new LiveState(c);
   c.start(); await until(() => ls.supported === false, 3000, "unsupported"); assert.ok(c.ready); c.stop();
 });
+
+const NT = await import("../js/notes.js");
+await test("lyrics follow the song, never the slot", async () => {
+  const song = (name) => ({ used: true, name });
+  let songs = [song("LUZ"), song("MAR"), song("RUTA")];
+  const notes = NT.upgrade({ 0: "letra luz", 1: "letra mar" }, songs);
+  assert.equal(NT.noteFor(notes, songs, 0).text, "letra luz");
+  // the FM-1 moved LUZ to slot 2 and put a new song in slot 0
+  songs = [song("NUEVA"), song("MAR"), song("LUZ")];
+  const r = NT.noteFor(notes, songs, 2);
+  assert.equal(r.state, "moved"); assert.equal(r.text, "letra luz");
+  assert.equal(NT.noteFor(notes, songs, 0).text, "", "the new song in slot 0 never shows LUZ's lyrics");
+  // renamed on the FM-1: not shown, said
+  songs[1] = song("MAR 2");
+  assert.equal(NT.noteFor(notes, songs, 1).state, "orphan");
+  NT.adopt(notes, songs, 1); assert.equal(NT.noteFor(notes, songs, 1).text, "letra mar");
+  // two songs with a name whose note is elsewhere: ambiguous, not shown
+  const n2 = { 5: { name: "ECO", text: "x" } }, s2 = [song("ECO"), song("ECO")];
+  assert.equal(NT.noteFor(n2, s2, 0).state, "ambiguous");
+});
 console.log(`app: ${n} tests passed (total)`);
