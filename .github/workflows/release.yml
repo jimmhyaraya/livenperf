@@ -42,4 +42,11 @@ jobs:
         fi
         "$JIELI_TOOLCHAIN/common/bin/objdump" -t build/felucca.elf | python3 tools/lnp_size.py || true
         python3 tools/lnp_stack.py build/felucca.dis --sample fm1_alnk0_irq || true
+        # the hardware tests' build (LNP_TEST=1, cmd 98) has to fit the app slot too: its sizes as lnp_size_test lines
+        # (Auditor 2026-12-06), then the branch's own build again, so build/ is what it was
+        if LNP_TEST=1 sh ./build.sh > /dev/null 2>&1; then
+          ls -l build/felucca.bin | awk '{print "lnp_size_test: app " $5 " B"}'
+          "$JIELI_TOOLCHAIN/common/bin/objdump" -t build/felucca.elf | python3 tools/lnp_size.py | sed 's/^lnp_size:/lnp_size_test:/' || true
+          sh ./build.sh > /dev/null 2>&1 || true
+        else echo "lnp_size_test: the LNP_TEST=1 build failed"; fi
         echo "branch build: the tests run on tags"
