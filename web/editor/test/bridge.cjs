@@ -19,6 +19,16 @@ const assert = require("node:assert/strict");
   assert.match(await p.textContent("#msg"), /^Sent:/, "sent");
   await emu.reload(); await emu.click("#go"); await p.waitForTimeout(5000);
   assert.match(await p.textContent("#msg"), /started again/, "the restart said");
+  // the Companion app's PERFORM: {lnp: "midi"} (2-3 bytes, 0x80..0xEF); ready says midi: true
+  emu.on("pageerror", (e) => errs.push("emu: " + e.message));
+  const ready = await p.evaluate(() => new Promise((res) => {
+    addEventListener("message", (e) => { if (e.data && e.data.lnp === "ready") res(e.data); });
+    window.open("", "livenperf-emu").postMessage({ lnp: "hello" }, location.origin);   // (the open emulator's window)
+    setTimeout(() => res(null), 3000);
+  }));
+  assert.equal(ready && ready.midi, true, "ready says midi");
+  await emu.evaluate(() => { postMessage({ lnp: "midi", bytes: [0x90, 60, 100] }, location.origin); postMessage({ lnp: "midi", bytes: [0xF0, 1, 2] }, location.origin); });
+  await p.waitForTimeout(500);
   assert.deepEqual(errs, []);
   console.log("bridge: OK (editor + emulator in the browser)");
   await b.close();
