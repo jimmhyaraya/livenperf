@@ -76,6 +76,7 @@ seq.c         events_block        lnp_on_rmt_msg()              the MIDI remote:
 seq.c         events_block        lnp_msrc = cable              USB or TRS, for the two above (USB gone: TRS holds)
 seq.c         events_block        lnp_on_ui_req()               REC's tap, the pedal's latch, on the audio side
 seq.c         seq_stop            lnp_fill_s = ... = NONE       STOP cancels what waited for a one
+seq.c         ext_keys_block      lnp_on_ext_pad()              SMK-37 only: the pads' PLAY mode (scale / drums)
 seq.c         (end)               #include "lnp_seq.c"          the sequencer's hooks
 voice.c       trk_note_on         lnp_hush test                 a part change: no new notes on a ringing track
 voice.c       engine_block        fm6_eff_drop()                Felucca #315 port: FM6's copy made again on return
@@ -229,6 +230,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   - LIVEnPERF's own (lnp_smk.c): the stage pads and their colours, the pedal's NEXT PART, the faders (2 banks x 4,
     pickup, GLO > FADERS: params.c's page under BOARD_SMK37). The faders' map is the setlist object's last 12 bytes
     (fad[], both boards; 0.5's object of 3,828 B still taken, the unit's faders kept); INFO's last byte the board.
+    PLAY (KNOB BANK + FADER BANK): the pads play the selected track (seq.c's hook above); "PADS" in the header's
+    marks (lnp_stage.c lnp_head_marks, lnp_ui.h LNP_SMK_PLAY, 0 on the FM-1).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

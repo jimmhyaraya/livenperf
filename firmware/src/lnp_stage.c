@@ -94,6 +94,8 @@ UI_SMALL static int32_t lnp_head_marks(int stage)
     mx = (!stage && usb.config && !usb.suspended ? bx - 28 : bx) - 9;
     if (lnp_dirty())
         cv_rect(mx, 7, 5, 5, RGB(255, 60, 60));
+    if (LNP_SMK_PLAY)                                    /* (the SMK-37: its pads play, KNOB BANK + FADER BANK) */
+        mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, "PADS", C_AMB);
 #if LNP_TEST
     if (lnp_t_on)                                        /* (the hardware tests: unlocked, lnp_test.c) */
         mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, "TEST", RGB(255, 60, 60));
@@ -130,7 +132,8 @@ UI_SMALL static void lnp_head_state(void)
 UI_SMALL static uint32_t lnp_head_sig(void)
 {
     return lnp_pick_lv() * 0x9E3779B1u ^ (uint32_t)lnp_dirty() * 0x2545Fu ^ (uint32_t)arp_prec * 0x6B43u ^
-           (uint32_t)lnp_qscn * 0x3C6EFu ^ (uint32_t)lnp_cue * 0x1B873u ^ (uint32_t)lnp_plearn * 0x7F4A7u;
+           (uint32_t)lnp_qscn * 0x3C6EFu ^ (uint32_t)lnp_cue * 0x1B873u ^ (uint32_t)lnp_plearn * 0x7F4A7u ^
+           (uint32_t)LNP_SMK_PLAY * 0x5BD1Eu;
 }
 /* the STAGE knobs' names under their bars (UX Expert, Jim 2026-12-05): FLT SPC DST, then PUNCH's effect, red while it
  * plays; y in the canvas begun */
