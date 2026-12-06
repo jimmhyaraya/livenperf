@@ -128,6 +128,8 @@ kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--rul
   <h3>Credits</h3>
   <p>LIVEnPERF by Jimmhy Araya, based on SLOOP (isod89) and Felucca (Leo Kuroshita, Hügelton Instruments) · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a><br>
   Web emulator after Felucca's and X0X (charlesvestal) · font DotGothic16, <a href="fonts/OFL.txt">SIL OFL 1.1</a></p>
+  <h3>Saved data</h3>
+  <p>To start from zero: GLO &gt; DEVICE SETUP, KNOB 4 RESET, SAVE twice, as on the FM-1. Or here: <button id="wipe" type="button">Erase the emulator's data</button> (the web editor's data is kept).</p>
   <nav><a href="../manual/">User manual</a> · <a href="https://github.com/jimmhyaraya/livenperf">Source code</a></nav>
   <p><small>M-VAVE and FM-1 are trademarks of their respective owners. LIVEnPERF is not affiliated with or endorsed by them.</small></p>
 </dialog>
@@ -461,7 +463,19 @@ function loadFlash() {
     return out;
   } catch { return {}; }
 }
+let wiping = false;                                             // the data erased: nothing written again before the reload
+{
+  const wipe = document.getElementById("wipe");
+  let armed = 0;
+  wipe.onclick = () => {                                        // twice, as SAVE on the FM-1: only this page's flash
+    if (Date.now() - armed > 4000) { armed = Date.now(); wipe.textContent = "Click again to erase"; return; }
+    wiping = true;
+    try { localStorage.removeItem(STORE); } catch {}
+    location.reload();
+  };
+}
 function saveFlash(sectors) {
+  if (wiping) return true;
   try {
     const raw = {};
     for (const [off, u8] of Object.entries(sectors)) {
@@ -548,6 +562,7 @@ async function switchOn() {
             warned = true;
             console.warn("LIVEnPERF: this browser does not keep saved data; it lasts until the page is closed.");
           }
+          if (m.reboot) location.reload();                         // FACTORY: the FM-1 resets, the page starts again
         }
       };
       node.port.postMessage({ type: "load", wasm, sectors: loadFlash(), master: masterValue }, [wasm]);

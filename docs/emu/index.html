@@ -11,7 +11,7 @@
 <meta name="description" content="LIVEnPERF, live-performance firmware for the FM-1, running in the browser: the same code that runs on the instrument.">
 <style>
 /* DotGothic16 (SIL OFL 1.1, fonts/OFL.txt), cut to printable ASCII, for the knob labels */
-@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-subset.woff?v=003975eb") format("woff"); font-display: swap; }
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-subset.woff?v=6e9a3b4e") format("woff"); font-display: swap; }
 :root { --bg: #8e8e93; --fg: #111; --dim: #2c2c2e; --rule: #5a5a5e;
         --body: #1d1d1f; --tray: #141415; --part: #2a2a2d; --edge: #3a3a3e; --label: #d6d6d8;
         --lit: #fff4d6; --green: #5fe08a; color-scheme: light; }
@@ -113,7 +113,7 @@ kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--rul
 <button class="info" id="info" type="button" aria-label="About this page" aria-haspopup="dialog">i</button>
 <dialog id="about" aria-labelledby="about-h">
   <form method="dialog"><button class="close" aria-label="Close">×</button></form>
-  <h2 id="about-h">LIVEnPERF <small>v0.5 · build 003975eb</small></h2>
+  <h2 id="about-h">LIVEnPERF <small>v0.5 · build 6e9a3b4e</small></h2>
   <p>The LIVEnPERF firmware for the FM-1 running in the browser, built from the same source code that goes on the instrument. No FM-1 needed. What you save stays in this browser.</p>
   <h3>Computer keyboard</h3>
   <p class="kb">
@@ -128,6 +128,8 @@ kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--rul
   <h3>Credits</h3>
   <p>LIVEnPERF by Jimmhy Araya, based on SLOOP (isod89) and Felucca (Leo Kuroshita, Hügelton Instruments) · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a><br>
   Web emulator after Felucca's and X0X (charlesvestal) · font DotGothic16, <a href="fonts/OFL.txt">SIL OFL 1.1</a></p>
+  <h3>Saved data</h3>
+  <p>To start from zero: GLO &gt; DEVICE SETUP, KNOB 4 RESET, SAVE twice, as on the FM-1. Or here: <button id="wipe" type="button">Erase the emulator's data</button> (the web editor's data is kept).</p>
   <nav><a href="../manual/">User manual</a> · <a href="https://github.com/jimmhyaraya/livenperf">Source code</a></nav>
   <p><small>M-VAVE and FM-1 are trademarks of their respective owners. LIVEnPERF is not affiliated with or endorsed by them.</small></p>
 </dialog>
@@ -143,7 +145,7 @@ kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--rul
   }
 </script>
 <script type="module">
-import { midiKnob, KNOB_MODES } from "./worklet.js?v=003975eb";   // (?v=: each publish its own URL, no stale cache)
+import { midiKnob, KNOB_MODES } from "./worklet.js?v=6e9a3b4e";   // (?v=: each publish its own URL, no stale cache)
 const NS = "http://www.w3.org/2000/svg";
 // panel.c's labels (bit = label) and encoder roles
 const B = { FX: 0, SEL: 1, ENV: 2, LFO: 3, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9, PLAY: 10, REC: 11, "OCT-": 12, "OCT+": 13 };
@@ -461,7 +463,19 @@ function loadFlash() {
     return out;
   } catch { return {}; }
 }
+let wiping = false;                                             // the data erased: nothing written again before the reload
+{
+  const wipe = document.getElementById("wipe");
+  let armed = 0;
+  wipe.onclick = () => {                                        // twice, as SAVE on the FM-1: only this page's flash
+    if (Date.now() - armed > 4000) { armed = Date.now(); wipe.textContent = "Click again to erase"; return; }
+    wiping = true;
+    try { localStorage.removeItem(STORE); } catch {}
+    location.reload();
+  };
+}
 function saveFlash(sectors) {
+  if (wiping) return true;
   try {
     const raw = {};
     for (const [off, u8] of Object.entries(sectors)) {
@@ -530,8 +544,8 @@ async function switchOn() {
   try {
     const ac = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
     const [wasm] = await Promise.all([
-      fetch("livenperf.wasm?v=003975eb").then((r) => { if (!r.ok) throw new Error(`livenperf.wasm: ${r.status}`); return r.arrayBuffer(); }),
-      ac.audioWorklet.addModule("worklet.js?v=003975eb")]);
+      fetch("livenperf.wasm?v=6e9a3b4e").then((r) => { if (!r.ok) throw new Error(`livenperf.wasm: ${r.status}`); return r.arrayBuffer(); }),
+      ac.audioWorklet.addModule("worklet.js?v=6e9a3b4e")]);
     node = new AudioWorkletNode(ac, "livenperf", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
     node.connect(ac.destination);
     let warned = false;
@@ -548,6 +562,7 @@ async function switchOn() {
             warned = true;
             console.warn("LIVEnPERF: this browser does not keep saved data; it lasts until the page is closed.");
           }
+          if (m.reboot) location.reload();                         // FACTORY: the FM-1 resets, the page starts again
         }
       };
       node.port.postMessage({ type: "load", wasm, sectors: loadFlash(), master: masterValue }, [wasm]);

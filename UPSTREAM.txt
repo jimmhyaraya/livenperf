@@ -86,6 +86,7 @@ editor.c      ED_BK_IDS           LNP_BK_IDS                    the backup lists
 editor.c      ed_bk_obj           lnp_on_bk_obj()               40..49: read where they are stored
 editor.c      ed_backup (LIST)    lnp_on_bk_list()              what waits to be saved, first (stopped, no Show)
 editor.c      ed_backup (GET)     lnp_on_bk_get()               the snapshot of 0 kept while the editor reads (3 s)
+editor.c      ed_service          lnp_state_poll()              STATE's pushes (cmd 100, the Companion app)
 editor.c      ed_backup (PUT)     lnp_on_bk_id()                a begin for 40..49 is taken
 editor.c      ed_bk_commit        lnp_on_bk_commit()            40..49 checked, stored, read again
 panel.c       panel_enc           + lnp_on_enc()                the MIDI remote's knob steps (0.5)

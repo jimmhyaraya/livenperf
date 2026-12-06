@@ -136,9 +136,11 @@ if (typeof registerProcessor === "function") {
         transfer.push(msg.fb.buffer);
       }
       const writes = ex.web_flash_writes_count();
-      if (writes !== this.sentWrites) {               // a save is done within one main-loop pass: whole here
+      const reboot = ex.web_rebooted ? ex.web_rebooted() : 0;   // FACTORY: erased, then a reset (the page reloads)
+      if (writes !== this.sentWrites || reboot) {     // a save is done within one main-loop pass: whole here
         this.sentWrites = writes;
         msg.sectors = storeSectors(new Uint8Array(mem, ex.web_nor(), ex.web_nor_size()));
+        if (reboot) msg.reboot = 1;
       }
       if (msg.leds || msg.fb || msg.sectors || msg.load !== undefined) this.port.postMessage(msg, transfer);
       const pushed = ex.web_sysex_idle ? ex.web_sysex_idle() : 0;   // WATCH's pushes, if the editor asked for them

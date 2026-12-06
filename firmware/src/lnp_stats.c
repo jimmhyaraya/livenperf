@@ -27,11 +27,14 @@ static uint32_t stack_free_main(void), stack_free_sup(void);
 static int lnp_t_cmd(const uint8_t *a, uint32_t na);
 #endif
 UI_SMALL static void lnp_bk_u35(uint32_t v) { uint32_t i; for (i = 0; i < 5u; i++) ed_b((v >> (7u * i)) & 127u); }
+static uint32_t lnp_sv_req;                              /* (lnp_state.c) the last request: STATE's watch alive */
+static int lnp_sv_cmd(const uint8_t *a, uint32_t na);
 UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1: a LIVEnPERF command (reply built) */
 {
     uint32_t v[LNP_ST_N], i;
-    (void)a;
-    (void)na;
+    lnp_sv_req = fm1_ms;
+    if (cmd == 99u)
+        return lnp_sv_cmd(a, na);
 #if LNP_TEST
     if (cmd == LNP_ED_TEST)
         return lnp_t_cmd(a, na);

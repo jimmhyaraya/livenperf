@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=cd8d2482";
-import { Store } from "./store.js?v=cd8d2482";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=cd8d2482";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=cd8d2482";
-import * as BK from "./backup.js?v=cd8d2482";
+import { STR } from "./i18n.js?v=36130182";
+import { Store } from "./store.js?v=36130182";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=36130182";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=36130182";
+import * as BK from "./backup.js?v=36130182";
 
-export const EDITOR_VERSION = "0.2.6";
+export const EDITOR_VERSION = "0.2.7";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -72,7 +72,7 @@ async function connect(how) {
   busy = true; header();
   try {
     const onLost = () => { dev = null; say(T("noDevice"), "err"); header(); };
-    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn") }) : await openDemo();
+    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo();
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
     busy = false;
     await read(true, st.dirty && !confirm(T("confirmRead")));   // (keep: changes not sent stay, compared with this device)

@@ -325,6 +325,7 @@ EXPORT uint8_t *web_nor(void) { return nor; }
 EXPORT uint32_t web_nor_size(void) { return sizeof nor; }
 EXPORT void web_nor_erase(void) { memset(nor, 0xFF, sizeof nor); }
 EXPORT uint32_t web_flash_writes_count(void) { return fl_erases + fl_progs; }
+EXPORT uint32_t web_rebooted(void) { return lnp_rebooted; }   /* GLO > DEVICE SETUP, FACTORY: the page starts again */
 EXPORT void web_boot(void)
 {
     if (!web_booted) {
