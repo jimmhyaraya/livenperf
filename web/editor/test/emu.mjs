@@ -73,6 +73,9 @@ await t("full backup: a sample, the sounds and the songs come back as they were 
   const { testSample } = await import("./sample.mjs");
   const smp = testSample();
   await smpWrite(rq, 0, smp); run(200);
+  const { bkWrite } = await import("../js/proto.js");
+  const fav = new Uint8Array(32).fill(0xFF); fav.set([0, 0, 3, 0]);   // (factory banks 0 and 3)
+  await bkWrite(rq, 50, fav); run(200);
   const st = new Store(); const info = await st.read(rq);
   const f = JSON.parse(JSON.stringify(await BK.capture(rq, info)));
   const m = BK.objectsOf(f);
@@ -80,13 +83,15 @@ await t("full backup: a sample, the sounds and the songs come back as they were 
   assert.deepEqual(m.get(32).subarray(0, 480), smp.subarray(0, 480)); assert.deepEqual(m.get(32).subarray(512), smp.subarray(512));
   // change things: the sample erased, a song renamed
   await smpWrite(rq, 0, new Uint8Array(0));
+  await bkWrite(rq, 50, new Uint8Array(32).fill(0xFF));
+  assert.deepEqual(m.get(50), fav, "the favourites in the backup");
   st.songs[0].name = "CAMBIADA"; await st.send(rq); run(300);
   const r = await BK.restore(rq, m, ["gSongs", "gSounds", "gSamples", "gGlobal"]);
   console.log("    written", r.written.join(" "), "skipped", JSON.stringify(r.skipped), "failed", JSON.stringify(r.failed));
   assert.deepEqual(r.failed, []);
   run(500);
   const now = new Map((await bkList(rq)).map((it) => [it.id, it]));
-  for (const id of [9, 32, 33, 34, 40, 41, 42, 43, 6, 7, 8]) if (m.has(id) && (id < 40 || m.get(id).length)) assert.equal(now.get(id).crc, crc32(m.get(id)), "object " + id);
+  for (const id of [9, 32, 33, 34, 40, 41, 42, 43, 6, 7, 8, 50]) if (m.has(id) && (id < 40 || m.get(id).length)) assert.equal(now.get(id).crc, crc32(m.get(id)), "object " + id);
   const b = new Store(); await b.read(rq); assert.equal(b.songs[0].name, "CONVERSION");
   assert.ok(b.songs.slice(6).every((x) => !x.used), "a bank empty in the backup: its songs unused");
 });

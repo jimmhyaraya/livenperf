@@ -5,6 +5,7 @@
 //   11 your theme                       2..5 SLOOP's projects A..D (kept from the SLOOP firmware)
 //   6, 7 the user preset banks          8 the FM6 patch bank           9 the SYN drum kits
 //   32..34 the sample slots USR1..3     40 the setlist                 41..43 the song banks
+//   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
 import { LNP, encodeSetobj, decodeSetobj } from "./format.js";
 import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js";
@@ -15,7 +16,7 @@ const SONGS = [LNP.OBJ_SONG0, LNP.OBJ_SONG0 + 1, LNP.OBJ_SONG0 + 2];
 // the theme before the settings (they say whether it is shown, SLOOP's order), the samples last (the slowest)
 export const GROUPS = [
   { key: "gSongs", ids: [...SONGS, LNP.OBJ_SETLIST], on: true },
-  { key: "gSounds", ids: [6, 7, 8, 9], on: true },
+  { key: "gSounds", ids: [6, 7, 8, 9, 50], on: true },   // (50: the LIBRARY favourites, after the presets they name)
   { key: "gSamples", ids: [32, 33, 34], on: true },
   { key: "gProjects", ids: [2, 3, 4, 5], on: false },
   { key: "gGlobal", ids: [11, 10, 1], on: false },        // (the panel's calibration is this FM-1's: off by default)

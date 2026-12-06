@@ -20,7 +20,7 @@ const t = async (name, f) => { await f(); n++; console.log("ok -", name); };
 await t("codec round trip is byte-exact on the demo", async () => {
   const { dev } = connect();
   for (const [id, d] of dev.objs) {
-    if (id < LNP.OBJ_SETLIST) continue;                            // (the full backup's other objects)
+    if (id < LNP.OBJ_SETLIST || id > LNP.OBJ_SONG0 + 2) continue;                            // (the full backup's other objects)
     if (id === LNP.OBJ_SETLIST) assert.deepEqual(encodeSetobj(decodeSetobj(d)), d);
     else for (let i = 0; i < 3; i++) { const s = d.subarray(i * 1280, (i + 1) * 1280); assert.deepEqual(encodeSong(decodeSong(s, i)), Uint8Array.from(s)); }
   }
@@ -173,13 +173,13 @@ await t("full backup: everything listed, back to another unit by groups; the set
   sa.songs[0].name = "OTRA"; await sa.send(A.rq);
   const f = fileOf(await BK.capture(A.rq, info));
   assert.equal(f.version, 2); assert.equal(f.kind, "full");
-  assert.deepEqual(f.objects.map((o) => o.id).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 32, 33, 34, 40, 41, 42, 43]);
+  assert.deepEqual(f.objects.map((o) => o.id).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 32, 33, 34, 40, 41, 42, 43, 50]);
   const m = BK.objectsOf(f), sum = BK.summary(m);
   assert.deepEqual(sum.filter((g) => g.on).map((g) => g.key), ["gSongs", "gSounds", "gSamples"]);
   const B = connect({ objects: new Map([...connect().dev.objs].map(([id, d]) => [id, id === 1 ? new Uint8Array(220).fill(9) : d])) });
   const r = await BK.restore(B.rq, m, sum.filter((g) => g.on).map((g) => g.key));
   assert.deepEqual(r.failed, []); assert.deepEqual(r.skipped, []);
-  assert.deepEqual(r.written, [6, 7, 8, 9, 41, 42, 43, 40, 32, 33, 34], "sounds, songs, set, samples");
+  assert.deepEqual(r.written, [6, 7, 8, 9, 50, 41, 42, 43, 40, 32, 33, 34], "sounds, songs, set, samples");
   for (const id of [6, 7, 8, 9, 33, 40, 41, 42, 43]) assert.deepEqual(B.dev.objs.get(id), m.get(id), "object " + id);
   assert.deepEqual(B.dev.objs.get(1), new Uint8Array(220).fill(9), "the settings: not picked");
   const sb = new Store(); await sb.read(B.rq); assert.equal(sb.songs[0].name, "OTRA");
@@ -196,7 +196,7 @@ await t("restore: an object this firmware lacks is skipped; a refused bank keeps
   const A = connect(); const m = BK.objectsOf(fileOf(await BK.capture(A.rq, null)));
   const B = connect({ noIds: [9] });
   const r = await BK.restore(B.rq, m, ["gSounds"]);
-  assert.deepEqual(r.skipped, [{ id: 9, why: "notHere" }]); assert.deepEqual(r.written, [6, 7, 8]);
+  assert.deepEqual(r.skipped, [{ id: 9, why: "notHere" }]); assert.deepEqual(r.written, [6, 7, 8, 50]);
   const bad = new Map(m); const bank = Uint8Array.from(m.get(LNP.OBJ_SONG0 + 1)); bank[0] = 7; bad.set(LNP.OBJ_SONG0 + 1, bank);
   const C = connect(); const before = C.dev.objs.get(LNP.OBJ_SETLIST);
   const r2 = await BK.restore(C.rq, bad, ["gSongs"]);
