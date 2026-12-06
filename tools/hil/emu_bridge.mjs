@@ -133,7 +133,8 @@ async function fixture() {                              // the web editor's Stor
   for (const [k, name, bpm] of songs) {
     const s = st.songs[k];
     Object.assign(s, { used: true, ver: LNP.VER, np: info.pcount, name, bpm, root: k * 3, scale: 1 + k, sig: 0, swing: k * 5 });
-    s.snd = s.snd.map((x, i) => ({ ...x, kind: i < 3 ? 1 : i === 3 ? 2 : 0, engine: (i + k) % 3, preset: i, user: 0, name: "" }));
+    s.snd = s.snd.map((x) => ({ ...x, kind: 0, name: "" }));   // (EMPTY: each track keeps the sound it has, the factory's;
+                                                                 // a PART with its parameters at 0 would be silent)
   }
   st.setobj.set.slot = songs.map((x) => x[0]);
   for (let k = 0; k < songs.length; k++)
