@@ -42,6 +42,7 @@ firmware side exists.
                  Merged as the MIDI remote's buttons are (fm1_remote_btn): the UI sees
                  the matrix closed, edges as a real press. A bit set then cleared before the
                  debounce saw it down is still held until it has (one press, never lost).
+                 SMK-37 Pro: bits 14..17 are its own buttons KNOB BANK, FADER BANK, <, >.
    sub 3 ENC     args role(1) (EN_* order: SELECT ALGO PRESETS K1..K4), steps u35
                  (two's complement, 32 bits) -> rc. Added as the remote's steps (lnp_rsteps),
                  held at +-512 as they are. Role >= 7: rc 1.
@@ -99,6 +100,16 @@ firmware side exists.
    sub 10 WATCH  -> rc. Until LOCK, UNLOCK or the window's end: nothing injected (BUTTONS, ENC, KEYS: rc 1,
                  those held let go), and a real control does not take TEST back; the marks go on, so a
                  person can play while the host reads MARKS (each read restarts the 60 s).
+   sub 11 PADS   (SMK-37 Pro) args u35 mask (16 pads, hardware order: 0..7 the top row, 8..15 the bottom),
+                 velocity(1), pressure(1) -> rc. The pads in the mask are hit with that velocity and held with that
+                 pressure; those that leave it are let go; the real pads under them are not read meanwhile. LOCK
+                 lets every one go. A pad's hit is a KEY mark of code 64 + pad (PLAY), its note a SOUND mark.
+   sub 12 FADER  (SMK-37 Pro) args n(1) 0..3, on(1), value(1) 0..127 -> rc. on 1: fader n reads value; on 0: the
+                 real one again (60 ms quiet, then every fader caught again where it is). LOCK gives them all back.
+   STATE on the SMK-37 Pro ends with 'S' and 25 bytes: play, fader bank, PUNCH DEPTH, its wet now, pressure
+                 where (0 OFF 1 FILTER 2 VIBRATO) and how much, the selected track, LEVEL T1 T2 T3 DR, the stage
+                 FILTER + 64, the faders caught (4 bits), PLAY's pressure now, the cued part, the tracks muted by the
+                 pads (4 bits), the stage pads on, the 4 faders' readings, P_MUTE T1 T2 T3 DR.
    rc 4: once a write was refused (the cap reached), every reply says 4 until CAP or UNLOCK;
    the command itself was done.
 

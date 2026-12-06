@@ -82,6 +82,8 @@ def main(argv=None):
         c.t.test(1)
     have = {"test": c.test_build, "marks": c.test_build, "fm1": a.target == "fm1", "emu": a.target == "emu",
             "packages": bool(a.packages), "old_wasm": bool(a.old_wasm), "person": a.play > 0}
+    i0 = c.t.info()
+    have["smk"] = bool(i0 and i0.get("board") == 1)      # (INFO's last byte: the SMK-37 Pro)
     if a.target == "emu":
         have["marks"] = False                           # (the emulator has no MARKS ring)
     results = []

@@ -92,6 +92,7 @@ static void lnp_on_ext_pad(uint32_t k, uint32_t v)
     }
     if (layer_now() != LY_PLAY || lnp_pp_note[p])
         return;
+    LNP_T_PAD(p);
     if (is_drum(t)) {
         lvl = smk_vel_lvl(v);
         lnp_pp_note[p] = (uint8_t)(d + 1u), lnp_pp_drum |= (uint16_t)(1u << p);
@@ -273,7 +274,7 @@ static const char *const LNP_FTN[NTRK + 1u] = {"SEL", "T1", "T2", "T3", "DR"};
 _Static_assert(NTRK + 1u == 5u && LNP_FD_CPRM == 27u, "lnp_song.c: the codes' tracks");
 static uint8_t lnp_fsel, lnp_fcaught, lnp_fok, lnp_fbtn;
 static uint8_t lnp_fprev[4], lnp_flast[4];
-static uint32_t lnp_fsig, lnp_fmsg;
+static uint32_t lnp_fsig, lnp_fmsg, lnp_fquiet;            /* (quiet: until then nothing read; TEST's fader let go) */
 
 static uint32_t lnp_fd_code(uint32_t i)
 {
@@ -423,6 +424,11 @@ UI_SMALL static void lnp_faders(void)
         if (fm1_ms < 500u)
             return;
         lnp_fok = 1, lnp_fsig = ~0u;
+    }
+    if (lnp_fquiet) {                                    /* (then every fader caught again where it is) */
+        if ((int32_t)(fm1_ms - lnp_fquiet) < 0)
+            return;
+        lnp_fquiet = 0, lnp_fsig = ~0u;
     }
     kb = (fm1_in.buttons >> SMK_BTN_KNOB_BANK) & 1u, fb = (fm1_in.buttons >> SMK_BTN_FADER_BANK) & 1u;
     e = fb & ~lnp_fbtn;

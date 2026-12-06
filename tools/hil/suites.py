@@ -547,6 +547,177 @@ def t_install_emu(c):
                                           "no STATS in old" if sb is None else sb["song"] != 255))
 
 
+# ------------------------------------------------------------ the SMK-37 Pro's own controls (test build) ---
+def _smk(c):
+    """unlocked, stopped, in REH STAGE (HOME up the levels); the SMK block of STATE (None: not an SMK-37)"""
+    unlock(c)
+    to_rehearsal_stopped(c)
+    unlock(c)
+    st = _state(c)
+    for _ in range(6):
+        if not st or st["title"] == "STAGE":
+            break
+        press(c, "HOME")
+        c.t.wait(250)
+        st = _state(c)
+    return st if st and "smk" in st and st["title"] == "STAGE" else None
+
+
+def _state(c):
+    r = c.t.test(7)
+    return P.parse_state(r[1]) if r and r[0] == 0 else None
+
+
+def _sbtn(c, names, hold_ms=120):
+    m = 0
+    for n in names:
+        m |= P.button_bit(n)
+    c.t.test(2, P.u35(m))
+    c.t.wait(hold_ms)
+    c.t.test(2, P.u35(0))
+    c.t.wait(150)
+
+
+def _pads(c, mask, vel=100, press=0, wait=120):
+    c.t.test(11, P.u35(mask) + bytes([vel & 127, press & 127]))
+    c.t.wait(wait)
+
+
+def _fader(c, n, v, wait=150):
+    c.t.test(12, bytes([n, 1, v & 127]))
+    c.t.wait(wait)
+
+
+def _smk_play(c, on):
+    st = _state(c)
+    if st and st["smk"]["play"] != on:
+        _sbtn(c, ["KNOB BANK", "FADER BANK"])
+    st = _state(c)
+    return st and st["smk"]["play"] == on
+
+
+@test("smk_pads", needs=("test", "smk"))
+def t_smk_pads(c):
+    """the stage pads: a part pad cues / plays its part, a track pad selects it, PUNCH's pressure sets its depth"""
+    st = _smk(c)
+    if st is None:
+        return SKIP("not an SMK-37 Pro")
+    if not _smk_play(c, 0):
+        return FAIL("the pads stay in PLAY (KNOB BANK + FADER BANK)")
+    bad = []
+    part0 = st["part"]
+    _pads(c, 1 << 1); _pads(c, 0, wait=400)                     # (top row, 2nd pad: part 2)
+    st = _state(c)
+    if st["part"] != 1 and st["smk"]["cued"] != 1:
+        bad.append("part pad 2: part %d, cued %d" % (st["part"], st["smk"]["cued"]))
+    _pads(c, 1 << 0); _pads(c, 0, wait=400)                     # (back to part 1)
+    _pads(c, 1 << 9); _pads(c, 0, wait=200)                     # (bottom row, 2nd pad: T2)
+    if _state(c)["smk"]["sel"] != 1:
+        bad.append("track pad T2: sel %d" % _state(c)["smk"]["sel"])
+    _pads(c, 1 << 8); _pads(c, 0, wait=200)
+    _pads(c, 1 << 12, press=0, wait=200)                        # (PUNCH held, touched)
+    lo = _state(c)["smk"]["pwet"]
+    _pads(c, 1 << 12, press=127, wait=200)                      # (pressed hard)
+    hi = _state(c)["smk"]["pwet"]
+    _pads(c, 0, wait=200)
+    rel = _state(c)["smk"]
+    if not (lo < hi and hi == rel["pdepth"] and rel["pwet"] == rel["pdepth"]):
+        bad.append("PUNCH pressure: touched %d, hard %d, let go %d (depth %d)" % (lo, hi, rel["pwet"], rel["pdepth"]))
+    c.t.test(1)
+    return FAIL("; ".join(bad)) if bad else PASS("part, track, PUNCH %d..%d of %d" % (lo, hi, rel["pdepth"]),
+                                                  part_from=part0)
+
+
+@test("smk_faders", needs=("test", "smk"))
+def t_smk_faders(c):
+    """bank A fader 1 = T1's LEVEL: nothing until it is caught (pickup), then it drives it; FADER BANK lights B"""
+    st = _smk(c)
+    if st is None:
+        return SKIP("not an SMK-37 Pro")
+    bad = []
+    if st["smk"]["fbank"]:
+        _sbtn(c, ["FADER BANK"])
+    lvl = _state(c)["smk"]["lvl1"]
+    far = 0 if lvl > 64 else 127
+    _fader(c, 0, far)
+    _sbtn(c, ["FADER BANK"]); _sbtn(c, ["FADER BANK"])         # (a new context: the fader far from it, not caught)
+    _fader(c, 0, far + (5 if far == 0 else -5))
+    if _state(c)["smk"]["lvl1"] != lvl:
+        bad.append("pickup: T1's level moved before it was caught (%d -> %d)" % (lvl, _state(c)["smk"]["lvl1"]))
+    for v in range(far, lvl + (1 if far < lvl else -1), 4 if far < lvl else -4):   # (crossing it: caught)
+        _fader(c, 0, v, wait=40)
+    _fader(c, 0, lvl, wait=150)
+    tgt = 40 if lvl > 80 else 100
+    for v in range(lvl, tgt, 4 if tgt > lvl else -4):
+        _fader(c, 0, v, wait=40)
+    _fader(c, 0, tgt, wait=200)
+    got = _state(c)["smk"]["lvl1"]
+    if abs(got - tgt) > 3:
+        bad.append("caught: T1's level %d, the fader %d" % (got, tgt))
+    for v in range(tgt, lvl, 4 if lvl > tgt else -4):
+        _fader(c, 0, v, wait=40)
+    _fader(c, 0, lvl, wait=200)                                 # (back where it was)
+    _sbtn(c, ["FADER BANK"])
+    b = _state(c)["smk"]["fbank"]
+    _sbtn(c, ["FADER BANK"])
+    if b != 1 or _state(c)["smk"]["fbank"] != 0:
+        bad.append("FADER BANK: A -> B -> A not seen (%d)" % b)
+    c.t.test(12, bytes([0, 0, 0]))
+    c.t.test(1)
+    return FAIL("; ".join(bad)) if bad else PASS("pickup held, T1 %d -> %d, banks A/B" % (lvl, got))
+
+
+@test("smk_play", needs=("test", "smk", "marks"))
+def t_smk_play(c):
+    """PLAY: KNOB BANK + FADER BANK; a pad plays the selected track (its SOUND mark), its pressure goes out and back"""
+    st = _smk(c)
+    if st is None:
+        return SKIP("not an SMK-37 Pro")
+    bad = []
+    if not _smk_play(c, 1):
+        return FAIL("PLAY not on after KNOB BANK + FADER BANK")
+    c.t.test(6)
+    _pads(c, 1 << 8, vel=100, press=90, wait=250)               # (the root, pressed)
+    at = _state(c)["smk"]["pp_at"]
+    _pads(c, 0, wait=250)
+    at0 = _state(c)["smk"]["pp_at"]
+    r = c.t.test(6)
+    marks = P.parse_marks(r[1]) if r and r[0] == 0 else []
+    snd = [m for m in marks if m["type"] == "SOUND"]
+    sel = _state(c)["smk"]["sel"]
+    if sel < 3 and not snd:
+        bad.append("no SOUND mark from the pad on T%d" % (sel + 1))
+    if sel < 3 and (at < 80 or at0 != 0):
+        bad.append("pressure: held %d, let go %d" % (at, at0))
+    if not _smk_play(c, 0):
+        bad.append("PLAY not off again")
+    c.t.test(1)
+    lat = _keylat_pairs(marks, {})
+    return FAIL("; ".join(bad)) if bad else PASS("a note from the pad (%s), pressure %d -> 0" % (
+        "%.1f ms from its first sample" % lat[0][1] if lat else "no mark", at))
+
+
+@test("padlat", needs=("test", "smk", "marks"))
+def t_padlat(c):
+    """a pad's latency in PLAY: from its hit's first sample to its first sample out (TEST's pads: no peak wait)"""
+    st = _smk(c)
+    if st is None:
+        return SKIP("not an SMK-37 Pro")
+    _smk_play(c, 1)
+    c.t.test(6)
+    lat, pend = [], {}
+    for i in range(3):
+        for p in range(8, 16):
+            _pads(c, 1 << p, wait=90 + 17 * (p % 5))
+            _pads(c, 0, wait=60)
+            r = c.t.test(6)
+            if r and r[0] == 0:
+                lat += _keylat_pairs(P.parse_marks(r[1]), pend)
+    _smk_play(c, 0)
+    c.t.test(1)
+    return _keylat_result(lat, "TEST's pads")
+
+
 SUITES = {
     "quick": ["identity", "backup", "health", "remote_play"],
     "full": ["identity", "backup", "health", "remote_play", "show_parts", "show_load", "test_unlock", "latency",
@@ -554,4 +725,5 @@ SUITES = {
     "keylat": ["identity", "health", "keylat", "keylat_play", "health"],
     "install": ["identity", "backup", "health", "install", "install_emu", "health"],
     "soak": ["identity", "backup", "health", "soak", "health"],
+    "smk": ["identity", "health", "smk_pads", "smk_faders", "smk_play", "padlat", "keylat", "health"],
 }

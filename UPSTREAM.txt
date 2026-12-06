@@ -203,6 +203,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   web/emu/livenperf_web.c (the screen's hash on their lcd stand-ins, off unless asked).
   hal/fm1_input.h and hal/smk_input.h fm1__frame (fm1_t_ktk / fm1_t_kbits: the frame a key went down) and seq.c
   keyboard_block (LNP_T_BLK(): the audio block's place in its half) for TEST's KEY / SOUND marks (a key's latency).
+  hal/smk_input.h (SMK-37): the pads TEST holds and the faders it sets (smk_t_pads / smk_t_fad, sub 11 / 12), a
+  pad's hit start (smk_t_pstart: PLAY's KEY / SOUND marks).
 
 
 4e. The SMK-37 Pro build (BOARD_SMK37=1, tools/build.py BOARD=smk37; the FM-1 build compiles none of it and is
