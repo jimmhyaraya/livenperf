@@ -242,7 +242,9 @@ function noteWarn(k, again) {
     h("div", { class: "acts" }, h("button", { class: "small", onclick: () => { NT.adopt(notes, st.songs, k); saveNotes(); again(); } }, T("lyrAdopt")),
       h("button", { class: "small ghost", onclick: () => { delete notes[k]; saveNotes(); again(); } }, T("lyrDrop"))));
   if (r.state === "ambiguous") return h("div", { class: "banner warn" }, T("lyrAmbig"));
-  if (r.dup) return h("div", { class: "banner warn" }, T("lyrDup"));
+  // (QA E2: every song that shares its name is told, with lyrics or not)
+  const nm = (st.songs[k].name || "").trim().toUpperCase();
+  if (nm && st.songs.some((x, i) => i !== k && x.used && (x.name || "").trim().toUpperCase() === nm)) return h("div", { class: "banner warn" }, T("lyrDup"));
   return null;
 }
 function songSheet(k) {
@@ -251,7 +253,7 @@ function songSheet(k) {
   const num = (f, lo, hi) => h("input", { type: "number", inputmode: "numeric", min: lo, max: hi, value: s[f],
     onchange: (e) => { const v = Math.max(lo, Math.min(hi, Math.round(+e.target.value || s[f]))); e.target.value = v; set(f, v); } });
   const close = () => { sh.hidden = true; sh.replaceChildren(); render(); };
-  sh.replaceChildren(
+  sh.replaceChildren(...[                                    // (QA E1: no "null" for an absent warning)
     h("div", { class: "hd" }, h("h1", {}, s.name || T("song")), h("button", { class: "small", onclick: close }, T("close"))),
     h("label", { class: "f" }, h("span", {}, T("name")), h("input", { value: s.name, maxlength: 12, autocapitalize: "characters",
       onchange: (e) => { const v = cleanName(e.target.value, 12).trim(); e.target.value = v; NT.renameNote(notes, k, v); saveNotes(); set("name", v); } })),
@@ -265,7 +267,7 @@ function songSheet(k) {
     noteWarn(k, () => songSheet(k)),
     h("label", { class: "f" }, h("span", {}, T("notes")), h("textarea", { value: noteOf(k).text,
       oninput: (e) => { NT.setNote(notes, st.songs, k, e.target.value); saveNotes(); } })),
-    h("p", { class: "hint" }, T("notesHint")));
+    h("p", { class: "hint" }, T("notesHint"))].filter(Boolean));
   sh.hidden = false;
 }
 

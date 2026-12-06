@@ -2,17 +2,17 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=56e7bad9";
-import { Connection } from "./conn.js?v=56e7bad9";
-import { webMidiBackend } from "./midi/webmidi.js?v=56e7bad9";
-import { nativeBackend } from "./midi/native.js?v=56e7bad9";
-import { emuBackend } from "./midi/emu.js?v=56e7bad9";
-import { demoBackend } from "./midi/demo.js?v=56e7bad9";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=56e7bad9";
-import { History, KEEP } from "./history.js?v=56e7bad9";
-import { saveWork, loadWork, readMerged, takeDevice } from "./work.js?v=56e7bad9";
-import { LiveState } from "./state.js?v=56e7bad9";
-import * as NT from "./notes.js?v=56e7bad9";
+import { STR } from "./i18n.js?v=4b1e3b96";
+import { Connection } from "./conn.js?v=4b1e3b96";
+import { webMidiBackend } from "./midi/webmidi.js?v=4b1e3b96";
+import { nativeBackend } from "./midi/native.js?v=4b1e3b96";
+import { emuBackend } from "./midi/emu.js?v=4b1e3b96";
+import { demoBackend } from "./midi/demo.js?v=4b1e3b96";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=4b1e3b96";
+import { History, KEEP } from "./history.js?v=4b1e3b96";
+import { saveWork, loadWork, readMerged, takeDevice } from "./work.js?v=4b1e3b96";
+import { LiveState } from "./state.js?v=4b1e3b96";
+import * as NT from "./notes.js?v=4b1e3b96";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
@@ -242,7 +242,9 @@ function noteWarn(k, again) {
     h("div", { class: "acts" }, h("button", { class: "small", onclick: () => { NT.adopt(notes, st.songs, k); saveNotes(); again(); } }, T("lyrAdopt")),
       h("button", { class: "small ghost", onclick: () => { delete notes[k]; saveNotes(); again(); } }, T("lyrDrop"))));
   if (r.state === "ambiguous") return h("div", { class: "banner warn" }, T("lyrAmbig"));
-  if (r.dup) return h("div", { class: "banner warn" }, T("lyrDup"));
+  // (QA E2: every song that shares its name is told, with lyrics or not)
+  const nm = (st.songs[k].name || "").trim().toUpperCase();
+  if (nm && st.songs.some((x, i) => i !== k && x.used && (x.name || "").trim().toUpperCase() === nm)) return h("div", { class: "banner warn" }, T("lyrDup"));
   return null;
 }
 function songSheet(k) {
@@ -251,7 +253,7 @@ function songSheet(k) {
   const num = (f, lo, hi) => h("input", { type: "number", inputmode: "numeric", min: lo, max: hi, value: s[f],
     onchange: (e) => { const v = Math.max(lo, Math.min(hi, Math.round(+e.target.value || s[f]))); e.target.value = v; set(f, v); } });
   const close = () => { sh.hidden = true; sh.replaceChildren(); render(); };
-  sh.replaceChildren(
+  sh.replaceChildren(...[                                    // (QA E1: no "null" for an absent warning)
     h("div", { class: "hd" }, h("h1", {}, s.name || T("song")), h("button", { class: "small", onclick: close }, T("close"))),
     h("label", { class: "f" }, h("span", {}, T("name")), h("input", { value: s.name, maxlength: 12, autocapitalize: "characters",
       onchange: (e) => { const v = cleanName(e.target.value, 12).trim(); e.target.value = v; NT.renameNote(notes, k, v); saveNotes(); set("name", v); } })),
@@ -265,7 +267,7 @@ function songSheet(k) {
     noteWarn(k, () => songSheet(k)),
     h("label", { class: "f" }, h("span", {}, T("notes")), h("textarea", { value: noteOf(k).text,
       oninput: (e) => { NT.setNote(notes, st.songs, k, e.target.value); saveNotes(); } })),
-    h("p", { class: "hint" }, T("notesHint")));
+    h("p", { class: "hint" }, T("notesHint"))].filter(Boolean));
   sh.hidden = false;
 }
 
@@ -376,7 +378,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 56e7bad9" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 4b1e3b96" })),
     h("div", { class: "conn" },
       conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
         h("button", { onclick: disconnect }, T("disconnect"))] : [
