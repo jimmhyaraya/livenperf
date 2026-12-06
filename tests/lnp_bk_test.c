@@ -136,7 +136,7 @@ int main(void)
     CHECK(bk_list() > 0 && list_has[40] && fl_erases + fl_progs == w && lnp_set_dirty, "LIST in Show: nothing written");
     lnp_show = 0;
     /* LIST: the set saved first, then 40..49 as stored */
-    CHECK(bk_list() == 24 && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 10, the set saved first");
+    CHECK(bk_list() == 25 && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 11, the set saved first");
     CHECK(list_has[40] && list_len[40] == sizeof(lnp_setobj_t) && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so),
           "LIST: 40 the setlist object, its CRC");
     CHECK(list_has[41] && list_len[41] == sizeof bank && list_crc[41] == st_crc32(lnp_bank_xip[0], sizeof bank) &&
@@ -214,15 +214,15 @@ int main(void)
     song.playing = 1;
     CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 3, "playing: rc 3");
     song.playing = 0;
-    /* an id that is not ours, a begin for 50: refused */
+    /* an id that is not ours, a begin for 51: refused */
     {
         uint8_t a[12];
-        a[0] = 0; a[1] = 50; w35(a + 2, 16); w35(a + 7, 0);
+        a[0] = 0; a[1] = 51; w35(a + 2, 16); w35(a + 7, 0);
         ed(ED_BK_PUT, a, 12);
-        CHECK(rx_n >= 9 && rx_last[7] == 5u, "PUT begin 50: rc 5 (no such object)");
+        CHECK(rx_n >= 9 && rx_last[7] == 5u, "PUT begin 51: rc 5 (no such object)");
     }
     crc = st_crc32(lnp_bank_xip[0], sizeof bank);
-    CHECK(bk_list() == 24 && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
+    CHECK(bk_list() == 25 && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
     for (i = 0; i < 8u; i++)
         CHECK(list_len[42 + i] == (i == 0u ? sizeof bank : 0u), "LIST: bank %u", (unsigned)(i + 2));
 
@@ -370,6 +370,30 @@ int main(void)
               "STATS_CLR: the counts of trouble at 0, nothing else changed");
         CHECK(fl_erases + fl_progs == w, "STATS: nothing written");
         lnp_show = 0, lnp_scene = 0;
+    }
+
+    {                                                    /* 50: the favourites (QA RB-1: SLOOP's backup left them out) */
+        uint16_t f0[FAV_N], f1[FAV_N], got[FAV_N];
+        uint32_t k;
+        memcpy(f0, fav, sizeof f0);
+        CHECK(bk_list() && list_has[50] && list_len[50] == 32u, "LIST: 50, the favourites, 32 B");
+        for (k = 0; k < FAV_N; k++) f1[k] = FAV_NONE;
+        f1[0] = 3u, f1[1] = (uint16_t)(FAV_USER | 2u);
+        CHECK(bk_put(50, (const uint8_t *)f1, sizeof f1) == 0u && fav[0] == 3u && fav[1] == (FAV_USER | 2u) && !fav_dirty,
+              "PUT 50: the favourites taken and written");
+        {
+            side_rec_t r;                                /* (as at power-on: persist_boot reads the side record) */
+            CHECK(st_side_load(OBJ_SETTINGS, &r, sizeof r) == 0 && r.fav[0] == 3u && r.fav[1] == (FAV_USER | 2u),
+                  "the favourites in the settings' side record (power-on)");
+        }
+        CHECK(bk_list() && bk_get(50, (uint8_t *)got, sizeof got) == sizeof got && !memcmp(got, f1, sizeof got), "GET 50: the same");
+        f1[2] = 9999u;
+        CHECK(bk_put(50, (const uint8_t *)f1, sizeof f1) == 2u && fav[2] == FAV_NONE, "PUT 50, a sound that is not: rc 2");
+        f1[2] = FAV_NONE;
+        lnp_show = 1;
+        CHECK(bk_put(50, (const uint8_t *)f0, sizeof f0) == 6u, "PUT 50 in SHOW: rc 6");
+        lnp_show = 0;
+        CHECK(bk_put(50, (const uint8_t *)f0, sizeof f0) == 0u && !memcmp(fav, f0, sizeof f0), "PUT 50: back as they were");
     }
 
     printf("lnp_bk: %s\n", fails ? "FAILED" : "ok");

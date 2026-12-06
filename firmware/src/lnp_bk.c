@@ -7,7 +7,8 @@
  * structural refused, the values clamped when loaded as always), then read again as at power-on: the song loaded
  * comes again from what was written. Ids away from SLOOP's 0..11 and 32..35, which grow upstream */
 #define LNP_BK_SET 40u
-#define LNP_BK_IDS 40, 41, 42, 43, 44, 45, 46, 47, 48, 49
+#define LNP_BK_FAV 50u                                   /* the favourites (SLOOP keeps them in the settings' side record, */
+#define LNP_BK_IDS 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, LNP_BK_FAV   /* which its backup leaves out: QA RB-1) */
 #define LNP_PROTO 1u                                     /* INFO's LIVEnPERF bytes: this contract's version, */
 #define LNP_SETVER 3u                                    /* the song's (LNP_VER), the setlist object's (with ext[]) */
 static void ed_b(uint32_t v);                            /* (editor.c, after this file) */
@@ -95,9 +96,13 @@ UI_SMALL static void lnp_on_bk_list(void)
     if (lnp_set_dirty || !lnp_setobj_xip || lnp_setobj_len != sizeof(lnp_setobj_t))
         lnp_set_save();                                  /* (an older or missing object: the editor gets the whole one) */
 }
-UI_SMALL static int lnp_on_bk_id(uint32_t id) { return id >= LNP_BK_SET && id <= LNP_BK_SET + LNP_BANKS; }
+UI_SMALL static int lnp_on_bk_id(uint32_t id) { return (id >= LNP_BK_SET && id <= LNP_BK_SET + LNP_BANKS) || id == LNP_BK_FAV; }
 UI_SMALL static const uint8_t *lnp_on_bk_obj(uint32_t id, uint32_t *len)   /* 0: not ours */
 {
+    if (id == LNP_BK_FAV) {                              /* 50: 16 entries, 16 bits LE each (ui.c fav[]: FAV_NONE, a */
+        *len = sizeof fav;                               /* factory sound's BANK index, FAV_USER | a user slot) */
+        return (const uint8_t *)fav;
+    }
     if (id == LNP_BK_SET) {
         *len = lnp_setobj_len;
         return lnp_setobj_xip ? (const uint8_t *)lnp_setobj_xip : (const uint8_t *)&lnp_song_none;
@@ -136,6 +141,21 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         return 1;
     if (lnp_flash_busy())
         return lnp_flash_rc();
+    if (id == LNP_BK_FAV) {                              /* the favourites: kept with the settings (settings_save) */
+        uint16_t f[FAV_N];
+        if (n != sizeof f)
+            return 2;
+        memcpy(f, raw, sizeof f);
+        for (sn = 0; sn < FAV_N; sn++)
+            if (f[sn] != FAV_NONE && !(f[sn] & FAV_USER ? (f[sn] & 0x7FFFu) < UP_SLOTS : f[sn] < NBANK))
+                return 2;
+        memcpy(fav, f, sizeof f);
+        fav_dirty = 1;
+        fav_at = -1;
+        settings_save();
+        ui.force = 1;
+        return fav_dirty ? 4u : 0u;                      /* (settings_save clears it once written) */
+    }
     if (set ? !lnp_bk_set_ok((const lnp_setobj_t *)raw, n) : !lnp_bk_bank_ok((const lnp_song_t *)raw, n))
         return 2;
     lnp_hdr_t0 = 0;                                      /* (SONG / NAME not saved yet: what was sent wins) */
