@@ -208,9 +208,19 @@ static inline __attribute__((always_inline)) void phase_loop(track_t *t, voice_t
         v->s[6] = (int32_t)fg;
     }
 }
-static __attribute__((noinline)) void phase_render_f(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+/* (LIVEnPERF: the loop twice in flash, not three times: unfolded, and folded at a gain fg) */
+static __attribute__((noinline)) void phase_plain(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
-    phase_loop(t, v, out, n, m, pd_fold_gain((uint32_t)t->p[P_E7], m->inc));
+    phase_loop(t, v, out, n, m, 0);
+}
+static __attribute__((noinline)) void phase_fold(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m,
+                                                 uint32_t fg)
+{
+    phase_loop(t, v, out, n, m, fg);
+}
+static void phase_render_f(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    phase_fold(t, v, out, n, m, pd_fold_gain((uint32_t)t->p[P_E7], m->inc));
 }
 
 /* FOLD going on or off (a knob, LFO / MOD, automation): FOLD 0 has no DC blocker (the sound without FOLD) and the
@@ -228,7 +238,7 @@ static __attribute__((noinline)) void phase_xfade(track_t *t, voice_t *v, int32_
         n = CTL;
     for (i = 0; i < n; i++)
         pd_xa[i] = pd_xb[i] = 0;
-    phase_loop(t, v, pd_xa, n, m, 0);                               /* unfolded; then from the same phases: */
+    phase_plain(t, v, pd_xa, n, m);                               /* unfolded; then from the same phases: */
     v->ph[0] = ph0;
     v->ph[1] = ph1;
     v->ph[2] = ph2;
@@ -238,7 +248,7 @@ static __attribute__((noinline)) void phase_xfade(track_t *t, voice_t *v, int32_
         v->s[4] = v->s[5] = 0;
         phase_render_f(t, v, pd_xb, n, m);
     } else {
-        phase_loop(t, v, pd_xb, n, m, (uint32_t)v->s[6]);          /* (s[6]: set with the last folded block) */
+        phase_fold(t, v, pd_xb, n, m, (uint32_t)v->s[6]);          /* (s[6]: set with the last folded block) */
         v->s[4] = PD_UNFOLDED;
     }
     for (i = 0; i < n; i++) {
@@ -257,7 +267,7 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     } else if (v->s[4] != PD_UNFOLDED) {
         phase_xfade(t, v, out, n, m, 0);
     } else {
-        phase_loop(t, v, out, n, m, 0);
+        phase_plain(t, v, out, n, m);
     }
 }
 
