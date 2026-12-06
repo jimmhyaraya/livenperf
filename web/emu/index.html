@@ -587,12 +587,14 @@ async function switchOn() {
 // LIVEnPERF's web editor (docs/editor, same site) talks to this emulator as to an FM-1 over USB: SysEx frames by
 // postMessage, answered by the firmware's own editor code in the worklet (web_sysex). Contract v1, section 5:
 //   editor -> emu {lnp: "sysex", id, bytes}   emu -> editor {lnp: "sysex-reply", id, bytes} / {lnp: "push", bytes}
-//   emu -> editor {lnp: "ready", version} once it is on (and in answer to {lnp: "hello"})
+//   emu -> editor {lnp: "ready", version, midi: true} once it is on (and in answer to {lnp: "hello"})
+//   editor -> emu {lnp: "midi", bytes}: one channel message (2 or 3 bytes, status 0x80..0xEF) as from a MIDI input
+//   (the Companion app's PERFORM); midi: true in ready says this bridge takes it
 const bridgePeers = new Set(), bridgeAsk = new Map();
 let bridgeOn = false;
 function bridgeReady() {
   bridgeOn = true;
-  const hi = { lnp: "ready", version: "@VERSION@" };
+  const hi = { lnp: "ready", version: "@VERSION@", midi: true };
   if (window.opener) try { window.opener.postMessage(hi, location.origin); } catch { /* another site: no */ }
   for (const p of bridgePeers) p.postMessage(hi, location.origin);
 }
@@ -607,7 +609,13 @@ window.addEventListener("message", (e) => {
   const m = e.data;
   if (e.origin !== location.origin || !m || typeof m.lnp !== "string" || !e.source) return;
   bridgePeers.add(e.source);
-  if (m.lnp === "hello") { if (bridgeOn) e.source.postMessage({ lnp: "ready", version: "@VERSION@" }, location.origin); return; }
+  if (m.lnp === "hello") { if (bridgeOn) e.source.postMessage({ lnp: "ready", version: "@VERSION@", midi: true }, location.origin); return; }
+  if (m.lnp === "midi") {                                  // (as a Web MIDI input's message: anything else is dropped)
+    const b = m.bytes;
+    if (node && Array.isArray(b) && (b.length === 2 || b.length === 3) && b.every((x) => Number.isInteger(x) && x >= 0 && x <= 255)
+      && b[0] >= 0x80 && b[0] < 0xF0 && b[1] < 0x80 && (b.length === 2 || b[2] < 0x80)) send({ type: "midi", data: [b[0], b[1], b[2] || 0] });
+    return;
+  }
   if (m.lnp === "sysex" && node && Array.isArray(m.bytes) && m.bytes.length <= 1024) {
     bridgeAsk.set(m.id, e.source);
     send({ type: "sysex", id: m.id, bytes: m.bytes });
