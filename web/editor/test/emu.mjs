@@ -156,5 +156,26 @@ await t("PAT with ties and rests: the FM-1 takes it and gives it back (4d075a8)"
   run(500); await st.send(rq); run(500);
   const b = new Store(); await b.read(rq); assert.deepEqual(b.songs[k].pat[0], [60, 0x82, 0xC3, 64, 67]);
 });
+await t("faders (setlist V5, 3,840 B): written, refused when SOUND PARAM is not allowed, kept by a V4 PUT; board 0", async () => {
+  const { FAD_CC, FAD_SOUND } = await import("../js/format.js");
+  const { bkList, bkWrite } = await import("../js/proto.js");
+  const st = new Store(); const info = await st.read(rq);
+  assert.equal(info.board, 0);
+  assert.equal((await bkList(rq)).find((x) => x.id === LNP.OBJ_SETLIST).len, 3840);
+  assert.equal(st.setobj.fad.length, 8); assert.equal(st.setobj.fad[0].on, 0);
+  st.setobj.fad[0] = { on: 1, dest: FAD_CC, track: 0, arg: 74 };
+  st.setobj.fad[6] = { on: 1, dest: FAD_SOUND, track: 2, arg: 67 };   // (CUT, an engine id)
+  st.setobj.fad[3] = { on: 1, dest: 7, track: 4, arg: 0 };            // REVERB SEND, DR
+  run(500); assert.deepEqual(await st.send(rq), [LNP.OBJ_SETLIST]); run(500);
+  const b = new Store(); await b.read(rq);
+  assert.deepEqual(b.setobj.fad[0], { on: 1, dest: FAD_CC, track: 0, arg: 74 });
+  assert.deepEqual(b.setobj.fad[6], { on: 1, dest: FAD_SOUND, track: 2, arg: 67 });
+  assert.deepEqual(b.setobj.fad[3], { on: 1, dest: 7, track: 4, arg: 0 });
+  b.setobj.fad[1] = { on: 1, dest: FAD_SOUND, track: 1, arg: 40 };   // MUTE: a list of names -> rc 2
+  await assert.rejects(b.send(rq));
+  const v4 = b.objectBytes(LNP.OBJ_SETLIST).slice(0, 3828);           // (a 0.5 editor's object: the unit keeps its faders)
+  await bkWrite(rq, LNP.OBJ_SETLIST, v4); run(500);
+  const c = new Store(); await c.read(rq); assert.deepEqual(c.setobj.fad[0], { on: 1, dest: FAD_CC, track: 0, arg: 74 });
+});
 console.log(`emu: ${n} tests OK (the firmware's wasm)`);
 process.exit(0);
