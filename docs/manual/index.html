@@ -153,7 +153,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <h1><svg class="logo" role="img" aria-label="LIVEnPERF" viewBox="0 0 11 14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="4" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="6" width="11" height="1" fill="#FFB54A"/><rect x="1" y="7" width="9" height="1" fill="#FFB54A"/><rect x="2" y="9" width="7" height="1" fill="#D8922F"/><rect x="3" y="10" width="5" height="1" fill="#D8922F"/><rect x="4" y="12" width="3" height="1" fill="#B07020"/><rect x="5" y="13" width="1" height="1" fill="#B07020"/></svg>LIVEnPERF Manual</h1>
   <p>Live-performance firmware for the <span class="nw">M-VAVE FM-1</span> · version 0.5 · <a href="es/">Español</a></p>
   <p class="hero-tag">Songs, parts, a setlist and one-gesture changes: the <span class="nw">FM-1</span> as an instrument in the band.</p>
-  <a class="cta" href="../emu/?v=857d2910">Try it in the emulator</a>
+  <a class="cta" href="../emu/?v=b046619f">Try it in the emulator</a>
 </header>
 
 <main>
@@ -690,7 +690,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <section id="install">
   <h2>9. Installing and going back</h2>
-  <div class="note warn"><b>Not approved for real hardware yet: do not install.</b> LIVEnPERF is not approved for a real <span class="nw">FM-1</span> yet, so no installer is published. Please do not look for one or flash any build from the repository. Until then, try LIVEnPERF in the <a href="../emu/?v=857d2910">emulator</a>; this section will explain installing once a build is approved for hardware.<br><br>We want to release LIVEnPERF responsibly. We are building an automated test suite that runs on a real <span class="nw">FM-1</span>, covering errors, installation and going back, and performance. It will run in iterations, and the firmware file will be published only when a build passes it and is verified on real hardware.</div>
+  <div class="note warn"><b>Not approved for real hardware yet: do not install.</b> LIVEnPERF is not approved for a real <span class="nw">FM-1</span> yet, so no installer is published. Please do not look for one or flash any build from the repository. Until then, try LIVEnPERF in the <a href="../emu/?v=b046619f">emulator</a>; this section will explain installing once a build is approved for hardware.<br><br>We want to release LIVEnPERF responsibly. We are building an automated test suite that runs on a real <span class="nw">FM-1</span>, covering errors, installation and going back, and performance. It will run in iterations, and the firmware file will be published only when a build passes it and is verified on real hardware.</div>
   <p>What installing will involve, so you can prepare:</p>
   <ul>
     <li><b>Back up first</b>: LIVEnPERF is unofficial firmware, installed at your own risk. Back up your <span class="nw">FM-1</span> with a Seeed XIAO <span class="nw">RP2040</span> and <a href="https://github.com/kurogedelic/FM-1-transporter"><span class="nw">FM-1</span> Transporter</a>. Anything in user sample slot USR4 is lost.</li>
@@ -704,7 +704,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <section id="emulator">
   <h2>10. Using the emulator</h2>
-  <p>The <a href="../emu/?v=857d2910">emulator</a> runs the same firmware in the browser, without an <span class="nw">FM-1</span>. What you save stays in that browser. Computer keyboard shortcuts:</p>
+  <p>The <a href="../emu/?v=b046619f">emulator</a> runs the same firmware in the browser, without an <span class="nw">FM-1</span>. What you save stays in that browser. Computer keyboard shortcuts:</p>
   <ul>
     <li><kbd>A</kbd> to <kbd>'</kbd>: white keys; <kbd>W</kbd> to <kbd>[</kbd>: black keys.</li>
     <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− and OCT+.</li>
@@ -732,7 +732,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><b>Restore</b>: choose a backup file and tick the groups to restore. What is ticked replaces what the <span class="nw">FM-1</span> has, empty slots included, and it cannot be undone: if unsure, back up the <span class="nw">FM-1</span> first. The <span class="nw">FM-1</span> checks each memory block before keeping it. The samples are the slowest part and can take minutes.</li>
     <li><b>The unit's settings</b> (panel calibration, colors, MIDI LEARN, theme) come unticked: the panel calibration belongs to each <span class="nw">FM-1</span>, so leave them unticked when moving to another unit.</li>
     <li>With the music playing or in SHOW, the <span class="nw">FM-1</span> accepts nothing: stop the music and leave SHOW first.</li>
-    <li>A useful way to work: prepare the whole show in the <a href="../emu/?v=857d2910">emulator</a>, back it up, and restore it on the real <span class="nw">FM-1</span>. Restoring is not flashing: it copies your setup, and the firmware is installed separately.</li>
+    <li>A useful way to work: prepare the whole show in the <a href="../emu/?v=b046619f">emulator</a>, back it up, and restore it on the real <span class="nw">FM-1</span>. Restoring is not flashing: it copies your setup, and the firmware is installed separately.</li>
   </ul>
   <p>A song made in the editor starts with the sounds the tracks already have; what you change afterwards on the <span class="nw">FM-1</span> is saved in it, as in any song.</p>
   <p>The editor is in English and Spanish. The SLOOP web editor does not work with LIVEnPERF, which leaves out SLOOP's step, project and preset commands; the SLOOP editor's old address opens this editor.</p>
