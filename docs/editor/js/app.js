@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=4a986771";
-import { Store } from "./store.js?v=4a986771";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=4a986771";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=4a986771";
-import * as BK from "./backup.js?v=4a986771";
+import { STR } from "./i18n.js?v=6638fe5b";
+import { Store } from "./store.js?v=6638fe5b";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=6638fe5b";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=6638fe5b";
+import * as BK from "./backup.js?v=6638fe5b";
 
 export const EDITOR_VERSION = "0.2.6";
 const $ = (id) => document.getElementById(id);

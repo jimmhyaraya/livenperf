@@ -142,6 +142,20 @@ int main(void)
     CHECK(list_has[41] && list_len[41] == sizeof bank && list_crc[41] == st_crc32(lnp_bank_xip[0], sizeof bank) &&
               list_has[42] && list_len[42] == sizeof bank && list_has[43] && list_len[43] == 0 && list_has[49],
           "LIST: 41, 42 stored, 43 empty, up to 49");
+    {   /* the snapshot of 0 (the working project, in the staging RAM) outlives the unit's unsaved check, every 300 ms
+         * with a song loaded: it captures the song elsewhere (App Developer, BK_GET 0 after LIST) */
+        static uint8_t p0[sizeof(project_t)];
+        ui_400ms();
+        ui_400ms();
+        CHECK(list_has[0] && list_len[0] <= sizeof p0 && bk_get(0, p0, list_len[0]) == list_len[0] &&
+                  st_crc32(p0, list_len[0]) == list_crc[0],
+              "GET 0 after the unsaved check: what LIST listed");
+        fm1_ms += 3000;                                  /* the editor quiet 3 s: the check takes the buffer, */
+        ui_400ms();
+        CHECK(bk_get(0, p0, 256) == 0 && rx_last[6] == 5u, "GET 0, 3 s after: rc 5 (LIST again), not other bytes");
+        CHECK(bk_list() == 25 && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
+              "LIST again: GET 0 is what it listed");
+    }
 
     /* GET, and PUT of what was read: taken (the unit's own objects pass the checks) */
     CHECK(bk_get(40, (uint8_t *)&so, sizeof so) == sizeof so && memcmp(&so, lnp_setobj_xip, sizeof so) == 0, "GET 40");
