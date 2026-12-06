@@ -2,15 +2,15 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=e1dd6c20";
-import { Connection } from "./conn.js?v=e1dd6c20";
-import { webMidiBackend } from "./midi/webmidi.js?v=e1dd6c20";
-import { nativeBackend } from "./midi/native.js?v=e1dd6c20";
-import { emuBackend } from "./midi/emu.js?v=e1dd6c20";
-import { demoBackend } from "./midi/demo.js?v=e1dd6c20";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=e1dd6c20";
-import { History, KEEP } from "./history.js?v=e1dd6c20";
-import { saveWork, loadWork, readMerged, takeDevice } from "./work.js?v=e1dd6c20";
+import { STR } from "./i18n.js?v=a00f870a";
+import { Connection } from "./conn.js?v=a00f870a";
+import { webMidiBackend } from "./midi/webmidi.js?v=a00f870a";
+import { nativeBackend } from "./midi/native.js?v=a00f870a";
+import { emuBackend } from "./midi/emu.js?v=a00f870a";
+import { demoBackend } from "./midi/demo.js?v=a00f870a";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=a00f870a";
+import { History, KEEP } from "./history.js?v=a00f870a";
+import { saveWork, loadWork, readMerged, takeDevice } from "./work.js?v=a00f870a";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
@@ -106,7 +106,7 @@ function disconnect() { if (conn) conn.stop(); conn = null; backend = null; loca
 // every connection: read the FM-1 (merged with what the app kept), then back it up. Nothing is written.
 // Reading everything (BK_LIST) costs the FM-1 tens of ms of screen and buttons (Core Developer, 2026-12-06): it is
 // done only when the FM-1 says it is stopped and not in SHOW; while it plays the app waits; with a firmware that does
-// not say (PING without its status byte) only when the person taps READ.
+// not say (no STATS, cmd 96) only when the person taps READ.
 let needRead = false, backedConn = null;
 async function onReady() {
   const c = conn;
@@ -278,7 +278,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build e1dd6c20" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build a00f870a" })),
     h("div", { class: "conn" },
       conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
         h("button", { onclick: disconnect }, T("disconnect"))] : [
