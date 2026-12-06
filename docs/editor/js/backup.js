@@ -4,14 +4,14 @@
 //   1 the settings (persist_t: the panel calibration, colours, lights...)   10 the MIDI part (MIDI LEARN, channels)
 //   11 your theme                       2..5 SLOOP's projects A..D (kept from the SLOOP firmware)
 //   6, 7 the user preset banks          8 the FM6 patch bank           9 the SYN drum kits
-//   32..34 the sample slots USR1..3     40 the setlist                 41..43 the song banks
+//   32..34 the sample slots USR1..3     40 the setlist                 41..49 the song banks
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj } from "./format.js?v=a75f4792";
-import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=a75f4792";
+import { LNP, encodeSetobj, decodeSetobj } from "./format.js?v=0a26d5fe";
+import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=0a26d5fe";
 
 export const FORMAT = "livenperf-backup", VERSION = 2;
-const SONGS = [LNP.OBJ_SONG0, LNP.OBJ_SONG0 + 1, LNP.OBJ_SONG0 + 2];
+const SONGS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);   // (41..49: S01-S27; App Developer)
 // in the order they are written back: sounds before the songs that use them, the songs' banks before the setlist,
 // the theme before the settings (they say whether it is shown, SLOOP's order), the samples last (the slowest)
 export const GROUPS = [

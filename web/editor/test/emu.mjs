@@ -91,7 +91,7 @@ await t("full backup: a sample, the sounds and the songs come back as they were 
   assert.deepEqual(r.failed, []);
   run(500);
   const now = new Map((await bkList(rq)).map((it) => [it.id, it]));
-  for (const id of [9, 32, 33, 34, 40, 41, 42, 43, 6, 7, 8, 50]) if (m.has(id) && (id < 40 || m.get(id).length)) assert.equal(now.get(id).crc, crc32(m.get(id)), "object " + id);
+  for (const id of [9, 32, 33, 34, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 6, 7, 8, 50]) if (m.has(id) && (id < 40 || m.get(id).length)) assert.equal(now.get(id).crc, crc32(m.get(id)), "object " + id);
   const b = new Store(); await b.read(rq); assert.equal(b.songs[0].name, "CONVERSION");
   assert.ok(b.songs.slice(6).every((x) => !x.used), "a bank empty in the backup: its songs unused");
 });
