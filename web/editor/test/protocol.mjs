@@ -233,4 +233,9 @@ await t("sounds: a sound opened on a track, a preset, a value clamped; Done puts
   dev.show = true;
   await assert.rejects(se.open(structuredClone(d), 0), (e) => e.key === "soundShow");
 });
+await t("PAT: notes, ties and rests kept as the FM-1 stores them (0x80 | n tie, 0xC0 | n rest)", async () => {
+  const { rq } = connect(); const st = new Store(); await st.read(rq);
+  st.songs[0].pat[0] = [60, 0x82, 0xC3, 64, 67]; await st.send(rq);
+  const b = new Store(); await b.read(rq); assert.deepEqual(b.songs[0].pat[0], [60, 0x82, 0xC3, 64, 67]);
+});
 console.log(`protocol: ${n} tests OK`);

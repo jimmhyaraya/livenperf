@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=2bd64f02";
-import { Store } from "./store.js?v=2bd64f02";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=2bd64f02";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=2bd64f02";
-import * as BK from "./backup.js?v=2bd64f02";
-import { SoundEditor, groupsFor } from "./sound.js?v=2bd64f02";
+import { STR } from "./i18n.js?v=b8741063";
+import { Store } from "./store.js?v=b8741063";
+import { patDur, patSteps } from "./format.js?v=b8741063";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=b8741063";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=b8741063";
+import * as BK from "./backup.js?v=b8741063";
+import { SoundEditor, groupsFor } from "./sound.js?v=b8741063";
 
-export const EDITOR_VERSION = "0.3.0";
+export const EDITOR_VERSION = "0.3.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -274,6 +275,34 @@ function soundsCard(s) {
     free >= 0 ? h("p", { class: "note" }, T("freeSlots", { n: s.snd.filter((d) => !d.kind).length })) : null,
     sed && sed.slot === s.slot ? soundEditor(s) : null);
 }
+// PAT: the notes the arpeggiator plays in MODE PAT, as the FM-1 records them in ARP > ARP PAT (a note, a tie or a rest a
+// step of RATE; up to 16 events, 64 steps). Kept with the song's sound; the FM-1 plays them once the song is sent and loaded
+let patNote = 60;
+function patEditor(s, k, d) {
+  const pat = (s.pat[k] = s.pat[k] || []), steps = patSteps(pat), full = pat.length >= LNP.ARP_PATN || steps >= 64;
+  const lab = (b) => (b < 0x80 ? NOTE[b % 12] + (Math.floor(b / 12) - 1) : ((b & 0xC0) === 0x80 ? "_" : "-") + patDur(b));
+  const put = (kind) => {                              // a rest / tie after one of its kind: that run one step longer
+    const last = pat[pat.length - 1], base = kind === "tie" ? 0x80 : 0xC0;
+    if (kind === "note") { if (!full) pat.push(patNote); }
+    else if (last != null && (last & 0xC0) === base && patDur(last) < 63 && steps < 64) pat[pat.length - 1] = base | (patDur(last) + 1);
+    else if (!full) pat.push(base | 1);
+    render();
+  };
+  const octs = Array.from({ length: 9 }, (_, o) => [o, String(o - 1)]);
+  const on = d.p[17] === 15;                           // (ARP MODE PAT: AM_PAT)
+  return h("fieldset", { class: "pg pat" }, h("legend", {}, T("patTitle")),
+    h("p", { class: "note" }, T(on ? "patOn" : "patOff"), " ", T("patLive")),
+    h("div", { class: "chips" }, pat.length ? pat.map((b, i) => h("span", { class: "chip" + (b >= 0x80 ? " run" : "") }, lab(b),
+      h("button", { class: "x", title: T("remove"), "aria-label": T("remove"), onclick: () => { pat.splice(i, 1); render(); } }, "✕"))) : h("span", { class: "note" }, T("patEmpty"))),
+    h("div", { class: "row" },
+      h("label", { class: "f" }, h("span", {}, T("patNote")), sel(NOTE.map((n, i) => [i, n]), patNote % 12, (v) => { patNote = Math.floor(patNote / 12) * 12 + v; })),
+      h("label", { class: "f" }, h("span", {}, T("patOct")), sel(octs, Math.floor(patNote / 12), (v) => { patNote = Math.min(127, v * 12 + (patNote % 12)); })),
+      h("button", { class: "small", disabled: full, onclick: () => put("note") }, "+ " + T("patAddNote")),
+      h("button", { class: "small", disabled: steps >= 64 || (full && !(pat.length && (pat[pat.length - 1] & 0xC0) === 0xC0)), onclick: () => put("rest") }, "+ " + T("patRest")),
+      h("button", { class: "small", disabled: !pat.length || steps >= 64 || (full && !((pat[pat.length - 1] & 0xC0) === 0x80)), onclick: () => put("tie") }, "+ " + T("patTie")),
+      h("button", { class: "small", disabled: !pat.length, onclick: () => { pat.length = 0; render(); } }, T("clear")),
+      h("span", { class: "note" }, T("patCount", { n: pat.length, s: steps }))));
+}
 function soundEditor(s) {
   const d = sed.d, se = sed.se, busy = sed.busy;
   if (busy || !sed.desc) return h("div", { class: "sed" }, h("p", { class: "note" }, T("soundLoading")));
@@ -312,6 +341,7 @@ function soundEditor(s) {
       d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("preset")), sel(sed.names.list.map((n, i) => [i, n]), d.preset, (p) => pick(d.engine, p))) : null,
       d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("playsOn")), sel([0, 1, 2].map((t) => [t, T("track", { n: t + 1 })]), sed.t, (t) => { const k = sed.k; sq(async () => { await soundClose1(); }); soundOpen(s, k, false, t); })) : null),
     groups.map(([title, ids]) => { const c = ids.map(ctl).filter(Boolean); return c.length ? h("fieldset", { class: "pg" }, h("legend", {}, title), c) : null; }),
+    d.kind === 1 ? patEditor(s, sed.k, d) : null,
     h("div", { class: "row" },
       h("button", { class: "small", onclick: () => reload(async () => { Object.assign(d, structuredClone(sed.snap)); await se.load(d); }) }, T("revert")),
       h("button", { class: "small primary", onclick: soundClose }, T("done"))));

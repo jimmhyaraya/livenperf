@@ -3,8 +3,8 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=2bd64f02";
-import { LNP, OFF, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong } from "./format.js?v=2bd64f02";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=b8741063";
+import { LNP, OFF, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong } from "./format.js?v=b8741063";
 
 const NENG = 12, PCOUNT = 71;
 const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
@@ -60,7 +60,7 @@ export function validObject(id, d) {
         if (s[o] > 2 || (s[o] === 1 && s[o + 1] >= NENG)) return "sound kind/engine";
         for (let j = 0; j < 8; j++) if (s[o + 4 + j] > 127) return "sound name";
         if (s[O.plen + k] > LNP.ARP_PATN) return "plen";
-        for (let j = 0; j < LNP.ARP_PATN; j++) if (s[O.pat + k * LNP.ARP_PATN + j] >= 128) return "pat note";
+        for (let j = 0; j < s[O.plen + k]; j++) { const x = s[O.pat + k * LNP.ARP_PATN + j]; if (x >= 128 && !(x & 63)) return "pat run"; }   // (a tie / rest run 1..63)
       }
     }
     return null;

@@ -143,7 +143,7 @@ Object.assign(STR.en, {
   newSound: "New sound", newDrums: "Drum kit", editSound: "Edit", deleteSound: "Delete sound",
   deleteSoundQ: "Delete sound {n}? {uses}. A part that plays it keeps whatever that FM-1 track has.",
   usedBy: "used by {list}", notUsed: "not used by any part", noSounds: "This song has no sounds yet.", freeSlots: "{n} free sound slot(s).",
-  soundN: "Sound {n}", soundLive: "Playing on the FM-1, track {t}. Done puts that track back as it was.", soundLoading: "Loading the sound on the FM-1…",
+  soundN: "Sound {n}", soundLive: "Playing on the FM-1, track {t}. Done puts that track back as it was. The FM-1 shows its red unsaved mark meanwhile: do not hold SAVE there, or this sound goes into the song loaded on it.", soundLoading: "Loading the sound on the FM-1…",
   engine: "Engine", preset: "Start from preset", playsOn: "Hear it on", revert: "Undo changes", done: "Done",
   soundShow: "The FM-1 is in SHOW: sounds are not edited there. Leave SHOW to edit sounds.",
   gEngine: "Engine", gEnv: "Envelope", gLfo: "LFO", gArp: "Arpeggiator", gVoice: "Voice", gSlicer: "Slicer", gFx: "Effects", gMix: "Level and pan", gKit: "Kit",
@@ -155,8 +155,24 @@ Object.assign(STR.es, {
   newSound: "Sonido nuevo", newDrums: "Kit de batería", editSound: "Editar", deleteSound: "Borrar sonido",
   deleteSoundQ: "¿Borrar el sonido {n}? {uses}. Una parte que lo toque queda con lo que tenga esa pista del FM-1.",
   usedBy: "lo usa {list}", notUsed: "ninguna parte lo usa", noSounds: "Esta canción todavía no tiene sonidos.", freeSlots: "{n} espacio(s) libre(s) para sonidos.",
-  soundN: "Sonido {n}", soundLive: "Sonando en el FM-1, pista {t}. Listo deja esa pista como estaba.", soundLoading: "Cargando el sonido en el FM-1…",
+  soundN: "Sonido {n}", soundLive: "Sonando en el FM-1, pista {t}. Listo deja esa pista como estaba. Mientras tanto el FM-1 muestra su marca roja de sin guardar: no mantengas SAVE ahí, o este sonido quedará en la canción cargada en el equipo.", soundLoading: "Cargando el sonido en el FM-1…",
   engine: "Motor", preset: "Partir de preset", playsOn: "Escucharlo en", revert: "Deshacer cambios", done: "Listo",
   soundShow: "El FM-1 está en SHOW: ahí no se editan sonidos. Sal de SHOW para editarlos.",
   gEngine: "Motor", gEnv: "Envolvente", gLfo: "LFO", gArp: "Arpegiador", gVoice: "Voz", gSlicer: "Slicer", gFx: "Efectos", gMix: "Nivel y paneo", gKit: "Kit",
+});
+
+// PAT (the arpeggiator's fixed notes)
+Object.assign(STR.en, {
+  patTitle: "Pattern (ARP MODE PAT)", patOn: "MODE is PAT: the arpeggiator plays these notes, one per step of RATE, whatever key you press.",
+  patOff: "These notes play when the Arpeggiator's MODE is PAT (one per step of RATE, whatever key you press).",
+  patLive: "The FM-1 plays the pattern once the song is sent and loaded there; while you edit here it keeps the track's own.",
+  patEmpty: "No notes yet.", patNote: "Note", patOct: "Octave", patAddNote: "Note", patRest: "Rest", patTie: "Tie",
+  patCount: "{n}/16 events · {s}/64 steps",
+});
+Object.assign(STR.es, {
+  patTitle: "Patrón (ARP MODE PAT)", patOn: "MODE está en PAT: el arpegiador toca estas notas, una por paso de RATE, sin importar la tecla que toques.",
+  patOff: "Estas notas suenan cuando el MODE del Arpegiador es PAT (una por paso de RATE, sin importar la tecla que toques).",
+  patLive: "El FM-1 toca el patrón cuando la canción se envía y se carga ahí; mientras editas aquí, la pista mantiene el suyo.",
+  patEmpty: "Todavía no hay notas.", patNote: "Nota", patOct: "Octava", patAddNote: "Nota", patRest: "Silencio", patTie: "Ligadura",
+  patCount: "{n}/16 eventos · {s}/64 pasos",
 });

@@ -72,7 +72,7 @@ export function encodeSong(s) {
     d.p.forEach((x, i) => v.setInt16(o + OFF.snd.p + 2 * i, x, true));
     const pat = (s.pat[k] || []).slice(0, LNP.ARP_PATN);
     b.fill(0, O.pat + k * LNP.ARP_PATN, O.pat + (k + 1) * LNP.ARP_PATN);
-    pat.forEach((n, i) => { b[O.pat + k * LNP.ARP_PATN + i] = n & 127; });
+    pat.forEach((n, i) => { b[O.pat + k * LNP.ARP_PATN + i] = n & 255; });   // (a note 0..127; 0x80 | n a tie, 0xC0 | n a rest of n steps)
     b[O.plen + k] = pat.length;
   });
   return b;
@@ -92,6 +92,9 @@ export function encodeBank(songs) {
   songs.forEach((s, i) => b.set(encodeSong(s), i * LNP.SONG_SIZE));
   return b;
 }
+// PAT (lnp_seq.c): an event a byte: a note 0..127, a tie 0x80 | n or a rest 0xC0 | n (n 1..63 steps); up to 16 events, 64 steps
+export const patDur = (b) => (b < 0x80 ? 1 : b & 63 || 1);
+export const patSteps = (pat) => pat.reduce((s, b) => s + patDur(b), 0);
 export function emptySong(slot) { return decodeSong(new Uint8Array(LNP.SONG_SIZE), slot); }
 
 // --------------------------------------------------------- the setlist ---

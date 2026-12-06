@@ -60,7 +60,7 @@ export function validObject(id, d) {
         if (s[o] > 2 || (s[o] === 1 && s[o + 1] >= NENG)) return "sound kind/engine";
         for (let j = 0; j < 8; j++) if (s[o + 4 + j] > 127) return "sound name";
         if (s[O.plen + k] > LNP.ARP_PATN) return "plen";
-        for (let j = 0; j < LNP.ARP_PATN; j++) if (s[O.pat + k * LNP.ARP_PATN + j] >= 128) return "pat note";
+        for (let j = 0; j < s[O.plen + k]; j++) { const x = s[O.pat + k * LNP.ARP_PATN + j]; if (x >= 128 && !(x & 63)) return "pat run"; }   // (a tie / rest run 1..63)
       }
     }
     return null;

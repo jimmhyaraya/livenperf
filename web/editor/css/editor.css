@@ -125,3 +125,8 @@ table.snd tr.sel td { background: rgba(255, 176, 0, .08); }
 .sed fieldset.pg legend { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--label); padding: 0 4px; }
 .sed .knob input[type=range] { width: 100%; accent-color: var(--amber); }
 .sed .knob output { color: var(--amber); font-variant-numeric: tabular-nums; }
+.sed fieldset.pg.pat { display: block; }
+.sed .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.sed .chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--amber); color: var(--amber); border-radius: 4px; padding: 2px 4px 2px 8px; font-variant-numeric: tabular-nums; }
+.sed .chip.run { border-color: var(--line); color: var(--label); }
+.sed .chip .x { background: none; border: 0; color: inherit; padding: 0 4px; cursor: pointer; }
