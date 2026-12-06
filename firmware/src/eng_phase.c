@@ -114,25 +114,50 @@ static int32_t pd_wave(const pd_t *b, uint32_t ph)
     return pd_cos(pd);
 }
 
+/* FOLD (LIVEnPERF 0.6, from Felucca-Engines eng_phase.c 04ffe90..9a304aa, MIT, Leo Kuroshita): a sine wavefolder
+ * on the voice in the 8th slot (E7, empty before: 0 = off, the sound as it was). Ported as it is upstream */
+/* s[4] at FOLD 0: the last block had no fold (phase_render: a FOLD going on or off crossfades a block) */
+#define PD_UNFOLDED (-2147483647 - 1)
+
 static void phase_note_on(track_t *t, voice_t *v)
 {
-    (void)t;
     v->ph[1] = 0;
     v->ph[2] = 0;
     v->s[0] = 0;                 /* WAVE / WAVE2 toggle, line 1 */
     v->s[1] = 0;                 /* line 2 */
+    v->s[4] = t->p[P_E7] > 0 ? 0 : PD_UNFOLDED;   /* FOLD's DC blocker (only FOLD > 0 reads them; kept on a */
+    v->s[5] = 0;                                   /* retrigger: .keep) */
+    v->s[6] = 163;               /* FOLD's last gain (phase_xfade): FOLD 1's, PD_FOLD_G0, until a folded block */
 }
 
-static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+/* FOLD's gain (Q8) for a block: 0.64x at FOLD 1 (sin(pi/2 x) then has a small-signal gain of 1: a soft saturation),
+ * ~8x at 127; the part above 0.64x scaled by A4 / the note's pitch above A4 (PD_FOLD_REF: 440 Hz, 42852281 at
+ * 44.1 kHz) */
+#define PD_FOLD_G0 163u
+#define PD_FOLD_REF ((uint32_t)((440ull << 32) / FS))
+static inline uint32_t pd_fold_gain(uint32_t fold, uint32_t inc)
+{
+    uint32_t ext = fold * ((2048u - PD_FOLD_G0) << 4) / 127u;          /* Q12, <= 30160 */
+    if (inc > PD_FOLD_REF)
+        ext = ext * (PD_FOLD_REF >> 12) / (inc >> 12);              /* < 2^32 */
+    return PD_FOLD_G0 + (ext >> 4);
+}
+
+/* the loop: fg 0 (a constant: phase_render's loop, the code as it always was), fg > 0 the fold gain (phase_render_f's
+ * own copy: the loop without FOLD gains nothing) */
+static inline __attribute__((always_inline)) void phase_loop(track_t *t, voice_t *v, int32_t *out, uint32_t n,
+                                                            const vmod_t *m, uint32_t fg)
 {
     const int16_t *p = t->p;
     uint32_t w1 = (uint32_t)p[P_E0] & 7u, w2 = (uint32_t)p[P_E1], i;
     int32_t depth = (p[P_E2] << 8) + m->cutoff + mulq15(m->envq15, p[P_E3] * 256);
     uint32_t dcw, inc = m->inc, inc2;
     int32_t det = p[P_E4], line2 = det != 0 || p[P_E5], ring = p[P_E5], sub = p[P_E6] * 200;
-    int32_t d16 = det * 16 / 100, rem = det * 16 - d16 * 100;
+    int32_t d16 = det * 16 / 100, rem = det * 16 - d16 * 100;   /* (cents_inc(), written out: the host
+                                                                 * compiler makes the loop slower with it) */
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2];
     int32_t tg0 = v->s[0], tg1 = v->s[1];                    /* WAVE / WAVE2 toggles */
+    int32_t fx1 = fg ? v->s[4] : 0, fhp = fg ? v->s[5] : 0;  /* FOLD's DC blocker: the last fold, its output */
     pd_t b1, b2;
     depth = clamp(depth + (m->shape - (64 << 8)), 0, 127 << 8);
     dcw = (uint32_t)depth * 65535u / (127u << 8);
@@ -156,10 +181,20 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
                 tg1 ^= 1;
             s = ring ? mulq15(s, s2) : (s + s2) >> 1;     /* both within +-32767 */
         }
+        if (fg) {   /* sin(pi/2 s gain): full scale x1 is a quarter turn; then a DC blocker (~14 Hz): folding a wave
+                     * that sits off centre (PLS, RING, the RESO windows) moves its DC around */
+            int32_t f = sine_i((uint32_t)(s * (int32_t)fg) << 7);
+            fhp += f - fx1 - (fhp >> 9);
+            fx1 = f;
+            s = fhp;
+        }
         if (sub) {
             ph2 += inc >> 1;
             s += mulq15(osc_sine(ph2), sub);
         }
+        if (fg)     /* (the blocker's step of a full-scale swing, +-65534, and SUB's 25400 on it: s x amp would wrap
+                     * 32 bits past 65538; FOLD 0 stays within 58167) */
+            s = clamp(s, -65535, 65535);
         out[i] += mulq15(mulq15(s, amp_at(m, i)), VOICE_FS) << 1;
     }
     v->ph[0] = ph0;
@@ -167,10 +202,67 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     v->ph[2] = ph2;
     v->s[0] = tg0;
     v->s[1] = tg1;
+    if (fg) {
+        v->s[4] = fx1;
+        v->s[5] = fhp;
+        v->s[6] = (int32_t)fg;
+    }
+}
+static __attribute__((noinline)) void phase_render_f(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    phase_loop(t, v, out, n, m, pd_fold_gain((uint32_t)t->p[P_E7], m->inc));
+}
+
+/* FOLD going on or off (a knob, LFO / MOD, automation): FOLD 0 has no DC blocker (the sound without FOLD) and the
+ * fold's output has none of the wave's DC, so the switch would step (up to half full scale on PLS / RING). That block
+ * is rendered both ways and crossfaded, unfolded -> folded or back (going off: at the last FOLD's gain); going on, the
+ * blocker starts afresh as on a note-on (its state from the last FOLD long gone). Once per switch: not the loop's cost */
+static int32_t pd_x[NPART][2][CTL];   /* (LIVEnPERF: a pair a part, the parts render on both cores at once) */
+static __attribute__((noinline)) void phase_xfade(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m,
+                                                  uint32_t on)
+{
+    uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2], i;
+    int32_t tg0 = v->s[0], tg1 = v->s[1], k;
+    int32_t *pd_xa = pd_x[(uint32_t)(t - trk) % NPART][0], *pd_xb = pd_x[(uint32_t)(t - trk) % NPART][1];
+    if (n > CTL)
+        n = CTL;
+    for (i = 0; i < n; i++)
+        pd_xa[i] = pd_xb[i] = 0;
+    phase_loop(t, v, pd_xa, n, m, 0);                               /* unfolded; then from the same phases: */
+    v->ph[0] = ph0;
+    v->ph[1] = ph1;
+    v->ph[2] = ph2;
+    v->s[0] = tg0;
+    v->s[1] = tg1;
+    if (on) {
+        v->s[4] = v->s[5] = 0;
+        phase_render_f(t, v, pd_xb, n, m);
+    } else {
+        phase_loop(t, v, pd_xb, n, m, (uint32_t)v->s[6]);          /* (s[6]: set with the last folded block) */
+        v->s[4] = PD_UNFOLDED;
+    }
+    for (i = 0; i < n; i++) {
+        k = (int32_t)(on ? i + 1u : n - 1u - i);                    /* the folded one's share, of n */
+        out[i] += pd_xa[i] + (pd_xb[i] - pd_xa[i]) * k / (int32_t)n;
+    }
+}
+
+static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    if (t->p[P_E7] > 0) {
+        if (v->s[4] == PD_UNFOLDED)
+            phase_xfade(t, v, out, n, m, 1);
+        else
+            phase_render_f(t, v, out, n, m);
+    } else if (v->s[4] != PD_UNFOLDED) {
+        phase_xfade(t, v, out, n, m, 0);
+    } else {
+        phase_loop(t, v, out, n, m, 0);
+    }
 }
 
 static const preset_t PHASE_PRESETS[] = {
-    /* name, {WAVE, WAVE2, DCW, ENV, DTN, LINE, SUB, -}, {A D S R}, fenv, mono */
+    /* name, {WAVE, WAVE2, DCW, ENV, DTN, LINE, SUB, FOLD}, {A D S R}, fenv, mono */
     {"CZ BASS", {5, 0, 36, 70, 0, 0, 72, 0}, {0, 64, 64, 22}, 0, 1, FX(5, 0, 0, 4), XP(P_GLIDE + 1, 36, P_TRANS + 1, -24)},
     {"SOFT KEYS", {3, 0, 40, 70, 0, 0, 0, 0}, {0, 80, 20, 50}, 0, 0, FX(0, 35, 14, 28)},
     {"CZ STRING", {0, 4, 50, 40, 12, 0, 0, 0}, {50, 90, 105, 75}, 0, 0, FX(0, 50, 20, 55)},
@@ -180,6 +272,9 @@ static const preset_t PHASE_PRESETS[] = {
     {"CZ LEAD", {0, 0, 70, 60, 6, 0, 0, 0}, {2, 70, 110, 30}, 0, 1, FX(0, 10, 25, 25), XP(P_GLIDE + 1, 30)},
     {"CZ PAD", {1, 4, 45, 30, 14, 0, 0, 0}, {70, 90, 115, 85}, 0, 0, FX(0, 50, 20, 60)},
     {"CZ RESO", {6, 0, 80, 90, 0, 0, 0, 0}, {0, 70, 60, 40}, 0, 0, FX(0, 10, 25, 30)},
+    /* LIVEnPERF 0.6: FOLD */
+    {"FOLD BASS", {3, 0, 30, 40, 0, 0, 40, 50}, {0, 70, 80, 25}, 0, 1, FX(0, 0, 0, 4), XP(P_TRANS + 1, -12)},
+    {"FOLD LEAD", {0, 0, 50, 60, 6, 0, 0, 80}, {2, 70, 110, 30}, 0, 1, FX(0, 10, 25, 25), XP(P_GLIDE + 1, 30)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): line 1, line 2 (DTN cents up) and the sub (an octave
@@ -201,7 +296,7 @@ static const engine_t ENG_PHASE = {
         {"DTN", F_INT, 0, 127, 0, 0, "ct"},
         {"LINE", F_ENUM, 0, 1, 0, N_PD_LINE, 0},
         {"SUB", F_PCT, 0, 127, 0, 0, 0},
-        {"-", F_INT, 0, 0, 0, 0, 0},
+        {"FOLD", F_PCT, 0, 127, 0, 0, 0},       /* 0 = off (LIVEnPERF 0.6, Felucca-Engines) */
     },
     PHASE_PRESETS, sizeof(PHASE_PRESETS) / sizeof(PHASE_PRESETS[0]), 0, phase_note_on, phase_render,
     0x05DF, {P_E2, P_E3, P_E4, P_REL},

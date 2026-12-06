@@ -242,6 +242,10 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   between the gen and the copy in fm6_sync (Felucca #315, b250074): a part back on FM6 after its patch was written 256
   times played the old one (LIVEnPERF changes engines at every part and song). tests/fm6_test.c eff_wrap. Felucca #316
   (nd_late, the chains) does not apply here. (Auditor)
+- eng_analog.c WAVE SYNC / SUB (analog_render_x, analog_desc) and eng_phase.c FOLD (E7, phase_xfade with a buffer
+  pair a part for the two cores) from Felucca-Engines 9a304aa (MIT, Felucca #104); presets HARD SYNC, SUB SAW, FOLD
+  BASS, FOLD LEAD (ui.c BANK). WAVE 0..4 and FOLD 0 render as before, bit for bit (tests/golden.txt). Felucca #316
+  (nd_late, the chains) does not apply. (Jim via Product Owner, 2026-12-06)
 - Not ported: the timestamped USB queue behind Felucca's external-clock fix (a fixed 0-15 ms lag remains with an
   external clock).
 

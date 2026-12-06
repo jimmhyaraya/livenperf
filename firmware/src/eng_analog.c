@@ -2,7 +2,24 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* ANALOG: two band-limited oscillators (saw / square / tri / sine / PWM),
  * noise, drive and a trapezoidal state-variable filter: low-pass, or (2.6, TYPE) band-pass / high-pass. */
-static const char *const N_ANALOG_WAVE[] = {"SAW", "SQR", "TRI", "SIN", "PWM"};
+static const char *const N_ANALOG_WAVE[] = {"SAW", "SQR", "TRI", "SIN", "PWM", "SYNC", "SUB"};
+/* WAVE SYNC and SUB (LIVEnPERF 0.6, from Felucca-Engines eng_analog.c 9a304aa, MIT, Leo Kuroshita; Felucca #104):
+ *   SYNC  OSC 2 a saw hard-synced to OSC 1 (a saw), band-limited at the restart (polyBLEP scaled by its step). DTN
+ *         (shown SYNC) sets OSC 2 above OSC 1, 3/16 semitone a step (127: +23.8), and SHP sweeps it (ENV / LFO / the
+ *         matrix's SHP, as PWM's width): the sync sweep. MIX between the two
+ *   SUB   OSC 1 a saw, OSC 2 a square an octave below (DTN in cents as before): MIX (shown SUB) is its level
+ * WAVE 0..4 play as they always did (analog_body untouched) */
+enum { AW_SYNC = 5, AW_SUB = 6 };
+static const param_desc_t ANALOG_SYNC = {"SYNC", F_INT, 0, 127, 10, 0, 0};   /* DTN's range and default */
+static const param_desc_t ANALOG_SUB = {"SUB", F_PCT, 0, 127, 64, 0, 0};      /* MIX's */
+static const param_desc_t *analog_desc(const struct track *t, uint32_t k)
+{
+    if (k == 1u && t->p[P_E0] == AW_SYNC)
+        return &ANALOG_SYNC;
+    if (k == 2u && t->p[P_E0] == AW_SUB)
+        return &ANALOG_SUB;
+    return 0;
+}
 
 static void analog_note_on(track_t *t, voice_t *v)
 {
@@ -13,6 +30,7 @@ static void analog_note_on(track_t *t, voice_t *v)
     v->s[0] = v->s[1] = 0;                            /* filter */
     if (!v->s[2])
         v->s[2] = 0x1234567 + (int32_t)v->age;        /* noise state */
+    v->s[3] = 0;                                      /* SYNC: no restart pending */
 }
 
 /* the filter's TYPE (SLOOP 2.6, after Felucca 1.5 by Leo Kuroshita, #104: track parameter P_FTYPE, EDIT > FILTER):
@@ -114,9 +132,75 @@ static __attribute__((noinline)) void analog_render_f(track_t *t, voice_t *v, in
 {
     analog_body(t, v, out, n, m, t->p[P_FTYPE] == 1 ? 1u : 2u);
 }
+/* WAVE SYNC / SUB: OSC 1 a saw, OSC 2 the synced saw / the sub square; noise, drive and the filter as analog_body */
+static __attribute__((noinline)) void analog_render_x(track_t *t, voice_t *v, int32_t *out, uint32_t n,
+                                                      const vmod_t *m)
+{
+    const int16_t *p = t->p;
+    uint32_t sub = p[P_E0] == AW_SUB, ft = (uint32_t)p[P_FTYPE], i;
+    int32_t det = p[P_E1], mix = p[P_E2], noise = p[P_E3];
+    int32_t cut = (p[P_E4] << 8) + m->cutoff + (p[P_E7] * (v->pitch16 - 60 * 16) >> 4);
+    tsvf_t flt;
+    int32_t drive = 32768 + p[P_E6] * 768, dw = p[P_E6] * 258;  /* (DRV as analog_body's) */
+    int32_t m2 = mix * 258, m1 = 32767 - m2;
+    int32_t nz = noise * 200, drv = p[P_E6];
+    uint32_t ph0 = v->ph[0], ph1 = v->ph[1], inc1 = m->inc, inc2;
+    int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
+    int32_t jl = v->s[3];                             /* SYNC: 1 + the step of a restart a sample ago (16 bits), 0 none */
+    int32_t fk = ft ? ANALOG_K(p[P_E5]) : 0;
+    if (sub) {                                        /* an octave below OSC 1, DTN in cents as OSC 2 always had it */
+        int32_t d16 = det * 16 / 100, rem = det * 16 - d16 * 100;
+        inc2 = pitch_inc(clamp(m->pitch16 + d16, 0, 2047));
+        inc2 += (uint32_t)((int32_t)(inc2 >> 12) * (rem * 2367 / 16000));
+        inc2 = (det ? inc2 : inc1) >> 1;
+    } else {                                          /* DTN and the shape above OSC 1, 3/16 semitone a step */
+        inc2 = pitch_inc(clamp(m->pitch16 + det * 3 + (((m->shape - (64 << 8)) * 3) >> 8), 0, 2047));
+        if (m->fine)
+            inc2 += (uint32_t)((int32_t)(inc2 >> 12) * m->fine);
+    }
+    tsvf_coef(&flt, cut, p[P_E5]);
+    for (i = 0; i < n; i++) {
+        int32_t a = osc_saw(ph0, inc1), b, s;
+        if (sub) {
+            b = osc_pulse(ph1, inc2, 0x80000000u);
+        } else {
+            int32_t bl = blep(ph1, inc2);
+            if (jl) {                                 /* just restarted: the step was jl - 1, not a whole cycle */
+                bl = (bl * ((jl - 1) >> 1)) >> 15;
+                jl = 0;
+            }
+            b = (int32_t)(ph1 >> 16) - 32768 - bl;
+            if (ph0 > 0xFFFFFFFFu - inc1)             /* OSC 1 restarts it before the next sample: round that step */
+                b -= (blep(ph0, inc1) * (int32_t)(ph1 >> 17)) >> 15;
+        }
+        ph0 += inc1;
+        ph1 += inc2;
+        if (!sub && ph0 < inc1) {                     /* OSC 1 wrapped: OSC 2 restarts at the same point */
+            uint32_t f = ph0 / ((inc1 >> 16) | 1u);   /* the part of a sample since, 0..65535 */
+            uint32_t at = ph1 - f * (inc2 >> 16);     /* OSC 2 at the wrap */
+            jl = (int32_t)(at >> 16) + 1;
+            ph1 = f * (inc2 >> 16);
+        }
+        s = mulq15(a, m1) + mulq15(b, m2);
+        if (nz)
+            s += mulq15((int32_t)(noise32(&nst) >> 17) - 16384, nz);
+        if (drv)
+            s += mulq15(softclip(((s >> 2) * (drive >> 2)) >> 11) - s, dw);
+        s = soft_knee(ft ? analog_tap(&flt, fk, s >> 1, &ic1, &ic2, ft) : tsvf_lp(&flt, s >> 1, &ic1, &ic2), 16000) * 2;
+        out[i] += mulq15(mulq15(s, amp_at(m, i)), VOICE_FS) << 1;
+    }
+    v->ph[0] = ph0;
+    v->ph[1] = ph1;
+    v->s[0] = ic1;
+    v->s[1] = ic2;
+    v->s[2] = nst;
+    v->s[3] = jl;
+}
 static void analog_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
-    if (t->p[P_FTYPE])                                  /* BP / HP (2.6) */
+    if (t->p[P_E0] >= AW_SYNC)
+        analog_render_x(t, v, out, n, m);
+    else if (t->p[P_FTYPE])                                  /* BP / HP (2.6) */
         analog_render_f(t, v, out, n, m);
     else
         analog_body(t, v, out, n, m, 0);
@@ -156,6 +240,9 @@ static const preset_t ANALOG_PRESETS[] = {
      XP(P_LD_PIT + 1, 1, P_LRATE + 1, 80, P_LFADE + 1, 60, P_GLIDE + 1, 30)},
     {"SAW BASS", {0, 6, 64, 0, 52, 30, 40, 64}, {0, 60, 60, 20}, 30, 1, FX(8, 0, 0, 4), XP(P_TRANS + 1, -24)},
     {"SINE PAD", {3, 10, 64, 4, 90, 0, 0, 32}, {80, 90, 118, 90}, 0, 0, FX(0, 60, 20, 65)},
+    /* LIVEnPERF 0.6: WAVE SYNC (the LFO sweeps it) and SUB */
+    {"HARD SYNC", {5, 40, 64, 0, 100, 20, 20, 64}, {2, 70, 110, 30}, 20, 1, FX(0, 10, 26, 22), XP(P_LD_SHP + 1, 24, P_LRATE + 1, 40)},
+    {"SUB SAW", {6, 0, 80, 0, 70, 20, 20, 64}, {0, 60, 100, 20}, 20, 1, FX(0, 0, 0, 4), XP(P_TRANS + 1, -12)},
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): both oscillators moved by r (Q32) of a turn of the note,
@@ -169,7 +256,7 @@ static void analog_spread(track_t *t, voice_t *v, uint32_t r)
 static const engine_t ENG_ANALOG = {
     "ANALOG", {"OSC", "FLT"},
     {
-        {"WAVE", F_ENUM, 0, 4, 0, N_ANALOG_WAVE, 0},
+        {"WAVE", F_ENUM, 0, 6, 0, N_ANALOG_WAVE, 0},
         {"DTN", F_INT, 0, 127, 10, 0, "ct"},
         {"MIX", F_PCT, 0, 127, 64, 0, 0},
         {"NOIS", F_PCT, 0, 127, 0, 0, 0},
@@ -179,5 +266,5 @@ static const engine_t ENG_ANALOG = {
         {"KTR", F_PCT, 0, 127, 64, 0, 0},
     },
     ANALOG_PRESETS, sizeof(ANALOG_PRESETS) / sizeof(ANALOG_PRESETS[0]), 1, analog_note_on, analog_render,
-    0xF986, {P_E4, P_E5, P_ATK, P_REL},
+    0xF986, {P_E4, P_E5, P_ATK, P_REL}, 0, 0, analog_desc,   /* (desc: SYNC / SUB, LIVEnPERF 0.6) */
 };
