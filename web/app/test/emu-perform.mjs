@@ -68,5 +68,12 @@ await t("PUNCH / DROP held: on while held, off at the release", async () => {
     console.log("   ", k, on, off); assert.equal(on, true); assert.equal(off, false);
   }
 });
+await t("SCREEN (STATE sub 3): the screen's name, as the manual's annex has it", async () => {
+  const a = await rq([STATE, [3]]);
+  assert.equal(a[0], 3);
+  if (a[1] !== 0) { console.log("    (this emulator has no SCREEN: rc", a[1] + ")"); return; }
+  let s = ""; for (let i = 2; i < a.length && a[i]; i++) s += String.fromCharCode(a[i]);
+  console.log("   ", s); assert.match(s, /^[A-Z]/);
+});
 console.log(`emu-perform: ${n} tests passed`);
 process.exit(0);
