@@ -161,12 +161,22 @@ int main(void)
     midi(0xB0u, 108u, 0u);
     frames(5);
     CHECK(lnp_show, "HOME over MIDI let go after 3.5 s: Show");
+    midi(0xB0u, 102u, 127u);                             /* (Jim 2026-12-06) Show: FX / SEL (PUNCH / DROP) held over */
+    midi(0xB0u, 103u, 127u);                             /* MIDI as long as wanted */
+    for (i = 0; i < 800u; i++)
+        frames(1);
+    CHECK((remote_lbl & 3u) == 3u, "Show: FX and SEL held over MIDI 10 s, still held");
     midi(0xB0u, 108u, 127u);
     for (i = 0; i < 220u; i++)
         frames(1);
     midi(0xB0u, 108u, 0u);
     frames(5);
     CHECK(!lnp_show, "and again: rehearsal");
+    CHECK((remote_lbl & 3u) == 3u, "Show left: FX and SEL not let go at once (their 5 s from Show left)");
+    for (i = 0; i < 400u && (remote_lbl & 3u); i++)
+        frames(1);
+    CHECK(!(remote_lbl & 3u) && i > 200u && i < 400u, "rehearsal: FX and SEL let go 5 s after Show left (%u frames)",
+          (unsigned)i);
 
     /* the two channels (Jim 2026-12-05): PLAY's notes the selected track; the others nobody's; MULTI: each track its
      * own channel too, PLAY's still the selected one (T1 on PLAY's channel: not T1's) */

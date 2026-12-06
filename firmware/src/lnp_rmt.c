@@ -212,8 +212,11 @@ UI_SMALL static void lnp_rmt_poll(void)
         ui.force = 1;
     }
     for (i = 0; i < 14u; i++)                            /* (R1: a let-go that never came, a cable pulled, a toggle */
-        if (((remote_lbl >> i) & 1u) && !((remote_up >> i) & 1u) && fm1_ms - lnp_rbt[i] > 5000u)   /* button: up */
-            remote_cc(i, 0);                             /* after 5 s) */
+        if (lnp_show && (i == B_FX || i == B_SCL))       /* button: up after 5 s. In Show FX / SEL, PUNCH / DROP, */
+            lnp_rbt[i] = fm1_ms | 1u;                    /* held as long as wanted (Jim 2026-12-06); their 5 s count
+                                                         * from Show left */
+        else if (((remote_lbl >> i) & 1u) && !((remote_up >> i) & 1u) && fm1_ms - lnp_rbt[i] > 5000u)
+            remote_cc(i, 0);
     if (lnp_rlrn & 0x8000u) {
         uint32_t e = lnp_rlrn;
         lnp_rlrn = 0;
