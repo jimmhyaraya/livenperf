@@ -852,7 +852,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
         draw_column(0, "QUANT", LNP_QN[lnp_quant & 3u], "", VAL(0u), -1, ICON_AUTO);
         draw_column(1, "COUNT", lnp_cin ? "1 BAR" : "OFF", "", VAL(1u), -1, ICON_AUTO);
         draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
-        fmt_fix(v, (song.g[G_DUCK] * 1000 + 63) / 127, 1);   /* (a decimal: every step seen, Jim J1) */
+        lnp_pct1(v, song.g[G_DUCK]);   /* (a decimal: every step seen, Jim J1) */
         draw_column(3, "DUCK", v, "%", VAL(3u), song.g[G_DUCK] * 1000 / 127, ICON_AUTO);
         break;
     }

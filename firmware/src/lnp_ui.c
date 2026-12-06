@@ -284,15 +284,15 @@ UI_SMALL static void drum_std_cols(void)
         if (drum_dec[drum_lane] > 0) { v[0] = '+'; fmt_int(v + 1, drum_dec[drum_lane]); }
         draw_column(2, "DECAY", v, "", VAL(2u), (drum_dec[drum_lane] - DRUM_DEC_MIN) * 1000 / (DRUM_DEC_MAX - DRUM_DEC_MIN),
                     ICON_AUTO);
-        fmt_fix(v, (song.g[G_DRLVL] * 1000 + 63) / 127, 1);   /* (a decimal: every step seen, Jim J1) */
+        lnp_pct1(v, song.g[G_DRLVL]);   /* (a decimal: every step seen, Jim J1) */
         draw_column(3, "LEVEL", v, "%", VAL(3u), song.g[G_DRLVL] * 1000 / 127, ICON_AUTO);
         return;
     }
     fmt_int(v, (int32_t)kit + 1);
     draw_column(0, "KIT", v, "", VAL(0u), (int32_t)kit * 1000 / (int32_t)(DRUM_KITS - 1u), ICON_AUTO);
-    fmt_fix(v, (song.g[G_DRLVL] * 1000 + 63) / 127, 1);   /* (a decimal: every step seen, Jim J1) */
+    lnp_pct1(v, song.g[G_DRLVL]);   /* (a decimal: every step seen, Jim J1) */
     draw_column(1, "LEVEL", v, "%", VAL(1u), song.g[G_DRLVL] * 1000 / 127, ICON_AUTO);
-    fmt_fix(v, (song.g[G_DRREV] * 1000 + 63) / 127, 1);
+    lnp_pct1(v, song.g[G_DRREV]);
     draw_column(2, "REVERB", v, "%", VAL(2u), song.g[G_DRREV] * 1000 / 127, ICON_AUTO);
     fmt_int(v, TDRUM->p[P_PAN]);
     draw_column(3, "PAN", v, "", VAL(3u), (TDRUM->p[P_PAN] + 64) * 1000 / 127, ICON_AUTO);

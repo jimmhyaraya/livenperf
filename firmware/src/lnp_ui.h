@@ -82,3 +82,12 @@ static int lnp_on_home_tap(void);
 static int lnp_on_oct(uint32_t b);
 static void lnp_lvl_wheel(void);
 static int lnp_on_knob(uint32_t k, int32_t s);
+/* a 0..127 value as 0.0 .. 100.0 (%): a decimal, so every knob step is seen (Jim J1); the 0 before the point (QA C13-1) */
+static void lnp_pct1(char *v, int32_t g)
+{
+    int32_t t = (g * 1000 + 63) / 127;
+    if (t < 10)
+        v[0] = '0', fmt_fix(v + 1, t, 1);
+    else
+        fmt_fix(v, t, 1);
+}

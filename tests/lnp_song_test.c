@@ -2058,6 +2058,9 @@ int main(void)
         param_format(&TP[P_LRATE], 127, b, &u);
         CHECK(!same && strcmp(a, ".050") == 0 && strcmp(b, "40.0") == 0, "J1: LFO RATE, each step seen (%u alike; %s .. %s)",
               same, a, b);
+        lnp_pct1(a, 1);
+        lnp_pct1(b, 127);
+        CHECK(strcmp(a, "0.8") == 0 && strcmp(b, "100.0") == 0, "J1: percent with a decimal, 0 before the point (%s %s)", a, b);
         lnp_stage = 0;
         song.sel = TRK_DRUM;
         studio_open(SC_DRUM);
