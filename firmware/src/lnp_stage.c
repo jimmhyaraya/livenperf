@@ -340,7 +340,7 @@ UI_SMALL static void lnp_stage_draw(void)
     }
     {
         const char *h = lnp_show ? LNP_HINT : lnp_cur == LNP_NONE ? "SAVE: NEW SONG" : (fm1_ms / 4000u) & 1u ?
-                        "PRESETS: A LEVEL UP / DOWN" : "SAVE:SETLIST  HOME 3S:SHOW";   /* (the wheel's levels, in turns) */
+                        "PRESETS: LEVEL DOWN" : "SAVE:SETLIST  HOME 3S:SHOW";   /* (the wheel's levels, in turns; on STAGE only down, UX Expert) */
         cv_text(120 - (int32_t)text_w(&FONT_S, h) / 2, 87, &FONT_S, h, C_DIM);
     }   /* the stage's buttons */
     nx = lnp_cue != LNP_NONE ? (int32_t)lnp_cue : at >= 0 && at + 1 < (int32_t)lnp_set.n ? lnp_set.slot[at + 1] : -1;
