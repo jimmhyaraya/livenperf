@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=555521b4";
-import { Store } from "./store.js?v=555521b4";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=555521b4";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=555521b4";
-import * as BK from "./backup.js?v=555521b4";
+import { STR } from "./i18n.js?v=b1d7ad31";
+import { Store } from "./store.js?v=b1d7ad31";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=b1d7ad31";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=b1d7ad31";
+import * as BK from "./backup.js?v=b1d7ad31";
 
-export const EDITOR_VERSION = "0.2.2";
+export const EDITOR_VERSION = "0.2.3";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || ((navigator.language || "").startsWith("es") ? "es" : "en");
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -29,7 +29,7 @@ const sel = (vals, cur, onchange, attrs = {}) => h("select", { onchange: (e) => 
 const st = new Store();
 let dev = null, tab = "set", cur = null, busy = false;   // cur: the song shown (slot)
 const keyLabel = (s) => NOTE[s.root] + (s.scale === 2 ? "m" : s.scale === 1 ? "" : " " + SCALE[s.scale]);
-const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : id >= LNP.OBJ_SONG0 ? `S${String((id - LNP.OBJ_SONG0) * 3 + 1).padStart(2, "0")}-S${String((id - LNP.OBJ_SONG0) * 3 + 3).padStart(2, "0")}`
+const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS ? `S${String((id - LNP.OBJ_SONG0) * 3 + 1).padStart(2, "0")}-S${String((id - LNP.OBJ_SONG0) * 3 + 3).padStart(2, "0")}`
   : id === 1 ? T("oSettings") : id <= 5 ? T("oProject", { x: "ABCD"[id - 2] }) : id <= 7 ? T("oPresets", { n: id - 5 }) : id === 8 ? T("oFm6") : id === 9 ? T("oSyn")
   : id === 10 ? T("oMidi") : id === 11 ? T("oTheme") : id === 50 ? T("oFav") : "USR" + (id - 31));
 const slotLabel = (k) => "S" + String(k + 1).padStart(2, "0");
