@@ -197,5 +197,28 @@ await t("0.6 P_AT (signed, 252bc22): a negative amount written and read, Done pu
   await se.close(); run(50);
   assert.equal((await se.dump(2)).p[P_AT], before.p[P_AT]);
 });
+await t("USER presets: a sound written to USER 3 through BK_PUT 6, read back the same, to a file and back, deleted", async () => {
+  const SF = await import("../js/soundfile.js");
+  const { bkList, bkRead, bkWrite, readInfo } = await import("../js/proto.js");
+  const { SoundEditor } = await import("../js/sound.js");
+  const info = await readInfo(rq), se = new SoundEditor(rq, info);
+  const it0 = (await bkList(rq)).find((x) => x.id === 6);
+  const raw = it0 && it0.len ? await bkRead(rq, it0) : null;
+  const d = await se.dump(0);                                   // (a sound as the unit has it: track 1)
+  const recs = SF.decodeUpBank(raw).map(() => undefined);
+  recs[2] = { engine: d.engine, np: info.pcount, name: "COMPARTIDO", p: d.p.slice(0, 72), seq: null };
+  await bkWrite(rq, 6, SF.encodeUpBank(recs, raw)); run(300);
+  const it = (await bkList(rq)).find((x) => x.id === 6);
+  const back = SF.decodeUpBank(await bkRead(rq, it));
+  assert.equal(back[2].name, "COMPARTIDO"); assert.deepEqual(back[2].p.slice(0, 72), d.p.slice(0, 72));
+  // a file of it, and back as the same values
+  const f = JSON.parse(JSON.stringify(SF.soundFile([{ name: back[2].name, kind: 1, engine: back[2].engine, np: back[2].np, p: back[2].p.slice(0, back[2].np) }], info)));
+  assert.deepEqual(SF.readSoundFile(f, info).sounds[0].p.slice(0, 72), d.p.slice(0, 72));
+  // delete: an empty slot again
+  const recs2 = back.map(() => undefined); recs2[2] = null;
+  await bkWrite(rq, 6, SF.encodeUpBank(recs2, await bkRead(rq, it))); run(300);
+  const it2 = (await bkList(rq)).find((x) => x.id === 6);
+  assert.equal(SF.decodeUpBank(await bkRead(rq, it2))[2], null);
+});
 console.log(`emu: ${n} tests OK (the firmware's wasm)`);
 process.exit(0);

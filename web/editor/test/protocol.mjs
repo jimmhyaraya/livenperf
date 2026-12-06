@@ -169,7 +169,8 @@ const fileOf = (f) => JSON.parse(JSON.stringify(f));
 await t("full backup: everything listed, back to another unit by groups; the settings stay that unit's", async () => {
   const A = connect(); const sa = new Store(); const info = await sa.read(A.rq);
   await smpWrite(A.rq, 1, testSample());
-  A.dev.objs.set(6, Uint8Array.from({ length: 300 }, (_, i) => i & 255));
+  A.dev.objs.set(6, (() => { const b = Uint8Array.from({ length: 3080 }, (_, i) => i & 255), v = new DataView(b.buffer);   // (a user preset bank: its header as up_bank_t)
+    v.setUint32(0, 0x31425055, true); v.setUint16(4, 192, true); v.setUint16(6, 16, true); return b; })());
   sa.songs[0].name = "OTRA"; await sa.send(A.rq);
   const f = fileOf(await BK.capture(A.rq, info));
   assert.equal(f.version, 2); assert.equal(f.kind, "full");
@@ -291,4 +292,38 @@ function emptySongFor() {
   const s = decodeSong(encodeSong({ ...emptySongX(), used: true, ver: LNP.VER, np: 71, name: "OLD", bpm: 100, root: 0, scale: 1, sig: 0, swing: 0 }), 0);
   return s;
 }
+await t("sounds to share: a song's sound and USER presets out to a file and back; a pack; what a file cannot bring", async () => {
+  const SF = await import("../js/soundfile.js");
+  const { bkList, bkRead, bkWrite, readInfo } = await import("../js/proto.js");
+  const { dev, rq } = connect(); const info = await readInfo(rq);
+  // a song's sound from before 0.6 (np 71) -> a file -> this firmware (72): by count
+  const p71 = Array.from({ length: 71 }, (_, i) => i - 30);
+  const f = JSON.parse(JSON.stringify(SF.soundFile([{ name: "BAJO", kind: 1, engine: 2, np: 71, p: p71, pat: [60, 0x82, 0xC1], needs: ["USR1"] },
+    { name: "KIT", kind: 2, engine: 12, np: 71, p: p71 }], { ...info, pcount: 71, pe0: 63 })));
+  assert.equal(f.format, "livenperf-sound"); assert.equal(f.sounds[0].engine, info.engines[2]); assert.equal(f.sounds[1].engine, "DRUM");
+  const r = SF.readSoundFile(f, info);
+  assert.equal(r.sounds.length, 2); assert.equal(r.sounds[0].engine, 2); assert.equal(r.sounds[1].engine, info.nengines);
+  assert.equal(r.sounds[0].p[62], p71[62]); assert.equal(r.sounds[0].p[63], 4133); assert.equal(r.sounds[0].p[64], p71[63]); assert.equal(r.sounds[0].p[71], p71[70]);
+  assert.deepEqual(r.sounds[0].pat, [60, 0x82, 0xC1]); assert.deepEqual(r.sounds[0].needs, ["USR1"]);
+  // what it cannot take
+  assert.throws(() => SF.readSoundFile({ ...f, version: 2 }, info), /soundNewer/);
+  assert.throws(() => SF.readSoundFile({ format: "x" }, info), /badSound/);
+  const odd = SF.readSoundFile({ ...f, sounds: [{ ...f.sounds[0], engine: "THEREMIN" }, { ...f.sounds[0], p: [1, 2] }] }, info);
+  assert.equal(odd.sounds.length, 0); assert.deepEqual(odd.warnings.map((w) => w[0]), ["soundNoEngine", "soundBad"]);
+  // USER presets: two banks, written and read back through BK_* (empty banks on a fresh unit)
+  const items = await bkList(rq); assert.equal(items.find((x) => x.id === 6).len, 0);
+  const recs = Array.from({ length: 16 }, () => null);
+  recs[2] = { engine: 1, np: 72, name: "Pad ñ suave", p: r.sounds[0].p, seq: { note: [60, 0, 62], flags: [1, 0, 4] } };
+  await bkWrite(rq, 6, SF.encodeUpBank(recs, null));
+  const it = (await bkList(rq)).find((x) => x.id === 6); assert.equal(it.len, 3080);
+  const back = SF.decodeUpBank(await bkRead(rq, it));
+  assert.equal(back[2].name, "PAD N SUAVE"); assert.equal(back[2].engine, 1); assert.deepEqual(back[2].p, r.sounds[0].p);
+  assert.deepEqual(back[2].seq.note.slice(0, 3), [60, 0, 62]); assert.equal(back[0], null);
+  // another slot changes; slot 3 stays as it was, byte for byte (undefined = as it was)
+  const raw = await bkRead(rq, it), two = SF.encodeUpBank([undefined, { ...back[2], name: "B" }], raw);
+  assert.deepEqual(SF.decodeUpBank(two)[2], back[2]); assert.equal(SF.decodeUpBank(two)[1].name, "B");
+  assert.equal(dev.objs.get(6).length, 3080);
+  const bad = SF.encodeUpBank(recs, null); bad[4] = 1;
+  await assert.rejects(bkWrite(rq, 6, bad));
+});
 console.log(`protocol: ${n} tests OK`);

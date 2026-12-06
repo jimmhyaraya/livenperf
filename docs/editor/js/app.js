@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=4cc5a306";
-import { Store } from "./store.js?v=4cc5a306";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=4cc5a306";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=4cc5a306";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=4cc5a306";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=4cc5a306";
-import * as BK from "./backup.js?v=4cc5a306";
-import { SoundEditor, groupsFor } from "./sound.js?v=4cc5a306";
+import { STR } from "./i18n.js?v=04d0c8c1";
+import { Store } from "./store.js?v=04d0c8c1";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=04d0c8c1";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=04d0c8c1";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=04d0c8c1";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=04d0c8c1";
+import * as BK from "./backup.js?v=04d0c8c1";
+import { UP, soundFile, readSoundFile, soundNeeds, decodeUpBank, encodeUpBank, mapByCount, upName } from "./soundfile.js?v=04d0c8c1";
+import { bkList, bkRead, bkWrite } from "./proto.js?v=04d0c8c1";
+import { SoundEditor, groupsFor } from "./sound.js?v=04d0c8c1";
 
-export const EDITOR_VERSION = "0.4.0";
+export const EDITOR_VERSION = "0.5.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -75,6 +77,7 @@ async function connect(how) {
   busy = true; header();
   try {
     const onLost = () => { dev = null; say(T("noDevice"), "err"); header(); };
+    users = null;
     dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0 });
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
     busy = false;
@@ -82,7 +85,7 @@ async function connect(how) {
   } catch (e) { dev = null; sayErr(e); }
   finally { busy = false; header(); }
 }
-function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); if (d0) d0.close(); }); dev = null; fadNames = null; say(""); render(); }
+function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); if (d0) d0.close(); }); dev = null; fadNames = null; users = null; say(""); render(); }
 async function read(force, keep = false) {
   if (!dev || busy) return;
   if (!force && st.dirty && !confirm(T("confirmRead"))) return;
@@ -263,6 +266,8 @@ function soundsCard(s) {
       h("td", { class: "note" }, u.length ? T("usedBy", { list: u.join(" ") }) : T("notUsed")),
       h("td", { class: "r" },
         h("button", { class: "small", disabled: !dev || open, title: dev ? "" : T("soundNeedsDevice"), onclick: () => soundOpen(s, k) }, T("editSound")),
+        h("button", { class: "small", title: T("exportSoundT"), onclick: () => exportSounds([songSoundOut(s, k)], d.name || engName(d)) }, T("exportSound")),
+        d.kind === 1 ? h("button", { class: "small", disabled: !dev || busy, title: T("toUserT"), onclick: () => songSoundToUser(s, k) }, T("toUser")) : null,
         h("button", { class: "small danger", disabled: open, title: T("deleteSound"), "aria-label": T("deleteSound"),
           onclick: () => { if (!confirm(T("deleteSoundQ", { n: k + 1, uses: u.length ? T("usedBy", { list: u.join(" ") }) : T("notUsed") }))) return; s.snd[k] = Object.assign(blankSound(0), { kind: 0, name: "", p: new Array(LNP.UP_PMAX).fill(0) }); render(); } }, "✕")));
   });
@@ -271,7 +276,8 @@ function soundsCard(s) {
   return h("section", { class: "card", id: "sounds" },
     h("h2", {}, T("sounds"), h("span", { class: "sp" }),
       h("button", { class: "small", disabled: !dev || free < 0, onclick: () => add(1) }, "+ " + T("newSound")),
-      hasDrums ? null : h("button", { class: "small", disabled: !dev || free < 0, onclick: () => add(2) }, "+ " + T("newDrums"))),
+      hasDrums ? null : h("button", { class: "small", disabled: !dev || free < 0, onclick: () => add(2) }, "+ " + T("newDrums")),
+      soundFilePicker(T("importSound"), (f) => importToSong(s, f), free < 0)),
     h("p", { class: "note" }, T(dev ? "soundsNote" : "soundsNoteOff")),
     used.length ? h("table", { class: "snd" }, h("tbody", {}, rows)) : h("p", { class: "note" }, T("noSounds")),
     free >= 0 ? h("p", { class: "note" }, T("freeSlots", { n: s.snd.filter((d) => !d.kind).length })) : null,
@@ -516,6 +522,149 @@ function helpTab() {
     h("p", { class: "note" }, hasWebMidi() ? "" : T("noMidi")));
 }
 
+// ------------------------------------------------- sounds to share (.lnpsound) ---
+// one sound or a pack, from a song or from the unit's USER presets; see js/soundfile.js
+const fileSafe = (n) => String(n || "sound").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 _-]/g, "").trim().replace(/ +/g, "-") || "sound";
+function exportSounds(list, name) {
+  const f = soundFile(list, st.info || { engines: [], pcount: list[0].np, pe0: list[0].np - 8 });
+  const blob = new Blob([JSON.stringify(f, null, 1)], { type: "application/json" });
+  const a = h("a", { href: URL.createObjectURL(blob), download: `${fileSafe(name)}.lnpsound` });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  const needs = [...new Set(list.flatMap((d) => d.needs || []))];
+  sayK(needs.length ? "exportNeeds" : "exportOk", { n: list.length, list: needs.join(", ") }, needs.length ? "warn" : "ok");
+}
+// a song's sound as the file takes it: what it needs of its unit, when the editor has seen its engine's names
+function songSoundOut(s, k) {
+  const d = s.snd[k], np = s.np || (st.info && st.info.pcount) || 72;
+  const descs = sed && sed.slot === s.slot && sed.k === k ? sed.desc : editorDescs(d);
+  return { name: d.name, kind: d.kind, engine: d.engine, np, p: d.p.slice(0, np), pat: s.pat[k] || [], needs: st.info ? soundNeeds({ ...d, p: d.p }, descs, np - 8) : [] };
+}
+function editorDescs(d) {                              // (the engine's names, if a sound of that engine was open before)
+  if (!sedCache || !st.info) return {};
+  const out = {}, eng = d.kind === 2 ? st.info.nengines : d.engine;
+  for (let k = 0; k < 8; k++) { const q = sedCache.se.descs.get(`${eng}:${st.info.pe0 + k}`); if (q) out[st.info.pe0 + k] = q; }
+  return out;
+}
+function soundFilePicker(label, take, disabled = false) {
+  return h("label", { class: "btn small ghost" + (disabled ? " off" : "") }, h("span", {}, label),
+    h("input", { type: "file", accept: ".lnpsound,.json,application/json", hidden: true, disabled,
+      onchange: async (e) => { const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+        let f; try { f = JSON.parse(await file.text()); } catch { sayK("badSound", null, "err"); return; }
+        take(f); } }));
+}
+function readSounds(f) {                               // -> {sounds, warnings} or null (said)
+  if (!st.info) { sayK("soundNeedsDevice", null, "warn"); return null; }
+  try { return readSoundFile(f, st.info); }
+  catch (e) { sayK(e.message === "soundNewer" ? "soundNewer" : "badSound", null, "err"); return null; }
+}
+const SHARED_ENG = new Set(["SAMPLE", "GRAIN", "SLICE", "FM6", "DRUM"]);
+function importNotes(r, extra = []) {                  // the warnings, in the person's language
+  const w = r.warnings.map(([k, v]) => T(k, v)).concat(extra);
+  const needs = [...new Set(r.sounds.flatMap((d) => d.needs))];
+  if (needs.length) w.push(T("importNeeds", { list: needs.join(", ") }));
+  else if (r.sounds.some((d) => SHARED_ENG.has(d.engineName))) w.push(T("importMayNeed"));
+  return w;
+}
+function importToSong(s, f) {
+  const r = readSounds(f);
+  if (!r) return;
+  let put = 0;
+  const extra = [];
+  for (const d of r.sounds) {
+    const hasDrums = s.snd.some((x) => x.kind === 2);
+    if (d.kind === 2 && hasDrums) { extra.push(T("importDrumsHas", { name: d.name || "DRUMS" })); continue; }
+    const k = d.kind === 2 ? s.snd.map((x) => !x.kind).lastIndexOf(true) : s.snd.findIndex((x) => !x.kind);
+    if (k < 0) { extra.push(T("importFull", { n: r.sounds.length - put })); break; }
+    songToNp(s, st.info.pcount);
+    s.snd[k] = { kind: d.kind, engine: d.engine, preset: 0, user: 0, name: cleanName(d.name, 8), p: d.p.slice() };
+    s.pat[k] = d.kind === 1 ? d.pat.slice() : [];
+    put++;
+  }
+  if (put) { s.used = true; touched(); }
+  const w = importNotes(r, extra);
+  say(T("importSongOk", { n: put }) + (w.length ? " " + w.join(" ") : ""), w.length ? "warn" : "ok");
+  render();
+}
+
+// the unit's USER presets (1..32): objects 6 and 7, read and written whole
+let users = null;                                      // {raw: [bank 6, bank 7], recs: [32], err}
+async function readUsers() {
+  if (!dev || busy) return;
+  busy = true; header();
+  try {
+    const items = await bkList(dev.rq), raw = [];
+    for (const id of [UP.OBJ0, UP.OBJ0 + 1]) { const it = items.find((x) => x.id === id); raw.push(it && it.len ? await bkRead(dev.rq, it) : new Uint8Array(0)); }
+    users = { raw, recs: raw.flatMap((b) => decodeUpBank(b)), sel: new Set() };
+  } catch (e) { users = { err: true }; sayErr(e); }
+  finally { busy = false; render(); }
+}
+// recs2: the 32 as they should be; writes the banks that changed
+async function writeUsers(recs2, okKey, vars) {
+  if (!dev || busy || !users || users.err) return false;
+  busy = true; header();
+  try {
+    for (let b = 0; b < 2; b++) {
+      const part = recs2.slice(b * 16, b * 16 + 16).map((r, i) => (r === users.recs[b * 16 + i] ? undefined : r));
+      if (part.every((r) => r === undefined)) continue;
+      await bkWrite(dev.rq, UP.OBJ0 + b, encodeUpBank(part, users.raw[b]));
+    }
+    sayK(okKey, vars, "ok");
+    return true;
+  } catch (e) { sayErr(e); return false; }
+  finally { busy = false; await readUsers(); }
+}
+const recOut = (r) => ({ name: r.name, kind: 1, engine: r.engine, np: r.np, p: r.p.slice(0, r.np), seq: r.seq });
+function freeUsers(n) { const out = []; users.recs.forEach((r, i) => { if (!r && out.length < n) out.push(i); }); return out; }
+async function importToUsers(f) {
+  if (!users || users.err) return;
+  const r = readSounds(f);
+  if (!r) return;
+  const synth = r.sounds.filter((d) => d.kind === 1), extra = [];
+  if (synth.length < r.sounds.length) extra.push(T("importNoDrumsUser"));
+  const slots = freeUsers(synth.length);
+  if (slots.length < synth.length) extra.push(T("importFull", { n: synth.length - slots.length }));
+  if (!slots.length) { say(importNotes(r, extra).join(" "), "warn"); return; }
+  if (!confirm(T("toUserQ", { n: slots.length, list: slots.map((i) => i + 1).join(", ") }))) return;
+  const recs2 = users.recs.slice();
+  slots.forEach((i, j) => { const d = synth[j]; recs2[i] = { engine: d.engine, np: st.info.pcount, name: upName(d.name), p: d.p.slice(), seq: d.seq }; });
+  const w = importNotes(r, extra);
+  if (await writeUsers(recs2, "importUserOk", { n: slots.length }) && w.length) say(T("importUserOk", { n: slots.length }) + " " + w.join(" "), "warn");
+}
+async function songSoundToUser(s, k) {
+  if (!users || users.err) await readUsers();
+  if (!users || users.err) return;
+  const [i] = freeUsers(1);
+  if (i == null) { sayK("userFull", null, "warn"); return; }
+  const d = s.snd[k], np = s.np || st.info.pcount;
+  const name = prompt(T("toUserName", { n: i + 1 }), upName(d.name || engName(d)));
+  if (name == null) return;
+  const recs2 = users.recs.slice();
+  recs2[i] = { engine: d.engine, np: st.info.pcount, name: upName(name), p: mapByCount(d.p, np, st.info.pcount), seq: null };
+  await writeUsers(recs2, "toUserOk", { n: i + 1, name: upName(name) });
+}
+function usersTab() {
+  if (!dev) return [h("section", { class: "card" }, h("h2", {}, T("usersTitle")), h("p", { class: "note" }, T("usersNeedsDevice")))];
+  if (!users || users.err) {
+    if (!users && !busy) readUsers();
+    return [h("section", { class: "card" }, h("h2", {}, T("usersTitle")), users ? h("button", { class: "small", disabled: busy, onclick: readUsers }, T("reload")) : h("p", { class: "note" }, T("usersLoading")))];
+  }
+  const sel = users.sel, used = users.recs.filter(Boolean).length;
+  const rows = users.recs.map((r, i) => r ? h("tr", {},
+    h("td", {}, h("input", { type: "checkbox", checked: sel.has(i), onchange: (e) => { e.target.checked ? sel.add(i) : sel.delete(i); render(); } })),
+    h("td", { class: "n" }, "U" + (i + 1)), h("td", {}, h("b", {}, r.name)), h("td", { class: "note" }, st.info.engines[r.engine] || "?"),
+    h("td", { class: "r" },
+      h("button", { class: "small", onclick: () => exportSounds([recOut(r)], r.name) }, T("exportSound")),
+      h("button", { class: "small danger", disabled: busy, title: T("deleteUser"), "aria-label": T("deleteUser"),
+        onclick: () => { if (!confirm(T("deleteUserQ", { n: i + 1, name: r.name }))) return; const recs2 = users.recs.slice(); recs2[i] = null; writeUsers(recs2, "deleteUserOk", { n: i + 1 }); } }, "✕"))) : null).filter(Boolean);
+  return [h("section", { class: "card" }, h("h2", {}, T("usersTitle"), h("span", { class: "sp" }),
+      h("button", { class: "small", disabled: !sel.size, onclick: () => exportSounds([...sel].sort((a, b) => a - b).map((i) => recOut(users.recs[i])), sel.size === 1 ? users.recs[[...sel][0]].name : `livenperf-${sel.size}-sounds`) }, T("exportSel", { n: sel.size })),
+      soundFilePicker(T("importSound"), importToUsers, busy || used >= UP.SLOTS),
+      h("button", { class: "small ghost", disabled: busy, onclick: readUsers }, T("reload"))),
+    h("p", { class: "note" }, T("usersNote")),
+    rows.length ? h("table", { class: "snd" }, h("tbody", {}, rows)) : h("p", { class: "note" }, T("usersNone")),
+    h("p", { class: "note" }, T("usersFree", { n: UP.SLOTS - used })))];
+}
+
 // ------------------------------------------------------------ the backup tab ---
 let rs = null;                                         // the backup file picked to restore: {name, f, m, sum, pick}
 async function backupAll() {
@@ -611,6 +760,7 @@ function render() {
   else if (tab === "pedals") m.append(...pedalsTab());
   else if (tab === "grooves") m.append(...groovesTab());
   else if (tab === "backup") m.append(...backupTab());
+  else if (tab === "users") m.append(...usersTab());
   else m.append(helpTab());
   window.scrollTo(0, y);
 }
