@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=b1d7ad31";
-import { Store } from "./store.js?v=b1d7ad31";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=b1d7ad31";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=b1d7ad31";
-import * as BK from "./backup.js?v=b1d7ad31";
+import { STR } from "./i18n.js?v=a75f4792";
+import { Store } from "./store.js?v=a75f4792";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=a75f4792";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=a75f4792";
+import * as BK from "./backup.js?v=a75f4792";
 
-export const EDITOR_VERSION = "0.2.3";
+export const EDITOR_VERSION = "0.2.4";
 const $ = (id) => document.getElementById(id);
-let lang = localStorage.getItem("lnp-ed-lang") || ((navigator.language || "").startsWith("es") ? "es" : "en");
+let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
 function h(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
