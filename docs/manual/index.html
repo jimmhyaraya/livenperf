@@ -378,7 +378,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
       <li>KNOB 2: picks another song for that position (the column shows it with a question mark, <b>S03?</b>); nothing changes until CHANGE.</li>
       <li>KNOB 3: moves the song up or down.</li>
       <li>KNOB 4 (SAVE): ENTER (load it and open SONG), GO (load it here; playing: cue it), REMOVE (out of the setlist, SAVE twice; the song stays in SONGS), CHANGE (puts the song KNOB 2 picked at that position, SAVE twice).</li></ul>
-      <p>To add a saved song, move KNOB 1 to the <b>ADD</b> row, pick the song with KNOB 2 and press <span class="btn">SAVE</span>. The last row, <b>+ NEW SONG (SAVE)</b>, creates a new song (a copy of the loaded one: sounds and parts, no names) and opens NAME.</p></div></div>
+      <p>A song can appear more than once in the setlist: EDIT and GLO, the header's count and the marks follow the position, and if the next position holds the same song it loads again from part 1. To add a saved song, move KNOB 1 to the <b>ADD</b> row, pick the song with KNOB 2 and press <span class="btn">SAVE</span>. The last row, <b>+ NEW SONG (SAVE)</b>, creates a new song (a copy of the loaded one: sounds and parts, no names) and opens NAME.</p></div></div>
 
   <div class="shot"><img src="img/song.png" alt="SONG page" loading="lazy">
     <div><h3>SONG</h3><p>KNOB 1 BPM, KNOB 2 swing, KNOB 3 key and KNOB 4 scale of the loaded song. The time signature is on NAME (KNOB 1). The page saves itself 1.5 s after the last change, stopped.</p></div></div>
@@ -682,6 +682,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <dt>SHOW LOCK</dt><dd>That control (SAVE or a page button) is locked in SHOW. To edit, go back to REH (hold HOME 3 s).</dd>
     <dt>EXT CLOCK</dt><dd>The tempo comes from an external MIDI clock (GLO → CLICK + SYNC → SYNC on USB or TRS), so tap tempo does not change the BPM.</dd>
     <dt>UNKNOWN FLASH: NO SAVES</dt><dd>The unit's flash memory chip is not one LIVEnPERF knows, so nothing is written to it, to protect the memory. The unit plays, but changes are not kept.</dd>
+    <dt>THE SET IS EMPTY</dt><dd>EDIT or GLO pressed with no song in the setlist: add songs on SETLIST first.</dd>
     <dt>FIRST SONG / LAST SONG</dt><dd>There are no more songs in the setlist in that direction.</dd>
     <dt>FIRST PART / LAST PART</dt><dd>There are no more parts in that direction.</dd>
     <dt>END OF SET</dt><dd>The loaded song is the last one in the setlist.</dd>
@@ -749,7 +750,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><b>Automatic backup</b>: every time the <span class="nw">FM-1</span> connects, the app keeps a copy of it on the phone, reading only what changed; the last 30 versions stay. <b>Restore to FM-1</b> writes a backup's songs and setlist (and, if ticked, sounds and samples); what the <span class="nw">FM-1</span> has at that moment is backed up first.</li>
     <li><b>The show comes first</b>: the app reads and backs up the <span class="nw">FM-1</span> only when it is stopped and out of SHOW. Otherwise it waits and does it by itself when the music stops.</li>
     <li><b>Share setlist (file)</b> saves the setlist and its songs to a file; <b>Open a setlist file</b> loads one into the app. The pedal and MIDI maps stay as they are, and nothing reaches the <span class="nw">FM-1</span> until SEND.</li>
-    <li><b>PERFORM</b>: the phone plays the <span class="nw">FM-1</span>'s performance controls. An XY pad moves FILTER (X) and SPACE (Y), with <b>SNAP BACK</b> to return to where it was when the finger lifts; a slider moves DUST; PUNCH and DROP last while the finger is down, with the PUNCH effect picked on KNOB 4 shown; LATCH, MUTE and END take one tap. It uses the <span class="nw">FM-1</span>'s own remote and pedal maps, including what was changed with LEARN; a function set to OFF shows its button disabled. It saves nothing, so it works in SHOW. It needs the USB connection and the <span class="nw">FM-1</span> read once (SET or BACKUP tab). If the cable comes out while PUNCH or DROP is held, press PUNCH or DROP again, in the app or on the <span class="nw">FM-1</span>, to turn it off.</li>
+    <li><b>PERFORM</b>: the phone plays the <span class="nw">FM-1</span>'s performance controls. An XY pad moves FILTER (X) and SPACE (Y), with <b>SNAP BACK</b> to return to where it was when the finger lifts; a slider moves DUST; PUNCH and DROP last while the finger is down, with the PUNCH effect picked on KNOB 4 shown; LATCH, MUTE and END take one tap. It uses the <span class="nw">FM-1</span>'s own remote and pedal maps, including what was changed with LEARN; a function set to OFF shows its button disabled. It saves nothing, so it works in SHOW. It needs the USB connection and the <span class="nw">FM-1</span> read once (SET or BACKUP tab). If the cable comes out while PUNCH or DROP is held, the <span class="nw">FM-1</span> lets it go.</li>
     <li>If the cable is unplugged, the app reconnects by itself. The app is in English and Spanish.</li>
   </ul>
 </section>
