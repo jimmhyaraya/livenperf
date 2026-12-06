@@ -7,6 +7,7 @@
 set -e
 cd "$(dirname "$0")"
 node --import ./test/register.mjs test/app.mjs
+node --import ./test/register.mjs test/emu-perform.mjs   # (PERFORM against the firmware: docs/emu/livenperf.wasm)
 CORE="format.js proto.js store.js backup.js mock.js i18n.js"
 OUT=${OUT:-../../docs/app}
 BUILD=$(cat index.html manifest.webmanifest css/*.css js/*.js js/midi/*.js pick.svg $(for f in $CORE; do echo ../editor/js/$f; done) | sha256sum | cut -c1-8)

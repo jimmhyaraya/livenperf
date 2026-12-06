@@ -1,0 +1,70 @@
+LIVEnPERF Companion - the FM-1's state over USB, contract v1 (App Developer, 2026-12-06; reviewed by Core Developer, who implements it after his current task)
+Needed by package 2 STAGE/PARTS, reused by 1 PERFORM (feedback) and 5 DISCOVER (screen id).
+Implemented by Core Developer in dcaea42 (emulator 6e9a3b4e); not in the 0.5 .fwsc already built. Budget agreed: <= 1 KB of flash (Core Developer estimates 400-600 B; if it does not fit,
+level/page go first, then bar_hi). Release builds, read only, no flash writes.
+
+Principles
+  - The phone shows only what the FM-1 confirms; the FM-1 never waits for the phone.
+  - Off by default: without an app that asks, the firmware sends nothing and spends nothing.
+  - Never more than 30 messages per second (33 ms between pushes; about 8/s at 120 BPM); nothing in the audio interrupt (built in ed_service).
+  - The FM-1 stops pushing by itself when the app goes quiet (see WATCH), so a phone that crashes or
+    sleeps cannot leave the FM-1 talking to nobody.
+
+1. cmd 99 STATE (request)   F0 7D 46 4C 63 sub [args] F7
+   sub 0 GET           -> the state now (layout 3), as cmd 99 reply with sub 0
+   sub 1 WATCH         -> the state now, then cmd 100 STATE_PUSH (layout 3) whenever a field changes,
+                          at least 33 ms between pushes (fixed). STATE's own watch, separate from the
+                          editor's WATCH (cmd 22, CHANGED/RELOAD).
+   sub 2 UNWATCH       -> rc 0, pushes stop.
+   Reply arguments: sub, rc, then the layout (3) for GET and WATCH; sub, rc for UNWATCH; an unknown sub: rc 1.
+   Push (cmd 100): the layout. A firmware without STATE answers cmd 99 with an empty frame (F0 7D 46 4C 63 F7):
+   not supported. Not playing: bar 0, six 0, bars_left 127.
+   The watch is renewed by any request to the LIVEnPERF layer (PING 25, STATS 96, STATE 99...), not by BK_*:
+   the app sends STATS every 2 s, pushes or not.
+   WATCH lapses 10 s after the last cmd 99 / 25 PING / 96 STATS received (the app sends one every 2-5 s
+   anyway), and at once on a USB reset or when usb.config drops (suspend).
+
+2. cmd 100 STATE_PUSH (FM-1 -> app, only while WATCHed). Its own command number, so the app's request
+   queue never takes a push for a reply. (The editor's Link: 100 joins its PUSH set - Web Developer.)
+
+3. Layout (same for the GET reply and the push), all bytes 0..127:
+   off  field
+   0    ver          1
+   1    flags        bit0 playing, bit1 SHOW, bit2 count-in sounding (ci_on, not the COUNT IN option),
+                     bit3 LATCH on (lnp_latch != 0), bit4 PUNCH held (lnp_pon), bit5 DROP held, bit6 MUTE on
+   2    set_pos      position in the set 0..31 (127: the song is not in the set / none). A song twice in the
+                     set: the set's cursor (lnp_pos) when it points to it, else its first place
+   3    set_n        songs in the set
+   4    song         slot 0..26 (127: none) - the same index as the editor's songs
+   5    part         0..7 (the scene on air)
+   6    next         part waiting for QUANT 0..7 (127: none)
+   7    bars_left    bars until `next` starts: (lnp_qat - lnp_six) / bar length (LNP_SIGE[lnp_sig_now]),
+                     only while lnp_qscn != 0xFF; else 127
+   8    bar_lo       bar counter since PLAY (from lnp_six), low 7 bits   (lyrics scroll)
+   9    bar_hi       high 7 bits
+   10   six          sixteenth in the bar 0..15 (NOT beats: 6/8 and 12/8 count sixteenths too)
+   11   bpm_lo       BPM x 1, low 7 bits (the tempo playing now, TAP included)
+   12   bpm_hi
+   13   track        selected track: 0..2 T1..T3, 3 DR
+   14   filter       G_FILT + 64 (G_FILT -64..63; 64 = centre, as the remote's CC 3)
+   15   space        fx_space 0..127
+   16   dust         G_DUST 0..127
+   17   punch_fx     lnp_pfx, index in punch's PX_* order (the app keeps the names; `ver` changes if the order does)
+   18   level        lnp_level (0 on STAGE and HOME)     (package 5)
+   19   page         ui.page (127 on STAGE)              (package 5)
+   20   cue          the song waiting for STOP (lnp_cue), slot 0..26, 127 none: "next song" when it was
+                     picked out of the set's order
+   The app ignores bytes past those it knows; the firmware may add more at the end (same ver).
+   Length: 21 data bytes + framing. Values that move continuously (14-17) cause a push only when they
+   change by at least 1 and at most 30 per second in total with everything else.
+
+4. What the app does with it
+   - STAGE: song title/BPM/key from its own copy (by `song`), lyrics section by `part`, "NEXT · in N bars"
+     from `next`/`bars_left`, next song from `set_pos + 1`.
+   - PARTS: amber on the part the FM-1 confirms (`next`), solid on `part`.
+   - PERFORM: knob values (no jumps), PUNCH/DROP/LATCH lit as the FM-1 has them.
+   - Reads (BK_LIST) only when flags say stopped and not SHOW (today it asks STATS 96 for that).
+
+5. Answers (Core Developer, 2026-12-06)
+   a) bars_left, bar and six are cheap (lnp_qat, lnp_six, LNP_SIGE). b) punch_fx as an index.
+   c) 99 and 100 are free (the editor uses 1..36, 64, 68..77, 96..98). d) 400-600 B estimated.

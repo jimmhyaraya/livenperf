@@ -1,4 +1,4 @@
-LIVEnPERF Companion - the native app (plan and contract; nothing native is built yet)
+LIVEnPERF Companion - the native app (contract). iOS is built: native/ (README.txt there); Android: not yet.
 
 Why native on iPhone: no browser on iOS has Web MIDI or WebUSB (all of them use Safari's engine), and Capacitor's
 web view on iOS is that same engine. So the native app adds one MIDI module per platform; the web code stays as is.
@@ -11,13 +11,17 @@ Plugin "LnpMidi" (the only native code). js/midi/native.js uses it when window.C
   send({id, data})     -> {}                       data: number[], one complete message (a SysEx frame F0..F7)
   close({id})          -> {}
   event "message"      {id, data: number[]}        one complete message (SysEx reassembled from USB packets)
-  event "state"        {id, state: "connected" | "disconnected"}
-  iOS:      CoreMIDI (MIDIClientCreateWithBlock, MIDIInputPortCreateWithProtocol, MIDISendEventList / MIDISend);
+  event "state"        {id, state: "connected" | "disconnected" | "changed"}   ("changed", id "": look again)
+  keepAwake({on})      -> {}                       the screen stays on (STAGE)
+  UMP: a module may say {ump: true} in list(); then send takes {id, words} and "message" gives {id, words}: UMP
+       words of the MIDI 1.0 protocol (js/midi/ump.js converts and reassembles SysEx). The iOS module does.
+  iOS:      native/ios/App/App/LnpMidiPlugin.swift: CoreMIDI (MIDIClientCreateWithBlock, MIDIInputPortCreateWithProtocol,
+            MIDISendEventList); a port = a MIDI entity with a source and a destination, id = its unique id;
             the FM-1 is class compliant, so no driver. Notifications give "state".
   Android:  android.media.midi (MidiManager, DeviceCallback for "state", MidiInputPort / MidiOutputPort);
             needs the USB host feature (USB-C OTG).
 
 To decide before the stores (not blocking the web version):
-  - Licence of the app's code for the App Store (asked to Jim on 2026-12-06).
+  - Licence: decided (LICENSING-APP.txt, GPL-3.0-only OR MIT, ARAMAR SpA).
   - Keep the screen awake on stage; behaviour when the app goes to the background (iOS suspends it; it reconnects
     on return, already handled by conn.js on visibility).

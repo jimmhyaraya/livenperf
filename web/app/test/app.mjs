@@ -199,4 +199,121 @@ await test("the backup stops when the music starts", async () => {
   await assert.rejects(h.take(c.rq, c.info, c.name, () => {}, async () => !(await c.stillQuiet())), (e) => e.key === "stopped");
   c.stop();
 });
+
+const { parseState, encodeState, LiveState } = await import("../js/state.js");
+await test("STATE layout: encode / parse round trip", async () => {
+  const s = { playing: true, show: true, latch: true, setPos: 2, setN: 8, song: 5, part: 1, next: 2, barsLeft: 6, bar: 300, six: 9, bpm: 92, track: 3, filter: 64, space: 10, dust: 0, punchFx: 2, level: 0, page: null, cue: 7 };
+  const p = parseState(encodeState(s));
+  for (const k of Object.keys(s)) assert.deepEqual(p[k], s[k], k);
+  assert.equal(parseState([2, ...encodeState(s).slice(1)]), null, "another version: not read");
+});
+await test("live state: WATCH, pushes while playing, part changes, stop", async () => {
+  const be = demoBackend({ latency: 0 }), c = new Connection(be, fast), ls = new LiveState(c);
+  let n = 0; ls.on(() => n++);
+  c.start(); await until(() => ls.supported === true, 2000, "watch");
+  assert.equal(ls.s.playing, false);
+  be.sim.play();
+  await until(() => ls.s.playing && ls.s.six > 2, 3000, "pushes");
+  be.sim.stop(); await until(() => !ls.s.playing, 2000, "stopped");
+  assert.ok(n > 3);
+  be.unplug(); assert.equal(ls.s, null, "nothing shown that the FM-1 did not confirm");
+  c.stop();
+});
+await test("live state: a firmware without STATE -> unsupported, nothing else changes", async () => {
+  const be = demoBackend({ latency: 0, noState: true }), c = new Connection(be, fast), ls = new LiveState(c);
+  c.start(); await until(() => ls.supported === false, 3000, "unsupported"); assert.ok(c.ready); c.stop();
+});
+
+const NT = await import("../js/notes.js");
+await test("lyrics follow the song, never the slot", async () => {
+  const song = (name) => ({ used: true, name });
+  let songs = [song("LUZ"), song("MAR"), song("RUTA")];
+  const notes = NT.upgrade({ 0: "letra luz", 1: "letra mar" }, songs);
+  assert.equal(NT.noteFor(notes, songs, 0).text, "letra luz");
+  // the FM-1 moved LUZ to slot 2 and put a new song in slot 0
+  songs = [song("NUEVA"), song("MAR"), song("LUZ")];
+  const r = NT.noteFor(notes, songs, 2);
+  assert.equal(r.state, "moved"); assert.equal(r.text, "letra luz");
+  assert.equal(NT.noteFor(notes, songs, 0).text, "", "the new song in slot 0 never shows LUZ's lyrics");
+  // renamed on the FM-1: not shown, said
+  songs[1] = song("MAR 2");
+  assert.equal(NT.noteFor(notes, songs, 1).state, "orphan");
+  NT.adopt(notes, songs, 1); assert.equal(NT.noteFor(notes, songs, 1).text, "letra mar");
+  // two songs with a name whose note is elsewhere: ambiguous, not shown
+  const n2 = { 5: { name: "ECO", text: "x" } }, s2 = [song("ECO"), song("ECO")];
+  assert.equal(NT.noteFor(n2, s2, 0).state, "ambiguous");
+});
+console.log(`app: ${n} tests passed (total)`);
+
+const PF = await import("../js/perform.js");
+const FMT = await import("#core/format.js");
+await test("PERFORM: the FM-1's own maps (factory, changed channels, OFF, NOTE codes)", async () => {
+  const raw = new Uint8Array(LNP.SETOBJ.sizeRmt);
+  let M = PF.mapFrom(FMT.decodeSetobj(raw));                       // a map of before / blank: the factory one
+  assert.deepEqual([M.filter.code, M.space.code, M.dust.code], [3, 9, 14]);
+  assert.deepEqual([M.ctrl, M.pedal], [1, 1]);
+  assert.deepEqual(PF.msg(M.filter, 100), [0xB0, 3, 100]);
+  assert.deepEqual(PF.msg(M.punch, 127), [0xB0, 30, 127]);         // PUNCH = CC 20 + 10
+  assert.deepEqual(PF.msg(M.drop, 0), [0xB0, 85, 0]);
+  // a map of 0.5: PLAY 5, CONTROL 7, PEDAL SAME (= CONTROL), FILTER on its own channel 12, SPACE OFF, DUST a NOTE
+  const R = LNP.SETOBJ.rmt, r = (i, v) => { raw[R + i] = v; };
+  r(0, 0x7E); r(1, 8); r(2, 0); r(53, 6); r(55, 2);
+  for (let i = 0; i < 25; i++) { r(3 + i, 0x80); r(28 + i, 0); }
+  r(3 + 21, 74); r(28 + 21, 12); r(3 + 22, 0x80); r(3 + 23, 128 + 60);
+  M = PF.mapFrom(FMT.decodeSetobj(raw));
+  assert.deepEqual([M.ctrl, M.pedal], [7, 7]);
+  assert.deepEqual(PF.msg(M.filter, 5), [0xBB, 74, 5]);
+  assert.equal(PF.usable(M.space), false, "OFF: the button is not offered");
+  assert.deepEqual(PF.msg(M.dust, 90), [0x96, 60, 127]); assert.deepEqual(PF.msg(M.dust, 0), [0x86, 60, 0]);
+  r(1, 0); M = PF.mapFrom(FMT.decodeSetobj(raw));                  // CONTROL OFF: no remote, PEDAL SAME = none
+  assert.equal(PF.usable(M.dust), false); assert.equal(PF.usable(M.punch), false);
+  assert.equal(PF.usable(M.filter), true, "a control with its own channel still listens");
+});
+await test("PERFORM: two pedal codes never reach the FM-1 together (burst filter); releases are never held back", async () => {
+  let t = 0; const sent = [], timers = [];
+  const p = new PF.Pacer((b) => sent.push([t, b[1], b[2]]), { gap: 120, now: () => t, later: (f, ms) => timers.push([t + ms, f]) });
+  const run = (to) => { for (;;) { timers.sort((a, b) => a[0] - b[0]); if (!timers.length || timers[0][0] > to) break; const [at, f] = timers.shift(); t = at; f(); } t = to; };
+  p.push(30, [0xB0, 30, 127], true); p.push(30, [0xB0, 30, 0], false);   // PUNCH tap: same code, at once
+  p.push(85, [0xB0, 85, 127], true);                                      // DROP right after: waits
+  assert.deepEqual(sent.map((s) => s[1] + ":" + s[2]), ["30:127", "30:0"]);
+  run(200);
+  assert.deepEqual(sent[2], [120, 85, 127]);
+  t = 150; p.push(28, [0xB0, 28, 127], true); p.push(85, [0xB0, 85, 0], false);   // LATCH waits, DROP's release behind it
+  assert.equal(sent.length, 3);
+  p.cut();                                                                 // the app goes away: presses dropped, releases sent
+  assert.deepEqual(sent.slice(3).map((s) => s[1] + ":" + s[2]), ["85:0"]);
+});
+console.log(`app: ${n} tests passed (total)`);
+
+const UMP = await import("../js/midi/ump.js");
+await test("iOS: MIDI bytes <-> UMP words (SysEx of any length, notes, CC, program change, clock)", async () => {
+  const msgs = [[0xB0, 3, 100], [0x90, 60, 127], [0xC5, 7], [0xF8], [0xF2, 1, 2], [0xF0, 0xF7], [0xF0, 1, 2, 3, 4, 5, 6, 0xF7], [0xF0, 1, 2, 3, 4, 5, 6, 7, 0xF7]];
+  const big = [0xF0, 0x7D, 0x46, 0x4C]; for (let i = 0; i < 3900; i++) big.push(i & 0x7F); big.push(0xF7); msgs.push(big);
+  assert.deepEqual(UMP.toUmp([0xB0, 3, 100]), [0x20B00364]);
+  assert.deepEqual(UMP.toUmp([0xF0, 1, 2, 3, 0xF7]), [0x30030102, 0x03000000]);
+  const got = [];
+  const r2 = new UMP.UmpReader((b) => got.push(Array.from(b)));
+  for (const m of msgs) r2.feed(UMP.toUmp(m));
+  assert.deepEqual(got, msgs);
+});
+const { nativeBackend } = await import("../js/midi/native.js");
+await test("iOS module (fake CoreMIDI): the app talks UMP to it, gets whole SysEx back, sees the cable go", async () => {
+  const ls = {}, sent = [];
+  const P = {
+    list: async () => ({ ump: true, ports: [{ id: "77", name: "FM-1" }] }),
+    open: async () => ({}), close: async () => ({}),
+    send: async (o) => { sent.push(o); return {}; },
+    addListener: (ev, f) => { ls[ev] = f; },
+  };
+  const be = nativeBackend({ Plugins: { LnpMidi: P } });
+  assert.ok(be.available());
+  const port = await be.open("77"); const rx = []; let closed = 0;
+  port.onmessage = (b) => rx.push(Array.from(b)); port.onclose = () => closed++;
+  port.send(Uint8Array.from([0xF0, 0x7D, 0x46, 0x4C, 25, 0xF7]));
+  assert.deepEqual(sent[0].words, UMP.toUmp([0xF0, 0x7D, 0x46, 0x4C, 25, 0xF7]));
+  const reply = [0xF0, 0x7D, 0x46, 0x4C, 25, 1, 2, 3, 4, 5, 6, 7, 0xF7], w = UMP.toUmp(reply);
+  ls.message({ id: "77", words: w.slice(0, 2) }); ls.message({ id: "77", words: w.slice(2) });   // (two CoreMIDI packets)
+  assert.deepEqual(rx, [reply]);
+  ls.state({ id: "77", state: "disconnected" }); assert.equal(closed, 1);
+});
 console.log(`app: ${n} tests passed (total)`);

@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-3.0-only OR MIT
+// Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
+// LIVEnPERF Companion: the FM-1's live state (web/app/STATE.txt v1): cmd 99 STATE (GET / WATCH / UNWATCH) and the
+// pushes, cmd 100. Read only. A firmware without it does not answer: the app says so and shows the set as prepared.
+export const STATE = 99, STATE_PUSH = 100, NONE = 127;
+
+// the 21-byte layout -> an object (null if it is not one this app knows)
+export function parseState(a) {
+  if (!a || a.length < 21 || a[0] !== 1) return null;
+  const f = a[1], opt = (v) => (v === NONE ? null : v);
+  return {
+    playing: !!(f & 1), show: !!(f & 2), countIn: !!(f & 4), latch: !!(f & 8), punch: !!(f & 16), drop: !!(f & 32), mute: !!(f & 64),
+    setPos: opt(a[2]), setN: a[3], song: opt(a[4]), part: a[5] & 7, next: opt(a[6]), barsLeft: opt(a[7]),
+    bar: a[8] | (a[9] << 7), six: a[10] & 15, bpm: a[11] | (a[12] << 7), track: a[13] & 3,
+    filter: a[14], space: a[15], dust: a[16], punchFx: a[17], level: a[18], page: opt(a[19]), cue: opt(a[20]),
+  };
+}
+export function encodeState(s) {          // (the demo and the tests)
+  const n = (v) => (v == null ? NONE : v);
+  return [1, (s.playing ? 1 : 0) | (s.show ? 2 : 0) | (s.countIn ? 4 : 0) | (s.latch ? 8 : 0) | (s.punch ? 16 : 0) | (s.drop ? 32 : 0) | (s.mute ? 64 : 0),
+    n(s.setPos), s.setN || 0, n(s.song), s.part || 0, n(s.next), n(s.barsLeft), (s.bar || 0) & 127, ((s.bar || 0) >> 7) & 127, s.six || 0,
+    (s.bpm || 120) & 127, ((s.bpm || 120) >> 7) & 127, s.track || 0, s.filter ?? 64, s.space ?? 0, s.dust ?? 0, s.punchFx ?? 0, s.level ?? 0, n(s.page), n(s.cue)];
+}
+
+// follows the FM-1 while connected: WATCH at the start (the heartbeat's STATS keep it alive), pushes as they come
+export class LiveState {
+  constructor(conn) {
+    this.conn = conn; this.s = null; this.supported = null; this.h = new Set();
+    conn.on("push", (f) => { if (f.cmd === STATE_PUSH) this.set(parseState(f.a)); });
+    conn.on("ready", () => this.watch());
+    conn.on("state", (st) => { if (st !== "ready") { this.s = null; this.emit(); } });
+  }
+  on(cb) { this.h.add(cb); return () => this.h.delete(cb); }
+  emit() { for (const cb of this.h) try { cb(this.s); } catch (e) { console.error(e); } }
+  set(s) { if (s) { this.s = s; this.supported = true; this.emit(); } }
+  async watch() {
+    try {
+      const a = await this.conn.rq([STATE, [1]], { timeout: 800, retries: 1 });
+      if (a[0] !== 1 || a[1] !== 0) throw new Error("rc");
+      this.set(parseState(a.slice(2)));
+    } catch { this.supported = false; this.emit(); }
+  }
+}

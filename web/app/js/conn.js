@@ -122,7 +122,7 @@ export class Connection {
     this._beat = setInterval(async () => {
       const link = this.link;
       if (!link || this.inflight || this.writing) return;   // (counted here: the Link's insides are not ours)
-      if (Date.now() - this.lastRx < this.opts.heartbeat && this.dev && !this.dev.playing && !this.dev.show) { misses = 0; return; }   // (while it plays: asked every beat, to know when it stops)
+      // (asked every beat even when pushes arrive: it keeps the FM-1's STATE watch alive, which pushes do not renew)
       try {
         if (this.hasStats) this.setDev(await link.request([STATS, []], { timeout: 800, retries: 0 }));
         else await link.request(req.ping(), { timeout: 800, retries: 0 });
@@ -165,6 +165,11 @@ export class Connection {
     p.then(done, done);
     return p;
   };
+  // a plain MIDI message (PERFORM): straight to the port, beside the request queue; false when there is no FM-1
+  midi(bytes) {
+    if (!this.port || !this.ready) return false;
+    try { this.port.send(Uint8Array.from(bytes)); return true; } catch { return false; }
+  }
   // a write (send, restore): one at a time; the heartbeat waits; if the cable goes, it fails and nothing retries it
   async write(fn) {
     if (!this.ready) throw Object.assign(new Error("offline"), { key: "offline" });
