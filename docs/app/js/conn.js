@@ -8,7 +8,7 @@
 //
 // states: "off" (not started) | "searching" (no FM-1 yet) | "ready" | "lost" (had one, looking for it again)
 import { Link, readInfo, req } from "#core/proto.js";
-import { candidates } from "./midi/port.js?v=4b1e3b96";
+import { candidates } from "./midi/port.js?v=412ed678";
 
 const STATS = 96;
 
@@ -122,7 +122,7 @@ export class Connection {
     this._beat = setInterval(async () => {
       const link = this.link;
       if (!link || this.inflight || this.writing) return;   // (counted here: the Link's insides are not ours)
-      if (Date.now() - this.lastRx < this.opts.heartbeat && this.dev && !this.dev.playing && !this.dev.show) { misses = 0; return; }   // (while it plays: asked every beat, to know when it stops)
+      // (asked every beat even when pushes arrive: it keeps the FM-1's STATE watch alive, which pushes do not renew)
       try {
         if (this.hasStats) this.setDev(await link.request([STATS, []], { timeout: 800, retries: 0 }));
         else await link.request(req.ping(), { timeout: 800, retries: 0 });

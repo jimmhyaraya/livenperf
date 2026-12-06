@@ -2,17 +2,17 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=4b1e3b96";
-import { Connection } from "./conn.js?v=4b1e3b96";
-import { webMidiBackend } from "./midi/webmidi.js?v=4b1e3b96";
-import { nativeBackend } from "./midi/native.js?v=4b1e3b96";
-import { emuBackend } from "./midi/emu.js?v=4b1e3b96";
-import { demoBackend } from "./midi/demo.js?v=4b1e3b96";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=4b1e3b96";
-import { History, KEEP } from "./history.js?v=4b1e3b96";
-import { saveWork, loadWork, readMerged, takeDevice } from "./work.js?v=4b1e3b96";
-import { LiveState } from "./state.js?v=4b1e3b96";
-import * as NT from "./notes.js?v=4b1e3b96";
+import { STR } from "./i18n.js?v=412ed678";
+import { Connection } from "./conn.js?v=412ed678";
+import { webMidiBackend } from "./midi/webmidi.js?v=412ed678";
+import { nativeBackend } from "./midi/native.js?v=412ed678";
+import { emuBackend } from "./midi/emu.js?v=412ed678";
+import { demoBackend } from "./midi/demo.js?v=412ed678";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=412ed678";
+import { History, KEEP } from "./history.js?v=412ed678";
+import { saveWork, loadWork, readMerged, takeDevice } from "./work.js?v=412ed678";
+import { LiveState } from "./state.js?v=412ed678";
+import * as NT from "./notes.js?v=412ed678";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
@@ -319,7 +319,7 @@ function viewStage() {
     h("p", { class: "sub" }, sg ? [`${partName(L.song, L.part)} ${L.part + 1} / ${nParts}`, keyLabel(sg), SIG[sg.sig] || ""].join(" · ") : ""),
     h("div", { class: "card lyrics" }, secs.length ? secs.map((x) => h("div", { class: "sec" + (x.part === L.part ? " on" : ""), "data-part": x.part ?? "" },
       x.title ? h("div", { class: "st" }, x.title) : null, x.lines.map((l) => h("div", { class: isChordLine(l) ? "ch" : "ly" }, l || "\u00a0"))))
-      : h("p", { class: "muted" }, nr.state === "orphan" || nr.state === "ambiguous" ? T("lyrHeld") : T("noLyrics"))),
+      : h("p", { class: "muted" }, L.song == null ? T("noSongOn") : nr.state === "orphan" || nr.state === "ambiguous" ? T("lyrHeld") : T("noLyrics"))),
     L.next != null ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextPart")), h("b", {}, partName(L.song, L.next) + (L.barsLeft != null ? " · " + T(L.barsLeft === 1 ? "inBar1" : "inBars", { n: L.barsLeft }) : ""))) : null,
     ns ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextSong")), h("b", {}, `${L.setPos != null && L.cue == null ? L.setPos + 2 + "/" + L.setN + "  " : ""}${ns.name}`), h("span", { class: "b" }, ns.bpm)) : null,
     demo,
@@ -378,7 +378,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 4b1e3b96" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 412ed678" })),
     h("div", { class: "conn" },
       conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
         h("button", { onclick: disconnect }, T("disconnect"))] : [

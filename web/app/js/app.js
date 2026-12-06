@@ -319,7 +319,7 @@ function viewStage() {
     h("p", { class: "sub" }, sg ? [`${partName(L.song, L.part)} ${L.part + 1} / ${nParts}`, keyLabel(sg), SIG[sg.sig] || ""].join(" · ") : ""),
     h("div", { class: "card lyrics" }, secs.length ? secs.map((x) => h("div", { class: "sec" + (x.part === L.part ? " on" : ""), "data-part": x.part ?? "" },
       x.title ? h("div", { class: "st" }, x.title) : null, x.lines.map((l) => h("div", { class: isChordLine(l) ? "ch" : "ly" }, l || "\u00a0"))))
-      : h("p", { class: "muted" }, nr.state === "orphan" || nr.state === "ambiguous" ? T("lyrHeld") : T("noLyrics"))),
+      : h("p", { class: "muted" }, L.song == null ? T("noSongOn") : nr.state === "orphan" || nr.state === "ambiguous" ? T("lyrHeld") : T("noLyrics"))),
     L.next != null ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextPart")), h("b", {}, partName(L.song, L.next) + (L.barsLeft != null ? " · " + T(L.barsLeft === 1 ? "inBar1" : "inBars", { n: L.barsLeft }) : ""))) : null,
     ns ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextSong")), h("b", {}, `${L.setPos != null && L.cue == null ? L.setPos + 2 + "/" + L.setN + "  " : ""}${ns.name}`), h("span", { class: "b" }, ns.bpm)) : null,
     demo,
