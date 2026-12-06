@@ -728,11 +728,14 @@ async function editorV7() {
   /* the lockable set == seq.c p_lockable (the ids as core.h names them) */
   const sc = readFileSync(join(HERE, "../firmware/src/seq.c"), "utf8"), ch = readFileSync(join(HERE, "../firmware/src/core.h"), "utf8");
   const ids = {}; let n = 0;
-  for (const nm of (/enum \{\s*\/\* per-track parameters \*\/([^}]*)\}/.exec(ch) || [])[1].replace(/\/\*[\s\S]*?\*\//g, "").split(",").map((x) => x.trim()).filter(Boolean)) ids[nm] = n++;
+  for (const nm of (/enum \{\s*\/\* per-track parameters \*\/([^}]*)\}/.exec(ch) || [])[1].replace(/\/\*[\s\S]*?\*\//g, "").split(",").map((x) => x.trim()).filter((x) => x && x !== "P_AT")) ids[nm] = n++;
   const lockableC = (id) => id <= ids.P_LD_AMP || id === ids.P_SGATE || (id >= ids.P_DIST && id <= ids.P_REV) || id === ids.P_GLIDE || id === ids.P_PAN
     || id === ids.P_DETUNE || (id >= ids.P_SLCR && id <= ids.P_SLDEPTH) || (id >= ids.P_E0 && id <= ids.P_E7) || id === ids.P_TFLT
     || (id >= ids.P_IA && id <= ids.P_IMIX);   /* 2.6: the INSERT's values */
-  let same = ids.P_COUNT === 71 && ids.P_E0 === 63;
+  /* LIVEnPERF 0.6: core.h's P_AT (63) moved P_E0 to 64 and P_COUNT to 72. This editor (SLOOP's) keeps SLOOP's layout and
+   * names no device of 72 (EXPECT): it is compared with core.h without P_AT, and P_AT must sit just before P_E0 */
+  const atAt = /P_LPOL,\s*(?:\/\*[\s\S]*?\*\/\s*)?P_AT,\s*(?:\/\*[\s\S]*?\*\/\s*)*P_E0,/.test(ch);
+  let same = atAt && ids.P_COUNT === 71 && ids.P_E0 === 63;
   for (let id = 0; id < 71; id++) same = same && !!E.lockable(id, 63) === !!lockableC(id);
   for (let id = 0; id < 61; id++) same = same && !!E.lockable(id, 53) === (id >= 53 || !!lockableC(id));   /* (older firmware: E 53..60) */
   ok(same && /id <= P_LD_AMP \|\| id == P_SGATE \|\| \(id >= P_DIST && id <= P_REV\) \|\| id == P_GLIDE \|\| id == P_PAN/.test(sc)
@@ -1309,7 +1312,7 @@ function editorLivePro() {
   const X = E.LVX, ch = readFileSync(join(HERE, "../firmware/src/core.h"), "utf8");
   const ids = {};
   let n = 0;
-  for (const nm of (/enum \{\s*\/\* per-track parameters \*\/([^}]*)\}/.exec(ch) || [])[1].replace(/\/\*[\s\S]*?\*\//g, "").split(",").map((x) => x.trim()).filter(Boolean)) ids[nm] = n++;
+  for (const nm of (/enum \{\s*\/\* per-track parameters \*\/([^}]*)\}/.exec(ch) || [])[1].replace(/\/\*[\s\S]*?\*\//g, "").split(",").map((x) => x.trim()).filter((x) => x && x !== "P_AT")) ids[nm] = n++;
   const want = ["P_PAN", "P_TFLT", "P_REV", "P_DLY", "P_CHOR", "P_DIST", "P_ED_FLT", "P_ED_PIT", "P_ED_SHP", "P_ATK", "P_DEC", "P_SUS", "P_REL", "P_GLIDE",
     "P_LRATE", "P_LD_PIT", "P_LD_FLT", "P_LD_SHP", "P_LD_AMP", "P_ITYPE", "P_IA", "P_IB", "P_IC", "P_IMIX", "P_AMODE", "P_ARATE", "P_AOCT", "P_AGATE",
     "P_ASWING", "P_AHOLD", "P_AORDER"].map((k) => ids[k]);
