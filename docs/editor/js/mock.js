@@ -3,10 +3,10 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=1f01b5af";
-import { LNP, OFF, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong } from "./format.js?v=1f01b5af";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=4cc5a306";
+import { LNP, OFF, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong } from "./format.js?v=4cc5a306";
 
-const NENG = 12, PCOUNT = 71;
+const NENG = 12, PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0)
 const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
   ["CONVERSION", 125, 11, 1], ["HUIR DE HORA", 125, 11, 1], ["PARABIEN", 123, 2, 1], ["MAMA MIRA", 118, 2, 1],
   ["JORNALERO", 100, 0, 0], ["CANSADO", 113, 2, 1], ["HACIA FINAL", 140, 0, 0], ["OPORTUNIDAD", 103, 11, 1],
@@ -72,7 +72,7 @@ export function validObject(id, d) {
     if (d.length !== S.size && d.length !== S.sizeRmt && d.length !== S.sizeFad) return "setlist length";
     if (d.length === S.sizeFad) for (let i = 0; i < 8; i++) {          // (lnp_bk.c: a SOUND PARAM's id as LNP_FD_POK)
       const c = d[S.fad + i] & 31, id = (d[S.fad + i] >> 5) | (((d[S.fad + 8 + (i >> 1)] >> (4 * (i & 1))) & 15) << 3);
-      if (c >= 27 && !(id < 71 && (id >= 63 || (DESC0[id][0] !== 8 && DESC0[id][2] - DESC0[id][1] >= 16 && id !== 29)))) return "fader param";
+      if (c >= 27 && !(id < PCOUNT && (id >= PE0 || (DESC0[id][0] !== 8 && DESC0[id][2] - DESC0[id][1] >= 16 && id !== 29 && id !== 63)))) return "fader param";
     }
     if (v.getUint32(0, true) !== LNP.SET_MAGIC) return "magic";
     if (d[4] > LNP.SETMAX) return "n";
@@ -80,6 +80,7 @@ export function validObject(id, d) {
     if (d[6] > 16) return "show channel";
     if (d[S.ped + LNP.PA0] !== LNP.PED_OK) return "ped mark";
     if (d[S.ext] !== LNP.EXT_OK || d[S.ext + 1] > 3 || d[S.ext + 2] > 1) return "ext";
+    if (d[S.ext + 5] && (d[S.ext + 5] < 0x80 || d[S.ext + 5] > 0x82)) return "pad pressure";   // (cc2d037: SMK GLO > PADS)
     for (let k = 0; k < LNP.SONGS * LNP.SCN; k++) {
       const p = S.scn + k * LNP.SCN_SIZE;
       if (d[p] !== LNP.SCN_USED) continue;
@@ -106,16 +107,17 @@ function sampleHeader(h, data) {
 // the sound side, enough for the editor's sound page (js/sound.js): 4 tracks (3 synth + drums), DESC of ids 0..62 as
 // the firmware answers them (labels, ranges, enums), the engine's 8 as E1..E8 0..127 (the drum track's first: KIT),
 // 6 presets an engine, STATS (index 31 SHOW, 34 playing)
-const DESC0 = [[6,0,127,104,"LVL",""],[3,0,127,10,"ATK",""],[3,0,127,70,"DEC",""],[1,0,127,90,"SUS",""],[3,0,127,60,"REL",""],[2,-64,63,0,"FLT",""],[2,-64,63,0,"PIT",""],[2,-64,63,0,"SHP",""],[0,-64,63,0,"TRIM",""],[4,0,127,60,"RATE",""],[8,0,4,0,"WAVE","SIN/TRI/SAW/SQR/S&H"],[0,0,127,0,"PHS",""],[3,0,127,0,"FADE",""],[2,-64,63,0,"PIT",""],[2,-64,63,0,"FLT",""],[2,-64,63,0,"SHP",""],[1,0,127,0,"AMP",""],[8,0,15,0,"MODE","OFF/UP/DN/UPDN/RND/ORD"],[8,0,5,2,"RATE","1/4/1/8/1/16/1/32/8T/16T"],[0,1,4,1,"OCT",""],[1,1,127,64,"GATE",""],[14,0,100,0,"SWG",""],[1,0,127,127,"PROB",""],[8,0,2,0,"HOLD","OFF/ON/TGL"],[8,0,1,0,"ORD","NOTE/PLAY"],[10,0,11,0,"ROOT",""],[8,0,15,0,"SCL","CHR/MAJ/MIN/DOR/MIX/PEN"],[8,0,2,0,"QNT","OFF/SNAP/WHITE"],[7,-24,24,0,"TRN",""],[13,1,64,16,"LEN",""],[8,0,8,2,"DIV","1/4/1/8/1/16/1/32/8T/16T"],[14,0,100,0,"SWG",""],[1,1,127,64,"GATE",""],[1,0,127,0,"DST",""],[1,0,127,0,"CHO",""],[1,0,127,0,"DLY",""],[1,0,127,0,"REV",""],[8,0,3,0,"VCE","POLY/MONO/LEG/UNI"],[3,0,127,0,"GLD",""],[2,-64,63,0,"PAN",""],[8,0,1,0,"MUTE","OFF/ON"],[8,0,1,0,"GLMOD","RATE/TIME"],[8,0,2,0,"PRIO","LAST/LOW/HIGH"],[8,0,1,0,"ALLOC","ROT/REUSE"],[0,0,127,40,"DTUNE",""],[8,0,2,0,"SLCR","OFF/GATE/STUT"],[0,1,16,1,"PAT",""],[8,0,5,1,"RATE","1/8/1/16/1/32/8T/16T/32T"],[1,0,127,127,"DEPTH",""],[8,0,5,0,"CHORD","OFF/TRIAD/7TH/9TH/SUS4/POWER"],[15,-64,63,0,"FILT",""],[0,-60,60,0,"STRUM",""],[8,0,1,0,"VLEAD","OFF/ON"],[8,0,8,0,"INSRT","OFF/SOFT/HARD/FOLD/FUZZ/CRUSH"],[1,0,127,64,"INS","A"],[1,0,127,96,"INS","B"],[1,0,127,96,"INS","C"],[1,0,127,127,"MIX",""],[8,0,2,0,"TYPE","LP/BP/HP"],[8,0,1,0,"ESYNC","OFF/ON"],[8,0,10,0,"SYNC","OFF/4BAR/2BAR/1BAR/1/2/1/4"],[8,0,1,0,"TRIG","NOTE/FREE"],[8,0,1,0,"POL","BI/UNI"]];
+const DESC0 = [[6,0,127,104,"LVL",""],[3,0,127,10,"ATK",""],[3,0,127,70,"DEC",""],[1,0,127,90,"SUS",""],[3,0,127,60,"REL",""],[2,-64,63,0,"FLT",""],[2,-64,63,0,"PIT",""],[2,-64,63,0,"SHP",""],[0,-64,63,0,"TRIM",""],[4,0,127,60,"RATE",""],[8,0,4,0,"WAVE","SIN/TRI/SAW/SQR/S&H"],[0,0,127,0,"PHS",""],[3,0,127,0,"FADE",""],[2,-64,63,0,"PIT",""],[2,-64,63,0,"FLT",""],[2,-64,63,0,"SHP",""],[1,0,127,0,"AMP",""],[8,0,15,0,"MODE","OFF/UP/DN/UPDN/RND/ORD"],[8,0,5,2,"RATE","1/4/1/8/1/16/1/32/8T/16T"],[0,1,4,1,"OCT",""],[1,1,127,64,"GATE",""],[14,0,100,0,"SWG",""],[1,0,127,127,"PROB",""],[8,0,2,0,"HOLD","OFF/ON/TGL"],[8,0,1,0,"ORD","NOTE/PLAY"],[10,0,11,0,"ROOT",""],[8,0,15,0,"SCL","CHR/MAJ/MIN/DOR/MIX/PEN"],[8,0,2,0,"QNT","OFF/SNAP/WHITE"],[7,-24,24,0,"TRN",""],[13,1,64,16,"LEN",""],[8,0,8,2,"DIV","1/4/1/8/1/16/1/32/8T/16T"],[14,0,100,0,"SWG",""],[1,1,127,64,"GATE",""],[1,0,127,0,"DST",""],[1,0,127,0,"CHO",""],[1,0,127,0,"DLY",""],[1,0,127,0,"REV",""],[8,0,3,0,"VCE","POLY/MONO/LEG/UNI"],[3,0,127,0,"GLD",""],[2,-64,63,0,"PAN",""],[8,0,1,0,"MUTE","OFF/ON"],[8,0,1,0,"GLMOD","RATE/TIME"],[8,0,2,0,"PRIO","LAST/LOW/HIGH"],[8,0,1,0,"ALLOC","ROT/REUSE"],[0,0,127,40,"DTUNE",""],[8,0,2,0,"SLCR","OFF/GATE/STUT"],[0,1,16,1,"PAT",""],[8,0,5,1,"RATE","1/8/1/16/1/32/8T/16T/32T"],[1,0,127,127,"DEPTH",""],[8,0,5,0,"CHORD","OFF/TRIAD/7TH/9TH/SUS4/POWER"],[15,-64,63,0,"FILT",""],[0,-60,60,0,"STRUM",""],[8,0,1,0,"VLEAD","OFF/ON"],[8,0,8,0,"INSRT","OFF/SOFT/HARD/FOLD/FUZZ/CRUSH"],[1,0,127,64,"INS","A"],[1,0,127,96,"INS","B"],[1,0,127,96,"INS","C"],[1,0,127,127,"MIX",""],[8,0,2,0,"TYPE","LP/BP/HP"],[8,0,1,0,"ESYNC","OFF/ON"],[8,0,10,0,"SYNC","OFF/4BAR/2BAR/1BAR/1/2/1/4"],[8,0,1,0,"TRIG","NOTE/FREE"],[8,0,1,0,"POL","BI/UNI"],[0,-8192,8191,4133,"AT",""]];
 const descOf = (t, id) => {
-  if (id < 63) { const [fmt, min, max, def, label, n] = DESC0[id]; const names = n ? n.split("/") : []; while (fmt === 8 && names.length < max - min + 1) names.push("V" + names.length); return { fmt, min, max, def, label, names }; }
-  if (t === 3 && id === 63) return { fmt: 8, min: 0, max: 9, def: 0, label: "KIT", names: Array.from({ length: 10 }, (_, i) => "KIT " + i) };
-  return { fmt: 1, min: 0, max: 127, def: 64, label: "E" + (id - 62), names: [] };
+  if (id < PE0) { const [fmt, min, max, def, label, n] = DESC0[id]; const names = n ? n.split("/") : []; while (fmt === 8 && names.length < max - min + 1) names.push("V" + names.length); return { fmt, min, max, def, label, names }; }
+  if (t === 3 && id === PE0) return { fmt: 8, min: 0, max: 9, def: 0, label: "KIT", names: Array.from({ length: 10 }, (_, i) => "KIT " + i) };
+  return { fmt: 1, min: 0, max: 127, def: 64, label: "E" + (id - PE0 + 1), names: [] };
 };
-const v14 = (v) => { const x = v + 8192; return [x & 127, x >> 7]; };
+const v14 = (v) => { const x = Math.max(0, Math.min(16383, v + 8192));   // (ed_v clamps)
+  return [x & 127, x >> 7]; };
 const str = (t) => [...Array.from(t, (c) => c.charCodeAt(0)), 0];
 function soundSide(dev) {
-  const fresh = (t) => ({ engine: t === 3 ? 12 : t, preset: 0, p: Array.from({ length: 71 }, (_, i) => descOf(t, i).def) });
+  const fresh = (t) => ({ engine: t === 3 ? 12 : t, preset: 0, p: Array.from({ length: PCOUNT }, (_, i) => descOf(t, i).def) });
   dev.trk = [0, 1, 2, 3].map(fresh); dev.sel = 0;
   return (cmd, r, a, reply) => {
     const T = dev.trk;
@@ -123,7 +125,7 @@ function soundSide(dev) {
       case 27: if (a.length && a[0] < 4) dev.sel = a[0]; reply(27, [dev.sel, 4, ...T.flatMap((x) => [x.engine, x.preset, ...v14(x.p[0]), 0, 0]), 0]); return true;
       case 29: { const x = T[a[0]]; if (!x) return true; reply(29, [a[0], x.engine, x.preset, ...x.p.flatMap(v14)]); return true; }
       case 31: {
-        const x = T[a[0]], id = a[1]; if (!x || id >= 71) return true;
+        const x = T[a[0]], id = a[1]; if (!x || id >= PCOUNT) return true;
         if (a.length >= 4) { const d = descOf(a[0], id), v = (a[2] | (a[3] << 7)) - 8192; x.p[id] = Math.max(d.min, Math.min(d.max, v)); }
         reply(31, [a[0], id, ...v14(x.p[id])]); return true;
       }
@@ -131,7 +133,7 @@ function soundSide(dev) {
         const x = T[dev.sel]; if (a[0] >= 12 || dev.sel === 3) return true;
         const keep = [0, 39, 40, 25, 26, 27, 28, 29, 30, 31, 32, 49, 50, 51, 52].map((i) => [i, x.p[i]]);
         x.engine = a[0]; x.preset = Math.min(a[1], 5);
-        x.p = x.p.map((_, i) => (i >= 63 ? (x.engine * 7 + x.preset * 11 + i) % 128 : descOf(dev.sel, i).def));
+        x.p = x.p.map((_, i) => (i >= PE0 ? (x.engine * 7 + x.preset * 11 + i) % 128 : descOf(dev.sel, i).def));
         for (const [i, v] of keep) x.p[i] = v;
         reply(8, [x.engine, x.preset]); return true;
       }
@@ -159,7 +161,7 @@ export function makeMockDevice(opts = {}) {
       case CMD.INFO: {
         const s = (t) => [...Array.from(t, (c) => c.charCodeAt(0)), 0];
         const engines = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];
-        reply(CMD.INFO, [...s("FELUCCA SLOOP 2.8.5"), NENG, PCOUNT, 45, 64, 63, ...engines.flatMap(s), 4, 12,
+        reply(CMD.INFO, [...s("FELUCCA SLOOP 2.8.5"), NENG, PCOUNT, 45, 64, PE0, ...engines.flatMap(s), 4, 12,
           ...(opts.legacy ? [] : [opts.lnp ?? 1, LNP.VER, 3, ...(opts.board != null ? [opts.board] : [])])]);
         return;
       }

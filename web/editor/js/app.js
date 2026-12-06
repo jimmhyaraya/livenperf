@@ -2,14 +2,14 @@
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
 import { STR } from "./i18n.js";
 import { Store } from "./store.js";
-import { patDur, patSteps } from "./format.js";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js";
 import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js";
 import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js";
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 import * as BK from "./backup.js";
 import { SoundEditor, groupsFor } from "./sound.js";
 
-export const EDITOR_VERSION = "0.3.4";
+export const EDITOR_VERSION = "0.4.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -232,7 +232,7 @@ function editorFor() {
 async function soundMeta() {
   const d = sed.d, se = sed.se;
   sed.names = d.kind === 1 ? await se.presetNames(d.engine) : null;
-  sed.desc = await se.describe(d.kind === 2 ? st.info.nengines : d.engine, groupsFor(d.kind, st.info.pe0).flatMap((g) => g[1]));
+  sed.desc = await se.describe(d.kind === 2 ? st.info.nengines : d.engine, groupsFor(d.kind, st.info.pe0, AT_UI && st.info.board === 1).flatMap((g) => g[1]));
 }
 function soundOpen(s, k, fresh = false, t = null) {
   if (!dev || !st.info) { sayK("soundNeedsDevice", null, "warn"); return; }
@@ -240,6 +240,7 @@ function soundOpen(s, k, fresh = false, t = null) {
     await soundClose1();
     const d = s.snd[k];
     if (t == null) { const u = st.setobj.scn[s.slot].find((c) => c.used && c.snd.includes(k)); t = d.kind === 2 ? 3 : u ? u.snd.indexOf(k) : 0; }
+    if (songToNp(s, st.info.pcount)) touched();          // (a song from before 0.6: its sounds to today's parameters, as the unit does)
     d.np = s.np || st.info.pcount;
     sed = { slot: s.slot, k, d, t, se: editorFor(), busy: true, snap: structuredClone(d) };
     render();
@@ -322,6 +323,14 @@ function soundEditor(s) {
     });
   };
   const ctl = (id) => {
+    if (id === P_AT && st.info.pe0 > P_AT) {               // AFTERTOUCH: one packed value, three fields
+      const a = atUnpack(d.p[id]), put = (ch) => { const v = atPack({ ...atUnpack(d.p[id]), ...ch }); d.p[id] = v; live(id, v); };
+      const f = (label, input) => h("label", { class: "f" }, h("span", {}, label), input);
+      return [f(T("atSens"), sel([[0, T("off")], ...Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)])], a.sens, (v) => { put({ sens: v }); })),
+        f(T("atDest"), sel(AT_DEST.map((n, i) => [i, n]), a.dest, (v) => { put({ dest: v }); })),
+        h("label", { class: "f knob" }, h("span", {}, T("atAmt"), " ", h("output", {}, String(a.amt))),
+          h("input", { type: "range", min: -64, max: 63, value: a.amt, oninput: (e) => { e.target.previousSibling.lastChild.textContent = e.target.value; put({ amt: +e.target.value }); } }))];
+    }
     const q = sed.desc[id];
     if (!q || !q.label || q.max <= q.min) return null;
     const v = d.p[id];
@@ -331,7 +340,7 @@ function soundEditor(s) {
       h("input", { type: "range", min: q.min, max: q.max, value: v, oninput: (e) => { out.textContent = e.target.value + (q.unit ? " " + q.unit : ""); live(id, +e.target.value); } }));
   };
   const titles = sed.names ? sed.names.titles : [];
-  const groups = groupsFor(d.kind, st.info.pe0).flatMap(([g, ids]) => (g === "gEngine" ? [[titles[0] || T("gEngine"), ids.slice(0, 4)], [titles[1] || T("gEngine"), ids.slice(4)]] : [[T(g), ids]]));
+  const groups = groupsFor(d.kind, st.info.pe0, AT_UI && st.info.board === 1).flatMap(([g, ids]) => (g === "gEngine" ? [[titles[0] || T("gEngine"), ids.slice(0, 4)], [titles[1] || T("gEngine"), ids.slice(4)]] : [[T(g), ids]]));
   const reload = (f) => sq(async () => { sed.busy = true; render(); await f(); await soundMeta(); sed.busy = false; render(); });
   const pick = (engine, preset) => reload(async () => {
     const old = sed.names && sed.names.list[d.preset];
@@ -347,7 +356,7 @@ function soundEditor(s) {
       d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("engine")), sel(st.info.engines.map((n, i) => [i, n]), d.engine, (e) => pick(e, 0))) : null,
       d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("preset")), sel(sed.names.list.map((n, i) => [i, n]), d.preset, (p) => pick(d.engine, p))) : null,
       d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("playsOn")), sel([0, 1, 2].map((t) => [t, T("track", { n: t + 1 })]), sed.t, (t) => { const k = sed.k; sq(async () => { await soundClose1(); }); soundOpen(s, k, false, t); })) : null),
-    groups.map(([title, ids]) => { const c = ids.map(ctl).filter(Boolean); return c.length ? h("fieldset", { class: "pg" }, h("legend", {}, title), c) : null; }),
+    groups.map(([title, ids]) => { const c = ids.flatMap((id) => ctl(id) || []); return c.length ? h("fieldset", { class: "pg" }, h("legend", {}, title), c) : null; }),
     d.kind === 1 ? patEditor(s, sed.k, d) : null,
     h("div", { class: "row" },
       h("button", { class: "small", onclick: () => reload(async () => { Object.assign(d, structuredClone(sed.snap)); await se.load(d); }) }, T("revert")),
@@ -400,6 +409,7 @@ function midiChannels(so) {
   ];
 }
 // the SMK-37's 4 faders x 2 banks (setlist object V5, shown only when INFO says SMK-37): destination, track, number
+const AT_UI = true;                                      // (P_AT's three fields; the SMK-37 only)
 let fadNames = null;                                     // (SOUND PARAM's choices, from the unit's DESC: once)
 const P_SLEN = 29;                                       // (the P_* order never changes: Core Developer)
 function fadParamNames() {
@@ -408,7 +418,7 @@ function fadParamNames() {
   const se = editorFor(), ids = Array.from({ length: st.info.pe0 }, (_, i) => i);
   sq(async () => {                                       // (as LNP_FD_POK: no list of names, a range of 16 or more, not LEN)
     const d = await se.describe(0, ids);
-    for (const i of ids) if (d[i] && d[i].label && !d[i].names.length && d[i].max - d[i].min >= 16 && i !== P_SLEN) fadNames[i] = d[i].label;
+    for (const i of ids) if (d[i] && d[i].label && !d[i].names.length && d[i].max - d[i].min >= 16 && i !== P_SLEN && i !== P_AT) fadNames[i] = d[i].label;
     render();
   });
 }

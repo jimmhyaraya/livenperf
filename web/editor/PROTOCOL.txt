@@ -23,6 +23,9 @@ request). LIVEnPERF adds:
               A = 13-16 (LEVEL T1, T2, T3, DR), B = 2-5. The editor writes only the positions the person changed.
               A V4 object (3,828 B) written to a V5 unit keeps the unit's faders (firmware); opening a file without
               faders in the editor keeps the unit's too.
+              ext[5], ext[6] (cc2d037, same size): the SMK's pad pressure in PLAY (GLO > PADS): ext[5] = 0x80 |
+              destination (0 OFF, 1 FILTER, 2 VIBRATO), ext[6] amount 0..127; ext[5] = 0 the factory's (FILTER 64);
+              other values rc 2. The editor keeps both as they came from the unit (it does not show them yet).
      41 + b   song bank b (b = 0..8): songs 3b, 3b+1, 3b+2, 3 x lnp_song_t = 3,840 B. An empty song is all zeros.
    BK_LIST lists 40..49 (length 0: never saved). Before its snapshot the FM-1 saves what is pending (stopped and not
    in SHOW only).

@@ -10,6 +10,12 @@
 #define LNP_T_WIN 60000u                                 /* (ms) */
 #define LNP_T_NMK 16u
 #define LNP_T_KEYS 0x7FFFFFFu                            /* (27 keys, fm1_in.notes) */
+#if BOARD_SMK37
+#define LNP_T_NBX 4u                                     /* BUTTONS' bits NB.. : KNOB BANK, FADER BANK, <, > (SMK ids 0..3) */
+#else
+#define LNP_T_NBX 0u
+#endif
+#define LNP_T_PHYS(b) ((b) < NB ? (uint32_t)panel.btn[b] : (b) - NB)
 #ifndef LNP_TEST_H
 static uint32_t lnp_t_wdt;                               /* (the FM-1's: lnp_test.h, the feeding wrapped) */
 #endif
@@ -79,6 +85,21 @@ static void lnp_t_klat(uint32_t k)                       /* lnp_on_key_down (aud
     (void)k;
 #endif
 }
+#if BOARD_SMK37
+static void lnp_t_plat(uint32_t p)                       /* lnp_on_ext_pad (audio side): a pad's note starts now */
+{
+#if LNP_HW
+    uint32_t tk = smk_t_pstart[p & 15u];
+    if (!lnp_t_on || p >= 16u || !tk || fm1_ticks() - tk > 60000u * FM1_TICKS_PER_US)
+        return;                                          /* (no hit seen, or a stale one) */
+    smk_t_pstart[p] = 0;
+    lnp_t_mark_at(8u, 64u + p, tk / FM1_TICKS_PER_US);   /* (KEY / SOUND of code 64 + pad: from its first sample) */
+    lnp_t_mark_at(9u, 64u + p, (lnp_t_h0 + LNP_T_HALF_TK + lnp_t_bk * LNP_T_CTL_TK) / FM1_TICKS_PER_US);
+#else
+    (void)p;
+#endif
+}
+#endif
 #if FELUCCA_FLASH
 static int lnp_t_st_save(uint32_t obj, const void *p, uint32_t n)   /* every st_save (felucca.c): capped while unlocked */
 {
@@ -98,13 +119,13 @@ static int lnp_t_st_save(uint32_t obj, const void *p, uint32_t n)   /* every st_
 static void lnp_t_apply(void)                            /* what is held: the asked, and the pressed not yet seen down */
 {
     uint32_t b, m = 0;
-    for (b = 0; b < NB; b++)
-        if (((lnp_t_bpend >> b) & 1u) && ((fm1_in.buttons >> panel.btn[b]) & 1u))
+    for (b = 0; b < NB + LNP_T_NBX; b++)
+        if (((lnp_t_bpend >> b) & 1u) && ((fm1_in.buttons >> LNP_T_PHYS(b)) & 1u))
             lnp_t_bpend &= ~(1u << b);
     lnp_t_kpend &= ~fm1_in.notes;
-    for (b = 0; b < NB; b++)
+    for (b = 0; b < NB + LNP_T_NBX; b++)
         if (((lnp_t_btn | lnp_t_bpend) >> b) & 1u)
-            m |= 1u << panel.btn[b];
+            m |= 1u << LNP_T_PHYS(b);
     lnp_t_bm = m;                                        /* (ui_input.c remote_poll: with the MIDI remote's) */
 #if LNP_HW
     fm1_remote_keys = lnp_t_key | lnp_t_kpend;           /* (fm1_input.h: read as closed by the debounce) */
@@ -124,6 +145,12 @@ static void lnp_t_lock(void)
     fm1_in.notes = 0;
 #endif
     lnp_dh_on = 0;
+#if BOARD_SMK37 && LNP_HW
+    smk_t_pads = 0;                                      /* (the pads TEST held: let go by the next scan) */
+    if ((smk_t_fad[0] & smk_t_fad[1] & smk_t_fad[2] & smk_t_fad[3]) != 0xFFu)
+        lnp_fquiet = (fm1_ms + 60u) | 1u;
+    smk_t_fad[0] = smk_t_fad[1] = smk_t_fad[2] = smk_t_fad[3] = 0xFFu;
+#endif
     ui.force = 1;                                        /* (TEST off the header) */
 }
 static void lnp_t_poll(void)                             /* lnp_poll, the main loop */
@@ -146,7 +173,7 @@ static void lnp_t_poll(void)                             /* lnp_poll, the main l
             if (fm1_in.raw[p] & 0x60u)
                 real = 1;
         for (p = 0; p < SMK_NPAD; p++)
-            if (fm1_in.pad_st[p])
+            if (fm1_in.pad_st[p] && !((smk_t_pon >> p) & 1u))
                 real = 1;
 #else
         for (p = 0; p < FM1_NCOL; p++)
@@ -214,6 +241,20 @@ static void lnp_t_state(void)
     ed_b(lnp_play), ed_b(lnp_pedset), ed_b(lnp_multi), ed_b(!lnp_mpc_off);
     for (i = 0; i < LNP_RC; i++)
         ed_b(lnp_rch[i]);
+#if BOARD_SMK37
+    ed_b('S');                                           /* (the SMK-37's: its pads, faders and pressure) */
+    ed_b(lnp_smk_play), ed_b(lnp_fbank), ed_b(lnp_pdepth & 127u), ed_b(lnp_pwet & 127u),
+        ed_b((uint32_t)TSEL->p[P_AT] & 127u), ed_b(((uint32_t)TSEL->p[P_AT] >> 7) & 127u);   /* (the sound's AFTERTOUCH) */
+    ed_b(song.sel & 127u);
+    for (i = 0; i < NTRK; i++)
+        ed_b((uint8_t)clamp(trk[i].p[P_LEVEL], 0, 127));
+    ed_b((uint8_t)clamp(song.g[G_FILT] + 64, 0, 127)), ed_b(lnp_fcaught & 15u), ed_b(lnp_pp_at & 127u);
+    ed_b(lnp_qscn & 127u), ed_b(lnp_smk_muted & 15u), ed_b(lnp_smk_stage);
+    for (i = 0; i < 4u; i++)
+        ed_b(fm1_in.fader[i] & 127u);
+    for (i = 0; i < NTRK; i++)
+        ed_b(trk[i].p[P_MUTE] ? 1u : 0u);
+#endif
 }
 static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 98's reply */
 {
@@ -247,7 +288,7 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 9
         break;
     case 2:                                              /* BUTTONS: B_* labels held */
         if (na < 6u || lnp_t_watch) { rc = 1; break; }
-        v = lnp_t_u35(a + 1) & ((1u << NB) - 1u);
+        v = lnp_t_u35(a + 1) & ((1u << (NB + LNP_T_NBX)) - 1u);
         lnp_t_bpend |= v & ~lnp_t_btn;
         lnp_t_btn = v;
         lnp_t_apply();
@@ -283,6 +324,19 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 9
         lnp_t_cap = lnp_t_u35(a + 1);
         lnp_t_full = 0;
         break;
+#if BOARD_SMK37 && LNP_HW
+    case 11:                                             /* PADS: u35 mask held, velocity, pressure */
+        if (na < 8u || lnp_t_watch) { rc = 1; break; }
+        smk_t_pvel = a[6] ? a[6] : 1u, smk_t_ppress = a[7];
+        smk_t_pads = (uint16_t)lnp_t_u35(a + 1);
+        break;
+    case 12:                                             /* FADER: n, on, value (on 0: the real one again) */
+        if (na < 4u || a[1] > 3u) { rc = 1; break; }
+        smk_t_fad[a[1]] = a[2] ? a[3] & 127u : 0xFFu;
+        if (!a[2])                                       /* (the real one again: caught again where it is, not jumped to) */
+            lnp_fquiet = (fm1_ms + 60u) | 1u;
+        break;
+#endif
     case 10:                                             /* WATCH: the marks while the person plays */
         lnp_t_watch = 1;
         lnp_t_btn = lnp_t_bpend = lnp_t_key = lnp_t_kpend = 0;

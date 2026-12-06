@@ -127,15 +127,16 @@ int main(void)
     uint32_t i, t;
     int bad = 0, ok;
 
-    bad += check("layout: P_CHORD, P_TFLT, P_STRUM, P_VLEAD, then the ten of 2.6 just before P_E0 (63), P_COUNT = format 5's + 10",
+    bad += check("layout: P_CHORD, P_TFLT, P_STRUM, P_VLEAD, the ten of 2.6, P_AT (LIVEnPERF 0.6) just before P_E0 (64), P_COUNT = format 5's + 11",
                  P_CHORD + 1 == P_TFLT && P_TFLT + 1 == P_STRUM && P_STRUM + 1 == P_VLEAD && P_VLEAD + 1 == P_ITYPE &&
-                 P_LPOL + 1 == P_E0 && P_E0 == 63 && P_COUNT == PROJ_NP_V5 + 10u && PROJ_NP_V5 == PROJ_NP_V4 + 3u &&
+                 P_LPOL + 1 == P_AT && P_AT + 1 == P_E0 && P_E0 == 64 && P_COUNT == PROJ_NP_V5 + 11u && PROJ_NP_V5 == PROJ_NP_V4 + 3u &&
                  PROJ_NP_V4 == PROJ_NP_V3 + 1u && P_SLDEPTH + 1 == P_CHORD);
-    bad += check("format 6 fits one flash object (3816 of 3840 bytes); 4 slots fit .noinit (with panel, settings, dbg, bootguard)",
-                 sizeof(project_t) <= 3840u && 4u * sizeof(project_t) <= 0x3D50u - 256u && sizeof(project_t) == 3816u);
+    bad += check("format 7 fits one flash object (3824 of 3840 bytes; format 6 3816); 4 slots fit .noinit (with panel, settings, dbg, bootguard)",
+                 sizeof(project_t) <= 3840u && 4u * sizeof(project_t) <= 0x3D50u - 256u && sizeof(project_t) == 3824u &&
+                 sizeof(project_v6_t) == 3816u);
     {   /* every 2.6 parameter's range fits its byte */
         uint32_t k, fits = 1;
-        for (k = P_ITYPE; k < P_E0; k++) fits &= TP[k].min >= 0 && TP[k].max <= 255;
+        for (k = P_ITYPE; k < P_AT; k++) fits &= TP[k].min >= 0 && TP[k].max <= 255;
         bad += check("format 6: the 2.6 parameters fit a byte each (0..255)", fits);
     }
 
@@ -314,6 +315,56 @@ int main(void)
                  pt_get(&q2.t[1], P_ITYPE) == 4 && pt_get(&q2.t[1], P_IMIX) == 90 && pt_get(&q2.t[TRK_DRUM], P_ITYPE) == 2 &&
                  pt_get(&q2.t[0], P_LSYNC) == 5 && pt_get(&q2.t[0], P_ESYNC) == 1 && pt_get(&q2.t[0], P_FTYPE) == 2);
 
+    /* a FUN6 image (SLOOP 2.6 .. LIVEnPERF 0.5) -> FUN7: the same, P_AT at its default, a lock on P_E0.. one up */
+    {
+        static project_v6_t v6;
+        memset(&v6, 0, sizeof v6);
+        v6.magic = PROJ_MAGIC_V6, v6.size = sizeof v6, v6.sel = 1, v6.drdly = 33;
+        memcpy(v6.g, q.g, sizeof v6.g);
+        for (t = 0; t < NTRK; t++) {
+            for (i = 0; i < PROJ_NC6; i++)
+                v6.t[t].p[i] = (int16_t)(t * 7 + i);
+            for (i = 0; i < 8u; i++)
+                v6.t[t].e[i] = (int16_t)(200 + t * 10 + i);
+            for (i = 0; i < PROJ_NX_V6; i++)
+                v6.t[t].x[i] = (uint8_t)(t + i + 1);
+            v6.t[t].engine = (uint8_t)(t + 1), v6.t[t].preset = (uint8_t)(9 + t);
+            memcpy(v6.t[t].step, q.t[t].step, sizeof v6.t[t].step);
+            memcpy(v6.t[t].mf, q.t[t].mf, sizeof v6.t[t].mf);
+            for (i = 0; i < NLOCK; i++)
+                v6.t[t].lock[i].step = LOCK_FREE;
+        }
+        v6.t[2].lock[0].step = 5, v6.t[2].lock[0].param = 63 + 2, v6.t[2].lock[0].val = 11;   /* format 6's P_E2 */
+        v6.t[2].lock[1].step = 6, v6.t[2].lock[1].param = P_IA, v6.t[2].lock[1].val = 40;
+        v6.sum = proj_hash(&v6, sizeof v6 - 4u);
+        memcpy(&buf, &v6, sizeof v6);
+        ok = proj_import(&q2, &buf, (int)sizeof v6) && proj_ok(&q2) && q2.magic == PROJ_MAGIC && q2.sel == 1 &&
+             q2.drdly == 33 && !memcmp(q2.g, v6.g, sizeof q2.g);
+        for (t = 0; t < NTRK; t++) {
+            for (i = 0; i < PROJ_NC6; i++)
+                ok &= pt_get(&q2.t[t], i) == (int16_t)(t * 7 + i);
+            for (i = 0; i < PROJ_NX_V6; i++)
+                ok &= pt_get(&q2.t[t], P_ITYPE + i) == (int16_t)(t + i + 1);
+            for (i = 0; i < 8u; i++)
+                ok &= pt_get(&q2.t[t], P_E0 + i) == (int16_t)(200 + t * 10 + i);
+            ok &= pt_get(&q2.t[t], P_AT) == TP[P_AT].def && q2.t[t].engine == t + 1 && q2.t[t].preset == 9 + t &&
+                  !memcmp(q2.t[t].step, v6.t[t].step, sizeof v6.t[t].step) && !memcmp(q2.t[t].mf, v6.t[t].mf, sizeof v6.t[t].mf);
+        }
+        ok &= q2.t[2].lock[0].param == P_E2 && q2.t[2].lock[0].val == 11 && q2.t[2].lock[1].param == P_IA &&
+              q2.t[2].lock[2].step == LOCK_FREE;
+        bad += check("FUN6 -> FUN7: as stored, AFTERTOUCH its default, a lock on E3 moved with it", ok);
+        pt_set(&q2.t[1], P_AT, -8192);
+        ok = pt_get(&q2.t[1], P_AT) == -8192 && LNP_AT_AMT(pt_get(&q2.t[1], P_AT)) == -64;
+        pt_set(&q2.t[1], P_AT, 8191);
+        ok &= pt_get(&q2.t[1], P_AT) == 8191 && LNP_AT_AMT(8191) == 63 && LNP_AT_SENS(8191) == 15u && LNP_AT_DST(8191) == 7u;
+        ok &= LNP_AT_PACK(5, LNP_AT_CUT, 32) == 4133 && TP[P_AT].def == 4133 && LNP_AT_PACK(10, 4, -64) == -8118;
+        pt_set(&q2.t[1], P_AT, TP[P_AT].def);
+        bad += check("FUN7: P_AT kept (-8192, 8191, the default 4133 = SENS 5 FILTER +32)", ok && pt_get(&q2.t[1], P_AT) == TP[P_AT].def);
+        v6.t[0].x[3] ^= 1u;
+        memcpy(&buf, &v6, sizeof v6);
+        bad += check("FUN6 with a bad checksum: refused", !proj_import(&q2, &buf, (int)sizeof v6));
+    }
+
     /* damaged / wrong size */
     v2.t[1].p[3]++;
     memcpy(&buf, &v2, sizeof v2);
@@ -452,8 +503,9 @@ int main(void)
          * SRC (4 bits), WHEN and DUCK (1), RATE (a byte), LEVEL and TONE + 64 (7 bits each) */
         uint32_t k;
         int ok = 1;
-        for (k = PROJ_NC6; k < P_E0; k++)
+        for (k = PROJ_NC6; k < P_AT; k++)
             ok &= TP[k].min >= 0 && TP[k].max <= 255;
+        ok &= TP[P_AT].min >= -8192 && TP[P_AT].max <= 8191;  /* (P_AT: two bytes, the editor's v14) */
         ok &= GP[G_TXSRC].min >= 0 && GP[G_TXSRC].max <= 15 && GP[G_TXWHEN].min >= 0 && GP[G_TXWHEN].max <= 1 &&
               GP[G_TXDUCK].min >= 0 && GP[G_TXDUCK].max <= 1 && GP[G_TXRATE].min >= 0 && GP[G_TXRATE].max <= 255 &&
               GP[G_TXLVL].min >= 0 && GP[G_TXLVL].max <= 127 && GP[G_TXTONE].min >= -64 && GP[G_TXTONE].max <= 63;

@@ -396,6 +396,25 @@ UI_SMALL static void lnp_pv_end(int give_back)
         sync_reload = 1;
 }
 
+/* a song stored with fewer parameters (np, before 0.6's P_AT) -> today's, every sound (by count, as up_params; one
+ * missing takes its default): a sound written into it is today's, the ones left as stored must be too */
+UI_SMALL static void lnp_song_np(lnp_song_t *s)
+{
+    uint32_t n, i, nc;
+    int16_t v[P_COUNT];
+    if (s->np == P_COUNT || s->np < 8u || s->np > UP_PMAX)
+        return;
+    nc = s->np - 8u;
+    for (n = 0; n < LNP_SND; n++) {
+        for (i = 0; i < P_E0; i++)
+            v[i] = i < nc ? s->snd[n].p[i] : TP[i].def;
+        for (i = 0; i < 8u; i++)
+            v[P_E0 + i] = s->snd[n].p[nc + i];
+        memcpy(s->snd[n].p, v, sizeof v);
+    }
+    s->np = P_COUNT;
+}
+
 UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as they are now -> s (its name kept) */
 {
     uint32_t i, j;
@@ -407,6 +426,8 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
     if (s->ver != LNP_VER) {                             /* (v1: the 8th sound's bytes, now the PAT notes' room) */
         memset(s->pat, 0, sizeof s->pat + sizeof s->plen + sizeof s->rsv2);
     }
+    if (s->used == LNP_USED)
+        lnp_song_np(s);                                  /* (the sounds not captured: today's layout too) */
     s->used = LNP_USED;
     s->ver = LNP_VER;
     s->np = P_COUNT;
@@ -433,10 +454,13 @@ UI_SMALL static void lnp_sound_to(track_t *t, const lnp_song_t *s, const lnp_snd
     if (is_drum(t)) {
         if (d->kind != LNP_SND_DRUM)
             return;
-        for (i = 0; i < P_COUNT; i++) {
+        for (i = 0; i < P_COUNT; i++) {                  /* (by count, as up_values: the kit the stored P_E0, 0.6's P_AT
+                                                          * before it; one missing keeps the track's) */
             const param_desc_t *pd = i == P_E0 ? &DRUM_KIT_DESC : i < P_E0 ? &TP[i] : 0;
-            v[i] = pd && i < s->np && (!param_kept(i) || i == P_LEVEL || i == P_PAN) ? (int16_t)clamp(d->p[i], pd->min, pd->max)
-                                                                              : t->p[i];   /* (the level too, as the synths') */
+            uint32_t k = i == P_E0 ? s->np - 8u : i;
+            v[i] = pd && s->np >= 8u && s->np <= UP_PMAX && k < s->np && (i == P_E0 || i < s->np - 8u) &&
+                           (!param_kept(i) || i == P_LEVEL || i == P_PAN) ? (int16_t)clamp(d->p[k], pd->min, pd->max)
+                                                                          : t->p[i];   /* (the level too, as the synths') */
         }
         fm1_irq_off();
         for (i = 0; i < P_COUNT; i++)

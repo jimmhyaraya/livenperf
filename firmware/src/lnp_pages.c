@@ -88,6 +88,7 @@ UI_SMALL static int lnp_put_snd(uint32_t n, uint32_t t)
         memset(bk[k % LNP_PER_BANK].pat, 0, sizeof bk->pat + sizeof bk->plen + sizeof bk->rsv2);
         bk[k % LNP_PER_BANK].ver = LNP_VER;
     }
+    lnp_song_np(&bk[k % LNP_PER_BANK]);                 /* (0.6: one sound today's, all of them) */
     if (t < NTRK)
         lnp_snd_from(&bk[k % LNP_PER_BANK].snd[n], t);
     else
@@ -568,6 +569,7 @@ UI_SMALL static void lnp_graph(uint32_t g)
     case GR_LRMT: lnp_graph_rmt(); break;
 #if BOARD_SMK37
     case GR_LFAD: lnp_graph_fad(); break;
+    case GR_LAT: lnp_graph_at(); break;
 #endif
     case GR_LMCH: lnp_graph_mch(); break;
     case GR_LTCH: lnp_graph_tch(); break;
@@ -884,6 +886,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
     case GR_LRMT: lnp_cols_rmt(g); break;
 #if BOARD_SMK37
     case GR_LFAD: lnp_cols_fad(); break;
+    case GR_LAT: lnp_cols_at(); break;
 #endif
     case GR_LMCH: lnp_cols_mch(); break;
     case GR_LTCH: lnp_cols_tch(); break;
@@ -1549,6 +1552,7 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
     case GR_LRMT: lnp_knob_rmt(g, slot, steps); break;
 #if BOARD_SMK37
     case GR_LFAD: lnp_knob_fad(slot, steps); break;
+    case GR_LAT: lnp_knob_at(slot, steps); break;
 #endif
     case GR_LMCH: lnp_knob_mch(slot, steps); break;
     case GR_LSETUP:                                      /* KNOB 1: the remote's knobs (ABS, REL 64, REL 2C) */

@@ -130,3 +130,13 @@ table.snd tr.sel td { background: rgba(255, 176, 0, .08); }
 .sed .chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--amber); color: var(--amber); border-radius: 4px; padding: 2px 4px 2px 8px; font-variant-numeric: tabular-nums; }
 .sed .chip.run { border-color: var(--line); color: var(--label); }
 .sed .chip .x { background: none; border: 0; color: inherit; padding: 0 4px; cursor: pointer; }
+/* the SMK-37's faders: on a phone each row wraps (position, then its controls) instead of widening the page */
+@media (max-width: 600px) {
+  table.fad thead { display: none; }
+  table.fad, table.fad tbody, table.fad td { display: block; }
+  table.fad tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  table.fad td { border: 0; padding: 0; }
+  table.fad td:first-child { flex-basis: 100%; }
+  table.fad td:empty { display: none; }
+  table.fad select, table.fad input { max-width: 100%; }
+}

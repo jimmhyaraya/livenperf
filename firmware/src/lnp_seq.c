@@ -383,10 +383,32 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 #undef lnp_on_rmt_msg
 #endif
 
+#if BOARD_SMK37
+/* MIDI out asked by the UI (the SMK-37's faders' CC, its pads' pressure): midi_out_event is the audio side's (its ring
+ * has one producer), so the UI's packets wait here and lnp_on_ui_req sends them, in order */
+#define LNP_UMQ 16u
+static volatile uint32_t lnp_umq[LNP_UMQ];
+static volatile uint8_t lnp_umq_w, lnp_umq_r;
+static void lnp_ui_midi(uint32_t pkt)                    /* the UI side: whole or dropped */
+{
+    uint8_t w = lnp_umq_w;
+    if ((uint8_t)(w - lnp_umq_r) >= LNP_UMQ)
+        return;
+    lnp_umq[w % LNP_UMQ] = pkt;
+    RING_PUBLISH();
+    lnp_umq_w = (uint8_t)(w + 1u);
+}
+#endif
 /* what the UI asked of the audio side (phase 8), before the tracks tick: REC's tap (a beat now), the pedal's latch (a
  * key held or let go) */
 static void lnp_on_ui_req(void)
 {
+#if BOARD_SMK37
+    while (lnp_umq_r != lnp_umq_w) {
+        midi_out_event(lnp_umq[lnp_umq_r % LNP_UMQ]);
+        lnp_umq_r = (uint8_t)(lnp_umq_r + 1u);
+    }
+#endif
     if (lnp_rsq) {
         lnp_rsq = 0;
         lnp_resync();

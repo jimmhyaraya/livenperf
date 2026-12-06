@@ -2091,6 +2091,30 @@ int main(void)
         trk[1].p[P_LEVEL] = (int16_t)(trk[1].p[P_LEVEL] > 50 ? 20 : 90);
         CHECK(lnp_unsaved(), "C11-2: the adopted sound edited: unsaved");
     }
+    {                                                    /* 0.6: a song stored before P_AT (np one less): its sounds
+                                                         * load by count, and a sound written into it brings them all */
+        uint32_t k = LNP_SONGS - 1u, b0 = k / LNP_PER_BANK, i;
+        lnp_song_t *bk = (lnp_song_t *)lnp_stage_buf(), *s;
+        int16_t e2;
+        lnp_show = 0;
+        song.playing = 0;
+        CHECK(lnp_put(k, 1) == 0 && lnp_song(k)->np == P_COUNT, "0.6: a song saved with today's count");
+        memcpy(bk, lnp_bank_xip[b0], sizeof(lnp_song_t) * LNP_PER_BANK);
+        s = &bk[k % LNP_PER_BANK];
+        for (i = 0; i < LNP_SND; i++) {                  /* (as 0.5 stored it: P_E0.. one place down, no P_AT) */
+            memmove(&s->snd[i].p[P_AT], &s->snd[i].p[P_E0], 8u * sizeof(int16_t));
+            s->snd[i].p[P_COUNT - 1u] = 0;
+        }
+        s->np = (uint8_t)(P_COUNT - 1u);
+        e2 = s->snd[2].p[P_AT + 2u];                     /* (sound 3's E3, where 0.5 kept it) */
+        CHECK(lnp_st_save(OBJ_SONG0 + b0, bk, sizeof(lnp_song_t) * LNP_PER_BANK) == 0, "0.6: a 0.5 song stored");
+        lnp_bank_find(b0);
+        CHECK(lnp_song(k)->np == P_COUNT - 1u, "0.6: the 0.5 song read as stored");
+        CHECK(lnp_put_snd(0, 0) == 0 && lnp_song(k)->np == P_COUNT && lnp_song(k)->snd[2].p[P_E0 + 2u] == e2 &&
+                  lnp_song(k)->snd[2].p[P_AT] == TP[P_AT].def,
+              "0.6: a sound stored into it: the others moved to today's (E3 %d, AT %d)", lnp_song(k)->snd[2].p[P_E0 + 2u],
+              lnp_song(k)->snd[2].p[P_AT]);
+    }
     {                                                    /* Jim J1, J3, J4 (QA's criteria, 2026-12-06) */
         char a[12], b[12];
         const char *u;

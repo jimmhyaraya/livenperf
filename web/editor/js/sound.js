@@ -15,15 +15,17 @@ export const DRUM_TRACK = 3;
 const KEPT = new Set([25, 26, 27, 28, 29, 30, 31, 32, 40, 49, 50, 51, 52]);
 const MIX = [0, 39];
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-// the panel's pages, by parameter id (P_* of core.h, P_COUNT 71, P_E0 63)
-export function groupsFor(kind, pe0 = 63) {
+// the panel's pages, by parameter id (P_* of core.h; 0.6: P_AT 63, P_E0 64, P_COUNT 72; before: P_E0 63, P_COUNT 71)
+// at: the sound's AFTERTOUCH (P_AT, packed: the editor shows it as three fields), on the SMK-37 (its pads' pressure)
+export function groupsFor(kind, pe0 = 64, at = false) {
   const fx = [...range(33, 36), ...range(53, 57)];
   if (kind === 2) return [["gKit", [pe0]], ["gMix", MIX], ["gFx", fx]];
   return [["gEngine", range(pe0, pe0 + 7)], ["gEnv", range(1, 8)], ["gLfo", [...range(9, 16), ...range(59, 62)]],
-    ["gArp", range(17, 24)], ["gVoice", [37, 38, 41, 42, 43, 44, 58]], ["gSlicer", range(45, 48)], ["gFx", fx], ["gMix", MIX]];
+    ["gArp", range(17, 24)], ["gVoice", [37, 38, 41, 42, 43, 44, 58]], ["gSlicer", range(45, 48)], ["gFx", fx], ["gMix", MIX],
+    ...(at && pe0 > 63 ? [["gAt", [63]]] : [])];
 }
 // the ids a sound carries to the FM-1 (and back)
-export function soundIds(kind, np, pe0 = 63) {
+export function soundIds(kind, np, pe0 = 64) {
   if (kind === 2) return [pe0, ...MIX, ...range(33, 36), ...range(53, 57)].filter((i) => i < np);
   return range(0, np - 1).filter((i) => !KEPT.has(i));
 }

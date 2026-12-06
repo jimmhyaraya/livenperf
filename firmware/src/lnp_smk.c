@@ -60,6 +60,94 @@ UI_SMALL static void lnp_smk_stage_leds(void)
 
 static uint8_t lnp_fbank;                         /* the faders' bank: 0 A, 1 B (below: the faders) */
 
+/* PLAY (KNOB BANK + FADER BANK): the 16 pads an instrument for the selected track, the bottom row first (left to right),
+ * then the top: a synth track's scale from its root, 16 degrees (C3 + ROOT, OCT, TRANS); the drums' 16 sounds.
+ * Velocity as the keys'. The notes in the audio block (seq.c ext_keys_block -> lnp_on_ext_pad: SMK_EXT_DAW + pad) */
+static uint8_t lnp_pp_note[SMK_NPAD], lnp_pp_trk[SMK_NPAD];   /* a pad's note + 1 (or its drum lane + 1), its track */
+static uint16_t lnp_pp_drum;                                 /* pads that hold a drum */
+#define LNP_PP_DEG(p) ((p) >= 8u ? (p) - 8u : (p) + 8u)       /* a pad's degree / drum lane, 0..15 */
+static uint32_t lnp_pp_root(const track_t *t)
+{
+    return (uint32_t)clamp(48 + t->p[P_ROOT] + 12 * song.octave + t->p[P_TRANS], 0, 103);
+}
+static void lnp_on_ext_pad(uint32_t k, uint32_t v)
+{
+    uint32_t p = k - SMK_EXT_DAW, sel = song.sel % NTRK, d, n, lvl;
+    track_t *t = &trk[sel];
+    if (p >= SMK_NPAD)
+        return;
+    d = LNP_PP_DEG(p);
+    if (!v) {                                            /* let go: what it played, wherever it is now */
+        if (!lnp_pp_note[p])
+            return;
+        n = lnp_pp_note[p] - 1u;
+        if ((lnp_pp_drum >> p) & 1u) {
+            midi_out_note(trk_midi_ch(TRK_DRUM), (uint32_t)LANE_NOTE[n & 15u], 0);
+        } else {
+            input_off(&trk[lnp_pp_trk[p] % NTRK], n);
+            midi_out_note(trk_midi_ch(lnp_pp_trk[p] % NTRK), n, 0);
+        }
+        lnp_pp_note[p] = 0, lnp_pp_drum &= (uint16_t)~(1u << p);
+        return;
+    }
+    if (layer_now() != LY_PLAY || lnp_pp_note[p])
+        return;
+    LNP_T_PAD(p);
+    if (is_drum(t)) {
+        lvl = smk_vel_lvl(v);
+        lnp_pp_note[p] = (uint8_t)(d + 1u), lnp_pp_drum |= (uint16_t)(1u << p);
+        drum_input(d, lvl, 0, 1);
+        midi_out_note(trk_midi_ch(TRK_DRUM), (uint32_t)LANE_NOTE[d], lvl_vel(lvl, 100));
+        return;
+    }
+    n = scale_up(t, lnp_pp_root(t), d);
+    if (n > 127u)
+        return;
+    lnp_pp_note[p] = (uint8_t)(n + 1u), lnp_pp_trk[p] = (uint8_t)sel;
+    input_on(t, n, v);
+    midi_out_note(trk_midi_ch(sel), n, v);
+}
+/* PLAY's pressure: each track's, the hardest of its pads held, for its sound's AFTERTOUCH (P_AT, voice.c); the hardest
+ * of all as channel aftertouch on its MIDI channel (on a change, at most every 10 ms; 0 when let go) */
+static uint8_t lnp_pp_at, lnp_pp_ch = 0xFFu;           /* what was sent, on which channel */
+static uint32_t lnp_pp_at_t;
+UI_SMALL static void lnp_smk_pressure(void)
+{
+    uint32_t p, a = 0, ch = 0xFFu, t;
+    uint8_t at[NTRK] = {0};
+    for (p = 0; p < SMK_NPAD; p++)
+        if (lnp_pp_note[p] && !((lnp_pp_drum >> p) & 1u)) {
+            t = lnp_pp_trk[p] % NTRK;
+            if (fm1_in.pad_press[p] > at[t])
+                at[t] = fm1_in.pad_press[p];
+            if (fm1_in.pad_press[p] > a)
+                a = fm1_in.pad_press[p], ch = trk_midi_ch(t);
+        }
+    for (t = 0; t < NTRK; t++)
+        perf_at[t] = at[t];
+    if (a == lnp_pp_at || (a && fm1_ms - lnp_pp_at_t < 10u))
+        return;
+    if (!a)
+        ch = lnp_pp_ch;                                  /* (let go: 0 where it went) */
+    lnp_pp_at = (uint8_t)a, lnp_pp_at_t = fm1_ms, lnp_pp_ch = (uint8_t)ch;
+    if (ch <= 15u)
+        lnp_ui_midi(0x0Du | (0xD0u | ch) << 8 | a << 16);
+}
+UI_SMALL static void lnp_smk_play_leds(void)         /* the track's colour: the roots full, the rest dim; held white */
+{
+    const track_t *t = &trk[song.sel % NTRK];
+    const uint8_t *col = LNP_SMK_PAL[song.sel % NTRK];
+    uint32_t p, r = lnp_pp_root(t) % 12u;
+    for (p = 0; p < SMK_NPAD; p++) {
+        if (fm1_in.pad_st[p] & 0x80u)
+            padled_set(p, 200, 200, 200);
+        else if (is_drum(t))
+            lnp_smk_dim(p, col, 2u);
+        else
+            lnp_smk_dim(p, col, scale_up(t, lnp_pp_root(t), LNP_PP_DEG(p)) % 12u == r ? 0u : 3u);
+    }
+}
+
 /* ui_leds (ui_input.c) hands over its picture: one byte per id, buttons 0..18, the note keys LED_KEY(k) */
 UI_SMALL static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl)
 {
@@ -69,6 +157,11 @@ UI_SMALL static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const ui
         fm1_led[c] = nl[c];
     fm1_led[SMK_BTN_FADER_BANK] = lnp_fbank;       /* (lit: the faders' bank B) */
     smk_pad_piano = 0, smk_pad_grid = 0, smk_pad_drums = 0, smk_pad_steps = 0, smk_pad_daw = 0;
+    if (lnp_smk_play && layer_now() == LY_PLAY && !ui.menu) {   /* (a layer held: its pads, as before) */
+        smk_pad_daw = 1;
+        lnp_smk_play_leds();
+        return;
+    }
     if (lnp_smk_stage) {
         lnp_smk_stage_leds();
         return;
@@ -187,7 +280,7 @@ static const char *const LNP_FTN[NTRK + 1u] = {"SEL", "T1", "T2", "T3", "DR"};
 _Static_assert(NTRK + 1u == 5u && LNP_FD_CPRM == 27u, "lnp_song.c: the codes' tracks");
 static uint8_t lnp_fsel, lnp_fcaught, lnp_fok, lnp_fbtn;
 static uint8_t lnp_fprev[4], lnp_flast[4];
-static uint32_t lnp_fsig, lnp_fmsg;
+static uint32_t lnp_fsig, lnp_fmsg, lnp_fquiet;            /* (quiet: until then nothing read; TEST's fader let go) */
 
 static uint32_t lnp_fd_code(uint32_t i)
 {
@@ -309,7 +402,7 @@ static void lnp_fd_set(uint32_t i, uint32_t v)
         break;
     case LNP_FD_CC:
         if (lnp_cch >= 1u && lnp_cch <= 16u)
-            midi_out_event(0x0Bu | (0xB0u | (lnp_cch - 1u)) << 8 | (uint32_t)lnp_fd_arg(i) << 16 | v << 24);
+            lnp_ui_midi(0x0Bu | (0xB0u | (lnp_cch - 1u)) << 8 | (uint32_t)lnp_fd_arg(i) << 16 | v << 24);
         str_cpy(b, "CC ", sizeof b), fmt_int(b + 3, lnp_fd_arg(i));
         break;
     default:
@@ -338,12 +431,21 @@ UI_SMALL static void lnp_faders(void)
             return;
         lnp_fok = 1, lnp_fsig = ~0u;
     }
+    if (lnp_fquiet) {                                    /* (then every fader caught again where it is) */
+        if ((int32_t)(fm1_ms - lnp_fquiet) < 0)
+            return;
+        lnp_fquiet = 0, lnp_fsig = ~0u;
+    }
     kb = (fm1_in.buttons >> SMK_BTN_KNOB_BANK) & 1u, fb = (fm1_in.buttons >> SMK_BTN_FADER_BANK) & 1u;
     e = fb & ~lnp_fbtn;
     lnp_fbtn = (uint8_t)fb;
-    if (e && !kb) {                                      /* FADER BANK: A <-> B (KNOB BANK + FADER BANK: the pads, d) */
+    if (e && !kb) {                                      /* FADER BANK: A <-> B */
         lnp_fbank ^= 1u;
         ui_message(lnp_fbank ? "FADERS B" : "FADERS A");
+        ui.force = 1;
+    } else if (e) {                                      /* KNOB BANK + FADER BANK: the pads PLAY <-> the stage's */
+        lnp_smk_play ^= 1u;
+        ui_message(lnp_smk_play ? "PADS: PLAY" : "PADS: STAGE");
         ui.force = 1;
     }
     sig = lnp_cur ^ (uint32_t)lnp_scene << 8 ^ (uint32_t)song.sel << 12 ^ (uint32_t)lnp_fbank << 15 ^
@@ -454,12 +556,69 @@ UI_SMALL static void lnp_knob_fad(uint32_t slot, int32_t steps)
     lnp_fd_store(i, d, t, a);
 }
 
+/* the PUNCH pad's pressure: while it holds the effect (not FX held in SHOW) the depth goes from a third of PUNCH
+ * DEPTH (touched) to all of it (pressed hard) [the curve to tune on the unit]; else PUNCH DEPTH as it is */
+#define LNP_SMK_PFLOOR 48u
+UI_SMALL static void lnp_smk_pwet(void)
+{
+    uint32_t w = lnp_pdepth;
+    if (((lnp_smk_held >> LNP_SP_PUNCH) & 1u) && !(lnp_sbtn & 1u))
+        w = w * (LNP_SMK_PFLOOR + fm1_in.pad_press[LNP_SP_PUNCH]) / (LNP_SMK_PFLOOR + 127u);
+    lnp_pwet = (uint8_t)w;
+}
+
+/* EDIT > PRESSURE: the sound's AFTERTOUCH (P_AT, lnp_core.h; after Felucca 1.8): KNOB 1 SENS (OFF, 1 firm .. 10 light),
+ * KNOB 2 where it goes, KNOB 3 how much and which way; the pads' pressure in PLAY, its MIDI the channel aftertouch */
+static const char *const LNP_ATN[LNP_AT_NDST] = {"OFF", "PITCH", "FILTER", "SHAPE", "VIBRATO"};
+UI_SMALL static void lnp_graph_at(void)
+{
+    uint32_t v = (uint32_t)TSEL->p[P_AT], on = LNP_AT_SENS(v) && LNP_AT_DST(v) && LNP_AT_AMT(v);
+    static const char *const W[LNP_AT_NDST] = {"", "THE PITCH BENDS", "THE FILTER MOVES", "THE TONE CHANGES", "IT VIBRATES"};
+    cv_text(14, 4, &FONT_S, "THIS SOUND, PRESSED HARDER:", C_HI);
+    cv_text(14, 22, &FONT_S, on ? W[LNP_AT_DST(v) % LNP_AT_NDST] : "IT STAYS AS IT IS", on ? C_HI : C_DIM);
+    cv_text(14, 44, &FONT_S, "PADS IN PLAY: KNOB BANK + FADER BANK", C_GRAY);
+    cv_text(14, 62, &FONT_S, "MIDI OUT: CHANNEL AFTERTOUCH", C_GRAY);
+}
+UI_SMALL static void lnp_cols_at(void)
+{
+    char v[8];
+    uint32_t p = (uint32_t)TSEL->p[P_AT], s = LNP_AT_SENS(p), d = LNP_AT_DST(p) % LNP_AT_NDST;
+    int32_t a = LNP_AT_AMT(p);
+    if (s)
+        fmt_int(v, (int32_t)s);
+    else
+        str_cpy(v, "OFF", sizeof v);
+    draw_column(0, "SENS", v, "", VAL(0u), -1, ICON_AUTO);
+    draw_column(1, "DEST", LNP_ATN[d], "", s ? VAL(1u) : C_DIM, -1, ICON_AUTO);
+    v[0] = a > 0 ? '+' : 0, fmt_int(v + (a > 0), a);
+    draw_column(2, "AMOUNT", v, "", s && d ? VAL(2u) : C_DIM, -1, ICON_AUTO);
+    draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
+}
+UI_SMALL static void lnp_knob_at(uint32_t slot, int32_t steps)
+{
+    uint32_t p = (uint32_t)TSEL->p[P_AT], s = LNP_AT_SENS(p), d = LNP_AT_DST(p) % LNP_AT_NDST;
+    int32_t a = LNP_AT_AMT(p);
+    if (lnp_show || is_drum(TSEL))
+        return;                                          /* (SHOW: nothing edited; the drums: their pads are the lanes) */
+    if (slot == 0u)
+        s = (uint32_t)clamp((int32_t)s + (steps > 0 ? 1 : -1), 0, 10);
+    else if (slot == 1u)
+        d = (uint32_t)clamp((int32_t)d + (steps > 0 ? 1 : -1), 0, LNP_AT_NDST - 1);
+    else if (slot == 2u)
+        a = clamp(a + accel(EN_K1 + 2u, steps, 127), -64, 63);
+    else
+        return;
+    TSEL->p[P_AT] = LNP_AT_PACK(s, d, a);
+}
+
 /* the main loop, every frame: the stage pads, the pedal, the faders (next: the pressure) */
 UI_SMALL static void lnp_smk_poll(void)
 {
-    uint32_t st = (lnp_stage || lnp_show) != 0, hits, p, f;
+    uint32_t st = (lnp_stage || lnp_show) && !lnp_smk_play, hits, p, f;
     lnp_smk_pedal();
     lnp_faders();
+    lnp_smk_pwet();
+    lnp_smk_pressure();
     if (!lnp_show && lnp_smk_muted) {                    /* SHOW over: the tracks it muted, back */
         for (p = 0; p < NTRK; p++)
             if ((lnp_smk_muted >> p) & 1u)

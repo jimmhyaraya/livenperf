@@ -188,3 +188,7 @@ Object.assign(STR.es, {
   fadPos: "Fader", fadDest: "Mueve", fadTrack: "Pista", fadArg: "Número", fadFactory: "fábrica", fadReset: "Fábrica",
   fadParam: "Parámetro del sonido", fadCc: "MIDI CC", fadSel: "Seleccionada", fadDrums: "Batería",
 });
+
+// the sound's AFTERTOUCH (P_AT, 0.6): the SMK-37's pad pressure
+Object.assign(STR.en, { gAt: "Pad pressure (aftertouch)", atSens: "Sensitivity", atDest: "Moves", atAmt: "Amount" });
+Object.assign(STR.es, { gAt: "Presión de los pads (aftertouch)", atSens: "Sensibilidad", atDest: "Mueve", atAmt: "Cantidad" });

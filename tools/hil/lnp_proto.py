@@ -18,6 +18,16 @@ STATS_NAMES = ["uptime_ms", "cpu_q8", "audio_max_us", "late", "halves", "shed", 
 # panel.c B_* (the MIDI remote's buttons CC 102 + k, TEST BUTTONS bit k) and EN_* (TEST ENC role)
 BUTTONS = ["FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"]
 ENCODERS = ["SELECT", "ALGO", "PRESETS", "K1", "K2", "K3", "K4"]
+# the SMK-37 Pro's own buttons: TEST BUTTONS bits 14.. (lnp_test.c LNP_T_NBX)
+SMK_BUTTONS = ["KNOB BANK", "FADER BANK", "<", ">"]
+SMK_STATE = ["play", "fbank", "pdepth", "pwet", "at_lo", "at_hi", "sel", "lvl1", "lvl2", "lvl3", "lvldr", "filter",
+             "fcaught", "pp_at", "cued", "smk_muted", "stage_pads", "fader1", "fader2", "fader3", "fader4",
+             "mute1", "mute2", "mute3", "mutedr"]
+
+
+def button_bit(name):
+    """TEST BUTTONS' bit of a button: panel.c's B_* or, on the SMK-37, its own four"""
+    return 1 << (BUTTONS.index(name) if name in BUTTONS else len(BUTTONS) + SMK_BUTTONS.index(name))
 # the remote's factory map (lnp_rmt.c): knobs K1..K4, SELECT, PRESETS, ALGORITHM; FILTER SPACE DUST PUNCH
 REMOTE_BTN_CC0 = 102
 REMOTE_KNOB_CC = {"K1": 116, "K2": 117, "K3": 118, "K4": 119, "SELECT": 86, "PRESETS": 87, "ALGO": 88}
@@ -153,6 +163,9 @@ def parse_state(data):
         d["rcodes"] = [rest[2 + 2 * i] | rest[3 + 2 * i] << 7 for i in range(25)]
         d["play"], d["pedal"], d["multi"], d["pc_on"] = rest[52], rest[53], rest[54], rest[55]
         d["rch"] = list(rest[56:81])
+        smk = rest[81:]
+        if len(smk) >= 1 + len(SMK_STATE) and smk[0] == ord("S"):   # (the SMK-37's block)
+            d["smk"] = dict(zip(SMK_STATE, smk[1:1 + len(SMK_STATE)]))
     return d
 
 

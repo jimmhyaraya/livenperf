@@ -94,12 +94,13 @@ typedef struct {
 #define LNP_EXT_OK 0x5Eu
 #define LNP_SETOBJ_V4 ((uint32_t)__builtin_offsetof(lnp_setobj_t, rmt))
 #define LNP_SETOBJ_V5 ((uint32_t)__builtin_offsetof(lnp_setobj_t, fad))   /* (0.5: 3,828 B, before the faders) */
-static uint8_t lnp_fad[12];                      /* fad[] in RAM (the SMK-37's faders; lnp_smk.c) */
+static uint8_t lnp_fad[12];
+/* fad[] in RAM (the SMK-37's faders; lnp_smk.c) */
 #define LNP_FD_N 15u                             /* the faders' destinations (lnp_smk.c LNP_FD_*) */
 #define LNP_FD_CODE(f, i) ((uint32_t)(f)[i] & 31u)
 #define LNP_FD_ARG(f, i) ((uint32_t)(f)[i] >> 5 | (((uint32_t)(f)[8u + (i) / 2u] >> (4u * ((i) & 1u))) & 15u) << 3)
 #define LNP_FD_CPRM 27u                          /* codes 27..31: SOUND PARAM (SEL T1 T2 T3 DR), a P_* it may drive */
-#define LNP_FD_POK(id) ((id) < P_COUNT && ((id) >= P_E0 || (!TP[id].names && TP[id].max - TP[id].min >= 16 && (id) != P_SLEN)))
+#define LNP_FD_POK(id) ((id) < P_COUNT && ((id) >= P_E0 || (!TP[id].names && TP[id].max - TP[id].min >= 16 && (id) != P_SLEN && (id) != P_AT)))
 _Static_assert(P_COUNT <= 128u, "a fader's SOUND PARAM: a 7-bit argument");
 #define LNP_RMT_OK 0x7Eu
 /* phase 8: what each CC or NOTE of the Show channel does (GLO > MIDI 5). A byte an action: 0..127 that CC, 0x81..0xFF
@@ -344,6 +345,7 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
     o->ped[LNP_PA0] = LNP_PED_OK;
     o->ext[0] = LNP_EXT_OK, o->ext[1] = lnp_quant, o->ext[2] = lnp_cin;
     o->ext[3] = lnp_ped[LNP_PA_END], o->ext[4] = lnp_ped[LNP_PA_DROP];
+    o->ext[5] = o->ext[6] = 0;                           /* (spare: a 0.6 draft's global pressure, now the sound's P_AT) */
     lnp_rmt_put(o->rmt);
     memcpy(o->fad, lnp_fad, sizeof lnp_fad);
     return o;

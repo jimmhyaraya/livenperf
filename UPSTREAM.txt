@@ -76,6 +76,7 @@ seq.c         events_block        lnp_on_rmt_msg()              the MIDI remote:
 seq.c         events_block        lnp_msrc = cable              USB or TRS, for the two above (USB gone: TRS holds)
 seq.c         events_block        lnp_on_ui_req()               REC's tap, the pedal's latch, on the audio side
 seq.c         seq_stop            lnp_fill_s = ... = NONE       STOP cancels what waited for a one
+seq.c         ext_keys_block      lnp_on_ext_pad()              SMK-37 only: the pads' PLAY mode (scale / drums)
 seq.c         (end)               #include "lnp_seq.c"          the sequencer's hooks
 voice.c       trk_note_on         lnp_hush test                 a part change: no new notes on a ringing track
 voice.c       engine_block        fm6_eff_drop()                Felucca #315 port: FM6's copy made again on return
@@ -191,7 +192,7 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   taps, the SELECT knob, the HOME hold, SAVE's tap), ui_draw.c (draw_foot's title and row 2), ui_studio.c
   (studio_open on KIT, TRACKS' labels), ui_menu.c (menu_close, menu_input's SAVE), seq.c (key_down's STAGE pick,
   input_on's KBD HOLD skipped for HOLD TGL, the AM_PAT value), punch.c punch_process (the wet's target
-  LNP_PUNCH_WET(), the PUNCH DEPTH a fader sets, lnp_core.h; the ramp stops at it: at 127, the FM-1's, as it was).
+  LNP_PUNCH_WET(), the PUNCH DEPTH a fader sets and the PUNCH pad's pressure, lnp_core.h lnp_pwet; the ramp stops at it: at 127, the FM-1's, as it was).
   web/make_site.py: the site's root (docs/index.html) goes to the manual, not to the SLOOP installer (nothing
   public offers an install before the hardware tests, Jim 2026-12-05).
 4d. The hardware tests' build (LNP_TEST=1 only; a release compiles none of it): felucca.c (LNP_TEST's default,
@@ -202,6 +203,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   web/emu/livenperf_web.c (the screen's hash on their lcd stand-ins, off unless asked).
   hal/fm1_input.h and hal/smk_input.h fm1__frame (fm1_t_ktk / fm1_t_kbits: the frame a key went down) and seq.c
   keyboard_block (LNP_T_BLK(): the audio block's place in its half) for TEST's KEY / SOUND marks (a key's latency).
+  hal/smk_input.h (SMK-37): the pads TEST holds and the faders it sets (smk_t_pads / smk_t_fad, sub 11 / 12), a
+  pad's hit start (smk_t_pstart: PLAY's KEY / SOUND marks).
 
 
 4e. The SMK-37 Pro build (BOARD_SMK37=1, tools/build.py BOARD=smk37; the FM-1 build compiles none of it and is
@@ -229,6 +232,18 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   - LIVEnPERF's own (lnp_smk.c): the stage pads and their colours, the pedal's NEXT PART, the faders (2 banks x 4,
     pickup, GLO > FADERS: params.c's page under BOARD_SMK37). The faders' map is the setlist object's last 12 bytes
     (fad[], both boards; 0.5's object of 3,828 B still taken, the unit's faders kept); INFO's last byte the board.
+    PLAY (KNOB BANK + FADER BANK): the pads play the selected track (seq.c's hook above); "PADS" in the header's
+    marks (lnp_stage.c lnp_head_marks, lnp_ui.h LNP_SMK_PLAY, 0 on the FM-1).
+    The UI's MIDI out (the faders' CC, PLAY's channel aftertouch) through lnp_seq.c lnp_ui_midi, sent by the audio
+    side in lnp_on_ui_req (midi_out_event's ring has one producer).
+    AFTERTOUCH, the sound's (Jim 2026-12-06: per sound, after Felucca 1.8; the global GLO > PADS of cc2d037 gone,
+    setlist object ext[5..6] spare again): core.h P_AT, one parameter just before P_E0 (SENS | DEST << 4 |
+    AMOUNT << 7, signed: the editor's v14, lnp_core.h LNP_AT_*: the stores had room for one, UP_PMAX); params.c its value and the page
+    EDIT > PRESSURE (BOARD_SMK37, GR_LAT, lnp_smk.c). voice.c track_render, beside the wheels (BOARD_SMK37, marked):
+    perf_at[t], each track's pressure from its PLAY pads, to PITCH, the cutoff, the shape or a vibrato of its own.
+    project.c: format 7 ("FUN7", x[] one byte more for P_AT's 14 bits); format 6 read and converted (proj_from_v6:
+    P_AT its default, the locks on P_E0.. one up). Songs and user presets map by count (np), as before; a song
+    written into (lnp_parts.c lnp_song_np) has all its sounds brought to today's count first.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

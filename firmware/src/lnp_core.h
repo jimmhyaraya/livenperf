@@ -10,10 +10,19 @@ static volatile uint8_t lnp_hush;
 static volatile uint8_t lnp_mute;       /* phase 8: the pedal's MUTE, the master at 0 (fx.c, ramped) */
 static uint32_t lnp_flash_id;           /* the flash's JEDEC id read at power-on (project.c persist_boot; lnp_stats.c) */
 static volatile uint8_t fx_mono;        /* the menu's OUTPUT MONO, left + right summed at the very end (fx.c) */
+/* AFTERTOUCH (0.6, after Felucca 1.8): a sound's P_AT packs SENS 0..10 (0 OFF), DEST and AMOUNT -64..63 (signed, the top
+ * 7 bits: -8192..8191, as the editor's v14 carries a value; Web Developer) */
+enum { LNP_AT_OFF, LNP_AT_PITCH, LNP_AT_CUT, LNP_AT_SHAPE, LNP_AT_VIB, LNP_AT_NDST };
+#define LNP_AT_SENS(v) ((uint32_t)(v) & 15u)
+#define LNP_AT_DST(v) (((uint32_t)(v) >> 4) & 7u)
+#define LNP_AT_AMT(v) ((int32_t)(int16_t)(v) >> 7)
+#define LNP_AT_PACK(s, d, a) ((int16_t)((int32_t)(s) + (int32_t)(d) * 16 + (int32_t)(a) * 128))
 /* PUNCH DEPTH (0.6, the SMK-37's faders and pads' pressure): how far the punch-in effect is mixed in, 0..127 (127 all
  * of it, as before); punch.c's wet gain goes to it, not to full */
 static volatile uint8_t lnp_pdepth = 127u;
-#define LNP_PUNCH_WET() (lnp_pdepth >= 127u ? 32767u : (uint32_t)lnp_pdepth * 258u)
+static volatile uint8_t lnp_pwet = 127u;        /* what punch.c mixes: the depth, on the SMK-37 times the PUNCH pad's
+                                                   pressure while it holds the effect (lnp_smk.c) */
+#define LNP_PUNCH_WET() (lnp_pwet >= 127u ? 32767u : (uint32_t)lnp_pwet * 258u)
 #ifndef LNP_TEXTURE
 #define LNP_TEXTURE 0                   /* GLO > TEXTURE out (Jim, 2026-12-04; its host tests set it) */
 #endif

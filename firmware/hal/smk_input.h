@@ -160,6 +160,12 @@ static volatile uint32_t fm1_remote_keys;        /* LIVEnPERF, the hardware test
 static volatile uint32_t fm1_t_ktk, fm1_t_kbits; /* (the same build: the frame a key went down, TEST's KEY marks) */
 #if defined(LNP_TEST) && LNP_TEST
 #define SMK_TKEYS fm1_remote_keys                /* (LIVEnPERF: held by TEST, lnp_test.c, as fm1_input.h) */
+/* (LIVEnPERF, the same build: the pads TEST holds, their velocity and pressure (sub 11); a fader TEST sets (sub 12,
+ * 0xFF: the real one). The real pad / fader under them is not read meanwhile */
+static volatile uint16_t smk_t_pads, smk_t_pon;
+static volatile uint8_t smk_t_pvel = 100u, smk_t_ppress;
+static volatile uint8_t smk_t_fad[4] = {0xFFu, 0xFFu, 0xFFu, 0xFFu};
+static volatile uint32_t smk_t_pstart[16];     /* (the same build: when a pad's hit began, its first sample; PAD marks) */
 #else
 #define SMK_TKEYS 0u
 #endif
@@ -525,9 +531,31 @@ static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or rele
 static void smk__pad(uint32_t p, uint32_t raw)
 {
     uint32_t base = fm1_in.pad_base[p], st = fm1_in.pad_st[p];
+#if defined(LNP_TEST) && LNP_TEST
+    if (((smk_t_pads | smk_t_pon) >> p) & 1u) {        /* (LIVEnPERF: TEST's pad, its hit, pressure and release) */
+        if ((smk_t_pads >> p) & 1u) {
+            if (!((smk_t_pon >> p) & 1u)) {
+                smk_t_pon = (uint16_t)(smk_t_pon | 1u << p);
+                smk_t_pstart[p] = fm1_ticks();
+                fm1_in.pad_st[p] = 0x80;
+                smk__padq(p, smk_t_pvel);
+            }
+            fm1_in.pad_press[p] = smk_t_ppress;
+        } else {
+            smk_t_pon = (uint16_t)(smk_t_pon & ~(1u << p));
+            fm1_in.pad_st[p] = 0;
+            fm1_in.pad_press[p] = 0;
+            smk__padq(p, 0);
+        }
+        return;
+    }
+#endif
     fm1_in.pad_raw[p] = (uint16_t)raw;
     if (st == 0u) {
         if (raw > base + SMK_PAD_ON) {
+#if defined(LNP_TEST) && LNP_TEST
+            smk_t_pstart[p] = fm1_ticks();             /* (LIVEnPERF: the hit's start, before its peak) */
+#endif
             fm1_in.pad_st[p] = 1;
             fm1_in.pad_peak[p] = (uint16_t)raw;
         } else if (base > raw) {
@@ -581,6 +609,10 @@ static void smk__analog(uint32_t slot, uint32_t raw)
         v = (uint32_t)acc / 16u / 8u;
         if (v > 127u)
             v = 127u;
+#if defined(LNP_TEST) && LNP_TEST
+        if (smk_t_fad[f] <= 127u)                            /* (LIVEnPERF: TEST sets it) */
+            v = smk_t_fad[f], fm1_in.fader[f] = (uint8_t)v;
+#endif
         if (v > fm1_in.fader[f] + 1u || v + 1u < fm1_in.fader[f] || (v != fm1_in.fader[f] && (v == 0u || v == 127u)))
             fm1_in.fader[f] = (uint8_t)v;                    /* +-1 dead band, the ends reachable */
     } else if (a < 6u) {

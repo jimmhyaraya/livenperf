@@ -240,6 +240,8 @@ int main(void)
         CHECK(bk_put(40, (const uint8_t *)&so2, LNP_SETOBJ_V5) == 0 && memcmp(lnp_fad, so.fad, 12) == 0 &&
                   memcmp(lnp_setobj_xip->fad, so.fad, 12) == 0 && lnp_setobj_xip->set.n == so2.set.n,
               "setlist of 0.5 (%u B): the unit's faders kept", (unsigned)LNP_SETOBJ_V5);
+        so.ext[5] = 0x82u, so.ext[6] = 100u;              /* (a 0.6 draft's global pressure: taken, spare again) */
+        CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 0, "setlist: ext[5..6] spare, taken");
         CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2) == 0 && memcmp(lnp_fad, f0, 12) == 0,
               "setlist as before: the factory's faders");
         w = fl_erases + fl_progs;
