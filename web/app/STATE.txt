@@ -16,6 +16,7 @@ Principles
                           at least 33 ms between pushes (fixed). STATE's own watch, separate from the
                           editor's WATCH (cmd 22, CHANGED/RELOAD).
    sub 2 UNWATCH       -> rc 0, pushes stop.
+   Reply arguments: sub, rc, then the layout (3) for GET and WATCH; sub, rc for UNWATCH. Push (cmd 100): the layout.
    WATCH lapses 10 s after the last cmd 99 / 25 PING / 96 STATS received (the app sends one every 2-5 s
    anyway), and at once on a USB reset or when usb.config drops (suspend).
 

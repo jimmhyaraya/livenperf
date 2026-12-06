@@ -11,11 +11,12 @@ import { demoBackend } from "./midi/demo.js";
 import { idbKv, memoryKv, keepStorage } from "./kv.js";
 import { History, KEEP } from "./history.js";
 import { saveWork, loadWork, readMerged, takeDevice } from "./work.js";
+import { LiveState } from "./state.js";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
 
-export const APP_VERSION = "0.1.1";
+export const APP_VERSION = "0.2.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-app-lang") || "en";      // (Jim: English by default, Spanish only when chosen)
 const T = (k, v) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split(`{${a}}`).join(b); return s; };
@@ -38,6 +39,7 @@ let kv, hist, conn = null, backend = null, tab = "set", ordering = false;
 const st = new Store();
 let notes = {};                     // slot -> text (phone only)
 let lastSnap = null, backingUp = null, busy = null, conflicts = [];
+let live = null, lastPart = null, wake = null;
 const mode = () => localStorage.getItem("lnp-app-mode");          // "usb" | "emu" | "demo" | null
 
 // ---------------------------------------------------------------- banner ---
@@ -71,6 +73,12 @@ function header() {
   p.className = "pill " + s;
   p.textContent = s === "ready" ? (backend.kind === "demo" ? "DEMO" : backend.kind === "emu" ? "EMU" : "USB") : s === "lost" ? "LOST" : s === "searching" ? "…" : "OFF";
   $("where").textContent = s === "ready" ? conn.name : s === "lost" ? T("stLost") : s === "searching" ? T("stSearching") : T("stOff");
+  const L = s === "ready" && live && live.s;
+  $("bpm").textContent = L ? L.bpm + " BPM" : "";
+  if (L) {
+    p.textContent = L.show ? "SHOW" : "REH"; p.className = "pill " + (L.show ? "show" : "ready");
+    $("where").textContent = (L.setPos != null ? `${L.setPos + 1}/${L.setN} ` : "") + partName(L.song, L.part);
+  }
   for (const b of $("tabs").children) { b.textContent = T("tab" + b.dataset.tab[0].toUpperCase() + b.dataset.tab.slice(1)); b.classList.toggle("on", b.dataset.tab === tab); }
 }
 
@@ -97,12 +105,14 @@ function connect(m, fromClick) {
   });
   conn.on("ready", onReady);
   conn.on("status", onStatus);
+  live = new LiveState(conn);
+  live.on(() => { header(); if (tab === "stage") render(); });
   conn.start();
   if (fromClick) tab = "set";
   header(); render();
 }
 function openEmu() { if (backend && backend.kind === "emu") { try { backend.launch(); } catch (e) { bannerErr(e); } } else connect("emu", true); }
-function disconnect() { if (conn) conn.stop(); conn = null; backend = null; localStorage.removeItem("lnp-app-mode"); header(); render(); }
+function disconnect() { if (conn) conn.stop(); conn = null; live = null; backend = null; localStorage.removeItem("lnp-app-mode"); header(); render(); }
 
 // every connection: read the FM-1 (merged with what the app kept), then back it up. Nothing is written.
 // Reading everything (BK_LIST) costs the FM-1 tens of ms of screen and buttons (Core Developer, 2026-12-06): it is
@@ -245,6 +255,65 @@ function songSheet(k) {
   sh.hidden = false;
 }
 
+// ----------------------------------------------------------------- STAGE ---
+// Read only: what the FM-1 confirms (STATE.txt), the song data and lyrics from the app's copy. Nothing here sends.
+function partName(slot, k) {
+  const sc = slot != null && st.setobj.scn[slot] && st.setobj.scn[slot][k];
+  return (sc && sc.name.trim()) || "PART " + (k + 1);
+}
+// lyrics with sections: a line "[NAME]" starts the part of that name (or "[2]": part 2)
+function sections(text, slot) {
+  const out = [];
+  let cur = { part: null, lines: [] };
+  for (const line of String(text || "").split("\n")) {
+    const m = line.match(/^\s*\[(.+?)\]\s*$/);
+    if (m) {
+      out.push(cur);
+      const key = m[1].trim().toUpperCase();
+      let part = /^\d+$/.test(key) ? +key - 1 : null;
+      if (part == null) for (let k = 0; k < LNP.SCN; k++) if (partName(slot, k).toUpperCase() === key) { part = k; break; }
+      cur = { part, title: m[1].trim(), lines: [] };
+    } else cur.lines.push(line);
+  }
+  out.push(cur);
+  return out.filter((x) => x.title || x.lines.some((l) => l.trim()));
+}
+function viewStage() {
+  if (!conn || !conn.ready) return [h("h1", {}, "STAGE"), h("p", { class: "muted" }, T("stageOff"))];
+  const L = live && live.s;
+  if (!L) return [h("h1", {}, "STAGE"), h("p", { class: "muted" }, live && live.supported === false ? T("stageNoFw") : T("stageWait"))];
+  const sg = L.song != null ? st.songs[L.song] : null, slots = setSlots();
+  const nParts = L.song != null ? Math.max(1, st.setobj.scn[L.song].filter((p) => p.used).length) : 1;
+  const secs = sections(L.song != null ? notes[L.song] : "", L.song);
+  const nextSlot = L.cue != null ? L.cue : L.setPos != null ? slots[L.setPos + 1] : null;
+  const ns = nextSlot != null ? st.songs[nextSlot] : null;
+  const dots = h("div", { class: "dots" }, [0, 1, 2, 3].map((i) => h("i", { class: L.playing && Math.floor(L.six / 4) === i ? "on" : "" })));
+  const demo = backend && backend.kind === "demo" ? h("div", { class: "card demo" }, h("span", { class: "m" }, T("demoCtl")),
+    h("div", { class: "acts" },
+      h("button", { class: "small", onclick: () => (L.playing ? backend.sim.stop() : backend.sim.play()) }, L.playing ? "STOP" : "PLAY"),
+      h("button", { class: "small", onclick: () => backend.sim.nextSong() }, "SONG +"),
+      h("button", { class: "small", onclick: () => backend.sim.toggleShow() }, L.show ? "REH" : "SHOW"))) : null;
+  const view = [
+    dots,
+    h("h1", { class: "big" }, sg ? sg.name || "S" + String(L.song + 1).padStart(2, "0") : "—"),
+    h("p", { class: "sub" }, sg ? [`${partName(L.song, L.part)} ${L.part + 1} / ${nParts}`, keyLabel(sg), SIG[sg.sig] || ""].join(" · ") : ""),
+    h("div", { class: "card lyrics" }, secs.length ? secs.map((x) => h("div", { class: "sec" + (x.part === L.part ? " on" : ""), "data-part": x.part ?? "" },
+      x.title ? h("div", { class: "st" }, x.title) : null, x.lines.map((l) => h("div", { class: /^\s*([A-G][#b]?m?\S*\s*)+$/.test(l) && l.trim() ? "ch" : "ly" }, l || "\u00a0"))))
+      : h("p", { class: "muted" }, T("noLyrics"))),
+    L.next != null ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextPart")), h("b", {}, partName(L.song, L.next) + (L.barsLeft != null ? " · " + T(L.barsLeft === 1 ? "inBar1" : "inBars", { n: L.barsLeft }) : ""))) : null,
+    ns ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextSong")), h("b", {}, `${L.setPos != null && L.cue == null ? L.setPos + 2 + "/" + L.setN + "  " : ""}${ns.name}`), h("span", { class: "b" }, ns.bpm)) : null,
+    demo,
+  ];
+  if (L.part !== lastPart) { lastPart = L.part; setTimeout(() => { const e = document.querySelector(".sec.on"); if (e) e.scrollIntoView({ behavior: "smooth", block: "center" }); }, 30); }
+  return view;
+}
+async function keepAwake(on) {
+  try {
+    if (on && !wake && navigator.wakeLock) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); }
+    else if (!on && wake) { await wake.release(); wake = null; }
+  } catch { wake = null; }
+}
+
 // ---------------------------------------------------------------- BACKUP ---
 async function viewBackup() {
   const all = await hist.list();
@@ -335,7 +404,7 @@ async function openSet(e) {
 let renderN = 0;
 async function render() {
   const n = ++renderN, main = $("main");
-  const v = tab === "set" ? viewSet() : tab === "backup" ? await viewBackup() : viewMore();
+  const v = tab === "stage" ? viewStage() : tab === "set" ? viewSet() : tab === "backup" ? await viewBackup() : viewMore();
   if (n !== renderN) return;
   main.replaceChildren(...[v].flat(3).filter(Boolean));
   renderSub();
@@ -349,9 +418,9 @@ async function main() {
   notes = (await kv.get("notes")) || {};
   if (await loadWork(kv, st) && st.dirty) banner("restored", null, "ok");
   lastSnap = await hist.last();
-  for (const b of $("tabs").children) b.onclick = () => { tab = b.dataset.tab; ordering = false; header(); render(); };
+  for (const b of $("tabs").children) b.onclick = () => { tab = b.dataset.tab; ordering = false; lastPart = null; keepAwake(tab === "stage"); header(); render(); };
   // the browser gives no event when the phone wakes up with the cable already out: look again then
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && conn && !conn.ready) conn.look(true); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (conn && !conn.ready) conn.look(true); if (tab === "stage") keepAwake(true); } });
   setInterval(renderSub, 30000);
   header();
   const m = mode();

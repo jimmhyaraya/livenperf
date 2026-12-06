@@ -5,7 +5,11 @@ import { STR as ED } from "#core/i18n.js";
 
 const EN = {
   title: "LIVEnPERF Companion", lang: "ES",
-  tabSet: "SET", tabBackup: "BACKUP", tabMore: "MORE",
+  tabStage: "STAGE", tabSet: "SET", tabBackup: "BACKUP", tabMore: "MORE",
+  stageOff: "Connect the FM-1 to follow it here: song, part, lyrics, next part and next song.",
+  stageWait: "Waiting for the FM-1…", stageNoFw: "This FM-1's firmware does not report its state yet (it needs a LIVEnPERF version with STATE). SET and BACKUP work as usual.",
+  noLyrics: "No lyrics for this song. Add them in SET > the song > Lyrics and notes.", nextPart: "NEXT PART", nextSong: "NEXT SONG", inBars: "in {n} bars", inBar1: "in 1 bar",
+  demoCtl: "Demo controls (stand-ins for the FM-1's buttons)",
   stOff: "Not connected", stSearching: "Looking for the FM-1…", stReady: "{name}", stLost: "FM-1 lost · reconnecting…",
   connectUsb: "Connect FM-1 (USB)", useEmu: "Emulator", useDemo: "Demo", disconnect: "Disconnect",
   choose: "Connect the FM-1 with a USB cable, then tap Connect. Without an FM-1, try the Emulator or the Demo.",
@@ -22,7 +26,7 @@ const EN = {
   took: "Updated from the FM-1: {list}.", conflict: "Changed both on the FM-1 and here: {list}. The app keeps yours; SEND overwrites the FM-1.",
   takeFm1: "Use the FM-1's", keepMine: "Keep mine",
   song: "Song", name: "Name", bpm: "BPM", key: "Key", scale: "Scale", sig: "Time", swing: "Swing", notes: "Lyrics and notes",
-  notesHint: "Kept on this phone and in shared set files. The FM-1 does not store them.",
+  notesHint: "Kept on this phone and in shared set files. The FM-1 does not store them. Start each part with a line like [VERSE] or [2] (its name or number) and STAGE follows the part.",
   close: "Close", remove: "Remove from set", up: "Up", down: "Down",
   bank: "songs {a}-{b}", setObj: "setlist",
   history: "AUTOMATIC BACKUP", historyNote: "Every time the FM-1 connects, the app keeps a copy of it on this phone (only what changed is read). The last {n} versions stay.",
@@ -38,7 +42,11 @@ const EN = {
 };
 const ES = {
   title: "LIVEnPERF Companion", lang: "EN",
-  tabSet: "SET", tabBackup: "RESPALDO", tabMore: "MÁS",
+  tabStage: "ESCENARIO", tabSet: "SET", tabBackup: "RESPALDO", tabMore: "MÁS",
+  stageOff: "Conecta el FM-1 para seguirlo aquí: canción, parte, letra, próxima parte y próxima canción.",
+  stageWait: "Esperando al FM-1…", stageNoFw: "El firmware de este FM-1 aún no informa su estado (necesita una versión de LIVEnPERF con STATE). SET y RESPALDO funcionan igual.",
+  noLyrics: "Esta canción no tiene letra. Agrégala en SET > la canción > Letra y notas.", nextPart: "PRÓXIMA PARTE", nextSong: "PRÓXIMA CANCIÓN", inBars: "en {n} compases", inBar1: "en 1 compás",
+  demoCtl: "Controles de la Demo (reemplazan los botones del FM-1)",
   stOff: "Sin conexión", stSearching: "Buscando el FM-1…", stReady: "{name}", stLost: "FM-1 perdido · reconectando…",
   connectUsb: "Conectar FM-1 (USB)", useEmu: "Emulador", useDemo: "Demo", disconnect: "Desconectar",
   choose: "Conecta el FM-1 con un cable USB y toca Conectar. Sin FM-1, prueba el Emulador o la Demo.",
@@ -55,7 +63,7 @@ const ES = {
   took: "Actualizado desde el FM-1: {list}.", conflict: "Cambió en el FM-1 y aquí: {list}. La app mantiene lo tuyo; ENVIAR sobrescribe el FM-1.",
   takeFm1: "Usar lo del FM-1", keepMine: "Mantener lo mío",
   song: "Canción", name: "Nombre", bpm: "BPM", key: "Tono", scale: "Escala", sig: "Compás", swing: "Swing", notes: "Letra y notas",
-  notesHint: "Se guardan en este teléfono y en los archivos de setlist compartidos. El FM-1 no las guarda.",
+  notesHint: "Se guardan en este teléfono y en los archivos de setlist compartidos. El FM-1 no las guarda. Empieza cada parte con una línea como [VERSE] o [2] (su nombre o número) y ESCENARIO sigue la parte.",
   close: "Cerrar", remove: "Quitar del set", up: "Subir", down: "Bajar",
   bank: "canciones {a}-{b}", setObj: "setlist",
   history: "RESPALDO AUTOMÁTICO", historyNote: "Cada vez que se conecta el FM-1, la app guarda una copia en este teléfono (solo lee lo que cambió). Quedan las últimas {n} versiones.",

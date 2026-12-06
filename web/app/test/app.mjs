@@ -199,4 +199,28 @@ await test("the backup stops when the music starts", async () => {
   await assert.rejects(h.take(c.rq, c.info, c.name, () => {}, async () => !(await c.stillQuiet())), (e) => e.key === "stopped");
   c.stop();
 });
+
+const { parseState, encodeState, LiveState } = await import("../js/state.js");
+await test("STATE layout: encode / parse round trip", async () => {
+  const s = { playing: true, show: true, latch: true, setPos: 2, setN: 8, song: 5, part: 1, next: 2, barsLeft: 6, bar: 300, six: 9, bpm: 92, track: 3, filter: 64, space: 10, dust: 0, punchFx: 2, level: 0, page: null, cue: 7 };
+  const p = parseState(encodeState(s));
+  for (const k of Object.keys(s)) assert.deepEqual(p[k], s[k], k);
+  assert.equal(parseState([2, ...encodeState(s).slice(1)]), null, "another version: not read");
+});
+await test("live state: WATCH, pushes while playing, part changes, stop", async () => {
+  const be = demoBackend({ latency: 0 }), c = new Connection(be, fast), ls = new LiveState(c);
+  let n = 0; ls.on(() => n++);
+  c.start(); await until(() => ls.supported === true, 2000, "watch");
+  assert.equal(ls.s.playing, false);
+  be.sim.play();
+  await until(() => ls.s.playing && ls.s.six > 2, 3000, "pushes");
+  be.sim.stop(); await until(() => !ls.s.playing, 2000, "stopped");
+  assert.ok(n > 3);
+  be.unplug(); assert.equal(ls.s, null, "nothing shown that the FM-1 did not confirm");
+  c.stop();
+});
+await test("live state: a firmware without STATE -> unsupported, nothing else changes", async () => {
+  const be = demoBackend({ latency: 0, noState: true }), c = new Connection(be, fast), ls = new LiveState(c);
+  c.start(); await until(() => ls.supported === false, 3000, "unsupported"); assert.ok(c.ready); c.stop();
+});
 console.log(`app: ${n} tests passed (total)`);
