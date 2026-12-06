@@ -146,6 +146,24 @@ RAMINL int fl_wait_ready(uint32_t max_us, uint32_t *took_us)
         if (dt > max_us) { *took_us = dt; return -4; }
     }
 }
+/* LIVEnPERF (from felucca-bsp, Nov 2026): a part still busy at the extended bound (fl_wait_issued): its operation ended
+ * in the part itself (Enable Reset 0x66, Reset 0x99), its recovery time given (20 ms), then the chip reset (PWR_CON, as
+ * fm1_irq.h's fault in a fault). From RAM, the XIP still off: never back to it while the part is busy */
+RAMINL void fl_reset_busy(void)
+{
+    uint32_t t0;
+    volatile uint8_t cmd = 0x66;                  /* (a loop, not unrolled: fl_wait_issued is inlined twice) */
+    for (;;) {
+        fl_cs(0); fl_tx(cmd); fl_cs(1);
+        if (cmd == 0x99) break;
+        cmd = 0x99;
+    }
+    t0 = T4_CNT;
+    while (T4_CNT - t0 < 24u * 20000u) ;
+    *(volatile uint32_t *)0x10000u |= 1u << 4;
+    for (;;) ;
+}
+#include "fm1_flash_wait.h"
 
 /* ---- entry points: IRQs OFF, args/buffers in RAM ---- */
 
@@ -178,9 +196,10 @@ static RAMFN int fl_erase4k_ram(uint32_t off, uint32_t *took_us)
     fl_wren();
     if (!(fl_rdsr(0x05) & 2u)) rc = -3;           /* WEL did not set */
     else {
+        uint32_t issued = T4_CNT;
         fl_cs(0); fl_tx(0x20); fl_addr(off); fl_cs(1);
         fl_inval(off, 4096u);
-        rc = fl_wait_ready(500000u, took_us);     /* generic NOR max 400 ms */
+        rc = fl_wait_issued(issued, 500000u, 2000000u, took_us);   /* generic NOR max 400 ms; a slow part: 2 s */
     }
     fl_exit(&s);
     return rc;
@@ -195,11 +214,12 @@ static RAMFN int fl_prog_ram(uint32_t off, const uint8_t *src, uint32_t n, uint3
     fl_wren();
     if (!(fl_rdsr(0x05) & 2u)) rc = -3;
     else {
+        uint32_t issued = T4_CNT;
         fl_cs(0); fl_tx(0x02); fl_addr(off);
         for (i = 0; i < n; i++) fl_tx(src[i]);
         fl_cs(1);
         fl_inval(off, n);
-        rc = fl_wait_ready(10000u, took_us);      /* generic NOR max 3 ms */
+        rc = fl_wait_issued(issued, 10000u, 50000u, took_us);      /* generic NOR max 3 ms; a slow part: 50 ms */
     }
     fl_exit(&s);
     return rc;

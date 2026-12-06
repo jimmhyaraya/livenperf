@@ -10,7 +10,8 @@ firmware side exists.
    cmd 1  INFO      identity (the editor's): "FELUCCA " + the version; a release's "0.5 BETA", a test build's
                     "0.5 BETA-TEST" (compare without case), a development build's "SLOOP 2.8.5" (ui.c's default:
                     the emulator's too; its own version is LNP_VERSION, splash.c).
-   cmd 96 STATS     -> ver(1) n(1) then n x u35 (lnp_stats.c order, LNP_ST_*).
+   cmd 96 STATS     -> ver(1) n(1) then n x u35 (lnp_stats.c order, LNP_ST_*). Index 35 (n >= 36):
+                       the flash's JEDEC id (0x856014 Puya, 0xB36014 UC25HQ80); 16: flash_ok.
    cmd 97 STATS_CLR as 96, maxima and trouble counts zeroed first.
    cmd 34/35 BK_LIST/BK_GET: used read-only by the runner (backup before an install,
    data compared after an install and after the way back).

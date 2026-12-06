@@ -27,6 +27,7 @@
 #define LNP_VER 2u                               /* 2: 7 sounds and their PAT notes (1: 8 sounds, the 8th dropped) */
 #define LNP_SET_MAGIC 0x3154534Cu               /* "LST1" */
 #define LNP_NONE 0xFFu
+#define LNP_NOFL "UNKNOWN FLASH: NO SAVES"     /* (a flash part fm1_flash_id.h does not know: DevOps P2) */
 enum { LNP_SND_EMPTY, LNP_SND_PART, LNP_SND_DRUM };
 typedef struct {
     uint8_t kind, engine, preset, user;          /* LNP_SND_*, the engine, its factory preset, user preset + 1 (0 none) */
@@ -338,6 +339,8 @@ UI_SMALL static void lnp_set_save(void)
 #if FELUCCA_FLASH
     if (flash_ok)
         lnp_st_save(OBJ_SETLIST, o, sizeof *o);
+    else
+        ui_message(LNP_NOFL);
 #endif
     lnp_setobj_find();
     lnp_set_dirty = 0;
@@ -475,4 +478,10 @@ UI_SMALL static void lnp_boot(void)
         ui_say("RESUMED", "");
     }
     lnp_ly_off = lnp_show ? 0xFEu : LNP_LY_REH;
+#if FELUCCA_FLASH
+    if (!flash_ok) {                                     /* (a flash part not known: nothing is ever written, said) */
+        ui_message(LNP_NOFL);
+        ui.msg_t = 255;
+    }
+#endif
 }

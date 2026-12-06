@@ -371,7 +371,7 @@ int main(void)
             v[i] = r35(rx_last + 7 + 5 * i);
         CHECK(v[LNP_ST_UPTIME] == fm1_ms && v[LNP_ST_GIVEN_UP] == 3u && v[LNP_ST_SHED] == 2u && v[LNP_ST_SHOW] == 1u &&
                   v[LNP_ST_SONG] == lnp_cur && v[LNP_ST_PART] == 1u && v[LNP_ST_FLASH_OK] == 1u &&
-                  v[LNP_ST_FLASH_WRITES] > 0u,
+                  v[LNP_ST_FLASH_WRITES] > 0u && v[LNP_ST_FLASH_ID] == 0x856014u && LNP_ST_FLASH_ID == 35,
               "STATS: uptime, voices, Show, song, part, flash (%u %u %u %u %u %u %u %u %u / %u)", (unsigned)v[0],
               (unsigned)v[LNP_ST_GIVEN_UP], (unsigned)v[LNP_ST_SHED], (unsigned)v[LNP_ST_SHOW], (unsigned)v[LNP_ST_SONG],
               (unsigned)v[LNP_ST_PART], (unsigned)v[LNP_ST_FLASH_OK], (unsigned)v[LNP_ST_FLASH_WRITES],
@@ -383,6 +383,19 @@ int main(void)
                   v[LNP_ST_FLASH_MAX_MS] == 0u && voice_kills == 0u && lnp_show == 1u,
               "STATS_CLR: the counts of trouble at 0, nothing else changed");
         CHECK(fl_erases + fl_progs == w, "STATS: nothing written");
+        {   /* a flash part fm1_flash_id.h does not know (DevOps P2): said at power-on and on a save of the set */
+            uint8_t ok0 = flash_ok, sh = lnp_show;
+            flash_ok = 0, lnp_show = 0;
+            ui.msg[0] = 0;
+            lnp_boot();
+            CHECK(strcmp(ui.msg, "UNKNOWN FLASH: NO SAVES") == 0 && ui.msg_t == 255, "no flash: said at power-on (%s)", ui.msg);
+            ui.msg[0] = 0;
+            lnp_set_save();
+            CHECK(strcmp(ui.msg, "UNKNOWN FLASH: NO SAVES") == 0 && fl_erases + fl_progs == w, "no flash: a set save says it");
+            flash_ok = ok0;
+            lnp_boot();
+            lnp_show = sh;
+        }
         lnp_show = 0, lnp_scene = 0;
     }
 
