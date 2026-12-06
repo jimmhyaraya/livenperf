@@ -6,7 +6,7 @@ import { STR as ED } from "#core/i18n.js";
 const EN = {
   title: "LIVEnPERF Companion", lang: "ES",
   tabStage: "STAGE", tabPerform: "PERFORM",
-  pfOff: "Connect the FM-1 to play its FILTER, SPACE, DUST, PUNCH, DROP and LATCH from here.", pfRead: "The app needs to read the FM-1 first (its MIDI maps).",
+  pfOff: "Connect the FM-1 to play its FILTER, SPACE, DUST, PUNCH, DROP and LATCH from here.", pfRead: "The app needs to read the FM-1 first (its MIDI maps).", pfNoEmu: "This emulator does not take PERFORM's MIDI yet. PERFORM works with the FM-1 over USB, and in Demo to try the screen.",
   pfMissing: "Not mapped on this FM-1 (or its channel is OFF): {list}. Check GLO > MIDI on the FM-1.",
   pfNote: "Uses the FM-1's own MIDI remote and pedal maps. Nothing is saved: works in SHOW too. Lifting the finger lets PUNCH and DROP go.", tabSet: "SET", tabBackup: "BACKUP", tabMore: "MORE",
   stageOff: "Connect the FM-1 to follow it here: song, part, lyrics, next part and next song.",
@@ -51,7 +51,7 @@ const EN = {
 const ES = {
   title: "LIVEnPERF Companion", lang: "EN",
   tabStage: "ESCENARIO", tabPerform: "PERFORM",
-  pfOff: "Conecta el FM-1 para tocar desde aquí FILTER, SPACE, DUST, PUNCH, DROP y LATCH.", pfRead: "La app necesita leer primero el FM-1 (sus mapas MIDI).",
+  pfOff: "Conecta el FM-1 para tocar desde aquí FILTER, SPACE, DUST, PUNCH, DROP y LATCH.", pfRead: "La app necesita leer primero el FM-1 (sus mapas MIDI).", pfNoEmu: "Este emulador todavía no recibe el MIDI de PERFORM. PERFORM funciona con el FM-1 por USB, y en Demo para probar la pantalla.",
   pfMissing: "Sin asignar en este FM-1 (o su canal está en OFF): {list}. Revisa GLO > MIDI en el FM-1.",
   pfNote: "Usa los mapas MIDI del remoto y del pedal del propio FM-1. No guarda nada: funciona también en SHOW. Al levantar el dedo se sueltan PUNCH y DROP.", tabSet: "SET", tabBackup: "RESPALDO", tabMore: "MÁS",
   stageOff: "Conecta el FM-1 para seguirlo aquí: canción, parte, letra, próxima parte y próxima canción.",

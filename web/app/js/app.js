@@ -364,6 +364,7 @@ function viewPerform() {
   if (!conn || !conn.ready) return [h("h1", {}, "PERFORM"), h("p", { class: "muted" }, T("pfOff"))];
   const M = pfMap();
   if (!M || needRead) return [h("h1", {}, "PERFORM"), h("p", { class: "muted" }, T("pfRead"))];
+  if (backend && backend.kind === "emu" && !backend.takesMidi) return [h("h1", {}, "PERFORM"), h("p", { class: "muted" }, T("pfNoEmu"))];
   const L = live && live.s;
   if (L && !pf.touching) { pf.x = L.filter; pf.y = L.space; pf.dust = L.dust; }
   const pad = h("div", { class: "xy" }, h("i", { class: "dot" }), h("span", { class: "lx" }, "FILTER"), h("span", { class: "ly" }, "SPACE"));
