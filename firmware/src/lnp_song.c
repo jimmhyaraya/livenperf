@@ -149,6 +149,8 @@ static uint32_t lnp_qat;                                /* their bar: a sixteent
 static lnp_set_t lnp_set;
 static uint8_t lnp_cur = LNP_NONE;               /* the song loaded (slot), LNP_NONE: none */
 static uint8_t lnp_cue = LNP_NONE;               /* a song waiting for STOP */
+static uint8_t lnp_spos = LNP_NONE, lnp_qpos = LNP_NONE;   /* their places in the set (a song can be there twice: QA, */
+static uint8_t lnp_want = LNP_NONE;              /* Jim's set 2026-12-06); the place asked for with the next lnp_go */
 static uint8_t lnp_sig_now;                      /* the loaded song's time signature (SONG > SIG) */
 static uint8_t lnp_pos, lnp_slot;                /* SETLIST: the position under edit; SONGS: the slot */
 static uint8_t lnp_set_dirty;

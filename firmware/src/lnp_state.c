@@ -22,10 +22,8 @@ UI_SMALL static void lnp_sv_fill(uint8_t *s)
     s[0] = 1;
     s[1] = (uint8_t)((song.playing != 0) | (lnp_show != 0) << 1 | (ci_on != 0) << 2 | (lnp_latch != 0) << 3 |
                      (lnp_pon != 0) << 4 | (lnp_drop != 0) << 5 | (lnp_mute != 0) << 6);
-    s[2] = 127;
-    for (i = lnp_set.n; i--;)                            /* (its first place; the cursor's when it points to it) */
-        if (lnp_set.slot[i] == lnp_cur && (s[2] == 127u || i == lnp_pos))
-            s[2] = (uint8_t)i;
+    b = (uint32_t)lnp_at(lnp_cur, lnp_spos);            /* (its place in the set: the one GLO / EDIT / a row gave) */
+    s[2] = b < lnp_set.n ? (uint8_t)b : 127u;
     s[3] = lnp_set.n;
     s[4] = (uint8_t)lnp_sv_slot(lnp_cur);
     s[5] = lnp_scene & 127u;

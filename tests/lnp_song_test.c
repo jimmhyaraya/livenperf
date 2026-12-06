@@ -242,8 +242,54 @@ int main(void)
     lnp_step(1);
     CHECK(lnp_cur == 0, "stage: next (%u)", lnp_cur);
     lnp_step(1);
-    CHECK(lnp_cur == 0 && strcmp(ui.msg, "LAST SONG") == 0, "stage: the end of the set stays, said (%u, %s)", lnp_cur,
-          ui.msg);
+    CHECK(lnp_cur == 0 && strcmp(ui.msg, "LAST SONG") == 0 && ui.msg_t > 80u, "stage: the end of the set stays, said long "
+          "enough to read (%u, %s)", lnp_cur, ui.msg);
+    {
+        uint8_t n0 = lnp_set.n;
+        lnp_set.n = 0;
+        ui.msg[0] = 0;
+        lnp_step(1);
+        CHECK(strcmp(ui.msg, "THE SET IS EMPTY") == 0, "stage: no set, said (%s)", ui.msg);
+        lnp_set.n = n0;
+    }
+    {   /* a song twice in the set: GLO / EDIT go by place (QA, Jim's set [S1,S1,S2,S3,S2] 2026-12-06) */
+        lnp_set_t keep = lnp_set;
+        uint8_t pl[4];
+        lnp_set.n = 0;
+        lnp_set.slot[lnp_set.n++] = 4;
+        lnp_set.slot[lnp_set.n++] = 4;
+        lnp_set.slot[lnp_set.n++] = 0;
+        lnp_set.slot[lnp_set.n++] = 4;
+        lnp_want = 0;
+        lnp_load_now(4);
+        for (i = 0; i < 3u; i++) {
+            lnp_step(1);
+            pl[i] = (uint8_t)lnp_at(lnp_cur, lnp_spos);
+        }
+        CHECK(pl[0] == 1 && pl[1] == 2 && pl[2] == 3 && lnp_cur == 4, "stage: the same song twice, GLO goes on by "
+              "place (%u %u %u)", pl[0], pl[1], pl[2]);
+        lnp_step(1);
+        CHECK(lnp_spos == 3 && strcmp(ui.msg, "LAST SONG") == 0, "stage: the last place, said (%u)", lnp_spos);
+        lnp_step(-1);
+        lnp_step(-1);
+        CHECK(lnp_spos == 1 && lnp_cur == 4, "stage: EDIT back by place too (%u)", lnp_spos);
+        song.playing = 1;
+        lnp_step(1);
+        CHECK(lnp_cue == 0 && lnp_qpos == 2, "stage: playing, GLO cues the next place (cue %u at %u)", lnp_cue, lnp_qpos);
+        lnp_step(1);
+        CHECK(lnp_cue == 4 && lnp_qpos == 3 && lnp_cur == 4, "stage: playing, the same song at a later place waits (cue "
+              "%u at %u)", lnp_cue, lnp_qpos);
+        lnp_step(-1);
+        lnp_step(-1);
+        CHECK(lnp_cue == LNP_NONE && lnp_spos == 1, "stage: back to the place playing, nothing waits (cue %u)", lnp_cue);
+        lnp_step(1);
+        lnp_step(1);
+        song.playing = 0;
+        lnp_load_now(lnp_cue);
+        CHECK(lnp_cur == 4 && lnp_spos == 3 && lnp_cue == LNP_NONE, "stage: the cue loaded, at its place (%u)", lnp_spos);
+        lnp_set = keep;
+        lnp_load_now(0);
+    }
     frames(2);
     lnp_stage = 0;
 

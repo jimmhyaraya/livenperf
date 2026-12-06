@@ -35,34 +35,27 @@ UI_SMALL static void lnp_big(uint32_t y, const char *s, uint16_t col, uint32_t n
             cv_px[(y + r) * 240u + x] = swap16(C_BLACK);
 }
 
-UI_SMALL static int32_t lnp_set_index(uint32_t k)       /* k's place in the set, -1: not there */
-{
-    uint32_t i;
-    for (i = 0; i < lnp_set.n; i++)
-        if (lnp_set.slot[i] == k)
-            return (int32_t)i;
-    return -1;
-}
-
-/* EDIT / GLO on the stage: the previous / next song of the set (from the one waiting, if any) */
+/* EDIT / GLO on the stage: the previous / next place of the set (from the one waiting, if any). By place, not by
+ * song: a song twice in the set is two places (QA, Jim's set 2026-12-06) */
 UI_SMALL static void lnp_step(int32_t d)
 {
-    int32_t i = lnp_set_index(lnp_cue != LNP_NONE ? lnp_cue : lnp_cur);
-    if (!lnp_set.n)
-        return;
-    if (i >= 0 && (i + d < 0 || i + d >= (int32_t)lnp_set.n)) {
-        ui_message(d < 0 ? "FIRST SONG" : "LAST SONG");  /* (said, not silent) */
+    int32_t p = lnp_at(lnp_cur, lnp_spos), i = lnp_cue != LNP_NONE ? lnp_at(lnp_cue, lnp_qpos) : p;
+    if (!lnp_set.n || (i >= 0 && (i + d < 0 || i + d >= (int32_t)lnp_set.n))) {
+        ui_message(!lnp_set.n ? "THE SET IS EMPTY" : d < 0 ? "FIRST SONG" : "LAST SONG");   /* (said, not silent; */
+        ui.msg_t = 90;                                   /* long enough to be read on stage: QA, Jim 2026-12-06) */
         return;
     }
     i = i < 0 ? 0 : clamp(i + d, 0, (int32_t)lnp_set.n - 1);
-    if (lnp_set.slot[i] == lnp_cur && lnp_cue != LNP_NONE) {
-        lnp_cue = LNP_NONE;                              /* (back to the one playing: nothing waits) */
-        lnp_qsong = 0;
-        lnp_gen++;
+    if (i == p) {
+        if (lnp_cue != LNP_NONE) {
+            lnp_cue = LNP_NONE;                          /* (back to the place playing: nothing waits) */
+            lnp_qsong = 0;
+            lnp_gen++;
+        }
         return;
     }
-    if (lnp_set.slot[i] != lnp_cur)
-        lnp_go(lnp_set.slot[i]);
+    lnp_want = (uint8_t)i;
+    lnp_go(lnp_set.slot[i]);                             /* (the same song at another place: loaded again, from its start) */
 }
 
 #define LNP_HINT "ENV<PART>LFO  EDIT<SONG>GLO"
@@ -174,7 +167,7 @@ UI_SMALL static void lnp_stage_draw(void)
                    (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE ? (ui.frame / 8u) & 1u : 0u) * 0x5BD1u ^
                    (fm1_ms / 4000u & 1u) * 0x2B5Fu ^ (uint32_t)batt_shown() * 0x7F4Au ^   /* (the rehearsal's hint, in */
                    (uint32_t)lnp_dirty() * 0x1F3Du;   /* turns; the header's battery and mark) */
-    int32_t at = lnp_set_index(lnp_cur), nx;
+    int32_t at = lnp_at(lnp_cur, lnp_spos), nx;
     if (!ui.force && sig == lnp_stage_sig)
         return;
     lnp_stage_sig = sig;
@@ -809,12 +802,17 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             ui_message("NO SONG HERE");
             return;
         }
+        if (g == GR_LSET)                                /* (the place picked: a song can be there twice) */
+            lnp_want = lnp_pos;
         if (k != lnp_cur && song.playing) {
             lnp_go(k);
             return;
         }
         if (k != lnp_cur)
             lnp_load_now(k);
+        else if (lnp_at_ok(lnp_want, k))
+            lnp_spos = lnp_want, lnp_gen++;
+        lnp_want = LNP_NONE;
         lnp_open_graph(GR_LSONG);
     } else if (g == GR_LSONG || g == GR_LNAME) {
         lnp_scn_sel = lnp_scene;
@@ -1135,7 +1133,7 @@ UI_SMALL static void lnp_show_leds(uint8_t *nl, uint8_t *dl)
 /* the set as a list (HOME tapped in Show), the song playing and the one waiting marked */
 UI_SMALL static void lnp_show_list_draw(void)
 {
-    int32_t at = lnp_set_index(lnp_cur), first, row, half;
+    int32_t at = lnp_at(lnp_cur, lnp_spos), first, row, half, cq = lnp_at(lnp_cue, lnp_qpos);
     char tag[16], nm[13];
     first = clamp(at - 2, 0, lnp_set.n > 10u ? (int32_t)lnp_set.n - 10 : 0);
     for (half = 0; half < 2; half++) {                    /* (two 120-row canvases; the last one ends with the footer) */
@@ -1153,10 +1151,10 @@ UI_SMALL static void lnp_show_list_draw(void)
             tag[2] = 0;
             lnp_name(sl, nm);
             cv_text(10, y, &FONT_S, tag, C_GRAY);
-            cv_text(40, y, &FONT_S, nm, sl == lnp_cur ? C_WHITE : sl == lnp_cue ? C_AMB : C_HI);
-            if (sl == lnp_cur)
+            cv_text(40, y, &FONT_S, nm, (int32_t)i == at ? C_WHITE : (int32_t)i == cq ? C_AMB : C_HI);
+            if ((int32_t)i == at)                        /* (by place: a song can be there twice) */
                 cv_text(214, y, &FONT_S, "<", C_WHITE);
-            if (sl == lnp_cue)
+            if ((int32_t)i == cq)
                 cv_text(200, y, &FONT_S, "NXT", C_AMB);
         }
         if (half) {                                     /* the footer, as every page's (Jim F2): the setlist, k/n */

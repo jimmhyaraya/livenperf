@@ -499,6 +499,23 @@ UI_SMALL static void lnp_fill_arm(uint32_t n)
     lnp_fill_e = lnp_qat;
     lnp_fill_s = f > s ? f : s + 1u;
 }
+/* a place in the set holding song k; lnp_at: k's place, the one given if it holds k, else its first (-1: none) */
+UI_SMALL static int lnp_at_ok(uint32_t at, uint32_t k)
+{
+    return at < lnp_set.n && lnp_set.slot[at] == k;
+}
+UI_SMALL static int32_t lnp_at(uint32_t k, uint32_t at)
+{
+    uint32_t i;
+    if (k == LNP_NONE)
+        return -1;
+    if (lnp_at_ok(at, k))
+        return (int32_t)at;
+    for (i = 0; i < lnp_set.n; i++)
+        if (lnp_set.slot[i] == k)
+            return (int32_t)i;
+    return -1;
+}
 UI_SMALL static void lnp_load_now(uint32_t k)
 {
     const lnp_song_t *s = lnp_song(k);
@@ -536,6 +553,9 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     lnp_sig_now = s->sig < LNP_NSIG ? s->sig : 0u;
     lnp_cur = (uint8_t)k;
     LNP_T_MARK(4u, k);
+    lnp_spos = k == lnp_cue && lnp_at_ok(lnp_qpos, k) ? lnp_qpos : lnp_at_ok(lnp_want, k) ? lnp_want :
+               lnp_at_ok(lnp_spos, k) ? lnp_spos : LNP_NONE;   /* (the place the set gave it, if any) */
+    lnp_qpos = lnp_want = LNP_NONE;
     lnp_cue = LNP_NONE;
     lnp_qsong = 0, lnp_qscn = LNP_NONE;
     lnp_fill_s = LNP_S_NONE;
@@ -549,13 +569,16 @@ UI_SMALL static void lnp_load_now(uint32_t k)
 UI_SMALL static void lnp_go(uint32_t k)
 {
     char nm[13];
-    if (!lnp_used(k))
+    if (!lnp_used(k)) {
+        lnp_want = LNP_NONE;
         return;
+    }
     if (!song.playing) {
         lnp_load_now(k);
         return;
     }
     lnp_cue = (uint8_t)k;
+    lnp_qpos = lnp_want, lnp_want = LNP_NONE;
     lnp_gen++;
     lnp_name(k, nm);
     if (lnp_quant && (lnp_show || (!lnp_set_dirty && !lnp_hdr_t0 && !lnp_unsaved()))) {   /* (v0.3 QUANT: on the bar;
