@@ -673,7 +673,8 @@ UI_SMALL static void lnp_cols_snd(void)
     u[0] = 'T', u[1] = (char)('1' + song.sel), u[2] = 0;
     if (is_drum(TSEL))
         str_cpy(u, "DR", sizeof u);
-    draw_column(1, "TRACK", u, "", C_HI, -1, ICON_AUTO);   /* (where TO and STORE go: the selected track) */
+    draw_column(1, "TRACK", u, "", C_HI, -1, ICON_NONE);   /* (where TO and STORE go: the selected track; shown, not
+                                                             * turned: no knob icon, Jim J2) */
     {                                                /* LEVEL: the sound's, where a track plays it */
         uint32_t h = on ? lnp_snd_trk(lnp_snd_sel) : NTRK;
         const char *un = "";
@@ -851,7 +852,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
         draw_column(0, "QUANT", LNP_QN[lnp_quant & 3u], "", VAL(0u), -1, ICON_AUTO);
         draw_column(1, "COUNT", lnp_cin ? "1 BAR" : "OFF", "", VAL(1u), -1, ICON_AUTO);
         draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
-        fmt_int(v, song.g[G_DUCK] * 100 / 127);
+        fmt_fix(v, (song.g[G_DUCK] * 1000 + 63) / 127, 1);   /* (a decimal: every step seen, Jim J1) */
         draw_column(3, "DUCK", v, "%", VAL(3u), song.g[G_DUCK] * 1000 / 127, ICON_AUTO);
         break;
     }
@@ -1064,6 +1065,8 @@ UI_SMALL static void lnp_knob_pat(uint32_t slot, int32_t steps) /* REC on / off,
     } else if (slot == 5u && steps > 0 && arp_plen[ti] && lnp_armed(0xD8u, "CLEAR PAT")) {
         arp_plen[ti] = 0;
         ui_message("PAT CLEARED");
+    } else if ((slot == 4u || slot == 5u) && steps > 0 && !arp_plen[ti]) {
+        ui_message(slot == 4u ? "NOTHING TO UNDO" : "PAT EMPTY");   /* (said, not silent: Jim J4) */
     } else if (slot == 1u) {                         /* MODE: PAT / OFF (KNOB 2; KNOB 4 is ACTION) */
         TSEL->p[P_AMODE] = (int16_t)(steps > 0 ? AM_PAT : AM_OFF);
     }

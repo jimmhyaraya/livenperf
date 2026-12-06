@@ -304,11 +304,13 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         break;
     }
     case F_LFOHZ: {
-        uint32_t h = LFO_HZ_X100[v & 127];
-        if (h < 1000u)
-            fmt_fix(val, (int32_t)h, 2);
+        uint32_t h = LFO_HZ_X1000[v & 127];     /* (LIVEnPERF, Jim J1: a digit more, every step of the */
+        if (h < 1000u)                          /* knob seen: .050 .053 .. 9.48 10.0 .. 40.0) */
+            fmt_fix(val, (int32_t)h, 3);
+        else if (h < 9995u)
+            fmt_fix(val, (int32_t)((h + 5u) / 10u), 2);
         else
-            fmt_fix(val, (int32_t)(h / 10u), 1);
+            fmt_fix(val, (int32_t)((h + 50u) / 100u), 1);
         *unit = "Hz";
         break;
     }

@@ -284,15 +284,15 @@ UI_SMALL static void drum_std_cols(void)
         if (drum_dec[drum_lane] > 0) { v[0] = '+'; fmt_int(v + 1, drum_dec[drum_lane]); }
         draw_column(2, "DECAY", v, "", VAL(2u), (drum_dec[drum_lane] - DRUM_DEC_MIN) * 1000 / (DRUM_DEC_MAX - DRUM_DEC_MIN),
                     ICON_AUTO);
-        fmt_int(v, song.g[G_DRLVL] * 100 / 127);
+        fmt_fix(v, (song.g[G_DRLVL] * 1000 + 63) / 127, 1);   /* (a decimal: every step seen, Jim J1) */
         draw_column(3, "LEVEL", v, "%", VAL(3u), song.g[G_DRLVL] * 1000 / 127, ICON_AUTO);
         return;
     }
     fmt_int(v, (int32_t)kit + 1);
     draw_column(0, "KIT", v, "", VAL(0u), (int32_t)kit * 1000 / (int32_t)(DRUM_KITS - 1u), ICON_AUTO);
-    fmt_int(v, song.g[G_DRLVL] * 100 / 127);
+    fmt_fix(v, (song.g[G_DRLVL] * 1000 + 63) / 127, 1);   /* (a decimal: every step seen, Jim J1) */
     draw_column(1, "LEVEL", v, "%", VAL(1u), song.g[G_DRLVL] * 1000 / 127, ICON_AUTO);
-    fmt_int(v, song.g[G_DRREV] * 100 / 127);
+    fmt_fix(v, (song.g[G_DRREV] * 1000 + 63) / 127, 1);
     draw_column(2, "REVERB", v, "%", VAL(2u), song.g[G_DRREV] * 1000 / 127, ICON_AUTO);
     fmt_int(v, TDRUM->p[P_PAN]);
     draw_column(3, "PAN", v, "", VAL(3u), (TDRUM->p[P_PAN] + 64) * 1000 / 127, ICON_AUTO);
@@ -555,6 +555,9 @@ UI_SMALL static int lnp_on_ui_input(uint32_t pressed, uint32_t home)
         return 1;
     }
     lnp_lvl_wheel();                                     /* rehearsal: PRESETS walks the tree's levels (lnp_stage.c) */
+    if (!LNP_SEQ_UI && on_drum_page() && (pressed & (1u << panel.btn[B_ENV] | 1u << panel.btn[B_LFO])))
+        ui_message(pressed & 1u << panel.btn[B_ENV] ? "DRUMS: NO ENV" : "DRUMS: NO LFO");   /* (GRID, KIT, SOUND: the
+                                                         * drums have neither; said, not silent: Jim J3) */
     return 0;
 }
 UI_SMALL static int lnp_on_menu_home(uint32_t home) /* the menu: HOME a level up, ABOUT -> the menu -> SETUP */

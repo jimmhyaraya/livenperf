@@ -2045,6 +2045,36 @@ int main(void)
         trk[1].p[P_LEVEL] = (int16_t)(trk[1].p[P_LEVEL] > 50 ? 20 : 90);
         CHECK(lnp_unsaved(), "C11-2: the adopted sound edited: unsaved");
     }
+    {                                                    /* Jim J1, J3, J4 (QA's criteria, 2026-12-06) */
+        char a[12], b[12];
+        const char *u;
+        uint32_t v, same = 0;
+        for (v = 1; v < 128u; v++) {                     /* J1: LFO RATE, every step a value of its own */
+            param_format(&TP[P_LRATE], (int32_t)v - 1, a, &u);
+            param_format(&TP[P_LRATE], (int32_t)v, b, &u);
+            same += strcmp(a, b) == 0;
+        }
+        param_format(&TP[P_LRATE], 0, a, &u);
+        param_format(&TP[P_LRATE], 127, b, &u);
+        CHECK(!same && strcmp(a, ".050") == 0 && strcmp(b, "40.0") == 0, "J1: LFO RATE, each step seen (%u alike; %s .. %s)",
+              same, a, b);
+        lnp_stage = 0;
+        song.sel = TRK_DRUM;
+        studio_open(SC_DRUM);
+        drum_page = 0;
+        ui.msg[0] = 0;
+        press(B_ENV);
+        CHECK(on_drum_page() && strcmp(ui.msg, "DRUMS: NO ENV") == 0, "J3: GRID, ENV said (%s)", ui.msg);
+        drum_page = 1;
+        press(B_LFO);
+        CHECK(on_drum_page() && strcmp(ui.msg, "DRUMS: NO LFO") == 0, "J3: KIT, LFO said (%s)", ui.msg);
+        song.sel = 0;
+        go_home();
+        arp_plen[0] = 0;
+        ui.msg[0] = 0;
+        lnp_knob_pat(4, 1);
+        CHECK(strcmp(ui.msg, "NOTHING TO UNDO") == 0, "J4: PAT, UNDO with nothing: said (%s)", ui.msg);
+    }
     printf("lnp_song: %s (%u songs, set of %u, %u erases)\n", fails ? "FAILED" : "ok", (unsigned)LNP_SONGS,
            (unsigned)lnp_set.n, (unsigned)fl_erases);
     return fails ? 1 : 0;

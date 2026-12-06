@@ -400,7 +400,9 @@ UI_SMALL static void lnp_knob_tch(uint32_t slot, int32_t steps)   /* (a setting 
     int32_t c = song.g[gi], d = steps > 0 ? 1 : -1, n = steps < 0 ? -steps : steps;
     while (n--) {
         int32_t k = c + d;
-        while (k >= 1 && k <= 16 && LNP_CH_FREE((uint32_t)k - 1u))   /* (PLAY's, CTRL's, PEDAL's: skipped) */
+        while (k >= 1 && k <= 16 && LNP_CH_FREE((uint32_t)k - 1u) && k != GP[gi].def)   /* (PLAY's, CTRL's, PEDAL's:
+                                                         * skipped; but the track's factory one, T1's 1 under PLAY's
+                                                         * 1: back to how it came, Jim J5) */
             k += d;
         if (k < 0 || k > 16)
             break;

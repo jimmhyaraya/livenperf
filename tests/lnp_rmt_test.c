@@ -213,6 +213,16 @@ int main(void)
         lnp_knob_tch(1, 1);
         CHECK(song.g[G_CH2] == 8, "TRACK CH: 6 -> 8, 7 (PEDAL's) skipped (%d)", song.g[G_CH2]);
         song.g[G_CH2] = 2;
+        song.g[G_CH1] = 3;                               /* (Jim J5) T1 may go back to its factory 1, PLAY's */
+        lnp_knob_tch(0, -1);
+        lnp_knob_tch(0, -1);
+        CHECK(lnp_pch == 1u && song.g[G_CH1] == 1, "TRACK CH: T1 3 -> 1, its factory channel, PLAY's (%d)", song.g[G_CH1]);
+        song.g[G_CH2] = 3;
+        lnp_knob_tch(1, -1);
+        CHECK(song.g[G_CH2] == 2, "TRACK CH: T2 3 -> 2 (%d)", song.g[G_CH2]);
+        lnp_knob_tch(1, -1);
+        CHECK(song.g[G_CH2] == 0, "TRACK CH: T2 2 -> OFF, PLAY's 1 skipped (not its factory one) (%d)", song.g[G_CH2]);
+        song.g[G_CH2] = 2;
         note(4, 60, 1);
         CHECK(!held_on(0) && !held_on(1) && !held_on(2), "CTRL 5: a note there not mapped: nothing");
         note(4, 60, 0);
