@@ -71,15 +71,15 @@ typedef struct {
 } project_t;
 static int16_t pt_get(const proj_trk_t *t, uint32_t id)   /* p[id] of a stored track */
 {
-    return id < PROJ_NC6 ? t->p[id] : id == P_AT ? (int16_t)(t->x[PROJ_NX_V6] | t->x[PROJ_NX_V6 + 1u] << 8) :
+    return id < PROJ_NC6 ? t->p[id] : id == P_AT ? (int16_t)(uint16_t)(t->x[PROJ_NX_V6] | t->x[PROJ_NX_V6 + 1u] << 8) :
            id < P_E0 ? (int16_t)t->x[id - PROJ_NC6] : t->e[(id - P_E0) & 7u];   /* (LIVEnPERF: P_AT's two bytes) */
 }
 UI_SMALL static void pt_set(proj_trk_t *t, uint32_t id, int32_t v)
 {
     if (id < PROJ_NC6)
         t->p[id] = (int16_t)v;
-    else if (id == P_AT)                                /* (LIVEnPERF 0.6: 14 bits in two bytes) */
-        t->x[PROJ_NX_V6] = (uint8_t)v, t->x[PROJ_NX_V6 + 1u] = (uint8_t)((uint32_t)clamp(v, 0, 32767) >> 8);
+    else if (id == P_AT)                                /* (LIVEnPERF 0.6: an int16 in two bytes) */
+        t->x[PROJ_NX_V6] = (uint8_t)v, t->x[PROJ_NX_V6 + 1u] = (uint8_t)((uint16_t)v >> 8);
     else if (id < P_E0)
         t->x[id - PROJ_NC6] = (uint8_t)clamp(v, 0, 255);
     else

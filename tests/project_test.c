@@ -353,10 +353,13 @@ int main(void)
         ok &= q2.t[2].lock[0].param == P_E2 && q2.t[2].lock[0].val == 11 && q2.t[2].lock[1].param == P_IA &&
               q2.t[2].lock[2].step == LOCK_FREE;
         bad += check("FUN6 -> FUN7: as stored, AFTERTOUCH its default, a lock on E3 moved with it", ok);
-        pt_set(&q2.t[1], P_AT, 16383);
-        ok = pt_get(&q2.t[1], P_AT) == 16383;
+        pt_set(&q2.t[1], P_AT, -8192);
+        ok = pt_get(&q2.t[1], P_AT) == -8192 && LNP_AT_AMT(pt_get(&q2.t[1], P_AT)) == -64;
+        pt_set(&q2.t[1], P_AT, 8191);
+        ok &= pt_get(&q2.t[1], P_AT) == 8191 && LNP_AT_AMT(8191) == 63 && LNP_AT_SENS(8191) == 15u && LNP_AT_DST(8191) == 7u;
+        ok &= LNP_AT_PACK(5, LNP_AT_CUT, 32) == 4133 && TP[P_AT].def == 4133 && LNP_AT_PACK(10, 4, -64) == -8118;
         pt_set(&q2.t[1], P_AT, TP[P_AT].def);
-        bad += check("FUN7: P_AT's 14 bits kept (16383, the default)", ok && pt_get(&q2.t[1], P_AT) == TP[P_AT].def);
+        bad += check("FUN7: P_AT kept (-8192, 8191, the default 4133 = SENS 5 FILTER +32)", ok && pt_get(&q2.t[1], P_AT) == TP[P_AT].def);
         v6.t[0].x[3] ^= 1u;
         memcpy(&buf, &v6, sizeof v6);
         bad += check("FUN6 with a bad checksum: refused", !proj_import(&q2, &buf, (int)sizeof v6));
@@ -502,7 +505,7 @@ int main(void)
         int ok = 1;
         for (k = PROJ_NC6; k < P_AT; k++)
             ok &= TP[k].min >= 0 && TP[k].max <= 255;
-        ok &= TP[P_AT].min >= 0 && TP[P_AT].max <= 32767;  /* (P_AT: two bytes)  */
+        ok &= TP[P_AT].min >= -8192 && TP[P_AT].max <= 8191;  /* (P_AT: two bytes, the editor's v14) */
         ok &= GP[G_TXSRC].min >= 0 && GP[G_TXSRC].max <= 15 && GP[G_TXWHEN].min >= 0 && GP[G_TXWHEN].max <= 1 &&
               GP[G_TXDUCK].min >= 0 && GP[G_TXDUCK].max <= 1 && GP[G_TXRATE].min >= 0 && GP[G_TXRATE].max <= 255 &&
               GP[G_TXLVL].min >= 0 && GP[G_TXLVL].max <= 127 && GP[G_TXTONE].min >= -64 && GP[G_TXTONE].max <= 63;
