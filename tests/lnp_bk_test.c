@@ -495,6 +495,41 @@ int main(void)
         CHECK(rx_last[5] == 5 && rx_last[6] == 1, "STATE, a sub it does not know: rc 1");
         song.g[G_FILT] = f0;
     }
+    {   /* STATE sub 3 SCREEN (0.6, the app's help): the manual's names of the screens */
+        static const struct { const char *title; uint32_t fam; uint32_t dp; const char *want; } SC[] = {
+            {"PARTS", FAM_SAVE, 0, "PARTS"}, {"SOUNDS", FAM_SAVE, 0, "SOUNDS"}, {"EDIT 1", FAM_EDIT, 0, "EDIT 1"},
+            {"FILTER", FAM_EDIT, 0, "FILTER (EDIT)"}, {"FILTER", FAM_FX, 0, "FILTER (FX)"},
+            {"GLOBAL", FAM_GLO, 0, "CLICK + SYNC"}, {"REMOTE", FAM_GLO, 0, "REMOTE MAP"}, {"SETUP", FAM_GLO, 0, "DEVICE SETUP"},
+            {"TRACKS", FAM_TRK, 0, "TRACKS"}, {"DRUMS", FAM_TRK, 1, "DRUMS KIT"}, {"DRUMS", FAM_TRK, 2, "DRUMS SOUND"},
+            {"DRUMS", FAM_TRK, 0, "DRUMS GRID"}};
+        uint8_t a1[1] = {3}, pg0 = ui.page, hm = ui.home, st = lnp_stage, sh = lnp_show, sl = lnp_show_list, dp = drum_page;
+        uint32_t i, j;
+        char why[48];
+        ui.home = 0, lnp_show = 0, lnp_show_list = 0;
+        for (i = 0; i < sizeof SC / sizeof SC[0]; i++) {
+            lnp_stage = 0, ui.menu = 0;
+            for (j = 0; j < NPAGES && (PAGES[j].fam != SC[i].fam || strcmp(PAGES[j].title, SC[i].title)); j++)
+                ;
+            ui.page = (uint8_t)j, drum_page = (uint8_t)SC[i].dp;
+            ed(99, a1, 1);
+            snprintf(why, sizeof why, "%s", (const char *)rx_last + 7);
+            CHECK(j < NPAGES && rx_last[5] == 3 && rx_last[6] == 0 && !strcmp(why, SC[i].want) && rx_n == 5 + 2 + strlen(why) + 1 + 1,
+                  "SCREEN: %s (%s)", SC[i].want, why);
+        }
+        lnp_stage = 1;
+        ed(99, a1, 1);
+        CHECK(!strcmp((const char *)rx_last + 7, "STAGE"), "SCREEN: STAGE");
+        lnp_show = 1;
+        ed(99, a1, 1);
+        CHECK(!strcmp((const char *)rx_last + 7, "SHOW STAGE"), "SCREEN: SHOW STAGE");
+        lnp_show_list = 1;
+        ed(99, a1, 1);
+        CHECK(!strcmp((const char *)rx_last + 7, "SHOW SETLIST"), "SCREEN: SHOW SETLIST");
+        ui.menu = 1;
+        ed(99, a1, 1);
+        CHECK(!strcmp((const char *)rx_last + 7, "MENU"), "SCREEN: MENU");
+        ui.menu = 0, ui.page = pg0, ui.home = hm, lnp_stage = st, lnp_show = sh, lnp_show_list = sl, drum_page = dp;
+    }
 
     printf("lnp_bk: %s\n", fails ? "FAILED" : "ok");
     return fails ? 1 : 0;

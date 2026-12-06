@@ -4,13 +4,15 @@
  * package 2). cmd 99 STATE: sub 0 GET (the state now), 1 WATCH (the state now, then cmd 100 STATE_PUSH whenever a
  * field changes, 33 ms apart at least), 2 UNWATCH. Replies: sub, rc, then the state (GET, WATCH). Read only, nothing
  * written; off until an app asks; the watch ends 10 s after the last request (PING, STATS, STATE...), on a USB reset
- * or with USB gone */
+ * or with USB gone. sub 3 SCREEN (0.6, the app's help, package 5): the screen shown, by the name the manual's "Every
+ * screen" annex gives it (ASCII, 0-terminated, 20 at most); read only, safe playing and in SHOW */
 #define LNP_ED_STATE 99u
 #define LNP_ED_STATE_PUSH 100u
 #define LNP_SV_N 21u
 static void ed_begin(uint32_t cmd);                      /* (editor.c, after this file) */
 static void ed_send(void);
 static int ed_room(void);
+static void ed_str(const char *s, uint32_t max);
 static uint8_t lnp_sv_on, lnp_sv_rst, lnp_sv_last[LNP_SV_N];
 static uint32_t lnp_sv_t;
 UI_SMALL static uint32_t lnp_sv_slot(uint32_t k) { return k < LNP_SONGS ? k : 127u; }
@@ -47,13 +49,41 @@ UI_SMALL static void lnp_sv_fill(uint8_t *s)
     s[19] = lnp_stage || ui.home ? 127u : ui.page & 127u;
     s[20] = (uint8_t)lnp_sv_slot(lnp_cue);
 }
+/* the screen's name, as the manual's annex: the stage and SHOW's, the menu, the drums', a page's title (FILTER: whose;
+ * GLO's: LNP_GLO_TI) */
+UI_SMALL static const char *lnp_sv_screen(void)
+{
+    const page_t *pg = cur_page();
+    uint32_t n, k;
+    if (ui.menu)
+        return "MENU";
+    if (lnp_show && lnp_show_list)
+        return "SHOW SETLIST";
+    if (lnp_stage || lnp_show)
+        return layer_now() == LY_STEP ? "STAGE LAYER" : lnp_show ? "SHOW STAGE" : "STAGE";
+    if (ui.home || pg->scope == SC_TRK)
+        return "TRACKS";
+    if (on_drum_page())
+        return drum_page == 2u ? "DRUMS SOUND" : drum_page ? "DRUMS KIT" : "DRUMS GRID";
+    if (pg->fam == FAM_GLO) {
+        k = page_pos(&n);
+        return k >= 1u && k <= NELEM(LNP_GLO_TI) ? LNP_GLO_TI[k - 1u] : pg->title;
+    }
+    if (pg->graph == GR_NONE && pg->id[0] == P_FTYPE)
+        return "FILTER (EDIT)";
+    if (pg->id[0] == P_TFLT)
+        return "FILTER (FX)";
+    return pg->title;
+}
 UI_SMALL static void lnp_sv_put(const uint8_t *s) { uint32_t i; for (i = 0; i < LNP_SV_N; i++) ed_b(s[i]); }
 UI_SMALL static int lnp_sv_cmd(const uint8_t *a, uint32_t na)   /* cmd 99: the reply built */
 {
     uint32_t sub = na ? a[0] : 127u;
     ed_b(sub);
-    ed_b(sub > 2u);
-    if (sub == 2u)
+    ed_b(sub > 3u);
+    if (sub == 3u)
+        ed_str(lnp_sv_screen(), 20);
+    else if (sub == 2u)
         lnp_sv_on = 0;
     else if (sub < 2u) {
         lnp_sv_fill(lnp_sv_last);
