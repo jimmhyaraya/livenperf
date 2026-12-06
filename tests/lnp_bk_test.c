@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* LIVEnPERF's objects in the editor's backup (firmware/src/lnp_bk.c), through usb.c's SysEx as the web editor sends:
- *   - INFO ends with LIVEnPERF's bytes (its contract 1, LNP_VER, the setlist object's 3)
+ *   - INFO ends with LIVEnPERF's bytes (its contract 1, LNP_VER, the setlist object's 3, 0.6: the board 0)
  *   - BK_LIST names 40 (the setlist object) and 41..49 (the song banks), their CRCs those of what is stored, and
  *     saves what waits first (stopped, out of Show only)
  *   - BK_GET reads them as stored; BK_PUT of what was read is taken back (rc 0)
@@ -126,9 +126,9 @@ int main(void)
 
     /* INFO */
     ed(ED_INFO, 0, 0);
-    CHECK(rx_n > 8 && rx_last[rx_n - 1] == 0xF7 && rx_last[rx_n - 4] == 1u && rx_last[rx_n - 3] == LNP_VER &&
-              rx_last[rx_n - 2] == 3u && rx_last[rx_n - 5] == ED_PROTO,
-          "INFO: SLOOP's protocol byte, then 1, LNP_VER, 3");
+    CHECK(rx_n > 8 && rx_last[rx_n - 1] == 0xF7 && rx_last[rx_n - 5] == 1u && rx_last[rx_n - 4] == LNP_VER &&
+              rx_last[rx_n - 3] == 3u && rx_last[rx_n - 2] == 0u && rx_last[rx_n - 6] == ED_PROTO,
+          "INFO: SLOOP's protocol byte, then 1, LNP_VER, 3, the board (0: the FM-1)");
 
     /* LIST in Show: nothing saved (the set waits) */
     lnp_show = 1;
@@ -206,6 +206,10 @@ int main(void)
     so = so2; so.ext[0] = 0;
     CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 2, "setlist: no ext mark, rc 2");
     CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2 - 8) == 2, "setlist: short, rc 2");
+    so = so2; so.fad[1] = (uint8_t)(LNP_FD_CPRM + 1u | (P_SLEN & 7u) << 5);
+    so.fad[8] = (uint8_t)((so.fad[8] & 15u) | (P_SLEN >> 3) << 4);
+    CHECK(LNP_FD_ARG(so.fad, 1) == P_SLEN && bk_put(40, (const uint8_t *)&so, sizeof so) == 2,
+          "setlist: a fader on the steps' LEN, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].used = 0x55;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: used 0x55, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].np = 200;
@@ -221,6 +225,25 @@ int main(void)
     CHECK(fl_erases + fl_progs == w && memcmp(lnp_setobj_xip, &so2, sizeof so2) == 0 &&
               memcmp(lnp_bank_xip[0], bank2, sizeof bank2) == 0,
           "refused: nothing written");
+    {   /* 0.6, the faders (fad[], 12 bytes at the end): a fader on T1's E1 taken and loaded; a 0.5 editor's object
+         * (without them, LNP_SETOBJ_V5) keeps the unit's */
+        static const uint8_t f0[12] = {0};
+        so = so2;
+        memset(so.fad, 0, sizeof so.fad);
+        so.fad[5] = (uint8_t)(LNP_FD_CPRM + 1u | (P_E0 & 7u) << 5);
+        so.fad[10] = (uint8_t)((P_E0 >> 3) << 4);
+        so.fad[0] = 11u | (74u & 7u) << 5, so.fad[8] = (uint8_t)(74u >> 3);   /* A1: CC 74 */
+        CHECK(LNP_FD_ARG(so.fad, 5) == P_E0 && LNP_FD_ARG(so.fad, 0) == 74u && LNP_FD_ARG(so.fad, 4) == 0u &&
+                  bk_put(40, (const uint8_t *)&so, sizeof so) == 0 && memcmp(lnp_fad, so.fad, 12) == 0 &&
+                  memcmp(lnp_setobj_xip->fad, so.fad, 12) == 0,
+              "setlist: the faders sent (B2 T1 E1, A1 CC 74), stored and loaded");
+        CHECK(bk_put(40, (const uint8_t *)&so2, LNP_SETOBJ_V5) == 0 && memcmp(lnp_fad, so.fad, 12) == 0 &&
+                  memcmp(lnp_setobj_xip->fad, so.fad, 12) == 0 && lnp_setobj_xip->set.n == so2.set.n,
+              "setlist of 0.5 (%u B): the unit's faders kept", (unsigned)LNP_SETOBJ_V5);
+        CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2) == 0 && memcmp(lnp_fad, f0, 12) == 0,
+              "setlist as before: the factory's faders");
+        w = fl_erases + fl_progs;
+    }
     memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 3;   /* (as REC makes them: a note, a tie, a rest; Web Developer) */
     bank[0].pat[0][0] = 60u, bank[0].pat[0][1] = 0x82u, bank[0].pat[0][2] = 0xC3u;
     w = bk_put(41, (const uint8_t *)bank, sizeof bank);

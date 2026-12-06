@@ -20,6 +20,12 @@ static void lnp_show_leds(uint8_t *nl, uint8_t *dl);
 #if BOARD_SMK37
 static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl);   /* LIVEnPERF, lnp_smk.c: the SMK-37's */
 static void lnp_smk_poll(void);                                 /* button LEDs and pads; its faders and pedal (main loop) */
+static void lnp_graph_fad(void);                                /* GLO > FADERS (lnp_smk.c) */
+static void lnp_cols_fad(void);
+static void lnp_knob_fad(uint32_t slot, int32_t steps);
+#define LNP_GLO_OF "/9"                                         /* (GLO's pages: FADERS the 8th) */
+#else
+#define LNP_GLO_OF "/8"
 #endif
 static void lnp_stage_draw(void);
 static int lnp_stage_tap(uint32_t layer);
@@ -35,7 +41,7 @@ static void lnp_trk_snd(int32_t d);
 #define LNP_AGAIN (LNP_SEQ_UI ? "AGAIN: " : "SAVE AGAIN: ")   /* LIVEnPERF: SAVE confirms, not a knob */
 static int lnp_act_knob(uint32_t slot, int32_t steps);
 static void lnp_act_cols(uint32_t from);
-#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LSETUP)
+#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LFAD)
 static char lnp_menu_ti[12];                                    /* (the setup menu's footer title, "SETUP 2/5": ui_menu.c, Jim N5) */
 static void drum_std_cols(void);                               /* the drums' pages in the pages' frame (lnp_ui.c) */
 static void drum_std_pads(void);

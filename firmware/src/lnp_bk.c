@@ -58,7 +58,7 @@ UI_SMALL static int lnp_bk_bank_ok(const lnp_song_t *s, uint32_t n)
 UI_SMALL static int lnp_bk_set_ok(const lnp_setobj_t *o, uint32_t n)
 {
     uint32_t i, k, t;
-    if ((n != sizeof *o && n != LNP_SETOBJ_V4) || o->set.magic != LNP_SET_MAGIC || o->set.n > LNP_SETMAX || o->set.rsv[1] > 16u ||
+    if ((n != sizeof *o && n != LNP_SETOBJ_V5 && n != LNP_SETOBJ_V4) || o->set.magic != LNP_SET_MAGIC || o->set.n > LNP_SETMAX || o->set.rsv[1] > 16u ||
         o->ped[LNP_PA0] != LNP_PED_OK || o->ext[0] != LNP_EXT_OK || o->ext[1] > 3u || o->ext[2] > 1u)
         return 0;
     for (i = 0; i < o->set.n; i++)
@@ -78,7 +78,7 @@ UI_SMALL static int lnp_bk_set_ok(const lnp_setobj_t *o, uint32_t n)
     for (i = 0; i < LNP_UGR; i++)
         if (o->ugr[i].len >= 1u && o->ugr[i].len <= 16u && o->ugr[i].div >= NDIV_STEP)
             return 0;
-    if (n == sizeof *o) {                                /* (0.5: the MIDI remote's map) */
+    if (n >= LNP_SETOBJ_V5) {                            /* (0.5: the MIDI remote's map) */
         if (o->rmt[0] != LNP_RMT_OK || o->rmt[1] > 17u || o->rmt[2] > 2u || o->rmt[53] > 17u || o->rmt[54] > 3u ||
             o->rmt[55] > 18u)
             return 0;
@@ -86,6 +86,10 @@ UI_SMALL static int lnp_bk_set_ok(const lnp_setobj_t *o, uint32_t n)
             if (o->rmt[3u + LNP_RC + i] > 16u)
                 return 0;
     }
+    if (n == sizeof *o)                                  /* (0.6: the faders; any code, a SOUND PARAM's parameter one */
+        for (i = 0; i < 8u; i++)                         /* a fader may drive) */
+            if (LNP_FD_CODE(o->fad, i) >= LNP_FD_CPRM && !LNP_FD_POK(LNP_FD_ARG(o->fad, i)))
+                return 0;
     return 1;
 }
 
@@ -165,8 +169,10 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
     if (set ? !lnp_bk_set_ok((const lnp_setobj_t *)raw, n) : !lnp_bk_bank_ok((const lnp_song_t *)raw, n))
         return 2;
     lnp_hdr_t0 = 0;                                      /* (SONG / NAME not saved yet: what was sent wins) */
-    if (set && n == LNP_SETOBJ_V4) {                     /* (an editor before 0.5: the unit's remote map kept) */
+    if (set && n == LNP_SETOBJ_V4)                       /* (an editor before 0.5: the unit's remote map kept) */
         lnp_rmt_put(((lnp_setobj_t *)(uintptr_t)raw)->rmt);
+    if (set && n < sizeof(lnp_setobj_t)) {               /* (before 0.6: the unit's faders kept) */
+        memcpy(((lnp_setobj_t *)(uintptr_t)raw)->fad, lnp_fad, sizeof lnp_fad);
         n = sizeof(lnp_setobj_t);
     }
 #if FELUCCA_FLASH
@@ -192,4 +198,9 @@ UI_SMALL static void lnp_on_ed_info(void)
     ed_b(LNP_PROTO);
     ed_b(LNP_VER);
     ed_b(LNP_SETVER);
+#if defined(BOARD_SMK37) && BOARD_SMK37                  /* (0.6) the board: 0 the FM-1, 1 the SMK-37 Pro */
+    ed_b(1);
+#else
+    ed_b(0);
+#endif
 }

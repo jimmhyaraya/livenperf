@@ -7,7 +7,8 @@
  *   b  on STAGE (REH and SHOW) the pads are the stage's: the top row the song's parts 1-8, the bottom row T1 T2 T3 DR,
  *      PUNCH and DROP while held, LATCH, END / the next song (SHOW); the pedal jack: NEXT PART, held 1 s in SHOW the
  *      next song
- * Next: the assignable faders, the pressure (lnp_smk.c grows here). */
+ *   c  the faders: 2 banks of 4, each assigned (GLO > FADERS), with pickup and a dead band
+ * Next: the pressure (lnp_smk.c grows here). */
 
 /* the screen's track colours (TE_COL), for the pads */
 static const uint8_t LNP_SMK_PAL[NTRK][3] = {{40, 124, 255}, {30, 204, 112}, {255, 198, 24}, {255, 98, 26}};
@@ -57,6 +58,8 @@ UI_SMALL static void lnp_smk_stage_leds(void)
         lnp_smk_dim(LNP_SP_END, RED, lnp_end_s != LNP_S_NONE ? (beat ? 0u : 4u) : 3u);
 }
 
+static uint8_t lnp_fbank;                         /* the faders' bank: 0 A, 1 B (below: the faders) */
+
 /* ui_leds (ui_input.c) hands over its picture: one byte per id, buttons 0..18, the note keys LED_KEY(k) */
 UI_SMALL static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl)
 {
@@ -64,6 +67,7 @@ UI_SMALL static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const ui
     uint32_t c, w;
     for (c = 0; c < SMK_NLED; c++)                 /* the buttons: on / off (no glow on this panel) */
         fm1_led[c] = nl[c];
+    fm1_led[SMK_BTN_FADER_BANK] = lnp_fbank;       /* (lit: the faders' bank B) */
     smk_pad_piano = 0, smk_pad_grid = 0, smk_pad_drums = 0, smk_pad_steps = 0, smk_pad_daw = 0;
     if (lnp_smk_stage) {
         lnp_smk_stage_leds();
@@ -164,11 +168,298 @@ UI_SMALL static void lnp_smk_pedal(void)
     }
 }
 
-/* the main loop, every frame: the stage pads, the pedal (next: the faders, the pressure) */
+/* ------------------------------------------------------------------ the faders (step c, Jim 2026-12-06) ---
+ * 2 banks (FADER BANK) x 4 faders, each a destination and a track (or a CC / a parameter), global for the unit, kept
+ * in the setlist object's last 12 bytes (lnp_fad[], fad[]): per slot a code 1..31 (0: the factory's) in bits 0-4 and
+ * a 7-bit argument (the CC, the P_* parameter), its bits 0-2 in bits 5-7 and bits 3-6 in fad[8 + slot / 2] (low
+ * nibble: the even slot). Codes: 1 OFF, 2..6 FILTER SPACE DUST PUNCH MASTER, 7..10 KNOB 1-4, 11 CC, then per track
+ * (SEL T1 T2 T3 DR) 12 LEVEL, 17 REV, 22 DLY, 27 SOUND PARAM. PICKUP: after a song, part, track, page or bank change a
+ * fader does nothing until it reaches the value it drives (the message says which way); a dead band of 3 / 127 (the
+ * ends always reachable) */
+enum { LNP_FD_OFF, LNP_FD_LEVEL, LNP_FD_FILTER, LNP_FD_SPACE, LNP_FD_DUST, LNP_FD_PUNCH, LNP_FD_MASTER, LNP_FD_REV,
+       LNP_FD_DLY, LNP_FD_K1, LNP_FD_K2, LNP_FD_K3, LNP_FD_K4, LNP_FD_PARAM, LNP_FD_CC };
+_Static_assert(LNP_FD_CC + 1u == LNP_FD_N, "lnp_song.c LNP_FD_N: the destinations");
+static const char *const LNP_FDN[LNP_FD_N] = {"OFF", "LEVEL", "FILTER", "SPACE", "DUST", "PUNCH", "MASTER", "REV",
+                                              "DLY", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4", "PARAM", "CC"};
+static const char *const LNP_FTN[NTRK + 1u] = {"SEL", "T1", "T2", "T3", "DR"};
+#define LNP_FD_TRK(d) ((d) == LNP_FD_LEVEL || (d) == LNP_FD_REV || (d) == LNP_FD_DLY || (d) == LNP_FD_PARAM)
+#define LNP_FD_DB 3                                      /* the dead band, and how near counts as caught */
+_Static_assert(NTRK + 1u == 5u && LNP_FD_CPRM == 27u, "lnp_song.c: the codes' tracks");
+static uint8_t lnp_fsel, lnp_fcaught, lnp_fok, lnp_fbtn;
+static uint8_t lnp_fprev[4], lnp_flast[4];
+static uint32_t lnp_fsig, lnp_fmsg;
+
+static uint32_t lnp_fd_code(uint32_t i)
+{
+    static const uint8_t F[8] = {13, 14, 15, 16, 2, 3, 4, 5};   /* A: LEVEL T1-T3 DR; B: FILTER SPACE DUST PUNCH */
+    uint32_t c = LNP_FD_CODE(lnp_fad, i);
+    return c ? c : F[i & 7u];
+}
+static uint32_t lnp_fd_dest(uint32_t i)
+{
+    static const uint8_t D[4] = {LNP_FD_LEVEL, LNP_FD_REV, LNP_FD_DLY, LNP_FD_PARAM};
+    uint32_t c = lnp_fd_code(i);
+    return c >= 12u ? D[(c - 12u) / 5u] : c == 11u ? LNP_FD_CC : c >= 7u ? c + 2u : c - 1u;
+}
+static uint32_t lnp_fd_trk(uint32_t i)                   /* 0 SEL, 1..4 T1 T2 T3 DR */
+{
+    uint32_t c = lnp_fd_code(i);
+    return c >= 12u ? (c - 12u) % 5u : 0u;
+}
+static uint32_t lnp_fd_arg(uint32_t i) { return LNP_FD_ARG(lnp_fad, i); }
+/* SOUND PARAM: what a fader may drive. Not a list of names (a mode, a wave), not a short range, not the steps' LEN
+ * (lnp_bk.c checks the same, rc 2); the engine's E1..E8 by the engine's own description at the time */
+static int lnp_fd_pok_id(uint32_t id) { return LNP_FD_POK(id); }
+static const param_desc_t *lnp_fd_pdesc(uint32_t i)
+{
+    uint32_t id = lnp_fd_arg(i), t = lnp_fd_trk(i);
+    const param_desc_t *d;
+    if (!lnp_fd_pok_id(id))
+        return 0;
+    d = track_desc(&trk[(t ? t - 1u : song.sel) % NTRK], id);
+    return d && d->label && !d->names && d->max - d->min >= 16 ? d : 0;
+}
+static void lnp_fd_store(uint32_t i, uint32_t d, uint32_t t, uint32_t a)
+{
+    static const uint8_t C[LNP_FD_N] = {1, 12, 2, 3, 4, 5, 6, 17, 22, 7, 8, 9, 10, 27, 11};
+    uint32_t c = C[d] + (LNP_FD_TRK(d) ? t % 5u : 0u), h = 8u + i / 2u, sh = 4u * (i & 1u);
+    a &= 127u;
+    lnp_fad[i] = (uint8_t)(c | (a & 7u) << 5);
+    lnp_fad[h] = (uint8_t)((lnp_fad[h] & ~(15u << sh)) | (a >> 3) << sh);
+    lnp_fcaught = 0;
+    lnp_set_touch();                                     /* (kept with the set, as the remote's map) */
+}
+static uint32_t lnp_fd_isqrt(uint32_t x)
+{
+    uint32_t r = 0, b = 1u << 30;
+    while (b > x)
+        b >>= 2;
+    for (; b; b >>= 2)
+        if (x >= r + b)
+            x -= r + b, r = (r >> 1) + b;
+        else
+            r >>= 1;
+    return r;
+}
+/* what a slot drives: its value now, 0..127 (-1: none to catch), and its description for a KNOB / PARAM */
+static int16_t *lnp_fd_ptr(uint32_t i, const param_desc_t **dp)
+{
+    uint32_t d = lnp_fd_dest(i), t = lnp_fd_trk(i), id;
+    track_t *tr = &trk[(t ? t - 1u : song.sel) % NTRK];
+    const page_t *pg = cur_page();
+    int16_t *vp = 0;
+    *dp = 0;
+    if (d == LNP_FD_PARAM) {
+        id = lnp_fd_arg(i);
+        if (!(*dp = lnp_fd_pdesc(i)))
+            return 0;
+        return &tr->p[id];
+    }
+    if (d < LNP_FD_K1 || d > LNP_FD_K4 || ui.home || lnp_stage || ui.menu || LNP_PAGE(pg) ||
+        (pg->scope != SC_TRACK && pg->scope != SC_ENGINE) || (is_drum(TSEL) && !page_for_drum(pg)))
+        return 0;                                        /* (KNOB n: a sound's page only, as its knob there) */
+    *dp = page_desc(pg, d - LNP_FD_K1, &vp);
+    return *dp && vp && (*dp)->max != (*dp)->min ? vp : 0;
+}
+static int32_t lnp_fd_get(uint32_t i)
+{
+    uint32_t d = lnp_fd_dest(i), t = lnp_fd_trk(i);
+    const track_t *tr = &trk[(t ? t - 1u : song.sel) % NTRK];
+    const param_desc_t *pd;
+    int16_t *vp;
+    switch (d) {
+    case LNP_FD_LEVEL: return tr->p[P_LEVEL];
+    case LNP_FD_REV: return tr->p[P_REV];
+    case LNP_FD_DLY: return tr->p[P_DLY];
+    case LNP_FD_FILTER: return song.g[G_FILT] + 64;
+    case LNP_FD_SPACE: return fx_space;
+    case LNP_FD_DUST: return song.g[G_DUST];
+    case LNP_FD_PUNCH: return lnp_pdepth;
+    case LNP_FD_MASTER:
+        if (ed_master)
+            return (int32_t)(ed_master - 1u) * 127 / 126;
+        return (int32_t)(lnp_fd_isqrt(song.master_q12 << 8) * 127u / 1023u);
+    case LNP_FD_CC: case LNP_FD_OFF: return -1;
+    default:
+        if (!(vp = lnp_fd_ptr(i, &pd)))
+            return -1;
+        return (*vp - pd->min) * 127 / (pd->max - pd->min);
+    }
+}
+static void lnp_fd_set(uint32_t i, uint32_t v)
+{
+    uint32_t d = lnp_fd_dest(i), t = lnp_fd_trk(i);
+    track_t *tr = &trk[(t ? t - 1u : song.sel) % NTRK];
+    const param_desc_t *pd;
+    int16_t *vp;
+    char b[24];
+    b[0] = 0;
+    switch (d) {
+    case LNP_FD_OFF: return;
+    case LNP_FD_LEVEL: tr->p[P_LEVEL] = (int16_t)v; break;
+    case LNP_FD_REV: tr->p[P_REV] = (int16_t)v; break;
+    case LNP_FD_DLY: tr->p[P_DLY] = (int16_t)v; break;
+    case LNP_FD_FILTER: song.g[G_FILT] = (int16_t)((int32_t)v - 64); break;
+    case LNP_FD_SPACE: fx_space = (uint8_t)v; break;
+    case LNP_FD_DUST: song.g[G_DUST] = (int16_t)v; break;
+    case LNP_FD_PUNCH: lnp_pdepth = (uint8_t)v; break;
+    case LNP_FD_MASTER:                                  /* (as the editor's LIVE page: until MASTER turns) */
+        ed_master_k = 0xFFFFu;
+        ed_master = (uint8_t)(1u + v * 126u / 127u);
+        break;
+    case LNP_FD_CC:
+        if (lnp_cch >= 1u && lnp_cch <= 16u)
+            midi_out_event(0x0Bu | (0xB0u | (lnp_cch - 1u)) << 8 | (uint32_t)lnp_fd_arg(i) << 16 | v << 24);
+        str_cpy(b, "CC ", sizeof b), fmt_int(b + 3, lnp_fd_arg(i));
+        break;
+    default:
+        if (!(vp = lnp_fd_ptr(i, &pd)))
+            return;
+        *vp = (int16_t)(pd->min + (int32_t)v * (pd->max - pd->min) / 127);
+        str_cpy(b, pd->label, sizeof b);
+        break;
+    }
+    if (!b[0]) {
+        str_cpy(b, LNP_FD_TRK(d) ? LNP_FTN[t] : "", sizeof b);
+        if (b[0])
+            str_cpy(b + str_len(b), " ", 2);
+        str_cpy(b + str_len(b), LNP_FDN[d], sizeof b - str_len(b));
+    }
+    str_cpy(b + str_len(b), " ", 2);
+    fmt_int(b + str_len(b), (int32_t)v * 100 / 127);
+    str_cpy(b + str_len(b), "%", 2);
+    ui_message(b);
+}
+UI_SMALL static void lnp_faders(void)
+{
+    uint32_t f, sig, kb, fb, e;
+    if (!lnp_fok) {                                      /* (the analog cycle settled: where the faders are) */
+        if (fm1_ms < 500u)
+            return;
+        lnp_fok = 1, lnp_fsig = ~0u;
+    }
+    kb = (fm1_in.buttons >> SMK_BTN_KNOB_BANK) & 1u, fb = (fm1_in.buttons >> SMK_BTN_FADER_BANK) & 1u;
+    e = fb & ~lnp_fbtn;
+    lnp_fbtn = (uint8_t)fb;
+    if (e && !kb) {                                      /* FADER BANK: A <-> B (KNOB BANK + FADER BANK: the pads, d) */
+        lnp_fbank ^= 1u;
+        ui_message(lnp_fbank ? "FADERS B" : "FADERS A");
+        ui.force = 1;
+    }
+    sig = lnp_cur ^ (uint32_t)lnp_scene << 8 ^ (uint32_t)song.sel << 12 ^ (uint32_t)lnp_fbank << 15 ^
+          (uint32_t)lnp_show << 16 ^ (uint32_t)lnp_stage << 17 ^ (uint32_t)ui.home << 18 ^ (uint32_t)ui.page << 20;
+    if (sig != lnp_fsig) {                               /* a new context: every fader caught again */
+        lnp_fsig = sig, lnp_fcaught = 0;
+        for (f = 0; f < 4u; f++)
+            lnp_fprev[f] = lnp_flast[f] = fm1_in.fader[f];
+    }
+    for (f = 0; f < 4u; f++) {
+        uint32_t v = fm1_in.fader[f], prev = lnp_fprev[f], i = lnp_fbank * 4u + f;
+        int32_t cur;
+        if (v == prev)
+            continue;
+        lnp_fprev[f] = (uint8_t)v;
+        if (!ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LFAD && lnp_fsel != i)
+            lnp_fsel = (uint8_t)i, ui.force = 1;         /* (on GLO > FADERS a fader picks its slot) */
+        if (!((lnp_fcaught >> f) & 1u)) {
+            cur = lnp_fd_get(i);
+            if (cur >= 0 && clamp((int32_t)v - cur, -LNP_FD_DB, LNP_FD_DB) != (int32_t)v - cur &&
+                ((int32_t)prev < cur) == ((int32_t)v < cur)) {
+                if (fm1_ms - lnp_fmsg > 300u) {          /* (not caught yet: which way) */
+                    char b[24];
+                    b[0] = (char)('A' + lnp_fbank), b[1] = (char)('1' + f), b[2] = 0;
+                    str_cpy(b + 2, (int32_t)v < cur ? ": UP TO " : ": DOWN TO ", sizeof b - 2);
+                    fmt_int(b + str_len(b), cur * 100 / 127);
+                    str_cpy(b + str_len(b), "%", 2);
+                    ui_message(b);
+                    lnp_fmsg = fm1_ms;
+                }
+                continue;
+            }
+            lnp_fcaught |= (uint8_t)(1u << f);
+            lnp_flast[f] = (uint8_t)prev;
+        }
+        if (v != 0u && v != 127u && clamp((int32_t)v - lnp_flast[f], -(LNP_FD_DB - 1), LNP_FD_DB - 1) ==
+                                        (int32_t)v - lnp_flast[f])
+            continue;                                    /* (the dead band) */
+        lnp_flast[f] = (uint8_t)v;
+        lnp_fd_set(i, v);
+    }
+}
+
+/* GLO > FADERS: the 8 slots, KNOB 1 the slot, 2 the destination, 3 the track (or the CC), 4 the parameter */
+UI_SMALL static void lnp_graph_fad(void)
+{
+    uint32_t i, top = lnp_fsel >= 7u ? lnp_fsel - 6u : 0u;
+    for (i = top; i < top + 7u && i < 8u; i++) {
+        char b[16];
+        int32_t y = 4 + (int32_t)(i - top) * 17;
+        uint32_t d = lnp_fd_dest(i), sel = i == lnp_fsel;
+        if (sel)
+            cv_rect(0, y - 1, 240, 17, C_AMB);
+        b[0] = (char)('A' + i / 4u), b[1] = (char)('1' + i % 4u), b[2] = 0;
+        cv_text(14, y, &FONT_S, b, sel ? C_BLACK : i / 4u == lnp_fbank ? C_HI : C_GRAY);
+        cv_text(50, y, &FONT_S, LNP_FDN[d], sel ? C_BLACK : d == LNP_FD_OFF ? C_DIM : C_HI);
+        if (LNP_FD_TRK(d))
+            cv_text(130, y, &FONT_S, LNP_FTN[lnp_fd_trk(i)], sel ? C_BLACK : C_GRAY);
+        if (d == LNP_FD_CC)
+            fmt_int(b, lnp_fd_arg(i)), cv_text(130, y, &FONT_S, b, sel ? C_BLACK : C_GRAY);
+        if (d == LNP_FD_PARAM && lnp_fd_pdesc(i))
+            cv_text(170, y, &FONT_S, lnp_fd_pdesc(i)->label, sel ? C_BLACK : C_GRAY);
+    }
+}
+UI_SMALL static void lnp_cols_fad(void)
+{
+    char v[8];
+    uint32_t i = lnp_fsel, d = lnp_fd_dest(i);
+    v[0] = (char)('A' + i / 4u), v[1] = (char)('1' + i % 4u), v[2] = 0;
+    draw_column(0, "FADER", v, "", VAL(0u), -1, ICON_AUTO);
+    draw_column(1, "DEST", LNP_FDN[d], "", VAL(1u), -1, ICON_AUTO);
+    if (d == LNP_FD_CC)
+        fmt_int(v, lnp_fd_arg(i)), draw_column(2, "CC", v, "", VAL(2u), -1, ICON_AUTO);
+    else
+        draw_column(2, "TRACK", LNP_FD_TRK(d) ? LNP_FTN[lnp_fd_trk(i)] : "--", "", LNP_FD_TRK(d) ? VAL(2u) : C_DIM, -1,
+                    ICON_AUTO);
+    draw_column(3, "PARAM", d == LNP_FD_PARAM && lnp_fd_pdesc(i) ? lnp_fd_pdesc(i)->label : "--", "",
+                d == LNP_FD_PARAM ? VAL(3u) : C_DIM, -1, ICON_AUTO);
+}
+UI_SMALL static void lnp_knob_fad(uint32_t slot, int32_t steps)
+{
+    uint32_t i = lnp_fsel, d = lnp_fd_dest(i), t = lnp_fd_trk(i), a = lnp_fd_arg(i);
+    if (lnp_show)
+        return;                                          /* (SHOW: nothing edited) */
+    if (slot == 0u) {
+        lnp_fsel = (uint8_t)clamp((int32_t)lnp_fsel + steps, 0, 7);
+        return;
+    }
+    if (slot == 1u) {
+        d = (uint32_t)clamp((int32_t)d + (steps > 0 ? 1 : -1), 0, LNP_FD_N - 1);
+        if (d == LNP_FD_PARAM && !lnp_fd_pok_id(a))
+            a = P_E0;                                    /* (the engine's first: its main one) */
+    } else if (slot == 2u && d == LNP_FD_CC) {
+        a = (uint32_t)clamp((int32_t)a + accel(EN_K1 + 2u, steps, 127), 0, 127);
+    } else if (slot == 2u && LNP_FD_TRK(d)) {
+        t = (uint32_t)clamp((int32_t)t + (steps > 0 ? 1 : -1), 0, NTRK);
+    } else if (slot == 3u && d == LNP_FD_PARAM) {
+        int32_t n = (int32_t)a, s1 = steps > 0 ? 1 : -1;
+        do
+            n += s1;
+        while (n >= 0 && n < (int32_t)P_COUNT && !lnp_fd_pok_id((uint32_t)n));
+        if (n < 0 || n >= (int32_t)P_COUNT)
+            return;
+        a = (uint32_t)n;
+    } else {
+        return;
+    }
+    lnp_fd_store(i, d, t, a);
+}
+
+/* the main loop, every frame: the stage pads, the pedal, the faders (next: the pressure) */
 UI_SMALL static void lnp_smk_poll(void)
 {
     uint32_t st = (lnp_stage || lnp_show) != 0, hits, p, f;
     lnp_smk_pedal();
+    lnp_faders();
     if (!lnp_show && lnp_smk_muted) {                    /* SHOW over: the tracks it muted, back */
         for (p = 0; p < NTRK; p++)
             if ((lnp_smk_muted >> p) & 1u)

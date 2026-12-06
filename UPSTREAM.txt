@@ -176,7 +176,7 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     song.g[G_CHOTH]; lnp_rmt_sync sets IN (CH n, or NOTES with MULTI) and OTHER = OFF. panel.c MIDI_SET_DEF: OTHER
     OFF by default (the MIDI part, editor object 10, not listed while default).
 4b. Data and identity (tables, colours, texts)
-  - params.c: ARP mode PAT, HOLD TGL, the GLO pages (PLAY, MIDI CHANNELS / OPTIONS / TRACK CH, PEDALS, REMOTE, SETUP), the SAVE pages by level, ARP PAT,
+  - params.c: ARP mode PAT, HOLD TGL, the GLO pages (PLAY, MIDI CHANNELS / OPTIONS / TRACK CH, PEDALS, REMOTE, FADERS on the SMK-37, SETUP), the SAVE pages by level, ARP PAT,
     FILTER's TYPE only, short names DRMAP / RMT. F_LFOHZ shown a digit finer (tools/gen_tables.py LFO_HZ_X1000:
     every knob step a value of its own, Jim J1; marked edit).
   - ui_menu.c: the menu's items (OUTPUT MONO; VISUALIZER and STEP ADVANCE only with LNP_SEQ_UI), sections, the row
@@ -190,7 +190,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 4c. Small edits (one or two lines, each marked "LIVEnPERF" in its comment): ui_input.c (the drums' EDIT / SEQ
   taps, the SELECT knob, the HOME hold, SAVE's tap), ui_draw.c (draw_foot's title and row 2), ui_studio.c
   (studio_open on KIT, TRACKS' labels), ui_menu.c (menu_close, menu_input's SAVE), seq.c (key_down's STAGE pick,
-  input_on's KBD HOLD skipped for HOLD TGL, the AM_PAT value).
+  input_on's KBD HOLD skipped for HOLD TGL, the AM_PAT value), punch.c punch_process (the wet's target
+  LNP_PUNCH_WET(), the PUNCH DEPTH a fader sets, lnp_core.h; the ramp stops at it: at 127, the FM-1's, as it was).
   web/make_site.py: the site's root (docs/index.html) goes to the manual, not to the SLOOP installer (nothing
   public offers an install before the hardware tests, Jim 2026-12-05).
 4d. The hardware tests' build (LNP_TEST=1 only; a release compiles none of it): felucca.c (LNP_TEST's default,
@@ -225,6 +226,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   - tools/build.py, fm1pkg_make.py, fm1_install.py: BOARD=smk37, its package and the Pro's flash part.
     .github/workflows/release.yml: both boards built (sizes as lnp_size_smk lines). tests/smk_flash_test.c: no
     write reaches 0x0-0x3FFF, 0xC0000-0xC1FFF, 0xEB000-0xF3FFF, 0xF4000-0xFDFFF or 0xFF000+ (DevOps).
+  - LIVEnPERF's own (lnp_smk.c): the stage pads and their colours, the pedal's NEXT PART, the faders (2 banks x 4,
+    pickup, GLO > FADERS: params.c's page under BOARD_SMK37). The faders' map is the setlist object's last 12 bytes
+    (fad[], both boards; 0.5's object of 3,828 B still taken, the unit's faders kept); INFO's last byte the board.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
