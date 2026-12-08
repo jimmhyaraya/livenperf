@@ -1,1 +1,409 @@
-<!doctype html><meta charset="utf-8"><title>LIVEnPERF</title><meta http-equiv="refresh" content="0; url=manual/"><a href="manual/">LIVEnPERF manual</a>
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIVEnPERF · live firmware for the FM-1 and SMK-37</title>
+<meta name="description" content="Open firmware for playing live on the M-VAVE FM-1, SMK-37 Pro and SMK-37 Elite: setlist, songs, sounds and a Show mode. Try it in your browser.">
+<meta property="og:title" content="LIVEnPERF · live firmware for the FM-1 and SMK-37">
+<meta property="og:description" content="Setlist, songs, sounds and a Show mode for the M-VAVE FM-1, SMK-37 Pro and Elite. Play it in your browser, then join the beta.">
+<meta property="og:image" content="https://jimmhyaraya.github.io/livenperf/home/share.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22-2%20-1%2015%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20x%3D%22-2%22%20y%3D%22-1%22%20width%3D%2215%22%20height%3D%2216%22%20fill%3D%22%23000%22/%3E%3Crect%20x%3D%221%22%20y%3D%220%22%20width%3D%229%22%20height%3D%221%22%20fill%3D%22%23FFE2B0%22/%3E%3Crect%20x%3D%220%22%20y%3D%221%22%20width%3D%2211%22%20height%3D%221%22%20fill%3D%22%23FFE2B0%22/%3E%3Crect%20x%3D%220%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%221%22%20fill%3D%22%23FFCB7D%22/%3E%3Crect%20x%3D%220%22%20y%3D%224%22%20width%3D%2211%22%20height%3D%221%22%20fill%3D%22%23FFCB7D%22/%3E%3Crect%20x%3D%220%22%20y%3D%226%22%20width%3D%2211%22%20height%3D%221%22%20fill%3D%22%23FFB54A%22/%3E%3Crect%20x%3D%221%22%20y%3D%227%22%20width%3D%229%22%20height%3D%221%22%20fill%3D%22%23FFB54A%22/%3E%3Crect%20x%3D%222%22%20y%3D%229%22%20width%3D%227%22%20height%3D%221%22%20fill%3D%22%23D8922F%22/%3E%3Crect%20x%3D%223%22%20y%3D%2210%22%20width%3D%225%22%20height%3D%221%22%20fill%3D%22%23D8922F%22/%3E%3Crect%20x%3D%224%22%20y%3D%2212%22%20width%3D%223%22%20height%3D%221%22%20fill%3D%22%23B07020%22/%3E%3Crect%20x%3D%225%22%20y%3D%2213%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23B07020%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=IBM+Plex+Sans:wght@400;500;600&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a launch poster for a stage instrument, warm and confident, honest about being a beta
+   IDEA a club stage at soundcheck: one amber spotlight on the unit, the band's colours as gels, the screen as the hero
+   PICTURE the FM-1-style unit drawn large with its real STAGE screen, four knobs in SLOOP's colours, under a light cone
+   COLOUR stage black #0d0a08, amber #ffb54a / pale amber #ffe2b0, the four knob colours as the only other hues
+   TYPE Big Shoulders Display (gig-poster lettering) + IBM Plex Sans; VT323 for small screen-like tags
+   LAYOUT hero: title left, unit right in the light; then bands that alternate black and warm brown; stacks under 860px */
+:root{color-scheme:dark;--bg:#0d0a08;--bg2:#1a120b;--ink:#f6ead8;--mute:#bfa78a;--amb:#ffb54a;--pale:#ffe2b0;--dim:#4a2c08;--k1:#6e9be0;--k2:#6cbe8c;--k3:#e3cf5c;--k4:#e0664a;--red:#ff3c3c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--pale)}
+img{max-width:100%}
+h1,h2,h3{font-family:"Big Shoulders Display",Impact,sans-serif;font-weight:900;line-height:1;letter-spacing:.005em;margin:0;text-wrap:balance}
+h1{font-size:clamp(52px,8.4vw,112px);text-transform:uppercase}
+h2{font-size:clamp(38px,5vw,64px);text-transform:uppercase;margin-bottom:18px}
+h3{font-size:28px;font-weight:700;margin:0 0 6px;text-transform:uppercase}
+p{margin:0 0 14px;max-width:62ch}
+.band{padding:clamp(48px,7vw,104px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.warm{background:var(--bg2)}
+.mute{color:var(--mute)}
+[hidden]{display:none!important}
+.models-v{position:relative;max-width:520px;margin:0 auto}.models-v img{width:100%;height:auto;display:block}
+/* language */
+html[data-lang=en] [lang=es],html[data-lang=es] [lang=en]{display:none!important}
+/* nav */
+nav{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:12px max(5vw,16px);background:#0d0a08e8;backdrop-filter:blur(8px);border-bottom:1px solid #2a1d12}
+.mark{font:900 30px/1 "Big Shoulders Display",sans-serif;letter-spacing:.02em;text-decoration:none;color:var(--pale)}
+.mark i{font-style:normal;color:var(--mute)}
+.mark b:nth-of-type(1){color:var(--k1)}.mark b:nth-of-type(2){color:var(--k2)}.mark b:nth-of-type(3){color:var(--k3)}.mark b:nth-of-type(4){color:var(--k4)}
+.mark b{font-weight:900}
+.pick{width:22px;height:28px;margin-right:10px;vertical-align:-4px;display:inline-block}
+.mark{display:inline-flex;align-items:center}
+.hero-pick{width:66px;height:84px;margin-bottom:22px;display:block}
+.links{display:flex;gap:18px;flex-wrap:wrap;margin-left:auto;font-size:15px}
+.links a{text-decoration:none;color:var(--mute)}
+.links a:hover{color:var(--pale)}
+.lang{display:flex;border:1px solid var(--dim);border-radius:99px;overflow:hidden}
+.lang button{font:600 14px "IBM Plex Sans",sans-serif;background:none;color:var(--mute);border:0;padding:8px 14px;min-height:40px;cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--amb);color:#1a0f02}
+.lang button:focus-visible,.btn:focus-visible{outline:2px solid var(--pale);outline-offset:2px}
+/* hero */
+.hero{position:relative;overflow:hidden;background:radial-gradient(60% 70% at 72% 0%,#5a3510 0%,#2a1708 38%,var(--bg) 72%)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,64px);align-items:center}
+.dev-badge{display:inline-flex;align-items:center;gap:10px;font:22px/1 VT323,monospace;color:var(--pale);border:1px solid var(--dim);background:#1d1209;border-radius:6px;padding:6px 12px;margin-bottom:22px}
+.dev-badge::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--amb);box-shadow:0 0 10px var(--amb);animation:pulse 1.2s steps(2) infinite}
+@keyframes pulse{50%{opacity:.25}}
+.lede{font-size:clamp(18px,1.7vw,21px);color:var(--ink);margin-top:20px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:8px;font-weight:600;text-decoration:none;border:2px solid var(--amb)}
+.btn.main{background:var(--amb);color:#1a0f02}
+.btn.ghost{color:var(--pale)}
+.btn.main:hover{background:var(--pale);border-color:var(--pale)}
+.btn.ghost:hover{background:#ffb54a1a}
+.small{font-size:14px;color:var(--mute);margin-top:14px}
+/* the unit */
+.stage{position:relative;padding:40px 0 60px}
+.cone{position:absolute;left:8%;right:8%;top:-200px;bottom:30px;background:linear-gradient(180deg,#ffd9a00f,#ffb54a24 70%,transparent);clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);pointer-events:none}
+.unit{position:relative;background:linear-gradient(180deg,#2c2a2a,#1b1a1a 60%,#141313);border-radius:18px;padding:22px 24px 0;box-shadow:0 2px 0 #ffffff1a inset,0 40px 60px -20px #000,0 0 0 1px #000}
+.unit::after{content:"";position:absolute;left:6%;right:6%;bottom:-46px;height:40px;background:radial-gradient(50% 50% at 50% 0,#ffb54a33,transparent);filter:blur(4px)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:22px;align-items:center}
+.screen{background:#000;border-radius:6px;padding:8px;box-shadow:0 0 0 3px #0a0a0a,0 0 34px #ffb54a2e}
+.screen img{display:block;width:100%;image-rendering:pixelated;border-radius:2px}
+.knobs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 18px;justify-items:center}
+.knob{width:clamp(44px,6vw,70px);aspect-ratio:1;border-radius:50%;position:relative;background:radial-gradient(circle at 35% 30%,#ffffff55,transparent 40%),var(--c);box-shadow:0 6px 0 color-mix(in srgb,var(--c) 45%,#000),0 12px 18px #0009}
+.knob::after{content:"";position:absolute;left:47%;top:8%;width:6%;height:34%;background:#fff;border-radius:3px;transform-origin:50% 125%;transform:rotate(var(--r))}
+.knob span{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);font:17px/1 VT323,monospace;color:var(--mute);white-space:nowrap}
+.btns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:34px 0 14px}
+.btns div{height:26px;border-radius:5px;background:#0e0e0e;box-shadow:0 2px 0 #ffffff12 inset;font:15px/26px VT323,monospace;text-align:center;color:#8d8d8d}
+.btns .on{color:#2a1500;background:var(--amb);box-shadow:0 0 14px #ffb54a88}
+.keys{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:3px;height:70px;margin:0 -24px;padding:0 14px 14px}
+.keys i{background:linear-gradient(#e9e6df,#cfcac0);border-radius:0 0 5px 5px}
+.keys i.lit{background:linear-gradient(#ffe2b0,#ffb54a);box-shadow:0 0 16px #ffb54a99}
+/* pillars */
+.pillars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(16px,2.4vw,32px);margin-top:36px}
+.pillar{border-top:4px solid var(--c);padding-top:18px}
+.pillar svg{width:44px;height:44px;margin-bottom:12px;stroke:var(--c);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.pillar p{font-size:16px;color:var(--mute)}
+/* show structure */
+.tree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.4vw,32px);margin-top:30px;counter-reset:l}
+.lvl{position:relative}
+.lvl .tag{font:22px/1 VT323,monospace;color:var(--amb)}
+.lvl .shot{background:#000;padding:8px;border-radius:8px;margin:12px 0 14px;box-shadow:0 0 0 1px #2a1d12}
+.lvl .shot img{display:block;width:100%;image-rendering:pixelated}
+.lvl:not(:last-child)::after{content:"";position:absolute;top:36%;right:calc(-1 * clamp(16px,2.4vw,32px) + 2px);width:clamp(12px,2vw,28px);height:3px;background:var(--amb)}
+.lvl p{font-size:16px;color:var(--mute)}
+/* gestures */
+.gest{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(24px,4vw,64px);align-items:start}
+.glist{list-style:none;padding:0;margin:0}
+.glist li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid #3a2a1a}
+.caps{display:flex;gap:6px;flex-wrap:wrap}
+.cap{font:20px/1 VT323,monospace;padding:7px 10px 6px;border-radius:6px;background:#121010;color:var(--pale);box-shadow:0 3px 0 #000,0 0 0 1px #3a3030}
+.cap.ped{background:var(--amb);color:#1a0f02}
+.glist b{display:block;font-weight:600}
+.glist span{color:var(--mute);font-size:15px}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.modes figure{margin:0}
+.modes .shot{background:#000;padding:7px;border-radius:8px;box-shadow:0 0 0 1px #2a1d12}
+.modes img{display:block;width:100%;image-rendering:pixelated}
+.modes figcaption{font-size:15px;color:var(--mute);margin-top:8px}
+.modes figcaption b{color:var(--ink);font:24px/1 VT323,monospace;display:block;margin-bottom:4px}
+.ladder{list-style:none;margin:0;padding:0;counter-reset:d}
+.ladder li{margin-left:calc(var(--d) * clamp(10px,2.6vw,30px));padding:12px 16px;margin-bottom:8px;border-radius:8px;background:#1d1309;border-left:4px solid var(--amb);display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+.ladder b{font:26px/1 VT323,monospace;color:var(--pale);min-width:7ch}
+.ladder span{color:var(--mute);font-size:15px}
+/* performance knobs */
+.perf.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.perf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,2vw,28px);margin-top:30px}
+.pk{background:#120c07;border-radius:12px;padding:22px 18px 20px;border:1px solid #2a1d12;display:flex;flex-direction:column;align-items:flex-start}
+.pk .knob{--r:-40deg;margin-bottom:18px;width:64px}
+.pk .knob span{display:none}
+.pk h3{color:var(--c)}
+.pk p{font-size:15px;color:var(--mute);margin:0}
+.soon{display:inline-block;font:20px/1 VT323,monospace;color:#1a0f02;background:var(--pale);padding:4px 8px;border-radius:4px;margin-left:8px;vertical-align:middle}
+/* gallery */
+.gal{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(200px,22vw,260px);gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 2px 18px;margin-top:26px}
+.gal figure{margin:0;scroll-snap-align:start}
+.gal .shot{background:#000;padding:7px;border-radius:8px;box-shadow:0 0 0 1px #2a1d12}
+.gal img{display:block;width:100%;image-rendering:pixelated}
+.gal figcaption{font-size:15px;color:var(--mute);margin-top:8px}
+.galnav{display:flex;gap:10px;margin-top:6px}
+.galnav button{width:48px;height:48px;border-radius:50%;border:2px solid var(--dim);background:none;color:var(--pale);font-size:20px;cursor:pointer}
+.galnav button:hover{border-color:var(--amb)}
+/* why */
+.why.one{grid-template-columns:minmax(0,1fr);max-width:820px}
+.why{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center}
+.ill{aspect-ratio:4/3;border-radius:14px;border:2px dashed #5a3a1a;background:repeating-linear-gradient(135deg,#1a120b 0 14px,#1f160d 14px 28px);display:grid;place-items:center;text-align:center;padding:24px}
+.ill svg{width:min(60%,260px);height:auto;stroke:#8a6238;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ill p{font:22px/1.2 VT323,monospace;color:var(--mute);margin:14px auto 0}
+.quote{font-family:"Big Shoulders Display",sans-serif;font-weight:700;font-size:clamp(26px,3vw,36px);line-height:1.12;color:var(--pale);margin:0 0 18px;max-width:24ch}
+/* install */
+.devices{margin:28px 0 0;padding:18px 22px;border:1px solid rgba(255,200,120,.25);border-radius:14px}.devices h3{margin:0 0 8px}.devices ul{margin:0;padding-left:20px}.devices li{margin:6px 0}
+.inst{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.4vw,32px);margin-top:28px}
+.step{border-left:3px solid var(--amb);padding-left:18px}
+.step .n{font:34px/1 VT323,monospace;color:var(--amb)}
+.step p{font-size:16px;color:var(--mute)}
+.warn{margin-top:30px;padding:18px 20px;border-radius:10px;background:#2a1508;border:1px solid #6a3a10;font-size:16px}
+.warn b{color:var(--pale)}
+footer{padding:40px max(5vw,16px) 56px;border-top:1px solid #2a1d12;font-size:15px;color:var(--mute)}
+footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
+@media(max-width:980px){.pillars,.perf{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:980px){.perf.three{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.hero .wrap,.gest,.why{grid-template-columns:minmax(0,1fr)}.inst{grid-template-columns:minmax(0,1fr)}.links{display:none}.lang{margin-left:auto}}
+@media(max-width:640px){.tree{grid-template-columns:minmax(0,1fr)}.lvl::after{display:none}.glist li{grid-template-columns:minmax(0,1fr);gap:8px}.top{grid-template-columns:minmax(0,1fr)}.knobs{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:22px}.btns{grid-template-columns:repeat(3,minmax(0,1fr))}.keys{grid-template-columns:repeat(10,minmax(0,1fr))}.keys i:nth-child(n+11){display:none}}
+@media(max-width:480px){.pillars,.perf{grid-template-columns:minmax(0,1fr)}.modes{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.dev-badge::before{animation:none}.gal{scroll-behavior:auto}}
+.nw{white-space:nowrap}
+</style>
+</head>
+<body>
+
+<nav aria-label="Main">
+ <a class="mark" href="#top"><svg class="pick" viewBox="0 0 11 14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="4" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="6" width="11" height="1" fill="#FFB54A"/><rect x="1" y="7" width="9" height="1" fill="#FFB54A"/><rect x="2" y="9" width="7" height="1" fill="#D8922F"/><rect x="3" y="10" width="5" height="1" fill="#D8922F"/><rect x="4" y="12" width="3" height="1" fill="#B07020"/><rect x="5" y="13" width="1" height="1" fill="#B07020"/></svg>LIVE<i>n</i><b>P</b><b>E</b><b>R</b><b>F</b></a>
+ <div class="links">
+  <a href="#play"><span lang="en">On stage</span><span lang="es">En escena</span></a>
+  <a href="#nav"><span lang="en">Navigation</span><span lang="es">Navegación</span></a>
+  <a href="#show"><span lang="en">How a show works</span><span lang="es">Cómo funciona</span></a>
+  <a href="#screens"><span lang="en">Screens</span><span lang="es">Pantallas</span></a>
+  <a href="#controllers"><span lang="en">Controllers</span><span lang="es">Controladores</span></a>
+  <a href="#get"><span lang="en">Try it</span><span lang="es">Probar</span></a>
+ </div>
+ <div class="lang" role="group" aria-label="Language">
+  <button type="button" id="l-en" aria-pressed="true">EN</button>
+  <button type="button" id="l-es" aria-pressed="false">ES</button>
+ </div>
+</nav>
+
+<header class="band hero" id="top">
+ <div class="wrap">
+  <div>
+   <svg class="hero-pick" viewBox="0 0 11 14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="4" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="6" width="11" height="1" fill="#FFB54A"/><rect x="1" y="7" width="9" height="1" fill="#FFB54A"/><rect x="2" y="9" width="7" height="1" fill="#D8922F"/><rect x="3" y="10" width="5" height="1" fill="#D8922F"/><rect x="4" y="12" width="3" height="1" fill="#B07020"/><rect x="5" y="13" width="1" height="1" fill="#B07020"/></svg>
+   <div class="dev-badge"><span lang="en">v0.7 · FM-1 · SMK-37 PRO · SMK-37 ELITE</span><span lang="es">v0.7 · FM-1 · SMK-37 PRO · SMK-37 ELITE</span></div>
+   <h1><span lang="en">Your M-VAVE, ready for the stage</span><span lang="es">Tu M-VAVE, listo para el escenario</span></h1>
+   <p class="lede"><span lang="en">LIVEnPERF is free firmware that turns the <span class="nw">M-VAVE FM-1</span>, the <span class="nw">M-VAVE SMK-37 Pro</span> and the <span class="nw">SMK-37 Elite</span> into instruments for the band: songs with their own sounds, optional parts, a setlist and changes with one gesture, with one hand or one foot.</span><span lang="es">LIVEnPERF es un firmware libre que convierte el <span class="nw">M-VAVE FM-1</span>, el <span class="nw">M-VAVE SMK-37 Pro</span> y el <span class="nw">SMK-37 Elite</span> en instrumentos de la banda: canciones con sus propios sonidos, partes opcionales, un setlist y cambios con un solo gesto, con una mano o con un pie.</span></p>
+   <div class="cta">
+    <a class="btn main" href="emu/"><span lang="en">Play it in your browser</span><span lang="es">Tócalo en el navegador</span></a>
+    <a class="btn ghost" href="manual/"><span lang="en">Read the manual</span><span lang="es">Leer el manual</span></a>
+   </div>
+   <p class="small"><span lang="en">The emulator runs the same firmware, no hardware needed.</span><span lang="es">El emulador corre el mismo firmware, sin necesidad de un equipo.</span></p>
+  </div>
+  <div class="stage">
+   <div class="cone"></div>
+   <div class="models-v"><img lang="en" src="home/img/models-v-en.svg" alt="Illustration: M-VAVE FM-1, SMK-37 Pro and SMK-37 Elite"><img lang="es" src="home/img/models-v-es.svg" alt="Ilustración: M-VAVE FM-1, SMK-37 Pro y SMK-37 Elite"></div>
+  </div>
+ </div>
+</header>
+
+<section class="band" id="play">
+ <div class="wrap">
+  <h2><span lang="en">An instrument in the band</span><span lang="es">Un instrumento en la banda</span></h2>
+  <p class="mute"><span lang="en">Made for awkward spots: one hand on another instrument, a dark stage, no time to look at menus. Everything is prepared at rehearsal; on stage, each change is one simple gesture.</span><span lang="es">Hecho para lugares incómodos: una mano en otro instrumento, un escenario oscuro, sin tiempo para mirar menús. Todo se prepara en el ensayo; en el escenario, cada cambio es un gesto simple.</span></p>
+  <div class="pillars">
+   <div class="pillar" style="--c:var(--k1)"><svg viewBox="0 0 44 44"><path d="M15 40V20a3 3 0 0 1 6 0v-8a3 3 0 0 1 6 0v10a3 3 0 0 1 6 0v4a3 3 0 0 1 6 0v6c0 5-4 8-9 8H22c-3 0-5-1-7-3l-6-7a3 3 0 0 1 4-4l2 2"/></svg><h3><span lang="en">One hand</span><span lang="es">Una mano</span></h3><p><span lang="en">Every stage action works with one hand. The other stays on your instrument.</span><span lang="es">Cada acción de escenario funciona con una mano. La otra sigue en tu instrumento.</span></p></div>
+   <div class="pillar" style="--c:var(--k2)"><svg viewBox="0 0 44 44"><rect x="8" y="12" width="28" height="20" rx="4"/><path d="M22 4v8M16 22h12"/></svg><h3><span lang="en">One gesture</span><span lang="es">Un gesto</span></h3><p><span lang="en">One button, one result: next part, next song, tap tempo. Changes land in time.</span><span lang="es">Un botón, un resultado: siguiente parte, siguiente canción, tap tempo. Los cambios caen a tiempo.</span></p></div>
+   <div class="pillar" style="--c:var(--k3)"><svg viewBox="0 0 44 44"><path d="M10 8h24v30H10z"/><path d="M16 16h12M16 23h12M16 30h7"/></svg><h3><span lang="en">Ready before</span><span lang="es">Listo antes</span></h3><p><span lang="en">Sounds, arpeggiator patterns and drum grooves are set at rehearsal and saved with each song.</span><span lang="es">Sonidos, patrones de arpegiador y grooves de batería se preparan en el ensayo y se guardan en cada canción.</span></p></div>
+   <div class="pillar" style="--c:var(--k4)"><svg viewBox="0 0 44 44"><path d="M6 34h32v4H6z"/><rect x="9" y="22" width="9" height="12" rx="2"/><rect x="26" y="22" width="9" height="12" rx="2"/><path d="M13 16v-6M30 16v-6"/></svg><h3><span lang="en">Pedals and MIDI</span><span lang="es">Pedalera y MIDI</span></h3><p><span lang="en">A foot controller does the same actions, and the clock can follow the band.</span><span lang="es">Una pedalera hace las mismas acciones, y el reloj puede seguir a la banda.</span></p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band warm" id="show">
+ <div class="wrap">
+  <h2><span lang="en">Setlist, songs, parts</span><span lang="es">Setlist, canciones, partes</span></h2>
+  <p class="mute"><span lang="en">A show is a setlist of up to 32 songs. Each song keeps its tempo, key and up to 16 sounds. The PART function is off from the factory: LIVEnPERF works as if each song had a single part. To split a song into up to 8 parts, turn it on in GLO &gt; LIVE TIMING, KNOB 3 PARTS.</span><span lang="es">Un show es un setlist de hasta 32 canciones. Cada canción guarda su tempo, su tonalidad y hasta 16 sonidos. La función PART viene desactivada de fábrica: LIVEnPERF funciona como si cada canción tuviera una sola parte. Para dividir una canción en hasta 8 partes, se activa en GLO &gt; LIVE TIMING, KNOB 3 PARTS.</span></p>
+  <div class="tree">
+   <div class="lvl"><div class="tag">01 · SETLIST</div><div class="shot"><img src="home/img/setlist.png" alt="Setlist screen"></div><p><span lang="en">The order of the show. While the music plays, the next song waits cued and loads when you stop.</span><span lang="es">El orden del show. Mientras suena la música, la siguiente canción queda en espera y se carga al parar.</span></p></div>
+   <div class="lvl"><div class="tag">02 · SONG</div><div class="shot"><img src="home/img/song.png" alt="Song screen"></div><p><span lang="en">Name, BPM, swing, key, scale and time signature. 27 songs fit in the unit.</span><span lang="es">Nombre, BPM, swing, tonalidad, escala y compás. Caben 27 canciones en el equipo.</span></p></div>
+   <div class="lvl"><div class="tag">03 · PARTS (OPTIONAL)</div><div class="shot"><img src="home/img/parts.png" alt="Parts screen"></div><p><span lang="en">Intro, verse, chorus: which sound each track plays, the drums, the arpeggiator and the effects. Each part has its own colour.</span><span lang="es">Intro, verso, coro: qué sonido toca cada pista, la batería, el arpegiador y los efectos. Cada parte tiene su propio color.</span></p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="nav">
+ <div class="wrap gest">
+  <div>
+   <h2><span lang="en">Never lost in menus</span><span lang="es">Nunca perdido en menús</span></h2>
+   <p class="mute"><span lang="en">Many firmwares hide their features in tangled menus. LIVEnPERF puts every screen in one fixed tree, from the stage down to the sound. Two buttons move through it, and they always do the same thing.</span><span lang="es">Muchos firmwares esconden sus funciones en menús enredados. LIVEnPERF pone cada pantalla en un solo árbol fijo, del escenario hasta el sonido. Dos botones lo recorren, y siempre hacen lo mismo.</span></p>
+   <ul class="glist">
+    <li><div class="caps"><span class="cap">SAVE</span></div><div><b><span lang="en">One level down</span><span lang="es">Baja un nivel</span></b><span lang="en">into what is on the cursor; held, it saves</span><span lang="es">entra a lo que está en el cursor; mantenido, guarda</span></div></li>
+    <li><div class="caps"><span class="cap">HOME</span></div><div><b><span lang="en">One level up</span><span lang="es">Sube un nivel</span></b><span lang="en">always to the same place, whatever the path</span><span lang="es">siempre al mismo lugar, sin importar el camino</span></div></li>
+    <li><div class="caps"><span class="cap">SELECT</span></div><div><b><span lang="en">Sister pages</span><span lang="es">Páginas hermanas</span></b><span lang="en">of the same level</span><span lang="es">del mismo nivel</span></div></li>
+   </ul>
+   <p class="small"><span lang="en">The LIVEnPERF mark is that map: five bars, one per level, from the top (the setlist) down to the tip (the sound). On the unit it sits at the top left of every screen, always in the same place, and lights up to the level you are on; on STAGE it rests unlit.</span><span lang="es">La marca de LIVEnPERF es ese mapa: cinco barras, una por nivel, desde arriba (el setlist) hasta la punta (el sonido). En el equipo está arriba a la izquierda de cada pantalla, siempre en el mismo lugar, y se enciende hasta el nivel donde estás; en ESCENARIO descansa apagada.</span></p>
+  </div>
+  <div>
+   <ol class="ladder">
+    <li style="--d:0"><b>STAGE</b><span lang="en">play the show</span><span lang="es">tocar el show</span></li>
+    <li style="--d:1"><b>SETLIST</b><span lang="en">the order of the songs</span><span lang="es">el orden de las canciones</span></li>
+    <li style="--d:2"><b>SONG</b><span lang="en">tempo, key, swing</span><span lang="es">tempo, tonalidad, swing</span></li>
+    <li style="--d:3"><b>PARTS</b><span lang="en">intro, verse, chorus</span><span lang="es">intro, verso, coro</span></li>
+    <li style="--d:4"><b>SOUNDS</b><span lang="en">the song's sounds and the library</span><span lang="es">los sonidos de la canción y la biblioteca</span></li>
+    <li style="--d:5"><b>EDIT · ENV · LFO · FX</b><span lang="en">shaping one sound</span><span lang="es">el diseño de un sonido</span></li>
+   </ol>
+  </div>
+ </div>
+</section>
+
+<section class="band warm">
+ <div class="wrap gest">
+  <div>
+   <h2><span lang="en">On stage, one gesture each</span><span lang="es">En escena, un gesto por acción</span></h2>
+   <ul class="glist">
+    <li><div class="caps"><span class="cap">ENV</span><span class="cap">LFO</span></div><div><b><span lang="en">Previous / next part</span><span lang="es">Parte anterior / siguiente</span></b><span lang="en">in time with the music</span><span lang="es">a tiempo con la música</span></div></li>
+    <li><div class="caps"><span class="cap">EDIT</span><span class="cap">GLO</span></div><div><b><span lang="en">Previous / next song</span><span lang="es">Canción anterior / siguiente</span></b><span lang="en">cued while playing</span><span lang="es">queda en espera mientras suena</span></div></li>
+    <li><div class="caps"><span class="cap">PLAY</span></div><div><b><span lang="en">Start / stop</span><span lang="es">Iniciar / detener</span></b><span lang="en">grooves, arpeggiator and clock</span><span lang="es">grooves, arpegiador y reloj</span></div></li>
+    <li><div class="caps"><span class="cap">REC</span></div><div><b>Tap tempo</b><span lang="en">the pedal's TAP also resyncs to the band</span><span lang="es">el TAP de la pedalera además resincroniza con la banda</span></div></li>
+    <li><div class="caps"><span class="cap">SEQ</span><span class="cap">+ KEY</span></div><div><b><span lang="en">Pick sound 1 to 16</span><span lang="es">Elegir el sonido 1 a 16</span></b><span lang="en">with parts on: part 1 to 8 or sound 9 to 15</span><span lang="es">con partes: parte 1 a 8 o sonido 9 a 15</span></div></li>
+    <li><div class="caps"><span class="cap">FX</span><span class="cap">SEL</span></div><div><b><span lang="en">Hold: PUNCH or DROP</span><span lang="es">Mantener: PUNCH o DROP</span></b><span lang="en">the whole mix through the KNOB 4 effect, or the drums out until you let go</span><span lang="es">toda la mezcla por el efecto de KNOB 4, o la batería fuera hasta soltar</span></div></li>
+    <li><div class="caps"><span class="cap">ARP</span></div><div><b>LATCH</b><span lang="en">the track plays on by itself: hands free for another instrument</span><span lang="es">la pista sigue sola: manos libres para otro instrumento</span></div></li>
+    <li><div class="caps"><span class="cap ped">PEDAL</span></div><div><b><span lang="en">All of the above, with one foot</span><span lang="es">Todo lo anterior, con un pie</span></b><span lang="en">CC or note per action, with LEARN; Program Change picks songs</span><span lang="es">un CC o nota por acción, con LEARN; Program Change elige canciones</span></div></li>
+    <li><div class="caps"><span class="cap ped">MIDI</span></div><div><b><span lang="en">Or from another keyboard</span><span lang="es">O desde otro teclado</span></b><span lang="en">every button and knob by MIDI CC, ready from the factory, with LEARN</span><span lang="es">cada botón y perilla por CC MIDI, listo de fábrica, con LEARN</span></div></li>
+   </ul>
+  </div>
+  <div>
+   <div class="modes">
+    <figure><div class="shot"><img src="home/img/stage.png" alt="REH mode"></div><figcaption><b>REH</b><span lang="en">Rehearsal: create songs, design sounds and, if you turn them on, build parts. Everything is saved.</span><span lang="es">Ensayo: crea canciones, diseña sonidos y, si las activas, arma partes. Todo se guarda.</span></figcaption></figure>
+    <figure><div class="shot"><img src="home/img/show_stage.png" alt="SHOW mode"></div><figcaption><b style="color:var(--red)">SHOW</b><span lang="en">Only the stage gestures work, and nothing is written to memory.</span><span lang="es">Solo funcionan los gestos de escenario, y nada se escribe en la memoria.</span></figcaption></figure>
+   </div>
+   <p class="small"><span lang="en">Hold HOME for 3 seconds to switch modes.</span><span lang="es">Mantén HOME 3 segundos para cambiar de modo.</span></p>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2><span lang="en">Four knobs for the performance</span><span lang="es">Cuatro perillas para la performance</span></h2>
+  <p class="mute"><span lang="en">On the STAGE screen the knobs become live effects on the whole mix, in the same colours as SLOOP's knob caps.</span><span lang="es">En la pantalla STAGE las perillas pasan a ser efectos en vivo sobre toda la mezcla, con los mismos colores de las perillas de SLOOP.</span></p>
+  <div class="perf">
+   <div class="pk" style="--c:var(--k1)"><div class="knob" style="--c:var(--k1)"></div><h3><span lang="en">Filter</span><span lang="es">Filtro</span></h3><p><span lang="en">A DJ filter: low-pass one way, high-pass the other. Back to centre on each new song.</span><span lang="es">Un filtro DJ: pasa bajos hacia un lado, pasa altos hacia el otro. Vuelve al centro en cada canción.</span></p></div>
+   <div class="pk" style="--c:var(--k2)"><div class="knob" style="--c:var(--k2);--r:30deg"></div><h3><span lang="en">Space</span><span lang="es">Espacio</span></h3><p><span lang="en">Throws reverb and echo for builds and endings.</span><span lang="es">Lanza reverb y eco para subidas y finales.</span></p></div>
+   <div class="pk" style="--c:var(--k3)"><div class="knob" style="--c:var(--k3);--r:-60deg"></div><h3><span lang="en">Dust</span><span lang="es">Polvo</span></h3><p><span lang="en">Lo-fi grit, from warm to broken.</span><span lang="es">Textura lo-fi, de cálida a rota.</span></p></div>
+   <div class="pk" style="--c:var(--k4)"><div class="knob" style="--c:var(--k4);--r:70deg"></div><h3>Punch</h3><p><span lang="en">Picks a punch-in effect (stutter, loop, stop, reverse…) that a pedal fires while you hold it.</span><span lang="es">Elige un efecto punch (stutter, loop, stop, reverse…) que una pedalera dispara mientras lo pisas.</span></p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band warm" id="smk37">
+ <div class="wrap">
+  <h2><span lang="en">On the SMK-37 Pro: pads, faders, pressure</span><span lang="es">En el SMK-37 Pro: pads, faders, presión</span></h2>
+  <p class="mute"><span lang="en">The same LIVEnPERF, with more hands on the show.</span><span lang="es">El mismo LIVEnPERF, con más control sobre el show.</span></p>
+  <div class="perf">
+   <div class="pk" style="--c:var(--amb)"><h3><span lang="en">16 pads, two modes</span><span lang="es">16 pads, dos modos</span></h3><p><span lang="en">STAGE: the song's parts in their colours (the one playing lit, the cued one blinking), the tracks, PUNCH, DROP, LATCH and END. PLAY: the pads play the selected track in its scale, or the 16 drum sounds.</span><span lang="es">STAGE: las partes de la canción con sus colores (la que suena encendida, la que espera parpadeando), las pistas, PUNCH, DROP, LATCH y END. PLAY: los pads tocan la pista seleccionada en su escala, o los 16 sonidos de batería.</span></p></div>
+   <div class="pk" style="--c:var(--amb)"><h3><span lang="en">Pressure</span><span lang="es">Presión</span></h3><p><span lang="en">Press a pad harder for a deeper PUNCH effect. In PLAY mode, each sound decides what pressure moves: pitch, filter, shape or vibrato.</span><span lang="es">Presionar más un pad hace más profundo el efecto PUNCH. En modo PLAY, cada sonido define qué mueve la presión: afinación, filtro, forma o vibrato.</span></p></div>
+   <div class="pk" style="--c:var(--amb)"><h3><span lang="en">Faders you assign</span><span lang="es">Faders que tú asignas</span></h3><p><span lang="en">Two banks of four: track levels, FILTER, SPACE, DUST, PUNCH depth, sends, any sound parameter or a MIDI CC. Set them on the unit or in the web editor; each fader waits for its value after a song change (pickup).</span><span lang="es">Dos bancos de cuatro: volumen de pistas, FILTER, SPACE, DUST, profundidad de PUNCH, envíos, cualquier parámetro del sonido o un CC MIDI. Se asignan en el equipo o en el editor web; cada fader espera su valor tras cambiar de canción (pickup).</span></p></div>
+   <div class="pk" style="--c:var(--amb)"><h3><span lang="en">A pedal for the next part</span><span lang="es">Un pedal para la siguiente parte</span></h3><p><span lang="en">A footswitch in the pedal jack cues the next part; held in SHOW, the next song.</span><span lang="es">Un interruptor de pie en la entrada de pedal deja en espera la siguiente parte; mantenido en SHOW, la siguiente canción.</span></p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="app">
+ <div class="wrap">
+  <h2><span lang="en">Your phone beside it</span><span lang="es">Tu teléfono al lado</span></h2>
+  <p class="mute"><span lang="en">The LIVEnPERF Companion app connects by USB cable. In SHOW the unit saves nothing, so nothing on the phone can change the show.</span><span lang="es">La app LIVEnPERF Companion se conecta por cable USB. En SHOW el equipo no guarda nada, así que nada en el teléfono puede cambiar el show.</span></p>
+  <div class="perf">
+   <div class="pk" style="--c:var(--amb)"><h3>SET</h3><p><span lang="en">The setlist, the songs and their lyrics, with an automatic backup of the unit on every connection.</span><span lang="es">El setlist, las canciones y sus letras, con un respaldo automático del equipo en cada conexión.</span></p></div>
+   <div class="pk" style="--c:var(--amb)"><h3><span lang="en">STAGE</span><span lang="es">ESCENARIO</span></h3><p><span lang="en">Follows the show: song and part, the lyrics of that part, the next part and the next song.</span><span lang="es">Sigue el show: canción y parte, la letra de esa parte, la próxima parte y la próxima canción.</span></p></div>
+   <div class="pk" style="--c:var(--amb)"><h3>PERFORM</h3><p><span lang="en">An XY pad for FILTER and SPACE, DUST, and PUNCH, DROP, LATCH, MUTE and END under your finger.</span><span lang="es">Un pad XY para FILTER y SPACE, DUST, y PUNCH, DROP, LATCH, MUTE y END bajo el dedo.</span></p></div>
+   <div class="pk" style="--c:var(--amb)"><h3><span lang="en">REC</span><span lang="es">GRABAR</span></h3><p><span lang="en">Records the rehearsal from USB audio, marked at every song and part, with a tuner.</span><span lang="es">Graba el ensayo desde el audio USB, con marcas en cada canción y parte, y un afinador.</span></p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band warm" id="screens">
+ <div class="wrap">
+  <h2><span lang="en">Made to be read from a distance</span><span lang="es">Hecho para leerse a distancia</span></h2>
+  <p class="mute"><span lang="en">Amber on black, easy on the eyes under stage lights. Colour only where it means something: the knobs, the tracks, the parts and the alerts. Real screens from the emulator.</span><span lang="es">Ámbar sobre negro, cómodo bajo las luces del escenario. Color solo donde significa algo: las perillas, las pistas, las partes y las alertas. Pantallas reales del emulador.</span></p>
+  <div class="gal" id="gal" tabindex="0" aria-label="Screens">
+   <figure><div class="shot"><img src="home/img/splash.png" alt="Boot screen"></div><figcaption><span lang="en">Boot screen</span><span lang="es">Pantalla de inicio</span></figcaption></figure>
+   <figure><div class="shot"><img src="home/img/stage.png" alt="STAGE"></div><figcaption><span lang="en">STAGE: song, part, tempo, what's next</span><span lang="es">STAGE: canción, parte, tempo, lo que sigue</span></figcaption></figure>
+   <figure><div class="shot"><img src="home/img/show_setlist.png" alt="Show setlist"></div><figcaption><span lang="en">Where the show is, in SHOW</span><span lang="es">Dónde va el show, en SHOW</span></figcaption></figure>
+   <figure><div class="shot"><img src="home/img/sounds.png" alt="Sounds"></div><figcaption><span lang="en">The song's sounds and their tracks</span><span lang="es">Los sonidos de la canción y sus pistas</span></figcaption></figure>
+   <figure><div class="shot"><img src="home/img/env.png" alt="Envelope"></div><figcaption><span lang="en">Sound design from SLOOP: envelope</span><span lang="es">Diseño de sonido de SLOOP: envolvente</span></figcaption></figure>
+   <figure><div class="shot"><img src="home/img/lfo.png" alt="LFO"></div><figcaption>LFO</figcaption></figure>
+   <figure><div class="shot"><img src="home/img/grooves.png" alt="Grooves"></div><figcaption><span lang="en">22 built-in grooves and 8 of your own</span><span lang="es">22 grooves incluidos y 8 propios</span></figcaption></figure>
+   <figure><div class="shot"><img src="home/img/drums_grid.png" alt="Drum grid"></div><figcaption><span lang="en">The drum grid, to make your grooves</span><span lang="es">La grilla de batería, para tus grooves</span></figcaption></figure>
+   <figure><div class="shot"><img src="home/img/library.png" alt="Library"></div><figcaption><span lang="en">The sound library, beside the song's sounds</span><span lang="es">La biblioteca de sonidos, junto a los de la canción</span></figcaption></figure>
+  </div>
+  <div class="galnav"><button type="button" id="g-prev" aria-label="Previous">←</button><button type="button" id="g-next" aria-label="Next">→</button></div>
+ </div>
+</section>
+
+<section class="band" id="controllers">
+ <div class="wrap">
+  <h2><span lang="en">Which pedalboard or keyboard?</span><span lang="es">¿Qué pedalera o teclado?</span></h2>
+  <p class="mute"><span lang="en">For the <span class="nw">FM-1</span>'s TRS input. The <span class="nw">SMK-37 Pro</span> takes MIDI over USB. Look at its MIDI out, not the brand. A paper evaluation from published specifications: nothing here has been tested on the <span class="nw">FM-1</span>, and the devices are examples, not recommendations. The full table, with the makers' official pages, is in the manual: <a href="manual/#controllers">Which controllers work</a>.</span><span lang="es">Para la entrada TRS del <span class="nw">FM-1</span>. El <span class="nw">SMK-37 Pro</span> recibe MIDI por USB. Mira su salida MIDI, no la marca. Evaluación en papel según las especificaciones publicadas: nada de esto se probó en el <span class="nw">FM-1</span>, y los equipos son ejemplos, no recomendaciones. La tabla completa, con las páginas oficiales de cada fabricante, está en el manual: <a href="manual/es/#controllers">Qué controladores funcionan</a>.</span></p>
+  <img lang="en" src="home/img/compat-en.jpg" width="1080" height="1350" loading="lazy" alt="Controllers by MIDI out: TRS type A works with a plain cable; 5-pin DIN or TRS-B with an adapter; TRS type not published, try A then B; USB only needs a USB host box; Bluetooth only is not supported." style="display:block;width:100%;max-width:540px;height:auto;margin:24px auto 0;border-radius:14px">
+  <img lang="es" src="home/img/compat-es.jpg" width="1080" height="1350" loading="lazy" alt="Controladores según su salida MIDI: TRS tipo A funciona con un cable simple; DIN de 5 pines o TRS-B con un adaptador; tipo TRS no publicado, probar A y luego B; solo USB necesita una caja USB host; solo Bluetooth no se admite." style="display:block;width:100%;max-width:540px;height:auto;margin:24px auto 0;border-radius:14px">
+ </div>
+</section>
+
+<section class="band warm" id="why">
+ <div class="wrap why one">
+  <div>
+   <h2><span lang="en">Why it exists</span><span lang="es">Por qué existe</span></h2>
+   <p class="quote"><span lang="en">“I needed a firmware made for playing, not for composing.”</span><span lang="es">“Necesitaba un firmware hecho para tocar, no para componer.”</span></p>
+   <p><span lang="en">I am Jimmhy Araya, a musician who plays live. I wanted the <span class="nw">FM-1</span> on stage next to my guitar, and the firmwares I found were made for composing and sequencing. So I am designing LIVEnPERF for my own shows.</span><span lang="es">Soy Jimmhy Araya, músico que toca en vivo. Quería el <span class="nw">FM-1</span> en el escenario junto a mi guitarra, y los firmwares que encontré estaban hechos para componer y secuenciar. Por eso diseño LIVEnPERF para mis propios shows.</span></p>
+   <p><span lang="en"><b>My commitment:</b> to use it myself on stage, and to keep it and its manual up to date. Comments and bug reports are welcome on GitHub.</span><span lang="es"><b>Mi compromiso:</b> usarlo yo mismo en el escenario, y mantenerlo al día junto con su manual. Comentarios y reportes de errores son bienvenidos en GitHub.</span></p>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="get">
+ <div class="wrap">
+  <h2><span lang="en">Try it today</span><span lang="es">Pruébalo hoy</span></h2>
+  <p class="mute"><span lang="en">LIVEnPERF runs in the emulator, and it is open to the community as a beta for the <span class="nw">FM-1</span>, the <span class="nw">SMK-37 Pro</span> and the <span class="nw">SMK-37 Elite</span>.</span><span lang="es">LIVEnPERF funciona en el emulador, y está abierto a la comunidad como beta para el <span class="nw">FM-1</span>, el <span class="nw">SMK-37 Pro</span> y el <span class="nw">SMK-37 Elite</span>.</span></p>
+  <div class="inst">
+   <div class="step"><div class="n">1</div><h3><span lang="en">Play</span><span lang="es">Toca</span></h3><p><span lang="en">Open the emulator: same firmware, computer keyboard as keys, what you save stays in your browser.</span><span lang="es">Abre el emulador: el mismo firmware, el teclado del computador como teclas, y lo que guardes queda en tu navegador.</span></p><a class="btn main" href="emu/"><span lang="en">Open the emulator</span><span lang="es">Abrir el emulador</span></a></div>
+   <div class="step"><div class="n">2</div><h3><span lang="en">Learn</span><span lang="es">Aprende</span></h3><p><span lang="en">The manual explains every screen, in English and Spanish, with a navigation map.</span><span lang="es">El manual explica cada pantalla, en inglés y en español, con un mapa de navegación.</span></p><a class="btn ghost" href="manual/"><span lang="en">Manual</span><span lang="es">Manual</span></a></div>
+   <div class="step"><div class="n">3</div><h3><span lang="en">Want to be a beta tester?</span><span lang="es">¿Quieres ser beta tester?</span></h3><p><span lang="en">Install it from the browser on the <span class="nw">FM-1</span>, the <span class="nw">SMK-37 Pro</span> or the <span class="nw">SMK-37 Elite</span> (Chrome or Edge on a computer), and report what you find on GitHub. Read the manual's install section first.</span><span lang="es">Instálalo desde el navegador en el <span class="nw">FM-1</span>, el <span class="nw">SMK-37 Pro</span> o el <span class="nw">SMK-37 Elite</span> (Chrome o Edge en un computador), y reporta lo que encuentres en GitHub. Lee antes la sección de instalación del manual.</span></p><a class="btn main" href="install/"><span lang="en">Open the installer</span><span lang="es">Abrir el instalador</span></a> <a class="btn ghost" href="manual/#install" data-es="manual/es/#instalar"><span lang="en">How to install</span><span lang="es">Cómo instalar</span></a></div>
+  </div>
+  <div class="devices">
+   <h3><span lang="en">Three devices, one firmware</span><span lang="es">Tres equipos, un firmware</span></h3>
+   <ul>
+    <li><b><span class="nw">M-VAVE FM-1</span></b> · <span lang="en">compact and battery powered: 27 keys, four knobs and a TRS MIDI input for a keyboard and a pedalboard.</span><span lang="es">compacto y a batería: 27 teclas, cuatro perillas y una entrada MIDI TRS para un teclado y una pedalera.</span></li>
+    <li><b><span class="nw">M-VAVE SMK-37 Pro</span></b> <span lang="en">and</span><span lang="es">y</span> <b><span class="nw">SMK-37 Elite</span></b> · <span lang="en">the same screens and sounds, with 37 keys, 16 pressure-sensitive pads, 4 faders and 8 endless knobs for the stage. Its hardware layer builds on Snoop37 by genkigenki (GPL-3.0).</span><span lang="es">las mismas pantallas y sonidos, con 37 teclas, 16 pads sensibles a la presión, 4 faders y 8 perillas sin fin para el escenario. Su capa de hardware se basa en Snoop37 de genkigenki (GPL-3.0).</span></li>
+   </ul>
+  </div>
+  <div class="warn"><span lang="en"><b>Beta, unofficial firmware, installed at your own risk.</b> With the unit connected from start to finish, the 7 installations done on the Pro and the Elite all finished well; the one failure came from unplugging the keyboard halfway through writing. Keep the unit connected until the installer says it has finished. It is recommended to have a rescue cable at hand (a Seeed XIAO <span class="nw">RP2040</span> with <a href="https://github.com/kurogedelic/FM-1-transporter"><span class="nw">FM-1</span> Transporter</a>); the manual explains <a href="manual/#recovery">how to recover a unit</a>.</span><span lang="es"><b>Beta, firmware no oficial, se instala bajo tu propio riesgo.</b> Con el equipo conectado de principio a fin, las 7 instalaciones hechas en el Pro y el Elite terminaron bien; la única falla vino de desconectar el teclado a mitad de la escritura. Mantén el equipo conectado hasta que el instalador diga que terminó. Es recomendable tener a mano un cable de rescate (un Seeed XIAO <span class="nw">RP2040</span> con <a href="https://github.com/kurogedelic/FM-1-transporter"><span class="nw">FM-1</span> Transporter</a>); el manual explica <a href="manual/es/#recovery">cómo recuperar un equipo</a>.</span></div>
+ </div>
+</section>
+
+<footer>
+ <div class="wrap">
+  <div><span lang="en">Free software under <a href="https://www.gnu.org/licenses/gpl-3.0.html"><span class="nw">GPL-3.0</span></a>. Built on <a href="https://github.com/isod89/sloop-fm1">SLOOP</a> by isod89 and <a href="https://github.com/hugelton/Felucca">Felucca</a> by Leo Kuroshita / Hügelton Instruments; the sound engine is theirs.</span><span lang="es">Software libre bajo <a href="https://www.gnu.org/licenses/gpl-3.0.html"><span class="nw">GPL-3.0</span></a>. Basado en <a href="https://github.com/isod89/sloop-fm1">SLOOP</a> de isod89 y <a href="https://github.com/hugelton/Felucca">Felucca</a> de Leo Kuroshita / Hügelton Instruments; el motor de sonido es de ellos.</span></div>
+  <div><span lang="en">Not affiliated with <span class="nw">M-VAVE</span>.</span><span lang="es">Sin relación con <span class="nw">M-VAVE</span>.</span> · <a href="https://github.com/jimmhyaraya/livenperf">GitHub</a></div>
+ </div>
+</footer>
+
+<script>
+{
+  const root = document.documentElement;
+  const set = (l) => {
+    root.dataset.lang = l;
+    root.lang = l;
+    document.getElementById("l-en").setAttribute("aria-pressed", l === "en");
+    document.getElementById("l-es").setAttribute("aria-pressed", l === "es");
+    document.querySelectorAll("a[data-es]").forEach((a) => { if (!a.dataset.en) a.dataset.en = a.getAttribute("href"); a.href = l === "es" ? a.dataset.es : a.dataset.en; });
+    try { localStorage.setItem("lnp-lang", l); } catch (e) {}
+  };
+  let start = "en";
+  try { start = new URLSearchParams(location.search).get("lang") || localStorage.getItem("lnp-lang") || "en"; } catch (e) {}
+  set(start);
+  document.getElementById("l-en").addEventListener("click", () => set("en"));
+  document.getElementById("l-es").addEventListener("click", () => set("es"));
+  const g = document.getElementById("gal");
+  const step = (d) => { const f = g.querySelector("figure"); g.scrollBy({ left: d * (f.offsetWidth + 18), behavior: "smooth" }); };
+  document.getElementById("g-prev").addEventListener("click", () => step(-1));
+  document.getElementById("g-next").addEventListener("click", () => step(1));
+  g.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); });
+}
+</script>
+</body>
+</html>
