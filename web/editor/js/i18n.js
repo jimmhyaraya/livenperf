@@ -163,6 +163,7 @@ Object.assign(STR.es, {
 
 // PAT (the arpeggiator's fixed notes)
 Object.assign(STR.en, {
+  patBank: "This sound plays the unit's bank pattern P{n}. The notes below are its own 16 and do not sound while it uses the bank's: change the pattern on the unit.",
   patTitle: "Pattern (ARP MODE PAT)", patOn: "MODE is PAT: the arpeggiator plays these notes, one per step of RATE, whatever key you press.",
   patOff: "These notes play when the Arpeggiator's MODE is PAT (one per step of RATE, whatever key you press).",
   patLive: "The FM-1 plays the pattern once the song is sent and loaded there; while you edit here it keeps the track's own.",
@@ -170,6 +171,7 @@ Object.assign(STR.en, {
   patCount: "{n}/16 events · {s}/64 steps",
 });
 Object.assign(STR.es, {
+  patBank: "Este sonido toca el patrón P{n} del banco del equipo. Las notas de abajo son sus 16 propias y no suenan mientras use el del banco: cambia el patrón en el equipo.",
   patTitle: "Patrón (ARP MODE PAT)", patOn: "MODE está en PAT: el arpegiador toca estas notas, una por paso de RATE, sin importar la tecla que toques.",
   patOff: "Estas notas suenan cuando el MODE del Arpegiador es PAT (una por paso de RATE, sin importar la tecla que toques).",
   patLive: "El FM-1 toca el patrón cuando la canción se envía y se carga ahí; mientras editas aquí, la pista mantiene el suyo.",

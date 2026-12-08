@@ -14,7 +14,7 @@ import { FM6 } from "./fm6.js";
 const SMP_SLOTS = SMP_P.SLOTS;
 import { SoundEditor, groupsFor } from "./sound.js";
 
-export const EDITOR_VERSION = "0.6.2";
+export const EDITOR_VERSION = "0.6.3";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -310,6 +310,8 @@ function patEditor(s, k, d) {
   const on = d.p[17] === 15;                           // (ARP MODE PAT: AM_PAT)
   return h("fieldset", { class: "pg pat" }, h("legend", {}, T("patTitle")),
     h("p", { class: "note" }, T(on ? "patOn" : "patOff"), " ", T("patLive")),
+    // (0.9, Auditor M1) a sound on a bank pattern (song pref[k] = 1 + its slot, kept as the unit wrote it): its own notes do not sound
+    s.raw && s.raw[24 + k] ? h("p", { class: "note warn" }, T("patBank", { n: s.raw[24 + k] })) : null,
     h("div", { class: "chips" }, pat.length ? pat.map((b, i) => h("span", { class: "chip" + (b >= 0x80 ? " run" : "") }, lab(b),
       h("button", { class: "x", title: T("remove"), "aria-label": T("remove"), onclick: () => { pat.splice(i, 1); render(); } }, "✕"))) : h("span", { class: "note" }, T("patEmpty"))),
     h("div", { class: "row" },

@@ -113,6 +113,7 @@ const allOn = JSON.parse(JSON.stringify(base));
 for (const p of Object.values(allOn.models)) { p.enabled = true; if (p.warn) p.warn = "xiao"; }
 const offSmk = JSON.parse(JSON.stringify(base));
 offSmk.models.pro.enabled = offSmk.models.elite.enabled = false;
+const noted = JSON.parse(JSON.stringify(base)); noted.models.fm1.note = "usr3Note";
 const badSha = JSON.parse(JSON.stringify(base));
 badSha.models.fm1.sha256 = "0".repeat(64);
 
@@ -122,7 +123,7 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_908", 
 
 (async () => {
   const browser = await chromium.launch();
-  const sites = { base: site(base), all: site(allOn), off: site(offSmk), bad: site(badSha) };
+  const sites = { base: site(base), all: site(allOn), off: site(offSmk), noted: site(noted), bad: site(badSha) };
   const srv = {};
   for (const [k, d] of Object.entries(sites)) srv[k] = await serve(d);
   const url = (k, q = "") => `http://127.0.0.1:${srv[k].address().port}/index.html${q}`;
@@ -186,6 +187,13 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_908", 
     await finish(page);
     const u = await page.evaluate(() => window.__units[0]);
     ok(/SMK-37 Pro_908/.test(await text(page, "#result")) && u.bad === 0, "installed: the unit runs SMK-37 Pro_908");
+    await ctx.close();
+  }
+  {   /* a version note for one model (0.9: the FM-1's USR3), shown without a box to tick */
+    const { page, ctx } = await open("noted", [{ ...FM1, identity: "FM-1_908", name: "FM-1" }]);
+    await connect(page);
+    ok(/USR3 is now 76 KB/.test(await text(page, "#warnBox")) && await page.isHidden("#ack") && await page.isHidden("#warnLink") && !(await page.isDisabled("#go")),
+      "a version note (FM-1 USR3 76 KB): shown before Install, nothing to tick");
     await ctx.close();
   }
   {   /* an FM-1 with an SMK model chosen: refused */

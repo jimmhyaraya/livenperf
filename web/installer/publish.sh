@@ -9,7 +9,8 @@ set -e
 cd "$(dirname "$0")"
 VERSION=$(python3 -c "import json;print(json.load(open('packages.json'))['version'])")
 PKG_DIR=${1:-/mnt/project-files/livenperf/release/v$VERSION}
-[ -d "$PKG_DIR" ] || PKG_DIR=/mnt/project-files/livenperf/paquetes/v$VERSION
+SRC=$(python3 -c "import json;print(json.load(open('packages.json'))['models']['fm1']['src'])")
+[ -f "$PKG_DIR/$SRC" ] || PKG_DIR=/mnt/project-files/livenperf/paquetes/v$VERSION
 OUT=${OUT:-../../docs/install}
 node test/install.cjs "$PKG_DIR"
 BUILD=$(cat index.html js/*.js ../fm1ota.js packages.json pick.svg | sha256sum | cut -c1-8)
