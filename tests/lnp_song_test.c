@@ -1262,6 +1262,17 @@ int main(void)
         lnp_snd_sel = 0;                                 /* TO: sound 1 back into track 1 */
         snd_to();
         CHECK(trk[0].eng_req == 1 && lnp_tsnd[0] == 0, "SOUNDS > TO: sound 1 into track 1 (%u)", trk[0].eng_req);
+        {                                                /* (0.9, Jim on the Pro; QA C18-1) KNOB 2 turned: the TRACK */
+            open_page(GR_LSND);
+            track_select(0);
+            frames(2);
+            encs[panel.enc[EN_K2]] += 1;
+            frames(3);
+            CHECK(song.sel == 1u, "SOUNDS, KNOB 2: T2 (%u)", song.sel);
+            encs[panel.enc[EN_K2]] -= 1;
+            frames(3);
+            CHECK(song.sel == 0u, "SOUNDS, KNOB 2 back: T1 (%u)", song.sel);
+        }
         {                                                /* SOUNDS, KNOB 1: heard while browsing, given back */
             open_page(GR_LSND);
             song.sel = 0;

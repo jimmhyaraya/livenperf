@@ -8,12 +8,12 @@
 #define LNP_TEST_H
 static volatile uint32_t fm1_ms;                         /* (core.h's, after: a tentative definition, the same) */
 #include "lnp_dhash.h"
-static void lnp_t_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px)
+__attribute__((noinline)) static void lnp_t_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px)
 {
     lnp_dh_prim(1u, x, y, w, h, px, 0);
     lcd_blit(x, y, w, h, px);
 }
-static void lnp_t_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
+__attribute__((noinline)) static void lnp_t_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
     lnp_dh_prim(2u, x, y, w, h, 0, c);
     lcd_fill(x, y, w, h, c);
@@ -21,7 +21,7 @@ static void lnp_t_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t 
 #define lcd_blit lnp_t_blit
 #define lcd_fill lnp_t_fill
 static uint32_t lnp_t_wdt;                               /* (0: fed; else the ms from which it is not) */
-static void lnp_t_wdt_feed(void)
+__attribute__((noinline)) static void lnp_t_wdt_feed(void)   /* (0.9: one copy, the FM-1's room) */
 {
     if (!lnp_t_wdt || (int32_t)(fm1_ms - lnp_t_wdt) < 0)
         fm1_wdt_feed();
