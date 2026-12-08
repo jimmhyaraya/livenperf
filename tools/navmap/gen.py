@@ -17,7 +17,7 @@ CL=[ # cluster id, title EN, title ES, members, chain label
  ('c_lfo','LFO','LFO',['LFO','LFO 2','LFO DEST'],'LFO / SELECT +'),
  ('c_fx','FX','FX',['FX','FILTER','SLICER','INSERT','INSERT 2','DLY','REV/CHO'],'FX / SELECT +'),
  ('c_sel','SEL (key, scale)','SEL (tonalidad, escala)',['SEL','SEL 2'],'SEL / SELECT +'),
- ('c_arp','ARP','ARP',['ARP','ARP 2','ARP PAT'],'ARP / SELECT +'),
+ ('c_arp','ARP','ARP',['ARP','ARP 2','ARP PAT','PAT BANK'],'ARP / SELECT +'),
  ('c_glo','GLO · the whole unit','GLO · todo el equipo',['GLOBAL','PLAY','MIDI','MIDI 2','MIDI 3','PEDALS','REMOTE','SETUP'],'GLO / SELECT +'),
  ('c_menu','Menu','Menú',['MENU'],None),
 ]
