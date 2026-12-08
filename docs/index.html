@@ -139,6 +139,9 @@ nav{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:18px;fle
 .galnav button{width:48px;height:48px;border-radius:50%;border:2px solid var(--dim);background:none;color:var(--pale);font-size:20px;cursor:pointer}
 .galnav button:hover{border-color:var(--amb)}
 /* why */
+.sheets{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;margin-top:26px}.sheets figure{margin:0}.sheets img{display:block;width:100%;height:auto;border-radius:12px}.sheets figcaption{font-size:15px;color:var(--mute);margin-top:8px}.sheets .todo>div{aspect-ratio:2131/1410;border:2px dashed var(--dim);border-radius:12px;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--mute)}
+.cgal{grid-auto-columns:clamp(240px,26vw,320px)}.cgal img{image-rendering:auto;border-radius:12px;display:block;width:100%;height:auto}.cgal a{display:block}
+.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:22px 0}.team div{border:1px solid rgba(255,226,176,.16);border-radius:12px;padding:12px 16px}.team b{display:block;color:var(--amb);font-size:16px}.team span{font-size:15px;color:var(--mute)}.honest{padding-left:20px}.honest li{margin:8px 0}.lede2{font-size:20px;color:var(--pale)}
 .why.one{grid-template-columns:minmax(0,1fr);max-width:820px}
 .why-photo{margin:0;justify-self:center;max-width:420px;width:100%}.why-photo img{display:block;width:100%;height:auto;border-radius:14px}.why-photo figcaption{font-size:14px;color:var(--mute);margin-top:8px}
 .eng{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:28px}.eng div{border:1px solid rgba(255,226,176,.16);border-radius:12px;padding:16px 18px}.eng b{font:26px/1 VT323,monospace;color:var(--amb);display:block;margin-bottom:6px}.eng p{margin:0;font-size:15px;color:var(--mute)}
@@ -173,6 +176,7 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
  <div class="links">
   <a href="#play"><span lang="en">On stage</span><span lang="es">En escena</span></a>
   <a href="#nav"><span lang="en">Navigation</span><span lang="es">Navegación</span></a>
+  <a href="#glance"><span lang="en">Controls</span><span lang="es">Controles</span></a>
   <a href="#engines"><span lang="en">Sounds</span><span lang="es">Sonidos</span></a>
   <a href="#show"><span lang="en">How a show works</span><span lang="es">Cómo funciona</span></a>
   <a href="#screens"><span lang="en">Screens</span><span lang="es">Pantallas</span></a>
@@ -220,7 +224,24 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
  </div>
 </section>
 
-<section class="band warm" id="show">
+<section class="band warm" id="cards">
+ <div class="wrap">
+  <h2><span lang="en">What only LIVEnPERF does</span><span lang="es">Lo que solo hace LIVEnPERF</span></h2>
+  <p class="mute"><span lang="en">The functions LIVEnPERF adds to the stock firmware: the stage problem each one solves and how it works. Free to share.</span><span lang="es">Las funciones que LIVEnPERF agrega al firmware original: el problema de escenario que resuelve cada una y cómo funciona. Libres para compartir.</span></p>
+  <div class="gal cgal" id="cgal" tabindex="0" aria-label="Cards">
+   <figure><a href="home/img/cards/card-pat-en.jpg" data-es="home/img/cards/card-pat-es.jpg"><img lang="en" src="home/img/cards/card-pat-en.jpg" width="1078" height="1349" loading="lazy" alt="PAT card"><img lang="es" src="home/img/cards/card-pat-es.jpg" width="1078" height="1349" loading="lazy" alt="Tarjeta PAT"></a></figure>
+   <figure><a href="home/img/cards/card-link-en.jpg" data-es="home/img/cards/card-link-es.jpg"><img lang="en" src="home/img/cards/card-link-en.jpg" width="1078" height="1349" loading="lazy" alt="LINK card"><img lang="es" src="home/img/cards/card-link-es.jpg" width="1078" height="1349" loading="lazy" alt="Tarjeta LINK"></a></figure>
+   <figure><a href="home/img/cards/card-tap-en.jpg" data-es="home/img/cards/card-tap-es.jpg"><img lang="en" src="home/img/cards/card-tap-en.jpg" width="1078" height="1349" loading="lazy" alt="TAP card"><img lang="es" src="home/img/cards/card-tap-es.jpg" width="1078" height="1349" loading="lazy" alt="Tarjeta TAP"></a></figure>
+   <figure><a href="home/img/cards/card-bar-en.jpg" data-es="home/img/cards/card-bar-es.jpg"><img lang="en" src="home/img/cards/card-bar-en.jpg" width="1078" height="1349" loading="lazy" alt="QUANT card"><img lang="es" src="home/img/cards/card-bar-es.jpg" width="1078" height="1349" loading="lazy" alt="Tarjeta QUANT"></a></figure>
+   <figure><a href="home/img/cards/card-midi-en.jpg" data-es="home/img/cards/card-midi-es.jpg"><img lang="en" src="home/img/cards/card-midi-en.jpg" width="1078" height="1349" loading="lazy" alt="MIDI card"><img lang="es" src="home/img/cards/card-midi-es.jpg" width="1078" height="1349" loading="lazy" alt="Tarjeta MIDI"></a></figure>
+   <figure><a href="home/img/cards/card-remote-en.jpg" data-es="home/img/cards/card-remote-es.jpg"><img lang="en" src="home/img/cards/card-remote-en.jpg" width="1078" height="1349" loading="lazy" alt="REMOTE card"><img lang="es" src="home/img/cards/card-remote-es.jpg" width="1078" height="1349" loading="lazy" alt="Tarjeta REMOTE"></a></figure>
+   <figure><a href="home/img/cards/card-smk-en.jpg" data-es="home/img/cards/card-smk-es.jpg"><img lang="en" src="home/img/cards/card-smk-en.jpg" width="1078" height="1349" loading="lazy" alt="SMK-37 card"><img lang="es" src="home/img/cards/card-smk-es.jpg" width="1078" height="1349" loading="lazy" alt="Tarjeta SMK-37"></a></figure>
+  </div>
+  <div class="galnav"><button type="button" id="c-prev" aria-label="Previous">←</button><button type="button" id="c-next" aria-label="Next">→</button></div>
+ </div>
+</section>
+
+<section class="band" id="show">
  <div class="wrap">
   <h2><span lang="en">Setlist, songs, parts</span><span lang="es">Setlist, canciones, partes</span></h2>
   <p class="mute"><span lang="en">A show is a setlist of up to 32 songs. Each song keeps its tempo, key and up to 16 sounds. The PART function is off from the factory: LIVEnPERF works as if each song had a single part. To split a song into up to 8 parts, turn it on in GLO &gt; LIVE TIMING, KNOB 3 PARTS.</span><span lang="es">Un show es un setlist de hasta 32 canciones. Cada canción guarda su tempo, su tonalidad y hasta 16 sonidos. La función PART viene desactivada de fábrica: LIVEnPERF funciona como si cada canción tuviera una sola parte. Para dividir una canción en hasta 8 partes, se activa en GLO &gt; LIVE TIMING, KNOB 3 PARTS.</span></p>
@@ -232,7 +253,7 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
  </div>
 </section>
 
-<section class="band" id="nav">
+<section class="band warm" id="nav">
  <div class="wrap gest">
   <div>
    <h2><span lang="en">Never lost in menus</span><span lang="es">Nunca perdido en menús</span></h2>
@@ -257,7 +278,7 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
  </div>
 </section>
 
-<section class="band warm">
+<section class="band">
  <div class="wrap gest">
   <div>
    <h2><span lang="en">On stage, one gesture each</span><span lang="es">En escena, un gesto por acción</span></h2>
@@ -283,7 +304,7 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
  </div>
 </section>
 
-<section class="band">
+<section class="band warm">
  <div class="wrap">
   <h2><span lang="en">Four knobs for the performance</span><span lang="es">Cuatro perillas para la performance</span></h2>
   <p class="mute"><span lang="en">On the STAGE screen the knobs become live effects on the whole mix, in the same colours as SLOOP's knob caps.</span><span lang="es">En la pantalla STAGE las perillas pasan a ser efectos en vivo sobre toda la mezcla, con los mismos colores de las perillas de SLOOP.</span></p>
@@ -292,6 +313,17 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
    <div class="pk" style="--c:var(--k2)"><div class="knob" style="--c:var(--k2);--r:30deg"></div><h3><span lang="en">Space</span><span lang="es">Espacio</span></h3><p><span lang="en">Throws reverb and echo for builds and endings.</span><span lang="es">Lanza reverb y eco para subidas y finales.</span></p></div>
    <div class="pk" style="--c:var(--k3)"><div class="knob" style="--c:var(--k3);--r:-60deg"></div><h3><span lang="en">Dust</span><span lang="es">Polvo</span></h3><p><span lang="en">Lo-fi grit, from warm to broken.</span><span lang="es">Textura lo-fi, de cálida a rota.</span></p></div>
    <div class="pk" style="--c:var(--k4)"><div class="knob" style="--c:var(--k4);--r:70deg"></div><h3>Punch</h3><p><span lang="en">Picks a punch-in effect (stutter, loop, stop, reverse…) that a pedal fires while you hold it.</span><span lang="es">Elige un efecto punch (stutter, loop, stop, reverse…) que una pedalera dispara mientras lo pisas.</span></p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="glance">
+ <div class="wrap">
+  <h2><span lang="en">Every control, at a glance</span><span lang="es">Cada control, de un vistazo</span></h2>
+  <p class="mute"><span lang="en">What each knob, button and pad does in SHOW. Open a sheet to see it full size, or print it.</span><span lang="es">Qué hace cada perilla, botón y pad en SHOW. Abre una lámina para verla en grande, o imprímela.</span></p>
+  <div class="sheets">
+   <figure><a href="home/img/showmode-fm1-en.jpg" data-es="home/img/showmode-fm1-es.jpg"><img lang="en" src="home/img/showmode-fm1-en.jpg" width="2131" height="1410" loading="lazy" alt="The Show Mode on the FM-1: every control with a line to what it does"><img lang="es" src="home/img/showmode-fm1-es.jpg" width="2131" height="1410" loading="lazy" alt="El modo Show en el FM-1: cada control con una línea a lo que hace"></a><figcaption><span class="nw">M-VAVE FM-1</span></figcaption></figure>
+   <figure><a href="home/img/showmode-smk-en.jpg" data-es="home/img/showmode-smk-es.jpg"><img lang="en" src="home/img/showmode-smk-en.jpg" width="2131" height="1420" loading="lazy" alt="The Show Mode on the SMK-37 Pro and Elite: every control with a line to what it does"><img lang="es" src="home/img/showmode-smk-es.jpg" width="2131" height="1420" loading="lazy" alt="El modo Show en el SMK-37 Pro y Elite: cada control con una línea a lo que hace"></a><figcaption><span class="nw">M-VAVE SMK-37 Pro / Elite</span></figcaption></figure>
   </div>
  </div>
 </section>
@@ -373,7 +405,35 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
  </div>
 </section>
 
-<section class="band" id="why">
+<section class="band" id="built">
+ <div class="wrap">
+  <h2><span lang="en">How it's built</span><span lang="es">Cómo está hecho</span></h2>
+  <p class="lede2"><span lang="en">LIVEnPERF is made by one musician working with a team of AI agents.</span><span lang="es">LIVEnPERF lo hace un músico trabajando con un equipo de agentes de inteligencia artificial.</span></p>
+  <p><span lang="en">Jimmhy Araya is the producer and coordinator: he decides what LIVEnPERF should do, sets the rules, approves every feature and every release, and tests it in his hands. The work itself is done with Claude, Anthropic's AI model, organized as a team of agents. Each agent is a Claude session with one role, its own notes and its own checklist, and they hand work to each other the way a small studio would.</span><span lang="es">Jimmhy Araya es el productor general y coordinador: decide qué debe hacer LIVEnPERF, fija las reglas, aprueba cada función y cada versión, y lo prueba en sus manos. El trabajo se hace con Claude, el modelo de IA de Anthropic, organizado como un equipo de agentes. Cada agente es una sesión de Claude con un rol, sus propias notas y su propia lista de tareas, y se pasan el trabajo como lo haría un estudio pequeño.</span></p>
+  <div class="team">
+   <div><b>Coordinator</b><span lang="en">keeps the plan and passes each task to the right agent</span><span lang="es">lleva el plan y pasa cada tarea al agente que corresponde</span></div>
+   <div><b>Product Owner</b><span lang="en">turns ideas from the stage into features, with their memory cost</span><span lang="es">convierte ideas del escenario en funciones, con su costo en memoria</span></div>
+   <div><b>UX Expert</b><span lang="en">designs the navigation so the unit never gets in the way</span><span lang="es">diseña la navegación para que el equipo nunca estorbe</span></div>
+   <div><b>Core Developer</b><span lang="en">writes the firmware in C and builds each package</span><span lang="es">escribe el firmware en C y compila cada paquete</span></div>
+   <div><b>QA Expert</b><span lang="en">tests every build, automatic and by hand</span><span lang="es">prueba cada compilación, automática y manualmente</span></div>
+   <div><b>Auditor</b><span lang="en">reviews the code and its memory use before each version</span><span lang="es">revisa el código y su uso de memoria antes de cada versión</span></div>
+   <div><b>Web Developer</b><span lang="en">the web editor, the emulator and the installer</span><span lang="es">el editor web, el emulador y el instalador</span></div>
+   <div><b>App Developer</b><span lang="en">the Companion app</span><span lang="es">la app Companion</span></div>
+   <div><b>DevOps Engineer</b><span lang="en">installation, recovery and tests on real units</span><span lang="es">instalación, recuperación y pruebas en equipos reales</span></div>
+   <div><b>Marketing</b><span lang="en">the manual in English and Spanish, this site, the release notes</span><span lang="es">el manual en inglés y español, este sitio, las notas de versión</span></div>
+  </div>
+  <h3><span lang="en">What keeps it honest</span><span lang="es">Lo que lo hace confiable</span></h3>
+  <ul class="honest">
+   <li><span lang="en"><b>Open source.</b> Every line is on GitHub under the GPL-3.0, with its history.</span><span lang="es"><b>Código abierto.</b> Cada línea está en GitHub bajo GPL-3.0, con su historial.</span></li>
+   <li><span lang="en"><b>Built on human work.</b> The sound engines and the hardware support come from SLOOP (isod89), Felucca (Leo Kuroshita, Hügelton Instruments) and Snoop37 (genkigenki). LIVEnPERF adds the live layer on top and keeps their credits.</span><span lang="es"><b>Sobre trabajo humano.</b> Los motores de sonido y el soporte de hardware vienen de SLOOP (isod89), Felucca (Leo Kuroshita, Hügelton Instruments) y Snoop37 (genkigenki). LIVEnPERF agrega la capa para tocar en vivo y mantiene sus créditos.</span></li>
+   <li><span lang="en"><b>Tested on real units.</b> Before a release, the firmware runs automatic hardware tests on an <span class="nw">SMK-37 Pro</span> and an <span class="nw">SMK-37 Elite</span>: key and pad latency, faders, pressure, lights and CPU load.</span><span lang="es"><b>Probado en equipos reales.</b> Antes de una versión, el firmware corre pruebas automáticas en hardware en un <span class="nw">SMK-37 Pro</span> y un <span class="nw">SMK-37 Elite</span>: latencia de teclas y pads, faders, presión, luces y carga de CPU.</span></li>
+   <li><span lang="en"><b>A person decides.</b> Nothing ships without Jim's approval.</span><span lang="es"><b>Decide una persona.</b> Nada se publica sin la aprobación de Jim.</span></li>
+  </ul>
+  <p class="small"><span lang="en">It is also a case study: a working instrument firmware, built in public, by a musician directing AI agents. Claude is a product of Anthropic. LIVEnPERF is an independent project, not affiliated with or endorsed by Anthropic.</span><span lang="es">Es también un caso de estudio: un firmware de instrumento real, hecho en público por un músico que dirige agentes de IA. Claude es un producto de Anthropic. LIVEnPERF es un proyecto independiente, sin relación ni respaldo de Anthropic.</span></p>
+ </div>
+</section>
+
+<section class="band warm" id="why">
  <div class="wrap why">
   <figure class="why-photo"><img src="home/img/jimmhy-live.jpg" width="600" height="750" loading="lazy" alt="Jimmhy Araya playing electric guitar and singing on stage"><figcaption><span lang="en">Jimmhy Araya live at La Buena Barra, November 2026. Photo: band archive.</span><span lang="es">Jimmhy Araya en vivo en La Buena Barra, noviembre de 2026. Foto: archivo de la banda.</span></figcaption></figure>
   <div>
@@ -385,7 +445,7 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
  </div>
 </section>
 
-<section class="band warm" id="get">
+<section class="band" id="get">
  <div class="wrap">
   <h2><span lang="en">Try it today</span><span lang="es">Pruébalo hoy</span></h2>
   <p class="mute"><span lang="en">LIVEnPERF runs in the emulator, and it is open to the community as a beta for the <span class="nw">FM-1</span>, the <span class="nw">SMK-37 Pro</span> and the <span class="nw">SMK-37 Elite</span>.</span><span lang="es">LIVEnPERF funciona en el emulador, y está abierto a la comunidad como beta para el <span class="nw">FM-1</span>, el <span class="nw">SMK-37 Pro</span> y el <span class="nw">SMK-37 Elite</span>.</span></p>
@@ -433,6 +493,8 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
   const g = document.getElementById("gal");
   const step = (d) => { const f = g.querySelector("figure"); g.scrollBy({ left: d * (f.offsetWidth + 18), behavior: "smooth" }); };
   document.getElementById("g-prev").addEventListener("click", () => step(-1));
+  { const c = document.getElementById("cgal"); const st = (d) => { const f = c.querySelector("figure"); c.scrollBy({ left: d * (f.offsetWidth + 18), behavior: "smooth" }); };
+    document.getElementById("c-prev").addEventListener("click", () => st(-1)); document.getElementById("c-next").addEventListener("click", () => st(1)); }
   document.getElementById("g-next").addEventListener("click", () => step(1));
   g.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); });
 }
