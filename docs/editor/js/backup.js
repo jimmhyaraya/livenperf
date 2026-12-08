@@ -9,8 +9,8 @@
 //   51 the pattern and groove bank (0.9: 24 patterns of 80 B, 8 grooves; 0 B while there is none: then not written back)
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj } from "./format.js?v=c58ae851";
-import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=c58ae851";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps } from "./format.js?v=35f24b12";
+import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=35f24b12";
 
 export const FORMAT = "livenperf-backup", VERSION = 2;
 const SONGS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);   // (41..49: S01-S27; App Developer)
@@ -103,4 +103,32 @@ export async function restore(rq, m, keys, progress = () => {}) {
     }
   }
   return out;
+}
+
+// "Move to another unit" (Jim 2026-12-08: set it up on the FM-1, play it on the SMK-37): what another unit's capture
+// becomes on this one. src: objectsOf(capture), dst40: this unit's setlist object (BK_GET 40; null: none), opt:
+// {maps: take the source's pedal / remote maps and faders too, samples: copy the sample slots, slots: how many this
+// unit has (SMK-37: 1), slotLen(k): a slot's bytes here}. -> {m: the objects for restore(), keys, dropped: [{id, why}]}
+// Only songs, setlist, parts, grooves, the pattern bank, sounds and (picked) samples: never settings or SLOOP projects.
+// What the source has empty is left as this unit has it (a sound bank, a sample slot), except the songs: the same set.
+export const MOVE_KEYS = ["gSounds", "gSongs", "gSamples"];
+export function moveObjects(src, dst40, opt = {}) {
+  const m = new Map(), dropped = [];
+  for (const [id, d] of src) {
+    if (SONGS.includes(id)) { m.set(id, d); continue; }
+    if (id === LNP.OBJ_SETLIST) {
+      if (!d.length || opt.maps || !dst40 || !dst40.length) { m.set(id, d); continue; }
+      m.set(id, encodeSetobj(keepUnitMaps(decodeSetobj(d), decodeSetobj(dst40))));
+      continue;
+    }
+    if (isSample(id)) {
+      const k = id - 32;
+      if (!opt.samples || !d.length) continue;
+      if (k >= (opt.slots ?? SMP.SLOTS)) { dropped.push({ id, why: "noSlot" }); continue; }
+      if (opt.slotLen && d.length > opt.slotLen(k)) { dropped.push({ id, why: "tooLong" }); continue; }
+      m.set(id, d); continue;
+    }
+    if (GROUPS.find((g) => g.key === "gSounds").ids.includes(id) || id === 51) { if (d.length) m.set(id, d); }
+  }
+  return { m, keys: MOVE_KEYS.filter((k) => k !== "gSamples" || opt.samples), dropped };
 }

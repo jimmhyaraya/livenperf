@@ -2,8 +2,8 @@
 // Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js?v=c58ae851";
-import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=c58ae851";
+import { keepUnitMaps, LNP, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js?v=35f24b12";
+import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=35f24b12";
 
 const SONG_IDS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);
 const ALL_IDS = [...SONG_IDS, LNP.OBJ_SETLIST];
@@ -159,13 +159,9 @@ export class Store {
       so.raw = raw; so.fad = prev.fad.map((f) => ({ ...f })); so.orig = { ...so.orig, fad: prev.fad.map((f) => ({ ...f })) };
     }
     if (keepMaps && prev) {
-      const S = LNP.SETOBJ, so = this.setobj;
-      so.ped = prev.ped.slice(); so.pcOn = prev.pcOn; so.midi = { ...prev.midi };
-      if (prev.fad) so.fad = prev.fad.map((f) => ({ ...f }));
-      const raw = new Uint8Array(Math.max(S.size, prev.raw.length));
-      raw.set(so.raw.subarray(0, S.size)); raw.set(prev.raw.subarray(S.size), S.size);   // (rmt[]: the device's)
-      raw[6] = prev.raw[6];                                                            // (the old SHOW channel)
-      so.raw = raw; so.orig = { ...so.orig, pcOn: so.pcOn, midi: { ...so.midi }, fad: so.fad && so.fad.map((f) => ({ ...f })) };
+      const had = this.setobj.fad;
+      keepUnitMaps(this.setobj, prev);
+      if (!prev.fad && had) this.setobj.fad = had;     // (as before: a unit without faders leaves the file's as they were)
     }
   }
 }

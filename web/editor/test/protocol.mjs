@@ -354,4 +354,35 @@ await t("0.9: the FM-1's USR3 is 76 KiB (SMP_USER_LEN): the editor cuts to it; t
   await P.smpWrite(rq, 1, b.img);
   assert.equal(B.GROUPS[0].ids[0], 51);
 });
+await t("move to another unit: an FM-1's set and sounds onto an SMK-37; its faders, pedals and remote stay; USR2 has no slot there", async () => {
+  const P = await import("../js/proto.js"), B = await import("../js/backup.js"), S = await import("../js/samples.js"), F = await import("../js/format.js");
+  const a = connect({ board: 0 }), b = connect({ board: 1 });
+  // the FM-1: a song renamed, a USER bank, a sample on USR2
+  const so = decodeSetobj(await P.bkRead(a.rq, (await P.bkList(a.rq)).find((x) => x.id === 40)));
+  const bank0 = F.decodeBank(await P.bkRead(a.rq, (await P.bkList(a.rq)).find((x) => x.id === 41)), 0); bank0[0].name = "DESDE FM1";
+  await P.bkWrite(a.rq, 41, F.encodeBank(bank0));
+  const SF = await import("../js/soundfile.js"), recs = Array.from({ length: 16 }, () => null);
+  recs[0] = { engine: 1, np: 72, name: "PAD", p: new Array(72).fill(0), seq: null };
+  await P.bkWrite(a.rq, 6, SF.encodeUpBank(recs, null));
+  await P.smpWrite(a.rq, 1, S.slotImage("TONE", Array.from({ length: 4000 }, (_, i) => Math.sin(i / 9))).img);
+  // the SMK-37: its own faders and pedal map
+  const L = (await P.bkList(b.rq)).find((x) => x.id === 40), bso = decodeSetobj(await P.bkRead(b.rq, L));
+  bso.fad[0] = { on: 1, dest: 6, track: 0, arg: 0 }; bso.ped[0] = 7;
+  await P.bkWrite(b.rq, 40, encodeSetobj(bso));
+  const info = await readInfo(a.rq), m = B.objectsOf(await B.capture(a.rq, info));
+  const dst40 = await P.bkRead(b.rq, (await P.bkList(b.rq)).find((x) => x.id === 40));
+  const plan = B.moveObjects(m, dst40, { samples: true, slots: 1, slotLen: (k) => S.slotLen(k, 1) });
+  assert.deepEqual(plan.dropped.map((x) => [x.id, x.why]), [[33, "noSlot"]]);
+  assert.ok(!plan.m.has(1) && !plan.m.has(10) && !plan.m.has(11) && !plan.m.has(2));   // (never settings or projects)
+  const r = await B.restore(b.rq, plan.m, plan.keys);
+  assert.equal(r.failed.length, 0);
+  const got = decodeSetobj(await P.bkRead(b.rq, (await P.bkList(b.rq)).find((x) => x.id === 40)));
+  assert.deepEqual(got.fad[0], { on: 1, dest: 6, track: 0, arg: 0 }); assert.equal(got.ped[0], 7);
+  assert.deepEqual(got.set.slot, so.set.slot); assert.deepEqual(got.scn[0], so.scn[0]);
+  assert.equal(F.decodeBank(await P.bkRead(b.rq, (await P.bkList(b.rq)).find((x) => x.id === 41)), 0)[0].name, "DESDE FM1");
+  assert.equal(SF.decodeUpBank(await P.bkRead(b.rq, (await P.bkList(b.rq)).find((x) => x.id === 6)))[0].name, "PAD");
+  // with the source's maps asked for: the FM-1's (factory) faders and pedals
+  const plan2 = B.moveObjects(m, dst40, { maps: true });
+  const g2 = decodeSetobj(plan2.m.get(40)); assert.notEqual(g2.ped[0], 7);
+});
 console.log(`protocol: ${n} tests OK`);

@@ -14,7 +14,7 @@ import { FM6 } from "./fm6.js";
 const SMP_SLOTS = SMP_P.SLOTS;
 import { SoundEditor, groupsFor } from "./sound.js";
 
-export const EDITOR_VERSION = "0.6.4";
+export const EDITOR_VERSION = "0.7.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -28,7 +28,8 @@ function unitWords(s) {
   return s.replace(/\b([Aa])n FM-1/g, (_, c) => (c === "A" ? a[0].toUpperCase() + a.slice(1) : a) + u)
     .replace(/^FM-1/, u[0].toUpperCase() + u.slice(1)).replace(/FM-1/g, u).replace(/\{fm1\}/g, "FM-1");
 }
-const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return unitWords(s); };
+// (the unit's name first, then the values: a value naming a unit, "the FM-1" a move came from, stays as it is)
+const T = (k, vars) => { let s = unitWords(STR[lang][k] ?? STR.en[k] ?? k); if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
 // the connected unit's model: what it reports (USB), else its board (INFO: 0 the FM-1, 1 the SMK-37), with the version
 function unitOf(d, info) {
   if (d && d.id && /^(FM-1|SMK-37 Pro|SMK-37 Elite)$/i.test(d.id.model)) return d.id.model;
@@ -55,7 +56,7 @@ let dev = null, tab = "set", cur = null, busy = false;   // cur: the song shown 
 const keyLabel = (s) => NOTE[s.root] + (s.scale === 2 ? "m" : s.scale === 1 ? "" : " " + SCALE[s.scale]);
 const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS ? `S${String((id - LNP.OBJ_SONG0) * 3 + 1).padStart(2, "0")}-S${String((id - LNP.OBJ_SONG0) * 3 + 3).padStart(2, "0")}`
   : id === 1 ? T("oSettings") : id <= 5 ? T("oProject", { x: "ABCD"[id - 2] }) : id <= 7 ? T("oPresets", { n: id - 5 }) : id === 8 ? T("oFm6") : id === 9 ? T("oSyn")
-  : id === 10 ? T("oMidi") : id === 11 ? T("oTheme") : id === 50 ? T("oFav") : "USR" + (id - 31));
+  : id === 10 ? T("oMidi") : id === 11 ? T("oTheme") : id === 50 ? T("oFav") : id === 51 ? T("oPat") : "USR" + (id - 31));
 const slotLabel = (k) => "S" + String(k + 1).padStart(2, "0");
 
 // ------------------------------------------------------------- messages ---
@@ -903,12 +904,74 @@ async function restoreNow() {
   const again = () => say(text(), kind, again);
   again();
 }
+// --- move to another unit (Jim 2026-12-08): take everything from one unit, connect the other, send it there ---
+let mv = null;                                         // {m, from, at, songs, smp: [names]} taken from a unit
+async function moveTake() {
+  if (!dev || busy) return;
+  if (st.dirty && !confirm(T("bkDirty"))) return;
+  busy = true; header(); sayK("mvTaking"); progress(0);
+  try {
+    const f = await BK.capture(dev.rq, st.info, progress), m = BK.objectsOf(f);
+    const smp = [0, 1, 2].map((k) => (m.get(32 + k) && m.get(32 + k).length ? (slotInfo(m.get(32 + k)) || {}).name || "?" : null));
+    mv = { m, from: unitName || "?", board: st.info.board, at: new Date(), songs: st.songs.filter((x) => x.used).length, smp, samples: true, maps: false };
+    sayK("mvTaken", { from: mv.from }, "ok");
+  } catch (e) { sayErr(e); }
+  finally { busy = false; progress(null); render(); }
+}
+async function moveSend() {
+  if (!dev || busy || !mv) return;
+  const board = st.info.board, slots = smpSlots();
+  let dst40 = null;
+  try { const it = (await bkList(dev.rq)).find((x) => x.id === LNP.OBJ_SETLIST); if (it && it.len) dst40 = await bkRead(dev.rq, it); }
+  catch (e) { sayErr(e); return; }
+  const plan = BK.moveObjects(mv.m, dst40, { maps: mv.maps, samples: mv.samples, slots, slotLen: (k) => slotLen(k, board) });
+  const lost = mv.smp.map((n, k) => (n && (k >= slots || plan.dropped.some((x) => x.id === 32 + k)) ? `USR${k + 1} ${n}` : null)).filter(Boolean);
+  const q = [T("mvConfirm", { from: mv.from, to: unitName }), T(mv.maps ? "mvMapsFrom" : "mvMapsKept", { from: mv.from, to: unitName })];
+  if (lost.length) q.push(T("mvLost", { list: lost.join(", "), to: unitName }));
+  if (st.dirty) q.push(T("rsDirty"));
+  if (!confirm(q.join("\n\n"))) return;
+  busy = true; header(); sayK("mvSending", { to: unitName }, "warn"); progress(0);
+  const names = (a) => a.map((x) => objName(x.id ?? x)).join(", ");
+  let text, kind;
+  try {
+    const r = await BK.restore(dev.rq, plan.m, plan.keys, progress);
+    text = () => [T("mvOk", { to: unitName, list: names(r.written) || T("rsNothing") }),
+      r.skipped.some((x) => x.why === "notHere") ? T("rsSkipped", { list: names(r.skipped.filter((x) => x.why === "notHere")) }) : "",
+      r.failed.length ? T("rsFailed", { list: names(r.failed) }) : "", lost.length ? T("mvLostDone", { list: lost.join(", ") }) : ""].filter(Boolean).join(" ");
+    kind = r.failed.length ? "err" : "ok";
+  } catch (e) {
+    console.error(e);
+    const k = e.key === "playing" ? "rsPlaying" : e.key === "showMode" ? "rsShow" : e.key;
+    const why = () => T(k && STR.en[k] ? k : "write", { d: e.message });
+    text = () => (e.result ? T("rsStopped", { at: objName(e.at), why: why(), done: names(e.result.written) || T("rsNothing") }) : why());
+    kind = "err";
+  }
+  busy = false; progress(null);
+  await read(true);
+  const again = () => say(text(), kind, again);
+  again();
+}
+function moveCard() {
+  const at = mv && mv.at.toLocaleTimeString(lang === "es" ? "es-CL" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+  return h("section", { class: "card" }, h("h2", {}, T("mvTitle")), h("p", {}, T("mvText")),
+    mv ? h("div", {},
+      h("p", { class: "note" }, T("mvHave", { from: mv.from, at, n: mv.songs, smp: mv.smp.map((n, k) => (n ? `USR${k + 1}` : null)).filter(Boolean).join(", ") || "—" })),
+      h("label", { class: "chk" }, h("input", { type: "checkbox", checked: mv.samples, onchange: (e) => { mv.samples = e.target.checked; } }), T("mvSamples")),
+      h("label", { class: "chk" }, h("input", { type: "checkbox", checked: mv.maps, onchange: (e) => { mv.maps = e.target.checked; } }), T("mvMaps", { from: mv.from })),
+      h("div", { class: "row" },
+        h("button", { class: "primary", disabled: !dev || busy, onclick: moveSend }, dev ? T("mvSend", { to: unitName }) : T("mvSendOther")),
+        h("button", { class: "small ghost", disabled: busy, onclick: () => { mv = null; render(); } }, T("mvDiscard"))),
+      dev ? h("p", { class: "note" }, T("mvNext")) : h("p", { class: "note" }, T("mvConnectOther")))
+    : h("div", {}, h("button", { class: "primary", disabled: !dev || busy, onclick: moveTake }, T("mvTake")),
+      dev ? null : h("p", { class: "note" }, T("bkNeedsDevice"))));
+}
 function backupTab() {
   const pickBox = (g) => h("label", { class: "chk" + (g.ids.length ? "" : " off") },
     h("input", { type: "checkbox", checked: rs.pick.has(g.key), disabled: !g.ids.length,
       onchange: (e) => { e.target.checked ? rs.pick.add(g.key) : rs.pick.delete(g.key); render(); } }),
     h("span", {}, T(g.key), " ", h("span", { class: "note" }, g.ids.length ? `(${g.used ? Math.max(1, Math.round(g.bytes / 1024)) + "\u00a0KB" : T("rsEmpty")})` : `(${T("rsNone")})`)));
   return [
+    moveCard(),
     h("section", { class: "card" }, h("h2", {}, T("bkTitle")), h("p", {}, T("bkText")),
       h("button", { class: "primary", disabled: !dev || busy, onclick: backupAll }, T("bkBtn")),
       dev ? null : h("p", { class: "note" }, T("bkNeedsDevice"))),

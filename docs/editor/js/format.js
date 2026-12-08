@@ -218,6 +218,18 @@ function decodeMidi(o, set) {
   return { ok: true, play: p >= 1 && p <= 17 ? p : 2, multi: o[R + 54] & 1, pc: (o[R + 54] >> 1) & 1,
     pedal: d >= 1 && d <= 18 ? d - 1 : mch ? mch + 1 : 1, ctrl: o[R + 1] };
 }
+// a setlist from another unit (a file, or "Move to another unit") keeping THIS unit's pedal map, MIDI channels, PC ON,
+// the remote's map (rmt[]) and the SMK-37's faders (fad[]): so takes them from prev (the unit's own, decoded) in place
+export function keepUnitMaps(so, prev) {
+  const S = LNP.SETOBJ;
+  so.ped = prev.ped.slice(); so.pcOn = prev.pcOn; so.midi = { ...prev.midi };
+  so.fad = prev.fad ? prev.fad.map((f) => ({ ...f })) : null;
+  const raw = new Uint8Array(Math.max(S.size, prev.raw.length));
+  raw.set(so.raw.subarray(0, S.size)); raw.set(prev.raw.subarray(S.size), S.size);   // (rmt[], fad[]: the unit's)
+  raw[6] = prev.raw[6];                                                            // (the old SHOW channel)
+  so.raw = raw; so.orig = { ...so.orig, pcOn: so.pcOn, midi: { ...so.midi }, fad: so.fad && so.fad.map((f) => ({ ...f })) };
+  return so;
+}
 export function encodeSetobj(d) {
   const S = LNP.SETOBJ, o = Uint8Array.from(d.raw && d.raw.length >= S.size ? d.raw : new Uint8Array(S.size)), v = new DataView(o.buffer);
   v.setUint32(0, LNP.SET_MAGIC, true);
