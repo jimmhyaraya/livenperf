@@ -56,6 +56,12 @@ ol.steps > li { counter-increment: s; position: relative; padding: 0 0 14px 44px
 ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%;
                         background: var(--accent); color: #fff; font-weight: 700; display: grid; place-items: center; }
 .table-wrap { overflow-x: auto; }
+.engshots { display: flex; flex-wrap: wrap; gap: 12px; margin: 10px 0 14px; }
+.engshots figure { margin: 0; }
+.engshots img { width: 240px; max-width: 100%; height: auto; border-radius: 8px; display: block; image-rendering: pixelated; }
+.engshots figcaption { font-size: 12px; color: var(--muted, #888); margin-top: 4px; }
+table.eng td:first-child { white-space: nowrap; }
+
 table { width: 100%; border-collapse: collapse; background: var(--paper); border: 1px solid var(--rule); border-radius: 12px;
         overflow: hidden; font-size: .95rem; }
 th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--rule); }
@@ -151,9 +157,9 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <body>
 <header>
   <h1><svg class="logo" role="img" aria-label="LIVEnPERF" viewBox="0 0 11 14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="4" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="6" width="11" height="1" fill="#FFB54A"/><rect x="1" y="7" width="9" height="1" fill="#FFB54A"/><rect x="2" y="9" width="7" height="1" fill="#D8922F"/><rect x="3" y="10" width="5" height="1" fill="#D8922F"/><rect x="4" y="12" width="3" height="1" fill="#B07020"/><rect x="5" y="13" width="1" height="1" fill="#B07020"/></svg>LIVEnPERF Manual</h1>
-  <p>Live-performance firmware for the <span class="nw">M-VAVE FM-1</span> · version 0.5 · <a href="es/">Español</a></p>
+  <p>Live-performance firmware for the <span class="nw">M-VAVE FM-1</span> and the <span class="nw">SMK-37 Pro</span> · version 0.7 · <a href="es/">Español</a></p>
   <p class="hero-tag">Songs, parts, a setlist and one-gesture changes: the <span class="nw">FM-1</span> as an instrument in the band.</p>
-  <a class="cta" href="../emu/?v=178e2ab1">Try it in the emulator</a>
+  <a class="cta" href="../emu/?v=cbe5ae8c">Try it in the emulator</a>
 </header>
 
 <main>
@@ -175,12 +181,12 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   </div>
 
   <h3>How a show is organized</h3>
-  <div class="ov-tree" role="img" aria-label="A setlist holds songs; each song holds up to 7 sounds and up to 8 parts; each part picks a sound for each track and a drum groove.">
+  <div class="ov-tree" role="img" aria-label="A setlist holds songs; each song holds up to 16 sounds and, optionally, up to 8 parts; each part picks a sound for each track and a drum groove.">
     <div class="ov-row"><div class="ov-name">SETLIST<small>the order of the show</small></div>
       <div class="ov-items"><span class="ov-chip">1 OPENER</span><span class="ov-chip on">2 RIVER</span><span class="ov-chip">3 NEON</span><span class="ov-chip ghost">… up to 32</span></div></div>
     <div class="ov-row"><div class="ov-arrow">↓ each song keeps its tempo, key and sounds</div></div>
     <div class="ov-row"><div class="ov-name">SONG<small>RIVER · 96 BPM · D minor</small></div>
-      <div class="ov-items"><span class="ov-chip">PAD</span><span class="ov-chip">BASS</span><span class="ov-chip">LEAD</span><span class="ov-chip">KIT</span><span class="ov-chip ghost">… up to 7 sounds</span></div></div>
+      <div class="ov-items"><span class="ov-chip">PAD</span><span class="ov-chip">BASS</span><span class="ov-chip">LEAD</span><span class="ov-chip">KIT</span><span class="ov-chip ghost">… up to 16 sounds</span></div></div>
     <div class="ov-row"><div class="ov-arrow">↓ and is played in parts</div></div>
     <div class="ov-row"><div class="ov-name">PARTS<small>up to 8 per song</small></div>
       <div class="ov-items">
@@ -218,13 +224,15 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><a href="#buttons">The buttons at a glance</a></li>
     <li><a href="#songs">Songs and setlist</a></li>
     <li><a href="#parts">Sounds and parts</a></li>
+    <li><a href="#engine-guide">The sound engines, one by one</a></li>
     <li><a href="#stage">STAGE screen and Show mode</a></li>
     <li><a href="#midi">MIDI control</a></li>
     <li><a href="#messages">Messages and common questions</a></li>
-    <li><a href="#install">Installing and going back</a></li>
+    <li><a href="#install">Installing and updating</a></li>
     <li><a href="#emulator">Using the emulator</a></li>
     <li><a href="#editor">The web editor</a></li>
     <li><a href="#app">The Companion app</a></li>
+    <li><a href="#smk37">LIVEnPERF on the SMK-37 Pro</a></li>
     <li><a href="#screens">Annex: every screen</a></li>
     <li><a href="nav/">Annex: navigation map</a> (every screen, every button)</li>
   </ol>
@@ -234,7 +242,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <h2>1. What it is</h2>
   <p>LIVEnPERF turns the <span class="nw">FM-1</span> into an instrument for the stage. It keeps SLOOP's sounds, effects and arpeggiator, and adds songs, a setlist and parts you change with a single button, with one hand free (for example, while playing another instrument). Some SLOOP features, such as the note sequencer and recording, were trimmed to make room for the stage features. The drum sequencer is still available, through the drum grid and the grooves.</p>
   <div class="concepts">
-    <div><b>Song</b><span>Name, BPM, key, scale, time signature, swing and up to 7 sounds. 27 fit.</span></div>
+    <div><b>Song</b><span>Name, BPM, key, scale, time signature, swing and up to 16 sounds. 27 fit.</span></div>
     <div><b>Sound</b><span>A track's complete sound (engine and all its settings) stored in the song.</span></div>
     <div><b>Part</b><span>Which sound each track plays, the drums, the arpeggiator and the effects. Up to 8 per song.</span></div>
     <div><b>Setlist</b><span>The order of the songs in the show, up to 32 positions.</span></div>
@@ -249,11 +257,12 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <p>Each level contains the next one. The <span class="new">NEW</span> mark shows what was created for LIVEnPERF; the rest comes from SLOOP.</p>
   <div class="levels">
     <div class="lvl side"><h4>Global <small>· GLO button, applies to the whole unit</small></h4><ul>
-      <li>CLICK + SYNC (GLO 1/8): metronome, tuning, SYNC (where the tempo comes from) and MIDI clock out. BPM and swing are each song's, on SONG. LIVE TIMING (GLO 2/8): QUANT, COUNT IN and ducking.</li>
-      <li>MIDI CHANNELS (GLO 3/8): the PLAY channel (the keys), the CTRL channel (the remote), the PEDAL channel (the pedal map) and MULTI <span class="new">NEW</span></li>
-      <li>MIDI OPTIONS (GLO 4/8): Program Change for songs, MIDI out, pitch bend range and the drum map (DRMAP). TRACK CH MULTI (GLO 5/8): each track's own channel.</li>
-      <li>PEDAL MAP (GLO 6/8) and REMOTE MAP (GLO 7/8): what each pedal does, and another keyboard or controller as the <span class="nw">FM-1</span>'s panel <span class="new">NEW</span></li>
-      <li>DEVICE SETUP (GLO 8/8): the unit's menu, how the remote's knobs are read, the CPU meter and the factory reset.</li>
+      <li>CLICK + SYNC (GLO 1/9): metronome, tuning, SYNC (where the tempo comes from) and MIDI clock out. BPM and swing are each song's, on SONG. LIVE TIMING (GLO 2/9): QUANT, COUNT IN and ducking.</li>
+      <li>MIDI CHANNELS (GLO 3/9): the PLAY channel (the keys), the CTRL channel (the remote), the PEDAL channel (the pedal map) and MULTI <span class="new">NEW</span></li>
+      <li>MIDI OPTIONS (GLO 4/9): Program Change for songs, MIDI out, pitch bend range and the drum map (DRMAP). TRACK CH MULTI (GLO 5/9): each track's own channel.</li>
+      <li>PEDAL MAP (GLO 6/9) and REMOTE MAP (GLO 7/9): what each pedal does, and another keyboard or controller as the <span class="nw">FM-1</span>'s panel <span class="new">NEW</span></li>
+      <li>DEVICE SETUP (GLO 8/9): the unit's menu, how the remote's knobs are read, the CPU meter and the factory reset. INFO (GLO 9/9): the version, the model and the credits.</li>
+      <li>On the <span class="nw">SMK-37</span>, GLO has 11 pages: FADERS (8/11), DEVICE SETUP (9/11), BUTTON MAP (10/11) and INFO (11/11).</li>
       <li>REHEARSAL and SHOW modes (hold HOME 3 s) and the STAGE screen <span class="new">NEW</span></li></ul></div>
     <div class="down">↓</div>
     <div class="lvl"><h4>Setlist <span class="new">NEW</span> <small>· one, up to 32 positions</small></h4><ul>
@@ -261,7 +270,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <div class="down">↓</div>
     <div class="lvl"><h4>Song <span class="new">NEW</span> <small>· up to 27</small></h4><ul>
       <li>Name, BPM, key, scale, time signature and swing.</li>
-      <li>Up to 7 sounds and up to 8 parts.</li></ul></div>
+      <li>Up to 16 sounds and, optionally, up to 8 parts. The PART function is off from the factory: LIVEnPERF works as if each song had a single part. It is turned on in GLO → LIVE TIMING, KNOB 3 PARTS (see <a href="#optional-parts">Parts are optional</a>).</li></ul></div>
     <div class="down">↔</div>
     <div class="lvl side"><h4>User grooves <span class="new">NEW</span> <small>· USER 1 to 8, stored with the setlist</small></h4><ul>
       <li>Made on the drum grid and saved in SAVE → GROOVES; any part of any song can use them.</li></ul></div>
@@ -292,7 +301,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <section id="first-steps">
   <h2>2. First steps</h2>
   <ol class="steps">
-    <li><b>Pick the sounds.</b> <b>ALGORITHM</b> picks the track the keys play (T1, T2, T3, DR). Its sound is changed on <b>SOUNDS</b> (the song's sounds) or on <b>LIBRARY</b> beside it (every factory sound and user preset), both browsed with KNOB 1. To get there and on to a sound's pages, turn <b>PRESETS</b> clockwise, one click per level, or go down with <span class="btn">SAVE</span>: STAGE → SETLIST → SONG → PARTS → SOUNDS → its EDIT pages. In REH (STAGE included), EDIT, ENV, LFO, FX, SEL and ARP open the selected track's pages directly.</li>
+    <li><b>Pick the sounds.</b> <b>ALGORITHM</b> picks the track the keys play (T1, T2, T3, DR). Its sound is changed on <b>SOUNDS</b> (the song's sounds) or on <b>LIBRARY</b> beside it (every factory sound and user preset), both browsed with KNOB 1. To get there and on to a sound's pages, turn <b>PRESETS</b> clockwise, one click per level, or go down with <span class="btn">SAVE</span>: STAGE → SETLIST → SONG → SOUNDS → its EDIT pages (with the parts shown, PARTS comes between SONG and SOUNDS). In REH (STAGE included), EDIT, ENV, LFO, FX, SEL and ARP open the selected track's pages directly.</li>
     <li><b>Set up the song.</b> On the STAGE screen, tap <span class="btn">SAVE</span>: the SETLIST opens, its cursor on the song loaded. <span class="btn">SAVE</span> again opens that song's SONG page, where you set BPM, swing, key and scale (the time signature is on NAME). SONG and NAME save themselves 1.5 seconds after the last change, with the music stopped, as the parts do. <span class="btn">SAVE</span> once more opens its PARTS; <span class="btn">HOME</span> goes back up, one level each tap, to STAGE.</li>
     <li><b>A new song.</b> On the SETLIST, move KNOB 1 to the last row, <b>+ NEW SONG (SAVE)</b>, and press <span class="btn">SAVE</span>: the loaded song is copied to the first free slot, added to the end of the setlist, and NAME opens to name it; it starts on its first part. A new song starts with no name (the lists show its slot, <b>S07</b>) and keeps the sounds and parts of the copied one, but not the parts' names. <b>Hold <span class="btn">SAVE</span> for 1 second</b> on any song page to save the sounds' edits into the song. The list of all the songs, SONGS, is one SELECT away from the SETLIST.</li>
     <li><b>Stopped to save.</b> While the music plays, what writes the flash memory (SAVE held, SONGS erase and save, SOUNDS STORE and CLEAR, GROOVES SAVE and CLEAR) shows <b>STOP TO SAVE</b>; what saves itself (SONG, NAME, the parts) waits for the stop: erasing the flash silences the sound for about 50 ms. A change between REHEARSAL and SHOW made while playing is saved when the music stops.</li>
@@ -333,7 +342,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <h3 id="pick">The pick: how deep you are</h3>
   <p>At the top left of every screen there is a small pick made of five short bars, the LIVEnPERF mark. Each bar is one level of the tree: the show (the setlist), the song, its parts, its sounds and the sound itself. The pick lights from the top down to the level you are on, so a glance says how deep you are, and how many taps of HOME (or counterclockwise clicks of PRESETS) take you back up to STAGE: one per lit bar. Outside the song's tree, on STAGE, in SHOW, on the GLO pages and in the SETUP menu, it is whole and unlit. It never moves: a navigation mark is always in the same place.</p>
   <div class="table-wrap"><table><thead><tr><th>Pick</th><th>Where you are</th><th>What it means</th></tr></thead><tbody><tr><td><svg viewBox="0 0 11 14" width="44" height="56" shape-rendering="crispEdges" aria-hidden="true" style="background:#000;padding:6px;border-radius:6px"><rect x="1" y="0" width="9" height="1" fill="#5a4630"/><rect x="0" y="1" width="11" height="1" fill="#5a4630"/><rect x="0" y="3" width="11" height="1" fill="#5a4630"/><rect x="0" y="4" width="11" height="1" fill="#5a4630"/><rect x="0" y="6" width="11" height="1" fill="#5a4630"/><rect x="1" y="7" width="9" height="1" fill="#5a4630"/><rect x="2" y="9" width="7" height="1" fill="#5a4630"/><rect x="3" y="10" width="5" height="1" fill="#5a4630"/><rect x="4" y="12" width="3" height="1" fill="#5a4630"/><rect x="5" y="13" width="1" height="1" fill="#5a4630"/></svg></td><td>STAGE, SHOW, GLO, SETUP menu</td><td>Whole and unlit: outside the tree, or at its top</td></tr><tr><td><svg viewBox="0 0 11 14" width="44" height="56" shape-rendering="crispEdges" aria-hidden="true" style="background:#000;padding:6px;border-radius:6px"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#5a4630"/><rect x="0" y="4" width="11" height="1" fill="#5a4630"/><rect x="0" y="6" width="11" height="1" fill="#5a4630"/><rect x="1" y="7" width="9" height="1" fill="#5a4630"/><rect x="2" y="9" width="7" height="1" fill="#5a4630"/><rect x="3" y="10" width="5" height="1" fill="#5a4630"/><rect x="4" y="12" width="3" height="1" fill="#5a4630"/><rect x="5" y="13" width="1" height="1" fill="#5a4630"/></svg></td><td>SETLIST, SONGS</td><td>Level 1: the show</td></tr><tr><td><svg viewBox="0 0 11 14" width="44" height="56" shape-rendering="crispEdges" aria-hidden="true" style="background:#000;padding:6px;border-radius:6px"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="4" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="6" width="11" height="1" fill="#5a4630"/><rect x="1" y="7" width="9" height="1" fill="#5a4630"/><rect x="2" y="9" width="7" height="1" fill="#5a4630"/><rect x="3" y="10" width="5" height="1" fill="#5a4630"/><rect x="4" y="12" width="3" height="1" fill="#5a4630"/><rect x="5" y="13" width="1" height="1" fill="#5a4630"/></svg></td><td>SONG, NAME</td><td>Level 2: the song</td></tr><tr><td><svg viewBox="0 0 11 14" width="44" height="56" shape-rendering="crispEdges" aria-hidden="true" style="background:#000;padding:6px;border-radius:6px"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="4" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="6" width="11" height="1" fill="#FFB54A"/><rect x="1" y="7" width="9" height="1" fill="#FFB54A"/><rect x="2" y="9" width="7" height="1" fill="#5a4630"/><rect x="3" y="10" width="5" height="1" fill="#5a4630"/><rect x="4" y="12" width="3" height="1" fill="#5a4630"/><rect x="5" y="13" width="1" height="1" fill="#5a4630"/></svg></td><td>PARTS and its pages</td><td>Level 3: the parts</td></tr><tr><td><svg viewBox="0 0 11 14" width="44" height="56" shape-rendering="crispEdges" aria-hidden="true" style="background:#000;padding:6px;border-radius:6px"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="4" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="6" width="11" height="1" fill="#FFB54A"/><rect x="1" y="7" width="9" height="1" fill="#FFB54A"/><rect x="2" y="9" width="7" height="1" fill="#D8922F"/><rect x="3" y="10" width="5" height="1" fill="#D8922F"/><rect x="4" y="12" width="3" height="1" fill="#5a4630"/><rect x="5" y="13" width="1" height="1" fill="#5a4630"/></svg></td><td>SOUNDS, LIBRARY, USER, GROOVES</td><td>Level 4: the sounds</td></tr><tr><td><svg viewBox="0 0 11 14" width="44" height="56" shape-rendering="crispEdges" aria-hidden="true" style="background:#000;padding:6px;border-radius:6px"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="4" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="6" width="11" height="1" fill="#FFB54A"/><rect x="1" y="7" width="9" height="1" fill="#FFB54A"/><rect x="2" y="9" width="7" height="1" fill="#D8922F"/><rect x="3" y="10" width="5" height="1" fill="#D8922F"/><rect x="4" y="12" width="3" height="1" fill="#B07020"/><rect x="5" y="13" width="1" height="1" fill="#B07020"/></svg></td><td>A sound's pages (EDIT, ENV, LFO, FX, SEL, ARP, KIT), the drum GRID</td><td>Level 5: the sound</td></tr></tbody></table></div>
-  <p><b>The PRESETS wheel.</b> In REH, PRESETS is a second way through the same tree: each click clockwise goes one level down, counterclockwise one level up, with a short pause between clicks, from STAGE to the sound's first page and back. It lands where SAVE would (the song loaded, the part playing, the selected track's sound) and only moves; SAVE and HOME work the same way. In SHOW, PRESETS changes the selected track's sound.</p>
+  <p><b>The PRESETS wheel.</b> In REH, PRESETS is a second way through the same tree: each click clockwise goes one level down, counterclockwise one level up, with a short pause between clicks, from STAGE to the sound's first page and back. With the parts hidden it skips the PARTS level. It lands where SAVE would (the song loaded, the part playing, the selected track's sound) and only moves; SAVE and HOME work the same way. In SHOW, PRESETS changes the selected track's sound.</p>
   <p><b>Screen zones.</b> Every screen is laid out the same way. The header holds the state of the unit: the pick, the transport, the tempo, a status zone in amber to the left of USB or the battery, and the battery. The status zone shows one thing at a time, in this order: <b>PAT REC</b>, <b>LEARN</b>, a part waiting (<b>&gt; PART 3</b> or <b>&gt; VERSE</b>), a song waiting (<b>&gt; S02</b>) and <b>OCT +1</b>. A small red square beside the battery means the song has unsaved changes (in REH; SHOW saves nothing). Under the header, the knob columns say what each KNOB turns; then comes the screen's own content, and the bottom line says where you are. Short messages appear in a white bar over the bottom line, on every screen.</p>
   <p><b>Screen colors.</b> Text, values and lists are amber (the AMBER palette, the default; MENU → SCREEN → COLOR keeps the other palettes). Color appears only where it means something: each knob's label and bar in its own color (SLOOP's blue, green, yellow and orange, muted and warm to sit with the amber), the part's color on STAGE and on PARTS (the selected part is filled with it), the track's color in its badge (<b>T1</b>, <b>DR</b>) and in the sounds playing on STAGE, and red for alerts (SHOW, MUTE, NOT SAVED).</p>
   <p><b>SAVE does, the knobs pick.</b> Save for the two exceptions below, a knob never runs anything: it only picks a value. Where a page has something to do, the KNOB 4 column is titled <b>SAVE</b> and shows what <span class="btn">SAVE</span> will do: <b>ENTER</b> (one level down) first where there is a level below, then the page's actions (for example TO, STORE, CLEAR on SOUNDS). On LIBRARY, KNOB 3 is FAV and the KNOB 4 column shows <b>SAVE: STORE</b>: SAVE twice stores the sound into the song (see the table). The picked row has the amber bar, as in every list, and <b>&lt;</b> marks what the track is playing. Turn KNOB 4 to pick, press SAVE to run it; afterwards it goes back to the first one. What erases or overwrites asks for <b>SAVE twice</b> (the screen says <b>SAVE AGAIN: CLEAR</b>). Two knobs act at once, on purpose: on SETLIST, KNOB 3 <b>MOVE</b> reorders the song right away; on PARTS, KNOB 1 makes the part it picks the one that plays.</p>
@@ -356,7 +365,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
   <h3 id="layers">Sounds, parts and tracks: where a sound is edited</h3>
   <ul>
-    <li><b>The song's sounds (1 to 7)</b> are stored snapshots: they do not play by themselves.</li>
+    <li><b>The song's sounds (1 to 16)</b> are stored: 1 to 7 with all their edits, 8 to 16 as a factory preset or a user sound. They do not play by themselves.</li>
     <li><b>A part</b> says which of them each track (T1, T2, T3) loads, and what the drums do.</li>
     <li><b>The tracks</b> (T1, T2, T3, DR) are the four instruments that actually play. The keys play one of them, the <b>selected track</b> (ALGORITHM; LINK adds others), and EDIT, ENV, LFO, FX and ARP always edit that same track. It is underlined on the STAGE screen.</li>
     <li>Holding <span class="btn">SAVE</span> for 1 second stores each track back into the sound it came from.</li>
@@ -397,21 +406,31 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <section id="parts">
   <h2>5. Sounds and parts</h2>
+  <div class="note" id="optional-parts"><b>Parts are optional.</b> The PART function is off from the factory, and LIVEnPERF works as if each song had a single part. A song is its sounds: one part, PART 1, plays them, and the PARTS level is hidden. GLO → LIVE TIMING (GLO 2/9), KNOB 3 <b>PARTS</b> (OFF / ON) shows the parts for every song; hiding them again keeps their data, and the song plays its part 1. With the parts hidden:
+    <ul>
+      <li>SAVE on the song opens SOUNDS, and HOME on SOUNDS goes back to the song. The pick has four levels: the show, the song, its sounds and the sound.</li>
+      <li>The sounds each track plays are saved in the song with SAVE (held 1 s). Changing a track's sound marks the song as unsaved.</li>
+      <li>PART DRUMS (the drums: KEYS, OFF or a groove) and PART LINK belong to the song. The part's own ARP and FX settings are not used: each sound keeps its own.</li>
+      <li>ENV and LFO in SHOW, and the pedal's PART− and PART+, go to the previous or next song; the pedal's PART# goes to that place in the setlist.</li>
+      <li>In the STAGE layer, white keys 1 to 16 pick sound 1 to 16 for the selected track.</li>
+    </ul>
+    The pages and steps below that speak of parts apply when the parts are shown.</div>
+  <div class="note"><b>16 sounds a song.</b> Sounds 1 to 7 keep every edit and the ARP pattern. Sounds 8 to 16 keep a factory preset or a user sound as it is: STORE there keeps the preset the track started from (<b>STORED AS ITS PRESET</b>), and they play that preset or user sound as it is today, so changing or erasing the user sound changes the song (an erased one shows "--"). To use a user sound, load it on the track (USER, LOAD) and STORE it on a row from 8 to 16. The drums go only in 1 to 7 (<b>NO DRUMS IN 8-16</b>).</div>
   <div class="shot"><img src="img/sounds.png" alt="SOUNDS page" loading="lazy">
-    <div><h3>SOUNDS</h3><p>The song's 7 sounds. The list shows which track holds each one (T1, T2, T3, DR), in the track's color.</p><p>Turning KNOB 1 lets you hear each sound as you pass it: a drum sound on DR, a synth sound on the selected track (T1 if the drums are selected), and the keys play that track while you are on it. This is only for listening: when you leave SOUNDS the track gets its sound back. TO keeps the sound you are hearing; STORE saves what the track had before you started browsing.</p><p><span class="btn">SAVE</span> opens the sound on the cursor for editing: the track that holds it, or, when no track does, the selected track, where it loads first (the screen says, for example, <b>RHODES ON T1</b>). A drum sound goes only to DR and a synth sound only to T1 to T3; otherwise the screen says which track to select. Hold SAVE to keep the edits.</p><ul>
-      <li>KNOB 1: sound 1 to 7.</li>
+    <div><h3>SOUNDS</h3><p>The song's 16 sounds. The list shows which track holds each one (T1, T2, T3, DR), in the track's color.</p><p>Turning KNOB 1 lets you hear each sound as you pass it: a drum sound on DR, a synth sound on the selected track (T1 if the drums are selected), and the keys play that track while you are on it. This is only for listening: when you leave SOUNDS the track gets its sound back. TO keeps the sound you are hearing; STORE saves what the track had before you started browsing.</p><p><span class="btn">SAVE</span> opens the sound on the cursor for editing: the track that holds it, or, when no track does, the selected track, where it loads first (the screen says, for example, <b>RHODES ON T1</b>). A drum sound goes only to DR and a synth sound only to T1 to T3; otherwise the screen says which track to select. Hold SAVE to keep the edits.</p><ul>
+      <li>KNOB 1: sound 1 to 16.</li>
       <li>KNOB 2 (TRACK): shows the selected track, where TO and STORE go.</li>
       <li>KNOB 3 (LEVEL): the level of the sound, on the track that plays it (each row shows it as a bar). On the drum sound it is the drums' level.</li>
       <li>KNOB 4 (SAVE): ENTER (edit it), TO (loads it into the selected track), STORE (stores the selected track's sound under that number, SAVE twice), CLEAR (empties it, SAVE twice; not while a track uses it), INIT (takes the selected track's sound back to its engine's starting point, SAVE twice; not on the drums).</li></ul></div></div>
 
   <div class="shot"><img src="img/parts.png" alt="PARTS page" loading="lazy">
-    <div><h3>PARTS</h3><p>Each row is a part. The first column, under KNOB 1, shows the part's name, up to 6 letters, or its number if it has none (the drums are on PART DRUMS); the part playing has a wider stripe; the next three, under KNOB 2, 3 and 4, show the sound of tracks 1, 2 and 3. The selected part is filled with its color; the others show it as a stripe on the left. KNOB 1 picks the part; on the last row, <b>+ NEW (SAVE)</b>, <span class="btn">SAVE</span> creates a new one by copying the previous one (no knob creates it). KNOB 2, 3 and 4 pick the sound of tracks 1, 2 and 3 ("--" = silent) and select that track, so the keys play the sound you just picked. PART DRUMS, PART FILL, PART ARP, PART LINK and PART NAME edit the part picked here: the KNOB 1 column shows it by name (<b>PART 2</b> over <b>VERSE</b>).</p>
+    <div><h3>PARTS</h3><p>Shown when GLO → LIVE TIMING → PARTS is ON. Each row is a part. The first column, under KNOB 1, shows the part's name, up to 6 letters, or its number if it has none (the drums are on PART DRUMS); the part playing has a wider stripe; the next three, under KNOB 2, 3 and 4, show the sound of tracks 1, 2 and 3. The selected part is filled with its color; the others show it as a stripe on the left. KNOB 1 picks the part; on the last row, <b>+ NEW (SAVE)</b>, <span class="btn">SAVE</span> creates a new one by copying the previous one (no knob creates it). KNOB 2, 3 and 4 pick the sound of tracks 1, 2 and 3 ("--" = silent) and select that track, so the keys play the sound you just picked. PART DRUMS, PART FILL, PART ARP, PART LINK and PART NAME edit the part picked here: the KNOB 1 column shows it by name (<b>PART 2</b> over <b>VERSE</b>).</p>
       <p>If three polyphonic sounds play together, <b>3 POLY SOUNDS SHARE 8 VOICES</b> appears: they share the 8 voices.</p></div></div>
 
   <h3>Changing a part's sound</h3>
   <ol class="steps">
     <li>Build the sound on a track: select it with ALGORITHM and pick a sound on SOUNDS or LIBRARY with KNOB 1, or edit it with EDIT.</li>
-    <li>Store it in the song: SAVE → <b>SOUNDS</b>, KNOB 1 picks the number (1 to 7), KNOB 4 on STORE and SAVE twice.</li>
+    <li>Store it in the song: SAVE → <b>SOUNDS</b>, KNOB 1 picks the number (1 to 16), KNOB 4 on STORE and SAVE twice.</li>
     <li>Assign it in SAVE → <b>PARTS</b>: KNOB 1 picks the part and KNOB 2, 3 or 4 pick the sound of track 1, 2 or 3. It is saved by itself.</li>
   </ol>
 
@@ -473,21 +492,249 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <p>Each note, and each run of rests or ties, is one event: up to 16 events and up to 64 steps (4 bars at 1/16; the counter shows the steps used, of 64). Each event plays on one step of RATE, so the notes fall exactly where you put them. Rate, gate, swing and octaves are those of ARP and ARP 2. HOLD works too: with HOLD ON, the pattern goes on after you let go of the key. Each sound of the song keeps its own pattern when the song is saved, and a part can turn PAT on in PART ARP.</p>
 
   <h3 id="engines">The sound engines</h3>
-  <p>Each synth track (T1, T2, T3) plays one of 12 engines, from SLOOP and Felucca. On LIBRARY, KNOB 2 (ENG) picks the engine and KNOB 1 its sounds; <span class="btn">EDIT</span> opens the engine's pages, whose settings change with the engine. Whatever the engine, the ENV, LFO, FX, SEL and ARP pages work the same way. The drum track (DR) has its own kit (KIT and SOUND pages).</p>
+  <p>Each synth track (T1, T2, T3) plays one of 12 engines, from SLOOP and Felucca. On LIBRARY, KNOB 2 (ENG) picks the engine and KNOB 1 its sounds; <span class="btn">EDIT</span> opens the engine's pages, whose settings change with the engine. Whatever the engine, the ENV, LFO, FX, SEL and ARP pages work the same way. The drum track (DR) has its own kit (KIT and SOUND pages). Each engine, its pages and every setting are described in <a href="#engine-guide">The sound engines, one by one</a>.</p>
   <div class="table-wrap"><table><thead><tr><th>Engine</th><th>How it makes sound</th><th>Good for</th></tr></thead><tbody><tr><td><b>ANALOG</b></td><td>Two oscillators (saw, square, triangle, sine, PWM, SYNC, SUB), noise and drive into a low-pass, band-pass or high-pass filter</td><td>Basses, leads, pads, classic synth sounds</td></tr><tr><td><b>DIGITAL</b></td><td>Four-operator FM: eight algorithms, feedback</td><td>Electric pianos, bells, metallic and percussive tones</td></tr><tr><td><b>PHASE</b></td><td>Phase distortion: a waveform bent by DCW, a second wave alternating with it, a second line mixed or ring-modulated, a sub octave and a wavefolder (FOLD)</td><td>Bright, moving digital tones</td></tr><tr><td><b>LOFI</b></td><td>A chip voice: pulse, triangle, saw, noise or a 4-bit wavetable, with bit reduction and a pitch sweep</td><td>8-bit and game sounds</td></tr><tr><td><b>SAMPLE</b></td><td>Built-in sample sets and the user slots USR1 to USR3, spread across the keyboard</td><td>Recorded instruments and hits</td></tr><tr><td><b>VOICE</b></td><td>Formant synthesis: sung vowels from the keyboard (4 voices)</td><td>Choirs, vocal pads</td></tr><tr><td><b>TRIO</b></td><td>Three oscillators with ring modulation and hard sync into a multimode filter, in the style of early home computer sound chips</td><td>Thick leads and basses, retro tones</td></tr><tr><td><b>WHEEL</b></td><td>A tonewheel organ: nine drawbars, set from 16 registrations</td><td>Organs</td></tr><tr><td><b>GRAIN</b></td><td>Granular synthesis over the sample material (built-in sets and USR1 to USR3)</td><td>Textures, pads, evolving sounds</td></tr><tr><td><b>FM6</b></td><td>Classic six-operator FM (32 algorithms); its sound is a patch from the FM6 bank</td><td>Classic FM sounds: electric pianos, brass, bells</td></tr><tr><td><b>PHYS</b></td><td>Physical models: MODAL (bells, bars, plates), STRNG (plucked strings), MEMB (drum heads), SYMP (a string with sympathetic strings)</td><td>Plucks, mallets, acoustic tones</td></tr><tr><td><b>NOISE</b></td><td>Noise from analog-style to shift-register (ANLG, DUST, LFSR, META) through a resonant filter</td><td>Wind, risers, hats, effects</td></tr></tbody></table></div>
-  <p><b>Thicker sounds.</b> ANALOG blends its two oscillators in EDIT → OSC (KNOB 2 DTN detunes the second, KNOB 3 MIX blends them; several presets start with MIX at 0). WAVE SYNC syncs the second oscillator to the first: DTN becomes SYNC and SHP sweeps it (preset HARD SYNC). WAVE SUB adds a square one octave down: MIX becomes SUB (preset SUB SAW). PHASE's eighth setting, FOLD, folds the wave back for a richer tone (0 = off; presets FOLD BASS and FOLD LEAD). TRIO sets the interval of its oscillators 2 and 3 (INT2 and INT3, from −24 to +24 semitones). On any engine, EDIT → VOICE → MODE = UNI stacks several voices per note, with DTUNE on VOICE 2 to spread them; it uses more of the 8 voices the three tracks share.</p>
+  <p><b>Thicker sounds.</b> ANALOG blends its two oscillators in EDIT → OSC (KNOB 2 DTN detunes the second, KNOB 3 MIX blends them; several presets start with MIX at 0). WAVE SYNC syncs the second oscillator to the first: DTN becomes SYNC and SHP sweeps it (preset HARD SYNC). WAVE SUB adds a square one octave down: MIX becomes SUB (preset SUB SAW). PHASE's eighth setting, FOLD, folds the wave back for a richer tone (0 = off; presets FOLD BASS and FOLD LEAD). TRIO sets the interval of its oscillators 2 and 3 (INT2 and INT3, from −24 to +24 semitones). On any engine, EDIT → VOICE → VCE = UNI stacks several voices per note, with DTUNE on VOICE 2 to spread them; it uses more of the 8 voices the three tracks share.</p>
+</section>
+
+<section id="engine-guide">
+  <h2>6. The sound engines, one by one</h2>
+  <p>Each synth track (T1, T2, T3) plays one of the 12 engines below. This section says what each engine does, which pages it has and what every setting is for. The drum track (DR) has its own kit, on the KIT and SOUND pages.</p>
+  <p>To change a track's engine, open <b>LIBRARY</b> with the track selected: KNOB 2 (ENG) picks the engine and KNOB 1 one of its sounds. <span class="btn">EDIT</span> opens the sound's pages and <span class="btn">SELECT</span> moves through them; the footer counts them (<b>SND EDIT 2/5</b>).</p>
+  <h3>The pages of a sound</h3>
+  <div class="table-wrap"><table><thead><tr><th>Page</th><th>What is on it</th></tr></thead><tbody>
+<tr><td><b>EDIT 1</b></td><td>The engine's first four settings. The title is the engine's own (OSC on ANALOG, OPS on DIGITAL).</td></tr>
+<tr><td><b>EDIT 2</b></td><td>The engine's next four settings (FLT on ANALOG, MOD on DIGITAL).</td></tr>
+<tr><td><b>FILTER</b></td><td>ANALOG only: the filter type.</td></tr>
+<tr><td><b>VOICE</b></td><td>How the track plays notes: KNOB 1 <b>VCE</b> POLY (chords), MONO (one note; each new note restarts the envelope), LEG (one note; notes played legato glide and do not restart it) or UNI (unison: all the engine's voices on one note, spread by DTUNE). KNOB 2 <b>GLD</b>: glide time between notes (0 = none). KNOB 3 <b>GLMOD</b>: RATE (a fixed speed, so wide intervals take longer) or TIME (the same time for any interval). KNOB 4 <b>PRIO</b>: in MONO and LEG, which held note sounds: the LAST one, the LOW one or the HIGH one.</td></tr>
+<tr><td><b>VOICE 2</b></td><td>KNOB 1 <b>ALLOC</b>: ROT (each note takes the next voice, so tails overlap) or REUSE (a repeated note takes the voice it used before). KNOB 2 <b>DTUNE</b>: how far apart the unison voices are tuned. KNOB 3 <b>PAN</b>: left to right. KNOB 4 <b>MUTE</b>: silences the track.</td></tr>
+<tr><td><b>PRESSURE</b></td><td><span class="nw">SMK-37 Pro</span> only: what a pad's pressure does to the sound (see <a href="#smk37">section 14</a>). Not on the drum track.</td></tr>
+</tbody></table></div>
+  <p>The ENV, LFO, FX, SEL and ARP pages are the same for every engine. ENV DEST and LFO DEST move three things: <b>PIT</b> (pitch, on every engine) and <b>FLT</b> and <b>SHP</b>, which each engine connects to its most expressive settings, as in the table below.</p>
+  <h3>What FLT and SHP move, and how many voices</h3>
+  <div class="table-wrap"><table><thead><tr><th>Engine</th><th>FLT moves</th><th>SHP moves</th><th>Voices per track</th></tr></thead><tbody>
+<tr><td><a href="#eng-analog"><b>ANALOG</b></a></td><td>CUT</td><td>Pulse width (PWM) or the sync sweep (SYNC)</td><td>8</td></tr>
+<tr><td><a href="#eng-digital"><b>DIGITAL</b></a></td><td>IDX (velocity adds too)</td><td>IDX</td><td>8</td></tr>
+<tr><td><a href="#eng-phase"><b>PHASE</b></a></td><td>DCW</td><td>DCW</td><td>8</td></tr>
+<tr><td><a href="#eng-lofi"><b>LOFI</b></a></td><td>TONE</td><td>–</td><td>8</td></tr>
+<tr><td><a href="#eng-sample"><b>SAMPLE</b></a></td><td>CUT</td><td>–</td><td>8</td></tr>
+<tr><td><a href="#eng-voice"><b>VOICE</b></a></td><td>The vowel</td><td>BUZZ</td><td>4</td></tr>
+<tr><td><a href="#eng-trio"><b>TRIO</b></a></td><td>CUT</td><td>PW</td><td>8</td></tr>
+<tr><td><a href="#eng-wheel"><b>WHEEL</b></a></td><td>–</td><td>–</td><td>8</td></tr>
+<tr><td><a href="#eng-grain"><b>GRAIN</b></a></td><td>TONE</td><td>POS</td><td>3</td></tr>
+<tr><td><a href="#eng-fm6"><b>FM6</b></a></td><td>MLVL</td><td>Feedback</td><td>6</td></tr>
+<tr><td><a href="#eng-phys"><b>PHYS</b></a></td><td>BRIT</td><td>–</td><td>3</td></tr>
+<tr><td><a href="#eng-noise"><b>NOISE</b></a></td><td>FREQ</td><td>COLR</td><td>8</td></tr>
+</tbody></table></div>
+  <p>The three synth tracks share 8 voices. The last column is the most a track can take for one engine; a sound playing chords on three tracks at once may have to give some up (the screen says <b>3 POLY SOUNDS SHARE 8 VOICES</b>).</p>
+
+  <h3 id="eng-analog">ANALOG</h3>
+  <div class="engshots"><figure><img src="img/eng/analog-1.png" alt="ANALOG OSC" loading="lazy"><figcaption>EDIT 1: OSC</figcaption></figure><figure><img src="img/eng/analog-2.png" alt="ANALOG FLT" loading="lazy"><figcaption>EDIT 2: FLT</figcaption></figure><figure><img src="img/eng/analog-filter.png" alt="ANALOG FILTER" loading="lazy"><figcaption>FILTER</figcaption></figure></div>
+  <p>Virtual analog: two band-limited oscillators, noise and drive into a resonant state-variable filter. The classic subtractive synth.</p>
+  <p><b>How to use it.</b> Pick the waveform on WAVE, thicken it with DTN and MIX, then shape the tone with CUT and RES. KTR makes the filter follow the keyboard, so high notes stay as bright as low ones. For a fat bass, start from SUB SAW; for a sweeping lead, from HARD SYNC.</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>OSC</td><td>1</td><td><b>WAVE</b></td><td>The waveform: SAW, SQR (square), TRI, SIN, PWM (pulse whose width SHP moves), SYNC (oscillator 2 hard-synced to oscillator 1) or SUB (a saw with a square one octave below).</td></tr>
+<tr><td>2</td><td><b>DTN</b></td><td>Detune of the second oscillator, in cents. With WAVE SYNC it is shown as SYNC and sets how far above oscillator 1 the synced one sits: turn it for the typical sync sweep.</td></tr>
+<tr><td>3</td><td><b>MIX</b></td><td>Blend of the two oscillators (0 = only the first). With WAVE SUB it is shown as SUB: the level of the octave below.</td></tr>
+<tr><td>4</td><td><b>NOIS</b></td><td>White noise added to the oscillators: breath, air, percussive attacks.</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>FLT</td><td>1</td><td><b>CUT</b></td><td>Filter cutoff: lower is darker.</td></tr>
+<tr><td>2</td><td><b>RES</b></td><td>Resonance: a peak at the cutoff, from smooth to whistling.</td></tr>
+<tr><td>3</td><td><b>DRV</b></td><td>Drive before the filter: warmth to grit.</td></tr>
+<tr><td>4</td><td><b>KTR</b></td><td>Key tracking of the cutoff: how much it follows the note.</td></tr>
+</tbody></table></div>
+  <p><b>FILTER</b> (third EDIT page, ANALOG only): KNOB 1 <b>TYPE</b> turns the filter into a low-pass (LP), band-pass (BP) or high-pass (HP). CUT, RES and KTR stay on FLT.</p>
+  <p><b>Modulation:</b> FLT moves CUT. SHP moves the pulse width (PWM) or, with WAVE SYNC, the sync sweep. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> SUPERSAW, REESE, ACID 303, WARM PAD, HARD SYNC, SUB SAW.</p>
+
+  <h3 id="eng-digital">DIGITAL</h3>
+  <div class="engshots"><figure><img src="img/eng/digital-1.png" alt="DIGITAL OPS" loading="lazy"><figcaption>EDIT 1: OPS</figcaption></figure><figure><img src="img/eng/digital-2.png" alt="DIGITAL MOD" loading="lazy"><figcaption>EDIT 2: MOD</figcaption></figure></div>
+  <p>Four-operator FM: four sine waves modulating each other in eight arrangements (algorithms). Clean, bright and percussive.</p>
+  <p><b>How to use it.</b> Operator 1 always plays the note; R2, R3 and R4 set the other three as multiples of it. IDX is how much they modulate: low is soft and round, high is bright and metallic. MDEC makes that brightness fade after the attack, which is what makes electric pianos and bells. Start from RHODES or MARIMBA and change IDX and MDEC.</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>OPS</td><td>1</td><td><b>ALG</b></td><td>The algorithm, 1 to 8: 1 a stack 4→3→2→1; 2 (3+4)→2→1; 3 3→2 and (2+4)→1; 4 4→3 and (2+3)→1; 5 two pairs, 2→1 and 4→3 (the electric piano); 6 operator 4 into 1, 2 and 3 (an organ-like spread); 7 4→3 with 1 and 2 as plain sines; 8 all four as plain sines (additive).</td></tr>
+<tr><td>2</td><td><b>R2</b></td><td>Frequency ratio of operator 2: .5, 1 to 12, 14 or 16 times the note.</td></tr>
+<tr><td>3</td><td><b>R3</b></td><td>Ratio of operator 3.</td></tr>
+<tr><td>4</td><td><b>R4</b></td><td>Ratio of operator 4. Ratios that are not whole multiples of each other (for example 1 and 3.5 through R4 = 7 with R2 = 2) sound inharmonic, like bells.</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>MOD</td><td>1</td><td><b>IDX</b></td><td>Modulation index: the amount of FM, the brightness.</td></tr>
+<tr><td>2</td><td><b>MDEC</b></td><td>Modulator decay: how fast the brightness falls after the attack (towards a quarter of IDX).</td></tr>
+<tr><td>3</td><td><b>FB</b></td><td>Feedback of operator 4 into itself: from sine to saw-like and noisy.</td></tr>
+<tr><td>4</td><td><b>–</b></td><td>Not used.</td></tr>
+</tbody></table></div>
+  <p><b>Modulation:</b> FLT and SHP both add to the modulation amount (IDX); velocity adds to it too. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> RHODES, DX RHODES, CLAV, MARIMBA, KALIMBA, TUBE BELL.</p>
+
+  <h3 id="eng-phase">PHASE</h3>
+  <div class="engshots"><figure><img src="img/eng/phase-1.png" alt="PHASE PHS" loading="lazy"><figcaption>EDIT 1: PHS</figcaption></figure><figure><img src="img/eng/phase-2.png" alt="PHASE LINE" loading="lazy"><figcaption>EDIT 2: LINE</figcaption></figure></div>
+  <p>Phase distortion in the style of 1980s CZ synths: a cosine wave bent into other shapes, plus a wavefolder. Bright, vocal, resonant digital tones.</p>
+  <p><b>How to use it.</b> DCW is the main control: at 0 the sound is a pure sine, turning it up bends it towards the chosen WAVE. ENV sets how much the envelope moves DCW, so the tone opens and closes with each note. The R waves (RSAW, RTRI, RTRP) imitate a resonant filter sweep. FOLD adds harmonics on top.</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>PHS</td><td>1</td><td><b>WAVE</b></td><td>The target shape: SAW, SQR, PLS (pulse), DSIN (double sine), SPLS (saw-pulse), RSAW, RTRI, RTRP (resonant saw, triangle, trapezoid).</td></tr>
+<tr><td>2</td><td><b>WAVE2</b></td><td>A second shape that alternates with WAVE every other cycle, or – for none.</td></tr>
+<tr><td>3</td><td><b>DCW</b></td><td>How much the wave is bent: 0 is a sine, up is the full shape.</td></tr>
+<tr><td>4</td><td><b>ENV</b></td><td>How much the track envelope (ENV) moves DCW.</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>LINE</td><td>1</td><td><b>DTN</b></td><td>Detune of a second line, in cents.</td></tr>
+<tr><td>2</td><td><b>LINE</b></td><td>How the second line joins: MIX (added) or RING (ring-modulated, metallic).</td></tr>
+<tr><td>3</td><td><b>SUB</b></td><td>A sine one octave below.</td></tr>
+<tr><td>4</td><td><b>FOLD</b></td><td>Wavefolder: folds the wave back on itself for a richer, more aggressive tone (0 = off).</td></tr>
+</tbody></table></div>
+  <p><b>Modulation:</b> FLT and SHP both move DCW. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> CZ BASS, CZ STRING, CZ LEAD, RESO PLUCK, FOLD BASS, FOLD LEAD.</p>
+
+  <h3 id="eng-lofi">LOFI</h3>
+  <div class="engshots"><figure><img src="img/eng/lofi-1.png" alt="LOFI CHIP" loading="lazy"><figcaption>EDIT 1: CHIP</figcaption></figure><figure><img src="img/eng/lofi-2.png" alt="LOFI MOTN" loading="lazy"><figcaption>EDIT 2: MOTN</figcaption></figure></div>
+  <p>A video-game sound chip: pulse, triangle, saw, noise or a 4-bit wave table, with reduced resolution, pitch sweep, vibrato and the fast arpeggio of old consoles.</p>
+  <p><b>How to use it.</b> Choose the chip character on CHIP and the wave on WAVE. DUTY changes the pulse width (or picks one of 16 tables with WAVE = WRAM). SWP gives laser and drum effects, ARP turns one key into a fast chord.</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>CHIP</td><td>1</td><td><b>CHIP</b></td><td>The resolution: 4BIT, 4B/2 (4 bits at half rate), 8BIT, 1BIT, or STEP (a 4-bit stepped volume envelope, as on real chips: CRSH then sets that envelope).</td></tr>
+<tr><td>2</td><td><b>WAVE</b></td><td>PLS (pulse), TRI, SAW, NOIS (noise) or WRAM (a 32-step, 4-bit wave table).</td></tr>
+<tr><td>3</td><td><b>DUTY</b></td><td>Pulse width. With WAVE = WRAM it is shown as WAV# and picks one of 16 tables: SQ50, SQ25, SQ12, SINE, TRI, SAW, SAW2, BAS1, BAS2, ORGN, HOLW, VOXA, VOXO, VOXE, BUZZ, STAIR.</td></tr>
+<tr><td>4</td><td><b>CRSH</b></td><td>Extra crushing of the output. With CHIP = STEP it is shown as DCY: CONST (steady volume) or a decay, one-shot or looping.</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>MOTN</td><td>1</td><td><b>SWP</b></td><td>Pitch sweep down after each note: zaps, kicks, toms.</td></tr>
+<tr><td>2</td><td><b>VIB</b></td><td>Vibrato depth.</td></tr>
+<tr><td>3</td><td><b>ARP</b></td><td>The chip arpeggio: OFF, OCT (octaves), MAJ or MIN (a major or minor chord cycled very fast).</td></tr>
+<tr><td>4</td><td><b>TONE</b></td><td>A low-pass on the output: softens the edges.</td></tr>
+</tbody></table></div>
+  <p><b>Modulation:</b> FLT moves TONE. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> GB BASS, NES BASS, GAME LEAD, 8BIT ARP, CHIP CHORD.</p>
+
+  <h3 id="eng-sample">SAMPLE</h3>
+  <div class="engshots"><figure><img src="img/eng/sample-1.png" alt="SAMPLE SET" loading="lazy"><figcaption>EDIT 1: SET</figcaption></figure><figure><img src="img/eng/sample-2.png" alt="SAMPLE TONE" loading="lazy"><figcaption>EDIT 2: TONE</figcaption></figure></div>
+  <p>A sampler: recorded instruments spread across the keyboard, played back with tuning, a tone control and lo-fi options.</p>
+  <p><b>How to use it.</b> Pick the instrument on SET. TUNE transposes it, CUT darkens it, BITS and DRV make it dustier. Built-in sets: PIANO, BASS, VIBES, HORNS, STRGS (strings), FLUTE, SCRCH (scratches across the keyboard) and PERC (a percussion kit); USR1 to USR3 hold samples of your own. The recordings are free (CC0) libraries, coloured like an old sampler.</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>SET</td><td>1</td><td><b>SET</b></td><td>The sample set: the eight built-in ones, then USR1 to USR3.</td></tr>
+<tr><td>2</td><td><b>TUNE</b></td><td>Transpose, ±24 semitones.</td></tr>
+<tr><td>3</td><td><b>BITS</b></td><td>Bit reduction: 0 is clean.</td></tr>
+<tr><td>4</td><td><b>LOOP</b></td><td>ON: a sustained note keeps looping (the sets that have a loop); OFF: it plays once.</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>TONE</td><td>1</td><td><b>CUT</b></td><td>Tone: a low-pass, 127 is fully open.</td></tr>
+<tr><td>2</td><td><b>–</b></td><td>Not used.</td></tr>
+<tr><td>3</td><td><b>DRV</b></td><td>Drive.</td></tr>
+<tr><td>4</td><td><b>–</b></td><td>Not used.</td></tr>
+</tbody></table></div>
+  <p>USR1 to USR3 hold your own samples. They are loaded from the web editor (<a href="#editor">Library → Samples</a>): a WAV or AIFF file becomes a mono sample at 22,050 Hz. A full backup keeps them too. An empty slot is silent. On the <span class="nw">SMK-37 Pro</span> there is only USR1. The built-in sets are never changed.</p>
+  <p><b>Modulation:</b> FLT moves CUT. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> GRAND PNO, UP BASS, VIBES, HORN STAB, SCRATCH, GM KIT.</p>
+
+  <h3 id="eng-voice">VOICE</h3>
+  <div class="engshots"><figure><img src="img/eng/voice-1.png" alt="VOICE VOWL" loading="lazy"><figcaption>EDIT 1: VOWL</figcaption></figure><figure><img src="img/eng/voice-2.png" alt="VOICE TONE" loading="lazy"><figcaption>EDIT 2: TONE</figcaption></figure></div>
+  <p>Formant synthesis: a model of the human voice that sings vowels from the keyboard. Choirs, talk-box leads, vocal pads.</p>
+  <p><b>How to use it.</b> VOWL picks the vowel (the knob sweeps through them); TALK glides from VOWL to VOWL2 on each note, which gives the talking effect. BUZZ goes from soft to nasal, BRTH adds breath and turns into a whisper at the top. Four voices per track.</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>VOWL</td><td>1</td><td><b>VOWL</b></td><td>The first vowel.</td></tr>
+<tr><td>2</td><td><b>VOWL2</b></td><td>The vowel it moves to.</td></tr>
+<tr><td>3</td><td><b>TALK</b></td><td>Time to go from VOWL to VOWL2 (0 = stays on VOWL).</td></tr>
+<tr><td>4</td><td><b>SHIFT</b></td><td>Formant shift, ±12 semitones: a bigger or a smaller throat.</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>TONE</td><td>1</td><td><b>BUZZ</b></td><td>The voice source: soft and round to buzzy and nasal.</td></tr>
+<tr><td>2</td><td><b>BRTH</b></td><td>Breath noise; at the top the voice becomes a whisper.</td></tr>
+<tr><td>3</td><td><b>Q</b></td><td>Sharpness of the formants: more defined vowels.</td></tr>
+<tr><td>4</td><td><b>RAND</b></td><td>A random vowel variation per note: a choir instead of one singer.</td></tr>
+</tbody></table></div>
+  <p><b>Modulation:</b> FLT moves the vowel; SHP moves BUZZ. <b>Voices per track:</b> 4. <b>Sounds to start from:</b> CHOIR AAH, SOUL OOH, VOX PAD, TALKBOX, ROBOT.</p>
+
+  <h3 id="eng-trio">TRIO</h3>
+  <div class="engshots"><figure><img src="img/eng/trio-1.png" alt="TRIO OSC" loading="lazy"><figcaption>EDIT 1: OSC</figcaption></figure><figure><img src="img/eng/trio-2.png" alt="TRIO TONE" loading="lazy"><figcaption>EDIT 2: TONE</figcaption></figure></div>
+  <p>Three oscillators with ring modulation and hard sync into a 12 dB multimode filter, in the style of early home-computer sound chips. Thick, buzzy and retro.</p>
+  <p><b>How to use it.</b> WAVE picks one of 16 combinations of the three oscillators. INT2 and INT3 set their intervals: with intervals of a chord, one key plays the whole chord (the stab presets work like this). MODE and CUT shape the result.</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>OSC</td><td>1</td><td><b>WAVE</b></td><td>The set: SAW3, PLS3, TRI3 (three of a kind), PPT and SST (two pulses or saws and a triangle), S&T and P&S (combined waves), P+N (pulse and noise), NOIS, SYNC, SYNCP, SYNC3 (oscillator 2 synced to 1), RING, RING3 (ring modulation), R+S and R+SP (ring and sync together).</td></tr>
+<tr><td>2</td><td><b>INT2</b></td><td>Interval of oscillator 2, ±24 semitones.</td></tr>
+<tr><td>3</td><td><b>INT3</b></td><td>Interval of oscillator 3, ±24 semitones.</td></tr>
+<tr><td>4</td><td><b>DTN</b></td><td>Detune: oscillator 2 up, oscillator 3 down, in cents.</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>TONE</td><td>1</td><td><b>MODE</b></td><td>Filter type: LP, BP, HP or NOT (notch).</td></tr>
+<tr><td>2</td><td><b>CUT</b></td><td>Cutoff.</td></tr>
+<tr><td>3</td><td><b>RES</b></td><td>Resonance; loud settings turn gritty instead of whistling.</td></tr>
+<tr><td>4</td><td><b>PW</b></td><td>Pulse width of the pulse waves.</td></tr>
+</tbody></table></div>
+  <p><b>Modulation:</b> FLT moves CUT; SHP moves PW. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> FAT BASS, SAW PAD, SYNC LEAD, HOOVER, MIN STAB, DUB CHORD.</p>
+
+  <h3 id="eng-wheel">WHEEL</h3>
+  <div class="engshots"><figure><img src="img/eng/wheel-1.png" alt="WHEEL BARS" loading="lazy"><figcaption>EDIT 1: BARS</figcaption></figure><figure><img src="img/eng/wheel-2.png" alt="WHEEL TONE" loading="lazy"><figcaption>EDIT 2: TONE</figcaption></figure></div>
+  <p>A tonewheel organ: nine drawbars of sine partials, percussion, key click, drive and a rotary speaker.</p>
+  <p><b>How to use it.</b> Eight knobs cannot hold nine drawbars, so REG picks one of 16 classic registrations and SUB, BODY and TOP lift or lower groups of bars. PERC gives the classic jazz attack (it only strikes on detached notes). ROTR switches the rotary speaker between SLOW and FAST, with the real ramp between speeds.</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>BARS</td><td>1</td><td><b>REG</b></td><td>The registration: FLUTE, MELLO, HOLLW, SMOOT, 3BAR, BLUES, GOSPL, ROCK, TOPS, CLARI, REED, STRNG, CHAPL, BRITE, BASS, FULL.</td></tr>
+<tr><td>2</td><td><b>SUB</b></td><td>Adds or removes up to 8 steps on the sub bars (16' and 5 1/3').</td></tr>
+<tr><td>3</td><td><b>BODY</b></td><td>The body bars (8' and 4').</td></tr>
+<tr><td>4</td><td><b>TOP</b></td><td>The upper bars (2 2/3' to 1').</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>TONE</td><td>1</td><td><b>PERC</b></td><td>Percussion: OFF, 2ND or 3RD harmonic, SOFT versions, SLOW (longer) versions.</td></tr>
+<tr><td>2</td><td><b>CLICK</b></td><td>Key click.</td></tr>
+<tr><td>3</td><td><b>DRV</b></td><td>Drive, per voice.</td></tr>
+<tr><td>4</td><td><b>ROTR</b></td><td>Rotary speaker: OFF, SLOW, FAST.</td></tr>
+</tbody></table></div>
+  <p><b>Modulation:</b> No ENV or LFO destination changes its tone (the presets use an organ envelope). <b>Voices per track:</b> 8. <b>Sounds to start from:</b> SOUL ORGAN, GOSPEL, JAZZ ORGAN, DIRTY B3, CHAPEL.</p>
+
+  <h3 id="eng-grain">GRAIN</h3>
+  <div class="engshots"><figure><img src="img/eng/grain-1.png" alt="GRAIN GRAN" loading="lazy"><figcaption>EDIT 1: GRAN</figcaption></figure><figure><img src="img/eng/grain-2.png" alt="GRAIN SPRY" loading="lazy"><figcaption>EDIT 2: SPRY</figcaption></figure></div>
+  <p>Granular synthesis: tiny fragments (grains) of a sample, layered into clouds, textures and frozen sounds.</p>
+  <p><b>How to use it.</b> Choose the source on SRC (any SAMPLE set, or USR1 to USR3). POS is where in the sample the grains come from, SIZE how long they are, DENS how many per second. With SPRD at 0 the position is frozen: one moment of the sound held still. An LFO on SHP scans through the sample. Three voices per track.</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>GRAN</td><td>1</td><td><b>SRC</b></td><td>The source: a built-in set or USR1 to USR3.</td></tr>
+<tr><td>2</td><td><b>POS</b></td><td>Position in the sample, 0 to 100 %.</td></tr>
+<tr><td>3</td><td><b>SIZE</b></td><td>Grain length, about 10 to 390 ms.</td></tr>
+<tr><td>4</td><td><b>DENS</b></td><td>Grains per second, about 1 to 98.</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>SPRY</td><td>1</td><td><b>PTCH</b></td><td>Grain pitch, ±24 semitones.</td></tr>
+<tr><td>2</td><td><b>SPRD</b></td><td>Random spread around POS, and jitter of the timing.</td></tr>
+<tr><td>3</td><td><b>RAND</b></td><td>Random detune of each grain and the share played backwards.</td></tr>
+<tr><td>4</td><td><b>TONE</b></td><td>A low-pass on the output.</td></tr>
+</tbody></table></div>
+  <p>USR1 to USR3 hold your own samples. They are loaded from the web editor (<a href="#editor">Library → Samples</a>): a WAV or AIFF file becomes a mono sample at 22,050 Hz. A full backup keeps them too. An empty slot is silent. On the <span class="nw">SMK-37 Pro</span> there is only USR1. The built-in sets are never changed.</p>
+  <p><b>Modulation:</b> FLT moves TONE; SHP moves POS. <b>Voices per track:</b> 3. <b>Sounds to start from:</b> LOFI CLOUD, SHIMMER, DRONE, PNO FREEZE, FLUTE DUST.</p>
+
+  <h3 id="eng-fm6">FM6</h3>
+  <div class="engshots"><figure><img src="img/eng/fm6-1.png" alt="FM6 OPS" loading="lazy"><figcaption>EDIT 1: OPS</figcaption></figure><figure><img src="img/eng/fm6-2.png" alt="FM6 PATCH" loading="lazy"><figcaption>EDIT 2: PATCH</figcaption></figure></div>
+  <p>Six-operator FM, the classic 1980s digital synth architecture (the msfa core of Dexed): six operators with their own envelopes, 32 algorithms. Each sound is a complete patch.</p>
+  <p><b>How to use it.</b> PTCH loads a patch: F1 to F8 are the factory ones, B1 to B27 the patch bank. The other knobs are macros on top of the patch: MLVL for brightness, MEG to make it more or less percussive, DTUN for a chorus-like spread. The operators have their own envelopes, so the track ENV page does not shape FM6 sounds. Six voices per track.</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>OPS</td><td>1</td><td><b>ALG</b></td><td>PAT keeps the patch's own algorithm; 1 to 32 choose another.</td></tr>
+<tr><td>2</td><td><b>FB</b></td><td>Added to the patch's feedback, ±7.</td></tr>
+<tr><td>3</td><td><b>MLVL</b></td><td>Level of every modulator (every operator that is not a carrier): the brightness.</td></tr>
+<tr><td>4</td><td><b>MRAT</b></td><td>Added to the coarse ratio of the modulators, ±16.</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>PATCH</td><td>1</td><td><b>MEG</b></td><td>Modulator envelope times: + slower, – faster.</td></tr>
+<tr><td>2</td><td><b>VMOD</b></td><td>Added to the modulators' velocity sensitivity: how much playing harder brightens the sound.</td></tr>
+<tr><td>3</td><td><b>DTUN</b></td><td>Spreads the carriers apart in pitch.</td></tr>
+<tr><td>4</td><td><b>PTCH</b></td><td>The patch: F1 to F8 factory, B1 to B27 the bank.</td></tr>
+</tbody></table></div>
+  <p>F1 to F8 are the factory patches. B1 to B27 are the unit's own bank: the web editor imports DX7 SysEx files into it, a single voice or a bank of 32 (<a href="#editor">Library → FM6 bank</a>). An empty B slot loads a plain starting voice.</p>
+  <p><b>Modulation:</b> FLT moves MLVL; SHP moves the feedback. <b>Voices per track:</b> 6. <b>Sounds to start from:</b> ROUND BASS, TINE EP, DRAWBARS, GLASS BELL, BRASS SECT.</p>
+
+  <h3 id="eng-phys">PHYS</h3>
+  <div class="engshots"><figure><img src="img/eng/phys-1.png" alt="PHYS BODY" loading="lazy"><figcaption>EDIT 1: BODY</figcaption></figure><figure><img src="img/eng/phys-2.png" alt="PHYS EXCT" loading="lazy"><figcaption>EDIT 2: EXCT</figcaption></figure></div>
+  <p>Physical models: struck bars and bells, plucked and bowed strings, drum heads and sympathetic strings, simulated from how real objects vibrate.</p>
+  <p><b>How to use it.</b> MODEL picks the object; some knobs change meaning with it (the screen shows the new name). DAMP is how long it rings, BRIT how bright the strike is, POS where it is struck. BOW above 0 keeps the object sounding, as if bowed or blown. Velocity matters: ACC is how much a hard strike changes the sound. Three voices per track (SYMP: two).</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>BODY</td><td>1</td><td><b>MODEL</b></td><td>MODAL (bars, bells, plates), STRNG (a plucked string), MEMB (a struck drum head), SYMP (a string with three sympathetic strings).</td></tr>
+<tr><td>2</td><td><b>STRC</b></td><td>Structure. MODAL: from compressed through harmonic to inharmonic partials. STRNG: a buzzing bridge (low) to a stiff, piano-like string (high). MEMB shows HARM: an ideal head (toms, timpani) to a tuned one (tabla). SYMP shows CHRD: the sympathetic strings' chord (OCT, 5TH, 4TH, MAJ, MIN, SUS, 7TH, ROOT).</td></tr>
+<tr><td>3</td><td><b>BRIT</b></td><td>Brightness of the strike and of the ringing.</td></tr>
+<tr><td>4</td><td><b>DAMP</b></td><td>Decay: 127 rings on.</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>EXCT</td><td>1</td><td><b>POS</b></td><td>Strike or pluck position. SYMP shows SYMP: how much the sympathetic strings ring.</td></tr>
+<tr><td>2</td><td><b>ACC</b></td><td>Accent: how much a full-velocity strike is brighter, longer and louder.</td></tr>
+<tr><td>3</td><td><b>BOW</b></td><td>Sustains the sound by continuous excitation (bowed, blown). MEMB shows BEND: the pitch drop after the strike. SYMP shows BUZZ: the buzzing bridge.</td></tr>
+<tr><td>4</td><td><b>EXC</b></td><td>Mixes the exciter itself (the mallet, the pick) into the sound.</td></tr>
+</tbody></table></div>
+  <p><b>Modulation:</b> FLT moves BRIT. <b>Voices per track:</b> 3. <b>Sounds to start from:</b> STR PLUCK, SITAR, NYLON GTR, MODAL BAR, TABLA, CELLO BOW.</p>
+
+  <h3 id="eng-noise">NOISE</h3>
+  <div class="engshots"><figure><img src="img/eng/noise-1.png" alt="NOISE SRC" loading="lazy"><figcaption>EDIT 1: SRC</figcaption></figure><figure><img src="img/eng/noise-2.png" alt="NOISE MOVE" loading="lazy"><figcaption>EDIT 2: MOVE</figcaption></figure></div>
+  <p>Noise, from analog hiss to digital shift registers, through a resonant filter: wind, rain, vinyl, risers, metallic tones and noisy percussion.</p>
+  <p><b>How to use it.</b> MODE picks the source and COLR its colour (white, pink, brown). FREQ and RES filter it: with RES high it becomes a pitched, whistling tone, and TRK makes that pitch follow the keys. DRFT adds slow movement, which is what makes wind and ocean sound alive.</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>SRC</td><td>1</td><td><b>MODE</b></td><td>ANLG (white noise with random crackles), DUST (only the crackles), LFSR (a digital shift register), META (a short register: a metallic tone).</td></tr>
+<tr><td>2</td><td><b>COLR</b></td><td>From white (0) through pink (64) to brown (127).</td></tr>
+<tr><td>3</td><td><b>FREQ</b></td><td>Filter frequency.</td></tr>
+<tr><td>4</td><td><b>RES</b></td><td>From a low-pass (0) to a narrow band-pass (127).</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>MOVE</td><td>1</td><td><b>TRK</b></td><td>Key tracking of FREQ.</td></tr>
+<tr><td>2</td><td><b>DENS</b></td><td>Density of the crackles (ANLG, DUST). With LFSR and META it is shown as LEN: the register length (LFSR: L23 to L7; META: 127, 127B, 93, 63, 63B, 31, 15, 7).</td></tr>
+<tr><td>3</td><td><b>DRFT</b></td><td>Slow random drift of the frequency and level.</td></tr>
+<tr><td>4</td><td><b>CRSH</b></td><td>Sample-and-hold and fewer bits (ANLG, DUST). With LFSR and META it is shown as CLK: the clock, in semitones above the key.</td></tr>
+</tbody></table></div>
+  <p><b>Modulation:</b> FLT moves FREQ; SHP moves COLR. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> WIND, OCEAN, RAIN, VINYL, RISER, NZ METAL.</p>
 </section>
 
 <section id="stage">
-  <h2>6. STAGE screen and Show mode</h2>
+  <h2>7. STAGE screen and Show mode</h2>
   <div class="shot"><img src="img/escenario-ensayo.png" alt="STAGE screen in rehearsal" loading="lazy">
     <div><h3>STAGE screen</h3><p>Top: the pick (unlit), the mode (<span class="reh">REH</span> or <span class="show">SHOW</span>), the setlist position (<b>SONG 3/8</b>, or just <b>3/8</b> when the line does not fit), the part, the transport symbol (a square when stopped, a triangle when playing, amber during the count-in) and the battery, as on every page. Then the song's name, the part and the sounds playing. Under the knob bars, their names: <b>FLT</b>, <b>SPC</b>, <b>DST</b> and the PUNCH effect picked on KNOB 4 (long names shortened: KILL L/M/H, AUTOPAN, FADEOUT), red while it plays. Middle: the BPM. Bottom: key, scale, time signature and the next song. In SHOW, key and time signature go small on the left, and on the right three fixed boxes, <b>PCH</b>, <b>DRP</b> and <b>LAT</b>, fill while PUNCH, DROP or LATCH are on (PCH and DRP red, LAT amber), from the buttons or the pedal.</p>
-      <p>Open it with <span class="btn">HOME</span>, one tap per level, with PRESETS turned counterclockwise, or from any GLO page. The bottom line reminds its buttons: in REH <b>PRESETS: LEVEL DOWN</b> and <b>SAVE:SETLIST  HOME 3S:SHOW</b>, in turn; in SHOW <b>ENV&lt;PART&gt;LFO  EDIT&lt;SONG&gt;GLO</b> (ENV / LFO the part, EDIT / GLO the song).</p></div></div>
+      <p>Open it with <span class="btn">HOME</span>, one tap per level, with PRESETS turned counterclockwise, or from any GLO page. The bottom line reminds its buttons: in REH <b>PRESETS: LEVEL DOWN</b> and <b>SAVE:SETLIST  HOME 3S:SHOW</b>, in turn; in SHOW <b>ENV&lt;PART&gt;LFO  EDIT&lt;SONG&gt;GLO</b> (ENV / LFO the part, or the song with the parts hidden; EDIT / GLO the song).</p></div></div>
 
   <div class="shot"><img src="img/stage.png" alt="STAGE layer" loading="lazy">
     <div><h3>STAGE layer</h3><p>In SHOW, tap <span class="btn">SEQ</span> and then a white key. In REH, hold <span class="btn">SEQ</span> and tap a white key.</p><ul>
-      <li>White keys 1 to 8: part 1 to 8.</li>
-      <li>White keys 9 to 15: sound 1 to 7 on the selected track.</li></ul>
+      <li>With the parts shown, white keys 1 to 8: part 1 to 8, and 9 to 15: sound 1 to 7 on the selected track.</li>
+      <li>With the parts hidden, white keys 1 to 16: sound 1 to 16 on the selected track.</li></ul>
       <p>That key does not sound. In SHOW, SEQ again closes the layer without changes.</p></div></div>
 
   <div class="note"><b>KNOB 4 and the PUNCH pedal.</b> KNOB 4 does not play anything by itself: it picks which of the 27 punch-in effects (STUTTER, LOOP 8, STOP, REVERSE…) the pedal fires. The pedal's PUNCH action is set in <b>GLO → PEDAL MAP</b>, CC 30 by default: press the pedal and the whole mix goes through the effect; release it and the mix is back. In REH it can also be fired by holding <span class="btn">FX</span> and tapping a key.</div>
@@ -521,7 +768,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <p>With an external clock (GLO → CLICK + SYNC → SYNC on USB or TRS), the tempo and the beat come from that clock: a tap shows <b>EXT CLOCK</b> and changes nothing.</p>
 
   <h3 id="live">On the bar: QUANT, COUNT IN, FILL, END and DROP</h3>
-  <p><b>GLO → LIVE TIMING</b> (GLO 2/8) holds two settings, kept with the setlist: <b>QUANT</b> (KNOB 1) and <b>COUNT</b> (KNOB 2). KNOB 4 is DUCK: the synths dip briefly with each kick, so the drums cut through. Bars follow the song's time signature (NAME, KNOB 1) and are counted from PLAY.</p>
+  <p><b>GLO → LIVE TIMING</b> (GLO 2/9) holds two settings, kept with the setlist: <b>QUANT</b> (KNOB 1) and <b>COUNT</b> (KNOB 2). KNOB 3 is PARTS: OFF (the factory value) or ON, see <a href="#optional-parts">Parts are optional</a>. KNOB 4 is DUCK: the synths dip briefly with each kick, so the drums cut through. Bars follow the song's time signature (NAME, KNOB 1) and are counted from PLAY.</p>
   <ul>
     <li><b>QUANT: NOW, 1 BAR, 2 BARS or 4 BARS.</b> With NOW, a part changes at once. Otherwise a part asked for while the music plays (PART- / PART+ and PART# on the pedal, ENV / LFO on STAGE in SHOW, the STAGE layer) waits and comes in on the first beat of the next bar, or of the next 2- or 4-bar phrase. STAGE shows it blinking in the right half of the part's band (<b>&gt; CHORUS</b>). Asking again moves it on (two PART+: two parts ahead); asking for the part playing cancels it. A press on the bar's first sixteenth counts as on time: the part changes at once. KNOB 1 on the PARTS pages always changes at once.</li>
     <li><b>Songs on the bar.</b> With QUANT on, a song asked for while playing (SONG- / SONG+, a PC, the setlist) loads on the bar and the music goes on, with its tempo and its first part. In REH with changes not saved, it waits for STOP, as with NOW.</li>
@@ -533,18 +780,18 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 </section>
 
 <section id="midi">
-  <h2>7. MIDI control</h2>
+  <h2>8. MIDI control</h2>
   <h3 id="channels">Three channels: PLAY, CTRL and PEDAL</h3>
-  <p><b>GLO → MIDI CHANNELS (GLO 3/8)</b> sets which channel does what. Every other channel is ignored. MIDI clock has no channel and is always received.</p>
+  <p><b>GLO → MIDI CHANNELS (GLO 3/9)</b> sets which channel does what. Every other channel is ignored. MIDI clock has no channel and is always received.</p>
   <ul>
     <li>KNOB 1 <b>PLAY</b>: the channel whose notes play the selected track (1 from the factory, or OFF).</li>
     <li>KNOB 2 <b>CTRL</b>: the MIDI remote's channel (<a href="#remote">below</a>). SAME (the factory value) uses PLAY's; or 1 to 16, or OFF.</li>
     <li>KNOB 3 <b>PEDAL</b>: the pedal map's channel, which also takes the Program Changes. SAME (the factory value) uses CTRL's; or 1 to 16, or OFF.</li>
-    <li>KNOB 4 <b>MULTI</b>: OFF (the factory value) or ON. With MULTI ON, each track also plays from its own channel, set on <b>GLO → TRACK CH MULTI (GLO 5/8)</b>: T1, T2, T3 and DR. That page skips the PLAY, CTRL and PEDAL channels, except a track's own factory channel (T1 can go back to 1 even when it is PLAY's); when a track shares one of them, the page says so (<b>T1 = PLAY CH: NO OWN INPUT</b>). MIDI out always goes through the tracks' channels (the page shows <b>MIDI OUT: EACH TRACK'S CH</b>).</li>
+    <li>KNOB 4 <b>MULTI</b>: OFF (the factory value) or ON. With MULTI ON, each track also plays from its own channel, set on <b>GLO → TRACK CH MULTI (GLO 5/9)</b>: T1, T2, T3 and DR. That page skips the PLAY, CTRL and PEDAL channels, except a track's own factory channel (T1 can go back to 1 even when it is PLAY's); when a track shares one of them, the page says so (<b>T1 = PLAY CH: NO OWN INPUT</b>). MIDI out always goes through the tracks' channels (the page shows <b>MIDI OUT: EACH TRACK'S CH</b>).</li>
   </ul>
   <p>From the factory everything is on channel 1: a keyboard plays, and the remote and the pedal map answer on the same channel, told apart by message type and number. To keep them apart, give the remote or the pedalboard its own channel.</p>
   <h3>Navigating the show</h3>
-  <p>With a MIDI pedal or controller you can run the show without touching the <span class="nw">FM-1</span>. On <b>GLO → MIDI OPTIONS (GLO 4/8)</b>, KNOB 1 <b>PC</b> turns song changes by Program Change on (SONG) or off (OFF, the factory value). The other knobs are OUT (what MIDI out sends: KEYS or SEQ too), BEND (pitch bend range) and DRMAP (how incoming notes reach the drum sounds). Saved with the setlist.</p>
+  <p>With a MIDI pedal or controller you can run the show without touching the <span class="nw">FM-1</span>. On <b>GLO → MIDI OPTIONS (GLO 4/9)</b>, KNOB 1 <b>PC</b> turns song changes by Program Change on (SONG) or off (OFF, the factory value). The other knobs are OUT (what MIDI out sends: KEYS or SEQ too), BEND (pitch bend range) and DRMAP (how incoming notes reach the drum sounds). Saved with the setlist.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Message (on the PEDAL channel)</th><th>Action</th></tr></thead>
@@ -553,7 +800,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     </tbody>
   </table>
   </div>
-  <h3>Pedal map (GLO → PEDAL MAP (GLO 6/8))</h3>
+  <h3>Pedal map (GLO → PEDAL MAP (GLO 6/9))</h3>
   <p>Each action takes a CC or a NOTE of the PEDAL channel. KNOB 1 <b>ACT</b> (action), KNOB 2 <b>CODE</b> (OFF, C0 to C127 or N1 to N127; turning up from OFF goes to the action's factory CC; the knob skips codes another action already uses), KNOB 4 shows <b>LEARN</b>: press <span class="btn">SAVE</span> (the column says PRESS) and press the pedal; SAVE again cancels; the action takes what the pedal sends (a pedal that had another action loses it). The screen lists every action with its CC (C) or NOTE (N). Saved with the setlist.</p>
   <div class="table-wrap">
   <table>
@@ -588,8 +835,8 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   </table>
   </div>
   <ul>
-    <li><b>GLO → REMOTE MAP (GLO 7/8)</b>: KNOB 1 <b>CTRL</b> picks the control (1/25 to 25/25, marked in the list), KNOB 2 <b>CODE</b> (OFF, C0 to C127 or N1 to N127; the knob skips codes another control or a pedal already uses, and the reserved ones), KNOB 3 <b>CH</b> gives it its own channel (SAME: the CTRL channel; or 1 to 16). KNOB 4 picks the action: <b>LEARN</b> or <b>INIT</b>. For LEARN, press <span class="btn">SAVE</span> (the header shows LEARN while it waits), then move or press the control on your controller; it takes the CC or NOTE and the channel it came on (SAME when it is the CTRL channel), so pads on one channel and knobs on another work as one controller. CCs 0, 32, 64 and 120 to 127 are refused (RESERVED: NOT ALLOWED); a CC that plays music or a NOTE asks for SAVE again; a code the pedals or another control already use is refused without triggering it, and the screen says which one (<b>USED BY PEDAL</b> and the action, for a pedal on the same channel). INIT brings back the factory map (SAVE twice): each control goes back to SAME, and the PLAY, CTRL and PEDAL channels are kept.</li>
-    <li><b>GLO → DEVICE SETUP (GLO 8/8)</b>: KNOB 1 <b>KNOBS</b> sets how the remote's knobs are read: ABS (absolute; the first move never jumps), REL64 or REL2C (relative encoders). KNOB 3 shows the CPU load (with USB connected). KNOB 4 (SAVE) picks <b>SETUP</b> (opens the unit's menu) or <b>RESET</b>.</li>
+    <li><b>GLO → REMOTE MAP (GLO 7/9)</b>: KNOB 1 <b>CTRL</b> picks the control (1/25 to 25/25, marked in the list), KNOB 2 <b>CODE</b> (OFF, C0 to C127 or N1 to N127; the knob skips codes another control or a pedal already uses, and the reserved ones), KNOB 3 <b>CH</b> gives it its own channel (SAME: the CTRL channel; or 1 to 16). KNOB 4 picks the action: <b>LEARN</b> or <b>INIT</b>. For LEARN, press <span class="btn">SAVE</span> (the header shows LEARN while it waits), then move or press the control on your controller; it takes the CC or NOTE and the channel it came on (SAME when it is the CTRL channel), so pads on one channel and knobs on another work as one controller. CCs 0, 32, 64 and 120 to 127 are refused (RESERVED: NOT ALLOWED); a CC that plays music or a NOTE asks for SAVE again; a code the pedals or another control already use is refused without triggering it, and the screen says which one (<b>USED BY PEDAL</b> and the action, for a pedal on the same channel). INIT brings back the factory map (SAVE twice): each control goes back to SAME, and the PLAY, CTRL and PEDAL channels are kept.</li>
+    <li><b>GLO → DEVICE SETUP (GLO 8/9)</b>: KNOB 1 <b>KNOBS</b> sets how the remote's knobs are read: ABS (absolute; the first move never jumps), REL64 or REL2C (relative encoders). KNOB 3 shows the CPU load (with USB connected). KNOB 4 (SAVE) picks <b>SETUP</b> (opens the unit's menu) or <b>RESET</b>.</li>
     <li><b>Factory reset</b> (GLO → DEVICE SETUP, KNOB 4 on RESET, SAVE twice: <b>SAVE AGAIN: ERASE ALL</b>): only with the music stopped and out of SHOW (otherwise <b>STOP FIRST</b>). It erases the settings, the setlist, the songs and their parts, the user grooves, the pedal and remote maps, the MIDI channels, the LIBRARY favorites and the user presets; the user samples are kept. The screen shows <b>ERASING: KEEP POWER ON</b>, and the unit then restarts as new. A full backup with the web editor beforehand is recommended (see <a href="#backup">Full backup and restore</a>).</li>
     <li>The remote and the pedals can share a channel: they are told apart by message type and number.</li>
     <li>While the <span class="nw">FM-1</span>'s keys work as buttons (the STAGE layer picking parts and sounds, SEQ held, or the drums' GRID), another keyboard's keys do the same, by position from C: C4 = part 1, D4 = part 2 … C5 = part 8, D5 to D6 = sounds 9 to 16; the black keys C#4 to C#6 are the <span class="nw">FM-1</span>'s 11 black keys (GRID). Other octaves fold onto these: C3 or C2 also give part 1.</li>
@@ -667,7 +914,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 </section>
 
 <section id="messages">
-  <h2>8. Messages and common questions</h2>
+  <h2>9. Messages and common questions</h2>
   <dl class="faq">
     <dt>A track makes no sound</dt><dd>The current part has it silent ("--" in PARTS), or it has no sound assigned in the sound list.</dd>
     <dt>I picked another song and it does not change</dt><dd>The music is playing: the song is cued (NEXT). It loads when you stop with PLAY; in SHOW, also when you press the same button again.</dd>
@@ -691,22 +938,64 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 </section>
 
 <section id="install">
-  <h2>9. Installing and going back</h2>
-  <div class="note warn"><b>Not approved for real hardware yet: do not install.</b> LIVEnPERF is not approved for a real <span class="nw">FM-1</span> yet, so no installer is published. Please do not look for one or flash any build from the repository. Until then, try LIVEnPERF in the <a href="../emu/?v=178e2ab1">emulator</a>; this section will explain installing once a build is approved for hardware.<br><br>We want to release LIVEnPERF responsibly. We are building an automated test suite that runs on a real <span class="nw">FM-1</span>, covering errors, installation and going back, and performance. It will run in iterations, and the firmware file will be published only when a build passes it and is verified on real hardware.</div>
-  <p>What installing will involve, so you can prepare:</p>
+  <h2>10. Installing and updating</h2>
+  <div class="note" id="beta"><b>Want to be a beta tester?</b> LIVEnPERF is open to the community as a beta for the <span class="nw">FM-1</span>, the <span class="nw">SMK-37 Pro</span> and the <span class="nw">SMK-37 Elite</span>: install it as described below, and report what you find on the project's GitHub page. With the unit connected from start to finish, the 7 installations done on the Pro and the Elite all finished well; the one failure came from unplugging the keyboard halfway through writing. It is recommended to have a rescue cable (a Seeed XIAO RP2040 with FM-1 Transporter) at hand in case the unit needs to be recovered: see <a href="#recovery">If an installation goes wrong</a>. LIVEnPERF is unofficial firmware, installed at your own risk.</div>
+  <p>Installing takes about four minutes. Read this section once before you start. The most important rule: once writing starts, nothing is unplugged or switched off until the installer says it has finished. Updating keeps your songs, setlist and panel calibration.</p>
+
+  <h3>Before you start</h3>
   <ul>
-    <li><b>Back up first</b>: LIVEnPERF is unofficial firmware, installed at your own risk. Back up your <span class="nw">FM-1</span> with a Seeed XIAO <span class="nw">RP2040</span> and <a href="https://github.com/kurogedelic/FM-1-transporter"><span class="nw">FM-1</span> Transporter</a>. Anything in user sample slot USR4 is lost.</li>
-    <li><b>Install</b>: over USB with <code>tools/fm1_install.py</code> from the repository (Python with mido and python-rtmidi). The web installer on this site installs SLOOP 2.8.5, not LIVEnPERF.</li>
-    <li><b>Go back to the previous firmware</b>: install that firmware again (SLOOP or another) with the same method.</li>
-    <li><b>USB rescue mode</b>: hold OCT− while powering on; the screen shows <b>LIVEnPERF USB RESCUE</b>.</li>
-    <li><b>If it does not boot</b>: restore it with the XIAO <span class="nw">RP2040</span> and <span class="nw">FM-1</span> Transporter, from your backup.</li>
-    <li><b>Before playing live</b>: check the CPU load in GLO → DEVICE SETUP, KNOB 3 (with USB connected) with the show's songs, especially with LINK and drum grooves.</li>
+    <li><b>Back up your songs</b> with the web editor (<a href="#backup">Full backup and restore</a>) and keep the file.</li>
+    <li>A USB <b>data</b> cable (not a charge-only one), straight into the computer: no hub, no chained adapters.</li>
+    <li>Only the unit you are updating connected: unplug other keyboards and MIDI devices.</li>
+    <li>The computer plugged in, with sleep turned off; the unit's battery charged.</li>
+    <li>Every music program closed: DAW, web editor, Companion app.</li>
+    <li>The unit on, showing LIVEnPERF, stopped and out of SHOW.</li>
+    <li>The package for <b>your model</b>: its name says <b>fm1</b>, <b>pro</b> or <b>elite</b>. The model is the one printed on the unit's label.</li>
   </ul>
+
+  <h3>The web installer (FM-1, SMK-37 Pro and Elite)</h3>
+  <ol class="steps">
+    <li>Open the <a href="../install/">LIVEnPERF installer</a> in Chrome or Edge on a computer, or Chrome on Android. Safari, iPhone, iPad and Firefox cannot reach USB devices, and the page says so.</li>
+    <li>Choose your model and connect the unit. On the <span class="nw">SMK-37 Pro</span> and <span class="nw">Elite</span> the page shows a beta notice to read and accept before Install.</li>
+    <li>Follow the page: it finds the unit, checks the package and shows the progress. Do not touch the unit, the cable or the computer, and do not close the tab, until the page says it has finished. The screen may stay dark while it writes. The unit restarts by itself.</li>
+  </ol>
+  <p><b>Advanced alternative: the install script.</b> <b>fm1_install.py</b>, from the LIVEnPERF repository, installs from a terminal on Mac, Windows or Linux with Python 3. Once: <code>pip3 install mido python-rtmidi</code>. Then, in the folder with the script and the package: <code>python3 fm1_install.py livenperf-smk37-elite-X.Y.fwsc --model elite</code> (<code>--model fm1</code>, <code>pro</code> or <code>elite</code>, as on the label). If the package is for another model, nothing is sent.</p>
+
+  <h3>Check</h3>
+  <ul>
+    <li>The screen shows LIVEnPERF again, and GLO → INFO shows the new version.</li>
+    <li>Your songs are there.</li>
+    <li>Before playing live, check the CPU load in GLO → DEVICE SETUP, KNOB 3 (with USB connected) with the show's songs, especially with LINK and drum grooves.</li>
+  </ul>
+
+  <h3 id="recovery">If an installation goes wrong</h3>
+  <p><b>Before installing</b>, three things help the most:</p>
+  <ol class="steps">
+    <li>A full backup of the unit's memory with M-Flasher, in DOWNLOAD MODE. It only reads and writes nothing. Keep it: it is unique to your unit.</li>
+    <li>A backup of your songs with the web editor.</li>
+    <li>If you can, a rescue cable at hand (see below): a Seeed XIAO RP2040, about USD 8 to 10, plus three soldered wires.</li>
+  </ol>
+  <p><b>Find your case by what you see:</b></p>
+  <ul>
+    <li><b>1. The installation stopped, but the unit is still on and the computer sees it.</b> Do not switch it off. Run the installation again (Install on the web page, or the same command). The installer finishes the writing if the unit stayed in update mode.</li>
+    <li><b>2. The unit starts, but something does not work or it restarts by itself.</b> Hold OCT− while switching it on: it enters the rescue mode (<b>LIVEnPERF USB RESCUE</b>), and the installation can be done again from there. After 2 failed starts in a row it enters that mode by itself.</li>
+    <li><b>3. Black screen, and the computer sees a disk called WL82 UBOOT or WL80UBOOT.</b> This is the chip's download mode, written at the factory: it cannot be erased and can always be recovered. On a Mac, if the system says it cannot read the disk, choose <b>Ignore</b>; never initialize it. With M-Flasher, restore your full backup or write the official firmware.</li>
+    <li><b>4. The screen is lit but empty (or black), nothing responds and the computer sees nothing.</b> This case needs the rescue cable (below). Without one, ask for help on the project's GitHub page before trying other tools. On the Pro and the Elite, an interrupted installation does not resume by itself when the unit is switched on again, so this case needs the cable.</li>
+  </ul>
+  <p><b>What not to do.</b> Do not use M-VAVE's tools (M-UPGRADE, workbench) on a unit left half installed: first get out of the problem with this guide. Do not install a package for another model: the <span class="nw">FM-1</span>, the Pro and the Elite each have their own. Do not try many things in a row; if you are not sure which case you are in, ask.</p>
+  <p><b>What is not lost.</b> Songs, settings and the keys' calibration live in another area of the memory. Neither an interrupted installation nor the rescue touches them. The unit's factory boot area (its first 16 KB) is never written by a LIVEnPERF installer, so the chip's download mode is always there.</p>
+  <p><b>The rescue cable (XIAO RP2040 + FM-1 Transporter).</b> A Seeed XIAO RP2040 board running <a href="https://github.com/kurogedelic/FM-1-transporter">FM-1 Transporter</a>. When the unit is switched on, it sends the key that puts the chip in download mode, even if the firmware is damaged.</p>
+  <ul>
+    <li><b>Building it</b>: cut a USB data cable (4 wires). The end that goes to the unit is soldered to the XIAO: green (D+) to pin D6, white (D−) to pin D7, black (GND) to GND. The red wire (5 V) is not connected.</li>
+    <li><b>Loading the program</b>: hold the XIAO's B button, connect it to the computer through its own USB-C and let go of B. A disk called RPI-RP2 appears: copy the Transporter's .uf2 file onto it.</li>
+    <li><b>Using it</b>: with the unit switched off, connect the XIAO to the computer and the soldered cable to the unit. With the XIAO already sending the key, switch the unit on. The chip takes the key only at power-on and leaves that mode if nothing talks to it within 3 to 4 seconds, so have the read ready to start. If it does not enter at the first try, switch off, wait 3 seconds and repeat; a few tries are normal. First read and save a backup of how the unit is, then write only the firmware area (never the first 16 KB) with the right package or with your backup.</li>
+  </ul>
+  <p>To go back to an earlier LIVEnPERF version, install its package the same way. Installing LIVEnPERF is done at your own risk: it is unofficial firmware.</p>
 </section>
 
 <section id="emulator">
-  <h2>10. Using the emulator</h2>
-  <p>The <a href="../emu/?v=178e2ab1">emulator</a> runs the same firmware in the browser, without an <span class="nw">FM-1</span>. What you save stays in that browser. Computer keyboard shortcuts:</p>
+  <h2>11. Using the emulator</h2>
+  <p>The <a href="../emu/?v=cbe5ae8c">emulator</a> runs the same firmware in the browser, without an <span class="nw">FM-1</span>. What you save stays in that browser. Computer keyboard shortcuts:</p>
   <ul>
     <li><kbd>A</kbd> to <kbd>'</kbd>: white keys; <kbd>W</kbd> to <kbd>[</kbd>: black keys.</li>
     <li><kbd>Z</kbd> <kbd>X</kbd>: OCT− and OCT+.</li>
@@ -716,14 +1005,16 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   </ul>
 </section>
 <section id="editor">
-  <h2>11. The web editor</h2>
-  <p>The <a href="../editor/">LIVEnPERF editor</a> (version 0.3, a preview) sets up the show from a computer or a phone, with the songs on a big screen. It works with this version of LIVEnPERF; with an older firmware it says to update.</p>
+  <h2>12. The web editor</h2>
+  <p>The <a href="../editor/">LIVEnPERF editor</a> (version 0.6, a preview) sets up the show from a computer or a phone, with the songs on a big screen. It works with this version of LIVEnPERF; with an older firmware it says to update.</p>
   <ul>
     <li><b>Connect</b> an <span class="nw">FM-1</span> by USB (Chrome or Edge on a computer, Chrome on Android; Safari, iPhone and iPad have no Web MIDI and the editor says so), the emulator open in another tab, or a simulated Demo.</li>
     <li><b>Read</b> from the <span class="nw">FM-1</span>, edit, then <b>Send</b>: only what changed is sent, with the music stopped (if it is playing, the editor warns). The loaded song reloads from what was sent, on part 1; changes not yet saved on the <span class="nw">FM-1</span> (SONG, NAME or parts) are dropped, because what is sent wins. Reading first saves what is pending on the <span class="nw">FM-1</span>, when it is stopped and in REH; in SHOW the editor reads what was already saved.</li>
     <li><b>Sending safely</b>: in SHOW nothing is saved, so Send waits (<b>FM-1 in SHOW: leave SHOW to send</b>) and the changes stay in the editor. Before sending, the editor checks whether the <span class="nw">FM-1</span> changed since it was read; if something it shows was saved on the unit, it asks: overwrite with the editor's, or read again (what was not sent is lost). If a send is cut halfway, the editor says what was written and asks to send again. A memory block it does not recognize shows as <b>(unreadable)</b> and is never sent.</li>
-    <li><b>What it edits</b>: the setlist order; the 27 songs (new, duplicate, delete); each song's name, BPM, key, scale, time signature and swing; its parts, up to 8 (name, color, the sound of tracks 1 to 3 or silence, ARP, drums, FILL, LINK); the sounds (see below); the pedal map (13 actions to a CC or NOTE) and Program Change; the MIDI channels PLAY, PEDAL and CONTROL, and MULTI, as on GLO → MIDI CHANNELS; QUANT and COUNT IN; mono or stereo output; the 8 user grooves on a grid.</li>
-    <li><b>Sounds</b>: each song lists its sounds (up to 7) and the parts that use them, with <b>+ New sound</b>, <b>+ Drum kit</b>, <b>Edit</b> and <b>✕</b> (delete). While a sound is edited it plays on the <span class="nw">FM-1</span> or the emulator, on the track picked in <b>Hear it on</b>. <b>Engine</b> changes the engine, <b>Start from preset</b> loads a starting point, and every setting is on its page: the engine's two pages, Envelope, LFO, Arpeggiator, Voice, Slicer, Effects, and Level and pan. <b>Undo changes</b> goes back to how the sound started; <b>Done</b> puts the <span class="nw">FM-1</span> back as it was; <b>Send</b> saves the song with its sounds. It needs the connection, and sounds are not edited while the <span class="nw">FM-1</span> is in SHOW.</li>
+    <li><b>What it edits</b>: the setlist order; the 27 songs (new, duplicate, delete); each song's name, BPM, key, scale, time signature and swing; its parts, up to 8 (name, color, the sound of tracks 1 to 3 or silence, ARP, drums, FILL, LINK); the sounds (see below); the pedal map (13 actions to a CC or NOTE) and Program Change; the MIDI channels PLAY, PEDAL and CONTROL, and MULTI, as on GLO → MIDI CHANNELS; QUANT and COUNT IN; mono or stereo output; the 8 user grooves on a grid; on an <span class="nw">SMK-37 Pro</span>, the Faders table (see below).</li>
+    <li><b>Sounds</b>: each song lists its sounds (up to 7) and the parts that use them, with <b>+ New sound</b>, <b>+ Drum kit</b>, <b>Edit</b> and <b>✕</b> (delete). While a sound is edited it plays on the <span class="nw">FM-1</span> or the emulator, on the track picked in <b>Hear it on</b>. <b>Engine</b> changes the engine, <b>Start from preset</b> loads a starting point, and every setting is on its page: the engine's two pages, Envelope, LFO, Arpeggiator, Voice, Slicer, Effects, and Level and pan. The arpeggiator page includes the PAT pattern (ARP MODE PAT): up to 16 notes, with rests and ties, 64 steps at most; the pattern plays on the unit once the song is sent, not while it is edited. With an <span class="nw">SMK-37 Pro</span>, the <b>Pad pressure (aftertouch)</b> group sets each sound's pressure: Sensitivity (OFF or 1 to 10), Moves (OFF, PITCH, FILTER, SHAPE or VIBRATO) and Amount (−64 to 63); with an <span class="nw">FM-1</span> it does not appear. A song saved with an earlier firmware is updated when one of its sounds is edited, and shows as a change waiting to be sent. <b>Undo changes</b> goes back to how the sound started; <b>Done</b> puts the <span class="nw">FM-1</span> back as it was; <b>Send</b> saves the song with its sounds. It needs the connection, and sounds are not edited while the <span class="nw">FM-1</span> is in SHOW. While a sound is being edited, do not hold SAVE on the unit.</li>
+    <li><b>Sharing sounds</b>: in a song's Sounds, <b>Export</b> downloads a sound as a .lnpsound file and <b>Save as USER</b> keeps it in a free USER slot of the unit, with a name of up to 12 characters. <b>Import sound</b> adds a file's sounds to the song: they are heard with Edit and saved with Send. The file carries every setting, the PAT pattern and the name, and it can also carry the sample or FM6 patch the sound uses: when importing, the editor asks which slot it goes to and asks before replacing one. Drum sounds can be shared between songs and are not kept as USER.</li>
+    <li><b>Library</b> (tab): <b>USER sounds</b> lists the 32 user presets, to rename, delete, export (one or several as a pack), import or save a song's sound into one. <b>Samples</b> loads a WAV or AIFF file into USR1 to USR3 (only USR1 on the <span class="nw">SMK-37 Pro</span>): it becomes mono at 22,050 Hz, with optional trim and normalise, and the editor shows how many seconds fit; it plays on SAMPLE, GRAIN, SLICE and the USR drum kits. <b>FM6 bank</b> imports DX7 SysEx, a single voice or a bank of 32, into B1 to B27. The factory samples and F1 to F8 are never changed.</li>
     <li><b>Save file</b>: saves the set and the songs to a file (.json), to edit them offline or load them on another <span class="nw">FM-1</span>; <b>Open file</b> opens it again. Opening a file asks whether to keep this <span class="nw">FM-1</span>'s pedal and remote maps, its MIDI channels and PC, or take the file's.</li>
     <li><b>Good to know</b>: names take no accents (QUÉDATE becomes QUEDATE); a repeated pedal code shows in red; FILL needs the drums on; deleting a part, or disconnecting with changes not sent, asks first. On a phone, tap a song to open it; the buttons that move it are always shown.</li>
   </ul>
@@ -734,14 +1025,14 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><b>Restore</b>: choose a backup file and tick the groups to restore. What is ticked replaces what the <span class="nw">FM-1</span> has, empty slots included, and it cannot be undone: if unsure, back up the <span class="nw">FM-1</span> first. The <span class="nw">FM-1</span> checks each memory block before keeping it. The samples are the slowest part and can take minutes.</li>
     <li><b>The unit's settings</b> (panel calibration, colors, MIDI LEARN, theme) come unticked: the panel calibration belongs to each <span class="nw">FM-1</span>, so leave them unticked when moving to another unit.</li>
     <li>With the music playing or in SHOW, the <span class="nw">FM-1</span> accepts nothing: stop the music and leave SHOW first.</li>
-    <li>A useful way to work: prepare the whole show in the <a href="../emu/?v=178e2ab1">emulator</a>, back it up, and restore it on the real <span class="nw">FM-1</span>. Restoring is not flashing: it copies your setup, and the firmware is installed separately.</li>
+    <li>A useful way to work: prepare the whole show in the <a href="../emu/?v=cbe5ae8c">emulator</a>, back it up, and restore it on the real <span class="nw">FM-1</span>. Restoring is not flashing: it copies your setup, and the firmware is installed separately.</li>
   </ul>
   <p>A song made in the editor starts with the sounds the tracks already have; what you change afterwards on the <span class="nw">FM-1</span> is saved in it, as in any song.</p>
   <p>The editor is in English and Spanish. The SLOOP web editor does not work with LIVEnPERF, which leaves out SLOOP's step, project and preset commands; the SLOOP editor's old address opens this editor.</p>
 </section>
 <section id="app">
-  <h2>12. The Companion app</h2>
-  <p>The <a href="../app/">LIVEnPERF Companion</a> (version 0.1, a preview) keeps the show on a phone: the setlist, the songs and their lyrics, and a backup of the <span class="nw">FM-1</span>. It works in Chrome on Android and in Chrome or Edge on a computer, with the <span class="nw">FM-1</span> on a USB cable. iPhone and iPad browsers have no Web MIDI, so it does not work there. Without an <span class="nw">FM-1</span>, it opens the emulator or a Demo.</p>
+  <h2>13. The Companion app</h2>
+  <p>The <a href="../app/">LIVEnPERF Companion</a> (version 0.5, a preview) keeps the show on a phone: the setlist, the songs and their lyrics, and a backup of the <span class="nw">FM-1</span>. It works in Chrome on Android and in Chrome or Edge on a computer, with the <span class="nw">FM-1</span> on a USB cable. iPhone and iPad browsers have no Web MIDI, so it does not work there. Without an <span class="nw">FM-1</span>, it opens the emulator or a Demo.</p>
   <ul>
     <li><b>Setlist</b>: reorder the songs, add them from the library (the songs not in the set) and remove them from the set.</li>
     <li><b>Song</b>: name, BPM, key, scale, time signature and swing.</li>
@@ -750,8 +1041,54 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><b>Automatic backup</b>: every time the <span class="nw">FM-1</span> connects, the app keeps a copy of it on the phone, reading only what changed; the last 30 versions stay. <b>Restore to FM-1</b> writes a backup's songs and setlist (and, if ticked, sounds and samples); what the <span class="nw">FM-1</span> has at that moment is backed up first.</li>
     <li><b>The show comes first</b>: the app reads and backs up the <span class="nw">FM-1</span> only when it is stopped and out of SHOW. Otherwise it waits and does it by itself when the music stops.</li>
     <li><b>Share setlist (file)</b> saves the setlist and its songs to a file; <b>Open a setlist file</b> loads one into the app. The pedal and MIDI maps stay as they are, and nothing reaches the <span class="nw">FM-1</span> until SEND.</li>
+    <li><b>STAGE</b>: the phone follows the <span class="nw">FM-1</span> during the show: the song and part playing, the lyrics of that part, the next part (with the bars left when it is cued) and the next song. Lyrics follow the song by its name; a line such as [VERSE] or [2] (the part's name or number) starts each part. It only reads, so it works in SHOW.</li>
+    <li><b>PERFORM</b>: the phone plays the <span class="nw">FM-1</span>'s performance controls. An XY pad moves FILTER (X) and SPACE (Y), with <b>SNAP BACK</b> to return to where it was when the finger lifts; a slider moves DUST; PUNCH and DROP last while the finger is down, with the PUNCH effect picked on KNOB 4 shown; LATCH, MUTE and END take one tap. It uses the <span class="nw">FM-1</span>'s own remote and pedal maps, including what was changed with LEARN; a function set to OFF shows its button disabled. It saves nothing, so it works in SHOW. It needs the USB connection and the <span class="nw">FM-1</span> read once (SET or BACKUP tab). If the cable comes out while PUNCH or DROP is held, the <span class="nw">FM-1</span> lets it go.</li>
+    <li><b>REC</b>: records the <span class="nw">FM-1</span>'s USB audio during rehearsal (mono on the <span class="nw">SMK-37 Pro</span>), with a mark at each song and part change and marks of your own. Takes can be starred, titled, shared and deleted. A tuner uses the phone's microphone, with A4 from 430 to 450 Hz.</li>
+    <li><b>Help (?)</b>: opens this manual's entry for the screen the unit is showing, and every other screen to browse. A four-card tour shows the app the first time.</li>
     <li>If the cable is unplugged, the app reconnects by itself. The app is in English and Spanish.</li>
   </ul>
+</section>
+<section id="smk37">
+  <h2>14. LIVEnPERF on the SMK-37 Pro</h2>
+  <p>The <span class="nw">M-VAVE SMK-37 Pro</span> runs the same LIVEnPERF as the <span class="nw">FM-1</span>: the same screens, sounds, songs, setlist, parts and SHOW rules. Everything in this manual applies to it. This section covers its extra controls and how they work on stage.</p>
+  <h3>Keys and buttons</h3>
+  <ul>
+    <li>The 27 keys from F3 to G5 work exactly as the <span class="nw">FM-1</span>'s keys (parts and sounds in the STAGE layer, steps on the drum GRID). The extra keys at both ends play notes.</li>
+    <li>The buttons do what the <span class="nw">FM-1</span>'s do, under the <span class="nw">SMK-37 Pro</span>'s own printed names. <span class="btn">&lt;</span> and <span class="btn">&gt;</span> move between pages. <span class="btn">FADER BANK</span> switches the faders between bank A and bank B.</li>
+    <li>The keys have no aftertouch and no lights: the pads show the state, and their pressure is the <span class="nw">SMK-37 Pro</span>'s aftertouch.</li>
+  </ul>
+  <h3>Knobs and GLO</h3>
+  <ul>
+    <li>K1 to K4 are KNOB 1 to 4. K5 is the master level, K6 is SELECT, K7 is the PRESETS wheel and K8 is ALGORITHM.</li>
+    <li>On the <span class="nw">SMK-37 Pro</span>, GLO has 11 pages: FADERS is 8/11, DEVICE SETUP 9/11, BUTTON MAP 10/11 and INFO 11/11 (the first seven as on the <span class="nw">FM-1</span>); each sound's EDIT has a PRESSURE page (see below).</li>
+  </ul>
+  <h3>Pads on stage (STAGE mode)</h3>
+  <ul>
+    <li><b>Top row, pads 1 to 8</b>: with the parts hidden, the setlist's places, 8 a row: a tap goes to that song. With the parts shown, the song's parts, in their colors. The part playing is lit, a cued part blinks with the beat, an empty slot is off. A tap cues the part (it follows QUANT).</li>
+    <li><b>Bottom row</b>: pads 1 to 3 are tracks T1 to T3 and pad 4 is DR (tap: select the track; in SHOW, hold one and tap another: mute). Pad 5 is PUNCH while held, and pressing harder makes the effect deeper. Pad 6 is DROP while held. Pad 7 turns LATCH on and off (white while on). Pad 8 is END in SHOW; once stopped, it goes to the next song.</li>
+  </ul>
+  <h3>Pads as the song's sounds (SOUNDS mode)</h3>
+  <p>Pad n loads the song's sound n (top row 1 to 8, bottom row 9 to 16) on the selected track, at once. A dim pad is a sound the selected track can take, the bright one is the sound it has, and a pad is off when its slot is empty or does not fit the track. The name shows on the screen. In REH it is an edit that SAVE keeps; in SHOW nothing is saved, and the song's sound comes back on leaving SHOW or changing song. <span class="btn">KNOB BANK</span> + <span class="btn">FADER BANK</span> moves the pads through STAGE, PLAY and SOUNDS; at power-on they start in STAGE.</p>
+  <h3>Pads as an instrument (PLAY mode)</h3>
+  <p>In PLAY mode the 16 pads play the selected track, with velocity: the track's scale from its root on a synth track, the 16 drum sounds on DR. The header shows PADS while PLAY is on. Pressure is sent out as MIDI channel aftertouch, and each sound sets what it does in <b>EDIT &gt; PRESSURE</b> (after VOICE 2): KNOB 1 SENS (OFF, or 1 firm to 10 light), KNOB 2 DEST (OFF, PITCH, FILTER, SHAPE or VIBRATO), KNOB 3 AMOUNT (−64 to +63; negative goes the other way). Every sound starts at SENS 5, FILTER, +32. The page is not on the drum track and cannot be changed in SHOW.</p>
+  <h3>Faders</h3>
+  <ul>
+    <li>The four faders have two banks, A and B: eight positions in all. <span class="btn">FADER BANK</span> switches between them, and the screen shows the bank for 4 seconds.</li>
+    <li>Each position has a destination and, where it applies, a track. Destinations: OFF, LEVEL, FILTER, SPACE, DUST, PUNCH DEPTH, MASTER, REVERB SEND, DELAY SEND, KNOB 1 to KNOB 4 (the page on screen of the selected track), SOUND PARAM (any parameter of the sound, from the engine's list) and MIDI CC (a CC number on the CONTROL channel, for external gear). Tracks: SEL (the selected track), T1, T2, T3 or DR.</li>
+    <li>Factory setting: bank A = LEVEL of T1, T2, T3 and DR; bank B = FILTER, SPACE, DUST and PUNCH DEPTH.</li>
+    <li><b>GLO &gt; FADERS</b>: KNOB 1 picks the position (A1 to B4), KNOB 2 the destination, KNOB 3 the track or the CC number, KNOB 4 the parameter (SOUND PARAM only). Moving a fader on this page picks its position. Changes save on their own, as on the other GLO pages. The web editor shows the same eight positions in the Faders table of its pedals tab, with a Factory button; opening a file without faders keeps the unit's. With an <span class="nw">FM-1</span> the table does not appear.</li>
+    <li>The assignment belongs to the unit, not to a song: each fader does the same job in every song.</li>
+    <li><b>Pickup</b>: after a song, part or bank change, a fader does nothing until it reaches the current value; the message says which way to move it. Small changes are ignored, so a loose fader does not move anything.</li>
+    <li>In SHOW the faders play, they never save: leaving SHOW brings back the song as it was saved. GLO &gt; FADERS cannot be changed in SHOW.</li>
+  </ul>
+  <h3>Pedal jack</h3>
+  <ul>
+    <li>A momentary footswitch: tap for the next part (cued, following QUANT); hold 1 s in SHOW for the next song.</li>
+  </ul>
+  <h3>MIDI</h3>
+  <p>The <span class="nw">SMK-37 Pro</span>'s MIDI input is USB; its TRS jack is MIDI out. A MIDI pedalboard or keyboard connects over USB, through a computer or a USB host box. The table in <a href="#controllers">Which controllers work</a> is for the <span class="nw">FM-1</span>'s TRS input.</p>
+  <h3>SMK-37 Elite</h3>
+  <p>The Elite is the same keyboard: choose the model in the installer. The tested reference is the <span class="nw">SMK-37 Pro</span>.</p>
 </section>
 <section id="screens">
   <h2>Annex: every screen</h2>
@@ -769,14 +1106,14 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <li class="scr" value="7"><div class="row"><img src="nav/img/song.png" alt="SONG" loading="lazy"><div><b>7. SONG</b><br>BPM, swing, key and scale of the loaded song; saved by itself.</div></div></li>
 <li class="scr" value="8"><div class="row"><img src="nav/img/name.png" alt="NAME" loading="lazy"><div><b>8. NAME</b><br>The song&#x27;s name (KNOB 2 position, KNOB 3 letter) and its time signature (KNOB 1); saved by itself.</div></div></li>
 <li class="grp" style="list-style:none"><h4>Level 3 · Parts</h4></li>
-<li class="scr" value="9"><div class="row"><img src="nav/img/parts.png" alt="PARTS" loading="lazy"><div><b>9. PARTS</b><br>Each part with its number and name, and the sound of each synth track in it; + NEW (SAVE) adds a part. The pages after it edit the part picked here.</div></div></li>
-<li class="scr" value="10"><div class="row"><img src="nav/img/part_drums.png" alt="PART DRUMS" loading="lazy"><div><b>10. PART DRUMS</b><br>The part&#x27;s drums (OFF, KEYS or a groove), its effect sends (SND or DRY), and ERASE; SAVE (ENTER) opens GROOVES on the part&#x27;s groove.</div></div></li>
-<li class="scr" value="11"><div class="row"><img src="nav/img/part_fill.png" alt="PART FILL" loading="lazy"><div><b>11. PART FILL</b><br>FILL ON / OFF: a drum fill on the last beat before this part, when QUANT brings it in.</div></div></li>
-<li class="scr" value="12"><div class="row"><img src="nav/img/part_arp.png" alt="PART ARP" loading="lazy"><div><b>12. PART ARP</b><br>The arpeggiator of each track in the part.</div></div></li>
-<li class="scr" value="13"><div class="row"><img src="nav/img/part_link.png" alt="PART LINK" loading="lazy"><div><b>13. PART LINK</b><br>Which tracks the keys play together in the part.</div></div></li>
-<li class="scr" value="14"><div class="row"><img src="nav/img/part_name.png" alt="PART NAME" loading="lazy"><div><b>14. PART NAME</b><br>The part&#x27;s name and color.</div></div></li>
+<li class="scr" value="9"><div class="row"><img src="nav/img/parts.png" alt="PARTS" loading="lazy"><div><b>9. PARTS</b><br>(Only with the parts shown.) Each part with its number and name, and the sound of each synth track in it; + NEW (SAVE) adds a part. The pages after it edit the part picked here.</div></div></li>
+<li class="scr" value="10"><div class="row"><img src="nav/img/part_drums.png" alt="PART DRUMS" loading="lazy"><div><b>10. PART DRUMS</b><br>(With the parts hidden, the song's.) The part&#x27;s drums (OFF, KEYS or a groove), its effect sends (SND or DRY), and ERASE; SAVE (ENTER) opens GROOVES on the part&#x27;s groove.</div></div></li>
+<li class="scr" value="11"><div class="row"><img src="nav/img/part_fill.png" alt="PART FILL" loading="lazy"><div><b>11. PART FILL</b><br>(Only with the parts shown.) FILL ON / OFF: a drum fill on the last beat before this part, when QUANT brings it in.</div></div></li>
+<li class="scr" value="12"><div class="row"><img src="nav/img/part_arp.png" alt="PART ARP" loading="lazy"><div><b>12. PART ARP</b><br>(Only with the parts shown.) The arpeggiator of each track in the part.</div></div></li>
+<li class="scr" value="13"><div class="row"><img src="nav/img/part_link.png" alt="PART LINK" loading="lazy"><div><b>13. PART LINK</b><br>(With the parts hidden, the song's.) Which tracks the keys play together in the part.</div></div></li>
+<li class="scr" value="14"><div class="row"><img src="nav/img/part_name.png" alt="PART NAME" loading="lazy"><div><b>14. PART NAME</b><br>(Only with the parts shown.) The part&#x27;s name and color.</div></div></li>
 <li class="grp" style="list-style:none"><h4>Level 4 · Sounds and grooves</h4></li>
-<li class="scr" value="15"><div class="row"><img src="nav/img/sounds.png" alt="SOUNDS" loading="lazy"><div><b>15. SOUNDS</b><br>The song&#x27;s 7 sounds: listen, LEVEL (on the drum sound, the drums&#x27; level), load onto a track (TO), store, clear, INIT (the track&#x27;s sound to its starting point); SAVE edits the sound.</div></div></li>
+<li class="scr" value="15"><div class="row"><img src="nav/img/sounds.png" alt="SOUNDS" loading="lazy"><div><b>15. SOUNDS</b><br>The song&#x27;s 16 sounds: listen, LEVEL (on the drum sound, the drums&#x27; level), load onto a track (TO), store, clear, INIT (the track&#x27;s sound to its starting point); SAVE edits the sound.</div></div></li>
 <li class="scr" value="16"><div class="row"><img src="nav/img/library.png" alt="LIBRARY" loading="lazy"><div><b>16. LIBRARY</b><br>Every factory sound and user preset, with its type and engine; loads it onto the selected track (from SLOOP). SAVE twice stores it into the song, in the sound SOUNDS has on its cursor.</div></div></li>
 <li class="scr" value="17"><div class="row"><img src="nav/img/user.png" alt="USER" loading="lazy"><div><b>17. USER</b><br>The 32 user presets: load, save and erase (from SLOOP).</div></div></li>
 <li class="scr" value="18"><div class="row"><img src="nav/img/grooves.png" alt="GROOVES" loading="lazy"><div><b>18. GROOVES</b><br>The 22 built-in grooves and the 8 user ones, counted on KNOB 1 (GRV 5/30): listen, load, save and clear.</div></div></li>
@@ -787,35 +1124,39 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <li class="scr" value="22"><div class="row"><img src="nav/img/edit_filter.png" alt="FILTER (EDIT)" loading="lazy"><div><b>22. FILTER (EDIT)</b><br>The filter type (ANALOG engine only); cutoff, resonance and key tracking are on EDIT 2.</div></div></li>
 <li class="scr" value="23"><div class="row"><img src="nav/img/voice.png" alt="VOICE" loading="lazy"><div><b>23. VOICE</b><br>Voice mode (mono, poly, unison), glide, glide mode and note priority.</div></div></li>
 <li class="scr" value="24"><div class="row"><img src="nav/img/voice_2.png" alt="VOICE 2" loading="lazy"><div><b>24. VOICE 2</b><br>Voice allocation, detune, pan and mute.</div></div></li>
-<li class="scr" value="25"><div class="row"><img src="nav/img/env.png" alt="ENV" loading="lazy"><div><b>25. ENV</b><br>The envelope: attack, decay, sustain and release.</div></div></li>
-<li class="scr" value="26"><div class="row"><img src="nav/img/env_dest.png" alt="ENV DEST" loading="lazy"><div><b>26. ENV DEST</b><br>How much the envelope moves the filter, the pitch and the shape; times in note values.</div></div></li>
-<li class="scr" value="27"><div class="row"><img src="nav/img/lfo.png" alt="LFO" loading="lazy"><div><b>27. LFO</b><br>Rate, wave, phase and fade-in.</div></div></li>
-<li class="scr" value="28"><div class="row"><img src="nav/img/lfo_2.png" alt="LFO 2" loading="lazy"><div><b>28. LFO 2</b><br>Sync to tempo, retrigger and polarity.</div></div></li>
-<li class="scr" value="29"><div class="row"><img src="nav/img/lfo_dest.png" alt="LFO DEST" loading="lazy"><div><b>29. LFO DEST</b><br>How much the LFO moves pitch, filter, shape and volume.</div></div></li>
-<li class="scr" value="30"><div class="row"><img src="nav/img/fx.png" alt="FX" loading="lazy"><div><b>30. FX</b><br>The track&#x27;s distortion, chorus, delay and reverb amounts.</div></div></li>
-<li class="scr" value="31"><div class="row"><img src="nav/img/filter.png" alt="FILTER (FX)" loading="lazy"><div><b>31. FILTER (FX)</b><br>The track&#x27;s filter.</div></div></li>
-<li class="scr" value="32"><div class="row"><img src="nav/img/slicer.png" alt="SLICER" loading="lazy"><div><b>32. SLICER</b><br>A rhythmic volume cut: on, pattern, rate and depth.</div></div></li>
-<li class="scr" value="33"><div class="row"><img src="nav/img/insert.png" alt="INSERT" loading="lazy"><div><b>33. INSERT</b><br>The track&#x27;s insert effect: type and three settings.</div></div></li>
-<li class="scr" value="34"><div class="row"><img src="nav/img/insert_2.png" alt="INSERT 2" loading="lazy"><div><b>34. INSERT 2</b><br>The insert effect&#x27;s dry / wet mix.</div></div></li>
-<li class="scr" value="35"><div class="row"><img src="nav/img/dly.png" alt="DLY" loading="lazy"><div><b>35. DLY</b><br>The shared delay: time, feedback, color and level (whole unit).</div></div></li>
-<li class="scr" value="36"><div class="row"><img src="nav/img/rev_cho.png" alt="REV/CHO" loading="lazy"><div><b>36. REV/CHO</b><br>The shared reverb (size, damping) and chorus (rate, depth) (whole unit).</div></div></li>
-<li class="scr" value="37"><div class="row"><img src="nav/img/sel.png" alt="SEL" loading="lazy"><div><b>37. SEL</b><br>Key, scale, note quantize and chord.</div></div></li>
-<li class="scr" value="38"><div class="row"><img src="nav/img/sel_2.png" alt="SEL 2" loading="lazy"><div><b>38. SEL 2</b><br>Transpose, strum and voice leading of the chords.</div></div></li>
-<li class="scr" value="39"><div class="row"><img src="nav/img/arp.png" alt="ARP" loading="lazy"><div><b>39. ARP</b><br>Arpeggiator: mode, rate, octaves and gate.</div></div></li>
-<li class="scr" value="40"><div class="row"><img src="nav/img/arp_2.png" alt="ARP 2" loading="lazy"><div><b>40. ARP 2</b><br>Arpeggiator: swing, probability, HOLD and note order.</div></div></li>
-<li class="scr" value="41"><div class="row"><img src="nav/img/arp_pat.png" alt="ARP PAT" loading="lazy"><div><b>41. ARP PAT</b><br>The fixed-note pattern: REC, MODE, UNDO and CLEAR.</div></div></li>
-<li class="scr" value="42"><div class="row"><img src="nav/img/drums_kit.png" alt="DRUMS KIT" loading="lazy"><div><b>42. DRUMS KIT</b><br>The drum track&#x27;s kit, level, reverb and pan, with the 16 pads (footer SND KIT 1/2). Level and reverb are kept in the song&#x27;s drum sound.</div></div></li>
-<li class="scr" value="43"><div class="row"><img src="nav/img/drums_sound.png" alt="DRUMS SOUND" loading="lazy"><div><b>43. DRUMS SOUND</b><br>One drum sound of the kit: its tune and decay, and the drums&#x27; level (footer SND KIT 2/2).</div></div></li>
+<li class="scr" value="25"><div class="row"><div><b>25. PRESSURE</b> (<span class="nw">SMK-37 Pro</span>)<br>What a pad's pressure does to this sound in PLAY mode: SENS, DEST (OFF, PITCH, FILTER, SHAPE, VIBRATO) and AMOUNT. Not on the drum track.</div></div></li>
+<li class="scr" value="26"><div class="row"><img src="nav/img/env.png" alt="ENV" loading="lazy"><div><b>26. ENV</b><br>The envelope: attack, decay, sustain and release.</div></div></li>
+<li class="scr" value="27"><div class="row"><img src="nav/img/env_dest.png" alt="ENV DEST" loading="lazy"><div><b>27. ENV DEST</b><br>How much the envelope moves the filter, the pitch and the shape; times in note values.</div></div></li>
+<li class="scr" value="28"><div class="row"><img src="nav/img/lfo.png" alt="LFO" loading="lazy"><div><b>28. LFO</b><br>Rate, wave, phase and fade-in.</div></div></li>
+<li class="scr" value="29"><div class="row"><img src="nav/img/lfo_2.png" alt="LFO 2" loading="lazy"><div><b>29. LFO 2</b><br>Sync to tempo, retrigger and polarity.</div></div></li>
+<li class="scr" value="30"><div class="row"><img src="nav/img/lfo_dest.png" alt="LFO DEST" loading="lazy"><div><b>30. LFO DEST</b><br>How much the LFO moves pitch, filter, shape and volume.</div></div></li>
+<li class="scr" value="31"><div class="row"><img src="nav/img/fx.png" alt="FX" loading="lazy"><div><b>31. FX</b><br>The track&#x27;s distortion, chorus, delay and reverb amounts.</div></div></li>
+<li class="scr" value="32"><div class="row"><img src="nav/img/filter.png" alt="FILTER (FX)" loading="lazy"><div><b>32. FILTER (FX)</b><br>The track&#x27;s filter.</div></div></li>
+<li class="scr" value="33"><div class="row"><img src="nav/img/slicer.png" alt="SLICER" loading="lazy"><div><b>33. SLICER</b><br>A rhythmic volume cut: on, pattern, rate and depth.</div></div></li>
+<li class="scr" value="34"><div class="row"><img src="nav/img/insert.png" alt="INSERT" loading="lazy"><div><b>34. INSERT</b><br>The track&#x27;s insert effect: type and three settings.</div></div></li>
+<li class="scr" value="35"><div class="row"><img src="nav/img/insert_2.png" alt="INSERT 2" loading="lazy"><div><b>35. INSERT 2</b><br>The insert effect&#x27;s dry / wet mix.</div></div></li>
+<li class="scr" value="36"><div class="row"><img src="nav/img/dly.png" alt="DLY" loading="lazy"><div><b>36. DLY</b><br>The shared delay: time, feedback, color and level (whole unit).</div></div></li>
+<li class="scr" value="37"><div class="row"><img src="nav/img/rev_cho.png" alt="REV/CHO" loading="lazy"><div><b>37. REV/CHO</b><br>The shared reverb (size, damping) and chorus (rate, depth) (whole unit).</div></div></li>
+<li class="scr" value="38"><div class="row"><img src="nav/img/sel.png" alt="SEL" loading="lazy"><div><b>38. SEL</b><br>Key, scale, note quantize and chord.</div></div></li>
+<li class="scr" value="39"><div class="row"><img src="nav/img/sel_2.png" alt="SEL 2" loading="lazy"><div><b>39. SEL 2</b><br>Transpose, strum and voice leading of the chords.</div></div></li>
+<li class="scr" value="40"><div class="row"><img src="nav/img/arp.png" alt="ARP" loading="lazy"><div><b>40. ARP</b><br>Arpeggiator: mode, rate, octaves and gate.</div></div></li>
+<li class="scr" value="41"><div class="row"><img src="nav/img/arp_2.png" alt="ARP 2" loading="lazy"><div><b>41. ARP 2</b><br>Arpeggiator: swing, probability, HOLD and note order.</div></div></li>
+<li class="scr" value="42"><div class="row"><img src="nav/img/arp_pat.png" alt="ARP PAT" loading="lazy"><div><b>42. ARP PAT</b><br>The fixed-note pattern: REC, MODE, UNDO and CLEAR.</div></div></li>
+<li class="scr" value="43"><div class="row"><img src="nav/img/drums_kit.png" alt="DRUMS KIT" loading="lazy"><div><b>43. DRUMS KIT</b><br>The drum track&#x27;s kit, level, reverb and pan, with the 16 pads (footer SND KIT 1/2). Level and reverb are kept in the song&#x27;s drum sound.</div></div></li>
+<li class="scr" value="44"><div class="row"><img src="nav/img/drums_sound.png" alt="DRUMS SOUND" loading="lazy"><div><b>44. DRUMS SOUND</b><br>One drum sound of the kit: its tune and decay, and the drums&#x27; level (footer SND KIT 2/2).</div></div></li>
 <li class="grp" style="list-style:none"><h4>The unit · GLO</h4></li>
-<li class="scr" value="44"><div class="row"><img src="nav/img/global.png" alt="CLICK + SYNC" loading="lazy"><div><b>44. CLICK + SYNC</b> (GLO 1/8)<br>The metronome (CLICK), the tuning, SYNC (where the tempo comes from) and the MIDI clock out. BPM and swing belong to each song: they are on SONG.</div></div></li>
-<li class="scr" value="45"><div class="row"><img src="nav/img/play.png" alt="LIVE TIMING" loading="lazy"><div><b>45. LIVE TIMING</b> (GLO 2/8)<br>QUANT (parts and songs on the bar), COUNT IN (a bar of clicks before PLAY) and DUCK (the synths dip with the kick).</div></div></li>
-<li class="scr" value="46"><div class="row"><img src="nav/img/midi.png" alt="MIDI CHANNELS" loading="lazy"><div><b>46. MIDI CHANNELS</b> (GLO 3/8)<br>The PLAY, CTRL and PEDAL channels, and MULTI. Every other channel is ignored.</div></div></li>
-<li class="scr" value="47"><div class="row"><img src="nav/img/midi_2.png" alt="MIDI OPTIONS" loading="lazy"><div><b>47. MIDI OPTIONS</b> (GLO 4/8)<br>Program Change to pick songs (PC), MIDI out (OUT), pitch bend range (BEND) and DRMAP (how incoming notes reach the drum sounds).</div></div></li>
-<li class="scr" value="48"><div class="row"><img src="nav/img/midi_3.png" alt="TRACK CH MULTI" loading="lazy"><div><b>48. TRACK CH MULTI</b> (GLO 5/8)<br>Each track's own channel: heard with MULTI ON, and always used for MIDI out.</div></div></li>
-<li class="scr" value="49"><div class="row"><img src="nav/img/pedals.png" alt="PEDAL MAP" loading="lazy"><div><b>49. PEDAL MAP</b> (GLO 6/8)<br>The pedal map: a CC or NOTE for each action (PUNCH, END and DROP included), with LEARN.</div></div></li>
-<li class="scr" value="50"><div class="row"><img src="nav/img/remote.png" alt="REMOTE MAP" loading="lazy"><div><b>50. REMOTE MAP</b> (GLO 7/8)<br>The MIDI remote's map: each of the 25 controls with its CC or NOTE and channel, with LEARN and INIT.</div></div></li>
-<li class="scr" value="51"><div class="row"><img src="nav/img/setup.png" alt="DEVICE SETUP" loading="lazy"><div><b>51. DEVICE SETUP</b> (GLO 8/8)<br>The door to the unit&#x27;s menu (SAVE opens it), how the remote&#x27;s knobs are read (KNOBS), the CPU meter (USB connected) and the factory reset (RESET, SAVE twice).</div></div></li>
-<li class="scr" value="52"><div class="row"><img src="nav/img/menu.png" alt="MENU" loading="lazy"><div><b>52. MENU</b><br>Screen, lights, audio (mono / stereo), more (filter resonance, calibration) and about, with the pages' header and footer (SETUP 1/5). SAVE runs what the cursor is on; HOME closes it.</div></div></li>
+<li class="scr" value="45"><div class="row"><img src="nav/img/global.png" alt="CLICK + SYNC" loading="lazy"><div><b>45. CLICK + SYNC</b> (GLO 1/9)<br>The metronome (CLICK), the tuning, SYNC (where the tempo comes from) and the MIDI clock out. BPM and swing belong to each song: they are on SONG.</div></div></li>
+<li class="scr" value="46"><div class="row"><img src="nav/img/play.png" alt="LIVE TIMING" loading="lazy"><div><b>46. LIVE TIMING</b> (GLO 2/9)<br>QUANT (parts and songs on the bar), COUNT IN (a bar of clicks before PLAY), PARTS (show or hide the parts) and DUCK (the synths dip with the kick).</div></div></li>
+<li class="scr" value="47"><div class="row"><img src="nav/img/midi.png" alt="MIDI CHANNELS" loading="lazy"><div><b>47. MIDI CHANNELS</b> (GLO 3/9)<br>The PLAY, CTRL and PEDAL channels, and MULTI. Every other channel is ignored.</div></div></li>
+<li class="scr" value="48"><div class="row"><img src="nav/img/midi_2.png" alt="MIDI OPTIONS" loading="lazy"><div><b>48. MIDI OPTIONS</b> (GLO 4/9)<br>Program Change to pick songs (PC), MIDI out (OUT), pitch bend range (BEND) and DRMAP (how incoming notes reach the drum sounds).</div></div></li>
+<li class="scr" value="49"><div class="row"><img src="nav/img/midi_3.png" alt="TRACK CH MULTI" loading="lazy"><div><b>49. TRACK CH MULTI</b> (GLO 5/9)<br>Each track's own channel: heard with MULTI ON, and always used for MIDI out.</div></div></li>
+<li class="scr" value="50"><div class="row"><img src="nav/img/pedals.png" alt="PEDAL MAP" loading="lazy"><div><b>50. PEDAL MAP</b> (GLO 6/9)<br>The pedal map: a CC or NOTE for each action (PUNCH, END and DROP included), with LEARN.</div></div></li>
+<li class="scr" value="51"><div class="row"><img src="nav/img/remote.png" alt="REMOTE MAP" loading="lazy"><div><b>51. REMOTE MAP</b> (GLO 7/9)<br>The MIDI remote's map: each of the 25 controls with its CC or NOTE and channel, with LEARN and INIT.</div></div></li>
+<li class="scr" value="52"><div class="row"><div><b>52. FADERS</b> (GLO 8/11, <span class="nw">SMK-37</span>)<br>The eight fader positions (banks A and B): destination, track or CC number, and the sound parameter.</div></div></li>
+<li class="scr" value="53"><div class="row"><img src="nav/img/setup.png" alt="DEVICE SETUP" loading="lazy"><div><b>53. DEVICE SETUP</b> (GLO 8/9)<br>The door to the unit&#x27;s menu (SAVE opens it), how the remote&#x27;s knobs are read (KNOBS), the CPU meter (USB connected) and the factory reset (RESET, SAVE twice).</div></div></li>
+<li class="scr" value="54"><div class="row"><img src="nav/img/menu.png" alt="MENU" loading="lazy"><div><b>54. MENU</b><br>Screen, lights, audio (mono / stereo), more (filter resonance, calibration) and about, with the pages' header and footer (SETUP 1/5). SAVE runs what the cursor is on; HOME closes it.</div></div></li>
+<li class="scr" value="55"><div class="row"><div><b>55. BUTTON MAP</b> (GLO 10/11, <span class="nw">SMK-37</span>)<br>Which function each of the keyboard's buttons has, with LEARN and INIT (KNOB 4).</div></div></li>
+<li class="scr" value="56"><div class="row"><div><b>56. INFO</b> (GLO 9/9)<br>The firmware version, the model and the credits. On the <span class="nw">SMK-37</span>, GLO 11/11.</div></div></li>
   </ol>
 </section>
 </main>
