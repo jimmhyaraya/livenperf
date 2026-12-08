@@ -7,7 +7,7 @@
 <meta name="description" content="Open firmware for playing live on the M-VAVE FM-1, SMK-37 Pro and SMK-37 Elite: setlist, songs, sounds and a Show mode. Try it in your browser.">
 <meta property="og:title" content="LIVEnPERF · live firmware for the FM-1 and SMK-37">
 <meta property="og:description" content="Setlist, songs, sounds and a Show mode for the M-VAVE FM-1, SMK-37 Pro and Elite. Play it in your browser, then join the beta.">
-<meta property="og:image" content="https://jimmhyaraya.github.io/livenperf/home/share.png">
+<meta property="og:image" content="https://livenperf.jimmhy.band/home/share.png">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22-2%20-1%2015%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20x%3D%22-2%22%20y%3D%22-1%22%20width%3D%2215%22%20height%3D%2216%22%20fill%3D%22%23000%22/%3E%3Crect%20x%3D%221%22%20y%3D%220%22%20width%3D%229%22%20height%3D%221%22%20fill%3D%22%23FFE2B0%22/%3E%3Crect%20x%3D%220%22%20y%3D%221%22%20width%3D%2211%22%20height%3D%221%22%20fill%3D%22%23FFE2B0%22/%3E%3Crect%20x%3D%220%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%221%22%20fill%3D%22%23FFCB7D%22/%3E%3Crect%20x%3D%220%22%20y%3D%224%22%20width%3D%2211%22%20height%3D%221%22%20fill%3D%22%23FFCB7D%22/%3E%3Crect%20x%3D%220%22%20y%3D%226%22%20width%3D%2211%22%20height%3D%221%22%20fill%3D%22%23FFB54A%22/%3E%3Crect%20x%3D%221%22%20y%3D%227%22%20width%3D%229%22%20height%3D%221%22%20fill%3D%22%23FFB54A%22/%3E%3Crect%20x%3D%222%22%20y%3D%229%22%20width%3D%227%22%20height%3D%221%22%20fill%3D%22%23D8922F%22/%3E%3Crect%20x%3D%223%22%20y%3D%2210%22%20width%3D%225%22%20height%3D%221%22%20fill%3D%22%23D8922F%22/%3E%3Crect%20x%3D%224%22%20y%3D%2212%22%20width%3D%223%22%20height%3D%221%22%20fill%3D%22%23B07020%22/%3E%3Crect%20x%3D%225%22%20y%3D%2213%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23B07020%22/%3E%3C/svg%3E">
@@ -149,7 +149,7 @@ nav{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:18px;fle
 .quote{font-family:"Big Shoulders Display",sans-serif;font-weight:700;font-size:clamp(26px,3vw,36px);line-height:1.12;color:var(--pale);margin:0 0 18px;max-width:24ch}
 /* install */
 .devices{margin:28px 0 0;padding:18px 22px;border:1px solid rgba(255,200,120,.25);border-radius:14px}.devices h3{margin:0 0 8px}.devices ul{margin:0;padding-left:20px}.devices li{margin:6px 0}
-.inst{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.4vw,32px);margin-top:28px}
+.inst{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:clamp(16px,2.4vw,32px);margin-top:28px}
 .step{border-left:3px solid var(--amb);padding-left:18px}
 .step .n{font:34px/1 VT323,monospace;color:var(--amb)}
 .step p{font-size:16px;color:var(--mute)}
@@ -178,6 +178,7 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
   <a href="#screens"><span lang="en">Screens</span><span lang="es">Pantallas</span></a>
   <a href="#controllers"><span lang="en">Controllers</span><span lang="es">Controladores</span></a>
   <a href="#get"><span lang="en">Try it</span><span lang="es">Probar</span></a>
+  <a href="editor/"><span lang="en">Editor</span><span lang="es">Editor</span></a>
  </div>
  <a class="navman" href="manual/" data-es="manual/es/"><span lang="en">Manual</span><span lang="es">Manual</span></a>
  <div class="lang" role="group" aria-label="Language">
@@ -374,13 +375,13 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
 
 <section class="band" id="why">
  <div class="wrap why">
+  <figure class="why-photo"><img src="home/img/jimmhy-live.jpg" width="600" height="750" loading="lazy" alt="Jimmhy Araya playing electric guitar and singing on stage"><figcaption><span lang="en">Jimmhy Araya live at La Buena Barra, November 2026. Photo: band archive.</span><span lang="es">Jimmhy Araya en vivo en La Buena Barra, noviembre de 2026. Foto: archivo de la banda.</span></figcaption></figure>
   <div>
    <h2><span lang="en">Why it exists</span><span lang="es">Por qué existe</span></h2>
    <p class="quote"><span lang="en">“I needed a firmware made for playing, not for composing.”</span><span lang="es">“Necesitaba un firmware hecho para tocar, no para componer.”</span></p>
    <p><span lang="en">I am Jimmhy Araya, a musician who plays live. I wanted the <span class="nw">FM-1</span> on stage next to my guitar, and the firmwares I found were made for composing and sequencing. So I am designing LIVEnPERF for my own shows.</span><span lang="es">Soy Jimmhy Araya, músico que toca en vivo. Quería el <span class="nw">FM-1</span> en el escenario junto a mi guitarra, y los firmwares que encontré estaban hechos para componer y secuenciar. Por eso diseño LIVEnPERF para mis propios shows.</span></p>
    <p><span lang="en"><b>My commitment:</b> to use it myself on stage, and to keep it and its manual up to date. Comments and bug reports are welcome on GitHub.</span><span lang="es"><b>Mi compromiso:</b> usarlo yo mismo en el escenario, y mantenerlo al día junto con su manual. Comentarios y reportes de errores son bienvenidos en GitHub.</span></p>
   </div>
-  <figure class="why-photo"><img src="home/img/jimmhy-live.jpg" width="600" height="750" loading="lazy" alt="Jimmhy Araya playing electric guitar and singing on stage"><figcaption><span lang="en">Jimmhy Araya live at La Buena Barra, November 2026. Photo: band archive.</span><span lang="es">Jimmhy Araya en vivo en La Buena Barra, noviembre de 2026. Foto: archivo de la banda.</span></figcaption></figure>
  </div>
 </section>
 
@@ -391,8 +392,10 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
   <div class="inst">
    <div class="step"><div class="n">1</div><h3><span lang="en">Play</span><span lang="es">Toca</span></h3><p><span lang="en">Open the emulator: same firmware, computer keyboard as keys, what you save stays in your browser.</span><span lang="es">Abre el emulador: el mismo firmware, el teclado del computador como teclas, y lo que guardes queda en tu navegador.</span></p><a class="btn main" href="emu/"><span lang="en">Open the emulator</span><span lang="es">Abrir el emulador</span></a></div>
    <div class="step"><div class="n">2</div><h3><span lang="en">Learn</span><span lang="es">Aprende</span></h3><p><span lang="en">The manual explains every screen, in English and Spanish, with a navigation map.</span><span lang="es">El manual explica cada pantalla, en inglés y en español, con un mapa de navegación.</span></p><a class="btn ghost" href="manual/"><span lang="en">Manual</span><span lang="es">Manual</span></a></div>
-   <div class="step"><div class="n">3</div><h3><span lang="en">Want to be a beta tester?</span><span lang="es">¿Quieres ser beta tester?</span></h3><p><span lang="en">Install it from the browser on the <span class="nw">FM-1</span>, the <span class="nw">SMK-37 Pro</span> or the <span class="nw">SMK-37 Elite</span> (Chrome or Edge on a computer), and report what you find on GitHub. Read the manual's install section first.</span><span lang="es">Instálalo desde el navegador en el <span class="nw">FM-1</span>, el <span class="nw">SMK-37 Pro</span> o el <span class="nw">SMK-37 Elite</span> (Chrome o Edge en un computador), y reporta lo que encuentres en GitHub. Lee antes la sección de instalación del manual.</span></p><a class="btn main" href="install/"><span lang="en">Open the installer</span><span lang="es">Abrir el instalador</span></a> <a class="btn ghost" href="manual/#install" data-es="manual/es/#instalar"><span lang="en">How to install</span><span lang="es">Cómo instalar</span></a></div>
+   <div class="step"><div class="n">3</div><h3><span lang="en">Edit</span><span lang="es">Edita</span></h3><p><span lang="en">The web editor, in Chrome or Edge on a computer: your setlist, songs, sounds and samples, and full backups, with the unit connected by USB.</span><span lang="es">El editor web, en Chrome o Edge en un computador: tu setlist, canciones, sonidos y samples, y respaldos completos, con el equipo conectado por USB.</span></p><a class="btn ghost" href="editor/"><span lang="en">Open the editor</span><span lang="es">Abrir el editor</span></a></div>
+   <div class="step"><div class="n">4</div><h3><span lang="en">Want to be a beta tester?</span><span lang="es">¿Quieres ser beta tester?</span></h3><p><span lang="en">Install it from the browser on the <span class="nw">FM-1</span>, the <span class="nw">SMK-37 Pro</span> or the <span class="nw">SMK-37 Elite</span> (Chrome or Edge on a computer), and report what you find on GitHub. Read the manual's install section first.</span><span lang="es">Instálalo desde el navegador en el <span class="nw">FM-1</span>, el <span class="nw">SMK-37 Pro</span> o el <span class="nw">SMK-37 Elite</span> (Chrome o Edge en un computador), y reporta lo que encuentres en GitHub. Lee antes la sección de instalación del manual.</span></p><a class="btn main" href="install/"><span lang="en">Open the installer</span><span lang="es">Abrir el instalador</span></a> <a class="btn ghost" href="manual/#install" data-es="manual/es/#instalar"><span lang="en">How to install</span><span lang="es">Cómo instalar</span></a></div>
   </div>
+  <p class="small"><span lang="en">Since 8 December 2026 the site lives at <b>livenperf.jimmhy.band</b>. What the emulator, the editor or the app saved in the browser at the former address (jimmhyaraya.github.io) does not carry over to the new one; what is stored on the unit itself is not affected.</span><span lang="es">Desde el 8 de diciembre de 2026 el sitio está en <b>livenperf.jimmhy.band</b>. Lo que el emulador, el editor o la app guardaron en el navegador con la dirección anterior (jimmhyaraya.github.io) no pasa a la nueva; lo guardado en el propio equipo no se ve afectado.</span></p>
   <div class="devices">
    <h3><span lang="en">Three devices, one firmware</span><span lang="es">Tres equipos, un firmware</span></h3>
    <ul>
