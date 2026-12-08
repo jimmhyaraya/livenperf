@@ -326,4 +326,19 @@ await t("sounds to share: a song's sound and USER presets out to a file and back
   const bad = SF.encodeUpBank(recs, null); bad[4] = 1;
   await assert.rejects(bkWrite(rq, 6, bad));
 });
+await t("0.7: sounds 8..16 by reference (lnp_ref_t at 1,243): read, kept, written; a part on sound 8 accepted", async () => {
+  const s = emptySongX(4);
+  Object.assign(s, { used: true, ver: LNP.VER, np: 72, name: "REFS" });
+  s.ref = Array.from({ length: LNP.NREF }, () => ({ kind: 0, a: 0, b: 0 }));
+  s.ref[0] = { kind: LNP.REF_FAC, a: 6, b: 11 }; s.ref[8] = { kind: LNP.REF_USR, a: 31, b: 0 };
+  const b = encodeSong(s);
+  assert.deepEqual([...b.subarray(1243, 1247)], [1, 6, 11, 0]); assert.deepEqual([...b.subarray(1275, 1279)], [2, 31, 0, 0]);
+  const d = decodeSong(b, 4);
+  assert.deepEqual(d.ref[0], { kind: 1, a: 6, b: 11 }); assert.deepEqual(d.ref[8], { kind: 2, a: 31, b: 0 }); assert.equal(d.ref[3].kind, 0);
+  assert.deepEqual([...encodeSong(d)], [...b]);
+  const v1 = Uint8Array.from(b); v1[1] = 1;                     // a v1 song: its spare bytes are not references
+  assert.equal(decodeSong(v1, 4).ref[0].kind, 0);
+  const so = decodeSetobj(null); so.scn[0][1] = { ...so.scn[0][0], used: true, snd: [7, 15, LNP.NONE] };
+  assert.deepEqual(decodeSetobj(encodeSetobj(so)).scn[0][1].snd, [7, 15, LNP.NONE]);
+});
 console.log(`protocol: ${n} tests OK`);

@@ -21,6 +21,7 @@ export function demoObjects(board = 0) {
       Object.assign(s, { used: true, ver: LNP.VER, np: PCOUNT, name: d[0], bpm: d[1], root: d[2], scale: d[3] ? 2 : 1, sig: 0, swing: 0 });
       s.snd = s.snd.map((x, i) => ({ kind: i < 3 ? 1 : i === 3 ? 2 : 0, engine: i < 3 ? i : 0, preset: i, user: 0,
         name: ["BASS", "PAD", "LEAD", "DRUMS", "", "", ""][i], p: new Array(LNP.UP_PMAX).fill(0) }));
+      s.ref = Array.from({ length: LNP.NREF }, (_, i) => (k === 0 && i === 0 ? { kind: LNP.REF_FAC, a: 5, b: 3 } : k === 0 && i === 1 ? { kind: LNP.REF_USR, a: 2, b: 0 } : { kind: 0, a: 0, b: 0 }));
     }
     songs.push(s);
   }
@@ -29,7 +30,7 @@ export function demoObjects(board = 0) {
   const so = decodeSetobj(null);
   so.set.slot = DEMO.map((_, i) => i);
   so.scn[0][1] = { used: true, snd: [0, 1, 0xFF], drum: 1, arp: [0, 0, 0], dry: 0, name: "VERSE", col: 2, fill: 0 };
-  so.scn[0][2] = { used: true, snd: [0, 1, 2], drum: 1, arp: [0, 0, 0], dry: 0, name: "CHORUS", col: 4, fill: 1 };
+  so.scn[0][2] = { used: true, snd: [0, 1, 7], drum: 1, arp: [0, 0, 0], dry: 0, name: "CHORUS", col: 4, fill: 1 };
   so.scn[0][0].name = "INTRO";
   const set = encodeSetobj(so);
   if (board === 1) { const v5 = new Uint8Array(LNP.SETOBJ.sizeFad); v5.set(set); objs.set(LNP.OBJ_SETLIST, v5); }   // (V5: the faders, the factory's)
@@ -84,7 +85,7 @@ export function validObject(id, d) {
     for (let k = 0; k < LNP.SONGS * LNP.SCN; k++) {
       const p = S.scn + k * LNP.SCN_SIZE;
       if (d[p] !== LNP.SCN_USED) continue;
-      for (let t = 0; t < 3; t++) if (d[p + 1 + t] >= LNP.SND && d[p + 1 + t] !== LNP.NONE) return "scene sound";
+      for (let t = 0; t < 3; t++) if (d[p + 1 + t] >= LNP.SNDS && d[p + 1 + t] !== LNP.NONE) return "scene sound";
       for (let j = 0; j < 6; j++) if (d[p + 9 + j] > 127) return "scene name";
       if ((d[p + 15] & 15) > 8 || (d[p + 15] & 0x70)) return "scene colour";
     }

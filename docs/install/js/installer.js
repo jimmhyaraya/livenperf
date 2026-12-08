@@ -5,8 +5,8 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=8697ca9c";
-import { checkPackage, modelOf } from "./pkg.js?v=8697ca9c";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=882aba93";
+import { checkPackage, modelOf } from "./pkg.js?v=882aba93";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -32,6 +32,7 @@ const T = {
     soon: "only with assistance",
     betaT: "Beta testers wanted: LIVEnPERF is new firmware. Install it, play it, and tell us what you find.",
     xiaoWarn: (m) => `Beta. Keep the ${m} connected until the install finishes. If an install on an SMK-37 is cut off halfway, recovering the keyboard needs the XIAO rescue cable (a Seeed XIAO RP2040, a few dollars): it is recommended to have one.`,
+    resumeWarn: (m) => `Beta. Keep the ${m} connected until the install finishes. If it is cut off anyway, switch the keyboard off and on: it comes back in update mode, then press Connect and Install to finish. Last resort, if it does not come back: the XIAO rescue cable.`,
     xiaoLink: "Recovery", xiaoAck: "I understand, and I know where the recovery guide is.",
     found: (t) => `Found: <span class="dev">${t}</span>`,
     foundOurs: "It runs LIVEnPERF (or SLOOP on an FM-1): it will be updated with the package for its model.",
@@ -55,7 +56,7 @@ const T = {
     denied: "MIDI access with SysEx was not allowed. Allow MIDI in the site settings (the icon in the address bar) and press Connect again.",
     notfound: "No unit found. Check that the cable carries data, that no other app uses MIDI, and press Connect again.",
     model: "The connected unit is not the model chosen. Nothing was written.",
-    lost: "The USB connection was lost. Plug it back in (same cable, straight to the computer), press Connect, then Install: the update continues.",
+    lost: "The USB connection was lost. Plug it back in (same cable, straight to the computer; switch the unit off and on if it does not show up), press Connect, then Install: the update continues.",
     stopped: "The unit stopped answering. Plug it back in, press Connect, then Install: the update continues.",
     stopped1: "The unit stopped before writing anything. Press Connect and try again.",
     noloader: "The unit in update mode did not appear. Unplug it, plug it back in, press Connect, then Install: it stays in update mode until it is finished.",
@@ -84,6 +85,7 @@ const T = {
     soon: "solo con asistencia",
     betaT: "Se buscan beta testers: LIVEnPERF es un firmware nuevo. Instálalo, tócalo y cuéntanos lo que encuentres.",
     xiaoWarn: (m) => `Beta. Mantén el ${m} conectado hasta que termine la instalación. Si una instalación en un SMK-37 se corta a medias, recuperar el teclado requiere el cable de rescate XIAO (una Seeed XIAO RP2040, de pocos dólares): se recomienda tener uno.`,
+    resumeWarn: (m) => `Beta. Mantén el ${m} conectado hasta que termine la instalación. Si aun así se corta, apaga y enciende el teclado: vuelve en modo de actualización; presiona Conectar e Instalar para terminar. Último recurso, si no vuelve: el cable de rescate XIAO.`,
     xiaoLink: "Recuperación", xiaoAck: "Entiendo, y sé dónde está la guía de recuperación.",
     found: (t) => `Encontrado: <span class="dev">${t}</span>`,
     foundOurs: "Tiene LIVEnPERF (o SLOOP en un FM-1): se actualizará con el paquete de su modelo.",
@@ -107,7 +109,7 @@ const T = {
     denied: "No se permitió MIDI con SysEx. Permite MIDI en la configuración del sitio (el ícono de la barra de direcciones) y presiona Conectar otra vez.",
     notfound: "No se encontró el equipo. Revisa que el cable sea de datos, que ninguna otra app use MIDI, y presiona Conectar otra vez.",
     model: "El equipo conectado no es el modelo elegido. No se escribió nada.",
-    lost: "Se perdió la conexión USB. Vuelve a conectarlo (mismo cable, directo al computador), presiona Conectar y luego Instalar: la actualización continúa.",
+    lost: "Se perdió la conexión USB. Vuelve a conectarlo (mismo cable, directo al computador; apaga y enciende el equipo si no aparece), presiona Conectar y luego Instalar: la actualización continúa.",
     stopped: "El equipo dejó de responder. Vuelve a conectarlo, presiona Conectar y luego Instalar: la actualización continúa.",
     stopped1: "El equipo se detuvo antes de escribir nada. Presiona Conectar y vuelve a intentarlo.",
     noloader: "No apareció el equipo en modo de actualización. Desconéctalo, vuelve a conectarlo, presiona Conectar y luego Instalar: se queda en modo de actualización hasta terminar.",
@@ -230,13 +232,15 @@ function check() {
   }
   if (!why && m && !m.enabled) { why = t("assisted"); warn = true; }
   const wb = $("warnBox");
-  wb.hidden = !(why === null && m && m.enabled && m.warn === "xiao");
+  wb.hidden = !(why === null && m && m.enabled && (m.warn === "xiao" || m.warn === "resume"));
   if (!wb.hidden) {
-    $("warnT").textContent = t("xiaoWarn", m.name);
+    const must = m.warn === "xiao";            // "resume" (0.8): a cut install comes back by itself; the XIAO is the last resort
+    $("ack").closest("label").hidden = !must;
+    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name);
     $("warnLink").textContent = t("xiaoLink");
     $("warnLink").href = (manifest.recovery || {})[lang] || "../manual/";
     $("ackT").textContent = t("xiaoAck");
-    if (!$("ack").checked) why = "";
+    if (must && !$("ack").checked) why = "";
   }
   msg.hidden = !why;
   msg.className = "msg" + (warn ? " warn" : " err");

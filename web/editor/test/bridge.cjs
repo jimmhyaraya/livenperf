@@ -13,7 +13,7 @@ const assert = require("node:assert/strict");
   await emu.waitForLoadState(); await emu.click("#go"); await p.waitForTimeout(5000);
   assert.match(await p.textContent("#msg"), /^Read:/, "connected and read");
   await p.click("#bNew"); await p.fill("#song input", "UNO"); await p.press("#song input", "Tab");
-  await p.click('button:has-text("Add to set")'); await p.waitForTimeout(300);
+  const add = p.locator('button:has-text("Add to set"):visible:enabled'); if (await add.count()) await add.first().click(); await p.waitForTimeout(300);
   assert.equal(await p.$eval("#bSend", (x) => x.disabled), false, "Send enabled after a new song");
   await p.click("#bSend"); await p.waitForTimeout(2000);
   assert.match(await p.textContent("#msg"), /^Sent:/, "sent");

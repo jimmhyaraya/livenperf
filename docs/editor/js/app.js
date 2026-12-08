@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=21a2873c";
-import { Store } from "./store.js?v=21a2873c";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=21a2873c";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=21a2873c";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=21a2873c";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=21a2873c";
-import * as BK from "./backup.js?v=21a2873c";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, decodeUpBank, encodeUpBank, mapByCount, upName } from "./soundfile.js?v=21a2873c";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=21a2873c";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, rootFromName } from "./samples.js?v=21a2873c";
-import { FM6 } from "./fm6.js?v=21a2873c";
+import { STR } from "./i18n.js?v=077a8e07";
+import { Store } from "./store.js?v=077a8e07";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=077a8e07";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=077a8e07";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=077a8e07";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=077a8e07";
+import * as BK from "./backup.js?v=077a8e07";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, decodeUpBank, encodeUpBank, mapByCount, upName } from "./soundfile.js?v=077a8e07";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=077a8e07";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, rootFromName } from "./samples.js?v=077a8e07";
+import { FM6 } from "./fm6.js?v=077a8e07";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=21a2873c";
+import { SoundEditor, groupsFor } from "./sound.js?v=077a8e07";
 
-export const EDITOR_VERSION = "0.6.0";
+export const EDITOR_VERSION = "0.6.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -214,6 +214,13 @@ function songCard() {
       f(T("swing"), num("swing", 0, 100))));
   return [head, partsCard(k), soundsCard(s)];
 }
+// (0.7) a song's sound 8..16, by reference: "9 FM6 #12" (a factory preset) or "10 USER 3 PADNAME"; null when empty
+function refName(r, i) {
+  if (!r || !r.kind) return null;
+  if (r.kind === LNP.REF_FAC) return `${i + 1} ${(st.info && st.info.engines && st.info.engines[r.a]) || "ENG " + r.a} #${r.b + 1}`;
+  const u = users && users.recs && users.recs[r.a];
+  return `${i + 1} USER ${r.a + 1}${u && u.name ? " " + u.name : ""}`;
+}
 function soundName(s, i) {
   const d = s.snd[i];
   if (!d || d.kind === 0) return null;
@@ -375,7 +382,10 @@ function partsCard(k) {
   const s = st.songs[k], row = st.setobj.scn[k];
   let n = 1;
   while (n < LNP.SCN && row[n].used) n++;                    // (parts 1..n in use, as lnp_scn_count)
-  const sounds = [[LNP.NONE, "— " + T("silent")], ...s.snd.map((_, i) => [i, soundName(s, i) || `${i + 1} ${T("empty")}`])];
+  const sounds = [[LNP.NONE, "— " + T("silent")], ...s.snd.map((_, i) => [i, soundName(s, i) || `${i + 1} ${T("empty")}`]),
+    ...(s.ref || []).map((r, i) => [LNP.SND + i, refName(r, LNP.SND + i)]).filter(([, n]) => n)];
+  // a part on a sound 8..16 the song does not have (or an older editor's unknown value): kept, shown by its number
+  for (const c of row) for (const v of c.snd) if (v !== LNP.NONE && !sounds.some(([k]) => k === v)) sounds.push([v, `${v + 1} ${T("empty")}`]);
   const arps = [[0, T("own")], ...AMODE.map((m, i) => [i + 1, m])];
   const cards = row.slice(0, n).map((c, j) => {
     const col = c.col >= 1 && c.col <= 8 ? c.col - 1 : j % 8;
