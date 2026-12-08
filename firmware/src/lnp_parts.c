@@ -79,13 +79,34 @@ static const lnp_groove_t LNP_GROOVE[] = {
 };
 #define LNP_NGROOVE NELEM(LNP_GROOVE)
 #define LNP_NGALL (LNP_NGROOVE + LNP_UGR)        /* the built-in ones, then USER 1..8 */
-UI_SMALL static const lnp_ugr_t *lnp_ugr(uint32_t i)   /* user groove i, 0: empty */
+/* (0.9) user groove i in the bank (lnp_song.c lnp_lgrh_t): its header, its rows at *rows; 0: none there */
+UI_SMALL static const lnp_lgrh_t *lnp_lgr(uint32_t i, const uint8_t **rows)
 {
-    const lnp_ugr_t *u;
-    if (!lnp_setobj_xip || lnp_setobj_len < LNP_SETOBJ_V2 || i >= LNP_UGR)
+    uint32_t j, at = 0;
+    const lnp_lgrh_t *h;
+    if (!lnp_pbank_xip || i >= LNP_UGR)
         return 0;
+    for (j = 0; j < i; j++)
+        if (lnp_pbank_xip->gh[j].ok == LNP_LGR_OK)
+            at += lnp_pbank_xip->gh[j].nl;
+    h = &lnp_pbank_xip->gh[i];
+    if (h->ok != LNP_LGR_OK || !h->len || h->len > NSTEP || h->nl > DRUM_LANES || at + h->nl > LNP_LGR_ROWS)
+        return 0;
+    *rows = lnp_pbank_xip->pool + at * LNP_LGR_ROW;
+    return h;
+}
+UI_SMALL static uint32_t lnp_ugr(uint32_t i)    /* user groove i's steps, 0: empty (the bank's, or 7.2's of 16) */
+{
+    const uint8_t *r;
+    const lnp_ugr_t *u;
+    if (i >= LNP_UGR)
+        return 0;
+    if (lnp_lgr(i, &r))
+        return lnp_pbank_xip->gh[i].len;
+    if ((lnp_pbank_xip && lnp_pbank_xip->gh[i].ok) || !lnp_setobj_xip || lnp_setobj_len < LNP_SETOBJ_V2)
+        return 0;                                        /* (cleared in the bank: the older one no more) */
     u = &lnp_setobj_xip->ugr[i];
-    return u->len >= 1u && u->len <= 16u ? u : 0;
+    return u->len >= 1u && u->len <= 16u ? u->len : 0u;
 }
 UI_SMALL static void lnp_groove_name(uint32_t g, char *b)   /* groove g (1..LNP_NGALL): "ROCK", "USER 3" */
 {
@@ -97,26 +118,34 @@ UI_SMALL static void lnp_groove_name(uint32_t g, char *b)   /* groove g (1..LNP_
         b[6] = 0;
     }
 }
-/* groove g as cells: 2 bits a step for each lane (cell[lane]), its steps and DIV; 0: nothing there */
-UI_SMALL static uint32_t lnp_groove_cells(uint32_t g, uint32_t *cell, uint32_t *div)
+/* groove g as cells: 2 bits a step for each lane, 16 steps a word (cell[lane][step / 16]), its steps and DIV; 0:
+ * nothing there */
+#define LNP_CELL(c, l, i) (((c)[l][(i) >> 4] >> 2u * ((i) & 15u)) & 3u)
+UI_SMALL static uint32_t lnp_groove_cells(uint32_t g, uint32_t (*cell)[4], uint32_t *div)
 {
     uint32_t r, i, len = 0;
-    memset(cell, 0, sizeof(uint32_t) * DRUM_LANES);
+    memset(cell, 0, sizeof(uint32_t) * 4u * DRUM_LANES);
     if (g >= 1u && g <= LNP_NGROOVE) {
         const lnp_groove_t *gv = &LNP_GROOVE[g - 1u];
         for (r = gv->first; r < (uint32_t)gv->first + gv->n && r < NELEM(LNP_GROW); r++)
             for (i = 0; i < gv->len; i++)
                 if ((LNP_GROW[r].on >> i) & 1u)
-                    cell[LNP_GROW[r].lane % DRUM_LANES] |= (LNP_GROW[r].lvl == LV_HARD ? 3u : LNP_GROW[r].lvl ? 2u : 1u) << 2u * i;
+                    cell[LNP_GROW[r].lane % DRUM_LANES][0] |= (LNP_GROW[r].lvl == LV_HARD ? 3u : LNP_GROW[r].lvl ? 2u : 1u) << 2u * i;
         len = gv->len;
         *div = gv->div;
-    } else if (g > LNP_NGROOVE && g <= LNP_NGALL) {
-        const lnp_ugr_t *u = lnp_ugr(g - LNP_NGROOVE - 1u);
-        if (u) {
+    } else if (g > LNP_NGROOVE && g <= LNP_NGALL && (len = lnp_ugr(g - LNP_NGROOVE - 1u)) != 0u) {
+        const uint8_t *row;
+        const lnp_lgrh_t *h = lnp_lgr(g - LNP_NGROOVE - 1u, &row);
+        if (h) {
+            for (r = 0; r < h->nl; r++, row += LNP_LGR_ROW)
+                for (i = 0; row[0] < DRUM_LANES && i < 16u; i++)
+                    cell[row[0]][i / 4u] |= (uint32_t)row[1u + i] << 8u * (i % 4u);
+            *div = h->div;
+        } else {
+            const lnp_ugr_t *u = &lnp_setobj_xip->ugr[g - LNP_NGROOVE - 1u];
             for (r = 0; r < LNP_UGRL; r++)
                 if (u->lane[r] < DRUM_LANES)
-                    cell[u->lane[r]] |= u->row[r];
-            len = u->len;
+                    cell[u->lane[r]][0] |= u->row[r];
             *div = u->div;
         }
     }
@@ -132,7 +161,7 @@ UI_SMALL static uint32_t lnp_scn_groove(const lnp_scn_t *sc)   /* a scene's groo
 UI_SMALL static void lnp_groove_put(uint32_t g)  /* the drum steps <- groove g (0: emptied) */
 {
     track_t *t = TDRUM;
-    uint32_t cell[DRUM_LANES], div = 2, len = g <= LNP_NGALL ? lnp_groove_cells(g, cell, &div) : 0u, l, i;
+    uint32_t cell[DRUM_LANES][4], div = 2, len = g <= LNP_NGALL ? lnp_groove_cells(g, cell, &div) : 0u, l, i;
     static const uint8_t LV_OF[4] = {LV_NORM, LV_NORM, LV_SOFT, LV_HARD};
     fm1_irq_off();
     memset(t->dstep, 0, sizeof t->dstep);
@@ -140,7 +169,7 @@ UI_SMALL static void lnp_groove_put(uint32_t g)  /* the drum steps <- groove g (
     memset(t->fill, 0, sizeof t->fill);
     for (l = 0; len && l < DRUM_LANES; l++)
         for (i = 0; i < len; i++) {
-            uint32_t v = (cell[l] >> 2u * i) & 3u;
+            uint32_t v = LNP_CELL(cell, l, i);
             if (v) {
                 dstep_t *d = &t->dstep[i];
                 d->on[l >> 3] |= (uint8_t)(1u << (l & 7u));
@@ -197,64 +226,76 @@ UI_SMALL static void lnp_gpv_hear(uint32_t g)
     lnp_groove_put(g);
 }
 
-/* 7.2: the drum steps -> a user groove (its first 16 steps, the 6 sounds with the most hits): the sounds left out */
-UI_SMALL static uint32_t lnp_ugr_from(lnp_ugr_t *u)
+/* (0.9) user groove slot <- the drum steps, all of them (up to 64) and every sound that has a hit (clear: emptied),
+ * into the bank (lnp_song.c lnp_lgrh_t: the grooves' rows packed again). 0 ok, 1 no hits, 2 the flash failed, 3 none,
+ * 4 no room left for its rows */
+UI_SMALL static int lnp_ugr_save(uint32_t slot, int clear)
 {
-    uint32_t len = trk_len(TDRUM) < 16u ? trk_len(TDRUM) : 16u, cnt[DRUM_LANES], l, i, r, used = 0, out = 0;
     static const uint8_t V_OF[4] = {1, 2, 2, 3};          /* LV_NORM GHOST SOFT HARD -> 1 2 2 3 */
-    memset(u, 0, sizeof *u);
-    memset(u->lane, 0xFF, sizeof u->lane);
-    u->len = (uint8_t)len;
-    u->div = (uint8_t)TDRUM->p[P_SDIV];
-    for (l = 0; l < DRUM_LANES; l++)
-        for (i = 0, cnt[l] = 0; i < len; i++)
-            cnt[l] += dstep_has(&TDRUM->dstep[i], l) ? 1u : 0u;
-    for (r = 0; r < LNP_UGRL; r++) {                     /* the busiest sound left, each time */
-        uint32_t best = DRUM_LANES;
-        for (l = 0; l < DRUM_LANES; l++)
-            if (cnt[l] && (best == DRUM_LANES || cnt[l] > cnt[best]))
-                best = l;
-        if (best == DRUM_LANES)
-            break;
-        u->lane[r] = (uint8_t)best;
-        for (i = 0; i < len; i++)
-            if (dstep_has(&TDRUM->dstep[i], best))
-                u->row[r] |= (uint32_t)V_OF[dstep_lvl(&TDRUM->dstep[i], best) & 3u] << 2u * i;
-        cnt[best] = 0;
-        used++;
-    }
-    for (l = 0; l < DRUM_LANES; l++)
-        out += cnt[l] ? 1u : 0u;
-    return used ? out : 0xFFu;                           /* (0xFF: no hit at all) */
-}
-/* user groove slot <- the drum steps (clear: emptied), with the setlist. 0 ok, 1 no hits, 2 the flash failed, 3 none */
-UI_SMALL static int lnp_ugr_save(uint32_t slot, int clear, uint32_t *out)
-{
-    lnp_ugr_t u;
-    lnp_setobj_t *o;
+    lnp_pbank_t *bk = (lnp_pbank_t *)lnp_stage_buf();
+    uint8_t nr[DRUM_LANES * LNP_LGR_ROW];
+    uint32_t len = trk_len(TDRUM), nl = 0, l, i, j, at = 0;
     int rc = 3;
-    *out = 0;
     if (slot >= LNP_UGR)
         return 1;
-    if (clear) {
-        memset(&u, 0, sizeof u);
-    } else if ((*out = lnp_ugr_from(&u)) == 0xFFu) {
-        *out = 0;
-        return 1;
+    memset(nr, 0, sizeof nr);
+    for (l = 0; !clear && l < DRUM_LANES; l++) {
+        uint8_t *row = nr + nl * LNP_LGR_ROW, any = 0;
+        for (i = 0; i < len && i < NSTEP; i++)
+            if (dstep_has(&TDRUM->dstep[i], l)) {
+                row[1u + i / 4u] |= (uint8_t)(V_OF[dstep_lvl(&TDRUM->dstep[i], l) & 3u] << 2u * (i % 4u));
+                any = 1;
+            }
+        if (any)
+            row[0] = (uint8_t)l, nl++;
     }
-    o = lnp_set_stage();
-    if (lnp_cur < LNP_SONGS)
-        memcpy(o->scn[lnp_cur], lnp_scn, sizeof lnp_scn);
-    o->ugr[slot] = u;
+    if (!clear && !nl)
+        return 1;
+    if (lnp_pbank_xip)
+        memcpy(bk, lnp_pbank_xip, sizeof *bk);
+    else
+        memset(bk, 0, sizeof *bk);
+    memset(bk->pool, 0, sizeof bk->pool);
+    for (j = 0; j < LNP_UGR; j++) {
+        const uint8_t *src = nr;
+        uint32_t n = nl;
+        if (j == slot) {
+            bk->gh[j].ok = clear ? LNP_LGR_CLR : LNP_LGR_OK;
+            bk->gh[j].len = (uint8_t)(clear ? 0u : len);
+            bk->gh[j].div = (uint8_t)(clear ? 0 : TDRUM->p[P_SDIV]);
+            bk->gh[j].nl = (uint8_t)(clear ? 0u : nl);
+            if (clear)
+                continue;
+        } else if (lnp_lgr(j, &src)) {
+            n = lnp_pbank_xip->gh[j].nl;
+        } else {
+            if (bk->gh[j].ok == LNP_LGR_OK)              /* (damaged: dropped) */
+                memset(&bk->gh[j], 0, sizeof bk->gh[j]);
+            continue;
+        }
+        if (at + n > LNP_LGR_ROWS)
+            return 4;
+        memcpy(bk->pool + at * LNP_LGR_ROW, src, n * LNP_LGR_ROW);
+        at += n;
+    }
 #if FELUCCA_FLASH
     if (flash_ok)
-        rc = lnp_st_save(OBJ_SETLIST, o, sizeof *o) ? 2 : 0;
+        rc = lnp_st_save(OBJ_PATS, bk, sizeof *bk) ? 2 : 0;
 #endif
-    lnp_setobj_find();
-    lnp_set_dirty = 0;
+    lnp_pbank_find();
     if (lnp_groove_now == LNP_NGROOVE + 1u + slot)
-        lnp_groove_now = 0xFEu, lnp_grv_ld = (uint8_t)(LNP_NGROOVE + 1u + slot);                          /* (the scenes write it again, as it is now) */
+        lnp_groove_now = 0xFEu, lnp_grv_ld = (uint8_t)(LNP_NGROOVE + 1u + slot);   /* (the scenes write it again, as it is now) */
     return rc;
+}
+/* (0.9) the grooves' rows in use (of LNP_LGR_ROWS) */
+UI_SMALL static uint32_t lnp_lgr_rows(void)
+{
+    uint32_t j, n = 0;
+    const uint8_t *r;
+    for (j = 0; j < LNP_UGR; j++)
+        if (lnp_lgr(j, &r))
+            n += lnp_pbank_xip->gh[j].nl;
+    return n;
 }
 static uint8_t lnp_grv_sel = 1;                          /* GROOVES: the groove under KNOB 1 (1..LNP_NGALL) */
 

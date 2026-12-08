@@ -126,7 +126,7 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
             up_name(r->a, nm);
         else
             str_cpy(nm, ENGINES[r->a]->presets[r->b].name, sizeof nm);
-        LNP_CUTN(nm, 8);
+        lnp_fitn(nm, 8);
         str_cpy(b, nm, 9);
         return;
     }
@@ -137,7 +137,7 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
         str_cpy(b, "--", 9);
         if (k == lnp_cur && i < NPART) {                 /* (an empty sound a track has taken, QA D2: the track's) */
             trk_short_name(i, nm);
-            LNP_CUTN(nm, 8);
+            lnp_fitn(nm, 8);
             str_cpy(b, nm, 9);
         }
         return;
@@ -248,10 +248,10 @@ UI_SMALL static void lnp_row(int32_t y, const char *tag, const char *nm, int sel
 }
 
 /* the list over the columns: the setlist (GR_LSET) or the songs (GR_LLIB); SONG (GR_LSONG): the song loaded */
-UI_SMALL static void lnp_graph_grv(void) /* 7.2: the groove under KNOB 1, a row a sound */
+UI_SMALL static void lnp_graph_grv(void) /* 7.2: the groove under KNOB 1, a row a sound (0.9: up to 64 steps, 16 sounds) */
 {
     char nm[13];
-    uint32_t cell[DRUM_LANES], div = 2, len = lnp_groove_cells(lnp_grv_sel, cell, &div), l, i, y = 22;
+    uint32_t cell[DRUM_LANES][4], div = 2, len = lnp_groove_cells(lnp_grv_sel, cell, &div), l, i, n = 0, y = 20, rh, w;
     lnp_groove_name(lnp_grv_sel, nm);
     cv_text(14, 2, &FONT_S, nm, lnp_grv_sel > LNP_NGROOVE ? C_AMB : C_HI);
     if (!len) {
@@ -262,17 +262,22 @@ UI_SMALL static void lnp_graph_grv(void) /* 7.2: the groove under KNOB 1, a row 
     fmt_int(nm, (int32_t)len);
     str_cpy(nm + str_len(nm), " x ", 4);
     str_cpy(nm + str_len(nm), N_SDIV[div % NELEM(N_SDIV)], 5);
-    cv_text(150, 2, &FONT_S, nm, C_DIM);
-    for (l = 0; l < DRUM_LANES && y < 100u; l++) {
-        if (!cell[l])
+    cv_text(236 - text_w(&FONT_S, nm), 2, &FONT_S, nm, C_DIM);
+    for (l = 0; l < DRUM_LANES; l++)
+        n += (cell[l][0] | cell[l][1] | cell[l][2] | cell[l][3]) != 0u;
+    rh = n > 6u ? 80u / n : 13u;                         /* (the rows' height: all the sounds in 80 px) */
+    w = 192u / (len > 16u ? (len + 15u) / 16u * 16u : 16u);   /* (the steps across 192 px: 12, 6, 4 or 3) */
+    for (l = 0; l < DRUM_LANES; l++) {
+        if (!(cell[l][0] | cell[l][1] | cell[l][2] | cell[l][3]))
             continue;
-        cv_text(4, (int32_t)y - 3, &FONT_S, LANE_SHORT[l], C_GRAY);
+        if (rh >= 9u)
+            cv_text(4, (int32_t)y - 3, &FONT_S, LANE_SHORT[l], C_GRAY);
         for (i = 0; i < len; i++) {
-            uint32_t v = (cell[l] >> 2u * i) & 3u;
-            cv_rect(48 + (int32_t)i * 12, (int32_t)y, 10, 8, v == 3u ? C_WHITE : v == 2u ? TE_COL[1] : v ? TE_COL[3] :
-                    (i % 4u) ? C_DIM : C_GRAY);
+            uint32_t v = LNP_CELL(cell, l, i);
+            cv_rect(46 + (int32_t)(i * w), (int32_t)y, (int32_t)(w > 3u ? w - 2u : w - 1u), (int32_t)(rh > 9u ? 8u : rh - 1u),
+                    v == 3u ? C_WHITE : v == 2u ? TE_COL[1] : v ? TE_COL[3] : (i % 16u) == 0u ? C_GRAY : (i % 4u) ? C_DIM : C_GRAY);
         }
-        y += 13;
+        y += rh;
     }
     return;
 }
@@ -680,7 +685,7 @@ UI_SMALL static void lnp_graph_scn(uint32_t g) /* the scenes: tracks 1..3's soun
             }
             if (v != nm)
                 str_cpy(nm, v, sizeof nm);
-            LNP_CUTN(nm, 5);
+            lnp_fitn(nm, 7);                       /* (0.9: 7 letters in the 60 px column) */
             cv_text(64 + 60 * (int32_t)t, y, &FONT_S, nm, LNP_INK(on ? C_HI : C_DIM));
         }
 #undef LNP_INK
@@ -731,7 +736,7 @@ UI_SMALL static void lnp_graph(uint32_t g)
         cv_text(14, 22, &FONT_S, "ASKED FOR COMES ON THE BAR", C_HI);
         cv_text(14, 44, &FONT_S, "COUNT IN: A BAR OF CLICKS", C_GRAY);
         cv_text(14, 62, &FONT_S, "BEFORE PLAY", C_GRAY);
-        cv_text(14, 84, &FONT_S, "PARTS OFF: A SONG, ITS SOUNDS", C_DIM);
+        cv_text(14, 84, &FONT_S, "PARTS OFF: SONGS ONLY", C_DIM);
         break;
     case GR_LSETUP:                                      /* the menu's door: what is behind it */
         cv_text(14, 4, &FONT_S, lnp_bw("SAVE: OPEN THE SETUP"), C_HI);
@@ -872,8 +877,8 @@ UI_SMALL static void lnp_cols_snd(void)
     u[0] = 'T', u[1] = (char)('1' + song.sel), u[2] = 0;
     if (is_drum(TSEL))
         str_cpy(u, "DR", sizeof u);
-    draw_column(1, "TRACK", u, "", C_HI, -1, ICON_NONE);   /* (where TO and STORE go: the selected track; shown, not
-                                                             * turned: no knob icon, Jim J2) */
+    draw_column(1, "TRACK", u, "", VAL(1u), -1, ICON_AUTO);   /* (where TO and STORE go: the selected track; 0.9, Jim on
+                                                             * the Pro: KNOB 2 turns it, as ALGORITHM) */
     {                                                /* LEVEL: the sound's, where a track plays it */
         uint32_t h = on ? lnp_snd_trk(lnp_snd_sel) : NTRK;
         const char *un = "";
@@ -1298,7 +1303,7 @@ UI_SMALL static char lnp_char_step(char ch, int32_t steps)
 UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* GROOVE, LOAD (into the drum steps), SAVE (from them), CLEAR */
 {
     int user = lnp_grv_sel > LNP_NGROOVE, rc;
-    uint32_t us = user ? lnp_grv_sel - LNP_NGROOVE - 1u : 0u, out = 0;
+    uint32_t us = user ? lnp_grv_sel - LNP_NGROOVE - 1u : 0u;
     lnp_gen++;
     if (slot == 0u) {
         lnp_grv_sel = (uint8_t)clamp((int32_t)lnp_grv_sel + steps, 1, (int32_t)LNP_NGALL);
@@ -1324,11 +1329,11 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* GROOVE, LOAD 
             ui_message("SAVE INTO USER 1-8");
         } else if (lnp_armed(0xDAu, "SAVE GROOVE")) {
             lnp_gpv_end(1);                          /* (the steps as they were, not the one heard) */
-            rc = lnp_ugr_save(us, 0, &out);
-            ui_message(rc == 1 ? "NO DRUM HITS" : rc ? "SAVE FAILED" : out ? "SAVED: 6 SOUNDS KEPT" : "GROOVE SAVED");
+            rc = lnp_ugr_save(us, 0);
+            ui_message(rc == 1 ? "NO DRUM HITS" : rc == 4 ? "GROOVES FULL: CLEAR ONE" : rc ? "SAVE FAILED" : "GROOVE SAVED");
         }
     } else if (slot == 3u && user && lnp_ugr(us) && lnp_armed(0xDBu, "CLEAR GROOVE")) {
-        rc = lnp_ugr_save(us, 1, &out);
+        rc = lnp_ugr_save(us, 1);
         ui_message(rc ? "CLEAR FAILED" : "GROOVE CLEARED");
     }
     return;
@@ -1696,6 +1701,12 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
             if (lnp_pv.on && lnp_pv.trk == h)
                 lnp_pv.p[P_LEVEL] = v;               /* (browsing on it: kept when it is given back) */
         }
+    } else if (slot == 1u && !lnp_act_run) {         /* (0.9, Jim on the Pro: KNOB 2 the TRACK its column shows, as
+                                                     * ALGORITHM; TO is KNOB 4's, SAVE) */
+        lnp_pv_end(1);
+        if (lnp_pv_osel)
+            lnp_pv_keys(LNP_SND_EMPTY);
+        track_select((uint32_t)clamp((int32_t)song.sel + (steps > 0 ? 1 : -1), 0, NTRK - 1));
     } else if (steps <= 0) {
         return;
     } else if (lnp_pv_osel) {                        /* (a track lent to the keys: TO loads into it, kept; */
@@ -1773,7 +1784,7 @@ UI_SMALL static void lnp_knob_scn(uint32_t g, uint32_t slot, int32_t steps)
         return;
     }
     if (sc >= n) {                                   /* NEW: SAVE makes it (lnp_level_down), no knob does */
-        ui_message("NEW PART: PRESS SAVE");
+        ui_message("SAVE ADDS A PART");
         return;
     }
     if (g == GR_LSCN) {                              /* TRK 1..3: "--" or one of the song's synth sounds */

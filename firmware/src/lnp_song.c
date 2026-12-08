@@ -190,7 +190,7 @@ static const lnp_song_t *lnp_bank_xip[LNP_BANKS];
 /* (0.9, Jim 2026-12-08) the pattern bank: PAT patterns of up to 64 events (P01..P48), one storage object (OBJ_PATS),
  * shared by the songs' sounds (lnp_song_t pref[]). A pattern edited that other sounds use is stored as a new one; one
  * deleted: its sounds play their own first 16 (pat[]). A slot is taken again only once no sound points at it */
-#define LNP_NPAT 48u
+#define LNP_NPAT 24u                             /* (Jim 2026-12-08: 24 are plenty; the rest for the grooves) */
 #define LNP_PAT_USED 0x50u
 typedef struct {
     uint8_t used, len;                           /* LNP_PAT_USED; events */
@@ -198,9 +198,24 @@ typedef struct {
     uint8_t rsv[6];
     uint8_t ev[ARP_PATN];                        /* as arp_pat (lnp_seq.h) */
 } lnp_patrec_t;
+/* (0.9, Jim 2026-12-08) the user grooves of up to 64 steps and the 16 sounds, kept beside the patterns: each groove
+ * a header (its steps, DIV, the rows it holds) and its rows one after another in the pool, groove 0's first; a row
+ * the sound (lane) and its 64 steps, 2 bits each (0 none, 1 NORM, 2 SOFT, 3 HARD). Only the sounds it uses are kept:
+ * the pool holds LNP_LGR_ROWS rows for all 8. ok 0: never written here (the setlist object's 16-step one is read);
+ * LNP_LGR_OK this one; LNP_LGR_CLR cleared (the older one no more) */
+#define LNP_LGR_OK 0x6Bu
+#define LNP_LGR_CLR 0x6Cu
+#define LNP_LGR_ROW 17u
+#define LNP_LGR_ROWS 111u
+typedef struct {
+    uint8_t ok, len, div, nl;
+} lnp_lgrh_t;
 typedef struct {
     lnp_patrec_t p[LNP_NPAT];
+    lnp_lgrh_t gh[LNP_UGR];
+    uint8_t pool[LNP_LGR_ROWS * LNP_LGR_ROW];
 } lnp_pbank_t;
+_Static_assert(DRUM_LANES == 16 && NSTEP == 64, "a user groove's row: 16 lanes, 64 steps");
 _Static_assert(sizeof(lnp_pbank_t) <= ST_PAYLOAD_MAX, "the pattern bank: one storage object");
 static const lnp_pbank_t *lnp_pbank_xip;
 static const lnp_setobj_t *lnp_setobj_xip;      /* the setlist object in flash (with the scenes), 0: none / old */

@@ -114,6 +114,8 @@ static void lnp_on_tracks_head(uint32_t *head, int32_t sect);   /* ui_studio.c *
 static void lnp_on_tracks_vals(const track_t *t, char (*v)[8], int32_t *ratio);
 static int lnp_on_drum_input(uint32_t home);
 static void lnp_drum_leave(void);
+static void lnp_grid_len(void);                                 /* (0.9) GRID: OCT+ the LEN */
+static void lnp_knob_pat(uint32_t slot, int32_t steps);         /* (0.9) ARP PAT: REC arms it too (lnp_pages.c) */
 static int lnp_on_tap_tempo(void);                              /* ui_layers.c */
 static int lnp_on_tracks_knob(uint32_t *slot, int32_t steps);   /* ui_input.c */
 static int lnp_on_edit_param(const page_t *pg, uint32_t slot, int32_t steps);

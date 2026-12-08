@@ -136,7 +136,7 @@ UI_SMALL static void lnp_head_state(void)
             str_cpy(t + 2, "PART ", 6), fmt_int(t + 7, (int32_t)lnp_qscn + 1);
     } else if (lnp_cue != LNP_NONE) {
         lnp_name(lnp_cue, nm);
-        LNP_CUTN(nm, 6);
+        lnp_fitn(nm, 6);
         str_cpy(t, "> ", sizeof t);
         str_cpy(t + 2, nm, sizeof t - 2);
     } else if (song.octave) {
@@ -249,7 +249,7 @@ UI_SMALL static void lnp_stage_draw(void)
                                                          * blinking, in its colour (END in red) */
             char wn[13];
             int e = lnp_end_s != LNP_S_NONE;
-            LNP_CUTN(nm, 9);
+            lnp_fitn(nm, 9);
             cv_text(60 - (int32_t)text_w(&FONT_S, nm) / 2, 71, &FONT_S, nm, C_BLACK);
             if (e)
                 str_cpy(wn, "> END", sizeof wn);
@@ -273,7 +273,7 @@ UI_SMALL static void lnp_stage_draw(void)
         if (trk[i].p[P_MUTE])                            /* left out) */
             continue;
         trk_short_name(i, nm);
-        LNP_CUTN(nm, w);
+        lnp_fitn(nm, w);
         if (x + text_w(&FONT_S, nm) > 236u) {
             LNP_CUT("omit", nm, (int32_t)x, 236);
             break;
@@ -993,7 +993,7 @@ UI_SMALL static int lnp_save_tap(void)
         ui.confirm = 0;
         song.seq_mode = 0;
     } else {
-        ui_message("HOLD SAVE: SAVE SONG");
+        ui_message("HOLD SAVE TO SAVE");
     }
     return 1;
 }

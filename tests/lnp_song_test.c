@@ -55,6 +55,12 @@ static void scn_knob(uint32_t g, uint32_t slot, int32_t steps)
         lnp_level_down(GR_LSCN);
     lnp_knob(g, slot, steps);
 }
+static void snd_to(void)                                 /* SOUNDS: TO (KNOB 4's, SAVE; 0.9: KNOB 2 the track) */
+{
+    lnp_act_run = 1;
+    lnp_knob(GR_LSND, 1, 1);
+    lnp_act_run = 0;
+}
 static void wheel(int32_t d)                              /* a PRESETS detent, then past the wheel's pause */
 {
     encs[panel.enc[EN_PRESET]] += d;
@@ -565,7 +571,7 @@ int main(void)
         CHECK(cur_page()->graph == GR_LSND, "EDIT, HOME: up to SOUNDS (the tree, not TRACKS)");
         press(B_SAVE);
         press(B_SAVE);
-        CHECK(strcmp(ui.msg, "HOLD SAVE: SAVE SONG") == 0, "EDIT, SAVE: how to save (%s)", ui.msg);
+        CHECK(strcmp(ui.msg, "HOLD SAVE TO SAVE") == 0, "EDIT, SAVE: how to save (%s)", ui.msg);
         go_home();
         lnp_stage = 1;
         lnp_pos = 0;
@@ -1254,8 +1260,7 @@ int main(void)
         CHECK(s12->snd[4].kind == LNP_SND_PART && s12->snd[4].engine == 5 && lnp_tsnd[0] == 4 && s12->snd[0].engine == 1,
               "SOUNDS > STORE: sound 5 = track 1's, sound 1 kept (tsnd %u)", lnp_tsnd[0]);
         lnp_snd_sel = 0;                                 /* TO: sound 1 back into track 1 */
-        lnp_knob(GR_LSND, 1, 1);
-        lnp_knob(GR_LSND, 1, 1);
+        snd_to();
         CHECK(trk[0].eng_req == 1 && lnp_tsnd[0] == 0, "SOUNDS > TO: sound 1 into track 1 (%u)", trk[0].eng_req);
         {                                                /* SOUNDS, KNOB 1: heard while browsing, given back */
             open_page(GR_LSND);
@@ -1291,8 +1296,7 @@ int main(void)
             CHECK(trk[0].eng_req == 6 && !lnp_pv.on, "SOUNDS left: track 1 given back (%u)", trk[0].eng_req);
             open_page(GR_LSND);
             lnp_knob(GR_LSND, 0, 4);
-            lnp_knob(GR_LSND, 1, 1);
-            lnp_knob(GR_LSND, 1, 1);
+            snd_to();
             go_home();
             lnp_poll();
             CHECK(trk[0].eng_req == 5 && lnp_tsnd[0] == 4, "TO after browsing: kept (%u, tsnd %u)", trk[0].eng_req,
@@ -1307,8 +1311,7 @@ int main(void)
                   (unsigned)cur_fam(), trk[0].eng_req, lnp_tsnd[0], ui.msg);
             open_page(GR_LSND);                          /* (as before: sound 7 cleared, sound 1 on track 1) */
             lnp_knob(GR_LSND, 0, -4);
-            lnp_knob(GR_LSND, 1, 1);
-            lnp_knob(GR_LSND, 1, 1);
+            snd_to();
             lnp_knob(GR_LSND, 0, 6);
             lnp_knob(GR_LSND, 3, 1);
             lnp_knob(GR_LSND, 3, 1);
@@ -1321,8 +1324,7 @@ int main(void)
             lnp_knob(GR_LSND, 6, 1);
             CHECK(strcmp(ui.msg, "SOUND INIT") == 0 && trk[0].eng_req == 1 && !lnp_pv.on, "SOUNDS > INIT: SAVE again inits (%s)",
                   ui.msg);
-            lnp_knob(GR_LSND, 1, 1);                     /* (sound 1 back on track 1) */
-            lnp_knob(GR_LSND, 1, 1);
+            snd_to();                     /* (sound 1 back on track 1) */
             lnp_snd_sel = 0;
             CHECK(lnp_put_snd(8, 0) == 0 && lnp_snd_kind(lnp_song(12), 8) == LNP_SND_PART &&
                   lnp_snd_kind(lnp_song(12), 5) == LNP_SND_EMPTY, "(0.9) sound 9 a reference, sound 6 free");
@@ -1335,8 +1337,7 @@ int main(void)
                   "SOUNDS, SAVE on sound 9 (a reference): a copy in 6 edited, 9 kept (tsnd %u, %s)", lnp_tsnd[0], ui.msg);
             open_page(GR_LSND);
             lnp_knob(GR_LSND, 0, -8);
-            lnp_knob(GR_LSND, 1, 1);
-            lnp_knob(GR_LSND, 1, 1);
+            snd_to();
             CHECK(lnp_tsnd[0] == 0 && lnp_put_snd(5, LNP_NONE) == 0 && lnp_put_snd(8, LNP_NONE) == 0 &&
                   lnp_snd_kind(lnp_song(12), 5) == LNP_SND_EMPTY && lnp_snd_kind(lnp_song(12), 8) == LNP_SND_EMPTY,
                   "and back as it was (tsnd %u)", lnp_tsnd[0]);
@@ -1550,11 +1551,13 @@ int main(void)
             lnp_knob(GR_LGRV, 2, 1);
             CHECK(!lnp_gpv.on && (TDRUM->dstep[1].on[1] & (1u << 5)) && lnp_groove_now == 0xFEu,
                   "SAVE: the drum steps given back first (the shaker)");
-            CHECK(lnp_ugr(0) && lnp_ugr(0)->len == 16u && lnp_ugr(0)->lane[0] == 4u, "USER 1 saved, the hat the busiest");
+            CHECK(lnp_ugr(0) == 16u && lnp_pbank_xip && lnp_pbank_xip->gh[0].ok == LNP_LGR_OK, "USER 1 saved (16 steps), in the bank");
             {
-                uint32_t cell[DRUM_LANES], div = 0, len = lnp_groove_cells(LNP_NGROOVE + 1u, cell, &div);
-                CHECK(len == 16u && div == 2u && (cell[0] & 3u) == 1u && ((cell[13] >> 2) & 3u) == 2u && (cell[2] >> 8 & 3u) == 1u,
+                uint32_t cell[DRUM_LANES][4], div = 0, len = lnp_groove_cells(LNP_NGROOVE + 1u, cell, &div);
+                CHECK(len == 16u && div == 2u && LNP_CELL(cell, 0, 0) == 1u && LNP_CELL(cell, 13, 1) == 2u && LNP_CELL(cell, 2, 4) == 1u,
                       "USER 1: the kick, the soft shaker, the snare as played");
+                CHECK(lnp_pbank_xip->gh[0].nl == lnp_lgr_rows() && lnp_lgr_rows() >= 4u, "USER 1: every sound with a hit kept (%u rows)",
+                      (unsigned)lnp_lgr_rows());
             }
             lnp_scn_sel = 1;
             scn_knob(GR_LSCN2, 1, -40);
@@ -1563,12 +1566,59 @@ int main(void)
                   "scene 2: DRUMS USER 1, written (shaker on step 2)");
             frames(120);
             lnp_boot();
-            CHECK(lnp_ugr(0) && lnp_ugr(0)->lane[0] == 4u, "power cycle: USER 1 kept");
+            CHECK(lnp_ugr(0) == 16u, "power cycle: USER 1 kept");
             lnp_load_now(12);
             lnp_grv_sel = LNP_NGROOVE + 1u;
             lnp_knob(GR_LGRV, 3, 1);
             lnp_knob(GR_LGRV, 3, 1);
             CHECK(!lnp_ugr(0), "USER 1 cleared");
+            {   /* 0.9 (Jim 2026-12-08): the GRID's LEN, 1-4 pages (OCT+), a groove of 64 steps, the 16 sounds; full */
+                uint32_t cell[DRUM_LANES][4], div = 0, j, l, full = 0;
+                static track_t keep;                              /* (the drums as they were, after) */
+                uint8_t gn = lnp_groove_now, gl = lnp_grv_ld;
+                keep = *TDRUM;
+                lnp_groove_put(1);
+                CHECK(trk_len(TDRUM) == 16u, "ROCK: 16 steps");
+                lnp_grid_len();
+                CHECK(trk_len(TDRUM) == 32u && !strcmp(ui.msg, "LEN 2 PAGES"), "OCT+: LEN 2 pages (%s)", ui.msg);
+                lnp_grid_len();
+                lnp_grid_len();
+                CHECK(trk_len(TDRUM) == 64u, "OCT+ twice more: 4 pages");
+                dstep_set(&TDRUM->dstep[50], 9, LV_HARD, 0);
+                lnp_grid_len();
+                CHECK(trk_len(TDRUM) == 16u && dstep_has(&TDRUM->dstep[50], 9), "OCT+ after 4: 1 page, page 4 kept hidden");
+                lnp_grid_len();
+                lnp_grid_len();
+                lnp_grid_len();
+                CHECK(lnp_ugr_save(1, 0) == 0 && lnp_ugr(1) == 64u, "USER 2: 64 steps saved");
+                CHECK(lnp_groove_cells(LNP_NGROOVE + 2u, cell, &div) == 64u && LNP_CELL(cell, 9, 50) == 3u && LNP_CELL(cell, 0, 0) == 1u,
+                      "USER 2: step 51's hard hit (lane 9), the kick");
+                lnp_groove_put(0);
+                lnp_groove_put(LNP_NGROOVE + 2u);
+                CHECK(trk_len(TDRUM) == 64u && dstep_has(&TDRUM->dstep[50], 9) && dstep_lvl(&TDRUM->dstep[50], 9) == LV_HARD,
+                      "USER 2 into the steps: 64, the hit on 51");
+                for (l = 0; l < DRUM_LANES; l++)                    /* every sound on the first step */
+                    dstep_set(&TDRUM->dstep[0], l, LV_NORM, 0);
+                for (j = 0; j < LNP_UGR; j++)
+                    full |= j != 1u && lnp_ugr_save(j, 0) == 4;
+                CHECK(full && lnp_ugr(1) == 64u && lnp_lgr_rows() <= LNP_LGR_ROWS, "8 grooves of 16 sounds: GROOVES FULL, USER 2 kept (%u rows)",
+                      (unsigned)lnp_lgr_rows());
+                for (j = 0; j < LNP_UGR; j++)
+                    lnp_ugr_save(j, 1);
+                CHECK(!lnp_ugr(1) && !lnp_ugr(7) && !lnp_lgr_rows(), "all cleared");
+                lnp_groove_put(0);
+                lnp_drec = (uint8_t)(1u << TRK_DRUM);            /* the GRID's REC: a hit played is written */
+                song.playing = 1;
+                drum_input(6, LV_NORM, 0, 1);
+                for (j = 0, l = 0; j < NSTEP; j++)
+                    l |= dstep_has(&TDRUM->dstep[j], 6);
+                song.playing = 0;
+                CHECK(l, "GRID REC: the hit recorded into the steps");
+                lnp_poll();
+                CHECK(!lnp_drec, "GRID REC: off once off the GRID");
+                *TDRUM = keep;
+                lnp_groove_now = gn, lnp_grv_ld = gl;
+            }
             open_page(GR_LGRV);                          /* KNOB 1 heard, GROOVES left: the steps given back */
             {
                 dstep_t keep = TDRUM->dstep[1];
@@ -2334,7 +2384,7 @@ int main(void)
                     fo = st_sector(o, c);
         CHECK(fo != 0, "a copy not written yet");
         nor[fo] = 0x55, nor[fo + 1] = 0xAA, nor[fo + 2] = 0xAA, nor[fo + 3] = 0x55;
-        sc0 = st_crc32(nor + 0xA0000u, 0xDC000u - 0xA0000u);
+        sc0 = st_crc32(nor + 0xA0000u, 0xDB000u - 0xA0000u);
         press(B_SAVE);
         CHECK(strcmp(ui.msg, "SAVE AGAIN: ERASE ALL") == 0 && !lnp_fac_t, "FACTORY: SAVE once asks (%s)", ui.msg);
         flash_ok = 0;                                    /* (a part not known: nothing erased, said; Auditor F2) */
@@ -2359,7 +2409,7 @@ int main(void)
         for (o = 0, c = 0; o < OBJ_COUNT; o++)
             c += st_current(o, &h) >= 0;
         CHECK(c == 0, "FACTORY: no object left (%u)", c);
-        sc1 = st_crc32(nor + 0xA0000u, 0xDC000u - 0xA0000u);
+        sc1 = st_crc32(nor + 0xA0000u, 0xDB000u - 0xA0000u);   /* (0.9: 0xDB000, the pattern bank's copy B, a store) */
         CHECK(nor[fo] == 0x55 && nor[fo + 1] == 0xAA && nor[fo + 3] == 0x55, "FACTORY: a sector not the store's: kept");
         CHECK(sc0 == sc1, "FACTORY: the user samples kept");
         CHECK(settings.magic == 0 && lnp_rst.magic == LNP_FAC_MAGIC, "FACTORY: the theme, LOW CUT as new (Auditor F1) (%x %x)", (unsigned)settings.magic, (unsigned)lnp_rst.magic);

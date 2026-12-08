@@ -130,6 +130,20 @@ UI_SMALL static int lnp_bk_pats_ok(const lnp_pbank_t *b, uint32_t n)   /* (0.9) 
         if (st > ARP_PSTEPS)
             return 0;
     }
+    for (i = 0, st = 0; i < LNP_UGR; i++) {             /* the grooves: their headers, their rows in the pool */
+        const lnp_lgrh_t *h = &b->gh[i];
+        if (h->ok != LNP_LGR_OK) {
+            if (h->ok && h->ok != LNP_LGR_CLR)
+                return 0;
+            continue;
+        }
+        if (!h->len || h->len > NSTEP || h->div >= NDIV_STEP || !h->nl || h->nl > DRUM_LANES || st + h->nl > LNP_LGR_ROWS)
+            return 0;
+        for (j = 0; j < h->nl; j++)
+            if (b->pool[(st + j) * LNP_LGR_ROW] >= DRUM_LANES)
+                return 0;
+        st += h->nl;
+    }
     return 1;
 }
 UI_SMALL static const uint8_t *lnp_on_bk_obj(uint32_t id, uint32_t *len)   /* 0: not ours */

@@ -114,6 +114,8 @@ static void lnp_on_ext_pad(uint32_t k, uint32_t v)
         lnp_pp_note[p] = (uint8_t)(d + 1u), lnp_pp_drum |= (uint16_t)(1u << p);
         drum_input(d, lvl, 0, 1);
         midi_out_note(trk_midi_ch(TRK_DRUM), (uint32_t)LANE_NOTE[d], lvl_vel(lvl, 100));
+        if (lnp_grid_shown() && drum_lane != d)          /* (0.9) the GRID: the pad's sound under KNOB 1 too */
+            drum_lane = (uint8_t)d, ui.force = 1;
         return;
     }
     n = scale_up(t, lnp_pp_root(t), d);

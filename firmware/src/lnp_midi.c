@@ -248,6 +248,14 @@ UI_SMALL static void lnp_poll(void)
                 lnp_hush &= (uint8_t)~(1u << t);
             }
     }
+    {                                                    /* (0.9) the GRID's REC: off once the song stops, or off */
+        static uint8_t pl;                               /* the GRID (the track, the page, Show) */
+        if (lnp_drec && (!lnp_grid_shown() || (pl && !song.playing))) {
+            lnp_drec = 0;
+            ui.force = 1;
+        }
+        pl = lnp_drec && song.playing;
+    }
     {                                                    /* (0.9, Jim 2026-12-08) an FX page entered: what it does, */
         static const char *const FXH[][2] = {{"FILTER", "LEFT DARK, RIGHT THIN"},   /* once, over the footer */
                                              {"SLICER", "CUTS THE SOUND IN TIME"}, {"DLY", "SHARED BY ALL SOUNDS"},

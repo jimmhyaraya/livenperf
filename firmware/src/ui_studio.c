@@ -522,7 +522,8 @@ static const uint8_t LV_UP[4] = {LV_GHOST, LV_SOFT, LV_NORM, LV_HARD};
 UI_SMALL static uint32_t lvl_rank(uint32_t lvl) { return lvl == LV_GHOST ? 0u : lvl == LV_SOFT ? 1u : lvl == LV_NORM ? 2u : 3u; }
 
 /* the GRID page shown, no layer held: its keys are steps (seq.c kb_grid) */
-UI_SMALL static int grid_keys_on(void) { return LNP_DGRID && on_drum_page() && !drum_page && song.sel == TRK_DRUM && !ui.menu && !ui.sheet; }
+UI_SMALL static int grid_keys_on(void) { return LNP_DGRID && on_drum_page() && !drum_page && song.sel == TRK_DRUM && !ui.menu && !ui.sheet &&
+                                               !lnp_drec; }   /* (LIVEnPERF 0.9: REC on, the keys play the kit) */
 /* a key down on the GRID page: the white keys are the 16 steps of this page of steps for the sound of
  * KNOB 1 — an empty one is set (NORM; 2.7.1: silent, for live), a set one cleared. 2.7.1: the black keys pick the sound
  * (drum_black_pick), OCT- / OCT+ the page (steps 1-16, 17-32, 33-48, 49-64), as in the SEQ layer. The cursor follows */
@@ -658,6 +659,10 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
     }
     for (k = 0; k < NB; k++) if ((pressed >> panel.btn[k]) & 1u) {
         b = k;
+        if (b == B_OCTUP && LNP_DGRID && !drum_page && !LNP_SEQ_UI) {   /* (LIVEnPERF 0.9, Jim: OCT+ the LEN, 1-4 pages) */
+            lnp_grid_len();
+            continue;
+        }
         if ((b == B_OCTDN || b == B_OCTUP) && LNP_DGRID && !drum_page) {   /* (2.7.1) GRID: OCT- / OCT+ the page of steps */
             uint32_t len = trk_len(TDRUM), pages = (len + 15u) / 16u, pg = drum_cursor / 16u, idx;
             pg = (pg + (b == B_OCTUP ? 1u : pages - 1u)) % pages;

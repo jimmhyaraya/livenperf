@@ -4,6 +4,19 @@
  * line each there), with what only they use; its state and names in lnp_ui.h. Included at the end of ui_input.c, the
  * last of the interface's files, so it sees all of them. Moved here 2026-12-05, no change (UPSTREAM.txt). */
 
+/* (0.9, Jim: no text cut) a name in n letters: its spaces dropped first ("SUB BASS" -> "SUBBASS"), then cut */
+UI_SMALL static void lnp_fitn(char *b, uint32_t n)
+{
+    uint32_t i, j;
+    if (str_len(b) <= n)
+        return;
+    for (i = 0, j = 0; b[i]; i++)
+        if (b[i] != ' ' || (j && str_len(b) - (i - j) <= n))   /* (only as many as it takes) */
+            b[j++] = b[i];
+    b[j] = 0;
+    LNP_CUTN(b, n);
+}
+
 /* ------------------------------------------------------------------ ui.c --- */
 /* LIVEnPERF: the level of a SAVE page (0: not one): 1 setlist (and SLOOP's TOOLS), 2 song, 3 scene,
  * 4 sound (and PRESETS, USER), 5 the grooves (SEQ). SELECT and the page counter keep to one level */
@@ -164,9 +177,9 @@ UI_SMALL static int lnp_on_columns_top(void)
         uint32_t total, cur = preset_pos(&total);
         char v[8], u[8];
         fmt_int(v, (int32_t)cur + 1);
-        str_cpy(u, "/", 8);
-        fmt_int(u + 1, (int32_t)total);
-        draw_column(0, "No.", v, u, VAL(0u), -1, ICON_NONE);
+        str_cpy(u, "OF ", 8);                            /* (0.9: "157 /158" did not fit: "OF 158" over it) */
+        fmt_int(u + 3, (int32_t)total);
+        draw_column(0, u, v, "", VAL(0u), -1, ICON_NONE);
         draw_column(1, "ENG", ENGINES[TSEL->eng_req]->name, "", VAL(1u), -1, engine_icon(ENGINES[TSEL->eng_req]->name));
         draw_column(2, "FAV", fav_has(fav_key()) ? "ON" : "--", "", VAL(2u), -1, ICON_NONE);
         lnp_lib_col();                                   /* (0.7: KNOB 4, where SAVE stores it) */
@@ -374,6 +387,7 @@ UI_SMALL static void drum_std_grid(void)               /* GRID (Jim F1): the 16 
     char tt[24];
     if (song.playing)
         sig = sig * 31u + TDRUM->seq_idx;
+    sig = sig * 3u + lnp_drec;
     lnp_grid_title(tt);
     for (i = 0; tt[i]; i++)
         sig = sig * 31u + (uint8_t)tt[i];
@@ -390,6 +404,15 @@ UI_SMALL static void drum_std_grid(void)               /* GRID (Jim F1): the 16 
     gsig = sig;
     cv_begin(240, H_GRAPH, C_BLACK);
     cv_text(12, 1, &FONT_S, tt, C_HI);                  /* the groove, on top (Jim N3) */
+    {                                                   /* (0.9) the page shown of the LEN's, REC */
+        char pg[8];
+        fmt_int(pg, (int32_t)bank + 1);
+        str_cpy(pg + str_len(pg), "/", 2);
+        fmt_int(pg + str_len(pg), (int32_t)(len + 15u) / 16);
+        cv_text(238 - text_w(&FONT_S, pg), 1, &FONT_S, pg, C_HI);
+        if (lnp_drec)
+            cv_text(238 - text_w(&FONT_S, pg) - 34, 1, &FONT_S, "REC", RGB(255, 70, 70));
+    }
     for (i = 0; i < DRUM_LANES; i++) {
         int32_t y = (int32_t)i * lp + 20;
         cv_rect(2, y, 6, ch, pad_lit[i] ? C_WHITE : i == drum_lane ? TE_COL[3] : TE_G2);
@@ -531,7 +554,7 @@ UI_SMALL static void lnp_on_tracks_vals(const track_t *t, char (*v)[8], int32_t 
         str_cpy(v[0], DRUM_KIT_NAMES[drum_kit()], 8);
     else if (!lnp_trk_label(song.sel, v[0], e))
         trk_short_name(song.sel, v[0]);
-    LNP_CUTN(v[0], 6);
+    lnp_fitn(v[0], 6);
     ratio[2] = ratio[0];
     ratio[0] = 500;
 }
@@ -545,6 +568,29 @@ UI_SMALL static int lnp_on_drum_input(uint32_t home)
         return 1;
     }
     return 0;
+}
+/* (0.9, Jim 2026-12-08) GRID: OCT+ tapped turns the LEN round, 1 to 4 pages of 16 (1, 2, 3, 4, 1). A shorter LEN
+ * hides the pages after it, nothing cleared: longer again, they come back as they were (an empty one is silence) */
+UI_SMALL static void lnp_grid_len(void)
+{
+    track_t *t = TDRUM;
+    uint32_t len = trk_len(t), nl = len >= NSTEP ? 16u : (len / 16u + 1u) * 16u;
+    char m[16];
+    t->p[P_SLEN] = (int16_t)nl;
+    if (drum_cursor >= nl)
+        drum_cursor = (uint8_t)(drum_cursor % 16u);
+    sync_reload = 1;
+    str_cpy(m, "LEN ", sizeof m);
+    fmt_int(m + 4, (int32_t)nl / 16);
+    str_cpy(m + str_len(m), nl > 16u ? " PAGES" : " PAGE", 8);
+    ui_message(m);
+    ui.force = 1;
+}
+/* (0.9) the GRID shown (no menu, no stage): REC records the drums there */
+UI_SMALL static int lnp_grid_shown(void)
+{
+    return LNP_DGRID && !LNP_SEQ_UI && on_drum_page() && !drum_page && song.sel == TRK_DRUM && !ui.menu && !lnp_stage &&
+           !lnp_show;
 }
 UI_SMALL static void lnp_drum_leave(void)          /* off the drums: SLOOP's HOME; LIVEnPERF, that track's sound */
 {
@@ -641,8 +687,18 @@ UI_SMALL static int lnp_on_menu_home(uint32_t home) /* the menu: HOME a level up
 UI_SMALL static uint32_t lnp_on_rec_tap(uint32_t pressed)
 {
     if (pressed & (1u << panel.btn[B_REC])) {
-        tap_tempo();
-        lnp_rsq = 1;
+        if (lnp_grid_shown()) {                          /* (0.9, Jim) GRID: REC records the drums, PLAY and play */
+            lnp_drec = lnp_drec ? 0u : (uint8_t)(1u << TRK_DRUM);
+            ui_message(!lnp_drec ? "REC OFF" : song.playing ? "REC: PLAY THE KIT" : "REC ON: PRESS PLAY");
+            ui.force = 1;
+        } else if (!ui.home && !ui.menu && !lnp_stage && !lnp_show && cur_page()->graph == GR_LPAT && !is_drum(TSEL) &&
+                   song.sel < NPART) {
+            lnp_knob_pat(0u, arp_prec ? -1 : 1);         /* (0.9) ARP PAT: REC as KNOB 1 */
+            ui.force = 1;
+        } else {
+            tap_tempo();
+            lnp_rsq = 1;
+        }
     }
     (void)holds_input;
     return pressed & ~((1u << panel.btn[B_REC]) | (1u << panel.btn[B_SAVE]));

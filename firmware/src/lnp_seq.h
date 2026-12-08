@@ -19,7 +19,8 @@ static volatile uint8_t lnp_link;                 /* the scene's linked tracks (
 #ifndef LNP_ED_SEQ                               /* 1: SLOOP's editor commands for the sequencer, projects and user */
 #define LNP_ED_SEQ LNP_SEQ_UI            /* presets over USB (editor.c; the web editor, option B: off) */
 #endif
-#define SONG_REC (LNP_SEQ_UI ? song.rec : 0u)
+static volatile uint8_t lnp_drec;        /* (0.9, Jim 2026-12-08) GRID: REC records the drums live (1 << TRK_DRUM) */
+#define SONG_REC (LNP_SEQ_UI ? song.rec : (uint32_t)lnp_drec)
 #define FT_ON (LNP_SEQ_UI ? ft_on : 0u)
 static volatile uint8_t ft_on;           /* (SLOOP's: a free take runs; declared here for FT_ON) */
 #define LNP_LY_REH (LNP_SEQ_UI ? 0u : (1u << LY_ERASE) | (1u << LY_STEP) | (1u << LY_SONG) | (1u << LY_MIX))   /* (MIX: GLO held, SLOOP's mute / solo; off, Jim 2026-12-04) */

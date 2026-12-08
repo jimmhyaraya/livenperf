@@ -93,6 +93,7 @@ static uint32_t lnp_sig(void) { return 0; }
 static void lnp_graph(uint32_t g) { (void)g; }
 static void lnp_columns(uint32_t g) { (void)g; }
 static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps) { (void)g; (void)slot; (void)steps; }
+static void lnp_knob_pat(uint32_t slot, int32_t steps) { (void)slot; (void)steps; }   /* (0.9: REC on ARP PAT) */
 static void lnp_stage_draw(void) {}
 static int lnp_home_poll(void) { return 0; }
 static void lnp_show_input(uint32_t pressed, uint32_t home) { (void)pressed; (void)home; }
