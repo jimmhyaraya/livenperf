@@ -20,7 +20,7 @@ export const LNP = {
 // offsets inside the structs (checked by test/layout.mjs)
 export const OFF = {
   snd: { kind: 0, engine: 1, preset: 2, user: 3, name: 4, p: 12 },
-  song: { used: 0, ver: 1, np: 2, root: 3, scale: 4, sig: 5, bpm: 8, swing: 10, name: 12, snd: 32, pat: 1124, plen: 1236, ref: 1243 },
+  song: { used: 0, ver: 1, np: 2, root: 3, scale: 4, sig: 5, bpm: 8, swing: 10, name: 12, pref: 24, snd: 32, pat: 1124, plen: 1236, ref: 1243 },   // (pref: 0.9, each sound's bank pattern, 1 + slot; kept as is)
   set: { magic: 0, n: 4, rsv: 5, slot: 8 },
   scn: { used: 0, snd: 1, drum: 4, arp: 5, dry: 8, name: 9, col: 15 },
   ugr: { len: 0, div: 1, lane: 2, row: 8 },

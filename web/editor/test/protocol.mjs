@@ -341,4 +341,17 @@ await t("0.7: sounds 8..16 by reference (lnp_ref_t at 1,243): read, kept, writte
   const so = decodeSetobj(null); so.scn[0][1] = { ...so.scn[0][0], used: true, snd: [7, 15, LNP.NONE] };
   assert.deepEqual(decodeSetobj(encodeSetobj(so)).scn[0][1].snd, [7, 15, LNP.NONE]);
 });
+await t("0.9: the FM-1's USR3 is 76 KiB (SMP_USER_LEN): the editor cuts to it; the SMK's stays 80 KiB; 51 backed up first", async () => {
+  const S = await import("../js/samples.js"), B = await import("../js/backup.js");
+  assert.equal(S.slotLen(2, 0), 0x13000); assert.equal(S.slotLen(1, 0), 0x14000); assert.equal(S.slotLen(0, 1), 0x14000);
+  const x = Array.from({ length: 22050 * 8 }, (_, i) => Math.sin(i / 7));       // 8 s: more than both (7.0 / 7.4 s)
+  const a = S.slotImage("LONG", x, { size: S.slotLen(2, 0), trim: false }), b = S.slotImage("LONG", x, { trim: false });
+  assert.ok(a.cut && a.img.length <= 0x13000 && b.img.length > 0x13000 && b.img.length <= 0x14000);
+  const { rq } = connect({ board: 0 });
+  const P = await import("../js/proto.js");
+  await P.smpWrite(rq, 2, a.img);
+  await assert.rejects(P.smpWrite(rq, 2, b.img));
+  await P.smpWrite(rq, 1, b.img);
+  assert.equal(B.GROUPS[0].ids[0], 51);
+});
 console.log(`protocol: ${n} tests OK`);

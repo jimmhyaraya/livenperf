@@ -229,9 +229,13 @@ export async function decodeAudio(buf) {
 }
 // the longest sound a slot takes (IMA ADPCM, 2 samples a byte), in samples and seconds
 export const SLOT_SAMPLES = 2 * (SMP.SLOT_SIZE - SMP.DATA_OFF);
-export const slotSeconds = () => SLOT_SAMPLES / SMP.RATE;
+// (LIVEnPERF 0.9, eng_sample.c SMP_USER_LEN) a slot's bytes: the FM-1's USR3 (k 2) is 4 KiB shorter (its last sector
+// holds the pattern bank's copy B); the SMK-37 (board 1) unchanged. The editor keeps to it on every FM-1 firmware
+export const slotLen = (k, board = 0) => (board !== 1 && k === 2 ? SMP.SLOT_SIZE - 0x1000 : SMP.SLOT_SIZE);
+export const slotSamples = (k = 0, board = 0) => 2 * (slotLen(k, board) - SMP.DATA_OFF);
+export const slotSeconds = (k = 0, board = 0) => slotSamples(k, board) / SMP.RATE;
 // x (mono float at SMP.RATE) -> the slot image proto.smpWrite sends: header (480 B), 32 B 0xFF, the data at 512.
-// opt: {root (MIDI note), loop (0 one shot, 1 loop), trim: cut the silence at both ends}
+// opt: {root (MIDI note), loop (0 one shot, 1 loop), trim: cut the silence at both ends, size: the slot's bytes (slotLen)}
 export function slotImage(name, x, opt = {}) {
   let a = 0, b = x.length;
   if (opt.trim !== false) {                       // (below -60 dB of the peak: silence)
@@ -241,8 +245,9 @@ export function slotImage(name, x, opt = {}) {
     while (b > a && Math.abs(x[b - 1]) < th) b--;
   }
   let y = Array.from(x.slice(a, b));
-  const cut = y.length > SLOT_SAMPLES;
-  if (cut) { y = y.slice(0, SLOT_SAMPLES); const F = Math.min(441, y.length); for (let i = 0; i < F; i++) y[y.length - 1 - i] *= i / F; }
+  const max = opt.size ? 2 * (opt.size - SMP.DATA_OFF) : SLOT_SAMPLES;
+  const cut = y.length > max;
+  if (cut) { y = y.slice(0, max); const F = Math.min(441, y.length); for (let i = 0; i < F; i++) y[y.length - 1 - i] *= i / F; }
   if (y.length < 2) throw new Error("no audio");
   const s = normalize(y);
   const { hdr, data } = buildSlot(name, [{ s, root: opt.root ?? 60, loop: opt.loop ? 1 : 0 }]);

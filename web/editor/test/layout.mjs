@@ -22,7 +22,7 @@ const sizes = { lnp_snd_t: LNP.SND_SIZE, lnp_song_t: LNP.SONG_SIZE, lnp_scn_t: L
 const consts = { LNP_SND: LNP.SND, LNP_PER_BANK: LNP.PER_BANK, LNP_BANKS: LNP.BANKS, LNP_SETMAX: LNP.SETMAX, LNP_USED: LNP.USED,
   LNP_VER: LNP.VER, LNP_SET_MAGIC: LNP.SET_MAGIC, LNP_SCN: LNP.SCN, LNP_SCN_USED: LNP.SCN_USED, LNP_UGR: LNP.UGR, LNP_UGRL: LNP.UGRL,
   LNP_PA0: LNP.PA0, LNP_PA: LNP.PA, LNP_PED_OK: LNP.PED_OK, LNP_EXT_OK: LNP.EXT_OK, LNP_PED_OFF: LNP.PED_OFF };
-let c = `#include <stdio.h>\n#include <stdint.h>\n#include <stddef.h>\n#define UP_PMAX ${LNP.UP_PMAX}u\n#define ARP_PATN ${LNP.ARP_PATN}u\n${defs}\n${types}\nint main(void){\n`;
+let c = `#include <stdio.h>\n#include <stdint.h>\n#include <stddef.h>\n#define UP_PMAX ${LNP.UP_PMAX}u\n#define ARP_PATN ${LNP.ARP_PATN}u\n#define LNP_PAT16 ${LNP.ARP_PATN}u\n${defs}\n${types}\nint main(void){\n`;
 for (const [t, f] of Object.entries(fields)) for (const k of Object.keys(f)) c += `printf("${t}.${k} %u\\n",(unsigned)offsetof(${t},${k}));\n`;
 for (const t of Object.keys(sizes)) c += `printf("sizeof ${t} %u\\n",(unsigned)sizeof(${t}));\n`;
 for (const k of Object.keys(consts)) c += `printf("${k} %lu\\n",(unsigned long)(${k}));\n`;

@@ -181,7 +181,8 @@ export function makeMockDevice(opts = {}) {
       }
       case CMD.SMP_WRITE: {
         const k = r.b(), a1 = r.b(), a2 = r.b(), a3 = r.b(), off = a1 | (a2 << 7) | (a3 << 14), data = unpack7(f.a.slice(r.i));
-        const rc = off < 512 || (off & 255) || !data.length ? 1 : !dev.smp || dev.smp.k !== k ? 4 : dev.playing || dev.show ? (dev.smp = null, 4) : 0;
+        const len = opts.board !== 1 && k === 2 ? 0x13000 : 0x14000;   // (0.9 SMP_USER_LEN: the FM-1's USR3 4 KiB shorter)
+        const rc = off < 512 || (off & 255) || !data.length || off + data.length > len ? 1 : !dev.smp || dev.smp.k !== k ? 4 : dev.playing || dev.show ? (dev.smp = null, 4) : 0;
         if (!rc) { dev.smp.data.set(data, off - 512); dev.smp.max = Math.max(dev.smp.max, off - 512 + data.length); }
         reply(CMD.SMP_WRITE, [k, a1, a2, a3, rc]); return;
       }

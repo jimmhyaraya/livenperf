@@ -9,12 +9,12 @@ import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 import * as BK from "./backup.js";
 import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, decodeUpBank, encodeUpBank, mapByCount, upName } from "./soundfile.js";
 import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, rootFromName } from "./samples.js";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js";
 import { FM6 } from "./fm6.js";
 const SMP_SLOTS = SMP_P.SLOTS;
 import { SoundEditor, groupsFor } from "./sound.js";
 
-export const EDITOR_VERSION = "0.6.1";
+export const EDITOR_VERSION = "0.6.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
@@ -617,6 +617,7 @@ async function placeAttachments(sounds, notes) {
     const ans = prompt(T(isS ? "attachSampleQ" : "attachFm6Q", { name: what, from: a.from, list: slots.map(label).join("\n") }), String(((free || slots[0]).k) + 1));
     const k = ans == null ? -1 : (+String(ans).replace(/\D/g, "") || 0) - 1;
     if (!slots[k]) { notes.push(T("attachSkipped", { from: a.from })); continue; }
+    if (isS && data.length > slotLen(k, st.info.board)) { notes.push(T("attachTooBig", { name: what, to: "USR" + (k + 1) })); continue; }
     if (slots[k].name && !confirm(T("attachReplace", { slot: label(slots[k]), name: what }))) { notes.push(T("attachSkipped", { from: a.from })); continue; }
     if (isS) await smpWrite(dev.rq, k, data, () => {});
     else { const b = await readFm6(); b.slots[k] = FM6.pack(FM6.unpack(data)); await bkWrite(dev.rq, 8, FM6.bankObj(b.slots)); }
@@ -753,10 +754,10 @@ async function uploadSample(k, file) {
   try { x = await decodeAudio(await file.arrayBuffer()); } catch (e) { console.error(e); sayK("smpBadFile", { name: file.name }, "err"); return; }
   const base = file.name.replace(/\.[^.]*$/, "");
   let built;
-  try { built = slotImage(fileSafe(base).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "SAMPLE", x, { root: rootFromName(base), loop: smpLoop }); }
+  try { built = slotImage(fileSafe(base).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "SAMPLE", x, { root: rootFromName(base), loop: smpLoop, size: slotLen(k, st.info.board) }); }
   catch (e) { sayK("smpBadFile", { name: file.name }, "err"); return; }
   const cur = lib.smp[k];
-  if (!confirm(T(cur.name ? "smpReplaceQ" : "smpSendQ", { k: k + 1, old: cur.name || "", name: file.name, s: built.seconds.toFixed(1) }) + (built.cut ? "\n" + T("smpCut", { s: slotSeconds().toFixed(1) }) : ""))) return;
+  if (!confirm(T(cur.name ? "smpReplaceQ" : "smpSendQ", { k: k + 1, old: cur.name || "", name: file.name, s: built.seconds.toFixed(1) }) + (built.cut ? "\n" + T("smpCut", { s: slotSeconds(k, st.info.board).toFixed(1) }) : ""))) return;
   const total = built.img.length - SMP.DATA_OFF;
   let done = 0;
   await libWrite(() => smpWrite(dev.rq, k, built.img, (n) => { done += n; progress(done / total); }), "smpSent", { k: k + 1, s: built.seconds.toFixed(1) });
@@ -813,7 +814,7 @@ function libraryTab() {
       rows.length ? h("table", { class: "snd" }, h("tbody", {}, rows)) : h("p", { class: "note" }, T("usersNone")),
       h("p", { class: "note" }, T("usersFree", { n: UP.SLOTS - used }))),
     h("section", { class: "card" }, h("h2", {}, T("smpTitle")),
-      h("p", { class: "note" }, T("smpNote", { s: slotSeconds().toFixed(1), n: lib.smp.length })),
+      h("p", { class: "note" }, T("smpNote", { s: slotSeconds().toFixed(1), n: lib.smp.length }) + (st.info.board !== 1 && lib.smp.length > 2 ? " " + T("smpUsr3", { s: slotSeconds(2, 0).toFixed(1) }) : "")),
       h("label", { class: "f row" }, h("input", { type: "checkbox", checked: smpLoop, onchange: (e) => { smpLoop = e.target.checked; } }), h("span", {}, T("smpLoop"))),
       h("table", { class: "snd" }, h("tbody", {}, smpRows))),
     h("section", { class: "card" }, h("h2", {}, T("fm6Title"), h("span", { class: "sp" }),
