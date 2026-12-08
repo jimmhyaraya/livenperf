@@ -57,10 +57,11 @@ async function editorMock() {
     for (let i = 45; i < 49; i++) sd.push(E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))));
     ok(sd.map((d) => d.label).join() === "SLCR,PAT,RATE,DEPTH" && sd[0].names.join() === "OFF,GATE,STUT"
       && sd[2].names.join() === "1/8,1/16,1/32,8T,16T,32T" && sd[2].def === 1 && sd[1].min === 1 && sd[1].max === 16 && sd[3].def === 127
-      && /\[P_SLCR\] = PE\("SLCR", N_SLCR, 0\)/.test(pc) && /\[P_SLPAT\] = PD\("PAT", F_INT, 1, 16, 1\)/.test(pc)
-      && /\[P_SLRATE\] = PE\("RATE", N_SLDIV, 1\)/.test(pc) && /\[P_SLDEPTH\] = PD\("DEPTH", F_PCT, 0, 127, 127\)/.test(pc)
+      && /\[P_SLCR\] = PE\("MODE", N_SLCR, 0\)/.test(pc) && /\[P_SLPAT\] = PD\("RHYTHM", F_INT, 1, 16, 1\)/.test(pc)
+      && /\[P_SLRATE\] = PE\("STEP", N_SLDIV, 1\)/.test(pc) && /\[P_SLDEPTH\] = PD\("AMOUNT", F_PCT, 0, 127, 127\)/.test(pc)
       && /N_SLDIV\[\] = \{"1\/8", "1\/16", "1\/32", "8T", "16T", "32T"\}/.test(pc),
-      "editor: SLICER parameters 45..48 (mock == params.c)");
+      "editor: SLICER parameters 45..48 (mock == params.c, but its labels SLOOP's)");   /* (LIVEnPERF 0.9: params.c
+       names them MODE RHYTHM STEP AMOUNT, Jim's FX words; SLOOP's editor keeps its own labels) */
     await rq(E.req.set(0, 45, 2));
     await rq(E.req.set(0, 46, 7));
     const on = E.parse[E.CMD.DUMP](await rq(E.req.dump()), info);

@@ -288,6 +288,7 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     written into (lnp_parts.c lnp_song_np) has all its sounds brought to today's count first.
     web/test_web.mjs (marked): SLOOP's editor (web/editor.html) keeps SLOOP's layout (P_E0 63, it names no device of
     72): its v7 and LIVE pro checks read core.h without P_AT, and check P_AT sits just before P_E0.
+    (0.9) Its SLICER check: the mock keeps SLOOP's labels (SLCR PAT RATE DEPTH), params.c has MODE RHYTHM STEP AMOUNT.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
