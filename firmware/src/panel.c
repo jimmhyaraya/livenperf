@@ -18,10 +18,11 @@ enum { EN_SELECT, EN_ALGO, EN_PRESET, EN_K1, EN_K2, EN_K3, EN_K4, NE };
 static const char *const B_NAME[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE",
                                         "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"};
 #if BOARD_SMK37
-/* SMK-37 Pro: the knobs as printed, in the SMK layout (PO 2026-12-06, Snoop37's "SMK"): K1-K4 KNOB 1-4, K5 MASTER
- * (smk_input.h SMK_ENC_MASTER), K6 SELECT, K7 PRESETS, K8 ALGORITHM */
-static const char *const E_NAME[NE] = {"K6 SELECT", "K8 ALGORITHM", "K7 PRESETS", "K1", "K2", "K3", "K4"};
-#define PANEL_MAGIC 0x4C4E5331u          /* "LNS1" (LIVEnPERF, SMK-37 Pro): bump when PANEL_DEFAULT changes */
+/* SMK-37: the knobs where the FM-1 has them (Jim 2026-12-08, on the Pro): K1-K4 the FM-1's left block read row by
+ * row (MASTER SELECT / PRESETS ALGORITHM: K1 MASTER, smk_input.h SMK_ENC_MASTER, K2 SELECT, K3 PRESETS, K4 ALGORITHM),
+ * K5-K8 its KNOB 1-4 on the right */
+static const char *const E_NAME[NE] = {"K2 SELECT", "K4 ALGORITHM", "K3 PRESETS", "K5", "K6", "K7", "K8"};
+#define PANEL_MAGIC 0x4C4E5332u          /* "LNS2" (LIVEnPERF, SMK-37): bump when PANEL_DEFAULT changes */
 #else
 static const char *const E_NAME[NE] = {"SELECT", "ALGORITHM", "PRESETS", "KNOB 1", "KNOB 2",
                                         "KNOB 3", "KNOB 4"};
@@ -45,7 +46,7 @@ panel_t panel __attribute__((section(".noinit")));
 static const panel_t PANEL_DEFAULT = {
     PANEL_MAGIC,
     {14, 8, 9, 7, 13, 10, 12, 11, 6, 15, 16, 17, 4, 5},
-    {5, 7, 6, 0, 1, 2, 3},                           /* SELECT = K6, ALGORITHM = K8, PRESETS = K7, KNOB 1-4 = K1-K4 */
+    {1, 3, 2, 4, 5, 6, 7},                           /* SELECT = K2, ALGORITHM = K4, PRESETS = K3, KNOB 1-4 = K5-K8 */
     {1, 1, 1, 1, 1, 1, 1},
 };
 #else

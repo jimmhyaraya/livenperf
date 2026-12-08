@@ -226,6 +226,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     id and board checks. loader/: the SMK's app and recovery ranges.
   - panel.c / ui_input.c / lnp_stage.c: 18 buttons and 8 encoders (FM1_NBTN, FM1_NENC; the SMK's default map), one
     LED byte per id (led_put / led_clr). lnp_test.c: the SMK's controls in TEST.
+  - (Jim 2026-12-08, on the Pro) the controls where the FM-1 has them: panel.c PANEL_DEFAULT ("LNS2") K1-K4 the
+    FM-1's left block (MASTER SELECT / PRESETS ALGORITHM), K5-K8 KNOB 1-4; hal/smk_input.h SMK_ENC_MASTER K1.
   - tools/build.py, fm1pkg_make.py, fm1_install.py: BOARD=smk37, its package and the Pro's flash part.
   - (Jim 2026-12-06: FM-1, SMK-37 Pro and SMK-37 Elite, three packages) release.yml: the MODEL=elite builds
     (livenperf-smk37-elite-X.Y[-test].fwsc, identity SMK-37 Elite_9XY, loader ota-SMK-37 Elite_9XY, recovery

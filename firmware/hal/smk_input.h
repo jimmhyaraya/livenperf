@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  * SMK-37 Pro port: Copyright (C) 2026 M. Geisler (genkigenki/makkuro)
- * LIVEnPERF: from Snoop37 (genkigenki/sloop-fm1, snoop37 259c7bb) as it is, but the MASTER knob is K5 (the "SMK"
- * knob layout, the only one here: K1-K4 KNOB 1-4, K5 MASTER, K6 SELECT, K7 PRESETS, K8 ALGORITHM; panel.c) */
+ * LIVEnPERF: from Snoop37 (genkigenki/sloop-fm1, snoop37 259c7bb) as it is; the knobs where the FM-1 has them, the
+ * only layout here (Jim 2026-12-08): K1 MASTER, K2 SELECT, K3 PRESETS, K4 ALGORITHM, K5-K8 KNOB 1-4 (panel.c) */
 /* SMK-37 Pro input HAL: velocity keybed, buttons, encoders, button LEDs, pads, faders, wheels.
  * The FM-1 counterpart is fm1_input.h + fm1_adc.h; this header keeps their API (fm1_in, fm1_input_init,
  * fm1_input_tick, fm1_input_scan, fm1_enc_take, fm1_input_edges, fm1_input_note_edges, fm1_led_key) so
@@ -754,7 +754,7 @@ static void fm1_led_key(uint32_t id, int on)
 /* fm1_adc.h stand-ins for main.c: the battery comes from mux C; the FM-1's MASTER pot is a knob here, as a
  * virtual pot (0..1023, 24 a detent; starts at 724: SLOOP's master_q12 2048, as before) */
 enum { FM1_ADC_BATT = 3, FM1_ADC_MASTER = 4 };
-#define SMK_ENC_MASTER 4u          /* K5 (LIVEnPERF: the SMK layout; Snoop37's default K1 is KNOB 1 here) */
+#define SMK_ENC_MASTER 0u          /* K1 (LIVEnPERF: where the FM-1's MASTER is, Jim 2026-12-08) */
 static int32_t smk_master = 724;
 static uint8_t smk_master_enc = SMK_ENC_MASTER;   /* the knob that turns it (panel.c knob_layout_apply: K1, or K5) */
 static int8_t smk_master_dir = 1;
