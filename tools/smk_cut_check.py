@@ -96,9 +96,9 @@ def main():
     if h == b"\xff" * 32 and d[stage + 32:stage + 0x200] == b"\xff" * (0x200 - 32):
         print(f"staged loader 0x{stage:05X}: none (erased)")
     else:
-        hd = enc(h)
+        hd = h                                           # (ota.c ota_stage_head writes it plain, not ENC)
         name = bytes(hd[16:32]).split(b"\0")[0].decode("latin-1", "replace")
-        ok = struct.unpack_from("<H", hd, 0)[0] == crc16(hd[2:32])
+        ok = struct.unpack_from("<H", hd, 0)[0] == crc16(hd[2:32]) and struct.unpack_from("<I", hd, 4)[0] == stage
         print(f"staged loader 0x{stage:05X}: head {'valid' if ok else 'NOT valid'} ({name!r}), "
               f"{'our loader (FELUCCA-LOADER-1)' if mark >= 0 else 'no FELUCCA-LOADER-1 mark: the official loader, or damaged'}")
 
