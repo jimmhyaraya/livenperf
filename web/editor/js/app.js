@@ -3,7 +3,7 @@
 import { STR } from "./i18n.js";
 import { Store } from "./store.js";
 import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js";
 import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js";
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 import * as BK from "./backup.js";
@@ -14,7 +14,7 @@ import { FM6 } from "./fm6.js";
 const SMP_SLOTS = SMP_P.SLOTS;
 import { SoundEditor, groupsFor } from "./sound.js";
 
-export const EDITOR_VERSION = "0.7.0";
+export const EDITOR_VERSION = "0.7.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -913,7 +913,10 @@ async function moveTake() {
   try {
     const f = await BK.capture(dev.rq, st.info, progress), m = BK.objectsOf(f);
     const smp = [0, 1, 2].map((k) => (m.get(32 + k) && m.get(32 + k).length ? (slotInfo(m.get(32 + k)) || {}).name || "?" : null));
-    mv = { m, from: unitName || "?", board: st.info.board, at: new Date(), songs: st.songs.filter((x) => x.used).length, smp, samples: true, maps: false };
+    const keep = new Set(BK.GROUPS.filter((g) => BK.MOVE_KEYS.includes(g.key)).flatMap((g) => g.ids));
+    for (const id of [...m.keys()]) if (!keep.has(id)) m.delete(id);
+    f.objects = f.objects.filter((o) => keep.has(o.id)); f.kind = "move"; f.from = unitName || "?";
+    mv = { f, m, from: f.from, at: new Date(), songs: st.songs.filter((x) => x.used).length, smp, samples: true, maps: false };
     sayK("mvTaken", { from: mv.from }, "ok");
   } catch (e) { sayErr(e); }
   finally { busy = false; progress(null); render(); }
@@ -951,8 +954,29 @@ async function moveSend() {
   const again = () => say(text(), kind, again);
   again();
 }
+// the move as a file (Jim: to send it to a friend): the same objects, opened on another computer with the same care
+function moveSave() {
+  if (!mv) return;
+  const blob = new Blob([JSON.stringify(mv.f)], { type: "application/json" });
+  const a = h("a", { href: URL.createObjectURL(blob), download: `livenperf-set-${cleanName(mv.from, 20).replace(/[^A-Z0-9]+/g, "-").toLowerCase()}-${new Date().toISOString().slice(0, 10)}.json` });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  sayK("mvSaved", null, "ok");
+}
+async function moveOpen(file) {
+  try {
+    const f = JSON.parse(await file.text()), m = BK.objectsOf(f);
+    const has = (id) => m.has(id) && m.get(id).length;
+    if (![...m.keys()].some((id) => id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS))) throw new Error("badFile");
+    for (const id of [...m.keys()]) if (![...BK.GROUPS.filter((g) => BK.MOVE_KEYS.includes(g.key)).flatMap((g) => g.ids)].includes(id)) m.delete(id);
+    const songs = [...m.keys()].filter((id) => id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS).reduce((n, id) => n + decodeBank(m.get(id), id - LNP.OBJ_SONG0).filter((x) => x.used).length, 0);
+    const smp = [0, 1, 2].map((k) => (has(32 + k) ? (slotInfo(m.get(32 + k)) || {}).name || "?" : null));
+    mv = { f, m, from: f.from || file.name, file: file.name, at: new Date(f.date || Date.now()), songs, smp, samples: true, maps: false };
+    sayK("mvOpened", { name: file.name }, "ok");
+  } catch (e) { console.error(e); sayK("badFile", null, "err"); }
+  render();
+}
 function moveCard() {
-  const at = mv && mv.at.toLocaleTimeString(lang === "es" ? "es-CL" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+  const at = mv && mv.at.toLocaleString(lang === "es" ? "es-CL" : "en-GB", { dateStyle: "short", timeStyle: "short" });
   return h("section", { class: "card" }, h("h2", {}, T("mvTitle")), h("p", {}, T("mvText")),
     mv ? h("div", {},
       h("p", { class: "note" }, T("mvHave", { from: mv.from, at, n: mv.songs, smp: mv.smp.map((n, k) => (n ? `USR${k + 1}` : null)).filter(Boolean).join(", ") || "—" })),
@@ -960,9 +984,12 @@ function moveCard() {
       h("label", { class: "chk" }, h("input", { type: "checkbox", checked: mv.maps, onchange: (e) => { mv.maps = e.target.checked; } }), T("mvMaps", { from: mv.from })),
       h("div", { class: "row" },
         h("button", { class: "primary", disabled: !dev || busy, onclick: moveSend }, dev ? T("mvSend", { to: unitName }) : T("mvSendOther")),
+        h("button", { class: "small", disabled: busy, onclick: moveSave }, T("mvSave")),
         h("button", { class: "small ghost", disabled: busy, onclick: () => { mv = null; render(); } }, T("mvDiscard"))),
       dev ? h("p", { class: "note" }, T("mvNext")) : h("p", { class: "note" }, T("mvConnectOther")))
-    : h("div", {}, h("button", { class: "primary", disabled: !dev || busy, onclick: moveTake }, T("mvTake")),
+    : h("div", {}, h("div", { class: "row" }, h("button", { class: "primary", disabled: !dev || busy, onclick: moveTake }, T("mvTake")),
+        h("label", { class: "btn ghost" }, h("span", {}, T("mvOpen")), h("input", { type: "file", accept: ".json,application/json", hidden: true,
+          onchange: (e) => { if (e.target.files[0]) moveOpen(e.target.files[0]); e.target.value = ""; } }))),
       dev ? null : h("p", { class: "note" }, T("bkNeedsDevice"))));
 }
 function backupTab() {
@@ -980,7 +1007,7 @@ function backupTab() {
         onchange: (e) => { if (e.target.files[0]) pickRestore(e.target.files[0]); e.target.value = ""; } })),
       rs ? h("div", { class: "restore" },
         h("p", { class: "note" }, T("rsFile", { name: rs.name, date: String(rs.f.date || "?").slice(0, 10), n: rs.m.size })),
-        rs.f.kind === "full" ? null : h("p", { class: "note" }, T("rsSetOnly")),
+        rs.f.kind === "full" || rs.f.kind === "move" ? null : h("p", { class: "note" }, T("rsSetOnly")),
         h("div", { class: "picks" }, rs.sum.map(pickBox)),
         h("p", { class: "note" }, T("rsGlobalNote")),
         h("button", { class: "primary", disabled: !dev || busy || !rs.pick.size, onclick: restoreNow }, T("rsBtn")),
