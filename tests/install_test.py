@@ -358,6 +358,16 @@ def models():
     dev = FakeFM1(image)
     rc, out, err = cli([p, "--yes", "--stop-at-loader", "--uboot"], dev)
     ok(rc == 2 and dev.sent == [], "--stop-at-loader with --uboot -> usage error, no MIDI")
+    dev = FakeFM1(image)
+    rc, out, err = cli([p, "--yes", "--cut-at", "1"], dev)
+    ok(rc == 0 and dev.upgrades == 2 and "cut at" in out and "done:" not in out and dev.identity.startswith("ota-"),
+       "--cut-at: step 2 stops serving, the loader left waiting, no restart awaited")
+    dev = FakeFM1(image)
+    rc, out, err = cli([p, "--yes", "--cut-at", "1", "--stop-at-loader"], dev)
+    ok(rc == 2 and dev.sent == [], "--cut-at with --stop-at-loader -> usage error, no MIDI")
+    dev = FakeFM1(image)
+    rc, out, err = cli([p, "--yes", "--cut-at", "0"], dev)
+    ok(rc == 2 and dev.sent == [], "--cut-at 0 -> usage error")
 
 
 def against_js():

@@ -224,6 +224,10 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     ("SMK37DATA" + "LNP") and the stock "usrdata" marker (st_owner_check, st_stock_*; project.c persist_boot calls
     them, empty on the FM-1). eng_sample.c: one user sample slot (0xD6000). ota.c: staging 0xBB000, the SMK's parm
     id and board checks. loader/: the SMK's app and recovery ranges.
+  - (2026-12-08, the Elite's cut install) loader/ldr_core.c: the first app sector (0x4000) erased before any other
+    changes and written last, after the package's CRC (ldr_sector), so a cut leaves a blank app start and the SPL
+    runs the loader from the flash record; ota.c (SMK only): the record also at 0xBEF00 (OTA_RES2, the stock 016
+    app's place) when the staged loader ends below it. tests/ldr_test.c: cuts at 7 points.
   - panel.c / ui_input.c / lnp_stage.c: 18 buttons and 8 encoders (FM1_NBTN, FM1_NENC; the SMK's default map), one
     LED byte per id (led_put / led_clr). lnp_test.c: the SMK's controls in TEST.
   - (Jim 2026-12-08, on the Pro) the controls where the FM-1 has them: panel.c PANEL_DEFAULT ("LNS3"): PATCH HOME and PARA SAVE as the FM-1's, BT EDIT, the rest as printed; K1-K4 the

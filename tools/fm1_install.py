@@ -397,13 +397,24 @@ class Updater:
                                            "run the install again: the FM-1 stays in update mode until it is done")
         return ota
 
-    def write(self, ota, image, step):
-        """step 2: the loader reads and writes the whole package, then restarts"""
+    def write(self, ota, image, step, cut=0):
+        """step 2: the loader reads and writes the whole package, then restarts. LIVEnPERF (the SMK resume test):
+        cut, a percentage: no more reads served from there, as a cut would (-> "cut")"""
         step("write", 0)
         ota.link.send(UPGRADE)
         time.sleep(DELAY["start"])
-        served, finished, lost = self.serve(ota.link, image, FINISH_WRITE, DELAY["idle_write"],
-                                            lambda k, end: step("write", min(99, end * 100 // len(image))))
+
+        def progress(k, end):
+            pct = min(99, end * 100 // len(image))
+            step("write", pct)
+            if cut and pct >= cut:
+                raise _Cut(pct)
+        try:
+            served, finished, lost = self.serve(ota.link, image, FINISH_WRITE, DELAY["idle_write"], progress)
+        except _Cut as c:
+            ota.link.close()
+            step("cut", c.pct)
+            return "cut"
         ota.link.close()
         if not finished:
             raise InstallError("lost" if lost else "stopped",
@@ -467,7 +478,7 @@ class Updater:
         step("done", back.id.text)
         return back.id.text
 
-    def install(self, dev, image, product, step=lambda *a: None, fm1_ok=False):
+    def install(self, dev, image, product, step=lambda *a: None, fm1_ok=False, cut=0):
         """running firmware -> loader -> new firmware; dev from find(). A device already in
         update mode only needs the write."""
         refusal = board_refusal(model_of(dev.id.text), image, fm1_ok)   # (the package's board, before anything)
@@ -482,7 +493,8 @@ class Updater:
             raise InstallError("foreign", f"the FM-1 is in the update mode of another firmware ({dev.id.text}): "
                                           "finish that update with its own updater (M-UPGRADE), then install again")
         ota = dev if dev.id.loader else self.check(dev, image, step)
-        self.write(ota, image, step)
+        if self.write(ota, image, step, cut) == "cut":
+            return None
         return self.verify(product, step)
 
 
@@ -660,6 +672,13 @@ def not_found(up):
                         f"\n  MIDI inputs: {', '.join(names) if names else '(none)'}")
 
 
+class _Cut(Exception):
+    """LIVEnPERF --cut-at: the reads stop here"""
+    def __init__(self, pct):
+        super().__init__(pct)
+        self.pct = pct
+
+
 class Progress:
     def __init__(self, out):
         self.out, self.line = out, False
@@ -674,6 +693,7 @@ class Progress:
             msg = {"start": f"starting the update on {a}", "loader": "switching to update mode",
                    "uboot": "sending UBOOT (mask ROM)",
                    "stopped": f"stopped at the update loader ({a}): nothing of the app written",
+                   "cut": f"cut at {a}%: no more reads served, the app partly written, the loader waiting",
                    "reboot": "restarting", "done": f"done: the FM-1 runs {a}"}[k]
             print(msg, file=self.out, flush=True)
 
@@ -775,6 +795,21 @@ def run(a, backend, out, ask):
               "means the update record is read after a power-off. To finish, run this install again without "
               "--stop-at-loader", file=out)
         return 0
+    if a.cut_at:
+        if not a.yes and not ask(f"Start an install and stop serving it at {a.cut_at}% (the app left partly "
+                                 "written, to test a power-off in the middle)? [y/N] "):
+            dev.link.close()
+            print("cancelled", file=out)
+            return 1
+        prog = Progress(out)
+        try:
+            up.install(dev, image, product, prog, cut=a.cut_at)
+        finally:
+            prog.end()
+        print("The loader waits with the app partly written. Switch the keyboard off, wait 5 s, switch it on and run "
+              "--info after 20 s: 'update loader' means a cut install resumes without the XIAO. Then run this "
+              "install again without --cut-at to finish", file=out)
+        return 0
     if not a.yes and not ask("Install? Do not unplug the FM-1 while writing. [y/N] "):
         dev.link.close()
         print("cancelled", file=out)
@@ -810,9 +845,12 @@ def main(argv=None, backend=None, out=sys.stdout, ask=ask_tty):
     ap.add_argument("--model", choices=sorted(MODELS), help="LIVEnPERF: the device in your hands (its label): fm1, pro (SMK-37 Pro), elite (SMK-37 Elite); needed to install")
     ap.add_argument("--uboot", action="store_true", help="LIVEnPERF: start the package's update loader (nothing written) and put the device in mask-ROM UBOOT, for a flash backup")
     ap.add_argument("--stop-at-loader", action="store_true", help="LIVEnPERF: start the package's update loader and stop there (nothing of the app written), to test a power-off in update mode")
+    ap.add_argument("--cut-at", type=int, metavar="PCT", choices=range(1, 96),
+                    help="LIVEnPERF: install, but stop serving the loader at PCT%% (1-95), as a cut would, to test that "
+                         "a power-off in the middle resumes")
     a = ap.parse_args(argv)
-    if a.uboot and a.stop_at_loader:
-        ap.error("--uboot and --stop-at-loader: one or the other")
+    if sum(map(bool, (a.uboot, a.stop_at_loader, a.cut_at))) > 1:
+        ap.error("--uboot, --stop-at-loader and --cut-at: one at a time")
     if bool(a.info) == bool(a.package):
         ap.error("give a PACKAGE.fwsc or --info")
     try:

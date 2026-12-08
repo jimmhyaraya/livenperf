@@ -34,6 +34,9 @@
 #define SMK_MODEL "SMK-37 Pro"                   /* (fm1_cc.h) */
 #endif
 #define OTA_PARM_ID "ota-" SMK_MODEL "_016"       /* the stock app's parm identity (Pro 18 B, Elite 20 B) */
+#define OTA_RES2 0x000BEF00u                     /* LIVEnPERF (2026-12-08): the record also where the stock 016 app puts
+                                                  * its own (fm1-dev wiki, m-bootloader SPEC 11.7), when the loader
+                                                  * staged ends below it: the SMK's SPL did not run ours from 0xBFF00 */
 _Static_assert(OTA_AREA + OTA_AREA_LEN <= 0xC0000u && OTA_AREA >= 0x9D000u, "SMK: OTA area outside the VM");
 #else
 #define OTA_AREA 0x000E0000u                     /* staged loader, 5 x 4 KiB */
@@ -318,6 +321,7 @@ UI_SMALL static int ota_board_check(const uint8_t *hdr, uint32_t fl_off, uint32_
 }
 #endif
 
+static uint32_t ota_staged;                                 /* LIVEnPERF: the staged loader's length (OTA_RES2) */
 UI_SMALL static int ota_stage(void)                       /* steps 1..6; 0 = host said success */
 {
     static uint8_t hdr[0x400], b[512], mine[512];
@@ -387,6 +391,7 @@ UI_SMALL static int ota_stage(void)                       /* steps 1..6; 0 = hos
     }
     if (ota_stage_head(len))
         return -12;
+    ota_staged = len;
     /* 6. the host confirms: nothing is committed without it */
     ota_show(4, 0);
     for (i = 0; i < 4u; i++)
@@ -444,6 +449,15 @@ UI_SMALL static int ota_session(void)
         ota_show(9, -14);
         return -14;
     }
+#ifdef OTA_RES2
+    if (!FELUCCA_OTA_RAMONLY && OTA_AREA + 32u + ota_staged <= (OTA_RES2 & ~0xFFFu) &&
+        (ota_prog(OTA_RES2, parm, sizeof parm) || ota_fread(OTA_RES2, back, sizeof back) ||
+         !ota_memeq(back, parm, sizeof parm))) {
+        ota_unstage();
+        ota_show(9, -14);
+        return -14;
+    }
+#endif
     ota_show(5, 0);
     ota_commit(parm);
     return 0;

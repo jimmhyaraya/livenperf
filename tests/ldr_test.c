@@ -16,6 +16,7 @@ static uint8_t nor[0x100000], *logical;
 static size_t logical_len;
 static uint8_t rx[1024];
 static uint32_t rx_len, rx_full, now_ms, requests, erases, bad_range, record_cleared, f0_asked;
+static uint32_t cut_after;                             /* the host gone after this many reads (a cut: power, cable) */
 static uint32_t corrupt_at, corrupt_once, no_finish;   /* the host serves a damaged byte / never says "success" */
 
 static uint32_t pack7(const uint8_t *in, uint32_t n, uint8_t *out)
@@ -49,6 +50,8 @@ static int ota_wire_send(const uint8_t *p, uint32_t n)
     addr = u[7] | u[8] << 8 | u[9] << 16 | (uint32_t)u[10] << 24;
     len = u[11] | u[12] << 8 | u[13] << 16;
     requests++;
+    if (cut_after && requests > cut_after)
+        return 0;                                    /* no reply: gone */
     memcpy(m, "\x00\x59\x30", 3);
     m[3] = (uint8_t)(len + 8); m[4] = (uint8_t)((len + 8) >> 8); m[5] = 0; m[6] = 0;
     memcpy(m + 7, &addr, 4);
@@ -220,6 +223,36 @@ int main(int argc, char **argv)
         no_finish = 0;
         rc = ldr_session();
         bad += check("... and the next session finishes", rc == 0 && record_cleared && nor[0xE4F06] == 0xFF);
+    }
+    /* a cut at any point of the writing (power, cable): the app start is blank and the record stays, so the
+     * SPL runs the loader at the next power-on; the next session finishes (the SMK-37 Elite, 2026-12-08) */
+    {
+        static const uint32_t PCT[] = {3, 10, 35, 70, 97, 99, 0};   /* (0: in the app start's own reads, at the end) */
+        uint32_t c, j, full, blank, moved;
+        memcpy(nor, old + ofo, 0x93000);
+        put_record();
+        requests = 0;
+        rc = ldr_session();
+        full = requests;
+        for (c = 0; c < sizeof PCT / sizeof PCT[0]; c++) {
+            memcpy(nor, old + ofo, 0x93000);
+            put_record();
+            record_cleared = 0;
+            requests = 0;
+            cut_after = PCT[c] ? full * PCT[c] / 100u : full - 5u;
+            rc = ldr_session();
+            for (j = 0x4000, blank = 1; j < 0x5000; j++)
+                blank &= nor[j] == 0xFFu;
+            moved = memcmp(nor + 0x4000, old + ofo + 0x4000, 0x93000 - 0x4000) != 0;
+            printf("  cut at %u%% (0: the end; %u of %u reads): rc %d, app start %s, app %s\n", PCT[c], cut_after, full,
+                   rc, blank ? "blank" : "kept", moved ? "partly written" : "as before");
+            cut_after = 0;
+            bad += check("a cut: the old app whole, or its start blank; the record kept", rc != 0 && (blank || !moved) &&
+                         !record_cleared && nor[0xE4F06] == 0x41);
+            rc = ldr_session();
+            bad += check("... the next session finishes", rc == 0 && record_cleared && nor[0xE4F06] == 0xFF &&
+                         !memcmp(nor + 0x4000, logical + nfo + 0x4000, 0x93000 - 0x4000));
+        }
     }
     /* another flash chip: nothing written, the records go (the old firmware starts again) */
     {

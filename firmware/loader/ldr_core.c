@@ -10,8 +10,10 @@
  *      (taken from isd_config.ini in the device's own flash head), so a
  *      package for another key is refused before anything is erased;
  *   3. writes ONLY the app area [0x4000, 0x93000), sector by sector, skipping
- *      sectors that are already equal, and verifies each one; the flash head
- *      (SPL, isd_config) is never written;
+ *      sectors that are already equal, and verifies each one; the first app
+ *      sector is erased before any other changes and written last, after the
+ *      CRC (a cut leaves a blank app start: the SPL then runs the loader); the
+ *      flash head (SPL, isd_config) is never written;
  *   4. checks the CRC16 the package stores for flash.bin against everything it
  *      was served (the head too, which it never writes; a mismatch: up to two
  *      more passes, rewriting what differs), asks 0xF0000000 ("success"), then
@@ -112,10 +114,28 @@ static void ldr_records_drop(void)
     }
 }
 
+/* one sector written as sec: erase, program, verify (twice at most) */
+static int ldr_sector(uint32_t s, const uint8_t *sec, uint8_t *cur)
+{
+    uint32_t tries, k;
+    for (tries = 0; tries < 2u; tries++) {
+        if (ldr_erase(s))
+            return -9;
+        for (k = 0; k < 0x1000u; k += 256u)
+            if (ldr_prog(s + k, sec + k, 256))
+                return -10;
+        if (ldr_fread(s, cur, 0x1000u))
+            return -8;
+        if (ota_memeq(sec, cur, 0x1000u))
+            return 0;
+    }
+    return -11;                                          /* verify failed twice */
+}
+
 static int ldr_pass(void)
 {
     static uint8_t hdr[0x400], sec[0x1000], cur[0x1000];
-    uint32_t i, k, fl_off, fl_size, ota_off, ota_len, key, s, n, want, crc = 0, done = 0;
+    uint32_t i, k, fl_off, fl_size, ota_off, ota_len, key, s, n, want, crc = 0, done = 0, first;
     int rc;
     /* 1. UFW header + entry list (ota.c) */
     if ((rc = ota_ufw(hdr, &fl_off, &fl_size, &ota_off, &ota_len, &want)) != 0)
@@ -140,7 +160,12 @@ static int ldr_pass(void)
             return -7;
         crc = ota_crc16(sec, 512, crc);
     }
-    /* 3. app area, sector by sector */
+    /* 3. app area, sector by sector; the first app sector last: erased before any other sector changes and
+     *    written only once the whole package checked out, so a cut (power, cable) always leaves a blank app
+     *    start, and with it the SPL runs the loader from the flash record at the next power-on, not a half
+     *    written app (the SMK-37 Elite, 2026-12-08: the app start intact, a black screen; "a blank app start:
+     *    the flash update record", fm1-dev wiki, DUB-1) */
+    first = 0;                                           /* 1: the first sector differs, 2: and is blank now */
     for (s = LDR_APP_LO; s < LDR_APP_HI; s += 0x1000u) {
         for (k = 0; k < 0x1000u; k += 512u)
             if (ota_read(fl_off + s + k, sec + k, 512))
@@ -148,21 +173,18 @@ static int ldr_pass(void)
         crc = ota_crc16(sec, 0x1000u, crc);
         if (ldr_fread(s, cur, 0x1000u))
             return -8;
-        if (!ota_memeq(sec, cur, 0x1000u)) {
-            uint32_t tries;
-            for (tries = 0; tries < 2u; tries++) {
-                if (ldr_erase(s))
-                    return -9;
-                for (k = 0; k < 0x1000u; k += 256u)
-                    if (ldr_prog(s + k, sec + k, 256))
-                        return -10;
-                if (ldr_fread(s, cur, 0x1000u))
-                    return -8;
-                if (ota_memeq(sec, cur, 0x1000u))
-                    break;
-            }
-            if (tries == 2u)
-                return -11;                              /* verify failed twice */
+        if (s == LDR_APP_LO) {
+            first = !ota_memeq(sec, cur, 0x1000u);
+            for (k = 0; first && k < 0x1000u && cur[k] == 0xFFu; k++)
+                ;
+            if (first && k == 0x1000u)
+                first = 2;                               /* (a cut before: blank already) */
+        } else if (!ota_memeq(sec, cur, 0x1000u)) {
+            if (first != 2u && ldr_erase(LDR_APP_LO))
+                return -9;
+            first = 2;
+            if ((rc = ldr_sector(s, sec, cur)) != 0)
+                return rc;
         }
         done += 0x1000u;
         ldr_progress(done, LDR_APP_HI - LDR_APP_LO);
@@ -177,6 +199,13 @@ static int ldr_pass(void)
      *    the SPL boots the app */
     if (crc != want)
         return LDR_EBADPKG;
+    if (first) {                                         /* the app start, last: served again, written, verified */
+        for (k = 0; k < 0x1000u; k += 512u)
+            if (ota_read(fl_off + LDR_APP_LO + k, sec + k, 512))
+                return -7;
+        if ((rc = ldr_sector(LDR_APP_LO, sec, cur)) != 0)
+            return rc;
+    }
     for (i = 0; i < 4u; i++)
         if (!ota_read(0xF0000000u, sec, 8))
             break;
