@@ -1986,7 +1986,7 @@ static void drum_input(uint32_t lane, uint32_t lvl, uint32_t rat, int rec)
     arm_start(t);
     if (FT_ON && ft_trk == TRK_DRUM)
         ft_note_on(lane, lvl);
-    if (rec && ((SONG_REC >> TRK_DRUM) & 1u) && song.playing)
+    if (rec && (((SONG_REC >> TRK_DRUM) & 1u) || lnp_drec) && song.playing)   /* (LIVEnPERF 0.9: the GRID's REC) */
         rec_hit(t, lane, lvl, rat);
     trk_note_on(t, LANE_NOTE[lane], lvl_vel(lvl, 100));
 }

@@ -257,7 +257,7 @@ UI_SMALL static void ui_leds(void)
             ly_lock == LY_PLAY || ((fm1_ms / 300u) & 1u) != 0u || (fm1_in.buttons & ly_bit[ly_lock % LY_COUNT]) != 0u);   /* locked: blinks */
     led_put(nl, panel.btn[B_PLAY], play_led() || (song.playing && !SONG_REC && FT_ON) ||
                                       (ci_on && ci_u % BEAT_U < BEAT_U / 4u));   /* (the count-in's beats) */
-    led_put(nl, panel.btn[B_REC], SONG_REC != 0u || FT_ON || (rec_wait && ((fm1_ms / 125u) & 1u)) ||
+    led_put(nl, panel.btn[B_REC], SONG_REC != 0u || lnp_drec || FT_ON ||   /* (LIVEnPERF 0.9: the GRID's REC) */ (rec_wait && ((fm1_ms / 125u) & 1u)) ||
                                      (ui.hold_kind == 1u && ((fm1_ms / 60u) & 1u)));   /* blinks: armed; fast: clearing */
     if (ui.layer == LY_FX) {                       /* FX: OCT- / OCT+ lit while REV / ECHO THROW (2.6) */
         led_put(nl, panel.btn[B_OCTDN], ((thr_req | thr_ed) & 1u) != 0u);

@@ -225,9 +225,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   0xB0000 / 0xB1000 (FL_DATA's spare); hal/fm1_flash_map.h FL_PAT_LO/HI in FL_STORE_OK (the FM-1). eng_sample.c
   SMP_USER_LEN: USR3 (the FM-1) 76 KiB, its last sector the bank's copy B; editor.c's SMP_ERASE / SMP_END / SMP_WRITE
   and the backup's length use it. params.c: GR_LPBK and the page "PAT BANK" after ARP PAT.
-- LIVEnPERF 0.9, the drums recorded live on the GRID (Jim 2026-12-08): lnp_seq.h SONG_REC is lnp_drec there (REC on
-  the GRID, lnp_ui.c), so seq.c's drum recording (rec_hit) runs again for the drum track only; ui_studio.c
-  grid_keys_on: with it on, the keys play the kit (not the steps).
+- LIVEnPERF 0.9, the drums recorded live on the GRID (Jim 2026-12-08): lnp_drec (lnp_seq.h; REC on the GRID, lnp_ui.c):
+  seq.c drum_input records the hit (rec_hit) with it on, SONG_REC stays 0 (SLOOP's recording out of the build);
+  ui_input.c: the REC LED lit with it; ui_studio.c grid_keys_on: with it on, the keys play the kit (not the steps).
 
 4e. The SMK-37 Pro build (BOARD_SMK37=1, tools/build.py BOARD=smk37; the FM-1 build compiles none of it and is
   unchanged). One code base, two packages (livenperf-X.Y.fwsc, livenperf-smk37-X.Y.fwsc). Board support from Snoop37
