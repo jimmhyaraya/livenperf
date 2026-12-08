@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=6a503ab6";
-import { Store } from "./store.js?v=6a503ab6";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=6a503ab6";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=6a503ab6";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=6a503ab6";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=6a503ab6";
-import * as BK from "./backup.js?v=6a503ab6";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, decodeUpBank, encodeUpBank, mapByCount, upName } from "./soundfile.js?v=6a503ab6";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=6a503ab6";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=6a503ab6";
-import { FM6 } from "./fm6.js?v=6a503ab6";
+import { STR } from "./i18n.js?v=3cc849b5";
+import { Store } from "./store.js?v=3cc849b5";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=3cc849b5";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=3cc849b5";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=3cc849b5";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=3cc849b5";
+import * as BK from "./backup.js?v=3cc849b5";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, decodeUpBank, encodeUpBank, mapByCount, upName } from "./soundfile.js?v=3cc849b5";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=3cc849b5";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=3cc849b5";
+import { FM6 } from "./fm6.js?v=3cc849b5";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=6a503ab6";
+import { SoundEditor, groupsFor } from "./sound.js?v=3cc849b5";
 
 export const EDITOR_VERSION = "0.7.1";
 const $ = (id) => document.getElementById(id);
@@ -980,8 +980,8 @@ function moveCard() {
   return h("section", { class: "card" }, h("h2", {}, T("mvTitle")), h("p", {}, T("mvText")),
     mv ? h("div", {},
       h("p", { class: "note" }, T("mvHave", { from: mv.from, at, n: mv.songs, smp: mv.smp.map((n, k) => (n ? `USR${k + 1}` : null)).filter(Boolean).join(", ") || "—" })),
-      h("label", { class: "chk" }, h("input", { type: "checkbox", checked: mv.samples, onchange: (e) => { mv.samples = e.target.checked; } }), T("mvSamples")),
-      h("label", { class: "chk" }, h("input", { type: "checkbox", checked: mv.maps, onchange: (e) => { mv.maps = e.target.checked; } }), T("mvMaps", { from: mv.from })),
+      h("label", { class: "chk wrap" }, h("input", { type: "checkbox", checked: mv.samples, onchange: (e) => { mv.samples = e.target.checked; } }), T("mvSamples")),
+      h("label", { class: "chk wrap" }, h("input", { type: "checkbox", checked: mv.maps, onchange: (e) => { mv.maps = e.target.checked; } }), T("mvMaps", { from: mv.from })),
       h("div", { class: "row" },
         h("button", { class: "primary", disabled: !dev || busy, onclick: moveSend }, dev ? T("mvSend", { to: unitName }) : T("mvSendOther")),
         h("button", { class: "small", disabled: busy, onclick: moveSave }, T("mvSave")),

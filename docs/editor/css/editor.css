@@ -105,6 +105,7 @@ ol.help { padding-left: 1.4em; } .card { overflow-wrap: anywhere; }   /* (QA W2)
 /* the backup tab */
 .picks { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
 .picks .chk { white-space: normal; align-items: flex-start; font-size: 14px; color: var(--fg, inherit); }
+.chk.wrap { display: flex; white-space: normal; align-items: flex-start; margin: 4px 0; }
 .picks .chk input { margin-top: 2px; flex: none; }
 .restore { margin-top: 12px; }
 /* five tabs: on a phone they wrap instead of hiding Backup and Help off screen */
