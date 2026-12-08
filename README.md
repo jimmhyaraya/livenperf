@@ -15,8 +15,8 @@ A setlist, songs with their own sounds and a SHOW mode: the keyboard as an instr
 </p>
 
 > [!IMPORTANT]
-> **Public beta.** LIVEnPERF 0.7 is open to beta testers on the FM-1, the SMK-37 Pro and the SMK-37 Elite. It is unofficial firmware, installed at your own risk.
-> With the unit connected from start to finish, the 7 installations done on the Pro and the Elite all finished well; the one failure came from unplugging the keyboard halfway through writing. Keep the unit connected until the installer says it has finished. On the SMK-37 Pro and Elite, an interrupted installation does not resume by itself when the unit is switched on again: it is recovered with the rescue cable.
+> **Public beta.** LIVEnPERF 0.8 is open to beta testers on the FM-1, the SMK-37 Pro and the SMK-37 Elite. It is unofficial firmware, installed at your own risk.
+> With the unit connected from start to finish, the 7 installations done on the Pro and the Elite all finished well; the one failure came from unplugging the keyboard halfway through writing. Keep the unit connected until the installer says it has finished. On the SMK-37 Pro and Elite, when installing 0.8 or later (from any earlier LIVEnPERF version), if the installation is interrupted, the keyboard starts in update mode the next time it is switched on: run the installation again to finish it (tested on the Pro). The rescue cable remains the last resort.
 > It is recommended to have a rescue cable at hand (a Seeed XIAO RP2040 with [FM-1 Transporter](https://github.com/kurogedelic/FM-1-transporter)). The manual explains [how to recover a unit](https://jimmhyaraya.github.io/livenperf/manual/#recovery).
 > Bug reports are welcome in [Issues](https://github.com/jimmhyaraya/livenperf/issues).
 
@@ -39,7 +39,7 @@ Everything is described in the [manual](https://jimmhyaraya.github.io/livenperf/
 
 ## Status
 
-Version 0.7 is a public beta. It has been tested in the emulator and on real SMK-37 Pro and Elite units (installation, latency, pads, faders and pressure). Installing is described step by step in the [manual](https://jimmhyaraya.github.io/livenperf/manual/#install).
+Version 0.8 is a public beta. It has been tested in the emulator and on real SMK-37 Pro and Elite units (installation, latency, pads, faders and pressure). Installing is described step by step in the [manual](https://jimmhyaraya.github.io/livenperf/manual/#install).
 
 ## Credits and license
 
