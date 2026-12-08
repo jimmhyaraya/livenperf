@@ -228,6 +228,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     LED byte per id (led_put / led_clr). lnp_test.c: the SMK's controls in TEST.
   - (Jim 2026-12-08, on the Pro) the controls where the FM-1 has them: panel.c PANEL_DEFAULT ("LNS3"): PATCH HOME and PARA SAVE as the FM-1's, BT EDIT, the rest as printed; K1-K4 the
     FM-1's left block (MASTER SELECT / PRESETS ALGORITHM), K5-K8 KNOB 1-4; hal/smk_input.h SMK_ENC_MASTER K1.
+  - (Jim 2026-12-08) params.c: GLO > BUTTONS (GR_LMAP, the SMK-37 only: the map, LEARN = panel_setup, INIT) and
+    GLO > INFO (GR_LINFO, both: version, model, credits); splash.c lnp_version().
   - tools/build.py, fm1pkg_make.py, fm1_install.py: BOARD=smk37, its package and the Pro's flash part.
   - (Jim 2026-12-06: FM-1, SMK-37 Pro and SMK-37 Elite, three packages) release.yml: the MODEL=elite builds
     (livenperf-smk37-elite-X.Y[-test].fwsc, identity SMK-37 Elite_9XY, loader ota-SMK-37 Elite_9XY, recovery

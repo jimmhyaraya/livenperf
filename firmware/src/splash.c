@@ -49,6 +49,7 @@ UI_SMALL static void lnp_logo_draw(uint32_t y)
     cv_blit(0, y);
 }
 
+UI_SMALL static const char *lnp_version(void) { return "v" LNP_VERSION LNP_TEST_TAG; }   /* (GLO > INFO) */
 /* the boot screen: the wordmark, the tagline, the version, where it comes from, the author */
 UI_SMALL static void sloop_splash(void)
 {

@@ -123,13 +123,17 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
     b[i] = 0;
 }
 /* GLO's pages, what each is for, in the footer in place of the track's sound (Jim, UX Expert 2026-12-05): by the
- * page's place in GLO, 1..8 (14 letters at most; the MIDI pages' names may change with their redesign) */
+ * page's place in GLO, 1..9 / 1..11 (14 letters at most; the MIDI pages' names may change with their redesign) */
 static const char *const LNP_GLO_TI[] = {"CLICK + SYNC", "LIVE TIMING", "MIDI CHANNELS", "MIDI OPTIONS",
                                          "TRACK CH MULTI", "PEDAL MAP", "REMOTE MAP",
 #if BOARD_SMK37
                                          "FADERS",                       /* (the SMK-37's, lnp_smk.c) */
 #endif
-                                         "DEVICE SETUP"};
+                                         "DEVICE SETUP",
+#if BOARD_SMK37
+                                         "BUTTON MAP",
+#endif
+                                         "INFO"};
 /* QA 9: the footer names a song's sound as the song pages do ("RESO PLU"), not by its SLOOP preset; the drums too */
 UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
 {
@@ -567,6 +571,10 @@ UI_SMALL static void lnp_graph(uint32_t g)
         break;
     case GR_LPED: lnp_graph_ped(); break;
     case GR_LRMT: lnp_graph_rmt(); break;
+    case GR_LINFO: lnp_graph_info(); break;
+#if BOARD_SMK37
+    case GR_LMAP: lnp_graph_map(); break;
+#endif
 #if BOARD_SMK37
     case GR_LFAD: lnp_graph_fad(); break;
     case GR_LAT: lnp_graph_at(); break;
@@ -884,6 +892,14 @@ UI_SMALL static void lnp_columns(uint32_t g)
         break;
     case GR_LPED: lnp_cols_ped(); break;
     case GR_LRMT: lnp_cols_rmt(g); break;
+    case GR_LINFO:
+    case GR_LMAP: {
+        uint32_t c;
+        for (c = 0; c < 4u; c++)
+            draw_column(c, "", "", "", C_DIM, -1, ICON_AUTO);
+        lnp_act_cols(3);                                 /* (BUTTON MAP: KNOB 4 LEARN, INIT) */
+        break;
+    }
 #if BOARD_SMK37
     case GR_LFAD: lnp_cols_fad(); break;
     case GR_LAT: lnp_cols_at(); break;
@@ -939,6 +955,9 @@ static const lnp_acts_t LNP_ACTS[] = {
     {GR_LRMT, 0, 2, {LA(LA_LEARN, 3), LA(LA_INIT, 2)}},
     {GR_USER, 6, 3, {LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_ERASE, 2)}},
     {GR_LSETUP, 0, 2, {LA(LA_SETUP, 4), LA(LA_FACTORY, 5)}},
+#if BOARD_SMK37
+    {GR_LMAP, 0, 2, {LA(LA_LEARN, 4), LA(LA_INIT, 5)}},
+#endif
 };
 UI_SMALL static const lnp_acts_t *lnp_acts(void)          /* the page's actions (0: none) */
 {
@@ -979,6 +998,60 @@ UI_SMALL static void lnp_act_cols(uint32_t from)        /* KNOB 4: ACTION; the k
     draw_column(3, "SAVE", LNP_SEQ_UI ? "" : t->g == GR_LPED && lnp_plearn ? "PRESS" : LNP_AN[t->a[lnp_act % t->n] >> 3],
                 "", VAL(3u), -1, ICON_AUTO);
 }
+/* GLO > INFO (Jim 2026-12-08): the version, the model, who made it, what it stands on; a line kept for the testers */
+#define LNP_TESTERS ""                                   /* (the testers' names, when there are: one line, 28 letters) */
+UI_SMALL static void lnp_graph_info(void)
+{
+#if BOARD_SMK37
+    static const char MODEL[] = SMK_MODEL;
+#else
+    static const char MODEL[] = "FM-1";
+#endif
+    char m[16];
+    uint32_t i;
+    for (i = 0; MODEL[i] && i + 1u < sizeof m; i++)
+        m[i] = (char)(MODEL[i] >= 'a' && MODEL[i] <= 'z' ? MODEL[i] - 32 : MODEL[i]);
+    m[i] = 0;
+    cv_text(cv_text(14, 4, &FONT_S, "LIVEnPERF", C_WHITE) + 8, 4, &FONT_S, lnp_version(), C_HI);
+    cv_text(14, 22, &FONT_S, m, C_GRAY);
+    cv_text(226 - text_w(&FONT_S, "GPL-3.0"), 22, &FONT_S, "GPL-3.0", C_DIM);
+    cv_text(14, 40, &FONT_S, "BY JIMMHY ARAYA", C_HI);
+    cv_text(14, 62, &FONT_S, "THANKS TO FELUCCA, SLOOP", C_GRAY);
+    cv_text(14, 80, &FONT_S, "AND SNOOP37", C_GRAY);
+    if (LNP_TESTERS[0])
+        cv_text(cv_text(14, 98, &FONT_S, "TESTERS:", C_DIM) + 8, 98, &FONT_S, LNP_TESTERS, C_GRAY);
+}
+#if BOARD_SMK37
+/* GLO > BUTTON MAP (Jim 2026-12-08, the SMK-37 only): which printed button does each function, as panel.c has it now;
+ * LEARN (SAVE) teaches them again (HARDWARE CALIBRATION), INIT (SAVE twice) the factory map. Stopped, out of Show */
+UI_SMALL static void lnp_graph_map(void)
+{
+    static const char *const PR[FM1_NBTN] = {"KNOB BNK", "FADR BNK", "<", ">", "OCTAVE-", "OCTAVE+", "ARP", "NOTE REP",
+                                              "SCALE", "CHORD", "GLOBE", "BT", "PATCH", "PARA", "FX", "SEQ", "SEQ PLAY",
+                                              "SEQ REC"};
+    static const uint8_t ORD[12] = {B_HOME, B_SAVE, B_FX, B_SCL, B_ENV, B_LFO, B_EDIT, B_GLO, B_ARP, B_SEQ, B_PLAY, B_REC};
+    uint32_t i;
+    for (i = 0; i < 12u; i++) {
+        int32_t x = i < 6u ? 14 : 124, y = 4 + (int32_t)(i % 6u) * 18;
+        uint32_t b = ORD[i], id = panel.btn[b];
+        cv_text(cv_text(x, y, &FONT_S, B_NAME[b], C_GRAY) + 6, y, &FONT_S, id < FM1_NBTN ? PR[id] : "-", C_HI);
+    }
+}
+UI_SMALL static void lnp_knob_map(uint32_t slot)
+{
+    if (!lnp_act_run)
+        return;
+    if (song.playing || transport_req || lnp_show) {
+        ui_message("STOP FIRST");
+    } else if (slot == 4u) {
+        panel_setup();                                   /* (the screens it draws, then this page again) */
+    } else if (slot == 5u && lnp_armed(0xD7u, "INIT MAP")) {
+        panel = PANEL_DEFAULT;
+        layers_init();
+        ui_message("FACTORY MAP");
+    }
+}
+#endif
 static void edit_param(uint32_t slot, int32_t steps);
 static void lnp_level_down(uint32_t g);
 static void lnp_open_graph(uint32_t g);
@@ -1564,6 +1637,9 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
     case GR_LAT: lnp_knob_at(slot, steps); break;
 #endif
     case GR_LMCH: lnp_knob_mch(slot, steps); break;
+#if BOARD_SMK37
+    case GR_LMAP: lnp_knob_map(slot); break;
+#endif
     case GR_LSETUP:                                      /* KNOB 1: the remote's knobs (ABS, REL 64, REL 2C) */
         if (slot == 0u) {
             lnp_rmode = (uint8_t)clamp((int32_t)lnp_rmode + steps, 0, 2);

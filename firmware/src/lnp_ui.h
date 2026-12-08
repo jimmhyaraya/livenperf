@@ -26,9 +26,9 @@ static void lnp_knob_fad(uint32_t slot, int32_t steps);
 static void lnp_graph_at(void);                                 /* EDIT > PRESSURE, the sound's AFTERTOUCH (lnp_smk.c) */
 static void lnp_cols_at(void);
 static void lnp_knob_at(uint32_t slot, int32_t steps);
-#define LNP_GLO_OF "/9"                                         /* (GLO's pages: FADERS the 8th) */
+#define LNP_GLO_OF "/11"                                        /* (GLO's pages: FADERS the 8th, BUTTON MAP the 10th) */
 #else
-#define LNP_GLO_OF "/8"
+#define LNP_GLO_OF "/9"                                         /* (INFO the 9th) */
 #endif
 static void lnp_stage_draw(void);
 static int lnp_stage_tap(uint32_t layer);
@@ -44,7 +44,13 @@ static void lnp_trk_snd(int32_t d);
 #define LNP_AGAIN (LNP_SEQ_UI ? "AGAIN: " : "SAVE AGAIN: ")   /* LIVEnPERF: SAVE confirms, not a knob */
 static int lnp_act_knob(uint32_t slot, int32_t steps);
 static void lnp_act_cols(uint32_t from);
-#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LAT)
+#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LINFO)
+static const char *lnp_version(void);                          /* "v0.5" (splash.c) */
+static void lnp_graph_info(void);                              /* GLO > INFO (lnp_pages.c) */
+#if BOARD_SMK37
+static void lnp_graph_map(void);                               /* GLO > BUTTON MAP, the SMK-37's (lnp_pages.c) */
+static void lnp_knob_map(uint32_t slot);
+#endif
 static char lnp_menu_ti[12];                                    /* (the setup menu's footer title, "SETUP 2/5": ui_menu.c, Jim N5) */
 static void drum_std_cols(void);                               /* the drums' pages in the pages' frame (lnp_ui.c) */
 static void drum_std_pads(void);

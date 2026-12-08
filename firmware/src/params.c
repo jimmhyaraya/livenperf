@@ -389,7 +389,7 @@ enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE,
        FAM_COUNT };
 enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_SONG, SC_DRUM };
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
-       GR_SLCR, GR_INS, GR_LSET, GR_LSONG, GR_LLIB, GR_LNAME, GR_LSND, GR_LSCN, GR_LSCN2, GR_LSCNF, GR_LSCN3, GR_LSCNL, GR_LSCNN, GR_LGRV, GR_LPAT, GR_LPED, GR_LMIDI, GR_LPLAY, GR_LRMT, GR_LMCH, GR_LTCH, GR_LSETUP, GR_LFAD, GR_LAT };   /* LIVEnPERF: SETLIST, SONG, SONGS, NAME (lnp_song.c) */
+       GR_SLCR, GR_INS, GR_LSET, GR_LSONG, GR_LLIB, GR_LNAME, GR_LSND, GR_LSCN, GR_LSCN2, GR_LSCNF, GR_LSCN3, GR_LSCNL, GR_LSCNN, GR_LGRV, GR_LPAT, GR_LPED, GR_LMIDI, GR_LPLAY, GR_LRMT, GR_LMCH, GR_LTCH, GR_LSETUP, GR_LFAD, GR_LAT, GR_LMAP, GR_LINFO };   /* LIVEnPERF: SETLIST, SONG, SONGS, NAME (lnp_song.c) */
 
 typedef struct {
     const char *title;
@@ -460,6 +460,10 @@ static const page_t PAGES[] = {
 #endif
 #if !LNP_SEQ_UI
     {"SETUP", FAM_GLO, SC_GLOBAL, GR_LSETUP, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF: SAVE opens the menu (not HOME held) */
+#if BOARD_SMK37
+    {"BUTTONS", FAM_GLO, SC_GLOBAL, GR_LMAP, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 0.6: the SMK-37's button map (lnp_pages.c) */
+#endif
+    {"INFO", FAM_GLO, SC_GLOBAL, GR_LINFO, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 0.6: the version, the model, the credits */
 #endif
     /* LIVEnPERF: the SAVE pages by level (lnp_song.c lnp_level): setlist (and SLOOP's library), song, scene, sound;
      * GROOVES (SEQ). SAVE tapped goes a level down, HOME up, SELECT walks the pages of one level */
