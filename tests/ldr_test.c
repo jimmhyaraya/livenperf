@@ -16,8 +16,8 @@ static uint8_t nor[0x100000], *logical;
 static size_t logical_len;
 static uint8_t rx[1024];
 static uint32_t rx_len, rx_full, now_ms, requests, erases, bad_range, record_cleared, f0_asked;
-static uint32_t cut_after;                             /* the host gone after this many reads (a cut: power, cable) */
-static uint32_t corrupt_at, corrupt_once, no_finish;   /* the host serves a damaged byte / never says "success" */
+static uint32_t cut_after, cut_prog, progs0;          /* cut_prog: power gone at the app start's n-th page */                             /* the host gone after this many reads (a cut: power, cable) */
+static uint32_t corrupt_at, corrupt_once, no_finish, corrupt_nth, served_nth;   /* corrupt_nth: only its n-th serving */   /* the host serves a damaged byte / never says "success" */
 
 static uint32_t pack7(const uint8_t *in, uint32_t n, uint8_t *out)
 {
@@ -67,7 +67,7 @@ static int ota_wire_send(const uint8_t *p, uint32_t n)
     } else {
         if (addr + len > logical_len) { printf("read past the package %#x\n", addr); exit(1); }
         memcpy(m + 14, logical + addr, len);
-        if (corrupt_at && addr <= corrupt_at && corrupt_at < addr + len) {
+        if (corrupt_at && addr <= corrupt_at && corrupt_at < addr + len && (!corrupt_nth || ++served_nth == corrupt_nth)) {
             m[14 + corrupt_at - addr] ^= 0x08;       /* (the frame's own checksum is fine: only the CRC sees it) */
             if (corrupt_once)
                 corrupt_at = 0;
@@ -104,6 +104,7 @@ static int ldr_prog(uint32_t off, const void *p, uint32_t n)
     const uint8_t *s = p;
     uint32_t i;
     if (off < 0x4000u || off + n > 0x93000u || ((off & 0xFFu) + n) > 256u) bad_range++;
+    if (cut_prog && off >= 0x4000u && off < 0x5000u && ++progs0 >= cut_prog) return -1;   /* (gone: nothing more) */
     for (i = 0; i < n; i++) nor[off + i] &= s[i];
     return 0;
 }
@@ -253,6 +254,42 @@ int main(int argc, char **argv)
             bad += check("... the next session finishes", rc == 0 && record_cleared && nor[0xE4F06] == 0xFF &&
                          !memcmp(nor + 0x4000, logical + nfo + 0x4000, 0x93000 - 0x4000));
         }
+    }
+    /* a cut while the app start itself is written, last (Auditor L1): its first page is the last one, so the start
+     * stays blank; the app start served otherwise the second time (L2): not written */
+    {
+        static const uint32_t AT[] = {1, 8, 16};
+        uint32_t c, j, blank;
+        for (c = 0; c < 3u; c++) {
+            memcpy(nor, old + ofo, 0x93000);
+            put_record();
+            record_cleared = 0;
+            progs0 = 0;
+            cut_prog = AT[c];
+            rc = ldr_session();
+            cut_prog = 0;
+            for (j = 0x4000, blank = 1; j < 0x4100; j++)
+                blank &= nor[j] == 0xFFu;
+            printf("  cut at the app start's page write %u: rc %d\n", AT[c], rc);
+            bad += check("... its first page blank, the record kept", rc != 0 && blank && !record_cleared &&
+                         nor[0xE4F06] == 0x41);
+            rc = ldr_session();
+            bad += check("... the next session finishes", rc == 0 && record_cleared &&
+                         !memcmp(nor + 0x4000, logical + nfo + 0x4000, 0x93000 - 0x4000));
+        }
+        memcpy(nor, old + ofo, 0x93000);
+        put_record();
+        record_cleared = 0;
+        corrupt_at = nfo + 0x4800u;                  /* the app start: damaged when served again, at the end (L2) */
+        corrupt_once = 1;
+        corrupt_nth = 2, served_nth = 0;
+        erases = 0;
+        rc = ldr_session();
+        corrupt_nth = 0;
+        bad += check("the app start served otherwise at the end: caught, a 2nd pass completes", rc == 0 &&
+                     record_cleared && erases > 0 &&
+                     !memcmp(nor + 0x4000, logical + nfo + 0x4000, 0x93000 - 0x4000));
+        corrupt_at = 0;
     }
     /* another flash chip: nothing written, the records go (the old firmware starts again) */
     {

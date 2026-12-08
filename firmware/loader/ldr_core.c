@@ -114,15 +114,16 @@ static void ldr_records_drop(void)
     }
 }
 
-/* one sector written as sec: erase, program, verify (twice at most) */
+/* one sector written as sec: erase, program, verify (twice at most); its first page last (Auditor L1: the app
+ * start's page 0 holds the app's head, so a cut inside this sector still leaves it blank) */
 static int ldr_sector(uint32_t s, const uint8_t *sec, uint8_t *cur)
 {
     uint32_t tries, k;
     for (tries = 0; tries < 2u; tries++) {
         if (ldr_erase(s))
             return -9;
-        for (k = 0; k < 0x1000u; k += 256u)
-            if (ldr_prog(s + k, sec + k, 256))
+        for (k = 256u; k <= 0x1000u; k += 256u)
+            if (ldr_prog(s + k % 0x1000u, sec + k % 0x1000u, 256))
                 return -10;
         if (ldr_fread(s, cur, 0x1000u))
             return -8;
@@ -163,7 +164,7 @@ static void ldr_record_mirror(void)
 static int ldr_pass(void)
 {
     static uint8_t hdr[0x400], sec[0x1000], cur[0x1000];
-    uint32_t i, k, fl_off, fl_size, ota_off, ota_len, key, s, n, want, crc = 0, done = 0, first;
+    uint32_t i, k, fl_off, fl_size, ota_off, ota_len, key, s, n, want, crc = 0, done = 0, first, c0 = 0;
     int rc;
     /* 1. UFW header + entry list (ota.c) */
     if ((rc = ota_ufw(hdr, &fl_off, &fl_size, &ota_off, &ota_len, &want)) != 0)
@@ -205,6 +206,7 @@ static int ldr_pass(void)
         if (ldr_fread(s, cur, 0x1000u))
             return -8;
         if (s == LDR_APP_LO) {
+            c0 = ota_crc16(sec, 0x1000u, 0);             /* (Auditor L2: served again at the end, checked again) */
             first = !ota_memeq(sec, cur, 0x1000u);
             for (k = 0; first && k < 0x1000u && cur[k] == 0xFFu; k++)
                 ;
@@ -234,6 +236,8 @@ static int ldr_pass(void)
         for (k = 0; k < 0x1000u; k += 512u)
             if (ota_read(fl_off + LDR_APP_LO + k, sec + k, 512))
                 return -7;
+        if (ota_crc16(sec, 0x1000u, 0) != c0)
+            return LDR_EBADPKG;                          /* (served otherwise the second time: the start stays blank) */
         if ((rc = ldr_sector(LDR_APP_LO, sec, cur)) != 0)
             return rc;
     }
