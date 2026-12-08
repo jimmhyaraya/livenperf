@@ -138,7 +138,9 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     int32_t x, gw = 52, fx;
     if (icon == ICON_AUTO)
         icon = icon_for_label(label);
-    fit(l, label, &FONT_S, 54 - LABEL_X);
+    if (FELUCCA_ICONS && text_w(&FONT_S, label) > 54 - LABEL_X)
+        icon = ICON_NONE;                               /* (LIVEnPERF 0.9: a 6-letter label whole, without its icon) */
+    fit(l, label, &FONT_S, icon == ICON_NONE ? 54 : 54 - LABEL_X);
     fit(v, val, &FONT_S, is_eng_name(val) ? 56 : unit[0] ? 40 : 48);   /* engine names whole; no unit: 6 letters */
     fit(u, unit, &FONT_S, 54 - text_w(&FONT_S, v) - 3);
     str_cpy(key, l, 8);                                 /* cache key: texts + colour + gauge */
@@ -170,7 +172,7 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     cv_begin(55, Y_SEP_END - Y_LABEL, C_BLACK);         /* x 4..58: the rule at 59 stays */
     if (FELUCCA_ICONS && icon != ICON_NONE && l[0])
         cv_icon(0, 1, icon, TE_COL[c & 3u]);            /* icon rows 1..10 = the label's cap height */
-    cv_text(l[0] ? LABEL_X : 0, 0, &FONT_S, l, LNP_SEQ_UI ? C_GRAY : TE_COL[c & 3u]);   /* (LIVEnPERF: the knob's colour) */
+    cv_text(l[0] && icon != ICON_NONE ? LABEL_X : 0, 0, &FONT_S, l, LNP_SEQ_UI ? C_GRAY : TE_COL[c & 3u]);   /* (LIVEnPERF: the knob's colour) */
     x = cv_text(0, Y_VALUE - Y_LABEL, &FONT_S, v, vc);
     cv_text(x + 3, Y_VALUE - Y_LABEL, &FONT_S, u, C_DIM);
     if (ratio >= 0) {                                   /* gauge: track, fill, 1 px end line */

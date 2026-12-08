@@ -186,15 +186,30 @@ UI_SMALL static int lnp_glo_page(void)                   /* a GLO page shown (no
 UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uint32_t *n)
 {
     static const char *const LVN[6] = {"", "SETLIST", "SONG", "PARTS", "SOUNDS", "GROOVES"};
-    static const char *const FMN[FAM_COUNT] = {"", "SND ENV", "SND LFO", "SND FX", "SND SEL", "SND EDIT", "GLO", "",
-                                                "SND ARP", "", ""};   /* (the sound's pages: SND, Jim) */
-    const char *ln = pg->fam == FAM_SAVE ? LVN[lnp_level(pg) % 6u] : FMN[pg->fam];
-    if (ln[0])
-        str_cpy(ti, ln, 10);
+    /* (0.9, Jim 2026-12-08: the sound's pages say what they are, the family and the page, 12 letters at most with
+     * " k/n": the sound's name, up to 12, keeps its room beside it) */
+    static const char *const PGN[][2] = {{"FX", "FX SENDS"}, {"SLICER", "FX SLICE"}, {"INSERT", "FX COLOR"},
+                                         {"INSERT 2", "FX MIX"}, {"DLY", "FX DELAY"}, {"REV/CHO", "FX REV"},
+                                         {"ENV", "ENV ADSR"}, {"ENV DEST", "ENV TO"}, {"LFO", "LFO RATE"},
+                                         {"LFO 2", "LFO SYNC"}, {"LFO DEST", "LFO TO"}, {"PRESSURE", "PRESS"},
+                                         {"ARP 2", "ARP MORE"}, {"SEL 2", "SEL"}};
+    uint32_t i;
+    if (pg->fam == FAM_SAVE) {
+        if (LVN[lnp_level(pg) % 6u][0])
+            str_cpy(ti, LVN[lnp_level(pg) % 6u], 10);
+    } else if (pg->fam == FAM_GLO) {
+        str_cpy(ti, "GLO", 10);
+    } else if (pg->fam == FAM_FX && str_eq(pg->title, "FILTER")) {
+        str_cpy(ti, "FX TONE", 10);                  /* (the DJ filter; EDIT's FILTER is the engine's) */
+    } else {
+        for (i = 0; i < NELEM(PGN); i++)
+            if (str_eq(ti, PGN[i][0]) && str_eq(pg->title, PGN[i][0]))
+                str_cpy(ti, PGN[i][1], 10);
+    }
     if (ui.home || pg->scope == SC_TRK)
         str_cpy(ti, "SONG", 10), *k = lnp_mix_pos(n);   /* (TRACKS: the song's last page) */
     if (on_drum_page() && drum_page)
-        str_cpy(ti, "SND KIT", 10), *k = drum_page, *n = 2;   /* (the drums' KIT, SOUND: the sound's pages) */
+        str_cpy(ti, "DRUM KIT", 10), *k = drum_page, *n = 2;   /* (the drums' KIT, SOUND: the sound's pages) */
     else if (on_drum_page())
         str_cpy(ti, "GRID", 10), *k = 1, *n = 1;   /* (the GRID: its own level under GROOVES, Jim N3) */
     if (lnp_glo_page())

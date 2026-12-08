@@ -213,6 +213,11 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - Host check "nothing cut on the screen" (Jim 2026-12-08, tests/screen_cut_test.c): gfx.c LNP_CUT_CHECK (cv_pset counts
   a text's pixels left out, lnp_cut lists them) and LNP_CUTN (a name shortened to fit: noted, then cut as before);
   ui_draw.c fit() and its two shortening loops call them. Without LNP_CUT_CHECK nothing changes.
+- LIVEnPERF 0.9, the FX pages in words (Jim 2026-12-08): params.c labels (TP: DRIVE CHORUS DELAY REVERB, the SLICER's
+  MODE RHYTHM STEP AMOUNT, TONE, TYPE, WET; GP: REPEAT TONE LEVEL, DARK SPEED DEPTH; INS_DESC TONE SPEED FEEDBK),
+  N_ITYPE PHASER FLANGE CHORUS, N_SLCR REPEAT, F_FILT 0 "OPEN". icons.c: their ICON_MAP lines, param_icon P_SLCR.
+  ui_draw.c draw_column: a label wider than 40 px (6 letters, icons on) drawn whole without its icon. Values stored
+  are unchanged (names only); the editor's names are its own.
 
 4e. The SMK-37 Pro build (BOARD_SMK37=1, tools/build.py BOARD=smk37; the FM-1 build compiles none of it and is
   unchanged). One code base, two packages (livenperf-X.Y.fwsc, livenperf-smk37-X.Y.fwsc). Board support from Snoop37

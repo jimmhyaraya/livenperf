@@ -895,10 +895,14 @@ UI_SMALL static void lnp_level_down(uint32_t g)
         if (lnp_cur == LNP_NONE || n >= LNP_SNDS)
             return;
         kd = lnp_snd_kind(s, n);
+        if (lnp_pv_osel)                                 /* (0.9, Jim: browsed with KNOB 1, the keys lent to the track */
+            lnp_pv_osel = 0;                             /* that can take it: that one, kept) */
         for (t = 0; t < NPART && lnp_tsnd[t] != n; t++)
             ;
         if (t >= NPART)
             t = lnp_drum_snd == n ? TRK_DRUM : NTRK;
+        lnp_pv_end(t < NTRK || lnp_pv.trk != song.sel);  /* (what was heard: given back before, or it came back over
+                                                         * the sound picked when SOUNDS was left: SUB BASS, Jim 0.8) */
         if (t >= NTRK) {                                 /* on no track: onto the selected one, if it can take it */
             if (kd == LNP_SND_EMPTY) {
                 ui_message("EMPTY SOUND");
@@ -922,6 +926,18 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             if (kd != LNP_SND_DRUM)
                 nm[str_len(nm) - 1u] = (char)('1' + t);
             ui_message(nm);
+        }
+        if (n >= LNP_SND && kd == LNP_SND_PART && t < NPART) {   /* (0.9, Jim: 9-16 keep no edits) a copy into the */
+            for (n = 0; n < LNP_SND && lnp_snd_kind(s, n) != LNP_SND_EMPTY; n++)   /* first free of 1-7, edited */
+                ;
+            if (n < LNP_SND && lnp_put_snd(n, t) == 0) {
+                lnp_snd_stored(n, t);
+                lnp_snd_sel = (uint8_t)n;
+                fmt_int(nm, (int32_t)n + 1);
+                ui_say("EDITING A COPY: SOUND ", nm);
+            } else {
+                ui_message("1-7 FULL: EDITS NOT KEPT");
+            }
         }
         track_select(t);
         if (is_drum(TSEL))

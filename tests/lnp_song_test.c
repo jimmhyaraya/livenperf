@@ -1297,6 +1297,14 @@ int main(void)
             lnp_poll();
             CHECK(trk[0].eng_req == 5 && lnp_tsnd[0] == 4, "TO after browsing: kept (%u, tsnd %u)", trk[0].eng_req,
                   lnp_tsnd[0]);
+            open_page(GR_LSND);                          /* (0.9, Jim) KNOB 1 to sound 1, SAVE: its EDIT, sound 1 kept */
+            lnp_knob(GR_LSND, 0, -4);
+            CHECK(lnp_pv.on && trk[0].eng_req == 1 && lnp_tsnd[0] == 4, "KNOB 1: sound 1 heard on track 1");
+            lnp_save_tap();
+            lnp_poll();
+            CHECK(cur_fam() == FAM_EDIT && song.sel == 0u && trk[0].eng_req == 1 && lnp_tsnd[0] == 0 && !lnp_pv.on,
+                  "SOUNDS, SAVE on the sound browsed: its EDIT pages, on track 1 (fam %u, eng %u, tsnd %u, %s)",
+                  (unsigned)cur_fam(), trk[0].eng_req, lnp_tsnd[0], ui.msg);
             open_page(GR_LSND);                          /* (as before: sound 7 cleared, sound 1 on track 1) */
             lnp_knob(GR_LSND, 0, -4);
             lnp_knob(GR_LSND, 1, 1);
@@ -1315,6 +1323,23 @@ int main(void)
                   ui.msg);
             lnp_knob(GR_LSND, 1, 1);                     /* (sound 1 back on track 1) */
             lnp_knob(GR_LSND, 1, 1);
+            lnp_snd_sel = 0;
+            CHECK(lnp_put_snd(8, 0) == 0 && lnp_snd_kind(lnp_song(12), 8) == LNP_SND_PART &&
+                  lnp_snd_kind(lnp_song(12), 5) == LNP_SND_EMPTY, "(0.9) sound 9 a reference, sound 6 free");
+            open_page(GR_LSND);                          /* SAVE on a reference: a copy into the first free of 1-7 */
+            lnp_knob(GR_LSND, 0, 8);
+            lnp_save_tap();
+            lnp_poll();
+            CHECK(cur_fam() == FAM_EDIT && lnp_tsnd[0] == 5 && lnp_snd_kind(lnp_song(12), 5) == LNP_SND_PART &&
+                  lnp_snd_kind(lnp_song(12), 8) == LNP_SND_PART && !strcmp(ui.msg, "EDITING A COPY: SOUND 6"),
+                  "SOUNDS, SAVE on sound 9 (a reference): a copy in 6 edited, 9 kept (tsnd %u, %s)", lnp_tsnd[0], ui.msg);
+            open_page(GR_LSND);
+            lnp_knob(GR_LSND, 0, -8);
+            lnp_knob(GR_LSND, 1, 1);
+            lnp_knob(GR_LSND, 1, 1);
+            CHECK(lnp_tsnd[0] == 0 && lnp_put_snd(5, LNP_NONE) == 0 && lnp_put_snd(8, LNP_NONE) == 0 &&
+                  lnp_snd_kind(lnp_song(12), 5) == LNP_SND_EMPTY && lnp_snd_kind(lnp_song(12), 8) == LNP_SND_EMPTY,
+                  "and back as it was (tsnd %u)", lnp_tsnd[0]);
             lnp_snd_sel = 0;
         }
         scn_knob(GR_LSCN, 0, 1);                         /* SCENES: NEW, track 1 plays sound 5, track 2 nothing */

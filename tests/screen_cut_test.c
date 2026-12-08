@@ -17,6 +17,45 @@ static uint32_t rn(uint32_t n) { sd ^= sd << 13; sd ^= sd >> 17; sd ^= sd << 5; 
 static void frames(uint32_t n) { while (n--) { ui_frame(); lnp_poll(); } }
 static void press(uint32_t b) { edges_btn |= 1u << panel.btn[b]; frames(2); }
 
+static void ppm(const char *dir, const char *name)    /* (screen_cut_test shots DIR: the pages as images) */
+{
+    char path[512];
+    FILE *f;
+    unsigned i;
+    snprintf(path, sizeof path, "%s/%s.ppm", dir, name);
+    f = fopen(path, "wb");
+    if (!f)
+        return;
+    fprintf(f, "P6\n240 240\n255\n");
+    for (i = 0; i < 240u * 240u; i++) {
+        uint16_t q = swap16(screen[i]);
+        uint8_t rgb[3] = {(uint8_t)((q >> 11) * 255 / 31), (uint8_t)(((q >> 5) & 63) * 255 / 63), (uint8_t)((q & 31) * 255 / 31)};
+        fwrite(rgb, 1, 3, f);
+    }
+    fclose(f);
+}
+static void shots(const char *dir)                      /* every page of the sound's and GLO's families, T1 */
+{
+    uint32_t i;
+    song.sel = 0;
+    for (i = 0; i < NPAGES; i++) {
+        char nm[48];
+        uint32_t j;
+        if (PAGES[i].fam == FAM_HOME || PAGES[i].fam == FAM_SAVE || !page_shown(&PAGES[i]))
+            continue;
+        ui.home = 0, ui.menu = 0, lnp_stage = 0;
+        ui.page = (uint8_t)i;
+        page_entered();
+        ui.force = 1;
+        frames(3);
+        snprintf(nm, sizeof nm, "p%02u-%s", (unsigned)i, PAGES[i].title);
+        for (j = 0; nm[j]; j++)
+            if (nm[j] == ' ' || nm[j] == '/')
+                nm[j] = '_';
+        ppm(dir, nm);
+    }
+}
+
 int main(int argc, char **argv)
 {
     uint32_t nf = argc > 1 ? (uint32_t)atoi(argv[1]) : 60000u, e, p, t, f, held = 0;
@@ -24,6 +63,10 @@ int main(int argc, char **argv)
         sd = (uint32_t)atoi(argv[2]) | 1u;
     harness_init();
     frames(5);
+    if (argc > 2 && !strcmp(argv[1], "shots")) {
+        shots(argv[2]);
+        return 0;
+    }
 
     /* 1. the names: every preset of every engine on T1..T3, the stage and the pages */
     for (t = 0; t < 3u; t++)

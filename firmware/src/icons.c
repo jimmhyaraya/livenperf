@@ -68,6 +68,9 @@ static const icon_map_t ICON_MAP[] = {
     {"NOTE", ICON_PITCH}, {"PITCH", ICON_PITCH}, {"FORCE", ICON_ACCENT}, {"STEP", ICON_STEPS}, {"FLAG", ICON_ACCENT}, {"ACC", ICON_ACCENT}, {"SLD", ICON_SLIDE}, {"USB", ICON_MIDI},
     {"TRACK", ICON_MIX},                  /* TRACKS page (LEVEL, LEN, PAN: above) */
     {"SLCR", ICON_SLICE}, {"PAT", ICON_STEPS}, {"DEPTH", ICON_MIX},   /* SLICER page (RATE: param_icon) */
+    /* (LIVEnPERF 0.9: the FX pages' labels in words; 6 letters go without an icon, ui_draw.c draw_column) */
+    {"DRIVE", ICON_DIST}, {"DELAY", ICON_DELAY}, {"SPEED", ICON_RATE}, {"DARK", ICON_DAMP}, {"WET", ICON_MIX},
+    {"TYPE", ICON_MOD},
 };
 
 UI_SMALL static uint32_t icon_for_label(const char *l)
@@ -101,6 +104,8 @@ UI_SMALL static uint32_t param_icon(const param_desc_t *d, int32_t v)
                 return WAVE_ICON[i].icon;
     if (d == &TP[P_LWAVE])
         return ICON_LFO_WAVE;                 /* "WAVE" is also the oscillator wave */
+    if (d == &TP[P_SLCR])
+        return ICON_SLICE;                    /* (LIVEnPERF 0.9: the SLICER's MODE, not the arp's) */
     if (d == &TP[P_ARATE] || d == &TP[P_SLRATE])
         return ICON_DIVISION;                 /* arp / SLICER RATE is a note division, not Hz */
     if (d->names == N_TRIO_MODE)
