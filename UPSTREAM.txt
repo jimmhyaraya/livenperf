@@ -206,6 +206,13 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   hal/smk_input.h (SMK-37): the pads TEST holds and the faders it sets (smk_t_pads / smk_t_fad, sub 11 / 12), a
   pad's hit start (smk_t_pstart: PLAY's KEY / SOUND marks).
 
+- LIVEnPERF 0.9, the SMK-37's velocity (Jim 2026-12-08, tests/vel_curve.c): voice.c LNP_VEL_SMK (= BOARD_SMK37, marked):
+  lnp_vel_played (UNISON's share undone), the level times the velocity again (squared: 64 -12 dB), SLOOP's accent over
+  110 by degrees from 64 (127 as before), a legato note takes its own velocity. The FM-1 as SLOOP has it (0). KEY
+  VELOCITY (smk_vel.h, Snoop37's, had no screen): GLO > SETUP KNOB 2 "VELO", kept in the setlist object's ext[7].
+- Host check "nothing cut on the screen" (Jim 2026-12-08, tests/screen_cut_test.c): gfx.c LNP_CUT_CHECK (cv_pset counts
+  a text's pixels left out, lnp_cut lists them) and LNP_CUTN (a name shortened to fit: noted, then cut as before);
+  ui_draw.c fit() and its two shortening loops call them. Without LNP_CUT_CHECK nothing changes.
 
 4e. The SMK-37 Pro build (BOARD_SMK37=1, tools/build.py BOARD=smk37; the FM-1 build compiles none of it and is
   unchanged). One code base, two packages (livenperf-X.Y.fwsc, livenperf-smk37-X.Y.fwsc). Board support from Snoop37

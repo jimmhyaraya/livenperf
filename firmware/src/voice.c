@@ -11,6 +11,9 @@
  * over one block (stage 4: the envelope goes to 0, the block's amplitude ramp
  * declicks it); one of the part's own is restarted in place. Extra UNISON
  * voices only start when there is room. The drum track has its own voices (drums.c). */
+#ifndef LNP_VEL_SMK                                     /* (LIVEnPERF 0.9: the velocity, lnp_vel_played) */
+#define LNP_VEL_SMK BOARD_SMK37
+#endif
 static uint32_t vage;                                   /* voice ages: one clock for every part */
 #if BOARD_SMK37
 /* the SMK-37 Pro's wheels (main.c smk_wheels; Snoop37), on the selected synth track: the pitch wheel bends (1/4096
@@ -423,7 +426,7 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
         } else {                                            /* legato: new pitch, same envelope */
             v->note = (uint8_t)note;
             v->pitch16 = (int32_t)note * 16;
-            if (vel > v->vel && nv == 1u)
+            if ((vel > v->vel || LNP_VEL_SMK) && nv == 1u)   /* (LIVEnPERF 0.9, the SMK-37: each its own) */
                 v->vel = (uint8_t)vel;
             glide_set(t, v, glide);
         }
@@ -740,6 +743,22 @@ static __attribute__((noinline)) void esync_coef(const track_t *t)   /* (not inl
     }
 }
 
+/* LIVEnPERF 0.9 (Jim 2026-12-08, the SMK-37's velocity keys: "two velocities, soft or loud"; tests/vel_curve.c):
+ * the played velocity of a voice (UNISON's voices hold a share of it, mono_play), 1..127. With LNP_VEL_SMK (the
+ * SMK-37) a voice's level follows the velocity squared (64: -12 dB from 127, was -6) and its brightness rises with
+ * it from 64 to 127 (127: SLOOP's accent, as before; it was all or nothing over 110). The FM-1 (keys at 100, the
+ * sequencer's accent at 127) as SLOOP has it */
+#if LNP_VEL_SMK
+static uint32_t lnp_vel_played(const track_t *t, const voice_t *v)
+{
+    uint32_t nv = t->p[P_VOICE] == V_UNISON ? trk_nvoice(t) : 1u, pv = v->vel;
+    if (nv >= NVOICE)
+        pv = pv * 100u / 36u;
+    else if (nv > 1u)
+        pv *= 2u;
+    return pv > 127u ? 127u : pv;
+}
+#endif
 /* one control tick (CTL samples) of the amplitude envelope; returns Q15 */
 static int32_t env_tick(track_t *t, voice_t *v)
 {
@@ -873,6 +892,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 env = e->amp(t, v, env);
             m.envq15 = e->ownenv ? 0 : env;
             m.amp1 = e->ownenv ? env : mulq15(env, v->vel * 258);
+#if LNP_VEL_SMK
+            if (!e->ownenv)                             /* (LIVEnPERF 0.9: the velocity squared) */
+                m.amp1 = mulq15(m.amp1, (int32_t)lnp_vel_played(t, v) * 258);
+#endif
             if (p[P_LD_AMP])
                 m.amp1 = mulq15(m.amp1, 32767 - mulq15(p[P_LPOL] ? lfo : (lfo + 32768) >> 1, p[P_LD_AMP] * 258));
             if (fade)                                   /* linear to 0 over the fade */
@@ -916,8 +939,16 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 m.inc += (uint32_t)((int32_t)(m.inc >> 12) * m.fine);
         }
         m.cutoff = ((lfo * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7);
+#if LNP_VEL_SMK
+        {   /* (LIVEnPERF 0.9) the accent's opening by degrees, 64 .. 127 */
+            int32_t pv = (int32_t)lnp_vel_played(t, v);
+            if (pv > 64)
+                m.cutoff += (m.envq15 * 24 * (pv - 64)) / (63 << 7);
+        }
+#else
         if (v->vel > 110)                               /* accent opens the filter with the env */
             m.cutoff += (m.envq15 * 24) >> 7;
+#endif
 #if BOARD_SMK37
         m.cutoff += at_c;                               /* LIVEnPERF: AFTERTOUCH */
 #endif

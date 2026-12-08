@@ -486,7 +486,7 @@ UI_SMALL static void lnp_on_tracks_vals(const track_t *t, char (*v)[8], int32_t 
         str_cpy(v[0], DRUM_KIT_NAMES[drum_kit()], 8);
     else if (!lnp_trk_label(song.sel, v[0], e))
         trk_short_name(song.sel, v[0]);
-    v[0][6] = 0;
+    LNP_CUTN(v[0], 6);
     ratio[2] = ratio[0];
     ratio[0] = 500;
 }

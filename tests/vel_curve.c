@@ -10,6 +10,9 @@
 #include "hostsim.c"
 #undef main
 #include <math.h>
+#ifndef LNP_VEL_SMK
+#define LNP_VEL_SMK 0
+#endif
 
 static const uint8_t VL[] = {20, 40, 64, 80, 96, 104, 108, 110, 111, 114, 120, 127};
 #define NV (sizeof VL / sizeof VL[0])
@@ -92,5 +95,9 @@ int main(int argc, char **argv)
            "%+.1f dB on average; brightness 64 -> 110 %+.1f dB, 110 -> 111 %+.1f dB on average; "
            "brightness the same 64 -> 127 in %u\n", np, nsil, nstep, sumr64 / (np - nsil), sumb_in / (np - nsil),
            sumb_jump / (np - nsil), nlin);
+#if LNP_VEL_SMK
+    return nstep ? 1 : 0;                                /* (the SMK-37's: no step left) */
+#else
     return 0;
+#endif
 }

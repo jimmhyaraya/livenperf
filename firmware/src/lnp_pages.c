@@ -125,7 +125,7 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
             up_name(r->a, nm);
         else
             str_cpy(nm, ENGINES[r->a]->presets[r->b].name, sizeof nm);
-        nm[8] = 0;
+        LNP_CUTN(nm, 8);
         str_cpy(b, nm, 9);
         return;
     }
@@ -136,7 +136,7 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
         str_cpy(b, "--", 9);
         if (k == lnp_cur && i < NPART) {                 /* (an empty sound a track has taken, QA D2: the track's) */
             trk_short_name(i, nm);
-            nm[8] = 0;
+            LNP_CUTN(nm, 8);
             str_cpy(b, nm, 9);
         }
         return;
@@ -533,7 +533,7 @@ UI_SMALL static void lnp_graph_scn(uint32_t g) /* the scenes: tracks 1..3's soun
             }
             if (v != nm)
                 str_cpy(nm, v, sizeof nm);
-            nm[5] = 0;
+            LNP_CUTN(nm, 5);
             cv_text(64 + 60 * (int32_t)t, y, &FONT_S, nm, LNP_INK(on ? C_HI : C_DIM));
         }
 #undef LNP_INK
@@ -590,7 +590,7 @@ UI_SMALL static void lnp_graph(uint32_t g)
         cv_text(14, 4, &FONT_S, "SAVE: OPEN THE SETUP", C_HI);
         cv_text(14, 62, &FONT_S, "KNOBS: HOW THE REMOTE'S", C_DIM);
         cv_text(14, 80, &FONT_S, "KNOBS COUNT (ABS, REL)", C_DIM);
-        cv_text(14, 98, &FONT_S, "RESET: FACTORY STATE", C_DIM);
+        cv_text(14, 98, &FONT_S, BOARD_SMK37 ? "VELO: KEYS  RESET: FACTORY" : "RESET: FACTORY STATE", C_DIM);
         cv_text(14, 26, &FONT_S, "SCREEN LIGHTS AUDIO", C_GRAY);
         cv_text(14, 44, &FONT_S, "MORE SYS (CALIBRATION)", C_GRAY);
         break;
@@ -912,7 +912,14 @@ UI_SMALL static void lnp_columns(uint32_t g)
     case GR_LSETUP: {
         static const char *const MD[3] = {"ABS", "REL64", "REL2C"};
         draw_column(0, "KNOBS", MD[lnp_rmode % 3u], "", VAL(0u), -1, ICON_AUTO);   /* (the remote's, UX Expert) */
+#if BOARD_SMK37
+        {   /* (0.9, Jim 2026-12-08) KEY VELOCITY: as played, lighter, harder, or one velocity (smk_vel.h) */
+            static const char *const VN[VEL_N] = {"DYN", "SOFT", "HARD", "64", "100", "127"};
+            draw_column(1, "VELO", VN[vel_mode % VEL_N], "", VAL(1u), -1, ICON_AUTO);
+        }
+#else
         draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
+#endif
         lnp_act_cols(3);                                 /* (KNOB 4: SETUP, RESET) */
     }
         {                                                /* (the GLO review: the CPU here; no USB host: its state) */
@@ -1775,6 +1782,11 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
         if (slot == 0u) {
             lnp_rmode = (uint8_t)clamp((int32_t)lnp_rmode + steps, 0, 2);
             lnp_set_touch();
+#if BOARD_SMK37
+        } else if (slot == 1u) {                         /* KNOB 2: KEY VELOCITY (0.9) */
+            vel_mode = (uint8_t)clamp((int32_t)vel_mode + (steps > 0 ? 1 : -1), 0, VEL_N - 1);
+            lnp_set_touch();
+#endif
         } else if (slot == 5u && lnp_act_run) {          /* FACTORY (SAVE twice): stopped, out of Show */
             if (song.playing || transport_req || lnp_show)
                 ui_message("STOP FIRST");

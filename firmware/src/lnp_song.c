@@ -170,6 +170,7 @@ static const uint8_t LNP_SIGC[LNP_NSIG] = {2, 2, 2, 2, 3, 2, 3};     /* the coun
 static uint8_t lnp_quant, lnp_cin;
 #define LNP_PARTS_MK 0x5Bu                       /* ext[5]: the parts shown (lnp_parts_on, lnp_ui.h) */
 #define LNP_PADS_MK 0xA0u                        /* ext[6]: 0xA0 | the SMK's pads mode (0 STAGE, 1 PLAY, 2 SOUNDS) */
+#define LNP_VEL_MK 0xC0u                         /* ext[7]: 0xC0 | the SMK's KEY VELOCITY (smk_vel.h VEL_*, 0.9) */
 #define LNP_HINT_SND "HOLD EDIT FOR SOUNDS"            /* (0.7, Jim: EDIT held 1 s, LIBRARY; lnp_hold) */
 static const char *const LNP_QN[4] = {"NOW", "1 BAR", "2 BARS", "4 BARS"};
 static uint8_t lnp_qscn = 0xFFu, lnp_qsong;            /* the part waiting for its bar; 1: the song cued (lnp_cue) too */
@@ -393,8 +394,9 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
     o->ext[5] = lnp_parts_on ? LNP_PARTS_MK : 0u;        /* (0.7: the parts shown; a 0.6 draft's pressure was here) */
 #if BOARD_SMK37
     o->ext[6] = (uint8_t)(LNP_PADS_MK | lnp_smk_play);   /* (0.7: the SMK's pads mode, remembered) */
+    o->ext[7] = (uint8_t)(LNP_VEL_MK | vel_mode % VEL_N);   /* (0.9: KEY VELOCITY, GLO > SETUP) */
 #else
-    o->ext[6] = 0;
+    o->ext[6] = o->ext[7] = 0;
 #endif
     lnp_rmt_put(o->rmt);
     memcpy(o->fad, lnp_fad, sizeof lnp_fad);
@@ -507,6 +509,7 @@ UI_SMALL static void lnp_set_read(void)
     lnp_quant = lnp_cin = lnp_parts_on = 0;
 #if BOARD_SMK37
     lnp_smk_play = 2u;                                   /* (0.7, a unit as new: the pads on the song's SOUNDS) */
+    vel_mode = VEL_DYNAMIC;
 #endif
     if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V4 && lnp_setobj_xip->ext[0] == LNP_EXT_OK) {
         lnp_quant = lnp_setobj_xip->ext[1] & 3u, lnp_cin = lnp_setobj_xip->ext[2] & 1u;   /* (v0.3; before: NOW, OFF, */
@@ -515,6 +518,8 @@ UI_SMALL static void lnp_set_read(void)
 #if BOARD_SMK37
         if ((lnp_setobj_xip->ext[6] & 0xFCu) == LNP_PADS_MK && (lnp_setobj_xip->ext[6] & 3u) < 3u)
             lnp_smk_play = lnp_setobj_xip->ext[6] & 3u;
+        if ((lnp_setobj_xip->ext[7] & 0xF8u) == LNP_VEL_MK && (lnp_setobj_xip->ext[7] & 7u) < VEL_N)
+            vel_mode = lnp_setobj_xip->ext[7] & 7u;
 #endif
     }
     lnp_pfx = (uint8_t)(((lnp_set.rsv[2] >> 2) & 31u) < PUNCH_NFX ? (lnp_set.rsv[2] >> 2) & 31u : PX_STUT);

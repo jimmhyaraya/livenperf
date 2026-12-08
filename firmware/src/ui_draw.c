@@ -21,6 +21,8 @@ UI_SMALL static void fit(char *d, const char *src, const felucca_font_t *f, int3
     str_cpy(d, src, is_eng_name(src) ? 8 : 7);           /* engine names are kept whole (else 6: REMOVE, CHANGE) */
     while (d[0] && text_w(f, d) > maxw)
         d[str_len(d) - 1u] = 0;
+    if (!str_eq(d, src))                                 /* (LIVEnPERF: host check, gfx.c LNP_CUT) */
+        LNP_CUT("fit", src, maxw, text_w(f, src));
 }
 
 UI_SMALL static int32_t batt_level(void)                         /* ADC ch3 thresholds */
@@ -623,7 +625,7 @@ UI_SMALL static void draw_tracks(void)
         /* the sound: preset name (user preset, DRUM), cut to the column */
         trk_short_name(c, b);
         while (b[0] && text_w(&FONT_S, b) > 54)
-            b[str_len(b) - 1u] = 0;
+            LNP_CUTN(b, str_len(b) - 1u);   /* (LIVEnPERF: host check, gfx.c) */
         sig = str_hash(2u + sel, b);
         if (ui.force || sig != ts.name[c]) {
             ts.name[c] = sig;
@@ -938,7 +940,7 @@ UI_SMALL static void draw_foot(void)
         int32_t room = 236 - text_w(&FONT_S, ti) - 10 - (x + 10);
         str_cpy(pf, pn, sizeof pf);
         while (pf[0] && text_w(&FONT_S, pf) > room)
-            pf[str_len(pf) - 1u] = 0;
+            LNP_CUTN(pf, str_len(pf) - 1u);   /* (LIVEnPERF: host check, gfx.c) */
         cv_text(x + 10, 20, &FONT_S, pf, LNP_SEQ_UI ? C_AMB : C_HI);
     }
     cv_text(236 - text_w(&FONT_S, ti), 20, &FONT_S, ti, C_GRAY);

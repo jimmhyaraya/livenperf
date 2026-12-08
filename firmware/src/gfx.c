@@ -210,11 +210,18 @@ static void cv_blit_from(uint32_t x, uint32_t y, uint32_t r0)
         lcd_blit(x, y + r0, cv_w, cv_h - r0, cv_px + r0 * cv_w);
 }
 
+#ifdef LNP_CUT_CHECK
+static uint32_t lnp_clipped;                            /* (the host check: a text's pixels the canvas left out) */
+#endif
 static inline void cv_pset(int32_t x, int32_t y, uint16_t c)
 {
     y += cv_oy;
     if ((uint32_t)x < cv_w && (uint32_t)y < cv_h)
         cv_px[(uint32_t)y * cv_w + (uint32_t)x] = swap16(c);
+#ifdef LNP_CUT_CHECK
+    else if ((uint32_t)y < cv_h)
+        lnp_clipped++;
+#endif
 }
 
 static void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
@@ -269,10 +276,25 @@ static uint32_t glyph(const felucca_font_t *f, uint32_t ch)
 }
 
 /* text, alpha-blended onto the background with colour c; returns the end x */
+#ifdef LNP_CUT_CHECK          /* LIVEnPERF (Jim 2026-12-08: nothing may be cut on the screen): the host tests note every
+                                * text cut (fit) or past the canvas' edge (cv_text), tests/run_tests.sh "screen cuts" */
+static void lnp_cut(const char *kind, const char *s, int32_t a, int32_t b);
+#define LNP_CUT(k, s, a, b) lnp_cut(k, s, a, b)
+#define LNP_CUTN(b, n) ((str_len(b) > (uint32_t)(n) ? lnp_cut("chop", b, (int32_t)(n), (int32_t)str_len(b)) : (void)0), (b)[n] = 0)
+#else
+#define LNP_CUT(k, s, a, b) ((void)0)
+#define LNP_CUTN(b, n) ((b)[n] = 0)
+#endif
+static int32_t text_w(const felucca_font_t *f, const char *s);
 static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
 {
     uint16_t ramp[16];
     uint32_t a;
+#ifdef LNP_CUT_CHECK
+    const char *s0 = s;
+    int32_t x0 = x;
+    lnp_clipped = 0;
+#endif
     for (a = 0; a < 16u; a++)
         ramp[a] = rgb565_over(c, a, 15u);              /* (on black: c * a / 15, as before) */
     for (; *s; s++) {
@@ -301,6 +323,10 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
             }
         x += f->adv[gi];
     }
+#ifdef LNP_CUT_CHECK
+    if (lnp_clipped)                                     /* (a pixel of it past the canvas' left or right edge) */
+        LNP_CUT("edge", s0, x0, (int32_t)cv_w);
+#endif
     return x;
 }
 
@@ -311,6 +337,34 @@ static int32_t text_w(const felucca_font_t *f, const char *s)
         w += f->adv[glyph(f, (uint8_t)*s)];
     return w;
 }
+#ifdef LNP_CUT_CHECK
+#include <stdio.h>
+static char lnp_cuts[512][80];
+static uint32_t lnp_ncut;
+static void lnp_cut_dump(void)
+{
+    uint32_t i;
+    for (i = 0; i < lnp_ncut; i++)
+        printf("CUT %s\n", lnp_cuts[i]);
+}
+static void lnp_cut(const char *kind, const char *s, int32_t a, int32_t b)
+{
+    char e[80];
+    uint32_t i;
+#ifdef LNP_CUT_WHERE                                    /* (-O0: where it was cut, for addr2line) */
+    snprintf(e, sizeof e, "%s [%s] %d/%d %p %p", kind, s, (int)a, (int)b, __builtin_return_address(0), __builtin_return_address(1));
+#else
+    snprintf(e, sizeof e, "%s [%s] %d/%d", kind, s, (int)a, (int)b);
+#endif
+    for (i = 0; i < lnp_ncut; i++)
+        if (str_eq(lnp_cuts[i], e))
+            return;
+    if (!lnp_ncut)
+        atexit(lnp_cut_dump);
+    if (lnp_ncut < 512u)
+        str_cpy(lnp_cuts[lnp_ncut++], e, sizeof e);
+}
+#endif
 
 /* one-shot: text in a box, cleared to black, blitted */
 static void draw_text_box(uint32_t x, uint32_t y, uint32_t w, const felucca_font_t *f, const char *s,
