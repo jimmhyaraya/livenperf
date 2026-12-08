@@ -20,6 +20,7 @@
 #define FELUCCA_ARRANGER 1
 #define FELUCCA_FLASH 1
 #define FELUCCA_OTA 1
+#define LNP_ATUN 1                      /* (0.7 quick start: an empty flash boots on MY ATUN, as the unit; tests/hostsim.c: 0) */
 /* the flash: a RAM image, read where it is (the XIP window) */
 static uint8_t nor[0x100000] __attribute__((aligned(4096)));
 #define SMP_USER_XIP(k) ((const uint8_t *)nor + SMP_USER_OFF((uint32_t)(k)))
