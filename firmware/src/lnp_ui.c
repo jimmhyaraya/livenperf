@@ -7,6 +7,7 @@
 /* ------------------------------------------------------------------ ui.c --- */
 /* LIVEnPERF: the level of a SAVE page (0: not one): 1 setlist (and SLOOP's TOOLS), 2 song, 3 scene,
  * 4 sound (and PRESETS, USER), 5 the grooves (SEQ). SELECT and the page counter keep to one level */
+#define LNP_LV_OFF 6u                                    /* a SAVE page hidden (the parts hidden: PART FILL, ARP, NAME) */
 static uint32_t lnp_level(const page_t *p)
 {
     if (LNP_SEQ_UI || p->fam != FAM_SAVE)
@@ -15,13 +16,14 @@ static uint32_t lnp_level(const page_t *p)
     case GR_LSONG:
     case GR_LNAME:
         return 2;
+    case GR_LSCN2:                                       /* (0.7: the parts hidden, PART 1's drums and links are the */
+    case GR_LSCNL:                                       /* song's, on its level; its tracks' sounds what they play when */
+        return lnp_parts_on ? 3u : 2u;                   /* it is saved (lnp_put); FILL, ARP, NAME: LNP_LV_OFF) */
     case GR_LSCN:
-    case GR_LSCN2:
     case GR_LSCNF:
     case GR_LSCN3:
-    case GR_LSCNL:
     case GR_LSCNN:
-        return 3;
+        return lnp_parts_on ? 3u : LNP_LV_OFF;
     case GR_LSND:
     case GR_BROWSE:                                      /* (PRESETS, USER: beside SOUNDS; UX Expert, Jim 2026-12-05) */
     case GR_USER:
@@ -180,7 +182,7 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
     static const char *const LVN[6] = {"", "SETLIST", "SONG", "PARTS", "SOUNDS", "GROOVES"};
     static const char *const FMN[FAM_COUNT] = {"", "SND ENV", "SND LFO", "SND FX", "SND SEL", "SND EDIT", "GLO", "",
                                                 "SND ARP", "", ""};   /* (the sound's pages: SND, Jim) */
-    const char *ln = pg->fam == FAM_SAVE ? LVN[lnp_level(pg)] : FMN[pg->fam];
+    const char *ln = pg->fam == FAM_SAVE ? LVN[lnp_level(pg) % 6u] : FMN[pg->fam];
     if (ln[0])
         str_cpy(ti, ln, 10);
     if (ui.home || pg->scope == SC_TRK)
@@ -213,7 +215,7 @@ UI_SMALL static uint16_t lnp_mix565(uint16_t a, uint16_t b)     /* halfway betwe
 {
     return (uint16_t)((((a & 0xF7DEu) >> 1) + ((b & 0xF7DEu) >> 1)));
 }
-UI_SMALL static uint32_t lnp_pick_lv(void)               /* the level the pick shows, 0..5 */
+UI_SMALL static uint32_t lnp_pick_lv5(void)              /* the tree's level shown, 0..5 */
 {
     const page_t *pg = cur_page();
     if (LNP_SEQ_UI || lnp_stage || lnp_show || ui.menu || (!ui.home && pg->fam == FAM_GLO))
@@ -222,7 +224,13 @@ UI_SMALL static uint32_t lnp_pick_lv(void)               /* the level the pick s
         return 2;                                        /* (TRACKS: the song's level) */
     if (on_drum_page() || pg->fam != FAM_SAVE)
         return 5;                                        /* the sound's pages, the drums' KIT / SOUND, the GRID */
-    return lnp_level(pg) == 5u ? 4u : lnp_level(pg);     /* (GROOVES: beside SOUNDS) */
+    return lnp_level(pg) == 5u ? 4u : lnp_level(pg) % 6u;   /* (GROOVES: beside SOUNDS) */
+}
+UI_SMALL static uint32_t lnp_pick_lv(void)               /* the level the pick shows, 0..5; the parts hidden (0.7): its
+                                                         * four bars, SOUNDS right under SONG */
+{
+    uint32_t lv = lnp_pick_lv5();
+    return !lnp_parts_on && lv >= 4u ? lv - 1u : lv;
 }
 UI_SMALL static int32_t lnp_pick_draw(uint32_t lv)            /* drawn in the canvas begun (its top the screen's); its room */
 {
@@ -232,6 +240,14 @@ UI_SMALL static int32_t lnp_pick_draw(uint32_t lv)            /* drawn in the ca
         return 0;
     c[0] = C_HI, c[2] = C_AMB, c[4] = C_GRAY;
     c[1] = lnp_mix565(c[0], c[2]), c[3] = lnp_mix565(c[2], c[4]);
+    if (!lnp_parts_on) {                                 /* (0.7: the parts hidden, four bars: SETLIST, SONG, SOUNDS,
+                                                         * the sound's pages; the third bar left out) */
+        static const uint8_t W4[8] = {9, 11, 11, 9, 7, 5, 3, 1}, C4[4] = {0, 1, 3, 4};
+        for (i = 0; i < 8u; i++)
+            cv_rect(2 + (11 - W4[i]) / 2, 1 + 3 * (int32_t)(i >> 1) + (int32_t)(i & 1u), W4[i], 1,
+                    i >> 1 < lv ? c[C4[i >> 1]] : C_LINE);
+        return 14;
+    }
     for (i = 0; i < 10u; i++)
         cv_rect(2 + (11 - LNP_PICK_W[i]) / 2, 1 + 3 * (int32_t)(i >> 1) + (int32_t)(i & 1u), LNP_PICK_W[i], 1,
                 i >> 1 < lv ? c[i >> 1] : C_LINE);

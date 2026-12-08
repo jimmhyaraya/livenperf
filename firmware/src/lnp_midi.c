@@ -5,6 +5,7 @@
  * lnp_song.c (split 2026-12-05, no change). */
 
 /* LATCH: a key held for the selected track (the song's key, C4 up): its sound sustained, or its arpeggio / PAT going */
+static void lnp_set_go(uint32_t n);                      /* (lnp_stage.c) */
 UI_SMALL static void lnp_latch_off(void)
 {
     if (lnp_latch)
@@ -109,7 +110,9 @@ UI_SMALL static void lnp_midi_poll(void)
                 if (sc == 0xFFu)
                     continue;
                 LNP_T_MARK(2u, a);
-                if (lnp_cur != LNP_NONE && sc < lnp_scn_count())
+                if (!lnp_parts_on)                       /* (0.7: the parts hidden, the set's place n) */
+                    lnp_set_go(sc);
+                else if (lnp_cur != LNP_NONE && sc < lnp_scn_count())
                     lnp_scene_go(sc);
                 else
                     ui_message("NO SUCH PART");

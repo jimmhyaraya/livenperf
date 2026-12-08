@@ -282,9 +282,11 @@ UI_SMALL static void lnp_scn_read(uint32_t k, lnp_scn_t *sc)    /* song k's scen
             sc[i].drum &= 1u;                            /* (7.1: a groove only with the drums on) */
     }
 }
-UI_SMALL static uint32_t lnp_scn_count(void)            /* scenes 1..n in use (scene 1 always) */
+UI_SMALL static uint32_t lnp_scn_count(void)            /* scenes 1..n in use (scene 1 always; the parts hidden: 1) */
 {
     uint32_t n = 1;
+    if (!lnp_parts_on)
+        return 1;
     while (n < LNP_SCN && lnp_scn[n].used == LNP_SCN_USED)
         n++;
     return n;
@@ -692,9 +694,9 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
             }
             lnp_tsnd[t] = LNP_NONE;
         }
-        lnp_ovr_one(t, 0, sc->arp[t] ? clamp(sc->arp[t] - 1, TP[P_AMODE].min, TP[P_AMODE].max) : -1);
-        lnp_ovr_one(t, 1, (sc->dry >> t) & 1u ? 0 : -1);   /* (bits 0..2) */
-        lnp_ovr_one(t, 2, (sc->dry >> t) & 1u ? 0 : -1);
+        lnp_ovr_one(t, 0, sc->arp[t] && lnp_parts_on ? clamp(sc->arp[t] - 1, TP[P_AMODE].min, TP[P_AMODE].max) : -1);
+        lnp_ovr_one(t, 1, (sc->dry >> t) & 1u && lnp_parts_on ? 0 : -1);   /* (bits 0..2; the parts hidden: the */
+        lnp_ovr_one(t, 2, (sc->dry >> t) & 1u && lnp_parts_on ? 0 : -1);   /* sound's own arp and sends, 0.7) */
     }
     TDRUM->p[P_MUTE] = (int16_t)!(sc->drum & 1u);
     lnp_link = lnp_scn_link(sc);
@@ -762,9 +764,15 @@ UI_SMALL static void lnp_scene_now(uint32_t n)           /* (v0.3) the part that
     lnp_quant &= 3u;
 }
 static uint32_t lnp_nsv;                                 /* the scene change held back (NOT SAVED), since */
-UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next scene (no wrap; from the one waiting) */
+static void lnp_step(int32_t d);
+UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next scene (no wrap; from the one waiting);
+                                                         * the parts hidden: the previous / next song of the set */
 {
     int32_t n = (int32_t)(lnp_qscn != LNP_NONE ? lnp_qscn : lnp_scene) + d;
+    if (!lnp_parts_on) {
+        lnp_step(d);
+        return;
+    }
     if (lnp_cur == LNP_NONE)
         return;
     if (n < 0 || n >= (int32_t)lnp_scn_count()) {
@@ -782,7 +790,6 @@ UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next 
 
 /* main loop, once a frame: a cued song at STOP; the setlist into flash 1.5 s after its last change, stopped */
 static void tap_tempo(void);
-static void lnp_step(int32_t d);
 /* phase 8: the pedal's map -> seq.c (what it takes from the Show channel; the TAP's code, resynced there) */
 UI_SMALL static void lnp_ped_sync(void)
 {

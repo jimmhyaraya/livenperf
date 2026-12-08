@@ -468,12 +468,16 @@ UI_SMALL static void lnp_graph_scn(uint32_t g) /* the scenes: tracks 1..3's soun
             cv_rect(4, y + 6, 3, 3, C_WHITE);
         tag[0] = (char)('1' + sc);
         tag[1] = 0;
+        if (sc == n && !lnp_parts_on)
+            break;                                   /* (0.7: the parts hidden, no NEW) */
         if (sc == n) {
             cv_text(8, y, &FONT_S, "+", C_GRAY);
             cv_text(20, y, &FONT_S, sel ? "NEW (SAVE)" : "NEW", sel ? C_WHITE : C_DIM);
             break;
         }
-        if (lnp_scn_name(sc, nm))                    /* (Jim 2026-12-04: the part's name, not its drums: "DR" read
+        if (!lnp_parts_on)
+            cv_text(8, y, &FONT_S, "SONG", LNP_INK(C_AMB));   /* (0.7: the parts hidden, the song's own) */
+        else if (lnp_scn_name(sc, nm))               /* (Jim 2026-12-04: the part's name, not its drums: "DR" read
                                                       * as a name; the drums are on PART DRUMS. Review C6-1: its six
                                                       * letters in the number's place, the number in the footer) */
             cv_text(8, y, &FONT_S, nm, LNP_INK(C_AMB));
@@ -492,7 +496,7 @@ UI_SMALL static void lnp_graph_scn(uint32_t g) /* the scenes: tracks 1..3's soun
                         nm[4] = nm[5], nm[5] = 0;
                 }
                 else
-                    v = t == 0u ? ((q->drum & 1u) ? "KEYS" : "OFF") : t == 1u ? ((q->dry & 7u) ? "DRY" : "SND") : "";
+                    v = t == 0u ? ((q->drum & 1u) ? "KEYS" : "OFF") : t == 1u && lnp_parts_on ? ((q->dry & 7u) ? "DRY" : "SND") : "";
             } else if (g == GR_LSCNF) {              /* (v0.3) FILL */
                 v = t ? "" : (q->col & 0x80u) ? "FILL" : "--", on = t == 0u && (q->col & 0x80u);
             } else if (g == GR_LSCN3) {              /* ARP 1..3 */
@@ -559,7 +563,7 @@ UI_SMALL static void lnp_graph(uint32_t g)
         cv_text(14, 22, &FONT_S, "ASKED FOR COMES ON THE BAR", C_HI);
         cv_text(14, 44, &FONT_S, "COUNT IN: A BAR OF CLICKS", C_GRAY);
         cv_text(14, 62, &FONT_S, "BEFORE PLAY", C_GRAY);
-        cv_text(14, 84, &FONT_S, "FILL: PART FILL, PER PART", C_DIM);
+        cv_text(14, 84, &FONT_S, "PARTS OFF: A SONG, ITS SOUNDS", C_DIM);
         break;
     case GR_LSETUP:                                      /* the menu's door: what is behind it */
         cv_text(14, 4, &FONT_S, "SAVE: OPEN THE SETUP", C_HI);
@@ -724,7 +728,10 @@ UI_SMALL static void lnp_cols_scn(uint32_t g)
         fmt_int(lb + 5, (int32_t)lnp_scn_sel + 1);
         if (!nmd)
             fmt_int(val, (int32_t)lnp_scn_sel + 1);
-        draw_column(0, nmd ? lb : "PART", !on ? "--" : ex ? val : "NEW", "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
+        if (!lnp_parts_on)                           /* (0.7: the parts hidden, the song's: no part to pick) */
+            draw_column(0, "", "", "", C_DIM, -1, ICON_AUTO);
+        else
+            draw_column(0, nmd ? lb : "PART", !on ? "--" : ex ? val : "NEW", "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
     }
     if (g == GR_LSCN2) {
         uint32_t gq = ex ? lnp_scn_groove(&lnp_scn[lnp_scn_sel]) : 0u;
@@ -733,6 +740,11 @@ UI_SMALL static void lnp_cols_scn(uint32_t g)
         draw_column(1, "DRUMS", !ex ? "--" : gq ? val : (lnp_scn[lnp_scn_sel].drum & 1u) ? "KEYS" : "OFF", "",
                     ex ? VAL(1u) : C_DIM, -1,
                     ICON_AUTO);
+        if (!lnp_parts_on) {                         /* (0.7: the parts hidden, the sends the sound's; no part to erase) */
+            draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
+            draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
+            return;
+        }
         draw_column(2, "FX", !ex ? "--" : (lnp_scn[lnp_scn_sel].dry & 7u) ? "DRY" : "SND", "", ex ? VAL(2u) : C_DIM, -1,
                     ICON_AUTO);
         lnp_act_cols(3);
@@ -870,7 +882,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
         char v[8];
         draw_column(0, "QUANT", LNP_QN[lnp_quant & 3u], "", VAL(0u), -1, ICON_AUTO);
         draw_column(1, "COUNT", lnp_cin ? "1 BAR" : "OFF", "", VAL(1u), -1, ICON_AUTO);
-        draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
+        draw_column(2, "PARTS", lnp_parts_on ? "ON" : "OFF", "", VAL(2u), -1, ICON_AUTO);   /* (0.7, Jim 2026-12-08) */
         lnp_pct1(v, song.g[G_DUCK]);   /* (a decimal: every step seen, Jim J1) */
         draw_column(3, "DUCK", v, "%", VAL(3u), song.g[G_DUCK] * 1000 / 127, ICON_AUTO);
         break;
@@ -1444,6 +1456,8 @@ UI_SMALL static void lnp_knob_scn(uint32_t g, uint32_t slot, int32_t steps)
     uint32_t n = lnp_scn_count(), sc = lnp_scn_sel;
     if (lnp_cur == LNP_NONE)
         return;
+    if (!lnp_parts_on && (slot == 0u || (g == GR_LSCN2 && slot >= 2u)))
+        return;                                      /* (0.7: the parts hidden, PART 1 only; its sends the sound's) */
     if (slot == 0u) {
         lnp_scn_sel = (uint8_t)clamp((int32_t)lnp_scn_sel + steps, 0, (int32_t)(n < LNP_SCN ? n : LNP_SCN - 1u));
         if (lnp_scn_sel < n)
@@ -1668,7 +1682,18 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             lnp_quant = (uint8_t)clamp((int32_t)lnp_quant + steps, 0, 3);
         else if (slot == 1u)
             lnp_cin = steps > 0;
-        else
+        else if (slot == 2u) {                       /* (0.7) the parts shown or hidden; hidden: PART 1 at once */
+            if (lnp_parts_on == (steps > 0))
+                break;
+            lnp_parts_on = steps > 0;
+            if (!lnp_parts_on) {
+                lnp_qscn = LNP_NONE;
+                lnp_scn_sel = 0;
+                if (lnp_scene)
+                    lnp_scene_apply(0, 0);
+            }
+            ui_message(lnp_parts_on ? "PARTS SHOWN" : "PARTS HIDDEN");
+        } else
             break;
         lnp_set_touch();
         break;

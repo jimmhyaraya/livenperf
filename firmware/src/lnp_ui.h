@@ -78,6 +78,9 @@ static void lnp_foot_msg(int32_t y);                            /* .. the messag
 static void lnp_row(int32_t y, const char *tag, const char *nm, int sel, uint16_t c, int cur, int cue);
 static int32_t lnp_pick_draw(uint32_t lv);
 static int32_t lnp_head_pick(void);                             /* ui_draw.c draw_head: the pick, top left; its room */
+/* (0.7, Jim 2026-12-08) the parts shown: off (the factory's), a song is one part and its sounds; the pages, the pick,
+ * the pedal and the pads skip them (GLO > PLAY, kept in the setlist object's ext[5]) */
+static uint8_t lnp_parts_on;
 #if BOARD_SMK37
 static uint8_t lnp_smk_play;                     /* the SMK-37's pads: 0 the stage's, 1 PLAY (an instrument), 2 SOUNDS (lnp_smk.c) */
 #define LNP_SMK_PLAY lnp_smk_play

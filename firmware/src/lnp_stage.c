@@ -57,8 +57,24 @@ UI_SMALL static void lnp_step(int32_t d)
     lnp_want = (uint8_t)i;
     lnp_go(lnp_set.slot[i]);                             /* (the same song at another place: loaded again, from its start) */
 }
+/* the parts hidden (0.7): what picked part n (the pedal's PART#, the SMK-37's top pads) picks the set's place n */
+UI_SMALL static void lnp_set_go(uint32_t n)
+{
+    if (n >= lnp_set.n) {
+        ui_message("NO SUCH SONG");
+        return;
+    }
+    if ((int32_t)n == lnp_at(lnp_cur, lnp_spos)) {       /* (the place playing: nothing waits, as lnp_step) */
+        if (lnp_cue != LNP_NONE)
+            lnp_cue = LNP_NONE, lnp_qsong = 0, lnp_gen++;
+        return;
+    }
+    lnp_want = (uint8_t)n;
+    lnp_go(lnp_set.slot[n]);
+}
 
 #define LNP_HINT "ENV<PART>LFO  EDIT<SONG>GLO"
+#define LNP_HINT1 "ENV EDIT<SONG>GLO LFO"                /* (0.7: the parts hidden, ENV / LFO the songs too) */
 /* the header's right end (UX Expert, Jim 2026-12-05): [a state] [unsaved] [USB] [battery], as in draw_head */
 #define LNP_HEAD_R 205u                                  /* (the text's room ends here on STAGE: the mark, the battery) */
 static int lnp_unsaved(void);
@@ -195,7 +211,7 @@ UI_SMALL static void lnp_stage_draw(void)
     }
     pt[0] = 0;
     i = 0;
-    if (lnp_cur != LNP_NONE) {                           /* the scene: "PART 2/3", "VERSO 2/3" when named */
+    if (lnp_cur != LNP_NONE && lnp_parts_on) {           /* the scene: "PART 2/3", "VERSO 2/3" when named */
         char kn[10];
         if (!lnp_scn_name(lnp_scene, pt))
             str_cpy(pt, "PART", sizeof pt);
@@ -222,7 +238,9 @@ UI_SMALL static void lnp_stage_draw(void)
         str_cpy(nm, "NO SONG", sizeof nm);
     lnp_big(24, nm, lnp_cur != LNP_NONE ? C_HI : C_DIM, 3, 2);
     if (lnp_cur != LNP_NONE) {                           /* phase 6: the scene, a band in its colour */
-        if (!lnp_scn_name(lnp_scene, nm)) {
+        if (!lnp_parts_on)
+            nm[0] = 0;                                   /* (0.7: the parts hidden, the band unnamed) */
+        else if (!lnp_scn_name(lnp_scene, nm)) {
             str_cpy(nm, "PART ", sizeof nm);
             fmt_int(nm + 5, (int32_t)lnp_scene + 1);
         }
@@ -336,7 +354,7 @@ UI_SMALL static void lnp_stage_draw(void)
         cv_text(4, 44, &FONT_S, b, C_AMB);
     }
     {
-        const char *h = lnp_show ? LNP_HINT : lnp_cur == LNP_NONE ? "SAVE: NEW SONG" : (fm1_ms / 4000u) & 1u ?
+        const char *h = lnp_show ? (lnp_parts_on ? LNP_HINT : LNP_HINT1) : lnp_cur == LNP_NONE ? "SAVE: NEW SONG" : (fm1_ms / 4000u) & 1u ?
                         "PRESETS: LEVEL DOWN" : "SAVE:SETLIST  HOME 3S:SHOW";   /* (the wheel's levels, in turns; on STAGE only down, UX Expert) */
         cv_text(120 - (int32_t)text_w(&FONT_S, h) / 2, 87, &FONT_S, h, C_DIM);
     }   /* the stage's buttons */
@@ -414,43 +432,8 @@ UI_SMALL static void lnp_show_enter(void)
     ui.force = 1;
     ui_message("SHOW");
 }
-/* SOUNDS (the SMK-37's pads, Jim 2026-12-08): favourite n into the selected synth track at once, as a Program Change
- * (preset_go_to: its notes fade out in 5.8 ms on the old sound). Pad n = fav[n], gaps kept. In rehearsal an edit of
- * the song's sound (SAVE keeps it); in Show not kept: the tracks it changed take the song's sound back when Show is
- * left (a part with another sound for that track, or another song, takes it at once). 0 loaded, 1 nothing there */
-static uint8_t lnp_pad_snd;                              /* tracks a SOUNDS pad changed in Show */
-UI_SMALL static uint32_t lnp_fav_base(uint32_t n)        /* fav[n] as a base list index, ~0: none */
-{
-    uint32_t f = n < FAV_N ? fav[n] : FAV_NONE;
-    if (f & FAV_USER)
-        return f != FAV_NONE && up_used(f & 0xFFu) ? NBANK + up_rank(f & 0xFFu) : ~0u;
-    return f < NBANK ? f : ~0u;
-}
-UI_SMALL static int lnp_fav_load(uint32_t n)
-{
-    uint32_t b = lnp_fav_base(n), k, e;
-    char nm[16];
-    if (is_drum(TSEL)) {
-        ui_message("SOUNDS: T1-T3 ONLY");
-        return 1;
-    }
-    if (b == ~0u || preset_go_to(TSEL, b)) {
-        ui_message("NO FAV HERE");
-        return 1;
-    }
-    if (lnp_show)
-        lnp_pad_snd |= (uint8_t)(1u << (song.sel % NPART));
-    e = base_at(b, &k);
-    if (e == NENGINES)
-        up_name(k, nm);
-    else
-        str_cpy(nm, ENGINES[e]->presets[k].name, sizeof nm);
-    ui_message(nm);
-    return 0;
-}
 UI_SMALL static void lnp_show_exit(void)
 {
-    uint32_t t;
     lnp_show = 0;
     lnp_show_btn_off();                                  /* (FX / SEL's hold, ARP's LATCH: Show's, let go) */
     lnp_latch_off();
@@ -468,14 +451,10 @@ UI_SMALL static void lnp_show_exit(void)
         song.g[G_SWING] = (int16_t)clamp(sv->swing, GP[G_SWING].min, GP[G_SWING].max);
         song.g[G_FILT] = 0, song.g[G_DUST] = 0, fx_space = 0;
         lnp_gen++;
-        for (t = 0; t < NPART; t++)                      /* (a SOUNDS pad's sound: the song's again) */
-            if ((lnp_pad_snd >> t) & 1u)
-                lnp_tsnd[t] = LNP_NONE;
         lnp_scene_apply(lnp_scene, 0);
         lnp_load_crc = LNP_ED_STAGING() ? LNP_CRC_LATER : lnp_cap_crc();   /* (the song as saved, on the part Show
                                                          * left: not "unsaved", QA C11-2) */
     }
-    lnp_pad_snd = 0;
     lnp_mode_save();
     ui.force = 1;
     ui_message("REHEARSAL");
@@ -563,6 +542,8 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
 UI_SMALL static int lnp_unsaved(void)
 {
     uint32_t c = lnp_cap_crc();
+    if (lnp_tsnd_moved())
+        return 1;                                        /* (0.7: the parts hidden, a track on another of its sounds) */
     if (lnp_load_crc == LNP_CRC_LATER && !LNP_ED_STAGING())
         lnp_load_crc = c;
     return c && c != lnp_load_crc;
@@ -866,10 +847,15 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             lnp_spos = lnp_want, lnp_gen++;
         lnp_want = LNP_NONE;
         lnp_open_graph(GR_LSONG);
-    } else if (g == GR_LSONG || g == GR_LNAME) {
+    } else if ((g == GR_LSONG || g == GR_LNAME) && lnp_parts_on) {
         lnp_scn_sel = lnp_scene;
         lnp_open_graph(GR_LSCN);
-    } else if (g >= GR_LSCN && g <= GR_LSCNN && lnp_cur != LNP_NONE && lnp_scn_sel >= lnp_scn_count()) {
+    } else if (g == GR_LSONG || g == GR_LNAME) {        /* (0.7: the parts hidden, SOUNDS, on the selected track's) */
+        t = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u];
+        if (t < LNP_SND)
+            lnp_snd_sel = (uint8_t)t;
+        lnp_open_graph(GR_LSND);
+    } else if (g >= GR_LSCN && g <= GR_LSCNN && lnp_cur != LNP_NONE && lnp_scn_sel >= lnp_scn_count() && lnp_parts_on) {
         k = lnp_scn_sel;                                 /* "+ NEW (SAVE)": a part, from the one before, picked */
         if (k >= LNP_SCN)
             return;
@@ -988,15 +974,16 @@ UI_SMALL static void lnp_home_tap(void)
             lnp_open_graph(GR_LSND);
         lnp_stage = 1;                                  /* (a sound's page opened from STAGE: back there at once; Jim O4,
                                                          * the one exception to the fixed tree) */
-    } else if (lv == 3u || lv == 5u) {                 /* the part's level: its song; GROOVES: the parts */
-        lnp_open_graph(lv == 5u ? GR_LSCN : GR_LSONG);
+    } else if (lv == 3u || lv == 5u) {                 /* the part's level: its song; GROOVES: the parts (hidden: the
+                                                         * song's DRUMS, where it was opened from) */
+        lnp_open_graph(lv == 3u ? GR_LSONG : lnp_parts_on ? GR_LSCN : GR_LSCN2);
     } else if (lv == 1u || cur_fam() == FAM_GLO) {      /* the setlist's level, GLO: the top */
         lnp_stage = 1;
     } else if (lv == 2u || ui.home || cur_page()->scope == SC_TRK) {   /* the song's level (MIX: TRACKS too) */
         lnp_open_graph(GR_LSET);
-    } else if (lv == 4u) {
+    } else if (lv == 4u) {                              /* SOUNDS: the parts (hidden, 0.7: the song) */
         lnp_scn_sel = lnp_scene;
-        lnp_open_graph(GR_LSCN);
+        lnp_open_graph(lnp_parts_on ? GR_LSCN : GR_LSONG);
     } else if (on_drum_page() && !drum_page) {          /* the GRID: GROOVES */
         lnp_open_graph(GR_LGRV);
     } else if (lnp_cur == LNP_NONE) {                   /* a sound's page, no song loaded: the SETLIST */
@@ -1045,6 +1032,8 @@ UI_SMALL static void lnp_lvl_wheel(void)
     } else
         lv = (int32_t)lnp_level(pg);
     to = clamp(lv + d, 0, lnp_cur == LNP_NONE ? 1 : 5);
+    if (to == 3 && !lnp_parts_on)
+        to += d;                                         /* (0.7: the parts hidden, no PARTS level) */
     if (to == lv) {
         if (lnp_cur == LNP_NONE && lv == 1 && d > 0)
             ui_message("NO SONG: SAVE=NEW SONG");        /* (nothing below SETLIST yet: said, Jim 2026-12-06;
@@ -1102,14 +1091,18 @@ UI_SMALL static void lnp_seq_tap(void)
         lnp_open_graph(GR_LGRV);
     }
 }
-/* a STAGE-layer key (seq.c lnp_kb_pick): 1..8 a scene, 9..16 a sound into the selected track */
+/* a STAGE-layer key (seq.c lnp_kb_pick): 1..8 a scene, 9..16 a sound into the selected track; the parts hidden (0.7):
+ * 1..16 the song's sounds */
 UI_SMALL static void lnp_pick_key(uint32_t k)
 {
     int32_t w = punch_key(k);
     if (w < 0 || w > 15)
         return;
     ui.force = 1;
-    if (w < 8) {
+    if (!lnp_parts_on) {
+        if (!lnp_snd_pick((uint32_t)w))
+            ui_message("NO SUCH SOUND");
+    } else if (w < 8) {
         if ((uint32_t)w < lnp_scn_count())
             lnp_scene_go((uint32_t)w);
         else

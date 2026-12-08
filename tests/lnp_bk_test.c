@@ -111,6 +111,7 @@ int main(void)
 {
     uint32_t i, w, crc;
     harness_init();
+    lnp_parts_on = 1;                                  /* (0.7: the parts hidden by default; these test them) */
     frames(5);
     song.playing = 0;
 

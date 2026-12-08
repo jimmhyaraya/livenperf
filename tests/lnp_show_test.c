@@ -78,6 +78,7 @@ int main(void)
     static const uint8_t ENG[3][3] = {{2, 5, 1}, {0, 3, 6}, {4, 2, 7}};
     uint32_t k, i, e0, p0, step, songs_seen = 0, scenes_seen = 0;
     harness_init();
+    lnp_parts_on = 1;                                  /* (0.7: the parts hidden by default; these test them) */
     for (k = 0; k < 3u; k++) {                           /* three songs, two or three scenes each */
         for (i = 0; i < NPART; i++) {
             set_engine_of(&trk[i], ENG[k][i] % NENGINES);

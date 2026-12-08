@@ -157,6 +157,7 @@ static const uint8_t LNP_SIGC[LNP_NSIG] = {2, 2, 2, 2, 3, 2, 3};     /* the coun
 /* v0.3 (Jim, the live functions): GLO > PLAY's QUANT (0 NOW, 1 1 BAR, 2 2 BARS, 3 4 BARS: a part or a song asked for
  * while playing comes on the bar the phrase ends on) and COUNT IN (0 OFF, 1 a bar of clicks before PLAY), with the set */
 static uint8_t lnp_quant, lnp_cin;
+#define LNP_PARTS_MK 0x5Bu                       /* ext[5]: the parts shown (lnp_parts_on, lnp_ui.h) */
 static const char *const LNP_QN[4] = {"NOW", "1 BAR", "2 BARS", "4 BARS"};
 static uint8_t lnp_qscn = 0xFFu, lnp_qsong;            /* the part waiting for its bar; 1: the song cued (lnp_cue) too */
 static uint32_t lnp_qat;                                /* their bar: a sixteenth of the transport (seq.c lnp_six) */
@@ -280,6 +281,23 @@ static void lnp_setobj_find(void);
 static void lnp_scn_default(lnp_scn_t *sc);
 static void lnp_load_now(uint32_t k);
 /* song k: captured from the tracks (cap 1, its name kept) or erased (cap 0); its bank staged, then saved. 0 ok */
+static void lnp_set_touch(void);
+/* the parts hidden (0.7): a track on another of the song's sounds than PART 1 puts there (as lnp_scene_apply: a synth
+ * sound or an empty one; else none) */
+UI_SMALL static int lnp_tsnd_moved(void)
+{
+    const lnp_song_t *s;
+    uint32_t t, w;
+    if (lnp_parts_on || lnp_cur == LNP_NONE || lnp_scene)
+        return 0;
+    s = lnp_song(lnp_cur);
+    for (t = 0; t < NPART; t++) {
+        w = lnp_scn[0].snd[t];
+        if ((w < LNP_SND && s->snd[w].kind != LNP_SND_DRUM ? w : LNP_NONE) != lnp_tsnd[t])
+            return 1;
+    }
+    return 0;
+}
 UI_SMALL static int lnp_put(uint32_t k, int cap)
 {
     uint32_t b = k / LNP_PER_BANK;
@@ -301,6 +319,13 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
             memcpy(nm, s->name, sizeof nm);
             memcpy(s, lnp_song(lnp_cur), sizeof *s);
             memcpy(s->name, nm, sizeof nm);
+        }
+        if (lnp_tsnd_moved()) {                         /* (0.7: the parts hidden, PART 1 plays what the tracks
+                                                         * play when the song is saved: SOUNDS' TO, the keys, the pads) */
+            uint32_t t;
+            for (t = 0; t < NPART; t++)
+                lnp_scn[0].snd[t] = lnp_tsnd[t];
+            lnp_set_touch();
         }
         lnp_capture(s, k);
         if (k == lnp_cur && lnp_nm_for == k) {           /* (the name under edit, not saved yet, with it) */
@@ -345,7 +370,8 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
     o->ped[LNP_PA0] = LNP_PED_OK;
     o->ext[0] = LNP_EXT_OK, o->ext[1] = lnp_quant, o->ext[2] = lnp_cin;
     o->ext[3] = lnp_ped[LNP_PA_END], o->ext[4] = lnp_ped[LNP_PA_DROP];
-    o->ext[5] = o->ext[6] = 0;                           /* (spare: a 0.6 draft's global pressure, now the sound's P_AT) */
+    o->ext[5] = lnp_parts_on ? LNP_PARTS_MK : 0u;        /* (0.7: the parts shown; a 0.6 draft's pressure was here) */
+    o->ext[6] = 0;
     lnp_rmt_put(o->rmt);
     memcpy(o->fad, lnp_fad, sizeof lnp_fad);
     return o;
@@ -454,10 +480,11 @@ UI_SMALL static void lnp_set_read(void)
         memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA0);
     else if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V3 && lnp_setobj_xip->ped[LNP_PA0 - 1u] == LNP_PED_OK)
         memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA0 - 1u);   /* (before PUNCH: its 10, PUNCH on CC 30) */
-    lnp_quant = lnp_cin = 0;
+    lnp_quant = lnp_cin = lnp_parts_on = 0;
     if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V4 && lnp_setobj_xip->ext[0] == LNP_EXT_OK) {
         lnp_quant = lnp_setobj_xip->ext[1] & 3u, lnp_cin = lnp_setobj_xip->ext[2] & 1u;   /* (v0.3; before: NOW, OFF, */
         lnp_ped[LNP_PA_END] = lnp_setobj_xip->ext[3], lnp_ped[LNP_PA_DROP] = lnp_setobj_xip->ext[4];   /* CC 31, 32) */
+        lnp_parts_on = lnp_setobj_xip->ext[5] == LNP_PARTS_MK;
     }
     lnp_pfx = (uint8_t)(((lnp_set.rsv[2] >> 2) & 31u) < PUNCH_NFX ? (lnp_set.rsv[2] >> 2) & 31u : PX_STUT);
     lnp_rmt_get(lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V5 ? lnp_setobj_xip->rmt : 0);

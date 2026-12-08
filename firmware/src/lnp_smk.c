@@ -8,7 +8,7 @@
  *      PUNCH and DROP while held, LATCH, END / the next song (SHOW); the pedal jack: NEXT PART, held 1 s in SHOW the
  *      next song
  *   c  the faders: 2 banks of 4, each assigned (GLO > FADERS), with pickup and a dead band
- *   d  KNOB BANK + FADER BANK: the pads STAGE -> PLAY (an instrument) -> SOUNDS (pad n loads favourite n, Jim 2026-12-08)
+ *   d  KNOB BANK + FADER BANK: the pads STAGE -> PLAY (an instrument) -> SOUNDS (pad n the song's sound n, Jim 2026-12-08)
  * Next: the pressure (lnp_smk.c grows here). */
 
 /* the screen's track colours (TE_COL), for the pads */
@@ -35,7 +35,22 @@ UI_SMALL static void lnp_smk_stage_leds(void)
                          RED[3] = {255, 0, 0}, GREEN[3] = {0, 220, 60};
     uint32_t p, beat = (lnp_six() & 3u) < 2u, n = lnp_cur == LNP_NONE ? 0u : lnp_scn_count();
     uint8_t c[3];
-    for (p = 0; p < 8u; p++) {                           /* the parts: playing full, waiting blinks, others dim */
+    if (!lnp_parts_on) {                                 /* (0.7: the parts hidden, the set's places, 8 a row: the one
+                                                         * playing full, the one waiting blinks, others dim) */
+        int32_t at = lnp_at(lnp_cur, lnp_spos), q = lnp_cue != LNP_NONE ? lnp_at(lnp_cue, lnp_qpos) : -1;
+        uint32_t b0 = at > 0 ? (uint32_t)at / 8u * 8u : 0u;
+        for (p = 0; p < 8u; p++) {
+            uint32_t i = b0 + p;
+            if (i >= lnp_set.n) {
+                padled_set(p, 0, 0, 0);
+                continue;
+            }
+            lnp_smk_565(LNP_SCOL[i % 8u], c);
+            lnp_smk_dim(p, c, (int32_t)i == q ? (beat ? 0u : 4u) : (int32_t)i == at ? 0u : 3u);
+        }
+        n = 0;
+    }
+    for (p = 0; p < 8u && lnp_parts_on; p++) {           /* the parts: playing full, waiting blinks, others dim */
         if (p >= n || p >= LNP_SCN) {
             padled_set(p, 0, 0, 0);
             continue;
@@ -149,20 +164,26 @@ UI_SMALL static void lnp_smk_play_leds(void)         /* the track's colour: the 
     }
 }
 
-/* SOUNDS (KNOB BANK + FADER BANK, after PLAY): pad n the favourite n (top row 1-8, bottom 9-16), loaded into the selected
- * track (lnp_stage.c lnp_fav_load). Lit: a favourite dim in the track's colour, the one the track plays full, none off;
- * the drums selected: the favourites dim grey */
+/* SOUNDS (KNOB BANK + FADER BANK, after PLAY; Jim 2026-12-08): pad n the song's sound n (top row 1-8, bottom 9-16) into
+ * the selected track, as the STAGE layer's keys (lnp_snd_pick: heard at once; Show left or another part or song: the
+ * part's own again). Lit: a sound the track can take dim in its colour, the one it plays full, the rest off */
 UI_SMALL static void lnp_smk_snd_leds(void)
 {
-    static const uint8_t GREY[3] = {120, 120, 120};
-    const uint8_t *col = is_drum(TSEL) ? GREY : LNP_SMK_PAL[song.sel % NTRK];
-    uint32_t p, key = is_drum(TSEL) ? FAV_NONE : fav_key();
+    const lnp_song_t *s = lnp_cur != LNP_NONE ? lnp_song(lnp_cur) : 0;
+    const uint8_t *col = LNP_SMK_PAL[song.sel % NTRK];
+    uint32_t p, dr = is_drum(TSEL) != 0, cur = dr ? lnp_drum_snd : lnp_tsnd[song.sel % NPART], k;
     for (p = 0; p < SMK_NPAD; p++) {
-        if (lnp_fav_base(p) == ~0u)
+        k = s && p < LNP_SND ? s->snd[p].kind : LNP_SND_EMPTY;
+        if (k == LNP_SND_EMPTY || dr != (k == LNP_SND_DRUM))
             padled_set(p, 0, 0, 0);
         else
-            lnp_smk_dim(p, col, fav[p] == key ? 0u : 3u);
+            lnp_smk_dim(p, col, p == cur ? 0u : 3u);
     }
+}
+UI_SMALL static void lnp_smk_sound(uint32_t p)
+{
+    if (!lnp_snd_pick(p))
+        ui_message(lnp_cur == LNP_NONE ? "NO SONG" : "NO SOUND HERE");
 }
 
 /* ui_leds (ui_input.c) hands over its picture: one byte per id, buttons 0..18, the note keys LED_KEY(k) */
@@ -204,6 +225,11 @@ UI_SMALL static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const ui
 UI_SMALL static void lnp_smk_press(uint32_t p)
 {
     uint32_t i, other;
+    if (LNP_SMK_TOP(p) && !lnp_parts_on) {               /* (0.7: the parts hidden) the set's place, 8 a row */
+        int32_t at = lnp_at(lnp_cur, lnp_spos);
+        lnp_set_go((at > 0 ? (uint32_t)at / 8u * 8u : 0u) + p);
+        return;
+    }
     if (LNP_SMK_TOP(p)) {                                /* a part: as a STAGE-layer key (QUANT: on its bar) */
         if (lnp_cur == LNP_NONE)
             ui_message("NO SONG");
@@ -670,7 +696,7 @@ UI_SMALL static void lnp_smk_poll(void)
     for (p = 0; p < SMK_NPAD; p++) {
         if (st == 2u) {
             if ((hits >> p) & 1u)
-                lnp_fav_load(p);
+                lnp_smk_sound(p);
             continue;
         }
         if ((hits >> p) & 1u) {

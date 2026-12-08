@@ -84,6 +84,7 @@ int main(void)
     uint32_t i, k, before;
     char why[160];
     harness_init();
+    lnp_parts_on = 1;                                  /* (0.7: the parts hidden by default; these test them) */
     frames(5);
 
     /* a song: the tracks as they are */
@@ -368,31 +369,53 @@ int main(void)
         lnp_put(4, 1);
         CHECK(!lnp_show && !lnp_unsaved(), "rehearsal again, the song as it was");
     }
-    {                                                    /* SOUNDS (the SMK-37's pads, Jim 2026-12-08): favourite n */
-        int16_t p0[P_COUNT];
-        uint32_t f, e0, j, d = 0;
-        track_select(0);
-        e0 = trk[0].eng_req;
-        for (f = 0; f < NBANK && BANK[f].e == e0; f++)
-            ;
-        fav[0] = (uint16_t)f, fav[1] = FAV_NONE;
-        CHECK(lnp_fav_load(1) && trk[0].eng_req == e0, "SOUNDS: an empty pad loads nothing");
-        CHECK(!lnp_fav_load(0) && fav_key() == f && lnp_unsaved(), "SOUNDS: rehearsal, favourite 1 on T1, unsaved");
+    {                                                    /* 0.7: the parts hidden (Jim 2026-12-08) */
+        uint32_t i, sn = LNP_SND, w;
+        const lnp_song_t *s4 = lnp_song(4);
         lnp_load_now(4);
         frames(3);
-        CHECK(!lnp_unsaved() && trk[0].eng_req == e0, "the song loaded again: its sound");
-        memcpy(p0, trk[0].p, sizeof p0);
-        lnp_show_enter();
-        CHECK(!lnp_fav_load(0) && fav_key() == f && lnp_pad_snd == 1u, "SOUNDS in Show: favourite 1 on T1");
-        track_select(TRK_DRUM);
-        CHECK(lnp_fav_load(0), "SOUNDS: the drums, nothing");
+        lnp_scn[1] = lnp_scn[0];                         /* (a second part, hidden) */
+        lnp_scn[1].used = LNP_SCN_USED;
+        lnp_parts_on = 0;
+        CHECK(lnp_scn_count() == 1u, "hidden: one part (%u)", lnp_scn_count());
+        for (i = 0; i < NPAGES && PAGES[i].graph != GR_LSCN; i++)
+            ;
+        CHECK(i < NPAGES && lnp_level(&PAGES[i]) == LNP_LV_OFF, "hidden: PARTS walked by nobody");
+        for (i = 0; i < NPAGES && PAGES[i].graph != GR_LSCN2; i++)
+            ;
+        CHECK(i < NPAGES && lnp_level(&PAGES[i]) == 2u, "hidden: the drums on the song's level");
         track_select(0);
-        lnp_show_exit();
-        for (j = 0; j < P_COUNT; j++)
-            d += p0[j] != trk[0].p[j] && j != P_MUTE;
-        CHECK(lnp_show == 0 && trk[0].eng_req == e0 && !d && !lnp_pad_snd,
-              "Show left: T1's own sound again (engine %u, was %u; %u values differ)", trk[0].eng_req, e0, d);
-        fav[0] = FAV_NONE;
+        lnp_level_down(GR_LSONG);
+        CHECK(cur_page()->graph == GR_LSND && lnp_pick_lv() == 3u, "hidden: SAVE on SONG opens SOUNDS, pick 3 of 4 (%u)",
+              lnp_pick_lv());
+        lnp_home_tap();
+        CHECK(cur_page()->graph == GR_LSONG, "hidden: HOME on SOUNDS, the song");
+        for (w = 0; w < LNP_SND; w++)                    /* (a synth sound T1 does not play) */
+            if (s4->snd[w].kind == LNP_SND_PART && w != lnp_tsnd[0]) {
+                sn = w;
+                break;
+            }
+        {
+            int pk = sn < LNP_SND && lnp_snd_pick(sn);
+            frames(3);
+            CHECK(pk && lnp_tsnd[0] == sn, "hidden: sound %u onto T1 (%d, %u)", sn, pk, lnp_tsnd[0]);
+            CHECK(lnp_unsaved(), "hidden: another sound on T1, unsaved");
+        }
+        lnp_put(4, 1);
+        CHECK(lnp_scn[0].snd[0] == sn, "hidden: SAVE keeps what T1 plays as the song's (%u)", lnp_scn[0].snd[0]);
+        lnp_set_save();
+        lnp_load_now(0);
+        lnp_load_now(4);
+        frames(3);
+        CHECK(lnp_tsnd[0] == sn && lnp_scn_count() == 1u, "hidden: loaded again, T1 on sound %u (%u)", sn, lnp_tsnd[0]);
+        lnp_spos = 0, lnp_cue = LNP_NONE;
+        lnp_scene_step(1);                               /* (ENV / LFO, the pedal's PART+: the next song) */
+        CHECK(lnp_cur == 0u || lnp_cue == 0u, "hidden: the next part is the set's next song (cur %u cue %u)", lnp_cur, lnp_cue);
+        lnp_load_now(4);
+        lnp_parts_on = 1;
+        CHECK(lnp_scn_count() == 2u, "shown again: the hidden part is there");
+        memset(&lnp_scn[1], 0, sizeof lnp_scn[1]);
+        lnp_set_save();
     }
     hold_home(1500);
     CHECK(!lnp_show, "HOME held 1.5 s: still rehearsal");
