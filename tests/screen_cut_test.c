@@ -46,6 +46,7 @@ static void shots(const char *dir)                      /* every page of the sou
         ui.home = 0, ui.menu = 0, lnp_stage = 0;
         ui.page = (uint8_t)i;
         page_entered();
+        ui.msg_t = 0;                                    /* (the boot's message off the footer) */
         ui.force = 1;
         frames(3);
         snprintf(nm, sizeof nm, "p%02u-%s", (unsigned)i, PAGES[i].title);

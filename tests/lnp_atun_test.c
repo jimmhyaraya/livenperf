@@ -113,7 +113,31 @@ int main(void)
     to_dest(LNP_LDST_USER);
     lnp_save_tap();
     lnp_save_tap();
-    CHECK(!strncmp(ui.msg, "SAVED AS ", 9), "USER: %s", ui.msg);
+    CHECK(!strcmp(ui.msg, "SAVED AS U01"), "USER: %s", ui.msg);
+    /* (0.9, Jim) USER again: on the first free, U02; KNOB 4 back to U01, used: REPLACE, its name shown */
+    hold_edit(1100);
+    to_dest(15);
+    knob4(1);
+    CHECK(lnp_ldst() == LNP_LDST_USER + 1u, "KNOB 4 into USER: the first free, U02 (%u)", (unsigned)lnp_ldst());
+    {
+        char v[8], u[8], nm[13];
+        lnp_ldst_txt(v, u);
+        CHECK(!strcmp(v, "U02") && !u[0], "TO shows U02 whole (%s %s)", v, u);
+        knob4(-1);
+        lnp_save_tap();
+        frames(2);
+        CHECK(lnp_lconf && lnp_ldst() == LNP_LDST_USER, "U01, SAVE once: the box");
+        up_name(0, nm);
+        CHECK(nm[0] != 0, "U01 has a name (%s)", nm);
+        lnp_save_tap();
+        CHECK(!strcmp(ui.msg, "REPLACED U01") && !up_used(1), "SAVE again: %s, U02 still free", ui.msg);
+    }
+    hold_edit(1100);
+    to_dest(15);
+    knob4(40);
+    CHECK(lnp_ldst() == LNP_LDST_USER + 1u, "KNOB 4 fast into USER: still the first free (%u)", (unsigned)lnp_ldst());
+    knob4(40);
+    CHECK(lnp_ldst() == LNP_LDST_END - 1u, "KNOB 4 on to U32 (%u)", (unsigned)lnp_ldst());
 
     /* the drums: 1..7 only */
     go_home();

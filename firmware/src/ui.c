@@ -118,6 +118,7 @@ UI_SMALL static void ui_say(const char *a, const char *b)
     str_cpy(ui.msg, a, sizeof ui.msg);
     n = str_len(ui.msg);
     str_cpy(ui.msg + n, b, sizeof ui.msg - n);
+    lnp_on_say(ui.msg);                                /* (LIVEnPERF 0.9: the SMK-37's button names) */
     ui.msg_t = 40;
 }
 

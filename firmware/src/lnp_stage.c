@@ -312,9 +312,9 @@ UI_SMALL static void lnp_stage_draw(void)
     }
     if (lnp_ask) {                                       /* RF-11: the question instead */
         lnp_big(4, "NOT SAVED", RGB(255, 60, 60), 1, 1);
-        cv_text(8, 46, &FONT_S, "GLO   SAVE + SHOW", C_AMB);
-        cv_text(8, 64, &FONT_S, "EDIT  DISCARD + SHOW", C_AMB);
-        cv_text(8, 82, &FONT_S, "HOME  CANCEL", C_GRAY);
+        cv_text(cv_text(8, 46, &FONT_S, lnp_bname(B_GLO), C_AMB) + 8, 46, &FONT_S, "SAVE + SHOW", C_AMB);
+        cv_text(cv_text(8, 64, &FONT_S, lnp_bname(B_EDIT), C_AMB) + 8, 64, &FONT_S, "DISCARD + SHOW", C_AMB);
+        cv_text(cv_text(8, 82, &FONT_S, lnp_bname(B_HOME), C_GRAY) + 8, 82, &FONT_S, "CANCEL", C_GRAY);
         if (ui.msg_t) {
             cv_rect(0, 100, 240, 20, C_WHITE);
             cv_text(120 - (int32_t)text_w(&FONT_S, ui.msg) / 2, 102, &FONT_S, ui.msg, C_BLACK);
@@ -356,10 +356,24 @@ UI_SMALL static void lnp_stage_draw(void)
         cv_text(4, 44, &FONT_S, b, C_AMB);
     }
     {
-        uint32_t turn = fm1_ms / 4000u % (song.playing ? 2u : 3u);   /* (0.7: stopped, the sounds' way in too, Jim) */
+        uint32_t turn = fm1_ms / 4000u % (song.playing ? 2u : 4u);   /* (0.7: stopped, the sounds' way in too, Jim;
+                                                                         * 0.9: and the rhythm's, Jim) */
         const char *h = lnp_show ? (lnp_parts_on ? LNP_HINT : LNP_HINT1) : lnp_cur == LNP_NONE ? "SAVE: NEW SONG" :
-                        turn == 2u ? LNP_HINT_SND : turn ? "PRESETS: LEVEL DOWN" : "SAVE:SETLIST  HOME 3S:SHOW";   /* (the
+                        turn == 3u ? "SEQ: GROOVES, DRUM GRID" : turn == 2u ? LNP_HINT_SND : turn ? "PRESETS: LEVEL DOWN" :
+                        "SAVE:SETLIST  HOME 3S:SHOW";   /* (the
                         * wheel's levels, in turns; on STAGE only down, UX Expert) */
+#if BOARD_SMK37
+        char hb[40];                                     /* (0.9, Jim) the SMK-37's printed buttons, BUTTON MAP's */
+        if (lnp_show) {                                  /* (Show: a part, then a song, in turns: one line holds one) */
+            uint32_t a = lnp_parts_on && (fm1_ms / 4000u & 1u);
+            str_cpy(hb, LNP_PR[panel.btn[a ? B_ENV : B_EDIT] % FM1_NBTN], 10);
+            str_cpy(hb + str_len(hb), a ? "<PART>" : "<SONG>", 8);
+            str_cpy(hb + str_len(hb), LNP_PR[panel.btn[a ? B_LFO : B_GLO] % FM1_NBTN], 10);
+            h = hb;
+        } else {
+            h = lnp_bw(h);
+        }
+#endif
         cv_text(120 - (int32_t)text_w(&FONT_S, h) / 2, 87, &FONT_S, h, C_DIM);
     }   /* the stage's buttons */
     nx = lnp_cue != LNP_NONE ? (int32_t)lnp_cue : at >= 0 && at + 1 < (int32_t)lnp_set.n ? lnp_set.slot[at + 1] : -1;
@@ -552,8 +566,8 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
 UI_SMALL static int lnp_unsaved(void)
 {
     uint32_t c = lnp_cap_crc();
-    if (lnp_tsnd_moved())
-        return 1;                                        /* (0.7: the parts hidden, a track on another of its sounds) */
+    if (lnp_tsnd_moved() || lnp_pats_unsaved())
+        return 1;                                        /* (0.9: a long PAT, the bank's, edited) */                                        /* (0.7: the parts hidden, a track on another of its sounds) */
     if (lnp_load_crc == LNP_CRC_LATER && !LNP_ED_STAGING())
         lnp_load_crc = c;
     return c && c != lnp_load_crc;

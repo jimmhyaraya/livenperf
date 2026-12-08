@@ -121,7 +121,7 @@ UI_SMALL static int ed_smp_erase(uint32_t k, uint32_t all)  /* header sector, or
     usr_nz[k] = 0;
     for (i = 0; i < 16u; i++)
         usr_zone[k][i].n = 0;                     /* a sounding voice ends instead of reading 0xFF */
-    for (i = 0; i < (all ? SMP_USER_SIZE / 0x1000u : 1u) && !rc; i++) {
+    for (i = 0; i < (all ? SMP_USER_LEN(k) / 0x1000u : 1u) && !rc; i++) {   /* (LIVEnPERF 0.9: SMP_USER_LEN) */
         rc = fl_erase4k_quiet(ed_smp_slot(k) + i * 0x1000u, &took);
         fm1_wdt_feed();
     }
@@ -137,7 +137,7 @@ UI_SMALL static int ed_smp_end(uint32_t k, const uint8_t *a, uint32_t na)
     if (ed_unpack7(a, na, ed_smp_buf, sizeof(smp_user_hdr_t)) != sizeof(smp_user_hdr_t))
         return 1;
     if (h->magic != SMP_USER_MAGIC || h->version != 1 || !h->nz || h->nz > 16u ||
-        h->data_len > SMP_USER_SIZE - SMP_USER_DATA)
+        h->data_len > SMP_USER_LEN(k) - SMP_USER_DATA)   /* (LIVEnPERF 0.9: SMP_USER_LEN) */
         return 2;
     for (i = 0; i < h->nz; i++)                    /* the zones checked before anything is written */
         if (!smp_zone_ok(&h->zone[i], h->data_len))
@@ -475,7 +475,7 @@ UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no
     if (id >= 32u && id < 32u + SMP_USER_SLOTS) {
         const smp_user_hdr_t *h = (const smp_user_hdr_t *)smp_user_xip(id - 32u);
         if (h->magic == SMP_USER_MAGIC && h->version == 1u && h->nz && h->nz <= 16u &&
-            h->data_len <= SMP_USER_SIZE - SMP_USER_DATA)
+            h->data_len <= SMP_USER_LEN(id - 32u) - SMP_USER_DATA)   /* (LIVEnPERF 0.9) */
             *len = SMP_USER_DATA + h->data_len;
         return smp_user_xip(id - 32u);
     }
@@ -853,7 +853,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             return;
         off = (uint32_t)a[1] | (uint32_t)a[2] << 7 | (uint32_t)a[3] << 14;
         len = ed_unpack7(a + 4, na - 4u, ed_smp_buf, 256u);
-        if (off < SMP_USER_DATA || (off & 0xFFu) || !len || off + len > SMP_USER_SIZE)
+        if (off < SMP_USER_DATA || (off & 0xFFu) || !len || off + len > SMP_USER_LEN(a[0]))   /* (LIVEnPERF 0.9) */
             rc = 1;
         else if (usr_nz[a[0]] || !ed_smp_open[a[0]])
             rc = 4;                                        /* slot in use: SMP_BEGIN first (voices read it) */

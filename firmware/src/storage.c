@@ -24,9 +24,11 @@
  * (upreset.c); the working project (autosave, project.c): copy A 0x9F000, copy B 0xFE000 (the two sectors
  * left: A/B needs no two neighbours); the FM6 patch bank (fm6_bank.c, SLOOP 2.4): 0xE5000 / 0xE6000, the first
  * two sectors of the free 0xE5000..0xFBFFF after the update staging (FL_FM6, fm1_flash.h) */
-/* LIVEnPERF: the setlist and 9 song banks (lnp_song.c) in what was the user sample slot USR4, 0xE7000..0xFAFFF */
+/* LIVEnPERF: the setlist and 9 song banks (lnp_song.c) in what was the user sample slot USR4, 0xE7000..0xFAFFF; the
+ * pattern bank (0.9, lnp_song.c OBJ_PATS): the FM-1 0xFB000 (A), 0xDB000 (B: USR3's last sector, the slot 76 KiB,
+ * eng_sample.c SMP_USER_LEN; DevOps 2026-12-08); the SMK-37 0xB0000 / 0xB1000 (FL_DATA's spare) */
 enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_AUTOSAVE = OBJ_UPRESET0 + 2, OBJ_FM6BANK,
-       OBJ_SETLIST, OBJ_SONG0, OBJ_COUNT = OBJ_SONG0 + 9 };
+       OBJ_SETLIST, OBJ_SONG0, OBJ_PATS = OBJ_SONG0 + 9, OBJ_COUNT };
 
 typedef struct {
     uint32_t magic;
@@ -65,12 +67,16 @@ static uint32_t st_crc32(const void *p, uint32_t n)   /* zlib CRC-32, 4 bits per
 #define ST_OWNER_OFF (ST_SMK_BASE + ST_SMK_SECTORS * ST_SECTOR)
 _Static_assert(OBJ_SETLIST == 9 && OBJ_SONG0 == OBJ_SETLIST + 1, "the SLOOP objects come first, then the songs");
 _Static_assert(ST_OWNER_OFF + ST_SECTOR <= FL_DATA_HI, "SMK store: past FL_DATA");
-_Static_assert(FL_LNP_LO + 2u * (OBJ_COUNT - OBJ_SETLIST) * ST_SECTOR == FL_LNP_HI, "SMK: the setlist and songs fill FL_LNP");
+_Static_assert(FL_LNP_LO + 2u * (OBJ_PATS - OBJ_SETLIST) * ST_SECTOR == FL_LNP_HI, "SMK: the setlist and songs fill FL_LNP");
+#define ST_SMK_PATS 0xB0000u                 /* (0.9) the pattern bank, A / B, in FL_DATA's spare 0xB0000..0xBAFFF */
+_Static_assert(ST_SMK_PATS >= ST_OWNER_OFF + ST_SECTOR && ST_SMK_PATS + 2u * ST_SECTOR <= FL_DATA_HI, "SMK: OBJ_PATS");
 UI_SMALL static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1) */
 {
     static const uint8_t ORDER[OBJ_SETLIST] = {
         [OBJ_PROJECT0] = 0, [OBJ_PROJECT0 + 1] = 1, [OBJ_PROJECT0 + 2] = 2, [OBJ_PROJECT0 + 3] = 3,
         [OBJ_UPRESET0] = 4, [OBJ_UPRESET0 + 1] = 5, [OBJ_AUTOSAVE] = 6, [OBJ_FM6BANK] = 7, [OBJ_SETTINGS] = 8};
+    if (obj == OBJ_PATS)
+        return ST_SMK_PATS + (copy & 1u) * ST_SECTOR;
     if (obj >= OBJ_SETLIST)
         return FL_LNP_LO + ((obj - OBJ_SETLIST) * 2u + (copy & 1u)) * ST_SECTOR;
     return ST_SMK_BASE + (ORDER[obj] * 2u + (copy & 1u)) * ST_SECTOR;
@@ -164,6 +170,8 @@ UI_SMALL static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset
         return 0xE5000u + copy * ST_SECTOR;
     if (obj == OBJ_SETLIST)
         return 0xE7000u + copy * ST_SECTOR;
+    if (obj == OBJ_PATS)
+        return copy ? 0xDB000u : 0xFB000u;               /* (0.9, LIVEnPERF: the pattern bank) */
     if (obj >= OBJ_SONG0)
         return 0xE9000u + (obj - OBJ_SONG0) * 2u * ST_SECTOR + copy * ST_SECTOR;   /* .. 0xFAFFF */
     if (obj >= OBJ_UPRESET0 && obj < OBJ_AUTOSAVE)

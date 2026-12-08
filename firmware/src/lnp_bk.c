@@ -8,7 +8,8 @@
  * comes again from what was written. Ids away from SLOOP's 0..11 and 32..35, which grow upstream */
 #define LNP_BK_SET 40u
 #define LNP_BK_FAV 50u                                   /* the favourites (SLOOP keeps them in the settings' side record, */
-#define LNP_BK_IDS 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, LNP_BK_FAV   /* which its backup leaves out: QA RB-1) */
+#define LNP_BK_PATS 51u                                  /* (0.9) the pattern bank (lnp_song.c lnp_pbank_t, OBJ_PATS) */
+#define LNP_BK_IDS 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, LNP_BK_FAV, LNP_BK_PATS   /* which its backup leaves out: QA RB-1) */
 #define LNP_PROTO 1u                                     /* INFO's LIVEnPERF bytes: this contract's version, */
 #define LNP_SETVER 3u                                    /* the song's (LNP_VER), the setlist object's (with ext[]) */
 static void ed_b(uint32_t v);                            /* (editor.c, after this file) */
@@ -42,7 +43,7 @@ UI_SMALL static int lnp_bk_bank_ok(const lnp_song_t *s, uint32_t n)
         for (i = 0; i < LNP_SND; i++) {
             const lnp_snd_t *d = &s->snd[i];
             if (d->kind > LNP_SND_DRUM || (d->kind == LNP_SND_PART && d->engine >= NENGINES) ||
-                !lnp_bk_txt(d->name, sizeof d->name) || s->plen[i] > ARP_PATN)
+                !lnp_bk_txt(d->name, sizeof d->name) || s->plen[i] > LNP_PAT16 || s->pref[i] > LNP_NPAT)
                 return 0;
             for (j = 0, st = 0; j < s->plen[i]; j++) {    /* a note, or a tie (0x80 | n) / a rest (0xC0 | n), n 1..63 */
                 if (s->pat[i][j] > 127u && !(s->pat[i][j] & 63u))
@@ -106,12 +107,40 @@ UI_SMALL static void lnp_on_bk_list(void)
         lnp_set_save();                                  /* (an older or missing object: the editor gets the whole one) */
 }
 UI_SMALL static void lnp_on_bk_get(void) { lnp_bk_rd = fm1_ms; }   /* BK_GET: the editor still reads */
-UI_SMALL static int lnp_on_bk_id(uint32_t id) { return (id >= LNP_BK_SET && id <= LNP_BK_SET + LNP_BANKS) || id == LNP_BK_FAV; }
+UI_SMALL static int lnp_on_bk_id(uint32_t id)
+{
+    return (id >= LNP_BK_SET && id <= LNP_BK_SET + LNP_BANKS) || id == LNP_BK_FAV || id == LNP_BK_PATS;
+}
+UI_SMALL static int lnp_bk_pats_ok(const lnp_pbank_t *b, uint32_t n)   /* (0.9) each pattern empty or well formed */
+{
+    uint32_t i, j, st;
+    if (n != sizeof *b)
+        return 0;
+    for (i = 0; i < LNP_NPAT; i++) {
+        const lnp_patrec_t *r = &b->p[i];
+        if (!r->used)
+            continue;
+        if (r->used != LNP_PAT_USED || !r->len || r->len > ARP_PATN)
+            return 0;
+        for (j = 0, st = 0; j < r->len; j++) {
+            if (r->ev[j] > 127u && !(r->ev[j] & 63u))
+                return 0;
+            st += pat_dur(r->ev[j]);
+        }
+        if (st > ARP_PSTEPS)
+            return 0;
+    }
+    return 1;
+}
 UI_SMALL static const uint8_t *lnp_on_bk_obj(uint32_t id, uint32_t *len)   /* 0: not ours */
 {
     if (id == LNP_BK_FAV) {                              /* 50: 16 entries, 16 bits LE each (ui.c fav[]: FAV_NONE, a */
         *len = sizeof fav;                               /* factory sound's BANK index, FAV_USER | a user slot) */
         return (const uint8_t *)fav;
+    }
+    if (id == LNP_BK_PATS) {                             /* (0.9) 51: the pattern bank (none: 0 bytes) */
+        *len = lnp_pbank_xip ? (uint32_t)sizeof(lnp_pbank_t) : 0u;
+        return lnp_pbank_xip ? (const uint8_t *)lnp_pbank_xip : (const uint8_t *)&lnp_song_none;
     }
     if (id == LNP_BK_SET) {
         *len = lnp_setobj_len;
@@ -165,6 +194,17 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         settings_save();
         ui.force = 1;
         return fav_dirty ? 4u : 0u;                      /* (settings_save clears it once written) */
+    }
+    if (id == LNP_BK_PATS) {                             /* (0.9) the pattern bank */
+        if (!lnp_bk_pats_ok((const lnp_pbank_t *)raw, n))
+            return 2;
+#if FELUCCA_FLASH
+        if (!flash_ok || lnp_st_save(OBJ_PATS, raw, n))
+            return 4;
+#endif
+        lnp_pbank_find();
+        lnp_bk_reload();
+        return 0;
     }
     if (set ? !lnp_bk_set_ok((const lnp_setobj_t *)raw, n) : !lnp_bk_bank_ok((const lnp_song_t *)raw, n))
         return 2;

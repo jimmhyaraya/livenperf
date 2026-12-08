@@ -48,9 +48,10 @@ typedef struct {
     uint8_t scale, sig, rsv0[2];                 /* P_SCALE, the time signature (LNP_SIG) */
     int16_t bpm, swing;                          /* G_BPM, G_SWING */
     char name[12];                               /* ASCII 32..126, 0-padded */
-    uint8_t rsv1[8];
+    uint8_t pref[LNP_SND], rsv1[1];              /* (0.9) each sound's bank pattern, 1 + its slot (0: its own, pat[]) */
     lnp_snd_t snd[LNP_SND];
-    uint8_t pat[LNP_SND][ARP_PATN];              /* (v2) each sound's PAT notes (seq.c arp_pat), plen[] of them */
+    uint8_t pat[LNP_SND][LNP_PAT16];             /* (v2) each sound's PAT notes (seq.c arp_pat), plen[] of them; 0.9:
+                                                  * a bank pattern's first 16 (the sound's own if the bank loses it) */
     uint8_t plen[LNP_SND];
     lnp_ref_t ref[LNP_NREF];                     /* (0.7) sounds 8..16: a factory or user sound as it is, by reference */
     uint8_t rsv2[1];
@@ -159,7 +160,7 @@ _Static_assert(sizeof(lnp_snd_t) == 156u, "song sound layout");
 _Static_assert(sizeof(lnp_song_t) == 1280u, "song layout");
 _Static_assert(sizeof(lnp_song_t) * LNP_PER_BANK <= ST_PAYLOAD_MAX, "a bank fits one storage object");
 _Static_assert(P_COUNT <= UP_PMAX, "song sound: P_COUNT");
-_Static_assert(OBJ_SONG0 + LNP_BANKS == OBJ_COUNT, "the song banks: storage.c objects");
+_Static_assert(OBJ_SONG0 + LNP_BANKS == OBJ_PATS && OBJ_PATS + 1 == OBJ_COUNT, "the song banks, the patterns: storage.c");
 
 static const char *const LNP_SIG[] = {"4/4", "3/4", "2/4", "5/4", "6/8", "7/8", "12/8"};
 #define LNP_NSIG (sizeof LNP_SIG / sizeof LNP_SIG[0])
@@ -186,6 +187,22 @@ static uint8_t lnp_pos, lnp_slot;                /* SETLIST: the position under 
 static uint8_t lnp_set_dirty;
 static uint32_t lnp_set_t0, lnp_gen;
 static const lnp_song_t *lnp_bank_xip[LNP_BANKS];
+/* (0.9, Jim 2026-12-08) the pattern bank: PAT patterns of up to 64 events (P01..P48), one storage object (OBJ_PATS),
+ * shared by the songs' sounds (lnp_song_t pref[]). A pattern edited that other sounds use is stored as a new one; one
+ * deleted: its sounds play their own first 16 (pat[]). A slot is taken again only once no sound points at it */
+#define LNP_NPAT 48u
+#define LNP_PAT_USED 0x50u
+typedef struct {
+    uint8_t used, len;                           /* LNP_PAT_USED; events */
+    char name[8];                                /* (later: a name of its own; "" shows P01..) */
+    uint8_t rsv[6];
+    uint8_t ev[ARP_PATN];                        /* as arp_pat (lnp_seq.h) */
+} lnp_patrec_t;
+typedef struct {
+    lnp_patrec_t p[LNP_NPAT];
+} lnp_pbank_t;
+_Static_assert(sizeof(lnp_pbank_t) <= ST_PAYLOAD_MAX, "the pattern bank: one storage object");
+static const lnp_pbank_t *lnp_pbank_xip;
 static const lnp_setobj_t *lnp_setobj_xip;      /* the setlist object in flash (with the scenes), 0: none / old */
 static uint32_t lnp_setobj_len;                  /* its length: sizeof, or LNP_SETOBJ_V1 (no user grooves yet) */
 static lnp_scn_t lnp_scn[LNP_SCN];               /* the loaded song's scenes (or the defaults: no song) */
@@ -250,6 +267,22 @@ UI_SMALL static void lnp_bank_find(uint32_t b)
     lnp_bank_xip[b] = p && len == sizeof(lnp_song_t) * LNP_PER_BANK ? (const lnp_song_t *)p : 0;
     lnp_gen++;
 }
+UI_SMALL static void lnp_pbank_find(void)
+{
+    const void *p = 0;
+    uint32_t len = 0;
+#if FELUCCA_FLASH
+    if (flash_ok)
+        p = st_xip(OBJ_PATS, &len);
+#endif
+    lnp_pbank_xip = p && len == sizeof(lnp_pbank_t) ? (const lnp_pbank_t *)p : 0;
+    lnp_gen++;
+}
+UI_SMALL static const lnp_patrec_t *lnp_patrec(uint32_t slot)   /* slot's pattern, 0: none */
+{
+    const lnp_patrec_t *r = lnp_pbank_xip && slot < LNP_NPAT ? &lnp_pbank_xip->p[slot] : 0;
+    return r && r->used == LNP_PAT_USED && r->len && r->len <= ARP_PATN ? r : 0;
+}
 static lnp_song_t lnp_song_none;                   /* (zeros, in RAM: a const one took 1,280 B of the app's flash) */
 UI_SMALL static const lnp_song_t *lnp_song(uint32_t k)
 {
@@ -276,6 +309,7 @@ UI_SMALL static void lnp_name(uint32_t k, char *b)        /* b holds 13 */
 }
 
 static void lnp_capture(lnp_song_t *s, uint32_t k);
+static void lnp_pats_commit(uint32_t k);                 /* (0.9, the pattern bank: lnp_parts.c) */
 static char lnp_nm[13];                          /* NAME: the loaded song's name under edit (lnp_nm_sync) */
 static uint8_t lnp_nm_for = LNP_NONE, lnp_nm_pos;
 static uint8_t lnp_grid_sel;                     /* the track selected before SEQ opened the GRID (+ 1), 0: none */
@@ -326,6 +360,8 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
     int rc = 3;
     if (k >= LNP_SONGS)
         return 1;
+    if (cap)
+        lnp_pats_commit(k);                              /* (0.9: the long PATs into the bank first: the same buffer) */
     if (lnp_bank_xip[b])
         memcpy(bk, lnp_bank_xip[b], sizeof(lnp_song_t) * LNP_PER_BANK);
     else
@@ -536,6 +572,7 @@ UI_SMALL static void lnp_boot(void)
     uint32_t b;
     for (b = 0; b < LNP_BANKS; b++)
         lnp_bank_find(b);
+    lnp_pbank_find();
     lnp_set_read();
 #if LNP_ATUN && FELUCCA_FLASH
     if (flash_ok && !lnp_setobj_xip && !lnp_set.n) {     /* (nothing stored: ATUN, lnp_parts.c) */

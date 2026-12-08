@@ -248,6 +248,22 @@ UI_SMALL static void lnp_poll(void)
                 lnp_hush &= (uint8_t)~(1u << t);
             }
     }
+    {                                                    /* (0.9, Jim 2026-12-08) an FX page entered: what it does, */
+        static const char *const FXH[][2] = {{"FILTER", "LEFT DARK, RIGHT THIN"},   /* once, over the footer */
+                                             {"SLICER", "CUTS THE SOUND IN TIME"}, {"DLY", "SHARED BY ALL SOUNDS"},
+                                             {"REV/CHO", "SHARED BY ALL SOUNDS"}};
+        static uint8_t pg0 = 0xFF;
+        if (lnp_pmsg[0] && ui.msg_t < 20) {              /* (0.9: the pattern bank's word, after the save's own) */
+            ui_message(lnp_pmsg);
+            lnp_pmsg[0] = 0;
+        }
+        uint32_t pg = lnp_stage || ui.home || ui.menu ? 0xFFu : ui.page, i;
+        if (pg != pg0 && pg != 0xFFu && cur_page()->fam == FAM_FX && ui.msg_t < 30)
+            for (i = 0; i < sizeof FXH / sizeof FXH[0]; i++)
+                if (str_eq(cur_page()->title, FXH[i][0]))
+                    ui_message(FXH[i][1]);
+        pg0 = (uint8_t)pg;
+    }
     if ((lnp_pv.on || lnp_pv_osel) && (lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_LSND)) {
         lnp_pv_end(1);                                   /* (SOUNDS left: the track given back, */
         lnp_pv_keys(LNP_SND_EMPTY);                      /* and the keys to the track selected before) */

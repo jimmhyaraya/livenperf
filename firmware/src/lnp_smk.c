@@ -182,8 +182,12 @@ UI_SMALL static void lnp_smk_snd_leds(void)
 }
 UI_SMALL static void lnp_smk_sound(uint32_t p)
 {
-    if (!lnp_snd_pick(p))
-        ui_message(lnp_cur == LNP_NONE ? "NO SONG" : "NO SOUND HERE");
+    uint32_t k;
+    if (lnp_snd_pick(p))
+        return;
+    k = lnp_cur == LNP_NONE ? LNP_SND_EMPTY : lnp_snd_kind(lnp_song(lnp_cur), p);   /* (0.9, Jim: what to do, said) */
+    ui_message(lnp_cur == LNP_NONE ? "NO SONG LOADED" : k == LNP_SND_EMPTY ? "EMPTY SLOT" :
+               k == LNP_SND_DRUM ? "DRUM SOUND: SELECT DR" : "SELECT T1, T2 OR T3");
 }
 
 /* ui_leds (ui_input.c) hands over its picture: one byte per id, buttons 0..18, the note keys LED_KEY(k) */

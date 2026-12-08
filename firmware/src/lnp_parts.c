@@ -334,34 +334,141 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
     d->p[P_MUTE] = mute;
 }
 
-/* 6.3: track t's PAT notes -> song s's sound n, and back (a v1 song, or no sound: none) */
+/* 6.3: track t's PAT notes -> song s's sound n, and back (a v1 song, or no sound: none). 0.9: the bank pattern the
+ * track plays (arp_pref, lnp_pat_commit first) and its first 16 */
 UI_SMALL static void lnp_pat_from(lnp_song_t *s, uint32_t n, uint32_t t)
 {
     if (n >= LNP_SND)
         return;
-    memset(s->pat[n], 0, ARP_PATN);
-    s->plen[n] = t < NPART ? (uint8_t)(arp_plen[t] <= ARP_PATN ? arp_plen[t] : ARP_PATN) : 0u;
+    memset(s->pat[n], 0, LNP_PAT16);
+    s->plen[n] = t < NPART ? (uint8_t)(arp_plen[t] <= LNP_PAT16 ? arp_plen[t] : LNP_PAT16) : 0u;
+    s->pref[n] = t < NPART && arp_plen[t] && arp_pref[t] <= LNP_NPAT ? arp_pref[t] : 0u;
     if (s->plen[n])
         memcpy(s->pat[n], arp_pat[t], s->plen[n]);
 }
-UI_SMALL static void lnp_pat_to(uint32_t t, const lnp_song_t *s, uint32_t n)
+UI_SMALL static void lnp_pat_load(uint32_t t, const uint8_t *ev, uint32_t len, uint32_t pref)
 {
-    uint32_t len = s->ver == LNP_VER && n < LNP_SND && s->plen[n] <= ARP_PATN ? s->plen[n] : 0u;
     if (t >= NPART)
         return;
     if (arp_prec == t + 1u)
         arp_prec = 0;                                    /* (another sound: its own notes, not recorded over) */
     arp_plen[t] = 0;
     if (len)
-        memcpy(arp_pat[t], s->pat[n], len);
+        memcpy(arp_pat[t], ev, len);
     arp_plen[t] = (uint8_t)len;
+    arp_pref[t] = (uint8_t)(len ? pref : 0u);
     arp_pgen++;
+}
+UI_SMALL static void lnp_pat_to(uint32_t t, const lnp_song_t *s, uint32_t n)
+{
+    uint32_t len = s->ver == LNP_VER && n < LNP_SND && s->plen[n] <= LNP_PAT16 ? s->plen[n] : 0u;
+    const lnp_patrec_t *r = len && s->pref[n] ? lnp_patrec(s->pref[n] - 1u) : 0;
+    if (r)
+        lnp_pat_load(t, r->ev, r->len, s->pref[n]);     /* (0.9: the bank's; deleted: the sound's own 16) */
+    else
+        lnp_pat_load(t, s->pat[n], len, 0u);
+}
+/* (0.9) the songs' sounds that play bank slot (but song k's sound n), and the tracks now (but track t) */
+UI_SMALL static uint32_t lnp_pat_refs(uint32_t slot, uint32_t k, uint32_t n, uint32_t t)
+{
+    uint32_t c = 0, j, i;
+    for (j = 0; j < LNP_SONGS; j++) {
+        const lnp_song_t *s = lnp_song(j);
+        if (lnp_used(j) && s->ver == LNP_VER)
+            for (i = 0; i < LNP_SND; i++)
+                c += s->pref[i] == slot + 1u && s->plen[i] && (j != k || i != n);
+    }
+    for (i = 0; i < NPART; i++)
+        c += i != t && arp_pref[i] == slot + 1u && arp_plen[i];
+    return c;
+}
+UI_SMALL static uint32_t lnp_pat_free(void)              /* a slot empty that nothing points at: LNP_NPAT none */
+{
+    uint32_t i;
+    for (i = 0; i < LNP_NPAT && (lnp_patrec(i) || lnp_pat_refs(i, LNP_NONE, 0, NPART)); i++)
+        ;
+    return i;
+}
+UI_SMALL static void lnp_pat_label(char *b, uint32_t slot)   /* "P05" (4 bytes) */
+{
+    b[0] = 'P', b[1] = (char)('0' + (slot + 1u) / 10u % 10u), b[2] = (char)('0' + (slot + 1u) % 10u), b[3] = 0;
+}
+static char lnp_pmsg[24];                                /* (said after the save's own message, lnp_poll) */
+/* (0.9) bank slot's pattern <- ev (len 0: deleted). 0 ok */
+UI_SMALL static int lnp_pat_put(uint32_t slot, const uint8_t *ev, uint32_t len)
+{
+    lnp_pbank_t *bk = (lnp_pbank_t *)lnp_stage_buf();
+    int rc = 3;
+    if (slot >= LNP_NPAT)
+        return 1;
+    if (lnp_pbank_xip)
+        memcpy(bk, lnp_pbank_xip, sizeof *bk);
+    else
+        memset(bk, 0, sizeof *bk);
+    memset(&bk->p[slot], 0, sizeof bk->p[slot]);
+    if (len) {
+        bk->p[slot].used = LNP_PAT_USED;
+        bk->p[slot].len = (uint8_t)len;
+        memcpy(bk->p[slot].ev, ev, len);
+    }
+#if FELUCCA_FLASH
+    if (flash_ok)
+        rc = lnp_st_save(OBJ_PATS, bk, sizeof *bk) ? 2 : 0;
+#endif
+    lnp_pbank_find();
+    return rc;
+}
+/* (0.9, Jim 2026-12-08) before track t's sound is stored as song k's sound n: a PAT longer than 16, or a bank pattern
+ * edited, into the bank (the same slot if nothing else plays it, else a new one: said); arp_pref then says which */
+UI_SMALL static void lnp_pat_commit(uint32_t t, uint32_t k, uint32_t n)
+{
+    uint32_t len, p, slot;
+    const lnp_patrec_t *r;
+    if (t >= NPART || n >= LNP_SND)
+        return;
+    len = arp_plen[t] <= ARP_PATN ? arp_plen[t] : ARP_PATN;
+    p = arp_pref[t] <= LNP_NPAT ? arp_pref[t] : 0u;
+    r = p ? lnp_patrec(p - 1u) : 0;
+    if (!len) {
+        arp_pref[t] = 0;
+        return;
+    }
+    if (r && r->len == len && !memcmp(r->ev, arp_pat[t], len))
+        return;                                          /* (the bank's, as it is) */
+    slot = r && !lnp_pat_refs(p - 1u, k, n, t) ? p - 1u : lnp_pat_free();
+    if (slot >= LNP_NPAT || lnp_pat_put(slot, arp_pat[t], len)) {
+        arp_pref[t] = 0;
+        str_cpy(lnp_pmsg, slot >= LNP_NPAT ? "PATTERNS FULL: 16 KEPT" : "PATTERN NOT SAVED", sizeof lnp_pmsg);
+        return;
+    }
+    arp_pref[t] = (uint8_t)(slot + 1u);
+    str_cpy(lnp_pmsg, r && slot != p - 1u ? "SHARED: NEW " : "PATTERN ", sizeof lnp_pmsg);
+    lnp_pat_label(lnp_pmsg + str_len(lnp_pmsg), slot);
+}
+UI_SMALL static void lnp_pats_commit(uint32_t k)         /* every synth track, before song k is saved */
+{
+    uint32_t t;
+    for (t = 0; t < NPART; t++)
+        if (lnp_tsnd[t] < LNP_SND)
+            lnp_pat_commit(t, k, lnp_tsnd[t]);
+}
+UI_SMALL static int lnp_pats_unsaved(void)               /* a PAT the song's save would put into the bank */
+{
+    uint32_t t, len;
+    const lnp_patrec_t *r;
+    for (t = 0; t < NPART; t++) {
+        len = arp_plen[t] <= ARP_PATN ? arp_plen[t] : ARP_PATN;
+        r = arp_pref[t] ? lnp_patrec(arp_pref[t] - 1u) : 0;
+        if (lnp_tsnd[t] < LNP_SND && len && (r ? r->len != len || memcmp(r->ev, arp_pat[t], len) : len > LNP_PAT16))
+            return 1;
+    }
+    return 0;
 }
 
 /* SOUNDS: KNOB 1 heard as it browses, for a while (Jim, 2026-12-04): the track is given back on leaving the page or
  * before anything is stored; TO keeps what is heard. Dropped, not given back, when the song or the part changed. */
 static struct {
-    uint8_t on, trk, cur, scn, tsnd, user, plen, hush, eng, preset;
+    uint8_t on, trk, cur, scn, tsnd, user, plen, hush, eng, preset, pref;
     int16_t p[P_COUNT];
     uint8_t pat[ARP_PATN];
 } lnp_pv;
@@ -390,6 +497,7 @@ UI_SMALL static void lnp_pv_end(int give_back)
         t->user = lnp_pv.user;
         memcpy(arp_pat[ti], lnp_pv.pat, ARP_PATN);
         arp_plen[ti] = lnp_pv.plen;
+        arp_pref[ti] = lnp_pv.pref;
         arp_pgen++;
         lnp_tsnd[ti] = lnp_pv.tsnd;
         lnp_hush = (uint8_t)((lnp_hush & ~bit) | (lnp_pv.hush & bit));

@@ -44,7 +44,7 @@ static void lnp_trk_snd(int32_t d);
 #define LNP_AGAIN (LNP_SEQ_UI ? "AGAIN: " : "SAVE AGAIN: ")   /* LIVEnPERF: SAVE confirms, not a knob */
 static int lnp_act_knob(uint32_t slot, int32_t steps);
 static void lnp_act_cols(uint32_t from);
-#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LINFO)
+#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LPBK)
 static const char *lnp_version(void);                          /* "v0.5" (splash.c) */
 static void lnp_graph_info(void);                              /* GLO > INFO (lnp_pages.c) */
 #if BOARD_SMK37
@@ -66,6 +66,13 @@ static int lnp_on_open_family(uint32_t fam);                    /* ui.c */
 static void lnp_on_family_opened(uint32_t fam);
 static int lnp_page_walk(int32_t s);
 static int lnp_on_draw_graph(void);                             /* ui_draw.c */
+#if BOARD_SMK37
+static void lnp_smk_words(char *b, uint32_t cap);               /* lnp_pages.c */
+static const char *const LNP_PR[FM1_NBTN];                      /* the SMK-37's printed buttons (lnp_pages.c) */
+#endif
+static void lnp_on_say(char *m);                                /* ui.c ui_say: the SMK-37's button names (0.9) */
+static const char *lnp_bw(const char *s);
+static const char *lnp_bname(uint32_t b);                       /* a hint's button names, the SMK-37's (0.9) */
 static const char *lnp_drum_hint(const page_t *pg, const char *l1);
 static void lnp_on_graph(uint32_t g);
 static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uint32_t *n);
@@ -83,7 +90,8 @@ static int32_t lnp_head_pick(void);                             /* ui_draw.c dra
 static uint8_t lnp_parts_on;
 /* (0.7, Jim 2026-12-08: play at once) LIBRARY's KNOB 4, where SAVE stores the sound: 0..15 the song's sound n + 1,
  * LNP_LDST_USER a free user slot, 0xFF the song's sound the track plays; lnp_lconf: SAVE's question on screen */
-#define LNP_LDST_USER 16u
+#define LNP_LDST_USER 16u                       /* (0.9, Jim 2026-12-08: 16 + k, user slot k, U01..U32) */
+#define LNP_LDST_END (LNP_LDST_USER + UP_SLOTS)
 static uint8_t lnp_ldest = 0xFFu, lnp_lconf;
 static void lnp_lib_col(void);
 static void lnp_ldst_knob(int32_t s);

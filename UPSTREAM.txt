@@ -148,6 +148,7 @@ ui_input.c    ui_input            lnp_on_oct()                  recording PAT: O
 ui_input.c    ui_input            lnp_kit_step()                the kits skip USR4
 ui_input.c    ui_input            lnp_on_knob()                 STAGE's performance knobs
 ui_input.c    (end)               #include "lnp_ui.c"           the interface's hooks
+ui.c          ui_say              lnp_on_say()                  (0.9) the SMK-37: a hint's button named as printed
 upreset.c     up_ui               lnp_up_name()                 USER SAVE stores the sound's name (Jim N8)
 
 
@@ -218,6 +219,11 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   N_ITYPE PHASER FLANGE CHORUS, N_SLCR REPEAT, F_FILT 0 "OPEN". icons.c: their ICON_MAP lines, param_icon P_SLCR.
   ui_draw.c draw_column: a label wider than 40 px (6 letters, icons on) drawn whole without its icon. Values stored
   are unchanged (names only); the editor's names are its own.
+- LIVEnPERF 0.9, the pattern bank (Jim 2026-12-08: patterns up to 64 gestures, kept apart from the songs):
+  storage.c OBJ_PATS (after the song banks, OBJ_COUNT one more): the FM-1 0xFB000 (A) and 0xDB000 (B), the SMK-37
+  0xB0000 / 0xB1000 (FL_DATA's spare); hal/fm1_flash_map.h FL_PAT_LO/HI in FL_STORE_OK (the FM-1). eng_sample.c
+  SMP_USER_LEN: USR3 (the FM-1) 76 KiB, its last sector the bank's copy B; editor.c's SMP_ERASE / SMP_END / SMP_WRITE
+  and the backup's length use it. params.c: GR_LPBK and the page "PAT BANK" after ARP PAT.
 
 4e. The SMK-37 Pro build (BOARD_SMK37=1, tools/build.py BOARD=smk37; the FM-1 build compiles none of it and is
   unchanged). One code base, two packages (livenperf-X.Y.fwsc, livenperf-smk37-X.Y.fwsc). Board support from Snoop37

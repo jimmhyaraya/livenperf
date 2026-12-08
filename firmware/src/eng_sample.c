@@ -56,6 +56,8 @@ _Static_assert(SMP_USER_BASE == FL_SMP_LO && SMP_USER_BASE + SMP_USER_SIZE == FL
 #define SMP_USER4_BASE 0xE7000u                     /* USR4 (2.4): the free flash after the FM6 bank, 0xE7000..0xFAFFF */
 #define SMP_USER_OFF(k) ((k) < 3u ? SMP_USER_BASE + (k) * SMP_USER_SIZE : SMP_USER4_BASE)
 #endif
+/* (LIVEnPERF 0.9: USR3's last sector, 0xDB000, the pattern bank's copy B on the FM-1, storage.c OBJ_PATS: USR3 76 KiB) */
+#define SMP_USER_LEN(k) (!BOARD_SMK37 && (k) == 2u ? SMP_USER_SIZE - 0x1000u : SMP_USER_SIZE)
 #define SMP_USER_DATA 512u
 #define SMP_USER_MAGIC 0x504D5346u                  /* "FSMP" */
 #define SMP_NALL (SMP_NSETS + SMP_USER_SLOTS)
@@ -101,7 +103,7 @@ static void smp_user_scan(uint32_t k)
     if (k >= LNP_SMP_SLOTS)                         /* LIVEnPERF: USR4's flash holds the songs (lnp_song.c) */
         return;
     if (h->magic != SMP_USER_MAGIC || h->version != 1 || !h->nz || h->nz > 16u ||
-        h->data_len > SMP_USER_SIZE - SMP_USER_DATA)
+        h->data_len > SMP_USER_LEN(k) - SMP_USER_DATA)   /* (LIVEnPERF 0.9: SMP_USER_LEN) */
         return;
     base = (uint32_t)(uintptr_t)(smp_user_xip(k) + SMP_USER_DATA) - (uint32_t)(uintptr_t)SMP_DATA;
     for (i = 0; i < h->nz; i++) {                   /* checked in a copy: a voice still playing the slot */

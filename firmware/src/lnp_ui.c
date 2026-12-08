@@ -112,6 +112,36 @@ UI_SMALL static int lnp_page_walk(int32_t s)
 
 /* --------------------------------------------------------------- ui_draw.c --- */
 /* draw_graph / draw_columns, first: the drums' pages (GRID, KIT, SOUND) in the pages' own frame */
+/* (0.9, Jim 2026-12-08) on the SMK-37 a message or a hint names its printed buttons (lnp_pages.c lnp_smk_words) */
+UI_SMALL static void lnp_on_say(char *m)
+{
+#if BOARD_SMK37
+    lnp_smk_words(m, sizeof ui.msg);
+#else
+    (void)m;
+#endif
+}
+UI_SMALL static const char *lnp_bname(uint32_t b)      /* button b's name: the FM-1's, the SMK-37's printed one */
+{
+#if BOARD_SMK37
+    return LNP_PR[panel.btn[b] % FM1_NBTN];
+#else
+    return B_NAME[b];
+#endif
+}
+UI_SMALL static const char *lnp_bw(const char *s)
+{
+#if BOARD_SMK37
+    static char b[2][48];
+    static uint32_t r;
+    char *o = b[r++ & 1u];
+    str_cpy(o, s, sizeof b[0]);
+    lnp_smk_words(o, sizeof b[0]);
+    return o;
+#else
+    return s;
+#endif
+}
 UI_SMALL static int lnp_on_draw_graph(void)
 {
     if (!LNP_SEQ_UI && lnp_lconf) {                      /* LIBRARY's question (0.7); another page: forgotten */

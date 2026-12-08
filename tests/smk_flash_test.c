@@ -87,7 +87,9 @@ int main(void)
           st_sector(OBJ_SETTINGS, 1) == 0xAE000u && ST_OWNER_OFF == 0xAF000u && st_sector(OBJ_FM6BANK, 1) < FL_DATA_HI);
     check("storage.c: the setlist 0xC2000/0xC3000, the last song bank 0xD4000/0xD5000 (FL_LNP, DevOps' map)",
           st_sector(OBJ_SETLIST, 0) == 0xC2000u && st_sector(OBJ_SETLIST, 1) == 0xC3000u &&
-          st_sector(OBJ_COUNT - 1, 0) == 0xD4000u && st_sector(OBJ_COUNT - 1, 1) == 0xD5000u);
+          st_sector(OBJ_PATS - 1, 0) == 0xD4000u && st_sector(OBJ_PATS - 1, 1) == 0xD5000u);
+    check("storage.c: (0.9) the pattern bank 0xB0000/0xB1000 (free below FL_OTA, DevOps' map)",
+          OBJ_PATS == OBJ_COUNT - 1 && st_sector(OBJ_PATS, 0) == 0xB0000u && st_sector(OBJ_PATS, 1) == 0xB1000u);
     check("the user sample slot (eng_sample.c USR1) = FL_SMP 0xD6000-0xE9FFF, 80 KiB; its dummy 0xEA000 refused",
           FL_SMP_LO == 0xD6000u && FL_SMP_HI - FL_SMP_LO == SMP_USER_SIZE && FL_STORE_OK(FL_SMP_LO, SMP_USER_SIZE) &&
           !FL_STORE_OK(0xEA000u, 0x1000u) && !FL_GUARD(0xEA000u, 256u));

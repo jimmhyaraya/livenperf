@@ -83,6 +83,7 @@ UI_SMALL static int lnp_put_snd(uint32_t n, uint32_t t)
     lnp_pv_end(1);                                       /* (what the track had, not what is heard) */
     if (k >= LNP_SONGS || !lnp_used(k) || n >= LNP_SNDS || (n >= LNP_SND && t < NTRK && is_drum(&trk[t])))
         return 1;
+    lnp_pat_commit(t, k, n);                             /* (0.9: a long PAT into the bank first: the same buffer) */
     memcpy(bk, lnp_bank_xip[b], sizeof(lnp_song_t) * LNP_PER_BANK);
     if (bk[k % LNP_PER_BANK].ver != LNP_VER) {          /* (v1 -> v2: as lnp_capture) */
         memset(bk[k % LNP_PER_BANK].pat, 0, sizeof bk->pat + sizeof bk->plen + sizeof bk->ref + sizeof bk->rsv2);
@@ -222,7 +223,8 @@ UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signa
            (uint32_t)song.sel * 0x7F4A7C15u ^ (uint32_t)arp_pgen * 0x9E3779B1u ^ (uint32_t)arp_prec * 0x51u ^
            (uint32_t)TSEL->p[P_AMODE] * 0x1F1u ^ (uint32_t)lnp_grv_sel * 0x2F9u ^ lnp_setobj_len * 3u ^
            (uint32_t)(uintptr_t)lnp_setobj_xip ^ (uint32_t)lnp_pact * 0x6F3u ^ (uint32_t)lnp_plearn * 0x7A1u ^
-           (uint32_t)lnp_mute * 0x3Bu ^ lnp_rmt_sig();   /* (the pedal's and the remote's lists: what they show) */
+           (uint32_t)lnp_mute * 0x3Bu ^ lnp_rmt_sig() ^ (uint32_t)arp_pref[song.sel % NPART] * 0x2Du ^
+           (!ui.home && cur_page()->graph == GR_LPAT && song.playing ? TSEL->arp_idx * 0x9Du + 1u : 0u);   /* (0.9) */   /* (the pedal's and the remote's lists: what they show) */
 }
 
 UI_SMALL static void lnp_slot_label(char *b, uint32_t k)    /* "S07" */
@@ -274,39 +276,184 @@ UI_SMALL static void lnp_graph_grv(void) /* 7.2: the groove under KNOB 1, a row 
     }
     return;
 }
-UI_SMALL static void lnp_graph_pat(void) /* 6.3: the selected track's PAT notes, 4 a row */
+/* the PAT the track plays: "P05" (a bank pattern; "P05*" edited, not saved yet), "OWN" (the sound's own) */
+UI_SMALL static void lnp_pat_name(char *b, uint32_t ti)
 {
-    char tag[4], nm[13];
-    uint32_t ti = song.sel, i, n;
+    const lnp_patrec_t *r = arp_pref[ti] ? lnp_patrec(arp_pref[ti] - 1u) : 0;
+    if (!r) {
+        str_cpy(b, arp_plen[ti] ? "OWN" : "--", 6);
+        return;
+    }
+    lnp_pat_label(b, arp_pref[ti] - 1u);
+    if (r->len != arp_plen[ti] || memcmp(r->ev, arp_pat[ti], r->len))
+        b[3] = '*', b[4] = 0;
+}
+/* 6.3 / 0.9 (Jim 2026-12-08): the selected track's PAT as a piano roll: the steps across (32 a screen, the bars'
+ * lines), the notes up; a note a bar at its height, a TIE drawn on, a REST a gap. Above: the events used (of 64), the
+ * steps (of 128) and the bars they fill. The screen of 32 holding the last step (REC) or the one playing */
+#define LNP_PRW 32u                                      /* (steps a screen, 7 px each) */
+UI_SMALL static void lnp_graph_pat(void)
+{
+    char b[24];
+    uint32_t ti = song.sel, i, n, tot, at, lo = 127, hi = 0, w0, rh, y0 = 28, H = 58, play = 0xFFFFu;
+    uint16_t col;
     if (is_drum(TSEL) || ti >= NPART) {
         cv_text(14, 40, &FONT_S, "SYNTH TRACKS ONLY", C_DIM);
         return;
     }
+    col = TE_COL[ti & 3u];
     n = arp_plen[ti] <= ARP_PATN ? arp_plen[ti] : ARP_PATN;
-    tag[0] = 'T', tag[1] = (char)('1' + ti), tag[2] = 0;
-    cv_text(14, 4, &FONT_S, tag, TE_COL[ti & 3u]);
-    cv_text(40, 4, &FONT_S, arp_prec ? "REC: PLAY NOTES" : n ? "PAT NOTES" : "NO NOTES YET",
-            arp_prec ? RGB(255, 70, 70) : C_GRAY);
-    fmt_int(nm, (int32_t)arp_psteps(ti));            /* (events: the steps they last, of 64) */
-    str_cpy(nm + str_len(nm), "/64", 4);
-    cv_text(190, 4, &FONT_S, nm, C_DIM);
-    for (i = 0; i < n; i++) {
-        uint32_t v = arp_pat[ti][i];
-        if (v >= 0x80u) {                            /* a run: "_3" a tie, "-3" a rest */
-            nm[0] = (v & 0xC0u) == 0x80u ? '_' : '-';
-            fmt_int(nm + 1, (int32_t)pat_dur(v));
-        } else {
-            str_cpy(nm, N_NOTE[v % 12u], 4);
-            fmt_int(nm + str_len(nm), (int32_t)(v / 12u) - 1);
-        }
-        cv_text(14 + (int32_t)(i % 4u) * 56, 24 + (int32_t)(i / 4u) * 16, &FONT_S, nm,
-                i + 1u == n && arp_prec ? C_WHITE : C_HI);
-    }
+    tot = arp_psteps(ti);
+    b[0] = 'T', b[1] = (char)('1' + ti), b[2] = 0;
+    cv_text(14, 2, &FONT_S, b, col);
     if (arp_prec)
-        cv_text(14, 90, &FONT_S, "OCT- REST  OCT+ TIE", C_DIM);
+        str_cpy(b, "REC", sizeof b);
+    else
+        lnp_pat_name(b, ti);
+    cv_text(38, 2, &FONT_S, b, arp_prec ? RGB(255, 70, 70) : C_HI);
+    fmt_int(b, (int32_t)n);
+    str_cpy(b + str_len(b), "/64 EVENTS", 12);
+    cv_text(236 - (int32_t)text_w(&FONT_S, b), 2, &FONT_S, b, n >= ARP_PATN ? RGB(255, 70, 70) : C_GRAY);
+    fmt_int(b, (int32_t)tot);
+    str_cpy(b + str_len(b), "/128 STEPS", 12);
+    cv_text(14, 14, &FONT_S, b, tot >= ARP_PSTEPS ? RGB(255, 70, 70) : C_DIM);
+    fmt_int(b, (int32_t)(tot / 16u));                    /* (bars of 4/4 in 1/16, one decimal) */
+    i = str_len(b);
+    b[i] = '.', b[i + 1u] = (char)('0' + tot % 16u * 10u / 16u), b[i + 2u] = 0;
+    str_cpy(b + str_len(b), " BARS", 6);
+    cv_text(236 - (int32_t)text_w(&FONT_S, b), 14, &FONT_S, b, C_DIM);
+    for (i = 0; i < n; i++)
+        if (arp_pat[ti][i] < 0x80u) {
+            lo = arp_pat[ti][i] < lo ? arp_pat[ti][i] : lo;
+            hi = arp_pat[ti][i] > hi ? arp_pat[ti][i] : hi;
+        }
+    if (lo > hi)
+        lo = hi = 60u;
+    rh = H / (hi - lo + 1u);
+    rh = rh < 2u ? 2u : rh > 8u ? 8u : rh;
+    if (song.playing && tot && TSEL->p[P_AMODE] == AM_PAT)
+        play = TSEL->arp_idx % tot;
+    w0 = !arp_prec && play < tot ? play / LNP_PRW * LNP_PRW : tot ? (tot - 1u) / LNP_PRW * LNP_PRW : 0u;
+    for (i = 0; i <= LNP_PRW; i++) {                     /* the beats, the bars */
+        int32_t x = 14 + (int32_t)i * 7;
+        if ((w0 + i) % 16u == 0u)
+            cv_rect(x, y0 - 2, 1, (int32_t)H + 4, C_GRAY);
+        else if ((w0 + i) % 4u == 0u)
+            cv_rect(x, y0 + (int32_t)H + 1, 1, 2, C_DIM);
+    }
+    for (i = 0, at = 0; i < n; i++) {
+        uint32_t e = arp_pat[ti][i], d = pat_dur(e), j, len = d, y, s0, s1;
+        if (e < 0x80u) {
+            for (j = i + 1u; j < n && (arp_pat[ti][j] & 0xC0u) == 0x80u; j++)
+                len += pat_dur(arp_pat[ti][j]);          /* (the ties after it: one bar) */
+            s0 = at > w0 ? at : w0;
+            s1 = at + len < w0 + LNP_PRW ? at + len : w0 + LNP_PRW;
+            y = y0 + (hi - e) * H / (hi - lo + 1u);
+            if (s1 > s0)
+                cv_rect(14 + (int32_t)(s0 - w0) * 7 + 1, (int32_t)y, (int32_t)(s1 - s0) * 7 - 1, (int32_t)rh - (rh > 2u),
+                        i + 1u == n && arp_prec ? C_WHITE : col);
+        }
+        at += d;
+    }
+    if (tot > w0 && tot <= w0 + LNP_PRW)                 /* the pattern's end */
+        cv_rect(14 + (int32_t)(tot - w0) * 7, y0 - 2, 2, (int32_t)H + 4, C_AMB);
+    if (play >= w0 && play < w0 + LNP_PRW)               /* the step playing */
+        cv_rect(14 + (int32_t)(play - w0) * 7 + 3, y0 - 2, 1, (int32_t)H + 4, C_WHITE);
+    if (arp_prec)
+        cv_text(14, 92, &FONT_S, "OCT- REST  OCT+ TIE", C_DIM);
     else if (TSEL->p[P_AMODE] != AM_PAT)
-        cv_text(14, 90, &FONT_S, "MODE PAT (KNOB 2) PLAYS THEM", C_DIM);
-    return;
+        cv_text(14, 92, &FONT_S, "MODE PAT (KNOB 2) PLAYS THEM", C_DIM);
+    else if (!n)
+        cv_text(14, 92, &FONT_S, "REC ON (KNOB 1), PLAY NOTES", C_DIM);
+}
+/* (0.9, Jim 2026-12-08) PAT BANK: the bank's patterns, a row each: its events, its steps, the sounds that play it */
+static uint8_t lnp_pbk_sel;
+UI_SMALL static uint32_t lnp_pbk_used(uint32_t slot) { return lnp_pat_refs(slot, LNP_NONE, 0, NPART); }
+UI_SMALL static void lnp_graph_pbk(void)
+{
+    int32_t row, first = clamp((int32_t)lnp_pbk_sel - 2, 0, (int32_t)LNP_NPAT - 6);
+    uint32_t i, any = 0;
+    for (i = 0; i < LNP_NPAT; i++)
+        any |= lnp_patrec(i) != 0;
+    if (!any) {
+        cv_text(14, 20, &FONT_S, "NO PATTERNS YET", C_HI);
+        cv_text(14, 40, &FONT_S, "ARP PAT: REC A PATTERN,", C_DIM);
+        cv_text(14, 56, &FONT_S, "SAVE THE SONG: KEPT HERE", C_DIM);
+        return;
+    }
+    for (row = 0; row < 6; row++) {
+        uint32_t k = (uint32_t)(first + row), st = 0, j;
+        const lnp_patrec_t *r = lnp_patrec(k);
+        char tag[4], nm[24];
+        lnp_pat_label(tag, k);
+        if (r) {
+            for (j = 0; j < r->len; j++)
+                st += pat_dur(r->ev[j]);
+            fmt_int(nm, (int32_t)r->len);
+            str_cpy(nm + str_len(nm), " EV ", 5);
+            fmt_int(nm + str_len(nm), (int32_t)st);
+            str_cpy(nm + str_len(nm), " ST", 4);
+            j = lnp_pbk_used(k);
+            if (j) {
+                str_cpy(nm + str_len(nm), " USED ", 7);
+                fmt_int(nm + str_len(nm), (int32_t)j);
+            }
+        } else {
+            str_cpy(nm, "--", sizeof nm);
+        }
+        lnp_row(4 + row * 17, tag, nm, k == lnp_pbk_sel, r ? (k == lnp_pbk_sel ? C_WHITE : C_HI) : C_DIM, 0, 0);
+    }
+}
+UI_SMALL static void lnp_cols_pbk(void)
+{
+    char v[8], u[8];
+    const lnp_patrec_t *r = lnp_patrec(lnp_pbk_sel);
+    lnp_pat_label(v, lnp_pbk_sel);
+    draw_column(0, "PAT", v, "", VAL(0u), -1, ICON_NONE);
+    fmt_int(u, r ? (int32_t)r->len : 0);
+    draw_column(1, "EVENTS", r ? u : "--", "", r ? VAL(1u) : C_DIM, -1, ICON_NONE);
+    fmt_int(u, (int32_t)lnp_pbk_used(lnp_pbk_sel));
+    draw_column(2, "USED", r ? u : "--", "", r ? VAL(2u) : C_DIM, -1, ICON_NONE);
+    lnp_act_cols(3);
+}
+UI_SMALL static void lnp_knob_pbk(uint32_t slot, int32_t steps)
+{
+    uint32_t t, n;
+    char b[24];
+    if (slot == 0u) {
+        lnp_pbk_sel = (uint8_t)clamp((int32_t)lnp_pbk_sel + steps, 0, (int32_t)LNP_NPAT - 1);
+        ui.arm = 0;
+    } else if (slot == 5u && steps > 0) {            /* DELETE (SAVE twice; its sounds: their own first 16) */
+        if (!lnp_patrec(lnp_pbk_sel)) {
+            ui_message("EMPTY SLOT");
+            return;
+        }
+        if (song.playing) {
+            ui_message("STOP TO SAVE");
+            return;
+        }
+        n = lnp_pbk_used(lnp_pbk_sel);
+        if (ui.arm != 0xE2u) {
+            ui.arm = 0xE2u;
+            ui.arm_t = 90;
+            str_cpy(b, "USED BY ", sizeof b);
+            fmt_int(b + 8, (int32_t)n);
+            str_cpy(b + str_len(b), ": AGAIN", 8);
+            ui_message(n ? b : "SAVE AGAIN: DELETE");
+            return;
+        }
+        ui.arm = 0;
+        if (lnp_pat_put(lnp_pbk_sel, 0, 0)) {
+            ui_message("DELETE FAILED");
+            return;
+        }
+        for (t = 0; t < NPART; t++)
+            if (arp_pref[t] == lnp_pbk_sel + 1u)
+                arp_pref[t] = 0;                     /* (its notes stay on the track: the sound's own now) */
+        lnp_pat_label(b, lnp_pbk_sel);
+        str_cpy(b + 3, " DELETED", 9);
+        ui_message(b);
+    }
 }
 UI_SMALL static void lnp_graph_set(void)
 {
@@ -587,7 +734,7 @@ UI_SMALL static void lnp_graph(uint32_t g)
         cv_text(14, 84, &FONT_S, "PARTS OFF: A SONG, ITS SOUNDS", C_DIM);
         break;
     case GR_LSETUP:                                      /* the menu's door: what is behind it */
-        cv_text(14, 4, &FONT_S, "SAVE: OPEN THE SETUP", C_HI);
+        cv_text(14, 4, &FONT_S, lnp_bw("SAVE: OPEN THE SETUP"), C_HI);
         cv_text(14, 62, &FONT_S, "KNOBS: HOW THE REMOTE'S", C_DIM);
         cv_text(14, 80, &FONT_S, "KNOBS COUNT (ABS, REL)", C_DIM);
         cv_text(14, 98, &FONT_S, BOARD_SMK37 ? "VELO: KEYS  RESET: FACTORY" : "RESET: FACTORY STATE", C_DIM);
@@ -597,6 +744,7 @@ UI_SMALL static void lnp_graph(uint32_t g)
     case GR_LPED: lnp_graph_ped(); break;
     case GR_LRMT: lnp_graph_rmt(); break;
     case GR_LINFO: lnp_graph_info(); break;
+    case GR_LPBK: lnp_graph_pbk(); break;
 #if BOARD_SMK37
     case GR_LMAP: lnp_graph_map(); break;
 #endif
@@ -648,6 +796,12 @@ UI_SMALL static void lnp_cols_pat(void)
                 -1, ICON_AUTO);
     draw_column(1, "MODE", on ? N_AMODE[(uint32_t)TSEL->p[P_AMODE] % NELEM(N_AMODE)] : "--", "", on ? VAL(1u) : C_DIM, -1,
                 ICON_AUTO);
+    {                                                    /* (0.9) KNOB 3: the bank's patterns, or the sound's own */
+        char v[8];
+        if (on)
+            lnp_pat_name(v, song.sel % NPART);
+        draw_column(2, "BANK", on ? v : "--", "", on ? VAL(2u) : C_DIM, -1, ICON_NONE);
+    }
     (void)any;
     lnp_act_cols(2);
     return;
@@ -895,6 +1049,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
     switch (g) {
     case GR_LGRV: lnp_cols_grv(); break;
     case GR_LPAT: lnp_cols_pat(); break;
+    case GR_LPBK: lnp_cols_pbk(); break;
     case GR_LSET: lnp_cols_set(); break;
     case GR_LSONG: lnp_cols_song(); break;
     case GR_LNAME: lnp_cols_name(); break;
@@ -991,7 +1146,8 @@ static const lnp_acts_t LNP_ACTS[] = {
     {GR_LSND, 2, 5, {LA(LA_ENTER, 0), LA(LA_TO, 1), LA(LA_STORE, 5), LA(LA_CLEAR, 3), LA(LA_INIT, 6)}},
     {GR_LSCN2, 0, 2, {LA(LA_ENTER, 0), LA(LA_ERASE, 3)}},
     {GR_LGRV, 6, 4, {LA(LA_ENTER, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 2), LA(LA_CLEAR, 3)}},
-    {GR_LPAT, 4, 2, {LA(LA_UNDO, 4), LA(LA_CLEAR, 5)}},
+    {GR_LPAT, 0, 2, {LA(LA_UNDO, 4), LA(LA_CLEAR, 5)}},
+    {GR_LPBK, 0, 1, {LA(LA_DEL, 5)}},
     {GR_LPED, 0, 1, {LA(LA_LEARN, 3)}},
     {GR_LRMT, 0, 2, {LA(LA_LEARN, 3), LA(LA_INIT, 2)}},
     {GR_USER, 6, 3, {LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_ERASE, 2)}},
@@ -1063,19 +1219,17 @@ UI_SMALL static void lnp_graph_info(void)
         cv_text(cv_text(14, 98, &FONT_S, "TESTERS:", C_DIM) + 8, 98, &FONT_S, LNP_TESTERS, C_GRAY);
 }
 #if BOARD_SMK37
+#include "lnp_smkw.c"                                   /* (0.9) the SMK-37's button names in the hints */
 /* GLO > BUTTON MAP (Jim 2026-12-08, the SMK-37 only): which printed button does each function, as panel.c has it now;
  * LEARN (SAVE) teaches them again (HARDWARE CALIBRATION), INIT (SAVE twice) the factory map. Stopped, out of Show */
 UI_SMALL static void lnp_graph_map(void)
 {
-    static const char *const PR[FM1_NBTN] = {"KNOB BNK", "FADR BNK", "<", ">", "OCTAVE-", "OCTAVE+", "ARP", "NOTE REP",
-                                              "SCALE", "CHORD", "GLOBE", "BT", "PATCH", "PARA", "FX", "SEQ", "SEQ PLAY",
-                                              "SEQ REC"};
     static const uint8_t ORD[12] = {B_HOME, B_SAVE, B_FX, B_SCL, B_ENV, B_LFO, B_EDIT, B_GLO, B_ARP, B_SEQ, B_PLAY, B_REC};
     uint32_t i;
     for (i = 0; i < 12u; i++) {
         int32_t x = i < 6u ? 14 : 124, y = 4 + (int32_t)(i % 6u) * 18;
         uint32_t b = ORD[i], id = panel.btn[b];
-        cv_text(cv_text(x, y, &FONT_S, B_NAME[b], C_GRAY) + 6, y, &FONT_S, id < FM1_NBTN ? PR[id] : "-", C_HI);
+        cv_text(cv_text(x, y, &FONT_S, B_NAME[b], C_GRAY) + 6, y, &FONT_S, id < FM1_NBTN ? LNP_PR[id] : "-", C_HI);
     }
 }
 UI_SMALL static void lnp_knob_map(uint32_t slot)
@@ -1201,6 +1355,22 @@ UI_SMALL static void lnp_knob_pat(uint32_t slot, int32_t steps) /* REC on / off,
         ui_message(slot == 4u ? "NOTHING TO UNDO" : "PAT EMPTY");   /* (said, not silent: Jim J4) */
     } else if (slot == 1u) {                         /* MODE: PAT / OFF (KNOB 2; KNOB 4 is ACTION) */
         TSEL->p[P_AMODE] = (int16_t)(steps > 0 ? AM_PAT : AM_OFF);
+    } else if (slot == 2u) {                         /* (0.9, Jim) BANK: OWN (the sound's), P01.. the bank's, heard */
+        int32_t at = arp_pref[ti] && lnp_patrec(arp_pref[ti] - 1u) ? (int32_t)arp_pref[ti] : 0, d = steps > 0 ? 1 : -1;
+        const lnp_patrec_t *r = 0;
+        for (at += d; at > 0 && at <= (int32_t)LNP_NPAT && !(r = lnp_patrec((uint32_t)at - 1u)); at += d)
+            ;
+        arp_prec = 0;
+        if (r) {
+            lnp_pat_load(ti, r->ev, r->len, (uint32_t)at);
+        } else if (at <= 0) {                        /* OWN: the sound's own first 16, as the song has them */
+            uint32_t n = lnp_tsnd[ti];
+            if (lnp_cur != LNP_NONE && n < LNP_SND)
+                lnp_pat_load(ti, lnp_song(lnp_cur)->pat[n], lnp_song(lnp_cur)->plen[n] <= LNP_PAT16 ?
+                             lnp_song(lnp_cur)->plen[n] : 0u, 0u);
+            else
+                arp_pref[ti] = 0;
+        }
     }
     arp_pgen++;
     return;
@@ -1353,6 +1523,7 @@ UI_SMALL static void lnp_pv_hear(uint32_t n)
         if (ti < NPART) {
             memcpy(lnp_pv.pat, arp_pat[ti], ARP_PATN);
             lnp_pv.plen = arp_plen[ti];
+            lnp_pv.pref = arp_pref[ti];
             lnp_pv.hush = lnp_hush;
         }
     }
@@ -1383,7 +1554,7 @@ UI_SMALL static void lnp_snd_stored(uint32_t n, uint32_t t)
 UI_SMALL static uint32_t lnp_ldst(void)
 {
     uint32_t n;
-    if (lnp_ldest <= LNP_LDST_USER)
+    if (lnp_ldest < LNP_LDST_END)
         return lnp_ldest;
     n = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u];
     return n < LNP_SNDS ? n : lnp_snd_sel < LNP_SNDS ? lnp_snd_sel : 0u;
@@ -1395,16 +1566,16 @@ UI_SMALL static uint32_t lnp_ufree(void)
         ;
     return k;
 }
-UI_SMALL static void lnp_ldst_txt(char *v, char *u)   /* "SONG" "3" / "USER" "U07" ("FULL") */
+UI_SMALL static void lnp_ldst_txt(char *v, char *u)   /* "SONG" "3" / "U07" "" (0.9: whole, Jim) */
 {
-    uint32_t n = lnp_ldst(), k = lnp_ufree();
-    str_cpy(v, n >= LNP_LDST_USER ? "USER" : "SONG", 8);
-    if (n < LNP_LDST_USER)
+    uint32_t n = lnp_ldst();
+    u[0] = 0;
+    if (n < LNP_LDST_USER) {
+        str_cpy(v, "SONG", 8);
         fmt_int(u, (int32_t)n + 1);
-    else if (k < UP_SLOTS)
-        up_slot_label(u, k);
-    else
-        str_cpy(u, "FULL", 8);
+    } else {
+        up_slot_label(v, n - LNP_LDST_USER);
+    }
 }
 UI_SMALL static void lnp_lib_col(void)
 {
@@ -1414,32 +1585,45 @@ UI_SMALL static void lnp_lib_col(void)
 }
 UI_SMALL static void lnp_ldst_knob(int32_t s)
 {
-    lnp_ldest = (uint8_t)clamp((int32_t)lnp_ldst() + s, 0, (int32_t)LNP_LDST_USER);
+    uint32_t was = lnp_ldst(), k = lnp_ufree();
+    lnp_ldest = (uint8_t)clamp((int32_t)was + s, 0, (int32_t)LNP_LDST_END - 1);
+    if (was < LNP_LDST_USER && lnp_ldest >= LNP_LDST_USER)   /* (0.9, Jim: into USER on the first free; KNOB 4 on */
+        lnp_ldest = (uint8_t)(LNP_LDST_USER + (k < UP_SLOTS ? k : 0u));   /* through U01..U32, a used one: REPLACE) */
     if (lnp_lconf)
         lnp_lconf = 0, ui.force = 1;
 }
 UI_SMALL static int lnp_lib_box(void)                    /* the question, over LIBRARY's graph */
 {
     static uint32_t last;
-    char nm[16], v[8], u[8], to[20];
-    uint32_t h;
+    char nm[16], v[8], u[8], to[20], old[20];
+    uint32_t h, n = lnp_ldst(), rp = n >= LNP_LDST_USER && up_used(n - LNP_LDST_USER);
+    const char *ask = lnp_bw(rp ? "SAVE: REPLACE   HOME: NO" : "SAVE: STORE   HOME: NO");
     lnp_up_name(nm);
     lnp_ldst_txt(v, u);
-    str_cpy(to, "TO ", 20);
-    str_cpy(to + 3, v, 8);
-    str_cpy(to + str_len(to), " ", 2);
-    str_cpy(to + str_len(to), u, 8);
-    h = str_hash(str_hash(2166136261u, nm), to);
+    str_cpy(to, rp ? "REPLACE " : n >= LNP_LDST_USER ? "TO USER " : "TO ", 20);
+    str_cpy(to + str_len(to), v, 8);
+    if (u[0]) {
+        str_cpy(to + str_len(to), " ", 2);
+        str_cpy(to + str_len(to), u, 8);
+    }
+    old[0] = 0;
+    if (rp) {                                            /* (0.9: what is there now, replaced) */
+        str_cpy(old, "NOW: ", 20);
+        up_name(n - LNP_LDST_USER, old + 5);
+    }
+    h = str_hash(str_hash(str_hash(2166136261u, nm), to), old);
     if (!ui.force && h == last)
         return 1;
     last = h;
     cv_begin(240, H_GRAPH, C_BLACK);
     cv_oy = 0;
-    cv_rect(2, 2, 236, 2, C_AMB), cv_rect(2, H_GRAPH - 4, 236, 2, C_AMB);
-    cv_rect(2, 2, 2, H_GRAPH - 4, C_AMB), cv_rect(236, 2, 2, H_GRAPH - 4, C_AMB);
     lnp_big(12, nm, C_WHITE, 1, 1);
     lnp_big(48, to, C_AMB, 1, 1);
-    cv_text(120 - (int32_t)text_w(&FONT_S, "SAVE: STORE   HOME: NO") / 2, 92, &FONT_S, "SAVE: STORE   HOME: NO", C_GRAY);
+    cv_rect(2, 2, 236, 2, C_AMB), cv_rect(2, H_GRAPH - 4, 236, 2, C_AMB);   /* (0.9: the frame after the big */
+    cv_rect(2, 2, 2, H_GRAPH - 4, C_AMB), cv_rect(236, 2, 2, H_GRAPH - 4, C_AMB);   /* texts: lnp_big moved its edge) */
+    if (old[0])
+        cv_text(120 - (int32_t)text_w(&FONT_S, old) / 2, 76, &FONT_S, old, C_DIM);
+    cv_text(120 - (int32_t)text_w(&FONT_S, ask) / 2, 96, &FONT_S, ask, C_GRAY);
     cv_blit_from(0, Y_GRAPH, 0);
     ui.graph_top = 1;
     return 1;
@@ -1467,13 +1651,11 @@ UI_SMALL static void lnp_lib_store(void)
     }
     lnp_lconf = 0, ui.force = 1;
     if (n >= LNP_LDST_USER) {
-        k = lnp_ufree();
-        if (k >= UP_SLOTS) {
-            ui_message("USER FULL");
-        } else if (up_store(k, lnp_up_name(nm)) != 0) {
+        k = n - LNP_LDST_USER;
+        str_cpy(b, up_used(k) ? "REPLACED " : "SAVED AS ", 24);
+        if (up_store(k, lnp_up_name(nm)) != 0) {
             ui_message("SAVE FAILED");
         } else {
-            str_cpy(b, "SAVED AS ", 24);
             up_slot_label(b + 9, k);
             ui_message(b);
         }
@@ -1764,6 +1946,7 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
     switch (g) {
     case GR_LGRV: lnp_knob_grv(slot, steps); break;
     case GR_LPAT: lnp_knob_pat(slot, steps); break;
+    case GR_LPBK: lnp_knob_pbk(slot, steps); break;
     case GR_LSET: lnp_knob_set(slot, steps); break;
     case GR_LSONG: lnp_knob_song(slot, steps); break;
     case GR_LNAME: lnp_knob_name(slot, steps); break;

@@ -47,12 +47,14 @@ static uint32_t lnp_ly_mask(void);
 /* 6.3, PAT: the track's own notes (fixed, as recorded: the key played only starts them, nothing transposes them), in
  * the order recorded, while a key is down (or HOLD keeps one). Each song sound keeps its own (lnp_parts.c); recorded
  * on ARP PAT with REC on (arp_prec: the track + 1), the keys then play straight, each note added */
-#define ARP_PATN 16u
+#define ARP_PATN 64u                     /* (0.9, Jim 2026-12-08: 64, the long ones in the pattern bank, lnp_parts.c) */
+#define LNP_PAT16 16u                    /* (the first 16 kept in the song too: its sound's own, as before 0.9) */
 static uint8_t arp_pat[NPART][ARP_PATN], arp_plen[NPART];
+static uint8_t arp_pref[NPART];          /* (0.9) the bank pattern the track's PAT is (1 + its slot), 0: the sound's own */
 static volatile uint8_t arp_prec, arp_pgen;
 /* (PAT events) a byte is a note (0..127, one step) or a run: 0x80 | n a TIE (the note before goes on n steps),
  * 0xC0 | n a REST (n steps silent); up to ARP_PSTEPS steps in all (4 bars of 1/16) */
-#define ARP_PSTEPS 64u
+#define ARP_PSTEPS 128u                  /* (0.9: 8 bars, 64 before) */
 static inline uint32_t pat_dur(uint32_t b);
 static uint32_t arp_psteps(uint32_t ti);
 static int arp_pat_ev(uint32_t kind);
