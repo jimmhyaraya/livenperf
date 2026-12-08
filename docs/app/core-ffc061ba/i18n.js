@@ -163,6 +163,7 @@ Object.assign(STR.es, {
 
 // PAT (the arpeggiator's fixed notes)
 Object.assign(STR.en, {
+  patBank: "This sound plays the unit's bank pattern P{n}. The notes below are its own 16 and do not sound while it uses the bank's: change the pattern on the unit.",
   patTitle: "Pattern (ARP MODE PAT)", patOn: "MODE is PAT: the arpeggiator plays these notes, one per step of RATE, whatever key you press.",
   patOff: "These notes play when the Arpeggiator's MODE is PAT (one per step of RATE, whatever key you press).",
   patLive: "The FM-1 plays the pattern once the song is sent and loaded there; while you edit here it keeps the track's own.",
@@ -170,6 +171,7 @@ Object.assign(STR.en, {
   patCount: "{n}/16 events · {s}/64 steps",
 });
 Object.assign(STR.es, {
+  patBank: "Este sonido toca el patrón P{n} del banco del equipo. Las notas de abajo son sus 16 propias y no suenan mientras use el del banco: cambia el patrón en el equipo.",
   patTitle: "Patrón (ARP MODE PAT)", patOn: "MODE está en PAT: el arpegiador toca estas notas, una por paso de RATE, sin importar la tecla que toques.",
   patOff: "Estas notas suenan cuando el MODE del Arpegiador es PAT (una por paso de RATE, sin importar la tecla que toques).",
   patLive: "El FM-1 toca el patrón cuando la canción se envía y se carga ahí; mientras editas aquí, la pista mantiene el suyo.",
@@ -245,6 +247,7 @@ Object.assign(STR.en, {
   smpTitle: "Samples (USR)", smpNote: "Your own samples, played by SAMPLE, GRAIN, SLICE and the drum kits USR. WAV or AIFF (or any file the browser plays): made mono at 22,050 Hz, normalised and with the silence cut; up to {s} s a slot ({n} slot(s)). Factory samples are never touched.",
   smpLoop: "Loop while the key is held (else one shot)", smpUpload: "Upload audio", smpReplace: "Replace", smpErase: "Erase sample",
   smpSendQ: "Send {name} ({s} s) to USR{k}?", smpReplaceQ: "USR{k} has {old}. Replace it with {name} ({s} s)? Sounds that play USR{k} will play the new one.",
+  smpUsr3: "(USR3: up to {s} s.)", attachTooBig: "{name} is longer than {to} takes: not sent. Pick another slot.",
   smpCut: "It is longer than a slot: only the first {s} s go.", smpSent: "USR{k}: {s} s sent.", smpBadFile: "{name}: this audio file could not be read.",
   smpEraseQ: "Erase USR{k} ({name}) from the unit? Sounds that play it go silent.", smpErased: "USR{k} erased.",
   fm6Title: "FM6 bank (B1-B27)", fm6Import: "Import DX7 / FM6 (.syx)", fm6ExportBank: "Export bank (.syx)",
@@ -265,6 +268,7 @@ Object.assign(STR.es, {
   smpTitle: "Samples (USR)", smpNote: "Tus propios samples, los tocan SAMPLE, GRAIN, SLICE y los kits de batería USR. WAV o AIFF (o cualquier audio que el navegador reproduzca): se pasan a mono a 22.050 Hz, se normalizan y se corta el silencio; hasta {s} s por espacio ({n} espacio(s)). Los samples de fábrica no se tocan.",
   smpLoop: "Repetir mientras se mantiene la tecla (si no, una vez)", smpUpload: "Subir audio", smpReplace: "Reemplazar", smpErase: "Borrar sample",
   smpSendQ: "¿Enviar {name} ({s} s) a USR{k}?", smpReplaceQ: "USR{k} tiene {old}. ¿Reemplazarlo por {name} ({s} s)? Los sonidos que tocan USR{k} tocarán el nuevo.",
+  smpUsr3: "(USR3: hasta {s} s.)", attachTooBig: "{name} es más largo de lo que cabe en {to}: no se envió. Elige otro espacio.",
   smpCut: "Es más largo que un espacio: solo van los primeros {s} s.", smpSent: "USR{k}: {s} s enviados.", smpBadFile: "{name}: no se pudo leer este audio.",
   smpEraseQ: "¿Borrar USR{k} ({name}) del equipo? Los sonidos que lo tocan quedan en silencio.", smpErased: "USR{k} borrado.",
   fm6Title: "Banco FM6 (B1-B27)", fm6Import: "Importar DX7 / FM6 (.syx)", fm6ExportBank: "Exportar banco (.syx)",
