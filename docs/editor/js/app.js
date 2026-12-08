@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=42a597d9";
-import { Store } from "./store.js?v=42a597d9";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=42a597d9";
-import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=42a597d9";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=42a597d9";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=42a597d9";
-import * as BK from "./backup.js?v=42a597d9";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, decodeUpBank, encodeUpBank, mapByCount, upName } from "./soundfile.js?v=42a597d9";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=42a597d9";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=42a597d9";
-import { FM6 } from "./fm6.js?v=42a597d9";
+import { STR } from "./i18n.js?v=3fb96af3";
+import { Store } from "./store.js?v=3fb96af3";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=3fb96af3";
+import { LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=3fb96af3";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=3fb96af3";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=3fb96af3";
+import * as BK from "./backup.js?v=3fb96af3";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, decodeUpBank, encodeUpBank, mapByCount, upName } from "./soundfile.js?v=3fb96af3";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=3fb96af3";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=3fb96af3";
+import { FM6 } from "./fm6.js?v=3fb96af3";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=42a597d9";
+import { SoundEditor, groupsFor } from "./sound.js?v=3fb96af3";
 
 export const EDITOR_VERSION = "0.6.3";
 const $ = (id) => document.getElementById(id);
@@ -311,7 +311,7 @@ function patEditor(s, k, d) {
   return h("fieldset", { class: "pg pat" }, h("legend", {}, T("patTitle")),
     h("p", { class: "note" }, T(on ? "patOn" : "patOff"), " ", T("patLive")),
     // (0.9, Auditor M1) a sound on a bank pattern (song pref[k] = 1 + its slot, kept as the unit wrote it): its own notes do not sound
-    s.raw && s.raw[24 + k] ? h("p", { class: "note warn" }, T("patBank", { n: s.raw[24 + k] })) : null,
+    s.raw && s.raw[24 + k] ? h("p", { class: "note warn" }, T("patBank", { n: String(s.raw[24 + k]).padStart(2, "0") })) : null,
     h("div", { class: "chips" }, pat.length ? pat.map((b, i) => h("span", { class: "chip" + (b >= 0x80 ? " run" : "") }, lab(b),
       h("button", { class: "x", title: T("remove"), "aria-label": T("remove"), onclick: () => { pat.splice(i, 1); render(); } }, "✕"))) : h("span", { class: "note" }, T("patEmpty"))),
     h("div", { class: "row" },

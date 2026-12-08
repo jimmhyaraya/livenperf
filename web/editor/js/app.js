@@ -311,7 +311,7 @@ function patEditor(s, k, d) {
   return h("fieldset", { class: "pg pat" }, h("legend", {}, T("patTitle")),
     h("p", { class: "note" }, T(on ? "patOn" : "patOff"), " ", T("patLive")),
     // (0.9, Auditor M1) a sound on a bank pattern (song pref[k] = 1 + its slot, kept as the unit wrote it): its own notes do not sound
-    s.raw && s.raw[24 + k] ? h("p", { class: "note warn" }, T("patBank", { n: s.raw[24 + k] })) : null,
+    s.raw && s.raw[24 + k] ? h("p", { class: "note warn" }, T("patBank", { n: String(s.raw[24 + k]).padStart(2, "0") })) : null,
     h("div", { class: "chips" }, pat.length ? pat.map((b, i) => h("span", { class: "chip" + (b >= 0x80 ? " run" : "") }, lab(b),
       h("button", { class: "x", title: T("remove"), "aria-label": T("remove"), onclick: () => { pat.splice(i, 1); render(); } }, "✕"))) : h("span", { class: "note" }, T("patEmpty"))),
     h("div", { class: "row" },
