@@ -575,6 +575,8 @@ def _smk(c):
 
 def _state(c):
     r = c.t.test(7)
+    if r is None:                             # (REH: a flash write after an edit (autosave, a fader's level) holds
+        r = c.t.test(7, timeout=2.0)          # the main loop past 0.5 s; asked again, longer. HW 2026-12-07)
     return P.parse_state(r[1]) if r and r[0] == 0 else None
 
 
@@ -650,6 +652,9 @@ def t_smk_faders(c):
     st = _state(c)["smk"]
     lvl, pos = st["lvl1"], st["fader1"]
     _sbtn(c, ["FADER BANK"]); _sbtn(c, ["FADER BANK"])         # (a new context: not caught, wherever the fader is)
+    if abs(pos - lvl) < 8:                                      # (on it: caught at once, whatever the bank)
+        c.t.test(1)
+        return SKIP("fader 1 (%d) sits on T1's level (%d): move it to an end and run again" % (pos, lvl))
     far = 127 if pos > lvl else 0                               # (the real fader's side of T1's level: never crossed;
     if abs(far - lvl) < 12:                                     # HW 2026-12-07, the fader at 127 and T1 at 104)
         c.t.test(1)
