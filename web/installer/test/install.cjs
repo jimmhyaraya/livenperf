@@ -117,9 +117,9 @@ const noted = JSON.parse(JSON.stringify(base)); noted.models.fm1.note = "usr3Not
 const badSha = JSON.parse(JSON.stringify(base));
 badSha.models.fm1.sha256 = "0".repeat(64);
 
-const FM1 = { file: base.models.fm1.file, loaderId: "ota-FM-1_908", after: "FM-1_908" };
-const PRO = { file: base.models.pro.file, loaderId: "ota-SMK-37 Pro_908", after: "SMK-37 Pro_908" };
-const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_908", after: "SMK-37 Elite_908" };
+const FM1 = { file: base.models.fm1.file, loaderId: "ota-FM-1_909", after: "FM-1_909" };
+const PRO = { file: base.models.pro.file, loaderId: "ota-SMK-37 Pro_909", after: "SMK-37 Pro_909" };
+const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_909", after: "SMK-37 Elite_909" };
 
 (async () => {
   const browser = await chromium.launch();
@@ -149,7 +149,7 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_908", 
     const f = await text(page, "#found");
     ok(/FM-1_015/.test(f) && /another firmware/.test(f) && await page.isDisabled("#go"), "factory FM-1: found, the model asked, Install off until chosen");
     await pick(page, "fm1");
-    ok(!(await page.isDisabled("#go")) && /Install LIVEnPERF 0\.8 on the FM-1/.test(await text(page, "#go")), "FM-1 chosen: Install LIVEnPERF 0.7 on the FM-1");
+    ok(!(await page.isDisabled("#go")) && /Install LIVEnPERF 0\.9 on the FM-1/.test(await text(page, "#go")), "FM-1 chosen: Install LIVEnPERF 0.7 on the FM-1");
     await page.click("#go");
     await page.waitForSelector("#busy", { state: "visible", timeout: 20000 });
     const guard = await page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
@@ -157,8 +157,8 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_908", 
     await finish(page);
     const u = await page.evaluate(() => window.__units.map((x) => ({ bad: x.bad, served: x.served, writes: x.writes })));
     const r = await text(page, "#result");
-    ok(/FM-1_908/.test(r) && u[0].bad === 0 && u[0].writes === 1 && await page.isHidden("#busy") && await page.evaluate(() => window.__wake) > 0,
-      `installed: the unit runs FM-1_908 (${u[0].served} replies, all bytes right, screen kept awake)`);
+    ok(/FM-1_909/.test(r) && u[0].bad === 0 && u[0].writes === 1 && await page.isHidden("#busy") && await page.evaluate(() => window.__wake) > 0,
+      `installed: the unit runs FM-1_909 (${u[0].served} replies, all bytes right, screen kept awake)`);
     await ctx.close();
   }
   {   /* an FM-1 running LIVEnPERF: the model from the unit, the others locked */
@@ -186,7 +186,7 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_908", 
     await page.click("#go");
     await finish(page);
     const u = await page.evaluate(() => window.__units[0]);
-    ok(/SMK-37 Pro_908/.test(await text(page, "#result")) && u.bad === 0, "installed: the unit runs SMK-37 Pro_908");
+    ok(/SMK-37 Pro_909/.test(await text(page, "#result")) && u.bad === 0, "installed: the unit runs SMK-37 Pro_909");
     await ctx.close();
   }
   {   /* a version note for one model (0.9: the FM-1's USR3), shown without a box to tick */
@@ -216,18 +216,18 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_908", 
     await page.click("#go");
     await finish(page);
     const u = await page.evaluate(() => window.__units[0]);
-    ok(/SMK-37 Elite_908/.test(await text(page, "#result")) && u.bad === 0, "installed: the unit runs SMK-37 Elite_908 (enabled manifest, test only)");
+    ok(/SMK-37 Elite_909/.test(await text(page, "#result")) && u.bad === 0, "installed: the unit runs SMK-37 Elite_909 (enabled manifest, test only)");
     await ctx.close();
   }
   {   /* an update cut off earlier: our loader waiting -> the write finished, the model from the loader */
-    const { page, ctx } = await open("base", [{ ...FM1, identity: "ota-FM-1_908", name: "USB MIDI Device", runName: "FM-1" }]);
+    const { page, ctx } = await open("base", [{ ...FM1, identity: "ota-FM-1_909", name: "USB MIDI Device", runName: "FM-1" }]);
     await connect(page);
     ok(/interrupted/.test(await text(page, "#found")) && /Finish the interrupted update/.test(await text(page, "#go")) && await page.isChecked("input[value=fm1]"),
       "our loader waiting (generic port name): found, 'Finish the interrupted update'");
     await page.click("#go");
     await finish(page);
     const u = await page.evaluate(() => window.__units[0]);
-    ok(/FM-1_908/.test(await text(page, "#result")) && u.bad === 0 && u.writes === 1, "resumed: written and back as FM-1_908");
+    ok(/FM-1_909/.test(await text(page, "#result")) && u.bad === 0 && u.writes === 1, "resumed: written and back as FM-1_909");
     await ctx.close();
   }
   {   /* another firmware's loader: never written */
@@ -238,7 +238,7 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_908", 
     await ctx.close();
   }
   {   /* unplugged during the write: an error that says how to continue, then Connect resumes */
-    const { page, ctx } = await open("base", [{ ...FM1, identity: "FM-1_908", name: "FM-1", unplugAfter: 8 }]);
+    const { page, ctx } = await open("base", [{ ...FM1, identity: "FM-1_909", name: "FM-1", unplugAfter: 8 }]);
     await connect(page);
     await page.click("#go");
     await finish(page);
@@ -253,7 +253,7 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_908", 
     await ctx.close();
   }
   {   /* a package that does not match its pin: nothing sent */
-    const { page, ctx } = await open("bad", [{ ...FM1, identity: "FM-1_908", name: "FM-1" }]);
+    const { page, ctx } = await open("bad", [{ ...FM1, identity: "FM-1_909", name: "FM-1" }]);
     await connect(page);
     await page.click("#go");
     await finish(page);
@@ -285,7 +285,7 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_908", 
     await page.click("#lang");
     await connect(page);
     await pick(page, "fm1");
-    ok((await text(page, "h1")) === "Instalar LIVEnPERF" && /Instalar LIVEnPERF 0\.8 en el FM-1/.test(await text(page, "#go")) && /Encontrado/.test(await text(page, "#found")),
+    ok((await text(page, "h1")) === "Instalar LIVEnPERF" && /Instalar LIVEnPERF 0\.9 en el FM-1/.test(await text(page, "#go")) && /Encontrado/.test(await text(page, "#found")),
       "Spanish when chosen: titles, button, found");
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);
     ok(wide <= 390, `390 px: no sideways scroll (${wide})`);
