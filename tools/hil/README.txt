@@ -43,6 +43,7 @@ RUN
   python3 tools/hil/hil.py --suite install --model fm1 --packages NEW.fwsc OLD.fwsc
   python3 tools/hil/hil.py --target emu --fixture --suite full    the same on the emulator (a demo setlist)
   python3 tools/hil/selftest.py                             the runner itself, with a simulated FM-1
+  python3 tools/hil/velmon.py --seconds 60                  read only: the velocities a person plays (SMK-37)
   Report: tools/hil/out/<time>/report.txt and report.json; a .wav where the audio showed a gap or a click.
   Exit code: 0 passed, 1 a test failed, 2 the FM-1 was not found.
 
@@ -59,3 +60,4 @@ FILES
   audio.py       level, clipping, gaps and clicks in the captured audio
   emu_bridge.mjs the emulator as a target (and the TEST command's reference on its exports)
   selftest.py    the runner tested without a unit
+  velmon.py      listens to the unit's MIDI out (sends nothing): each played velocity, then a histogram
