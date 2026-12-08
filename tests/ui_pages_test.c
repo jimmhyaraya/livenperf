@@ -116,6 +116,9 @@ static int lnp_foot_name(uint32_t t, char *b) { (void)t; (void)b; return 0; }
 static uint16_t lnp_trk_label(uint32_t i, char *b, char *e) { (void)i; (void)b; (void)e; return 0; }
 static void lnp_trk_snd(int32_t d) { (void)d; }
 static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used, uint32_t *pressed) { (void)l; (void)d; (void)dt; (void)used; (void)pressed; }
+static void lnp_lib_col(void) {}                        /* (0.7: LIBRARY's TO, its box) */
+static void lnp_ldst_knob(int32_t s) { (void)s; }
+static int lnp_lib_box(void) { return 0; }
 /* (2.7) the theme's CRC: storage.c's st_crc32 (its flash hooks unused here) */
 static int st_read(uint32_t off, void *dst, uint32_t n) { (void)off, (void)dst, (void)n; return -1; }
 static int st_erase(uint32_t off) { (void)off; return -1; }

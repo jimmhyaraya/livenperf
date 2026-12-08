@@ -169,6 +169,8 @@ static const uint8_t LNP_SIGC[LNP_NSIG] = {2, 2, 2, 2, 3, 2, 3};     /* the coun
  * while playing comes on the bar the phrase ends on) and COUNT IN (0 OFF, 1 a bar of clicks before PLAY), with the set */
 static uint8_t lnp_quant, lnp_cin;
 #define LNP_PARTS_MK 0x5Bu                       /* ext[5]: the parts shown (lnp_parts_on, lnp_ui.h) */
+#define LNP_PADS_MK 0xA0u                        /* ext[6]: 0xA0 | the SMK's pads mode (0 STAGE, 1 PLAY, 2 SOUNDS) */
+#define LNP_HINT_SND "HOLD EDIT FOR SOUNDS"            /* (0.7, Jim: EDIT held 1 s, LIBRARY; lnp_hold) */
 static const char *const LNP_QN[4] = {"NOW", "1 BAR", "2 BARS", "4 BARS"};
 static uint8_t lnp_qscn = 0xFFu, lnp_qsong;            /* the part waiting for its bar; 1: the song cued (lnp_cue) too */
 static uint32_t lnp_qat;                                /* their bar: a sixteenth of the transport (seq.c lnp_six) */
@@ -291,6 +293,12 @@ static void lnp_scene_apply(uint32_t n, int cut);
 static void lnp_setobj_find(void);
 static void lnp_scn_default(lnp_scn_t *sc);
 static void lnp_load_now(uint32_t k);
+#ifndef LNP_ATUN
+#define LNP_ATUN 1                                       /* (lnp_parts.c lnp_atun; the host tests: 0) */
+#endif
+#if LNP_ATUN
+static void lnp_atun(void);
+#endif
 /* song k: captured from the tracks (cap 1, its name kept) or erased (cap 0); its bank staged, then saved. 0 ok */
 static void lnp_set_touch(void);
 static uint32_t lnp_snd_kind(const lnp_song_t *s, uint32_t n);
@@ -383,7 +391,11 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
     o->ext[0] = LNP_EXT_OK, o->ext[1] = lnp_quant, o->ext[2] = lnp_cin;
     o->ext[3] = lnp_ped[LNP_PA_END], o->ext[4] = lnp_ped[LNP_PA_DROP];
     o->ext[5] = lnp_parts_on ? LNP_PARTS_MK : 0u;        /* (0.7: the parts shown; a 0.6 draft's pressure was here) */
+#if BOARD_SMK37
+    o->ext[6] = (uint8_t)(LNP_PADS_MK | lnp_smk_play);   /* (0.7: the SMK's pads mode, remembered) */
+#else
     o->ext[6] = 0;
+#endif
     lnp_rmt_put(o->rmt);
     memcpy(o->fad, lnp_fad, sizeof lnp_fad);
     return o;
@@ -493,10 +505,17 @@ UI_SMALL static void lnp_set_read(void)
     else if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V3 && lnp_setobj_xip->ped[LNP_PA0 - 1u] == LNP_PED_OK)
         memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA0 - 1u);   /* (before PUNCH: its 10, PUNCH on CC 30) */
     lnp_quant = lnp_cin = lnp_parts_on = 0;
+#if BOARD_SMK37
+    lnp_smk_play = 2u;                                   /* (0.7, a unit as new: the pads on the song's SOUNDS) */
+#endif
     if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V4 && lnp_setobj_xip->ext[0] == LNP_EXT_OK) {
         lnp_quant = lnp_setobj_xip->ext[1] & 3u, lnp_cin = lnp_setobj_xip->ext[2] & 1u;   /* (v0.3; before: NOW, OFF, */
         lnp_ped[LNP_PA_END] = lnp_setobj_xip->ext[3], lnp_ped[LNP_PA_DROP] = lnp_setobj_xip->ext[4];   /* CC 31, 32) */
         lnp_parts_on = lnp_setobj_xip->ext[5] == LNP_PARTS_MK;
+#if BOARD_SMK37
+        if ((lnp_setobj_xip->ext[6] & 0xFCu) == LNP_PADS_MK && (lnp_setobj_xip->ext[6] & 3u) < 3u)
+            lnp_smk_play = lnp_setobj_xip->ext[6] & 3u;
+#endif
     }
     lnp_pfx = (uint8_t)(((lnp_set.rsv[2] >> 2) & 31u) < PUNCH_NFX ? (lnp_set.rsv[2] >> 2) & 31u : PX_STUT);
     lnp_rmt_get(lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V5 ? lnp_setobj_xip->rmt : 0);
@@ -513,6 +532,14 @@ UI_SMALL static void lnp_boot(void)
     for (b = 0; b < LNP_BANKS; b++)
         lnp_bank_find(b);
     lnp_set_read();
+#if LNP_ATUN && FELUCCA_FLASH
+    if (flash_ok && !lnp_setobj_xip && !lnp_set.n) {     /* (nothing stored: ATUN, lnp_parts.c) */
+        for (b = 0; b < LNP_SONGS && !lnp_used(b); b++)
+            ;
+        if (b >= LNP_SONGS)
+            lnp_atun();
+    }
+#endif
     lnp_scn_default(lnp_scn);
     lnp_scene = 0;
     lnp_tsnd[0] = 0, lnp_tsnd[1] = 1, lnp_tsnd[2] = 2;
@@ -552,6 +579,10 @@ UI_SMALL static void lnp_boot(void)
         ui_say("RESUMED", "");
     }
     lnp_ly_off = lnp_show ? 0xFEu : LNP_LY_REH;
+    if (!lnp_show && !lnp_resumed) {                     /* (0.7: the way to the sounds, 4 s at power-on; never in Show) */
+        ui_message(LNP_HINT_SND);
+        ui.msg_t = 240;
+    }
 #if FELUCCA_FLASH
     if (!flash_ok) {                                     /* (a flash part not known: nothing is ever written, said) */
         ui_message(LNP_NOFL);

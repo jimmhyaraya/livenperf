@@ -114,6 +114,12 @@ UI_SMALL static int lnp_page_walk(int32_t s)
 /* draw_graph / draw_columns, first: the drums' pages (GRID, KIT, SOUND) in the pages' own frame */
 UI_SMALL static int lnp_on_draw_graph(void)
 {
+    if (!LNP_SEQ_UI && lnp_lconf) {                      /* LIBRARY's question (0.7); another page: forgotten */
+        if (!ui.home && cur_page()->graph == GR_BROWSE)
+            return lnp_lib_box();
+        lnp_lconf = 0;
+        ui.force = 1;
+    }
     if (LNP_SEQ_UI || !on_drum_page())
         return 0;
     drum_std_pads();
@@ -133,7 +139,7 @@ UI_SMALL static int lnp_on_columns_top(void)
         draw_column(0, "No.", v, u, VAL(0u), -1, ICON_NONE);
         draw_column(1, "ENG", ENGINES[TSEL->eng_req]->name, "", VAL(1u), -1, engine_icon(ENGINES[TSEL->eng_req]->name));
         draw_column(2, "FAV", fav_has(fav_key()) ? "ON" : "--", "", VAL(2u), -1, ICON_NONE);
-        draw_column(3, "SAVE", "STORE", "", VAL(3u), -1, ICON_AUTO);
+        lnp_lib_col();                                   /* (0.7: KNOB 4, where SAVE stores it) */
         return 1;
     }
     if (!on_drum_page())
@@ -628,9 +634,12 @@ UI_SMALL static int lnp_on_knob(uint32_t k, int32_t s)   /* on STAGE, the perfor
 {
     if (LNP_SEQ_UI)
         return 0;
-    if (!lnp_stage && !ui.home && k >= 2u && cur_page()->graph == GR_BROWSE) {   /* LIBRARY: KNOB 3 FAV, KNOB 4 none */
+    if (!lnp_stage && !ui.home && k >= 2u && cur_page()->graph == GR_BROWSE) {   /* LIBRARY: KNOB 3 FAV, KNOB 4 where
+                                                         * SAVE stores it (0.7) */
         if (k == 2u && !is_drum(TSEL))
             fav_toggle(s > 0);
+        else if (k == 3u && s)
+            lnp_ldst_knob(s);
         return 1;
     }
     if (!lnp_stage)

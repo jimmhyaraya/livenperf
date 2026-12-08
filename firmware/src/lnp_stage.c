@@ -185,7 +185,7 @@ UI_SMALL static void lnp_stage_draw(void)
                    (uint32_t)lnp_drop * 0x1B873u ^ (uint32_t)ci_on * 0x3C6EFu ^ (uint32_t)lnp_pfx * 0x6F4F2u ^
                    (uint32_t)(lnp_latch != 0) * 0x2D51u ^
                    (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE ? (ui.frame / 8u) & 1u : 0u) * 0x5BD1u ^
-                   (fm1_ms / 4000u & 1u) * 0x2B5Fu ^ (uint32_t)batt_shown() * 0x7F4Au ^   /* (the rehearsal's hint, in */
+                   (fm1_ms / 4000u % 6u) * 0x2B5Fu ^ (uint32_t)batt_shown() * 0x7F4Au ^   /* (the rehearsal's hint, in */
                    (uint32_t)lnp_dirty() * 0x1F3Du;   /* turns; the header's battery and mark) */
     int32_t at = lnp_at(lnp_cur, lnp_spos), nx;
     if (!ui.force && sig == lnp_stage_sig)
@@ -354,8 +354,10 @@ UI_SMALL static void lnp_stage_draw(void)
         cv_text(4, 44, &FONT_S, b, C_AMB);
     }
     {
-        const char *h = lnp_show ? (lnp_parts_on ? LNP_HINT : LNP_HINT1) : lnp_cur == LNP_NONE ? "SAVE: NEW SONG" : (fm1_ms / 4000u) & 1u ?
-                        "PRESETS: LEVEL DOWN" : "SAVE:SETLIST  HOME 3S:SHOW";   /* (the wheel's levels, in turns; on STAGE only down, UX Expert) */
+        uint32_t turn = fm1_ms / 4000u % (song.playing ? 2u : 3u);   /* (0.7: stopped, the sounds' way in too, Jim) */
+        const char *h = lnp_show ? (lnp_parts_on ? LNP_HINT : LNP_HINT1) : lnp_cur == LNP_NONE ? "SAVE: NEW SONG" :
+                        turn == 2u ? LNP_HINT_SND : turn ? "PRESETS: LEVEL DOWN" : "SAVE:SETLIST  HOME 3S:SHOW";   /* (the
+                        * wheel's levels, in turns; on STAGE only down, UX Expert) */
         cv_text(120 - (int32_t)text_w(&FONT_S, h) / 2, 87, &FONT_S, h, C_DIM);
     }   /* the stage's buttons */
     nx = lnp_cue != LNP_NONE ? (int32_t)lnp_cue : at >= 0 && at + 1 < (int32_t)lnp_set.n ? lnp_set.slot[at + 1] : -1;
@@ -971,6 +973,11 @@ UI_SMALL static void lnp_home_tap(void)
 {
     uint32_t lv = ui.home || lnp_stage ? 0u : lnp_level(cur_page()), n, fs = lnp_from_stg;
     ui.force = 1;
+    if (lnp_lconf) {                                     /* (LIBRARY's question: HOME, no) */
+        lnp_lconf = 0;
+        ui_message("NOT STORED");
+        return;
+    }
     vis_on = 0;
     lnp_from_stg = 0;
     if (lnp_stage) {
@@ -1160,6 +1167,12 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
         } else {
             ui_message("NOT SAVED YET");
         }
+    } else if (l == LY_ERASE && d && dt >= 1000u && !*used && !lnp_show && !ui.menu && !lnp_ask) {
+        *used = 1;                                       /* EDIT held 1 s: LIBRARY on the track (0.7, Jim 2026-12-08) */
+        lnp_ldest = 0xFFu;
+        lnp_lconf = 0;
+        lnp_open_graph(GR_BROWSE);
+        ui.force = 1;
     }
 }
 

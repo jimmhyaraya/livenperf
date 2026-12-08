@@ -1371,24 +1371,113 @@ UI_SMALL static void lnp_snd_stored(uint32_t n, uint32_t t)
         if (i != t && lnp_tsnd[i] == n)
             lnp_snd_to(&trk[i], s, n, 0);
 }
+/* LIBRARY (0.7, Jim 2026-12-08: play at once): KNOB 4 where SAVE stores the sound on the track (the song's sound
+ * it plays, another of the 16, or a free user slot), SAVE a question over the page, SAVE again stores, HOME does not */
+UI_SMALL static uint32_t lnp_ldst(void)
+{
+    uint32_t n;
+    if (lnp_ldest <= LNP_LDST_USER)
+        return lnp_ldest;
+    n = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u];
+    return n < LNP_SNDS ? n : lnp_snd_sel < LNP_SNDS ? lnp_snd_sel : 0u;
+}
+UI_SMALL static uint32_t lnp_ufree(void)
+{
+    uint32_t k;
+    for (k = 0; k < UP_SLOTS && up_used(k); k++)
+        ;
+    return k;
+}
+UI_SMALL static void lnp_ldst_txt(char *v, char *u)   /* "SONG" "3" / "USER" "U07" ("FULL") */
+{
+    uint32_t n = lnp_ldst(), k = lnp_ufree();
+    str_cpy(v, n >= LNP_LDST_USER ? "USER" : "SONG", 8);
+    if (n < LNP_LDST_USER)
+        fmt_int(u, (int32_t)n + 1);
+    else if (k < UP_SLOTS)
+        up_slot_label(u, k);
+    else
+        str_cpy(u, "FULL", 8);
+}
+UI_SMALL static void lnp_lib_col(void)
+{
+    char v[8], u[8];
+    lnp_ldst_txt(v, u);
+    draw_column(3, "TO", v, u, VAL(3u), -1, ICON_AUTO);
+}
+UI_SMALL static void lnp_ldst_knob(int32_t s)
+{
+    lnp_ldest = (uint8_t)clamp((int32_t)lnp_ldst() + s, 0, (int32_t)LNP_LDST_USER);
+    if (lnp_lconf)
+        lnp_lconf = 0, ui.force = 1;
+}
+UI_SMALL static int lnp_lib_box(void)                    /* the question, over LIBRARY's graph */
+{
+    static uint32_t last;
+    char nm[16], v[8], u[8], to[20];
+    uint32_t h;
+    lnp_up_name(nm);
+    lnp_ldst_txt(v, u);
+    str_cpy(to, "TO ", 20);
+    str_cpy(to + 3, v, 8);
+    str_cpy(to + str_len(to), " ", 2);
+    str_cpy(to + str_len(to), u, 8);
+    h = str_hash(str_hash(2166136261u, nm), to);
+    if (!ui.force && h == last)
+        return 1;
+    last = h;
+    cv_begin(240, H_GRAPH, C_BLACK);
+    cv_oy = 0;
+    cv_rect(2, 2, 236, 2, C_AMB), cv_rect(2, H_GRAPH - 4, 236, 2, C_AMB);
+    cv_rect(2, 2, 2, H_GRAPH - 4, C_AMB), cv_rect(236, 2, 2, H_GRAPH - 4, C_AMB);
+    lnp_big(12, nm, C_WHITE, 1, 1);
+    lnp_big(48, to, C_AMB, 1, 1);
+    cv_text(120 - (int32_t)text_w(&FONT_S, "SAVE: STORE   HOME: NO") / 2, 92, &FONT_S, "SAVE: STORE   HOME: NO", C_GRAY);
+    cv_blit_from(0, Y_GRAPH, 0);
+    ui.graph_top = 1;
+    return 1;
+}
 UI_SMALL static void lnp_lib_store(void)
 {
-    uint32_t n = lnp_snd_sel, t = song.sel;
-    if (lnp_cur == LNP_NONE) {
+    uint32_t n = lnp_ldst(), t = song.sel, k;
+    char nm[16], b[24];
+    if (lnp_cur == LNP_NONE && n < LNP_LDST_USER) {
         ui_message("NO SONG LOADED");
         return;
     }
-    if (n >= LNP_SND && is_drum(TSEL)) {                /* (as SOUNDS' STORE, QA 0.7) */
-        ui_message("NO DRUMS IN 8-16");
+    if (song.playing) {                                  /* (a flash write: stopped only) */
+        lnp_lconf = 0, ui.force = 1;
+        ui_message("STOP TO SAVE");
         return;
     }
-    if (!lnp_armed(0xD6u, "STORE"))
+    if (is_drum(TSEL) && n >= LNP_SND) {                 /* (as SOUNDS' STORE, QA 0.7) */
+        ui_message(n < LNP_LDST_USER ? "NO DRUMS IN 8-16" : "SELECT T1, T2 OR T3");
         return;
+    }
+    if (!lnp_lconf) {
+        lnp_lconf = 1, ui.force = 1;
+        return;
+    }
+    lnp_lconf = 0, ui.force = 1;
+    if (n >= LNP_LDST_USER) {
+        k = lnp_ufree();
+        if (k >= UP_SLOTS) {
+            ui_message("USER FULL");
+        } else if (up_store(k, lnp_up_name(nm)) != 0) {
+            ui_message("SAVE FAILED");
+        } else {
+            str_cpy(b, "SAVED AS ", 24);
+            up_slot_label(b + 9, k);
+            ui_message(b);
+        }
+        return;
+    }
     if (lnp_put_snd(n, t) != 0) {
         ui_message("STORE FAILED");
         return;
     }
     lnp_snd_stored(n, t);
+    lnp_snd_sel = (uint8_t)n;
     lnp_open_graph(GR_LSND);
     ui_message(n >= LNP_SND ? "STORED AS ITS PRESET" : "SOUND STORED");
 }

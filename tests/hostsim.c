@@ -20,6 +20,9 @@
 #include <string.h>
 #include <pthread.h>                    /* tests/cpu1_host.c: the second core as a thread (CORES=2) */
 #define __attribute__(x)
+#ifndef LNP_ATUN
+#define LNP_ATUN 0                              /* (LIVEnPERF 0.7: no factory song ATUN; tests/lnp_atun_test.c: 1) */
+#endif
 #define memset felucca_memset
 #define memcpy felucca_memcpy
 #define memcmp felucca_memcmp

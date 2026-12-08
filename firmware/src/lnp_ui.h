@@ -81,6 +81,14 @@ static int32_t lnp_head_pick(void);                             /* ui_draw.c dra
 /* (0.7, Jim 2026-12-08) the parts shown: off (the factory's), a song is one part and its sounds; the pages, the pick,
  * the pedal and the pads skip them (GLO > PLAY, kept in the setlist object's ext[5]) */
 static uint8_t lnp_parts_on;
+/* (0.7, Jim 2026-12-08: play at once) LIBRARY's KNOB 4, where SAVE stores the sound: 0..15 the song's sound n + 1,
+ * LNP_LDST_USER a free user slot, 0xFF the song's sound the track plays; lnp_lconf: SAVE's question on screen */
+#define LNP_LDST_USER 16u
+static uint8_t lnp_ldest = 0xFFu, lnp_lconf;
+static void lnp_lib_col(void);
+static void lnp_ldst_knob(int32_t s);
+static int lnp_lib_box(void);
+static void lnp_big(uint32_t y, const char *s, uint16_t col, uint32_t num, uint32_t den);
 #if BOARD_SMK37
 static uint8_t lnp_smk_play;                     /* the SMK-37's pads: 0 the stage's, 1 PLAY (an instrument), 2 SOUNDS (lnp_smk.c) */
 #define LNP_SMK_PLAY lnp_smk_play

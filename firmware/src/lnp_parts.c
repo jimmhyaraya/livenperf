@@ -841,6 +841,61 @@ UI_SMALL static void lnp_ped_sync(void)
 }
 static void lnp_snd_label(char *b, uint32_t k, uint32_t n);
 /* the song's sound n into the selected track (the STAGE layer, the pedal's SND - / +); 0: not one it can take */
+/* 0.7 (Jim 2026-12-08, Product Owner's "play at once"): a unit with nothing stored (a first power-on, a RESET) starts
+ * on ATUN, a song of 16 factory sounds, so the keys play and the pads pick sounds before anything is learnt. Written
+ * once; a unit with songs, or a setlist object, is never changed. Sounds 1-6 the everyday ones, 7 the drums (the
+ * drum track's sound lives in 1-7), 8-16 by reference. The presets by name (a missing one: that sound empty) */
+#ifndef LNP_ATUN
+#define LNP_ATUN 1                                       /* (the host tests: 0, tests/hostsim.c) */
+#endif
+#if LNP_ATUN
+static const char *const LNP_ATUN_SND[LNP_SNDS] = {"TINE EP", "GRAND PNO", "SOUL ORGAN", "WARM PAD", "SUB BASS",
+    "SYNC LEAD", 0, "BRASS SECT", "CZ STRING", "FM BASS", "ACID 303", "CHOIR AAH", "80S POLY", "SHIMMER", "NYLON GTR",
+    "8BIT ARP"};
+UI_SMALL static void lnp_atun(void)
+{
+    lnp_song_t *s = (lnp_song_t *)lnp_stage_buf();
+    uint32_t i, e, p;
+    memset(s, 0, sizeof(lnp_song_t) * LNP_PER_BANK);
+    for (i = 0; i < LNP_SNDS; i++) {
+        if (!LNP_ATUN_SND[i]) {
+            lnp_snd_from(&s->snd[i], TRK_DRUM);          /* (the factory kit) */
+            continue;
+        }
+        for (e = 0, p = 0; e < NENGINES; e++) {
+            for (p = 0; p < ENGINES[e]->npresets && !str_eq(ENGINES[e]->presets[p].name, LNP_ATUN_SND[i]); p++)
+                ;
+            if (p < ENGINES[e]->npresets)
+                break;
+        }
+        if (e >= NENGINES)
+            continue;
+        if (i < LNP_SND) {
+            set_engine_of(&trk[0], e);
+            apply_preset_to(&trk[0], p);
+            lnp_snd_from(&s->snd[i], 0);
+        } else {
+            s->ref[i - LNP_SND].kind = LNP_REF_FAC, s->ref[i - LNP_SND].a = (uint8_t)e, s->ref[i - LNP_SND].b = (uint8_t)p;
+        }
+    }
+    s->used = LNP_USED, s->ver = LNP_VER, s->np = P_COUNT;
+    s->root = 0, s->scale = 1, s->sig = 0;               /* C MAJ, 4/4 */
+    s->bpm = 100;
+    memcpy(s->name, "MY ATUN", 7);                    /* (Jim 2026-12-08: "My Atun"; the screen shows capitals) */
+#if FELUCCA_FLASH
+    if (!flash_ok || lnp_st_save(OBJ_SONG0, s, sizeof(lnp_song_t) * LNP_PER_BANK))
+        return;
+#endif
+    lnp_bank_find(0);
+    lnp_set.n = 1, lnp_set.slot[0] = 0;
+    lnp_scn_default(lnp_scn);                            /* PART A: TINE EP, WARM PAD, SUB BASS, the drums on */
+    lnp_scn[0].snd[1] = 3, lnp_scn[0].snd[2] = 4;
+    memcpy(lnp_scn[0].name, "PART A", 6);
+    lnp_cur = 0;
+    lnp_set_save();
+    lnp_cur = LNP_NONE;
+}
+#endif
 UI_SMALL static int lnp_snd_pick(uint32_t n)
 {
     const lnp_song_t *s;

@@ -494,6 +494,7 @@ UI_SMALL static void lnp_faders(void)
         static const char *const M[3] = {"PADS: STAGE", "PADS: PLAY", "PADS: SOUNDS"};
         lnp_smk_play = (uint8_t)((lnp_smk_play + 1u) % 3u);
         ui_message(M[lnp_smk_play]);
+        lnp_set_touch();                                 /* (0.7: remembered, the setlist's ext[6]) */
         ui.force = 1;
     }
     sig = lnp_cur ^ (uint32_t)lnp_scene << 8 ^ (uint32_t)song.sel << 12 ^ (uint32_t)lnp_fbank << 15 ^
