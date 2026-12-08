@@ -191,6 +191,8 @@ def cli(args, dev, answer=True, model="fm1"):
     old, sys.stderr = sys.stderr, err
     try:
         rc = I.main(args, backend=dev, out=out, ask=lambda _p: answer)
+    except SystemExit as e:                             # (argparse: a usage error)
+        rc = e.code
     finally:
         sys.stderr = old
     return rc, out.getvalue(), err.getvalue()
