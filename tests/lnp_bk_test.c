@@ -202,8 +202,8 @@ int main(void)
     CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 2, "setlist: a wrong magic, rc 2");
     so = so2; so.set.slot[1] = 27;
     CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 2, "setlist: slot 27, rc 2");
-    so = so2; so.scn[0][1].snd[0] = 7;
-    CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 2, "setlist: a part on sound 8, rc 2");
+    so = so2; so.scn[0][1].snd[0] = LNP_SNDS;
+    CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 2, "setlist: a part on sound 17, rc 2");
     so = so2; so.ext[0] = 0;
     CHECK(bk_put(40, (const uint8_t *)&so, sizeof so) == 2, "setlist: no ext mark, rc 2");
     CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2 - 8) == 2, "setlist: short, rc 2");

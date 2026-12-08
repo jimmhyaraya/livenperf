@@ -276,7 +276,7 @@ UI_SMALL static void lnp_scn_read(uint32_t k, lnp_scn_t *sc)    /* song k's scen
         lnp_scn_default(sc);
     for (i = 0; i < LNP_SCN; i++) {                      /* (damaged values: silent) */
         for (t = 0; t < 3u; t++)
-            if (sc[i].snd[t] >= LNP_SND)
+            if (sc[i].snd[t] >= LNP_SNDS)
                 sc[i].snd[t] = LNP_NONE;
         if (!(sc[i].drum & 1u) || (uint32_t)(sc[i].drum >> 1) > LNP_NGALL)
             sc[i].drum &= 1u;                            /* (7.1: a groove only with the drums on) */
@@ -426,7 +426,7 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
     }
     (void)k;
     if (s->ver != LNP_VER) {                             /* (v1: the 8th sound's bytes, now the PAT notes' room) */
-        memset(s->pat, 0, sizeof s->pat + sizeof s->plen + sizeof s->rsv2);
+        memset(s->pat, 0, sizeof s->pat + sizeof s->plen + sizeof s->ref + sizeof s->rsv2);
     }
     if (s->used == LNP_USED)
         lnp_song_np(s);                                  /* (the sounds not captured: today's layout too) */
@@ -503,6 +503,39 @@ UI_SMALL static void lnp_sound_to(track_t *t, const lnp_song_t *s, const lnp_snd
     t->user = d->user <= UP_SLOTS && (!d->user || up_used(d->user - 1u)) ? d->user : 0u;
     if (t == TSEL)
         sync_reload = 1;
+}
+
+/* (0.7) song s's sound n, 0..15: its kind (a reference: a synth sound while its preset or user slot is there) */
+UI_SMALL static uint32_t lnp_snd_kind(const lnp_song_t *s, uint32_t n)
+{
+    const lnp_ref_t *r;
+    if (n < LNP_SND)
+        return s->snd[n].kind;
+    if (n >= LNP_SNDS || s->ver != LNP_VER)
+        return LNP_SND_EMPTY;
+    r = &s->ref[n - LNP_SND];
+    if (r->kind == LNP_REF_FAC)
+        return r->a < NENGINES && r->b < ENGINES[r->a]->npresets ? LNP_SND_PART : LNP_SND_EMPTY;
+    return r->kind == LNP_REF_USR && up_used(r->a) ? LNP_SND_PART : LNP_SND_EMPTY;
+}
+/* song s's sound n into track t (a reference: its preset or user sound, as PRESETS loads it) */
+UI_SMALL static void lnp_snd_to(track_t *t, const lnp_song_t *s, uint32_t n, int cut)
+{
+    const lnp_ref_t *r;
+    if (n < LNP_SND) {
+        lnp_sound_to(t, s, &s->snd[n], cut);
+        return;
+    }
+    if (is_drum(t) || lnp_snd_kind(s, n) != LNP_SND_PART)
+        return;
+    r = &s->ref[n - LNP_SND];
+    if (r->kind == LNP_REF_USR) {
+        up_load_to(t, r->a);
+        return;
+    }
+    if (r->a != t->eng_req)
+        set_engine_of(t, r->a);
+    apply_preset_to(t, r->b);
 }
 
 static int lnp_unsaved(void);
@@ -639,7 +672,7 @@ UI_SMALL static uint32_t lnp_scn_link(const lnp_scn_t *sc)   /* the tracks linke
 {
     uint32_t t, m = 0, c = 0;
     for (t = 0; t < NPART; t++)
-        if (((sc->dry >> (3u + t)) & 1u) && sc->snd[t] < LNP_SND) {
+        if (((sc->dry >> (3u + t)) & 1u) && sc->snd[t] < LNP_SNDS) {
             m |= 1u << t;
             c++;
         }
@@ -667,16 +700,16 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
                                                          * scale) where the web editor wrote another. Not an edit: a
                                                          * song saved before the part change is still saved; Show's
                                                          * part changes: lnp_show_exit) */
-        adopt |= sc->snd[t] < LNP_SND && lnp_tsnd[t] != sc->snd[t] && s->snd[sc->snd[t]].kind != LNP_SND_DRUM;
+        adopt |= sc->snd[t] < LNP_SNDS && lnp_tsnd[t] != sc->snd[t] && lnp_snd_kind(s, sc->snd[t]) != LNP_SND_DRUM;
     adopt = adopt && !LNP_ED_STAGING() && lnp_load_crc != LNP_CRC_LATER && !lnp_unsaved();
     for (t = 0; t < NPART; t++) {
         uint32_t w = sc->snd[t];
-        if (w < LNP_SND && s->snd[w].kind != LNP_SND_DRUM) {   /* (an empty sound, a song made in the editor: the
+        if (w < LNP_SNDS && lnp_snd_kind(s, w) != LNP_SND_DRUM) {   /* (an empty sound, a song made in the editor: the
                                                          * track keeps the sound it has and is it, so what is
                                                          * changed on it is captured and saved; QA D2) */
-            if (lnp_tsnd[t] != w && s->snd[w].kind == LNP_SND_PART) {
+            if (lnp_tsnd[t] != w && lnp_snd_kind(s, w) == LNP_SND_PART) {
                 lnp_ovr &= (uint16_t)~LNP_OVR_T(t);       /* (a new sound: its own arp and sends) */
-                lnp_sound_to(&trk[t], s, &s->snd[w], cut);
+                lnp_snd_to(&trk[t], s, w, cut);
             }
             lnp_tsnd[t] = (uint8_t)w;
             lnp_hush &= (uint8_t)~(1u << t);
@@ -813,12 +846,12 @@ UI_SMALL static int lnp_snd_pick(uint32_t n)
     const lnp_song_t *s;
     uint32_t drum = is_drum(TSEL);
     char nm[9];
-    if (lnp_cur == LNP_NONE || n >= LNP_SND)
+    if (lnp_cur == LNP_NONE || n >= LNP_SNDS)
         return 0;
     s = lnp_song(lnp_cur);
-    if (s->snd[n].kind == LNP_SND_EMPTY || drum != (s->snd[n].kind == LNP_SND_DRUM))
+    if (lnp_snd_kind(s, n) == LNP_SND_EMPTY || drum != (lnp_snd_kind(s, n) == LNP_SND_DRUM))
         return 0;
-    lnp_sound_to(TSEL, s, &s->snd[n], 0);
+    lnp_snd_to(TSEL, s, n, 0);
     if (drum) {
         lnp_drum_snd = (uint8_t)n;
     } else {
@@ -833,10 +866,10 @@ UI_SMALL static int lnp_snd_pick(uint32_t n)
 UI_SMALL static void lnp_snd_step(int32_t d)
 {
     uint32_t cur = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u], i;
-    if (cur >= LNP_SND)
+    if (cur >= LNP_SNDS)
         cur = 0;
-    for (i = 1; i < LNP_SND; i++)
-        if (lnp_snd_pick((uint32_t)((int32_t)cur + d * (int32_t)i + 2 * (int32_t)LNP_SND) % LNP_SND))
+    for (i = 1; i < LNP_SNDS; i++)
+        if (lnp_snd_pick((uint32_t)((int32_t)cur + d * (int32_t)i + 2 * (int32_t)LNP_SNDS) % LNP_SNDS))
             return;
     ui_message("NO OTHER SOUND");
 }

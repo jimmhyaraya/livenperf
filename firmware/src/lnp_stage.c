@@ -746,7 +746,7 @@ UI_SMALL static uint16_t lnp_trk_label(uint32_t i, char *b, char *e)
             str_cpy(e, (lnp_scn[lnp_scene].drum & 1u) ? "keys" : "off", 16);
         te_lower(e, e, 16);
     } else {
-        if (lnp_tsnd[i] < LNP_SND)
+        if (lnp_tsnd[i] < LNP_SNDS)
             lnp_snd_label(b, lnp_cur, lnp_tsnd[i]);
         else
             str_cpy(b, "--", 3);
@@ -852,7 +852,7 @@ UI_SMALL static void lnp_level_down(uint32_t g)
         lnp_open_graph(GR_LSCN);
     } else if (g == GR_LSONG || g == GR_LNAME) {        /* (0.7: the parts hidden, SOUNDS, on the selected track's) */
         t = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u];
-        if (t < LNP_SND)
+        if (t < LNP_SNDS)
             lnp_snd_sel = (uint8_t)t;
         lnp_open_graph(GR_LSND);
     } else if (g >= GR_LSCN && g <= GR_LSCNN && lnp_cur != LNP_NONE && lnp_scn_sel >= lnp_scn_count() && lnp_parts_on) {
@@ -874,7 +874,7 @@ UI_SMALL static void lnp_level_down(uint32_t g)
     } else if (g >= GR_LSCN && g <= GR_LSCNN) {          /* SOUNDS, on what the selected track plays in that scene */
         if (lnp_cur != LNP_NONE && lnp_scn_sel < lnp_scn_count()) {
             t = is_drum(TSEL) ? lnp_drum_snd : lnp_scn[lnp_scn_sel].snd[song.sel % 3u];
-            if (t < LNP_SND)
+            if (t < LNP_SNDS)
                 lnp_snd_sel = (uint8_t)t;
         }
         lnp_open_graph(GR_LSND);
@@ -882,9 +882,9 @@ UI_SMALL static void lnp_level_down(uint32_t g)
         const lnp_song_t *s = lnp_song(lnp_cur);
         uint32_t n = lnp_snd_sel, kd;
         char nm[16];
-        if (lnp_cur == LNP_NONE || n >= LNP_SND)
+        if (lnp_cur == LNP_NONE || n >= LNP_SNDS)
             return;
-        kd = s->snd[n].kind;
+        kd = lnp_snd_kind(s, n);
         for (t = 0; t < NPART && lnp_tsnd[t] != n; t++)
             ;
         if (t >= NPART)
@@ -899,7 +899,7 @@ UI_SMALL static void lnp_level_down(uint32_t g)
                 return;
             }
             t = song.sel;
-            lnp_sound_to(TSEL, s, &s->snd[n], 1);
+            lnp_snd_to(TSEL, s, n, 1);
             if (kd == LNP_SND_DRUM) {
                 lnp_drum_snd = (uint8_t)n;
             } else {
@@ -990,7 +990,7 @@ UI_SMALL static void lnp_home_tap(void)
         lnp_open_graph(GR_LSET);
     } else {                                            /* a sound's page: SOUNDS, on the selected track's sound */
         n = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u];
-        if (n < LNP_SND)
+        if (n < LNP_SNDS)
             lnp_snd_sel = (uint8_t)n;
         lnp_open_graph(GR_LSND);
     }
@@ -1066,7 +1066,7 @@ UI_SMALL static void lnp_lvl_wheel(void)
         break;
     case 4:
         n = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u];
-        if (n < LNP_SND)
+        if (n < LNP_SNDS)
             lnp_snd_sel = (uint8_t)n;
         lnp_open_graph(GR_LSND);
         break;
@@ -1148,8 +1148,8 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
         uint32_t n = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u];
         *pressed &= ~(1u << panel.btn[B_OCTDN]);
         *used = 1;
-        if (lnp_cur != LNP_NONE && n < LNP_SND && lnp_song(lnp_cur)->snd[n].kind != LNP_SND_EMPTY) {
-            lnp_sound_to(TSEL, lnp_song(lnp_cur), &lnp_song(lnp_cur)->snd[n], 0);
+        if (lnp_cur != LNP_NONE && n < LNP_SNDS && lnp_snd_kind(lnp_song(lnp_cur), n) != LNP_SND_EMPTY) {
+            lnp_snd_to(TSEL, lnp_song(lnp_cur), n, 0);
             ui_message("SOUND AS SAVED");
         } else {
             ui_message("NOT SAVED YET");

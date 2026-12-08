@@ -29,6 +29,15 @@
 #define LNP_NONE 0xFFu
 #define LNP_NOFL "UNKNOWN FLASH: NO SAVES"     /* (a flash part fm1_flash_id.h does not know: DevOps P2) */
 enum { LNP_SND_EMPTY, LNP_SND_PART, LNP_SND_DRUM };
+/* (0.7, Jim 2026-12-08) 16 sounds a song: 1..7 whole (lnp_snd_t, edits kept), 8..16 a factory or user sound as it is,
+ * kept as its number in the record's spare bytes (the record's size, the format's version unchanged: an older song's
+ * are zeros, none). An edit of one is not kept: STORE it into 1..7, or SAVE it as a USER sound first */
+#define LNP_NREF 9u
+#define LNP_SNDS (LNP_SND + LNP_NREF)
+enum { LNP_REF_NONE, LNP_REF_FAC, LNP_REF_USR };
+typedef struct {
+    uint8_t kind, a, b, rsv;                     /* LNP_REF_*; FAC: a the engine, b its preset; USR: a the user slot */
+} lnp_ref_t;
 typedef struct {
     uint8_t kind, engine, preset, user;          /* LNP_SND_*, the engine, its factory preset, user preset + 1 (0 none) */
     char name[8];                                /* (shown; not 0-terminated when 8 long) */
@@ -43,8 +52,10 @@ typedef struct {
     lnp_snd_t snd[LNP_SND];
     uint8_t pat[LNP_SND][ARP_PATN];              /* (v2) each sound's PAT notes (seq.c arp_pat), plen[] of them */
     uint8_t plen[LNP_SND];
-    uint8_t rsv2[37];
+    lnp_ref_t ref[LNP_NREF];                     /* (0.7) sounds 8..16: a factory or user sound as it is, by reference */
+    uint8_t rsv2[1];
 } lnp_song_t;
+_Static_assert(sizeof(lnp_song_t) == 1280u, "a song's record: 1,280 B, as before the references (0.7)");
 typedef struct {
     uint32_t magic;
     uint8_t n, rsv[3];
@@ -282,6 +293,7 @@ static void lnp_scn_default(lnp_scn_t *sc);
 static void lnp_load_now(uint32_t k);
 /* song k: captured from the tracks (cap 1, its name kept) or erased (cap 0); its bank staged, then saved. 0 ok */
 static void lnp_set_touch(void);
+static uint32_t lnp_snd_kind(const lnp_song_t *s, uint32_t n);
 /* the parts hidden (0.7): a track on another of the song's sounds than PART 1 puts there (as lnp_scene_apply: a synth
  * sound or an empty one; else none) */
 UI_SMALL static int lnp_tsnd_moved(void)
@@ -293,7 +305,7 @@ UI_SMALL static int lnp_tsnd_moved(void)
     s = lnp_song(lnp_cur);
     for (t = 0; t < NPART; t++) {
         w = lnp_scn[0].snd[t];
-        if ((w < LNP_SND && s->snd[w].kind != LNP_SND_DRUM ? w : LNP_NONE) != lnp_tsnd[t])
+        if ((w < LNP_SNDS && lnp_snd_kind(s, w) != LNP_SND_DRUM ? w : LNP_NONE) != lnp_tsnd[t])
             return 1;
     }
     return 0;

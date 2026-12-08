@@ -173,7 +173,7 @@ UI_SMALL static void lnp_smk_snd_leds(void)
     const uint8_t *col = LNP_SMK_PAL[song.sel % NTRK];
     uint32_t p, dr = is_drum(TSEL) != 0, cur = dr ? lnp_drum_snd : lnp_tsnd[song.sel % NPART], k;
     for (p = 0; p < SMK_NPAD; p++) {
-        k = s && p < LNP_SND ? s->snd[p].kind : LNP_SND_EMPTY;
+        k = s ? lnp_snd_kind(s, p) : LNP_SND_EMPTY;
         if (k == LNP_SND_EMPTY || dr != (k == LNP_SND_DRUM))
             padled_set(p, 0, 0, 0);
         else

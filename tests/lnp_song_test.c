@@ -417,6 +417,38 @@ int main(void)
         memset(&lnp_scn[1], 0, sizeof lnp_scn[1]);
         lnp_set_save();
     }
+    {                                                    /* 0.7: 16 sounds a song, 8..16 by reference (Jim 2026-12-08) */
+        const lnp_song_t *s4;
+        uint32_t e = 0, pi = 2, u0;
+        char nm[16];
+        lnp_load_now(4);
+        frames(3);
+        track_select(0);
+        for (e = 0; e < NENGINES && (ENGINES[e]->npresets < 3u || e == trk[0].eng_req); e++)
+            ;
+        set_engine_of(TSEL, e);
+        apply_preset_to(TSEL, pi);
+        frames(2);
+        CHECK(lnp_put_snd(8, 0) == 0, "STORE into sound 9: done");
+        s4 = lnp_song(4);
+        CHECK(s4->ref[1].kind == LNP_REF_FAC && s4->ref[1].a == e && s4->ref[1].b == pi && lnp_snd_kind(s4, 8) == LNP_SND_PART,
+              "sound 9: a reference to engine %u preset %u (%u %u %u)", e, pi, s4->ref[1].kind, s4->ref[1].a, s4->ref[1].b);
+        lnp_snd_label(nm, 4, 8);
+        CHECK(!strncmp(nm, ENGINES[e]->presets[pi].name, 8), "sound 9 named as its preset (%s)", nm);
+        CHECK(lnp_snd_kind(s4, 9) == LNP_SND_EMPTY && lnp_snd_kind(s4, 15) == LNP_SND_EMPTY, "sounds 10, 16: empty");
+        lnp_snd_pick(0);
+        frames(2);
+        u0 = trk[0].eng_req;
+        CHECK(lnp_snd_pick(8) && trk[0].eng_req == e && trk[0].preset == pi && lnp_tsnd[0] == 8u,
+              "sound 9 onto T1: engine %u preset %u (was %u)", trk[0].eng_req, trk[0].preset, u0);
+        lnp_scn[0].snd[1] = 8;
+        lnp_scene_apply(0, 1);
+        frames(2);
+        CHECK(trk[1].eng_req == e && trk[1].preset == pi && lnp_tsnd[1] == 8u, "a part with sound 9 on T2: loaded");
+        CHECK(lnp_put_snd(8, LNP_NONE) == 0 && lnp_snd_kind(lnp_song(4), 8) == LNP_SND_EMPTY, "CLEAR sound 9: empty");
+        lnp_load_now(4);
+        frames(3);
+    }
     hold_home(1500);
     CHECK(!lnp_show, "HOME held 1.5 s: still rehearsal");
     hold_home(3200);

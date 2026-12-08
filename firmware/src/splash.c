@@ -10,7 +10,7 @@
 
 #define LNP_NAME    "LIVEnPERF"
 #ifndef LNP_VERSION                      /* (a release build: the package's, tools/build.py --release) */
-#define LNP_VERSION "0.6"
+#define LNP_VERSION "0.7"
 #endif
 #if LNP_TEST
 #define LNP_TEST_TAG " TEST"                             /* (the hardware tests' build: lnp_test.c) */

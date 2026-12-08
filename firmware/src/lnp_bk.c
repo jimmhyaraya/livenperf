@@ -70,7 +70,7 @@ UI_SMALL static int lnp_bk_set_ok(const lnp_setobj_t *o, uint32_t n)
             if (c->used != LNP_SCN_USED)
                 continue;                                /* (not in use: not read) */
             for (t = 0; t < 3u; t++)
-                if (c->snd[t] >= LNP_SND && c->snd[t] != LNP_NONE)
+                if (c->snd[t] >= LNP_SNDS && c->snd[t] != LNP_NONE)
                     return 0;
             if (!lnp_bk_txt(c->name, sizeof c->name) || (c->col & 0x70u) || (c->col & 15u) > 8u)
                 return 0;
