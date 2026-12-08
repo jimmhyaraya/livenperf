@@ -290,10 +290,15 @@ def t_latency(c):
         c.t.wait(300)
         r = c.t.test(6)
         mk = P.parse_marks(r[1]) if r and r[0] == 0 else []
-        tin = next((m["t_us"] for m in mk if m["type"] == "MIDI_IN"), None)
-        tact = next((m["t_us"] for m in mk if m["type"] in ("ACTION", "BUTTON")), None)   # (a pedal: ACTION; the remote: BUTTON)
+        tin = tact = None                     # (a tap acts on its release: from the last message before the action,
+        for m in mk:                          # the release's, not the press's; HW 2026-12-07, the Elite)
+            if m["type"] == "MIDI_IN":
+                tin = m["t_us"]
+            elif m["type"] in ("ACTION", "BUTTON") and tin is not None:   # (a pedal: ACTION; the remote: BUTTON)
+                tact = m["t_us"]
+                break
         if tin is not None and tact is not None:
-            lat.append(((tact - tin) & 0xFFFFFFFF) / 1000.0)
+            lat.append(P.us_diff(tin, tact) / 1000.0)          # (t_us wraps every ~179 s)
     press(c, "PLAY")
     to_rehearsal_stopped(c)
     if not lat:
@@ -470,10 +475,15 @@ def t_watchdog(c):
     unlock(c)
     s0 = c.t.stats()
     c.t.test(8)
-    time.sleep(3)
-    if not c.t.reopen():
-        return FAIL("the FM-1 did not come back within 40 s")
-    s1 = c.t.stats()
+    time.sleep(12)                            # (main.c fm1_wdt_arm(0x0D): ~8 s unfed, then the reset; HW 2026-12-07 8.5 s)
+    s1 = None
+    for _ in range(4):                        # (still answering: the reset not seen yet)
+        if not c.t.reopen():
+            return FAIL("the unit did not come back within 40 s")
+        s1 = c.t.stats()
+        if s1["boots"] != s0["boots"]:
+            break
+        time.sleep(4)
     rc, items = c.t.bk_list()
     same = all(c.backup.get(it["id"]) == it["crc"] for it in items if it["id"] in c.backup)
     ok = s1["boots"] == s0["boots"] + 1 and same
@@ -637,10 +647,14 @@ def t_smk_faders(c):
     bad = []
     if st["smk"]["fbank"]:
         _sbtn(c, ["FADER BANK"])
-    lvl = _state(c)["smk"]["lvl1"]
-    far = 0 if lvl > 64 else 127
+    st = _state(c)["smk"]
+    lvl, pos = st["lvl1"], st["fader1"]
+    _sbtn(c, ["FADER BANK"]); _sbtn(c, ["FADER BANK"])         # (a new context: not caught, wherever the fader is)
+    far = 127 if pos > lvl else 0                               # (the real fader's side of T1's level: never crossed;
+    if abs(far - lvl) < 12:                                     # HW 2026-12-07, the fader at 127 and T1 at 104)
+        c.t.test(1)
+        return SKIP("T1's level %d too near the end the fader is on (%d): move fader 1 to the other end" % (lvl, pos))
     _fader(c, 0, far)
-    _sbtn(c, ["FADER BANK"]); _sbtn(c, ["FADER BANK"])         # (a new context: the fader far from it, not caught)
     _fader(c, 0, far + (5 if far == 0 else -5))
     if _state(c)["smk"]["lvl1"] != lvl:
         bad.append("pickup: T1's level moved before it was caught (%d -> %d)" % (lvl, _state(c)["smk"]["lvl1"]))
