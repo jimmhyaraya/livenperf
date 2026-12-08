@@ -158,6 +158,7 @@ int main(void)
     for (i = 0; i < 220u; i++)
         frames(1);
     CHECK(!lnp_show, "HOME over MIDI held 3.5 s: not yet");
+    CHECK(strstr(ui.msg, "LET GO: SHOW") != 0, "HOME over MIDI held 3.5 s: LET GO: SHOW (%s)", ui.msg);
     midi(0xB0u, 108u, 0u);
     frames(5);
     CHECK(lnp_show, "HOME over MIDI let go after 3.5 s: Show");

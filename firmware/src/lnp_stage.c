@@ -397,7 +397,7 @@ UI_SMALL static int lnp_stage_tap(uint32_t layer)    /* (Jim, 2026-12-04: in reh
  * in Show, on the set's first song. */
 #define LNP_HOLD_MS 3000u
 static uint32_t lnp_home_t0;                             /* HOME down since (fm1_ms | 1), 0: up */
-static uint8_t lnp_home_fired, lnp_last_dir;
+static uint8_t lnp_home_fired, lnp_last_dir, lnp_home_hint;   /* hint: "LET GO" shown for this MIDI hold (Jim 0.7) */
 
 UI_SMALL static void lnp_mode_save(void)                 /* the mode with the set (a transition: Show writes nothing) */
 {
@@ -479,6 +479,7 @@ UI_SMALL static int lnp_home_poll(void)
             held = (int32_t)(lnp_rhup - lnp_home_t0);
         lnp_home_t0 = 0;
         lnp_home_rm = 0;
+        lnp_home_hint = 0;
         if (rm && !lnp_home_fired && held >= (int32_t)LNP_HOLD_MS && held < 5000) {
             lnp_home_fired = 1;
             lnp_home_mode();
@@ -490,6 +491,11 @@ UI_SMALL static int lnp_home_poll(void)
     }
     if (!lnp_home_t0)
         lnp_home_t0 = fm1_ms | 1u;
+    if (lnp_home_rm && !lnp_home_hint && (int32_t)(fm1_ms - lnp_home_t0) >= (int32_t)LNP_HOLD_MS) {
+        lnp_home_hint = 1;                               /* over MIDI the mode changes at the let-go: say so at 3 s (QA C16-1,
+                                                         * Jim 2026-12-08) */
+        ui_message(lnp_show ? "LET GO: REHEARSAL" : "LET GO: SHOW");
+    }
     if (!lnp_home_fired && !lnp_home_rm && (int32_t)(fm1_ms - lnp_home_t0) >= (int32_t)LNP_HOLD_MS) {   /* (t0 may be
                                                          * fm1_ms + 1) */
         lnp_home_fired = 1;
