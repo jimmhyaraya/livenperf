@@ -1378,6 +1378,10 @@ UI_SMALL static void lnp_lib_store(void)
         ui_message("NO SONG LOADED");
         return;
     }
+    if (n >= LNP_SND && is_drum(TSEL)) {                /* (as SOUNDS' STORE, QA 0.7) */
+        ui_message("NO DRUMS IN 8-16");
+        return;
+    }
     if (!lnp_armed(0xD6u, "STORE"))
         return;
     if (lnp_put_snd(n, t) != 0) {
@@ -1386,7 +1390,7 @@ UI_SMALL static void lnp_lib_store(void)
     }
     lnp_snd_stored(n, t);
     lnp_open_graph(GR_LSND);
-    ui_message("SOUND STORED");
+    ui_message(n >= LNP_SND ? "STORED AS ITS PRESET" : "SOUND STORED");
 }
 UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
 {

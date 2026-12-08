@@ -446,6 +446,16 @@ int main(void)
         frames(2);
         CHECK(trk[1].eng_req == e && trk[1].preset == pi && lnp_tsnd[1] == 8u, "a part with sound 9 on T2: loaded");
         CHECK(lnp_put_snd(8, LNP_NONE) == 0 && lnp_snd_kind(lnp_song(4), 8) == LNP_SND_EMPTY, "CLEAR sound 9: empty");
+        track_select(0);
+        CHECK(up_store(5, "MYPAD") == 0 && up_load_to(TSEL, 5) == 0 && user_of(TSEL) == 5u, "a user sound (slot 6) on T1");
+        CHECK(lnp_put_snd(9, 0) == 0 && lnp_song(4)->ref[2].kind == LNP_REF_USR && lnp_song(4)->ref[2].a == 5u &&
+              lnp_snd_kind(lnp_song(4), 9) == LNP_SND_PART, "STORE into sound 10: a reference to user sound 6");
+        lnp_snd_label(nm, 4, 9);
+        CHECK(!strncmp(nm, "MYPAD", 5), "sound 10 named as the user sound (%s)", nm);
+        CHECK(up_put(5, 0) == 0 && lnp_snd_kind(lnp_song(4), 9) == LNP_SND_EMPTY, "the user sound erased: sound 10 empty");
+        lnp_snd_label(nm, 4, 9);
+        CHECK(!strcmp(nm, "--"), "and shown as -- (%s)", nm);
+        CHECK(!lnp_snd_pick(9), "an erased reference: nothing loaded");
         lnp_load_now(4);
         frames(3);
     }
