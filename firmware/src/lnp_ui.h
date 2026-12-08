@@ -79,7 +79,7 @@ static void lnp_row(int32_t y, const char *tag, const char *nm, int sel, uint16_
 static int32_t lnp_pick_draw(uint32_t lv);
 static int32_t lnp_head_pick(void);                             /* ui_draw.c draw_head: the pick, top left; its room */
 #if BOARD_SMK37
-static uint8_t lnp_smk_play;                     /* the SMK-37's pads: 1 PLAY (an instrument), 0 the stage's (lnp_smk.c) */
+static uint8_t lnp_smk_play;                     /* the SMK-37's pads: 0 the stage's, 1 PLAY (an instrument), 2 SOUNDS (lnp_smk.c) */
 #define LNP_SMK_PLAY lnp_smk_play
 #else
 #define LNP_SMK_PLAY 0u

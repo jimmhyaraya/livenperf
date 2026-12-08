@@ -62,6 +62,7 @@ BOARD_DEFS = {"fm1": [], "smk37": ["-DBOARD_SMK37=1"]}       # the FM-1 build ge
 # smk37: the keyboard's model name (MODEL env or --model); one hardware, three names. pro adds no flag
 MODELS = {"pro": "SMK-37 Pro", "elite": "SMK-37 Elite", "mke": "MKE-P37"}
 VERSION = None                      # FELUCCA_VERSION for release builds (default: firmware/src/ui.c)
+LNP_VER = None                      # LIVEnPERF: LNP_VERSION for release builds, X.Y (default: firmware/src/splash.c)
 
 
 def toolchain():
@@ -200,6 +201,8 @@ def build_app():
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
     if VERSION:
         flags.append(f'-DFELUCCA_VERSION="{VERSION}"')
+    if LNP_VER:                     # LIVEnPERF: the screen's version (splash.c, GLO > INFO) the package's (Jim 2026-12-08)
+        flags.append(f'-DLNP_VERSION="{LNP_VER}"')
     tc_all(("cc", "-c", FW / "crt0.S", "-o", OUT / "crt0.o"),
            ("cc", "-c", FW / "hal" / "fm1_vec.S", "-o", OUT / "fm1_vec.o"),
            ("cc", "-c", FW / "hal" / "fm1_isr.S", "-o", OUT / "fm1_isr.o"),
@@ -332,7 +335,7 @@ def mmio_check():
 
 
 def main():
-    global PRODUCT, VERSION, BOARD, APP_SLOT
+    global PRODUCT, VERSION, BOARD, APP_SLOT, LNP_VER
     ap = argparse.ArgumentParser()
     ap.add_argument("--release", metavar="X.Y", help="release build: identity FM-1_9XY, version string X.Y")
     ap.add_argument("--board", choices=sorted(BOARD_PREFIX), default=None,
@@ -363,6 +366,7 @@ def main():
             raise SystemExit(f"--release {a.release}: use X.Y or X.Y-suffix, one digit each")
         PRODUCT = BOARD_PREFIX[BOARD] + m[1] + m[2]
         VERSION = a.release.upper() if "BETA" in a.release.upper() else a.release.upper() + " BETA"
+        LNP_VER = a.release.upper()
         name = f"{stem}-{a.release}.fwsc"
     if os.environ.get("LNP_TEST") == "1":   # LIVEnPERF: the hardware tests' build (cmd 98 TEST): its own name, never a
         name = name[:-5] + "-test.fwsc"     # release's (TEST-PROTOCOL.txt); INFO's version ends "-TEST"

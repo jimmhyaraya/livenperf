@@ -196,11 +196,11 @@ def _show_run(c, seconds, label):
     to_rehearsal_stopped(c)
     if c.t.stats()["song"] == 255:
         return SKIP("no song loaded")
-    c.t.stats(clear=True)
     to_show(c)
     press(c, "PLAY")
     c.t.wait(500)
-    if c.test_build and c.t.kind != "FM-1":           # (the emulator's demo songs play no notes: a key held, to hear)
+    c.t.stats(clear=True)                 # (from here: entering SHOW, stopped, writes the set, and a 4 KB erase holds
+    if c.test_build and c.t.kind != "FM-1":   # the interrupts: one late block, silent; HW 2026-12-08, the Pro)           # (the emulator's demo songs play no notes: a key held, to hear)
         c.t.test(4, P.u35(1 << 5))
     samples, rec, t0 = [], [], 0.0
     step = 4.0
@@ -609,10 +609,13 @@ def _fader(c, n, v, wait=150):
 
 
 def _smk_play(c, on):
+    """the pads' mode: 0 STAGE, 1 PLAY, 2 SOUNDS (KNOB BANK + FADER BANK steps through them)"""
     st = _state(c)
-    if st and st["smk"]["play"] != on:
+    for _ in range(3):
+        if not st or st["smk"]["play"] == on:
+            break
         _sbtn(c, ["KNOB BANK", "FADER BANK"])
-    st = _state(c)
+        st = _state(c)
     return st and st["smk"]["play"] == on
 
 

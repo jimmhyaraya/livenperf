@@ -94,8 +94,9 @@ UI_SMALL static int32_t lnp_head_marks(int stage)
     mx = (!stage && usb.config && !usb.suspended ? bx - 28 : bx) - 9;
     if (lnp_dirty())
         cv_rect(mx, 7, 5, 5, RGB(255, 60, 60));
-    if (LNP_SMK_PLAY)                                    /* (the SMK-37: its pads play, KNOB BANK + FADER BANK) */
-        mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, "PADS", C_AMB);
+    if (LNP_SMK_PLAY)                                    /* (the SMK-37: its pads play / load sounds, KNOB BANK +
+                                                         * FADER BANK) */
+        mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, LNP_SMK_PLAY == 2u ? "SNDS" : "PADS", C_AMB);
 #if LNP_TEST
     if (lnp_t_on)                                        /* (the hardware tests: unlocked, lnp_test.c) */
         mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, "TEST", RGB(255, 60, 60));
@@ -413,8 +414,43 @@ UI_SMALL static void lnp_show_enter(void)
     ui.force = 1;
     ui_message("SHOW");
 }
+/* SOUNDS (the SMK-37's pads, Jim 2026-12-08): favourite n into the selected synth track at once, as a Program Change
+ * (preset_go_to: its notes fade out in 5.8 ms on the old sound). Pad n = fav[n], gaps kept. In rehearsal an edit of
+ * the song's sound (SAVE keeps it); in Show not kept: the tracks it changed take the song's sound back when Show is
+ * left (a part with another sound for that track, or another song, takes it at once). 0 loaded, 1 nothing there */
+static uint8_t lnp_pad_snd;                              /* tracks a SOUNDS pad changed in Show */
+UI_SMALL static uint32_t lnp_fav_base(uint32_t n)        /* fav[n] as a base list index, ~0: none */
+{
+    uint32_t f = n < FAV_N ? fav[n] : FAV_NONE;
+    if (f & FAV_USER)
+        return f != FAV_NONE && up_used(f & 0xFFu) ? NBANK + up_rank(f & 0xFFu) : ~0u;
+    return f < NBANK ? f : ~0u;
+}
+UI_SMALL static int lnp_fav_load(uint32_t n)
+{
+    uint32_t b = lnp_fav_base(n), k, e;
+    char nm[16];
+    if (is_drum(TSEL)) {
+        ui_message("SOUNDS: T1-T3 ONLY");
+        return 1;
+    }
+    if (b == ~0u || preset_go_to(TSEL, b)) {
+        ui_message("NO FAV HERE");
+        return 1;
+    }
+    if (lnp_show)
+        lnp_pad_snd |= (uint8_t)(1u << (song.sel % NPART));
+    e = base_at(b, &k);
+    if (e == NENGINES)
+        up_name(k, nm);
+    else
+        str_cpy(nm, ENGINES[e]->presets[k].name, sizeof nm);
+    ui_message(nm);
+    return 0;
+}
 UI_SMALL static void lnp_show_exit(void)
 {
+    uint32_t t;
     lnp_show = 0;
     lnp_show_btn_off();                                  /* (FX / SEL's hold, ARP's LATCH: Show's, let go) */
     lnp_latch_off();
@@ -432,10 +468,14 @@ UI_SMALL static void lnp_show_exit(void)
         song.g[G_SWING] = (int16_t)clamp(sv->swing, GP[G_SWING].min, GP[G_SWING].max);
         song.g[G_FILT] = 0, song.g[G_DUST] = 0, fx_space = 0;
         lnp_gen++;
+        for (t = 0; t < NPART; t++)                      /* (a SOUNDS pad's sound: the song's again) */
+            if ((lnp_pad_snd >> t) & 1u)
+                lnp_tsnd[t] = LNP_NONE;
         lnp_scene_apply(lnp_scene, 0);
         lnp_load_crc = LNP_ED_STAGING() ? LNP_CRC_LATER : lnp_cap_crc();   /* (the song as saved, on the part Show
                                                          * left: not "unsaved", QA C11-2) */
     }
+    lnp_pad_snd = 0;
     lnp_mode_save();
     ui.force = 1;
     ui_message("REHEARSAL");

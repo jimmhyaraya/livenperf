@@ -233,6 +233,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   - (HW 2026-12-07) HOME held over MIDI timed from the messages (lnp_seq.c lnp_rhup, lnp_rbt; lnp_stage.c lnp_home_poll):
     a main loop held by a flash write at the press no longer shortens it.
   - tools/build.py, fm1pkg_make.py, fm1_install.py: BOARD=smk37, its package and the Pro's flash part.
+  - tools/build.py --release X.Y also sets LNP_VERSION (splash.c, GLO > INFO): the screen says the package's version
+    (Jim 2026-12-08, v0.6).
   - (Jim 2026-12-06: FM-1, SMK-37 Pro and SMK-37 Elite, three packages) release.yml: the MODEL=elite builds
     (livenperf-smk37-elite-X.Y[-test].fwsc, identity SMK-37 Elite_9XY, loader ota-SMK-37 Elite_9XY, recovery
     SMK-37 Elite_000; build.py's MODEL as Snoop37's), lnp_size_smk_elite lines. hal/fm1_flash_id.h: no part tied to

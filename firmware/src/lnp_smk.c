@@ -8,13 +8,14 @@
  *      PUNCH and DROP while held, LATCH, END / the next song (SHOW); the pedal jack: NEXT PART, held 1 s in SHOW the
  *      next song
  *   c  the faders: 2 banks of 4, each assigned (GLO > FADERS), with pickup and a dead band
+ *   d  KNOB BANK + FADER BANK: the pads STAGE -> PLAY (an instrument) -> SOUNDS (pad n loads favourite n, Jim 2026-12-08)
  * Next: the pressure (lnp_smk.c grows here). */
 
 /* the screen's track colours (TE_COL), for the pads */
 static const uint8_t LNP_SMK_PAL[NTRK][3] = {{40, 124, 255}, {30, 204, 112}, {255, 198, 24}, {255, 98, 26}};
 #define LNP_SMK_TOP(p) ((p) < 8u)                        /* hardware pads 0..7: the top row, 8..15 the bottom */
 enum { LNP_SP_PUNCH = 12, LNP_SP_DROP, LNP_SP_LATCH, LNP_SP_END };   /* the bottom row after T1 T2 T3 DR */
-static uint8_t lnp_smk_stage;                            /* the pads are the stage's now */
+static uint8_t lnp_smk_stage;                            /* the pads now: 1 the stage's, 2 SOUNDS', 0 the UI's */
 static uint16_t lnp_smk_held;                            /* stage pads held (hardware pad bits) */
 static uint8_t lnp_smk_muted;                            /* tracks the pads muted in SHOW (given back after it) */
 
@@ -148,6 +149,22 @@ UI_SMALL static void lnp_smk_play_leds(void)         /* the track's colour: the 
     }
 }
 
+/* SOUNDS (KNOB BANK + FADER BANK, after PLAY): pad n the favourite n (top row 1-8, bottom 9-16), loaded into the selected
+ * track (lnp_stage.c lnp_fav_load). Lit: a favourite dim in the track's colour, the one the track plays full, none off;
+ * the drums selected: the favourites dim grey */
+UI_SMALL static void lnp_smk_snd_leds(void)
+{
+    static const uint8_t GREY[3] = {120, 120, 120};
+    const uint8_t *col = is_drum(TSEL) ? GREY : LNP_SMK_PAL[song.sel % NTRK];
+    uint32_t p, key = is_drum(TSEL) ? FAV_NONE : fav_key();
+    for (p = 0; p < SMK_NPAD; p++) {
+        if (lnp_fav_base(p) == ~0u)
+            padled_set(p, 0, 0, 0);
+        else
+            lnp_smk_dim(p, col, fav[p] == key ? 0u : 3u);
+    }
+}
+
 /* ui_leds (ui_input.c) hands over its picture: one byte per id, buttons 0..18, the note keys LED_KEY(k) */
 UI_SMALL static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl)
 {
@@ -157,9 +174,13 @@ UI_SMALL static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const ui
         fm1_led[c] = nl[c];
     fm1_led[SMK_BTN_FADER_BANK] = lnp_fbank;       /* (lit: the faders' bank B) */
     smk_pad_piano = 0, smk_pad_grid = 0, smk_pad_drums = 0, smk_pad_steps = 0, smk_pad_daw = 0;
-    if (lnp_smk_play && layer_now() == LY_PLAY && !ui.menu) {   /* (a layer held: its pads, as before) */
+    if (lnp_smk_play == 1u && layer_now() == LY_PLAY && !ui.menu) {   /* (a layer held: its pads, as before) */
         smk_pad_daw = 1;
         lnp_smk_play_leds();
+        return;
+    }
+    if (lnp_smk_stage == 2u) {
+        lnp_smk_snd_leds();
         return;
     }
     if (lnp_smk_stage) {
@@ -443,9 +464,10 @@ UI_SMALL static void lnp_faders(void)
         lnp_fbank ^= 1u;
         ui_message(lnp_fbank ? "FADERS B" : "FADERS A");
         ui.force = 1;
-    } else if (e) {                                      /* KNOB BANK + FADER BANK: the pads PLAY <-> the stage's */
-        lnp_smk_play ^= 1u;
-        ui_message(lnp_smk_play ? "PADS: PLAY" : "PADS: STAGE");
+    } else if (e) {                                      /* KNOB BANK + FADER BANK: the pads STAGE -> PLAY -> SOUNDS */
+        static const char *const M[3] = {"PADS: STAGE", "PADS: PLAY", "PADS: SOUNDS"};
+        lnp_smk_play = (uint8_t)((lnp_smk_play + 1u) % 3u);
+        ui_message(M[lnp_smk_play]);
         ui.force = 1;
     }
     sig = lnp_cur ^ (uint32_t)lnp_scene << 8 ^ (uint32_t)song.sel << 12 ^ (uint32_t)lnp_fbank << 15 ^
@@ -615,6 +637,8 @@ UI_SMALL static void lnp_knob_at(uint32_t slot, int32_t steps)
 UI_SMALL static void lnp_smk_poll(void)
 {
     uint32_t st = (lnp_stage || lnp_show) && !lnp_smk_play, hits, p, f;
+    if (lnp_smk_play == 2u && !ui.menu && layer_now() == LY_PLAY)
+        st = 2u;                                         /* SOUNDS (a layer held, the menu: their pads, as before) */
     lnp_smk_pedal();
     lnp_faders();
     lnp_smk_pwet();
@@ -626,7 +650,7 @@ UI_SMALL static void lnp_smk_poll(void)
         lnp_smk_muted = 0;
     }
     if (st != lnp_smk_stage) {
-        for (p = 0; p < SMK_NPAD; p++)                   /* (what was held lets go) */
+        for (p = 0; lnp_smk_stage == 1u && p < SMK_NPAD; p++)   /* (what was held lets go) */
             if ((lnp_smk_held >> p) & 1u)
                 lnp_smk_release(p);
         lnp_smk_held = 0;
@@ -644,6 +668,11 @@ UI_SMALL static void lnp_smk_poll(void)
     smk_pick_hits = 0;
     irq_restore(f);
     for (p = 0; p < SMK_NPAD; p++) {
+        if (st == 2u) {
+            if ((hits >> p) & 1u)
+                lnp_fav_load(p);
+            continue;
+        }
         if ((hits >> p) & 1u) {
             lnp_smk_press(p);
             lnp_smk_held |= (uint16_t)(1u << p);

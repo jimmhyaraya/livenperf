@@ -368,6 +368,32 @@ int main(void)
         lnp_put(4, 1);
         CHECK(!lnp_show && !lnp_unsaved(), "rehearsal again, the song as it was");
     }
+    {                                                    /* SOUNDS (the SMK-37's pads, Jim 2026-12-08): favourite n */
+        int16_t p0[P_COUNT];
+        uint32_t f, e0, j, d = 0;
+        track_select(0);
+        e0 = trk[0].eng_req;
+        for (f = 0; f < NBANK && BANK[f].e == e0; f++)
+            ;
+        fav[0] = (uint16_t)f, fav[1] = FAV_NONE;
+        CHECK(lnp_fav_load(1) && trk[0].eng_req == e0, "SOUNDS: an empty pad loads nothing");
+        CHECK(!lnp_fav_load(0) && fav_key() == f && lnp_unsaved(), "SOUNDS: rehearsal, favourite 1 on T1, unsaved");
+        lnp_load_now(4);
+        frames(3);
+        CHECK(!lnp_unsaved() && trk[0].eng_req == e0, "the song loaded again: its sound");
+        memcpy(p0, trk[0].p, sizeof p0);
+        lnp_show_enter();
+        CHECK(!lnp_fav_load(0) && fav_key() == f && lnp_pad_snd == 1u, "SOUNDS in Show: favourite 1 on T1");
+        track_select(TRK_DRUM);
+        CHECK(lnp_fav_load(0), "SOUNDS: the drums, nothing");
+        track_select(0);
+        lnp_show_exit();
+        for (j = 0; j < P_COUNT; j++)
+            d += p0[j] != trk[0].p[j] && j != P_MUTE;
+        CHECK(lnp_show == 0 && trk[0].eng_req == e0 && !d && !lnp_pad_snd,
+              "Show left: T1's own sound again (engine %u, was %u; %u values differ)", trk[0].eng_req, e0, d);
+        fav[0] = FAV_NONE;
+    }
     hold_home(1500);
     CHECK(!lnp_show, "HOME held 1.5 s: still rehearsal");
     hold_home(3200);
