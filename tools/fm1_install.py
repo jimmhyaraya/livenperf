@@ -433,6 +433,28 @@ class Updater:
         time.sleep(DELAY["start"])
         ota.link.close()
 
+    def stop_at_loader(self, dev, image, product, step=lambda *a: None):
+        """LIVEnPERF (DevOps, the SMK resume test): step 1 only, the package's loader started and left waiting; no
+        read of step 2 is served, so nothing of the app is written. Power-cycled, the device shows whether its SPL
+        starts the loader again from the flash record"""
+        if is_stock(image):
+            dev.link.close()
+            raise InstallError("badpkg", "--stop-at-loader needs a LIVEnPERF package (its update loader)")
+        refusal = board_refusal(model_of(dev.id.text), image)
+        if refusal:
+            dev.link.close()
+            raise refusal
+        if not same_keyboard(dev.id.text, product):
+            dev.link.close()
+            raise InstallError("model", f"the device is {dev.id.text}, the package is for {product}")
+        if dev.id.loader and not OWN_LOADER_RE.fullmatch(dev.id.text):
+            dev.link.close()
+            raise InstallError("foreign", f"the device is in the update mode of another firmware ({dev.id.text})")
+        ota = dev if dev.id.loader else self.check(dev, image, step)
+        step("stopped", ota.id.text)
+        ota.link.close()
+        return ota.id.text
+
     def verify(self, product, step):
         step("reboot")
         time.sleep(DELAY["reboot"])
@@ -651,6 +673,7 @@ class Progress:
             self.end()
             msg = {"start": f"starting the update on {a}", "loader": "switching to update mode",
                    "uboot": "sending UBOOT (mask ROM)",
+                   "stopped": f"stopped at the update loader ({a}): nothing of the app written",
                    "reboot": "restarting", "done": f"done: the FM-1 runs {a}"}[k]
             print(msg, file=self.out, flush=True)
 
@@ -738,6 +761,20 @@ def run(a, backend, out, ask):
         print("UBOOT: back up the whole flash now (jl-uboot-tool). Then power-cycle: the device starts in update "
               "mode; run this install again (without --uboot) to finish, or install the stock package", file=out)
         return 0
+    if a.stop_at_loader:
+        if not a.yes and not ask("Start the update loader and stop there (nothing is written to the app)? [y/N] "):
+            dev.link.close()
+            print("cancelled", file=out)
+            return 1
+        prog = Progress(out)
+        try:
+            up.stop_at_loader(dev, image, product, prog)
+        finally:
+            prog.end()
+        print("The device waits in update mode (its screen dark). Power-cycle it and run --info: 'update loader' "
+              "means the update record is read after a power-off. To finish, run this install again without "
+              "--stop-at-loader", file=out)
+        return 0
     if not a.yes and not ask("Install? Do not unplug the FM-1 while writing. [y/N] "):
         dev.link.close()
         print("cancelled", file=out)
@@ -772,7 +809,10 @@ def main(argv=None, backend=None, out=sys.stdout, ask=ask_tty):
     ap.add_argument("--fm1", action="store_true", help="the device is an FM-1: a stock package not laid out for the SMK-37 may be written (never to an SMK-37)")
     ap.add_argument("--model", choices=sorted(MODELS), help="LIVEnPERF: the device in your hands (its label): fm1, pro (SMK-37 Pro), elite (SMK-37 Elite); needed to install")
     ap.add_argument("--uboot", action="store_true", help="LIVEnPERF: start the package's update loader (nothing written) and put the device in mask-ROM UBOOT, for a flash backup")
+    ap.add_argument("--stop-at-loader", action="store_true", help="LIVEnPERF: start the package's update loader and stop there (nothing of the app written), to test a power-off in update mode")
     a = ap.parse_args(argv)
+    if a.uboot and a.stop_at_loader:
+        ap.error("--uboot and --stop-at-loader: one or the other")
     if bool(a.info) == bool(a.package):
         ap.error("give a PACKAGE.fwsc or --info")
     try:
