@@ -13,11 +13,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const IS_OTA = (id) => /^ota-/i.test(id.model);
 // the update loader of SLOOP / Felucca packages ("ota-FM-1_9XX"). A device left in the update mode of another
 // firmware (the stock updater's loader) is never written: its loader may lay the image out differently.
-export const OUR_LOADER = (id) => /^ota-FM-1_9\d\d$/i.test(id.text);
+// LIVEnPERF (DevOps 2026-12-08): the SMK-37 Pro and Elite packages' loaders too.
+export const OUR_LOADER = (id) => /^ota-(FM-1|SMK-37 (Pro|Elite))_9\d\d$/i.test(id.text);
 // the MIDI ports the installer may probe (never other gear): the FM-1 under SLOOP / Felucca ("Felucca"), under
 // CLIPPER ("Clipper", its sister firmware), under a firmware named after itself ("SLOOP"), the update loaders, and
 // the names Windows / macOS give the stock firmware
-export const FM1_PORT = /fm-1|felucca|sloop|clipper|ota|composite|sinco|usb-midi/i;
+// LIVEnPERF: and the SMK-37 ("SMK-37 Pro", "SMK-37 Elite")
+export const FM1_PORT = /fm-1|smk|felucca|sloop|clipper|ota|composite|sinco|usb-midi/i;
+// the SMK-37 Pro and Elite: one keyboard under two names (an Elite with an older firmware reports a Pro)
+const SMK = /^SMK-37 (Pro|Elite)$/i;
+export const sameKeyboard = (a, b) => a === b || (SMK.test(a) && SMK.test(b));
 
 // errors carry a code the pages translate: notfound, model, stopped, noloader, lost, noreturn,
 // mismatch (detail: the identity the device reports), badreq, foreign (detail: the loader's identity)
@@ -214,12 +219,13 @@ export class Updater {
   }
 
   // full install: running firmware -> loader -> new firmware
-  async install(image, product, onStep) {
+  // opts.sameKeyboard (LIVEnPERF): an SMK-37 reporting the other SMK-37 model is accepted (the page asked the user)
+  async install(image, product, onStep, opts = {}) {
     const step = onStep || (() => {});
     const dev = await this.find((id) => !IS_OTA(id));
     if (!dev) throw fail("notfound", "FM-1 not found (USB cable, and no other app using it?)", this.seen());
     const [model] = product.split("_");
-    if (dev.id.model !== model) { dev.link.close(); throw fail("model", `the device is ${dev.id.text}, the package is for ${product}`); }
+    if (dev.id.model !== model && !(opts.sameKeyboard && sameKeyboard(dev.id.model, model))) { dev.link.close(); throw fail("model", `the device is ${dev.id.text}, the package is for ${product}`); }
     step("start", dev.id.text);
     dev.link.send(UPGRADE);
     await sleep(2000);

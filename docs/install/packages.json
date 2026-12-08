@@ -1,0 +1,15 @@
+{
+  "version": "0.7",
+  "source": "release/v0.7 763e00e, CI run 48004817851 (normal packages, never -test)",
+  "models": {
+    "fm1":   { "name": "FM-1",         "product": "FM-1_907",         "board": "fm1", "file": "livenperf-fm1-0.7.fwsc",
+               "src": "felucca-0.7.fwsc", "size": 610268,
+               "sha256": "9e7bca11b0875c69f058670fe2436e6a2b43c009bdebd8831bd91a0938eaeeae", "enabled": true },
+    "pro":   { "name": "SMK-37 Pro",   "product": "SMK-37 Pro_907",   "board": "smk", "file": "livenperf-smk37-pro-0.7.fwsc",
+               "src": "livenperf-smk37-0.7.fwsc", "size": 651459,
+               "sha256": "1c2d74c57c80ccce32d597ee6969e646edb345912a7d2f9b590f34c933c2aed2", "enabled": false },
+    "elite": { "name": "SMK-37 Elite", "product": "SMK-37 Elite_907", "board": "smk", "file": "livenperf-smk37-elite-0.7.fwsc",
+               "src": "livenperf-smk37-elite-0.7.fwsc", "size": 651459,
+               "sha256": "dcac602c6d5f70d56bfb79c6fb95f909878d766394bc40f970857913ab36cb55", "enabled": false }
+  }
+}

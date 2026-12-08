@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIVEnPERF installer</title>
+<!-- SPDX-License-Identifier: GPL-3.0-only. LIVEnPERF's web installer: web/installer (published as docs/install). -->
+<link rel="icon" href="pick.svg">
+<style>
+:root { --bg: #0e0c0a; --panel: #171411; --panel2: #1f1b16; --line: #3a3027; --dim: #8a6a3a; --label: #c9974a; --text: #f4e3c4;
+        --amber: #ffb54a; --amber2: #ffcb7d; --red: #ff5a4a; --ok: #6cbe8c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 620px; margin: 0 auto; padding: 18px 16px 48px; }
+.top { display: flex; align-items: center; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 8px; font-size: 19px; color: var(--amber); }
+.brand .ver { color: var(--dim); font-size: 12px; }
+.lang { margin-left: auto; background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--label); padding: 3px 9px; cursor: pointer; font: inherit; font-size: 13px; }
+h1 { font-size: 22px; margin: 18px 0 6px; } h2 { font-size: 15px; color: var(--label); margin: 0 0 8px; text-transform: uppercase; letter-spacing: .06em; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin: 14px 0; }
+.card.off { opacity: .5; }
+ul { margin: 6px 0 0; padding-left: 20px; } li { margin: 3px 0; }
+.models { display: grid; gap: 8px; }
+.models label { display: flex; gap: 10px; align-items: center; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; background: var(--panel2); }
+.models label.dis { cursor: default; color: var(--dim); }
+.models small { color: var(--dim); margin-left: auto; text-align: right; }
+button { font: inherit; border-radius: 8px; padding: 11px 16px; cursor: pointer; border: 1px solid var(--line); background: var(--panel2); color: var(--text); }
+button.primary { background: var(--amber); color: #1a1206; border-color: var(--amber); font-weight: 600; width: 100%; }
+button:disabled { opacity: .45; cursor: default; }
+.msg { padding: 9px 12px; border-radius: 8px; background: var(--panel2); border-left: 3px solid var(--amber); margin: 10px 0 0; }
+.msg.err { border-left-color: var(--red); color: #ffd0c8; } .msg.ok { border-left-color: var(--ok); } .msg.warn { color: var(--amber2); }
+.dev { font-family: ui-monospace, "SF Mono", Consolas, monospace; color: var(--amber2); }
+.check { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; }
+.prog { height: 8px; background: var(--panel2); border-radius: 4px; overflow: hidden; margin: 12px 0 4px; }
+.prog i { display: block; height: 100%; width: 0; background: var(--amber); transition: width .2s; }
+.small { color: var(--dim); font-size: 13px; } a { color: var(--amber2); }
+#busy { position: fixed; left: 0; right: 0; top: 0; z-index: 9; padding: 12px 16px; background: var(--red); color: #fff; font-weight: 600; text-align: center; }
+body.writing main { padding-top: 70px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="busy" hidden data-t="busy"></div>
+<main>
+  <div class="top">
+    <div class="brand"><img src="pick.svg" alt="" width="24" height="24"><b>LIVEnPERF</b><span class="ver" id="ver"></span></div>
+    <button class="lang" id="lang"></button>
+  </div>
+  <h1 data-t="title"></h1>
+  <p data-t="lead"></p>
+  <div id="browser" class="msg err" hidden></div>
+
+  <section class="card" id="before">
+    <h2 data-t="beforeT"></h2>
+    <ul><li data-t="b1"></li><li data-t="b2"></li><li data-t="b3"></li><li data-t="b4"></li></ul>
+  </section>
+
+  <section class="card" id="step1">
+    <h2 data-t="s1"></h2>
+    <button id="connect" data-t="connect"></button>
+    <div id="found" class="msg" hidden></div>
+  </section>
+
+  <section class="card off" id="step2">
+    <h2 data-t="s2"></h2>
+    <p class="small" data-t="modelHelp"></p>
+    <div class="models" id="models"></div>
+    <label class="check" id="otherBox" hidden><input type="checkbox" id="other"><span id="otherT"></span></label>
+    <div id="modelMsg" class="msg" hidden></div>
+  </section>
+
+  <section class="card off" id="step3">
+    <h2 data-t="s3"></h2>
+    <button class="primary" id="go" disabled></button>
+    <div class="prog"><i id="bar"></i></div>
+    <div id="status" class="small"></div>
+    <div id="result" class="msg" hidden></div>
+  </section>
+
+  <p class="small"><a href="../editor/" data-t="editor"></a> · <a href="../manual/" data-t="manual"></a></p>
+  <p class="small" data-t="beta"></p>
+  <p class="small" data-t="credits"></p>
+</main>
+<script type="module" src="js/installer.js?v=@BUILD@"></script>
+</body>
+</html>
