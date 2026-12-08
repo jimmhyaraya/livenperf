@@ -14,10 +14,26 @@ import { FM6 } from "./fm6.js";
 const SMP_SLOTS = SMP_P.SLOTS;
 import { SoundEditor, groupsFor } from "./sound.js";
 
-export const EDITOR_VERSION = "0.6.3";
+export const EDITOR_VERSION = "0.6.4";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
-const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return s; };
+// the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
+// {fm1} where they mean the FM-1 itself)
+const UNIT = { en: "device", es: "equipo" };
+let unitName = null;
+function unitWords(s) {
+  if (Array.isArray(s)) return s.map(unitWords);
+  if (typeof s !== "string") return s;
+  const u = unitName || UNIT[lang] || UNIT.en, a = unitName ? "an " : "a ";
+  return s.replace(/\b([Aa])n FM-1/g, (_, c) => (c === "A" ? a[0].toUpperCase() + a.slice(1) : a) + u)
+    .replace(/^FM-1/, u[0].toUpperCase() + u.slice(1)).replace(/FM-1/g, u).replace(/\{fm1\}/g, "FM-1");
+}
+const T = (k, vars) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b); return unitWords(s); };
+// the connected unit's model: what it reports (USB), else its board (INFO: 0 the FM-1, 1 the SMK-37), with the version
+function unitOf(d, info) {
+  if (d && d.id && /^(FM-1|SMK-37 Pro|SMK-37 Elite)$/i.test(d.id.model)) return d.id.model;
+  return info && info.board === 1 ? "SMK-37" : "FM-1";
+}
 function h(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -61,7 +77,7 @@ function header() {
   for (const e of document.querySelectorAll("[data-t]")) e.textContent = T(e.dataset.t);
   $("bLang").textContent = T("lang");
   const s = $("status");
-  s.textContent = dev ? T("connectedTo", { name: dev.name }) : st.source === "file" ? T("fromFile") : T("notConnected");
+  s.textContent = dev ? T("connectedTo", { name: dev.label || dev.name }) : st.source === "file" ? T("fromFile") : T("notConnected");
   s.className = "pill" + (dev ? " on" : "");
   $("bOff").hidden = !dev;
   for (const id of ["bUsb", "bEmu", "bDemo"]) $(id).hidden = !!dev;
@@ -79,7 +95,7 @@ async function connect(how) {
   if (busy) return;
   busy = true; header();
   try {
-    const onLost = () => { dev = null; say(T("noDevice"), "err"); header(); };
+    const onLost = () => { dev = null; unitName = null; say(T("noDevice"), "err"); header(); };
     users = null;
     dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0 });
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
@@ -88,7 +104,7 @@ async function connect(how) {
   } catch (e) { dev = null; sayErr(e); }
   finally { busy = false; header(); }
 }
-function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); if (d0) d0.close(); }); dev = null; fadNames = null; users = null; say(""); render(); }
+function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); if (d0) d0.close(); }); dev = null; unitName = null; fadNames = null; users = null; say(""); render(); }
 async function read(force, keep = false) {
   if (!dev || busy) return;
   if (!force && st.dirty && !confirm(T("confirmRead"))) return;
@@ -96,6 +112,9 @@ async function read(force, keep = false) {
   busy = true; header(); sayK("reading"); progress(0);
   try {
     await st.read(dev.rq, progress, keep);
+    unitName = unitOf(dev, st.info);
+    const v = dev.id && dev.id.version >= 900 ? ` · LIVEnPERF ${Math.floor((dev.id.version % 100) / 10)}.${dev.id.version % 10}` : "";
+    dev.label = dev.id ? unitName + v : dev.name.includes(unitName) ? dev.name : `${unitName} · ${dev.name}`;
     const used = st.songs.filter((s) => s.used).length;
     if (st.bad.size) sayK("badObjects", { list: [...st.bad].map(objName).join(", ") }, "err");
     else sayK("readOk", { songs: used, set: st.setobj.set.slot.length }, "ok");

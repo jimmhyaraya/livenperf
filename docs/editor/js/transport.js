@@ -3,12 +3,33 @@
 //   usb:  an FM-1 over USB-MIDI (Web MIDI with SysEx: Chrome / Edge on a computer, Chrome on Android)
 //   emu:  the LIVEnPERF emulator (docs/emu) in another tab of this site, by postMessage
 //   demo: a simulated FM-1 in this page (js/mock.js), with Jim's set
-import { Link, splitFrames } from "./proto.js?v=3fb96af3";
-import { makeMockDevice } from "./mock.js?v=3fb96af3";
+import { Link, splitFrames } from "./proto.js?v=c58ae851";
+import { makeMockDevice } from "./mock.js?v=c58ae851";
 
 export const hasWebMidi = () => typeof navigator !== "undefined" && !!navigator.requestMIDIAccess;
 // the FM-1's own names first; the generic USB names (what some systems call it) only when none of those answers
-const FM1_PORT = /fm-1|fm1|m-vave|felucca|sloop|livenperf/i, GENERIC_PORT = /usb-midi|composite|sinco|clipper/i;
+const FM1_PORT = /fm-1|fm1|smk|m-vave|felucca|sloop|livenperf/i, GENERIC_PORT = /usb-midi|composite|sinco|clipper/i;
+
+// the model and version the unit reports to the update handshake ("SMK-37 Pro_909"), as the installer reads it; null
+// when nothing answers (an older firmware, another port). Only that query is sent: it changes nothing on the unit
+const HS_QUERY = [0xF0, 0x00, 0x32, 0x45, 0x00, 0x00, 0x00, 0x40, 0x7F, 0xF7];
+function unpack7(s) { const o = []; let a = 0, n = 0; for (const b of s) { a |= (b & 127) << n; n += 7; while (n >= 8) { o.push(a & 255); a >>>= 8; n -= 8; } } return o; }
+export function parseIdentity(pkt) {
+  if (!pkt || pkt[0] !== 0xF0 || pkt[pkt.length - 1] !== 0xF7) return null;
+  const d = unpack7(Array.from(pkt).slice(1, -1));
+  if (d.length !== 34 || d[0] !== 0 || d[1] !== 0x59 || d[2] !== 0x11) return null;
+  const txt = String.fromCharCode(...d.slice(6, 33)).replace(/\0+$/, ""), m = /^([^_]+)_(\d+)$/.exec(txt);
+  return m ? { text: txt, model: m[1], version: +m[2] } : null;
+}
+function identify(input, output) {
+  return new Promise((res) => {
+    const prev = input.onmidimessage;
+    const done = (v) => { clearTimeout(tm); input.onmidimessage = prev; res(v); };
+    const tm = setTimeout(() => done(null), 800);
+    input.onmidimessage = (e) => { const id = parseIdentity(e.data); if (id) done(id); else if (prev) prev(e); };
+    try { output.send(HS_QUERY); } catch { done(null); }
+  });
+}
 
 function linked(send, onPush) {
   const link = new Link(send, { timeout: 400, onPush });
@@ -31,7 +52,8 @@ export async function openUsb({ onPush, onLost } = {}) {
     try {
       await rq([1, []], { timeout: 500, retries: 3 });          // INFO: the first one that answers is the FM-1
       access.onstatechange = (e) => { if (e.port === input && e.port.state === "disconnected") { link.close(); onLost && onLost(); } };
-      return { name: input.name, rq, close: () => { link.close(); input.onmidimessage = null; access.onstatechange = null; } };
+      const id = await identify(input, output);
+      return { name: input.name, id, rq, close: () => { link.close(); input.onmidimessage = null; access.onstatechange = null; } };
     } catch { link.close(); input.onmidimessage = null; }
   }
   }

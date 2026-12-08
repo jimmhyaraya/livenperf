@@ -212,7 +212,7 @@ Object.assign(STR.en, {
   importMayNeed: "A sample, drum kit or FM6 patch sound plays what this unit has in that place.",
   importDrumsHas: "{name}: this song already has drums.", importFull: "{n} sound(s) did not fit: no free slot.", importNoDrumsUser: "Drum sounds cannot be USER sounds: they were left out.",
   soundBad: "{name}: damaged, left out.", soundNoEngine: "{name}: this firmware has no {engine} engine, left out.", soundNewerParams: "{name}: made with a newer firmware; parameters this one lacks were left out.",
-  soundPressure: "Pad pressure comes from an SMK-37: kept, but the FM-1 does not use it.",
+  soundPressure: "Pad pressure comes from an SMK-37: kept, but the {fm1} does not use it.",
   badSound: "This file is not a LIVEnPERF sound.", soundNewer: "This sound file is from a newer editor: reload the page to update it.",
 });
 Object.assign(STR.es, {
@@ -231,7 +231,7 @@ Object.assign(STR.es, {
   importMayNeed: "Un sonido de sample, kit de batería o patch FM6 suena con lo que este equipo tenga en ese lugar.",
   importDrumsHas: "{name}: esta canción ya tiene batería.", importFull: "{n} sonido(s) no cupieron: no hay espacio libre.", importNoDrumsUser: "Los sonidos de batería no pueden ser USER: se omitieron.",
   soundBad: "{name}: dañado, se omitió.", soundNoEngine: "{name}: este firmware no tiene el motor {engine}, se omitió.", soundNewerParams: "{name}: hecho con un firmware más nuevo; se omitieron parámetros que este no tiene.",
-  soundPressure: "La presión de pads viene de un SMK-37: se conserva, pero el FM-1 no la usa.",
+  soundPressure: "La presión de pads viene de un SMK-37: se conserva, pero el {fm1} no la usa.",
   badSound: "Este archivo no es un sonido de LIVEnPERF.", soundNewer: "Este archivo de sonido es de un editor más nuevo: recarga la página para actualizarlo.",
 });
 
