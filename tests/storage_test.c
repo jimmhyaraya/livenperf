@@ -127,7 +127,9 @@ int main(void)
                 int data = a >= 0x97000u && a + 4096u <= 0xA0000u, ups = a >= 0xDC000u && a + 4096u <= 0xE0000u;
                 int glob = a >= 0xFC000u && a + 4096u <= 0xFF000u, fm6 = a >= 0xE5000u && a + 4096u <= 0xE7000u;
                 int songs = o >= OBJ_SETLIST && a >= 0xE7000u && a + 4096u <= 0xFB000u;   /* LIVEnPERF: USR4's old area */
-                inside &= (data || ups || glob || fm6 || songs) && !(a & 0xFFFu);
+                int pats = o == OBJ_PATS && (a == 0xFB000u || a == 0xDB000u);   /* (0.9: the pattern bank: past USR4's
+                                                                    * old area, and the top of USR3, cut to 76 KiB) */
+                inside &= (data || ups || glob || fm6 || songs || pats) && !(a & 0xFFFu);
                 for (o2 = 0; o2 < OBJ_COUNT; o2++)
                     for (c2 = 0; c2 < 2u; c2++)
                         if ((o2 != o || c2 != c) && st_sector(o2, c2) == a)

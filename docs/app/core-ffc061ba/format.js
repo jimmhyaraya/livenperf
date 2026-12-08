@@ -8,6 +8,7 @@ export const LNP = {
   SND: 7, PER_BANK: 3, BANKS: 9, SONGS: 27, SETMAX: 32, SCN: 8, UGR: 8, UGRL: 6, PA0: 11, PA: 13,
   USED: 0xA6, VER: 2, SET_MAGIC: 0x3154534C, NONE: 0xFF, SCN_USED: 0x5C, PED_OK: 0xA5, EXT_OK: 0x5E, PED_OFF: 0x80,
   UP_PMAX: 72, ARP_PATN: 16,
+  NREF: 9, SNDS: 16, REF_NONE: 0, REF_FAC: 1, REF_USR: 2,   // (0.7) sounds 8..16 of a song, by reference (lnp_ref_t)
   SONG_SIZE: 1280, SND_SIZE: 156, SCN_SIZE: 16, UGR_SIZE: 32, BANK_SIZE: 3840,
   // lnp_setobj_t: set, scn, ugr (7.2), ped (8), ext (v0.3)
   SETOBJ: { set: 0, scn: 40, ugr: 3496, ped: 3752, ext: 3764, size: 3772, rmt: 3772, sizeRmt: 3828, fad: 3828, sizeFad: 3840 },
@@ -19,7 +20,7 @@ export const LNP = {
 // offsets inside the structs (checked by test/layout.mjs)
 export const OFF = {
   snd: { kind: 0, engine: 1, preset: 2, user: 3, name: 4, p: 12 },
-  song: { used: 0, ver: 1, np: 2, root: 3, scale: 4, sig: 5, bpm: 8, swing: 10, name: 12, snd: 32, pat: 1124, plen: 1236 },
+  song: { used: 0, ver: 1, np: 2, root: 3, scale: 4, sig: 5, bpm: 8, swing: 10, name: 12, pref: 24, snd: 32, pat: 1124, plen: 1236, ref: 1243 },   // (pref: 0.9, each sound's bank pattern, 1 + slot; kept as is)
   set: { magic: 0, n: 4, rsv: 5, slot: 8 },
   scn: { used: 0, snd: 1, drum: 4, arp: 5, dry: 8, name: 9, col: 15 },
   ugr: { len: 0, div: 1, lane: 2, row: 8 },
@@ -85,6 +86,11 @@ export function decodeSong(b, slot) {
     const plen = Math.min(b[O.plen + k], LNP.ARP_PATN);
     s.pat.push(Array.from(b.subarray(O.pat + k * LNP.ARP_PATN, O.pat + k * LNP.ARP_PATN + plen)));
   }
+  // (0.7) sounds 8..16: {kind 0 none / 1 factory (a engine, b preset) / 2 user (a slot)}; read only in a v2 song (lnp_snd_kind)
+  s.ref = Array.from({ length: LNP.NREF }, (_, i) => {
+    const o = O.ref + 4 * i;
+    return s.ver === LNP.VER && b[o] <= LNP.REF_USR ? { kind: b[o], a: b[o + 1], b: b[o + 2] } : { kind: 0, a: 0, b: 0 };
+  });
   return s;
 }
 // a song stored with fewer parameters (np 71, before 0.6's P_AT) -> np (lnp_parts.c, by count as user presets): the first
@@ -126,6 +132,7 @@ export function encodeSong(s) {
     pat.forEach((n, i) => { b[O.pat + k * LNP.ARP_PATN + i] = n & 255; });   // (a note 0..127; 0x80 | n a tie, 0xC0 | n a rest of n steps)
     b[O.plen + k] = pat.length;
   });
+  if (s.ref && b[O.ver] === LNP.VER) s.ref.forEach((r, i) => { const o = O.ref + 4 * i; b[o] = r.kind; b[o + 1] = r.kind ? r.a : 0; b[o + 2] = r.kind === LNP.REF_FAC ? r.b : 0; });
   return b;
 }
 export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(x) || 0)));
