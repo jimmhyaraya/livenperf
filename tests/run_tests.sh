@@ -223,6 +223,8 @@ run "the editor protocol and the other inputs (USB / TRS MIDI, damaged flash) fu
 # LIVEnPERF on the SMK-37 Pro (BOARD_SMK37): the flash map never reaches the head, BTIF / USRTRIM, USR, key_mac (DevOps)
 $CC -O2 -DBOARD_SMK37=1 -Ifirmware/hal -Ifirmware/src -o "$OUT/smk_flash_test" tests/smk_flash_test.c
 run "SMK-37 Pro flash map: allow-lists never reach the head, BTIF/USRTRIM, USR, key_mac; songs in 0xC2000-0xD5FFF" "$OUT/smk_flash_test"
+$CC -O2 -DBOARD_SMK37=1 -Ifirmware/hal -Ifirmware/src -o "$OUT/ldr_mirror_test" tests/ldr_mirror_test.c
+run "SMK update loader: an older app's update record copied to the stock 016 place (0xBEF00)" "$OUT/ldr_mirror_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm
 # the CPU budget: counted by the kernel on macOS; elsewhere under callgrind when valgrind is there (exact, ~45 s;
 # SKIP_CPU_VALGRIND=1 to time instead, which is only a rough check)

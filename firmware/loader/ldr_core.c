@@ -132,6 +132,34 @@ static int ldr_sector(uint32_t s, const uint8_t *sec, uint8_t *cur)
     return -11;                                          /* verify failed twice */
 }
 
+#ifdef OTA_RES2
+/* the SMK (2026-12-08): an app before 0.8 wrote the flash record only at OTA_RES (0xBFF00), which the SPL may not
+ * read; before the app start is blanked, the record is copied to OTA_RES2 (0xBEF00, the stock 016 app's place) when
+ * that sector is still empty (this loader, staged at OTA_AREA, ends below it), so a cut in this very update resumes */
+static void ldr_record_mirror(void)
+{
+    uint8_t r[112], e[256];
+    uint32_t i, k;
+    if (ldr_fread(OTA_RES, r, sizeof r) || ota_rd16(r + 6) != 0x5441u || !ota_rd16(r) ||
+        ota_rd16(r) != ota_crc16(r + 2, 78, 0))
+        return;
+    for (k = OTA_RES2 & ~0xFFFu; k < (OTA_RES2 & ~0xFFFu) + 0x1000u; k += sizeof e) {
+        if (ldr_fread(k, e, sizeof e))
+            return;
+        for (i = 0; i < sizeof e; i++)
+            if (e[i] != 0xFFu)
+                return;                                  /* (a record there already, or anything else: left) */
+    }
+    for (k = 0; k < sizeof r; k += i) {                  /* (in the 256-byte pages' bounds) */
+        i = 256u - ((OTA_RES2 + k) & 0xFFu);
+        if (i > sizeof r - k)
+            i = sizeof r - k;
+        if (ldr_prog(OTA_RES2 + k, r + k, i))
+            return;
+    }
+}
+#endif
+
 static int ldr_pass(void)
 {
     static uint8_t hdr[0x400], sec[0x1000], cur[0x1000];
@@ -160,6 +188,9 @@ static int ldr_pass(void)
             return -7;
         crc = ota_crc16(sec, 512, crc);
     }
+#ifdef OTA_RES2
+    ldr_record_mirror();
+#endif
     /* 3. app area, sector by sector; the first app sector last: erased before any other sector changes and
      *    written only once the whole package checked out, so a cut (power, cable) always leaves a blank app
      *    start, and with it the SPL runs the loader from the flash record at the next power-on, not a half

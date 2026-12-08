@@ -227,7 +227,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   - (2026-12-08, the Elite's cut install) loader/ldr_core.c: the first app sector (0x4000) erased before any other
     changes and written last, after the package's CRC (ldr_sector), so a cut leaves a blank app start and the SPL
     runs the loader from the flash record; ota.c (SMK only): the record also at 0xBEF00 (OTA_RES2, the stock 016
-    app's place) when the staged loader ends below it. tests/ldr_test.c: cuts at 7 points.
+    app's place) when the staged loader ends below it; the loader copies an older app's 0xBFF00 record there
+    (ldr_record_mirror). tests/ldr_test.c: cuts at 7 points; tests/ldr_mirror_test.c.
   - panel.c / ui_input.c / lnp_stage.c: 18 buttons and 8 encoders (FM1_NBTN, FM1_NENC; the SMK's default map), one
     LED byte per id (led_put / led_clr). lnp_test.c: the SMK's controls in TEST.
   - (Jim 2026-12-08, on the Pro) the controls where the FM-1 has them: panel.c PANEL_DEFAULT ("LNS3"): PATCH HOME and PARA SAVE as the FM-1's, BT EDIT, the rest as printed; K1-K4 the
