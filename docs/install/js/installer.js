@@ -5,8 +5,8 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=894d9318";
-import { checkPackage, modelOf } from "./pkg.js?v=894d9318";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=8697ca9c";
+import { checkPackage, modelOf } from "./pkg.js?v=8697ca9c";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -30,6 +30,9 @@ const T = {
     go: (v, m) => `Install LIVEnPERF ${v} on the ${m}`, goResume: (m) => `Finish the interrupted update (${m})`,
     assisted: "Not available here yet: on this model, an install cut off halfway cannot be recovered from the browser. Install it only with assistance (see the manual).",
     soon: "only with assistance",
+    betaT: "Beta testers wanted: LIVEnPERF is new firmware. Install it, play it, and tell us what you find.",
+    xiaoWarn: (m) => `Beta. Keep the ${m} connected until the install finishes. If an install on an SMK-37 is cut off halfway, recovering the keyboard needs the XIAO rescue cable (a Seeed XIAO RP2040, a few dollars): it is recommended to have one.`,
+    xiaoLink: "Recovery", xiaoAck: "I understand, and I know where the recovery guide is.",
     found: (t) => `Found: <span class="dev">${t}</span>`,
     foundOurs: "It runs LIVEnPERF (or SLOOP on an FM-1): it will be updated with the package for its model.",
     foundStock: "It runs another firmware (factory or third party). Choose the model in your hands.",
@@ -79,6 +82,9 @@ const T = {
     go: (v, m) => `Instalar LIVEnPERF ${v} en el ${m}`, goResume: (m) => `Terminar la actualización interrumpida (${m})`,
     assisted: "Todavía no disponible aquí: en este modelo, una instalación cortada a medias no se puede recuperar desde el navegador. Instálalo solo con asistencia (ver el manual).",
     soon: "solo con asistencia",
+    betaT: "Se buscan beta testers: LIVEnPERF es un firmware nuevo. Instálalo, tócalo y cuéntanos lo que encuentres.",
+    xiaoWarn: (m) => `Beta. Mantén el ${m} conectado hasta que termine la instalación. Si una instalación en un SMK-37 se corta a medias, recuperar el teclado requiere el cable de rescate XIAO (una Seeed XIAO RP2040, de pocos dólares): se recomienda tener uno.`,
+    xiaoLink: "Recuperación", xiaoAck: "Entiendo, y sé dónde está la guía de recuperación.",
     found: (t) => `Encontrado: <span class="dev">${t}</span>`,
     foundOurs: "Tiene LIVEnPERF (o SLOOP en un FM-1): se actualizará con el paquete de su modelo.",
     foundStock: "Tiene otro firmware (de fábrica o de terceros). Elige el modelo que tienes en las manos.",
@@ -131,6 +137,7 @@ function render() {
   $("lang").textContent = t("other");
   for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);
   if (manifest) $("ver").textContent = "v" + manifest.version;
+  $("betaBox").hidden = !(manifest && manifest.beta);
   renderModels();
   renderFound();
   if (lastStatus) $("status").textContent = t(...lastStatus);
@@ -193,7 +200,7 @@ function renderModels() {
     const r = document.createElement("input");
     r.type = "radio"; r.name = "model"; r.value = key; r.checked = chosen === key;
     r.disabled = writing || !dev || devKind() === "foreign" || (fixed && fixed !== key);
-    r.onchange = () => { chosen = key; $("other").checked = false; check(); };
+    r.onchange = () => { chosen = key; $("other").checked = false; $("ack").checked = false; check(); };
     lab.append(r, document.createTextNode(m.name));
     if (!m.enabled) { const s = document.createElement("small"); s.textContent = t("soon"); lab.append(s); }
     if (r.disabled) lab.classList.add("dis");
@@ -222,6 +229,15 @@ function check() {
     if (!$("other").checked) why = "";
   }
   if (!why && m && !m.enabled) { why = t("assisted"); warn = true; }
+  const wb = $("warnBox");
+  wb.hidden = !(why === null && m && m.enabled && m.warn === "xiao");
+  if (!wb.hidden) {
+    $("warnT").textContent = t("xiaoWarn", m.name);
+    $("warnLink").textContent = t("xiaoLink");
+    $("warnLink").href = (manifest.recovery || {})[lang] || "../manual/";
+    $("ackT").textContent = t("xiaoAck");
+    if (!$("ack").checked) why = "";
+  }
   msg.hidden = !why;
   msg.className = "msg" + (warn ? " warn" : " err");
   msg.textContent = why || "";
@@ -236,7 +252,7 @@ function check() {
 async function connect() {
   $("connect").disabled = true;
   showResult(null); setStatus(null); bar(0);
-  dev = null; chosen = null; $("other").checked = false;
+  dev = null; chosen = null; $("other").checked = false; $("ack").checked = false;
   $("found").hidden = false; $("found").className = "msg"; $("found").textContent = t("searching");
   try {
     if (!access) {
@@ -350,6 +366,7 @@ $("lang").onclick = () => { lang = lang === "es" ? "en" : "es"; localStorage.set
 $("connect").onclick = connect;
 $("go").onclick = install;
 $("other").onchange = check;
+$("ack").onchange = check;
 
 (async () => {
   try { manifest = await (await fetch("packages.json", { cache: "no-cache" })).json(); } catch (_) { manifest = null; }

@@ -111,6 +111,8 @@ function fakeMidi(cfg) {
 const base = JSON.parse(fs.readFileSync(path.join(HERE, "packages.json"), "utf8"));
 const allOn = JSON.parse(JSON.stringify(base));
 for (const p of Object.values(allOn.models)) p.enabled = true;
+const offSmk = JSON.parse(JSON.stringify(base));
+offSmk.models.pro.enabled = offSmk.models.elite.enabled = false;
 const badSha = JSON.parse(JSON.stringify(base));
 badSha.models.fm1.sha256 = "0".repeat(64);
 
@@ -120,7 +122,7 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_907", 
 
 (async () => {
   const browser = await chromium.launch();
-  const sites = { base: site(base), all: site(allOn), bad: site(badSha) };
+  const sites = { base: site(base), all: site(allOn), off: site(offSmk), bad: site(badSha) };
   const srv = {};
   for (const [k, d] of Object.entries(sites)) srv[k] = await serve(d);
   const url = (k, q = "") => `http://127.0.0.1:${srv[k].address().port}/index.html${q}`;
@@ -166,14 +168,24 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_907", 
     await ctx.close();
   }
   {   /* the SMK while off in the manifest: never installable here */
-    const { page, ctx } = await open("base", [{ ...PRO, identity: "SMK-37 Pro_016", name: "SMK-37 Pro" }]);
+    const { page, ctx } = await open("off", [{ ...PRO, identity: "SMK-37 Pro_016", name: "SMK-37 Pro" }]);
     await connect(page);
     await pick(page, "pro");
     ok(await page.isDisabled("#go") && /assistance/.test(await text(page, "#modelMsg")), "SMK-37 Pro, SMK off in the manifest: Install off, 'with assistance'");
     await pick(page, "fm1");
     ok(await page.isDisabled("#go") && /not an FM-1/.test(await text(page, "#modelMsg")), "an SMK-37 with FM-1 chosen: refused (not an FM-1)");
-    const served = fs.readdirSync(path.join(sites.base, "firmware"));
-    ok(true, `(test site serves ${served.length} files; the published site only the enabled ones)`);
+    await ctx.close();
+  }
+  {   /* the published manifest: the Pro with its warning, installed once acknowledged */
+    const { page, ctx } = await open("base", [{ ...PRO, identity: "SMK-37 Pro_016", name: "SMK-37 Pro" }]);
+    await connect(page);
+    await pick(page, "pro");
+    ok(await page.isDisabled("#go") && await page.isVisible("#warnBox") && await page.isHidden("#modelMsg"), "SMK-37 Pro (published manifest): the XIAO warning, Install off until acknowledged");
+    await page.check("#ack");
+    await page.click("#go");
+    await finish(page);
+    const u = await page.evaluate(() => window.__units[0]);
+    ok(/SMK-37 Pro_907/.test(await text(page, "#result")) && u.bad === 0, "installed: the unit runs SMK-37 Pro_907");
     await ctx.close();
   }
   {   /* an FM-1 with an SMK model chosen: refused */
@@ -189,7 +201,10 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_907", 
     await pick(page, "elite");
     ok(await page.isDisabled("#go") && await page.isVisible("#otherBox"), "an Elite reporting Pro: Install off until the label is confirmed");
     await page.check("#other");
-    ok(!(await page.isDisabled("#go")), "label confirmed: Install on");
+    ok(await page.isDisabled("#go") && /XIAO RP2040/.test(await text(page, "#warnBox")) && /manual\/#recovery/.test(await page.getAttribute("#warnLink", "href")),
+      "label confirmed: the beta warning (XIAO, recovery guide link) still holds Install");
+    await page.check("#ack");
+    ok(!(await page.isDisabled("#go")), "warning acknowledged: Install on");
     await page.click("#go");
     await finish(page);
     const u = await page.evaluate(() => window.__units[0]);
@@ -258,7 +273,7 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_907", 
   }
   {   /* Spanish when chosen, English by default; 390 px */
     const { page, ctx } = await open("base", [{ ...FM1, identity: "FM-1_015", name: "FM-1" }], { ctx: { viewport: { width: 390, height: 800 } } });
-    ok((await text(page, "h1")) === "Install LIVEnPERF", "English by default");
+    ok((await text(page, "h1")) === "Install LIVEnPERF" && /Beta testers wanted/.test(await text(page, "#betaBox")), "English by default; the beta testers note");
     await page.click("#lang");
     await connect(page);
     await pick(page, "fm1");
