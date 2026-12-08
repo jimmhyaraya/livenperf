@@ -2,42 +2,44 @@
 
 <h1 align="center">LIVEnPERF</h1>
 
-<p align="center"><b>Live-performance firmware for the M-VAVE FM-1.</b><br>
-Songs, parts, a setlist and one-gesture changes: the FM-1 as an instrument in the band.</p>
+<p align="center"><b>Live-performance firmware for the M-VAVE FM-1, SMK-37 Pro and SMK-37 Elite.</b><br>
+A setlist, songs with their own sounds and a SHOW mode: the keyboard as an instrument in the band.</p>
 
 <p align="center">
+<a href="https://jimmhyaraya.github.io/livenperf/"><b>Site</b></a> ·
 <a href="https://jimmhyaraya.github.io/livenperf/emu/"><b>Try it in the emulator</b></a> ·
+<a href="https://jimmhyaraya.github.io/livenperf/install/">Installer (beta)</a> ·
 <a href="https://jimmhyaraya.github.io/livenperf/manual/">Manual (EN)</a> ·
 <a href="https://jimmhyaraya.github.io/livenperf/manual/es/">Manual (ES)</a> ·
 <a href="https://jimmhyaraya.github.io/livenperf/editor/">Web editor</a>
 </p>
 
-> [!WARNING]
-> **LIVEnPERF is NOT approved for real FM-1 hardware yet. Do not install it.**
-> There is no installer. Please do not flash any build from this repository onto your FM-1.
-> We want to release LIVEnPERF responsibly. We are building an automated test suite that runs on a real FM-1, covering errors, installation and going back, and performance. It will run in iterations, and the firmware file will be published only when a build passes it and is verified on real hardware.
-> You can try LIVEnPERF safely in the web emulator: https://jimmhyaraya.github.io/livenperf/emu/
+> [!IMPORTANT]
+> **Public beta.** LIVEnPERF 0.7 is open to beta testers on the FM-1, the SMK-37 Pro and the SMK-37 Elite. It is unofficial firmware, installed at your own risk.
+> With the unit connected from start to finish, the 7 installations done on the Pro and the Elite all finished well; the one failure came from unplugging the keyboard halfway through writing. Keep the unit connected until the installer says it has finished.
+> It is recommended to have a rescue cable at hand (a Seeed XIAO RP2040 with [FM-1 Transporter](https://github.com/kurogedelic/FM-1-transporter)). The manual explains [how to recover a unit](https://jimmhyaraya.github.io/livenperf/manual/#recovery).
+> Bug reports are welcome in [Issues](https://github.com/jimmhyaraya/livenperf/issues).
 
 ## What it is
 
-LIVEnPERF reshapes the FM-1 for playing live rather than sequencing:
+LIVEnPERF reshapes the FM-1 and the SMK-37 for playing live rather than sequencing:
 
-- **Setlist > song > parts > sounds**, in one fixed tree. HOME goes up a level, SAVE goes in.
+- **Setlist > song > sounds**, in one fixed tree. HOME goes up a level, SAVE goes in. 16 sounds per song.
+- **Optional parts.** The PART function is off from the factory, and LIVEnPERF works as if each song had a single part. It is turned on in GLO > LIVE TIMING, KNOB 3 PARTS.
 - **REH and SHOW modes.** In SHOW nothing is written to memory: every control is a performance gesture.
 - **Quantized part and song changes**, count-in, fills and endings, on the bar.
 - **Hands on stage:** PUNCH, DROP and LATCH, plus four performance knobs (FILTER, SPACE, DUST, PUNCH effect).
-- **MIDI pedalboard** on the TRS input: 13 actions, each mapped to a CC or a note, with LEARN.
-- **MIDI remote:** another keyboard or controller works the FM-1's buttons and knobs, from the factory map or with LEARN.
+- **MIDI pedalboard** (on the FM-1's TRS input, or over USB MIDI): 13 actions, each mapped to a CC or a note, with LEARN.
+- **MIDI remote:** another keyboard or controller works the unit's buttons and knobs, from the factory map or with LEARN.
 - **PAT** (riffs of fixed notes) and **LINK** (up to three tracks layered into one sound).
-- **Web editor** to set up the setlist, songs, parts and pedal map from a computer.
+- **SMK-37 Pro and Elite:** pads for setlist songs, notes or the song's sounds; faders with pickup; pad pressure per sound.
+- **Web editor** to set up the setlist, songs, sounds and pedal map from a computer, and a **Companion app**.
 
 Everything is described in the [manual](https://jimmhyaraya.github.io/livenperf/manual/), in English and Spanish.
 
 ## Status
 
-The firmware and the web editor have been reviewed and tested in the emulator. LIVEnPERF is not approved for real FM-1 hardware yet.
-
-We want to release LIVEnPERF responsibly. We are building an automated test suite that runs on a real FM-1, covering errors, installation and going back, and performance. It will run in iterations, and the firmware file will be published only when a build passes it and is verified on real hardware. The approved build will be announced here.
+Version 0.7 is a public beta. It has been tested in the emulator and on real SMK-37 Pro and Elite units (installation, latency, pads, faders and pressure). Installing is described step by step in the [manual](https://jimmhyaraya.github.io/livenperf/manual/#install).
 
 ## Credits and license
 
