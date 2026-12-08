@@ -6,6 +6,7 @@
 //   11 your theme                       2..5 SLOOP's projects A..D (kept from the SLOOP firmware)
 //   6, 7 the user preset banks          8 the FM6 patch bank           9 the SYN drum kits
 //   32..34 the sample slots USR1..3     40 the setlist                 41..49 the song banks
+//   51 the pattern and groove bank (0.9: 24 patterns of 80 B, 8 grooves; 0 B while there is none: then not written back)
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
 import { LNP, encodeSetobj, decodeSetobj } from "./format.js";
@@ -16,7 +17,7 @@ const SONGS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);   
 // in the order they are written back: sounds before the songs that use them, the songs' banks before the setlist,
 // the theme before the settings (the settings say whether it is shown: editor.c ed_bk_commit), the samples last (the slowest)
 export const GROUPS = [
-  { key: "gSongs", ids: [...SONGS, LNP.OBJ_SETLIST], on: true },
+  { key: "gSongs", ids: [51, ...SONGS, LNP.OBJ_SETLIST], on: true },   // (51 before the songs whose pref[] names its patterns)
   { key: "gSounds", ids: [6, 7, 8, 9, 50], on: true },   // (50: the LIBRARY favourites, after the presets they name)
   { key: "gSamples", ids: [32, 33, 34], on: true },
   { key: "gProjects", ids: [2, 3, 4, 5], on: false },
@@ -83,6 +84,7 @@ export async function restore(rq, m, keys, progress = () => {}) {
     if (!want.has(10)) { const d = new Uint8Array(40); d.set([1, 2, 3, 10, 2], 32); want.set(10, d); }
     if (!want.has(11)) want.set(11, new Uint8Array(0));
   }
+  if (want.has(51) && !want.get(51).length) want.delete(51);   // (no bank in the backup: the unit's stays)
   const ids = ORDER.filter((k) => keys.includes(k)).flatMap((k) => GROUPS.find((g) => g.key === k).ids).filter((id) => want.has(id));
   const total = ids.reduce((s, id) => s + Math.max(0, want.get(id).length - (isSample(id) ? SMP.DATA_OFF : 0)), 0) || 1;
   let done = 0;
