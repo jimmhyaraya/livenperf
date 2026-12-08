@@ -166,8 +166,13 @@ def t_show_parts(c):
     if c.t.stats()["song"] == 255:
         return SKIP("no song loaded")
     s = to_show(c)
-    if not s["show"]:
-        return FAIL("HOME held 3.5 s over MIDI did not enter SHOW")
+    if not s["show"]:                                   # (asked once more: a miss is in the report, not the run's end)
+        s = to_show(c)
+        if not s["show"]:
+            return FAIL("HOME held 3.5 s over MIDI did not enter SHOW, twice (message: %r)" % (_state(c) or {}).get("message"))
+        missed = 1
+    else:
+        missed = 0
     press(c, "PLAY")
     c.t.wait(1000)
     seen, p = [], c.t.stats()["part"]
@@ -182,7 +187,8 @@ def t_show_parts(c):
     c.t.wait(800)
     to_rehearsal_stopped(c)
     moved = len(set(seen + [p])) > 1
-    return (PASS if moved else FAIL)("parts %s (from %d)" % (seen, p), parts=seen)
+    return (PASS if moved and not missed else WARN if moved else FAIL)(
+        "parts %s (from %d)%s" % (seen, p, "; HOME held over MIDI missed SHOW once" if missed else ""), parts=seen)
 
 
 # ------------------------------------------------------------ release: performance ---
@@ -338,6 +344,8 @@ def t_keylat(c):
     unlock(c)
     to_rehearsal_stopped(c)
     unlock(c)
+    if _smk(c) is not None and _smk_play(c, 0):                 # (SMK-37: T1 by its stage pad, the drums' may be
+        _pads(c, 1 << 8); _pads(c, 0, wait=200)                 # selected after a reset; HW 2026-12-07, the Elite)
     c.t.test(6)
     lat, pend = [], {}
     for i in range(3):

@@ -177,6 +177,23 @@ int main(void)
         frames(1);
     CHECK(!(remote_lbl & 3u) && i > 200u && i < 400u, "rehearsal: FX and SEL let go 5 s after Show left (%u frames)",
           (unsigned)i);
+    /* HW 2026-12-07 (the Elite): HOME over MIDI held 3.4 s while the main loop was held 0.7 s (a flash write) when it
+     * came: timed from the messages, Show all the same */
+    midi_in_q[mi_w % MQ] = 0xBu | 0xB0u << 8 | 108u << 16 | 127u << 24;
+    mi_w++;
+    audio_blocks(1);                                     /* (the message taken by the audio side, the UI not run) */
+    fm1_ms += 700;
+    for (i = 0; i < 170u; i++)
+        frames(1);
+    midi(0xB0u, 108u, 0u);
+    frames(5);
+    CHECK(lnp_show, "HOME over MIDI 3.4 s, the first 0.7 s unseen by the main loop: Show");
+    midi(0xB0u, 108u, 127u);
+    for (i = 0; i < 220u; i++)
+        frames(1);
+    midi(0xB0u, 108u, 0u);
+    frames(5);
+    CHECK(!lnp_show, "and back: rehearsal");
 
     {   /* USB gone while held (App Developer): in Show FX / SEL let go at once, the pedal's PUNCH / DROP too */
         uint8_t c0 = usb.config;

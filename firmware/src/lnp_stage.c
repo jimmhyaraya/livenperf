@@ -447,9 +447,17 @@ UI_SMALL static int lnp_home_poll(void)
 {
     uint32_t down = (fm1_in.buttons >> panel.btn[B_HOME]) & 1u, rm = lnp_home_rm;
     int32_t held = lnp_home_t0 ? (int32_t)(fm1_ms - lnp_home_t0) : 0;
-    if (down && ((fm1_remote_btn >> panel.btn[B_HOME]) & 1u))
-        lnp_home_rm = 1;                                 /* (held over MIDI: the mode only at its let-go, after 3 s and */
-    if (!down) {                                         /* before the 5 s a stuck one is let go at: R1, lnp_rmt.c) */
+    /* held over MIDI: the mode only at its let-go, after 3 s and before the 5 s a stuck one is let go at (R1, lnp_rmt.c);
+     * timed from the messages as they came in (lnp_rbt, lnp_rhup: the audio side), so a main loop held up by a flash
+     * write does not shorten it (HW 2026-12-07, the Elite) */
+    if (down && ((fm1_remote_btn >> panel.btn[B_HOME]) & 1u)) {
+        if (!lnp_home_rm && lnp_rbt[B_HOME])
+            lnp_home_t0 = lnp_rbt[B_HOME];
+        lnp_home_rm = 1;
+    }
+    if (!down) {
+        if (rm && lnp_rhup && lnp_home_t0)
+            held = (int32_t)(lnp_rhup - lnp_home_t0);
         lnp_home_t0 = 0;
         lnp_home_rm = 0;
         if (rm && !lnp_home_fired && held >= (int32_t)LNP_HOLD_MS && held < 5000) {

@@ -110,6 +110,7 @@ static volatile uint32_t lnp_rmap[8];                   /* the codes a control h
 static volatile int16_t lnp_rsteps[7];                  /* the knobs' steps, by panel.c's role (lnp_on_enc) */
 static volatile uint8_t lnp_rlast[7], lnp_rdv[4];       /* ABS: the last value; the direct ones: value + 0x80 when new */
 static volatile uint32_t lnp_rlast_t[7], lnp_rbt[14];   /* ABS: its time; when each button went down */
+static volatile uint32_t lnp_rhup;                       /* HOME let go over MIDI: when (fm1_ms | 1, the ISR; 0: down) */
 static volatile uint16_t lnp_rtrs;                 /* the buttons held from TRS (USB gone: still held, Auditor P2) */
 static uint32_t lnp_rkey[4];                            /* the notes taken as keys at their note-on (the ISR's): their */
                                                         /* note-off follows, whatever the mode is by then */

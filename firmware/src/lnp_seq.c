@@ -355,8 +355,12 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
         if (v >= 64u && !((remote_lbl >> i) & 1u)) {
             lnp_rbt[i] = fm1_ms | 1u;
             lnp_rtrs = (uint16_t)(lnp_msrc ? lnp_rtrs | 1u << i : lnp_rtrs & ~(1u << i));   /* (its origin: P2) */
+            if (i == 6u)
+                lnp_rhup = 0;                             /* (HOME, panel.c B_HOME: its hold timed here, lnp_home_poll) */
         } else if (v < 64u) {
             lnp_rtrs &= (uint16_t)~(1u << i);
+            if (i == 6u && ((remote_lbl >> i) & 1u))
+                lnp_rhup = fm1_ms | 1u;
         }
         remote_cc(i, v);
     } else if (i < LNP_RC_FLT) {                          /* a knob: steps, by panel.c's role (EN_*: SELECT 0, ALGORITHM */
