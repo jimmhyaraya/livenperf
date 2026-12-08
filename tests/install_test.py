@@ -191,6 +191,8 @@ def cli(args, dev, answer=True, model="fm1"):
     old, sys.stderr = sys.stderr, err
     try:
         rc = I.main(args, backend=dev, out=out, ask=lambda _p: answer)
+    except SystemExit as e:                             # (argparse: a usage error)
+        rc = e.code
     finally:
         sys.stderr = old
     return rc, out.getvalue(), err.getvalue()
@@ -346,6 +348,16 @@ def models():
     dev = FakeFM1(image)
     rc, out, err = cli([pkgfile("plain.fwsc", package(marker=False)), "--yes", "--uboot", "--force"], dev)
     ok(rc == 2 and I.UBOOT not in dev.sent, "--uboot with a package without our loader -> exit 2, no key")
+    dev = FakeFM1(image)
+    rc, out, err = cli([p, "--yes", "--stop-at-loader"], dev)
+    ok(rc == 0 and dev.upgrades == 1 and I.UBOOT not in dev.sent and dev.identity.startswith("ota-")
+       and "stopped at the update loader" in out, "--stop-at-loader: step 1 only, the loader left waiting, no UBOOT")
+    dev = FakeFM1(image, identity="ota-FM-1_900", name="Felucca Update")
+    rc, out, err = cli([p, "--yes", "--stop-at-loader"], dev)
+    ok(rc == 0 and dev.upgrades == 0 and dev.served == 0, "--stop-at-loader in our loader: nothing served")
+    dev = FakeFM1(image)
+    rc, out, err = cli([p, "--yes", "--stop-at-loader", "--uboot"], dev)
+    ok(rc == 2 and dev.sent == [], "--stop-at-loader with --uboot -> usage error, no MIDI")
 
 
 def against_js():
