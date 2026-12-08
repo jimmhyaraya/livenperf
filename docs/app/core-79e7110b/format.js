@@ -10,8 +10,9 @@ export const LNP = {
   UP_PMAX: 72, ARP_PATN: 16,
   SONG_SIZE: 1280, SND_SIZE: 156, SCN_SIZE: 16, UGR_SIZE: 32, BANK_SIZE: 3840,
   // lnp_setobj_t: set, scn, ugr (7.2), ped (8), ext (v0.3)
-  SETOBJ: { set: 0, scn: 40, ugr: 3496, ped: 3752, ext: 3764, size: 3772, rmt: 3772, sizeRmt: 3828 },
+  SETOBJ: { set: 0, scn: 40, ugr: 3496, ped: 3752, ext: 3764, size: 3772, rmt: 3772, sizeRmt: 3828, fad: 3828, sizeFad: 3840 },
   // (the MIDI remote's map, rmt[56] after ext: kept byte for byte, the editor does not edit it yet)
+  // (V5: the SMK-37's faders, fad[12] after rmt, packed: 3,840 B is the storage's payload; the same object on the FM-1, unused)
   // backup object ids (contract v1 as agreed with the firmware, 2026-12-05: 40 the setlist, 41 + b song bank b)
   OBJ_SETLIST: 40, OBJ_SONG0: 41,
 };
@@ -25,6 +26,34 @@ export const OFF = {
 };
 
 export const SND_KIND = ["EMPTY", "PART", "DRUM"];
+// the SMK-37's faders (lnp_setobj_t fad[12], V5, lnp_song.c LNP_FD_CODE / LNP_FD_ARG): position i = A1..A4, B1..B4.
+//   fad[i] bits 0-4 its code (0: the factory's), bits 5-7 its number's bits 0-2; fad[8 + i/2] its bits 3-6 (low
+//   nibble for an even i). Codes: 1 OFF, 2 FILTER, 3 SPACE, 4 DUST, 5 PUNCH DEPTH, 6 MASTER, 7-10 KNOB 1-4, 11 MIDI CC
+//   (the CC), and per track t (0 SEL, 1-3 T1-T3, 4 DR): 12+t LEVEL, 17+t REVERB SEND, 22+t DELAY SEND, 27+t SOUND PARAM
+//   (a P_* id). The editor's model: {on, dest, track, arg}, dest an index of FAD_DEST
+export const FAD_DEST = ["OFF", "LEVEL", "FILTER", "SPACE", "DUST", "PUNCH DEPTH", "MASTER", "REVERB SEND", "DELAY SEND",
+  "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4", "SOUND PARAM", "MIDI CC"];
+export const FAD_TRACK = ["SEL", "T1", "T2", "T3", "DR"];
+export const FAD_GLOBAL = new Set([0, 2, 3, 4, 5, 6, 9, 10, 11, 12, 14]);   // (no track: KNOB acts on the selected one, CC goes out on CONTROL)
+export const FAD_SOUND = 13, FAD_CC = 14, FADERS = 8;
+const FAD_PER_TRACK = { 1: 12, 7: 17, 8: 22, 13: 27 };            // dest -> its first code (track 0)
+export function fadCode(f) {
+  if (!f.on) return 0;
+  if (f.dest === 0) return 1;
+  if (f.dest >= 2 && f.dest <= 6) return f.dest;
+  if (f.dest >= 9 && f.dest <= 12) return f.dest - 2;
+  if (f.dest === FAD_CC) return 11;
+  return FAD_PER_TRACK[f.dest] + clamp(f.track, 0, 4);
+}
+export function fadOfCode(c, arg) {
+  if (c === 1) return { on: 1, dest: 0, track: 0, arg: 0 };
+  if (c >= 2 && c <= 6) return { on: 1, dest: c, track: 0, arg: 0 };
+  if (c >= 7 && c <= 10) return { on: 1, dest: c + 2, track: 0, arg: 0 };
+  if (c === 11) return { on: 1, dest: FAD_CC, track: 0, arg };
+  for (const [d, c0] of Object.entries(FAD_PER_TRACK)) if (c >= c0 && c < c0 + 5) return { on: 1, dest: +d, track: c - c0, arg: +d === FAD_SOUND ? arg : 0 };
+  return null;
+}
+export const fadFactory = (i) => (i < 4 ? { on: 0, dest: 1, track: i + 1, arg: 0 } : { on: 0, dest: [2, 3, 4, 5][i - 4], track: 0, arg: 0 });
 export const NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 export const SCALE = ["CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM", "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"];
 export const SIG = ["4/4", "3/4", "2/4", "5/4", "6/8", "7/8", "12/8"];
@@ -58,6 +87,28 @@ export function decodeSong(b, slot) {
   }
   return s;
 }
+// a song stored with fewer parameters (np 71, before 0.6's P_AT) -> np (lnp_parts.c, by count as user presets): the first
+// np0 - 8 stay, the engine's 8 move to the end, the ones between take their default (P_AT 4133). The unit does the same
+// when it writes a sound into the song; the editor does it before it puts a song's sound on the unit
+export const P_AT = 63, P_AT_DEF = 4133;
+export function songToNp(s, np) {
+  const np0 = s.np;
+  if (!s.used || !(np0 < np)) return false;
+  for (const d of s.snd) {
+    const old = d.p.slice(), p = new Array(LNP.UP_PMAX).fill(0);
+    for (let i = 0; i < np0 - 8; i++) p[i] = old[i];
+    for (let i = np0 - 8; i < np - 8; i++) p[i] = i === P_AT ? P_AT_DEF : 0;
+    for (let k = 0; k < 8; k++) p[np - 8 + k] = old[np0 - 8 + k];
+    d.p = p;
+  }
+  s.np = np;
+  return true;
+}
+// P_AT packed (lnp_core.h LNP_AT_*): SENS 0..10 (bits 0-3, 0 OFF) | DEST << 4 (0 OFF, 1 PITCH, 2 FILTER, 3 SHAPE, 4 VIBRATO) |
+// AMOUNT << 7, AMOUNT -64..63 in two's complement: -8192..8191, as v14 carries it (default 4133: SENS 5, FILTER, +32)
+export const AT_DEST = ["OFF", "PITCH", "FILTER", "SHAPE", "VIBRATO"];
+export const atUnpack = (v) => ({ sens: Math.min(v & 15, 10), dest: Math.min((v >> 4) & 7, 4), amt: v >> 7 });
+export const atPack = (a) => clamp(a.sens, 0, 10) | (clamp(a.dest, 0, 4) << 4) | (clamp(a.amt, -64, 63) * 128);
 export function encodeSong(s) {
   if (!s.used) return new Uint8Array(LNP.SONG_SIZE);            // an empty song: zeros (lnp_put erase)
   const b = Uint8Array.from(s.raw ?? new Uint8Array(LNP.SONG_SIZE)), v = new DataView(b.buffer), O = OFF.song;
@@ -72,7 +123,7 @@ export function encodeSong(s) {
     d.p.forEach((x, i) => v.setInt16(o + OFF.snd.p + 2 * i, x, true));
     const pat = (s.pat[k] || []).slice(0, LNP.ARP_PATN);
     b.fill(0, O.pat + k * LNP.ARP_PATN, O.pat + (k + 1) * LNP.ARP_PATN);
-    pat.forEach((n, i) => { b[O.pat + k * LNP.ARP_PATN + i] = n & 127; });
+    pat.forEach((n, i) => { b[O.pat + k * LNP.ARP_PATN + i] = n & 255; });   // (a note 0..127; 0x80 | n a tie, 0xC0 | n a rest of n steps)
     b[O.plen + k] = pat.length;
   });
   return b;
@@ -92,6 +143,9 @@ export function encodeBank(songs) {
   songs.forEach((s, i) => b.set(encodeSong(s), i * LNP.SONG_SIZE));
   return b;
 }
+// PAT (lnp_seq.c): an event a byte: a note 0..127, a tie 0x80 | n or a rest 0xC0 | n (n 1..63 steps); up to 16 events, 64 steps
+export const patDur = (b) => (b < 0x80 ? 1 : b & 63 || 1);
+export const patSteps = (pat) => pat.reduce((s, b) => s + patDur(b), 0);
 export function emptySong(slot) { return decodeSong(new Uint8Array(LNP.SONG_SIZE), slot); }
 
 // --------------------------------------------------------- the setlist ---
@@ -132,11 +186,21 @@ export function decodeSetobj(b) {
   if (len >= S.size && o[S.ext] === LNP.EXT_OK) { quant = o[S.ext + 1] & 3; countIn = o[S.ext + 2] & 1; ped[11] = o[S.ext + 3]; ped[12] = o[S.ext + 4]; }
   const r2 = set.rsv[2];
   const out = { raw: o, len, set, scn, ugr, ped, quant, countIn,
-    mono: (r2 >> 1) & 1, midi: decodeMidi(o, set) };
+    mono: (r2 >> 1) & 1, midi: decodeMidi(o, set), fad: decodeFad(o, len) };
   out.pcOn = out.midi.ok ? out.midi.pc : 0;                     // (3d699e3: PC ON is rmt[54] bit 1; rsv[2] bit 7 = AMBER, internal)
-  out.orig = { pcOn: out.pcOn, mono: out.mono, midi: { ...out.midi } };
+  out.orig = { pcOn: out.pcOn, mono: out.mono, midi: { ...out.midi }, fad: out.fad && out.fad.map((f) => ({ ...f })) };
   return out;
 }
+// the faders (V5): null for an object without them (an older firmware); a position the person never set is the factory's
+export function decodeFad(o, len = o.length) {
+  if (len < LNP.SETOBJ.sizeFad) return null;
+  const F = LNP.SETOBJ.fad;
+  return Array.from({ length: FADERS }, (_, i) => {
+    const c = o[F + i] & 31, arg = (o[F + i] >> 5) | (((o[F + 8 + (i >> 1)] >> (4 * (i & 1))) & 15) << 3);
+    return (c && fadOfCode(c, arg)) || fadFactory(i);
+  });
+}
+const fadSame = (x, y) => !!x && !!y && x.on === y.on && x.dest === y.dest && x.track === y.track && x.arg === y.arg;
 // 0.5's MIDI channels, in the remote's map (rmt[], after ext): as lnp_rmt_get reads them, 0 = a map of before (migrated)
 //   play  1 OFF, 2..17 CH 1..16          pedal 0 OFF, 1 SAME (as PLAY), 2..17 CH 1..16 (stored + 1)
 //   ctrl  0 OFF, 1 SAME, 2..17 CH 1..16  multi 0 / 1
@@ -162,6 +226,12 @@ export function encodeSetobj(d) {
     if (m.pedal !== mw.pedal) o[R + 55] = clamp(m.pedal, 0, 17) + 1;
     if (m.ctrl !== mw.ctrl) o[R + 1] = clamp(m.ctrl, 0, 17);
   }
+  if (d.fad && o.length >= S.sizeFad) d.fad.forEach((f, i) => {     // (only the positions the person changed)
+    if (was.fad && fadSame(f, was.fad[i])) return;
+    const F = S.fad, c = fadCode(f), arg = c === 11 || c >= 27 ? clamp(f.arg, 0, 127) : 0, n = F + 8 + (i >> 1), sh = 4 * (i & 1);
+    o[F + i] = c | ((arg & 7) << 5);
+    o[n] = (o[n] & ~(15 << sh) & 0xFF) | ((arg >> 3) << sh);
+  });
   d.scn.forEach((row, k) => row.forEach((c, j) => {
     const p = S.scn + (k * LNP.SCN + j) * LNP.SCN_SIZE;
     o.fill(0, p, p + LNP.SCN_SIZE);

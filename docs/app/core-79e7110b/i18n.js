@@ -30,7 +30,7 @@ export const STR = {
     add: "Add to set", remove: "Remove from set", up: "Up", down: "Down", newSong: "New song", duplicate: "Duplicate to…", erase: "Erase",
     eraseQ: "Erase song {name}? It leaves the set too.", empty: "(empty)", pickSlot: "Pick an empty slot", noEmpty: "No empty slot left.",
     song: "Song", name: "Name", bpm: "BPM", key: "Key", scale: "Scale", sig: "Time sig.", swing: "Swing",
-    selectSong: "Pick a song in the setlist or the library.", sounds: "Sounds", soundsNote: "The sounds are made on the FM-1 (SOUNDS). Here you can rename them. A new song starts with the sounds of the song selected; with none, it keeps what the FM-1 is playing until you save it there.",
+    selectSong: "Pick a song in the setlist or the library.", sounds: "Sounds", soundsNote: "A song has up to 7 sounds; its parts choose which sound each track plays. Edit a sound and you hear it on the FM-1 while you change it; Done puts the FM-1 back as it was. Send writes the song with its sounds.",
     kind: ["empty", "synth", "drums"], parts: "Parts", addPart: "Add part", delPart: "Delete", part: "Part",
     track: "Track {n}", drums: "Drums", silent: "silent", own: "sound's own", arp: "Arp", noFx: "No FX", link: "Link", fill: "Fill", colour: "Colour", auto: "auto",
     pedals: "Pedal map and MIDI channels", chPlay: "PLAY channel (notes)", chPedal: "PEDAL channel (this map)", chCtrl: "CONTROL channel (the remote)", chMulti: "MULTI: each track on its own channel", same: "SAME as PLAY", sameCtrl: "SAME as CONTROL", chOnDevice: "The MIDI channels are set on the FM-1 (GLO > MIDI): this FM-1's firmware is older than the editor's channels page.", off: "OFF", pcOn: "Program Change picks the song", action: "Action", code: "Pedal sends",
@@ -38,7 +38,7 @@ export const STR = {
     pedHelp: { "SONG-": "previous song", "SONG+": "next song", "PART-": "previous part", "PART+": "next part", TAP: "tap tempo", "PART#": "part by value (CC 0-7) or by note (n..n+7)", "SND-": "previous sound", "SND+": "next sound", LATCH: "hold the notes", MUTE: "mute all", PUNCH: "punch-in effect while held", END: "end the song on the bar", DROP: "drop the drums while held" },
     grooves: "User grooves", groovesNote: "8 grooves of up to 16 steps, 6 drum sounds each. Click a step: normal, hard, soft, off.",
     groove: "Groove {n}", steps: "Steps", div: "Step", sound: "Sound", clear: "Clear",
-    help: "How it works", helpText: ["Connect: an FM-1 by USB (Chrome or Edge), the emulator in another tab, or the demo.", "Read from FM-1: the editor reads the set, the songs, the parts, the grooves and the pedal map.", "Edit here. Nothing changes on the FM-1 until you press Send.", "Send to FM-1: only what changed is written, with the music stopped. Songs first, then the set.", "Save file keeps the set and the songs on your computer, to edit them offline or load them on another FM-1.", "Backup (tab): everything on the FM-1 in one file (sounds, samples and settings too), and restore it later to this or another FM-1."],
+    help: "How it works", helpText: ["Connect: an FM-1 by USB (Chrome or Edge), the emulator in another tab, or the demo.", "Read from FM-1: the editor reads the set, the songs, the parts, the grooves and the pedal map.", "Edit here. Nothing changes on the FM-1 until you press Send.", "Send to FM-1: only what changed is written, with the music stopped. Songs first, then the set.", "Save file keeps the set and the songs on your computer, to edit them offline or load them on another FM-1.", "Sounds (in each song): make or edit a sound while you hear it on the FM-1 or the emulator; Done leaves the FM-1 as it was, and Send stores the song with its sounds.", "Backup (tab): everything on the FM-1 in one file (sounds, samples and settings too), and restore it later to this or another FM-1."],
     lang: "ES",
   },
   es: {
@@ -77,7 +77,7 @@ export const STR = {
     pedHelp: { "SONG-": "canción anterior", "SONG+": "canción siguiente", "PART-": "parte anterior", "PART+": "parte siguiente", TAP: "tap tempo", "PART#": "parte por valor (CC 0-7) o por nota (n..n+7)", "SND-": "sonido anterior", "SND+": "sonido siguiente", LATCH: "mantener las notas", MUTE: "silenciar todo", PUNCH: "efecto punch-in mientras se pisa", END: "terminar la canción en el compás", DROP: "sacar la batería mientras se pisa" },
     grooves: "Grooves propios", groovesNote: "8 grooves de hasta 16 pasos, 6 sonidos de batería cada uno. Clic en un paso: normal, fuerte, suave, nada.",
     groove: "Groove {n}", steps: "Pasos", div: "Paso", sound: "Sonido", clear: "Limpiar",
-    help: "Cómo funciona", helpText: ["Conecta: un FM-1 por USB (Chrome o Edge), el emulador en otra pestaña, o la demo.", "Leer del FM-1: el editor lee el set, las canciones, las partes, los grooves y la pedalera.", "Edita aquí. Nada cambia en el FM-1 hasta que presiones Enviar.", "Enviar al FM-1: se escribe solo lo que cambió, con la música detenida. Primero las canciones, después el set.", "Guardar archivo deja el set y las canciones en tu computador, para editarlos sin conexión o cargarlos en otro FM-1.", "Respaldo (pestaña): todo lo del FM-1 en un archivo (también sonidos, samples y ajustes), para restaurarlo después en este u otro FM-1."],
+    help: "Cómo funciona", helpText: ["Conecta: un FM-1 por USB (Chrome o Edge), el emulador en otra pestaña, o la demo.", "Leer del FM-1: el editor lee el set, las canciones, las partes, los grooves y la pedalera.", "Edita aquí. Nada cambia en el FM-1 hasta que presiones Enviar.", "Enviar al FM-1: se escribe solo lo que cambió, con la música detenida. Primero las canciones, después el set.", "Guardar archivo deja el set y las canciones en tu computador, para editarlos sin conexión o cargarlos en otro FM-1.", "Sonidos (en cada canción): crea o edita un sonido mientras lo escuchas en el FM-1 o el emulador; Listo deja el FM-1 como estaba, y Enviar guarda la canción con sus sonidos.", "Respaldo (pestaña): todo lo del FM-1 en un archivo (también sonidos, samples y ajustes), para restaurarlo después en este u otro FM-1."],
     lang: "EN",
   },
 };
@@ -85,6 +85,7 @@ export const STR = {
 // the full backup (js/backup.js)
 Object.assign(STR.en, {
   tabBackup: "Backup",
+  emuRestarted: "The emulator started again (reloaded or reset): its memory may have changed. Read from it before you send.",
   rsPlaying: "The FM-1 is playing. Stop the music and restore again.", rsShow: "The FM-1 is in SHOW: nothing is saved there. Leave SHOW and restore again.",
   bkTitle: "Full backup of the FM-1",
   bkText: "Saves everything on the FM-1 in one file on this computer: songs, setlist, parts, grooves, pedals and the remote's map, your sound presets and favourites, the FM6 bank, the SYN kits, the samples USR1-USR3, the SLOOP projects and the settings.",
@@ -110,6 +111,7 @@ Object.assign(STR.en, {
 });
 Object.assign(STR.es, {
   tabBackup: "Respaldo",
+  emuRestarted: "El emulador se reinició (recarga o RESET): su memoria pudo cambiar. Léelo antes de enviar.",
   rsPlaying: "El FM-1 está sonando. Detén la música y restaura de nuevo.", rsShow: "El FM-1 está en SHOW: ahí no se guarda nada. Sal de SHOW y restaura de nuevo.",
   bkTitle: "Respaldo completo del FM-1",
   bkText: "Guarda todo lo del FM-1 en un archivo en este computador: canciones, setlist, partes, grooves, pedalera y mapa del remoto, tus presets de sonido y favoritos, el banco FM6, los kits SYN, los samples USR1-USR3, los proyectos SLOOP y los ajustes.",
@@ -132,4 +134,143 @@ Object.assign(STR.es, {
   busyNow: "La música empezó o el FM-1 entró en SHOW durante la transferencia. Detenla, sal de SHOW y restaura de nuevo.",
   fileFull: "Este es un respaldo completo: el editor abrió sus canciones y su set. Para restaurar también sonidos y samples, usa la pestaña Respaldo.",
   oSettings: "ajustes", oProject: "proyecto {x}", oPresets: "presets de usuario {n}", oFm6: "banco FM6", oSyn: "kits SYN", oMidi: "MIDI LEARN", oTheme: "tema", oFav: "favoritos de LIBRARY",
+});
+
+// the sounds (js/sound.js)
+Object.assign(STR.en, {
+  soundsNoteOff: "A song has up to 7 sounds; its parts choose which sound each track plays. To make or edit a sound, connect the FM-1 or the emulator: you hear the sound on it while you edit.",
+  soundNeedsDevice: "Connect the FM-1 or the emulator to make or edit sounds: they play on it while you edit.",
+  newSound: "New sound", newDrums: "Drum kit", editSound: "Edit", deleteSound: "Delete sound",
+  deleteSoundQ: "Delete sound {n}? {uses}. A part that plays it keeps whatever that FM-1 track has.",
+  usedBy: "used by {list}", notUsed: "not used by any part", noSounds: "This song has no sounds yet.", freeSlots: "{n} free sound slot(s).",
+  soundN: "Sound {n}", soundLive: "Playing on the FM-1, track {t}. Done puts that track back as it was. The FM-1 shows its red unsaved mark meanwhile: do not hold SAVE there, or this sound goes into the song loaded on it.", soundLoading: "Loading the sound on the FM-1…",
+  engine: "Engine", preset: "Start from preset", playsOn: "Hear it on", revert: "Undo changes", done: "Done",
+  soundShow: "The FM-1 is in SHOW: sounds are not edited there. Leave SHOW to edit sounds.",
+  gEngine: "Engine", gEnv: "Envelope", gLfo: "LFO", gArp: "Arpeggiator", gVoice: "Voice", gSlicer: "Slicer", gFx: "Effects", gMix: "Level and pan", gKit: "Kit",
+});
+Object.assign(STR.es, {
+  soundsNote: "Una canción tiene hasta 7 sonidos; sus partes eligen qué sonido toca cada pista. Al editar un sonido lo escuchas en el FM-1 mientras lo cambias; Listo deja el FM-1 como estaba. Enviar guarda la canción con sus sonidos.",
+  soundsNoteOff: "Una canción tiene hasta 7 sonidos; sus partes eligen qué sonido toca cada pista. Para crear o editar un sonido, conecta el FM-1 o el emulador: lo escuchas ahí mientras lo editas.",
+  soundNeedsDevice: "Conecta el FM-1 o el emulador para crear o editar sonidos: suenan ahí mientras los editas.",
+  newSound: "Sonido nuevo", newDrums: "Kit de batería", editSound: "Editar", deleteSound: "Borrar sonido",
+  deleteSoundQ: "¿Borrar el sonido {n}? {uses}. Una parte que lo toque queda con lo que tenga esa pista del FM-1.",
+  usedBy: "lo usa {list}", notUsed: "ninguna parte lo usa", noSounds: "Esta canción todavía no tiene sonidos.", freeSlots: "{n} espacio(s) libre(s) para sonidos.",
+  soundN: "Sonido {n}", soundLive: "Sonando en el FM-1, pista {t}. Listo deja esa pista como estaba. Mientras tanto el FM-1 muestra su marca roja de sin guardar: no mantengas SAVE ahí, o este sonido quedará en la canción cargada en el equipo.", soundLoading: "Cargando el sonido en el FM-1…",
+  engine: "Motor", preset: "Partir de preset", playsOn: "Escucharlo en", revert: "Deshacer cambios", done: "Listo",
+  soundShow: "El FM-1 está en SHOW: ahí no se editan sonidos. Sal de SHOW para editarlos.",
+  gEngine: "Motor", gEnv: "Envolvente", gLfo: "LFO", gArp: "Arpegiador", gVoice: "Voz", gSlicer: "Slicer", gFx: "Efectos", gMix: "Nivel y paneo", gKit: "Kit",
+});
+
+// PAT (the arpeggiator's fixed notes)
+Object.assign(STR.en, {
+  patTitle: "Pattern (ARP MODE PAT)", patOn: "MODE is PAT: the arpeggiator plays these notes, one per step of RATE, whatever key you press.",
+  patOff: "These notes play when the Arpeggiator's MODE is PAT (one per step of RATE, whatever key you press).",
+  patLive: "The FM-1 plays the pattern once the song is sent and loaded there; while you edit here it keeps the track's own.",
+  patEmpty: "No notes yet.", patNote: "Note", patOct: "Octave", patAddNote: "Note", patRest: "Rest", patTie: "Tie",
+  patCount: "{n}/16 events · {s}/64 steps",
+});
+Object.assign(STR.es, {
+  patTitle: "Patrón (ARP MODE PAT)", patOn: "MODE está en PAT: el arpegiador toca estas notas, una por paso de RATE, sin importar la tecla que toques.",
+  patOff: "Estas notas suenan cuando el MODE del Arpegiador es PAT (una por paso de RATE, sin importar la tecla que toques).",
+  patLive: "El FM-1 toca el patrón cuando la canción se envía y se carga ahí; mientras editas aquí, la pista mantiene el suyo.",
+  patEmpty: "Todavía no hay notas.", patNote: "Nota", patOct: "Octava", patAddNote: "Nota", patRest: "Silencio", patTie: "Ligadura",
+  patCount: "{n}/16 eventos · {s}/64 pasos",
+});
+
+// the SMK-37's faders (setlist object V5)
+Object.assign(STR.en, {
+  fadTitle: "Faders (SMK-37)", fadNote: "The 4 faders, in 2 banks (FADER BANK switches them): what each position moves, for every song. A fader does nothing after a song, part or bank change until it crosses its value (pickup).",
+  fadPos: "Fader", fadDest: "Moves", fadTrack: "Track", fadArg: "Number", fadFactory: "factory", fadReset: "Factory",
+  fadParam: "Sound parameter", fadCc: "MIDI CC", fadSel: "Selected", fadDrums: "Drums",
+});
+Object.assign(STR.es, {
+  fadTitle: "Faders (SMK-37)", fadNote: "Los 4 faders, en 2 bancos (FADER BANK los cambia): qué mueve cada posición, para todas las canciones. Tras cambiar de canción, parte o banco, un fader no actúa hasta cruzar su valor (pickup).",
+  fadPos: "Fader", fadDest: "Mueve", fadTrack: "Pista", fadArg: "Número", fadFactory: "fábrica", fadReset: "Fábrica",
+  fadParam: "Parámetro del sonido", fadCc: "MIDI CC", fadSel: "Seleccionada", fadDrums: "Batería",
+});
+
+// the sound's AFTERTOUCH (P_AT, 0.6): the SMK-37's pad pressure
+Object.assign(STR.en, { gAt: "Pad pressure (aftertouch)", atSens: "Sensitivity", atDest: "Moves", atAmt: "Amount" });
+Object.assign(STR.es, { gAt: "Presión de los pads (aftertouch)", atSens: "Sensibilidad", atDest: "Mueve", atAmt: "Cantidad" });
+
+// sounds to share (.lnpsound) and the unit's USER presets
+Object.assign(STR.en, {
+  tabUsers: "User sounds", usersTitle: "User sounds (USER 1-32)", usersLoading: "Reading the user sounds…",
+  usersNote: "The sounds saved on the unit as USER (SAVE > USER). Export one or several to share them as a .lnpsound file; Import puts a file's sounds in free USER slots.",
+  usersNeedsDevice: "Connect the FM-1 or the emulator to see its user sounds.", usersNone: "No user sounds yet.", usersFree: "{n} free USER slot(s).",
+  exportSound: "Export", exportSoundT: "Save this sound as a .lnpsound file, to share it", exportSel: "Export selected ({n})",
+  importSound: "Import sound", reload: "Read again",
+  toUser: "Save as USER", toUserT: "Save this sound in a free USER slot of the unit",
+  toUserName: "Name of the sound in USER {n} (up to 12 characters):", toUserOk: "Saved as USER {n}: {name}.",
+  toUserQ: "Write {n} sound(s) to USER {list}?", importUserOk: "{n} sound(s) saved as USER.", userFull: "Every USER slot is used: delete one first.",
+  deleteUser: "Delete user sound", deleteUserQ: "Delete USER {n} ({name}) from the unit? Songs that use it keep their own copy of the sound.", deleteUserOk: "USER {n} deleted.",
+  exportOk: "Exported {n} sound(s).", exportNeeds: "Exported {n} sound(s). They use {list} of this unit: that does not travel in the file.",
+  importSongOk: "{n} sound(s) added to this song: Edit to hear them, Send to keep them.",
+  importNeeds: "The file says the sound uses {list} of the unit it came from: here it plays whatever this unit has there.",
+  importMayNeed: "A sample, drum kit or FM6 patch sound plays what this unit has in that place.",
+  importDrumsHas: "{name}: this song already has drums.", importFull: "{n} sound(s) did not fit: no free slot.", importNoDrumsUser: "Drum sounds cannot be USER sounds: they were left out.",
+  soundBad: "{name}: damaged, left out.", soundNoEngine: "{name}: this firmware has no {engine} engine, left out.", soundNewerParams: "{name}: made with a newer firmware; parameters this one lacks were left out.",
+  soundPressure: "Pad pressure comes from an SMK-37: kept, but the FM-1 does not use it.",
+  badSound: "This file is not a LIVEnPERF sound.", soundNewer: "This sound file is from a newer editor: reload the page to update it.",
+});
+Object.assign(STR.es, {
+  tabUsers: "Sonidos USER", usersTitle: "Sonidos de usuario (USER 1-32)", usersLoading: "Leyendo los sonidos de usuario…",
+  usersNote: "Los sonidos guardados en el equipo como USER (SAVE > USER). Exporta uno o varios para compartirlos como archivo .lnpsound; Importar pone los sonidos de un archivo en espacios USER libres.",
+  usersNeedsDevice: "Conecta el FM-1 o el emulador para ver sus sonidos de usuario.", usersNone: "Todavía no hay sonidos de usuario.", usersFree: "{n} espacio(s) USER libre(s).",
+  exportSound: "Exportar", exportSoundT: "Guardar este sonido como archivo .lnpsound, para compartirlo", exportSel: "Exportar selección ({n})",
+  importSound: "Importar sonido", reload: "Leer de nuevo",
+  toUser: "Guardar como USER", toUserT: "Guardar este sonido en un espacio USER libre del equipo",
+  toUserName: "Nombre del sonido en USER {n} (hasta 12 caracteres):", toUserOk: "Guardado como USER {n}: {name}.",
+  toUserQ: "¿Escribir {n} sonido(s) en USER {list}?", importUserOk: "{n} sonido(s) guardado(s) como USER.", userFull: "Todos los espacios USER están ocupados: borra uno primero.",
+  deleteUser: "Borrar sonido de usuario", deleteUserQ: "¿Borrar USER {n} ({name}) del equipo? Las canciones que lo usan conservan su propia copia del sonido.", deleteUserOk: "USER {n} borrado.",
+  exportOk: "{n} sonido(s) exportado(s).", exportNeeds: "{n} sonido(s) exportado(s). Usan {list} de este equipo: eso no viaja en el archivo.",
+  importSongOk: "{n} sonido(s) agregado(s) a esta canción: Editar para oírlos, Enviar para guardarlos.",
+  importNeeds: "El archivo indica que el sonido usa {list} del equipo de origen: aquí suena lo que este equipo tenga en ese lugar.",
+  importMayNeed: "Un sonido de sample, kit de batería o patch FM6 suena con lo que este equipo tenga en ese lugar.",
+  importDrumsHas: "{name}: esta canción ya tiene batería.", importFull: "{n} sonido(s) no cupieron: no hay espacio libre.", importNoDrumsUser: "Los sonidos de batería no pueden ser USER: se omitieron.",
+  soundBad: "{name}: dañado, se omitió.", soundNoEngine: "{name}: este firmware no tiene el motor {engine}, se omitió.", soundNewerParams: "{name}: hecho con un firmware más nuevo; se omitieron parámetros que este no tiene.",
+  soundPressure: "La presión de pads viene de un SMK-37: se conserva, pero el FM-1 no la usa.",
+  badSound: "Este archivo no es un sonido de LIVEnPERF.", soundNewer: "Este archivo de sonido es de un editor más nuevo: recarga la página para actualizarlo.",
+});
+
+// the library: samples (USR), the FM6 bank, what travels with a sound
+Object.assign(STR.en, {
+  tabUsers: "Library", exportNeeds: "They use {list} of this unit, which stays here.", exportTook: "With them: {list}.", theirs: "their samples and FM6 patches",
+  attachQ: "This sound uses {list} of this unit. Put it in the file too, so whoever gets it hears the same?",
+  attachNoDevice: "{from} came with the file: connect the unit to place it.", attachBad: "{from} in the file is damaged: left out.",
+  emptySlot: "(empty)", attachSkipped: "{from} was not placed: the sound plays what this unit has there.",
+  attachSampleQ: "The sound brings its sample {name} (it was {from}). Which USR slot does it go to?\n{list}\n\nSlot number (cancel: leave it out):",
+  attachFm6Q: "The sound brings its FM6 patch {name} (it was {from}). Which bank slot (B1-B27) does it go to?\n{list}\n\nSlot number (cancel: leave it out):",
+  attachReplace: "{slot} is used. Replace it with {name}?", attachPlaced: "{name} placed in {to}.",
+  smpTitle: "Samples (USR)", smpNote: "Your own samples, played by SAMPLE, GRAIN, SLICE and the drum kits USR. WAV or AIFF (or any file the browser plays): made mono at 22,050 Hz, normalised and with the silence cut; up to {s} s a slot ({n} slot(s)). Factory samples are never touched.",
+  smpLoop: "Loop while the key is held (else one shot)", smpUpload: "Upload audio", smpReplace: "Replace", smpErase: "Erase sample",
+  smpSendQ: "Send {name} ({s} s) to USR{k}?", smpReplaceQ: "USR{k} has {old}. Replace it with {name} ({s} s)? Sounds that play USR{k} will play the new one.",
+  smpCut: "It is longer than a slot: only the first {s} s go.", smpSent: "USR{k}: {s} s sent.", smpBadFile: "{name}: this audio file could not be read.",
+  smpEraseQ: "Erase USR{k} ({name}) from the unit? Sounds that play it go silent.", smpErased: "USR{k} erased.",
+  fm6Title: "FM6 bank (B1-B27)", fm6Import: "Import DX7 / FM6 (.syx)", fm6ExportBank: "Export bank (.syx)",
+  fm6Note: "Patches for the FM6 engine's PTCH B1-B27: DX7 SysEx (a voice or a 32-voice bank) as they are. F1-F8 are the factory's and stay.",
+  fm6Empty: "The bank is empty.", fm6Free: "{n} free slot(s).", fm6Clear: "Clear slot", fm6ClearQ: "Clear B{k}? Sounds that play it will play the init voice.", fm6Cleared: "B{k} cleared.",
+  fm6NoVoice: "{name}: no DX7 / FM6 voice found.", fm6Full: "The bank is full: clear a slot, or import a bank to replace it.",
+  fm6WholeQ: "The file has {n} voices. OK: replace the bank with the first {m} (B1 onwards). Cancel: only into free slots.",
+  fm6FreeQ: "Write {n} voice(s) to {list}?", fm6Sent: "{n} FM6 patch(es) written.",
+});
+Object.assign(STR.es, {
+  tabUsers: "Biblioteca", exportNeeds: "Usan {list} de este equipo, que se queda aquí.", exportTook: "Van con ellos: {list}.", theirs: "sus samples y patches FM6",
+  attachQ: "Este sonido usa {list} de este equipo. ¿Lo incluyo en el archivo, para que quien lo reciba escuche lo mismo?",
+  attachNoDevice: "{from} vino con el archivo: conecta el equipo para ubicarlo.", attachBad: "{from} está dañado en el archivo: se omitió.",
+  emptySlot: "(vacío)", attachSkipped: "{from} no se ubicó: el sonido toca lo que este equipo tenga ahí.",
+  attachSampleQ: "El sonido trae su sample {name} (era {from}). ¿En qué espacio USR va?\n{list}\n\nNúmero de espacio (cancelar: omitirlo):",
+  attachFm6Q: "El sonido trae su patch FM6 {name} (era {from}). ¿En qué espacio del banco (B1-B27) va?\n{list}\n\nNúmero de espacio (cancelar: omitirlo):",
+  attachReplace: "{slot} está ocupado. ¿Reemplazarlo por {name}?", attachPlaced: "{name} quedó en {to}.",
+  smpTitle: "Samples (USR)", smpNote: "Tus propios samples, los tocan SAMPLE, GRAIN, SLICE y los kits de batería USR. WAV o AIFF (o cualquier audio que el navegador reproduzca): se pasan a mono a 22.050 Hz, se normalizan y se corta el silencio; hasta {s} s por espacio ({n} espacio(s)). Los samples de fábrica no se tocan.",
+  smpLoop: "Repetir mientras se mantiene la tecla (si no, una vez)", smpUpload: "Subir audio", smpReplace: "Reemplazar", smpErase: "Borrar sample",
+  smpSendQ: "¿Enviar {name} ({s} s) a USR{k}?", smpReplaceQ: "USR{k} tiene {old}. ¿Reemplazarlo por {name} ({s} s)? Los sonidos que tocan USR{k} tocarán el nuevo.",
+  smpCut: "Es más largo que un espacio: solo van los primeros {s} s.", smpSent: "USR{k}: {s} s enviados.", smpBadFile: "{name}: no se pudo leer este audio.",
+  smpEraseQ: "¿Borrar USR{k} ({name}) del equipo? Los sonidos que lo tocan quedan en silencio.", smpErased: "USR{k} borrado.",
+  fm6Title: "Banco FM6 (B1-B27)", fm6Import: "Importar DX7 / FM6 (.syx)", fm6ExportBank: "Exportar banco (.syx)",
+  fm6Note: "Patches para el PTCH B1-B27 del motor FM6: SysEx de DX7 (una voz o un banco de 32) tal cual. F1-F8 son de fábrica y se quedan.",
+  fm6Empty: "El banco está vacío.", fm6Free: "{n} espacio(s) libre(s).", fm6Clear: "Vaciar espacio", fm6ClearQ: "¿Vaciar B{k}? Los sonidos que lo tocan tocarán la voz inicial.", fm6Cleared: "B{k} vaciado.",
+  fm6NoVoice: "{name}: no tiene voces DX7 / FM6.", fm6Full: "El banco está lleno: vacía un espacio o importa un banco para reemplazarlo.",
+  fm6WholeQ: "El archivo trae {n} voces. Aceptar: reemplazar el banco con las primeras {m} (desde B1). Cancelar: solo en espacios libres.",
+  fm6FreeQ: "¿Escribir {n} voz/voces en {list}?", fm6Sent: "{n} patch(es) FM6 escritos.",
 });

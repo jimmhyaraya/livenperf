@@ -1,0 +1,6 @@
+{
+  "appId": "cl.aramar.livenperf.companion",
+  "appName": "LIVEnPERF",
+  "webDir": "www",
+  "ios": { "contentInset": "never", "scrollEnabled": false }
+}

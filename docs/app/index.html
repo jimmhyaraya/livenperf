@@ -8,9 +8,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only OR MIT. LIVEnPERF Companion: web/app (published as docs/app). -->
 <link rel="icon" href="pick.svg">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/app.css?v=af40477c">
+<link rel="stylesheet" href="css/app.css?v=79e7110b">
 <!-- the web editor's modules (format, protocol, store, backup, demo), shared as they are: one source of truth -->
-<script type="importmap">{ "imports": { "#core/": "./core-af40477c/" } }</script>
+<script type="importmap">{ "imports": { "#core/": "./core-79e7110b/" } }</script>
 </head>
 <body>
 <header class="top">
@@ -19,16 +19,21 @@
   <span id="where" class="where"></span>
   <span class="grow"></span>
   <span id="bpm" class="bpm"></span>
+  <button id="helpbtn" class="helpbtn" aria-label="Help">?</button>
 </header>
+<div id="help" class="help" hidden></div>
 <div id="banner" class="banner" hidden></div>
 <div id="prog" class="prog" hidden><i></i></div>
 <main id="main"></main>
 <nav class="tabs" id="tabs">
+  <button data-tab="stage"></button>
+  <button data-tab="perform"></button>
+  <button data-tab="rec"></button>
   <button data-tab="set"></button>
   <button data-tab="backup"></button>
   <button data-tab="more"></button>
 </nav>
 <div id="sheet" class="sheet" hidden></div>
-<script type="module" src="js/app.js?v=af40477c"></script>
+<script type="module" src="js/app.js?v=79e7110b"></script>
 </body>
 </html>

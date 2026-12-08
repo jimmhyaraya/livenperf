@@ -11,8 +11,9 @@ export const CMD = Object.freeze({
   SMP_BEGIN: 11, SMP_WRITE: 12, SMP_END: 13, SMP_ERASE: 14, SMP_INFO: 15,
   WATCH: 22, CHANGED: 23, RELOAD: 24, PING: 25, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, TRACK_CHANGED: 32,
   BK_LIST: 34, BK_GET: 35, BK_PUT: 36,
+  STATE: 99, STATE_PUSH: 100,                            // (the FM-1's state, web/app/STATE.txt v1)
 });
-export const PUSH = new Set([23, 24, 26, 32]);           // frames the device sends on its own (they answer nothing)
+export const PUSH = new Set([23, 24, 26, 32, 100]);          // frames the device sends on its own (they answer nothing)
 export const LNP_PROTO = 1;                              // the LIVEnPERF contract this editor speaks
 
 const SOX = 0xF0, EOX = 0xF7;
@@ -125,7 +126,7 @@ export const parse = {
     const r = new Reader(a);
     const o = { version: r.s(), nengines: r.b(), pcount: r.b(), gcount: r.b(), nstep: r.b(), pe0: r.b() };
     o.engines = Array.from({ length: o.nengines }, () => r.s());
-    for (const k of ["ntrk", "proto", "lnp", "songVer", "setVer"]) o[k] = r.more ? r.b() : 0;
+    for (const k of ["ntrk", "proto", "lnp", "songVer", "setVer", "board"]) o[k] = r.more ? r.b() : 0;   // (board: 0 FM-1, 1 SMK-37)
     return o;
   },
   [CMD.BK_LIST](a) {

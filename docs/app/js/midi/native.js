@@ -4,11 +4,14 @@
 //   list()                 -> {ports: [{id: string, name: string}]}     ports with an input and an output, connected
 //   open({id})             -> {}                                         rejects if the port is not there
 //   send({id, data})       -> {}            data: number[] (one complete message, a SysEx frame F0..F7)
+//   send({id, words})      -> {}            or, when the module says ump: true in list(): the same as UMP words
 //   close({id})            -> {}
 //   addListener("message", ({id, data}) => {})     one complete message (the plugin reassembles SysEx)
+//   addListener("message", ({id, words}) => {})    or UMP words (MIDI 1.0 protocol), reassembled here (ump.js): iOS
 //   addListener("state",   ({id, state}) => {})    state: "connected" | "disconnected"
 // Nothing else of the app changes between the web and the native build.
-import { makePort } from "./port.js?v=af40477c";
+import { makePort } from "./port.js?v=79e7110b";
+import { toUmp, UmpReader } from "./ump.js?v=79e7110b";
 
 export function nativeBackend(cap = globalThis.Capacitor) {
   const P = cap && cap.Plugins && cap.Plugins.LnpMidi;
@@ -18,7 +21,11 @@ export function nativeBackend(cap = globalThis.Capacitor) {
   function wire() {
     if (wired || !P) return;
     wired = true;
-    P.addListener("message", ({ id, data }) => { const p = opened.get(id); if (p) p._rx(Uint8Array.from(data)); });
+    P.addListener("message", ({ id, data, words }) => {
+      const p = opened.get(id);
+      if (!p) return;
+      if (words) p._ump.feed(words); else p._rx(Uint8Array.from(data));
+    });
     P.addListener("state", ({ id, state }) => {
       if (state === "disconnected") { const p = opened.get(id); if (p) { opened.delete(id); p._lost(); } }
       for (const cb of listeners) cb();
@@ -30,10 +37,13 @@ export function nativeBackend(cap = globalThis.Capacitor) {
     async list() { wire(); const r = await P.list(); return (r && r.ports) || []; },
     async open(id) {
       wire();
-      const name = ((await P.list()).ports || []).find((p) => p.id === id)?.name || "MIDI";
+      const r = await P.list(), info = ((r && r.ports) || []).find((p) => p.id === id) || {};
+      const ump = !!(r && r.ump);
       await P.open({ id });
-      const port = makePort(id, name, (d) => { P.send({ id, data: Array.from(d) }).catch(() => port._lost()); },
+      const port = makePort(id, info.name || "MIDI",
+        (d) => { P.send(ump ? { id, words: toUmp(d) } : { id, data: Array.from(d) }).catch(() => port._lost()); },
         () => { opened.delete(id); P.close({ id }).catch(() => {}); });
+      port._ump = new UmpReader((b) => port._rx(b));
       opened.set(id, port);
       return port;
     },

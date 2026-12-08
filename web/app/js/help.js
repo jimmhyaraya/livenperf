@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-3.0-only OR MIT
+// Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
+// Package 5 DISCOVER: which page of the manual's "Every screen" annex (help.json, built from Marketing's manual by
+// tools/help-build.mjs) the unit is on. By the screen's title when the firmware says it (STATE sub 3 SCREEN), else
+// by what STATE always gives: STAGE / SHOW and the level (0..5): then the group of that level.
+export const norm = (s) => String(s || "").toUpperCase().replace(/\s*\(GLO \d+\/\d+\)/, "").replace(/\s+/g, " ").trim();
+
+// en: the English entries (titles and groups are matched there; the same number is the entry in any language)
+export function locate(en, { screen, stage, show, level }) {
+  if (!en || !en.length) return null;
+  if (screen) {
+    const t = norm(screen), e = en.find((x) => norm(x.title) === t) || en.find((x) => norm(x.title).startsWith(t + " ("));
+    if (e) return { n: e.n, exact: true };
+  }
+  if (stage) return { n: (en.find((x) => x.title === (show ? "SHOW STAGE" : "STAGE")) || en[0]).n, exact: !screen };
+  if (level >= 1 && level <= 5) {
+    const g = en.find((x) => new RegExp("^Level " + level + "\\b").test(x.grp));
+    if (g) return { group: g.grp, ns: en.filter((x) => x.grp === g.grp).map((x) => x.n), exact: false };
+  }
+  return null;
+}
+export const byN = (list, n) => (list || []).find((x) => x.n === n) || null;

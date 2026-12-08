@@ -7,9 +7,10 @@
 set -e
 cd "$(dirname "$0")"
 node --import ./test/register.mjs test/app.mjs
+node --import ./test/register.mjs test/emu-perform.mjs   # (PERFORM against the firmware: docs/emu/livenperf.wasm)
 CORE="format.js proto.js store.js backup.js mock.js i18n.js"
 OUT=${OUT:-../../docs/app}
-BUILD=$(cat index.html manifest.webmanifest css/*.css js/*.js js/midi/*.js pick.svg $(for f in $CORE; do echo ../editor/js/$f; done) | sha256sum | cut -c1-8)
+BUILD=$(cat index.html manifest.webmanifest css/*.css js/*.js js/midi/*.js pick.svg ../../docs/manual/index.html ../../docs/manual/es/index.html $(for f in $CORE; do echo ../editor/js/$f; done) | sha256sum | cut -c1-8)
 rm -rf "$OUT"
 mkdir -p "$OUT/css" "$OUT/js/midi" "$OUT/core-$BUILD"
 sed -e "s/@BUILD@/$BUILD/g" -e "s#\"\.\./editor/js/\"#\"./core-$BUILD/\"#" index.html > "$OUT/index.html"
@@ -17,6 +18,10 @@ cp css/*.css "$OUT/css/"; cp manifest.webmanifest pick.svg "$OUT/"; cp ../../LIC
 for f in js/*.js js/midi/*.js; do
   sed -e "s/@BUILD@/$BUILD/g" -e "s/\(from \"\.\.\{0,1\}\/[a-z0-9/]*\.js\)\"/\1?v=$BUILD\"/g" "$f" > "$OUT/$f"
 done
-for f in $CORE; do cp "../editor/js/$f" "$OUT/core-$BUILD/$f"; done
+for f in $CORE; do                                        # (the app is dual licensed: a GPL-only module never goes in)
+  head -3 "../editor/js/$f" | grep -q "GPL-3.0-only OR MIT" || { echo "app: $f is not GPL-3.0-only OR MIT" >&2; exit 1; }
+  cp "../editor/js/$f" "$OUT/core-$BUILD/$f"
+done
+node tools/help-build.mjs ../../docs/manual "$OUT"          # (package 5: the manual's "Every screen" annex, Marketing's)
 grep -q "core-$BUILD" "$OUT/index.html"
 echo "app: $OUT (build $BUILD)"
