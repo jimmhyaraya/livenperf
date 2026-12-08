@@ -51,6 +51,7 @@ nav{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:18px;fle
 .links{display:flex;gap:18px;flex-wrap:wrap;margin-left:auto;font-size:15px}
 .links a{text-decoration:none;color:var(--mute)}
 .links a:hover{color:var(--pale)}
+.navman{font:700 15px "IBM Plex Sans",sans-serif;text-decoration:none;color:#1a0f02;background:var(--amb);border-radius:99px;padding:9px 18px;min-height:40px;box-sizing:border-box;display:inline-flex;align-items:center}.navman:hover{background:var(--pale)}
 .lang{display:flex;border:1px solid var(--dim);border-radius:99px;overflow:hidden}
 .lang button{font:600 14px "IBM Plex Sans",sans-serif;background:none;color:var(--mute);border:0;padding:8px 14px;min-height:40px;cursor:pointer}
 .lang button[aria-pressed=true]{background:var(--amb);color:#1a0f02}
@@ -158,7 +159,7 @@ footer{padding:40px max(5vw,16px) 56px;border-top:1px solid #2a1d12;font-size:15
 footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
 @media(max-width:980px){.pillars,.perf{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:980px){.perf.three{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:860px){.hero .wrap,.gest,.why{grid-template-columns:minmax(0,1fr)}.inst{grid-template-columns:minmax(0,1fr)}.links{display:none}.lang{margin-left:auto}}
+@media(max-width:860px){.hero .wrap,.gest,.why{grid-template-columns:minmax(0,1fr)}.inst{grid-template-columns:minmax(0,1fr)}.links{display:none}.navman{margin-left:auto;padding:8px 12px}nav{flex-wrap:nowrap;gap:10px}}
 @media(max-width:640px){.tree{grid-template-columns:minmax(0,1fr)}.lvl::after{display:none}.glist li{grid-template-columns:minmax(0,1fr);gap:8px}.top{grid-template-columns:minmax(0,1fr)}.knobs{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:22px}.btns{grid-template-columns:repeat(3,minmax(0,1fr))}.keys{grid-template-columns:repeat(10,minmax(0,1fr))}.keys i:nth-child(n+11){display:none}}
 @media(max-width:480px){.pillars,.perf{grid-template-columns:minmax(0,1fr)}.modes{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.dev-badge::before{animation:none}.gal{scroll-behavior:auto}}
@@ -172,11 +173,13 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
  <div class="links">
   <a href="#play"><span lang="en">On stage</span><span lang="es">En escena</span></a>
   <a href="#nav"><span lang="en">Navigation</span><span lang="es">Navegación</span></a>
+  <a href="#engines"><span lang="en">Sounds</span><span lang="es">Sonidos</span></a>
   <a href="#show"><span lang="en">How a show works</span><span lang="es">Cómo funciona</span></a>
   <a href="#screens"><span lang="en">Screens</span><span lang="es">Pantallas</span></a>
   <a href="#controllers"><span lang="en">Controllers</span><span lang="es">Controladores</span></a>
   <a href="#get"><span lang="en">Try it</span><span lang="es">Probar</span></a>
  </div>
+ <a class="navman" href="manual/" data-es="manual/es/"><span lang="en">Manual</span><span lang="es">Manual</span></a>
  <div class="lang" role="group" aria-label="Language">
   <button type="button" id="l-en" aria-pressed="true">EN</button>
   <button type="button" id="l-es" aria-pressed="false">ES</button>
@@ -311,6 +314,7 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
    <div><b>NOISE</b><p><span lang="en">Shaped noise: wind, rain, vinyl, risers and metallic hits.</span><span lang="es">Ruido con forma: viento, lluvia, vinilo, subidas y golpes metálicos.</span></p></div>
   </div>
   <p class="small"><span lang="en">Space for your own samples: 3 slots on the <span class="nw">FM-1</span> and 1 on the <span class="nw">SMK-37</span>, because songs and the setlist use part of the memory.</span><span lang="es">Espacio para samples propios: 3 en el <span class="nw">FM-1</span> y 1 en el <span class="nw">SMK-37</span>, porque las canciones y el setlist usan parte de la memoria.</span></p>
+  <p><a class="btn ghost" href="manual/#engine-guide" data-es="manual/es/#guia-motores"><span lang="en">Guide to each engine, setting by setting</span><span lang="es">Guía de cada motor, ajuste por ajuste</span></a></p>
  </div>
 </section>
 
