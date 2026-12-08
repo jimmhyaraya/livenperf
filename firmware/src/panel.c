@@ -22,7 +22,7 @@ static const char *const B_NAME[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO",
  * row (MASTER SELECT / PRESETS ALGORITHM: K1 MASTER, smk_input.h SMK_ENC_MASTER, K2 SELECT, K3 PRESETS, K4 ALGORITHM),
  * K5-K8 its KNOB 1-4 on the right */
 static const char *const E_NAME[NE] = {"K2 SELECT", "K4 ALGORITHM", "K3 PRESETS", "K5", "K6", "K7", "K8"};
-#define PANEL_MAGIC 0x4C4E5332u          /* "LNS2" (LIVEnPERF, SMK-37): bump when PANEL_DEFAULT changes */
+#define PANEL_MAGIC 0x4C4E5333u          /* "LNS3" (LIVEnPERF, SMK-37): bump when PANEL_DEFAULT changes */
 #else
 static const char *const E_NAME[NE] = {"SELECT", "ALGORITHM", "PRESETS", "KNOB 1", "KNOB 2",
                                         "KNOB 3", "KNOB 4"};
@@ -38,14 +38,14 @@ typedef struct {
 panel_t panel __attribute__((section(".noinit")));
 
 #if BOARD_SMK37
-/* SMK-37 Pro (smk_input.h button ids, confirmed on a unit by Snoop37; the printed SMK label -> the FM-1 function):
- * FX = FX, SCALE = SEL, CHORD = ENV, NOTE REPEAT = LFO, PARA = EDIT, GLOBE = GLO, PATCH = HOME, BT = SAVE,
- * ARP, SEQ as printed, SEQ PLAY = PLAY, SEQ REC = REC, OCTAVE- / + as printed. KNOB BANK, FADER BANK, < and > are
- * the SMK's own (ui_input.c). Encoder e is the knob printed K(e + 1) (smk_input.h). HARDWARE CALIBRATION (OCT- + OCT+
- * at power-on) re-teaches all of it. */
+/* SMK-37 (smk_input.h button ids; Jim 2026-12-08, on the Pro): the navigation where the FM-1 has it, the bottom-left
+ * pair PATCH = HOME, PARA = SAVE; the others by their printed name: FX, ARP, SEQ as printed, SCALE = SEL, CHORD = ENV,
+ * NOTE REPEAT = LFO, GLOBE = GLO, BT = EDIT (no Bluetooth here), SEQ PLAY = PLAY, SEQ REC = REC, OCTAVE- / + as
+ * printed. KNOB BANK, FADER BANK, < and > are the SMK's own (ui_input.c). Encoder e is the knob printed K(e + 1), in one
+ * row (smk_input.h). HARDWARE CALIBRATION (OCT- + OCT+ at power-on, or GLO > SETUP > SYSTEM) re-teaches all of it. */
 static const panel_t PANEL_DEFAULT = {
     PANEL_MAGIC,
-    {14, 8, 9, 7, 13, 10, 12, 11, 6, 15, 16, 17, 4, 5},
+    {14, 8, 9, 7, 11, 10, 12, 13, 6, 15, 16, 17, 4, 5},   /* (PARA = SAVE, BT = EDIT) */
     {1, 3, 2, 4, 5, 6, 7},                           /* SELECT = K2, ALGORITHM = K4, PRESETS = K3, KNOB 1-4 = K5-K8 */
     {1, 1, 1, 1, 1, 1, 1},
 };
