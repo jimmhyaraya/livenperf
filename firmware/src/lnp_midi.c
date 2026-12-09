@@ -203,6 +203,9 @@ UI_SMALL static void lnp_end_tgl(void)                   /* (v0.3) END: a crash 
     }
     lnp_gen++;
 }
+#if LNP_TEST && FELUCCA_FLASH
+static void lnp_bl_poll(void);
+#endif
 UI_SMALL static void lnp_poll(void)
 {
     static uint8_t lib_was;
@@ -214,6 +217,9 @@ UI_SMALL static void lnp_poll(void)
     lnp_rmt_poll();
 #if LNP_TEST
     lnp_t_poll();
+#if FELUCCA_FLASH
+    lnp_bl_poll();                                       /* (0.9.1: the battery log, lnp_pages.c) */
+#endif
 #endif
     lnp_qpoll();
     lnp_factory_poll();

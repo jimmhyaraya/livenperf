@@ -214,6 +214,84 @@ UI_SMALL static uint32_t lnp_scn_poly(uint32_t n)
 /* ------------------------------------------------------------ the pages --- */
 #define LNP_SCNPG(g) ((g) >= GR_LSCN && (g) <= GR_LSCNN)  /* SCENES, SCENES 2, SCENES 3, SCN LINK, SCN NAME */
 static uint8_t lnp_sn_pos;                               /* SCN NAME: the character under edit */
+#if LNP_TEST && FELUCCA_FLASH
+/* (0.9.1, Jim 2026-12-09) the battery log, in the hardware tests' build only: once per model, to calibrate the battery's
+ * percent and hours. GLO > INFO KNOB 2 right: the log's sector erased, a point every 2 min (the minutes since the start,
+ * the battery's reading; bit 15: a USB host there, so charging), 4 bytes each, written with no erase (a page program,
+ * IRQs off well under an audio block); left: stopped. Kept in flash through the power going off; INFO shows it after
+ * (the minutes on the battery, 20 readings over them), until the next start. Not after a reboot: started again by hand */
+#if BOARD_SMK37
+#define LNP_BL_OFF 0xB2000u                              /* (FL_DATA's spare, after the pattern bank: storage.c) */
+#else
+#define LNP_BL_OFF 0x9E000u                              /* (SLOOP's section D, its copy B: not used by LIVEnPERF) */
+#endif
+#define LNP_BL_N 1024u                                   /* (34 h) */
+static uint8_t lnp_bl_on;
+static uint16_t lnp_bl_n;
+static uint32_t lnp_bl_t0, lnp_bl_due;
+UI_SMALL static void lnp_bl_set(int on)
+{
+    if (!flash_ok || (on != 0) == lnp_bl_on)
+        return;
+    if (on && st_erase(LNP_BL_OFF)) {
+        ui_message("LOG: FLASH ERROR");
+        return;
+    }
+    lnp_bl_n = 0, lnp_bl_t0 = lnp_bl_due = fm1_ms;
+    lnp_bl_on = (uint8_t)(on != 0);
+    ui_message(on ? "BATT LOG ON: USB OUT" : "BATT LOG OFF");
+}
+static void lnp_bl_poll(void)                            /* (lnp_poll, every frame) */
+{
+    uint16_t p[2];
+    if (!lnp_bl_on || (int32_t)(fm1_ms - lnp_bl_due) < 0 || !song.batt_raw)
+        return;
+    lnp_bl_due += 120000u;
+    p[0] = (uint16_t)((fm1_ms - lnp_bl_t0) / 60000u);
+    p[1] = (uint16_t)((uint32_t)song.batt_raw | (usb.config ? 0x8000u : 0u));
+    if (lnp_bl_n >= LNP_BL_N || st_prog(LNP_BL_OFF + lnp_bl_n * 4u, p, 4u))
+        lnp_bl_on = 0;
+    else
+        lnp_bl_n++;
+}
+UI_SMALL static uint32_t lnp_bl_at(uint32_t i, uint32_t *raw)   /* point i: its minute (0xFFFF: none), its reading */
+{
+    uint16_t p[2];
+    if (i >= LNP_BL_N || st_read(LNP_BL_OFF + i * 4u, p, 4u))
+        return 0xFFFFu;
+    *raw = p[1];
+    return p[0];
+}
+UI_SMALL static void lnp_bl_draw(void)                   /* INFO, under the name: the log on the battery */
+{
+    uint32_t i, n = 0, m, r, k, j = 0, t0 = 0, t1 = 0, y, c;
+    char b[28];
+    for (i = 0; i < LNP_BL_N && (m = lnp_bl_at(i, &r)) != 0xFFFFu; i++)
+        if (!(r & 0x8000u))
+            t1 = m, t0 = n++ ? t0 : m;
+    if (!n) {
+        cv_text(14, 40, &FONT_S, lnp_bl_on ? "LOG ON: NO POINT YET" : "NO BATTERY LOG", C_GRAY);
+        return;
+    }
+    fmt_int(b, (int32_t)(t1 - t0));
+    str_cpy(b + str_len(b), " MIN ON BATTERY", 16);
+    cv_text(14, 40, &FONT_S, b, lnp_bl_on ? C_HI : C_WHITE);
+    c = n < 20u ? n : 20u;                               /* (20 readings at most, the first and the last among them) */
+    for (i = 0, k = 0; i < LNP_BL_N && k < c && (m = lnp_bl_at(i, &r)) != 0xFFFFu; i++) {
+        if (r & 0x8000u)
+            continue;
+        if (j++ != (c > 1u ? (n - 1u) * k / (c - 1u) : 0u))
+            continue;
+        y = 56u + (k / 5u) * 14u;
+        fmt_int(b, (int32_t)r);
+        cv_text(14 + (int32_t)(k % 5u) * 44, (int32_t)y, &FONT_S, b, C_GRAY);
+        k++;
+    }
+}
+#else
+#define lnp_bl_on 0u
+#define lnp_bl_n 0u
+#endif
 UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signature */
 {
     return lnp_gen * 2654435761u ^ (uint32_t)lnp_pos * 7919u ^ (uint32_t)lnp_slot * 104729u ^ (uint32_t)lnp_cur * 31u ^
@@ -224,7 +302,8 @@ UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signa
            (uint32_t)TSEL->p[P_AMODE] * 0x1F1u ^ (uint32_t)lnp_grv_sel * 0x2F9u ^ lnp_setobj_len * 3u ^
            (uint32_t)(uintptr_t)lnp_setobj_xip ^ (uint32_t)lnp_pact * 0x6F3u ^ (uint32_t)lnp_plearn * 0x7A1u ^
            (uint32_t)lnp_mute * 0x3Bu ^ lnp_rmt_sig() ^ (uint32_t)arp_pref[song.sel % NPART] * 0x2Du ^
-           (!ui.home && cur_page()->graph == GR_LPAT && song.playing ? TSEL->arp_idx * 0x9Du + 1u : 0u);   /* (0.9) */   /* (the pedal's and the remote's lists: what they show) */
+           (!ui.home && cur_page()->graph == GR_LPAT && song.playing ? TSEL->arp_idx * 0x9Du + 1u : 0u) ^   /* (0.9) */
+           ((uint32_t)lnp_bl_n << 20 ^ (uint32_t)lnp_bl_on << 31);   /* (0.9.1: the battery log, -test only) */   /* (the pedal's and the remote's lists: what they show) */
 }
 
 UI_SMALL static void lnp_slot_label(char *b, uint32_t k)    /* "S07" */
@@ -1124,8 +1203,12 @@ UI_SMALL static void lnp_columns(uint32_t g)
             fmt_int(v, song.batt_raw);                  /* (1.0, Jim 2026-12-09: the discharge test, as read: the
                                                           * battery's ADC, smoothed; the minutes since power-on) */
             draw_column(0, "BATT", v, "", C_HI, -1, ICON_NONE);
+#if LNP_TEST && FELUCCA_FLASH
+            draw_column(1, "LOG", lnp_bl_on ? "ON" : "OFF", "", lnp_bl_on ? C_HI : C_DIM, -1, ICON_NONE);   /* (0.9.1) */
+#else
             fmt_int(v, (int32_t)(fm1_ms / 60000u));
             draw_column(1, "ON", v, "MIN", C_HI, -1, ICON_NONE);
+#endif
         }
         break;
     }
@@ -1246,6 +1329,10 @@ UI_SMALL static void lnp_graph_info(void)
     cv_text(cv_text(14, 4, &FONT_S, "LIVEnPERF", C_WHITE) + 8, 4, &FONT_S, lnp_version(), C_HI);
     cv_text(14, 22, &FONT_S, m, C_GRAY);
     cv_text(226 - text_w(&FONT_S, "GPL-3.0"), 22, &FONT_S, "GPL-3.0", C_DIM);
+#if LNP_TEST && FELUCCA_FLASH
+    lnp_bl_draw();                                       /* (0.9.1: the battery log, in place of the credits) */
+    return;
+#endif
     cv_text(14, 40, &FONT_S, "BY JIMMHY ARAYA", C_HI);
     cv_text(14, 62, &FONT_S, "THANKS TO FELUCCA, SLOOP", C_GRAY);
     cv_text(14, 80, &FONT_S, "AND SNOOP37", C_GRAY);
@@ -2005,11 +2092,17 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
         }
         lnp_knob_map(slot);
         break;
+#endif
     case GR_LINFO:                                       /* (1.0) GUIDE (SAVE): the first power-on's screens again */
+#if BOARD_SMK37
         if (slot == 4u && lnp_act_run)
             lnp_gd = 1;
-        break;
 #endif
+#if LNP_TEST && FELUCCA_FLASH
+        if (slot == 1u)
+            lnp_bl_set(steps > 0);                       /* (0.9.1) the battery log */
+#endif
+        break;
     case GR_LSET2:                                       /* (1.0) kept with the settings, saved when quiet (project.c) */
         if (slot == 0u)
             lights_lvl = (uint8_t)clamp((int32_t)lights_lvl + (steps > 0 ? 1 : -1), 0, LIGHTS_N - 1);

@@ -174,6 +174,30 @@ int main(void)
     frames(1);
     CHECK(!lnp_t_on && !lnp_t_bm, "60 s without a command: locked, let go");
 
+#if FELUCCA_FLASH
+    {   /* (0.9.1) the battery log: a point every 2 min, kept, read back; the USB's points apart */
+        uint32_t i, r = 0, m;
+        flash_ok = 1;
+        lnp_bl_set(1);
+        CHECK(lnp_bl_on && lnp_bl_n == 0u, "battery log: on, empty");
+        for (i = 0; i < 30u; i++) {
+            song.batt_raw = 600 - (int32_t)i;
+            usb.config = i < 2u;                         /* (the first two: charging) */
+            fm1_ms += 60000u;
+            frames(1);
+        }
+        usb.config = 0;
+        CHECK(lnp_bl_n >= 14u && lnp_bl_n <= 16u, "battery log: 30 min, a point every 2 (%u)", lnp_bl_n);
+        m = lnp_bl_at(0, &r);
+        CHECK(m <= 1u && (r & 0x8000u), "battery log: the first point, charging (%u, %x)", m, r);
+        m = lnp_bl_at(lnp_bl_n - 1u, &r);
+        CHECK(m >= 26u && (r & 0x7FFFu) <= 573u && !(r & 0x8000u), "battery log: the last point (%u min, %u)", m, r);
+        CHECK(lnp_bl_at(lnp_bl_n, &r) == 0xFFFFu, "battery log: nothing after it");
+        lnp_bl_draw();
+        lnp_bl_set(0);
+        CHECK(!lnp_bl_on && lnp_bl_at(0, &r) <= 1u, "battery log: off, kept");
+    }
+#endif
     if (fails)
         return 1;
     printf("lnp_test: ok\n");
