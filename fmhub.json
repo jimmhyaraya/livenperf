@@ -13,5 +13,6 @@
     "what": "The same firmware on the SMK-37 Pro and Elite: pads for songs, sounds and stage gestures (pressure deepens PUNCH), two banks of assignable faders, key velocity, and a footswitch for the next song.",
     "install": "https://livenperf.jimmhy.band/install/",
     "guide": "https://livenperf.jimmhy.band/manual/#smk37"
-  }
+  },
+  "verify": "hub-eb8f0efa"
 }
