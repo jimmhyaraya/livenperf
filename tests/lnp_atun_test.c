@@ -168,10 +168,11 @@ int main(void)
             }
             encs[panel.enc[EN_SELECT]] += 1;             /* (Jim: on to USER, a slot loaded there, back) */
             frames(3);
-            CHECK(cur_page()->graph == GR_USER, "SELECT: USER (%u)", cur_page()->graph);
+            CHECK(cur_page()->graph == GR_USER && !lnp_act, "SELECT: USER, KNOB 4 on EDIT (%u)", cur_page()->graph);
+            knob4(1);                                    /* (0.9.2: LOAD second) */
             press(B_SAVE);
             press(B_SAVE);
-            CHECK(user_of(TSEL) < UP_SLOTS, "USER, SAVE twice: a user sound on the track (%s)", ui.msg);
+            CHECK(user_of(TSEL) < UP_SLOTS, "USER, LOAD, SAVE twice: a user sound on the track (%s)", ui.msg);
             encs[panel.enc[EN_SELECT]] -= 1;
             frames(3);
             CHECK(cur_page()->graph == GR_BROWSE && preset_pos(&tot) == at && TSEL->eng_req == eng && TSEL->preset == pre,
@@ -181,6 +182,45 @@ int main(void)
                 CHECK(!lnp_foot_name(song.sel, f), "the footer: the sound heard's own name, not the song's");
             }
         }
+    }
+
+    /* (0.9.2, Jim) USER: KNOB 4 on EDIT first; SAVE opens the slot's EDIT pages (loaded on the track), HOME back to USER
+     * on that slot with KNOB 4 on SAVE, SAVE twice stores the edit there */
+    {
+        uint32_t u = 0, i3, same = 1, diff = 0;
+        char nm0[16], nm1[16];
+        track_t chk, orig;
+        hold_edit(1100);
+        encs[panel.enc[EN_SELECT]] += 1;
+        frames(3);
+        CHECK(cur_page()->graph == GR_USER && !lnp_act, "USER: KNOB 4 on EDIT (%u, act %u)", cur_page()->graph, lnp_act);
+        while (u < UP_SLOTS && !up_used(u))
+            u++;
+        encs[panel.enc[EN_K1]] += (int32_t)u - (int32_t)ui.uslot;
+        frames(3);
+        up_name(u, nm0);
+        memcpy(&orig, TSEL, sizeof orig);
+        up_load_to(&orig, u);
+        press(B_SAVE);
+        CHECK(cur_page()->fam == FAM_EDIT && user_of(TSEL) == u, "EDIT: U%02u on the track, its EDIT page (fam %u)",
+              (unsigned)u + 1u, cur_page()->fam);
+        encs[panel.enc[EN_K1]] += 9;
+        encs[panel.enc[EN_K2]] -= 7;
+        frames(4);
+        press(B_HOME);
+        CHECK(cur_page()->graph == GR_USER && ui.uslot == u && lnp_act == 2u, "HOME: USER, U%02u, KNOB 4 on SAVE (%u %u %u)",
+              (unsigned)u + 1u, cur_page()->graph, ui.uslot, lnp_act);
+        press(B_SAVE);
+        press(B_SAVE);
+        up_name(u, nm1);
+        CHECK(!strncmp(ui.msg, "SAVED", 5) && !strcmp(nm0, nm1), "SAVE twice: stored, the name kept (%s, %s)", ui.msg, nm1);
+        memcpy(&chk, TSEL, sizeof chk);
+        up_load_to(&chk, u);
+        for (i3 = 0; i3 < P_COUNT; i3++)
+            same &= chk.p[i3] == TSEL->p[i3], diff += chk.p[i3] != orig.p[i3];
+        CHECK(same && diff, "U%02u: the edit stored (%u values changed)", (unsigned)u + 1u, diff);
+        go_home();
+        frames(3);
     }
 
     /* (1.0, Jim 2026-12-09) LIBRARY: KNOB 2 filters by engine; KNOB 1 walks inside it; ALL again */

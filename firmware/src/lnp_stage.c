@@ -1043,8 +1043,9 @@ UI_SMALL static int lnp_save_tap(void)
  *   GLO (the unit's settings) > STAGE. STAGE is the top */
 UI_SMALL static void lnp_home_tap(void)
 {
-    uint32_t lv = ui.home || lnp_stage ? 0u : lnp_level(cur_page()), n, fs = lnp_from_stg;
+    uint32_t lv = ui.home || lnp_stage ? 0u : lnp_level(cur_page()), n, fs = lnp_from_stg, ue = lnp_uedit;
     ui.force = 1;
+    lnp_uedit = 0;
     if (lnp_lconf) {                                     /* (LIBRARY's question: HOME, no) */
         lnp_lconf = 0;
         ui_message("NOT STORED");
@@ -1077,7 +1078,11 @@ UI_SMALL static void lnp_home_tap(void)
         n = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u];
         if (n < LNP_SNDS)
             lnp_snd_sel = (uint8_t)n;
-        lnp_open_graph(GR_LSND);
+        ue = ue && user_of(TSEL) == ue - 1u;            /* (0.9.2, Jim) a USER sound's pages, opened by its EDIT: back
+                                                         * to USER on its slot, KNOB 4 on SAVE (twice stores it) */
+        lnp_open_graph(ue ? GR_USER : GR_LSND);
+        if (ue)
+            lnp_act_pg = ui.page, lnp_act = 2;
     }
 }
 /* PRESETS in rehearsal (Jim, UX Expert 2026-12-05): the tree's levels, one a detent, a pause after each: 0 STAGE, 1
