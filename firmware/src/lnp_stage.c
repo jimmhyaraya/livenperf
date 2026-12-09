@@ -172,8 +172,8 @@ UI_SMALL static void lnp_knob_names(int32_t y)
         cv_text((int32_t)c * 60 + 30 - text_w(&FONT_S, t) / 2, y, &FONT_S, t, c == 3u && lnp_pon ? RGB(255, 60, 60) : C_DIM);
     }
 }
-/* (1.0, Jim 2026-12-09) TIPS: on STAGE in rehearsal, stopped, after 20 s untouched, one every 8 s in turn in the
- * hint's place; GLO > SETUP KNOB 3 turns them off. The FM-1's 10, the SMK-37's 20 (its buttons by lnp_bw) */
+/* (1.0, Jim 2026-12-09) TIPS: on STAGE in rehearsal, stopped, after 20 s untouched, one every 8 s in turn, on a
+ * band of their own (a bulb; a long one moves); GLO > SETUP KNOB 3 turns them off. The FM-1's 10, the SMK-37's 20 (its buttons by lnp_bw) */
 #include "lnp_tips.h"                                   /* (the table: tests/smk_words_test.c checks each fits) */
 #define LNP_NTIP (sizeof LNP_TIPS / sizeof LNP_TIPS[0])
 static uint8_t lnp_tip_i = LNP_NTIP - 1u, lnp_tip_on;
@@ -195,7 +195,18 @@ UI_SMALL static const char *lnp_tip(void)                /* the tip to show now,
 UI_SMALL static void lnp_stage_draw(void)
 {
     const char *tip = lnp_tip();                         /* (1.0) */
-    char b[24], nm[13], pt[24];
+    char b[24], nm[13], pt[24], tb[40];
+    int32_t mo = 0;
+    if (tip) {   /* (1.0, Jim 2026-12-09) on a band of its own; one wider moves left after 1.5 s, a pixel in 100 ms */
+        str_cpy(tb, lnp_bw(tip), sizeof tb);
+        mo = (int32_t)text_w(&FONT_S, tb) - 224;
+        if (mo > 0) {
+            int32_t e = (int32_t)((fm1_ms - lnp_tip_t) / 100u) - 15;
+            mo = e < 0 ? 0 : e < mo ? e : mo;
+        } else {
+            mo = 0;
+        }
+    }
     uint32_t ring = lnp_home_held(), msg = ui.msg_t ? str_hash(2166136261u, ui.msg) : 0u, i, x, w;
     uint32_t sig = lnp_sig() ^ (uint32_t)song.playing * 0x9E3779B9u ^ (ring / 50u) * 40503u ^ msg ^ lnp_show * 7u ^
                    lnp_show_list * 11u ^ lnp_ask * 0x51ED27u ^ lnp_pick * 0x2545F491u ^
@@ -208,7 +219,7 @@ UI_SMALL static void lnp_stage_draw(void)
                    (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE ? (ui.frame / 8u) & 1u : 0u) * 0x5BD1u ^
                    (fm1_ms / 4000u % 6u) * 0x2B5Fu ^ (uint32_t)batt_shown() * 0x7F4Au ^   /* (the rehearsal's hint, in */
                    (uint32_t)lnp_dirty() * 0x1F3Du ^   /* turns; the header's battery and mark) */
-                   (uint32_t)lnp_tip_on * 0x3A7u ^ (uint32_t)lnp_tip_i * 0x9Du;   /* (1.0: the tips) */
+                   (uint32_t)lnp_tip_on * 0x3A7u ^ (uint32_t)lnp_tip_i * 0x9Du ^ (uint32_t)mo * 0x1F1Fu;   /* (1.0: the tips) */
     int32_t at = lnp_at(lnp_cur, lnp_spos), nx;
     if (!ui.force && sig == lnp_stage_sig)
         return;
@@ -344,33 +355,44 @@ UI_SMALL static void lnp_stage_draw(void)
         cv_blit(0, 120);
         return;
     }
-    fmt_int(b, song.g[G_BPM]);
-    lnp_big(5, b, C_HI, 2, 1);
     lnp_knob_names(-4);
-    cv_text(196, 49, &FONT_S, "BPM", C_GRAY);
-    str_cpy(b, N_NOTE[trk[0].p[P_ROOT] % 12], 4);
+    fmt_int(b, song.g[G_BPM]);                           /* (1.0, Jim 2026-12-09: the tempo, key and time in one line,
+                                                          * small: "100 BPM  C MAJ 4/4"; before, the BPM large) */
+    str_cpy(b + str_len(b), " BPM  ", 7);
+    str_cpy(b + str_len(b), N_NOTE[trk[0].p[P_ROOT] % 12], 4);
     str_cpy(b + str_len(b), " ", 2);
     str_cpy(b + str_len(b), N_SCALE[trk[0].p[P_SCALE] % NELEM(N_SCALE)], 6);
-    str_cpy(b + str_len(b), lnp_show ? " " : "  ", 3);
+    str_cpy(b + str_len(b), "  ", 3);
     str_cpy(b + str_len(b), LNP_SIG[lnp_sig_now % LNP_NSIG], 5);
-    if (lnp_show) {                                      /* Show (UX Expert, Jim 2026-12-05): key and time small, and
-                                                          * what the buttons hold: PCH, DRP, LAT, always in place */
+    cv_text(120 - (int32_t)text_w(&FONT_S, b) / 2, 18, &FONT_S, b, C_AMB);
+    if (lnp_show) {                                      /* Show (UX Expert, Jim 2026-12-05): what the buttons hold:
+                                                          * PCH, DRP, LAT, always in place */
         static const char *const LB[3] = {"PCH", "DRP", "LAT"};
         uint32_t on = (uint32_t)lnp_pon | (uint32_t)(lnp_drop != 0) << 1 | (uint32_t)(lnp_latch != 0) << 2;
-        cv_text(4, 66, &FONT_S, b, C_AMB);
         for (i = 0; i < 3u; i++) {
             int32_t bx = 136 + 35 * (int32_t)i;
             uint16_t c = (on >> i) & 1u ? (i < 2u ? RGB(255, 60, 60) : C_AMB) : C_DIM;
             if ((on >> i) & 1u) {
-                cv_rect(bx, 66, 30, 15, c);
+                cv_rect(bx, 38, 30, 15, c);
             } else {
-                cv_rect(bx, 66, 30, 1, c), cv_rect(bx, 80, 30, 1, c);
-                cv_rect(bx, 66, 1, 15, c), cv_rect(bx + 29, 66, 1, 15, c);
+                cv_rect(bx, 38, 30, 1, c), cv_rect(bx, 52, 30, 1, c);
+                cv_rect(bx, 38, 1, 15, c), cv_rect(bx + 29, 38, 1, 15, c);
             }
-            cv_text(bx + 15 - (int32_t)text_w(&FONT_S, LB[i]) / 2, 66, &FONT_S, LB[i], (on >> i) & 1u ? C_BLACK : c);
+            cv_text(bx + 15 - (int32_t)text_w(&FONT_S, LB[i]) / 2, 38, &FONT_S, LB[i], (on >> i) & 1u ? C_BLACK : c);
         }
-    } else {
-        cv_text(120 - (int32_t)text_w(&FONT_L, b) / 2, 62, &FONT_L, b, C_AMB);
+    }
+    if (tip) {   /* (1.0, Jim 2026-12-09) the tip's band: dark amber, a lighter line on top, a bulb, the text (a window
+                  * of it while it moves: never past the band) */
+        static const uint8_t BULB[7][4] = {{5, 64, 6, 1}, {4, 65, 8, 1}, {3, 66, 10, 4}, {4, 70, 8, 1}, {5, 71, 6, 2},
+                                           {6, 74, 4, 1}, {6, 76, 4, 1}};   /* (the bulb: its rows, x y w h) */
+        uint32_t k = (uint32_t)mo >> 3, m = (uint32_t)mo & 7u, n = 28u;
+        tb[k + n] = 0;
+        cv_rect(0, 62, 240, 18, RGB(58, 46, 10));
+        cv_text(16 - (int32_t)m, 63, &FONT_S, tb + k, RGB(255, 226, 120));
+        cv_rect(0, 62, 15, 18, RGB(58, 46, 10));
+        cv_rect(0, 62, 240, 1, RGB(150, 118, 34));
+        for (n = 0; n < 7u; n++)
+            cv_rect(BULB[n][0], BULB[n][1], BULB[n][2], BULB[n][3], RGB(255, 226, 120));
     }
     if (song.octave) {                                   /* the keys' octave, when moved */
         str_cpy(b, song.octave > 0 ? "OCT +" : "OCT -", sizeof b);
@@ -384,8 +406,6 @@ UI_SMALL static void lnp_stage_draw(void)
                         turn == 3u ? "SEQ: GROOVES, DRUM GRID" : turn == 2u ? LNP_HINT_SND : turn ? "PRESETS: LEVEL DOWN" :
                         "SAVE:SETLIST  HOME 3S:SHOW";   /* (the
                         * wheel's levels, in turns; on STAGE only down, UX Expert) */
-        if (tip)
-            h = tip;
 #if BOARD_SMK37
         char hb[40];                                     /* (0.9, Jim) the SMK-37's printed buttons, BUTTON MAP's */
         if (lnp_show) {                                  /* (Show: a part, then a song, in turns: one line holds one) */
@@ -398,7 +418,7 @@ UI_SMALL static void lnp_stage_draw(void)
             h = lnp_bw(h);
         }
 #endif
-        cv_text(120 - (int32_t)text_w(&FONT_S, h) / 2, 87, &FONT_S, h, tip ? C_GRAY : C_DIM);
+        cv_text(120 - (int32_t)text_w(&FONT_S, h) / 2, 87, &FONT_S, h, C_DIM);
     }   /* the stage's buttons */
     nx = lnp_cue != LNP_NONE ? (int32_t)lnp_cue : at >= 0 && at + 1 < (int32_t)lnp_set.n ? lnp_set.slot[at + 1] : -1;
     if (nx >= 0) {
