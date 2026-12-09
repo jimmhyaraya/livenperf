@@ -503,6 +503,25 @@ UI_SMALL static void lnp_faders(void)
         lnp_set_touch();                                 /* (0.7: remembered, the setlist's ext[6]) */
         ui.force = 1;
     }
+    {   /* (0.9.1, Jim 2026-12-09) < and > (over OCTAVE- / +): on STAGE and in Show the previous / next song, elsewhere
+         * the page (a SELECT step); BUTTON MAP: SONGS, PAGES or OFF instead, and a function taught to them wins */
+        static uint8_t lr0;
+        uint32_t lr = (fm1_in.buttons >> SMK_BTN_LEFT) & 3u, m = LNP_R0_LR(lnp_set.rsv[0]), b;
+        e = lr & ~(uint32_t)lr0;
+        lr0 = (uint8_t)lr;
+        for (b = 0; b < 2u && !ui.menu && m != 3u; b++) {
+            if (!((e >> b) & 1u) || panel_btn_of(SMK_BTN_LEFT + b) != NB)
+                continue;
+            if (m == 1u || (m == 0u && (lnp_stage || lnp_show))) {
+                lnp_step(b ? 1 : -1);
+                lnp_show_list = 0;
+            } else {
+                fm1_irq_off();
+                lnp_rsteps[EN_SELECT] = (int16_t)(lnp_rsteps[EN_SELECT] + (b ? 1 : -1));
+                fm1_irq_on();
+            }
+        }
+    }
     sig = lnp_cur ^ (uint32_t)lnp_scene << 8 ^ (uint32_t)song.sel << 12 ^ (uint32_t)lnp_fbank << 15 ^
           (uint32_t)lnp_show << 16 ^ (uint32_t)lnp_stage << 17 ^ (uint32_t)ui.home << 18 ^ (uint32_t)ui.page << 20;
     if (sig != lnp_fsig) {                               /* a new context: every fader caught again */

@@ -192,6 +192,9 @@ static uint32_t lnp_set_t0, lnp_gen;
 #define LNP_R0_TIPOFF 2u
 #define LNP_R0_GDONE 4u
 #define LNP_R0_MK 0x80u
+#define LNP_R0_UP(r) ((uint32_t)(r) & LNP_R0_MK ? (uint32_t)(r) : (uint32_t)(r) | LNP_R0_MK | LNP_R0_GDONE)   /* (a set
+                                                          * from before 1.0, marked: its guide stays seen) */
+#define LNP_R0_LR(r) (((r) >> 3) & 3u)                  /* (0.9.1, SMK) < > : 0 SONG/PAGE, 1 SONGS, 2 PAGES, 3 OFF */
 /* (lnp_tips, lnp_gd: lnp_ui.h) */
 static const lnp_song_t *lnp_bank_xip[LNP_BANKS];
 /* (0.9, Jim 2026-12-08) the pattern bank: PAT patterns of up to 64 events (P01..P48), one storage object (OBJ_PATS),

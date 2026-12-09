@@ -1107,6 +1107,12 @@ UI_SMALL static void lnp_columns(uint32_t g)
         for (c = 0; c < 4u; c++)
             draw_column(c, "", "", "", C_DIM, -1, ICON_AUTO);
         lnp_act_cols(3);                                 /* (BUTTON MAP: KNOB 4 LEARN, INIT; INFO: GUIDE, the SMK-37) */
+#if BOARD_SMK37
+        if (g == GR_LMAP) {                              /* (0.9.1) what < > do (lnp_smk_poll) */
+            static const char *const LR[4] = {"AUTO", "SONGS", "PAGES", "OFF"};
+            draw_column(0, "< >", LR[LNP_R0_LR(lnp_set.rsv[0])], "", VAL(0u), -1, ICON_NONE);
+        }
+#endif
         if (g == GR_LINFO) {                             /* (the GLO review: the CPU; no USB host: its state. 1.0: here,
                                                           * SETUP's KNOB 3 is TIPS) */
             char v[8];
@@ -1991,7 +1997,14 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
 #endif
     case GR_LMCH: lnp_knob_mch(slot, steps); break;
 #if BOARD_SMK37
-    case GR_LMAP: lnp_knob_map(slot); break;
+    case GR_LMAP:
+        if (slot == 0u) {                                /* (0.9.1) < > : AUTO (STAGE songs, else pages), SONGS, PAGES, OFF */
+            lnp_set.rsv[0] = (uint8_t)((LNP_R0_UP(lnp_set.rsv[0]) & ~0x18u) |
+                                       (uint32_t)clamp((int32_t)LNP_R0_LR(lnp_set.rsv[0]) + (steps > 0 ? 1 : -1), 0, 3) << 3);
+            lnp_set_touch();
+        }
+        lnp_knob_map(slot);
+        break;
     case GR_LINFO:                                       /* (1.0) GUIDE (SAVE): the first power-on's screens again */
         if (slot == 4u && lnp_act_run)
             lnp_gd = 1;
@@ -2019,7 +2032,7 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
 #endif
         } else if (slot == 2u && !lnp_act_run) {        /* KNOB 3: TIPS (1.0) */
             lnp_tips = steps > 0;
-            lnp_set.rsv[0] = (uint8_t)((lnp_set.rsv[0] & ~LNP_R0_TIPOFF) | LNP_R0_MK | (lnp_tips ? 0u : LNP_R0_TIPOFF));
+            lnp_set.rsv[0] = (uint8_t)((LNP_R0_UP(lnp_set.rsv[0]) & ~LNP_R0_TIPOFF) | (lnp_tips ? 0u : LNP_R0_TIPOFF));
             lnp_set_touch();
         } else if (slot == 4u && lnp_act_run) {          /* CALIB (1.0): HARDWARE CALIBRATION, stopped, out of Show */
             if (song.playing || transport_req || lnp_show)
