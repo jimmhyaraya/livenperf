@@ -6,6 +6,7 @@
  * its row), PRESETS moves the cursor; OCT+ steps the cursor's setting round or opens it (CALIBRATION, ABOUT),
  * OCT- closes (from ABOUT: back to the section). */
 /* ------------------------------------------------------------ menu --- */
+#if LNP_SEQ_UI   /* LIVEnPERF 1.0 (Jim 2026-12-09): no menu; its stubs at the end (UPSTREAM.txt) */
 /* (2.7: USB SERIAL only in a build with the serial console, FELUCCA_CDC=1: the FM-1's build has none) */
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL,
 #if LNP_SEQ_UI
@@ -431,3 +432,9 @@ UI_SMALL static void menu_input(uint32_t pressed)
         mi_set(ui.menu_sel % MI_COUNT, 0);
     enc_drop();                                        /* swallow the rest while the menu is up */
 }
+#else   /* LIVEnPERF 1.0 (Jim 2026-12-09): no SLOOP menu; LIGHTS, OUTPUT, LOWCUT, USB AUDIO on GLO > SETUP 2, the
+         * calibration SETUP's KNOB 4 (lnp_pages.c); the rest stays as stored. ui.menu stays 0 */
+static void draw_menu(void) {}
+static void menu_close(void) { ui.menu = 0; }
+static void menu_input(uint32_t pressed) { (void)pressed; }
+#endif

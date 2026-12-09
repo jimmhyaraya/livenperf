@@ -44,7 +44,7 @@ static void lnp_trk_snd(int32_t d);
 #define LNP_AGAIN (LNP_SEQ_UI ? "AGAIN: " : "SAVE AGAIN: ")   /* LIVEnPERF: SAVE confirms, not a knob */
 static int lnp_act_knob(uint32_t slot, int32_t steps);
 static void lnp_act_cols(uint32_t from);
-#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LPBK)
+#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LSET2)
 static const char *lnp_version(void);                          /* "v0.5" (splash.c) */
 static void lnp_graph_info(void);                              /* GLO > INFO (lnp_pages.c) */
 #if BOARD_SMK37

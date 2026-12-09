@@ -406,6 +406,8 @@ UI_SMALL static void lnp_stage_draw(void)
                         turn == 3u ? "SEQ: GROOVES, DRUM GRID" : turn == 2u ? LNP_HINT_SND : turn ? "PRESETS: LEVEL DOWN" :
                         "SAVE:SETLIST  HOME 3S:SHOW";   /* (the
                         * wheel's levels, in turns; on STAGE only down, UX Expert) */
+        if (tip && str_eq(h, tip))
+            h = "SAVE:SETLIST  HOME 3S:SHOW";             /* (1.0, QA: not the tip above it twice) */
 #if BOARD_SMK37
         char hb[40];                                     /* (0.9, Jim) the SMK-37's printed buttons, BUTTON MAP's */
         if (lnp_show) {                                  /* (Show: a part, then a song, in turns: one line holds one) */
@@ -1030,12 +1032,6 @@ UI_SMALL static int lnp_save_tap(void)
     } else if (lnp_act_do()) {                          /* a page with actions: KNOB 4's (ENTER: a level down) */
     } else if (cur_page()->fam == FAM_SAVE) {
         lnp_level_down(cur_page()->graph);
-    } else if (cur_page()->graph == GR_LSETUP) {        /* GLO > SETUP: the menu (HOME closes it, back here) */
-        layer_unlock();
-        ui.menu = 1;
-        ui.menu_sel = 0;
-        ui.confirm = 0;
-        song.seq_mode = 0;
     } else {
         ui_message("HOLD SAVE TO SAVE");
     }

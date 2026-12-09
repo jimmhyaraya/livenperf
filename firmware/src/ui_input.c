@@ -587,7 +587,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         up_ui(slot - 1u, ui.uslot);
         return;
     }
-    if (pg->graph == GR_SLOTS && slot == 1u) {           /* 2.6: KNOB 2 ERASE, a GO button (the slot KNOB 1 picks) */
+    if (LNP_SEQ_UI && pg->graph == GR_SLOTS && slot == 1u) {   /* (LIVEnPERF 1.0: no SECTION) */           /* 2.6: KNOB 2 ERASE, a GO button (the slot KNOB 1 picks) */
         if (steps <= 0)
             return;
         if (ui.arm != 0xE8u) {                            /* one detent arms, a second one within ~1.5 s acts */
@@ -612,7 +612,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         ml_knob(TSEL, id);                                /* MIDI LEARN: this parameter (2.6) */
     if (!v)
         return;
-    if (pg->scope == SC_GLOBAL && (id == G_LOAD || id == G_SAVE || id == G_CLRSEQ || id == G_INITSND || id == G_NEWPRJ) &&
+    if (LNP_SEQ_UI && pg->scope == SC_GLOBAL && (id == G_LOAD || id == G_SAVE || id == G_CLRSEQ || id == G_INITSND || id == G_NEWPRJ) &&
         ui.arm != id) {                                   /* one detent arms, a second one within ~1.5 s acts */
         *vp = 0;
         ui.arm = (uint8_t)id;
@@ -621,7 +621,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
     ui.arm = 0;
-    if (pg->scope != SC_GLOBAL)
+    if (!LNP_SEQ_UI || pg->scope != SC_GLOBAL)          /* (LIVEnPERF 1.0: SECTION, TOOLS are SLOOP's) */
         return;
     switch (id) {                                         /* GO buttons: act, then back to 0 */
     case G_LOAD:

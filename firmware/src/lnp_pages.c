@@ -153,7 +153,7 @@ static const char *const LNP_GLO_TI[] = {"CLICK + SYNC", "LIVE TIMING", "MIDI CH
 #if BOARD_SMK37
                                          "FADERS",                       /* (the SMK-37's, lnp_smk.c) */
 #endif
-                                         "DEVICE SETUP",
+                                         "DEVICE SETUP", "LIGHTS + AUDIO",   /* (1.0: SETUP 2, no menu) */
 #if BOARD_SMK37
                                          "BUTTON MAP",
 #endif
@@ -738,13 +738,20 @@ UI_SMALL static void lnp_graph(uint32_t g)
         cv_text(14, 62, &FONT_S, "BEFORE PLAY", C_GRAY);
         cv_text(14, 84, &FONT_S, "PARTS OFF: SONGS ONLY", C_DIM);
         break;
-    case GR_LSETUP:                                      /* the menu's door: what is behind it */
-        cv_text(14, 4, &FONT_S, lnp_bw("SAVE: OPEN THE SETUP"), C_HI);
+    case GR_LSETUP:                                      /* (1.0: no menu behind it) KNOB 4's actions */
+        cv_text(14, 4, &FONT_S, lnp_bw("KNOB 4, SAVE: CALIB, RESET"), C_HI);
+        cv_text(14, 26, &FONT_S, "CALIB: TEACH THE CONTROLS", C_GRAY);
+        cv_text(14, 44, &FONT_S, "LIGHTS, AUDIO: NEXT PAGE", C_GRAY);
         cv_text(14, 62, &FONT_S, "KNOBS: HOW THE REMOTE'S", C_DIM);
         cv_text(14, 80, &FONT_S, "KNOBS COUNT (ABS, REL)", C_DIM);
         cv_text(14, 98, &FONT_S, BOARD_SMK37 ? "VELO: KEYS  TIPS: STAGE" : "TIPS: STAGE  RESET: FACTORY", C_DIM);
-        cv_text(14, 26, &FONT_S, "SCREEN LIGHTS AUDIO", C_GRAY);
-        cv_text(14, 44, &FONT_S, "MORE SYS (CALIBRATION)", C_GRAY);
+        break;
+    case GR_LSET2:                                       /* (1.0, Jim 2026-12-09) what the menu had that matters */
+        cv_text(14, 4, &FONT_S, "LIGHTS: THE BUTTONS' LEDS", C_GRAY);
+        cv_text(14, 22, &FONT_S, "OUTPUT: STEREO OR MONO", C_GRAY);
+        cv_text(14, 40, &FONT_S, "LOWCUT: LESS LOW END", C_GRAY);
+        cv_text(14, 58, &FONT_S, "USB: THE MIX OR", C_GRAY);
+        cv_text(14, 76, &FONT_S, "EACH TRACK (FULL)", C_GRAY);
         break;
     case GR_LPED: lnp_graph_ped(); break;
     case GR_LRMT: lnp_graph_rmt(); break;
@@ -1084,6 +1091,14 @@ UI_SMALL static void lnp_columns(uint32_t g)
         draw_column(2, "TIPS", lnp_tips ? "ON" : "OFF", "", VAL(2u), -1, ICON_AUTO);   /* (1.0: STAGE's tips) */
     }
         break;
+    case GR_LSET2: {                                     /* (1.0) LIGHTS, OUTPUT, LOWCUT, USB AUDIO */
+        static const char *const LN[LIGHTS_N] = {"OFF", "LOW", "MID", "HIGH"};
+        draw_column(0, "LIGHTS", LN[lights_lvl % LIGHTS_N], "", VAL(0u), -1, ICON_AUTO);
+        draw_column(1, "OUTPUT", fx_mono ? "MONO" : "STEREO", "", VAL(1u), -1, ICON_AUTO);
+        draw_column(2, "LOWCUT", settings.lowcut ? "ON" : "OFF", "", VAL(2u), -1, ICON_AUTO);
+        draw_column(3, "USB", usb_full ? "FULL" : "MASTER", "", VAL(3u), -1, ICON_AUTO);
+        break;
+    }
     case GR_LPED: lnp_cols_ped(); break;
     case GR_LRMT: lnp_cols_rmt(g); break;
     case GR_LINFO:
@@ -1138,9 +1153,9 @@ UI_SMALL static int lnp_armed(uint32_t id, const char *what)
  * (ENTER first where there is a level below) and SAVE runs it; then ACTION is the first again. What erases or
  * overwrites asks for SAVE twice (lnp_armed). Each action: its name << 3 | the knob code that does it (0: ENTER) */
 enum { LA_ENTER, LA_GO, LA_REMOVE, LA_LOAD, LA_SAVE, LA_ERASE, LA_TO, LA_STORE, LA_CLEAR, LA_UNDO, LA_LEARN, LA_INIT,
-       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_SETUP, LA_FACTORY, LA_GUIDE };
+       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_CALIB, LA_FACTORY, LA_GUIDE };
 static const char *const LNP_AN[] = {"ENTER", "GO", "REMOVE", "LOAD", "SAVE", "ERASE", "TO", "STORE", "CLEAR", "UNDO",
-                                     "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE", "SETUP", "RESET", "GUIDE"};
+                                     "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE", "CALIB", "RESET", "GUIDE"};
 #define LA(n, s) ((uint8_t)((n) << 3 | (s)))
 #define GR_TOOLS 0xFEu                                   /* (SLOOP's TOOLS has no graph of its own) */
 typedef struct {
@@ -1158,7 +1173,7 @@ static const lnp_acts_t LNP_ACTS[] = {
     {GR_LPED, 0, 1, {LA(LA_LEARN, 3)}},
     {GR_LRMT, 0, 2, {LA(LA_LEARN, 3), LA(LA_INIT, 2)}},
     {GR_USER, 6, 3, {LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_ERASE, 2)}},
-    {GR_LSETUP, 0, 2, {LA(LA_SETUP, 4), LA(LA_FACTORY, 5)}},
+    {GR_LSETUP, 0, 2, {LA(LA_CALIB, 4), LA(LA_FACTORY, 5)}},
 #if BOARD_SMK37
     {GR_LMAP, 0, 2, {LA(LA_LEARN, 4), LA(LA_INIT, 5)}},
     {GR_LINFO, 0, 1, {LA(LA_GUIDE, 4)}},
@@ -1271,8 +1286,6 @@ UI_SMALL static int lnp_act_do(void)
         lnp_level_down(cur_page()->graph);
         return 1;
     }
-    if ((a >> 3) == LA_SETUP)
-        return 0;                                        /* (SAVE opens the menu: lnp_stage.c) */
     lnp_act_run = 1;
     if (LNP_PAGE(cur_page()))
         lnp_knob(cur_page()->graph, k, 1);
@@ -1979,6 +1992,17 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             lnp_gd = 1;
         break;
 #endif
+    case GR_LSET2:                                       /* (1.0) kept with the settings, saved when quiet (project.c) */
+        if (slot == 0u)
+            lights_lvl = (uint8_t)clamp((int32_t)lights_lvl + (steps > 0 ? 1 : -1), 0, LIGHTS_N - 1);
+        else if (slot == 1u)
+            fx_mono = steps > 0;                         /* (with the set: lnp_midi.c) */
+        else if (slot == 2u)
+            fx_lowcut = (uint8_t)(settings.lowcut = steps > 0);
+        else if (slot == 3u)
+            usb_full = steps > 0;
+        settings_later = 1;
+        break;
     case GR_LSETUP:                                      /* KNOB 1: the remote's knobs (ABS, REL 64, REL 2C) */
         if (slot == 0u) {
             lnp_rmode = (uint8_t)clamp((int32_t)lnp_rmode + steps, 0, 2);
@@ -1992,6 +2016,11 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             lnp_tips = steps > 0;
             lnp_set.rsv[0] = (uint8_t)((lnp_set.rsv[0] & ~LNP_R0_TIPOFF) | LNP_R0_MK | (lnp_tips ? 0u : LNP_R0_TIPOFF));
             lnp_set_touch();
+        } else if (slot == 4u && lnp_act_run) {          /* CALIB (1.0): HARDWARE CALIBRATION, stopped, out of Show */
+            if (song.playing || transport_req || lnp_show)
+                ui_message("STOP FIRST");
+            else
+                panel_setup();                           /* (its screens, then this page again) */
         } else if (slot == 5u && lnp_act_run) {          /* FACTORY (SAVE twice): stopped, out of Show */
             if (song.playing || transport_req || lnp_show)
                 ui_message("STOP FIRST");

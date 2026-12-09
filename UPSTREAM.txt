@@ -183,6 +183,11 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   - params.c: ARP mode PAT, HOLD TGL, the GLO pages (PLAY, MIDI CHANNELS / OPTIONS / TRACK CH, PEDALS, REMOTE, FADERS on the SMK-37, SETUP), the SAVE pages by level, ARP PAT,
     FILTER's TYPE only, short names DRMAP / RMT. F_LFOHZ shown a digit finer (tools/gen_tables.py LFO_HZ_X1000:
     every knob step a value of its own, Jim J1; marked edit).
+  - (Jim 2026-12-09, 1.0) ui_input.c edit_param / ui_draw.c graph and columns: SECTION's and TOOLS' GO knobs (LOAD,
+    SAVE, ERASE, CLRSEQ, INIT, NEW) and SECTION's graph only with LNP_SEQ_UI (their pages are SLOOP's only; marked).
+  - (Jim 2026-12-09, 1.0) ui_menu.c: SLOOP's menu only with LNP_SEQ_UI (one #if after its banner; at the end, #else:
+    draw_menu, menu_close, menu_input stubs, ui.menu stays 0). LIGHTS, OUTPUT, LOWCUT, USB AUDIO on GLO > SETUP 2
+    (params.c GR_LSET2, the page after SETUP), HARDWARE CALIBRATION on SETUP's KNOB 4 (CALIB); the rest as stored.
   - ui_menu.c: the menu's items (OUTPUT MONO; VISUALIZER and STEP ADVANCE only with LNP_SEQ_UI), sections, the row
     height, positions and the HOME / SAVE texts.
   - gfx.c: the AMBER palette (LIVEnPERF's default), GRAY's name, the tracks' colours, AMBER's TE greys

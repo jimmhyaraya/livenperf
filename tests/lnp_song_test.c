@@ -724,11 +724,27 @@ int main(void)
         open_page(GR_LSONG);
         hold_home(1500);
         CHECK(!ui.menu && !lnp_show && cur_page()->graph == GR_LSONG, "HOME held 1.5 s: no menu (SHOW only, at 3 s)");
-        open_page(GR_LSETUP);
-        press(B_SAVE);
-        CHECK(ui.menu == 1, "GLO > SETUP, SAVE: the menu");
+        open_page(GR_LSETUP);                            /* (1.0, Jim 2026-12-09: no SLOOP menu; SAVE runs KNOB 4's
+                                                          * CALIB, the calibration: not run here, it waits for the
+                                                          * panel) */
+        CHECK(lnp_acts() && LNP_AN[lnp_acts()->a[0] >> 3][0] == 'C' && !ui.menu, "GLO > SETUP: KNOB 4 CALIB, no menu");
+        encs[panel.enc[EN_SELECT]] += 1;
+        frames(2);
+        CHECK(cur_page()->graph == GR_LSET2, "SETUP, SELECT: SETUP 2 (LIGHTS, OUTPUT, LOWCUT, USB)");
+        {
+            uint8_t m0 = fx_mono, u0 = usb_full;
+            uint32_t l0 = settings.lowcut;
+            encs[panel.enc[EN_K2]] += 1, frames(2);
+            encs[panel.enc[EN_K3]] += 1, frames(2);
+            encs[panel.enc[EN_K4]] += 1, frames(2);
+            CHECK(fx_mono && settings.lowcut && fx_lowcut && usb_full, "SETUP 2: MONO, LOWCUT ON, USB FULL");
+            encs[panel.enc[EN_K2]] -= 1, frames(2);
+            encs[panel.enc[EN_K3]] -= 1, frames(2);
+            encs[panel.enc[EN_K4]] -= 1, frames(2);
+            CHECK(!fx_mono && !settings.lowcut && !usb_full, "SETUP 2: STEREO, LOWCUT OFF, USB MASTER again");
+            fx_mono = m0, usb_full = u0, settings.lowcut = l0, fx_lowcut = (uint8_t)(l0 != 0);
+        }
         press(B_HOME);
-        CHECK(!ui.menu && cur_page()->graph == GR_LSETUP, "the menu, HOME: closed, back on SETUP");
         lnp_stage = 1;
         press(B_GLO);
         CHECK(!lnp_stage && cur_fam() == FAM_GLO, "STAGE in rehearsal, GLO: the unit's pages (GLOBAL)");
@@ -1161,14 +1177,7 @@ int main(void)
                 ;
             CHECK(pf < NPAGES && PAGES[pf].id[1] == 0xFFu && PAGES[pf].id[2] == 0xFFu && PAGES[pf].id[3] == 0xFFu,
                   "N7: EDIT > FILTER, the TYPE only (CUT RES KTR on EDIT 2)");
-            open_page(GR_LSETUP);
-            press(B_SAVE);
-            frames(2);
-            CHECK(ui.menu == 1u && !strcmp(lnp_menu_ti, "SETUP 1/5"), "N5: SETUP, the footer's title (%s)", lnp_menu_ti);
-            press(B_HOME);
-            frames(2);
-            CHECK(!ui.menu && cur_page()->graph == GR_LSETUP, "N5: HOME closes the menu");
-            go_home();
+            go_home();                                   /* (N5's menu: gone in 1.0, SETUP 2 instead) */
         }
         song.sel = 0;
         lnp_show_enter();
@@ -2416,17 +2425,13 @@ int main(void)
     }
     {   /* GLO > DEVICE SETUP, FACTORY (Jim 2026-12-06): SAVE twice, stopped and out of Show; every object of the store
          * erased (only its own copies: a sector it does not own stays, the radio's calibration), the samples kept, a
-         * reset; the next power-on as a new unit. ACTION first: SETUP, SAVE opens the menu as before */
+         * reset; the next power-on as a new unit. ACTION first: CALIB (1.0: the menu gone; not run here) */
         uint32_t o, c, fo = 0, sc0, sc1, nset = lnp_set.n, w0;
         panel_t pk;
         st_hdr_t h;
         song.playing = 0, lnp_show = 0, transport_req = 0;
         open_page(GR_LSETUP);
-        CHECK(lnp_act == 0 && lnp_set.n && lnp_cur != LNP_NONE, "SETUP: ACTION starts on SETUP (a set, a song)");
-        press(B_SAVE);
-        CHECK(ui.menu == 1, "SETUP: SAVE opens the menu");
-        ui.menu = 0;
-        open_page(GR_LSETUP);
+        CHECK(lnp_act == 0 && lnp_set.n && lnp_cur != LNP_NONE, "SETUP: ACTION starts on CALIB (a set, a song)");
         encs[panel.enc[EN_K4]] += 1;
         frames(2);
         CHECK(lnp_act == 1u, "SETUP: KNOB 4 picks FACTORY (%u)", lnp_act);

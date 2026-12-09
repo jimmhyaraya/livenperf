@@ -812,10 +812,12 @@ UI_SMALL static void draw_graph(void)
             cv_oy = 0;
             graph_browse();
             break;
+#if LNP_SEQ_UI                                       /* (LIVEnPERF 1.0: no SECTION page) */
         case GR_SLOTS:
             cv_oy = 0;
             graph_slots();
             break;
+#endif
         case GR_USER:
             cv_oy = 0;
             graph_user();
@@ -1048,7 +1050,7 @@ UI_SMALL static void draw_columns(void)
     for (c = 0; c < 4u; c++) {
         int16_t *vp;
         const param_desc_t *d = page_desc(cur_page(), c, &vp);
-        if (cur_page()->graph == GR_SLOTS && c == 1u) {   /* 2.6: ERASE, lit while the slot holds a project */
+        if (LNP_SEQ_UI && cur_page()->graph == GR_SLOTS && c == 1u) {   /* (LIVEnPERF 1.0) */   /* 2.6: ERASE, lit while the slot holds a project */
             draw_column(1, "ERASE", "--", "", project_used((uint32_t)song.g[G_SLOT] - 1u) ? C_HI : C_DIM, -1, ICON_AUTO);
             continue;
         }

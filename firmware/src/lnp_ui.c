@@ -505,6 +505,7 @@ UI_SMALL static int lnp_on_draw(void)
 }
 
 /* --------------------------------------------------------------- ui_menu.c --- */
+#if LNP_SEQ_UI                                           /* (1.0: no menu in LIVEnPERF, ui_menu.c) */
 /* draw_menu (Jim N5): the pages' own header and footer ("SETUP 2/5"), not the menu's; 1: so */
 UI_SMALL static uint32_t lnp_on_menu_draw(uint32_t sec)
 {
@@ -542,6 +543,7 @@ UI_SMALL static int32_t lnp_menu_value(int32_t y, int32_t xv, const char *v, uin
     return 14 - 8;                          /* (the swatches and the notes: under the label) */
 
 }
+#endif
 
 /* ------------------------------------------------------------- ui_studio.c --- */
 /* TRACKS' header: the scene, in its colour; no sections */
