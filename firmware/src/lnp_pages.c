@@ -159,6 +159,24 @@ static const char *const LNP_GLO_TI[] = {"CLICK + SYNC", "LIVE TIMING", "MIDI CH
 #endif
                                          "INFO"};
 /* QA 9: the footer names a song's sound as the song pages do ("RESO PLU"), not by its SLOOP preset; the drums too */
+/* (1.0) track t plays song s's sound n as it was given (its engine and preset, or its user slot; edits kept), not
+ * another one browsed onto it */
+UI_SMALL static int lnp_snd_is(const track_t *t, const lnp_song_t *s, uint32_t n)
+{
+    uint32_t u = user_of(t), e, p;
+    if (n < LNP_SND) {
+        const lnp_snd_t *d = &s->snd[n];
+        if (d->user && d->user <= UP_SLOTS && up_used(d->user - 1u))
+            return u == d->user - 1u;
+        e = d->engine, p = d->preset;
+    } else {
+        const lnp_ref_t *r = &s->ref[n - LNP_SND];
+        if (r->kind == LNP_REF_USR)
+            return u == r->a;
+        e = r->a, p = r->b;
+    }
+    return u >= UP_SLOTS && t->eng_req == e && t->preset == p;
+}
 UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
 {
     uint32_t n = t == TRK_DRUM ? lnp_drum_snd : t < NPART ? lnp_tsnd[t] : LNP_SND;
@@ -171,6 +189,9 @@ UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
         n = lnp_snd_sel;
     if (lnp_cur == LNP_NONE || n >= LNP_SNDS)
         return 0;
+    if (t < NPART && !lnp_snd_is(&trk[t], lnp_song(lnp_cur), n))
+        return 0;                                        /* (1.0, Jim on the Pro: another sound on it, LIBRARY's or
+                                                          * PRESETS': its own name, in the footer and into USER) */
     lnp_snd_label(b, lnp_cur, n);
     if (n < LNP_SND) {                                   /* (the stored 8 letters of a factory sound: its whole name) */
         const lnp_snd_t *d = &lnp_song(lnp_cur)->snd[n];
@@ -1694,6 +1715,83 @@ UI_SMALL static void lnp_ldst_txt(char *v, char *u)   /* "SONG" "3" / "U07" "" (
         fmt_int(u, (int32_t)n + 1);
     } else {
         up_slot_label(v, n - LNP_LDST_USER);
+    }
+}
+/* (1.0, Jim 2026-12-09) LIBRARY: each row the kind, the name and, at the right, the engine; KNOB 2 a filter, ALL or one
+ * engine (its factory sounds and its user ones, the favourites only under ALL); KNOB 1 and PRESETS walk what it shows */
+UI_SMALL static uint32_t lnp_lib_e(uint32_t n)           /* list index n's engine */
+{
+    uint32_t k, e = preset_at(n, &k);
+    return e == NENGINES ? up_rec(k)->engine : e;
+}
+UI_SMALL static int lnp_lib_ok(uint32_t n, uint32_t nf)  /* n shown under the filter (nf: the favourites first) */
+{
+    return !lnp_lib_eng || (n >= nf && lnp_lib_e(n) == lnp_lib_eng - 1u);
+}
+UI_SMALL static uint32_t lnp_lib_next(uint32_t n, int32_t d, uint32_t total, uint32_t nf)   /* the next shown, d +-1 */
+{
+    uint32_t i;
+    for (i = 0; i < total; i++) {
+        n = (n + total + (uint32_t)d) % total;
+        if (lnp_lib_ok(n, nf))
+            return n;
+    }
+    return total;                                        /* (none) */
+}
+static void lnp_lib_walk(int32_t s)
+{
+    uint32_t total, n = preset_pos(&total), b[FAV_N], nf = fav_list(b), m;
+    if (!total || is_drum(TSEL))
+        return;
+    while (s) {
+        m = lnp_lib_next(n, s > 0 ? 1 : -1, total, nf);
+        if (m >= total)
+            return;
+        n = m, s += s > 0 ? -1 : 1;
+    }
+    preset_go(n);
+}
+static void lnp_lib_filter(int32_t s)           /* KNOB 2: ALL, ANALOG .. NOISE; a sound of it, heard at once */
+{
+    uint32_t total, n = preset_pos(&total), b[FAV_N], nf = fav_list(b);
+    lnp_lib_eng = (uint8_t)(((int32_t)lnp_lib_eng + s % (NENGINES + 1) + NENGINES + 1) % (NENGINES + 1));
+    if (total && !lnp_lib_ok(n, nf))
+        lnp_lib_walk(1);
+    ui.force = 1;
+}
+static void lnp_graph_browse(void)
+{
+    uint32_t total, cur = preset_pos(&total), b[FAV_N], nf = fav_list(b), e, k, n, m = 0, up, row;
+    int32_t d;
+    if (!total)
+        return;
+    for (n = 0; n < total; n++)                          /* (fewer than 7 shown: each once, the rest above/below) */
+        m += (uint32_t)lnp_lib_ok(n, nf);
+    m = m ? m - 1u : 0u;
+    up = m / 2u < 3u ? m / 2u : 3u;
+    for (d = -1; d <= 1; d += 2) {
+        uint32_t rows = d < 0 ? up : (m - up < 3u ? m - up : 3u);
+        n = cur;
+        for (row = 0; row <= rows; row++) {
+            int32_t y = 4 + (3 + d * (int32_t)row) * 17;
+            char tag[5], nm[13];
+            const char *en;
+            if (row && (n = lnp_lib_next(n, d, total, nf)) >= total)
+                break;
+            if (!row && d > 0)
+                continue;
+            e = preset_at(n, &k);
+            if (e == NENGINES) {
+                up_slot_label(tag, k);
+                up_name(k, nm);
+            } else {
+                str_cpy(tag, preset_kind(n), sizeof tag);
+                str_cpy(nm, ENGINES[e]->presets[k].name, sizeof nm);
+            }
+            lnp_row(y, tag, nm, !row, C_GRAY, 0, 0);
+            en = N_ENGNAME[lnp_lib_e(n) % NENGINES];
+            cv_text(236 - (int32_t)text_w(&FONT_S, en), y, &FONT_S, en, !row ? C_BLACK : C_DIM);
+        }
     }
 }
 UI_SMALL static void lnp_lib_col(void)

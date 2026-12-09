@@ -471,6 +471,11 @@ UI_SMALL static void graph_browse(void)
 {
     uint32_t total, cur = preset_pos(&total), e, k;
     int32_t row;
+    if (!LNP_SEQ_UI) {                                   /* LIVEnPERF 1.0: LIBRARY's list, the engine at the right and its
+                                                         * filter (lnp_pages.c) */
+        lnp_graph_browse();
+        return;
+    }
     if (!total)
         return;
     for (row = -3; row <= 3; row++) {

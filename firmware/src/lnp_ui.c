@@ -180,7 +180,9 @@ UI_SMALL static int lnp_on_columns_top(void)
         str_cpy(u, "OF ", 8);                            /* (0.9: "157 /158" did not fit: "OF 158" over it) */
         fmt_int(u + 3, (int32_t)total);
         draw_column(0, u, v, "", VAL(0u), -1, ICON_NONE);
-        draw_column(1, "ENG", ENGINES[TSEL->eng_req]->name, "", VAL(1u), -1, engine_icon(ENGINES[TSEL->eng_req]->name));
+        draw_column(1, "ENG", lnp_lib_eng ? N_ENGNAME[(lnp_lib_eng - 1u) % NENGINES] : "ALL", "", VAL(1u), -1,
+                    lnp_lib_eng ? engine_icon(ENGINES[(lnp_lib_eng - 1u) % NENGINES]->name) : ICON_NONE);   /* (1.0: the
+                                                         * filter) */
         draw_column(2, "FAV", fav_has(fav_key()) ? "ON" : "--", "", VAL(2u), -1, ICON_NONE);
         lnp_lib_col();                                   /* (0.7: KNOB 4, where SAVE stores it) */
         return 1;
@@ -756,9 +758,13 @@ UI_SMALL static int lnp_on_knob(uint32_t k, int32_t s)   /* on STAGE, the perfor
 {
     if (LNP_SEQ_UI)
         return 0;
-    if (!lnp_stage && !ui.home && k >= 2u && cur_page()->graph == GR_BROWSE) {   /* LIBRARY: KNOB 3 FAV, KNOB 4 where
-                                                         * SAVE stores it (0.7) */
-        if (k == 2u && !is_drum(TSEL))
+    if (!lnp_stage && !ui.home && cur_page()->graph == GR_BROWSE) {   /* LIBRARY: KNOB 3 FAV, KNOB 4 where SAVE stores it
+                                                         * (0.7); 1.0: KNOB 1 the sounds the filter shows, KNOB 2 it */
+        if (k == 0u && s && !is_drum(TSEL))
+            lnp_lib_walk(s);
+        else if (k == 1u && s && !is_drum(TSEL))
+            lnp_lib_filter(s);
+        else if (k == 2u && !is_drum(TSEL))
             fav_toggle(s > 0);
         else if (k == 3u && s)
             lnp_ldst_knob(s);

@@ -1243,6 +1243,7 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
         *used = 1;                                       /* EDIT held 1 s: LIBRARY on the track (0.7, Jim 2026-12-08) */
         lnp_ldest = 0xFFu;
         lnp_lconf = 0;
+        lnp_lib_pos = 0, lnp_lib_eng = 0;                /* (1.0: on the track's own sound, every engine) */
         lnp_open_graph(GR_BROWSE);
         ui.force = 1;
     }

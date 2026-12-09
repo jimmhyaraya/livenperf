@@ -139,6 +139,78 @@ int main(void)
     knob4(40);
     CHECK(lnp_ldst() == LNP_LDST_END - 1u, "KNOB 4 on to U32 (%u)", (unsigned)lnp_ldst());
 
+    /* (1.0, Jim 2026-12-09 on the Pro) LIBRARY: the sound heard goes to USER, under its own name; two in a row stay two;
+     * back on LIBRARY, the list where it was */
+    {
+        uint32_t tot, at, k, eng, pre;
+        int16_t p5;
+        char want[16], nm[16];
+        for (k = 0; k < 2u; k++) {
+            hold_edit(1100);
+            encs[panel.enc[EN_K1]] += 7 + 5 * (int32_t)k;
+            frames(3);
+            at = preset_pos(&tot);
+            eng = TSEL->eng_req, pre = TSEL->preset, p5 = TSEL->p[5];
+            str_cpy(want, ENGINES[eng]->presets[pre % ENGINES[eng]->npresets].name, 16);
+            to_dest(15);
+            knob4(1);                                    /* (the first free) */
+            {
+                uint32_t u = lnp_ldst() - LNP_LDST_USER;
+                lnp_save_tap();
+                lnp_save_tap();
+                up_name(u, nm);
+                CHECK(up_used(u) && !strncmp(nm, want, 12), "LIBRARY -> U%02u: the sound heard's name (%s, want %s)",
+                      (unsigned)u + 1u, nm, want);
+                trk[1].eng_req = 0;
+                up_load_to(&trk[1], u);
+                CHECK(trk[1].eng_req == eng && trk[1].p[5] == p5, "U%02u: the sound heard (eng %u/%u)", (unsigned)u + 1u,
+                      trk[1].eng_req, (unsigned)eng);
+            }
+            encs[panel.enc[EN_SELECT]] += 1;             /* (Jim: on to USER, a slot loaded there, back) */
+            frames(3);
+            CHECK(cur_page()->graph == GR_USER, "SELECT: USER (%u)", cur_page()->graph);
+            press(B_SAVE);
+            press(B_SAVE);
+            CHECK(user_of(TSEL) < UP_SLOTS, "USER, SAVE twice: a user sound on the track (%s)", ui.msg);
+            encs[panel.enc[EN_SELECT]] -= 1;
+            frames(3);
+            CHECK(cur_page()->graph == GR_BROWSE && preset_pos(&tot) == at && TSEL->eng_req == eng && TSEL->preset == pre,
+                  "back on LIBRARY: the list where it was, heard (%u, was %u)", preset_pos(&tot), at);
+            {
+                char f[16];
+                CHECK(!lnp_foot_name(song.sel, f), "the footer: the sound heard's own name, not the song's");
+            }
+        }
+    }
+
+    /* (1.0, Jim 2026-12-09) LIBRARY: KNOB 2 filters by engine; KNOB 1 walks inside it; ALL again */
+    {
+        uint32_t i2, ok = 1, tot;
+        hold_edit(1100);
+        CHECK(!lnp_lib_eng && cur_page()->graph == GR_BROWSE, "EDIT held: LIBRARY on ALL (%u)", cur_page()->graph);
+        encs[panel.enc[EN_K2]] += 1;
+        frames(3);
+        CHECK(lnp_lib_eng == 1u && TSEL->eng_req == 0u && cur_page()->graph == GR_BROWSE, "KNOB 2: ANALOG, a sound of it (eng %u, %u)", TSEL->eng_req, cur_page()->graph);
+        encs[panel.enc[EN_K2]] += 9;
+        frames(3);
+        CHECK(lnp_lib_eng == 10u && TSEL->eng_req == 9u, "KNOB 2 on: FM6 (filter %u, eng %u)", lnp_lib_eng, TSEL->eng_req);
+        for (i2 = 0; i2 < 40u; i2++) {
+            encs[panel.enc[EN_K1]] += i2 & 2u ? -3 : 2;
+            frames(2);
+            ok &= TSEL->eng_req == 9u && cur_page()->graph == GR_BROWSE;
+        }
+        CHECK(ok, "KNOB 1 under FM6: FM6 sounds only");
+        encs[panel.enc[EN_K2]] += 3;
+        frames(3);
+        CHECK(lnp_lib_eng == 0u, "KNOB 2 past the last engine: ALL (%u)", lnp_lib_eng);
+        preset_pos(&tot);
+        encs[panel.enc[EN_K1]] += 1;
+        frames(3);
+        CHECK(preset_pos(&tot) < tot, "ALL: KNOB 1 walks the whole list");
+        go_home();
+        frames(3);
+    }
+
     /* the drums: 1..7 only */
     go_home();
     frames(3);

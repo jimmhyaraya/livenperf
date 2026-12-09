@@ -116,6 +116,8 @@ ui_draw.c     draw_head           lnp_head_pick(), lnp_head_sig(),  the pick (na
 ui_draw.c     draw_foot           lnp_msg_sig(), lnp_foot_msg() messages: a white bar over the screen's last line
 ui_draw.c     graph_browse,       lnp_row()                     LIBRARY and USER rows as the other lists: a bar,
               graph_user                                        "<" on the one the track plays
+ui_draw.c     graph_browse        lnp_graph_browse()            (1.0) LIBRARY's list whole in lnp_pages.c: the
+                                                                engine at the right, KNOB 2's engine filter
 ui_draw.c     draw_foot           lnp_foot_name(),              the footer: the song's sound name, the level's
                                   lnp_foot_title(),             title ("SONG 2/3"), the "T3" badge
                                   lnp_foot_badge()

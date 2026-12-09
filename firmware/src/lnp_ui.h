@@ -96,6 +96,10 @@ static uint8_t lnp_ldest = 0xFFu, lnp_lconf;
 static void lnp_lib_col(void);
 static void lnp_ldst_knob(int32_t s);
 static int lnp_lib_box(void);
+static void lnp_graph_browse(void);                             /* (1.0, Jim 2026-12-09) LIBRARY: the list, its engine filter */
+static void lnp_lib_walk(int32_t s);
+static void lnp_lib_filter(int32_t s);
+static uint8_t lnp_lib_eng;                                     /* LIBRARY's filter: 0 ALL, e + 1 engine e (KNOB 2) */
 static void lnp_big(uint32_t y, const char *s, uint16_t col, uint32_t num, uint32_t den);
 #if BOARD_SMK37
 static uint8_t lnp_smk_play;                     /* the SMK-37's pads: 0 the stage's, 1 PLAY (an instrument), 2 SOUNDS (lnp_smk.c) */
