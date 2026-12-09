@@ -881,7 +881,7 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
             settings.palette = p.palette;
             settings.lowcut = p.lowcut;
             settings.zoom = p.zoom;
-            if (p.panel.magic == PANEL_MAGIC)
+            if (panel_up(&p.panel) || p.panel.magic == PANEL_MAGIC)   /* (LIVEnPERF 1.0: the SMK-37's K2 / K3) */
                 panel = p.panel;
             if (p.magic == PERSIST_MAGIC)
                 lights_from_word(p.lights);
@@ -1117,7 +1117,7 @@ UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
         return 2;
     memset(&p, 0, sizeof p);
     memcpy(&p, raw, n);
-    if (p.magic != PERSIST_MAGIC || p.palette >= NPALETTES || p.lowcut > 1u || p.zoom > 1u || !panel_valid(&p.panel))
+    if (p.magic != PERSIST_MAGIC || p.palette >= NPALETTES || p.lowcut > 1u || p.zoom > 1u || (panel_up(&p.panel), !panel_valid(&p.panel)))   /* (LIVEnPERF 1.0) */
         return 2;
 #if FELUCCA_ARRANGER
     if (!arr_valid(&p.arrangement, 15u))

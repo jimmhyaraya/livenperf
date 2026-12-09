@@ -18,11 +18,12 @@ enum { EN_SELECT, EN_ALGO, EN_PRESET, EN_K1, EN_K2, EN_K3, EN_K4, NE };
 static const char *const B_NAME[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE",
                                         "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"};
 #if BOARD_SMK37
-/* SMK-37: the knobs where the FM-1 has them (Jim 2026-12-08, on the Pro): K1-K4 the FM-1's left block read row by
- * row (MASTER SELECT / PRESETS ALGORITHM: K1 MASTER, smk_input.h SMK_ENC_MASTER, K2 SELECT, K3 PRESETS, K4 ALGORITHM),
- * K5-K8 its KNOB 1-4 on the right */
-static const char *const E_NAME[NE] = {"K2 SELECT", "K4 ALGORITHM", "K3 PRESETS", "K5", "K6", "K7", "K8"};
-#define PANEL_MAGIC 0x4C4E5333u          /* "LNS3" (LIVEnPERF, SMK-37): bump when PANEL_DEFAULT changes */
+/* SMK-37: the knobs where the FM-1 has them (Jim 2026-12-08, on the Pro): K1 MASTER (smk_input.h SMK_ENC_MASTER),
+ * K4 ALGORITHM, K5-K8 its KNOB 1-4 on the right; 1.0 (Jim 2026-12-09): K2 PRESETS (the levels), K3 SELECT (the pages),
+ * the FM-1's two swapped */
+static const char *const E_NAME[NE] = {"K3 SELECT", "K4 ALGORITHM", "K2 PRESETS", "K5", "K6", "K7", "K8"};
+#define PANEL_MAGIC 0x4C4E5334u          /* "LNS4" (LIVEnPERF, SMK-37): bump when PANEL_DEFAULT changes */
+#define PANEL_MAGIC_K23 0x4C4E5333u      /* "LNS3": before 1.0, K2 SELECT and K3 PRESETS (panel_up) */
 #else
 static const char *const E_NAME[NE] = {"SELECT", "ALGORITHM", "PRESETS", "KNOB 1", "KNOB 2",
                                         "KNOB 3", "KNOB 4"};
@@ -46,7 +47,7 @@ panel_t panel __attribute__((section(".noinit")));
 static const panel_t PANEL_DEFAULT = {
     PANEL_MAGIC,
     {14, 8, 9, 7, 11, 10, 12, 13, 6, 15, 16, 17, 4, 5},   /* (PARA = SAVE, BT = EDIT) */
-    {1, 3, 2, 4, 5, 6, 7},                           /* SELECT = K2, ALGORITHM = K4, PRESETS = K3, KNOB 1-4 = K5-K8 */
+    {2, 3, 1, 4, 5, 6, 7},                           /* SELECT = K3, ALGORITHM = K4, PRESETS = K2, KNOB 1-4 = K5-K8 */
     {1, 1, 1, 1, 1, 1, 1},
 };
 #else
@@ -58,9 +59,25 @@ static const panel_t PANEL_DEFAULT = {
 };
 #endif
 
+#if BOARD_SMK37
+UI_SMALL static int panel_up(panel_t *q)                  /* (1.0) a map from before: SELECT and PRESETS swapped, as taught */
+{
+    uint8_t e = q->enc[EN_SELECT];
+    int8_t d = q->dir[EN_SELECT];
+    if (q->magic != PANEL_MAGIC_K23)
+        return 0;
+    q->enc[EN_SELECT] = q->enc[EN_PRESET], q->dir[EN_SELECT] = q->dir[EN_PRESET];
+    q->enc[EN_PRESET] = e, q->dir[EN_PRESET] = d;
+    q->magic = PANEL_MAGIC;
+    return 1;
+}
+#else
+#define panel_up(q) 0
+#endif
+
 UI_SMALL static void panel_init(void)                     /* also after a flash load: ids are used as array indexes and shifts */
 {
-    uint32_t i, ok = panel.magic == PANEL_MAGIC;
+    uint32_t i, ok = (panel_up(&panel), panel.magic == PANEL_MAGIC);
     for (i = 0; ok && i < NB; i++)
         ok = panel.btn[i] < FM1_NBTN;
     for (i = 0; ok && i < NE; i++)

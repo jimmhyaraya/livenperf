@@ -92,6 +92,7 @@ editor.c      ed_bk_obj           lnp_on_bk_obj()               40..49: read whe
 editor.c      ed_backup (LIST)    lnp_on_bk_list()              what waits to be saved, first (stopped, no Show)
 editor.c      ed_backup (GET)     lnp_on_bk_get()               the snapshot of 0 kept while the editor reads (3 s)
 project.c     persist_boot        lnp_flash_id                  the flash's JEDEC id kept (STATS, the installer; DevOps P1)
+project.c     persist_boot, settings_restore  panel_up()    the SMK-37's map from before 1.0, K2 / K3 swapped (panel.c)
 felucca.c     st_erase, st_prog   FL_ERR_LATE_READY -> 0        a slow part's late end counts as done (read back after)
 recovery.c    recovery_main       "LIVEnPERF USB RESCUE"        the rescue screen's title (text only; DevOps P3)
 editor.c      ed_service          lnp_state_poll()              STATE's pushes (cmd 100, the Companion app)
@@ -255,6 +256,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     LED byte per id (led_put / led_clr). lnp_test.c: the SMK's controls in TEST.
   - (Jim 2026-12-08, on the Pro) the controls where the FM-1 has them: panel.c PANEL_DEFAULT ("LNS3"): PATCH HOME and PARA SAVE as the FM-1's, BT EDIT, the rest as printed; K1-K4 the
     FM-1's left block (MASTER SELECT / PRESETS ALGORITHM), K5-K8 KNOB 1-4; hal/smk_input.h SMK_ENC_MASTER K1.
+  - (Jim 2026-12-09, 1.0) panel.c "LNS4": K2 PRESETS (the levels), K3 SELECT (the pages); panel_up turns an "LNS3" map
+    (in RAM, the stored settings, a backup) into it, SELECT and PRESETS swapped as taught; project.c persist_boot and
+    settings_restore call it (one marked expression each; panel_up is 0 on the FM-1).
   - (Jim 2026-12-08) params.c: GLO > BUTTONS (GR_LMAP, the SMK-37 only: the map, LEARN = panel_setup, INIT) and
     GLO > INFO (GR_LINFO, both: version, model, credits); splash.c lnp_version().
   - (HW 2026-12-07) HOME held over MIDI timed from the messages (lnp_seq.c lnp_rhup, lnp_rbt; lnp_stage.c lnp_home_poll):
