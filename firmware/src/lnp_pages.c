@@ -1203,14 +1203,14 @@ UI_SMALL static void lnp_columns(uint32_t g)
     case GR_LRMT: lnp_cols_rmt(g); break;
     case GR_LINFO:
     case GR_LMAP: {
-        uint32_t c;
-        for (c = 0; c < 4u; c++)
-            draw_column(c, "", "", "", C_DIM, -1, ICON_AUTO);
+        uint32_t c, done = BOARD_SMK37 ? 8u : 0u;        /* (1.0, Jim on the Pro: each column drawn once, no blank first:
+                                                          * INFO blinked. KNOB 4: the SMK-37 only, lnp_act_cols) */
         lnp_act_cols(3);                                 /* (BUTTON MAP: KNOB 4 LEARN, INIT; INFO: GUIDE, the SMK-37) */
 #if BOARD_SMK37
         if (g == GR_LMAP) {                              /* (0.9.1) what < > do (lnp_smk_poll) */
             static const char *const LR[4] = {"AUTO", "SONGS", "PAGES", "OFF"};
             draw_column(0, "< >", LR[LNP_R0_LR(lnp_set.rsv[0])], "", VAL(0u), -1, ICON_NONE);
+            done |= 1u;
         }
 #endif
         if (g == GR_LINFO) {                             /* (the GLO review: the CPU; no USB host: its state. 1.0: here,
@@ -1230,7 +1230,11 @@ UI_SMALL static void lnp_columns(uint32_t g)
             fmt_int(v, (int32_t)(fm1_ms / 60000u));
             draw_column(1, "ON", v, "MIN", C_HI, -1, ICON_NONE);
 #endif
+            done |= 7u;
         }
+        for (c = 0; c < 4u; c++)
+            if (!((done >> c) & 1u))
+                draw_column(c, "", "", "", C_DIM, -1, ICON_AUTO);
         break;
     }
 #if BOARD_SMK37
