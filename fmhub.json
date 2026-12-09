@@ -1,0 +1,17 @@
+{
+  "displayname": "LIVEnPERF",
+  "author": "Jimmhy Araya",
+  "what": "Live-performance firmware: a setlist of songs with 16 sounds each, a Show mode where nothing you play is saved, PUNCH, DROP and LATCH gestures, song changes on the bar, tap tempo, MIDI pedal and remote control. All 12 sound engines of SLOOP and Felucca.",
+  "kinds": "synth",
+  "play": "https://livenperf.jimmhy.band/emu/",
+  "editor": "https://livenperf.jimmhy.band/editor/",
+  "cheat": "https://livenperf.jimmhy.band/manual/",
+  "image": "docs/home/fmhub.png",
+  "color": "#FFB54A",
+  "sounds": "CC0: VCSL, VSCO-2 CE and Sonic Pi samples (assets/samples-cc0/CREDITS.txt)",
+  "smk37": {
+    "what": "The same firmware on the SMK-37 Pro and Elite: pads for songs, sounds and stage gestures (pressure deepens PUNCH), two banks of assignable faders, key velocity, and a footswitch for the next song.",
+    "install": "https://livenperf.jimmhy.band/install/",
+    "guide": "https://livenperf.jimmhy.band/manual/#smk37"
+  }
+}
