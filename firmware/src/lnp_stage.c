@@ -1078,7 +1078,7 @@ UI_SMALL static void lnp_home_tap(void)
         n = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u];
         if (n < LNP_SNDS)
             lnp_snd_sel = (uint8_t)n;
-        ue = ue && user_of(TSEL) == ue - 1u;            /* (0.9.2, Jim) a USER sound's pages, opened by its EDIT: back
+                                                        /* (0.9.2, Jim) a USER sound's pages, opened by its EDIT: back
                                                          * to USER on its slot, KNOB 4 on SAVE (twice stores it) */
         lnp_open_graph(ue ? GR_USER : GR_LSND);
         if (ue)

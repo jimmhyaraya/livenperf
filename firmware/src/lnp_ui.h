@@ -99,6 +99,8 @@ static int lnp_lib_box(void);
 static void lnp_graph_browse(void);                             /* (1.0, Jim 2026-12-09) LIBRARY: the list, its engine filter */
 static void lnp_lib_walk(int32_t s);
 static void lnp_lib_filter(int32_t s);
+static uint16_t lnp_lib_pos;                                    /* (1.0) LIBRARY's place + 1 (0: none), its track and song */
+static uint8_t lnp_lib_trk, lnp_lib_song;
 static uint8_t lnp_uedit;                                       /* (0.9.2) USER's EDIT: its slot + 1 (HOME: back to USER) */
 static uint8_t lnp_lib_eng;                                     /* LIBRARY's filter: 0 ALL, e + 1 engine e (KNOB 2) */
 static void lnp_big(uint32_t y, const char *s, uint16_t col, uint32_t num, uint32_t den);

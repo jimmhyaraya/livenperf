@@ -206,8 +206,6 @@ UI_SMALL static void lnp_end_tgl(void)                   /* (v0.3) END: a crash 
 #if LNP_TEST && FELUCCA_FLASH
 static void lnp_bl_poll(void);
 #endif
-static uint16_t lnp_lib_pos;                             /* (1.0) LIBRARY's place + 1 (0: none), its track and song */
-static uint8_t lnp_lib_trk, lnp_lib_song;
 UI_SMALL static void lnp_poll(void)
 {
     static uint8_t lib_was;
@@ -215,21 +213,13 @@ UI_SMALL static void lnp_poll(void)
     if (lib && !lib_was && lnp_cur != LNP_NONE)
         lnp_slot = lnp_cur, ui.force = 1;                /* (Jim N9: SONGS opens on the song loaded, as SETLIST) */
     lib_was = (uint8_t)lib;
-    if (!LNP_SEQ_UI) {                                   /* (1.0, Jim on the Pro) back on LIBRARY: the list where it was
-                                                          * for this track and song, heard again (EDIT held: the
-                                                          * track's own sound, lnp_stage.c) */
+    if (!LNP_SEQ_UI) {                                   /* (1.0, Jim on the Pro) back on LIBRARY: the list where KNOB 1
+                                                          * left it (lnp_lib_walk) for this track and song, heard again
+                                                          * (EDIT held: the track's own sound, lnp_stage.c) */
         static uint8_t brw_was;
-        uint32_t tot, at;
-        int brw = !ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_BROWSE && !is_drum(TSEL);
-        if (brw) {
-            at = preset_pos(&tot);
-            if (!brw_was && lnp_lib_pos && lnp_lib_trk == song.sel && lnp_lib_song == lnp_cur && lnp_lib_pos - 1u != at &&
-                lnp_lib_pos - 1u < tot) {
-                preset_go(lnp_lib_pos - 1u);
-                at = lnp_lib_pos - 1u;
-            }
-            lnp_lib_pos = (uint16_t)(at + 1u), lnp_lib_trk = (uint8_t)song.sel, lnp_lib_song = (uint8_t)lnp_cur;
-        }
+        int brw = !ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_BROWSE;
+        if (brw && !brw_was && lnp_lib_pos && lnp_lib_trk == song.sel && lnp_lib_song == lnp_cur && !is_drum(TSEL))
+            preset_go(lnp_lib_pos - 1u);
         brw_was = (uint8_t)brw;
     }
     lnp_midi_poll();

@@ -166,7 +166,7 @@ UI_SMALL static int lnp_snd_is(const track_t *t, const lnp_song_t *s, uint32_t n
     uint32_t u = user_of(t), e, p;
     if (n < LNP_SND) {
         const lnp_snd_t *d = &s->snd[n];
-        if (d->user && d->user <= UP_SLOTS && up_used(d->user - 1u))
+        if (d->user)                                    /* (an erased slot: the preset's name) */
             return u == d->user - 1u;
         e = d->engine, p = d->preset;
     } else {
@@ -291,7 +291,7 @@ UI_SMALL static void lnp_bl_draw(void)                   /* INFO, under the name
         if (!(r & 0x8000u))
             t1 = m, t0 = n++ ? t0 : m;
     if (!n) {
-        cv_text(14, 40, &FONT_S, lnp_bl_on ? "LOG ON: NO POINT YET" : "NO BATTERY LOG", C_GRAY);
+        cv_text(14, 40, &FONT_S, "NO BATTERY POINT", lnp_bl_on ? C_HI : C_GRAY);   /* (0.9.2: one text, FM-1 -test) */
         return;
     }
     fmt_int(b, (int32_t)(t1 - t0));
@@ -1759,6 +1759,8 @@ static void lnp_lib_walk(int32_t s)
         n = m, s += s > 0 ? -1 : 1;
     }
     preset_go(n);
+    lnp_lib_pos = (uint16_t)(n + 1u), lnp_lib_trk = (uint8_t)song.sel, lnp_lib_song = (uint8_t)lnp_cur;   /* (back on
+                                                         * LIBRARY: here again, lnp_poll) */
 }
 static void lnp_lib_filter(int32_t s)           /* KNOB 2: ALL, ANALOG .. NOISE; a sound of it, heard at once */
 {
@@ -1770,37 +1772,32 @@ static void lnp_lib_filter(int32_t s)           /* KNOB 2: ALL, ANALOG .. NOISE;
 }
 static void lnp_graph_browse(void)
 {
-    uint32_t total, cur = preset_pos(&total), b[FAV_N], nf = fav_list(b), e, k, n, m = 0, up, row;
-    int32_t d;
+    uint32_t total, cur = preset_pos(&total), b[FAV_N], nf = fav_list(b), e, k, n, m = 0, i, up, dn;
+    int32_t row;
     if (!total)
         return;
     for (n = 0; n < total; n++)                          /* (fewer than 7 shown: each once, the rest above/below) */
         m += (uint32_t)lnp_lib_ok(n, nf);
     m = m ? m - 1u : 0u;
     up = m / 2u < 3u ? m / 2u : 3u;
-    for (d = -1; d <= 1; d += 2) {
-        uint32_t rows = d < 0 ? up : (m - up < 3u ? m - up : 3u);
-        n = cur;
-        for (row = 0; row <= rows; row++) {
-            int32_t y = 4 + (3 + d * (int32_t)row) * 17;
-            char tag[5], nm[13];
-            const char *en;
-            if (row && (n = lnp_lib_next(n, d, total, nf)) >= total)
-                break;
-            if (!row && d > 0)
-                continue;
-            e = preset_at(n, &k);
-            if (e == NENGINES) {
-                up_slot_label(tag, k);
-                up_name(k, nm);
-            } else {
-                str_cpy(tag, preset_kind(n), sizeof tag);
-                str_cpy(nm, ENGINES[e]->presets[k].name, sizeof nm);
-            }
-            lnp_row(y, tag, nm, !row, C_GRAY, 0, 0);
-            en = N_ENGNAME[lnp_lib_e(n) % NENGINES];
-            cv_text(236 - (int32_t)text_w(&FONT_S, en), y, &FONT_S, en, !row ? C_BLACK : C_DIM);
+    dn = m - up < 3u ? m - up : 3u;
+    for (row = -(int32_t)up; row <= (int32_t)dn; row++) {
+        int32_t y = 4 + (3 + row) * 17;
+        char tag[5], nm[13];
+        const char *en;
+        for (n = cur, i = (uint32_t)(row < 0 ? -row : row); i; i--)
+            n = lnp_lib_next(n, row < 0 ? -1 : 1, total, nf);
+        e = preset_at(n, &k);
+        if (e == NENGINES) {
+            up_slot_label(tag, k);
+            up_name(k, nm);
+        } else {
+            str_cpy(tag, preset_kind(n), sizeof tag);
+            str_cpy(nm, ENGINES[e]->presets[k].name, sizeof nm);
         }
+        lnp_row(y, tag, nm, !row, C_GRAY, 0, 0);
+        en = N_ENGNAME[lnp_lib_e(n) % NENGINES];
+        cv_text(236 - (int32_t)text_w(&FONT_S, en), y, &FONT_S, en, !row ? C_BLACK : C_DIM);
     }
 }
 UI_SMALL static void lnp_lib_col(void)
