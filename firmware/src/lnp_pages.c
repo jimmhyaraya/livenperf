@@ -367,9 +367,9 @@ UI_SMALL static void lnp_graph_pat(void)
     if (arp_prec)
         cv_text(14, 92, &FONT_S, "OCT- REST  OCT+ TIE", C_DIM);
     else if (TSEL->p[P_AMODE] != AM_PAT)
-        cv_text(14, 92, &FONT_S, "MODE PAT (KNOB 2) PLAYS THEM", C_DIM);
+        cv_text(14, 92, &FONT_S, lnp_bw("MODE PAT (KNOB 2) PLAYS THEM"), C_DIM);
     else if (!n)
-        cv_text(14, 92, &FONT_S, "REC ON (KNOB 1), PLAY NOTES", C_DIM);
+        cv_text(14, 92, &FONT_S, lnp_bw("REC ON (KNOB 1), PLAY NOTES"), C_DIM);
 }
 /* (0.9, Jim 2026-12-08) PAT BANK: the bank's patterns, a row each: its events, its steps, the sounds that play it */
 static uint8_t lnp_pbk_sel;
@@ -600,7 +600,7 @@ UI_SMALL static void lnp_graph_scnn(void) /* the scene's name, large, its charac
     uint32_t i, x = 48;
     char c[2] = {0, 0};
     if (lnp_scn_sel >= lnp_scn_count()) {
-        cv_text(14, 40, &FONT_S, "PICK A PART (KNOB 1)", C_DIM);
+        cv_text(14, 40, &FONT_S, lnp_bw("PICK A PART (KNOB 1)"), C_DIM);
         return;
     }
     tag[0] = (char)('1' + lnp_scn_sel);
@@ -742,7 +742,7 @@ UI_SMALL static void lnp_graph(uint32_t g)
         cv_text(14, 4, &FONT_S, lnp_bw("SAVE: OPEN THE SETUP"), C_HI);
         cv_text(14, 62, &FONT_S, "KNOBS: HOW THE REMOTE'S", C_DIM);
         cv_text(14, 80, &FONT_S, "KNOBS COUNT (ABS, REL)", C_DIM);
-        cv_text(14, 98, &FONT_S, BOARD_SMK37 ? "VELO: KEYS  RESET: FACTORY" : "RESET: FACTORY STATE", C_DIM);
+        cv_text(14, 98, &FONT_S, BOARD_SMK37 ? "VELO: KEYS  TIPS: STAGE" : "TIPS: STAGE  RESET: FACTORY", C_DIM);
         cv_text(14, 26, &FONT_S, "SCREEN LIGHTS AUDIO", C_GRAY);
         cv_text(14, 44, &FONT_S, "MORE SYS (CALIBRATION)", C_GRAY);
         break;
@@ -1081,15 +1081,8 @@ UI_SMALL static void lnp_columns(uint32_t g)
         draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
 #endif
         lnp_act_cols(3);                                 /* (KNOB 4: SETUP, RESET) */
+        draw_column(2, "TIPS", lnp_tips ? "ON" : "OFF", "", VAL(2u), -1, ICON_AUTO);   /* (1.0: STAGE's tips) */
     }
-        {                                                /* (the GLO review: the CPU here; no USB host: its state) */
-            char v[8];
-            if (usb.config)
-                fmt_int(v, (int32_t)(song.cpu_q8 * 100u / 256u));
-            else
-                str_cpy(v, !usb.up ? "OFF" : usb.setups ? "ENUM" : usb.sof_seen ? "BUS" : "WAIT", sizeof v);
-            draw_column(2, usb.config ? "CPU" : "USB", v, usb.config ? "%" : "", C_HI, -1, ICON_AUTO);
-        }
         break;
     case GR_LPED: lnp_cols_ped(); break;
     case GR_LRMT: lnp_cols_rmt(g); break;
@@ -1098,7 +1091,16 @@ UI_SMALL static void lnp_columns(uint32_t g)
         uint32_t c;
         for (c = 0; c < 4u; c++)
             draw_column(c, "", "", "", C_DIM, -1, ICON_AUTO);
-        lnp_act_cols(3);                                 /* (BUTTON MAP: KNOB 4 LEARN, INIT) */
+        lnp_act_cols(3);                                 /* (BUTTON MAP: KNOB 4 LEARN, INIT; INFO: GUIDE, the SMK-37) */
+        if (g == GR_LINFO) {                             /* (the GLO review: the CPU; no USB host: its state. 1.0: here,
+                                                          * SETUP's KNOB 3 is TIPS) */
+            char v[8];
+            if (usb.config)
+                fmt_int(v, (int32_t)(song.cpu_q8 * 100u / 256u));
+            else
+                str_cpy(v, !usb.up ? "OFF" : usb.setups ? "ENUM" : usb.sof_seen ? "BUS" : "WAIT", sizeof v);
+            draw_column(2, usb.config ? "CPU" : "USB", v, usb.config ? "%" : "", C_HI, -1, ICON_AUTO);
+        }
         break;
     }
 #if BOARD_SMK37
@@ -1136,9 +1138,9 @@ UI_SMALL static int lnp_armed(uint32_t id, const char *what)
  * (ENTER first where there is a level below) and SAVE runs it; then ACTION is the first again. What erases or
  * overwrites asks for SAVE twice (lnp_armed). Each action: its name << 3 | the knob code that does it (0: ENTER) */
 enum { LA_ENTER, LA_GO, LA_REMOVE, LA_LOAD, LA_SAVE, LA_ERASE, LA_TO, LA_STORE, LA_CLEAR, LA_UNDO, LA_LEARN, LA_INIT,
-       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_SETUP, LA_FACTORY };
+       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_SETUP, LA_FACTORY, LA_GUIDE };
 static const char *const LNP_AN[] = {"ENTER", "GO", "REMOVE", "LOAD", "SAVE", "ERASE", "TO", "STORE", "CLEAR", "UNDO",
-                                     "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE", "SETUP", "RESET"};
+                                     "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE", "SETUP", "RESET", "GUIDE"};
 #define LA(n, s) ((uint8_t)((n) << 3 | (s)))
 #define GR_TOOLS 0xFEu                                   /* (SLOOP's TOOLS has no graph of its own) */
 typedef struct {
@@ -1159,6 +1161,7 @@ static const lnp_acts_t LNP_ACTS[] = {
     {GR_LSETUP, 0, 2, {LA(LA_SETUP, 4), LA(LA_FACTORY, 5)}},
 #if BOARD_SMK37
     {GR_LMAP, 0, 2, {LA(LA_LEARN, 4), LA(LA_INIT, 5)}},
+    {GR_LINFO, 0, 1, {LA(LA_GUIDE, 4)}},
 #endif
 };
 UI_SMALL static const lnp_acts_t *lnp_acts(void)          /* the page's actions (0: none) */
@@ -1971,6 +1974,10 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
     case GR_LMCH: lnp_knob_mch(slot, steps); break;
 #if BOARD_SMK37
     case GR_LMAP: lnp_knob_map(slot); break;
+    case GR_LINFO:                                       /* (1.0) GUIDE (SAVE): the first power-on's screens again */
+        if (slot == 4u && lnp_act_run)
+            lnp_gd = 1;
+        break;
 #endif
     case GR_LSETUP:                                      /* KNOB 1: the remote's knobs (ABS, REL 64, REL 2C) */
         if (slot == 0u) {
@@ -1981,6 +1988,10 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             vel_mode = (uint8_t)clamp((int32_t)vel_mode + (steps > 0 ? 1 : -1), 0, VEL_N - 1);
             lnp_set_touch();
 #endif
+        } else if (slot == 2u && !lnp_act_run) {        /* KNOB 3: TIPS (1.0) */
+            lnp_tips = steps > 0;
+            lnp_set.rsv[0] = (uint8_t)((lnp_set.rsv[0] & ~LNP_R0_TIPOFF) | LNP_R0_MK | (lnp_tips ? 0u : LNP_R0_TIPOFF));
+            lnp_set_touch();
         } else if (slot == 5u && lnp_act_run) {          /* FACTORY (SAVE twice): stopped, out of Show */
             if (song.playing || transport_req || lnp_show)
                 ui_message("STOP FIRST");

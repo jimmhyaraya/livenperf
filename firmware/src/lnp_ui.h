@@ -128,6 +128,13 @@ static int lnp_on_home_tap(void);
 static int lnp_on_oct(uint32_t b);
 static void lnp_lvl_wheel(void);
 static int lnp_on_knob(uint32_t k, int32_t s);
+static uint8_t lnp_tips = 1, lnp_gd;                            /* (1.0) TIPS on STAGE (GLO > SETUP); the SMK-37's GUIDE:
+                                                                 * its screen + 1 (0: off; lnp_stage.c) */
+#if BOARD_SMK37
+static void lnp_gd_draw(void);
+static void lnp_gd_input(uint32_t pressed, uint32_t home);
+static uint8_t lnp_gd_eat;                                      /* HOME + SAVE left it: HOME's release eaten */
+#endif
 /* a 0..127 value as 0.0 .. 100.0 (%): a decimal, so every knob step is seen (Jim J1); the 0 before the point (QA C13-1) */
 static void lnp_pct1(char *v, int32_t g)
 {

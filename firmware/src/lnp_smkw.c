@@ -7,7 +7,8 @@ static const char *const LNP_PR[FM1_NBTN] = {"KNOB BNK", "FADR BNK", "<", ">", "
                                               "SEQ REC"};
 /* (0.9, Jim 2026-12-08) a hint names the button printed on the SMK-37 that does it, as BUTTON MAP has it now: "HOLD
  * EDIT FOR SOUNDS" -> "HOLD BT FOR SOUNDS". Only a button's name used as one: after HOLD / PRESS, or before ":" /
- * " 3S" / " TWICE" / " AGAIN" ("SAVE FAILED", "STOP TO SAVE" stay). In place, b holds cap */
+ * " 3S" / " TWICE" / " AGAIN" / " =" / " HELD" ("SAVE FAILED", "STOP TO SAVE" stay); 1.0: KNOB n is K(n+4). In place,
+ * b holds cap */
 UI_SMALL static int lnp_pre(const char *a, const char *p, uint32_t n)   /* a's first n letters are p's */
 {
     while (n && *a && *a == *p)
@@ -22,7 +23,16 @@ UI_SMALL static void lnp_smk_words(char *b, uint32_t cap)
         for (w = i; (b[w] >= 'A' && b[w] <= 'Z') || b[w] == '-' || b[w] == '+'; w++)
             ;
         k = NB;
+        if (w == i + 4u && lnp_pre(b + i, "KNOB", 4) && b[w] == ' ' && b[w + 1u] >= '1' && b[w + 1u] <= '4' &&
+            n + 7u < sizeof o) {                         /* (1.0) KNOB 1-4: the SMK-37's K5-K8 (K1-K4: MASTER .. ALG) */
+            o[n++] = 'K', o[n++] = (char)(b[w + 1u] + 4);
+            i = w + 2u;
+            if (b[i] == '-' && b[i + 1u] >= '1' && b[i + 1u] <= '4')
+                o[n++] = '-', o[n++] = 'K', o[n++] = (char)(b[i + 1u] + 4), i += 2u;
+            continue;
+        }
         if (w > i && (b[w] == ':' || lnp_pre(b + w, " 3S", 3) || lnp_pre(b + w, " TWICE", 6) ||
+                      lnp_pre(b + w, " =", 2) || lnp_pre(b + w, " HELD", 5) ||   /* (1.0: the tips, the GUIDE) */
                       lnp_pre(b + w, " AGAIN", 6) || (i >= 5u && lnp_pre(b + i - 5u, "HOLD ", 5)) ||
                       (i >= 6u && lnp_pre(b + i - 6u, "PRESS ", 6))))
             for (k = 0; k < NB; k++)

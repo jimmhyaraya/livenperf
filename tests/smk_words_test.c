@@ -13,6 +13,8 @@ static struct { uint8_t btn[NB]; } panel = {{14, 8, 9, 7, 11, 10, 12, 13, 6, 15,
 static uint32_t str_len(const char *s) { return (uint32_t)strlen(s); }
 static void str_cpy(char *d, const char *s, uint32_t n) { strncpy(d, s, n - 1); d[n - 1] = 0; }
 #include "../firmware/src/lnp_smkw.c"
+#define BOARD_SMK37 1
+#include "../firmware/src/lnp_tips.h"
 
 static int bad;
 static void t(const char *in, const char *want, uint32_t cap)
@@ -42,6 +44,41 @@ int main(void)
     t("SOUND STORED", "SOUND STORED", 24);
     t("SELECT T1, T2 OR T3", "SELECT T1, T2 OR T3", 24);
     t("HOLD 3 S: SHOW", "HOLD 3 S: SHOW", 24);
+    t("REC ON (KNOB 1), PLAY NOTES", "REC ON (K5), PLAY NOTES", 48);   /* (1.0, Jim: K1 is MASTER on the SMK-37) */
+    t("MODE PAT (KNOB 2) PLAYS THEM", "MODE PAT (K6) PLAYS THEM", 48);
+    t("PICK A SONG: KNOB 2", "PICK A SONG: K6", 24);
+    t("KNOB 1-4: FILTER", "K5-K8: FILTER", 24);
+    t("KNOBS: FILTER", "KNOBS: FILTER", 24);
+    t("HOME = BACK, SAVE = ENTER", "PATCH = BACK, PARA = ENTER", 48);
+    t("SEL HELD IN SHOW: DROP DRUMS", "SCALE HELD IN SHOW: DROP DRUMS", 48);
+    t("TAP REC TWICE: TAP TEMPO", "TAP SEQ REC TWICE: TAP TEMPO", 48);
+    t("HOLD HOME 3S: SHOW MODE", "HOLD PATCH 3S: SHOW MODE", 48);
+    t("HOLD SAVE 1 S: SAVE THE SONG", "HOLD PARA 1 S: SAVE THE SONG", 48);
+    {   /* (1.0) the tips and the GUIDE's lines fit, as the SMK-37 says them: 30 small letters, 15 big ones */
+        uint32_t i, k;
+        for (i = 0; i < sizeof LNP_TIPS / sizeof LNP_TIPS[0]; i++) {
+            char b[48];
+            str_cpy(b, LNP_TIPS[i], sizeof b);
+            lnp_smk_words(b, sizeof b);
+            if (strlen(LNP_TIPS[i]) > 30u || strlen(b) > 30u)
+                printf("smk words: tip %u does not fit: %s FAIL\n", i + 1u, b), bad++;
+        }
+        for (i = 0; i < 2u * LNP_GD_N; i++) {
+            const char *s = i < LNP_GD_N ? LNP_GD_BIG[i] : LNP_GD_SMALL[i - LNP_GD_N];
+            uint32_t cap = i < LNP_GD_N ? 15u : 30u;
+            while (*s) {
+                char b[48];
+                for (k = 0; s[k] && s[k] != '\n'; k++)
+                    b[k] = s[k];
+                b[k] = 0;
+                s += k + (s[k] == '\n');
+                lnp_smk_words(b, sizeof b);
+                if (strlen(b) > cap)
+                    printf("smk words: GUIDE %u: %s does not fit FAIL\n", i % LNP_GD_N + 1u, b), bad++;
+            }
+        }
+        printf("smk words: %u tips, the GUIDE's 8 screens fit\n", (unsigned)(sizeof LNP_TIPS / sizeof LNP_TIPS[0]));
+    }
     printf("smk words: %s\n", bad ? "FAILED" : "ok");
     return bad != 0;
 }

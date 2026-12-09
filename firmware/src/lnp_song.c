@@ -186,6 +186,13 @@ static uint8_t lnp_sig_now;                      /* the loaded song's time signa
 static uint8_t lnp_pos, lnp_slot;                /* SETLIST: the position under edit; SONGS: the slot */
 static uint8_t lnp_set_dirty;
 static uint32_t lnp_set_t0, lnp_gen;
+/* (1.0, Jim 2026-12-09) the set's rsv[0]: bit 0 Show at power-off (as before); with LNP_R0_MK, the TIPS off and the
+ * SMK-37's first-power-on GUIDE seen. An object without the mark (before 1.0): TIPS on, the GUIDE seen */
+#define LNP_R0_SHOW 1u
+#define LNP_R0_TIPOFF 2u
+#define LNP_R0_GDONE 4u
+#define LNP_R0_MK 0x80u
+/* (lnp_tips, lnp_gd: lnp_ui.h) */
 static const lnp_song_t *lnp_bank_xip[LNP_BANKS];
 /* (0.9, Jim 2026-12-08) the pattern bank: PAT patterns of up to 64 events (P01..P48), one storage object (OBJ_PATS),
  * shared by the songs' sounds (lnp_song_t pref[]). A pattern edited that other sounds use is stored as a new one; one
@@ -550,6 +557,7 @@ UI_SMALL static void lnp_set_read(void)
     lnp_mch = lnp_set.rsv[1] <= 16u ? lnp_set.rsv[1] : 0u;   /* (phase 4: the Show channel; 0.5: it and PC in rmt[], */
                                                          /* lnp_rmt_get; rsv[2] bit 0, PC OFF before 0.5: not read) */
     fx_mono = (uint8_t)((lnp_set.rsv[2] >> 1) & 1u);     /* (the menu's OUTPUT, with the set) */
+    lnp_tips = !(lnp_set.rsv[0] & LNP_R0_MK) || !(lnp_set.rsv[0] & LNP_R0_TIPOFF);   /* (1.0) */
     for (b = 0; b < LNP_PA; b++)
         lnp_ped[b] = (uint8_t)(20u + b);                 /* (by default CC 20..31, phase 4's 20..25 as they were; */
     lnp_ped[LNP_PA_DROP] = 85u;                          /* DROP CC 85: 32 is the bank select's LSB, Jim 2026-12-05) */
@@ -589,6 +597,12 @@ UI_SMALL static void lnp_boot(void)
         lnp_bank_find(b);
     lnp_pbank_find();
     lnp_set_read();
+#if BOARD_SMK37                                          /* (1.0) the GUIDE: a unit as new, or one that left it with HOME */
+    if (!lnp_setobj_xip || (lnp_set.rsv[0] & (LNP_R0_MK | LNP_R0_GDONE)) == LNP_R0_MK) {
+        lnp_set.rsv[0] |= LNP_R0_MK;                     /* (ATUN's set keeps it: again at the next power-on) */
+        lnp_gd = 1;
+    }
+#endif
 #if LNP_ATUN && FELUCCA_FLASH
     if (flash_ok && !lnp_setobj_xip && !lnp_set.n) {     /* (nothing stored: ATUN, lnp_parts.c) */
         for (b = 0; b < LNP_SONGS && !lnp_used(b); b++)
@@ -602,7 +616,7 @@ UI_SMALL static void lnp_boot(void)
     lnp_tsnd[0] = 0, lnp_tsnd[1] = 1, lnp_tsnd[2] = 2;
     lnp_drum_snd = 3;
     lnp_cur = lnp_cue = LNP_NONE;
-    if (lnp_set.rsv[0] == 1u && lnp_set.n) {             /* switched off in Show: Show again, on the set's first song */
+    if ((lnp_set.rsv[0] & LNP_R0_SHOW) && lnp_set.n) {   /* switched off in Show: Show again, on the set's first song */
         lnp_show = 1;
         lnp_stage = 1;
         lnp_load_now(lnp_set.slot[0]);

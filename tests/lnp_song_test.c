@@ -2367,6 +2367,53 @@ int main(void)
             lnp_cur = (uint8_t)c0;
         }
     }
+    {   /* (1.0, Jim 2026-12-09) TIPS: on STAGE, rehearsal, stopped, after 20 s untouched, one every 8 s in turn; off in
+         * GLO > SETUP KNOB 3, kept with the set (rsv[0] with its mark; Show's bit 0 as before) */
+        uint8_t r0 = lnp_set.rsv[0], t0 = lnp_tips;
+        const char *a, *b2;
+        song.playing = 0, lnp_show = 0, transport_req = 0;
+        lnp_tips = 1, lnp_tip_on = 0;
+        CHECK(lnp_cur != LNP_NONE, "tips: a song loaded");
+        ui_input_ms = fm1_ms;
+        fm1_ms += 19000;
+        CHECK(lnp_tip() == 0, "tips: not before 20 s untouched");
+        fm1_ms += 2000;
+        a = lnp_tip();
+        fm1_ms += 7000;
+        CHECK(a && lnp_tip() == a, "tips: one shown, for 8 s (%s)", a ? a : "-");
+        fm1_ms += 1500;
+        b2 = lnp_tip();
+        CHECK(b2 && b2 != a && b2 == LNP_TIPS[(lnp_tip_i) % LNP_NTIP] && LNP_NTIP == 10u, "tips: then the next, of the FM-1's 10 (%s)",
+              b2 ? b2 : "-");
+        song.playing = 1;
+        CHECK(lnp_tip() == 0, "tips: none while playing");
+        song.playing = 0;
+        ui_input_ms = fm1_ms;
+        CHECK(lnp_tip() == 0, "tips: a control touched: gone");
+        fm1_ms += 21000;
+        CHECK(lnp_tip() != 0, "tips: back after 20 s");
+        open_page(GR_LSETUP);
+        encs[panel.enc[EN_K3]] -= 1;
+        frames(2);
+        CHECK(!lnp_tips && (lnp_set.rsv[0] & (LNP_R0_MK | LNP_R0_TIPOFF)) == (LNP_R0_MK | LNP_R0_TIPOFF) && lnp_tip() == 0,
+              "tips: SETUP KNOB 3 turns them off, with the set (rsv0 %02x)", lnp_set.rsv[0]);
+        lnp_set.rsv[0] = 0;
+
+        {
+            lnp_set.rsv[0] = LNP_R0_MK | LNP_R0_TIPOFF | LNP_R0_SHOW;
+            lnp_mode_save();
+            CHECK((lnp_set.rsv[0] & (LNP_R0_MK | LNP_R0_TIPOFF)) == (LNP_R0_MK | LNP_R0_TIPOFF) && !(lnp_set.rsv[0] & LNP_R0_SHOW),
+                  "tips: the mode written with the set keeps them (rsv0 %02x)", lnp_set.rsv[0]);
+        }
+        encs[panel.enc[EN_K3]] += 1;
+        frames(2);
+        CHECK(lnp_tips && !(lnp_set.rsv[0] & LNP_R0_TIPOFF), "tips: on again");
+        lnp_set.rsv[0] = r0, lnp_tips = t0;
+        ui.page = 0;
+        open_family(FAM_HOME);
+        lnp_stage = 1;
+        frames(2);
+    }
     {   /* GLO > DEVICE SETUP, FACTORY (Jim 2026-12-06): SAVE twice, stopped and out of Show; every object of the store
          * erased (only its own copies: a sector it does not own stays, the radio's calibration), the samples kept, a
          * reset; the next power-on as a new unit. ACTION first: SETUP, SAVE opens the menu as before */

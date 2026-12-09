@@ -172,8 +172,29 @@ UI_SMALL static void lnp_knob_names(int32_t y)
         cv_text((int32_t)c * 60 + 30 - text_w(&FONT_S, t) / 2, y, &FONT_S, t, c == 3u && lnp_pon ? RGB(255, 60, 60) : C_DIM);
     }
 }
+/* (1.0, Jim 2026-12-09) TIPS: on STAGE in rehearsal, stopped, after 20 s untouched, one every 8 s in turn in the
+ * hint's place; GLO > SETUP KNOB 3 turns them off. The FM-1's 10, the SMK-37's 20 (its buttons by lnp_bw) */
+#include "lnp_tips.h"                                   /* (the table: tests/smk_words_test.c checks each fits) */
+#define LNP_NTIP (sizeof LNP_TIPS / sizeof LNP_TIPS[0])
+static uint8_t lnp_tip_i = LNP_NTIP - 1u, lnp_tip_on;
+static uint32_t lnp_tip_t;
+UI_SMALL static const char *lnp_tip(void)                /* the tip to show now, 0: none */
+{
+    if (!lnp_tips || lnp_show || song.playing || transport_req || lnp_cur == LNP_NONE || fm1_ms - ui_input_ms < 20000u) {
+        lnp_tip_on = 0;
+        return 0;
+    }
+    if (!lnp_tip_on || fm1_ms - lnp_tip_t >= 8000u) {    /* (the next one: in turn, every one before any again) */
+        lnp_tip_on = 1;
+        lnp_tip_t = fm1_ms;
+        lnp_tip_i = (uint8_t)((lnp_tip_i + 1u) % LNP_NTIP);
+    }
+    return LNP_TIPS[lnp_tip_i];
+}
+
 UI_SMALL static void lnp_stage_draw(void)
 {
+    const char *tip = lnp_tip();                         /* (1.0) */
     char b[24], nm[13], pt[24];
     uint32_t ring = lnp_home_held(), msg = ui.msg_t ? str_hash(2166136261u, ui.msg) : 0u, i, x, w;
     uint32_t sig = lnp_sig() ^ (uint32_t)song.playing * 0x9E3779B9u ^ (ring / 50u) * 40503u ^ msg ^ lnp_show * 7u ^
@@ -186,7 +207,8 @@ UI_SMALL static void lnp_stage_draw(void)
                    (uint32_t)(lnp_latch != 0) * 0x2D51u ^
                    (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE ? (ui.frame / 8u) & 1u : 0u) * 0x5BD1u ^
                    (fm1_ms / 4000u % 6u) * 0x2B5Fu ^ (uint32_t)batt_shown() * 0x7F4Au ^   /* (the rehearsal's hint, in */
-                   (uint32_t)lnp_dirty() * 0x1F3Du;   /* turns; the header's battery and mark) */
+                   (uint32_t)lnp_dirty() * 0x1F3Du ^   /* turns; the header's battery and mark) */
+                   (uint32_t)lnp_tip_on * 0x3A7u ^ (uint32_t)lnp_tip_i * 0x9Du;   /* (1.0: the tips) */
     int32_t at = lnp_at(lnp_cur, lnp_spos), nx;
     if (!ui.force && sig == lnp_stage_sig)
         return;
@@ -362,6 +384,8 @@ UI_SMALL static void lnp_stage_draw(void)
                         turn == 3u ? "SEQ: GROOVES, DRUM GRID" : turn == 2u ? LNP_HINT_SND : turn ? "PRESETS: LEVEL DOWN" :
                         "SAVE:SETLIST  HOME 3S:SHOW";   /* (the
                         * wheel's levels, in turns; on STAGE only down, UX Expert) */
+        if (tip)
+            h = tip;
 #if BOARD_SMK37
         char hb[40];                                     /* (0.9, Jim) the SMK-37's printed buttons, BUTTON MAP's */
         if (lnp_show) {                                  /* (Show: a part, then a song, in turns: one line holds one) */
@@ -374,7 +398,7 @@ UI_SMALL static void lnp_stage_draw(void)
             h = lnp_bw(h);
         }
 #endif
-        cv_text(120 - (int32_t)text_w(&FONT_S, h) / 2, 87, &FONT_S, h, C_DIM);
+        cv_text(120 - (int32_t)text_w(&FONT_S, h) / 2, 87, &FONT_S, h, tip ? C_GRAY : C_DIM);
     }   /* the stage's buttons */
     nx = lnp_cue != LNP_NONE ? (int32_t)lnp_cue : at >= 0 && at + 1 < (int32_t)lnp_set.n ? lnp_set.slot[at + 1] : -1;
     if (nx >= 0) {
@@ -419,7 +443,7 @@ static uint8_t lnp_home_fired, lnp_last_dir, lnp_home_hint;   /* hint: "LET GO" 
 
 UI_SMALL static void lnp_mode_save(void)                 /* the mode with the set (a transition: Show writes nothing) */
 {
-    lnp_set.rsv[0] = lnp_show;
+    lnp_set.rsv[0] = (uint8_t)((lnp_set.rsv[0] & ~LNP_R0_SHOW) | lnp_show);   /* (1.0: the other bits kept) */
     if (song.playing)
         lnp_mode_pend = 1;                               /* (robustness 2: no flash erase under the music) */
     else
@@ -1265,3 +1289,113 @@ UI_SMALL static void lnp_show_list_draw(void)
         cv_blit(0, half * 120);
     }
 }
+
+#if BOARD_SMK37
+/* (1.0, Jim 2026-12-09) the SMK-37's GUIDE: 8 screens at the first power-on (a unit as new, or after a RESET), before
+ * MY ATUN, and again from GLO > INFO (KNOB 4 GUIDE). SAVE the next one, HOME out (again at the next power-on), the last
+ * one or HOME + SAVE: never again (the set's rsv[0], LNP_R0_GDONE). Big words over a sketch of the panel, the control
+ * lit; the buttons by their printed names (lnp_bw: BUTTON MAP's) */
+UI_SMALL static void lnp_gd_lines(const char *s, int32_t y, const felucca_font_t *f, int32_t dy, uint16_t c)
+{
+    char b[32];
+    uint32_t n;
+    while (*s) {
+        for (n = 0; s[n] && s[n] != '\n' && n + 1u < sizeof b; n++)
+            b[n] = s[n];
+        b[n] = 0;
+        s += n + (s[n] == '\n');
+        {
+            const char *t = lnp_bw(b);
+            cv_text(120 - (int32_t)text_w(f, t) / 2, y, f, t, c);
+        }
+        y += dy;
+    }
+}
+UI_SMALL static void lnp_gd_btn(uint32_t id, uint16_t c)  /* a printed button by its place (LNP_PR's order) */
+{
+    if (id < 6u)                                         /* KNOB BANK, FADER BANK, < >, OCTAVE- + : under the screen */
+        cv_rect(10 + (int32_t)(id & 1u) * 14, 32 + (int32_t)(id >> 1) * 8, 12, 6, c);
+    else if (id < FM1_NBTN)                              /* ARP .. BT, PATCH .. SEQ REC: two rows of six */
+        cv_rect(160 + (int32_t)((id - 6u) % 6u) * 12, 38 + (int32_t)((id - 6u) / 6u) * 9, 10, 7, c);
+}
+UI_SMALL static void lnp_gd_draw(void)
+{
+    static uint8_t last;
+    uint32_t i, g = (uint32_t)lnp_gd - 1u, hl = g;   /* (what is lit: the screen, HOME + SAVE, K1-K3, K5-K8, the pads,
+                                                          * the faders, HOME, SAVE) */
+    uint16_t on = C_WHITE, off = C_DIM;
+    char f[32];
+    if (last != lnp_gd) {
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        last = lnp_gd;
+    }
+    cv_begin(240, 120, C_BLACK);
+    lnp_gd_lines(LNP_GD_BIG[g], 4, &FONT_L, 34, C_HI);
+    lnp_gd_lines(LNP_GD_SMALL[g], 76, &FONT_S, 18, C_GRAY);
+    cv_blit(0, 0);
+    cv_begin(240, 120, C_BLACK);                         /* the panel, as the SMK-37 has it */
+    cv_rect(4, 4, 232, 1, off), cv_rect(4, 76, 232, 1, off), cv_rect(4, 4, 1, 73, off), cv_rect(235, 4, 1, 73, off);
+    cv_rect(10, 10, 26, 18, hl == 0u ? on : off);        /* the screen */
+    for (i = 0; i < 6u; i++)
+        lnp_gd_btn(i, off);
+    cv_rect(10, 58, 6, 16, off), cv_rect(20, 58, 6, 16, off);   /* the wheels */
+    for (i = 0; i < 8u; i++) {
+        cv_rect(44 + (int32_t)i * 14, 10, 10, 10, (hl == 2u && i < 3u) || (hl == 3u && i >= 4u) ? on : off);   /* K1-K8 */
+        cv_rect(44 + (int32_t)i * 14, 26, 12, 10, hl == 4u ? on : off);   /* the pads */
+        cv_rect(44 + (int32_t)i * 14, 40, 12, 10, hl == 4u ? on : off);
+    }
+    for (i = 0; i < 4u; i++)                             /* the faders */
+        cv_rect(170 + (int32_t)i * 16, 8, 4, 26, hl == 5u ? on : off), cv_rect(166 + (int32_t)i * 16, 18, 12, 4, hl == 5u ? on : off);
+    for (i = 6u; i < FM1_NBTN; i++)
+        lnp_gd_btn(i, off);
+    if (hl == 1u || hl == 6u)
+        lnp_gd_btn(panel.btn[B_HOME], on);
+    if (hl == 1u || hl == 7u)
+        lnp_gd_btn(panel.btn[B_SAVE], on);
+    cv_rect(44, 56, 190, 18, C_GRAY);                    /* the keys */
+    for (i = 0; i < 23u; i++)
+        cv_rect(44 + (int32_t)i * 8 + 7, 56, 1, 18, C_BLACK);
+    str_cpy(f, lnp_bname(B_SAVE), sizeof f);
+    str_cpy(f + str_len(f), ": NEXT  ", 9);
+    str_cpy(f + str_len(f), lnp_bname(B_HOME), 9);
+    str_cpy(f + str_len(f), ": EXIT  ", 9);
+    fmt_int(f + str_len(f), (int32_t)g + 1);
+    str_cpy(f + str_len(f), "/8", 3);
+    cv_text(120 - (int32_t)text_w(&FONT_S, f) / 2, 84, &FONT_S, f, C_AMB);
+    str_cpy(f, lnp_bname(B_HOME), sizeof f);
+    str_cpy(f + str_len(f), "+", 2);
+    str_cpy(f + str_len(f), lnp_bname(B_SAVE), 9);
+    str_cpy(f + str_len(f), ": NEVER AGAIN", 14);
+    cv_text(120 - (int32_t)text_w(&FONT_S, f) / 2, 100, &FONT_S, f, C_DIM);
+    cv_blit(0, 120);
+}
+UI_SMALL static void lnp_gd_close(int never)
+{
+    lnp_gd = 0;
+    if (never) {                                         /* (written when stopped: lnp_midi.c, as any set change) */
+        lnp_set.rsv[0] |= LNP_R0_MK | LNP_R0_GDONE;
+        lnp_set_touch();
+    }
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+    lnp_stage_last = 0;
+    ui.force = 1;
+}
+UI_SMALL static void lnp_gd_input(uint32_t pressed, uint32_t home)
+{
+    uint32_t k;
+    for (k = 0; k < NE; k++)                             /* (the knobs turned meanwhile: nothing) */
+        panel_enc(k);
+    if (pressed & 1u << panel.btn[B_SAVE]) {
+        if ((fm1_in.buttons >> panel.btn[B_HOME]) & 1u) {   /* HOME + SAVE: never again */
+            lnp_gd_eat = 1;
+            lnp_gd_close(1);
+        } else if (lnp_gd >= LNP_GD_N) {                 /* the last one: seen */
+            lnp_gd_close(1);
+        } else {
+            lnp_gd++;
+        }
+    } else if (home == BT_TAP) {
+        lnp_gd_close(0);                                 /* (again at the next power-on) */
+    }
+}
+#endif
