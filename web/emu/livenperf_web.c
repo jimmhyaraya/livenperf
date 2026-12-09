@@ -20,6 +20,7 @@
 #define FELUCCA_ARRANGER 1
 #define FELUCCA_FLASH 1
 #define FELUCCA_OTA 1
+#define LNP_NO_CALIB 1                  /* (1.0: GLO > SETUP CALIB waits on the hardware keys; not here) */
 #define LNP_ATUN 1                      /* (0.7 quick start: an empty flash boots on MY ATUN, as the unit; tests/hostsim.c: 0) */
 /* the flash: a RAM image, read where it is (the XIP window) */
 static uint8_t nor[0x100000] __attribute__((aligned(4096)));

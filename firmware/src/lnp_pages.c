@@ -2019,8 +2019,13 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
         } else if (slot == 4u && lnp_act_run) {          /* CALIB (1.0): HARDWARE CALIBRATION, stopped, out of Show */
             if (song.playing || transport_req || lnp_show)
                 ui_message("STOP FIRST");
+#ifdef LNP_NO_CALIB
             else
+                ui_message("NOT IN EMULATOR");           /* (the web emulator: its loop would wait on keys forever) */
+#else
+            else if (lnp_armed(0xD4u, "CALIB"))          /* (SAVE twice, QA C20-1: one SAVE on the page is not enough) */
                 panel_setup();                           /* (its screens, then this page again) */
+#endif
         } else if (slot == 5u && lnp_act_run) {          /* FACTORY (SAVE twice): stopped, out of Show */
             if (song.playing || transport_req || lnp_show)
                 ui_message("STOP FIRST");

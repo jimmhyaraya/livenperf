@@ -728,6 +728,9 @@ int main(void)
                                                           * CALIB, the calibration: not run here, it waits for the
                                                           * panel) */
         CHECK(lnp_acts() && LNP_AN[lnp_acts()->a[0] >> 3][0] == 'C' && !ui.menu, "GLO > SETUP: KNOB 4 CALIB, no menu");
+        press(B_SAVE);                                   /* (QA C20-1: one SAVE only arms it; the second is not pressed) */
+        CHECK(!ui.menu && cur_page()->graph == GR_LSETUP && strstr(ui.msg, "CALIB"), "SETUP, SAVE once: asks again (%s)", ui.msg);
+        ui.arm = 0;
         encs[panel.enc[EN_SELECT]] += 1;
         frames(2);
         CHECK(cur_page()->graph == GR_LSET2, "SETUP, SELECT: SETUP 2 (LIGHTS, OUTPUT, LOWCUT, USB)");
