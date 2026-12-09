@@ -1115,6 +1115,11 @@ UI_SMALL static void lnp_columns(uint32_t g)
             else
                 str_cpy(v, !usb.up ? "OFF" : usb.setups ? "ENUM" : usb.sof_seen ? "BUS" : "WAIT", sizeof v);
             draw_column(2, usb.config ? "CPU" : "USB", v, usb.config ? "%" : "", C_HI, -1, ICON_AUTO);
+            fmt_int(v, song.batt_raw);                  /* (1.0, Jim 2026-12-09: the discharge test, as read: the
+                                                          * battery's ADC, smoothed; the minutes since power-on) */
+            draw_column(0, "BATT", v, "", C_HI, -1, ICON_NONE);
+            fmt_int(v, (int32_t)(fm1_ms / 60000u));
+            draw_column(1, "ON", v, "MIN", C_HI, -1, ICON_NONE);
         }
         break;
     }
