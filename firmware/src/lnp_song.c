@@ -593,6 +593,7 @@ UI_SMALL static void lnp_set_read(void)
     lnp_ped_sync();
 }
 /* power-on (felucca_init): the banks and the setlist */
+#define LNP_PAD_P0 50u                                   /* (0.9.3) the pads' curve: its first point at most */
 UI_SMALL static void lnp_boot(void)
 {
     uint32_t b;
@@ -600,6 +601,15 @@ UI_SMALL static void lnp_boot(void)
         lnp_bank_find(b);
     lnp_pbank_find();
     lnp_set_read();
+#if BOARD_SMK37                                          /* (0.9.3, Jim on the Elite) the pads' velocity: the factory curve's
+                                                          * first point at most LNP_PAD_P0. Some units keep 220 there: a
+                                                          * soft hit under it played velocity 1 (hard pads; a mono sound
+                                                          * dull at each new pad). 50 is the stock default (Snoop37) and
+                                                          * the Pro's, its next points far above */
+    for (b = 0; b < SMK_NPAD; b++)
+        if (smk_trim_pad[b][0] > LNP_PAD_P0 && smk_trim_pad[b][1] > LNP_PAD_P0)
+            smk_trim_pad[b][0] = LNP_PAD_P0;
+#endif
 #if BOARD_SMK37                                          /* (1.0) the GUIDE: a unit as new, or one that left it with HOME */
     if (!lnp_setobj_xip || (lnp_set.rsv[0] & (LNP_R0_MK | LNP_R0_GDONE)) == LNP_R0_MK) {
         lnp_set.rsv[0] |= LNP_R0_MK;                     /* (ATUN's set keeps it: again at the next power-on) */

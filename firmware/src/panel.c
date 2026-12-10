@@ -22,11 +22,16 @@ static const char *const B_NAME[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO",
  * K4 ALGORITHM, K5-K8 its KNOB 1-4 on the right; 1.0 (Jim 2026-12-09): K2 PRESETS (the levels), K3 SELECT (the pages),
  * the FM-1's two swapped */
 static const char *const E_NAME[NE] = {"K3 SELECT", "K4 ALGORITHM", "K2 PRESETS", "K5", "K6", "K7", "K8"};
+/* (LIVEnPERF 0.9.3, Jim on the Elite) HARDWARE CALIBRATION asks for each button by the name printed where the factory
+ * map has it (PRESS SCALE for SEL), not the FM-1's */
+static const char *const B_CAL[NB] = {"FX", "SCALE", "CHORD", "NOTE REPEAT", "BT", "GLOBE", "PATCH", "PARA", "ARP", "SEQ",
+                                       "SEQ PLAY", "SEQ REC", "OCTAVE-", "OCTAVE+"};
 #define PANEL_MAGIC 0x4C4E5334u          /* "LNS4" (LIVEnPERF, SMK-37): bump when PANEL_DEFAULT changes */
 #define PANEL_MAGIC_K23 0x4C4E5333u      /* "LNS3": before 1.0, K2 SELECT and K3 PRESETS (panel_up) */
 #else
 static const char *const E_NAME[NE] = {"SELECT", "ALGORITHM", "PRESETS", "KNOB 1", "KNOB 2",
                                         "KNOB 3", "KNOB 4"};
+#define B_CAL B_NAME                     /* (HARDWARE CALIBRATION: the buttons as printed) */
 #define PANEL_MAGIC 0x50414E35u          /* "PAN5": bump when PANEL_DEFAULT changes */
 #endif
 

@@ -1408,7 +1408,7 @@ UI_SMALL static void panel_setup(void)
     for (i = 0; i < NB; i++) {
         uint32_t p = 0, id;
         draw_text_box(0, 80, 240, &FONT_S, "PRESS", C_GRAY, 1);
-        draw_text_box(0, 100, 240, &FONT_L, B_NAME[i], C_WHITE, 1);
+        draw_text_box(0, 100, 240, &FONT_L, B_CAL[i], C_WHITE, 1);   /* (LIVEnPERF 0.9.3: the SMK-37's printed names) */
         t0 = fm1_ms;
         while (!(p & ~used)) {
             fm1_wdt_feed();
