@@ -269,7 +269,8 @@ static void lnp_bl_poll(void)                            /* (lnp_poll, every fra
         return;
     lnp_bl_due += 120000u;
     p[0] = (uint16_t)((fm1_ms - lnp_bl_t0) / 60000u);
-    p[1] = (uint16_t)((uint32_t)song.batt_raw | (usb.config ? 0x8000u : 0u));
+    p[1] = (uint16_t)((uint32_t)song.batt_raw | (usb.config && !usb.suspended ? 0x8000u : 0u));   /* (0.9.2: the cable
+                                                          * out leaves config set; suspended says so) */
     if (lnp_bl_n >= LNP_BL_N || st_prog(LNP_BL_OFF + lnp_bl_n * 4u, p, 4u))
         lnp_bl_on = 0;
     else
@@ -287,9 +288,9 @@ UI_SMALL static void lnp_bl_draw(void)                   /* INFO, under the name
 {
     uint32_t i, n = 0, m, r, k, j = 0, t0 = 0, t1 = 0, y, c;
     char b[28];
-    for (i = 0; i < LNP_BL_N && (m = lnp_bl_at(i, &r)) != 0xFFFFu; i++)
-        if (!(r & 0x8000u))
-            t1 = m, t0 = n++ ? t0 : m;
+    for (i = 0; i < LNP_BL_N && (m = lnp_bl_at(i, &r)) != 0xFFFFu; i++)   /* (0.9.2, Jim's Pro: every point, the USB's
+                                                          * too: the cable out kept them marked; start it unplugged) */
+        t1 = m, t0 = n++ ? t0 : m;
     if (!n) {
         cv_text(14, 40, &FONT_S, "NO BATTERY POINT", lnp_bl_on ? C_HI : C_GRAY);   /* (0.9.2: one text, FM-1 -test) */
         return;
@@ -299,10 +300,9 @@ UI_SMALL static void lnp_bl_draw(void)                   /* INFO, under the name
     cv_text(14, 40, &FONT_S, b, lnp_bl_on ? C_HI : C_WHITE);
     c = n < 20u ? n : 20u;                               /* (20 readings at most, the first and the last among them) */
     for (i = 0, k = 0; i < LNP_BL_N && k < c && (m = lnp_bl_at(i, &r)) != 0xFFFFu; i++) {
-        if (r & 0x8000u)
-            continue;
         if (j++ != (c > 1u ? (n - 1u) * k / (c - 1u) : 0u))
             continue;
+        r &= 0x7FFFu;
         y = 56u + (k / 5u) * 14u;
         fmt_int(b, (int32_t)r);
         cv_text(14 + (int32_t)(k % 5u) * 44, (int32_t)y, &FONT_S, b, C_GRAY);
