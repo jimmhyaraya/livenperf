@@ -178,7 +178,7 @@ static void lnp_tap_apply(void)
 }
 /* events_block, first: the clock goes on after STOP (lnp_bg); stopped with it running, PLAY waits for the next 1
  * (WAIT 1, then the transport starts on it), PLAY again or a STOP turns the clock off; a song loaded, or an external
- * clock: off */
+ * clock: off (a PLAY waiting for the 1 then plays at once) */
 static void lnp_bg_block(uint32_t n)
 {
     uint32_t m;
@@ -194,6 +194,8 @@ static void lnp_bg_block(uint32_t n)
         else
             lnp_w1 = 1, lnp_bgev = 1;
     }
+    if ((lnp_bgx || mclk_on()) && lnp_w1 && !song.playing && !transport_req)
+        transport_req = 1;                              /* (WAIT 1, another song or a clock in: no 1 to wait for, PLAY now) */
     if (lnp_bgx || mclk_on() || song.playing)
         lnp_w1 = 0;
     if (lnp_bgx || mclk_on()) {

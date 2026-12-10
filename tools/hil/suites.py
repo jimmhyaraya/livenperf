@@ -43,6 +43,12 @@ def to_rehearsal_stopped(c):
     if s and s["playing"]:
         c.t.remote_button("PLAY")
         c.t.wait(800)
+        # (1.0.1: STOP while playing leaves the background clock running, and PLAY then waits for the 1 (WAIT 1); PLAY
+        # again while waiting turns it off (CLOCK OFF). With an external clock: PLAY plays, PLAY stops. Stopped either way)
+        c.t.remote_button("PLAY")
+        c.t.wait(300)
+        c.t.remote_button("PLAY")
+        c.t.wait(800)
     s = c.t.stats()
     if s and s["show"]:
         c.t.remote_button("HOME", hold_ms=3500)
@@ -152,6 +158,11 @@ def t_remote_play(c):
     c.t.remote_button("PLAY")
     c.t.wait(1000)
     p1 = c.t.stats()["playing"]
+    for _ in range(8):                                  # (1.0.1: a background clock left running: PLAY waits for the 1)
+        if p1:
+            break
+        c.t.wait(500)
+        p1 = c.t.stats()["playing"]
     c.t.remote_button("PLAY")
     c.t.wait(800)
     p0 = c.t.stats()["playing"]

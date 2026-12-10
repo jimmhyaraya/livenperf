@@ -2072,6 +2072,19 @@ static void t_bgclk(void)
     lnp_bgx = 1;
     run_block();
     checkf(!lnp_bg && !lnp_bgx, "bg: a song loaded: off");
+    lnp_tph = 0, lnp_tpq = 3;                           /* (WAIT 1, then another song: no 1 to wait for, PLAY now) */
+    run_block();
+    transport_req = 1;
+    run_block();
+    checkf(lnp_w1 && !song.playing, "bg: PLAY waits for the 1");
+    lnp_bgx = 1;
+    run_block();
+    run_block();
+    checkf(song.playing && !lnp_bg && !lnp_w1, "bg: WAIT 1, another song: it plays at once");
+    transport_req = 2;
+    run_block();
+    transport_req = 2;
+    run_block();
     lnp_bgev = 0;
 }
 /* LIVEnPERF 6.4: LINK, a key plays the scene's linked tracks together; its key up ends them all */
