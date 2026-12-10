@@ -423,6 +423,18 @@ int main(void)
         memset(&lnp_scn[1], 0, sizeof lnp_scn[1]);
         lnp_set_save();
     }
+#if !BOARD_SMK37
+    {                                                    /* 1.0 (DevOps): an SMK's set through an FM-1 keeps its pads */
+        lnp_setobj_t *o = (lnp_setobj_t *)(uintptr_t)lnp_setobj_xip;   /* mode and KEY VELOCITY (ext[6], ext[7]): */
+        CHECK(o != 0, "the setlist object there");       /* (the host's flash is RAM: as an SMK wrote it) */
+        if (o)
+            o->ext[6] = 0xA2u, o->ext[7] = 0xC1u;
+        lnp_set_save();
+        CHECK(lnp_setobj_xip && lnp_setobj_xip->ext[6] == 0xA2u && lnp_setobj_xip->ext[7] == 0xC1u,
+              "FM-1: the SMK's ext[6..7] kept on a save (%x %x)", lnp_setobj_xip ? lnp_setobj_xip->ext[6] : 0u,
+              lnp_setobj_xip ? lnp_setobj_xip->ext[7] : 0u);
+    }
+#endif
     {                                                    /* 0.7: 16 sounds a song, 8..16 by reference (Jim 2026-12-08) */
         const lnp_song_t *s4;
         uint32_t e = 0, pi = 2, u0;

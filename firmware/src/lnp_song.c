@@ -456,9 +456,8 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
 #if BOARD_SMK37
     o->ext[6] = (uint8_t)(LNP_PADS_MK | lnp_smk_play);   /* (0.7: the SMK's pads mode, remembered) */
     o->ext[7] = (uint8_t)(LNP_VEL_MK | vel_mode % VEL_N);   /* (0.9: KEY VELOCITY, GLO > SETUP) */
-#else
-    o->ext[6] = o->ext[7] = 0;
-#endif
+#endif                                                   /* (1.0, DevOps: the FM-1 keeps them as read: an SMK's set
+                                                         * through an FM-1 and back keeps its pads and KEY VELOCITY) */
     lnp_rmt_put(o->rmt);
     memcpy(o->fad, lnp_fad, sizeof lnp_fad);
     return o;
