@@ -30,7 +30,7 @@ jobs:
                     LNP_TEST=1 BOARD=smk37 sh ./build.sh --release "$V" && BOARD=smk37 sh ./build.sh --release "$V" &&
                     LNP_TEST=1 BOARD=smk37 MODEL=elite sh ./build.sh --release "$V" &&
                     BOARD=smk37 MODEL=elite sh ./build.sh --release "$V" &&
-                    LNP_TEST=1 sh ./build.sh --release "$V" &&   # (0.9.1, Jim 2026-12-09: the FM-1's -test fits again)
+                    # (1.0, Jim 2026-12-10: no FM-1 -test, 1.7 KB over; back in 1.0.1)
                     sh ./build.sh --release "$V"; exit $? ;;
         esac
         if [ "$GITHUB_REF_NAME" = release-check ]; then
