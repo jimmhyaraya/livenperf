@@ -830,7 +830,7 @@ function libraryTab() {
       h("button", { class: "small danger", disabled: busy, title: T("fm6Clear"), "aria-label": T("fm6Clear"),
         onclick: () => { if (!confirm(T("fm6ClearQ", { k: k + 1 }))) return; const s2 = lib.fm6.slots.slice(); s2[k] = null; libWrite(() => bkWrite(dev.rq, 8, FM6.bankObj(s2)), "fm6Cleared", { k: k + 1 }); } }, "✕"))) : null).filter(Boolean);
   return [
-    h("section", { class: "card" }, h("h2", {}, T("usersTitle"), h("span", { class: "sp" }),
+    h("section", { class: "card" }, h("h2", {}, T("usersTitleN", { n: users.lay.slots }), h("span", { class: "sp" }),
       h("button", { class: "small", disabled: !sel.size || busy, onclick: () => exportSounds([...sel].sort((a, b) => a - b).map((i) => recOut(users.recs[i])), sel.size === 1 ? users.recs[[...sel][0]].name : `livenperf-${sel.size}-sounds`) }, T("exportSel", { n: sel.size })),
       soundFilePicker(T("importSound"), importToUsers, busy || used >= users.lay.slots),
       h("button", { class: "small ghost", disabled: busy, onclick: readUsers }, T("reload"))),

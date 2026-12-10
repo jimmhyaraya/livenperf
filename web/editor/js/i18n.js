@@ -227,7 +227,7 @@ Object.assign(STR.es, { gAt: "Presión de los pads (aftertouch)", atSens: "Sensi
 
 // sounds to share (.lnpsound) and the unit's USER presets
 Object.assign(STR.en, {
-  tabUsers: "User sounds", usersTitle: "User sounds (USER 1-32)", usersLoading: "Reading the user sounds…",
+  tabUsers: "User sounds", usersTitle: "User sounds", usersTitleN: "User sounds (USER 1-{n})", usersLoading: "Reading the user sounds…",
   usersNote: "The sounds saved on the unit as USER (SAVE > USER). Export one or several to share them as a .lnpsound file; Import puts a file's sounds in free USER slots.",
   usersNeedsDevice: "Connect the FM-1 or the emulator to see its user sounds.", usersNone: "No user sounds yet.", usersFree: "{n} free USER slot(s).",
   exportSound: "Export", exportSoundT: "Save this sound as a .lnpsound file, to share it", exportSel: "Export selected ({n})",
@@ -246,7 +246,7 @@ Object.assign(STR.en, {
   badSound: "This file is not a LIVEnPERF sound.", soundNewer: "This sound file is from a newer editor: reload the page to update it.",
 });
 Object.assign(STR.es, {
-  tabUsers: "Sonidos USER", usersTitle: "Sonidos de usuario (USER 1-32)", usersLoading: "Leyendo los sonidos de usuario…",
+  tabUsers: "Sonidos USER", usersTitle: "Sonidos de usuario", usersTitleN: "Sonidos de usuario (USER 1-{n})", usersLoading: "Leyendo los sonidos de usuario…",
   usersNote: "Los sonidos guardados en el equipo como USER (SAVE > USER). Exporta uno o varios para compartirlos como archivo .lnpsound; Importar pone los sonidos de un archivo en espacios USER libres.",
   usersNeedsDevice: "Conecta el FM-1 o el emulador para ver sus sonidos de usuario.", usersNone: "Todavía no hay sonidos de usuario.", usersFree: "{n} espacio(s) USER libre(s).",
   exportSound: "Exportar", exportSoundT: "Guardar este sonido como archivo .lnpsound, para compartirlo", exportSel: "Exportar selección ({n})",

@@ -42,7 +42,13 @@ export function demoObjects(board = 0, u2 = false) {
   for (const id of [2, 3, 4, 5, 6, 7, 8, 32, 33, 34]) objs.set(id, new Uint8Array(0));
   objs.set(9, fill(1464, 9));
   objs.set(50, new Uint8Array(32).fill(0xFF));                // (the LIBRARY favourites: none)
-  if (u2) for (let b = 0; b < (board === 1 ? 10 : 6); b++) objs.set(52 + b, new Uint8Array(0));   // (1.0: USER 144/240, Core 2684590)
+  if (u2) {                                                    // (1.0: USER 144/240, Core 2684590; three sounds to see: U01, U33, the last)
+    const nb = board === 1 ? 10 : 6, last = nb * 24 - 1;
+    const rec = (name, e) => { const r = new Uint8Array(160); r.set([0xA5, 2, e, PCOUNT]); for (let i = 0; i < name.length; i++) r[4 + i] = name.charCodeAt(i); return r; };
+    for (let b = 0; b < nb; b++) objs.set(52 + b, new Uint8Array(0));
+    const put = (k, name, e) => { const id = 52 + Math.floor(k / 24); if (!objs.get(id).length) objs.set(id, new Uint8Array(3840)); objs.get(id).set(rec(name, e), (k % 24) * 160); };
+    put(0, "DEMO PAD", 0); put(32, "DEMO U33", 1); put(last, "DEMO LAST", 2);
+  }
   return objs;
 }
 

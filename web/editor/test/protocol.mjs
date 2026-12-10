@@ -434,9 +434,9 @@ await t("1.0 USER 144/240: banks 52.. read/written; an old backup's 6/7 brought 
   // an SMK-37's backup (banks 52..61) onto an FM-1: 58.. with sounds said, not sent; an empty bank written as 24 empty records
   await P.bkWrite(s.rq, 60, SF.encodeUpBank2([rec("SMKONLY")]));
   const m = B.objectsOf(await B.capture(s.rq, await readInfo(s.rq)));
-  assert.ok(m.has(61) && !m.get(61).length);
+  assert.ok(m.has(59) && !m.get(59).length);
   const r2 = await B.restore(a.rq, m, ["gSounds"]);
-  assert.deepEqual(r2.skipped.map((x) => [x.id, x.why]), [[60, "noSlot"]]); assert.equal(r2.failed.length, 0);
+  assert.deepEqual(r2.skipped.map((x) => [x.id, x.why]), [[60, "noSlot"], [61, "noSlot"]]); assert.equal(r2.failed.length, 0);
   assert.ok(r2.written.includes(57) && !r2.written.includes(6) && !r2.written.includes(58));
 });
 await t("a 1.0 backup on a 0.9 unit: 52/53 back to 6/7 (U01-U32), U33.. said; one with no USER leaves 0.9's USER", async () => {
