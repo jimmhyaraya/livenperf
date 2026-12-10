@@ -225,6 +225,8 @@ $CC -O2 -DBOARD_SMK37=1 -Ifirmware/hal -Ifirmware/src -o "$OUT/smk_flash_test" t
 run "SMK-37 Pro flash map: allow-lists never reach the head, BTIF/USRTRIM, USR, key_mac; songs in 0xC2000-0xD5FFF" "$OUT/smk_flash_test"
 $CC -O2 -o "$OUT/smk_words_test" tests/smk_words_test.c
 run "SMK-37: the hints name its printed buttons (HOLD BT FOR SOUNDS), the words stay words" "$OUT/smk_words_test"
+$CC -O2 -o "$OUT/lnp_batt_test" tests/lnp_batt_test.c
+run "SMK-37: the time left on the battery (its measured discharge), USB, the warnings once each" "$OUT/lnp_batt_test"
 $CC -O2 -DBOARD_SMK37=1 -Ifirmware/hal -Ifirmware/src -o "$OUT/ldr_mirror_test" tests/ldr_mirror_test.c
 run "SMK update loader: an older app's update record copied to the stock 016 place (0xBEF00)" "$OUT/ldr_mirror_test"
 $CC -O2 -w -DLNP_VEL_SMK=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/vel_curve" tests/vel_curve.c -lm

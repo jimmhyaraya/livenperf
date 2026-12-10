@@ -27,7 +27,7 @@ UI_SMALL static void fit(char *d, const char *src, const felucca_font_t *f, int3
 
 UI_SMALL static int32_t batt_level(void)                         /* ADC ch3 thresholds */
 {
-    return song.batt_raw >= 591 ? 3 : song.batt_raw >= 561 ? 2 : song.batt_raw >= 531 ? 1 : 0;
+    return song.batt_raw >= LNP_BT_L3 ? 3 : song.batt_raw >= LNP_BT_L2 ? 2 : song.batt_raw >= LNP_BT_L1 ? 1 : 0;   /* (LIVEnPERF 1.0: lnp_ui.h) */
 }
 /* charging (a USB host powers us; there is no charger status line): bars fill 1, 2, 3
  * every 0.6 s, so the header is redrawn twice a second at most; else the level */

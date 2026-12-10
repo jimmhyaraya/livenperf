@@ -206,6 +206,7 @@ UI_SMALL static void lnp_end_tgl(void)                   /* (v0.3) END: a crash 
 #if LNP_TEST && FELUCCA_FLASH
 static void lnp_bl_poll(void);
 #endif
+#include "lnp_batt.c"                                   /* (1.0) the time left on the battery */
 UI_SMALL static void lnp_poll(void)
 {
     static uint8_t lib_was;
@@ -224,6 +225,9 @@ UI_SMALL static void lnp_poll(void)
     }
     lnp_midi_poll();
     lnp_rmt_poll();
+#if LNP_BT_N
+    lnp_bt_poll();                                       /* (1.0: the battery's warnings) */
+#endif
 #if LNP_TEST
     lnp_t_poll();
 #if FELUCCA_FLASH

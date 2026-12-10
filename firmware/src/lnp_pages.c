@@ -324,7 +324,7 @@ UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signa
            (uint32_t)(uintptr_t)lnp_setobj_xip ^ (uint32_t)lnp_pact * 0x6F3u ^ (uint32_t)lnp_plearn * 0x7A1u ^
            (uint32_t)lnp_mute * 0x3Bu ^ lnp_rmt_sig() ^ (uint32_t)arp_pref[song.sel % NPART] * 0x2Du ^
            (!ui.home && cur_page()->graph == GR_LPAT && song.playing ? TSEL->arp_idx * 0x9Du + 1u : 0u) ^   /* (0.9) */
-           ((uint32_t)lnp_bl_n << 20 ^ (uint32_t)lnp_bl_on << 31);   /* (0.9.1: the battery log, -test only) */   /* (the pedal's and the remote's lists: what they show) */
+           ((uint32_t)lnp_bl_n << 20 ^ (uint32_t)lnp_bl_on << 31) ^ LNP_BT_SIG * 0x3C5u;   /* (0.9.1: the battery log, -test only) */   /* (the pedal's and the remote's lists: what they show) */
 }
 
 UI_SMALL static void lnp_slot_label(char *b, uint32_t k)    /* "S07" */
@@ -1223,9 +1223,19 @@ UI_SMALL static void lnp_columns(uint32_t g)
             draw_column(2, usb.config ? "CPU" : "USB", v, usb.config ? "%" : "", C_HI, -1, ICON_AUTO);
             fmt_int(v, song.batt_raw);                  /* (1.0, Jim 2026-12-09: the discharge test, as read: the
                                                           * battery's ADC, smoothed; the minutes since power-on) */
+#if LNP_BT_N && !LNP_TEST
+            {                                            /* (1.0: measured, the percent and the time left instead) */
+                int32_t pc = lnp_bt_text(v);
+                draw_column(1, "LEFT", pc < 0 ? "--" : v, "", C_HI, -1, ICON_NONE);
+                fmt_int(v, pc < 0 ? 0 : pc);
+                draw_column(0, "BATT", pc < 0 ? "USB" : v, pc < 0 ? "" : "%", C_HI, -1, ICON_NONE);
+            }
+#else
             draw_column(0, "BATT", v, "", C_HI, -1, ICON_NONE);
+#endif
 #if LNP_TEST && FELUCCA_FLASH
             draw_column(1, "LOG", lnp_bl_on ? "ON" : "OFF", "", lnp_bl_on ? C_HI : C_DIM, -1, ICON_NONE);   /* (0.9.1) */
+#elif LNP_BT_N && !LNP_TEST
 #else
             fmt_int(v, (int32_t)(fm1_ms / 60000u));
             draw_column(1, "ON", v, "MIN", C_HI, -1, ICON_NONE);

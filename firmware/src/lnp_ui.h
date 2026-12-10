@@ -13,6 +13,15 @@ static uint8_t lnp_from_stg;                                    /* a sound's pag
 static uint8_t lnp_show;                                        /* LIVEnPERF: Show mode (lnp_song.c): no edits, no writes */
 static int lnp_home_poll(void);
 static void lnp_show_input(uint32_t pressed, uint32_t home);
+#if BOARD_SMK37   /* (1.0) the header's battery: the SMK-37's thresholds from its measured discharge (Jim's Pro, 2026-12-10: */
+#define LNP_BT_L3 618   /* 3 bars over ~63 %, 2 over ~32 %, 1 over ~16 % (1 h 30 left), none under it); the FM-1's as */
+#define LNP_BT_L2 581   /* SLOOP had them until its own curve (ui_draw.c batt_level) */
+#define LNP_BT_L1 566
+#else
+#define LNP_BT_L3 591
+#define LNP_BT_L2 561
+#define LNP_BT_L1 531
+#endif
 static uint8_t lnp_ask;                                         /* LIVEnPERF: RF-11 asked (unsaved changes before Show) */
 static void lnp_ask_input(uint32_t pressed, uint32_t home);
 static void lnp_scene_step(int32_t d);                          /* LIVEnPERF: the previous / next scene (lnp_song.c) */
