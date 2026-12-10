@@ -13,6 +13,15 @@ static uint8_t lnp_from_stg;                                    /* a sound's pag
 static uint8_t lnp_show;                                        /* LIVEnPERF: Show mode (lnp_song.c): no edits, no writes */
 static int lnp_home_poll(void);
 static void lnp_show_input(uint32_t pressed, uint32_t home);
+#if BOARD_SMK37   /* (1.0) the header's battery: the SMK-37's thresholds from its measured discharge (Jim's Pro, 2026-12-10: */
+#define LNP_BT_L3 618   /* 3 bars over ~63 %, 2 over ~32 %, 1 over ~16 % (1 h 30 left), none under it); the FM-1's as */
+#define LNP_BT_L2 581   /* SLOOP had them until its own curve (ui_draw.c batt_level) */
+#define LNP_BT_L1 566
+#else
+#define LNP_BT_L3 591
+#define LNP_BT_L2 561
+#define LNP_BT_L1 531
+#endif
 static uint8_t lnp_ask;                                         /* LIVEnPERF: RF-11 asked (unsaved changes before Show) */
 static void lnp_ask_input(uint32_t pressed, uint32_t home);
 static void lnp_scene_step(int32_t d);                          /* LIVEnPERF: the previous / next scene (lnp_song.c) */
@@ -20,6 +29,7 @@ static void lnp_show_leds(uint8_t *nl, uint8_t *dl);
 #if BOARD_SMK37
 static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl);   /* LIVEnPERF, lnp_smk.c: the SMK-37's */
 static void lnp_smk_poll(void);                                 /* button LEDs and pads; its faders and pedal (main loop) */
+static void lnp_wheel_setup(void);                             /* (1.0) HARDWARE CALIBRATION's wheels (lnp_smk.c) */
 static void lnp_graph_fad(void);                                /* GLO > FADERS (lnp_smk.c) */
 static void lnp_cols_fad(void);
 static void lnp_knob_fad(uint32_t slot, int32_t steps);
@@ -90,9 +100,10 @@ static int32_t lnp_head_pick(void);                             /* ui_draw.c dra
 static uint8_t lnp_parts_on;
 /* (0.7, Jim 2026-12-08: play at once) LIBRARY's KNOB 4, where SAVE stores the sound: 0..15 the song's sound n + 1,
  * LNP_LDST_USER a free user slot, 0xFF the song's sound the track plays; lnp_lconf: SAVE's question on screen */
-#define LNP_LDST_USER 16u                       /* (0.9, Jim 2026-12-08: 16 + k, user slot k, U01..U32) */
+#define LNP_LDST_USER 16u                       /* (0.9, Jim 2026-12-08: 16 + k, user slot k, U01..U144 / U240) */
 #define LNP_LDST_END (LNP_LDST_USER + UP_SLOTS)
-static uint8_t lnp_ldest = 0xFFu, lnp_lconf;
+static uint16_t lnp_ldest = 0xFFFFu;                   /* (1.0: 16 + 240 slots) */
+static uint8_t lnp_lconf;
 static void lnp_lib_col(void);
 static void lnp_ldst_knob(int32_t s);
 static int lnp_lib_box(void);
@@ -102,6 +113,8 @@ static void lnp_lib_filter(int32_t s);
 static uint16_t lnp_lib_pos;                                    /* (1.0) LIBRARY's place + 1 (0: none), its track and song */
 static uint8_t lnp_lib_trk, lnp_lib_song;
 static uint8_t lnp_uedit;                                       /* (0.9.2) USER's EDIT: its slot + 1 (HOME: back to USER) */
+static uint8_t lnp_urn, lnp_urn_pg, lnp_urn_pos;                /* (1.0) USER's NAME: its slot + 1, the page, the letter */
+static char lnp_urn_nm[13];                                     /*       the name under edit (12, spaces at the end) */
 static uint8_t lnp_lib_eng;                                     /* LIBRARY's filter: 0 ALL, e + 1 engine e (KNOB 2) */
 static void lnp_big(uint32_t y, const char *s, uint16_t col, uint32_t num, uint32_t den);
 #if BOARD_SMK37
@@ -113,6 +126,11 @@ static uint8_t lnp_smk_play;                     /* the SMK-37's pads: 0 the sta
 static int lnp_on_columns_top(void);
 static int lnp_on_columns(const page_t *pg);
 static int lnp_on_user_cols(void);
+static int lnp_on_user_graph(void);                             /* (1.0) USER > NAME (lnp_pages.c lnp_urn_*) */
+static int lnp_urn_on(void);
+static void lnp_urn_knob(uint32_t slot, int32_t steps);
+static void lnp_urn_graph(void);
+static void lnp_urn_cols(void);
 static int lnp_on_draw(void);
 static uint32_t lnp_on_menu_draw(uint32_t sec);                 /* ui_menu.c */
 static void lnp_text_hugelton(int32_t y);

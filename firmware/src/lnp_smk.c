@@ -125,10 +125,95 @@ static void lnp_on_ext_pad(uint32_t k, uint32_t v)
     input_on(t, n, v);
     midi_out_note(trk_midi_ch(sel), n, v);
 }
+/* (1.0, Jim 2026-12-09) HARDWARE CALIBRATION's wheels, after the buttons and knobs (ui_input.c panel_setup), as
+ * Snoop37's wheel_setup: one step a screen, the reading shown, OCTAVE+ (as just taught) takes it. A step at an end
+ * counts the furthest reading of the whole step; a step at rest samples 0.3 s after OCTAVE+ (its noise: the dead band).
+ * Kept in the settings (project.c persist_t wcal); 30 s idle or too little travel: the wheels as they were */
+static int lnp_wheel_step(uint32_t ch, const char *wheel, const char *where, int rest, int32_t *lo, int32_t *hi)
+{
+    uint32_t t0 = fm1_ms, shown = 0, ok = 1u << panel.btn[B_OCTUP];
+    char b[8];
+    lcd_fill(0, 60, 240, 130, C_BLACK);
+    draw_text_box(0, 70, 240, &FONT_S, wheel, C_GRAY, 1);
+    draw_text_box(0, 92, 240, &FONT_L, where, C_WHITE, 1);
+    draw_text_box(0, 160, 240, &FONT_S, "THEN PRESS OCTAVE+", C_GRAY, 1);
+    *lo = 1023, *hi = 0;
+    fm1_input_edges(0);
+    for (;;) {
+        int32_t v = fm1_in.wheel[ch];
+        fm1_wdt_feed();
+        *lo = v < *lo ? v : *lo, *hi = v > *hi ? v : *hi;
+        if (fm1_input_edges(0) & ok)
+            break;
+        if (fm1_ms - t0 > SETUP_IDLE_MS)
+            return 0;
+        if (fm1_ms - shown >= 100u) {                    /* (the reading, ten times a second) */
+            shown = fm1_ms;
+            fmt_int(b, v);
+            draw_text_box(0, 128, 240, &FONT_S, b, C_AMB, 1);
+        }
+    }
+    if (rest)                                            /* (at rest: the readings after OCTAVE+) */
+        for (*lo = 1023, *hi = 0, t0 = fm1_ms; fm1_ms - t0 < 300u;) {
+            int32_t v = fm1_in.wheel[ch];
+            fm1_wdt_feed();
+            *lo = v < *lo ? v : *lo, *hi = v > *hi ? v : *hi;
+        }
+    return 1;
+}
+static void lnp_wheel_setup(void)
+{
+    int32_t rlo, rhi, lo, hi, dlo, dhi;
+    smk_wcal_t c = wcal;
+    const char *msg = 0;
+    if (!lnp_wheel_step(0, "PITCH WHEEL", "LET IT REST", 1, &rlo, &rhi) ||
+        !lnp_wheel_step(0, "PITCH WHEEL", "FULL DOWN", 0, &dlo, &dhi) ||
+        !lnp_wheel_step(0, "PITCH WHEEL", "FULL UP", 0, &lo, &hi))
+        msg = "WHEELS NOT CHANGED";
+    else if (!smk_wcal_pitch(&c, rlo, rhi, dlo, hi))
+        msg = "PITCH: TOO LITTLE TRAVEL";
+    if (!msg && (!lnp_wheel_step(1, "MOD WHEEL", "AT THE BOTTOM", 1, &rlo, &rhi) ||
+                 !lnp_wheel_step(1, "MOD WHEEL", "FULL UP", 0, &lo, &hi)))
+        msg = "MOD WHEEL NOT CHANGED";
+    else if (!msg && !smk_wcal_mod(&c, rlo, rhi, lo))
+        msg = "MOD: TOO LITTLE TRAVEL";
+    wcal = c;                                            /* (what was taught: the pitch wheel even if the mod was not) */
+    wcal_gen++;
+    if (msg)
+        ui_message(msg);
+}
 /* PLAY's pressure: each track's, the hardest of its pads held, for its sound's AFTERTOUCH (P_AT, voice.c); the hardest
  * of all as channel aftertouch on its MIDI channel (on a change, at most every 10 ms; 0 when let go) */
 static uint8_t lnp_pp_at, lnp_pp_ch = 0xFFu;           /* what was sent, on which channel */
 static uint32_t lnp_pp_at_t;
+/* (1.0, Jim's Elite 2026-12-09: LEAD ROBOT's "wah" on a pad hit) a pad's pressure as the sounds take it: over the
+ * pad's rest (its baseline), nothing in the hit's first 40 ms (the strike itself, not a press), then rising to it in
+ * ~120 ms at most, falling at once. The HAL's pad_press (absolute, the hit's tail in it) stays for TEST */
+static uint8_t lnp_pp_v[SMK_NPAD];
+static uint16_t lnp_pp_on;                               /* the pads on, as seen here */
+static uint32_t lnp_pp_t0[SMK_NPAD], lnp_pp_lt;
+UI_SMALL static void lnp_smk_ppoll(void)
+{
+    uint32_t p, dt = fm1_ms - lnp_pp_lt < 1000u ? fm1_ms - lnp_pp_lt : 1000u, up = dt * 127u / 120u + 1u;
+    lnp_pp_lt = fm1_ms;
+    for (p = 0; p < SMK_NPAD; p++) {
+        uint32_t r = fm1_in.pad_raw[p] > fm1_in.pad_base[p] ? fm1_in.pad_raw[p] - fm1_in.pad_base[p] : 0u, g;
+        if (!(fm1_in.pad_st[p] & 0x80u)) {
+            lnp_pp_on = (uint16_t)(lnp_pp_on & ~(1u << p)), lnp_pp_v[p] = 0;
+            continue;
+        }
+        if (!((lnp_pp_on >> p) & 1u))
+            lnp_pp_on = (uint16_t)(lnp_pp_on | 1u << p), lnp_pp_t0[p] = fm1_ms;
+#if LNP_TEST
+        if ((smk_t_pon >> p) & 1u) {                     /* (TEST's pad: its pressure as set) */
+            lnp_pp_v[p] = fm1_in.pad_press[p];
+            continue;
+        }
+#endif
+        g = fm1_ms - lnp_pp_t0[p] < 40u ? 0u : r <= 0x200u ? r >> 4 : (r - 0x200u) / 4u + 32u > 127u ? 127u : (r - 0x200u) / 4u + 32u;
+        lnp_pp_v[p] = (uint8_t)(g <= lnp_pp_v[p] ? g : lnp_pp_v[p] + up < g ? lnp_pp_v[p] + up : g);
+    }
+}
 UI_SMALL static void lnp_smk_pressure(void)
 {
     uint32_t p, a = 0, ch = 0xFFu, t;
@@ -136,10 +221,10 @@ UI_SMALL static void lnp_smk_pressure(void)
     for (p = 0; p < SMK_NPAD; p++)
         if (lnp_pp_note[p] && !((lnp_pp_drum >> p) & 1u)) {
             t = lnp_pp_trk[p] % NTRK;
-            if (fm1_in.pad_press[p] > at[t])
-                at[t] = fm1_in.pad_press[p];
-            if (fm1_in.pad_press[p] > a)
-                a = fm1_in.pad_press[p], ch = trk_midi_ch(t);
+            if (lnp_pp_v[p] > at[t])
+                at[t] = lnp_pp_v[p];
+            if (lnp_pp_v[p] > a)
+                a = lnp_pp_v[p], ch = trk_midi_ch(t);
         }
     for (t = 0; t < NTRK; t++)
         perf_at[t] = at[t];
@@ -637,7 +722,7 @@ UI_SMALL static void lnp_smk_pwet(void)
 {
     uint32_t w = lnp_pdepth;
     if (((lnp_smk_held >> LNP_SP_PUNCH) & 1u) && !(lnp_sbtn & 1u))
-        w = w * (LNP_SMK_PFLOOR + fm1_in.pad_press[LNP_SP_PUNCH]) / (LNP_SMK_PFLOOR + 127u);
+        w = w * (LNP_SMK_PFLOOR + lnp_pp_v[LNP_SP_PUNCH]) / (LNP_SMK_PFLOOR + 127u);   /* (1.0: as the sounds' pressure) */
     lnp_pwet = (uint8_t)w;
 }
 
@@ -693,6 +778,7 @@ UI_SMALL static void lnp_smk_poll(void)
         st = 2u;                                         /* SOUNDS (a layer held, the menu: their pads, as before) */
     lnp_smk_pedal();
     lnp_faders();
+    lnp_smk_ppoll();                                     /* (1.0: the pads' pressure, without the hit) */
     lnp_smk_pwet();
     lnp_smk_pressure();
     if (!lnp_show && lnp_smk_muted) {                    /* SHOW over: the tracks it muted, back */

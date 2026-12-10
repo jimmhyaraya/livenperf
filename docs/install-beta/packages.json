@@ -1,6 +1,6 @@
 {
  "version": "0.9.2 TEST",
- "source": "release/v0.9.2 e11e45f, CI run 48416515435: the -test packages (battery log), for hardware tests only",
+ "source": "release/v0.9.2 7dc52a9, CI run 48538757355: the -test packages (battery log, fixed), for hardware tests only",
  "models": {
   "fm1": {
    "name": "FM-1",
@@ -9,7 +9,7 @@
    "file": "livenperf-fm1-0.9.2-test.fwsc",
    "src": "felucca-0.9.2-test.fwsc",
    "size": 610542,
-   "sha256": "7518d709357654ce27011bb81ae0872b7bdab41edc7ca5c643e223d91329b3a0",
+   "sha256": "89bb6dfb723841c8bd1e0e6c3d40c13fd7a3b22d6f1572eeffa31b699a499a4f",
    "enabled": true,
    "note": "usr3Note"
   },
@@ -20,7 +20,7 @@
    "file": "livenperf-smk37-pro-0.9.2-test.fwsc",
    "src": "livenperf-smk37-0.9.2-test.fwsc",
    "size": 651864,
-   "sha256": "05b508133e2de6e9dfaa6da71571afb9cc71d648cba642cafde8d1508b8a3ce3",
+   "sha256": "ff750c5fc0e8fd657b56e015c125b0c90d87d365e2ce95af9a030edd50103a87",
    "enabled": true,
    "warn": "resume"
   },
@@ -31,7 +31,7 @@
    "file": "livenperf-smk37-elite-0.9.2-test.fwsc",
    "src": "livenperf-smk37-elite-0.9.2-test.fwsc",
    "size": 651864,
-   "sha256": "b1b8fa72ce6084ffb63e4b078bb665c97f3710a784dbc574bdb896f4a445247e",
+   "sha256": "1a117ba24fee5d1849676e83d9a3d83742d2227223afc4e588832ec217ba334f",
    "enabled": true,
    "warn": "resume"
   }

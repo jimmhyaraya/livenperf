@@ -149,6 +149,25 @@ static int lnp_on_input(track_t *t, uint32_t note, uint32_t vel)
         trk_note_on(t, note, vel);
         return 1;
     }
+    if (t->p[P_AMODE] && t->p[P_AHOLD] == 2 && !is_drum(t)) {   /* (1.0, Jim's Pro 2026-12-09: HOLD TGL with the ARP
+                                                         * on: a key adds its note to the arpeggio, the same key again
+                                                         * takes it out; the others stay. Before, as HOLD ON) */
+        uint32_t i, k = 0, ti = trk_index(t), ph = t->arp_phys;
+        for (i = 0; i < t->nheld; i++)
+            if (t->held[i] != note) {
+                held_key[ti][k] = held_key[ti][i];
+                held_dt[ti][k] = held_dt[ti][i];
+                t->held[k++] = t->held[i];
+            }
+        if (k < t->nheld) {
+            t->nheld = (uint8_t)k;                       /* (held: out) */
+        } else {
+            t->arp_phys = 1;                             /* (arp_add: not a new chord over the held one) */
+            arp_add(t, note);
+        }
+        t->arp_phys = (uint8_t)(ph + 1u);                /* (the key's up counts it down: arp_remove) */
+        return 1;
+    }
     if (kh_on(t) && t->p[P_AHOLD] == 2) {
         uint32_t ti = trk_index(t) % NTRK, *m = &kh_set[ti][(note >> 5) & 3u], bit = 1u << (note & 31u);
         if (*m & bit) {

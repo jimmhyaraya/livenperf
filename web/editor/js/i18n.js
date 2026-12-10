@@ -89,6 +89,7 @@ Object.assign(STR.en, {
   rsPlaying: "The FM-1 is playing. Stop the music and restore again.", rsShow: "The FM-1 is in SHOW: nothing is saved there. Leave SHOW and restore again.",
   mvSave: "Save as a file (to share)", mvOpen: "Or open a file from someone…", mvSaved: "Saved. Whoever opens it here (this page, Backup tab) can send it to their unit: their faders, pedals and remote stay.",
   mvOpened: "{name} opened. Connect the unit and press Send.",
+  rsNoSlot: "Not on this unit (it has fewer sample or USER slots): {list}.",
   mvTitle: "Move to another unit",
   mvText: "Set it up on one unit, play it on another (an {fm1} and an SMK-37 take the same songs and sounds). 1: take everything from this unit. 2: disconnect, connect the other unit (this page stays open). 3: send it there. Its settings, calibration and, unless you say so, its pedal map, MIDI remote map and faders stay as they are.",
   mvTake: "1. Take everything from this FM-1", mvTaking: "Reading everything from the FM-1…",
@@ -129,6 +130,7 @@ Object.assign(STR.es, {
   rsPlaying: "El FM-1 está sonando. Detén la música y restaura de nuevo.", rsShow: "El FM-1 está en SHOW: ahí no se guarda nada. Sal de SHOW y restaura de nuevo.",
   mvSave: "Guardar como archivo (para compartir)", mvOpen: "O abrir un archivo de alguien…", mvSaved: "Guardado. Quien lo abra aquí (esta página, pestaña Backup) puede enviarlo a su equipo: sus faders, pedalera y remoto se conservan.",
   mvOpened: "{name} abierto. Conecta el equipo y presiona Enviar.",
+  rsNoSlot: "No están en este equipo (tiene menos espacios de sample o USER): {list}.",
   mvTitle: "Pasar a otro equipo",
   mvText: "Ármalo en un equipo y tócalo en otro (un {fm1} y un SMK-37 aceptan las mismas canciones y sonidos). 1: toma todo de este equipo. 2: desconéctalo y conecta el otro (esta página queda abierta). 3: envíalo ahí. Sus ajustes, calibración y, salvo que lo pidas, su mapa de pedalera, mapa del control remoto MIDI y faders no cambian.",
   mvTake: "1. Tomar todo de este FM-1", mvTaking: "Leyendo todo del FM-1…",
@@ -225,7 +227,7 @@ Object.assign(STR.es, { gAt: "Presión de los pads (aftertouch)", atSens: "Sensi
 
 // sounds to share (.lnpsound) and the unit's USER presets
 Object.assign(STR.en, {
-  tabUsers: "User sounds", usersTitle: "User sounds (USER 1-32)", usersLoading: "Reading the user sounds…",
+  tabUsers: "User sounds", usersTitle: "User sounds", usersTitleN: "User sounds (USER 1-{n})", usersLoading: "Reading the user sounds…",
   usersNote: "The sounds saved on the unit as USER (SAVE > USER). Export one or several to share them as a .lnpsound file; Import puts a file's sounds in free USER slots.",
   usersNeedsDevice: "Connect the FM-1 or the emulator to see its user sounds.", usersNone: "No user sounds yet.", usersFree: "{n} free USER slot(s).",
   exportSound: "Export", exportSoundT: "Save this sound as a .lnpsound file, to share it", exportSel: "Export selected ({n})",
@@ -244,7 +246,7 @@ Object.assign(STR.en, {
   badSound: "This file is not a LIVEnPERF sound.", soundNewer: "This sound file is from a newer editor: reload the page to update it.",
 });
 Object.assign(STR.es, {
-  tabUsers: "Sonidos USER", usersTitle: "Sonidos de usuario (USER 1-32)", usersLoading: "Leyendo los sonidos de usuario…",
+  tabUsers: "Sonidos USER", usersTitle: "Sonidos de usuario", usersTitleN: "Sonidos de usuario (USER 1-{n})", usersLoading: "Leyendo los sonidos de usuario…",
   usersNote: "Los sonidos guardados en el equipo como USER (SAVE > USER). Exporta uno o varios para compartirlos como archivo .lnpsound; Importar pone los sonidos de un archivo en espacios USER libres.",
   usersNeedsDevice: "Conecta el FM-1 o el emulador para ver sus sonidos de usuario.", usersNone: "Todavía no hay sonidos de usuario.", usersFree: "{n} espacio(s) USER libre(s).",
   exportSound: "Exportar", exportSoundT: "Guardar este sonido como archivo .lnpsound, para compartirlo", exportSel: "Exportar selección ({n})",

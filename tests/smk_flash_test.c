@@ -20,6 +20,13 @@ static int st_read(uint32_t off, void *dst, uint32_t n) { (void)off; (void)dst; 
 static int st_erase(uint32_t off) { (void)off; return -1; }
 static int st_prog(uint32_t off, const void *src, uint32_t n) { (void)off; (void)src; (void)n; return -1; }
 #include "../firmware/src/storage.c"
+/* (LIVEnPERF 1.0) USER's banks 1-4 are SLOOP's projects' sectors, 5-6 its user banks' (read once, then theirs) */
+static int ub_alias(uint32_t o, uint32_t o2)
+{
+    if (o2 >= OBJ_UB0) { uint32_t t = o; o = o2; o2 = t; }
+    return o >= OBJ_UB0 && ((o - OBJ_UB0 < 4u && o2 == OBJ_PROJECT0 + o - OBJ_UB0) ||
+                            (o - OBJ_UB0 >= 4u && o - OBJ_UB0 < 6u && o2 == OBJ_UPRESET0 + o - OBJ_UB0 - 4u));
+}
 #define LDR_RANGE_OK(off, n) FL_LDR_RANGE_OK(off, n)       /* what loader.c uses on the SMK */
 #define SMP_USER_SIZE 0x14000u                              /* eng_sample.c (it asserts USR1 = FL_SMP) */
 
@@ -76,7 +83,7 @@ int main(void)
                 distinct &= st_sector(o, c) != ST_OWNER_OFF;
                 for (o2 = 0; o2 < OBJ_COUNT; o2++)
                     for (c2 = 0; c2 < 2u; c2++)
-                        if ((o != o2 || c != c2) && st_sector(o, c) == st_sector(o2, c2))
+                        if ((o != o2 || c != c2) && !ub_alias(o, o2) && st_sector(o, c) == st_sector(o2, c2))
                             distinct = 0;
             }
         check("storage.c: every object (A/B) in our store, no two share a sector, none on the owner tag",
@@ -89,7 +96,11 @@ int main(void)
           st_sector(OBJ_SETLIST, 0) == 0xC2000u && st_sector(OBJ_SETLIST, 1) == 0xC3000u &&
           st_sector(OBJ_PATS - 1, 0) == 0xD4000u && st_sector(OBJ_PATS - 1, 1) == 0xD5000u);
     check("storage.c: (0.9) the pattern bank 0xB0000/0xB1000 (free below FL_OTA, DevOps' map)",
-          OBJ_PATS == OBJ_COUNT - 1 && st_sector(OBJ_PATS, 0) == 0xB0000u && st_sector(OBJ_PATS, 1) == 0xB1000u);
+          OBJ_PATS == OBJ_UB0 - 1 && st_sector(OBJ_PATS, 0) == 0xB0000u && st_sector(OBJ_PATS, 1) == 0xB1000u);
+    check("storage.c: (1.0) USER's banks: 1-4 SLOOP's projects', 5-6 its banks', 7-10 0xB2000..0xB9FFF; the -test's log 0xBA000",
+          OBJ_UB0 == OBJ_PATS + 1 && UP_NBANK == 10u && st_sector(OBJ_UB0, 0) == st_sector(OBJ_PROJECT0, 0) &&
+              st_sector(OBJ_UB0 + 4, 1) == st_sector(OBJ_UPRESET0, 1) && st_sector(OBJ_UB0 + 6, 0) == 0xB2000u &&
+              st_sector(OBJ_UB0 + 9, 1) == 0xB9000u && 0xBA000u + ST_SECTOR <= FL_DATA_HI);
     check("the user sample slot (eng_sample.c USR1) = FL_SMP 0xD6000-0xE9FFF, 80 KiB; its dummy 0xEA000 refused",
           FL_SMP_LO == 0xD6000u && FL_SMP_HI - FL_SMP_LO == SMP_USER_SIZE && FL_STORE_OK(FL_SMP_LO, SMP_USER_SIZE) &&
           !FL_STORE_OK(0xEA000u, 0x1000u) && !FL_GUARD(0xEA000u, 256u));

@@ -1898,7 +1898,17 @@ static void t_holdtgl(void)
     keys(1u << 11); keys(0);
     run_block(); run_block();
     check(!sounding(t, 64), "HOLD TGL: E4 again: silence");
-    t->p[P_AHOLD] = 0;
+    t->p[P_AMODE] = 1; t->p[P_AOCT] = 1; t->p[P_APROB] = 127; t->nheld = 0; t->arp_phys = 0;   /* (1.0, Jim's Pro: */
+    keys(1u << 7); keys(0);                             /* the same with the ARP on: each key in or out of the arpeggio) */
+    keys(1u << 11); keys(0);
+    check(t->nheld == 2u && t->held[0] == 60u && t->held[1] == 64u, "HOLD TGL + ARP: C4, E4 tapped: both in the arpeggio");
+    keys(1u << 7); keys(0);
+    check(t->nheld == 1u && t->held[0] == 64u, "HOLD TGL + ARP: C4 again: out, E4 stays");
+    keys(1u << 11); keys(0);
+    check(t->nheld == 0u && arp_notes(t, 400) == 0u, "HOLD TGL + ARP: E4 again: the arpeggio stops");
+    keys(1u << 9); keys(0);
+    check(t->nheld == 1u && t->arp_phys == 0u, "HOLD TGL + ARP: a key again starts it (the keys' count back to 0)");
+    t->p[P_AMODE] = 0; t->p[P_AHOLD] = 0; t->nheld = 0; t->arp_phys = 0;
 }
 /* LIVEnPERF 6.3: ARP PAT, the track's own notes (fixed: any key starts them, none transposes them), recorded by keys */
 static void t_arppat(void)

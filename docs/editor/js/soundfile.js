@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only OR MIT
 // Copyright (C) 2026 ARAMAR SpA
 // LIVEnPERF editor: a sound on its own, to share (a .lnpsound file, one sound or a pack), and the unit's user presets
-// (USER 1..32: backup objects 6 and 7, firmware/src/upreset.c up_bank_t), read and written whole through BK_*.
+// (USER 1..32: backup objects 6 and 7, firmware/src/upreset.c up_bank_t; 1.0: USER 144/240 in objects 52..), read and
+// written whole through BK_*.
 //
 // File (JSON, version 1):
 //   { format: "livenperf-sound", version: 1, from: {firmware, board, pcount, pe0}, sounds: [sound...] }
@@ -10,7 +11,7 @@
 //            seq?: {note: [16], flags: [16]} (a user preset's), needs?: ["USR1", "FM6 bank", "SYN kits"...],
 //            attach?: [{type: "sample" | "fm6", from: "USR1" | "B3", id, value, data (base64)}] (what it uses, with it) }
 // A value the target firmware lacks takes its default; one it has more of is left out (said in the warnings).
-import { LNP, P_AT, P_AT_DEF } from "./format.js?v=06316ec4";
+import { LNP, P_AT, P_AT_DEF } from "./format.js?v=f04e8864";
 
 export const SOUND_FORMAT = "livenperf-sound", SOUND_VERSION = 1;
 export const UP = { MAGIC: 0x31425055, RSIZE: 192, NSLOT: 16, BANK: 8 + 16 * 192, SLOTS: 32, USED: 0xA5, VER: 1, PMAX: 72, OBJ0: 6 };
@@ -59,6 +60,54 @@ export function encodeUpBank(recs, raw) {
   });
   return b;
 }
+// ---- (LIVEnPERF 1.0, Core 2684590) USER 144 (FM-1) / 240 (SMK-37): banks of 24 records of 160 B, no header (3840 B), backup
+//      ids 52.. (52..57 FM-1, 52..61 SMK-37; listed with 0 B while a bank is empty); record: used 0xA5, ver 2, engine, np,
+//      name[12] (printable, 0s after), int16 LE p[72] from 16: the 0.9 record without its 32 B of pattern. Slot k: id 52 + k/24,
+//      record k%24. SLOOP's 6 / 7 are empty there and refused: an older file's are brought over here (slot k stays k).
+export const UP2 = { RSIZE: 160, NSLOT: 24, BANK: 24 * 160, VER: 2, OBJ0: 52, MAXB: 10 };
+export const isUserBank2 = (id) => id >= UP2.OBJ0 && id < UP2.OBJ0 + UP2.MAXB;
+// how this unit keeps USER, from its BK_LIST: {v: 2, ids: [52..], per: 24, slots} (1.0) or {v: 1, ids: [6, 7], per: 16, slots: 32}
+export function userLayout(items) {
+  const ids = items.map((x) => x.id).filter(isUserBank2).sort((a, b) => a - b);
+  return ids.length ? { v: 2, ids, per: UP2.NSLOT, slots: ids.length * UP2.NSLOT } : { v: 1, ids: [UP.OBJ0, UP.OBJ0 + 1], per: UP.NSLOT, slots: UP.SLOTS };
+}
+export function decodeUpBank2(b) {
+  const out = Array.from({ length: UP2.NSLOT }, () => null);
+  if (!b || b.length !== UP2.BANK) return out;
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  for (let k = 0; k < UP2.NSLOT; k++) {
+    const o = k * UP2.RSIZE;
+    if (b[o] !== UP.USED || b[o + 1] !== UP2.VER || b[o + 3] < 8 || b[o + 3] > UP.PMAX || !b[o + 4]) continue;
+    out[k] = { engine: b[o + 2], np: b[o + 3], name: asc(b, o + 4, 12), p: Array.from({ length: UP.PMAX }, (_, i) => v.getInt16(o + 16 + 2 * i, true)) };
+  }
+  return out;
+}
+// as encodeUpBank: recs[k] undefined = as it was, null = empty; a record's seq is not kept (1.0 has no pattern there)
+export function encodeUpBank2(recs, raw) {
+  const b = new Uint8Array(UP2.BANK);
+  if (raw && raw.length === UP2.BANK) b.set(raw);
+  const v = new DataView(b.buffer);
+  recs.forEach((r, k) => {
+    if (r === undefined || k >= UP2.NSLOT) return;
+    const o = k * UP2.RSIZE;
+    b.fill(0, o, o + UP2.RSIZE);
+    if (!r) return;
+    b[o] = UP.USED; b[o + 1] = UP2.VER; b[o + 2] = r.engine; b[o + 3] = r.np;
+    const name = upName(r.name);
+    for (let i = 0; i < name.length; i++) b[o + 4 + i] = name.charCodeAt(i);
+    for (let i = 0; i < UP.PMAX; i++) v.setInt16(o + 16 + 2 * i, Math.max(-32768, Math.min(32767, r.p[i] | 0)), true);
+  });
+  return b;
+}
+export const decodeUsers = (lay, raws) => raws.flatMap((b) => (lay.v === 2 ? decodeUpBank2(b) : decodeUpBank(b)));
+export const encodeUserBank = (lay, part, raw) => (lay.v === 2 ? encodeUpBank2(part, raw) : encodeUpBank(part, raw));
+// 0.9's banks 6, 7 (an older backup or move file) -> 1.0's: Map 52 -> slots 1-24, 53 -> 25-32 (the rest of 53 empty)
+export function upgradeUserBanks(b6, b7) {
+  const recs = [...decodeUpBank(b6), ...decodeUpBank(b7)];
+  return new Map([[UP2.OBJ0, encodeUpBank2(recs.slice(0, 24))], [UP2.OBJ0 + 1, encodeUpBank2([...recs.slice(24), ...new Array(16).fill(null)])]]);
+}
+// a USER slot as the unit shows it: "U07", "U144"
+export const uLabel = (k) => "U" + String(k + 1).padStart(2, "0");
 // a user preset's name: 1..12 printable ASCII, upper case as the unit shows it
 export const upName = (s) => {
   const n = String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\x20-\x7e]/g, "").toUpperCase().trim().slice(0, 12);

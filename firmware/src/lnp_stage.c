@@ -217,7 +217,7 @@ UI_SMALL static void lnp_stage_draw(void)
                    (uint32_t)lnp_drop * 0x1B873u ^ (uint32_t)ci_on * 0x3C6EFu ^ (uint32_t)lnp_pfx * 0x6F4F2u ^
                    (uint32_t)(lnp_latch != 0) * 0x2D51u ^
                    (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE ? (ui.frame / 8u) & 1u : 0u) * 0x5BD1u ^
-                   (fm1_ms / 4000u % 6u) * 0x2B5Fu ^ (uint32_t)batt_shown() * 0x7F4Au ^   /* (the rehearsal's hint, in */
+                   (fm1_ms / 4000u % 6u) * 0x2B5Fu ^ (uint32_t)batt_shown() * 0x7F4Au ^ LNP_BT_SIG * 0x45D9u ^   /* (the rehearsal's hint, in */
                    (uint32_t)lnp_dirty() * 0x1F3Du ^   /* turns; the header's battery and mark) */
                    (uint32_t)lnp_tip_on * 0x3A7u ^ (uint32_t)lnp_tip_i * 0x9Du ^ (uint32_t)mo * 0x1F1Fu;   /* (1.0: the tips) */
     int32_t at = lnp_at(lnp_cur, lnp_spos), nx;
@@ -1046,6 +1046,11 @@ UI_SMALL static void lnp_home_tap(void)
     uint32_t lv = ui.home || lnp_stage ? 0u : lnp_level(cur_page()), n, fs = lnp_from_stg, ue = lnp_uedit;
     ui.force = 1;
     lnp_uedit = 0;
+    if (lnp_urn_on()) {                                  /* (1.0: USER's NAME: HOME, as it was) */
+        lnp_urn = 0, lnp_act = 0;
+        ui_message("NAME NOT SAVED");
+        return;
+    }
     if (lnp_lconf) {                                     /* (LIBRARY's question: HOME, no) */
         lnp_lconf = 0;
         ui_message("NOT STORED");
@@ -1054,7 +1059,15 @@ UI_SMALL static void lnp_home_tap(void)
     vis_on = 0;
     lnp_from_stg = 0;
     if (lnp_stage) {
+#if LNP_BT_N
+        char t[24];                                      /* (1.0, Jim 2026-12-09: HOME tapped at the top, the battery) */
+        str_cpy(t, "BATT ", sizeof t);
+        lnp_bt_text(t + 5);
+        str_cpy(t + str_len(t), " HOLD 3S:SHOW", sizeof t - str_len(t));
+        ui_message(t);
+#else
         ui_message("HOLD 3 S: SHOW");
+#endif
     } else if (fs && !lv && !ui.home && cur_fam() != FAM_GLO && !(on_drum_page() && !drum_page)) {
         if (on_drum_page())                             /* (not under STAGE: the drum screen reads the buttons) */
             lnp_open_graph(GR_LSND);
@@ -1246,7 +1259,7 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
         }
     } else if (l == LY_ERASE && d && dt >= 1000u && !*used && !lnp_show && !ui.menu && !lnp_ask) {
         *used = 1;                                       /* EDIT held 1 s: LIBRARY on the track (0.7, Jim 2026-12-08) */
-        lnp_ldest = 0xFFu;
+        lnp_ldest = 0xFFFFu;
         lnp_lconf = 0;
         lnp_lib_pos = 0, lnp_lib_eng = 0;                /* (1.0: on the track's own sound, every engine) */
         lnp_open_graph(GR_BROWSE);
@@ -1305,6 +1318,10 @@ UI_SMALL static void lnp_show_list_draw(void)
             fmt_int(tag + str_len(tag), (int32_t)lnp_set.n);
             cv_rect(0, Y_FOOT - 120 - 2, 240, 1, C_LINE);
             cv_text(4, Y_FOOT - 120 + 10, &FONT_S, "SHOW", RGB(255, 60, 60));
+#if LNP_BT_N
+            lnp_bt_text(nm);                             /* (1.0, Jim 2026-12-09: HOME tapped in Show, the battery) */
+            cv_text(58, Y_FOOT - 120 + 10, &FONT_S, nm, C_AMB);
+#endif
             cv_text(236 - (int32_t)text_w(&FONT_S, tag), Y_FOOT - 120 + 10, &FONT_S, tag, C_GRAY);
             lnp_foot_msg(100);
         }

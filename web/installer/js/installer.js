@@ -262,6 +262,7 @@ function check() {
 async function connect() {
   $("connect").disabled = true;
   showResult(null); setStatus(null); bar(0);
+  const before = dev && { text: dev.text, chosen, other: $("other").checked, ack: $("ack").checked };
   dev = null; chosen = null; $("other").checked = false; $("ack").checked = false;
   $("found").hidden = false; $("found").className = "msg"; $("found").textContent = t("searching");
   try {
@@ -285,6 +286,9 @@ async function connect() {
     const id = answered[0];
     dev = { text: id.text, model: modelOf(id.text), loader: IS_OTA(id) };
     chosen = fixedModel();
+    if (!chosen && before && before.text === dev.text) {   // the same unit again: keep what was chosen
+      chosen = before.chosen; $("other").checked = before.other; $("ack").checked = before.ack;
+    }
   } catch (e) {
     $("found").className = "msg err";
     $("found").textContent = errText(e);

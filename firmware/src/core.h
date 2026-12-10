@@ -26,7 +26,12 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define ENGI_NOISE 11u
 #define ENGI_SLICE 12u           /* with FELUCCA_SLICE: after NOISE */
 #define ENGI_FM6 9u              /* the FM6 engine's index (eng_fm6.c, the stores: append-only) */
-#define UP_SLOTS 32u             /* user presets (upreset.c) */
+#if defined(BOARD_SMK37) && BOARD_SMK37   /* user presets (upreset.c; LIVEnPERF 1.0, Jim 2026-12-09: 32 before): banks of 24 */
+#define UP_SLOTS 240u
+#else
+#define UP_SLOTS 144u
+#endif
+#define UP_NBANK (UP_SLOTS / 24u)
 #define NELEM(a) (sizeof(a) / sizeof((a)[0]))
 
 /* ------------------------------------------------------- parameters --- */

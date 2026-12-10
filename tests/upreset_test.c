@@ -2,7 +2,8 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Host test of the user preset record (firmware/src/upreset.c, -DUP_HOST part):
  * UP_PUT parsing, a bank round trip through storage.c on a simulated NOR,
- * bank / record version checks, map-by-count, pattern <-> steps. */
+ * bank / record version checks, map-by-count. LIVEnPERF 1.0: 24 records of 160 B a bank (no pattern), the banks
+ * where SLOOP's projects and its two banks were, the projects never written. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -67,12 +68,9 @@ int main(void)
     for (i = 0; i < P_COUNT; i++)
         ok &= r.p[i] == (int16_t)(-40 + (int32_t)i);
     bad += check("UP_PUT values (negative v14 too)", ok);
-    bad += check("pattern: rest drops flags, tie has no note",
-                 r.note[0] == 0 && r.flags[0] == 0 && r.note[1] == 41 && r.flags[1] == 1 && r.note[3] == 0 &&
-                     r.flags[3] == 4);
     bad += check("UP_PUT short frame -> args", up_parse(a, n - 1u, &r, &slot) == 1);
-    n = put_frame(a, 32, 0, "X", 0);
-    bad += check("UP_PUT slot 32 -> args", up_parse(a, n, &r, &slot) == 1);
+    n = put_frame(a, 127, 0, "X", 0);
+    bad += check("UP_PUT slot 127 (< UP_SLOTS 144) ok", up_parse(a, n, &r, &slot) == 0 && slot == 127u);
     n = put_frame(a, 0, NENGINES, "X", 0);
     bad += check("UP_PUT bad engine -> args", up_parse(a, n, &r, &slot) == 1);
     n = put_frame(a, 0, 0, "", 0);
@@ -92,33 +90,34 @@ int main(void)
     /* bank round trip through storage.c */
     n = put_frame(a, 17, 3, "Keys", 7);
     up_parse(a, n, &r, &slot);
-    up_bank[1].magic = UP_BANK_MAGIC;
-    up_bank[1].rsize = sizeof(up_rec_t);
-    up_bank[1].nslot = UP_PER_BANK;
-    *up_rec(17) = r;
-    bad += check("bank fits one object", sizeof(up_bank_t) <= ST_PAYLOAD_MAX);
-    bad += check("bank save", st_save(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]) == 0);
+    *up_rec(30) = r;                                        /* (bank 1: slots 24..47) */
+    bad += check("bank fills one object", sizeof(up_bank_t) == ST_PAYLOAD_MAX && UP_SLOTS == 144u && UP_NBANK == 6u);
+    bad += check("bank save", st_save(OBJ_UB0 + 1, &up_bank[1], sizeof up_bank[1]) == 0);
     memset(up_bank, 0, sizeof up_bank);
-    len = st_load(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]);
+    len = st_load(OBJ_UB0 + 1, &up_bank[1], sizeof up_bank[1]);
     up_bank_check(1, len);
-    got = *up_rec(17);
-    bad += check("bank load: the record is back", up_used(17) && !memcmp(&got, &r, sizeof r));
-    bad += check("other slots empty", !up_used(16) && !up_used(18) && !up_used(0));
-    len = st_load(OBJ_UPRESET0, &up_bank[0], sizeof up_bank[0]);
+    got = *up_rec(30);
+    bad += check("bank load: the record is back", up_used(30) && !memcmp(&got, &r, sizeof r));
+    bad += check("other slots empty", !up_used(29) && !up_used(32) && !up_used(0) && !up_used(17));
+    len = st_load(OBJ_UB0, &up_bank[0], sizeof up_bank[0]);
     up_bank_check(0, len);
-    bad += check("bank 0 never written -> empty", len < 0 && !up_used(0) && up_bank[0].magic == 0);
-    bad += check("banks in 0xDC000..0xDFFFF", st_sector(OBJ_UPRESET0, 0) == 0xDC000u &&
-                                                   st_sector(OBJ_UPRESET0 + 1, 1) == 0xDF000u &&
-                                                   st_sector(OBJ_PROJECT0 + 3, 1) + 4096u <= 0xA0000u);
-    up_bank[1].rsize = 190;                                 /* another record layout */
-    up_bank_check(1, (int)sizeof up_bank[1]);
-    bad += check("bank with another record size -> empty", !up_used(17));
-    up_bank[1].magic = UP_BANK_MAGIC;
-    up_bank[1].rsize = sizeof(up_rec_t);
-    up_bank[1].nslot = UP_PER_BANK;
-    *up_rec(17) = r;
-    up_rec(17)->ver = UP_VER + 1u;
-    bad += check("record with another version -> empty", !up_used(17));
+    bad += check("bank 0 never written -> empty", len < 0 && !up_used(0));
+    bad += check("banks 1-4 where SLOOP's projects were, 5-6 its banks'",
+                 st_sector(OBJ_UB0, 0) == 0x97000u && st_sector(OBJ_UB0 + 3, 1) == 0x9E000u &&
+                     st_sector(OBJ_UB0 + 4, 0) == 0xDC000u && st_sector(OBJ_UB0 + 5, 1) == 0xDF000u &&
+                     st_sector(OBJ_UPRESET0 + 1, 1) == 0xDF000u);
+    {
+        static uint8_t was[2u * ST_SECTOR];
+        memcpy(was, nor + st_sector(OBJ_UB0 + 2, 0), sizeof was);
+        bad += check("SLOOP's sections: a save does nothing (RAM only), never read",
+                     st_save(OBJ_PROJECT0 + 2, &r, sizeof r) == 0 && !memcmp(was, nor + st_sector(OBJ_UB0 + 2, 0), sizeof was) &&
+                         st_load(OBJ_PROJECT0 + 2, &got, sizeof got) < 0);
+    }
+    up_bank_check(1, (int)sizeof up_bank[1] - 4);           /* another length */
+    bad += check("bank of another length -> empty", !up_used(30));
+    *up_rec(30) = r;
+    up_rec(30)->ver = 1u;
+    bad += check("record of another version (SLOOP's 1) -> empty", !up_used(30));
 
     /* map by count: a record from a build with 2 parameters fewer */
     for (i = 0; i < P_COUNT; i++)
@@ -195,22 +194,6 @@ int main(void)
         ok &= v[i] == (int16_t)i;
     bad += check("np == P_COUNT: as stored", ok);
 
-    {   /* steps -> pattern (UP_STORE) */
-        step_t st[NSTEP];
-        memset(st, 0, sizeof st);
-        for (i = 0; i < 16u; i++)
-            st[i].time = ST_REST;
-        st[0] = (step_t){{60, 64, 67, 0}, 3, ST_NOTE, SF_ACCENT | SF_SLIDE, 100};
-        st[1] = (step_t){{0}, 0, ST_TIE, 0, 0};
-        st[2] = (step_t){{50}, 0, ST_NOTE, SF_ACCENT, 0};   /* n = 0: empty */
-        st[20] = (step_t){{70}, 1, ST_NOTE, 0, 90};         /* beyond 16: not stored */
-        up_pat_from(&r, st);
-        bad += check("steps -> pattern", r.note[0] == 60 && r.flags[0] == 3 && r.note[1] == 0 && r.flags[1] == 4 &&
-                                             r.note[2] == 0 && r.flags[2] == 0 && !up_pat_empty(&r));
-        memset(st, 0, sizeof st);
-        up_pat_from(&r, st);
-        bad += check("empty sequencer -> empty pattern", up_pat_empty(&r));
-    }
     printf("%s\n", bad ? "USER PRESET TEST FAILED" : "user preset test passed");
     return bad != 0;
 }

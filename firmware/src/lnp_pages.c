@@ -235,16 +235,16 @@ UI_SMALL static uint32_t lnp_scn_poly(uint32_t n)
 /* ------------------------------------------------------------ the pages --- */
 #define LNP_SCNPG(g) ((g) >= GR_LSCN && (g) <= GR_LSCNN)  /* SCENES, SCENES 2, SCENES 3, SCN LINK, SCN NAME */
 static uint8_t lnp_sn_pos;                               /* SCN NAME: the character under edit */
-#if LNP_TEST && FELUCCA_FLASH
+#if LNP_BL
 /* (0.9.1, Jim 2026-12-09) the battery log, in the hardware tests' build only: once per model, to calibrate the battery's
  * percent and hours. GLO > INFO KNOB 2 right: the log's sector erased, a point every 2 min (the minutes since the start,
  * the battery's reading; bit 15: a USB host there, so charging), 4 bytes each, written with no erase (a page program,
  * IRQs off well under an audio block); left: stopped. Kept in flash through the power going off; INFO shows it after
  * (the minutes on the battery, 20 readings over them), until the next start. Not after a reboot: started again by hand */
 #if BOARD_SMK37
-#define LNP_BL_OFF 0xB2000u                              /* (FL_DATA's spare, after the pattern bank: storage.c) */
+#define LNP_BL_OFF 0xBA000u                              /* (1.0: FL_DATA's last spare, after the user presets' banks) */
 #else
-#define LNP_BL_OFF 0x9E000u                              /* (SLOOP's section D, its copy B: not used by LIVEnPERF) */
+#define LNP_BL_OFF 0x9E000u                              /* (the host test's only: a user presets' bank's on the unit) */
 #endif
 #define LNP_BL_N 1024u                                   /* (34 h) */
 static uint8_t lnp_bl_on;
@@ -269,7 +269,8 @@ static void lnp_bl_poll(void)                            /* (lnp_poll, every fra
         return;
     lnp_bl_due += 120000u;
     p[0] = (uint16_t)((fm1_ms - lnp_bl_t0) / 60000u);
-    p[1] = (uint16_t)((uint32_t)song.batt_raw | (usb.config ? 0x8000u : 0u));
+    p[1] = (uint16_t)((uint32_t)song.batt_raw | (usb.config && !usb.suspended ? 0x8000u : 0u));   /* (0.9.2: the cable
+                                                          * out leaves config set; suspended says so) */
     if (lnp_bl_n >= LNP_BL_N || st_prog(LNP_BL_OFF + lnp_bl_n * 4u, p, 4u))
         lnp_bl_on = 0;
     else
@@ -287,9 +288,9 @@ UI_SMALL static void lnp_bl_draw(void)                   /* INFO, under the name
 {
     uint32_t i, n = 0, m, r, k, j = 0, t0 = 0, t1 = 0, y, c;
     char b[28];
-    for (i = 0; i < LNP_BL_N && (m = lnp_bl_at(i, &r)) != 0xFFFFu; i++)
-        if (!(r & 0x8000u))
-            t1 = m, t0 = n++ ? t0 : m;
+    for (i = 0; i < LNP_BL_N && (m = lnp_bl_at(i, &r)) != 0xFFFFu; i++)   /* (0.9.2, Jim's Pro: every point, the USB's
+                                                          * too: the cable out kept them marked; start it unplugged) */
+        t1 = m, t0 = n++ ? t0 : m;
     if (!n) {
         cv_text(14, 40, &FONT_S, "NO BATTERY POINT", lnp_bl_on ? C_HI : C_GRAY);   /* (0.9.2: one text, FM-1 -test) */
         return;
@@ -299,10 +300,9 @@ UI_SMALL static void lnp_bl_draw(void)                   /* INFO, under the name
     cv_text(14, 40, &FONT_S, b, lnp_bl_on ? C_HI : C_WHITE);
     c = n < 20u ? n : 20u;                               /* (20 readings at most, the first and the last among them) */
     for (i = 0, k = 0; i < LNP_BL_N && k < c && (m = lnp_bl_at(i, &r)) != 0xFFFFu; i++) {
-        if (r & 0x8000u)
-            continue;
         if (j++ != (c > 1u ? (n - 1u) * k / (c - 1u) : 0u))
             continue;
+        r &= 0x7FFFu;
         y = 56u + (k / 5u) * 14u;
         fmt_int(b, (int32_t)r);
         cv_text(14 + (int32_t)(k % 5u) * 44, (int32_t)y, &FONT_S, b, C_GRAY);
@@ -324,7 +324,7 @@ UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signa
            (uint32_t)(uintptr_t)lnp_setobj_xip ^ (uint32_t)lnp_pact * 0x6F3u ^ (uint32_t)lnp_plearn * 0x7A1u ^
            (uint32_t)lnp_mute * 0x3Bu ^ lnp_rmt_sig() ^ (uint32_t)arp_pref[song.sel % NPART] * 0x2Du ^
            (!ui.home && cur_page()->graph == GR_LPAT && song.playing ? TSEL->arp_idx * 0x9Du + 1u : 0u) ^   /* (0.9) */
-           ((uint32_t)lnp_bl_n << 20 ^ (uint32_t)lnp_bl_on << 31);   /* (0.9.1: the battery log, -test only) */   /* (the pedal's and the remote's lists: what they show) */
+           ((uint32_t)lnp_bl_n << 20 ^ (uint32_t)lnp_bl_on << 31) ^ LNP_BT_SIG * 0x3C5u;   /* (0.9.1: the battery log, -test only) */   /* (the pedal's and the remote's lists: what they show) */
 }
 
 UI_SMALL static void lnp_slot_label(char *b, uint32_t k)    /* "S07" */
@@ -1223,9 +1223,19 @@ UI_SMALL static void lnp_columns(uint32_t g)
             draw_column(2, usb.config ? "CPU" : "USB", v, usb.config ? "%" : "", C_HI, -1, ICON_AUTO);
             fmt_int(v, song.batt_raw);                  /* (1.0, Jim 2026-12-09: the discharge test, as read: the
                                                           * battery's ADC, smoothed; the minutes since power-on) */
+#if LNP_BT_N && !LNP_TEST
+            {                                            /* (1.0: measured, the percent and the time left instead) */
+                int32_t pc = lnp_bt_text(v);
+                draw_column(1, "LEFT", pc < 0 ? "--" : v, "", C_HI, -1, ICON_NONE);
+                fmt_int(v, pc < 0 ? 0 : pc);
+                draw_column(0, "BATT", pc < 0 ? "USB" : v, pc < 0 ? "" : "%", C_HI, -1, ICON_NONE);
+            }
+#else
             draw_column(0, "BATT", v, "", C_HI, -1, ICON_NONE);
-#if LNP_TEST && FELUCCA_FLASH
+#endif
+#if LNP_BL
             draw_column(1, "LOG", lnp_bl_on ? "ON" : "OFF", "", lnp_bl_on ? C_HI : C_DIM, -1, ICON_NONE);   /* (0.9.1) */
+#elif LNP_BT_N && !LNP_TEST
 #else
             fmt_int(v, (int32_t)(fm1_ms / 60000u));
             draw_column(1, "ON", v, "MIN", C_HI, -1, ICON_NONE);
@@ -1272,11 +1282,13 @@ UI_SMALL static int lnp_armed(uint32_t id, const char *what)
  * (ENTER first where there is a level below) and SAVE runs it; then ACTION is the first again. What erases or
  * overwrites asks for SAVE twice (lnp_armed). Each action: its name << 3 | the knob code that does it (0: ENTER) */
 enum { LA_ENTER, LA_GO, LA_REMOVE, LA_LOAD, LA_SAVE, LA_ERASE, LA_TO, LA_STORE, LA_CLEAR, LA_UNDO, LA_LEARN, LA_INIT,
-       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_CALIB, LA_FACTORY, LA_GUIDE, LA_EDIT };
+       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_CALIB, LA_FACTORY, LA_GUIDE, LA_EDIT, LA_NAME };
 static const char *const LNP_AN[] = {"ENTER", "GO", "REMOVE", "LOAD", "SAVE", "ERASE", "TO", "STORE", "CLEAR", "UNDO",
-                                     "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE", "CALIB", "RESET", "GUIDE", "EDIT"};
+                                     "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE", "CALIB", "RESET", "GUIDE", "EDIT",
+                                     "NAME"};
 #define LA(n, s) ((uint8_t)((n) << 3 | (s)))
 #define GR_TOOLS 0xFEu                                   /* (SLOOP's TOOLS has no graph of its own) */
+#define GR_UNAME 0xFDu                                   /* (1.0) USER's NAME: the slot's name under edit */
 typedef struct {
     uint8_t g, dead, n, a[5];                            /* dead: bit c, KNOB c+1 did an action (now nothing) */
 } lnp_acts_t;
@@ -1291,17 +1303,98 @@ static const lnp_acts_t LNP_ACTS[] = {
     {GR_LPBK, 0, 1, {LA(LA_DEL, 5)}},
     {GR_LPED, 0, 1, {LA(LA_LEARN, 3)}},
     {GR_LRMT, 0, 2, {LA(LA_LEARN, 3), LA(LA_INIT, 2)}},
-    {GR_USER, 6, 4, {LA(LA_EDIT, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_ERASE, 2)}},   /* (0.9.2, Jim: EDIT first) */
+    {GR_USER, 6, 5, {LA(LA_EDIT, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_NAME, 0), LA(LA_ERASE, 2)}},   /* (0.9.2, Jim:
+                                                          * EDIT first; 1.0: NAME, the slot renamed on the unit) */
+    {GR_UNAME, 0, 2, {LA(LA_SAVE, 0), LA(LA_DEL, 0)}},
     {GR_LSETUP, 0, 2, {LA(LA_CALIB, 4), LA(LA_FACTORY, 5)}},
 #if BOARD_SMK37
     {GR_LMAP, 0, 2, {LA(LA_LEARN, 4), LA(LA_INIT, 5)}},
     {GR_LINFO, 0, 1, {LA(LA_GUIDE, 4)}},
 #endif
 };
+static char lnp_char_step(char ch, int32_t steps);
+/* (1.0, Jim 2026-12-09) USER > NAME: the slot's name edited as a song's (KNOB 2 the letter's place, KNOB 3 the letter,
+ * KNOB 4 SAVE or DEL); SAVE writes it, HOME leaves it as it was. Only while USER is the page shown */
+UI_SMALL static int lnp_urn_on(void)
+{
+    if (lnp_urn && (ui.page != lnp_urn_pg || ui.home || ui.menu || lnp_stage || cur_page()->graph != GR_USER))
+        lnp_urn = 0;
+    return lnp_urn != 0;
+}
+UI_SMALL static void lnp_urn_start(uint32_t k)
+{
+    uint32_t i;
+    if (!up_used(k)) {
+        ui_message("EMPTY SLOT");
+        return;
+    }
+    memset(lnp_urn_nm, ' ', 12);
+    lnp_urn_nm[12] = 0;
+    up_name(k, lnp_urn_nm);
+    for (i = 0; i < 12u; i++)                            /* (a letter the knob has not: a space) */
+        if (!lnp_urn_nm[i] || LNP_CHARS[lnp_char_at(lnp_urn_nm[i])] != lnp_urn_nm[i])
+            lnp_urn_nm[i] = ' ';
+    lnp_urn = (uint8_t)(k + 1u), lnp_urn_pg = (uint8_t)ui.page, lnp_urn_pos = 0, lnp_act = 0;
+}
+UI_SMALL static void lnp_urn_save(void)
+{
+    up_rec_t r;
+    uint32_t k = lnp_urn - 1u, n = 12;
+    while (n && lnp_urn_nm[n - 1u] == ' ')
+        n--;
+    if (!n) {
+        ui_message("NAME IS EMPTY");
+        return;
+    }
+    if (song.playing || transport_req) {
+        ui_message("STOP TO SAVE");
+        return;
+    }
+    r = *up_rec(k);
+    memset(r.name, 0, sizeof r.name);
+    memcpy(r.name, lnp_urn_nm, n);
+    lnp_urn = 0, lnp_act = 0;
+    ui_message(up_put(k, &r) ? "SAVE FAILED" : "NAME SAVED");
+}
+UI_SMALL static void lnp_urn_knob(uint32_t slot, int32_t steps)
+{
+    if (slot == 1u)
+        lnp_urn_pos = (uint8_t)clamp((int32_t)lnp_urn_pos + steps, 0, 11);
+    else if (slot == 2u)
+        lnp_urn_nm[lnp_urn_pos] = lnp_char_step(lnp_urn_nm[lnp_urn_pos], steps);
+    ui.force = 1;
+}
+UI_SMALL static void lnp_urn_graph(void)                 /* the name, as NAME draws a song's */
+{
+    char t[5];
+    uint32_t i, x = 12;
+    for (i = 0; i < 12u; i++, x += 18u) {
+        char c[2] = {lnp_urn_nm[i], 0};
+        if (i == lnp_urn_pos)
+            cv_rect((int32_t)x - 1, 40, 18, 3, C_WHITE);
+        if (c[0] != ' ')
+            cv_text((int32_t)x + (18 - (int32_t)text_w(&FONT_L, c)) / 2 - 1, 4, &FONT_L, c, i == lnp_urn_pos ? C_WHITE : C_HI);
+        else
+            cv_rect((int32_t)x + 5, 34, 6, 2, C_DIM);
+    }
+    up_slot_label(t, lnp_urn - 1u);
+    cv_text(14, 60, &FONT_S, "NAME OF", C_DIM);
+    cv_text(70, 60, &FONT_S, t, C_HI);
+}
+UI_SMALL static void lnp_urn_cols(void)
+{
+    char v[4], c[4] = {lnp_urn_nm[lnp_urn_pos], 0, 0, 0};
+    fmt_int(v, (int32_t)lnp_urn_pos + 1);
+    draw_column(1, "POS", v, "/12", VAL(1u), -1, ICON_AUTO);
+    if (c[0] == ' ')
+        str_cpy(c, "SPC", sizeof c);
+    draw_column(2, "CHAR", c, "", VAL(2u), -1, ICON_AUTO);
+}
 UI_SMALL static const lnp_acts_t *lnp_acts(void)          /* the page's actions (0: none) */
 {
     const page_t *pg = cur_page();
-    uint32_t g = pg->fam == FAM_SAVE && pg->graph == GR_NONE ? GR_TOOLS : pg->graph, i;
+    uint32_t g = pg->fam == FAM_SAVE && pg->graph == GR_NONE ? GR_TOOLS : pg->graph == GR_USER && lnp_urn_on() ? GR_UNAME
+                                                                                                            : pg->graph, i;
     if (LNP_SEQ_UI || ui.home || lnp_stage || ui.menu)
         return 0;
     if (lnp_act_pg != ui.page)                           /* (another page: its first action) */
@@ -1354,7 +1447,7 @@ UI_SMALL static void lnp_graph_info(void)
     cv_text(cv_text(14, 4, &FONT_S, "LIVEnPERF", C_WHITE) + 8, 4, &FONT_S, lnp_version(), C_HI);
     cv_text(14, 22, &FONT_S, m, C_GRAY);
     cv_text(226 - text_w(&FONT_S, "GPL-3.0"), 22, &FONT_S, "GPL-3.0", C_DIM);
-#if LNP_TEST && FELUCCA_FLASH
+#if LNP_BL
     lnp_bl_draw();                                       /* (0.9.1: the battery log, in place of the credits) */
     return;
 #endif
@@ -1407,6 +1500,22 @@ UI_SMALL static int lnp_act_do(void)
     k = a & 7u;
     if ((a >> 3) == LA_ENTER || (t->g == GR_LSET && lnp_pos >= lnp_set.n)) {   /* (the ADD row: SAVE adds) */
         lnp_level_down(cur_page()->graph);
+        return 1;
+    }
+    if (t->g == GR_UNAME) {                              /* (1.0) USER > NAME: SAVE writes it, DEL takes a letter out */
+        if ((a >> 3) == LA_SAVE) {
+            lnp_urn_save();
+        } else {
+            for (k = lnp_urn_pos; k < 11u; k++)
+                lnp_urn_nm[k] = lnp_urn_nm[k + 1u];
+            lnp_urn_nm[11] = ' ';
+        }
+        ui.force = 1;
+        return 1;
+    }
+    if ((a >> 3) == LA_NAME) {
+        lnp_urn_start(ui.uslot);
+        ui.force = 1;
         return 1;
     }
     if ((a >> 3) == LA_EDIT) {                           /* (0.9.2, Jim) USER's EDIT: the slot on the track (loaded, if
@@ -1813,9 +1922,9 @@ UI_SMALL static void lnp_lib_col(void)
 UI_SMALL static void lnp_ldst_knob(int32_t s)
 {
     uint32_t was = lnp_ldst(), k = lnp_ufree();
-    lnp_ldest = (uint8_t)clamp((int32_t)was + s, 0, (int32_t)LNP_LDST_END - 1);
+    lnp_ldest = (uint16_t)clamp((int32_t)was + s, 0, (int32_t)LNP_LDST_END - 1);
     if (was < LNP_LDST_USER && lnp_ldest >= LNP_LDST_USER)   /* (0.9, Jim: into USER on the first free; KNOB 4 on */
-        lnp_ldest = (uint8_t)(LNP_LDST_USER + (k < UP_SLOTS ? k : 0u));   /* through U01..U32, a used one: REPLACE) */
+        lnp_ldest = (uint16_t)(LNP_LDST_USER + (k < UP_SLOTS ? k : 0u));   /* through U01..U144, a used one: REPLACE) */
     if (lnp_lconf)
         lnp_lconf = 0, ui.force = 1;
 }
@@ -2206,7 +2315,7 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
         if (slot == 4u && lnp_act_run)
             lnp_gd = 1;
 #endif
-#if LNP_TEST && FELUCCA_FLASH
+#if LNP_BL
         if (slot == 1u)
             lnp_bl_set(steps > 0);                       /* (0.9.1) the battery log */
 #endif

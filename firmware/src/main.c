@@ -136,8 +136,15 @@ static void smk_wheels(void)
 {
     static smk_pw_t pw;
     static smk_mw_t mw;
+    static uint8_t gen;
     if (fm1_in.frames < 300u)                     /* (the readings settle) */
         return;
+    if (gen != wcal_gen) {                        /* LIVEnPERF 1.0: a new calibration (HARDWARE CALIBRATION, the settings
+                                                   * read): start over with it, as Snoop37 */
+        smk_pw_t zp = {0};
+        smk_mw_t zm = {0};
+        pw = zp, mw = zm, gen = wcal_gen;
+    }
     perf_bend = smk_pw_bend(&pw, &wcal, fm1_in.wheel[0], fm1_ms, bend_up, bend_dn);
     perf_modw = smk_mw_val(&mw, &wcal, fm1_in.wheel[1]);
 }

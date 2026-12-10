@@ -27,8 +27,14 @@
 /* LIVEnPERF: the setlist and 9 song banks (lnp_song.c) in what was the user sample slot USR4, 0xE7000..0xFAFFF; the
  * pattern bank (0.9, lnp_song.c OBJ_PATS): the FM-1 0xFB000 (A), 0xDB000 (B: USR3's last sector, the slot 76 KiB,
  * eng_sample.c SMP_USER_LEN; DevOps 2026-12-08); the SMK-37 0xB0000 / 0xB1000 (FL_DATA's spare) */
+/* LIVEnPERF 1.0 (Jim 2026-12-09): the user presets' UP_NBANK banks (upreset.c, OBJ_UB0..) where SLOOP's 4 projects and
+ * its 2 user preset banks were (the projects: never read or written now, st_head); the SMK-37's 7th..10th in FL_DATA's
+ * spare 0xB2000..0xB9FFF. SLOOP's banks (OBJ_UPRESET0/1) stay readable for 0.9's USER 1-32 (upreset.c up_boot) */
+#ifndef UP_NBANK                                   /* (LIVEnPERF 1.0: USER's banks; a host test that takes storage.c alone) */
+#include "core.h"
+#endif
 enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_AUTOSAVE = OBJ_UPRESET0 + 2, OBJ_FM6BANK,
-       OBJ_SETLIST, OBJ_SONG0, OBJ_PATS = OBJ_SONG0 + 9, OBJ_COUNT };
+       OBJ_SETLIST, OBJ_SONG0, OBJ_PATS = OBJ_SONG0 + 9, OBJ_UB0, OBJ_COUNT = OBJ_UB0 + UP_NBANK };
 
 typedef struct {
     uint32_t magic;
@@ -70,6 +76,8 @@ _Static_assert(ST_OWNER_OFF + ST_SECTOR <= FL_DATA_HI, "SMK store: past FL_DATA"
 _Static_assert(FL_LNP_LO + 2u * (OBJ_PATS - OBJ_SETLIST) * ST_SECTOR == FL_LNP_HI, "SMK: the setlist and songs fill FL_LNP");
 #define ST_SMK_PATS 0xB0000u                 /* (0.9) the pattern bank, A / B, in FL_DATA's spare 0xB0000..0xBAFFF */
 _Static_assert(ST_SMK_PATS >= ST_OWNER_OFF + ST_SECTOR && ST_SMK_PATS + 2u * ST_SECTOR <= FL_DATA_HI, "SMK: OBJ_PATS");
+#define ST_SMK_UB6 0xB2000u                  /* (1.0) the user presets' banks 7..10, A / B */
+_Static_assert(ST_SMK_UB6 >= ST_SMK_PATS + 2u * ST_SECTOR && ST_SMK_UB6 + 8u * ST_SECTOR <= FL_DATA_HI, "SMK: OBJ_UB0 + 6..9");
 UI_SMALL static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1) */
 {
     static const uint8_t ORDER[OBJ_SETLIST] = {
@@ -77,6 +85,9 @@ UI_SMALL static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset
         [OBJ_UPRESET0] = 4, [OBJ_UPRESET0 + 1] = 5, [OBJ_AUTOSAVE] = 6, [OBJ_FM6BANK] = 7, [OBJ_SETTINGS] = 8};
     if (obj == OBJ_PATS)
         return ST_SMK_PATS + (copy & 1u) * ST_SECTOR;
+    if (obj >= OBJ_UB0)                          /* (1.0) the projects' 4, SLOOP's 2 banks', then the spare */
+        return obj < OBJ_UB0 + 6u ? st_sector(obj - OBJ_UB0 < 4u ? OBJ_PROJECT0 + obj - OBJ_UB0 : OBJ_UPRESET0 + obj - OBJ_UB0 - 4u, copy)
+                                  : ST_SMK_UB6 + ((obj - OBJ_UB0 - 6u) * 2u + (copy & 1u)) * ST_SECTOR;
     if (obj >= OBJ_SETLIST)
         return FL_LNP_LO + ((obj - OBJ_SETLIST) * 2u + (copy & 1u)) * ST_SECTOR;
     return ST_SMK_BASE + (ORDER[obj] * 2u + (copy & 1u)) * ST_SECTOR;
@@ -103,6 +114,8 @@ UI_SMALL static void st_owner_check(void)
         return;
     for (s = 0; s < ST_SMK_SECTORS; s++)
         st_erase(ST_SMK_BASE + s * ST_SECTOR);
+    for (s = 0; s < 8u; s++)                    /* (1.0: the user presets' banks 7..10 too) */
+        st_erase(ST_SMK_UB6 + s * ST_SECTOR);
     st_owner_cleared = 1;
     st_erase(ST_OWNER_OFF);
     st_prog(ST_OWNER_OFF, want, 16);
@@ -162,6 +175,8 @@ static void st_owner_check(void) {}
 static void st_stock_boot(void) {}
 UI_SMALL static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1) */
 {
+    if (obj >= OBJ_UB0)                          /* (1.0) the projects' 4 sectors pairs, then SLOOP's 2 banks' */
+        obj = obj - OBJ_UB0 < 4u ? OBJ_PROJECT0 + obj - OBJ_UB0 : OBJ_UPRESET0 + obj - OBJ_UB0 - 4u;
     if (obj == OBJ_SETTINGS)
         return 0xFC000u + copy * ST_SECTOR;
     if (obj == OBJ_AUTOSAVE)
@@ -186,7 +201,8 @@ _Static_assert(sizeof main_scratch.st == ST_PAYLOAD_MAX, "the scratch holds a pa
 
 UI_SMALL static int st_head(uint32_t obj, uint32_t copy, st_hdr_t *h)   /* commit record valid: 0 */
 {
-    if (obj >= OBJ_COUNT || copy > 1u)
+    if (obj >= OBJ_COUNT || copy > 1u || (obj >= OBJ_PROJECT0 && obj < OBJ_PROJECT0 + 4u))   /* (LIVEnPERF 1.0: SLOOP's
+                                                     * projects' sectors are the user presets' now: none) */
         return -1;
     if (st_read(st_sector(obj, copy), h, sizeof *h))
         return -1;
@@ -295,6 +311,8 @@ UI_SMALL static int st_save3(uint32_t obj, const void *src, uint32_t len, const 
     uint32_t seq, base, off;
     int cur, rc;
     st_hdr_t h;
+    if (obj >= OBJ_PROJECT0 && obj < OBJ_PROJECT0 + 4u)
+        return 0;                                    /* (LIVEnPERF 1.0: SLOOP's sections stay in RAM; their sectors are USER's) */
     if (obj >= OBJ_COUNT || len + len2 + len3 > ST_PAYLOAD_MAX)
         return -1;
     cur = st_current(obj, &h);

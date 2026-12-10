@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * SMK-37 Pro port: Copyright (C) 2026 M. Geisler (genkigenki/makkuro)
- * LIVEnPERF: from Snoop37 (genkigenki/sloop-fm1, snoop37 259c7bb); the wheels calibrate themselves (no HARDWARE
- * CALIBRATION step yet), BEND 2 semitones up and down */
+ * LIVEnPERF: from Snoop37 (genkigenki/sloop-fm1, snoop37 259c7bb); the wheels calibrate themselves until HARDWARE
+ * CALIBRATION teaches them (1.0: lnp_smk.c lnp_wheel_setup), BEND 2 semitones up and down */
 /* The SMK-37's wheels (main.c smk_wheels; voice.c applies them to the selected synth track). No hardware here: the
  * host tests (tests/smk_wheel_test.c) run it.
  * Pitch wheel: raw ADC reading -> 1/4096 semitone, +bend_up / -bend_dn semitones (HOME menu > MIDI > BEND UP, BEND

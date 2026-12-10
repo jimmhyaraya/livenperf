@@ -11,7 +11,8 @@ import lnp_proto as P
 
 # limits (the plan's numbers; a run can change them with --limits FILE.json)
 LIMITS = {"cpu_pct_max": 85.0, "late_max": 0, "shed_max": 0, "stack_min": 256, "flash_ms_max": 80,
-          "usb_stalls_max": 0, "latency_ms_max": 20.0, "keylat_ms_max": 15.0}
+          "usb_stalls_max": 0, "latency_ms_max": 20.0, "keylat_ms_max": 15.0,
+          "latency_song_ms_max": 120.0}   # (1.0: the parts hidden, LFO / ENV change the song: its load in the time)
 WHITE_KEYS = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26]   # the FM-1's white keys (fm1_in.notes bits)
 
 
@@ -175,18 +176,24 @@ def t_show_parts(c):
         missed = 0
     press(c, "PLAY")
     c.t.wait(1000)
-    seen, p = [], c.t.stats()["part"]
+    s0 = c.t.stats()
+    seen, songs, p = [], [], s0["part"]
     for b in ("LFO", "LFO", "ENV", "ENV"):
         press(c, b)
         c.t.wait(4500)                                  # (QUANT: up to a bar or more at the song's tempo)
         s = c.t.stats()
         seen.append(s["part"])
+        songs.append(s["song"])
         if not s["playing"]:
             return FAIL("the music stopped after %s" % b, parts=seen)
     press(c, "PLAY")
     c.t.wait(800)
     to_rehearsal_stopped(c)
     moved = len(set(seen + [p])) > 1
+    smoved = len(set(songs + [s0["song"]])) > 1         # (1.0, DevOps: the parts hidden (GLO > PLAY > PARTS, off from
+    if not moved and smoved:                            # 0.7): LFO / ENV change the set's song instead)
+        return (PASS if not missed else WARN)("parts hidden: LFO / ENV changed the song %s (from %d)%s" % (
+            songs, s0["song"], "; HOME held over MIDI missed SHOW once" if missed else ""), songs=songs)
     return (PASS if moved and not missed else WARN if moved else FAIL)(
         "parts %s (from %d)%s" % (seen, p, "; HOME held over MIDI missed SHOW once" if missed else ""), parts=seen)
 
@@ -289,7 +296,7 @@ def t_latency(c):
     to_show(c)
     press(c, "PLAY")
     c.t.wait(500)
-    lat = []
+    lat, song0 = [], c.t.stats()["song"]
     for i in range(8):
         c.t.test(6)
         c.t.remote_button("LFO" if i % 2 == 0 else "ENV")
@@ -305,13 +312,15 @@ def t_latency(c):
                 break
         if tin is not None and tact is not None:
             lat.append(P.us_diff(tin, tact) / 1000.0)          # (t_us wraps every ~179 s)
-    press(c, "PLAY")
+    songs = c.t.stats()["song"] != song0               # (1.0, DevOps: the parts hidden, LFO / ENV change the song: the
+    press(c, "PLAY")                                    # load is in the time; its own limit, and said)
     to_rehearsal_stopped(c)
     if not lat:
         return SKIP("no MARKS from this build")
-    mx = max(lat)
-    return (PASS if mx <= LIMITS["latency_ms_max"] else FAIL)(
-        "MIDI to action: max %.1f ms, mean %.1f ms (%d presses)" % (mx, sum(lat) / len(lat), len(lat)),
+    mx, lim = max(lat), LIMITS["latency_song_ms_max" if songs else "latency_ms_max"]
+    return (PASS if mx <= lim else FAIL)(
+        "MIDI to action%s: max %.1f ms, mean %.1f ms (%d presses)" % (
+            " (parts hidden: a song change, its load)" if songs else "", mx, sum(lat) / len(lat), len(lat)),
         latency_ms=lat)
 
 
@@ -482,6 +491,8 @@ def t_watchdog(c):
     """a reset by the watchdog: the unit comes back, says why, the data intact"""
     unlock(c)
     s0 = c.t.stats()
+    rc, before = c.t.bk_list()                # (1.0, DevOps: compared with the data just before, not the run's start:
+    before = {it["id"]: it["crc"] for it in items_or_empty(before)}   # the tests before change the state and the set)
     c.t.test(8)
     time.sleep(12)                            # (main.c fm1_wdt_arm(0x0D): ~8 s unfed, then the reset; HW 2026-12-07 8.5 s)
     s1 = None
@@ -493,8 +504,8 @@ def t_watchdog(c):
             break
         time.sleep(4)
     rc, items = c.t.bk_list()
-    same = all(c.backup.get(it["id"]) == it["crc"] for it in items if it["id"] in c.backup)
-    ok = s1["boots"] == s0["boots"] + 1 and same
+    same = all(before.get(it["id"]) == it["crc"] for it in items_or_empty(items) if it["id"] in before and it["id"] != 0)
+    ok = s1["boots"] == s0["boots"] + 1 and same   # (object 0: the unit's state, written at each boot)
     return (PASS if ok else FAIL)("boots %d -> %d, reset source %d, prev %d, data %s" % (
         s0["boots"], s1["boots"], s1["rst_src"], s1["prev_rst"], "intact" if same else "CHANGED"))
 
@@ -579,6 +590,10 @@ def _smk(c):
         c.t.wait(250)
         st = _state(c)
     return st if st and "smk" in st and st["title"] == "STAGE" else None
+
+
+def items_or_empty(items):
+    return items or []
 
 
 def _state(c):

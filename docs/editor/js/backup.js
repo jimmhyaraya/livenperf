@@ -7,10 +7,12 @@
 //   6, 7 the user preset banks          8 the FM6 patch bank           9 the SYN drum kits
 //   32..34 the sample slots USR1..3     40 the setlist                 41..49 the song banks
 //   51 the pattern and groove bank (0.9: 24 patterns of 80 B, 8 grooves; 0 B while there is none: then not written back)
+//   52..61 (1.0) the USER banks: 24 x 160 B (52..57 FM-1, 52..61 SMK-37); 6 / 7 then empty and refused (soundfile.js UP2)
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps } from "./format.js?v=06316ec4";
-import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=06316ec4";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps } from "./format.js?v=f04e8864";
+import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=f04e8864";
+import { UP2, isUserBank2, userLayout, decodeUpBank, decodeUpBank2, encodeUpBank, encodeUpBank2 } from "./soundfile.js?v=f04e8864";
 
 export const FORMAT = "livenperf-backup", VERSION = 2;
 const SONGS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);   // (41..49: S01-S27; App Developer)
@@ -18,7 +20,7 @@ const SONGS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);   
 // the theme before the settings (the settings say whether it is shown: editor.c ed_bk_commit), the samples last (the slowest)
 export const GROUPS = [
   { key: "gSongs", ids: [51, ...SONGS, LNP.OBJ_SETLIST], on: true },   // (51 before the songs whose pref[] names its patterns)
-  { key: "gSounds", ids: [6, 7, 8, 9, 50], on: true },   // (50: the LIBRARY favourites, after the presets they name)
+  { key: "gSounds", ids: [6, 7, ...Array.from({ length: UP2.MAXB }, (_, b) => UP2.OBJ0 + b), 8, 9, 50], on: true },   // (50: the LIBRARY favourites, after the presets they name)
   { key: "gSamples", ids: [32, 33, 34], on: true },
   { key: "gGlobal", ids: [11, 10, 1], on: false },        // (the panel's calibration is this FM-1's: off by default)
 ];
@@ -72,7 +74,9 @@ export function summary(m) {
 // Playing / SHOW stop it all (nothing else would be taken); an object the firmware refuses (rc 2) or does not know
 // (rc 5 / 1 at its begin) is reported and the rest goes on, except the setlist after a song bank that failed
 // (a set that points to songs not written).
-export async function restore(rq, m, keys, progress = () => {}) {
+// opt.slots: the sample slots this unit has (the SMK-37: 1; Jim 2026-12-10, an FM-1 backup on an Elite stopped at USR2):
+// a slot it lacks is skipped ("noSlot"), never sent. A sample the unit does not answer for is reported and the rest goes on.
+export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
   const want = new Map(m);
   // a bank or a setlist the unit never wrote is listed empty, but the firmware takes no empty one: written as the
   // FM-1 reads an empty one (songs unused; the default set)
@@ -86,24 +90,63 @@ export async function restore(rq, m, keys, progress = () => {}) {
     if (!want.has(11)) want.set(11, new Uint8Array(0));
   }
   if (want.has(51) && !want.get(51).length) want.delete(51);   // (no bank in the backup: the unit's stays)
+  const out = { written: [], skipped: [], failed: [] };
+  if (keys.includes("gSounds")) await usersFor(rq, want, out);
   const ids = ORDER.filter((k) => keys.includes(k)).flatMap((k) => GROUPS.find((g) => g.key === k).ids).filter((id) => want.has(id));
   const total = ids.reduce((s, id) => s + Math.max(0, want.get(id).length - (isSample(id) ? SMP.DATA_OFF : 0)), 0) || 1;
   let done = 0;
-  const out = { written: [], skipped: [], failed: [] };
   for (const id of ids) {
     const d = want.get(id);
     if (id === LNP.OBJ_SETLIST && out.failed.some((f) => SONGS.includes(f.id))) { out.skipped.push({ id, why: "songsFailed" }); continue; }
+    if (isSample(id) && id - 32 >= (opt.slots ?? SMP.SLOTS)) { out.skipped.push({ id, why: "noSlot" }); continue; }
     try {
       if (isSample(id)) await smpWrite(rq, id - 32, d, (n) => progress((done += n) / total));
       else await bkWrite(rq, id, d, (n) => progress((done += n) / total));
       out.written.push(id);
     } catch (e) {
+      if (isSample(id) && !(e instanceof DeviceError) && /no answer/.test(e.message)) { out.failed.push({ id, why: "noAnswer" }); continue; }
       if (e.key === "playing" || e.key === "showMode" || e.key === "busyNow" || !(e instanceof DeviceError)) { e.result = out; e.at = id; throw e; }
       if (e.key === "firmwareOld") out.skipped.push({ id, why: "notHere" });
       else out.failed.push({ id, why: e.key === "invalid" ? "refused" : "write" });
     }
   }
   return out;
+}
+
+// USER on the unit this goes to (Core 2684590). 1.0 (banks 52..): an older file's 6 / 7 brought over, slot k staying k, over
+// what the unit has (its USER 33.. stay; a bank the file has empty empties its 16 slots, as restoring it did on 0.9);
+// 6 / 7 never sent (refused); a bank listed empty written as 24 empty records (the firmware takes 3840 B only); a bank this
+// unit lacks (an SMK-37's 58..61 on an FM-1) skipped. 0.9 (Core, same commit): a 1.0 file's banks 52/53 brought back to 6/7
+// (U01-U32, ver 1, no pattern); a bank holding U33.. said ("noSlot"); a 1.0 file with no USER sound leaves 0.9's USER as it is
+// (its 6/7 are empty: never sent).
+async function usersFor(rq, want, out) {
+  const has = (id) => want.has(id) && want.get(id).length;
+  if (![6, 7].some((id) => want.has(id)) && ![...want.keys()].some(isUserBank2)) return;
+  const items = await bkList(rq), lay = userLayout(items);
+  if (lay.v !== 2) {
+    const v2 = [...want.keys()].filter(isUserBank2).sort((a, b) => a - b);
+    if (!v2.length) return;
+    const r32 = new Array(32).fill(null);                      // (slot k of a 1.0 file: bank 52 + k/24, record k%24)
+    for (const id of v2) {
+      decodeUpBank2(want.get(id)).forEach((r, i) => { const k = (id - UP2.OBJ0) * UP2.NSLOT + i; if (r && k < 32) r32[k] = { ...r, seq: null }; });
+      if (decodeUpBank2(want.get(id)).some((r, i) => r && (id - UP2.OBJ0) * UP2.NSLOT + i >= 32)) out.skipped.push({ id, why: "noSlot" });
+      want.delete(id);
+    }
+    want.delete(6); want.delete(7);
+    if (r32.some(Boolean)) { want.set(6, encodeUpBank(r32.slice(0, 16), null)); want.set(7, encodeUpBank(r32.slice(16), null)); }
+    return;
+  }
+  if ([6, 7].some(has) && ![...want.keys()].some((id) => isUserBank2(id) && has(id))) {
+    const cur = [];
+    for (const id of [UP2.OBJ0, UP2.OBJ0 + 1]) { const it = items.find((x) => x.id === id); cur.push(...decodeUpBank2(it && it.len ? await bkRead(rq, it) : null)); }
+    for (const [b, id] of [[0, 6], [1, 7]]) if (want.has(id)) decodeUpBank(want.get(id)).forEach((r, k) => { cur[b * 16 + k] = r; });
+    want.set(UP2.OBJ0, encodeUpBank2(cur.slice(0, 24))); want.set(UP2.OBJ0 + 1, encodeUpBank2(cur.slice(24, 48)));
+  }
+  want.delete(6); want.delete(7);
+  for (const id of [...want.keys()].filter(isUserBank2)) {
+    if (!lay.ids.includes(id)) { if (has(id)) out.skipped.push({ id, why: "noSlot" }); want.delete(id); }
+    else if (!want.get(id).length) want.set(id, new Uint8Array(UP2.BANK));
+  }
 }
 
 // "Move to another unit" (Jim 2026-12-08: set it up on the FM-1, play it on the SMK-37): what another unit's capture

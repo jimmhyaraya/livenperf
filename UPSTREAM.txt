@@ -127,6 +127,22 @@ ui_draw.c     draw_columns        lnp_on_columns_top(),         the drums' colum
                                   lnp_on_columns(),             ACTION on TOOLS and USER
                                   lnp_on_user_cols()
 ui_draw.c     ui_draw             lnp_on_draw()                 the STAGE screen
+ui_input.c    panel_setup         lnp_wheel_setup() (lnp_smk.c) (1.0) the SMK-37: then the wheels, Snoop37's steps
+project.c     persist_t & co.     wcal (smk_wheel.h)            (1.0) the SMK-37: the wheels' calibration appended to
+                                                                the settings (older sizes read; a backup's not taken)
+main.c        smk_wheels          wcal_gen                      (1.0) a new calibration: the wheels start over
+project.c     sections_write      (none)                        (1.0) no project written (their sectors: the user presets')
+storage.c     enum, st_sector,    OBJ_UB0.. (upreset.c)         (1.0) the user presets' banks (144 / 240) where the
+              st_head, st_save3                                 projects were; a section's save does nothing (RAM only),
+                                                                its read finds none; SLOOP's banks read once; core.h
+                                                                taken when alone (UP_NBANK)
+ui_draw.c     graph_user          lnp_on_user_graph()           (1.0) USER > NAME: the name under edit in the list's place
+upreset.c     up_rec_t & co.      UP_VER 2, 24 a bank           (1.0) 160 B records (no pattern), up_boot brings 0.9's
+                                                                USER 1-32 over; "U144" labels
+editor.c      ed_bk_obj/commit,   lnp_bk.c 52..                 (1.0) SLOOP's banks 6, 7 and projects 2..5: none, refused
+              UP_LIST / UP_GET                                  (a 7-bit slot count; no pattern sent)
+ui_draw.c     batt_level          LNP_BT_L1..3 (lnp_ui.h)       (1.0) the battery's thresholds per board (the SMK-37's
+                                                                measured; the FM-1's as before)
 ui_menu.c     draw_menu           lnp_on_menu_draw(),           SETUP in the pages' frame (Jim N5); ABOUT's
                                   lnp_text_hugelton(),          umlaut in an ASCII font; the value at the right
                                   lnp_menu_value()

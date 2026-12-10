@@ -320,13 +320,13 @@ static void fz_seq_step(void)
     }
     if (r < 45) { cmdv(ED_BK_LIST, a, 0); return; }
     if (r < 48) {                                 /* GET of a random object */
-        uint32_t id = rn(2) ? rn(12) : 32 + rn(5), off = rn(2) ? 0 : rn(4096), cnt = 1 + rn(256);
+        uint32_t id = rn(2) ? rn(12) : rn(2) ? 32 + rn(5) : 52 + rn(7), off = rn(2) ? 0 : rn(4096), cnt = 1 + rn(256);
         n = 0; a[n++] = (uint8_t)id; n += put5(a + n, off); a[n++] = cnt & 127; a[n++] = (uint8_t)(cnt >> 7);
         cmdv(ED_BK_GET, a, n);
         return;
     }
-    if (r < 58) {                                 /* restore an object */
-        uint32_t id = rn(12);
+    if (r < 58) {                                 /* restore an object (52.., 1.0: the user presets' banks) */
+        uint32_t id = rn(4) ? rn(12) : 52u + rn(6);
         switch (id) {
         case 0: case 2: case 3: case 4: case 5:
             if (rn(3)) { proj_random((project_t *)raw); len = sizeof(project_t); }
@@ -334,11 +334,10 @@ static void fz_seq_step(void)
             if (id && rn(10) == 0) len = 0;
             break;
         case 1: persist_fill((persist_t *)raw); len = sizeof(persist_t); if (rn(2)) mutate(raw + 4, len - 4); break;
-        case 6: case 7: {
+        case 52: case 53: case 57: {                   /* (LIVEnPERF 1.0: the user presets' banks, lnp_bk.c) */
             up_bank_t *b = (up_bank_t *)raw;
             uint32_t i;
             rbytes(raw, sizeof *b, 1);
-            b->magic = UP_BANK_MAGIC; b->rsize = sizeof(up_rec_t); b->nslot = UP_PER_BANK;
             for (i = 0; i < UP_PER_BANK; i++)
                 if (rn(2)) { b->r[i].used = UP_USED; b->r[i].ver = UP_VER; b->r[i].engine = (uint8_t)rn(NENGINES); b->r[i].np = (uint8_t)(8 + rn(UP_PMAX - 7)); b->r[i].name[0] = 'A'; }
             len = rn(10) ? sizeof *b : 0;
@@ -518,15 +517,14 @@ static void flash_random(void)
         if (rn(10) == 0) len = rn(len + 1);
         st_put(obj, raw, len);
     }
-    for (i = 0; i < 2; i++) {                      /* the user preset banks */
+    for (i = 0; i < UP_NBANK; i++) {               /* the user preset banks (LIVEnPERF 1.0) */
         up_bank_t *b = (up_bank_t *)raw;
         uint32_t j;
         if (rn(3) == 0) continue;
         rbytes(raw, sizeof *b, 1);
-        b->magic = UP_BANK_MAGIC; b->rsize = sizeof(up_rec_t); b->nslot = UP_PER_BANK;
         for (j = 0; j < UP_PER_BANK; j++)
             if (rn(2)) { b->r[j].used = UP_USED; b->r[j].ver = UP_VER; b->r[j].engine = (uint8_t)rn(NENGINES); b->r[j].np = (uint8_t)(8 + rn(UP_PMAX - 7)); b->r[j].name[0] = (char)(32 + rn(95)); }
-        st_put(OBJ_UPRESET0 + i, raw, rn(10) ? sizeof *b : rn(sizeof *b));
+        st_put(OBJ_UB0 + i, raw, rn(10) ? sizeof *b : rn(sizeof *b));
     }
     if (rn(2)) {                                   /* the FM6 bank */
         fm6_bank_t *b = (fm6_bank_t *)raw;
@@ -833,7 +831,8 @@ static void round_trip(void)
         uint32_t sl = rn(4);
         project_save(sl);
         scramble_light();
-        int lost = rn(2);
+        int lost = 0;                               /* (LIVEnPERF 1.0: the sections live in RAM only, no flash copy) */
+        (void)rn(2);
         if (lost) proj_slot[sl].magic ^= 0xFFu;     /* (the RAM copy lost: from flash) */
         if (song.playing || transport_req) return;
         project_load(sl);

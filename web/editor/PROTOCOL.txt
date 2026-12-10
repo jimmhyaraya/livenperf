@@ -57,7 +57,7 @@ web/editor/test/layout.mjs compares the editor's offsets with lnp_song.c on ever
    from: {firmware, board, pcount, pe0}, sounds: [{name, kind 1 synth / 2 drums, engine: its NAME (DRUM for drums),
    np, p[np] (by count: the last 8 the engine's), pat? (a song sound's PAT bytes), seq? ({note[16], flags[16]}, a user
    preset's), needs? (what stays on the unit: USR1.., SYN kits, FM6 bank)}]}. On import the engine is found by name and
-   the values mapped by count to this firmware's P_COUNT (missing ones their default, P_AT 4133). A newer version is
+   the values mapped by count to this firmware's P_COUNT (missing ones their default, P_AT 2085; 4133 before 1.0). A newer version is
    refused. The unit's USER presets are backup objects 6 and 7 (upreset.c up_bank_t, 3,080 B: u32 "UPB1", u16 192,
    u16 16, 16 x up_rec_t {used 0xA5, ver 1, engine, np, name[12], int16 p[72], note[16], flags[16]}), written whole
    with BK_PUT (rc 3 playing, 6 SHOW, 2 a bank of another shape); the editor changes only the slots asked.

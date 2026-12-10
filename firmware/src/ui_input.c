@@ -1398,7 +1398,7 @@ UI_SMALL static void panel_setup(void)
     const panel_t old = panel;
     lcd_fill(0, 0, 240, 240, C_BLACK);
     draw_text_box(0, 10, 240, &FONT_S, "HARDWARE CALIBRATION", C_WHITE, 1);
-    draw_text_box(0, 30, 240, &FONT_S, "TEACH EACH BUTTON AND KNOB", C_GRAY, 1);
+    draw_text_box(0, 30, 240, &FONT_S, BOARD_SMK37 ? "BUTTONS, KNOBS, WHEELS" : "TEACH EACH BUTTON AND KNOB", C_GRAY, 1);   /* (LIVEnPERF 1.0) */
     while (fm1_in.buttons) {                             /* wait for OCT-/OCT+ release */
         fm1_wdt_feed();
         if (fm1_ms - t0 > SETUP_IDLE_MS)
@@ -1448,6 +1448,9 @@ UI_SMALL static void panel_setup(void)
         fm1_enc_take(e);
     }
     panel.magic = PANEL_MAGIC;
+#if BOARD_SMK37
+    lnp_wheel_setup();                                  /* LIVEnPERF 1.0: then the wheels (lnp_smk.c, Snoop37's steps) */
+#endif
     lcd_fill(0, 0, 240, 240, C_BLACK);
     layers_init();
     ui.force = 1;

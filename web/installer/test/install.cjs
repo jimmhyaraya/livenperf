@@ -109,6 +109,7 @@ function fakeMidi(cfg) {
 }
 
 const base = JSON.parse(fs.readFileSync(path.join(HERE, "packages.json"), "utf8"));
+const VRE = base.version.replace(/\./g, "\\.");
 const allOn = JSON.parse(JSON.stringify(base));
 for (const p of Object.values(allOn.models)) { p.enabled = true; if (p.warn) p.warn = "xiao"; }
 const offSmk = JSON.parse(JSON.stringify(base));
@@ -149,7 +150,9 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_909", 
     const f = await text(page, "#found");
     ok(/FM-1_015/.test(f) && /another firmware/.test(f) && await page.isDisabled("#go"), "factory FM-1: found, the model asked, Install off until chosen");
     await pick(page, "fm1");
-    ok(!(await page.isDisabled("#go")) && /Install LIVEnPERF 0\.9 on the FM-1/.test(await text(page, "#go")), "FM-1 chosen: Install LIVEnPERF 0.7 on the FM-1");
+    ok(!(await page.isDisabled("#go")) && new RegExp(`Install LIVEnPERF ${VRE} on the FM-1`).test(await text(page, "#go")), "FM-1 chosen: Install LIVEnPERF 0.7 on the FM-1");
+    await connect(page);
+    ok(await page.isChecked("input[name=model][value=fm1]") && !(await page.isDisabled("#go")), "Connect again, same unit: FM-1 stays chosen");
     await page.click("#go");
     await page.waitForSelector("#busy", { state: "visible", timeout: 20000 });
     const guard = await page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
@@ -285,7 +288,7 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_909", 
     await page.click("#lang");
     await connect(page);
     await pick(page, "fm1");
-    ok((await text(page, "h1")) === "Instalar LIVEnPERF" && /Instalar LIVEnPERF 0\.9 en el FM-1/.test(await text(page, "#go")) && /Encontrado/.test(await text(page, "#found")),
+    ok((await text(page, "h1")) === "Instalar LIVEnPERF" && new RegExp(`Instalar LIVEnPERF ${VRE} en el FM-1`).test(await text(page, "#go")) && /Encontrado/.test(await text(page, "#found")),
       "Spanish when chosen: titles, button, found");
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);
     ok(wide <= 390, `390 px: no sideways scroll (${wide})`);

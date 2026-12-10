@@ -195,6 +195,20 @@ await t("an older backup with SLOOP's projects (2-5): it opens, the projects are
   const r = await BK.restore(B.rq, m, ["gSounds", "gProjects", "gSongs", "gGlobal", "gSamples"]);
   assert.ok(![2, 3, 4, 5].some((id) => r.written.includes(id) || B.dev.objs.has(id)));
 });
+await t("an FM-1 backup on an SMK-37 (1 sample slot): USR2/USR3 skipped, never sent; a sample with no answer does not stop the rest", async () => {
+  const A = connect(); await smpWrite(A.rq, 0, testSample());
+  const m = BK.objectsOf(fileOf(await BK.capture(A.rq, null)));
+  assert.ok(m.has(33) && m.has(34));
+  const B = connect({ board: 1 });
+  const r = await BK.restore(B.rq, m, ["gSounds", "gSongs", "gGlobal", "gSamples"], () => {}, { slots: 1 });
+  assert.deepEqual(r.skipped.filter((x) => x.why === "noSlot").map((x) => x.id), [33, 34]);
+  assert.ok(r.written.includes(32) && r.written.includes(1) && r.failed.length === 0);
+  // a unit that does not answer for a sample slot: reported, the next one still written
+  const C = connect(); const send = C.dev.send.bind(C.dev);
+  C.dev.send = (d) => { if (d[4] === 14 || (d[4] === 11 && d[5] === 1)) return; send(d); };
+  const r2 = await BK.restore(C.rq, m, ["gSamples"]);
+  assert.ok(r2.failed.some((x) => x.id === 33 && x.why === "noAnswer") && r2.written.includes(32));
+});
 await t("restore: SHOW / playing stop it at once; nothing written after", async () => {
   const A = connect(); const m = BK.objectsOf(fileOf(await BK.capture(A.rq, null)));
   const B = connect(); B.dev.show = true;
@@ -295,7 +309,7 @@ await t("0.6: a song from before (np 71) to np 72 as the unit does: E1..E8 move 
   assert.equal(s.snd[0].p[62], 1062); assert.equal(s.snd[0].p[P_AT], P_AT_DEF);
   for (let k = 0; k < 8; k++) assert.equal(s.snd[0].p[64 + k], 1063 + k);
   assert.ok(!songToNp(s, 72), "once");
-  assert.deepEqual(atUnpack(P_AT_DEF), { sens: 5, dest: 2, amt: 32 }); assert.equal(atPack({ sens: 5, dest: 2, amt: 32 }), P_AT_DEF);
+  assert.deepEqual(atUnpack(P_AT_DEF), { sens: 5, dest: 2, amt: 16 }); assert.equal(atPack({ sens: 5, dest: 2, amt: 16 }), P_AT_DEF);
   assert.deepEqual(atUnpack(atPack({ sens: 10, dest: 4, amt: -64 })), { sens: 10, dest: 4, amt: -64 }); assert.equal(atPack({ sens: 10, dest: 4, amt: -64 }), -8192 + 4 * 16 + 10);
 });
 function emptySongFor() {
@@ -313,7 +327,7 @@ await t("sounds to share: a song's sound and USER presets out to a file and back
   assert.equal(f.format, "livenperf-sound"); assert.equal(f.sounds[0].engine, info.engines[2]); assert.equal(f.sounds[1].engine, "DRUM");
   const r = SF.readSoundFile(f, info);
   assert.equal(r.sounds.length, 2); assert.equal(r.sounds[0].engine, 2); assert.equal(r.sounds[1].engine, info.nengines);
-  assert.equal(r.sounds[0].p[62], p71[62]); assert.equal(r.sounds[0].p[63], 4133); assert.equal(r.sounds[0].p[64], p71[63]); assert.equal(r.sounds[0].p[71], p71[70]);
+  assert.equal(r.sounds[0].p[62], p71[62]); assert.equal(r.sounds[0].p[63], 2085); assert.equal(r.sounds[0].p[64], p71[63]); assert.equal(r.sounds[0].p[71], p71[70]);
   assert.deepEqual(r.sounds[0].pat, [60, 0x82, 0xC1]); assert.deepEqual(r.sounds[0].needs, ["USR1"]);
   // what it cannot take
   assert.throws(() => SF.readSoundFile({ ...f, version: 2 }, info), /soundNewer/);
@@ -394,5 +408,52 @@ await t("move to another unit: an FM-1's set and sounds onto an SMK-37; its fade
   // with the source's maps asked for: the FM-1's (factory) faders and pedals
   const plan2 = B.moveObjects(m, dst40, { maps: true });
   const g2 = decodeSetobj(plan2.m.get(40)); assert.notEqual(g2.ped[0], 7);
+});
+await t("1.0 USER 144/240: banks 52.. read/written; an old backup's 6/7 brought over (slot k stays k, U33.. kept); SMK banks 58.. skipped on an FM-1", async () => {
+  const P = await import("../js/proto.js"), B = await import("../js/backup.js"), SF = await import("../js/soundfile.js");
+  const rec = (name, e = 1) => ({ engine: e, np: 72, name, p: Array.from({ length: 72 }, (_, i) => i - 30), seq: null });
+  const a = connect({ board: 0, u2: true }), s = connect({ board: 1, u2: true });
+  assert.deepEqual(SF.userLayout(await P.bkList(a.rq)), { v: 2, ids: [52, 53, 54, 55, 56, 57], per: 24, slots: 144 });
+  assert.equal(SF.userLayout(await P.bkList(s.rq)).slots, 240);
+  assert.equal(SF.userLayout(await P.bkList(connect({ board: 0 }).rq)).v, 1);
+  // a record round trip, and the firmware's checks (a bad record: rc 2; SLOOP's 6 / 7 refused)
+  const b2 = SF.encodeUpBank2([rec("PAD"), null, rec("LEAD", 3)]);
+  await P.bkWrite(a.rq, 53, b2);
+  const got = SF.decodeUpBank2(await P.bkRead(a.rq, (await P.bkList(a.rq)).find((x) => x.id === 53)));
+  assert.equal(got[0].name, "PAD"); assert.equal(got[2].engine, 3); assert.equal(got[0].p[0], -30); assert.equal(got[1], null);
+  const bad = b2.slice(); bad[1] = 1; await assert.rejects(P.bkWrite(a.rq, 53, bad));
+  await assert.rejects(P.bkWrite(a.rq, 6, SF.encodeUpBank([rec("X")], null)));
+  // U33 (slot 32, bank 53 record 8) is the unit's; a 0.9 backup with USER 1 and USER 17 restored
+  await P.bkWrite(a.rq, 53, SF.encodeUpBank2([undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, rec("KEEP")], b2));
+  const old = new Map([[6, SF.encodeUpBank([rec("ONE")], null)], [7, SF.encodeUpBank([rec("SEVENTEEN")], null)]]);
+  const r = await B.restore(a.rq, old, ["gSounds"]);
+  assert.deepEqual(r.written, [52, 53]); assert.equal(r.failed.length, 0);
+  const u = SF.decodeUsers(SF.userLayout(await P.bkList(a.rq)), await Promise.all([52, 53, 54, 55, 56, 57].map(async (id) => { const it = (await P.bkList(a.rq)).find((x) => x.id === id); return it.len ? P.bkRead(a.rq, it) : null; })));
+  assert.equal(u.length, 144); assert.equal(u[0].name, "ONE"); assert.equal(u[16].name, "SEVENTEEN"); assert.equal(u[24], null); assert.equal(u[32].name, "KEEP");
+  assert.equal(SF.uLabel(143), "U144"); assert.equal(SF.uLabel(6), "U07");
+  // an SMK-37's backup (banks 52..61) onto an FM-1: 58.. with sounds said, not sent; an empty bank written as 24 empty records
+  await P.bkWrite(s.rq, 60, SF.encodeUpBank2([rec("SMKONLY")]));
+  const m = B.objectsOf(await B.capture(s.rq, await readInfo(s.rq)));
+  assert.ok(m.has(59) && !m.get(59).length);
+  const r2 = await B.restore(a.rq, m, ["gSounds"]);
+  assert.deepEqual(r2.skipped.map((x) => [x.id, x.why]), [[60, "noSlot"], [61, "noSlot"]]); assert.equal(r2.failed.length, 0);
+  assert.ok(r2.written.includes(57) && !r2.written.includes(6) && !r2.written.includes(58));
+});
+await t("a 1.0 backup on a 0.9 unit: 52/53 back to 6/7 (U01-U32), U33.. said; one with no USER leaves 0.9's USER", async () => {
+  const P = await import("../js/proto.js"), B = await import("../js/backup.js"), SF = await import("../js/soundfile.js");
+  const rec = (name) => ({ engine: 2, np: 72, name, p: new Array(72).fill(3), seq: null });
+  const old = connect({ board: 0 });
+  await P.bkWrite(old.rq, 7, SF.encodeUpBank([rec("MINE")], null));
+  const empty = new Map([[6, new Uint8Array(0)], [7, new Uint8Array(0)], ...[52, 53, 54, 55, 56, 57].map((id) => [id, new Uint8Array(0)])]);
+  const r0 = await B.restore(old.rq, empty, ["gSounds"]);
+  assert.deepEqual(r0.written, []); assert.equal(r0.failed.length + r0.skipped.length, 0);
+  assert.equal(SF.decodeUpBank(await P.bkRead(old.rq, (await P.bkList(old.rq)).find((x) => x.id === 7)))[0].name, "MINE");
+  const b53 = new Array(24).fill(null); b53[0] = rec("U25"); b53[9] = rec("U34");
+  const m = new Map([[6, new Uint8Array(0)], [7, new Uint8Array(0)], [52, SF.encodeUpBank2([rec("U01")])], [53, SF.encodeUpBank2(b53)], [54, new Uint8Array(0)]]);
+  const r = await B.restore(old.rq, m, ["gSounds"]);
+  assert.deepEqual(r.written, [6, 7]); assert.deepEqual(r.skipped.map((x) => [x.id, x.why]), [[53, "noSlot"]]); assert.equal(r.failed.length, 0);
+  const u = [6, 7].map(async (id) => SF.decodeUpBank(await P.bkRead(old.rq, (await P.bkList(old.rq)).find((x) => x.id === id))));
+  const [u6, u7] = await Promise.all(u);
+  assert.equal(u6[0].name, "U01"); assert.equal(u7[8].name, "U25"); assert.equal(u7[0], null);
 });
 console.log(`protocol: ${n} tests OK`);
