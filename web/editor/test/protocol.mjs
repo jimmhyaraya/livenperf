@@ -309,7 +309,7 @@ await t("0.6: a song from before (np 71) to np 72 as the unit does: E1..E8 move 
   assert.equal(s.snd[0].p[62], 1062); assert.equal(s.snd[0].p[P_AT], P_AT_DEF);
   for (let k = 0; k < 8; k++) assert.equal(s.snd[0].p[64 + k], 1063 + k);
   assert.ok(!songToNp(s, 72), "once");
-  assert.deepEqual(atUnpack(P_AT_DEF), { sens: 5, dest: 2, amt: 32 }); assert.equal(atPack({ sens: 5, dest: 2, amt: 32 }), P_AT_DEF);
+  assert.deepEqual(atUnpack(P_AT_DEF), { sens: 5, dest: 2, amt: 16 }); assert.equal(atPack({ sens: 5, dest: 2, amt: 16 }), P_AT_DEF);
   assert.deepEqual(atUnpack(atPack({ sens: 10, dest: 4, amt: -64 })), { sens: 10, dest: 4, amt: -64 }); assert.equal(atPack({ sens: 10, dest: 4, amt: -64 }), -8192 + 4 * 16 + 10);
 });
 function emptySongFor() {
@@ -327,7 +327,7 @@ await t("sounds to share: a song's sound and USER presets out to a file and back
   assert.equal(f.format, "livenperf-sound"); assert.equal(f.sounds[0].engine, info.engines[2]); assert.equal(f.sounds[1].engine, "DRUM");
   const r = SF.readSoundFile(f, info);
   assert.equal(r.sounds.length, 2); assert.equal(r.sounds[0].engine, 2); assert.equal(r.sounds[1].engine, info.nengines);
-  assert.equal(r.sounds[0].p[62], p71[62]); assert.equal(r.sounds[0].p[63], 4133); assert.equal(r.sounds[0].p[64], p71[63]); assert.equal(r.sounds[0].p[71], p71[70]);
+  assert.equal(r.sounds[0].p[62], p71[62]); assert.equal(r.sounds[0].p[63], 2085); assert.equal(r.sounds[0].p[64], p71[63]); assert.equal(r.sounds[0].p[71], p71[70]);
   assert.deepEqual(r.sounds[0].pat, [60, 0x82, 0xC1]); assert.deepEqual(r.sounds[0].needs, ["USR1"]);
   // what it cannot take
   assert.throws(() => SF.readSoundFile({ ...f, version: 2 }, info), /soundNewer/);

@@ -94,9 +94,9 @@ export function decodeSong(b, slot) {
   return s;
 }
 // a song stored with fewer parameters (np 71, before 0.6's P_AT) -> np (lnp_parts.c, by count as user presets): the first
-// np0 - 8 stay, the engine's 8 move to the end, the ones between take their default (P_AT 4133). The unit does the same
+// np0 - 8 stay, the engine's 8 move to the end, the ones between take their default (P_AT 2085; 4133 before 1.0). The unit does the same
 // when it writes a sound into the song; the editor does it before it puts a song's sound on the unit
-export const P_AT = 63, P_AT_DEF = 4133;
+export const P_AT = 63, P_AT_DEF = 2085;
 export function songToNp(s, np) {
   const np0 = s.np;
   if (!s.used || !(np0 < np)) return false;
@@ -111,7 +111,7 @@ export function songToNp(s, np) {
   return true;
 }
 // P_AT packed (lnp_core.h LNP_AT_*): SENS 0..10 (bits 0-3, 0 OFF) | DEST << 4 (0 OFF, 1 PITCH, 2 FILTER, 3 SHAPE, 4 VIBRATO) |
-// AMOUNT << 7, AMOUNT -64..63 in two's complement: -8192..8191, as v14 carries it (default 4133: SENS 5, FILTER, +32)
+// AMOUNT << 7, AMOUNT -64..63 in two's complement: -8192..8191, as v14 carries it (default 2085: SENS 5, FILTER, +16; 4133, +32, before 1.0)
 export const AT_DEST = ["OFF", "PITCH", "FILTER", "SHAPE", "VIBRATO"];
 export const atUnpack = (v) => ({ sens: Math.min(v & 15, 10), dest: Math.min((v >> 4) & 7, 4), amt: v >> 7 });
 export const atPack = (a) => clamp(a.sens, 0, 10) | (clamp(a.dest, 0, 4) << 4) | (clamp(a.amt, -64, 63) * 128);
