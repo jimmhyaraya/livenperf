@@ -675,6 +675,11 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
 }
 #endif
 
+#if LNP_TEST && !BOARD_SMK37   /* (LIVEnPERF 1.0.1, Jim 2026-12-10: the FM-1's -test fits again: no FM6 patches' or SYN */
+#define LNP_ED_KITS 0          /* kits' commands; tools/hil uses neither, backups keep both; the release has them) */
+#else
+#define LNP_ED_KITS 1
+#endif
 #include "editor_fm6.c"                               /* v9: the FM6 patches (68..71) */
 #include "editor_dsyn.c"                              /* v10: the SYN drum kits (72..76) */
 
@@ -694,11 +699,11 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         ed_send();
         return;
     }
-    if (ed_fm6_handle(cmd, a, na)) {                       /* v9: FM6 patches */
+    if (LNP_ED_KITS && ed_fm6_handle(cmd, a, na)) {                       /* v9: FM6 patches */
         ed_send();
         return;
     }
-    if (ed_dsyn_handle(cmd, a, na)) {                      /* v10: the SYN drum kits */
+    if (LNP_ED_KITS && ed_dsyn_handle(cmd, a, na)) {                      /* v10: the SYN drum kits */
         ed_send();
         return;
     }
