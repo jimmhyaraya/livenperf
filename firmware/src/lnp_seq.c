@@ -99,21 +99,28 @@ static uint32_t lnp_dmask(void)                    /* the drum lanes the steps m
     return lnp_fill_s != LNP_S_NONE && s + 4u >= lnp_fill_e && s < lnp_fill_e ? 0x0803u : 0xFFFFu;   /* (the fill's beat:
                                                          * the kicks and the crash only) */
 }
-/* TAP moved the clock: a track the jump took past steps, or back over them, plays the step it is in now, not the ones
- * skipped (no flam); a step back: the next on its grid. An arp running: its next note on the grid (QA C21-1, 1.0.1:
- * not after the grid it left, a gap of up to 3 steps) */
-static void lnp_resync_trk(void)
+/* TAP moved the clock by d units: a move under half a step leaves every track and arp as it is (its next step on its
+ * grid, a little early or late: no flam, no gap); a longer one, either way, takes each one onto the clock: the step the
+ * clock is in plays now if it is in its first quarter (a tap on the beat: its step), else the next one on its grid
+ * (QA C21-1, 1.0.1: not a wait of up to 2 steps after a step back, nor a step replayed 30 ms after it played) */
+static void lnp_resync_trk(int32_t d)
 {
-    uint32_t i, into, slen, abs;
+    uint32_t i, into, slen, abs, ad = (uint32_t)(d < 0 ? -d : d);
     for (i = 0; i < NTRK; i++)
         if (trk[i].seq_abs != SEQ_NONE) {
             abs = trk_grid(&trk[i], &into, &slen);
-            if (abs - trk[i].seq_abs + 1u > 2u)
-                trk[i].seq_abs = abs - 1u;
+            if (ad * 2u >= slen)
+                trk[i].seq_abs = into * 4u < slen ? abs - 1u : abs;
         }
-    for (i = 0; i < NPART; i++)
-        if (trk[i].p[P_AMODE] && trk[i].nheld)
-            trk[i].arp_new = 1;
+    for (i = 0; i < NPART; i++) {
+        track_t *t = &trk[i];
+        uint32_t div = (uint32_t)t->p[P_ARATE] % NDIV_SHORT;
+        if (!t->p[P_AMODE] || !t->nheld || t->arp_new)
+            continue;
+        abs = grid_at(div, swings(div) ? swing_units(t->p[P_ASWING], div_units(div)) : 0u, &into, &slen);
+        if (ad * 2u >= slen && div == t->arp_den)
+            t->arp_abs = into * 4u < slen ? abs - 1u : abs;
+    }
 }
 /* (1.0.1, Jim 2026-12-10) the background clock. Where the clock is in its bar (the bar from beat 0: QUANT's, lnp_six;
  * the song's bar is lnp_bar_e eighths, two of them whole beats) */
@@ -167,7 +174,7 @@ static void lnp_tap_apply(void)
             d += (int32_t)bar;
     }
     lnp_clk_add(d);
-    lnp_resync_trk();
+    lnp_resync_trk(d);
 }
 /* events_block, first: the clock goes on after STOP (lnp_bg); stopped with it running, PLAY waits for the next 1
  * (WAIT 1, then the transport starts on it), PLAY again or a STOP turns the clock off; a song loaded, or an external
