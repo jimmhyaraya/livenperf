@@ -439,4 +439,21 @@ await t("1.0 USER 144/240: banks 52.. read/written; an old backup's 6/7 brought 
   assert.deepEqual(r2.skipped.map((x) => [x.id, x.why]), [[60, "noSlot"]]); assert.equal(r2.failed.length, 0);
   assert.ok(r2.written.includes(57) && !r2.written.includes(6) && !r2.written.includes(58));
 });
+await t("a 1.0 backup on a 0.9 unit: 52/53 back to 6/7 (U01-U32), U33.. said; one with no USER leaves 0.9's USER", async () => {
+  const P = await import("../js/proto.js"), B = await import("../js/backup.js"), SF = await import("../js/soundfile.js");
+  const rec = (name) => ({ engine: 2, np: 72, name, p: new Array(72).fill(3), seq: null });
+  const old = connect({ board: 0 });
+  await P.bkWrite(old.rq, 7, SF.encodeUpBank([rec("MINE")], null));
+  const empty = new Map([[6, new Uint8Array(0)], [7, new Uint8Array(0)], ...[52, 53, 54, 55, 56, 57].map((id) => [id, new Uint8Array(0)])]);
+  const r0 = await B.restore(old.rq, empty, ["gSounds"]);
+  assert.deepEqual(r0.written, []); assert.equal(r0.failed.length + r0.skipped.length, 0);
+  assert.equal(SF.decodeUpBank(await P.bkRead(old.rq, (await P.bkList(old.rq)).find((x) => x.id === 7)))[0].name, "MINE");
+  const b53 = new Array(24).fill(null); b53[0] = rec("U25"); b53[9] = rec("U34");
+  const m = new Map([[6, new Uint8Array(0)], [7, new Uint8Array(0)], [52, SF.encodeUpBank2([rec("U01")])], [53, SF.encodeUpBank2(b53)], [54, new Uint8Array(0)]]);
+  const r = await B.restore(old.rq, m, ["gSounds"]);
+  assert.deepEqual(r.written, [6, 7]); assert.deepEqual(r.skipped.map((x) => [x.id, x.why]), [[53, "noSlot"]]); assert.equal(r.failed.length, 0);
+  const u = [6, 7].map(async (id) => SF.decodeUpBank(await P.bkRead(old.rq, (await P.bkList(old.rq)).find((x) => x.id === id))));
+  const [u6, u7] = await Promise.all(u);
+  assert.equal(u6[0].name, "U01"); assert.equal(u7[8].name, "U25"); assert.equal(u7[0], null);
+});
 console.log(`protocol: ${n} tests OK`);

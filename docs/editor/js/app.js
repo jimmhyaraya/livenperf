@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=e05491e6";
-import { Store } from "./store.js?v=e05491e6";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=e05491e6";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=e05491e6";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=e05491e6";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=e05491e6";
-import * as BK from "./backup.js?v=e05491e6";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName } from "./soundfile.js?v=e05491e6";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=e05491e6";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=e05491e6";
-import { FM6 } from "./fm6.js?v=e05491e6";
+import { STR } from "./i18n.js?v=4b2e16b4";
+import { Store } from "./store.js?v=4b2e16b4";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=4b2e16b4";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=4b2e16b4";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=4b2e16b4";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=4b2e16b4";
+import * as BK from "./backup.js?v=4b2e16b4";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName } from "./soundfile.js?v=4b2e16b4";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=4b2e16b4";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=4b2e16b4";
+import { FM6 } from "./fm6.js?v=4b2e16b4";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=e05491e6";
+import { SoundEditor, groupsFor } from "./sound.js?v=4b2e16b4";
 
 export const EDITOR_VERSION = "0.8.0";
 const $ = (id) => document.getElementById(id);

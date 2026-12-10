@@ -10,9 +10,9 @@
 //   52..61 (1.0) the USER banks: 24 x 160 B (52..57 FM-1, 52..61 SMK-37); 6 / 7 then empty and refused (soundfile.js UP2)
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps } from "./format.js?v=e05491e6";
-import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=e05491e6";
-import { UP2, isUserBank2, userLayout, decodeUpBank, decodeUpBank2, encodeUpBank2 } from "./soundfile.js?v=e05491e6";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps } from "./format.js?v=4b2e16b4";
+import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=4b2e16b4";
+import { UP2, isUserBank2, userLayout, decodeUpBank, decodeUpBank2, encodeUpBank, encodeUpBank2 } from "./soundfile.js?v=4b2e16b4";
 
 export const FORMAT = "livenperf-backup", VERSION = 2;
 const SONGS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);   // (41..49: S01-S27; App Developer)
@@ -116,12 +116,26 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
 // USER on the unit this goes to (Core 2684590). 1.0 (banks 52..): an older file's 6 / 7 brought over, slot k staying k, over
 // what the unit has (its USER 33.. stay; a bank the file has empty empties its 16 slots, as restoring it did on 0.9);
 // 6 / 7 never sent (refused); a bank listed empty written as 24 empty records (the firmware takes 3840 B only); a bank this
-// unit lacks (an SMK-37's 58..61 on an FM-1) skipped. 0.9: banks 52.. left to the firmware (begin rc 5: "notHere").
+// unit lacks (an SMK-37's 58..61 on an FM-1) skipped. 0.9 (Core, same commit): a 1.0 file's banks 52/53 brought back to 6/7
+// (U01-U32, ver 1, no pattern); a bank holding U33.. said ("noSlot"); a 1.0 file with no USER sound leaves 0.9's USER as it is
+// (its 6/7 are empty: never sent).
 async function usersFor(rq, want, out) {
   const has = (id) => want.has(id) && want.get(id).length;
   if (![6, 7].some((id) => want.has(id)) && ![...want.keys()].some(isUserBank2)) return;
   const items = await bkList(rq), lay = userLayout(items);
-  if (lay.v !== 2) return;
+  if (lay.v !== 2) {
+    const v2 = [...want.keys()].filter(isUserBank2).sort((a, b) => a - b);
+    if (!v2.length) return;
+    const r32 = new Array(32).fill(null);                      // (slot k of a 1.0 file: bank 52 + k/24, record k%24)
+    for (const id of v2) {
+      decodeUpBank2(want.get(id)).forEach((r, i) => { const k = (id - UP2.OBJ0) * UP2.NSLOT + i; if (r && k < 32) r32[k] = { ...r, seq: null }; });
+      if (decodeUpBank2(want.get(id)).some((r, i) => r && (id - UP2.OBJ0) * UP2.NSLOT + i >= 32)) out.skipped.push({ id, why: "noSlot" });
+      want.delete(id);
+    }
+    want.delete(6); want.delete(7);
+    if (r32.some(Boolean)) { want.set(6, encodeUpBank(r32.slice(0, 16), null)); want.set(7, encodeUpBank(r32.slice(16), null)); }
+    return;
+  }
   if ([6, 7].some(has) && ![...want.keys()].some((id) => isUserBank2(id) && has(id))) {
     const cur = [];
     for (const id of [UP2.OBJ0, UP2.OBJ0 + 1]) { const it = items.find((x) => x.id === id); cur.push(...decodeUpBank2(it && it.len ? await bkRead(rq, it) : null)); }
