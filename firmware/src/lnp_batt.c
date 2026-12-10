@@ -3,8 +3,16 @@
 /* (1.0, Jim 2026-12-09/10) the time left on the battery, from a measured discharge: {reading, minutes left} from full
  * down to where the reading stops falling (its last hour reads flat: under it, "<1H"). The SMK-37's, Jim's Pro
  * 2026-12-10 (SHOW, playing, ARP: 578 min); the FM-1's comes with its own curve (LNP_BT_N 0: the icon only) */
-#if BOARD_SMK37
+#if BOARD_SMK37 && LNP_ELITE                             /* (1.0.1) the SMK-37 Elite's own (build.py MODEL=elite): the */
+#define LNP_BT_N 8u                                      /* Pro's until its discharge is measured, then its rows here */
+static const uint16_t LNP_BT[LNP_BT_N][2] = {{651, 578}, {635, 456}, {618, 365}, {603, 304},
+                                              {589, 243}, {578, 152}, {566, 91}, {559, 60}};
+#elif BOARD_SMK37
 #define LNP_BT_N 8u
+static const uint16_t LNP_BT[LNP_BT_N][2] = {{651, 578}, {635, 456}, {618, 365}, {603, 304},
+                                              {589, 243}, {578, 152}, {566, 91}, {559, 60}};
+#elif defined(LNP_BT_FM1)                                /* (1.0.1) the FM-1's, once measured: its rows in place of these */
+#define LNP_BT_N 8u                                      /* (the Pro's, to build and test its screens: -DLNP_BT_FM1) */
 static const uint16_t LNP_BT[LNP_BT_N][2] = {{651, 578}, {635, 456}, {618, 365}, {603, 304},
                                               {589, 243}, {578, 152}, {566, 91}, {559, 60}};
 #else

@@ -75,6 +75,7 @@ seq.c         events_block        lnp_on_show_msg()             the Show channel
 seq.c         events_block        lnp_on_rmt_msg()              the MIDI remote: buttons, knobs, LEARN (0.5)
 seq.c         events_block        lnp_msrc = cable              USB or TRS, for the two above (USB gone: TRS holds)
 seq.c         events_block        lnp_on_ui_req()               REC's tap, the pedal's latch, on the audio side
+seq.c         events_block        lnp_bg_block()                (1.0.1) the clock running stopped: WAIT 1, CLOCK OFF
 seq.c         seq_stop            lnp_fill_s = ... = NONE       STOP cancels what waited for a one
 seq.c         ext_keys_block      lnp_on_ext_pad()              SMK-37 only: the pads' PLAY mode (scale / drums)
 seq.c         (end)               #include "lnp_seq.c"          the sequencer's hooks
@@ -153,7 +154,8 @@ ui_studio.c   drum_screen_input   lnp_on_drum_input(),          HOME a level up;
                                   lnp_drum_leave(),             sound; the kits skip USR4; SELECT stays in the
                                   lnp_kit_step()                GRID or in KIT <-> SOUND (QA C11-1, marked edit)
 ui_layers.c   tap_tempo           lnp_on_tap_tempo()            an external clock rules the tempo (RF-07)
-ui_input.c    ui_leds             lnp_show_leds()               Show lights only the stage buttons
+ui_input.c    ui_leds             lnp_on_leds()                 Show lights only the stage buttons; PLAY with
+                                                                the clock (1.0.1, was lnp_show_leds)
 ui_input.c    tracks_edit         lnp_on_tracks_knob()          TRACKS: KNOB 1 the sound, 3 the swing
 ui_input.c    edit_param          lnp_on_edit_param()           KNOB 4 ACTION; LIVEnPERF's pages' knobs
 ui_input.c    layer_tap           lnp_on_layer_tap(),           SEQ is the rhythm; the stage screen's taps; EDIT
@@ -318,6 +320,11 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     web/test_web.mjs (marked): SLOOP's editor (web/editor.html) keeps SLOOP's layout (P_E0 63, it names no device of
     72): its v7 and LIVE pro checks read core.h without P_AT, and check P_AT sits just before P_E0.
     (0.9) Its SLICER check: the mock keeps SLOOP's labels (SLCR PAT RATE DEPTH), params.c has MODE RHYTHM STEP AMOUNT.
+- (1.0.1, Jim 2026-12-10) the clock running stopped (TAP's background clock, lnp_seq.c lnp_bg): seq.c events_block
+  advances the clock and arp_tick takes the grid with song.playing || lnp_bg. panel.c lights_lvl LIGHTS_LOW by
+  default (a unit with saved settings keeps its own). hal/fm1_input.h and hal/smk_input.h: fm1_press_ms, the scan's
+  ms of the last press (TAP times the press, not the UI's frame; tests/hostsim.c, web/emu). hal/smk_input.h: fm1_led
+  2 = dim, smk_ledg and smk_glow (the dim LEDs lit smk_glow of the 16 ticks of a frame: LIGHTS 1-3).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

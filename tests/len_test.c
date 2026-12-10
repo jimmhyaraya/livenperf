@@ -203,6 +203,7 @@ int main(void)
     g = gated_blocks(t, 36, 0, 10, &r);
     check(g >= 10u * SB - 4u && !r, "plays: C1 sounds 10 steps in one go under the melody");
     transport_req = 2; block();
+    transport_req = 2; block();                         /* (1.0.1: a second STOP, the background clock off: PLAY at once) */
     for (n = 0; n < 40; n++) block();
     transport_req = 1; block();
     g = gated_blocks(t, 50, 4, 6, &r);

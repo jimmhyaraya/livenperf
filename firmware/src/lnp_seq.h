@@ -86,20 +86,25 @@ static volatile uint8_t lnp_mq_w, lnp_mq_r;
  * show): the pedal map's messages wait until LNP_BURST ms pass with none; two codes or more in that time, or two CCs
  * / NOTEs of the Show channel the map does not use (two numbers: an expression pedal is one), and the lot is dropped
  * (lnp_midi.c). The ms of the first one waiting,
- * of the last one, of the last CC / NOTE the map does not use; TAP's beat taken at its press (1), applied (2) */
+ * of the last one, of the last CC / NOTE the map does not use; the TAP pedal's press, its ms (taken on the message) */
 #define LNP_BURST 20u
 static volatile uint32_t lnp_mfirst, lnp_mlast, lnp_munm = 0x80000000u, lnp_mun_t = 0x80000000u;
 static volatile uint16_t lnp_mun_c = 0xFFFFu;           /* (the last CC / NOTE not mapped, its ms: two numbers, a burst) */
-static volatile uint8_t lnp_tq;
-static volatile uint32_t lnp_tq_beat, lnp_tq_pos;
+static volatile uint32_t lnp_tq_ms;
 /* phase 8 (the pedalboard, GLO > MIDI 5): which CCs (codes 0..127) and NOTEs (128 + n) of the Show channel are mapped
- * (lnp_midi.c lnp_ped_sync), LEARN taking any, the TAP's code (resynced here, on the message: no UI frame late), the
- * REC button's tap (lnp_rsq), the latch's note on / off for the audio side (lnp_lreq: 0x8000 | on << 14 | track << 8 |
- * note) */
+ * (lnp_midi.c lnp_ped_sync), LEARN taking any, the TAP's code (its ms taken on the message: no UI frame late), the
+ * latch's note on / off for the audio side (lnp_lreq: 0x8000 | on << 14 | track << 8 | note) */
 static volatile uint32_t lnp_pmap[8];
-static volatile uint8_t lnp_plearn, lnp_rsq;
+static volatile uint8_t lnp_plearn;
 static volatile uint16_t lnp_ptap = 0xFFFFu, lnp_lreq;
-static void lnp_resync(void);
+/* (1.0.1, Jim 2026-12-10) TAP and the background clock (lnp_seq.c, lnp_ui.c lnp_tap): lnp_bg the clock runs stopped
+ * too; lnp_w1 PLAY waits for the next 1; the song's bar in eighths and the tap's figure in sixteenths (lnp_poll); the
+ * UI's ask (lnp_tpq: 1 the pulse onto the nearest tap, 2 the bar onto lnp_tph units into it, 3 the same, the clock
+ * started; lnp_tpu the tap's units); lnp_bgx the clock off (a song loaded); lnp_bgev for the UI (1 WAIT 1, 2 CLOCK
+ * OFF) */
+static volatile uint8_t lnp_bg, lnp_w1, lnp_tpq, lnp_bgx, lnp_bgev, lnp_bar_e = 8, lnp_tapu = 4;
+static volatile uint32_t lnp_tph, lnp_tpu;
+static void lnp_bg_block(uint32_t n);
 /* the MIDI remote (Jim 2026-12-05, lnp_rmt.c, GLO > REMOTE): 25 controls, the 14 buttons in panel.c's order, KNOB
  * 1..4, SELECT, PRESETS, ALGORITHM (steps, as the FM-1's knobs), then FILTER, SPACE, DUST and PUNCH's effect (a value,
  * whatever the screen). Each a code as the pedal's (0..127 a CC, 0x81.. a NOTE, 0x80 OFF) and a channel (0: CONTROL's,

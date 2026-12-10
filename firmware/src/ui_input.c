@@ -280,8 +280,7 @@ UI_SMALL static void ui_leds(void)
     if (lights_lvl)                                /* menu LIGHTS: every button glows, the lit ones stay full */
         for (k = 0; k < NB; k++)
             led_put(bl, panel.btn[k], 1);
-    if (lnp_show)
-        lnp_show_leds(nl, dl);                     /* LIVEnPERF: Show lights only the stage buttons */
+    lnp_on_leds(nl, dl);                           /* LIVEnPERF: Show lights only the stage buttons (1.0.1: the clock) */
 #if BOARD_SMK37
     (void)c;
     lnp_smk_leds(nl, dl, bl);                      /* (LIVEnPERF, lnp_smk.c: the buttons on / off, the pads) */

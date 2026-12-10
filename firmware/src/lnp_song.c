@@ -162,10 +162,12 @@ _Static_assert(sizeof(lnp_song_t) * LNP_PER_BANK <= ST_PAYLOAD_MAX, "a bank fits
 _Static_assert(P_COUNT <= UP_PMAX, "song sound: P_COUNT");
 _Static_assert(OBJ_SONG0 + LNP_BANKS == OBJ_PATS && OBJ_PATS + 1 == OBJ_UB0, "the song banks, the patterns: storage.c");
 
-static const char *const LNP_SIG[] = {"4/4", "3/4", "2/4", "5/4", "6/8", "7/8", "12/8"};
+static const char *const LNP_SIG[] = {"4/4", "3/4", "2/4", "5/4", "6/8", "7/8", "12/8", "8/4", "5/8"};   /* (1.0.1: 8/4,
+                                                 * 5/8 after the others, the songs' indices kept) */
 #define LNP_NSIG (sizeof LNP_SIG / sizeof LNP_SIG[0])
-static const uint8_t LNP_SIGE[LNP_NSIG] = {8, 6, 4, 10, 6, 7, 12};   /* (v0.3) a bar in eighths; */
-static const uint8_t LNP_SIGC[LNP_NSIG] = {2, 2, 2, 2, 3, 2, 3};     /* the count-in clicks every c eighths */
+static const uint8_t LNP_SIGE[LNP_NSIG] = {8, 6, 4, 10, 6, 7, 12, 16, 5};   /* (v0.3) a bar in eighths; */
+static const uint8_t LNP_SIGC[LNP_NSIG] = {2, 2, 2, 2, 3, 2, 3, 2, 2};      /* the count-in clicks every c eighths (3:
+                                                 * compound, TAP's dotted beat) */
 /* v0.3 (Jim, the live functions): GLO > PLAY's QUANT (0 NOW, 1 1 BAR, 2 2 BARS, 3 4 BARS: a part or a song asked for
  * while playing comes on the bar the phrase ends on) and COUNT IN (0 OFF, 1 a bar of clicks before PLAY), with the set */
 static uint8_t lnp_quant, lnp_cin;
@@ -191,10 +193,12 @@ static uint32_t lnp_set_t0, lnp_gen;
 #define LNP_R0_SHOW 1u
 #define LNP_R0_TIPOFF 2u
 #define LNP_R0_GDONE 4u
+#define LNP_R0_TAP8 0x20u                               /* (1.0.1) TAP 8THS: 6/8, 12/8 tapped by eighths */
 #define LNP_R0_MK 0x80u
 #define LNP_R0_UP(r) ((uint32_t)(r) & LNP_R0_MK ? (uint32_t)(r) : (uint32_t)(r) | LNP_R0_MK | LNP_R0_GDONE)   /* (a set
                                                           * from before 1.0, marked: its guide stays seen) */
 #define LNP_R0_LR(r) (((r) >> 3) & 3u)                  /* (0.9.1, SMK) < > : 0 SONG/PAGE, 1 SONGS, 2 PAGES, 3 OFF */
+#define LNP_TAP8() ((lnp_set.rsv[0] & LNP_R0_TAP8) != 0u)
 /* (lnp_tips, lnp_gd: lnp_ui.h) */
 static const lnp_song_t *lnp_bank_xip[LNP_BANKS];
 /* (0.9, Jim 2026-12-08) the pattern bank: PAT patterns of up to 64 events (P01..P48), one storage object (OBJ_PATS),

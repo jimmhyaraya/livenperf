@@ -1139,8 +1139,8 @@ UI_SMALL static void lnp_cols_ped(void)
     draw_column(0, "ACT", LNP_PAN[lnp_pact], "", VAL(0u), -1, ICON_AUTO);
     lnp_code_lbl(val, m);
     draw_column(1, "CODE", val, "", VAL(1u), -1, ICON_AUTO);
-    draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
-    lnp_act_cols(3);
+    draw_column(2, "TAP", LNP_TAP8() ? "8THS" : "BEAT", "", VAL(2u), -1, ICON_AUTO);   /* (1.0.1: 6/8, 12/8 by */
+    lnp_act_cols(3);                                                                    /* eighths; REC's too) */
     return;
 }
 UI_SMALL static void lnp_cols_lib(void)
@@ -2213,6 +2213,11 @@ UI_SMALL static void lnp_knob_ped(uint32_t slot, int32_t steps) /* 8: ACTION, TY
     if (slot == 3u) {                                /* right: the next press on the Show channel; left: not */
         lnp_plearn = (uint8_t)(lnp_act_run ? !lnp_plearn && lnp_mch : steps > 0 && lnp_mch);   /* (SAVE: on / off) */
         ui_message(!lnp_mch ? "PEDAL CH: GLO 3" LNP_GLO_OF : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
+        return;
+    }
+    if (slot == 2u) {                                /* (1.0.1, Jim 2026-12-10) TAP in 6/8, 12/8: the dotted beat or */
+        lnp_set.rsv[0] = (uint8_t)((LNP_R0_UP(lnp_set.rsv[0]) & ~LNP_R0_TAP8) | (steps > 0 ? LNP_R0_TAP8 : 0u));
+        lnp_set_touch();                             /* the eighth (the count-in's clicks too) */
         return;
     }
     if (slot != 1u)

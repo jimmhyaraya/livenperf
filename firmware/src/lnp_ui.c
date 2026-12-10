@@ -622,11 +622,72 @@ UI_SMALL static void lnp_drum_leave(void)          /* off the drums: SLOOP's HOM
 }
 
 /* ------------------------------------------------------------- ui_layers.c --- */
-UI_SMALL static int lnp_on_tap_tempo(void)          /* an external clock rules the tempo (UX v0.2, RF-07) */
+/* (1.0.1, Jim 2026-12-10) TAP: a tap at ms now (the press's, not the UI frame's), by the song's figure (lnp_tapu). A
+ * burst (taps less than 2 s apart): a line fitted to its last 16 taps (least squares) gives the tempo from its 3rd tap
+ * (BPM in beats, 40-240) and the phase: its first tap the 1, each tap a figure on, the line's own time for it (an
+ * uneven tap weighs little). A tap off the line by more than 30 %: the line again from the last two; two in a row off
+ * by 15 % the same way, from the last three (the count goes on). A tap or two: the pulse onto the nearest figure, the 1 where it was; stopped with no clock, nothing. Three
+ * stopped: the background clock starts (lnp_seq.c lnp_tap_apply). An external clock rules the tempo (RF-07) */
+static uint32_t lnp_tp_t[16], lnp_tp_j, lnp_tap_t = 0x80000000u;   /* (lnp_tap_t: the last, REC's flash in Show) */
+static uint8_t lnp_tp_n, lnp_tp_dv;
+UI_SMALL static void lnp_tap(uint32_t now)
 {
-    if (!mclk_on())
-        return 0;
-    ui_message("EXT CLOCK");
+    uint32_t n = lnp_tp_n, j = lnp_tp_j, i, t0, x, y, sx = 0, sy = 0, sxx = 0, sxy = 0, u = lnp_tapu ? lnp_tapu : 4u,
+             uu = u * (BEAT_U / 4u), tpb = 2u * lnp_bar_e / u, run = song.playing || lnp_bg, p;
+    int32_t num, den, b16, a16, d;
+    if (mclk_on()) {
+        ui_message("EXT CLOCK");
+        return;
+    }
+    lnp_tap_t = fm1_ms;
+    if (n && now - lnp_tp_t[j & 15u] > 2000u)
+        n = 0;                                          /* a pause: a new burst */
+    if (n >= 2u) {
+        uint32_t iv = now - lnp_tp_t[j & 15u], m = (lnp_tp_t[j & 15u] - lnp_tp_t[(j + 1u - n) & 15u]) / (n - 1u),
+                 dv = iv * 100u > m * 115u ? 1u : iv * 100u < m * 85u ? 2u : 0u;
+        if (iv * 10u > m * 13u || iv * 10u < m * 7u)
+            n = 1;                                      /* off the line: again from the last two */
+        else if (dv && dv == lnp_tp_dv && n > 2u)
+            n = 2;                                      /* (two in a row off by 15 % the same way: a new tempo, the
+                                                         * line from the last three) */
+        lnp_tp_dv = (uint8_t)dv;
+    }
+    j = n ? j + 1u : 0u;
+    lnp_tp_t[j & 15u] = now;
+    n = n < 16u ? n + 1u : 16u;
+    lnp_tp_n = (uint8_t)n, lnp_tp_j = j;
+    lnp_tpu = uu;
+    if (n < 3u) {
+        if (run)
+            lnp_tpq = 1;
+        return;
+    }
+    t0 = lnp_tp_t[(j + 1u - n) & 15u];
+    for (i = 0; i < n; i++) {
+        x = i, y = lnp_tp_t[(j + 1u - n + i) & 15u] - t0;
+        sx += x, sy += y, sxx += x * x, sxy += x * y;
+    }
+    num = (int32_t)(n * sxy) - (int32_t)(sx * sy);
+    den = (int32_t)(n * sxx) - (int32_t)(sx * sx);
+    b16 = num * 16 / den;                               /* (ms x 16 a figure) */
+    if (b16 <= 0)
+        return;
+    a16 = ((int32_t)sy * 16 - b16 * (int32_t)sx) / (int32_t)n;   /* (the line at the series' first tap) */
+    song.g[G_BPM] = (int16_t)clamp((int32_t)((240000u * u + (uint32_t)b16 / 2u) / (uint32_t)b16), 40, 240);
+    ui.bpm_t = 40;
+    d = (int32_t)(now - t0) * 16 - a16;
+    p = (j + 1u - n) * 1024u + (uint32_t)(d > 0 ? d : 0) * 1024u / (uint32_t)b16;   /* (figures since the 1, x 1024) */
+    p %= (tpb ? tpb : 4u) * 1024u;
+    lnp_tph = (p >> 10) * uu + (p & 1023u) * (uu >> 10);
+    lnp_tpq = (uint8_t)(run ? 2u : 3u);
+}
+UI_SMALL static uint32_t lnp_press_ms(void)          /* a button's press, its ms (the input's scan, not the frame) */
+{
+    return fm1_ms - fm1_press_ms < 200u ? fm1_press_ms : fm1_ms;
+}
+UI_SMALL static int lnp_on_tap_tempo(void)          /* (SLOOP's tap_tempo: LIVEnPERF's, above) */
+{
+    lnp_tap(lnp_press_ms());
     return 1;
 }
 
@@ -732,8 +793,7 @@ UI_SMALL static uint32_t lnp_on_rec_tap(uint32_t pressed)
             lnp_knob_pat(0u, arp_prec ? -1 : 1);         /* (0.9) ARP PAT: REC as KNOB 1 */
             ui.force = 1;
         } else {
-            tap_tempo();
-            lnp_rsq = 1;
+            lnp_tap(lnp_press_ms());
         }
     }
     (void)holds_input;

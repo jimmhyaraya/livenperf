@@ -356,6 +356,8 @@ def main():
     PRODUCT = fm1pkg_make.BOARDS[BOARD][2]
     if model != "pro":              # another model name: identity, loader and update record (fm1_cc.h SMK_MODEL)
         BOARD_DEFS[BOARD] = [*BOARD_DEFS[BOARD], f'-DSMK_MODEL="{MODELS[model]}"']
+        if model == "elite":        # (1.0.1) its own battery table (lnp_batt.c LNP_ELITE)
+            BOARD_DEFS[BOARD] = [*BOARD_DEFS[BOARD], "-DLNP_ELITE=1"]
         PRODUCT = PRODUCT.replace(MODELS["pro"], MODELS[model])
         BOARD_PREFIX[BOARD] = BOARD_PREFIX[BOARD].replace(MODELS["pro"], MODELS[model])
         stem += "-" + model

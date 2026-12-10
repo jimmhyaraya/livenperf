@@ -1742,7 +1742,7 @@ static void arp_tick(track_t *t, uint32_t adv)
         t->arp_new = 0;
         return;
     }
-    if (song.playing) {
+    if (song.playing || lnp_bg) {                   /* (LIVEnPERF 1.0.1: stopped, on the background clock's grid) */
         abs = grid_at(div, swings(div) ? swing_units(t->p[P_ASWING], u) : 0u, &into, &slen);
         if (t->arp_new) {
             t->arp_new = 0;
@@ -3380,6 +3380,7 @@ static void events_block(uint32_t n)
         seq_out_all_off();
         mo_any = 0;
     }
+    lnp_bg_block(n);                                  /* (LIVEnPERF 1.0.1: the background clock, WAIT 1; lnp_seq.c) */
     if (transport_req == 1u || transport_req == 3u) {
         uint32_t ext = transport_req == 3u;         /* a MIDI START: the master counts; cut a count-in short */
         transport_req = 0;
@@ -3676,7 +3677,7 @@ static void events_block(uint32_t n)
     roll_block(adv);
     for (i = 0; i < NPART; i++)
         arp_tick(&trk[i], adv);
-    if (song.playing) {
+    if (song.playing || lnp_bg) {                   /* (LIVEnPERF 1.0.1: the background clock, stopped too) */
         song.tick++;
         clk_pos += adv;
         while (clk_pos >= BEAT_U) {

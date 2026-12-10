@@ -70,11 +70,8 @@ UI_SMALL static void lnp_midi_poll(void)
         }
         e = lnp_mfirst - LNP_BURST;                      /* (a CC / NOTE not mapped from LNP_BURST before the first) */
         burst |= n && lnp_munm - e <= fm1_ms - e;
-        if (burst) {
-            lnp_tq = 0;
+        if (burst)
             ui_message("MIDI BURST IGNORED");
-        } else if (lnp_tq == 1u)
-            lnp_tq = 2;
     }
     while (lnp_mq_r != w) {
         uint32_t e = lnp_mq[lnp_mq_r % LNP_MQ], c = (e >> 7) & 0xFFu, v = e & 0x7Fu, a, m;
@@ -148,7 +145,7 @@ UI_SMALL static void lnp_midi_poll(void)
             else if (a <= LNP_PA_SCNU)
                 lnp_scene_step(a == LNP_PA_SCNU ? 1 : -1);
             else if (a == LNP_PA_TAP)
-                tap_tempo();
+                lnp_tap(lnp_tq_ms);                      /* (its press's ms: the burst filter held it) */
             else if (a <= LNP_PA_SNDU)
                 lnp_snd_step(a == LNP_PA_SNDU ? 1 : -1);
             else if (a == LNP_PA_LATCH)
@@ -166,8 +163,15 @@ UI_SMALL static void lnp_midi_poll(void)
 UI_SMALL static void lnp_qpoll(void)
 {
     int32_t d;
-    lnp_ci_e = lnp_cin ? LNP_SIGE[lnp_sig_now % LNP_NSIG] : 0u;   /* (seq.c: the count-in's bar) */
-    lnp_ci_c = LNP_SIGC[lnp_sig_now % LNP_NSIG];
+    {   /* (seq.c: the count-in's bar, its clicks; 1.0.1: the background clock's bar, TAP's figure, Jim 2026-12-10: a
+         * beat of x/4, a dotted beat of 6/8 and 12/8 (or an eighth, GLO > PEDAL MAP's TAP 8THS, the count-in's clicks
+         * too), an eighth of 5/8 and 7/8) */
+        uint32_t g = lnp_sig_now % LNP_NSIG, e = LNP_SIGE[g], c = LNP_SIGC[g];
+        lnp_bar_e = (uint8_t)e;
+        lnp_tapu = (uint8_t)(c == 3u ? (LNP_TAP8() ? 2u : 6u) : e & 1u ? 2u : 4u);
+        lnp_ci_e = lnp_cin ? e : 0u;
+        lnp_ci_c = c == 3u && LNP_TAP8() ? 1u : c;
+    }
     if (lnp_qsong && lnp_cue == LNP_NONE)
         lnp_qsong = 0;
     if (lnp_qscn == LNP_NONE && !lnp_qsong)
@@ -226,6 +230,10 @@ UI_SMALL static void lnp_poll(void)
         if (brw && !brw_was && lnp_lib_pos && lnp_lib_trk == song.sel && lnp_lib_song == lnp_cur && !is_drum(TSEL))
             preset_go(lnp_lib_pos - 1u);
         brw_was = (uint8_t)brw;
+    }
+    if (lnp_bgev) {                                      /* (1.0.1: the background clock, seq.c's side) */
+        ui_message(lnp_bgev == 1u ? "WAIT 1" : "CLOCK OFF");
+        lnp_bgev = 0;
     }
     lnp_midi_poll();
     lnp_rmt_poll();

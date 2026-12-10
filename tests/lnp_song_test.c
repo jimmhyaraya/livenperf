@@ -83,6 +83,98 @@ static void open_page(uint8_t graph)
     frames(2);
 }
 
+/* (1.0.1, Jim 2026-12-10) TAP: the line through the burst's taps, by the song's figure; the 1 at its first tap */
+static uint32_t tap_series(uint32_t t0, const int32_t *iv, uint32_t n)   /* taps at t0, then iv[i] ms apart */
+{
+    uint32_t i, t = t0;
+    lnp_tap(t);
+    for (i = 0; i < n; i++)
+        lnp_tap(t += (uint32_t)iv[i]);
+    return t;
+}
+static void t_tap(void)
+{
+    static int32_t ob[2u * 64u];
+    static const int32_t EVEN[2] = {500, 500}, JIT[7] = {560, 440, 545, 470, 560, 440, 520},   /* (QA: +-60 ms in 8) */
+                         CHG[7] = {500, 500, 500, 400, 400, 400, 400}, DOT[3] = {600, 600, 600}, E8[6] = {250, 250, 250,
+                                                                                                     250, 250, 250};
+    uint32_t uu = BEAT_U, t;
+    song.playing = 0, lnp_bg = 0, lnp_w1 = 0, lnp_tpq = 0, song.g[G_SYNC] = 0;
+    lnp_sig_now = 0, lnp_set.rsv[0] &= (uint8_t)~LNP_R0_TAP8;
+    frames(1);
+    CHECK(lnp_tapu == 4u && lnp_bar_e == 8u, "TAP: 4/4, a beat a tap");
+    lnp_tap(100000u);
+    lnp_tap(100500u);
+    CHECK(!lnp_tpq && !lnp_bg, "TAP: two taps stopped, no clock: nothing");
+    lnp_tap(101000u);
+    CHECK(song.g[G_BPM] == 120 && lnp_tpq == 3u, "TAP: the third: 120 BPM, the clock asked to start (%d, %u)", song.g[G_BPM],
+          lnp_tpq);
+    CHECK(lnp_tph + 2000u >= 2u * uu && lnp_tph <= 2u * uu + uu / 10u, "TAP: the third tap is beat 3 of the bar (%u)",
+          (unsigned)(lnp_tph * 100u / uu));
+    mix_block(ob, CTL);
+    CHECK(lnp_bg && !song.playing, "TAP: the background clock runs");
+    lnp_tpq = 0;
+    t = tap_series(110000u, JIT, 7);
+    CHECK(song.g[G_BPM] >= 118 && song.g[G_BPM] <= 122, "TAP: 8 taps +-60 ms around 500: the line, 120 (%d)", song.g[G_BPM]);
+    CHECK(lnp_tpq == 2u, "TAP: the clock running: the bar's phase asked");
+    t = tap_series(120000u, CHG, 7);
+    CHECK(song.g[G_BPM] >= 148 && song.g[G_BPM] <= 152, "TAP: 500 ms then 400 ms: off the line, 150 from the new taps (%d)",
+          song.g[G_BPM]);
+    CHECK(lnp_tph + uu / 20u >= 3u * uu && lnp_tph <= 3u * uu + uu / 10u, "TAP: 8 taps: the count goes on (tap 8: beat 4, %u)",
+          (unsigned)(lnp_tph * 100u / uu));
+    lnp_tpq = 0;
+    lnp_tap(t + 2500u);
+    CHECK(lnp_tpq == 1u && song.g[G_BPM] >= 148, "TAP: a tap alone after a pause: the pulse only, the tempo kept");
+    lnp_sig_now = 4;                                    /* 6/8: a dotted beat a tap, BPM in beats */
+    frames(1);
+    tap_series(130000u, DOT, 3);
+    CHECK(lnp_tapu == 6u && song.g[G_BPM] == 150, "TAP: 6/8, dotted beats 600 ms apart: 150 BPM (%d)", song.g[G_BPM]);
+    CHECK(lnp_tph % (3u * uu) + uu / 20u >= 3u * uu / 2u && lnp_tph % (3u * uu) <= 3u * uu / 2u + uu / 10u,
+          "TAP: 6/8, the 4th tap: bar 2's second dotted beat (%u)", (unsigned)(lnp_tph * 100u / uu));
+    lnp_set.rsv[0] |= LNP_R0_TAP8;                      /* TAP 8THS: eighths 250 ms apart, 120 */
+    frames(1);
+    tap_series(140000u, E8, 3);
+    CHECK(lnp_tapu == 2u && song.g[G_BPM] == 120 && lnp_ci_c == 1u, "TAP 8THS: 6/8 by eighths: 120 (%d), the count-in too",
+          song.g[G_BPM]);
+    lnp_set.rsv[0] &= (uint8_t)~LNP_R0_TAP8;
+    lnp_sig_now = 5;                                    /* 7/8: eighths */
+    frames(1);
+    tap_series(150000u, E8, 6);
+    CHECK(lnp_tapu == 2u && lnp_bar_e == 7u && song.g[G_BPM] == 120, "TAP: 7/8, eighths 250 ms apart: 120 (%d)",
+          song.g[G_BPM]);
+    CHECK(lnp_tph % (7u * uu / 2u) >= 3u * uu - uu / 20u && lnp_tph % (7u * uu / 2u) <= 3u * uu + uu / 10u,
+          "TAP: 7/8, the 7th tap is the bar's last eighth (%u)", (unsigned)(lnp_tph * 100u / uu));
+    lnp_sig_now = 7;                                    /* 8/4, 5/8: added after the others */
+    frames(1);
+    CHECK(lnp_tapu == 4u && lnp_bar_e == 16u && !strcmp(LNP_SIG[7], "8/4") && !strcmp(LNP_SIG[8], "5/8"),
+          "TAP: 8/4, a beat a tap, 16 eighths");
+    lnp_sig_now = 8;
+    frames(1);
+    CHECK(lnp_tapu == 2u && lnp_bar_e == 5u, "TAP: 5/8, eighths");
+    song.g[G_SYNC] = 1, mclk.alive = 1, mclk.last_ms = fm1_ms;
+    lnp_tpq = 0;
+    lnp_tap(160000u);
+    CHECK(!lnp_tpq && !strcmp(ui.msg, "EXT CLOCK"), "TAP with an external clock: EXT CLOCK, nothing asked");
+    song.g[G_SYNC] = 0, mclk.alive = 0;
+    lnp_sig_now = 0;
+    frames(1);
+    lnp_bgx = 1;
+    mix_block(ob, CTL);
+    CHECK(!lnp_bg, "TAP: a song loaded, the clock off");
+    lnp_tpq = 0, lnp_bgev = 0;
+    {   /* (1.0.1, Jim: LINK with the parts hidden) PART LINK is on the song's level then, its LNK 1-3 the song's */
+        uint8_t po = lnp_parts_on;
+        lnp_parts_on = 0;
+        lnp_open_graph(GR_LSCNL);
+        CHECK(cur_page()->graph == GR_LSCNL && lnp_level(cur_page()) == 2u, "LINK, the parts hidden: on the song's level");
+        lnp_parts_on = 1;
+        CHECK(lnp_level(cur_page()) == 3u, "LINK, the parts shown: on the parts' level");
+        lnp_parts_on = po;
+        lnp_stage = 1;
+        frames(2);
+    }
+}
+
 int main(void)
 {
     int16_t keep[NTRK][P_COUNT];
@@ -508,7 +600,8 @@ int main(void)
             while (fm1_ms - t0 < 500u)
                 frames(1);
         }
-        CHECK(song.g[G_BPM] >= 115 && song.g[G_BPM] <= 122, "Show: REC taps ~120 BPM (the harness: 16 ms frames) (%d, was %u)", song.g[G_BPM], bpm);
+        CHECK(song.g[G_BPM] * 4 >= 115 * lnp_tapu && song.g[G_BPM] * 4 <= 122 * lnp_tapu,   /* (1.0.1: in the song's figure) */
+              "Show: REC taps ~120 BPM (the harness: 16 ms frames) (%d, was %u, figure %u)", song.g[G_BPM], bpm, lnp_tapu);
         press(B_PLAY);
         frames(10);
         press(B_SAVE);
@@ -1056,7 +1149,8 @@ int main(void)
                 frames(1);
         }
         CHECK(!song.rec && !rec_wait, "rehearsal: REC records nothing");
-        CHECK(song.g[G_BPM] >= 143 && song.g[G_BPM] <= 155, "rehearsal: REC taps ~150 BPM (%d, was %u)", song.g[G_BPM], bpm);
+        CHECK(song.g[G_BPM] * 4 >= 143 * lnp_tapu && song.g[G_BPM] * 4 <= 155 * lnp_tapu,
+              "rehearsal: REC taps ~150 BPM (%d, was %u, figure %u)", song.g[G_BPM], bpm, lnp_tapu);
         song.sel = TRK_DRUM;
         open_page(GR_TRK);
         press(B_EDIT);
@@ -1845,7 +1939,7 @@ int main(void)
     {                                                    /* phase 4: the Show channel (GLO > MIDI 4) */
         static int32_t ob[2u * 64u];
         int16_t bpm0;
-        uint32_t i0;
+        uint32_t i0, sig0;
 #define LNP_MIN(st, d1, d2) do { midi_in_q[mi_w % MQ] = ((st) >> 4) | (uint32_t)(st) << 8 | (uint32_t)(d1) << 16 | \
                                  (uint32_t)(d2) << 24; mi_w++; mix_block(ob, CTL); frames(3); } while (0)
         mi_r = mi_w;
@@ -1891,7 +1985,8 @@ int main(void)
             LNP_MIN(0xB4u, 24, 0);                       /* (let go: the next press counts) */
             fm1_ms += 436u;                              /* (+ 6 frames: 532 ms) */
         }
-        CHECK(song.g[G_BPM] >= 105 && song.g[G_BPM] <= 120, "CC 24: tap tempo (%d, was %d)", song.g[G_BPM], bpm0);
+        CHECK(song.g[G_BPM] * 4 >= 105 * lnp_tapu && song.g[G_BPM] * 4 <= 120 * lnp_tapu, "CC 24: tap tempo (%d, was %d)",
+              song.g[G_BPM], bpm0);
         lnp_knob(GR_LMIDI, 0, -1);                       /* PC OFF: the tracks' again */
         LNP_MIN(0xC4u, 0, 0);
         CHECK(lnp_cur == lnp_set.slot[1], "PC OFF: the set does not move");
@@ -1963,15 +2058,22 @@ int main(void)
             fm1_ms += 200;
             LNP_MIN(0x94u, 36, 100);
             CHECK(!lnp_mute, "NOTE 36 again: the sound back");
-            song.playing = 1;                            /* TAP: the transport onto the beat */
+            song.playing = 1;                            /* TAP: the transport onto the beat (4/4: a tap a beat) */
+            sig0 = lnp_sig_now, lnp_sig_now = 0;
+            fm1_ms += 3000;                              /* (a new burst: a tap alone moves the pulse only) */
+            frames(1);
             clk_beat = 9, clk_pos = BEAT_U * 3u / 4u;
             LNP_MIN(0xB4u, 24, 127);
+            mix_block(ob, CTL);                          /* (the audio side takes TAP's ask) */
             CHECK(clk_beat == 10u && clk_pos < BEAT_U / 4u, "TAP late in a beat: on to the next (%u, %u)", (unsigned)clk_beat,
                   (unsigned)(clk_pos * 100u / BEAT_U));
             LNP_MIN(0xB4u, 24, 0);                       /* (let go) */
+            fm1_ms += 200;                               /* (past the pedal's debounce) */
             clk_pos = BEAT_U / 5u;
             LNP_MIN(0xB4u, 24, 127);
-            CHECK(clk_beat == 10u && clk_pos < BEAT_U / 5u, "TAP early in a beat: back to it (%u)", (unsigned)clk_beat);
+            mix_block(ob, CTL);
+            CHECK(clk_beat == 10u && clk_pos < BEAT_U / 5u, "TAP early in a beat: back to it (%u, %u, %s)", (unsigned)clk_beat, (unsigned)(clk_pos * 100u / BEAT_U), ui.msg);
+            lnp_sig_now = sig0;
             song.playing = 0;
             frames(2);
             knob_accel_off = 1;                          /* (0.5: CODE, one knob: OFF, C0..127, N1..127) */
@@ -2151,7 +2253,7 @@ int main(void)
                     lnp_on_show_msg(0xB0u, 15u, a, 127u);
                 frames(3);
                 CHECK(lnp_cur == c0 && lnp_scene == sc0 && lnp_tsnd[0] == sn0 && !lnp_latch && !lnp_mute && !lnp_pon &&
-                          !lnp_drop && lnp_end_s == LNP_S_NONE && !lnp_tq,
+                          !lnp_drop && lnp_end_s == LNP_S_NONE && !lnp_tpq,
                       "burst (%u): CC 0..63 at once, nothing acts", (unsigned)k);
                 CHECK(strcmp(ui.msg, "MIDI BURST IGNORED") == 0, "burst (%u): said (%s)", (unsigned)k, ui.msg);
                 fm1_ms += 200;
@@ -2554,6 +2656,7 @@ int main(void)
             c += lnp_used(o) != 0;
         CHECK(lnp_set.n == 0 && lnp_cur == LNP_NONE && c == 0 && nset, "after it: no set, no song (%u, %u)", lnp_set.n, c);
     }
+    t_tap();
     printf("lnp_song: %s (%u songs, set of %u, %u erases)\n", fails ? "FAILED" : "ok", (unsigned)LNP_SONGS,
            (unsigned)lnp_set.n, (unsigned)fl_erases);
     return fails ? 1 : 0;

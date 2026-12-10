@@ -128,7 +128,7 @@ int main(void)
     midi(0xB4u, 112u, 127u);
     midi(0xB4u, 112u, 0u);
     frames(3);
-    CHECK(song.playing || transport_req, "CONTROL 5: CC 112 on channel 5 plays");
+    CHECK(song.playing || transport_req || lnp_w1, "CONTROL 5: CC 112 on channel 5 plays (1.0.1: or waits for the 1)");
     midi(0xB4u, 112u, 127u);
     midi(0xB4u, 112u, 0u);
     frames(3);

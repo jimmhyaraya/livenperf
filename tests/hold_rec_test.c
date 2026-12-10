@@ -42,6 +42,7 @@ static void reset(uint32_t ti, int voice)
     if (voice >= 0) trk[ti].p[P_VOICE] = (int16_t)voice;
     trk[ti].p[P_SLEN] = 16;
     song.sel = (uint8_t)ti;
+    lnp_bg = lnp_w1 = 0;                                /* (1.0.1: no background clock from the take before) */
     blk = 0;
 }
 

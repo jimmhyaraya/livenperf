@@ -343,6 +343,8 @@ static void web_btn_merge(void)                          /* (fm1_input.h: a butt
 {
     uint32_t m = web_btn | fm1_remote_btn, old = fm1_in.buttons;
     edges_btn |= m & ~old;
+    if (m & ~old)
+        fm1_press_ms = fm1_ms;                           /* (1.0.1: TAP's press, as the input's scan has it) */
     fm1_in.buttons = m;
 }
 EXPORT void web_buttons(uint32_t labels)

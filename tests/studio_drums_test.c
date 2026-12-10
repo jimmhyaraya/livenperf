@@ -50,6 +50,7 @@ int main(int argc,char **argv)
             if(click_n!=c){hits++;loud+=click_acc;}
         }
         transport_req=2;events_block(CTL);
+        transport_req=2;events_block(CTL);               /* (1.0.1: a second STOP, the background clock off) */
         if(v==0||v==2)assert(hits==4 && loud==1);
         else assert(hits==0 && drums.age==age0);
     }

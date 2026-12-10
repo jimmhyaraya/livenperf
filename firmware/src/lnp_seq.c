@@ -99,37 +99,105 @@ static uint32_t lnp_dmask(void)                    /* the drum lanes the steps m
     return lnp_fill_s != LNP_S_NONE && s + 4u >= lnp_fill_e && s < lnp_fill_e ? 0x0803u : 0xFFFFu;   /* (the fill's beat:
                                                          * the kicks and the crash only) */
 }
-/* TAP: this moment is a beat. The transport moves to the nearest one (behind: on to it, ahead: back to it); a track
- * the jump took past steps plays the step it is in now, not the ones skipped (no flam). The tempo stays (tap_tempo) */
+/* TAP moved the clock: a track the jump took past steps, or back over them, plays the step it is in now, not the ones
+ * skipped (no flam); a step back: the next on its grid. An arp running: its next note on the grid (QA C21-1, 1.0.1:
+ * not after the grid it left, a gap of up to 3 steps) */
 static void lnp_resync_trk(void)
 {
     uint32_t i, into, slen, abs;
     for (i = 0; i < NTRK; i++)
         if (trk[i].seq_abs != SEQ_NONE) {
             abs = trk_grid(&trk[i], &into, &slen);
-            if ((int32_t)(abs - trk[i].seq_abs) > 1)
+            if (abs - trk[i].seq_abs + 1u > 2u)
                 trk[i].seq_abs = abs - 1u;
         }
+    for (i = 0; i < NPART; i++)
+        if (trk[i].p[P_AMODE] && trk[i].nheld)
+            trk[i].arp_new = 1;
 }
-static void lnp_resync(void)
+/* (1.0.1, Jim 2026-12-10) the background clock. Where the clock is in its bar (the bar from beat 0: QUANT's, lnp_six;
+ * the song's bar is lnp_bar_e eighths, two of them whole beats) */
+static uint32_t lnp_inbar(void)
 {
-    if (!song.playing || mclk_on())
-        return;
-    if (clk_pos >= BEAT_U / 2u)
+    uint32_t e = lnp_bar_e ? lnp_bar_e : 8u;
+    return ((clk_beat % e) * BEAT_U + clk_pos) % (e * (BEAT_U / 2u));
+}
+static void lnp_clk_add(int32_t d)                      /* the clock moved by d units (not back past its start) */
+{
+    int32_t p = (int32_t)clk_pos + d;
+    while (p < 0) {
+        if (!clk_beat) {
+            p = 0;
+            break;
+        }
+        clk_beat--;
+        p += (int32_t)BEAT_U;
+    }
+    while (p >= (int32_t)BEAT_U) {
+        p -= (int32_t)BEAT_U;
         clk_beat++;
-    clk_pos = 0;
+    }
+    clk_pos = (uint32_t)p;
+}
+/* TAP's ask (lnp_ui.c lnp_tap), on the audio side: 1 the pulse onto the nearest tap of the bar (a tap or two: the 1 and
+ * the bars' count stay); 2 the bar onto its phase from the line (a burst of 3 or more: its first tap the 1); 3 that,
+ * the clock started when off. The clock moves by the nearest way there (half a bar at most) */
+static void lnp_tap_apply(void)
+{
+    uint32_t q = lnp_tpq, u = lnp_tpu, bar = (lnp_bar_e ? lnp_bar_e : 8u) * (BEAT_U / 2u), m, r;
+    int32_t d;
+    lnp_tpq = 0;
+    if (mclk_on() || !u)
+        return;
+    if (!song.playing && !lnp_bg) {
+        if (q != 3u)
+            return;
+        clk_beat = lnp_bar_e, clk_pos = 0;              /* (two bars in: room to move back) */
+        lnp_bg = 1;
+    }
+    m = lnp_inbar();
+    if (q == 1u) {
+        r = m % u;
+        d = r >= u / 2u ? (int32_t)(u - r) : -(int32_t)r;
+    } else {
+        d = (int32_t)(lnp_tph % bar) - (int32_t)m;
+        if (d > (int32_t)(bar / 2u))
+            d -= (int32_t)bar;
+        else if (d <= -(int32_t)(bar / 2u))
+            d += (int32_t)bar;
+    }
+    lnp_clk_add(d);
     lnp_resync_trk();
 }
-/* the TAP pedal's beat, applied once the burst filter let it through (lnp_midi.c): the moment of the press is the beat
- * (taken in lnp_on_show_msg), the transport moved by what played since (up to a beat later; past that, not) */
-static void lnp_tap_at(void)
+/* events_block, first: the clock goes on after STOP (lnp_bg); stopped with it running, PLAY waits for the next 1
+ * (WAIT 1, then the transport starts on it), PLAY again or a STOP turns the clock off; a song loaded, or an external
+ * clock: off */
+static void lnp_bg_block(uint32_t n)
 {
-    uint32_t el = (clk_beat - lnp_tq_beat) * BEAT_U + clk_pos - lnp_tq_pos;
-    if (!song.playing || mclk_on() || clk_beat - lnp_tq_beat > 1u || el > BEAT_U)
-        return;
-    clk_beat = lnp_tq_beat + (lnp_tq_pos >= BEAT_U / 2u) + el / BEAT_U;
-    clk_pos = el % BEAT_U;
-    lnp_resync_trk();
+    uint32_t m;
+    if (transport_req == 2u) {
+        if (song.playing)
+            lnp_bg = (uint8_t)!mclk_on();
+        else if (lnp_bg)
+            lnp_bg = lnp_w1 = 0, lnp_bgev = 2;          /* (the STOP itself goes on: as ever, stopped) */
+    } else if (transport_req == 1u && lnp_bg && !song.playing && !ci_on && !FT_ON) {
+        transport_req = 0;
+        if (lnp_w1)
+            lnp_bg = lnp_w1 = 0, lnp_bgev = 2;
+        else
+            lnp_w1 = 1, lnp_bgev = 1;
+    }
+    if (lnp_bgx || mclk_on() || song.playing)
+        lnp_w1 = 0;
+    if (lnp_bgx || mclk_on()) {
+        lnp_bgx = 0;
+        if (!song.playing)
+            lnp_bg = 0;
+    }
+    if (lnp_w1 && (m = lnp_inbar()) < n * (uint32_t)song.g[G_BPM]) {
+        lnp_w1 = 0;
+        seq_reset_tracks(m);                            /* (the 1 just passed: the clock from it, as a PLAY's) */
+    }
 }
 
 /* ---------------------------------------------------------- the keys --- */
@@ -284,8 +352,8 @@ static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
             if (lnp_mq_w == lnp_mq_r || fm1_ms - lnp_mlast >= LNP_BURST)  /* value above 0 a press, applied */
                 lnp_mfirst = fm1_ms;                                        /* once let through) */
             lnp_mlast = fm1_ms;
-            if (code == lnp_ptap && v && song.playing)
-                lnp_tq_beat = clk_beat, lnp_tq_pos = clk_pos, lnp_tq = 1;
+            if (code == lnp_ptap && v)
+                lnp_tq_ms = fm1_ms;
         }
         if ((uint8_t)(lnp_mq_w - lnp_mq_r) < LNP_MQ) {
             lnp_mq[lnp_mq_w % LNP_MQ] = (st == 0xC0u ? 0x8000u | d1 : code << 7 | v) | (uint32_t)lnp_msrc << 16;
@@ -422,8 +490,8 @@ static void lnp_ui_midi(uint32_t pkt)                    /* the UI side: whole o
     lnp_umq_w = (uint8_t)(w + 1u);
 }
 #endif
-/* what the UI asked of the audio side (phase 8), before the tracks tick: REC's tap (a beat now), the pedal's latch (a
- * key held or let go) */
+/* what the UI asked of the audio side (phase 8), before the tracks tick: TAP's (the clock's pulse or bar), the pedal's
+ * latch (a key held or let go) */
 static void lnp_on_ui_req(void)
 {
 #if BOARD_SMK37
@@ -432,14 +500,8 @@ static void lnp_on_ui_req(void)
         lnp_umq_r = (uint8_t)(lnp_umq_r + 1u);
     }
 #endif
-    if (lnp_rsq) {
-        lnp_rsq = 0;
-        lnp_resync();
-    }
-    if (lnp_tq == 2u) {
-        lnp_tq = 0;
-        lnp_tap_at();
-    }
+    if (lnp_tpq)
+        lnp_tap_apply();
     if (lnp_lreq) {
         uint32_t r = lnp_lreq, lt = (r >> 8) & 3u;
         lnp_lreq = 0;

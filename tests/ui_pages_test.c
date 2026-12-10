@@ -99,7 +99,7 @@ static int lnp_home_poll(void) { return 0; }
 static void lnp_show_input(uint32_t pressed, uint32_t home) { (void)pressed; (void)home; }
 static void lnp_ask_input(uint32_t pressed, uint32_t home) { (void)pressed; (void)home; }
 static void lnp_scene_step(int32_t d) { (void)d; }
-static void lnp_show_leds(uint8_t *nl, uint8_t *dl) { (void)nl; (void)dl; }
+static void lnp_on_leds(uint8_t *nl, uint8_t *dl) { (void)nl; (void)dl; }
 static int lnp_stage_tap(uint32_t layer) { (void)layer; lnp_stage = 0; return 0; }
 static void lnp_stage_knob(uint32_t k, int32_t st) { (void)k; (void)st; }
 static void lnp_grid_title(char *b) { b[0] = 0; }
@@ -1083,7 +1083,9 @@ int main(int argc, char **argv)
     {   /* menu LIGHTS / KEYS: the backlight for playing in the dark */
         uint32_t m, nbits;
         go_home(); ui.force = 1; frame();
-        check(lights_lvl == LIGHTS_OFF && fm1_led_bg_ns == 0u && lights_keys_mask() == 0u, "LIGHTS: off by default");
+        check(lights_lvl == LIGHTS_LOW && fm1_led_bg_ns == 500u && lights_keys_mask() == 0u,
+              "LIGHTS: LOW by default, the keys off (LIVEnPERF 1.0.1, the lights' rule)");
+        lights_lvl = LIGHTS_OFF; ui.force = 1; frame();
         ui.menu = 1; ui.menu_sel = MI_LIGHTS; ui.force = 1; frame();
         encs[panel.enc[EN_K1 + mi_row(ui.menu_sel)]] = 1; frame();
         check(lights_lvl == LIGHTS_LOW && fm1_led_bg_ns == 500u, "LIGHTS: KNOB 1 right: LOW (a 0.5 us pulse a frame)");
@@ -1933,6 +1935,7 @@ int main(int argc, char **argv)
         int ok = 1, bpm;
         go_home(); frames(2);
         song.playing = 0; transport_req = 0; song.rec = 0; REC_WAIT_SET(0); arrangement_enabled = 0; live_req = -1;
+        lnp_bg = lnp_w1 = 0;                          /* (1.0.1: no background clock left by a test before) */
         live(0, 0, 0, 0);
         bpm = (int)(lv_out[3] | lv_out[4] << 7) - 8192;
         ok &= lv_n == 50u && lv_out[0] == 0 && !(lv_out[1] & 1u) && bpm == song.g[G_BPM] && lv_out[12] == song.sel && lv_out[32] == 0u

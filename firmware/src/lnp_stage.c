@@ -93,9 +93,9 @@ UI_SMALL static int32_t lnp_head_marks(int stage)
 {
     int32_t lvl = batt_shown(), k, bx = 236 - 19, mx;
     if (stage) {
-        if (song.playing || ci_on) {
+        if (song.playing || ci_on || lnp_w1) {           /* (1.0.1: WAIT 1, amber as the count-in) */
             for (k = 0; k < 5; k++)
-                cv_rect(28 + k * 2, 4 + k, 2, 10 - 2 * k, ci_on ? C_AMB : C_WHITE);
+                cv_rect(28 + k * 2, 4 + k, 2, 10 - 2 * k, ci_on || lnp_w1 ? C_AMB : C_WHITE);
         } else {
             cv_rect(28, 5, 8, 8, C_HI);
         }
@@ -214,7 +214,7 @@ UI_SMALL static void lnp_stage_draw(void)
                    (uint32_t)(song.g[G_FILT] + 64) * 65599u ^ (uint32_t)fx_space * 0x3B9ACA07u ^
                    (uint32_t)song.g[G_DUST] * 0x27D4EB2Du ^ (uint32_t)lnp_pon * 0x165667B1u ^
                    (uint32_t)lnp_qscn * 0x2F0B3u ^ lnp_qsong * 0x61C8u ^ (lnp_end_s != LNP_S_NONE) * 0x7A3Bu ^
-                   (uint32_t)lnp_drop * 0x1B873u ^ (uint32_t)ci_on * 0x3C6EFu ^ (uint32_t)lnp_pfx * 0x6F4F2u ^
+                   (uint32_t)lnp_drop * 0x1B873u ^ (uint32_t)(ci_on | lnp_w1 << 1) * 0x3C6EFu ^ (uint32_t)lnp_pfx * 0x6F4F2u ^
                    (uint32_t)(lnp_latch != 0) * 0x2D51u ^
                    (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE ? (ui.frame / 8u) & 1u : 0u) * 0x5BD1u ^
                    (fm1_ms / 4000u % 6u) * 0x2B5Fu ^ (uint32_t)batt_shown() * 0x7F4Au ^ LNP_BT_SIG * 0x45D9u ^   /* (the rehearsal's hint, in */
@@ -747,8 +747,7 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
             break;
         }
         case B_REC:
-            tap_tempo();
-            lnp_rsq = 1;                                 /* (phase 8: a beat now) */
+            lnp_tap(lnp_press_ms());                     /* (1.0.1: TAP, the background clock) */
             break;
         case B_ENV:                                      /* the previous / next scene, at once */
         case B_LFO:
@@ -1270,7 +1269,8 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
 /* ui_leds in Show: only the stage buttons lit (the rest dark), PLAY as it was */
 UI_SMALL static void lnp_show_leds(uint8_t *nl, uint8_t *dl)
 {
-    static const uint8_t ON[] = {B_EDIT, B_GLO, B_REC, B_HOME, B_OCTDN, B_OCTUP, B_ENV, B_LFO, B_SEQ};
+    static const uint8_t ON[] = {B_EDIT, B_GLO, B_REC, B_HOME, B_OCTDN, B_OCTUP, B_ENV, B_LFO, B_SEQ, B_FX, B_SCL, B_ARP,
+                                 B_PLAY};
     uint32_t b, i;
     for (b = 0; b < NB; b++) {
         if (b == B_PLAY)
@@ -1282,6 +1282,22 @@ UI_SMALL static void lnp_show_leds(uint8_t *nl, uint8_t *dl)
         led_put(dl, panel.btn[ON[i]], 1);                /* (the glow: these work) */
     if (lnp_cue != LNP_NONE)
         led_put(nl, panel.btn[B_GLO], (ui.frame / 8u) & 1u);   /* a song waits: GLO blinks */
+    led_put(nl, panel.btn[B_FX], lnp_pon);               /* (1.0.1, the lights' rule: full while it acts) PUNCH, */
+    led_put(nl, panel.btn[B_SCL], lnp_drop);             /* DROP, LATCH; REC a flash at each TAP */
+    led_put(nl, panel.btn[B_ARP], lnp_latch != 0u);
+    led_put(nl, panel.btn[B_REC], fm1_ms - lnp_tap_t < 120u);
+}
+/* (1.0.1) the lights: Show's; the background clock on PLAY, stopped: a glow on each beat (the tap's figure), full on
+ * the 1 */
+UI_SMALL static void lnp_on_leds(uint8_t *nl, uint8_t *dl)
+{
+    if (lnp_show)
+        lnp_show_leds(nl, dl);
+    if (lnp_bg && !song.playing) {
+        uint32_t uu = (uint32_t)lnp_tapu * (BEAT_U / 4u), m = lnp_inbar();
+        if (m % uu < uu / 4u)
+            led_put(m < uu ? nl : dl, panel.btn[B_PLAY], 1);
+    }
 }
 
 /* the set as a list (HOME tapped in Show), the song playing and the one waiting marked */

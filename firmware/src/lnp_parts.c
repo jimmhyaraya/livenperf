@@ -760,6 +760,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
         trk[i].p[P_SCALE] = (int16_t)clamp(s->scale, TP[P_SCALE].min, TP[P_SCALE].max);
     }
     lnp_sig_now = s->sig < LNP_NSIG ? s->sig : 0u;
+    lnp_bgx = 1;                                         /* (1.0.1: another song, the background clock off) */
     lnp_cur = (uint8_t)k;
     LNP_T_MARK(4u, k);
     lnp_spos = k == lnp_cue && lnp_at_ok(lnp_qpos, k) ? lnp_qpos : lnp_at_ok(lnp_want, k) ? lnp_want :

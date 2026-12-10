@@ -1,3 +1,4 @@
+#include <stdarg.h>
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* SLOOP 2.0 sequencer: the transport clock and what plays on it.
  *   timing   the kick and the click stay together for 64 bars at any tempo (no drift); a tempo or DIV
@@ -63,6 +64,7 @@ static void reset(uint32_t bpm)
     nhits = 0;
     blk = 0;
     song.g[G_BPM] = (int16_t)bpm;
+    lnp_bg = lnp_w1 = 0;                                /* (1.0.1: no background clock from the test before) */
     song.rec = 0;
     REC_WAIT_SET(0);
     fm1_in.notes = fm1_in.buttons = 0;
@@ -476,6 +478,7 @@ static void t_chordplus(void)
     trk[0].step[0].time = ST_NOTE; trk[0].step[0].vel = 100;
     trk[0].p[P_STRUM] = 15;
     trk[0].seq_active = 1;
+    lnp_bg = 0;                                       /* (1.0.1: the clock a STOP before left running: PLAY at once) */
     transport_req = 1;
     for (k = 0; k < 3u; k++) run_block();
     n = gated(&trk[0], c);
@@ -1938,6 +1941,139 @@ static void t_arppat(void)
     check(arp_notes(t, 200) == 0u, "PAT: the key up, the pattern stops");
     t->p[P_AMODE] = 0; arp_plen[0] = 0; t->nheld = 0; t->arp_phys = 0;
 }
+/* (1.0.1, QA C21-1) TAP (REC on STAGE) with ARP PAT playing a held key: the pattern goes on, no gap past a step and a
+ * half at the tempo heard */
+static void t_c211(void)
+{
+    track_t *t = &trk[0];
+    uint32_t i, k, idx, last = 0, worst = 0, tap_at[4] = {0};
+    reset(125);
+    song.sel = 0; song.octave = 0;
+    t->p[P_AHOLD] = 0; t->p[P_AOCT] = 1; t->p[P_APROB] = 127; t->p[P_CHORD] = 0; t->p[P_TRANS] = 0; t->p[P_QUANT] = 0;
+    t->p[P_ARATE] = 2;                                  /* 1/16 */
+    for (i = 0; i < 64u; i++) arp_pat[0][i] = (uint8_t)(48u + i % 24u);
+    arp_plen[0] = 64;
+    t->p[P_AMODE] = 15;                                 /* AM_PAT */
+    transport_req = 1;
+    for (i = 0; i < 200u; i++) run_block();
+    keys(1u << 7);
+    idx = t->arp_idx;
+    for (i = 0; i < 4u; i++) tap_at[i] = 1000u + i * 420u;
+    for (k = 0, i = 0; i < 4u * FS / CTL; i++) {
+        uint32_t ms = (uint32_t)((uint64_t)i * CTL * 1000u / FS);
+        if (k < 4u && ms >= tap_at[k]) {
+            lnp_tpu = BEAT_U, lnp_tpq = 1;              /* (a tap's: the pulse onto the nearest beat) */
+            if (k) song.g[G_BPM] = (int16_t)(60000u / 420u);
+            k++;
+        }
+        run_block();
+        if (t->arp_idx != idx) {
+            if (last && ms - last > worst) worst = ms - last;
+            last = ms;
+            idx = t->arp_idx;
+        }
+    }
+    printf("seq2:   C21-1: the longest gap between PAT steps %u ms (a step %u ms)\n", worst, 15000u / 143u);
+    check(worst <= 180u, "C21-1: TAP with ARP PAT playing: no gap past a step and a half");
+    keys(0);
+    t->p[P_AMODE] = 0; arp_plen[0] = 0; t->nheld = 0; t->arp_phys = 0;
+    transport_req = 0; song.playing = 0;
+}
+/* (1.0.1, Jim 2026-12-10) the background clock: a burst's ask starts it stopped (its bar's phase), it runs with nothing
+ * playing, a stopped arp on its grid; PLAY waits for the 1 and starts on it; STOP keeps it; PLAY again while waiting,
+ * or a second STOP, turns it off; a phase ask moves the bar the nearest way; a song loaded turns it off */
+static void checkf(int ok, const char *fmt, ...)
+{
+    static char b[160];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(b, sizeof b, fmt, ap);
+    va_end(ap);
+    check(ok, b);
+}
+static uint32_t bg_inbar(void) { return ((clk_beat % lnp_bar_e) * BEAT_U + clk_pos) % (lnp_bar_e * (BEAT_U / 2u)); }
+static void t_bgclk(void)
+{
+    uint32_t i, bar = 8u * (BEAT_U / 2u), m, n0, b0;
+    reset(120);
+    lnp_bar_e = 8;
+    lnp_bg = 0, lnp_w1 = 0;
+    lnp_tpu = BEAT_U, lnp_tph = BEAT_U * 2u + BEAT_U / 4u, lnp_tpq = 3;   /* (3 taps: the third one, a 16th ago) */
+    run_block();
+    checkf(lnp_bg && !song.playing, "bg: a burst's ask, stopped: the clock runs");
+    m = bg_inbar();
+    checkf(m >= BEAT_U * 2u + BEAT_U / 4u && m < BEAT_U * 2u + BEAT_U / 4u + 3u * CTL * 120u, "bg: at the phase asked (%u)",
+          (unsigned)(m * 100u / BEAT_U));
+    b0 = clk_beat;
+    for (i = 0; i < FS / CTL; i++) run_block();         /* a second at 120: two beats */
+    checkf(clk_beat - b0 >= 1u && clk_beat - b0 <= 3u && !song.playing, "bg: the clock went on stopped (%u beats)",
+          (unsigned)(clk_beat - b0));
+    transport_req = 1;
+    run_block();
+    checkf(lnp_w1 && !song.playing && lnp_bgev == 1u, "bg: PLAY waits for the 1 (WAIT 1)");
+    lnp_bgev = 0;
+    for (n0 = 0, i = 0; i < 3u * FS / CTL && !song.playing; i++) {
+        m = bg_inbar();
+        run_block();
+        n0++;
+    }
+    checkf(song.playing && clk_beat == 0u && clk_pos < 2u * CTL * 120u, "bg: the transport started on the 1 (pos %u)",
+          (unsigned)clk_pos);
+    checkf(m < 2u * CTL * 120u, "bg: right after the bar's end (%u of %u)", (unsigned)m, (unsigned)bar);
+    for (i = 0; i < FS / CTL; i++) run_block();
+    lnp_tpu = BEAT_U, lnp_tph = BEAT_U / 2u, lnp_tpq = 2;   /* playing: the bar onto half a beat in */
+    run_block();
+    m = bg_inbar();
+    checkf(m >= BEAT_U / 2u && m < BEAT_U / 2u + 2u * CTL * 120u, "bg: playing, a phase ask moves the bar (%u)",
+          (unsigned)(m * 100u / BEAT_U));
+    clk_pos = BEAT_U * 7u / 10u;
+    lnp_tpu = BEAT_U, lnp_tpq = 1;                       /* a single tap late in a beat: on to the next */
+    b0 = clk_beat;
+    run_block();
+    checkf(clk_beat == b0 + 1u && clk_pos < 2u * CTL * 120u, "bg: a single tap, the pulse to the nearest beat");
+    transport_req = 2;
+    run_block();
+    checkf(!song.playing && lnp_bg, "bg: STOP, the clock goes on");
+    {   /* a stopped arp on the clock's grid: its notes on the 16ths of the clock */
+        track_t *t = &trk[0];
+        uint32_t idx, off = 0, cnt = 0;
+        t->p[P_AMODE] = 1; t->p[P_ARATE] = 2; t->p[P_AHOLD] = 0; t->p[P_APROB] = 127;
+        for (i = 0; i < 37u; i++) run_block();
+        keys(1u << 7);
+        idx = t->arp_idx;
+        for (i = 0; i < FS / CTL; i++) {
+            run_block();
+            if (t->arp_idx != idx) {
+                uint32_t q = clk_pos % (BEAT_U / 4u);
+                idx = t->arp_idx, cnt++;
+                if (q > 2u * CTL * 120u && BEAT_U / 4u - q > 2u * CTL * 120u)
+                    off++;
+            }
+        }
+        checkf(cnt >= 6u && off <= 1u, "bg: stopped, the arp on the clock's 16ths (%u notes, %u off)", (unsigned)cnt, (unsigned)off);
+        keys(0);
+        t->p[P_AMODE] = 0; t->nheld = 0; t->arp_phys = 0;
+    }
+    transport_req = 1;
+    run_block();
+    transport_req = 1;
+    run_block();
+    checkf(!lnp_bg && !lnp_w1 && !song.playing && lnp_bgev == 2u, "bg: PLAY again while waiting: the clock off");
+    lnp_tpq = 1;
+    run_block();
+    checkf(!lnp_bg, "bg: off, a single tap does not start it");
+    lnp_tph = 0, lnp_tpq = 3;
+    run_block();
+    transport_req = 2;
+    run_block();
+    checkf(!lnp_bg && lnp_bgev == 2u, "bg: a second STOP turns it off");
+    lnp_tpq = 3;
+    run_block();
+    lnp_bgx = 1;
+    run_block();
+    checkf(!lnp_bg && !lnp_bgx, "bg: a song loaded: off");
+    lnp_bgev = 0;
+}
 /* LIVEnPERF 6.4: LINK, a key plays the scene's linked tracks together; its key up ends them all */
 static void t_link(void)
 {
@@ -2225,6 +2361,8 @@ int main(void)
     t_arp191();
     t_holdtgl();
     t_arppat();
+    t_c211();
+    t_bgclk();
     t_link();
     t_drdly();
     t_tflt();
