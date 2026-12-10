@@ -2534,6 +2534,12 @@ int main(void)
             up_put(31, 0);
             up_boot();
             CHECK(!up_used(0) && !up_used(31) && up_used(15), "1.0: once (erased slots stay erased at the next boot)");
+            st_erase(st_sector(OBJ_UB0 + 1, 0)), st_erase(st_sector(OBJ_UB0 + 1, 1));   /* (Auditor M1: cut before bank 2) */
+            up_bank_find(1);
+            up_boot();
+            CHECK(!up_used(0) && up_used(15) && up_used(16) && up_used(31) && up_bank_xip[1],
+                  "1.0: a cut before bank 2 was written: it comes at the next boot, bank 1 as it was");
+            up_put(31, 0);
             for (i = 0; i < 2u; i++) {
                 up_rec_t r = *up_rec(15);
                 r.name[0] = 'Z';
