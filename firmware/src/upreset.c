@@ -185,15 +185,18 @@ UI_SMALL static void up_values(const up_rec_t *r, int16_t *v)   /* mapped and cl
 
 UI_SMALL static void up_boot(void)                      /* persist_boot: the banks, where they are in the flash */
 {
-    uint32_t b, k, n = 0;
+    uint32_t b, k, n;
     for (b = 0; b < UP_NBANK; b++)
         up_bank_find(b);
 #if FELUCCA_FLASH
-    if (!flash_ok || up_bank_xip[0] || up_bank_xip[1])
+    if (!flash_ok)
         return;
     for (b = 0; b < 2u; b++) {                          /* (LIVEnPERF 1.0) 0.9's USER 1-32, SLOOP's two banks, once: */
         up_bank_t *nb = (up_bank_t *)up_stage();        /* slot k stays slot k (the songs, the favourites, the tracks name */
-        memset(nb, 0, sizeof *nb);                      /* them so); into banks 0 and 1, before anything else is there */
+        if (up_bank_xip[b])                             /* them so); into banks 0 and 1, each while it is not there yet */
+            continue;                                   /* (Auditor M1: a cut between the two, the second at the next boot) */
+        memset(nb, 0, sizeof *nb);
+        n = 0;
         for (k = b * UP_PER_BANK; k < 32u && k < (b + 1u) * UP_PER_BANK; k++) {
             uint32_t len = 0;
             const up_bank1_t *o = (const up_bank1_t *)st_xip(OBJ_UPRESET0 + k / 16u, &len);

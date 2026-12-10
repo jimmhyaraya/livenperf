@@ -469,7 +469,7 @@ int main(void)
         CHECK(bk_get(id, (uint8_t *)&ub, sizeof ub) == sizeof ub && ub.r[6].used && !memcmp(ub.r[6].name, "BANK TEST", 9),
               "GET: U31 is record 6 of bank 1");
         memcpy(&got, &ub, sizeof got);
-        memcpy(got.r[7].name, "\x01BAD", 4), got.r[7].used = ub.r[6].used, got.r[7].ver = ub.r[6].ver;
+        memcpy(got.r[7].name, "\x01" "BAD", 4), got.r[7].used = ub.r[6].used, got.r[7].ver = ub.r[6].ver;
         CHECK(bk_put(id, (const uint8_t *)&got, sizeof got) == 2u && up_used(30) && !up_used(31), "PUT: a bad name, rc 2");
         CHECK(bk_put(id, (const uint8_t *)&ub, sizeof ub - 1u) == 2u, "PUT: short, rc 2");
         memset(&got, 0, sizeof got);
