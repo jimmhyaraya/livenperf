@@ -397,3 +397,19 @@ await test("DISCOVER: the manual's screens, found by the unit's screen title, or
   c2.start(); await until(() => c2.ready); assert.equal(await readScreen(c2), null); c2.stop();
 });
 console.log(`app: ${n} tests passed (total)`);
+await test("1.0: the automatic backup keeps the USER banks 52.. (FM-1 52-57, SMK-37 52-61), 6/7 only empty, and restores them", async () => {
+  for (const [board, last] of [[0, 57], [1, 61]]) {
+    const be = demoBackend({ latency: 0, mock: { u2: true, board } }), c = new Connection(be, fast);
+    const h = new History(memoryKv());
+    c.start(); await until(() => c.ready);
+    const r = await h.take(c.rq, c.info, c.name), ids = r.snap.objects.map((o) => o.id);
+    for (let id = 52; id <= last; id++) assert.ok(ids.includes(id), "USER bank " + id + " board " + board);
+    assert.ok(!ids.some((i) => i >= 2 && i <= 5), "no SLOOP projects");
+    assert.ok(r.snap.objects.filter((o) => o.id === 6 || o.id === 7).every((o) => o.len === 0), "6 / 7 only as the unit's empty ones");
+    const m = await h.objects(r.snap);
+    const out = await c.write((rq) => restore(rq, m, ["gSongs", "gSounds"]));
+    assert.equal(out.failed.length, 0); assert.ok(out.written.includes(52));
+    c.stop();
+  }
+});
+console.log(`app: ${n} tests passed (total)`);
