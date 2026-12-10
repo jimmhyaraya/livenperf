@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only OR MIT
 // LIVEnPERF Companion: Web MIDI backend (Chrome / Edge on a computer, Chrome on Android; not Safari, not iOS).
-import { makePort } from "./port.js?v=1d53b8b2";
+import { makePort } from "./port.js?v=0b3b47d6";
 
 export function webMidiBackend(nav = globalThis.navigator) {
   let access = null, ask = null;
