@@ -194,6 +194,9 @@ def t_show_parts(c):
     if not moved and smoved:                            # 0.7): LFO / ENV change the set's song instead)
         return (PASS if not missed else WARN)("parts hidden: LFO / ENV changed the song %s (from %d)%s" % (
             songs, s0["song"], "; HOME held over MIDI missed SHOW once" if missed else ""), songs=songs)
+    if not moved and not smoved:                        # (1.0.1, DevOps: PARTS on, a song of one part: nothing to move to)
+        return WARN("neither the part nor the song moved (%s): a song of one part? load one with two or more" % seen,
+                    parts=seen)
     return (PASS if moved and not missed else WARN if moved else FAIL)(
         "parts %s (from %d)%s" % (seen, p, "; HOME held over MIDI missed SHOW once" if missed else ""), parts=seen)
 
@@ -296,11 +299,12 @@ def t_latency(c):
     to_show(c)
     press(c, "PLAY")
     c.t.wait(500)
-    lat, song0 = [], c.t.stats()["song"]
+    lat, song0, songs = [], c.t.stats()["song"], False
     for i in range(8):
         c.t.test(6)
         c.t.remote_button("LFO" if i % 2 == 0 else "ENV")
         c.t.wait(300)
+        songs |= c.t.stats()["song"] != song0           # (1.0.1, DevOps: LFO then ENV comes back to the same song)
         r = c.t.test(6)
         mk = P.parse_marks(r[1]) if r and r[0] == 0 else []
         tin = tact = None                     # (a tap acts on its release: from the last message before the action,
@@ -312,8 +316,8 @@ def t_latency(c):
                 break
         if tin is not None and tact is not None:
             lat.append(P.us_diff(tin, tact) / 1000.0)          # (t_us wraps every ~179 s)
-    songs = c.t.stats()["song"] != song0               # (1.0, DevOps: the parts hidden, LFO / ENV change the song: the
-    press(c, "PLAY")                                    # load is in the time; its own limit, and said)
+    press(c, "PLAY")                                    # (1.0, DevOps: the parts hidden, LFO / ENV change the song: the
+                                                        # load is in the time; its own limit, and said)
     to_rehearsal_stopped(c)
     if not lat:
         return SKIP("no MARKS from this build")
