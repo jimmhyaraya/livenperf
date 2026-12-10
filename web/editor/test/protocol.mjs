@@ -409,4 +409,34 @@ await t("move to another unit: an FM-1's set and sounds onto an SMK-37; its fade
   const plan2 = B.moveObjects(m, dst40, { maps: true });
   const g2 = decodeSetobj(plan2.m.get(40)); assert.notEqual(g2.ped[0], 7);
 });
+await t("1.0 USER 144/240: banks 52.. read/written; an old backup's 6/7 brought over (slot k stays k, U33.. kept); SMK banks 58.. skipped on an FM-1", async () => {
+  const P = await import("../js/proto.js"), B = await import("../js/backup.js"), SF = await import("../js/soundfile.js");
+  const rec = (name, e = 1) => ({ engine: e, np: 72, name, p: Array.from({ length: 72 }, (_, i) => i - 30), seq: null });
+  const a = connect({ board: 0, u2: true }), s = connect({ board: 1, u2: true });
+  assert.deepEqual(SF.userLayout(await P.bkList(a.rq)), { v: 2, ids: [52, 53, 54, 55, 56, 57], per: 24, slots: 144 });
+  assert.equal(SF.userLayout(await P.bkList(s.rq)).slots, 240);
+  assert.equal(SF.userLayout(await P.bkList(connect({ board: 0 }).rq)).v, 1);
+  // a record round trip, and the firmware's checks (a bad record: rc 2; SLOOP's 6 / 7 refused)
+  const b2 = SF.encodeUpBank2([rec("PAD"), null, rec("LEAD", 3)]);
+  await P.bkWrite(a.rq, 53, b2);
+  const got = SF.decodeUpBank2(await P.bkRead(a.rq, (await P.bkList(a.rq)).find((x) => x.id === 53)));
+  assert.equal(got[0].name, "PAD"); assert.equal(got[2].engine, 3); assert.equal(got[0].p[0], -30); assert.equal(got[1], null);
+  const bad = b2.slice(); bad[1] = 1; await assert.rejects(P.bkWrite(a.rq, 53, bad));
+  await assert.rejects(P.bkWrite(a.rq, 6, SF.encodeUpBank([rec("X")], null)));
+  // U33 (slot 32, bank 53 record 8) is the unit's; a 0.9 backup with USER 1 and USER 17 restored
+  await P.bkWrite(a.rq, 53, SF.encodeUpBank2([undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, rec("KEEP")], b2));
+  const old = new Map([[6, SF.encodeUpBank([rec("ONE")], null)], [7, SF.encodeUpBank([rec("SEVENTEEN")], null)]]);
+  const r = await B.restore(a.rq, old, ["gSounds"]);
+  assert.deepEqual(r.written, [52, 53]); assert.equal(r.failed.length, 0);
+  const u = SF.decodeUsers(SF.userLayout(await P.bkList(a.rq)), await Promise.all([52, 53, 54, 55, 56, 57].map(async (id) => { const it = (await P.bkList(a.rq)).find((x) => x.id === id); return it.len ? P.bkRead(a.rq, it) : null; })));
+  assert.equal(u.length, 144); assert.equal(u[0].name, "ONE"); assert.equal(u[16].name, "SEVENTEEN"); assert.equal(u[24], null); assert.equal(u[32].name, "KEEP");
+  assert.equal(SF.uLabel(143), "U144"); assert.equal(SF.uLabel(6), "U07");
+  // an SMK-37's backup (banks 52..61) onto an FM-1: 58.. with sounds said, not sent; an empty bank written as 24 empty records
+  await P.bkWrite(s.rq, 60, SF.encodeUpBank2([rec("SMKONLY")]));
+  const m = B.objectsOf(await B.capture(s.rq, await readInfo(s.rq)));
+  assert.ok(m.has(61) && !m.get(61).length);
+  const r2 = await B.restore(a.rq, m, ["gSounds"]);
+  assert.deepEqual(r2.skipped.map((x) => [x.id, x.why]), [[60, "noSlot"]]); assert.equal(r2.failed.length, 0);
+  assert.ok(r2.written.includes(57) && !r2.written.includes(6) && !r2.written.includes(58));
+});
 console.log(`protocol: ${n} tests OK`);

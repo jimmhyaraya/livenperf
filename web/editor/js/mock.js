@@ -13,7 +13,7 @@ const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
   ["DE VOLAR", 120, 7, 0], ["QUEDATE", 110, 7, 1], ["VAGA EN TREN", 138, 4, 0], ["INTERMITENC", 130, 11, 1],
   ["BELLEZA", 155, 7, 1], ["COMO SOY YO", 84, 0, 0], ["FUERA DE AQU", 147, 5, 0], ["SE TE HACE T", 126, 0, 1]];
 
-export function demoObjects(board = 0) {
+export function demoObjects(board = 0, u2 = false) {
   const songs = [];
   for (let k = 0; k < LNP.SONGS; k++) {
     const s = emptySong(k), d = DEMO[k];
@@ -42,6 +42,7 @@ export function demoObjects(board = 0) {
   for (const id of [2, 3, 4, 5, 6, 7, 8, 32, 33, 34]) objs.set(id, new Uint8Array(0));
   objs.set(9, fill(1464, 9));
   objs.set(50, new Uint8Array(32).fill(0xFF));                // (the LIBRARY favourites: none)
+  if (u2) for (let b = 0; b < (board === 1 ? 10 : 6); b++) objs.set(52 + b, new Uint8Array(0));   // (1.0: USER 144/240, Core 2684590)
   return objs;
 }
 
@@ -94,6 +95,11 @@ export function validObject(id, d) {
   }
   if (id === 50) return d.length === 32 ? null : "favourites length";
   if ((id === 6 || id === 7) && d.length && (d.length !== 3080 || v.getUint32(0, true) !== 0x31425055 || v.getUint16(4, true) !== 192 || v.getUint16(6, true) !== 16)) return "user bank";   // (editor.c: up_bank_t)
+  if (id >= 52 && id < 62) {                                   // (1.0 lnp_bk.c: 24 records of 160 B, each empty or whole)
+    if (d.length !== 3840) return "user bank length";
+    for (let k = 0; k < 24; k++) { const o = k * 160; if (d[o] && (d[o] !== 0xA5 || d[o + 1] !== 2 || d[o + 2] >= NENG || d[o + 3] < 8 || d[o + 3] > PCOUNT || !d[o + 4] || !printable(d, o + 4, 12))) return "user record"; }
+    return null;
+  }
   if (id >= 1 && id <= 11) return null;                        // (SLOOP's objects: the firmware's own checks)
   return "id";
 }
@@ -153,7 +159,7 @@ function soundSide(dev) {
 
 // -> {send(bytes), onmessage}: a MIDI port pair in one object
 export function makeMockDevice(opts = {}) {
-  const objs = opts.objects || demoObjects(opts.board);
+  const objs = opts.objects || demoObjects(opts.board, opts.u2);
   const dev = { objs, playing: false, writes: 0, onmessage: null, put: null, log: [] };
   const reply = (cmd, args) => setTimeout(() => dev.onmessage && dev.onmessage(Uint8Array.from(frame(cmd, args))), opts.latency ?? 2);
   const sound = soundSide(dev);
@@ -210,8 +216,9 @@ export function makeMockDevice(opts = {}) {
       case CMD.BK_PUT: {
         const op = r.b(), id = r.b(), ok = (rc) => reply(CMD.BK_PUT, [op, id, rc]);
         if (op === 0) {
-          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS) || ((id >= 1 && id <= 11 || id === 50) && !(opts.noIds || []).includes(id)))) { ok(5); return; }
+          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS) || ((id >= 1 && id <= 11 || id === 50 || (opts.u2 && id >= 52 && id < 62)) && !(opts.noIds || []).includes(id)))) { ok(5); return; }
           if (dev.show) { ok(6); return; }
+          if (id >= 52 && id < 62 && !objs.has(id)) { ok(5); return; }
           const len = u35dec(r), crc = u35dec(r);
           dev.put = { id, len, crc, buf: new Uint8Array(len), pos: 0 };
           ok(0); return;
@@ -228,7 +235,7 @@ export function makeMockDevice(opts = {}) {
           if (dev.show) { ok(6); return; }
           dev.put = null;
           if (p.pos !== p.len || crc32(p.buf) !== p.crc) { ok(2); return; }
-          const why = validObject(id, p.buf);
+          const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf);
           if (why) { dev.lastRefusal = why; ok(2); return; }
           objs.set(id, p.buf); dev.writes++; ok(0); return;
         }

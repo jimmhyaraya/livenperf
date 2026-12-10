@@ -197,28 +197,41 @@ await t("0.6 P_AT (signed, 252bc22): a negative amount written and read, Done pu
   await se.close(); run(50);
   assert.equal((await se.dump(2)).p[P_AT], before.p[P_AT]);
 });
-await t("USER presets: a sound written to USER 3 through BK_PUT 6, read back the same, to a file and back, deleted", async () => {
-  const SF = await import("../js/soundfile.js");
+await t("USER presets (1.0, banks 52..): a sound to U03 and U100, read back, to a file and back, deleted; 6 refused; a 0.9 backup's 6/7 brought over", async () => {
+  const SF = await import("../js/soundfile.js"), B = await import("../js/backup.js");
   const { bkList, bkRead, bkWrite, readInfo } = await import("../js/proto.js");
   const { SoundEditor } = await import("../js/sound.js");
   const info = await readInfo(rq), se = new SoundEditor(rq, info);
-  const it0 = (await bkList(rq)).find((x) => x.id === 6);
-  const raw = it0 && it0.len ? await bkRead(rq, it0) : null;
+  const lay = SF.userLayout(await bkList(rq));
+  assert.equal(lay.v, 2); assert.equal(lay.slots, info.board === 1 ? 240 : 144);
+  const readAll = async () => { const items = await bkList(rq); return SF.decodeUsers(lay, await Promise.all(lay.ids.map((id) => { const it = items.find((x) => x.id === id); return it && it.len ? bkRead(rq, it) : null; }))); };
+  const writeSlot = async (k, r) => {   // (as the Library tab writes: the slot's bank, the rest as it was)
+    const id = lay.ids[Math.floor(k / 24)], it = (await bkList(rq)).find((x) => x.id === id), raw = it && it.len ? await bkRead(rq, it) : null;
+    const part = new Array(24).fill(undefined); part[k % 24] = r;
+    await bkWrite(rq, id, SF.encodeUserBank(lay, part, raw)); run(300);
+  };
   const d = await se.dump(0);                                   // (a sound as the unit has it: track 1)
-  const recs = SF.decodeUpBank(raw).map(() => undefined);
-  recs[2] = { engine: d.engine, np: info.pcount, name: "COMPARTIDO", p: d.p.slice(0, 72), seq: null };
-  await bkWrite(rq, 6, SF.encodeUpBank(recs, raw)); run(300);
-  const it = (await bkList(rq)).find((x) => x.id === 6);
-  const back = SF.decodeUpBank(await bkRead(rq, it));
-  assert.equal(back[2].name, "COMPARTIDO"); assert.deepEqual(back[2].p.slice(0, 72), d.p.slice(0, 72));
-  // a file of it, and back as the same values
-  const f = JSON.parse(JSON.stringify(SF.soundFile([{ name: back[2].name, kind: 1, engine: back[2].engine, np: back[2].np, p: back[2].p.slice(0, back[2].np) }], info)));
+  const rec = (name) => ({ engine: d.engine, np: info.pcount, name, p: d.p.slice(0, 72), seq: null });
+  await writeSlot(2, rec("COMPARTIDO")); await writeSlot(99, rec("CIEN"));
+  let u = await readAll();
+  assert.equal(u[2].name, "COMPARTIDO"); assert.deepEqual(u[2].p.slice(0, 72), d.p.slice(0, 72)); assert.equal(u[99].name, "CIEN");
+  const f = JSON.parse(JSON.stringify(SF.soundFile([{ name: u[2].name, kind: 1, engine: u[2].engine, np: u[2].np, p: u[2].p.slice(0, u[2].np) }], info)));
   assert.deepEqual(SF.readSoundFile(f, info).sounds[0].p.slice(0, 72), d.p.slice(0, 72));
-  // delete: an empty slot again
-  const recs2 = back.map(() => undefined); recs2[2] = null;
-  await bkWrite(rq, 6, SF.encodeUpBank(recs2, await bkRead(rq, it))); run(300);
-  const it2 = (await bkList(rq)).find((x) => x.id === 6);
-  assert.equal(SF.decodeUpBank(await bkRead(rq, it2))[2], null);
+  await writeSlot(2, null);
+  u = await readAll(); assert.equal(u[2], null); assert.equal(u[99].name, "CIEN");
+  await assert.rejects(bkWrite(rq, 6, SF.encodeUpBank([rec("X")], null)), (e) => e.key === "invalid");
+  // a 0.9 backup (6 and 7) restored: USER 1 and 17 where they were, U100 kept
+  const old = new Map([[6, SF.encodeUpBank([rec("ONE")], null)], [7, SF.encodeUpBank([rec("SEVENTEEN")], null)]]);
+  const r = await B.restore(rq, old, ["gSounds"]); run(300);
+  assert.deepEqual(r.written, [52, 53]); assert.equal(r.failed.length, 0);
+  u = await readAll(); assert.equal(u[0].name, "ONE"); assert.equal(u[16].name, "SEVENTEEN"); assert.equal(u[99].name, "CIEN");
+  // a full backup of 1.0 holds the banks and comes back as it was
+  const m = B.objectsOf(await B.capture(rq, info));
+  assert.ok(lay.ids.every((id) => m.has(id)));
+  await writeSlot(0, null);
+  const r2 = await B.restore(rq, m, ["gSounds"]); run(300);
+  assert.equal(r2.failed.length, 0, JSON.stringify(r2.failed)); assert.equal((await readAll())[0].name, "ONE");
+  await writeSlot(0, null); await writeSlot(16, null); await writeSlot(99, null);
 });
 await t("library: an audio file to USR2 (SMP_*), a DX7 bank to the FM6 bank (object 8); a SAMPLE sound on USR2 links it", async () => {
   const { slotImage, slotInfo } = await import("../js/samples.js");
