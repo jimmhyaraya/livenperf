@@ -5,8 +5,8 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=b22c4c17";
-import { checkPackage, modelOf } from "./pkg.js?v=b22c4c17";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=5d5c9840";
+import { checkPackage, modelOf } from "./pkg.js?v=5d5c9840";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -33,6 +33,7 @@ const T = {
     betaT: "Beta testers wanted: LIVEnPERF is new firmware. Install it, play it, and tell us what you find.",
     xiaoWarn: (m) => `Beta. Keep the ${m} connected until the install finishes. If an install on an SMK-37 is cut off halfway, recovering the keyboard needs the XIAO rescue cable (a Seeed XIAO RP2040, a few dollars): it is recommended to have one.`,
     resumeWarn: (m) => `Beta. Keep the ${m} connected until the install finishes. If it is cut off anyway, switch the keyboard off and on: it comes back in update mode, then press Connect and Install to finish. Last resort, if it does not come back: the XIAO rescue cable.`,
+    fm1NormalNote: "FM-1: this is the normal 1.0 build, not a -test one (the -test does not fit on the FM-1 yet). It has no battery log.",
     usr3Note: "FM-1 from 0.8: user sample slot USR3 is now 76 KB (its last 4 KB keep the pattern bank). A USR3 sample longer than about 7 seconds stops playing after the update: back it up with the editor first and send it again shorter.",
     xiaoLink: "Recovery", xiaoAck: "I understand, and I know where the recovery guide is.",
     found: (t) => `Found: <span class="dev">${t}</span>`,
@@ -87,6 +88,7 @@ const T = {
     betaT: "Se buscan beta testers: LIVEnPERF es un firmware nuevo. Instálalo, tócalo y cuéntanos lo que encuentres.",
     xiaoWarn: (m) => `Beta. Mantén el ${m} conectado hasta que termine la instalación. Si una instalación en un SMK-37 se corta a medias, recuperar el teclado requiere el cable de rescate XIAO (una Seeed XIAO RP2040, de pocos dólares): se recomienda tener uno.`,
     resumeWarn: (m) => `Beta. Mantén el ${m} conectado hasta que termine la instalación. Si aun así se corta, apaga y enciende el teclado: vuelve en modo de actualización; presiona Conectar e Instalar para terminar. Último recurso, si no vuelve: el cable de rescate XIAO.`,
+    fm1NormalNote: "FM-1: esta es la versión 1.0 normal, no una -test (la -test aún no cabe en el FM-1). No lleva registro de batería.",
     usr3Note: "FM-1 desde la 0.8: el espacio de sample USR3 ahora es de 76 KB (sus últimos 4 KB guardan el banco de patrones). Un sample en USR3 de más de unos 7 segundos deja de sonar tras actualizar: respáldalo antes con el editor y vuelve a enviarlo más corto.",
     xiaoLink: "Recuperación", xiaoAck: "Entiendo, y sé dónde está la guía de recuperación.",
     found: (t) => `Encontrado: <span class="dev">${t}</span>`,
