@@ -325,6 +325,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   default (a unit with saved settings keeps its own). hal/fm1_input.h and hal/smk_input.h: fm1_press_ms, the scan's
   ms of the last press (TAP times the press, not the UI's frame; tests/hostsim.c, web/emu). hal/smk_input.h: fm1_led
   2 = dim, smk_ledg and smk_glow (the dim LEDs lit smk_glow of the 16 ticks of a frame: LIGHTS 1-3).
+  felucca.c: the FM-1's -test (LNP_TEST) with FELUCCA_UAC_48K 0 (USB audio at 44.1 kHz only, as tools/hil records it):
+  room for the TEST build; the release keeps 48 kHz.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

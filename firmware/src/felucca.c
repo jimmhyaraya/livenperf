@@ -64,6 +64,9 @@
 #ifndef FELUCCA_UAC                      /* (before usb.c: it defaults to 0) */
 #define FELUCCA_UAC 1            /* USB audio input: the master output, 16-bit stereo 44.1 kHz (usb.c, after Felucca 1.0) */
 #endif
+#if LNP_TEST && !BOARD_SMK37 && !defined(FELUCCA_UAC_48K)   /* (LIVEnPERF 1.0.1, Jim 2026-12-10: the FM-1's -test fits */
+#define FELUCCA_UAC_48K 0        /* again: its USB audio at 44.1 kHz only, as tools/hil records it; the release keeps 48) */
+#endif
 #ifndef FELUCCA_UAC_TONE
 #define FELUCCA_UAC_TONE 0       /* bench: the USB input sends test triangles instead of the music */
 #endif
