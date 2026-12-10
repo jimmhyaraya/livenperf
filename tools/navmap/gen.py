@@ -18,8 +18,7 @@ CL=[ # cluster id, title EN, title ES, members, chain label
  ('c_fx','FX','FX',['FX','FILTER','SLICER','INSERT','INSERT 2','DLY','REV/CHO'],'FX / SELECT +'),
  ('c_sel','SEL (key, scale)','SEL (tonalidad, escala)',['SEL','SEL 2'],'SEL / SELECT +'),
  ('c_arp','ARP','ARP',['ARP','ARP 2','ARP PAT','PAT BANK'],'ARP / SELECT +'),
- ('c_glo','GLO · the whole unit','GLO · todo el equipo',['GLOBAL','PLAY','MIDI','MIDI 2','MIDI 3','PEDALS','REMOTE','SETUP'],'GLO / SELECT +'),
- ('c_menu','Menu','Menú',['MENU'],None),
+ ('c_glo','GLO · the whole unit','GLO · todo el equipo',['GLOBAL','PLAY','MIDI','MIDI 2','MIDI 3','PEDALS','REMOTE','SETUP','SETUP 2','INFO'],'GLO / SELECT +'),
 ]
 FAM={c[0]:c for c in CL}
 member={m:c[0] for c in CL for m in c[3]}
@@ -56,7 +55,6 @@ for x,a,y in g['edges']:
 for b,f in fam_first.items(): add('hub','fam' if b!='GLO' else 'famg',b)
 add('hub',nid('GROOVES'),'SEQ'); add('hub',nid('SHOW STAGE'),'HOME hold 3 s')
 add('fam',nid('SOUNDS'),'HOME'); add('famg',nid('STAGE'),'HOME')
-add('famg',nid('MENU'),'SETUP: SAVE'); add(nid('MENU'),'famg','HOME')
 # one edge from a cluster when every page of it does the same
 inv={nid(m):c[0] for c in CL for m in c[3]}
 groups=collections.defaultdict(list)
