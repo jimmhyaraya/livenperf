@@ -57,7 +57,7 @@ export function fadOfCode(c, arg) {
 export const fadFactory = (i) => (i < 4 ? { on: 0, dest: 1, track: i + 1, arg: 0 } : { on: 0, dest: [2, 3, 4, 5][i - 4], track: 0, arg: 0 });
 export const NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 export const SCALE = ["CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM", "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"];
-export const SIG = ["4/4", "3/4", "2/4", "5/4", "6/8", "7/8", "12/8"];
+export const SIG = ["4/4", "3/4", "2/4", "5/4", "6/8", "7/8", "12/8", "8/4", "5/8"];   // (1.0.1: 8/4, 5/8; lnp_song.c LNP_SIG)
 export const AMODE = ["OFF", "UP", "DN", "UPDN", "RND", "ORD", "REPEAT", "DNUP", "UP+8", "CONV", "DIVG", "PINKY", "THUMB", "WALK", "CHORD", "PAT"];
 export const SDIV = ["1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1BAR", "2BAR"];
 export const SCOL = ["#6E9BE0", "#6CBE8C", "#E3CF5C", "#E0664A", "#D05470", "#B77FC4", "#6FC2C9", "#D8D0C4"];
