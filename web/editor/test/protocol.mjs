@@ -174,7 +174,7 @@ await t("full backup: everything listed, back to another unit by groups; the set
   sa.songs[0].name = "OTRA"; await sa.send(A.rq);
   const f = fileOf(await BK.capture(A.rq, info));
   assert.equal(f.version, 2); assert.equal(f.kind, "full");
-  assert.deepEqual(f.objects.map((o) => o.id).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 32, 33, 34, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]);
+  assert.deepEqual(f.objects.map((o) => o.id).sort((a, b) => a - b), [1, 6, 7, 8, 9, 32, 33, 34, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]);   // (no SLOOP projects 2-5: Jim, 1.0)
   const m = BK.objectsOf(f), sum = BK.summary(m);
   assert.deepEqual(sum.filter((g) => g.on).map((g) => g.key), ["gSongs", "gSounds", "gSamples"]);
   const B = connect({ objects: new Map([...connect().dev.objs].map(([id, d]) => [id, id === 1 ? new Uint8Array(220).fill(9) : d])) });
@@ -184,6 +184,16 @@ await t("full backup: everything listed, back to another unit by groups; the set
   for (const id of [6, 7, 8, 9, 33, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49]) assert.deepEqual(B.dev.objs.get(id), m.get(id), "object " + id);
   assert.deepEqual(B.dev.objs.get(1), new Uint8Array(220).fill(9), "the settings: not picked");
   const sb = new Store(); await sb.read(B.rq); assert.equal(sb.songs[0].name, "OTRA");
+});
+await t("an older backup with SLOOP's projects (2-5): it opens, the projects are not offered and never written", async () => {
+  const A = connect(); const f = fileOf(await BK.capture(A.rq, null));
+  const d = new Uint8Array(64).fill(7);
+  for (const id of [2, 3, 4, 5]) f.objects.push({ id, len: d.length, crc: crc32(d), data: Buffer.from(d).toString("base64") });
+  const m = BK.objectsOf(f);
+  assert.ok(![2, 3, 4, 5].some((id) => m.has(id))); assert.ok(!BK.summary(m).some((g) => g.key === "gProjects"));
+  const B = connect(); for (const id of [2, 3, 4, 5]) B.dev.objs.delete(id);
+  const r = await BK.restore(B.rq, m, ["gSounds", "gProjects", "gSongs", "gGlobal", "gSamples"]);
+  assert.ok(![2, 3, 4, 5].some((id) => r.written.includes(id) || B.dev.objs.has(id)));
 });
 await t("restore: SHOW / playing stop it at once; nothing written after", async () => {
   const A = connect(); const m = BK.objectsOf(fileOf(await BK.capture(A.rq, null)));

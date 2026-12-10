@@ -3,14 +3,14 @@
 // LIVEnPERF editor: the full backup (file version 2). Everything the FM-1 lists in BK_LIST that is the person's,
 // read into one file; restored by groups the person picks. The objects (web/EDITOR_PROTOCOL.md v6 + contract v1):
 //   1 the settings (persist_t: the panel calibration, colours, lights...)   10 the MIDI part (MIDI LEARN, channels)
-//   11 your theme                       2..5 SLOOP's projects A..D (kept from the SLOOP firmware)
+//   11 your theme                       (2..5 SLOOP's projects A..D: left out since 2026-12-10)
 //   6, 7 the user preset banks          8 the FM6 patch bank           9 the SYN drum kits
 //   32..34 the sample slots USR1..3     40 the setlist                 41..49 the song banks
 //   51 the pattern and groove bank (0.9: 24 patterns of 80 B, 8 grooves; 0 B while there is none: then not written back)
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps } from "./format.js?v=3cc849b5";
-import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=3cc849b5";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps } from "./format.js?v=06316ec4";
+import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=06316ec4";
 
 export const FORMAT = "livenperf-backup", VERSION = 2;
 const SONGS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);   // (41..49: S01-S27; App Developer)
@@ -20,10 +20,11 @@ export const GROUPS = [
   { key: "gSongs", ids: [51, ...SONGS, LNP.OBJ_SETLIST], on: true },   // (51 before the songs whose pref[] names its patterns)
   { key: "gSounds", ids: [6, 7, 8, 9, 50], on: true },   // (50: the LIBRARY favourites, after the presets they name)
   { key: "gSamples", ids: [32, 33, 34], on: true },
-  { key: "gProjects", ids: [2, 3, 4, 5], on: false },
   { key: "gGlobal", ids: [11, 10, 1], on: false },        // (the panel's calibration is this FM-1's: off by default)
 ];
-export const ORDER = ["gSounds", "gProjects", "gSongs", "gGlobal", "gSamples"];
+// (Jim 2026-12-10, for 1.0: SLOOP's projects A-D, objects 2-5, are neither backed up nor restored: 1.0 drops them and
+// may give their flash to more USER sounds. An older backup that has them still opens; 2-5 are left out, never written)
+export const ORDER = ["gSounds", "gSongs", "gGlobal", "gSamples"];
 export const IDS = GROUPS.flatMap((g) => g.ids);
 const isSample = (id) => id >= 32 && id < 32 + SMP.SLOTS;
 const b64 = (d) => { let s = ""; for (let i = 0; i < d.length; i += 4096) s += String.fromCharCode.apply(null, d.subarray(i, i + 4096)); return btoa(s); };
