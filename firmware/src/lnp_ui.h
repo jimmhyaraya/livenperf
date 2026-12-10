@@ -29,6 +29,7 @@ static void lnp_show_leds(uint8_t *nl, uint8_t *dl);
 #if BOARD_SMK37
 static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl);   /* LIVEnPERF, lnp_smk.c: the SMK-37's */
 static void lnp_smk_poll(void);                                 /* button LEDs and pads; its faders and pedal (main loop) */
+static void lnp_wheel_setup(void);                             /* (1.0) HARDWARE CALIBRATION's wheels (lnp_smk.c) */
 static void lnp_graph_fad(void);                                /* GLO > FADERS (lnp_smk.c) */
 static void lnp_cols_fad(void);
 static void lnp_knob_fad(uint32_t slot, int32_t steps);

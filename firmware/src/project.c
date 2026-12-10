@@ -827,11 +827,20 @@ typedef struct {
 #endif
     uint32_t lights;                               /* SLOOP 2.3: the backlight (panel.c lights_word); appended,
                                                     * so 2.2 still reads its part (st_load cuts at its size) */
+#if BOARD_SMK37
+    smk_wcal_t wcal;                               /* LIVEnPERF 1.0: HARDWARE CALIBRATION's wheels (smk_wheel.h), appended
+                                                    * as lights was: an older copy reads without them (self-calibrating) */
+#endif
 } persist_t;
+#define PERSIST_SIZE_V23 (__builtin_offsetof(persist_t, lights) + 4u)   /* (LIVEnPERF: without the wheels) */
 _Static_assert(sizeof(side_rec_t) == 80u && sizeof(side_rec_t) <= ST_SIDE_MAX, "the side record: theme, favourites");
 static side_rec_t side_out;
 #define PERSIST_SIZE_V22 __builtin_offsetof(persist_t, lights)   /* the settings as 2.2 wrote them (no lights) */
+#if BOARD_SMK37
+_Static_assert(sizeof(persist_t) == PERSIST_SIZE_V22 + 4u + sizeof(smk_wcal_t), "lights, then (LIVEnPERF) the wheels");
+#else
 _Static_assert(sizeof(persist_t) == PERSIST_SIZE_V22 + 4u, "lights: the last word, no padding before it");
+#endif
 #if FELUCCA_ARRANGER
 _Static_assert(__builtin_offsetof(persist_t, arrangement) == 48u && sizeof(arr_config_t) == 36u,
                "the web editor's Song page edits bytes 48..83 of the settings (web/editor.html ARR)");
@@ -872,7 +881,13 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
         int n = st_load(OBJ_SETTINGS, &p, sizeof p);
         if (n == (int)PERSIST_SIZE_V22 && p.magic == PERSIST_MAGIC)
             p.lights = 0;                          /* from 2.2: backlight off */
-        if (((n == (int)sizeof p || n == (int)PERSIST_SIZE_V22) && p.magic == PERSIST_MAGIC)
+#if BOARD_SMK37
+        if (n < (int)sizeof p)
+            memset(&p.wcal, 0, sizeof p.wcal);     /* (LIVEnPERF 1.0: no wheels taught yet) */
+        else if (p.magic == PERSIST_MAGIC && p.wcal.magic == SMK_WCAL_MAGIC)
+            wcal = p.wcal, wcal_gen++;
+#endif
+        if (((n == (int)sizeof p || n == (int)PERSIST_SIZE_V22 || n == (int)PERSIST_SIZE_V23) && p.magic == PERSIST_MAGIC)
 #if FELUCCA_ARRANGER
             || (n == (int)(16u + sizeof(panel_t)) && p.magic == 0x50455232u)
 #endif
@@ -1067,6 +1082,9 @@ UI_SMALL static void persist_fill(persist_t *p)              /* the settings as 
 #if FELUCCA_ARRANGER
     p->arrangement = arrangement;
 #endif
+#if BOARD_SMK37
+    p->wcal = wcal;                                /* (LIVEnPERF 1.0) */
+#endif
 }
 
 UI_SMALL static void settings_save(void)
@@ -1113,10 +1131,11 @@ UI_SMALL static int panel_valid(const panel_t *q)           /* a permutation of 
 UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
 {
     persist_t p;
-    if (n != sizeof p && n != PERSIST_SIZE_V22)
+    if (n != sizeof p && n != PERSIST_SIZE_V22 && n != PERSIST_SIZE_V23 && n != PERSIST_SIZE_V23 + 16u)   /* (LIVEnPERF 1.0:
+                                                    * an FM-1's onto an SMK-37 and back, the wheels or not) */
         return 2;
     memset(&p, 0, sizeof p);
-    memcpy(&p, raw, n);
+    memcpy(&p, raw, n < sizeof p ? n : sizeof p);
     if (p.magic != PERSIST_MAGIC || p.palette >= NPALETTES || p.lowcut > 1u || p.zoom > 1u || (panel_up(&p.panel), !panel_valid(&p.panel)))   /* (LIVEnPERF 1.0) */
         return 2;
 #if FELUCCA_ARRANGER
@@ -1124,6 +1143,9 @@ UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
         return 2;
     if ((song.playing || transport_req) && memcmp(&p.arrangement, &arrangement, sizeof arrangement))
         return 3;                                    /* SLOOP 2.5: a new song order only when stopped (as on the SONG screen) */
+#endif
+#if BOARD_SMK37
+    p.wcal = wcal;                                 /* (LIVEnPERF 1.0: the wheels are this unit's, not the backup's) */
 #endif
     if (!flash_ok || settings_write(&p))
         return 4;

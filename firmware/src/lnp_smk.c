@@ -125,6 +125,63 @@ static void lnp_on_ext_pad(uint32_t k, uint32_t v)
     input_on(t, n, v);
     midi_out_note(trk_midi_ch(sel), n, v);
 }
+/* (1.0, Jim 2026-12-09) HARDWARE CALIBRATION's wheels, after the buttons and knobs (ui_input.c panel_setup), as
+ * Snoop37's wheel_setup: one step a screen, the reading shown, OCTAVE+ (as just taught) takes it. A step at an end
+ * counts the furthest reading of the whole step; a step at rest samples 0.3 s after OCTAVE+ (its noise: the dead band).
+ * Kept in the settings (project.c persist_t wcal); 30 s idle or too little travel: the wheels as they were */
+static int lnp_wheel_step(uint32_t ch, const char *wheel, const char *where, int rest, int32_t *lo, int32_t *hi)
+{
+    uint32_t t0 = fm1_ms, shown = 0, ok = 1u << panel.btn[B_OCTUP];
+    char b[8];
+    lcd_fill(0, 60, 240, 130, C_BLACK);
+    draw_text_box(0, 70, 240, &FONT_S, wheel, C_GRAY, 1);
+    draw_text_box(0, 92, 240, &FONT_L, where, C_WHITE, 1);
+    draw_text_box(0, 160, 240, &FONT_S, "THEN PRESS OCTAVE+", C_GRAY, 1);
+    *lo = 1023, *hi = 0;
+    fm1_input_edges(0);
+    for (;;) {
+        int32_t v = fm1_in.wheel[ch];
+        fm1_wdt_feed();
+        *lo = v < *lo ? v : *lo, *hi = v > *hi ? v : *hi;
+        if (fm1_input_edges(0) & ok)
+            break;
+        if (fm1_ms - t0 > SETUP_IDLE_MS)
+            return 0;
+        if (fm1_ms - shown >= 100u) {                    /* (the reading, ten times a second) */
+            shown = fm1_ms;
+            fmt_int(b, v);
+            draw_text_box(0, 128, 240, &FONT_S, b, C_AMB, 1);
+        }
+    }
+    if (rest)                                            /* (at rest: the readings after OCTAVE+) */
+        for (*lo = 1023, *hi = 0, t0 = fm1_ms; fm1_ms - t0 < 300u;) {
+            int32_t v = fm1_in.wheel[ch];
+            fm1_wdt_feed();
+            *lo = v < *lo ? v : *lo, *hi = v > *hi ? v : *hi;
+        }
+    return 1;
+}
+static void lnp_wheel_setup(void)
+{
+    int32_t rlo, rhi, lo, hi, dlo, dhi;
+    smk_wcal_t c = wcal;
+    const char *msg = 0;
+    if (!lnp_wheel_step(0, "PITCH WHEEL", "LET IT REST", 1, &rlo, &rhi) ||
+        !lnp_wheel_step(0, "PITCH WHEEL", "FULL DOWN", 0, &dlo, &dhi) ||
+        !lnp_wheel_step(0, "PITCH WHEEL", "FULL UP", 0, &lo, &hi))
+        msg = "WHEELS NOT CHANGED";
+    else if (!smk_wcal_pitch(&c, rlo, rhi, dlo, hi))
+        msg = "PITCH: TOO LITTLE TRAVEL";
+    if (!msg && (!lnp_wheel_step(1, "MOD WHEEL", "AT THE BOTTOM", 1, &rlo, &rhi) ||
+                 !lnp_wheel_step(1, "MOD WHEEL", "FULL UP", 0, &lo, &hi)))
+        msg = "MOD WHEEL NOT CHANGED";
+    else if (!msg && !smk_wcal_mod(&c, rlo, rhi, lo))
+        msg = "MOD: TOO LITTLE TRAVEL";
+    wcal = c;                                            /* (what was taught: the pitch wheel even if the mod was not) */
+    wcal_gen++;
+    if (msg)
+        ui_message(msg);
+}
 /* PLAY's pressure: each track's, the hardest of its pads held, for its sound's AFTERTOUCH (P_AT, voice.c); the hardest
  * of all as channel aftertouch on its MIDI channel (on a change, at most every 10 ms; 0 when let go) */
 static uint8_t lnp_pp_at, lnp_pp_ch = 0xFFu;           /* what was sent, on which channel */

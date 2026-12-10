@@ -127,6 +127,10 @@ ui_draw.c     draw_columns        lnp_on_columns_top(),         the drums' colum
                                   lnp_on_columns(),             ACTION on TOOLS and USER
                                   lnp_on_user_cols()
 ui_draw.c     ui_draw             lnp_on_draw()                 the STAGE screen
+ui_input.c    panel_setup         lnp_wheel_setup() (lnp_smk.c) (1.0) the SMK-37: then the wheels, Snoop37's steps
+project.c     persist_t & co.     wcal (smk_wheel.h)            (1.0) the SMK-37: the wheels' calibration appended to
+                                                                the settings (older sizes read; a backup's not taken)
+main.c        smk_wheels          wcal_gen                      (1.0) a new calibration: the wheels start over
 ui_draw.c     batt_level          LNP_BT_L1..3 (lnp_ui.h)       (1.0) the battery's thresholds per board (the SMK-37's
                                                                 measured; the FM-1's as before)
 ui_menu.c     draw_menu           lnp_on_menu_draw(),           SETUP in the pages' frame (Jim N5); ABOUT's
