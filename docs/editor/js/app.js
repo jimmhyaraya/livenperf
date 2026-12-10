@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=06316ec4";
-import { Store } from "./store.js?v=06316ec4";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=06316ec4";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=06316ec4";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=06316ec4";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=06316ec4";
-import * as BK from "./backup.js?v=06316ec4";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, decodeUpBank, encodeUpBank, mapByCount, upName } from "./soundfile.js?v=06316ec4";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=06316ec4";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=06316ec4";
-import { FM6 } from "./fm6.js?v=06316ec4";
+import { STR } from "./i18n.js?v=fb497a0a";
+import { Store } from "./store.js?v=fb497a0a";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=fb497a0a";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=fb497a0a";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=fb497a0a";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=fb497a0a";
+import * as BK from "./backup.js?v=fb497a0a";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, decodeUpBank, encodeUpBank, mapByCount, upName } from "./soundfile.js?v=fb497a0a";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=fb497a0a";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=fb497a0a";
+import { FM6 } from "./fm6.js?v=fb497a0a";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=06316ec4";
+import { SoundEditor, groupsFor } from "./sound.js?v=fb497a0a";
 
-export const EDITOR_VERSION = "0.7.2";
+export const EDITOR_VERSION = "0.7.3";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -882,11 +882,13 @@ async function restoreNow() {
   const names = (a) => a.map((x) => objName(x.id ?? x)).join(", ");
   let text, kind;                                      // (a function: said again in the other language)
   try {
-    const r = await BK.restore(dev.rq, rs.m, keys, progress);
+    const r = await BK.restore(dev.rq, rs.m, keys, progress, { slots: smpSlots() });
     text = () => {
       const parts = [T("rsOk", { list: names(r.written) || T("rsNothing") })];
       const sk = r.skipped.filter((x) => x.why === "notHere");
       if (sk.length) parts.push(T("rsSkipped", { list: names(sk) }));
+      const ns = r.skipped.filter((x) => x.why === "noSlot" && rs.m.get(x.id).length);
+      if (ns.length) parts.push(T("rsNoSlot", { list: names(ns) }));
       if (r.failed.length) parts.push(T("rsFailed", { list: names(r.failed) }));
       if (r.skipped.some((x) => x.why === "songsFailed")) parts.push(T("rsSetSkipped"));
       return parts.join(" ");
@@ -937,7 +939,7 @@ async function moveSend() {
   const names = (a) => a.map((x) => objName(x.id ?? x)).join(", ");
   let text, kind;
   try {
-    const r = await BK.restore(dev.rq, plan.m, plan.keys, progress);
+    const r = await BK.restore(dev.rq, plan.m, plan.keys, progress, { slots });
     text = () => [T("mvOk", { to: unitName, list: names(r.written) || T("rsNothing") }),
       r.skipped.some((x) => x.why === "notHere") ? T("rsSkipped", { list: names(r.skipped.filter((x) => x.why === "notHere")) }) : "",
       r.failed.length ? T("rsFailed", { list: names(r.failed) }) : "", lost.length ? T("mvLostDone", { list: lost.join(", ") }) : ""].filter(Boolean).join(" ");

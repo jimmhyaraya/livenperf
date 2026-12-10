@@ -9,8 +9,8 @@
 //   51 the pattern and groove bank (0.9: 24 patterns of 80 B, 8 grooves; 0 B while there is none: then not written back)
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps } from "./format.js?v=06316ec4";
-import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=06316ec4";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps } from "./format.js?v=fb497a0a";
+import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=fb497a0a";
 
 export const FORMAT = "livenperf-backup", VERSION = 2;
 const SONGS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);   // (41..49: S01-S27; App Developer)
@@ -72,7 +72,9 @@ export function summary(m) {
 // Playing / SHOW stop it all (nothing else would be taken); an object the firmware refuses (rc 2) or does not know
 // (rc 5 / 1 at its begin) is reported and the rest goes on, except the setlist after a song bank that failed
 // (a set that points to songs not written).
-export async function restore(rq, m, keys, progress = () => {}) {
+// opt.slots: the sample slots this unit has (the SMK-37: 1; Jim 2026-12-10, an FM-1 backup on an Elite stopped at USR2):
+// a slot it lacks is skipped ("noSlot"), never sent. A sample the unit does not answer for is reported and the rest goes on.
+export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
   const want = new Map(m);
   // a bank or a setlist the unit never wrote is listed empty, but the firmware takes no empty one: written as the
   // FM-1 reads an empty one (songs unused; the default set)
@@ -93,11 +95,13 @@ export async function restore(rq, m, keys, progress = () => {}) {
   for (const id of ids) {
     const d = want.get(id);
     if (id === LNP.OBJ_SETLIST && out.failed.some((f) => SONGS.includes(f.id))) { out.skipped.push({ id, why: "songsFailed" }); continue; }
+    if (isSample(id) && id - 32 >= (opt.slots ?? SMP.SLOTS)) { out.skipped.push({ id, why: "noSlot" }); continue; }
     try {
       if (isSample(id)) await smpWrite(rq, id - 32, d, (n) => progress((done += n) / total));
       else await bkWrite(rq, id, d, (n) => progress((done += n) / total));
       out.written.push(id);
     } catch (e) {
+      if (isSample(id) && !(e instanceof DeviceError) && /no answer/.test(e.message)) { out.failed.push({ id, why: "noAnswer" }); continue; }
       if (e.key === "playing" || e.key === "showMode" || e.key === "busyNow" || !(e instanceof DeviceError)) { e.result = out; e.at = id; throw e; }
       if (e.key === "firmwareOld") out.skipped.push({ id, why: "notHere" });
       else out.failed.push({ id, why: e.key === "invalid" ? "refused" : "write" });

@@ -195,6 +195,20 @@ await t("an older backup with SLOOP's projects (2-5): it opens, the projects are
   const r = await BK.restore(B.rq, m, ["gSounds", "gProjects", "gSongs", "gGlobal", "gSamples"]);
   assert.ok(![2, 3, 4, 5].some((id) => r.written.includes(id) || B.dev.objs.has(id)));
 });
+await t("an FM-1 backup on an SMK-37 (1 sample slot): USR2/USR3 skipped, never sent; a sample with no answer does not stop the rest", async () => {
+  const A = connect(); await smpWrite(A.rq, 0, testSample());
+  const m = BK.objectsOf(fileOf(await BK.capture(A.rq, null)));
+  assert.ok(m.has(33) && m.has(34));
+  const B = connect({ board: 1 });
+  const r = await BK.restore(B.rq, m, ["gSounds", "gSongs", "gGlobal", "gSamples"], () => {}, { slots: 1 });
+  assert.deepEqual(r.skipped.filter((x) => x.why === "noSlot").map((x) => x.id), [33, 34]);
+  assert.ok(r.written.includes(32) && r.written.includes(1) && r.failed.length === 0);
+  // a unit that does not answer for a sample slot: reported, the next one still written
+  const C = connect(); const send = C.dev.send.bind(C.dev);
+  C.dev.send = (d) => { if (d[4] === 14 || (d[4] === 11 && d[5] === 1)) return; send(d); };
+  const r2 = await BK.restore(C.rq, m, ["gSamples"]);
+  assert.ok(r2.failed.some((x) => x.id === 33 && x.why === "noAnswer") && r2.written.includes(32));
+});
 await t("restore: SHOW / playing stop it at once; nothing written after", async () => {
   const A = connect(); const m = BK.objectsOf(fileOf(await BK.capture(A.rq, null)));
   const B = connect(); B.dev.show = true;
