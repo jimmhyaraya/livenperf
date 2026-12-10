@@ -10,8 +10,8 @@
 //   addListener("message", ({id, words}) => {})    or UMP words (MIDI 1.0 protocol), reassembled here (ump.js): iOS
 //   addListener("state",   ({id, state}) => {})    state: "connected" | "disconnected"
 // Nothing else of the app changes between the web and the native build.
-import { makePort } from "./port.js?v=ffc061ba";
-import { toUmp, UmpReader } from "./ump.js?v=ffc061ba";
+import { makePort } from "./port.js?v=1d53b8b2";
+import { toUmp, UmpReader } from "./ump.js?v=1d53b8b2";
 
 export function nativeBackend(cap = globalThis.Capacitor) {
   const P = cap && cap.Plugins && cap.Plugins.LnpMidi;

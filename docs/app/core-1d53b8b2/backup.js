@@ -3,13 +3,13 @@
 // LIVEnPERF editor: the full backup (file version 2). Everything the FM-1 lists in BK_LIST that is the person's,
 // read into one file; restored by groups the person picks. The objects (web/EDITOR_PROTOCOL.md v6 + contract v1):
 //   1 the settings (persist_t: the panel calibration, colours, lights...)   10 the MIDI part (MIDI LEARN, channels)
-//   11 your theme                       2..5 SLOOP's projects A..D (kept from the SLOOP firmware)
+//   11 your theme                       (2..5 SLOOP's projects A..D: left out since 2026-12-10)
 //   6, 7 the user preset banks          8 the FM6 patch bank           9 the SYN drum kits
 //   32..34 the sample slots USR1..3     40 the setlist                 41..49 the song banks
 //   51 the pattern and groove bank (0.9: 24 patterns of 80 B, 8 grooves; 0 B while there is none: then not written back)
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj } from "./format.js";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps } from "./format.js";
 import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js";
 
 export const FORMAT = "livenperf-backup", VERSION = 2;
@@ -20,10 +20,11 @@ export const GROUPS = [
   { key: "gSongs", ids: [51, ...SONGS, LNP.OBJ_SETLIST], on: true },   // (51 before the songs whose pref[] names its patterns)
   { key: "gSounds", ids: [6, 7, 8, 9, 50], on: true },   // (50: the LIBRARY favourites, after the presets they name)
   { key: "gSamples", ids: [32, 33, 34], on: true },
-  { key: "gProjects", ids: [2, 3, 4, 5], on: false },
   { key: "gGlobal", ids: [11, 10, 1], on: false },        // (the panel's calibration is this FM-1's: off by default)
 ];
-export const ORDER = ["gSounds", "gProjects", "gSongs", "gGlobal", "gSamples"];
+// (Jim 2026-12-10, for 1.0: SLOOP's projects A-D, objects 2-5, are neither backed up nor restored: 1.0 drops them and
+// may give their flash to more USER sounds. An older backup that has them still opens; 2-5 are left out, never written)
+export const ORDER = ["gSounds", "gSongs", "gGlobal", "gSamples"];
 export const IDS = GROUPS.flatMap((g) => g.ids);
 const isSample = (id) => id >= 32 && id < 32 + SMP.SLOTS;
 const b64 = (d) => { let s = ""; for (let i = 0; i < d.length; i += 4096) s += String.fromCharCode.apply(null, d.subarray(i, i + 4096)); return btoa(s); };
@@ -103,4 +104,32 @@ export async function restore(rq, m, keys, progress = () => {}) {
     }
   }
   return out;
+}
+
+// "Move to another unit" (Jim 2026-12-08: set it up on the FM-1, play it on the SMK-37): what another unit's capture
+// becomes on this one. src: objectsOf(capture), dst40: this unit's setlist object (BK_GET 40; null: none), opt:
+// {maps: take the source's pedal / remote maps and faders too, samples: copy the sample slots, slots: how many this
+// unit has (SMK-37: 1), slotLen(k): a slot's bytes here}. -> {m: the objects for restore(), keys, dropped: [{id, why}]}
+// Only songs, setlist, parts, grooves, the pattern bank, sounds and (picked) samples: never settings or SLOOP projects.
+// What the source has empty is left as this unit has it (a sound bank, a sample slot), except the songs: the same set.
+export const MOVE_KEYS = ["gSounds", "gSongs", "gSamples"];
+export function moveObjects(src, dst40, opt = {}) {
+  const m = new Map(), dropped = [];
+  for (const [id, d] of src) {
+    if (SONGS.includes(id)) { m.set(id, d); continue; }
+    if (id === LNP.OBJ_SETLIST) {
+      if (!d.length || opt.maps || !dst40 || !dst40.length) { m.set(id, d); continue; }
+      m.set(id, encodeSetobj(keepUnitMaps(decodeSetobj(d), decodeSetobj(dst40))));
+      continue;
+    }
+    if (isSample(id)) {
+      const k = id - 32;
+      if (!opt.samples || !d.length) continue;
+      if (k >= (opt.slots ?? SMP.SLOTS)) { dropped.push({ id, why: "noSlot" }); continue; }
+      if (opt.slotLen && d.length > opt.slotLen(k)) { dropped.push({ id, why: "tooLong" }); continue; }
+      m.set(id, d); continue;
+    }
+    if (GROUPS.find((g) => g.key === "gSounds").ids.includes(id) || id === 51) { if (d.length) m.set(id, d); }
+  }
+  return { m, keys: MOVE_KEYS.filter((k) => k !== "gSamples" || opt.samples), dropped };
 }
