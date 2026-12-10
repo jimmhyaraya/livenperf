@@ -2504,6 +2504,45 @@ int main(void)
                       q.palette == settings.palette && settings.palette != 3u && !settings.lowcut && !lnp_rst.magic,
                   "after it: the settings stored as new, the panel's map kept (palette %u)", (unsigned)settings.palette);
         }
+        {                                                /* 1.0: 0.9's USER 1-32 (SLOOP's banks) brought over once */
+            static up_bank1_t ob[2];
+            static const uint8_t SL[4] = {0, 15, 16, 31};
+            uint32_t i, ok = 1;
+            char nm[13];
+            memset(ob, 0, sizeof ob);
+            for (i = 0; i < 2u; i++)
+                ob[i].magic = UP_BANK1_MAGIC, ob[i].rsize = sizeof(up_rec1_t), ob[i].nslot = 16;
+            for (i = 0; i < 4u; i++) {
+                up_rec_t *r = &ob[SL[i] / 16u].r[SL[i] % 16u].r;
+                r->used = UP_USED, r->ver = 1, r->engine = 1, r->np = P_COUNT;
+                r->name[0] = 'U', r->name[1] = (char)('A' + i);
+                r->p[0] = (int16_t)(100 + i);
+                ob[SL[i] / 16u].r[SL[i] % 16u].note[0] = 60;
+            }
+            ob[0].r[3].r.used = UP_USED, ob[0].r[3].r.ver = 1, ob[0].r[3].r.np = 3;   /* (not whole: left out) */
+            CHECK(st_save(OBJ_UPRESET0, &ob[0], sizeof ob[0]) == 0 && st_save(OBJ_UPRESET0 + 1, &ob[1], sizeof ob[1]) == 0,
+                  "1.0: 0.9's two user banks stored");
+            up_boot();
+            for (i = 0; i < 4u; i++) {
+                up_name(SL[i], nm);
+                ok &= up_used(SL[i]) && nm[0] == 'U' && nm[1] == (char)('A' + i) && !nm[2] && up_rec(SL[i])->p[0] == 100 + (int)i &&
+                      up_rec(SL[i])->ver == UP_VER;
+            }
+            CHECK(ok && !up_used(1) && !up_used(3) && !up_used(17) && !up_used(32), "1.0: USER 1, 16, 17, 32 brought over as they were");
+            CHECK(up_bank_xip[0] && up_bank_xip[1] && !up_bank_xip[2], "1.0: into banks 1 and 2");
+            up_put(0, 0);
+            up_put(31, 0);
+            up_boot();
+            CHECK(!up_used(0) && !up_used(31) && up_used(15), "1.0: once (erased slots stay erased at the next boot)");
+            for (i = 0; i < 2u; i++) {
+                up_rec_t r = *up_rec(15);
+                r.name[0] = 'Z';
+                CHECK(up_put(i ? UP_SLOTS - 1u : 100u, &r) == 0, "1.0: a slot in bank %u stored", i ? 6u : 5u);
+            }
+            CHECK(up_used(100) && up_used(UP_SLOTS - 1u) && up_used(15) && up_rec(UP_SLOTS - 1u)->name[0] == 'Z',
+                  "1.0: banks 5, 6 where SLOOP's were: U101, U144 and the rest kept");
+            up_put(15, 0), up_put(16, 0), up_put(100, 0), up_put(UP_SLOTS - 1u, 0);
+        }
         panel.btn[0] ^= 1u, panel.btn[1] ^= 1u;
         for (o = 0, c = 0; o < LNP_SONGS; o++)
             c += lnp_used(o) != 0;

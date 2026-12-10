@@ -160,7 +160,7 @@ _Static_assert(sizeof(lnp_snd_t) == 156u, "song sound layout");
 _Static_assert(sizeof(lnp_song_t) == 1280u, "song layout");
 _Static_assert(sizeof(lnp_song_t) * LNP_PER_BANK <= ST_PAYLOAD_MAX, "a bank fits one storage object");
 _Static_assert(P_COUNT <= UP_PMAX, "song sound: P_COUNT");
-_Static_assert(OBJ_SONG0 + LNP_BANKS == OBJ_PATS && OBJ_PATS + 1 == OBJ_COUNT, "the song banks, the patterns: storage.c");
+_Static_assert(OBJ_SONG0 + LNP_BANKS == OBJ_PATS && OBJ_PATS + 1 == OBJ_UB0, "the song banks, the patterns: storage.c");
 
 static const char *const LNP_SIG[] = {"4/4", "3/4", "2/4", "5/4", "6/8", "7/8", "12/8"};
 #define LNP_NSIG (sizeof LNP_SIG / sizeof LNP_SIG[0])

@@ -48,7 +48,7 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_bk_test" tests
 run "LIVEnPERF: the setlist and the songs through the editor's backup (40..49)" "$OUT/lnp_bk_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_rmt_test" tests/lnp_rmt_test.c -lm
 run "LIVEnPERF: the MIDI remote (buttons, knobs, LEARN with its channel, kept with the setlist)" "$OUT/lnp_rmt_test"
-$CC -O2 -w -DLNP_TEST=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_test_test" tests/lnp_test_test.c -lm
+$CC -O2 -w -DLNP_TEST=1 -DLNP_BL=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_test_test" tests/lnp_test_test.c -lm
 run "LIVEnPERF: the hardware tests' build, cmd 98 TEST (LNP_TEST=1; never a release)" "$OUT/lnp_test_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_load_test" tests/lnp_load_test.c -lm
 run "LIVEnPERF: render load of the heaviest show against SLOOP's reference, scene changes by half buffer (host ratios)" "$OUT/lnp_load_test" q

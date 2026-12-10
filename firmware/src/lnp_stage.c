@@ -1046,6 +1046,11 @@ UI_SMALL static void lnp_home_tap(void)
     uint32_t lv = ui.home || lnp_stage ? 0u : lnp_level(cur_page()), n, fs = lnp_from_stg, ue = lnp_uedit;
     ui.force = 1;
     lnp_uedit = 0;
+    if (lnp_urn_on()) {                                  /* (1.0: USER's NAME: HOME, as it was) */
+        lnp_urn = 0, lnp_act = 0;
+        ui_message("NAME NOT SAVED");
+        return;
+    }
     if (lnp_lconf) {                                     /* (LIBRARY's question: HOME, no) */
         lnp_lconf = 0;
         ui_message("NOT STORED");
@@ -1254,7 +1259,7 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
         }
     } else if (l == LY_ERASE && d && dt >= 1000u && !*used && !lnp_show && !ui.menu && !lnp_ask) {
         *used = 1;                                       /* EDIT held 1 s: LIBRARY on the track (0.7, Jim 2026-12-08) */
-        lnp_ldest = 0xFFu;
+        lnp_ldest = 0xFFFFu;
         lnp_lconf = 0;
         lnp_lib_pos = 0, lnp_lib_eng = 0;                /* (1.0: on the track's own sound, every engine) */
         lnp_open_graph(GR_BROWSE);

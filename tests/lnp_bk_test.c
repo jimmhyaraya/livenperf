@@ -5,7 +5,8 @@
  *     saves what waits first (stopped, out of Show only)
  *   - BK_GET reads them as stored; BK_PUT of what was read is taken back (rc 0)
  *   - a bank and a setlist changed and sent: stored, read again, the song loaded again from them
- *   - what is not valid is refused (rc 2) and nothing changes; while playing rc 3; a begin for 52: rc 5; 51 the pattern bank (0.9)
+ *   - what is not valid is refused (rc 2) and nothing changes; while playing rc 3; a begin for 70: rc 5; 51 the pattern bank (0.9);
+ *     52.. USER's banks (1.0)
  *   - the unit's own use of the staging buffer: the unsaved check leaves an object being sent alone, a save cuts the
  *     transfer off (rc 5); in Show nothing is written (rc 6, at the begin), the samples neither (Auditor B0, B1, B2)
  *   - a song made in the editor with empty sounds: its tracks keep the sounds they have, what is changed on them
@@ -137,7 +138,7 @@ int main(void)
     CHECK(bk_list() > 0 && list_has[40] && fl_erases + fl_progs == w && lnp_set_dirty, "LIST in Show: nothing written");
     lnp_show = 0;
     /* LIST: the set saved first, then 40..49 as stored */
-    CHECK(bk_list() == 26 && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 12, the set saved first");
+    CHECK(bk_list() == 26 + (int)UP_NBANK && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 12 + the USER banks (1.0), the set saved first");
     CHECK(list_has[40] && list_len[40] == sizeof(lnp_setobj_t) && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so),
           "LIST: 40 the setlist object, its CRC");
     CHECK(list_has[41] && list_len[41] == sizeof bank && list_crc[41] == st_crc32(lnp_bank_xip[0], sizeof bank) &&
@@ -154,7 +155,7 @@ int main(void)
         fm1_ms += 3000;                                  /* the editor quiet 3 s: the check takes the buffer, */
         ui_400ms();
         CHECK(bk_get(0, p0, 256) == 0 && rx_last[6] == 5u, "GET 0, 3 s after: rc 5 (LIST again), not other bytes");
-        CHECK(bk_list() == 26 && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
+        CHECK(bk_list() == 26 + (int)UP_NBANK && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
               "LIST again: GET 0 is what it listed");
     }
 
@@ -264,15 +265,15 @@ int main(void)
     song.playing = 1;
     CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 3, "playing: rc 3");
     song.playing = 0;
-    /* an id that is not ours, a begin for 52: refused */
+    /* an id that is not ours, a begin for 70: refused (52.. are USER's banks since 1.0) */
     {
         uint8_t a[12];
-        a[0] = 0; a[1] = 52; w35(a + 2, 16); w35(a + 7, 0);
+        a[0] = 0; a[1] = 70; w35(a + 2, 16); w35(a + 7, 0);
         ed(ED_BK_PUT, a, 12);
-        CHECK(rx_n >= 9 && rx_last[7] == 5u, "PUT begin 52: rc 5 (no such object)");
+        CHECK(rx_n >= 9 && rx_last[7] == 5u, "PUT begin 70: rc 5 (no such object)");
     }
     crc = st_crc32(lnp_bank_xip[0], sizeof bank);
-    CHECK(bk_list() == 26 && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
+    CHECK(bk_list() == 26 + (int)UP_NBANK && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
     for (i = 0; i < 8u; i++)
         CHECK(list_len[42 + i] == (i == 0u ? sizeof bank : 0u), "LIST: bank %u", (unsigned)(i + 2));
 
@@ -457,6 +458,26 @@ int main(void)
         CHECK(bk_put(50, (const uint8_t *)f0, sizeof f0) == 6u, "PUT 50 in SHOW: rc 6");
         lnp_show = 0;
         CHECK(bk_put(50, (const uint8_t *)f0, sizeof f0) == 0u && !memcmp(fav, f0, sizeof f0), "PUT 50: back as they were");
+    }
+    {                                                    /* (1.0) 52..: USER's banks, 24 records of 160 B */
+        static up_bank_t ub, got;
+        uint32_t id = LNP_BK_UB0 + 1u;                   /* bank 1: U25..U48 */
+        CHECK(up_store(30, "BANK TEST") == 0 && up_used(30), "USER: U31 stored");
+        CHECK(bk_list() && list_has[id] && list_len[id] == sizeof ub && list_has[LNP_BK_UB0 + UP_NBANK - 1u] &&
+                  !list_has[LNP_BK_UB0 + UP_NBANK] && list_len[LNP_BK_UB0] == 0u,
+              "LIST: the USER banks, 1 stored (%u), 0 empty", (unsigned)list_len[id]);
+        CHECK(bk_get(id, (uint8_t *)&ub, sizeof ub) == sizeof ub && ub.r[6].used && !memcmp(ub.r[6].name, "BANK TEST", 9),
+              "GET: U31 is record 6 of bank 1");
+        memcpy(&got, &ub, sizeof got);
+        memcpy(got.r[7].name, "\x01BAD", 4), got.r[7].used = ub.r[6].used, got.r[7].ver = ub.r[6].ver;
+        CHECK(bk_put(id, (const uint8_t *)&got, sizeof got) == 2u && up_used(30) && !up_used(31), "PUT: a bad name, rc 2");
+        CHECK(bk_put(id, (const uint8_t *)&ub, sizeof ub - 1u) == 2u, "PUT: short, rc 2");
+        memset(&got, 0, sizeof got);
+        got.r[0] = ub.r[6];
+        TSEL->user = 31u;
+        CHECK(bk_put(id, (const uint8_t *)&got, sizeof got) == 0u && up_used(24) && !up_used(30) && TSEL->user == 0u,
+              "PUT: U25 taken, U31 gone (the track's tag too)");
+        CHECK(bk_put(id, (const uint8_t *)&ub, sizeof ub) == 0u && up_used(30) && !up_used(24), "PUT: back as read");
     }
 
     {   /* STATE (lnp_state.c, web/app/STATE.txt v1): GET, WATCH and its pushes (a field changed, 33 ms apart), the

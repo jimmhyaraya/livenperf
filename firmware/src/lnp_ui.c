@@ -219,7 +219,16 @@ UI_SMALL static int lnp_on_user_cols(void)          /* USER: KNOB 4 ACTION, SAVE
 {
     if (LNP_SEQ_UI)
         return 0;
+    if (lnp_urn_on())                               /* (1.0) USER > NAME: POS, CHAR */
+        lnp_urn_cols();
     lnp_act_cols(1);
+    return 1;
+}
+UI_SMALL static int lnp_on_user_graph(void)         /* (1.0) USER > NAME: the name under edit in place of the list */
+{
+    if (LNP_SEQ_UI || !lnp_urn_on())
+        return 0;
+    lnp_urn_graph();
     return 1;
 }
 UI_SMALL static int lnp_glo_page(void)                   /* a GLO page shown (not HOME, the menu): its title in the */
@@ -640,6 +649,10 @@ UI_SMALL static int lnp_on_edit_param(const page_t *pg, uint32_t slot, int32_t s
 {
     if (!LNP_SEQ_UI && lnp_act_knob(slot, steps))
         return 1;
+    if (!LNP_SEQ_UI && pg->graph == GR_USER && lnp_urn_on()) {   /* (1.0) USER > NAME: KNOB 1 stays on its slot */
+        lnp_urn_knob(slot, steps);
+        return 1;
+    }
     if (LNP_PAGE(pg)) {                                 /* (never a STEP or TRACKS page) */
         lnp_knob(pg->graph, slot, steps);
         return 1;

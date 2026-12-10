@@ -100,9 +100,10 @@ static int32_t lnp_head_pick(void);                             /* ui_draw.c dra
 static uint8_t lnp_parts_on;
 /* (0.7, Jim 2026-12-08: play at once) LIBRARY's KNOB 4, where SAVE stores the sound: 0..15 the song's sound n + 1,
  * LNP_LDST_USER a free user slot, 0xFF the song's sound the track plays; lnp_lconf: SAVE's question on screen */
-#define LNP_LDST_USER 16u                       /* (0.9, Jim 2026-12-08: 16 + k, user slot k, U01..U32) */
+#define LNP_LDST_USER 16u                       /* (0.9, Jim 2026-12-08: 16 + k, user slot k, U01..U144 / U240) */
 #define LNP_LDST_END (LNP_LDST_USER + UP_SLOTS)
-static uint8_t lnp_ldest = 0xFFu, lnp_lconf;
+static uint16_t lnp_ldest = 0xFFFFu;                   /* (1.0: 16 + 240 slots) */
+static uint8_t lnp_lconf;
 static void lnp_lib_col(void);
 static void lnp_ldst_knob(int32_t s);
 static int lnp_lib_box(void);
@@ -112,6 +113,8 @@ static void lnp_lib_filter(int32_t s);
 static uint16_t lnp_lib_pos;                                    /* (1.0) LIBRARY's place + 1 (0: none), its track and song */
 static uint8_t lnp_lib_trk, lnp_lib_song;
 static uint8_t lnp_uedit;                                       /* (0.9.2) USER's EDIT: its slot + 1 (HOME: back to USER) */
+static uint8_t lnp_urn, lnp_urn_pg, lnp_urn_pos;                /* (1.0) USER's NAME: its slot + 1, the page, the letter */
+static char lnp_urn_nm[13];                                     /*       the name under edit (12, spaces at the end) */
 static uint8_t lnp_lib_eng;                                     /* LIBRARY's filter: 0 ALL, e + 1 engine e (KNOB 2) */
 static void lnp_big(uint32_t y, const char *s, uint16_t col, uint32_t num, uint32_t den);
 #if BOARD_SMK37
@@ -123,6 +126,11 @@ static uint8_t lnp_smk_play;                     /* the SMK-37's pads: 0 the sta
 static int lnp_on_columns_top(void);
 static int lnp_on_columns(const page_t *pg);
 static int lnp_on_user_cols(void);
+static int lnp_on_user_graph(void);                             /* (1.0) USER > NAME (lnp_pages.c lnp_urn_*) */
+static int lnp_urn_on(void);
+static void lnp_urn_knob(uint32_t slot, int32_t steps);
+static void lnp_urn_graph(void);
+static void lnp_urn_cols(void);
 static int lnp_on_draw(void);
 static uint32_t lnp_on_menu_draw(uint32_t sec);                 /* ui_menu.c */
 static void lnp_text_hugelton(int32_t y);

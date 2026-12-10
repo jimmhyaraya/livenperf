@@ -136,8 +136,13 @@ int main(void)
     to_dest(15);
     knob4(40);
     CHECK(lnp_ldst() == LNP_LDST_USER + 1u, "KNOB 4 fast into USER: still the first free (%u)", (unsigned)lnp_ldst());
-    knob4(40);
-    CHECK(lnp_ldst() == LNP_LDST_END - 1u, "KNOB 4 on to U32 (%u)", (unsigned)lnp_ldst());
+    {
+        uint32_t i;
+        for (i = 0; i < 40u && lnp_ldst() != LNP_LDST_END - 1u; i++)
+            knob4(40);
+    }
+    CHECK(lnp_ldst() == LNP_LDST_END - 1u && LNP_LDST_END - LNP_LDST_USER == UP_SLOTS && UP_SLOTS == 144u,
+          "KNOB 4 on to U144 (%u)", (unsigned)lnp_ldst());
 
     /* (1.0, Jim 2026-12-09 on the Pro) LIBRARY: the sound heard goes to USER, under its own name; two in a row stay two;
      * back on LIBRARY, the list where it was */
@@ -219,6 +224,57 @@ int main(void)
         for (i3 = 0; i3 < P_COUNT; i3++)
             same &= chk.p[i3] == TSEL->p[i3], diff += chk.p[i3] != orig.p[i3];
         CHECK(same && diff, "U%02u: the edit stored (%u values changed)", (unsigned)u + 1u, diff);
+        go_home();
+        frames(3);
+    }
+
+    /* (1.0, Jim 2026-12-09) USER > NAME: KNOB 2 the place, KNOB 3 the letter, SAVE writes it; HOME leaves it as it was;
+     * the sound and the slot's other records untouched */
+    {
+        uint32_t u = 0;
+        char nm0[16], nm1[16];
+        up_rec_t r0;
+        hold_edit(1100);
+        encs[panel.enc[EN_SELECT]] += 1;
+        frames(3);
+        while (u < UP_SLOTS && !up_used(u))
+            u++;
+        encs[panel.enc[EN_K1]] += (int32_t)u - (int32_t)ui.uslot;
+        frames(3);
+        up_name(u, nm0);
+        r0 = *up_rec(u);
+        knob4(3);
+        CHECK(lnp_act == 3u, "USER: KNOB 4 on NAME (%u)", lnp_act);
+        press(B_SAVE);
+        CHECK(lnp_urn == u + 1u && lnp_urn_on() && !strncmp(lnp_urn_nm, nm0, strlen(nm0)), "SAVE: the name under edit (%s)",
+              lnp_urn_nm);
+        encs[panel.enc[EN_K1]] += 5;                     /* (KNOB 1 stays on the slot) */
+        encs[panel.enc[EN_K3]] += 1;                     /* the first letter one on */
+        frames(3);
+        CHECK(ui.uslot == u && lnp_urn_nm[0] == lnp_char_step(nm0[0], 1), "KNOB 3: the letter (%s), KNOB 1 still U%02u",
+              lnp_urn_nm, (unsigned)u + 1u);
+        press(B_HOME);
+        up_name(u, nm1);
+        CHECK(!lnp_urn && !strcmp(nm0, nm1) && !strcmp(ui.msg, "NAME NOT SAVED") && cur_page()->graph == GR_USER,
+              "HOME: as it was (%s), still USER", ui.msg);
+        knob4(3);
+        press(B_SAVE);
+        encs[panel.enc[EN_K2]] += 11;                    /* the last place: "Z" */
+        frames(3);
+        CHECK(lnp_urn_pos == 11u, "KNOB 2: the place (%u)", lnp_urn_pos);
+        encs[panel.enc[EN_K3]] += 26;
+        frames(3);
+        encs[panel.enc[EN_K2]] -= 11;                    /* the first one out: DEL */
+        frames(3);
+        knob4(1);
+        press(B_SAVE);
+        CHECK(lnp_urn_on() && lnp_urn_nm[10] == 'Z', "DEL: the rest moved left (%s)", lnp_urn_nm);
+        knob4(-1);
+        press(B_SAVE);
+        up_name(u, nm1);
+        CHECK(!lnp_urn && !strcmp(ui.msg, "NAME SAVED") && nm1[10] == 'Z' && !strncmp(nm1, nm0 + 1, strlen(nm0) - 1u) &&
+                  !memcmp(up_rec(u)->p, r0.p, sizeof r0.p) && up_rec(u)->engine == r0.engine,
+              "SAVE: written (%s), the sound as it was", nm1);
         go_home();
         frames(3);
     }

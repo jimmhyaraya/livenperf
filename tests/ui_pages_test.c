@@ -113,6 +113,10 @@ static void lnp_row(int32_t y, const char *tag, const char *nm, int sel, uint16_
 static void lnp_seq_tap(void) {}
 static int lnp_act_knob(uint32_t slot, int32_t steps) { (void)slot; (void)steps; return 0; }
 static void lnp_act_cols(uint32_t from) { (void)from; }
+static int lnp_urn_on(void) { return 0; }                        /* (1.0: USER > NAME) */
+static void lnp_urn_knob(uint32_t slot, int32_t steps) { (void)slot; (void)steps; }
+static void lnp_urn_graph(void) {}
+static void lnp_urn_cols(void) {}
 static int lnp_foot_name(uint32_t t, char *b) { (void)t; (void)b; return 0; }
 static uint16_t lnp_trk_label(uint32_t i, char *b, char *e) { (void)i; (void)b; (void)e; return 0; }
 static void lnp_trk_snd(int32_t d) { (void)d; }

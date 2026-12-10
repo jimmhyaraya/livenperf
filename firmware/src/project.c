@@ -1226,16 +1226,8 @@ UI_SMALL static void section_load(uint32_t s)                    /* stopped: the
 }
 UI_SMALL static void sections_write(void)                        /* the dirty sections and song into flash */
 {
-    uint32_t i;
-#if FELUCCA_FLASH
-    if (flash_ok)
-        for (i = 0; i < 4u; i++)
-            if (((sec_dirty >> i) & 1u) && st_save(OBJ_PROJECT0 + i, &proj_slot[i], sizeof proj_slot[i]) == 0)
-                sec_dirty &= (uint8_t)~(1u << i);       /* (a failed write stays dirty: tried again later) */
-    if (!flash_ok)
-#endif
-        sec_dirty = 0;
-    (void)i;
+    sec_dirty = 0;                                      /* (LIVEnPERF 1.0: SLOOP's projects' sectors hold the user
+                                                         * presets now: no section written, storage.c st_save) */
     if (song_dirty || fav_dirty) {                      /* (2.7: the favourites too) */
         song_dirty = 0;
         settings_save();

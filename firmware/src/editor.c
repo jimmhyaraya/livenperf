@@ -443,12 +443,8 @@ UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no
             *len = sizeof proj_slot[0];
         return (const uint8_t *)&proj_slot[id - 2u];
     }
-    if (id == 6u || id == 7u) {                           /* a user preset bank, read where it is (upreset.c) */
-        const up_bank_t *bk = up_bank_xip[id - 6u];
-        if (bk)
-            *len = sizeof *bk;
-        return bk ? (const uint8_t *)bk : (const uint8_t *)&up_rec_none;
-    }
+    if (id == 6u || id == 7u)                             /* SLOOP's user preset banks: none (LIVEnPERF 1.0: 52.., lnp_bk.c) */
+        return (const uint8_t *)&up_rec_none;
     if (id == 8u) {                                       /* the FM6 patch bank, in flash (XIP) */
         if (fm6_bank_cur >= 0)
             *len = sizeof(fm6_bank_t);
@@ -497,20 +493,13 @@ UI_SMALL static uint32_t ed_bk_commit(void)
         return 2;
     if (id == 1u)
         return settings_restore(raw, n);
+    if (id >= 2u && id <= 5u)
+        return 2;                                         /* (LIVEnPERF 1.0: SLOOP's projects' place is the user presets') */
     if (id <= 5u)
         return project_restore(id == 0u ? 4u : id - 2u, raw, n);
-    if (id == 6u || id == 7u) {                           /* a user preset bank (n 0: empty) */
-        const up_bank_t *b = (const up_bank_t *)raw;
-        if (ed_flash_busy())
-            return 3;
-        if (n && (n != sizeof *b || b->magic != UP_BANK_MAGIC || b->rsize != sizeof(up_rec_t) || b->nslot != UP_PER_BANK))
-            return 2;
-        if (!flash_ok || st_save(OBJ_UPRESET0 + id - 6u, raw, n))
-            return 4;
-        up_bank_find(id - 6u);                            /* (the bank is read where it is now) */
-        up_gen++;
-        return 0;
-    }
+    if (id == 6u || id == 7u)                             /* (LIVEnPERF 1.0: SLOOP's banks, an older backup's: the
+                                                         * editor brings them to 52.. itself; lnp_bk.c) */
+        return 2;
     if (id == 8u) {                                       /* the FM6 patch bank (n 0: empty) */
         if (ed_flash_busy())
             return 3;
@@ -908,7 +897,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             cnt = UP_SLOTS - s0;
         ed_b(s0);
         ed_b(cnt);
-        ed_b(UP_SLOTS);
+        ed_b(UP_SLOTS < 127u ? UP_SLOTS : 127u);          /* (LIVEnPERF 1.0: SLOOP's protocol, a 7-bit slot: 1..127) */
         for (i = s0; i < s0 + cnt; i++) {
             char nm[13] = {0};
             uint32_t j, u = (uint32_t)up_used(i);
@@ -940,8 +929,8 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         for (i = 0; i < P_COUNT; i++)
             ed_v(u ? v[i] : 0);
         for (i = 0; i < 16u; i++) {
-            ed_b(u ? r->note[i] : 0u);
-            ed_b(u ? r->flags[i] : 0u);
+            ed_b(0u);                                      /* (LIVEnPERF 1.0: no pattern kept) */
+            ed_b(0u);
         }
         break;
     }

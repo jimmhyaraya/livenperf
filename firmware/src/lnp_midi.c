@@ -203,7 +203,11 @@ UI_SMALL static void lnp_end_tgl(void)                   /* (v0.3) END: a crash 
     }
     lnp_gen++;
 }
-#if LNP_TEST && FELUCCA_FLASH
+#ifndef LNP_BL   /* (1.0) the battery log (-test): the SMK-37's only, its sector 0xBA000 (the FM-1 has none left: the user
+                  * presets took SLOOP's; its curve from 0.9.2 -test). The host test asks for it (its flash is RAM) */
+#define LNP_BL (LNP_TEST && FELUCCA_FLASH && BOARD_SMK37)
+#endif
+#if LNP_BL
 static void lnp_bl_poll(void);
 #endif
 #include "lnp_batt.c"                                   /* (1.0) the time left on the battery */
@@ -230,7 +234,7 @@ UI_SMALL static void lnp_poll(void)
 #endif
 #if LNP_TEST
     lnp_t_poll();
-#if FELUCCA_FLASH
+#if LNP_BL
     lnp_bl_poll();                                       /* (0.9.1: the battery log, lnp_pages.c) */
 #endif
 #endif

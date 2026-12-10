@@ -9,7 +9,15 @@
 #define LNP_BK_SET 40u
 #define LNP_BK_FAV 50u                                   /* the favourites (SLOOP keeps them in the settings' side record, */
 #define LNP_BK_PATS 51u                                  /* (0.9) the pattern bank (lnp_song.c lnp_pbank_t, OBJ_PATS) */
-#define LNP_BK_IDS 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, LNP_BK_FAV, LNP_BK_PATS   /* which its backup leaves out: QA RB-1) */
+#define LNP_BK_UB0 52u                                   /* (1.0) the user presets' banks, 52..: upreset.c up_bank_t, 24 x
+                                                          * up_rec_t (160 B: used, ver 2, engine, np, name[12], p[72]) */
+#if BOARD_SMK37
+#define LNP_BK_UBS , 52, 53, 54, 55, 56, 57, 58, 59, 60, 61
+#else
+#define LNP_BK_UBS , 52, 53, 54, 55, 56, 57
+#endif
+_Static_assert(LNP_BK_UB0 + UP_NBANK == (BOARD_SMK37 ? 62u : 58u), "the user presets' backup ids");
+#define LNP_BK_IDS 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, LNP_BK_FAV, LNP_BK_PATS LNP_BK_UBS   /* which its backup leaves out: QA RB-1) */
 #define LNP_PROTO 1u                                     /* INFO's LIVEnPERF bytes: this contract's version, */
 #define LNP_SETVER 3u                                    /* the song's (LNP_VER), the setlist object's (with ext[]) */
 static void ed_b(uint32_t v);                            /* (editor.c, after this file) */
@@ -109,7 +117,8 @@ UI_SMALL static void lnp_on_bk_list(void)
 UI_SMALL static void lnp_on_bk_get(void) { lnp_bk_rd = fm1_ms; }   /* BK_GET: the editor still reads */
 UI_SMALL static int lnp_on_bk_id(uint32_t id)
 {
-    return (id >= LNP_BK_SET && id <= LNP_BK_SET + LNP_BANKS) || id == LNP_BK_FAV || id == LNP_BK_PATS;
+    return (id >= LNP_BK_SET && id <= LNP_BK_SET + LNP_BANKS) || id == LNP_BK_FAV || id == LNP_BK_PATS ||
+           (id >= LNP_BK_UB0 && id < LNP_BK_UB0 + UP_NBANK);
 }
 UI_SMALL static int lnp_bk_pats_ok(const lnp_pbank_t *b, uint32_t n)   /* (0.9) each pattern empty or well formed */
 {
@@ -155,6 +164,11 @@ UI_SMALL static const uint8_t *lnp_on_bk_obj(uint32_t id, uint32_t *len)   /* 0:
     if (id == LNP_BK_PATS) {                             /* (0.9) 51: the pattern bank (none: 0 bytes) */
         *len = lnp_pbank_xip ? (uint32_t)sizeof(lnp_pbank_t) : 0u;
         return lnp_pbank_xip ? (const uint8_t *)lnp_pbank_xip : (const uint8_t *)&lnp_song_none;
+    }
+    if (id >= LNP_BK_UB0 && id < LNP_BK_UB0 + UP_NBANK) {   /* (1.0) a user presets' bank (none: 0 bytes) */
+        const up_bank_t *bk = up_bank_xip[id - LNP_BK_UB0];
+        *len = bk ? (uint32_t)sizeof *bk : 0u;
+        return bk ? (const uint8_t *)bk : (const uint8_t *)&lnp_song_none;
     }
     if (id == LNP_BK_SET) {
         *len = lnp_setobj_len;
@@ -208,6 +222,26 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         settings_save();
         ui.force = 1;
         return fav_dirty ? 4u : 0u;                      /* (settings_save clears it once written) */
+    }
+    if (id >= LNP_BK_UB0 && id < LNP_BK_UB0 + UP_NBANK) {   /* (1.0) a user presets' bank: each record empty or whole */
+        const up_rec_t *r = (const up_rec_t *)raw;
+        uint32_t k, b = id - LNP_BK_UB0, t;
+        if (n != sizeof(up_bank_t))
+            return 2;
+        for (k = 0; k < UP_PER_BANK; k++, r++)
+            if (r->used && (!up_valid(r) || !lnp_bk_txt(r->name, sizeof r->name)))
+                return 2;
+#if FELUCCA_FLASH
+        if (!flash_ok || st_save(OBJ_UB0 + b, raw, n))
+            return 4;
+#endif
+        up_bank_find(b);
+        for (t = 0; t < NTRK; t++)                       /* (a track's slot now empty: none) */
+            if (trk[t].user && (trk[t].user - 1u) / UP_PER_BANK == b && !up_used(trk[t].user - 1u))
+                trk[t].user = 0;
+        up_gen++;
+        ui.force = 1;
+        return 0;
     }
     if (id == LNP_BK_PATS) {                             /* (0.9) the pattern bank */
         if (!lnp_bk_pats_ok((const lnp_pbank_t *)raw, n))

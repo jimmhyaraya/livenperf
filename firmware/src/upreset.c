@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* User presets (editor protocol v2, cmds 16-21; the SAVE > USER page): 32
+/* User presets (editor protocol v2, cmds 16-21; the SAVE > USER page). LIVEnPERF 1.0 (Jim 2026-12-09): UP_SLOTS
+ * (144 FM-1, 240 SMK-37) in UP_NBANK storage.c objects (OBJ_UB0.., where SLOOP's projects and its two banks were),
+ * 24 records of 160 B each (no SLOOP pattern: never loaded), the bank's object nothing else; 0.9's USER 1-32 (SLOOP's
+ * UPB1 banks, OBJ_UPRESET0/1, 16 x 192 B) brought over once at power-on (up_boot). Before: 32
  * slots in two storage.c objects (OBJ_UPRESET0/1, 0xDC000..0xDFFFF), 16
  * records each. sloop-lab: no RAM mirror; the banks are read where they are, in the flash's plain
  * XIP window (storage.c st_xip), as the samples and the FM6 bank already are; a write stages the
@@ -20,29 +23,36 @@
 #ifndef UI_SMALL                 /* (2.7) compiled for size: not the audio path (gfx.c UI_SMALL); the host tests: nothing */
 #define UI_SMALL
 #endif
-#define UP_PER_BANK 16u
+#define UP_PER_BANK 24u
 #define UP_PMAX 72u                              /* room for P_COUNT to grow */
 #define UP_USED 0xA5u
-#define UP_VER 1u
-#define UP_BANK_MAGIC 0x31425055u                /* "UPB1" */
+#define UP_VER 2u                                /* (LIVEnPERF 1.0: 160 B; 1, SLOOP's 192 B with a pattern) */
+#define UP_BANK1_MAGIC 0x31425055u               /* "UPB1": SLOOP's bank (0.9 and before) */
 typedef struct {
     uint8_t used, ver, engine, np;               /* UP_USED, UP_VER, engine, P_COUNT when stored */
     char name[12];                               /* ASCII 32..126, 0-padded (no 0 when 12 long) */
     int16_t p[UP_PMAX];
-    uint8_t note[16], flags[16];                 /* note 0 = rest; flags 1 accent, 2 slide, 4 tie */
 } up_rec_t;
+typedef struct {
+    up_rec_t r[UP_PER_BANK];                     /* (the object's length says the layout: no header) */
+} up_bank_t;
+typedef struct {                                 /* SLOOP's record and bank, read once (up_boot) */
+    up_rec_t r;                                  /* (ver 1) */
+    uint8_t note[16], flags[16];
+} up_rec1_t;
 typedef struct {
     uint32_t magic;
     uint16_t rsize, nslot;
-    up_rec_t r[UP_PER_BANK];
-} up_bank_t;
-_Static_assert(sizeof(up_rec_t) == 192, "user preset record layout");
+    up_rec1_t r[16];
+} up_bank1_t;
+_Static_assert(sizeof(up_rec_t) == 160 && sizeof(up_bank_t) == 3840 && sizeof(up_bank1_t) == 3080, "user preset layout");
+_Static_assert(UP_NBANK * UP_PER_BANK == UP_SLOTS && UP_SLOTS <= 255u, "user presets: whole banks, a byte's slot + 1");
 _Static_assert(P_COUNT <= UP_PMAX && P_COUNT < 128, "user preset record: P_COUNT");
 #ifdef UP_HOST
-static up_bank_t up_bank[UP_SLOTS / UP_PER_BANK];
+static up_bank_t up_bank[UP_NBANK];
 UI_SMALL static up_rec_t *up_rec(uint32_t k) { return &up_bank[k / UP_PER_BANK].r[k % UP_PER_BANK]; }
 #else
-static const up_bank_t *up_bank_xip[UP_SLOTS / UP_PER_BANK];   /* each bank's current copy in the window, 0 = none */
+static const up_bank_t *up_bank_xip[UP_NBANK];                 /* each bank's current copy in the window, 0 = none */
 static const up_rec_t up_rec_none;                              /* an empty slot (up_valid says no) */
 UI_SMALL static const up_rec_t *up_rec(uint32_t k)
 {
@@ -62,8 +72,8 @@ UI_SMALL static int up_used(uint32_t k) { return k < UP_SLOTS && up_valid(up_rec
 
 UI_SMALL static int up_bank_ok(const up_bank_t *bk, int len)   /* a bank of this layout, whole */
 {
-    return len == (int)sizeof *bk && bk->magic == UP_BANK_MAGIC && bk->rsize == sizeof(up_rec_t) &&
-           bk->nslot == UP_PER_BANK;
+    (void)bk;
+    return len == (int)sizeof *bk;
 }
 #ifdef UP_HOST
 UI_SMALL static void up_bank_check(uint32_t b, int len)  /* after loading bank b (len bytes, -1 = none): wrong shape -> empty */
@@ -78,7 +88,7 @@ UI_SMALL static void up_bank_find(uint32_t b)            /* bank b's current cop
     const void *p = 0;
     uint32_t len = 0;
 #if FELUCCA_FLASH
-    p = flash_ok ? st_xip(OBJ_UPRESET0 + b, &len) : 0;
+    p = flash_ok ? st_xip(OBJ_UB0 + b, &len) : 0;
 #endif
     up_bank_xip[b % NELEM(up_bank_xip)] = p && up_bank_ok((const up_bank_t *)p, (int)len) ? (const up_bank_t *)p : 0;
 }
@@ -114,36 +124,6 @@ UI_SMALL static void up_name(uint32_t k, char *b)       /* upper case, 0-termina
     b[i] = 0;
 }
 
-UI_SMALL static void up_pat_norm(uint8_t *note, uint8_t *flags)   /* tie: no note; rest: no flags */
-{
-    *note &= 127u;
-    if (*flags & 4u) {
-        *note = 0;
-        *flags = 4;
-    } else {
-        *flags = *note ? (uint8_t)(*flags & (SF_ACCENT | SF_SLIDE)) : 0u;
-    }
-}
-
-UI_SMALL static void up_pat_from(up_rec_t *r, const step_t *st)   /* the first 16 steps -> the pattern */
-{
-    uint32_t i;
-    for (i = 0; i < 16u; i++) {
-        r->note[i] = st[i].time == ST_NOTE && st[i].n ? st[i].note[0] : 0u;
-        r->flags[i] = st[i].time == ST_TIE ? 4u : st[i].flags;
-        up_pat_norm(&r->note[i], &r->flags[i]);
-    }
-}
-
-UI_SMALL static int up_pat_empty(const up_rec_t *r)
-{
-    uint32_t i;
-    for (i = 0; i < 16u; i++)
-        if (r->note[i])
-            return 0;
-    return 1;
-}
-
 /* UP_PUT arguments: slot, engine, name, P_COUNT x v14, 16 x (note, flags) -> *r (values not yet
  * clamped); 0 ok, 1 bad arguments. *slot gets the slot byte when there is one. */
 UI_SMALL static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
@@ -167,12 +147,7 @@ UI_SMALL static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_
         r->name[i] = (char)a[2 + i];
     for (i = 0; i < P_COUNT; i++, k += 2u)
         r->p[i] = (int16_t)((int32_t)((a[k] & 127u) | (a[k + 1] & 127u) << 7) - 8192);
-    for (i = 0; i < 16u; i++, k += 2u) {
-        r->note[i] = a[k];
-        r->flags[i] = a[k + 1];
-        up_pat_norm(&r->note[i], &r->flags[i]);
-    }
-    return 0;
+    return 0;                                    /* (the 16 steps after them: not kept, LIVEnPERF 1.0) */
 }
 
 #ifndef UP_HOST
@@ -210,9 +185,31 @@ UI_SMALL static void up_values(const up_rec_t *r, int16_t *v)   /* mapped and cl
 
 UI_SMALL static void up_boot(void)                      /* persist_boot: the banks, where they are in the flash */
 {
-    uint32_t b;
-    for (b = 0; b < UP_SLOTS / UP_PER_BANK; b++)
+    uint32_t b, k, n = 0;
+    for (b = 0; b < UP_NBANK; b++)
         up_bank_find(b);
+#if FELUCCA_FLASH
+    if (!flash_ok || up_bank_xip[0] || up_bank_xip[1])
+        return;
+    for (b = 0; b < 2u; b++) {                          /* (LIVEnPERF 1.0) 0.9's USER 1-32, SLOOP's two banks, once: */
+        up_bank_t *nb = (up_bank_t *)up_stage();        /* slot k stays slot k (the songs, the favourites, the tracks name */
+        memset(nb, 0, sizeof *nb);                      /* them so); into banks 0 and 1, before anything else is there */
+        for (k = b * UP_PER_BANK; k < 32u && k < (b + 1u) * UP_PER_BANK; k++) {
+            uint32_t len = 0;
+            const up_bank1_t *o = (const up_bank1_t *)st_xip(OBJ_UPRESET0 + k / 16u, &len);
+            const up_rec_t *r = o ? &o->r[k % 16u].r : 0;
+            if (r && len == sizeof *o && o->magic == UP_BANK1_MAGIC && o->rsize == sizeof(up_rec1_t) &&
+                o->nslot == 16u && r->used == UP_USED && r->ver == 1u && r->engine < NENGINES && r->np >= 8u &&
+                r->np <= UP_PMAX && r->name[0]) {
+                nb->r[k % UP_PER_BANK] = *r;
+                nb->r[k % UP_PER_BANK].ver = UP_VER;
+                n++;
+            }
+        }
+        if (n && st_save(OBJ_UB0 + b, nb, sizeof *nb) == 0)
+            up_bank_find(b);
+    }
+#endif
 }
 
 /* record k = *r (0: erase), then the bank to flash: 0 ok, 2 flash error, 3 no flash (nothing kept: there is no
@@ -226,9 +223,6 @@ UI_SMALL static int up_put(uint32_t k, const up_rec_t *r)
         memcpy(bk, up_bank_xip[b], sizeof *bk);
     else
         memset(bk, 0, sizeof *bk);
-    bk->magic = UP_BANK_MAGIC;
-    bk->rsize = sizeof(up_rec_t);
-    bk->nslot = UP_PER_BANK;
     if (r)
         bk->r[k % UP_PER_BANK] = *r;
     else
@@ -240,18 +234,22 @@ UI_SMALL static int up_put(uint32_t k, const up_rec_t *r)
     up_gen++;
 #if FELUCCA_FLASH
     if (flash_ok)
-        rc = st_save(OBJ_UPRESET0 + b, bk, sizeof *bk) ? 2 : 0;
+        rc = st_save(OBJ_UB0 + b, bk, sizeof *bk) ? 2 : 0;
 #endif
     up_bank_find(b);
     return rc;
 }
 
-UI_SMALL static void up_slot_label(char *b, uint32_t k)  /* "U07" */
+UI_SMALL static void up_slot_label(char *b, uint32_t k)  /* "U07", "U144" (LIVEnPERF 1.0): b holds 5 */
 {
     b[0] = 'U';
-    b[1] = (char)('0' + (k + 1u) / 10u);
-    b[2] = (char)('0' + (k + 1u) % 10u);
-    b[3] = 0;
+    if (k + 1u < 100u) {
+        b[1] = (char)('0' + (k + 1u) / 10u);
+        b[2] = (char)('0' + (k + 1u) % 10u);
+        b[3] = 0;
+    } else {
+        fmt_int(b + 1, (int32_t)k + 1);
+    }
 }
 
 /* the selected part's sound -> slot k; name 0 or "": engine name + slot number ("ANALOG 07").
@@ -271,17 +269,16 @@ UI_SMALL static int up_store(uint32_t k, const char *name)
         for (i = 0; i < 12u && name[i]; i++)
             r.name[i] = name[i];
     } else {
-        char b[16], l[4];
+        char b[16], l[5];
         str_cpy(b, ENGINES[TSEL->eng_req]->name, 9);
         up_slot_label(l, k);
         str_cpy(b + str_len(b), " ", 2);
-        str_cpy(b + str_len(b), l + 1, 3);
+        str_cpy(b + str_len(b), l + 1, 4);
         for (i = 0; i < 12u && b[i]; i++)
             r.name[i] = b[i];
     }
     for (i = 0; i < P_COUNT; i++)
         r.p[i] = TSEL->p[i];
-    up_pat_from(&r, TSEL->step);
     return up_put(k, &r);
 }
 
@@ -354,7 +351,7 @@ UI_SMALL static uint32_t up_rank(uint32_t slot)         /* used slots before it 
 /* SAVE > USER page actions, with the message in the top bar */
 UI_SMALL static void up_ui(uint32_t op, uint32_t k)     /* 0 load, 1 erase, 2 save */
 {
-    char l[4];
+    char l[5];
     int rc;
     up_slot_label(l, k);
     if (op != 1u && is_drum(TSEL)) {
