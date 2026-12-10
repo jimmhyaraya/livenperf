@@ -13,29 +13,30 @@
   <div class="brand"><img src="pick.svg" alt="" width="22" height="22"><b data-t="title"></b><span class="ver">v@VERSION@ · build @BUILD@</span></div>
   <div class="conn">
     <span id="status" class="pill" data-t="notConnected"></span>
-    <button id="bUsb" data-t="connect"></button>
-    <button id="bEmu" class="ghost" data-t="emu"></button>
-    <button id="bDemo" class="ghost" data-t="demo"></button>
-    <button id="bOff" class="ghost" data-t="disconnect" hidden></button>
+    <button id="bUsb" data-t="connect" data-tip="tipConnect"></button>
+    <button id="bEmu" class="ghost" data-t="emu" data-tip="tipEmu"></button>
+    <button id="bDemo" class="ghost" data-t="demo" data-tip="tipDemo"></button>
+    <button id="bOff" class="ghost" data-t="disconnect" data-tip="tipDisconnect" hidden></button>
   </div>
   <div class="acts">
-    <button id="bRead" data-t="read" disabled></button>
-    <button id="bSend" class="primary" data-t="send" disabled></button>
-    <button id="bSave" class="ghost" data-t="saveFile"></button>
-    <label class="btn ghost"><span data-t="openFile"></span><input id="fOpen" type="file" accept=".json,application/json" hidden></label>
-    <button id="bLang" class="ghost small"></button>
+    <button id="bRead" data-t="read" data-tip="tipRead" disabled></button>
+    <button id="bSend" class="primary" data-t="send" data-tip="tipSend" disabled></button>
+    <button id="bSave" class="ghost" data-t="saveFile" data-tip="tipSave"></button>
+    <label class="btn ghost" data-tip="tipOpen"><span data-t="openFile"></span><input id="fOpen" type="file" accept=".json,application/json" hidden></label>
+    <button id="bLang" class="ghost small" data-tip="tipLang"></button>
   </div>
 </header>
+<p class="headHelp" data-t="headHelp"></p>
 <div id="nomidi" class="banner warn" data-t="noMidi" hidden></div>
 <div id="msg" class="banner" hidden></div>
 <div id="prog" class="prog" hidden><i></i></div>
 <nav class="tabs" id="tabs">
-  <button data-tab="set" data-t="tabSet" class="on"></button>
-  <button data-tab="pedals" data-t="tabPedals"></button>
-  <button data-tab="grooves" data-t="tabGrooves"></button>
-  <button data-tab="users" data-t="tabUsers"></button>
-  <button data-tab="backup" data-t="tabBackup"></button>
-  <button data-tab="help" data-t="tabAbout"></button>
+  <button data-tab="set" data-t="tabSet" data-tip="tipTabSet" class="on"></button>
+  <button data-tab="pedals" data-t="tabPedals" data-tip="tipTabPedals"></button>
+  <button data-tab="grooves" data-t="tabGrooves" data-tip="tipTabGrooves"></button>
+  <button data-tab="users" data-t="tabUsers" data-tip="tipTabUsers"></button>
+  <button data-tab="backup" data-t="tabBackup" data-tip="tipTabBackup"></button>
+  <button data-tab="help" data-t="tabAbout" data-tip="tipTabHelp"></button>
 </nav>
 <main id="main"></main>
 <footer class="foot">LIVEnPERF · GPL-3.0 · <a href="../manual/">Manual</a> · <a href="../emu/">Emulator</a></footer>

@@ -19,6 +19,7 @@ input[type=text] { text-transform: uppercase; font-family: ui-monospace, "SF Mon
 input:focus, select:focus, button:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
 a { color: var(--amber2); }
 .top { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+.headHelp { margin: 0; padding: 6px 16px; color: var(--dim); font-size: 12.5px; line-height: 1.4; border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 8px; font-size: 17px; color: var(--amber); }
 .brand .ver { color: var(--dim); font-size: 12px; }
 .conn, .acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
