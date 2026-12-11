@@ -55,6 +55,7 @@ static void setup(void)
     lnp_set.n = 3; for (k = 0; k < 3; k++) lnp_set.slot[k] = (uint8_t)k;
     lnp_set_touch(); lnp_set_save();
     lnp_load_now(0);
+    memcpy(lnp_scn[0].name, "INTRO", 5);              /* (named parts: the band reads INTRO / VERSE) */
     lnp_scn[1] = lnp_scn[0]; lnp_scn[1].used = LNP_SCN_USED; lnp_scn[1].snd[0] = 2; lnp_scn[1].col = 2;
     memcpy(lnp_scn[1].name, "VERSE", 5); lnp_set_touch(); lnp_set_save();
     lnp_scene_apply(0, 1);
