@@ -79,6 +79,11 @@ if (typeof registerProcessor === "function") {
           ex._initialize();
           ex.web_nor_erase();
           restoreSectors(new Uint8Array(ex.memory.buffer, ex.web_nor(), ex.web_nor_size()), m.sectors);
+          if (m.example) {                                            // (LIVEnPERF 1.1) PIANO in USR1 while USR1 is empty
+            const nor = new Uint8Array(ex.memory.buffer, ex.web_nor(), ex.web_nor_size()), off = ex.web_smp_off(0);
+            const b = new Uint8Array(m.example);
+            if (nor.subarray(off, off + 512).every((v) => v === 0xFF) && b.length <= 0x14000) nor.set(b, off);
+          }
           ex.web_master(m.master ?? 700);
           ex.web_boot();
           this.ex = ex;

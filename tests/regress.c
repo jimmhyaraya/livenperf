@@ -182,6 +182,7 @@ static void job_preset(const job_t *j)
     track_t *t = &trk[0];
     host_tracks_init();
     host_preset(t, j->e, j->pi);
+    host_example_preset(0, j->e, j->pi, 1);         /* (1.1) its sample set from USR1 */
     phrase(t, 60);
 }
 
@@ -190,6 +191,7 @@ static void job_mode(const job_t *j)            /* arg: the voice mode, ARP off,
     track_t *t = &trk[0];
     host_tracks_init();
     host_preset(t, j->e, j->pi);
+    host_example_preset(0, j->e, j->pi, 1);         /* (1.1) its sample set from USR1 */
     t->p[P_VOICE] = j->arg;
     t->p[P_AMODE] = 0;
     t->p[P_GLIDE] = j->arg == V_MONO || j->arg == V_LEGATO ? 30 : 0;
@@ -205,6 +207,7 @@ static void job_sends(const job_t *j)           /* arg: 0 dry, 1 chorus, 2 delay
     uint32_t i;
     host_tracks_init();
     host_preset(t, j->e, j->pi);
+    host_example_preset(0, j->e, j->pi, 1);         /* (1.1) its sample set from USR1 */
     t->p[P_AMODE] = 0;
     for (i = 0; i < 4u; i++)
         t->p[P_DIST + i] = S[j->arg][i];
@@ -242,6 +245,7 @@ static void job_slicer(const job_t *j)
     uint32_t i;
     host_tracks_init();
     host_preset(t, j->e, j->pi);
+    host_example_preset(0, j->e, j->pi, 1);         /* (1.1) its sample set from USR1 */
     t->p[P_AMODE] = 0;
     for (i = 0; i < 4u; i++)
         t->p[P_SLCR + i] = S[j->arg][i];
@@ -355,6 +359,7 @@ static void job_cpu(const job_t *j)
     host_tracks_init();
     for (p = 0; p < NPART; p++) {
         host_preset(&trk[p], parts[p][0], parts[p][1]);
+        host_example_preset(p, parts[p][0], parts[p][1], 1);   /* (1.1) its sample set, slot p */
         trk[p].p[P_VOICE] = V_POLY;
         trk[p].p[P_SUS] = 127;
         trk[p].p[P_AMODE] = 0;
@@ -840,6 +845,8 @@ int main(int argc, char **argv)
     for (e = 0; e < NENGINES; e++)
         for (pi = 0; pi < ENGINES[e]->npresets; pi++) {
             job_t *j;
+            if (!host_example_preset(0, e, pi, 0))      /* (1.1) a set no example holds (PERC): the unit */
+                continue;                                /* plays TINE EP instead (lnp_parts.c lnp_smp_fb) */
             slug(s, ENGINES[e]->presets[pi].name, sizeof s);
             snprintf(name, sizeof name, "preset/%s/%02u_%s", ENGINES[e]->name, pi, s);
             j = add(J_PRESET, name);
@@ -898,6 +905,8 @@ int main(int argc, char **argv)
     for (e = 0; e < NENGINES; e++)
         for (pi = 0; pi < ENGINES[e]->npresets; pi++) {
             job_t *j;
+            if (!host_example_preset(0, e, pi, 0))      /* (1.1) as the golden renders */
+                continue;
             slug(s, ENGINES[e]->presets[pi].name, sizeof s);
             snprintf(name, sizeof name, "cpu/%s/%02u_%s", ENGINES[e]->name, pi, s);
             j = add(J_CPU, name);

@@ -888,6 +888,8 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             ed_str(nm, 8);
             ed_b(usr_nz[i] ? (h->data_len + 1023u) / 1024u : 0u);
         }
+        for (i = 0; i < SMP_USER_SLOTS; i++)               /* LIVEnPERF 1.1: then each slot's room in KiB, 0: none */
+            ed_b(i < LNP_SMP_SLOTS ? SMP_USER_LEN(i) / 1024u : 0u);
         break;
 #if LNP_ED_SEQ
     case ED_UP_LIST: {                                     /* start, count -> start, count, total, per slot: used, engine, name */

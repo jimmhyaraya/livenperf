@@ -2724,6 +2724,53 @@ int main(void)
         CHECK(lnp_set.n == 0 && lnp_cur == LNP_NONE && c == 0 && nset, "after it: no set, no song (%u, %u)", lnp_set.n, c);
     }
     t_tap();
+    {   /* 1.1 (Jim 2026-12-11): the factory sample sets out of the program. A set plays from the user slot that holds
+         * its example (docs/samples/examples) by its name; a song's SAMPLE sound without it: FM6 TINE EP, said */
+        static lnp_song_t sg;
+        FILE *f = fopen("docs/samples/examples/piano.bin", "rb");
+        uint8_t img[SMP_USER_SIZE];
+        size_t n = f ? fread(img, 1, sizeof img, f) : 0;
+        track_t *t = &trk[1];
+        uint32_t e_smp = 0, k;
+        if (f)
+            fclose(f);
+        for (k = 0; k < NENGINES; k++)
+            if (ENGINES[k] == &ENG_SAMPLE)
+                e_smp = k;
+        for (k = 0; k < LNP_SMP_SLOTS; k++)
+            memset(nor + SMP_USER_OFF(k), 0xFF, SMP_USER_LEN(k)), smp_user_scan(k);
+        CHECK(smp_res(0) == SMP_NALL && smp_res(SMP_NSETS + 1u) == SMP_NSETS + 1u, "1.1: PIANO not installed, USR2 as is");
+        memset(&sg, 0, sizeof sg);
+        sg.used = LNP_USED, sg.ver = LNP_VER, sg.np = P_COUNT;
+        sg.ref[0].kind = LNP_REF_FAC, sg.ref[0].a = (uint8_t)e_smp, sg.ref[0].b = 0;   /* GRAND PNO: SET PIANO */
+        lnp_smp_fb_on = 1;
+        ui.msg[0] = 0;
+        lnp_snd_to(t, &sg, LNP_SND, 1);
+        CHECK(t->eng_req == e_smp && t->p[P_E0] == 0, "1.1: the song's GRAND PNO loads as SAMPLE PIANO");
+        frames(2);
+        CHECK(t->eng_req == ENGI_FM6 && !strncmp(ui.msg, "PIANO NOT INSTALLED", 19),
+              "1.1: without PIANO in a slot it plays FM6 TINE EP and says so (%u, %s)", t->eng_req, ui.msg);
+        CHECK(n > 512u && n <= SMP_USER_LEN(1), "1.1: the PIANO example fits a slot (%u B)", (unsigned)n);
+        memcpy(nor + SMP_USER_OFF(1), img, n);           /* the example in USR2, as the installer writes it */
+        smp_user_scan(1);
+        CHECK(smp_res(0) == SMP_NSETS + 1u, "1.1: PIANO found in USR2 by its name (%u)", smp_res(0));
+        ui.msg[0] = 0;
+        lnp_snd_to(t, &sg, LNP_SND, 1);
+        frames(2);
+        CHECK(t->eng_req == e_smp && !ui.msg[0], "1.1: with PIANO installed the sound stays SAMPLE, nothing said");
+        {
+            voice_t v;
+            memset(&v, 0, sizeof v);
+            v.note = 60;
+            sample_note_on(t, &v);
+            CHECK(v.s[4] >= 0x8000 && ((v.s[4] >> 5) & 3) == 1 && !v.s[6], "1.1: a note plays USR2's zone");
+            t->p[P_E0] = 2;                              /* VIBES: not installed, silent (no fallback for the knob) */
+            sample_note_on(t, &v);
+            CHECK(v.s[6] == 1, "1.1: a set not installed: silent");
+        }
+        memset(nor + SMP_USER_OFF(1), 0xFF, SMP_USER_LEN(1)), smp_user_scan(1);
+        lnp_smp_fb_on = 0;
+    }
     printf("lnp_song: %s (%u songs, set of %u, %u erases)\n", fails ? "FAILED" : "ok", (unsigned)LNP_SONGS,
            (unsigned)lnp_set.n, (unsigned)fl_erases);
     return fails ? 1 : 0;

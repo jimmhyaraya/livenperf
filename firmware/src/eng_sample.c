@@ -71,6 +71,7 @@ typedef struct {
 } smp_user_hdr_t;                                   /* 32 + 16 x 28 = 480 B, data at +512 */
 static smp_zone_t usr_zone[SMP_USER_SLOTS][16];     /* RAM copy, off rebased onto SMP_DATA */
 static uint8_t usr_nz[SMP_USER_SLOTS];
+static char usr_nm[SMP_USER_SLOTS][8];              /* LIVEnPERF 1.1: each valid slot's name (smp_res) */
 static const char *const SMP_ALL_NAMES[SMP_NALL] = {SMP_SET_NAMES_INIT, "USR1", "USR2", "USR3", "USR4"};
 
 #ifndef SMP_USER_XIP                                /* host tests: a RAM image of the slots */
@@ -113,6 +114,8 @@ static void smp_user_scan(uint32_t k)
         zs[i].off += base;
     }
     fm1_irq_off();
+    for (i = 0; i < 8u; i++)
+        usr_nm[k][i] = h->name[i];
     for (i = 0; i < h->nz; i++)
         usr_zone[k][i] = zs[i];
     usr_nz[k] = h->nz;
@@ -120,10 +123,30 @@ static void smp_user_scan(uint32_t k)
     slc_user_scan(k, 1);
 }
 
-/* zone index in a voice: < 0x8000 built-in, else 0x8000 | slot << 5 | zone */
+/* LIVEnPERF 1.1 (Jim 2026-12-11): the factory sets' audio is out of the program. A set (SET 0..SMP_NSETS - 1, its index
+ * kept: songs and presets keep theirs) plays from the user slot that holds its example (docs/samples/examples, written by
+ * the installer or the editor), found by its name; si -> the slot's SET index, or SMP_NALL: not installed */
+static uint32_t smp_res(uint32_t si)
+{
+    uint32_t k, j;
+    si %= SMP_NALL;
+    if (si >= SMP_NSETS)
+        return si;
+    for (k = 0; k < LNP_SMP_SLOTS; k++) {
+        const char *n = SMP_SET_NAMES[si];          /* (8 characters, 0-padded) */
+        for (j = 0; usr_nz[k] && j < 8u && usr_nm[k][j] == *n; j++)
+            n += *n != 0;
+        if (j == 8u)
+            return SMP_NSETS + k;
+    }
+    return SMP_NALL;
+}
+static const smp_zone_t SMP_ZNONE;                  /* (no zone: n 0, silent) */
+
+/* zone index in a voice: 0x8000 | slot << 5 | zone, else none (LIVEnPERF 1.1: no built-in zones) */
 static inline const smp_zone_t *smp_zone(uint32_t zi)
 {
-    return zi < 0x8000u ? &SMP_ZONES[zi] : &usr_zone[(zi >> 5) & 3u][zi & 31u];
+    return zi < 0x8000u ? &SMP_ZNONE : &usr_zone[(zi >> 5) & 3u][zi & 31u];
 }
 
 /* voice: ph[0] position (samples), ph[1] fraction Q16, s[0] predictor, s[1] step
@@ -153,13 +176,9 @@ static inline int32_t sample_next(const smp_zone_t *z, voice_t *v, int loop)
 
 static void sample_note_on(track_t *t, voice_t *v)
 {
-    uint32_t si = (uint32_t)t->p[P_E0] % SMP_NALL, i, zi = 0xFFFFu;
-    if (si < SMP_NSETS) {
-        const smp_set_t *set = &SMP_SETS[si];
-        for (i = 0; i < set->nz; i++)
-            if (v->note >= SMP_ZONES[set->z0 + i].lo && v->note <= SMP_ZONES[set->z0 + i].hi)
-                zi = set->z0 + i;
-        v->s[4] = (int32_t)(zi == 0xFFFFu ? set->z0 : zi);
+    uint32_t si = smp_res((uint32_t)t->p[P_E0]), i, zi = 0xFFFFu;   /* (LIVEnPERF 1.1: a set from its slot) */
+    if (si >= SMP_NALL) {
+        v->s[4] = 0;                                /* not installed: silent */
     } else {                                        /* user slot: silent if empty */
         uint32_t k = si - SMP_NSETS;
         for (i = 0; i < usr_nz[k]; i++)

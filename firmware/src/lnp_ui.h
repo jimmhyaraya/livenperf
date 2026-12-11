@@ -68,7 +68,7 @@ static void drum_std_pads(void);
 static void lnp_grid_title(char *b);                            /* (the GRID's title: the groove; lnp_pages.c) */
 static uint32_t lnp_level(const page_t *p);                     /* a SAVE page's level (lnp_ui.c) */
 /* USR4 and USR3+4 out of the kits the knobs and Program Change reach (USR4's flash holds the songs) */
-#define LNP_KIT_OFF(k) ((k) == DRUM_USR + 3u || (k) == DRUM_PAIR)
+#define LNP_KIT_OFF(k) ((k) < DRUM_SAMPLED || (k) == DRUM_USR + 3u || (k) == DRUM_PAIR)   /* (1.1: the GM kits too) */
 static int16_t lnp_kit_step(int32_t k, int32_t s);
 static const char *lnp_up_name(char *nm);                       /* USER SAVE: the sound's name (Jim N8; lnp_pages.c) */
 

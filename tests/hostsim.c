@@ -19,6 +19,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <pthread.h>                    /* tests/cpu1_host.c: the second core as a thread (CORES=2) */
+/* (LIVEnPERF 1.1) the factory sample sets are examples in the user slots: a RAM image of the slots for the
+ * tests that bring none (host_example loads one; host_example_for loads a SAMPLE / GRAIN sound's set) */
+#ifndef SMP_USER_XIP
+static uint32_t host_slots[4u * 0x14000u / 4u];
+#define SMP_USER_XIP(k) ((const uint8_t *)host_slots + (k) * SMP_USER_SIZE)
+#endif
 #define __attribute__(x)
 #ifndef LNP_ATUN
 #define LNP_ATUN 0                              /* (LIVEnPERF 0.7: no factory song ATUN; tests/lnp_atun_test.c: 1) */
@@ -84,6 +90,7 @@ static void host_tracks_init(void)                /* as felucca_init: defaults, 
 {
     uint32_t i, k;
     lnp_bg = 0, lnp_w1 = 0;                      /* (LIVEnPERF 1.0.1: the background clock off, as at power on) */
+    lnp_smp_fb_on = 0;                           /* (LIVEnPERF 1.1: SAMPLE without its set stays SAMPLE; lnp_song_test: on) */
     for (i = 0; i < G_COUNT; i++)
         song.g[i] = GP[i].def;
     song.g[G_BPM] = 120;                         /* (the tests' tempo; SLOOP powers on at 90) */
@@ -124,6 +131,47 @@ static void host_preset(track_t *t, uint32_t e, uint32_t pi)
 {
     host_preset_req(t, e, pi);
     t->engine = (uint8_t)e;
+}
+
+/* (LIVEnPERF 1.1) an example sample set (docs/samples/examples, gen_samples.py --examples) into user slot k */
+static void host_example(uint32_t k, const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (f) {
+        size_t n = fread((uint8_t *)(uintptr_t)SMP_USER_XIP(k), 1, SMP_USER_SIZE, f);
+        (void)n;
+        fclose(f);
+    }
+    smp_user_scan(k);
+}
+/* the example file of factory set si (lower-case name), 0 when the set is no example (PERC: over 16 zones) */
+static int host_example_path(char *path, size_t len, uint32_t si)
+{
+    char nm[9];
+    uint32_t i;
+    FILE *f;
+    for (i = 0; i < 8u && SMP_SET_NAMES[si][i]; i++)
+        nm[i] = (char)(SMP_SET_NAMES[si][i] | 0x20);
+    nm[i] = 0;
+    snprintf(path, len, "docs/samples/examples/%s.bin", nm);
+    if (!(f = fopen(path, "rb")))
+        return 0;
+    fclose(f);
+    return 1;
+}
+/* the factory set a SAMPLE (engine 4) / GRAIN preset plays: 1 when it plays none or its example is there (into
+ * slot k when load), 0 when the set has no example (the unit plays the fallback, TINE EP) */
+static int host_example_preset(uint32_t k, uint32_t e, uint32_t pi, int load)
+{
+    char path[64];
+    uint32_t si = (uint32_t)ENGINES[e]->presets[pi % ENGINES[e]->npresets].e[0] % SMP_NALL;
+    if ((e != 4u && e != ENGI_GRAIN) || si >= SMP_NSETS)
+        return 1;
+    if (!host_example_path(path, sizeof path, si))
+        return 0;
+    if (load)
+        host_example(k, path);
+    return 1;
 }
 
 /* the sequencer clock as the harness sees it: the step of t at the clock (as the next block plays it),
@@ -468,6 +516,7 @@ static int xfade_test(const char *dir)
     if (!L || !(w = fopen(path, "wb")))
         return 1;
     host_tracks_init();
+    host_example_preset(0, to[3], 0, 1);           /* (1.1) SAMPLE GRAND PNO: its set PIANO in USR1 */
     xfade_sine(t);
     wav_hdr(w, frames);
     for (f = 0; f < frames; f += CTL) {

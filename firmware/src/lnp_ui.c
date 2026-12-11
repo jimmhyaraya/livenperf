@@ -858,6 +858,8 @@ static int16_t lnp_kit_step(int32_t k, int32_t s)       /* kit k moved s kits, t
 {
     int32_t d = s > 0 ? 1 : -1, n = s > 0 ? s : -s, j;
     k = clamp(k, 0, DRUM_KITS - 1);
+    if (k < (int32_t)DRUM_SAMPLED)                       /* (1.1: a GM kit, out: from the kit it plays, drums.c) */
+        k = (int32_t)(DRUM_SAMPLED + LNP_GM_DS[k]);
     while (n-- > 0) {
         for (j = k + d; j >= 0 && j < (int32_t)DRUM_KITS && LNP_KIT_OFF((uint32_t)j); j += d)
             ;
