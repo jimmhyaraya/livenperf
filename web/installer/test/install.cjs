@@ -284,7 +284,7 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_909", 
   }
   {   /* Spanish when chosen, English by default; 390 px */
     const { page, ctx } = await open("base", [{ ...FM1, identity: "FM-1_015", name: "FM-1" }], { ctx: { viewport: { width: 390, height: 800 } } });
-    ok((await text(page, "h1")) === "Install LIVEnPERF" && /Beta testers wanted/.test(await text(page, "#betaBox")), "English by default; the beta testers note");
+    ok((await text(page, "h1")) === "Install LIVEnPERF" && (base.beta ? /Beta testers wanted/.test(await text(page, "#betaBox")) : await page.isHidden("#betaBox")), "English by default; the beta testers note only while the manifest says beta");
     await page.click("#lang");
     await connect(page);
     await pick(page, "fm1");
