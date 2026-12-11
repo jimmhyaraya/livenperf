@@ -367,7 +367,8 @@ def main():
         if not m:                                                        # identity X.Y's: Z only in the version string)
             raise SystemExit(f"--release {a.release}: use X.Y, X.Y.Z or X.Y-suffix, one digit each")
         PRODUCT = BOARD_PREFIX[BOARD] + m[1] + m[2]
-        VERSION = a.release.upper() if "BETA" in a.release.upper() else a.release.upper() + " BETA"
+        VERSION = a.release.upper()   # (1.0.1, Jim 2026-12-11: a stable release; " BETA" only when its --release says
+                                      # so, X.Y-beta; up to 1.0.1 every release had it)
         LNP_VER = a.release.upper()
         name = f"{stem}-{a.release}.fwsc"
     if os.environ.get("LNP_TEST") == "1":   # LIVEnPERF: the hardware tests' build (cmd 98 TEST): its own name, never a
