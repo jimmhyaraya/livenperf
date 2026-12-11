@@ -6,7 +6,7 @@
 // FM-1 took it, so the song gets exactly what the FM-1 would have stored. Closing puts back what that track had.
 // Commands (web/EDITOR_PROTOCOL.md): INFO, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, PRESET 8, DESC 5, NAMES 10,
 // STATS 96 (LIVEnPERF, read only: index 31 SHOW, 34 playing).
-import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=3c0c2eef";
+import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=44499ed4";
 
 const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, STATS: 96 };
 export const DRUM_TRACK = 3;

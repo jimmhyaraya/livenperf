@@ -215,6 +215,12 @@ async function exampleFiles() {
       "LIVEnPERF FM-1_906: FM-1 taken from the unit, other models locked");
     await ctx.close();
   }
+  {   /* 1.1's identity (_567XYZ, Core 4a1f655): LIVEnPERF too */
+    const { page, ctx } = await open("base", [{ ...PRO, identity: "SMK-37 Pro_567110", name: "SMK-37 Pro" }]);
+    await connect(page);
+    ok(/runs LIVEnPERF/.test(await text(page, "#found")) && await page.isChecked("input[value=pro]"), "SMK-37 Pro_567110 (1.1 identity): LIVEnPERF, the model from the unit");
+    await ctx.close();
+  }
   {   /* the SMK while off in the manifest: never installable here */
     const { page, ctx } = await open("off", [{ ...PRO, identity: "SMK-37 Pro_016", name: "SMK-37 Pro" }]);
     await connect(page);

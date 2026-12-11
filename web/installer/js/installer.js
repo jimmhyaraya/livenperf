@@ -17,7 +17,7 @@ const KEY = { "fm-1": "fm1", "smk-37 pro": "pro", "smk-37 elite": "elite" };
 const keyOf = (model) => KEY[(model || "").toLowerCase()] || null;
 const SMK_FAMILY = /^(SMK-37[ +].*|MKE-P37|STARRYKEY-37.*)$/i;
 const EX_BASE = new URL("../samples/examples/", location.href).href;   // (Core's build: index.json + one slot image per set)
-const OURS = /^(FM-1|SMK-37 Pro|SMK-37 Elite)_9\d\d$/i;      // LIVEnPERF (or SLOOP on the FM-1) running
+const OURS = /^(FM-1|SMK-37 Pro|SMK-37 Elite)_(9\d\d|567\d{3})$/i;   // LIVEnPERF (or SLOOP on the FM-1) running (1.1: _567XYZ)
 
 const T = {
   en: {
