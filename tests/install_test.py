@@ -229,6 +229,16 @@ def installs():
     rc, out, err = cli([p, "--yes"], dev)
     ok(rc == 0 and dev.bad == 0 and dev.upgrades == 1 and "update mode" in out, "install: device already in update mode -> finishes the write")
 
+    # 1.1: LIVEnPERF's own identity (FM-1_567XYZ) over 1.0.1's (FM-1_910), and back
+    r11 = package("FM-1_567110")
+    p11 = pkgfile("v11.fwsc", r11)
+    dev = FakeFM1(I.logical_image(r11), identity="FM-1_910", name="Felucca", after_write="FM-1_567110")
+    rc, out, err = cli([p11, "--yes"], dev)
+    ok(rc == 0 and dev.bad == 0 and "done: the FM-1 runs FM-1_567110" in out, "install: 1.0.1 (FM-1_910) -> 1.1 (FM-1_567110)")
+    dev = FakeFM1(image, identity="FM-1_567110", name="Felucca")
+    rc, out, err = cli([p, "--yes"], dev)
+    ok(rc == 0 and dev.bad == 0 and "done: the FM-1 runs FM-1_900" in out, "install: 1.1 (FM-1_567110) -> an FM-1_9XY one")
+
     dev = FakeFM1(image)
     rc, out, err = cli([p], dev, answer=False)
     ok(rc == 1 and dev.upgrades == 0 and "cancelled" in out, "install: answer no -> nothing sent but the handshake")

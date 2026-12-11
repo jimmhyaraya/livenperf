@@ -27,9 +27,10 @@ runs the full test suite and publishes the .fwsc as that tag's Release.
 Each push to the livenperf branch only builds (no tests, no Release) as a quick check; a push
 to release-check runs the full suite without publishing.
 
-Package identity: --release 0.2 produces FM-1_902. In the Felucca family this identity does
-not tell firmwares apart (Felucca, SLOOP and others use FM-1_9XY); installers tell them apart
-by the version text the firmware reports.
+Package identity: from 1.1 LIVEnPERF has its own, FM-1_567 then the version's three digits
+(--release 1.1 produces FM-1_567110; SMK-37: SMK-37 Pro_567110, SMK-37 Elite_567110). Up to
+1.0.1 it used the Felucca family's FM-1_9XY, which does not tell firmwares apart. The update
+loader still answers as Felucca's, ota-FM-1_900.
 
 INSTALLING AND RECOVERY
 -----------------------
