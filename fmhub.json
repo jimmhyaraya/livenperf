@@ -5,6 +5,7 @@
     "synth"
   ],
   "devices": [
+    "m-vave-fm-1",
     "m-vave-smk-37-pro",
     "m-vave-smk-37-elite"
   ],
