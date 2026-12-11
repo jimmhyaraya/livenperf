@@ -813,6 +813,111 @@ def t_smk_leds(c):
     return PASS("steady, seen by a person") if a else FAIL("the person saw flicker or a pad wrong")
 
 
+# ------------------------------------------------------------ 1.1: the engines' CPU ---
+ED_PRESET, ED_DESC, ED_TRACK, ED_TRACK_DUMP, ED_TRACK_PARAM = 8, 5, 27, 29, 31   # (editor.c ED_*)
+P_VOICE, P_ITYPE, P_IMIX = 37, 53, 57    # (core.h, the same from 1.0.1 to 1.1; checked by their DESC labels below)
+TRK_DRUM = 3
+CHORD = [48, 52, 55, 59, 60, 64, 67, 72]               # 8 notes: every voice of the part
+# (name, engine, preset, [(param, value)] after the preset): POLY forced, so each holds all 8 voices
+CPU_CASES = [
+    ("ANALOG WARM PAD", 0, 13, []), ("ANALOG SUPERSAW", 0, 12, []),
+    ("ANALOG WARM PAD + SOFT", 0, 13, [(P_ITYPE, 1), (P_IMIX, 127)]),
+    ("ANALOG WARM PAD + FOLD", 0, 13, [(P_ITYPE, 3), (P_IMIX, 127)]),
+    ("PHASE CZ PAD", 2, 6, []), ("PHASE CZ RESO", 2, 7, []),
+    ("DRAWBAR DIRTY B3", 7, 3, []), ("FM6 TINE EP", 9, 0, []),
+    ("PHYS CELLO BOW", 10, 15, []), ("PHYS TANPURA", 10, 16, []),
+    ("LADDER MINI BASS", 12, 0, []), ("LADDER MINI LEAD", 12, 1, []), ("LADDER FAT BRASS", 12, 2, []),
+]
+
+
+def _v14(v):
+    u = max(-8192, min(8191, v)) + 8192
+    return bytes([u & 127, u >> 7])
+
+
+def _tparam(c, tr, pid, v):
+    c.t.sysex(P.frame(ED_TRACK_PARAM, bytes([tr, pid]) + _v14(v)), ED_TRACK_PARAM)
+
+
+def _all_off(c):
+    c.t.midi(0xB0, 123, 0)
+    for n in CHORD:
+        c.t.midi(0x80, n, 0)
+
+
+@test("cpu_engines")
+def t_cpu_engines(c):
+    """1.1: CPU with 8 voices held, one preset of each engine (LADDER, PHASE, the drives); the track put back after"""
+    to_rehearsal_stopped(c)
+    f = c.t.sysex(P.frame(ED_TRACK), ED_TRACK)
+    if not f:
+        return SKIP("no TRACK reply")
+    sel0 = f[5]
+    tr = 0 if sel0 == TRK_DRUM else sel0                  # (the drum track: track 1 instead)
+    for pid, lab in ((P_VOICE, "VCE"), (P_ITYPE, "TYPE"), (P_IMIX, "WET")):
+        g = c.t.sysex(P.frame(ED_DESC, bytes([0, pid])), ED_DESC)
+        lb = bytes((g or b"\0" * 15)[14:-1]).split(b"\0")[0]          # (ed_str: up to 8 characters, 0-ended)
+        got = lb.decode("ascii", "replace").strip()
+        if got != lab:
+            return SKIP("parameter %d is %r here, not %s: this build's numbers differ (update suites.py)" % (pid, got, lab))
+    if tr != sel0:
+        c.t.sysex(P.frame(ED_TRACK, bytes([tr])), ED_TRACK)
+    d = c.t.sysex(P.frame(ED_TRACK_DUMP, bytes([tr])), ED_TRACK_DUMP)
+    if not d:
+        return SKIP("no TRACK_DUMP reply")
+    eng0, pre0 = d[6], d[7]
+    vals0 = [(d[8 + 2 * i] | d[9 + 2 * i] << 7) - 8192 for i in range((len(d) - 9) // 2)]
+    rows = []
+    _all_off(c)
+    c.t.wait(3000)
+    idle = c.t.stats()
+    for name, e, pi, extra in CPU_CASES:
+        c.t.sysex(P.frame(ED_PRESET, bytes([e, pi])), ED_PRESET)
+        c.t.wait(150)
+        t = c.t.sysex(P.frame(ED_TRACK), ED_TRACK)
+        if not t or t[7 + 6 * tr] != e:
+            rows.append({"case": name, "skip": "engine %d not in this build" % e})
+            continue
+        _tparam(c, tr, P_VOICE, 0)
+        for pid, v in extra:
+            _tparam(c, tr, pid, v)
+        c.t.wait(200)
+        c.t.stats(clear=True)
+        for n in CHORD:
+            c.t.midi(0x90, n, 100)
+        c.t.wait(800)
+        cpu, c1 = [], []
+        for _ in range(6):
+            c.t.wait(500)
+            s = c.t.stats()
+            cpu.append(s["cpu_pct"])
+            c1.append(s["c1_busy_q8"] * 100.0 / 256.0)
+        _all_off(c)
+        last = c.t.stats()
+        rows.append({"case": name, "cpu_mean": round(sum(cpu) / len(cpu), 1), "cpu_max": round(max(cpu), 1),
+                     "c1_mean": round(sum(c1) / len(c1), 1), "audio_max_us": last["audio_max_us"],
+                     "late": last["late"], "shed": last["shed"]})
+        c.t.wait(2500)                                      # (the releases and the FX tails)
+    # the track as it was: its preset, then every value of the dump
+    c.t.sysex(P.frame(ED_PRESET, bytes([eng0, pre0])), ED_PRESET)
+    for i, v in enumerate(vals0):
+        _tparam(c, tr, i, v)
+    if tr != sel0:
+        c.t.sysex(P.frame(ED_TRACK, bytes([sel0])), ED_TRACK)
+    path = os.path.join(c.out, "cpu_engines.json")
+    with open(path, "w") as fo:
+        json.dump({"idle_cpu": idle["cpu_pct"] if idle else None, "rows": rows}, fo, indent=1)
+    lines = ["%-26s %5.1f %% mean, %5.1f max, core1 %4.1f, block %d us, late %d, shed %d" % (
+        r["case"], r["cpu_mean"], r["cpu_max"], r["c1_mean"], r["audio_max_us"], r["late"], r["shed"])
+        if "skip" not in r else "%-26s skipped: %s" % (r["case"], r["skip"]) for r in rows]
+    print("\n".join(["  idle %.1f %%" % (idle["cpu_pct"] if idle else -1)] + ["  " + l for l in lines]))
+    bad = [r["case"] for r in rows if "skip" not in r and (r["late"] or r["shed"] or
+                                                          r["cpu_max"] > LIMITS["cpu_pct_max"])]
+    return (WARN if bad else PASS)("%d cases, idle %.1f %%%s (%s)" % (
+        len(rows), idle["cpu_pct"] if idle else -1, "; over the limit, late or shed: " + ", ".join(bad) if bad else "",
+        path), rows=rows)
+
+
 SUITES = {
     "quick": ["identity", "backup", "health", "remote_play"],
     "full": ["identity", "backup", "health", "remote_play", "show_parts", "show_load", "test_unlock", "latency",
@@ -820,5 +925,6 @@ SUITES = {
     "keylat": ["identity", "health", "keylat", "keylat_play", "health"],
     "install": ["identity", "backup", "health", "install", "install_emu", "health"],
     "soak": ["identity", "backup", "health", "soak", "health"],
+    "cpu": ["identity", "health", "cpu_engines", "health"],
     "smk": ["identity", "health", "smk_pads", "smk_faders", "smk_play", "smk_leds", "padlat", "keylat", "health"],
 }

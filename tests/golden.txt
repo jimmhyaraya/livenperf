@@ -156,8 +156,8 @@ preset/NOISE/07_RISER 2f998600041970eb
 preset/NOISE/08_NZ_SNARE 2b234bbe1c868c6c
 preset/NOISE/09_BITCRUSH f370a5d34807afbc
 preset/NOISE/10_RADIO 34a0abd39bdabed7
-preset/LADDER/00_MINI_BASS edfea4a448304ae7
-preset/LADDER/01_MINI_LEAD 6490ecb266a90e63
+preset/LADDER/00_MINI_BASS 5155cfff0cd9368e
+preset/LADDER/01_MINI_LEAD 49a48966dab4e208
 preset/LADDER/02_FAT_BRASS d2a913bad643713e
 drums/gm_kit 7410cc1990f8cce6
 mode/ANALOG/POLY d293ec26631dfae0
@@ -184,7 +184,7 @@ sends/DIGITAL/delay c13ca497feace3c8
 sends/DIGITAL/reverb e7300b18533ad0f2
 sends/DIGITAL/all c5ac0e9084b3c54e
 sends/DIGITAL/dist 1c055b97ac0e23ac
-song/4track_mix 07fdfbe672b39d72
 slicer/gate/ANALOG_DARK_STR 254a2e23a4e028bd
 slicer/stut/DIGITAL_RHODES bd7cf0fa9a98ce22
+song/4track_mix 07fdfbe672b39d72
 slicer/song_gate_stut 76849c24a2005be6
