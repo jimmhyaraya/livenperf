@@ -297,7 +297,7 @@ int main(void)
             ok &= TSEL->eng_req == 9u && cur_page()->graph == GR_BROWSE;
         }
         CHECK(ok, "KNOB 1 under FM6: FM6 sounds only");
-        encs[panel.enc[EN_K2]] += 3;
+        encs[panel.enc[EN_K2]] += NENGINES + 1 - 10;   /* (from FM6's filter, 10: the engines after it, USER, ALL) */
         frames(3);
         CHECK(lnp_lib_eng == 0u, "KNOB 2 past the last engine: ALL (%u)", lnp_lib_eng);
         preset_pos(&tot);

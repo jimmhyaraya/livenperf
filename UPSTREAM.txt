@@ -346,6 +346,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   and the next one's start (RESO SAW's window, WAVE2); fx.c INSERT SOFT / HARD / FOLD / FUZZ first-order ADAA
   (ins_adaa, ins_aint; ins_t.ax; tools/gen_tables.py TANH_LC); eng_sample.c two one-poles before the interpolator
   when a zone plays above its rate (SMP_AAK, state in ph[2]).
+- (1.1, Jim 2026-12-11) LADDER, the first classic engine (eng_ladder.c, own): appended as engine 12 (core.h NENGINES 13,
+  ENGI_LADDER; ENGI_SLICE 13), engines.c ENGINES[], params.c N_ENGNAME, voice.c unison_spread (ladder_spread), ui.c
+  BANK (its three presets).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
