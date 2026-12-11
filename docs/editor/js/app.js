@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=85e92c17";
-import { Store } from "./store.js?v=85e92c17";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=85e92c17";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=85e92c17";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=85e92c17";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=85e92c17";
-import * as BK from "./backup.js?v=85e92c17";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName } from "./soundfile.js?v=85e92c17";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=85e92c17";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=85e92c17";
-import { FM6 } from "./fm6.js?v=85e92c17";
+import { STR } from "./i18n.js?v=96fac26c";
+import { Store } from "./store.js?v=96fac26c";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=96fac26c";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=96fac26c";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=96fac26c";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=96fac26c";
+import * as BK from "./backup.js?v=96fac26c";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName } from "./soundfile.js?v=96fac26c";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=96fac26c";
+import * as EX from "./examples.js?v=96fac26c";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=96fac26c";
+import { FM6 } from "./fm6.js?v=96fac26c";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=85e92c17";
-import { Community, NOTES_MAX } from "./community.js?v=85e92c17";
+import { SoundEditor, groupsFor } from "./sound.js?v=96fac26c";
+import { Community, NOTES_MAX } from "./community.js?v=96fac26c";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.9.2";
+export const EDITOR_VERSION = "0.10.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -109,7 +110,7 @@ async function connect(how) {
   } catch (e) { dev = null; sayErr(e); }
   finally { busy = false; header(); }
 }
-function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); if (d0) d0.close(); }); dev = null; unitName = null; fadNames = null; users = null; say(""); render(); }
+function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); if (d0) d0.close(); }); dev = null; unitName = null; fadNames = null; users = null; ex = null; say(""); render(); }
 async function read(force, keep = false) {
   if (!dev || busy) return;
   if (!force && st.dirty && !confirm(T("confirmRead"))) return;
@@ -795,6 +796,56 @@ async function uploadSample(k, file) {
   let done = 0;
   await libWrite(() => smpWrite(dev.rq, k, built.img, (n) => { done += n; progress(done / total); }), "smpSent", { k: k + 1, s: built.seconds.toFixed(1) });
 }
+// ---- example samples (Jim 2026-12-11: the factory recordings left the firmware; the build serves them as slot images)
+const EX_BASE = new URL("../samples/examples/", location.href).href;
+let ex = null;                                         // {sets, want: Set of ids} | {err}
+async function exLoad() {
+  try { const sets = EX.forBoard(await EX.fetchIndex(EX_BASE), st.info.board); ex = { sets, want: new Set(sets.filter((x) => EX.DEFAULT_ON.includes(x.name)).map((x) => x.id)) }; }
+  catch (e) { console.warn(e); ex = { err: true }; }
+  render();
+}
+const exSlots = () => lib.smp.map((x) => ({ k: x.k, name: x.name, cap: slotLen(x.k, st.info.board) }));
+async function exInstall() {
+  const todo = EX.plan(ex.sets, exSlots(), ex.want).filter((p) => p.why === "ok");
+  if (!todo.length) return;
+  if (!confirm(T("exQ", { list: todo.map((p) => `${p.x.name} → USR${p.k + 1}`).join(", ") }))) return;
+  if (!dev || busy) return;
+  busy = true; header(); progress(0);
+  const total = todo.reduce((n, p) => n + p.x.bytes - SMP.DATA_OFF, 0);
+  let done = 0, ok = 0;
+  try {
+    for (const p of todo) {
+      const img = await EX.fetchSet(EX_BASE, p.x);
+      await smpWrite(dev.rq, p.k, img, (n) => { done += n; progress(done / total); });
+      ok++;
+    }
+  } catch (e) { sayErr(e); }
+  finally {
+    busy = false; progress(null); await readUsers();
+    const got = todo.filter((p) => lib && lib.smp[p.k] && lib.smp[p.k].name === p.x.name);
+    if (got.length === todo.length) sayK("exOk", { n: got.length }, "ok");
+    else if (ok === todo.length) say(T("exCheck", { list: todo.filter((p) => !got.includes(p)).map((p) => p.x.name).join(", ") }), "err");
+  }
+}
+function examplesCard() {
+  const card = (...b) => h("section", { class: "card" }, h("h2", {}, T("exTitle")), h("p", { class: "note" }, T("exNote")), ...b);
+  if (!ex) { exLoad(); return card(h("p", { class: "note" }, T("exLoading"))); }
+  if (ex.err || !ex.sets.length) return card(h("p", { class: "note" }, T("exNone")));
+  const pl = EX.plan(ex.sets, exSlots(), new Set(ex.sets.map((x) => x.id)));
+  const pick = EX.plan(ex.sets, exSlots(), ex.want);
+  const rows = ex.sets.map((x) => {
+    const there = pl.find((p) => p.x === x && p.why === "there"), q = pick.find((p) => p.x === x);
+    return h("tr", {},
+      h("td", { class: "c" }, there ? "✓" : h("input", { type: "checkbox", checked: ex.want.has(x.id), disabled: busy, title: T("tipExPick"),
+        onchange: (e) => { e.target.checked ? ex.want.add(x.id) : ex.want.delete(x.id); render(); } })),
+      h("td", {}, h("b", {}, x.name)), h("td", { class: "note" }, Math.round(x.bytes / 1024) + " KB"),
+      h("td", { class: "note" }, there ? T("exThere", { k: there.k + 1 }) : q ? (q.why === "ok" ? "→ USR" + (q.k + 1) : T("exNoSlot")) : ""));
+  });
+  const n = pick.filter((p) => p.why === "ok").length;
+  return card(h("table", { class: "snd" }, h("tbody", {}, rows)),
+    h("div", { class: "row" }, h("button", { class: "primary", title: T("tipExInstall"), disabled: busy || !n, onclick: exInstall }, T("exInstall", { n })),
+      pick.some((p) => p.why === "noSlot") ? h("span", { class: "note" }, T("exFree")) : null));
+}
 function fm6Import(file) {
   sq(async () => {
     let r;
@@ -851,6 +902,7 @@ function libraryTab() {
       h("p", { class: "note" }, T("smpNote", { s: slotSeconds().toFixed(1), n: lib.smp.length }) + (st.info.board !== 1 && lib.smp.length > 2 ? " " + T("smpUsr3", { s: slotSeconds(2, 0).toFixed(1) }) : "")),
       h("label", { class: "f row" }, h("input", { type: "checkbox", checked: smpLoop, onchange: (e) => { smpLoop = e.target.checked; } }), h("span", {}, T("smpLoop"))),
       h("table", { class: "snd" }, h("tbody", {}, smpRows))),
+    examplesCard(),
     h("section", { class: "card" }, h("h2", {}, T("fm6Title"), h("span", { class: "sp" }),
       h("label", { class: "btn small ghost" + (busy ? " off" : ""), title: T("tipFm6Import") }, h("span", {}, T("fm6Import")),
         h("input", { type: "file", accept: ".syx,.SYX,.bin,application/octet-stream", hidden: true, disabled: busy, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) fm6Import(f); } })),
