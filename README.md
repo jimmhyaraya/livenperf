@@ -39,7 +39,7 @@ Everything is described in the [manual](https://livenperf.jimmhy.band/manual/), 
 
 ## Status
 
-Version 1.0.1 is a stable release. It has been tested in the emulator and on real FM-1, SMK-37 Pro and SMK-37 Elite units (installation, latency, pads, faders, pressure and battery), including automatic hardware tests on the three models. Installing is described step by step in the [manual](https://livenperf.jimmhy.band/manual/#install).
+Version 1.0.1 is a stable release. It has been tested in the emulator and on real FM-1, SMK-37 Pro and SMK-37 Elite units (installation, latency, pads, faders, pressure and battery), including automatic hardware-in-the-loop tests on the FM-1 and the SMK-37 Pro. Installing is described step by step in the [manual](https://livenperf.jimmhy.band/manual/#install).
 
 ## Credits and license
 
