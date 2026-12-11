@@ -117,6 +117,7 @@ export const req = {
   smpWrite: (k, off, bytes) => [CMD.SMP_WRITE, [k & 127, ...off3(off), ...pack7(bytes)]],
   smpEnd: (k, hdr) => [CMD.SMP_END, [k & 127, ...pack7(hdr)]],
   smpErase: (k) => [CMD.SMP_ERASE, [k & 127]],
+  smpInfo: () => [CMD.SMP_INFO, []],
 };
 const slotRc = (a) => ({ slot: a[0], rc: a[1] });
 export const parse = {
@@ -141,6 +142,14 @@ export const parse = {
   [CMD.BK_PUT](a) { return { op: a[0], id: a[1], rc: a[2] }; },
   [CMD.SMP_BEGIN]: slotRc, [CMD.SMP_END]: slotRc, [CMD.SMP_ERASE]: slotRc,
   [CMD.SMP_WRITE](a) { return { slot: a[0], off: a[1] + a[2] * 128 + a[3] * 16384, rc: a[4] }; },
+  // SMP_INFO: slot count, a slot's KiB; per slot zones (0 = empty), name, data KiB; then (Core, 2026-12-11) per slot
+  // its real capacity in KiB (0 = the unit has no such slot). cap null: a firmware before that
+  [CMD.SMP_INFO](a) {
+    const r = new Reader(a), n = r.b(), kib = r.b();
+    const slots = Array.from({ length: n }, (_, k) => ({ k, nz: r.b(), name: r.s(), kib: r.b() }));
+    const cap = r.i + n <= a.length ? slots.map(() => r.b()) : null;
+    return { n, kib, slots, cap };
+  },
 };
 // does reply args a answer request (cmd, args)? (the same object / slot / offset where the reply echoes them)
 const echoes = { [CMD.BK_GET]: [[0, 0], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]], [CMD.BK_PUT]: [[0, 0], [1, 1]],

@@ -7,6 +7,8 @@
 // Rules: only into an empty slot; a set already on the unit is not written again; nothing is replaced here
 // (the person frees a slot in Library first). Used by the editor's Library and by the web installer.
 
+import { CMD, req, parse, smpWrite } from "./proto.js?v=bc1d09aa";
+
 export const DEFAULT_ON = ["PIANO"];                   // (PO: the set Jim's 16 songs use: first and ticked)
 
 export const boardKey = (board) => (board === 1 ? "smk" : "fm1");
@@ -58,4 +60,33 @@ export async function fetchIndex(base, f = globalThis.fetch.bind(globalThis)) {
   const r = await f(`${base}index.json`, { cache: "no-cache" });
   if (!r.ok) throw new Error(`index.json: HTTP ${r.status}`);
   return r.json();
+}
+
+// the unit's sample slots by SMP_INFO: [{k, name|null, cap (bytes)}], only the slots it has. Before the capacity
+// bytes (Core 2026-12-11) the model says: FM-1 USR1-3 (USR3 76 KiB), SMK USR1
+const OLD_CAPS = { fm1: [80, 80, 76], smk: [80] };
+export async function readSlots(rq, board) {
+  const i = parse[CMD.SMP_INFO](await rq(req.smpInfo(), { timeout: 1500, retries: 2 }));
+  const caps = i.cap || OLD_CAPS[boardKey(board)];
+  return i.slots.filter((s) => caps[s.k] > 0).map((s) => ({ k: s.k, name: s.nz ? s.name || `USR${s.k + 1}` : null, cap: caps[s.k] * 1024 }));
+}
+
+// write the ticked sets into the free slots, then read the slots again: [{x, k, why: "ok"|"there"|"noSlot"|"failed", err}]
+// progress(fraction); stops at the first refusal (playing, SHOW: the same answer for every slot)
+export async function installSets(rq, board, base, sets, want, progress = () => {}, f) {
+  const p = plan(sets, await readSlots(rq, board), want);
+  const todo = p.filter((q) => q.why === "ok");
+  const total = todo.reduce((n, q) => n + q.x.bytes, 0) || 1;
+  let done = 0;
+  for (const q of todo) {
+    try {
+      const img = await fetchSet(base, q.x, f).catch((e) => { throw Object.assign(e, { file: true }); });
+      await smpWrite(rq, q.k, img, (n) => { done += n; progress(done / total); });
+      done += 512; progress(done / total);
+    } catch (e) { q.why = "failed"; q.err = e; break; }
+  }
+  const after = await readSlots(rq, board);
+  for (const q of todo) if (q.why === "ok" && !(after.find((s) => s.k === q.k) || {}).name) { q.why = "failed"; q.err = q.err || new Error("not shown after writing"); }
+  for (const q of todo) if (q.why === "ok" && after.find((s) => s.k === q.k).name !== q.x.name) { q.why = "failed"; q.err = new Error("another name after writing"); }
+  return p;
 }

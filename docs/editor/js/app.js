@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=96fac26c";
-import { Store } from "./store.js?v=96fac26c";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=96fac26c";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=96fac26c";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=96fac26c";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=96fac26c";
-import * as BK from "./backup.js?v=96fac26c";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName } from "./soundfile.js?v=96fac26c";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=96fac26c";
-import * as EX from "./examples.js?v=96fac26c";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=96fac26c";
-import { FM6 } from "./fm6.js?v=96fac26c";
+import { STR } from "./i18n.js?v=bc1d09aa";
+import { Store } from "./store.js?v=bc1d09aa";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=bc1d09aa";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=bc1d09aa";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=bc1d09aa";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=bc1d09aa";
+import * as BK from "./backup.js?v=bc1d09aa";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName } from "./soundfile.js?v=bc1d09aa";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=bc1d09aa";
+import * as EX from "./examples.js?v=bc1d09aa";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=bc1d09aa";
+import { FM6 } from "./fm6.js?v=bc1d09aa";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=96fac26c";
-import { Community, NOTES_MAX } from "./community.js?v=96fac26c";
+import { SoundEditor, groupsFor } from "./sound.js?v=bc1d09aa";
+import { Community, NOTES_MAX } from "./community.js?v=bc1d09aa";
 import { COMMUNITY } from "./community-config.js";
 
 export const EDITOR_VERSION = "0.10.0";
@@ -807,25 +807,18 @@ async function exLoad() {
 const exSlots = () => lib.smp.map((x) => ({ k: x.k, name: x.name, cap: slotLen(x.k, st.info.board) }));
 async function exInstall() {
   const todo = EX.plan(ex.sets, exSlots(), ex.want).filter((p) => p.why === "ok");
-  if (!todo.length) return;
+  if (!todo.length || !dev || busy) return;
   if (!confirm(T("exQ", { list: todo.map((p) => `${p.x.name} → USR${p.k + 1}`).join(", ") }))) return;
-  if (!dev || busy) return;
   busy = true; header(); progress(0);
-  const total = todo.reduce((n, p) => n + p.x.bytes - SMP.DATA_OFF, 0);
-  let done = 0, ok = 0;
-  try {
-    for (const p of todo) {
-      const img = await EX.fetchSet(EX_BASE, p.x);
-      await smpWrite(dev.rq, p.k, img, (n) => { done += n; progress(done / total); });
-      ok++;
-    }
-  } catch (e) { sayErr(e); }
-  finally {
-    busy = false; progress(null); await readUsers();
-    const got = todo.filter((p) => lib && lib.smp[p.k] && lib.smp[p.k].name === p.x.name);
-    if (got.length === todo.length) sayK("exOk", { n: got.length }, "ok");
-    else if (ok === todo.length) say(T("exCheck", { list: todo.filter((p) => !got.includes(p)).map((p) => p.x.name).join(", ") }), "err");
-  }
+  let r = null;
+  try { r = await EX.installSets(dev.rq, st.info.board, EX_BASE, ex.sets, ex.want, progress); } catch (e) { sayErr(e); }
+  busy = false; progress(null); await readUsers();
+  if (!r) return;
+  const bad = r.filter((p) => p.why === "failed"), ok = r.filter((p) => p.why === "ok");
+  if (!bad.length) sayK("exOk", { n: ok.length }, "ok");
+  else if (bad[0].err && bad[0].err.key) sayErr(bad[0].err);
+  else if (bad[0].err && bad[0].err.file) say(T("exBadFile", { name: bad[0].x.name, why: bad[0].err.message }), "err");
+  else say(T("exCheck", { list: bad.map((p) => p.x.name).join(", ") }) + (bad[0].err ? ` (${bad[0].err.message})` : ""), "err");
 }
 function examplesCard() {
   const card = (...b) => h("section", { class: "card" }, h("h2", {}, T("exTitle")), h("p", { class: "note" }, T("exNote")), ...b);

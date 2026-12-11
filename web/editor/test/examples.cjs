@@ -57,7 +57,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   await card().locator("tr", { hasText: "BASS" }).locator("input").check(); await p.waitForTimeout(200);
   const nb = (await p.locator("section.card", { hasText: "Samples (USR)" }).textContent()).length;
   await card().locator("button", { hasText: "Install selected" }).click(); await p.waitForTimeout(2500);
-  t(/SHA-256/.test(await p.textContent("#msg")) && !/BASS/.test(await p.locator("section.card", { hasText: "Samples (USR)" }).textContent()), "damaged file refused: " + await p.textContent("#msg"));
+  t(/could not be downloaded whole.*SHA-256/.test(await p.textContent("#msg")) && !/BASS/.test(await p.locator("section.card", { hasText: "Samples (USR)" }).textContent()), "damaged file refused: " + await p.textContent("#msg"));
   // SMK: only USR1, BASS (FM-1 only) not offered
   const p2 = await ctx.newPage(); p2.on("pageerror", (e) => errs.push(e.message)); p2.on("dialog", (d) => d.accept());
   await p2.goto("http://localhost:8766/editor/?demo&board=1"); await p2.waitForTimeout(1200);
