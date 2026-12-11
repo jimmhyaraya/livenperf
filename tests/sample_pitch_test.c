@@ -117,7 +117,7 @@ static double render(uint32_t e, uint32_t pi, uint32_t note, double *ls)
 static double grain_rate(uint32_t pi, uint32_t note)
 {
     const preset_t *pr = &ENGINES[ENGI_GRAIN]->presets[pi];
-    uint32_t src = (uint32_t)pr->e[0] % SMP_NALL;
+    uint32_t src = smp_res((uint32_t)pr->e[0]);     /* (1.1: the user slot that holds its set) */
     int32_t zl = gr_find(src, note);
     const smp_zone_t *z;
     double d16;
@@ -131,16 +131,16 @@ static double grain_rate(uint32_t pi, uint32_t note)
 static int sample_capped(uint32_t pi, uint32_t note)
 {
     const preset_t *pr = &ENGINES[4]->presets[pi];
-    uint32_t si = (uint32_t)pr->e[0] % SMP_NALL, i;
+    uint32_t si = smp_res((uint32_t)pr->e[0]), k, i;     /* (1.1: its set's zones in the user slot that holds it) */
     const smp_zone_t *z = 0;
     double rate, lim;
-    if (si >= SMP_NSETS)
+    if (si < SMP_NSETS || si >= SMP_NALL || !usr_nz[k = si - SMP_NSETS])
         return 0;
-    for (i = 0; i < SMP_SETS[si].nz; i++)
-        if (note >= SMP_ZONES[SMP_SETS[si].z0 + i].lo && note <= SMP_ZONES[SMP_SETS[si].z0 + i].hi)
-            z = &SMP_ZONES[SMP_SETS[si].z0 + i];
+    for (i = 0; i < usr_nz[k]; i++)
+        if (note >= usr_zone[k][i].lo && note <= usr_zone[k][i].hi)
+            z = &usr_zone[k][i];
     if (!z)
-        z = &SMP_ZONES[SMP_SETS[si].z0];
+        z = &usr_zone[k][0];
     rate = pow(2, (note * 16.0 + pr->e[1] * 16 - z->root16) / 192) * z->rate / 65536.0;
     lim = 8.0 * z->rate / 65536.0;
     return rate > (lim > (double)(SMP_STEP_MAX >> 16) ? lim : (double)(SMP_STEP_MAX >> 16));
@@ -183,12 +183,18 @@ int main(void)
     for (k = 0; k < 2u; k++) {
         const engine_t *en = ENGINES[EN[k]];
         for (pi = 0; pi < en->npresets; pi++) {
-            double r60 = render(EN[k], pi, 60, l0), r72 = render(EN[k], pi, 72, l1), sh = shift(l0, l1), r;
+            double r60, r72, sh, r;
             uint32_t bad = 0, first = 0, tested = 0, run = 0, runs = 0;   /* runs: two wrong steps in a row (one alone:
                                                          * a grain cloud's spectrum can fool the estimate once) */
+            if (!host_example_preset(0, EN[k], pi, 1)) {   /* (1.1: its set's example into USR1; PERC has none) */
+                printf("pitch: %-6s %-14s its set has no example (the unit plays TINE EP), not tested\n", en->name,
+                       en->presets[pi].name);
+                continue;
+            }
+            r60 = render(EN[k], pi, 60, l0), r72 = render(EN[k], pi, 72, l1), sh = shift(l0, l1);
             if (r60 < 30 || r72 < 30 || sh < 11 || sh > 13) {
-                printf("pitch: %-6s %-14s C4 -> C5: %+5.2f semitones: does not follow the keys (a kit), not tested\n",
-                       en->name, en->presets[pi].name, sh);
+                printf("pitch: %-6s %-14s C4 -> C5: %+5.2f semitones (rms %.0f %.0f): does not follow the keys (a kit), not tested\n",
+                       en->name, en->presets[pi].name, sh, r60, r72);
                 continue;
             }
             r = render(EN[k], pi, 60, l0);
