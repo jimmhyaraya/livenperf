@@ -3,8 +3,8 @@
 //   usb:  an FM-1 over USB-MIDI (Web MIDI with SysEx: Chrome / Edge on a computer, Chrome on Android)
 //   emu:  the LIVEnPERF emulator (docs/emu) in another tab of this site, by postMessage
 //   demo: a simulated FM-1 in this page (js/mock.js), with Jim's set
-import { Link, splitFrames } from "./proto.js?v=08a4e907";
-import { makeMockDevice } from "./mock.js?v=08a4e907";
+import { Link, splitFrames } from "./proto.js?v=3c0c2eef";
+import { makeMockDevice } from "./mock.js?v=3c0c2eef";
 
 export const hasWebMidi = () => typeof navigator !== "undefined" && !!navigator.requestMIDIAccess;
 // the FM-1's own names first; the generic USB names (what some systems call it) only when none of those answers

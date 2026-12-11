@@ -23,8 +23,8 @@ export function forBoard(index, board) {
 }
 
 // slots: [{k, name|null, cap (bytes the slot holds)}]; want: the ids ticked.
-// -> [{x, k|null, why: "ok"|"there"|"noSlot"}]: each set to the first empty slot it fits (smallest that fits first, so a
-// small set leaves the big slots free), never one that holds something
+// -> [{x, k|null, why: "ok"|"there"|"noSlot"}]: each set to the first empty slot it fits, USR1 first (Core 2026-12-11: the FM-1's
+// USR3 is kept for last), never one that holds something
 export function plan(sets, slots, want) {
   const free = slots.filter((s) => !s.name).map((s) => ({ ...s }));
   const out = [];
@@ -32,7 +32,7 @@ export function plan(sets, slots, want) {
   for (const x of picked) {
     const there = slots.find((s) => s.name === x.name);
     if (there) { out.push({ x, k: there.k, why: "there" }); continue; }
-    const fit = free.filter((s) => (!x.slots || x.slots.includes(s.k)) && x.bytes <= s.cap).sort((a, b) => a.cap - b.cap || a.k - b.k)[0];
+    const fit = free.filter((s) => (!x.slots || x.slots.includes(s.k)) && x.bytes <= s.cap).sort((a, b) => a.k - b.k)[0];   // (Core: USR1 first; USR3 left for last)
     if (!fit) { out.push({ x, k: null, why: "noSlot" }); continue; }
     free.splice(free.indexOf(fit), 1);
     out.push({ x, k: fit.k, why: "ok" });
