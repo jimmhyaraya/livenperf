@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=cf344a46";
-import { Store } from "./store.js?v=cf344a46";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=cf344a46";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=cf344a46";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=cf344a46";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=cf344a46";
-import * as BK from "./backup.js?v=cf344a46";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName } from "./soundfile.js?v=cf344a46";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=cf344a46";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=cf344a46";
-import { FM6 } from "./fm6.js?v=cf344a46";
+import { STR } from "./i18n.js?v=fc41bbcc";
+import { Store } from "./store.js?v=fc41bbcc";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=fc41bbcc";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=fc41bbcc";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=fc41bbcc";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=fc41bbcc";
+import * as BK from "./backup.js?v=fc41bbcc";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName } from "./soundfile.js?v=fc41bbcc";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=fc41bbcc";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=fc41bbcc";
+import { FM6 } from "./fm6.js?v=fc41bbcc";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=cf344a46";
-import { Community, NOTES_MAX } from "./community.js?v=cf344a46";
+import { SoundEditor, groupsFor } from "./sound.js?v=fc41bbcc";
+import { Community, NOTES_MAX } from "./community.js?v=fc41bbcc";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.9.0";
+export const EDITOR_VERSION = "0.9.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1089,7 +1089,7 @@ async function cmDownload(x) { const f = await com.file(x.id); if (f) download(J
 function communityTab() {
   const card = (title, ...body) => h("section", { class: "card" }, h("h2", {}, title), ...body);
   if (!com.ready) return [card(T("cmTitle"), h("p", { class: "note" }, T("cmSoon")))];
-  if (cm.list === null && !cm.busy && !cm.err) cmLoad();
+  if (cm.list === null && !cm.busy && !cm.err) { cm.busy = true; setTimeout(() => { cm.busy = false; cmLoad(); }, 0); }   // (after this render: cmLoad renders too)
   const me = cm.me, back = location.origin + location.pathname;
   const signIn = h("button", { class: "primary", title: T("tipSignIn"), onclick: () => { if (dev && st.dirty && !confirm(T("unsaved"))) return; location.href = com.signInUrl(back); } }, T("cmSignIn"));
   const who = me ? h("div", { class: "row" }, h("span", { class: "note" }, T("cmSignedAs", { name: me.profile ? me.profile.name : me.user.email || "?" }) + (me.admin ? " · admin" : "")),
