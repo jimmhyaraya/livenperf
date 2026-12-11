@@ -215,6 +215,7 @@ UI_SMALL static void lnp_end_tgl(void)                   /* (v0.3) END: a crash 
 static void lnp_bl_poll(void);
 #endif
 #include "lnp_batt.c"                                   /* (1.0) the time left on the battery */
+static void lnp_ua_poll(void);
 UI_SMALL static void lnp_poll(void)
 {
     static uint8_t lib_was;
@@ -231,6 +232,8 @@ UI_SMALL static void lnp_poll(void)
             preset_go(lnp_lib_pos - 1u);
         brw_was = (uint8_t)brw;
     }
+    if (!LNP_SEQ_UI)
+        lnp_ua_poll();                                   /* (1.1: USER's played slot, left) */
     if (lnp_bgev) {                                      /* (1.0.1: the background clock, seq.c's side) */
         ui_message(lnp_bgev == 1u ? "WAIT 1" : "CLOCK OFF");
         lnp_bgev = 0;
@@ -248,6 +251,13 @@ UI_SMALL static void lnp_poll(void)
 #endif
     lnp_qpoll();
     lnp_factory_poll();
+    if (!(lnp_set.rsv[0] & LNP_R0_LT11)) {               /* (1.1, Jim 2026-12-11: once, LIGHTS OFF to LOW, the factory's
+                                                          * since 1.0.1: OFF was never a choice before; OFF after it kept) */
+        lnp_set.rsv[0] = (uint8_t)(LNP_R0_UP(lnp_set.rsv[0]) | LNP_R0_LT11);
+        if (lights_lvl == LIGHTS_OFF)
+            lights_lvl = LIGHTS_LOW, settings_later = 1;
+        lnp_set_touch();
+    }
     if (!(lnp_set.rsv[2] & 0x80u)) {                     /* (once, after the boot's settings: the AMBER identity over a
                                                           * palette kept from before; COLOR picks another after, kept) */
         lnp_set.rsv[2] |= 0x80u;

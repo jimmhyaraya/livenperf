@@ -15,5 +15,5 @@ mkdir -p "$OUT/css" "$OUT/js"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@BUILD@/$BUILD/g" index.html > "$OUT/index.html"
 cp css/*.css "$OUT/css/"
 for f in js/*.js; do sed -e "s/\(from \"\.\/[a-z0-9]*\.js\)\"/\1?v=$BUILD\"/g" "$f" > "$OUT/$f"; done
-cp pick.svg "$OUT/"
+cp pick.svg privacy.html "$OUT/"
 echo "editor: $OUT (version $VERSION, build $BUILD)"

@@ -121,7 +121,8 @@ int main(void)
     CHECK(lnp_ldst() == LNP_LDST_USER + 1u, "KNOB 4 into USER: the first free, U02 (%u)", (unsigned)lnp_ldst());
     {
         char v[8], u[8], nm[13];
-        lnp_ldst_txt(v, u);
+        u[0] = 0;
+        lnp_ldst_txt(v);
         CHECK(!strcmp(v, "U02") && !u[0], "TO shows U02 whole (%s %s)", v, u);
         knob4(-1);
         lnp_save_tap();

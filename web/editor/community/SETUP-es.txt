@@ -1,0 +1,57 @@
+BIBLIOTECA COMUNITARIA DE SONIDOS - PUESTA EN MARCHA (una sola vez, ~20 minutos)
+
+Lo que haces tu: crear el proyecto en Supabase, pegar un script, crear el acceso con Google y mandarme 2 datos.
+Todo es gratis. No se paga nada ni se ingresa tarjeta.
+
+1) PROYECTO EN SUPABASE
+   - Entra a https://supabase.com y crea una cuenta (puedes usar tu cuenta de GitHub o Google).
+   - "New project": nombre livenperf-community, region "South America (Sao Paulo)", plan Free.
+     Te pide una clave para la base de datos: inventala y guardala en tu gestor de claves (no me la mandes).
+   - Espera ~2 minutos a que el proyecto quede listo.
+
+2) PEGAR EL SCRIPT
+   - En el proyecto: menu izquierdo "SQL Editor" > "New query".
+   - Copia TODO el contenido de schema.sql (en el repositorio: web/editor/community/schema.sql;
+     o en la carpeta del proyecto: livenperf/editor-web/community-schema.sql), pegalo y aprieta "Run".
+   - Debe decir "Success. No rows returned".
+
+3) ACCESO CON GOOGLE
+   a. En Supabase: "Authentication" > "Sign In / Providers" > "Google". Copia la "Callback URL"
+      (se ve asi: https://XXXX.supabase.co/auth/v1/callback). Deja esa pagina abierta.
+   b. En https://console.cloud.google.com : arriba, "Select a project" > "New project" > nombre LIVEnPERF > Create.
+   c. Menu "APIs & Services" > "OAuth consent screen" (o "Google Auth Platform"):
+      - Tipo "External". Nombre de la app: LIVEnPERF. Correo de soporte: el tuyo. Guardar.
+      - En "Audience" (Publico): aprieta "Publish app" (si queda en "Testing", solo pueden entrar las cuentas que agregues).
+        Solo se pide nombre y correo, asi que Google no exige revision.
+   d. "Credentials" (Clientes) > "Create credentials" > "OAuth client ID" > tipo "Web application", nombre LIVEnPERF editor.
+      En "Authorized redirect URIs" pega la Callback URL del paso a. Create.
+   e. Copia el "Client ID" y el "Client secret" y pegalos en la pagina de Supabase del paso a > activa "Enable" > Save.
+      (El Client secret no me lo mandes: queda solo en Supabase.)
+
+4) A DONDE VUELVE EL LOGIN
+   - En Supabase: "Authentication" > "URL Configuration".
+   - Site URL: https://livenperf.jimmhy.band/editor/
+   - Redirect URLs, agrega estas dos:
+       https://livenperf.jimmhy.band/editor/
+       https://jimmhyaraya.github.io/livenperf/editor/
+   - Save.
+
+5) MANDAME 2 DATOS (son publicos, no son claves secretas)
+   - En Supabase: "Project Settings" > "API" (o "Data API" / "API Keys").
+   - "Project URL" (https://XXXX.supabase.co) y la clave "anon public" (o "publishable", empieza con eyJ... o sb_publishable_...).
+   - Pegalos en este hilo. Yo los pongo en el editor y lo publico.
+   - NUNCA me mandes la "service_role" / "secret" ni la clave de la base de datos.
+
+6) HACERTE ADMINISTRADOR (despues de que yo publique)
+   - Entra al editor, pestana Community, "Sign in with Google" y elige tu nombre.
+   - En Supabase: "Authentication" > "Users": copia tu "User UID".
+   - "SQL Editor" > New query:  insert into public.admins (id) values ('TU-USER-UID');  > Run.
+   - Al volver al editor veras "admin" junto a tu nombre y los botones Ocultar / Mostrar / Bloquear.
+
+COMO QUEDA
+- Cualquiera ve y descarga los sonidos y los guarda como USER en su equipo, sin cuenta.
+- Para compartir: login con Google + un nombre publico (nunca se muestra el correo). Hasta 10 sonidos al dia por persona.
+- Notas de hasta 300 caracteres. Licencia CC BY 4.0 (se usa nombrando al autor).
+- Reportar: 3 reportes ocultan el sonido hasta que un administrador lo revise.
+- Plan gratis: 500 MB de base de datos (unos 3.000-5.000 sonidos con sample; muchos mas sin sample).
+  Los proyectos gratis se pausan tras 7 dias sin uso: una tarea de GitHub (community keep-alive) lo consulta 2 veces por semana.

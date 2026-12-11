@@ -186,10 +186,20 @@ export function makeMockDevice(opts = {}) {
       case CMD.PING: reply(CMD.PING, [0]); return;
       case CMD.SMP_BEGIN: case CMD.SMP_ERASE: {
         const k = r.b();
-        if (k >= 3) return;                                       // (USR4: the songs' flash; no reply, as the firmware)
+        if (k >= 3 || (opts.board === 1 && k >= 1)) return;      // (SMK: USR1 only; USR4: the songs' flash; no reply, as the firmware)
         const rc = dev.playing ? 3 : dev.show ? 6 : 0;
         if (!rc) { objs.set(32 + k, new Uint8Array(0)); dev.smp = f.cmd === CMD.SMP_BEGIN ? { k, data: new Uint8Array(0x14000 - 512).fill(0xFF), max: 0 } : null; }
         reply(f.cmd, [k, rc]); return;
+      }
+      case CMD.SMP_INFO: {                                         // (with Core's capacity bytes: FM-1 80/80/76/0, SMK 80/0/0/0)
+        const caps = opts.board === 1 ? [80, 0, 0, 0] : [80, 80, 76, 0], s = (t) => [...Array.from(t, (c) => c.charCodeAt(0) & 127), 0];
+        const per = [0, 1, 2, 3].flatMap((k) => {
+          const o = objs.get(32 + k);
+          if (!o || o.length < 512 || !caps[k]) return [0, 0, 0];
+          const v = new DataView(o.buffer, o.byteOffset, o.byteLength);
+          return [o[6], ...s(String.fromCharCode(...o.subarray(8, 16)).replace(/\0+$/, "")), Math.ceil(v.getUint32(16, true) / 1024)];
+        });
+        reply(CMD.SMP_INFO, [4, 80, ...per, ...(opts.oldSmpInfo ? [] : caps)]); return;
       }
       case CMD.SMP_WRITE: {
         const k = r.b(), a1 = r.b(), a2 = r.b(), a3 = r.b(), off = a1 | (a2 << 7) | (a3 << 14), data = unpack7(f.a.slice(r.i));

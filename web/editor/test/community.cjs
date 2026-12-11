@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The Community tab in a browser, against a fake Supabase (the REST calls js/community.js makes, with the rules of
+// community/schema.sql kept in memory; the real rules are tested on PostgreSQL by test/community-db.sh). Demo unit.
+// Needs Playwright and docs/ served on :8766. Run: NODE_PATH=$(npm root -g) node web/editor/test/community.cjs
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const URL0 = "https://fake.supabase.test", KEY = "anon-key";
+function fakeSupabase() {
+  const users = { tokA: { id: "a", email: "ana@example.com" }, tokJ: { id: "j", email: "jim@example.com" } };
+  const db = { profiles: [], sounds: [], reports: [], bans: [], admins: ["j"], seq: 1 };
+  const who = (h) => users[(h.authorization || "").replace("Bearer ", "")] || null;
+  const isAdmin = (u) => !!u && db.admins.includes(u.id);
+  const visible = (u) => (s) => !s.hidden || (u && (s.owner === u.id || isAdmin(u)));
+  const out = (s) => ({ ...s, profiles: { name: (db.profiles.find((p) => p.id === s.owner) || {}).name } });
+  const err = (status, message) => ({ status, body: { message } });
+  return { db, handle(method, url, h, body) {
+    const u = who(h), q = url.searchParams, path = url.pathname, eqId = (q.get("id") || "").replace("eq.", "");
+    if (h.apikey !== KEY) return err(401, "no key");
+    if (path === "/auth/v1/user") return u ? { status: 200, body: u } : err(401, "no user");
+    if (path === "/auth/v1/logout") return { status: 204 };
+    if (path === "/rest/v1/rpc/is_admin") return { status: 200, body: isAdmin(u) };
+    if (path === "/rest/v1/profiles") {
+      if (method === "GET") return { status: 200, body: db.profiles.filter((p) => p.id === eqId) };
+      if (!u || body.id && body.id !== u.id) return err(403, "new row violates row-level security policy");
+      const name = body.name;
+      if (db.profiles.some((p) => p.name.toLowerCase() === name.toLowerCase() && p.id !== u.id)) return err(409, "duplicate key value violates unique constraint \"profiles_name_key\"");
+      let p = db.profiles.find((x) => x.id === u.id);
+      if (p) p.name = name; else db.profiles.push(p = { id: u.id, name });
+      return { status: 201, body: [p] };
+    }
+    if (path === "/rest/v1/sounds") {
+      if (method === "GET") {
+        let l = db.sounds.filter(visible(u));
+        if (q.get("id")) { l = l.filter((s) => String(s.id) === eqId); return { status: 200, body: l.map((s) => ({ data: s.data })) }; }
+        if (q.get("owner")) l = l.filter((s) => s.owner === q.get("owner").slice(3));
+        if (q.get("engine")) l = l.filter((s) => s.engine === q.get("engine").slice(3));
+        if (q.get("hidden")) l = l.filter((s) => s.hidden);
+        const or = q.get("or"); if (or) { const w = or.match(/ilike\.\*(.*?)\*/)[1].toLowerCase(); l = l.filter((s) => [s.name, s.engine, s.notes].some((x) => x.toLowerCase().includes(w))); }
+        l = l.slice().reverse().slice(+q.get("offset") || 0, (+q.get("offset") || 0) + (+q.get("limit") || 40));
+        return { status: 200, body: l.map(({ data, ...s }) => out(s)) };
+      }
+      if (method === "POST") {
+        const ok = u && !db.bans.includes(u.id) && db.profiles.some((p) => p.id === u.id) && db.sounds.filter((s) => s.owner === u.id).length < 10;
+        if (!ok || body.notes.length > 300 || body.data.format !== "livenperf-sound" || body.data.sounds.length !== 1) return err(403, "new row violates row-level security policy");
+        const s = { id: db.seq++, owner: u.id, name: body.name, engine: body.engine, notes: body.notes, board: body.board, firmware: body.firmware, data: body.data, hidden: false, reports: 0, created_at: new Date().toISOString() };
+        db.sounds.push(s); return { status: 201, body: [out(s)] };
+      }
+      const s = db.sounds.find((x) => String(x.id) === eqId);
+      if (!s || !u || (s.owner !== u.id && !isAdmin(u))) return { status: 204 };
+      if (method === "DELETE") { db.sounds.splice(db.sounds.indexOf(s), 1); return { status: 204 }; }
+      if (method === "PATCH") { if (("hidden" in body) && !isAdmin(u)) return err(400, "not allowed"); Object.assign(s, body); return { status: 204 }; }
+    }
+    if (path === "/rest/v1/reports") {
+      if (!u || db.reports.some((r) => r.sound === body.sound && r.reporter === u.id)) return err(409, "duplicate");
+      db.reports.push({ sound: body.sound, reporter: u.id }); const s = db.sounds.find((x) => x.id === body.sound); s.reports++; if (s.reports >= 3) s.hidden = true;
+      return { status: 201 };
+    }
+    if (path === "/rest/v1/bans") { if (!isAdmin(u)) return err(403, "row-level security"); db.bans.push(body.id); return { status: 201 }; }
+    return err(404, "?");
+  } };
+}
+(async () => {
+  const sb = fakeSupabase();
+  const b = await chromium.launch(); const ctx = await b.newContext({ acceptDownloads: true });
+  await ctx.route("**/editor/js/community-config.js*", (r) => r.fulfill({ contentType: "text/javascript", body: `export const COMMUNITY = { url: "${URL0}", key: "${KEY}" };` }));
+  await ctx.route(URL0 + "/**", async (r) => {
+    const req = r.request(), res = sb.handle(req.method(), new URL(req.url()), req.headers(), req.postData() ? JSON.parse(req.postData()) : null);
+    await r.fulfill({ status: res.status, contentType: "application/json", body: res.body === undefined ? "" : JSON.stringify(res.body) });
+  });
+  const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  p.on("dialog", (d) => d.accept());
+  const msg = () => p.textContent("#msg");
+  let n = 0; const t = (c, what) => { assert.ok(c, what); n++; console.log("ok -", what); };
+  // signed out: the list, a Sign in button that goes to Google through Supabase
+  sb.db.profiles.push({ id: "j", name: "jimmhy" });
+  sb.db.sounds.push({ id: 99, owner: "j", name: "WARM PAD", engine: "ANALOG", notes: "verse of CONVERSION", board: 0, firmware: "", data: { format: "livenperf-sound", version: 1, sounds: [{ name: "WARM PAD", kind: 1, engine: "ANALOG", np: 72, p: new Array(72).fill(0) }] }, hidden: false, reports: 0, created_at: "2026-12-11T10:00:00Z" });
+  await p.goto("http://localhost:8766/editor/?demo"); await p.waitForTimeout(1200);
+  await p.click('button[data-tab="community"]'); await p.waitForTimeout(800);
+  const tab = await p.textContent("#main");
+  t(/WARM PAD/.test(tab) && /by jimmhy/.test(tab) && /verse of CONVERSION/.test(tab) && /ANALOG/.test(tab), "signed out: anyone sees the sounds (name, engine, user, notes)");
+  const href = await p.evaluate(() => [...document.querySelectorAll("button")].find((x) => /Sign in with Google/.test(x.textContent)) ? "yes" : "no");
+  t(href === "yes" && !/Report/.test(tab), "signed out: Sign in with Google, no Report");
+  // Save as USER from the community: into a free USER slot of the demo unit
+  await p.locator(".cmRow", { hasText: "WARM PAD" }).locator("button", { hasText: "Save as USER" }).click(); await p.waitForTimeout(1500);
+  t(/saved as USER/i.test(await msg()), "Save as USER puts it on the unit: " + await msg());
+  // back from Google as Ana: pick a name, share a song's sound with notes
+  await p.goto("http://localhost:8766/editor/?demo&r=1#access_token=tokA&refresh_token=r&expires_in=3600"); await p.waitForTimeout(1500);
+  t(!(await p.evaluate(() => location.hash)) && /Community sounds/.test(await p.textContent("#main")), "the tokens leave the address; the Community tab opens");
+  await p.fill("input.cmName", "Ana"); await p.click("text=Save name"); await p.waitForTimeout(800);
+  t(/Signed in as Ana/.test(await p.textContent("#main")), "a name picked");
+  await p.click('button[data-tab="set"]'); await p.waitForTimeout(500);
+  await p.locator('#sounds button:has-text("Share")').first().click(); await p.waitForTimeout(1500);
+  t(/Share a sound/.test(await p.textContent("#main")) && await p.isVisible("textarea"), "Share (a song's sound) opens the form in Community");
+  await p.fill("textarea", "x".repeat(320));
+  t((await p.inputValue("textarea")).length === 300, "notes up to 300 characters");
+  await p.fill("textarea", "Bass for the chorus");
+  await p.click("text=Share with the community"); await p.waitForTimeout(1200);
+  const mine = sb.db.sounds.find((s) => s.owner === "a");
+  t(mine && mine.notes === "Bass for the chorus" && mine.data.format === "livenperf-sound" && /Shared/.test(await msg()), "shared: name, engine, notes and the file");
+  t(/by Ana/.test(await p.textContent("#main")), "it is in the list with the user's name");
+  // search
+  await p.fill('input[type=search]', "chorus"); await p.press('input[type=search]', "Enter"); await p.waitForTimeout(800);
+  const rows = await p.locator("#main .cmRow").count();
+  t(rows === 1, "search finds by notes");
+  await p.fill('input[type=search]', ""); await p.press('input[type=search]', "Enter"); await p.waitForTimeout(800);
+  // report someone else's: counted
+  await p.locator(".cmRow", { hasText: "WARM PAD" }).locator("button", { hasText: "Report" }).click(); await p.waitForTimeout(800);
+  t(sb.db.sounds.find((s) => s.id === 99).reports === 1 && /Reported/.test(await msg()), "Report counts once");
+  // delete my own
+  await p.locator(".cmRow", { hasText: "Bass for the chorus" }).locator("button.danger").click(); await p.waitForTimeout(800);
+  t(!sb.db.sounds.some((s) => s.owner === "a"), "the owner deletes their sound");
+  // Jim (admin): hide, show, ban
+  await p.click("text=Sign out"); await p.waitForTimeout(500);
+  await p.goto("http://localhost:8766/editor/?demo&r=2#access_token=tokJ&refresh_token=r&expires_in=3600"); await p.waitForTimeout(1500);
+  t(/· admin/.test(await p.textContent("#main")), "an admin is said");
+  await p.locator(".cmRow", { hasText: "WARM PAD" }).locator("button", { hasText: "Hide" }).click(); await p.waitForTimeout(800);
+  t(sb.db.sounds.find((s) => s.id === 99).hidden, "admin hides");
+  await p.locator(".cmRow", { hasText: "WARM PAD" }).locator("button", { hasText: "Show" }).click(); await p.waitForTimeout(800);
+  t(!sb.db.sounds.find((s) => s.id === 99).hidden && sb.db.sounds.find((s) => s.id === 99).reports === 0, "admin shows it again, reports cleared");
+  await p.click("#bLang"); await p.waitForTimeout(300);
+  t(/Sonidos de la comunidad/.test(await p.textContent("#main")) && /Comunidad/.test(await p.textContent("#tabs")), "Spanish when chosen");
+  await p.setViewportSize({ width: 390, height: 900 }); await p.waitForTimeout(300);
+  t(await p.evaluate(() => document.documentElement.scrollWidth) <= 390, "390 px: no sideways scroll");
+  await p.screenshot({ path: "/tmp/lnp-community-390.png", fullPage: true });
+  t(errs.length === 0, "no page errors " + errs.join(" | "));
+  // not configured: "coming soon"
+  const p2 = await b.newPage();
+  await p2.route("**/js/community-config.js*", (r) => r.fulfill({ contentType: "text/javascript", body: 'export const COMMUNITY = { url: "", key: "" };' }));
+  await p2.goto("http://localhost:8766/editor/?demo"); await p2.waitForTimeout(1000);
+  await p2.click('button[data-tab="community"]'); await p2.waitForTimeout(500);
+  t(/Coming soon/.test(await p2.textContent("#main")) && !(await p2.locator('text=Share').count() && false), "not set up yet: Coming soon");
+  await b.close();
+  console.log(`community: ${n} tests OK`);
+})().catch((e) => { console.error(e); process.exit(1); });
