@@ -45,7 +45,8 @@ export async function openUsb({ onPush, onLost } = {}) {
   const live = (p) => p.state !== "disconnected" && re.test(p.name || "");
   const ins = [...access.inputs.values()].filter(live), outs = [...access.outputs.values()].filter(live);
   for (const input of ins) {
-    const output = outs.find((o) => o.name === input.name) || (outs.length === 1 ? outs[0] : null);
+    const nm = input.name || "";                               // (Windows: "MIDIOUT2 (LIVEnPERF FM-1)" pairs with "LIVEnPERF FM-1")
+    const output = outs.find((o) => o.name === nm) || outs.find((o) => nm && o.name && (o.name.includes(nm) || nm.includes(o.name))) || (outs.length === 1 ? outs[0] : null);
     if (!output) continue;
     const { link, rq } = linked((d) => output.send(d), onPush);
     input.onmidimessage = (e) => link.receive(e.data);

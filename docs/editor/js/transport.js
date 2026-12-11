@@ -3,8 +3,8 @@
 //   usb:  an FM-1 over USB-MIDI (Web MIDI with SysEx: Chrome / Edge on a computer, Chrome on Android)
 //   emu:  the LIVEnPERF emulator (docs/emu) in another tab of this site, by postMessage
 //   demo: a simulated FM-1 in this page (js/mock.js), with Jim's set
-import { Link, splitFrames } from "./proto.js?v=44499ed4";
-import { makeMockDevice } from "./mock.js?v=44499ed4";
+import { Link, splitFrames } from "./proto.js?v=abca831d";
+import { makeMockDevice } from "./mock.js?v=abca831d";
 
 export const hasWebMidi = () => typeof navigator !== "undefined" && !!navigator.requestMIDIAccess;
 // the FM-1's own names first; the generic USB names (what some systems call it) only when none of those answers
@@ -45,7 +45,8 @@ export async function openUsb({ onPush, onLost } = {}) {
   const live = (p) => p.state !== "disconnected" && re.test(p.name || "");
   const ins = [...access.inputs.values()].filter(live), outs = [...access.outputs.values()].filter(live);
   for (const input of ins) {
-    const output = outs.find((o) => o.name === input.name) || (outs.length === 1 ? outs[0] : null);
+    const nm = input.name || "";                               // (Windows: "MIDIOUT2 (LIVEnPERF FM-1)" pairs with "LIVEnPERF FM-1")
+    const output = outs.find((o) => o.name === nm) || outs.find((o) => nm && o.name && (o.name.includes(nm) || nm.includes(o.name))) || (outs.length === 1 ? outs[0] : null);
     if (!output) continue;
     const { link, rq } = linked((d) => output.send(d), onPush);
     input.onmidimessage = (e) => link.receive(e.data);

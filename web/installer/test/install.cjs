@@ -216,9 +216,9 @@ async function exampleFiles() {
     await ctx.close();
   }
   {   /* 1.1's identity (_567XYZ, Core 4a1f655): LIVEnPERF too */
-    const { page, ctx } = await open("base", [{ ...PRO, identity: "SMK-37 Pro_567110", name: "SMK-37 Pro" }]);
+    const { page, ctx } = await open("base", [{ ...ELITE, identity: "SMK-37 Elite_567110", name: "LIVEnPERF SMK-37 Elite" }]);
     await connect(page);
-    ok(/runs LIVEnPERF/.test(await text(page, "#found")) && await page.isChecked("input[value=pro]"), "SMK-37 Pro_567110 (1.1 identity): LIVEnPERF, the model from the unit");
+    ok(/runs LIVEnPERF/.test(await text(page, "#found")) && await page.isChecked("input[value=elite]"), "port 'LIVEnPERF SMK-37 Elite', SMK-37 Elite_567110 (1.1): LIVEnPERF, the model from the unit");
     await ctx.close();
   }
   {   /* the SMK while off in the manifest: never installable here */

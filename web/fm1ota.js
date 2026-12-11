@@ -19,7 +19,7 @@ export const OUR_LOADER = (id) => /^ota-(FM-1|SMK-37 (Pro|Elite))_9\d\d$/i.test(
 // CLIPPER ("Clipper", its sister firmware), under a firmware named after itself ("SLOOP"), the update loaders, and
 // the names Windows / macOS give the stock firmware
 // LIVEnPERF: and the SMK-37 ("SMK-37 Pro", "SMK-37 Elite")
-export const FM1_PORT = /fm-1|smk|felucca|sloop|clipper|ota|composite|sinco|usb-midi/i;
+export const FM1_PORT = /livenperf|fm-1|smk|felucca|sloop|clipper|ota|composite|sinco|usb-midi/i;   // (1.1: "LIVEnPERF FM-1"…)
 // the SMK-37 Pro and Elite: one keyboard under two names (an Elite with an older firmware reports a Pro)
 const SMK = /^SMK-37 (Pro|Elite)$/i;
 export const sameKeyboard = (a, b) => a === b || (SMK.test(a) && SMK.test(b));
