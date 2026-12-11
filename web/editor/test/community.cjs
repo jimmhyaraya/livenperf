@@ -83,21 +83,35 @@ function fakeSupabase() {
   // Save as USER from the community: into a free USER slot of the demo unit
   await p.locator(".cmRow", { hasText: "WARM PAD" }).locator("button", { hasText: "Save as USER" }).click(); await p.waitForTimeout(1500);
   t(/saved as USER/i.test(await msg()), "Save as USER puts it on the unit: " + await msg());
-  // back from Google as Ana: pick a name, share a song's sound with notes
-  await p.goto("http://localhost:8766/editor/?demo&r=1#access_token=tokA&refresh_token=r&expires_in=3600"); await p.waitForTimeout(1500);
-  t(!(await p.evaluate(() => location.hash)) && /Community sounds/.test(await p.textContent("#main")), "the tokens leave the address; the Community tab opens");
-  await p.fill("input.cmName", "Ana"); await p.click("text=Save name"); await p.waitForTimeout(800);
-  t(/Signed in as Ana/.test(await p.textContent("#main")), "a name picked");
+  // the three steps always in sight
+  t(/Sign in with Google \(once/.test(await p.textContent("#cmShare")) && /Pick the sound here/.test(await p.textContent("#cmShare")) && /press Share with the community/.test(await p.textContent("#cmShare")), "the 3 steps shown in Share a sound");
+  // signed out: Share next to a song's sound -> the form, a sign-in button that keeps the sound picked
   await p.click('button[data-tab="set"]'); await p.waitForTimeout(500);
   await p.locator('#sounds button:has-text("Share")').first().click(); await p.waitForTimeout(1500);
-  t(/Share a sound/.test(await p.textContent("#main")) && await p.isVisible("textarea"), "Share (a song's sound) opens the form in Community");
+  t(/Share "/.test(await p.textContent("#cmShare")) && await p.isVisible("textarea") && /Sign in with Google to share it/.test(await p.textContent("#cmShare")), "signed out, Share: the form with 'Sign in with Google to share it'");
+  await p.fill("textarea", "Bass for the chorus");
+  await p.click("text=Sign in with Google to share it"); await p.waitForTimeout(800);
+  t(/authorize/.test(p.url()), "the sign-in goes to Google (through Supabase)");
+  // back from Google as Ana: the same sound and notes; the community name asked in the same form; one button
+  await p.goto("http://localhost:8766/editor/?demo&r=1#access_token=tokA&refresh_token=r&expires_in=3600"); await p.waitForTimeout(1500);
+  t(!(await p.evaluate(() => location.hash)) && /Community sounds/.test(await p.textContent("#main")), "the tokens leave the address; the Community tab opens");
+  t(/Share "/.test(await p.textContent("#cmShare")) && (await p.inputValue("textarea")) === "Bass for the chorus" && await p.isVisible("input.cmName"), "after signing in: the sound and the notes kept, the name asked in the form");
   await p.fill("textarea", "x".repeat(320));
   t((await p.inputValue("textarea")).length === 300, "notes up to 300 characters");
   await p.fill("textarea", "Bass for the chorus");
-  await p.click("text=Share with the community"); await p.waitForTimeout(1200);
+  await p.fill("input.cmName", "A"); await p.click('#cmShare button:has-text("Share with the community")'); await p.waitForTimeout(600);
+  t(/2 to 24/.test(await msg()) && !sb.db.sounds.some((s) => s.owner === "a"), "a bad community name: said, nothing shared: " + await msg());
+  await p.fill("input.cmName", "Ana"); await p.fill("input.cmSound", "Chorus Bass");
+  await p.click('#cmShare button:has-text("Share with the community")'); await p.waitForTimeout(1500);
   const mine = sb.db.sounds.find((s) => s.owner === "a");
-  t(mine && mine.notes === "Bass for the chorus" && mine.data.format === "livenperf-sound" && /Shared/.test(await msg()), "shared: name, engine, notes and the file");
+  t(mine && mine.name === "Chorus Bass" && mine.notes === "Bass for the chorus" && mine.data.format === "livenperf-sound" && /Shared/.test(await msg()) && /Signed in as Ana/.test(await p.textContent("#main")),
+    "one button: the name saved and the sound shared (its name edited, engine, notes, file)");
   t(/by Ana/.test(await p.textContent("#main")), "it is in the list with the user's name");
+  // the picker in the tab: a song's sound without leaving Community
+  const opts = await p.locator("select.cmPick option").count();
+  await p.selectOption("select.cmPick", "1"); await p.waitForTimeout(1500);
+  t(opts > 1 && /Share "/.test(await p.textContent("#cmShare")) && await p.isHidden("input.cmName"), `the picker in Community (${opts - 1} sounds): the form opens, no name asked again`);
+  await p.click("#cmShare >> text=Discard"); await p.waitForTimeout(300);
   // search
   await p.fill('input[type=search]', "chorus"); await p.press('input[type=search]', "Enter"); await p.waitForTimeout(800);
   const rows = await p.locator("#main .cmRow").count();

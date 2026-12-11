@@ -17,7 +17,7 @@ import { SoundEditor, groupsFor } from "./sound.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.10.0";
+export const EDITOR_VERSION = "0.10.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1101,7 +1101,26 @@ async function cmDo(f, okKey) {
   try { await f(); if (okKey) sayK(okKey, null, "ok"); } catch (e) { console.error(e); say(cmMsg(e), "err"); }
   finally { cm.busy = false; await cmLoad(); }
 }
-const cmMsg = (e) => (!e.status && e instanceof TypeError ? T("cmOffline") : T("cmFailed", { why: cmWhy(e) }));   // (QA E16-1: no network = plain words)
+const cmMsg = (e) => {                                    // (QA E16-1: no network = plain words; a known refusal said as it is)
+  if (!e.status && e instanceof TypeError) return T("cmOffline");
+  const w = cmWhy(e);
+  return w !== e.message ? w : T("cmFailed", { why: w });
+};
+// (Jim 2026-12-11: sharing must be simple) the sound picked to share survives the trip to Google and back
+const CM_PEND = "lnp-cm-pending";
+function cmSignIn() {
+  if (dev && st.dirty && !confirm(T("unsaved"))) return;
+  try { if (cm.pending) sessionStorage.setItem(CM_PEND, JSON.stringify({ p: cm.pending, notes: cm.notes })); } catch (_) {}
+  location.href = com.signInUrl(location.origin + location.pathname);
+}
+function cmRestore() {
+  try {
+    const o = JSON.parse(sessionStorage.getItem(CM_PEND) || "null");
+    sessionStorage.removeItem(CM_PEND);
+    if (o && o.p && o.p.f) { cm.pending = o.p; cm.notes = o.notes || ""; return true; }
+  } catch (_) {}
+  return false;
+}
 const cmWhy = (e) => (/row-level security|violates/.test(e.message) ? T("cmRefused") : /duplicate key.*profiles/.test(e.message) ? T("cmNameTaken") : e.message);
 // a sound from a song or from USER, to share: its file made as Export makes it (what it uses, when the person says so)
 function shareFrom(d) {
@@ -1112,16 +1131,35 @@ function shareFrom(d) {
     cm.notes = ""; tab = "community"; render(); window.scrollTo(0, 0);
   });
 }
+// what can be shared from here (Marketing: without leaving the tab): the songs' sounds and the USER sounds read
+function cmSources() {
+  const out = [];
+  st.songs.forEach((s, i) => { if (s.used) s.snd.forEach((d, k) => { if (d.kind) out.push({ g: s.name || `S${String(i + 1).padStart(2, "0")}`, label: d.name || engName(d), get: () => songSoundOut(s, k) }); }); });
+  if (users && users.recs) users.recs.forEach((r, i) => { if (r) out.push({ g: "USER", label: `${uLabel(i)} ${r.name}`, get: () => recOut(r) }); });
+  return out;
+}
+function cmSourcePick() {
+  const src = cmSources();
+  if (!src.length) return null;
+  const groups = [...new Set(src.map((x) => x.g))];
+  return h("select", { class: "cmPick", title: T("tipCmFrom"), disabled: cm.busy, onchange: (e) => { const x = src[+e.target.value]; if (x) shareFrom(x.get()); } },
+    h("option", { value: "" }, T("cmFrom")),
+    ...groups.map((g) => h("optgroup", { label: g }, ...src.map((x, i) => (x.g === g ? h("option", { value: String(i) }, x.label) : null)).filter(Boolean))));
+}
 async function cmPick(f) {
   if (!f || f.format !== "livenperf-sound" || !Array.isArray(f.sounds) || !f.sounds.length) { sayK("badSound", null, "err"); return; }
   if (f.sounds.length > 1) { sayK("cmOneSound", null, "warn"); return; }
   cm.pending = { f, name: f.sounds[0].name || "SOUND", engine: f.sounds[0].engine || "?", needs: f.sounds[0].needs || [] }; cm.notes = ""; render();
 }
 async function cmShare() {
-  const p = cm.pending, size = JSON.stringify(p.f).length;
+  const p = cm.pending, size = JSON.stringify(p.f).length, nm = (p.name || "").trim();
+  if (!nm) { sayK("cmNoSoundName", null, "warn"); return; }
   if (size > 190000) { sayK("cmTooBig", { kb: Math.round(size / 1024) }, "err"); return; }
+  const first = !cm.me.profile, pick = cm.name.trim();          // (first share: the community name in the same step)
+  if (first && !/^[A-Za-z0-9 ._-]{2,24}$/.test(pick)) { sayK("cmBadName", null, "warn"); return; }
   await cmDo(async () => {
-    await com.share({ name: p.name.slice(0, 24), engine: String(p.engine).slice(0, 12), notes: cm.notes, board: p.f.from && p.f.from.board, firmware: (p.f.from && p.f.from.firmware) || "", data: p.f });
+    if (first) { await com.setName(pick); cm.me = await com.me(); }
+    await com.share({ name: nm.slice(0, 24), engine: String(p.engine).slice(0, 12), notes: cm.notes, board: p.f.from && p.f.from.board, firmware: (p.f.from && p.f.from.firmware) || "", data: p.f });
     cm.pending = null; cm.notes = "";
   }, "cmShared");
 }
@@ -1136,25 +1174,26 @@ function communityTab() {
   const card = (title, ...body) => h("section", { class: "card" }, h("h2", {}, title), ...body);
   if (!com.ready) return [card(T("cmTitle"), h("p", { class: "note" }, T("cmSoon")))];
   if (cm.list === null && !cm.busy && !cm.err) { cm.busy = true; setTimeout(() => { cm.busy = false; cmLoad(); }, 0); }   // (after this render: cmLoad renders too)
-  const me = cm.me, back = location.origin + location.pathname;
-  const signIn = h("button", { class: "primary", title: T("tipSignIn"), onclick: () => { if (dev && st.dirty && !confirm(T("unsaved"))) return; location.href = com.signInUrl(back); } }, T("cmSignIn"));
-  const who = me ? h("div", { class: "row" }, h("span", { class: "note" }, T("cmSignedAs", { name: me.profile ? me.profile.name : me.user.email || "?" }) + (me.admin ? " · admin" : "")),
-    h("button", { class: "small ghost", title: T("tipSignOut"), onclick: async () => { await com.signOut(); cm.me = null; render(); } }, T("cmSignOut"))) : signIn;
-  const nameForm = me && !me.profile ? h("div", { class: "row" },
-    h("label", { class: "f" }, h("span", {}, T("cmPickName")), h("input", { type: "text", class: "cmName", maxlength: 24, value: cm.name, oninput: (e) => { cm.name = e.target.value; } })),
-    h("button", { class: "small primary", title: T("tipCmName"), disabled: cm.busy, onclick: () => {
-      const n = cm.name.trim(); if (!/^[A-Za-z0-9 ._-]{2,24}$/.test(n)) { sayK("cmBadName", null, "warn"); return; }
-      cmDo(async () => { await com.setName(n); cm.me = await com.me(); }, "cmNameOk"); } }, T("cmSaveName"))) : null;
+  const me = cm.me;
   const p = cm.pending;
-  const shareCard = h("section", { class: "card" }, h("h2", {}, T("cmShareTitle")),
-    h("p", { class: "note" }, T("cmShareNote")),
-    !me ? h("p", { class: "note" }, T("cmSignInToShare")) : !me.profile ? h("p", { class: "note" }, T("cmNameFirst")) : p ? h("div", {},
-      h("p", {}, h("b", {}, p.name), " · " + p.engine + (p.needs.length ? " · " + T("exportNeeds", { list: p.needs.join(", ") }) : "")),
-      h("label", { class: "f" }, h("span", {}, T("cmNotes", { n: NOTES_MAX })), h("textarea", { rows: 3, maxlength: NOTES_MAX, value: cm.notes, oninput: (e) => { cm.notes = e.target.value; } })),
-      h("p", { class: "note" }, T("cmLicence")),
-      h("div", { class: "row" }, h("button", { class: "primary", title: T("tipCmShare"), disabled: cm.busy, onclick: cmShare }, T("cmShareBtn")),
-        h("button", { class: "small ghost", onclick: () => { cm.pending = null; render(); } }, T("mvDiscard"))))
-    : h("div", { class: "row" }, soundFilePicker(T("cmPickFile"), cmPick, cm.busy, T("tipCmPick")), h("span", { class: "note" }, T("cmOrShare"))));
+  const signIn = h("button", { class: "primary", title: T("tipSignIn"), onclick: cmSignIn }, T(p ? "cmSignInShare" : "cmSignIn"));
+  const who = me ? h("div", { class: "row" }, h("span", { class: "note" }, T("cmSignedAs", { name: me.profile ? me.profile.name : me.user.email || "?" }) + (me.admin ? " · admin" : "")),
+    h("button", { class: "small ghost", title: T("tipSignOut"), onclick: async () => { await com.signOut(); cm.me = null; render(); } }, T("cmSignOut"))) : null;
+  // Share a sound: the three steps always in sight; the sound picked first (Share next to it), then sign in, the
+  // community name asked once inside the same form, one button
+  const how = h("ol", { class: "cmHow" }, h("li", {}, T("cmHow1")), h("li", {}, T("cmHow2")), h("li", {}, T("cmHow3")));
+  const form = p ? h("div", { class: "cmForm" },
+    h("p", { class: "note" }, p.engine + (p.needs.length ? " · " + T("exportNeeds", { list: p.needs.join(", ") }) : "")),
+    h("label", { class: "f" }, h("span", {}, T("cmSoundName")), h("input", { type: "text", class: "cmSound", maxlength: 24, value: p.name, oninput: (e) => { p.name = e.target.value; } })),
+    h("label", { class: "f" }, h("span", {}, T("cmNotes", { n: NOTES_MAX })), h("textarea", { rows: 3, maxlength: NOTES_MAX, value: cm.notes, oninput: (e) => { cm.notes = e.target.value; } })),
+    me && !me.profile ? h("label", { class: "f" }, h("span", {}, T("cmPickName")), h("input", { type: "text", class: "cmName", maxlength: 24, value: cm.name, placeholder: T("cmNameEg"), oninput: (e) => { cm.name = e.target.value; } })) : null,
+    h("p", { class: "note" }, T("cmLicence")),
+    h("div", { class: "row" }, me ? h("button", { class: "primary", title: T("tipCmShare"), disabled: cm.busy, onclick: cmShare }, T("cmShareBtn")) : signIn,
+      h("button", { class: "small ghost", onclick: () => { cm.pending = null; render(); } }, T("mvDiscard"))))
+    : h("div", {}, me ? null : h("div", { class: "row" }, signIn),
+      h("div", { class: "row" }, cmSourcePick(), soundFilePicker(T("cmPickFile"), cmPick, cm.busy, T("tipCmPick"))),
+      h("p", { class: "note" }, T("cmOrShare")));
+  const shareCard = h("section", { class: "card", id: "cmShare" }, h("h2", {}, p ? T("cmShareThis", { name: p.name }) : T("cmShareTitle")), how, form);
   const engines = [...new Set([...(st.info && st.info.engines ? st.info.engines : []), ...(cm.list || []).map((x) => x.engine)])].filter(Boolean);
   const search = h("div", { class: "row" },
     h("input", { type: "search", placeholder: T("cmSearch"), value: cm.q, onchange: (e) => { cm.q = e.target.value; cmLoad(); } }),
@@ -1173,7 +1212,7 @@ function communityTab() {
       me && me.admin && !mineOf(x) ? h("button", { class: "small danger", title: T("tipCmBan"), disabled: cm.busy, onclick: () => { if (confirm(T("cmBanQ", { name: (x.profiles && x.profiles.name) || "?" }))) cmDo(() => com.ban(x.owner), "cmBanned"); } }, T("cmBan")) : null,
       me && (mineOf(x) || me.admin) ? h("button", { class: "small danger", title: T("tipCmDelete"), "aria-label": T("tipCmDelete"), disabled: cm.busy, onclick: () => { if (confirm(T("cmDeleteQ", { name: x.name }))) cmDo(() => com.remove(x.id), "cmDeleted"); } }, "✕") : null)));
   return [
-    h("section", { class: "card" }, h("h2", {}, T("cmTitle")), who, h("p", { class: "note" }, T("cmNote")), nameForm),
+    h("section", { class: "card" }, h("h2", {}, T("cmTitle")), who, h("p", { class: "note" }, T("cmNote"))),
     shareCard,
     h("section", { class: "card" }, h("h2", {}, T("cmListTitle"), h("span", { class: "sp" }),
       h("button", { class: "small ghost", title: T("tipCmReload"), disabled: cm.busy, onclick: () => cmLoad() }, T("reload"))),
@@ -1213,4 +1252,5 @@ $("tabs").onclick = (e) => { const t = e.target.dataset.tab; if (t) { tab = t; r
 window.addEventListener("beforeunload", (e) => { if (dev && st.dirty) { e.preventDefault(); e.returnValue = T("unsaved"); } });
 if (new URLSearchParams(location.search).has("demo")) connect("demo");
 if (com.takeHash(location.hash)) { history.replaceState(null, "", location.pathname + location.search); tab = "community"; }   // (back from Google)
+if (cmRestore()) tab = "community";                          // (the sound picked before signing in)
 render();

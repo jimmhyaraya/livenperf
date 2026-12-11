@@ -149,7 +149,8 @@ table.snd td.n { white-space: nowrap; }
 .cmNotes { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; }
 textarea { width: 100%; box-sizing: border-box; background: var(--bg); color: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
 input[type=search] { min-width: 0; flex: 1 1 160px; }
-.cmName { text-transform: none; font-family: inherit; letter-spacing: 0; }
+.cmName, .cmSound { text-transform: none; font-family: inherit; letter-spacing: 0; }
+.cmHow { margin: 4px 0 10px; padding-left: 20px; line-height: 1.5; } .cmPick { max-width: 100%; }
 .cmList { display: flex; flex-direction: column; }
 .cmRow { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
 .cmInfo { flex: 1 1 220px; min-width: 0; }
