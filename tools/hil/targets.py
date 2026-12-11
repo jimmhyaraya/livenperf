@@ -151,7 +151,7 @@ class EmuTarget(Target):
             self.p.kill()
 
 
-PORT_RE = re.compile(r"fm-1|livenperf|felucca|sloop", re.I)     # never probe other gear
+PORT_RE = re.compile(r"fm-1|livenperf|felucca|sloop|smk", re.I)     # never probe other gear
 
 
 class FM1Target(Target):

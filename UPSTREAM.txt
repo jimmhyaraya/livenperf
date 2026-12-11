@@ -349,6 +349,10 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (1.1, Jim 2026-12-11) LADDER, the first classic engine (eng_ladder.c, own): appended as engine 12 (core.h NENGINES 13,
   ENGI_LADDER; ENGI_SLICE 13), engines.c ENGINES[], params.c N_ENGNAME, voice.c unison_spread (ladder_spread), ui.c
   BANK (its three presets).
+- (1.1, Jim 2026-12-11) usb.c: the app's USB names are LIVEnPERF's: manufacturer "LIVEnPERF" (was Hügelton
+  Instruments), product LNP_USB_NAME "LIVEnPERF FM-1" / "LIVEnPERF " SMK_MODEL (was "Felucca" on every unit), made by
+  usb_str when the host asks; bcdDevice 4.xx (USB_BCD_MAJ; 3.xx before: hosts cache the names per version). VID:PID
+  1209:0001 kept. The update loader keeps Felucca's names and 3.xx. tests/uac_test.c checks both strings.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

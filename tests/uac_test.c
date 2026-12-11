@@ -74,9 +74,22 @@ static void test_descriptors(void)
     }
 
     check("device descriptor: 18 bytes, type 1, EP0 64", dv[0] == 18 && dv[1] == 1 && dv[7] == 64);
+    {                                                  /* LIVEnPERF 1.1: its own names, the model in the product */
+        const uint8_t *sd;
+        uint16_t sl;
+        char nm[40];
+        uint32_t k;
+        get_desc(0x0302, &sd, &sl);
+        for (k = 0; k + 1u < sizeof nm && 2u + 2u * k < sl; k++)
+            nm[k] = (char)sd[2 + 2 * k];
+        nm[k] = 0;
+        check("product string: LIVEnPERF FM-1 (was Felucca)", sd[1] == 3 && sl == sd[0] && !strcmp(nm, "LIVEnPERF FM-1"));
+        get_desc(0x0301, &sd, &sl);
+        check("manufacturer string: LIVEnPERF", sl == 20 && sd[2] == 'L' && sd[18] == 'F');
+    }
     check(RATES == 0 ? "bcdDevice bumped for the audio input at 44.1 / 48 kHz (x.2x)" :
           RATES == 1 ? "bcdDevice of the audio input at 44.1 only (x.1x, as 2.4)" : "bcdDevice of 48 kHz only (x.3x)",
-          (dv[12] & 0x70u) == (RATES == 0 ? 0x20u : RATES == 1 ? 0x10u : 0x30u) && dv[13] == 3);
+          (dv[12] & 0x70u) == (RATES == 0 ? 0x20u : RATES == 1 ? 0x10u : 0x30u) && dv[13] == 4);   /* (1.1: 4.xx) */
     check("bcdDevice +0.08: the AC collection's order of 2.7.2 (the audio streaming interface first)", (dv[12] & 0x0Eu) == 0x08u);
     check("bcdDevice +0.80: MIDI the last interface (LIVEnPERF 0.5, Felucca 1.8.3 #67)",
           (dv[12] & 0x80u) == (FELUCCA_UAC_MIDI_LAST ? 0x80u : 0u));
