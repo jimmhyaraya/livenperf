@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=fc41bbcc";
-import { Store } from "./store.js?v=fc41bbcc";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=fc41bbcc";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=fc41bbcc";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=fc41bbcc";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=fc41bbcc";
-import * as BK from "./backup.js?v=fc41bbcc";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName } from "./soundfile.js?v=fc41bbcc";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=fc41bbcc";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=fc41bbcc";
-import { FM6 } from "./fm6.js?v=fc41bbcc";
+import { STR } from "./i18n.js?v=85e92c17";
+import { Store } from "./store.js?v=85e92c17";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=85e92c17";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=85e92c17";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=85e92c17";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=85e92c17";
+import * as BK from "./backup.js?v=85e92c17";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName } from "./soundfile.js?v=85e92c17";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=85e92c17";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=85e92c17";
+import { FM6 } from "./fm6.js?v=85e92c17";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=fc41bbcc";
-import { Community, NOTES_MAX } from "./community.js?v=fc41bbcc";
+import { SoundEditor, groupsFor } from "./sound.js?v=85e92c17";
+import { Community, NOTES_MAX } from "./community.js?v=85e92c17";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.9.1";
+export const EDITOR_VERSION = "0.9.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1048,14 +1048,15 @@ async function cmLoad(more = false) {
     if (cm.me === undefined) cm.me = await com.me();
     const page = await com.list({ q: cm.q, engine: cm.engine, mine: cm.mine, hidden: cm.hidden, offset: more && cm.list ? cm.list.length : 0 });
     cm.list = more && cm.list ? cm.list.concat(page) : page; cm.more = page.length >= 40; cm.err = null;
-  } catch (e) { console.error(e); cm.err = e.message; }
+  } catch (e) { console.error(e); cm.err = e; }
   finally { cm.busy = false; render(); }
 }
 async function cmDo(f, okKey) {
   cm.busy = true; render();
-  try { await f(); if (okKey) sayK(okKey, null, "ok"); } catch (e) { console.error(e); say(T("cmFailed", { why: cmWhy(e) }), "err"); }
+  try { await f(); if (okKey) sayK(okKey, null, "ok"); } catch (e) { console.error(e); say(cmMsg(e), "err"); }
   finally { cm.busy = false; await cmLoad(); }
 }
+const cmMsg = (e) => (!e.status && e instanceof TypeError ? T("cmOffline") : T("cmFailed", { why: cmWhy(e) }));   // (QA E16-1: no network = plain words)
 const cmWhy = (e) => (/row-level security|violates/.test(e.message) ? T("cmRefused") : /duplicate key.*profiles/.test(e.message) ? T("cmNameTaken") : e.message);
 // a sound from a song or from USER, to share: its file made as Export makes it (what it uses, when the person says so)
 function shareFrom(d) {
@@ -1132,7 +1133,7 @@ function communityTab() {
     h("section", { class: "card" }, h("h2", {}, T("cmListTitle"), h("span", { class: "sp" }),
       h("button", { class: "small ghost", title: T("tipCmReload"), disabled: cm.busy, onclick: () => cmLoad() }, T("reload"))),
       search,
-      cm.err ? h("p", { class: "note" }, T("cmFailed", { why: cm.err })) : cm.list === null ? h("p", { class: "note" }, T("cmLoading"))
+      cm.err ? h("p", { class: "note" }, cmMsg(cm.err)) : cm.list === null ? h("p", { class: "note" }, T("cmLoading"))
         : rows.length ? h("div", { class: "cmList" }, rows) : h("p", { class: "note" }, T("cmEmpty")),
       cm.more ? h("button", { class: "small", disabled: cm.busy, onclick: () => cmLoad(true) }, T("cmMore")) : null),
   ];

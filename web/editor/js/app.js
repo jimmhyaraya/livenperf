@@ -16,7 +16,7 @@ import { SoundEditor, groupsFor } from "./sound.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.9.1";
+export const EDITOR_VERSION = "0.9.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1048,14 +1048,15 @@ async function cmLoad(more = false) {
     if (cm.me === undefined) cm.me = await com.me();
     const page = await com.list({ q: cm.q, engine: cm.engine, mine: cm.mine, hidden: cm.hidden, offset: more && cm.list ? cm.list.length : 0 });
     cm.list = more && cm.list ? cm.list.concat(page) : page; cm.more = page.length >= 40; cm.err = null;
-  } catch (e) { console.error(e); cm.err = e.message; }
+  } catch (e) { console.error(e); cm.err = e; }
   finally { cm.busy = false; render(); }
 }
 async function cmDo(f, okKey) {
   cm.busy = true; render();
-  try { await f(); if (okKey) sayK(okKey, null, "ok"); } catch (e) { console.error(e); say(T("cmFailed", { why: cmWhy(e) }), "err"); }
+  try { await f(); if (okKey) sayK(okKey, null, "ok"); } catch (e) { console.error(e); say(cmMsg(e), "err"); }
   finally { cm.busy = false; await cmLoad(); }
 }
+const cmMsg = (e) => (!e.status && e instanceof TypeError ? T("cmOffline") : T("cmFailed", { why: cmWhy(e) }));   // (QA E16-1: no network = plain words)
 const cmWhy = (e) => (/row-level security|violates/.test(e.message) ? T("cmRefused") : /duplicate key.*profiles/.test(e.message) ? T("cmNameTaken") : e.message);
 // a sound from a song or from USER, to share: its file made as Export makes it (what it uses, when the person says so)
 function shareFrom(d) {
@@ -1132,7 +1133,7 @@ function communityTab() {
     h("section", { class: "card" }, h("h2", {}, T("cmListTitle"), h("span", { class: "sp" }),
       h("button", { class: "small ghost", title: T("tipCmReload"), disabled: cm.busy, onclick: () => cmLoad() }, T("reload"))),
       search,
-      cm.err ? h("p", { class: "note" }, T("cmFailed", { why: cm.err })) : cm.list === null ? h("p", { class: "note" }, T("cmLoading"))
+      cm.err ? h("p", { class: "note" }, cmMsg(cm.err)) : cm.list === null ? h("p", { class: "note" }, T("cmLoading"))
         : rows.length ? h("div", { class: "cmList" }, rows) : h("p", { class: "note" }, T("cmEmpty")),
       cm.more ? h("button", { class: "small", disabled: cm.busy, onclick: () => cmLoad(true) }, T("cmMore")) : null),
   ];
