@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* (1.0, Jim 2026-12-09/10) the time left on the battery, from a measured discharge: {reading, minutes left} from full
  * down to where the reading stops falling (its last hour reads flat: under it, "<1H"). The SMK-37's, Jim's Pro
- * 2026-12-10 (SHOW, playing, ARP: 578 min); the FM-1's comes with its own curve (LNP_BT_N 0: the icon only) */
+ * 2026-12-10 (SHOW, playing, ARP: 578 min); the FM-1's, its own (1.0.1) */
 #if BOARD_SMK37 && LNP_ELITE                             /* (1.0.1) the SMK-37 Elite's own (build.py MODEL=elite): the */
 #define LNP_BT_N 8u                                      /* Pro's until its discharge is measured, then its rows here */
 static const uint16_t LNP_BT[LNP_BT_N][2] = {{651, 578}, {635, 456}, {618, 365}, {603, 304},
@@ -11,12 +11,10 @@ static const uint16_t LNP_BT[LNP_BT_N][2] = {{651, 578}, {635, 456}, {618, 365},
 #define LNP_BT_N 8u
 static const uint16_t LNP_BT[LNP_BT_N][2] = {{651, 578}, {635, 456}, {618, 365}, {603, 304},
                                               {589, 243}, {578, 152}, {566, 91}, {559, 60}};
-#elif defined(LNP_BT_FM1)                                /* (1.0.1) the FM-1's, once measured: its rows in place of these */
-#define LNP_BT_N 8u                                      /* (the Pro's, to build and test its screens: -DLNP_BT_FM1) */
-static const uint16_t LNP_BT[LNP_BT_N][2] = {{651, 578}, {635, 456}, {618, 365}, {603, 304},
-                                              {589, 243}, {578, 152}, {566, 91}, {559, 60}};
-#else
-#define LNP_BT_N 0u
+#else                                                    /* (1.0.1) the FM-1's, Jim's 2026-12-10/11 (the same SHOW, PLAY, ARP: */
+#define LNP_BT_N 8u                                      /* 668 min). Full reads 633 for its first 1 h 45: from it, the time */
+static const uint16_t LNP_BT[LNP_BT_N][2] = {{633, 563}, {618, 492}, {603, 387}, {587, 316},   /* left at its end; 558, */
+                                              {575, 211}, {566, 141}, {558, 91}, {555, 70}};  /* between 560 and 555 */
 #endif
 #if LNP_BT_N
 static uint8_t lnp_bt_warn;                              /* the warnings said: 1 at 1 h 30, 2 under 1 h */

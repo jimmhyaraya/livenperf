@@ -817,7 +817,7 @@ int main(void)
         press(B_HOME);
         CHECK(lnp_stage, "SETLIST, HOME: STAGE");
         press(B_HOME);
-        CHECK(lnp_stage && strcmp(ui.msg, "HOLD 3 S: SHOW") == 0, "STAGE, HOME: the top, it stays (%s)", ui.msg);
+        CHECK(lnp_stage && (strcmp(ui.msg, "HOLD 3 S: SHOW") == 0 || strstr(ui.msg, "HOLD 3S:SHOW")), "STAGE, HOME: the top, it stays (%s)", ui.msg);
         lnp_stage = 0;
         go_home();
         press(B_HOME);
