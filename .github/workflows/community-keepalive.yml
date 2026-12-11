@@ -1,0 +1,18 @@
+# The community library's free Supabase project pauses after 7 days without use: one small read a week keeps it on.
+# Reads the project from web/editor/js/community-config.js (public values); does nothing while it is empty.
+name: community keep-alive
+on:
+  schedule: [{ cron: "17 12 * * 1,4" }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: web/editor/js/community-config.js, sparse-checkout-cone-mode: false }
+      - run: |
+          f=web/editor/js/community-config.js
+          url=$(sed -n 's/.*url: "\([^"]*\)".*/\1/p' $f); key=$(sed -n 's/.*key: "\([^"]*\)".*/\1/p' $f)
+          [ -n "$url" ] || { echo "not set up yet"; exit 0; }
+          curl -fsS "$url/rest/v1/sounds?select=id&limit=1" -H "apikey: $key" -o /dev/null && echo "ok"

@@ -13,8 +13,10 @@ import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromNa
 import { FM6 } from "./fm6.js";
 const SMP_SLOTS = SMP_P.SLOTS;
 import { SoundEditor, groupsFor } from "./sound.js";
+import { Community, NOTES_MAX } from "./community.js";
+import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.8.2";
+export const EDITOR_VERSION = "0.9.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -300,6 +302,7 @@ function soundsCard(s) {
       h("td", { class: "r" },
         h("button", { class: "small", disabled: !dev || open, title: dev ? T("tipEditSound") : T("soundNeedsDevice"), onclick: () => soundOpen(s, k) }, T("editSound")),
         h("button", { class: "small", title: T("exportSoundT"), onclick: () => exportSounds([songSoundOut(s, k)], d.name || engName(d)) }, T("exportSound")),
+      com.ready ? h("button", { class: "small", title: T("tipShare"), onclick: () => shareFrom(songSoundOut(s, k)) }, T("share")) : null,
         d.kind === 1 ? h("button", { class: "small", disabled: !dev || busy, title: T("toUserT"), onclick: () => songSoundToUser(s, k) }, T("toUser")) : null,
         h("button", { class: "small danger", disabled: open, title: T("deleteSound"), "aria-label": T("deleteSound"),
           onclick: () => { if (!confirm(T("deleteSoundQ", { n: k + 1, uses: u.length ? T("usedBy", { list: u.join(" ") }) : T("notUsed") }))) return; s.snd[k] = Object.assign(blankSound(0), { kind: 0, name: "", p: new Array(LNP.UP_PMAX).fill(0) }); render(); } }, "✕")));
@@ -586,8 +589,8 @@ async function linksOf(d) {
   return soundLinks({ p }, descs, pe0);
 }
 // list: [{name, kind, engine, np, p, pat?, seq?}] -> a .lnpsound file (asks whether to take the samples / patches along)
-function exportSounds(list, name) {
-  sq(async () => {
+// the .lnpsound file of these sounds, with what they use when the person says so -> {f, out}
+async function buildSounds(list) {
     const out = [];
     let asked = null;
     for (const d of list) {
@@ -603,7 +606,11 @@ function exportSounds(list, name) {
       if (x.attach.length) x.needs = x.needs.filter((n) => !x.attach.some((a) => a.from === n || (a.type === "fm6" && n === "FM6 bank")));
       out.push(x);
     }
-    const f = soundFile(out, st.info || { engines: [], pcount: list[0].np, pe0: list[0].np - 8 });
+    return { f: soundFile(out, st.info || { engines: [], pcount: list[0].np, pe0: list[0].np - 8 }), out };
+}
+function exportSounds(list, name) {
+  sq(async () => {
+    const { f, out } = await buildSounds(list);
     download(JSON.stringify(f, null, 1), `${fileSafe(name)}.lnpsound`, "application/json");
     const needs = [...new Set(out.flatMap((d) => d.needs))], took = out.flatMap((d) => d.attach.map((a) => a.from));
     say(T("exportOk", { n: out.length }) + (took.length ? " " + T("exportTook", { list: took.join(", ") }) : "") + (needs.length ? " " + T("exportNeeds", { list: needs.join(", ") }) : ""), needs.length ? "warn" : "ok");
@@ -815,6 +822,7 @@ function libraryTab() {
     h("td", { class: "n" }, uLabel(i)), h("td", {}, h("b", {}, r.name)), h("td", { class: "note" }, st.info.engines[r.engine] || "?"),
     h("td", { class: "r" },
       h("button", { class: "small", title: T("exportSoundT"), disabled: busy, onclick: () => exportSounds([recOut(r)], r.name) }, T("exportSound")),
+      com.ready ? h("button", { class: "small", title: T("tipShare"), disabled: busy, onclick: () => shareFrom(recOut(r)) }, T("share")) : null,
       h("button", { class: "small danger", disabled: busy, title: T("deleteUser"), "aria-label": T("deleteUser"),
         onclick: () => { if (!confirm(T("deleteUserQ", { n: i + 1, name: r.name }))) return; const recs2 = users.recs.slice(); recs2[i] = null; writeUsers(recs2, "deleteUserOk", { n: i + 1 }); } }, "✕"))) : null).filter(Boolean);
   const audioPick = (k) => h("label", { class: "btn small ghost" + (busy ? " off" : ""), title: T("tipSmpUpload") }, h("span", {}, T(lib.smp[k].name ? "smpReplace" : "smpUpload")),
@@ -1030,6 +1038,106 @@ function renderLists() {
   for (const e of document.querySelectorAll("#lists .nm[data-k]")) { const x = st.songs[+e.dataset.k]; e.textContent = x.used ? x.name || slotLabel(+e.dataset.k) : T("empty"); }
   header();
 }
+// ------------------------------------------------------------ the community tab ---
+// (Jim 2026-12-11) sounds shared by anyone signed in (Google): user name, sound name, engine, notes up to 300 characters.
+const com = new Community(COMMUNITY);
+const cm = { me: undefined, list: null, q: "", engine: "", mine: false, hidden: false, more: false, pending: null, notes: "", busy: false, err: null, name: "" };
+async function cmLoad(more = false) {
+  cm.busy = true; render();
+  try {
+    if (cm.me === undefined) cm.me = await com.me();
+    const page = await com.list({ q: cm.q, engine: cm.engine, mine: cm.mine, hidden: cm.hidden, offset: more && cm.list ? cm.list.length : 0 });
+    cm.list = more && cm.list ? cm.list.concat(page) : page; cm.more = page.length >= 40; cm.err = null;
+  } catch (e) { console.error(e); cm.err = e.message; }
+  finally { cm.busy = false; render(); }
+}
+async function cmDo(f, okKey) {
+  cm.busy = true; render();
+  try { await f(); if (okKey) sayK(okKey, null, "ok"); } catch (e) { console.error(e); say(T("cmFailed", { why: cmWhy(e) }), "err"); }
+  finally { cm.busy = false; await cmLoad(); }
+}
+const cmWhy = (e) => (/row-level security|violates/.test(e.message) ? T("cmRefused") : /duplicate key.*profiles/.test(e.message) ? T("cmNameTaken") : e.message);
+// a sound from a song or from USER, to share: its file made as Export makes it (what it uses, when the person says so)
+function shareFrom(d) {
+  if (!com.ready) return;
+  sq(async () => {
+    const { f, out } = await buildSounds([d]);
+    cm.pending = { f, name: (d.name || engName(d) || "SOUND").trim(), engine: f.sounds[0].engine, needs: out[0].needs || [] };
+    cm.notes = ""; tab = "community"; render(); window.scrollTo(0, 0);
+  });
+}
+async function cmPick(f) {
+  if (!f || f.format !== "livenperf-sound" || !Array.isArray(f.sounds) || !f.sounds.length) { sayK("badSound", null, "err"); return; }
+  if (f.sounds.length > 1) { sayK("cmOneSound", null, "warn"); return; }
+  cm.pending = { f, name: f.sounds[0].name || "SOUND", engine: f.sounds[0].engine || "?", needs: f.sounds[0].needs || [] }; cm.notes = ""; render();
+}
+async function cmShare() {
+  const p = cm.pending, size = JSON.stringify(p.f).length;
+  if (size > 190000) { sayK("cmTooBig", { kb: Math.round(size / 1024) }, "err"); return; }
+  await cmDo(async () => {
+    await com.share({ name: p.name.slice(0, 24), engine: String(p.engine).slice(0, 12), notes: cm.notes, board: p.f.from && p.f.from.board, firmware: (p.f.from && p.f.from.firmware) || "", data: p.f });
+    cm.pending = null; cm.notes = "";
+  }, "cmShared");
+}
+async function cmToUser(x) {
+  if (!dev) { sayK("soundNeedsDevice", null, "warn"); return; }
+  const f = await com.file(x.id);
+  if (!users || users.err) await readUsers();
+  if (f) await importToUsers(f);
+}
+async function cmDownload(x) { const f = await com.file(x.id); if (f) download(JSON.stringify(f, null, 1), `${fileSafe(x.name)}.lnpsound`, "application/json"); }
+function communityTab() {
+  const card = (title, ...body) => h("section", { class: "card" }, h("h2", {}, title), ...body);
+  if (!com.ready) return [card(T("cmTitle"), h("p", { class: "note" }, T("cmSoon")))];
+  if (cm.list === null && !cm.busy && !cm.err) cmLoad();
+  const me = cm.me, back = location.origin + location.pathname;
+  const signIn = h("button", { class: "primary", title: T("tipSignIn"), onclick: () => { if (dev && st.dirty && !confirm(T("unsaved"))) return; location.href = com.signInUrl(back); } }, T("cmSignIn"));
+  const who = me ? h("div", { class: "row" }, h("span", { class: "note" }, T("cmSignedAs", { name: me.profile ? me.profile.name : me.user.email || "?" }) + (me.admin ? " · admin" : "")),
+    h("button", { class: "small ghost", title: T("tipSignOut"), onclick: async () => { await com.signOut(); cm.me = null; render(); } }, T("cmSignOut"))) : signIn;
+  const nameForm = me && !me.profile ? h("div", { class: "row" },
+    h("label", { class: "f" }, h("span", {}, T("cmPickName")), h("input", { type: "text", class: "cmName", maxlength: 24, value: cm.name, oninput: (e) => { cm.name = e.target.value; } })),
+    h("button", { class: "small primary", title: T("tipCmName"), disabled: cm.busy, onclick: () => {
+      const n = cm.name.trim(); if (!/^[A-Za-z0-9 ._-]{2,24}$/.test(n)) { sayK("cmBadName", null, "warn"); return; }
+      cmDo(async () => { await com.setName(n); cm.me = await com.me(); }, "cmNameOk"); } }, T("cmSaveName"))) : null;
+  const p = cm.pending;
+  const shareCard = h("section", { class: "card" }, h("h2", {}, T("cmShareTitle")),
+    h("p", { class: "note" }, T("cmShareNote")),
+    !me ? h("p", { class: "note" }, T("cmSignInToShare")) : !me.profile ? h("p", { class: "note" }, T("cmNameFirst")) : p ? h("div", {},
+      h("p", {}, h("b", {}, p.name), " · " + p.engine + (p.needs.length ? " · " + T("exportNeeds", { list: p.needs.join(", ") }) : "")),
+      h("label", { class: "f" }, h("span", {}, T("cmNotes", { n: NOTES_MAX })), h("textarea", { rows: 3, maxlength: NOTES_MAX, value: cm.notes, oninput: (e) => { cm.notes = e.target.value; } })),
+      h("p", { class: "note" }, T("cmLicence")),
+      h("div", { class: "row" }, h("button", { class: "primary", title: T("tipCmShare"), disabled: cm.busy, onclick: cmShare }, T("cmShareBtn")),
+        h("button", { class: "small ghost", onclick: () => { cm.pending = null; render(); } }, T("mvDiscard"))))
+    : h("div", { class: "row" }, soundFilePicker(T("cmPickFile"), cmPick, cm.busy, T("tipCmPick")), h("span", { class: "note" }, T("cmOrShare"))));
+  const engines = [...new Set([...(st.info && st.info.engines ? st.info.engines : []), ...(cm.list || []).map((x) => x.engine)])].filter(Boolean);
+  const search = h("div", { class: "row" },
+    h("input", { type: "search", placeholder: T("cmSearch"), value: cm.q, onchange: (e) => { cm.q = e.target.value; cmLoad(); } }),
+    sel([["", T("cmAllEngines")], ...engines.map((e) => [e, e])].map(([v, l], i) => [i, l]), Math.max(0, ["", ...engines].indexOf(cm.engine)), (i) => { cm.engine = ["", ...engines][i]; cmLoad(); }),
+    me ? h("label", { class: "f row" }, h("input", { type: "checkbox", checked: cm.mine, onchange: (e) => { cm.mine = e.target.checked; cmLoad(); } }), h("span", {}, T("cmMine"))) : null,
+    me && me.admin ? h("label", { class: "f row" }, h("input", { type: "checkbox", checked: cm.hidden, onchange: (e) => { cm.hidden = e.target.checked; cmLoad(); } }), h("span", {}, T("cmHiddenOnly"))) : null);
+  const mineOf = (x) => me && x.owner === me.user.id;
+  const rows = (cm.list || []).map((x) => h("div", { class: "cmRow" },
+    h("div", { class: "cmInfo" }, h("b", {}, x.name), h("div", { class: "note" }, `${x.engine} · ${T("cmBy", { name: (x.profiles && x.profiles.name) || "?" })} · ${new Date(x.created_at).toLocaleDateString(lang)}` + (x.hidden ? " · " + T("cmHidden") : "")),
+      x.notes ? h("div", { class: "note cmNotes" }, x.notes) : null),
+    h("div", { class: "cmActs" },
+      h("button", { class: "small", title: T("tipCmUser"), disabled: !dev || busy || cm.busy, onclick: () => cmToUser(x) }, T("toUser")),
+      h("button", { class: "small", title: T("tipCmDownload"), onclick: () => cmDownload(x) }, ".lnpsound"),
+      me && !mineOf(x) ? h("button", { class: "small ghost", title: T("tipCmReport"), disabled: cm.busy, onclick: () => { if (confirm(T("cmReportQ", { name: x.name }))) cmDo(() => com.report(x.id), "cmReported"); } }, T("cmReport")) : null,
+      me && me.admin ? h("button", { class: "small ghost", title: T(x.hidden ? "tipCmShow" : "tipCmHide"), disabled: cm.busy, onclick: () => cmDo(() => com.setHidden(x.id, !x.hidden)) }, T(x.hidden ? "cmShow" : "cmHide")) : null,
+      me && me.admin && !mineOf(x) ? h("button", { class: "small danger", title: T("tipCmBan"), disabled: cm.busy, onclick: () => { if (confirm(T("cmBanQ", { name: (x.profiles && x.profiles.name) || "?" }))) cmDo(() => com.ban(x.owner), "cmBanned"); } }, T("cmBan")) : null,
+      me && (mineOf(x) || me.admin) ? h("button", { class: "small danger", title: T("tipCmDelete"), "aria-label": T("tipCmDelete"), disabled: cm.busy, onclick: () => { if (confirm(T("cmDeleteQ", { name: x.name }))) cmDo(() => com.remove(x.id), "cmDeleted"); } }, "✕") : null)));
+  return [
+    h("section", { class: "card" }, h("h2", {}, T("cmTitle")), who, h("p", { class: "note" }, T("cmNote")), nameForm),
+    shareCard,
+    h("section", { class: "card" }, h("h2", {}, T("cmListTitle"), h("span", { class: "sp" }),
+      h("button", { class: "small ghost", title: T("tipCmReload"), disabled: cm.busy, onclick: () => cmLoad() }, T("reload"))),
+      search,
+      cm.err ? h("p", { class: "note" }, T("cmFailed", { why: cm.err })) : cm.list === null ? h("p", { class: "note" }, T("cmLoading"))
+        : rows.length ? h("div", { class: "cmList" }, rows) : h("p", { class: "note" }, T("cmEmpty")),
+      cm.more ? h("button", { class: "small", disabled: cm.busy, onclick: () => cmLoad(true) }, T("cmMore")) : null),
+  ];
+}
+
 function render() {
   if (sed && (sed.slot !== cur || tab !== "set")) soundClose();   // (another song or page: the FM-1's track back)
   header();
@@ -1041,6 +1149,7 @@ function render() {
   else if (tab === "grooves") m.append(...groovesTab());
   else if (tab === "backup") m.append(...backupTab());
   else if (tab === "users") m.append(...libraryTab());
+  else if (tab === "community") m.append(...communityTab());
   else m.append(helpTab());
   window.scrollTo(0, y);
 }
@@ -1057,4 +1166,5 @@ $("bLang").onclick = () => { lang = lang === "es" ? "en" : "es"; localStorage.se
 $("tabs").onclick = (e) => { const t = e.target.dataset.tab; if (t) { tab = t; render(); } };
 window.addEventListener("beforeunload", (e) => { if (dev && st.dirty) { e.preventDefault(); e.returnValue = T("unsaved"); } });
 if (new URLSearchParams(location.search).has("demo")) connect("demo");
+if (com.takeHash(location.hash)) { history.replaceState(null, "", location.pathname + location.search); tab = "community"; }   // (back from Google)
 render();
