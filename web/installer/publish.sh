@@ -13,11 +13,11 @@ SRC=$(python3 -c "import json;print(json.load(open('packages.json'))['models']['
 [ -f "$PKG_DIR/$SRC" ] || PKG_DIR=/mnt/project-files/livenperf/paquetes/v$VERSION
 OUT=${OUT:-../../docs/install}
 node test/install.cjs "$PKG_DIR"
-BUILD=$(cat index.html js/*.js ../fm1ota.js packages.json pick.svg | sha256sum | cut -c1-8)
+BUILD=$(cat index.html js/*.js ../fm1ota.js ../editor/js/examples.js ../editor/js/proto.js packages.json pick.svg | sha256sum | cut -c1-8)
 rm -rf "$OUT"
 mkdir -p "$OUT/js" "$OUT/firmware"
 sed -e "s/@BUILD@/$BUILD/g" index.html > "$OUT/index.html"
-for f in js/*.js ../fm1ota.js; do
+for f in js/*.js ../fm1ota.js ../editor/js/examples.js ../editor/js/proto.js; do
   sed -e "s/\(from \"\.\/[a-z0-9]*\.js\)\"/\1?v=$BUILD\"/g" "$f" > "$OUT/js/$(basename "$f")"
 done
 cp pick.svg packages.json "$OUT/"

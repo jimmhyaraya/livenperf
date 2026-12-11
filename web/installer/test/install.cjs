@@ -3,20 +3,28 @@
 //   node web/installer/test/install.cjs PKG_DIR       (NODE_PATH=$(npm root -g) when playwright is global)
 // PKG_DIR holds the release's real packages (packages.json "src"); the fake unit checks every byte it is sent.
 const { chromium, devices } = require("playwright");
-const fs = require("fs"), os = require("os"), path = require("path"), http = require("http");
+const fs = require("fs"), os = require("os"), path = require("path"), http = require("http"), crypto = require("crypto");
+const { pathToFileURL } = require("url");
 
 const HERE = path.join(__dirname, "..");
 const PKG = process.argv[2] || "/mnt/project-files/livenperf/release/v0.8";
 let failed = 0;
 const ok = (c, what) => { console.log(`${what.padEnd(78)} ${c ? "ok" : "FAIL"}`); if (!c) failed++; };
 
-// a site like docs/install, with a manifest given per test
-function site(manifest) {
+// a site like docs/install, with a manifest given per test (examples: {files, index} put at /samples/examples/, as
+// docs/samples/examples sits next to docs/install; the editor's mock.js answers the editor protocol after the update)
+function site(manifest, examples) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lnp-inst-"));
   fs.mkdirSync(path.join(dir, "js")); fs.mkdirSync(path.join(dir, "firmware"));
   fs.writeFileSync(path.join(dir, "index.html"), fs.readFileSync(path.join(HERE, "index.html"), "utf8").replace(/@BUILD@/g, "t"));
   for (const f of ["installer.js", "pkg.js"]) fs.copyFileSync(path.join(HERE, "js", f), path.join(dir, "js", f));
   fs.copyFileSync(path.join(HERE, "..", "fm1ota.js"), path.join(dir, "js", "fm1ota.js"));
+  for (const f of ["examples.js", "proto.js", "mock.js", "format.js"]) fs.copyFileSync(path.join(HERE, "..", "editor", "js", f), path.join(dir, "js", f));
+  if (examples) {
+    const ex = path.join(dir, "samples", "examples"); fs.mkdirSync(ex, { recursive: true });
+    fs.writeFileSync(path.join(ex, "index.json"), JSON.stringify(examples.index));
+    for (const [f, d] of Object.entries(examples.files)) fs.writeFileSync(path.join(ex, f), d);
+  }
   fs.copyFileSync(path.join(HERE, "pick.svg"), path.join(dir, "pick.svg"));
   fs.writeFileSync(path.join(dir, "packages.json"), JSON.stringify(manifest));
   for (const p of Object.values(manifest.models)) fs.copyFileSync(path.join(PKG, p.src), path.join(dir, "firmware", p.file));
@@ -68,7 +76,23 @@ function fakeMidi(cfg) {
       access.inputs.set(this.input.id, this.input); access.outputs.set(this.output.id, this.output);
     }
     tx(b) { const i = this.input; setTimeout(() => { if (i.state === "connected" && i.onmidimessage) i.onmidimessage({ data: Uint8Array.from(b) }); }, 1); }
+    // after the update: the editor protocol (F0 7D 46 4C) answered by the editor's demo unit (js/mock.js)
+    mock() {
+      return this._mock || (this._mock = (async () => {
+        const M = await import("/js/mock.js"), board = this.editor.board || 0, objs = M.demoObjects(board);
+        if (this.editor.usr1) objs.set(32, new Uint8Array(await (await fetch("/samples/examples/" + this.editor.usr1)).arrayBuffer()));
+        const m = M.makeMockDevice({ board, objects: objs });
+        m.onmessage = (b) => this.tx(Array.from(b));
+        this.mockDev = m;
+        return m;
+      })());
+    }
     rx(d) {
+      if (d[1] === 0x7D && d[2] === 0x46 && d[3] === 0x4C) {
+        this.edFrames = (this.edFrames || 0) + 1;
+        if (this.editor && !this.identity.startsWith("ota-")) this.mock().then((m) => m.send(Uint8Array.from(d)));
+        return;
+      }
       if (eq(d, HS)) {
         const t = [...new TextEncoder().encode(this.identity)];
         this.tx([0xF0, ...pack7([0, 0x59, 0x11, 0, 0, 0, ...t, ...new Array(28 - t.length).fill(0)]), 0xF7]);
@@ -118,13 +142,31 @@ const noted = JSON.parse(JSON.stringify(base)); noted.models.fm1.note = "usr3Not
 const badSha = JSON.parse(JSON.stringify(base));
 badSha.models.fm1.sha256 = "0".repeat(64);
 
-const FM1 = { file: base.models.fm1.file, loaderId: "ota-FM-1_909", after: "FM-1_909" };
-const PRO = { file: base.models.pro.file, loaderId: "ota-SMK-37 Pro_909", after: "SMK-37 Pro_909" };
-const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_909", after: "SMK-37 Elite_909" };
+// (the identities follow packages.json: a unit that comes back with another one is a "Written, but…" error)
+const unitOf = (k) => ({ file: base.models[k].file, loaderId: "ota-" + base.models[k].product, after: base.models[k].product });
+const FM1 = unitOf("fm1"), PRO = unitOf("pro"), ELITE = unitOf("elite");
+const NEW = (k) => new RegExp("^Done: the unit runs " + base.models[k].product.replace(/[.]/g, "\\."));
+
+// example sets made as the build makes them (slot images): PIANO 40 KB, BASS 30 KB (FM-1 only), VIBES 70 KB;
+// MINE = a person's own sample (not in the index), put in USR1 of a unit
+async function exampleFiles() {
+  const { slotImage } = await import(pathToFileURL(path.join(HERE, "..", "editor", "js", "samples.js")).href);
+  const mk = (name, sec) => { const x = new Float32Array(Math.round(sec * 22050)); for (let i = 0; i < x.length; i++) x[i] = Math.sin(i / 7) * 0.5; return Buffer.from(slotImage(name, x, { root: 60, size: 0x14000, trim: false }).img); };
+  const files = {}, index = [];
+  for (const [name, sec, boards] of [["VIBES", 6.3, ["fm1", "smk"]], ["PIANO", 3.6, ["fm1", "smk"]], ["BASS", 2.6, ["fm1"]]]) {
+    const d = mk(name, sec); files[name.toLowerCase() + ".bin"] = d;
+    index.push({ id: name.toLowerCase(), name, bytes: d.length, zones: 1, sha256: crypto.createHash("sha256").update(d).digest("hex"), boards });
+  }
+  files["mine.bin"] = mk("MINE", 1);
+  const broken = { files: { ...files, "piano.bin": Buffer.from(files["piano.bin"]) }, index };
+  broken.files["piano.bin"][700] ^= 0xFF;
+  return { good: { files, index }, broken };
+}
 
 (async () => {
   const browser = await chromium.launch();
-  const sites = { base: site(base), all: site(allOn), off: site(offSmk), noted: site(noted), bad: site(badSha) };
+  const EXF = await exampleFiles();
+  const sites = { base: site(base), all: site(allOn), off: site(offSmk), noted: site(noted), bad: site(badSha), ex: site(base, EXF.good), exBad: site(base, EXF.broken) };
   const srv = {};
   for (const [k, d] of Object.entries(sites)) srv[k] = await serve(d);
   const url = (k, q = "") => `http://127.0.0.1:${srv[k].address().port}/index.html${q}`;
@@ -160,8 +202,8 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_909", 
     await finish(page);
     const u = await page.evaluate(() => window.__units.map((x) => ({ bad: x.bad, served: x.served, writes: x.writes })));
     const r = await text(page, "#result");
-    ok(/FM-1_909/.test(r) && u[0].bad === 0 && u[0].writes === 1 && await page.isHidden("#busy") && await page.evaluate(() => window.__wake) > 0,
-      `installed: the unit runs FM-1_909 (${u[0].served} replies, all bytes right, screen kept awake)`);
+    ok(NEW("fm1").test(r) && u[0].bad === 0 && u[0].writes === 1 && await page.isHidden("#busy") && await page.evaluate(() => window.__wake) > 0,
+      `installed: the unit runs the new FM-1 identity (${u[0].served} replies, all bytes right, screen kept awake)`);
     await ctx.close();
   }
   {   /* an FM-1 running LIVEnPERF: the model from the unit, the others locked */
@@ -189,7 +231,7 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_909", 
     await page.click("#go");
     await finish(page);
     const u = await page.evaluate(() => window.__units[0]);
-    ok(/SMK-37 Pro_909/.test(await text(page, "#result")) && u.bad === 0, "installed: the unit runs SMK-37 Pro_909");
+    ok(NEW("pro").test(await text(page, "#result")) && u.bad === 0, "installed: the unit runs the new SMK-37 Pro identity");
     await ctx.close();
   }
   {   /* a version note for one model (0.9: the FM-1's USR3), shown without a box to tick */
@@ -219,7 +261,7 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_909", 
     await page.click("#go");
     await finish(page);
     const u = await page.evaluate(() => window.__units[0]);
-    ok(/SMK-37 Elite_909/.test(await text(page, "#result")) && u.bad === 0, "installed: the unit runs SMK-37 Elite_909 (enabled manifest, test only)");
+    ok(NEW("elite").test(await text(page, "#result")) && u.bad === 0, "installed: the unit runs the new SMK-37 Elite identity (enabled manifest, test only)");
     await ctx.close();
   }
   {   /* an update cut off earlier: our loader waiting -> the write finished, the model from the loader */
@@ -230,7 +272,7 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_909", 
     await page.click("#go");
     await finish(page);
     const u = await page.evaluate(() => window.__units[0]);
-    ok(/FM-1_909/.test(await text(page, "#result")) && u.bad === 0 && u.writes === 1, "resumed: written and back as FM-1_909");
+    ok(NEW("fm1").test(await text(page, "#result")) && u.bad === 0 && u.writes === 1, "resumed: written and back with the new FM-1 identity");
     await ctx.close();
   }
   {   /* another firmware's loader: never written */
@@ -262,6 +304,71 @@ const ELITE = { file: base.models.elite.file, loaderId: "ota-SMK-37 Elite_909", 
     await finish(page);
     const u = await page.evaluate(() => window.__units[0]);
     ok(/did not pass the check \(SHA-256/.test(await text(page, "#result")) && u.upgrades === 0, "a package not matching its SHA-256: refused, nothing sent");
+    await ctx.close();
+  }
+  {   /* no examples index (Core's files not there): nothing offered */
+    const { page, ctx } = await open("base", [{ ...FM1, identity: "FM-1_909", name: "FM-1" }]);
+    await connect(page);
+    ok(await page.isHidden("#exBox"), "no samples/examples/index.json: no example samples offered");
+    await ctx.close();
+  }
+  {   /* a factory FM-1 with example samples: PIANO ticked, VIBES added; written after the firmware into empty slots */
+    const { page, ctx } = await open("ex", [{ ...FM1, identity: "FM-1_015", name: "FM-1", editor: { board: 0 } }]);
+    await connect(page);
+    await pick(page, "fm1");
+    const list = await text(page, "#exList");
+    ok(await page.isVisible("#exBox") && await page.isChecked("#exOn") && /^PIANO.*VIBES.*BASS/.test(list), `example samples offered on the FM-1, PIANO first (${list})`);
+    ok(await page.isChecked("#exList input[value=piano]") && !(await page.isChecked("#exList input[value=vibes]")) && !(await page.isChecked("#exList input[value=bass]")), "PIANO ticked by default, the rest not");
+    await page.check("#exList input[value=vibes]");
+    await page.click("#go");
+    await page.waitForFunction(() => !document.getElementById("exResult").hidden, null, { timeout: 180000 });
+    const r = await text(page, "#exResult"), res = await text(page, "#result");
+    const slots = await page.evaluate(() => [32, 33, 34].map((id) => { const o = window.__units[0].mockDev.objs.get(id); return o && o.length ? String.fromCharCode(...o.subarray(8, 16)).replace(/\0+$/, "") : ""; }));
+    ok(NEW("fm1").test(res) && /keep it connected/.test(res), "firmware done: 'now the example samples: keep it connected'");
+    ok(/PIANO: written on USR\d/.test(r) && /VIBES: written on USR\d/.test(r) && !/BASS/.test(r) && /unplug/.test(r) && slots.includes("PIANO") && slots.includes("VIBES"),
+      `example samples written into empty slots (${slots.join("/")}), 'You can unplug the unit'`);
+    ok(await page.isHidden("#busy") && !(await page.isDisabled("#connect")), "done: the banner gone, Connect on");
+    await ctx.close();
+  }
+  {   /* an SMK with the person's own sample in USR1: never replaced; BASS (FM-1 only) not offered */
+    const { page, ctx } = await open("ex", [{ ...PRO, identity: "SMK-37 Pro_909", name: "SMK-37 Pro", editor: { board: 1, usr1: "mine.bin" } }]);
+    await connect(page);
+    ok(!/BASS/.test(await text(page, "#exList")) && /PIANO/.test(await text(page, "#exList")), "SMK: BASS (FM-1 only) not offered");
+    await page.click("#go");
+    await page.waitForFunction(() => !document.getElementById("exResult").hidden, null, { timeout: 180000 });
+    const r = await text(page, "#exResult");
+    const usr1 = await page.evaluate(() => { const o = window.__units[0].mockDev.objs.get(32); return String.fromCharCode(...o.subarray(8, 16)).replace(/\0+$/, ""); });
+    ok(/PIANO: no free sample slot/.test(r) && usr1 === "MINE" && /Library > Example samples/.test(r), "SMK, USR1 holds the person's sample: kept, 'no free sample slot', the editor named");
+    await ctx.close();
+  }
+  {   /* example samples unticked: the editor protocol never used */
+    const { page, ctx } = await open("ex", [{ ...FM1, identity: "FM-1_909", name: "FM-1", editor: { board: 0 } }]);
+    await connect(page);
+    await page.uncheck("#exOn");
+    ok(await page.isHidden("#exList"), "'Install example samples' off: the list hidden");
+    await page.click("#go");
+    await finish(page);
+    await page.waitForTimeout(500);
+    ok(/You can unplug it/.test(await text(page, "#result")) && await page.isHidden("#exResult") && await page.evaluate(() => !window.__units[0].edFrames),
+      "off: only the firmware, no editor frame sent");
+    await ctx.close();
+  }
+  {   /* a damaged example file: refused before writing, the slot stays empty */
+    const { page, ctx } = await open("exBad", [{ ...FM1, identity: "FM-1_909", name: "FM-1", editor: { board: 0 } }]);
+    await connect(page);
+    await page.click("#go");
+    await page.waitForFunction(() => !document.getElementById("exResult").hidden, null, { timeout: 180000 });
+    const r = await text(page, "#exResult");
+    const any = await page.evaluate(() => [32, 33, 34].some((id) => (window.__units[0].mockDev.objs.get(id) || []).length));
+    ok(/PIANO: not written \(the file could not be downloaded whole\)/.test(r) && !any, "damaged example file: not written, slots untouched");
+    await ctx.close();
+  }
+  {   /* the unit does not answer the editor after the update: said, the firmware still installed */
+    const { page, ctx } = await open("ex", [{ ...FM1, identity: "FM-1_909", name: "FM-1" }]);
+    await connect(page);
+    await page.click("#go");
+    await page.waitForFunction(() => !document.getElementById("exResult").hidden, null, { timeout: 180000 });
+    ok(/did not answer the editor/.test(await text(page, "#exResult")) && NEW("fm1").test(await text(page, "#result")), "no editor answer: said, the firmware stays installed");
     await ctx.close();
   }
   {   /* no unit */
