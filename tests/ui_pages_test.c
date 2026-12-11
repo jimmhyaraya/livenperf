@@ -1663,9 +1663,9 @@ int main(int argc, char **argv)
             frame();
             check(trk[1].eng_req == BANK[0].e && trk[1].preset == bank_pi[0] && !strncmp(ui.msg, "T2 PROG 0", 9),
                   "MIDI Program Change 0: track 2 takes the first sound of the PRESETS list (T2 PROG 0)");
-            pc_req[3] = 3;                                /* PC 2 on the drum channel: kit 2 */
+            pc_req[3] = 8;                                /* PC 7 on the drum channel: kit 7 (1.1: 0..4, the GM kits, out) */
             frame();
-            check(TDRUM->p[P_E0] == 2, "MIDI Program Change on the drum channel: kit 2");
+            check(TDRUM->p[P_E0] == 7, "MIDI Program Change on the drum channel: kit 7");
             pc_req[1] = (uint8_t)(tot + 1u);              /* past the end: nothing */
             k = trk[1].eng_req;
             frame();

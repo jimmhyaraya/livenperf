@@ -1,0 +1,163 @@
+[
+ {
+  "id": "piano",
+  "name": "PIANO",
+  "bytes": 44615,
+  "data_len": 44103,
+  "zones": 4,
+  "sha256": "f05dcc85dff5496abf6dd27df20f6fab8aec0ddeaf735cb252275ea98b3a9779",
+  "crc": 3462826765,
+  "boards": [
+   "fm1",
+   "smk"
+  ],
+  "slots": {
+   "fm1": [
+    1,
+    2,
+    3
+   ],
+   "smk": [
+    1
+   ]
+  }
+ },
+ {
+  "id": "bass",
+  "name": "BASS",
+  "bytes": 39649,
+  "data_len": 39137,
+  "zones": 4,
+  "sha256": "d982f4652412abf124ed9566886dd0cd035cd0996b882049d946245e0ca2d9d9",
+  "crc": 2608541551,
+  "boards": [
+   "fm1",
+   "smk"
+  ],
+  "slots": {
+   "fm1": [
+    1,
+    2,
+    3
+   ],
+   "smk": [
+    1
+   ]
+  }
+ },
+ {
+  "id": "vibes",
+  "name": "VIBES",
+  "bytes": 33589,
+  "data_len": 33077,
+  "zones": 3,
+  "sha256": "029d7c13cb290ea2e8dd3528ed81ddf5d5c237e4d3ded5eeb97496e6163a76a6",
+  "crc": 2499040403,
+  "boards": [
+   "fm1",
+   "smk"
+  ],
+  "slots": {
+   "fm1": [
+    1,
+    2,
+    3
+   ],
+   "smk": [
+    1
+   ]
+  }
+ },
+ {
+  "id": "horns",
+  "name": "HORNS",
+  "bytes": 26973,
+  "data_len": 26461,
+  "zones": 4,
+  "sha256": "1beaf829bfab779e6eb70db35106ad4f0c210a0647e8c8bca7273d57d63bee7a",
+  "crc": 2065430154,
+  "boards": [
+   "fm1",
+   "smk"
+  ],
+  "slots": {
+   "fm1": [
+    1,
+    2,
+    3
+   ],
+   "smk": [
+    1
+   ]
+  }
+ },
+ {
+  "id": "strgs",
+  "name": "STRGS",
+  "bytes": 20355,
+  "data_len": 19843,
+  "zones": 3,
+  "sha256": "e8c306ccccc8a963bdd983a207ec436f069254d2aba0121128ad03558254def6",
+  "crc": 640238499,
+  "boards": [
+   "fm1",
+   "smk"
+  ],
+  "slots": {
+   "fm1": [
+    1,
+    2,
+    3
+   ],
+   "smk": [
+    1
+   ]
+  }
+ },
+ {
+  "id": "flute",
+  "name": "FLUTE",
+  "bytes": 31934,
+  "data_len": 31422,
+  "zones": 3,
+  "sha256": "5bc23151e08a346c985f72f2b6975bad8abbf42e3a20db036103babbe6973b31",
+  "crc": 224605839,
+  "boards": [
+   "fm1",
+   "smk"
+  ],
+  "slots": {
+   "fm1": [
+    1,
+    2,
+    3
+   ],
+   "smk": [
+    1
+   ]
+  }
+ },
+ {
+  "id": "scrch",
+  "name": "SCRCH",
+  "bytes": 3531,
+  "data_len": 3019,
+  "zones": 1,
+  "sha256": "9cb5c3d035397cddd64fc95126bf899358c250055ad0c0d1aba83218d1d2091b",
+  "crc": 4294831383,
+  "boards": [
+   "fm1",
+   "smk"
+  ],
+  "slots": {
+   "fm1": [
+    1,
+    2,
+    3
+   ],
+   "smk": [
+    1
+   ]
+  }
+ }
+]

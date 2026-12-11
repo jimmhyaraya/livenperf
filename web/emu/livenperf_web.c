@@ -327,6 +327,9 @@ EXPORT void web_render(uint32_t n)
 EXPORT uint8_t *web_nor(void) { return nor; }
 EXPORT uint32_t web_nor_size(void) { return sizeof nor; }
 EXPORT void web_nor_erase(void) { memset(nor, 0xFF, sizeof nor); }
+/* (LIVEnPERF 1.1) the factory sample sets are examples the installer writes into the user slots: the page puts
+ * PIANO (the installer's default) into USR1 while that slot is empty, as on a unit installed with it */
+EXPORT uint32_t web_smp_off(uint32_t k) { return SMP_USER_OFF(k); }
 EXPORT uint32_t web_flash_writes_count(void) { return fl_erases + fl_progs; }
 EXPORT uint32_t web_rebooted(void) { return lnp_rebooted; }   /* GLO > DEVICE SETUP, FACTORY: the page starts again */
 EXPORT void web_boot(void)

@@ -22,7 +22,7 @@ static uint8_t lnp_bt_warn;                              /* the warnings said: 1
 UI_SMALL static int32_t lnp_bt_min(void)
 {
     int32_t r = song.batt_raw, i;
-    if (usb.config && !usb.suspended)
+    if (!r || (usb.config && !usb.suspended))           /* (1.1: no reading yet, or the emulator: none) */
         return -1;
     if (r >= LNP_BT[0][0])
         return LNP_BT[0][1];

@@ -103,6 +103,7 @@ static volatile uint16_t lnp_ptap = 0xFFFFu, lnp_lreq;
  * started; lnp_tpu the tap's units); lnp_bgx the clock off (a song loaded); lnp_bgev for the UI (1 WAIT 1, 2 CLOCK
  * OFF) */
 static volatile uint8_t lnp_bg, lnp_w1, lnp_tpq, lnp_bgx, lnp_bgev, lnp_bar_e = 8, lnp_tapu = 4;
+static uint8_t lnp_smp_fb_on = 1;              /* (1.1) lnp_parts.c lnp_smp_fb: on (the host tests: off, tests/hostsim.c) */
 static volatile uint32_t lnp_tph, lnp_tpu;
 static void lnp_bg_block(uint32_t n);
 /* the MIDI remote (Jim 2026-12-05, lnp_rmt.c, GLO > REMOTE): 25 controls, the 14 buttons in panel.c's order, KNOB

@@ -33,7 +33,15 @@ static const char *const DRUM_KIT_STYLES[] = {"STUDIO", "SOFT", "PUNCHY", "BRIGH
                                               "YOUR KIT", "YOUR KIT", "YOUR KIT", "YOUR KIT", "BIG KIT",
                                               "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH"};
 _Static_assert(sizeof(DRUM_KIT_NAMES) / sizeof(DRUM_KIT_NAMES[0]) == DRUM_KITS, "a name per kit");
-static uint32_t drum_kit(void) { return (uint32_t)clamp(TDRUM->p[P_E0], 0, DRUM_KITS - 1); }
+/* LIVEnPERF 1.1 (Jim 2026-12-11): the GM sample kits (their audio out of the program) play a synthesised kit instead:
+ * ACOUSTIC JAZZ, DEEP BOOMBAP, TIGHT VINTAGE, BRIGHT 80S, DUST LO-FI (their numbers kept; the knobs skip them) */
+static const uint8_t LNP_GM_DS[DRUM_SAMPLED] = {31, 7, 4, 3, 8};
+_Static_assert(DS_NKITS > 31, "the GM kits' synthesised kits");
+static uint32_t drum_kit(void)
+{
+    uint32_t k = (uint32_t)clamp(TDRUM->p[P_E0], 0, DRUM_KITS - 1);
+    return k < DRUM_SAMPLED ? DRUM_SAMPLED + LNP_GM_DS[k] : k;
+}
 #define DRUM_DEFAULT_KIT DRUM_SAMPLED   /* power-on: 808 */
 
 static struct {
@@ -71,7 +79,7 @@ static int32_t drum_set(void)
     if (drums.set == -2) {
         drums.set = -1;
         for (i = 0; i < SMP_NSETS; i++)
-            if (str_eq(SMP_SETS[i].name, "PERC"))
+            if (str_eq(SMP_SET_NAMES[i], "PERC"))
                 drums.set = (int16_t)i;
     }
     return drums.set;
@@ -160,7 +168,7 @@ static void dstep_clr(dstep_t *s, uint32_t l)                                /* 
 static const smp_zone_t *drum_zone_of(const voice_t *v)
 {
     int32_t z = v->s[4];
-    return z >= DZ_USR ? &usr_zone[((uint32_t)(z - DZ_USR) >> 4) % SMP_USER_SLOTS][(uint32_t)z & 15u] : &SMP_ZONES[(uint32_t)z];
+    return z >= DZ_USR ? &usr_zone[((uint32_t)(z - DZ_USR) >> 4) % SMP_USER_SLOTS][(uint32_t)z & 15u] : &SMP_ZNONE;
 }
 /* a user kit (KIT USR1..3): the zone of slot k for the lane note ln (the lane's GM note), -1 = none */
 static int32_t drum_usr_zone(uint32_t k, uint32_t ln)
@@ -288,10 +296,8 @@ static void drum_audition_poll(void)
 
 static void drum_on(uint32_t note, uint32_t vel)
 {
-    int32_t si = drum_set();
-    const smp_set_t *set;
     voice_t *v = &drums.v[0];
-    uint32_t i, zi = 0xFFFFu, kit = drum_kit();
+    uint32_t i, kit = drum_kit();
     int32_t zid = -1;
     if (note != 76u && note != 77u)                 /* the pads and key LEDs (not the click's wood block) */
         drums.hits |= (uint16_t)(1u << lane_of_note(note));
@@ -319,17 +325,8 @@ static void drum_on(uint32_t note, uint32_t vel)
         drum_synth_on(note, vel, kit, DS_KITS[kit - DRUM_SAMPLED].s, DS_KITS[kit - DRUM_SAMPLED].crush, 1);
         return;
     }
-    if (zid < 0) {                                  /* the GM sample kit */
-        if (si < 0)
-            return;
-        set = &SMP_SETS[si];
-        for (i = 0; i < set->nz; i++)
-            if (note >= SMP_ZONES[set->z0 + i].lo && note <= SMP_ZONES[set->z0 + i].hi)
-                zi = set->z0 + i;
-        if (zi == 0xFFFFu)
-            return;
-        zid = (int32_t)zi;
-    }
+    if (zid < 0)                                    /* (LIVEnPERF 1.1: no GM sample kit, drum_kit) */
+        return;
     if (note == 42u || note == 44u)                 /* hi-hat choke */
         for (i = 0; i < NDRUM; i++)
             if (drums.v[i].active && drums.v[i].note == 46u) {

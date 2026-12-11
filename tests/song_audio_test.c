@@ -83,7 +83,7 @@ int main(int argc, char **argv)
     assert(at_stop >= FS*8u && at_stop < FS*8u + CTL);
     assert(trk[0].step[0].note[0] == 41);
     assert(trk[2].engine == 0 && song.g[G_DRLVL] == 80);
-    assert(drum_kit() == 4);
+    assert(TDRUM->p[P_E0] == 4 && drum_kit() == DRUM_SAMPLED + LNP_GM_DS[4]);   /* (1.1: DUST plays LO-FI) */
     for (i = 0; i < NPART; i++) {
         assert(trk[i].seq_n == 0);
         for (k = 0; k < NVOICE; k++) assert(!trk[i].v[k].gate);

@@ -330,6 +330,15 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   and SYN kits' commands (68-76; backups keep both), lnp_stage.c LNP_TIPS_OFF: no tips in it.
 - (1.1, Jim 2026-12-11) lcd.c LCD_BAUD 2: the screen's SPI at 20 MHz (was 12): a full frame 46 ms (was 77; the
   FM-1's HIL: a button waited behind it), FM-1 and SMK-37 (the ST7789V writes up to 62.5 MHz).
+- (1.1, Jim 2026-12-11) the factory sample sets out of the program (283 KB, for more engines): tools/gen_samples.py
+  writes only their names and presets into the header (SMP_DATA: 4 B, or SLICE's BREAK) and, with --examples DIR,
+  each set of up to 16 zones as a user slot image (docs/samples/examples, index.json) that the installer or the
+  editor writes; eng_sample.c smp_res finds a set (SET 0..7, numbers kept) in the slot of its name (usr_nm), none:
+  silent; smp_zone without built-in zones; eng_grain.c the same through smp_res; drums.c drum_kit: the GM kits 0..4
+  play synthesised kits (LNP_GM_DS), drum_on without the GM sample path, drum_set by SMP_SET_NAMES; editor.c
+  SMP_INFO ends with each slot's room in KiB; ui.c TRK_DEF track 3 FM6 TINE EP (was SAMPLE LOFI FLUTE).
+  web/emu (livenperf_web.c web_smp_off, worklet.js, index.html): the page puts the example PIANO into USR1 while
+  that slot is empty (the installer's default).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

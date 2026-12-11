@@ -6,6 +6,7 @@
  * blocks (it starts low and rises with ATK), and the largest step between two output samples around its start
  * against the largest within the chop (no click). LEGATO with the first chop still held glides on by design.
  * Exit status: the number of failed checks. */
+/* (LIVEnPERF 1.1) the factory sample sets out of the program: the set played here, its example in a RAM slot (hostsim.c) */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
@@ -40,6 +41,7 @@ static void run(int mode, uint32_t n1, uint32_t n2, const char *what)
     int32_t steady, start;
     char b[200];
     host_tracks_init();
+    host_example(0, "docs/samples/examples/piano.bin");   /* (1.1: GRAND PNO's set PIANO, from USR1) */
     host_preset(t, 4, 0);                               /* SAMPLE */
     for (k = 0; k < NVOICE; k++) memset(&t->v[k], 0, sizeof t->v[k]);
     t->nmono = 0; t->mono_note = 0;
