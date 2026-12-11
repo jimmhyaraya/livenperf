@@ -124,7 +124,9 @@ function fakeSupabase() {
   await p.screenshot({ path: "/tmp/lnp-community-390.png", fullPage: true });
   t(errs.length === 0, "no page errors " + errs.join(" | "));
   // not configured: "coming soon"
-  const p2 = await b.newPage(); await p2.goto("http://localhost:8766/editor/?demo"); await p2.waitForTimeout(1000);
+  const p2 = await b.newPage();
+  await p2.route("**/js/community-config.js*", (r) => r.fulfill({ contentType: "text/javascript", body: 'export const COMMUNITY = { url: "", key: "" };' }));
+  await p2.goto("http://localhost:8766/editor/?demo"); await p2.waitForTimeout(1000);
   await p2.click('button[data-tab="community"]'); await p2.waitForTimeout(500);
   t(/Coming soon/.test(await p2.textContent("#main")) && !(await p2.locator('text=Share').count() && false), "not set up yet: Coming soon");
   await b.close();
