@@ -70,6 +70,9 @@ typedef struct {
     smp_zone_t zone[16];
 } smp_user_hdr_t;                                   /* 32 + 16 x 28 = 480 B, data at +512 */
 static smp_zone_t usr_zone[SMP_USER_SLOTS][16];     /* RAM copy, off rebased onto SMP_DATA */
+/* (LIVEnPERF 1.1) the zones' audio read through smp_mem, a pointer the compiler cannot see through: SMP_DATA is 4 B now,
+ * and an index past a known array's end is undefined, so a compiler may drop the read (clang did, in the emulator) */
+static const uint8_t *volatile smp_mem = SMP_DATA;
 static uint8_t usr_nz[SMP_USER_SLOTS];
 static char usr_nm[SMP_USER_SLOTS][8];              /* LIVEnPERF 1.1: each valid slot's name (smp_res) */
 static const char *const SMP_ALL_NAMES[SMP_NALL] = {SMP_SET_NAMES_INIT, "USR1", "USR2", "USR3", "USR4"};
@@ -153,7 +156,7 @@ static inline const smp_zone_t *smp_zone(uint32_t zi)
  * index, s[2] previous sample, s[3] current sample, s[4] zone, s[5] (UNISON) output samples before it starts */
 static inline int32_t sample_next(const smp_zone_t *z, voice_t *v, int loop)
 {
-    uint32_t pos = v->ph[0], b = SMP_DATA[z->off + (pos >> 1)];
+    uint32_t pos = v->ph[0], b = smp_mem[z->off + (pos >> 1)];
     uint32_t code = (pos & 1u) ? (b >> 4) : (b & 15u);
     int32_t step = IMA_STEP[(uint32_t)v->s[1] <= 88u ? v->s[1] : 88], vd = step >> 3;
     if (code & 4u)
@@ -194,8 +197,14 @@ static void sample_note_on(track_t *t, voice_t *v)
     v->s[5] = 0;                 /* (after Clipper 1.2) no start delay (UNISON: sample_spread) */
     v->s[6] = zi == 0xFFFFu;     /* 1 = sample ended (one-shot); a kit key with no sound stays silent */
     v->s[7] = 0;                 /* lo-pass state */
+    v->ph[2] = 0;                /* (1.1) the zone's low-pass above its rate (SMP_AAK) */
 }
 
+/* (LIVEnPERF 1.1, Jim 2026-12-11: antialiasing) played above its rate (r source samples an output one, r > 1) a zone is
+ * low-passed before the interpolator takes every r-th sample: two one-poles at 0.35 / r of the source rate (15.4 kHz of
+ * the output; Q15, 1 - e^-2pi fc) by r in quarter steps (stepq >> 14: 4 = r 1 .. 32 = r 8); r <= 1: none (the sound as
+ * before). A tone folding back from above Nyquist 8 .. 12 dB lower. State: ph[2], both poles as int16 */
+static const int16_t SMP_AAK[29] = {29134, 27126, 25204, 23442, 21856, 20438, 19172, 18040, 17025, 16111, 15287, 14539, 13858, 13237, 12667, 12143, 11660, 11214, 10799, 10414, 10055, 9720, 9406, 9111, 8834, 8573, 8328, 8095, 7876};
 #ifndef SMP_STEP_MAX
 #define SMP_STEP_MAX (8u << 16)   /* decodes an output sample at most (a 44.1 kHz zone 3 octaves up: 8, the cost bound as before) */
 #endif
@@ -210,7 +219,7 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                                                          * source samples an output sample if that is more (a 16 kHz
                                                          * set, one zone: its pitch went flat 3 octaves over its root) */
     int32_t bits = p[P_E2], lp = 4000 + ((clamp((p[P_E4] << 8) + m->cutoff, 0, 127 << 8) * 28767) >> 15);
-    int32_t drv = p[P_E6], sh = bits / 10;
+    int32_t drv = p[P_E6], sh = bits / 10, aak, af = (int16_t)v->ph[2], ag = (int16_t)(v->ph[2] >> 16);
     vmod_t m0;
     if (stepq > (lim > SMP_STEP_MAX ? lim : SMP_STEP_MAX))
         stepq = lim > SMP_STEP_MAX ? lim : SMP_STEP_MAX;
@@ -232,8 +241,9 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         out += i;
         n -= i;
     }
+    aak = stepq >> 14 > 4u ? SMP_AAK[stepq >> 14 < 32u ? (stepq >> 14) - 4u : 28u] : 0;
     if (v->ph[0] == 0 && v->ph[1] == 0 && v->s[3] == 0)
-        v->s[3] = sample_next(z, v, p[P_E3]);         /* prime the interpolator */
+        v->s[3] = af = ag = sample_next(z, v, p[P_E3]);   /* prime the interpolator */
     for (i = 0; i < n; i++) {
         int32_t s;
         frac += stepq;
@@ -246,6 +256,13 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                 break;
             }
             v->s[3] = sample_next(z, v, p[P_E3]);
+            if (aak) {                                /* (1.1) above its rate: low-passed first, two poles */
+                af = af + mulq15(v->s[3] - af, aak);
+                ag = ag + mulq15(af - ag, aak);
+                v->s[3] = ag;
+            } else {
+                af = ag = v->s[3];
+            }
         }
         s = v->s[2] + (((v->s[3] - v->s[2]) * (int32_t)(frac >> 1)) >> 15);
         if (sh)                                       /* BITS: 0 = clean, up to 12 bits removed */
@@ -258,6 +275,7 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             break;
     }
     v->ph[1] = frac;
+    v->ph[2] = (uint32_t)(uint16_t)af | (uint32_t)ag << 16;   /* (both within a sample's int16) */
 }
 
 

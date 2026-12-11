@@ -159,6 +159,7 @@ static inline __attribute__((always_inline)) void phase_loop(track_t *t, voice_t
     int32_t tg0 = v->s[0], tg1 = v->s[1];                    /* WAVE / WAVE2 toggles */
     int32_t fx1 = fg ? v->s[4] : 0, fhp = fg ? v->s[5] : 0;  /* FOLD's DC blocker: the last fold, its output */
     pd_t b1, b2;
+    int32_t js[2][2];
     depth = clamp(depth + (m->shape - (64 << 8)), 0, 127 << 8);
     dcw = (uint32_t)depth * 65535u / (127u << 8);
     dcw = (dcw * 56000u) >> 16;                              /* the classic range of the bend */
@@ -166,16 +167,30 @@ static inline __attribute__((always_inline)) void phase_loop(track_t *t, voice_t
     inc2 += (uint32_t)((int32_t)(inc2 >> 12) * (rem * 2367 / 16000));
     pd_setup(&b1, w1, dcw);
     pd_setup(&b2, w2 ? w2 - 1u : w1, dcw);                   /* WAVE2 (every other cycle) */
+    /* (LIVEnPERF 1.1, Jim 2026-12-11: antialiasing) a cycle's end and the next one's start differ (RESO SAW's window,
+     * WAVE2 another wave): the step at the wrap, polyBLEP-smoothed (dsp.c blep). js[a][b]: b's start - a's end, /2 */
+    js[0][0] = (pd_wave(&b1, 0) - pd_wave(&b1, 65535u)) >> 1;
+    js[0][1] = (pd_wave(&b2, 0) - pd_wave(&b1, 65535u)) >> 1;
+    js[1][0] = (pd_wave(&b1, 0) - pd_wave(&b2, 65535u)) >> 1;
+    js[1][1] = (pd_wave(&b2, 0) - pd_wave(&b2, 65535u)) >> 1;
     for (i = 0; i < n; i++) {
         uint32_t old = ph0;
         int32_t s;
         s = pd_wave(tg0 ? &b2 : &b1, ph0 >> 16);
+        if (ph0 < inc)                                       /* just after the wrap: from the other wave to this */
+            s += (blep(ph0, inc) * js[tg0 ^ 1][tg0]) >> 15;
+        else if (ph0 > ~inc)                                 /* just before it: from this one to the other */
+            s += (blep(ph0, inc) * js[tg0][tg0 ^ 1]) >> 15;
         ph0 += inc;
         if (ph0 < old)
             tg0 ^= 1;
         if (line2) {
             uint32_t old2 = ph1;
             int32_t s2 = pd_wave(tg1 ? &b2 : &b1, ph1 >> 16);
+            if (ph1 < inc2)
+                s2 += (blep(ph1, inc2) * js[tg1 ^ 1][tg1]) >> 15;
+            else if (ph1 > ~inc2)
+                s2 += (blep(ph1, inc2) * js[tg1][tg1 ^ 1]) >> 15;
             ph1 += inc2;
             if (ph1 < old2)
                 tg1 ^= 1;

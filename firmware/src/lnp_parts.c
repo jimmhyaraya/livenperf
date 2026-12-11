@@ -673,10 +673,11 @@ UI_SMALL static uint32_t lnp_snd_kind(const lnp_song_t *s, uint32_t n)
     return r->kind == LNP_REF_USR && up_used(r->a) ? LNP_SND_PART : LNP_SND_EMPTY;
 }
 /* song s's sound n into track t (a reference: its preset or user sound, as PRESETS loads it) */
-/* (1.1, Jim 2026-12-11) a song's SAMPLE sound whose set is not installed (its example not in a user slot, eng_sample.c
- * smp_res) plays FM6's TINE EP instead, never silence on stage, and says so; the song keeps its sound. Done from the
- * main loop (lnp_poll): set_engine_of turns the audio off and on, which these callers may be inside of */
-static uint8_t lnp_smp_fbq;                      /* (lnp_smp_fb_on: lnp_seq.h) */
+/* (1.1, Jim 2026-12-11) a SAMPLE sound whose set is not installed (its example not in a user slot, eng_sample.c
+ * smp_res) plays FM6's TINE EP instead, never silence on stage, and says so: however it came (a song, PRESETS, USER,
+ * the editor, the last session). Not while EDIT shows that sound (a SET being picked: only the message, once). From
+ * the main loop (lnp_poll): set_engine_of turns the audio off and on */
+static uint8_t lnp_smp_warned;                   /* (lnp_smp_fb_on: lnp_seq.h) */
 static int lnp_smp_out(const track_t *t)
 {
     uint32_t si = (uint32_t)t->p[P_E0] % SMP_NALL;
@@ -686,19 +687,23 @@ UI_SMALL static void lnp_smp_fb(void)
 {
     uint32_t tr;
     char b[24];
-    for (tr = 0; lnp_smp_fbq && tr < NPART; tr++)
-        if (lnp_smp_fbq & (1u << tr)) {
-            lnp_smp_fbq &= (uint8_t)~(1u << tr);
-            if (!lnp_smp_out(&trk[tr]))
-                continue;
-            str_cpy(b, SMP_SET_NAMES[(uint32_t)trk[tr].p[P_E0] % SMP_NSETS], 9);
-            str_cpy(b + str_len(b), " NOT INSTALLED", 15);
-            set_engine_of(&trk[tr], ENGI_FM6);          /* (its first preset: TINE EP) */
-            ui_message(b);
-            ui.msg_t = 120;
+    for (tr = 0; tr < NPART; tr++) {
+        if (!lnp_smp_out(&trk[tr])) {
+            lnp_smp_warned &= (uint8_t)~(1u << tr);
+            continue;
         }
+        if (tr == song.sel && !ui.home && cur_page()->fam == FAM_EDIT && (lnp_smp_warned & (1u << tr)))
+            continue;
+        str_cpy(b, SMP_SET_NAMES[(uint32_t)trk[tr].p[P_E0] % SMP_NSETS], 9);
+        str_cpy(b + str_len(b), " NOT INSTALLED", 15);
+        ui_message(b);
+        ui.msg_t = 120;
+        lnp_smp_warned |= (uint8_t)(1u << tr);
+        if (!(tr == song.sel && !ui.home && cur_page()->fam == FAM_EDIT))
+            set_engine_of(&trk[tr], ENGI_FM6);          /* (its first preset: TINE EP) */
+    }
 }
-UI_SMALL static void lnp_snd_put(track_t *t, const lnp_song_t *s, uint32_t n, int cut)
+UI_SMALL static void lnp_snd_to(track_t *t, const lnp_song_t *s, uint32_t n, int cut)
 {
     const lnp_ref_t *r;
     if (n < LNP_SND) {
@@ -715,12 +720,6 @@ UI_SMALL static void lnp_snd_put(track_t *t, const lnp_song_t *s, uint32_t n, in
     if (r->a != t->eng_req)
         set_engine_of(t, r->a);
     apply_preset_to(t, r->b);
-}
-UI_SMALL static void lnp_snd_to(track_t *t, const lnp_song_t *s, uint32_t n, int cut)
-{
-    lnp_snd_put(t, s, n, cut);
-    if ((uint32_t)trk_index(t) < NPART && lnp_smp_out(t))
-        lnp_smp_fbq |= (uint8_t)(1u << trk_index(t));
 }
 
 static int lnp_unsaved(void);

@@ -28,8 +28,7 @@ static uint8_t nor[0x100000] __attribute__((aligned(4096)));
 #define FM6_BANK_XIP(copy) ((const uint8_t *)nor + st_sector(OBJ_FM6BANK, copy) + ST_PAYLOAD_OFF)
 #define ST_XIP_PTR(off) ((const uint8_t *)nor + (off))
 /* (the user slots' zones are rebased onto SMP_DATA, eng_sample.c smp_user_scan: one 32-bit offset space, as the flash
- * is on the FM-1, so their reads index SMP_DATA past its own size into the flash image. Under -fsanitize=bounds, build
- * with -I to a copy of build/gen/felucca_samples.h whose SMP_DATA is read through a pointer: tests/editor_fuzz.sh) */
+ * is on the FM-1, so their reads go past SMP_DATA into the flash image, through eng_sample.c smp_mem: LIVEnPERF 1.1) */
 #define main hostsim_main
 #include "../../tests/hostsim.c"
 #undef main
