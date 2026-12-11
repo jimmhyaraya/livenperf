@@ -78,12 +78,16 @@ export async function installSets(rq, board, base, sets, want, progress = () => 
   const todo = p.filter((q) => q.why === "ok");
   const total = todo.reduce((n, q) => n + q.x.bytes, 0) || 1;
   let done = 0;
-  for (const q of todo) {
+  for (const [i, q] of todo.entries()) {
     try {
       const img = await fetchSet(base, q.x, f).catch((e) => { throw Object.assign(e, { file: true }); });
       await smpWrite(rq, q.k, img, (n) => { done += n; progress(done / total); });
       done += 512; progress(done / total);
-    } catch (e) { q.why = "failed"; q.err = e; break; }
+    } catch (e) {
+      q.why = "failed"; q.err = e;
+      for (const r of todo.slice(i + 1)) { r.why = "failed"; r.err = Object.assign(new Error("stopped before"), { skipped: true }); }
+      break;
+    }
   }
   const after = await readSlots(rq, board);
   for (const q of todo) if (q.why === "ok" && !(after.find((s) => s.k === q.k) || {}).name) { q.why = "failed"; q.err = q.err || new Error("not shown after writing"); }

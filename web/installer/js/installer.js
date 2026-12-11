@@ -7,6 +7,8 @@
 
 import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js";
 import { checkPackage, modelOf } from "./pkg.js";
+import * as EX from "./examples.js";
+import { Link, CMD, req, parse } from "./proto.js";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -14,6 +16,7 @@ const IS_OTA = (id) => /^ota-/i.test(id.model);
 const KEY = { "fm-1": "fm1", "smk-37 pro": "pro", "smk-37 elite": "elite" };
 const keyOf = (model) => KEY[(model || "").toLowerCase()] || null;
 const SMK_FAMILY = /^(SMK-37[ +].*|MKE-P37|STARRYKEY-37.*)$/i;
+const EX_BASE = new URL("../samples/examples/", location.href).href;   // (Core's build: index.json + one slot image per set)
 const OURS = /^(FM-1|SMK-37 Pro|SMK-37 Elite)_9\d\d$/i;      // LIVEnPERF (or SLOOP on the FM-1) running
 
 const T = {
@@ -51,6 +54,23 @@ const T = {
     fetch: "Downloading and checking the package…", start: "Starting the update…", verify: "The unit checks the package…",
     loader: "Switching to update mode (the unit restarts)…", write: (p) => `Writing… ${p}%`, reboot: "Restarting…",
     done: (id) => `Done: the unit runs ${id}. You can unplug it.`,
+    doneEx: (id) => `Done: the unit runs ${id}. Now the example samples: keep it connected.`,
+    exOn: "Install example samples",
+    exNote: "The factory recordings that some presets play (PIANO for GRAND PNO). They go after the firmware, only into empty sample slots: a sample already on the unit is never replaced. You can also add them later in the editor (Library).",
+    busyEx: "Writing the example samples. Do not unplug the unit or close this tab.",
+    exWrite: (p) => `Writing the example samples… ${p}%`,
+    exTitle: "Example samples:",
+    exOk: (n, k) => `${n}: written on USR${k + 1}`,
+    exThere: (n, k) => `${n}: already on USR${k + 1}`,
+    exNoSlot: (n) => `${n}: no free sample slot (free one in the editor, Library, then add it there)`,
+    exFailed: (n, why) => `${n}: not written (${why})`,
+    exSkipped: (n) => `${n}: not written (stopped before)`,
+    exBadFile: "the file could not be downloaded whole",
+    exPlaying: "the unit is playing: stop it",
+    exShow: "the unit is in SHOW",
+    exNoUnit: "The unit did not answer the editor after the update, so the example samples were not written. The firmware is installed. Add them from the editor: Library > Example samples.",
+    exLater: "You can add the missing ones from the editor: Library > Example samples.",
+    exUnplug: "You can unplug the unit.",
     nomidi: "This browser has no Web MIDI. Open this page in Chrome or Edge on a computer, or Chrome on Android.",
     ios: "iPhone and iPad cannot install firmware (no Web MIDI there). Use a computer with Chrome or Edge, or an Android phone with Chrome.",
     firefox: "Firefox is not supported for installing. Open this page in Chrome or Edge.",
@@ -106,6 +126,23 @@ const T = {
     fetch: "Descargando y revisando el paquete…", start: "Iniciando la actualización…", verify: "El equipo revisa el paquete…",
     loader: "Pasando a modo de actualización (el equipo se reinicia)…", write: (p) => `Escribiendo… ${p}%`, reboot: "Reiniciando…",
     done: (id) => `Listo: el equipo tiene ${id}. Ya puedes desconectarlo.`,
+    doneEx: (id) => `Listo: el equipo tiene ${id}. Ahora los samples de ejemplo: mantenlo conectado.`,
+    exOn: "Instalar samples de ejemplo",
+    exNote: "Las grabaciones de fábrica que tocan algunos presets (PIANO para GRAND PNO). Se escriben después del firmware y solo en espacios de sample vacíos: nunca se reemplaza un sample que ya esté en el equipo. También puedes agregarlos después en el editor (Library).",
+    busyEx: "Escribiendo los samples de ejemplo. No desconectes el equipo ni cierres esta pestaña.",
+    exWrite: (p) => `Escribiendo los samples de ejemplo… ${p}%`,
+    exTitle: "Samples de ejemplo:",
+    exOk: (n, k) => `${n}: escrito en USR${k + 1}`,
+    exThere: (n, k) => `${n}: ya estaba en USR${k + 1}`,
+    exNoSlot: (n) => `${n}: no hay espacio de sample libre (libera uno en el editor, Library, y agrégalo ahí)`,
+    exFailed: (n, why) => `${n}: no se escribió (${why})`,
+    exSkipped: (n) => `${n}: no se escribió (se detuvo antes)`,
+    exBadFile: "el archivo no se pudo descargar completo",
+    exPlaying: "el equipo está tocando: detenlo",
+    exShow: "el equipo está en SHOW",
+    exNoUnit: "El equipo no respondió al editor después de la actualización, así que no se escribieron los samples de ejemplo. El firmware quedó instalado. Agrégalos desde el editor: Library > Example samples.",
+    exLater: "Puedes agregar los que faltan desde el editor: Library > Example samples.",
+    exUnplug: "Ya puedes desconectar el equipo.",
     nomidi: "Este navegador no tiene Web MIDI. Abre esta página en Chrome o Edge en un computador, o en Chrome en Android.",
     ios: "En iPhone y iPad no se puede instalar firmware (no hay Web MIDI). Usa un computador con Chrome o Edge, o un Android con Chrome.",
     firefox: "Firefox no está soportado para instalar. Abre esta página en Chrome o Edge.",
@@ -136,7 +173,8 @@ let manifest = null, access = null, up = null;
 let dev = null;          // { text, model, loader } of the unit found
 let chosen = null;       // "fm1" | "pro" | "elite"
 let writing = false, wakeLock = null, blocked = false;
-let lastStatus = null, lastResult = null;   // [key, args] to re-render on a language change
+let lastStatus = null, lastResult = null;
+let exIndex = null, exWant = null, lastEx = null;   // the example sets (index.json), the ids ticked, the last outcome   // [key, args] to re-render on a language change
 
 function render() {
   document.documentElement.lang = lang;
@@ -148,6 +186,8 @@ function render() {
   renderFound();
   if (lastStatus) $("status").textContent = t(...lastStatus);
   if (lastResult) showResult(...lastResult);
+  $("busy").textContent = t($("busy").dataset.t);
+  showEx(lastEx);
 }
 
 function setStatus(k, ...a) { lastStatus = k ? [k, ...a] : null; $("status").textContent = k ? t(k, ...a) : ""; }
@@ -257,6 +297,7 @@ function check() {
   $("step2").classList.toggle("off", !dev);
   $("step3").classList.toggle("off", !ready);
   go.disabled = !ready || writing;
+  renderEx();
   go.textContent = m ? (k === "loader" ? t("goResume", m.name) : t("go", manifest.version, m.name)) : t("go", manifest ? manifest.version : "", "…");
   return ready;
 }
@@ -304,8 +345,9 @@ async function connect() {
 /* ---------------------------------------------------------------- writing --- */
 async function wake() { try { wakeLock = await navigator.wakeLock?.request("screen"); } catch (_) { wakeLock = null; } }
 function onLeave(e) { if (writing) { e.preventDefault(); e.returnValue = t("leave"); return t("leave"); } }
-function lock(on) {
+function lock(on, busy = "busy") {
   writing = on;
+  $("busy").dataset.t = busy; $("busy").textContent = t(busy);
   document.body.classList.toggle("writing", on);
   $("busy").hidden = !on;
   $("connect").disabled = on;
@@ -328,7 +370,8 @@ async function install() {
   if (!check()) return;
   const m = manifest.models[chosen];
   const resume = devKind() === "loader";
-  showResult(null); bar(0);
+  const exSets = exPicked();
+  showResult(null); showEx(null); bar(0);
   let wrote = false;
   try {
     setStatus("fetch");
@@ -361,10 +404,11 @@ async function install() {
     bar(100);
     setStatus(null);
     lock(false);
-    showResult("ok", "done", got);
+    showResult("ok", exSets.length ? "doneEx" : "done", got);
     dev = { text: got, model: modelOf(got), loader: false };
     renderFound();
     check();
+    if (exSets.length) await exUpload(exSets);
   } catch (e) {
     lock(false);
     setStatus(null);
@@ -377,15 +421,99 @@ async function install() {
   }
 }
 
+/* -------------------------------------------------------- example samples --- */
+// (PO / Jim 2026-12-11: the factory recordings left the firmware.) After the firmware, the sets ticked go into the
+// unit's EMPTY sample slots by the editor protocol (SMP_INFO, SMP_BEGIN/WRITE/END; the unit checks the CRC at the
+// end): the same code as the editor's Library > Example samples. A cut leaves that slot empty: Install again, or the editor.
+const exBoard = () => (chosen === "fm1" ? 0 : 1);
+const exSets = () => (exIndex && chosen ? EX.forBoard(exIndex, exBoard()) : []);
+const exPicked = () => ($("exOn").checked ? exSets().filter((x) => exWant.has(x.id)) : []);
+
+function renderEx() {
+  const sets = exSets(), list = $("exList");
+  $("exBox").hidden = !sets.length;
+  $("exOn").disabled = writing;
+  list.hidden = !$("exOn").checked;
+  list.textContent = "";
+  for (const x of sets) {
+    const lab = document.createElement("label"), c = document.createElement("input"), sm = document.createElement("small");
+    c.type = "checkbox"; c.value = x.id; c.checked = exWant.has(x.id); c.disabled = writing;
+    c.onchange = () => { if (c.checked) exWant.add(x.id); else exWant.delete(x.id); };
+    sm.textContent = Math.round(x.bytes / 1024) + " KB";
+    lab.append(c, document.createTextNode(x.name), sm);
+    list.append(lab);
+  }
+}
+
+function exWhy(e) {
+  if (e && e.file) return t("exBadFile");
+  if (e && e.key === "playing") return t("exPlaying");
+  if (e && e.key === "showMode") return t("exShow");
+  return (e && e.message) || "?";
+}
+// out: {lines: [[key, ...args]], end: key, kind} | {msg: key} | null
+function showEx(out) {
+  lastEx = out;
+  const r = $("exResult");
+  r.hidden = !out;
+  if (!out) return;
+  if (out.msg) { r.className = "msg warn"; r.textContent = t(out.msg); return; }
+  r.className = "msg " + out.kind;
+  r.textContent = [t("exTitle"), ...out.lines.map((l) => t(...l)), t(out.end)].join("\n");
+}
+
+async function exUpload(sets) {
+  let link = null, input = null;
+  lock(true, "busyEx"); bar(0); setStatus("exWrite", 0);
+  try {
+    const d = await up.waitFor((id) => !IS_OTA(id), 20000);
+    if (!d) throw new Error("no unit");
+    d.link.close();                                            // (the handshake's callback; the ports stay open)
+    input = d.link.input;
+    const output = d.link.output;
+    link = new Link((b) => output.send(b), { timeout: 600 });
+    input.onmidimessage = (e) => link.receive(e.data);
+    const rq = (q, o) => link.request(q, o);
+    let info = null;                                           // (just booted: the editor side may need a moment)
+    for (const end = Date.now() + 15000; !info && Date.now() < end;) {
+      try { info = parse[CMD.INFO](await rq(req.info(), { timeout: 800, retries: 0 })); } catch (_) { await sleep(500); }
+    }
+    if (!info) throw new Error("no answer");
+    const res = await EX.installSets(rq, exBoard(), EX_BASE, sets, new Set(sets.map((x) => x.id)),
+      (p) => { const q = Math.min(99, Math.round(p * 100)); bar(q); setStatus("exWrite", q); });
+    const lines = res.map((q) => {
+      if (q.why === "ok") return ["exOk", q.x.name, q.k];
+      if (q.why === "there") return ["exThere", q.x.name, q.k];
+      if (q.why === "noSlot") return ["exNoSlot", q.x.name];
+      return q.err && q.err.skipped ? ["exSkipped", q.x.name] : ["exFailed", q.x.name, exWhy(q.err)];
+    });
+    const all = res.every((q) => q.why === "ok" || q.why === "there");
+    bar(100);
+    showEx({ kind: all ? "ok" : "warn", lines, end: all ? "exUnplug" : "exLater" });
+  } catch (_) {
+    showEx({ msg: "exNoUnit" });
+  } finally {
+    if (link) link.close();
+    if (input) input.onmidimessage = null;
+    setStatus(null);
+    lock(false);
+  }
+}
+
 /* ------------------------------------------------------------------- start --- */
 $("lang").onclick = () => { lang = lang === "es" ? "en" : "es"; localStorage.setItem("lnp-inst-lang", lang); render(); };
 $("connect").onclick = connect;
 $("go").onclick = install;
 $("other").onchange = check;
 $("ack").onchange = check;
+$("exOn").onchange = renderEx;
 
 (async () => {
   try { manifest = await (await fetch("packages.json", { cache: "no-cache" })).json(); } catch (_) { manifest = null; }
+  try {                                                        // (no index yet: no example samples offered)
+    exIndex = await EX.fetchIndex(EX_BASE);
+    exWant = new Set(EX.forBoard(exIndex, 0).concat(EX.forBoard(exIndex, 1)).filter((x) => EX.DEFAULT_ON.includes(x.name)).map((x) => x.id));
+  } catch (_) { exIndex = null; }
   const p = browserProblem();
   if (p) { blocked = true; $("browser").hidden = false; $("browser").textContent = t(p); $("connect").disabled = true; }
   render();

@@ -7,7 +7,7 @@
 // Rules: only into an empty slot; a set already on the unit is not written again; nothing is replaced here
 // (the person frees a slot in Library first). Used by the editor's Library and by the web installer.
 
-import { CMD, req, parse, smpWrite } from "./proto.js?v=bc1d09aa";
+import { CMD, req, parse, smpWrite } from "./proto.js?v=4b20770c";
 
 export const DEFAULT_ON = ["PIANO"];                   // (PO: the set Jim's 16 songs use: first and ticked)
 
@@ -78,12 +78,16 @@ export async function installSets(rq, board, base, sets, want, progress = () => 
   const todo = p.filter((q) => q.why === "ok");
   const total = todo.reduce((n, q) => n + q.x.bytes, 0) || 1;
   let done = 0;
-  for (const q of todo) {
+  for (const [i, q] of todo.entries()) {
     try {
       const img = await fetchSet(base, q.x, f).catch((e) => { throw Object.assign(e, { file: true }); });
       await smpWrite(rq, q.k, img, (n) => { done += n; progress(done / total); });
       done += 512; progress(done / total);
-    } catch (e) { q.why = "failed"; q.err = e; break; }
+    } catch (e) {
+      q.why = "failed"; q.err = e;
+      for (const r of todo.slice(i + 1)) { r.why = "failed"; r.err = Object.assign(new Error("stopped before"), { skipped: true }); }
+      break;
+    }
   }
   const after = await readSlots(rq, board);
   for (const q of todo) if (q.why === "ok" && !(after.find((s) => s.k === q.k) || {}).name) { q.why = "failed"; q.err = q.err || new Error("not shown after writing"); }
