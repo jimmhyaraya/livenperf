@@ -568,6 +568,73 @@ int main(void)
         CHECK(!lnp_snd_pick(9), "an erased reference: nothing loaded");
         lnp_load_now(4);
         frames(3);
+        {                                                /* (1.1, Jim 2026-12-11) USER: KNOB 1 plays the slot; left: back */
+            int16_t p0[P_COUNT];
+            uint32_t e0, u0;
+            track_select(0);
+            CHECK(up_store(2, "UA") == 0, "1.1: a user sound in slot 3");
+            e0 = trk[0].eng_req, u0 = trk[0].user;
+            memcpy(p0, trk[0].p, sizeof p0);
+            open_page(GR_USER);
+            ui.uslot = 1;
+            edit_param(0, 1);
+            frames(2);
+            CHECK(ui.uslot == 2u && user_of(TSEL) == 2u, "1.1: USER, KNOB 1 onto slot 3: it plays (user %u)", trk[0].user);
+            edit_param(0, 1);
+            frames(2);
+            CHECK(ui.uslot == 3u && trk[0].user == u0 && trk[0].eng_req == e0, "1.1: an empty slot: the sound it had");
+            edit_param(0, -1);
+            frames(2);
+            open_page(GR_LSND);
+            frames(2);
+            CHECK(trk[0].user == u0 && trk[0].eng_req == e0 && !memcmp(p0, trk[0].p, sizeof p0),
+                  "1.1: USER left without LOAD: the track's sound back");
+            open_page(GR_USER);
+            ui.uslot = 1;
+            edit_param(0, 1);
+            lnp_act_run = 1, edit_param(1, 1), edit_param(1, 1), lnp_act_run = 0;   /* LOAD (KNOB 4, two SAVEs) */
+            open_page(GR_LSND);
+            frames(2);
+            CHECK(user_of(TSEL) == 2u, "1.1: LOAD: the slot stays");
+            {                                            /* (1.1) TO: another song's sound, from PRESETS and from USER */
+                uint32_t k2, n0;
+                char v[8], nm[13];
+                for (k2 = 0; k2 < LNP_SONGS && (k2 == lnp_cur || !lnp_used(k2)); k2++)
+                    ;
+                CHECK(k2 < LNP_SONGS, "1.1: another song there (%u)", (unsigned)k2);
+                song.playing = 0;
+                lnp_ldest = (uint16_t)(k2 * LNP_SNDS + 2u);
+                lnp_ldst_txt(v);
+                lnp_name(k2, nm);
+                CHECK(strlen(v) >= 3u && !strcmp(v + strlen(v) - 2u, "03") && v[0] == nm[0], "1.1: TO says %s (%s)", v, nm);
+                open_page(GR_USER);
+                ui.uslot = 2;
+                track_select(1);                         /* (not the track's: T2 plays something else) */
+                lnp_lconf = 0;
+                lnp_lib_store(), lnp_lib_store();        /* (from USER: the slot) */
+                CHECK(lnp_song(k2)->snd[2].kind == LNP_SND_PART && lnp_song(k2)->snd[2].user == 3u &&
+                      lnp_song(k2)->snd[2].engine == up_rec(2)->engine && !strncmp(ui.msg, "STORED IN ", 10),
+                      "1.1: USER's TO into another song's sound 3: the slot's, linked (%s)", ui.msg);
+                lnp_ldest = (uint16_t)(k2 * LNP_SNDS + 10u);
+                lnp_lib_store(), lnp_lib_store();
+                CHECK(lnp_song(k2)->ref[10u - LNP_SND].kind == LNP_REF_USR && lnp_song(k2)->ref[10u - LNP_SND].a == 2u,
+                      "1.1: and into its sound 11: a reference to the slot");
+                lnp_ldest = (uint16_t)(k2 * LNP_SNDS + 15u);
+                for (n0 = 0; n0 < 3u; n0++)
+                    lnp_ldst_knob(1);
+                CHECK(lnp_ldst() >= LNP_LDST_USER || lnp_ldst() / LNP_SNDS != k2, "1.1: KNOB on: past the song's 16");
+                track_select(0);
+                open_page(GR_BROWSE);
+                lnp_ldest = (uint16_t)(k2 * LNP_SNDS + 11u);
+                lnp_lib_store(), lnp_lib_store();        /* (from PRESETS: the track's sound) */
+                CHECK(lnp_song(k2)->ref[11u - LNP_SND].kind == LNP_REF_USR && lnp_song(k2)->ref[11u - LNP_SND].a == 2u,
+                      "1.1: PRESETS' TO into another song's sound 12: the track's (a user sound) (%s)", ui.msg);
+                lnp_ldest = 0xFFFFu;
+            }
+            up_put(2, 0);
+            lnp_load_now(4);
+            frames(3);
+        }
     }
     hold_home(1500);
     CHECK(!lnp_show, "HOME held 1.5 s: still rehearsal");
@@ -1057,7 +1124,7 @@ int main(void)
             CHECK(fl_erases + fl_progs == w && strcmp(ui.msg, "STOP TO SAVE") == 0, "playing: SONGS SAVE, STOP TO SAVE (%s)",
                   ui.msg);
             lnp_show_enter();
-            CHECK(fl_erases + fl_progs == w && lnp_set.rsv[0] == 1u, "playing: Show entered, the mode in RAM, no write");
+            CHECK(fl_erases + fl_progs == w && (lnp_set.rsv[0] & LNP_R0_SHOW), "playing: Show entered, the mode in RAM, no write");
             frames(3);
             CHECK(fl_erases + fl_progs == w, "playing: still no write");
             song.playing = 0;

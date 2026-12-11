@@ -598,18 +598,18 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
 
 /* a song's sound into track t: engine, every value (its pattern parameters stay the track's: the sequencer is not
  * the song's), as up_load_to does it (the old sound fades, the ISR never sees half a sound) */
-UI_SMALL static void lnp_sound_to(track_t *t, const lnp_song_t *s, const lnp_snd_t *d, int cut)
+UI_SMALL static int lnp_sound_put(track_t *t, uint32_t np, const lnp_snd_t *d, int cut)   /* (1.1: 1, a synth sound put) */
 {
     int16_t v[P_COUNT];
     uint32_t i;
     if (is_drum(t)) {
         if (d->kind != LNP_SND_DRUM)
-            return;
+            return 0;
         for (i = 0; i < P_COUNT; i++) {                  /* (by count, as up_values: the kit the stored P_E0, 0.6's P_AT
                                                           * before it; one missing keeps the track's) */
             const param_desc_t *pd = i == P_E0 ? &DRUM_KIT_DESC : i < P_E0 ? &TP[i] : 0;
-            uint32_t k = i == P_E0 ? s->np - 8u : i;
-            v[i] = pd && s->np >= 8u && s->np <= UP_PMAX && k < s->np && (i == P_E0 || i < s->np - 8u) &&
+            uint32_t k = i == P_E0 ? np - 8u : i;
+            v[i] = pd && np >= 8u && np <= UP_PMAX && k < np && (i == P_E0 || i < np - 8u) &&
                            (!param_kept(i) || i == P_LEVEL || i == P_PAN) ? (int16_t)clamp(d->p[k], pd->min, pd->max)
                                                                           : t->p[i];   /* (the level too, as the synths') */
         }
@@ -619,17 +619,17 @@ UI_SMALL static void lnp_sound_to(track_t *t, const lnp_song_t *s, const lnp_snd
         fm1_irq_on();
         if (t == TDRUM)
             lnp_drlink();
-        return;
+        return 0;
     }
     if (d->kind != LNP_SND_PART || d->engine >= NENGINES)
-        return;
+        return 0;
     {
         up_rec_t r;                                      /* (up_values: mapped by count and clamped for the engine) */
         memset(&r, 0, sizeof r);
         r.used = UP_USED;
         r.ver = UP_VER;
         r.engine = d->engine;
-        r.np = s->np;
+        r.np = np;
         r.name[0] = 'S';
         for (i = 0; i < UP_PMAX; i++)
             r.p[i] = d->p[i];
@@ -648,10 +648,15 @@ UI_SMALL static void lnp_sound_to(track_t *t, const lnp_song_t *s, const lnp_snd
     t->preset = d->preset;
     fm1_irq_on();
     fm6_track_loaded(t);
-    lnp_pat_to(trk_index(t), s, (uint32_t)(d - s->snd));
     t->user = d->user <= UP_SLOTS && (!d->user || up_used(d->user - 1u)) ? d->user : 0u;
     if (t == TSEL)
         sync_reload = 1;
+    return 1;
+}
+UI_SMALL static void lnp_sound_to(track_t *t, const lnp_song_t *s, const lnp_snd_t *d, int cut)
+{
+    if (lnp_sound_put(t, s->np, d, cut))
+        lnp_pat_to(trk_index(t), s, (uint32_t)(d - s->snd));
 }
 
 /* (0.7) song s's sound n, 0..15: its kind (a reference: a synth sound while its preset or user slot is there) */
