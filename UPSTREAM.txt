@@ -328,6 +328,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   felucca.c: the FM-1's -test (LNP_TEST) with FELUCCA_UAC_48K 0 (USB audio at 44.1 kHz only, as tools/hil records it):
   room for the TEST build; the release keeps 48 kHz. editor.c LNP_ED_KITS: the FM-1's -test without the FM6 patches'
   and SYN kits' commands (68-76; backups keep both), lnp_stage.c LNP_TIPS_OFF: no tips in it.
+- (1.1, Jim 2026-12-11) lcd.c LCD_BAUD 2: the screen's SPI at 20 MHz (was 12): a full frame 46 ms (was 77; the
+  FM-1's HIL: a button waited behind it), FM-1 and SMK-37 (the ST7789V writes up to 62.5 MHz).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

@@ -123,6 +123,8 @@ static void lnp_trk_snd(int32_t d) { (void)d; }
 static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used, uint32_t *pressed) { (void)l; (void)d; (void)dt; (void)used; (void)pressed; }
 static void lnp_lib_col(void) {}                        /* (0.7: LIBRARY's TO, its box) */
 static void lnp_ldst_knob(int32_t s) { (void)s; }
+static int lnp_ua_knob(uint32_t slot, int32_t steps) { (void)slot; (void)steps; return 0; }   /* (1.1: USER plays the slot) */
+static void lnp_lib_store(void) {}
 static int lnp_lib_box(void) { return 0; }
 static void lnp_graph_browse(void) {}                  /* (1.0: LIBRARY's list, its engine filter) */
 static void lnp_lib_walk(int32_t s) { (void)s; }

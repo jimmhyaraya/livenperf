@@ -158,7 +158,7 @@ UI_SMALL static const char *lnp_bw(const char *s)
 UI_SMALL static int lnp_on_draw_graph(void)
 {
     if (!LNP_SEQ_UI && lnp_lconf) {                      /* LIBRARY's question (0.7); another page: forgotten */
-        if (!ui.home && cur_page()->graph == GR_BROWSE)
+        if (!ui.home && (cur_page()->graph == GR_BROWSE || (cur_page()->graph == GR_USER && !lnp_urn_on())))
             return lnp_lib_box();
         lnp_lconf = 0;
         ui.force = 1;
@@ -222,6 +222,8 @@ UI_SMALL static int lnp_on_user_cols(void)          /* USER: KNOB 4 ACTION, SAVE
     if (lnp_urn_on())                               /* (1.0) USER > NAME: POS, CHAR */
         lnp_urn_cols();
     lnp_act_cols(1);
+    if (!lnp_urn_on())
+        lnp_lib_col();                              /* (1.1) KNOB 3: TO, where */
     return 1;
 }
 UI_SMALL static int lnp_on_user_graph(void)         /* (1.0) USER > NAME: the name under edit in place of the list */
@@ -714,6 +716,8 @@ UI_SMALL static int lnp_on_edit_param(const page_t *pg, uint32_t slot, int32_t s
         lnp_urn_knob(slot, steps);
         return 1;
     }
+    if (!LNP_SEQ_UI && pg->graph == GR_USER && lnp_ua_knob(slot, steps))   /* (1.1) KNOB 1 plays the slot */
+        return 1;
     if (LNP_PAGE(pg)) {                                 /* (never a STEP or TRACKS page) */
         lnp_knob(pg->graph, slot, steps);
         return 1;

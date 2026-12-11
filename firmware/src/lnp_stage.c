@@ -20,6 +20,8 @@ UI_SMALL static void lnp_big(uint32_t y, const char *s, uint16_t col, uint32_t n
 {
     uint32_t w = text_w(&FONT_L, s), h = FONT_L.h, W = w * num / den, H = h * num / den, r, x, off;
     if (W > 236u || y + H > cv_h) {
+        if (H > h && y + H <= cv_h)                      /* (1.1, Jim: a long name, unscaled, centred in the scaled */
+            y += (H - h) / 2u;                           /* one's height) */
         W = w;
         H = h;
     }

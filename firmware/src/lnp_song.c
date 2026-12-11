@@ -194,6 +194,7 @@ static uint32_t lnp_set_t0, lnp_gen;
 #define LNP_R0_TIPOFF 2u
 #define LNP_R0_GDONE 4u
 #define LNP_R0_TAP8 0x20u                               /* (1.0.1) TAP 8THS: 6/8, 12/8 tapped by eighths */
+#define LNP_R0_LT11 0x40u                               /* (1.1) LIGHTS OFF taken to LOW once (lnp_midi.c) */
 #define LNP_R0_MK 0x80u
 #define LNP_R0_UP(r) ((uint32_t)(r) & LNP_R0_MK ? (uint32_t)(r) : (uint32_t)(r) | LNP_R0_MK | LNP_R0_GDONE)   /* (a set
                                                           * from before 1.0, marked: its guide stays seen) */

@@ -99,14 +99,17 @@ static int32_t lnp_head_pick(void);                             /* ui_draw.c dra
 /* (0.7, Jim 2026-12-08) the parts shown: off (the factory's), a song is one part and its sounds; the pages, the pick,
  * the pedal and the pads skip them (GLO > PLAY, kept in the setlist object's ext[5]) */
 static uint8_t lnp_parts_on;
-/* (0.7, Jim 2026-12-08: play at once) LIBRARY's KNOB 4, where SAVE stores the sound: 0..15 the song's sound n + 1,
- * LNP_LDST_USER a free user slot, 0xFF the song's sound the track plays; lnp_lconf: SAVE's question on screen */
-#define LNP_LDST_USER 16u                       /* (0.9, Jim 2026-12-08: 16 + k, user slot k, U01..U144 / U240) */
+/* (0.7, Jim 2026-12-08: play at once) LIBRARY's KNOB 4, where SAVE stores the sound: song k's sound n at k * 16 + n
+ * (1.1, Jim 2026-12-11: any song, MYAT01..16, CONV01..), LNP_LDST_USER + k user slot k, 0xFFFF the song's sound the
+ * track plays; lnp_lconf: SAVE's question on screen */
+#define LNP_LDST_USER (LNP_SONGS * LNP_SNDS)    /* (0.9, Jim 2026-12-08: user slot k, U01..U144 / U240) */
 #define LNP_LDST_END (LNP_LDST_USER + UP_SLOTS)
 static uint16_t lnp_ldest = 0xFFFFu;                   /* (1.0: 16 + 240 slots) */
 static uint8_t lnp_lconf;
 static void lnp_lib_col(void);
 static void lnp_ldst_knob(int32_t s);
+static void lnp_lib_store(void);
+static int lnp_ua_knob(uint32_t slot, int32_t steps);   /* (1.1) USER: KNOB 1 plays the slot (lnp_pages.c) */
 static int lnp_lib_box(void);
 static void lnp_graph_browse(void);                             /* (1.0, Jim 2026-12-09) LIBRARY: the list, its engine filter */
 static void lnp_lib_walk(int32_t s);
