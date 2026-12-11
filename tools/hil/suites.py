@@ -304,13 +304,13 @@ def t_test_unlock(c):
 
 @test("latency", needs=("test", "marks"))
 def t_latency(c):
-    """a part change over MIDI: from the message (ISR) to the UI's action and the audio side's switch (MARKS)"""
+    """a part change over MIDI: from the message (ISR) to the switch (MARKS: PART, or SONG with the parts hidden)"""
     unlock(c)
     to_rehearsal_stopped(c)
     to_show(c)
     press(c, "PLAY")
     c.t.wait(500)
-    lat, song0, songs = [], c.t.stats()["song"], False
+    lat, song0, songs, moves, shown = [], c.t.stats()["song"], False, 0, []
     for i in range(8):
         c.t.test(6)
         c.t.remote_button("LFO" if i % 2 == 0 else "ENV")
@@ -318,23 +318,31 @@ def t_latency(c):
         songs |= c.t.stats()["song"] != song0           # (1.0.1, DevOps: LFO then ENV comes back to the same song)
         r = c.t.test(6)
         mk = P.parse_marks(r[1]) if r and r[0] == 0 else []
-        tin = tact = None                     # (a tap acts on its release: from the last message before the action,
+        tin = tsw = tbt = None                # (a tap acts on its release: from the last message before the action,
         for m in mk:                          # the release's, not the press's; HW 2026-12-07, the Elite)
-            if m["type"] == "MIDI_IN":
+            if m["type"] == "MIDI_IN" and tsw is None:
                 tin = m["t_us"]
-            elif m["type"] in ("ACTION", "BUTTON") and tin is not None:   # (a pedal: ACTION; the remote: BUTTON)
-                tact = m["t_us"]
-                break
-        if tin is not None and tact is not None:
-            lat.append(P.us_diff(tin, tact) / 1000.0)          # (t_us wraps every ~179 s)
+            elif m["type"] in ("PART", "SONG") and tin is not None and tsw is None:
+                tsw = m["t_us"]               # (1.0.1, the FM-1's HIL: the switch itself. BUTTON is marked after
+            elif m["type"] in ("ACTION", "BUTTON") and tin is not None and tbt is None:   # the frame's drawing (lnp_poll),
+                tbt = m["t_us"]               # ~77 ms on the FM-1's 12 MHz screen: the action and its redraw)
+        if tin is not None and tsw is not None:
+            lat.append(P.us_diff(tin, tsw) / 1000.0)           # (t_us wraps every ~179 s)
+            moves += 1
+        elif tin is not None and tbt is not None:
+            shown.append(P.us_diff(tin, tbt) / 1000.0)
     press(c, "PLAY")                                    # (1.0, DevOps: the parts hidden, LFO / ENV change the song: the
                                                         # load is in the time; its own limit, and said)
     to_rehearsal_stopped(c)
+    if not lat and shown:                               # (a song of one part, PARTS on: FIRST / LAST PART only)
+        return WARN("no part or song to switch to (a song of one part?): the button and its screen %.1f ms mean, "
+                    "%.1f max (%d presses); load one with two or more" % (sum(shown) / len(shown), max(shown), len(shown)),
+                    shown_ms=shown)
     if not lat:
         return SKIP("no MARKS from this build")
     mx, lim = max(lat), LIMITS["latency_song_ms_max" if songs else "latency_ms_max"]
     return (PASS if mx <= lim else FAIL)(
-        "MIDI to action%s: max %.1f ms, mean %.1f ms (%d presses)" % (
+        "MIDI to the switch%s: max %.1f ms, mean %.1f ms (%d presses)" % (
             " (parts hidden: a song change, its load)" if songs else "", mx, sum(lat) / len(lat), len(lat)),
         latency_ms=lat)
 
