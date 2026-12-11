@@ -111,6 +111,11 @@ function fakeSupabase() {
   const opts = await p.locator("select.cmPick option").count();
   await p.selectOption("select.cmPick", "1"); await p.waitForTimeout(1500);
   t(opts > 1 && /Share "/.test(await p.textContent("#cmShare")) && await p.isHidden("input.cmName"), `the picker in Community (${opts - 1} sounds): the form opens, no name asked again`);
+  const t1 = await p.textContent("#cmShare h2");
+  await p.selectOption("select.cmPick", "2"); await p.waitForTimeout(1500);
+  const t2 = await p.textContent("#cmShare h2");
+  t(/ · \S/.test(t1) && t1 !== t2 && await p.isVisible("select.cmPick"), `QA W-1/W-2: the title says where the sound comes from (${t1}), the picker stays to change it (${t2})`);
+  t(!!(await p.getAttribute('input[type=search]', "title")) && !!(await p.locator("#main select").last().getAttribute("title")), "QA W-3: search and engine filter have help");
   await p.click("#cmShare >> text=Discard"); await p.waitForTimeout(300);
   // search
   await p.fill('input[type=search]', "chorus"); await p.press('input[type=search]', "Enter"); await p.waitForTimeout(800);

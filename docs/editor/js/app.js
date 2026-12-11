@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=f04529a5";
-import { Store } from "./store.js?v=f04529a5";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=f04529a5";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=f04529a5";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=f04529a5";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=f04529a5";
-import * as BK from "./backup.js?v=f04529a5";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName } from "./soundfile.js?v=f04529a5";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=f04529a5";
-import * as EX from "./examples.js?v=f04529a5";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=f04529a5";
-import { FM6 } from "./fm6.js?v=f04529a5";
+import { STR } from "./i18n.js?v=b19b5152";
+import { Store } from "./store.js?v=b19b5152";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=b19b5152";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=b19b5152";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=b19b5152";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=b19b5152";
+import * as BK from "./backup.js?v=b19b5152";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName } from "./soundfile.js?v=b19b5152";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=b19b5152";
+import * as EX from "./examples.js?v=b19b5152";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=b19b5152";
+import { FM6 } from "./fm6.js?v=b19b5152";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=f04529a5";
-import { Community, NOTES_MAX } from "./community.js?v=f04529a5";
+import { SoundEditor, groupsFor } from "./sound.js?v=b19b5152";
+import { Community, NOTES_MAX } from "./community.js?v=b19b5152";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.10.1";
+export const EDITOR_VERSION = "0.10.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -303,7 +303,7 @@ function soundsCard(s) {
       h("td", { class: "r" },
         h("button", { class: "small", disabled: !dev || open, title: dev ? T("tipEditSound") : T("soundNeedsDevice"), onclick: () => soundOpen(s, k) }, T("editSound")),
         h("button", { class: "small", title: T("exportSoundT"), onclick: () => exportSounds([songSoundOut(s, k)], d.name || engName(d)) }, T("exportSound")),
-      com.ready ? h("button", { class: "small", title: T("tipShare"), onclick: () => shareFrom(songSoundOut(s, k)) }, T("share")) : null,
+      com.ready ? h("button", { class: "small", title: T("tipShare"), onclick: () => shareFrom(songSoundOut(s, k), s.name || slotLabel(s.slot)) }, T("share")) : null,
         d.kind === 1 ? h("button", { class: "small", disabled: !dev || busy, title: T("toUserT"), onclick: () => songSoundToUser(s, k) }, T("toUser")) : null,
         h("button", { class: "small danger", disabled: open, title: T("deleteSound"), "aria-label": T("deleteSound"),
           onclick: () => { if (!confirm(T("deleteSoundQ", { n: k + 1, uses: u.length ? T("usedBy", { list: u.join(" ") }) : T("notUsed") }))) return; s.snd[k] = Object.assign(blankSound(0), { kind: 0, name: "", p: new Array(LNP.UP_PMAX).fill(0) }); render(); } }, "✕")));
@@ -866,7 +866,7 @@ function libraryTab() {
     h("td", { class: "n" }, uLabel(i)), h("td", {}, h("b", {}, r.name)), h("td", { class: "note" }, st.info.engines[r.engine] || "?"),
     h("td", { class: "r" },
       h("button", { class: "small", title: T("exportSoundT"), disabled: busy, onclick: () => exportSounds([recOut(r)], r.name) }, T("exportSound")),
-      com.ready ? h("button", { class: "small", title: T("tipShare"), disabled: busy, onclick: () => shareFrom(recOut(r)) }, T("share")) : null,
+      com.ready ? h("button", { class: "small", title: T("tipShare"), disabled: busy, onclick: () => shareFrom(recOut(r), "USER " + uLabel(users.recs.indexOf(r))) }, T("share")) : null,
       h("button", { class: "small danger", disabled: busy, title: T("deleteUser"), "aria-label": T("deleteUser"),
         onclick: () => { if (!confirm(T("deleteUserQ", { n: i + 1, name: r.name }))) return; const recs2 = users.recs.slice(); recs2[i] = null; writeUsers(recs2, "deleteUserOk", { n: i + 1 }); } }, "✕"))) : null).filter(Boolean);
   const audioPick = (k) => h("label", { class: "btn small ghost" + (busy ? " off" : ""), title: T("tipSmpUpload") }, h("span", {}, T(lib.smp[k].name ? "smpReplace" : "smpUpload")),
@@ -1123,33 +1123,33 @@ function cmRestore() {
 }
 const cmWhy = (e) => (/row-level security|violates/.test(e.message) ? T("cmRefused") : /duplicate key.*profiles/.test(e.message) ? T("cmNameTaken") : e.message);
 // a sound from a song or from USER, to share: its file made as Export makes it (what it uses, when the person says so)
-function shareFrom(d) {
+function shareFrom(d, from = "") {
   if (!com.ready) return;
   sq(async () => {
     const { f, out } = await buildSounds([d]);
-    cm.pending = { f, name: (d.name || engName(d) || "SOUND").trim(), engine: f.sounds[0].engine, needs: out[0].needs || [] };
+    cm.pending = { f, name: (d.name || engName(d) || "SOUND").trim(), engine: f.sounds[0].engine, needs: out[0].needs || [], from };
     cm.notes = ""; tab = "community"; render(); window.scrollTo(0, 0);
   });
 }
 // what can be shared from here (Marketing: without leaving the tab): the songs' sounds and the USER sounds read
 function cmSources() {
   const out = [];
-  st.songs.forEach((s, i) => { if (s.used) s.snd.forEach((d, k) => { if (d.kind) out.push({ g: s.name || `S${String(i + 1).padStart(2, "0")}`, label: d.name || engName(d), get: () => songSoundOut(s, k) }); }); });
-  if (users && users.recs) users.recs.forEach((r, i) => { if (r) out.push({ g: "USER", label: `${uLabel(i)} ${r.name}`, get: () => recOut(r) }); });
+  st.songs.forEach((s, i) => { if (s.used) s.snd.forEach((d, k) => { if (d.kind) out.push({ g: s.name || `S${String(i + 1).padStart(2, "0")}`, label: d.name || engName(d), get: () => songSoundOut(s, k), from: s.name || `S${String(i + 1).padStart(2, "0")}` }); }); });
+  if (users && users.recs) users.recs.forEach((r, i) => { if (r) out.push({ g: "USER", label: `${uLabel(i)} ${r.name}`, get: () => recOut(r), from: "USER " + uLabel(i) }); });
   return out;
 }
 function cmSourcePick() {
   const src = cmSources();
   if (!src.length) return null;
   const groups = [...new Set(src.map((x) => x.g))];
-  return h("select", { class: "cmPick", title: T("tipCmFrom"), disabled: cm.busy, onchange: (e) => { const x = src[+e.target.value]; if (x) shareFrom(x.get()); } },
+  return h("select", { class: "cmPick", title: T("tipCmFrom"), disabled: cm.busy, onchange: (e) => { const x = src[+e.target.value]; if (x) shareFrom(x.get(), x.from); } },
     h("option", { value: "" }, T("cmFrom")),
     ...groups.map((g) => h("optgroup", { label: g }, ...src.map((x, i) => (x.g === g ? h("option", { value: String(i) }, x.label) : null)).filter(Boolean))));
 }
 async function cmPick(f) {
   if (!f || f.format !== "livenperf-sound" || !Array.isArray(f.sounds) || !f.sounds.length) { sayK("badSound", null, "err"); return; }
   if (f.sounds.length > 1) { sayK("cmOneSound", null, "warn"); return; }
-  cm.pending = { f, name: f.sounds[0].name || "SOUND", engine: f.sounds[0].engine || "?", needs: f.sounds[0].needs || [] }; cm.notes = ""; render();
+  cm.pending = { f, name: f.sounds[0].name || "SOUND", engine: f.sounds[0].engine || "?", needs: f.sounds[0].needs || [], from: T("cmFromFile") }; cm.notes = ""; render();
 }
 async function cmShare() {
   const p = cm.pending, size = JSON.stringify(p.f).length, nm = (p.name || "").trim();
@@ -1183,7 +1183,8 @@ function communityTab() {
   // community name asked once inside the same form, one button
   const how = h("ol", { class: "cmHow" }, h("li", {}, T("cmHow1")), h("li", {}, T("cmHow2")), h("li", {}, T("cmHow3")));
   const form = p ? h("div", { class: "cmForm" },
-    h("p", { class: "note" }, p.engine + (p.needs.length ? " · " + T("exportNeeds", { list: p.needs.join(", ") }) : "")),
+    h("div", { class: "row" }, cmSourcePick(), h("span", { class: "note" }, T("cmOther"))),
+    h("p", { class: "note" }, (p.from ? T("cmFromWhere", { from: p.from }) + " · " : "") + p.engine + (p.needs.length ? " · " + T("exportNeeds", { list: p.needs.join(", ") }) : "")),
     h("label", { class: "f" }, h("span", {}, T("cmSoundName")), h("input", { type: "text", class: "cmSound", maxlength: 24, value: p.name, oninput: (e) => { p.name = e.target.value; } })),
     h("label", { class: "f" }, h("span", {}, T("cmNotes", { n: NOTES_MAX })), h("textarea", { rows: 3, maxlength: NOTES_MAX, value: cm.notes, oninput: (e) => { cm.notes = e.target.value; } })),
     me && !me.profile ? h("label", { class: "f" }, h("span", {}, T("cmPickName")), h("input", { type: "text", class: "cmName", maxlength: 24, value: cm.name, placeholder: T("cmNameEg"), oninput: (e) => { cm.name = e.target.value; } })) : null,
@@ -1193,11 +1194,11 @@ function communityTab() {
     : h("div", {}, me ? null : h("div", { class: "row" }, signIn),
       h("div", { class: "row" }, cmSourcePick(), soundFilePicker(T("cmPickFile"), cmPick, cm.busy, T("tipCmPick"))),
       h("p", { class: "note" }, T("cmOrShare")));
-  const shareCard = h("section", { class: "card", id: "cmShare" }, h("h2", {}, p ? T("cmShareThis", { name: p.name }) : T("cmShareTitle")), how, form);
+  const shareCard = h("section", { class: "card", id: "cmShare" }, h("h2", {}, p ? T("cmShareThis", { name: p.name }) + (p.from ? ` · ${p.from}` : "") : T("cmShareTitle")), how, form);
   const engines = [...new Set([...(st.info && st.info.engines ? st.info.engines : []), ...(cm.list || []).map((x) => x.engine)])].filter(Boolean);
   const search = h("div", { class: "row" },
-    h("input", { type: "search", placeholder: T("cmSearch"), value: cm.q, onchange: (e) => { cm.q = e.target.value; cmLoad(); } }),
-    sel([["", T("cmAllEngines")], ...engines.map((e) => [e, e])].map(([v, l], i) => [i, l]), Math.max(0, ["", ...engines].indexOf(cm.engine)), (i) => { cm.engine = ["", ...engines][i]; cmLoad(); }),
+    h("input", { type: "search", placeholder: T("cmSearch"), title: T("tipCmSearch"), value: cm.q, onchange: (e) => { cm.q = e.target.value; cmLoad(); } }),
+    sel([["", T("cmAllEngines")], ...engines.map((e) => [e, e])].map(([v, l], i) => [i, l]), Math.max(0, ["", ...engines].indexOf(cm.engine)), (i) => { cm.engine = ["", ...engines][i]; cmLoad(); }, { title: T("tipCmEngine") }),
     me ? h("label", { class: "f row" }, h("input", { type: "checkbox", checked: cm.mine, onchange: (e) => { cm.mine = e.target.checked; cmLoad(); } }), h("span", {}, T("cmMine"))) : null,
     me && me.admin ? h("label", { class: "f row" }, h("input", { type: "checkbox", checked: cm.hidden, onchange: (e) => { cm.hidden = e.target.checked; cmLoad(); } }), h("span", {}, T("cmHiddenOnly"))) : null);
   const mineOf = (x) => me && x.owner === me.user.id;
