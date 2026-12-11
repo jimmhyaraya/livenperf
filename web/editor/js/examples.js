@@ -14,9 +14,11 @@ export const DEFAULT_ON = ["PIANO"];                   // (PO: the set Jim's 16 
 export const boardKey = (board) => (board === 1 ? "smk" : "fm1");
 
 // the sets this unit can take, PIANO first, then the index's order
+// (Core's index: "slots" per board as USR numbers, {fm1: [1,2,3], smk: [1]}; here as slot indexes 0.. for this board)
 export function forBoard(index, board) {
   const key = boardKey(board);
-  const list = (Array.isArray(index) ? index : (index && index.sets) || []).filter((x) => !x.boards || x.boards.includes(key));
+  const list = (Array.isArray(index) ? index : (index && index.sets) || []).filter((x) => !x.boards || x.boards.includes(key))
+    .map((x) => (x.slots && !Array.isArray(x.slots) ? { ...x, slots: Array.isArray(x.slots[key]) ? x.slots[key].map((n) => n - 1) : undefined } : x));
   return list.sort((a, b) => (DEFAULT_ON.includes(b.name) ? 1 : 0) - (DEFAULT_ON.includes(a.name) ? 1 : 0));
 }
 

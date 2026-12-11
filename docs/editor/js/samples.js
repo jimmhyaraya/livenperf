@@ -3,7 +3,7 @@
 // browser decodes), mono, 22,050 Hz, peak-normalised, IMA ADPCM, the slot's header (eng_sample.c smp_user_hdr_t).
 // Taken from the SLOOP editor (web/editor.html, GPL-3.0, Leo Kuroshita / Felucca): imaEncode, parseWav, resample,
 // normalize, rootFromName, buildSlot. GPL only (not the dual-licensed core).
-import { crc32 } from "./proto.js?v=b19b5152";
+import { crc32 } from "./proto.js?v=08a4e907";
 export const SMP = { SLOT_SIZE: 0x14000, DATA_OFF: 512, RATE: 22050, HDR_LEN: 32 + 16 * 28, MAX_ZONES: 16 };
 SMP.MAX_DATA = SMP.SLOT_SIZE - SMP.DATA_OFF;
 const IMA_STEP = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88,

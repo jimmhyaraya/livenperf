@@ -166,7 +166,9 @@ async function exampleFiles() {
 (async () => {
   const browser = await chromium.launch();
   const EXF = await exampleFiles();
-  const sites = { base: site(base), all: site(allOn), off: site(offSmk), noted: site(noted), bad: site(badSha), ex: site(base, EXF.good), exBad: site(base, EXF.broken) };
+  const REAL = path.join(HERE, "..", "..", "docs", "samples", "examples");   // (Core's build, when present)
+  const real = fs.existsSync(path.join(REAL, "index.json")) ? { index: JSON.parse(fs.readFileSync(path.join(REAL, "index.json"))), files: Object.fromEntries(fs.readdirSync(REAL).filter((f) => f.endsWith(".bin")).map((f) => [f, fs.readFileSync(path.join(REAL, f))])) } : null;
+  const sites = { ...(real ? { real: site(base, real) } : {}), base: site(base), all: site(allOn), off: site(offSmk), noted: site(noted), bad: site(badSha), ex: site(base, EXF.good), exBad: site(base, EXF.broken) };
   const srv = {};
   for (const [k, d] of Object.entries(sites)) srv[k] = await serve(d);
   const url = (k, q = "") => `http://127.0.0.1:${srv[k].address().port}/index.html${q}`;
@@ -369,6 +371,19 @@ async function exampleFiles() {
     await page.click("#go");
     await page.waitForFunction(() => !document.getElementById("exResult").hidden, null, { timeout: 180000 });
     ok(/did not answer the editor/.test(await text(page, "#exResult")) && NEW("fm1").test(await text(page, "#result")), "no editor answer: said, the firmware stays installed");
+    await ctx.close();
+  }
+  if (real) {   /* Core's real example images (docs/samples/examples): PIANO, BASS and VIBES into a factory FM-1's 3 slots */
+    const { page, ctx } = await open("real", [{ ...FM1, identity: "FM-1_015", name: "FM-1", editor: { board: 0 } }]);
+    await connect(page);
+    await pick(page, "fm1");
+    ok(/^PIANO/.test(await text(page, "#exList")) && await page.isChecked("#exList input[value=piano]"), `real index: ${real.index.length} sets, PIANO first and ticked`);
+    await page.check("#exList input[value=bass]"); await page.check("#exList input[value=vibes]");
+    await page.click("#go");
+    await page.waitForFunction(() => !document.getElementById("exResult").hidden, null, { timeout: 240000 });
+    const r = await text(page, "#exResult");
+    const slots = await page.evaluate(() => [32, 33, 34].map((id) => { const o = window.__units[0].mockDev.objs.get(id); return o && o.length ? String.fromCharCode(...o.subarray(8, 16)).replace(/\0+$/, "") : ""; }));
+    ok(["PIANO", "BASS", "VIBES"].every((n) => slots.includes(n) && new RegExp(n + ": written on USR").test(r)), `real images written and accepted by the unit's checks (header, zones, CRC): ${slots.join("/")}`);
     await ctx.close();
   }
   {   /* no unit */
