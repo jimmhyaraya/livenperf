@@ -8,14 +8,14 @@ A setlist, songs with their own sounds and a SHOW mode: the keyboard as an instr
 <p align="center">
 <a href="https://livenperf.jimmhy.band/"><b>Site</b></a> ·
 <a href="https://livenperf.jimmhy.band/emu/"><b>Try it in the emulator</b></a> ·
-<a href="https://livenperf.jimmhy.band/install/">Installer (beta)</a> ·
+<a href="https://livenperf.jimmhy.band/install/">Installer</a> ·
 <a href="https://livenperf.jimmhy.band/manual/">Manual (EN)</a> ·
 <a href="https://livenperf.jimmhy.band/manual/es/">Manual (ES)</a> ·
 <a href="https://livenperf.jimmhy.band/editor/">Web editor</a>
 </p>
 
 > [!IMPORTANT]
-> **Public beta.** LIVEnPERF 0.8 is open to beta testers on the FM-1, the SMK-37 Pro and the SMK-37 Elite. It is unofficial firmware, installed at your own risk.
+> **LIVEnPERF 1.0.1 is a stable release** for the FM-1, the SMK-37 Pro and the SMK-37 Elite. It is unofficial firmware, installed at your own risk.
 > With the unit connected from start to finish, the 7 installations done on the Pro and the Elite all finished well; the one failure came from unplugging the keyboard halfway through writing. Keep the unit connected until the installer says it has finished. On the SMK-37 Pro and Elite, when installing 0.8 or later (from any earlier LIVEnPERF version), if the installation is interrupted, the keyboard starts in update mode the next time it is switched on: run the installation again to finish it (tested on the Pro). The rescue cable remains the last resort.
 > It is recommended to have a rescue cable at hand (a Seeed XIAO RP2040 with [FM-1 Transporter](https://github.com/kurogedelic/FM-1-transporter)). The manual explains [how to recover a unit](https://livenperf.jimmhy.band/manual/#recovery).
 > Bug reports are welcome in [Issues](https://github.com/jimmhyaraya/livenperf/issues).
@@ -39,7 +39,7 @@ Everything is described in the [manual](https://livenperf.jimmhy.band/manual/), 
 
 ## Status
 
-Version 0.8 is a public beta. It has been tested in the emulator and on real SMK-37 Pro and Elite units (installation, latency, pads, faders and pressure). Installing is described step by step in the [manual](https://livenperf.jimmhy.band/manual/#install).
+Version 1.0.1 is a stable release. It has been tested in the emulator and on real FM-1, SMK-37 Pro and SMK-37 Elite units (installation, latency, pads, faders, pressure and battery), including automatic hardware tests on the three models. Installing is described step by step in the [manual](https://livenperf.jimmhy.band/manual/#install).
 
 ## Credits and license
 
