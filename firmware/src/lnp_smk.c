@@ -323,7 +323,7 @@ UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
         }
         if (i >= NTRK) {
             if ((hits >> p) & 1u)
-                p < 14u ? lnp_snd_step(p == 12u ? -1 : 1) : lnp_step(p == 14u ? -1 : 1);
+                p < 14u ? lnp_snd_step(p == 12u ? -1 : 1) : lnp_song_dir(p == 14u ? -1 : 1);   /* (1.1.2: as EDIT / GLO) */
             continue;
         }
         if ((hits >> p) & 1u) {
@@ -502,6 +502,9 @@ static const char *const LNP_FTN[NTRK + 1u] = {"SEL", "T1", "T2", "T3", "DR"};
 #define LNP_FD_DB 3                                      /* the dead band, and how near counts as caught */
 _Static_assert(NTRK + 1u == 5u && LNP_FD_CPRM == 27u, "lnp_song.c: the codes' tracks");
 static uint8_t lnp_fsel, lnp_fcaught, lnp_fok, lnp_fbtn;
+static uint8_t lnp_fcombo;                               /* (1.2) FADER BANK held: 1 KNOB BANK just before, 2 the mode done */
+static uint32_t lnp_kb_t;                                /* KNOB BANK last seen down (fm1_ms | 1; 0 never) */
+#define LNP_BANK_TOL 150u
 static uint8_t lnp_fprev[4], lnp_flast[4];
 static uint32_t lnp_fsig, lnp_fmsg, lnp_fquiet;            /* (quiet: until then nothing read; TEST's fader let go) */
 
@@ -660,19 +663,29 @@ UI_SMALL static void lnp_faders(void)
         lnp_fquiet = 0, lnp_fsig = ~0u;
     }
     kb = (fm1_in.buttons >> SMK_BTN_KNOB_BANK) & 1u, fb = (fm1_in.buttons >> SMK_BTN_FADER_BANK) & 1u;
+    /* (1.2, Jim on the Elite: the two together were easy to miss) KNOB BANK + FADER BANK in any order: KNOB BANK down
+     * at any time FADER BANK is held, or let go less than LNP_BANK_TOL ms before it went down, is the pads' mode (once
+     * a hold); FADER BANK alone toggles the faders' bank when let go, only if it made no pads' mode */
+    if (kb)
+        lnp_kb_t = fm1_ms | 1u;
     e = fb & ~lnp_fbtn;
-    lnp_fbtn = (uint8_t)fb;
-    if (e && !kb) {                                      /* FADER BANK: A <-> B */
-        lnp_fbank ^= 1u;
-        ui_message(lnp_fbank ? "FADERS B" : "FADERS A");
-        ui.force = 1;
-    } else if (e) {                                      /* KNOB BANK + FADER BANK: the pads STAGE -> PLAY -> SOUNDS */
+    if (e)
+        lnp_fcombo = (uint8_t)(lnp_kb_t && fm1_ms - lnp_kb_t < LNP_BANK_TOL ? 1u : 0u);
+    if (fb && kb)
+        e = 1u;
+    if (fb && e && lnp_fcombo != 2u && (kb || lnp_fcombo == 1u)) {   /* KNOB BANK + FADER BANK: STAGE -> PLAY -> SOUNDS */
         static const char *const M[4] = {"PADS: STAGE", "PADS: PLAY", "PADS: SOUNDS", "PADS: SONG+TRACKS"};
+        lnp_fcombo = 2u;
         lnp_smk_play = (uint8_t)((lnp_smk_play + 1u) % 4u);   /* (1.1: SONG + TRACKS) */
         ui_message(M[lnp_smk_play]);
         lnp_set_touch();                                 /* (0.7: remembered, the setlist's ext[6]) */
         ui.force = 1;
+    } else if (!fb && lnp_fbtn && lnp_fcombo != 2u) {    /* FADER BANK let go, alone: A <-> B */
+        lnp_fbank ^= 1u;
+        ui_message(lnp_fbank ? "FADERS B" : "FADERS A");
+        ui.force = 1;
     }
+    lnp_fbtn = (uint8_t)fb;
     {   /* (0.9.1, Jim 2026-12-09) < and > (over OCTAVE- / +): on STAGE and in Show the previous / next song, elsewhere
          * the page (a SELECT step); BUTTON MAP: SONGS, PAGES or OFF instead, and a function taught to them wins */
         static uint8_t lr0;
@@ -683,7 +696,7 @@ UI_SMALL static void lnp_faders(void)
             if (!((e >> b) & 1u) || panel_btn_of(SMK_BTN_LEFT + b) != NB)
                 continue;
             if (m == 1u || (m == 0u && (lnp_stage || lnp_show))) {
-                lnp_step(b ? 1 : -1);
+                lnp_song_dir(b ? 1 : -1);                /* (1.1.2: < > as GLOBE / BT, one side whichever) */
                 lnp_show_list = 0;
             } else {
                 fm1_irq_off();

@@ -63,6 +63,7 @@ seq.c         (after ly_lock)     #include "lnp_seq.h"          the sequencer's 
 seq.c         layer_buttons       & ~lnp_ly_mask()              layers whose hold is off only tap (UX v0.2)
 seq.c         arp_list            lnp_on_arp_list()             ARP PAT: the recorded notes (6.3)
 seq.c         arp_tick            lnp_on_arp_tick()             ARP PAT: notes, ties and rests on the grid
+seq.c         arp_tick            lnp_on_arp_new()              ENTRY ON THE 1: a chord's arp waits for the 1 (1.2)
 seq.c         input_on            lnp_on_input()                PAT recording; HOLD TGL (6.2)
 seq.c         key_down            lnp_on_key_down()             LINK: the linked tracks play too (6.4)
 seq.c         key_up              lnp_on_key_up()               LINK: their notes end

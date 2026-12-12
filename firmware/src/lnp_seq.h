@@ -174,6 +174,12 @@ static int32_t lnp_on_enc(uint32_t role);
 /* the hooks: one call each in seq.c (UPSTREAM.txt lists where) */
 static uint32_t lnp_on_arp_list(const track_t *t, uint32_t *list, uint32_t *cnt);
 static int lnp_on_arp_tick(track_t *t, uint32_t slen);
+static void lnp_on_arp_new(const track_t *t);
+/* (1.2, Jim 2026-12-12) ENTRY ON THE 1: tracks 1..3 whose sound has it (bit t; lnp_midi.c lnp_qpoll keeps it); a chord
+ * on one while playing starts its arp / PAT on the bar's next 1 (within an eighth after a 1: on that one, now) */
+static volatile uint8_t lnp_arp_bar;
+static uint32_t lnp_arp_at[3];
+#define LNP_ARP_GRACE 2u                                /* (sixteenths after the 1: an eighth, Jim) */
 static int lnp_on_input(track_t *t, uint32_t note, uint32_t vel);
 static void lnp_on_key_down(uint32_t k, uint32_t sel);
 static void lnp_on_key_up(uint32_t k);
