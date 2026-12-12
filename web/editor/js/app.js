@@ -7,7 +7,7 @@ import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE,
 import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js";
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 import * as BK from "./backup.js";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName } from "./soundfile.js";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js";
 import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js";
 import * as EX from "./examples.js";
 import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js";
@@ -17,7 +17,7 @@ import { SoundEditor, groupsFor } from "./sound.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.11.1";
+export const EDITOR_VERSION = "0.11.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -246,14 +246,14 @@ function songCard() {
 // (0.7) a song's sound 8..16, by reference: "9 FM6 #12" (a factory preset) or "10 USER 3 PADNAME"; null when empty
 function refName(r, i) {
   if (!r || !r.kind) return null;
-  if (r.kind === LNP.REF_FAC) return `${i + 1} ${(st.info && st.info.engines && st.info.engines[r.a]) || "ENG " + r.a} #${r.b + 1}`;
+  if (r.kind === LNP.REF_FAC) return `${i + 1} ${(st.info && st.info.engines && engineLabel(st.info, r.a)) || "ENG " + r.a} #${r.b + 1}`;
   const u = users && users.recs && users.recs[r.a];
   return `${i + 1} ${uLabel(r.a)}${u && u.name ? " " + u.name : ""}`;
 }
 function soundName(s, i) {
   const d = s.snd[i];
   if (!d || d.kind === 0) return null;
-  const eng = d.kind === 2 ? T("drums") : st.info && st.info.engines[d.engine] ? st.info.engines[d.engine] : "ENG " + d.engine;
+  const eng = d.kind === 2 ? T("drums") : st.info && st.info.engines[d.engine] ? engineLabel(st.info, d.engine) : "ENG " + d.engine;
   return `${i + 1} ${d.name || eng}`;
 }
 // ------------------------------------------------------------- sounds ---
@@ -265,7 +265,7 @@ const sq = (f) => (sedQ = sedQ.then(f).catch((e) => { console.error(e); if (sed)
 const usesOf = (slot, k) => (st.songs[slot].snd[k].kind === 2                // (the drums: every part with the drums on)
   ? st.setobj.scn[slot].flatMap((c, j) => (c.used && c.drum ? [`P${j + 1}`] : []))
   : st.setobj.scn[slot].flatMap((c, j) => (c.used ? c.snd.map((x, t) => (x === k ? `P${j + 1}·T${t + 1}` : null)).filter(Boolean) : [])));
-const engName = (d) => (d.kind === 2 ? T("drums") : (st.info && st.info.engines[d.engine]) || "ENG " + d.engine);
+const engName = (d) => (d.kind === 2 ? T("drums") : (st.info && engineLabel(st.info, d.engine)) || "ENG " + d.engine);
 const blankSound = (kind) => { const p = new Array(LNP.UP_PMAX).fill(0); p[0] = 104; return { kind, engine: kind === 2 ? 12 : 0, preset: 0, user: 0, name: kind === 2 ? "DRUMS" : "", p }; };
 function editorFor() {
   if (!sedCache || sedCache.dev !== dev) sedCache = { dev, se: new SoundEditor(dev.rq, st.info) };
@@ -401,7 +401,7 @@ function soundEditor(s) {
     h("p", { class: "note live" }, T("soundLive", { t: sed.t === 3 ? T("drums") : sed.t + 1 })),
     h("div", { class: "row" },
       h("label", { class: "f" }, h("span", {}, T("name")), h("input", { type: "text", maxLength: 8, value: d.name, oninput: (e) => { d.name = cleanName(e.target.value, 8); touched(); }, onchange: (e) => { e.target.value = d.name; renderLists(); } })),
-      d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("engine")), sel(st.info.engines.map((n, i) => [i, n]), d.engine, (e) => pick(e, 0))) : null,
+      d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("engine")), sel(engineChoices(st.info, d.engine), d.engine, (e) => pick(e, 0))) : null,
       d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("preset")), sel(sed.names.list.map((n, i) => [i, n]), d.preset, (p) => pick(d.engine, p))) : null,
       d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("playsOn")), sel([0, 1, 2].map((t) => [t, T("track", { n: t + 1 })]), sed.t, (t) => { const k = sed.k; sq(async () => { await soundClose1(); }); soundOpen(s, k, false, t); })) : null),
     groups.map(([title, ids]) => { const c = ids.flatMap((id) => ctl(id) || []); return c.length ? h("fieldset", { class: "pg" }, h("legend", {}, title), c) : null; }),
@@ -572,7 +572,7 @@ function helpTab() {
 // of its unit (a USR sample, an FM6 bank patch) can travel with it, and goes to the slot the person picks on import
 const fileSafe = (n) => String(n || "sound").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9 _-]/g, "").trim().replace(/ +/g, "-") || "sound";
 const SHARED_ENG = new Set(["SAMPLE", "GRAIN", "SLICE", "FM6", "DRUM"]);
-const engOf = (d) => (d.kind === 2 ? "DRUM" : (st.info && st.info.engines[d.engine]) || "");
+const engOf = (d) => (d.kind === 2 ? "DRUM" : (st.info && engineLabel(st.info, d.engine)) || "");
 function download(bytes, name, type = "application/octet-stream") {
   const a = h("a", { href: URL.createObjectURL(new Blob([bytes], { type })), download: name });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -932,7 +932,7 @@ function libraryTab() {
   const sel = users.sel, used = users.recs.filter(Boolean).length;
   const rows = users.recs.map((r, i) => r ? h("tr", {},
     h("td", { class: "c" }, h("input", { type: "checkbox", checked: sel.has(i), onchange: (e) => { e.target.checked ? sel.add(i) : sel.delete(i); render(); } })),
-    h("td", { class: "n" }, uLabel(i)), h("td", {}, h("b", {}, r.name)), h("td", { class: "note" }, st.info.engines[r.engine] || "?"),
+    h("td", { class: "n" }, uLabel(i)), h("td", {}, h("b", {}, r.name)), h("td", { class: "note" }, engineLabel(st.info, r.engine) || "?"),
     h("td", { class: "r" },
       h("button", { class: "small", title: T("exportSoundT"), disabled: busy, onclick: () => exportSounds([recOut(r)], r.name) }, T("exportSound")),
       com.ready ? h("button", { class: "small", title: T("tipShare"), disabled: busy, onclick: () => shareFrom(recOut(r), "USER " + uLabel(users.recs.indexOf(r))) }, T("share")) : null,
@@ -1265,7 +1265,7 @@ function communityTab() {
       h("div", { class: "row" }, cmSourcePick(), soundFilePicker(T("cmPickFile"), cmPick, cm.busy, T("tipCmPick"))),
       h("p", { class: "note" }, T("cmOrShare")));
   const shareCard = h("section", { class: "card", id: "cmShare" }, h("h2", {}, p ? T("cmShareThis", { name: p.name }) + (p.from ? ` · ${p.from}` : "") : T("cmShareTitle")), how, form);
-  const engines = [...new Set([...(st.info && st.info.engines ? st.info.engines : []), ...(cm.list || []).map((x) => x.engine)])].filter(Boolean);
+  const engines = [...new Set([...(st.info && st.info.engines ? engineChoices(st.info).map(([, n]) => n) : []), ...(cm.list || []).map((x) => x.engine)])].filter((n) => n && n !== "-");
   const search = h("div", { class: "row" },
     h("input", { type: "search", placeholder: T("cmSearch"), title: T("tipCmSearch"), value: cm.q, onchange: (e) => { cm.q = e.target.value; cmLoad(); } }),
     sel([["", T("cmAllEngines")], ...engines.map((e) => [e, e])].map(([v, l], i) => [i, l]), Math.max(0, ["", ...engines].indexOf(cm.engine)), (i) => { cm.engine = ["", ...engines][i]; cmLoad(); }, { title: T("tipCmEngine") }),

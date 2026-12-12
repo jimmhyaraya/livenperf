@@ -334,6 +334,16 @@ await t("sounds to share: a song's sound and USER presets out to a file and back
   assert.throws(() => SF.readSoundFile({ format: "x" }, info), /badSound/);
   const odd = SF.readSoundFile({ ...f, sounds: [{ ...f.sounds[0], engine: "THEREMIN" }, { ...f.sounds[0], p: [1, 2] }] }, info);
   assert.equal(odd.sounds.length, 0); assert.deepEqual(odd.warnings.map((w) => w[0]), ["soundNoEngine", "soundBad"]);
+  // 1.1 (Core 3a0eb69): DIGITAL/TRIO/GRAIN retired ("-"), LOFI's place is CHIP; old files still land, a "-" never offered
+  const E10 = ["ANALOG", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "FM6", "PHYS", "NOISE"];
+  const E11 = ["ANALOG", "-", "PHASE", "CHIP", "SAMPLE", "VOICE", "-", "WHEEL", "-", "FM6", "PHYS", "NOISE", "LADDER", "POLYMOD", "DCO", "ACID", "STRINGS", "TINE", "CLAV"];
+  const i11 = { ...info, engines: E11, nengines: E11.length }, i10 = { ...info, engines: E10, nengines: E10.length };
+  const as = (eng, inf) => SF.readSoundFile({ ...f, sounds: [{ ...f.sounds[0], engine: eng }] }, inf).sounds.map((d) => [d.engine, d.engineName])[0];
+  assert.deepEqual([as("LOFI", i11), as("TRIO", i11), as("DIGITAL", i11), as("GRAIN", i11), as("TINE", i11)], [[3, "CHIP"], [6, "TRIO"], [1, "DIGITAL"], [8, "GRAIN"], [17, "TINE"]]);
+  assert.deepEqual([as("CHIP", i10), as("TRIO", i10)], [[3, "LOFI"], [6, "TRIO"]]);
+  assert.equal(SF.readSoundFile({ ...f, sounds: [{ ...f.sounds[0], engine: "-" }] }, i11).sounds.length, 0);
+  assert.equal(SF.soundFile([{ name: "OLD", kind: 1, engine: 6, np: 72, p: r.sounds[0].p }], i11).sounds[0].engine, "TRIO");
+  assert.ok(!SF.engineChoices(i11).some(([, n]) => ["-", "DIGITAL", "TRIO", "GRAIN"].includes(n)) && SF.engineChoices(i11, 6).some(([i, n]) => i === 6 && n === "TRIO"));
   // USER presets: two banks, written and read back through BK_* (empty banks on a fresh unit)
   const items = await bkList(rq); assert.equal(items.find((x) => x.id === 6).len, 0);
   const recs = Array.from({ length: 16 }, () => null);

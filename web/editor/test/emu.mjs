@@ -253,6 +253,8 @@ await t("library: an audio file to USR2 (SMP_*), a DX7 bank to the FM6 bank (obj
   await bkWrite(rq, 8, FM6.bankObj(slots)); run(200);
   const b8 = FM6.bankUnobj(await bkRead(rq, (await bkList(rq)).find((o) => o.id === 8)));
   assert.equal(FM6.name(FM6.unpack(b8[0])), "TINE EP"); assert.equal(FM6.name(FM6.unpack(b8[4])), "WOOD BARS"); assert.equal(b8[1], null);
+  // (1.1, da3dee4: a SAMPLE sound whose set is not installed plays FM6 TINE EP: PIANO's example in USR1 for preset 0)
+  await smpWrite(rq, 0, slotImage("PIANO", x, { root: 60 }).img); run(200);
   // the unit's own names: SAMPLE's SET on USR2 and FM6's PTCH on B5 are links
   const se = new SoundEditor(rq, info), E = info.pe0;
   const sm = info.engines.indexOf("SAMPLE"), fm = info.engines.indexOf("FM6");

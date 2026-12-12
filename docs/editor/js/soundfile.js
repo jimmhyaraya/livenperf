@@ -11,7 +11,7 @@
 //            seq?: {note: [16], flags: [16]} (a user preset's), needs?: ["USR1", "FM6 bank", "SYN kits"...],
 //            attach?: [{type: "sample" | "fm6", from: "USR1" | "B3", id, value, data (base64)}] (what it uses, with it) }
 // A value the target firmware lacks takes its default; one it has more of is left out (said in the warnings).
-import { LNP, P_AT, P_AT_DEF } from "./format.js?v=d701c8a7";
+import { LNP, P_AT, P_AT_DEF } from "./format.js?v=829fc6f7";
 
 export const SOUND_FORMAT = "livenperf-sound", SOUND_VERSION = 1;
 export const UP = { MAGIC: 0x31425055, RSIZE: 192, NSLOT: 16, BANK: 8 + 16 * 192, SLOTS: 32, USED: 0xA5, VER: 1, PMAX: 72, OBJ0: 6 };
@@ -114,10 +114,31 @@ export const upName = (s) => {
   return n || "SOUND";
 };
 
+// ---- engines retired in 1.1 (Core 3a0eb69): their places stay, named "-" (DIGITAL 1, TRIO 6, GRAIN 8); LOFI's place 3
+// is CHIP (LOFI + TRIO). The unit turns a sound of a retired engine into a factory one when it loads it (lnp_retired)
+export const RETIRED = { 1: "DIGITAL", 3: "LOFI", 6: "TRIO", 8: "GRAIN" };
+const isRetired = (info, i) => (info.engines || [])[i] === "-";
+// the name to show and to write in a file: a "-" place by its old name
+export const engineLabel = (info, i) => { const n = (info.engines || [])[i]; return n === "-" ? RETIRED[i] || "-" : n; };
+// the engines to offer: no retired place, except the one a sound is on (keep)
+export const engineChoices = (info, keep = -1) => (info.engines || []).map((n, i) => [i, engineLabel(info, i)]).filter(([i]) => !isRetired(info, i) || i === keep);
+// an engine name from a file -> its index here (-1 when none): LOFI <-> CHIP at place 3; DIGITAL/TRIO/GRAIN on their old
+// place when 1.1 shows it as "-" (the unit converts the sound when it loads it)
+export function engineIndex(info, name) {
+  const e = info.engines || [], n = String(name), i = e.indexOf(n);
+  if (i >= 0 && n !== "-") return i;
+  for (const [k, old] of Object.entries(RETIRED)) {
+    const j = Number(k);
+    if (old === n && (e[j] === "-" || (n === "LOFI" && e[j] === "CHIP"))) return j;
+    if (n === "CHIP" && old === "LOFI" && e[j] === "LOFI") return j;
+  }
+  return -1;
+}
+
 // ---- the file
 // sounds: [{name, kind, engine (index), np, p, pat?, seq?, needs?}]; info: the unit's INFO (engine names)
 export function soundFile(sounds, info) {
-  const eng = (d) => (d.kind === 2 ? "DRUM" : (info.engines || [])[d.engine] || "E" + d.engine);
+  const eng = (d) => (d.kind === 2 ? "DRUM" : engineLabel(info, d.engine) || "E" + d.engine);
   return { format: SOUND_FORMAT, version: SOUND_VERSION,
     from: { firmware: info.version || "", board: info.board || 0, pcount: info.pcount, pe0: info.pe0 },
     sounds: sounds.map((d) => ({ name: d.name || "", kind: d.kind, engine: eng(d), np: d.np, p: d.p.slice(0, d.np),
@@ -135,7 +156,7 @@ export function readSoundFile(f, info) {
     const kind = x && x.kind === 2 ? 2 : x && x.kind === 1 ? 1 : 0;
     const np = x && Number.isInteger(x.np) ? x.np : 0;
     if (!kind || np < 9 || np > LNP.UP_PMAX || !Array.isArray(x.p) || x.p.length !== np || !x.p.every(Number.isInteger)) { warnings.push(["soundBad", { name: (x && x.name) || "?" }]); continue; }
-    const engine = kind === 2 ? info.nengines : (info.engines || []).indexOf(String(x.engine));
+    const engine = kind === 2 ? info.nengines : engineIndex(info, x.engine);
     if (engine < 0) { warnings.push(["soundNoEngine", { name: x.name || "?", engine: x.engine }]); continue; }
     if (np > np2) warnings.push(["soundNewerParams", { name: x.name || "?" }]);
     const pat = Array.isArray(x.pat) ? x.pat.filter((b) => Number.isInteger(b) && b >= 0 && b < 256 && (b < 128 || b & 63)).slice(0, LNP.ARP_PATN) : [];
@@ -144,7 +165,7 @@ export function readSoundFile(f, info) {
     const attach = Array.isArray(x.attach) ? x.attach.filter((a) => a && (a.type === "sample" ? /^USR\d$/.test(a.from) : a.type === "fm6" && /^B\d+$/.test(a.from))
       && Number.isInteger(a.id) && a.id >= np - 8 && a.id < np && Number.isInteger(a.value) && typeof a.data === "string").map((a) => ({ ...a, id: a.id - np + np2 })) : [];
     sounds.push({ name: String(x.name || "").slice(0, 12), kind, engine, np: np2, p: mapByCount(x.p, np, np2), pat, seq, needs, attach,
-      engineName: kind === 2 ? "DRUM" : info.engines[engine] });
+      engineName: kind === 2 ? "DRUM" : engineLabel(info, engine) });
   }
   if (f.from && f.from.board === 1 && !info.board && sounds.some((d) => d.kind === 1 && d.p[P_AT] !== P_AT_DEF && np2 > P_AT))
     warnings.push(["soundPressure", {}]);
