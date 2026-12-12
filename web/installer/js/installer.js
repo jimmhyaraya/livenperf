@@ -61,6 +61,7 @@ const T = {
     done: (id) => `Done: the unit runs ${id}. You can unplug it.`,
     doneEx: (id) => `Done: the unit runs ${id}. Now the example samples: keep it connected.`,
     exOn: "Install examples (samples and FM6 voices)",
+    exOff: "Without the example samples, the SAMPLE sounds that use them (PIANO for GRAND PNO) play TINE EP and say NOT INSTALLED until you add them in the editor (Library).",
     exNote: "The factory recordings that some presets play (PIANO for GRAND PNO). They go after the firmware, only into empty sample slots: a sample already on the unit is never replaced. The FM6 voices are LIVEnPERF's own, for the FM6 bank's empty B slots: a voice already there is never replaced. You can also add them later in the editor (Library).",
     busyEx: "Writing the example samples. Do not unplug the unit or close this tab.",
     exWrite: (p) => `Writing the example samples… ${p}%`,
@@ -140,6 +141,7 @@ const T = {
     done: (id) => `Listo: el equipo tiene ${id}. Ya puedes desconectarlo.`,
     doneEx: (id) => `Listo: el equipo tiene ${id}. Ahora los samples de ejemplo: mantenlo conectado.`,
     exOn: "Instalar ejemplos (samples y voces FM6)",
+    exOff: "Sin los samples de ejemplo, los sonidos SAMPLE que los usan (PIANO para GRAND PNO) suenan como TINE EP y dicen NOT INSTALLED hasta que los agregues en el editor (Library).",
     exNote: "Las grabaciones de fábrica que tocan algunos presets (PIANO para GRAND PNO). Se escriben después del firmware y solo en espacios de sample vacíos: nunca se reemplaza un sample que ya esté en el equipo. Las voces FM6 son propias de LIVEnPERF y van a los espacios B vacíos del banco FM6: nunca se reemplaza una voz que ya esté ahí. También puedes agregarlos después en el editor (Library).",
     busyEx: "Escribiendo los samples de ejemplo. No desconectes el equipo ni cierres esta pestaña.",
     exWrite: (p) => `Escribiendo los samples de ejemplo… ${p}%`,
@@ -464,6 +466,7 @@ function renderEx() {
   $("exBox").hidden = !sets.length && !(chosen && fm6Voices);
   $("exOn").disabled = writing;
   list.hidden = !$("exOn").checked;
+  $("exOff").hidden = $("exOn").checked || !sets.length;   // (DevOps, Elite: from 1.0.1 without them, SAMPLE sounds fall back to TINE EP)
   list.textContent = "";
   for (const x of sets) {
     const lab = document.createElement("label"), c = document.createElement("input"), sm = document.createElement("small");

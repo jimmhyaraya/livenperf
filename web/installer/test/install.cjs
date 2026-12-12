@@ -356,8 +356,9 @@ async function exampleFiles() {
   {   /* example samples unticked: the editor protocol never used */
     const { page, ctx } = await open("ex", [{ ...FM1, identity: "FM-1_909", name: "FM-1", editor: { board: 0 } }]);
     await connect(page);
+    ok(await page.isChecked("#exOn") && await page.isHidden("#exOff"), "updating a LIVEnPERF unit (FM-1_909): examples ticked by default, no warning");
     await page.uncheck("#exOn");
-    ok(await page.isHidden("#exList"), "'Install example samples' off: the list hidden");
+    ok(await page.isHidden("#exList") && /play TINE EP and say NOT INSTALLED/.test(await text(page, "#exOff")) && await page.isVisible("#exOff"), "'Install examples' off: the list hidden, the TINE EP / NOT INSTALLED warning shown");
     await page.click("#go");
     await finish(page);
     await page.waitForTimeout(500);
