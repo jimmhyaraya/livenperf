@@ -16,7 +16,7 @@ A setlist, songs with their own sounds and a SHOW mode: the keyboard as an instr
 
 > [!IMPORTANT]
 > **LIVEnPERF 1.0.1 is a stable release** for the FM-1, the SMK-37 Pro and the SMK-37 Elite. It is unofficial firmware, installed at your own risk.
-> With the unit connected from start to finish, the 7 installations done on the Pro and the Elite all finished well; the one failure came from unplugging the keyboard halfway through writing. Keep the unit connected until the installer says it has finished. On the SMK-37 Pro and Elite, when installing 0.8 or later (from any earlier LIVEnPERF version), if the installation is interrupted, the keyboard starts in update mode the next time it is switched on: run the installation again to finish it (tested on the Pro). The rescue cable remains the last resort.
+> With the unit connected from start to finish, the installations done on the FM-1, the Pro and the Elite have all finished well; the one failure came from unplugging the keyboard halfway through writing. Keep the unit connected until the installer says it has finished. On the SMK-37 Pro and Elite, when installing 0.8 or later (from any earlier LIVEnPERF version), if the installation is interrupted, the keyboard starts in update mode the next time it is switched on: run the installation again to finish it (tested on the Pro). The rescue cable remains the last resort.
 > It is recommended to have a rescue cable at hand (a Seeed XIAO RP2040 with [FM-1 Transporter](https://github.com/kurogedelic/FM-1-transporter)). The manual explains [how to recover a unit](https://livenperf.jimmhy.band/manual/#recovery).
 > Bug reports are welcome in [Issues](https://github.com/jimmhyaraya/livenperf/issues).
 
