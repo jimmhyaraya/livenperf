@@ -270,7 +270,8 @@ UI_SMALL static void lnp_smk_snd_leds(void)
 }
 /* (1.1, Jim 2026-12-11) SONG + TRACKS: the top row the set's songs in their colours (as STAGE without parts), the
  * bottom the tracks T1 T2 T3 DR (a tap selects, held LNP_SMK_HOLD ms mutes or unmutes) and the selected track's sound
- * - and + (lnp_snd_step: ENTRY BAR waits for the 1); 15 and 16 unlit */
+ * - and + (lnp_snd_step: ENTRY BAR waits for the 1); 15 and 16 the song before and after in the set (lnp_step, Jim
+ * 2026-12-12) */
 #define LNP_SMK_HOLD 500u
 static uint32_t lnp_smk_t0[NTRK];
 static uint8_t lnp_smk_hm;                               /* (a track pad held long: its mute done) */
@@ -293,8 +294,14 @@ UI_SMALL static void lnp_smk_st_leds(void)
     lnp_smk_565(LNP_SCOL[lnp_cur != LNP_NONE ? lnp_song_col(lnp_cur) : 0u], c);
     for (p = 12u; p < 14u; p++)
         lnp_smk_dim(p, c, fm1_in.pad_st[p] & 0x80u ? 0u : 3u);
-    padled_set(14u, 0, 0, 0);
-    padled_set(15u, 0, 0, 0);
+    for (p = 14u; p < 16u; p++) {                        /* (the song before / after: its colour, none at the end) */
+        int32_t j = at + (p == 14u ? -1 : 1);
+        if (at < 0 || j < 0 || j >= (int32_t)lnp_set.n)
+            padled_set(p, 0, 0, 0);
+        else
+            lnp_smk_565(LNP_SCOL[lnp_song_col(lnp_set.slot[j])], c),
+                lnp_smk_dim(p, c, fm1_in.pad_st[p] & 0x80u ? 0u : 3u);
+    }
 }
 UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
 {
@@ -312,8 +319,8 @@ UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
             continue;
         }
         if (i >= NTRK) {
-            if ((hits >> p) & 1u && p < 14u)
-                lnp_snd_step(p == 12u ? -1 : 1);
+            if ((hits >> p) & 1u)
+                p < 14u ? lnp_snd_step(p == 12u ? -1 : 1) : lnp_step(p == 14u ? -1 : 1);
             continue;
         }
         if ((hits >> p) & 1u) {

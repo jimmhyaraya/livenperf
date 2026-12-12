@@ -1579,6 +1579,12 @@ int main(void)
                   trk[0].p[P_REL], rel);
             trk[0].p[P_PAN] = pan;
             CHECK(lnp_put(lnp_cur, 1) != 2, "saved back");
+            trk[0].p[P_ARATE] = (int16_t)(trk[0].p[P_ARATE] > 3 ? trk[0].p[P_ARATE] - 2 : trk[0].p[P_ARATE] + 2);
+            CHECK(!lnp_unsaved(), "C (Jim 2026-12-12): the arp is the sound's: an edit of RATE not unsaved");
+            trk[0].p[P_AMODE] = AM_UP;                   /* (an arp turned on by hand: SLOOP 2.7 would keep it) */
+            lnp_load_now(lnp_cur);
+            CHECK(arp_is_sounds(&trk[0]) && trk[0].p[P_AMODE] != AM_UP, "C: loaded: the sound's own arp (MODE %d)",
+                  trk[0].p[P_AMODE]);
             sg = lnp_song(lnp_cur);
             was = lnp_tsnd[0];
             for (k = 0; k < LNP_SNDS && m == LNP_SNDS; k++)

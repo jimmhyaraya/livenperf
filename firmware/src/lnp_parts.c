@@ -350,11 +350,24 @@ UI_SMALL static void lnp_drlink(void)
         last[i] = *g;
     }
 }
-/* (1.1, Jim 2026-12-11) what a song keeps of a sound of its own: the mix and the arpeggiator; the rest is its preset's
- * or its USER sound's, as they are now (lnp_sound_put) */
+/* (1.1, Jim 2026-12-11) what a song keeps of a sound of its own: the mix; the rest, the arpeggiator too (Jim
+ * 2026-12-12, C), is its preset's or its USER sound's, as they are now (lnp_sound_put) */
 UI_SMALL static int lnp_song_prm(uint32_t i)
 {
-    return i == P_LEVEL || i == P_PAN || i == P_MUTE || (i >= P_AMODE && i <= P_AORDER);
+    return i == P_LEVEL || i == P_PAN || i == P_MUTE;
+}
+/* (1.1, Jim 2026-12-12) a song's sound brings its own arp: not the one running before (SLOOP 2.7 keeps an arp turned
+ * on across sounds, KBD HOLD too: apply_preset_to, up_load_to) */
+/* ... but a sound on the song's PAT (MODE PAT, its notes the song's: lnp_pat_to) keeps the song's arp with them */
+UI_SMALL static int lnp_song_arp(uint32_t i, const int16_t *p)
+{
+    return arp_param(i) && p[P_AMODE] == AM_PAT;
+}
+UI_SMALL static void lnp_arp_own(track_t *t)
+{
+    fm1_irq_off();
+    t->p[P_AMODE] = 0, t->p[P_AHOLD] = 0;
+    fm1_irq_on();
 }
 /* (1.1, Auditor A1) the tracks lnp_smp_fb put on TINE EP for a SAMPLE sound without its set: while they stay on it, a
  * save keeps the SAMPLE sound (nor is it "unsaved"), its set can still come */
@@ -397,11 +410,13 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
             d->p[LNP_OVR_P[j]] = lnp_keep[t][j];
     d->p[P_MUTE] = mute;
     if (o.kind == LNP_SND_PART && d->kind == LNP_SND_PART && o.engine == d->engine && o.preset == d->preset &&
-        o.user == d->user)                               /* (1.1, Jim 2026-12-11: a song's sound is its preset or USER
+        o.user == d->user) {                             /* (1.1, Jim 2026-12-11: a song's sound is its preset or USER
                                                           * sound; an edit of it not kept, nor "unsaved": the values */
-        for (j = 0; j < P_COUNT; j++)                    /* stored stay, but the song's own: lnp_song_prm) */
-            if (!lnp_song_prm(j))
+        int pat = d->p[P_AMODE] == AM_PAT;               /* stored stay, but the song's own: lnp_song_prm, its PAT) */
+        for (j = 0; j < P_COUNT; j++)
+            if (!lnp_song_prm(j) && !(pat && arp_param(j)))
                 d->p[j] = o.p[j];
+    }
 }
 
 /* 6.3: track t's PAT notes -> song s's sound n, and back (a v1 song, or no sound: none). 0.9: the bank pattern the
@@ -663,6 +678,7 @@ UI_SMALL static int lnp_sound_put(track_t *t, uint32_t np, const lnp_snd_t *d, i
         if (!d->user)
             lnp_fac_live(&e, &pi);
         if (u || (!d->user && pi < ENGINES[e]->npresets)) {
+            lnp_arp_own(t);
             if (u) {
                 up_load_to(t, d->user - 1u);
             } else {
@@ -672,7 +688,7 @@ UI_SMALL static int lnp_sound_put(track_t *t, uint32_t np, const lnp_snd_t *d, i
             }
             fm1_irq_off();
             for (i = 0; i < P_COUNT && np >= 8u && np <= UP_PMAX; i++)
-                if (lnp_song_prm(i) && i < np - 8u)
+                if ((lnp_song_prm(i) || lnp_song_arp(i, d->p)) && i < np - 8u)
                     t->p[i] = (int16_t)clamp(d->p[i], TP[i].min, TP[i].max);
             fm1_irq_on();
             return 1;
@@ -861,6 +877,7 @@ UI_SMALL static void lnp_snd_to(track_t *t, const lnp_song_t *s, uint32_t n, int
     if (is_drum(t) || lnp_snd_kind(s, n) != LNP_SND_PART)
         return;
     r = &s->ref[n - LNP_SND];
+    lnp_arp_own(t);
     if (r->kind == LNP_REF_USR) {
         up_load_to(t, r->a);
         return;
@@ -1198,7 +1215,7 @@ static void lnp_snd_label(char *b, uint32_t k, uint32_t n);
 #endif
 #if LNP_ATUN
 static const char *const LNP_ATUN_SND[LNP_SNDS] = {"TINE EP", "STAGE EP",   /* (1.1: no sample in the template) */ "SOUL ORGAN", "WARM PAD", "SUB BASS",
-    "SYNC LEAD", 0, "BRASS SECT", "CZ STRING", "MINI BASS", "ACID 303", "CHOIR AAH", "80S POLY", "BIG STRING", "NYLON GTR",
+    "SYNC LEAD", 0, "BRASS SECT", "PD STRING", "MINI BASS", "ACID SAW", "CHOIR AAH", "80S POLY", "BIG STRING", "NYLON GTR",
     "8BIT ARP"};
 UI_SMALL static void lnp_atun(void)
 {

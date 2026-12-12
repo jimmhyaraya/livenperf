@@ -49,7 +49,7 @@ int main(int argc, char **argv)
     panel = PANEL_DEFAULT; layers_init(); settings.palette = 4; palette_set(4);
     host_tracks_init();
     for (i = 0; i < NPART; i++) { set_engine_of(&trk[i], TRK_DEF[i][0]); apply_preset_to(&trk[i], TRK_DEF[i][1]); trk[i].engine = trk[i].eng_req; }
-    load(0, "ACID 303"); load(1, "RHODES"); load(2, "KALIMBA");
+    load(0, "ACID SAW"); load(1, "RHODES"); load(2, "KALIMBA");
     TDRUM->p[P_E0] = (int16_t)find_kit_g("BOOMBAP");
     song.g[G_BPM] = 92;
     for (j = 0; j < NTRK; j++) { steps_clear(&trk[j]); trk[j].p[P_SLEN] = 32; }
@@ -78,7 +78,7 @@ int main(int argc, char **argv)
     fm1_in.buttons |= BT(B_OCTDN); edges_btn |= BT(B_OCTDN); frames(3);
     ui.force = 1; frames(2); shot("punch");
     fm1_in.buttons &= ~BT(B_OCTDN); punch.req = -1; frames(2); release(B_FX); frames(6);
-    /* INSERT on the ACID 303 */
+    /* INSERT on the ACID SAW */
     trk[0].p[P_ITYPE] = 6, trk[0].p[P_IA] = 40, trk[0].p[P_IB] = 90, trk[0].p[P_IC] = 70, trk[0].p[P_IMIX] = 100;
     open_page("INSERT"); frames(4); shot("insert");
     /* LFO 2 */

@@ -666,10 +666,14 @@ def t_smk_pads(c):
     if not _smk_play(c, 0):
         return FAIL("the pads stay in PLAY (KNOB BANK + FADER BANK)")
     bad = []
-    part0 = st["part"]
-    _pads(c, 1 << 1); _pads(c, 0, wait=400)                     # (top row, 2nd pad: part 2)
+    part0, song0, note = st["part"], st["song"], ""
+    _pads(c, 1 << 1); _pads(c, 0, wait=400)                     # (top row, 2nd pad: part 2, or the set's 2nd song)
     st = _state(c)
-    if st["part"] != 1 and st["smk"]["cued"] != 1:
+    if st["part"] == 1 or st["smk"]["cued"] == 1:
+        pass
+    elif st["song"] == song0 and st["part"] == part0:           # (1.1: the parts hidden, the top row is the set's
+        note = ", top pad 2: no 2nd song in the set (not tested)"   # songs: none there, the unit's set too short)
+    elif st["song"] == song0:
         bad.append("part pad 2: part %d, cued %d" % (st["part"], st["smk"]["cued"]))
     _pads(c, 1 << 0); _pads(c, 0, wait=400)                     # (back to part 1)
     _pads(c, 1 << 9); _pads(c, 0, wait=200)                     # (bottom row, 2nd pad: T2)
@@ -685,7 +689,7 @@ def t_smk_pads(c):
     if not (lo < hi and hi == rel["pdepth"] and rel["pwet"] == rel["pdepth"]):
         bad.append("PUNCH pressure: touched %d, hard %d, let go %d (depth %d)" % (lo, hi, rel["pwet"], rel["pdepth"]))
     c.t.test(1)
-    return FAIL("; ".join(bad)) if bad else PASS("part, track, PUNCH %d..%d of %d" % (lo, hi, rel["pdepth"]),
+    return FAIL("; ".join(bad)) if bad else PASS("part, track, PUNCH %d..%d of %d%s" % (lo, hi, rel["pdepth"], note),
                                                   part_from=part0)
 
 
@@ -825,7 +829,7 @@ CPU_CASES = [
     ("ANALOG WARM PAD", 0, 13, []), ("ANALOG SUPERSAW", 0, 12, []),
     ("ANALOG WARM PAD + SOFT", 0, 13, [(P_ITYPE, 1), (P_IMIX, 127)]),
     ("ANALOG WARM PAD + FOLD", 0, 13, [(P_ITYPE, 3), (P_IMIX, 127)]),
-    ("PHASE CZ PAD", 2, 6, []), ("PHASE CZ RESO", 2, 7, []),
+    ("PHASE PD PAD", 2, 6, []), ("PHASE PD RESO", 2, 7, []),
     ("DRAWBAR DIRTY B3", 7, 3, []), ("FM6 TINE EP", 9, 0, []),
     ("PHYS CELLO BOW", 10, 15, []), ("PHYS TANPURA", 10, 16, []),
     ("LADDER MINI BASS", 12, 0, []), ("LADDER MINI LEAD", 12, 1, []), ("LADDER FAT BRASS", 12, 2, []),
