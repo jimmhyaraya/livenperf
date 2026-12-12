@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=523368bb";
-import { Store } from "./store.js?v=523368bb";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=523368bb";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=523368bb";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=523368bb";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=523368bb";
-import * as BK from "./backup.js?v=523368bb";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=523368bb";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=523368bb";
-import * as EX from "./examples.js?v=523368bb";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=523368bb";
-import { FM6 } from "./fm6.js?v=523368bb";
+import { STR } from "./i18n.js?v=15483b4f";
+import { Store } from "./store.js?v=15483b4f";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=15483b4f";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=15483b4f";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=15483b4f";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=15483b4f";
+import * as BK from "./backup.js?v=15483b4f";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=15483b4f";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=15483b4f";
+import * as EX from "./examples.js?v=15483b4f";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=15483b4f";
+import { FM6 } from "./fm6.js?v=15483b4f";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=523368bb";
-import { Community, NOTES_MAX } from "./community.js?v=523368bb";
+import { SoundEditor, groupsFor } from "./sound.js?v=15483b4f";
+import { Community, NOTES_MAX } from "./community.js?v=15483b4f";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.12.1";
+export const EDITOR_VERSION = "0.12.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -242,7 +242,7 @@ function songCard() {
       f(T("scale"), sel(SCALE.map((n, i) => [i, n]), s.scale, (v) => { s.scale = v; render(); })),
       f(T("sig"), sel(SIG.map((n, i) => [i, n]), s.sig, (v) => { s.sig = v; render(); })),
       f(T("swing"), num("swing", 0, 100))));
-  return [head, partsCard(k), soundsCard(s)];
+  return [head, noParts() ? null : partsCard(k), soundsCard(s)];   // (1.1: no parts, Jim 2026-12-11; the stored scenes kept as they are)
 }
 // (0.7) a song's sound 8..16, by reference: "9 FM6 #12" (a factory preset) or "10 USER 3 PADNAME"; null when empty
 function refName(r, i) {
@@ -263,7 +263,9 @@ function soundName(s, i) {
 let sed = null;                                        // the sound open: {slot, k, d, t, se, desc, names, busy, snap}
 let sedQ = Promise.resolve(), sedCache = null;         // (one change at a time on the wire; DESC / NAMES kept per device)
 const sq = (f) => (sedQ = sedQ.then(f).catch((e) => { console.error(e); if (sed) sed.busy = false; sayErr(e); render(); }));
-const usesOf = (slot, k) => (st.songs[slot].snd[k].kind === 2                // (the drums: every part with the drums on)
+const usesOf = (slot, k) => (noParts()                                        // (1.1: one scene, its tracks)
+  ? (st.songs[slot].snd[k].kind === 2 ? (st.setobj.scn[slot][0].drum ? [T("drums")] : []) : st.setobj.scn[slot][0].snd.map((x, t) => (x === k ? `T${t + 1}` : null)).filter(Boolean))
+  : st.songs[slot].snd[k].kind === 2                // (the drums: every part with the drums on)
   ? st.setobj.scn[slot].flatMap((c, j) => (c.used && c.drum ? [`P${j + 1}`] : []))
   : st.setobj.scn[slot].flatMap((c, j) => (c.used ? c.snd.map((x, t) => (x === k ? `P${j + 1}·T${t + 1}` : null)).filter(Boolean) : [])));
 const engName = (d) => (d.kind === 2 ? T("drums") : (st.info && engineLabel(st.info, d.engine)) || "ENG " + d.engine);
@@ -296,6 +298,7 @@ async function soundClose1() { if (!sed) return; const x = sed; sed = null; try 
 // (1.1, Core 7a6c4b8 / 0f67c4e, Jim C) a song keeps of a sound of its own only its level and pan (the arp too on MODE PAT):
 // the rest is its preset's or USER sound's as they are now (lnp_parts.c lnp_song_prm). Units before 1.1 keep it all
 const AM_PAT = 15;
+const noParts = () => mixOnly();                       // (the same firmware: 1.1 has no parts and keeps only the mix)
 const mixOnly = () => !!(dev && ((dev.id && dev.id.version >= 567000 && dev.id.version <= 599999) || (st.info && (st.info.engines || []).includes("-"))));   // (the emulator: no identity; 1.1's retired engines say it)
 const songKeeps = (i, p) => i === 0 || i === 39 || i === 40 || (i >= 17 && i <= 24 && p[17] === AM_PAT);
 const lostEdits = (x) => x.d.kind === 1 && !!x.edited && [...x.edited].some((i) => !songKeeps(i, x.d.p));
@@ -325,14 +328,14 @@ function soundsCard(s) {
       h("td", { class: "n" }, k + 1),
       h("td", {}, h("b", {}, d.name || engName(d))),
       h("td", { class: "note" }, d.kind === 2 ? T("drums") : engName(d)),
-      h("td", { class: "note" }, u.length ? T("usedBy", { list: u.join(" ") }) : T("notUsed")),
+      h("td", { class: "note" }, u.length ? T("usedBy", { list: u.join(" ") }) : T(noParts() ? "notPlayed" : "notUsed")),
       h("td", { class: "r" },
         h("button", { class: "small", disabled: !dev || open, title: dev ? T("tipEditSound") : T("soundNeedsDevice"), onclick: () => soundOpen(s, k) }, T("editSound")),
         h("button", { class: "small", title: T("exportSoundT"), onclick: () => exportSounds([songSoundOut(s, k)], d.name || engName(d)) }, T("exportSound")),
       com.ready ? h("button", { class: "small", title: T("tipShare"), onclick: () => shareFrom(songSoundOut(s, k), s.name || slotLabel(s.slot)) }, T("share")) : null,
         d.kind === 1 ? h("button", { class: "small", disabled: !dev || busy, title: T("toUserT"), onclick: () => songSoundToUser(s, k) }, T("toUser")) : null,
         h("button", { class: "small danger", disabled: open, title: T("deleteSound"), "aria-label": T("deleteSound"),
-          onclick: () => { if (!confirm(T("deleteSoundQ", { n: k + 1, uses: u.length ? T("usedBy", { list: u.join(" ") }) : T("notUsed") }))) return; s.snd[k] = Object.assign(blankSound(0), { kind: 0, name: "", p: new Array(LNP.UP_PMAX).fill(0) }); render(); } }, "✕")));
+          onclick: () => { if (!confirm(T("deleteSoundQ", { n: k + 1, uses: u.length ? T("usedBy", { list: u.join(" ") }) : T(noParts() ? "notPlayed" : "notUsed") }))) return; s.snd[k] = Object.assign(blankSound(0), { kind: 0, name: "", p: new Array(LNP.UP_PMAX).fill(0) }); render(); } }, "✕")));
   });
   // (a kit goes to the last free slot: the first ones are what new parts play on tracks 1..3)
   const add = (kind) => { const k = kind === 2 ? s.snd.map((d) => !d.kind).lastIndexOf(true) : free; s.snd[k] = blankSound(kind); soundOpen(s, k, kind === 1); };
@@ -341,7 +344,7 @@ function soundsCard(s) {
       h("button", { class: "small", title: T("tipNewSound"), disabled: !dev || free < 0, onclick: () => add(1) }, "+ " + T("newSound")),
       hasDrums ? null : h("button", { class: "small", title: T("tipNewDrums"), disabled: !dev || free < 0, onclick: () => add(2) }, "+ " + T("newDrums")),
       soundFilePicker(T("importSound"), (f) => importToSong(s, f), free < 0, T("tipImportSong"))),
-    h("p", { class: "note" }, T(dev ? "soundsNote" : "soundsNoteOff")),
+    h("p", { class: "note" }, T(dev ? (noParts() ? "soundsNote11" : "soundsNote") : "soundsNoteOff")),
     used.length ? h("table", { class: "snd" }, h("tbody", {}, rows)) : h("p", { class: "note" }, T("noSounds")),
     free >= 0 ? h("p", { class: "note" }, T("freeSlots", { n: s.snd.filter((d) => !d.kind).length })) : null,
     sed && sed.slot === s.slot ? soundEditor(s) : null);

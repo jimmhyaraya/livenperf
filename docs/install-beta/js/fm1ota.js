@@ -19,7 +19,7 @@ export const OUR_LOADER = (id) => /^ota-(FM-1|SMK-37 (Pro|Elite))_9\d\d$/i.test(
 // CLIPPER ("Clipper", its sister firmware), under a firmware named after itself ("SLOOP"), the update loaders, and
 // the names Windows / macOS give the stock firmware
 // LIVEnPERF: and the SMK-37 ("SMK-37 Pro", "SMK-37 Elite")
-export const FM1_PORT = /fm-1|smk|felucca|sloop|clipper|ota|composite|sinco|usb-midi/i;
+export const FM1_PORT = /livenperf|fm-1|smk|felucca|sloop|clipper|ota|composite|sinco|usb-midi/i;   // (1.1: "LIVEnPERF FM-1"…)
 // the SMK-37 Pro and Elite: one keyboard under two names (an Elite with an older firmware reports a Pro)
 const SMK = /^SMK-37 (Pro|Elite)$/i;
 export const sameKeyboard = (a, b) => a === b || (SMK.test(a) && SMK.test(b));
@@ -234,13 +234,14 @@ export class Updater {
     if (!s1.finished) throw fail(s1.lost ? "lost" : "stopped", `the device ${s1.lost ? "was disconnected" : "stopped"} after ${s1.served} requests: nothing was written`);
     step("loader");
     await sleep(3000);
-    const ota = await this.waitFor(IS_OTA, 60000, true);
+    const ota = await this.waitFor(IS_OTA, opts.loaderMs || 60000, true);
     if (!ota) throw fail("noloader", "the update loader did not appear. Replug the USB cable and press Install again: the device stays in update mode until it is finished.", this.seen());
     const s2 = await this.write(ota, image, step);
     if (!s2.finished) throw fail(s2.lost ? "lost" : "stopped", `the loader ${s2.lost ? "was disconnected" : "stopped"} after ${s2.served} requests. Replug and press Install again to resume.`);
     step("reboot");
     await sleep(3000);
-    const back = await this.waitFor((id) => !IS_OTA(id), 60000);
+    // (opts.backMs: macOS may hold a unit with a new USB name until "Allow the accessory to connect?" is answered)
+    const back = await this.waitFor((id) => !IS_OTA(id), opts.backMs || 60000);
     if (!back) throw fail("noreturn", "the device did not come back: power-cycle it");
     back.link.close();
     if (back.id.text !== product) throw fail("mismatch", `installed, but the device reports ${back.id.text}`, back.id.text);
@@ -273,7 +274,7 @@ export class Updater {
     if (opts.product) {
       step("reboot");
       await sleep(3000);
-      const back = await this.waitFor((id) => !IS_OTA(id), 60000);
+      const back = await this.waitFor((id) => !IS_OTA(id), opts.backMs || 60000);
       if (!back) throw fail("noreturn", "the FM-1 did not come back after the write: power-cycle it");
       back.link.close();
       if (back.id.text !== opts.product) throw fail("mismatch", `written, but the FM-1 reports ${back.id.text}`, back.id.text);
