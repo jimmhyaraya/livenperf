@@ -1612,6 +1612,24 @@ int main(void)
             lnp_bg = 0, lnp_w1 = 0;                      /* (the background clock STOP leaves: off, as before) */
             lnp_scene_go(sc);
         }
+        {   /* 1.1.1 (the Elite's MY ATUN of 1.0.1): a song's reference to a retired engine's preset (DIGITAL had 22, its
+             * place now 1): SOUNDS names the sound it is now, never reads past the engine's presets */
+            static lnp_song_t sb[LNP_PER_BANK];
+            uint32_t k = lnp_cur, b = k / LNP_PER_BANK, e = ENGI_DIGITAL, p = 21;
+            char nm[9];
+            memcpy(sb, lnp_song(b * LNP_PER_BANK), sizeof sb);
+            sb[k % LNP_PER_BANK].ref[0].kind = LNP_REF_FAC, sb[k % LNP_PER_BANK].ref[0].a = ENGI_DIGITAL,
+                sb[k % LNP_PER_BANK].ref[0].b = 21;
+            CHECK(!lnp_st_save(OBJ_SONG0 + b, sb, sizeof sb), "1.1.1: a reference to DIGITAL's 22nd stored");
+            lnp_bank_find(b);
+            lnp_fac_live(&e, &p);
+            lnp_snd_label(nm, k, LNP_SND);
+            CHECK(lnp_snd_kind(lnp_song(k), LNP_SND) == LNP_SND_PART && !strncmp(nm, ENGINES[e]->presets[p].name, 8),
+                  "1.1.1: SOUNDS names it as the sound it is now (%s)", nm);
+            open_page(GR_LSND);
+            frames(4);
+            lnp_load_now(k);
+        }
         {   /* 1.1 (Auditor A1): a SAMPLE sound without its set plays TINE EP; a save then keeps the SAMPLE sound */
             const lnp_song_t *sg;
             lnp_snd_t keep;

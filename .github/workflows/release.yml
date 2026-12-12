@@ -70,11 +70,5 @@ jobs:
           ls -l build/felucca.bin | awk '{print "lnp_size_smk_elite: app " $5 " B of 619520"}'
           python3 -c "import sys; sys.path.insert(0, 'tools'); import fm1_install as I; print('lnp_size_smk_elite: identity', I.product_of(open('build/livenperf-smk37-elite.fwsc', 'rb').read()))" || true
         else echo "lnp_size_smk_elite: the MODEL=elite build failed"; tail -30 /tmp/smke.log; fi
-        # (1.1 diagnostic, temporary: the Elite's crash PC 0x02000BF0 on release 1.1) the code there, in the Elite's 1.1
-        if BOARD=smk37 MODEL=elite sh ./build.sh --release 1.1 > /dev/null 2>&1; then
-          "$JIELI_TOOLCHAIN/common/bin/objdump" -t build/felucca.elf | sort | awk '$1 >= "02000800" && $1 <= "02001000"' | sed 's/^/lnp_pc: /'
-          grep -n -B40 -A8 "^ *2000bf0:" build/felucca.dis | sed 's/^/lnp_pc: /' | head -80
-          sha256sum build/*.fwsc | sed 's/^/lnp_pc: /'
-        fi
         sh ./build.sh > /dev/null 2>&1 || true
         echo "branch build: the tests run on tags"

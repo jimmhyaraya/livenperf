@@ -149,8 +149,12 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
             str_cpy(nm, "--", sizeof nm);
         else if (r->kind == LNP_REF_USR)
             up_name(r->a, nm);
-        else
-            str_cpy(nm, ENGINES[r->a]->presets[r->b].name, sizeof nm);
+        else {                                           /* (1.1: a retired engine's, the sound it is now: QA, the
+                                                          * Elite's MY ATUN of 1.0.1 crashed here) */
+            uint32_t e = r->a, p = r->b;
+            lnp_fac_live(&e, &p);
+            str_cpy(nm, ENGINES[e % NENGINES]->presets[p % ENGINES[e % NENGINES]->npresets].name, sizeof nm);
+        }
         lnp_fitn(nm, 8);
         str_cpy(b, nm, 9);
         return;
@@ -2234,6 +2238,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
         } else {
             lnp_entm ^= (uint16_t)(1u << n);         /* (the song's: saved with it, lnp_capture) */
             ui_message(LNP_ENTRY(n) ? "ENTRY: ON THE 1" : "ENTRY: NOW");
+            ui.msg_t = 90;                               /* (1.1.1: long enough to be read, Jim on the Elite) */
         }
     } else if (slot == 6u && lnp_armed(0xDFu, "INIT")) {   /* INIT: the selected track's sound from its engine's start */
         if (drum) {
