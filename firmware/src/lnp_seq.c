@@ -190,6 +190,48 @@ static void lnp_tap_apply(void)
     }
     lnp_clk_add(d);
     lnp_resync_trk(d);
+    if (d)
+        lnp_pled_hold = 2;                              /* (1.2.3: no stray flash where the clock moved) */
+}
+/* (1.2.3, Jim on the Elite: the light each UI frame wavered by a frame, +-25 ms; Jim's card "B": three levels, every
+ * beat a flash as long, dark between; playing the beats mid, the 1 full; stopped, the background clock, the beats
+ * low, the 1 mid; no clock: the UI's) PLAY's
+ * light, each audio block, where the beat is heard (the output's latency, as SLOOP's play_led): a beat a quarter of
+ * it (the tap's figure); after a TAP's move, no beat till a beat starts */
+static void lnp_pled_blk(void)
+{
+    static uint32_t ph0;
+    uint32_t uu = (uint32_t)lnp_tapu * (BEAT_U / 4u), bar = (lnp_bar_e ? lnp_bar_e : 8u) * (BEAT_U / 2u), m, ph, st, b;
+    uint8_t *p = lnp_pled_p, *dp = lnp_pled_dp, *bp = lnp_pled_bp;
+    if (!((lnp_bg && !song.playing) || (song.playing && !SONG_REC && !FT_ON && !ci_on)) || !uu) {
+        lnp_pled = 0;
+        return;
+    }
+    m = (lnp_inbar() + bar - HALF_FRAMES * 3u / 2u * (uint32_t)song.g[G_BPM] % bar) % bar;
+    ph = m % uu;
+    if (lnp_pled_hold == 2u)
+        lnp_pled_hold = 1;
+    else if (lnp_pled_hold && ph < uu / 4u && ph0 >= uu / 4u)
+        lnp_pled_hold = 0;                              /* (a beat starts) */
+    ph0 = ph;
+    if (lnp_pled_hold || ph >= uu / 4u)
+        st = 1u;
+    else if (song.playing)
+        st = m < uu ? 4u : 3u;
+    else
+        st = m < uu ? 3u : 2u;
+    lnp_pled = (uint8_t)st;
+    if (!p)
+        return;
+    if (!dp) {                                          /* (the SMK: a value a light) */
+        *p = (uint8_t)(st == 4u ? 1u : st == 3u ? 3u : st == 2u ? 2u : 0u);
+        return;
+    }
+    b = lnp_pled_bit;                                   /* (the FM-1: a bit in each layer, lit / glow / backlight) */
+    *p = (uint8_t)(st == 4u ? *p | b : *p & ~b);
+    *dp = (uint8_t)(st == 3u ? *dp | b : *dp & ~b);
+    if (bp)
+        *bp = (uint8_t)(st == 2u ? *bp | b : *bp & ~b);
 }
 /* events_block, first: the clock goes on after STOP (lnp_bg); stopped with it running, PLAY waits for the next 1
  * (WAIT 1, then the transport starts on it), PLAY again or a STOP turns the clock off; a song loaded, or an external
@@ -222,6 +264,7 @@ static void lnp_bg_block(uint32_t n)
         lnp_w1 = 0;
         seq_reset_tracks(m);                            /* (the 1 just passed: the clock from it, as a PLAY's) */
     }
+    lnp_pled_blk();
 }
 
 /* ---------------------------------------------------------- the keys --- */

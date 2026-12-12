@@ -106,6 +106,12 @@ static volatile uint8_t lnp_bg, lnp_w1, lnp_tpq, lnp_bgx, lnp_bgev, lnp_bar_e = 
 static uint8_t lnp_smp_fb_on = 1;              /* (1.1) lnp_parts.c lnp_smp_fb: on (the host tests: off, tests/hostsim.c) */
 static volatile uint32_t lnp_tph, lnp_tpu;
 static void lnp_bg_block(uint32_t n);
+/* (1.2.3, Jim on the Elite) PLAY's light from the clock, each audio block (lnp_seq.c lnp_pled_blk): lnp_pled 0 not
+ * this (the UI's own), 1 dark, then Jim's three levels: 2 low, 3 mid, 4 full; where the light is (the UI sets it,
+ * lnp_stage.c lnp_on_leds): fm1_led's byte (the FM-1: fm1_led_dim's, fm1_led_bg's too, and the bit); dark between
+ * the beats, LIGHTS too; after a TAP's move, no beat till the next one (lnp_pled_hold) */
+static volatile uint8_t lnp_pled, lnp_pled_bit, lnp_pled_hold;
+static uint8_t *volatile lnp_pled_p, *volatile lnp_pled_dp, *volatile lnp_pled_bp;
 /* the MIDI remote (Jim 2026-12-05, lnp_rmt.c, GLO > REMOTE): 25 controls, the 14 buttons in panel.c's order, KNOB
  * 1..4, SELECT, PRESETS, ALGORITHM (steps, as the FM-1's knobs), then FILTER, SPACE, DUST and PUNCH's effect (a value,
  * whatever the screen). Each a code as the pedal's (0..127 a CC, 0x81.. a NOTE, 0x80 OFF) and a channel (0: CONTROL's,

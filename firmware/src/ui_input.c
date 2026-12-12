@@ -280,7 +280,7 @@ UI_SMALL static void ui_leds(void)
     if (lights_lvl)                                /* menu LIGHTS: every button glows, the lit ones stay full */
         for (k = 0; k < NB; k++)
             led_put(bl, panel.btn[k], 1);
-    lnp_on_leds(nl, dl);                           /* LIVEnPERF: Show lights only the stage buttons (1.0.1: the clock) */
+    lnp_on_leds(nl, dl, bl);                       /* LIVEnPERF: Show lights only the stage buttons (1.0.1: the clock; 1.2.3 bl) */
 #if BOARD_SMK37
     (void)c;
     lnp_smk_leds(nl, dl, bl);                      /* (LIVEnPERF, lnp_smk.c: the buttons on / off, the pads) */
@@ -290,7 +290,8 @@ UI_SMALL static void ui_leds(void)
         fm1_led_dim[c] = dl[c];
         fm1_led_bg[c] = (uint8_t)(bl[c] & ~nl[c]);
     }
-    fm1_led_bg_ns = LIGHTS_NS[lights_lvl % LIGHTS_N];
+    fm1_led_bg_ns = LIGHTS_NS[lights_lvl % LIGHTS_N] ? LIGHTS_NS[lights_lvl % LIGHTS_N] : lnp_pled ? LIGHTS_NS[1] : 0u;   /* (LIVEnPERF
+                                                     * 1.2.3: PLAY's low level, LIGHTS OFF too; lnp_seq.c lnp_pled_blk) */
 #endif
 }
 

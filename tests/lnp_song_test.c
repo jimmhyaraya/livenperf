@@ -2929,6 +2929,62 @@ int main(void)
         CHECK(autosave_hash != h0, "1.2.3: the clock off, the autosave as before");
         song.g[G_BPM] = b0, lnp_bg = (uint8_t)bg0, song.playing = pl0;
     }
+    {   /* (1.2.3, Jim on the Elite; his card) PLAY's light from the clock, each audio block: each beat a quarter of it,
+         * the 1 full, the others a glow, where it is heard; after a TAP's move, dark till a beat starts */
+        uint32_t bg0 = lnp_bg, pl0 = song.playing, cb0 = clk_beat, cp0 = clk_pos, bar = 8u * (BEAT_U / 2u),
+                 lat = HALF_FRAMES * 3u / 2u * (uint32_t)song.g[G_BPM] % bar, k, st[16];
+        lnp_bar_e = 8, lnp_tapu = 4, lnp_bg = 1, song.playing = 0, lnp_pled_hold = 0;
+        ui_leds();                                       /* (where the light is) */
+        for (k = 0; k < 16u; k++) {                      /* (a bar in sixteenths, each a block, as heard) */
+            clk_beat = 8, clk_pos = (k * (BEAT_U / 4u) + lat) % bar;
+            lnp_pled_blk();
+            st[k] = lnp_pled;
+        }
+        CHECK(st[0] == 3u && st[4] == 2u && st[8] == 2u && st[12] == 2u && st[1] == 1u && st[15] == 1u,
+              "1.2.3 PLAY's light, stopped (the clock on): the 1 mid, the beats low, dark between (%u %u %u %u)", st[0], st[1], st[4], st[12]);
+        song.playing = 1;
+        for (k = 0; k < 16u; k++) {
+            clk_beat = 8, clk_pos = (k * (BEAT_U / 4u) + lat) % bar;
+            lnp_pled_blk();
+            st[k] = lnp_pled;
+        }
+        CHECK(st[0] == 4u && st[4] == 3u && st[8] == 3u && st[12] == 3u && st[1] == 1u && st[5] == 1u && st[15] == 1u,
+              "1.2.3 PLAY's light, playing: the 1 full, the beats mid, a quarter each (%u %u %u %u %u)", st[0], st[1], st[4], st[5], st[12]);
+        {
+            static uint8_t lit[2], dim[2], bk[2];       /* (the FM-1's bytes; the host has no LED map: these) */
+            uint8_t *p0 = lnp_pled_p, *d0 = lnp_pled_dp, *k0 = lnp_pled_bp, b0 = lnp_pled_bit;
+            lnp_pled_p = &lit[1], lnp_pled_dp = &dim[1], lnp_pled_bp = &bk[1], lnp_pled_bit = 4u;
+            lit[1] = dim[1] = bk[1] = 0x01u;
+            clk_beat = 8, clk_pos = lat % bar;
+            lnp_pled_blk();
+            CHECK(lit[1] == 0x05u && dim[1] == 0x01u && bk[1] == 0x01u, "1.2.3 PLAY's light: the 1 full on the LED at once (%02x %02x %02x)", lit[1], dim[1], bk[1]);
+            clk_pos = (4u * (BEAT_U / 4u) + lat) % bar;
+            lnp_pled_blk();
+            CHECK(lit[1] == 0x01u && dim[1] == 0x05u && bk[1] == 0x01u, "1.2.3 PLAY's light: a beat, mid (%02x %02x %02x)", lit[1], dim[1], bk[1]);
+            song.playing = 0;
+            lnp_pled_blk();
+            CHECK(lit[1] == 0x01u && dim[1] == 0x01u && bk[1] == 0x05u, "1.2.3 PLAY's light, stopped: a beat, low (%02x %02x %02x)", lit[1], dim[1], bk[1]);
+            clk_pos = (5u * (BEAT_U / 4u) + lat) % bar;
+            lnp_pled_blk();
+            CHECK(lit[1] == 0x01u && dim[1] == 0x01u && bk[1] == 0x01u, "1.2.3 PLAY's light: dark between (%02x %02x %02x)", lit[1], dim[1], bk[1]);
+            song.playing = 1;
+            lnp_pled_bp = k0;
+            lnp_pled_p = p0, lnp_pled_dp = d0, lnp_pled_bit = b0;
+        }
+        lnp_pled_hold = 2;                               /* (a TAP moved the clock into a beat's quarter) */
+        clk_pos = (4u * (BEAT_U / 4u) + BEAT_U / 16u + lat) % bar;
+        lnp_pled_blk();
+        k = lnp_pled;
+        clk_pos = (6u * (BEAT_U / 4u) + lat) % bar;
+        lnp_pled_blk();
+        clk_pos = (8u * (BEAT_U / 4u) + lat) % bar;
+        lnp_pled_blk();
+        CHECK(k == 1u && lnp_pled == 3u && !lnp_pled_hold, "1.2.3 PLAY's light: after a TAP's move, dark till the next beat (%u %u)", k, lnp_pled);
+        lnp_bg = 0, song.playing = 0;
+        lnp_pled_blk();
+        CHECK(lnp_pled == 0u, "1.2.3 PLAY's light: no clock, the UI's own");
+        lnp_bg = (uint8_t)bg0, song.playing = pl0, clk_beat = cb0, clk_pos = cp0;
+    }
     {   /* (1.1.3, Jim on the Elite) the beat's dots: stopped, the background clock's beat, dimmer; no clock, none */
         uint32_t n, b, bg0 = lnp_bg, pl0 = song.playing;
         lnp_tapu = 4, lnp_bar_e = 8, lnp_bg = 1, song.playing = 0;

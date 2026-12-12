@@ -176,10 +176,12 @@ static volatile uint32_t smk_t_pstart[16];     /* (the same build: when a pad's 
 static volatile uint16_t smk_extq[SMK_EXTQ];
 static volatile uint8_t smk_extq_w, smk_extq_r;
 
-static uint8_t fm1_led[SMK_NLED];     /* 1 = lit (button LED i = button i); (LIVEnPERF 1.0.1) 2 = a glow */
+static uint8_t fm1_led[SMK_NLED];     /* 1 = lit (button LED i = button i); (LIVEnPERF 1.0.1) 2 = a glow; (1.2.3) 3 = mid */
 static volatile uint32_t smk_ledw[2]; /* per LED group: 0xFFFF0000 | low half (LED lines active low) */
 static volatile uint32_t smk_ledg[2]; /* (LIVEnPERF 1.0.1) the same with the glowing ones lit: the first smk_glow ticks */
 static volatile uint8_t smk_glow = 1; /* of the frame (of 16), a glow a sixteenth or so of a lit LED's time */
+static volatile uint32_t smk_ledm[2]; /* (LIVEnPERF 1.2.3) the same with the mid ones lit (fm1_led 3): the first smk_mid ticks */
+static volatile uint8_t smk_mid = 3;  /* (PLAY's beats: Jim's three levels, glow < mid < lit) */
 static volatile uint32_t smk_muxw = 0xFFFFFFC7u;  /* AND masks over the whole 32-bit word: only the low half */
 static uint8_t smk_col, smk_grp, smk_slot, smk_adc_slot = 0xFF;
 
@@ -229,7 +231,7 @@ FM1_INLINE uint32_t smk__rows(void)             /* 1 = closed */
 FM1_INLINE void smk__shift(uint32_t col)        /* start the DMA of column col's word (needs a static buffer) */
 {
     static uint32_t w;
-    w = SMK_COLW(col) & (col < smk_glow ? smk_ledg : smk_ledw)[smk_grp] & smk_muxw;   /* (LIVEnPERF 1.0.1: the glow) */
+    w = SMK_COLW(col) & (col < smk_glow ? smk_ledg : col < smk_mid ? smk_ledm : smk_ledw)[smk_grp] & smk_muxw;   /* (LIVEnPERF 1.0.1: the glow; 1.2.3 the mid) */
     SMK_SPI2_CON |= 0x4000u;
     SMK_SPI2_ADR = (uint32_t)(uintptr_t)&w;
     SMK_SPI2_CNT = 4u;
@@ -309,7 +311,7 @@ static void fm1_input_init(void)
     smk__pin_in_pu(FM1_PH, (1u << 6) | (1u << 8) | (1u << 9));
     smk__pin_analog(FM1_PA, (1u << 8) | (1u << 10));             /* ADC ch1, ch2 */
     smk__pin_analog(FM1_PC, 1u << 9);                            /* ADC ch8 (PC9 never an SPI1 clock) */
-    smk_ledw[0] = smk_ledw[1] = smk_ledg[0] = smk_ledg[1] = 0xFFFFFFFFu;
+    smk_ledw[0] = smk_ledw[1] = smk_ledg[0] = smk_ledg[1] = smk_ledm[0] = smk_ledm[1] = 0xFFFFFFFFu;
     smk_muxw = 0xFFFFFFC7u;                                      /* mux address 0 (bits 3..5) */
     smk__common(2);
     SMK_IOMAP_CON1 = (SMK_IOMAP_CON1 & ~0x30000u) | 0x20000u;    /* SPI2 group C: PA3 / PA4 */
@@ -447,10 +449,12 @@ static void smk__encoders(void)                    /* stock decoder: 3-state win
 
 static void smk__leds(void)                        /* the next frame shows the other group */
 {
-    uint32_t g, i, w[2] = {0xFFFFu, 0xFFFFu}, d[2] = {0xFFFFu, 0xFFFFu};
+    uint32_t g, i, w[2] = {0xFFFFu, 0xFFFFu}, d[2] = {0xFFFFu, 0xFFFFu}, m[2] = {0xFFFFu, 0xFFFFu};
     for (i = 0; i < SMK_NLED; i++) {
         if (fm1_led[i] == 1u)
             w[SMK_LEDC[i] >> 4] &= ~(1u << (SMK_LEDC[i] & 15u));
+        if (fm1_led[i] == 1u || fm1_led[i] == 3u)   /* (LIVEnPERF 1.2.3: lit or mid) */
+            m[SMK_LEDC[i] >> 4] &= ~(1u << (SMK_LEDC[i] & 15u));
         if (fm1_led[i])                             /* (LIVEnPERF 1.0.1: lit or glowing) */
             d[SMK_LEDC[i] >> 4] &= ~(1u << (SMK_LEDC[i] & 15u));
     }
@@ -458,6 +462,8 @@ static void smk__leds(void)                        /* the next frame shows the o
     smk_ledw[1] = 0xFFFF0000u | w[1] | 0x38u;
     smk_ledg[0] = 0xFFFF0000u | d[0] | 0x38u;
     smk_ledg[1] = 0xFFFF0000u | d[1] | 0x38u;
+    smk_ledm[0] = 0xFFFF0000u | m[0] | 0x38u;
+    smk_ledm[1] = 0xFFFF0000u | m[1] | 0x38u;
     g = smk_grp ^ 1u;
     smk_grp = (uint8_t)g;
 }

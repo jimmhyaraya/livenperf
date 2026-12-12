@@ -102,7 +102,7 @@ static int lnp_home_poll(void) { return 0; }
 static void lnp_show_input(uint32_t pressed, uint32_t home) { (void)pressed; (void)home; }
 static void lnp_ask_input(uint32_t pressed, uint32_t home) { (void)pressed; (void)home; }
 static void lnp_scene_step(int32_t d) { (void)d; }
-static void lnp_on_leds(uint8_t *nl, uint8_t *dl) { (void)nl; (void)dl; }
+static void lnp_on_leds(uint8_t *nl, uint8_t *dl, uint8_t *bl) { (void)nl; (void)dl; (void)bl; }
 static int lnp_stage_tap(uint32_t layer) { (void)layer; lnp_stage = 0; return 0; }
 static void lnp_stage_knob(uint32_t k, int32_t st) { (void)k; (void)st; }
 static void lnp_grid_title(char *b) { b[0] = 0; }
@@ -163,6 +163,19 @@ static void ppm(const char *name) {
     fclose(f);
 }
 /* one UI frame (~16 ms): the audio between (as the ISR does), then input, LEDs, draw */
+/* (LIVEnPERF 1.2.3, Jim's "B") LIGHTS OFF: no backlight but PLAY's low level while the clock runs (lnp_pled) */
+static int bg_dark(void)
+{
+    uint32_t c, id = panel.btn[B_PLAY], pc = led_pos[id] >> 3, pb = 1u << (led_pos[id] & 7u);
+    if (fm1_led_bg_ns == 0u)
+        return 1;
+    if (!lnp_pled)
+        return 0;
+    for (c = 0; c < FM1_NCOL; c++)
+        if (fm1_led_bg[c] & ~(c == pc ? pb : 0u))
+            return 0;
+    return 1;
+}
 static void frame(void)
 {
     uint32_t q;
@@ -1132,7 +1145,7 @@ int main(int argc, char **argv)
         tap(B_OCTUP);
         check(lights_lvl == LIGHTS_HIGH && ui.menu == 1, "LIGHTS: OCT+ steps round, the menu stays");
         tap(B_OCTUP);
-        check(lights_lvl == LIGHTS_OFF && fm1_led_bg_ns == 0u, "LIGHTS: ... back to OFF");
+        check(lights_lvl == LIGHTS_OFF && bg_dark(), "LIGHTS: ... back to OFF (PLAY's low beat alone)");
         ui.menu_sel = MI_KEYS; ui.force = 1; frame();
         encs[panel.enc[EN_K1 + mi_row(ui.menu_sel)]] = 1; frame();
         m = lights_keys_mask();
@@ -1153,7 +1166,7 @@ int main(int argc, char **argv)
         lights_from_word(lights_word());
         check(lights_keys == KEYS_ALL, "KEYS: ALL KEYS read back");
         lights_lvl = LIGHTS_OFF; frame();
-        check(lights_keys_mask() == 0u && fm1_led_bg_ns == 0u, "KEYS: nothing lit while LIGHTS is OFF");
+        check(lights_keys_mask() == 0u && bg_dark(), "KEYS: nothing lit while LIGHTS is OFF (PLAY's low beat alone)");
         lights_keys = KEYS_OFF;
         ui.menu = 0; ui.force = 1; go_home(); frame();
     }

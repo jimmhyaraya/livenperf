@@ -418,6 +418,10 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   SEL): HOME goes back to that page (lnp_fx_back, lnp_ui.c lnp_on_open_family, lnp_stage.c lnp_home_tap).
 - (1.2.3, Jim 2026-12-12 on the Elite) project.c autosave_tick (marked): not while the background clock runs (lnp_bg;
   the flash write stopped the buttons' lights a moment, the clock showing after a TAP).
+- (1.2.3, Jim's card "B") PLAY's light from the audio clock, each block (lnp_seq.c lnp_pled_blk; was each UI frame:
+  +-25 ms), three levels. ui_input.c ui_leds (marked): lnp_on_leds takes bl too; fm1_led_bg_ns keeps LIGHTS LOW's
+  pulse with LIGHTS OFF while the clock drives PLAY. hal/smk_input.h (marked): a mid level, fm1_led 3 (smk_ledm,
+  smk_mid ticks), between the glow and lit.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

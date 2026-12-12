@@ -1432,19 +1432,31 @@ UI_SMALL static void lnp_show_leds(uint8_t *nl, uint8_t *dl)
     led_put(nl, panel.btn[B_ARP], lnp_latch != 0u);
     led_put(nl, panel.btn[B_REC], fm1_ms - lnp_tap_t < 120u);
 }
-/* (1.0.1) the lights: Show's; the background clock on PLAY, stopped: a glow on each beat (the tap's figure), full on
- * the 1 */
-UI_SMALL static void lnp_on_leds(uint8_t *nl, uint8_t *dl)
+/* (1.0.1) the lights: Show's; (1.2.3) PLAY's as the clock's side has it (lnp_seq.c lnp_pled_blk), its three levels
+ * as the layers: full lit, mid (the SMK: fm1_led 3, lnp_smk.c; the FM-1: the glow), low (the backlight, bl) */
+UI_SMALL static void lnp_on_leds(uint8_t *nl, uint8_t *dl, uint8_t *bl)
 {
+    uint32_t id = panel.btn[B_PLAY], st = lnp_pled;
     if (lnp_show)
         lnp_show_leds(nl, dl);
-    if ((lnp_bg && !song.playing) || (song.playing && !SONG_REC && !FT_ON && !ci_on)) {   /* (1.2, Jim on the Elite: */
-        uint32_t uu = (uint32_t)lnp_tapu * (BEAT_U / 4u), m = lnp_inbar();   /* the 1 told apart in LIGHTS LOW, playing */
-        led_clr(nl, panel.btn[B_PLAY]);                  /* too: the 1 full for half a beat, the others a short glow; */
-        led_clr(dl, panel.btn[B_PLAY]);                  /* was a quarter beat each, and playing all alike) */
-        if (m < uu / 2u || m % uu < uu / 4u)             /* (1.2.1, Jim: the others too faint, uneven; full now, a
-                                                         * quarter beat, the 1 told apart by its length) */
-            led_put(nl, panel.btn[B_PLAY], 1);
+#if BOARD_SMK37
+    lnp_pled_p = id < SMK_NLED ? &fm1_led[id] : 0;
+#else
+    lnp_pled_bit = (uint8_t)(1u << (led_pos[id] & 7u));
+    lnp_pled_bp = led_pos[id] != 0xFFu ? &fm1_led_bg[led_pos[id] >> 3] : 0;
+    lnp_pled_dp = led_pos[id] != 0xFFu ? &fm1_led_dim[led_pos[id] >> 3] : 0;
+    lnp_pled_p = led_pos[id] != 0xFFu ? &fm1_led[led_pos[id] >> 3] : 0;
+#endif
+    if (st) {                                            /* (dark between the beats, LIGHTS too: Jim's "B") */
+        led_clr(nl, id);
+        led_clr(dl, id);
+        led_clr(bl, id);
+        if (st == 4u)
+            led_put(nl, id, 1);
+        else if (st == 3u)
+            led_put(dl, id, 1);                          /* (the SMK: mid, lnp_smk.c) */
+        else if (st == 2u)
+            led_put(bl, id, 1);
     }
 }
 

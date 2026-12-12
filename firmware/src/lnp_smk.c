@@ -365,6 +365,10 @@ UI_SMALL static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const ui
     for (c = 0; c < SMK_NLED; c++)                 /* the buttons: on, a glow (1.0.1, the lights' rule: a software */
         fm1_led[c] = (uint8_t)(nl[c] ? 1u : dl[c] || bl[c] ? 2u : 0u);   /* one, in the scan: GLO > SETUP 2 LIGHTS */
     smk_glow = (uint8_t)(lights_lvl ? lights_lvl : 1u);   /* its ticks, smk_input.h), off */
+    c = panel.btn[B_PLAY];                         /* (1.2.3: PLAY's mid level, the clock's; lnp_seq.c lnp_pled_blk) */
+    if (lnp_pled == 3u && c < SMK_NLED)
+        fm1_led[c] = 3u;
+    smk_mid = (uint8_t)(smk_glow + 2u);
     fm1_led[SMK_BTN_FADER_BANK] = lnp_fbank;       /* (lit: the faders' bank B) */
     smk_pad_piano = 0, smk_pad_grid = 0, smk_pad_drums = 0, smk_pad_steps = 0, smk_pad_daw = 0;
     if (lnp_smk_play == 1u && layer_now() == LY_PLAY && !ui.menu) {   /* (a layer held: its pads, as before) */
