@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=edbbf6b5";
-import { Store } from "./store.js?v=edbbf6b5";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=edbbf6b5";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=edbbf6b5";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=edbbf6b5";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=edbbf6b5";
-import * as BK from "./backup.js?v=edbbf6b5";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=edbbf6b5";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=edbbf6b5";
-import * as EX from "./examples.js?v=edbbf6b5";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=edbbf6b5";
-import { FM6 } from "./fm6.js?v=edbbf6b5";
+import { STR } from "./i18n.js?v=94c9811f";
+import { Store } from "./store.js?v=94c9811f";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=94c9811f";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=94c9811f";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=94c9811f";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=94c9811f";
+import * as BK from "./backup.js?v=94c9811f";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=94c9811f";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=94c9811f";
+import * as EX from "./examples.js?v=94c9811f";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=94c9811f";
+import { FM6 } from "./fm6.js?v=94c9811f";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=edbbf6b5";
-import { Community, NOTES_MAX } from "./community.js?v=edbbf6b5";
+import { SoundEditor, groupsFor } from "./sound.js?v=94c9811f";
+import { Community, NOTES_MAX } from "./community.js?v=94c9811f";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.11.3";
+export const EDITOR_VERSION = "0.12.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -106,7 +106,8 @@ async function connect(how) {
   try {
     const onLost = () => { dev = null; unitName = null; say(T("noDevice"), "err"); header(); };
     users = null;
-    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: new URLSearchParams(location.search).get("fw") === "1.0" });   // (?demo&fw=1.0: USER 144/240)
+    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1"].includes(new URLSearchParams(location.search).get("fw")) });   // (?demo&fw=1.0: USER 144/240)
+    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };   // (?demo&fw=1.1: a song keeps only the mix)
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
     busy = false;
     await read(true, st.dirty && !confirm(T("confirmRead")));   // (keep: changes not sent stay, compared with this device)
@@ -292,7 +293,29 @@ function soundOpen(s, k, fresh = false, t = null) {
   });
 }
 async function soundClose1() { if (!sed) return; const x = sed; sed = null; try { await x.se.close(); } catch (e) { console.error(e); } }   // (a lost device: nothing to put back)
-const soundClose = () => sq(async () => { await soundClose1(); render(); });
+// (1.1, Core 7a6c4b8 / 0f67c4e, Jim C) a song keeps of a sound of its own only its level and pan (the arp too on MODE PAT):
+// the rest is its preset's or USER sound's as they are now (lnp_parts.c lnp_song_prm). Units before 1.1 keep it all
+const AM_PAT = 15;
+const mixOnly = () => !!(dev && ((dev.id && dev.id.version >= 567000 && dev.id.version <= 599999) || (st.info && (st.info.engines || []).includes("-"))));   // (the emulator: no identity; 1.1's retired engines say it)
+const songKeeps = (i, p) => i === 0 || i === 39 || i === 40 || (i >= 17 && i <= 24 && p[17] === AM_PAT);
+const lostEdits = (x) => x.d.kind === 1 && !!x.edited && [...x.edited].some((i) => !songKeeps(i, x.d.p));
+const soundClose = () => sq(async () => {
+  const x = sed;
+  if (x && mixOnly() && lostEdits(x)) {
+    const d = x.d, s = st.songs[x.slot];
+    if (confirm(T("mixOnlyQ"))) {
+      const i = await songSoundToUser(s, x.k);
+      if (i != null) { d.user = i + 1; touched(); }
+      else return;                                       // (no USER written: the sound stays open)
+    } else {                                             // (what the song would drop anyway: the preset's values back, its mix kept)
+      const keep = d.p.slice();
+      try { await x.se.preset(d, d.engine, d.preset); } catch (e) { console.error(e); }
+      d.p = d.p.map((v, i) => (songKeeps(i, keep) ? keep[i] : v));
+      touched();
+    }
+  }
+  await soundClose1(); render();
+});
 function soundsCard(s) {
   const used = s.snd.map((d, k) => [d, k]).filter(([d]) => d.kind);
   const free = s.snd.findIndex((d) => !d.kind), hasDrums = used.some(([d]) => d.kind === 2);
@@ -358,7 +381,7 @@ function soundEditor(s) {
   if (busy || !sed.desc) return h("div", { class: "sed" }, h("p", { class: "note" }, T("soundLoading")));
   const live = (id, v) => {                              // the latest value of a control goes to the FM-1 (as you move it)
     sed.want = sed.want || {}; sed.fly = sed.fly || new Set();
-    sed.want[id] = v;
+    sed.want[id] = v; (sed.edited = sed.edited || new Set()).add(id);
     if (sed.fly.has(id)) return;
     sed.fly.add(id);
     const x = sed;
@@ -392,6 +415,7 @@ function soundEditor(s) {
   const reload = (f) => sq(async () => { sed.busy = true; render(); await f(); await soundMeta(); sed.busy = false; render(); });
   const pick = (engine, preset) => reload(async () => {
     const old = sed.names && sed.names.list[d.preset];
+    if (sed.edited) sed.edited.clear();                     // (the preset's own values now: the song keeps them by reference)
     await se.preset(d, engine, preset);
     const nm = (await se.presetNames(d.engine)).list[d.preset];
     if (!d.name || d.name === cleanName(old || "", 8)) d.name = cleanName(nm || "", 8);
@@ -399,6 +423,7 @@ function soundEditor(s) {
   return h("div", { class: "sed" },
     h("h3", {}, T("soundN", { n: sed.k + 1 })),
     h("p", { class: "note live" }, T("soundLive", { t: sed.t === 3 ? T("drums") : sed.t + 1 })),
+    d.kind === 1 && mixOnly() ? h("p", { class: "note warn" }, T(d.user ? "mixOnlyUser" : "mixOnlyNote", { u: d.user ? uLabel(d.user - 1) : "" })) : null,
     h("div", { class: "row" },
       h("label", { class: "f" }, h("span", {}, T("name")), h("input", { type: "text", maxLength: 8, value: d.name, oninput: (e) => { d.name = cleanName(e.target.value, 8); touched(); }, onchange: (e) => { e.target.value = d.name; renderLists(); } })),
       d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("engine")), sel(engineChoices(st.info, d.engine), d.engine, (e) => pick(e, 0))) : null,
@@ -407,7 +432,7 @@ function soundEditor(s) {
     groups.map(([title, ids]) => { const c = ids.flatMap((id) => ctl(id) || []); return c.length ? h("fieldset", { class: "pg" }, h("legend", {}, title), c) : null; }),
     d.kind === 1 ? patEditor(s, sed.k, d) : null,
     h("div", { class: "row" },
-      h("button", { class: "small", title: T("tipRevert"), onclick: () => reload(async () => { Object.assign(d, structuredClone(sed.snap)); await se.load(d); }) }, T("revert")),
+      h("button", { class: "small", title: T("tipRevert"), onclick: () => reload(async () => { Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await se.load(d); }) }, T("revert")),
       h("button", { class: "small primary", title: T("tipDone"), onclick: soundClose }, T("done"))));
 }
 function partsCard(k) {
@@ -775,7 +800,7 @@ async function songSoundToUser(s, k) {
   if (name == null) return;
   const recs2 = users.recs.slice();
   recs2[i] = { engine: d.engine, np: st.info.pcount, name: upName(name), p: mapByCount(d.p, np, st.info.pcount), seq: null };
-  await writeUsers(recs2, "toUserOk", { n: i + 1, name: upName(name) });
+  return (await writeUsers(recs2, "toUserOk", { n: i + 1, name: upName(name) })) ? i : null;
 }
 // a long write (a sample, the FM6 bank), the device's refusals said; then the library read again
 async function libWrite(f, okKey, vars) {
