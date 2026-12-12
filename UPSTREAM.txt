@@ -89,6 +89,8 @@ ui.c          pc_poll             LNP_KIT_OFF()                 USR4 / USR3+4 ou
 editor.c      ed_handle           lnp_on_ed_cmd()               STATS / STATS_CLR (96, 97): the unit's counters
 editor.c      ED_INFO             lnp_on_ed_info()              INFO: LIVEnPERF, its contract, the formats
 editor.c      ED_BK_IDS           LNP_BK_IDS                    the backup lists 40..49 too
+editor.c      ed_w.on (2 places)  lnp_ed_on                     (1.1) the editor WATCHes: a SAMPLE sound without its
+                                                                set keeps its engine on the selected track (lnp_smp_fb)
 editor.c      ed_bk_obj           lnp_on_bk_obj()               40..49: read where they are stored
 editor.c      ed_backup (LIST)    lnp_on_bk_list()              what waits to be saved, first (stopped, no Show)
 editor.c      ed_backup (GET)     lnp_on_bk_get()               the snapshot of 0 kept while the editor reads (3 s)
@@ -379,6 +381,17 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   appended, the INITs last; the list is built in bank_resolve (the INITs first, then by kind); Program Change keeps
   BANK's numbers without the INITs. SOUND INIT (ui_input.c G_INITSND, lnp_pages.c) loads the INIT preset (ui.c
   sound_init). USER's NEW SOUND (lnp_pages.c, lnp_ui.c): an empty slot, KNOB 2 the engine, EDIT (shown NEW) its INIT.
+- (1.1, Jim 2026-12-11) GLO > VELO, one velocity curve (lnp_vel.h, own: CURVE LINEAR / SOFT / HARD / S / FIXED, MIN,
+  MAX): felucca.c includes it before seq.c (tests/hostsim.c too); seq.c key_vel and ext_keys_block take vel_map in
+  place of smk_vel.h's vel_apply (the SMK-37's keys and pads), and the MIDI input loop maps a note-on's velocity
+  before a track or the drums get it (both units). Kept in the settings' side record: ui.c side_rec_t vel[4]
+  (side_fill / side_take), project.c's size check 80 -> 84. The SMK-37's 0.9 KEY VELOCITY (lnp_song.c, the set's
+  ext[7]) is read while the side record has none, and still written as the nearest old mode. Its page: params.c
+  GR_LVEL after PLAY; SETUP's KNOB 2 (the SMK-37's VELO) is empty now.
+- (1.1, Jim 2026-12-11) GLO > SETUP NAMES, SONGS or BANKS (lnp_names.h, own): gfx.c includes it, and cv_text and
+  text_w draw lnp_names(s) in place of s (with BANKS: SONG, SONGS, SETLIST, S01 said BANK, BANKS, LIST, B01; a text
+  starting with \1 as it is). Kept in the settings' side record: ui.c side_rec_t lnx[4] (side_fill / side_take),
+  project.c's size check 84 -> 88; SETUP's KNOB 2 sets it.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

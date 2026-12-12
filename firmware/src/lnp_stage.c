@@ -274,8 +274,21 @@ UI_SMALL static void lnp_stage_draw(void)
         str_cpy(nm, "NO SONG", sizeof nm);
     lnp_big(24, nm, lnp_cur != LNP_NONE ? C_HI : C_DIM, 3, 2);
     if (lnp_cur != LNP_NONE) {                           /* phase 6: the scene, a band in its colour */
-        if (!lnp_parts_on)
-            nm[0] = 0;                                   /* (0.7: the parts hidden, the band unnamed) */
+        if (!lnp_parts_on) {                             /* (1.1, Jim 2026-12-11: no parts: the song's colour, the next
+                                                         * song of the set, "LAST SONG" at its end; out of the set none) */
+            nm[0] = 0;
+            if (at >= 0 && (uint32_t)at + 1u < lnp_set.n) {
+                char nx2[13];
+                lnp_name(lnp_set.slot[at + 1], nx2);
+                lnp_fitn(nx2, 12);
+                str_cpy(pt, "NEXT: ", sizeof pt);
+                str_cpy(pt + 6, nx2, sizeof pt - 6u);
+            } else if (at >= 0) {
+                str_cpy(pt, "LAST SONG", sizeof pt);
+            } else {
+                pt[0] = 0;
+            }
+        }
         else if (!lnp_scn_name(lnp_scene, nm)) {
             str_cpy(nm, "PART ", sizeof nm);
             fmt_int(nm + 5, (int32_t)lnp_scene + 1);
@@ -285,6 +298,8 @@ UI_SMALL static void lnp_stage_draw(void)
                                                          * blinking, in its colour (END in red) */
             char wn[13];
             int e = lnp_end_s != LNP_S_NONE;
+            if (!lnp_parts_on)
+                str_cpy(nm, pt, sizeof nm);              /* (1.1: NEXT, shortened) */
             lnp_fitn(nm, 9);
             cv_text(60 - (int32_t)text_w(&FONT_S, nm) / 2, 71, &FONT_S, nm, C_BLACK);
             if (e)
@@ -298,6 +313,8 @@ UI_SMALL static void lnp_stage_draw(void)
                 cv_rect(120, 68, 120, 18, C_BLACK);
                 cv_text(180 - (int32_t)text_w(&FONT_S, wn) / 2, 71, &FONT_S, wn, C_HI);
             }
+        } else if (!lnp_parts_on) {
+            cv_text(120 - (int32_t)text_w(&FONT_S, pt) / 2, 71, &FONT_S, pt, C_BLACK);   /* (1.1: NEXT / LAST SONG) */
         } else {
             cv_text(120 - (int32_t)text_w(&FONT_S, nm) / 2, 71, &FONT_S, nm, C_BLACK);
         }
@@ -340,8 +357,13 @@ UI_SMALL static void lnp_stage_draw(void)
     cv_begin(240, 120, C_BLACK);                         /* the bottom: BPM, key and time, the next song */
     if (lnp_pick) {                                      /* STAGE (SEQ in Show): a key picks */
         lnp_big(4, "PICK", C_HI, 1, 1);
-        cv_text(8, 46, &FONT_S, "WHITE KEYS 1-8   PART", C_AMB);
-        cv_text(8, 64, &FONT_S, "WHITE KEYS 9-15  SOUND", C_AMB);
+        if (lnp_parts_on) {
+            cv_text(8, 46, &FONT_S, "WHITE KEYS 1-8   PART", C_AMB);
+            cv_text(8, 64, &FONT_S, "WHITE KEYS 9-15  SOUND", C_AMB);
+        } else {                                         /* (1.1, Jim: no parts) */
+            cv_text(8, 46, &FONT_S, "WHITE KEYS 1-15  SOUND", C_AMB);
+            cv_text(8, 64, &FONT_S, "OF THE SONG, ON THE TRACK", C_GRAY);
+        }
         cv_text(8, 82, &FONT_S, "SEQ  CLOSE", C_GRAY);
         cv_blit(0, 120);
         return;

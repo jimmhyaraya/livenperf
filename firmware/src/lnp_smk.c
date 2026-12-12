@@ -45,7 +45,7 @@ UI_SMALL static void lnp_smk_stage_leds(void)
                 padled_set(p, 0, 0, 0);
                 continue;
             }
-            lnp_smk_565(LNP_SCOL[i % 8u], c);
+            lnp_smk_565(LNP_SCOL[lnp_song_col(lnp_set.slot[i])], c);   /* (1.1: each song its colour) */
             lnp_smk_dim(p, c, (int32_t)i == q ? (beat ? 0u : 4u) : (int32_t)i == at ? 0u : 3u);
         }
         n = 0;
@@ -257,14 +257,84 @@ UI_SMALL static void lnp_smk_play_leds(void)         /* the track's colour: the 
 UI_SMALL static void lnp_smk_snd_leds(void)
 {
     const lnp_song_t *s = lnp_cur != LNP_NONE ? lnp_song(lnp_cur) : 0;
-    const uint8_t *col = LNP_SMK_PAL[song.sel % NTRK];
+    uint8_t col[3];
     uint32_t p, dr = is_drum(TSEL) != 0, cur = dr ? lnp_drum_snd : lnp_tsnd[song.sel % NPART], k;
+    lnp_smk_565(LNP_SCOL[lnp_cur != LNP_NONE ? lnp_song_col(lnp_cur) : 0u], col);   /* (1.1, Jim: the song's colour) */
     for (p = 0; p < SMK_NPAD; p++) {
         k = s ? lnp_snd_kind(s, p) : LNP_SND_EMPTY;
         if (k == LNP_SND_EMPTY || dr != (k == LNP_SND_DRUM))
             padled_set(p, 0, 0, 0);
         else
             lnp_smk_dim(p, col, p == cur ? 0u : 3u);
+    }
+}
+/* (1.1, Jim 2026-12-11) SONG + TRACKS: the top row the set's songs in their colours (as STAGE without parts), the
+ * bottom the tracks T1 T2 T3 DR (a tap selects, held LNP_SMK_HOLD ms mutes or unmutes) and the selected track's sound
+ * - and + (lnp_snd_step: ENTRY BAR waits for the 1); 15 and 16 unlit */
+#define LNP_SMK_HOLD 500u
+static uint32_t lnp_smk_t0[NTRK];
+static uint8_t lnp_smk_hm;                               /* (a track pad held long: its mute done) */
+UI_SMALL static void lnp_smk_st_leds(void)
+{
+    int32_t at = lnp_at(lnp_cur, lnp_spos), q = lnp_cue != LNP_NONE ? lnp_at(lnp_cue, lnp_qpos) : -1;
+    uint32_t p, b0 = at > 0 ? (uint32_t)at / 8u * 8u : 0u, beat = (lnp_six() & 3u) < 2u;
+    uint8_t c[3];
+    for (p = 0; p < 8u; p++) {
+        uint32_t i = b0 + p;
+        if (i >= lnp_set.n) {
+            padled_set(p, 0, 0, 0);
+            continue;
+        }
+        lnp_smk_565(LNP_SCOL[lnp_song_col(lnp_set.slot[i])], c);
+        lnp_smk_dim(p, c, (int32_t)i == q ? (beat ? 0u : 4u) : (int32_t)i == at ? 0u : 3u);
+    }
+    for (p = 0; p < NTRK; p++)                           /* the tracks: selected full, muted barely */
+        lnp_smk_dim(8u + p, LNP_SMK_PAL[p], trk[p].p[P_MUTE] ? 5u : p == song.sel ? 0u : 2u);
+    lnp_smk_565(LNP_SCOL[lnp_cur != LNP_NONE ? lnp_song_col(lnp_cur) : 0u], c);
+    for (p = 12u; p < 14u; p++)
+        lnp_smk_dim(p, c, fm1_in.pad_st[p] & 0x80u ? 0u : 3u);
+    padled_set(14u, 0, 0, 0);
+    padled_set(15u, 0, 0, 0);
+}
+UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
+{
+    uint32_t p;
+    for (p = 0; p < SMK_NPAD; p++) {
+        uint32_t i = p - 8u, dn = (fm1_in.pad_st[p] & 0x80u) != 0;
+        if (LNP_SMK_TOP(p)) {
+            if ((hits >> p) & 1u) {
+                int32_t at = lnp_at(lnp_cur, lnp_spos);
+                if (!lnp_set.n)
+                    ui_message("THE SET IS EMPTY");
+                else
+                    lnp_set_go((at > 0 ? (uint32_t)at / 8u * 8u : 0u) + p);
+            }
+            continue;
+        }
+        if (i >= NTRK) {
+            if ((hits >> p) & 1u && p < 14u)
+                lnp_snd_step(p == 12u ? -1 : 1);
+            continue;
+        }
+        if ((hits >> p) & 1u) {
+            lnp_smk_held |= (uint16_t)(1u << p);
+            lnp_smk_t0[i] = fm1_ms;
+            lnp_smk_hm &= (uint8_t)~(1u << i);
+        }
+        if (!((lnp_smk_held >> p) & 1u))
+            continue;
+        if (dn && !((lnp_smk_hm >> i) & 1u) && fm1_ms - lnp_smk_t0[i] >= LNP_SMK_HOLD) {
+            trk[i].p[P_MUTE] = (int16_t)!trk[i].p[P_MUTE];   /* (held: its mute) */
+            lnp_smk_hm |= (uint8_t)(1u << i);
+            ui_message(trk[i].p[P_MUTE] ? "TRACK MUTED" : "TRACK ON");
+            ui.force = 1;
+        }
+        if (!dn) {
+            lnp_smk_held &= (uint16_t)~(1u << p);
+            if (!((lnp_smk_hm >> i) & 1u))
+                track_select(i);                         /* (a tap: selected) */
+            ui.force = 1;
+        }
     }
 }
 UI_SMALL static void lnp_smk_sound(uint32_t p)
@@ -294,6 +364,10 @@ UI_SMALL static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const ui
     }
     if (lnp_smk_stage == 2u) {
         lnp_smk_snd_leds();
+        return;
+    }
+    if (lnp_smk_stage == 3u) {
+        lnp_smk_st_leds();
         return;
     }
     if (lnp_smk_stage) {
@@ -583,8 +657,8 @@ UI_SMALL static void lnp_faders(void)
         ui_message(lnp_fbank ? "FADERS B" : "FADERS A");
         ui.force = 1;
     } else if (e) {                                      /* KNOB BANK + FADER BANK: the pads STAGE -> PLAY -> SOUNDS */
-        static const char *const M[3] = {"PADS: STAGE", "PADS: PLAY", "PADS: SOUNDS"};
-        lnp_smk_play = (uint8_t)((lnp_smk_play + 1u) % 3u);
+        static const char *const M[4] = {"PADS: STAGE", "PADS: PLAY", "PADS: SOUNDS", "PADS: SONG+TRACKS"};
+        lnp_smk_play = (uint8_t)((lnp_smk_play + 1u) % 4u);   /* (1.1: SONG + TRACKS) */
         ui_message(M[lnp_smk_play]);
         lnp_set_touch();                                 /* (0.7: remembered, the setlist's ext[6]) */
         ui.force = 1;
@@ -775,8 +849,9 @@ UI_SMALL static void lnp_knob_at(uint32_t slot, int32_t steps)
 UI_SMALL static void lnp_smk_poll(void)
 {
     uint32_t st = (lnp_stage || lnp_show) && !lnp_smk_play, hits, p, f;
-    if (lnp_smk_play == 2u && !ui.menu && layer_now() == LY_PLAY)
-        st = 2u;                                         /* SOUNDS (a layer held, the menu: their pads, as before) */
+    if (lnp_smk_play >= 2u && !ui.menu && layer_now() == LY_PLAY)
+        st = lnp_smk_play;                               /* SOUNDS, 1.1 SONG + TRACKS (a layer held, the menu: their
+                                                          * pads, as before) */
     lnp_smk_pedal();
     lnp_faders();
     lnp_smk_ppoll();                                     /* (1.0: the pads' pressure, without the hit) */
@@ -806,6 +881,10 @@ UI_SMALL static void lnp_smk_poll(void)
     hits = smk_pick_hits;
     smk_pick_hits = 0;
     irq_restore(f);
+    if (st == 3u) {
+        lnp_smk_st_poll(hits);
+        return;
+    }
     for (p = 0; p < SMK_NPAD; p++) {
         if (st == 2u) {
             if ((hits >> p) & 1u)

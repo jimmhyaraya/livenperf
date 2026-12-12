@@ -57,6 +57,7 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #if FELUCCA_ARRANGER
 #include "../firmware/src/arranger.c"
 #endif
+#include "../firmware/src/lnp_vel.h"               /* (LIVEnPERF 1.1: GLO > VELO, read by seq.c) */
 #include "../firmware/src/seq.c"
 #define inst (trk[0])                   /* the single-part renders below: part 1 */
 

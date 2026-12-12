@@ -160,9 +160,14 @@ UI_SMALL static void lnp_midi_poll(void)
 /* v0.3: what waits for its bar comes on it, the moment its last sixteenth is nearly over (a frame of the main loop
  * early at most: LNP_QLEAD ms, so the notes of the one are the new part's); stopped: at once */
 #define LNP_QLEAD 30u
+UI_SMALL static int lnp_q_due(uint32_t at)             /* stopped, or at's sixteenth all but here */
+{
+    int32_t d = (int32_t)(at - lnp_six());
+    return !song.playing || !(d > 1 || (d == 1 && (BEAT_U / 4u - clk_pos % (BEAT_U / 4u)) / ((uint32_t)FS / 1000u) >
+                                                       LNP_QLEAD * (uint32_t)song.g[G_BPM]));
+}
 UI_SMALL static void lnp_qpoll(void)
 {
-    int32_t d;
     {   /* (seq.c: the count-in's bar, its clicks; 1.0.1: the background clock's bar, TAP's figure, Jim 2026-12-10: a
          * beat of x/4, a dotted beat of 6/8 and 12/8 (or an eighth, GLO > PEDAL MAP's TAP 8THS, the count-in's clicks
          * too), an eighth of 5/8 and 7/8) */
@@ -172,13 +177,17 @@ UI_SMALL static void lnp_qpoll(void)
         lnp_ci_e = lnp_cin ? e : 0u;
         lnp_ci_c = c == 3u && LNP_TAP8() ? 1u : c;
     }
+    if ((lnp_ent[0] | lnp_ent[1] | lnp_ent[2] | lnp_ent[3]) && lnp_q_due(lnp_ent_at)) {
+        uint32_t t;                                      /* (1.1: ENTRY BAR, the sounds waiting for the 1) */
+        for (t = 0; t < NTRK; t++)
+            if (lnp_ent[t])
+                lnp_snd_on(t, lnp_ent[t] - 1u);
+    }
     if (lnp_qsong && lnp_cue == LNP_NONE)
         lnp_qsong = 0;
     if (lnp_qscn == LNP_NONE && !lnp_qsong)
         return;
-    d = (int32_t)(lnp_qat - lnp_six());
-    if (song.playing && (d > 1 || (d == 1 && (BEAT_U / 4u - clk_pos % (BEAT_U / 4u)) / ((uint32_t)FS / 1000u) >
-                                                 LNP_QLEAD * (uint32_t)song.g[G_BPM])))
+    if (!lnp_q_due(lnp_qat))
         return;
     if (lnp_qsong) {
         lnp_load_now(lnp_cue);

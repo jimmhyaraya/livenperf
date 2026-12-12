@@ -73,6 +73,8 @@ if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitiz
 fi
 
 # LIVEnPERF 1.1: LOFI + TRIO = CHIP (TRIO's sounds sample for sample), DIGITAL / GRAIN retired (nearest sounds)
+$CC -O2 -Wall -Wno-unused-function -o "$OUT/lnp_vel_test" tests/lnp_vel_test.c
+run "1.1 GLO > VELO: the curves, MIN / MAX, FIXED, the side record's bytes" "$OUT/lnp_vel_test"
 $CC -O1 -g -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_chip_test" tests/lnp_chip_test.c -lm
 run "LIVEnPERF 1.1: CHIP plays TRIO's sounds as they were; retired engines' sounds to the nearest; none offered" \
     "$OUT/lnp_chip_test"

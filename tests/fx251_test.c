@@ -676,6 +676,33 @@ static void note_in(uint32_t ch, uint32_t note, uint32_t vel)
     mi_w++;
     render(2);
 }
+/* (LIVEnPERF 1.1) GLO > VELO on what MIDI plays: FIXED 33 gives 33; LINEAR 1..127 as played (lnp_vel.h) */
+static uint32_t vel_of(uint32_t note)
+{
+    uint32_t k;
+    for (k = 0; k < NVOICE; k++)
+        if (TSEL->v[k].active && TSEL->v[k].note == note)
+            return TSEL->v[k].vel;
+    return 0;
+}
+static void t_midi_vel(void)
+{
+    uint32_t a, b;
+    setup();
+    mi_r = mi_w;
+    song.g[G_ROUTE] = 0, song.g[G_FXCH] = 0;
+    vel_curve = VC_FIXED, vel_min = 33;
+    note_in(4, 60, 100);
+    a = vel_of(60);
+    note_in(4, 60, 0);
+    vel_curve = VC_LINEAR, vel_min = 1, vel_max = 127;
+    note_in(4, 62, 77);
+    b = vel_of(62);
+    note_in(4, 62, 0);
+    if (a != 33u || b != 77u)
+        printf("fx251: VELO got %u, %u\n", a, b);
+    check(a == 33u && b == 77u, "1.1 GLO > VELO: MIDI in, FIXED 33 plays 33, LINEAR as played");
+}
 static void t_midi_fx(void)
 {
     int r0, r1, r2, r3, r4, r5, r6, r7;
@@ -830,6 +857,7 @@ int main(void)
 {
     setvbuf(stdout, 0, _IONBF, 0);
     t_midi_fx();
+    t_midi_vel();
     t_glide();
     t_insert();
     t_filter();

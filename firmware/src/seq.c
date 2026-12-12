@@ -2131,7 +2131,7 @@ static uint32_t key_lvl(void)
 #if BOARD_SMK37
 /* SMK-37 Pro (Snoop37): velocity keys and pads. A key's velocity (a pad: its white key's, smk_input.h), as KEY VELOCITY
  * sets it (smk_vel.h); on the drum track it picks the level unless OCT- / OCT+ is held */
-static uint32_t key_vel(uint32_t k) { return vel_apply(vel_mode, fm1_in.key_vel[SMK_KEY_F3 + k]); }
+static uint32_t key_vel(uint32_t k) { return vel_map(fm1_in.key_vel[SMK_KEY_F3 + k]); }   /* (LIVEnPERF 1.1: GLO > VELO, lnp_vel.h) */
 static uint32_t smk_vel_lvl(uint32_t v)            /* a velocity -> the drum level, unless OCT- / OCT+ is held */
 {
     if (fm1_in.buttons & (dyn_bit[0] | dyn_bit[1]))
@@ -2448,7 +2448,7 @@ static void ext_keys_block(void)
 {
     int32_t e;
     while ((e = smk_extkey_take()) >= 0) {
-        uint32_t k = (uint32_t)e >> 8, v = vel_apply(vel_mode, (uint32_t)e & 0xFFu), sel = song.sel % NTRK, mc;
+        uint32_t k = (uint32_t)e >> 8, v = vel_map((uint32_t)e & 0xFFu), sel = song.sel % NTRK, mc;
         track_t *t = &trk[sel];
         if (k >= FM1_NKEY) {                              /* LIVEnPERF: the pads' PLAY mode (lnp_smk.c) */
             lnp_on_ext_pad(k, v);
@@ -3638,6 +3638,8 @@ static void events_block(uint32_t n)
             if (!t)
                 continue;                                 /* (GLO > MIDI > OTHER = OFF: a channel no track has) */
         }
+        if (st == 0x90u && d2)
+            d2 = vel_map(d2);                         /* (LIVEnPERF 1.1: GLO > VELO, lnp_vel.h) */
         if (is_drum(t)) {
             if (st == 0x90u && d2)
                 drum_input(midi_drum_lane(d1), vel_lvl(d2), 0, 1);

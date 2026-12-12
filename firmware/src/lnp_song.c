@@ -171,13 +171,24 @@ static const uint8_t LNP_SIGC[LNP_NSIG] = {2, 2, 2, 2, 3, 2, 3, 2, 2};      /* t
 /* v0.3 (Jim, the live functions): GLO > PLAY's QUANT (0 NOW, 1 1 BAR, 2 2 BARS, 3 4 BARS: a part or a song asked for
  * while playing comes on the bar the phrase ends on) and COUNT IN (0 OFF, 1 a bar of clicks before PLAY), with the set */
 static uint8_t lnp_quant, lnp_cin;
+#ifndef LNP_PARTS_KEEP
+#define LNP_PARTS_KEEP 0                         /* (1.1: the parts gone from the unit; tests/lnp_song_test.c keeps them) */
+#endif
 #define LNP_PARTS_MK 0x5Bu                       /* ext[5]: the parts shown (lnp_parts_on, lnp_ui.h) */
-#define LNP_PADS_MK 0xA0u                        /* ext[6]: 0xA0 | the SMK's pads mode (0 STAGE, 1 PLAY, 2 SOUNDS) */
+#define LNP_PADS_MK 0xA0u                        /* ext[6]: 0xA0 | the SMK's pads mode (0 STAGE, 1 PLAY, 2 SOUNDS,
+                                                  * 3 SONG + TRACKS: 1.1) */
 #define LNP_VEL_MK 0xC0u                         /* ext[7]: 0xC0 | the SMK's KEY VELOCITY (smk_vel.h VEL_*, 0.9) */
 #define LNP_HINT_SND "HOLD EDIT FOR SOUNDS"            /* (0.7, Jim: EDIT held 1 s, LIBRARY; lnp_hold) */
 static const char *const LNP_QN[4] = {"NOW", "1 BAR", "2 BARS", "4 BARS"};
 static uint8_t lnp_qscn = 0xFFu, lnp_qsong;            /* the part waiting for its bar; 1: the song cued (lnp_cue) too */
 static uint32_t lnp_qat;                                /* their bar: a sixteenth of the transport (seq.c lnp_six) */
+/* (1.1, Jim 2026-12-11) ENTRY, a sound's: NOW, or BAR (a track changed to it while playing waits for the 1, its PAT or
+ * arp with it; notes played by hand at once). Kept in the song's rsv0 (a bit a sound, 16; an older song's are zeros:
+ * NOW; the loaded song's in lnp_entm). What waits: lnp_ent[track] (1 + the sound, 0 none) until lnp_ent_at (lnp_midi.c lnp_qpoll) */
+#define LNP_ENTRY(n) ((lnp_entm >> ((n) & 15u)) & 1u)
+static uint16_t lnp_entm;                                /* the loaded song's (its rsv0), as a save writes it */
+static uint8_t lnp_ent[NTRK];
+static uint32_t lnp_ent_at;
 
 static lnp_set_t lnp_set;
 static uint8_t lnp_cur = LNP_NONE;               /* the song loaded (slot), LNP_NONE: none */
@@ -460,7 +471,10 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
     o->ext[5] = lnp_parts_on ? LNP_PARTS_MK : 0u;        /* (0.7: the parts shown; a 0.6 draft's pressure was here) */
 #if BOARD_SMK37
     o->ext[6] = (uint8_t)(LNP_PADS_MK | lnp_smk_play);   /* (0.7: the SMK's pads mode, remembered) */
-    o->ext[7] = (uint8_t)(LNP_VEL_MK | vel_mode % VEL_N);   /* (0.9: KEY VELOCITY, GLO > SETUP) */
+    o->ext[7] = (uint8_t)(LNP_VEL_MK | (vel_curve == VC_FIXED ? (vel_min >= 120u ? VEL_FIX127 : vel_min >= 82u ? VEL_FIX100
+                : VEL_FIX64) : vel_curve == VC_SOFT ? VEL_SOFT : vel_curve == VC_HARD ? VEL_HARD : VEL_DYNAMIC));
+                                                         /* (0.9: KEY VELOCITY; 1.1: GLO > VELO, in the settings' side
+                                                          * record, its nearest here for an older build) */
 #endif                                                   /* (1.0, DevOps: the FM-1 keeps them as read: an SMK's set
                                                          * through an FM-1 and back keeps its pads and KEY VELOCITY) */
     lnp_rmt_put(o->rmt);
@@ -575,17 +589,21 @@ UI_SMALL static void lnp_set_read(void)
     lnp_quant = lnp_cin = lnp_parts_on = 0;
 #if BOARD_SMK37
     lnp_smk_play = 2u;                                   /* (0.7, a unit as new: the pads on the song's SOUNDS) */
-    vel_mode = VEL_DYNAMIC;
 #endif
     if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V4 && lnp_setobj_xip->ext[0] == LNP_EXT_OK) {
         lnp_quant = lnp_setobj_xip->ext[1] & 3u, lnp_cin = lnp_setobj_xip->ext[2] & 1u;   /* (v0.3; before: NOW, OFF, */
         lnp_ped[LNP_PA_END] = lnp_setobj_xip->ext[3], lnp_ped[LNP_PA_DROP] = lnp_setobj_xip->ext[4];   /* CC 31, 32) */
-        lnp_parts_on = lnp_setobj_xip->ext[5] == LNP_PARTS_MK;
+        lnp_parts_on = LNP_PARTS_KEEP && lnp_setobj_xip->ext[5] == LNP_PARTS_MK;   /* (1.1, Jim 2026-12-11: no parts;
+                                                          * the host tests of their code keep them) */
 #if BOARD_SMK37
-        if ((lnp_setobj_xip->ext[6] & 0xFCu) == LNP_PADS_MK && (lnp_setobj_xip->ext[6] & 3u) < 3u)
+        if ((lnp_setobj_xip->ext[6] & 0xFCu) == LNP_PADS_MK)
             lnp_smk_play = lnp_setobj_xip->ext[6] & 3u;
-        if ((lnp_setobj_xip->ext[7] & 0xF8u) == LNP_VEL_MK && (lnp_setobj_xip->ext[7] & 7u) < VEL_N)
-            vel_mode = lnp_setobj_xip->ext[7] & 7u;
+        if ((lnp_setobj_xip->ext[7] & 0xF8u) == LNP_VEL_MK && (lnp_setobj_xip->ext[7] & 7u) < VEL_N && !vel_side) {
+            static const uint8_t VC[VEL_N] = {VC_LINEAR, VC_SOFT, VC_HARD, VC_FIXED, VC_FIXED, VC_FIXED};
+            static const uint8_t VM[VEL_N] = {1, 1, 1, 64, 100, 127};
+            uint32_t m = lnp_setobj_xip->ext[7] & 7u;    /* (1.1: 0.9's KEY VELOCITY, until GLO > VELO is set) */
+            vel_curve = VC[m], vel_min = VM[m], vel_max = 127u;
+        }
 #endif
     }
     lnp_pfx = (uint8_t)(((lnp_set.rsv[2] >> 2) & 31u) < PUNCH_NFX ? (lnp_set.rsv[2] >> 2) & 31u : PX_STUT);

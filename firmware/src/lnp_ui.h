@@ -57,7 +57,7 @@ static void lnp_trk_snd(int32_t d);
 #define LNP_AGAIN (LNP_SEQ_UI ? "AGAIN: " : "SAVE AGAIN: ")   /* LIVEnPERF: SAVE confirms, not a knob */
 static int lnp_act_knob(uint32_t slot, int32_t steps);
 static void lnp_act_cols(uint32_t from);
-#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LSET2)
+#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LVEL)   /* (1.1: VELO) */
 static const char *lnp_version(void);                          /* "v0.5" (splash.c) */
 static void lnp_graph_info(void);                              /* GLO > INFO (lnp_pages.c) */
 #if BOARD_SMK37
@@ -101,6 +101,7 @@ static int32_t lnp_head_pick(void);                             /* ui_draw.c dra
 /* (0.7, Jim 2026-12-08) the parts shown: off (the factory's), a song is one part and its sounds; the pages, the pick,
  * the pedal and the pads skip them (GLO > PLAY, kept in the setlist object's ext[5]) */
 static uint8_t lnp_parts_on;
+static uint8_t lnp_ed_on;                               /* (1.1) the web editor WATCHes (editor.c ed_w.on) */
 /* (0.7, Jim 2026-12-08: play at once) LIBRARY's KNOB 4, where SAVE stores the sound: song k's sound n at k * 16 + n
  * (1.1, Jim 2026-12-11: any song, MYAT01..16, CONV01..), LNP_LDST_USER + k user slot k, 0xFFFF the song's sound the
  * track plays; lnp_lconf: SAVE's question on screen */

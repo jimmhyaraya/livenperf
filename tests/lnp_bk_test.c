@@ -12,6 +12,7 @@
  *   - a song made in the editor with empty sounds: its tracks keep the sounds they have, what is changed on them
  *     is marked unsaved and saved into those sounds (QA D2)
  *   - STATS (lnp_stats.c) reads the counters, STATS_CLR puts the counts of trouble back to 0; nothing written */
+#define LNP_PARTS_KEEP 1                      /* (1.1: the parts gone from the unit; their code tested) */
 #include "editor_host.c"
 
 static int fails;

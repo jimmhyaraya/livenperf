@@ -105,6 +105,10 @@ static void nearest(void)
           trk[2].eng_req == ENGI_STRINGS && !strcmp(ENGINES[ENGI_STRINGS]->presets[trk[2].preset].name, "BIG STRING"),
           "a part on DIGITAL RHODES plays TINE STAGE EP, one on GRAIN STR CLOUD STRINGS BIG STRING");
     host_tracks_init();
+    trk[0].eng_req = ENGI_DIGITAL, trk[0].preset = 0, trk[0].user = 0;
+    lnp_retired();
+    CHECK(!strcmp(ui.msg, "STAGE EP (WAS DIGITAL)"), "said: the sound now, the engine it was (%s)", ui.msg);
+    host_tracks_init();
     trk[0].eng_req = ENGI_DIGITAL, trk[0].preset = 5, trk[0].user = 3;   /* a USER sound of DIGITAL */
     lnp_retired();
     CHECK(trk[0].eng_req == ENGI_FM6 && trk[0].preset == 0, "a USER sound of DIGITAL: FM6's first sound");

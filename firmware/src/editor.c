@@ -315,7 +315,7 @@ UI_SMALL static void ed_sync(void)                                /* main loop *
         return;
     ed_w.run_ms = now;
     if (!usb.config || usb.resets != ed_w.resets || now - ed_w.last_ms > 3000u) {
-        ed_w.on = 0;                                     /* no host, USB reset, or 3 s without a request */
+        lnp_ed_on = ed_w.on = 0;                         /* no host, USB reset, or 3 s without a request (LIVEnPERF 1.1: lnp_ed_on) */
         return;
     }
     if (sync_reload || ed_eng(TSEL) != ed_w.eng || TSEL->preset != ed_w.preset || song.sel != ed_w.sel) {
@@ -991,7 +991,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
     case ED_WATCH:                                         /* on -> on */
         if (na < 1u)
             return;
-        ed_w.on = a[0] & 1u;
+        lnp_ed_on = ed_w.on = a[0] & 1u;                 /* (LIVEnPERF 1.1: lnp_ed_on, lnp_parts.c lnp_smp_fb) */
         ed_w.v4 = (uint8_t)(ed_w.on && (a[0] & 2u));     /* v4: also TRACK_CHANGED; the reply says it is known */
         ed_w.resets = usb.resets;
         if (ed_w.on)
