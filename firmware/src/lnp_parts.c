@@ -356,6 +356,13 @@ UI_SMALL static int lnp_song_prm(uint32_t i)
 {
     return i == P_LEVEL || i == P_PAN || i == P_MUTE || (i >= P_AMODE && i <= P_AORDER);
 }
+/* (1.1, Auditor A1) the tracks lnp_smp_fb put on TINE EP for a SAMPLE sound without its set: while they stay on it, a
+ * save keeps the SAMPLE sound (nor is it "unsaved"), its set can still come */
+static uint8_t lnp_smp_sub, lnp_smp_cap;           /* (lnp_smp_cap: lnp_capture's, a track into its own sound) */
+UI_SMALL static int lnp_smp_subbed(uint32_t t)
+{
+    return t < NPART && ((lnp_smp_sub >> t) & 1u) && trk[t].eng_req == ENGI_FM6 && !trk[t].preset;
+}
 /* track t's sound -> d (the mute is the scene's: d keeps its own, 0 when d was empty) */
 UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
 {
@@ -364,6 +371,15 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
     uint32_t j;
     int16_t mute = d->kind != LNP_SND_EMPTY ? d->p[P_MUTE] : 0;
     lnp_snd_t o = *d;
+    if (lnp_smp_cap && o.kind == LNP_SND_PART && o.engine == ENGI_SAMPLE && lnp_smp_subbed(t)) {
+        for (j = 0; j < P_COUNT; j++)                    /* (the SAMPLE sound as stored, the song's own values now) */
+            if (lnp_song_prm(j) && j != P_MUTE)
+                d->p[j] = trk[t].p[j];
+        for (j = 0; j < 3u; j++)
+            if ((lnp_ovr >> (t + 3u * j)) & 1u)
+                d->p[LNP_OVR_P[j]] = lnp_keep[t][j];
+        return;
+    }
     if (t == TRK_DRUM)
         lnp_drlink();
     trk_short_name(t, nm);
@@ -601,11 +617,13 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
     s->rsv0[0] = (uint8_t)lnp_entm, s->rsv0[1] = (uint8_t)(lnp_entm >> 8);   /* (1.1: ENTRY) */
     s->bpm = song.g[G_BPM];
     s->swing = song.g[G_SWING];
+    lnp_smp_cap = 1;
     for (i = 0; i < NPART; i++)                          /* each track into the sound it came from (phase 3: the */
         if (lnp_tsnd[i] < LNP_SND) {                     /* others, and the silent tracks, stay as stored) */
             lnp_snd_from(&s->snd[lnp_tsnd[i]], i);
             lnp_pat_from(s, lnp_tsnd[i], i);
         }
+    lnp_smp_cap = 0;
     lnp_snd_from(&s->snd[lnp_drum_snd % LNP_SND], TRK_DRUM);
     (void)j;
 }
@@ -814,6 +832,8 @@ UI_SMALL static void lnp_smp_fb(void)
     char b[24];
     for (tr = 0; tr < NPART; tr++) {
         int ed;
+        if (!lnp_smp_subbed(tr))
+            lnp_smp_sub &= (uint8_t)~(1u << tr);         /* (another sound picked since: a save keeps that one) */
         if (!lnp_smp_out(&trk[tr])) {
             lnp_smp_warned &= (uint8_t)~(1u << tr);
             continue;
@@ -828,7 +848,7 @@ UI_SMALL static void lnp_smp_fb(void)
         ui.msg_t = 120;
         lnp_smp_warned |= (uint8_t)(1u << tr);
         if (!ed)
-            set_engine_of(&trk[tr], ENGI_FM6);          /* (its first preset: TINE EP) */
+            set_engine_of(&trk[tr], ENGI_FM6), lnp_smp_sub |= (uint8_t)(1u << tr);   /* (its first preset: TINE EP) */
     }
 }
 UI_SMALL static void lnp_snd_to(track_t *t, const lnp_song_t *s, uint32_t n, int cut)

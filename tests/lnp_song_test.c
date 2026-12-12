@@ -1606,6 +1606,38 @@ int main(void)
             lnp_bg = 0, lnp_w1 = 0;                      /* (the background clock STOP leaves: off, as before) */
             lnp_scene_go(sc);
         }
+        {   /* 1.1 (Auditor A1): a SAMPLE sound without its set plays TINE EP; a save then keeps the SAMPLE sound */
+            const lnp_song_t *sg;
+            lnp_snd_t keep;
+            uint32_t n, j;
+            lnp_load_now(lnp_cur);
+            track_select(0);
+            n = lnp_tsnd[0];
+            sg = lnp_song(lnp_cur);
+            CHECK(n < LNP_SND && sg, "A1: track 1 on an editable sound (%u)", n);
+            keep = sg->snd[n];
+            set_engine_of(&trk[0], ENGI_SAMPLE);
+            apply_preset_to(&trk[0], 0);
+            CHECK(lnp_put(lnp_cur, 1) != 2 && lnp_song(lnp_cur)->snd[n].engine == ENGI_SAMPLE, "A1: a SAMPLE sound saved");
+            lnp_smp_fb_on = 1;
+            lnp_load_now(lnp_cur);
+            lnp_smp_fb();
+            CHECK(trk[0].eng_req == ENGI_FM6 && !trk[0].preset, "A1: no set: TINE EP (eng %u)", trk[0].eng_req);
+            CHECK(!lnp_unsaved(), "A1: TINE EP in its place: nothing unsaved");
+            CHECK(lnp_put(lnp_cur, 1) != 2 && lnp_song(lnp_cur)->snd[n].engine == ENGI_SAMPLE, "A1: saved: still the SAMPLE sound");
+            apply_preset_to(&trk[0], 1);
+            lnp_smp_fb();
+            CHECK(lnp_unsaved(), "A1: another FM6 sound picked: unsaved");
+            CHECK(lnp_put(lnp_cur, 1) != 2 && lnp_song(lnp_cur)->snd[n].engine == ENGI_FM6, "A1: saved: that one");
+            lnp_smp_fb_on = 0;
+            set_engine_of(&trk[0], keep.engine);         /* (the sound back as it was) */
+            apply_preset_to(&trk[0], keep.preset);
+            trk[0].user = keep.user;
+            for (j = 0; j < P_COUNT; j++)
+                trk[0].p[j] = keep.p[j];
+            CHECK(lnp_put(lnp_cur, 1) != 2 && !memcmp(lnp_song(lnp_cur)->snd[n].p, keep.p, sizeof keep.p), "A1: put back");
+            lnp_load_now(lnp_cur);
+        }
         {                                                /* v0.3 (Jim): QUANT, FILL, COUNT IN, END, DROP */
             uint32_t k, at, bar, col1 = lnp_scn[1].col, c, fills = 0;
             lnp_scene_go(0);
