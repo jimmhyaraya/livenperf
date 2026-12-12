@@ -253,7 +253,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <div class="levels">
     <div class="lvl side"><h4>Global <small>· GLO button, applies to the whole unit</small></h4><ul>
       <li>CLICK + SYNC (GLO 1/11): metronome, tuning, SYNC (where the tempo comes from) and MIDI clock out. BPM and swing are each song's, on SONG. LIVE TIMING (GLO 2/11): QUANT, COUNT IN and ducking.</li>
-      <li>KEY VELOCITY (GLO 3/11): how hard playing becomes loudness, with CURVE, MIN and MAX and a graph of the curve <span class="new">NEW</span></li>
+      <li>KEY VELOCITY (GLO 3/11): how hard playing becomes loudness, one curve per engine, with CURVE, MIN and MAX and a graph of the curve <span class="new">NEW</span></li>
       <li>MIDI CHANNELS (GLO 4/11): the PLAY channel (the keys), the CTRL channel (the remote), the PEDAL channel (the pedal map) and MULTI <span class="new">NEW</span></li>
       <li>MIDI OPTIONS (GLO 5/11): Program Change for songs, MIDI out, pitch bend range and the drum map (DRMAP). TRACK CH MULTI (GLO 6/11): each track's own channel.</li>
       <li>PEDAL MAP (GLO 7/11) and REMOTE MAP (GLO 8/11): what each pedal does, and another keyboard or controller as the <span class="nw">FM-1</span>'s panel <span class="new">NEW</span></li>
@@ -410,6 +410,14 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><b>ARP ON THE 1</b>: with the song playing, a chord (or a key with MODE PAT) played in the middle of a bar starts the arpeggio or the pattern on the next bar's one. Played up to an eighth note after the one, it starts at once, in time with that one. Released before the one without LATCH, it does not sound.</li>
     <li><b>NOW</b>: the arpeggio starts when you play, as always.</li>
     <li>Notes played by hand, without the arpeggiator, always sound at once.</li>
+  </ul>
+
+  <h3 id="key-velocity">Velocity for each engine</h3>
+  <p>The same touch does not sound the same on an electric piano, an organ and an acid bass. <b>GLO → KEY VELOCITY</b> (GLO 3/11) keeps one curve for each engine and one for DRUMS: KNOB 4 <b>ENGINE</b> picks which one you see, and the page opens on the selected track's engine.</p>
+  <ul>
+    <li>KNOB 1 <b>CURVE</b>: LINEAR, SOFT (a soft touch sounds louder), HARD (playing loud takes a strong touch), S or FIXED. KNOB 2 <b>MIN</b> and KNOB 3 <b>MAX</b> set the softest and the loudest velocity, with a graph of the curve. With FIXED, every note plays at one velocity, and KNOB 2 is <b>VALUE</b>.</li>
+    <li>From the factory, the <span class="nw">SMK-37</span> uses HARD with a MIN measured for each engine, so the same touch gives an even result whichever sound is on the keys; ACID reaches up to 99, so its accents stand out, and DRUMS is LINEAR. The <span class="nw">FM-1</span> starts with LINEAR from 1 to 127, which applies to the MIDI notes coming in.</li>
+    <li>FM6 answers to velocity: between a soft and a strong touch the level changes by 2 to 15 dB, depending on the voice.</li>
   </ul>
 
   <h3 id="edited-sound">Putting an edited sound in a song</h3>
@@ -626,6 +634,15 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <p>F1 to F8 are the factory patches. B1 to B27 are the unit's own bank: the web editor imports DX7 SysEx files into it, a single voice or a bank of 32 (<a href="#editor">Library → FM6 bank</a>). An empty B slot loads a plain starting voice.</p>
   <p><b>Modulation:</b> FLT moves MLVL; SHP moves the feedback. <b>Voices per track:</b> 6. <b>Sounds to start from:</b> ROUND BASS, TINE EP, DRAWBARS, GLASS BELL, BRASS SECT.</p>
 
+  <h3 id="dx7-voices">Loading DX7 voices</h3>
+  <p>The FM6 bank, B1 to B27, takes DX7 voices from .syx files: a single voice or a bank of 32. Thousands of banks are shared on the web, such as the cartridge collection linked from the <a href="https://asb2m10.github.io/dexed/">Dexed</a> page and the public-domain banks on <a href="https://homepages.abdn.ac.uk/d.j.benson/pages/html/dx7.html">Dave Benson's DX7 page</a>. Dexed, free for Mac, Windows and Linux, plays and edits them on a computer: CART opens its cartridge browser, and SAVE keeps a bank of your own with the voices you choose, up to 27, in the order you want them.</p>
+  <ol class="steps">
+    <li>In the web editor, Library tab, FM6 bank: <b>Import DX7 / FM6 (.syx)</b>, and pick the file.</li>
+    <li>The file's voices show with tick boxes. <b>Hear</b> plays a voice on a track of the unit without writing it. Each ticked voice goes to the next free slot, and its list changes the slot. <b>Replace the bank with these 27</b> writes from B1 in the file's order.</li>
+    <li><b>Write</b> and confirm. On the unit, an FM6 sound plays it from EDIT 2/5 PATCH, KNOB 4 PTCH. To keep it in a song, store it as a USER sound (see <a href="#edited-sound">Putting an edited sound in a song</a>).</li>
+  </ol>
+  <p>Six notes at a time per track. A voice's mod wheel, aftertouch, breath and foot settings are not used; its own LFO is. Four-operator voices (DX21, DX27, DX100, TX81Z) are not compatible, and the editor leaves them out. <b>Export bank (.syx)</b> saves the whole bank to a file: a good step before replacing voices.</p>
+
   <h3 id="eng-phys">PHYS</h3>
   <div class="engshots"><figure><img src="img/eng/phys-1.png" alt="PHYS BODY" loading="lazy"><figcaption>EDIT 1: BODY</figcaption></figure><figure><img src="img/eng/phys-2.png" alt="PHYS EXCT" loading="lazy"><figcaption>EDIT 2: EXCT</figcaption></figure></div>
   <p>Physical models: struck bars and bells, plucked and bowed strings, drum heads and sympathetic strings, simulated from how real objects vibrate.</p>
@@ -767,7 +784,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <section id="stage">
   <h2>7. STAGE screen and Show mode</h2>
   <div class="shot"><img src="img/escenario-ensayo.png" alt="STAGE screen in rehearsal" loading="lazy">
-    <div><h3>STAGE screen</h3><p>Top: the pick (unlit), the mode (<span class="reh">REH</span> or <span class="show">SHOW</span>), the setlist position (<b>SONG 3/8</b>, or just <b>3/8</b> when the line does not fit), the transport symbol (a square when stopped, a triangle when playing, amber during the count-in) and the battery, as on every page. Then the song's name, a band in the song's color that names the next song of the setlist (<b>NEXT: RIVER</b>, or <b>LAST SONG</b> on the last one), and the sounds playing. While the clock runs, a row of dots at the bottom counts the beats of the bar, one dot per beat (4 in 4/4, 3 in 3/4, 2 in 6/8, 7 in 7/8): the beat playing lights, and the 1 is wider and amber. Under the knob bars, their names: <b>FLT</b>, <b>SPC</b>, <b>DST</b> and the PUNCH effect picked on KNOB 4 (long names shortened: KILL L/M/H, AUTOPAN, FADEOUT), red while it plays. Under the names, one small line with the tempo, the key and the time signature (<b>100 BPM  C MAJ 4/4</b>); at the bottom, the next song. In REH, with the music stopped and nothing touched for 20 seconds, a tip appears on its own band with a light bulb, and a new one every 8 seconds; touching anything brings the screen back. The tips are never shown in SHOW, and GLO → DEVICE SETUP, KNOB 3 <b>TIPS</b> turns them off. In SHOW, and on the right three fixed boxes, <b>PCH</b>, <b>DRP</b> and <b>LAT</b>, fill while PUNCH, DROP or LATCH are on (PCH and DRP red, LAT amber), from the buttons or the pedal.</p>
+    <div><h3>STAGE screen</h3><p>Top: the pick (unlit), the mode (<span class="reh">REH</span> or <span class="show">SHOW</span>), the setlist position (<b>SONG 3/8</b>, or just <b>3/8</b> when the line does not fit), the transport symbol (a square when stopped, a triangle when playing, amber during the count-in) and the battery, as on every page. Then the song's name, a band in the song's color that names the next song of the setlist (<b>NEXT: RIVER</b>, or <b>LAST SONG</b> on the last one), and the sounds playing. A row of dots at the bottom counts the beats of the bar, one dot per beat (4 in 4/4, 3 in 3/4, 2 in 6/8, 7 in 7/8), with the 1 wider: while the music plays, the beat playing lights and the 1 is amber; stopped, the dots stay unlit. Under the knob bars, their names: <b>FLT</b>, <b>SPC</b>, <b>DST</b> and the PUNCH effect picked on KNOB 4 (long names shortened: KILL L/M/H, AUTOPAN, FADEOUT), red while it plays. Under the names, one small line with the tempo, the key and the time signature (<b>100 BPM  C MAJ 4/4</b>); at the bottom, the next song. In REH, with the music stopped and nothing touched for 20 seconds, a tip appears on its own band with a light bulb, and a new one every 8 seconds; touching anything brings the screen back. The tips are never shown in SHOW, and GLO → DEVICE SETUP, KNOB 3 <b>TIPS</b> turns them off. In SHOW, and on the right three fixed boxes, <b>PCH</b>, <b>DRP</b> and <b>LAT</b>, fill while PUNCH, DROP or LATCH are on (PCH and DRP red, LAT amber), from the buttons or the pedal.</p>
       <p>Open it with <span class="btn">HOME</span>, one tap per level, with PRESETS turned counterclockwise, or from any GLO page. The bottom line reminds its buttons: in REH <b>PRESETS: LEVEL DOWN</b> and <b>SAVE:SETLIST  HOME 3S:SHOW</b>, in turn; in SHOW <b>ENV EDIT&lt;SONG&gt;GLO LFO</b>: ENV or EDIT the previous song, GLO or LFO the next one.</p></div></div>
 
   <div class="shot"><img src="img/stage.png" alt="STAGE layer" loading="lazy">
@@ -1016,6 +1033,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li>The package for <b>your model</b>: its name says <b>fm1</b>, <b>pro</b> or <b>elite</b>. The model is the one printed on the unit's label.</li>
   </ul>
 
+  <div class="note"><b>FM-1: version 1.2 is a beta.</b> It has been tested on the <span class="nw">SMK-37 Elite</span> and in the emulator, not yet on a real <span class="nw">FM-1</span>. A full backup with the web editor before installing is recommended (see <a href="#backup">Full backup and restore</a>).</div>
   <h3>The web installer (FM-1, SMK-37 Pro and Elite)</h3>
   <ol class="steps">
     <li>Open the <a href="../install/">LIVEnPERF installer</a> in Chrome or Edge on a computer, or Chrome on Android. Safari, iPhone, iPad and Firefox cannot reach USB devices, and the page says so.</li>
@@ -1130,7 +1148,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <ul>
     <li>The 27 keys from F3 to G5 work exactly as the <span class="nw">FM-1</span>'s keys (sounds in the STAGE layer, steps on the drum GRID). The extra keys at both ends play notes.</li>
     <li>The buttons do what the <span class="nw">FM-1</span>'s do. The bottom-left pair is where the <span class="nw">FM-1</span> has it: <span class="btn">PATCH</span> is HOME and <span class="btn">PARA</span> is SAVE. The others follow their printed names: <span class="btn">FX</span>, <span class="btn">ARP</span> and <span class="btn">SEQ</span> as printed, <span class="btn">SCALE</span> is SEL, <span class="btn">CHORD</span> is ENV, <span class="btn">NOTE REPEAT</span> is LFO, <span class="btn">GLOBE</span> is GLO, <span class="btn">BT</span> is EDIT (in SHOW, GLOBE goes to the previous song and BT to the next one, as they sit on the panel: the screen says <b>GLOBE&lt;SONG&gt;BT</b>), <span class="btn">SEQ PLAY</span> is PLAY and <span class="btn">SEQ REC</span> is REC. GLO → BUTTON MAP shows the map and can change it. <span class="btn">&lt;</span> and <span class="btn">&gt;</span> (over OCTAVE− and OCTAVE+) change to the previous or next song on STAGE and in SHOW, and turn the page everywhere else; GLO → BUTTON MAP, KNOB 1 <b>&lt; &gt;</b>: AUTO (that way), SONGS, PAGES or OFF. <span class="btn">FADER BANK</span> switches the faders between bank A and bank B.</li>
-    <li>The keys and pads play with velocity: the level follows how hard you play, and the filter opens gradually on strong notes. <b>GLO &gt; KEY VELOCITY</b> sets the response: KNOB 1 <b>CURVE</b> (LINEAR, SOFT, HARD, S or FIXED), KNOB 2 <b>MIN</b> and KNOB 3 <b>MAX</b>, with a graph of the curve. With FIXED, every note plays at one velocity: KNOB 2 is then <b>VALUE</b>.</li>
+    <li>The keys and pads play with velocity: the level follows how hard you play, and the filter opens gradually on strong notes. <b>GLO &gt; KEY VELOCITY</b> sets the response for each engine (see <a href="#key-velocity">Velocity for each engine</a>). From the factory, the <span class="nw">SMK-37</span> uses HARD with a MIN set for each engine, so a soft touch is still heard.</li>
     <li>The hints on screen name the keyboard's own controls: its buttons, and K2, K3 and K5 to K8 for the knobs.</li>
     <li>The keys have no aftertouch and no lights: the pads show the state, and their pressure is the <span class="nw">SMK-37 Pro</span>'s aftertouch.</li>
   </ul>
@@ -1146,7 +1164,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   </ul>
   <h3>Pads as the song's sounds (SOUNDS mode)</h3>
   <p>Pad n loads the song's sound n (top row 1 to 8, bottom row 9 to 16) on the selected track, at once. The pads take the song's color: a dim pad is a sound the selected track can take, the bright one is the sound it has, and a pad is off when its slot is empty or does not fit the track. The name shows on the screen. In REH it is an edit that SAVE keeps; in SHOW nothing is saved, and the song's sound comes back on leaving SHOW or changing song.</p>
-  <p><b>Four pad modes.</b> <span class="btn">KNOB BANK</span> + <span class="btn">FADER BANK</span> moves the pads through <b>PADS: STAGE</b>, <b>PADS: PLAY</b>, <b>PADS: SOUNDS</b> and <b>PADS: SONG+TRACKS</b>. A new unit starts in SOUNDS, and the mode you choose is kept after power-off.</p>
+  <p><b>Four pad modes.</b> <span class="btn">KNOB BANK</span> + <span class="btn">FADER BANK</span>, pressed together in either order, moves the pads through <b>PADS: STAGE</b>, <b>PADS: PLAY</b>, <b>PADS: SOUNDS</b> and <b>PADS: SONG+TRACKS</b>. A new unit starts in SOUNDS, and the mode you choose is kept after power-off.</p>
   <h3>Pads for songs and tracks (SONG+TRACKS mode)</h3>
   <ul>
     <li><b>Top row, pads 1 to 8</b>: the setlist's songs, 8 a row, in their colors, as in STAGE mode: a tap goes to that song.</li>
@@ -1238,7 +1256,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <li class="grp" style="list-style:none"><h4>The unit · GLO</h4></li>
 <li class="scr" value="46"><div class="row"><img src="nav/img/global.png" alt="CLICK + SYNC" loading="lazy"><div><b>46. CLICK + SYNC</b> (GLO 1/11)<br>The metronome (CLICK), the tuning, SYNC (where the tempo comes from) and the MIDI clock out. BPM and swing belong to each song: they are on SONG.</div></div></li>
 <li class="scr" value="47"><div class="row"><img src="nav/img/play.png" alt="LIVE TIMING" loading="lazy"><div><b>47. LIVE TIMING</b> (GLO 2/11)<br>QUANT (songs on the bar), COUNT IN (a bar of clicks before PLAY) and DUCK (the synths dip with the kick).</div></div></li>
-<li class="scr" value="48"><div class="row"><div><b>48. KEY VELOCITY</b> (GLO 3/11)<br>How hard you play becomes loudness: CURVE (LINEAR, SOFT, HARD, S or FIXED), MIN and MAX, with a graph of the curve. With FIXED, MIN becomes VALUE. It applies to MIDI notes coming in and, on the <span class="nw">SMK-37</span>, to its keys and pads (GLO 3/13).</div></div></li>
+<li class="scr" value="48"><div class="row"><div><b>48. KEY VELOCITY</b> (GLO 3/11)<br>How hard you play becomes loudness, one curve for each engine and one for DRUMS: CURVE (LINEAR, SOFT, HARD, S or FIXED), MIN and MAX, with a graph of the curve, and KNOB 4 ENGINE, which opens on the selected track's engine. With FIXED, MIN becomes VALUE. It applies to MIDI notes coming in and, on the <span class="nw">SMK-37</span>, to its keys and pads (GLO 3/13).</div></div></li>
 <li class="scr" value="49"><div class="row"><img src="nav/img/midi.png" alt="MIDI CHANNELS" loading="lazy"><div><b>49. MIDI CHANNELS</b> (GLO 4/11)<br>The PLAY, CTRL and PEDAL channels, and MULTI. Every other channel is ignored.</div></div></li>
 <li class="scr" value="50"><div class="row"><img src="nav/img/midi_2.png" alt="MIDI OPTIONS" loading="lazy"><div><b>50. MIDI OPTIONS</b> (GLO 5/11)<br>Program Change to pick songs (PC), MIDI out (OUT), pitch bend range (BEND) and DRMAP (how incoming notes reach the drum sounds).</div></div></li>
 <li class="scr" value="51"><div class="row"><img src="nav/img/midi_3.png" alt="TRACK CH MULTI" loading="lazy"><div><b>51. TRACK CH MULTI</b> (GLO 6/11)<br>Each track's own channel: heard with MULTI ON, and always used for MIDI out.</div></div></li>
