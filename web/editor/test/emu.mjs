@@ -106,7 +106,7 @@ await t("sounds: open a song's sound on track 2, a preset, a parameter; close pu
   await se.open(d, 1); run(50);
   const names = await se.presetNames(0);
   assert.ok(names.list.length > 5 && names.titles[0]);
-  await se.preset(d, 0, 4); run(50);                            // ANALOG, ACID 303
+  await se.preset(d, 0, 4); run(50);                            // ANALOG, ACID SAW
   assert.equal(d.engine, 0); assert.equal(d.preset, 4); assert.equal(d.p[0], 90, "level kept"); assert.equal(d.p[39], -10);
   const E = info.pe0, desc = await se.describe(0, [E, E + 4, 10]);
   assert.equal(desc[E + 4].label, "CUT"); assert.equal(desc[10].names[0], "SIN");
