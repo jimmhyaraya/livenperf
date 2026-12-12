@@ -292,8 +292,11 @@ UI_SMALL static void lnp_smk_st_leds(void)
     for (p = 0; p < NTRK; p++)                           /* the tracks: selected full, muted barely */
         lnp_smk_dim(8u + p, LNP_SMK_PAL[p], trk[p].p[P_MUTE] ? 5u : p == song.sel ? 0u : 2u);
     lnp_smk_565(LNP_SCOL[lnp_cur != LNP_NONE ? lnp_song_col(lnp_cur) : 0u], c);
-    for (p = 12u; p < 14u; p++)
-        lnp_smk_dim(p, c, fm1_in.pad_st[p] & 0x80u ? 0u : 3u);
+    for (p = 12u; p < 14u; p++)                          /* (1.2: off when the track has no other sound) */
+        if (lnp_snd_other())
+            lnp_smk_dim(p, c, fm1_in.pad_st[p] & 0x80u ? 0u : 3u);
+        else
+            padled_set(p, 0, 0, 0);
     for (p = 14u; p < 16u; p++) {                        /* (the song before / after: its colour, none at the end) */
         int32_t j = at + (p == 14u ? -1 : 1);
         if (at < 0 || j < 0 || j >= (int32_t)lnp_set.n)

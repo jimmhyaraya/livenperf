@@ -480,6 +480,37 @@ int main(void)
               "PUT: U25 taken, U31 gone (the track's tag too)");
         CHECK(bk_put(id, (const uint8_t *)&ub, sizeof ub) == 0u && up_used(30) && !up_used(24), "PUT: back as read");
     }
+    {   /* (1.1, Web Developer W-5) the editor keeps an edited song sound as a USER sound: the song's bank sent with the
+         * sound's user = slot + 1; the loaded song plays it, and a save keeps it */
+        static lnp_song_t sb[LNP_PER_BANK];
+        uint32_t k = lnp_cur, b, n, t;
+        CHECK(k < LNP_SONGS, "W-5: a song loaded (%u)", k);
+        b = k / LNP_PER_BANK;
+        t = 0;
+        n = lnp_tsnd[t];
+        bk_list();
+        CHECK(n < LNP_SND && bk_get(LNP_BK_SET + 1u + b, (uint8_t *)sb, sizeof sb) == sizeof sb, "W-5: its bank read");
+        sb[k % LNP_PER_BANK].snd[n].user = 31u;          /* (U31, stored above) */
+        memcpy(sb[k % LNP_PER_BANK].snd[n].name, "BANK TES", 8);
+        CHECK(bk_put(LNP_BK_SET + 1u + b, (const uint8_t *)sb, sizeof sb) == 0u, "W-5: PUT the bank");
+        CHECK(lnp_cur == k && trk[t].user == 31u && lnp_song(k)->snd[n].user == 31u,
+              "W-5: the song plays U31 (track user %u, stored %u)", trk[t].user, lnp_song(k)->snd[n].user);
+        CHECK(lnp_put(k, 1) != 2 && lnp_song(k)->snd[n].user == 31u, "W-5: saved again: still U31 (%u)",
+              lnp_song(k)->snd[n].user);
+        lnp_load_now(k);
+        CHECK(trk[t].user == 31u, "W-5: loaded again: U31 (%u)", trk[t].user);
+        {   /* the other order: the song first (its USER sound not there yet), then the USER bank */
+            static up_bank_t ub1, none;
+            uint32_t id = LNP_BK_UB0 + 1u;
+            bk_list();
+            CHECK(bk_get(id, (uint8_t *)&ub1, sizeof ub1) == sizeof ub1, "W-5: USER bank 1 read");
+            memset(&none, 0, sizeof none);
+            CHECK(bk_put(id, (const uint8_t *)&none, sizeof none) == 0u && !up_used(30) && trk[t].user == 0u,
+                  "W-5: U31 gone, the track plays the values stored");
+            CHECK(bk_put(id, (const uint8_t *)&ub1, sizeof ub1) == 0u && up_used(30) && trk[t].user == 31u,
+                  "W-5: U31 sent after the song: the song plays it (%u)", trk[t].user);
+        }
+    }
 
     {   /* STATE (lnp_state.c, web/app/STATE.txt v1): GET, WATCH and its pushes (a field changed, 33 ms apart), the
          * watch's end (10 s without a request), UNWATCH; a sub it does not know: rc 1 */
