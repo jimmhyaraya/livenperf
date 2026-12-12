@@ -207,6 +207,13 @@ UI_SMALL static uint32_t lnp_beat_now(uint32_t *n)
         return 0xFFu;
     return lnp_inbar() / uu % *n;
 }
+static uint16_t lnp_beat_col(uint32_t k, uint32_t b)   /* (1.1.3, Jim on the Elite) stopped, the background clock's
+                                                         * beat dimmer: the 1 seen before PLAY, not taken for playing */
+{
+    if (!song.playing)
+        return k != b ? C_LINE : k ? C_DIM : C_GRAY;
+    return k != b ? C_DIM : k ? C_WHITE : C_AMB;
+}
 UI_SMALL static void lnp_beat_dots(int32_t y)            /* centred; the 1 wider, in amber when it is the beat now */
 {
     uint32_t n, b = lnp_beat_now(&n), k, w = n > 4u ? 14u : 20u, g = n > 4u ? 6u : 8u, x;
@@ -215,7 +222,7 @@ UI_SMALL static void lnp_beat_dots(int32_t y)            /* centred; the 1 wider
     x = 120u - (n * (w + g) - g + 6u) / 2u;
     for (k = 0; k < n; k++) {
         uint32_t ww = k ? w : w + 6u;
-        cv_rect((int32_t)x, y, (int32_t)ww, 10, k != b ? C_DIM : k ? C_WHITE : C_AMB);
+        cv_rect((int32_t)x, y, (int32_t)ww, 10, lnp_beat_col(k, b));
         x += ww + g;
     }
 }

@@ -2716,6 +2716,20 @@ int main(void)
             lnp_cur = (uint8_t)c0;
         }
     }
+    {   /* (1.1.3, Jim on the Elite) the beat's dots: stopped, the background clock's beat, dimmer; no clock, none */
+        uint32_t n, b, bg0 = lnp_bg, pl0 = song.playing;
+        lnp_tapu = 4, lnp_bar_e = 8, lnp_bg = 1, song.playing = 0;
+        b = lnp_beat_now(&n);
+        CHECK(b < 4u && n == 4u && lnp_beat_col(b, b) != C_WHITE && lnp_beat_col(b, b) != C_AMB &&
+              lnp_beat_col(b ^ 1u, b) == C_LINE, "beat dots: stopped, the background clock: shown, dimmer (beat %u)", (unsigned)b);
+        song.playing = 1;
+        b = lnp_beat_now(&n);
+        CHECK(b < 4u && n == 4u && lnp_beat_col(b, b) == (b ? C_WHITE : C_AMB) && lnp_beat_col(b ^ 1u, b) == C_DIM,
+              "beat dots: playing: as before (beat %u)", (unsigned)b);
+        song.playing = 0, lnp_bg = 0;
+        CHECK(lnp_beat_now(&n) == 0xFFu, "beat dots: stopped, no clock: none");
+        lnp_bg = (uint8_t)bg0, song.playing = (uint8_t)pl0;
+    }
     {   /* (1.0, Jim 2026-12-09) TIPS: on STAGE, rehearsal, stopped, after 20 s untouched, one every 8 s in turn; off in
          * GLO > SETUP KNOB 3, kept with the set (rsv[0] with its mark; Show's bit 0 as before) */
         uint8_t r0 = lnp_set.rsv[0], t0 = lnp_tips;
