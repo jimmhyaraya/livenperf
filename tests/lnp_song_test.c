@@ -617,6 +617,8 @@ int main(void)
                 lnp_name(k2, nm);
                 CHECK(strlen(v) >= 3u && !strcmp(v + strlen(v) - 2u, "03") && v[0] == nm[0], "1.1: TO says %s (%s)", v, nm);
                 open_page(GR_USER);
+                CHECK(lnp_ldst() / LNP_SNDS == lnp_cur, "1.2.3: USER entered: TO on the song's sound again (%u)", lnp_ldst());
+                lnp_ldest = (uint16_t)(k2 * LNP_SNDS + 2u); /* (1.2.3: turned there on the page) */
                 ui.uslot = 2;
                 track_select(1);                         /* (not the track's: T2 plays something else) */
                 lnp_lconf = 0;
@@ -826,6 +828,21 @@ int main(void)
             }
             CHECK(lnp_scene == 0u && lnp_scn_sel == 0u, "NEW SONG: on its first part (Jim N4: %u %u)", (unsigned)lnp_scene,
                   (unsigned)lnp_scn_sel);
+            {                                            /* (1.2.3, Jim) named, ENTER: saved, back on the setlist, on it */
+                char nb[13];
+                lnp_knob(GR_LNAME, 2, 26);               /* (the first letter: Z) */
+                lnp_level_down(GR_LNAME);
+                frames(2);
+                lnp_name(lnp_cur, nb);
+                CHECK(cur_page()->graph == GR_LSET && !lnp_spk && lnp_pos == n0 && lnp_set.slot[lnp_pos] == lnp_cur &&
+                      !strcmp(ui.msg, "SONG SAVED") && nb[0] == 'Z' && !lnp_hdr_t0,
+                      "1.2.3 NEW SONG named, ENTER: SONG SAVED, the setlist on it (%s, row %u, %s)", ui.msg, lnp_pos, nb);
+                open_page(GR_LNAME);
+                lnp_level_down(GR_LNAME);
+                frames(2);
+                CHECK(cur_page()->graph == (lnp_parts_on ? GR_LSCN : GR_LSND), "1.2.3: a song's NAME later, ENTER: a level down, as before (%u)",
+                      (unsigned)cur_page()->graph);
+            }
             lnp_set.n = (uint8_t)n0;                     /* (the set as it was: the tests below count on it) */
             lnp_put(lnp_cur, 0);
             lnp_load_now(c0);
@@ -2867,6 +2884,50 @@ int main(void)
         }
         lnp_banks = (uint8_t)b0;
         go_home();
+    }
+    {   /* (1.2.3, Jim 2026-12-12) TO turned fast: a song at a time (its sound 1), then USER */
+        uint32_t g, g2, n = 0, u;
+        open_page(GR_BROWSE);
+        for (g = 0; g < LNP_SONGS && !lnp_used(g); g++)
+            ;
+        for (g2 = g + 1u; g2 < LNP_SONGS && !lnp_used(g2); g2++)
+            ;
+        CHECK(g2 < LNP_SONGS, "1.2.3 TO: two songs to walk (%u %u)", g, g2);
+        lnp_ldest = (uint16_t)(g * LNP_SNDS + 5u);
+        fm1_ms += 1000;
+        lnp_on_knob(3, 1), fm1_ms += 10, lnp_on_knob(3, 1), fm1_ms += 10, lnp_on_knob(3, 1);
+        CHECK(lnp_ldst() == g2 * LNP_SNDS, "1.2.3 TO fast: the next song's sound 1 (%u, %u)", lnp_ldst(), g2 * LNP_SNDS);
+        fm1_ms += 1000;
+        lnp_on_knob(3, 1);
+        CHECK(lnp_ldst() == g2 * LNP_SNDS + 1u, "1.2.3 TO slow: one at a time (%u)", lnp_ldst());
+        for (fm1_ms += 1000, u = 0; u < 40u && lnp_ldst() < LNP_LDST_USER; u++, n++)
+            fm1_ms += 10, lnp_on_knob(3, 1);
+        CHECK(lnp_ldst() >= LNP_LDST_USER && n < 2u + LNP_SONGS, "1.2.3 TO fast: then USER (%u turns)", n);
+        fm1_ms += 1000;
+        lnp_ldest = (uint16_t)(g2 * LNP_SNDS + 7u);
+        lnp_on_knob(3, -1), fm1_ms += 10, lnp_on_knob(3, -1), fm1_ms += 10, lnp_on_knob(3, -1);
+        CHECK(lnp_ldst() == g2 * LNP_SNDS, "1.2.3 TO fast back: the song's sound 1 first (%u)", lnp_ldst());
+        fm1_ms += 10, lnp_on_knob(3, -1);
+        CHECK(lnp_ldst() < g2 * LNP_SNDS && lnp_ldst() % LNP_SNDS == 0u, "1.2.3 TO fast back: the song before (%u)", lnp_ldst());
+        open_page(GR_LSND);
+        open_page(GR_BROWSE);
+        CHECK(lnp_ldst() / LNP_SNDS == lnp_cur, "1.2.3 LIBRARY entered again: TO on the song's sound (%u)", lnp_ldst());
+        go_home();
+    }
+    {   /* (1.2.3, Jim on the Elite) the background clock on: no autosave (its write stopped the lights a moment) */
+        uint32_t h0, bg0 = lnp_bg, pl0 = song.playing;
+        int16_t b0 = song.g[G_BPM];
+        song.playing = 0, lnp_bg = 1;
+        song.g[G_BPM] = (int16_t)(b0 == 120 ? 121 : 120);
+        fm1_ms += 60000u;
+        ui_input_ms = fm1_ms - 10000u, autosave_ms = fm1_ms - 60000u, autosave_checked = 0;
+        h0 = autosave_hash;
+        autosave_tick();
+        CHECK(autosave_hash == h0, "1.2.3: the background clock on, no autosave");
+        lnp_bg = 0, autosave_checked = 0;
+        autosave_tick();
+        CHECK(autosave_hash != h0, "1.2.3: the clock off, the autosave as before");
+        song.g[G_BPM] = b0, lnp_bg = (uint8_t)bg0, song.playing = pl0;
     }
     {   /* (1.1.3, Jim on the Elite) the beat's dots: stopped, the background clock's beat, dimmer; no clock, none */
         uint32_t n, b, bg0 = lnp_bg, pl0 = song.playing;

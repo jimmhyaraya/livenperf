@@ -776,10 +776,10 @@ UI_SMALL static void autosave_tick(void)                /* main loop */
 {
 #if FELUCCA_FLASH
     uint32_t h, now = fm1_ms;
-    if (!flash_ok || song.playing || transport_req || rec_wait || FT_ON || ui.menu ||
+    if (!flash_ok || song.playing || transport_req || rec_wait || FT_ON || ui.menu || lnp_bg ||   /* LIVEnPERF 1.2.3: not */
         now - ui_input_ms < AUTOSAVE_IDLE || now - autosave_ms < AUTOSAVE_GAP || now - autosave_checked < 1000u)
-        return;
-    autosave_checked = now;
+        return;                                         /* with the background clock on (Jim on the Elite: the write */
+    autosave_checked = now;                             /* stopped the buttons' lights a moment, the clock showing) */
     proj_capture(&autosave_buf);
     h = autosave_buf.sum;
     if (h == autosave_hash || !audio_quiet())

@@ -1546,6 +1546,7 @@ UI_SMALL static void lnp_ua_back(void)
 }
 static int lnp_ua_knob(uint32_t slot, int32_t steps);
 static uint8_t lnp_ua_in;                                /* (1.2.2) USER is the page shown */
+static uint8_t lnp_ld_in;                                /* (1.2.3) LIBRARY or USER shown (its graph), for TO */
 UI_SMALL static void lnp_ua_poll(void)                   /* (lnp_poll) USER left, another track: as it was */
 {
     uint32_t in = !ui.home && !ui.menu && !lnp_stage && cur_page()->graph == GR_USER, k;
@@ -1559,6 +1560,10 @@ UI_SMALL static void lnp_ua_poll(void)                   /* (lnp_poll) USER left
             lnp_ua_knob(0, 0);
     }
     lnp_ua_in = (uint8_t)in;
+    in = !ui.home && !lnp_stage && (cur_page()->graph == GR_BROWSE || cur_page()->graph == GR_USER) ? cur_page()->graph : 0u;
+    if (in && in != lnp_ld_in)                           /* (1.2.3, Jim 2026-12-12) LIBRARY or USER entered: TO on the song's */
+        lnp_ldest = 0xFFFFu;                             /* sound; turned there, it stays till the page is left */
+    lnp_ld_in = (uint8_t)in;
 }
 UI_SMALL static int lnp_ua_knob(uint32_t slot, int32_t steps)   /* 1: done here */
 {
@@ -2195,8 +2200,26 @@ UI_SMALL static void lnp_lib_col(void)
 }
 UI_SMALL static void lnp_ldst_knob(int32_t s)
 {
-    uint32_t was = lnp_ldst(), k = lnp_ufree();
-    int32_t n = (int32_t)was, d = s > 0 ? 1 : -1;
+    uint32_t was = lnp_ldst(), k = lnp_ufree(), g;
+    int32_t n = (int32_t)was, d = s > 0 ? 1 : -1, a = accel(EN_K1 + (cur_page()->graph == GR_USER ? 2u : 3u), s, 1000);
+    if (a != s && n < (int32_t)LNP_LDST_USER + (d < 0)) {   /* (1.2.3, Jim 2026-12-12) turned fast: a song at a time (its
+                                                         * sound 1), then USER; in USER, the turn's speed */
+        g = (uint32_t)n / LNP_SNDS;
+        if (d > 0) {
+            for (g++; g < LNP_SONGS && !lnp_used(g); g++)
+                ;
+            n = g < LNP_SONGS ? (int32_t)(g * LNP_SNDS) : (int32_t)LNP_LDST_USER;
+        } else if (n == (int32_t)LNP_LDST_USER || n % (int32_t)LNP_SNDS == 0) {
+            for (g = n == (int32_t)LNP_LDST_USER ? LNP_SONGS : g; g-- && !lnp_used(g);)
+                ;
+            n = g < LNP_SONGS ? (int32_t)(g * LNP_SNDS) : n;
+        } else {
+            n -= n % (int32_t)LNP_SNDS;
+        }
+        s = 0;
+    } else if (a != s && n >= (int32_t)LNP_LDST_USER) {
+        s = a;
+    }
     for (; s; s -= d) {                                  /* (1.1: the songs there, in order, then U01..) */
         int32_t m = n + d;
         while (m >= 0 && m < (int32_t)LNP_LDST_USER && !lnp_used((uint32_t)m / LNP_SNDS))   /* (a song not there: */

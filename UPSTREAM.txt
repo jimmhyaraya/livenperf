@@ -416,6 +416,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (1.2.2, Jim 2026-12-12) An FX page says whose its values are, SOUND / SONG / GLOBAL (lnp_pages.c lnp_fx_tag):
   ui_draw.c draw_graph (marked) calls it on the FX family's pages. FX opened from a sound's page (EDIT, ENV, LFO, ARP,
   SEL): HOME goes back to that page (lnp_fx_back, lnp_ui.c lnp_on_open_family, lnp_stage.c lnp_home_tap).
+- (1.2.3, Jim 2026-12-12 on the Elite) project.c autosave_tick (marked): not while the background clock runs (lnp_bg;
+  the flash write stopped the buttons' lights a moment, the clock showing after a TAP).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

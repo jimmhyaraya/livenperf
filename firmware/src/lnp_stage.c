@@ -923,6 +923,7 @@ UI_SMALL static void lnp_open_idx(uint32_t i)
     lnp_stage = 0;
     lnp_from_stg = 0;
     lnp_spk = 0;
+    lnp_newnm = 0;
     lnp_fk = 0xFFu;                                      /* (the knob's view: the page's 2 x 2 again) */
     vis_on = 0;
     ui.page = (uint8_t)i;
@@ -994,7 +995,9 @@ UI_SMALL static void lnp_level_down(uint32_t g)
                 lnp_set_add(k);
                 lnp_set_save();
                 lnp_pos = (uint8_t)(lnp_set.n - 1u);
+                lnp_spk = 0;
                 lnp_open_graph(GR_LNAME);
+                lnp_newnm = 1;
                 ui_message("NEW SONG: NAME IT");
             } else {
                 ui_message("SAVE FAILED");
@@ -1036,6 +1039,14 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             lnp_spos = lnp_want, lnp_gen++;
         lnp_want = LNP_NONE;
         lnp_open_graph(GR_LSONG);
+    } else if (g == GR_LNAME && lnp_newnm) {            /* (1.2.3, Jim 2026-12-12: making a song is not opening it) the new
+                                                         * song named: saved, the setlist again, on it */
+        lnp_newnm = 0;
+        if (song.playing && lnp_hdr_t0)
+            ui_message("NAME: SAVED AT STOP");
+        else
+            ui_message(lnp_hdr_t0 && lnp_put_hdr(lnp_cur) ? "SAVE FAILED" : "SONG SAVED");
+        lnp_open_graph(GR_LSET);
     } else if ((g == GR_LSONG || g == GR_LNAME) && lnp_parts_on) {
         lnp_scn_sel = lnp_scene;
         lnp_open_graph(GR_LSCN);
@@ -1166,6 +1177,7 @@ UI_SMALL static void lnp_home_tap(void)
     uint32_t lv = ui.home || lnp_stage ? 0u : lnp_level(cur_page()), n, fs = lnp_from_stg, ue = lnp_uedit, fb = lnp_fx_back;
     ui.force = 1;
     lnp_uedit = 0;
+    lnp_newnm = 0;
     if (lnp_urn_on()) {                                  /* (1.0: USER's NAME: HOME, as it was) */
         lnp_urn = 0, lnp_act = 0;
         ui_message("NAME NOT SAVED");
