@@ -8,6 +8,7 @@ static uint32_t lnp_sig(void);                                  /* LIVEnPERF: ln
 static void lnp_graph(uint32_t g);
 static void lnp_columns(uint32_t g);
 static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps);
+static uint32_t lnp_pg_ord(uint32_t i);                         /* (1.2.1) the SAVE pages' order: BANKS, the banks' list first (lnp_ui.c) */
 static uint8_t lnp_stage, lnp_stage_last;                       /* LIVEnPERF: the ESCENARIO screen up; drawn last frame */
 static uint8_t lnp_from_stg;                                    /* a sound's page opened from STAGE: HOME goes back there (Jim, O4) */
 static uint8_t lnp_show;                                        /* LIVEnPERF: Show mode (lnp_song.c): no edits, no writes */

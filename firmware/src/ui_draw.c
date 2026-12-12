@@ -860,13 +860,15 @@ UI_SMALL static uint32_t page_pos(uint32_t *n)
     const page_t *pg = cur_page();
     uint32_t i, k = 0;
     *n = 0;
-    for (i = 0; i < NPAGES; i++)
-        if (PAGES[i].fam == pg->fam && lnp_level(&PAGES[i]) == lnp_level(pg) &&
-            (i == ui.page || (page_shown(&PAGES[i]) && PAGES[i].scope != SC_SONG && PAGES[i].scope != SC_DRUM))) {
+    for (i = 0; i < NPAGES; i++) {
+        uint32_t o = lnp_pg_ord(i);                     /* (LIVEnPERF 1.2.1: BANKS, the banks' list first) */
+        if (PAGES[o].fam == pg->fam && lnp_level(&PAGES[o]) == lnp_level(pg) &&
+            (o == ui.page || (page_shown(&PAGES[o]) && PAGES[o].scope != SC_SONG && PAGES[o].scope != SC_DRUM))) {
             (*n)++;
-            if (i == ui.page)
+            if (o == ui.page)
                 k = *n;
         }
+    }
     return k;
 }
 
