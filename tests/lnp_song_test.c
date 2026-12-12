@@ -2851,6 +2851,23 @@ int main(void)
         CHECK(n == NELEM(W), "1.2.2: the FX pages, all tagged (%u)", n);
         go_home();
     }
+    {   /* (1.2.3, Jim 2026-12-12) the setlist's level: its two pages told apart in the footer */
+        char ti[20];
+        uint32_t k = 0, n = 0, b0 = lnp_banks;
+        lnp_stage = 0;
+        for (lnp_banks = 0; lnp_banks < 2u; lnp_banks++) {
+            open_page(GR_LLIB);
+            str_cpy(ti, cur_page()->title, 10);
+            lnp_foot_title(cur_page(), ti, &k, &n);
+            CHECK(str_eq(lnp_names(ti), lnp_banks ? "ALL BANKS" : "ALL SONGS"), "1.2.3: the songs' list says %s", lnp_names(ti));
+            open_page(GR_LSET);
+            str_cpy(ti, cur_page()->title, 10);
+            lnp_foot_title(cur_page(), ti, &k, &n);
+            CHECK(str_eq(lnp_names(ti), lnp_banks ? "SET ORDER" : "SETLIST"), "1.2.3: the setlist says %s", lnp_names(ti));
+        }
+        lnp_banks = (uint8_t)b0;
+        go_home();
+    }
     {   /* (1.1.3, Jim on the Elite) the beat's dots: stopped, the background clock's beat, dimmer; no clock, none */
         uint32_t n, b, bg0 = lnp_bg, pl0 = song.playing;
         lnp_tapu = 4, lnp_bar_e = 8, lnp_bg = 1, song.playing = 0;

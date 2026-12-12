@@ -287,6 +287,8 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
     if (pg->fam == FAM_SAVE) {
         if (LVN[lnp_level(pg) % 6u][0])
             str_cpy(ti, LVN[lnp_level(pg) % 6u], 10);
+        if (pg->graph == GR_LLIB || (pg->graph == GR_LSET && lnp_banks))   /* (1.2.3, Jim 2026-12-12: the setlist's level's */
+            str_cpy(ti, pg->graph == GR_LLIB ? "ALL SONGS" : "SET ORDER", 10);   /* two pages told apart; BANKS: ALL BANKS) */
     } else if (pg->fam == FAM_GLO) {
         str_cpy(ti, "GLO", 10);
     } else if (pg->fam == FAM_FX && str_eq(pg->title, "FILTER")) {
