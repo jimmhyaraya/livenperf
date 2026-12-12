@@ -853,7 +853,7 @@ def t_cpu_engines(c):
     if not f:
         return SKIP("no TRACK reply")
     sel0 = f[5]
-    tr = 0 if sel0 == TRK_DRUM else sel0                  # (the drum track: track 1 instead)
+    tr = 0      # (track 1 always: the last synth part renders on the second core (fx.c units_split), out of cpu_q8)
     for pid, lab in ((P_VOICE, "VCE"), (P_ITYPE, "TYPE"), (P_IMIX, "WET")):
         g = c.t.sysex(P.frame(ED_DESC, bytes([0, pid])), ED_DESC)
         lb = bytes((g or b"\0" * 15)[14:-1]).split(b"\0")[0]          # (ed_str: up to 8 characters, 0-ended)
@@ -886,16 +886,17 @@ def t_cpu_engines(c):
         for n in CHORD:
             c.t.midi(0x90, n, 100)
         c.t.wait(800)
-        cpu, c1 = [], []
+        cpu, c1, nv = [], [], []
         for _ in range(6):
             c.t.wait(500)
             s = c.t.stats()
             cpu.append(s["cpu_pct"])
             c1.append(s["c1_busy_q8"] * 100.0 / 256.0)
+            nv.append(s.get("voices", -1))
         _all_off(c)
         last = c.t.stats()
         rows.append({"case": name, "cpu_mean": round(sum(cpu) / len(cpu), 1), "cpu_max": round(max(cpu), 1),
-                     "c1_mean": round(sum(c1) / len(c1), 1), "audio_max_us": last["audio_max_us"],
+                     "c1_mean": round(sum(c1) / len(c1), 1), "voices": max(nv), "audio_max_us": last["audio_max_us"],
                      "late": last["late"], "shed": last["shed"]})
         c.t.wait(2500)                                      # (the releases and the FX tails)
     # the track as it was: its preset, then every value of the dump
@@ -907,8 +908,9 @@ def t_cpu_engines(c):
     path = os.path.join(c.out, "cpu_engines.json")
     with open(path, "w") as fo:
         json.dump({"idle_cpu": idle["cpu_pct"] if idle else None, "rows": rows}, fo, indent=1)
-    lines = ["%-26s %5.1f %% mean, %5.1f max, core1 %4.1f, block %d us, late %d, shed %d" % (
-        r["case"], r["cpu_mean"], r["cpu_max"], r["c1_mean"], r["audio_max_us"], r["late"], r["shed"])
+    lines = ["%-26s %5.1f %% mean, %5.1f max, core1 %4.1f, voices %s, block %d us, late %d, shed %d" % (
+        r["case"], r["cpu_mean"], r["cpu_max"], r["c1_mean"], r["voices"] if r["voices"] >= 0 else "?",
+        r["audio_max_us"], r["late"], r["shed"])
         if "skip" not in r else "%-26s skipped: %s" % (r["case"], r["skip"]) for r in rows]
     print("\n".join(["  idle %.1f %%" % (idle["cpu_pct"] if idle else -1)] + ["  " + l for l in lines]))
     bad = [r["case"] for r in rows if "skip" not in r and (r["late"] or r["shed"] or
