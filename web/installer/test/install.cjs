@@ -13,18 +13,19 @@ const ok = (c, what) => { console.log(`${what.padEnd(78)} ${c ? "ok" : "FAIL"}`)
 
 // a site like docs/install, with a manifest given per test (examples: {files, index} put at /samples/examples/, as
 // docs/samples/examples sits next to docs/install; the editor's mock.js answers the editor protocol after the update)
-function site(manifest, examples) {
+function site(manifest, examples, fm6) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lnp-inst-"));
   fs.mkdirSync(path.join(dir, "js")); fs.mkdirSync(path.join(dir, "firmware"));
   fs.writeFileSync(path.join(dir, "index.html"), fs.readFileSync(path.join(HERE, "index.html"), "utf8").replace(/@BUILD@/g, "t"));
   for (const f of ["installer.js", "pkg.js"]) fs.copyFileSync(path.join(HERE, "js", f), path.join(dir, "js", f));
   fs.copyFileSync(path.join(HERE, "..", "fm1ota.js"), path.join(dir, "js", "fm1ota.js"));
-  for (const f of ["examples.js", "proto.js", "mock.js", "format.js"]) fs.copyFileSync(path.join(HERE, "..", "editor", "js", f), path.join(dir, "js", f));
+  for (const f of ["examples.js", "proto.js", "mock.js", "format.js", "fm6.js"]) fs.copyFileSync(path.join(HERE, "..", "editor", "js", f), path.join(dir, "js", f));
   if (examples) {
     const ex = path.join(dir, "samples", "examples"); fs.mkdirSync(ex, { recursive: true });
     fs.writeFileSync(path.join(ex, "index.json"), JSON.stringify(examples.index));
     for (const [f, d] of Object.entries(examples.files)) fs.writeFileSync(path.join(ex, f), d);
   }
+  if (fm6) { const d = path.join(dir, "fm6", "examples"); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, "livenperf-fm6.syx"), fm6); }
   fs.copyFileSync(path.join(HERE, "pick.svg"), path.join(dir, "pick.svg"));
   fs.writeFileSync(path.join(dir, "packages.json"), JSON.stringify(manifest));
   for (const p of Object.values(manifest.models)) fs.copyFileSync(path.join(PKG, p.src), path.join(dir, "firmware", p.file));
@@ -80,6 +81,7 @@ function fakeMidi(cfg) {
     mock() {
       return this._mock || (this._mock = (async () => {
         const M = await import("/js/mock.js"), board = this.editor.board || 0, objs = M.demoObjects(board);
+        if (this.preBank) objs.set(8, Uint8Array.from(this.preBank));
         if (this.editor.usr1) objs.set(32, new Uint8Array(await (await fetch("/samples/examples/" + this.editor.usr1)).arrayBuffer()));
         const m = M.makeMockDevice({ board, objects: objs });
         m.onmessage = (b) => this.tx(Array.from(b));
@@ -166,9 +168,11 @@ async function exampleFiles() {
 (async () => {
   const browser = await chromium.launch();
   const EXF = await exampleFiles();
+  const FM6SYX = fs.readFileSync(path.join(HERE, "..", "..", "docs", "fm6", "examples", "livenperf-fm6.syx"));
   const REAL = path.join(HERE, "..", "..", "docs", "samples", "examples");   // (Core's build, when present)
   const real = fs.existsSync(path.join(REAL, "index.json")) ? { index: JSON.parse(fs.readFileSync(path.join(REAL, "index.json"))), files: Object.fromEntries(fs.readdirSync(REAL).filter((f) => f.endsWith(".bin")).map((f) => [f, fs.readFileSync(path.join(REAL, f))])) } : null;
-  const sites = { ...(real ? { real: site(base, real) } : {}), base: site(base), all: site(allOn), off: site(offSmk), noted: site(noted), bad: site(badSha), ex: site(base, EXF.good), exBad: site(base, EXF.broken) };
+  const sites = { ...(real ? { real: site(base, real) } : {}), base: site(base), all: site(allOn), off: site(offSmk), noted: site(noted), bad: site(badSha), ex: site(base, EXF.good), exBad: site(base, EXF.broken),
+    fm6: site(base, EXF.good, FM6SYX), fm6Only: site(base, null, FM6SYX) };
   const srv = {};
   for (const [k, d] of Object.entries(sites)) srv[k] = await serve(d);
   const url = (k, q = "") => `http://127.0.0.1:${srv[k].address().port}/index.html${q}`;
@@ -346,7 +350,7 @@ async function exampleFiles() {
     await page.waitForFunction(() => !document.getElementById("exResult").hidden, null, { timeout: 180000 });
     const r = await text(page, "#exResult");
     const usr1 = await page.evaluate(() => { const o = window.__units[0].mockDev.objs.get(32); return String.fromCharCode(...o.subarray(8, 16)).replace(/\0+$/, ""); });
-    ok(/PIANO: no free sample slot/.test(r) && usr1 === "MINE" && /Library > Example samples/.test(r), "SMK, USR1 holds the person's sample: kept, 'no free sample slot', the editor named");
+    ok(/PIANO: no free sample slot/.test(r) && usr1 === "MINE" && /Library \(Example samples/.test(r), "SMK, USR1 holds the person's sample: kept, 'no free sample slot', the editor named");
     await ctx.close();
   }
   {   /* example samples unticked: the editor protocol never used */
@@ -392,6 +396,49 @@ async function exampleFiles() {
     await page.waitForFunction(() => !document.getElementById("exResult").hidden, null, { timeout: 180000 });
     const res = await text(page, "#result"), r = await text(page, "#exResult");
     ok(NEW("fm1").test(res) && /PIANO: written on USR\d/.test(r) && !(await text(page, "#status")), `back after 70 s as 'LIVEnPERF FM-1': installed, PIANO written, status cleared`);
+    await ctx.close();
+  }
+  {   /* (Core 7a6c4b8, Jim) LIVEnPERF's FM6 voices: offered ticked; after the firmware only into the EMPTY B slots, the user's kept */
+    const { page, ctx } = await open("fm6", [{ ...FM1, identity: "FM-1_015", name: "FM-1", editor: { board: 0 } }]);
+    await connect(page);
+    await pick(page, "fm1");
+    ok(/FM6 VOICES \(27\)/.test(await text(page, "#exList")) && await page.isChecked("#exList input[value=fm6]"), "FM6 VOICES (27) offered with the samples, ticked");
+    await page.evaluate(async () => {                       // (the unit already holds 2 voices of the person's, B1 and B3)
+      const { FM6 } = await import("./js/fm6.js");
+      const u = window.__units[0]; u.preBank = Array.from(FM6.bankObj([FM6.pack(FM6.setName(FM6.factory(0), "MY EP")), null, FM6.pack(FM6.setName(FM6.factory(1), "MY BELL"))]));
+    });
+    await page.click("#go");
+    await page.waitForFunction(() => !document.getElementById("exResult").hidden, null, { timeout: 180000 });
+    const r = await text(page, "#exResult");
+    const names = await page.evaluate(async () => {
+      const { FM6 } = await import("./js/fm6.js");
+      return FM6.bankUnobj(window.__units[0].mockDev.objs.get(8)).map((x) => (x ? FM6.name(FM6.unpack(x)).trim() : ""));
+    });
+    ok(names[0] === "MY EP" && names[2] === "MY BELL" && names[1] === "BRIGHT EP" && names[3] === "SOFT EP" && names[26] === "SWEEP PADS" && names.every(Boolean),
+      `the person's B1/B3 kept, the 25 free slots filled in order (${names.slice(0, 5).join("/")}…${names[26]})`);
+    ok(/PIANO: written on USR/.test(r) && /FM6 voices: 25 of 27 written \(the bank had only 25 free slots; yours were kept\)/.test(r) && /unplug/.test(r), "result: samples and 'FM6 voices: 25 of 27 written'");
+    await ctx.close();
+  }
+  {   /* only the FM6 voices (no sample index): offered, written into an empty bank, B1-B27 */
+    const { page, ctx } = await open("fm6Only", [{ ...PRO, identity: "SMK-37 Pro_909", name: "SMK-37 Pro", editor: { board: 1 } }]);
+    await connect(page);
+    await pick(page, "pro");
+    if (await page.isVisible("#ack")) await page.check("#ack");
+    ok(await page.isVisible("#exBox") && /^FM6 VOICES/.test(await text(page, "#exList")), "no sample index: the box shows the FM6 voices alone");
+    await page.click("#go");
+    await page.waitForFunction(() => !document.getElementById("exResult").hidden, null, { timeout: 180000 });
+    ok(/FM6 voices: 27 written on B1-B27/.test(await text(page, "#exResult")), "empty bank: 'FM6 voices: 27 written on B1-B27'");
+    await ctx.close();
+  }
+  {   /* the box unticked: nothing goes to the bank */
+    const { page, ctx } = await open("fm6", [{ ...FM1, identity: "FM-1_015", name: "FM-1", editor: { board: 0 } }]);
+    await connect(page);
+    await pick(page, "fm1");
+    await page.uncheck("#exOn");
+    await page.click("#go");
+    await page.waitForFunction(() => !document.getElementById("result").hidden, null, { timeout: 120000 });
+    await page.waitForTimeout(1500);
+    ok(await page.isHidden("#exResult") && (await page.evaluate(() => window.__units[0].edFrames || 0)) === 0, "examples off: no FM6 voices, no editor frame");
     await ctx.close();
   }
   if (real) {   /* Core's real example images (docs/samples/examples): PIANO, BASS and VIBES into a factory FM-1's 3 slots */
