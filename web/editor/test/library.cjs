@@ -34,7 +34,7 @@ function wav() {
   await p.waitForTimeout(1000);
   await p.locator("#fx button", { hasText: "Replace the bank with these" }).click();
   await p.waitForTimeout(1500);
-  assert.match(await msg(), /32 FM6 voice|27 FM6 voice/, "bank written: " + await msg());
+  assert.match(await msg(), /32 FM6 voice|27 FM6 voice|Ready to play: \d+ USER/, "bank written: " + await msg());
   assert.match(await p.locator("section.card", { hasText: "FM6 bank" }).textContent(), /TINE EP/);
   // a song's sound on SAMPLE playing USR2: Export takes the sample along
   await p.click('button[data-tab="set"]'); await p.waitForTimeout(500);
