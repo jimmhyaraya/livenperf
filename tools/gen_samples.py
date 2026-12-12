@@ -396,6 +396,10 @@ class Builder:
             i = next((j for j, (n, _, _) in enumerate(named) if n == setname), None)
             if i is not None:
                 L.append(preset(i, self.kinds.get(setname, "wave"), *rest))
+        # (LIVEnPERF 1.1, Jim: INIT, the engine as it starts: the first set, a plain sustain, no sends; last, so the
+        # stored preset numbers before it stay)
+        L.append(preset(0, self.kinds.get(named[0][0], "wave"), "INIT", [0, 0, 0, 1, 127, 0, 0, 0], (0, 64, 127, 16), 0,
+                        (0, 0, 0, 0), ()))
         L.append("};")
         names = ", ".join(f'"{n}"' for n, _, _ in named)
         L.append("#define SMP_SET_NAMES_INIT " + names)

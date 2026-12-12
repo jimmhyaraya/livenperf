@@ -129,7 +129,7 @@ UI_SMALL static uint32_t engine_icon(const char *name)
         {"SAMPLE", ICON_SAMPLE}, {"VOICE", ICON_MOUTH}, {"TRIO", ICON_TRIO}, {"WHEEL", ICON_DRAWBAR},
         {"SLICE", ICON_SLICE},
         {"GRAIN", ICON_GRAIN},
-        {"LADDER", ICON_WAVE}, {"POLYMOD", ICON_WAVE}, {"DCO", ICON_WAVE}, {"ACID", ICON_WAVE},   /* (LIVEnPERF 1.1) */
+        {"CHIP", ICON_BITS}, {"LADDER", ICON_WAVE}, {"POLYMOD", ICON_WAVE}, {"DCO", ICON_WAVE}, {"ACID", ICON_WAVE},   /* (LIVEnPERF 1.1) */
         {"STRINGS", ICON_TRIO}, {"TINE", ICON_PHASE}, {"CLAV", ICON_PHASE},
         {"DRUM", ICON_DRUM},
     };

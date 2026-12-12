@@ -727,7 +727,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         ed_b(NSTEP);
         ed_b(P_E0);
         for (i = 0; i < NENGINES; i++)
-            ed_str(ENGINES[i]->name, 8);
+            ed_str(ENG_HIDDEN(i) ? "-" : ENGINES[i]->name, 8);   /* (LIVEnPERF 1.1: a retired engine's place) */
         ed_b(NTRK);                                       /* v3 */
         ed_b(ED_PROTO);                                   /* v5..: the protocol version (9: FM6 patches, 10: SYN kits) */
         lnp_on_ed_info();                                 /* (LIVEnPERF: its contract, lnp_bk.c) */

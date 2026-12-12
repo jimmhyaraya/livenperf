@@ -360,16 +360,36 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   calls it when a voice sounded). engines.c eng_arena_t gains bbd (the delay line). eng_ladder.c: lad_gk, lad_tpt,
   lad4 (the 4-pole shared with POLYMOD, DCO, ACID). params.c N_ENGNAME, ui.c BANK, preset_trim.h rows 13 .. 18,
   seq.c cc74_slot (their cutoff or tone for CC 74), icons.c engine_icon.
+- (1.1, Jim 2026-12-11) LOFI + TRIO = CHIP, DIGITAL and GRAIN retired (eng_chip.c, own): CHIP takes LOFI's number
+  (3) and plays LOFI's code or TRIO's (eng_trio.c trio_render reads its values through TRIO_P, engines.c: CHIP's view
+  in TRIO's order); LOFI's and TRIO's presets are CHIP's, TRIO's from 8 (the same samples: tests/lnp_chip_test.c,
+  the goldens). The stores keep engine numbers, so the places stay: 1 and 8 an empty engine (ENG_RETIRED), 6 ENG_TRIO;
+  never offered (core.h ENG_HIDDEN: ui_input.c KNOB 2, lnp_pages.c the library filter, editor.c ED_INFO names "-",
+  params.c N_ENGNAME, ui.c set_engine_of through engines.c eng_live). A part on one (any way it came) is moved by
+  lnp_parts.c lnp_retired from the main loop: TRIO's values into CHIP's order, the same sound; DIGITAL's and GRAIN's
+  factory sounds the nearest one (LNP_NEAR_DIG, LNP_NEAR_GRN), a USER one the engine's first, said on screen. A song's
+  factory reference resolves the same way (lnp_fac_live). eng_digital.c and eng_grain.c are gone (Felucca's; SLOOP's
+  arena member gr_part_t with them); voice.c voice_start keeps CHIP's states as LOFI's / TRIO's; ui.c BANK, TRK_DEF
+  (T2: TINE STAGE EP, was DIGITAL RHODES), preset_trim.h (CHIP's row: LOFI's and TRIO's trims), icons.c (CHIP).
+  Retired with them: seq.c cc74_slot's LOFI / TRIO rows (CHIP: the track FILTER on CC 74).
+- (1.1, Jim 2026-12-11) INIT, the engine as it starts: one preset appended to every engine's table but FM6's
+  (eng_analog.c, eng_phase.c, eng_formant.c, eng_drawbar.c, eng_phys.c, eng_noise.c; SAMPLE's from
+  tools/gen_samples.py), levelled (tools/level_presets.py takes a preset name too). ui.c BANK: 1.0.1's order kept
+  (it numbers the favourites and Program Change), retired entries BK_GONE (their nearest sound), the new ones
+  appended, the INITs last; the list is built in bank_resolve (the INITs first, then by kind); Program Change keeps
+  BANK's numbers without the INITs. SOUND INIT (ui_input.c G_INITSND, lnp_pages.c) loads the INIT preset (ui.c
+  sound_init). USER's NEW SOUND (lnp_pages.c, lnp_ui.c): an empty slot, KNOB 2 the engine, EDIT (shown NEW) its INIT.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
 Felucca (Leo Kuroshita / Hugelton Instruments; ported into SLOOP from Felucca 1.0 to 1.6.1, see SLOOP's README),
 as SLOOP 2.8.5 left it:
-  audio.c console.c core.h drums.c dsp.c editor.c editor_fm6.c eng_analog.c eng_digital.c eng_drawbar.c eng_fm6.c
-  eng_formant.c eng_grain.c eng_lofi.c eng_noise.c eng_phase.c eng_phys.c eng_sample.c eng_slice.c eng_trio.c
+  audio.c console.c core.h drums.c dsp.c editor.c editor_fm6.c eng_analog.c eng_drawbar.c eng_fm6.c
+  eng_formant.c eng_lofi.c eng_noise.c eng_phase.c eng_phys.c eng_sample.c eng_slice.c eng_trio.c
   engines.c felucca.c fm6_bank.c fm6_core.c (Dexed / msfa, Apache-2.0) fx.c gfx.c icons.c lcd.c libc.c main.c
   midi_uart.c ota.c panel.c params.c phys_dsp.c phys_symp.c project.c seq.c slicer.c storage.c ui.c ui_draw.c
   ui_input.c ui_menu.c upreset.c usb.c voice.c; firmware/hal/ fm1_*.h, fm1_isr.S, fm1_vec.S
+  (eng_digital.c, eng_grain.c: removed in LIVEnPERF 1.1, section 4)
 SLOOP's own (2.x):
   arranger.c arranger.h arranger_scene.c bootguard.h drum_synth.c editor_dsyn.c (2.5) editor_live.c (2.7)
   fm1_flash_id.h preset_trim.h punch.c recovery.c uac_fir.h ui_layers.c ui_song.c ui_studio.c ui_vis.c (2.4)

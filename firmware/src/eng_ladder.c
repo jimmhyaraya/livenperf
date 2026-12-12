@@ -106,6 +106,7 @@ static const preset_t LADDER_PRESETS[] = {
     {"MINI BASS", {0, 0, 6, 100, 90, 40, 50, 40}, {0, 64, 70, 20}, 50, 1, FX(0, 0, 0, 4), XP(P_GLIDE + 1, 20, P_TRANS + 1, -24)},
     {"MINI LEAD", {0, 2, 8, 110, 0, 62, 70, 50}, {2, 70, 110, 30}, 40, 1, FX(0, 0, 26, 20), XP(P_GLIDE + 1, 36)},
     {"FAT BRASS", {0, 0, 12, 127, 60, 46, 30, 30}, {14, 80, 100, 34}, 44, 0, FX(0, 20, 14, 26)},
+    {"INIT", {0, 0, 8, 100, 0, 70, 30, 20}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
 };
 
 static void ladder_spread(track_t *t, voice_t *v, uint32_t r)

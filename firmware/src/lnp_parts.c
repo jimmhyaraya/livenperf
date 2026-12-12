@@ -659,6 +659,90 @@ UI_SMALL static void lnp_sound_to(track_t *t, const lnp_song_t *s, const lnp_snd
         lnp_pat_to(trk_index(t), s, (uint32_t)(d - s->snd));
 }
 
+/* (LIVEnPERF 1.1, Jim 2026-12-11: DIGITAL and GRAIN retired, LOFI + TRIO = CHIP) a factory sound of a retired engine
+ * as it is now: TRIO's are CHIP's from CHIP_TRIO0 on, as they were; DIGITAL's and GRAIN's the nearest sound of another
+ * engine (by their order in the old tables; Jim: DIGITAL to FM6, GRAIN to SAMPLE, or the nearest). 1: it moved */
+typedef struct {
+    uint8_t e;
+    char n[11];
+} lnp_near_t;
+static const lnp_near_t LNP_NEAR_DIG[] = {
+    {ENGI_TINE, "STAGE EP"}, {ENGI_FM6, "TINE EP"}, {ENGI_TINE, "REED EP"}, {ENGI_CLAV, "FUNK CLAV"},
+    {ENGI_TINE, "BELL EP"}, {ENGI_TINE, "SUITCASE"}, {ENGI_FM6, "GLASS BELL"}, {ENGI_FM6, "GLASS BELL"},
+    {ENGI_PHYS, "MODAL BAR"}, {ENGI_PHYS, "THUMB PNO"}, {ENGI_FM6, "GLASS BELL"}, {ENGI_FM6, "SOFT PAD"},
+    {ENGI_FM6, "ROUND BASS"}, {ENGI_PHYS, "STEEL PAN"}, {ENGI_PHYS, "VIBRA BAR"}, {ENGI_FM6, "GLASS BELL"},
+    {ENGI_FM6, "WOOD BARS"}, {ENGI_PHYS, "PHYS HARP"}, {ENGI_PHYS, "PLUCK BASS"}, {ENGI_PHYS, "CHIMES"},
+    {ENGI_FM6, "NYLON PICK"}, {ENGI_FM6, "TINE EP"},
+};   /* RHODES, DX RHODES, WURLI, CLAV, M1 PIANO, AFRO KEYS, TRAP BELL, MUSIC BOX, MARIMBA, KALIMBA, PLUGG BELL,
+      * GLASS PAD, FM BASS, STEEL DRUM, GLOCKEN, CELESTA, XYLOPHONE, HARP, BASS GTR, TUBE BELL, FM PLUCK, FM GRAND */
+static const lnp_near_t LNP_NEAR_GRN[] = {
+    {ENGI_SAMPLE, "LOFI KEYS"}, {ENGI_PHYS, "VIBRA BAR"}, {ENGI_SAMPLE, "LOFI FLUTE"}, {ENGI_STRINGS, "BIG STRING"},
+    {ENGI_DCO, "DCO PAD"}, {ENGI_PHYS, "TANPURA"}, {ENGI_SAMPLE, "GRAND PNO"}, {ENGI_SAMPLE, "HORN STAB"},
+};   /* LOFI CLOUD, VIBE HAZE, FLUTE DUST, STR CLOUD, SHIMMER, DRONE, PNO FREEZE, HORN CLOUD */
+UI_SMALL static uint32_t lnp_preset_named(uint32_t e, const char *n)
+{
+    uint32_t p;
+    for (p = 0; p < ENGINES[e]->npresets; p++)
+        if (str_eq(ENGINES[e]->presets[p].name, n))
+            return p;
+    return 0;
+}
+UI_SMALL static int lnp_fac_live(uint32_t *e, uint32_t *p)
+{
+    const lnp_near_t *m = 0;
+    if (*e == ENGI_TRIO) {
+        *e = ENGI_CHIP;
+        *p = *p < ENG_TRIO.npresets ? *p + CHIP_TRIO0 : 0u;
+        return 1;
+    }
+    if (*e == ENGI_DIGITAL)
+        m = *p < NELEM(LNP_NEAR_DIG) ? &LNP_NEAR_DIG[*p] : 0;
+    else if (*e == ENGI_GRAIN)
+        m = *p < NELEM(LNP_NEAR_GRN) ? &LNP_NEAR_GRN[*p] : 0;
+    else
+        return 0;
+    *e = m ? m->e : eng_live(*e);
+    *p = m ? lnp_preset_named(*e, m->n) : 0u;
+    return 1;
+}
+/* a part whose sound names a retired engine (a song, a USER sound, the last session, the editor...): TRIO's values
+ * into CHIP's order, the same sound; DIGITAL's and GRAIN's the nearest factory sound (a USER one: the engine's first),
+ * said once. From the main loop (lnp_poll), as lnp_smp_fb */
+UI_SMALL static void lnp_retired(void)
+{
+    uint32_t tr, e, p, i;
+    char b[24];
+    for (tr = 0; tr < NPART; tr++) {
+        track_t *t = &trk[tr];
+        int16_t q[8];
+        e = t->eng_req % NENGINES;
+        if (!ENG_HIDDEN(e))
+            continue;
+        if (e == ENGI_TRIO) {
+            for (i = 0; i < 8u; i++)
+                q[i] = t->p[P_E0 + i];
+            fm1_irq_off();
+            t->p[P_E0] = (int16_t)(CHIP_SID + (q[4] & 3));   /* CHIP: SID + TRIO's MODE */
+            t->p[P_E1] = q[0], t->p[P_E2] = q[1], t->p[P_E3] = q[2], t->p[P_E4] = q[3];
+            t->eng_req = ENGI_CHIP;
+            t->preset = (uint8_t)(t->preset < ENG_TRIO.npresets ? t->preset + CHIP_TRIO0 : 0u);
+            fm1_irq_on();
+            if (t == TSEL)
+                sync_reload = 1;
+            continue;
+        }
+        p = t->user ? 0xFFu : t->preset;
+        if (!lnp_fac_live(&e, &p) || p == 0xFFu)
+            e = eng_live(e), p = 0;
+        set_engine_of(t, e);
+        apply_preset_to(t, p);
+        str_cpy(b, ENGINES[e]->presets[p % ENGINES[e]->npresets].name, 12);
+        str_cpy(b + str_len(b), e == ENGI_FM6 ? " (WAS DIGITAL)" : " (WAS GRAIN)", 15);
+        ui_message(b);
+        ui.msg_t = 120;
+    }
+}
+
 /* (0.7) song s's sound n, 0..15: its kind (a reference: a synth sound while its preset or user slot is there) */
 UI_SMALL static uint32_t lnp_snd_kind(const lnp_song_t *s, uint32_t n)
 {
@@ -668,8 +752,11 @@ UI_SMALL static uint32_t lnp_snd_kind(const lnp_song_t *s, uint32_t n)
     if (n >= LNP_SNDS || s->ver != LNP_VER)
         return LNP_SND_EMPTY;
     r = &s->ref[n - LNP_SND];
-    if (r->kind == LNP_REF_FAC)
-        return r->a < NENGINES && r->b < ENGINES[r->a]->npresets ? LNP_SND_PART : LNP_SND_EMPTY;
+    if (r->kind == LNP_REF_FAC) {
+        uint32_t e = r->a, p = r->b;
+        lnp_fac_live(&e, &p);                            /* (1.1: a retired engine's: the sound it is now) */
+        return e < NENGINES && p < ENGINES[e]->npresets ? LNP_SND_PART : LNP_SND_EMPTY;
+    }
     return r->kind == LNP_REF_USR && up_used(r->a) ? LNP_SND_PART : LNP_SND_EMPTY;
 }
 /* song s's sound n into track t (a reference: its preset or user sound, as PRESETS loads it) */
@@ -717,9 +804,13 @@ UI_SMALL static void lnp_snd_to(track_t *t, const lnp_song_t *s, uint32_t n, int
         up_load_to(t, r->a);
         return;
     }
-    if (r->a != t->eng_req)
-        set_engine_of(t, r->a);
-    apply_preset_to(t, r->b);
+    {
+        uint32_t e = r->a, p = r->b;
+        lnp_fac_live(&e, &p);                            /* (1.1: a retired engine's: the sound it is now) */
+        if (e != t->eng_req)
+            set_engine_of(t, e);
+        apply_preset_to(t, p);
+    }
 }
 
 static int lnp_unsaved(void);
@@ -1034,8 +1125,8 @@ static void lnp_snd_label(char *b, uint32_t k, uint32_t n);
 #define LNP_ATUN 1                                       /* (the host tests: 0, tests/hostsim.c) */
 #endif
 #if LNP_ATUN
-static const char *const LNP_ATUN_SND[LNP_SNDS] = {"TINE EP", "M1 PIANO",   /* (1.1: no sample in the template) */ "SOUL ORGAN", "WARM PAD", "SUB BASS",
-    "SYNC LEAD", 0, "BRASS SECT", "CZ STRING", "FM BASS", "ACID 303", "CHOIR AAH", "80S POLY", "SHIMMER", "NYLON GTR",
+static const char *const LNP_ATUN_SND[LNP_SNDS] = {"TINE EP", "STAGE EP",   /* (1.1: no sample in the template) */ "SOUL ORGAN", "WARM PAD", "SUB BASS",
+    "SYNC LEAD", 0, "BRASS SECT", "CZ STRING", "MINI BASS", "ACID 303", "CHOIR AAH", "80S POLY", "BIG STRING", "NYLON GTR",
     "8BIT ARP"};
 UI_SMALL static void lnp_atun(void)
 {

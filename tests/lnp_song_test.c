@@ -436,7 +436,7 @@ int main(void)
             uint32_t e, t1, bad = 0;
             for (e = 0; e < NENGINES; e++) {
                 for (t1 = 0; t1 < 3u; t1++)
-                    set_sound(t1, (e + t1) % NENGINES, (e * 3u + t1) % ENGINES[(e + t1) % NENGINES]->npresets);
+                    set_sound(t1, eng_live(e + t1), (e * 3u + t1) % ENGINES[eng_live(e + t1)]->npresets);   /* (1.1) */
                 lnp_put(6, 1);
                 lnp_load_now(6);
                 frames(3);
@@ -1424,7 +1424,7 @@ int main(void)
         const lnp_song_t *s12;
         go_home();
         song.sel = 0;
-        set_sound(0, 1, 2);
+        set_sound(0, ENGI_TINE, 2);                      /* (1.1: was DIGITAL, retired) */
         set_sound(1, 3, 1);
         set_sound(2, 0, 4);
         lnp_cur = LNP_NONE;                              /* (a new song, from scratch) */
@@ -1435,18 +1435,18 @@ int main(void)
         lnp_knob(GR_LLIB, 3, 1);
         lnp_knob(GR_LLIB, 3, 1);
         s12 = lnp_song(12);
-        CHECK(lnp_used(12) && lnp_cur == 12 && lnp_scn_count() == 1 && s12->snd[0].engine == 1 && s12->snd[3].kind == LNP_SND_DRUM,
+        CHECK(lnp_used(12) && lnp_cur == 12 && lnp_scn_count() == 1 && s12->snd[0].engine == ENGI_TINE && s12->snd[3].kind == LNP_SND_DRUM,
               "a new song: sounds 1..4 from the tracks, one scene");
         set_sound(0, 5, 0);                              /* STORE: track 1's new sound as sound 5 */
         lnp_snd_sel = 4;
         lnp_knob(GR_LSND, 5, 1);
         lnp_knob(GR_LSND, 5, 1);
         s12 = lnp_song(12);
-        CHECK(s12->snd[4].kind == LNP_SND_PART && s12->snd[4].engine == 5 && lnp_tsnd[0] == 4 && s12->snd[0].engine == 1,
+        CHECK(s12->snd[4].kind == LNP_SND_PART && s12->snd[4].engine == 5 && lnp_tsnd[0] == 4 && s12->snd[0].engine == ENGI_TINE,
               "SOUNDS > STORE: sound 5 = track 1's, sound 1 kept (tsnd %u)", lnp_tsnd[0]);
         lnp_snd_sel = 0;                                 /* TO: sound 1 back into track 1 */
         snd_to();
-        CHECK(trk[0].eng_req == 1 && lnp_tsnd[0] == 0, "SOUNDS > TO: sound 1 into track 1 (%u)", trk[0].eng_req);
+        CHECK(trk[0].eng_req == ENGI_TINE && lnp_tsnd[0] == 0, "SOUNDS > TO: sound 1 into track 1 (%u)", trk[0].eng_req);
         {                                                /* (0.9, Jim on the Pro; QA C18-1) KNOB 2 turned: the TRACK */
             open_page(GR_LSND);
             track_select(0);
@@ -1461,14 +1461,14 @@ int main(void)
         {                                                /* SOUNDS, KNOB 1: heard while browsing, given back */
             open_page(GR_LSND);
             song.sel = 0;
-            set_sound(0, 6, 0);                          /* (track 1 edited, not stored) */
+            set_sound(0, ENGI_DCO, 0);                            /* (track 1 edited, not stored) */
             lnp_snd_sel = 1;
             lnp_knob(GR_LSND, 0, -1);
-            CHECK(trk[0].eng_req == 1 && lnp_pv.on, "SOUNDS, KNOB 1: sound 1 heard on track 1 (%u)", trk[0].eng_req);
+            CHECK(trk[0].eng_req == ENGI_TINE && lnp_pv.on, "SOUNDS, KNOB 1: sound 1 heard on track 1 (%u)", trk[0].eng_req);
             lnp_knob(GR_LSND, 0, 4);
             CHECK(trk[0].eng_req == 5 && lnp_tsnd[0] == 0, "KNOB 1: sound 5 heard, the track's sound still 1");
             lnp_knob(GR_LSND, 0, -1);                    /* sound 4, the drums': the keys play DR, */
-            CHECK(song.sel == TRK_DRUM && lnp_pv.trk == TRK_DRUM && trk[0].eng_req == 6,
+            CHECK(song.sel == TRK_DRUM && lnp_pv.trk == TRK_DRUM && trk[0].eng_req == ENGI_DCO,
                   "KNOB 1 on a drum sound: the keys on DR, track 1 given back (sel %u)", song.sel);
             lnp_knob(GR_LSND, 0, 1);                     /* and back on sound 5: on track 1 again */
             CHECK(song.sel == 0u && trk[0].eng_req == 5, "KNOB 1 on a synth sound: the keys on track 1 again");
@@ -1482,14 +1482,14 @@ int main(void)
             lnp_knob(GR_LSND, 5, 1);
             lnp_knob(GR_LSND, 5, 1);
             s12 = lnp_song(12);
-            CHECK(s12->snd[6].kind == LNP_SND_PART && s12->snd[6].engine == 6 && trk[0].eng_req == 6 && !lnp_pv.on,
+            CHECK(s12->snd[6].kind == LNP_SND_PART && s12->snd[6].engine == ENGI_DCO && trk[0].eng_req == ENGI_DCO && !lnp_pv.on,
                   "STORE while browsing: what the track had (eng %u), the track given back (%u)", s12->snd[6].engine,
                   trk[0].eng_req);
             lnp_knob(GR_LSND, 0, -6);
-            CHECK(trk[0].eng_req == 1, "KNOB 1 back on sound 1: heard");
+            CHECK(trk[0].eng_req == ENGI_TINE, "KNOB 1 back on sound 1: heard");
             go_home();
             lnp_poll();
-            CHECK(trk[0].eng_req == 6 && !lnp_pv.on, "SOUNDS left: track 1 given back (%u)", trk[0].eng_req);
+            CHECK(trk[0].eng_req == ENGI_DCO && !lnp_pv.on, "SOUNDS left: track 1 given back (%u)", trk[0].eng_req);
             open_page(GR_LSND);
             lnp_knob(GR_LSND, 0, 4);
             snd_to();
@@ -1499,10 +1499,10 @@ int main(void)
                   lnp_tsnd[0]);
             open_page(GR_LSND);                          /* (0.9, Jim) KNOB 1 to sound 1, SAVE: its EDIT, sound 1 kept */
             lnp_knob(GR_LSND, 0, -4);
-            CHECK(lnp_pv.on && trk[0].eng_req == 1 && lnp_tsnd[0] == 4, "KNOB 1: sound 1 heard on track 1");
+            CHECK(lnp_pv.on && trk[0].eng_req == ENGI_TINE && lnp_tsnd[0] == 4, "KNOB 1: sound 1 heard on track 1");
             lnp_save_tap();
             lnp_poll();
-            CHECK(cur_fam() == FAM_EDIT && song.sel == 0u && trk[0].eng_req == 1 && lnp_tsnd[0] == 0 && !lnp_pv.on,
+            CHECK(cur_fam() == FAM_EDIT && song.sel == 0u && trk[0].eng_req == ENGI_TINE && lnp_tsnd[0] == 0 && !lnp_pv.on,
                   "SOUNDS, SAVE on the sound browsed: its EDIT pages, on track 1 (fam %u, eng %u, tsnd %u, %s)",
                   (unsigned)cur_fam(), trk[0].eng_req, lnp_tsnd[0], ui.msg);
             open_page(GR_LSND);                          /* (as before: sound 7 cleared, sound 1 on track 1) */
@@ -1512,13 +1512,13 @@ int main(void)
             lnp_knob(GR_LSND, 3, 1);
             lnp_knob(GR_LSND, 3, 1);
             s12 = lnp_song(12);
-            CHECK(s12->snd[6].kind == LNP_SND_EMPTY && trk[0].eng_req == 1 && lnp_tsnd[0] == 0 && !lnp_pv.on,
+            CHECK(s12->snd[6].kind == LNP_SND_EMPTY && trk[0].eng_req == ENGI_TINE && lnp_tsnd[0] == 0 && !lnp_pv.on,
                   "back as it was (kind %u, eng %u)", s12->snd[6].kind, trk[0].eng_req);
             song.sel = 0;                                /* INIT (batch 3: TOOLS gone, an action of SOUNDS) */
             lnp_knob(GR_LSND, 6, 1);
-            CHECK(strstr(ui.msg, "INIT") != 0 && trk[0].eng_req == 1, "SOUNDS > INIT: SAVE once asks (%s)", ui.msg);
+            CHECK(strstr(ui.msg, "INIT") != 0 && trk[0].eng_req == ENGI_TINE, "SOUNDS > INIT: SAVE once asks (%s)", ui.msg);
             lnp_knob(GR_LSND, 6, 1);
-            CHECK(strcmp(ui.msg, "SOUND INIT") == 0 && trk[0].eng_req == 1 && !lnp_pv.on, "SOUNDS > INIT: SAVE again inits (%s)",
+            CHECK(strcmp(ui.msg, "SOUND INIT") == 0 && trk[0].eng_req == ENGI_TINE && !lnp_pv.on, "SOUNDS > INIT: SAVE again inits (%s)",
                   ui.msg);
             snd_to();                     /* (sound 1 back on track 1) */
             lnp_snd_sel = 0;
@@ -1555,7 +1555,7 @@ int main(void)
         CHECK(!lnp_unsaved(), "a scene switched: nothing unsaved");
         lnp_boot();                                      /* power cycle */
         lnp_load_now(12);
-        CHECK(lnp_scn_count() == 2 && lnp_scene == 0 && trk[0].eng_req == 1 && !trk[1].p[P_MUTE] && !TDRUM->p[P_MUTE],
+        CHECK(lnp_scn_count() == 2 && lnp_scene == 0 && trk[0].eng_req == ENGI_TINE && !trk[1].p[P_MUTE] && !TDRUM->p[P_MUTE],
               "power cycle: 2 scenes, scene 1 loaded (eng %u)", trk[0].eng_req);
         lnp_scene_step(1);
         CHECK(lnp_scene == 1 && trk[0].eng_req == 5 && trk[1].p[P_MUTE] && TDRUM->p[P_MUTE], "next scene");
@@ -1929,7 +1929,7 @@ int main(void)
             frames(2);
         }
         press(B_ENV);
-        CHECK(lnp_scene == 0 && trk[0].eng_req == 1, "Show: ENV, the previous scene");
+        CHECK(lnp_scene == 0 && trk[0].eng_req == ENGI_TINE, "Show: ENV, the previous scene");
         press(B_LFO);
         CHECK(lnp_scene == 1, "Show: LFO, the next scene");
         press(B_SEQ);

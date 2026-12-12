@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* SAMPLE and GRAIN follow the keys to the top of the FM-1's keyboard (OCT +3: note 115). Both bounded their decode
+/* SAMPLE (GRAIN until 1.1, retired) follows the keys to the top of the FM-1's keyboard (OCT +3: note 115). Both bounded their decode
  * load with a cap on the playback rate (SAMPLE: 3 octaves over the zone's root; GRAIN: 2 source samples an output
  * sample), so every key past it played the same pitch: Clipper's sets are one 16 kHz zone (VOX's root A3), so SAMPLE
  * CHOIR was flat from A6 (93) and VOX CLOUD from G6 (87); SLOOP's top zones (root C5) went flat from C8 (108).
@@ -113,20 +113,6 @@ static double render(uint32_t e, uint32_t pi, uint32_t note, double *ls)
     }
     return sqrt(s2 / N);
 }
-/* GRAIN: source samples an output sample a grain of the note reads at most (PTCH, the RAND detune at its top), Q16 */
-static double grain_rate(uint32_t pi, uint32_t note)
-{
-    const preset_t *pr = &ENGINES[ENGI_GRAIN]->presets[pi];
-    uint32_t src = smp_res((uint32_t)pr->e[0]);     /* (1.1: the user slot that holds its set) */
-    int32_t zl = gr_find(src, note);
-    const smp_zone_t *z;
-    double d16;
-    if (zl < 0)
-        return 0;
-    z = gr_zone(src, (uint32_t)zl);
-    d16 = note * 16.0 + pr->e[4] * 16 - z->root16 + pr->e[6] * pr->e[6] * 192.0 / (127 * 127);
-    return pow(2, d16 / 192) * z->rate / 65536.0;
-}
 /* SAMPLE: the playback rate of the note (source samples an output sample) and its cap (eng_sample.c sample_render) */
 static int sample_capped(uint32_t pi, uint32_t note)
 {
@@ -176,11 +162,11 @@ static double peak_shift(const double *a, const double *b)
 }
 int main(void)
 {
-    static const uint32_t EN[2] = {4, ENGI_GRAIN};   /* SAMPLE, GRAIN */
+    static const uint32_t EN[1] = {4};          /* SAMPLE (1.1: GRAIN retired) */
     static double l0[LN], l1[LN], lp[LN];       /* notes n, n + 2, n - 2 */
     uint32_t top = getenv("TOP") ? (uint32_t)atoi(getenv("TOP")) : 115u, k, pi, n;
     host_tracks_init();
-    for (k = 0; k < 2u; k++) {
+    for (k = 0; k < 1u; k++) {
         const engine_t *en = ENGINES[EN[k]];
         for (pi = 0; pi < en->npresets; pi++) {
             double r60, r72, sh, r;
@@ -201,10 +187,6 @@ int main(void)
             memcpy(lp, l0, sizeof lp);
             for (n = 60; n + 2u <= top; n += 2u) {
                 double r1, d;
-                if (EN[k] == ENGI_GRAIN && grain_rate(pi, n + 2u) > 8.0) {
-                    printf("pitch: %-6s %-14s from note %u: past the grain decode bound, not tested\n", en->name, en->presets[pi].name, n + 2u);
-                    break;
-                }
                 if (EN[k] == 4u && sample_capped(pi, n + 2u)) {
                     printf("pitch: %-6s %-14s from note %u: past the decode bound, not tested\n", en->name, en->presets[pi].name, n + 2u);
                     break;

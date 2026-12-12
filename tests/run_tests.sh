@@ -72,6 +72,11 @@ if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitiz
         env ASAN_OPTIONS=detect_leaks=0 "$OUT/lnp_upstream_test"
 fi
 
+# LIVEnPERF 1.1: LOFI + TRIO = CHIP (TRIO's sounds sample for sample), DIGITAL / GRAIN retired (nearest sounds)
+$CC -O1 -g -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_chip_test" tests/lnp_chip_test.c -lm
+run "LIVEnPERF 1.1: CHIP plays TRIO's sounds as they were; retired engines' sounds to the nearest; none offered" \
+    "$OUT/lnp_chip_test"
+
 $CC -o "$OUT/recovery_test" tests/recovery_test.c
 run "application USB recovery and boot-loop guard" "$OUT/recovery_test"
 
@@ -212,9 +217,8 @@ run "FM6: algorithms, envelopes, retrigger, DC, clipping, macros, patch formats,
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/noise_clock_test" tests/noise_clock_test.c -lm
 run "NOISE LFSR: the clock follows the keys past the sample rate (NZ ARCADE, clipper-fm1 #10)" "$OUT/noise_clock_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/sample_pitch_test" tests/sample_pitch_test.c -lm
-run "SAMPLE, GRAIN: the pitch follows the keys to the top of the keyboard (up to the decode bound)" "$OUT/sample_pitch_test"
-$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/grain_release_test" tests/grain_release_test.c -lm
-run "GRAIN: a note played in the release of the one before is not starved of grains" "$OUT/grain_release_test"
+run "SAMPLE: the pitch follows the keys to the top of the keyboard (up to the decode bound)" "$OUT/sample_pitch_test"
+# (GRAIN's release test: GRAIN retired in LIVEnPERF 1.1)
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/phys_tune_test" tests/phys_tune_test.c -lm
 run "PHYS: every pitched preset in tune (+-5 cents; a curved bridge +-20), notes 28..100" "$OUT/phys_tune_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/unison_level_test" tests/unison_level_test.c -lm

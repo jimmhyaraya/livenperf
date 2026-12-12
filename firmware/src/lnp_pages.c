@@ -1328,9 +1328,10 @@ static const lnp_acts_t LNP_ACTS[] = {
     {GR_LPBK, 0, 1, {LA(LA_DEL, 5)}},
     {GR_LPED, 0, 1, {LA(LA_LEARN, 3)}},
     {GR_LRMT, 0, 2, {LA(LA_LEARN, 3), LA(LA_INIT, 2)}},
-    {GR_USER, 2, 6, {LA(LA_EDIT, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_NAME, 0), LA(LA_ERASE, 2), LA(LA_TO, 0)}},
+    {GR_USER, 0, 6, {LA(LA_EDIT, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_NAME, 0), LA(LA_ERASE, 2), LA(LA_TO, 0)}},
                                                          /* (0.9.2, Jim: EDIT first; 1.0: NAME, the slot renamed on the
-                                                          * unit; 1.1: TO, KNOB 3 where, as PRESETS' KNOB 4) */
+                                                          * unit; 1.1: TO, KNOB 3 where, as PRESETS' KNOB 4; KNOB 2
+                                                          * NEW SOUND's engine, lnp_ua_knob) */
     {GR_UNAME, 0, 2, {LA(LA_SAVE, 0), LA(LA_DEL, 0)}},
     {GR_LSETUP, 0, 2, {LA(LA_CALIB, 4), LA(LA_FACTORY, 5)}},
 #if BOARD_SMK37
@@ -1364,6 +1365,19 @@ UI_SMALL static void lnp_ua_poll(void)                   /* (lnp_poll) USER left
 }
 UI_SMALL static int lnp_ua_knob(uint32_t slot, int32_t steps)   /* 1: done here */
 {
+    if (slot == 1u && !lnp_act_run) {                  /* KNOB 2: NEW SOUND's engine (a used slot: nothing) */
+        if (steps && !up_used(ui.uslot) && !is_drum(TSEL)) {
+            uint32_t e = lnp_new_eng();
+            int32_t s = steps;
+            for (; s; s += s < 0 ? 1 : -1)
+                do
+                    e = (e + (s > 0 ? 1u : NENGINES - 1u)) % NENGINES;
+                while (ENG_HIDDEN(e));
+            lnp_new_e = (uint8_t)e;
+            ui.force = 1;
+        }
+        return 1;
+    }
     if (slot == 2u) {                                    /* KNOB 3: where TO stores the slot */
         if (steps)
             lnp_ldst_knob(steps);
@@ -1498,7 +1512,9 @@ UI_SMALL static void lnp_act_cols(uint32_t from)        /* KNOB 4: ACTION; the k
     for (c = from; c < 3u; c++)
         if ((t->dead >> c) & 1u)
             draw_column(c, "", "", "", C_DIM, -1, ICON_AUTO);
-    draw_column(3, "SAVE", LNP_SEQ_UI ? "" : t->g == GR_LPED && lnp_plearn ? "PRESS" : LNP_AN[t->a[lnp_act % t->n] >> 3],
+    draw_column(3, "SAVE", LNP_SEQ_UI ? "" : t->g == GR_LPED && lnp_plearn ? "PRESS"
+                : t->g == GR_USER && (t->a[lnp_act % t->n] >> 3) == LA_EDIT && !up_used(ui.uslot) ? "NEW"   /* (1.1) */
+                : LNP_AN[t->a[lnp_act % t->n] >> 3],
                 "", VAL(3u), -1, ICON_AUTO);
 }
 /* GLO > INFO (Jim 2026-12-08): the version, the model, who made it, what it stands on; a line kept for the testers */
@@ -1597,9 +1613,15 @@ UI_SMALL static int lnp_act_do(void)
                                                           * it is not there), its EDIT pages; HOME back here on SAVE */
         k = ui.uslot;
         lnp_ua_on = 0;                                   /* (1.1: the slot played is the one edited) */
-        if (user_of(TSEL) == k || !up_load(k))
+        if (user_of(TSEL) == k || !up_load(k)) {
             lnp_uedit = (uint8_t)(k + 1u), open_family(FAM_EDIT);
-        else
+        } else if (!up_used(k) && !is_drum(TSEL)) {     /* (1.1, Jim) NEW SOUND: the engine's INIT, then EDIT */
+            uint32_t e = lnp_new_eng();
+            set_engine_of(TSEL, e);
+            apply_preset_to(TSEL, eng_init_pi(e));
+            lnp_uedit = (uint8_t)(k + 1u), open_family(FAM_EDIT);
+            ui_say("NEW SOUND ", ENGINES[e]->name);
+        } else
             ui_message(up_used(k) ? "DRUM TRACK: NO SOUND" : "EMPTY SLOT");
         return 1;
     }
@@ -1963,7 +1985,10 @@ static void lnp_lib_walk(int32_t s)
 static void lnp_lib_filter(int32_t s)           /* KNOB 2: ALL, ANALOG .. NOISE; a sound of it, heard at once */
 {
     uint32_t total, n = preset_pos(&total), b[FAV_N], nf = fav_list(b);
-    lnp_lib_eng = (uint8_t)(((int32_t)lnp_lib_eng + s % (NENGINES + 1) + NENGINES + 1) % (NENGINES + 1));
+    for (; s; s += s < 0 ? 1 : -1)                     /* a detent a step, over a retired engine (1.1) */
+        do
+            lnp_lib_eng = (uint8_t)(((int32_t)lnp_lib_eng + (s < 0 ? -1 : 1) + NENGINES + 1) % (NENGINES + 1));
+        while (lnp_lib_eng && ENG_HIDDEN(lnp_lib_eng - 1u));
     if (total && !lnp_lib_ok(n, nf))
         lnp_lib_walk(1);
     ui.force = 1;
@@ -2175,7 +2200,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
             ui_message("NOT ON DRUMS");
         } else {
             lnp_pv_end(1);
-            set_engine(TSEL->eng_req);
+            sound_init(TSEL);                        /* (1.1: the engine's INIT preset) */
             ui_message("SOUND INIT");
         }
     } else if (slot == 5u && n >= LNP_SND && drum) {

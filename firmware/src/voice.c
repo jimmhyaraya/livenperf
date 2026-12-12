@@ -344,17 +344,11 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         if (e == &ENG_ANALOG) {
             v->s[0] = s0;
             v->s[1] = s1;
-        } else if (e == &ENG_DIGITAL) {
-            v->s[5] = s5;
-            v->s[6] = s6;
-            v->s[7] = s7;                               /* op 4 phase; the modulator envelope restarts */
-        } else if (e == &ENG_LOFI) {
-            v->s[0] = s0;
-            v->s[4] = s4;
-        } else if (e == &ENG_TRIO) {
-            v->s[0] = s0;                               /* filter */
-            v->s[1] = s1;
-            v->s[4] = s4;                               /* the sample waiting for its step corrections */
+        } else if (e == &ENG_CHIP) {                    /* (LIVEnPERF 1.1: LOFI, TRIO; DIGITAL retired) */
+            v->s[0] = s0;                               /* LOFI: the held sample; TRIO: the filter */
+            if (chip_sid(t))
+                v->s[1] = s1;
+            v->s[4] = s4;                               /* LOFI: the low-pass; TRIO: the sample waiting for its steps */
         } else if (e == &ENG_PHASE) {
             v->s[0] = s0;                               /* the WAVE / WAVE2 toggles go with the phases kept */
             v->s[1] = s1;
@@ -378,8 +372,6 @@ static void unison_spread(track_t *t, voice_t *v, uint32_t r)
      * phase (ANALOG's osc 2, TRIO's 2 and 3, DIGITAL's and FM6's operators, the subs, SAMPLE's start...) */
     if (e == &ENG_ANALOG)
         analog_spread(t, v, r);
-    else if (e == &ENG_DIGITAL)
-        digital_spread(t, v, r);
     else if (e == &ENG_PHASE)
         phase_spread(t, v, r);
     else if (e == &ENG_LOFI)

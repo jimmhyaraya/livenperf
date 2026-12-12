@@ -188,7 +188,7 @@ int main(void)
     uint32_t n, r, g, SB;
     host_tracks_init();
     t = &trk[1];
-    host_preset(t, 1, 0);                           /* DIGITAL RHODES: POLY */
+    host_preset(t, ENGI_TINE, 0);                   /* TINE STAGE EP: POLY (1.1: was DIGITAL RHODES) */
     t->p[P_SLEN] = 16;
     song.sel = 1;
     SB = div_samples(2) / CTL;

@@ -12,6 +12,8 @@ static uint8_t lnp_stage, lnp_stage_last;                       /* LIVEnPERF: th
 static uint8_t lnp_from_stg;                                    /* a sound's page opened from STAGE: HOME goes back there (Jim, O4) */
 static uint8_t lnp_show;                                        /* LIVEnPERF: Show mode (lnp_song.c): no edits, no writes */
 static int lnp_home_poll(void);
+static uint32_t lnp_new_eng(void);                             /* (1.1) USER's NEW SOUND: its engine (lnp_ui.c) */
+static uint8_t lnp_new_e;
 static void lnp_show_input(uint32_t pressed, uint32_t home);
 #if BOARD_SMK37   /* (1.0) the header's battery: the SMK-37's thresholds from its measured discharge (Jim's Pro, 2026-12-10: */
 #define LNP_BT_L3 618   /* 3 bars over ~63 %, 2 over ~32 %, 1 over ~16 % (1 h 30 left), none under it); the FM-1's the same */

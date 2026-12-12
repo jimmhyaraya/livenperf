@@ -215,6 +215,13 @@ UI_SMALL static int lnp_on_columns(const page_t *pg)
     }
     return 0;
 }
+/* (1.1, Jim 2026-12-11) NEW SOUND in USER: on an empty slot KNOB 2 picks an engine (at first the track's) and EDIT
+ * (shown NEW) starts it from its INIT, then its EDIT pages; SAVE in USER stores it in that slot */
+static uint8_t lnp_new_e = 0xFFu;
+UI_SMALL static uint32_t lnp_new_eng(void)
+{
+    return lnp_new_e < NENGINES && !ENG_HIDDEN(lnp_new_e) ? lnp_new_e : eng_live(TSEL->eng_req) % NENGINES;
+}
 UI_SMALL static int lnp_on_user_cols(void)          /* USER: KNOB 4 ACTION, SAVE runs it */
 {
     if (LNP_SEQ_UI)
@@ -222,8 +229,13 @@ UI_SMALL static int lnp_on_user_cols(void)          /* USER: KNOB 4 ACTION, SAVE
     if (lnp_urn_on())                               /* (1.0) USER > NAME: POS, CHAR */
         lnp_urn_cols();
     lnp_act_cols(1);
-    if (!lnp_urn_on())
+    if (!lnp_urn_on()) {
         lnp_lib_col();                              /* (1.1) KNOB 3: TO, where */
+        if (!up_used(ui.uslot) && !is_drum(TSEL))  /* (1.1) KNOB 2: NEW SOUND's engine, on an empty slot */
+            draw_column(1, "NEW", ENGINES[lnp_new_eng()]->name, "", VAL(1u), -1, engine_icon(ENGINES[lnp_new_eng()]->name));
+        else
+            draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
+    }
     return 1;
 }
 UI_SMALL static int lnp_on_user_graph(void)         /* (1.0) USER > NAME: the name under edit in place of the list */

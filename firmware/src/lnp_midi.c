@@ -234,6 +234,7 @@ UI_SMALL static void lnp_poll(void)
     }
     if (!LNP_SEQ_UI)
         lnp_ua_poll();                                   /* (1.1: USER's played slot, left) */
+    lnp_retired();                                       /* (1.1: DIGITAL, TRIO, GRAIN retired) */
     lnp_smp_fb();                                        /* (1.1: a SAMPLE sound without its set: FM6) */
     if (lnp_bgev) {                                      /* (1.0.1: the background clock, seq.c's side) */
         ui_message(lnp_bgev == 1u ? "WAIT 1" : "CLOCK OFF");

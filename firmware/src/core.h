@@ -22,6 +22,11 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
  * nowhere: FM6 may take 9 and SLICE moves up (engines.c ENGINES[], params.c N_ENGNAME follow this order) */
 #define NENGINES (19 + FELUCCA_SLICE)       /* (LIVEnPERF 1.1: + LADDER 12, POLYMOD .. CLAV 13 .. 18) */
 #define ENGI_GRAIN 8u            /* GRAIN, PHYS, NOISE (SLOOP 2.5, appended after FM6: the stores keep the numbers) */
+#define ENGI_DIGITAL 1u          /* (LIVEnPERF 1.1, Jim 2026-12-11) retired: DIGITAL, TRIO (into CHIP) and GRAIN; */
+#define ENGI_CHIP 3u             /* CHIP takes LOFI's number (a LOFI sound is a CHIP sound) */
+#define ENGI_TRIO 6u
+#define ENGI_SAMPLE 4u
+#define ENG_HIDDEN(e) ((e) == ENGI_DIGITAL || (e) == ENGI_TRIO || (e) == ENGI_GRAIN)   /* never offered (engines.c) */
 #define ENGI_PHYS 10u
 #define ENGI_NOISE 11u
 #define ENGI_LADDER 12u          /* (LIVEnPERF 1.1) the classic engines, appended */

@@ -300,6 +300,7 @@ static const preset_t PHASE_PRESETS[] = {
     /* LIVEnPERF 0.6: FOLD */
     {"FOLD BASS", {3, 0, 30, 40, 0, 0, 40, 50}, {0, 70, 80, 25}, 0, 1, FX(0, 0, 0, 4), XP(P_TRANS + 1, -12)},
     {"FOLD LEAD", {0, 0, 50, 60, 6, 0, 0, 80}, {2, 70, 110, 30}, 0, 1, FX(0, 10, 25, 25), XP(P_GLIDE + 1, 30)},
+    {"INIT", {0, 0, 60, 64, 0, 0, 0, 0}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},   /* (LIVEnPERF 1.1, Jim: INIT, the engine as it starts) */
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): line 1, line 2 (DTN cents up) and the sub (an octave

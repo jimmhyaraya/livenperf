@@ -209,6 +209,7 @@ static const preset_t ANALOG_PRESETS[] = {
     /* LIVEnPERF 0.6: WAVE SYNC (the LFO sweeps it) and SUB */
     {"HARD SYNC", {5, 40, 64, 0, 100, 20, 20, 64}, {2, 70, 110, 30}, 20, 1, FX(0, 10, 26, 22), XP(P_LD_SHP + 1, 24, P_LRATE + 1, 40)},
     {"SUB SAW", {6, 0, 80, 0, 70, 20, 20, 64}, {0, 60, 100, 20}, 20, 1, FX(0, 0, 0, 4), XP(P_TRANS + 1, -12)},
+    {"INIT", {0, 10, 64, 0, 90, 30, 0, 64}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},   /* (LIVEnPERF 1.1, Jim: INIT, the engine as it starts) */
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): both oscillators moved by r (Q32) of a turn of the note,
