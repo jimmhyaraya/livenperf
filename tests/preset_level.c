@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Every factory preset plays a phrase that fits it (a bass line, held chords, comping or a melody),
  * 4.75 s each, through the whole mix (sends, master), for tools/level_presets.py.
- *   argv[1]: a WAV of them all, argv[2]: the list (engine preset role name), argv[3]: mono int32 raw
+ *   argv[1]: a WAV of them all, argv[2]: the list (engine preset role name), argv[3]: mono int32 raw,
+ *   argv[4] (LIVEnPERF 1.2, tools/velocity_engines.py): every note at this velocity
  *   cc -O2 -Ibuild/gen -Ifirmware/src -Ifirmware/hal tests/preset_level.c -lm -o build/host/preset_level */
 #define main hostsim_main
 #include "hostsim.c"
@@ -35,10 +36,11 @@ static const uint8_t CHORD[2][4] = {{60, 63, 67, 70}, {58, 62, 65, 68}};   /* Cm
 static const uint8_t COMP[] = {0, 3, 6, 10, 12, 16, 19, 22, 26, 28};
 
 static uint8_t held[128];
+static uint32_t vfix;                                  /* (1.2) 0: as the phrase has it */
 static uint32_t off_at[128];
 static void play(uint32_t note, uint32_t vel, uint32_t off)
 {
-    trk_note_on(&trk[0], note, vel);
+    trk_note_on(&trk[0], note, vfix ? vfix : vel);
     held[note] = 1;
     off_at[note] = off;
 }
@@ -51,6 +53,7 @@ int main(int argc, char **argv)
     int32_t o[2 * CTL];
     if (!w || !rep || !raw)
         return 1;
+    vfix = argc > 4 ? (uint32_t)atoi(argv[4]) : 0u;
     wav_hdr(w, 0);
     for (e = 0; e < NENGINES; e++)
         for (pi = 0; pi < ENGINES[e]->npresets; pi++) {
