@@ -413,6 +413,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   lnp_focus_sig; a wave's shape drawn). ui_draw.c (marked): graph_big asks lnp_focus_draw first, graph_signature hashes
   lnp_focus_sig, draw_column keeps the gauge's ratio (lnp_big_r, lnp_ui.h). graph_fx: the sends as filled bars in the
   knobs' colours (the 1 px bar did not show moving).
+- (1.2.2, Jim 2026-12-12) An FX page says whose its values are, SOUND / SONG / GLOBAL (lnp_pages.c lnp_fx_tag):
+  ui_draw.c draw_graph (marked) calls it on the FX family's pages. FX opened from a sound's page (EDIT, ENV, LFO, ARP,
+  SEL): HOME goes back to that page (lnp_fx_back, lnp_ui.c lnp_on_open_family, lnp_stage.c lnp_home_tap).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

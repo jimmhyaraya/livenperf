@@ -1163,7 +1163,7 @@ UI_SMALL static int lnp_save_tap(void)
  *   GLO (the unit's settings) > STAGE. STAGE is the top */
 UI_SMALL static void lnp_home_tap(void)
 {
-    uint32_t lv = ui.home || lnp_stage ? 0u : lnp_level(cur_page()), n, fs = lnp_from_stg, ue = lnp_uedit;
+    uint32_t lv = ui.home || lnp_stage ? 0u : lnp_level(cur_page()), n, fs = lnp_from_stg, ue = lnp_uedit, fb = lnp_fx_back;
     ui.force = 1;
     lnp_uedit = 0;
     if (lnp_urn_on()) {                                  /* (1.0: USER's NAME: HOME, as it was) */
@@ -1181,6 +1181,14 @@ UI_SMALL static void lnp_home_tap(void)
         return;
     }
     vis_on = 0;
+    lnp_fx_back = 0;
+    if (fb && !lnp_stage && !ui.home && !ui.menu && cur_fam() == FAM_FX && PAGES[fb - 1u].fam != FAM_FX &&
+        page_shown(&PAGES[fb - 1u])) {                  /* (1.2.2, Jim) FX opened from a sound's page: back there; STAGE */
+        lnp_uedit = (uint8_t)ue;                        /* or USER after it, as it was */
+        ui.page = (uint8_t)(fb - 1u);
+        page_entered();
+        return;
+    }
     lnp_from_stg = 0;
     if (lnp_stage) {
 #if LNP_BT_N

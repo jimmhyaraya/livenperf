@@ -665,6 +665,19 @@ UI_SMALL static int lnp_focus_draw(void)
     }
     return 1;
 }
+/* (1.2.2, Jim 2026-12-12) an FX page says whose its values are: the sound's (stored with it), the song's (its
+ * track's TONE; the drums': the song's drum track), the unit's (one DELAY, one REVERB) */
+UI_SMALL static const char *lnp_fx_whose(void)
+{
+    const page_t *pg = cur_page();
+    return pg->scope == SC_GLOBAL ? "GLOBAL" : pg->id[0] == P_TFLT || is_drum(TSEL) ? "SONG" : "SOUND";
+}
+UI_SMALL static void lnp_fx_tag(void)
+{
+    const char *w = lnp_fx_whose();
+    int32_t x = cur_page()->graph == GR_FX ? 178 - (int32_t)text_w(&FONT_S, w) / 2 : 236 - (int32_t)text_w(&FONT_S, w);
+    cv_text(x, H_GRAPH - 14, &FONT_S, w, C_DIM);         /* (SENDS: between its 3rd and 4th bars) */
+}
 static int lnp_in_set(uint32_t k);                        /* (lnp_stage.c) */
 /* (1.2.1) the picker's songs: the saved ones in slot order (*l), how many; and the cursor's row (0: NEW SONG) */
 UI_SMALL static uint32_t lnp_pk_list(uint8_t *l, uint32_t *c)

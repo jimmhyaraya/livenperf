@@ -2794,6 +2794,63 @@ int main(void)
         trk[0].eng_req = e0;
         go_home();
     }
+    {   /* (1.2.2, Jim 2026-12-12) EDIT > FX, HOME: back on EDIT; each FX page says whose its values are */
+        uint32_t pe, i, n = 0, px;
+        static const char *const W[][2] = {{"FX", "SOUND"}, {"FILTER", "SONG"}, {"SLICER", "SOUND"}, {"INSERT", "SOUND"},
+                                           {"INSERT 2", "SOUND"}, {"DLY", "GLOBAL"}, {"REV/CHO", "GLOBAL"}};
+        lnp_stage = 0, lnp_from_stg = 0, lnp_uedit = 0;
+        song.sel = 0;
+        open_family(FAM_EDIT);
+        frames(2);
+        pe = ui.page;
+        open_family(FAM_FX);
+        frames(2);
+        open_family(FAM_FX);                             /* (FX again: the next FX page) */
+        frames(2);
+        CHECK(cur_page()->fam == FAM_FX && lnp_fx_back == pe + 1u, "1.2.2: EDIT > FX > FX: EDIT kept to go back to (%u)", lnp_fx_back);
+        lnp_home_tap();
+        frames(2);
+        CHECK(ui.page == pe && !lnp_stage && !ui.home, "1.2.2: EDIT > FX, HOME: back on EDIT (page %u, %s)", ui.page, cur_page()->title);
+        lnp_home_tap();
+        frames(2);
+        CHECK(cur_page()->fam == FAM_SAVE, "1.2.2: and HOME again: up a level, as before (%s)", cur_page()->title);
+        open_family(FAM_FX);
+        frames(2);
+        lnp_home_tap();
+        frames(2);
+        CHECK(cur_page()->fam == FAM_SAVE, "1.2.2: FX from SOUNDS, HOME: up a level, as before (%s)", cur_page()->title);
+        lnp_from_stg = 0;
+        lnp_stage = 1;
+        open_family(FAM_EDIT);
+        frames(2);
+        open_family(FAM_FX);
+        frames(2);
+        lnp_home_tap();
+        frames(2);
+        lnp_home_tap();
+        frames(2);
+        CHECK(lnp_stage, "1.2.2: STAGE > EDIT > FX, HOME, HOME: back on STAGE");
+        lnp_stage = 0;
+        for (i = 0; i < NPAGES; i++) {
+            uint32_t k, x, y;
+            if (PAGES[i].fam != FAM_FX || !page_shown(&PAGES[i]))
+                continue;
+            ui.page = (uint8_t)i, ui.home = 0;
+            page_entered();
+            ui.force = 1;
+            frames(2);
+            for (k = 0; k < NELEM(W) && !str_eq(W[k][0], PAGES[i].title); k++)
+                ;
+            for (px = 0, y = Y_GRAPH + H_GRAPH - 14; y < Y_GRAPH + H_GRAPH; y++)
+                for (x = PAGES[i].graph == GR_FX ? 156u : 196u; x < (PAGES[i].graph == GR_FX ? 200u : 240u); x++)
+                    px += screen[y * 240 + x] != 0;
+            CHECK(k < NELEM(W) && str_eq(lnp_fx_whose(), W[k][1]) && px, "1.2.2: FX page %s says %s (%s, %u px)", PAGES[i].title,
+                  k < NELEM(W) ? W[k][1] : "?", lnp_fx_whose(), px);
+            n++;
+        }
+        CHECK(n == NELEM(W), "1.2.2: the FX pages, all tagged (%u)", n);
+        go_home();
+    }
     {   /* (1.1.3, Jim on the Elite) the beat's dots: stopped, the background clock's beat, dimmer; no clock, none */
         uint32_t n, b, bg0 = lnp_bg, pl0 = song.playing;
         lnp_tapu = 4, lnp_bar_e = 8, lnp_bg = 1, song.playing = 0;

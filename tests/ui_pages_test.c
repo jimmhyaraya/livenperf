@@ -91,6 +91,7 @@ static void settings_save(void) {}
 /* LIVEnPERF's song pages (lnp_song.c): doubles here (tests/lnp_song_test.c runs the real ones) */
 static uint32_t lnp_sig(void) { return 0; }
 static int lnp_focus_draw(void) { return 0; }   /* (the knob's view: lnp_song_test runs the real one) */
+static void lnp_fx_tag(void) {}
 static uint32_t lnp_focus_sig(void) { return 0; }
 static void lnp_graph(uint32_t g) { (void)g; }
 static void lnp_columns(uint32_t g) { (void)g; }

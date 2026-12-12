@@ -11,6 +11,7 @@ static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps);
 static uint32_t lnp_pg_ord(uint32_t i);                         /* (1.2.1) the SAVE pages' order: BANKS, the banks' list first (lnp_ui.c) */
 static uint8_t lnp_stage, lnp_stage_last;                       /* LIVEnPERF: the ESCENARIO screen up; drawn last frame */
 static uint8_t lnp_from_stg;                                    /* a sound's page opened from STAGE: HOME goes back there (Jim, O4) */
+static uint8_t lnp_fx_back;                                     /* (1.2.2, Jim) FX opened from a sound's page: 1 + that page, HOME goes back there */
 static uint8_t lnp_show;                                        /* LIVEnPERF: Show mode (lnp_song.c): no edits, no writes */
 static int lnp_home_poll(void);
 static uint32_t lnp_new_eng(void);                             /* (1.1) USER's NEW SOUND: its engine (lnp_ui.c) */
@@ -67,7 +68,7 @@ static void lnp_knob_map(uint32_t slot);
 #endif
 static uint8_t lnp_spk;                                        /* (1.2.1, Jim: SETLIST > ADD SONG, the songs to pick from: lnp_pages.c) */
 static int16_t lnp_big_r[4];                                    /* (Jim 2026-12-12) the columns' gauges, for the knob's view */
-static int lnp_focus_draw(void);                                /* a page without a graph: the knob turned, large (lnp_pages.c) */
+static int lnp_focus_draw(void); static void lnp_fx_tag(void);                                /* a page without a graph: the knob turned, large (lnp_pages.c) */
 static uint32_t lnp_focus_sig(void);
 static char lnp_menu_ti[12];                                    /* (the setup menu's footer title, "SETUP 2/5": ui_menu.c, Jim N5) */
 static void drum_std_cols(void);                               /* the drums' pages in the pages' frame (lnp_ui.c) */

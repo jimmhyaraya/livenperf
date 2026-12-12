@@ -63,8 +63,13 @@ UI_SMALL static int lnp_on_open_family(uint32_t fam)   /* 1: opened from the sta
                                                          * STAGE opens on GLO 1, not on the page after the one left) */
 {
     int st = lnp_stage;
+    uint32_t f = cur_page()->fam;
     if (st)
         lnp_from_stg = 1;
+    if (!(fam == FAM_FX && f == FAM_FX && !ui.home))     /* (1.2.2, Jim 2026-12-12: EDIT > FX, then HOME: back on EDIT; FX
+                                                         * again, the next FX page, keeps it) */
+        lnp_fx_back = (uint8_t)(!LNP_SEQ_UI && !st && !ui.home && !ui.menu && fam == FAM_FX &&
+                                (f == FAM_EDIT || f == FAM_ENV || f == FAM_LFO || f == FAM_ARP || f == FAM_SCL) ? ui.page + 1u : 0u);
     lnp_stage = 0;
     if (!LNP_SEQ_UI && fam != FAM_SAVE)
         ui.fam_last[fam] = 0;

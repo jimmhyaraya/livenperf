@@ -844,6 +844,8 @@ UI_SMALL static void draw_graph(void)
     top = !ui.home && !drum_note && (pg->graph == GR_BROWSE || pg->graph == GR_SLOTS || pg->graph == GR_USER || LNP_PAGE(pg) ||
                                      pg->graph == GR_ROLL || big_page(pg));   /* these draw from the top */
     cv_oy = 0;
+    if (!LNP_SEQ_UI && !ui.home && !drum_note && pg->fam == FAM_FX)
+        lnp_fx_tag();                                /* LIVEnPERF 1.2.2 (Jim): whose it is, SOUND / SONG / GLOBAL */
     if (ui.hot_t && settings.zoom && !(top && (big_page(pg) || pg->graph == GR_ROLL) && !drum_note)) {   /* (the big values show it already) */                 /* focus (menu ZOOM): the touched value, large and white */
         int32_t x;
         top = 1;
