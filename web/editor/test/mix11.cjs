@@ -19,8 +19,16 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   const env = (p) => p.locator(".sed fieldset", { hasText: "ENV" }).or(p.locator(".sed fieldset").nth(2)).first().locator("input[type=range]").first();
   const open = async (p) => { await p.locator('#sounds button:has-text("Edit")').first().click(); await p.waitForTimeout(1500); };
   const done = async (p) => { await p.locator('.sed button:has-text("Done")').click(); await p.waitForTimeout(2500); };
-  // 1.1: the note, then OK -> a USER sound
+  // 1.1: no parts (Jim 2026-12-11): no Parts card, the sounds say which track plays them
   let p = await page("&fw=1.1");
+  t(!(await p.isVisible("text=Add part")) && (await p.locator("section.card h2", { hasText: /^Parts/ }).count()) === 0, "1.1: no Parts card, no 'Add part'");
+  t(/used by T1/.test(await p.textContent("#sounds")) && /no parts/.test(await p.textContent("#sounds")), "1.1: the sounds list says 'used by T1' and that there are no parts");
+  await p.close();
+  p = await page("");
+  t(await p.isVisible("text=Add part") && /used by P1·T1/.test(await p.textContent("#sounds")), "before 1.1: the Parts card and 'used by P1·T1' as before");
+  await p.close();
+  // 1.1: the note, then OK -> a USER sound
+  p = await page("&fw=1.1");
   await open(p);
   t(/keeps only this sound's level and pan/.test(await p.textContent(".sed")), "1.1: the sound says the song keeps only level and pan");
   const r = env(p), v0 = +(await r.inputValue()), v1 = v0 > 10 ? v0 - 10 : v0 + 10;
