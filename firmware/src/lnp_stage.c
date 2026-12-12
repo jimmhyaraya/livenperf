@@ -195,6 +195,30 @@ UI_SMALL static const char *lnp_tip(void)                /* the tip to show now,
     return LNP_TIPS[lnp_tip_i];
 }
 
+/* (1.2, Jim on the Elite: no beat to see on the screen) the bar's beats as dots, by TAP's figure (as PLAY's light: 4/4
+ * four, 6/8 two, 5/8 five); its beat now, 0xFF when no clock runs (stopped without the background clock, a count-in) */
+UI_SMALL static uint32_t lnp_beat_now(uint32_t *n)
+{
+    uint32_t uu = (uint32_t)lnp_tapu * (BEAT_U / 4u), e = lnp_bar_e ? lnp_bar_e : 8u;
+    *n = uu ? e * (BEAT_U / 2u) / uu : 0u;
+    if (*n > 16u)
+        *n = 16u;
+    if (!uu || !*n || ci_on || (!song.playing && !lnp_bg))
+        return 0xFFu;
+    return lnp_inbar() / uu % *n;
+}
+UI_SMALL static void lnp_beat_dots(int32_t y)            /* centred; the 1 wider, in amber when it is the beat now */
+{
+    uint32_t n, b = lnp_beat_now(&n), k, w = n > 4u ? 14u : 20u, g = n > 4u ? 6u : 8u, x;
+    if (b == 0xFFu)
+        return;
+    x = 120u - (n * (w + g) - g + 6u) / 2u;
+    for (k = 0; k < n; k++) {
+        uint32_t ww = k ? w : w + 6u;
+        cv_rect((int32_t)x, y, (int32_t)ww, 10, k != b ? C_DIM : k ? C_WHITE : C_AMB);
+        x += ww + g;
+    }
+}
 UI_SMALL static void lnp_stage_draw(void)
 {
     const char *tip = lnp_tip();                         /* (1.0) */
@@ -222,7 +246,8 @@ UI_SMALL static void lnp_stage_draw(void)
                    (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE ? (ui.frame / 8u) & 1u : 0u) * 0x5BD1u ^
                    (fm1_ms / 4000u % 6u) * 0x2B5Fu ^ (uint32_t)batt_shown() * 0x7F4Au ^ LNP_BT_SIG * 0x45D9u ^   /* (the rehearsal's hint, in */
                    (uint32_t)lnp_dirty() * 0x1F3Du ^   /* turns; the header's battery and mark) */
-                   (uint32_t)lnp_tip_on * 0x3A7u ^ (uint32_t)lnp_tip_i * 0x9Du ^ (uint32_t)mo * 0x1F1Fu;   /* (1.0: the tips) */
+                   (uint32_t)lnp_tip_on * 0x3A7u ^ (uint32_t)lnp_tip_i * 0x9Du ^ (uint32_t)mo * 0x1F1Fu ^   /* (1.0: the tips) */
+                   lnp_beat_now(&x) * 0x6A09E667u;   /* (1.2: the beat) */
     int32_t at = lnp_at(lnp_cur, lnp_spos), nx;
     if (!ui.force && sig == lnp_stage_sig)
         return;
@@ -419,6 +444,8 @@ UI_SMALL static void lnp_stage_draw(void)
         for (n = 0; n < 7u; n++)
             cv_rect(BULB[n][0], BULB[n][1], BULB[n][2], BULB[n][3], RGB(255, 226, 120));
     }
+    if (!tip)
+        lnp_beat_dots(64);                               /* (1.2: where the tips go, stopped) */
     if (song.octave) {                                   /* the keys' octave, when moved */
         str_cpy(b, song.octave > 0 ? "OCT +" : "OCT -", sizeof b);
         fmt_int(b + 5, song.octave > 0 ? song.octave : -song.octave);
@@ -437,9 +464,9 @@ UI_SMALL static void lnp_stage_draw(void)
         char hb[40];                                     /* (0.9, Jim) the SMK-37's printed buttons, BUTTON MAP's */
         if (lnp_show) {                                  /* (Show: a part, then a song, in turns: one line holds one) */
             uint32_t a = lnp_parts_on && (fm1_ms / 4000u & 1u);
-            str_cpy(hb, LNP_PR[panel.btn[a ? B_ENV : B_EDIT] % FM1_NBTN], 10);
+            str_cpy(hb, LNP_PR[panel.btn[a ? B_ENV : B_GLO] % FM1_NBTN], 10);   /* (1.1.2: GLOBE the one before) */
             str_cpy(hb + str_len(hb), a ? "<PART>" : "<SONG>", 8);
-            str_cpy(hb + str_len(hb), LNP_PR[panel.btn[a ? B_LFO : B_GLO] % FM1_NBTN], 10);
+            str_cpy(hb + str_len(hb), LNP_PR[panel.btn[a ? B_LFO : B_EDIT] % FM1_NBTN], 10);
             h = hb;
         } else {
             h = lnp_bw(h);
@@ -489,6 +516,17 @@ UI_SMALL static int lnp_stage_tap(uint32_t layer)    /* (Jim, 2026-12-04: in reh
 static uint32_t lnp_home_t0;                             /* HOME down since (fm1_ms | 1), 0: up */
 static uint8_t lnp_home_fired, lnp_last_dir, lnp_home_hint;   /* hint: "LET GO" shown for this MIDI hold (Jim 0.7) */
 
+/* the song before (d -1) / after (+1) in the set: playing, it waits (lnp_step); the same side again: the song waiting,
+ * at once (1.1.2, Jim on the Elite: the SMK-37's pads 15 / 16 as EDIT / GLO, one side whichever is pressed) */
+UI_SMALL static void lnp_song_dir(int32_t d)
+{
+    uint8_t dir = d > 0 ? 2u : 1u;
+    if (lnp_cue != LNP_NONE && lnp_last_dir == dir)
+        lnp_load_now(lnp_cue);
+    else
+        lnp_step(d);
+    lnp_last_dir = dir;
+}
 UI_SMALL static void lnp_mode_save(void)                 /* the mode with the set (a transition: Show writes nothing) */
 {
     lnp_set.rsv[0] = (uint8_t)((lnp_set.rsv[0] & ~LNP_R0_SHOW) | lnp_show);   /* (1.0: the other bits kept) */
@@ -763,12 +801,11 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
         }
         case B_EDIT:
         case B_GLO: {
-            uint8_t dir = b == B_GLO ? 2u : 1u;
-            if (lnp_cue != LNP_NONE && lnp_last_dir == dir)
-                lnp_load_now(lnp_cue);                   /* the same button again: the song waiting, at once */
-            else
-                lnp_step(b == B_GLO ? 1 : -1);
-            lnp_last_dir = dir;
+#if BOARD_SMK37
+            lnp_song_dir(b == B_GLO ? -1 : 1);           /* (1.1.2, Jim: GLOBE is left of BT: GLOBE the one before) */
+#else
+            lnp_song_dir(b == B_GLO ? 1 : -1);
+#endif
             lnp_show_list = 0;
             break;
         }

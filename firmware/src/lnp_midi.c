@@ -177,11 +177,12 @@ UI_SMALL static void lnp_qpoll(void)
         lnp_ci_e = lnp_cin ? e : 0u;
         lnp_ci_c = c == 3u && LNP_TAP8() ? 1u : c;
     }
-    if ((lnp_ent[0] | lnp_ent[1] | lnp_ent[2] | lnp_ent[3]) && lnp_q_due(lnp_ent_at)) {
-        uint32_t t;                                      /* (1.1: ENTRY BAR, the sounds waiting for the 1) */
-        for (t = 0; t < NTRK; t++)
-            if (lnp_ent[t])
-                lnp_snd_on(t, lnp_ent[t] - 1u);
+    {
+        uint32_t t, m = 0;                               /* (1.2: the tracks whose sound's arp waits for the 1) */
+        for (t = 0; t < NPART; t++)
+            if (lnp_cur != LNP_NONE && lnp_tsnd[t] < LNP_SNDS && LNP_ENTRY(lnp_tsnd[t]))
+                m |= 1u << t;
+        lnp_arp_bar = (uint8_t)m;
     }
     if (lnp_qsong && lnp_cue == LNP_NONE)
         lnp_qsong = 0;
@@ -325,8 +326,8 @@ UI_SMALL static void lnp_poll(void)
         pg0 = (uint8_t)pg;
     }
     if ((lnp_pv.on || lnp_pv_osel) && (lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_LSND)) {
-        lnp_pv_end(1);                                   /* (SOUNDS left: the track given back, */
-        lnp_pv_keys(LNP_SND_EMPTY);                      /* and the keys to the track selected before) */
+        lnp_pv_keep();                                   /* (SOUNDS left: what was heard stays, 1.2, Jim; */
+        lnp_pv_keys(LNP_SND_EMPTY);                      /* the keys to the track selected before) */
     }
     if (lnp_gpv.on && (lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_LGRV))
         lnp_gpv_end(1);                                  /* (GROOVES left: the drum steps given back) */

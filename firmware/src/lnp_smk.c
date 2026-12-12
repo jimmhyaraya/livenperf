@@ -323,7 +323,7 @@ UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
         }
         if (i >= NTRK) {
             if ((hits >> p) & 1u)
-                p < 14u ? lnp_snd_step(p == 12u ? -1 : 1) : lnp_step(p == 14u ? -1 : 1);
+                p < 14u ? lnp_snd_step(p == 12u ? -1 : 1) : lnp_song_dir(p == 14u ? -1 : 1);   /* (1.1.2: as EDIT / GLO) */
             continue;
         }
         if ((hits >> p) & 1u) {
@@ -683,7 +683,7 @@ UI_SMALL static void lnp_faders(void)
             if (!((e >> b) & 1u) || panel_btn_of(SMK_BTN_LEFT + b) != NB)
                 continue;
             if (m == 1u || (m == 0u && (lnp_stage || lnp_show))) {
-                lnp_step(b ? 1 : -1);
+                lnp_song_dir(b ? 1 : -1);                /* (1.1.2: < > as GLOBE / BT, one side whichever) */
                 lnp_show_list = 0;
             } else {
                 fm1_irq_off();

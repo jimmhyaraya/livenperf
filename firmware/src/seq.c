@@ -1746,6 +1746,7 @@ static void arp_tick(track_t *t, uint32_t adv)
         abs = grid_at(div, swings(div) ? swing_units(t->p[P_ASWING], u) : 0u, &into, &slen);
         if (t->arp_new) {
             t->arp_new = 0;
+            lnp_on_arp_new(t);                      /* LIVEnPERF 1.2: ENTRY ON THE 1, the arp waits for the bar's 1 */
             t->arp_abs = into * 4u >= slen * 3u ? abs : abs - 1u;   /* the last quarter: the grid plays it */
         } else if (div != t->arp_den) {
             t->arp_abs = abs;                       /* RATE changed: the next step of the new grid plays */

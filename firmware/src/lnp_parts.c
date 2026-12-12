@@ -550,10 +550,11 @@ UI_SMALL static int lnp_pats_unsaved(void)               /* a PAT the song's sav
     return 0;
 }
 
-/* SOUNDS: KNOB 1 heard as it browses, for a while (Jim, 2026-12-04): the track is given back on leaving the page or
- * before anything is stored; TO keeps what is heard. Dropped, not given back, when the song or the part changed. */
+/* SOUNDS: KNOB 1 heard as it browses (Jim, 2026-12-04): the track is given back before anything is stored (STORE keeps
+ * what the track had); TO keeps what is heard. Dropped, not given back, when the song or the part changed. (1.2, Jim on
+ * the Elite: leaving the page or KNOB 2 keeps it too, the sound on that track: lnp_pv_keep; before, given back) */
 static struct {
-    uint8_t on, trk, cur, scn, tsnd, user, plen, hush, eng, preset, pref;
+    uint8_t on, trk, cur, scn, tsnd, user, plen, hush, eng, preset, pref, snd;
     int16_t p[P_COUNT];
     uint8_t pat[ARP_PATN];
 } lnp_pv;
@@ -589,6 +590,16 @@ UI_SMALL static void lnp_pv_end(int give_back)
     }
     if (t == TSEL)
         sync_reload = 1;
+}
+UI_SMALL static void lnp_pv_keep(void)                   /* (1.2) the sound heard stays: that track's sound now */
+{
+    if (lnp_pv.on && lnp_cur == lnp_pv.cur && lnp_scene == lnp_pv.scn) {
+        if (lnp_pv.trk == TRK_DRUM)
+            lnp_drum_snd = lnp_pv.snd;
+        else if (lnp_pv.trk < NPART)
+            lnp_tsnd[lnp_pv.trk] = lnp_pv.snd;
+    }
+    lnp_pv_end(0);
 }
 
 /* a song stored with fewer parameters (np, before 0.6's P_AT) -> today's, every sound (by count, as up_params; one
@@ -935,7 +946,6 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     char nm[13];
     if (!lnp_used(k))
         return;
-    memset(lnp_ent, 0, sizeof lnp_ent);                  /* (1.1: no sound of the last song waits for the 1) */
     lnp_entm = (uint16_t)(s->rsv0[0] | s->rsv0[1] << 8);
     if (lnp_hdr_t0) {                                    /* (SONG / NAME changed less than 1.5 s ago: kept first; the same
                                                          * song too, at another place of the set: Auditor P1) */
@@ -1266,7 +1276,6 @@ UI_SMALL static void lnp_snd_on(uint32_t ti, uint32_t n)
 {
     const lnp_song_t *s = lnp_song(lnp_cur);
     track_t *t = &trk[ti % NTRK];
-    lnp_ent[ti % NTRK] = 0;
     lnp_snd_to(t, s, n, 0);
     if (is_drum(t)) {
         lnp_drum_snd = (uint8_t)n;
@@ -1275,6 +1284,39 @@ UI_SMALL static void lnp_snd_on(uint32_t ti, uint32_t n)
         t->p[P_MUTE] = 0;
         lnp_hush &= (uint8_t)~(1u << ti);                /* (a track a scene silenced: playing again) */
     }
+}
+/* (1.2, Jim on the Elite) sound n plays SAMPLE from a set not installed (lnp_smp_fb: it would be FM6 TINE EP, as sound
+ * 1 often is): SOUND -/+ passes it, not a tap spent on it */
+UI_SMALL static int lnp_snd_noset(const lnp_song_t *s, uint32_t n)
+{
+    uint32_t e, p, si;
+    const up_rec_t *r = 0;
+    if (!lnp_smp_fb_on || n >= LNP_SNDS || lnp_snd_kind(s, n) != LNP_SND_PART)
+        return 0;
+    if (n < LNP_SND) {
+        const lnp_snd_t *d = &s->snd[n];
+        if (d->user && d->user <= UP_SLOTS && up_used(d->user - 1u))
+            r = up_rec(d->user - 1u);
+        e = d->engine, p = d->preset;
+        if (!r && !d->user)
+            lnp_fac_live(&e, &p);
+        si = r ? 0u : !d->user && p < ENGINES[e % NENGINES]->npresets ? (uint32_t)ENGINES[e % NENGINES]->presets[p].e[0] :
+             s->np >= 8u && s->np <= UP_PMAX ? (uint32_t)d->p[s->np - 8u] : 0xFFu;
+    } else {
+        const lnp_ref_t *f = &s->ref[n - LNP_SND];
+        if (f->kind == LNP_REF_USR) {
+            if (f->a >= UP_SLOTS || !up_used(f->a))
+                return 0;
+            r = up_rec(f->a);
+        }
+        e = f->a, p = f->b;
+        if (!r)
+            lnp_fac_live(&e, &p);
+        si = r || p >= ENGINES[e % NENGINES]->npresets ? 0xFFu : (uint32_t)ENGINES[e % NENGINES]->presets[p].e[0];
+    }
+    if (r)
+        e = r->engine, si = r->np >= 8u && r->np <= UP_PMAX ? (uint32_t)r->p[r->np - 8u] : 0xFFu;
+    return ENGINES[e % NENGINES] == &ENG_SAMPLE && si < SMP_NSETS && smp_res(si) >= SMP_NALL;
 }
 UI_SMALL static int lnp_snd_pick(uint32_t n)
 {
@@ -1287,14 +1329,11 @@ UI_SMALL static int lnp_snd_pick(uint32_t n)
     if (lnp_snd_kind(s, n) == LNP_SND_EMPTY || drum != (lnp_snd_kind(s, n) == LNP_SND_DRUM))
         return 0;
     lnp_snd_label(nm, lnp_cur, n);
-    if (song.playing && LNP_ENTRY(n) && (drum ? lnp_drum_snd : lnp_tsnd[song.sel]) != n) {
-        lnp_ent[song.sel % NTRK] = (uint8_t)(n + 1u);   /* (1.1: ENTRY BAR, on the 1: lnp_qpoll) */
-        lnp_ent_at = lnp_bar_at(1);
-        ui_say("ON THE 1: ", nm);
-        return 1;
-    }
     lnp_snd_on(song.sel, n);
-    ui_say("SOUND ", nm);
+    if (lnp_smp_out(&trk[song.sel % NTRK]))
+        lnp_smp_fb();                                    /* (1.2: its set not installed: the warning at once, not */
+    else                                                 /* the name and then the warning, Jim) */
+        ui_say("SOUND ", nm);
     return 1;
 }
 #if defined(BOARD_SMK37) && BOARD_SMK37
@@ -1304,7 +1343,7 @@ UI_SMALL static int lnp_snd_other(void)
     const lnp_song_t *s = lnp_cur != LNP_NONE ? lnp_song(lnp_cur) : 0;
     uint32_t drum = is_drum(TSEL) != 0, cur = drum ? lnp_drum_snd : lnp_tsnd[song.sel % 3u], n, k;
     for (n = 0; s && n < LNP_SNDS; n++)
-        if (n != cur && (k = lnp_snd_kind(s, n)) != LNP_SND_EMPTY && drum == (k == LNP_SND_DRUM))
+        if (n != cur && (k = lnp_snd_kind(s, n)) != LNP_SND_EMPTY && drum == (k == LNP_SND_DRUM) && !lnp_snd_noset(s, n))
             return 1;
     return 0;
 }
@@ -1312,12 +1351,14 @@ UI_SMALL static int lnp_snd_other(void)
 UI_SMALL static void lnp_snd_step(int32_t d)
 {
     uint32_t cur = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u], i;
-    if (lnp_ent[song.sel % NTRK])
-        cur = lnp_ent[song.sel % NTRK] - 1u;             /* (1.1: from the one waiting for the 1) */
     if (cur >= LNP_SNDS)
         cur = 0;
-    for (i = 1; i < LNP_SNDS; i++)
-        if (lnp_snd_pick((uint32_t)((int32_t)cur + d * (int32_t)i + 2 * (int32_t)LNP_SNDS) % LNP_SNDS))
+    for (i = 1; i < LNP_SNDS; i++) {
+        uint32_t n = (uint32_t)((int32_t)cur + d * (int32_t)i + 2 * (int32_t)LNP_SNDS) % LNP_SNDS;
+        if (lnp_cur != LNP_NONE && lnp_snd_noset(lnp_song(lnp_cur), n))
+            continue;                                    /* (1.2: passed, Jim) */
+        if (lnp_snd_pick(n))
             return;
+    }
     ui_message(is_drum(TSEL) ? "NO OTHER DRUM SOUND" : "NO OTHER SOUND");
 }

@@ -353,7 +353,9 @@ UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signa
            (uint32_t)(uintptr_t)lnp_setobj_xip ^ (uint32_t)lnp_pact * 0x6F3u ^ (uint32_t)lnp_plearn * 0x7A1u ^
            (uint32_t)lnp_mute * 0x3Bu ^ lnp_rmt_sig() ^ (uint32_t)arp_pref[song.sel % NPART] * 0x2Du ^
            (!ui.home && cur_page()->graph == GR_LPAT && song.playing ? TSEL->arp_idx * 0x9Du + 1u : 0u) ^   /* (0.9) */
-           ((uint32_t)lnp_bl_n << 20 ^ (uint32_t)lnp_bl_on << 31) ^ LNP_BT_SIG * 0x3C5u;   /* (0.9.1: the battery log, -test only) */   /* (the pedal's and the remote's lists: what they show) */
+           ((uint32_t)lnp_bl_n << 20 ^ (uint32_t)lnp_bl_on << 31) ^ LNP_BT_SIG * 0x3C5u ^
+           ((uint32_t)vel_curve << 16 ^ (uint32_t)vel_min << 8 ^ vel_max) * 0x2545F491u;   /* (1.1.2: VELO's curve drawn
+                                                          * again when it changes, Jim on the Elite) */   /* (0.9.1: the battery log, -test only) */   /* (the pedal's and the remote's lists: what they show) */
 }
 
 UI_SMALL static void lnp_slot_label(char *b, uint32_t k)    /* "S07" */
@@ -1925,6 +1927,7 @@ UI_SMALL static void lnp_pv_hear(uint32_t n)
         }
     }
     lnp_snd_to(t, s, n, 0);
+    lnp_pv.snd = (uint8_t)n;
     if (ti < NPART) {
         t->p[P_MUTE] = 0;
         lnp_hush &= (uint8_t)~(1u << ti);
@@ -2204,7 +2207,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
         }
     } else if (slot == 1u && !lnp_act_run) {         /* (0.9, Jim on the Pro: KNOB 2 the TRACK its column shows, as
                                                      * ALGORITHM; TO is KNOB 4's, SAVE) */
-        lnp_pv_end(1);
+        lnp_pv_keep();                               /* (1.2: what was heard stays on its track) */
         if (lnp_pv_osel)
             lnp_pv_keys(LNP_SND_EMPTY);
         track_select((uint32_t)clamp((int32_t)song.sel + (steps > 0 ? 1 : -1), 0, NTRK - 1));
@@ -2237,7 +2240,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
             ui_message("EMPTY SOUND");
         } else {
             lnp_entm ^= (uint16_t)(1u << n);         /* (the song's: saved with it, lnp_capture) */
-            ui_message(LNP_ENTRY(n) ? "ENTRY: ON THE 1" : "ENTRY: NOW");
+            ui_message(LNP_ENTRY(n) ? "ENTRY: ARP ON THE 1" : "ENTRY: NOW");   /* (1.2: the arp waits, not the sound) */
             ui.msg_t = 90;                               /* (1.1.1: long enough to be read, Jim on the Elite) */
         }
     } else if (slot == 6u && lnp_armed(0xDFu, "INIT")) {   /* INIT: the selected track's sound from its engine's start */

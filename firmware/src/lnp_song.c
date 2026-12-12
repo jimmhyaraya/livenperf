@@ -182,13 +182,11 @@ static uint8_t lnp_quant, lnp_cin;
 static const char *const LNP_QN[4] = {"NOW", "1 BAR", "2 BARS", "4 BARS"};
 static uint8_t lnp_qscn = 0xFFu, lnp_qsong;            /* the part waiting for its bar; 1: the song cued (lnp_cue) too */
 static uint32_t lnp_qat;                                /* their bar: a sixteenth of the transport (seq.c lnp_six) */
-/* (1.1, Jim 2026-12-11) ENTRY, a sound's: NOW, or BAR (a track changed to it while playing waits for the 1, its PAT or
- * arp with it; notes played by hand at once). Kept in the song's rsv0 (a bit a sound, 16; an older song's are zeros:
- * NOW; the loaded song's in lnp_entm). What waits: lnp_ent[track] (1 + the sound, 0 none) until lnp_ent_at (lnp_midi.c lnp_qpoll) */
+/* (1.1, Jim 2026-12-11) ENTRY, a sound's: NOW, or ON THE 1. Kept in the song's rsv0 (a bit a sound, 16; an older
+ * song's are zeros: NOW; the loaded song's in lnp_entm). (1.2, Jim 2026-12-12) a sound is changed at once, never waits;
+ * what waits for the 1 is its arp / PAT, a chord played while playing (lnp_seq.c lnp_on_arp_new, lnp_arp_bar) */
 #define LNP_ENTRY(n) ((lnp_entm >> ((n) & 15u)) & 1u)
 static uint16_t lnp_entm;                                /* the loaded song's (its rsv0), as a save writes it */
-static uint8_t lnp_ent[NTRK];
-static uint32_t lnp_ent_at;
 
 static lnp_set_t lnp_set;
 static uint8_t lnp_cur = LNP_NONE;               /* the song loaded (slot), LNP_NONE: none */
