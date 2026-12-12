@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=bddfa6cb";
-import { Store } from "./store.js?v=bddfa6cb";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=bddfa6cb";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=bddfa6cb";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=bddfa6cb";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=bddfa6cb";
-import * as BK from "./backup.js?v=bddfa6cb";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName } from "./soundfile.js?v=bddfa6cb";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=bddfa6cb";
-import * as EX from "./examples.js?v=bddfa6cb";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=bddfa6cb";
-import { FM6 } from "./fm6.js?v=bddfa6cb";
+import { STR } from "./i18n.js?v=d701c8a7";
+import { Store } from "./store.js?v=d701c8a7";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=d701c8a7";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=d701c8a7";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=d701c8a7";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=d701c8a7";
+import * as BK from "./backup.js?v=d701c8a7";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName } from "./soundfile.js?v=d701c8a7";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=d701c8a7";
+import * as EX from "./examples.js?v=d701c8a7";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=d701c8a7";
+import { FM6 } from "./fm6.js?v=d701c8a7";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=bddfa6cb";
-import { Community, NOTES_MAX } from "./community.js?v=bddfa6cb";
+import { SoundEditor, groupsFor } from "./sound.js?v=d701c8a7";
+import { Community, NOTES_MAX } from "./community.js?v=d701c8a7";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.11.0";
+export const EDITOR_VERSION = "0.11.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -868,6 +868,7 @@ async function fxStop() {
   const se = fx.se;
   fx.se = null; fx.on = null;
   try { await se.close(); } catch (e) { console.error(e); }
+  say("");                                                   // (QA D-1: "… play the keys" no longer true)
 }
 function fxListen(i) {
   if (!dev) { sayK("soundNeedsDevice", null, "warn"); return; }

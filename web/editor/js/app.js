@@ -17,7 +17,7 @@ import { SoundEditor, groupsFor } from "./sound.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.11.0";
+export const EDITOR_VERSION = "0.11.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -868,6 +868,7 @@ async function fxStop() {
   const se = fx.se;
   fx.se = null; fx.on = null;
   try { await se.close(); } catch (e) { console.error(e); }
+  say("");                                                   // (QA D-1: "… play the keys" no longer true)
 }
 function fxListen(i) {
   if (!dev) { sayK("soundNeedsDevice", null, "warn"); return; }
