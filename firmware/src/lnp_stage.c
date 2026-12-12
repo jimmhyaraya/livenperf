@@ -447,12 +447,13 @@ UI_SMALL static void lnp_stage_draw(void)
 #endif
         cv_text(120 - (int32_t)text_w(&FONT_S, h) / 2, 87, &FONT_S, h, C_DIM);
     }   /* the stage's buttons */
-    nx = lnp_cue != LNP_NONE ? (int32_t)lnp_cue : at >= 0 && at + 1 < (int32_t)lnp_set.n ? lnp_set.slot[at + 1] : -1;
+    nx = lnp_cue != LNP_NONE ? (int32_t)lnp_cue : at >= 0 && at + 1 < (int32_t)lnp_set.n && lnp_parts_on ? lnp_set.slot[at + 1] : -1;   /* (1.1: no
+                                                          * parts, the band says the next one: here only a cue) */
     if (nx >= 0) {
         str_cpy(b, lnp_cue != LNP_NONE ? "NEXT: " : "THEN: ", sizeof b);
         lnp_name((uint32_t)nx, b + 6);
         cv_text(4, 102, &FONT_S, b, lnp_cue != LNP_NONE ? C_HI : C_DIM);
-    } else if (lnp_set.n) {
+    } else if (lnp_set.n && lnp_parts_on) {
         cv_text(4, 102, &FONT_S, "END OF SET", C_DIM);
     }
     lnp_foot_msg(100);                                   /* a message (SHOW LOCK, NEXT ..) over the last line */
