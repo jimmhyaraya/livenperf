@@ -149,8 +149,12 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
             str_cpy(nm, "--", sizeof nm);
         else if (r->kind == LNP_REF_USR)
             up_name(r->a, nm);
-        else
-            str_cpy(nm, ENGINES[r->a]->presets[r->b].name, sizeof nm);
+        else {                                           /* (1.1: a retired engine's, the sound it is now: QA, the
+                                                          * Elite's MY ATUN of 1.0.1 crashed here) */
+            uint32_t e = r->a, p = r->b;
+            lnp_fac_live(&e, &p);
+            str_cpy(nm, ENGINES[e % NENGINES]->presets[p % ENGINES[e % NENGINES]->npresets].name, sizeof nm);
+        }
         lnp_fitn(nm, 8);
         str_cpy(b, nm, 9);
         return;
@@ -173,7 +177,7 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
 }
 /* GLO's pages, what each is for, in the footer in place of the track's sound (Jim, UX Expert 2026-12-05): by the
  * page's place in GLO, 1..9 / 1..11 (14 letters at most; the MIDI pages' names may change with their redesign) */
-static const char *const LNP_GLO_TI[] = {"CLICK + SYNC", "LIVE TIMING", "MIDI CHANNELS", "MIDI OPTIONS",
+static const char *const LNP_GLO_TI[] = {"CLICK + SYNC", "LIVE TIMING", "KEY VELOCITY", "MIDI CHANNELS", "MIDI OPTIONS",
                                          "TRACK CH MULTI", "PEDAL MAP", "REMOTE MAP",
 #if BOARD_SMK37
                                          "FADERS",                       /* (the SMK-37's, lnp_smk.c) */
@@ -349,7 +353,9 @@ UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signa
            (uint32_t)(uintptr_t)lnp_setobj_xip ^ (uint32_t)lnp_pact * 0x6F3u ^ (uint32_t)lnp_plearn * 0x7A1u ^
            (uint32_t)lnp_mute * 0x3Bu ^ lnp_rmt_sig() ^ (uint32_t)arp_pref[song.sel % NPART] * 0x2Du ^
            (!ui.home && cur_page()->graph == GR_LPAT && song.playing ? TSEL->arp_idx * 0x9Du + 1u : 0u) ^   /* (0.9) */
-           ((uint32_t)lnp_bl_n << 20 ^ (uint32_t)lnp_bl_on << 31) ^ LNP_BT_SIG * 0x3C5u;   /* (0.9.1: the battery log, -test only) */   /* (the pedal's and the remote's lists: what they show) */
+           ((uint32_t)lnp_bl_n << 20 ^ (uint32_t)lnp_bl_on << 31) ^ LNP_BT_SIG * 0x3C5u ^
+           ((uint32_t)vel_ed << 24 ^ (uint32_t)vel_curve << 16 ^ (uint32_t)vel_min << 8 ^ vel_max) * 0x2545F491u;   /* (1.1.2: VELO's curve drawn
+                                                          * again when it changes, Jim on the Elite) */   /* (0.9.1: the battery log, -test only) */   /* (the pedal's and the remote's lists: what they show) */
 }
 
 UI_SMALL static void lnp_slot_label(char *b, uint32_t k)    /* "S07" */
@@ -709,6 +715,8 @@ UI_SMALL static void lnp_graph_snd(void) /* the 16 sounds, 7 at a time, the trac
             str_cpy(hold, "DR", 4), hold[3] = 3;     /* (the drums only when they play it) */
         lnp_row(4 + row * 17, tag, nm, n == lnp_snd_sel,
                 kd == LNP_SND_EMPTY ? C_DIM : n == lnp_snd_sel ? C_WHITE : n >= LNP_SND ? C_GRAY : C_HI, 0, 0);
+        if (kd != LNP_SND_EMPTY && LNP_ENTRY(n))   /* (1.1: ENTRY BAR, on the 1) */
+            cv_text(148, 4 + row * 17, &FONT_S, "1", n == lnp_snd_sel ? C_WHITE : C_HI);
         if (hold[0]) {
             uint32_t lv = (uint32_t)((hold[3] & 3) == TRK_DRUM ? song.g[G_DRLVL] : trk[hold[3] & 3].p[P_LEVEL]);
             cv_rect(198, 3 + row * 17, (int32_t)text_w(&FONT_S, hold) + 5, 17, TE_COL[hold[3] & 3]);
@@ -838,6 +846,48 @@ UI_SMALL static void lnp_graph_song(void) /* the song loaded, large */
     cv_text(8, 84, &FONT_S, b, C_AMB);
     cv_text(150, 84, &FONT_S, LNP_SIG[lnp_sig_now % LNP_NSIG], C_AMB);
 }
+/* (1.2, Jim 2026-12-12) GLO > VELO's curves: one per engine (lnp_vel.h), the drums' last */
+UI_SMALL static const char *lnp_vel_name(uint32_t e) { return e >= NENGINES ? "DRUMS" : N_ENGNAME[e % NENGINES]; }
+UI_SMALL static void lnp_vel_step(int32_t s)            /* KNOB 4: the next engine (not a retired one), then DRUMS */
+{
+    for (; s; s += s < 0 ? 1 : -1)
+        do
+            vel_ed = (uint8_t)(((int32_t)vel_ed + (s < 0 ? -1 : 1) + (int32_t)VEL_NE) % (int32_t)VEL_NE);
+        while (vel_ed < NENGINES && ENG_HIDDEN(vel_ed));
+    ui.force = 1;
+}
+UI_SMALL static void lnp_vel_poll(void)                 /* (lnp_poll) the page opens on the selected track's engine */
+{
+    static uint8_t was;
+    int on = !ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LVEL;
+    if (on && !was)
+        vel_ed = (uint8_t)vel_eng(TSEL);
+    was = (uint8_t)on;
+}
+/* (1.1, Jim 2026-12-11) GLO > VELO: the curve, played (left to right) -> given (bottom to top), and what it acts on */
+UI_SMALL static void lnp_graph_vel(void)
+{
+    uint32_t v, x0 = 14u, y0 = 106u;
+    int32_t px = -1, py = 0;
+    cv_rect((int32_t)x0, 4, 1, 103, C_DIM);
+    cv_rect((int32_t)x0, (int32_t)y0, 128, 1, C_DIM);
+    for (v = 1u; v <= 127u; v += 2u) {
+        int32_t x = (int32_t)(x0 + v), y = (int32_t)y0 - (int32_t)(vel_map(v) * 100u / 127u);
+        if (px >= 0)
+            cv_line(px, py, x, y, C_HI);
+        px = x, py = y;
+    }
+    cv_text(152, 4, &FONT_S, lnp_vel_name(vel_ed), C_HI);   /* (1.2, Jim: the engine this curve is for, on top) */
+    cv_text(152, 24, &FONT_S, "PLAYED", C_GRAY);
+    cv_text(152, 38, &FONT_S, "-> GIVEN", C_GRAY);
+#if BOARD_SMK37
+    cv_text(152, 60, &FONT_S, "KEYS, PADS", C_DIM);
+    cv_text(152, 74, &FONT_S, "AND MIDI IN", C_DIM);
+#else
+    cv_text(152, 60, &FONT_S, "MIDI IN", C_DIM);
+    cv_text(152, 74, &FONT_S, "(KEYS: 100)", C_DIM);
+#endif
+}
 UI_SMALL static void lnp_graph(uint32_t g)
 {
     if ((g == GR_LSND || LNP_SCNPG(g)) && lnp_cur == LNP_NONE) {
@@ -861,16 +911,17 @@ UI_SMALL static void lnp_graph(uint32_t g)
         cv_text(14, 22, &FONT_S, "ASKED FOR COMES ON THE BAR", C_HI);
         cv_text(14, 44, &FONT_S, "COUNT IN: A BAR OF CLICKS", C_GRAY);
         cv_text(14, 62, &FONT_S, "BEFORE PLAY", C_GRAY);
-        cv_text(14, 84, &FONT_S, "PARTS OFF: SONGS ONLY", C_DIM);
+
         break;
     case GR_LSETUP:                                      /* (1.0: no menu behind it) KNOB 4's actions */
         cv_text(14, 4, &FONT_S, lnp_bw("KNOB 4, SAVE: CALIB, RESET"), C_HI);
         cv_text(14, 26, &FONT_S, "CALIB: TEACH THE CONTROLS", C_GRAY);
         cv_text(14, 44, &FONT_S, "LIGHTS, AUDIO: NEXT PAGE", C_GRAY);
-        cv_text(14, 62, &FONT_S, "KNOBS: HOW THE REMOTE'S", C_DIM);
-        cv_text(14, 80, &FONT_S, "KNOBS COUNT (ABS, REL)", C_DIM);
-        cv_text(14, 98, &FONT_S, BOARD_SMK37 ? "VELO: KEYS  TIPS: STAGE" : "TIPS: STAGE  RESET: FACTORY", C_DIM);
+        cv_text(14, 62, &FONT_S, "KNOBS: THE REMOTE'S (ABS, REL)", C_DIM);
+        cv_text(14, 80, &FONT_S, "\1NAMES: SONGS OR BANKS", C_DIM);   /* (1.1, Jim; as it is) */
+        cv_text(14, 98, &FONT_S, "TIPS: STAGE  RESET: FACTORY", C_DIM);   /* (1.1: VELO its own page) */
         break;
+    case GR_LVEL: lnp_graph_vel(); break;               /* (1.1, Jim) GLO > VELO */
     case GR_LSET2:                                       /* (1.0, Jim 2026-12-09) what the menu had that matters */
         cv_text(14, 4, &FONT_S, "LIGHTS: THE BUTTONS' LEDS", C_GRAY);
         cv_text(14, 22, &FONT_S, "OUTPUT: STEREO OR MONO", C_GRAY);
@@ -1054,7 +1105,8 @@ UI_SMALL static void lnp_cols_scn(uint32_t g)
                     ex ? VAL(1u) : C_DIM, -1,
                     ICON_AUTO);
         if (!lnp_parts_on) {                         /* (0.7: the parts hidden, the sends the sound's; no part to erase) */
-            draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
+            draw_column(2, "COLOR", ex ? LNP_SCOLN[lnp_scn_col(0)] : "--", "", ex ? LNP_SCOL[lnp_scn_col(0)] : C_DIM, -1,
+                        ICON_AUTO);                  /* (1.1, Jim: the song's colour, STAGE's band; PART 1's kept) */
             draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
             return;
         }
@@ -1196,7 +1248,10 @@ UI_SMALL static void lnp_columns(uint32_t g)
         char v[8];
         draw_column(0, "QUANT", LNP_QN[lnp_quant & 3u], "", VAL(0u), -1, ICON_AUTO);
         draw_column(1, "COUNT", lnp_cin ? "1 BAR" : "OFF", "", VAL(1u), -1, ICON_AUTO);
-        draw_column(2, "PARTS", lnp_parts_on ? "ON" : "OFF", "", VAL(2u), -1, ICON_AUTO);   /* (0.7, Jim 2026-12-08) */
+        if (LNP_PARTS_KEEP)                          /* (1.1, Jim 2026-12-11: no parts; their tests keep them) */
+            draw_column(2, "PARTS", lnp_parts_on ? "ON" : "OFF", "", VAL(2u), -1, ICON_AUTO);
+        else
+            draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
         lnp_pct1(v, song.g[G_DUCK]);   /* (a decimal: every step seen, Jim J1) */
         draw_column(3, "DUCK", v, "%", VAL(3u), song.g[G_DUCK] * 1000 / 127, ICON_AUTO);
         break;
@@ -1204,18 +1259,20 @@ UI_SMALL static void lnp_columns(uint32_t g)
     case GR_LSETUP: {
         static const char *const MD[3] = {"ABS", "REL64", "REL2C"};
         draw_column(0, "KNOBS", MD[lnp_rmode % 3u], "", VAL(0u), -1, ICON_AUTO);   /* (the remote's, UX Expert) */
-#if BOARD_SMK37
-        {   /* (0.9, Jim 2026-12-08) KEY VELOCITY: as played, lighter, harder, or one velocity (smk_vel.h) */
-            static const char *const VN[VEL_N] = {"DYN", "SOFT", "HARD", "64", "100", "127"};
-            draw_column(1, "VELO", VN[vel_mode % VEL_N], "", VAL(1u), -1, ICON_AUTO);
-        }
-#else
-        draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
-#endif
+        draw_column(1, "NAMES", lnp_banks ? "BANKS" : "SONGS", "", VAL(1u), -1, ICON_AUTO);   /* (1.1, Jim) */
         lnp_act_cols(3);                                 /* (KNOB 4: SETUP, RESET) */
         draw_column(2, "TIPS", lnp_tips ? "ON" : "OFF", "", VAL(2u), -1, ICON_AUTO);   /* (1.0: STAGE's tips) */
     }
         break;
+    case GR_LVEL: {                                      /* (1.1, Jim) CURVE, MIN, MAX (lnp_vel.h) */
+        char a[8], b[8];
+        fmt_int(a, vel_min), fmt_int(b, vel_max);
+        draw_column(0, "CURVE", VC_NAME[vel_curve % VC_N], "", VAL(0u), -1, ICON_AUTO);
+        draw_column(1, vel_curve == VC_FIXED ? "VALUE" : "MIN", a, "", VAL(1u), vel_min * 1000 / 127, ICON_AUTO);
+        draw_column(2, "MAX", b, "", vel_curve == VC_FIXED ? C_DIM : VAL(2u), vel_max * 1000 / 127, ICON_AUTO);
+        draw_column(3, "ENGINE", lnp_vel_name(vel_ed), "", VAL(3u), -1, ICON_AUTO);   /* (1.2, Jim) */
+        break;
+    }
     case GR_LSET2: {                                     /* (1.0) LIGHTS, OUTPUT, LOWCUT, USB AUDIO */
         static const char *const LN[LIGHTS_N] = {"OFF", "LOW", "MID", "HIGH"};
         draw_column(0, "LIGHTS", LN[lights_lvl % LIGHTS_N], "", VAL(0u), -1, ICON_AUTO);
@@ -1307,10 +1364,10 @@ UI_SMALL static int lnp_armed(uint32_t id, const char *what)
  * (ENTER first where there is a level below) and SAVE runs it; then ACTION is the first again. What erases or
  * overwrites asks for SAVE twice (lnp_armed). Each action: its name << 3 | the knob code that does it (0: ENTER) */
 enum { LA_ENTER, LA_GO, LA_REMOVE, LA_LOAD, LA_SAVE, LA_ERASE, LA_TO, LA_STORE, LA_CLEAR, LA_UNDO, LA_LEARN, LA_INIT,
-       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_CALIB, LA_FACTORY, LA_GUIDE, LA_EDIT, LA_NAME };
+       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_CALIB, LA_FACTORY, LA_GUIDE, LA_EDIT, LA_NAME, LA_ENTRY };
 static const char *const LNP_AN[] = {"ENTER", "GO", "REMOVE", "LOAD", "SAVE", "ERASE", "TO", "STORE", "CLEAR", "UNDO",
                                      "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE", "CALIB", "RESET", "GUIDE", "EDIT",
-                                     "NAME"};
+                                     "NAME", "ENTRY"};
 #define LA(n, s) ((uint8_t)((n) << 3 | (s)))
 #define GR_TOOLS 0xFEu                                   /* (SLOOP's TOOLS has no graph of its own) */
 #define GR_UNAME 0xFDu                                   /* (1.0) USER's NAME: the slot's name under edit */
@@ -1321,16 +1378,18 @@ static const lnp_acts_t LNP_ACTS[] = {
     {GR_LSET, 0, 4, {LA(LA_ENTER, 0), LA(LA_GO, 3), LA(LA_REMOVE, 4), LA(LA_CHANGE, 5)}},
     {GR_LLIB, 6, 4, {LA(LA_ENTER, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_ERASE, 2)}},
     {GR_LNAME, 0, 2, {LA(LA_ENTER, 0), LA(LA_DEL, 5)}},
-    {GR_LSND, 0, 5, {LA(LA_ENTER, 0), LA(LA_TO, 1), LA(LA_STORE, 5), LA(LA_CLEAR, 3), LA(LA_INIT, 6)}},
+    {GR_LSND, 0, 6, {LA(LA_ENTER, 0), LA(LA_TO, 1), LA(LA_STORE, 5), LA(LA_CLEAR, 3), LA(LA_INIT, 6), LA(LA_ENTRY, 4)}},
+                                                         /* (1.1, Jim: ENTRY, the sound's NOW or BAR) */
     {GR_LSCN2, 0, 2, {LA(LA_ENTER, 0), LA(LA_ERASE, 3)}},
     {GR_LGRV, 6, 4, {LA(LA_ENTER, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 2), LA(LA_CLEAR, 3)}},
     {GR_LPAT, 0, 2, {LA(LA_UNDO, 4), LA(LA_CLEAR, 5)}},
     {GR_LPBK, 0, 1, {LA(LA_DEL, 5)}},
     {GR_LPED, 0, 1, {LA(LA_LEARN, 3)}},
     {GR_LRMT, 0, 2, {LA(LA_LEARN, 3), LA(LA_INIT, 2)}},
-    {GR_USER, 2, 6, {LA(LA_EDIT, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_NAME, 0), LA(LA_ERASE, 2), LA(LA_TO, 0)}},
+    {GR_USER, 0, 6, {LA(LA_EDIT, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_NAME, 0), LA(LA_ERASE, 2), LA(LA_TO, 0)}},
                                                          /* (0.9.2, Jim: EDIT first; 1.0: NAME, the slot renamed on the
-                                                          * unit; 1.1: TO, KNOB 3 where, as PRESETS' KNOB 4) */
+                                                          * unit; 1.1: TO, KNOB 3 where, as PRESETS' KNOB 4; KNOB 2
+                                                          * NEW SOUND's engine, lnp_ua_knob) */
     {GR_UNAME, 0, 2, {LA(LA_SAVE, 0), LA(LA_DEL, 0)}},
     {GR_LSETUP, 0, 2, {LA(LA_CALIB, 4), LA(LA_FACTORY, 5)}},
 #if BOARD_SMK37
@@ -1364,6 +1423,19 @@ UI_SMALL static void lnp_ua_poll(void)                   /* (lnp_poll) USER left
 }
 UI_SMALL static int lnp_ua_knob(uint32_t slot, int32_t steps)   /* 1: done here */
 {
+    if (slot == 1u && !lnp_act_run) {                  /* KNOB 2: NEW SOUND's engine (a used slot: nothing) */
+        if (steps && !up_used(ui.uslot) && !is_drum(TSEL)) {
+            uint32_t e = lnp_new_eng();
+            int32_t s = steps;
+            for (; s; s += s < 0 ? 1 : -1)
+                do
+                    e = (e + (s > 0 ? 1u : NENGINES - 1u)) % NENGINES;
+                while (ENG_HIDDEN(e));
+            lnp_new_e = (uint8_t)e;
+            ui.force = 1;
+        }
+        return 1;
+    }
     if (slot == 2u) {                                    /* KNOB 3: where TO stores the slot */
         if (steps)
             lnp_ldst_knob(steps);
@@ -1498,7 +1570,9 @@ UI_SMALL static void lnp_act_cols(uint32_t from)        /* KNOB 4: ACTION; the k
     for (c = from; c < 3u; c++)
         if ((t->dead >> c) & 1u)
             draw_column(c, "", "", "", C_DIM, -1, ICON_AUTO);
-    draw_column(3, "SAVE", LNP_SEQ_UI ? "" : t->g == GR_LPED && lnp_plearn ? "PRESS" : LNP_AN[t->a[lnp_act % t->n] >> 3],
+    draw_column(3, "SAVE", LNP_SEQ_UI ? "" : t->g == GR_LPED && lnp_plearn ? "PRESS"
+                : t->g == GR_USER && (t->a[lnp_act % t->n] >> 3) == LA_EDIT && !up_used(ui.uslot) ? "NEW"   /* (1.1) */
+                : LNP_AN[t->a[lnp_act % t->n] >> 3],
                 "", VAL(3u), -1, ICON_AUTO);
 }
 /* GLO > INFO (Jim 2026-12-08): the version, the model, who made it, what it stands on; a line kept for the testers */
@@ -1597,9 +1671,15 @@ UI_SMALL static int lnp_act_do(void)
                                                           * it is not there), its EDIT pages; HOME back here on SAVE */
         k = ui.uslot;
         lnp_ua_on = 0;                                   /* (1.1: the slot played is the one edited) */
-        if (user_of(TSEL) == k || !up_load(k))
+        if (user_of(TSEL) == k || !up_load(k)) {
             lnp_uedit = (uint8_t)(k + 1u), open_family(FAM_EDIT);
-        else
+        } else if (!up_used(k) && !is_drum(TSEL)) {     /* (1.1, Jim) NEW SOUND: the engine's INIT, then EDIT */
+            uint32_t e = lnp_new_eng();
+            set_engine_of(TSEL, e);
+            apply_preset_to(TSEL, eng_init_pi(e));
+            lnp_uedit = (uint8_t)(k + 1u), open_family(FAM_EDIT);
+            ui_say("NEW SOUND ", ENGINES[e]->name);
+        } else
             ui_message(up_used(k) ? "DRUM TRACK: NO SOUND" : "EMPTY SLOT");
         return 1;
     }
@@ -1866,6 +1946,7 @@ UI_SMALL static void lnp_pv_hear(uint32_t n)
         }
     }
     lnp_snd_to(t, s, n, 0);
+    lnp_pv.snd = (uint8_t)n;
     if (ti < NPART) {
         t->p[P_MUTE] = 0;
         lnp_hush &= (uint8_t)~(1u << ti);
@@ -1963,7 +2044,10 @@ static void lnp_lib_walk(int32_t s)
 static void lnp_lib_filter(int32_t s)           /* KNOB 2: ALL, ANALOG .. NOISE; a sound of it, heard at once */
 {
     uint32_t total, n = preset_pos(&total), b[FAV_N], nf = fav_list(b);
-    lnp_lib_eng = (uint8_t)(((int32_t)lnp_lib_eng + s % (NENGINES + 1) + NENGINES + 1) % (NENGINES + 1));
+    for (; s; s += s < 0 ? 1 : -1)                     /* a detent a step, over a retired engine (1.1) */
+        do
+            lnp_lib_eng = (uint8_t)(((int32_t)lnp_lib_eng + (s < 0 ? -1 : 1) + NENGINES + 1) % (NENGINES + 1));
+        while (lnp_lib_eng && ENG_HIDDEN(lnp_lib_eng - 1u));
     if (total && !lnp_lib_ok(n, nf))
         lnp_lib_walk(1);
     ui.force = 1;
@@ -2142,7 +2226,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
         }
     } else if (slot == 1u && !lnp_act_run) {         /* (0.9, Jim on the Pro: KNOB 2 the TRACK its column shows, as
                                                      * ALGORITHM; TO is KNOB 4's, SAVE) */
-        lnp_pv_end(1);
+        lnp_pv_keep();                               /* (1.2: what was heard stays on its track) */
         if (lnp_pv_osel)
             lnp_pv_keys(LNP_SND_EMPTY);
         track_select((uint32_t)clamp((int32_t)song.sel + (steps > 0 ? 1 : -1), 0, NTRK - 1));
@@ -2170,12 +2254,20 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
             }
             ui_message("SOUND LOADED");
         }
+    } else if (slot == 4u && lnp_act_run) {          /* ENTRY (1.1, Jim 2026-12-11): NOW, or BAR (on the 1) */
+        if (lnp_snd_kind(s, n) == LNP_SND_EMPTY) {
+            ui_message("EMPTY SOUND");
+        } else {
+            lnp_entm ^= (uint16_t)(1u << n);         /* (the song's: saved with it, lnp_capture) */
+            ui_message(LNP_ENTRY(n) ? "ENTRY: ARP ON THE 1" : "ENTRY: NOW");   /* (1.2: the arp waits, not the sound) */
+            ui.msg_t = 90;                               /* (1.1.1: long enough to be read, Jim on the Elite) */
+        }
     } else if (slot == 6u && lnp_armed(0xDFu, "INIT")) {   /* INIT: the selected track's sound from its engine's start */
         if (drum) {
             ui_message("NOT ON DRUMS");
         } else {
             lnp_pv_end(1);
-            set_engine(TSEL->eng_req);
+            sound_init(TSEL);                        /* (1.1: the engine's INIT preset) */
             ui_message("SOUND INIT");
         }
     } else if (slot == 5u && n >= LNP_SND && drum) {
@@ -2212,6 +2304,11 @@ UI_SMALL static void lnp_knob_scn(uint32_t g, uint32_t slot, int32_t steps)
     uint32_t n = lnp_scn_count(), sc = lnp_scn_sel;
     if (lnp_cur == LNP_NONE)
         return;
+    if (!lnp_parts_on && g == GR_LSCN2 && slot == 2u && lnp_scn_count()) {   /* (1.1, Jim) the song's COLOR */
+        lnp_scn[0].col = (uint8_t)((lnp_scn[0].col & 0x80u) | (1u + (lnp_scn_col(0) + 8u + (uint32_t)(steps % 8)) % 8u));
+        lnp_set_touch();
+        return;
+    }
     if (!lnp_parts_on && (slot == 0u || (g == GR_LSCN2 && slot >= 2u)))
         return;                                      /* (0.7: the parts hidden, PART 1 only; its sends the sound's) */
     if (slot == 0u) {
@@ -2433,6 +2530,20 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             lnp_bl_set(steps > 0);                       /* (0.9.1) the battery log */
 #endif
         break;
+    case GR_LVEL:                                        /* (1.1, Jim) kept in the settings' side record */
+        if (slot == 0u)
+            vel_curve = (uint8_t)clamp((int32_t)vel_curve + (steps > 0 ? 1 : -1), 0, VC_N - 1);
+        else if (slot == 1u)
+            vel_min = (uint8_t)clamp((int32_t)vel_min + accel(EN_K1 + 1u, steps, 127), 1, 127);
+        else if (slot == 2u && vel_curve != VC_FIXED)
+            vel_max = (uint8_t)clamp((int32_t)vel_max + accel(EN_K1 + 2u, steps, 127), 1, 127);
+        else if (slot == 3u) {                           /* (1.2, Jim) the engine whose curve it is: nothing kept */
+            lnp_vel_step(steps);
+            break;
+        } else
+            break;
+        fav_dirty = 1, settings_later = 1;               /* (the side record, saved when quiet) */
+        break;
     case GR_LSET2:                                       /* (1.0) kept with the settings, saved when quiet (project.c) */
         if (slot == 0u)
             lights_lvl = (uint8_t)clamp((int32_t)lights_lvl + (steps > 0 ? 1 : -1), 0, LIGHTS_N - 1);
@@ -2448,11 +2559,10 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
         if (slot == 0u) {
             lnp_rmode = (uint8_t)clamp((int32_t)lnp_rmode + steps, 0, 2);
             lnp_set_touch();
-#if BOARD_SMK37
-        } else if (slot == 1u) {                         /* KNOB 2: KEY VELOCITY (0.9) */
-            vel_mode = (uint8_t)clamp((int32_t)vel_mode + (steps > 0 ? 1 : -1), 0, VEL_N - 1);
-            lnp_set_touch();
-#endif
+        } else if (slot == 1u && !lnp_act_run) {        /* KNOB 2: NAMES, SONGS or BANKS (1.1, Jim; lnp_names.h) */
+            lnp_banks = steps > 0;
+            fav_dirty = 1, settings_later = 1;           /* (the settings' side record, saved when quiet) */
+            ui.force = 1;
         } else if (slot == 2u && !lnp_act_run) {        /* KNOB 3: TIPS (1.0) */
             lnp_tips = steps > 0;
             lnp_set.rsv[0] = (uint8_t)((LNP_R0_UP(lnp_set.rsv[0]) & ~LNP_R0_TIPOFF) | (lnp_tips ? 0u : LNP_R0_TIPOFF));
@@ -2491,7 +2601,8 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             lnp_quant = (uint8_t)clamp((int32_t)lnp_quant + steps, 0, 3);
         else if (slot == 1u)
             lnp_cin = steps > 0;
-        else if (slot == 2u) {                       /* (0.7) the parts shown or hidden; hidden: PART 1 at once */
+        else if (slot == 2u && (LNP_PARTS_KEEP || lnp_parts_on)) {       /* (0.7) the parts shown or hidden; hidden: PART 1 at once; 1.1:
+                                                      * hidden, no knob shows them (the code stays, Core measures) */
             if (lnp_parts_on == (steps > 0))
                 break;
             lnp_parts_on = steps > 0;

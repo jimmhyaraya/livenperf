@@ -1746,6 +1746,7 @@ static void arp_tick(track_t *t, uint32_t adv)
         abs = grid_at(div, swings(div) ? swing_units(t->p[P_ASWING], u) : 0u, &into, &slen);
         if (t->arp_new) {
             t->arp_new = 0;
+            lnp_on_arp_new(t);                      /* LIVEnPERF 1.2: ENTRY ON THE 1, the arp waits for the bar's 1 */
             t->arp_abs = into * 4u >= slen * 3u ? abs : abs - 1u;   /* the last quarter: the grid plays it */
         } else if (div != t->arp_den) {
             t->arp_abs = abs;                       /* RATE changed: the next step of the new grid plays */
@@ -2131,7 +2132,7 @@ static uint32_t key_lvl(void)
 #if BOARD_SMK37
 /* SMK-37 Pro (Snoop37): velocity keys and pads. A key's velocity (a pad: its white key's, smk_input.h), as KEY VELOCITY
  * sets it (smk_vel.h); on the drum track it picks the level unless OCT- / OCT+ is held */
-static uint32_t key_vel(uint32_t k) { return vel_apply(vel_mode, fm1_in.key_vel[SMK_KEY_F3 + k]); }
+static uint32_t key_vel(uint32_t k) { return vel_map_t(TSEL, fm1_in.key_vel[SMK_KEY_F3 + k]); }   /* (LIVEnPERF 1.1: GLO > VELO, lnp_vel.h; 1.2: the track's engine's) */
 static uint32_t smk_vel_lvl(uint32_t v)            /* a velocity -> the drum level, unless OCT- / OCT+ is held */
 {
     if (fm1_in.buttons & (dyn_bit[0] | dyn_bit[1]))
@@ -2448,7 +2449,7 @@ static void ext_keys_block(void)
 {
     int32_t e;
     while ((e = smk_extkey_take()) >= 0) {
-        uint32_t k = (uint32_t)e >> 8, v = vel_apply(vel_mode, (uint32_t)e & 0xFFu), sel = song.sel % NTRK, mc;
+        uint32_t k = (uint32_t)e >> 8, v = vel_map_t(&trk[song.sel % NTRK], (uint32_t)e & 0xFFu), sel = song.sel % NTRK, mc;   /* (LIVEnPERF 1.2) */
         track_t *t = &trk[sel];
         if (k >= FM1_NKEY) {                              /* LIVEnPERF: the pads' PLAY mode (lnp_smk.c) */
             lnp_on_ext_pad(k, v);
@@ -3167,7 +3168,8 @@ static uint32_t cc74_slot(const engine_t *e)      /* 0..7, or 8: none */
 {
     static const struct { const char *name; uint8_t slot; } T[] = {
         {"ANALOG", 4}, {"PHASE", 2}, {"LOFI", 7}, {"SAMPLE", 4}, {"TRIO", 5}, {"GRAIN", 7}, {"FM6", 2}, {"PHYS", 2},
-        {"NOISE", 2}, {"SLICE", 7}};
+        {"NOISE", 2}, {"SLICE", 7},
+        {"LADDER", 5}, {"POLYMOD", 6}, {"DCO", 5}, {"ACID", 1}, {"STRINGS", 4}, {"TINE", 6}, {"CLAV", 2}};   /* (LIVEnPERF 1.1) */
     uint32_t i;
     for (i = 0; i < NELEM(T); i++)
         if (str_eq(e->name, T[i].name) && e->edit[T[i].slot].max > e->edit[T[i].slot].min &&
@@ -3637,6 +3639,8 @@ static void events_block(uint32_t n)
             if (!t)
                 continue;                                 /* (GLO > MIDI > OTHER = OFF: a channel no track has) */
         }
+        if (st == 0x90u && d2)
+            d2 = vel_map_t(t, d2);                    /* (LIVEnPERF 1.1: GLO > VELO, lnp_vel.h; 1.2: the track's engine's) */
         if (is_drum(t)) {
             if (st == 0x90u && d2)
                 drum_input(midi_drum_lane(d1), vel_lvl(d2), 0, 1);

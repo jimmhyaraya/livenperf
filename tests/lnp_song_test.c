@@ -5,6 +5,7 @@
  *   - the setlist survives a power cycle; an erased song leaves the set
  *   - a song asked for while playing waits for STOP (CUE)
  *   - the pages: random knobs on SETLIST / SONG / SONGS and the stage screen keep every value in range */
+#define LNP_PARTS_KEEP 1                      /* (1.1: the parts gone from the unit; their code tested) */
 #include "editor_host.c"
 
 static int fails;
@@ -436,7 +437,7 @@ int main(void)
             uint32_t e, t1, bad = 0;
             for (e = 0; e < NENGINES; e++) {
                 for (t1 = 0; t1 < 3u; t1++)
-                    set_sound(t1, (e + t1) % NENGINES, (e * 3u + t1) % ENGINES[(e + t1) % NENGINES]->npresets);
+                    set_sound(t1, eng_live(e + t1), (e * 3u + t1) % ENGINES[eng_live(e + t1)]->npresets);   /* (1.1) */
                 lnp_put(6, 1);
                 lnp_load_now(6);
                 frames(3);
@@ -1424,7 +1425,7 @@ int main(void)
         const lnp_song_t *s12;
         go_home();
         song.sel = 0;
-        set_sound(0, 1, 2);
+        set_sound(0, ENGI_TINE, 2);                      /* (1.1: was DIGITAL, retired) */
         set_sound(1, 3, 1);
         set_sound(2, 0, 4);
         lnp_cur = LNP_NONE;                              /* (a new song, from scratch) */
@@ -1435,18 +1436,18 @@ int main(void)
         lnp_knob(GR_LLIB, 3, 1);
         lnp_knob(GR_LLIB, 3, 1);
         s12 = lnp_song(12);
-        CHECK(lnp_used(12) && lnp_cur == 12 && lnp_scn_count() == 1 && s12->snd[0].engine == 1 && s12->snd[3].kind == LNP_SND_DRUM,
+        CHECK(lnp_used(12) && lnp_cur == 12 && lnp_scn_count() == 1 && s12->snd[0].engine == ENGI_TINE && s12->snd[3].kind == LNP_SND_DRUM,
               "a new song: sounds 1..4 from the tracks, one scene");
         set_sound(0, 5, 0);                              /* STORE: track 1's new sound as sound 5 */
         lnp_snd_sel = 4;
         lnp_knob(GR_LSND, 5, 1);
         lnp_knob(GR_LSND, 5, 1);
         s12 = lnp_song(12);
-        CHECK(s12->snd[4].kind == LNP_SND_PART && s12->snd[4].engine == 5 && lnp_tsnd[0] == 4 && s12->snd[0].engine == 1,
+        CHECK(s12->snd[4].kind == LNP_SND_PART && s12->snd[4].engine == 5 && lnp_tsnd[0] == 4 && s12->snd[0].engine == ENGI_TINE,
               "SOUNDS > STORE: sound 5 = track 1's, sound 1 kept (tsnd %u)", lnp_tsnd[0]);
         lnp_snd_sel = 0;                                 /* TO: sound 1 back into track 1 */
         snd_to();
-        CHECK(trk[0].eng_req == 1 && lnp_tsnd[0] == 0, "SOUNDS > TO: sound 1 into track 1 (%u)", trk[0].eng_req);
+        CHECK(trk[0].eng_req == ENGI_TINE && lnp_tsnd[0] == 0, "SOUNDS > TO: sound 1 into track 1 (%u)", trk[0].eng_req);
         {                                                /* (0.9, Jim on the Pro; QA C18-1) KNOB 2 turned: the TRACK */
             open_page(GR_LSND);
             track_select(0);
@@ -1461,14 +1462,14 @@ int main(void)
         {                                                /* SOUNDS, KNOB 1: heard while browsing, given back */
             open_page(GR_LSND);
             song.sel = 0;
-            set_sound(0, 6, 0);                          /* (track 1 edited, not stored) */
+            set_sound(0, ENGI_DCO, 0);                            /* (track 1 edited, not stored) */
             lnp_snd_sel = 1;
             lnp_knob(GR_LSND, 0, -1);
-            CHECK(trk[0].eng_req == 1 && lnp_pv.on, "SOUNDS, KNOB 1: sound 1 heard on track 1 (%u)", trk[0].eng_req);
+            CHECK(trk[0].eng_req == ENGI_TINE && lnp_pv.on, "SOUNDS, KNOB 1: sound 1 heard on track 1 (%u)", trk[0].eng_req);
             lnp_knob(GR_LSND, 0, 4);
             CHECK(trk[0].eng_req == 5 && lnp_tsnd[0] == 0, "KNOB 1: sound 5 heard, the track's sound still 1");
             lnp_knob(GR_LSND, 0, -1);                    /* sound 4, the drums': the keys play DR, */
-            CHECK(song.sel == TRK_DRUM && lnp_pv.trk == TRK_DRUM && trk[0].eng_req == 6,
+            CHECK(song.sel == TRK_DRUM && lnp_pv.trk == TRK_DRUM && trk[0].eng_req == ENGI_DCO,
                   "KNOB 1 on a drum sound: the keys on DR, track 1 given back (sel %u)", song.sel);
             lnp_knob(GR_LSND, 0, 1);                     /* and back on sound 5: on track 1 again */
             CHECK(song.sel == 0u && trk[0].eng_req == 5, "KNOB 1 on a synth sound: the keys on track 1 again");
@@ -1482,14 +1483,24 @@ int main(void)
             lnp_knob(GR_LSND, 5, 1);
             lnp_knob(GR_LSND, 5, 1);
             s12 = lnp_song(12);
-            CHECK(s12->snd[6].kind == LNP_SND_PART && s12->snd[6].engine == 6 && trk[0].eng_req == 6 && !lnp_pv.on,
+            CHECK(s12->snd[6].kind == LNP_SND_PART && s12->snd[6].engine == ENGI_DCO && trk[0].eng_req == ENGI_DCO && !lnp_pv.on,
                   "STORE while browsing: what the track had (eng %u), the track given back (%u)", s12->snd[6].engine,
                   trk[0].eng_req);
             lnp_knob(GR_LSND, 0, -6);
-            CHECK(trk[0].eng_req == 1, "KNOB 1 back on sound 1: heard");
+            CHECK(trk[0].eng_req == ENGI_TINE, "KNOB 1 back on sound 1: heard");
             go_home();
             lnp_poll();
-            CHECK(trk[0].eng_req == 6 && !lnp_pv.on, "SOUNDS left: track 1 given back (%u)", trk[0].eng_req);
+            CHECK(trk[0].eng_req == ENGI_TINE && lnp_tsnd[0] == 0 && !lnp_pv.on,   /* (1.2, Jim on the Elite; before: */
+                  "SOUNDS left: sound 1, heard, stays on track 1 (%u, tsnd %u)", trk[0].eng_req, lnp_tsnd[0]);   /* given back) */
+            open_page(GR_LSND);
+            lnp_knob(GR_LSND, 0, 4);
+            lnp_knob(GR_LSND, 1, 1);
+            CHECK(song.sel == 1u && trk[0].eng_req == 5 && lnp_tsnd[0] == 4 && !lnp_pv.on,
+                  "1.2: KNOB 2 to T2: sound 5, heard on T1, stays there (%u, tsnd %u)", trk[0].eng_req, lnp_tsnd[0]);
+            lnp_knob(GR_LSND, 1, -1);
+            lnp_knob(GR_LSND, 0, -4);
+            go_home();
+            lnp_poll();
             open_page(GR_LSND);
             lnp_knob(GR_LSND, 0, 4);
             snd_to();
@@ -1499,10 +1510,10 @@ int main(void)
                   lnp_tsnd[0]);
             open_page(GR_LSND);                          /* (0.9, Jim) KNOB 1 to sound 1, SAVE: its EDIT, sound 1 kept */
             lnp_knob(GR_LSND, 0, -4);
-            CHECK(lnp_pv.on && trk[0].eng_req == 1 && lnp_tsnd[0] == 4, "KNOB 1: sound 1 heard on track 1");
+            CHECK(lnp_pv.on && trk[0].eng_req == ENGI_TINE && lnp_tsnd[0] == 4, "KNOB 1: sound 1 heard on track 1");
             lnp_save_tap();
             lnp_poll();
-            CHECK(cur_fam() == FAM_EDIT && song.sel == 0u && trk[0].eng_req == 1 && lnp_tsnd[0] == 0 && !lnp_pv.on,
+            CHECK(cur_fam() == FAM_EDIT && song.sel == 0u && trk[0].eng_req == ENGI_TINE && lnp_tsnd[0] == 0 && !lnp_pv.on,
                   "SOUNDS, SAVE on the sound browsed: its EDIT pages, on track 1 (fam %u, eng %u, tsnd %u, %s)",
                   (unsigned)cur_fam(), trk[0].eng_req, lnp_tsnd[0], ui.msg);
             open_page(GR_LSND);                          /* (as before: sound 7 cleared, sound 1 on track 1) */
@@ -1512,13 +1523,13 @@ int main(void)
             lnp_knob(GR_LSND, 3, 1);
             lnp_knob(GR_LSND, 3, 1);
             s12 = lnp_song(12);
-            CHECK(s12->snd[6].kind == LNP_SND_EMPTY && trk[0].eng_req == 1 && lnp_tsnd[0] == 0 && !lnp_pv.on,
+            CHECK(s12->snd[6].kind == LNP_SND_EMPTY && trk[0].eng_req == ENGI_TINE && lnp_tsnd[0] == 0 && !lnp_pv.on,
                   "back as it was (kind %u, eng %u)", s12->snd[6].kind, trk[0].eng_req);
             song.sel = 0;                                /* INIT (batch 3: TOOLS gone, an action of SOUNDS) */
             lnp_knob(GR_LSND, 6, 1);
-            CHECK(strstr(ui.msg, "INIT") != 0 && trk[0].eng_req == 1, "SOUNDS > INIT: SAVE once asks (%s)", ui.msg);
+            CHECK(strstr(ui.msg, "INIT") != 0 && trk[0].eng_req == ENGI_TINE, "SOUNDS > INIT: SAVE once asks (%s)", ui.msg);
             lnp_knob(GR_LSND, 6, 1);
-            CHECK(strcmp(ui.msg, "SOUND INIT") == 0 && trk[0].eng_req == 1 && !lnp_pv.on, "SOUNDS > INIT: SAVE again inits (%s)",
+            CHECK(strcmp(ui.msg, "SOUND INIT") == 0 && trk[0].eng_req == ENGI_TINE && !lnp_pv.on, "SOUNDS > INIT: SAVE again inits (%s)",
                   ui.msg);
             snd_to();                     /* (sound 1 back on track 1) */
             lnp_snd_sel = 0;
@@ -1555,10 +1566,176 @@ int main(void)
         CHECK(!lnp_unsaved(), "a scene switched: nothing unsaved");
         lnp_boot();                                      /* power cycle */
         lnp_load_now(12);
-        CHECK(lnp_scn_count() == 2 && lnp_scene == 0 && trk[0].eng_req == 1 && !trk[1].p[P_MUTE] && !TDRUM->p[P_MUTE],
+        CHECK(lnp_scn_count() == 2 && lnp_scene == 0 && trk[0].eng_req == ENGI_TINE && !trk[1].p[P_MUTE] && !TDRUM->p[P_MUTE],
               "power cycle: 2 scenes, scene 1 loaded (eng %u)", trk[0].eng_req);
         lnp_scene_step(1);
         CHECK(lnp_scene == 1 && trk[0].eng_req == 5 && trk[1].p[P_MUTE] && TDRUM->p[P_MUTE], "next scene");
+        {   /* 1.1 (Jim 2026-12-11): a song's sound is its preset (or USER sound) as it is: an edit not kept, the mix and
+             * the arp the song's; ENTRY ON THE 1 (1.2): the sound at once, its arp on the 1 */
+            const lnp_song_t *sg;
+            uint32_t k, m = LNP_SNDS, bar = 2u * LNP_SIGE[lnp_sig_now % LNP_NSIG], was, sc = lnp_scene;
+            int16_t rel, pan;
+            lnp_scene_go(0);
+            track_select(0);
+            lnp_load_now(lnp_cur);
+            rel = trk[0].p[P_REL], pan = trk[0].p[P_PAN];
+            trk[0].p[P_REL] = (int16_t)(rel > 60 ? rel - 9 : rel + 9);
+            CHECK(!lnp_unsaved(), "a song's sound: an edit of RELEASE not unsaved");
+            trk[0].p[P_PAN] = (int16_t)(pan + 2);
+            CHECK(lnp_unsaved(), "its PAN (the mix): unsaved");
+            CHECK(lnp_put(lnp_cur, 1) != 2, "saved");
+            lnp_load_now(lnp_cur);
+            CHECK(trk[0].p[P_REL] == rel && trk[0].p[P_PAN] == pan + 2, "loaded: RELEASE its preset's (%d %d), PAN the song's",
+                  trk[0].p[P_REL], rel);
+            trk[0].p[P_PAN] = pan;
+            CHECK(lnp_put(lnp_cur, 1) != 2, "saved back");
+            trk[0].p[P_ARATE] = (int16_t)(trk[0].p[P_ARATE] > 3 ? trk[0].p[P_ARATE] - 2 : trk[0].p[P_ARATE] + 2);
+            CHECK(!lnp_unsaved(), "C (Jim 2026-12-12): the arp is the sound's: an edit of RATE not unsaved");
+            trk[0].p[P_AMODE] = AM_UP;                   /* (an arp turned on by hand: SLOOP 2.7 would keep it) */
+            lnp_load_now(lnp_cur);
+            CHECK(arp_is_sounds(&trk[0]) && trk[0].p[P_AMODE] != AM_UP, "C: loaded: the sound's own arp (MODE %d)",
+                  trk[0].p[P_AMODE]);
+            sg = lnp_song(lnp_cur);
+            was = lnp_tsnd[0];
+            for (k = 0; k < LNP_SNDS && m == LNP_SNDS; k++)
+                if (k != was && lnp_snd_kind(sg, k) == LNP_SND_PART)
+                    m = k;
+            CHECK(m < LNP_SNDS && was < LNP_SNDS, "ENTRY: another synth sound (%u, %u)", m, was);
+            lnp_entm = (uint16_t)(1u << m);
+            transport_req = 1;
+            frames(2);
+            for (k = 0; k < 400u && lnp_six() % bar != 5u; k++)
+                frames(1);
+            lnp_snd_pick(m);
+            CHECK(lnp_tsnd[0] == m && strncmp(ui.msg, "SOUND ", 6) == 0,
+                  "1.2 (Jim): ENTRY ON THE 1, playing: the sound changed at once (%u, %s)", lnp_tsnd[0], ui.msg);
+            {                                            /* (1.2) its arp: a chord mid-bar starts on the next 1 */
+                uint32_t on = 0, at = 0, k2, s0;
+                trk[0].p[P_AMODE] = AM_UP, trk[0].p[P_ARATE] = 6;
+                frames(2);
+                for (k = 0; k < 400u && lnp_six() % bar != 5u; k++)
+                    frames(1);
+                s0 = lnp_six();
+                input_on(&trk[0], 60, 100);
+                input_on(&trk[0], 64, 100);
+                for (k2 = 0; k2 < 20000u && !on; k2++) {
+                    audio_blocks(1);
+                    if (trk[0].arp_note)
+                        on = 1, at = lnp_six();
+                    if (!(k2 % 22u))
+                        lnp_poll(), fm1_ms += 16;
+                }
+                CHECK(on && at >= (s0 / bar + 1u) * bar && at < (s0 / bar + 1u) * bar + 4u,   /* (its grid's first step from
+                                                         * the 1: on it in x/4; in 7/8 a quarter's grid may land after) */
+                      "1.2: ENTRY ON THE 1: the arp's first note from the 1, none before (%u, at %u, bar %u)", on, at, bar);
+                input_off(&trk[0], 60), input_off(&trk[0], 64);
+                frames(4);
+                for (k = 0; k < 20000u && lnp_six() % bar != 1u; k++)
+                    audio_blocks(1);
+                input_on(&trk[0], 60, 100);
+                for (k2 = 0, on = 0; k2 < 300u && !on; k2++)
+                    audio_blocks(1), on = trk[0].arp_note != 0, at = lnp_six();
+                CHECK(on && at % bar <= 2u, "1.2: a chord an eighth after the 1 at most: the arp on it, now (%u)", at % bar);
+                input_off(&trk[0], 60);
+                lnp_entm = 0;
+                frames(4);
+                for (k = 0; k < 400u && lnp_six() % bar != 5u; k++)
+                    frames(1);
+                input_on(&trk[0], 60, 100);
+                for (k2 = 0, on = 0; k2 < 300u && !on; k2++)
+                    audio_blocks(1), on = trk[0].arp_note != 0, at = lnp_six();
+                CHECK(on && at % bar >= 5u && at % bar <= 7u, "1.2: ENTRY NOW: the arp at once (%u)", at % bar);
+                input_off(&trk[0], 60);
+                trk[0].p[P_AMODE] = 0;
+            }
+            lnp_snd_pick(was);
+            CHECK(lnp_tsnd[0] == was, "ENTRY NOW: at once");
+            transport_req = 2;
+            frames(30);
+            CHECK(!song.playing && !transport_req, "stopped");
+            lnp_bg = 0, lnp_w1 = 0;                      /* (the background clock STOP leaves: off, as before) */
+            lnp_scene_go(sc);
+        }
+        {   /* 1.1.2 (Jim on the Elite): GLO > KEY VELOCITY's curve drawn again when CURVE, MIN or MAX change */
+            uint32_t g0 = lnp_sig(), c0 = vel_curve, m0 = vel_max;
+            vel_curve = (uint8_t)((c0 + 1u) % VC_N);
+            CHECK(lnp_sig() != g0, "1.1.2: VELO: another CURVE, the graph drawn again");
+            vel_curve = (uint8_t)c0, vel_max = (uint8_t)(m0 > 64u ? m0 - 1u : m0 + 1u);
+            CHECK(lnp_sig() != g0, "1.1.2: VELO: another MAX, the graph drawn again");
+            vel_max = (uint8_t)m0;
+        }
+        {   /* 1.2 (Jim 2026-12-12): GLO > KEY VELOCITY a curve per engine: the page opens on the selected track's engine,
+             * KNOB 4 steps through the engines (never a retired one) and DRUMS; the graph drawn again */
+            uint32_t s0 = song.sel, e, g0, seen = 0, ok = 1, drums = 0, h0 = ui.home, st0 = lnp_stage, m0 = ui.menu;
+            song.sel = 0;
+            ui.home = 0, lnp_stage = 0, ui.menu = 0;
+            open_page(GR_LVEL);
+            frames(2);
+            CHECK(vel_ed == vel_eng(TSEL) && vel_ed < NENGINES, "1.2 VELO: opens on T1's engine (%u)", vel_ed);
+            g0 = lnp_sig();
+            for (e = 0; e < VEL_NE + 2u; e++) {
+                encs[panel.enc[EN_K4]] += 1;
+                frames(1);
+                ok &= vel_ed >= NENGINES || !ENG_HIDDEN(vel_ed);
+                drums |= vel_ed == VEL_DRUMS;
+                seen |= 1u << (vel_ed % 32u);
+            }
+            CHECK(ok && drums && lnp_sig() != g0, "1.2 VELO: KNOB 4 steps the engines, no retired one, and DRUMS (%08x)", seen);
+            vel_ed = (uint8_t)vel_eng(TSEL);
+            song.sel = (uint8_t)s0;
+            ui.home = (uint8_t)h0, lnp_stage = (uint8_t)st0, ui.menu = (uint8_t)m0;
+            frames(2);
+        }
+        {   /* 1.1.1 (the Elite's MY ATUN of 1.0.1): a song's reference to a retired engine's preset (DIGITAL had 22, its
+             * place now 1): SOUNDS names the sound it is now, never reads past the engine's presets */
+            static lnp_song_t sb[LNP_PER_BANK];
+            uint32_t k = lnp_cur, b = k / LNP_PER_BANK, e = ENGI_DIGITAL, p = 21;
+            char nm[9];
+            memcpy(sb, lnp_song(b * LNP_PER_BANK), sizeof sb);
+            sb[k % LNP_PER_BANK].ref[0].kind = LNP_REF_FAC, sb[k % LNP_PER_BANK].ref[0].a = ENGI_DIGITAL,
+                sb[k % LNP_PER_BANK].ref[0].b = 21;
+            CHECK(!lnp_st_save(OBJ_SONG0 + b, sb, sizeof sb), "1.1.1: a reference to DIGITAL's 22nd stored");
+            lnp_bank_find(b);
+            lnp_fac_live(&e, &p);
+            lnp_snd_label(nm, k, LNP_SND);
+            CHECK(lnp_snd_kind(lnp_song(k), LNP_SND) == LNP_SND_PART && !strncmp(nm, ENGINES[e]->presets[p].name, 8),
+                  "1.1.1: SOUNDS names it as the sound it is now (%s)", nm);
+            open_page(GR_LSND);
+            frames(4);
+            lnp_load_now(k);
+        }
+        {   /* 1.1 (Auditor A1): a SAMPLE sound without its set plays TINE EP; a save then keeps the SAMPLE sound */
+            const lnp_song_t *sg;
+            lnp_snd_t keep;
+            uint32_t n, j;
+            lnp_load_now(lnp_cur);
+            track_select(0);
+            n = lnp_tsnd[0];
+            sg = lnp_song(lnp_cur);
+            CHECK(n < LNP_SND && sg, "A1: track 1 on an editable sound (%u)", n);
+            keep = sg->snd[n];
+            set_engine_of(&trk[0], ENGI_SAMPLE);
+            apply_preset_to(&trk[0], 0);
+            CHECK(lnp_put(lnp_cur, 1) != 2 && lnp_song(lnp_cur)->snd[n].engine == ENGI_SAMPLE, "A1: a SAMPLE sound saved");
+            lnp_smp_fb_on = 1;
+            lnp_load_now(lnp_cur);
+            lnp_smp_fb();
+            CHECK(trk[0].eng_req == ENGI_FM6 && !trk[0].preset, "A1: no set: TINE EP (eng %u)", trk[0].eng_req);
+            CHECK(!lnp_unsaved(), "A1: TINE EP in its place: nothing unsaved");
+            CHECK(lnp_put(lnp_cur, 1) != 2 && lnp_song(lnp_cur)->snd[n].engine == ENGI_SAMPLE, "A1: saved: still the SAMPLE sound");
+            apply_preset_to(&trk[0], 1);
+            lnp_smp_fb();
+            CHECK(lnp_unsaved(), "A1: another FM6 sound picked: unsaved");
+            CHECK(lnp_put(lnp_cur, 1) != 2 && lnp_song(lnp_cur)->snd[n].engine == ENGI_FM6, "A1: saved: that one");
+            lnp_smp_fb_on = 0;
+            set_engine_of(&trk[0], keep.engine);         /* (the sound back as it was) */
+            apply_preset_to(&trk[0], keep.preset);
+            trk[0].user = keep.user;
+            for (j = 0; j < P_COUNT; j++)
+                trk[0].p[j] = keep.p[j];
+            CHECK(lnp_put(lnp_cur, 1) != 2 && !memcmp(lnp_song(lnp_cur)->snd[n].p, keep.p, sizeof keep.p), "A1: put back");
+            lnp_load_now(lnp_cur);
+        }
         {                                                /* v0.3 (Jim): QUANT, FILL, COUNT IN, END, DROP */
             uint32_t k, at, bar, col1 = lnp_scn[1].col, c, fills = 0;
             lnp_scene_go(0);
@@ -1888,9 +2065,10 @@ int main(void)
                 lnp_scene_step(-1);                      /* a tail: track 2 rings out into a scene without it */
                 frames(2);
                 trk[1].p[P_REL] = 100;
+                trk[1].p[P_PAN] += 3;                    /* (1.1: the mix is the song's, an edit of RELEASE not) */
                 trk_note_on(&trk[1], 60, 100);
                 frames(2);
-                lnp_scene_step(1);                       /* (rehearsal, RELEASE edited: NOT SAVED, held back) */
+                lnp_scene_step(1);                       /* (rehearsal, PAN edited: NOT SAVED, held back) */
                 CHECK(lnp_scene == 0 && strcmp(ui.msg, "NOT SAVED: AGAIN TO GO") == 0,
                       "rehearsal, an edit not saved: the scene change waits (%s)", ui.msg);
                 lnp_scene_step(1);                       /* again: scene 2, track 2 silent */
@@ -1929,7 +2107,7 @@ int main(void)
             frames(2);
         }
         press(B_ENV);
-        CHECK(lnp_scene == 0 && trk[0].eng_req == 1, "Show: ENV, the previous scene");
+        CHECK(lnp_scene == 0 && trk[0].eng_req == ENGI_TINE, "Show: ENV, the previous scene");
         press(B_LFO);
         CHECK(lnp_scene == 1, "Show: LFO, the next scene");
         press(B_SEQ);
@@ -2560,6 +2738,20 @@ int main(void)
             lnp_cur = (uint8_t)c0;
         }
     }
+    {   /* (1.1.3, Jim on the Elite) the beat's dots: stopped, the background clock's beat, dimmer; no clock, none */
+        uint32_t n, b, bg0 = lnp_bg, pl0 = song.playing;
+        lnp_tapu = 4, lnp_bar_e = 8, lnp_bg = 1, song.playing = 0;
+        b = lnp_beat_now(&n);
+        CHECK(b < 4u && n == 4u && lnp_beat_col(b, b) != C_WHITE && lnp_beat_col(b, b) != C_AMB &&
+              lnp_beat_col(b ^ 1u, b) == C_LINE, "beat dots: stopped, the background clock: shown, dimmer (beat %u)", (unsigned)b);
+        song.playing = 1;
+        b = lnp_beat_now(&n);
+        CHECK(b < 4u && n == 4u && lnp_beat_col(b, b) == (b ? C_WHITE : C_AMB) && lnp_beat_col(b ^ 1u, b) == C_DIM,
+              "beat dots: playing: as before (beat %u)", (unsigned)b);
+        song.playing = 0, lnp_bg = 0;
+        CHECK(lnp_beat_now(&n) == 0xFFu, "beat dots: stopped, no clock: none");
+        lnp_bg = (uint8_t)bg0, song.playing = (uint8_t)pl0;
+    }
     {   /* (1.0, Jim 2026-12-09) TIPS: on STAGE, rehearsal, stopped, after 20 s untouched, one every 8 s in turn; off in
          * GLO > SETUP KNOB 3, kept with the set (rsv[0] with its mark; Show's bit 0 as before) */
         uint8_t r0 = lnp_set.rsv[0], t0 = lnp_tips;
@@ -2602,10 +2794,66 @@ int main(void)
         frames(2);
         CHECK(lnp_tips && !(lnp_set.rsv[0] & LNP_R0_TIPOFF), "tips: on again");
         lnp_set.rsv[0] = r0, lnp_tips = t0;
+        {   /* 1.1 (Jim 2026-12-11): SETUP KNOB 2 NAMES, SONGS or BANKS: said the other way where drawn, kept in the
+             * settings' side record */
+            side_rec_t sr;
+            encs[panel.enc[EN_K2]] += 1;
+            frames(2);
+            CHECK(lnp_banks == 1, "NAMES: SETUP KNOB 2 to BANKS (%u %u)", lnp_banks, cur_page()->graph);
+            CHECK(strcmp(lnp_names("LAST SONG"), "LAST BANK") == 0 && strcmp(lnp_names("SETLIST: S01 SONGS"), "LIST: B01 BANKS") == 0,
+                  "NAMES: SONG, SETLIST, S01, SONGS said the other way (%s)", lnp_names("SETLIST: S01 SONGS"));
+            CHECK(strcmp(lnp_names("SONGBOOK S1 S012 XSONG"), "SONGBOOK S1 S012 XSONG") == 0 &&
+                      strcmp(lnp_names("\1SONGS OR BANKS"), "SONGS OR BANKS") == 0 && text_w(&FONT_S, "SETLIST") == text_w(&FONT_S, "LIST"),
+                  "NAMES: whole words only; \\1 as it is; the width the drawn one's");
+            side_fill(&sr);
+            lnp_banks = 0;
+            side_take(&sr);
+            CHECK(lnp_banks == 1, "NAMES: kept in the side record");
+            memset(sr.lnx, 0xFF, sizeof sr.lnx);
+            side_take(&sr);
+            CHECK(lnp_banks == 1, "NAMES: an older record (none): as it was");
+            encs[panel.enc[EN_K2]] -= 1;
+            frames(2);
+            CHECK(lnp_banks == 0 && strcmp(lnp_names("SONG"), "SONG") == 0, "NAMES: SONGS again");
+        }
         ui.page = 0;
         open_family(FAM_HOME);
         lnp_stage = 1;
         frames(2);
+        {   /* 1.2.1 (Jim 2026-12-12): NAMES = BANKS, the setlist means little: SAVE on STAGE and HOME from the song's level
+             * open the banks' list (SONGS) on the song loaded, and on that level it is the first page, the setlist the
+             * second; SONGS as before */
+            uint32_t n, k, sl0 = lnp_slot;
+            CHECK(lnp_cur != LNP_NONE, "1.2.1 BANKS: a song loaded");
+            lnp_banks = 1;
+            lnp_slot = (uint8_t)((lnp_cur + 1u) % LNP_SONGS);
+            lnp_save_tap();
+            frames(2);
+            k = page_pos(&n);
+            CHECK(!lnp_stage && cur_page()->graph == GR_LLIB && lnp_slot == lnp_cur && k == 1u,
+                  "1.2.1 BANKS: SAVE on STAGE opens the banks' list on the song loaded, page 1 (%u %u/%u)", cur_page()->graph, k, n);
+            lnp_page_walk(1);
+            k = page_pos(&n);
+            CHECK(cur_page()->graph == GR_LSET && k == 2u, "1.2.1 BANKS: SELECT on: the setlist, page 2 (%u/%u)", k, n);
+            lnp_page_walk(-1);
+            CHECK(cur_page()->graph == GR_LLIB, "1.2.1 BANKS: SELECT back: the banks' list");
+            lnp_open_graph(GR_LSONG);
+            lnp_home_tap();
+            frames(2);
+            CHECK(cur_page()->graph == GR_LLIB, "1.2.1 BANKS: HOME from the song's level: the banks' list");
+            lnp_banks = 0;
+            lnp_stage = 1;
+            frames(2);
+            lnp_save_tap();
+            frames(2);
+            k = page_pos(&n);
+            CHECK(cur_page()->graph == GR_LSET && k == 1u, "1.2.1 SONGS: SAVE on STAGE opens the setlist, page 1 (%u/%u)", k, n);
+            lnp_slot = (uint8_t)sl0;
+            ui.page = 0;
+            open_family(FAM_HOME);
+            lnp_stage = 1;
+            frames(2);
+        }
     }
     {   /* GLO > DEVICE SETUP, FACTORY (Jim 2026-12-06): SAVE twice, stopped and out of Show; every object of the store
          * erased (only its own copies: a sector it does not own stays, the radio's calibration), the samples kept, a
@@ -2750,6 +2998,28 @@ int main(void)
         frames(2);
         CHECK(t->eng_req == ENGI_FM6 && !strncmp(ui.msg, "PIANO NOT INSTALLED", 19),
               "1.1: without PIANO in a slot it plays FM6 TINE EP and says so (%u, %s)", t->eng_req, ui.msg);
+        {   /* 1.2 (Jim, Elite): SOUND + onto that sound says the warning at once, never its name first */
+            static lnp_song_t sb[LNP_PER_BANK];
+            const lnp_song_t *xb = lnp_bank_xip[0];
+            uint8_t c0 = lnp_cur, s0 = song.sel, t0 = lnp_tsnd[1];
+            sb[0] = sg;
+            lnp_bank_xip[0] = sb, lnp_cur = 0, song.sel = 1;
+            trk[1].p[P_E0] = 0, set_engine_of(&trk[1], ENGI_FM6);
+            frames(2);
+            ui.msg[0] = 0;
+            CHECK(lnp_snd_pick(LNP_SND) && !strncmp(ui.msg, "PIANO NOT INSTALLED", 19) && t->eng_req == ENGI_FM6,
+                  "1.2: SOUND + onto GRAND PNO without PIANO: the warning at once (%s)", ui.msg);
+            sb[0].ref[1].kind = LNP_REF_FAC, sb[0].ref[1].a = ENGI_FM6, sb[0].ref[1].b = 1;   /* (Jim on the Elite) */
+            lnp_tsnd[1] = (uint8_t)(LNP_SND + 1u);
+            lnp_snd_step(-1);
+            CHECK(lnp_tsnd[1] == LNP_SND + 1u && !strncmp(ui.msg, "NO OTHER SOUND", 14),
+                  "1.2: SOUND - passes GRAND PNO without its set: no other sound (tsnd %u, %s)", lnp_tsnd[1], ui.msg);
+            sb[0].ref[2] = sb[0].ref[1];
+            lnp_snd_step(-1);
+            CHECK(lnp_tsnd[1] == LNP_SND + 2u, "1.2: SOUND - from 10: 11, past 9 (tsnd %u)", lnp_tsnd[1]);
+            memset(&sb[0].ref[1], 0, 2 * sizeof sb[0].ref[1]);
+            lnp_bank_xip[0] = xb, lnp_cur = c0, song.sel = s0, lnp_tsnd[1] = t0;
+        }
         CHECK(n > 512u && n <= SMP_USER_LEN(1), "1.1: the PIANO example fits a slot (%u B)", (unsigned)n);
         memcpy(nor + SMP_USER_OFF(1), img, n);           /* the example in USR2, as the installer writes it */
         smp_user_scan(1);

@@ -288,7 +288,7 @@ int main(void)
         encs[panel.enc[EN_K2]] += 1;
         frames(3);
         CHECK(lnp_lib_eng == 1u && TSEL->eng_req == 0u && cur_page()->graph == GR_BROWSE, "KNOB 2: ANALOG, a sound of it (eng %u, %u)", TSEL->eng_req, cur_page()->graph);
-        encs[panel.enc[EN_K2]] += 9;
+        encs[panel.enc[EN_K2]] += 6;                     /* (1.1: PHASE, CHIP, SAMPLE, VOICE, WHEEL, FM6; the retired skipped) */
         frames(3);
         CHECK(lnp_lib_eng == 10u && TSEL->eng_req == 9u, "KNOB 2 on: FM6 (filter %u, eng %u)", lnp_lib_eng, TSEL->eng_req);
         for (i2 = 0; i2 < 40u; i2++) {

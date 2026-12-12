@@ -65,8 +65,10 @@ static const char *const N_SLCR[] = {"OFF", "GATE", "REPEAT"};             /* SL
 static const char *const N_SLDIV[] = {"1/8", "1/16", "1/32", "8T", "16T", "32T"};   /* SL_DEN */
 static const char *const N_CHORD[] = {"OFF", "TRIAD", "7TH", "9TH", "SUS4", "POWER"};   /* seq.c CHORD_DEG */
 static const char *const N_ROLL[] = {"1/8", "1/16", "1/32", "32T", "1/64"};   /* seq.c ROLL_DEN */
-static const char *const N_ENGNAME[] = {"ANALOG", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN",
+static const char *const N_ENGNAME[] = {"ANALOG", "-", "PHASE", "CHIP", "SAMPLE", "VOICE", "-", "WHEEL", "-",   /* (LIVEnPERF 1.1:
+                                        * DIGITAL, TRIO, GRAIN retired; LOFI + TRIO = CHIP) */
                                         "FM6", "PHYS", "NOISE", "LADDER",   /* (LIVEnPERF 1.1) */
+                                        "POLYMOD", "DCO", "ACID", "STRINGS", "TINE", "CLAV",
 #if FELUCCA_SLICE
                                              "SLICE",
 #endif
@@ -391,7 +393,7 @@ enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE,
        FAM_COUNT };
 enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_SONG, SC_DRUM };
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
-       GR_SLCR, GR_INS, GR_LSET, GR_LSONG, GR_LLIB, GR_LNAME, GR_LSND, GR_LSCN, GR_LSCN2, GR_LSCNF, GR_LSCN3, GR_LSCNL, GR_LSCNN, GR_LGRV, GR_LPAT, GR_LPED, GR_LMIDI, GR_LPLAY, GR_LRMT, GR_LMCH, GR_LTCH, GR_LSETUP, GR_LFAD, GR_LAT, GR_LMAP, GR_LINFO, GR_LPBK, GR_LSET2 };   /* LIVEnPERF: SETLIST, SONG, SONGS, NAME (lnp_song.c) */
+       GR_SLCR, GR_INS, GR_LSET, GR_LSONG, GR_LLIB, GR_LNAME, GR_LSND, GR_LSCN, GR_LSCN2, GR_LSCNF, GR_LSCN3, GR_LSCNL, GR_LSCNN, GR_LGRV, GR_LPAT, GR_LPED, GR_LMIDI, GR_LPLAY, GR_LRMT, GR_LMCH, GR_LTCH, GR_LSETUP, GR_LFAD, GR_LAT, GR_LMAP, GR_LINFO, GR_LPBK, GR_LSET2, GR_LVEL };   /* LIVEnPERF: SETLIST, SONG, SONGS, NAME (lnp_song.c) */
 
 typedef struct {
     const char *title;
@@ -446,6 +448,7 @@ static const page_t PAGES[] = {
          * TEXTURE gone; the CPU on SETUP; DR MAP on MIDI 3 */
     {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_NONE, {G_CLOCK, G_TUNE, G_SYNC, G_CLKOUT}},
     {"PLAY", FAM_GLO, SC_GLOBAL, GR_LPLAY, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (v0.3: QUANT, COUNT IN; DUCK, MASTER's) */
+    {"VELO", FAM_GLO, SC_GLOBAL, GR_LVEL, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (LIVEnPERF 1.1, Jim) the keys' and MIDI's curve */
     {"MIDI", FAM_GLO, SC_GLOBAL, GR_LMCH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.5, Jim: PLAY, CTRL, PEDAL, MULTI; IN, OTHER */
 #endif                                                                     /* set by them, lnp_rmt.c) */
 #if LNP_SEQ_UI

@@ -1,37 +1,36 @@
 {
- "version": "1.0 TEST",
- "source": "release/v1.0 5ae330c, CI run 48595052658: SMK-37 Pro/Elite -test packages (battery log); FM-1 normal 1.0 (no -test fits), for hardware tests only",
+ "version": "1.1.2",
+ "source": "release/v1.1.2 afeaa42, CI run 48978952109 (normal packages): beta test for Jim and his friend (Jim 2026-12-12)",
  "models": {
   "fm1": {
    "name": "FM-1",
-   "product": "FM-1_910",
+   "product": "FM-1_567112",
    "board": "fm1",
-   "file": "livenperf-fm1-1.0.fwsc",
-   "src": "felucca-1.0.fwsc",
+   "file": "livenperf-fm1-1.1.2.fwsc",
+   "src": "felucca-1.1.2.fwsc",
    "size": 610542,
-   "sha256": "25fffc28df37b25423fbbf07eef5cd5e4b47661dc360a824bf662ba0282067d4",
-   "enabled": true,
-   "note": "fm1NormalNote"
+   "sha256": "ae401a240a3a97a3fa874e9d96a2b2c4808ecafa72581c069a26e9c3d4c9d7c4",
+   "enabled": true
   },
   "pro": {
    "name": "SMK-37 Pro",
-   "product": "SMK-37 Pro_910",
+   "product": "SMK-37 Pro_567112",
    "board": "smk",
-   "file": "livenperf-smk37-pro-1.0-test.fwsc",
-   "src": "livenperf-smk37-1.0-test.fwsc",
+   "file": "livenperf-smk37-pro-1.1.2.fwsc",
+   "src": "livenperf-smk37-1.1.2.fwsc",
    "size": 651864,
-   "sha256": "e3988d0e134eba11813633ce5a6749737e4c8352dbac1f2e8a7dcadaf1aded94",
+   "sha256": "da4187dde7131a3d9323a00e7b14b073d90d2a55fe8adecdc5c12115d034ccec",
    "enabled": true,
    "warn": "resume"
   },
   "elite": {
    "name": "SMK-37 Elite",
-   "product": "SMK-37 Elite_910",
+   "product": "SMK-37 Elite_567112",
    "board": "smk",
-   "file": "livenperf-smk37-elite-1.0-test.fwsc",
-   "src": "livenperf-smk37-elite-1.0-test.fwsc",
+   "file": "livenperf-smk37-elite-1.1.2.fwsc",
+   "src": "livenperf-smk37-elite-1.1.2.fwsc",
    "size": 651864,
-   "sha256": "97bcf0fffb556290f6ba863ad85216aad57fd0f915bc1003cbb0bed76a021198",
+   "sha256": "039035521dacbc6f382c1be6379a3c9179b2c94f15cf7edb6ca5196dc75c97e4",
    "enabled": true,
    "warn": "resume"
   }

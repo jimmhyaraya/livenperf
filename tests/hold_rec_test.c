@@ -38,7 +38,7 @@ static void reset(uint32_t ti, int voice)
     memset(&drums, 0, sizeof drums);
     drums.set = -2;
     song.g[G_BPM] = 120;
-    host_preset(&trk[ti], ti == 0 ? 0 : 1, 0);
+    host_preset(&trk[ti], ti == 0 ? 0 : ENGI_TINE, 0);   /* (1.1: TINE STAGE EP, POLY; was DIGITAL RHODES) */
     if (voice >= 0) trk[ti].p[P_VOICE] = (int16_t)voice;
     trk[ti].p[P_SLEN] = 16;
     song.sel = (uint8_t)ti;
@@ -308,16 +308,16 @@ static void armed_take(uint32_t ti, const char *what)
 
 int main(void)
 {
-    live_take(1, -1, "track 2 RHODES (POLY)", 1);
+    live_take(1, -1, "track 2 STAGE EP (POLY)", 1);
     live_take(0, V_POLY, "track 1 808 BOOM set to POLY", 1);
-    free_take(1, -1, "track 2 RHODES (POLY)", 0);
-    free_take(1, -1, "track 2 RHODES (POLY)", 1);
-    armed_take(1, "track 2 RHODES (POLY)");
+    free_take(1, -1, "track 2 STAGE EP (POLY)", 0);
+    free_take(1, -1, "track 2 STAGE EP (POLY)", 1);
+    armed_take(1, "track 2 STAGE EP (POLY)");
     midi_burst();
     mono_note();
-    overdub(1, -1, "track 2 RHODES (POLY)", 10);
-    overdub(1, -1, "track 2 RHODES (POLY)", 5);
-    overdub(1, -1, "track 2 RHODES (POLY)", 7);
+    overdub(1, -1, "track 2 STAGE EP (POLY)", 10);
+    overdub(1, -1, "track 2 STAGE EP (POLY)", 5);
+    overdub(1, -1, "track 2 STAGE EP (POLY)", 7);
     printf("hold: %d failed\n", fails);
     return fails;
 }

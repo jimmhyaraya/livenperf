@@ -57,6 +57,7 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #if FELUCCA_ARRANGER
 #include "../firmware/src/arranger.c"
 #endif
+#include "../firmware/src/lnp_vel.h"               /* (LIVEnPERF 1.1: GLO > VELO, read by seq.c) */
 #include "../firmware/src/seq.c"
 #define inst (trk[0])                   /* the single-part renders below: part 1 */
 
@@ -236,7 +237,7 @@ static int tracks_demo(const char *dir, const char *name, uint32_t solo)
     host_tracks_init();
     song.g[G_BPM] = 120;
     host_preset(t1, 0, 4);
-    host_preset(t2, 1, 5);
+    host_preset(t2, ENGI_TINE, 1);   /* (LIVEnPERF 1.1: TINE SUITCASE, was DIGITAL AFRO KEYS) */
     host_preset(t3, 3, 0);
     for (i = 0; i < 16u; i++) {
         uint8_t n = ACID[i];

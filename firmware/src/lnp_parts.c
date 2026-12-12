@@ -350,6 +350,32 @@ UI_SMALL static void lnp_drlink(void)
         last[i] = *g;
     }
 }
+/* (1.1, Jim 2026-12-11) what a song keeps of a sound of its own: the mix; the rest, the arpeggiator too (Jim
+ * 2026-12-12, C), is its preset's or its USER sound's, as they are now (lnp_sound_put) */
+UI_SMALL static int lnp_song_prm(uint32_t i)
+{
+    return i == P_LEVEL || i == P_PAN || i == P_MUTE;
+}
+/* (1.1, Jim 2026-12-12) a song's sound brings its own arp: not the one running before (SLOOP 2.7 keeps an arp turned
+ * on across sounds, KBD HOLD too: apply_preset_to, up_load_to) */
+/* ... but a sound on the song's PAT (MODE PAT, its notes the song's: lnp_pat_to) keeps the song's arp with them */
+UI_SMALL static int lnp_song_arp(uint32_t i, const int16_t *p)
+{
+    return arp_param(i) && p[P_AMODE] == AM_PAT;
+}
+UI_SMALL static void lnp_arp_own(track_t *t)
+{
+    fm1_irq_off();
+    t->p[P_AMODE] = 0, t->p[P_AHOLD] = 0;
+    fm1_irq_on();
+}
+/* (1.1, Auditor A1) the tracks lnp_smp_fb put on TINE EP for a SAMPLE sound without its set: while they stay on it, a
+ * save keeps the SAMPLE sound (nor is it "unsaved"), its set can still come */
+static uint8_t lnp_smp_sub, lnp_smp_cap;           /* (lnp_smp_cap: lnp_capture's, a track into its own sound) */
+UI_SMALL static int lnp_smp_subbed(uint32_t t)
+{
+    return t < NPART && ((lnp_smp_sub >> t) & 1u) && trk[t].eng_req == ENGI_FM6 && !trk[t].preset;
+}
 /* track t's sound -> d (the mute is the scene's: d keeps its own, 0 when d was empty) */
 UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
 {
@@ -357,6 +383,16 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
     char nm[13];
     uint32_t j;
     int16_t mute = d->kind != LNP_SND_EMPTY ? d->p[P_MUTE] : 0;
+    lnp_snd_t o = *d;
+    if (lnp_smp_cap && o.kind == LNP_SND_PART && o.engine == ENGI_SAMPLE && lnp_smp_subbed(t)) {
+        for (j = 0; j < P_COUNT; j++)                    /* (the SAMPLE sound as stored, the song's own values now) */
+            if (lnp_song_prm(j) && j != P_MUTE)
+                d->p[j] = trk[t].p[j];
+        for (j = 0; j < 3u; j++)
+            if ((lnp_ovr >> (t + 3u * j)) & 1u)
+                d->p[LNP_OVR_P[j]] = lnp_keep[t][j];
+        return;
+    }
     if (t == TRK_DRUM)
         lnp_drlink();
     trk_short_name(t, nm);
@@ -373,6 +409,14 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
         if ((lnp_ovr >> (t + 3u * j)) & 1u)
             d->p[LNP_OVR_P[j]] = lnp_keep[t][j];
     d->p[P_MUTE] = mute;
+    if (o.kind == LNP_SND_PART && d->kind == LNP_SND_PART && o.engine == d->engine && o.preset == d->preset &&
+        o.user == d->user) {                             /* (1.1, Jim 2026-12-11: a song's sound is its preset or USER
+                                                          * sound; an edit of it not kept, nor "unsaved": the values */
+        int pat = d->p[P_AMODE] == AM_PAT;               /* stored stay, but the song's own: lnp_song_prm, its PAT) */
+        for (j = 0; j < P_COUNT; j++)
+            if (!lnp_song_prm(j) && !(pat && arp_param(j)))
+                d->p[j] = o.p[j];
+    }
 }
 
 /* 6.3: track t's PAT notes -> song s's sound n, and back (a v1 song, or no sound: none). 0.9: the bank pattern the
@@ -506,10 +550,11 @@ UI_SMALL static int lnp_pats_unsaved(void)               /* a PAT the song's sav
     return 0;
 }
 
-/* SOUNDS: KNOB 1 heard as it browses, for a while (Jim, 2026-12-04): the track is given back on leaving the page or
- * before anything is stored; TO keeps what is heard. Dropped, not given back, when the song or the part changed. */
+/* SOUNDS: KNOB 1 heard as it browses (Jim, 2026-12-04): the track is given back before anything is stored (STORE keeps
+ * what the track had); TO keeps what is heard. Dropped, not given back, when the song or the part changed. (1.2, Jim on
+ * the Elite: leaving the page or KNOB 2 keeps it too, the sound on that track: lnp_pv_keep; before, given back) */
 static struct {
-    uint8_t on, trk, cur, scn, tsnd, user, plen, hush, eng, preset, pref;
+    uint8_t on, trk, cur, scn, tsnd, user, plen, hush, eng, preset, pref, snd;
     int16_t p[P_COUNT];
     uint8_t pat[ARP_PATN];
 } lnp_pv;
@@ -545,6 +590,16 @@ UI_SMALL static void lnp_pv_end(int give_back)
     }
     if (t == TSEL)
         sync_reload = 1;
+}
+UI_SMALL static void lnp_pv_keep(void)                   /* (1.2) the sound heard stays: that track's sound now */
+{
+    if (lnp_pv.on && lnp_cur == lnp_pv.cur && lnp_scene == lnp_pv.scn) {
+        if (lnp_pv.trk == TRK_DRUM)
+            lnp_drum_snd = lnp_pv.snd;
+        else if (lnp_pv.trk < NPART)
+            lnp_tsnd[lnp_pv.trk] = lnp_pv.snd;
+    }
+    lnp_pv_end(0);
 }
 
 /* a song stored with fewer parameters (np, before 0.6's P_AT) -> today's, every sound (by count, as up_params; one
@@ -585,19 +640,23 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
     s->root = (uint8_t)trk[0].p[P_ROOT];
     s->scale = (uint8_t)trk[0].p[P_SCALE];
     s->sig = lnp_sig_now < LNP_NSIG ? lnp_sig_now : 0u;
+    s->rsv0[0] = (uint8_t)lnp_entm, s->rsv0[1] = (uint8_t)(lnp_entm >> 8);   /* (1.1: ENTRY) */
     s->bpm = song.g[G_BPM];
     s->swing = song.g[G_SWING];
+    lnp_smp_cap = 1;
     for (i = 0; i < NPART; i++)                          /* each track into the sound it came from (phase 3: the */
         if (lnp_tsnd[i] < LNP_SND) {                     /* others, and the silent tracks, stay as stored) */
             lnp_snd_from(&s->snd[lnp_tsnd[i]], i);
             lnp_pat_from(s, lnp_tsnd[i], i);
         }
+    lnp_smp_cap = 0;
     lnp_snd_from(&s->snd[lnp_drum_snd % LNP_SND], TRK_DRUM);
     (void)j;
 }
 
 /* a song's sound into track t: engine, every value (its pattern parameters stay the track's: the sequencer is not
  * the song's), as up_load_to does it (the old sound fades, the ISR never sees half a sound) */
+static int lnp_fac_live(uint32_t *e, uint32_t *p);
 UI_SMALL static int lnp_sound_put(track_t *t, uint32_t np, const lnp_snd_t *d, int cut)   /* (1.1: 1, a synth sound put) */
 {
     int16_t v[P_COUNT];
@@ -623,6 +682,29 @@ UI_SMALL static int lnp_sound_put(track_t *t, uint32_t np, const lnp_snd_t *d, i
     }
     if (d->kind != LNP_SND_PART || d->engine >= NENGINES)
         return 0;
+    {   /* (1.1, Jim 2026-12-11) the sound by reference: its USER sound, or its factory preset (a retired engine's: the
+         * sound it is now), as they are now; the song's own on it (lnp_song_prm). Neither there: the values stored */
+        uint32_t e = d->engine, pi = d->preset;
+        int u = d->user && d->user <= UP_SLOTS && up_used(d->user - 1u);
+        if (!d->user)
+            lnp_fac_live(&e, &pi);
+        if (u || (!d->user && pi < ENGINES[e]->npresets)) {
+            lnp_arp_own(t);
+            if (u) {
+                up_load_to(t, d->user - 1u);
+            } else {
+                if (e != t->eng_req)
+                    set_engine_of(t, e);
+                apply_preset_to(t, pi);
+            }
+            fm1_irq_off();
+            for (i = 0; i < P_COUNT && np >= 8u && np <= UP_PMAX; i++)
+                if ((lnp_song_prm(i) || lnp_song_arp(i, d->p)) && i < np - 8u)
+                    t->p[i] = (int16_t)clamp(d->p[i], TP[i].min, TP[i].max);
+            fm1_irq_on();
+            return 1;
+        }
+    }
     {
         up_rec_t r;                                      /* (up_values: mapped by count and clamped for the engine) */
         memset(&r, 0, sizeof r);
@@ -659,6 +741,91 @@ UI_SMALL static void lnp_sound_to(track_t *t, const lnp_song_t *s, const lnp_snd
         lnp_pat_to(trk_index(t), s, (uint32_t)(d - s->snd));
 }
 
+/* (LIVEnPERF 1.1, Jim 2026-12-11: DIGITAL and GRAIN retired, LOFI + TRIO = CHIP) a factory sound of a retired engine
+ * as it is now: TRIO's are CHIP's from CHIP_TRIO0 on, as they were; DIGITAL's and GRAIN's the nearest sound of another
+ * engine (by their order in the old tables; Jim: DIGITAL to FM6, GRAIN to SAMPLE, or the nearest). 1: it moved */
+typedef struct {
+    uint8_t e;
+    char n[11];
+} lnp_near_t;
+static const lnp_near_t LNP_NEAR_DIG[] = {
+    {ENGI_TINE, "STAGE EP"}, {ENGI_FM6, "TINE EP"}, {ENGI_TINE, "REED EP"}, {ENGI_CLAV, "FUNK CLAV"},
+    {ENGI_TINE, "BELL EP"}, {ENGI_TINE, "SUITCASE"}, {ENGI_FM6, "GLASS BELL"}, {ENGI_FM6, "GLASS BELL"},
+    {ENGI_PHYS, "MODAL BAR"}, {ENGI_PHYS, "THUMB PNO"}, {ENGI_FM6, "GLASS BELL"}, {ENGI_FM6, "SOFT PAD"},
+    {ENGI_FM6, "ROUND BASS"}, {ENGI_PHYS, "STEEL PAN"}, {ENGI_PHYS, "VIBRA BAR"}, {ENGI_FM6, "GLASS BELL"},
+    {ENGI_FM6, "WOOD BARS"}, {ENGI_PHYS, "PHYS HARP"}, {ENGI_PHYS, "PLUCK BASS"}, {ENGI_PHYS, "CHIMES"},
+    {ENGI_FM6, "NYLON PICK"}, {ENGI_FM6, "TINE EP"},
+};   /* RHODES, DX RHODES, WURLI, CLAV, M1 PIANO, AFRO KEYS, TRAP BELL, MUSIC BOX, MARIMBA, KALIMBA, PLUGG BELL,
+      * GLASS PAD, FM BASS, STEEL DRUM, GLOCKEN, CELESTA, XYLOPHONE, HARP, BASS GTR, TUBE BELL, FM PLUCK, FM GRAND */
+static const lnp_near_t LNP_NEAR_GRN[] = {
+    {ENGI_SAMPLE, "LOFI KEYS"}, {ENGI_PHYS, "VIBRA BAR"}, {ENGI_SAMPLE, "LOFI FLUTE"}, {ENGI_STRINGS, "BIG STRING"},
+    {ENGI_DCO, "DCO PAD"}, {ENGI_PHYS, "TANPURA"}, {ENGI_SAMPLE, "GRAND PNO"}, {ENGI_SAMPLE, "HORN STAB"},
+};   /* LOFI CLOUD, VIBE HAZE, FLUTE DUST, STR CLOUD, SHIMMER, DRONE, PNO FREEZE, HORN CLOUD */
+UI_SMALL static uint32_t lnp_preset_named(uint32_t e, const char *n)
+{
+    uint32_t p;
+    for (p = 0; p < ENGINES[e]->npresets; p++)
+        if (str_eq(ENGINES[e]->presets[p].name, n))
+            return p;
+    return 0;
+}
+UI_SMALL static int lnp_fac_live(uint32_t *e, uint32_t *p)
+{
+    const lnp_near_t *m = 0;
+    if (*e == ENGI_TRIO) {
+        *e = ENGI_CHIP;
+        *p = *p < ENG_TRIO.npresets ? *p + CHIP_TRIO0 : 0u;
+        return 1;
+    }
+    if (*e == ENGI_DIGITAL)
+        m = *p < NELEM(LNP_NEAR_DIG) ? &LNP_NEAR_DIG[*p] : 0;
+    else if (*e == ENGI_GRAIN)
+        m = *p < NELEM(LNP_NEAR_GRN) ? &LNP_NEAR_GRN[*p] : 0;
+    else
+        return 0;
+    *e = m ? m->e : eng_live(*e);
+    *p = m ? lnp_preset_named(*e, m->n) : 0u;
+    return 1;
+}
+/* a part whose sound names a retired engine (a song, a USER sound, the last session, the editor...): TRIO's values
+ * into CHIP's order, the same sound; DIGITAL's and GRAIN's the nearest factory sound (a USER one: the engine's first),
+ * said once. From the main loop (lnp_poll), as lnp_smp_fb */
+UI_SMALL static void lnp_retired(void)
+{
+    uint32_t tr, e, p, i;
+    char b[24];
+    for (tr = 0; tr < NPART; tr++) {
+        track_t *t = &trk[tr];
+        int16_t q[8];
+        e = t->eng_req % NENGINES;
+        if (!ENG_HIDDEN(e))
+            continue;
+        if (e == ENGI_TRIO) {
+            for (i = 0; i < 8u; i++)
+                q[i] = t->p[P_E0 + i];
+            fm1_irq_off();
+            t->p[P_E0] = (int16_t)(CHIP_SID + (q[4] & 3));   /* CHIP: SID + TRIO's MODE */
+            t->p[P_E1] = q[0], t->p[P_E2] = q[1], t->p[P_E3] = q[2], t->p[P_E4] = q[3];
+            t->eng_req = ENGI_CHIP;
+            t->preset = (uint8_t)(t->preset < ENG_TRIO.npresets ? t->preset + CHIP_TRIO0 : 0u);
+            fm1_irq_on();
+            if (t == TSEL)
+                sync_reload = 1;
+            continue;
+        }
+        p = t->user ? 0xFFu : t->preset;
+        i = e;                                           /* (the retired one, said) */
+        if (!lnp_fac_live(&e, &p) || p == 0xFFu)
+            e = eng_live(e), p = 0;
+        set_engine_of(t, e);
+        apply_preset_to(t, p);
+        str_cpy(b, ENGINES[e]->presets[p % ENGINES[e]->npresets].name, 12);
+        str_cpy(b + str_len(b), i == ENGI_DIGITAL ? " (WAS DIGITAL)" : " (WAS GRAIN)", 15);
+        ui_message(b);
+        ui.msg_t = 120;
+    }
+}
+
 /* (0.7) song s's sound n, 0..15: its kind (a reference: a synth sound while its preset or user slot is there) */
 UI_SMALL static uint32_t lnp_snd_kind(const lnp_song_t *s, uint32_t n)
 {
@@ -668,8 +835,11 @@ UI_SMALL static uint32_t lnp_snd_kind(const lnp_song_t *s, uint32_t n)
     if (n >= LNP_SNDS || s->ver != LNP_VER)
         return LNP_SND_EMPTY;
     r = &s->ref[n - LNP_SND];
-    if (r->kind == LNP_REF_FAC)
-        return r->a < NENGINES && r->b < ENGINES[r->a]->npresets ? LNP_SND_PART : LNP_SND_EMPTY;
+    if (r->kind == LNP_REF_FAC) {
+        uint32_t e = r->a, p = r->b;
+        lnp_fac_live(&e, &p);                            /* (1.1: a retired engine's: the sound it is now) */
+        return e < NENGINES && p < ENGINES[e]->npresets ? LNP_SND_PART : LNP_SND_EMPTY;
+    }
     return r->kind == LNP_REF_USR && up_used(r->a) ? LNP_SND_PART : LNP_SND_EMPTY;
 }
 /* song s's sound n into track t (a reference: its preset or user sound, as PRESETS loads it) */
@@ -688,19 +858,24 @@ UI_SMALL static void lnp_smp_fb(void)
     uint32_t tr;
     char b[24];
     for (tr = 0; tr < NPART; tr++) {
+        int ed;
+        if (!lnp_smp_subbed(tr))
+            lnp_smp_sub &= (uint8_t)~(1u << tr);         /* (another sound picked since: a save keeps that one) */
         if (!lnp_smp_out(&trk[tr])) {
             lnp_smp_warned &= (uint8_t)~(1u << tr);
             continue;
         }
-        if (tr == song.sel && !ui.home && cur_page()->fam == FAM_EDIT && (lnp_smp_warned & (1u << tr)))
+        ed = tr == song.sel && ((!ui.home && cur_page()->fam == FAM_EDIT) || lnp_ed_on);   /* (1.1: the web
+                                                          * editor on it too: its SET kept, Web Developer) */
+        if (ed && (lnp_smp_warned & (1u << tr)))
             continue;
         str_cpy(b, SMP_SET_NAMES[(uint32_t)trk[tr].p[P_E0] % SMP_NSETS], 9);
         str_cpy(b + str_len(b), " NOT INSTALLED", 15);
         ui_message(b);
         ui.msg_t = 120;
         lnp_smp_warned |= (uint8_t)(1u << tr);
-        if (!(tr == song.sel && !ui.home && cur_page()->fam == FAM_EDIT))
-            set_engine_of(&trk[tr], ENGI_FM6);          /* (its first preset: TINE EP) */
+        if (!ed)
+            set_engine_of(&trk[tr], ENGI_FM6), lnp_smp_sub |= (uint8_t)(1u << tr);   /* (its first preset: TINE EP) */
     }
 }
 UI_SMALL static void lnp_snd_to(track_t *t, const lnp_song_t *s, uint32_t n, int cut)
@@ -713,13 +888,18 @@ UI_SMALL static void lnp_snd_to(track_t *t, const lnp_song_t *s, uint32_t n, int
     if (is_drum(t) || lnp_snd_kind(s, n) != LNP_SND_PART)
         return;
     r = &s->ref[n - LNP_SND];
+    lnp_arp_own(t);
     if (r->kind == LNP_REF_USR) {
         up_load_to(t, r->a);
         return;
     }
-    if (r->a != t->eng_req)
-        set_engine_of(t, r->a);
-    apply_preset_to(t, r->b);
+    {
+        uint32_t e = r->a, p = r->b;
+        lnp_fac_live(&e, &p);                            /* (1.1: a retired engine's: the sound it is now) */
+        if (e != t->eng_req)
+            set_engine_of(t, e);
+        apply_preset_to(t, p);
+    }
 }
 
 static int lnp_unsaved(void);
@@ -766,6 +946,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     char nm[13];
     if (!lnp_used(k))
         return;
+    lnp_entm = (uint16_t)(s->rsv0[0] | s->rsv0[1] << 8);
     if (lnp_hdr_t0) {                                    /* (SONG / NAME changed less than 1.5 s ago: kept first; the same
                                                          * song too, at another place of the set: Auditor P1) */
         if (!song.playing)
@@ -934,7 +1115,16 @@ static const char *const LNP_SCOLN[8] = {"BLUE", "GREEN", "YELLW", "ORANG", "RED
 UI_SMALL static uint32_t lnp_scn_col(uint32_t n)           /* scene n's colour, 0..7 */
 {
     uint32_t c = n < LNP_SCN ? lnp_scn[n].col & 15u : 0u;   /* (bit 7: FILL, v0.3) */
-    return c >= 1u && c <= 8u ? c - 1u : n % 8u;
+    return c >= 1u && c <= 8u ? c - 1u : n || lnp_parts_on ? n % 8u : lnp_cur != LNP_NONE ? lnp_cur % 8u : 0u;   /* (1.1, Jim: a song */
+}                                                          /* without a colour of its own, parts hidden: by its place) */
+/* (1.1) song k's colour (its PART 1's, as kept with the set), 0..7, without loading it */
+UI_SMALL static uint32_t lnp_song_col(uint32_t k)
+{
+    uint32_t c;
+    if (k == lnp_cur)
+        return lnp_scn_col(0);
+    c = lnp_setobj_xip && k < LNP_SONGS && lnp_setobj_xip->scn[k][0].used == LNP_SCN_USED ? lnp_setobj_xip->scn[k][0].col & 15u : 0u;
+    return c >= 1u && c <= 8u ? c - 1u : k % 8u;
 }
 /* scene n's name (b holds 7; spaces at the end dropped), 0 when it has none */
 UI_SMALL static uint32_t lnp_scn_name(uint32_t n, char *b)
@@ -1034,8 +1224,8 @@ static void lnp_snd_label(char *b, uint32_t k, uint32_t n);
 #define LNP_ATUN 1                                       /* (the host tests: 0, tests/hostsim.c) */
 #endif
 #if LNP_ATUN
-static const char *const LNP_ATUN_SND[LNP_SNDS] = {"TINE EP", "M1 PIANO",   /* (1.1: no sample in the template) */ "SOUL ORGAN", "WARM PAD", "SUB BASS",
-    "SYNC LEAD", 0, "BRASS SECT", "CZ STRING", "FM BASS", "ACID 303", "CHOIR AAH", "80S POLY", "SHIMMER", "NYLON GTR",
+static const char *const LNP_ATUN_SND[LNP_SNDS] = {"TINE EP", "STAGE EP",   /* (1.1: no sample in the template) */ "SOUL ORGAN", "WARM PAD", "SUB BASS",
+    "SYNC LEAD", 0, "BRASS SECT", "PD STRING", "MINI BASS", "ACID SAW", "CHOIR AAH", "80S POLY", "BIG STRING", "NYLON GTR",
     "8BIT ARP"};
 UI_SMALL static void lnp_atun(void)
 {
@@ -1081,6 +1271,53 @@ UI_SMALL static void lnp_atun(void)
     lnp_cur = LNP_NONE;
 }
 #endif
+/* the loaded song's sound n onto track ti, now */
+UI_SMALL static void lnp_snd_on(uint32_t ti, uint32_t n)
+{
+    const lnp_song_t *s = lnp_song(lnp_cur);
+    track_t *t = &trk[ti % NTRK];
+    lnp_snd_to(t, s, n, 0);
+    if (is_drum(t)) {
+        lnp_drum_snd = (uint8_t)n;
+    } else {
+        lnp_tsnd[ti] = (uint8_t)n;
+        t->p[P_MUTE] = 0;
+        lnp_hush &= (uint8_t)~(1u << ti);                /* (a track a scene silenced: playing again) */
+    }
+}
+/* (1.2, Jim on the Elite) sound n plays SAMPLE from a set not installed (lnp_smp_fb: it would be FM6 TINE EP, as sound
+ * 1 often is): SOUND -/+ passes it, not a tap spent on it */
+UI_SMALL static int lnp_snd_noset(const lnp_song_t *s, uint32_t n)
+{
+    uint32_t e, p, si;
+    const up_rec_t *r = 0;
+    if (!lnp_smp_fb_on || n >= LNP_SNDS || lnp_snd_kind(s, n) != LNP_SND_PART)
+        return 0;
+    if (n < LNP_SND) {
+        const lnp_snd_t *d = &s->snd[n];
+        if (d->user && d->user <= UP_SLOTS && up_used(d->user - 1u))
+            r = up_rec(d->user - 1u);
+        e = d->engine, p = d->preset;
+        if (!r && !d->user)
+            lnp_fac_live(&e, &p);
+        si = r ? 0u : !d->user && p < ENGINES[e % NENGINES]->npresets ? (uint32_t)ENGINES[e % NENGINES]->presets[p].e[0] :
+             s->np >= 8u && s->np <= UP_PMAX ? (uint32_t)d->p[s->np - 8u] : 0xFFu;
+    } else {
+        const lnp_ref_t *f = &s->ref[n - LNP_SND];
+        if (f->kind == LNP_REF_USR) {
+            if (f->a >= UP_SLOTS || !up_used(f->a))
+                return 0;
+            r = up_rec(f->a);
+        }
+        e = f->a, p = f->b;
+        if (!r)
+            lnp_fac_live(&e, &p);
+        si = r || p >= ENGINES[e % NENGINES]->npresets ? 0xFFu : (uint32_t)ENGINES[e % NENGINES]->presets[p].e[0];
+    }
+    if (r)
+        e = r->engine, si = r->np >= 8u && r->np <= UP_PMAX ? (uint32_t)r->p[r->np - 8u] : 0xFFu;
+    return ENGINES[e % NENGINES] == &ENG_SAMPLE && si < SMP_NSETS && smp_res(si) >= SMP_NALL;
+}
 UI_SMALL static int lnp_snd_pick(uint32_t n)
 {
     const lnp_song_t *s;
@@ -1091,25 +1328,37 @@ UI_SMALL static int lnp_snd_pick(uint32_t n)
     s = lnp_song(lnp_cur);
     if (lnp_snd_kind(s, n) == LNP_SND_EMPTY || drum != (lnp_snd_kind(s, n) == LNP_SND_DRUM))
         return 0;
-    lnp_snd_to(TSEL, s, n, 0);
-    if (drum) {
-        lnp_drum_snd = (uint8_t)n;
-    } else {
-        lnp_tsnd[song.sel] = (uint8_t)n;
-        TSEL->p[P_MUTE] = 0;
-        lnp_hush &= (uint8_t)~(1u << song.sel);          /* (a track a scene silenced: playing again) */
-    }
     lnp_snd_label(nm, lnp_cur, n);
-    ui_say("SOUND ", nm);
+    lnp_snd_on(song.sel, n);
+    if (lnp_smp_out(&trk[song.sel % NTRK]))
+        lnp_smp_fb();                                    /* (1.2: its set not installed: the warning at once, not */
+    else                                                 /* the name and then the warning, Jim) */
+        ui_say("SOUND ", nm);
     return 1;
 }
+#if defined(BOARD_SMK37) && BOARD_SMK37
+/* (1.2) another sound of the song the selected track can take (SONG+TRACKS: SOUND - / + lit only then) */
+UI_SMALL static int lnp_snd_other(void)
+{
+    const lnp_song_t *s = lnp_cur != LNP_NONE ? lnp_song(lnp_cur) : 0;
+    uint32_t drum = is_drum(TSEL) != 0, cur = drum ? lnp_drum_snd : lnp_tsnd[song.sel % 3u], n, k;
+    for (n = 0; s && n < LNP_SNDS; n++)
+        if (n != cur && (k = lnp_snd_kind(s, n)) != LNP_SND_EMPTY && drum == (k == LNP_SND_DRUM) && !lnp_snd_noset(s, n))
+            return 1;
+    return 0;
+}
+#endif
 UI_SMALL static void lnp_snd_step(int32_t d)
 {
     uint32_t cur = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u], i;
     if (cur >= LNP_SNDS)
         cur = 0;
-    for (i = 1; i < LNP_SNDS; i++)
-        if (lnp_snd_pick((uint32_t)((int32_t)cur + d * (int32_t)i + 2 * (int32_t)LNP_SNDS) % LNP_SNDS))
+    for (i = 1; i < LNP_SNDS; i++) {
+        uint32_t n = (uint32_t)((int32_t)cur + d * (int32_t)i + 2 * (int32_t)LNP_SNDS) % LNP_SNDS;
+        if (lnp_cur != LNP_NONE && lnp_snd_noset(lnp_song(lnp_cur), n))
+            continue;                                    /* (1.2: passed, Jim) */
+        if (lnp_snd_pick(n))
             return;
-    ui_message("NO OTHER SOUND");
+    }
+    ui_message(is_drum(TSEL) ? "NO OTHER DRUM SOUND" : "NO OTHER SOUND");
 }

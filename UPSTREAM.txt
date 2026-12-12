@@ -63,6 +63,7 @@ seq.c         (after ly_lock)     #include "lnp_seq.h"          the sequencer's 
 seq.c         layer_buttons       & ~lnp_ly_mask()              layers whose hold is off only tap (UX v0.2)
 seq.c         arp_list            lnp_on_arp_list()             ARP PAT: the recorded notes (6.3)
 seq.c         arp_tick            lnp_on_arp_tick()             ARP PAT: notes, ties and rests on the grid
+seq.c         arp_tick            lnp_on_arp_new()              ENTRY ON THE 1: a chord's arp waits for the 1 (1.2)
 seq.c         input_on            lnp_on_input()                PAT recording; HOLD TGL (6.2)
 seq.c         key_down            lnp_on_key_down()             LINK: the linked tracks play too (6.4)
 seq.c         key_up              lnp_on_key_up()               LINK: their notes end
@@ -89,6 +90,8 @@ ui.c          pc_poll             LNP_KIT_OFF()                 USR4 / USR3+4 ou
 editor.c      ed_handle           lnp_on_ed_cmd()               STATS / STATS_CLR (96, 97): the unit's counters
 editor.c      ED_INFO             lnp_on_ed_info()              INFO: LIVEnPERF, its contract, the formats
 editor.c      ED_BK_IDS           LNP_BK_IDS                    the backup lists 40..49 too
+editor.c      ed_w.on (2 places)  lnp_ed_on                     (1.1) the editor WATCHes: a SAMPLE sound without its
+                                                                set keeps its engine on the selected track (lnp_smp_fb)
 editor.c      ed_bk_obj           lnp_on_bk_obj()               40..49: read where they are stored
 editor.c      ed_backup (LIST)    lnp_on_bk_list()              what waits to be saved, first (stopped, no Show)
 editor.c      ed_backup (GET)     lnp_on_bk_get()               the snapshot of 0 kept while the editor reads (3 s)
@@ -349,16 +352,71 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (1.1, Jim 2026-12-11) LADDER, the first classic engine (eng_ladder.c, own): appended as engine 12 (core.h NENGINES 13,
   ENGI_LADDER; ENGI_SLICE 13), engines.c ENGINES[], params.c N_ENGNAME, voice.c unison_spread (ladder_spread), ui.c
   BANK (its three presets).
+- (1.1, Jim 2026-12-11) usb.c: the app's USB names are LIVEnPERF's: manufacturer "LIVEnPERF" (was Hügelton
+  Instruments), product LNP_USB_NAME "LIVEnPERF FM-1" / "LIVEnPERF " SMK_MODEL (was "Felucca" on every unit), made by
+  usb_str when the host asks; bcdDevice 4.xx (USB_BCD_MAJ; 3.xx before: hosts cache the names per version). VID:PID
+  1209:0001 kept. The update loader keeps Felucca's names and 3.xx. tests/uac_test.c checks both strings.
+- (1.1, Jim 2026-12-11) the classic engines POLYMOD, DCO, ACID, STRINGS, TINE, CLAV (eng_polymod.c .. eng_clav.c,
+  eng_bbd.c, own): appended as engines 13 .. 18 (core.h NENGINES 19, ENGI_POLYMOD .. ENGI_CLAV; ENGI_SLICE 19).
+  core.h engine_t gains two optional hooks at its end: spread (UNISON's start phases; voice.c unison_spread calls it
+  after its own list) and post (the part's block after its voices: chorus, ensemble, tremolo; voice.c track_render
+  calls it when a voice sounded). engines.c eng_arena_t gains bbd (the delay line). eng_ladder.c: lad_gk, lad_tpt,
+  lad4 (the 4-pole shared with POLYMOD, DCO, ACID). params.c N_ENGNAME, ui.c BANK, preset_trim.h rows 13 .. 18,
+  seq.c cc74_slot (their cutoff or tone for CC 74), icons.c engine_icon.
+- (1.1, Jim 2026-12-11) LOFI + TRIO = CHIP, DIGITAL and GRAIN retired (eng_chip.c, own): CHIP takes LOFI's number
+  (3) and plays LOFI's code or TRIO's (eng_trio.c trio_render reads its values through TRIO_P, engines.c: CHIP's view
+  in TRIO's order); LOFI's and TRIO's presets are CHIP's, TRIO's from 8 (the same samples: tests/lnp_chip_test.c,
+  the goldens). The stores keep engine numbers, so the places stay: 1 and 8 an empty engine (ENG_RETIRED), 6 ENG_TRIO;
+  never offered (core.h ENG_HIDDEN: ui_input.c KNOB 2, lnp_pages.c the library filter, editor.c ED_INFO names "-",
+  params.c N_ENGNAME, ui.c set_engine_of through engines.c eng_live). A part on one (any way it came) is moved by
+  lnp_parts.c lnp_retired from the main loop: TRIO's values into CHIP's order, the same sound; DIGITAL's and GRAIN's
+  factory sounds the nearest one (LNP_NEAR_DIG, LNP_NEAR_GRN), a USER one the engine's first, said on screen. A song's
+  factory reference resolves the same way (lnp_fac_live). eng_digital.c and eng_grain.c are gone (Felucca's; SLOOP's
+  arena member gr_part_t with them); voice.c voice_start keeps CHIP's states as LOFI's / TRIO's; ui.c BANK, TRK_DEF
+  (T2: TINE STAGE EP, was DIGITAL RHODES), preset_trim.h (CHIP's row: LOFI's and TRIO's trims), icons.c (CHIP).
+  Retired with them: seq.c cc74_slot's LOFI / TRIO rows (CHIP: the track FILTER on CC 74).
+- (1.1, Jim 2026-12-11) INIT, the engine as it starts: one preset appended to every engine's table but FM6's
+  (eng_analog.c, eng_phase.c, eng_formant.c, eng_drawbar.c, eng_phys.c, eng_noise.c; SAMPLE's from
+  tools/gen_samples.py), levelled (tools/level_presets.py takes a preset name too). ui.c BANK: 1.0.1's order kept
+  (it numbers the favourites and Program Change), retired entries BK_GONE (their nearest sound), the new ones
+  appended, the INITs last; the list is built in bank_resolve (the INITs first, then by kind); Program Change keeps
+  BANK's numbers without the INITs. SOUND INIT (ui_input.c G_INITSND, lnp_pages.c) loads the INIT preset (ui.c
+  sound_init). USER's NEW SOUND (lnp_pages.c, lnp_ui.c): an empty slot, KNOB 2 the engine, EDIT (shown NEW) its INIT.
+- (1.1, Jim 2026-12-11) GLO > VELO, one velocity curve (lnp_vel.h, own: CURVE LINEAR / SOFT / HARD / S / FIXED, MIN,
+  MAX): felucca.c includes it before seq.c (tests/hostsim.c too); seq.c key_vel and ext_keys_block take vel_map in
+  place of smk_vel.h's vel_apply (the SMK-37's keys and pads), and the MIDI input loop maps a note-on's velocity
+  before a track or the drums get it (both units). Kept in the settings' side record: ui.c side_rec_t vel[4]
+  (side_fill / side_take), project.c's size check 80 -> 84. The SMK-37's 0.9 KEY VELOCITY (lnp_song.c, the set's
+  ext[7]) is read while the side record has none, and still written as the nearest old mode. Its page: params.c
+  GR_LVEL after PLAY; SETUP's KNOB 2 (the SMK-37's VELO) is empty now.
+- (1.1, Jim 2026-12-11) GLO > SETUP NAMES, SONGS or BANKS (lnp_names.h, own): gfx.c includes it, and cv_text and
+  text_w draw lnp_names(s) in place of s (with BANKS: SONG, SONGS, SETLIST, S01 said BANK, BANKS, LIST, B01; a text
+  starting with \1 as it is). Kept in the settings' side record: ui.c side_rec_t lnx[4] (side_fill / side_take),
+  project.c's size check 84 -> 88; SETUP's KNOB 2 sets it.
+- (1.2, Jim 2026-12-12) FM6 follows the velocity (tools/velocity_engines.py: 2.4 dB from 40 to 127, the others ~17):
+  fm6_core.c fm6_note_init takes the carriers (eng_fm6.c fm6_note_on passes fm6_carriers of the part's algorithm)
+  and a carrier's velocity sensitivity is at least LNP_FM6_KVS (5 with the SMK-37's velocity squared, 3 on the
+  FM-1). The presets levelled again without the master's limiter (tests/preset_level.c "quiet", level_presets.py):
+  44 trims had climbed to +23 against it. The INITs levelled as held chords (they pressed the limiter in chords).
+- (1.2, Jim 2026-12-12) GLO > VELO, a curve per engine and the drums' (lnp_vel.h, own: vel_c / vel_lo / vel_hi, vel_ed
+  the page's, vel_eng / vel_map_t): seq.c key_vel, ext_keys_block and the MIDI input loop map by the track's engine
+  (vel_map_t, marked); ui.c side_rec_t vel2[68] (side_fill / side_take), project.c's size check 88 -> 156. KNOB 4
+  picks the engine (lnp_pages.c), the page opens on the selected track's (lnp_vel_poll, lnp_midi.c). The SMK-37's
+  factory: HARD, a MIN per engine (tools/velocity_engines.py); its 1.1 curve and 0.9 KEY VELOCITY no longer read.
+- (1.2.1, Jim 2026-12-12) NAMES = BANKS: on the setlist's level the banks' list (SONGS) first. ui_draw.c page_pos walks
+  the pages through lnp_pg_ord (lnp_ui.c, own; lnp_ui.h declares it), as lnp_page_walk does; SAVE on STAGE and HOME
+  from the song's level open the level with lnp_open_lv1 (lnp_stage.c).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
 Felucca (Leo Kuroshita / Hugelton Instruments; ported into SLOOP from Felucca 1.0 to 1.6.1, see SLOOP's README),
 as SLOOP 2.8.5 left it:
-  audio.c console.c core.h drums.c dsp.c editor.c editor_fm6.c eng_analog.c eng_digital.c eng_drawbar.c eng_fm6.c
-  eng_formant.c eng_grain.c eng_lofi.c eng_noise.c eng_phase.c eng_phys.c eng_sample.c eng_slice.c eng_trio.c
+  audio.c console.c core.h drums.c dsp.c editor.c editor_fm6.c eng_analog.c eng_drawbar.c eng_fm6.c
+  eng_formant.c eng_lofi.c eng_noise.c eng_phase.c eng_phys.c eng_sample.c eng_slice.c eng_trio.c
   engines.c felucca.c fm6_bank.c fm6_core.c (Dexed / msfa, Apache-2.0) fx.c gfx.c icons.c lcd.c libc.c main.c
   midi_uart.c ota.c panel.c params.c phys_dsp.c phys_symp.c project.c seq.c slicer.c storage.c ui.c ui_draw.c
   ui_input.c ui_menu.c upreset.c usb.c voice.c; firmware/hal/ fm1_*.h, fm1_isr.S, fm1_vec.S
+  (eng_digital.c, eng_grain.c: removed in LIVEnPERF 1.1, section 4)
 SLOOP's own (2.x):
   arranger.c arranger.h arranger_scene.c bootguard.h drum_synth.c editor_dsyn.c (2.5) editor_live.c (2.7)
   fm1_flash_id.h preset_trim.h punch.c recovery.c uac_fir.h ui_layers.c ui_song.c ui_studio.c ui_vis.c (2.4)

@@ -82,6 +82,21 @@ UI_SMALL static void lnp_on_family_opened(uint32_t fam)
     if (i < NPAGES && PAGES[i].fam == fam)
         ui.page = (uint8_t)i;
 }
+/* (1.2.1, Jim 2026-12-12) with NAMES = BANKS the setlist means little: on its level the banks' list (SONGS) comes
+ * first, the setlist (LIST) second. The pages' order as SELECT and the page counter walk them: i -> the page there */
+UI_SMALL static uint32_t lnp_pg_ord(uint32_t i)
+{
+    static uint8_t a = 0xFFu, b;
+    uint32_t k;
+    if (a == 0xFFu)
+        for (a = b = 0, k = 0; k < NPAGES; k++) {
+            if (PAGES[k].graph == GR_LSET)
+                a = (uint8_t)k;
+            if (PAGES[k].graph == GR_LLIB)
+                b = (uint8_t)k;
+        }
+    return !lnp_banks || LNP_SEQ_UI ? i : i == a ? b : i == b ? a : i;
+}
 /* page_walk (LIVEnPERF; on STAGE too): SELECT within a level of the SAVE pages; TRACKS is MIX, the song's level's
  * last page, after NAME */
 UI_SMALL static int lnp_page_walk(int32_t s)
@@ -96,12 +111,13 @@ UI_SMALL static int lnp_page_walk(int32_t s)
         fam = FAM_SAVE;
     lv = trk ? 2u : lnp_level(pg);
     for (i = 0; i < NPAGES && n < 16u; i++) {
-        if (PAGES[i].fam != fam || PAGES[i].scope == SC_SONG || PAGES[i].scope == SC_DRUM || !page_shown(&PAGES[i]) ||
-            lnp_level(&PAGES[i]) != lv)
+        uint32_t o = lnp_pg_ord(i);                /* (1.2.1: BANKS, the banks' list first) */
+        if (PAGES[o].fam != fam || PAGES[o].scope == SC_SONG || PAGES[o].scope == SC_DRUM || !page_shown(&PAGES[o]) ||
+            lnp_level(&PAGES[o]) != lv)
             continue;
-        if (!trk && i == ui.page)
+        if (!trk && o == ui.page)
             cur = (int32_t)n;
-        idx[n++] = (uint8_t)i;
+        idx[n++] = (uint8_t)o;
     }
     all = n + (trk ? 1u : 0u);                     /* (LIVEnPERF: MIX is gone, Jim 2026-12-04; from TRACKS, out) */
     if (trk)
@@ -215,6 +231,13 @@ UI_SMALL static int lnp_on_columns(const page_t *pg)
     }
     return 0;
 }
+/* (1.1, Jim 2026-12-11) NEW SOUND in USER: on an empty slot KNOB 2 picks an engine (at first the track's) and EDIT
+ * (shown NEW) starts it from its INIT, then its EDIT pages; SAVE in USER stores it in that slot */
+static uint8_t lnp_new_e = 0xFFu;
+UI_SMALL static uint32_t lnp_new_eng(void)
+{
+    return lnp_new_e < NENGINES && !ENG_HIDDEN(lnp_new_e) ? lnp_new_e : eng_live(TSEL->eng_req) % NENGINES;
+}
 UI_SMALL static int lnp_on_user_cols(void)          /* USER: KNOB 4 ACTION, SAVE runs it */
 {
     if (LNP_SEQ_UI)
@@ -222,8 +245,13 @@ UI_SMALL static int lnp_on_user_cols(void)          /* USER: KNOB 4 ACTION, SAVE
     if (lnp_urn_on())                               /* (1.0) USER > NAME: POS, CHAR */
         lnp_urn_cols();
     lnp_act_cols(1);
-    if (!lnp_urn_on())
+    if (!lnp_urn_on()) {
         lnp_lib_col();                              /* (1.1) KNOB 3: TO, where */
+        if (!up_used(ui.uslot) && !is_drum(TSEL))  /* (1.1) KNOB 2: NEW SOUND's engine, on an empty slot */
+            draw_column(1, "NEW", ENGINES[lnp_new_eng()]->name, "", VAL(1u), -1, engine_icon(ENGINES[lnp_new_eng()]->name));
+        else
+            draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
+    }
     return 1;
 }
 UI_SMALL static int lnp_on_user_graph(void)         /* (1.0) USER > NAME: the name under edit in place of the list */

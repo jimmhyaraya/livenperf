@@ -185,6 +185,11 @@ static void check(int ok, const char *what) { printf("ui: %-74s %s\n", what, ok 
 static const char *sub_line(void) { return layer_sub_shown; }   /* the layer's sub line as last drawn (ui_layers.c) */
 
 #ifndef UI_PAGES_HARNESS_ONLY                       /* (tests/stress_test.c: the harness, its own main) */
+#if FELUCCA_SLICE
+#define ENGI_SLICE_OR_NONE ENGI_SLICE
+#else
+#define ENGI_SLICE_OR_NONE 0xFFu
+#endif
 int main(int argc, char **argv)
 {
     uint32_t i;
@@ -198,13 +203,36 @@ int main(int argc, char **argv)
                 fails++;
             }
         for (e = 0; e < NENGINES; e++)
-            for (k = 0; k < ENGINES[e]->npresets; k++) {
+            for (k = 0; k < (ENG_HIDDEN(e) ? 0u : ENGINES[e]->npresets); k++) {   /* (1.1: TRIO's place, never offered) */
                 for (hits = 0, n = 0; n < NBANK; n++)
-                    hits += BANK[n].e == e && bank_pi[n] == k;
+                    hits += BANK[n].kind != BK_GONE && BANK[n].e == e && bank_pi[n] == k;
                 if (hits != 1) {
                     printf("ui: preset %s (engine %u) is %u times in BANK\n", ENGINES[e]->presets[k].name, e, hits);
                     fails++;
                 }
+            }
+        for (n = 0; n < NBANK; n++)                  /* (1.1) the INITs: the last NINIT entries, first on the list */
+            if ((BANK[n].kind == BK_INIT) != (n >= NBASE)) {
+                printf("ui: BANK %s (engine %u): the INITs must be the last %u entries\n", BANK[n].name, BANK[n].e, NINIT);
+                fails++;
+            }
+        for (e = 0; e < NENGINES; e++)               /* every engine offered but FM6 has its INIT */
+            if (!ENG_HIDDEN(e) && e != ENGI_FM6 && e != ENGI_SLICE_OR_NONE) {
+                for (hits = 0, n = NBASE; n < NBANK; n++)
+                    hits += BANK[n].e == e;
+                if (hits != 1) {
+                    printf("ui: engine %s has %u INIT entries\n", ENGINES[e]->name, hits);
+                    fails++;
+                }
+            }
+        if (bank_list[0] != NBASE || bank_pos[NBASE] != 0 || bank_pos[0] != NINIT) {
+            printf("ui: the PRESETS list does not start with the INITs, then 808 BOOM\n");
+            fails++;
+        }
+        for (n = 0; n < NBANK; n++)                  /* (1.1) every entry listed once, a GONE one as its sound */
+            if (bank_pos[n] == 0xFF || (BANK[n].kind != BK_GONE && bank_list[bank_pos[n]] != n)) {
+                printf("ui: BANK %s (engine %u): not on the list\n", BANK[n].name, BANK[n].e);
+                fails++;
             }
     }
     panel = PANEL_DEFAULT;
@@ -982,7 +1010,7 @@ int main(int argc, char **argv)
             frame(); frame();
             ok &= t->p[P_AMODE] == 1 && t->p[P_ARATE] == 3 && t->p[P_AHOLD] == 1 && t->p[P_AORDER] == 1 && t->nheld == 2;
             for (k = 0; k < NENGINES; k++)
-                if (!strcmp(ENGINES[k]->name, "LOFI"))
+                if (!strcmp(ENGINES[k]->name, "CHIP"))   /* (1.1: LOFI's sounds) */
                     eng = k;
             if (eng < NENGINES)
                 for (k = 0; k < ENGINES[eng]->npresets; k++)
@@ -1662,7 +1690,7 @@ int main(int argc, char **argv)
             pc_req[1] = 1;                                /* PC 0 on track 2's channel: the first sound of the list */
             frame();
             check(trk[1].eng_req == BANK[0].e && trk[1].preset == bank_pi[0] && !strncmp(ui.msg, "T2 PROG 0", 9),
-                  "MIDI Program Change 0: track 2 takes the first sound of the PRESETS list (T2 PROG 0)");
+                  "MIDI Program Change 0: track 2 takes the first factory sound (T2 PROG 0; 1.1: the INITs are not on PC)");
             pc_req[3] = 8;                                /* PC 7 on the drum channel: kit 7 (1.1: 0..4, the GM kits, out) */
             frame();
             check(TDRUM->p[P_E0] == 7, "MIDI Program Change on the drum channel: kit 7");

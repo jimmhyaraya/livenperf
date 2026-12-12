@@ -180,7 +180,7 @@ static const preset_t ANALOG_PRESETS[] = {
     {"SUB BASS", {3, 0, 0, 0, 127, 0, 10, 0}, {0, 60, 118, 24}, 0, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 40, P_TRANS + 1, -24)},
     {"808 SLIDE", {3, 0, 0, 0, 127, 0, 72, 0}, {0, 118, 0, 60}, 0, 1, FX(30, 0, 0, 0), XP(P_GLIDE + 1, 82, P_GLMODE + 1, 1, P_ED_PIT + 1, 12, P_TRANS + 1, -24)},
     /* acid: one saw, high resonance, the envelope on the filter, slides where notes overlap */
-    {"ACID 303", {0, 0, 0, 0, 36, 112, 44, 64}, {0, 56, 24, 20}, 52, 1, FX(28, 0, 22, 10), XP(P_GLIDE + 1, 34, P_GLMODE + 1, 1, P_TRANS + 1, -12)},
+    {"ACID SAW", {0, 0, 0, 0, 36, 112, 44, 64}, {0, 56, 24, 20}, 52, 1, FX(28, 0, 22, 10), XP(P_GLIDE + 1, 34, P_GLMODE + 1, 1, P_TRANS + 1, -12)},
     /* plugg / soft trap: a round triangle bass */
     {"PLUGG BASS", {2, 0, 0, 0, 92, 0, 30, 0}, {0, 96, 92, 34}, 0, 1, FX(0, 0, 0, 6), XP(P_GLIDE + 1, 52, P_GLMODE + 1, 1, P_TRANS + 1, -24)},
     /* drum & bass: two detuned saws, slowly moving filter */
@@ -209,6 +209,7 @@ static const preset_t ANALOG_PRESETS[] = {
     /* LIVEnPERF 0.6: WAVE SYNC (the LFO sweeps it) and SUB */
     {"HARD SYNC", {5, 40, 64, 0, 100, 20, 20, 64}, {2, 70, 110, 30}, 20, 1, FX(0, 10, 26, 22), XP(P_LD_SHP + 1, 24, P_LRATE + 1, 40)},
     {"SUB SAW", {6, 0, 80, 0, 70, 20, 20, 64}, {0, 60, 100, 20}, 20, 1, FX(0, 0, 0, 4), XP(P_TRANS + 1, -12)},
+    {"INIT", {0, 10, 64, 0, 90, 30, 0, 64}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},   /* (LIVEnPERF 1.1, Jim: INIT, the engine as it starts) */
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): both oscillators moved by r (Q32) of a turn of the note,

@@ -106,7 +106,7 @@ await t("sounds: open a song's sound on track 2, a preset, a parameter; close pu
   await se.open(d, 1); run(50);
   const names = await se.presetNames(0);
   assert.ok(names.list.length > 5 && names.titles[0]);
-  await se.preset(d, 0, 4); run(50);                            // ANALOG, ACID 303
+  await se.preset(d, 0, 4); run(50);                            // ANALOG, ACID SAW
   assert.equal(d.engine, 0); assert.equal(d.preset, 4); assert.equal(d.p[0], 90, "level kept"); assert.equal(d.p[39], -10);
   const E = info.pe0, desc = await se.describe(0, [E, E + 4, 10]);
   assert.equal(desc[E + 4].label, "CUT"); assert.equal(desc[10].names[0], "SIN");
@@ -253,6 +253,8 @@ await t("library: an audio file to USR2 (SMP_*), a DX7 bank to the FM6 bank (obj
   await bkWrite(rq, 8, FM6.bankObj(slots)); run(200);
   const b8 = FM6.bankUnobj(await bkRead(rq, (await bkList(rq)).find((o) => o.id === 8)));
   assert.equal(FM6.name(FM6.unpack(b8[0])), "TINE EP"); assert.equal(FM6.name(FM6.unpack(b8[4])), "WOOD BARS"); assert.equal(b8[1], null);
+  // (1.1, da3dee4: a SAMPLE sound whose set is not installed plays FM6 TINE EP: PIANO's example in USR1 for preset 0)
+  await smpWrite(rq, 0, slotImage("PIANO", x, { root: 60 }).img); run(200);
   // the unit's own names: SAMPLE's SET on USR2 and FM6's PTCH on B5 are links
   const se = new SoundEditor(rq, info), E = info.pe0;
   const sm = info.engines.indexOf("SAMPLE"), fm = info.engines.indexOf("FM6");

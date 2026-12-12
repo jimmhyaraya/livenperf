@@ -18,7 +18,8 @@ enum { LNP_ST_UPTIME, LNP_ST_CPU_Q8, LNP_ST_AUDIO_MAX_US, LNP_ST_LATE, LNP_ST_HA
        LNP_ST_PREV_RST, LNP_ST_RST_SRC, LNP_ST_CRASHES, LNP_ST_CRASH_PC, LNP_ST_USB_RESETS, LNP_ST_USB_SUSPENDS,
        LNP_ST_USB_RETRIES, LNP_ST_USB_STALLS, LNP_ST_USB_MAX_GAP, LNP_ST_MIDI_RX, LNP_ST_MIDI_TX, LNP_ST_FLASH_MAX_MS,
        LNP_ST_FLASH_WRITES, LNP_ST_SHOW, LNP_ST_SONG, LNP_ST_PART, LNP_ST_PLAYING,
-       LNP_ST_FLASH_ID, LNP_ST_N };                      /* (0.5: the flash's JEDEC id, after the rest: same version) */
+       LNP_ST_FLASH_ID, LNP_ST_VOICES, LNP_ST_N };       /* (0.5: the flash's JEDEC id, after the rest: same version;
+                                                          * 1.1: the voices sounding now, every synth part) */
 #if LNP_HW
 static uint32_t lowram_state(void);                      /* main.c (after this file), as console.c has them */
 static uint32_t stack_free_main(void), stack_free_sup(void);
@@ -91,6 +92,11 @@ UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)  
     v[LNP_ST_PART] = lnp_scene;
     v[LNP_ST_PLAYING] = song.playing;
     v[LNP_ST_FLASH_ID] = lnp_flash_id;
+    for (i = 0; i < NPART; i++) {                        /* (1.1: the HIL's cpu suite checks its notes sound) */
+        uint32_t k;
+        for (k = 0; k < NVOICE; k++)
+            v[LNP_ST_VOICES] += trk[i].v[k].active != 0;
+    }
     ed_b(LNP_STATS_VER);
     ed_b(LNP_ST_N);
     for (i = 0; i < LNP_ST_N; i++)

@@ -239,6 +239,14 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         for (t = 0; t < NTRK; t++)                       /* (a track's slot now empty: none) */
             if (trk[t].user && (trk[t].user - 1u) / UP_PER_BANK == b && !up_used(trk[t].user - 1u))
                 trk[t].user = 0;
+        if (lnp_cur != LNP_NONE && lnp_song(lnp_cur))    /* (1.1, W-5) the loaded song plays a sound of this bank: */
+            for (k = 0; k < LNP_SND; k++) {              /* loaded again, the sound as it is now (the editor may send */
+                uint32_t u = lnp_song(lnp_cur)->snd[k].user;   /* the song first, then the USER sound it plays) */
+                if (u && u <= UP_SLOTS && (u - 1u) / UP_PER_BANK == b) {
+                    lnp_bk_reload();
+                    break;
+                }
+            }
         up_gen++;
         ui.force = 1;
         return 0;

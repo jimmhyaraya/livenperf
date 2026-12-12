@@ -561,7 +561,13 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
             if (total)
                 preset_go((uint32_t)(((int32_t)cur + steps % (int32_t)total + (int32_t)total) % (int32_t)total));
         } else if (slot == 1u && !is_drum(TSEL)) {
-            select_engine((TSEL->eng_req + (steps > 0 ? 1u : NENGINES - 1u)) % NENGINES);
+        {
+            uint32_t e = TSEL->eng_req % NENGINES;
+            do                                           /* (LIVEnPERF 1.1: not a retired engine's place) */
+                e = (e + (steps > 0 ? 1u : NENGINES - 1u)) % NENGINES;
+            while (ENG_HIDDEN(e));
+            select_engine(e);
+        }
         } else if (slot == 3u && !is_drum(TSEL)) {          /* (2.7) KNOB 4: FAV, right adds the sound, left removes it */
             fav_toggle(steps > 0);
         }
@@ -641,7 +647,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         break;
     case G_INITSND:
         *vp = 0;
-        set_engine(TSEL->eng_req);                              /* engine defaults + its first preset */
+        sound_init(TSEL);                                       /* (LIVEnPERF 1.1: the engine's INIT preset) */
         ui_message("SOUND INIT");
         ui.force = 1;
         break;

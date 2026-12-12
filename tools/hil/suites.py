@@ -666,10 +666,14 @@ def t_smk_pads(c):
     if not _smk_play(c, 0):
         return FAIL("the pads stay in PLAY (KNOB BANK + FADER BANK)")
     bad = []
-    part0 = st["part"]
-    _pads(c, 1 << 1); _pads(c, 0, wait=400)                     # (top row, 2nd pad: part 2)
+    part0, song0, note = st["part"], st["song"], ""
+    _pads(c, 1 << 1); _pads(c, 0, wait=400)                     # (top row, 2nd pad: part 2, or the set's 2nd song)
     st = _state(c)
-    if st["part"] != 1 and st["smk"]["cued"] != 1:
+    if st["part"] == 1 or st["smk"]["cued"] == 1:
+        pass
+    elif st["song"] == song0 and st["part"] == part0:           # (1.1: the parts hidden, the top row is the set's
+        note = ", top pad 2: no 2nd song in the set (not tested)"   # songs: none there, the unit's set too short)
+    elif st["song"] == song0:
         bad.append("part pad 2: part %d, cued %d" % (st["part"], st["smk"]["cued"]))
     _pads(c, 1 << 0); _pads(c, 0, wait=400)                     # (back to part 1)
     _pads(c, 1 << 9); _pads(c, 0, wait=200)                     # (bottom row, 2nd pad: T2)
@@ -685,7 +689,7 @@ def t_smk_pads(c):
     if not (lo < hi and hi == rel["pdepth"] and rel["pwet"] == rel["pdepth"]):
         bad.append("PUNCH pressure: touched %d, hard %d, let go %d (depth %d)" % (lo, hi, rel["pwet"], rel["pdepth"]))
     c.t.test(1)
-    return FAIL("; ".join(bad)) if bad else PASS("part, track, PUNCH %d..%d of %d" % (lo, hi, rel["pdepth"]),
+    return FAIL("; ".join(bad)) if bad else PASS("part, track, PUNCH %d..%d of %d%s" % (lo, hi, rel["pdepth"], note),
                                                   part_from=part0)
 
 
@@ -816,6 +820,8 @@ def t_smk_leds(c):
 # ------------------------------------------------------------ 1.1: the engines' CPU ---
 ED_PRESET, ED_DESC, ED_TRACK, ED_TRACK_DUMP, ED_TRACK_PARAM = 8, 5, 27, 29, 31   # (editor.c ED_*)
 P_VOICE, P_ITYPE, P_IMIX = 37, 53, 57    # (core.h, the same from 1.0.1 to 1.1; checked by their DESC labels below)
+P_AMODE, P_AHOLD, P_CHORD, P_STRUM = 17, 23, 49, 51   # (1.1: the track's ARP / chord off for the chord held: an ARP
+                                                      # left on, as on the Elite 2026-12-12, played 1 voice at a time)
 TRK_DRUM = 3
 CHORD = [48, 52, 55, 59, 60, 64, 67, 72]               # 8 notes: every voice of the part
 # (name, engine, preset, [(param, value)] after the preset): POLY forced, so each holds all 8 voices
@@ -823,7 +829,7 @@ CPU_CASES = [
     ("ANALOG WARM PAD", 0, 13, []), ("ANALOG SUPERSAW", 0, 12, []),
     ("ANALOG WARM PAD + SOFT", 0, 13, [(P_ITYPE, 1), (P_IMIX, 127)]),
     ("ANALOG WARM PAD + FOLD", 0, 13, [(P_ITYPE, 3), (P_IMIX, 127)]),
-    ("PHASE CZ PAD", 2, 6, []), ("PHASE CZ RESO", 2, 7, []),
+    ("PHASE PD PAD", 2, 6, []), ("PHASE PD RESO", 2, 7, []),
     ("DRAWBAR DIRTY B3", 7, 3, []), ("FM6 TINE EP", 9, 0, []),
     ("PHYS CELLO BOW", 10, 15, []), ("PHYS TANPURA", 10, 16, []),
     ("LADDER MINI BASS", 12, 0, []), ("LADDER MINI LEAD", 12, 1, []), ("LADDER FAT BRASS", 12, 2, []),
@@ -853,8 +859,9 @@ def t_cpu_engines(c):
     if not f:
         return SKIP("no TRACK reply")
     sel0 = f[5]
-    tr = 0 if sel0 == TRK_DRUM else sel0                  # (the drum track: track 1 instead)
-    for pid, lab in ((P_VOICE, "VCE"), (P_ITYPE, "TYPE"), (P_IMIX, "WET")):
+    tr = 0      # (track 1 always: the last synth part renders on the second core (fx.c units_split), out of cpu_q8)
+    for pid, lab in ((P_VOICE, "VCE"), (P_ITYPE, "TYPE"), (P_IMIX, "WET"), (P_AMODE, "MODE"), (P_AHOLD, "HOLD"),
+                     (P_CHORD, "CHORD"), (P_STRUM, "STRUM")):
         g = c.t.sysex(P.frame(ED_DESC, bytes([0, pid])), ED_DESC)
         lb = bytes((g or b"\0" * 15)[14:-1]).split(b"\0")[0]          # (ed_str: up to 8 characters, 0-ended)
         got = lb.decode("ascii", "replace").strip()
@@ -878,7 +885,8 @@ def t_cpu_engines(c):
         if not t or t[7 + 6 * tr] != e:
             rows.append({"case": name, "skip": "engine %d not in this build" % e})
             continue
-        _tparam(c, tr, P_VOICE, 0)
+        for pid in (P_VOICE, P_AMODE, P_AHOLD, P_CHORD, P_STRUM):
+            _tparam(c, tr, pid, 0)
         for pid, v in extra:
             _tparam(c, tr, pid, v)
         c.t.wait(200)
@@ -886,16 +894,17 @@ def t_cpu_engines(c):
         for n in CHORD:
             c.t.midi(0x90, n, 100)
         c.t.wait(800)
-        cpu, c1 = [], []
+        cpu, c1, nv = [], [], []
         for _ in range(6):
             c.t.wait(500)
             s = c.t.stats()
             cpu.append(s["cpu_pct"])
             c1.append(s["c1_busy_q8"] * 100.0 / 256.0)
+            nv.append(s.get("voices", -1))
         _all_off(c)
         last = c.t.stats()
         rows.append({"case": name, "cpu_mean": round(sum(cpu) / len(cpu), 1), "cpu_max": round(max(cpu), 1),
-                     "c1_mean": round(sum(c1) / len(c1), 1), "audio_max_us": last["audio_max_us"],
+                     "c1_mean": round(sum(c1) / len(c1), 1), "voices": max(nv), "audio_max_us": last["audio_max_us"],
                      "late": last["late"], "shed": last["shed"]})
         c.t.wait(2500)                                      # (the releases and the FX tails)
     # the track as it was: its preset, then every value of the dump
@@ -907,8 +916,9 @@ def t_cpu_engines(c):
     path = os.path.join(c.out, "cpu_engines.json")
     with open(path, "w") as fo:
         json.dump({"idle_cpu": idle["cpu_pct"] if idle else None, "rows": rows}, fo, indent=1)
-    lines = ["%-26s %5.1f %% mean, %5.1f max, core1 %4.1f, block %d us, late %d, shed %d" % (
-        r["case"], r["cpu_mean"], r["cpu_max"], r["c1_mean"], r["audio_max_us"], r["late"], r["shed"])
+    lines = ["%-26s %5.1f %% mean, %5.1f max, core1 %4.1f, voices %s, block %d us, late %d, shed %d" % (
+        r["case"], r["cpu_mean"], r["cpu_max"], r["c1_mean"], r["voices"] if r["voices"] >= 0 else "?",
+        r["audio_max_us"], r["late"], r["shed"])
         if "skip" not in r else "%-26s skipped: %s" % (r["case"], r["skip"]) for r in rows]
     print("\n".join(["  idle %.1f %%" % (idle["cpu_pct"] if idle else -1)] + ["  " + l for l in lines]))
     bad = [r["case"] for r in rows if "skip" not in r and (r["late"] or r["shed"] or

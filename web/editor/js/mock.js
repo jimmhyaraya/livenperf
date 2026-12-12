@@ -184,6 +184,7 @@ export function makeMockDevice(opts = {}) {
         return;
       }
       case CMD.PING: reply(CMD.PING, [0]); return;
+      case 69: dev.fm6put = (dev.fm6put || 0) + 1; reply(69, [f.a[0], f.a[1], f.a.length === 130 ? 0 : 1]); return;   // (FM6_PUT; the bank goes by BK_PUT)
       case CMD.SMP_BEGIN: case CMD.SMP_ERASE: {
         const k = r.b();
         if (k >= 3 || (opts.board === 1 && k >= 1)) return;      // (SMK: USR1 only; USR4: the songs' flash; no reply, as the firmware)

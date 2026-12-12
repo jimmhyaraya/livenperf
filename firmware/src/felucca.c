@@ -95,6 +95,7 @@
 #include "smk_vel.h"             /* SMK-37: key and pad velocity (read by seq.c) */
 #include "smk_wheel.h"           /* SMK-37: the wheels (main.c smk_wheels, voice.c) */
 #endif
+#include "lnp_vel.h"             /* LIVEnPERF 1.1: GLO > VELO, the keys' and MIDI's velocity (read by seq.c) */
 #include "seq.c"
 #include "audio.c"
 #include "cpu1.c"           /* the second core: boot, self-test, state (ABOUT, console) */

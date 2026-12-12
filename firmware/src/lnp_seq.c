@@ -79,9 +79,17 @@ static void arp_pat_step(track_t *t, uint32_t ti, uint32_t slen)
     t->arp_off = slen * (l - 1u) + slen * (uint32_t)t->p[P_AGATE] / 128u;
 }
 
-/* arp_tick, on its grid: PAT plays its notes, ties and rests (1: done, the arp's own step not taken) */
+/* arp_tick, on its grid: PAT plays its notes, ties and rests (1: done, the arp's own step not taken); (1.2) ENTRY ON
+ * THE 1: nothing before its start (lnp_on_arp_new) */
+static uint32_t lnp_six(void);
 static int lnp_on_arp_tick(track_t *t, uint32_t slen)
 {
+    uint32_t ti = trk_index(t);
+    if (ti < 3u && lnp_arp_at[ti]) {
+        if (song.playing && lnp_six() < lnp_arp_at[ti])
+            return 1;
+        lnp_arp_at[ti] = 0;
+    }
     if (t->p[P_AMODE] == AM_PAT && trk_index(t) < NPART && arp_plen[trk_index(t)]) {
         arp_pat_step(t, trk_index(t), slen);
         return 1;
@@ -91,6 +99,13 @@ static int lnp_on_arp_tick(track_t *t, uint32_t slen)
 
 /* ------------------------------------------------ the transport's sixteenths (v0.3) --- */
 static uint32_t lnp_six(void) { return clk_beat * 4u + clk_pos / (BEAT_U / 4u); }
+static void lnp_on_arp_new(const track_t *t)            /* (1.2) a chord's first note, playing: where its arp starts */
+{
+    uint32_t ti = trk_index(t), s = lnp_six(), p = 2u * (lnp_bar_e ? lnp_bar_e : 8u);
+    if (ti >= 3u)
+        return;
+    lnp_arp_at[ti] = song.playing && ((lnp_arp_bar >> ti) & 1u) && s % p >= LNP_ARP_GRACE ? (s / p + 1u) * p : 0u;
+}
 static uint32_t lnp_dmask(void)                    /* the drum lanes the steps may play now */
 {
     uint32_t s = lnp_six();

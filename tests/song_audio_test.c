@@ -28,7 +28,7 @@ int main(int argc, char **argv)
     const uint32_t frames = (FS * 9u / CTL) * CTL;
     host_tracks_init();
     host_preset(&trk[0], 0, 4);        /* bass */
-    host_preset(&trk[1], 1, 5);        /* pad */
+    host_preset(&trk[1], ENGI_TINE, 1);   /* (LIVEnPERF 1.1: TINE SUITCASE, was DIGITAL AFRO KEYS) */        /* pad */
     host_preset(&trk[2], 3, 0);        /* melody */
     for (i = 0; i < NTRK; i++) {
         trk[i].p[P_SLEN] = 16;
