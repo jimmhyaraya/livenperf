@@ -394,6 +394,8 @@ static void unison_spread(track_t *t, voice_t *v, uint32_t r)
         sample_spread(t, v, r);
     else if (e == &ENG_LADDER)                        /* (LIVEnPERF 1.1) */
         ladder_spread(t, v, r);
+    else if (e->spread)                               /* (LIVEnPERF 1.1: the other classic engines) */
+        e->spread(t, v, r);
 #if FELUCCA_SLICE
     else if (e == &ENG_SLICE)
         ;                                            /* (slices: as played) */
@@ -961,6 +963,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         e->render(t, v, out, n, &m);
         nr++;
     }
+    if (e->post && nr)                                  /* (LIVEnPERF 1.1) the DCO's chorus, the STRINGS' ensemble */
+        e->post(t, out, n);
     if (fade) {
         for (i = 0; i < 8u; i++)
             t->p[P_E0 + i] = pe_new[i];

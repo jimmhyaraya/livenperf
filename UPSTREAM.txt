@@ -353,6 +353,13 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   Instruments), product LNP_USB_NAME "LIVEnPERF FM-1" / "LIVEnPERF " SMK_MODEL (was "Felucca" on every unit), made by
   usb_str when the host asks; bcdDevice 4.xx (USB_BCD_MAJ; 3.xx before: hosts cache the names per version). VID:PID
   1209:0001 kept. The update loader keeps Felucca's names and 3.xx. tests/uac_test.c checks both strings.
+- (1.1, Jim 2026-12-11) the classic engines POLYMOD, DCO, ACID, STRINGS, TINE, CLAV (eng_polymod.c .. eng_clav.c,
+  eng_bbd.c, own): appended as engines 13 .. 18 (core.h NENGINES 19, ENGI_POLYMOD .. ENGI_CLAV; ENGI_SLICE 19).
+  core.h engine_t gains two optional hooks at its end: spread (UNISON's start phases; voice.c unison_spread calls it
+  after its own list) and post (the part's block after its voices: chorus, ensemble, tremolo; voice.c track_render
+  calls it when a voice sounded). engines.c eng_arena_t gains bbd (the delay line). eng_ladder.c: lad_gk, lad_tpt,
+  lad4 (the 4-pole shared with POLYMOD, DCO, ACID). params.c N_ENGNAME, ui.c BANK, preset_trim.h rows 13 .. 18,
+  seq.c cc74_slot (their cutoff or tone for CC 74), icons.c engine_icon.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

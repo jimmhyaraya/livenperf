@@ -130,3 +130,34 @@ static const engine_t ENG_LADDER = {
     LADDER_PRESETS, sizeof(LADDER_PRESETS) / sizeof(LADDER_PRESETS[0]), 1, ladder_note_on, ladder_render,
     0xFC60, {P_E5, P_E6, P_ATK, P_REL}, 0, 0, 0,
 };
+
+/* (1.1) the ladder for the other classic engines (POLYMOD, DCO, ACID): a stage's coefficient for a cutoff
+ * (0..127 << 8: g / (1 + g), Q16, from SVF_G's tan) and one TPT one-pole stage of it */
+static inline int32_t lad_gk(int32_t cut)
+{
+    int32_t ci, g;
+    cut = clamp(cut, 0, 127 << 8);
+    ci = cut >> 8;
+    g = SVF_G[ci];
+    if (ci < 127)
+        g += ((SVF_G[ci + 1] - g) * (cut & 255)) >> 8;
+    return (int32_t)(((uint32_t)g << 16) / (uint32_t)(4096 + g));
+}
+static inline int32_t lad_tpt(int32_t x, int32_t *s, int32_t gk)
+{
+    int32_t v = mulq16(x - *s, (uint32_t)gk), y = v + *s;
+    *s = y + v;
+    return y;
+}
+/* the four stages with the output fed back by k (Q12) through a saturating input stage; st[0..3] the stages,
+ * st[4] the last output */
+static inline int32_t lad4(int32_t x, int32_t *st, int32_t gk, int32_t k)
+{
+    int32_t y = softclip(x - ((k * st[4]) >> 12));
+    y = lad_tpt(y, &st[0], gk);
+    y = lad_tpt(y, &st[1], gk);
+    y = lad_tpt(y, &st[2], gk);
+    y = lad_tpt(y, &st[3], gk);
+    st[4] = y;
+    return y;
+}

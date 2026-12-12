@@ -20,12 +20,18 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 /* SLOOP 2.4: FM6 (eng_fm6.c) is engine 9 in every build; SLICE, when built, comes last (10). Projects and user
  * presets store the engine index as a byte, and no shipped SLOOP was built with SLICE, so its number is stored
  * nowhere: FM6 may take 9 and SLICE moves up (engines.c ENGINES[], params.c N_ENGNAME follow this order) */
-#define NENGINES (13 + FELUCCA_SLICE)       /* (LIVEnPERF 1.1: + LADDER, 12) */
+#define NENGINES (19 + FELUCCA_SLICE)       /* (LIVEnPERF 1.1: + LADDER 12, POLYMOD .. CLAV 13 .. 18) */
 #define ENGI_GRAIN 8u            /* GRAIN, PHYS, NOISE (SLOOP 2.5, appended after FM6: the stores keep the numbers) */
 #define ENGI_PHYS 10u
 #define ENGI_NOISE 11u
 #define ENGI_LADDER 12u          /* (LIVEnPERF 1.1) the classic engines, appended */
-#define ENGI_SLICE 13u           /* with FELUCCA_SLICE: after the last (LIVEnPERF 1.1: 13) */
+#define ENGI_POLYMOD 13u
+#define ENGI_DCO 14u
+#define ENGI_ACID 15u
+#define ENGI_STRINGS 16u
+#define ENGI_TINE 17u
+#define ENGI_CLAV 18u
+#define ENGI_SLICE 19u           /* with FELUCCA_SLICE: after the last (LIVEnPERF 1.1: 19) */
 #define ENGI_FM6 9u              /* the FM6 engine's index (eng_fm6.c, the stores: append-only) */
 #if defined(BOARD_SMK37) && BOARD_SMK37   /* user presets (upreset.c; LIVEnPERF 1.0, Jim 2026-12-09: 32 before): banks of 24 */
 #define UP_SLOTS 240u
@@ -192,6 +198,10 @@ typedef struct {
      * per control tick, before the render), not at the end of the ADSR's release */
     uint8_t ownenv;
     int (*done)(struct track *t, voice_t *v);
+    /* (LIVEnPERF 1.1, the classic engines; optional) UNISON's start-phase spread of all its oscillators (voice.c
+     * unison_spread), and the part's block after its voices (the DCO's chorus, the STRINGS' ensemble: eng_bbd.c) */
+    void (*spread)(struct track *t, voice_t *v, uint32_t r);
+    void (*post)(struct track *t, int32_t *out, uint32_t n);
 } engine_t;
 
 /* ------------------------------------------------------------ track --- */

@@ -816,6 +816,8 @@ def t_smk_leds(c):
 # ------------------------------------------------------------ 1.1: the engines' CPU ---
 ED_PRESET, ED_DESC, ED_TRACK, ED_TRACK_DUMP, ED_TRACK_PARAM = 8, 5, 27, 29, 31   # (editor.c ED_*)
 P_VOICE, P_ITYPE, P_IMIX = 37, 53, 57    # (core.h, the same from 1.0.1 to 1.1; checked by their DESC labels below)
+P_AMODE, P_AHOLD, P_CHORD, P_STRUM = 17, 23, 49, 51   # (1.1: the track's ARP / chord off for the chord held: an ARP
+                                                      # left on, as on the Elite 2026-12-12, played 1 voice at a time)
 TRK_DRUM = 3
 CHORD = [48, 52, 55, 59, 60, 64, 67, 72]               # 8 notes: every voice of the part
 # (name, engine, preset, [(param, value)] after the preset): POLY forced, so each holds all 8 voices
@@ -854,7 +856,8 @@ def t_cpu_engines(c):
         return SKIP("no TRACK reply")
     sel0 = f[5]
     tr = 0      # (track 1 always: the last synth part renders on the second core (fx.c units_split), out of cpu_q8)
-    for pid, lab in ((P_VOICE, "VCE"), (P_ITYPE, "TYPE"), (P_IMIX, "WET")):
+    for pid, lab in ((P_VOICE, "VCE"), (P_ITYPE, "TYPE"), (P_IMIX, "WET"), (P_AMODE, "MODE"), (P_AHOLD, "HOLD"),
+                     (P_CHORD, "CHORD"), (P_STRUM, "STRUM")):
         g = c.t.sysex(P.frame(ED_DESC, bytes([0, pid])), ED_DESC)
         lb = bytes((g or b"\0" * 15)[14:-1]).split(b"\0")[0]          # (ed_str: up to 8 characters, 0-ended)
         got = lb.decode("ascii", "replace").strip()
@@ -878,7 +881,8 @@ def t_cpu_engines(c):
         if not t or t[7 + 6 * tr] != e:
             rows.append({"case": name, "skip": "engine %d not in this build" % e})
             continue
-        _tparam(c, tr, P_VOICE, 0)
+        for pid in (P_VOICE, P_AMODE, P_AHOLD, P_CHORD, P_STRUM):
+            _tparam(c, tr, pid, 0)
         for pid, v in extra:
             _tparam(c, tr, pid, v)
         c.t.wait(200)

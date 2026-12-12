@@ -3167,7 +3167,8 @@ static uint32_t cc74_slot(const engine_t *e)      /* 0..7, or 8: none */
 {
     static const struct { const char *name; uint8_t slot; } T[] = {
         {"ANALOG", 4}, {"PHASE", 2}, {"LOFI", 7}, {"SAMPLE", 4}, {"TRIO", 5}, {"GRAIN", 7}, {"FM6", 2}, {"PHYS", 2},
-        {"NOISE", 2}, {"SLICE", 7}};
+        {"NOISE", 2}, {"SLICE", 7},
+        {"LADDER", 5}, {"POLYMOD", 6}, {"DCO", 5}, {"ACID", 1}, {"STRINGS", 4}, {"TINE", 6}, {"CLAV", 2}};   /* (LIVEnPERF 1.1) */
     uint32_t i;
     for (i = 0; i < NELEM(T); i++)
         if (str_eq(e->name, T[i].name) && e->edit[T[i].slot].max > e->edit[T[i].slot].min &&

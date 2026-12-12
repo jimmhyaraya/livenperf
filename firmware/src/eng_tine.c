@@ -1,0 +1,102 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* TINE (LIVEnPERF 1.1, Jim 2026-12-11: the classic engines): the electric pianos. A struck tine (RHOD) or reed (WURL):
+ * the fundamental, a short metallic partial over it (the strike's bell, its own decay), the pickup's nonlinearity
+ * driven by how hard the note is played (BARK: the growl of a hard strike; RHOD's pickup off-centre adds the even
+ * harmonics, WURL's reed is symmetric), a tone control and the amp's TREMOLO on the part (engine_t.post).
+ *   MODE  RHOD, WURL
+ *   BELL  the strike partial's level; DEC its decay (20 .. 600 ms)
+ *   BARK  the pickup's drive at full velocity; PICK the pickup's offset (RHOD: 0 centred, 127 far)
+ *   TONE  brightness; TREM the tremolo's depth; RATE its speed (1 .. 10 Hz)
+ * Voice: ph[0] the tine, ph[1] the partial; s[0] the partial's envelope (Q15), s[1] the DC blocker, s[2] the tone.
+ * The part's tremolo phase: its engine arena. */
+static const char *const N_TINE_M[] = {"RHOD", "WURL"};
+
+static void tine_note_on(track_t *t, voice_t *v)
+{
+    (void)t;
+    v->ph[0] = v->ph[1] = 0;                                  /* struck: from rest, in phase */
+    v->s[0] = 32767;
+    if (!v->env && !v->env_out)
+        v->s[1] = v->s[2] = 0;
+}
+
+static void tine_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    const int16_t *p = t->p;
+    uint32_t i, wurl = (uint32_t)p[P_E0] & 1u, inc = m->inc, ph = v->ph[0], pb = v->ph[1];
+    uint32_t binc = wurl ? inc * 3u : inc * 7u + (inc >> 2);   /* the partial: 7.25 x (tine), 3 x (reed) */
+    int32_t e0 = v->s[0], e1, de, bl = p[P_E1] * 200, hp = v->s[1], lp = v->s[2];
+    int32_t g = 4096 + (p[P_E2] * (int32_t)v->vel * 3 >> 1);   /* the drive, Q12: 1 .. ~6 */
+    int32_t off = wurl ? 0 : p[P_E7] * 90, o0 = softclip((off * g) >> 12);
+    int32_t tk = 4000 + p[P_E6] * 225;                          /* TONE: a one-pole, ~1 .. 16 kHz */
+    int32_t dk = 32767 - 23800 / (20 + p[P_E3] * 46 / 10);      /* a block's decay of the partial */
+    if (binc < inc)                                             /* (the partial past the top: off) */
+        bl = 0;
+    e1 = mulq15(e0, dk);
+    de = e1 - e0;
+    for (i = 0; i < n; i++) {
+        int32_t e = e0 + ((de * (int32_t)i) >> CTL_LOG2);
+        int32_t x = (osc_sine(ph) >> 1) + mulq15(mulq15(osc_sine(pb), bl), e), y;
+        ph += inc;
+        pb += binc;
+        y = softclip(((x + off) * g) >> 12) - o0;
+        hp += (y - hp) >> 9;                                    /* the pickup's DC out (~14 Hz) */
+        y -= hp;
+        lp += mulq15(y - lp, tk);
+        out[i] += mulq15(mulq15(lp, amp_at(m, i)), VOICE_FS) << 1;
+    }
+    v->ph[0] = ph;
+    v->ph[1] = pb;
+    v->s[0] = e1;
+    v->s[1] = hp;
+    v->s[2] = lp;
+}
+
+static void tine_post(track_t *t, int32_t *out, uint32_t n)   /* the tremolo (the amp's) */
+{
+    uint32_t *a, i, ph, inc;
+    int32_t d = t->p[P_E4] * 129;
+    if (!d)
+        return;
+    a = (uint32_t *)eng_arena_of(t, ENGI_TINE);
+    ph = a[0];
+    inc = (uint32_t)((4294967296.0 / FS) * 1.0) + (uint32_t)t->p[P_E5] * (uint32_t)((4294967296.0 / FS) * 9.0 / 127.0);
+    for (i = 0; i < n; i++) {
+        out[i] = mulq15l(out[i], 32767 - mulq15(d, 16384 + (osc_sine(ph) >> 1)));
+        ph += inc;
+    }
+    a[0] = ph;
+}
+
+static void tine_spread(track_t *t, voice_t *v, uint32_t r)
+{
+    (void)t;
+    (void)v;
+    (void)r;                                                   /* struck: every unison voice from rest */
+}
+
+static const preset_t TINE_PRESETS[] = {
+    /* name, {MODE, BELL, BARK, DEC, TREM, RATE, TONE, PICK}, {A D S R}, fenv, mono */
+    {"STAGE EP", {0, 60, 40, 40, 0, 60, 90, 60}, {0, 112, 0, 50}, 0, 0, FX(0, 0, 14, 30)},
+    {"SUITCASE", {0, 50, 30, 50, 60, 64, 76, 50}, {0, 112, 0, 56}, 0, 0, FX(0, 0, 18, 36)},
+    {"BARK EP", {0, 70, 110, 30, 0, 60, 110, 90}, {0, 108, 0, 44}, 0, 0, FX(10, 0, 12, 24)},
+    {"BELL EP", {0, 120, 20, 90, 20, 50, 100, 30}, {0, 114, 0, 60}, 0, 0, FX(0, 30, 24, 50)},
+    {"REED EP", {1, 40, 70, 25, 70, 70, 84, 0}, {0, 104, 0, 40}, 0, 0, FX(0, 0, 10, 26)},
+};
+
+static const engine_t ENG_TINE = {
+    "TINE", {"TINE", "AMP"},
+    {
+        {"MODE", F_ENUM, 0, 1, 0, N_TINE_M, 0},
+        {"BELL", F_PCT, 0, 127, 60, 0, 0},
+        {"BARK", F_PCT, 0, 127, 40, 0, 0},
+        {"DEC", F_PCT, 0, 127, 40, 0, 0},
+        {"TREM", F_PCT, 0, 127, 0, 0, 0},
+        {"RATE", F_PCT, 0, 127, 60, 0, 0},
+        {"TONE", F_PCT, 0, 127, 90, 0, 0},
+        {"PICK", F_PCT, 0, 127, 60, 0, 0},
+    },
+    TINE_PRESETS, sizeof(TINE_PRESETS) / sizeof(TINE_PRESETS[0]), 0, tine_note_on, tine_render,
+    0xFD20, {P_E1, P_E2, P_E4, P_E6}, 0, 0, 0, 0, 0, 0, tine_spread, tine_post,
+};
