@@ -10,8 +10,7 @@
    "src": "felucca-1.2.fwsc",
    "size": 610542,
    "sha256": "f367cd7613c6e5cbbab99ea421022af25a0a1d4df03035a8d67cadad3b805ccd",
-   "enabled": true,
-   "note": "fm1Beta"
+   "enabled": true
   },
   "pro": {
    "name": "SMK-37 Pro",
