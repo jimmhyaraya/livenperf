@@ -1225,7 +1225,8 @@ UI_SMALL static void ui_input(void)
     pressed = lnp_on_rec_tap(pressed);                  /* LIVEnPERF: REC is the tap tempo (lnp_ui.c) */
 #endif
     if (layered || ui.hold_kind) {                      /* a layer / a hold: the rest waits */
-        if (!punch.hold && (s = panel_enc(EN_SELECT)) != 0) {   /* (the tempo always; not on the PUNCH page, FX held
+        if (!punch.hold && (s = panel_enc(EN_SELECT)) != 0 && LNP_SEQ_UI) {   /* (LIVEnPERF 1.2.3: dropped, Jim: K3
+                                                         * only pages) (the tempo always; not on the PUNCH page, FX held
                                                          * or locked: SELECT is its fade only, 2.8.1. Not read again
                                                          * here: a detent the scan ISR counts after the fade's read
                                                          * waits for the fade's next read, it is never the tempo) */

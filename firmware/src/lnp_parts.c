@@ -1266,6 +1266,7 @@ UI_SMALL static void lnp_atun(void)
     lnp_scn_default(lnp_scn);                            /* PART A: TINE EP, WARM PAD, SUB BASS, the drums on */
     lnp_scn[0].snd[1] = 3, lnp_scn[0].snd[2] = 4;
     memcpy(lnp_scn[0].name, "PART A", 6);
+    lnp_set.rsv[2] |= LNP_R2_ALLS;                       /* (1.2.3, Jim) STAGE says the way to every sound till it is taken */
     lnp_cur = 0;
     lnp_set_save();
     lnp_cur = LNP_NONE;

@@ -1314,6 +1314,43 @@ int main(void)
         drum_page = 0;
         press(B_EDIT);
         CHECK(on_drum_page() && drum_page == 1u, "DR selected, SOUNDS, EDIT: KIT (%u)", drum_page);
+        {                                                /* (1.2.3, Jim on the Elite) K2 at the tree's bottom: the kit
+                                                          * stays. A detent counted after the wheel's read waits */
+            int16_t kit = TDRUM->p[P_E0], bpm = song.g[G_BPM], ff = song.g[G_FXFADE];
+            uint32_t i;
+            for (i = 0; i < 4u; i++)
+                wheel(1);
+            enc_hold = 0;
+            lnp_lvl_wheel();
+            encs[panel.enc[EN_PRESET]] += 1;             /* (the scan's ISR, between the two reads) */
+            drum_screen_input(0, 0, 0);
+            CHECK(TDRUM->p[P_E0] == kit && on_drum_page() && drum_page == 1u, "K2 on DRUM KIT, the bottom: the kit as it "
+                  "was (%d -> %d), still KIT", kit, TDRUM->p[P_E0]);
+            enc_hold = 0;
+            encs[panel.enc[EN_PRESET]] = 0;
+            frames(2);
+            open_page(GR_LSND);
+            song.sel = 0;
+            frames(2);
+            hold_btn(B_SCL, 1);
+            frames(3);
+            for (i = 0; i < 3u; i++)
+                encs[panel.enc[EN_SELECT]] += 1, frames(2);
+            CHECK(song.g[G_BPM] == bpm, "K3 with SEL held: no tempo (%d -> %d)", bpm, song.g[G_BPM]);
+            hold_btn(B_SCL, 0);
+            frames(3);
+            fm1_ms += 2000;
+            hold_btn(B_FX, 1);
+            frames(3);
+            for (i = 0; i < 3u; i++)
+                encs[panel.enc[EN_SELECT]] += 1, frames(2);
+            CHECK(song.g[G_FXFADE] == ff && song.g[G_BPM] == bpm, "K3 with FX held: no FADE, no tempo (%d -> %d)", ff,
+                  song.g[G_FXFADE]);
+            hold_btn(B_FX, 0);
+            frames(3);
+            fm1_ms += 2000;
+            frames(2);
+        }
         go_home();
         {                                                /* review round 2: Jim N8 (USER SAVE: the sound's name), N9 */
             char fn[16], un[16];
@@ -3061,6 +3098,63 @@ int main(void)
         encs[panel.enc[EN_K3]] += 1;
         frames(2);
         CHECK(lnp_tips && !(lnp_set.rsv[0] & LNP_R0_TIPOFF), "tips: on again");
+        {   /* (1.2.3, Jim) a unit as new (lnp_atun): STAGE says the way to every sound where the tips go, at once and
+             * held, never while playing; LIBRARY opened: gone for good, with the set */
+            uint8_t st0 = lnp_stage;
+            uint32_t k;
+            lnp_set.rsv[2] |= LNP_R2_ALLS;
+            open_page(GR_LSND);
+            lnp_stage = 1;
+            ui_input_ms = fm1_ms;
+            CHECK(lnp_tip() && strcmp(lnp_tip(), LNP_TIP_ALLS) == 0, "ALL SOUNDS line: on STAGE at once, a control just "
+                  "touched (%s)", lnp_tip() ? lnp_tip() : "-");
+            fm1_ms += 30000;
+            CHECK(lnp_tip() && strcmp(lnp_tip(), LNP_TIP_ALLS) == 0, "ALL SOUNDS line: held, the tips wait");
+            song.playing = 1;
+            CHECK(lnp_tip() == 0, "ALL SOUNDS line: none while playing (the beat's dots there)");
+            song.playing = 0;
+            ui.force = 1;
+            frames(2);
+            for (k = 0; k < 8u; k++) {                   /* (the line under it: not the same help twice) */
+                fm1_ms += 4000;
+                ui.force = 1;
+                frames(1);
+            }
+            lnp_set_dirty = 0;
+            lnp_stage = 0;
+            open_page(GR_BROWSE);
+            frames(2);
+            CHECK(!(lnp_set.rsv[2] & LNP_R2_ALLS) && lnp_set_dirty, "ALL SOUNDS line: LIBRARY opened, gone, the set to "
+                  "be written (%02x)", lnp_set.rsv[2]);
+            open_page(GR_LSND);
+            lnp_stage = 1;
+            ui_input_ms = fm1_ms;
+            CHECK(lnp_tip() == 0, "ALL SOUNDS line: back on STAGE, gone (the tips after 20 s again)");
+            lnp_stage = st0;
+        }
+        {   /* (1.2.3, Jim) the FM-1's GUIDE: one screen; HOME: again at the next power-on, SAVE: never again */
+            uint8_t st0 = lnp_stage;
+            int16_t bpm = song.g[G_BPM];
+            lnp_set.rsv[0] = LNP_R0_MK;
+            lnp_stage = 1;
+            lnp_gd = 1;
+            ui.force = 1;
+            frames(2);
+            encs[panel.enc[EN_SELECT]] += 3;
+            frames(2);
+            CHECK(lnp_gd == 1u && song.g[G_BPM] == bpm, "GUIDE (FM-1): shown, the knobs read and dropped");
+            press(B_HOME);
+            CHECK(!lnp_gd && (lnp_set.rsv[0] & (LNP_R0_MK | LNP_R0_GDONE)) == LNP_R0_MK, "GUIDE: HOME out, again at the "
+                  "next power-on (%02x)", lnp_set.rsv[0]);
+            lnp_gd = 1;
+            frames(2);
+            press(B_SAVE);
+            CHECK(!lnp_gd && (lnp_set.rsv[0] & LNP_R0_GDONE) && lnp_stage, "GUIDE (FM-1): SAVE, its one screen seen: never "
+                  "again, on STAGE (%02x)", lnp_set.rsv[0]);
+            frames(2);
+            lnp_stage = st0;
+            open_page(GR_LSETUP);                        /* (where the next ones start) */
+        }
         lnp_set.rsv[0] = r0, lnp_tips = t0;
         {   /* 1.1 (Jim 2026-12-11): SETUP KNOB 2 NAMES, SONGS or BANKS: said the other way where drawn, kept in the
              * settings' side record */

@@ -204,6 +204,8 @@ static uint32_t lnp_set_t0, lnp_gen;
 #define LNP_R0_GDONE 4u
 #define LNP_R0_TAP8 0x20u                               /* (1.0.1) TAP 8THS: 6/8, 12/8 tapped by eighths */
 #define LNP_R0_LT11 0x40u                               /* (1.1) LIGHTS OFF taken to LOW once (lnp_midi.c) */
+#define LNP_R2_ALLS 1u                                  /* (1.2.3, rsv[2] bit 0: PC OFF before 0.5, not read since) STAGE's
+                                                         * line to every sound, on a unit as new till LIBRARY opens */
 #define LNP_R0_MK 0x80u
 #define LNP_R0_UP(r) ((uint32_t)(r) & LNP_R0_MK ? (uint32_t)(r) : (uint32_t)(r) | LNP_R0_MK | LNP_R0_GDONE)   /* (a set
                                                           * from before 1.0, marked: its guide stays seen) */
@@ -367,6 +369,9 @@ static void lnp_scene_apply(uint32_t n, int cut);
 static void lnp_setobj_find(void);
 static void lnp_scn_default(lnp_scn_t *sc);
 static void lnp_load_now(uint32_t k);
+#ifndef LNP_GD_FM1
+#define LNP_GD_FM1 1                                     /* (1.2.3: the FM-1's GUIDE; the host tests: 0) */
+#endif
 #ifndef LNP_ATUN
 #define LNP_ATUN 1                                       /* (lnp_parts.c lnp_atun; the host tests: 0) */
 #endif
@@ -625,12 +630,12 @@ UI_SMALL static void lnp_boot(void)
         if (smk_trim_pad[b][0] > LNP_PAD_P0 && smk_trim_pad[b][1] > LNP_PAD_P0)
             smk_trim_pad[b][0] = LNP_PAD_P0;
 #endif
-#if BOARD_SMK37                                          /* (1.0) the GUIDE: a unit as new, or one that left it with HOME */
-    if (!lnp_setobj_xip || (lnp_set.rsv[0] & (LNP_R0_MK | LNP_R0_GDONE)) == LNP_R0_MK) {
+    if ((BOARD_SMK37 || LNP_GD_FM1) &&                   /* (the host tests: no FM-1 GUIDE, tests/hostsim.c) */
+        (!lnp_setobj_xip || (lnp_set.rsv[0] & (LNP_R0_MK | LNP_R0_GDONE)) == LNP_R0_MK)) {   /* (1.0) the GUIDE: a unit as
+                                                          * new, or one that left it with HOME (1.2.3: the FM-1 too) */
         lnp_set.rsv[0] |= LNP_R0_MK;                     /* (ATUN's set keeps it: again at the next power-on) */
         lnp_gd = 1;
     }
-#endif
 #if LNP_ATUN && FELUCCA_FLASH
     if (flash_ok && !lnp_setobj_xip && !lnp_set.n) {     /* (nothing stored: ATUN, lnp_parts.c) */
         for (b = 0; b < LNP_SONGS && !lnp_used(b); b++)

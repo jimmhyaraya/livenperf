@@ -1563,6 +1563,10 @@ UI_SMALL static void lnp_ua_poll(void)                   /* (lnp_poll) USER left
     in = !ui.home && !lnp_stage && (cur_page()->graph == GR_BROWSE || cur_page()->graph == GR_USER) ? cur_page()->graph : 0u;
     if (in && in != lnp_ld_in)                           /* (1.2.3, Jim 2026-12-12) LIBRARY or USER entered: TO on the song's */
         lnp_ldest = 0xFFFFu;                             /* sound; turned there, it stays till the page is left */
+    if (in == GR_BROWSE && (lnp_set.rsv[2] & LNP_R2_ALLS)) {   /* (1.2.3) LIBRARY opened: STAGE's line to it, gone for good */
+        lnp_set.rsv[2] &= (uint8_t)~LNP_R2_ALLS;         /* (written when stopped, as any set change) */
+        lnp_set_touch();
+    }
     lnp_ld_in = (uint8_t)in;
 }
 UI_SMALL static int lnp_ua_knob(uint32_t slot, int32_t steps)   /* 1: done here */

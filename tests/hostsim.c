@@ -26,6 +26,9 @@ static uint32_t host_slots[4u * 0x14000u / 4u];
 #define SMP_USER_XIP(k) ((const uint8_t *)host_slots + (k) * SMP_USER_SIZE)
 #endif
 #define __attribute__(x)
+#ifndef LNP_GD_FM1
+#define LNP_GD_FM1 0                            /* (LIVEnPERF 1.2.3: no FM-1 GUIDE at the tests' power-ons; the emulator: 1) */
+#endif
 #ifndef LNP_ATUN
 #define LNP_ATUN 0                              /* (LIVEnPERF 0.7: no factory song ATUN; tests/lnp_atun_test.c: 1) */
 #endif

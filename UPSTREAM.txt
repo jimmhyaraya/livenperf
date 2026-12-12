@@ -422,6 +422,10 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   +-25 ms), three levels. ui_input.c ui_leds (marked): lnp_on_leds takes bl too; fm1_led_bg_ns keeps LIGHTS LOW's
   pulse with LIGHTS OFF while the clock drives PLAY. hal/smk_input.h (marked): a mid level, fm1_led 3 (smk_ledm,
   smk_mid ticks), between the glow and lit.
+- (1.2.3, Jim: K2/K3/K4 only walk, never edit) ui_input.c ui_input (marked): with a layer held SELECT is read and
+  dropped (was the tempo); ui_layers.c layer_knobs (marked): FX held, SELECT read and dropped (was the punch FADE,
+  G_FXFADE, on no LIVEnPERF page). PRESETS' one reader in rehearsal is lnp_lvl_wheel (enc_hold for the pass): a detent
+  counted after it never reaches ui_studio.c's kit or ui_input.c's presets.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

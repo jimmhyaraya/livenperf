@@ -184,7 +184,17 @@ static uint8_t lnp_tip_i = LNP_NTIP - 1u, lnp_tip_on;
 static uint32_t lnp_tip_t;
 UI_SMALL static const char *lnp_tip(void)                /* the tip to show now, 0: none */
 {
-    if (LNP_TIPS_OFF || !lnp_tips || lnp_show || song.playing || transport_req || lnp_cur == LNP_NONE || fm1_ms - ui_input_ms < 20000u) {
+    if (LNP_TIPS_OFF || !lnp_tips || lnp_show || song.playing || transport_req || lnp_cur == LNP_NONE) {
+        lnp_tip_on = 0;
+        return 0;
+    }
+    if (lnp_set.rsv[2] & LNP_R2_ALLS) {                  /* (1.2.3, Jim) a unit as new: the way to every sound, at once and
+                                                          * held, till LIBRARY is opened (lnp_pages.c lnp_ua_poll) */
+        lnp_tip_on = 2;
+        lnp_tip_t = fm1_ms;
+        return LNP_TIP_ALLS;
+    }
+    if (fm1_ms - ui_input_ms < 20000u) {
         lnp_tip_on = 0;
         return 0;
     }
@@ -472,11 +482,11 @@ UI_SMALL static void lnp_stage_draw(void)
         uint32_t turn = fm1_ms / 4000u % (song.playing ? 2u : 4u);   /* (0.7: stopped, the sounds' way in too, Jim;
                                                                          * 0.9: and the rhythm's, Jim) */
         const char *h = lnp_show ? (lnp_parts_on ? LNP_HINT : LNP_HINT1) : lnp_cur == LNP_NONE ? "SAVE: NEW SONG" :
-                        turn == 3u ? "SEQ: GROOVES, DRUM GRID" : turn == 2u ? LNP_HINT_SND : turn ? "PRESETS: LEVEL DOWN" :
+                        turn == 3u ? "SEQ: GROOVES, DRUM GRID" : turn == 2u ? LNP_HINT_SND : turn ? "PRESETS: DRILL DOWN" :
                         "SAVE:SETLIST  HOME 3S:SHOW";   /* (the
                         * wheel's levels, in turns; on STAGE only down, UX Expert) */
-        if (tip && str_eq(h, tip))
-            h = "SAVE:SETLIST  HOME 3S:SHOW";             /* (1.0, QA: not the tip above it twice) */
+        if (tip && (str_eq(h, tip) || (lnp_tip_on == 2u && str_eq(h, LNP_HINT_SND))))
+            h = "SAVE:SETLIST  HOME 3S:SHOW";             /* (1.0, QA: not the tip above it twice; 1.2.3 nor its like) */
 #if BOARD_SMK37
         char hb[40];                                     /* (0.9, Jim) the SMK-37's printed buttons, BUTTON MAP's */
         if (lnp_show) {                                  /* (Show: a part, then a song, in turns: one line holds one) */
@@ -1253,7 +1263,13 @@ UI_SMALL static void lnp_lvl_wheel(void)
     const page_t *pg = cur_page();
     int32_t s, d, lv, to;
     uint32_t i, n;
-    if (LNP_SEQ_UI || ui.menu || ui.hold_kind || layer_now() != LY_PLAY || !(s = panel_enc(EN_PRESET)))
+    if (LNP_SEQ_UI || ui.menu || ui.hold_kind || layer_now() != LY_PLAY)
+        return;
+    s = panel_enc(EN_PRESET);
+    enc_hold |= 1u << EN_PRESET;                         /* (1.2.3, Jim on the Elite: K2 changed DRUM KIT's kit) its one
+                                                          * reader this pass: a detent counted after this read never
+                                                          * reaches a page's own (the kit, HOME's presets) */
+    if (!s)
         return;
     if (fm1_ms - t0 < 150u || (!lnp_stage && !ui.home && pg->fam == FAM_GLO))
         return;
@@ -1505,7 +1521,6 @@ UI_SMALL static void lnp_show_list_draw(void)
     }
 }
 
-#if BOARD_SMK37
 /* (1.0, Jim 2026-12-09) the SMK-37's GUIDE: 8 screens at the first power-on (a unit as new, or after a RESET), before
  * MY ATUN, and again from GLO > INFO (KNOB 4 GUIDE). SAVE the next one, HOME out (again at the next power-on), the last
  * one or HOME + SAVE: never again (the set's rsv[0], LNP_R0_GDONE). Big words over a sketch of the panel, the control
@@ -1526,6 +1541,7 @@ UI_SMALL static void lnp_gd_lines(const char *s, int32_t y, const felucca_font_t
         y += dy;
     }
 }
+#if BOARD_SMK37
 UI_SMALL static void lnp_gd_btn(uint32_t id, uint16_t c)  /* a printed button by its place (LNP_PR's order) */
 {
     if (id < 6u)                                         /* KNOB BANK, FADER BANK, < >, OCTAVE- + : under the screen */
@@ -1536,8 +1552,7 @@ UI_SMALL static void lnp_gd_btn(uint32_t id, uint16_t c)  /* a printed button by
 UI_SMALL static void lnp_gd_draw(void)
 {
     static uint8_t last;
-    uint32_t i, g = (uint32_t)lnp_gd - 1u, hl = g;   /* (what is lit: the screen, HOME + SAVE, K1-K3, K5-K8, the pads,
-                                                          * the faders, HOME, SAVE) */
+    uint32_t i, g = (uint32_t)lnp_gd - 1u, hl = LNP_GD_HL[g % LNP_GD_N];   /* (what is lit: lnp_tips.h) */
     uint16_t on = C_WHITE, off = C_DIM;
     char f[32];
     if (last != lnp_gd) {
@@ -1556,8 +1571,8 @@ UI_SMALL static void lnp_gd_draw(void)
     cv_rect(10, 58, 6, 16, off), cv_rect(20, 58, 6, 16, off);   /* the wheels */
     for (i = 0; i < 8u; i++) {
         cv_rect(44 + (int32_t)i * 14, 10, 10, 10, (hl == 2u && i < 3u) || (hl == 3u && i >= 4u) ? on : off);   /* K1-K8 */
-        cv_rect(44 + (int32_t)i * 14, 26, 12, 10, hl == 4u ? on : off);   /* the pads */
-        cv_rect(44 + (int32_t)i * 14, 40, 12, 10, hl == 4u ? on : off);
+        cv_rect(44 + (int32_t)i * 14, 26, 12, 10, hl == 8u ? on : off);   /* the pads */
+        cv_rect(44 + (int32_t)i * 14, 40, 12, 10, hl == 8u ? on : off);
     }
     for (i = 0; i < 4u; i++)                             /* the faders */
         cv_rect(170 + (int32_t)i * 16, 8, 4, 26, hl == 5u ? on : off), cv_rect(166 + (int32_t)i * 16, 18, 12, 4, hl == 5u ? on : off);
@@ -1567,6 +1582,8 @@ UI_SMALL static void lnp_gd_draw(void)
         lnp_gd_btn(panel.btn[B_HOME], on);
     if (hl == 1u || hl == 7u)
         lnp_gd_btn(panel.btn[B_SAVE], on);
+    if (hl == 8u)
+        lnp_gd_btn(panel.btn[B_EDIT], on);
     cv_rect(44, 56, 190, 18, C_GRAY);                    /* the keys */
     for (i = 0; i < 23u; i++)
         cv_rect(44 + (int32_t)i * 8 + 7, 56, 1, 18, C_BLACK);
@@ -1575,7 +1592,8 @@ UI_SMALL static void lnp_gd_draw(void)
     str_cpy(f + str_len(f), lnp_bname(B_HOME), 9);
     str_cpy(f + str_len(f), ": EXIT  ", 9);
     fmt_int(f + str_len(f), (int32_t)g + 1);
-    str_cpy(f + str_len(f), "/8", 3);
+    str_cpy(f + str_len(f), "/", 2);
+    fmt_int(f + str_len(f), (int32_t)LNP_GD_N);
     cv_text(120 - (int32_t)text_w(&FONT_S, f) / 2, 84, &FONT_S, f, C_AMB);
     str_cpy(f, lnp_bname(B_HOME), sizeof f);
     str_cpy(f + str_len(f), "+", 2);
@@ -1584,6 +1602,23 @@ UI_SMALL static void lnp_gd_draw(void)
     cv_text(120 - (int32_t)text_w(&FONT_S, f) / 2, 100, &FONT_S, f, C_DIM);
     cv_blit(0, 120);
 }
+#else
+UI_SMALL static void lnp_gd_draw(void)                   /* (1.2.3, Jim) the FM-1's: one screen, the way to every sound */
+{
+    static uint8_t last;
+    if (last != lnp_gd) {
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        last = lnp_gd;
+    }
+    cv_begin(240, 120, C_BLACK);
+    lnp_gd_lines(LNP_GD_BIG[0], 30, &FONT_L, 34, C_HI);
+    cv_blit(0, 0);
+    cv_begin(240, 120, C_BLACK);
+    lnp_gd_lines(LNP_GD_SMALL[0], 0, &FONT_S, 18, C_GRAY);
+    cv_text(120 - (int32_t)text_w(&FONT_S, "SAVE: PLAY   HOME: LATER") / 2, 84, &FONT_S, "SAVE: PLAY   HOME: LATER", C_AMB);
+    cv_blit(0, 120);
+}
+#endif
 UI_SMALL static void lnp_gd_close(int never)
 {
     lnp_gd = 0;
@@ -1605,6 +1640,7 @@ UI_SMALL static void lnp_gd_input(uint32_t pressed, uint32_t home)
             lnp_gd_eat = 1;
             lnp_gd_close(1);
         } else if (lnp_gd >= LNP_GD_N) {                 /* the last one: seen */
+            lnp_gd_eat = 1;                              /* (1.2.3: SAVE's release is no tap on STAGE: not SETLIST) */
             lnp_gd_close(1);
         } else {
             lnp_gd++;
@@ -1613,4 +1649,3 @@ UI_SMALL static void lnp_gd_input(uint32_t pressed, uint32_t home)
         lnp_gd_close(0);                                 /* (again at the next power-on) */
     }
 }
-#endif
