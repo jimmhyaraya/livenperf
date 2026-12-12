@@ -926,6 +926,17 @@ UI_SMALL static void lnp_open_graph(uint32_t g)
     if (i < NPAGES)
         lnp_open_idx(i);
 }
+/* (1.2.1, Jim 2026-12-12) the setlist's level from below or from STAGE: with NAMES = BANKS the banks' list, on the song
+ * loaded (the setlist means little then); with no song the setlist (its NEW SONG row) */
+UI_SMALL static void lnp_open_lv1(void)
+{
+    if (lnp_banks && lnp_cur != LNP_NONE && !LNP_SEQ_UI) {
+        lnp_slot = lnp_cur;
+        lnp_open_graph(GR_LLIB);
+    } else {
+        lnp_open_graph(GR_LSET);
+    }
+}
 UI_SMALL static void lnp_level_down(uint32_t g)
 {
     uint32_t k, t;
@@ -1095,7 +1106,7 @@ UI_SMALL static int lnp_save_tap(void)
             ;
         if (i < lnp_set.n)
             lnp_pos = (uint8_t)i;                         /* (the cursor on the song loaded: SAVE again, into it) */
-        lnp_open_graph(GR_LSET);
+        lnp_open_lv1();                                  /* (1.2.1: BANKS, the banks' list) */
     } else if (ui.home || cur_page()->scope == SC_TRK) {
         lnp_level_down(GR_LSONG);
     } else if (lnp_act_do()) {                          /* a page with actions: KNOB 4's (ENTER: a level down) */
@@ -1148,7 +1159,7 @@ UI_SMALL static void lnp_home_tap(void)
     } else if (lv == 1u || cur_fam() == FAM_GLO) {      /* the setlist's level, GLO: the top */
         lnp_stage = 1;
     } else if (lv == 2u || ui.home || cur_page()->scope == SC_TRK) {   /* the song's level (MIX: TRACKS too) */
-        lnp_open_graph(GR_LSET);
+        lnp_open_lv1();                                  /* (1.2.1: BANKS, the banks' list) */
     } else if (lv == 4u) {                              /* SOUNDS: the parts (hidden, 0.7: the song) */
         lnp_scn_sel = lnp_scene;
         lnp_open_graph(lnp_parts_on ? GR_LSCN : GR_LSONG);
@@ -1227,7 +1238,7 @@ UI_SMALL static void lnp_lvl_wheel(void)
         else if (lnp_cur == LNP_NONE)
             lnp_pos = (uint8_t)(lnp_set.n + 1u);         /* (no song: on NEW SONG, so SAVE makes it, as the wheel's
                                                          * NO SONG: SAVE=NEW SONG says, QA C14-1) */
-        lnp_open_graph(GR_LSET);
+        lnp_open_lv1();                                  /* (1.2.1: BANKS, the banks' list) */
         break;
     case 2:
         lnp_open_graph(GR_LSONG);

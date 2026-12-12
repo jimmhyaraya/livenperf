@@ -2820,6 +2820,40 @@ int main(void)
         open_family(FAM_HOME);
         lnp_stage = 1;
         frames(2);
+        {   /* 1.2.1 (Jim 2026-12-12): NAMES = BANKS, the setlist means little: SAVE on STAGE and HOME from the song's level
+             * open the banks' list (SONGS) on the song loaded, and on that level it is the first page, the setlist the
+             * second; SONGS as before */
+            uint32_t n, k, sl0 = lnp_slot;
+            CHECK(lnp_cur != LNP_NONE, "1.2.1 BANKS: a song loaded");
+            lnp_banks = 1;
+            lnp_slot = (uint8_t)((lnp_cur + 1u) % LNP_SONGS);
+            lnp_save_tap();
+            frames(2);
+            k = page_pos(&n);
+            CHECK(!lnp_stage && cur_page()->graph == GR_LLIB && lnp_slot == lnp_cur && k == 1u,
+                  "1.2.1 BANKS: SAVE on STAGE opens the banks' list on the song loaded, page 1 (%u %u/%u)", cur_page()->graph, k, n);
+            lnp_page_walk(1);
+            k = page_pos(&n);
+            CHECK(cur_page()->graph == GR_LSET && k == 2u, "1.2.1 BANKS: SELECT on: the setlist, page 2 (%u/%u)", k, n);
+            lnp_page_walk(-1);
+            CHECK(cur_page()->graph == GR_LLIB, "1.2.1 BANKS: SELECT back: the banks' list");
+            lnp_open_graph(GR_LSONG);
+            lnp_home_tap();
+            frames(2);
+            CHECK(cur_page()->graph == GR_LLIB, "1.2.1 BANKS: HOME from the song's level: the banks' list");
+            lnp_banks = 0;
+            lnp_stage = 1;
+            frames(2);
+            lnp_save_tap();
+            frames(2);
+            k = page_pos(&n);
+            CHECK(cur_page()->graph == GR_LSET && k == 1u, "1.2.1 SONGS: SAVE on STAGE opens the setlist, page 1 (%u/%u)", k, n);
+            lnp_slot = (uint8_t)sl0;
+            ui.page = 0;
+            open_family(FAM_HOME);
+            lnp_stage = 1;
+            frames(2);
+        }
     }
     {   /* GLO > DEVICE SETUP, FACTORY (Jim 2026-12-06): SAVE twice, stopped and out of Show; every object of the store
          * erased (only its own copies: a sector it does not own stays, the radio's calibration), the samples kept, a
