@@ -100,5 +100,6 @@ export function openDemo({ onPush, board = 0, u2 = false } = {}) {
   const dev = makeMockDevice({ latency: 3, board, u2 });
   const { link, rq } = linked((d) => dev.send(d), onPush);
   dev.onmessage = (d) => link.receive(d);
+  globalThis.__lnpDemo = dev;                                    // (the tests look at the demo unit)
   return Promise.resolve({ name: board === 1 ? "Demo SMK-37" : "Demo FM-1", rq, close: () => link.close(), mock: dev });
 }

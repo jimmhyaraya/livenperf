@@ -291,6 +291,15 @@ Object.assign(STR.en, {
   fm6NoVoice: "{name}: no DX7 / FM6 voice found.", fm6Full: "The bank is full: clear a slot, or import a bank to replace it.",
   fm6WholeQ: "The file has {n} voices. OK: replace the bank with the first {m} (B1 onwards). Cancel: only into free slots.",
   fm6FreeQ: "Write {n} voice(s) to {list}?", fm6Sent: "{n} FM6 patch(es) written.",
+  fm6FromFile: "{name}: {n} voice(s)", fm6PickNote: "Tick the voices you want: each goes to the next free slot (change it in its list). Press Hear to play one on the unit's track before writing it; play the keys to hear it.",
+  fm6BadSum: "{n} message(s) with a wrong checksum: read anyway.", fm6Short: "{n} message(s) cut short: their whole voices read.", fm6Dirty: "{n} message(s) with stray bytes: read whole.",
+  fm6Skipped: "Not DX7 6-operator voices, left out: {list}.", fm6Alg: "ALG {a}", fm6Over: "replaces it", tipFm6To: "The bank slot this voice goes to.",
+  fm6HearBtn: "Hear", fm6Hearing: "playing", tipFm6Hear: "Play this voice on the unit's track (FM6) without writing it. Done or Discard gives the track back.",
+  fm6HearOn: "Hear on", tipFm6Track: "The track the voices play on while you choose.", fm6StopHear: "Stop (give the track back)",
+  fm6Hear: "{name} on track {t}: play the keys.", fm6NoEngine: "This unit has no FM6 engine.", fm6TickFit: "Tick as many as fit",
+  fm6WriteBtn: "Write {n} to the bank", fm6WholeBtn: "Replace the bank with the first {m}", tipFm6Whole: "B1 onwards, in the file's order; the slots after them stay.",
+  fm6PickSome: "Tick at least one voice.", fm6Twice: "Two voices go to B{k}: change one.",
+  fm6WriteQ: "Write {n} voice(s): {list}?", fm6Replaces: "This replaces: {list}.", fm6WholeQ2: "Replace B1-B{m} with the file's first {m} voices?",
 });
 Object.assign(STR.es, {
   tabUsers: "Biblioteca", exportNeeds: "Usan {list} de este equipo, que se queda aquí.", exportTook: "Van con ellos: {list}.", theirs: "sus samples y patches FM6",
@@ -317,6 +326,15 @@ Object.assign(STR.es, {
   fm6NoVoice: "{name}: no tiene voces DX7 / FM6.", fm6Full: "El banco está lleno: vacía un espacio o importa un banco para reemplazarlo.",
   fm6WholeQ: "El archivo trae {n} voces. Aceptar: reemplazar el banco con las primeras {m} (desde B1). Cancelar: solo en espacios libres.",
   fm6FreeQ: "¿Escribir {n} voz/voces en {list}?", fm6Sent: "{n} patch(es) FM6 escritos.",
+  fm6FromFile: "{name}: {n} voz/voces", fm6PickNote: "Marca las voces que quieras: cada una va al siguiente espacio libre (cámbialo en su lista). Aprieta Escuchar para tocar una en la pista del equipo antes de escribirla; toca las teclas para oírla.",
+  fm6BadSum: "{n} mensaje(s) con checksum incorrecto: leídos igual.", fm6Short: "{n} mensaje(s) cortados: se leyeron sus voces completas.", fm6Dirty: "{n} mensaje(s) con bytes sueltos: leídos completos.",
+  fm6Skipped: "No son voces DX7 de 6 operadores, quedan fuera: {list}.", fm6Alg: "ALG {a}", fm6Over: "lo reemplaza", tipFm6To: "El espacio del banco al que va esta voz.",
+  fm6HearBtn: "Escuchar", fm6Hearing: "sonando", tipFm6Hear: "Toca esta voz en la pista del equipo (FM6) sin escribirla. Al terminar o descartar se devuelve la pista.",
+  fm6HearOn: "Escuchar en", tipFm6Track: "La pista donde suenan las voces mientras eliges.", fm6StopHear: "Detener (devolver la pista)",
+  fm6Hear: "{name} en la pista {t}: toca las teclas.", fm6NoEngine: "Este equipo no tiene el motor FM6.", fm6TickFit: "Marcar las que caben",
+  fm6WriteBtn: "Escribir {n} en el banco", fm6WholeBtn: "Reemplazar el banco con las primeras {m}", tipFm6Whole: "Desde B1, en el orden del archivo; los espacios siguientes quedan.",
+  fm6PickSome: "Marca al menos una voz.", fm6Twice: "Dos voces van a B{k}: cambia una.",
+  fm6WriteQ: "¿Escribir {n} voz/voces: {list}?", fm6Replaces: "Esto reemplaza: {list}.", fm6WholeQ2: "¿Reemplazar B1-B{m} con las primeras {m} voces del archivo?",
 });
 
 // (Jim 2026-12-10: every main button says what it is for, as a tooltip; "tip" keys, and the header's help line)

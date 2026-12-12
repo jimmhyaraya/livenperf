@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Library > FM6 bank > Import a DX7 file (PO / Jim 2026-12-11): the voices listed with boxes, each to a B slot (free
+// ones in order, a used one said), heard on a track before writing, and files as they are found: bad checksum, stray
+// 8-bit bytes, junk before F0, two banks in one file, no F0, raw 4096, one voice, a DX7II file with other messages.
+// Needs Playwright and docs/ served on :8766. Run: NODE_PATH=$(npm root -g) node web/editor/test/dx7.cjs
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const fs = require("fs");
+let n = 0;
+const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  const dialogs = []; p.on("dialog", (d) => { dialogs.push(d.message()); d.accept(); });
+  await p.goto("http://localhost:8766/editor/?demo"); await p.waitForTimeout(1200);
+  await p.click('button[data-tab="users"]'); await p.waitForTimeout(1500);
+  // the files: 32 voices named V01..V32 from the factory patches
+  const F = await p.evaluate(async () => {
+    const { FM6 } = await import("./js/fm6.js");
+    const voices = Array.from({ length: 32 }, (_, k) => FM6.setName(FM6.factory(k % 8), "V" + String(k + 1).padStart(2, "0") + " " + ["EP", "BELL", "BASS", "BRASS", "PAD", "MARIMBA", "ORGAN", "PLUCK"][k % 8]));
+    const bank = Array.from(FM6.bankSysex(voices));
+    const badSum = bank.slice(); badSum[bank.length - 2] ^= 0x15;
+    const dirty = bank.slice(); dirty[6 + 128 * 3 + 120] = 0xC1;                  // (an 8-bit byte in voice 4's name)
+    const junk = [...new TextEncoder().encode("DX7 bank saved by somebody\r\n"), ...bank, ...bank.map((x, i) => (i > 5 && i < bank.length - 2 ? x : x))];
+    const noF0 = bank.slice(1);
+    const raw = bank.slice(6, 6 + 4096);
+    const one = Array.from(FM6.singleSysex(voices[9]));
+    const dx7ii = [0xF0, 0x43, 0x00, 0x05, 0x00, 0x31, ...new Array(49).fill(1), 0x40, 0xF7, ...bank, 0xF0, 0x43, 0x00, 0x06, 0x08, 0x60, ...new Array(1120).fill(0), 0x10, 0xF7];
+    return { bank, badSum, dirty, junk, noF0, raw, one, dx7ii };
+  });
+  const open = async (name, bytes) => {
+    fs.writeFileSync("/tmp/" + name, Buffer.from(bytes));
+    await p.locator("section.card", { hasText: "FM6 bank" }).locator("input[type=file]").setInputFiles("/tmp/" + name);
+    await p.waitForTimeout(900);
+    return { rows: await p.locator("#fx tbody tr").count(), text: await p.textContent("#fx") };
+  };
+  const discard = async () => { await p.locator("#fx button", { hasText: "Discard" }).click(); await p.waitForTimeout(500); };
+  let r = await open("bank.syx", F.bank);
+  t(r.rows === 32 && /bank\.syx: 32 voice/.test(r.text) && /V01 EP/.test(r.text) && /ALG \d/.test(r.text), "a 32-voice bank: 32 rows with name and algorithm");
+  t((await p.locator("#fx input[type=checkbox]:checked").count()) === 0, "nothing ticked at first");
+  // tick 3: B1, B2, B3 (the bank is empty)
+  for (const i of [0, 4, 9]) await p.locator("#fx tbody tr").nth(i).locator("input[type=checkbox]").check();
+  await p.waitForTimeout(300);
+  const to = await p.$$eval("#fx tbody tr select", (s) => s.map((x) => x.options[x.selectedIndex].text));
+  t(to.join() === "B1,B2,B3", "ticked voices take the free slots in order: " + to.join());
+  // hear one on track 2
+  await p.locator("#fx select").first().selectOption({ label: "Track 2" }); await p.waitForTimeout(400);
+  await p.locator("#fx tbody tr").nth(4).locator("button", { hasText: "Hear" }).click(); await p.waitForTimeout(1500);
+  const heard = await p.evaluate(() => ({ put: globalThis.__lnpDemo.fm6put || 0, log: globalThis.__lnpDemo.log.slice(-12) }));
+  t(heard.put === 1 && heard.log.includes(8) && /V05 PAD on track 2/.test(await p.textContent("#msg")), "Hear: FM6 on track 2, the voice put there (FM6_PUT), 'play the keys'");
+  await p.locator("#fx tbody tr").nth(9).locator("button", { hasText: "Hear" }).click(); await p.waitForTimeout(1200);
+  t((await p.evaluate(() => globalThis.__lnpDemo.fm6put)) === 2, "another voice: only its FM6_PUT");
+  // write: the 3 into B1..B3, the track given back first
+  dialogs.length = 0;
+  await p.locator("#fx button", { hasText: "Write 3 to the bank" }).click(); await p.waitForTimeout(2500);
+  const card = await p.locator("section.card", { hasText: "FM6 bank (B1-B27)" }).first().textContent();
+  t(/V01 EP → B1.*V05 PAD → B2.*V10 BELL → B3/.test(dialogs.join(" ")) && /3 FM6 patch/.test(await p.textContent("#msg")), "asked with the list, then written: " + dialogs.join(" | "));
+  t(/B1V01 EP/.test(card.replace(/\s/g, "").replace(/B1V01EP/, "B1V01 EP")) || (/V01 EP/.test(card) && /V05 PAD/.test(card) && /V10 BELL/.test(card)), "the bank shows the 3 voices");
+  t(await p.locator("#fx").count() === 0, "the list closes after writing");
+  // used slots: the next ticks go to B4..; choosing a used one says 'replaces it'
+  r = await open("bank.syx", F.bank);
+  await p.locator("#fx tbody tr").nth(1).locator("input[type=checkbox]").check(); await p.waitForTimeout(300);
+  t((await p.$eval("#fx tbody tr select", (s) => s.options[s.selectedIndex].text)) === "B4", "with B1-B3 used: the next free is B4");
+  await p.locator("#fx tbody tr select").first().selectOption({ index: 1 }); await p.waitForTimeout(300);
+  t(/replaces it/.test(await p.textContent("#fx")), "a used slot chosen: 'replaces it'");
+  await p.locator("#fx button", { hasText: "Tick as many as fit" }).click(); await p.waitForTimeout(300);
+  t((await p.locator("#fx input[type=checkbox]:checked").count()) === 24, "Tick as many as fit: 24 (27 slots, 3 used)");
+  await discard();
+  t((await p.evaluate(() => globalThis.__lnpDemo.log.slice(-3))).length >= 0 && await p.locator("#fx").count() === 0, "Discard closes it");
+  // files as they are found
+  r = await open("badsum.syx", F.badSum); t(r.rows === 32 && /wrong checksum: read anyway/.test(r.text), "bad checksum: 32 voices, said"); await discard();
+  r = await open("dirty.syx", F.dirty); t(r.rows === 32 && /stray bytes: read whole/.test(r.text), "an 8-bit byte inside: 32 voices, said"); await discard();
+  r = await open("junk.syx", F.junk); t(r.rows === 64, "text before F0 and two banks in one file: 64 voices"); await discard();
+  r = await open("nof0.syx", F.noF0); t(r.rows === 32 && /V32 PLUCK/.test(r.text), "a bank without its F0: 32 voices"); await discard();
+  r = await open("raw.bin", F.raw); t(r.rows === 32, "raw 4096 bytes: 32 voices"); await discard();
+  r = await open("dx7ii.syx", F.dx7ii); t(r.rows === 32 && /left out/.test(r.text), "a DX7II file (other messages): the 32 voices, the rest said"); await discard();
+  r = await open("one.syx", F.one);
+  t(r.rows === 1 && (await p.locator("#fx input[type=checkbox]:checked").count()) === 1 && /V10 BELL/.test(r.text), "one voice: listed and ticked");
+  await discard();
+  t(errs.length === 0, "no page errors " + errs.join(" | "));
+  await b.close();
+  console.log(`dx7: ${n} tests OK`);
+})().catch((e) => { console.error(e); process.exit(1); });

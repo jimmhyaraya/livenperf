@@ -6,9 +6,9 @@
 // FM-1 took it, so the song gets exactly what the FM-1 would have stored. Closing puts back what that track had.
 // Commands (web/EDITOR_PROTOCOL.md): INFO, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, PRESET 8, DESC 5, NAMES 10,
 // STATS 96 (LIVEnPERF, read only: index 31 SHOW, 34 playing).
-import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=abca831d";
+import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=bddfa6cb";
 
-const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, STATS: 96 };
+const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, FM6_PUT: 69, STATS: 96 };
 export const DRUM_TRACK = 3;
 // what a track keeps when a sound loads (ui.c param_kept): the key, the pattern, the chord, the track filter, STRUM,
 // VLEAD, MUTE. LEVEL and PAN are kept by a preset but a song's sound brings its own (lnp_parts.c lnp_sound_to)
@@ -83,15 +83,26 @@ export class SoundEditor {
   // to put it back on close. -> the sound as the FM-1 took it ({engine, preset, p})
   // fresh: a new sound: it becomes d.engine's preset d.preset (a drum sound: d's kit, level and pan)
   async open(d, t, fresh = false) {
+    await this.borrow(t, d.kind);
+    return fresh && this.kind === 1 ? this.preset(d, d.engine, d.preset) : this.load(d);
+  }
+  // take track t (remember it as it is, select it): close() gives it back. Used by open and to audition a DX7 voice
+  async borrow(t, kind = 1) {
     const st = await this.state();
     if (st && st.show) throw new DeviceError("soundShow", "SHOW");
     const q = await this.ask(C.TRACK, []);
     this.sel0 = q[0];
     this.t = t;
-    this.kind = d.kind;
+    this.kind = kind;
     this.before = await this.dump(t);
     await this.select(t);
-    return fresh && this.kind === 1 ? this.preset(d, d.engine, d.preset) : this.load(d);
+  }
+  // a DX7 / FM6 voice (128-byte packed record) on the borrowed track: FM6 (factory F1) first, then the voice (FM6_PUT
+  // to the track: it plays at once, until the track loads another sound)
+  async audition(packed, fm6Engine, first) {
+    if (first) await this.ask(C.PRESET, [fm6Engine, 0], 1500);
+    const a = await this.ask(C.FM6_PUT, [0, this.t, ...packed], 1500);
+    if (a[2]) throw new DeviceError("write", `FM6_PUT rc ${a[2]}`);
   }
   async load(d) {
     const np = d.np || this.info.pcount;

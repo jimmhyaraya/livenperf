@@ -31,6 +31,8 @@ function wav() {
   const syx = await p.evaluate(async () => { const { FM6 } = await import("./js/fm6.js"); return Array.from(FM6.bankSysex([FM6.factory(0), FM6.factory(2), FM6.factory(5)])); });
   fs.writeFileSync("/tmp/lnp-bank.syx", Buffer.from(syx));
   await p.locator("section.card", { hasText: "FM6 bank" }).locator("input[type=file]").setInputFiles("/tmp/lnp-bank.syx");
+  await p.waitForTimeout(1000);
+  await p.locator("#fx button", { hasText: "Replace the bank with the first" }).click();
   await p.waitForTimeout(1500);
   assert.match(await msg(), /32 FM6 patch|27 FM6 patch/, "bank written: " + await msg());
   assert.match(await p.locator("section.card", { hasText: "FM6 bank" }).textContent(), /TINE EP/);
