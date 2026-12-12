@@ -1531,10 +1531,21 @@ UI_SMALL static void lnp_ua_back(void)
         lnp_sound_put(&trk[lnp_ua_t], P_COUNT, &lnp_ua, 0);
     lnp_ua_on = 0;
 }
+static int lnp_ua_knob(uint32_t slot, int32_t steps);
+static uint8_t lnp_ua_in;                                /* (1.2.2) USER is the page shown */
 UI_SMALL static void lnp_ua_poll(void)                   /* (lnp_poll) USER left, another track: as it was */
 {
-    if (lnp_ua_on && (ui.home || ui.menu || lnp_stage || cur_page()->graph != GR_USER || song.sel != lnp_ua_t))
+    uint32_t in = !ui.home && !ui.menu && !lnp_stage && cur_page()->graph == GR_USER, k;
+    if (lnp_ua_on && (!in || song.sel != lnp_ua_t))
         lnp_ua_back();
+    if (in && !lnp_ua_in && !is_drum(TSEL)) {            /* (1.2.2, Jim: the slot marked is the one heard) USER entered: */
+        k = user_of(TSEL);                               /* on the track's own USER sound; another sound: the slot */
+        if (k < UP_SLOTS)                                /* marked plays, as KNOB 1 would (left: the sound back) */
+            ui.uslot = (uint8_t)k, ui.force = 1;
+        else if (up_used(ui.uslot))
+            lnp_ua_knob(0, 0);
+    }
+    lnp_ua_in = (uint8_t)in;
 }
 UI_SMALL static int lnp_ua_knob(uint32_t slot, int32_t steps)   /* 1: done here */
 {

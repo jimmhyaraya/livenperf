@@ -590,6 +590,14 @@ int main(void)
             frames(2);
             CHECK(trk[0].user == u0 && trk[0].eng_req == e0 && !memcmp(p0, trk[0].p, sizeof p0),
                   "1.1: USER left without LOAD: the track's sound back");
+            ui.uslot = 2;                                /* (1.2.2, Jim: the slot marked is the one heard) */
+            open_page(GR_USER);
+            frames(2);
+            CHECK(ui.uslot == 2u && user_of(TSEL) == 2u, "1.2.2: USER entered on a used slot: it plays (user %u)", trk[0].user);
+            open_page(GR_LSND);
+            frames(2);
+            CHECK(trk[0].user == u0 && trk[0].eng_req == e0 && !memcmp(p0, trk[0].p, sizeof p0),
+                  "1.2.2: and left: the track's sound back");
             open_page(GR_USER);
             ui.uslot = 1;
             edit_param(0, 1);
