@@ -5,8 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=0ce0ac94";
-import { checkPackage, modelOf } from "./pkg.js?v=0ce0ac94";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=7fa21011";
+import { checkPackage, modelOf } from "./pkg.js?v=7fa21011";
+import * as EX from "./examples.js?v=7fa21011";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=7fa21011";
+import { FM6 } from "./fm6.js?v=7fa21011";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -14,7 +17,10 @@ const IS_OTA = (id) => /^ota-/i.test(id.model);
 const KEY = { "fm-1": "fm1", "smk-37 pro": "pro", "smk-37 elite": "elite" };
 const keyOf = (model) => KEY[(model || "").toLowerCase()] || null;
 const SMK_FAMILY = /^(SMK-37[ +].*|MKE-P37|STARRYKEY-37.*)$/i;
-const OURS = /^(FM-1|SMK-37 Pro|SMK-37 Elite)_9\d\d$/i;      // LIVEnPERF (or SLOOP on the FM-1) running
+const EX_BASE = new URL("../samples/examples/", location.href).href;
+// (Core 7a6c4b8, Jim 2026-12-12) LIVEnPERF's own FM6 voices: into the EMPTY B slots of the FM6 bank (backup object 8), never over one
+const FM6_EX = new URL("../fm6/examples/livenperf-fm6.syx", location.href).href, FM6_ID = "fm6";   // (Core's build: index.json + one slot image per set)
+const OURS = /^(FM-1|SMK-37 Pro|SMK-37 Elite)_(9\d\d|567\d{3})$/i;   // LIVEnPERF (or SLOOP on the FM-1) running (1.1: _567XYZ)
 
 const T = {
   en: {
@@ -33,6 +39,7 @@ const T = {
     betaT: "Beta testers wanted: LIVEnPERF is new firmware. Install it, play it, and tell us what you find.",
     xiaoWarn: (m) => `Keep the ${m} connected until the install finishes. If an install on an SMK-37 is cut off halfway, recovering the keyboard needs the XIAO rescue cable (a Seeed XIAO RP2040, a few dollars): it is recommended to have one.`,
     resumeWarn: (m) => `Keep the ${m} connected until the install finishes. If it is cut off anyway, switch the keyboard off and on: it comes back in update mode, then press Connect and Install to finish. Last resort, if it does not come back: the XIAO rescue cable.`,
+    fm1Beta: "FM-1: beta. Versions 1.1 and 1.2 have been tested on the SMK-37 Pro and Elite, not yet on a real FM-1. Back up your setup with the editor before updating, and tell us how it goes.",
     fm1NormalNote: "FM-1: this is the normal 1.0 build, not a -test one (the -test does not fit on the FM-1 yet). It has no battery log.",
     usr3Note: "FM-1 from 0.8: user sample slot USR3 is now 76 KB (its last 4 KB keep the pattern bank). A USR3 sample longer than about 7 seconds stops playing after the update: back it up with the editor first and send it again shorter.",
     xiaoLink: "Recovery", xiaoAck: "I understand, and I know where the recovery guide is.",
@@ -50,7 +57,32 @@ const T = {
     leave: "The firmware is being written. Leaving now interrupts the update.",
     fetch: "Downloading and checking the package…", start: "Starting the update…", verify: "The unit checks the package…",
     loader: "Switching to update mode (the unit restarts)…", write: (p) => `Writing… ${p}%`, reboot: "Restarting…",
+    mac: "On a Mac, if a window asks “Allow the accessory to connect?”, click Allow: the update waits for it.",
+    exFind: "Waiting for the unit to be back…",
     done: (id) => `Done: the unit runs ${id}. You can unplug it.`,
+    doneEx: (id) => `Done: the unit runs ${id}. Now the example samples: keep it connected.`,
+    exOn: "Install examples (samples and FM6 voices)",
+    exOff: "Without the example samples, the SAMPLE sounds that use them (PIANO for GRAND PNO) play TINE EP and say NOT INSTALLED until you add them in the editor (Library).",
+    exNote: "The factory recordings that some presets play (PIANO for GRAND PNO). They go after the firmware, only into empty sample slots: a sample already on the unit is never replaced. The FM6 voices are LIVEnPERF's own, for the FM6 bank's empty B slots: a voice already there is never replaced. You can also add them later in the editor (Library).",
+    busyEx: "Writing the example samples. Do not unplug the unit or close this tab.",
+    exWrite: (p) => `Writing the example samples… ${p}%`,
+    exTitle: "Examples:",
+    exOk: (n, k) => `${n}: written on USR${k + 1}`,
+    fm6Item: (n) => `FM6 VOICES (${n})`,
+    fm6Ok: (n, a, b) => `FM6 voices: ${n} written on ${a}${n > 1 ? "-" + b : ""}`,
+    fm6Some: (n, m) => `FM6 voices: ${n} of ${m} written (the bank had only ${n} free slot${n === 1 ? "" : "s"}; yours were kept)`,
+    fm6Full: "FM6 voices: none written (the FM6 bank has no free slot; yours were kept)",
+    fm6Failed: (why) => `FM6 voices: not written (${why})`,
+    exThere: (n, k) => `${n}: already on USR${k + 1}`,
+    exNoSlot: (n) => `${n}: no free sample slot (free one in the editor, Library, then add it there)`,
+    exFailed: (n, why) => `${n}: not written (${why})`,
+    exSkipped: (n) => `${n}: not written (stopped before)`,
+    exBadFile: "the file could not be downloaded whole",
+    exPlaying: "the unit is playing: stop it",
+    exShow: "the unit is in SHOW",
+    exNoUnit: "The unit did not answer the editor after the update, so the examples were not written. The firmware is installed. Add them from the editor: Library (Example samples, FM6 bank > LIVEnPERF voices).",
+    exLater: "You can add the missing ones from the editor: Library (Example samples, FM6 bank > LIVEnPERF voices).",
+    exUnplug: "You can unplug the unit.",
     nomidi: "This browser has no Web MIDI. Open this page in Chrome or Edge on a computer, or Chrome on Android.",
     ios: "iPhone and iPad cannot install firmware (no Web MIDI there). Use a computer with Chrome or Edge, or an Android phone with Chrome.",
     firefox: "Firefox is not supported for installing. Open this page in Chrome or Edge.",
@@ -62,7 +94,7 @@ const T = {
     stopped: "The unit stopped answering. Plug it back in, press Connect, then Install: the update continues.",
     stopped1: "The unit stopped before writing anything. Press Connect and try again.",
     noloader: "The unit in update mode did not appear. Unplug it, plug it back in, press Connect, then Install: it stays in update mode until it is finished.",
-    noreturn: "The unit did not come back after the write. Switch it off and on, then press Connect to check.",
+    noreturn: "The unit did not come back after the write. On a Mac, check for a window asking to allow the accessory and click Allow; otherwise switch the unit off and on. Then press Connect to check.",
     mismatch: (id) => `Written, but the unit reports ${id}. Press Connect to check, and ask for assistance if it repeats.`,
     foreign: (id) => `The unit is in the update mode of another firmware (${id}). Finish that update with its own updater first.`,
     badpkg: (why) => `The package did not pass the check (${why}). Nothing was sent. Reload the page; if it repeats, report it.`,
@@ -88,6 +120,7 @@ const T = {
     betaT: "Se buscan beta testers: LIVEnPERF es un firmware nuevo. Instálalo, tócalo y cuéntanos lo que encuentres.",
     xiaoWarn: (m) => `Mantén el ${m} conectado hasta que termine la instalación. Si una instalación en un SMK-37 se corta a medias, recuperar el teclado requiere el cable de rescate XIAO (una Seeed XIAO RP2040, de pocos dólares): se recomienda tener uno.`,
     resumeWarn: (m) => `Mantén el ${m} conectado hasta que termine la instalación. Si aun así se corta, apaga y enciende el teclado: vuelve en modo de actualización; presiona Conectar e Instalar para terminar. Último recurso, si no vuelve: el cable de rescate XIAO.`,
+    fm1Beta: "FM-1: beta. Las versiones 1.1 y 1.2 se probaron en el SMK-37 Pro y Elite, pero aún no en un FM-1 real. Respalda tu configuración con el editor antes de actualizar y cuéntanos cómo te va.",
     fm1NormalNote: "FM-1: esta es la versión 1.0 normal, no una -test (la -test aún no cabe en el FM-1). No lleva registro de batería.",
     usr3Note: "FM-1 desde la 0.8: el espacio de sample USR3 ahora es de 76 KB (sus últimos 4 KB guardan el banco de patrones). Un sample en USR3 de más de unos 7 segundos deja de sonar tras actualizar: respáldalo antes con el editor y vuelve a enviarlo más corto.",
     xiaoLink: "Recuperación", xiaoAck: "Entiendo, y sé dónde está la guía de recuperación.",
@@ -105,7 +138,32 @@ const T = {
     leave: "Se está escribiendo el firmware. Si sales ahora, la actualización se interrumpe.",
     fetch: "Descargando y revisando el paquete…", start: "Iniciando la actualización…", verify: "El equipo revisa el paquete…",
     loader: "Pasando a modo de actualización (el equipo se reinicia)…", write: (p) => `Escribiendo… ${p}%`, reboot: "Reiniciando…",
+    mac: "En un Mac, si aparece la ventana «¿Permitir que el accesorio se conecte?», presiona Permitir: la actualización lo espera.",
+    exFind: "Esperando que el equipo vuelva…",
     done: (id) => `Listo: el equipo tiene ${id}. Ya puedes desconectarlo.`,
+    doneEx: (id) => `Listo: el equipo tiene ${id}. Ahora los samples de ejemplo: mantenlo conectado.`,
+    exOn: "Instalar ejemplos (samples y voces FM6)",
+    exOff: "Sin los samples de ejemplo, los sonidos SAMPLE que los usan (PIANO para GRAND PNO) suenan como TINE EP y dicen NOT INSTALLED hasta que los agregues en el editor (Library).",
+    exNote: "Las grabaciones de fábrica que tocan algunos presets (PIANO para GRAND PNO). Se escriben después del firmware y solo en espacios de sample vacíos: nunca se reemplaza un sample que ya esté en el equipo. Las voces FM6 son propias de LIVEnPERF y van a los espacios B vacíos del banco FM6: nunca se reemplaza una voz que ya esté ahí. También puedes agregarlos después en el editor (Library).",
+    busyEx: "Escribiendo los samples de ejemplo. No desconectes el equipo ni cierres esta pestaña.",
+    exWrite: (p) => `Escribiendo los samples de ejemplo… ${p}%`,
+    exTitle: "Ejemplos:",
+    exOk: (n, k) => `${n}: escrito en USR${k + 1}`,
+    fm6Item: (n) => `VOCES FM6 (${n})`,
+    fm6Ok: (n, a, b) => `Voces FM6: ${n} escrita${n > 1 ? "s" : ""} en ${a}${n > 1 ? "-" + b : ""}`,
+    fm6Some: (n, m) => `Voces FM6: ${n} de ${m} escritas (el banco tenía solo ${n} espacio${n === 1 ? "" : "s"} libre${n === 1 ? "" : "s"}; las tuyas se conservaron)`,
+    fm6Full: "Voces FM6: no se escribió ninguna (el banco FM6 no tiene espacios libres; las tuyas se conservaron)",
+    fm6Failed: (why) => `Voces FM6: no se escribieron (${why})`,
+    exThere: (n, k) => `${n}: ya estaba en USR${k + 1}`,
+    exNoSlot: (n) => `${n}: no hay espacio de sample libre (libera uno en el editor, Library, y agrégalo ahí)`,
+    exFailed: (n, why) => `${n}: no se escribió (${why})`,
+    exSkipped: (n) => `${n}: no se escribió (se detuvo antes)`,
+    exBadFile: "el archivo no se pudo descargar completo",
+    exPlaying: "el equipo está tocando: detenlo",
+    exShow: "el equipo está en SHOW",
+    exNoUnit: "El equipo no respondió al editor después de la actualización, así que no se escribieron los ejemplos. El firmware quedó instalado. Agrégalos desde el editor: Library (Example samples, FM6 bank > LIVEnPERF voices).",
+    exLater: "Puedes agregar los que faltan desde el editor: Library (Example samples, FM6 bank > LIVEnPERF voices).",
+    exUnplug: "Ya puedes desconectar el equipo.",
     nomidi: "Este navegador no tiene Web MIDI. Abre esta página en Chrome o Edge en un computador, o en Chrome en Android.",
     ios: "En iPhone y iPad no se puede instalar firmware (no hay Web MIDI). Usa un computador con Chrome o Edge, o un Android con Chrome.",
     firefox: "Firefox no está soportado para instalar. Abre esta página en Chrome o Edge.",
@@ -117,7 +175,7 @@ const T = {
     stopped: "El equipo dejó de responder. Vuelve a conectarlo, presiona Conectar y luego Instalar: la actualización continúa.",
     stopped1: "El equipo se detuvo antes de escribir nada. Presiona Conectar y vuelve a intentarlo.",
     noloader: "No apareció el equipo en modo de actualización. Desconéctalo, vuelve a conectarlo, presiona Conectar y luego Instalar: se queda en modo de actualización hasta terminar.",
-    noreturn: "El equipo no volvió después de escribir. Apágalo y enciéndelo, y presiona Conectar para revisar.",
+    noreturn: "El equipo no volvió después de escribir. En un Mac, revisa si hay una ventana que pide permitir el accesorio y presiona Permitir; si no, apaga y enciende el equipo. Luego presiona Conectar para revisar.",
     mismatch: (id) => `Escrito, pero el equipo dice ${id}. Presiona Conectar para revisar y pide asistencia si se repite.`,
     foreign: (id) => `El equipo está en el modo de actualización de otro firmware (${id}). Termina primero esa actualización con su propio actualizador.`,
     badpkg: (why) => `El paquete no pasó la revisión (${why}). No se envió nada. Recarga la página; si se repite, avísalo.`,
@@ -136,7 +194,8 @@ let manifest = null, access = null, up = null;
 let dev = null;          // { text, model, loader } of the unit found
 let chosen = null;       // "fm1" | "pro" | "elite"
 let writing = false, wakeLock = null, blocked = false;
-let lastStatus = null, lastResult = null;   // [key, args] to re-render on a language change
+let lastStatus = null, lastResult = null;
+let exIndex = null, exWant = null, lastEx = null;   // the example sets (index.json), the ids ticked, the last outcome   // [key, args] to re-render on a language change
 
 function render() {
   document.documentElement.lang = lang;
@@ -146,11 +205,24 @@ function render() {
   $("betaBox").hidden = !(manifest && manifest.beta);
   renderModels();
   renderFound();
-  if (lastStatus) $("status").textContent = t(...lastStatus);
+  if (lastStatus) showStatus();
   if (lastResult) showResult(...lastResult);
+  $("busy").textContent = t($("busy").dataset.t);
+  showEx(lastEx);
 }
 
-function setStatus(k, ...a) { lastStatus = k ? [k, ...a] : null; $("status").textContent = k ? t(k, ...a) : ""; }
+// while the unit restarts (loader, reboot, before the example samples) a Mac may hold it behind "Allow the
+// accessory to connect?" (a new USB name, as 1.1's): after a few seconds the status adds how to answer it
+const MAC_WAIT = new Set(["loader", "reboot", "exFind"]);
+const BACK_MS = 180000;                                        // (instead of 60 s: the person may take a while to see the window)
+let macTimer = 0, macShown = false;
+function showStatus() { $("status").textContent = lastStatus ? t(...lastStatus) + (macShown ? " " + t("mac") : "") : ""; }
+function setStatus(k, ...a) {
+  clearTimeout(macTimer); macShown = false;
+  lastStatus = k ? [k, ...a] : null;
+  showStatus();
+  if (MAC_WAIT.has(k)) macTimer = setTimeout(() => { macShown = true; showStatus(); }, 6000);
+}
 function showResult(kind, k, ...a) {
   lastResult = k ? [kind, k, ...a] : null;
   const r = $("result");
@@ -257,6 +329,7 @@ function check() {
   $("step2").classList.toggle("off", !dev);
   $("step3").classList.toggle("off", !ready);
   go.disabled = !ready || writing;
+  renderEx();
   go.textContent = m ? (k === "loader" ? t("goResume", m.name) : t("go", manifest.version, m.name)) : t("go", manifest ? manifest.version : "", "…");
   return ready;
 }
@@ -304,8 +377,9 @@ async function connect() {
 /* ---------------------------------------------------------------- writing --- */
 async function wake() { try { wakeLock = await navigator.wakeLock?.request("screen"); } catch (_) { wakeLock = null; } }
 function onLeave(e) { if (writing) { e.preventDefault(); e.returnValue = t("leave"); return t("leave"); } }
-function lock(on) {
+function lock(on, busy = "busy") {
   writing = on;
+  $("busy").dataset.t = busy; $("busy").textContent = t(busy);
   document.body.classList.toggle("writing", on);
   $("busy").hidden = !on;
   $("connect").disabled = on;
@@ -328,7 +402,8 @@ async function install() {
   if (!check()) return;
   const m = manifest.models[chosen];
   const resume = devKind() === "loader";
-  showResult(null); bar(0);
+  const exSets = exPicked(), fm6 = fm6Picked();
+  showResult(null); showEx(null); bar(0);
   let wrote = false;
   try {
     setStatus("fetch");
@@ -350,21 +425,22 @@ async function install() {
       if (!s.finished) throw Object.assign(new Error("stopped"), { code: s.lost ? "lost" : "stopped" });
       step("reboot");
       await sleep(3000);
-      const back = await up.waitFor((id) => !IS_OTA(id), 60000);
+      const back = await up.waitFor((id) => !IS_OTA(id), BACK_MS);
       if (!back) throw Object.assign(new Error("noreturn"), { code: "noreturn" });
       back.link.close();
       if (back.id.text !== product) throw Object.assign(new Error("mismatch"), { code: "mismatch", detail: back.id.text });
       got = back.id.text;
     } else {
-      got = await up.install(image, product, step, { sameKeyboard: $("other").checked });
+      got = await up.install(image, product, step, { sameKeyboard: $("other").checked, loaderMs: BACK_MS, backMs: BACK_MS });
     }
     bar(100);
     setStatus(null);
     lock(false);
-    showResult("ok", "done", got);
+    showResult("ok", exSets.length || fm6 ? "doneEx" : "done", got);
     dev = { text: got, model: modelOf(got), loader: false };
     renderFound();
     check();
+    if (exSets.length || fm6) await exUpload(exSets, fm6);
   } catch (e) {
     lock(false);
     setStatus(null);
@@ -377,15 +453,138 @@ async function install() {
   }
 }
 
+/* -------------------------------------------------------- example samples --- */
+// (PO / Jim 2026-12-11: the factory recordings left the firmware.) After the firmware, the sets ticked go into the
+// unit's EMPTY sample slots by the editor protocol (SMP_INFO, SMP_BEGIN/WRITE/END; the unit checks the CRC at the
+// end): the same code as the editor's Library > Example samples. A cut leaves that slot empty: Install again, or the editor.
+const exBoard = () => (chosen === "fm1" ? 0 : 1);
+const exSets = () => (exIndex && chosen ? EX.forBoard(exIndex, exBoard()) : []);
+const exPicked = () => ($("exOn").checked ? exSets().filter((x) => exWant.has(x.id)) : []);
+let fm6Voices = null;                                          // [packed 128] LIVEnPERF's voices, or null: not offered
+const fm6Picked = () => !!(chosen && fm6Voices && $("exOn").checked && exWant.has(FM6_ID));
+
+function renderEx() {
+  const sets = exSets(), list = $("exList");
+  $("exBox").hidden = !sets.length && !(chosen && fm6Voices);
+  $("exOn").disabled = writing;
+  list.hidden = !$("exOn").checked;
+  $("exOff").hidden = $("exOn").checked || !sets.length;   // (DevOps, Elite: from 1.0.1 without them, SAMPLE sounds fall back to TINE EP)
+  list.textContent = "";
+  for (const x of sets) {
+    const lab = document.createElement("label"), c = document.createElement("input"), sm = document.createElement("small");
+    c.type = "checkbox"; c.value = x.id; c.checked = exWant.has(x.id); c.disabled = writing;
+    c.onchange = () => { if (c.checked) exWant.add(x.id); else exWant.delete(x.id); };
+    sm.textContent = Math.round(x.bytes / 1024) + " KB";
+    lab.append(c, document.createTextNode(x.name), sm);
+    list.append(lab);
+  }
+  if (chosen && fm6Voices) {
+    const lab = document.createElement("label"), c = document.createElement("input"), sm = document.createElement("small");
+    c.type = "checkbox"; c.value = FM6_ID; c.checked = exWant.has(FM6_ID); c.disabled = writing;
+    c.onchange = () => { if (c.checked) exWant.add(FM6_ID); else exWant.delete(FM6_ID); };
+    sm.textContent = "4 KB";
+    lab.append(c, document.createTextNode(t("fm6Item", fm6Voices.length)), sm);
+    list.append(lab);
+  }
+}
+
+function exWhy(e) {
+  if (e && e.file) return t("exBadFile");
+  if (e && e.key === "playing") return t("exPlaying");
+  if (e && e.key === "showMode") return t("exShow");
+  return (e && e.message) || "?";
+}
+// out: {lines: [[key, ...args]], end: key, kind} | {msg: key} | null
+function showEx(out) {
+  lastEx = out;
+  const r = $("exResult");
+  r.hidden = !out;
+  if (!out) return;
+  if (out.msg) { r.className = "msg warn"; r.textContent = t(out.msg); return; }
+  r.className = "msg " + out.kind;
+  r.textContent = [t("exTitle"), ...out.lines.map((l) => t(...l)), t(out.end)].join("\n");
+}
+
+// the voices into the bank's empty slots, in order -> a result line
+async function fm6Upload(rq) {
+  try {
+    const it = (await bkList(rq)).find((x) => x.id === 8);
+    if (!it) throw new Error("no FM6 bank");
+    const slots = FM6.bankUnobj(it.len ? await bkRead(rq, it) : new Uint8Array(0));
+    if (!slots) throw new Error("FM6 bank not read");
+    const free = slots.map((x, k) => (x ? -1 : k)).filter((k) => k >= 0).slice(0, fm6Voices.length);
+    if (!free.length) return { ok: true, line: ["fm6Full"] };
+    free.forEach((k, i) => { slots[k] = fm6Voices[i]; });
+    await bkWrite(rq, 8, FM6.bankObj(slots));
+    const n = free.length, m = fm6Voices.length;
+    return { ok: true, line: n < m ? ["fm6Some", n, m] : ["fm6Ok", n, "B" + (free[0] + 1), "B" + (free[n - 1] + 1)] };
+  } catch (e) {
+    return { ok: false, line: ["fm6Failed", exWhy(e)] };
+  }
+}
+
+async function exUpload(sets, fm6 = false) {
+  let link = null, input = null;
+  lock(true, "busyEx"); bar(0); setStatus("exFind");
+  try {
+    const d = await up.waitFor((id) => !IS_OTA(id), BACK_MS);
+    if (!d) throw new Error("no unit");
+    d.link.close();                                            // (the handshake's callback; the ports stay open)
+    input = d.link.input;
+    const output = d.link.output;
+    link = new Link((b) => output.send(b), { timeout: 600 });
+    input.onmidimessage = (e) => link.receive(e.data);
+    const rq = (q, o) => link.request(q, o);
+    let info = null;                                           // (just booted: the editor side may need a moment)
+    for (const end = Date.now() + 15000; !info && Date.now() < end;) {
+      try { info = parse[CMD.INFO](await rq(req.info(), { timeout: 800, retries: 0 })); } catch (_) { await sleep(500); }
+    }
+    if (!info) throw new Error("no answer");
+    setStatus("exWrite", 0);
+    const res = sets.length ? await EX.installSets(rq, exBoard(), EX_BASE, sets, new Set(sets.map((x) => x.id)),
+      (p) => { const q = Math.min(99, Math.round(p * 100)); bar(q); setStatus("exWrite", q); }) : [];
+    const f6 = fm6 ? await fm6Upload(rq) : null;
+    const lines = res.map((q) => {
+      if (q.why === "ok") return ["exOk", q.x.name, q.k];
+      if (q.why === "there") return ["exThere", q.x.name, q.k];
+      if (q.why === "noSlot") return ["exNoSlot", q.x.name];
+      return q.err && q.err.skipped ? ["exSkipped", q.x.name] : ["exFailed", q.x.name, exWhy(q.err)];
+    });
+    if (f6) lines.push(f6.line);
+    const all = res.every((q) => q.why === "ok" || q.why === "there") && (!f6 || f6.ok);
+    bar(100);
+    showEx({ kind: all ? "ok" : "warn", lines, end: all ? "exUnplug" : "exLater" });
+  } catch (_) {
+    showEx({ msg: "exNoUnit" });
+  } finally {
+    if (link) link.close();
+    if (input) input.onmidimessage = null;
+    setStatus(null);
+    lock(false);
+  }
+}
+
 /* ------------------------------------------------------------------- start --- */
 $("lang").onclick = () => { lang = lang === "es" ? "en" : "es"; localStorage.setItem("lnp-inst-lang", lang); render(); };
 $("connect").onclick = connect;
 $("go").onclick = install;
 $("other").onchange = check;
 $("ack").onchange = check;
+$("exOn").onchange = renderEx;
 
 (async () => {
   try { manifest = await (await fetch("packages.json", { cache: "no-cache" })).json(); } catch (_) { manifest = null; }
+  try {                                                        // (no index yet: no example samples offered)
+    exIndex = await EX.fetchIndex(EX_BASE);
+    exWant = new Set(EX.forBoard(exIndex, 0).concat(EX.forBoard(exIndex, 1)).filter((x) => EX.DEFAULT_ON.includes(x.name)).map((x) => x.id));
+  } catch (_) { exIndex = null; }
+  if (!exWant) exWant = new Set();
+  try {                                                        // (no bank file: no FM6 voices offered)
+    const res = await fetch(FM6_EX, { cache: "no-cache" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const v = FM6.parseSysex(new Uint8Array(await res.arrayBuffer())).voices.filter((x) => !/^INIT VOICE/.test(x.name || ""));
+    if (v.length) { fm6Voices = v.map((x) => FM6.pack(x.v)); exWant.add(FM6_ID); }   // (ticked: it only fills empty slots)
+  } catch (_) { fm6Voices = null; }
   const p = browserProblem();
   if (p) { blocked = true; $("browser").hidden = false; $("browser").textContent = t(p); $("connect").disabled = true; }
   render();
