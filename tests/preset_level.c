@@ -2,7 +2,9 @@
 /* Every factory preset plays a phrase that fits it (a bass line, held chords, comping or a melody),
  * 4.75 s each, through the whole mix (sends, master), for tools/level_presets.py.
  *   argv[1]: a WAV of them all, argv[2]: the list (engine preset role name), argv[3]: mono int32 raw,
- *   argv[4] (LIVEnPERF 1.2, tools/velocity_engines.py): every note at this velocity
+ *   argv[4] (LIVEnPERF 1.2, tools/velocity_engines.py): every note at this velocity (0: as the phrase has it),
+ *   argv[5] "quiet" (1.2): MASTER 12 dB down, so the master's limiter never acts: a preset's own level, which the
+ *   limiter hid (its trim climbed to the top of the table and it sat on the limiter at any velocity)
  *   cc -O2 -Ibuild/gen -Ifirmware/src -Ifirmware/hal tests/preset_level.c -lm -o build/host/preset_level */
 #define main hostsim_main
 #include "hostsim.c"
@@ -12,6 +14,9 @@ enum { R_BASS, R_HELD, R_COMP, R_MELODY, R_ONE };
 static int has(const char *n, const char *w) { return strstr(n, w) != 0; }
 static int role_of(const char *n)
 {
+    if (!strcmp(n, "INIT"))                            /* (LIVEnPERF 1.2, Jim: PHASE's INIT pressed the limiter with a
+                                                        * chord) an engine as it starts is played in chords too */
+        return R_HELD;
     if (has(n, "BASS") || has(n, "808") || has(n, "ACID") || has(n, "REESE") || has(n, "WOBBLE") || has(n, "SUB") || has(n, "BOOM"))
         return R_BASS;
     if (has(n, "PAD") || has(n, "STR") || has(n, "CHOIR") || has(n, "OOH") || has(n, "ORGAN") || has(n, "ORGN") || has(n, "GOSPEL") ||
@@ -36,7 +41,7 @@ static const uint8_t CHORD[2][4] = {{60, 63, 67, 70}, {58, 62, 65, 68}};   /* Cm
 static const uint8_t COMP[] = {0, 3, 6, 10, 12, 16, 19, 22, 26, 28};
 
 static uint8_t held[128];
-static uint32_t vfix;                                  /* (1.2) 0: as the phrase has it */
+static uint32_t vfix, quiet;                           /* (1.2) 0: as the phrase has it; MASTER -12 dB */
 static uint32_t off_at[128];
 static void play(uint32_t note, uint32_t vel, uint32_t off)
 {
@@ -54,12 +59,15 @@ int main(int argc, char **argv)
     if (!w || !rep || !raw)
         return 1;
     vfix = argc > 4 ? (uint32_t)atoi(argv[4]) : 0u;
+    quiet = argc > 5 && !strcmp(argv[5], "quiet");
     wav_hdr(w, 0);
     for (e = 0; e < NENGINES; e++)
         for (pi = 0; pi < ENGINES[e]->npresets; pi++) {
             const char *name = ENGINES[e]->presets[pi].name;
             int role = role_of(name);
             host_tracks_init();
+            if (quiet)
+                song.master_q12 = 1024;
             song.g[G_BPM] = 100;
             host_preset(&trk[0], e, pi);
             song.sel = 0;

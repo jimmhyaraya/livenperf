@@ -596,12 +596,7 @@ UI_SMALL static void lnp_set_read(void)
 #if BOARD_SMK37
         if ((lnp_setobj_xip->ext[6] & 0xFCu) == LNP_PADS_MK)
             lnp_smk_play = lnp_setobj_xip->ext[6] & 3u;
-        if ((lnp_setobj_xip->ext[7] & 0xF8u) == LNP_VEL_MK && (lnp_setobj_xip->ext[7] & 7u) < VEL_N && !vel_side) {
-            static const uint8_t VC[VEL_N] = {VC_LINEAR, VC_SOFT, VC_HARD, VC_FIXED, VC_FIXED, VC_FIXED};
-            static const uint8_t VM[VEL_N] = {1, 1, 1, 64, 100, 127};
-            uint32_t m = lnp_setobj_xip->ext[7] & 7u;    /* (1.1: 0.9's KEY VELOCITY, until GLO > VELO is set) */
-            vel_curve = VC[m], vel_min = VM[m], vel_max = 127u;
-        }
+        /* (1.2) 0.9's KEY VELOCITY (ext[7]) no longer read: the factory curves per engine (lnp_vel.h); still written */
 #endif
     }
     lnp_pfx = (uint8_t)(((lnp_set.rsv[2] >> 2) & 31u) < PUNCH_NFX ? (lnp_set.rsv[2] >> 2) & 31u : PX_STUT);

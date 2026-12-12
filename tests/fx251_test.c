@@ -691,6 +691,7 @@ static void t_midi_vel(void)
     setup();
     mi_r = mi_w;
     song.g[G_ROUTE] = 0, song.g[G_FXCH] = 0;
+    vel_ed = (uint8_t)vel_eng(TSEL);                    /* (1.2: the curve of the engine the track plays) */
     vel_curve = VC_FIXED, vel_min = 33;
     note_in(4, 60, 100);
     a = vel_of(60);
@@ -702,6 +703,15 @@ static void t_midi_vel(void)
     if (a != 33u || b != 77u)
         printf("fx251: VELO got %u, %u\n", a, b);
     check(a == 33u && b == 77u, "1.1 GLO > VELO: MIDI in, FIXED 33 plays 33, LINEAR as played");
+    {   /* (1.2) another engine's curve leaves this track's notes */
+        uint8_t e0 = vel_ed;
+        vel_ed = (uint8_t)((e0 + 2u) % NENGINES), vel_curve = VC_FIXED, vel_min = 20;
+        note_in(4, 64, 90);
+        a = vel_of(64);
+        note_in(4, 64, 0);
+        vel_curve = VC_LINEAR, vel_min = 1, vel_ed = e0;
+        check(a == 90u, "1.2 GLO > VELO: another engine's curve leaves this track's notes");
+    }
 }
 static void t_midi_fx(void)
 {
