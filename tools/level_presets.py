@@ -6,11 +6,14 @@ Loudness: ITU-R BS.1770 integrated (gated) over a phrase that fits the sound (te
 a bass line, held chords, comping or a melody).
 
   cc -O2 -Ibuild/gen -Ifirmware/src -Ifirmware/hal tests/preset_level.c -lm -o build/host/preset_level
-  build/host/preset_level build/host/presets.wav build/host/presets.txt build/host/presets.raw
+  build/host/preset_level build/host/presets.wav build/host/presets.txt build/host/presets.raw 0 quiet
   tools/level_presets.py build/host/presets.raw build/host/presets.txt [ENGINE]
   (rebuild and run it again until nothing moves: the trims add to the ones in preset_trim.h)
   ENGINE: only that engine's presets are measured again (a new engine: the others keep their trims, so
   their golden renders do not move; SLOOP 2.4: FM6 = 9).
+LIVEnPERF 1.2: measured with MASTER 12 dB down ("0 quiet" above; QUIET here adds the 12 dB back), so the master's
+limiter never acts. Measured through it, a short loud chord sound never reached the target: its trim climbed to the
+top of the table (+23) and it then sat on the limiter at any velocity (as loud played soft as hard).
 Needs numpy and scipy."""
 import re
 import sys
@@ -22,6 +25,7 @@ from scipy.signal import lfilter
 FS, CTL = 44100, 32
 SEG = (FS * 9 // 2) // CTL * CTL + (FS // 4) // CTL * CTL
 OUT = Path(__file__).resolve().parent.parent / "firmware/src/preset_trim.h"
+QUIET = 20 * np.log10(4096 / 1024)            # (1.2) preset_level's "quiet": MASTER 1024 of 4096
 TARGET = -15.0                                 # LUFS (integrated), at the default LEVEL
 ROLE = {0: 0.0, 1: -1.0, 2: 0.0, 3: 0.0, 4: 0.0}   # bass, chords held (pads, organs), comping, melody, one-key chords
 SKIP = {"GM KIT"}                              # (the drum map on a synth track: as it is)
@@ -59,6 +63,7 @@ def main(raw, rep, only=None):
         assert p < pmax, name
         names[e][p] = name
         L = lufs(d[i * SEG:(i + 1) * SEG])
+        L = None if L is None else L + QUIET
         t = old.get((e, name), 0)
         if L is not None and name not in SKIP and (only is None or e == only or name == only):
             t += int(round((TARGET + ROLE[role] - L) * 2))

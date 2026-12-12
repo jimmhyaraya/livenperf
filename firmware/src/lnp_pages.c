@@ -354,7 +354,7 @@ UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signa
            (uint32_t)lnp_mute * 0x3Bu ^ lnp_rmt_sig() ^ (uint32_t)arp_pref[song.sel % NPART] * 0x2Du ^
            (!ui.home && cur_page()->graph == GR_LPAT && song.playing ? TSEL->arp_idx * 0x9Du + 1u : 0u) ^   /* (0.9) */
            ((uint32_t)lnp_bl_n << 20 ^ (uint32_t)lnp_bl_on << 31) ^ LNP_BT_SIG * 0x3C5u ^
-           ((uint32_t)vel_curve << 16 ^ (uint32_t)vel_min << 8 ^ vel_max) * 0x2545F491u;   /* (1.1.2: VELO's curve drawn
+           ((uint32_t)vel_ed << 24 ^ (uint32_t)vel_curve << 16 ^ (uint32_t)vel_min << 8 ^ vel_max) * 0x2545F491u;   /* (1.1.2: VELO's curve drawn
                                                           * again when it changes, Jim on the Elite) */   /* (0.9.1: the battery log, -test only) */   /* (the pedal's and the remote's lists: what they show) */
 }
 
@@ -846,6 +846,24 @@ UI_SMALL static void lnp_graph_song(void) /* the song loaded, large */
     cv_text(8, 84, &FONT_S, b, C_AMB);
     cv_text(150, 84, &FONT_S, LNP_SIG[lnp_sig_now % LNP_NSIG], C_AMB);
 }
+/* (1.2, Jim 2026-12-12) GLO > VELO's curves: one per engine (lnp_vel.h), the drums' last */
+UI_SMALL static const char *lnp_vel_name(uint32_t e) { return e >= NENGINES ? "DRUMS" : N_ENGNAME[e % NENGINES]; }
+UI_SMALL static void lnp_vel_step(int32_t s)            /* KNOB 4: the next engine (not a retired one), then DRUMS */
+{
+    for (; s; s += s < 0 ? 1 : -1)
+        do
+            vel_ed = (uint8_t)(((int32_t)vel_ed + (s < 0 ? -1 : 1) + (int32_t)VEL_NE) % (int32_t)VEL_NE);
+        while (vel_ed < NENGINES && ENG_HIDDEN(vel_ed));
+    ui.force = 1;
+}
+UI_SMALL static void lnp_vel_poll(void)                 /* (lnp_poll) the page opens on the selected track's engine */
+{
+    static uint8_t was;
+    int on = !ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LVEL;
+    if (on && !was)
+        vel_ed = (uint8_t)vel_eng(TSEL);
+    was = (uint8_t)on;
+}
 /* (1.1, Jim 2026-12-11) GLO > VELO: the curve, played (left to right) -> given (bottom to top), and what it acts on */
 UI_SMALL static void lnp_graph_vel(void)
 {
@@ -859,14 +877,15 @@ UI_SMALL static void lnp_graph_vel(void)
             cv_line(px, py, x, y, C_HI);
         px = x, py = y;
     }
-    cv_text(152, 4, &FONT_S, "PLAYED", C_GRAY);
-    cv_text(152, 18, &FONT_S, "-> GIVEN", C_GRAY);
+    cv_text(152, 4, &FONT_S, lnp_vel_name(vel_ed), C_HI);   /* (1.2, Jim: the engine this curve is for, on top) */
+    cv_text(152, 24, &FONT_S, "PLAYED", C_GRAY);
+    cv_text(152, 38, &FONT_S, "-> GIVEN", C_GRAY);
 #if BOARD_SMK37
-    cv_text(152, 44, &FONT_S, "KEYS, PADS", C_DIM);
-    cv_text(152, 58, &FONT_S, "AND MIDI IN", C_DIM);
+    cv_text(152, 60, &FONT_S, "KEYS, PADS", C_DIM);
+    cv_text(152, 74, &FONT_S, "AND MIDI IN", C_DIM);
 #else
-    cv_text(152, 44, &FONT_S, "MIDI IN", C_DIM);
-    cv_text(152, 58, &FONT_S, "(KEYS: 100)", C_DIM);
+    cv_text(152, 60, &FONT_S, "MIDI IN", C_DIM);
+    cv_text(152, 74, &FONT_S, "(KEYS: 100)", C_DIM);
 #endif
 }
 UI_SMALL static void lnp_graph(uint32_t g)
@@ -1251,7 +1270,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
         draw_column(0, "CURVE", VC_NAME[vel_curve % VC_N], "", VAL(0u), -1, ICON_AUTO);
         draw_column(1, vel_curve == VC_FIXED ? "VALUE" : "MIN", a, "", VAL(1u), vel_min * 1000 / 127, ICON_AUTO);
         draw_column(2, "MAX", b, "", vel_curve == VC_FIXED ? C_DIM : VAL(2u), vel_max * 1000 / 127, ICON_AUTO);
-        draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
+        draw_column(3, "ENGINE", lnp_vel_name(vel_ed), "", VAL(3u), -1, ICON_AUTO);   /* (1.2, Jim) */
         break;
     }
     case GR_LSET2: {                                     /* (1.0) LIGHTS, OUTPUT, LOWCUT, USB AUDIO */
@@ -2518,7 +2537,10 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             vel_min = (uint8_t)clamp((int32_t)vel_min + accel(EN_K1 + 1u, steps, 127), 1, 127);
         else if (slot == 2u && vel_curve != VC_FIXED)
             vel_max = (uint8_t)clamp((int32_t)vel_max + accel(EN_K1 + 2u, steps, 127), 1, 127);
-        else
+        else if (slot == 3u) {                           /* (1.2, Jim) the engine whose curve it is: nothing kept */
+            lnp_vel_step(steps);
+            break;
+        } else
             break;
         fav_dirty = 1, settings_later = 1;               /* (the side record, saved when quiet) */
         break;

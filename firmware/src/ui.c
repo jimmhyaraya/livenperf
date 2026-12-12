@@ -966,6 +966,7 @@ typedef struct {
     uint32_t fcrc;
     uint8_t vel[4];                                  /* (LIVEnPERF 1.1) GLO > VELO (lnp_vel.h vel_put) */
     uint8_t lnx[4];                                  /* (LIVEnPERF 1.1) GLO > SETUP NAMES (lnp_names.h lnx_put) */
+    uint8_t vel2[VEL2_LEN];                          /* (LIVEnPERF 1.2) VELO's curve per engine (lnp_vel.h vel_put2) */
 } side_rec_t;
 UI_SMALL static void side_fill(side_rec_t *r)                /* what the settings' side record holds now */
 {
@@ -977,6 +978,7 @@ UI_SMALL static void side_fill(side_rec_t *r)                /* what the setting
     r->fcrc = st_crc32(&r->fmagic, 4u + sizeof r->fav);
     vel_put(r->vel);
     lnx_put(r->lnx);
+    vel_put2(r->vel2);
 }
 UI_SMALL static void side_take(side_rec_t *r)                /* a side record read back: what checks out (theme, favourites) */
 {
@@ -988,6 +990,7 @@ UI_SMALL static void side_take(side_rec_t *r)                /* a side record re
         memcpy(fav, r->fav, sizeof fav);
     (void)vel_take(r->vel);                          /* (LIVEnPERF 1.1: an older record has none) */
     lnx_take(r->lnx);
+    (void)vel_take2(r->vel2);                        /* (LIVEnPERF 1.2: the curves per engine, over 1.1's one) */
 }
 /* the PRESETS list: the favourites, then every factory sound by kind, then the user presets */
 UI_SMALL static uint32_t preset_pos(uint32_t *total)

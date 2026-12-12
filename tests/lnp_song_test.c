@@ -1664,6 +1664,28 @@ int main(void)
             CHECK(lnp_sig() != g0, "1.1.2: VELO: another MAX, the graph drawn again");
             vel_max = (uint8_t)m0;
         }
+        {   /* 1.2 (Jim 2026-12-12): GLO > KEY VELOCITY a curve per engine: the page opens on the selected track's engine,
+             * KNOB 4 steps through the engines (never a retired one) and DRUMS; the graph drawn again */
+            uint32_t s0 = song.sel, e, g0, seen = 0, ok = 1, drums = 0, h0 = ui.home, st0 = lnp_stage, m0 = ui.menu;
+            song.sel = 0;
+            ui.home = 0, lnp_stage = 0, ui.menu = 0;
+            open_page(GR_LVEL);
+            frames(2);
+            CHECK(vel_ed == vel_eng(TSEL) && vel_ed < NENGINES, "1.2 VELO: opens on T1's engine (%u)", vel_ed);
+            g0 = lnp_sig();
+            for (e = 0; e < VEL_NE + 2u; e++) {
+                encs[panel.enc[EN_K4]] += 1;
+                frames(1);
+                ok &= vel_ed >= NENGINES || !ENG_HIDDEN(vel_ed);
+                drums |= vel_ed == VEL_DRUMS;
+                seen |= 1u << (vel_ed % 32u);
+            }
+            CHECK(ok && drums && lnp_sig() != g0, "1.2 VELO: KNOB 4 steps the engines, no retired one, and DRUMS (%08x)", seen);
+            vel_ed = (uint8_t)vel_eng(TSEL);
+            song.sel = (uint8_t)s0;
+            ui.home = (uint8_t)h0, lnp_stage = (uint8_t)st0, ui.menu = (uint8_t)m0;
+            frames(2);
+        }
         {   /* 1.1.1 (the Elite's MY ATUN of 1.0.1): a song's reference to a retired engine's preset (DIGITAL had 22, its
              * place now 1): SOUNDS names the sound it is now, never reads past the engine's presets */
             static lnp_song_t sb[LNP_PER_BANK];

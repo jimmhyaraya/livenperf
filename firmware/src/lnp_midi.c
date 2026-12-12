@@ -226,6 +226,7 @@ static void lnp_bl_poll(void);
 #endif
 #include "lnp_batt.c"                                   /* (1.0) the time left on the battery */
 static void lnp_ua_poll(void);
+static void lnp_vel_poll(void);
 UI_SMALL static void lnp_poll(void)
 {
     static uint8_t lib_was;
@@ -244,6 +245,7 @@ UI_SMALL static void lnp_poll(void)
     }
     if (!LNP_SEQ_UI)
         lnp_ua_poll();                                   /* (1.1: USER's played slot, left) */
+    lnp_vel_poll();                                      /* (1.2: VELO opens on the track's engine) */
     lnp_retired();                                       /* (1.1: DIGITAL, TRIO, GRAIN retired) */
     lnp_smp_fb();                                        /* (1.1: a SAMPLE sound without its set: FM6) */
     if (lnp_bgev) {                                      /* (1.0.1: the background clock, seq.c's side) */
