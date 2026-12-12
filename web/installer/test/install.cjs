@@ -112,7 +112,7 @@ function fakeMidi(cfg) {
         this.waiting = null; this.served++;
         if (this.served >= (this.unplugAfter || Infinity)) { this.input.state = this.output.state = "disconnected"; this.unplugAfter = 0; return; }
         if (addr === 0xE0000000) setTimeout(() => this.boot(this.loaderId, this.loaderName || "USB MIDI Device"), 300);
-        else if (addr === 0xF0000000) setTimeout(() => this.boot(this.after, this.runName || this.name), 300);
+        else if (addr === 0xF0000000) setTimeout(() => this.boot(this.after, this.runName || this.name), this.backDelay || 300);   // (backDelay: a Mac holding it behind "Allow the accessory?")
         else this.next();
       }
     }
@@ -377,6 +377,21 @@ async function exampleFiles() {
     await page.click("#go");
     await page.waitForFunction(() => !document.getElementById("exResult").hidden, null, { timeout: 180000 });
     ok(/did not answer the editor/.test(await text(page, "#exResult")) && NEW("fm1").test(await text(page, "#result")), "no editor answer: said, the firmware stays installed");
+    await ctx.close();
+  }
+  {   /* macOS and 1.1's new USB name: "Allow the accessory to connect?" holds the unit 70 s after the write (over the old 60 s):
+         the page says how to answer it and waits; firmware and example samples both end well */
+    const { page, ctx } = await open("ex", [{ ...FM1, identity: "FM-1_015", name: "FM-1", runName: "LIVEnPERF FM-1", backDelay: 70000, editor: { board: 0 } }]);
+    await connect(page);
+    await pick(page, "fm1");
+    await page.click("#go");
+    await page.waitForFunction(() => /Restarting/.test(document.getElementById("status").textContent), null, { timeout: 60000 });
+    await page.waitForTimeout(8000);
+    const st = await text(page, "#status");
+    ok(/Restarting… On a Mac, if a window asks “Allow the accessory to connect\?”, click Allow/.test(st) && await page.isVisible("#busy"), `held after the restart: the Mac hint shows, still busy (${st})`);
+    await page.waitForFunction(() => !document.getElementById("exResult").hidden, null, { timeout: 180000 });
+    const res = await text(page, "#result"), r = await text(page, "#exResult");
+    ok(NEW("fm1").test(res) && /PIANO: written on USR\d/.test(r) && !(await text(page, "#status")), `back after 70 s as 'LIVEnPERF FM-1': installed, PIANO written, status cleared`);
     await ctx.close();
   }
   if (real) {   /* Core's real example images (docs/samples/examples): PIANO, BASS and VIBES into a factory FM-1's 3 slots */

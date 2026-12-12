@@ -53,6 +53,8 @@ const T = {
     leave: "The firmware is being written. Leaving now interrupts the update.",
     fetch: "Downloading and checking the package…", start: "Starting the update…", verify: "The unit checks the package…",
     loader: "Switching to update mode (the unit restarts)…", write: (p) => `Writing… ${p}%`, reboot: "Restarting…",
+    mac: "On a Mac, if a window asks “Allow the accessory to connect?”, click Allow: the update waits for it.",
+    exFind: "Waiting for the unit to be back…",
     done: (id) => `Done: the unit runs ${id}. You can unplug it.`,
     doneEx: (id) => `Done: the unit runs ${id}. Now the example samples: keep it connected.`,
     exOn: "Install example samples",
@@ -82,7 +84,7 @@ const T = {
     stopped: "The unit stopped answering. Plug it back in, press Connect, then Install: the update continues.",
     stopped1: "The unit stopped before writing anything. Press Connect and try again.",
     noloader: "The unit in update mode did not appear. Unplug it, plug it back in, press Connect, then Install: it stays in update mode until it is finished.",
-    noreturn: "The unit did not come back after the write. Switch it off and on, then press Connect to check.",
+    noreturn: "The unit did not come back after the write. On a Mac, check for a window asking to allow the accessory and click Allow; otherwise switch the unit off and on. Then press Connect to check.",
     mismatch: (id) => `Written, but the unit reports ${id}. Press Connect to check, and ask for assistance if it repeats.`,
     foreign: (id) => `The unit is in the update mode of another firmware (${id}). Finish that update with its own updater first.`,
     badpkg: (why) => `The package did not pass the check (${why}). Nothing was sent. Reload the page; if it repeats, report it.`,
@@ -125,6 +127,8 @@ const T = {
     leave: "Se está escribiendo el firmware. Si sales ahora, la actualización se interrumpe.",
     fetch: "Descargando y revisando el paquete…", start: "Iniciando la actualización…", verify: "El equipo revisa el paquete…",
     loader: "Pasando a modo de actualización (el equipo se reinicia)…", write: (p) => `Escribiendo… ${p}%`, reboot: "Reiniciando…",
+    mac: "En un Mac, si aparece la ventana «¿Permitir que el accesorio se conecte?», presiona Permitir: la actualización lo espera.",
+    exFind: "Esperando que el equipo vuelva…",
     done: (id) => `Listo: el equipo tiene ${id}. Ya puedes desconectarlo.`,
     doneEx: (id) => `Listo: el equipo tiene ${id}. Ahora los samples de ejemplo: mantenlo conectado.`,
     exOn: "Instalar samples de ejemplo",
@@ -154,7 +158,7 @@ const T = {
     stopped: "El equipo dejó de responder. Vuelve a conectarlo, presiona Conectar y luego Instalar: la actualización continúa.",
     stopped1: "El equipo se detuvo antes de escribir nada. Presiona Conectar y vuelve a intentarlo.",
     noloader: "No apareció el equipo en modo de actualización. Desconéctalo, vuelve a conectarlo, presiona Conectar y luego Instalar: se queda en modo de actualización hasta terminar.",
-    noreturn: "El equipo no volvió después de escribir. Apágalo y enciéndelo, y presiona Conectar para revisar.",
+    noreturn: "El equipo no volvió después de escribir. En un Mac, revisa si hay una ventana que pide permitir el accesorio y presiona Permitir; si no, apaga y enciende el equipo. Luego presiona Conectar para revisar.",
     mismatch: (id) => `Escrito, pero el equipo dice ${id}. Presiona Conectar para revisar y pide asistencia si se repite.`,
     foreign: (id) => `El equipo está en el modo de actualización de otro firmware (${id}). Termina primero esa actualización con su propio actualizador.`,
     badpkg: (why) => `El paquete no pasó la revisión (${why}). No se envió nada. Recarga la página; si se repite, avísalo.`,
@@ -184,13 +188,24 @@ function render() {
   $("betaBox").hidden = !(manifest && manifest.beta);
   renderModels();
   renderFound();
-  if (lastStatus) $("status").textContent = t(...lastStatus);
+  if (lastStatus) showStatus();
   if (lastResult) showResult(...lastResult);
   $("busy").textContent = t($("busy").dataset.t);
   showEx(lastEx);
 }
 
-function setStatus(k, ...a) { lastStatus = k ? [k, ...a] : null; $("status").textContent = k ? t(k, ...a) : ""; }
+// while the unit restarts (loader, reboot, before the example samples) a Mac may hold it behind "Allow the
+// accessory to connect?" (a new USB name, as 1.1's): after a few seconds the status adds how to answer it
+const MAC_WAIT = new Set(["loader", "reboot", "exFind"]);
+const BACK_MS = 180000;                                        // (instead of 60 s: the person may take a while to see the window)
+let macTimer = 0, macShown = false;
+function showStatus() { $("status").textContent = lastStatus ? t(...lastStatus) + (macShown ? " " + t("mac") : "") : ""; }
+function setStatus(k, ...a) {
+  clearTimeout(macTimer); macShown = false;
+  lastStatus = k ? [k, ...a] : null;
+  showStatus();
+  if (MAC_WAIT.has(k)) macTimer = setTimeout(() => { macShown = true; showStatus(); }, 6000);
+}
 function showResult(kind, k, ...a) {
   lastResult = k ? [kind, k, ...a] : null;
   const r = $("result");
@@ -393,13 +408,13 @@ async function install() {
       if (!s.finished) throw Object.assign(new Error("stopped"), { code: s.lost ? "lost" : "stopped" });
       step("reboot");
       await sleep(3000);
-      const back = await up.waitFor((id) => !IS_OTA(id), 60000);
+      const back = await up.waitFor((id) => !IS_OTA(id), BACK_MS);
       if (!back) throw Object.assign(new Error("noreturn"), { code: "noreturn" });
       back.link.close();
       if (back.id.text !== product) throw Object.assign(new Error("mismatch"), { code: "mismatch", detail: back.id.text });
       got = back.id.text;
     } else {
-      got = await up.install(image, product, step, { sameKeyboard: $("other").checked });
+      got = await up.install(image, product, step, { sameKeyboard: $("other").checked, loaderMs: BACK_MS, backMs: BACK_MS });
     }
     bar(100);
     setStatus(null);
@@ -464,9 +479,9 @@ function showEx(out) {
 
 async function exUpload(sets) {
   let link = null, input = null;
-  lock(true, "busyEx"); bar(0); setStatus("exWrite", 0);
+  lock(true, "busyEx"); bar(0); setStatus("exFind");
   try {
-    const d = await up.waitFor((id) => !IS_OTA(id), 20000);
+    const d = await up.waitFor((id) => !IS_OTA(id), BACK_MS);
     if (!d) throw new Error("no unit");
     d.link.close();                                            // (the handshake's callback; the ports stay open)
     input = d.link.input;
@@ -479,6 +494,7 @@ async function exUpload(sets) {
       try { info = parse[CMD.INFO](await rq(req.info(), { timeout: 800, retries: 0 })); } catch (_) { await sleep(500); }
     }
     if (!info) throw new Error("no answer");
+    setStatus("exWrite", 0);
     const res = await EX.installSets(rq, exBoard(), EX_BASE, sets, new Set(sets.map((x) => x.id)),
       (p) => { const q = Math.min(99, Math.round(p * 100)); bar(q); setStatus("exWrite", q); });
     const lines = res.map((q) => {
