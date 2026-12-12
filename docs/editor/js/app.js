@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=829fc6f7";
-import { Store } from "./store.js?v=829fc6f7";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=829fc6f7";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=829fc6f7";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=829fc6f7";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=829fc6f7";
-import * as BK from "./backup.js?v=829fc6f7";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=829fc6f7";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=829fc6f7";
-import * as EX from "./examples.js?v=829fc6f7";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=829fc6f7";
-import { FM6 } from "./fm6.js?v=829fc6f7";
+import { STR } from "./i18n.js?v=edbbf6b5";
+import { Store } from "./store.js?v=edbbf6b5";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=edbbf6b5";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=edbbf6b5";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=edbbf6b5";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=edbbf6b5";
+import * as BK from "./backup.js?v=edbbf6b5";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=edbbf6b5";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=edbbf6b5";
+import * as EX from "./examples.js?v=edbbf6b5";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=edbbf6b5";
+import { FM6 } from "./fm6.js?v=edbbf6b5";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=829fc6f7";
-import { Community, NOTES_MAX } from "./community.js?v=829fc6f7";
+import { SoundEditor, groupsFor } from "./sound.js?v=edbbf6b5";
+import { Community, NOTES_MAX } from "./community.js?v=edbbf6b5";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.11.2";
+export const EDITOR_VERSION = "0.11.3";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -845,15 +845,28 @@ function examplesCard() {
 // (PO / Jim 2026-12-11: "importing DX7 sounds is what makes it viable") a DX7 file opens as a list of its voices: tick
 // the ones wanted, each to a B slot (the free ones in order; a used one is said), hear one on a track before writing
 let fx = null;                                         // {file, r, rows: [{v, name, alg, on, to}], t, se, on: row heard}
-function fm6Import(file) {
+// (Core 7a6c4b8) LIVEnPERF's own FM6 voices, docs/fm6/examples: offered as a DX7 file whose voices go to the free B slots
+const FM6_EX = new URL("../fm6/examples/livenperf-fm6.syx", location.href).href;
+function fm6Import(file, examples = false) {
   sq(async () => {
     let r;
     try { r = FM6.parseSysex(new Uint8Array(await file.arrayBuffer())); } catch { r = { voices: [] }; }
-    if (!r.voices.length) { sayK("fm6NoVoice", { name: file.name }, "err"); return; }
+    if (examples) r.voices = r.voices.filter((x) => !/^INIT VOICE/.test(x.name || ""));   // (the bank's 5 empty ones)
+    if (!r.voices.length) { sayK(examples ? "fm6ExNone" : "fm6NoVoice", { name: file.name }, "err"); return; }
     await fxStop();
-    fx = { file: file.name, r, t: 0, se: null, on: null, rows: r.voices.map((x) => ({ v: x.v, name: x.name || "?", alg: (x.v[134] & 31) + 1, on: false, to: null })) };
+    fx = { file: file.name, examples, r, t: 0, se: null, on: null, rows: r.voices.map((x) => ({ v: x.v, name: x.name || "?", alg: (x.v[134] & 31) + 1, on: false, to: null })) };
     if (fx.rows.length === 1) fxTick(fx.rows[0], true);
+    if (examples) fx.rows.forEach((x) => { if (fxFree().length) fxTick(x, true); });   // (only into free slots, in order)
     render();
+  });
+}
+function fm6Examples() {
+  sq(async () => {
+    let res = null;
+    try { res = await fetch(FM6_EX, { cache: "no-cache" }); } catch (_) { /* below */ }
+    if (!res || !res.ok) { sayK("fm6ExNone", null, "err"); return; }
+    const b = await res.arrayBuffer();
+    fm6Import({ name: T("fm6ExName"), arrayBuffer: async () => b }, true);
   });
 }
 // the free slots no ticked row takes, in order
@@ -910,7 +923,7 @@ function fxCard() {
       x.on && x.to != null && used(x.to) ? h("span", { class: "note warn" }, " " + T("fm6Over")) : null),
     h("td", { class: "r" }, h("button", { class: "small", title: T("tipFm6Hear"), disabled: !dev || busy, onclick: () => fxListen(i) }, fx.on === i ? "♪ " + T("fm6Hearing") : T("fm6HearBtn")))));
   return h("section", { class: "card", id: "fx" }, h("h2", {}, T("fm6FromFile", { name: fx.file, n: fx.rows.length })),
-    h("p", { class: "note" }, T("fm6PickNote")),
+    h("p", { class: "note" }, fx.examples ? T("fm6ExNote", { n: fxFree().length + fx.rows.filter((x) => x.on && x.to != null).length }) : T("fm6PickNote")),
     warn.length ? h("p", { class: "note warn" }, warn.join(" ")) : null,
     h("div", { class: "row" }, h("span", { class: "note" }, T("fm6HearOn")),
       sel([0, 1, 2].map((t) => [t, T("track", { n: t + 1 })]), fx.t, (v) => { sq(async () => { await fxStop(); fx.t = v; render(); }); }, { title: T("tipFm6Track") }),
@@ -919,7 +932,7 @@ function fxCard() {
       h("button", { class: "small ghost", onclick: () => { fx.rows.forEach((x) => fxTick(x, false)); fx.rows.forEach((x) => { if (fxFree().length) fxTick(x, true); }); render(); } }, T("fm6TickFit"))),
     h("table", { class: "snd" }, h("tbody", {}, rows)),
     h("div", { class: "row" }, h("button", { class: "primary", disabled: busy || !n, onclick: () => fxWrite(false) }, T("fm6WriteBtn", { n })),
-      fx.rows.length > 1 ? h("button", { class: "small", disabled: busy, title: T("tipFm6Whole"), onclick: () => fxWrite(true) }, T("fm6WholeBtn", { m: Math.min(fx.rows.length, FM6.BANK_N) })) : null,
+      fx.rows.length > 1 && !fx.examples ? h("button", { class: "small", disabled: busy, title: T("tipFm6Whole"), onclick: () => fxWrite(true) }, T("fm6WholeBtn", { m: Math.min(fx.rows.length, FM6.BANK_N) })) : null,
       h("button", { class: "small ghost", onclick: () => sq(async () => { await fxStop(); fx = null; render(); }) }, T("mvDiscard"))));
 }
 function libraryTab() {
@@ -968,6 +981,7 @@ function libraryTab() {
     h("section", { class: "card" }, h("h2", {}, T("fm6Title"), h("span", { class: "sp" }),
       h("label", { class: "btn small ghost" + (busy ? " off" : ""), title: T("tipFm6Import") }, h("span", {}, T("fm6Import")),
         h("input", { type: "file", accept: ".syx,.SYX,.bin,application/octet-stream", hidden: true, disabled: busy, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) fm6Import(f); } })),
+      h("button", { class: "small ghost", title: T("tipFm6Ex"), disabled: busy, onclick: fm6Examples }, T("fm6ExBtn")),
       h("button", { class: "small", title: T("tipFm6Export"), disabled: !fmUsed, onclick: () => download(FM6.bankSysex(lib.fm6.slots.map((pk) => (pk ? FM6.unpack(pk) : null))), "livenperf-fm6-bank.syx") }, T("fm6ExportBank"))),
       h("p", { class: "note" }, T("fm6Note")),
       fmRows.length ? h("table", { class: "snd" }, h("tbody", {}, fmRows)) : h("p", { class: "note" }, T("fm6Empty")),

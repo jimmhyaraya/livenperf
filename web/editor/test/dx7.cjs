@@ -76,6 +76,17 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   r = await open("one.syx", F.one);
   t(r.rows === 1 && (await p.locator("#fx input[type=checkbox]:checked").count()) === 1 && /V10 BELL/.test(r.text), "one voice: listed and ticked");
   await discard();
+  // (Core 7a6c4b8) LIVEnPERF's own voices: B1-B3 are used now, so the 24 free slots take the first 24, B1-B3 untouched
+  await p.locator("section.card", { hasText: "FM6 bank" }).locator("button", { hasText: "LIVEnPERF voices" }).click(); await p.waitForTimeout(1500);
+  r = { rows: await p.locator("#fx tbody tr").count(), text: await p.textContent("#fx") };
+  const on = await p.locator("#fx input[type=checkbox]:checked").count();
+  const to2 = await p.$$eval("#fx tbody tr select", (s) => s.map((x) => x.options[x.selectedIndex].text.split(" ")[0]));
+  t(r.rows === 27 && !/INIT VOICE/.test(r.text) && /BRIGHT EP/.test(r.text) && on === 24 && to2[0] === "B4" && to2[23] === "B27" && !/Replace the bank/.test(r.text),
+    `LIVEnPERF voices: 27 listed (no INIT), the 24 that fit ticked B4..B27, no 'replace the bank' (${on}, ${to2[0]}..${to2[23]})`);
+  dialogs.length = 0;
+  await p.locator("#fx button", { hasText: "Write 24 to the bank" }).click(); await p.waitForTimeout(3000);
+  const card2 = await p.locator("section.card", { hasText: "FM6 bank (B1-B27)" }).first().textContent();
+  t(!/replaces/i.test(dialogs.join(" ")) && /V01 EP/.test(card2) && /V10 BELL/.test(card2) && /BRIGHT EP/.test(card2) && /0 free/.test(card2), "written into the free slots only, the user's voices kept: " + (card2.match(/\d+ free[^.]*/) || [""])[0]);
   t(errs.length === 0, "no page errors " + errs.join(" | "));
   await b.close();
   console.log(`dx7: ${n} tests OK`);
