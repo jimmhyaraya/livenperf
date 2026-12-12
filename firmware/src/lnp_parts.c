@@ -1297,6 +1297,18 @@ UI_SMALL static int lnp_snd_pick(uint32_t n)
     ui_say("SOUND ", nm);
     return 1;
 }
+#if defined(BOARD_SMK37) && BOARD_SMK37
+/* (1.2) another sound of the song the selected track can take (SONG+TRACKS: SOUND - / + lit only then) */
+UI_SMALL static int lnp_snd_other(void)
+{
+    const lnp_song_t *s = lnp_cur != LNP_NONE ? lnp_song(lnp_cur) : 0;
+    uint32_t drum = is_drum(TSEL) != 0, cur = drum ? lnp_drum_snd : lnp_tsnd[song.sel % 3u], n, k;
+    for (n = 0; s && n < LNP_SNDS; n++)
+        if (n != cur && (k = lnp_snd_kind(s, n)) != LNP_SND_EMPTY && drum == (k == LNP_SND_DRUM))
+            return 1;
+    return 0;
+}
+#endif
 UI_SMALL static void lnp_snd_step(int32_t d)
 {
     uint32_t cur = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u], i;
@@ -1307,5 +1319,5 @@ UI_SMALL static void lnp_snd_step(int32_t d)
     for (i = 1; i < LNP_SNDS; i++)
         if (lnp_snd_pick((uint32_t)((int32_t)cur + d * (int32_t)i + 2 * (int32_t)LNP_SNDS) % LNP_SNDS))
             return;
-    ui_message("NO OTHER SOUND");
+    ui_message(is_drum(TSEL) ? "NO OTHER DRUM SOUND" : "NO OTHER SOUND");
 }

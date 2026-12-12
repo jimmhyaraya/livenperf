@@ -1319,10 +1319,14 @@ UI_SMALL static void lnp_on_leds(uint8_t *nl, uint8_t *dl)
 {
     if (lnp_show)
         lnp_show_leds(nl, dl);
-    if (lnp_bg && !song.playing) {
-        uint32_t uu = (uint32_t)lnp_tapu * (BEAT_U / 4u), m = lnp_inbar();
-        if (m % uu < uu / 4u)
-            led_put(m < uu ? nl : dl, panel.btn[B_PLAY], 1);
+    if ((lnp_bg && !song.playing) || (song.playing && !SONG_REC && !FT_ON && !ci_on)) {   /* (1.2, Jim on the Elite: */
+        uint32_t uu = (uint32_t)lnp_tapu * (BEAT_U / 4u), m = lnp_inbar();   /* the 1 told apart in LIGHTS LOW, playing */
+        led_clr(nl, panel.btn[B_PLAY]);                  /* too: the 1 full for half a beat, the others a short glow; */
+        led_clr(dl, panel.btn[B_PLAY]);                  /* was a quarter beat each, and playing all alike) */
+        if (m < uu / 2u)
+            led_put(nl, panel.btn[B_PLAY], 1);
+        else if (m % uu < uu / 8u)
+            led_put(dl, panel.btn[B_PLAY], 1);
     }
 }
 
