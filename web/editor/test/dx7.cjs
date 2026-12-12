@@ -53,7 +53,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   dialogs.length = 0;
   await p.locator("#fx button", { hasText: "Write 3 to the bank" }).click(); await p.waitForTimeout(2500);
   const card = await p.locator("section.card", { hasText: "FM6 bank (B1-B27)" }).first().textContent();
-  t(/V01 EP → B1.*V05 PAD → B2.*V10 BELL → B3/.test(dialogs.join(" ")) && /3 FM6 patch/.test(await p.textContent("#msg")), "asked with the list, then written: " + dialogs.join(" | "));
+  t(/V01 EP → B1.*V05 PAD → B2.*V10 BELL → B3/.test(dialogs.join(" ")) && /3 FM6 voice/.test(await p.textContent("#msg")), "asked with the list, then written: " + dialogs.join(" | "));
   t(/B1V01 EP/.test(card.replace(/\s/g, "").replace(/B1V01EP/, "B1V01 EP")) || (/V01 EP/.test(card) && /V05 PAD/.test(card) && /V10 BELL/.test(card)), "the bank shows the 3 voices");
   t(await p.locator("#fx").count() === 0, "the list closes after writing");
   // used slots: the next ticks go to B4..; choosing a used one says 'replaces it'
@@ -87,6 +87,25 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   await p.locator("#fx button", { hasText: "Write 24 to the bank" }).click(); await p.waitForTimeout(3000);
   const card2 = await p.locator("section.card", { hasText: "FM6 bank (B1-B27)" }).first().textContent();
   t(!/replaces/i.test(dialogs.join(" ")) && /V01 EP/.test(card2) && /V10 BELL/.test(card2) && /BRIGHT EP/.test(card2) && /0 free/.test(card2), "written into the free slots only, the user's voices kept: " + (card2.match(/\d+ free[^.]*/) || [""])[0]);
+  // (Jim 2026-12-12) a full bank: 'Tick as many as fit' says why nothing is ticked; 'Tick all' fills B1.. replacing (asked)
+  r = await open("bank.syx", F.bank);
+  t(/no free slot/.test(r.text), "full bank: the list says there is no free slot and how to go on");
+  await p.locator("#fx button", { hasText: "Tick as many as fit" }).click(); await p.waitForTimeout(300);
+  t((await p.locator("#fx input[type=checkbox]:checked").count()) === 0 && /no free slot/.test(await p.textContent("#msg")), "full bank: Tick as many as fit says it");
+  await p.locator("#fx button", { hasText: /^Tick all$/ }).click(); await p.waitForTimeout(300);
+  const to3 = await p.$$eval("#fx tbody tr select", (s) => s.map((x) => x.options[x.selectedIndex].text.split(" ")[0]));
+  t((await p.locator("#fx input[type=checkbox]:checked").count()) === 27 && to3[0] === "B1" && to3[26] === "B27" && /replaces/.test(await p.textContent("#fx")), "Tick all: 27 ticked, B1..B27, each said to replace");
+  dialogs.length = 0;
+  await p.locator("#fx button", { hasText: "Write 27 to the bank" }).click(); await p.waitForTimeout(3000);
+  t(/replaces|Replaces/.test(dialogs.join(" ")) && /V27 BASS/.test(await p.locator("section.card", { hasText: "FM6 bank (B1-B27)" }).first().textContent()), "written after the question naming what it replaces");
+  t(/Clear/.test(await p.locator("section.card", { hasText: "FM6 bank (B1-B27)" }).first().locator("button.danger").first().textContent()), "each bank slot has a 'Clear' button");
+  // one action: the whole bank from the list, B1 onwards, next to the tick buttons
+  r = await open("bank.syx", F.bank);
+  const row = await p.locator("#fx .row").nth(0).textContent();
+  t(/Replace the bank with these 27/.test(row) && /Tick all/.test(row), "'Replace the bank with these 27' next to the tick buttons: " + row.replace(/\s+/g, " ").slice(0, 120));
+  dialogs.length = 0;
+  await p.locator("#fx button", { hasText: "Replace the bank with these" }).click(); await p.waitForTimeout(3000);
+  t(/Replace B1-B27/.test(dialogs.join(" ")) && /V01 EP/.test(await p.locator("section.card", { hasText: "FM6 bank (B1-B27)" }).first().textContent()) && await p.locator("#fx").count() === 0, "one click + one question: B1-B27 from the file");
   t(errs.length === 0, "no page errors " + errs.join(" | "));
   await b.close();
   console.log(`dx7: ${n} tests OK`);

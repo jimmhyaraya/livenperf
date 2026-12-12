@@ -17,7 +17,7 @@ import { SoundEditor, groupsFor } from "./sound.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.12.2";
+export const EDITOR_VERSION = "0.12.3";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -904,6 +904,20 @@ function fxTick(row, on) {
   if (on && row.to == null) { const f = fxFree(); row.to = f.length ? f[0] : null; }
   if (!on) row.to = null;
 }
+// (Jim 2026-12-12: "Tick as many as fit" did nothing on a full bank, said now; Tick all fills the free slots, then B1..)
+function fxTickFit() {
+  fx.rows.forEach((x) => fxTick(x, false));
+  fx.rows.forEach((x) => { if (fxFree().length) fxTick(x, true); });
+  if (!fx.rows.some((x) => x.on)) sayK("fm6NoFree", null, "warn"); else say("");
+  render();
+}
+function fxTickAll() {
+  fx.rows.forEach((x) => fxTick(x, false));
+  const free = fxFree(), used = lib.fm6.slots.map((x, k) => (x ? k : -1)).filter((k) => k >= 0);
+  const order = [...free, ...used];
+  fx.rows.slice(0, FM6.BANK_N).forEach((x, i) => { x.on = true; x.to = order[i]; });
+  say(""); render();
+}
 async function fxStop() {
   if (!fx || !fx.se) return;
   const se = fx.se;
@@ -951,16 +965,19 @@ function fxCard() {
       x.on && x.to != null && used(x.to) ? h("span", { class: "note warn" }, " " + T("fm6Over")) : null),
     h("td", { class: "r" }, h("button", { class: "small", title: T("tipFm6Hear"), disabled: !dev || busy, onclick: () => fxListen(i) }, fx.on === i ? "♪ " + T("fm6Hearing") : T("fm6HearBtn")))));
   return h("section", { class: "card", id: "fx" }, h("h2", {}, T("fm6FromFile", { name: fx.file, n: fx.rows.length })),
+    !fxFree().length && !fx.rows.some((x) => x.on) ? h("p", { class: "note warn" }, T("fm6NoFree")) : null,
     h("p", { class: "note" }, fx.examples ? T("fm6ExNote", { n: fxFree().length + fx.rows.filter((x) => x.on && x.to != null).length }) : T("fm6PickNote")),
     warn.length ? h("p", { class: "note warn" }, warn.join(" ")) : null,
     h("div", { class: "row" }, h("span", { class: "note" }, T("fm6HearOn")),
       sel([0, 1, 2].map((t) => [t, T("track", { n: t + 1 })]), fx.t, (v) => { sq(async () => { await fxStop(); fx.t = v; render(); }); }, { title: T("tipFm6Track") }),
       fx.se ? h("button", { class: "small ghost", onclick: () => sq(async () => { await fxStop(); render(); }) }, T("fm6StopHear")) : null,
       h("span", { class: "sp" }),
-      h("button", { class: "small ghost", onclick: () => { fx.rows.forEach((x) => fxTick(x, false)); fx.rows.forEach((x) => { if (fxFree().length) fxTick(x, true); }); render(); } }, T("fm6TickFit"))),
+      fx.rows.length > 1 && !fx.examples ? h("button", { class: "small primary", disabled: busy, title: T("tipFm6Whole"), onclick: () => fxWrite(true) }, T("fm6WholeBtn", { m: Math.min(fx.rows.length, FM6.BANK_N) })) : null,
+      h("button", { class: "small ghost", title: T("tipFm6TickFit"), onclick: fxTickFit }, T("fm6TickFit")),
+      h("button", { class: "small ghost", title: T("tipFm6TickAll"), onclick: fxTickAll }, T("fm6TickAll")),
+      h("button", { class: "small ghost", onclick: () => { fx.rows.forEach((x) => fxTick(x, false)); render(); } }, T("fm6Untick"))),
     h("table", { class: "snd" }, h("tbody", {}, rows)),
     h("div", { class: "row" }, h("button", { class: "primary", disabled: busy || !n, onclick: () => fxWrite(false) }, T("fm6WriteBtn", { n })),
-      fx.rows.length > 1 && !fx.examples ? h("button", { class: "small", disabled: busy, title: T("tipFm6Whole"), onclick: () => fxWrite(true) }, T("fm6WholeBtn", { m: Math.min(fx.rows.length, FM6.BANK_N) })) : null,
       h("button", { class: "small ghost", onclick: () => sq(async () => { await fxStop(); fx = null; render(); }) }, T("mvDiscard"))));
 }
 function libraryTab() {
@@ -992,7 +1009,7 @@ function libraryTab() {
     h("td", { class: "r" },
       h("button", { class: "small", title: T("tipSyx"), onclick: () => download(FM6.singleSysex(FM6.unpack(pk)), `${fileSafe(FM6.name(FM6.unpack(pk)))}.syx`) }, ".syx"),
       h("button", { class: "small danger", disabled: busy, title: T("fm6Clear"), "aria-label": T("fm6Clear"),
-        onclick: () => { if (!confirm(T("fm6ClearQ", { k: k + 1 }))) return; const s2 = lib.fm6.slots.slice(); s2[k] = null; libWrite(() => bkWrite(dev.rq, 8, FM6.bankObj(s2)), "fm6Cleared", { k: k + 1 }); } }, "✕"))) : null).filter(Boolean);
+        onclick: () => { if (!confirm(T("fm6ClearQ", { k: k + 1 }))) return; const s2 = lib.fm6.slots.slice(); s2[k] = null; libWrite(() => bkWrite(dev.rq, 8, FM6.bankObj(s2)), "fm6Cleared", { k: k + 1 }); } }, T("fm6ClearBtn")))) : null).filter(Boolean);
   return [
     h("section", { class: "card" }, h("h2", {}, T("usersTitleN", { n: users.lay.slots }), h("span", { class: "sp" }),
       h("button", { class: "small", title: T("tipExportSel"), disabled: !sel.size || busy, onclick: () => exportSounds([...sel].sort((a, b) => a - b).map((i) => recOut(users.recs[i])), sel.size === 1 ? users.recs[[...sel][0]].name : `livenperf-${sel.size}-sounds`) }, T("exportSel", { n: sel.size })),
