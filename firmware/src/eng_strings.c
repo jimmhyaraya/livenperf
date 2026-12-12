@@ -22,7 +22,7 @@ static int32_t strings_amp(track_t *t, voice_t *v, int32_t adsr)
     if (!c)
         return adsr;
     if (r < 32767) {                                          /* 0 .. 4 s to full, a step a block */
-        r += (int32_t)((int64_t)32767 * CTL * 127 / ((int64_t)FS * 4 * c)) + 1;
+        r += (int32_t)(32767u * CTL * 127u / ((uint32_t)FS * 4u * (uint32_t)c)) + 1;   /* (32 bits: no __divdi3) */
         v->s[6] = r = r > 32767 ? 32767 : r;
     }
     return mulq15(adsr, r);
