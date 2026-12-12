@@ -406,6 +406,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (1.2.1, Jim 2026-12-12) NAMES = BANKS: on the setlist's level the banks' list (SONGS) first. ui_draw.c page_pos walks
   the pages through lnp_pg_ord (lnp_ui.c, own; lnp_ui.h declares it), as lnp_page_walk does; SAVE on STAGE and HOME
   from the song's level open the level with lnp_open_lv1 (lnp_stage.c).
+- (1.2.1, Jim 2026-12-12) SETLIST's ADD SONG: one row; SAVE opens the songs to pick from (lnp_spk, lnp_ui.h; drawn
+  over the setlist, lnp_pages.c lnp_graph_pick). ui_draw.c draw_foot titles it ADD TO SET (marked). No KNOB 2 pick,
+  no CHANGE, no NEW SONG row (NEW SONG is the picker's first).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

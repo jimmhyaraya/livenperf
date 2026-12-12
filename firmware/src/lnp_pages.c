@@ -591,23 +591,56 @@ UI_SMALL static void lnp_knob_pbk(uint32_t slot, int32_t steps)
         ui_message(b);
     }
 }
+static int lnp_in_set(uint32_t k);                        /* (lnp_stage.c) */
+/* (1.2.1) the picker's songs: the saved ones in slot order (*l), how many; and the cursor's row (0: NEW SONG) */
+UI_SMALL static uint32_t lnp_pk_list(uint8_t *l, uint32_t *c)
+{
+    uint32_t k, n = 0;
+    *c = 0;
+    for (k = 0; k < LNP_SONGS; k++)
+        if (lnp_used(k)) {
+            if (k == lnp_addk)
+                *c = n + 1u;
+            l[n++] = (uint8_t)k;
+        }
+    return n;
+}
+UI_SMALL static void lnp_graph_pick(void)
+{
+    uint8_t l[LNP_SONGS];
+    char tag[4], nm[13];
+    uint32_t c, n = lnp_pk_list(l, &c), row;
+    int32_t first = clamp((int32_t)c - 3, 0, n + 1u > 7u ? (int32_t)n + 1 - 7 : 0);
+    for (row = 0; row < 7u && (uint32_t)first + row <= n; row++) {
+        uint32_t i = (uint32_t)first + row, k;
+        int32_t y = 4 + (int32_t)row * 17;
+        if (!i) {
+            lnp_row(y, "+", "NEW SONG", c == 0u, c == 0u ? C_WHITE : C_DIM, 0, 0);
+            continue;
+        }
+        k = l[i - 1u];
+        lnp_slot_label(tag, k);
+        lnp_name(k, nm);
+        lnp_row(y, tag, nm, i == c, i == c ? C_WHITE : C_HI, 0, 0);
+        if (lnp_in_set(k))
+            cv_text(236 - (int32_t)text_w(&FONT_S, "IN SET"), y, &FONT_S, "IN SET", i == c ? C_BLACK : C_DIM);
+    }
+}
 UI_SMALL static void lnp_graph_set(void)
 {
     int32_t row;
     char tag[4], nm[13];
-    int32_t first = clamp((int32_t)lnp_pos - 3, 0, lnp_set.n + 2 > 7 ? (int32_t)lnp_set.n + 2 - 7 : 0);
+    int32_t first = clamp((int32_t)lnp_pos - 3, 0, lnp_set.n + 1 > 7 ? (int32_t)lnp_set.n + 1 - 7 : 0);
+    if (lnp_spk) {
+        lnp_graph_pick();
+        return;
+    }
     for (row = 0; row < 7; row++) {
         uint32_t i = (uint32_t)(first + row);
         int32_t y = 4 + row * 17;
         int sel = i == lnp_pos;
-        if (i > lnp_set.n + 1u)
-            break;
-        if (i == lnp_set.n) {
-            lnp_row(y, "+", sel ? "ADD: KNOB 2, SAVE" : "ADD", sel, sel ? C_HI : C_DIM, 0, 0);   /* (obs. 3) */
-            continue;
-        }
-        if (i > lnp_set.n) {                             /* a new song: SAVE makes it (Jim, 2026-12-04) */
-            lnp_row(y, "+", "NEW SONG (SAVE)", sel, sel ? C_WHITE : C_DIM, 0, 0);
+        if (i == lnp_set.n) {                            /* (1.2.1: one row, SAVE picks; obs. 3) */
+            lnp_row(y, "+", "ADD SONG", sel, sel ? C_WHITE : C_DIM, 0, 0);
             break;
         }
         tag[0] = (char)('0' + (i + 1u) / 10u);
@@ -997,27 +1030,35 @@ UI_SMALL static void lnp_cols_pat(void)
 UI_SMALL static void lnp_cols_set(void)
 {
     char val[16], u[8];
-    int on = lnp_pos < lnp_set.n, nw = lnp_pos > lnp_set.n;
-    uint32_t s = on ? lnp_set.slot[lnp_pos] : LNP_NONE;
+    int on = lnp_pos < lnp_set.n;
+    if (lnp_spk) {                                      /* (1.2.1) the picker: the song picked, SAVE adds (NEW makes one) */
+        uint8_t l[LNP_SONGS];
+        uint32_t c;
+        lnp_pk_list(l, &c);
+        if (c)
+            lnp_slot_label(val, l[c - 1u]);
+        else
+            str_cpy(val, "NEW", sizeof val);
+        draw_column(0, "POS", val, "", VAL(0u), -1, ICON_AUTO);
+        draw_column(1, "SONG", "", "", C_DIM, -1, ICON_AUTO);
+        draw_column(2, "MOVE", "", "", C_DIM, -1, ICON_AUTO);
+        draw_column(3, "SAVE", c ? "ADD" : "NEW", "", VAL(3u), -1, ICON_AUTO);
+        return;
+    }
     fmt_int(val, (int32_t)lnp_pos + 1);
     str_cpy(u, "/", 8);
     fmt_int(u + 1, (int32_t)lnp_set.n);
-    draw_column(0, "POS", on ? val : nw ? "NEW" : "ADD", on ? u : "", VAL(0u), -1, ICON_AUTO);
-    if (on && lnp_repk < LNP_SONGS) {                  /* (a pick not yet CHANGEd: S03?) */
-        lnp_slot_label(val, lnp_repk);
-        str_cpy(val + str_len(val), "?", 2);
-    } else if (on)
-        lnp_slot_label(val, s);
-    else if (!nw && lnp_addk < LNP_SONGS && lnp_used(lnp_addk))   /* (the ADD row: the song SAVE adds) */
-        lnp_slot_label(val, lnp_addk);
+    draw_column(0, "POS", on ? val : "ADD", on ? u : "", VAL(0u), -1, ICON_AUTO);
+    if (on)
+        lnp_slot_label(val, lnp_set.slot[lnp_pos]);
     else
-        str_cpy(val, "--", sizeof val);
-    draw_column(1, "SONG", val, "", VAL(1u), -1, ICON_AUTO);
-    draw_column(2, "MOVE", on ? "<>" : "--", "", on ? C_HI : C_DIM, -1, ICON_AUTO);
+        val[0] = 0;
+    draw_column(1, "SONG", val, "", on ? C_HI : C_DIM, -1, ICON_AUTO);   /* (1.2.1: shown; KNOB 2 picks nothing) */
+    draw_column(2, "MOVE", on ? "<>" : "", "", on ? C_HI : C_DIM, -1, ICON_AUTO);
     if (on)
         lnp_act_cols(3);
     else
-        draw_column(3, "SAVE", nw ? "NEW" : "ADD", "", VAL(3u), -1, ICON_AUTO);
+        draw_column(3, "SAVE", "ADD", "", VAL(3u), -1, ICON_AUTO);
     return;
 }
 UI_SMALL static void lnp_cols_song(void)
@@ -1375,7 +1416,7 @@ typedef struct {
     uint8_t g, dead, n, a[6];                            /* dead: bit c, KNOB c+1 did an action (now nothing) */
 } lnp_acts_t;
 static const lnp_acts_t LNP_ACTS[] = {
-    {GR_LSET, 0, 4, {LA(LA_ENTER, 0), LA(LA_GO, 3), LA(LA_REMOVE, 4), LA(LA_CHANGE, 5)}},
+    {GR_LSET, 0, 3, {LA(LA_ENTER, 0), LA(LA_GO, 3), LA(LA_REMOVE, 4)}},   /* (1.2.1: no CHANGE, the picker adds) */
     {GR_LLIB, 6, 4, {LA(LA_ENTER, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_ERASE, 2)}},
     {GR_LNAME, 0, 2, {LA(LA_ENTER, 0), LA(LA_DEL, 5)}},
     {GR_LSND, 0, 6, {LA(LA_ENTER, 0), LA(LA_TO, 1), LA(LA_STORE, 5), LA(LA_CLEAR, 3), LA(LA_INIT, 6), LA(LA_ENTRY, 4)}},
@@ -1795,49 +1836,15 @@ UI_SMALL static void lnp_knob_pat(uint32_t slot, int32_t steps) /* REC on / off,
 }
 UI_SMALL static void lnp_knob_set(uint32_t slot, int32_t steps)
 {
-    if (slot == 0u) {
-        lnp_pos = (uint8_t)clamp((int32_t)lnp_pos + steps, 0, lnp_set.n + 1);
+    if (slot == 0u && lnp_spk) {                        /* (1.2.1) the picker: NEW SONG, then the saved songs */
+        uint8_t l[LNP_SONGS];
+        uint32_t c, n = lnp_pk_list(l, &c);
+        c = (uint32_t)clamp((int32_t)c + steps, 0, (int32_t)n);
+        lnp_addk = c ? l[c - 1u] : 0xFFu;
         ui.arm = 0;
-        if (lnp_repk < LNP_SONGS && lnp_act == 3u)
-            lnp_act = 0;                                 /* (review R2-2: the pick dropped, KNOB 4 back on ENTER) */
-        lnp_repk = 0xFFu;
-    } else if (slot == 1u) {                         /* the song at POS: the next / previous saved one (ADD row: the one
-                                                      * SAVE adds; ACTION REMOVE takes a position out) */
-        uint32_t n = 0, k, cur, i;
-        uint8_t list[LNP_SONGS];
-        for (k = 0; k < LNP_SONGS; k++)
-            if (lnp_used(k))
-                list[n++] = (uint8_t)k;
-        if (!n)
-            return;
-        cur = lnp_pos < lnp_set.n ? (lnp_repk < LNP_SONGS ? lnp_repk : lnp_set.slot[lnp_pos]) : lnp_addk;
-        for (i = 0; i < n && list[i] != cur; i++)
-            ;
-        if (i >= n)
-            i = steps > 0 ? n - 1u : 0u;
-        k = list[(uint32_t)(((int32_t)i + steps % (int32_t)n + (int32_t)n) % (int32_t)n)];
-        if (lnp_pos > lnp_set.n)
-            return;
-        if (lnp_pos == lnp_set.n) {
-            lnp_addk = (uint8_t)k;
-            lnp_gen++;
-            return;
-        }
-        lnp_repk = (uint8_t)(k == lnp_set.slot[lnp_pos] ? 0xFFu : k);   /* (Jim's rule: a knob picks, SAVE does: the
-                                                      * row changes on CHANGE, SAVE twice) */
-        lnp_act = lnp_repk < LNP_SONGS ? 3u : 0u;
+    } else if (slot == 0u) {
+        lnp_pos = (uint8_t)clamp((int32_t)lnp_pos + steps, 0, lnp_set.n);
         ui.arm = 0;
-        if (lnp_repk < LNP_SONGS)
-            ui_message("SAVE TWICE: CHANGE");
-    } else if (slot == 5u && lnp_pos < lnp_set.n) {   /* CHANGE: the song KNOB 2 picked, at POS */
-        if (lnp_repk >= LNP_SONGS || !lnp_used(lnp_repk))
-            ui_message("PICK A SONG: KNOB 2");
-        else if (lnp_armed(0xDDu, "CHANGE")) {
-            lnp_set.slot[lnp_pos] = lnp_repk;
-            lnp_repk = 0xFFu;
-            lnp_set_touch();
-            ui_message("SONG CHANGED");
-        }
     } else if (slot == 2u && lnp_pos < lnp_set.n) {   /* MOVE: one place up / down */
         int32_t to = clamp((int32_t)lnp_pos + (steps > 0 ? 1 : -1), 0, (int32_t)lnp_set.n - 1);
         uint8_t t = lnp_set.slot[to];

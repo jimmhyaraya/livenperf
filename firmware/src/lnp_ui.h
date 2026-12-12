@@ -65,6 +65,7 @@ static void lnp_graph_info(void);                              /* GLO > INFO (ln
 static void lnp_graph_map(void);                               /* GLO > BUTTON MAP, the SMK-37's (lnp_pages.c) */
 static void lnp_knob_map(uint32_t slot);
 #endif
+static uint8_t lnp_spk;                                        /* (1.2.1, Jim: SETLIST > ADD SONG, the songs to pick from: lnp_pages.c) */
 static char lnp_menu_ti[12];                                    /* (the setup menu's footer title, "SETUP 2/5": ui_menu.c, Jim N5) */
 static void drum_std_cols(void);                               /* the drums' pages in the pages' frame (lnp_ui.c) */
 static void drum_std_pads(void);

@@ -907,6 +907,8 @@ UI_SMALL static void draw_foot(void)
     }
     if (!LNP_SEQ_UI && ui.menu)
         str_cpy(ti, lnp_menu_ti, sizeof ti);
+    if (!LNP_SEQ_UI && lnp_spk && !lnp_stage)          /* LIVEnPERF 1.2.1: SETLIST's picker, not the songs' list */
+        str_cpy(ti, "ADD TO SET", sizeof ti);
     str_cpy(s, ename, sizeof s);
     s[str_len(s) + 1u] = 0;
     s[str_len(s)] = (char)('1' + song.sel);

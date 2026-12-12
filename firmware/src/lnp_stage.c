@@ -9,6 +9,7 @@
  * time signature, its sounds, the next song. HOME on SETLIST / SONG / SONGS opens it, HOME again closes it; EDIT /
  * GLO: the previous / next song of the set (cued while the music plays). Drawn only when something on it changed. */
 static uint32_t lnp_stage_sig;
+static uint8_t lnp_stage_bt = 0xFFu;                  /* (1.2.1) the beat the dots show */
 static uint8_t lnp_show_list;                           /* Show: HOME tapped, the setlist shown */
 static uint8_t lnp_pick;                                /* Show: SEQ tapped, the STAGE layer: the next white key picks */
 static uint32_t lnp_home_held(void);
@@ -253,12 +254,21 @@ UI_SMALL static void lnp_stage_draw(void)
                    (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE ? (ui.frame / 8u) & 1u : 0u) * 0x5BD1u ^
                    (fm1_ms / 4000u % 6u) * 0x2B5Fu ^ (uint32_t)batt_shown() * 0x7F4Au ^ LNP_BT_SIG * 0x45D9u ^   /* (the rehearsal's hint, in */
                    (uint32_t)lnp_dirty() * 0x1F3Du ^   /* turns; the header's battery and mark) */
-                   (uint32_t)lnp_tip_on * 0x3A7u ^ (uint32_t)lnp_tip_i * 0x9Du ^ (uint32_t)mo * 0x1F1Fu ^   /* (1.0: the tips) */
-                   lnp_beat_now(&x) * 0x6A09E667u;   /* (1.2: the beat) */
+                   (uint32_t)lnp_tip_on * 0x3A7u ^ (uint32_t)lnp_tip_i * 0x9Du ^ (uint32_t)mo * 0x1F1Fu;   /* (1.0: the tips) */
+    uint32_t bt = lnp_beat_now(&x);                      /* (1.2: the beat) */
     int32_t at = lnp_at(lnp_cur, lnp_spos), nx;
-    if (!ui.force && sig == lnp_stage_sig)
+    if (!ui.force && sig == lnp_stage_sig) {             /* (1.2.1, Jim: the dots after PLAY's light, by a whole screen's
+                                                         * transfer) only the beat moved: its strip alone, at once */
+        if (bt != lnp_stage_bt && !tip && !lnp_pick && !lnp_ask) {
+            cv_begin(240, 10, C_BLACK);
+            lnp_beat_dots(0);
+            cv_blit(0, 120 + 64);
+        }
+        lnp_stage_bt = (uint8_t)bt;
         return;
+    }
     lnp_stage_sig = sig;
+    lnp_stage_bt = (uint8_t)bt;
     if (lnp_show && lnp_show_list) {
         lnp_show_list_draw();
         return;
@@ -912,6 +922,7 @@ UI_SMALL static void lnp_open_idx(uint32_t i)
 {
     lnp_stage = 0;
     lnp_from_stg = 0;
+    lnp_spk = 0;
     vis_on = 0;
     ui.page = (uint8_t)i;
     ui.fam_last[PAGES[i].fam] = (uint8_t)i;
@@ -925,6 +936,23 @@ UI_SMALL static void lnp_open_graph(uint32_t g)
         ;
     if (i < NPAGES)
         lnp_open_idx(i);
+}
+/* (1.2.1, Jim 2026-12-12, UX Expert's A) SETLIST's one ADD SONG row: SAVE there opens the songs to pick from (lnp_spk,
+ * drawn over the setlist: lnp_graph_pick), by name, those in the set marked (a song can be there twice), NEW SONG first;
+ * KNOB 1 walks them (lnp_addk: the one picked, 0xFF NEW SONG), SAVE adds, HOME back. No KNOB 2 pick, no CHANGE */
+UI_SMALL static int lnp_in_set(uint32_t k)
+{
+    uint32_t i;
+    for (i = 0; i < lnp_set.n && lnp_set.slot[i] != k; i++)
+        ;
+    return i < lnp_set.n;
+}
+UI_SMALL static void lnp_pick_open(uint32_t k)
+{
+    lnp_pos = lnp_set.n;                                 /* (on the ADD row: SAVE comes here) */
+    lnp_spk = 1;
+    lnp_addk = (uint8_t)k;
+    ui.force = 1;
 }
 /* (1.2.1, Jim 2026-12-12) the setlist's level from below or from STAGE: with NAMES = BANKS the banks' list, on the song
  * loaded (the setlist means little then); with no song the setlist (its NEW SONG row) */
@@ -941,7 +969,14 @@ UI_SMALL static void lnp_level_down(uint32_t g)
 {
     uint32_t k, t;
     if (g == GR_LSET || g == GR_LLIB) {                  /* the song on the row: loaded (playing: cued), its scenes */
-        if (g == GR_LSET && lnp_pos > lnp_set.n) {      /* NEW SONG: the song loaded, copied to the first free slot */
+        if (g == GR_LSET && lnp_pos >= lnp_set.n && !lnp_spk) {   /* (1.2.1) ADD SONG: the songs to pick from, on the
+                                                         * first not in the set yet (none: NEW SONG) */
+            for (k = 0; k < LNP_SONGS && (!lnp_used(k) || lnp_in_set(k)); k++)
+                ;
+            lnp_pick_open(k < LNP_SONGS ? k : 0xFFu);
+            return;
+        }
+        if (g == GR_LSET && lnp_spk && lnp_addk >= LNP_SONGS) {   /* NEW SONG: the song loaded, copied to the first free slot */
             for (k = 0; k < LNP_SONGS && lnp_used(k); k++)
                 ;
             if (song.playing) {
@@ -965,14 +1000,17 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             }
             return;
         }
-        if (g == GR_LSET && lnp_pos >= lnp_set.n) {     /* the ADD row: SAVE adds the song KNOB 2 picked */
-            if (lnp_addk >= LNP_SONGS || !lnp_used(lnp_addk)) {
-                ui_message("PICK A SONG: KNOB 2");
+        if (g == GR_LSET && lnp_spk) {                 /* the picker: SAVE adds the song at the end, the setlist on it */
+            if (!lnp_used(lnp_addk)) {
+                ui_message("NO SONG HERE");
             } else if (lnp_set.n >= LNP_SETMAX) {
                 ui_message("SET FULL");
             } else {
                 lnp_set.slot[lnp_set.n++] = lnp_addk;
                 lnp_set_touch();
+                lnp_pos = (uint8_t)(lnp_set.n - 1u);
+                lnp_spk = 0;
+                ui.force = 1;
                 ui_message("ADDED TO THE SET");
             }
             return;
@@ -1097,9 +1135,10 @@ UI_SMALL static void lnp_level_down(uint32_t g)
  * PARTS; a song page: a level down; a sound's page (no level below): how to save */
 UI_SMALL static int lnp_save_tap(void)
 {
-    if (lnp_stage && lnp_cur == LNP_NONE) {            /* no song (an empty unit): a new one, NAME (Jim O8) */
-        lnp_pos = (uint8_t)(lnp_set.n + 1u);
-        lnp_level_down(GR_LSET);
+    if (lnp_stage && lnp_cur == LNP_NONE) {            /* no song (an empty unit): the picker on NEW SONG (1.2.1; before,
+                                                         * a new one at once, Jim O8) */
+        lnp_open_graph(GR_LSET);
+        lnp_pick_open(0xFFu);
     } else if (lnp_stage) {
         uint32_t i;
         for (i = 0; i < lnp_set.n && lnp_set.slot[i] != lnp_cur; i++)
@@ -1129,6 +1168,10 @@ UI_SMALL static void lnp_home_tap(void)
     if (lnp_urn_on()) {                                  /* (1.0: USER's NAME: HOME, as it was) */
         lnp_urn = 0, lnp_act = 0;
         ui_message("NAME NOT SAVED");
+        return;
+    }
+    if (lnp_spk && !lnp_stage) {                        /* (1.2.1: the picker, nothing added: the setlist's ADD row) */
+        lnp_spk = 0;
         return;
     }
     if (lnp_lconf) {                                     /* (LIBRARY's question: HOME, no) */
@@ -1235,10 +1278,10 @@ UI_SMALL static void lnp_lvl_wheel(void)
             ;
         if (i < lnp_set.n)
             lnp_pos = (uint8_t)i;
-        else if (lnp_cur == LNP_NONE)
-            lnp_pos = (uint8_t)(lnp_set.n + 1u);         /* (no song: on NEW SONG, so SAVE makes it, as the wheel's
-                                                         * NO SONG: SAVE=NEW SONG says, QA C14-1) */
         lnp_open_lv1();                                  /* (1.2.1: BANKS, the banks' list) */
+        if (lnp_cur == LNP_NONE)
+            lnp_pick_open(0xFFu);                        /* (no song: the picker on NEW SONG, so SAVE makes it, as the
+                                                         * wheel's NO SONG: SAVE=NEW SONG says, QA C14-1) */
         break;
     case 2:
         lnp_open_graph(GR_LSONG);
@@ -1378,10 +1421,9 @@ UI_SMALL static void lnp_on_leds(uint8_t *nl, uint8_t *dl)
         uint32_t uu = (uint32_t)lnp_tapu * (BEAT_U / 4u), m = lnp_inbar();   /* the 1 told apart in LIGHTS LOW, playing */
         led_clr(nl, panel.btn[B_PLAY]);                  /* too: the 1 full for half a beat, the others a short glow; */
         led_clr(dl, panel.btn[B_PLAY]);                  /* was a quarter beat each, and playing all alike) */
-        if (m < uu / 2u)
+        if (m < uu / 2u || m % uu < uu / 4u)             /* (1.2.1, Jim: the others too faint, uneven; full now, a
+                                                         * quarter beat, the 1 told apart by its length) */
             led_put(nl, panel.btn[B_PLAY], 1);
-        else if (m % uu < uu / 8u)
-            led_put(dl, panel.btn[B_PLAY], 1);
     }
 }
 

@@ -359,8 +359,8 @@ static void lnp_nm_to(lnp_song_t *s);
 static int lnp_put_hdr(uint32_t k);
 static void lnp_pv_end(int give_back);
 static void lnp_pv_keys(uint32_t kind);
-static uint8_t lnp_act, lnp_act_run, lnp_act_pg = 0xFFu, lnp_addk = 0xFFu, lnp_repk = 0xFFu;   /* (lnp_repk: SETLIST, KNOB 2 on a row: the song CHANGE puts there, SAVE twice) */
-   /* (lnp_addk: SETLIST's ADD row, the song SAVE adds) */   /* KNOB 4 ACTION: which, running it, on which page */
+static uint8_t lnp_act, lnp_act_run, lnp_act_pg = 0xFFu, lnp_addk = 0xFFu;
+   /* (lnp_addk: SETLIST's picker, the song SAVE adds; 0xFF NEW SONG) */   /* KNOB 4 ACTION: which, running it, on which page */
 static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps);
 static uint8_t lnp_pv_osel;                      /* SOUNDS: the track the keys played before KNOB 1 lent them another (+ 1) */
 static void lnp_scene_apply(uint32_t n, int cut);

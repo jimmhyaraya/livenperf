@@ -132,6 +132,7 @@ UI_SMALL static int lnp_page_walk(int32_t s)
         return 1;
     }
     ui.home = 0;
+    lnp_spk = 0;                                        /* (1.2.1: SELECT out of SETLIST's picker) */
     ui.page = idx[to];
     ui.fam_last[fam] = ui.page;
     page_entered();

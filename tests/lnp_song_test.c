@@ -790,8 +790,18 @@ int main(void)
                 lnp_scene_apply(1, 1);                   /* (Jim N4: the song before on its PART 2) */
             open_page(GR_LSET);
             lnp_knob(GR_LSET, 0, 40);                    /* (the last row) */
-            CHECK(lnp_pos == lnp_set.n + 1u, "SETLIST: the last row is NEW SONG (%u)", (unsigned)lnp_pos);
+            CHECK(lnp_pos == lnp_set.n && !lnp_spk, "SETLIST: the last row is ADD SONG, one row (%u)", (unsigned)lnp_pos);
             song.playing = 0;
+            press(B_SAVE);                               /* (1.2.1, Jim: SAVE on ADD SONG, the songs to pick from) */
+            CHECK(lnp_spk && cur_page()->graph == GR_LSET && lnp_set.n == n0, "1.2.1 ADD SONG, SAVE: the picker, nothing added");
+            {
+                uint32_t k = lnp_addk, j;
+                for (j = 0; j < lnp_set.n && lnp_set.slot[j] != k; j++)
+                    ;
+                CHECK(k == 0xFFu || (lnp_used(k) && j == lnp_set.n), "1.2.1 picker: on the first song not in the set (%u)", k);
+            }
+            lnp_knob(GR_LSET, 0, -40);
+            CHECK(lnp_addk == 0xFFu, "1.2.1 picker: NEW SONG first (%u)", (unsigned)lnp_addk);
             press(B_SAVE);
             for (q = 0; q < LNP_SONGS; q++)
                 used1 += lnp_used(q);
@@ -817,9 +827,12 @@ int main(void)
             lnp_cur = LNP_NONE;
             lnp_stage = 1;
             song.playing = 0;
+            press(B_SAVE);                               /* (1.2.1: the picker on NEW SONG, SAVE again makes it) */
+            CHECK(lnp_cur == LNP_NONE && lnp_spk && lnp_addk == 0xFFu && cur_page()->graph == GR_LSET && lnp_set.n == n0,
+                  "1.2.1 STAGE, no song, SAVE: the picker on NEW SONG (%u %u)", lnp_spk, lnp_addk);
             press(B_SAVE);
-            CHECK(lnp_cur != LNP_NONE && lnp_set.n == n0 + 1u && cur_page()->graph == GR_LNAME,
-                  "STAGE, no song, SAVE: a new song, NAME (%u)", (unsigned)cur_page()->graph);
+            CHECK(lnp_cur != LNP_NONE && lnp_set.n == n0 + 1u && cur_page()->graph == GR_LNAME && !lnp_spk,
+                  "STAGE, no song, SAVE twice: a new song, NAME (%u)", (unsigned)cur_page()->graph);
             lnp_set.n = (uint8_t)n0;
             if (lnp_cur != LNP_NONE)
                 lnp_put(lnp_cur, 0);
@@ -959,36 +972,44 @@ int main(void)
             n0 = lnp_set.n;
             encs[panel.enc[EN_K2]] += 1;
             frames(2);
-            CHECK(lnp_set.n == n0, "SETLIST, ADD: KNOB 2 only picks");
+            CHECK(lnp_set.n == n0 && !lnp_spk, "SETLIST, ADD: KNOB 2 does nothing (1.2.1)");
             press(B_SAVE);
-            CHECK(lnp_set.n == n0 + 1u && strcmp(ui.msg, "ADDED TO THE SET") == 0, "SETLIST, ADD, SAVE: added (%s)", ui.msg);
+            CHECK(lnp_set.n == n0 && lnp_spk, "1.2.1 SETLIST, ADD, SAVE: the picker (%s)", ui.msg);
+            {
+                ui.msg[0] = 0;
+                press(B_HOME);
+                CHECK(!lnp_spk && !lnp_stage && cur_page()->graph == GR_LSET && lnp_pos == n0 && lnp_set.n == n0,
+                      "1.2.1 picker, HOME: the setlist's ADD row, nothing added");
+                press(B_SAVE);
+                lnp_addk = lnp_set.slot[0];              /* (a song in the set: marked, not barred) */
+                CHECK(lnp_in_set(lnp_addk), "1.2.1 picker: a song in the set, IN SET");
+                press(B_SAVE);
+                CHECK(lnp_set.n == n0 + 1u && lnp_set.slot[n0] == lnp_set.slot[0] && !lnp_spk && lnp_pos == n0 &&
+                          strcmp(ui.msg, "ADDED TO THE SET") == 0,
+                      "1.2.1 picker, SAVE: added at the end (twice is fine), the setlist on it (%s %u)", ui.msg, lnp_pos);
+                press(B_SAVE);
+                encs[panel.enc[EN_SELECT]] += 1;
+                frames(2);
+                CHECK(!lnp_spk, "1.2.1 picker, SELECT: out of it");
+                open_page(GR_LSET);
+            }
             lnp_pos = (uint8_t)n0;
             encs[panel.enc[EN_K4]] += 2;
             frames(2);
             press(B_SAVE);
             press(B_SAVE);
             CHECK(lnp_set.n == n0, "SETLIST: ACTION REMOVE, SAVE twice: out of the set (%s)", ui.msg);
-            CHECK(lnp_set.n >= 2u, "SETLIST: two songs for CHANGE (%u)", (unsigned)lnp_set.n);
-            {                                            /* (review B2) KNOB 2 on a row only picks; CHANGE does */
+            CHECK(lnp_set.n >= 2u, "SETLIST: two songs (%u)", (unsigned)lnp_set.n);
+            {                                            /* (1.2.1) KNOB 2 on a row: nothing (no CHANGE) */
                 uint8_t was = lnp_set.slot[0];
+                uint32_t a;
                 lnp_pos = 0;
                 encs[panel.enc[EN_K2]] += 1;
                 frames(2);
-                CHECK(lnp_set.slot[0] == was && lnp_repk < LNP_SONGS && lnp_act == 3u &&
-                          strcmp(ui.msg, "SAVE TWICE: CHANGE") == 0, "SETLIST, KNOB 2 on a row: only picks, CHANGE ready (%s)",
-                      ui.msg);
-                press(B_SAVE);
-                CHECK(lnp_set.slot[0] == was, "SETLIST, CHANGE: SAVE once asks (%s)", ui.msg);
-                press(B_SAVE);
-                CHECK(lnp_set.slot[0] != was && strcmp(ui.msg, "SONG CHANGED") == 0, "SETLIST, CHANGE, SAVE twice: changed (%s)",
-                      ui.msg);
-                lnp_set.slot[0] = was;
-                encs[panel.enc[EN_K2]] += 1;
-                frames(2);
-                encs[panel.enc[EN_K1]] += 1;
-                frames(2);
-                CHECK(lnp_repk == 0xFFu && lnp_act == 0u, "SETLIST, KNOB 1: the pick dropped, KNOB 4 on ENTER (%u)",
-                      (unsigned)lnp_act);
+                CHECK(lnp_set.slot[0] == was, "1.2.1 SETLIST, KNOB 2 on a row: nothing");
+                for (a = 0; a < lnp_acts()->n && (lnp_acts()->a[a] >> 3) != LA_CHANGE; a++)
+                    ;
+                CHECK(a == lnp_acts()->n, "1.2.1 SETLIST: no CHANGE in KNOB 4");
             }
             lnp_stage = 1;
         }
@@ -2734,7 +2755,7 @@ int main(void)
             wheel(1);
             CHECK(cur_page()->graph == GR_LSET && strcmp(ui.msg, "NO SONG: SAVE=NEW SONG") == 0,
                   "no song: the wheel stops on SETLIST, said (%s)", ui.msg);
-            CHECK(lnp_pos == lnp_set.n + 1u, "no song: SETLIST on NEW SONG, so SAVE makes it (row %u of %u)", lnp_pos, lnp_set.n);
+            CHECK(lnp_pos == lnp_set.n && lnp_spk && lnp_addk == 0xFFu, "no song: SETLIST's picker on NEW SONG, so SAVE makes it (row %u of %u)", lnp_pos, lnp_set.n);
             lnp_cur = (uint8_t)c0;
         }
     }
@@ -2750,6 +2771,27 @@ int main(void)
               "beat dots: playing: as before (beat %u)", (unsigned)b);
         song.playing = 0, lnp_bg = 0;
         CHECK(lnp_beat_now(&n) == 0xFFu, "beat dots: stopped, no clock: none");
+        {   /* (1.2.1, Jim: the dots after PLAY's light) only the beat moved: its strip alone, the screen as a full draw */
+            static uint16_t a[240 * 240], c[240 * 240];
+            uint32_t t0 = lnp_tips, st0 = lnp_stage, b0;
+            lnp_tips = 0, lnp_stage = 1, lnp_bg = 1, lnp_tapu = 4, lnp_bar_e = 8;
+            ui.force = 1;
+            lnp_stage_draw();
+            memcpy(c, screen, sizeof c);
+            b0 = lnp_beat_now(&n);
+            clk_beat++;
+            ui.force = 0;
+            lnp_stage_draw();
+            memcpy(a, screen, sizeof a);
+            CHECK(lnp_beat_now(&n) != b0 && memcmp(a, c, sizeof a) &&
+                      !memcmp(a, c, 240u * 184u * 2u) && !memcmp(a + 240 * 194, c + 240 * 194, 240u * 46u * 2u),
+                  "1.2.1 beat dots: the beat moved, only their strip drawn (%u -> %u)", (unsigned)b0, (unsigned)lnp_beat_now(&n));
+            ui.force = 1;
+            lnp_stage_draw();
+            CHECK(!memcmp(a, screen, sizeof a), "1.2.1 beat dots: the strip as a full draw has it");
+            clk_beat--;
+            lnp_tips = (uint8_t)t0, lnp_stage = (uint8_t)st0;
+        }
         lnp_bg = (uint8_t)bg0, song.playing = (uint8_t)pl0;
     }
     {   /* (1.0, Jim 2026-12-09) TIPS: on STAGE, rehearsal, stopped, after 20 s untouched, one every 8 s in turn; off in
