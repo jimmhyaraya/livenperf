@@ -409,6 +409,10 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (1.2.1, Jim 2026-12-12) SETLIST's ADD SONG: one row; SAVE opens the songs to pick from (lnp_spk, lnp_ui.h; drawn
   over the setlist, lnp_pages.c lnp_graph_pick). ui_draw.c draw_foot titles it ADD TO SET (marked). No KNOB 2 pick,
   no CHANGE, no NEW SONG row (NEW SONG is the picker's first).
+- (Jim 2026-12-12) A page without a graph: after a knob turns, that knob alone, large (lnp_pages.c lnp_focus_draw,
+  lnp_focus_sig; a wave's shape drawn). ui_draw.c (marked): graph_big asks lnp_focus_draw first, graph_signature hashes
+  lnp_focus_sig, draw_column keeps the gauge's ratio (lnp_big_r, lnp_ui.h). graph_fx: the sends as filled bars in the
+  knobs' colours (the 1 px bar did not show moving).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

@@ -156,6 +156,7 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
         key[n + 3] = 0;
     }
     if (c < 4u) {                                       /* (the big values: their own fit) */
+        lnp_big_r[c] = (int16_t)ratio;                  /* (LIVEnPERF: the gauge, for the knob's view) */
         str_cpy(ui.big_l[c], l, 8);
         fit(ui.big_v[c], val, &FONT_L, 112 - (unit[0] ? 4 : 0));
         str_cpy(ui.big_u[c], unit, 8);
@@ -379,8 +380,9 @@ UI_SMALL static void graph_fx(const track_t *t, uint16_t c)
     for (i = 0; i < 4u; i++) {
         int32_t h = t->p[P_DIST + i] * 80 / 127, x = (int32_t)i * 60 + 28;
         cv_rect(x, 10, 1, 80, C_LINE);
-        cv_rect(x, 90 - h, 1, h, c);
-        cv_rect(x - 3, 90 - h, 7, 1, c);
+        cv_rect(x - 4, 90 - h, 9, h, LNP_SEQ_UI ? c : TE_COL[i]);   /* LIVEnPERF (Jim 2026-12-12: the 1 px bar on the rail
+                                                         * did not show moving): the value a filled bar, the knob's colour */
+        cv_rect(x - 4, 89, 9, 1, LNP_SEQ_UI ? c : TE_COL[i]);
     }
 }
 /* SLICER page: the pattern's 16 steps, a 'x' step a full bar; a '.' step: GATE a bar as high as
@@ -438,7 +440,7 @@ UI_SMALL static uint32_t graph_signature(void)
     if (ui.hot_t && settings.zoom)
         h = str_hash(str_hash(str_hash(h ^ 0x5555u, ui.focus_v), ui.focus_l), ui.focus_u);
     if (!ui.home && big_page(pg))                    /* the big values: as the columns show them */
-        for (i = 0; i < 4u; i++)
+        for (h ^= lnp_focus_sig(), i = 0; i < 4u; i++)   /* (LIVEnPERF: the knob turned, large) */
             h = str_hash(str_hash(str_hash(h ^ ui.big_c[i] * 31u, ui.big_v[i]), ui.big_l[i]), ui.big_u[i]);
     if (ui.home)
         return h ^ (ui.frame / 2u);                  /* scope: redraw every other frame */
@@ -740,6 +742,8 @@ UI_SMALL static void graph_scope(uint16_t c)
 UI_SMALL static void graph_big(void)
 {
     uint32_t c, n = 0;
+    if (lnp_focus_draw())                               /* LIVEnPERF (Jim 2026-12-12): a knob turned, it alone, large */
+        return;
     for (c = 0; c < 4u; c++)
         n += ui.big_l[c][0] != 0;
     if (n > 1u) {

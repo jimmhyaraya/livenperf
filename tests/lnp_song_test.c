@@ -2759,6 +2759,33 @@ int main(void)
             lnp_cur = (uint8_t)c0;
         }
     }
+    {   /* (Jim 2026-12-12) a page without a graph: the 2 x 2 until a knob turns, then that knob alone, large */
+        static uint16_t g4[240 * 124];
+        uint8_t e0 = trk[0].eng_req;
+        lnp_stage = 0;
+        song.sel = 0;
+        host_preset(&trk[0], 0, 0);                      /* (ANALOG, engine 0) */
+        open_family(FAM_EDIT);
+        frames(2);
+        CHECK(big_page(cur_page()) && lnp_fk == 0xFFu && !lnp_focus_draw(), "knob view: an EDIT page, the 2 x 2 first");
+        memcpy(g4, screen + 240 * Y_GRAPH, sizeof g4);
+        encs[panel.enc[EN_K3]] += 1;
+        frames(2);
+        CHECK(lnp_fk == 2u && memcmp(g4, screen + 240 * Y_GRAPH, sizeof g4), "knob view: KNOB 3 turned, it alone (%u)", lnp_fk);
+        ui.hot_t = 0;
+        frames(2);
+        CHECK(lnp_fk == 2u, "knob view: it stays after the white is gone");
+        encs[panel.enc[EN_K1]] += 1;
+        frames(2);
+        CHECK(lnp_fk == 0u && lnp_wave_k(ui.big_v[0]) != 0u, "knob view: KNOB 1, the wave (%s, a shape)", ui.big_v[0]);
+        encs[panel.enc[EN_SELECT]] += 1;
+        frames(2);
+        CHECK(lnp_fk == 0xFFu, "knob view: another page, the 2 x 2 again");
+        encs[panel.enc[EN_SELECT]] -= 1;
+        frames(2);
+        trk[0].eng_req = e0;
+        go_home();
+    }
     {   /* (1.1.3, Jim on the Elite) the beat's dots: stopped, the background clock's beat, dimmer; no clock, none */
         uint32_t n, b, bg0 = lnp_bg, pl0 = song.playing;
         lnp_tapu = 4, lnp_bar_e = 8, lnp_bg = 1, song.playing = 0;

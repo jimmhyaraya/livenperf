@@ -591,6 +591,80 @@ UI_SMALL static void lnp_knob_pbk(uint32_t slot, int32_t steps)
         ui_message(b);
     }
 }
+/* (Jim 2026-12-12, the SMK's PHASE page) a page without a graph shows its four values 2 x 2, as the columns above do:
+ * once a knob turns, the middle shows that knob alone, large (its name, its value, its place in the range; a wave's
+ * shape), until another one turns or the page changes. Before any, the 2 x 2 */
+static uint8_t lnp_fk = 0xFFu, lnp_fk_pg = 0xFFu;
+UI_SMALL static uint32_t lnp_focus_sig(void)
+{
+    if (ui.page != lnp_fk_pg || ui.home)
+        lnp_fk = 0xFFu, lnp_fk_pg = ui.page;
+    if (ui.hot_t && ui.hot_col < 4u && ui.big_l[ui.hot_col][0])
+        lnp_fk = ui.hot_col;
+    return lnp_fk < 4u ? (lnp_fk + 1u) * 2654435761u ^ (uint32_t)(lnp_big_r[lnp_fk] + 1) * 40503u : 0u;
+}
+/* a wave's name -> its shape (0: none drawn); y of the shape at phase p (0..255), -30..30 */
+UI_SMALL static uint32_t lnp_wave_k(const char *v)
+{
+    static const char *const W[] = {"SIN", "SINE", "TRI", "RTRI", "SAW", "SAW2", "SAWS", "RSAW", "SQR", "SQ50",
+                                    "PLS", "SQ25", "PLSS", "SQ12", "PWM", "NOIS", "DSIN", "S&H"};
+    static const uint8_t K[] = {1, 1, 2, 2, 3, 3, 3, 4, 5, 5, 6, 6, 6, 7, 8, 9, 10, 11};
+    uint32_t i;
+    for (i = 0; i < NELEM(W); i++)
+        if (str_eq(v, W[i]))
+            return K[i];
+    return 0;
+}
+UI_SMALL static int32_t lnp_wave_y(uint32_t k, uint32_t p)
+{
+    int32_t t = (int32_t)(p & 127u), q = (int32_t)p;
+    uint32_t h = (p >> 5) * 2654435761u;
+    switch (k) {
+    case 1: return (p < 128u ? 1 : -1) * t * (128 - t) * 30 / 4096;
+    case 2: return q < 128 ? -30 + q * 60 / 128 : 30 - (q - 128) * 60 / 128;
+    case 3: return 30 - q * 60 / 255;
+    case 4: return -30 + q * 60 / 255;
+    case 5: return q < 128 ? 26 : -26;
+    case 6: return q < 64 ? 26 : -26;
+    case 7: return q < 32 ? 26 : -26;
+    case 8: return q < 88 ? 26 : -26;
+    case 9: return (int32_t)((p * 2654435761u) >> 26) - 30;
+    case 10: t = (int32_t)((p * 2u) & 127u); return ((p * 2u) & 128u ? -1 : 1) * t * (128 - t) * 30 / 4096;
+    case 11: return (int32_t)(h >> 26) - 30;
+    }
+    return 0;
+}
+UI_SMALL static int lnp_focus_draw(void)
+{
+    uint32_t c = lnp_fk, k, x;
+    int32_t py = 0, y;
+    uint16_t col, vc;
+    if (LNP_SEQ_UI || c >= 4u || !ui.big_l[c][0])
+        return 0;
+    col = TE_COL[c & 3u];
+    vc = ui.big_c[c] == C_DIM ? C_DIM : ui.big_c[c] == C_WHITE ? C_WHITE : C_HI;
+    cv_text(8, 4, &FONT_S, ui.big_l[c], col);
+    k = lnp_wave_k(ui.big_v[c]);
+    if (k) {                                             /* a wave: its name, two cycles of it */
+        cv_text(8, 30, &FONT_L, ui.big_v[c], vc);
+        cv_rect(112, 52, 120, 1, C_LINE);
+        for (x = 0; x < 120u; x++) {
+            y = 52 - lnp_wave_y(k, (x * 512u / 120u) & 255u);
+            if (x)
+                cv_line(111 + (int32_t)x, py, 112 + (int32_t)x, y, col);
+            py = y;
+        }
+    } else {
+        lnp_big(24, ui.big_v[c], vc, 3, 2);
+        if (ui.big_u[c][0])
+            cv_text(120 - (int32_t)text_w(&FONT_S, ui.big_u[c]) / 2, 78, &FONT_S, ui.big_u[c], C_GRAY);
+    }
+    if (lnp_big_r[c] >= 0) {                             /* its place in the range */
+        cv_rect(8, 100, 224, 8, C_LINE);
+        cv_rect(8, 100, (int32_t)(224 * (lnp_big_r[c] > 1000 ? 1000 : lnp_big_r[c]) / 1000), 8, col);
+    }
+    return 1;
+}
 static int lnp_in_set(uint32_t k);                        /* (lnp_stage.c) */
 /* (1.2.1) the picker's songs: the saved ones in slot order (*l), how many; and the cursor's row (0: NEW SONG) */
 UI_SMALL static uint32_t lnp_pk_list(uint8_t *l, uint32_t *c)

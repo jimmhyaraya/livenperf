@@ -923,6 +923,7 @@ UI_SMALL static void lnp_open_idx(uint32_t i)
     lnp_stage = 0;
     lnp_from_stg = 0;
     lnp_spk = 0;
+    lnp_fk = 0xFFu;                                      /* (the knob's view: the page's 2 x 2 again) */
     vis_on = 0;
     ui.page = (uint8_t)i;
     ui.fam_last[PAGES[i].fam] = (uint8_t)i;
