@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// 0.17 (Jim 2026-12-13): a song shows all 16 sounds, the empty ones too, in their fixed places; any is chosen or changed
+// from PRESETS / USER (engine filter, search). Deleting one leaves its place empty and the tracks' sounds as they were.
+// Needs Playwright and docs/ served on :8766. Run: NODE_PATH=$(npm root -g) node web/editor/test/sounds16.cjs
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+let n = 0;
+const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
+(async () => {
+  const b = await chromium.launch(), errs = [];
+  const p = await b.newPage(); p.on("pageerror", (e) => errs.push(e.message));
+  p.on("dialog", (d) => d.accept());
+  await p.goto("http://localhost:8766/editor/?demo&fw=1.1"); await p.waitForTimeout(1500);
+  await p.click('button[data-tab="set"]'); await p.waitForTimeout(800);
+  const rows = p.locator("#sounds table.snd").first().locator("tr");
+  const rowText = async (k) => (await rows.nth(k).textContent()).replace(/\s+/g, " ");
+  t(await rows.count() === 16, "16 rows: " + await rows.count());
+  t(!/1\.1/.test(await p.textContent("#sounds p.note")), "the note names no version");
+  await p.waitForTimeout(1200);
+  t(/E5 PRESET 4/.test(await rowText(7)) && /U03/.test(await rowText(8)), "8: the factory reference by its name, 9: the USER one: " + await rowText(7) + " | " + await rowText(8));
+  t(/empty/i.test(await rowText(9)), "10: empty, with Choose");
+  const use0 = await Promise.all([0, 1, 2, 3, 4, 5, 6].map(rowText));
+  // delete sound 1: its place stays, the others keep their tracks
+  await rows.nth(0).locator("button.danger").click(); await p.waitForTimeout(400);
+  t(await rows.count() === 16 && /^1\(empty\)/i.test(await rowText(0)), "sound 1 deleted: row 1 empty, still 16 rows");
+  for (const k of [1, 2]) t((await rowText(k)) === use0[k], `row ${k + 1} unchanged: ${use0[k]}`);
+  t(/used by T1/.test(use0[0]) && !/T1/.test((await p.textContent("#sounds table.snd")).replace(/used by T1\d/g, "")), "the track that played sound 1 (T1) is silent now: no sound says T1");
+  // choose a preset into ref 10 with the engine filter and the search
+  await rows.nth(9).locator("button", { hasText: "Choose" }).click(); await p.waitForTimeout(1500);
+  t(await p.locator(".spick").count() === 1, "the picker opens");
+  await p.selectOption(".spick select", { label: "FM6" }); await p.waitForTimeout(800);
+  const all = await p.locator(".spick table tr").count();
+  t(all === 6 && /FM6/.test(await p.textContent(".spick table")), "FM6 only: " + all);
+  await p.fill(".spick input[type=search]", "preset 2"); await p.waitForTimeout(300);
+  t(await p.locator(".spick table tr").count() === 1, "search: one");
+  await p.locator(".spick table button", { hasText: "Use" }).click(); await p.waitForTimeout(400);
+  t(/E6 PRESET 2/.test(await rowText(9)) && await p.locator(".spick").count() === 0, "10 = FM6 preset 2: " + await rowText(9));
+  // USER into own slot 1
+  await rows.nth(0).locator("button", { hasText: "Choose" }).click(); await p.waitForTimeout(2500);
+  await p.selectOption(".spick select", { label: "USER" }); await p.waitForTimeout(400);
+  const u = p.locator(".spick table tr").first(); const un = (await u.locator("b").textContent()).trim();
+  await u.locator("button").click(); await p.waitForTimeout(400);
+  t(new RegExp(un.slice(0, 8)).test(await rowText(0)) && /U\d\d/.test(await rowText(0)), "own 1 = USER " + un + ": " + await rowText(0));
+  // a preset into own slot 2 (changed): it opens on the unit
+  await rows.nth(1).locator("button", { hasText: "Change" }).click(); await p.waitForTimeout(800);
+  await p.selectOption(".spick select", { label: "ANALOG" }); await p.waitForTimeout(800);
+  await p.locator(".spick table tr").nth(2).locator("button").click(); await p.waitForTimeout(2000);
+  t(await p.locator(".sed").count() === 1 && /E0 PRESE/.test(await rowText(1)), "own 2 = ANALOG preset 3, open: " + await rowText(1));
+  await p.locator('.sed button:has-text("Done")').click(); await p.waitForTimeout(1500);
+  // send and read back
+  await p.locator("#bSend").click(); await p.waitForTimeout(4000);
+  await p.locator("#bRead").click(); await p.waitForTimeout(4000);
+  await p.click('button[data-tab="set"]'); await p.waitForTimeout(1500);
+  t(/E6 PRESET 2/.test(await rowText(9)) && new RegExp(un.slice(0, 8)).test(await rowText(0)), "after Send + Read: kept");
+  await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300);
+  await p.screenshot({ path: "/tmp/edt/s16-390.png", fullPage: true });
+  await p.setViewportSize({ width: 1400, height: 900 });
+  await rows.nth(12).locator("button", { hasText: "Choose" }).click(); await p.waitForTimeout(1500);
+  await p.locator("#sounds").screenshot({ path: "/tmp/edt/s16.png" });
+  t(!errs.length, "no page errors " + errs.join(" | "));
+  console.log(`sounds16: ${n} OK`); await b.close();
+})().catch((e) => { console.error(e); process.exit(1); });

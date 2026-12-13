@@ -22,7 +22,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   // 1.1: no parts (Jim 2026-12-11): no Parts card, the sounds say which track plays them
   let p = await page("&fw=1.1");
   t(!(await p.isVisible("text=Add part")) && (await p.locator("section.card h2", { hasText: /^Parts/ }).count()) === 0, "1.1: no Parts card, no 'Add part'");
-  t(/used by T1/.test(await p.textContent("#sounds")) && /no parts/.test(await p.textContent("#sounds")), "1.1: the sounds list says 'used by T1' and that there are no parts");
+  t(/used by T1/.test(await p.textContent("#sounds")) && /16 sounds/.test(await p.textContent("#sounds")), "1.1: the sounds list says 'used by T1' and that there are no parts");
   await p.close();
   p = await page("");
   t(await p.isVisible("text=Add part") && /used by P1·T1/.test(await p.textContent("#sounds")), "before 1.1: the Parts card and 'used by P1·T1' as before");

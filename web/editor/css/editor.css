@@ -196,3 +196,11 @@ input[type=search] { min-width: 0; flex: 1 1 160px; }
 .sed .pat b.full { color: var(--red); }
 .sed .pat b { font-weight: 600; }
 .tablewrap.juno { max-height: 420px; overflow: auto; }
+
+/* (0.17) all 16 sounds of a song, the picker */
+table.snd tr.empty td { opacity: .7; }
+table.snd tr.ref td.n { color: var(--label); font-style: italic; }
+.spick { margin-top: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.spick .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.spick input[type=search] { min-width: 10em; flex: 1 1 10em; max-width: 18em; }
+.tablewrap.spl { max-height: 360px; overflow: auto; }
