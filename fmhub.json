@@ -1,5 +1,5 @@
 {
-  "what": "Live-performance firmware: a setlist of songs (or banks) with 16 sounds each, a Show mode where nothing you play is saved, PUNCH, DROP and LATCH gestures, song changes on the bar, tap tempo, MIDI pedal and remote control. 20 sound engines (among them four-operator FM, slicing, wavetables and supersaw), many modelled on classic instruments, velocity tuned for each engine, and DX7 voices from any library.",
+  "what": "Live-performance firmware: a setlist of songs (or banks) with 16 sounds each, a Show mode where nothing you play is saved, PUNCH, DROP and LATCH gestures, song changes on the bar, tap tempo, MIDI pedal and remote control. 23 sound engines (among them four-operator FM, slicing, wavetables, supersaw, accordion and two-layer film brass), many modelled on classic instruments, velocity tuned for each engine, and DX7 voices from any library.",
   "author": "Jimmhy Araya",
   "kinds": [
     "synth"
@@ -14,7 +14,7 @@
   "cheat": "https://livenperf.jimmhy.band/",
   "image": "docs/home/fmhub.png",
   "color": "#FFB54A",
-  "sounds": "licensed: built-in samples CC0 (VCSL, VSCO-2 CE, Sonic Pi); the optional hip-hop sample pack in the repository adds Greg Sullivan's Wurlitzer EP200 samples, CC BY 3.0",
+  "sounds": "licensed: built-in samples CC0 (VCSL, VSCO-2 CE, Sonic Pi), the SLICE break included; the optional hip-hop sample pack in the repository adds Greg Sullivan's Wurlitzer EP200 samples, CC BY 3.0; the FM6 example bank is LIVEnPERF's own voices (GPL-3.0)",
   "verify": "hub-3519e4d9",
   "smk37": {
     "what": "The same firmware on the SMK-37 Pro and Elite: 16 pads in four modes (sounds, songs and tracks, stage gestures, play), pressure, two banks of assignable faders, key velocity per engine, and a footswitch for the next song.",
