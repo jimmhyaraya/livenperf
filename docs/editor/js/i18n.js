@@ -684,3 +684,5 @@ Object.assign(STR.es, { origFac: "FÁBRICA", origKit: "KIT", origOwn: "PROPIO", 
   origOwnEd: "Sonido propio de la canción, hecho desde el preset {name}: la canción guarda tus cambios." });
 Object.assign(STR.en, { cmHearNo: "This sound cannot be heard on this unit (drums only, or an engine it does not have)." });
 Object.assign(STR.es, { cmHearNo: "Este sonido no se puede escuchar en este equipo (solo batería, o un motor que no tiene)." });
+Object.assign(STR.en, { tipBrwUp: "Hear the sound above (↑ on the keyboard)", tipBrwDn: "Hear the sound below (↓ on the keyboard)", brwNote: "↑ ↓ hear one after another" });
+Object.assign(STR.es, { tipBrwUp: "Escuchar el sonido de arriba (↑ en el teclado)", tipBrwDn: "Escuchar el sonido de abajo (↓ en el teclado)", brwNote: "↑ ↓ escuchar uno tras otro" });

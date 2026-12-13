@@ -24,7 +24,7 @@ import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.21.8";
+export const EDITOR_VERSION = "0.21.9";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -547,6 +547,38 @@ function libHear(tag, key, get) {
     sayK("fm6Hear", { name: d.name, t: 1 }, "ok"); render();
   });
 }
+// (0.21.9, Jim: "an arrow to move quickly between sounds") a list's sounds in the order shown (its filters applied), heard
+// one after another with ↑ / ↓ (or the ▲ ▼ buttons): each list registers what it shows at every render. At the ends:
+// nothing. Reusable for the coming Sound Browser (UX Expert): register(tag, keys, hear) and browseStep(dir)
+const browsers = new Map();                             // tag -> {keys: [key...], hear(key)}
+const browseReg = (tag, keys, hear) => { browsers.set(tag, { keys, hear }); };
+const hearingTag = (tag) => (hs && hs.slot === tag ? hs.k : undefined);
+function browseTag() {
+  if (hs && browsers.has(hs.slot)) return hs.slot;
+  return tab === "users" ? "lib" : tab === "community" ? "cm" : tab === "set" && pick ? "pick" : null;
+}
+function browseStep(dir, tag = browseTag()) {
+  const b = tag && browsers.get(tag);
+  if (!b || !b.keys.length || busy) return false;
+  const i = b.keys.indexOf(hearingTag(tag)), j = i < 0 ? (dir > 0 ? 0 : b.keys.length - 1) : i + dir;
+  if (j < 0 || j >= b.keys.length) return true;          // (at an end: nothing)
+  b.hear(b.keys[j]);
+  return true;
+}
+const browseBtns = (tag) => (dev && st.info ? h("span", { class: "brw" },
+  h("button", { class: "small", title: T("tipBrwUp"), "aria-label": T("tipBrwUp"), onclick: () => browseStep(-1, tag) }, "▲"),
+  h("button", { class: "small", title: T("tipBrwDn"), "aria-label": T("tipBrwDn"), onclick: () => browseStep(1, tag) }, "▼")) : null);
+window.addEventListener("keydown", (e) => {
+  if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.altKey || e.ctrlKey || e.metaKey || sed) return;
+  const el = document.activeElement, tn = el && el.tagName;
+  if (tn === "TEXTAREA" || tn === "SELECT" || (tn === "INPUT" && el.type !== "search" && el.type !== "checkbox") || (el && el.getAttribute && el.getAttribute("role") === "slider")) return;
+  if (browseStep(e.key === "ArrowDown" ? 1 : -1)) e.preventDefault();
+});
+// the row heard: in sight after each render
+function hearInView() {
+  const el = hs && document.querySelector(`[data-hk="${hs.slot}:${hs.k}"]`);
+  if (el) el.scrollIntoView({ block: "nearest" });
+}
 const libHearBtn = (tag, key, get) => (dev && st.info ? h("button", { class: "small", disabled: busy, title: T("tipPickHear"),
   onclick: () => (hs && hs.slot === tag && hs.k === key ? sq(async () => { await placeStop(); render(); }) : libHear(tag, key, get)) },
   hs && hs.slot === tag && hs.k === key ? "♪ " + T("fm6Hearing") : T("fm6HearBtn")) : null);
@@ -721,11 +753,12 @@ function soundPicker(s) {
   const kindSel = h("select", { "aria-label": T("kindF"), title: T("kindF"), onchange: (ev) => { pick.kind = ev.target.value; render(); } },
     [["all", T("allKinds")], ...KINDS.map((k) => [k, k]), ["INIT", "INIT"], ["----", "---- " + T("kindUnknown")]].map(([v, n]) => h("option", { value: v, selected: v === kf }, n)));
   const qIn = h("input", { type: "search", placeholder: T("searchSnd"), value: pick.q, oninput: (ev) => { pick.q = ev.target.value; const at = ev.target.selectionStart; render(); const el = document.querySelector(".spick input[type=search]"); if (el) { el.focus(); el.setSelectionRange(at, at); } } });
-  const rows = list.slice(0, 400).map((x) => h("tr", { class: isCur(x) ? "sel" : "", ...dragSrc({ type: "pick", x }), title: T("dndTipPick") },
+  browseReg("pick", list.slice(0, 400).map(pickKey), (key) => { const x = list.find((y) => pickKey(y) === key); if (x) pickHear(s, x); });
+  const rows = list.slice(0, 400).map((x) => h("tr", { class: (isCur(x) ? "sel" : "") + (hearingTag("pick") === pickKey(x) ? " hearing" : ""), "data-hk": "pick:" + pickKey(x), ...dragSrc({ type: "pick", x }), title: T("dndTipPick") },
     h("td", {}, h("b", {}, x.name)), h("td", { class: "note kindc" }, x.kind || "----"), h("td", { class: "note" }, x.eng), h("td", { class: "note" }, x.src),
     h("td", { class: "r" }, pickHearBtn(s, x), k == null ? null : h("button", { class: "small", disabled: isCur(x) || busy, onclick: () => pickTake(s, k, x) }, T("takeSnd")))));
   return h("section", { class: "spick" },
-    h("div", { class: "row" }, h("b", {}, k == null ? T("catSnd") : T("pickFor", { n: k + 1 }) + " · " + T(k < LNP.SND ? "ownSnd" : "refSnd")), h("span", { class: "sp" }), kindSel, engSel, qIn,
+    h("div", { class: "row" }, h("b", {}, k == null ? T("catSnd") : T("pickFor", { n: k + 1 }) + " · " + T(k < LNP.SND ? "ownSnd" : "refSnd")), h("span", { class: "sp" }), kindSel, engSel, qIn, browseBtns("pick"),
       h("button", { class: "small", onclick: () => { pick = null; render(); } }, T("close"))),
     h("p", { class: "note" }, T(k == null ? "catNote" : k < LNP.SND ? "pickOwnNote" : "pickRefNote")),
     loading ? h("p", { class: "note" }, T("loadingNames")) : null,
@@ -1906,11 +1939,13 @@ function libraryTab() {
     ? h("select", { class: "kindsel", title: T("tipUserKind"), "aria-label": T("kindF"), disabled: busy, onchange: (e) => { const recs2 = users.recs.slice(); recs2[i] = { ...r, kind: +e.target.value }; writeUsers(recs2, "userKindOk", { n: i + 1 }); } },
       ["----", ...USER_KINDS].map((k, j) => h("option", { value: j, selected: j === (r.kind || 0) }, k)))
     : (r.kind ? USER_KINDS[r.kind - 1] : "----"));
-  const rows = users.recs.map((r, i) => r && kOk(r) ? h("tr", { ...dropOn((d) => !!d && d.type === "juno" && !busy, (d) => junoTo(d.i, i)) },
+  const libGet = (r) => async () => ({ engine: r.engine, name: r.name, p: mapByCount(r.p, r.np, st.info.pcount) });
+  browseReg("lib", users.recs.map((r, i) => (r && kOk(r) ? i : -1)).filter((i) => i >= 0), (i) => libHear("lib", i, libGet(users.recs[i])));
+  const rows = users.recs.map((r, i) => r && kOk(r) ? h("tr", { class: hearingTag("lib") === i ? "hearing" : "", "data-hk": "lib:" + i, ...dropOn((d) => !!d && d.type === "juno" && !busy, (d) => junoTo(d.i, i)) },
     h("td", { class: "c" }, h("input", { type: "checkbox", checked: sel.has(i), onchange: (e) => { e.target.checked ? sel.add(i) : sel.delete(i); render(); } })),
     h("td", { class: "n" }, uLabel(i)), h("td", {}, h("b", {}, r.name)), h("td", { class: "note kindc" }, kindCell(r, i)), h("td", { class: "note" }, (engineLabel(st.info, r.engine) || "?") + fm6VoiceOf(r)),
     h("td", { class: "r" },
-      libHearBtn("lib", i, async () => { const p = mapByCount(r.p, r.np, st.info.pcount); return { engine: r.engine, name: r.name, p }; }),
+      libHearBtn("lib", i, libGet(r)),
       h("button", { class: "small", title: T("exportSoundT"), disabled: busy, onclick: () => exportSounds([recOut(r)], r.name) }, T("exportSound")),
       com.ready ? h("button", { class: "small", title: T("tipShare"), disabled: busy, onclick: () => shareFrom(recOut(r), "USER " + uLabel(users.recs.indexOf(r))) }, T("share")) : null,
       h("button", { class: "small danger", disabled: busy, title: T("deleteUser"), "aria-label": T("deleteUser"),
@@ -1951,6 +1986,7 @@ function libraryTab() {
         [["all", T("allKinds")], ...USER_KINDS.map((k) => [k, k]), ["----", "---- " + T("kindUnknown")]].map(([v, n]) => h("option", { value: v, selected: v === uk }, n))),
         h("select", { "aria-label": T("engine"), title: T("engine"), onchange: (e) => { users.ef = e.target.value; render(); } },
           [["all", T("allEngines")], ...uEngs.map((e) => [String(e), (engineLabel(st.info, e) || "E" + e)])].map(([v, n]) => h("option", { value: v, selected: v === String(ue) }, n))),
+        browseBtns("lib"), h("span", { class: "note" }, T("brwNote")),
         h("input", { type: "search", class: "uq", placeholder: T("searchSnd"), value: users.q || "", oninput: (e) => { users.q = e.target.value; render(); const el = document.querySelector("input.uq"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } })) : null,
       rows.length ? h("table", { class: "snd" }, h("tbody", {}, rows)) : h("p", { class: "note" }, T(used ? "noMatch" : "usersNone")),
       h("p", { class: "note" }, T("usersFree", { n: users.lay.slots - used }))),
@@ -2312,18 +2348,21 @@ function communityTab() {
     sel([["", T("cmAllEngines")], ...engines.map((e) => [e, e])].map(([v, l], i) => [i, l]), Math.max(0, ["", ...engines].indexOf(cm.engine)), (i) => { cm.engine = ["", ...engines][i]; cmLoad(); }, { title: T("tipCmEngine") }),
     h("select", { "aria-label": T("kindF"), title: T("kindF"), onchange: (e) => { cm.cat = e.target.value; cmLoad(); } },
       [["", T("allKinds")], ...USER_KINDS.map((k) => [k, k]), ["----", "---- " + T("kindUnknown")]].map(([v, n]) => h("option", { value: v, selected: v === (cm.cat || "") }, n))),
+    browseBtns("cm"),
     me ? h("label", { class: "f row" }, h("input", { type: "checkbox", checked: cm.mine, onchange: (e) => { cm.mine = e.target.checked; cmLoad(); } }), h("span", {}, T("cmMine"))) : null,
     me && me.admin ? h("label", { class: "f row" }, h("input", { type: "checkbox", checked: cm.hidden, onchange: (e) => { cm.hidden = e.target.checked; cmLoad(); } }), h("span", {}, T("cmHiddenOnly"))) : null);
   const mineOf = (x) => me && x.owner === me.user.id;
-  const rows = (cm.list || []).map((x) => h("div", { class: "cmRow" },
+  const cmGet = (x) => async () => {
+    const f = await com.file(x.id), r = f && readSounds(f), d = r && r.sounds.find((y) => y.kind === 1 && y.engine >= 0 && y.engine < st.info.nengines);
+    if (!d) { sayK("cmHearNo", null, "warn"); return null; }
+    return { engine: d.engine, name: d.name, p: d.p };
+  };
+  browseReg("cm", (cm.list || []).map((x) => x.id), (id) => { const x = cm.list.find((y) => y.id === id); if (x) libHear("cm", id, cmGet(x)); });
+  const rows = (cm.list || []).map((x) => h("div", { class: "cmRow" + (hearingTag("cm") === x.id ? " hearing" : ""), "data-hk": "cm:" + x.id },
     h("div", { class: "cmInfo" }, h("b", {}, x.name), h("div", { class: "note" }, `${x.cat || "----"} · ${x.engine} · ${T("cmBy", { name: (x.profiles && x.profiles.name) || "?" })} · ${new Date(x.created_at).toLocaleDateString(lang)}` + (x.hidden ? " · " + T("cmHidden") : "")),
       x.notes ? h("div", { class: "note cmNotes" }, x.notes) : null),
     h("div", { class: "cmActs" },
-      libHearBtn("cm", x.id, async () => {
-        const f = await com.file(x.id), r = f && readSounds(f), d = r && r.sounds.find((y) => y.kind === 1 && y.engine >= 0 && y.engine < st.info.nengines);
-        if (!d) { sayK("cmHearNo", null, "warn"); return null; }
-        return { engine: d.engine, name: d.name, p: d.p };
-      }),
+      libHearBtn("cm", x.id, cmGet(x)),
       h("button", { class: "small", title: T("tipCmUser"), disabled: !dev || busy || cm.busy, onclick: () => cmToUser(x) }, T("toUser")),
       h("button", { class: "small", title: T("tipCmDownload"), onclick: () => cmDownload(x) }, ".lnpsound"),
       me && !mineOf(x) ? h("button", { class: "small ghost", title: T("tipCmReport"), disabled: cm.busy, onclick: () => { if (confirm(T("cmReportQ", { name: x.name }))) cmDo(() => com.report(x.id), "cmReported"); } }, T("cmReport")) : null,
@@ -2378,6 +2417,7 @@ function render() {
   markCards(m);
   for (const [k, e] of inner(m)) if (keep.get(k)) e.scrollTop = keep.get(k);
   window.scrollTo(0, y);
+  hearInView();
 }
 
 $("bUsb").onclick = () => connect("usb");
