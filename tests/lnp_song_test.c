@@ -2018,6 +2018,19 @@ int main(void)
                 lnp_put(12, 1);
                 CHECK(!lnp_song(12)->pref[4], "C30-1: put back, sound 5 without a pattern");
             }
+            {                                            /* (Jim 2026-12-13: 24 x 64 kept) a full pattern */
+                uint32_t L[65], c = 0, k, m;
+                for (k = 0; k < ARP_PATN; k++)
+                    arp_pat[0][k] = (uint8_t)(48u + k % 24u);
+                arp_plen[0] = (uint8_t)ARP_PATN;
+                m = lnp_on_arp_list(&trk[0], L, &c);
+                CHECK(m <= 64u && c <= 64u, "a pattern of %u notes: the arp's list within its 64 (%u)", (unsigned)ARP_PATN, m);
+                CHECK(lnp_pat_put(LNP_NPAT - 1u, arp_pat[0], ARP_PATN) == 0 && lnp_patrec(LNP_NPAT - 1u) &&
+                          lnp_patrec(LNP_NPAT - 1u)->len == ARP_PATN && lnp_patrec(LNP_NPAT - 1u)->ev[ARP_PATN - 1u] == arp_pat[0][ARP_PATN - 1u],
+                      "P24: %u events kept", (unsigned)ARP_PATN);
+                lnp_pat_put(LNP_NPAT - 1u, 0, 0);
+                arp_plen[0] = 0;
+            }
             lnp_scene_step(-1);
         }
         {                                                /* 7.2: a user groove, from the drum steps */
