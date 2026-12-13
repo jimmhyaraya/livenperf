@@ -5,11 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=aefaa8d4";
-import { checkPackage, modelOf } from "./pkg.js?v=aefaa8d4";
-import * as EX from "./examples.js?v=aefaa8d4";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=aefaa8d4";
-import { FM6 } from "./fm6.js?v=aefaa8d4";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=3f0a850b";
+import { checkPackage, modelOf } from "./pkg.js?v=3f0a850b";
+import * as EX from "./examples.js?v=3f0a850b";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=3f0a850b";
+import { FM6 } from "./fm6.js?v=3f0a850b";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -41,6 +41,7 @@ const T = {
     resumeWarn: (m) => `Keep the ${m} connected until the install finishes. If it is cut off anyway, switch the keyboard off and on: it comes back in update mode, then press Connect and Install to finish. Last resort, if it does not come back: the XIAO rescue cable.`,
     fm1Beta: "FM-1: beta. Versions 1.1 and 1.2 have been tested on the SMK-37 Pro and Elite, not yet on a real FM-1. Back up your setup with the editor before updating, and tell us how it goes.",
     fm1NormalNote: "FM-1: this is the normal 1.0 build, not a -test one (the -test does not fit on the FM-1 yet). It has no battery log.",
+    v14Note: "1.4 stores songs and USER sounds in a new format: they are converted the first time the unit starts. Going back to 1.3 or earlier afterwards leaves the songs and USER sounds empty. Before updating, save a full backup with the editor (Backup tab): it opens on any version.",
     usr3Note: "FM-1 from 0.8: user sample slot USR3 is now 76 KB (its last 4 KB keep the pattern bank). A USR3 sample longer than about 7 seconds stops playing after the update: back it up with the editor first and send it again shorter.",
     xiaoLink: "Recovery", xiaoAck: "I understand, and I know where the recovery guide is.",
     found: (t) => `Found: <span class="dev">${t}</span>`,
@@ -122,6 +123,7 @@ const T = {
     resumeWarn: (m) => `Mantén el ${m} conectado hasta que termine la instalación. Si aun así se corta, apaga y enciende el teclado: vuelve en modo de actualización; presiona Conectar e Instalar para terminar. Último recurso, si no vuelve: el cable de rescate XIAO.`,
     fm1Beta: "FM-1: beta. Las versiones 1.1 y 1.2 se probaron en el SMK-37 Pro y Elite, pero aún no en un FM-1 real. Respalda tu configuración con el editor antes de actualizar y cuéntanos cómo te va.",
     fm1NormalNote: "FM-1: esta es la versión 1.0 normal, no una -test (la -test aún no cabe en el FM-1). No lleva registro de batería.",
+    v14Note: "La 1.4 guarda las canciones y los sonidos USER en un formato nuevo: se convierten la primera vez que el equipo arranca. Volver después a la 1.3 o anterior deja las canciones y los sonidos USER vacíos. Antes de actualizar, guarda un respaldo completo con el editor (pestaña Respaldo): se abre en cualquier versión.",
     usr3Note: "FM-1 desde la 0.8: el espacio de sample USR3 ahora es de 76 KB (sus últimos 4 KB guardan el banco de patrones). Un sample en USR3 de más de unos 7 segundos deja de sonar tras actualizar: respáldalo antes con el editor y vuelve a enviarlo más corto.",
     xiaoLink: "Recuperación", xiaoAck: "Entiendo, y sé dónde está la guía de recuperación.",
     found: (t) => `Encontrado: <span class="dev">${t}</span>`,
@@ -316,7 +318,7 @@ function check() {
   } else if (!wb.hidden) {
     const must = m.warn === "xiao";            // "resume" (0.8): a cut install comes back by itself; the XIAO is the last resort
     $("ack").closest("label").hidden = !must;
-    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name);
+    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name) + (m.note ? "\n\n" + t(m.note) : "");   // (1.4: the version's note too)
     $("warnLink").textContent = t("xiaoLink");
     $("warnLink").href = (manifest.recovery || {})[lang] || "../manual/";
     $("ackT").textContent = t("xiaoAck");
