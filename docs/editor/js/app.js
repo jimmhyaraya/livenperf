@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=acb08c7d";
-import { Store } from "./store.js?v=acb08c7d";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=acb08c7d";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=acb08c7d";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=acb08c7d";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=acb08c7d";
-import * as PT from "./transport.js?v=acb08c7d";
-import * as PG from "./patgrid.js?v=acb08c7d";
-import * as BK from "./backup.js?v=acb08c7d";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=acb08c7d";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=acb08c7d";
-import * as EX from "./examples.js?v=acb08c7d";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=acb08c7d";
-import { FM6 } from "./fm6.js?v=acb08c7d";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=acb08c7d";
+import { STR } from "./i18n.js?v=f737750c";
+import { Store } from "./store.js?v=f737750c";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=f737750c";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=f737750c";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=f737750c";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=f737750c";
+import * as PT from "./transport.js?v=f737750c";
+import * as PG from "./patgrid.js?v=f737750c";
+import * as BK from "./backup.js?v=f737750c";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=f737750c";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=f737750c";
+import * as EX from "./examples.js?v=f737750c";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=f737750c";
+import { FM6 } from "./fm6.js?v=f737750c";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=f737750c";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=acb08c7d";
-import { Community, NOTES_MAX } from "./community.js?v=acb08c7d";
+import { SoundEditor, groupsFor } from "./sound.js?v=f737750c";
+import { Community, NOTES_MAX } from "./community.js?v=f737750c";
 import { COMMUNITY } from "./community-config.js";
 
 export const EDITOR_VERSION = "0.17.0";
@@ -118,7 +118,7 @@ async function connect(how) {
   } catch (e) { dev = null; sayErr(e); }
   finally { busy = false; header(); }
 }
-function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); await fxStop(); if (d0) d0.close(); }); dev = null; unitName = null; fadNames = null; users = null; ex = null; say(""); render(); }
+function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); await fxStop(); await junoStop(); if (d0) d0.close(); }); dev = null; unitName = null; fadNames = null; users = null; ex = null; say(""); render(); }
 async function read(force, keep = false) {
   if (!dev || busy) return;
   if (!force && st.dirty && !confirm(T("confirmRead"))) return;
@@ -1432,24 +1432,25 @@ async function engDefaults(name) {                      // (Core: the engine's I
   if (engDef && engDef.dev === dev && engDef.name === name) return engDef.p;
   const eng = st.info.engines.indexOf(name), se = new SoundEditor(dev.rq, st.info);
   await se.borrow(0);
-  let now;
+  let now, pr = 5;
   try {
     const names = (await se.presetNames(eng)).list || [], k = names.findIndex((x) => /^\s*INIT\b/i.test(x || ""));
-    const pr = k >= 0 ? k : 5;
+    pr = k >= 0 ? k : 5;
     now = await se.preset({ kind: 1, engine: eng, preset: pr, np: st.info.pcount, p: new Array(st.info.pcount).fill(0) }, eng, pr);
   }
   finally { try { await se.close(); } catch (e) { console.error(e); } }
-  engDef = { dev, name, p: now.p.slice(0, st.info.pcount) };
+  engDef = { dev, name, pr, p: now.p.slice(0, st.info.pcount) };
   return engDef.p;
 }
 async function junoOpen(f) {
   const rows = parseJuno(await f.text());
   if (!rows) { sayK("junoBad", null, "err"); return; }
-  jx = { file: f.name, rows: rows.map((j, i) => ({ j, i, on: false })) };
+  jx = { file: f.name, rows: rows.map((j, i) => ({ j, i, on: false })), q: "", kind: "", t: 0, se: null, on: null };
   render();
 }
 function junoWrite() {
   sq(async () => {
+    await junoStop();
     const pick = jx.rows.filter((r) => r.on), free = freeUsers(pick.length);
     if (!pick.length) { sayK("fm6PickSome", null, "warn"); return; }
     if (free.length < pick.length && !confirm(T("junoFew", { n: free.length, m: pick.length }))) return;
@@ -1460,6 +1461,30 @@ function junoWrite() {
     pick.slice(0, free.length).forEach((r, k) => { recs2[free[k]] = { engine: eng, np, name: upName(r.j.name), p: junoParams(r.j, def, np), seq: null }; });
     if (await writeUsers(recs2, "junoOk", { n: Math.min(pick.length, free.length), first: uLabel(free[0]), last: uLabel(free[Math.min(pick.length, free.length) - 1]) })) jx = null;
     render();
+  });
+}
+// (0.17, Jim: "sería bueno escucharlos primero") a patch heard on a borrowed track as the USER sound would be (its values
+// on DCO's INIT), before any USER slot is spent; the track back on Stop, on leaving Library, or before writing
+const JUNO_KINDS = [["init", /^\s*init\b/i], ["brass", /brass|horn|trump|tromb|sax|fanfare|tuba/i], ["strings", /string|violin|cello|orch|ensem/i],
+  ["winds", /flute|clarinet|oboe|recorder|piccolo|reed|harmonica|accordion|whistle/i], ["pad", /pad|swell|choir|voice|vox|space|sweep|ethereal/i],
+  ["bass", /bass/i], ["lead", /lead|solo|mono|sync/i],
+  ["keys", /piano|organ|owgan|clav|harps|key|vib|mari|bell|celest|calliope|tine|xylo|glock|chime|rhodes|honky|\bb-3|\bc-3|combo/i],
+  ["pluck", /pluck|guitar|harp|pizz|koto|banjo|sitar|lute|strum/i],
+  ["fx", /fx|effect|noise|wind|laser|zap|bird|sci|drum|perc|tom|snare|kick|helicopter|thunder|storm|blizzard|rocket|ufo|planet|lunar|martian|vulcan|surge|cavern|frog|cat\b|surf|gong|timpani|shaker|clap|thud|taps|going up/i],
+  ["synth", /funk|wah|reson|chorus|squonk|chop|chord|phase|pwm|repeat|sustain|rise|myster|popcorn|wave/i]];
+const junoKind = (name) => { const k = JUNO_KINDS.find(([, re]) => re.test(name)); return k ? k[0] : "other"; };
+async function junoStop() {
+  if (!jx || !jx.se) return;
+  const se = jx.se; jx.se = null; jx.on = null;
+  try { await se.close(); } catch (e) { console.error(e); }
+  say("");
+}
+function junoHear(r) {
+  sq(async () => {
+    const def = await engDefaults("DCO"), eng = st.info.engines.indexOf("DCO"), np = st.info.pcount;
+    if (!jx.se) { const se = new SoundEditor(dev.rq, st.info); await se.borrow(jx.t); jx.se = se; }
+    await jx.se.load({ kind: 1, engine: eng, preset: engDef.pr, np, p: junoParams(r.j, def, np) });
+    jx.on = r.i; sayK("fm6Hear", { name: r.j.name, t: jx.t + 1 }, "ok"); render();
   });
 }
 function junoCard() {
@@ -1473,18 +1498,28 @@ function junoCard() {
       h("a", { href: JR106_BLOB, target: "_blank", rel: "noopener" }, T("junoGitHub")))];
   if (!hasDco) return h("section", { class: "card cat" }, head, h("p", { class: "note warn" }, T("junoNoDco")));
   if (!jx) return h("section", { class: "card cat", id: "juno" }, head);
-  const n = jx.rows.filter((r) => r.on).length, nFree = freeUsers(999).length;
-  const rows = jx.rows.map((r) => h("tr", {},
+  const n = jx.rows.filter((r) => r.on).length, nFree = freeUsers(999).length, q = jx.q.trim().toLowerCase();
+  const shown = jx.rows.filter((r) => (!q || r.j.name.toLowerCase().includes(q) || junoLabel(r.i).toLowerCase() === q) && (!jx.kind || (jx.kind === "j106" ? r.i < 128 : jx.kind === "j60" ? r.i >= 128 : junoKind(r.j.name) === jx.kind)));
+  const rows = shown.map((r) => h("tr", { class: jx.on === r.i ? "sel" : "" },
     h("td", { class: "c" }, h("input", { type: "checkbox", checked: r.on, "aria-label": r.j.name, onchange: (e) => { r.on = e.target.checked; render(); } })),
-    h("td", { class: "n" }, junoLabel(r.i)), h("td", {}, h("b", {}, r.j.name)), h("td", { class: "note" }, upName(r.j.name))));
+    h("td", { class: "n" }, junoLabel(r.i)), h("td", {}, h("b", {}, r.j.name)), h("td", { class: "note" }, T("jk_" + junoKind(r.j.name))),
+    h("td", { class: "r" }, h("button", { class: "small", disabled: !dev || busy, title: T("tipJunoHear"), onclick: () => junoHear(r) }, jx.on === r.i ? "♪ " + T("fm6Hearing") : T("fm6HearBtn")))));
+  const kinds = [["", T("junoAll")], ["j106", "Juno-106 (A, B)"], ["j60", "Juno-60 (C, D)"], ...[...JUNO_KINDS.map(([k]) => k), "other"].map((k) => [k, T("jk_" + k)])];
+  const qIn = h("input", { type: "search", placeholder: T("searchSnd"), value: jx.q, oninput: (ev) => { jx.q = ev.target.value; const at = ev.target.selectionStart; render(); const el = document.querySelector("#juno input[type=search]"); if (el) { el.focus(); el.setSelectionRange(at, at); } } });
   return h("section", { class: "card cat", id: "juno" }, head,
     h("p", { class: "note" }, T("junoFrom", { f: jx.file, n: jx.rows.length, free: nFree })),
+    h("p", { class: "note" }, T("junoPickNote")),
     h("div", { class: "row" },
-      h("button", { class: "small ghost", onclick: () => { let k = nFree - n; jx.rows.forEach((r) => { if (!r.on && k > 0) { r.on = true; k--; } }); render(); } }, T("fm6TickFit")),
+      h("select", { "aria-label": T("junoKind"), onchange: (ev) => { jx.kind = ev.target.value; render(); } }, kinds.map(([v, l]) => h("option", { value: v, selected: v === jx.kind }, l))),
+      qIn, h("span", { class: "note" }, T("junoShown", { n: shown.length, m: n })),
+      h("span", { class: "sp" }), h("span", { class: "note" }, T("fm6HearOn")),
+      sel([0, 1, 2].map((t) => [t, T("track", { n: t + 1 })]), jx.t, (v) => { sq(async () => { await junoStop(); jx.t = v; render(); }); }),
+      jx.se ? h("button", { class: "small ghost", onclick: () => sq(async () => { await junoStop(); render(); }) }, T("fm6StopHear")) : null,
+      h("button", { class: "small ghost", title: T("tipJunoTickShown"), onclick: () => { let k = nFree - n; shown.forEach((r) => { if (!r.on && k > 0) { r.on = true; k--; } }); render(); } }, T("junoTickShown")),
       h("button", { class: "small ghost", onclick: () => { jx.rows.forEach((r) => { r.on = false; }); render(); } }, T("fm6Untick"))),
     h("div", { class: "tablewrap juno" }, h("table", { class: "snd" }, h("tbody", {}, rows))),
     h("div", { class: "row" }, h("button", { class: "primary", disabled: busy || !n, onclick: junoWrite }, T("junoWrite", { n })),
-      h("button", { class: "small ghost", onclick: () => { jx = null; render(); } }, T("mvDiscard"))));
+      h("button", { class: "small ghost", onclick: () => sq(async () => { await junoStop(); jx = null; render(); }) }, T("mvDiscard"))));
 }
 function fxCard() {
   if (!fx) return null;
@@ -1916,7 +1951,8 @@ function markCards(m) {
 function render() {
   if (sed && (sed.slot !== cur || tab !== "set")) soundClose();
   if (patRec && !((tab === "patterns" && patSt.get("bank") === patRec) || (tab === "set" && sed && patSt.get("snd") === patRec))) patStop();   // (another page: the recording ends)   // (another song or page: the FM-1's track back)
-  if (fx && fx.se && tab !== "users") sq(fxStop);              // (a DX7 voice heard: the track back when leaving Library)
+  if (fx && fx.se && tab !== "users") sq(fxStop);
+  if (jx && jx.se && tab !== "users") sq(junoStop);            // (a Juno patch heard: the same)              // (a DX7 voice heard: the track back when leaving Library)
   header();
   const m = $("main");
   const y = window.scrollY;

@@ -616,4 +616,18 @@ Object.assign(STR.en, { srcCat: "CATALOG", srcCatT: "Only in the editor: not on 
 Object.assign(STR.es, { srcCat: "CATÁLOGO", srcCatT: "Solo en el editor: no está en el equipo hasta que lo escribas ahí", srcDev: "EN EL EQUIPO", srcDevT: "Lo que está en el equipo (tal como se leyó; Enviar escribe tus cambios)" });
 Object.assign(STR.en, { junoGet: "Get the file: open this link and save the page (Save as… / Ctrl+S, Cmd+S on a Mac), then open it here with the button:", junoGitHub: "see it on GitHub (Download raw file)" });
 Object.assign(STR.es, { junoGet: "Para bajar el archivo: abre este enlace y guarda la página (Guardar como… / Ctrl+S, Cmd+S en Mac); después ábrelo aquí con el botón:", junoGitHub: "verlo en GitHub (Download raw file)" });
+Object.assign(STR.en, {
+  junoPickNote: "Hear a patch first (it plays on the chosen track as the USER sound would), then tick the ones you want.", tipJunoHear: "Play this patch on the unit before making it a USER sound",
+  junoKind: "Kind", junoAll: "All patches", junoShown: "{n} shown · {m} ticked",
+  jk_brass: "Brass", jk_strings: "Strings", jk_pad: "Pads, choirs", jk_bass: "Bass", jk_lead: "Leads", jk_keys: "Keys, organs, bells", jk_pluck: "Plucked", jk_fx: "Effects, drums", jk_other: "Other",
+});
+Object.assign(STR.es, {
+  junoPickNote: "Primero escucha un parche (suena en la pista elegida tal como quedaría el sonido USER) y después marca los que quieras.", tipJunoHear: "Tocar este parche en el equipo antes de convertirlo en sonido USER",
+  junoKind: "Tipo", junoAll: "Todos los parches", junoShown: "{n} a la vista · {m} marcados",
+  jk_brass: "Bronces", jk_strings: "Cuerdas", jk_pad: "Pads, coros", jk_bass: "Bajos", jk_lead: "Leads", jk_keys: "Teclados, órganos, campanas", jk_pluck: "Pulsados", jk_fx: "Efectos, batería", jk_other: "Otros",
+});
+Object.assign(STR.en, { junoTickShown: "Tick the ones shown", tipJunoTickShown: "Tick the patches the filter shows, as many as there are free USER slots" });
+Object.assign(STR.es, { junoTickShown: "Marcar los que se ven", tipJunoTickShown: "Marca los parches que muestra el filtro, tantos como espacios USER libres haya" });
+Object.assign(STR.en, { jk_init: "INIT (blank)", jk_winds: "Woodwinds", jk_synth: "Synth, funk, wah" });
+Object.assign(STR.es, { jk_init: "INIT (en blanco)", jk_winds: "Maderas", jk_synth: "Sinte, funk, wah" });
 
