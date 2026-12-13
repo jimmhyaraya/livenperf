@@ -107,9 +107,9 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   require("fs").writeFileSync("/tmp/bad.mid", Buffer.from("not midi"));
   await p.setInputFiles('.pat .patbar input[type=file]', "/tmp/bad.mid"); await p.waitForTimeout(300);
   t(/not a MIDI file/.test(await p.textContent(".patmsg")), "not a MIDI file: said");
-  // 1.2.3 (Core): 16 patterns of 104 events
+  // a layout with fewer, longer patterns (the editor ready for Core's next bank; ?pl=16x104 only in tests)
   const q = await b.newPage({ viewport: { width: 1200, height: 900 } }); q.on("pageerror", (e) => errs.push(e.message)); q.on("dialog", (d) => d.accept());
-  await q.goto("http://localhost:8766/editor/?demo&fw=1.2.3"); await q.waitForTimeout(1500);
+  await q.goto("http://localhost:8766/editor/?demo&pl=16x104"); await q.waitForTimeout(1500);
   await q.click('button[data-tab="patterns"]'); await q.waitForTimeout(400);
   t(/P01-P16/.test(await q.textContent("main")) && await q.locator("table.pats tr").count() === 16 && /up to 104 events/.test(await q.textContent("main")), "1.2.3: P01-P16 of up to 104 events");
   await q.locator("table.pats tr").first().locator("button", { hasText: "New pattern" }).click().catch(() => {});

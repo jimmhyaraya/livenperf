@@ -19,7 +19,7 @@ import { SoundEditor, groupsFor } from "./sound.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.15.1";
+export const EDITOR_VERSION = "0.15.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -379,8 +379,9 @@ function patKeyDown(e) {
   else if (c === "-" || c === "_") { e.preventDefault(); ps.tie(); }
   else if (c === "backspace") { e.preventDefault(); ps.undo(); }
 }
-// the bank's layout: 1.2.3 and later 16 x 104 events (Core), before 24 x 64; TODO marker from Core for the emulator / old backups
-const patL = () => (dev && dev.id && dev.id.version >= 567123 && dev.id.version <= 599999 ? PBANK_L.v123 : PBANK_L.old);
+// the bank's layout: 24 x 64 events (0.9 to 1.2.2). Core's next one (Jim choosing its size) starts with a format mark
+// (byte 0 = 0x51) and another length: read by its content once its offsets are known; until then the old one only
+const patL = () => (new URLSearchParams(location.search).get("pl") === "16x104" ? PBANK_L.v123 : PBANK_L.old);
 const decodePats = (b) => decodePats0(b, patL()), putPat = (b, i, ev) => putPat0(b, i, ev, patL());
 const patBankOk = () => !!(dev && st.pbankOn && !st.bad.has(51));
 const pLabel = (i) => "P" + String(i + 1).padStart(2, "0");
