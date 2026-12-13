@@ -157,7 +157,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <body>
 <header>
   <h1><svg class="logo" role="img" aria-label="LIVEnPERF" viewBox="0 0 11 14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="4" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="6" width="11" height="1" fill="#FFB54A"/><rect x="1" y="7" width="9" height="1" fill="#FFB54A"/><rect x="2" y="9" width="7" height="1" fill="#D8922F"/><rect x="3" y="10" width="5" height="1" fill="#D8922F"/><rect x="4" y="12" width="3" height="1" fill="#B07020"/><rect x="5" y="13" width="1" height="1" fill="#B07020"/></svg>LIVEnPERF Manual</h1>
-  <p>Live-performance firmware for the <span class="nw">M-VAVE FM-1</span> and the <span class="nw">SMK-37 Pro</span> and <span class="nw">Elite</span> · version 1.2.3 · <a href="es/">Español</a></p>
+  <p>Live-performance firmware for the <span class="nw">M-VAVE FM-1</span> and the <span class="nw">SMK-37 Pro</span> and <span class="nw">Elite</span> · version 1.3 · <a href="es/">Español</a></p>
   <p class="hero-tag">Songs, sounds, a setlist and one-gesture changes: the <span class="nw">FM-1</span> as an instrument in the band.</p>
   <a class="cta" href="../emu/?v=16e3bacd">Try it in the emulator</a>
 </header>
@@ -480,15 +480,15 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <p id="pat-bank"><b>The pattern bank.</b> When the song is saved (SAVE held), each recorded or edited pattern goes into a bank shared by every song, as P01, P02 and so on, up to 24 (24 patterns of up to 64 events and 128 steps). When the bank is full, the screen says <b>PATTERNS FULL: NOT KEPT</b>. A pattern on a track that plays none of the song's sounds 1 to 7 (a sound 8 to 16, or none) is not kept, and the screen says so: <b>PAT NOT KEPT: SOUND 9</b> or <b>PAT NOT KEPT: T2 NO SND</b>. <span class="btn">ARP</span> → <b>PAT BANK</b> lists them: each pattern with its events, its steps and how many sounds use it (<b>USED 2</b>, each sound counted once). KNOB 1 picks one; KNOB 4 on DELETE and SAVE twice deletes it (stopped). When sounds use it, the screen says how many (<b>USED BY 2: AGAIN</b>) and asks again; those sounds are left without a pattern.</p>
 
   <h3 id="engines">The sound engines</h3>
-  <p>Each synth track (T1, T2, T3) plays one of 16 engines, the same on the <span class="nw">FM-1</span> and the <span class="nw">SMK-37</span>. Seven are modelled on classic instruments. On LIBRARY, KNOB 2 (ENG) picks the engine and KNOB 1 its sounds, starting with its INIT; <span class="btn">EDIT</span> opens the engine's pages. Whatever the engine, the ENV, LFO, FX, SEL and ARP pages work the same way. The drum track (DR) has its own kit (KIT and SOUND pages).</p>
-  <div class="table-wrap"><table><thead><tr><th>Engine</th><th>How it makes sound</th><th>Good for</th></tr></thead><tbody><tr><td><b>LADDER</b></td><td>The classic 1970s monophonic synth: three oscillators into a 4-pole ladder filter</td><td>Fat basses and leads</td></tr><tr><td><b>POLYMOD</b></td><td>The late-1970s five-voice polysynth: two oscillators, sync and POLY MOD</td><td>Brass, sync leads, polyphonic pads</td></tr><tr><td><b>DCO</b></td><td>The early-1980s six-voice polysynth: one oscillator, sub, high-pass and its chorus</td><td>Pads, strings, warm polyphonic sounds</td></tr><tr><td><b>ACID</b></td><td>The early-1980s bass-line box: slide and accent</td><td>Acid basslines</td></tr><tr><td><b>STRINGS</b></td><td>The 1970s string machine, with its ensemble</td><td>String machine pads</td></tr><tr><td><b>TINE</b></td><td>Electric pianos: a struck tine or reed, with the amp's tremolo</td><td>Electric pianos</td></tr><tr><td><b>CLAV</b></td><td>The funk keyboard: a struck string, two pickups and tone switches</td><td>Funky clavs</td></tr><tr><td><b>ANALOG</b></td><td>Two oscillators (saw, square, triangle, sine, PWM, SYNC, SUB), noise and drive into a low-pass, band-pass or high-pass filter</td><td>Basses, leads, pads, classic synth sounds</td></tr><tr><td><b>PHASE</b></td><td>Phase distortion: a waveform bent by DCW, a second wave alternating with it, a second line mixed or ring-modulated, a sub octave and a wavefolder (FOLD)</td><td>Bright, moving digital tones</td></tr><tr><td><b>CHIP</b></td><td>Home-computer and console sound chips: pulse, triangle, saw, noise or 4-bit waves, ring modulation and sync, bit reduction and pitch sweep</td><td>8-bit and retro sounds</td></tr><tr><td><b>SAMPLE</b></td><td>The sample slots: your recordings and the optional example sets, spread across the keyboard</td><td>Recorded instruments and hits</td></tr><tr><td><b>VOICE</b></td><td>Formant synthesis: sung vowels from the keyboard (4 voices)</td><td>Choirs, vocal pads</td></tr><tr><td><b>WHEEL</b></td><td>A tonewheel organ: nine drawbars, set from 16 registrations</td><td>Organs</td></tr><tr><td><b>FM6</b></td><td>Classic six-operator FM (32 algorithms); its sound is a patch from the FM6 bank</td><td>Classic FM sounds: electric pianos, brass, bells</td></tr><tr><td><b>PHYS</b></td><td>Physical models: MODAL (bells, bars, plates), STRNG (plucked strings), MEMB (drum heads), SYMP (a string with sympathetic strings)</td><td>Plucks, mallets, acoustic tones</td></tr><tr><td><b>NOISE</b></td><td>Noise from analog-style to shift-register (ANLG, DUST, LFSR, META) through a resonant filter</td><td>Wind, risers, hats, effects</td></tr></tbody></table></div>
+  <p>Each synth track (T1, T2, T3) plays one of 20 engines, the same on the <span class="nw">FM-1</span> and the <span class="nw">SMK-37</span>. Many are modelled on classic instruments. On LIBRARY, KNOB 2 (ENG) picks the engine and KNOB 1 its sounds, starting with its INIT; <span class="btn">EDIT</span> opens the engine's pages. Whatever the engine, the ENV, LFO, FX, SEL and ARP pages work the same way. The drum track (DR) has its own kit (KIT and SOUND pages).</p>
+  <div class="table-wrap"><table><thead><tr><th>Engine</th><th>How it makes sound</th><th>Good for</th></tr></thead><tbody><tr><td><b>LADDER</b></td><td>The classic 1970s monophonic synth: three oscillators into a 4-pole ladder filter</td><td>Fat basses and leads</td></tr><tr><td><b>POLYMOD</b></td><td>The late-1970s five-voice polysynth: two oscillators, sync and POLY MOD</td><td>Brass, sync leads, polyphonic pads</td></tr><tr><td><b>DCO</b></td><td>The early-1980s six-voice polysynth: one oscillator, sub, high-pass and its chorus</td><td>Pads, strings, warm polyphonic sounds</td></tr><tr><td><b>ACID</b></td><td>The early-1980s bass-line box: slide and accent</td><td>Acid basslines</td></tr><tr><td><b>STRINGS</b></td><td>The 1970s string machine, with its ensemble</td><td>String machine pads</td></tr><tr><td><b>TINE</b></td><td>Electric pianos: a struck tine or reed, with the amp's tremolo</td><td>Electric pianos</td></tr><tr><td><b>CLAV</b></td><td>The funk keyboard: a struck string, two pickups and tone switches</td><td>Funky clavs</td></tr><tr><td><b>OPS4</b></td><td>Four-operator FM in eight algorithms, with feedback</td><td>FM basses, electric pianos, bells</td></tr><tr><td><b>SLICE</b></td><td>A recording cut into slices, one on each key: the built-in break or your own sample</td><td>Breaks, chops, stutters</td></tr><tr><td><b>WAVE</b></td><td>Wavetables of single-cycle waves, swept and blended (vector)</td><td>Digital pads, bells, moving tones</td></tr><tr><td><b>SUPERSAW</b></td><td>Seven detuned saws on each voice</td><td>Trance leads, big pads, stabs</td></tr><tr><td><b>ANALOG</b></td><td>Two oscillators (saw, square, triangle, sine, PWM, SYNC, SUB), noise and drive into a low-pass, band-pass or high-pass filter</td><td>Basses, leads, pads, classic synth sounds</td></tr><tr><td><b>PHASE</b></td><td>Phase distortion: a waveform bent by DCW, a second wave alternating with it, a second line mixed or ring-modulated, a sub octave and a wavefolder (FOLD)</td><td>Bright, moving digital tones</td></tr><tr><td><b>CHIP</b></td><td>Home-computer and console sound chips: pulse, triangle, saw, noise or 4-bit waves, ring modulation and sync, bit reduction and pitch sweep</td><td>8-bit and retro sounds</td></tr><tr><td><b>SAMPLE</b></td><td>The sample slots: your recordings and the optional example sets, spread across the keyboard</td><td>Recorded instruments and hits</td></tr><tr><td><b>VOICE</b></td><td>Formant synthesis: sung vowels from the keyboard (4 voices)</td><td>Choirs, vocal pads</td></tr><tr><td><b>WHEEL</b></td><td>A tonewheel organ: nine drawbars, set from 24 registrations, 8 of them a transistor combo organ</td><td>Organs</td></tr><tr><td><b>FM6</b></td><td>Classic six-operator FM (32 algorithms); its sound is a patch from the FM6 bank</td><td>Classic FM sounds: electric pianos, brass, bells</td></tr><tr><td><b>PHYS</b></td><td>Physical models: MODAL (bells, bars, plates), STRNG (plucked strings), MEMB (drum heads), SYMP (a string with sympathetic strings)</td><td>Plucks, mallets, acoustic tones</td></tr><tr><td><b>NOISE</b></td><td>Noise from analog-style to shift-register (ANLG, DUST, LFSR, META) through a resonant filter</td><td>Wind, risers, hats, effects</td></tr></tbody></table></div>
   <p><b>Thicker sounds.</b> ANALOG blends its two oscillators in EDIT → OSC (KNOB 2 DTN detunes the second, KNOB 3 MIX blends them; several presets start with MIX at 0). WAVE SYNC syncs the second oscillator to the first: DTN becomes SYNC and SHP sweeps it (preset HARD SYNC). WAVE SUB adds a square one octave down: MIX becomes SUB (preset SUB SAW). PHASE's eighth setting, FOLD, folds the wave back for a richer tone (0 = off; presets FOLD BASS and FOLD LEAD). On any engine, EDIT → VOICE → VCE = UNI stacks several voices per note, with DTUNE on VOICE 2 to spread them; it uses more of the 8 voices the three tracks share.</p>
 </section>
 
 <section id="engine-guide">
   <h2>6. The sound engines, one by one</h2>
   <p class="note-small"><i>Sound references are given only to describe how each engine sounds. The names are trademarks of their owners; LIVEnPERF has no connection with those companies, and its engines are its own designs, not copies or emulations.</i></p>
-  <p>Each synth track (T1, T2, T3) plays one of the 16 engines below. This section says what each engine does, which pages it has and what every setting is for. The drum track (DR) has its own kit, on the KIT and SOUND pages.</p>
+  <p>Each synth track (T1, T2, T3) plays one of the 20 engines below. This section says what each engine does, which pages it has and what every setting is for. The drum track (DR) has its own kit, on the KIT and SOUND pages.</p>
   <p>Every engine except FM6 starts its list with <b>INIT</b>, a plain starting point. To build a sound of your own from scratch, open <b>USER</b> on an empty slot: <b>NEW SOUND</b> appears, KNOB 2 picks the engine and <span class="btn">SAVE</span> opens EDIT on that engine's INIT.</p>
   <p>To change a track's engine, open <b>LIBRARY</b> with the track selected: KNOB 2 (ENG) picks the engine and KNOB 1 one of its sounds. <span class="btn">EDIT</span> opens the sound's pages and <span class="btn">SELECT</span> moves through them; the footer counts them (<b>EDIT 2/5</b>).</p>
   <h3>The pages of a sound</h3>
@@ -525,11 +525,15 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td><a href="#eng-noise"><b>NOISE</b></a></td><td>FREQ</td><td>COLR</td><td>8</td></tr>
 <tr><td><a href="#eng-ladder"><b>LADDER</b></a></td><td>CUT</td><td>Pulse width (PLS)</td><td>8</td></tr>
 <tr><td><a href="#eng-polymod"><b>POLYMOD</b></a></td><td>CUT</td><td>Pulse width of A</td><td>8</td></tr>
-<tr><td><a href="#eng-dco"><b>DCO</b></a></td><td>CUT</td><td>Pulse width</td><td>8</td></tr>
+<tr><td><a href="#eng-dco"><b>DCO</b></a></td><td>CUT</td><td>Pulse width</td><td>6</td></tr>
 <tr><td><a href="#eng-acid"><b>ACID</b></a></td><td>CUT</td><td>–</td><td>1</td></tr>
 <tr><td><a href="#eng-strings"><b>STRINGS</b></a></td><td>TONE</td><td>–</td><td>8</td></tr>
 <tr><td><a href="#eng-tine"><b>TINE</b></a></td><td>–</td><td>–</td><td>8</td></tr>
 <tr><td><a href="#eng-clav"><b>CLAV</b></a></td><td>Brightness</td><td>–</td><td>8</td></tr>
+<tr><td><a href="#eng-ops4"><b>OPS4</b></a></td><td>IDX</td><td>IDX</td><td>8</td></tr>
+<tr><td><a href="#eng-slice"><b>SLICE</b></a></td><td>TONE</td><td>–</td><td>8</td></tr>
+<tr><td><a href="#eng-wave"><b>WAVE</b></a></td><td>CUT</td><td>POS</td><td>8</td></tr>
+<tr><td><a href="#eng-supersaw"><b>SUPERSAW</b></a></td><td>CUT</td><td>–</td><td>6</td></tr>
 </tbody></table></div>
   <p>The three synth tracks share 8 voices. The last column is the most a track can take for one engine; a sound playing chords on three tracks at once may have to give some up (the screen says <b>3 POLY SOUNDS SHARE 8 VOICES</b>).</p>
 
@@ -616,10 +620,10 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
   <h3 id="eng-wheel">WHEEL</h3>
   <div class="engshots"><figure><img src="img/eng/wheel-1.png" alt="WHEEL BARS" loading="lazy"><figcaption>EDIT 1: BARS</figcaption></figure><figure><img src="img/eng/wheel-2.png" alt="WHEEL TONE" loading="lazy"><figcaption>EDIT 2: TONE</figcaption></figure></div>
-  <p>A tonewheel organ: nine drawbars of sine partials, percussion, key click, drive and a rotary speaker. <i>Sound reference: Hammond B-3 organ with a Leslie speaker.</i></p>
-  <p><b>How to use it.</b> Eight knobs cannot hold nine drawbars, so REG picks one of 16 classic registrations and SUB, BODY and TOP lift or lower groups of bars. PERC gives the classic jazz attack (it only strikes on detached notes). ROTR switches the rotary speaker between SLOW and FAST, with the real ramp between speeds.</p>
+  <p>A tonewheel organ: nine drawbars of sine partials, percussion, key click, drive and a rotary speaker; eight more registrations turn it into a 1960s transistor combo organ. <i>Sound reference: Hammond B-3 organ with a Leslie speaker; Vox Continental and Farfisa combo organs.</i></p>
+  <p><b>How to use it.</b> Eight knobs cannot hold nine drawbars, so REG picks one of 24 registrations and SUB, BODY and TOP lift or lower groups of bars. PERC gives the classic jazz attack (it only strikes on detached notes). ROTR switches the rotary speaker between SLOW and FAST, with the real ramp between speeds. <b>COMBO:</b> the registrations starting with C- play the same footages as soft square waves, the bright reedy sound of 1960s garage, ska and surf; their vibrato comes from the track's LFO on PITCH, as the COMBO presets set it.</p>
   <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
-<tr><td rowspan="4"><b>EDIT 1</b><br>BARS</td><td>1</td><td><b>REG</b></td><td>The registration: FLUTE, MELLO, HOLLW, SMOOT, 3BAR, BLUES, GOSPL, ROCK, TOPS, CLARI, REED, STRNG, CHAPL, BRITE, BASS, FULL.</td></tr>
+<tr><td rowspan="4"><b>EDIT 1</b><br>BARS</td><td>1</td><td><b>REG</b></td><td>The registration: FLUTE, MELLO, HOLLW, SMOOT, 3BAR, BLUES, GOSPL, ROCK, TOPS, CLARI, REED, STRNG, CHAPL, BRITE, BASS, FULL; then the combo organ: C-FLT, C-248, C-STR, C-RED, C-FUL, C-BAS, C-MIX, C-SFT.</td></tr>
 <tr><td>2</td><td><b>SUB</b></td><td>Adds or removes up to 8 steps on the sub bars (16' and 5 1/3').</td></tr>
 <tr><td>3</td><td><b>BODY</b></td><td>The body bars (8' and 4').</td></tr>
 <tr><td>4</td><td><b>TOP</b></td><td>The upper bars (2 2/3' to 1').</td></tr>
@@ -628,7 +632,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td>3</td><td><b>DRV</b></td><td>Drive, per voice.</td></tr>
 <tr><td>4</td><td><b>ROTR</b></td><td>Rotary speaker: OFF, SLOW, FAST.</td></tr>
 </tbody></table></div>
-  <p><b>Modulation:</b> No ENV or LFO destination changes its tone (the presets use an organ envelope). <b>Voices per track:</b> 8. <b>Sounds to start from:</b> SOUL ORGAN, GOSPEL, JAZZ ORGAN, DIRTY B3, CHAPEL.</p>
+  <p><b>Modulation:</b> No ENV or LFO destination changes its tone (the presets use an organ envelope). <b>Voices per track:</b> 8. <b>Sounds to start from:</b> SOUL ORGAN, GOSPEL, JAZZ ORGAN, DIRTY B3, HOUSE ORGN, ROCK ORGAN, CHAPEL, REGGAE ORG; combo: COMBO ORG, GARAGE ORG, SKA ORGAN, SURF ORGAN, PSYCH ORG, 60S COMBO, COMBO BASS.</p>
 
   <h3 id="eng-fm6">FM6</h3>
   <div class="engshots"><figure><img src="img/eng/fm6-1.png" alt="FM6 OPS" loading="lazy"><figcaption>EDIT 1: OPS</figcaption></figure><figure><img src="img/eng/fm6-2.png" alt="FM6 PATCH" loading="lazy"><figcaption>EDIT 2: PATCH</figcaption></figure></div>
@@ -701,7 +705,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td>3</td><td><b>EMPH</b></td><td>Emphasis (resonance): a high value loses some low end and sings.</td></tr>
 <tr><td>4</td><td><b>DRV</b></td><td>The mixer's drive, before the filter.</td></tr>
 </tbody></table></div>
-  <p><b>Modulation:</b> FLT moves CUT. SHP moves the pulse width when WAVE is PLS. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> MINI BASS, MINI LEAD, FAT BRASS.</p>
+  <p><b>Modulation:</b> FLT moves CUT. SHP moves the pulse width when WAVE is PLS. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> MINI BASS, MINI LEAD, FAT BRASS, PEDAL BASS, RUBBER BAS, BOUNCE BAS, PROG LEAD, TRI LEAD, SOFT LEAD, SWEEP PAD, FAT STAB.</p>
 
   <h3 id="eng-polymod">POLYMOD</h3>
   <p>The sound of the late-1970s five-voice polysynths: two oscillators, A synced to B when its wave says so, and POLY MOD, where the filter envelope and oscillator B bend A's pitch, A's pulse width or the filter at audio rate. Sync sweeps, bells and growls, then a 4-pole filter. <i>Sound reference: Sequential Prophet-5.</i></p>
@@ -716,22 +720,22 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td>3</td><td><b>CUT</b></td><td>The filter's cutoff.</td></tr>
 <tr><td>4</td><td><b>RES</b></td><td>Resonance.</td></tr>
 </tbody></table></div>
-  <p><b>Modulation:</b> FLT moves CUT. SHP moves the pulse width of oscillator A. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> SYNC SWEEP, POLY BRASS, BELL MOD, WARM POLY.</p>
+  <p><b>Modulation:</b> FLT moves CUT. SHP moves the pulse width of oscillator A. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> SYNC SWEEP, POLY BRASS, BELL MOD, WARM POLY, POLY PAD, PWM STRING, BELL PAD, SYNC BRASS, GROWL BASS, METAL KEYS, SWEEP LEAD.</p>
 
   <h3 id="eng-dco">DCO</h3>
-  <p>The early-1980s six-voice polysynth sound: one stable oscillator with pulse and saw, a square sub an octave down, noise, a stepped high-pass, a clean 4-pole filter and, at its heart, a bucket-brigade chorus. <i>Sound reference: Roland Juno-60 and Juno-106.</i></p>
-  <p><b>How to use it.</b> Start from DCO PAD or DCO STRING. Mix PLS, SAW and SUB, choose the chorus on CHOR (I, II or both), and thin the low end with HPF. For a moving pulse, send the track's LFO to SHP.</p>
+  <p>The early-1980s six-voice polysynth sound: one stable oscillator with pulse and saw, a square sub an octave down, noise, a stepped high-pass, a clean 4-pole filter and, at its heart, a stereo bucket-brigade chorus. Its voice and chorus are those of the Juno-106 as modelled by Jr-106 (Fabio Lopes Music), with the filter and curves of KR-106 (Ultramaster), both under GPL-3.0. <i>Sound reference: Roland Juno-106.</i></p>
+  <p><b>How to use it.</b> Start from DCO PAD or DCO STRING. Mix PLS, SAW and SUB, choose the chorus on CHOR (I, II or both), and shape the low end with HPF. The web editor can turn Juno-106 patches from the Jr-106 project into USER sounds on DCO (<a href="#editor">Library</a>); LIVEnPERF does not include them. For a moving pulse, send the track's LFO to SHP.</p>
   <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
 <tr><td rowspan="4"><b>EDIT 1</b><br>OSC</td><td>1</td><td><b>PLS</b></td><td>The pulse: 0 is off; from 1 up it is on, its width going from 50 % to about 6 %.</td></tr>
 <tr><td>2</td><td><b>SAW</b></td><td>The saw's level.</td></tr>
 <tr><td>3</td><td><b>SUB</b></td><td>The level of the square sub, an octave down.</td></tr>
 <tr><td>4</td><td><b>NOIS</b></td><td>The noise's level.</td></tr>
-<tr><td rowspan="4"><b>EDIT 2</b><br>FLT</td><td>1</td><td><b>HPF</b></td><td>The high-pass, 0 to 3: off, about 110 Hz, 260 Hz or 560 Hz.</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>FLT</td><td>1</td><td><b>HPF</b></td><td>0 a bass boost, 1 flat, 2 a high-pass at about 236 Hz, 3 at about 754 Hz.</td></tr>
 <tr><td>2</td><td><b>CUT</b></td><td>The filter's cutoff.</td></tr>
 <tr><td>3</td><td><b>RES</b></td><td>Resonance; it self-oscillates at the top.</td></tr>
-<tr><td>4</td><td><b>CHOR</b></td><td>The chorus: OFF, I, II or I+II.</td></tr>
+<tr><td>4</td><td><b>CHOR</b></td><td>The chorus: OFF, I, II or I+II. It is stereo; with the unit's output on MONO, or when the sound uses DIST, INSERT, SLICER or FILTER, it plays in mono.</td></tr>
 </tbody></table></div>
-  <p><b>Modulation:</b> FLT moves CUT. SHP moves the pulse width. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> DCO PAD, DCO BASS, DCO STRING, DCO BRASS, DCO KEYS.</p>
+  <p><b>Modulation:</b> FLT moves CUT. SHP moves the pulse width. <b>Voices per track:</b> 6. <b>Sounds to start from:</b> DCO PAD, CHORUS PAD, DCO STRING, WARM STR, HOUSE CHRD, DCO BRASS, PULSE LEAD, DCO KEYS, PLUCK KEYS, DCO BASS, SQUARE BAS.</p>
 
   <h3 id="eng-acid">ACID</h3>
   <p>The early-1980s bass-line box sound: one oscillator, a resonant 4-pole filter that keeps its low end when it squeals, a decaying filter envelope restarted by every note that does not slide, and ACCENT. <i>Sound reference: Roland TB-303.</i></p>
@@ -746,7 +750,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td>3</td><td><b>DRV</b></td><td>A drive after the filter.</td></tr>
 <tr><td>4</td><td><b>TUNE</b></td><td>−12 to +12 semitones.</td></tr>
 </tbody></table></div>
-  <p><b>Modulation:</b> FLT moves CUT. <b>Voices per track:</b> 1. <b>Sounds to start from:</b> ACID LINE, ACID SQR, SQUELCH.</p>
+  <p><b>Modulation:</b> FLT moves CUT. <b>Voices per track:</b> 1. <b>Sounds to start from:</b> ACID LINE, ACID SQR, SQUELCH, ACID DEEP, ACID HARD, ACID SOFT, ACID LEAD, RUBBER SQR, DUB ACID, ACID PLUCK, TECHNO BAS.</p>
 
   <h3 id="eng-strings">STRINGS</h3>
   <p>The 1970s string machine: saws at 16', 8' and 4' in four voicings, a tone control, a slow swell and, at its heart, the ENSEMBLE, three modulated delays that make one keyboard sound like a section. <i>Sound reference: ARP Solina String Ensemble.</i></p>
@@ -761,22 +765,22 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td>3</td><td><b>CRSC</b></td><td>The swell, from 0 to 4 seconds.</td></tr>
 <tr><td>4</td><td><b>SPD</b></td><td>The ensemble's speed.</td></tr>
 </tbody></table></div>
-  <p><b>Modulation:</b> FLT moves TONE. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> STR MACH, BIG STRING, VIOLINS 8, CELLO BASS.</p>
+  <p><b>Modulation:</b> FLT moves TONE. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> STR MACH, BIG STRING, VIOLINS 8, CELLO BASS, SLOW STR, DISCO STR, SOFT STR, 70S STRING, LOW STRING, SWELL STR, BRIGHT STR.</p>
 
   <h3 id="eng-tine">TINE</h3>
-  <p>The electric pianos: a struck tine (RHOD) or reed (WURL), a short metallic partial on the strike, a pickup that growls when the note is played hard, a tone control and the amp's tremolo. <i>Sound reference: Fender Rhodes and Wurlitzer 200A electric pianos.</i></p>
-  <p><b>How to use it.</b> Start from STAGE EP or REED EP. BELL and DEC shape the strike, BARK sets how much it growls when played hard, and TREM with RATE give the amp's tremolo. On RHOD, PICK moves the pickup off centre for a fuller tone.</p>
+  <p>The electric pianos: a struck tine (TINE) or reed (REED), a short metallic partial on the strike, a pickup that growls when the note is played hard, a tone control and the amp's tremolo. <i>Sound reference: Fender Rhodes and Wurlitzer 200A electric pianos.</i></p>
+  <p><b>How to use it.</b> Start from STAGE EP or REED EP. BELL and DEC shape the strike, BARK sets how much it growls when played hard, and TREM with RATE give the amp's tremolo. On TINE, PICK moves the pickup off centre for a fuller tone.</p>
   <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
-<tr><td rowspan="4"><b>EDIT 1</b><br>TINE</td><td>1</td><td><b>MODE</b></td><td>RHOD (a tine) or WURL (a reed).</td></tr>
+<tr><td rowspan="4"><b>EDIT 1</b><br>TINE</td><td>1</td><td><b>MODE</b></td><td>TINE (a tine) or REED (a reed).</td></tr>
 <tr><td>2</td><td><b>BELL</b></td><td>The level of the strike's metallic partial.</td></tr>
 <tr><td>3</td><td><b>BARK</b></td><td>The pickup's drive at full velocity: the growl of a hard strike.</td></tr>
 <tr><td>4</td><td><b>DEC</b></td><td>The decay of the strike's partial, from 20 to 600 ms.</td></tr>
 <tr><td rowspan="4"><b>EDIT 2</b><br>AMP</td><td>1</td><td><b>TREM</b></td><td>The tremolo's depth.</td></tr>
 <tr><td>2</td><td><b>RATE</b></td><td>The tremolo's speed, from 1 to 10 Hz.</td></tr>
 <tr><td>3</td><td><b>TONE</b></td><td>The brightness.</td></tr>
-<tr><td>4</td><td><b>PICK</b></td><td>The pickup's offset (RHOD): 0 centred, up to far off centre.</td></tr>
+<tr><td>4</td><td><b>PICK</b></td><td>The pickup's offset (TINE): 0 centred, up to far off centre.</td></tr>
 </tbody></table></div>
-  <p><b>Modulation:</b> FLT and SHP move nothing on this engine. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> STAGE EP, SUITCASE, BARK EP, BELL EP, REED EP.</p>
+  <p><b>Modulation:</b> FLT and SHP move nothing on this engine. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> STAGE EP, SUITCASE, BARK EP, BELL EP, DARK EP, TREM EP, BALLAD EP, CHORUS EP, REED EP, FUNKY REED, SOFT REED.</p>
 
   <h3 id="eng-clav">CLAV</h3>
   <p>The funk keyboard: a struck string read by two pickups, a brightness that fades after the strike, the hammer's snap, four tone switches and a drive. <i>Sound reference: Hohner Clavinet D6.</i></p>
@@ -791,7 +795,67 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td>3</td><td><b>VELS</b></td><td>How much velocity brightens the note.</td></tr>
 <tr><td>4</td><td><b>MUTE</b></td><td>The damper: darker and shorter.</td></tr>
 </tbody></table></div>
-  <p><b>Modulation:</b> FLT moves the brightness. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> FUNK CLAV, BRDG CLAV, QUACK CLAV, MUTED CLAV.</p>
+  <p><b>Modulation:</b> FLT moves the brightness. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> FUNK CLAV, BRDG CLAV, QUACK CLAV, MUTED CLAV, WAH CLAV, SOFT CLAV, DIRTY CLAV, PLUCK CLAV, BRIGHT CLV, PHASE CLAV, CLAV BASS.</p>
+
+  <h3 id="eng-ops4">OPS4</h3>
+  <p>Four-operator FM, the sound of the compact FM synths of the mid-1980s: four sine operators in eight algorithms, the fourth with feedback, and one modulation index that falls back after the strike. <i>Sound reference: Yamaha DX100 and TX81Z.</i></p>
+  <p><b>How to use it.</b> Start from FM BASS or FM EP. ALG sets how the operators connect, R2 to R4 the ratio of each modulator to the note, IDX how much they modulate and MDEC how fast that falls back: short for basses and plucks, long for pads. FB gives operator 4 a rougher edge. Playing harder raises the modulation.</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>OPS</td><td>1</td><td><b>ALG</b></td><td>How the four operators connect, 1 to 8: 1 a chain (4→3→2→1); 2 3 and 4 into 2, into 1; 3 3→2→1 with 4 into 1; 4 4→3 and 2, both into 1; 5 two pairs (2→1 and 4→3); 6 4 into 3, 2 and 1; 7 4→3, with 2 and 1 alone; 8 the four alone, like an organ.</td></tr>
+<tr><td>2</td><td><b>R2</b></td><td>The ratio of operator 2 to the note: .5 to 16.</td></tr>
+<tr><td>3</td><td><b>R3</b></td><td>The ratio of operator 3.</td></tr>
+<tr><td>4</td><td><b>R4</b></td><td>The ratio of operator 4.</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>MOD</td><td>1</td><td><b>IDX</b></td><td>How much the modulators move the carriers: the brightness.</td></tr>
+<tr><td>2</td><td><b>MDEC</b></td><td>How fast the modulation falls to a quarter after the strike.</td></tr>
+<tr><td>3</td><td><b>FB</b></td><td>Operator 4 modulating itself: from a sine to a buzz.</td></tr>
+<tr><td>4</td><td><b>–</b></td><td>Not used.</td></tr>
+</tbody></table></div>
+  <p><b>Modulation:</b> FLT and SHP both raise IDX. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> HOUSE BASS, FM BASS, SLAP BASS, FM EP, HOUSE PNO, AFRO KEYS, FM BRASS, TUBE BELL, MUSIC BOX, FM MARIMBA.</p>
+
+  <h3 id="eng-slice">SLICE</h3>
+  <p>A sample slicer: a recording cut into slices, one slice on each key. The material is the built-in BREAK (one bar of drums at 120 BPM) or one of your sample slots. <i>Sound reference: the hardware samplers of breakbeat, jungle and hip hop.</i></p>
+  <p><b>How to use it.</b> Start from BREAK 16 and play the keys up from the bottom: each plays the next slice, so in order they play the break back. DIV cuts it into 4, 8, 16 or 32 equal slices, or AUTO, one per hit found in the recording. MODE says how long a slice plays and REV turns it backwards. For your own material, load a WAV into a sample slot from the web editor (<a href="#editor">Library → Samples</a>) and pick it on SRC.</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>SLCE</td><td>1</td><td><b>SRC</b></td><td>The material: BREAK, or USR1 to USR3 (an empty slot plays BREAK).</td></tr>
+<tr><td>2</td><td><b>DIV</b></td><td>The slices: 4, 8, 16, 32 or AUTO (one per hit).</td></tr>
+<tr><td>3</td><td><b>START</b></td><td>Which slice the first key plays, 0 to 31.</td></tr>
+<tr><td>4</td><td><b>PTCH</b></td><td>−24 to +24 semitones, like a tape: faster is higher.</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>PLAY</td><td>1</td><td><b>MODE</b></td><td>ONE plays the slice to its end; GATE while the key is held; LOOP repeats it while the key is held.</td></tr>
+<tr><td>2</td><td><b>REV</b></td><td>OFF or ON: the slice backwards.</td></tr>
+<tr><td>3</td><td><b>DCAY</b></td><td>A fade on each slice (127 = none).</td></tr>
+<tr><td>4</td><td><b>TONE</b></td><td>A gentle low-pass.</td></tr>
+</tbody></table></div>
+  <p><b>Modulation:</b> FLT moves TONE. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> BREAK 16, CHOP 8, REVERSE, USR SLICE, BREAK KIT, HALF TIME, JUNGLE, STUTTER, LOFI BREAK, DUB BREAK.</p>
+
+  <h3 id="eng-wave">WAVE</h3>
+  <p>Wavetables and vector synthesis: eight tables of eight single-cycle waves, with an 8-bit grain, a position that sweeps through them, a second table to blend in, and a 4-pole low-pass. The tables are LIVEnPERF's own. <i>Sound reference: PPG Wave and the late-1980s vector synths (Sequential Prophet VS).</i></p>
+  <p><b>How to use it.</b> Start from WAVE PAD or VECTOR PAD. TABL picks a table and POS where in it; ENV sweeps it with the envelope, and the track's LFO on SHP moves it too. TAB2 and VECT blend in a second table; MOVE sets the position and the blend turning in a slow circle, each voice from its own place.</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>WAVE</td><td>1</td><td><b>TABL</b></td><td>The table: BASIC, RESO, PWM, SYNC, VOCAL, ORGAN, BELL or DIGI.</td></tr>
+<tr><td>2</td><td><b>POS</b></td><td>Where in the table.</td></tr>
+<tr><td>3</td><td><b>ENV</b></td><td>How far the envelope moves the position, −64 to +63.</td></tr>
+<tr><td>4</td><td><b>TAB2</b></td><td>The second table, read at the same position.</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>VECT</td><td>1</td><td><b>VECT</b></td><td>How much of the second table: 0 the first alone, 127 the second alone.</td></tr>
+<tr><td>2</td><td><b>MOVE</b></td><td>The vector's motion: 0 still, then from very slow to about 2 Hz.</td></tr>
+<tr><td>3</td><td><b>CUT</b></td><td>The low-pass cutoff.</td></tr>
+<tr><td>4</td><td><b>RES</b></td><td>Resonance.</td></tr>
+</tbody></table></div>
+  <p><b>Modulation:</b> FLT moves CUT. SHP moves POS. <b>Voices per track:</b> 8. <b>Sounds to start from:</b> WAVE PAD, DIGI BELL, SYNC WAVE, CHOIR WAVE, VECTOR PAD, RESO BASS, DIGI KEYS, SLOW PWM, GLASS WAVE.</p>
+
+  <h3 id="eng-supersaw">SUPERSAW</h3>
+  <p>The trance saw of the late-1990s virtual analogs: seven detuned saws on each voice, a high-pass that follows the note, a sine sub and a 4-pole low-pass with drive. <i>Sound reference: Roland JP-8000.</i></p>
+  <p><b>How to use it.</b> Start from TRANCE LD or HYPER PAD. DTUN spreads the saws, MIX brings in the six side saws around the centre one, and HPF cleans the mud under the note. SAWS 3 or 5 make it lighter and thinner. For leads, add glide on VOICE.</p>
+  <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td rowspan="4"><b>EDIT 1</b><br>SAWS</td><td>1</td><td><b>DTUN</b></td><td>The detune: fine at the bottom, wide at the top.</td></tr>
+<tr><td>2</td><td><b>MIX</b></td><td>The six side saws against the centre one.</td></tr>
+<tr><td>3</td><td><b>SAWS</b></td><td>3, 5 or 7 saws.</td></tr>
+<tr><td>4</td><td><b>SUB</b></td><td>A sine an octave down.</td></tr>
+<tr><td rowspan="4"><b>EDIT 2</b><br>FLT</td><td>1</td><td><b>HPF</b></td><td>The high-pass that follows the note: 0 off, 127 at the note.</td></tr>
+<tr><td>2</td><td><b>CUT</b></td><td>The low-pass cutoff.</td></tr>
+<tr><td>3</td><td><b>RES</b></td><td>Resonance.</td></tr>
+<tr><td>4</td><td><b>DRV</b></td><td>The drive into the filter.</td></tr>
+</tbody></table></div>
+  <p><b>Modulation:</b> FLT moves CUT. <b>Voices per track:</b> 6. <b>Sounds to start from:</b> TRANCE LD, EDM PLUCK, HYPER PAD, ANTHEM, SAW STAB, SUPER BASS, DETUNE LD, WARM SAWS.</p>
 </section>
 
 <section id="stage">
@@ -1109,7 +1173,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><b>What it edits</b>: the setlist order; the 27 songs (new, duplicate, delete); each song's name, BPM, key, scale, time signature and swing; the sounds (see below); the pedal map (13 actions to a CC or NOTE) and Program Change; the MIDI channels PLAY, PEDAL and CONTROL, and MULTI, as on GLO → MIDI CHANNELS; QUANT and COUNT IN; mono or stereo output; the 8 user grooves on a grid; on an <span class="nw">SMK-37 Pro</span>, the Faders table (see below).</li>
     <li><b>Sounds</b>: each song lists its sounds (up to 16: 7 of its own and 9 by reference), each with the track that plays it when the song loads (<b>used by T1</b>, or <b>no track plays it when the song loads</b>); which sound a track plays is chosen on the unit (SOUNDS). With <b>+ New sound</b>, <b>+ Drum kit</b>, <b>Edit</b> and <b>✕</b> (delete). While a sound is edited it plays on the <span class="nw">FM-1</span> or the emulator, on the track picked in <b>Hear it on</b>. <b>Engine</b> changes the engine, <b>Start from preset</b> loads a starting point, and every setting is on its page: the engine's two pages, Envelope, LFO, Arpeggiator, Voice, Slicer, Effects, and Level and pan. The arpeggiator page includes the PAT pattern (ARP MODE PAT): up to 16 notes, with rests and ties, 64 steps at most; the pattern plays on the unit once the song is sent, not while it is edited. With an <span class="nw">SMK-37 Pro</span>, the <b>Pad pressure (aftertouch)</b> group sets each sound's pressure: Sensitivity (OFF or 1 to 10), Moves (OFF, PITCH, FILTER, SHAPE or VIBRATO) and Amount (−64 to 63); with an <span class="nw">FM-1</span> it does not appear. A song saved with an earlier firmware is updated when one of its sounds is edited, and shows as a change waiting to be sent. <b>Undo changes</b> goes back to how the sound started; <b>Done</b> puts the <span class="nw">FM-1</span> back as it was; <b>Send</b> saves the song with its sounds. It needs the connection, and sounds are not edited while the <span class="nw">FM-1</span> is in SHOW. While a sound is being edited, do not hold SAVE on the unit.</li>
     <li><b>Sharing sounds</b>: in a song's Sounds, <b>Export</b> downloads a sound as a .lnpsound file and <b>Save as USER</b> keeps it in a free USER slot of the unit, with a name of up to 12 characters. <b>Import sound</b> adds a file's sounds to the song: they are heard with Edit and saved with Send. The file carries every setting, the PAT pattern and the name, and it can also carry the sample or FM6 patch the sound uses: when importing, the editor asks which slot it goes to and asks before replacing one. Drum sounds can be shared between songs and are not kept as USER.</li>
-    <li><b>Library</b> (tab): <b>USER sounds</b> lists the user sounds (144 on the <span class="nw">FM-1</span>, 240 on the <span class="nw">SMK-37</span>), to rename, delete, export (one or several as a pack), import or save a song's sound into one. <b>Samples</b> loads a WAV or AIFF file into USR1 to USR3 (only USR1 on the <span class="nw">SMK-37 Pro</span>; on the <span class="nw">FM-1</span>, USR1 and USR2 hold 80 KB each and USR3 76 KB): it becomes mono at 22,050 Hz, with optional trim and normalise, and the editor shows how many seconds fit; it plays on SAMPLE and the USR drum kits. <b>FM6 bank</b> imports DX7 SysEx, a single voice or a bank of 32, into B1 to B27. The factory samples and F1 to F8 are never changed.</li>
+    <li><b>Library</b> (tab): <b>USER sounds</b> lists the user sounds (144 on the <span class="nw">FM-1</span>, 240 on the <span class="nw">SMK-37</span>), to rename, delete, export (one or several as a pack), import or save a song's sound into one. <b>Samples</b> loads a WAV or AIFF file into USR1 to USR3 (only USR1 on the <span class="nw">SMK-37 Pro</span>; on the <span class="nw">FM-1</span>, USR1 and USR2 hold 80 KB each and USR3 76 KB): it becomes mono at 22,050 Hz, with optional trim and normalise, and the editor shows how many seconds fit; it plays on SAMPLE, SLICE and the USR drum kits. <b>Juno patches (DCO)</b> opens the <i>juno_patches.h</i> file that you download from the Jr-106 project; the patches you tick become USER sounds on DCO. LIVEnPERF does not include those patches. <b>FM6 bank</b> imports DX7 SysEx, a single voice or a bank of 32, into B1 to B27. The factory samples and F1 to F8 are never changed.</li>
     <li><b>Patterns</b> (tab): the unit's pattern bank, P01 to P24 (up to 64 events and 128 steps each), as a grid of steps: click or drag notes, record from a MIDI keyboard, the piano on screen or the computer keys, import a .mid file and listen. In a song's sound, the pattern it plays in MODE PAT is picked from the bank, or <b>New pattern</b>. Changes go to the unit with Send.</li>
     <li><b>Save file</b>: saves the set and the songs to a file (.json), to edit them offline or load them on another <span class="nw">FM-1</span>; <b>Open file</b> opens it again. Opening a file asks whether to keep this <span class="nw">FM-1</span>'s pedal and remote maps, its MIDI channels and PC, or take the file's.</li>
     <li><b>Good to know</b>: names take no accents (QUÉDATE becomes QUEDATE); a repeated pedal code shows in red; disconnecting with changes not sent asks first. On a phone, tap a song to open it; the buttons that move it are always shown.</li>

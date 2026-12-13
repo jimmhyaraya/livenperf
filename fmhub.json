@@ -1,5 +1,5 @@
 {
-  "what": "Live-performance firmware: a setlist of songs (or banks) with 16 sounds each, a Show mode where nothing you play is saved, PUNCH, DROP and LATCH gestures, song changes on the bar, tap tempo, MIDI pedal and remote control. 16 sound engines, seven of them modelled on classic instruments, velocity tuned for each engine, and DX7 voices from any library.",
+  "what": "Live-performance firmware: a setlist of songs (or banks) with 16 sounds each, a Show mode where nothing you play is saved, PUNCH, DROP and LATCH gestures, song changes on the bar, tap tempo, MIDI pedal and remote control. 20 sound engines (among them four-operator FM, slicing, wavetables and supersaw), many modelled on classic instruments, velocity tuned for each engine, and DX7 voices from any library.",
   "author": "Jimmhy Araya",
   "kinds": [
     "synth"
