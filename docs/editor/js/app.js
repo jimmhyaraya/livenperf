@@ -1,29 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=e7e6081e";
-import { Store } from "./store.js?v=e7e6081e";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=e7e6081e";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=e7e6081e";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=e7e6081e";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=e7e6081e";
-import * as PT from "./transport.js?v=e7e6081e";
-import * as PG from "./patgrid.js?v=e7e6081e";
-import * as BK from "./backup.js?v=e7e6081e";
-import { USER_KINDS } from "./soundfile.js?v=e7e6081e";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=e7e6081e";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=e7e6081e";
-import * as EX from "./examples.js?v=e7e6081e";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=e7e6081e";
-import { FM6 } from "./fm6.js?v=e7e6081e";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=e7e6081e";
+import { STR } from "./i18n.js?v=2841407e";
+import { Store } from "./store.js?v=2841407e";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=2841407e";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=2841407e";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=2841407e";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=2841407e";
+import * as PT from "./transport.js?v=2841407e";
+import * as PG from "./patgrid.js?v=2841407e";
+import * as BK from "./backup.js?v=2841407e";
+import { USER_KINDS } from "./soundfile.js?v=2841407e";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=2841407e";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=2841407e";
+import * as EX from "./examples.js?v=2841407e";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=2841407e";
+import { FM6 } from "./fm6.js?v=2841407e";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=2841407e";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=e7e6081e";
-import * as VZ from "./viz.js?v=e7e6081e";
-import { KINDS, kindOfPreset } from "./kinds.js?v=e7e6081e";
-import { Community, NOTES_MAX } from "./community.js?v=e7e6081e";
+import { SoundEditor, groupsFor } from "./sound.js?v=2841407e";
+import * as VZ from "./viz.js?v=2841407e";
+import { KINDS, kindOfPreset } from "./kinds.js?v=2841407e";
+import { Community, NOTES_MAX } from "./community.js?v=2841407e";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.20.0";
+export const EDITOR_VERSION = "0.20.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1042,9 +1042,12 @@ function soundEditor(s) {
     const out = [];
     if (ids[0] === 1) out.push(VZ.envViz(gOf(ids)));
     else if (ids[0] === 9) out.push(VZ.lfoViz(gOf(ids)));
-    else if (eng) {
-      if (has("WAVE") || has("WAV") || has("OSC") || has("SHAPE")) out.push(VZ.oscViz(gOf(eng)));
+    else if (eng) {                                          // (each picture in the half of the engine's 8 that has its knob)
+      if (has("SAWS")) out.push(VZ.sawsViz(gOf(eng)));
+      else if (has("WAVE") || has("WAV") || has("WAVA") || has("OSC") || has("SHAPE")) out.push(VZ.oscViz(gOf(eng)));
       if (has("CUT") || has("CUTOFF") || has("FREQ")) out.push(VZ.filterViz(gOf(eng)));
+      const mx = VZ.MIXES.find((l) => l.filter((x) => has(x)).length >= 2);
+      if (mx) out.push(VZ.mixViz(gOf(eng), mx));
     }
     out.forEach((v) => { v.draw(); sed.redraw.push(v.draw); });
     return out.map((v) => v.el);

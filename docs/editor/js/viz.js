@@ -88,7 +88,8 @@ export function envViz(g) {
 // an LFO: its wave over a few cycles as RATE sets them, PHS where it starts, FADE fading it in, POL uni or bipolar;
 // the bars right of it: how much goes to PIT, FLT, SHP and AMP
 const waveAt = (name, x, pw = 0.5, seed = 1) => {          // x in cycles -> -1..1
-  const ph = x - Math.floor(x), nm = (name || "SIN").toUpperCase();
+  const ph = x - Math.floor(x), nm = ({ DSIN: "SIN", SINE: "SIN", SPLS: "PLS", RTRI: "TRI", RSAW: "SAW", SAWS: "SAW", PLSS: "PLS", LOW: "TRI", PWM: "PLS" }[(name || "").toUpperCase()]) || (name || "SIN").toUpperCase();
+  if (nm === "RTRP") return clamp((ph < 0.5 ? -1 + 4 * ph : 3 - 4 * ph) * 1.8, -1, 1);
   if (/SQ|PUL|PLS/.test(nm)) return ph < pw ? 1 : -1;
   if (/TRI/.test(nm)) return ph < 0.5 ? -1 + 4 * ph : 3 - 4 * ph;
   if (/RSAW|DN|DOWN|RAMP ?D/.test(nm)) return 1 - 2 * ph;
@@ -131,7 +132,7 @@ export function lfoViz(g) {
 export function filterViz(g) {
   const s = svg(W, H);
   const draw = () => {
-    const cut = g("CUT") || g("CUTOFF") || g("FREQ"), res = g("RES") || g("RESO") || g("Q");
+    const cut = g("CUT") || g("CUTOFF") || g("FREQ"), res = g("RES") || g("RESO") || g("EMPH") || g("Q");
     if (!cut) { s.style.display = "none"; return; }
     s.style.display = "";
     const type = (g("TYPE") || g("FTYP") || g("MODE") || {}).name || "", hp = /HP|HIGH/i.test(type), bp = /BP|BAND/i.test(type);
@@ -152,20 +153,22 @@ export function filterViz(g) {
 }
 
 // an oscillator: two cycles of its WAVE (PW for a pulse; SYNC as a hard synced saw)
-const OSC = /SAW|SQ|PUL|PLS|TRI|SIN|NOI|SYNC|RAMP/i;
+const OSC = /SAW|SQ|PUL|PLS|TRI|SIN|NOI|SYNC|RAMP|PWM|SUB|RTRP|LOW/i;
 export function oscViz(g) {
   const s = svg(W, H);
   const draw = () => {
-    const wv = g("WAVE") || g("WAV") || g("OSC") || g("SHAPE");
+    const wv = g("WAVE") || g("WAV") || g("WAVA") || g("OSC") || g("SHAPE");
     if (!wv || !OSC.test(wv.name || "")) { s.style.display = "none"; return; }
     s.style.display = "";
-    const pw = g("PW") || g("DUTY") || g("PWM"), nm = wv.name.toUpperCase(), top = 12, bot = H - 12, mid = (top + bot) / 2, amp = (bot - top) / 2, p = [];
-    for (let i = 0; i <= 240; i++) {
-      const u = (i / 240) * 2;
-      const y = /SYNC/.test(nm) ? waveAt("SAW", (u % 1) * 2.6) : waveAt(nm, u, pw ? 0.05 + pw.n * 0.9 : 0.5, 3);
-      p.push([8 + (i / 240) * (W - 16), mid - y * amp]);
-    }
-    frame(s, `<path class="vg" d="M8 ${mid} H${W - 8}"/><path class="vl" d="${pts(p)}"/>`, txt(W - 8, 12, nm + (pw && /SQ|PUL|PLS/.test(nm) ? ` · PW ${pw.v}` : ""), "vt dim", "end"));
+    const w2 = g("WAVE2") || g("WAV2") || g("WAVB"), n2 = w2 && w2.name && OSC.test(w2.name) ? w2.name.toUpperCase() : null;
+    const pw = g("PW") || g("DUTY") || g("PWM") || g("PLS"), nm = wv.name.toUpperCase(), top = 12, bot = H - 12, mid = (top + bot) / 2, amp = (bot - top) / 2;
+    const line = (name, k) => { const p = []; for (let i = 0; i <= 240; i++) {
+      const u = (i / 240) * 2 * k;
+      const y = /SYNC/.test(name) ? waveAt("SAW", (u % 1) * 2.6) : /^SUB$/.test(name) ? 0.6 * waveAt("SAW", u) + 0.4 * waveAt("SQR", u / 2) : waveAt(name, u, pw ? 0.05 + pw.n * 0.9 : 0.5, 3);
+      p.push([8 + (i / 240) * (W - 16), mid - y * amp * (n2 ? 0.92 : 1)]); } return pts(p); };
+    const tb = g("TUNB"), k2 = tb ? Math.pow(2, tb.v / 12) : 1;
+    frame(s, `<path class="vg" d="M8 ${mid} H${W - 8}"/>` + (n2 ? `<path class="va" d="${line(n2, k2)}"/>` : "") + `<path class="vl" d="${line(nm, 1)}"/>`,
+      txt(W - 8, 12, nm + (n2 ? " + " + n2 : "") + (pw && /SQ|PUL|PLS|PWM/.test(nm) ? ` · PW ${pw.v}` : ""), "vt dim", "end"));
   };
   return { el: s, draw };
 }
@@ -212,6 +215,46 @@ export function arpViz(g, modeName) {
       for (const m of list) cells += `<rect class="vbar" x="${f1(x + 2)}" y="${f1(yOf(m) - rh / 2 + 1.5)}" width="${f1(cw - 4)}" height="${f1(rh - 3)}" rx="2"/>`;
     }
     s.innerHTML = `<rect class="vbg" x="0" y="0" width="${w}" height="70" rx="6"/>` + cells;
+  };
+  return { el: s, draw };
+}
+
+// a mixer: the levels of an engine's sources side by side (DCO PLS SAW SUB NOIS, STRINGS VLN VLA CEL BASS, the organ's
+// SUB BODY TOP), bipolar ones from the middle
+export const MIXES = [["PLS", "SAW", "SUB", "NOIS"], ["VLN", "VLA", "CEL", "BASS"], ["SUB", "BODY", "TOP"], ["BAL", "WAV1", "WAV2"]];
+export function mixViz(g, labels) {
+  const s = svg(W, H);
+  const draw = () => {
+    const xs = labels.map((l) => [l, g(l)]).filter(([, x]) => x);
+    if (xs.length < 2) { s.style.display = "none"; return; }
+    s.style.display = "";
+    const top = 10, bot = H - 16, bw = Math.min(40, (W - 24) / xs.length - 10);
+    const bars = xs.map(([l, x], i) => {
+      const cx = 12 + ((i + 0.5) * (W - 24)) / xs.length, bip = x.min < 0, mid = (top + bot) / 2;
+      const hh = bip ? (x.b * (bot - top)) / 2 : x.n * (bot - top), y0 = bip ? mid : bot;
+      return `<rect class="vbar0" x="${f1(cx - bw / 2)}" y="${top}" width="${f1(bw)}" height="${bot - top}" rx="3"/>` +
+        (hh ? `<rect class="vbar" x="${f1(cx - bw / 2)}" y="${f1(Math.min(y0, y0 - hh))}" width="${f1(bw)}" height="${f1(Math.abs(hh))}" rx="3"/>` : "") +
+        (bip ? `<path class="vg" d="M${f1(cx - bw / 2 - 3)} ${mid} H${f1(cx + bw / 2 + 3)}"/>` : "") + txt(cx, H - 4, l, "vt dim", "middle");
+    }).join("");
+    frame(s, bars);
+  };
+  return { el: s, draw };
+}
+// SUPERSAW: its saws fanned out by DTUN (how far apart), MIX (how loud the side ones are)
+export function sawsViz(g) {
+  const s = svg(W, H);
+  const draw = () => {
+    const n = g("SAWS"), dt = g("DTUN"), mx = g("MIX");
+    if (!n || !dt) { s.style.display = "none"; return; }
+    s.style.display = "";
+    const N = parseInt(n.name, 10) || 3, top = 12, bot = H - 12, mid = (top + bot) / 2, amp = (bot - top) / 2.4;
+    let paths = "";
+    for (let j = 0; j < N; j++) {
+      const off = N > 1 ? (j / (N - 1)) * 2 - 1 : 0, k = 1 + off * dt.n * 0.12, side = off !== 0, p = [];
+      for (let i = 0; i <= 200; i++) { const u = (i / 200) * 2.5; p.push([8 + (i / 200) * (W - 16), mid - waveAt("SAW", u * k + j * 0.13) * amp]); }
+      paths += `<path class="${side ? "va" : "vl"}" style="opacity:${side ? f1(0.25 + 0.75 * (mx ? mx.n : 0.5)) : 1}" d="${pts(p)}"/>`;
+    }
+    frame(s, `<path class="vg" d="M8 ${mid} H${W - 8}"/>` + paths, txt(W - 8, 12, `${N} SAWS · DTUN ${dt.v}`, "vt dim", "end"));
   };
   return { el: s, draw };
 }
