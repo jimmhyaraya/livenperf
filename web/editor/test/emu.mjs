@@ -7,7 +7,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Link, splitFrames } from "../js/proto.js";
 import { Store } from "../js/store.js";
-import { LNP, decodeSetobj } from "../js/format.js";
+import { LNP, decodeSetobj, decodePats, putPat, PBANK } from "../js/format.js";
 
 globalThis.btoa ??= (s) => Buffer.from(s, "binary").toString("base64");
 globalThis.atob ??= (s) => Buffer.from(s, "base64").toString("binary");
@@ -273,6 +273,20 @@ await t("library: an audio file to USR2 (SMP_*), a DX7 bank to the FM6 bank (obj
   assert.deepEqual(SF.soundLinks(d, dp, E).map((l) => l.name), ["B5"]);
   assert.equal(SF.relink(d.p[pid], "B5", "B7") - d.p[pid], 2);
   await se.close(); run(50);
+});
+await t("patterns (1.2.3, Jim): the bank (object 51) read and sent before the songs; a sound points at P03 (pref), 40 events back as sent", async () => {
+  const st = new Store(); await st.read(rq);
+  assert.ok(st.pbankOn, "the unit lists object 51");
+  const ev = Array.from({ length: 40 }, (_, i) => (i % 2 ? 0xC1 : 60 + (i % 12)));
+  st.pbank = putPat(st.pbank, 2, ev);
+  const k = st.songs.findIndex((x) => x.used); assert.ok(k >= 0, "a song");
+  st.songs[k].raw[24] = 3; st.songs[k].pat[0] = ev.slice(0, 16);
+  const sent = await st.send(rq);
+  assert.equal(sent[0], 51, "51 first: " + sent.join(","));
+  const b = new Store(); await b.read(rq);
+  assert.deepEqual(decodePats(b.pbank)[2], ev);
+  assert.equal(b.songs[k].raw[24], 3);
+  assert.equal(b.pbank.length, PBANK.SIZE);
 });
 console.log(`emu: ${n} tests OK (the firmware's wasm)`);
 process.exit(0);
