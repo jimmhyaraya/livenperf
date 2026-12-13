@@ -2002,6 +2002,22 @@ int main(void)
                 lnp_scene_step(1);
                 CHECK(arp_plen[0] == 0u, "its own notes: not played (dropped, Jim)");
             }
+            {                                            /* (1.2.3, QA C30-1) USED counts a sound once; a PAT on a track
+                                                          * without a song's sound: not kept, said */
+                uint32_t p, u;
+                uint8_t ts = lnp_tsnd[1];
+                arp_pat[0][0] = 60, arp_pat[0][1] = 62, arp_plen[0] = 2, trk[0].p[P_AMODE] = AM_PAT;
+                lnp_put(12, 1);
+                p = lnp_song(12)->pref[4];
+                u = p ? lnp_pbk_used(p - 1u) : 99u;
+                CHECK(p && u == 1u, "C30-1: a bank pattern one sound uses: USED 1 (P%02u, %u)", p, u);
+                lnp_tsnd[1] = LNP_NONE, arp_pat[1][0] = 50, arp_plen[1] = 1, lnp_pmsg[0] = 0;
+                lnp_put(12, 1);
+                CHECK(!strcmp(lnp_pmsg, "PAT NOT KEPT: T2 NO SND"), "C30-1: a track without a sound: said (%s)", lnp_pmsg);
+                lnp_tsnd[1] = ts, arp_plen[1] = 0, arp_plen[0] = 0, trk[0].p[P_AMODE] = 0, lnp_pmsg[0] = 0;
+                lnp_put(12, 1);
+                CHECK(!lnp_song(12)->pref[4], "C30-1: put back, sound 5 without a pattern");
+            }
             lnp_scene_step(-1);
         }
         {                                                /* 7.2: a user groove, from the drum steps */

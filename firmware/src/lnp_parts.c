@@ -462,8 +462,12 @@ UI_SMALL static uint32_t lnp_pat_refs(uint32_t slot, uint32_t k, uint32_t n, uin
             for (i = 0; i < LNP_SND; i++)
                 c += s->pref[i] == slot + 1u && (j != k || i != n);   /* (1.2.3: pref alone) */
     }
-    for (i = 0; i < NPART; i++)
-        c += i != t && arp_pref[i] == slot + 1u && arp_plen[i];
+    for (i = 0; i < NPART; i++)                         /* (1.2.3, QA C30-1: a track on the loaded song's sound that
+                                                          * points at it already, counted once) */
+        c += i != t && arp_pref[i] == slot + 1u && arp_plen[i] &&
+             !(lnp_cur != LNP_NONE && lnp_tsnd[i] < LNP_SND && lnp_used(lnp_cur) &&
+               lnp_song(lnp_cur)->ver == LNP_VER && lnp_song(lnp_cur)->pref[lnp_tsnd[i]] == slot + 1u &&
+               (lnp_cur != k || lnp_tsnd[i] != n));
     return c;
 }
 UI_SMALL static uint32_t lnp_pat_free(void)              /* a slot empty that nothing points at: LNP_NPAT none */
@@ -534,8 +538,19 @@ UI_SMALL static void lnp_pats_commit(uint32_t k)         /* every synth track, b
 {
     uint32_t t;
     for (t = 0; t < NPART; t++)
-        if (lnp_tsnd[t] < LNP_SND)
+        if (lnp_tsnd[t] < LNP_SND) {
             lnp_pat_commit(t, k, lnp_tsnd[t]);
+        } else if (arp_plen[t]) {                        /* (1.2.3, QA C30-1) sounds 8..16 are a preset as it is, and a
+                                                          * track the part leaves empty plays none of the song's: no
+                                                          * pattern kept, said (was silent, P01* left pending) */
+            if (lnp_tsnd[t] < LNP_SNDS) {
+                str_cpy(lnp_pmsg, "PAT NOT KEPT: SOUND ", sizeof lnp_pmsg);
+                fmt_int(lnp_pmsg + str_len(lnp_pmsg), (int32_t)lnp_tsnd[t] + 1);
+            } else {
+                str_cpy(lnp_pmsg, "PAT NOT KEPT: T1 NO SND", sizeof lnp_pmsg);
+                lnp_pmsg[15] = (char)('1' + t);
+            }
+        }
 }
 UI_SMALL static int lnp_pats_unsaved(void)               /* a PAT the song's save would put into the bank */
 {
