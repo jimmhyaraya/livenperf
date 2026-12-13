@@ -833,6 +833,11 @@ CPU_CASES = [
     ("DRAWBAR DIRTY B3", 7, 3, []), ("FM6 TINE EP", 9, 0, []),
     ("PHYS CELLO BOW", 10, 15, []), ("PHYS TANPURA", 10, 16, []),
     ("LADDER MINI BASS", 12, 0, []), ("LADDER MINI LEAD", 12, 1, []), ("LADDER FAT BRASS", 12, 2, []),
+    # (after 1.2.3, lot A: the new engines' heaviest on the host; DCO caps at 6 voices, the Juno chorus in stereo)
+    ("DCO PAD (CHOR II)", 14, 0, []), ("DCO KEYS (CHOR I+II)", 14, 4, []), ("DCO PLUCK KEYS", 14, 10, []),
+    ("OPS4 FM EP", 19, 3, []), ("SLICE REVERSE", 20, 2, []), ("SLICE BREAK 16", 20, 0, []),
+    ("WAVE CHOIR WAVE", 21, 3, []), ("WAVE VECTOR PAD", 21, 4, []), ("WAVE SLOW PWM", 21, 7, []),
+    ("SUPERSAW ANTHEM", 22, 3, []), ("SUPERSAW HYPER PAD", 22, 2, []), ("DRAWBAR COMBO ORG", 7, 9, []),
 ]
 
 
