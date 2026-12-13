@@ -72,7 +72,7 @@ int main(void)
     bad += check("UP_PUT values (negative v14 too)", ok);
     bad += check("UP_PUT short frame -> args", up_parse(a, n - 1u, &r, &slot) == 1);
     n = put_frame(a, 127, 0, "X", 0);
-    bad += check("UP_PUT slot 127 (< UP_SLOTS 252) ok", up_parse(a, n, &r, &slot) == 0 && slot == 127u);
+    bad += check("UP_PUT slot 127 (< UP_SLOTS 336) ok", up_parse(a, n, &r, &slot) == 0 && slot == 127u);
     n = put_frame(a, 0, NENGINES, "X", 0);
     bad += check("UP_PUT bad engine -> args", up_parse(a, n, &r, &slot) == 1);
     n = put_frame(a, 0, 0, "", 0);
@@ -115,7 +115,7 @@ int main(void)
     up_parse(a, n, &r, &slot);
     up_pack(up_crec(50), r.engine, "Keys", r.p, 2);         /* (bank 1: slots 42..83) */
     up_bank[1].magic = UP_BANK3_MAGIC;
-    bad += check("bank fits one object", sizeof(up_bank_t) <= ST_PAYLOAD_MAX && UP_SLOTS == 252u && UP_NBANK == 6u);
+    bad += check("bank fits one object", sizeof(up_bank_t) <= ST_PAYLOAD_MAX && UP_SLOTS == 336u && UP_NBANK == 8u);
     bad += check("bank save", st_save(OBJ_UB0 + 1, &up_bank[1], sizeof up_bank[1]) == 0);
     {
         up_crec_t c = *up_crec(50);

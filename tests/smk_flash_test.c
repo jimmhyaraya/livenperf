@@ -25,7 +25,9 @@ static int ub_alias(uint32_t o, uint32_t o2)
 {
     if (o2 >= OBJ_UB0) { uint32_t t = o; o = o2; o2 = t; }
     return o >= OBJ_UB0 && ((o - OBJ_UB0 < 4u && o2 == OBJ_PROJECT0 + o - OBJ_UB0) ||
-                            (o - OBJ_UB0 >= 4u && o - OBJ_UB0 < 6u && o2 == OBJ_UPRESET0 + o - OBJ_UB0 - 4u));
+                            (o - OBJ_UB0 >= 4u && o - OBJ_UB0 < 6u && o2 == OBJ_UPRESET0 + o - OBJ_UB0 - 4u) ||
+                            (o - OBJ_UB0 >= 10u && o2 == OBJ_PATS - 2u + o - OBJ_UB0 - 10u));   /* (1.4: the song banks 8,
+                                                                        * 9 the compact songs left) */
 }
 #define LDR_RANGE_OK(off, n) FL_LDR_RANGE_OK(off, n)       /* what loader.c uses on the SMK */
 #define SMP_USER_SIZE 0x14000u                              /* eng_sample.c (it asserts USR1 = FL_SMP) */
@@ -97,8 +99,10 @@ int main(void)
           st_sector(OBJ_PATS - 1, 0) == 0xD4000u && st_sector(OBJ_PATS - 1, 1) == 0xD5000u);
     check("storage.c: (0.9) the pattern bank 0xB0000/0xB1000 (free below FL_OTA, DevOps' map)",
           OBJ_PATS == OBJ_UB0 - 1 && st_sector(OBJ_PATS, 0) == 0xB0000u && st_sector(OBJ_PATS, 1) == 0xB1000u);
-    check("storage.c: (1.0) USER's banks: 1-4 SLOOP's projects', 5-6 its banks', 7-10 0xB2000..0xB9FFF; the -test's log 0xBA000",
-          OBJ_UB0 == OBJ_PATS + 1 && UP_NBANK == 10u && st_sector(OBJ_UB0, 0) == st_sector(OBJ_PROJECT0, 0) &&
+    check("storage.c: (1.0) USER's banks: 1-4 SLOOP's projects', 5-6 its banks', 7-10 0xB2000..0xB9FFF, 11-12 (1.4) song "
+          "banks 8, 9's 0xD2000..0xD5FFF; the -test's log 0xBA000",
+          OBJ_UB0 == OBJ_PATS + 1 && UP_NBANK == 12u && st_sector(OBJ_UB0, 0) == st_sector(OBJ_PROJECT0, 0) &&
+              st_sector(OBJ_UB0 + 10, 0) == 0xD2000u && st_sector(OBJ_UB0 + 11, 1) == 0xD5000u &&
               st_sector(OBJ_UB0 + 4, 1) == st_sector(OBJ_UPRESET0, 1) && st_sector(OBJ_UB0 + 6, 0) == 0xB2000u &&
               st_sector(OBJ_UB0 + 9, 1) == 0xB9000u && 0xBA000u + ST_SECTOR <= FL_DATA_HI);
     check("the user sample slot (eng_sample.c USR1) = FL_SMP 0xD6000-0xE9FFF, 80 KiB; its dummy 0xEA000 refused",

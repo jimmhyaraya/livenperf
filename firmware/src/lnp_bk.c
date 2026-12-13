@@ -2,8 +2,8 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* LIVEnPERF: the setlist and the songs through the editor's backup (editor.c BK_LIST / GET / PUT), for the web editor
  * (Jim 2026-12-05, D1 B; the contract: web/editor/PROTOCOL.txt). Object 40: the setlist object
- * (lnp_setobj_t: the set, every song's parts, the user grooves, the pedal), 41..49: the song banks 1..9 (3 songs each,
- * lnp_song_t). Read where they are stored; written whole, only while stopped, checked as a load would (what is
+ * (lnp_setobj_t: the set, every song's parts, the user grooves, the pedal), 41..47: the song banks 1..7 (1.4: 4 songs
+ * each, lnp_song_t of 784 B; 41..49 of 3 songs of 1,280 B before: the editor converts). Read where they are stored; written whole, only while stopped, checked as a load would (what is
  * structural refused, the values clamped when loaded as always), then read again as at power-on: the song loaded
  * comes again from what was written. Ids away from SLOOP's 0..11 and 32..35, which grow upstream */
 #define LNP_BK_SET 40u
@@ -12,12 +12,12 @@
 #define LNP_BK_UB0 52u                                   /* (1.0) the user presets' banks, 52..: upreset.c up_bank_t (1.4:
                                                           * "UPB3", 42 x up_crec_t of 90 B; 1.0's, 3,840 B, the editor converts) */
 #if BOARD_SMK37
-#define LNP_BK_UBS , 52, 53, 54, 55, 56, 57, 58, 59, 60, 61
+#define LNP_BK_UBS , 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63
 #else
-#define LNP_BK_UBS , 52, 53, 54, 55, 56, 57
+#define LNP_BK_UBS , 52, 53, 54, 55, 56, 57, 58, 59
 #endif
-_Static_assert(LNP_BK_UB0 + UP_NBANK == (BOARD_SMK37 ? 62u : 58u), "the user presets' backup ids");
-#define LNP_BK_IDS 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, LNP_BK_FAV, LNP_BK_PATS LNP_BK_UBS   /* which its backup leaves out: QA RB-1) */
+_Static_assert(LNP_BK_UB0 + UP_NBANK == (BOARD_SMK37 ? 64u : 60u), "the user presets' backup ids");
+#define LNP_BK_IDS 40, 41, 42, 43, 44, 45, 46, 47, LNP_BK_FAV, LNP_BK_PATS LNP_BK_UBS   /* which its backup leaves out: QA RB-1) */
 #define LNP_PROTO 1u                                     /* INFO's LIVEnPERF bytes: this contract's version, */
 #define LNP_SETVER 3u                                    /* the song's (LNP_VER), the setlist object's (with ext[]) */
 static void ed_b(uint32_t v);                            /* (editor.c, after this file) */
@@ -45,7 +45,7 @@ UI_SMALL static int lnp_bk_bank_ok(const lnp_song_t *s, uint32_t n)
     for (k = 0; k < LNP_PER_BANK; k++, s++) {
         if (!s->used)
             continue;                                    /* (an empty slot) */
-        if (s->used != LNP_USED || (s->ver != 1u && s->ver != LNP_VER) || s->np < 8u || s->np > UP_PMAX ||
+        if (s->used != LNP_USED || s->ver != LNP_VER || s->np != P_COUNT ||
             !lnp_bk_txt(s->name, sizeof s->name))
             return 0;
         for (i = 0; i < LNP_SND; i++) {

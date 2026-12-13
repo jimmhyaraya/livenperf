@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* LIVEnPERF's objects in the editor's backup (firmware/src/lnp_bk.c), through usb.c's SysEx as the web editor sends:
  *   - INFO ends with LIVEnPERF's bytes (its contract 1, LNP_VER, the setlist object's 3, 0.6: the board 0)
- *   - BK_LIST names 40 (the setlist object) and 41..49 (the song banks), their CRCs those of what is stored, and
+ *   - BK_LIST names 40 (the setlist object) and 41..47 (the song banks; 1.4: 4 songs a bank), their CRCs those of what is stored, and
  *     saves what waits first (stopped, out of Show only)
  *   - BK_GET reads them as stored; BK_PUT of what was read is taken back (rc 0)
  *   - a bank and a setlist changed and sent: stored, read again, the song loaded again from them
@@ -117,10 +117,10 @@ int main(void)
     frames(5);
     song.playing = 0;
 
-    /* songs 1, 2 and 4 stored (banks 1 and 2), the set: 2, 1, 4; song 1 with a second part */
+    /* songs 1, 2 and 5 stored (banks 1 and 2: 1.4, 4 a bank), the set: 2, 1, 5; song 1 with a second part */
     song.g[G_BPM] = 100;
-    CHECK(lnp_put(0, 1) == 0 && lnp_put(1, 1) == 0 && lnp_put(3, 1) == 0, "songs stored");
-    lnp_set.n = 3, lnp_set.slot[0] = 1, lnp_set.slot[1] = 0, lnp_set.slot[2] = 3;
+    CHECK(lnp_put(0, 1) == 0 && lnp_put(1, 1) == 0 && lnp_put(4, 1) == 0, "songs stored");
+    lnp_set.n = 3, lnp_set.slot[0] = 1, lnp_set.slot[1] = 0, lnp_set.slot[2] = 4;
     lnp_load_now(0);
     lnp_scn[1] = lnp_scn[0];
     memcpy(lnp_scn[1].name, "VERSE", 5);
@@ -139,12 +139,14 @@ int main(void)
     CHECK(bk_list() > 0 && list_has[40] && fl_erases + fl_progs == w && lnp_set_dirty, "LIST in Show: nothing written");
     lnp_show = 0;
     /* LIST: the set saved first, then 40..49 as stored */
-    CHECK(bk_list() == 26 + (int)UP_NBANK && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 12 + the USER banks (1.0), the set saved first");
+    CHECK(bk_list() == 24 + (int)UP_NBANK && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 10 + the USER banks (1.0), the set saved first");
     CHECK(list_has[40] && list_len[40] == sizeof(lnp_setobj_t) && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so),
           "LIST: 40 the setlist object, its CRC");
     CHECK(list_has[41] && list_len[41] == sizeof bank && list_crc[41] == st_crc32(lnp_bank_xip[0], sizeof bank) &&
-              list_has[42] && list_len[42] == sizeof bank && list_has[43] && list_len[43] == 0 && list_has[49],
-          "LIST: 41, 42 stored, 43 empty, up to 49");
+              list_has[42] && list_len[42] == sizeof bank && list_has[43] && list_len[43] == sizeof bank && !lnp_used(8) &&
+              list_has[47] && !list_has[48] && !list_has[49] && sizeof bank == 4u * 784u,
+          "LIST: 41, 42 stored, 43 without songs (1.4: every bank written at power-on), up to 47 (7 banks of 4 songs of "
+          "784 B)");
     {   /* the snapshot of 0 (the working project, in the staging RAM) outlives the unit's unsaved check, every 300 ms
          * with a song loaded: it captures the song elsewhere (App Developer, BK_GET 0 after LIST) */
         static uint8_t p0[sizeof(project_t)];
@@ -156,7 +158,7 @@ int main(void)
         fm1_ms += 3000;                                  /* the editor quiet 3 s: the check takes the buffer, */
         ui_400ms();
         CHECK(bk_get(0, p0, 256) == 0 && rx_last[6] == 5u, "GET 0, 3 s after: rc 5 (LIST again), not other bytes");
-        CHECK(bk_list() == 26 + (int)UP_NBANK && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
+        CHECK(bk_list() == 24 + (int)UP_NBANK && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
               "LIST again: GET 0 is what it listed");
     }
 
@@ -183,18 +185,18 @@ int main(void)
               "bank 1 sent: song 1 OPENER at 140 BPM, loaded again; song 2 gone (%s, %d)", nm, song.g[G_BPM]);
         CHECK(!lnp_unsaved(), "bank 1 sent: the song loaded has nothing unsaved");
     }
-    CHECK(lnp_set.n == 2 && lnp_set.slot[0] == 0 && lnp_set.slot[1] == 3, "song 2 gone: out of the set");
+    CHECK(lnp_set.n == 2 && lnp_set.slot[0] == 0 && lnp_set.slot[1] == 4, "song 2 gone: out of the set");
     frames(2);
     so2 = so;
-    so2.set.n = 2, so2.set.slot[0] = 3, so2.set.slot[1] = 0;
+    so2.set.n = 2, so2.set.slot[0] = 4, so2.set.slot[1] = 0;
     memcpy(so2.scn[0][1].name, "CHORUS", 6);
     so2.ext[1] = 2;                                      /* QUANT 2 BARS */
     so2.rmt[55] = 7;                                     /* the PEDAL channel 5 (0.5: rmt[55] = PEDAL + 1, ch 5 = 6) */
     lnp_set_touch();                                     /* (a part change not saved yet: what is sent wins) */
     CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2) == 0, "PUT 40 changed: rc 0");
-    CHECK(lnp_set.n == 2 && lnp_set.slot[0] == 3 && lnp_set.slot[1] == 0 && lnp_quant == 2u && lnp_mch == 5u &&
+    CHECK(lnp_set.n == 2 && lnp_set.slot[0] == 4 && lnp_set.slot[1] == 0 && lnp_quant == 2u && lnp_mch == 5u &&
               !lnp_set_dirty && lnp_cur == 0 && lnp_scn_count() == 2u && memcmp(lnp_scn[1].name, "CHORUS", 6) == 0,
-          "setlist sent: the set 4, 1, QUANT 2 BARS, SHOW CH 5, song 1's part CHORUS");
+          "setlist sent: the set 5, 1, QUANT 2 BARS, SHOW CH 5, song 1's part CHORUS");
     frames(100);                                         /* (nothing writes it over later) */
     CHECK(memcmp(lnp_setobj_xip, &so2, sizeof so2) == 0, "setlist sent: stored as sent");
 
@@ -274,9 +276,9 @@ int main(void)
         CHECK(rx_n >= 9 && rx_last[7] == 5u, "PUT begin 70: rc 5 (no such object)");
     }
     crc = st_crc32(lnp_bank_xip[0], sizeof bank);
-    CHECK(bk_list() == 26 + (int)UP_NBANK && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
-    for (i = 0; i < 8u; i++)
-        CHECK(list_len[42 + i] == (i == 0u ? sizeof bank : 0u), "LIST: bank %u", (unsigned)(i + 2));
+    CHECK(bk_list() == 24 + (int)UP_NBANK && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
+    for (i = 0; i < LNP_BANKS - 1u; i++)
+        CHECK(list_len[42 + i] == sizeof bank, "LIST: bank %u", (unsigned)(i + 2));
 
     /* (Auditor B2) the staging buffer is the unit's too: the header's unsaved check between the blocks leaves the
      * object alone; a save on the unit cuts the transfer off (rc 5: sent again), never a CRC gone wrong */

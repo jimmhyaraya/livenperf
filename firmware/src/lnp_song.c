@@ -19,12 +19,14 @@
 #define UI_SMALL
 #endif
 #define LNP_SND 7u                               /* (8 up to v0.2's phase 6.3: the 8th's room holds the PAT notes) */
-#define LNP_PER_BANK 3u
-#define LNP_BANKS 9u
-#define LNP_SONGS (LNP_PER_BANK * LNP_BANKS)
+#define LNP_PER_BANK 4u                         /* (1.4, Jim 2026-12-13: songs compact, 4 a bank in 7 banks; before, 3 in 9) */
+#define LNP_BANKS 7u
+#define LNP_SONGS 27u                            /* (28 places: the setlist object holds 27 songs' scenes) */
+#define LNP_OBANKS 9u                            /* (1.0..1.3's banks of 3: OBJ_SONG0..+8; +7, +8 the user presets' now) */
 #define LNP_SETMAX 32u
 #define LNP_USED 0xA6u
-#define LNP_VER 2u                               /* 2: 7 sounds and their PAT notes (1: 8 sounds, the 8th dropped) */
+#define LNP_VER 3u                               /* 3 (1.4): compact (int8 values); 2: 7 sounds and their PAT notes (1: 8
+                                                  * sounds, the 8th dropped). 1 and 2 converted at power-on */
 #define LNP_SET_MAGIC 0x3154534Cu               /* "LST1" */
 #define LNP_NONE 0xFFu
 #define LNP_NOFL "UNKNOWN FLASH: NO SAVES"     /* (a flash part fm1_flash_id.h does not know: DevOps P2) */
@@ -41,7 +43,8 @@ typedef struct {
 typedef struct {
     uint8_t kind, engine, preset, user;          /* LNP_SND_*, the engine, its factory preset, user preset + 1 (0 none) */
     char name[8];                                /* (shown; not 0-terminated when 8 long) */
-    int16_t p[UP_PMAX];
+    int8_t p[UP_PMAX];                           /* (1.4) every value fits a byte (tests/lnp_song_test.c), but P_AT: its */
+    uint8_t athi;                                /* low byte here, its high byte in athi (LNP_SP, lnp_sp_set) */
 } lnp_snd_t;
 typedef struct {
     uint8_t used, ver, np, root;                 /* LNP_USED, LNP_VER, P_COUNT when stored, key 0..11 */
@@ -54,9 +57,52 @@ typedef struct {
                                                   * a bank pattern's first 16 (the sound's own if the bank loses it) */
     uint8_t plen[LNP_SND];
     lnp_ref_t ref[LNP_NREF];                     /* (0.7) sounds 8..16: a factory or user sound as it is, by reference */
-    uint8_t rsv2[1];
+    uint8_t rsv2[2];
 } lnp_song_t;
-_Static_assert(sizeof(lnp_song_t) == 1280u, "a song's record: 1,280 B, as before the references (0.7)");
+_Static_assert(sizeof(lnp_song_t) == 784u, "a song's record: 784 B (1.4; 1,280 B before)");
+/* a song's value i (1.4) */
+#define LNP_SP(d, i) ((i) == P_AT ? (int32_t)(int16_t)(uint16_t)((uint32_t)(d)->athi << 8 | (uint8_t)(d)->p[P_AT]) \
+                                  : (int32_t)(d)->p[i])
+UI_SMALL static void lnp_sp_set(lnp_snd_t *d, uint32_t i, int32_t v)
+{
+    if (i == P_AT)
+        d->athi = (uint8_t)((uint32_t)v >> 8), d->p[i] = (int8_t)(uint8_t)v;
+    else if (i < UP_PMAX)
+        d->p[i] = (int8_t)(v < -128 ? -128 : v > 127 ? 127 : v);
+}
+UI_SMALL static void lnp_sp_put(lnp_snd_t *d, const int16_t *v)   /* values 0..P_COUNT - 1 at once (a track's: each in its
+                                                                  * range, every range in 8 bits but P_AT's, tested) */
+{
+    uint32_t i;
+    for (i = 0; i < P_COUNT; i++)
+        d->p[i] = (int8_t)v[i];
+    lnp_sp_set(d, P_AT, v[P_AT]);
+}
+UI_SMALL static void lnp_sp_get(const lnp_snd_t *d, int16_t *v)   /* values 0..UP_PMAX - 1 at once */
+{
+    uint32_t i;
+    for (i = 0; i < UP_PMAX; i++)
+        v[i] = d->p[i];
+    v[P_AT] = (int16_t)LNP_SP(d, P_AT);
+}
+/* 1.0..1.3's song (1,280 B, 3 a bank): read once, at power-on, to convert it (lnp_song_conv) */
+typedef struct {
+    uint8_t kind, engine, preset, user;
+    char name[8];
+    int16_t p[UP_PMAX];
+} lnp_snd2_t;
+typedef struct {
+    uint8_t used, ver, np, root, scale, sig, rsv0[2];
+    int16_t bpm, swing;
+    char name[12];
+    uint8_t pref[LNP_SND], rsv1[1];
+    lnp_snd2_t snd[LNP_SND];
+    uint8_t pat[LNP_SND][LNP_PAT16], plen[LNP_SND];
+    lnp_ref_t ref[LNP_NREF];
+    uint8_t rsv2[1];
+} lnp_song2_t;
+_Static_assert(sizeof(lnp_song2_t) == 1280u && __builtin_offsetof(lnp_song2_t, snd) == 32u &&
+               __builtin_offsetof(lnp_song_t, snd) == 32u, "the songs of 1.0..1.3: their header as today's");
 /* (LIVEnPERF 1.4, Jim 2026-12-13: past 255 USER sounds) a sound's user slot + 1, 0 none. 1.0's byte, user, stays 1..255
  * (0 none); past it the rest in preset, which a user sound has not (0 before): slot + 1 = user + 255 preset. A reference's
  * slot: a, its high byte b (0 before) */
@@ -101,7 +147,7 @@ typedef struct {
 } lnp_ugr_t;
 typedef struct {
     lnp_set_t set;
-    lnp_scn_t scn[LNP_PER_BANK * LNP_BANKS][LNP_SCN];
+    lnp_scn_t scn[LNP_SONGS][LNP_SCN];
     lnp_ugr_t ugr[LNP_UGR];                      /* (7.2; an older object, without them, still read) */
     uint8_t ped[12];                             /* (8) the pedal's map, its first LNP_PA0 actions, then LNP_PED_OK */
     uint8_t ext[8];                              /* (v0.3) LNP_EXT_OK, QUANT, COUNT IN, the pedal's END and DROP, 3 spare */
@@ -169,11 +215,12 @@ static void lnp_pick_key(uint32_t k);
 _Static_assert(sizeof(lnp_ugr_t) == 32u, "user groove layout");
 _Static_assert(sizeof(lnp_scn_t) == 16u, "scene layout");
 _Static_assert(sizeof(lnp_setobj_t) <= ST_PAYLOAD_MAX, "the setlist and every song's scenes: one storage object");
-_Static_assert(sizeof(lnp_snd_t) == 156u, "song sound layout");
-_Static_assert(sizeof(lnp_song_t) == 1280u, "song layout");
-_Static_assert(sizeof(lnp_song_t) * LNP_PER_BANK <= ST_PAYLOAD_MAX, "a bank fits one storage object");
-_Static_assert(P_COUNT <= UP_PMAX, "song sound: P_COUNT");
-_Static_assert(OBJ_SONG0 + LNP_BANKS == OBJ_PATS && OBJ_PATS + 1 == OBJ_UB0, "the song banks, the patterns: storage.c");
+_Static_assert(sizeof(lnp_snd_t) == 85u, "song sound layout");
+_Static_assert(sizeof(lnp_song_t) * LNP_PER_BANK <= ST_PAYLOAD_MAX && LNP_PER_BANK * LNP_BANKS >= LNP_SONGS,
+               "a bank fits one storage object; the banks the songs");
+_Static_assert(sizeof(lnp_song_t) * LNP_PER_BANK != sizeof(lnp_song2_t) * 3u, "a bank's length tells its format");
+_Static_assert(P_COUNT <= UP_PMAX && P_AT < UP_PMAX, "song sound: P_COUNT");
+_Static_assert(OBJ_SONG0 + LNP_OBANKS == OBJ_PATS && OBJ_PATS + 1 == OBJ_UB0, "the song banks, the patterns: storage.c");
 
 static const char *const LNP_SIG[] = {"4/4", "3/4", "2/4", "5/4", "6/8", "7/8", "12/8", "8/4", "5/8"};   /* (1.0.1: 8/4,
                                                  * 5/8 after the others, the songs' indices kept) */
@@ -321,6 +368,63 @@ UI_SMALL static void lnp_bank_find(uint32_t b)
     lnp_bank_xip[b] = p && len == sizeof(lnp_song_t) * LNP_PER_BANK ? (const lnp_song_t *)p : 0;
     lnp_gen++;
 }
+/* (1.4, Jim 2026-12-13) 1.0..1.3's banks of 3 songs -> banks of 4, at power-on, every bank written once (a bank not
+ * written would be made again at the next power-on, from banks the user presets may have taken since). In order: bank
+ * b's songs (4b..4b + 3) come from the old banks 4b / 3.. only, b or after it, not converted yet; a power-off in the
+ * middle, the next power-on goes on. OBJ_SONG0 + 7, + 8 are the user presets' banks 6, 7 afterwards (storage.c) */
+UI_SMALL static void lnp_song_pack(lnp_song_t *d, const lnp_song2_t *s)
+{
+    uint32_t n, i, nc = s->np - 8u;
+    memset(d, 0, sizeof *d);
+    if (s->used != LNP_USED || (s->ver != 1u && s->ver != 2u) || s->np < 8u || s->np > UP_PMAX || !s->name[0])
+        return;
+    memcpy(d, s, __builtin_offsetof(lnp_song_t, snd));  /* (the header, as it was) */
+    d->ver = LNP_VER, d->np = P_COUNT;
+    for (n = 0; n < LNP_SND; n++) {                     /* (by count, as lnp_song_np did: before 0.6, P_AT its default) */
+        const lnp_snd2_t *o = &s->snd[n];
+        lnp_snd_t *w = &d->snd[n];
+        memcpy(w, o, 12u);
+        if (w->user)                                    /* (a user sound's preset: 1.4's slot past 255; before it, a */
+            w->preset = 0;                              /* factory preset left there by 0.x editors: Web Developer) */
+        for (i = 0; i < P_COUNT; i++)
+            lnp_sp_set(w, i, i >= P_E0 ? o->p[nc + i - P_E0] : i < nc ? o->p[i] : TP[i].def);
+    }
+    if (s->ver == 2u) {                                 /* (v1: the 8th sound's bytes there, none) */
+        memcpy(d->pat, s->pat, sizeof d->pat);
+        memcpy(d->plen, s->plen, sizeof d->plen);
+        memcpy(d->ref, s->ref, sizeof d->ref);
+        for (n = 0; n < LNP_NREF; n++)                  /* (a user sound's: a, b its high byte since 1.4) */
+            if (d->ref[n].kind == LNP_REF_USR)
+                d->ref[n].b = 0, d->ref[n].rsv = 0;
+    }
+}
+#if FELUCCA_FLASH
+UI_SMALL static void lnp_song_conv(void)
+{
+    uint32_t b, j, k, len;
+    const void *p;
+    lnp_song_t *bk;
+    if (!flash_ok)
+        return;
+    for (b = 0; b < LNP_BANKS; b++) {
+        p = st_xip(OBJ_SONG0 + b, &len);
+        if (p && len == sizeof(lnp_song_t) * LNP_PER_BANK)
+            continue;
+        bk = (lnp_song_t *)lnp_stage_buf();
+        for (j = 0; j < LNP_PER_BANK; j++) {
+            const void *o;
+            k = b * LNP_PER_BANK + j;
+            o = k < LNP_SONGS ? st_xip(OBJ_SONG0 + k / 3u, &len) : 0;
+            if (o && len == sizeof(lnp_song2_t) * 3u)
+                lnp_song_pack(&bk[j], (const lnp_song2_t *)o + k % 3u);
+            else
+                memset(&bk[j], 0, sizeof bk[j]);
+        }
+        st_save(OBJ_SONG0 + b, bk, sizeof(lnp_song_t) * LNP_PER_BANK);
+        fm1_wdt_feed();
+    }
+}
+#endif
 UI_SMALL static void lnp_pbank_find(void)
 {
     const void *p = 0;
@@ -346,7 +450,7 @@ UI_SMALL static const lnp_song_t *lnp_song(uint32_t k)
 UI_SMALL static int lnp_used(uint32_t k)
 {
     const lnp_song_t *s = lnp_song(k);
-    return s->used == LNP_USED && (s->ver == 1u || s->ver == LNP_VER) && s->np >= 8u && s->np <= UP_PMAX && s->name[0];
+    return s->used == LNP_USED && s->ver == LNP_VER && s->np == P_COUNT && s->name[0];   /* (1.4: older ones converted) */
 }
 static void lnp_slot_label(char *b, uint32_t k);
 UI_SMALL static void lnp_name(uint32_t k, char *b)        /* b holds 13 */
@@ -427,7 +531,7 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
         lnp_song_t *s = &bk[k % LNP_PER_BANK];
         lnp_pv_end(1);                               /* (what the track had, not what SOUNDS lets you hear) */
         char nm[12];
-        if (s->used != LNP_USED || (s->ver != 1u && s->ver != LNP_VER))   /* (v1: kept, lnp_capture moves it on) */
+        if (!lnp_used(k))
             memset(s, 0, sizeof *s);
         if (lnp_cur != LNP_NONE && lnp_cur != k && lnp_used(lnp_cur)) {   /* saved as another song: all its sounds */
             memcpy(nm, s->name, sizeof nm);
@@ -630,6 +734,9 @@ UI_SMALL static void lnp_set_read(void)
 UI_SMALL static void lnp_boot(void)
 {
     uint32_t b;
+#if FELUCCA_FLASH
+    lnp_song_conv();                                     /* (1.4: songs compact, once) */
+#endif
     for (b = 0; b < LNP_BANKS; b++)
         lnp_bank_find(b);
     lnp_pbank_find();

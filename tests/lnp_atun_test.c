@@ -166,8 +166,8 @@ int main(void)
         for (i = 0; i < 40u && lnp_ldst() != LNP_LDST_END - 1u; i++)
             knob4(40);
     }
-    CHECK(lnp_ldst() == LNP_LDST_END - 1u && LNP_LDST_END - LNP_LDST_USER == UP_SLOTS && UP_SLOTS == 252u,
-          "KNOB 4 on to U252 (1.4: 42 a bank) (%u)", (unsigned)lnp_ldst());
+    CHECK(lnp_ldst() == LNP_LDST_END - 1u && LNP_LDST_END - LNP_LDST_USER == UP_SLOTS && UP_SLOTS == 336u,
+          "KNOB 4 on to U336 (1.4: 42 a bank, 8 banks) (%u)", (unsigned)lnp_ldst());
 
     /* (1.0, Jim 2026-12-09 on the Pro) LIBRARY: the sound heard goes to USER, under its own name; two in a row stay two;
      * back on LIBRARY, the list where it was */
@@ -455,6 +455,43 @@ int main(void)
               (unsigned)a + 1u);
         go_home();
         frames(3);
+    }
+
+    /* (1.4, QA C15-1) a sound sent to the song's sound a track plays (USER's SEND TO, LIBRARY's TO): the song saved
+     * after it keeps it (the track took it, not the sound it had before) */
+    {
+        uint32_t m, a = 0, eng, pre;
+        go_home();
+        frames(3);
+        song.sel = 0;
+        m = lnp_tsnd[0];
+        while (a < UP_SLOTS && !up_used(a))
+            a++;
+        to_user();
+        k1_to(a);
+        act_to(5);
+        press(B_SAVE);
+        dest1(lnp_cur * LNP_SNDS + m);
+        press(B_SAVE);
+        press(B_SAVE);
+        go_home();
+        frames(3);
+        CHECK(lnp_put(lnp_cur, 1) == 0 && lnp_su(&lnp_song(lnp_cur)->snd[m]) == a + 1u,
+              "C15-1: U%u sent to the sound T1 plays, the song saved: it stays (user %u)", (unsigned)a + 1u,
+              (unsigned)lnp_su(&lnp_song(lnp_cur)->snd[m]));
+        hold_edit(1100);
+        CHECK(lnp_ldst() == lnp_cur * LNP_SNDS + m, "C15-1: LIBRARY, TO the sound T1 plays (%u)", (unsigned)lnp_ldst());
+        encs[panel.enc[EN_K1]] += 5;
+        frames(3);
+        eng = TSEL->eng_req, pre = TSEL->preset;
+        lnp_save_tap();
+        lnp_save_tap();
+        go_home();
+        frames(3);
+        CHECK(lnp_put(lnp_cur, 1) == 0 && lnp_song(lnp_cur)->snd[m].engine == eng && lnp_song(lnp_cur)->snd[m].preset == pre &&
+                  !lnp_su(&lnp_song(lnp_cur)->snd[m]),
+              "C15-1: LIBRARY's sound stored there, the song saved: it stays (eng %u/%u, preset %u/%u)",
+              lnp_song(lnp_cur)->snd[m].engine, (unsigned)eng, lnp_song(lnp_cur)->snd[m].preset, (unsigned)pre);
     }
 
     /* the drums: 1..7 only */

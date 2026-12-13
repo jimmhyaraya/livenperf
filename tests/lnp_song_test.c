@@ -2794,31 +2794,6 @@ int main(void)
         CHECK(lnp_tsnd[0] == 0 && trk[0].eng_req == 4u && trk[0].p[P_E0 + 1u] == v,
               "C15-1: loaded again (as after a restart): T1 the same");
     }
-    {                                                    /* 0.6: a song stored before P_AT (np one less): its sounds
-                                                         * load by count, and a sound written into it brings them all */
-        uint32_t k = LNP_SONGS - 1u, b0 = k / LNP_PER_BANK, i;
-        lnp_song_t *bk = (lnp_song_t *)lnp_stage_buf(), *s;
-        int16_t e2;
-        lnp_show = 0;
-        song.playing = 0;
-        CHECK(lnp_put(k, 1) == 0 && lnp_song(k)->np == P_COUNT, "0.6: a song saved with today's count");
-        lnp_load_now(k);                                 /* (STORE writes into the song loaded) */
-        memcpy(bk, lnp_bank_xip[b0], sizeof(lnp_song_t) * LNP_PER_BANK);
-        s = &bk[k % LNP_PER_BANK];
-        for (i = 0; i < LNP_SND; i++) {                  /* (as 0.5 stored it: P_E0.. one place down, no P_AT) */
-            memmove(&s->snd[i].p[P_AT], &s->snd[i].p[P_E0], 8u * sizeof(int16_t));
-            s->snd[i].p[P_COUNT - 1u] = 0;
-        }
-        s->np = (uint8_t)(P_COUNT - 1u);
-        e2 = s->snd[2].p[P_AT + 2u];                     /* (sound 3's E3, where 0.5 kept it) */
-        CHECK(lnp_st_save(OBJ_SONG0 + b0, bk, sizeof(lnp_song_t) * LNP_PER_BANK) == 0, "0.6: a 0.5 song stored");
-        lnp_bank_find(b0);
-        CHECK(lnp_song(k)->np == P_COUNT - 1u, "0.6: the 0.5 song read as stored");
-        CHECK(lnp_put_snd(0, 0) == 0 && lnp_song(k)->np == P_COUNT && lnp_song(k)->snd[2].p[P_E0 + 2u] == e2 &&
-                  lnp_song(k)->snd[2].p[P_AT] == TP[P_AT].def,
-              "0.6: a sound stored into it: the others moved to today's (E3 %d, AT %d)", lnp_song(k)->snd[2].p[P_E0 + 2u],
-              lnp_song(k)->snd[2].p[P_AT]);
-    }
     {                                                    /* Jim J1, J3, J4 (QA's criteria, 2026-12-06) */
         char a[12], b[12];
         const char *u;
@@ -3431,8 +3406,8 @@ int main(void)
                       "1.4: U2, U24, U25, U42, U43, U101, U126, U144 as they were; SUB BASS a bass, WARM PAD a pad, OLD unknown");
                 for (i = ok = 0; i < UP_SLOTS; i++)
                     ok += (uint32_t)up_used(i);
-                CHECK(ok == 8u && up_bank_xip[0] && up_bank_xip[3] && !up_bank_xip[4] && UP_SLOTS == 252u,
-                      "1.4: nothing else (%u), banks 1..4 written, 252 slots", (unsigned)ok);
+                CHECK(ok == 8u && up_bank_xip[0] && up_bank_xip[3] && !up_bank_xip[4] && UP_SLOTS == 336u,
+                      "1.4: nothing else (%u), banks 1..4 written, 336 slots", (unsigned)ok);
                 if (!j) {
                     st_erase(st_sector(OBJ_UB0 + 3, 0)), st_erase(st_sector(OBJ_UB0 + 3, 1));
                     st_erase(st_sector(OBJ_UB0 + 2, 0)), st_erase(st_sector(OBJ_UB0 + 2, 1));
@@ -3451,13 +3426,106 @@ int main(void)
                 CHECK(up_put(UP_SLOTS - 1u, &r, UP_KIND_KEEP) == 0 && up_used(UP_SLOTS - 1u) &&
                           up_crec(UP_SLOTS - 1u)->name[0] == 'Z' && up_crec(UP_SLOTS - 1u)->kind == 0u &&
                           up_put(200, &r, 1u + BK_LEAD) == 0 && up_crec(200)->kind == 1u + BK_LEAD,
-                      "1.4: U252 (bank 6, where SLOOP's was) and U201 stored, a kind given");
+                      "1.4: U336 (bank 8, where song bank 9 was) and U201 stored, a kind given");
                 up_cvalues(up_crec(UP_SLOTS - 1u), v);
                 CHECK(!memcmp(v, want[2], sizeof v) && up_used(24) && up_used(143), "1.4: as U25's, the rest kept");
             }
             for (i = 0; i < UP_SLOTS; i++)
                 if (up_used(i))
                     up_put(i, 0, 0);
+        }
+        {   /* (1.4, Jim 2026-12-13) songs compact: 1.0 .. 1.3's 9 banks of 3 (1,280 B) into 7 of 4 (784 B) at power-on,
+             * once, song k still song k: the values as they were (P_AT past 8 bits too), a 0.5 song (np 71) by count, a
+             * v1 song without PAT notes; a cut after some banks: the rest at the next power-on. Song banks 8, 9's sectors
+             * are USER's banks 7, 8 then, the songs untouched */
+            static lnp_song2_t ob[LNP_OBANKS][3];
+            static const uint8_t SK[5] = {0, 3, 13, 21, 26};
+            uint32_t i, j, b, n, ok = 1;
+            memset(ob, 0, sizeof ob);
+            for (i = 0; i < 5u; i++) {
+                lnp_song2_t *s = &ob[SK[i] / 3u][SK[i] % 3u];
+                s->used = LNP_USED, s->ver = i == 1u ? 1u : 2u, s->np = (uint8_t)(i == 2u ? P_COUNT - 1u : P_COUNT);
+                s->name[0] = 'O', s->name[1] = (char)('A' + i), s->bpm = (int16_t)(90 + i), s->root = (uint8_t)i;
+                for (n = 0; n < LNP_SND; n++) {
+                    s->snd[n].kind = n == 6u ? LNP_SND_DRUM : LNP_SND_PART, s->snd[n].engine = (uint8_t)((i + n) % 9u);
+                    s->snd[n].name[0] = (char)('a' + n), s->snd[n].user = (uint8_t)(n == 2u ? 7u : 0u);
+                    s->snd[n].preset = (uint8_t)(n == 2u ? 5u : n);   /* (0.x editors: a user sound's preset left) */
+                    for (j = 0; j < UP_PMAX; j++)
+                        s->snd[n].p[j] = (int16_t)((int32_t)((i * 5u + n * 3u + j) % 200u) - 100);
+                    if (s->np == P_COUNT)
+                        s->snd[n].p[P_AT] = (int16_t)(-3000 - (int32_t)(i * 10u + n));
+                }
+                s->pat[0][0] = 60, s->plen[0] = 1, s->ref[1].kind = LNP_REF_FAC, s->ref[1].a = 1, s->ref[1].b = 2;
+                s->ref[2].kind = LNP_REF_USR, s->ref[2].a = 9, s->ref[2].b = 3;
+            }
+            for (b = 0; b < LNP_OBANKS; b++) {
+                st_erase(st_sector(OBJ_SONG0 + b, 0)), st_erase(st_sector(OBJ_SONG0 + b, 1));
+                if (b == 0u || b == 1u || b == 4u || b == 7u || b == 8u)
+                    CHECK(st_save(OBJ_SONG0 + b, ob[b], sizeof ob[b]) == 0, "1.4: 1.3's song bank %u stored", (unsigned)b + 1u);
+            }
+            up_bank_find(6), up_bank_find(7);            /* (as at power-on: those sectors hold 1.3's songs, no USER bank) */
+            CHECK(!up_bank_xip[6] && !up_bank_xip[7] && st_sector(OBJ_UB0 + 6u, 0) == st_sector(OBJ_SONG0 + 7u, 0) &&
+                      st_sector(OBJ_UB0 + 7u, 1) == st_sector(OBJ_SONG0 + 8u, 1), "1.4: USER's banks 7, 8 in song banks 8, 9's sectors");
+            for (j = 0; j < 2u; j++) {                   /* (j 1: a cut after bank 3 was written) */
+                lnp_song_conv();
+                for (b = 0; b < LNP_BANKS; b++)
+                    lnp_bank_find(b), ok &= lnp_bank_xip[b] != 0;
+                CHECK(ok, "1.4: every song bank written, 4 songs each");
+                for (i = 0, ok = 1; i < 5u; i++) {
+                    const lnp_song2_t *o = &ob[SK[i] / 3u][SK[i] % 3u];
+                    const lnp_song_t *s = lnp_song(SK[i]);
+                    int good = lnp_used(SK[i]) && s->bpm == o->bpm && s->root == o->root && s->name[1] == o->name[1] &&
+                               (i == 1u ? !s->plen[0] && !s->ref[1].kind : s->plen[0] == 1u && s->pat[0][0] == 60u &&
+                                s->ref[1].kind == LNP_REF_FAC && s->ref[1].b == 2u && lnp_ru(&s->ref[2]) == 9u);
+                    for (n = 0; n < LNP_SND; n++) {
+                        good &= s->snd[n].kind == o->snd[n].kind && s->snd[n].engine == o->snd[n].engine &&
+                                s->snd[n].name[0] == o->snd[n].name[0] && lnp_su(&s->snd[n]) == o->snd[n].user &&
+                                s->snd[n].preset == (o->snd[n].user ? 0u : o->snd[n].preset);
+                        for (b = 0; b < P_COUNT; b++) {
+                            int32_t w = o->np == P_COUNT ? o->snd[n].p[b] : b < P_AT ? o->snd[n].p[b]
+                                        : b == P_AT ? TP[P_AT].def : o->snd[n].p[b - 1u];
+                            if (LNP_SP(&s->snd[n], b) != w) {
+                                if (good)
+                                    printf("  song %u sound %u value %u: %d, want %d\n", (unsigned)SK[i], (unsigned)n,
+                                           (unsigned)b, (int)LNP_SP(&s->snd[n], b), (int)w);
+                                good = 0;
+                            }
+                        }
+                    }
+                    ok &= good;
+                }
+                for (i = n = 0; i < LNP_SONGS; i++)
+                    n += lnp_used(i) != 0;
+                CHECK(ok && n == 5u, "1.4: songs 1, 4, 14, 22, 27 as they were (a 0.5 one by count, a v1 one without "
+                      "notes; a user sound's preset 0, U8 still), nothing else (%u)", (unsigned)n);
+                if (!j)
+                    for (b = 3; b < LNP_OBANKS; b++) {  /* (banks 1..3 written, then the power went: 4.. as 1.3 left them) */
+                        st_erase(st_sector(OBJ_SONG0 + b, 0)), st_erase(st_sector(OBJ_SONG0 + b, 1));
+                        if (b == 4u || b == 7u || b == 8u)
+                            st_save(OBJ_SONG0 + b, ob[b], sizeof ob[b]);
+                    }
+            }
+            lnp_put(13, 0);
+            lnp_song_conv();
+            CHECK(!lnp_used(13) && lnp_used(21), "1.4: once (a song erased stays erased at the next power-on)");
+            {
+                up_rec_t r;
+                memset(&r, 0, sizeof r);
+                r.used = UP_USED, r.ver = UP_VER, r.engine = 0, r.np = P_COUNT;
+                memcpy(r.name, "LAST", 4);
+                for (i = 0; i < P_COUNT; i++)
+                    r.p[i] = i < P_E0 ? TP[i].def : ENGINES[0]->edit[i - P_E0].def;
+                CHECK(up_put(UP_SLOTS - 1u, &r, 0) == 0 && up_put(UP_SLOTS - 43u, &r, 0) == 0 && up_used(UP_SLOTS - 1u) &&
+                          up_used(UP_SLOTS - 43u), "1.4: U294, U336 stored (song banks 8, 9's sectors)");
+                lnp_song_conv();
+                for (b = 0; b < LNP_BANKS; b++)
+                    lnp_bank_find(b);
+                CHECK(lnp_used(21) && lnp_used(26) && lnp_song(26)->bpm == 94, "1.4: songs 22, 27 still there");
+                up_put(UP_SLOTS - 1u, 0, 0), up_put(UP_SLOTS - 43u, 0, 0);
+            }
+            for (i = 0; i < LNP_SONGS; i++)
+                if (lnp_used(i))
+                    lnp_put(i, 0);
         }
         panel.btn[0] ^= 1u, panel.btn[1] ^= 1u;
         for (o = 0, c = 0; o < LNP_SONGS; o++)

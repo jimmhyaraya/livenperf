@@ -463,6 +463,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   SMK-37); 1.0's banks converted once at power-on (up_boot, ascending, safe against a cut); up_put(k, r, kind),
   up_putc, up_get, up_cvalues. core.h track_t.user and ui.c ui.uslot 16 bits (ui_input.c's cast); editor.c's UP_*
   (LNP_ED_SEQ only) and its id 6/7 empty reply on up_crec. lnp_stats.c (own): TRACK_PUT 101 for the web editor.
+- (1.4, Jim 2026-12-13: songs compact) storage.c st_sector: OBJ_UB0 + 6, + 7 (FM-1) / + 10, + 11 (SMK-37) in the
+  sectors of the song banks 8, 9 (OBJ_SONG0 + 7, + 8, retired: the songs 4 a bank in 7, lnp_song.c converts at
+  power-on); core.h UP_NBANK 8 / 12 (336 / 504 USER sounds). The object numbers unchanged (the stored types).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

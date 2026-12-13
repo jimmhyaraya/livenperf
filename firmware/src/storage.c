@@ -76,7 +76,7 @@ _Static_assert(ST_OWNER_OFF + ST_SECTOR <= FL_DATA_HI, "SMK store: past FL_DATA"
 _Static_assert(FL_LNP_LO + 2u * (OBJ_PATS - OBJ_SETLIST) * ST_SECTOR == FL_LNP_HI, "SMK: the setlist and songs fill FL_LNP");
 #define ST_SMK_PATS 0xB0000u                 /* (0.9) the pattern bank, A / B, in FL_DATA's spare 0xB0000..0xBAFFF */
 _Static_assert(ST_SMK_PATS >= ST_OWNER_OFF + ST_SECTOR && ST_SMK_PATS + 2u * ST_SECTOR <= FL_DATA_HI, "SMK: OBJ_PATS");
-#define ST_SMK_UB6 0xB2000u                  /* (1.0) the user presets' banks 7..10, A / B */
+#define ST_SMK_UB6 0xB2000u                  /* (1.0) the user presets' banks 7..10, A / B (1.4: 11, 12 the song banks 8, 9's) */
 _Static_assert(ST_SMK_UB6 >= ST_SMK_PATS + 2u * ST_SECTOR && ST_SMK_UB6 + 8u * ST_SECTOR <= FL_DATA_HI, "SMK: OBJ_UB0 + 6..9");
 UI_SMALL static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1) */
 {
@@ -87,7 +87,8 @@ UI_SMALL static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset
         return ST_SMK_PATS + (copy & 1u) * ST_SECTOR;
     if (obj >= OBJ_UB0)                          /* (1.0) the projects' 4, SLOOP's 2 banks', then the spare */
         return obj < OBJ_UB0 + 6u ? st_sector(obj - OBJ_UB0 < 4u ? OBJ_PROJECT0 + obj - OBJ_UB0 : OBJ_UPRESET0 + obj - OBJ_UB0 - 4u, copy)
-                                  : ST_SMK_UB6 + ((obj - OBJ_UB0 - 6u) * 2u + (copy & 1u)) * ST_SECTOR;
+             : obj >= OBJ_UB0 + 10u ? st_sector(OBJ_PATS - 2u + obj - OBJ_UB0 - 10u, copy)   /* (LIVEnPERF 1.4: the songs */
+                                  : ST_SMK_UB6 + ((obj - OBJ_UB0 - 6u) * 2u + (copy & 1u)) * ST_SECTOR;   /* compact) */
     if (obj >= OBJ_SETLIST)
         return FL_LNP_LO + ((obj - OBJ_SETLIST) * 2u + (copy & 1u)) * ST_SECTOR;
     return ST_SMK_BASE + (ORDER[obj] * 2u + (copy & 1u)) * ST_SECTOR;
@@ -175,8 +176,10 @@ static void st_owner_check(void) {}
 static void st_stock_boot(void) {}
 UI_SMALL static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1) */
 {
-    if (obj >= OBJ_UB0)                          /* (1.0) the projects' 4 sectors pairs, then SLOOP's 2 banks' */
-        obj = obj - OBJ_UB0 < 4u ? OBJ_PROJECT0 + obj - OBJ_UB0 : OBJ_UPRESET0 + obj - OBJ_UB0 - 4u;
+    if (obj >= OBJ_UB0)                          /* (1.0) the projects' 4 sectors pairs, then SLOOP's 2 banks', then */
+        obj = obj - OBJ_UB0 < 4u ? OBJ_PROJECT0 + obj - OBJ_UB0 : obj - OBJ_UB0 < 6u ? OBJ_UPRESET0 + obj - OBJ_UB0 - 4u
+                                                                : OBJ_PATS - 2u + obj - OBJ_UB0 - 6u;   /* (LIVEnPERF 1.4)
+                                                     * the last 2 song banks' (the songs compact, lnp_song.c) */
     if (obj == OBJ_SETTINGS)
         return 0xFC000u + copy * ST_SECTOR;
     if (obj == OBJ_AUTOSAVE)

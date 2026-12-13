@@ -61,8 +61,8 @@ UI_SMALL static int lnp_put_hdr(uint32_t k)
     s->swing = song.g[G_SWING];
     for (i = 0; i < LNP_SND; i++)                        /* (the key and scale each synth sound keeps, as a SAVE would) */
         if (s->snd[i].kind == LNP_SND_PART) {
-            s->snd[i].p[P_ROOT] = (int16_t)s->root;
-            s->snd[i].p[P_SCALE] = (int16_t)s->scale;
+            lnp_sp_set(&s->snd[i], P_ROOT, s->root);
+            lnp_sp_set(&s->snd[i], P_SCALE, s->scale);
         }
     if (lnp_nm_for == k)
         lnp_nm_to(s);
@@ -88,9 +88,8 @@ UI_SMALL static void lnp_snd_user(lnp_snd_t *d, uint32_t u)
     lnp_su_set(d, u + 1u);
     for (j = 0; j < 8u && nm[j]; j++)
         d->name[j] = nm[j];
-    for (j = 0; j < P_COUNT; j++)
-        d->p[j] = v[j];
-    d->p[P_MUTE] = 0;
+    v[P_MUTE] = 0;
+    lnp_sp_put(d, v);
 }
 /* SOUNDS: the loaded song's sound n <- track t (STORE), or emptied (t = LNP_NONE, CLEAR); saved at once. 0 ok.
  * (1.1, Jim 2026-12-11: TO) song k's, k any song; u < UP_SLOTS: user slot u in place of the track (8..16 refer to it) */
@@ -106,11 +105,6 @@ UI_SMALL static int lnp_put_snd_to(uint32_t k, uint32_t n, uint32_t t, uint32_t 
     if (u >= UP_SLOTS)
         lnp_pat_commit(t, k, n);                         /* (0.9: a long PAT into the bank first: the same buffer) */
     memcpy(bk, lnp_bank_xip[b], sizeof(lnp_song_t) * LNP_PER_BANK);
-    if (bk[k % LNP_PER_BANK].ver != LNP_VER) {          /* (v1 -> v2: as lnp_capture) */
-        memset(bk[k % LNP_PER_BANK].pat, 0, sizeof bk->pat + sizeof bk->plen + sizeof bk->ref + sizeof bk->rsv2);
-        bk[k % LNP_PER_BANK].ver = LNP_VER;
-    }
-    lnp_song_np(&bk[k % LNP_PER_BANK]);                 /* (0.6: one sound today's, all of them) */
     if (n >= LNP_SND) {                                  /* (0.7: 8..16, the track's preset or user sound, by number) */
         lnp_ref_t *r = &bk[k % LNP_PER_BANK].ref[n - LNP_SND];
         memset(r, 0, sizeof *r);
@@ -256,7 +250,7 @@ UI_SMALL static uint32_t lnp_scn_poly(uint32_t n)
     for (t = 0; t < 3u; t++) {
         uint32_t w = lnp_scn[n].snd[t];
         if (w < LNP_SND && s->snd[w].kind == LNP_SND_PART &&
-            (s->snd[w].p[P_VOICE] == V_POLY || s->snd[w].p[P_VOICE] == V_UNISON))
+            (LNP_SP(&s->snd[w], P_VOICE) == V_POLY || LNP_SP(&s->snd[w], P_VOICE) == V_UNISON))
             c++;
     }
     return c;
@@ -2527,6 +2521,14 @@ UI_SMALL static int lnp_lib_store(void)                  /* 1: stored (1.4) */
         return 0;
     }
     if (k != lnp_cur || u < UP_SLOTS) {                  /* (1.1: another song, or a user slot: said, the page stays) */
+        uint32_t i;
+        for (i = 0; k == lnp_cur && i < NPART; i++)      /* (1.4, QA C15-1: a track playing that sound takes the one sent,
+                                                          * USER's browsing given back to it: a song SAVE keeps it) */
+            if (lnp_tsnd[i] == m) {
+                if (lnp_ua_on && lnp_ua_t == i)
+                    lnp_ua_on = 0;
+                lnp_snd_to(&trk[i], lnp_song(k), m, 0);
+            }
         lnp_ldst_txt(nm);
         str_cpy(b, "STORED IN ", 24);
         str_cpy(b + 10, nm, 12);
