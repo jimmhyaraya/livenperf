@@ -510,8 +510,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   pulse, sub and noise by the 106's curves, the KR-106's TPT ladder through the BA662's tanh, the 4-position HPF, the
   VCA curve as engine_t.amp) on LIVEnPERF's eight parameters (a stored DCO sound loads; HPF now 0 boost, 1 flat, 2, 3);
   dco_tables.h = the 106's tables of its juno_tables.h, unchanged. 6 voices (engine_t.poly, as the 106 and Jr-106 on
-  the SMK). Not taken: the Juno-60 mode, GATE, KYBD (fixed at its default), juno_chorus.c (eng_bbd.c stays), its
-  voice.c / fx.c changes, juno_patches.h (Jim: our own sounds). Credited in LICENSING.md.
+  the SMK). Its juno_chorus.c (the KR-106's two MN3009 lines) as eng_bbd.c bbd_juno, its two sides summed into the
+  part's mono block (1.1's bbd_chorus removed). Not taken: the Juno-60 mode, GATE, KYBD (fixed at its default), the
+  chorus's stereo and its voice.c / fx.c changes, juno_patches.h (Jim: our own sounds). Credited in LICENSING.md.
 - eng_ops4.c (own) and eng_slice.c (marked): UNISON. OPS4's INDEX follows the played velocity (UNISON's voices hold
   36 % of it: FM EP sounded darker and +8 dB over POLY); SLICE's start spread up to 255 source samples (+4.5 dB mean).
 - voice.c mono_play (LIVEnPERF's own, after 1.2.3, marked): UNISON's random start phases sometimes stacked the
