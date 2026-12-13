@@ -682,3 +682,5 @@ Object.assign(STR.es, { origFac: "FÁBRICA", origKit: "KIT", origOwn: "PROPIO", 
   origUserEd: "Este es el sonido USER {u}. Done guarda tus cambios en {u} (lo oyen todas las canciones que lo tocan).",
   origFacEd: "Este es el preset de fábrica {name}. La canción guarda solo su nivel y paneo: si cambias algo más o su nombre, Done ofrece guardarlo como sonido USER, y la canción pasa a tocar ese.",
   origOwnEd: "Sonido propio de la canción, hecho desde el preset {name}: la canción guarda tus cambios." });
+Object.assign(STR.en, { cmHearNo: "This sound cannot be heard on this unit (drums only, or an engine it does not have)." });
+Object.assign(STR.es, { cmHearNo: "Este sonido no se puede escuchar en este equipo (solo batería, o un motor que no tiene)." });

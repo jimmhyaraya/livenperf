@@ -81,6 +81,10 @@ function fakeSupabase() {
   t(/WARM PAD/.test(tab) && /by jimmhy/.test(tab) && /verse of CONVERSION/.test(tab) && /ANALOG/.test(tab), "signed out: anyone sees the sounds (name, engine, user, notes)");
   const href = await p.evaluate(() => [...document.querySelectorAll("button")].find((x) => /Sign in with Google/.test(x.textContent)) ? "yes" : "no");
   t(href === "yes" && !/Report/.test(tab), "signed out: Sign in with Google, no Report");
+  // (0.21.8) Hear a community sound on the unit before taking it
+  await p.locator(".cmRow", { hasText: "WARM PAD" }).locator("button", { hasText: "Hear" }).click(); await p.waitForTimeout(2000);
+  t(/♪/.test(await p.locator(".cmRow", { hasText: "WARM PAD" }).textContent()) && /WARM PAD on track 1/.test(await msg()), "Hear a community sound: " + await msg());
+  await p.locator(".cmRow", { hasText: "WARM PAD" }).locator("button", { hasText: "playing" }).click(); await p.waitForTimeout(1500);
   // Save as USER from the community: into a free USER slot of the demo unit
   await p.locator(".cmRow", { hasText: "WARM PAD" }).locator("button", { hasText: "Save as USER" }).click(); await p.waitForTimeout(1500);
   t(/saved as USER/i.test(await msg()), "Save as USER puts it on the unit: " + await msg());

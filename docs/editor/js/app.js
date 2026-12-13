@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=926763df";
-import { Store } from "./store.js?v=926763df";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=926763df";
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=926763df";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=926763df";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=926763df";
-import * as PT from "./transport.js?v=926763df";
-import * as PG from "./patgrid.js?v=926763df";
-import * as BK from "./backup.js?v=926763df";
-import { USER_KINDS } from "./soundfile.js?v=926763df";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=926763df";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=926763df";
-import * as EX from "./examples.js?v=926763df";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=926763df";
-import { FM6 } from "./fm6.js?v=926763df";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=926763df";
+import { STR } from "./i18n.js?v=8e0e2ca7";
+import { Store } from "./store.js?v=8e0e2ca7";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=8e0e2ca7";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=8e0e2ca7";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=8e0e2ca7";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=8e0e2ca7";
+import * as PT from "./transport.js?v=8e0e2ca7";
+import * as PG from "./patgrid.js?v=8e0e2ca7";
+import * as BK from "./backup.js?v=8e0e2ca7";
+import { USER_KINDS } from "./soundfile.js?v=8e0e2ca7";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=8e0e2ca7";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=8e0e2ca7";
+import * as EX from "./examples.js?v=8e0e2ca7";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=8e0e2ca7";
+import { FM6 } from "./fm6.js?v=8e0e2ca7";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=8e0e2ca7";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=926763df";
-import * as VZ from "./viz.js?v=926763df";
-import { KINDS, kindOfPreset } from "./kinds.js?v=926763df";
-import { Community, NOTES_MAX } from "./community.js?v=926763df";
+import { SoundEditor, groupsFor } from "./sound.js?v=8e0e2ca7";
+import * as VZ from "./viz.js?v=8e0e2ca7";
+import { KINDS, kindOfPreset } from "./kinds.js?v=8e0e2ca7";
+import { Community, NOTES_MAX } from "./community.js?v=8e0e2ca7";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.21.7";
+export const EDITOR_VERSION = "0.21.8";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -531,6 +531,25 @@ function pickHear(s, x) {
     sayK("fm6Hear", { name: x.name, t: t + 1 }, "ok"); render();
   });
 }
+// (0.21.8, Jim: "the USER sounds screen, I can't hear them") a USER sound of the Library or a Community sound heard on
+// track 1, as Hear elsewhere: nothing is written, Stop / leaving the tab puts the track back
+function libHear(tag, key, get) {
+  if (sed) { sayK("closeSoundFirst", null, "warn"); return; }
+  if (!dev) { sayK("soundNeedsDevice", null, "warn"); return; }
+  sq(async () => {
+    const d = await get();
+    if (!d) return;
+    if (hs && hs.t !== 0) await placeStop();
+    if (!hs) { const se = new SoundEditor(dev.rq, st.info); await se.borrow(0); hs = { se, t: 0 }; }
+    await hs.se.hear({ kind: 1, engine: d.engine, preset: 0, np: st.info.pcount, p: d.p }, null, true);
+    await hs.se.param(40, 0);
+    hs.slot = tag; hs.k = key;
+    sayK("fm6Hear", { name: d.name, t: 1 }, "ok"); render();
+  });
+}
+const libHearBtn = (tag, key, get) => (dev && st.info ? h("button", { class: "small", disabled: busy, title: T("tipPickHear"),
+  onclick: () => (hs && hs.slot === tag && hs.k === key ? sq(async () => { await placeStop(); render(); }) : libHear(tag, key, get)) },
+  hs && hs.slot === tag && hs.k === key ? "♪ " + T("fm6Hearing") : T("fm6HearBtn")) : null);
 const pickHearBtn = (s, x) => (dev && st.info ? h("button", { class: "small", disabled: busy, title: T("tipPickHear"),
   onclick: () => (hs && hs.slot === "pick" && hs.k === pickKey(x) ? sq(async () => { await placeStop(); render(); }) : pickHear(s, x)) },
   hs && hs.slot === "pick" && hs.k === pickKey(x) ? "♪ " + T("fm6Hearing") : T("fm6HearBtn")) : null);
@@ -1891,6 +1910,7 @@ function libraryTab() {
     h("td", { class: "c" }, h("input", { type: "checkbox", checked: sel.has(i), onchange: (e) => { e.target.checked ? sel.add(i) : sel.delete(i); render(); } })),
     h("td", { class: "n" }, uLabel(i)), h("td", {}, h("b", {}, r.name)), h("td", { class: "note kindc" }, kindCell(r, i)), h("td", { class: "note" }, (engineLabel(st.info, r.engine) || "?") + fm6VoiceOf(r)),
     h("td", { class: "r" },
+      libHearBtn("lib", i, async () => { const p = mapByCount(r.p, r.np, st.info.pcount); return { engine: r.engine, name: r.name, p }; }),
       h("button", { class: "small", title: T("exportSoundT"), disabled: busy, onclick: () => exportSounds([recOut(r)], r.name) }, T("exportSound")),
       com.ready ? h("button", { class: "small", title: T("tipShare"), disabled: busy, onclick: () => shareFrom(recOut(r), "USER " + uLabel(users.recs.indexOf(r))) }, T("share")) : null,
       h("button", { class: "small danger", disabled: busy, title: T("deleteUser"), "aria-label": T("deleteUser"),
@@ -2299,6 +2319,11 @@ function communityTab() {
     h("div", { class: "cmInfo" }, h("b", {}, x.name), h("div", { class: "note" }, `${x.cat || "----"} · ${x.engine} · ${T("cmBy", { name: (x.profiles && x.profiles.name) || "?" })} · ${new Date(x.created_at).toLocaleDateString(lang)}` + (x.hidden ? " · " + T("cmHidden") : "")),
       x.notes ? h("div", { class: "note cmNotes" }, x.notes) : null),
     h("div", { class: "cmActs" },
+      libHearBtn("cm", x.id, async () => {
+        const f = await com.file(x.id), r = f && readSounds(f), d = r && r.sounds.find((y) => y.kind === 1 && y.engine >= 0 && y.engine < st.info.nengines);
+        if (!d) { sayK("cmHearNo", null, "warn"); return null; }
+        return { engine: d.engine, name: d.name, p: d.p };
+      }),
       h("button", { class: "small", title: T("tipCmUser"), disabled: !dev || busy || cm.busy, onclick: () => cmToUser(x) }, T("toUser")),
       h("button", { class: "small", title: T("tipCmDownload"), onclick: () => cmDownload(x) }, ".lnpsound"),
       me && !mineOf(x) ? h("button", { class: "small ghost", title: T("tipCmReport"), disabled: cm.busy, onclick: () => { if (confirm(T("cmReportQ", { name: x.name }))) cmDo(() => com.report(x.id), "cmReported"); } }, T("cmReport")) : null,
@@ -2334,7 +2359,7 @@ function render() {
   if (patRec && !((tab === "patterns" && patSt.get("bank") === patRec) || (tab === "set" && sed && patSt.get("snd") === patRec))) patStop();   // (another page: the recording ends)   // (another song or page: the FM-1's track back)
   if (fx && fx.se && tab !== "users") sq(fxStop);
   if (jx && jx.se && tab !== "users") sq(junoStop);
-  if (hs && hs.se && (tab !== "set" || (hs.slot === "pick" ? !pick : cur !== hs.slot))) sq(placeStop);   // (a song's sound heard: the track back)            // (a Juno patch heard: the same)              // (a DX7 voice heard: the track back when leaving Library)
+  if (hs && hs.se && (hs.slot === "lib" ? tab !== "users" : hs.slot === "cm" ? tab !== "community" : (tab !== "set" || (hs.slot === "pick" ? !pick : cur !== hs.slot)))) sq(placeStop);   // (a song's sound heard: the track back)            // (a Juno patch heard: the same)              // (a DX7 voice heard: the track back when leaving Library)
   header();
   const m = $("main");
   const y = window.scrollY;
