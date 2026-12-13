@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=e066ada1";
-import { Store } from "./store.js?v=e066ada1";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=e066ada1";
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=e066ada1";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=e066ada1";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=e066ada1";
-import * as PT from "./transport.js?v=e066ada1";
-import * as PG from "./patgrid.js?v=e066ada1";
-import * as BK from "./backup.js?v=e066ada1";
-import { USER_KINDS } from "./soundfile.js?v=e066ada1";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=e066ada1";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=e066ada1";
-import * as EX from "./examples.js?v=e066ada1";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=e066ada1";
-import { FM6 } from "./fm6.js?v=e066ada1";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=e066ada1";
+import { STR } from "./i18n.js?v=926763df";
+import { Store } from "./store.js?v=926763df";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=926763df";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=926763df";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=926763df";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=926763df";
+import * as PT from "./transport.js?v=926763df";
+import * as PG from "./patgrid.js?v=926763df";
+import * as BK from "./backup.js?v=926763df";
+import { USER_KINDS } from "./soundfile.js?v=926763df";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=926763df";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=926763df";
+import * as EX from "./examples.js?v=926763df";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=926763df";
+import { FM6 } from "./fm6.js?v=926763df";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=926763df";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=e066ada1";
-import * as VZ from "./viz.js?v=e066ada1";
-import { KINDS, kindOfPreset } from "./kinds.js?v=e066ada1";
-import { Community, NOTES_MAX } from "./community.js?v=e066ada1";
+import { SoundEditor, groupsFor } from "./sound.js?v=926763df";
+import * as VZ from "./viz.js?v=926763df";
+import { KINDS, kindOfPreset } from "./kinds.js?v=926763df";
+import { Community, NOTES_MAX } from "./community.js?v=926763df";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.21.6";
+export const EDITOR_VERSION = "0.21.7";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -321,7 +321,8 @@ const AM_PAT = 15;
 const noParts = () => mixOnly();                       // (the same firmware: 1.1 has no parts and keeps only the mix)
 const mixOnly = () => !!(dev && ((dev.id && dev.id.version >= 567000 && dev.id.version <= 599999) || (st.info && (st.info.engines || []).includes("-"))));   // (the emulator: no identity; 1.1's retired engines say it)
 const songKeeps = (i, p) => i === 0 || i === 39 || i === 40 || (i >= 17 && i <= 24 && p[17] === AM_PAT);
-const lostEdits = (x) => x.d.kind === 1 && !!x.edited && [...x.edited].some((i) => !songKeeps(i, x.d.p));
+const lostEdits = (x) => x.d.kind === 1 && ((!!x.edited && [...x.edited].some((i) => !songKeeps(i, x.d.p)))
+  || (!x.d.user && x.snap && x.d.name !== x.snap.name));   // (Jim 2026-12-13: a factory sound renamed is no longer the factory's: saved as USER)
 const soundClose = () => sq(async () => {
   const x = sed;
   if (x && mixOnly() && lostEdits(x)) {
@@ -454,6 +455,19 @@ function facLive(e, p) {
   return { e: e2, p: p2 >= 0 ? p2 : 0, name: m[1] };
 }
 // a reference's {name, eng, src}
+// (0.21.7, Jim: "I can't tell a factory preset from a USER sound") where a place's sound comes from, as a badge
+function origBadge(d, ref = false) {
+  const b = (cls, txt, tip) => h("span", { class: "orig " + cls, title: tip }, txt);
+  if (ref) {
+    if (d.kind === LNP.REF_USR) return b("user", "USER " + uLabel(d.a), T("origUserT"));
+    const lv = facLive(d.a, d.b);
+    return b("fac", T("origFac"), T("origFacT", { name: lv ? lv.name || facName(lv.e, lv.p) || "" : facName(d.a, d.b) || `#${d.b + 1}` }));
+  }
+  if (d.kind === 2) return b("kit", T("origKit"), "");
+  if (d.user) return b("user", "USER " + uLabel(d.user - 1), T("origUserT"));
+  const pn = facName(d.engine, d.preset) || "";
+  return mixOnly() ? b("fac", T("origFac") + (pn ? " · " + pn : ""), T("origFacT", { name: pn || `#${d.preset + 1}` })) : b("own", T("origOwn") + (pn ? " · " + pn : ""), T("origOwnT", { name: pn || `#${d.preset + 1}` }));
+}
 function refInfo(r) {
   if (r.kind === LNP.REF_FAC) {
     const lv = facLive(r.a, r.b);
@@ -528,6 +542,7 @@ function soundsCard(s) {
   const free = s.snd.findIndex((d) => !d.kind), hasDrums = s.snd.some((d) => d.kind === 2);
   if (refs) wantNames(refs.filter((r) => r.kind === LNP.REF_FAC).flatMap((r) => { const old = st.info && st.info.engines[r.a] === "-" && RETIRED[r.a]; return old === "TRIO" ? [st.info.engines.indexOf("CHIP")] : old ? ["FM6", "TINE", "CLAV", "PHYS", "SAMPLE", "STRINGS", "DCO"].map((n) => st.info.engines.indexOf(n)).filter((i) => i >= 0) : [r.a]; }));
   if (refs && refs.some((r) => r.kind === LNP.REF_USR) && dev && !users && !busy) readUsers();
+  if (mixOnly()) wantNames(s.snd.filter((d) => d.kind === 1 && !d.user).map((d) => d.engine));   // (the FACTORY badge names the preset)
   const useText = (k) => { const u = usesOf(s.slot, k); return u.length ? T("usedBy", { list: u.join(" ") }) : T(noParts() ? "notPlayed" : "notUsed"); };
   const chooseBtn = (k, has) => h("button", { class: "small", disabled: !dev || !st.info, title: dev ? T("tipChooseSnd") : T("soundNeedsDevice"),
     onclick: () => { pick = { slot: s.slot, k, eng: pick ? pick.eng : "all", kind: pick ? pick.kind : "all", q: "" }; render(); inView("#sounds tr.under .spick"); } }, T(has ? "changeSnd" : "chooseSnd"));
@@ -545,7 +560,7 @@ function soundsCard(s) {
       h("td", { class: "n" }, k + 1),
       h("td", {}, h("b", {}, d.name || engName(d))),
       h("td", { class: "note" }, d.kind === 2 ? T("drums") : engName(d)),
-      h("td", { class: "note" }, (d.kind === 1 && d.user ? uLabel(d.user - 1) + " · " : "") + useText(k)),
+      h("td", { class: "note" }, origBadge(d), " " + useText(k)),
       h("td", { class: "r" },
         d.kind === 1 ? hearBtn(s, k) : null,
         h("button", { class: "small", disabled: !dev || open, title: dev ? T("tipEditSound") : T("soundNeedsDevice"), onclick: () => soundOpen(s, k) }, T("editSound")),
@@ -563,7 +578,7 @@ function soundsCard(s) {
       h("td", { class: "n" }, k + 1),
       h("td", {}, h("b", {}, x.name)),
       h("td", { class: "note" }, x.eng),
-      h("td", { class: "note" }, x.src + " · " + useText(k)),
+      h("td", { class: "note" }, origBadge(r, true), (r.kind === LNP.REF_FAC && facLive(r.a, r.b) ? " " + x.src : "") + " " + useText(k)),
       h("td", { class: "r" }, hearBtn(s, k),
         h("button", { class: "small danger", title: T("deleteSound"), "aria-label": T("deleteSound"),
           onclick: () => { if (!confirm(T("deleteSoundQ", { n: k + 1, uses: useText(k) }))) return; silenceUses(s.slot, k); s.ref[i] = { kind: 0, a: 0, b: 0 }; touched(); render(); } }, "✕"))));
@@ -1084,7 +1099,8 @@ function soundEditor(s) {
     if (!d.name || d.name === cleanName(old || "", 8)) d.name = cleanName(nm || "", 8);
   });
   return h("div", { class: "sed" },
-    h("h3", {}, T("soundN", { n: sed.k + 1 })),
+    h("h3", {}, T("soundN", { n: sed.k + 1 }), " ", origBadge(d)),
+    d.kind === 1 ? h("p", { class: "note" }, T(d.user ? "origUserEd" : mixOnly() ? "origFacEd" : "origOwnEd", { u: d.user ? uLabel(d.user - 1) : "", name: facName(d.engine, d.preset) || "" })) : null,
     h("p", { class: "note live" }, T("soundLive", { t: sed.t === 3 ? T("drums") : sed.t + 1 })),
     d.kind === 1 && mixOnly() ? h("p", { class: "note warn" }, T(d.user ? "mixOnlyUser" : "mixOnlyNote", { u: d.user ? uLabel(d.user - 1) : "" })) : null,
     h("div", { class: "row" },

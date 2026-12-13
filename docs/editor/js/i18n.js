@@ -670,3 +670,15 @@ Object.assign(STR.en, { smpUsr2: "(USR2: up to {s} s.)" });
 Object.assign(STR.es, { smpUsr2: "(USR2: hasta {s} s.)" });
 Object.assign(STR.en, { transL: "TRANSPOSE / OCTAVE", semis: "st", octS: "oct", tipTrans: "How high or low this sound plays: semitones, or a whole octave with ±8va (the sound's TRANS)", tipOctDn: "One octave down", tipOctUp: "One octave up", tipSemiDn: "One semitone down", tipSemiUp: "One semitone up", tipTrans0: "Back to its own pitch" });
 Object.assign(STR.es, { transL: "TRANSPOSE / OCTAVA", semis: "st", octS: "oct", tipTrans: "Qué tan alto o bajo suena este sonido: semitonos, o una octava entera con ±8va (TRANS del sonido)", tipOctDn: "Una octava abajo", tipOctUp: "Una octava arriba", tipSemiDn: "Un semitono abajo", tipSemiUp: "Un semitono arriba", tipTrans0: "Volver a su altura propia" });
+Object.assign(STR.en, { origFac: "FACTORY", origKit: "KIT", origOwn: "OWN", origUserT: "A USER sound: the song plays it as it is in USER; changing it changes it in every song that plays it",
+  origFacT: "A factory preset ({name}): the song plays the preset as it is (keeping its own level and pan). To change it, edit it and save it as USER",
+  origOwnT: "The song's own sound, made from the preset {name}",
+  origUserEd: "This is USER sound {u}. Done saves your changes into {u} (every song that plays it hears them).",
+  origFacEd: "This is the factory preset {name}. The song keeps only its level and pan: if you change anything else or its name, Done offers to save it as a USER sound, which the song then plays.",
+  origOwnEd: "The song's own sound, made from the preset {name}: the song keeps your changes." });
+Object.assign(STR.es, { origFac: "FÁBRICA", origKit: "KIT", origOwn: "PROPIO", origUserT: "Un sonido USER: la canción lo toca tal como está en USER; cambiarlo lo cambia en todas las canciones que lo tocan",
+  origFacT: "Un preset de fábrica ({name}): la canción toca el preset tal cual (con su propio nivel y paneo). Para cambiarlo, edítalo y guárdalo como USER",
+  origOwnT: "Sonido propio de la canción, hecho desde el preset {name}",
+  origUserEd: "Este es el sonido USER {u}. Done guarda tus cambios en {u} (lo oyen todas las canciones que lo tocan).",
+  origFacEd: "Este es el preset de fábrica {name}. La canción guarda solo su nivel y paneo: si cambias algo más o su nombre, Done ofrece guardarlo como sonido USER, y la canción pasa a tocar ese.",
+  origOwnEd: "Sonido propio de la canción, hecho desde el preset {name}: la canción guarda tus cambios." });

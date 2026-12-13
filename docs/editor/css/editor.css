@@ -294,3 +294,9 @@ svg.vz .vt.vcart { fill: #1a1206; font-weight: 600; }
 /* (0.21.4) TRANSPOSE / OCTAVE at the top of the sound */
 .sed .trans .row { gap: 4px; align-items: center; flex-wrap: nowrap; margin: 0; }
 .sed .trans .tval { min-width: 8.5em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* (0.21.7) where a sound comes from */
+.orig { display: inline-block; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 700; letter-spacing: .04em; border: 1px solid currentColor; white-space: nowrap; }
+.orig.fac { color: #9fb6d9; }
+.orig.user { color: #f2b544; }
+.orig.own, .orig.kit { color: #a9a39a; }
+h3 .orig { vertical-align: middle; margin-left: 6px; }
