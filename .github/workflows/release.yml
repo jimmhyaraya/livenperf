@@ -49,7 +49,7 @@ jobs:
           rm -f build/felucca.fwsc
           exit $r
         fi
-        "$JIELI_TOOLCHAIN/common/bin/objdump" -t build/felucca.elf | python3 tools/lnp_size.py || true
+        "$JIELI_TOOLCHAIN/common/bin/objdump" -t build/felucca.elf | python3 tools/lnp_size.py firmware/src || true
         python3 tools/lnp_stack.py build/felucca.dis --sample fm1_alnk0_irq || true
         # the hardware tests' build (LNP_TEST=1, cmd 98) has to fit the app slot too: its sizes as lnp_size_test lines
         # (Auditor 2026-12-06), then the branch's own build again, so build/ is what it was
