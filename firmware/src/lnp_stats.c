@@ -58,7 +58,7 @@ UI_SMALL static int lnp_track_put(const uint8_t *a, uint32_t na)
     t->eng_req = a[1];
     for (i = 0; i < P_COUNT; i++)
         t->p[i] = v[i];
-    t->preset = a[2];
+    t->preset = (uint8_t)(a[2] < ENGINES[a[1]]->npresets ? a[2] : 0u);   /* (Auditor 1.4 M1: a preset there is) */
     fm1_irq_on();
     fm6_track_loaded(t);
     t->user = 0;

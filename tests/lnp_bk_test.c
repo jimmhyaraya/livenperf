@@ -534,6 +534,10 @@ int main(void)
             ok &= trk[1].p[i] == trk[0].p[i];
         CHECK(rx_last[4] == 101 && rx_last[5] == 1 && rx_last[6] == 0 && ok && trk[1].eng_req == trk[0].eng_req &&
                   trk[1].preset == trk[0].preset && trk[1].user == 0u, "TRACK_PUT: track 1 plays track 0's sound, in SHOW too");
+        a1[2] = 127;                                    /* (Auditor 1.4 M1) a preset the engine has not: 0 */
+        ed(101, a1, sizeof a1);
+        CHECK(rx_last[6] == 0 && ENGINES[a1[1]]->npresets < 127u && trk[1].preset == 0u, "TRACK_PUT: preset 127 -> 0 (%u)",
+              (unsigned)trk[1].preset);
         ed(101, a1, sizeof a1 - 1u);
         CHECK(rx_last[5] == 1 && rx_last[6] == 1, "TRACK_PUT: a short frame, rc 1");
         a1[0] = TRK_DRUM;

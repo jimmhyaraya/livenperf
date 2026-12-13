@@ -67,7 +67,8 @@ static uint32_t st_crc32(const void *p, uint32_t n)   /* zlib CRC-32, 4 bits per
  * (the stock VM), A/B neighbours: projects 0x9D000..0xA4FFF, user preset banks 0xA5000..0xA8FFF, autosave 0xA9000 /
  * 0xAA000, FM6 bank 0xAB000 / 0xAC000, settings 0xAD000 / 0xAE000; the owner tag 0xAF000; 0xB0000..0xBAFFF spare.
  * The setlist and the 9 song banks in FL_LNP 0xC2000..0xD5FFF, as the FM-1's (the same format: the editor and the app do
- * not change). Never near BTIF / USRTRIM (0xC0000..0xC1FFF), the stock resources (0xF4000..) or key_mac (0xFF000) */
+ * not change). Never near BTIF / USRTRIM (0xC0000..0xC1FFF) or key_mac (0xFF000); (1.4) the stock resources 0xF4000..
+ * 0xFDFFF: the sample slot USR2's only (eng_sample.c) */
 #define ST_SMK_BASE 0x9D000u
 #define ST_SMK_SECTORS (2u * OBJ_SETLIST)
 #define ST_OWNER_OFF (ST_SMK_BASE + ST_SMK_SECTORS * ST_SECTOR)

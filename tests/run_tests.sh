@@ -230,7 +230,9 @@ run "UNISON: every engine spreads its voices' phases (no stack of voices in phas
 run "the editor protocol and the other inputs (USB / TRS MIDI, damaged flash) fuzzed under ASan + UBSan, and its reproducers" sh tests/editor_fuzz.sh "${EDFZ_N:-2000}" 1
 # LIVEnPERF on the SMK-37 Pro (BOARD_SMK37): the flash map never reaches the head, BTIF / USRTRIM, USR, key_mac (DevOps)
 $CC -O2 -DBOARD_SMK37=1 -Ifirmware/hal -Ifirmware/src -o "$OUT/smk_flash_test" tests/smk_flash_test.c
-run "SMK-37 Pro flash map: allow-lists never reach the head, BTIF/USRTRIM, USR, key_mac; songs in 0xC2000-0xD5FFF" "$OUT/smk_flash_test"
+run "SMK-37 Pro flash map: allow-lists never reach the head, BTIF/USRTRIM, key_mac; songs in 0xC2000-0xD5FFF; (1.4) USR2" "$OUT/smk_flash_test"
+$CC -O2 -DBOARD_SMK37=1 -Ifirmware/hal -o "$OUT/smk_ldr_net_test" tests/smk_ldr_net_test.c
+run "SMK-37 (1.4): the update loader never reaches the stock USR resources under USR2" "$OUT/smk_ldr_net_test"
 $CC -O2 -o "$OUT/smk_words_test" tests/smk_words_test.c
 run "SMK-37: the hints name its printed buttons (HOLD BT FOR SOUNDS), the words stay words" "$OUT/smk_words_test"
 $CC -O2 -o "$OUT/lnp_batt_test" tests/lnp_batt_test.c

@@ -43,13 +43,18 @@ static uint32_t pow2_q16(int32_t d16)
 #define SMP_USER_SLOTS 4
 #define SMP_USER_SIZE 0x14000u
 #if BOARD_SMK37
-/* SMK-37 Pro (LIVEnPERF, DevOps' map): one user slot, USR1, in the former stock USR2 0xD6000..0xE9FFF (FL_SMP); USR2..4
- * have no flash (their offset a dummy no flash window accepts) */
-#define LNP_SMP_SLOTS 1u
+/* SMK-37 Pro (LIVEnPERF, DevOps' map): USR1 in the former stock USR2 0xD6000..0xE9FFF (FL_SMP); (1.4, Jim 2026-12-13)
+ * USR2 at the flash's end 0xEB000..0xFEFFF (FL_SMP2); USR3..4 have no flash (their offset a dummy no flash window accepts) */
+#define LNP_SMP_SLOTS 2u
 #define SMP_USER_BASE 0xD6000u
-#define SMP_USER_OFF(k) ((k) < LNP_SMP_SLOTS ? SMP_USER_BASE : 0xEA000u)
+#define SMP_USER2_BASE 0xEB000u
+#define SMP_USER_OFF(k) ((k) == 0u ? SMP_USER_BASE : (k) == 1u ? SMP_USER2_BASE : 0xEA000u)
+#define SMP_USER_CRC 1                              /* (1.4) the data's CRC at boot too: a return to stock rewrites part of
+                                                     * USR2 (its stock USR resources) and the stock mapping USRFLASH (USR1) */
+static uint32_t st_crc32(const void *p, uint32_t n);   /* storage.c */
 #include "../hal/fm1_flash_map.h"   /* (FL_SMP: macros only) */
-_Static_assert(SMP_USER_BASE == FL_SMP_LO && SMP_USER_BASE + SMP_USER_SIZE == FL_SMP_HI, "SMK: the user slot is FL_SMP");
+_Static_assert(SMP_USER_BASE == FL_SMP_LO && SMP_USER_BASE + SMP_USER_SIZE == FL_SMP_HI, "SMK: USR1 is FL_SMP");
+_Static_assert(SMP_USER2_BASE == FL_SMP2_LO && SMP_USER2_BASE + SMP_USER_SIZE == FL_SMP2_HI, "SMK: USR2 is FL_SMP2");
 #else
 #define LNP_SMP_SLOTS 3u                            /* LIVEnPERF: USR1..USR3 (USR4: the songs, lnp_song.c) */
 #define SMP_USER_BASE 0xA0000u                      /* USR1..USR3: 0xA0000..0xDBFFF */
@@ -109,6 +114,10 @@ static void smp_user_scan(uint32_t k)
     if (h->magic != SMP_USER_MAGIC || h->version != 1 || !h->nz || h->nz > 16u ||
         h->data_len > SMP_USER_LEN(k) - SMP_USER_DATA)   /* (LIVEnPERF 0.9: SMP_USER_LEN) */
         return;
+#ifdef SMP_USER_CRC
+    if (st_crc32(smp_user_xip(k) + SMP_USER_DATA, h->data_len) != h->crc)
+        return;                                     /* (LIVEnPERF 1.4, SMK) the audio is not what was uploaded */
+#endif
     base = (uint32_t)(uintptr_t)(smp_user_xip(k) + SMP_USER_DATA) - (uint32_t)(uintptr_t)SMP_DATA;
     for (i = 0; i < h->nz; i++) {                   /* checked in a copy: a voice still playing the slot */
         zs[i] = h->zone[i];                         /* never reads a zone that is not valid */

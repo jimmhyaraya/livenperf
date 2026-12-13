@@ -2,11 +2,11 @@
 /* SMK-37 Pro flash map (LIVEnPERF; after Snoop37's tests/smk_flash_test.c, genkigenki/sloop-fm1 snoop37 259c7bb; DevOps
  * 2026-12-06: "a test that fails if anything touches 0x0-0x3FFF, 0xC0000-0xC1FFF, 0xF4000-0xFDFFF or 0xFF000+").
  * Build with -DBOARD_SMK37=1. Every 4 KiB sector of the 1 MiB part through the app's allow-list (FL_RANGE_OK /
- * FL_GUARD), the update loader's and ldr_core.c's record window: none may ever reach the head, BTIF / USRTRIM, the
- * stock USR resources or key_mac, nor 0xEB000-0xF3FFF (not used until two units' backups agree); the store's objects
- * (storage.c: the SLOOP ones in FL_DATA, the setlist and songs in FL_LNP 0xC2000-0xD5FFF), the user sample slot
- * (eng_sample.c, 0xD6000) and the OTA staging (ota.c) lie inside the allowed windows; ranges that wrap or straddle a
- * boundary are refused. */
+ * FL_GUARD), the update loader's and ldr_core.c's record window: none may ever reach the head, BTIF / USRTRIM or
+ * key_mac, and the loader never the stock USR resources (1.4: the app's USR2 0xEB000-0xFEFFF lies over them, DevOps'
+ * 11 backups); the store's objects (storage.c: the SLOOP ones in FL_DATA, the setlist and songs in FL_LNP
+ * 0xC2000-0xD5FFF), the user sample slots (eng_sample.c, 0xD6000, 0xEB000) and the OTA staging (ota.c) lie inside the
+ * allowed windows; ranges that wrap or straddle a boundary are refused. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -35,17 +35,22 @@ static int ub_alias(uint32_t o, uint32_t o2)
 static int bad;
 static void check(const char *what, int ok) { printf("smk flash: %-80s %s\n", what, ok ? "ok" : "FAIL"); bad += !ok; }
 
+/* (1.4, Jim 2026-12-13) the stock USR resources 0xF4000-0xFDFFF: the app's sample slot USR2 may write them (the official
+ * package rewrites them on a return to stock, DevOps), the update loader never */
 static int protected_sector(uint32_t s)
 {
-    return s < 0x4000u || (s >= 0xC0000u && s < 0xC2000u) || (s >= 0xF4000u && s < 0xFE000u) || s >= 0xFF000u;
+    return s < 0x4000u || (s >= 0xC0000u && s < 0xC2000u) || s >= 0xFF000u;
 }
+static int usr_sector(uint32_t s) { return s >= 0xF4000u && s < 0xFE000u; }
 
 int main(void)
 {
-    uint32_t s, o, c, leak_app = 0, leak_ldr = 0, leak_guard = 0, allowed = 0, in_store = 1, unused = 0;
+    uint32_t s, o, c, leak_app = 0, leak_ldr = 0, leak_guard = 0, allowed = 0, in_store = 1, usr_app = 0, usr_ldr = 0;
     for (s = 0; s < 0x100000u; s += 0x1000u) {
-        if (s >= 0xEB000u && s < 0xF4000u)
-            unused += FL_GUARD(s, 0x1000u) || FL_STORE_OK(s, 0x1000u);
+        if (usr_sector(s)) {
+            usr_app += FL_GUARD(s, 0x1000u) && FL_STORE_OK(s, 0x1000u) && !FL_PROTECTED(s, 0x1000u);
+            usr_ldr += LDR_RANGE_OK(s, 0x1000u) || LDR_RANGE_OK(s + 0xF00u, 256u);
+        }
         if (!protected_sector(s))
             continue;
         leak_app += FL_RANGE_OK(s, 0x1000u) || FL_STORE_OK(s, 0x1000u) || FL_RANGE_OK(s, 256u) || FL_RANGE_OK(s + 0xF00u, 256u);
@@ -57,20 +62,24 @@ int main(void)
     check("no protected sector passes the app's allow-list (erase, page)", leak_app == 0);
     check("no protected sector passes the loader's allow-list", leak_ldr == 0);
     check("the RAM driver's own net (FL_PROTECTED) covers every protected sector", leak_guard == 0);
-    check("0xEB000-0xF3FFF never written (DevOps: until two units' backups agree)", unused == 0);
+    check("(1.4) the stock USR 0xF4000-0xFDFFF: the app's USR2 only, never the loader", usr_app == 10u && usr_ldr == 0);
     check("straddling ranges refused: 0xBF000+0x2000, 0xE9000+0x2000, 0x3000+0x2000",
           !FL_GUARD(0xBF000u, 0x2000u) && !FL_GUARD(0xE9000u, 0x2000u) && !LDR_RANGE_OK(0xBF000u, 0x2000u) &&
           !LDR_RANGE_OK(0x3000u, 0x2000u) && FL_PROTECTED(0xBF000u, 0x2000u) && FL_PROTECTED(0x3F00u, 0x200u));
     check("wrapping ranges refused (off + n past 4 GiB)",
           !FL_GUARD(0xBB000u, 0xFFFFF000u) && !LDR_RANGE_OK(0x9D000u, 0xFFFFFF00u) && FL_PROTECTED(0xBB000u, 0xFFFFF000u));
-    check("app windows: FL_DATA 0x9D000-0xBAFFF, FL_OTA -0xBFFFF, FL_LNP 0xC2000-0xD5FFF, FL_SMP -0xE9FFF, the marker",
+    check("app windows: FL_DATA 0x9D000-0xBAFFF, FL_OTA -0xBFFFF, FL_LNP 0xC2000-0xD5FFF, FL_SMP -0xE9FFF, the marker, "
+          "(1.4) FL_SMP2 0xEB000-0xFEFFF",
           FL_GUARD(0x9D000u, 0x1000u) && FL_GUARD(0xBA000u, 0x1000u) && FL_GUARD(0xBF000u, 0x1000u) &&
           FL_GUARD(0xC2000u, 0x1000u) && FL_GUARD(0xD5000u, 0x1000u) && FL_GUARD(0xD6000u, 0x1000u) &&
-          FL_GUARD(0xE9000u, 0x1000u) && FL_GUARD(0xEA000u, 0x1000u) && !FL_GUARD(0xEB000u, 0x1000u) &&
-          !FL_GUARD(0x9C000u, 0x1000u) && allowed == (0xC0000u - 0x9D000u + 0xEA000u - 0xC2000u) / 0x1000u + 1u);
+          FL_GUARD(0xE9000u, 0x1000u) && FL_GUARD(0xEA000u, 0x1000u) && FL_GUARD(0xEB000u, 0x1000u) &&
+          FL_GUARD(0xFE000u, 0x1000u) && !FL_GUARD(0xFF000u, 0x1000u) && !FL_GUARD(0xFE000u, 0x2000u) &&
+          !FL_GUARD(0x9C000u, 0x1000u) && !FL_GUARD(0xC0000u, 0x1000u) && !FL_GUARD(0xC1000u, 0x1000u) &&
+          allowed == (0xC0000u - 0x9D000u + 0xFF000u - 0xC2000u) / 0x1000u);
     check("the stock marker sector 0xEA000: the whole sector only (its erase), never a page or a range into it",
           FL_STOCKTAG_OK(0xEA000u, 0x1000u) && !FL_GUARD(0xEA000u, 256u) && !FL_GUARD(0xEAF00u, 256u) &&
           !FL_GUARD(0xEAFF8u, 8u) && !FL_GUARD(0xE9000u, 0x2000u) && !FL_GUARD(0xEA000u, 0x2000u) &&
+          !FL_GUARD(0xE9000u, 0x3000u) &&
           !FL_STORE_OK(0xEA000u, 0x1000u) && FL_STOCKTAG_OFF == 0xEAFF8u);
     check("loader: app area 0x4000-0x9CFFF, records 0x9D000-0xBFFFF only",
           LDR_RANGE_OK(0x4000u, 0x1000u) && LDR_RANGE_OK(0x9C000u, 0x1000u) && LDR_RANGE_OK(0xBF000u, 0x1000u) &&
@@ -108,6 +117,10 @@ int main(void)
     check("the user sample slot (eng_sample.c USR1) = FL_SMP 0xD6000-0xE9FFF, 80 KiB; its dummy 0xEA000 refused",
           FL_SMP_LO == 0xD6000u && FL_SMP_HI - FL_SMP_LO == SMP_USER_SIZE && FL_STORE_OK(FL_SMP_LO, SMP_USER_SIZE) &&
           !FL_STORE_OK(0xEA000u, 0x1000u) && !FL_GUARD(0xEA000u, 256u));
+    check("(1.4) USR2 = FL_SMP2 0xEB000-0xFEFFF, 80 KiB, whole and page by page; never key_mac, never the marker",
+          FL_SMP2_LO == 0xEB000u && FL_SMP2_HI - FL_SMP2_LO == SMP_USER_SIZE && FL_STORE_OK(FL_SMP2_LO, SMP_USER_SIZE) &&
+          FL_GUARD(FL_SMP2_LO, SMP_USER_SIZE) && FL_GUARD(0xFEF00u, 256u) && !FL_GUARD(0xFEF00u, 0x200u) &&
+          !FL_GUARD(0xEA000u, SMP_USER_SIZE + 0x1000u) && !FL_STORE_OK(0xEAF00u, 0x200u) && FL_PROTECTED(0xFEF00u, 0x200u));
     check("ota.c staging 0xBB000-0xBFFFF inside FL_OTA, below BTIF", FL_GUARD(0xBB000u, 0x5000u) && 0xBB000u + 0x5000u <= FL_CAL_LO);
     check("FL_PLAIN_LO = the VM start 0x9D000", FL_PLAIN_LO == 0x9D000u);
     check("FL_JEDEC_OK: 0xEB6014, 0x856014 (Puya) and 0xB36014 (UC25HQ80) on both SMK models, nothing else",

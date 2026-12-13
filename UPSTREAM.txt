@@ -466,6 +466,11 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (1.4, Jim 2026-12-13: songs compact) storage.c st_sector: OBJ_UB0 + 6, + 7 (FM-1) / + 10, + 11 (SMK-37) in the
   sectors of the song banks 8, 9 (OBJ_SONG0 + 7, + 8, retired: the songs 4 a bank in 7, lnp_song.c converts at
   power-on); core.h UP_NBANK 8 / 12 (336 / 504 USER sounds). The object numbers unchanged (the stored types).
+- (1.4, Jim 2026-12-13: the SMK-37's second sample slot) hal/fm1_flash_map.h (SMK part): FL_SMP2 0xEB000..0xFEFFF
+  in FL_STORE_OK (DevOps' 11 backups: empty, or the stock USR resources the official package rewrites); the RAM
+  driver's net keeps 0xF4000..0xFDFFF for the update loader only (FL_LDR_NET, loader.c). eng_sample.c: LNP_SMP_SLOTS 2,
+  SMP_USER_OFF(1) 0xEB000, and on the SMK the data's CRC checked in smp_user_scan (a return to stock overwrites part of
+  the slots). storage.c: a comment. tests/smk_flash_test.c, tests/smk_ldr_net_test.c (new).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
