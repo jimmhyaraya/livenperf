@@ -20,13 +20,16 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 /* SLOOP 2.4: FM6 (eng_fm6.c) is engine 9 in every build; SLICE, when built, comes last (10). Projects and user
  * presets store the engine index as a byte, and no shipped SLOOP was built with SLICE, so its number is stored
  * nowhere: FM6 may take 9 and SLICE moves up (engines.c ENGINES[], params.c N_ENGNAME follow this order) */
-#define NENGINES (20 + FELUCCA_SLICE)       /* (LIVEnPERF 1.1: + LADDER 12, POLYMOD .. CLAV 13 .. 18; after 1.2.3: OPS4 19) */
+#define NENGINES 23u             /* (LIVEnPERF 1.1: + LADDER 12, POLYMOD .. CLAV 13 .. 18; after 1.2.3: OPS4 19,
+                                  * SLICE 20 (stored from now: a build without it keeps its place, empty), WAVE 21,
+                                  * SUPERSAW 22) */
 #define ENGI_GRAIN 8u            /* GRAIN, PHYS, NOISE (SLOOP 2.5, appended after FM6: the stores keep the numbers) */
 #define ENGI_DIGITAL 1u          /* (LIVEnPERF 1.1, Jim 2026-12-11) retired: DIGITAL, TRIO (into CHIP) and GRAIN; */
 #define ENGI_CHIP 3u             /* CHIP takes LOFI's number (a LOFI sound is a CHIP sound) */
 #define ENGI_TRIO 6u
 #define ENGI_SAMPLE 4u
-#define ENG_HIDDEN(e) ((e) == ENGI_DIGITAL || (e) == ENGI_TRIO || (e) == ENGI_GRAIN)   /* never offered (engines.c) */
+#define ENG_HIDDEN(e) ((e) == ENGI_DIGITAL || (e) == ENGI_TRIO || (e) == ENGI_GRAIN || \
+                       (!FELUCCA_SLICE && (e) == ENGI_SLICE))   /* never offered (engines.c) */
 #define ENGI_PHYS 10u
 #define ENGI_NOISE 11u
 #define ENGI_LADDER 12u          /* (LIVEnPERF 1.1) the classic engines, appended */
@@ -37,7 +40,9 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define ENGI_TINE 17u
 #define ENGI_CLAV 18u
 #define ENGI_OPS4 19u            /* (LIVEnPERF after 1.2.3) 4-operator FM, appended (DIGITAL's 1 stays retired) */
-#define ENGI_SLICE 20u           /* with FELUCCA_SLICE: after the last (LIVEnPERF 1.1: 19; after 1.2.3: 20, never stored) */
+#define ENGI_SLICE 20u           /* (LIVEnPERF 1.1: 19; after 1.2.3: 20, built and stored from now) */
+#define ENGI_WAVE 21u            /* (after 1.2.3, Jim 2026-12-13: lot A) */
+#define ENGI_SUPERSAW 22u
 #define ENGI_FM6 9u              /* the FM6 engine's index (eng_fm6.c, the stores: append-only) */
 #if defined(BOARD_SMK37) && BOARD_SMK37   /* user presets (upreset.c; LIVEnPERF 1.0, Jim 2026-12-09: 32 before): banks of 24 */
 #define UP_SLOTS 240u

@@ -1707,9 +1707,13 @@ int main(int argc, char **argv)
             pc_req[3] = 8;                                /* PC 7 on the drum channel: kit 7 (1.1: 0..4, the GM kits, out) */
             frame();
             check(TDRUM->p[P_E0] == 7, "MIDI Program Change on the drum channel: kit 7");
-            pc_req[1] = (uint8_t)(tot + 1u);              /* past the end: nothing */
+            (void)tot;                                    /* (after 1.2.3: BANK over 255 entries, a byte no longer
+                                                           * reaches past it) bank 3 PC 127 = 511: past 1.2.3's list and
+                                                           * the USER numbers, below LNP_PC_NEW: nothing */
+            pc_bank[1] = 3, pc_req[1] = 128;
             k = trk[1].eng_req;
             frame();
+            pc_bank[1] = 0;
             check(trk[1].eng_req == k && trk[1].preset == bank_pi[0], "MIDI Program Change past the list: ignored (no wrap)");
             TDRUM->p[P_E0] = k0;
             set_engine_of(&trk[1], e0); apply_preset_to(&trk[1], p0); trk[1].engine = trk[1].eng_req;

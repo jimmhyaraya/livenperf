@@ -72,7 +72,10 @@ static const char *const N_ENGNAME[] = {"ANALOG", "-", "PHASE", "CHIP", "SAMPLE"
                                         "OPS4",   /* (LIVEnPERF after 1.2.3) */
 #if FELUCCA_SLICE
                                              "SLICE",
+#else
+                                             "-",
 #endif
+                                        "WAVE", "SUPERSAW",   /* (after 1.2.3) */
 };
 
 #define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0, 0}

@@ -401,6 +401,7 @@ static void unison_spread(track_t *t, voice_t *v, uint32_t r)
 static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int glide)
 {
     uint32_t mode = (uint32_t)t->p[P_VOICE], nv = mode == V_UNISON ? trk_nvoice(t) : 1u, i;
+    int32_t fx = 32767, fy = 0;                     /* (LIVEnPERF) the voices' fundamentals summed, Q15 (voice 0 at 0) */
     for (i = 0; i < nv; i++) {
         voice_t *v = &t->v[i];
         int32_t k = 2 * (int32_t)i - (int32_t)(nv - 1u);   /* -7 .. 7 */
@@ -415,8 +416,18 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
             voice_start(t, v, note, nv >= NVOICE ? vel * 36u / 100u : nv > 1u ? vel / 2u : vel, glide);
             if (nv > 1u && i && !was_sounding) {   /* random start phases (SAMPLE: its start; not SLICE): */
                 static uint32_t seed = 0x1234567u;          /* in phase they stack, evenly spread they cancel */
+                uint32_t r, a;
+                int32_t c, sn;
                 seed = seed * 1664525u + 1013904223u;
-                unison_spread(t, v, seed);
+                /* (LIVEnPERF after 1.2.3) random phases sometimes stacked the fundamentals (+8 dB over POLY on a few
+                 * presets): a phase that would take their sum over twice its expected power (i + 1 voices) is turned
+                 * half a turn, which keeps it under (the usual draws as they were) */
+                r = seed, a = r >> 22;
+                c = SINE[(a + 256u) & 1023u], sn = SINE[a];
+                if ((int64_t)(fx + c) * (fx + c) + (int64_t)(fy + sn) * (fy + sn) > (int64_t)(2u * (i + 1u)) * 32767 * 32767)
+                    r += 0x80000000u, c = -c, sn = -sn;
+                fx += c, fy += sn;
+                unison_spread(t, v, r);
             } else if (nv > 1u && i && (v->pend & VP_ON))
                 v->pend |= VP_UNI;                          /* (a sample's, after its fade: spread as it starts) */
         } else {                                            /* legato: new pitch, same envelope */
