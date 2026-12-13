@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=af3c6773";
-import { Store } from "./store.js?v=af3c6773";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=af3c6773";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=af3c6773";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=af3c6773";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=af3c6773";
-import * as PT from "./transport.js?v=af3c6773";
-import * as PG from "./patgrid.js?v=af3c6773";
-import * as BK from "./backup.js?v=af3c6773";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=af3c6773";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=af3c6773";
-import * as EX from "./examples.js?v=af3c6773";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=af3c6773";
-import { FM6 } from "./fm6.js?v=af3c6773";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=af3c6773";
+import { STR } from "./i18n.js?v=bfbc7ce1";
+import { Store } from "./store.js?v=bfbc7ce1";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=bfbc7ce1";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=bfbc7ce1";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=bfbc7ce1";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=bfbc7ce1";
+import * as PT from "./transport.js?v=bfbc7ce1";
+import * as PG from "./patgrid.js?v=bfbc7ce1";
+import * as BK from "./backup.js?v=bfbc7ce1";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=bfbc7ce1";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=bfbc7ce1";
+import * as EX from "./examples.js?v=bfbc7ce1";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=bfbc7ce1";
+import { FM6 } from "./fm6.js?v=bfbc7ce1";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=bfbc7ce1";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=af3c6773";
-import { Community, NOTES_MAX } from "./community.js?v=af3c6773";
+import { SoundEditor, groupsFor } from "./sound.js?v=bfbc7ce1";
+import { Community, NOTES_MAX } from "./community.js?v=bfbc7ce1";
 import { COMMUNITY } from "./community-config.js";
 
 export const EDITOR_VERSION = "0.18.0";
@@ -1569,11 +1569,18 @@ async function junoStop() {
 }
 function junoHear(r) {
   sq(async () => {
-    const def = await engDefaults("DCO"), eng = st.info.engines.indexOf("DCO"), np = st.info.pcount;
-    const fresh = !jx.se;
-    if (fresh) { const se = new SoundEditor(dev.rq, st.info); await se.borrow(jx.t); jx.se = se; jx.last = def; }
-    const t0 = performance.now(), d = { kind: 1, engine: eng, preset: engDef.pr, np, p: junoParams(r.j, def, np) };
-    const nq = await jx.se.hear(d, jx.last, fresh);
+    const eng = st.info.engines.indexOf("DCO"), np = st.info.pcount, t0 = performance.now();
+    if (!jx.se) {                                      // (the INIT's values read on the track heard itself, not on another
+      const se = new SoundEditor(dev.rq, st.info);     //  one borrowed and given back: ~80 requests less on the first Hear)
+      const names = (await se.presetNames(eng)).list || [], k = names.findIndex((x) => /^\s*INIT\b/i.test(x || "")), pr = k >= 0 ? k : 5;
+      await se.borrow(jx.t); jx.se = se;
+      await se.ask(CMD.PRESET, [eng, pr], 1500);
+      const p0 = (await se.dump(jx.t)).p.slice(0, np);
+      if (!(engDef && engDef.dev === dev && engDef.name === "DCO")) engDef = { dev, name: "DCO", pr, p: p0 };
+      jx.last = p0;
+    }
+    const d = { kind: 1, engine: eng, preset: engDef.pr, np, p: junoParams(r.j, engDef.p, np) };
+    const nq = await jx.se.hear(d, jx.last, false);
     jx.last = d.p; console.log(`[juno] hear ${r.j.name}: ${nq} values, ${Math.round(performance.now() - t0)} ms`);
     jx.on = r.i; sayK("fm6Hear", { name: r.j.name, t: jx.t + 1 }, "ok"); render();
   });
@@ -2049,6 +2056,9 @@ function render() {
   header();
   const m = $("main");
   const y = window.scrollY;
+  // (0.18, Jim: Hear on a patch far down sent the list back to its top) the lists that scroll inside a card keep their place
+  const inner = (el) => [...el.querySelectorAll(".tablewrap")].map((e, i) => [`${(e.closest("section") || {}).id || ""}#${i}`, e]);
+  const keep = new Map(inner(m).map(([k, e]) => [k, e.scrollTop]));
   m.replaceChildren();
   if (tab === "set") m.append(h("div", { class: "cols" }, h("div", { id: "lists" }, setlistCard(), libraryCard()), h("div", { id: "song" }, songCard())));
   else if (tab === "pedals") m.append(...pedalsTab().flat().filter((x) => x != null && x !== false));
@@ -2059,6 +2069,7 @@ function render() {
   else if (tab === "community") m.append(...communityTab().flat().filter((x) => x != null && x !== false));
   else m.append(helpTab());
   markCards(m);
+  for (const [k, e] of inner(m)) if (keep.get(k)) e.scrollTop = keep.get(k);
   window.scrollTo(0, y);
 }
 

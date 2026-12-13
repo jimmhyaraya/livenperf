@@ -1569,11 +1569,18 @@ async function junoStop() {
 }
 function junoHear(r) {
   sq(async () => {
-    const def = await engDefaults("DCO"), eng = st.info.engines.indexOf("DCO"), np = st.info.pcount;
-    const fresh = !jx.se;
-    if (fresh) { const se = new SoundEditor(dev.rq, st.info); await se.borrow(jx.t); jx.se = se; jx.last = def; }
-    const t0 = performance.now(), d = { kind: 1, engine: eng, preset: engDef.pr, np, p: junoParams(r.j, def, np) };
-    const nq = await jx.se.hear(d, jx.last, fresh);
+    const eng = st.info.engines.indexOf("DCO"), np = st.info.pcount, t0 = performance.now();
+    if (!jx.se) {                                      // (the INIT's values read on the track heard itself, not on another
+      const se = new SoundEditor(dev.rq, st.info);     //  one borrowed and given back: ~80 requests less on the first Hear)
+      const names = (await se.presetNames(eng)).list || [], k = names.findIndex((x) => /^\s*INIT\b/i.test(x || "")), pr = k >= 0 ? k : 5;
+      await se.borrow(jx.t); jx.se = se;
+      await se.ask(CMD.PRESET, [eng, pr], 1500);
+      const p0 = (await se.dump(jx.t)).p.slice(0, np);
+      if (!(engDef && engDef.dev === dev && engDef.name === "DCO")) engDef = { dev, name: "DCO", pr, p: p0 };
+      jx.last = p0;
+    }
+    const d = { kind: 1, engine: eng, preset: engDef.pr, np, p: junoParams(r.j, engDef.p, np) };
+    const nq = await jx.se.hear(d, jx.last, false);
     jx.last = d.p; console.log(`[juno] hear ${r.j.name}: ${nq} values, ${Math.round(performance.now() - t0)} ms`);
     jx.on = r.i; sayK("fm6Hear", { name: r.j.name, t: jx.t + 1 }, "ok"); render();
   });
@@ -2049,6 +2056,9 @@ function render() {
   header();
   const m = $("main");
   const y = window.scrollY;
+  // (0.18, Jim: Hear on a patch far down sent the list back to its top) the lists that scroll inside a card keep their place
+  const inner = (el) => [...el.querySelectorAll(".tablewrap")].map((e, i) => [`${(e.closest("section") || {}).id || ""}#${i}`, e]);
+  const keep = new Map(inner(m).map(([k, e]) => [k, e.scrollTop]));
   m.replaceChildren();
   if (tab === "set") m.append(h("div", { class: "cols" }, h("div", { id: "lists" }, setlistCard(), libraryCard()), h("div", { id: "song" }, songCard())));
   else if (tab === "pedals") m.append(...pedalsTab().flat().filter((x) => x != null && x !== false));
@@ -2059,6 +2069,7 @@ function render() {
   else if (tab === "community") m.append(...communityTab().flat().filter((x) => x != null && x !== false));
   else m.append(helpTab());
   markCards(m);
+  for (const [k, e] of inner(m)) if (keep.get(k)) e.scrollTop = keep.get(k);
   window.scrollTo(0, y);
 }
 
