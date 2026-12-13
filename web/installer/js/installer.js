@@ -318,7 +318,7 @@ function check() {
   } else if (!wb.hidden) {
     const must = m.warn === "xiao";            // "resume" (0.8): a cut install comes back by itself; the XIAO is the last resort
     $("ack").closest("label").hidden = !must;
-    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name);
+    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name) + (m.note ? "\n\n" + t(m.note) : "");   // (1.4: the version's note too)
     $("warnLink").textContent = t("xiaoLink");
     $("warnLink").href = (manifest.recovery || {})[lang] || "../manual/";
     $("ackT").textContent = t("xiaoAck");
