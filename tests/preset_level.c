@@ -10,7 +10,7 @@
 #include "hostsim.c"
 #undef main
 
-enum { R_BASS, R_HELD, R_COMP, R_MELODY, R_ONE };
+enum { R_BASS, R_HELD, R_COMP, R_MELODY, R_ONE, R_LOOP };
 static int has(const char *n, const char *w) { return strstr(n, w) != 0; }
 static int role_of(const char *n)
 {
@@ -64,7 +64,8 @@ int main(int argc, char **argv)
     for (e = 0; e < NENGINES; e++)
         for (pi = 0; pi < ENGINES[e]->npresets; pi++) {
             const char *name = ENGINES[e]->presets[pi].name;
-            int role = role_of(name);
+            int role = ENGINES[e] == &ENG_SLICE ? R_LOOP : role_of(name);   /* (after 1.2.3) SLICE: its slices in
+                                                                              * order on 16ths, as a pattern plays them */
             host_tracks_init();
             if (quiet)
                 song.master_q12 = 1024;
@@ -92,6 +93,8 @@ int main(int argc, char **argv)
                         for (i = 0; i < ne; i++)
                             if (ev[i].step == st)
                                 play(ev[i].note, 100, at + ev[i].len * step - step / 4u);
+                    } else if (role == R_LOOP) {
+                        play(60u + st % 16u, 100, at + step - step / 4u);
                     } else if (role == R_HELD) {
                         if (st == 0 || st == 16)
                             for (i = 0; i < 4u; i++)

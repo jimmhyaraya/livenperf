@@ -433,6 +433,12 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   engines.c ENGINES[], params.c N_ENGNAME, icons.c engine_icon. ui.c BANK: the entries after 1.2.3's 200 (NOLD),
   bank_list / bank_pos 16-bit (BANK_NONE), the INITs by kind after NOLD; preset_go_to: those on Program Change from
   LNP_PC_NEW (512, bank 4), the INITs left out (0 .. NBASE - 1 and the USER numbers as before).
+- (after 1.2.3, Jim 2026-12-13) SLICE built (Felucca's eng_slice.c, engine 20): core.h FELUCCA_SLICE 1 by default
+  (was 0), tools/gen_samples.py renders its BREAK unless FELUCCA_SLICE=0 (22,050 B in SMP_DATA: the program, no user
+  slot). eng_slice.c SLICE_PRESETS (marked): six sounds and its INIT appended (its PAT() values are SLOOP's, read by
+  no LIVEnPERF build); slice_spread (marked): UNISON's extra voices start up to 127 source samples in (in phase they
+  stacked +9 dB over POLY). ui.c BANK: its entries after NOLD (1.2.3's numbers stay). tests/preset_level.c: SLICE plays its
+  slices in order on 16ths (R_LOOP); tests/run_tests.sh runs tests/slice_test.c.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

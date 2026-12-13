@@ -5,7 +5,7 @@
  * curve set becomes every engine's (its default leaves the factory's); the curves' bytes back, a bad sum not taken */
 #include <stdio.h>
 #include <string.h>
-#define NENGINES 20u                                    /* (core.h's: after 1.2.3, OPS4 19) */
+#define NENGINES 21u                                    /* (core.h's: after 1.2.3, OPS4 19, SLICE 20) */
 #define ENGI_OPS4 19u
 #define ENGI_ACID 15u
 #define LNP_VEL_ALONE 1

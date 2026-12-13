@@ -787,10 +787,6 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_FX, ENGI_PHYS, "CONGA"}, {BK_FX, ENGI_PHYS, "TIMPANI"}, {BK_FX, ENGI_NOISE, "VINYL"},
     {BK_FX, ENGI_NOISE, "HISS"}, {BK_FX, ENGI_NOISE, "RISER"}, {BK_FX, ENGI_NOISE, "NZ SNARE"},
     {BK_FX, ENGI_NOISE, "BITCRUSH"}, {BK_FX, ENGI_NOISE, "RADIO"}, {BK_FX, ENGI_CHIP, "CHIP NOISE"},
-#if FELUCCA_SLICE
-    {BK_FX, ENGI_SLICE, "BREAK 16"}, {BK_FX, ENGI_SLICE, "CHOP 8"}, {BK_FX, ENGI_SLICE, "REVERSE"},
-    {BK_FX, ENGI_SLICE, "USR SLICE"},
-#endif
     /* (LIVEnPERF 1.1: the classic engines) */
     {BK_BASS, ENGI_LADDER, "MINI BASS"}, {BK_LEAD, ENGI_LADDER, "MINI LEAD"}, {BK_STAB, ENGI_LADDER, "FAT BRASS"},
     {BK_LEAD, ENGI_POLYMOD, "SYNC SWEEP"}, {BK_STAB, ENGI_POLYMOD, "POLY BRASS"},
@@ -815,6 +811,12 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_KEYS, ENGI_OPS4, "FM EP"}, {BK_KEYS, ENGI_OPS4, "HOUSE PNO"}, {BK_KEYS, ENGI_OPS4, "AFRO KEYS"},
     {BK_STAB, ENGI_OPS4, "FM BRASS"}, {BK_PLUCK, ENGI_OPS4, "TUBE BELL"}, {BK_PLUCK, ENGI_OPS4, "MUSIC BOX"},
     {BK_PLUCK, ENGI_OPS4, "FM MARIMBA"}, {BK_INIT, ENGI_OPS4, "INIT"},
+#if FELUCCA_SLICE
+    {BK_FX, ENGI_SLICE, "BREAK 16"}, {BK_FX, ENGI_SLICE, "CHOP 8"}, {BK_FX, ENGI_SLICE, "REVERSE"},
+    {BK_FX, ENGI_SLICE, "USR SLICE"}, {BK_FX, ENGI_SLICE, "BREAK KIT"}, {BK_FX, ENGI_SLICE, "HALF TIME"},
+    {BK_FX, ENGI_SLICE, "JUNGLE"}, {BK_FX, ENGI_SLICE, "STUTTER"}, {BK_FX, ENGI_SLICE, "LOFI BREAK"},
+    {BK_FX, ENGI_SLICE, "DUB BREAK"}, {BK_INIT, ENGI_SLICE, "INIT"},
+#endif
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 #define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */

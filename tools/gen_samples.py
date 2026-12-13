@@ -16,7 +16,7 @@ Sources:
 One SAMPLE preset is written per set (SET_PRESETS: its name and sound), plus EXTRA_PRESETS.
 A file named ..._m<n>.wav has its root given (MIDI note n); else it comes from the note in the name.
 
-With FELUCCA_SLICE=1 the SLICE engine's built-in BREAK (eng_slice.c) is rendered here
+Unless FELUCCA_SLICE=0 (LIVEnPERF after 1.2.3: SLICE built by default) the SLICE engine's built-in BREAK (eng_slice.c) is rendered here
 too: one bar of 16ths arranged from Felucca's own generated drums, stored after every set
 and not one of the SAMPLE sets. Its slice table (decoder states on a 128-point grid, the hits as AUTO
 slices) is written with it: SLC_BREAK_INIT.
@@ -468,7 +468,7 @@ def input_key(have_cc0):
     here = Path(__file__).resolve().parent
     for p in (here / "gen_samples.py", here / "sampleio.py"):
         h.update(p.read_bytes())
-    h.update(repr((sys.version_info[:2], have_cc0, os.environ.get("FELUCCA_SLICE") == "1")).encode())   # sum() differs across versions
+    h.update(repr((sys.version_info[:2], have_cc0, os.environ.get("FELUCCA_SLICE", "1") != "0")).encode())   # sum() differs across versions
     files = sorted(GENDIR.glob("*.wav"))
     if have_cc0:
         files += sorted(CC0.glob("*/*.wav"))
@@ -503,7 +503,7 @@ def main(out, examples=None):
     if examples:
         b.examples(examples)
     brk = None
-    if os.environ.get("FELUCCA_SLICE") == "1":       # SLICE's BREAK: only when that engine is built
+    if os.environ.get("FELUCCA_SLICE", "1") != "0":  # SLICE's BREAK: only when that engine is built (LIVEnPERF: by default)
         brk = Builder()
         brk.slice_break()
     text = b.header(brk)

@@ -250,7 +250,13 @@ run "regression: golden renders, health, voices, CPU budget" "$OUT/regress" test
 $CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -o "$OUT/regress_seq" tests/regress.c -lm
 run "regression with SLOOP's sequencer (LNP_SEQ_UI=1): the same golden file, its 2 song renders too" \
     env -u CPU_VALGRIND SKIP_CPU_VALGRIND=1 "$OUT/regress_seq" tests/golden.txt tests/cpu_baseline.txt
-# SLICE (tests/slice_test.c) needs a FELUCCA_SLICE=1 build; the engine is not built by default
+# SLICE (tests/slice_test.c; LIVEnPERF after 1.2.3: built by default): a user-style loop (tests/slice_loop.py) as a
+# slot image (fm1_sample_upload.py build), the built-in BREAK
+python3 tests/slice_loop.py "$OUT/slice_loop" >/dev/null &&
+    python3 tools/fm1_sample_upload.py build LOOP "$OUT/slice_loop" "$OUT/slice_loop.wav" >/dev/null || fail=1
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/slice_test" tests/slice_test.c -lm
+mkdir -p build/slice_demo
+run "SLICE: BREAK's table, AUTO onsets, REV, keys, ONE / GATE / LOOP, demos" "$OUT/slice_test" "$OUT/slice_loop" build/slice_demo
 
 # TARGET_BUDGET_WARN=1 (LIVEnPERF's CI, Jim's decision 2026-12-03): reported, not a failure. JieLi's toolchain
 # as fm1-build installs it inlines less than the one the budgets were taken with (SLOOP 2.8.5); to be looked at

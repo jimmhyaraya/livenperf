@@ -201,11 +201,6 @@ static void check(int ok, const char *what) { printf("ui: %-74s %s\n", what, ok 
 static const char *sub_line(void) { return layer_sub_shown; }   /* the layer's sub line as last drawn (ui_layers.c) */
 
 #ifndef UI_PAGES_HARNESS_ONLY                       /* (tests/stress_test.c: the harness, its own main) */
-#if FELUCCA_SLICE
-#define ENGI_SLICE_OR_NONE ENGI_SLICE
-#else
-#define ENGI_SLICE_OR_NONE 0xFFu
-#endif
 int main(int argc, char **argv)
 {
     uint32_t i;
@@ -233,7 +228,7 @@ int main(int argc, char **argv)
                 fails++;
             }
         for (e = 0; e < NENGINES; e++)               /* every engine offered but FM6 has its INIT */
-            if (!ENG_HIDDEN(e) && e != ENGI_FM6 && e != ENGI_SLICE_OR_NONE) {
+            if (!ENG_HIDDEN(e) && e != ENGI_FM6) {   /* (after 1.2.3: SLICE's too) */
                 for (hits = 0, n = 0; n < NBANK; n++)
                     hits += BANK[n].kind == BK_INIT && BANK[n].e == e;
                 if (hits != 1) {
