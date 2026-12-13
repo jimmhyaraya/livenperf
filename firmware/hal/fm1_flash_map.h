@@ -26,12 +26,13 @@
  *                    (0xC2000-0xE9FFF: the stock firmware's key / knob / fader mapping until we write there)
  *   0xEA000-0xEAFFF  the stock end marker "usrdata" at 0xEAFF8: erased (only) before our first erase in
  *                    0xC2000-0xE9FFF (storage.c st_stock_touch), so a return to stock rebuilds its mapping
- *   0xEB000-0xFEFFF  LIVEnPERF 1.4 (Jim 2026-12-13; DevOps, 11 backups of Pro and Elite): the second user sample slot
- *                    USR2, 80 KiB                                                FL_SMP2
- *                    = 0xEB000-0xF3FFF and 0xFE000-0xFEFFF, empty in every backup, and 0xF4000-0xFDFFF, the stock USR
- *                    resources, which the official package rewrites on a return to stock: the app may write there, the
- *                    update loader never (FL_LDR_NET). eng_sample.c checks each slot's data CRC at boot (a slot a return
- *                    to stock overwrote stays empty, never plays noise)
+ *   0xEB000-0xFDFFF  LIVEnPERF 1.4 (Jim 2026-12-13; DevOps, 11 backups of Pro and Elite): the second user sample slot
+ *                    USR2, 76 KiB                                                FL_SMP2
+ *                    = 0xEB000-0xF3FFF, empty in every backup, and 0xF4000-0xFDFFF, the stock USR resources, which the
+ *                    official package rewrites on a return to stock: the app may write there, the update loader never
+ *                    (FL_LDR_NET). eng_sample.c checks each slot's data CRC at boot (a slot a return to stock overwrote
+ *                    stays empty, never plays noise)
+ *   0xFE000-0xFEFFF  empty in every backup, but undocumented and next to key_mac: unused (DevOps)
  *   0xFF000-0xFFFFF  key_mac                                                     NEVER
  * Everything is an explicit allow-list; the asserts keep each allowed window out of the protected ranges at
  * compile time, and the RAM driver refuses a protected range on its own (FL_GUARD). tests/smk_flash_test.c */
@@ -55,7 +56,7 @@
 #define FL_SMP_LO       0x000D6000u                /* the user sample slot (eng_sample.c) */
 #define FL_SMP_HI       0x000EA000u
 #define FL_SMP2_LO      0x000EB000u                /* LIVEnPERF 1.4: the second user sample slot USR2 (eng_sample.c) */
-#define FL_SMP2_HI      0x000FF000u
+#define FL_SMP2_HI      0x000FE000u
 #define FL_USRF_LO      0x000C2000u                /* the stock USRFLASH: FL_LNP + FL_SMP */
 #define FL_USRF_HI      0x000EA000u
 #define FL_STOCKTAG_LO  0x000EA000u
@@ -70,8 +71,8 @@ _Static_assert(FL_WIN_SAFE(FL_DATA_LO, FL_DATA_HI), "SMK: FL_DATA overlaps a pro
 _Static_assert(FL_WIN_SAFE(FL_OTA_LO, FL_OTA_HI), "SMK: FL_OTA overlaps a protected range");
 _Static_assert(FL_WIN_SAFE(FL_LNP_LO, FL_LNP_HI), "SMK: FL_LNP overlaps a protected range");
 _Static_assert(FL_WIN_SAFE(FL_SMP_LO, FL_SMP_HI), "SMK: FL_SMP overlaps a protected range");
-_Static_assert(FL_WIN_SAFE(FL_SMP2_LO, FL_SMP2_HI) && FL_SMP2_LO == FL_STOCKTAG_HI && FL_SMP2_HI == FL_KEYMAC_LO &&
-               FL_SMP2_HI - FL_SMP2_LO == FL_SMP_HI - FL_SMP_LO, "SMK: FL_SMP2, after the stock marker, 80 KiB");
+_Static_assert(FL_WIN_SAFE(FL_SMP2_LO, FL_SMP2_HI) && FL_SMP2_LO == FL_STOCKTAG_HI && FL_SMP2_HI == FL_USRRES_HI &&
+               FL_SMP2_HI - FL_SMP2_LO == FL_SMP_HI - FL_SMP_LO - 0x1000u, "SMK: FL_SMP2, after the stock marker, 76 KiB");
 _Static_assert(FL_LNP_HI == FL_SMP_LO && FL_USRF_LO == FL_LNP_LO && FL_USRF_HI == FL_SMP_HI, "SMK: USRFLASH");
 _Static_assert(FL_WIN_SAFE(FL_STOCKTAG_LO, FL_STOCKTAG_HI) && FL_STOCKTAG_LO == FL_USRF_HI &&
                FL_STOCKTAG_OFF + 8u == FL_STOCKTAG_HI, "SMK: the stock marker sector");

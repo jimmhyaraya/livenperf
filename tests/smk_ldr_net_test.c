@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* LIVEnPERF 1.4 (Jim 2026-12-13): the SMK-37's sample slot USR2 (0xEB000-0xFEFFF) lies over the stock USR resources
+/* LIVEnPERF 1.4 (Jim 2026-12-13): the SMK-37's sample slot USR2 (0xEB000-0xFDFFF) lies over the stock USR resources
  * 0xF4000-0xFDFFF. The app may write there; the update loader (firmware/loader/loader.c: FL_LDR_NET, its own
  * FL_RANGE_OK) never: its allow-list and, independently, the RAM driver's net (FL_PROTECTED) refuse every USR sector.
  * Build with -DBOARD_SMK37=1 -Ifirmware/hal. */

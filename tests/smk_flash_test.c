@@ -3,7 +3,7 @@
  * 2026-12-06: "a test that fails if anything touches 0x0-0x3FFF, 0xC0000-0xC1FFF, 0xF4000-0xFDFFF or 0xFF000+").
  * Build with -DBOARD_SMK37=1. Every 4 KiB sector of the 1 MiB part through the app's allow-list (FL_RANGE_OK /
  * FL_GUARD), the update loader's and ldr_core.c's record window: none may ever reach the head, BTIF / USRTRIM or
- * key_mac, and the loader never the stock USR resources (1.4: the app's USR2 0xEB000-0xFEFFF lies over them, DevOps'
+ * key_mac, and the loader never the stock USR resources (1.4: the app's USR2 0xEB000-0xFDFFF lies over them, DevOps'
  * 11 backups); the store's objects (storage.c: the SLOOP ones in FL_DATA, the setlist and songs in FL_LNP
  * 0xC2000-0xD5FFF), the user sample slots (eng_sample.c, 0xD6000, 0xEB000) and the OTA staging (ota.c) lie inside the
  * allowed windows; ranges that wrap or straddle a boundary are refused. */
@@ -69,13 +69,13 @@ int main(void)
     check("wrapping ranges refused (off + n past 4 GiB)",
           !FL_GUARD(0xBB000u, 0xFFFFF000u) && !LDR_RANGE_OK(0x9D000u, 0xFFFFFF00u) && FL_PROTECTED(0xBB000u, 0xFFFFF000u));
     check("app windows: FL_DATA 0x9D000-0xBAFFF, FL_OTA -0xBFFFF, FL_LNP 0xC2000-0xD5FFF, FL_SMP -0xE9FFF, the marker, "
-          "(1.4) FL_SMP2 0xEB000-0xFEFFF",
+          "(1.4) FL_SMP2 0xEB000-0xFDFFF",
           FL_GUARD(0x9D000u, 0x1000u) && FL_GUARD(0xBA000u, 0x1000u) && FL_GUARD(0xBF000u, 0x1000u) &&
           FL_GUARD(0xC2000u, 0x1000u) && FL_GUARD(0xD5000u, 0x1000u) && FL_GUARD(0xD6000u, 0x1000u) &&
           FL_GUARD(0xE9000u, 0x1000u) && FL_GUARD(0xEA000u, 0x1000u) && FL_GUARD(0xEB000u, 0x1000u) &&
-          FL_GUARD(0xFE000u, 0x1000u) && !FL_GUARD(0xFF000u, 0x1000u) && !FL_GUARD(0xFE000u, 0x2000u) &&
+          FL_GUARD(0xFD000u, 0x1000u) && !FL_GUARD(0xFE000u, 0x1000u) && !FL_GUARD(0xFF000u, 0x1000u) &&
           !FL_GUARD(0x9C000u, 0x1000u) && !FL_GUARD(0xC0000u, 0x1000u) && !FL_GUARD(0xC1000u, 0x1000u) &&
-          allowed == (0xC0000u - 0x9D000u + 0xFF000u - 0xC2000u) / 0x1000u);
+          allowed == (0xC0000u - 0x9D000u + 0xFE000u - 0xC2000u) / 0x1000u);
     check("the stock marker sector 0xEA000: the whole sector only (its erase), never a page or a range into it",
           FL_STOCKTAG_OK(0xEA000u, 0x1000u) && !FL_GUARD(0xEA000u, 256u) && !FL_GUARD(0xEAF00u, 256u) &&
           !FL_GUARD(0xEAFF8u, 8u) && !FL_GUARD(0xE9000u, 0x2000u) && !FL_GUARD(0xEA000u, 0x2000u) &&
@@ -117,10 +117,11 @@ int main(void)
     check("the user sample slot (eng_sample.c USR1) = FL_SMP 0xD6000-0xE9FFF, 80 KiB; its dummy 0xEA000 refused",
           FL_SMP_LO == 0xD6000u && FL_SMP_HI - FL_SMP_LO == SMP_USER_SIZE && FL_STORE_OK(FL_SMP_LO, SMP_USER_SIZE) &&
           !FL_STORE_OK(0xEA000u, 0x1000u) && !FL_GUARD(0xEA000u, 256u));
-    check("(1.4) USR2 = FL_SMP2 0xEB000-0xFEFFF, 80 KiB, whole and page by page; never key_mac, never the marker",
-          FL_SMP2_LO == 0xEB000u && FL_SMP2_HI - FL_SMP2_LO == SMP_USER_SIZE && FL_STORE_OK(FL_SMP2_LO, SMP_USER_SIZE) &&
-          FL_GUARD(FL_SMP2_LO, SMP_USER_SIZE) && FL_GUARD(0xFEF00u, 256u) && !FL_GUARD(0xFEF00u, 0x200u) &&
-          !FL_GUARD(0xEA000u, SMP_USER_SIZE + 0x1000u) && !FL_STORE_OK(0xEAF00u, 0x200u) && FL_PROTECTED(0xFEF00u, 0x200u));
+    check("(1.4) USR2 = FL_SMP2 0xEB000-0xFDFFF, 76 KiB, whole and page by page; never 0xFE000 (DevOps), the marker",
+          FL_SMP2_LO == 0xEB000u && FL_SMP2_HI - FL_SMP2_LO == SMP_USER_SIZE - 0x1000u &&
+          FL_STORE_OK(FL_SMP2_LO, SMP_USER_SIZE - 0x1000u) && FL_GUARD(FL_SMP2_LO, SMP_USER_SIZE - 0x1000u) &&
+          FL_GUARD(0xFDF00u, 256u) && !FL_GUARD(0xFDF00u, 0x200u) && !FL_GUARD(FL_SMP2_LO, SMP_USER_SIZE) &&
+          !FL_GUARD(0xFE000u, 256u) && !FL_GUARD(0xEA000u, SMP_USER_SIZE) && !FL_STORE_OK(0xEAF00u, 0x200u));
     check("ota.c staging 0xBB000-0xBFFFF inside FL_OTA, below BTIF", FL_GUARD(0xBB000u, 0x5000u) && 0xBB000u + 0x5000u <= FL_CAL_LO);
     check("FL_PLAIN_LO = the VM start 0x9D000", FL_PLAIN_LO == 0x9D000u);
     check("FL_JEDEC_OK: 0xEB6014, 0x856014 (Puya) and 0xB36014 (UC25HQ80) on both SMK models, nothing else",

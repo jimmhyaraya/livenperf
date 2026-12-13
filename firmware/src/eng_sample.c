@@ -44,7 +44,7 @@ static uint32_t pow2_q16(int32_t d16)
 #define SMP_USER_SIZE 0x14000u
 #if BOARD_SMK37
 /* SMK-37 Pro (LIVEnPERF, DevOps' map): USR1 in the former stock USR2 0xD6000..0xE9FFF (FL_SMP); (1.4, Jim 2026-12-13)
- * USR2 at the flash's end 0xEB000..0xFEFFF (FL_SMP2); USR3..4 have no flash (their offset a dummy no flash window accepts) */
+ * USR2 0xEB000..0xFDFFF, 76 KiB (FL_SMP2); USR3..4 have no flash (their offset a dummy no flash window accepts) */
 #define LNP_SMP_SLOTS 2u
 #define SMP_USER_BASE 0xD6000u
 #define SMP_USER2_BASE 0xEB000u
@@ -54,7 +54,7 @@ static uint32_t pow2_q16(int32_t d16)
 static uint32_t st_crc32(const void *p, uint32_t n);   /* storage.c */
 #include "../hal/fm1_flash_map.h"   /* (FL_SMP: macros only) */
 _Static_assert(SMP_USER_BASE == FL_SMP_LO && SMP_USER_BASE + SMP_USER_SIZE == FL_SMP_HI, "SMK: USR1 is FL_SMP");
-_Static_assert(SMP_USER2_BASE == FL_SMP2_LO && SMP_USER2_BASE + SMP_USER_SIZE == FL_SMP2_HI, "SMK: USR2 is FL_SMP2");
+_Static_assert(SMP_USER2_BASE == FL_SMP2_LO && SMP_USER2_BASE + SMP_USER_SIZE - 0x1000u == FL_SMP2_HI, "SMK: USR2 is FL_SMP2");
 #else
 #define LNP_SMP_SLOTS 3u                            /* LIVEnPERF: USR1..USR3 (USR4: the songs, lnp_song.c) */
 #define SMP_USER_BASE 0xA0000u                      /* USR1..USR3: 0xA0000..0xDBFFF */
@@ -62,7 +62,8 @@ _Static_assert(SMP_USER2_BASE == FL_SMP2_LO && SMP_USER2_BASE + SMP_USER_SIZE ==
 #define SMP_USER_OFF(k) ((k) < 3u ? SMP_USER_BASE + (k) * SMP_USER_SIZE : SMP_USER4_BASE)
 #endif
 /* (LIVEnPERF 0.9: USR3's last sector, 0xDB000, the pattern bank's copy B on the FM-1, storage.c OBJ_PATS: USR3 76 KiB) */
-#define SMP_USER_LEN(k) (!BOARD_SMK37 && (k) == 2u ? SMP_USER_SIZE - 0x1000u : SMP_USER_SIZE)
+/* (LIVEnPERF 1.4) the SMK-37's USR2 76 KiB too (FL_SMP2: 0xFE000 unused, DevOps) */
+#define SMP_USER_LEN(k) ((k) == (BOARD_SMK37 ? 1u : 2u) ? SMP_USER_SIZE - 0x1000u : SMP_USER_SIZE)
 #define SMP_USER_DATA 512u
 #define SMP_USER_MAGIC 0x504D5346u                  /* "FSMP" */
 #define SMP_NALL (SMP_NSETS + SMP_USER_SLOTS)
