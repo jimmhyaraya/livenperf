@@ -11,13 +11,13 @@ Sources:
   assets/samples-cc0/   CC0 samples (CREDITS.txt there): PIANO (a grand), BASS, VIBES, HORNS, STRGS, FLUTE,
                         SCRCH (tools/gen_builtin_hiphop.py makes them; FLUTE and the KIT:
                         tools/fetch_cc0.py), and the acoustic drum kit of the GM map (KIT)
-  gen_waves.py          Felucca's own drum sounds (the Hügelton Sample Pack): only SLICE's BREAK, or a
-                        GM kit role the CC0 kit lacks
+  (LIVEnPERF after 1.3, Jim 2026-12-13: nothing from the generator of the Hügelton Sample Pack, all rights reserved:
+  the GM kit and SLICE's BREAK are the CC0 KIT's alone; tests/cc0_only.sh checks it)
 One SAMPLE preset is written per set (SET_PRESETS: its name and sound), plus EXTRA_PRESETS.
 A file named ..._m<n>.wav has its root given (MIDI note n); else it comes from the note in the name.
 
 Unless FELUCCA_SLICE=0 (LIVEnPERF after 1.2.3: SLICE built by default) the SLICE engine's built-in BREAK (eng_slice.c) is rendered here
-too: one bar of 16ths arranged from Felucca's own generated drums, stored after every set
+too: one bar of 16ths arranged from the CC0 KIT's drums, stored after every set
 and not one of the SAMPLE sets. Its slice table (decoder states on a 128-point grid, the hits as AUTO
 slices) is written with it: SLC_BREAK_INIT.
 
@@ -27,7 +27,6 @@ import hashlib
 import math
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -36,7 +35,6 @@ import sampleio as sio  # noqa: E402
 from sampleio import detect_hz, hz_to_midi, ima_encode, key_split, onset, peak, read_any_wav, resample  # noqa: E402
 
 SRC = Path(__file__).resolve().parents[1]
-GENDIR = SRC / "build" / "genwav"
 CACHE = SRC / "build" / "gen_samples.cache"
 CC0 = SRC / "assets" / "samples-cc0"
 TR = 22050                                   # stored sample rate
@@ -101,11 +99,12 @@ GM_FADE = {"crash": 0.16, "ride": 0.16}               # the cymbals fade out ove
 GM_GAIN = {"chh": -9, "ohh": -9, "crash": -8, "ride": -9, "shaker": -8, "tamb": -6, "conga": -4, "cowbell": -4,
            "claves": -4}
 
-# SLICE's BREAK: (step, GM role, gain) on a bar of 16ths; the open hat is choked by the next hat
+# SLICE's BREAK: (step, GM role, gain) on a bar of 16ths; the hats are choked by the next hat. (after 1.3, Jim
+# 2026-12-13: the CC0 KIT's drums; step 9's ghost snare gets a sidestick, so AUTO hears it: tests/slice_test.c)
 BREAK_BPM, BREAK_STEPS = 120, 16
 BREAK_HITS = [(0, "kick", 1.0), (0, "chh", 0.55), (2, "kick", 0.7), (2, "chh", 0.4), (4, "snare", 1.0),
               (4, "chh", 0.45), (6, "chh", 0.4), (7, "kick", 0.8), (8, "chh", 0.55), (9, "snare", 0.3),
-              (10, "kick", 0.9), (10, "ohh", 0.4), (12, "snare", 1.0), (12, "chh", 0.45), (14, "chh", 0.4),
+              (9, "rim", 0.35), (10, "kick", 0.9), (10, "ohh", 0.4), (12, "snare", 1.0), (12, "chh", 0.45), (14, "chh", 0.4),
               (14, "snare", 0.35)]
 SLC_GRID, SLC_AUTO = 128, 32                 # eng_slice.c slc_src_t
 
@@ -220,17 +219,14 @@ def gm_role(name):
     return next((r for w, r in GM_ROLE_WORDS if w in n), None)
 
 
-def gm_kit_sources(have_cc0):
-    """role -> wav path: the CC0 acoustic kit (assets/samples-cc0/KIT); without it (and for SLICE's BREAK)
-    Felucca's own synthesized drums (gen_waves.py) for the roles it lacks"""
+def gm_kit_sources(have_cc0=True):
+    """role -> wav path: the CC0 acoustic kit (assets/samples-cc0/KIT) alone (LIVEnPERF after 1.3, Jim 2026-12-13:
+    no generated Felucca drums, the Hügelton Sample Pack, anywhere); without it the build stops"""
     src = {}
-    if have_cc0 and (CC0 / "KIT").exists():
-        for p in sorted((CC0 / "KIT").glob("*.wav")):
-            r = gm_role(p.name)
-            if r and r not in src:
-                src[r] = p
-    for p in sorted(GENDIR.glob("D *.wav")):
-        r = gm_role(p.stem)
+    if not (have_cc0 and (CC0 / "KIT").exists()):
+        sys.exit("samples: the CC0 kit (assets/samples-cc0/KIT) is missing")
+    for p in sorted((CC0 / "KIT").glob("*.wav")):
+        r = gm_role(p.name)
         if r and r not in src:
             src[r] = p
     if "tomlo" in src or "tomhi" in src:
@@ -238,7 +234,7 @@ def gm_kit_sources(have_cc0):
     return src
 
 
-def gm_kit_entry(role, path, rate=TR):
+def gm_kit_entry(role, path, rate=TR, mix=True):
     sr, x = wav(path)
     x = resample(x[max(0, onset(x) - 16):], sr, rate)
     x = x[:int(GM_KEEP.get(role, 0.45) * rate)]
@@ -254,7 +250,7 @@ def gm_kit_entry(role, path, rate=TR):
     fade = min(len(x) // 4, int(GM_FADE.get(role, 0.03) * rate))
     for i in range(fade):
         x[len(x) - fade + i] *= 1 - i / fade
-    g = 30000 / pk * 10 ** (GM_GAIN.get(role, 0) / 20) if path.parent.name == "KIT" else 30000 / pk
+    g = 30000 / pk * 10 ** (GM_GAIN.get(role, 0) / 20) if mix and path.parent.name == "KIT" else 30000 / pk
     return [int(v * g) for v in x]
 
 
@@ -281,14 +277,14 @@ def ima_states(data, positions):
 
 
 def break_loop():
-    """SLICE's BREAK: BREAK_HITS from Felucca's generated drums at TR -> (int16 samples, hit positions)"""
-    src = gm_kit_sources(False)                     # generated sounds only: the same on every build
+    """SLICE's BREAK: BREAK_HITS from the CC0 KIT's drums at TR -> (int16 samples, hit positions)"""
+    src = gm_kit_sources()                          # (LIVEnPERF after 1.3, Jim 2026-12-13: CC0 only)
     n = int(round(TR * 60 / BREAK_BPM * 4))
     x = [0.0] * n
     pos = [s * n // BREAK_STEPS for s in range(BREAK_STEPS + 1)]
     for step, role, gain in BREAK_HITS:
-        smp = gm_kit_entry(role, src[role])
-        if role == "ohh":                           # choked by the next hat
+        smp = gm_kit_entry(role, src[role], mix=False)   # (BREAK_HITS' gains are its mix: not the kit's GM_GAIN)
+        if role in ("chh", "ohh"):                  # choked by the next hat (the CC0 closed hat rings ~0.4 s)
             nxt = min([s for s, r, _ in BREAK_HITS if r in ("chh", "ohh") and s > step] or [BREAK_STEPS])
             keep, fade = pos[nxt] - pos[step], int(0.004 * TR)
             smp = [v * min(1.0, (keep - i) / fade) for i, v in enumerate(smp[:keep])]
@@ -469,9 +465,7 @@ def input_key(have_cc0):
     for p in (here / "gen_samples.py", here / "sampleio.py"):
         h.update(p.read_bytes())
     h.update(repr((sys.version_info[:2], have_cc0, os.environ.get("FELUCCA_SLICE", "1") != "0")).encode())   # sum() differs across versions
-    files = sorted(GENDIR.glob("*.wav"))
-    if have_cc0:
-        files += sorted(CC0.glob("*/*.wav"))
+    files = sorted(CC0.glob("*/*.wav")) if have_cc0 else []
     for p in files:
         h.update(str(p.relative_to(SRC)).encode() + b"\0")
         h.update(hashlib.sha256(p.read_bytes()).digest())
@@ -479,7 +473,6 @@ def input_key(have_cc0):
 
 
 def main(out, examples=None):
-    subprocess.run([sys.executable, str(Path(__file__).with_name("gen_waves.py")), str(GENDIR)], check=True)
     have_cc0 = CC0.exists() and any(CC0.glob("*/*.wav"))
     if not have_cc0:
         print("samples: no CC0 samples in assets/samples-cc0 - generated material only")

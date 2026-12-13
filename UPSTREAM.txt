@@ -455,6 +455,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (after 1.3, Jim 2026-12-13: lot B) LA 23, REED 24 and BLADE 25 (own files), appended: core.h NENGINES 26,
   engines.c ENGINES[] and the arena union (reed_part_t), params.c N_ENGNAME, icons.c engine_icon; ui.c BANK their
   sounds at its end (Program Change from 512 on, after lot A's).
+- (after 1.3, Jim 2026-12-13: licences) SLICE's BREAK from the CC0 KIT (tools/gen_samples.py: gm_kit_sources CC0
+  only, gen_waves.py no longer run by the build; the hats choked, a sidestick on step 9's ghost snare), LICENSING.md's
+  note on it (LIVEnPERF), tests/cc0_only.sh in tests/run_tests.sh (slice_loop.py's test input still from gen_waves.py).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
