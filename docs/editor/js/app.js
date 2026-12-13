@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=d0aa2755";
-import { Store } from "./store.js?v=d0aa2755";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=d0aa2755";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=d0aa2755";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=d0aa2755";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=d0aa2755";
-import * as PT from "./transport.js?v=d0aa2755";
-import * as PG from "./patgrid.js?v=d0aa2755";
-import * as BK from "./backup.js?v=d0aa2755";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=d0aa2755";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=d0aa2755";
-import * as EX from "./examples.js?v=d0aa2755";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=d0aa2755";
-import { FM6 } from "./fm6.js?v=d0aa2755";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=d0aa2755";
+import { STR } from "./i18n.js?v=af3c6773";
+import { Store } from "./store.js?v=af3c6773";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=af3c6773";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=af3c6773";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=af3c6773";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=af3c6773";
+import * as PT from "./transport.js?v=af3c6773";
+import * as PG from "./patgrid.js?v=af3c6773";
+import * as BK from "./backup.js?v=af3c6773";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=af3c6773";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=af3c6773";
+import * as EX from "./examples.js?v=af3c6773";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=af3c6773";
+import { FM6 } from "./fm6.js?v=af3c6773";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=af3c6773";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=d0aa2755";
-import { Community, NOTES_MAX } from "./community.js?v=d0aa2755";
+import { SoundEditor, groupsFor } from "./sound.js?v=af3c6773";
+import { Community, NOTES_MAX } from "./community.js?v=af3c6773";
 import { COMMUNITY } from "./community-config.js";
 
 export const EDITOR_VERSION = "0.18.0";
@@ -1570,8 +1570,11 @@ async function junoStop() {
 function junoHear(r) {
   sq(async () => {
     const def = await engDefaults("DCO"), eng = st.info.engines.indexOf("DCO"), np = st.info.pcount;
-    if (!jx.se) { const se = new SoundEditor(dev.rq, st.info); await se.borrow(jx.t); jx.se = se; }
-    await jx.se.load({ kind: 1, engine: eng, preset: engDef.pr, np, p: junoParams(r.j, def, np) });
+    const fresh = !jx.se;
+    if (fresh) { const se = new SoundEditor(dev.rq, st.info); await se.borrow(jx.t); jx.se = se; jx.last = def; }
+    const t0 = performance.now(), d = { kind: 1, engine: eng, preset: engDef.pr, np, p: junoParams(r.j, def, np) };
+    const nq = await jx.se.hear(d, jx.last, fresh);
+    jx.last = d.p; console.log(`[juno] hear ${r.j.name}: ${nq} values, ${Math.round(performance.now() - t0)} ms`);
     jx.on = r.i; sayK("fm6Hear", { name: r.j.name, t: jx.t + 1 }, "ok"); render();
   });
 }

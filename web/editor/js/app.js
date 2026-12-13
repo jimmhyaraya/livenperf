@@ -1570,8 +1570,11 @@ async function junoStop() {
 function junoHear(r) {
   sq(async () => {
     const def = await engDefaults("DCO"), eng = st.info.engines.indexOf("DCO"), np = st.info.pcount;
-    if (!jx.se) { const se = new SoundEditor(dev.rq, st.info); await se.borrow(jx.t); jx.se = se; }
-    await jx.se.load({ kind: 1, engine: eng, preset: engDef.pr, np, p: junoParams(r.j, def, np) });
+    const fresh = !jx.se;
+    if (fresh) { const se = new SoundEditor(dev.rq, st.info); await se.borrow(jx.t); jx.se = se; jx.last = def; }
+    const t0 = performance.now(), d = { kind: 1, engine: eng, preset: engDef.pr, np, p: junoParams(r.j, def, np) };
+    const nq = await jx.se.hear(d, jx.last, fresh);
+    jx.last = d.p; console.log(`[juno] hear ${r.j.name}: ${nq} values, ${Math.round(performance.now() - t0)} ms`);
     jx.on = r.i; sayK("fm6Hear", { name: r.j.name, t: jx.t + 1 }, "ok"); render();
   });
 }

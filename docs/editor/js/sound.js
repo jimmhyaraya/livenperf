@@ -6,7 +6,7 @@
 // FM-1 took it, so the song gets exactly what the FM-1 would have stored. Closing puts back what that track had.
 // Commands (web/EDITOR_PROTOCOL.md): INFO, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, PRESET 8, DESC 5, NAMES 10,
 // STATS 96 (LIVEnPERF, read only: index 31 SHOW, 34 playing).
-import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=d0aa2755";
+import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=af3c6773";
 
 const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, FM6_PUT: 69, STATS: 96 };
 export const DRUM_TRACK = 3;
@@ -103,6 +103,14 @@ export class SoundEditor {
     if (first) await this.ask(C.PRESET, [fm6Engine, 0], 1500);
     const a = await this.ask(C.FM6_PUT, [0, this.t, ...packed], 1500);
     if (a[2]) throw new DeviceError("write", `FM6_PUT rc ${a[2]}`);
+  }
+  // (0.18) a catalog sound heard quickly: only the values that differ from what the track has now (base: its values
+  // after the preset, or the last sound heard), not one request per parameter
+  async hear(d, base, fresh) {
+    if (fresh) { await this.ask(C.PRESET, [d.engine, d.preset], 1500); base = (await this.dump(this.t)).p; }
+    let n = 0;
+    for (const id of soundIds(1, d.np || this.info.pcount, this.info.pe0)) if (d.p[id] !== base[id]) { await this.param(id, d.p[id]); n++; }
+    return n;
   }
   async load(d) {
     const np = d.np || this.info.pcount;
