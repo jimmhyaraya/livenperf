@@ -412,12 +412,13 @@ UI_SMALL static void lnp_graph_grv(void) /* 7.2: the groove under KNOB 1, a row 
     }
     return;
 }
-/* the PAT the track plays: "P05" (a bank pattern; "P05*" edited, not saved yet), "OWN" (the sound's own) */
+/* the PAT the track plays: "P05" (a bank pattern; "P05*" edited, not saved yet), "NEW" (recorded, into the bank at the
+ * song's save: 1.2.3) */
 UI_SMALL static void lnp_pat_name(char *b, uint32_t ti)
 {
     const lnp_patrec_t *r = arp_pref[ti] ? lnp_patrec(arp_pref[ti] - 1u) : 0;
     if (!r) {
-        str_cpy(b, arp_plen[ti] ? "OWN" : "--", 6);
+        str_cpy(b, arp_plen[ti] ? "NEW" : "--", 6);
         return;
     }
     lnp_pat_label(b, arp_pref[ti] - 1u);
@@ -585,7 +586,7 @@ UI_SMALL static void lnp_knob_pbk(uint32_t slot, int32_t steps)
         }
         for (t = 0; t < NPART; t++)
             if (arp_pref[t] == lnp_pbk_sel + 1u)
-                arp_pref[t] = 0;                     /* (its notes stay on the track: the sound's own now) */
+                arp_pref[t] = 0, arp_plen[t] = 0;    /* (1.2.3: no pattern now, not stored again at the song's save) */
         lnp_pat_label(b, lnp_pbk_sel);
         str_cpy(b + 3, " DELETED", 9);
         ui_message(b);
@@ -1921,7 +1922,7 @@ UI_SMALL static void lnp_knob_pat(uint32_t slot, int32_t steps) /* REC on / off,
         ui_message(slot == 4u ? "NOTHING TO UNDO" : "PAT EMPTY");   /* (said, not silent: Jim J4) */
     } else if (slot == 1u) {                         /* MODE: PAT / OFF (KNOB 2; KNOB 4 is ACTION) */
         TSEL->p[P_AMODE] = (int16_t)(steps > 0 ? AM_PAT : AM_OFF);
-    } else if (slot == 2u) {                         /* (0.9, Jim) BANK: OWN (the sound's), P01.. the bank's, heard */
+    } else if (slot == 2u) {                         /* (0.9, Jim) BANK: none (1.2.3; was OWN), P01.. the bank's, heard */
         int32_t at = arp_pref[ti] && lnp_patrec(arp_pref[ti] - 1u) ? (int32_t)arp_pref[ti] : 0, d = steps > 0 ? 1 : -1;
         const lnp_patrec_t *r = 0;
         for (at += d; at > 0 && at <= (int32_t)LNP_NPAT && !(r = lnp_patrec((uint32_t)at - 1u)); at += d)
@@ -1929,13 +1930,9 @@ UI_SMALL static void lnp_knob_pat(uint32_t slot, int32_t steps) /* REC on / off,
         arp_prec = 0;
         if (r) {
             lnp_pat_load(ti, r->ev, r->len, (uint32_t)at);
-        } else if (at <= 0) {                        /* OWN: the sound's own first 16, as the song has them */
-            uint32_t n = lnp_tsnd[ti];
-            if (lnp_cur != LNP_NONE && n < LNP_SND)
-                lnp_pat_load(ti, lnp_song(lnp_cur)->pat[n], lnp_song(lnp_cur)->plen[n] <= LNP_PAT16 ?
-                             lnp_song(lnp_cur)->plen[n] : 0u, 0u);
-            else
-                arp_pref[ti] = 0;
+        } else if (at <= 0 && arp_pref[ti]) {        /* (1.2.3) before P01: no pattern (one recorded, not banked yet,
+                                                          * stays: BANK only leaves a bank's) */
+            lnp_pat_load(ti, 0, 0u, 0u);
         }
     }
     arp_pgen++;

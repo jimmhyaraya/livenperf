@@ -419,17 +419,16 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
     }
 }
 
-/* 6.3: track t's PAT notes -> song s's sound n, and back (a v1 song, or no sound: none). 0.9: the bank pattern the
- * track plays (arp_pref, lnp_pat_commit first) and its first 16 */
+/* 6.3: track t's PAT -> song s's sound n, and back (a v1 song, or no sound: none). (1.2.3, Jim 2026-12-13) a sound
+ * only points at a bank pattern (pref, lnp_pat_commit first), or at none: the song keeps no notes (pat[] / plen[]
+ * written 0, never read; an older song's own: dropped, Jim) */
 UI_SMALL static void lnp_pat_from(lnp_song_t *s, uint32_t n, uint32_t t)
 {
     if (n >= LNP_SND)
         return;
     memset(s->pat[n], 0, LNP_PAT16);
-    s->plen[n] = t < NPART ? (uint8_t)(arp_plen[t] <= LNP_PAT16 ? arp_plen[t] : LNP_PAT16) : 0u;
+    s->plen[n] = 0;
     s->pref[n] = t < NPART && arp_plen[t] && arp_pref[t] <= LNP_NPAT ? arp_pref[t] : 0u;
-    if (s->plen[n])
-        memcpy(s->pat[n], arp_pat[t], s->plen[n]);
 }
 UI_SMALL static void lnp_pat_load(uint32_t t, const uint8_t *ev, uint32_t len, uint32_t pref)
 {
@@ -446,12 +445,12 @@ UI_SMALL static void lnp_pat_load(uint32_t t, const uint8_t *ev, uint32_t len, u
 }
 UI_SMALL static void lnp_pat_to(uint32_t t, const lnp_song_t *s, uint32_t n)
 {
-    uint32_t len = s->ver == LNP_VER && n < LNP_SND && s->plen[n] <= LNP_PAT16 ? s->plen[n] : 0u;
-    const lnp_patrec_t *r = len && s->pref[n] ? lnp_patrec(s->pref[n] - 1u) : 0;
+    const lnp_patrec_t *r = s->ver == LNP_VER && n < LNP_SND && s->pref[n] && s->pref[n] <= LNP_NPAT ?
+                            lnp_patrec(s->pref[n] - 1u) : 0;
     if (r)
-        lnp_pat_load(t, r->ev, r->len, s->pref[n]);     /* (0.9: the bank's; deleted: the sound's own 16) */
+        lnp_pat_load(t, r->ev, r->len, s->pref[n]);     /* (the bank's; deleted, or none: no pattern) */
     else
-        lnp_pat_load(t, s->pat[n], len, 0u);
+        lnp_pat_load(t, 0, 0u, 0u);
 }
 /* (0.9) the songs' sounds that play bank slot (but song k's sound n), and the tracks now (but track t) */
 UI_SMALL static uint32_t lnp_pat_refs(uint32_t slot, uint32_t k, uint32_t n, uint32_t t)
@@ -461,7 +460,7 @@ UI_SMALL static uint32_t lnp_pat_refs(uint32_t slot, uint32_t k, uint32_t n, uin
         const lnp_song_t *s = lnp_song(j);
         if (lnp_used(j) && s->ver == LNP_VER)
             for (i = 0; i < LNP_SND; i++)
-                c += s->pref[i] == slot + 1u && s->plen[i] && (j != k || i != n);
+                c += s->pref[i] == slot + 1u && (j != k || i != n);   /* (1.2.3: pref alone) */
     }
     for (i = 0; i < NPART; i++)
         c += i != t && arp_pref[i] == slot + 1u && arp_plen[i];
@@ -503,8 +502,9 @@ UI_SMALL static int lnp_pat_put(uint32_t slot, const uint8_t *ev, uint32_t len)
     lnp_pbank_find();
     return rc;
 }
-/* (0.9, Jim 2026-12-08) before track t's sound is stored as song k's sound n: a PAT longer than 16, or a bank pattern
- * edited, into the bank (the same slot if nothing else plays it, else a new one: said); arp_pref then says which */
+/* (0.9, Jim 2026-12-08) before track t's sound is stored as song k's sound n: a PAT not in the bank (1.2.3: any length,
+ * the song keeps none), or a bank pattern edited, into the bank (the same slot if nothing else plays it, else a new
+ * one: said); arp_pref then says which (0: the bank full, the sound without one) */
 UI_SMALL static void lnp_pat_commit(uint32_t t, uint32_t k, uint32_t n)
 {
     uint32_t len, p, slot;
@@ -523,7 +523,7 @@ UI_SMALL static void lnp_pat_commit(uint32_t t, uint32_t k, uint32_t n)
     slot = r && !lnp_pat_refs(p - 1u, k, n, t) ? p - 1u : lnp_pat_free();
     if (slot >= LNP_NPAT || lnp_pat_put(slot, arp_pat[t], len)) {
         arp_pref[t] = 0;
-        str_cpy(lnp_pmsg, slot >= LNP_NPAT ? "PATTERNS FULL: 16 KEPT" : "PATTERN NOT SAVED", sizeof lnp_pmsg);
+        str_cpy(lnp_pmsg, slot >= LNP_NPAT ? "PATTERNS FULL: NOT KEPT" : "PATTERN NOT SAVED", sizeof lnp_pmsg);
         return;
     }
     arp_pref[t] = (uint8_t)(slot + 1u);
@@ -544,7 +544,7 @@ UI_SMALL static int lnp_pats_unsaved(void)               /* a PAT the song's sav
     for (t = 0; t < NPART; t++) {
         len = arp_plen[t] <= ARP_PATN ? arp_plen[t] : ARP_PATN;
         r = arp_pref[t] ? lnp_patrec(arp_pref[t] - 1u) : 0;
-        if (lnp_tsnd[t] < LNP_SND && len && (r ? r->len != len || memcmp(r->ev, arp_pat[t], len) : len > LNP_PAT16))
+        if (lnp_tsnd[t] < LNP_SND && len && (!r || r->len != len || memcmp(r->ev, arp_pat[t], len)))
             return 1;
     }
     return 0;

@@ -1972,8 +1972,15 @@ int main(void)
             CHECK(lnp_unsaved(), "PAT notes changed: the song unsaved");
             lnp_put(12, 1);
             s12 = lnp_song(12);
-            CHECK(s12->ver == LNP_VER && s12->plen[4] == 2u && s12->pat[4][1] == 71u && s12->plen[0] == 0u,
-                  "the song: sound 5 keeps its 2 PAT notes, sound 1 none (%u %u)", s12->plen[4], s12->plen[0]);
+            {                                            /* (1.2.3, Jim 2026-12-13) the song keeps no notes: the bank's */
+                const lnp_patrec_t *pr = s12->pref[4] ? lnp_patrec(s12->pref[4] - 1u) : 0;
+                uint32_t z = 0, j;
+                for (j = 0; j < LNP_PAT16; j++)
+                    z |= s12->pat[4][j];
+                CHECK(s12->ver == LNP_VER && pr && pr->len == 2u && pr->ev[1] == 71u && !s12->plen[4] && !z && !s12->pref[0],
+                      "the song: sound 5 points at a bank pattern of its 2 notes (P%02u), none kept in the song; sound 1 "
+                      "none", s12->pref[4]);
+            }
             lnp_scene_step(-1);
             CHECK(arp_plen[0] == 0u, "scene 1: sound 1 on track 1, its (no) notes");
             lnp_scene_step(1);
@@ -1987,6 +1994,14 @@ int main(void)
             CHECK(arp_plen[0] == 0u, "ARP PAT: CLEAR (twice)");
             trk[0].p[P_AMODE] = 0;
             lnp_put(12, 1);
+            CHECK(!lnp_song(12)->pref[4], "CLEAR saved: sound 5 without a pattern");
+            {                                            /* (1.2.3, Jim: an older song's own notes dropped, no move) */
+                lnp_song_t *w = (lnp_song_t *)lnp_song(12);   /* (the host's flash is RAM: as 1.2.2 left it) */
+                w->pat[4][0] = 60, w->pat[4][1] = 64, w->plen[4] = 2, w->pref[4] = 0;
+                lnp_load_now(12);
+                lnp_scene_step(1);
+                CHECK(arp_plen[0] == 0u, "its own notes: not played (dropped, Jim)");
+            }
             lnp_scene_step(-1);
         }
         {                                                /* 7.2: a user groove, from the drum steps */
