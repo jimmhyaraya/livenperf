@@ -3,7 +3,7 @@
 // browser decodes), mono, 22,050 Hz, peak-normalised, IMA ADPCM, the slot's header (eng_sample.c smp_user_hdr_t).
 // Taken from the SLOOP editor (web/editor.html, GPL-3.0, Leo Kuroshita / Felucca): imaEncode, parseWav, resample,
 // normalize, rootFromName, buildSlot. GPL only (not the dual-licensed core).
-import { crc32 } from "./proto.js?v=c021665a";
+import { crc32 } from "./proto.js?v=e6ef6fce";
 export const SMP = { SLOT_SIZE: 0x14000, DATA_OFF: 512, RATE: 22050, HDR_LEN: 32 + 16 * 28, MAX_ZONES: 16 };
 SMP.MAX_DATA = SMP.SLOT_SIZE - SMP.DATA_OFF;
 const IMA_STEP = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88,
@@ -231,7 +231,7 @@ export async function decodeAudio(buf) {
 export const SLOT_SAMPLES = 2 * (SMP.SLOT_SIZE - SMP.DATA_OFF);
 // (LIVEnPERF 0.9, eng_sample.c SMP_USER_LEN) a slot's bytes: the FM-1's USR3 (k 2) is 4 KiB shorter (its last sector
 // holds the pattern bank's copy B); the SMK-37 (board 1) unchanged. The editor keeps to it on every FM-1 firmware
-export const slotLen = (k, board = 0) => (board !== 1 && k === 2 ? SMP.SLOT_SIZE - 0x1000 : SMP.SLOT_SIZE);
+export const slotLen = (k, board = 0) => ((board !== 1 && k === 2) || (board === 1 && k === 1) ? SMP.SLOT_SIZE - 0x1000 : SMP.SLOT_SIZE);   // (76 KiB: FM-1 USR3, 1.4 SMK USR2 0xEB000-0xFDFFF)
 export const slotSamples = (k = 0, board = 0) => 2 * (slotLen(k, board) - SMP.DATA_OFF);
 export const slotSeconds = (k = 0, board = 0) => slotSamples(k, board) / SMP.RATE;
 // x (mono float at SMP.RATE) -> the slot image proto.smpWrite sends: header (480 B), 32 B 0xFF, the data at 512.

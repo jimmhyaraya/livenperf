@@ -231,7 +231,7 @@ export async function decodeAudio(buf) {
 export const SLOT_SAMPLES = 2 * (SMP.SLOT_SIZE - SMP.DATA_OFF);
 // (LIVEnPERF 0.9, eng_sample.c SMP_USER_LEN) a slot's bytes: the FM-1's USR3 (k 2) is 4 KiB shorter (its last sector
 // holds the pattern bank's copy B); the SMK-37 (board 1) unchanged. The editor keeps to it on every FM-1 firmware
-export const slotLen = (k, board = 0) => (board !== 1 && k === 2 ? SMP.SLOT_SIZE - 0x1000 : SMP.SLOT_SIZE);
+export const slotLen = (k, board = 0) => ((board !== 1 && k === 2) || (board === 1 && k === 1) ? SMP.SLOT_SIZE - 0x1000 : SMP.SLOT_SIZE);   // (76 KiB: FM-1 USR3, 1.4 SMK USR2 0xEB000-0xFDFFF)
 export const slotSamples = (k = 0, board = 0) => 2 * (slotLen(k, board) - SMP.DATA_OFF);
 export const slotSeconds = (k = 0, board = 0) => slotSamples(k, board) / SMP.RATE;
 // x (mono float at SMP.RATE) -> the slot image proto.smpWrite sends: header (480 B), 32 B 0xFF, the data at 512.

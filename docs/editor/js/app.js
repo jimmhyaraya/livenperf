@@ -1,29 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=c021665a";
-import { Store } from "./store.js?v=c021665a";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=c021665a";
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=c021665a";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=c021665a";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=c021665a";
-import * as PT from "./transport.js?v=c021665a";
-import * as PG from "./patgrid.js?v=c021665a";
-import * as BK from "./backup.js?v=c021665a";
-import { USER_KINDS } from "./soundfile.js?v=c021665a";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=c021665a";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=c021665a";
-import * as EX from "./examples.js?v=c021665a";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=c021665a";
-import { FM6 } from "./fm6.js?v=c021665a";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=c021665a";
+import { STR } from "./i18n.js?v=e6ef6fce";
+import { Store } from "./store.js?v=e6ef6fce";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=e6ef6fce";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=e6ef6fce";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=e6ef6fce";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=e6ef6fce";
+import * as PT from "./transport.js?v=e6ef6fce";
+import * as PG from "./patgrid.js?v=e6ef6fce";
+import * as BK from "./backup.js?v=e6ef6fce";
+import { USER_KINDS } from "./soundfile.js?v=e6ef6fce";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=e6ef6fce";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=e6ef6fce";
+import * as EX from "./examples.js?v=e6ef6fce";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=e6ef6fce";
+import { FM6 } from "./fm6.js?v=e6ef6fce";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=e6ef6fce";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=c021665a";
-import * as VZ from "./viz.js?v=c021665a";
-import { KINDS, kindOfPreset } from "./kinds.js?v=c021665a";
-import { Community, NOTES_MAX } from "./community.js?v=c021665a";
+import { SoundEditor, groupsFor } from "./sound.js?v=e6ef6fce";
+import * as VZ from "./viz.js?v=e6ef6fce";
+import { KINDS, kindOfPreset } from "./kinds.js?v=e6ef6fce";
+import { Community, NOTES_MAX } from "./community.js?v=e6ef6fce";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.21.2";
+export const EDITOR_VERSION = "0.21.3";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1897,7 +1897,7 @@ function libraryTab() {
       rows.length ? h("table", { class: "snd" }, h("tbody", {}, rows)) : h("p", { class: "note" }, T(used ? "noMatch" : "usersNone")),
       h("p", { class: "note" }, T("usersFree", { n: users.lay.slots - used }))),
     h("section", { class: "card" }, h("h2", {}, T("smpTitle")),
-      h("p", { class: "note" }, T("smpNote", { s: slotSeconds().toFixed(1), n: lib.smp.length }) + (st.info.board !== 1 && lib.smp.length > 2 ? " " + T("smpUsr3", { s: slotSeconds(2, 0).toFixed(1) }) : "")),
+      h("p", { class: "note" }, T("smpNote", { s: slotSeconds().toFixed(1), n: lib.smp.length }) + (st.info.board !== 1 && lib.smp.length > 2 ? " " + T("smpUsr3", { s: slotSeconds(2, 0).toFixed(1) }) : st.info.board === 1 && lib.smp.length > 1 ? " " + T("smpUsr2", { s: slotSeconds(1, 1).toFixed(1) }) : "")),
       h("label", { class: "f row" }, h("input", { type: "checkbox", checked: smpLoop, onchange: (e) => { smpLoop = e.target.checked; } }), h("span", {}, T("smpLoop"))),
       h("table", { class: "snd" }, h("tbody", {}, smpRows))),
     examplesCard(),

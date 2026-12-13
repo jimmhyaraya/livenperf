@@ -3,9 +3,9 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=c021665a";
-import { UP3, encodeUpBank3 } from "./soundfile.js?v=c021665a";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, songUnpack } from "./format.js?v=c021665a";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=e6ef6fce";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=e6ef6fce";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, songUnpack } from "./format.js?v=e6ef6fce";
 
 const NENG = 12, PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0)
 const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
@@ -225,7 +225,7 @@ export function makeMockDevice(opts = {}) {
         reply(f.cmd, [k, rc]); return;
       }
       case CMD.SMP_INFO: {                                         // (with Core's capacity bytes: FM-1 80/80/76/0, SMK 80/0/0/0)
-        const caps = opts.board === 1 ? [80, opts.s3 ? 80 : 0, 0, 0] : [80, 80, 76, 0], s = (t) => [...Array.from(t, (c) => c.charCodeAt(0) & 127), 0];
+        const caps = opts.board === 1 ? [80, opts.s3 ? 76 : 0, 0, 0] : [80, 80, 76, 0], s = (t) => [...Array.from(t, (c) => c.charCodeAt(0) & 127), 0];
         const per = [0, 1, 2, 3].flatMap((k) => {
           const o = objs.get(32 + k);
           if (!o || o.length < 512 || !caps[k]) return [0, 0, 0];
@@ -236,7 +236,7 @@ export function makeMockDevice(opts = {}) {
       }
       case CMD.SMP_WRITE: {
         const k = r.b(), a1 = r.b(), a2 = r.b(), a3 = r.b(), off = a1 | (a2 << 7) | (a3 << 14), data = unpack7(f.a.slice(r.i));
-        const len = opts.board !== 1 && k === 2 ? 0x13000 : 0x14000;   // (0.9 SMP_USER_LEN: the FM-1's USR3 4 KiB shorter)
+        const len = (opts.board !== 1 && k === 2) || (opts.board === 1 && k === 1) ? 0x13000 : 0x14000;   // (0.9 SMP_USER_LEN: the FM-1's USR3 4 KiB shorter)
         const rc = off < 512 || (off & 255) || !data.length || off + data.length > len ? 1 : !dev.smp || dev.smp.k !== k ? 4 : dev.playing || dev.show ? (dev.smp = null, 4) : 0;
         if (!rc) { dev.smp.data.set(data, off - 512); dev.smp.max = Math.max(dev.smp.max, off - 512 + data.length); }
         reply(CMD.SMP_WRITE, [k, a1, a2, a3, rc]); return;
