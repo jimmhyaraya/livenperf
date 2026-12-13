@@ -179,6 +179,8 @@ UI_SMALL static const char *lnp_bw(const char *s)
 }
 UI_SMALL static int lnp_on_draw_graph(void)
 {
+    if (!LNP_SEQ_UI && !ui.home && lnp_usub_on() == 1u)   /* (1.4) USER's SEND TO: what goes where, always */
+        return lnp_lib_box();
     if (!LNP_SEQ_UI && lnp_lconf) {                      /* LIBRARY's question (0.7); another page: forgotten */
         if (!ui.home && (cur_page()->graph == GR_BROWSE || (cur_page()->graph == GR_USER && !lnp_urn_on())))
             return lnp_lib_box();
@@ -248,23 +250,15 @@ UI_SMALL static int lnp_on_user_cols(void)          /* USER: KNOB 4 ACTION, SAVE
 {
     if (LNP_SEQ_UI)
         return 0;
-    if (lnp_urn_on())                               /* (1.0) USER > NAME: POS, CHAR */
-        lnp_urn_cols();
     lnp_act_cols(1);
-    if (!lnp_urn_on()) {
-        lnp_lib_col();                              /* (1.1) KNOB 3: TO, where */
-        if (!up_used(ui.uslot) && !is_drum(TSEL))  /* (1.1) KNOB 2: NEW SOUND's engine, on an empty slot */
-            draw_column(1, "NEW", ENGINES[lnp_new_eng()]->name, "", VAL(1u), -1, engine_icon(ENGINES[lnp_new_eng()]->name));
-        else
-            draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
-    }
+    lnp_user_cols();                                /* (1.4: the filters; NAME, SEND TO, NEW: lnp_pages.c) */
     return 1;
 }
-UI_SMALL static int lnp_on_user_graph(void)         /* (1.0) USER > NAME: the name under edit in place of the list */
+UI_SMALL static int lnp_on_user_graph(void)         /* (1.4) USER's list, filtered; NAME, NEW (lnp_pages.c) */
 {
-    if (LNP_SEQ_UI || !lnp_urn_on())
+    if (LNP_SEQ_UI)
         return 0;
-    lnp_urn_graph();
+    lnp_user_graph();
     return 1;
 }
 UI_SMALL static int lnp_glo_page(void)                   /* a GLO page shown (not HOME, the menu): its title in the */

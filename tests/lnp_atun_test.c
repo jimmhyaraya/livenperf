@@ -41,6 +41,30 @@ static void to_dest(uint32_t n)                         /* KNOB 4 until LIBRARY'
         knob4(lnp_ldst() < n ? 1 : -1);
 }
 
+static void k1_to(uint32_t k)                            /* (1.4) USER: KNOB 1 until slot k (the slots shown) */
+{
+    uint32_t i;
+    for (i = 0; i < 400u && ui.uslot != k; i++) {
+        encs[panel.enc[EN_K1]] += ui.uslot < k ? 1 : -1;
+        frames(3);
+    }
+}
+static void act_to(uint32_t a)                          /* KNOB 4 until action a */
+{
+    uint32_t i;
+    for (i = 0; i < 20u && lnp_act != a; i++)
+        knob4(lnp_act < a ? 1 : -1);
+}
+static void dest1(uint32_t n)                           /* (1.4) SEND TO: KNOB 1 until the destination is n */
+{
+    uint32_t i;
+    for (i = 0; i < 300u && lnp_ldst() != n; i++) {
+        encs[panel.enc[EN_K1]] += lnp_ldst() < n ? 1 : -1;
+        frames(2);
+    }
+}
+static uint32_t first_free(void) { uint32_t k = 0; while (k < UP_SLOTS && up_used(k)) k++; return k; }
+static void to_user(void) { go_home(); frames(3); hold_edit(1100); encs[panel.enc[EN_SELECT]] += 1; frames(3); }
 int main(void)
 {
     const lnp_song_t *s;
@@ -249,7 +273,7 @@ int main(void)
         press(B_SAVE);
         CHECK(lnp_urn == u + 1u && lnp_urn_on() && !strncmp(lnp_urn_nm, nm0, strlen(nm0)), "SAVE: the name under edit (%s)",
               lnp_urn_nm);
-        encs[panel.enc[EN_K1]] += 5;                     /* (KNOB 1 stays on the slot) */
+        encs[panel.enc[EN_K1]] += 5;                     /* (KNOB 1 stays on the slot; 1.4: the kind) */
         encs[panel.enc[EN_K3]] += 1;                     /* the first letter one on */
         frames(3);
         CHECK(ui.uslot == u && lnp_urn_nm[0] == lnp_char_step(nm0[0], 1), "KNOB 3: the letter (%s), KNOB 1 still U%02u",
@@ -304,6 +328,131 @@ int main(void)
         encs[panel.enc[EN_K1]] += 1;
         frames(3);
         CHECK(preset_pos(&tot) < tot, "ALL: KNOB 1 walks the whole list");
+        go_home();
+        frames(3);
+    }
+
+    /* (1.4, Jim 2026-12-13) USER: KNOB 2 the kind, KNOB 3 the engine filter the list (and the first free slot, to save
+     * into); EDIT on that free slot under an engine filter: a NEW sound of it; under ALL, the NEW screen (KNOB 1 the
+     * engine, HOME back); TO opens SEND TO (KNOB 1 where, SAVE sends, a taken place SAVE again, HOME NOT SENT); NAME's
+     * KNOB 1 the kind; ERASE erases (did nothing from 1.1 to 1.3: KNOB 3 moved TO's place instead) */
+    {
+        uint32_t a = UP_SLOTS - 3u, b = UP_SLOTS - 2u, e, i, ff, ff2, ok = 1, seen = 0, e0, e1;
+        up_crec_t r;
+        char nm[16], nm2[16];
+        r = *up_crec(0);
+        e = r.engine;
+        r.kind = 8;                                      /* FX */
+        memset(r.name, 0, sizeof r.name);
+        memcpy(r.name, "FX ONE", 6);
+        CHECK(!up_putc(a, &r), "U%u stored", (unsigned)a + 1u);
+        memcpy(r.name, "FX TWO", 6);
+        CHECK(!up_putc(b, &r), "U%u stored", (unsigned)b + 1u);
+        ff = first_free();
+        to_user();
+        CHECK(cur_page()->graph == GR_USER && !lnp_uf_k && !lnp_uf_e, "USER, filters on ALL (%u %u)", lnp_uf_k, lnp_uf_e);
+        encs[panel.enc[EN_K2]] += 9;                     /* ALL, ----, BASS .. FX */
+        frames(3);
+        CHECK(lnp_uf_k == 9u, "KNOB 2: FX (%u)", lnp_uf_k);
+        for (i = 0; i < NENGINES + 1u && lnp_uf_e != e + 1u; i++) {
+            encs[panel.enc[EN_K3]] += 1;
+            frames(3);
+        }
+        CHECK(lnp_uf_e == e + 1u, "KNOB 3: the engine %s (%u)", ENGINES[e]->name, lnp_uf_e);
+        for (i = 0; i < 24u; i++) {
+            const up_crec_t *c = up_crec(ui.uslot);
+            encs[panel.enc[EN_K1]] += i < 12u ? 1 : -1;
+            frames(3);
+            c = up_crec(ui.uslot);
+            ok &= up_used(ui.uslot) ? c->kind == 8u && c->engine == e : ui.uslot == ff;
+            seen |= (ui.uslot == a) | (ui.uslot == b) << 1 | (ui.uslot == ff) << 2;
+        }
+        CHECK(ok && seen == 7u, "KNOB 1: only FX of %s, and the first free (seen %u)", ENGINES[e]->name, seen);
+        /* EDIT on the free slot: a NEW sound of the filter's engine */
+        k1_to(ff);
+        act_to(0);
+        press(B_SAVE);
+        CHECK(cur_page()->fam == FAM_EDIT && TSEL->eng_req == e && lnp_uedit == ff + 1u,
+              "EDIT on U%u, engine filter: NEW %s (fam %u, eng %u)", (unsigned)ff + 1u, ENGINES[e]->name,
+              cur_page()->fam, TSEL->eng_req);
+        press(B_HOME);
+        CHECK(cur_page()->graph == GR_USER && !up_used(ff), "HOME: USER, nothing stored (%u)", cur_page()->graph);
+        /* SEND TO */
+        k1_to(a);
+        act_to(5);
+        press(B_SAVE);
+        CHECK(lnp_usub_on() == 1u && cur_page()->graph == GR_USER, "TO, SAVE: SEND TO (%u)", lnp_usub);
+        encs[panel.enc[EN_K2]] += 1;
+        encs[panel.enc[EN_K3]] += 1;
+        frames(3);
+        CHECK(lnp_uf_k == 9u && lnp_uf_e == e + 1u && lnp_usub_on() == 1u, "SEND TO: KNOB 2, 3 do nothing");
+        press(B_HOME);
+        CHECK(!lnp_usub && !strcmp(ui.msg, "NOT SENT") && cur_page()->graph == GR_USER, "HOME: %s, USER", ui.msg);
+        act_to(5);
+        press(B_SAVE);
+        dest1(LNP_LDST_USER + ff);
+        CHECK(lnp_ldst() == LNP_LDST_USER + ff, "KNOB 1: U%u (%u)", (unsigned)ff + 1u, (unsigned)lnp_ldst());
+        press(B_SAVE);                                   /* (free: at once) */
+        up_name(a, nm);
+        up_name(ff, nm2);
+        CHECK(!lnp_usub && up_used(ff) && up_kind(ff) == 8u && !strcmp(nm, nm2), "SAVE once: sent to the free U%u (%s, %s)",
+              (unsigned)ff + 1u, nm2, ui.msg);
+        to_user();
+        k1_to(a);
+        act_to(5);
+        press(B_SAVE);
+        dest1(2);                                        /* SONG 3, taken */
+        press(B_SAVE);
+        CHECK(lnp_usub_on() == 1u && lnp_lconf, "a taken place: SAVE asks again (%s)", ui.msg);
+        press(B_SAVE);
+        CHECK(!lnp_usub && lnp_su(&lnp_song(0)->snd[2]) == a + 1u, "SAVE again: SONG 3 plays U%u (%s)", (unsigned)a + 1u,
+              ui.msg);
+        /* NEW under ALL: its screen */
+        to_user();
+        encs[panel.enc[EN_K2]] -= 9;
+        frames(3);
+        for (i = 0; i < NENGINES + 1u && lnp_uf_e; i++) {
+            encs[panel.enc[EN_K3]] += 1;
+            frames(3);
+        }
+        CHECK(!lnp_uf_k && !lnp_uf_e, "KNOB 2, 3 back on ALL (%u %u)", lnp_uf_k, lnp_uf_e);
+        ff2 = first_free();
+        k1_to(ff2);
+        act_to(0);
+        press(B_SAVE);
+        CHECK(lnp_usub_on() == 2u && cur_page()->graph == GR_USER, "ALL, EDIT on U%u: the NEW screen (%u)",
+              (unsigned)ff2 + 1u, lnp_usub);
+        press(B_HOME);
+        CHECK(!lnp_usub && !strcmp(ui.msg, "NO NEW SOUND") && cur_page()->graph == GR_USER, "HOME: %s", ui.msg);
+        act_to(0);
+        press(B_SAVE);
+        e0 = lnp_new_eng();
+        encs[panel.enc[EN_K1]] += 1;
+        frames(3);
+        e1 = lnp_new_eng();
+        CHECK(lnp_usub_on() == 2u && e1 != e0 && ui.uslot == ff2, "KNOB 1: the engine (%s), the slot kept",
+              ENGINES[e1]->name);
+        press(B_SAVE);
+        CHECK(cur_page()->fam == FAM_EDIT && TSEL->eng_req == e1 && lnp_uedit == ff2 + 1u, "SAVE: NEW %s in U%u (eng %u)",
+              ENGINES[e1]->name, (unsigned)ff2 + 1u, TSEL->eng_req);
+        press(B_HOME);
+        /* NAME: KNOB 1 the kind */
+        k1_to(b);
+        act_to(3);
+        press(B_SAVE);
+        CHECK(lnp_urn_on() && lnp_urn_k == 8u, "NAME: its kind FX (%u)", lnp_urn_k);
+        encs[panel.enc[EN_K1]] -= 1;
+        frames(3);
+        CHECK(lnp_urn_k == 7u && ui.uslot == b, "KNOB 1: STAB (%u)", lnp_urn_k);
+        press(B_SAVE);
+        CHECK(!strcmp(ui.msg, "NAME SAVED") && up_kind(b) == 7u, "SAVE: kind STAB stored (%s, %u)", ui.msg, up_kind(b));
+        /* ERASE */
+        act_to(4);
+        press(B_SAVE);
+        CHECK(up_used(b), "ERASE, SAVE once: asks (%s)", ui.msg);
+        press(B_SAVE);
+        CHECK(!up_used(b) && up_used(a), "SAVE again: U%u erased (%s), U%u kept", (unsigned)b + 1u, ui.msg,
+              (unsigned)a + 1u);
         go_home();
         frames(3);
     }
