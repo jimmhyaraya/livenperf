@@ -399,11 +399,71 @@ function soundsCard(s) {
     h("h2", {}, T("sounds"), h("span", { class: "note" }, ` ${LNP.SND + (refs ? LNP.NREF : 0) - nFree}/${LNP.SND + (refs ? LNP.NREF : 0)}`), h("span", { class: "sp" }),
       h("button", { class: "small", title: T("tipNewSound"), disabled: !dev || free < 0, onclick: () => add(1) }, "+ " + T("newSound")),
       hasDrums ? null : h("button", { class: "small", title: T("tipNewDrums"), disabled: !dev || free < 0, onclick: () => add(2) }, "+ " + T("newDrums")),
-      soundFilePicker(T("importSound"), (f) => importToSong(s, f), free < 0, T("tipImportSong"))),
+      soundFilePicker(T("importSound"), (f) => importToSong(s, f), free < 0, T("tipImportSong")),
+      h("button", { class: "small", title: T("tipCopySnd"), disabled: st.songs.filter((x) => x && x.used).length < 2, onclick: () => { cp = cp && cp.slot === s.slot ? null : { slot: s.slot, places: new Set(Array.from({ length: LNP.SND + (refs ? LNP.NREF : 0) }, (_, i) => i)), songs: new Set(), mode: "replace", tracks: false }; render(); } }, T("copySnd"))),
+    cp && cp.slot === s.slot ? copyPanel(s) : null,
     h("p", { class: "note" }, T(dev ? (refs ? "soundsNote16" : noParts() ? "soundsNote11" : "soundsNote") : "soundsNoteOff")),
     h("table", { class: "snd" }, h("tbody", {}, rows)),
     pick && pick.slot === s.slot ? soundPicker(s) : null,
     sed && sed.slot === s.slot ? soundEditor(s) : null);
+}
+// (0.17, Jim: "¿puedo usar el mismo set de sonidos para todas mis canciones?") song s's sounds, the places ticked, into
+// the songs ticked: replace (the same as s, an empty place too) or fill only their empty places. Optionally which sound
+// each track plays when the song loads (no parts: its one scene). Nothing is sent until Send
+let cp = null;                                         // {slot, places: Set, songs: Set, mode, tracks}
+function copyPanel(s) {
+  const nPl = LNP.SND + (s.ver === LNP.VER ? LNP.NREF : 0), others = st.songs.map((x, j) => [x, j]).filter(([x, j]) => x && x.used && j !== s.slot);
+  const label = (k) => (k < LNP.SND ? (s.snd[k].kind ? s.snd[k].name || engName(s.snd[k]) : T("empty")) : s.ref[k - LNP.SND].kind ? refInfo(s.ref[k - LNP.SND]).name : T("empty"));
+  const box = (set, v, text) => h("label", { class: "chk" }, h("input", { type: "checkbox", checked: set.has(v), onchange: (e) => { e.target.checked ? set.add(v) : set.delete(v); render(); } }), h("span", {}, text));
+  const all = (set, vals, on) => h("button", { class: "small ghost", onclick: () => { vals.forEach((v) => (on ? set.add(v) : set.delete(v))); render(); } }, T(on ? "tickAll" : "untickAll"));
+  const places = Array.from({ length: nPl }, (_, k) => k);
+  return h("section", { class: "spick cpanel" },
+    h("div", { class: "row" }, h("b", {}, T("copyTitle", { name: s.name || slotLabel(s.slot) })), h("span", { class: "sp" }), h("button", { class: "small", onclick: () => { cp = null; render(); } }, T("close"))),
+    h("p", { class: "note" }, T("copyPlaces")), h("div", { class: "row" }, all(cp.places, places, true), all(cp.places, places, false)),
+    h("div", { class: "chks" }, places.map((k) => box(cp.places, k, `${k + 1} ${label(k)}`))),
+    h("p", { class: "note" }, T("copySongs")), h("div", { class: "row" }, all(cp.songs, others.map(([, j]) => j), true), all(cp.songs, others.map(([, j]) => j), false)),
+    h("div", { class: "chks" }, others.map(([x, j]) => box(cp.songs, j, `${slotLabel(j)} ${x.name || ""}`))),
+    h("div", { class: "row" },
+      h("label", { class: "chk" }, h("input", { type: "radio", name: "cpm", checked: cp.mode === "replace", onchange: () => { cp.mode = "replace"; render(); } }), h("span", {}, T("copyReplace"))),
+      h("label", { class: "chk" }, h("input", { type: "radio", name: "cpm", checked: cp.mode === "empty", onchange: () => { cp.mode = "empty"; render(); } }), h("span", {}, T("copyEmpty"))),
+      noParts() ? h("label", { class: "chk" }, h("input", { type: "checkbox", checked: cp.tracks, onchange: (e) => { cp.tracks = e.target.checked; } }), h("span", {}, T("copyTracks"))) : null,
+      h("span", { class: "sp" }),
+      h("button", { class: "small primary", disabled: !cp.places.size || !cp.songs.size || !!sed, onclick: () => copyNow(s) }, T("copyGo", { n: cp.songs.size }))));
+}
+function copyNow(s) {
+  const pc = st.info ? st.info.pcount : s.np, skip = [];
+  if (st.info) songToNp(s, pc);
+  let done = 0;
+  for (const j of [...cp.songs].sort((a, b) => a - b)) {
+    const t = st.songs[j];
+    if (!t || !t.used) continue;
+    if (st.info) songToNp(t, pc);
+    const nm = t.name || slotLabel(j);
+    for (const k of [...cp.places].sort((a, b) => a - b)) {
+      if (k < LNP.SND) {
+        const d = s.snd[k], has = !!t.snd[k].kind;
+        if (cp.mode === "empty" && has) continue;
+        if (!d.kind) { if (has) { if (t.snd[k].kind === 1) silenceUses(j, k); t.snd[k] = Object.assign(blankSound(0), { kind: 0, name: "", p: new Array(LNP.UP_PMAX).fill(0) }); t.pat[k] = []; patPoint(t, k, -1); } continue; }
+        if (t.np !== s.np) { skip.push(`${nm} ${k + 1}`); continue; }
+        if (d.kind === 2 && t.snd.some((x, i) => x.kind === 2 && i !== k)) { skip.push(`${nm} ${k + 1} (${T("drums")})`); continue; }
+        t.snd[k] = structuredClone(d); t.pat[k] = (s.pat[k] || []).slice();
+        if (t.raw) t.raw[24 + k] = prefOf(s, k);
+      } else {
+        if (t.ver !== LNP.VER || !t.ref) { skip.push(`${nm} ${k + 1}`); continue; }
+        const r = s.ref[k - LNP.SND], has = !!t.ref[k - LNP.SND].kind;
+        if (cp.mode === "empty" && has) continue;
+        if (!r.kind && has) silenceUses(j, k);
+        t.ref[k - LNP.SND] = { ...r };
+      }
+    }
+    if (cp.tracks && noParts()) {
+      const a = st.setobj.scn[s.slot][0], b = st.setobj.scn[j][0];
+      b.snd = a.snd.slice(); b.drum = (b.drum & ~1) | (a.drum & 1); b.used = a.used || b.used;
+    }
+    done++;
+  }
+  cp = null; touched(); render();
+  say(T("copyOk", { n: done }) + (skip.length ? " " + T("copySkip", { list: skip.join(", ") }) : ""), skip.length ? "warn" : "ok");
 }
 // the picker: every factory preset (NAMES, per engine) and every USER sound, filtered by engine and by name
 function soundPicker(s) {

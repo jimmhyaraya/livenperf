@@ -600,3 +600,16 @@ Object.assign(STR.es, {
   flow4: "4. Tus canciones", flow4b: "una canción toca ese sonido en uno de sus 16 lugares",
   fxIsSource: "Estas voces todavía no están en el equipo: marca las que quieras y escríbelas. Cada una va a un lugar B del banco y recibe un sonido USER que la toca.",
 });
+Object.assign(STR.en, {
+  copySnd: "Copy to songs…", tipCopySnd: "Use these sounds in other songs: pick the places and the songs", copyTitle: "Copy the sounds of {name}",
+  copyPlaces: "Places to copy:", copySongs: "Into these songs:", tickAll: "All", untickAll: "None",
+  copyReplace: "Replace (an empty place empties it there too)", copyEmpty: "Only where the song has that place empty", copyTracks: "Also which sound each track plays when the song loads",
+  copyGo: "Copy into {n} song(s)", copyOk: "Copied into {n} song(s). Send writes them to the unit.", copySkip: "Left as they were: {list}.",
+});
+Object.assign(STR.es, {
+  copySnd: "Copiar a canciones…", tipCopySnd: "Usar estos sonidos en otras canciones: elige los lugares y las canciones", copyTitle: "Copiar los sonidos de {name}",
+  copyPlaces: "Lugares a copiar:", copySongs: "En estas canciones:", tickAll: "Todos", untickAll: "Ninguno",
+  copyReplace: "Reemplazar (un lugar vacío también se vacía allá)", copyEmpty: "Solo donde la canción tiene ese lugar vacío", copyTracks: "También qué sonido toca cada pista al cargar la canción",
+  copyGo: "Copiar en {n} canción(es)", copyOk: "Copiado en {n} canción(es). Enviar los escribe en el equipo.", copySkip: "Quedaron como estaban: {list}.",
+});
+

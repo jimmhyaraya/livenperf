@@ -212,3 +212,6 @@ table.snd tr.ref td.n { color: var(--label); font-style: italic; }
 .flow .box span { font-size: .85em; color: var(--label); }
 .flow .arr { align-self: center; color: var(--label); font-size: 1.3em; }
 @media (max-width: 600px) { .flow { flex-direction: column; } .flow .arr { transform: rotate(90deg); } }
+
+.cpanel .chks { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0 8px; }
+.cpanel label.chk { display: inline-flex; gap: 6px; align-items: center; font-size: .9em; }
