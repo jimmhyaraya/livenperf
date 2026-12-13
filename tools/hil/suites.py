@@ -823,6 +823,7 @@ P_VOICE, P_ITYPE, P_IMIX = 37, 53, 57    # (core.h, the same from 1.0.1 to 1.1; 
 P_AMODE, P_AHOLD, P_CHORD, P_STRUM = 17, 23, 49, 51   # (1.1: the track's ARP / chord off for the chord held: an ARP
                                                       # left on, as on the Elite 2026-12-12, played 1 voice at a time)
 TRK_DRUM = 3
+P_SLC_MODE = 68                          # (P_E4: SLICE's MODE; LOOP = 2, or ONE's slices end before the reading)
 CHORD = [48, 52, 55, 59, 60, 64, 67, 72]               # 8 notes: every voice of the part
 # (name, engine, preset, [(param, value)] after the preset): POLY forced, so each holds all 8 voices
 CPU_CASES = [
@@ -835,7 +836,7 @@ CPU_CASES = [
     ("LADDER MINI BASS", 12, 0, []), ("LADDER MINI LEAD", 12, 1, []), ("LADDER FAT BRASS", 12, 2, []),
     # (after 1.2.3, lot A: the new engines' heaviest on the host; DCO caps at 6 voices, the Juno chorus in stereo)
     ("DCO PAD (CHOR II)", 14, 0, []), ("DCO KEYS (CHOR I+II)", 14, 4, []), ("DCO PLUCK KEYS", 14, 10, []),
-    ("OPS4 FM EP", 19, 3, []), ("SLICE REVERSE", 20, 2, []), ("SLICE BREAK 16", 20, 0, []),
+    ("OPS4 FM EP", 19, 3, []), ("SLICE REVERSE", 20, 2, [(P_SLC_MODE, 2)]), ("SLICE BREAK 16", 20, 0, [(P_SLC_MODE, 2)]),
     ("WAVE CHOIR WAVE", 21, 3, []), ("WAVE VECTOR PAD", 21, 4, []), ("WAVE SLOW PWM", 21, 7, []),
     ("SUPERSAW ANTHEM", 22, 3, []), ("SUPERSAW HYPER PAD", 22, 2, []), ("DRAWBAR COMBO ORG", 7, 9, []),
 ]
