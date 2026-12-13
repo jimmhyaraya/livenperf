@@ -219,13 +219,13 @@ export function makeMockDevice(opts = {}) {
       case 69: dev.fm6put = (dev.fm6put || 0) + 1; reply(69, [f.a[0], f.a[1], f.a.length === 130 ? 0 : 1]); return;   // (FM6_PUT; the bank goes by BK_PUT)
       case CMD.SMP_BEGIN: case CMD.SMP_ERASE: {
         const k = r.b();
-        if (k >= 3 || (opts.board === 1 && k >= 1)) return;      // (SMK: USR1 only; USR4: the songs' flash; no reply, as the firmware)
+        if (k >= 3 || (opts.board === 1 && k >= (opts.s3 ? 2 : 1))) return;      // (SMK: USR1 only; USR4: the songs' flash; no reply, as the firmware)
         const rc = dev.playing ? 3 : dev.show ? 6 : 0;
         if (!rc) { objs.set(32 + k, new Uint8Array(0)); dev.smp = f.cmd === CMD.SMP_BEGIN ? { k, data: new Uint8Array(0x14000 - 512).fill(0xFF), max: 0 } : null; }
         reply(f.cmd, [k, rc]); return;
       }
       case CMD.SMP_INFO: {                                         // (with Core's capacity bytes: FM-1 80/80/76/0, SMK 80/0/0/0)
-        const caps = opts.board === 1 ? [80, 0, 0, 0] : [80, 80, 76, 0], s = (t) => [...Array.from(t, (c) => c.charCodeAt(0) & 127), 0];
+        const caps = opts.board === 1 ? [80, opts.s3 ? 80 : 0, 0, 0] : [80, 80, 76, 0], s = (t) => [...Array.from(t, (c) => c.charCodeAt(0) & 127), 0];
         const per = [0, 1, 2, 3].flatMap((k) => {
           const o = objs.get(32 + k);
           if (!o || o.length < 512 || !caps[k]) return [0, 0, 0];

@@ -23,7 +23,7 @@ import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.21.1";
+export const EDITOR_VERSION = "0.21.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -111,8 +111,9 @@ async function connect(how) {
   if (busy) return;
   busy = true; header();
   try {
-    const onLost = () => { dev = null; unitName = null; say(T("noDevice"), "err"); header(); };
+    const onLost = () => { dev = null; unitName = null; smpN = null; say(T("noDevice"), "err"); header(); };
     users = null;
+    smpN = null;
     dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4"].includes(new URLSearchParams(location.search).get("fw")), s3: new URLSearchParams(location.search).get("fw") === "1.4" });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
@@ -122,7 +123,7 @@ async function connect(how) {
   } catch (e) { dev = null; sayErr(e); }
   finally { busy = false; header(); }
 }
-function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); await fxStop(); await junoStop(); await placeStop(); if (d0) d0.close(); }); dev = null; unitName = null; fadNames = null; users = null; ex = null; say(""); render(); }
+function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); await fxStop(); await junoStop(); await placeStop(); if (d0) d0.close(); }); dev = null; unitName = null; smpN = null; fadNames = null; users = null; ex = null; say(""); render(); }
 async function read(force, keep = false) {
   if (!dev || busy) return;
   if (!force && st.dirty && !confirm(T("confirmRead"))) return;
@@ -1396,11 +1397,17 @@ async function readUsers() {
   } catch (e) { users = { err: true }; sayErr(e); }
   finally { busy = false; render(); }
 }
-const smpSlots = () => (st.info && st.info.board === 1 ? 1 : SMP_SLOTS);
+// the sample slots this unit has: by SMP_INFO's capacities (1.4 SMK-37: USR1-2, Core 6ba6295; before: USR1), else by model
+let smpN = null;
+const smpSlots = () => smpN ?? (st.info && st.info.board === 1 ? 1 : SMP_SLOTS);
+async function smpCount() {
+  if (smpN == null && dev) { try { smpN = (await EX.readSlots(dev.rq, st.info.board)).reduce((m, x) => Math.max(m, x.k + 1), 0) || null; } catch (_) {} }
+  return smpSlots();
+}
 // the user sample slots: their header only (name, length); BK objects 32.. as BK_LIST names them
 async function readSampleSlots() {
-  const items = await bkList(dev.rq), out = [];
-  for (let k = 0; k < smpSlots(); k++) {
+  const items = await bkList(dev.rq), out = [], n = await smpCount();
+  for (let k = 0; k < n; k++) {
     const it = items.find((x) => x.id === 32 + k);
     if (!it || !it.len) { out.push({ k, name: null }); continue; }
     const g = parse[CMD.BK_GET](await dev.rq(req.bkGet(32 + k, 0, 32), { timeout: 1500, retries: 2 }));
@@ -1941,7 +1948,7 @@ async function restoreNow() {
   const names = (a) => a.map((x) => objName(x.id ?? x)).join(", ");
   let text, kind;                                      // (a function: said again in the other language)
   try {
-    const r = await BK.restore(dev.rq, rs.m, keys, progress, { slots: smpSlots() });
+    const r = await BK.restore(dev.rq, rs.m, keys, progress, { slots: await smpCount() });
     text = () => {
       const parts = [T("rsOk", { list: names(r.written) || T("rsNothing") })];
       const sk = r.skipped.filter((x) => x.why === "notHere");
@@ -1984,7 +1991,7 @@ async function moveTake() {
 }
 async function moveSend() {
   if (!dev || busy || !mv) return;
-  const board = st.info.board, slots = smpSlots();
+  const board = st.info.board, slots = await smpCount();
   let dst40 = null;
   try { const it = (await bkList(dev.rq)).find((x) => x.id === LNP.OBJ_SETLIST); if (it && it.len) dst40 = await bkRead(dev.rq, it); }
   catch (e) { sayErr(e); return; }

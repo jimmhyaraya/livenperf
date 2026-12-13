@@ -3,9 +3,9 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=0aa423ed";
-import { UP3, encodeUpBank3 } from "./soundfile.js?v=0aa423ed";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, songUnpack } from "./format.js?v=0aa423ed";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=c021665a";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=c021665a";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, songUnpack } from "./format.js?v=c021665a";
 
 const NENG = 12, PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0)
 const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
@@ -219,13 +219,13 @@ export function makeMockDevice(opts = {}) {
       case 69: dev.fm6put = (dev.fm6put || 0) + 1; reply(69, [f.a[0], f.a[1], f.a.length === 130 ? 0 : 1]); return;   // (FM6_PUT; the bank goes by BK_PUT)
       case CMD.SMP_BEGIN: case CMD.SMP_ERASE: {
         const k = r.b();
-        if (k >= 3 || (opts.board === 1 && k >= 1)) return;      // (SMK: USR1 only; USR4: the songs' flash; no reply, as the firmware)
+        if (k >= 3 || (opts.board === 1 && k >= (opts.s3 ? 2 : 1))) return;      // (SMK: USR1 only; USR4: the songs' flash; no reply, as the firmware)
         const rc = dev.playing ? 3 : dev.show ? 6 : 0;
         if (!rc) { objs.set(32 + k, new Uint8Array(0)); dev.smp = f.cmd === CMD.SMP_BEGIN ? { k, data: new Uint8Array(0x14000 - 512).fill(0xFF), max: 0 } : null; }
         reply(f.cmd, [k, rc]); return;
       }
       case CMD.SMP_INFO: {                                         // (with Core's capacity bytes: FM-1 80/80/76/0, SMK 80/0/0/0)
-        const caps = opts.board === 1 ? [80, 0, 0, 0] : [80, 80, 76, 0], s = (t) => [...Array.from(t, (c) => c.charCodeAt(0) & 127), 0];
+        const caps = opts.board === 1 ? [80, opts.s3 ? 80 : 0, 0, 0] : [80, 80, 76, 0], s = (t) => [...Array.from(t, (c) => c.charCodeAt(0) & 127), 0];
         const per = [0, 1, 2, 3].flatMap((k) => {
           const o = objs.get(32 + k);
           if (!o || o.length < 512 || !caps[k]) return [0, 0, 0];
