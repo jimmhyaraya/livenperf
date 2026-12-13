@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=aab504ce";
-import { Store } from "./store.js?v=aab504ce";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=aab504ce";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=aab504ce";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=aab504ce";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=aab504ce";
-import * as PT from "./transport.js?v=aab504ce";
-import * as PG from "./patgrid.js?v=aab504ce";
-import * as BK from "./backup.js?v=aab504ce";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=aab504ce";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=aab504ce";
-import * as EX from "./examples.js?v=aab504ce";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=aab504ce";
-import { FM6 } from "./fm6.js?v=aab504ce";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=aab504ce";
+import { STR } from "./i18n.js?v=90a0ddf4";
+import { Store } from "./store.js?v=90a0ddf4";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=90a0ddf4";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=90a0ddf4";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=90a0ddf4";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=90a0ddf4";
+import * as PT from "./transport.js?v=90a0ddf4";
+import * as PG from "./patgrid.js?v=90a0ddf4";
+import * as BK from "./backup.js?v=90a0ddf4";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=90a0ddf4";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=90a0ddf4";
+import * as EX from "./examples.js?v=90a0ddf4";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=90a0ddf4";
+import { FM6 } from "./fm6.js?v=90a0ddf4";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=90a0ddf4";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=aab504ce";
-import * as VZ from "./viz.js?v=aab504ce";
-import { KINDS, kindOfPreset } from "./kinds.js?v=aab504ce";
-import { Community, NOTES_MAX } from "./community.js?v=aab504ce";
+import { SoundEditor, groupsFor } from "./sound.js?v=90a0ddf4";
+import * as VZ from "./viz.js?v=90a0ddf4";
+import { KINDS, kindOfPreset } from "./kinds.js?v=90a0ddf4";
+import { Community, NOTES_MAX } from "./community.js?v=90a0ddf4";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.19.0";
+export const EDITOR_VERSION = "0.19.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -322,7 +322,13 @@ const soundClose = () => sq(async () => {
   const x = sed;
   if (x && mixOnly() && lostEdits(x)) {
     const d = x.d, s = st.songs[x.slot];
-    if (confirm(T("mixOnlyQ"))) {
+    // (Jim 2026-12-13: edited again, it made a second USER sound) a sound the song already plays from a USER place: that
+    // place takes the changes (every song that plays it hears them); Cancel: the question for a new one, as before
+    const mine = d.user && users && users.recs && users.recs[d.user - 1];
+    if (mine && confirm(T("userUpdQ", { u: uLabel(d.user - 1), name: mine.name }))) {
+      const i = await songSoundToUser(s, x.k, d.user - 1, true);
+      if (i == null) return;
+    } else if (confirm(T("mixOnlyQ"))) {
       const i = await songSoundToUser(s, x.k);
       if (i != null) { d.user = i + 1; const r = users && users.recs[i]; if (r && r.name) d.name = cleanName(r.name, 8); touched(); }
       else return;                                       // (no USER written: the sound stays open)
@@ -1438,14 +1444,14 @@ async function importToUsers(f) {
   const w = importNotes(r, extra);
   if (await writeUsers(recs2, "importUserOk", { n: slots.length }) && w.length) say(T("importUserOk", { n: slots.length }) + " " + w.join(" "), "warn");
 }
-async function songSoundToUser(s, k, slot = null) {   // (slot: the USER place picked; none: the first free one)
+async function songSoundToUser(s, k, slot = null, update = false) {   // (slot: the USER place picked; none: the first free one; update: that place's own sound, its name kept, nothing asked)
   if (!users || users.err) await readUsers();
   if (!users || users.err) return;
   const [i] = slot != null ? [slot] : freeUsers(1);
   if (i == null) { sayK("userFull", null, "warn"); return; }
-  if (slot != null && users.recs[i] && !confirm(T("dndUserQ", { u: uLabel(i), name: users.recs[i].name, j: s.snd[k].name || engName(s.snd[k]) }))) return;
+  if (slot != null && users.recs[i] && !update && !confirm(T("dndUserQ", { u: uLabel(i), name: users.recs[i].name, j: s.snd[k].name || engName(s.snd[k]) }))) return;
   const d = s.snd[k], np = s.np || st.info.pcount;
-  const name = prompt(T("toUserName", { n: i + 1 }), upName(d.name || engName(d)));
+  const name = update && users.recs[i] ? users.recs[i].name : prompt(T("toUserName", { n: i + 1 }), upName(d.name || engName(d)));
   if (name == null) return;
   const recs2 = users.recs.slice();
   recs2[i] = { engine: d.engine, np: st.info.pcount, name: upName(name), p: mapByCount(d.p, np, st.info.pcount), seq: null };

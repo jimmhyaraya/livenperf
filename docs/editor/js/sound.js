@@ -6,13 +6,13 @@
 // FM-1 took it, so the song gets exactly what the FM-1 would have stored. Closing puts back what that track had.
 // Commands (web/EDITOR_PROTOCOL.md): INFO, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, PRESET 8, DESC 5, NAMES 10,
 // STATS 96 (LIVEnPERF, read only: index 31 SHOW, 34 playing).
-import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=aab504ce";
+import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=90a0ddf4";
 
 const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, FM6_PUT: 69, STATS: 96 };
 export const DRUM_TRACK = 3;
 // what a track keeps when a sound loads (ui.c param_kept): the key, the pattern, the chord, the track filter, STRUM,
-// VLEAD, MUTE. LEVEL and PAN are kept by a preset but a song's sound brings its own (lnp_parts.c lnp_sound_to)
-const KEPT = new Set([25, 26, 27, 28, 29, 30, 31, 32, 40, 49, 50, 51, 52]);
+// VLEAD, MUTE (not TRANS, 28: the sound's, a preset sets it; Jim 2026-12-13: a lead an octave off once saved). LEVEL and PAN are kept by a preset but a song's sound brings its own (lnp_parts.c lnp_sound_to)
+const KEPT = new Set([25, 26, 27, 29, 30, 31, 32, 40, 49, 50, 51, 52]);
 const MIX = [0, 39];
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 // the panel's pages, by parameter id (P_* of core.h; 0.6: P_AT 63, P_E0 64, P_COUNT 72; before: P_E0 63, P_COUNT 71)

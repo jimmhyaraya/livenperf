@@ -662,3 +662,5 @@ Object.assign(STR.en, { arpPicT: "The order this mode plays a C major chord in, 
 Object.assign(STR.es, { arpPicT: "El orden en que este modo toca un acorde de Do mayor, en 16 pasos" });
 Object.assign(STR.en, { kindF: "Kind of sound", allKinds: "All kinds", kindUnknown: "(no kind)", tipPickHear: "Hear it on the unit before choosing it (nothing is written)" });
 Object.assign(STR.es, { kindF: "Tipo de sonido", allKinds: "Todos los tipos", kindUnknown: "(sin tipo)", tipPickHear: "Escúchalo en el equipo antes de elegirlo (no se escribe nada)" });
+Object.assign(STR.en, { userUpdQ: "This song plays {u} {name}.\n\nOK: save these changes into {u} (every song that plays it hears them).\nCancel: other choices (a new USER sound, or only the level and pan)." });
+Object.assign(STR.es, { userUpdQ: "Esta canción toca {u} {name}.\n\nAceptar: guardar estos cambios en {u} (todas las canciones que lo tocan los oyen).\nCancelar: otras opciones (un sonido USER nuevo, o solo nivel y paneo)." });
