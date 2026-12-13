@@ -35,7 +35,7 @@ export const junoLabel = (i) => "ABCDEFGH"[Math.floor(i / 64)] + String((i % 64)
 
 const P = { ED_PIT: 6, ED_SHP: 7, LWAVE: 10, LD_AMP: 16, GLIDE: 38, LEVEL: 0, ATK: 1, DEC: 2, SUS: 3, REL: 4, ED_FLT: 5, LRATE: 9, LFADE: 12, LD_PIT: 13, LD_FLT: 14, LD_SHP: 15, TRANS: 28, DIST: 33, CHOR: 34, DLY: 35, REV: 36, VOICE: 37 };
 const c127 = (v) => Math.max(0, Math.min(127, v | 0));
-// a patch on top of def (a DCO preset's values on this unit, np of them; the engine's 8 last): its p[]
+// a patch on top of def (DCO's INIT values on this unit, np of them; the engine's 8 last): its p[]
 export function junoParams(j, def, np) {
   const p = def.slice(0, np), e0 = np - 8, [wave, pwm, sub, nois, cut, res, hpf] = j.e;
   const pls = wave === 1 || wave === 2 ? Math.min(127, pwm + 1) : 0, saw = wave === 0 || wave === 2 ? 127 : 0;
@@ -43,7 +43,7 @@ export function junoParams(j, def, np) {
   p[e0 + 4] = Math.max(0, Math.min(3, hpf)); p[e0 + 5] = c127(cut); p[e0 + 6] = c127(res); p[e0 + 7] = Math.max(0, Math.min(3, j.fx[1]));
   [P.ATK, P.DEC, P.SUS, P.REL].forEach((id, i) => { p[id] = c127(j.adsr[i]); });
   p[P.ED_FLT] = Math.max(-64, Math.min(63, 2 * j.env));
-  p[P.DIST] = c127(j.fx[0]); p[P.CHOR] = 0; p[P.DLY] = c127(j.fx[2]); p[P.REV] = c127(j.fx[3]);
+  p[P.DIST] = 0; p[P.CHOR] = 0; p[P.DLY] = 0; p[P.REV] = 0;   // (dry, as the Juno: its chorus is CHOR, e7)
   p[P.ED_PIT] = 0; p[P.ED_SHP] = 0; p[P.LD_AMP] = 0; p[P.GLIDE] = 0; p[P.LWAVE] = 1;   // (the preset's own: none; the Juno's LFO a triangle)
   p[P.VOICE] = j.mono ? 1 : 0;
   if (j.x) {

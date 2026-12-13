@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=1d231dda";
-import { Store } from "./store.js?v=1d231dda";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=1d231dda";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=1d231dda";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=1d231dda";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=1d231dda";
-import * as PT from "./transport.js?v=1d231dda";
-import * as PG from "./patgrid.js?v=1d231dda";
-import * as BK from "./backup.js?v=1d231dda";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=1d231dda";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=1d231dda";
-import * as EX from "./examples.js?v=1d231dda";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=1d231dda";
-import { FM6 } from "./fm6.js?v=1d231dda";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=1d231dda";
+import { STR } from "./i18n.js?v=507f8b08";
+import { Store } from "./store.js?v=507f8b08";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=507f8b08";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=507f8b08";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=507f8b08";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=507f8b08";
+import * as PT from "./transport.js?v=507f8b08";
+import * as PG from "./patgrid.js?v=507f8b08";
+import * as BK from "./backup.js?v=507f8b08";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=507f8b08";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=507f8b08";
+import * as EX from "./examples.js?v=507f8b08";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=507f8b08";
+import { FM6 } from "./fm6.js?v=507f8b08";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=507f8b08";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=1d231dda";
-import { Community, NOTES_MAX } from "./community.js?v=1d231dda";
+import { SoundEditor, groupsFor } from "./sound.js?v=507f8b08";
+import { Community, NOTES_MAX } from "./community.js?v=507f8b08";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.16.0";
+export const EDITOR_VERSION = "0.16.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1252,12 +1252,16 @@ function fxWrite(whole) {
 const JR106 = "https://github.com/fabiolopesmusic/Jr-106";
 let jx = null;                                          // {file, rows: [{j, i, on}]}
 let engDef = null;                                      // {dev, name, p}: a factory preset's values on this unit
-async function engDefaults(name) {
+async function engDefaults(name) {                      // (Core: the engine's INIT, dry; DCO's is preset 5)
   if (engDef && engDef.dev === dev && engDef.name === name) return engDef.p;
   const eng = st.info.engines.indexOf(name), se = new SoundEditor(dev.rq, st.info);
   await se.borrow(0);
   let now;
-  try { now = await se.preset({ kind: 1, engine: eng, preset: 0, np: st.info.pcount, p: new Array(st.info.pcount).fill(0) }, eng, 0); }
+  try {
+    const names = (await se.presetNames(eng)).list || [], k = names.findIndex((x) => /^\s*INIT\b/i.test(x || ""));
+    const pr = k >= 0 ? k : 5;
+    now = await se.preset({ kind: 1, engine: eng, preset: pr, np: st.info.pcount, p: new Array(st.info.pcount).fill(0) }, eng, pr);
+  }
   finally { try { await se.close(); } catch (e) { console.error(e); } }
   engDef = { dev, name, p: now.p.slice(0, st.info.pcount) };
   return engDef.p;

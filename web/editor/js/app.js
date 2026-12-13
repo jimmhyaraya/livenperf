@@ -20,7 +20,7 @@ import { SoundEditor, groupsFor } from "./sound.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.16.0";
+export const EDITOR_VERSION = "0.16.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1252,12 +1252,16 @@ function fxWrite(whole) {
 const JR106 = "https://github.com/fabiolopesmusic/Jr-106";
 let jx = null;                                          // {file, rows: [{j, i, on}]}
 let engDef = null;                                      // {dev, name, p}: a factory preset's values on this unit
-async function engDefaults(name) {
+async function engDefaults(name) {                      // (Core: the engine's INIT, dry; DCO's is preset 5)
   if (engDef && engDef.dev === dev && engDef.name === name) return engDef.p;
   const eng = st.info.engines.indexOf(name), se = new SoundEditor(dev.rq, st.info);
   await se.borrow(0);
   let now;
-  try { now = await se.preset({ kind: 1, engine: eng, preset: 0, np: st.info.pcount, p: new Array(st.info.pcount).fill(0) }, eng, 0); }
+  try {
+    const names = (await se.presetNames(eng)).list || [], k = names.findIndex((x) => /^\s*INIT\b/i.test(x || ""));
+    const pr = k >= 0 ? k : 5;
+    now = await se.preset({ kind: 1, engine: eng, preset: pr, np: st.info.pcount, p: new Array(st.info.pcount).fill(0) }, eng, pr);
+  }
   finally { try { await se.close(); } catch (e) { console.error(e); } }
   engDef = { dev, name, p: now.p.slice(0, st.info.pcount) };
   return engDef.p;
