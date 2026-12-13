@@ -409,11 +409,11 @@ static const preset_t SLICE_PRESETS[] = {
     {"INIT", {0, 2, 0, 0, SLC_ONE, 0, 127, 127}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
 };
 
-/* (LIVEnPERF after 1.2.3) UNISON: each extra voice starts up to 127 source samples (~6 ms) into its slice, as SAMPLE's
+/* (LIVEnPERF after 1.2.3) UNISON: each extra voice starts up to 255 source samples (~12 ms) into its slice, as SAMPLE's
  * start later (eng_sample.c sample_spread); in phase, eight stacked +9 dB over POLY */
 static void slice_spread(track_t *t, voice_t *v, uint32_t r)
 {
-    uint32_t pk = (uint32_t)v->s[4], k = r >> 25;
+    uint32_t pk = (uint32_t)v->s[4], k = r >> 24;   /* (127 left +4.5 dB on average) */
     const slc_src_t *s = v->s[6] ? 0 : slc_get(pk & 3u);
     slc_dec_t d;
     (void)t;

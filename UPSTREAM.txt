@@ -438,7 +438,7 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (after 1.2.3, Jim 2026-12-13) SLICE built (Felucca's eng_slice.c, engine 20): core.h FELUCCA_SLICE 1 by default
   (was 0), tools/gen_samples.py renders its BREAK unless FELUCCA_SLICE=0 (22,050 B in SMP_DATA: the program, no user
   slot). eng_slice.c SLICE_PRESETS (marked): six sounds and its INIT appended (its PAT() values are SLOOP's, read by
-  no LIVEnPERF build); slice_spread (marked): UNISON's extra voices start up to 127 source samples in (in phase they
+  no LIVEnPERF build); slice_spread (marked): UNISON's extra voices start up to 255 source samples in (in phase they
   stacked +9 dB over POLY). ui.c BANK: its entries after NOLD (1.2.3's numbers stay). tests/preset_level.c: SLICE plays its
   slices in order on 16ths (R_LOOP); tests/run_tests.sh runs tests/slice_test.c.
 - (after 1.2.3, Jim 2026-12-13: lot A) WAVE 21 and SUPERSAW 22 (own files), appended: core.h NENGINES 23 (SLICE
@@ -505,6 +505,15 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   pair a part for the two cores) from Felucca-Engines 9a304aa (MIT, Felucca #104); presets HARD SYNC, SUB SAW, FOLD
   BASS, FOLD LEAD (ui.c BANK). WAVE 0..4 and FOLD 0 render as before, bit for bit (tests/golden.txt). Felucca #316
   (nd_late, the chains) does not apply. (Jim via Product Owner, 2026-12-06)
+- (after 1.2.3, Jim 2026-12-13) DCO's voice from Jr-106 (github.com/fabiolopesmusic/Jr-106, GPL-3.0-only, Fabio Lopes
+  Music; constants from Ultramaster KR-106, GPL-3.0): eng_dco.c (own file) takes its eng_juno.c render (polyBLEP saw /
+  pulse, sub and noise by the 106's curves, the KR-106's TPT ladder through the BA662's tanh, the 4-position HPF, the
+  VCA curve as engine_t.amp) on LIVEnPERF's eight parameters (a stored DCO sound loads; HPF now 0 boost, 1 flat, 2, 3);
+  dco_tables.h = the 106's tables of its juno_tables.h, unchanged. 6 voices (engine_t.poly, as the 106 and Jr-106 on
+  the SMK). Not taken: the Juno-60 mode, GATE, KYBD (fixed at its default), juno_chorus.c (eng_bbd.c stays), its
+  voice.c / fx.c changes, juno_patches.h (Jim: our own sounds). Credited in LICENSING.md.
+- eng_ops4.c (own) and eng_slice.c (marked): UNISON. OPS4's INDEX follows the played velocity (UNISON's voices hold
+  36 % of it: FM EP sounded darker and +8 dB over POLY); SLICE's start spread up to 255 source samples (+4.5 dB mean).
 - voice.c mono_play (LIVEnPERF's own, after 1.2.3, marked): UNISON's random start phases sometimes stacked the
   voices' fundamentals (DCO STRING, AFRO KEYS +8 dB over POLY, depending on the draw). A phase that would take the
   fundamentals' sum over twice its expected power is turned half a turn; the usual draws are as they were (engine

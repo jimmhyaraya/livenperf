@@ -41,7 +41,14 @@ static void ops4_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     v->s[4] += mulq16((1 << 22) - v->s[4], ENV_EXP[p[P_E5] & 127]);
     me = v->s[4] >> 9;                                         /* Q15 */
     idx = (p[P_E4] * me) >> 15;                                 /* 0..127 */
-    idx = clamp(idx + ((m->cutoff + m->shape - (64 << 8)) >> 8) + (v->vel - 96) / 4, 0, 127);
+    {   /* (LIVEnPERF after 1.2.3) the played velocity: UNISON's eight voices hold 36 % of it each (voice.c mono_play,
+         * for their sum's level), and so the INDEX of a played 100 sounded as a 36's: darker, and louder than POLY
+         * (FM EP +8 dB, tests/unison_level_test.c) */
+        int32_t pv = v->vel;
+        if (p[P_VOICE] == V_UNISON)
+            pv = pv * 100 / 36 > 127 ? 127 : pv * 100 / 36;
+        idx = clamp(idx + ((m->cutoff + m->shape - (64 << 8)) >> 8) + (pv - 96) / 4, 0, 127);
+    }
     ph0 = v->ph[0];                                             /* state in locals: out[] may alias v->s[] */
     ph1 = v->ph[1];
     ph2 = v->ph[2];
