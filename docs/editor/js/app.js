@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=2267f773";
-import { Store } from "./store.js?v=2267f773";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=2267f773";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=2267f773";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=2267f773";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=2267f773";
-import * as PT from "./transport.js?v=2267f773";
-import * as PG from "./patgrid.js?v=2267f773";
-import * as BK from "./backup.js?v=2267f773";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=2267f773";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=2267f773";
-import * as EX from "./examples.js?v=2267f773";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=2267f773";
-import { FM6 } from "./fm6.js?v=2267f773";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=2267f773";
+import { STR } from "./i18n.js?v=6d10469e";
+import { Store } from "./store.js?v=6d10469e";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=6d10469e";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=6d10469e";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=6d10469e";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=6d10469e";
+import * as PT from "./transport.js?v=6d10469e";
+import * as PG from "./patgrid.js?v=6d10469e";
+import * as BK from "./backup.js?v=6d10469e";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=6d10469e";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=6d10469e";
+import * as EX from "./examples.js?v=6d10469e";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=6d10469e";
+import { FM6 } from "./fm6.js?v=6d10469e";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=6d10469e";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=2267f773";
-import { Community, NOTES_MAX } from "./community.js?v=2267f773";
+import { SoundEditor, groupsFor } from "./sound.js?v=6d10469e";
+import { Community, NOTES_MAX } from "./community.js?v=6d10469e";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.18.0";
+export const EDITOR_VERSION = "0.18.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
