@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=66c9d9af";
-import { Store } from "./store.js?v=66c9d9af";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=66c9d9af";
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=66c9d9af";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=66c9d9af";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=66c9d9af";
-import * as PT from "./transport.js?v=66c9d9af";
-import * as PG from "./patgrid.js?v=66c9d9af";
-import * as BK from "./backup.js?v=66c9d9af";
-import { USER_KINDS } from "./soundfile.js?v=66c9d9af";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=66c9d9af";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=66c9d9af";
-import * as EX from "./examples.js?v=66c9d9af";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=66c9d9af";
-import { FM6 } from "./fm6.js?v=66c9d9af";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=66c9d9af";
+import { STR } from "./i18n.js?v=06ba89c2";
+import { Store } from "./store.js?v=06ba89c2";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=06ba89c2";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=06ba89c2";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=06ba89c2";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=06ba89c2";
+import * as PT from "./transport.js?v=06ba89c2";
+import * as PG from "./patgrid.js?v=06ba89c2";
+import * as BK from "./backup.js?v=06ba89c2";
+import { USER_KINDS } from "./soundfile.js?v=06ba89c2";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=06ba89c2";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=06ba89c2";
+import * as EX from "./examples.js?v=06ba89c2";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=06ba89c2";
+import { FM6 } from "./fm6.js?v=06ba89c2";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=06ba89c2";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=66c9d9af";
-import * as VZ from "./viz.js?v=66c9d9af";
-import { KINDS, kindOfPreset } from "./kinds.js?v=66c9d9af";
-import { Community, NOTES_MAX } from "./community.js?v=66c9d9af";
+import { SoundEditor, groupsFor } from "./sound.js?v=06ba89c2";
+import * as VZ from "./viz.js?v=06ba89c2";
+import { KINDS, kindOfPreset } from "./kinds.js?v=06ba89c2";
+import { Community, NOTES_MAX } from "./community.js?v=06ba89c2";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.21.4";
+export const EDITOR_VERSION = "0.21.5";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -491,6 +491,7 @@ function placeHear(s, k) {
       await hs.se.ask(CMD.PRESET, [d.engine, d.preset], 1500);
       if (d.mix) { await hs.se.param(0, d.mix[0]); await hs.se.param(39, d.mix[1]); }
     }
+    await hs.se.param(40, 0);     // (Jim 2026-12-13: a track a part leaves silent is MUTE on the unit; heard, it plays; Done / Stop put it back)
     hs.slot = s.slot; hs.k = k;
     const nm = k < LNP.SND ? s.snd[k].name || engName(s.snd[k]) : refInfo(s.ref[k - LNP.SND]).name;
     sayK("fm6Hear", { name: `${k + 1} ${nm}`, t: t + 1 }, "ok"); render();
@@ -511,6 +512,7 @@ function pickHear(s, x) {
     if (!hs) { const se = new SoundEditor(dev.rq, st.info); await se.borrow(t); hs = { se, t }; }
     if (d.p) await hs.se.hear({ kind: 1, engine: d.engine, preset: d.preset, np, p: d.p }, null, true);
     else await hs.se.ask(CMD.PRESET, [d.engine, d.preset], 1500);
+    await hs.se.param(40, 0);     // (the track may be a silent one: MUTE)
     hs.slot = "pick"; hs.k = pickKey(x);
     sayK("fm6Hear", { name: x.name, t: t + 1 }, "ok"); render();
   });

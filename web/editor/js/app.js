@@ -24,7 +24,7 @@ import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.21.4";
+export const EDITOR_VERSION = "0.21.5";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -491,6 +491,7 @@ function placeHear(s, k) {
       await hs.se.ask(CMD.PRESET, [d.engine, d.preset], 1500);
       if (d.mix) { await hs.se.param(0, d.mix[0]); await hs.se.param(39, d.mix[1]); }
     }
+    await hs.se.param(40, 0);     // (Jim 2026-12-13: a track a part leaves silent is MUTE on the unit; heard, it plays; Done / Stop put it back)
     hs.slot = s.slot; hs.k = k;
     const nm = k < LNP.SND ? s.snd[k].name || engName(s.snd[k]) : refInfo(s.ref[k - LNP.SND]).name;
     sayK("fm6Hear", { name: `${k + 1} ${nm}`, t: t + 1 }, "ok"); render();
@@ -511,6 +512,7 @@ function pickHear(s, x) {
     if (!hs) { const se = new SoundEditor(dev.rq, st.info); await se.borrow(t); hs = { se, t }; }
     if (d.p) await hs.se.hear({ kind: 1, engine: d.engine, preset: d.preset, np, p: d.p }, null, true);
     else await hs.se.ask(CMD.PRESET, [d.engine, d.preset], 1500);
+    await hs.se.param(40, 0);     // (the track may be a silent one: MUTE)
     hs.slot = "pick"; hs.k = pickKey(x);
     sayK("fm6Hear", { name: x.name, t: t + 1 }, "ok"); render();
   });

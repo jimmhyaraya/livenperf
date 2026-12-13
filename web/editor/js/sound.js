@@ -97,6 +97,8 @@ export class SoundEditor {
     this.kind = kind;
     this.before = await this.dump(t);
     await this.select(t);
+    // (Jim 2026-12-13) a track the song's part leaves silent is MUTE (lnp_parts.c): heard here, it plays; close() puts it back
+    if (kind === 1 && this.before.p[40]) await this.param(40, 0);
   }
   // a DX7 / FM6 voice (128-byte packed record) on the borrowed track: FM6 (factory F1) first, then the voice (FM6_PUT
   // to the track: it plays at once, until the track loads another sound)
@@ -155,6 +157,7 @@ export class SoundEditor {
       if (b.engine < this.info.nengines) await this.ask(C.PRESET, [b.engine, b.preset], 1500);
       this.t = t;
       for (const id of soundIds(b.engine < this.info.nengines ? 1 : 2, b.p.length, this.info.pe0)) await this.param(id, b.p[id]);
+      if (b.p[40] != null) await this.param(40, b.p[40]);    // (MUTE: a silent part's track stays silent; a TRACK_PUT may have set it)
       this.t = null;
       if (this.sel0 !== t) await this.select(this.sel0);
     } finally { this.t = null; }

@@ -337,5 +337,17 @@ await t("1.4 songs (c3885cc): 7 banks of 4 x 784 B; a 1.3 backup (9 x 3 x 1,280 
   st.songs[26].bpm = 77; await st.send(rq); run(300);
   const st2 = new Store(); await st2.read(rq); assert.equal(st2.songs[26].bpm, 77); assert.deepEqual(st2.changed(), []);
 });
+await t("Hear on a track a part left silent (MUTE): it plays while heard, MUTE back after (Jim 2026-12-13)", async () => {
+  const { readInfo } = await import("../js/proto.js"), { SoundEditor } = await import("../js/sound.js");
+  const info = await readInfo(rq), a = new SoundEditor(rq, info);
+  await a.borrow(0); await a.param(40, 1); a.before = await a.dump(0); await a.close(); run(100);   // (track 1 muted, as a silent part leaves it)
+  assert.equal((await a.dump(0)).p[40], 1);
+  const se = new SoundEditor(rq, info);
+  await se.borrow(0); await se.ask(8, [0, 1], 1500); run(100);
+  assert.equal((await se.dump(0)).p[40], 0, "heard: not muted");
+  await se.close(); run(100);
+  assert.equal((await se.dump(0)).p[40], 1, "after: muted again");
+  const b = new SoundEditor(rq, info); await b.borrow(0); b.before.p[40] = 0; await b.close();
+});
 console.log(`emu: ${n} tests OK (the firmware's wasm)`);
 process.exit(0);
