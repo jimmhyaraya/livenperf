@@ -258,3 +258,88 @@ export function sawsViz(g) {
   };
   return { el: s, draw };
 }
+
+// ---- FM algorithms (Jim 2026-12-13: "dale"): which operator modulates which, the carriers at the bottom ----------------
+// FM6: the firmware's table (fm6_core.c FM6_ALG, msfa's): per operator, the sixth first: in bus (bits 4-5), out bus (0-1,
+// 0 = the output: a carrier), 4 add into the bus, 0x40 / 0x80 the feedback's ends. Walked in that order, a bus holds the
+// operators written into it since the last one that did not add: those modulate the next one that reads it
+const FM6_ALG = [[0xc1, 0x11, 0x11, 0x14, 0x01, 0x14], [0x01, 0x11, 0x11, 0x14, 0xc1, 0x14], [0xc1, 0x11, 0x14, 0x01, 0x11, 0x14],
+  [0xc1, 0x11, 0x94, 0x01, 0x11, 0x14], [0xc1, 0x14, 0x01, 0x14, 0x01, 0x14], [0xc1, 0x94, 0x01, 0x14, 0x01, 0x14],
+  [0xc1, 0x11, 0x05, 0x14, 0x01, 0x14], [0x01, 0x11, 0xc5, 0x14, 0x01, 0x14], [0x01, 0x11, 0x05, 0x14, 0xc1, 0x14],
+  [0x01, 0x05, 0x14, 0xc1, 0x11, 0x14], [0xc1, 0x05, 0x14, 0x01, 0x11, 0x14], [0x01, 0x05, 0x05, 0x14, 0xc1, 0x14],
+  [0xc1, 0x05, 0x05, 0x14, 0x01, 0x14], [0xc1, 0x05, 0x11, 0x14, 0x01, 0x14], [0x01, 0x05, 0x11, 0x14, 0xc1, 0x14],
+  [0xc1, 0x11, 0x02, 0x25, 0x05, 0x14], [0x01, 0x11, 0x02, 0x25, 0xc5, 0x14], [0x01, 0x11, 0x11, 0xc5, 0x05, 0x14],
+  [0xc1, 0x14, 0x14, 0x01, 0x11, 0x14], [0x01, 0x05, 0x14, 0xc1, 0x14, 0x14], [0x01, 0x14, 0x14, 0xc1, 0x14, 0x14],
+  [0xc1, 0x14, 0x14, 0x14, 0x01, 0x14], [0xc1, 0x14, 0x14, 0x01, 0x14, 0x04], [0xc1, 0x14, 0x14, 0x14, 0x04, 0x04],
+  [0xc1, 0x14, 0x14, 0x04, 0x04, 0x04], [0xc1, 0x05, 0x14, 0x01, 0x14, 0x04], [0x01, 0x05, 0x14, 0xc1, 0x14, 0x04],
+  [0x04, 0xc1, 0x11, 0x14, 0x01, 0x14], [0xc1, 0x14, 0x01, 0x14, 0x04, 0x04], [0x04, 0xc1, 0x11, 0x14, 0x04, 0x04],
+  [0xc1, 0x14, 0x04, 0x04, 0x04, 0x04], [0xc4, 0x04, 0x04, 0x04, 0x04, 0x04]];
+export function fm6Graph(a) {                                   // a: 0..31 -> {n, mods: {op: [ops]}, car: [ops], fb: [from, to]}
+  const t = FM6_ALG[a & 31], bus = [[], [], []], mods = {}, car = [];
+  let fbOut = null, fbIn = null;
+  t.forEach((f, k) => {
+    const op = 6 - k, inb = (f >> 4) & 3, outb = f & 3, add = !!(f & 4);
+    mods[op] = inb ? bus[inb].slice() : [];
+    if (f & 0x80) fbOut = op;
+    if (f & 0x40) fbIn = op;
+    if (!outb) car.push(op);
+    else bus[outb] = add ? [...bus[outb], op] : [op];
+  });
+  return { n: 6, mods, car, fb: fbOut && fbIn ? [fbOut, fbIn] : null };
+}
+// OPS4 (eng_ops4.c): its eight, op 4 with feedback
+const OPS4_ALG = [
+  { mods: { 1: [2], 2: [3], 3: [4] }, car: [1] }, { mods: { 1: [2], 2: [3, 4] }, car: [1] }, { mods: { 1: [2, 4], 2: [3] }, car: [1] },
+  { mods: { 1: [2, 3], 3: [4] }, car: [1] }, { mods: { 1: [2], 3: [4] }, car: [1, 3] }, { mods: { 1: [4], 2: [4], 3: [4] }, car: [1, 2, 3] },
+  { mods: { 3: [4] }, car: [1, 2, 3] }, { mods: {}, car: [1, 2, 3, 4] }];
+export const ops4Graph = (a) => ({ n: 4, ...OPS4_ALG[a & 7], fb: [4, 4] });
+// the boxes: carriers on the bottom row, each modulator above what it modulates (a shared one between its targets)
+function layout(gr) {
+  const pos = {}, seen = new Set();
+  let col = 0;
+  const place = (op, depth) => {
+    seen.add(op);
+    const ms = (gr.mods[op] || []).filter((m) => !seen.has(m));
+    ms.forEach((m) => place(m, depth + 1));
+    const xs = ms.map((m) => pos[m].x);
+    pos[op] = { x: xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : col++, y: depth };
+  };
+  gr.car.slice().sort((a, b) => a - b).forEach((c) => place(c, 0));
+  for (let op = 1; op <= gr.n; op++) if (!pos[op]) pos[op] = { x: col++, y: 0 };
+  return { pos, cols: Math.max(1, col), rows: Math.max(...Object.values(pos).map((p) => p.y)) + 1 };
+}
+export function algViz(g, which) {
+  const s = svg(W, H + 40, "vz alg");
+  const draw = () => {
+    const a = g("ALG");
+    if (!a) { s.style.display = "none"; return; }
+    s.style.display = "";
+    const HH = H + 40;
+    if (which === "FM6" && (a.v === 0 || /PAT/i.test(a.name))) {
+      s.innerHTML = `<rect class="vbg" x="0" y="0" width="${W}" height="${HH}" rx="6"/>` + txt(W / 2, HH / 2 - 4, "ALG PAT", "vt", "middle") + txt(W / 2, HH / 2 + 12, "the voice's own algorithm", "vt dim", "middle");
+      return;
+    }
+    const gr = which === "FM6" ? fm6Graph(a.v - 1) : ops4Graph(a.v);
+    const L = layout(gr), bw = 26, bh = 18, top = 26, bot = HH - 26;
+    const cx = (p) => 14 + bw / 2 + (L.cols > 1 ? (p.x / (L.cols - 1)) * (W - 28 - bw) : (W - 28 - bw) / 2);
+    const cy = (p) => bot - bh / 2 - (L.rows > 1 ? (p.y / (L.rows - 1)) * (bot - top - bh) : 0);
+    let lines = "", boxes = "";
+    for (const [t, ms] of Object.entries(gr.mods)) for (const m of ms) {
+      const A = L.pos[m], B = L.pos[t];
+      lines += `<path class="vw" d="M${f1(cx(A))} ${f1(cy(A) + bh / 2)} L${f1(cx(B))} ${f1(cy(B) - bh / 2)}"/>`;
+    }
+    const outY = bot + 12, cars = gr.car.map((c) => cx(L.pos[c]));
+    lines += `<path class="vw" d="M${f1(Math.min(...cars))} ${outY} H${f1(Math.max(...cars))}"/>`;
+    for (const c of gr.car) lines += `<path class="vw" d="M${f1(cx(L.pos[c]))} ${f1(cy(L.pos[c]) + bh / 2)} V${outY}"/>`;
+    if (gr.fb) {                                               // (the feedback: out of one, back into the other, round the right)
+      const A = L.pos[gr.fb[0]], B = L.pos[gr.fb[1]], x = Math.max(cx(A), cx(B)) + bw / 2 + 7;
+      lines += `<path class="vfb" d="M${f1(cx(A) + bw / 2)} ${f1(cy(A))} H${f1(x)} V${f1(cy(B) - bh / 2 - 5)} H${f1(cx(B))} V${f1(cy(B) - bh / 2)}"/>`;
+    }
+    for (let op = 1; op <= gr.n; op++) {
+      const p = L.pos[op], c = gr.car.includes(op);
+      boxes += `<rect class="${c ? "vcar" : "vmod"}" x="${f1(cx(p) - bw / 2)}" y="${f1(cy(p) - bh / 2)}" width="${bw}" height="${bh}" rx="3"/>` + txt(cx(p), cy(p) + 4, op, c ? "vt vcart" : "vt", "middle");
+    }
+    s.innerHTML = `<rect class="vbg" x="0" y="0" width="${W}" height="${HH}" rx="6"/>` + lines + boxes + txt(8, 12, `ALG ${a.name || a.v}`, "vt dim");
+  };
+  return { el: s, draw };
+}
