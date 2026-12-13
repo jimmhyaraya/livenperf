@@ -20,7 +20,7 @@ import { SoundEditor, groupsFor } from "./sound.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.17.0";
+export const EDITOR_VERSION = "0.18.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -185,9 +185,9 @@ function setlistCard() {
     return h("li", { class: k === cur ? "sel" : "", draggable: true, onclick: () => { cur = k; render(); showSong(); },
       ondragstart: (e) => { dragFrom = i; e.currentTarget.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; },
       ondragend: (e) => e.currentTarget.classList.remove("drag"),
-      ondragover: (e) => { e.preventDefault(); e.currentTarget.classList.add("over"); },
-      ondragleave: (e) => e.currentTarget.classList.remove("over"),
-      ondrop: (e) => { e.preventDefault(); if (dragFrom != null) move(dragFrom, i); } },
+      ondragover: (e) => { if (drag) { if (drag.type === "snd" && drag.slot !== k) { e.preventDefault(); e.currentTarget.classList.add("dropok"); } return; } e.preventDefault(); e.currentTarget.classList.add("over"); },
+      ondragleave: (e) => e.currentTarget.classList.remove("over", "dropok"),
+      ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove("over", "dropok"); if (drag) { const d = drag; drag = null; if (d.type === "snd" && d.slot !== k) dropSound(st.songs[d.slot], d.k, st.songs[k], d.k); return; } if (dragFrom != null) move(dragFrom, i); } },
     h("span", { class: "n" }, i + 1), h("span", { class: "nm", "data-k": k }, s.name || slotLabel(k)), h("span", { class: "meta" }, `${s.bpm} · ${keyLabel(s)}`),
     h("span", { class: "ctl" },
       h("button", { title: T("up"), "aria-label": T("up"), onclick: (e) => { e.stopPropagation(); move(i, i - 1); } }, "▲"),
@@ -198,7 +198,8 @@ function setlistCard() {
     slots.length ? h("ol", { class: "list" }, items) : h("p", { class: "note" }, T("setEmpty")));
 }
 function libraryCard() {
-  const items = st.songs.map((s, k) => h("li", { class: (k === cur ? "sel " : "") + (s.used ? "" : "empty"), onclick: () => { if (s.used) { cur = k; render(); showSong(); } } },
+  const items = st.songs.map((s, k) => h("li", { class: (k === cur ? "sel " : "") + (s.used ? "" : "empty"), onclick: () => { if (s.used) { cur = k; render(); showSong(); } },
+    ...(s.used ? dropOn((d) => d && d.type === "snd" && d.slot !== k, (d) => dropSound(st.songs[d.slot], d.k, s, d.k)) : {}) },
     h("span", { class: "n" }, slotLabel(k)), h("span", { class: "nm", "data-k": s.bad ? null : k }, s.bad ? T("unreadable") : s.used ? s.name || slotLabel(k) : T("empty")),
     s.used ? h("span", { class: "meta" }, inSet(k) ? "●" : "") : null,
     h("span", { class: "ctl" }, s.used
@@ -330,6 +331,67 @@ const soundClose = () => sq(async () => {
   }
   await soundClose1(); render();
 });
+// (0.17, Jim: the sketch approved 2026-12-13) drag and drop: from a catalog to a place on the unit, and between places.
+// One thing dragged at a time (drag); a target says what it takes (ok) and what a drop does (act). Files from the
+// computer (.lnpsound) can be dropped too. The buttons stay (a phone cannot drag)
+let drag = null;                                       // {type: "snd", slot, k} | {type: "pick", x} | {type: "fmv", i} | {type: "juno", i}
+const dragSrc = (data) => ({ draggable: true,
+  ondragstart: (e) => { drag = data; e.stopPropagation(); e.dataTransfer.setData("text/plain", "livenperf"); e.dataTransfer.effectAllowed = "copyMove"; e.currentTarget.classList.add("drag"); },
+  ondragend: (e) => { drag = null; e.currentTarget.classList.remove("drag"); document.querySelectorAll(".dropok").forEach((x) => x.classList.remove("dropok")); } });
+const hasFiles = (e) => [...(e.dataTransfer.types || [])].includes("Files");
+const dropOn = (ok, act) => ({
+  ondragover: (e) => { if (!ok(drag, hasFiles(e))) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = "copy"; e.currentTarget.classList.add("dropok"); },
+  ondragleave: (e) => e.currentTarget.classList.remove("dropok"),
+  ondrop: (e) => {
+    const f = e.dataTransfer.files && e.dataTransfer.files.length ? e.dataTransfer.files[0] : null;
+    if (!ok(drag, !!f)) return;
+    e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.remove("dropok");
+    const d = drag; drag = null; act(d, f, e);
+  } });
+// a song's place as something to put elsewhere: {own: lnp_snd_t} | {ref: lnp_ref_t} | null (empty)
+const placeOf = (s, k) => (k < LNP.SND ? (s.snd[k].kind ? { own: s.snd[k] } : null) : s.ref && s.ref[k - LNP.SND].kind ? { ref: s.ref[k - LNP.SND] } : null);
+// place ka of song a into place kb of song b (swap: the two change places, same kind of place only)
+function dropSound(a, ka, b, kb, swap = false) {
+  if (a === b && ka === kb) return;
+  const src = placeOf(a, ka), refsB = b.ver === LNP.VER && b.ref, nm = b.name || slotLabel(b.slot);
+  if (!src) return;
+  if (kb >= LNP.SND && !refsB) { sayK("dndNoRef", null, "warn"); return; }
+  if (sed && ((sed.slot === b.slot && sed.k === kb) || (swap && sed.slot === a.slot && sed.k === ka))) { sayK("closeSoundFirst", null, "warn"); return; }
+  if (src.own && src.own.kind === 2) {
+    if (kb >= LNP.SND) { sayK("dndDrumsRef", null, "warn"); return; }
+    if (b.snd.some((x, i) => x.kind === 2 && i !== kb && !(a === b && i === ka && swap))) { sayK("dndDrumsHas", { name: nm }, "warn"); return; }
+  }
+  const sameKind = (ka < LNP.SND) === (kb < LNP.SND);
+  if (swap && sameKind) {
+    if (st.info) { songToNp(a, st.info.pcount); songToNp(b, st.info.pcount); }
+    if (a.np !== b.np) { sayK("dndNp", null, "warn"); return; }
+    if (ka < LNP.SND) {
+      const x = a.snd[ka], y = b.snd[kb], px = a.pat[ka], py = b.pat[kb], fx_ = prefOf(a, ka), fy = prefOf(b, kb);
+      a.snd[ka] = y; b.snd[kb] = x; a.pat[ka] = py; b.pat[kb] = px;
+      if (a.raw) a.raw[24 + ka] = fy; if (b.raw) b.raw[24 + kb] = fx_;
+    } else { const x = a.ref[ka - LNP.SND]; a.ref[ka - LNP.SND] = b.ref[kb - LNP.SND]; b.ref[kb - LNP.SND] = x; }
+    a.used = b.used = true; touched(); render(); sayK("dndSwapped", { a: ka + 1, b: kb + 1 }, "ok"); return;
+  }
+  if (placeOf(b, kb) && !confirm(T("dndReplaceQ", { n: kb + 1, name: nm }))) return;
+  let asRef = false;
+  if (ka < LNP.SND && kb < LNP.SND) {                  // (a whole own sound: as it is, its pattern too)
+    if (st.info) { songToNp(a, st.info.pcount); songToNp(b, st.info.pcount); }
+    if (a.np !== b.np) { sayK("dndNp", null, "warn"); return; }
+    b.snd[kb] = structuredClone(src.own); b.pat[kb] = (a.pat[ka] || []).slice(); if (b.raw) b.raw[24 + kb] = prefOf(a, ka);
+  } else if (ka >= LNP.SND && kb >= LNP.SND) {
+    b.ref[kb - LNP.SND] = { ...src.ref };
+  } else if (kb >= LNP.SND) {                          // (own -> 8..16: what it plays, by reference; its own edits stay where they were)
+    const d = src.own;
+    b.ref[kb - LNP.SND] = d.user ? { kind: LNP.REF_USR, a: d.user - 1, b: 0 } : { kind: LNP.REF_FAC, a: d.engine, b: d.preset };
+    if (!d.user) asRef = true;
+  } else {                                             // (8..16 -> own: as Change does)
+    const r = src.ref;
+    pickTake(b, kb, r.kind === LNP.REF_USR ? { user: r.a } : { e: r.a, p: r.b, name: facName(r.a, r.b) || "" }, true);
+    return;
+  }
+  b.used = true; touched(); render();
+  say(T("dndCopied", { a: ka + 1, b: kb + 1, name: nm }) + (asRef ? " " + T("dndAsRef") : ""), asRef ? "warn" : "ok");
+}
 // (0.17, Jim 2026-12-13) all 16 of a song's sounds: 1..7 its own (edited here, the song keeps them; since 1.1 only their
 // mix and arp), 8..16 a factory preset or a USER sound as it is (lnp_ref_t {kind, a, b}: FAC a engine, b preset; USR a
 // slot). Any of them is chosen or changed from PRESETS / USER (Choose…), with an engine filter and a search
@@ -362,10 +424,16 @@ function soundsCard(s) {
   const chooseBtn = (k, has) => h("button", { class: "small", disabled: !dev || !st.info, title: dev ? T("tipChooseSnd") : T("soundNeedsDevice"),
     onclick: () => { pick = { slot: s.slot, k, eng: pick ? pick.eng : "all", q: "" }; render(); } }, T(has ? "changeSnd" : "chooseSnd"));
   const isPick = (k) => pick && pick.slot === s.slot && pick.k === k;
+  const placeOk = (k) => (d, file) => file ? k < LNP.SND : !!d && (d.type === "pick" || (d.type === "snd" && !(d.slot === s.slot && d.k === k)));
+  const placeAct = (k) => (d, file, e) => {
+    if (file) { importToSong(s, file); return; }
+    if (d.type === "pick") { pickTake(s, k, d.x, true); return; }
+    dropSound(st.songs[d.slot], d.k, s, k, e.altKey);
+  };
   const rows = own.map(([d, k]) => {
     const open = sed && sed.slot === s.slot && sed.k === k;
-    if (!d.kind) return h("tr", { class: "empty" + (isPick(k) ? " sel" : "") }, h("td", { class: "n" }, k + 1), h("td", { class: "note" }, T("empty")), h("td", {}), h("td", { class: "note" }, T("ownSnd")), h("td", { class: "r" }, chooseBtn(k, false)));
-    return h("tr", { class: open || isPick(k) ? "sel" : "" },
+    if (!d.kind) return h("tr", { class: "empty" + (isPick(k) ? " sel" : ""), ...dropOn(placeOk(k), placeAct(k)) }, h("td", { class: "n" }, k + 1), h("td", { class: "note" }, T("empty")), h("td", {}), h("td", { class: "note" }, T("ownSnd")), h("td", { class: "r" }, chooseBtn(k, false)));
+    return h("tr", { class: open || isPick(k) ? "sel" : "", ...dragSrc({ type: "snd", slot: s.slot, k }), ...dropOn(placeOk(k), placeAct(k)), title: T("dndTipPlace") },
       h("td", { class: "n" }, k + 1),
       h("td", {}, h("b", {}, d.name || engName(d))),
       h("td", { class: "note" }, d.kind === 2 ? T("drums") : engName(d)),
@@ -381,9 +449,9 @@ function soundsCard(s) {
   });
   if (refs) refs.forEach((r, i) => {
     const k = LNP.SND + i;
-    if (!r.kind) { rows.push(h("tr", { class: "empty ref" + (isPick(k) ? " sel" : "") }, h("td", { class: "n" }, k + 1), h("td", { class: "note" }, T("empty")), h("td", {}), h("td", { class: "note" }, T("refSnd")), h("td", { class: "r" }, chooseBtn(k, false)))); return; }
+    if (!r.kind) { rows.push(h("tr", { class: "empty ref" + (isPick(k) ? " sel" : ""), ...dropOn(placeOk(k), placeAct(k)) }, h("td", { class: "n" }, k + 1), h("td", { class: "note" }, T("empty")), h("td", {}), h("td", { class: "note" }, T("refSnd")), h("td", { class: "r" }, chooseBtn(k, false)))); return; }
     const x = refInfo(r);
-    rows.push(h("tr", { class: "ref" + (isPick(k) ? " sel" : "") },
+    rows.push(h("tr", { class: "ref" + (isPick(k) ? " sel" : ""), ...dragSrc({ type: "snd", slot: s.slot, k }), ...dropOn(placeOk(k), placeAct(k)), title: T("dndTipPlace") },
       h("td", { class: "n" }, k + 1),
       h("td", {}, h("b", {}, x.name)),
       h("td", { class: "note" }, x.eng),
@@ -472,7 +540,7 @@ function soundPicker(s) {
   if (dev && !users && !busy) readUsers();
   const pn = pnOf(), q = pick.q.trim().toUpperCase(), all = [];
   if (pick.eng === "all" || pick.eng === "user")
-    (users && users.recs ? users.recs : []).forEach((u, i) => { if (u) all.push({ user: i, name: u.name, eng: engineLabel(st.info, u.engine), src: uLabel(i) }); });
+    (users && users.recs ? users.recs : []).forEach((u, i) => { if (u) all.push({ user: i, name: u.name, eng: engineLabel(st.info, u.engine) + fm6VoiceOf(u), src: uLabel(i) }); });
   for (const [e, en] of choices) {
     if (pick.eng !== "all" && pick.eng !== e) continue;
     (pn.map.get(e) || []).forEach((n, p) => { if (n) all.push({ e, p, name: n, eng: en, src: T("srcPreset") }); });
@@ -485,7 +553,7 @@ function soundPicker(s) {
   const engSel = h("select", { "aria-label": T("engine"), onchange: (ev) => { const v = ev.target.value; pick.eng = v === "all" || v === "user" ? v : +v; render(); } },
     [["all", T("allEngines")], ["user", "USER"], ...choices].map(([v, n]) => h("option", { value: v, selected: String(v) === String(pick.eng) }, n)));
   const qIn = h("input", { type: "search", placeholder: T("searchSnd"), value: pick.q, oninput: (ev) => { pick.q = ev.target.value; const at = ev.target.selectionStart; render(); const el = document.querySelector(".spick input[type=search]"); if (el) { el.focus(); el.setSelectionRange(at, at); } } });
-  const rows = list.slice(0, 400).map((x) => h("tr", { class: isCur(x) ? "sel" : "" },
+  const rows = list.slice(0, 400).map((x) => h("tr", { class: isCur(x) ? "sel" : "", ...dragSrc({ type: "pick", x }), title: T("dndTipPick") },
     h("td", {}, h("b", {}, x.name)), h("td", { class: "note" }, x.eng), h("td", { class: "note" }, x.src),
     h("td", { class: "r" }, h("button", { class: "small", disabled: isCur(x) || busy, onclick: () => pickTake(s, k, x) }, T("takeSnd")))));
   return h("section", { class: "spick" },
@@ -495,7 +563,9 @@ function soundPicker(s) {
     loading ? h("p", { class: "note" }, T("loadingNames")) : null,
     h("div", { class: "tablewrap spl" }, h("table", { class: "snd" }, h("tbody", {}, rows.length ? rows : [h("tr", {}, h("td", { class: "note" }, loading ? "" : T("noMatch")))]))));
 }
-function pickTake(s, k, x) {
+function pickTake(s, k, x, dropped = false) {
+  if (x.user != null && k < LNP.SND && !(users && users.recs && users.recs[x.user])) { sayK("dndNoUser", { u: uLabel(x.user) }, "warn"); return; }
+  if (dropped && k >= LNP.SND && placeOf(s, k) && !confirm(T("dndReplaceQ", { n: k + 1, name: s.name || slotLabel(s.slot) }))) return;
   if (k >= LNP.SND) {                                  // (a reference: only its number, nothing to ask the unit)
     s.ref[k - LNP.SND] = x.user != null ? { kind: LNP.REF_USR, a: x.user, b: 0 } : { kind: LNP.REF_FAC, a: x.e, b: x.p };
     pick = null; s.used = true; touched(); render(); return;
@@ -1397,10 +1467,10 @@ function fm6VoiceOf(r) {
   return " · " + T("fm6Voice", { v: "B" + (v - FM6_B0 + 1) + (pk ? " " + FM6.name(FM6.unpack(pk)) : lib && lib.fm6 ? " " + T("empty") : "") });
 }
 const bUsedText = (k) => { const u = bUsers(k); return u.length ? " " + T("fm6UsedBy", { n: u.length, list: u.slice(0, 6).join(", ") + (u.length > 6 ? "…" : "") }) : ""; };
-function fxWrite(whole) {
+function fxWrite(whole, only = null) {                   // (only: one voice dropped on a B place; the list stays open)
   sq(async () => {
     const slots = lib.fm6.slots.slice();
-    let rows = fx.rows.filter((r) => r.on && r.to != null);
+    let rows = only ? [only] : fx.rows.filter((r) => r.on && r.to != null);
     if (whole) rows = fx.rows.slice(0, FM6.BANK_N).map((r, k) => ({ ...r, to: k }));
     if (!rows.length) { sayK("fm6PickSome", null, "warn"); return; }
     const dup = rows.find((r, i) => rows.findIndex((q) => q.to === r.to) !== i);
@@ -1419,7 +1489,8 @@ function fxWrite(whole) {
       rows.slice(0, free.length).forEach((r, i) => { recs2[free[i]] = fm6UserRec(def, r.name, r.to); });
       if (free.length) await writeUsers(recs2, "fm6UsersOk", { n: free.length, first: uLabel(free[0]), last: uLabel(free[free.length - 1]), b1: "B" + (rows[0].to + 1), b2: "B" + (rows[free.length - 1].to + 1) });
     }
-    fx = null; render();
+    if (!only) fx = null;
+    render();
   });
 }
 // Juno patches (PO / Jim 2026-12-13): the Jr-106 project's juno_patches.h, downloaded there by the person and opened
@@ -1464,6 +1535,22 @@ function junoWrite() {
     render();
   });
 }
+// one patch dropped on the USER list (slot null: the first free one) or on a USER sound (that one, replaced: asked)
+function junoTo(i, slot) {
+  sq(async () => {
+    const r = jx && jx.rows.find((x) => x.i === i);
+    if (!r || !users || !users.recs) return;
+    if (slot == null) { const f = freeUsers(1); if (!f.length) { sayK("dndUserFull", null, "warn"); return; } slot = f[0]; }
+    else if (users.recs[slot] && !confirm(T("dndUserQ", { u: uLabel(slot), name: users.recs[slot].name, j: r.j.name }))) return;
+    await junoStop();
+    let def;
+    try { def = await engDefaults("DCO"); } catch (e) { sayErr(e); return; }
+    const recs2 = users.recs.slice(), np = st.info.pcount;
+    recs2[slot] = { engine: st.info.engines.indexOf("DCO"), np, name: upName(r.j.name), p: junoParams(r.j, def, np), seq: null };
+    await writeUsers(recs2, "junoOk", { n: 1, first: uLabel(slot), last: uLabel(slot) });
+    render();
+  });
+}
 // (0.17, Jim: "sería bueno escucharlos primero") a patch heard on a borrowed track as the USER sound would be (its values
 // on DCO's INIT), before any USER slot is spent; the track back on Stop, on leaving Library, or before writing
 const JUNO_KINDS = [["init", /^\s*init\b/i], ["brass", /brass|horn|trump|tromb|sax|fanfare|tuba/i], ["strings", /string|violin|cello|orch|ensem/i],
@@ -1501,7 +1588,7 @@ function junoCard() {
   if (!jx) return h("section", { class: "card cat", id: "juno" }, head);
   const n = jx.rows.filter((r) => r.on).length, nFree = freeUsers(999).length, q = jx.q.trim().toLowerCase();
   const shown = jx.rows.filter((r) => (!q || r.j.name.toLowerCase().includes(q) || junoLabel(r.i).toLowerCase() === q) && (!jx.kind || (jx.kind === "j106" ? r.i < 128 : jx.kind === "j60" ? r.i >= 128 : junoKind(r.j.name) === jx.kind)));
-  const rows = shown.map((r) => h("tr", { class: jx.on === r.i ? "sel" : "" },
+  const rows = shown.map((r) => h("tr", { class: jx.on === r.i ? "sel" : "", ...dragSrc({ type: "juno", i: r.i }), title: T("dndTipJuno") },
     h("td", { class: "c" }, h("input", { type: "checkbox", checked: r.on, "aria-label": r.j.name, onchange: (e) => { r.on = e.target.checked; render(); } })),
     h("td", { class: "n" }, junoLabel(r.i)), h("td", {}, h("b", {}, r.j.name)), h("td", { class: "note" }, T("jk_" + junoKind(r.j.name))),
     h("td", { class: "r" }, h("button", { class: "small", disabled: !dev || busy, title: T("tipJunoHear"), onclick: () => junoHear(r) }, jx.on === r.i ? "♪ " + T("fm6Hearing") : T("fm6HearBtn")))));
@@ -1527,7 +1614,7 @@ function fxCard() {
   const used = (k) => lib.fm6.slots[k];
   const r = fx.r, warn = [r.badSum && T("fm6BadSum", { n: r.badSum }), r.short && T("fm6Short", { n: r.short }), r.dirty && T("fm6Dirty", { n: r.dirty }), r.skipped && T("fm6Skipped", { list: r.kinds.join(", ") })].filter(Boolean);
   const n = fx.rows.filter((x) => x.on && x.to != null).length;
-  const rows = fx.rows.map((x, i) => h("tr", { class: fx.on === i ? "sel" : "" },
+  const rows = fx.rows.map((x, i) => h("tr", { class: fx.on === i ? "sel" : "", ...dragSrc({ type: "fmv", i }), title: T("dndTipVoice") },
     h("td", { class: "c" }, h("input", { type: "checkbox", checked: x.on, "aria-label": x.name, onchange: (e) => { fxTick(x, e.target.checked); render(); } })),
     h("td", { class: "n" }, i + 1), h("td", {}, h("b", {}, x.name)), h("td", { class: "note" }, T("fm6Alg", { a: x.alg })),
     h("td", {}, x.on ? sel([[-1, "—"], ...Array.from({ length: FM6.BANK_N }, (_, k) => [k, `B${k + 1}` + (used(k) ? ` · ${FM6.name(FM6.unpack(used(k)))}` : "")])], x.to ?? -1,
@@ -1560,7 +1647,7 @@ function libraryTab() {
     return [card(T("usersTitle"), users ? h("button", { class: "small", title: T("tipReloadUsers"), disabled: busy, onclick: readUsers }, T("reload")) : h("p", { class: "note" }, T("usersLoading")))];
   }
   const sel = users.sel, used = users.recs.filter(Boolean).length;
-  const rows = users.recs.map((r, i) => r ? h("tr", {},
+  const rows = users.recs.map((r, i) => r ? h("tr", { ...dropOn((d) => !!d && d.type === "juno" && !busy, (d) => junoTo(d.i, i)) },
     h("td", { class: "c" }, h("input", { type: "checkbox", checked: sel.has(i), onchange: (e) => { e.target.checked ? sel.add(i) : sel.delete(i); render(); } })),
     h("td", { class: "n" }, uLabel(i)), h("td", {}, h("b", {}, r.name)), h("td", { class: "note" }, (engineLabel(st.info, r.engine) || "?") + fm6VoiceOf(r)),
     h("td", { class: "r" },
@@ -1586,14 +1673,16 @@ function libraryTab() {
       x.name ? h("button", { class: "small danger", disabled: busy, title: T("smpErase"), "aria-label": T("smpErase"),
         onclick: () => { if (confirm(T("smpEraseQ", { k: x.k + 1, name: x.name }))) libWrite(() => smpWrite(dev.rq, x.k, new Uint8Array(0)), "smpErased", { k: x.k + 1 }); } }, "✕") : null)));
   const fmUsed = lib.fm6.slots.filter(Boolean).length;
-  const fmRows = lib.fm6.slots.map((pk, k) => pk ? h("tr", {}, h("td", { class: "n" }, "B" + (k + 1)), h("td", {}, h("b", {}, FM6.name(FM6.unpack(pk)) || "?")),
+  const bDrop = (k) => dropOn((d) => !!d && d.type === "fmv" && !!fx && !busy, (d) => { const x = fx.rows[d.i]; if (x) fxWrite(false, { ...x, on: true, to: k }); });
+  const fmRows = lib.fm6.slots.map((pk, k) => !pk ? (fx ? h("tr", { class: "empty", ...bDrop(k) }, h("td", { class: "n" }, "B" + (k + 1)), h("td", { class: "note" }, T("empty")), h("td", { class: "note" }, T("dndDropVoice")), h("td", {})) : null)
+    : h("tr", { ...bDrop(k) }, h("td", { class: "n" }, "B" + (k + 1)), h("td", {}, h("b", {}, FM6.name(FM6.unpack(pk)) || "?")),
     h("td", { class: "note" }, ((u) => (u.length ? "→ " + T("fm6PlayedBy", { list: u.slice(0, 4).join(", ") + (u.length > 4 ? ` +${u.length - 4}` : "") }) : T("fm6NoUse")))(bUsers(k))),
     h("td", { class: "r" },
       h("button", { class: "small", title: T("tipSyx"), onclick: () => download(FM6.singleSysex(FM6.unpack(pk)), `${fileSafe(FM6.name(FM6.unpack(pk)))}.syx`) }, ".syx"),
       h("button", { class: "small danger", disabled: busy, title: T("fm6Clear"), "aria-label": T("fm6Clear"),
-        onclick: () => { if (!confirm(T("fm6ClearQ", { k: k + 1 }) + bUsedText(k))) return; const s2 = lib.fm6.slots.slice(); s2[k] = null; libWrite(() => bkWrite(dev.rq, 8, FM6.bankObj(s2)), "fm6Cleared", { k: k + 1 }); } }, T("fm6ClearBtn")))) : null).filter(Boolean);
+        onclick: () => { if (!confirm(T("fm6ClearQ", { k: k + 1 }) + bUsedText(k))) return; const s2 = lib.fm6.slots.slice(); s2[k] = null; libWrite(() => bkWrite(dev.rq, 8, FM6.bankObj(s2)), "fm6Cleared", { k: k + 1 }); } }, T("fm6ClearBtn"))))).filter(Boolean);
   return [
-    h("section", { class: "card" }, h("h2", {}, T("usersTitleN", { n: users.lay.slots }), h("span", { class: "sp" }),
+    h("section", { class: "card", ...dropOn((d, file) => (file ? !busy : !!d && d.type === "juno" && !busy), (d, file) => (file ? importToUsers(file) : junoTo(d.i, null))) }, h("h2", {}, T("usersTitleN", { n: users.lay.slots }), h("span", { class: "sp" }),
       h("button", { class: "small", title: T("tipExportSel"), disabled: !sel.size || busy, onclick: () => exportSounds([...sel].sort((a, b) => a - b).map((i) => recOut(users.recs[i])), sel.size === 1 ? users.recs[[...sel][0]].name : `livenperf-${sel.size}-sounds`) }, T("exportSel", { n: sel.size })),
       soundFilePicker(T("importSound"), importToUsers, busy || used >= users.lay.slots, T("tipImportUser")),
       h("button", { class: "small ghost", title: T("tipReloadUsers"), disabled: busy, onclick: readUsers }, T("reload"))),

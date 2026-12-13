@@ -630,4 +630,20 @@ Object.assign(STR.en, { junoTickShown: "Tick the ones shown", tipJunoTickShown: 
 Object.assign(STR.es, { junoTickShown: "Marcar los que se ven", tipJunoTickShown: "Marca los parches que muestra el filtro, tantos como espacios USER libres haya" });
 Object.assign(STR.en, { jk_init: "INIT (blank)", jk_winds: "Woodwinds", jk_synth: "Synth, funk, wah" });
 Object.assign(STR.es, { jk_init: "INIT (en blanco)", jk_winds: "Maderas", jk_synth: "Sinte, funk, wah" });
+Object.assign(STR.en, {
+  dndTipPlace: "Drag it onto another place (Alt: swap), or onto a song of the lists to put it in the same place there",
+  dndTipPick: "Drag it onto one of the song's places", dndTipVoice: "Drag it onto a B place of the FM6 bank", dndTipJuno: "Drag it onto the USER list (the first free place) or onto a USER sound to replace it",
+  dndDropVoice: "drop a voice here", dndReplaceQ: "Replace sound {n} of {name}?", dndCopied: "Sound {a} copied to place {b} of {name}. Send writes it.", dndSwapped: "Places {a} and {b} swapped. Send writes it.",
+  dndNoRef: "That song keeps only 7 sounds (saved by an older LIVEnPERF): places 8-16 are not there.", dndDrumsRef: "The drums go only in places 1-7.", dndDrumsHas: "{name} has its drums already.",
+  dndNp: "Connect the unit first: these songs come from different firmware versions.", dndAsRef: "Places 8-16 play the preset as it is: the changes of that sound stay in its own place.",
+  dndNoUser: "{u} is not on the unit (read the USER sounds again).", dndUserFull: "No free USER place: drop it onto a USER sound to replace it.", dndUserQ: "Replace {u} {name} with {j}?",
+});
+Object.assign(STR.es, {
+  dndTipPlace: "Arrástralo a otro lugar (Alt: intercambiar) o a una canción de las listas para ponerlo en el mismo lugar allá",
+  dndTipPick: "Arrástralo a uno de los lugares de la canción", dndTipVoice: "Arrástrala a un lugar B del banco FM6", dndTipJuno: "Arrástralo a la lista USER (primer lugar libre) o sobre un sonido USER para reemplazarlo",
+  dndDropVoice: "suelta una voz aquí", dndReplaceQ: "¿Reemplazar el sonido {n} de {name}?", dndCopied: "Sonido {a} copiado al lugar {b} de {name}. Enviar lo escribe.", dndSwapped: "Lugares {a} y {b} intercambiados. Enviar lo escribe.",
+  dndNoRef: "Esa canción guarda solo 7 sonidos (guardada por un LIVEnPERF anterior): no tiene los lugares 8-16.", dndDrumsRef: "La batería va solo en los lugares 1-7.", dndDrumsHas: "{name} ya tiene batería.",
+  dndNp: "Conecta primero el equipo: estas canciones vienen de versiones distintas del firmware.", dndAsRef: "Los lugares 8-16 tocan el preset tal cual: los cambios de ese sonido quedan en su lugar propio.",
+  dndNoUser: "{u} no está en el equipo (vuelve a leer los sonidos USER).", dndUserFull: "No hay lugar USER libre: suéltalo sobre un sonido USER para reemplazarlo.", dndUserQ: "¿Reemplazar {u} {name} por {j}?",
+});
 
