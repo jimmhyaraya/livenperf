@@ -302,7 +302,7 @@ Object.assign(STR.en, {
   mixOnlyQ: "The song keeps only the level and pan of this sound: the other changes would be lost.\n\nOK: save it as a USER sound and have the song play it.\nCancel: keep only the level and pan.",
     toUserName: "Name of the sound in USER {n} (up to 12 characters):", toUserOk: "Saved as USER {n}: {name}.",
   toUserQ: "Write {n} sound(s) to USER {list}?", importUserOk: "{n} sound(s) saved as USER.", userFull: "Every USER slot is used: delete one first.",
-  deleteUser: "Delete user sound", deleteUserQ: "Delete USER {n} ({name}) from the unit? Songs that use it keep their own copy of the sound.", deleteUserOk: "USER {n} deleted.",
+  deleteUser: "Delete user sound", deleteUserQ: "Delete USER {n} ({name}) from the unit? Songs that copied it keep their own copy.", deleteUserOk: "USER {n} deleted.",
   exportOk: "Exported {n} sound(s).", exportNeeds: "Exported {n} sound(s). They use {list} of this unit: that does not travel in the file.",
   importSongOk: "{n} sound(s) added to this song: Edit to hear them, Send to keep them.",
   importNeeds: "The file says the sound uses {list} of the unit it came from: here it plays whatever this unit has there.",
@@ -324,7 +324,7 @@ Object.assign(STR.es, {
   mixOnlyQ: "La canción guarda solo el nivel y el paneo de este sonido: los demás cambios se perderían.\n\nAceptar: guardarlo como sonido USER y que la canción toque ese.\nCancelar: conservar solo el nivel y el paneo.",
     toUserName: "Nombre del sonido en USER {n} (hasta 12 caracteres):", toUserOk: "Guardado como USER {n}: {name}.",
   toUserQ: "¿Escribir {n} sonido(s) en USER {list}?", importUserOk: "{n} sonido(s) guardado(s) como USER.", userFull: "Todos los espacios USER están ocupados: borra uno primero.",
-  deleteUser: "Borrar sonido de usuario", deleteUserQ: "¿Borrar USER {n} ({name}) del equipo? Las canciones que lo usan conservan su propia copia del sonido.", deleteUserOk: "USER {n} borrado.",
+  deleteUser: "Borrar sonido de usuario", deleteUserQ: "¿Borrar USER {n} ({name}) del equipo? Las canciones que lo copiaron conservan su copia.", deleteUserOk: "USER {n} borrado.",
   exportOk: "{n} sonido(s) exportado(s).", exportNeeds: "{n} sonido(s) exportado(s). Usan {list} de este equipo: eso no viaja en el archivo.",
   importSongOk: "{n} sonido(s) agregado(s) a esta canción: Editar para oírlos, Enviar para guardarlos.",
   importNeeds: "El archivo indica que el sonido usa {list} del equipo de origen: aquí suena lo que este equipo tenga en ese lugar.",
@@ -686,3 +686,15 @@ Object.assign(STR.en, { cmHearNo: "This sound cannot be heard on this unit (drum
 Object.assign(STR.es, { cmHearNo: "Este sonido no se puede escuchar en este equipo (solo batería, o un motor que no tiene)." });
 Object.assign(STR.en, { tipBrwUp: "Hear the sound above (↑ on the keyboard)", tipBrwDn: "Hear the sound below (↓ on the keyboard)", brwNote: "↑ ↓ hear one after another" });
 Object.assign(STR.es, { tipBrwUp: "Escuchar el sonido de arriba (↑ en el teclado)", tipBrwDn: "Escuchar el sonido de abajo (↓ en el teclado)", brwNote: "↑ ↓ escuchar uno tras otro" });
+Object.assign(STR.en, { uUsedIn: "in {list}", uCopy: "(copy)", uNoSong: "not in any song", uUsedTip: "Songs that use this sound. \"(copy)\": the song keeps its own copy, so changing or deleting this USER slot does not change it. Without \"(copy)\": the song plays this slot directly (sounds 8-16).",
+  deleteUserRefs: "These songs play it directly and will lose it: {list}" });
+Object.assign(STR.es, { uUsedIn: "en {list}", uCopy: "(copia)", uNoSong: "en ninguna canción", uUsedTip: "Canciones que usan este sonido. \"(copia)\": la canción guarda su propia copia, así que cambiar o borrar este USER no la cambia. Sin \"(copia)\": la canción toca este espacio directamente (sonidos 8-16).",
+  deleteUserRefs: "Estas canciones lo tocan directamente y lo perderán: {list}" });
+Object.assign(STR.en, { uToBtn: "To song", uToCancel: "Cancel", uToSel: "To song ({n})", tipUTo: "Put this USER sound (or the selected ones) into a song: choose the song and the place. Send writes it to the unit.",
+  uToTitle: "{list} to", uToSong: "Song", uToPlace: "Place", tipUToPlace: "Places 1-7 take a copy you can edit in the song; 8-16 play this USER slot itself.",
+  uToPut: "Put it here", uToPutN: "Put the {n} from here", uToNote: "Places 1-7: a copy, editable. 8-16: plays the USER slot.", uToNoteN: "They go into the empty places from the one chosen on.",
+  uToOk: "Put in place(s) {list} of {name}. Send writes it.", uToNoRoom: "{name} has {m} empty place(s) from there for {n} sounds: choose an earlier place or another song.", uToNoSong: "There are no songs yet: make one in Set & songs." });
+Object.assign(STR.es, { uToBtn: "A canción", uToCancel: "Cancelar", uToSel: "A canción ({n})", tipUTo: "Pone este sonido USER (o los seleccionados) en una canción: eliges la canción y el lugar. Enviar lo escribe en el equipo.",
+  uToTitle: "{list} a", uToSong: "Canción", uToPlace: "Lugar", tipUToPlace: "Los lugares 1-7 reciben una copia que se edita en la canción; 8-16 tocan este USER directamente.",
+  uToPut: "Ponerlo aquí", uToPutN: "Poner los {n} desde aquí", uToNote: "Lugares 1-7: copia editable. 8-16: toca el USER directamente.", uToNoteN: "Van a los lugares vacíos desde el elegido en adelante.",
+  uToOk: "Puesto en el/los lugar(es) {list} de {name}. Enviar lo escribe.", uToNoRoom: "{name} tiene {m} lugar(es) vacío(s) desde ahí para {n} sonidos: elige un lugar anterior u otra canción.", uToNoSong: "Aún no hay canciones: crea una en Set y canciones." });

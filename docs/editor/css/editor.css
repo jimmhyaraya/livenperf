@@ -305,3 +305,5 @@ tr.hearing > td, .cmRow.hearing { background: rgba(242, 181, 68, .16); }
 tr.hearing > td:first-child { box-shadow: inset 3px 0 0 #f2b544; }
 .cmRow.hearing { box-shadow: inset 3px 0 0 #f2b544; }
 .brw { display: inline-flex; gap: 2px; }
+td.uused .dim { opacity: .55; } td.uused { max-width: 28em; }
+.uto { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; padding: .6em .8em; margin: .4em 0; border: 1px solid var(--accent, #f5a623); border-radius: 8px; }
