@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Jimmhy Araya */
+ * Copyright (C) 2026 Jimmhy Araya
+ * bbd_juno: Copyright (C) 2026 Fabio Lopes Music (FLM Firmware Lab), from Jr-106's juno_chorus.c; derived from
+ * Ultramaster KR-106 (GPL-3.0), Copyright (C) Karl LaRocca, David Mansfield */
 /* The bucket-brigade effects of the classic engines (LIVEnPERF 1.1), on a part's mono block after its voices
  * (engine_t.post), its line in the part's engine arena (eng_arena_t.bbd):
- *   CHORUS (DCO): the 80s polysynth's chorus. One short line read at a point a triangle LFO moves: I slow and wide
- *     (0.5 Hz), II a little faster (0.83 Hz), I+II fast and narrow (a shimmer, 8 Hz); the wet half as loud as the dry
- *     and summed with it (mono: the part is panned after it), the BBD's top rolled off (a one-pole at ~9 kHz).
+ *   CHORUS (DCO): the Juno-106's, I, II, I+II (bbd_juno, after 1.2.3: Jr-106's; 1.1's own one-line chorus is gone).
  *   ENSEMBLE (STRINGS): the string machine's: three reads of the line, their LFOs a third of a turn apart, each the
  *     sum of a slow sweep (0.63 Hz) and a fast one (5.9 Hz), averaged: the chorus of many bows.
  * Linear interpolation between the line's samples; the LFOs are integer phases (Q32 a turn), stepped once a block
@@ -14,7 +14,7 @@
 typedef struct {
     int16_t line[BBD_LEN];
     uint32_t w, ph[2];
-    int32_t lp;                          /* the BBD's top roll-off */
+    int32_t lp, lp2;                     /* the BBD's top roll-off (lp2: the Juno chorus's second pole) */
 } bbd_t;
 
 static inline int32_t mulq15l(int32_t a, int32_t b) { return (int32_t)(((int64_t)a * b) >> 15); }   /* (a part's sum) */
@@ -28,26 +28,35 @@ static inline int32_t bbd_read(const bbd_t *b, uint32_t w, int32_t d8)   /* d8: 
     int32_t a = b->line[(w - i) & (BBD_LEN - 1u)], c = b->line[(w - i - 1u) & (BBD_LEN - 1u)];
     return (a * 256 + (c - a) * (int32_t)f) >> 5;  /* back to the block's scale (<< 3) */
 }
-/* mode 0 OFF, 1 I, 2 II, 3 I+II; depth 0..127 (wet level) */
-static void bbd_chorus(bbd_t *b, int32_t *out, uint32_t n, uint32_t mode, int32_t depth)
+/* (after 1.2.3, Jim 2026-12-13) the DCO's chorus: the Juno-106's two MN3009 lines, from Jr-106's juno_chorus.c
+ * (Copyright (C) 2026 Fabio Lopes Music, GPL-3.0-only; the KR-106's constants measured on hardware, Ultramaster
+ * KR-106, GPL-3.0, Karl LaRocca and David Mansfield): a centre delay of 3.30 ms; I a triangle at 0.514 Hz, +-2.13 ms;
+ * II a triangle at 0.842 Hz, +-1.71 ms; I+II a sine at 7.85 Hz, +-0.236 ms; the two lines' LFOs in opposition, the wet
+ * through a 2-pole low-pass at ~9.6 kHz, each side 0.43 dry + 0.63 wet. The 106 puts one line left and one right; a
+ * part here is mono until its PAN, so it gets the two sides summed (the stereo width is not there). */
+static void bbd_juno(bbd_t *b, int32_t *out, uint32_t n, uint32_t mode)
 {
-    static const uint32_t RATE[4] = {0, BBD_HZ(0.513), BBD_HZ(0.863), BBD_HZ(8.0)};
-    static const int32_t D0[4] = {0, 74 << 8, 74 << 8, 80 << 8}, DW[4] = {0, 160 << 8, 160 << 8, 22 << 8};  /* 1.7 .. 5.3 ms */
-    uint32_t i, w = b->w, inc = RATE[mode & 3u], ph = b->ph[0];
-    int32_t wet = depth * 129, lp = b->lp;
+    static const uint32_t INC[4] = {0, 50059u, 82002u, 764528u};   /* 2^32 / FS x Hz */
+    static const int32_t DEPTH[4] = {0, 24037, 19297, 2663};       /* samples, Q8 */
+    const int32_t center = 37255;                                  /* 3.30 ms, Q8 */
+    uint32_t i, w = b->w, ph = b->ph[0], inc = INC[mode & 3u];
+    int32_t dep = DEPTH[mode & 3u], lp = b->lp, lp2 = b->lp2;
     for (i = 0; i < n; i++) {
-        int32_t x = out[i], y, d;
+        int32_t x = out[i], lfo, m, wet;
         b->line[w & (BBD_LEN - 1u)] = (int16_t)clamp(x >> 3, -32768, 32767);
-        d = D0[mode & 3u] + (int32_t)(((int64_t)DW[mode & 3u] * bbd_tri(ph)) >> 16);
-        y = bbd_read(b, w, d);
-        lp += (y - lp) >> 1;                         /* (~9 kHz) */
-        out[i] = x - (x >> 2) + mulq15l(lp, wet);
         ph += inc;
+        lfo = (mode & 3u) == 3u ? osc_sine(ph) : osc_tri(ph);
+        m = (lfo * dep) >> 15;
+        wet = (bbd_read(b, w, center + m) + bbd_read(b, w, center - m)) >> 1;
+        lp += ((wet - lp) >> 5) * 24445 >> 10;                     /* ~9.6 kHz, two poles */
+        lp2 += ((lp - lp2) >> 5) * 24445 >> 10;
+        out[i] = ((x >> 6) * 28280 + (lp2 >> 6) * 41188) >> 9;    /* the two sides summed: 0.86 dry + 1.26 wet */
         w++;
     }
     b->w = w;
     b->ph[0] = ph;
     b->lp = lp;
+    b->lp2 = lp2;
 }
 /* depth 0..127, speed 0..127 (the slow sweep 0.3 .. 1.2 Hz; the fast one 10 x it) */
 static void bbd_ensemble(bbd_t *b, int32_t *out, uint32_t n, int32_t depth, int32_t speed)

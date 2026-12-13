@@ -6,7 +6,7 @@
  * 1.2.3 (Jim 2026-12-13) its voice is Jr-106's (github.com/fabiolopesmusic/Jr-106, eng_juno.c, GPL-3.0-only,
  * Copyright (C) 2026 Fabio Lopes Music; its constants and curves from Ultramaster's KR-106, GPL-3.0, Karl LaRocca and
  * David Mansfield: dco_tables.h), adapted to LIVEnPERF's eight parameters (the same as 1.1's: a stored DCO sound loads
- * as it was) and its own chorus (eng_bbd.c, engine_t.post):
+ * as it was), the chorus on the part after its voices (eng_bbd.c bbd_juno, engine_t.post):
  *   PLS   the pulse: 0 off, 1..127 on (+3.4 dB over the saw, as the 106), its width from 50 % to ~6 % (plus SHP)
  *   SAW   the saw's level; SUB the square an octave down and NOIS the noise, through the 106's slider curves
  *   HPF   the 106's four positions: 0 a bass boost (a shelf), 1 flat, 2 ~236 Hz, 3 ~754 Hz
@@ -14,8 +14,9 @@
  *         KYBD, as Jr-106's default); RES its resonance, the 106's curve (self-oscillates from ~120)
  *   CHOR  OFF, I, II, I+II
  * The VCF: the KR-106's 4-pole TPT cascade with its feedback solved with no delay, through the BA662's tanh; the VCA:
- * the ADSR through the 106's measured curve (dco_amp). Not taken from Jr-106: the Juno-60 mode, GATE, the KYBD slider,
- * its chorus (fx.c) and its changes to voice.c (m->cutoff here is LIVEnPERF's, also in slider steps).
+ * the ADSR through the 106's measured curve (dco_amp); its chorus (juno_chorus.c) as eng_bbd.c bbd_juno, mono. Not taken
+ * from Jr-106: the Juno-60 mode, GATE, the KYBD slider, the chorus's stereo (fx.c) and its changes to voice.c
+ * (m->cutoff here is LIVEnPERF's, also in slider steps).
  * Voice state (Jr-106's): s[0] s[1] s[4] s[5] the 4 integrators, s[6] the HPF (s[3] its remainder), s[2] the noise,
  * ph[1] the sub, ph[2] the FREQ slider's glide. */
 #include "dco_tables.h"
@@ -161,7 +162,7 @@ static void dco_post(track_t *t, int32_t *out, uint32_t n)
 {
     uint32_t mode = (uint32_t)t->p[P_E7] & 3u;
     if (mode)
-        bbd_chorus((bbd_t *)eng_arena_of(t, ENGI_DCO), out, n, mode, 127);   /* (the arena's bbd) */
+        bbd_juno((bbd_t *)eng_arena_of(t, ENGI_DCO), out, n, mode);   /* (the arena's bbd; the 106's chorus) */
 }
 
 static void dco_spread(track_t *t, voice_t *v, uint32_t r)
