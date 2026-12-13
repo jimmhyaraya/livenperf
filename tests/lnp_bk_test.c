@@ -460,25 +460,27 @@ int main(void)
         lnp_show = 0;
         CHECK(bk_put(50, (const uint8_t *)f0, sizeof f0) == 0u && !memcmp(fav, f0, sizeof f0), "PUT 50: back as they were");
     }
-    {                                                    /* (1.0) 52..: USER's banks, 24 records of 160 B */
+    {                                                    /* (1.0) 52..: USER's banks (1.4: "UPB3", 42 records of 90 B) */
         static up_bank_t ub, got;
-        uint32_t id = LNP_BK_UB0 + 1u;                   /* bank 1: U25..U48 */
-        CHECK(up_store(30, "BANK TEST") == 0 && up_used(30), "USER: U31 stored");
+        uint32_t id = LNP_BK_UB0 + 1u;                   /* bank 1: U43..U84 */
+        CHECK(up_store(50, "BANK TEST") == 0 && up_used(50), "USER: U51 stored");
         CHECK(bk_list() && list_has[id] && list_len[id] == sizeof ub && list_has[LNP_BK_UB0 + UP_NBANK - 1u] &&
                   !list_has[LNP_BK_UB0 + UP_NBANK] && list_len[LNP_BK_UB0] == 0u,
               "LIST: the USER banks, 1 stored (%u), 0 empty", (unsigned)list_len[id]);
-        CHECK(bk_get(id, (uint8_t *)&ub, sizeof ub) == sizeof ub && ub.r[6].used && !memcmp(ub.r[6].name, "BANK TEST", 9),
-              "GET: U31 is record 6 of bank 1");
+        CHECK(bk_get(id, (uint8_t *)&ub, sizeof ub) == sizeof ub && ub.r[8].used && !memcmp(ub.r[8].name, "BANK TEST", 9),
+              "GET: U51 is record 8 of bank 1");
         memcpy(&got, &ub, sizeof got);
-        memcpy(got.r[7].name, "\x01" "BAD", 4), got.r[7].used = ub.r[6].used, got.r[7].ver = ub.r[6].ver;
-        CHECK(bk_put(id, (const uint8_t *)&got, sizeof got) == 2u && up_used(30) && !up_used(31), "PUT: a bad name, rc 2");
+        memcpy(got.r[9].name, "\x01" "BAD", 4), got.r[9].used = ub.r[8].used, got.r[9].ver = ub.r[8].ver;
+        CHECK(bk_put(id, (const uint8_t *)&got, sizeof got) == 2u && up_used(50) && !up_used(51), "PUT: a bad name, rc 2");
         CHECK(bk_put(id, (const uint8_t *)&ub, sizeof ub - 1u) == 2u, "PUT: short, rc 2");
         memset(&got, 0, sizeof got);
-        got.r[0] = ub.r[6];
-        TSEL->user = 31u;
-        CHECK(bk_put(id, (const uint8_t *)&got, sizeof got) == 0u && up_used(24) && !up_used(30) && TSEL->user == 0u,
-              "PUT: U25 taken, U31 gone (the track's tag too)");
-        CHECK(bk_put(id, (const uint8_t *)&ub, sizeof ub) == 0u && up_used(30) && !up_used(24), "PUT: back as read");
+        CHECK(bk_put(id, (const uint8_t *)&got, sizeof got) == 2u && up_used(50), "PUT: no UPB3 magic (1.0's layout), rc 2");
+        got.magic = UP_BANK3_MAGIC;
+        got.r[0] = ub.r[8];
+        TSEL->user = 51u;
+        CHECK(bk_put(id, (const uint8_t *)&got, sizeof got) == 0u && up_used(42) && !up_used(50) && TSEL->user == 0u,
+              "PUT: U43 taken, U51 gone (the track's tag too)");
+        CHECK(bk_put(id, (const uint8_t *)&ub, sizeof ub) == 0u && up_used(50) && !up_used(42), "PUT: back as read");
     }
     {   /* (1.1, Web Developer W-5) the editor keeps an edited song sound as a USER sound: the song's bank sent with the
          * sound's user = slot + 1; the loaded song plays it, and a save keeps it */
@@ -490,28 +492,55 @@ int main(void)
         n = lnp_tsnd[t];
         bk_list();
         CHECK(n < LNP_SND && bk_get(LNP_BK_SET + 1u + b, (uint8_t *)sb, sizeof sb) == sizeof sb, "W-5: its bank read");
-        sb[k % LNP_PER_BANK].snd[n].user = 31u;          /* (U31, stored above) */
+        sb[k % LNP_PER_BANK].snd[n].user = 51u;          /* (U51, stored above) */
         memcpy(sb[k % LNP_PER_BANK].snd[n].name, "BANK TES", 8);
         CHECK(bk_put(LNP_BK_SET + 1u + b, (const uint8_t *)sb, sizeof sb) == 0u, "W-5: PUT the bank");
-        CHECK(lnp_cur == k && trk[t].user == 31u && lnp_song(k)->snd[n].user == 31u,
-              "W-5: the song plays U31 (track user %u, stored %u)", trk[t].user, lnp_song(k)->snd[n].user);
-        CHECK(lnp_put(k, 1) != 2 && lnp_song(k)->snd[n].user == 31u, "W-5: saved again: still U31 (%u)",
+        CHECK(lnp_cur == k && trk[t].user == 51u && lnp_song(k)->snd[n].user == 51u,
+              "W-5: the song plays U51 (track user %u, stored %u)", trk[t].user, lnp_song(k)->snd[n].user);
+        CHECK(lnp_put(k, 1) != 2 && lnp_song(k)->snd[n].user == 51u, "W-5: saved again: still U51 (%u)",
               lnp_song(k)->snd[n].user);
         lnp_load_now(k);
-        CHECK(trk[t].user == 31u, "W-5: loaded again: U31 (%u)", trk[t].user);
+        CHECK(trk[t].user == 51u, "W-5: loaded again: U51 (%u)", trk[t].user);
         {   /* the other order: the song first (its USER sound not there yet), then the USER bank */
             static up_bank_t ub1, none;
             uint32_t id = LNP_BK_UB0 + 1u;
             bk_list();
             CHECK(bk_get(id, (uint8_t *)&ub1, sizeof ub1) == sizeof ub1, "W-5: USER bank 1 read");
             memset(&none, 0, sizeof none);
-            CHECK(bk_put(id, (const uint8_t *)&none, sizeof none) == 0u && !up_used(30) && trk[t].user == 0u,
-                  "W-5: U31 gone, the track plays the values stored");
-            CHECK(bk_put(id, (const uint8_t *)&ub1, sizeof ub1) == 0u && up_used(30) && trk[t].user == 31u,
-                  "W-5: U31 sent after the song: the song plays it (%u)", trk[t].user);
+            none.magic = UP_BANK3_MAGIC;
+            CHECK(bk_put(id, (const uint8_t *)&none, sizeof none) == 0u && !up_used(50) && trk[t].user == 0u,
+                  "W-5: U51 gone, the track plays the values stored");
+            CHECK(bk_put(id, (const uint8_t *)&ub1, sizeof ub1) == 0u && up_used(50) && trk[t].user == 51u,
+                  "W-5: U51 sent after the song: the song plays it (%u)", trk[t].user);
         }
     }
 
+    {   /* (1.4, Web Developer) TRACK_PUT 101: track 0's sound (TRACK_DUMP) onto track 1 in one message; the drum track, a
+         * short frame, an engine there is not: rc 1; SHOW as TRACK_PARAM (RAM only) */
+        static uint8_t a1[3 + 2 * P_COUNT];
+        uint32_t i, ok = 1;
+        a1[0] = 0;
+        ed(ED_TRACK_DUMP, a1, 1);
+        CHECK(rx_last[4] == ED_TRACK_DUMP && rx_last[5] == 0, "TRACK_PUT: track 0 dumped");
+        memcpy(a1, rx_last + 5, 3 + 2 * P_COUNT);
+        a1[0] = 1;
+        trk[1].user = 7;
+        lnp_show = 1;
+        ed(101, a1, sizeof a1);
+        lnp_show = 0;
+        for (i = 0; i < P_COUNT; i++)
+            ok &= trk[1].p[i] == trk[0].p[i];
+        CHECK(rx_last[4] == 101 && rx_last[5] == 1 && rx_last[6] == 0 && ok && trk[1].eng_req == trk[0].eng_req &&
+                  trk[1].preset == trk[0].preset && trk[1].user == 0u, "TRACK_PUT: track 1 plays track 0's sound, in SHOW too");
+        ed(101, a1, sizeof a1 - 1u);
+        CHECK(rx_last[5] == 1 && rx_last[6] == 1, "TRACK_PUT: a short frame, rc 1");
+        a1[0] = TRK_DRUM;
+        ed(101, a1, sizeof a1);
+        CHECK(rx_last[5] == TRK_DRUM && rx_last[6] == 1, "TRACK_PUT: the drum track, rc 1");
+        a1[0] = 1, a1[1] = NENGINES;
+        ed(101, a1, sizeof a1);
+        CHECK(rx_last[6] == 1, "TRACK_PUT: an engine there is not, rc 1");
+    }
     {   /* STATE (lnp_state.c, web/app/STATE.txt v1): GET, WATCH and its pushes (a field changed, 33 ms apart), the
          * watch's end (10 s without a request), UNWATCH; a sub it does not know: rc 1 */
         uint8_t a1[1];

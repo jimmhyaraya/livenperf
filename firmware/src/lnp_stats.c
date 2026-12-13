@@ -31,12 +31,53 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na);
 UI_SMALL static void lnp_bk_u35(uint32_t v) { uint32_t i; for (i = 0; i < 5u; i++) ed_b((v >> (7u * i)) & 127u); }
 static uint32_t lnp_sv_req;                              /* (lnp_state.c) the last request: STATE's watch alive */
 static int lnp_sv_cmd(const uint8_t *a, uint32_t na);
+/* (LIVEnPERF 1.4, Web Developer 2026-12-13: the editor's Hear in one message, not ~13 TRACK_PARAM one after another)
+ * cmd 101 TRACK_PUT: track, engine, preset, P_COUNT x v14 -> track, rc. The whole sound on the track, in RAM, as
+ * TRACK_DUMP reads it (each value clamped for that engine), every parameter, the mix too; SHOW and playing as
+ * TRACK_PARAM (no flash). rc 1: the drum track, an engine there is not, a short frame */
+#define LNP_ED_TRACK_PUT 101u
+static void ed_known(uint32_t k, uint32_t id);           /* (editor.c, after this file) */
+UI_SMALL static int lnp_track_put(const uint8_t *a, uint32_t na)
+{
+    int16_t v[P_COUNT];
+    track_t *t;
+    uint32_t i, k = na ? a[0] : 0u;
+    ed_b(k);
+    if (na < 3u + 2u * P_COUNT || k >= NTRK || is_drum(&trk[k]) || a[1] >= NENGINES) {
+        ed_b(1);
+        return 1;
+    }
+    t = &trk[k];
+    for (i = 0; i < P_COUNT; i++) {
+        const param_desc_t *d = up_desc(a[1], i);
+        v[i] = (int16_t)clamp((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192, d->min, d->max);
+    }
+    sound_change(t);                                     /* (as up_load_to: what sounds fades with the old sound) */
+    panic_req |= (uint8_t)(1u << k);
+    fm1_irq_off();
+    t->eng_req = a[1];
+    for (i = 0; i < P_COUNT; i++)
+        t->p[i] = v[i];
+    t->preset = a[2];
+    fm1_irq_on();
+    fm6_track_loaded(t);
+    t->user = 0;
+    for (i = 0; i < P_COUNT; i++)
+        ed_known(k, i);                                  /* (the editor's own: no WATCH push back) */
+    if (t == TSEL)
+        sync_reload = 1;
+    ui.force = 1;
+    ed_b(0);
+    return 1;
+}
 UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1: a LIVEnPERF command (reply built) */
 {
     uint32_t v[LNP_ST_N], i;
     lnp_sv_req = fm1_ms;
     if (cmd == 99u)
         return lnp_sv_cmd(a, na);
+    if (cmd == LNP_ED_TRACK_PUT)
+        return lnp_track_put(a, na);
 #if LNP_TEST
     if (cmd == LNP_ED_TEST)
         return lnp_t_cmd(a, na);

@@ -9,8 +9,8 @@
 #define LNP_BK_SET 40u
 #define LNP_BK_FAV 50u                                   /* the favourites (SLOOP keeps them in the settings' side record, */
 #define LNP_BK_PATS 51u                                  /* (0.9) the pattern bank (lnp_song.c lnp_pbank_t, OBJ_PATS) */
-#define LNP_BK_UB0 52u                                   /* (1.0) the user presets' banks, 52..: upreset.c up_bank_t, 24 x
-                                                          * up_rec_t (160 B: used, ver 2, engine, np, name[12], p[72]) */
+#define LNP_BK_UB0 52u                                   /* (1.0) the user presets' banks, 52..: upreset.c up_bank_t (1.4:
+                                                          * "UPB3", 42 x up_crec_t of 90 B; 1.0's, 3,840 B, the editor converts) */
 #if BOARD_SMK37
 #define LNP_BK_UBS , 52, 53, 54, 55, 56, 57, 58, 59, 60, 61
 #else
@@ -224,12 +224,13 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         return fav_dirty ? 4u : 0u;                      /* (settings_save clears it once written) */
     }
     if (id >= LNP_BK_UB0 && id < LNP_BK_UB0 + UP_NBANK) {   /* (1.0) a user presets' bank: each record empty or whole */
-        const up_rec_t *r = (const up_rec_t *)raw;
+        const up_bank_t *ub = (const up_bank_t *)raw;
+        const up_crec_t *r = ub->r;
         uint32_t k, b = id - LNP_BK_UB0, t;
-        if (n != sizeof(up_bank_t))
+        if (!up_bank_ok(ub, (int)n))
             return 2;
         for (k = 0; k < UP_PER_BANK; k++, r++)
-            if (r->used && (!up_valid(r) || !lnp_bk_txt(r->name, sizeof r->name)))
+            if (r->used && (!up_cvalid(r) || !lnp_bk_txt(r->name, sizeof r->name)))
                 return 2;
 #if FELUCCA_FLASH
         if (!flash_ok || st_save(OBJ_UB0 + b, raw, n))
@@ -241,7 +242,7 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
                 trk[t].user = 0;
         if (lnp_cur != LNP_NONE && lnp_song(lnp_cur))    /* (1.1, W-5) the loaded song plays a sound of this bank: */
             for (k = 0; k < LNP_SND; k++) {              /* loaded again, the sound as it is now (the editor may send */
-                uint32_t u = lnp_song(lnp_cur)->snd[k].user;   /* the song first, then the USER sound it plays) */
+                uint32_t u = lnp_su(&lnp_song(lnp_cur)->snd[k]);   /* the song first, then the USER sound it plays) */
                 if (u && u <= UP_SLOTS && (u - 1u) / UP_PER_BANK == b) {
                     lnp_bk_reload();
                     break;

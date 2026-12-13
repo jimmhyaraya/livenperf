@@ -57,6 +57,19 @@ typedef struct {
     uint8_t rsv2[1];
 } lnp_song_t;
 _Static_assert(sizeof(lnp_song_t) == 1280u, "a song's record: 1,280 B, as before the references (0.7)");
+/* (LIVEnPERF 1.4, Jim 2026-12-13: past 255 USER sounds) a sound's user slot + 1, 0 none. 1.0's byte, user, stays 1..255
+ * (0 none); past it the rest in preset, which a user sound has not (0 before): slot + 1 = user + 255 preset. A reference's
+ * slot: a, its high byte b (0 before) */
+UI_SMALL static uint32_t lnp_su(const lnp_snd_t *d) { return d->user ? d->user + 255u * d->preset : 0u; }
+UI_SMALL static void lnp_su_set(lnp_snd_t *d, uint32_t u)
+{
+    if (u)
+        d->user = (uint8_t)((u - 1u) % 255u + 1u), d->preset = (uint8_t)((u - 1u) / 255u);
+    else
+        d->user = 0;
+}
+#define lnp_ru(r) ((uint32_t)(r)->a | (uint32_t)(r)->b << 8)   /* a LNP_REF_USR reference's user slot */
+_Static_assert(UP_SLOTS < 255u * 255u, "a song's sound: its user slot + 1");
 typedef struct {
     uint32_t magic;
     uint8_t n, rsv[3];

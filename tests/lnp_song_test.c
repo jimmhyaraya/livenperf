@@ -563,7 +563,7 @@ int main(void)
               lnp_snd_kind(lnp_song(4), 9) == LNP_SND_PART, "STORE into sound 10: a reference to user sound 6");
         lnp_snd_label(nm, 4, 9);
         CHECK(!strncmp(nm, "MYPAD", 5), "sound 10 named as the user sound (%s)", nm);
-        CHECK(up_put(5, 0) == 0 && lnp_snd_kind(lnp_song(4), 9) == LNP_SND_EMPTY, "the user sound erased: sound 10 empty");
+        CHECK(up_put(5, 0, 0) == 0 && lnp_snd_kind(lnp_song(4), 9) == LNP_SND_EMPTY, "the user sound erased: sound 10 empty");
         lnp_snd_label(nm, 4, 9);
         CHECK(!strcmp(nm, "--"), "and shown as -- (%s)", nm);
         CHECK(!lnp_snd_pick(9), "an erased reference: nothing loaded");
@@ -624,7 +624,7 @@ int main(void)
                 lnp_lconf = 0;
                 lnp_lib_store(), lnp_lib_store();        /* (from USER: the slot) */
                 CHECK(lnp_song(k2)->snd[2].kind == LNP_SND_PART && lnp_song(k2)->snd[2].user == 3u &&
-                      lnp_song(k2)->snd[2].engine == up_rec(2)->engine && !strncmp(ui.msg, "STORED IN ", 10),
+                      lnp_song(k2)->snd[2].engine == up_crec(2)->engine && !strncmp(ui.msg, "STORED IN ", 10),
                       "1.1: USER's TO into another song's sound 3: the slot's, linked (%s)", ui.msg);
                 lnp_ldest = (uint16_t)(k2 * LNP_SNDS + 10u);
                 lnp_lib_store(), lnp_lib_store();
@@ -642,7 +642,7 @@ int main(void)
                       "1.1: PRESETS' TO into another song's sound 12: the track's (a user sound) (%s)", ui.msg);
                 lnp_ldest = 0xFFFFu;
             }
-            up_put(2, 0);
+            up_put(2, 0, 0);
             lnp_load_now(4);
             frames(3);
         }
@@ -3367,29 +3367,97 @@ int main(void)
             up_boot();
             for (i = 0; i < 4u; i++) {
                 up_name(SL[i], nm);
-                ok &= up_used(SL[i]) && nm[0] == 'U' && nm[1] == (char)('A' + i) && !nm[2] && up_rec(SL[i])->p[0] == 100 + (int)i &&
-                      up_rec(SL[i])->ver == UP_VER;
+                ok &= up_used(SL[i]) && nm[0] == 'U' && nm[1] == (char)('A' + i) && !nm[2] && up_crec(SL[i])->p[0] == 100 + (int)i &&
+                      up_crec(SL[i])->ver == UP_VER;
             }
             CHECK(ok && !up_used(1) && !up_used(3) && !up_used(17) && !up_used(32), "1.0: USER 1, 16, 17, 32 brought over as they were");
-            CHECK(up_bank_xip[0] && up_bank_xip[1] && !up_bank_xip[2], "1.0: into banks 1 and 2");
-            up_put(0, 0);
-            up_put(31, 0);
+            CHECK(up_bank_xip[0] && !up_bank_xip[1], "1.4: into bank 1 (42 a bank)");
+            up_put(0, 0, 0);
+            up_put(31, 0, 0);
             up_boot();
             CHECK(!up_used(0) && !up_used(31) && up_used(15), "1.0: once (erased slots stay erased at the next boot)");
-            st_erase(st_sector(OBJ_UB0 + 1, 0)), st_erase(st_sector(OBJ_UB0 + 1, 1));   /* (Auditor M1: cut before bank 2) */
-            up_bank_find(1);
-            up_boot();
-            CHECK(!up_used(0) && up_used(15) && up_used(16) && up_used(31) && up_bank_xip[1],
-                  "1.0: a cut before bank 2 was written: it comes at the next boot, bank 1 as it was");
-            up_put(31, 0);
-            for (i = 0; i < 2u; i++) {
-                up_rec_t r = *up_rec(15);
-                r.name[0] = 'Z';
-                CHECK(up_put(i ? UP_SLOTS - 1u : 100u, &r) == 0, "1.0: a slot in bank %u stored", i ? 6u : 5u);
+            up_put(15, 0, 0), up_put(16, 0, 0);
+        }
+        {   /* (1.4, Jim 2026-12-13) 1.0 .. 1.3's banks (24 records of 160 B, no header) into 1.4's (42 of 90 B), once, slot
+             * k still slot k: the values as they were (P_AT, past 8 bits, too), a factory sound's name its kind; a cut
+             * after some banks: the rest at the next power-on. And every value but P_AT fits 8 bits */
+            static up_bank2_t ob[UP_NBANK];
+            static const uint16_t SL[8] = {1, 23, 24, 41, 42, 100, 125, 143};
+            int16_t want[8][P_COUNT], v[P_COUNT];
+            uint32_t i, j, b, ok = 1, e;
+            for (e = 0; e < NENGINES + 1u; e++)          /* (NENGINES: the common parameters) */
+                for (j = e < NENGINES ? P_E0 : 0u; j < (e < NENGINES ? P_COUNT : P_E0); j++) {
+                    const param_desc_t *d = e < NENGINES ? &ENGINES[e]->edit[j - P_E0] : &TP[j];
+                    if (j != UP_ATI && (d->min < -128 || d->max > 127)) {
+                        CHECK(0, "1.4: %s parameter %u (%d..%d) fits 8 bits", e < NENGINES ? ENGINES[e]->name : "common",
+                              (unsigned)j, d->min, d->max);
+                        ok = 0;
+                    }
+                }
+            CHECK(ok, "1.4: every parameter's range in 8 bits but P_AT's");
+            memset(ob, 0, sizeof ob);
+            for (i = 0; i < 8u; i++) {
+                up_rec_t *r = &ob[SL[i] / 24u].r[SL[i] % 24u];
+                r->used = UP_USED, r->ver = 2, r->engine = (uint8_t)(i % 2u ? 0u : 2u + i), r->np = P_COUNT;
+                {
+                    const char *nm0 = i == 1u ? "SUB BASS" : i == 3u ? "Sub Bass" : i == 5u ? "WARM PAD" : "OLD";
+                    memcpy(r->name, nm0, strlen(nm0));
+                }
+                for (j = 0; j < P_COUNT; j++)
+                    r->p[j] = (int16_t)(ENGINES[r->engine]->edit[0].min + (int32_t)(i * 7u + j) % 5);
+                for (j = 0; j < P_E0; j++)
+                    r->p[j] = (int16_t)(TP[j].min + (int32_t)(i * 3u + j) % 3);
+                r->p[P_AT] = (int16_t)(i % 2u ? -3000 - (int32_t)i : 4133 + (int32_t)i * 100);
+                up_values(r, want[i]);
             }
-            CHECK(up_used(100) && up_used(UP_SLOTS - 1u) && up_used(15) && up_rec(UP_SLOTS - 1u)->name[0] == 'Z',
-                  "1.0: banks 5, 6 where SLOOP's were: U101, U144 and the rest kept");
-            up_put(15, 0), up_put(16, 0), up_put(100, 0), up_put(UP_SLOTS - 1u, 0);
+            ob[2].r[5].used = UP_USED, ob[2].r[5].ver = 2, ob[2].r[5].np = 3;   /* (not whole: left out) */
+            for (b = 0; b < UP_NBANK; b++) {
+                st_erase(st_sector(OBJ_UB0 + b, 0)), st_erase(st_sector(OBJ_UB0 + b, 1));
+                if (b < 6u)
+                    CHECK(st_save(OBJ_UB0 + b, &ob[b], sizeof ob[b]) == 0, "1.4: 1.3's bank %u stored", (unsigned)b + 1u);
+                up_bank_find(b);
+            }
+            for (j = 0; j < 2u; j++) {                   /* (j 1: a cut after bank 2 was written) */
+                up_boot();
+                ok = 1;
+                for (i = 0; i < 8u; i++) {
+                    up_cvalues(up_crec(SL[i]), v);
+                    ok &= up_used(SL[i]) && !memcmp(v, want[i], sizeof v);
+                    if (!up_used(SL[i]) || memcmp(v, want[i], sizeof v))
+                        printf("  slot %u: used %d, P_AT %d / %d\n", (unsigned)SL[i], up_used(SL[i]), v[P_AT], want[i][P_AT]);
+                }
+                CHECK(ok && up_crec(24)->kind == 0u && up_crec(41)->kind == 1u + BK_BASS &&
+                          up_crec(100)->kind == 1u + BK_PAD && up_crec(1)->kind == 0u && up_crec(23)->kind == 1u + BK_BASS,
+                      "1.4: U2, U24, U25, U42, U43, U101, U126, U144 as they were; SUB BASS a bass, WARM PAD a pad, OLD unknown");
+                for (i = ok = 0; i < UP_SLOTS; i++)
+                    ok += (uint32_t)up_used(i);
+                CHECK(ok == 8u && up_bank_xip[0] && up_bank_xip[3] && !up_bank_xip[4] && UP_SLOTS == 252u,
+                      "1.4: nothing else (%u), banks 1..4 written, 252 slots", (unsigned)ok);
+                if (!j) {
+                    st_erase(st_sector(OBJ_UB0 + 3, 0)), st_erase(st_sector(OBJ_UB0 + 3, 1));
+                    st_erase(st_sector(OBJ_UB0 + 2, 0)), st_erase(st_sector(OBJ_UB0 + 2, 1));
+                    st_save(OBJ_UB0 + 3, &ob[3], sizeof ob[3]);   /* (bank 3 not yet: 1.3's 3 and 4 still there) */
+                    up_bank_find(2), up_bank_find(3);
+                    CHECK(!up_used(100) && !up_used(125) && up_used(42), "1.4: a cut before bank 3 (U85..) was written: U101 not there yet");
+                }
+            }
+            up_put(100, 0, 0);
+            up_boot();
+            CHECK(!up_used(100) && up_used(125), "1.4: once (an erased slot stays erased at the next power-on)");
+            {
+                up_rec_t r;
+                up_get(24, &r);
+                r.name[0] = 'Z';
+                CHECK(up_put(UP_SLOTS - 1u, &r, UP_KIND_KEEP) == 0 && up_used(UP_SLOTS - 1u) &&
+                          up_crec(UP_SLOTS - 1u)->name[0] == 'Z' && up_crec(UP_SLOTS - 1u)->kind == 0u &&
+                          up_put(200, &r, 1u + BK_LEAD) == 0 && up_crec(200)->kind == 1u + BK_LEAD,
+                      "1.4: U252 (bank 6, where SLOOP's was) and U201 stored, a kind given");
+                up_cvalues(up_crec(UP_SLOTS - 1u), v);
+                CHECK(!memcmp(v, want[2], sizeof v) && up_used(24) && up_used(143), "1.4: as U25's, the rest kept");
+            }
+            for (i = 0; i < UP_SLOTS; i++)
+                if (up_used(i))
+                    up_put(i, 0, 0);
         }
         panel.btn[0] ^= 1u, panel.btn[1] ^= 1u;
         for (o = 0, c = 0; o < LNP_SONGS; o++)

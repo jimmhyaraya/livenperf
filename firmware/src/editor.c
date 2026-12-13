@@ -444,7 +444,7 @@ UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no
         return (const uint8_t *)&proj_slot[id - 2u];
     }
     if (id == 6u || id == 7u)                             /* SLOOP's user preset banks: none (LIVEnPERF 1.0: 52.., lnp_bk.c) */
-        return (const uint8_t *)&up_rec_none;
+        return (const uint8_t *)&up_crec_none;
     if (id == 8u) {                                       /* the FM6 patch bank, in flash (XIP) */
         if (fm6_bank_cur >= 0)
             *len = sizeof(fm6_bank_t);
@@ -909,9 +909,9 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             char nm[13] = {0};
             uint32_t j, u = (uint32_t)up_used(i);
             for (j = 0; u && j < 12u; j++)
-                nm[j] = up_rec(i)->name[j];
+                nm[j] = up_crec(i)->name[j];
             ed_b(u);
-            ed_b(u ? up_rec(i)->engine : 0u);
+            ed_b(u ? up_crec(i)->engine : 0u);
             ed_str(nm, 12);
         }
         break;
@@ -919,14 +919,14 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
     case ED_UP_GET: {                                      /* slot -> slot, used, engine, name, P_COUNT x v14, 16 x (note, flags) */
         int16_t v[P_COUNT];
         char nm[13] = {0};
-        const up_rec_t *r;
+        const up_crec_t *r;
         uint32_t u;
         if (na < 1u || a[0] >= UP_SLOTS)
             return;
-        r = up_rec(a[0]);
+        r = up_crec(a[0]);
         u = (uint32_t)up_used(a[0]);
         if (u)
-            up_values(r, v);                               /* today's P_* order, clamped */
+            up_cvalues(r, v);                               /* today's P_* order, clamped */
         for (i = 0; u && i < 12u; i++)
             nm[i] = r->name[i];
         ed_b(a[0]);
@@ -952,7 +952,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             up_values(&r, v);                              /* each value inside its range */
             for (i = 0; i < P_COUNT; i++)
                 r.p[i] = v[i];
-            rc = ed_flash_busy() ? 3u : up_put(slot, &r) ? 2u : 0u;
+            rc = ed_flash_busy() ? 3u : up_put(slot, &r, UP_KIND_KEEP) ? 2u : 0u;
         }
         ed_b(a[0]);
         ed_b(rc);
@@ -985,7 +985,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         if (na < 1u)
             return;
         ed_b(a[0]);
-        ed_b(a[0] >= UP_SLOTS ? 1u : ed_flash_busy() ? 3u : up_put(a[0], 0) ? 2u : 0u);
+        ed_b(a[0] >= UP_SLOTS ? 1u : ed_flash_busy() ? 3u : up_put(a[0], 0, 0) ? 2u : 0u);
         break;
 #endif
     case ED_WATCH:                                         /* on -> on */
