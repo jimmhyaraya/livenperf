@@ -120,3 +120,60 @@ export class Preview {
   }
   stop() { if (this.timer) clearInterval(this.timer); this.timer = null; if (this.onStep) this.onStep(-1); }
 }
+
+// ------------------------------------------------------------- a MIDI file into a pattern (Jim 2026-12-13) ---
+// parseMidi: a Standard MIDI File (format 0 or 1) → { ppq, tracks: [{ name, notes: [{ t, d, n }] }] } (only the tracks
+// with notes; ticks). null: not a MIDI file or a timing this does not read (SMPTE)
+export function parseMidi(buf) {
+  const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  const u32 = (i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0, u16 = (i) => (b[i] << 8) | b[i + 1];
+  const tag = (i) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
+  if (b.length < 14 || tag(0) !== "MThd") return null;
+  const ntr = u16(10), div = u16(12);
+  if (div & 0x8000 || !div) return null;
+  let i = 8 + u32(4);
+  const tracks = [];
+  for (let k = 0; k < ntr && i + 8 <= b.length; k++) {
+    if (tag(i) !== "MTrk") { i += 8 + u32(i + 4); k--; if (i >= b.length) break; continue; }
+    const end = Math.min(b.length, i + 8 + u32(i + 4));
+    let p = i + 8, t = 0, run = 0, name = "";
+    const on = new Map(), notes = [];
+    const vlq = () => { let v = 0, c; do { c = b[p++]; v = (v << 7) | (c & 127); } while (c & 128 && p < end); return v; };
+    while (p < end) {
+      t += vlq();
+      let st = b[p];
+      if (st & 0x80) p++; else st = run;
+      if (st === 0xFF) { const ty = b[p++], l = vlq(); if (ty === 3 && !name) name = String.fromCharCode(...b.subarray(p, p + l)).trim(); p += l; continue; }
+      if (st === 0xF0 || st === 0xF7) { p += vlq(); continue; }
+      run = st;
+      const hi = st & 0xF0, d1 = b[p++], d2 = hi === 0xC0 || hi === 0xD0 ? 0 : b[p++];
+      if (hi === 0x90 && d2 > 0) { const key = (st & 15) * 128 + d1; if (on.has(key)) { const x = on.get(key); x.d = t - x.t; } const x = { t, d: 0, n: d1 }; on.set(key, x); notes.push(x); }
+      else if (hi === 0x80 || hi === 0x90) { const key = (st & 15) * 128 + d1, x = on.get(key); if (x) { x.d = t - x.t; on.delete(key); } }
+    }
+    for (const x of on.values()) x.d = Math.max(1, t - x.t);
+    if (notes.length) tracks.push({ name: name || "Track " + (k + 1), notes: notes.sort((a, z) => a.t - z.t) });
+    i = end;
+  }
+  return { ppq: div, tracks };
+}
+// a track's notes on a grid of spb steps a beat (RATE): one note a step (the highest of a chord), from the bar of its
+// first note (4/4), each as long as it is (at least a step, up to the next one); at most maxSteps and maxEv events:
+// cut there. → { g, cut (steps dropped), steps }
+export function fromMidi(track, ppq, spb, maxSteps = MAX_STEPS, maxEv = 64) {
+  const tick = ppq / spb, bar = ppq * 4;
+  const t0 = Math.floor(track.notes[0].t / bar) * bar;
+  const by = new Map();
+  for (const x of track.notes) {
+    const s = Math.round((x.t - t0) / tick), l = Math.max(1, Math.round(x.d / tick));
+    const o = by.get(s);
+    if (!o || x.n > o.n) by.set(s, { s, n: x.n, l });
+  }
+  const notes = [...by.values()].sort((a, z) => a.s - z.s);
+  notes.forEach((x, i) => { const nx = notes[i + 1]; if (nx && x.s + x.l > nx.s) x.l = nx.s - x.s; });
+  const last = notes.reduce((m, x) => Math.max(m, x.s + x.l), 0);
+  let g = { len: Math.min(maxSteps, Math.max(1, Math.ceil(last / spb) * spb)), lead: 0, notes: notes.filter((x) => x.s < maxSteps) };
+  g = setLen(g, g.len);
+  const full = Math.ceil(last / spb) * spb;
+  while (g.notes.length && encode(g).length > maxEv) { const x = g.notes.pop(); setLen(g, Math.max(1, Math.ceil(x.s / spb) * spb)); }
+  return { g, cut: full > g.len, steps: full };
+}

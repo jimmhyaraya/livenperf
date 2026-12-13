@@ -2,7 +2,7 @@
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
 import { STR } from "./i18n.js";
 import { Store } from "./store.js";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, decodePats, putPat } from "./format.js";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js";
 import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js";
 import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js";
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
@@ -19,7 +19,7 @@ import { SoundEditor, groupsFor } from "./sound.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.15.0";
+export const EDITOR_VERSION = "0.15.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -109,7 +109,8 @@ async function connect(how) {
     const onLost = () => { dev = null; unitName = null; say(T("noDevice"), "err"); header(); };
     users = null;
     dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1"].includes(new URLSearchParams(location.search).get("fw")) });   // (?demo&fw=1.0: USER 144/240)
-    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };   // (?demo&fw=1.1: a song keeps only the mix)
+    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
+    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
     busy = false;
     await read(true, st.dirty && !confirm(T("confirmRead")));   // (keep: changes not sent stay, compared with this device)
@@ -378,6 +379,9 @@ function patKeyDown(e) {
   else if (c === "-" || c === "_") { e.preventDefault(); ps.tie(); }
   else if (c === "backspace") { e.preventDefault(); ps.undo(); }
 }
+// the bank's layout: 1.2.3 and later 16 x 104 events (Core), before 24 x 64; TODO marker from Core for the emulator / old backups
+const patL = () => (dev && dev.id && dev.id.version >= 567123 && dev.id.version <= 599999 ? PBANK_L.v123 : PBANK_L.old);
+const decodePats = (b) => decodePats0(b, patL()), putPat = (b, i, ev) => putPat0(b, i, ev, patL());
 const patBankOk = () => !!(dev && st.pbankOn && !st.bad.has(51));
 const pLabel = (i) => "P" + String(i + 1).padStart(2, "0");
 const prefOf = (s, k) => (s.raw && k < LNP.SND ? s.raw[24 + k] : 0);
@@ -403,14 +407,14 @@ const usesText = (slot) => patUses(slot).map((u) => `S${String(u.s.slot + 1).pad
 function patGrid(c) {
   const ps = patSt.get(c.key) || { rec: false, cur: 0, step: 1, base: null, kbd: 60, msg: "", hist: [], id: null };
   patSt.set(c.key, ps);
-  if (ps.id !== c.id) { if (patRec === ps) patStop(); Object.assign(ps, { id: c.id, base: null, msg: "", hist: [], cur: 0, rec: false }); }
-  const pat = c.get(), maxEv = PBANK.EVN;
+  if (ps.id !== c.id) { if (patRec === ps) patStop(); Object.assign(ps, { id: c.id, base: null, msg: "", hist: [], cur: 0, rec: false, mid: null }); }
+  const pat = c.get(), maxEv = patL().EVN;
   const g0 = PG.decode(pat), empty = !g0.len, view = empty ? PG.setLen(PG.clone(g0), 16) : g0;
   if (ps.base == null) ps.base = g0.notes.length ? Math.max(0, Math.min(103, Math.round(((Math.min(...g0.notes.map((x) => x.n)) + Math.max(...g0.notes.map((x) => x.n))) / 2 - 12) / 12) * 12)) : 48;   // (its notes in the middle)
   const save = (ev) => { if (!c.save(ev)) { render(); return false; } return true; };
   const commit = (g) => {                                // the grid → the events: refused past 64 (the unit's limit)
     const ev = PG.encode(g);
-    if (ev.length > maxEv) { ps.msg = T("patTooMany64"); render(); return false; }
+    if (ev.length > maxEv) { ps.msg = T("patTooMany64", { n: maxEv }); render(); return false; }
     if (!save(ev)) return false;
     ps.msg = ""; render(); return true;
   };
@@ -478,6 +482,21 @@ function patGrid(c) {
     if (x.del && !x.moved) { const g = PG.clone(x.g); PG.remove(g, x.s0); commit(g); return; }
     if (!commit(x.tmp)) paint(empty ? view : PG.decode(pat));
   };
+  // a MIDI file (Jim): one track's notes on the grid's steps (a step = RATE, or what is picked), cut at 64 events / 128 steps
+  const STEPV = ["1/4", "1/8", "1/16", "1/32", "8T", "16T"];
+  const midApply = () => {
+    const m = ps.mid, tr = m.m.tracks[m.tr], r = PG.fromMidi(tr, m.m.ppq, PG.stepsPerBeat(m.step), PG.MAX_STEPS, maxEv);
+    if (!r.g.notes.length) { ps.msg = T("midNone"); render(); return; }
+    if (!save(PG.encode(r.g))) return;
+    ps.base = null; ps.msg = r.cut ? T("midCut", { s: r.g.len, all: r.steps, n: maxEv }) : ""; render();
+  };
+  const midOpen = async (f) => {
+    const m = PG.parseMidi(new Uint8Array(await f.arrayBuffer()));
+    if (!m || !m.tracks.length) { ps.msg = T(m ? "midNone" : "midBad"); render(); return; }
+    const tr = m.tracks.reduce((bi, x, i, a) => (x.notes.length > a[bi].notes.length ? i : bi), 0);
+    ps.mid = { m, tr, step: STEPV.includes(c.rate) ? c.rate : "1/16", file: f.name };
+    midApply();
+  };
   const cols = ps.rec ? Math.min(PG.MAX_STEPS, Math.max(view.len, ps.cur + 1, 16)) : view.len;   // (recording: room after the end)
   const grid = h("div", { class: "pgrid", style: `grid-template-columns: 44px repeat(${cols}, var(--pc))`, onpointerdown: down },
     h("div", { class: "pl hd" }), Array.from({ length: cols }, (_, sx) => h("div", { class: "pn" + (sx % 4 === 0 ? " beat" : ""), "data-col": sx }, sx % 4 === 0 ? String(sx + 1) : "")),
@@ -502,6 +521,8 @@ function patGrid(c) {
         h("button", { class: "small", title: T("patDown"), disabled: ps.base <= 0, onclick: () => { ps.base = Math.max(0, ps.base - 12); render(); } }, "▼"),
         h("button", { class: "small", title: T("patUp"), disabled: ps.base >= 103, onclick: () => { ps.base = Math.min(103, ps.base + 12); render(); } }, "▲"))),
       ps.rec ? null : h("button", { class: "small", title: T("tipClearPat"), disabled: !pat.length, onclick: () => { save([]); patPrev.stop(); render(); } }, T("patEmptyIt")),
+      ps.rec ? null : h("label", { class: "btn small", title: T("midTip") }, h("span", {}, T("midImport")),
+        h("input", { type: "file", accept: ".mid,.midi,audio/midi", hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) midOpen(f); } })),
       h("span", { class: "note" }, h("b", { class: pat.length >= maxEv ? "full" : "" }, T("patCount", { n: pat.length, m: maxEv, s: g0.len })), c.rate ? [" · ", T("patRate", { r: c.rate })] : null)),
     ps.rec ? h("div", { class: "patrec" },
       h("p", { class: "note" }, h("b", {}, "● " + T("patRecOn", { n: ps.cur + 1 })), " ", T("patRecHelp")),
@@ -511,6 +532,11 @@ function patGrid(c) {
         h("button", { class: "small", disabled: !ps.hist.length, onclick: ps.undo }, T("patUndo") + " (⌫)"),
         h("button", { class: "small primary", onclick: () => recEnd(true) }, T("done")),
         h("button", { class: "small", onclick: () => recEnd(false) }, T("patCancel")))) : null,
+    ps.mid && !ps.rec ? h("div", { class: "row midrow" },
+      h("span", { class: "note" }, T("midFrom", { f: ps.mid.file })),
+      h("label", { class: "f" }, h("span", {}, T("midTrack")), sel(ps.mid.m.tracks.map((x, i) => [i, `${x.name} (${x.notes.length})`]), ps.mid.tr, (v) => { ps.mid.tr = v; midApply(); })),
+      h("label", { class: "f" }, h("span", {}, T("midStep")), sel(STEPV.map((v, i) => [i, v]), STEPV.indexOf(ps.mid.step), (v) => { ps.mid.step = STEPV[v]; midApply(); })),
+      h("button", { class: "small", onclick: () => { ps.mid = null; render(); } }, T("done"))) : null,
     ps.msg ? h("p", { class: "patmsg" }, ps.msg) : pat.length >= maxEv ? h("p", { class: "patmsg" }, T("patFull64", { n: maxEv })) : null,
     outside ? h("p", { class: "note" }, T("patOutside", { n: outside })) : null,
     h("div", { class: "pscroll" }, grid),
@@ -550,8 +576,8 @@ function patEditor(s, k, d) {
 const patTab = { sel: 0 };
 function patternsTab() {
   const card = (title, ...body) => h("section", { class: "card" }, h("h2", {}, title), ...body);
-  if (!dev) return [card(T("patsTitle"), h("p", { class: "note" }, T("usersNeedsDevice")))];
-  if (!patBankOk()) return [card(T("patsTitle"), h("p", { class: "note warn" }, T("patNoBank")))];
+  if (!dev) return [card(T("patsTitle", { p: pLabel(patL().NPAT - 1) }), h("p", { class: "note" }, T("usersNeedsDevice")))];
+  if (!patBankOk()) return [card(T("patsTitle", { p: pLabel(patL().NPAT - 1) }), h("p", { class: "note warn" }, T("patNoBank")))];
   const bank = decodePats(st.pbank), i0 = patTab.sel;
   const clear = (i) => {
     const u = patUses(i);
@@ -572,7 +598,7 @@ function patternsTab() {
         p ? h("button", { class: "small", title: T("patCopyTip2"), onclick: () => copy(i) }, T("copy")) : null,
         p || u.length ? h("button", { class: "small danger", title: T("patClearTip"), "aria-label": T("patClearTip"), onclick: () => clear(i) }, "✕") : null));
   });
-  return [card(T("patsTitle"), h("p", { class: "note" }, T("patsNote")),
+  return [card(T("patsTitle", { p: pLabel(patL().NPAT - 1) }), h("p", { class: "note" }, T("patsNote", { n: patL().EVN })),
       h("div", { class: "tablewrap" }, h("table", { class: "snd pats" }, h("tbody", {}, rows)))),
     card(T("patEditing", { p: pLabel(i0) }), h("div", { class: "sed" }, h("fieldset", { class: "pg pat" },
       usesText(i0).length ? h("p", { class: "note" }, T("patUsedBy", { u: usesText(i0).join(", ") })) : null,

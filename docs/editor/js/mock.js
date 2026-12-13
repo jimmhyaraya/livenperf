@@ -3,8 +3,8 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=9ab5b912";
-import { LNP, OFF, PBANK, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong } from "./format.js?v=9ab5b912";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=62bef56e";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong } from "./format.js?v=62bef56e";
 
 const NENG = 12, PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0)
 const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
@@ -59,15 +59,18 @@ export function validObject(id, d) {
   const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
   if (id === 51) {                             // (0.9) the pattern bank, as lnp_bk_pats_ok checks it
     if (d.length !== PBANK.SIZE) return "pattern bank length";
-    for (let i = 0; i < PBANK.NPAT; i++) {
-      const o = i * PBANK.REC, n = d[o + 1];
-      if (!d[o]) continue;
-      if (d[o] !== PBANK.USED || !n || n > PBANK.EVN) return "pattern used/len";
-      let st = 0;
-      for (let j = 0; j < n; j++) { const e = d[o + PBANK.EV + j]; if (e > 127 && !(e & 63)) return "pattern event"; st += e < 128 ? 1 : e & 63; }
-      if (st > PBANK.STEPS) return "pattern steps";
-    }
-    return null;
+    const bad = (L) => {                       // (either layout: 24 x 64 before 1.2.3, 16 x 104 from it)
+      for (let i = 0; i < L.NPAT; i++) {
+        const o = i * L.REC, n = d[o + 1];
+        if (!d[o]) continue;
+        if (d[o] !== PBANK.USED || !n || n > L.EVN) return "pattern used/len";
+        let st = 0;
+        for (let j = 0; j < n; j++) { const e = d[o + PBANK.EV + j]; if (e > 127 && !(e & 63)) return "pattern event"; st += e < 128 ? 1 : e & 63; }
+        if (st > PBANK.STEPS) return "pattern steps";
+      }
+      return null;
+    };
+    return bad(PBANK_L.old) && bad(PBANK_L.v123);
   }
   if (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS) {
     if (d.length !== LNP.BANK_SIZE) return "bank length";

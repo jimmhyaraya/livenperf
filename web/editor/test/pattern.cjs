@@ -81,6 +81,44 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   t(+m[1] <= 64 && /more than 64/.test(await p.textContent(".sed .patmsg")), `more notes: never past 64 (${m[1]}), the one that does not fit refused and said`);
   await pick.selectOption("-1"); await p.waitForTimeout(200);
   t(await p.locator(".sed .pgrid").count() === 0 && /no pattern/.test(await p.textContent(".sed .pat")), "none: the sound plays no pattern");
+  // a MIDI file (Jim): two tracks, the one with more notes taken; a step longer; a part too long cut and said
+  const smf = (tracks, ppq = 96) => {
+    const vlq = (n) => { const o = [n & 127]; while ((n >>= 7)) o.unshift((n & 127) | 128); return o; };
+    const trk = (name, notes) => { const ev = [0, 0xFF, 3, name.length, ...Buffer.from(name)]; let t = 0;
+      for (const [at, d, nn] of notes) { ev.push(...vlq(at - t), 0x90, nn, 100, ...vlq(d), 0x80, nn, 0); t = at + d; }
+      ev.push(0, 0xFF, 0x2F, 0); return [...Buffer.from("MTrk"), 0, 0, (ev.length >> 8) & 255, ev.length & 255, ...ev]; };
+    return Buffer.from([...Buffer.from("MThd"), 0, 0, 0, 6, 0, 1, 0, tracks.length, 0, ppq, ...tracks.flatMap(([nm, ns]) => trk(nm, ns))]);
+  };
+  require("fs").writeFileSync("/tmp/two.mid", smf([["Bass", [[0, 48, 36]]], ["Lead", [[384, 24, 60], [408, 24, 64], [432, 24, 67], [480, 48, 72]]]]));
+  await p.click('button[data-tab="patterns"]'); await p.waitForTimeout(300);
+  await p.locator("table.pats tr").nth(3).locator("button", { hasText: "New pattern" }).click(); await p.waitForTimeout(200);
+  await p.setInputFiles('.pat .patbar input[type=file]', "/tmp/two.mid"); await p.waitForTimeout(500);
+  const pc = (s, nn) => p.locator(`.pgrid [data-s="${s}"][data-n="${nn}"]`);
+  t(/Lead \(4\)/.test(await p.locator(".midrow select").first().locator("option:checked").textContent()) && /on st/.test(await pc(0, 60).getAttribute("class"))
+    && /on st/.test(await pc(1, 64).getAttribute("class")) && /on st/.test(await pc(4, 72).getAttribute("class")) && /on/.test(await pc(5, 72).getAttribute("class")), "MIDI: the track with more notes, from its bar, a note a 1/16 step");
+  t(/7\/64 events · 8 steps/.test(await p.textContent(".pat .patbar")), "MIDI: 8 steps (to the beat), 7 events");
+  await p.locator(".midrow label", { hasText: "A step" }).locator("select").selectOption("1"); await p.waitForTimeout(300);
+  t(/4 steps/.test(await p.textContent(".pat .patbar")), "a step = 1/8: half as many steps");
+  const long = Array.from({ length: 100 }, (_, i) => [i * 48, 24, 60 + (i % 12)]);
+  require("fs").writeFileSync("/tmp/long.mid", smf([["Long", long]]));
+  await p.setInputFiles('.pat .patbar input[type=file]', "/tmp/long.mid"); await p.waitForTimeout(500);
+  const bar = await p.textContent(".pat .patbar");
+  t(/\d+\/64 events/.test(bar) && +bar.match(/(\d+)\/64/)[1] <= 64 && /only its first/.test(await p.textContent(".patmsg")), "a part too long: cut to fit, said: " + bar.match(/\d+\/64 events · \d+ steps/));
+  require("fs").writeFileSync("/tmp/bad.mid", Buffer.from("not midi"));
+  await p.setInputFiles('.pat .patbar input[type=file]', "/tmp/bad.mid"); await p.waitForTimeout(300);
+  t(/not a MIDI file/.test(await p.textContent(".patmsg")), "not a MIDI file: said");
+  // 1.2.3 (Core): 16 patterns of 104 events
+  const q = await b.newPage({ viewport: { width: 1200, height: 900 } }); q.on("pageerror", (e) => errs.push(e.message)); q.on("dialog", (d) => d.accept());
+  await q.goto("http://localhost:8766/editor/?demo&fw=1.2.3"); await q.waitForTimeout(1500);
+  await q.click('button[data-tab="patterns"]'); await q.waitForTimeout(400);
+  t(/P01-P16/.test(await q.textContent("main")) && await q.locator("table.pats tr").count() === 16 && /up to 104 events/.test(await q.textContent("main")), "1.2.3: P01-P16 of up to 104 events");
+  await q.locator("table.pats tr").first().locator("button", { hasText: "New pattern" }).click().catch(() => {});
+  await q.selectOption('.pat .patbar label:has-text("Steps") select', "128"); await q.waitForTimeout(200);
+  for (let s = 0; s < 104; s += 2) await q.locator(`.pgrid [data-s="${s}"][data-n="60"]`).click();
+  const qb = await q.textContent(".pat .patbar b"), qn = +qb.match(/(\d+)\/104/)[1];
+  t(qn > 64 && qn <= 104, "1.2.3: more than 64 events in a pattern (" + qb + ")");
+  await q.click("#bSend"); await q.waitForTimeout(3500);
+  t(!/Send \d/.test(await q.textContent("#bSend")), "1.2.3: sent (the bank of 16 x 104 taken)");
   t(errs.length === 0, "no page errors " + errs.join("; "));
   await b.close();
   console.log(`pattern: ${n} tests OK`);
