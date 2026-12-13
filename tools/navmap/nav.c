@@ -54,6 +54,10 @@ static void setup(void)
     lnp_parts_on = 1;                                  /* (the annex shows every screen: the parts shown, 0.7+) */
 #endif
     for (k = 0; k < 3; k++) { song.g[G_BPM] = (int16_t)(90 + 8 * k); lnp_put(k, 1); lnp_load_now(k); }
+    for (k = 0; k < 3; k++) {                          /* (named songs, as in the manual's diagram) */
+        static const char *const NM[3] = {"OPENER", "RIVER", "NEON"};
+        lnp_load_now(k); lnp_nm_sync(); memset(lnp_nm, ' ', 12); memcpy(lnp_nm, NM[k], strlen(NM[k])); lnp_put_hdr(k);
+    }
     lnp_set.n = 3; for (k = 0; k < 3; k++) lnp_set.slot[k] = (uint8_t)k;
     lnp_set_touch(); lnp_set_save();
     lnp_load_now(0);
