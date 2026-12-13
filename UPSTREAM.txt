@@ -46,6 +46,7 @@ lnp_seq.c      the sequencer's hooks; included at the end of seq.c
 lnp_ui.h       state and names in the interface; included once, by ui.c
 lnp_ui.c       the interface's hooks; included at the end of ui_input.c (the last interface file)
 splash.c       the boot screen (LIVEnPERF's since 0.1; SLOOP's file name kept)
+eng_ops4.c     OPS4 (after 1.2.3): four-operator FM, SLOOP's DIGITAL (eng_digital.c, retired in 1.1) renamed
 lnp_smk.c      the SMK-37 Pro build only (BOARD_SMK37=1): the pads' colours (the tracks' notes and the scale),
                the hooks for the pads, faders and pressure (lnp_smk_leds, lnp_smk_poll); lnp.c includes it
 
@@ -427,6 +428,11 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   dropped (was the tempo); ui_layers.c layer_knobs (marked): FX held, SELECT read and dropped (was the punch FADE,
   G_FXFADE, on no LIVEnPERF page). PRESETS' one reader in rehearsal is lnp_lvl_wheel (enc_hold for the pass): a detent
   counted after it never reaches ui_studio.c's kit or ui_input.c's presets.
+- (after 1.2.3, Jim 2026-12-13: new engines) OPS4 (eng_ops4.c, own: SLOOP's DIGITAL with its own name and sounds) is
+  engine 19, appended (DIGITAL's 1 stays retired; SLICE, never stored, moves to 20): core.h NENGINES / ENGI_OPS4,
+  engines.c ENGINES[], params.c N_ENGNAME, icons.c engine_icon. ui.c BANK: the entries after 1.2.3's 200 (NOLD),
+  bank_list / bank_pos 16-bit (BANK_NONE), the INITs by kind after NOLD; preset_go_to: those on Program Change from
+  LNP_PC_NEW (512, bank 4), the INITs left out (0 .. NBASE - 1 and the USER numbers as before).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

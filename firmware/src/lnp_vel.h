@@ -126,8 +126,12 @@ static int vel_take2(const uint8_t *b)
     for (e = 0; e < n; e++)
         if (b[2u + 3u * e] >= VC_N || b[3u + 3u * e] < 1u || b[3u + 3u * e] > 127u || b[4u + 3u * e] < 1u || b[4u + 3u * e] > 127u)
             return 0;
-    for (e = 0; e < n && e < VEL_NE; e++)          /* (an engine added since: its factory curve) */
-        vel_c[e] = b[2u + 3u * e], vel_lo[e] = b[3u + 3u * e], vel_hi[e] = b[4u + 3u * e];
+    for (e = 0; e < n; e++) {                       /* (an engine added since: its factory curve; the record's last
+                                                      * one is the drums' wherever the engines end, after 1.2.3) */
+        uint32_t d = e + 1u == n ? VEL_DRUMS : e;
+        if (d == VEL_DRUMS || d < NENGINES)
+            vel_c[d] = b[2u + 3u * e], vel_lo[d] = b[3u + 3u * e], vel_hi[d] = b[4u + 3u * e];
+    }
     vel_side = 1;
     return 1;
 }

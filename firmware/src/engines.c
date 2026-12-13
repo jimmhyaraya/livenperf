@@ -46,6 +46,7 @@ static const int16_t *chip_trio_p(const track_t *t);
 #include "eng_strings.c"
 #include "eng_tine.c"
 #include "eng_clav.c"
+#include "eng_ops4.c"           /* (LIVEnPERF after 1.2.3) OPS4: SLOOP's DIGITAL, its own number and sounds */
 
 typedef union {
     drw_part_t drawbar;                  /* eng_drawbar.c: the part's wheels, percussion and rotary (sloop-lab) */
@@ -123,6 +124,7 @@ static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_RETIRED, &EN
                                                     &ENG_PHYS, &ENG_NOISE,
                                                     &ENG_LADDER, /* 12 (ENGI_LADDER, LIVEnPERF 1.1) */
                                                     &ENG_POLYMOD, &ENG_DCO, &ENG_ACID, &ENG_STRINGS, &ENG_TINE, &ENG_CLAV,   /* 13 .. 18 */
+                                                    &ENG_OPS4,   /* 19 (ENGI_OPS4, after 1.2.3) */
 #if FELUCCA_SLICE
                                                     &ENG_SLICE,
 #endif
@@ -130,7 +132,7 @@ static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_RETIRED, &EN
 _Static_assert(ENGI_FM6 == 9u, "ENGINES[ENGI_FM6] is FM6");
 _Static_assert(ENGI_DIGITAL == 1u && ENGI_CHIP == 3u && ENGI_SAMPLE == 4u && ENGI_TRIO == 6u && ENGI_GRAIN == 8u && ENGI_PHYS == 10u && ENGI_NOISE == 11u && ENGI_LADDER == 12u && ENGI_POLYMOD == 13u &&
                ENGI_DCO == 14u && ENGI_ACID == 15u && ENGI_STRINGS == 16u && ENGI_TINE == 17u && ENGI_CLAV == 18u &&
-               ENGI_SLICE == 19u, "ENGINES[] order");
+               ENGI_OPS4 == 19u && ENGI_SLICE == 20u, "ENGINES[] order");
 
 /* (LIVEnPERF 1.1) the engine a retired one's sounds go to: DIGITAL FM6, TRIO CHIP, GRAIN SAMPLE (Jim 2026-12-11) */
 static uint32_t eng_live(uint32_t e)

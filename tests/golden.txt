@@ -169,6 +169,17 @@ preset/CLAV/01_BRDG_CLAV c025d713fa3ff362
 preset/CLAV/02_QUACK_CLAV ec7865bac4e7a7ec
 preset/CLAV/03_MUTED_CLAV d07e22ff7af78f48
 preset/CLAV/04_INIT f440b0f2626636c8
+preset/OPS4/00_HOUSE_BASS e88c83ecd789aa39
+preset/OPS4/01_FM_BASS 0506b5a19198c866
+preset/OPS4/02_SLAP_BASS 339944c46d92b2df
+preset/OPS4/03_FM_EP ccb88d7c13dc5a77
+preset/OPS4/04_HOUSE_PNO 2e676cd2ba8a6501
+preset/OPS4/05_AFRO_KEYS 67ff71589103da3d
+preset/OPS4/06_FM_BRASS 3411960c6d355886
+preset/OPS4/07_TUBE_BELL 5cca64e8ae74fa10
+preset/OPS4/08_MUSIC_BOX 09c13abaca7cb55e
+preset/OPS4/09_FM_MARIMBA e14b592a3885a89b
+preset/OPS4/10_INIT 4adf443b5ba8e3ac
 drums/gm_kit 7410cc1990f8cce6
 mode/ANALOG/POLY d293ec26631dfae0
 mode/ANALOG/MONO 18ee6950d997f284
@@ -194,7 +205,7 @@ sends/TINE/delay 81f30c4042bef1b4
 sends/TINE/reverb 138a2344aecc2790
 sends/TINE/all ed0fc7d4303007ce
 sends/TINE/dist b5aaf82ff27662a5
-song/4track_mix 6b942059c8739326
 slicer/gate/ANALOG_DARK_STR 1f570eb7fd382ca1
 slicer/stut/TINE_STAGE_EP bbcc8a5cd4e2f7f3
+song/4track_mix 6b942059c8739326
 slicer/song_gate_stut d4667e1ac183d018

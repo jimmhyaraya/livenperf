@@ -227,26 +227,28 @@ int main(int argc, char **argv)
                     fails++;
                 }
             }
-        for (n = 0; n < NBANK; n++)                  /* (1.1) the INITs: the last NINIT entries, first on the list */
+        for (n = 0; n < NOLD; n++)                   /* (1.1) the INITs: 1.2.3's last NINIT entries, first on the list */
             if ((BANK[n].kind == BK_INIT) != (n >= NBASE)) {
                 printf("ui: BANK %s (engine %u): the INITs must be the last %u entries\n", BANK[n].name, BANK[n].e, NINIT);
                 fails++;
             }
         for (e = 0; e < NENGINES; e++)               /* every engine offered but FM6 has its INIT */
             if (!ENG_HIDDEN(e) && e != ENGI_FM6 && e != ENGI_SLICE_OR_NONE) {
-                for (hits = 0, n = NBASE; n < NBANK; n++)
-                    hits += BANK[n].e == e;
+                for (hits = 0, n = 0; n < NBANK; n++)
+                    hits += BANK[n].kind == BK_INIT && BANK[n].e == e;
                 if (hits != 1) {
                     printf("ui: engine %s has %u INIT entries\n", ENGINES[e]->name, hits);
                     fails++;
                 }
             }
-        if (bank_list[0] != NBASE || bank_pos[NBASE] != 0 || bank_pos[0] != NINIT) {
+        for (hits = 0, n = 0; n < NBANK; n++)
+            hits += BANK[n].kind == BK_INIT;
+        if (bank_list[0] != NBASE || bank_pos[NBASE] != 0 || bank_pos[0] != hits) {
             printf("ui: the PRESETS list does not start with the INITs, then 808 BOOM\n");
             fails++;
         }
         for (n = 0; n < NBANK; n++)                  /* (1.1) every entry listed once, a GONE one as its sound */
-            if (bank_pos[n] == 0xFF || (BANK[n].kind != BK_GONE && bank_list[bank_pos[n]] != n)) {
+            if (bank_pos[n] == BANK_NONE || (BANK[n].kind != BK_GONE && bank_list[bank_pos[n]] != n)) {
                 printf("ui: BANK %s (engine %u): not on the list\n", BANK[n].name, BANK[n].e);
                 fails++;
             }
@@ -1945,6 +1947,14 @@ int main(int argc, char **argv)
             pc_poll();
             ok &= trk[2].eng_req == e128 && trk[2].preset == p128;
             pc_bank[2] = 0; pc_req[2] = 0;
+            preset_go_to(&trk[2], 0);
+        }
+        {   /* (after 1.2.3) the sounds after 1.2.3's BANK: Program Change from LNP_PC_NEW (bank 4), the INITs left out */
+            ok &= preset_go_to(&trk[2], LNP_PC_NEW) == 0 && trk[2].eng_req == ENGI_OPS4 &&
+                  !strcmp(ENGINES[ENGI_OPS4]->presets[trk[2].preset].name, "HOUSE BASS");
+            ok &= preset_go_to(&trk[2], LNP_PC_NEW + 9u) == 0 && trk[2].eng_req == ENGI_OPS4 &&
+                  !strcmp(ENGINES[ENGI_OPS4]->presets[trk[2].preset].name, "FM MARIMBA");
+            ok &= preset_go_to(&trk[2], LNP_PC_NEW + (uint32_t)(NBANK - NOLD)) != 0;   /* (past the end: the INIT not one) */
             preset_go_to(&trk[2], 0);
         }
         check(ok, "favourites (2.7): PRESETS page KNOB 4 adds / removes, at the top of the list in order; Program Change as before, Bank Select reaches index 128 (2.7.2)");

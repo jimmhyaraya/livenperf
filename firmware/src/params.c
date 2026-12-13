@@ -69,6 +69,7 @@ static const char *const N_ENGNAME[] = {"ANALOG", "-", "PHASE", "CHIP", "SAMPLE"
                                         * DIGITAL, TRIO, GRAIN retired; LOFI + TRIO = CHIP) */
                                         "FM6", "PHYS", "NOISE", "LADDER",   /* (LIVEnPERF 1.1) */
                                         "POLYMOD", "DCO", "ACID", "STRINGS", "TINE", "CLAV",
+                                        "OPS4",   /* (LIVEnPERF after 1.2.3) */
 #if FELUCCA_SLICE
                                              "SLICE",
 #endif

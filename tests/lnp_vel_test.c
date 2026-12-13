@@ -5,7 +5,8 @@
  * curve set becomes every engine's (its default leaves the factory's); the curves' bytes back, a bad sum not taken */
 #include <stdio.h>
 #include <string.h>
-#define NENGINES 19u                                    /* (core.h's) */
+#define NENGINES 20u                                    /* (core.h's: after 1.2.3, OPS4 19) */
+#define ENGI_OPS4 19u
 #define ENGI_ACID 15u
 #define LNP_VEL_ALONE 1
 #include "../firmware/src/lnp_vel.h"
@@ -65,6 +66,17 @@ int main(void)
     b2[5] ^= 1u;
     vel_all(VC_LINEAR, 1, 127);
     CHECK(!vel_take2(b2) && vel_c[9] == VC_LINEAR, "1.2: a wrong sum: not taken");
+    {                                                   /* (after 1.2.3) 1.2.3's record, 19 engines then the drums */
+        uint32_t k, m = 20u;
+        b2[0] = VEL2_MK, b2[1] = (uint8_t)m;
+        for (k = 0; k < m; k++)
+            b2[2u + 3u * k] = VC_LINEAR, b2[3u + 3u * k] = (uint8_t)(10u + k), b2[4u + 3u * k] = 127u;
+        b2[2u + 3u * m] = vel_sum(b2, 2u + 3u * m);
+        vel_all(VC_HARD, 1, 127);
+        CHECK(vel_take2(b2) && vel_lo[18] == 28u && vel_lo[VEL_DRUMS] == 29u && vel_c[ENGI_OPS4] == VC_HARD &&
+                  vel_lo[ENGI_OPS4] == 1u,
+              "1.2.3's curves: the drums' (its last) to the drums, an engine added since at its factory curve");
+    }
     memset(b2, 0xFF, sizeof b2);
     CHECK(!vel_take2(b2), "1.2: erased bytes (a 1.1 record): not taken");
     vel_all(VC_LINEAR, 1, 127), vel_hi[ENGI_ACID] = VEL_ACID_MAX;

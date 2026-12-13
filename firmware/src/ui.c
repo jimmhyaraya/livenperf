@@ -809,15 +809,24 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_INIT, ENGI_LADDER, "INIT"}, {BK_INIT, ENGI_POLYMOD, "INIT"}, {BK_INIT, ENGI_DCO, "INIT"},
     {BK_INIT, ENGI_ACID, "INIT"}, {BK_INIT, ENGI_STRINGS, "INIT"}, {BK_INIT, ENGI_TINE, "INIT"},
     {BK_INIT, ENGI_CLAV, "INIT"},
+    /* (LIVEnPERF after 1.2.3, Jim 2026-12-13: new engines, more factory sounds) appended after 1.2.3's 200; on
+     * Program Change from LNP_PC_NEW, in this order (the INITs not) */
+    {BK_BASS, ENGI_OPS4, "HOUSE BASS"}, {BK_BASS, ENGI_OPS4, "FM BASS"}, {BK_BASS, ENGI_OPS4, "SLAP BASS"},
+    {BK_KEYS, ENGI_OPS4, "FM EP"}, {BK_KEYS, ENGI_OPS4, "HOUSE PNO"}, {BK_KEYS, ENGI_OPS4, "AFRO KEYS"},
+    {BK_STAB, ENGI_OPS4, "FM BRASS"}, {BK_PLUCK, ENGI_OPS4, "TUBE BELL"}, {BK_PLUCK, ENGI_OPS4, "MUSIC BOX"},
+    {BK_PLUCK, ENGI_OPS4, "FM MARIMBA"}, {BK_INIT, ENGI_OPS4, "INIT"},
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
-#define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at BANK's end */
-#define NBASE (NBANK - NINIT)
-_Static_assert(NBANK < 255u, "BANK: a byte's index, 0xFF none");
+#define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */
+#define NOLD 200u                                    /* (after 1.2.3) 1.2.3's BANK: Program Change 0 .. NBASE - 1 */
+#define NBASE (NOLD - NINIT)
+#define LNP_PC_NEW 512u                              /* (after 1.2.3) Program Change of the entries after NOLD: bank 4 */
+#define BANK_NONE 0xFFFFu
+_Static_assert(NBANK < BANK_NONE && NBANK >= NOLD, "BANK: a 16-bit index");
 static uint8_t bank_pi[NBANK];                       /* the preset index of each entry in its engine */
-static uint8_t bank_list[NBANK];                     /* (LIVEnPERF 1.1) the list's order: BANK indices */
-static uint8_t bank_pos[NBANK];                      /* BANK index -> list place (a GONE one: its sound's) */
-static uint8_t bank_n;                               /* the list's length */
+static uint16_t bank_list[NBANK];                    /* (LIVEnPERF 1.1) the list's order: BANK indices */
+static uint16_t bank_pos[NBANK];                     /* BANK index -> list place (a GONE one: its sound's) */
+static uint16_t bank_n;                              /* the list's length */
 static uint8_t bank_ready;
 UI_SMALL static void bank_resolve(void)
 {
@@ -825,7 +834,7 @@ UI_SMALL static void bank_resolve(void)
     for (i = 0; i < NBANK; i++) {
         const engine_t *e = ENGINES[BANK[i].e % NENGINES];
         bank_pi[i] = 0xFF;
-        bank_pos[i] = 0xFF;
+        bank_pos[i] = BANK_NONE;
         for (k = 0; k < e->npresets; k++)
             if (str_eq(e->presets[k].name, BANK[i].name))
                 bank_pi[i] = (uint8_t)k;
@@ -834,7 +843,7 @@ UI_SMALL static void bank_resolve(void)
     for (j = 0; j <= BK_FX + 1u; j++)
         for (i = 0; i < NBANK; i++)
             if (BANK[i].kind == (j ? j - 1u : BK_INIT) && bank_pi[i] != 0xFF)
-                bank_pos[i] = bank_n, bank_list[bank_n++] = (uint8_t)i;
+                bank_pos[i] = bank_n, bank_list[bank_n++] = (uint16_t)i;
     for (i = 0; i < NBANK; i++)                      /* a GONE entry: the listed one of its sound */
         if (BANK[i].kind == BK_GONE)
             for (j = 0; j < NBANK; j++)
@@ -894,7 +903,7 @@ UI_SMALL static uint32_t fav_list(uint32_t *b)                /* the favourites 
             if (!up_used(f & 0xFFu))
                 continue;
             b[n++] = bank_n + up_rank(f & 0xFFu);
-        } else if (f < NBANK && bank_pos[f] != 0xFF) {   /* (1.1: a GONE one, its sound now) */
+        } else if (f < NBANK && bank_pos[f] != BANK_NONE) {   /* (1.1: a GONE one, its sound now) */
             b[n++] = bank_pos[f];
         }
     }
@@ -914,7 +923,7 @@ UI_SMALL static uint32_t fav_key(void)                        /* the selected tr
 }
 UI_SMALL static int fav_same(uint32_t f, uint32_t key)       /* (1.1: a GONE entry is its sound's) */
 {
-    return f == key || (f < NBANK && key < NBANK && bank_pos[f] != 0xFF && bank_pos[f] == bank_pos[key]);
+    return f == key || (f < NBANK && key < NBANK && bank_pos[f] != BANK_NONE && bank_pos[f] == bank_pos[key]);
 }
 UI_SMALL static int fav_has(uint32_t key)
 {
@@ -1021,6 +1030,16 @@ UI_SMALL static int preset_go_to(track_t *t, uint32_t n)
     if (!bank_ready)
         bank_resolve();
     total = NBASE + up_count();                      /* (LIVEnPERF 1.1: the INITs are not on Program Change) */
+    if (n >= LNP_PC_NEW) {                           /* (after 1.2.3) the entries after 1.2.3's, the INITs left out */
+        for (k = NOLD; k < NBANK; k++)
+            if (BANK[k].kind != BK_INIT && n-- == LNP_PC_NEW)
+                break;
+        if (k >= NBANK || bank_pi[k] == 0xFF)
+            return 1;
+        n = k;
+        e = BANK[n].e, k = bank_pi[n];
+        goto load;
+    }
     if (n >= total)
         return 1;
     if (n < NBASE) {                                 /* (1.1) a factory sound: BANK's number, 1.0.1's (GONE: its sound) */
@@ -1030,6 +1049,7 @@ UI_SMALL static int preset_go_to(track_t *t, uint32_t n)
     } else {
         e = NENGINES, k = up_nth(n - NBASE);
     }
+load:
     if (e == NENGINES)
         return up_load_to(t, k);
     if (e != t->eng_req)

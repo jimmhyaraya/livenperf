@@ -160,6 +160,17 @@ cpu/NOISE/09_BITCRUSH 2108
 cpu/NOISE/10_RADIO 2130
 cpu/mix/3parts_heavy_now_drums 2952
 cpu/mix/3parts_phys_noise_drums 3263
+cpu/OPS4/00_HOUSE_BASS 1972
+cpu/OPS4/01_FM_BASS 1986
+cpu/OPS4/02_SLAP_BASS 1904
+cpu/OPS4/03_FM_EP 1723
+cpu/OPS4/04_HOUSE_PNO 1856
+cpu/OPS4/05_AFRO_KEYS 1718
+cpu/OPS4/06_FM_BRASS 2243
+cpu/OPS4/07_TUBE_BELL 1847
+cpu/OPS4/08_MUSIC_BOX 2103
+cpu/OPS4/09_FM_MARIMBA 1682
+cpu/OPS4/10_INIT 1994
 cpu/mix/idle 548
 cpu/mix/idle_drums 1000
 cpu/mix/3parts_full_drums 2833
