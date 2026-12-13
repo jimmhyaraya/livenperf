@@ -225,6 +225,11 @@ Object.assign(STR.en, {
   midImport: "Import MIDI", midTip: "A .mid file: one of its tracks onto the grid, a note a step (the highest of a chord), from the bar of its first note. Replaces this pattern.",
   midFrom: "From {f}:", midTrack: "Track", midStep: "A step =", midNone: "That MIDI file has no notes.", midBad: "That is not a MIDI file this can read (.mid, ticks per beat).",
   midCut: "The MIDI part is {all} steps: only its first {s} fit ({n} events, 128 steps at most). A longer step (1/8) fits more.",
+  junoTitle: "Juno patches (DCO)", junoOpen: "Open juno_patches.h", junoOpenTip: "The Jr-106 project's firmware/src/juno_patches.h, downloaded from its page: its patches become USER sounds on the DCO engine.",
+  junoNote1: "Juno-106 and Juno-60 patches from the", junoNote2: "project (GPL-3.0): download its firmware/src/juno_patches.h and open it here. The editor reads it on this computer and makes the ones you tick into USER sounds on the DCO engine (KEYBOARD follow, PWM ENV and the VCA GATE have no match; LIVEnPERF does not include these patches).",
+  junoNoDco: "This unit has no DCO engine: update its firmware first.", junoBad: "That file has no Juno patches (JUNO_PRESETS) this can read.",
+  junoFrom: "{f}: {n} patches. {free} USER slots free.", junoWrite: "Make {n} USER sounds", junoFew: "Only {n} USER slots are free for {m} patches: make the first {n}?",
+  junoOk: "{n} Juno patch(es) are USER sounds now ({first}-{last}), on the DCO engine.",
   arpOff: "MODE OFF: the arpeggiator does not play. Pick a mode to use it (PAT plays the pattern below).",
 });
 Object.assign(STR.es, {
@@ -260,6 +265,11 @@ Object.assign(STR.es, {
   midImport: "Importar MIDI", midTip: "Un archivo .mid: una de sus pistas a la grilla, una nota por paso (la más aguda de un acorde), desde el compás de su primera nota. Reemplaza este patrón.",
   midFrom: "De {f}:", midTrack: "Pista", midStep: "Un paso =", midNone: "Ese archivo MIDI no tiene notas.", midBad: "Ese no es un archivo MIDI que se pueda leer (.mid, pulsos por negra).",
   midCut: "La parte MIDI tiene {all} pasos: solo caben los primeros {s} (máximo {n} eventos y 128 pasos). Con un paso más largo (1/8) cabe más.",
+  junoTitle: "Parches Juno (DCO)", junoOpen: "Abrir juno_patches.h", junoOpenTip: "El firmware/src/juno_patches.h del proyecto Jr-106, bajado de su página: sus parches pasan a ser sonidos USER con el motor DCO.",
+  junoNote1: "Parches de Juno-106 y Juno-60 del proyecto", junoNote2: "(GPL-3.0): baja su firmware/src/juno_patches.h y ábrelo aquí. El editor lo lee en este computador y convierte los que marques en sonidos USER con el motor DCO (el seguimiento de teclado, PWM ENV y el GATE del VCA no tienen equivalente; LIVEnPERF no incluye estos parches).",
+  junoNoDco: "Este equipo no tiene el motor DCO: actualiza su firmware primero.", junoBad: "Ese archivo no tiene parches Juno (JUNO_PRESETS) que se puedan leer.",
+  junoFrom: "{f}: {n} parches. {free} espacios USER libres.", junoWrite: "Crear {n} sonidos USER", junoFew: "Solo hay {n} espacios USER libres para {m} parches: ¿crear los primeros {n}?",
+  junoOk: "{n} parche(s) Juno ya son sonidos USER ({first}-{last}), con el motor DCO.",
   arpOff: "MODE OFF: el arpegiador no toca. Elige un modo para usarlo (PAT toca el patrón de abajo).",
 });
 

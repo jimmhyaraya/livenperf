@@ -14,12 +14,13 @@ import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from
 import * as EX from "./examples.js";
 import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js";
 import { FM6 } from "./fm6.js";
+import { parseJuno, junoParams, junoLabel } from "./juno.js";
 const SMP_SLOTS = SMP_P.SLOTS;
 import { SoundEditor, groupsFor } from "./sound.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.15.3";
+export const EDITOR_VERSION = "0.16.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1246,6 +1247,62 @@ function fxWrite(whole) {
     fx = null; render();
   });
 }
+// Juno patches (PO / Jim 2026-12-13): the Jr-106 project's juno_patches.h, downloaded there by the person and opened
+// here, into USER sounds on the DCO engine (js/juno.js). LIVEnPERF does not ship them
+const JR106 = "https://github.com/fabiolopesmusic/Jr-106";
+let jx = null;                                          // {file, rows: [{j, i, on}]}
+let engDef = null;                                      // {dev, name, p}: a factory preset's values on this unit
+async function engDefaults(name) {
+  if (engDef && engDef.dev === dev && engDef.name === name) return engDef.p;
+  const eng = st.info.engines.indexOf(name), se = new SoundEditor(dev.rq, st.info);
+  await se.borrow(0);
+  let now;
+  try { now = await se.preset({ kind: 1, engine: eng, preset: 0, np: st.info.pcount, p: new Array(st.info.pcount).fill(0) }, eng, 0); }
+  finally { try { await se.close(); } catch (e) { console.error(e); } }
+  engDef = { dev, name, p: now.p.slice(0, st.info.pcount) };
+  return engDef.p;
+}
+async function junoOpen(f) {
+  const rows = parseJuno(await f.text());
+  if (!rows) { sayK("junoBad", null, "err"); return; }
+  jx = { file: f.name, rows: rows.map((j, i) => ({ j, i, on: false })) };
+  render();
+}
+function junoWrite() {
+  sq(async () => {
+    const pick = jx.rows.filter((r) => r.on), free = freeUsers(pick.length);
+    if (!pick.length) { sayK("fm6PickSome", null, "warn"); return; }
+    if (free.length < pick.length && !confirm(T("junoFew", { n: free.length, m: pick.length }))) return;
+    if (!free.length) return;
+    let def;
+    try { def = await engDefaults("DCO"); } catch (e) { sayErr(e); return; }
+    const eng = st.info.engines.indexOf("DCO"), np = st.info.pcount, recs2 = users.recs.slice();
+    pick.slice(0, free.length).forEach((r, k) => { recs2[free[k]] = { engine: eng, np, name: upName(r.j.name), p: junoParams(r.j, def, np), seq: null }; });
+    if (await writeUsers(recs2, "junoOk", { n: Math.min(pick.length, free.length), first: uLabel(free[0]), last: uLabel(free[Math.min(pick.length, free.length) - 1]) })) jx = null;
+    render();
+  });
+}
+function junoCard() {
+  const hasDco = st.info && st.info.engines.includes("DCO"), link = h("a", { href: JR106, target: "_blank", rel: "noopener" }, "Jr-106");
+  const head = [h("h2", {}, T("junoTitle"), h("span", { class: "sp" }),
+    hasDco ? h("label", { class: "btn small ghost" + (busy ? " off" : ""), title: T("junoOpenTip") }, h("span", {}, T("junoOpen")),
+      h("input", { type: "file", accept: ".h,.txt,text/plain", hidden: true, disabled: busy, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) junoOpen(f); } })) : null),
+    h("p", { class: "note" }, T("junoNote1"), " ", link, " ", T("junoNote2"))];
+  if (!hasDco) return h("section", { class: "card" }, head, h("p", { class: "note warn" }, T("junoNoDco")));
+  if (!jx) return h("section", { class: "card", id: "juno" }, head);
+  const n = jx.rows.filter((r) => r.on).length, nFree = freeUsers(999).length;
+  const rows = jx.rows.map((r) => h("tr", {},
+    h("td", { class: "c" }, h("input", { type: "checkbox", checked: r.on, "aria-label": r.j.name, onchange: (e) => { r.on = e.target.checked; render(); } })),
+    h("td", { class: "n" }, junoLabel(r.i)), h("td", {}, h("b", {}, r.j.name)), h("td", { class: "note" }, upName(r.j.name))));
+  return h("section", { class: "card", id: "juno" }, head,
+    h("p", { class: "note" }, T("junoFrom", { f: jx.file, n: jx.rows.length, free: nFree })),
+    h("div", { class: "row" },
+      h("button", { class: "small ghost", onclick: () => { let k = nFree - n; jx.rows.forEach((r) => { if (!r.on && k > 0) { r.on = true; k--; } }); render(); } }, T("fm6TickFit")),
+      h("button", { class: "small ghost", onclick: () => { jx.rows.forEach((r) => { r.on = false; }); render(); } }, T("fm6Untick"))),
+    h("div", { class: "tablewrap juno" }, h("table", { class: "snd" }, h("tbody", {}, rows))),
+    h("div", { class: "row" }, h("button", { class: "primary", disabled: busy || !n, onclick: junoWrite }, T("junoWrite", { n })),
+      h("button", { class: "small ghost", onclick: () => { jx = null; render(); } }, T("mvDiscard"))));
+}
 function fxCard() {
   if (!fx) return null;
   const used = (k) => lib.fm6.slots[k];
@@ -1336,6 +1393,7 @@ function libraryTab() {
       fmRows.length ? h("table", { class: "snd" }, h("tbody", {}, fmRows)) : h("p", { class: "note" }, T("fm6Empty")),
       h("p", { class: "note" }, T("fm6Free", { n: FM6.BANK_N - fmUsed }))),
     fxCard(),
+    junoCard(),
   ];
 }
 
