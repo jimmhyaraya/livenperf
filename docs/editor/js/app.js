@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=bfbc7ce1";
-import { Store } from "./store.js?v=bfbc7ce1";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=bfbc7ce1";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=bfbc7ce1";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=bfbc7ce1";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=bfbc7ce1";
-import * as PT from "./transport.js?v=bfbc7ce1";
-import * as PG from "./patgrid.js?v=bfbc7ce1";
-import * as BK from "./backup.js?v=bfbc7ce1";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=bfbc7ce1";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=bfbc7ce1";
-import * as EX from "./examples.js?v=bfbc7ce1";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=bfbc7ce1";
-import { FM6 } from "./fm6.js?v=bfbc7ce1";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=bfbc7ce1";
+import { STR } from "./i18n.js?v=07ceb60d";
+import { Store } from "./store.js?v=07ceb60d";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=07ceb60d";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=07ceb60d";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=07ceb60d";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=07ceb60d";
+import * as PT from "./transport.js?v=07ceb60d";
+import * as PG from "./patgrid.js?v=07ceb60d";
+import * as BK from "./backup.js?v=07ceb60d";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=07ceb60d";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=07ceb60d";
+import * as EX from "./examples.js?v=07ceb60d";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=07ceb60d";
+import { FM6 } from "./fm6.js?v=07ceb60d";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=07ceb60d";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=bfbc7ce1";
-import { Community, NOTES_MAX } from "./community.js?v=bfbc7ce1";
+import { SoundEditor, groupsFor } from "./sound.js?v=07ceb60d";
+import { Community, NOTES_MAX } from "./community.js?v=07ceb60d";
 import { COMMUNITY } from "./community-config.js";
 
 export const EDITOR_VERSION = "0.18.0";
@@ -118,7 +118,7 @@ async function connect(how) {
   } catch (e) { dev = null; sayErr(e); }
   finally { busy = false; header(); }
 }
-function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); await fxStop(); await junoStop(); if (d0) d0.close(); }); dev = null; unitName = null; fadNames = null; users = null; ex = null; say(""); render(); }
+function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); await fxStop(); await junoStop(); await placeStop(); if (d0) d0.close(); }); dev = null; unitName = null; fadNames = null; users = null; ex = null; say(""); render(); }
 async function read(force, keep = false) {
   if (!dev || busy) return;
   if (!force && st.dirty && !confirm(T("confirmRead"))) return;
@@ -280,7 +280,7 @@ const usesOf = (slot, k) => (noParts()                                        //
   : kindOf(st.songs[slot], k) === 2                // (the drums: every part with the drums on)
   ? st.setobj.scn[slot].flatMap((c, j) => (c.used && c.drum ? [`P${j + 1}`] : []))
   : st.setobj.scn[slot].flatMap((c, j) => (c.used ? c.snd.map((x, t) => (x === k ? `P${j + 1}·T${t + 1}` : null)).filter(Boolean) : [])));
-const engName = (d) => (d.kind === 2 ? T("drums") : (st.info && engineLabel(st.info, d.engine)) || "ENG " + d.engine);
+const engName = (d) => (d.kind === 2 ? T("drums") : (st.info && engineLabel(st.info, d.engine) + (st.info.engines[d.engine] === "-" ? " " + T("retiredEng") : "")) || "ENG " + d.engine);
 const blankSound = (kind) => { const p = new Array(LNP.UP_PMAX).fill(0); p[0] = 104; return { kind, engine: kind === 2 ? 12 : 0, preset: 0, user: 0, name: kind === 2 ? "DRUMS" : "", p }; };
 function editorFor() {
   if (!sedCache || sedCache.dev !== dev) sedCache = { dev, se: new SoundEditor(dev.rq, st.info) };
@@ -294,7 +294,7 @@ async function soundMeta() {
 function soundOpen(s, k, fresh = false, t = null) {
   if (!dev || !st.info) { sayK("soundNeedsDevice", null, "warn"); return; }
   sq(async () => {
-    await soundClose1();
+    await soundClose1(); await placeStop();
     const d = s.snd[k];
     if (t == null) { const u = st.setobj.scn[s.slot].find((c) => c.used && c.snd.includes(k)); t = d.kind === 2 ? 3 : u ? u.snd.indexOf(k) : 0; }
     if (songToNp(s, st.info.pcount)) touched();          // (a song from before 0.6: its sounds to today's parameters, as the unit does)
@@ -409,16 +409,73 @@ function wantNames(engs) {                             // (asked once, one at a 
   });
 }
 const facName = (e, p) => { const l = pnOf().map.get(e); return l && l[p] ? l[p] : null; };
+// (1.1, lnp_parts.c lnp_fac_live) a factory sound of a retired engine as the unit plays it now: TRIO's are CHIP's from 8 on
+// (CHIP_TRIO0, LOFI's 8), DIGITAL's and GRAIN's the nearest sound of another engine, by name. -> {e, p, name?} | null
+const NEAR_DIG = [["TINE", "STAGE EP"], ["FM6", "TINE EP"], ["TINE", "REED EP"], ["CLAV", "FUNK CLAV"], ["TINE", "BELL EP"], ["TINE", "SUITCASE"],
+  ["FM6", "GLASS BELL"], ["FM6", "GLASS BELL"], ["PHYS", "MODAL BAR"], ["PHYS", "THUMB PNO"], ["FM6", "GLASS BELL"], ["FM6", "SOFT PAD"],
+  ["FM6", "ROUND BASS"], ["PHYS", "STEEL PAN"], ["PHYS", "VIBRA BAR"], ["FM6", "GLASS BELL"], ["FM6", "WOOD BARS"], ["PHYS", "PHYS HARP"],
+  ["PHYS", "PLUCK BASS"], ["PHYS", "CHIMES"], ["FM6", "NYLON PICK"], ["FM6", "TINE EP"]];
+const NEAR_GRN = [["SAMPLE", "LOFI KEYS"], ["PHYS", "VIBRA BAR"], ["SAMPLE", "LOFI FLUTE"], ["STRINGS", "BIG STRING"], ["DCO", "DCO PAD"],
+  ["PHYS", "TANPURA"], ["SAMPLE", "GRAND PNO"], ["SAMPLE", "HORN STAB"]];
+function facLive(e, p) {
+  if (!st.info || st.info.engines[e] !== "-") return null;
+  const old = RETIRED[e], at = (n) => st.info.engines.indexOf(n);
+  if (old === "TRIO") return at("CHIP") >= 0 ? { e: at("CHIP"), p: p + 8 } : null;
+  const m = (old === "DIGITAL" ? NEAR_DIG : old === "GRAIN" ? NEAR_GRN : [])[p];
+  if (!m || at(m[0]) < 0) return null;
+  const e2 = at(m[0]), l = pnOf().map.get(e2), p2 = l ? l.indexOf(m[1]) : -1;
+  return { e: e2, p: p2 >= 0 ? p2 : 0, name: m[1] };
+}
 // a reference's {name, eng, src}
 function refInfo(r) {
-  if (r.kind === LNP.REF_FAC) return { name: facName(r.a, r.b) || `#${r.b + 1}`, eng: (st.info && engineLabel(st.info, r.a)) || "ENG " + r.a, src: T("srcPreset") };
+  if (r.kind === LNP.REF_FAC) {
+    const lv = facLive(r.a, r.b);
+    if (lv) return { name: lv.name || facName(lv.e, lv.p) || `#${lv.p + 1}`, eng: engineLabel(st.info, lv.e), src: T("srcWas", { e: engineLabel(st.info, r.a), n: r.b + 1 }) };
+    return { name: facName(r.a, r.b) || `#${r.b + 1}`, eng: (st.info && engineLabel(st.info, r.a)) || "ENG " + r.a, src: T("srcPreset") };
+  }
   const u = users && users.recs && users.recs[r.a];
   return { name: u ? u.name : users && users.recs ? `${uLabel(r.a)} ${T("empty")}` : uLabel(r.a), eng: u && st.info ? engineLabel(st.info, u.engine) : "", src: uLabel(r.a) };
 }
+// (0.18, Jim: "no hay cómo escucharlos en el editor") a place heard on the unit without sending anything: a borrowed
+// track (the one that plays it, else T1) takes it as the unit would play it (its preset, its USER sound; since 1.1 an
+// own sound is its preset or USER with the song's level and pan), and Stop / leaving the song gives the track back
+let hs = null;                                         // {se, t, slot, k}
+async function placeStop() { if (!hs) return; const x = hs; hs = null; try { await x.se.close(); } catch (e) { console.error(e); } say(""); }
+function placeSound(s, k) {                            // -> {engine, preset, p | null} as the unit plays place k
+  const np = st.info.pcount, own = k < LNP.SND ? s.snd[k] : null, r = own ? null : s.ref[k - LNP.SND];
+  const user = (i) => { const u = users && users.recs && users.recs[i]; return u ? { engine: u.engine, preset: 0, p: mapByCount(u.p, u.np, np) } : null; };
+  const fac = (e, p) => { const lv = facLive(e, p); return { engine: lv ? lv.e : e, preset: lv ? lv.p : p, p: null }; };
+  if (r) return r.kind === LNP.REF_USR ? user(r.a) : fac(r.a, r.b);
+  if (own.user) { const u = user(own.user - 1); if (u) { u.p[0] = own.p[0]; u.p[39] = own.p[39]; u.p[40] = 0; } return u; }
+  if (mixOnly() || st.info.engines[own.engine] === "-") { const f = fac(own.engine, own.preset); f.mix = [own.p[0], own.p[39]]; return f; }
+  songToNp(s, np);
+  return { engine: own.engine, preset: own.preset, p: own.p.slice() };
+}
+function placeHear(s, k) {
+  if (sed) { sayK("closeSoundFirst", null, "warn"); return; }
+  sq(async () => {
+    const d = placeSound(s, k);
+    if (!d) { sayK("dndNoUser", { u: uLabel(k < LNP.SND ? s.snd[k].user - 1 : s.ref[k - LNP.SND].a) }, "warn"); return; }
+    const u = usesOf(s.slot, k).find((x) => /^T\d$/.test(x)), t = u ? +u[1] - 1 : 0;
+    if (hs && hs.t !== t) await placeStop();
+    if (!hs) { const se = new SoundEditor(dev.rq, st.info); await se.borrow(t); hs = { se, t }; }
+    if (d.p) await hs.se.hear({ kind: 1, engine: d.engine, preset: d.preset, np: st.info.pcount, p: d.p }, null, true);
+    else {
+      await hs.se.ask(CMD.PRESET, [d.engine, d.preset], 1500);
+      if (d.mix) { await hs.se.param(0, d.mix[0]); await hs.se.param(39, d.mix[1]); }
+    }
+    hs.slot = s.slot; hs.k = k;
+    const nm = k < LNP.SND ? s.snd[k].name || engName(s.snd[k]) : refInfo(s.ref[k - LNP.SND]).name;
+    sayK("fm6Hear", { name: `${k + 1} ${nm}`, t: t + 1 }, "ok"); render();
+  });
+}
+const hearBtn = (s, k) => (dev && st.info ? h("button", { class: "small", title: T("tipPlaceHear"), disabled: busy,
+  onclick: () => (hs && hs.slot === s.slot && hs.k === k ? sq(async () => { await placeStop(); render(); }) : placeHear(s, k)) },
+  hs && hs.slot === s.slot && hs.k === k ? "♪ " + T("fm6Hearing") : T("fm6HearBtn")) : null);
 function soundsCard(s) {
   const own = s.snd.map((d, k) => [d, k]), refs = s.ver === LNP.VER && s.ref ? s.ref : null;
   const free = s.snd.findIndex((d) => !d.kind), hasDrums = s.snd.some((d) => d.kind === 2);
-  if (refs) wantNames(refs.filter((r) => r.kind === LNP.REF_FAC).map((r) => r.a));
+  if (refs) wantNames(refs.filter((r) => r.kind === LNP.REF_FAC).flatMap((r) => { const old = st.info && st.info.engines[r.a] === "-" && RETIRED[r.a]; return old === "TRIO" ? [st.info.engines.indexOf("CHIP")] : old ? ["FM6", "TINE", "CLAV", "PHYS", "SAMPLE", "STRINGS", "DCO"].map((n) => st.info.engines.indexOf(n)).filter((i) => i >= 0) : [r.a]; }));
   if (refs && refs.some((r) => r.kind === LNP.REF_USR) && dev && !users && !busy) readUsers();
   const useText = (k) => { const u = usesOf(s.slot, k); return u.length ? T("usedBy", { list: u.join(" ") }) : T(noParts() ? "notPlayed" : "notUsed"); };
   const chooseBtn = (k, has) => h("button", { class: "small", disabled: !dev || !st.info, title: dev ? T("tipChooseSnd") : T("soundNeedsDevice"),
@@ -439,6 +496,7 @@ function soundsCard(s) {
       h("td", { class: "note" }, d.kind === 2 ? T("drums") : engName(d)),
       h("td", { class: "note" }, (d.kind === 1 && d.user ? uLabel(d.user - 1) + " · " : "") + useText(k)),
       h("td", { class: "r" },
+        d.kind === 1 ? hearBtn(s, k) : null,
         h("button", { class: "small", disabled: !dev || open, title: dev ? T("tipEditSound") : T("soundNeedsDevice"), onclick: () => soundOpen(s, k) }, T("editSound")),
         d.kind === 1 ? chooseBtn(k, true) : null,
         h("button", { class: "small", title: T("exportSoundT"), onclick: () => exportSounds([songSoundOut(s, k)], d.name || engName(d)) }, T("exportSound")),
@@ -456,7 +514,7 @@ function soundsCard(s) {
       h("td", {}, h("b", {}, x.name)),
       h("td", { class: "note" }, x.eng),
       h("td", { class: "note" }, x.src + " · " + useText(k)),
-      h("td", { class: "r" }, chooseBtn(k, true),
+      h("td", { class: "r" }, hearBtn(s, k), chooseBtn(k, true),
         h("button", { class: "small danger", title: T("deleteSound"), "aria-label": T("deleteSound"),
           onclick: () => { if (!confirm(T("deleteSoundQ", { n: k + 1, uses: useText(k) }))) return; silenceUses(s.slot, k); s.ref[i] = { kind: 0, a: 0, b: 0 }; touched(); render(); } }, "✕"))));
   });
@@ -2052,7 +2110,8 @@ function render() {
   if (sed && (sed.slot !== cur || tab !== "set")) soundClose();
   if (patRec && !((tab === "patterns" && patSt.get("bank") === patRec) || (tab === "set" && sed && patSt.get("snd") === patRec))) patStop();   // (another page: the recording ends)   // (another song or page: the FM-1's track back)
   if (fx && fx.se && tab !== "users") sq(fxStop);
-  if (jx && jx.se && tab !== "users") sq(junoStop);            // (a Juno patch heard: the same)              // (a DX7 voice heard: the track back when leaving Library)
+  if (jx && jx.se && tab !== "users") sq(junoStop);
+  if (hs && hs.se && (tab !== "set" || cur !== hs.slot)) sq(placeStop);   // (a song's sound heard: the track back)            // (a Juno patch heard: the same)              // (a DX7 voice heard: the track back when leaving Library)
   header();
   const m = $("main");
   const y = window.scrollY;

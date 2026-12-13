@@ -567,16 +567,16 @@ Object.assign(STR.es, {
   tipCmDelete: "Borra este sonido de la comunidad.", cmDeleteQ: "¿Borrar \"{name}\" de la comunidad?", cmDeleted: "Borrado.",
 });
 Object.assign(STR.en, {
-  soundsNote16: "A song has 16 sounds. 1-7 are its own: Edit shapes one while you hear it on the unit (the song keeps its level, pan and arp; the rest comes from its preset or USER sound). 8-16 play a factory preset or a USER sound as it is. Choose or Change picks any of them from PRESETS or USER. Send writes the song with its sounds.",
-  chooseSnd: "Choose…", changeSnd: "Change", tipChooseSnd: "Pick this sound from the unit's PRESETS or USER sounds", ownSnd: "own sound", refSnd: "preset or USER, as it is",
+  soundsNote16: "A song has 16 sounds. 1-7 are its own: Edit shapes one while you hear it on the unit (the song keeps its level, pan and arp; the rest comes from its preset or USER sound). 8-16 play a factory preset or a USER sound as it is. Hear plays one on the unit without sending anything; Choose / Replace picks another from PRESETS or USER. Send writes the song with its sounds.",
+  chooseSnd: "Choose…", changeSnd: "Replace…", tipChooseSnd: "Pick another preset or USER sound for this place", ownSnd: "own sound", refSnd: "preset or USER, as it is",
   srcPreset: "preset", allEngines: "All engines", searchSnd: "Search by name", takeSnd: "Use", pickFor: "Sound {n}", close: "Close",
   pickOwnNote: "A preset opens on the unit as this sound, so you hear it: press Done to keep it. A USER sound is taken at once.",
   pickRefNote: "The song plays this preset or USER sound as it is on the unit: a later change to that USER sound is heard here too.",
   loadingNames: "Reading the names from the unit…", noMatch: "No sound matches.", closeSoundFirst: "Press Done on the open sound first.",
 });
 Object.assign(STR.es, {
-  soundsNote16: "Una canción tiene 16 sonidos. Los 1-7 son propios: Editar les da forma mientras los escuchas en el equipo (la canción guarda su nivel, paneo y arpegio; el resto viene de su preset o sonido USER). Los 8-16 tocan un preset de fábrica o un sonido USER tal como está. Elegir o Cambiar toma cualquiera de PRESETS o USER. Enviar guarda la canción con sus sonidos.",
-  chooseSnd: "Elegir…", changeSnd: "Cambiar", tipChooseSnd: "Elegir este sonido entre los PRESETS o los sonidos USER del equipo", ownSnd: "sonido propio", refSnd: "preset o USER, tal cual",
+  soundsNote16: "Una canción tiene 16 sonidos. Los 1-7 son propios: Editar les da forma mientras los escuchas en el equipo (la canción guarda su nivel, paneo y arpegio; el resto viene de su preset o sonido USER). Los 8-16 tocan un preset de fábrica o un sonido USER tal como está. Escuchar lo toca en el equipo sin enviar nada; Elegir / Reemplazar pone otro de PRESETS o USER. Enviar guarda la canción con sus sonidos.",
+  chooseSnd: "Elegir…", changeSnd: "Reemplazar…", tipChooseSnd: "Elegir otro preset o sonido USER para este lugar", ownSnd: "sonido propio", refSnd: "preset o USER, tal cual",
   srcPreset: "preset", allEngines: "Todos los motores", searchSnd: "Buscar por nombre", takeSnd: "Usar", pickFor: "Sonido {n}", close: "Cerrar",
   pickOwnNote: "Un preset se abre en el equipo como este sonido, para que lo escuches: presiona Listo para quedártelo. Un sonido USER se toma al tiro.",
   pickRefNote: "La canción toca este preset o sonido USER tal como está en el equipo: si después cambias ese sonido USER, aquí también se escucha el cambio.",
@@ -646,4 +646,6 @@ Object.assign(STR.es, {
   dndNp: "Conecta primero el equipo: estas canciones vienen de versiones distintas del firmware.", dndAsRef: "Los lugares 8-16 tocan el preset tal cual: los cambios de ese sonido quedan en su lugar propio.",
   dndNoUser: "{u} no está en el equipo (vuelve a leer los sonidos USER).", dndUserFull: "No hay lugar USER libre: suéltalo sobre un sonido USER para reemplazarlo.", dndUserQ: "¿Reemplazar {u} {name} por {j}?",
 });
+Object.assign(STR.en, { tipPlaceHear: "Play this sound on the unit (a track borrowed, given back on Stop); nothing is sent", srcWas: "was {e} #{n}, the unit plays this now", retiredEng: "(retired: the unit converts it)" });
+Object.assign(STR.es, { tipPlaceHear: "Tocar este sonido en el equipo (usa una pista y la devuelve al detener); no se envía nada", srcWas: "era {e} #{n}, el equipo toca este ahora", retiredEng: "(retirado: el equipo lo convierte)" });
 

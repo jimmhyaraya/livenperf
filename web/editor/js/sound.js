@@ -107,7 +107,7 @@ export class SoundEditor {
   // (0.18) a catalog sound heard quickly: only the values that differ from what the track has now (base: its values
   // after the preset, or the last sound heard), not one request per parameter
   async hear(d, base, fresh) {
-    if (fresh) { await this.ask(C.PRESET, [d.engine, d.preset], 1500); base = (await this.dump(this.t)).p; }
+    if (fresh || !base) { await this.ask(C.PRESET, [d.engine, d.preset], 1500); base = (await this.dump(this.t)).p; }
     let n = 0;
     for (const id of soundIds(1, d.np || this.info.pcount, this.info.pe0)) if (d.p[id] !== base[id]) { await this.param(id, d.p[id]); n++; }
     return n;

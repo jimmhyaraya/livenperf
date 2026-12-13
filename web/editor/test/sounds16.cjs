@@ -42,7 +42,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   await u.locator("button").click(); await p.waitForTimeout(400);
   t(new RegExp(un.slice(0, 8)).test(await rowText(0)) && /U\d\d/.test(await rowText(0)), "own 1 = USER " + un + ": " + await rowText(0));
   // a preset into own slot 2 (changed): it opens on the unit
-  await rows.nth(1).locator("button", { hasText: "Change" }).click(); await p.waitForTimeout(800);
+  await rows.nth(1).locator("button", { hasText: "Replace" }).click(); await p.waitForTimeout(800);
   await p.selectOption(".spick select", { label: "ANALOG" }); await p.waitForTimeout(800);
   await p.locator(".spick table tr").nth(2).locator("button").click(); await p.waitForTimeout(2000);
   t(await p.locator(".sed").count() === 1 && /E0 PRESE/.test(await rowText(1)), "own 2 = ANALOG preset 3, open: " + await rowText(1));
