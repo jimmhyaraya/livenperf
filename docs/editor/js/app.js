@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=88f4e5a0";
-import { Store } from "./store.js?v=88f4e5a0";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=88f4e5a0";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=88f4e5a0";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=88f4e5a0";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=88f4e5a0";
-import * as PT from "./transport.js?v=88f4e5a0";
-import * as PG from "./patgrid.js?v=88f4e5a0";
-import * as BK from "./backup.js?v=88f4e5a0";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=88f4e5a0";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=88f4e5a0";
-import * as EX from "./examples.js?v=88f4e5a0";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=88f4e5a0";
-import { FM6 } from "./fm6.js?v=88f4e5a0";
+import { STR } from "./i18n.js?v=e4162980";
+import { Store } from "./store.js?v=e4162980";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=e4162980";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=e4162980";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=e4162980";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=e4162980";
+import * as PT from "./transport.js?v=e4162980";
+import * as PG from "./patgrid.js?v=e4162980";
+import * as BK from "./backup.js?v=e4162980";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=e4162980";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=e4162980";
+import * as EX from "./examples.js?v=e4162980";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=e4162980";
+import { FM6 } from "./fm6.js?v=e4162980";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=88f4e5a0";
-import { Community, NOTES_MAX } from "./community.js?v=88f4e5a0";
+import { SoundEditor, groupsFor } from "./sound.js?v=e4162980";
+import { Community, NOTES_MAX } from "./community.js?v=e4162980";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.14.0";
+export const EDITOR_VERSION = "0.14.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -459,7 +459,7 @@ function patEditor(s, k, d) {
   paint(view);
   patPrev.onStep = (sx) => { grid.querySelectorAll(".ph").forEach((c) => c.classList.remove("ph")); if (sx >= 0) grid.querySelectorAll(`[data-s="${sx}"],[data-col="${sx}"]`).forEach((c) => c.classList.add("ph")); };
   const outside = g0.notes.filter((x) => x.n < ps.base || x.n > ps.base + 24).length;
-  const lens = [...new Set([4, 8, 12, 16, 24, 32, 48, 64, view.len])].sort((a, b) => a - b);
+  const lens = [...new Set([4, 8, 12, 16, 24, 32, 48, 64, 96, 128, view.len])].sort((a, b) => a - b);
   const piano = h("div", { class: "piano" }, Array.from({ length: 25 }, (_, i) => ps.kbd + i).filter((n) => n <= 127).map((n) =>
     h("button", { class: black(n) ? "bk" : "", title: nn(n), onpointerdown: (e) => { e.preventDefault(); ps.input(n); } }, n % 12 === 0 ? nn(n) : "")));
   return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, h("legend", {}, T("patTitle")),

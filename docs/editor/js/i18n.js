@@ -205,7 +205,7 @@ Object.assign(STR.en, {
   patGridHelp: "Click a square: a note on that step (drag right to make it longer). Click its start again to take it out. One note per step. The keys on the left and the piano play a note.",
   patPianoRec: "Each note you play goes on the marked step, as long as \"New note, steps\".",
   patHear: "Hear this note", patTooMany: "The unit keeps up to 16 events (a note, a longer note's hold or a run of rests each count): join or take out a note.",
-  patTooLong: "The pattern is 64 steps at most.", patOutside: "{n} note(s) outside these rows: move them with ▲ ▼.",
+  patTooLong: "The pattern is 128 steps at most.", patOutside: "{n} note(s) outside these rows: move them with ▲ ▼.",
   arpOff: "MODE OFF: the arpeggiator does not play. Pick a mode to use it (PAT plays the pattern below).",
 });
 Object.assign(STR.es, {
@@ -221,7 +221,7 @@ Object.assign(STR.es, {
   patGridHelp: "Haz clic en un cuadro: una nota en ese paso (arrastra a la derecha para alargarla). Clic otra vez en su inicio la quita. Una nota por paso. Las teclas de la izquierda y el piano tocan la nota.",
   patPianoRec: "Cada nota que tocas va en el paso marcado, tan larga como \"Nota nueva, pasos\".",
   patHear: "Escuchar esta nota", patTooMany: "El equipo guarda hasta 16 eventos (cada nota, la prolongación de una nota larga o una tanda de silencios cuenta uno): junta o quita una nota.",
-  patTooLong: "El patrón tiene como máximo 64 pasos.", patOutside: "{n} nota(s) fuera de estas filas: muévete con ▲ ▼.",
+  patTooLong: "El patrón tiene como máximo 128 pasos.", patOutside: "{n} nota(s) fuera de estas filas: muévete con ▲ ▼.",
   arpOff: "MODE OFF: el arpegiador no toca. Elige un modo para usarlo (PAT toca el patrón de abajo).",
 });
 

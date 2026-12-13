@@ -19,7 +19,7 @@ import { SoundEditor, groupsFor } from "./sound.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.14.0";
+export const EDITOR_VERSION = "0.14.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -459,7 +459,7 @@ function patEditor(s, k, d) {
   paint(view);
   patPrev.onStep = (sx) => { grid.querySelectorAll(".ph").forEach((c) => c.classList.remove("ph")); if (sx >= 0) grid.querySelectorAll(`[data-s="${sx}"],[data-col="${sx}"]`).forEach((c) => c.classList.add("ph")); };
   const outside = g0.notes.filter((x) => x.n < ps.base || x.n > ps.base + 24).length;
-  const lens = [...new Set([4, 8, 12, 16, 24, 32, 48, 64, view.len])].sort((a, b) => a - b);
+  const lens = [...new Set([4, 8, 12, 16, 24, 32, 48, 64, 96, 128, view.len])].sort((a, b) => a - b);
   const piano = h("div", { class: "piano" }, Array.from({ length: 25 }, (_, i) => ps.kbd + i).filter((n) => n <= 127).map((n) =>
     h("button", { class: black(n) ? "bk" : "", title: nn(n), onpointerdown: (e) => { e.preventDefault(); ps.input(n); } }, n % 12 === 0 ? nn(n) : "")));
   return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, h("legend", {}, T("patTitle")),

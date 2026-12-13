@@ -6,7 +6,7 @@
 //   0xC0 | k    a rest of k steps
 // The grid: { len, lead, notes: [{ s, n, l }] } (s its first step, n the note, l its steps; one note at a time).
 // lead: a tie at the very start (the last note held over the loop), kept as it came until a step there is edited.
-export const MAX_EVENTS = 16, MAX_STEPS = 64;
+export const MAX_EVENTS = 16, MAX_STEPS = 128;   // (the song keeps 16 events of a sound's own pattern, LNP_PAT16; ARP_PSTEPS 128)
 const dur = (b) => (b < 0x80 ? 1 : b & 63 || 1);
 
 export function decode(pat) {
