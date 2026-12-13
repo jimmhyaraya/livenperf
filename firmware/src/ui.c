@@ -68,7 +68,7 @@ static struct {
     uint32_t rec_t0;             /* REC press time (btn_hold) */
     uint8_t confirm;             /* 1 = "clear the sequence?" (REC held on SEQ / ARP), 2 = "clear track n?" (TRACKS) */
     uint8_t confirm_trk;         /* the track the dialog clears */
-    uint8_t uslot;               /* SAVE > USER: the selected user preset slot */
+    uint16_t uslot;              /* SAVE > USER: the selected user preset slot (LIVEnPERF 1.4: 16 bits) */
     /* layers (ui_layers.c): a function button held, the keys and knobs do something else */
     uint8_t layer;               /* the layer drawn (LY_*), LY_PLAY = none */
     uint8_t layer_btn;           /* its button (B_*), NB = none */

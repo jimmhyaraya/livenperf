@@ -142,8 +142,8 @@ int main(void)
         for (i = 0; i < 40u && lnp_ldst() != LNP_LDST_END - 1u; i++)
             knob4(40);
     }
-    CHECK(lnp_ldst() == LNP_LDST_END - 1u && LNP_LDST_END - LNP_LDST_USER == UP_SLOTS && UP_SLOTS == 144u,
-          "KNOB 4 on to U144 (%u)", (unsigned)lnp_ldst());
+    CHECK(lnp_ldst() == LNP_LDST_END - 1u && LNP_LDST_END - LNP_LDST_USER == UP_SLOTS && UP_SLOTS == 252u,
+          "KNOB 4 on to U252 (1.4: 42 a bank) (%u)", (unsigned)lnp_ldst());
 
     /* (1.0, Jim 2026-12-09 on the Pro) LIBRARY: the sound heard goes to USER, under its own name; two in a row stay two;
      * back on LIBRARY, the list where it was */
@@ -234,7 +234,7 @@ int main(void)
     {
         uint32_t u = 0;
         char nm0[16], nm1[16];
-        up_rec_t r0;
+        up_crec_t r0;
         hold_edit(1100);
         encs[panel.enc[EN_SELECT]] += 1;
         frames(3);
@@ -243,7 +243,7 @@ int main(void)
         encs[panel.enc[EN_K1]] += (int32_t)u - (int32_t)ui.uslot;
         frames(3);
         up_name(u, nm0);
-        r0 = *up_rec(u);
+        r0 = *up_crec(u);
         knob4(3);
         CHECK(lnp_act == 3u, "USER: KNOB 4 on NAME (%u)", lnp_act);
         press(B_SAVE);
@@ -274,7 +274,7 @@ int main(void)
         press(B_SAVE);
         up_name(u, nm1);
         CHECK(!lnp_urn && !strcmp(ui.msg, "NAME SAVED") && nm1[10] == 'Z' && !strncmp(nm1, nm0 + 1, strlen(nm0) - 1u) &&
-                  !memcmp(up_rec(u)->p, r0.p, sizeof r0.p) && up_rec(u)->engine == r0.engine,
+                  !memcmp(up_crec(u)->p, r0.p, sizeof r0.p) && up_crec(u)->engine == r0.engine,
               "SAVE: written (%s), the sound as it was", nm1);
         go_home();
         frames(3);

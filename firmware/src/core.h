@@ -47,12 +47,13 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define ENGI_REED 24u
 #define ENGI_BLADE 25u
 #define ENGI_FM6 9u              /* the FM6 engine's index (eng_fm6.c, the stores: append-only) */
-#if defined(BOARD_SMK37) && BOARD_SMK37   /* user presets (upreset.c; LIVEnPERF 1.0, Jim 2026-12-09: 32 before): banks of 24 */
-#define UP_SLOTS 240u
+#if defined(BOARD_SMK37) && BOARD_SMK37   /* user presets (upreset.c; LIVEnPERF 1.0, Jim 2026-12-09: 32 before): */
+#define UP_NBANK 10u             /* storage objects (OBJ_UB0..) */
 #else
-#define UP_SLOTS 144u
+#define UP_NBANK 6u
 #endif
-#define UP_NBANK (UP_SLOTS / 24u)
+#define UP_PER_BANK 42u          /* (LIVEnPERF 1.4: 24 before, 144 / 240) */
+#define UP_SLOTS (UP_NBANK * UP_PER_BANK)
 #define NELEM(a) (sizeof(a) / sizeof((a)[0]))
 
 /* ------------------------------------------------------- parameters --- */
@@ -269,7 +270,7 @@ typedef struct track {
     int16_t p[P_COUNT];
     uint8_t engine, preset;      /* engine: what the audio ISR renders */
     uint8_t eng_req;             /* engine the UI asked for (the ISR switches at a block start) */
-    uint8_t user;                /* user preset slot + 1 the sound came from (UI), 0 = none */
+    uint16_t user;               /* user preset slot + 1 the sound came from (UI), 0 = none (LIVEnPERF 1.4: 16 bits) */
     voice_t v[NVOICE];
     /* LFO */
     uint32_t lfo_ph;

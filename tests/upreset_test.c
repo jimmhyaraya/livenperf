@@ -3,7 +3,8 @@
 /* Host test of the user preset record (firmware/src/upreset.c, -DUP_HOST part):
  * UP_PUT parsing, a bank round trip through storage.c on a simulated NOR,
  * bank / record version checks, map-by-count. LIVEnPERF 1.0: 24 records of 160 B a bank (no pattern), the banks
- * where SLOOP's projects and its two banks were, the projects never written. */
+ * where SLOOP's projects and its two banks were, the projects never written. 1.4: 42 of 90 B ("UPB3", up_pack: 8-bit
+ * values, P_AT's high byte apart, a kind). */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -55,6 +56,7 @@ int main(void)
 {
     uint8_t a[640];
     up_rec_t r, got;
+    (void)got;
     uint32_t n, slot = 99, i;
     int bad = 0, len, ok;
     int16_t v[P_COUNT], def[P_COUNT];
@@ -63,14 +65,14 @@ int main(void)
     n = put_frame(a, 5, 2, "Bass One", -40);
     bad += check("UP_PUT frame < 640 bytes", 5u + n + 1u < 640u);
     bad += check("UP_PUT parses", up_parse(a, n, &r, &slot) == 0 && slot == 5u && r.engine == 2u &&
-                                      up_valid(&r) && !memcmp(r.name, "Bass One", 8) && !r.name[8]);
+                                      up_valid(&r, UP_VER) && !memcmp(r.name, "Bass One", 8) && !r.name[8]);
     ok = 1;
     for (i = 0; i < P_COUNT; i++)
         ok &= r.p[i] == (int16_t)(-40 + (int32_t)i);
     bad += check("UP_PUT values (negative v14 too)", ok);
     bad += check("UP_PUT short frame -> args", up_parse(a, n - 1u, &r, &slot) == 1);
     n = put_frame(a, 127, 0, "X", 0);
-    bad += check("UP_PUT slot 127 (< UP_SLOTS 144) ok", up_parse(a, n, &r, &slot) == 0 && slot == 127u);
+    bad += check("UP_PUT slot 127 (< UP_SLOTS 252) ok", up_parse(a, n, &r, &slot) == 0 && slot == 127u);
     n = put_frame(a, 0, NENGINES, "X", 0);
     bad += check("UP_PUT bad engine -> args", up_parse(a, n, &r, &slot) == 1);
     n = put_frame(a, 0, 0, "", 0);
@@ -81,24 +83,48 @@ int main(void)
     bad += check("UP_PUT 12-char name ok", up_parse(a, n, &r, &slot) == 0 && !memcmp(r.name, "TWELVE CHARS", 12));
     {
         char nm[13];
-        *up_rec(31) = r;
-        memcpy(up_rec(31)->name, "Low case", 9);
+        up_pack(up_crec(31), r.engine, "Low case", r.p, 0);
         up_name(31, nm);
         bad += check("name shown upper case", !strcmp(nm, "LOW CASE"));
+    }
+    {   /* (1.4) the stored record: values in 8 bits, P_AT's 16, the kind; back as they were (up_cparams) */
+        int16_t w[P_COUNT], d0[P_COUNT];
+        static const int16_t AT[] = {-8192, -3000, -129, -128, -1, 0, 1, 127, 128, 255, 256, 4133, 8191};
+        for (i = 0; i < P_COUNT; i++)
+            w[i] = (int16_t)((int32_t)(i * 37u % 256u) - 128), d0[i] = 0;
+        ok = 1;
+        for (n = 0; n < sizeof AT / sizeof AT[0]; n++) {
+            w[P_AT] = AT[n];
+            up_pack(up_crec(40), 3, "PACKED", w, 1u + n % 8u);
+            up_cparams(up_crec(40), v, d0);
+            ok &= !memcmp(v, w, sizeof v) && up_used(40) && up_crec(40)->kind == 1u + n % 8u && up_crec(40)->np == P_COUNT;
+        }
+        bad += check("pack: 8-bit values, P_AT -8192..8191, the kind", ok);
+        w[0] = 300, w[1] = -300;
+        up_pack(up_crec(40), 3, "PACKED", w, 9);
+        up_cparams(up_crec(40), v, d0);
+        bad += check("pack: past 8 bits held at the ends, a kind past 8: none", v[0] == 127 && v[1] == -128 &&
+                                                                              up_crec(40)->kind == 0u);
+        up_crec(40)->kind = 9u;
+        bad += check("a kind past 8 read: not a record", !up_used(40));
+        memset(up_crec(40), 0, sizeof(up_crec_t));
     }
 
     /* bank round trip through storage.c */
     n = put_frame(a, 17, 3, "Keys", 7);
     up_parse(a, n, &r, &slot);
-    *up_rec(30) = r;                                        /* (bank 1: slots 24..47) */
-    bad += check("bank fills one object", sizeof(up_bank_t) == ST_PAYLOAD_MAX && UP_SLOTS == 144u && UP_NBANK == 6u);
+    up_pack(up_crec(50), r.engine, "Keys", r.p, 2);         /* (bank 1: slots 42..83) */
+    up_bank[1].magic = UP_BANK3_MAGIC;
+    bad += check("bank fits one object", sizeof(up_bank_t) <= ST_PAYLOAD_MAX && UP_SLOTS == 252u && UP_NBANK == 6u);
     bad += check("bank save", st_save(OBJ_UB0 + 1, &up_bank[1], sizeof up_bank[1]) == 0);
-    memset(up_bank, 0, sizeof up_bank);
-    len = st_load(OBJ_UB0 + 1, &up_bank[1], sizeof up_bank[1]);
-    up_bank_check(1, len);
-    got = *up_rec(30);
-    bad += check("bank load: the record is back", up_used(30) && !memcmp(&got, &r, sizeof r));
-    bad += check("other slots empty", !up_used(29) && !up_used(32) && !up_used(0) && !up_used(17));
+    {
+        up_crec_t c = *up_crec(50);
+        memset(up_bank, 0, sizeof up_bank);
+        len = st_load(OBJ_UB0 + 1, &up_bank[1], sizeof up_bank[1]);
+        up_bank_check(1, len);
+        bad += check("bank load: the record is back", up_used(50) && !memcmp(up_crec(50), &c, sizeof c));
+    }
+    bad += check("other slots empty", !up_used(49) && !up_used(51) && !up_used(0) && !up_used(17));
     len = st_load(OBJ_UB0, &up_bank[0], sizeof up_bank[0]);
     up_bank_check(0, len);
     bad += check("bank 0 never written -> empty", len < 0 && !up_used(0));
@@ -114,10 +140,14 @@ int main(void)
                          st_load(OBJ_PROJECT0 + 2, &got, sizeof got) < 0);
     }
     up_bank_check(1, (int)sizeof up_bank[1] - 4);           /* another length */
-    bad += check("bank of another length -> empty", !up_used(30));
-    *up_rec(30) = r;
-    up_rec(30)->ver = 1u;
-    bad += check("record of another version (SLOOP's 1) -> empty", !up_used(30));
+    bad += check("bank of another length -> empty", !up_used(50));
+    up_pack(up_crec(50), r.engine, "Keys", r.p, 2);
+    up_bank[1].magic = 0;
+    up_bank_check(1, (int)sizeof up_bank[1]);
+    bad += check("bank without its magic (1.0's had none) -> empty", !up_used(50));
+    up_pack(up_crec(50), r.engine, "Keys", r.p, 2);
+    up_crec(50)->ver = 2u;
+    bad += check("record of another version (1.0's 2) -> empty", !up_used(50));
 
     /* map by count: a record from a build with 2 parameters fewer */
     for (i = 0; i < P_COUNT; i++)

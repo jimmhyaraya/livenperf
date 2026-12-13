@@ -400,7 +400,7 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
     d->kind = is_drum(tr) ? LNP_SND_DRUM : LNP_SND_PART;
     d->engine = tr->eng_req;
     d->preset = tr->preset;
-    d->user = tr->user;
+    lnp_su_set(d, tr->user);                             /* (1.4: past 255, in preset) */
     for (j = 0; j < 8u && nm[j]; j++)
         d->name[j] = nm[j];
     for (j = 0; j < P_COUNT; j++)
@@ -569,7 +569,8 @@ UI_SMALL static int lnp_pats_unsaved(void)               /* a PAT the song's sav
  * what the track had); TO keeps what is heard. Dropped, not given back, when the song or the part changed. (1.2, Jim on
  * the Elite: leaving the page or KNOB 2 keeps it too, the sound on that track: lnp_pv_keep; before, given back) */
 static struct {
-    uint8_t on, trk, cur, scn, tsnd, user, plen, hush, eng, preset, pref, snd;
+    uint8_t on, trk, cur, scn, tsnd, plen, hush, eng, preset, pref, snd;
+    uint16_t user;                                       /* (1.4: 16 bits) */
     int16_t p[P_COUNT];
     uint8_t pat[ARP_PATN];
 } lnp_pv;
@@ -699,14 +700,14 @@ UI_SMALL static int lnp_sound_put(track_t *t, uint32_t np, const lnp_snd_t *d, i
         return 0;
     {   /* (1.1, Jim 2026-12-11) the sound by reference: its USER sound, or its factory preset (a retired engine's: the
          * sound it is now), as they are now; the song's own on it (lnp_song_prm). Neither there: the values stored */
-        uint32_t e = d->engine, pi = d->preset;
-        int u = d->user && d->user <= UP_SLOTS && up_used(d->user - 1u);
-        if (!d->user)
+        uint32_t e = d->engine, pi = d->preset, su = lnp_su(d);
+        int u = su && su <= UP_SLOTS && up_used(su - 1u);
+        if (!su)
             lnp_fac_live(&e, &pi);
-        if (u || (!d->user && pi < ENGINES[e]->npresets)) {
+        if (u || (!su && pi < ENGINES[e]->npresets)) {
             lnp_arp_own(t);
             if (u) {
-                up_load_to(t, d->user - 1u);
+                up_load_to(t, su - 1u);
             } else {
                 if (e != t->eng_req)
                     set_engine_of(t, e);
@@ -742,10 +743,13 @@ UI_SMALL static int lnp_sound_put(track_t *t, uint32_t np, const lnp_snd_t *d, i
     t->eng_req = d->engine;
     for (i = 0; i < P_COUNT; i++)
         t->p[i] = v[i];
-    t->preset = d->preset;
+    t->preset = d->user ? 0u : d->preset;               /* (1.4: a user sound's preset is its slot's high part) */
     fm1_irq_on();
     fm6_track_loaded(t);
-    t->user = d->user <= UP_SLOTS && (!d->user || up_used(d->user - 1u)) ? d->user : 0u;
+    {
+        uint32_t su = lnp_su(d);
+        t->user = (uint16_t)(su <= UP_SLOTS && (!su || up_used(su - 1u)) ? su : 0u);
+    }
     if (t == TSEL)
         sync_reload = 1;
     return 1;
@@ -855,7 +859,7 @@ UI_SMALL static uint32_t lnp_snd_kind(const lnp_song_t *s, uint32_t n)
         lnp_fac_live(&e, &p);                            /* (1.1: a retired engine's: the sound it is now) */
         return e < NENGINES && p < ENGINES[e]->npresets ? LNP_SND_PART : LNP_SND_EMPTY;
     }
-    return r->kind == LNP_REF_USR && up_used(r->a) ? LNP_SND_PART : LNP_SND_EMPTY;
+    return r->kind == LNP_REF_USR && up_used(lnp_ru(r)) ? LNP_SND_PART : LNP_SND_EMPTY;
 }
 /* song s's sound n into track t (a reference: its preset or user sound, as PRESETS loads it) */
 /* (1.1, Jim 2026-12-11) a SAMPLE sound whose set is not installed (its example not in a user slot, eng_sample.c
@@ -905,7 +909,7 @@ UI_SMALL static void lnp_snd_to(track_t *t, const lnp_song_t *s, uint32_t n, int
     r = &s->ref[n - LNP_SND];
     lnp_arp_own(t);
     if (r->kind == LNP_REF_USR) {
-        up_load_to(t, r->a);
+        up_load_to(t, lnp_ru(r));
         return;
     }
     {
@@ -1306,13 +1310,14 @@ UI_SMALL static void lnp_snd_on(uint32_t ti, uint32_t n)
 UI_SMALL static int lnp_snd_noset(const lnp_song_t *s, uint32_t n)
 {
     uint32_t e, p, si;
-    const up_rec_t *r = 0;
+    const up_crec_t *r = 0;
     if (!lnp_smp_fb_on || n >= LNP_SNDS || lnp_snd_kind(s, n) != LNP_SND_PART)
         return 0;
     if (n < LNP_SND) {
         const lnp_snd_t *d = &s->snd[n];
-        if (d->user && d->user <= UP_SLOTS && up_used(d->user - 1u))
-            r = up_rec(d->user - 1u);
+        uint32_t su = lnp_su(d);
+        if (su && su <= UP_SLOTS && up_used(su - 1u))
+            r = up_crec(su - 1u);
         e = d->engine, p = d->preset;
         if (!r && !d->user)
             lnp_fac_live(&e, &p);
@@ -1321,9 +1326,9 @@ UI_SMALL static int lnp_snd_noset(const lnp_song_t *s, uint32_t n)
     } else {
         const lnp_ref_t *f = &s->ref[n - LNP_SND];
         if (f->kind == LNP_REF_USR) {
-            if (f->a >= UP_SLOTS || !up_used(f->a))
+            if (!up_used(lnp_ru(f)))
                 return 0;
-            r = up_rec(f->a);
+            r = up_crec(lnp_ru(f));
         }
         e = f->a, p = f->b;
         if (!r)
@@ -1331,7 +1336,7 @@ UI_SMALL static int lnp_snd_noset(const lnp_song_t *s, uint32_t n)
         si = r || p >= ENGINES[e % NENGINES]->npresets ? 0xFFu : (uint32_t)ENGINES[e % NENGINES]->presets[p].e[0];
     }
     if (r)
-        e = r->engine, si = r->np >= 8u && r->np <= UP_PMAX ? (uint32_t)r->p[r->np - 8u] : 0xFFu;
+        e = r->engine, si = (uint32_t)(int32_t)r->p[r->np - 8u];   /* (up_used: np in range) */
     return ENGINES[e % NENGINES] == &ENG_SAMPLE && si < SMP_NSETS && smp_res(si) >= SMP_NALL;
 }
 UI_SMALL static int lnp_snd_pick(uint32_t n)

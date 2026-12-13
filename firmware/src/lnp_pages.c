@@ -77,14 +77,15 @@ UI_SMALL static int lnp_put_hdr(uint32_t k)
 /* (1.1) user slot u -> a song's sound: its values, named as it, the slot kept as where it came from */
 UI_SMALL static void lnp_snd_user(lnp_snd_t *d, uint32_t u)
 {
-    const up_rec_t *r = up_rec(u);
+    const up_crec_t *r = up_crec(u);
     int16_t v[P_COUNT];
     char nm[16];
     uint32_t j;
-    up_values(r, v);
+    up_cvalues(r, v);
     up_name(u, nm);
     memset(d, 0, sizeof *d);
-    d->kind = LNP_SND_PART, d->engine = r->engine, d->user = (uint8_t)(u + 1u);
+    d->kind = LNP_SND_PART, d->engine = r->engine;
+    lnp_su_set(d, u + 1u);
     for (j = 0; j < 8u && nm[j]; j++)
         d->name[j] = nm[j];
     for (j = 0; j < P_COUNT; j++)
@@ -113,10 +114,10 @@ UI_SMALL static int lnp_put_snd_to(uint32_t k, uint32_t n, uint32_t t, uint32_t 
     if (n >= LNP_SND) {                                  /* (0.7: 8..16, the track's preset or user sound, by number) */
         lnp_ref_t *r = &bk[k % LNP_PER_BANK].ref[n - LNP_SND];
         memset(r, 0, sizeof *r);
+        if (u >= UP_SLOTS && t < NTRK)
+            u = user_of(&trk[t]);
         if (u < UP_SLOTS)
-            r->kind = LNP_REF_USR, r->a = (uint8_t)u;
-        else if (t < NTRK && user_of(&trk[t]) < UP_SLOTS)
-            r->kind = LNP_REF_USR, r->a = (uint8_t)user_of(&trk[t]);
+            r->kind = LNP_REF_USR, r->a = (uint8_t)u, r->b = (uint8_t)(u >> 8);   /* (1.4: b the high byte) */
         else if (t < NTRK)
             r->kind = LNP_REF_FAC, r->a = trk[t].eng_req, r->b = trk[t].preset;
     } else {
@@ -148,7 +149,7 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
         if (lnp_snd_kind(s, n) != LNP_SND_PART)
             str_cpy(nm, "--", sizeof nm);
         else if (r->kind == LNP_REF_USR)
-            up_name(r->a, nm);
+            up_name(lnp_ru(r), nm);
         else {                                           /* (1.1: a retired engine's, the sound it is now: QA, the
                                                           * Elite's MY ATUN of 1.0.1 crashed here) */
             uint32_t e = r->a, p = r->b;
@@ -196,12 +197,12 @@ UI_SMALL static int lnp_snd_is(const track_t *t, const lnp_song_t *s, uint32_t n
     if (n < LNP_SND) {
         const lnp_snd_t *d = &s->snd[n];
         if (d->user)                                    /* (an erased slot: the preset's name) */
-            return u == d->user - 1u;
+            return u == lnp_su(d) - 1u;
         e = d->engine, p = d->preset;
     } else {
         const lnp_ref_t *r = &s->ref[n - LNP_SND];
         if (r->kind == LNP_REF_USR)
-            return u == r->a;
+            return u == lnp_ru(r);
         e = r->a, p = r->b;
     }
     return u >= UP_SLOTS && t->eng_req == e && t->preset == p;
@@ -1556,7 +1557,7 @@ UI_SMALL static void lnp_ua_poll(void)                   /* (lnp_poll) USER left
     if (in && !lnp_ua_in && !is_drum(TSEL)) {            /* (1.2.2, Jim: the slot marked is the one heard) USER entered: */
         k = user_of(TSEL);                               /* on the track's own USER sound; another sound: the slot */
         if (k < UP_SLOTS)                                /* marked plays, as KNOB 1 would (left: the sound back) */
-            ui.uslot = (uint8_t)k, ui.force = 1;
+            ui.uslot = (uint16_t)k, ui.force = 1;
         else if (up_used(ui.uslot))
             lnp_ua_knob(0, 0);
     }
@@ -1597,7 +1598,7 @@ UI_SMALL static int lnp_ua_knob(uint32_t slot, int32_t steps)   /* 1: done here 
             lnp_snd_from(&lnp_ua, song.sel);
             lnp_ua_on = 1, lnp_ua_t = (uint8_t)song.sel, lnp_ua_song = (uint8_t)lnp_cur, lnp_ua_scn = lnp_scene;
         }
-        ui.uslot = (uint8_t)clamp((int32_t)ui.uslot + steps, 0, UP_SLOTS - 1);
+        ui.uslot = (uint16_t)clamp((int32_t)ui.uslot + steps, 0, UP_SLOTS - 1);
         ui.arm = 0;
         if (up_load(ui.uslot))
             lnp_sound_put(TSEL, P_COUNT, &lnp_ua, 0);
@@ -1625,11 +1626,11 @@ UI_SMALL static void lnp_urn_start(uint32_t k)
     for (i = 0; i < 12u; i++)                            /* (a letter the knob has not: a space) */
         if (!lnp_urn_nm[i] || LNP_CHARS[lnp_char_at(lnp_urn_nm[i])] != lnp_urn_nm[i])
             lnp_urn_nm[i] = ' ';
-    lnp_urn = (uint8_t)(k + 1u), lnp_urn_pg = (uint8_t)ui.page, lnp_urn_pos = 0, lnp_act = 0;
+    lnp_urn = (uint16_t)(k + 1u), lnp_urn_pg = (uint8_t)ui.page, lnp_urn_pos = 0, lnp_act = 0;
 }
 UI_SMALL static void lnp_urn_save(void)
 {
-    up_rec_t r;
+    up_crec_t r;
     uint32_t k = lnp_urn - 1u, n = 12;
     while (n && lnp_urn_nm[n - 1u] == ' ')
         n--;
@@ -1641,11 +1642,11 @@ UI_SMALL static void lnp_urn_save(void)
         ui_message("STOP TO SAVE");
         return;
     }
-    r = *up_rec(k);
+    r = *up_crec(k);
     memset(r.name, 0, sizeof r.name);
     memcpy(r.name, lnp_urn_nm, n);
     lnp_urn = 0, lnp_act = 0;
-    ui_message(up_put(k, &r) ? "SAVE FAILED" : "NAME SAVED");
+    ui_message(up_putc(k, &r) ? "SAVE FAILED" : "NAME SAVED");
 }
 UI_SMALL static void lnp_urn_knob(uint32_t slot, int32_t steps)
 {
@@ -2121,7 +2122,7 @@ UI_SMALL static int lnp_ldst_txt(char *v)
 UI_SMALL static uint32_t lnp_lib_e(uint32_t n)           /* list index n's engine */
 {
     uint32_t k, e = preset_at(n, &k);
-    return e == NENGINES ? up_rec(k)->engine : e;
+    return e == NENGINES ? up_crec(k)->engine : e;
 }
 UI_SMALL static int lnp_lib_ok(uint32_t n, uint32_t nf)  /* n shown under the filter (nf: the favourites first) */
 {
@@ -2302,7 +2303,7 @@ UI_SMALL static void lnp_lib_store(void)
     if (n >= LNP_LDST_USER) {
         k = n - LNP_LDST_USER;
         str_cpy(b, up_used(k) ? "REPLACED " : "SAVED AS ", 24);
-        if (u < UP_SLOTS ? up_put(k, up_rec(u)) != 0 : up_store(k, lnp_up_name(nm)) != 0) {
+        if (u < UP_SLOTS ? up_putc(k, up_crec(u)) != 0 : up_store(k, lnp_up_name(nm)) != 0) {
             ui_message("SAVE FAILED");
         } else {
             up_slot_label(b + 9, k);
