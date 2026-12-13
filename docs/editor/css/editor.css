@@ -128,10 +128,41 @@ table.snd tr.sel td { background: rgba(255, 176, 0, .08); }
 .sed .knob input[type=range] { width: 100%; accent-color: var(--amber); }
 .sed .knob output { color: var(--amber); font-variant-numeric: tabular-nums; }
 .sed fieldset.pg.pat { display: block; }
-.sed .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.sed .chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--amber); color: var(--amber); border-radius: 4px; padding: 2px 4px 2px 8px; font-variant-numeric: tabular-nums; }
-.sed .chip.run { border-color: var(--line); color: var(--label); }
-.sed .chip .x { background: none; border: 0; color: inherit; padding: 0 4px; cursor: pointer; }
+/* the arpeggiator (MODE / RATE as buttons) and its pattern grid (0.14) */
+.sed fieldset.pg.arp { display: block; }
+.sed .seg-f { display: block; margin: 4px 0 8px; }
+.sed .seg-f > span { display: block; font-size: 12px; color: var(--label); margin-bottom: 4px; }
+.sed .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.sed .seg button { padding: 4px 9px; font-size: 13px; border-radius: 4px; }
+.sed .seg button.on { background: var(--amber); color: #1a1206; border-color: var(--amber); font-weight: 600; }
+.sed .knobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 8px 14px; margin-top: 6px; }
+.sed .pat.off .pscroll { opacity: .55; }
+.sed .row.tight { gap: 4px; align-items: center; flex-wrap: nowrap; margin: 0; }
+.sed .patrec { border: 1px solid var(--red); border-radius: 6px; padding: 4px 10px; margin: 6px 0; }
+.sed .patrec b { color: var(--red); }
+.sed .pscroll { overflow-x: auto; margin: 8px 0; padding-bottom: 4px; }
+.sed .pgrid { --pc: 22px; display: grid; grid-auto-rows: 16px; gap: 1px; width: max-content; user-select: none; -webkit-user-select: none; }
+.sed .pgrid .pn { font-size: 10px; color: var(--dim); line-height: 16px; padding-left: 2px; }
+.sed .pgrid .pn.ph { color: var(--amber); }
+.sed .pgrid .pl { font-size: 10px; line-height: 14px; padding: 0 4px; border-radius: 2px; text-align: right; background: #2a241d; border: 0; color: var(--label); }
+.sed .pgrid .pl.bk { background: #15120f; color: var(--dim); }
+.sed .pgrid .pl.c { color: var(--text); }
+.sed .pgrid .pl.hd { background: none; }
+.sed .pc { background: #221d18; cursor: pointer; }
+.sed .pc.bk { background: #1a1612; }
+.sed .pc.beat { box-shadow: inset 1px 0 0 #4a3d30; }
+.sed .pc.out { background: transparent; cursor: default; }
+.sed .pc.lead { background: repeating-linear-gradient(45deg, #3a3027 0 3px, transparent 3px 6px); }
+.sed .pc.on { background: var(--amber2); }
+.sed .pc.on.st { background: var(--amber); box-shadow: inset 3px 0 0 #1a1206; }
+.sed .pc.cur { outline: 1px solid var(--red); outline-offset: -1px; }
+.sed .pc.ph { filter: brightness(1.6); }
+.sed .pc:hover:not(.out) { outline: 1px solid var(--label); outline-offset: -1px; }
+.sed .piano { display: flex; height: 54px; gap: 1px; overflow-x: auto; }
+.sed .piano button { width: 22px; min-width: 22px; padding: 0 0 2px; border-radius: 0 0 3px 3px; background: #e9dcc4; color: #1a1206; font-size: 9px;
+  display: flex; align-items: flex-end; justify-content: center; border: 0; }
+.sed .piano button.bk { background: #1a1612; color: var(--dim); height: 34px; border: 1px solid var(--line); }
+.sed .piano button:active { background: var(--amber); }
 /* the SMK-37's faders: on a phone each row wraps (position, then its controls) instead of widening the page */
 @media (max-width: 600px) {
   table.fad thead { display: none; }
@@ -157,3 +188,7 @@ input[type=search] { min-width: 0; flex: 1 1 160px; }
 .cmActs { display: flex; flex-wrap: wrap; gap: 6px; }
 #fx .row { flex-wrap: wrap; } #fx select { max-width: 100%; }
 .card h2 { flex-wrap: wrap; row-gap: 6px; }
+/* (0.14) a fieldset is as wide as its content by default: the grid and the piano scroll inside it instead */
+.sed fieldset.pg { min-width: 0; }
+.sed .pat .row.tight { max-width: 100%; }
+.sed .pat .row.tight .piano { flex: 1 1 auto; min-width: 0; }

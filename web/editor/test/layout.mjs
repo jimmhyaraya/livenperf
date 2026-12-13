@@ -10,7 +10,7 @@ import { LNP, OFF } from "../js/format.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const src = readFileSync(join(root, "firmware/src/lnp_song.c"), "utf8");
-const defs = src.split("\n").filter((l) => /^#define LNP_\w+ /.test(l) && !/[{}]|__builtin|\bP_|lnp_/.test(l)).join("\n");
+const defs = src.split("\n").filter((l) => /^#define LNP_\w+ /.test(l) && !/[{}]|__builtin|\bP_|lnp_/.test(l)).map((l) => l.replace(/\/\*.*$/, "")).join("\n");   // (a comment cut there: one may go on to the next line)
 const types = [...src.matchAll(/typedef struct \{[\s\S]*?\} (\w+);/g)].map((m) => m[0]).join("\n");
 const hasRmt = /uint8_t rmt\[/.test(src);                       // (the MIDI remote's map, after ext)
 const hasFad = /uint8_t fad\[/.test(src);                       // (V5: the SMK-37's faders, after rmt)

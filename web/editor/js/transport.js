@@ -36,11 +36,24 @@ function linked(send, onPush) {
   return { link, rq: (r, opt) => link.request(r, opt) };
 }
 
+// the notes of every MIDI input (the unit's keys if it sends them, any keyboard plugged in): cb(note, vel) on each
+// note-on; returns the function that stops listening (null: no Web MIDI or not allowed)
+let lastAccess = null;
+export async function midiNotes(cb) {
+  if (!hasWebMidi()) return null;
+  try { lastAccess = lastAccess || (await navigator.requestMIDIAccess()); } catch { return null; }
+  const f = (e) => { const d = e.data; if (d && d.length >= 3 && (d[0] & 0xF0) === 0x90 && d[2] > 0) cb(d[1], d[2]); };
+  const ins = [...lastAccess.inputs.values()];
+  ins.forEach((i) => { i.addEventListener("midimessage", f); if (i.open) i.open().catch(() => {}); });
+  return () => ins.forEach((i) => i.removeEventListener("midimessage", f));
+}
+
 export async function openUsb({ onPush, onLost } = {}) {
   if (!hasWebMidi()) throw Object.assign(new Error("noMidi"), { key: "noMidi" });
   let access;
   try { access = await navigator.requestMIDIAccess({ sysex: true }); }
   catch { throw Object.assign(new Error("denied"), { key: "denied" }); }
+  lastAccess = access;
   for (const re of [FM1_PORT, GENERIC_PORT]) {
   const live = (p) => p.state !== "disconnected" && re.test(p.name || "");
   const ins = [...access.inputs.values()].filter(live), outs = [...access.outputs.values()].filter(live);

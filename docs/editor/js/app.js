@@ -1,23 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=2eeaf895";
-import { Store } from "./store.js?v=2eeaf895";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=2eeaf895";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=2eeaf895";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=2eeaf895";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=2eeaf895";
-import * as BK from "./backup.js?v=2eeaf895";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=2eeaf895";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=2eeaf895";
-import * as EX from "./examples.js?v=2eeaf895";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=2eeaf895";
-import { FM6 } from "./fm6.js?v=2eeaf895";
+import { STR } from "./i18n.js?v=88f4e5a0";
+import { Store } from "./store.js?v=88f4e5a0";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=88f4e5a0";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=88f4e5a0";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=88f4e5a0";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=88f4e5a0";
+import * as PT from "./transport.js?v=88f4e5a0";
+import * as PG from "./patgrid.js?v=88f4e5a0";
+import * as BK from "./backup.js?v=88f4e5a0";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=88f4e5a0";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=88f4e5a0";
+import * as EX from "./examples.js?v=88f4e5a0";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=88f4e5a0";
+import { FM6 } from "./fm6.js?v=88f4e5a0";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=2eeaf895";
-import { Community, NOTES_MAX } from "./community.js?v=2eeaf895";
+import { SoundEditor, groupsFor } from "./sound.js?v=88f4e5a0";
+import { Community, NOTES_MAX } from "./community.js?v=88f4e5a0";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.13.0";
+export const EDITOR_VERSION = "0.14.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -294,7 +296,7 @@ function soundOpen(s, k, fresh = false, t = null) {
     sed.busy = false; say(""); render();
   });
 }
-async function soundClose1() { if (!sed) return; const x = sed; sed = null; try { await x.se.close(); } catch (e) { console.error(e); } }   // (a lost device: nothing to put back)
+async function soundClose1() { patStop(); if (!sed) return; const x = sed; sed = null; try { await x.se.close(); } catch (e) { console.error(e); } }   // (a lost device: nothing to put back)
 // (1.1, Core 7a6c4b8 / 0f67c4e, Jim C) a song keeps of a sound of its own only its level and pan (the arp too on MODE PAT):
 // the rest is its preset's or USER sound's as they are now (lnp_parts.c lnp_song_prm). Units before 1.1 keep it all
 const AM_PAT = 15;
@@ -349,36 +351,164 @@ function soundsCard(s) {
     free >= 0 ? h("p", { class: "note" }, T("freeSlots", { n: s.snd.filter((d) => !d.kind).length })) : null,
     sed && sed.slot === s.slot ? soundEditor(s) : null);
 }
-// PAT: the notes the arpeggiator plays in MODE PAT, as the FM-1 records them in ARP > ARP PAT (a note, a tie or a rest a
-// step of RATE; up to 16 events, 64 steps). Kept with the song's sound; the FM-1 plays them once the song is sent and loaded
-let patNote = 60;
+// PAT: the notes the arpeggiator plays in MODE PAT (a note, a tie or a rest a step of RATE; up to 16 events, 64 steps),
+// kept with the song's sound; the unit plays them once the song is sent and loaded. (0.14, Jim: the old list of
+// chips was hard to use) a grid of steps to click or drag, a recording from any MIDI keyboard, the on-screen piano or
+// the computer's keys, and a preview in the browser (the notes and timing, not the sound: the unit cannot play a
+// pattern before it has it)
+const patPrev = new PG.Preview();
+let patMidiOff = null;
+const PAT_KEYS = "awsedftgyhujk";                         // (C..C, as on a piano: A W S E D F T G Y H U J K)
+function patStop() {
+  patPrev.stop();
+  if (patMidiOff) { patMidiOff(); patMidiOff = null; }
+  window.removeEventListener("keydown", patKeyDown);
+  if (sed && sed.pg) sed.pg.rec = false;
+}
+function patKeyDown(e) {
+  const ps = sed && sed.pg;
+  if (!ps || !ps.rec || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const c = e.key.toLowerCase(), i = PAT_KEYS.indexOf(c);
+  if (i >= 0) { e.preventDefault(); ps.input(ps.kbd + i); }
+  else if (c === "z" || c === "x") { e.preventDefault(); ps.kbd = Math.max(0, Math.min(108, ps.kbd + (c === "z" ? -12 : 12))); render(); }
+  else if (c === " ") { e.preventDefault(); ps.rest(); }
+  else if (c === "-" || c === "_") { e.preventDefault(); ps.tie(); }
+  else if (c === "backspace") { e.preventDefault(); ps.undo(); }
+}
 function patEditor(s, k, d) {
-  const pat = (s.pat[k] = s.pat[k] || []), steps = patSteps(pat), full = pat.length >= LNP.ARP_PATN || steps >= 64;
-  const lab = (b) => (b < 0x80 ? NOTE[b % 12] + (Math.floor(b / 12) - 1) : ((b & 0xC0) === 0x80 ? "_" : "-") + patDur(b));
-  const put = (kind) => {                              // a rest / tie after one of its kind: that run one step longer
-    const last = pat[pat.length - 1], base = kind === "tie" ? 0x80 : 0xC0;
-    if (kind === "note") { if (!full) pat.push(patNote); }
-    else if (last != null && (last & 0xC0) === base && patDur(last) < 63 && steps < 64) pat[pat.length - 1] = base | (patDur(last) + 1);
-    else if (!full) pat.push(base | 1);
+  const pat = (s.pat[k] = s.pat[k] || []);
+  const ps = sed.pg && sed.pg.k === k ? sed.pg : (sed.pg = { k, rec: false, cur: 0, step: 1, base: null, kbd: 60, msg: "", hist: [] });
+  const g0 = PG.decode(pat), empty = !g0.len, view = empty ? PG.setLen(PG.clone(g0), 16) : g0;
+  const on = d.p[17] === AM_PAT, rateQ = sed.desc[18], rateName = rateQ && rateQ.names.length ? rateQ.names[d.p[18] - rateQ.min] : "1/16";
+  const opts = () => ({ bpm: s.bpm, rate: rateQ && rateQ.names.length ? rateQ.names[d.p[18] - rateQ.min] : "1/16", oct: d.p[19], gate: d.p[20] });
+  if (ps.base == null) ps.base = g0.notes.length ? Math.max(0, Math.min(103, Math.floor(Math.min(...g0.notes.map((x) => x.n)) / 12) * 12)) : 48;
+  const commit = (g) => {                                // the grid → the events: refused past 16 (the unit's limit)
+    const ev = PG.encode(g);
+    if (ev.length > PG.MAX_EVENTS) { ps.msg = T("patTooMany"); render(); return false; }
+    pat.splice(0, pat.length, ...ev); ps.msg = ""; touched(); render(); return true;
+  };
+  // recording, one step at a time (as the unit's ARP > ARP PAT): each note on the marked step, then the next
+  const recPut = (f) => { const g = PG.decode(pat); ps.hist.push([pat.slice(), ps.cur]); if (!f(g) || !commit(g)) ps.hist.pop(); };
+  ps.input = (n) => {
+    patPrev.hit(n);
+    if (!ps.rec) return;
+    if (ps.cur + ps.step > PG.MAX_STEPS) { ps.msg = T("patTooLong"); render(); return; }
+    recPut((g) => { PG.setLen(g, Math.max(g.len, ps.cur + ps.step)); PG.place(g, ps.cur, n, ps.step); ps.cur += ps.step; return true; });
+  };
+  ps.rest = () => { if (!ps.rec || ps.cur + ps.step > PG.MAX_STEPS) return; recPut((g) => { PG.setLen(g, Math.max(g.len, ps.cur + ps.step)); PG.remove(g, ps.cur); ps.cur += ps.step; return true; }); };
+  ps.tie = () => {
+    if (!ps.rec || ps.cur >= PG.MAX_STEPS) return;
+    recPut((g) => { const x = PG.noteAt(g, ps.cur - 1); if (!x) return false; PG.setLen(g, Math.max(g.len, ps.cur + 1)); PG.place(g, x.s, x.n, x.l + 1); ps.cur += 1; return true; });
+  };
+  ps.undo = () => { const u = ps.hist.pop(); if (!u) return; pat.splice(0, pat.length, ...u[0]); ps.cur = u[1]; ps.msg = ""; touched(); render(); };
+  const recStart = async () => {
+    patPrev.stop();
+    ps.before = pat.slice(); ps.hist = []; ps.cur = 0; ps.rec = true; ps.msg = "";
+    pat.length = 0; touched();
+    window.addEventListener("keydown", patKeyDown);
+    if (!patMidiOff) patMidiOff = await PT.midiNotes((n) => { if (sed && sed.pg === ps) ps.input(n); });
     render();
   };
-  const octs = Array.from({ length: 9 }, (_, o) => [o, String(o - 1)]);
-  const on = d.p[17] === 15;                           // (ARP MODE PAT: AM_PAT)
-  return h("fieldset", { class: "pg pat" }, h("legend", {}, T("patTitle")),
-    h("p", { class: "note" }, T(on ? "patOn" : "patOff"), " ", T("patLive")),
-    // (0.9, Auditor M1) a sound on a bank pattern (song pref[k] = 1 + its slot, kept as the unit wrote it): its own notes do not sound
+  const recEnd = (keep) => { if (!keep) pat.splice(0, pat.length, ...(ps.before || [])); patStop(); ps.rec = false; ps.hist = []; touched(); render(); };
+  // the grid: a row a note (two octaves from base, high on top), a column a step; click = a note there (one at a
+  // time: it takes the step), drag right = longer, click its first step again = gone
+  const rows = Array.from({ length: 25 }, (_, i) => ps.base + 24 - i).filter((n) => n >= 0 && n <= 127);
+  const nn = (n) => NOTE[n % 12] + (Math.floor(n / 12) - 1), black = (n) => [1, 3, 6, 8, 10].includes(n % 12);
+  const cells = new Map();                                 // "s,n" → its cell
+  const paint = (g) => {
+    for (const [key, c] of cells) {
+      const [sx, n] = key.split(",").map(Number), x = PG.noteAt(g, sx);
+      c.className = "pc" + (black(n) ? " bk" : "") + (sx % 4 === 0 ? " beat" : "") + (sx >= g.len ? " out" : "") + (sx < g.lead ? " lead" : "")
+        + (x && x.n === n ? (x.s === sx ? " on st" : " on") : "") + (ps.rec && sx === ps.cur ? " cur" : "");
+    }
+  };
+  let drag = null;
+  const at = (e) => { const c = document.elementFromPoint(e.clientX, e.clientY); return c && c.dataset && c.dataset.s != null ? [+c.dataset.s, +c.dataset.n] : null; };
+  const down = (e) => {
+    const p = at(e);
+    if (!p || ps.rec || e.button > 0) return;
+    const [sx, n] = p, g = empty ? view : PG.decode(pat);
+    if (sx >= g.len) return;
+    const x = PG.noteAt(g, sx);
+    drag = x && x.n === n ? { g, s0: x.s, n, del: x.s === sx, moved: false, tmp: g } : { g, s0: sx, n, del: false, moved: true, tmp: PG.place(PG.clone(g), sx, n, ps.step) };
+    if (!drag.del) patPrev.hit(n);
+    paint(drag.tmp);
+    if (e.pointerType !== "touch") { e.preventDefault(); window.addEventListener("pointermove", move); }
+    window.addEventListener("pointerup", up, { once: true });
+    window.addEventListener("pointercancel", () => { window.removeEventListener("pointerup", up); window.removeEventListener("pointermove", move); drag = null; paint(empty ? view : PG.decode(pat)); }, { once: true });
+  };
+  const move = (e) => {
+    const p = drag && at(e);
+    if (!p || p[0] < drag.s0) return;
+    const l = p[0] - drag.s0 + 1, cur = PG.noteAt(drag.tmp, drag.s0);
+    if (cur && cur.l === l && cur.n === drag.n) return;
+    drag.moved = true; drag.tmp = PG.place(PG.clone(drag.g), drag.s0, drag.n, l); paint(drag.tmp);
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move);
+    const x = drag; drag = null;
+    if (!x) return;
+    if (x.del && !x.moved) { const g = PG.clone(x.g); PG.remove(g, x.s0); commit(g); return; }
+    if (!commit(x.tmp)) paint(empty ? view : PG.decode(pat));
+  };
+  const cols = ps.rec ? Math.min(PG.MAX_STEPS, Math.max(view.len, ps.cur + 1, 16)) : view.len;   // (recording: room after the end)
+  const grid = h("div", { class: "pgrid", style: `grid-template-columns: 44px repeat(${cols}, var(--pc))`, onpointerdown: down },
+    h("div", { class: "pl hd" }), Array.from({ length: cols }, (_, sx) => h("div", { class: "pn" + (sx % 4 === 0 ? " beat" : ""), "data-col": sx }, sx % 4 === 0 ? String(sx + 1) : "")),
+    rows.flatMap((n) => [h("button", { class: "pl" + (black(n) ? " bk" : "") + (n % 12 === 0 ? " c" : ""), title: T("patHear"), onclick: () => ps.input(n) }, nn(n)),
+      ...Array.from({ length: cols }, (_, sx) => { const c = h("div", { "data-s": sx, "data-n": n }); cells.set(sx + "," + n, c); return c; })]));
+  paint(view);
+  patPrev.onStep = (sx) => { grid.querySelectorAll(".ph").forEach((c) => c.classList.remove("ph")); if (sx >= 0) grid.querySelectorAll(`[data-s="${sx}"],[data-col="${sx}"]`).forEach((c) => c.classList.add("ph")); };
+  const outside = g0.notes.filter((x) => x.n < ps.base || x.n > ps.base + 24).length;
+  const lens = [...new Set([4, 8, 12, 16, 24, 32, 48, 64, view.len])].sort((a, b) => a - b);
+  const piano = h("div", { class: "piano" }, Array.from({ length: 25 }, (_, i) => ps.kbd + i).filter((n) => n <= 127).map((n) =>
+    h("button", { class: black(n) ? "bk" : "", title: nn(n), onpointerdown: (e) => { e.preventDefault(); ps.input(n); } }, n % 12 === 0 ? nn(n) : "")));
+  return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, h("legend", {}, T("patTitle")),
+    on ? h("p", { class: "note" }, T("patOn", { r: rateName })) : h("p", { class: "note warn" }, T("patOff"), " ",
+      h("button", { class: "small primary", onclick: () => { d.p[17] = AM_PAT; sedLive(17, AM_PAT); render(); } }, T("patUse"))),
     s.raw && s.raw[24 + k] ? h("p", { class: "note warn" }, T("patBank", { n: String(s.raw[24 + k]).padStart(2, "0") })) : null,
-    h("div", { class: "chips" }, pat.length ? pat.map((b, i) => h("span", { class: "chip" + (b >= 0x80 ? " run" : "") }, lab(b),
-      h("button", { class: "x", title: T("remove"), "aria-label": T("remove"), onclick: () => { pat.splice(i, 1); render(); } }, "✕"))) : h("span", { class: "note" }, T("patEmpty"))),
-    h("div", { class: "row" },
-      h("label", { class: "f" }, h("span", {}, T("patNote")), sel(NOTE.map((n, i) => [i, n]), patNote % 12, (v) => { patNote = Math.floor(patNote / 12) * 12 + v; })),
-      h("label", { class: "f" }, h("span", {}, T("patOct")), sel(octs, Math.floor(patNote / 12), (v) => { patNote = Math.min(127, v * 12 + (patNote % 12)); })),
-      h("button", { class: "small", disabled: full, onclick: () => put("note") }, "+ " + T("patAddNote")),
-      h("button", { class: "small", disabled: steps >= 64 || (full && !(pat.length && (pat[pat.length - 1] & 0xC0) === 0xC0)), onclick: () => put("rest") }, "+ " + T("patRest")),
-      h("button", { class: "small", disabled: !pat.length || steps >= 64 || (full && !((pat[pat.length - 1] & 0xC0) === 0x80)), onclick: () => put("tie") }, "+ " + T("patTie")),
-      h("button", { class: "small", title: T("tipClearPat"), disabled: !pat.length, onclick: () => { pat.length = 0; render(); } }, T("clear")),
-      h("span", { class: "note" }, T("patCount", { n: pat.length, s: steps }))));
+    h("div", { class: "row patbar" },
+      h("button", { class: "small" + (patPrev.playing ? " primary" : ""), disabled: !pat.length, title: T("patPlayTip"),
+        onclick: () => { if (patPrev.playing) patPrev.stop(); else patPrev.start(() => pat, opts); render(); } }, patPrev.playing ? "■ " + T("patStop") : "▶ " + T("patPlay")),
+      ps.rec ? null : h("button", { class: "small", title: T("patRecTip"), onclick: recStart }, "● " + T("patRec")),
+      h("label", { class: "f" }, h("span", {}, T("patLen")), sel(lens.map((v) => [v, String(v)]), view.len, (v) => { const g = empty ? view : PG.decode(pat); commit(PG.setLen(g, v)); }, { disabled: ps.rec })),
+      h("label", { class: "f" }, h("span", {}, T("patStepLen")), sel([1, 2, 3, 4, 6, 8, 16].map((v) => [v, String(v)]), ps.step, (v) => { ps.step = v; })),
+      h("span", { class: "f" }, h("span", {}, T("patOct")), h("span", { class: "row tight" },
+        h("button", { class: "small", title: T("patDown"), disabled: ps.base <= 0, onclick: () => { ps.base = Math.max(0, ps.base - 12); render(); } }, "▼"),
+        h("button", { class: "small", title: T("patUp"), disabled: ps.base >= 103, onclick: () => { ps.base = Math.min(103, ps.base + 12); render(); } }, "▲"))),
+      ps.rec ? null : h("button", { class: "small", title: T("tipClearPat"), disabled: !pat.length, onclick: () => { pat.length = 0; patPrev.stop(); touched(); render(); } }, T("clear")),
+      h("span", { class: "note" }, T("patCount", { n: pat.length, s: PG.decode(pat).len }), " · ", T("patRate", { r: rateName }))),
+    ps.rec ? h("div", { class: "patrec" },
+      h("p", { class: "note" }, h("b", {}, "● " + T("patRecOn", { n: ps.cur + 1 })), " ", T("patRecHelp")),
+      h("div", { class: "row" },
+        h("button", { class: "small", onclick: ps.rest }, T("patRest") + " (␣)"),
+        h("button", { class: "small", disabled: !PG.noteAt(PG.decode(pat), ps.cur - 1), onclick: ps.tie }, T("patTie") + " (-)"),
+        h("button", { class: "small", disabled: !ps.hist.length, onclick: ps.undo }, T("patUndo") + " (⌫)"),
+        h("button", { class: "small primary", onclick: () => recEnd(true) }, T("done")),
+        h("button", { class: "small", onclick: () => recEnd(false) }, T("patCancel")))) : null,
+    ps.msg ? h("p", { class: "note warn" }, ps.msg) : null,
+    outside ? h("p", { class: "note" }, T("patOutside", { n: outside })) : null,
+    h("div", { class: "pscroll" }, grid),
+    h("p", { class: "note" }, T(ps.rec ? "patPianoRec" : "patGridHelp")),
+    h("div", { class: "row tight" },
+      h("button", { class: "small", disabled: ps.kbd <= 0, onclick: () => { ps.kbd = Math.max(0, ps.kbd - 12); render(); } }, "◀ " + nn(Math.max(0, ps.kbd - 12))),
+      piano,
+      h("button", { class: "small", disabled: ps.kbd >= 96, onclick: () => { ps.kbd = Math.min(108, ps.kbd + 12); render(); } }, nn(Math.min(108, ps.kbd + 12)) + " ▶")));
 }
+// the arpeggiator: MODE and RATE as buttons (the unit's own names), the rest as knobs; its pattern right after it
+function arpPanel(title, ids, ctl, d, s) {
+  const seg = (id) => {
+    const q = sed.desc[id];
+    if (!q || !q.names.length) return ctl(id);
+    return h("div", { class: "f seg-f" }, h("span", {}, q.label),
+      h("div", { class: "seg" }, q.names.map((n, i) => h("button", { class: d.p[id] === q.min + i ? "on" : "", "aria-pressed": String(d.p[id] === q.min + i),
+        onclick: () => { d.p[id] = q.min + i; sedLive(id, q.min + i); if (id === 17 && q.min + i !== AM_PAT) patPrev.stop(); render(); } }, n))));
+  };
+  const off = d.p[17] === 0;
+  return [h("fieldset", { class: "pg arp" }, h("legend", {}, title),
+    seg(17), off ? h("p", { class: "note" }, T("arpOff")) : [seg(18), h("div", { class: "knobs" }, ids.filter((i) => i > 18).flatMap((i) => ctl(i) || []))]),
+    patEditor(s, sed.k, d)];
+}
+const sedLive = (id, v) => sed && sed.live && sed.live(id, v);
 function soundEditor(s) {
   const d = sed.d, se = sed.se, busy = sed.busy;
   if (busy || !sed.desc) return h("div", { class: "sed" }, h("p", { class: "note" }, T("soundLoading")));
@@ -413,6 +543,7 @@ function soundEditor(s) {
     return h("label", { class: "f knob" }, h("span", {}, q.label, " ", out),
       h("input", { type: "range", min: q.min, max: q.max, value: v, oninput: (e) => { out.textContent = e.target.value + (q.unit ? " " + q.unit : ""); live(id, +e.target.value); } }));
   };
+  sed.live = live;
   const titles = sed.names ? sed.names.titles : [];
   const groups = groupsFor(d.kind, st.info.pe0, AT_UI && st.info.board === 1).flatMap(([g, ids]) => (g === "gEngine" ? [[titles[0] || T("gEngine"), ids.slice(0, 4)], [titles[1] || T("gEngine"), ids.slice(4)]] : [[T(g), ids]]));
   const reload = (f) => sq(async () => { sed.busy = true; render(); await f(); await soundMeta(); sed.busy = false; render(); });
@@ -432,8 +563,10 @@ function soundEditor(s) {
       d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("engine")), sel(engineChoices(st.info, d.engine), d.engine, (e) => pick(e, 0))) : null,
       d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("preset")), sel(sed.names.list.map((n, i) => [i, n]), d.preset, (p) => pick(d.engine, p))) : null,
       d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("playsOn")), sel([0, 1, 2].map((t) => [t, T("track", { n: t + 1 })]), sed.t, (t) => { const k = sed.k; sq(async () => { await soundClose1(); }); soundOpen(s, k, false, t); })) : null),
-    groups.map(([title, ids]) => { const c = ids.flatMap((id) => ctl(id) || []); return c.length ? h("fieldset", { class: "pg" }, h("legend", {}, title), c) : null; }),
-    d.kind === 1 ? patEditor(s, sed.k, d) : null,
+    groups.flatMap(([title, ids]) => {
+      if (d.kind === 1 && ids[0] === 17) return arpPanel(title, ids, ctl, d, s);
+      const c = ids.flatMap((id) => ctl(id) || []); return c.length ? [h("fieldset", { class: "pg" }, h("legend", {}, title), c)] : [];
+    }),
     h("div", { class: "row" },
       h("button", { class: "small", title: T("tipRevert"), onclick: () => reload(async () => { Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await se.load(d); }) }, T("revert")),
       h("button", { class: "small primary", title: T("tipDone"), onclick: soundClose }, T("done"))));
