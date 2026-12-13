@@ -1839,12 +1839,12 @@ function render() {
   const y = window.scrollY;
   m.replaceChildren();
   if (tab === "set") m.append(h("div", { class: "cols" }, h("div", { id: "lists" }, setlistCard(), libraryCard()), h("div", { id: "song" }, songCard())));
-  else if (tab === "pedals") m.append(...pedalsTab());
-  else if (tab === "grooves") m.append(...groovesTab());
-  else if (tab === "patterns") m.append(...patternsTab());
-  else if (tab === "backup") m.append(...backupTab());
-  else if (tab === "users") m.append(...libraryTab());
-  else if (tab === "community") m.append(...communityTab());
+  else if (tab === "pedals") m.append(...pedalsTab().flat().filter((x) => x != null && x !== false));
+  else if (tab === "grooves") m.append(...groovesTab().flat().filter((x) => x != null && x !== false));
+  else if (tab === "patterns") m.append(...patternsTab().flat().filter((x) => x != null && x !== false));
+  else if (tab === "backup") m.append(...backupTab().flat().filter((x) => x != null && x !== false));
+  else if (tab === "users") m.append(...libraryTab().flat().filter((x) => x != null && x !== false));
+  else if (tab === "community") m.append(...communityTab().flat().filter((x) => x != null && x !== false));
   else m.append(helpTab());
   window.scrollTo(0, y);
 }

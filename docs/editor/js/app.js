@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=3ef957ad";
-import { Store } from "./store.js?v=3ef957ad";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=3ef957ad";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=3ef957ad";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=3ef957ad";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=3ef957ad";
-import * as PT from "./transport.js?v=3ef957ad";
-import * as PG from "./patgrid.js?v=3ef957ad";
-import * as BK from "./backup.js?v=3ef957ad";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=3ef957ad";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=3ef957ad";
-import * as EX from "./examples.js?v=3ef957ad";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=3ef957ad";
-import { FM6 } from "./fm6.js?v=3ef957ad";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=3ef957ad";
+import { STR } from "./i18n.js?v=90ad7028";
+import { Store } from "./store.js?v=90ad7028";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=90ad7028";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=90ad7028";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=90ad7028";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=90ad7028";
+import * as PT from "./transport.js?v=90ad7028";
+import * as PG from "./patgrid.js?v=90ad7028";
+import * as BK from "./backup.js?v=90ad7028";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=90ad7028";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=90ad7028";
+import * as EX from "./examples.js?v=90ad7028";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=90ad7028";
+import { FM6 } from "./fm6.js?v=90ad7028";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=90ad7028";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=3ef957ad";
-import { Community, NOTES_MAX } from "./community.js?v=3ef957ad";
+import { SoundEditor, groupsFor } from "./sound.js?v=90ad7028";
+import { Community, NOTES_MAX } from "./community.js?v=90ad7028";
 import { COMMUNITY } from "./community-config.js";
 
 export const EDITOR_VERSION = "0.17.0";
@@ -1839,12 +1839,12 @@ function render() {
   const y = window.scrollY;
   m.replaceChildren();
   if (tab === "set") m.append(h("div", { class: "cols" }, h("div", { id: "lists" }, setlistCard(), libraryCard()), h("div", { id: "song" }, songCard())));
-  else if (tab === "pedals") m.append(...pedalsTab());
-  else if (tab === "grooves") m.append(...groovesTab());
-  else if (tab === "patterns") m.append(...patternsTab());
-  else if (tab === "backup") m.append(...backupTab());
-  else if (tab === "users") m.append(...libraryTab());
-  else if (tab === "community") m.append(...communityTab());
+  else if (tab === "pedals") m.append(...pedalsTab().flat().filter((x) => x != null && x !== false));
+  else if (tab === "grooves") m.append(...groovesTab().flat().filter((x) => x != null && x !== false));
+  else if (tab === "patterns") m.append(...patternsTab().flat().filter((x) => x != null && x !== false));
+  else if (tab === "backup") m.append(...backupTab().flat().filter((x) => x != null && x !== false));
+  else if (tab === "users") m.append(...libraryTab().flat().filter((x) => x != null && x !== false));
+  else if (tab === "community") m.append(...communityTab().flat().filter((x) => x != null && x !== false));
   else m.append(helpTab());
   window.scrollTo(0, y);
 }
