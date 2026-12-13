@@ -664,3 +664,5 @@ Object.assign(STR.en, { kindF: "Kind of sound", allKinds: "All kinds", kindUnkno
 Object.assign(STR.es, { kindF: "Tipo de sonido", allKinds: "Todos los tipos", kindUnknown: "(sin tipo)", tipPickHear: "Escúchalo en el equipo antes de elegirlo (no se escribe nada)" });
 Object.assign(STR.en, { userUpdQ: "This song plays {u} {name}.\n\nOK: save these changes into {u} (every song that plays it hears them).\nCancel: other choices (a new USER sound, or only the level and pan)." });
 Object.assign(STR.es, { userUpdQ: "Esta canción toca {u} {name}.\n\nAceptar: guardar estos cambios en {u} (todas las canciones que lo tocan los oyen).\nCancelar: otras opciones (un sonido USER nuevo, o solo nivel y paneo)." });
+Object.assign(STR.en, { tipUserKind: "Its kind (BASS, PAD, LEAD...): every sound list filters by it", userKindOk: "USER {n}: kind saved." });
+Object.assign(STR.es, { tipUserKind: "Su tipo (BASS, PAD, LEAD...): todas las listas de sonidos filtran por él", userKindOk: "USER {n}: tipo guardado." });

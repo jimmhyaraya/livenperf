@@ -23,7 +23,7 @@ import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.21.0";
+export const EDITOR_VERSION = "0.21.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1299,7 +1299,13 @@ function exportSounds(list, name) {
   });
 }
 const songSoundOut = (s, k) => ({ name: s.snd[k].name, kind: s.snd[k].kind, engine: s.snd[k].engine, np: s.np || (st.info && st.info.pcount) || 72,
-  p: s.snd[k].p.slice(0, s.np || 72), pat: patOfSound(s, k) });
+  p: s.snd[k].p.slice(0, s.np || 72), pat: patOfSound(s, k), cat: catOfSongSound(s.snd[k]) });
+// (0.21, Jim: every list filters by kind) a song's sound's kind: its USER sound's, else its factory preset's
+function catOfSongSound(d) {
+  if (d.kind !== 1) return "";
+  if (d.user) { const r = users && users.recs && users.recs[d.user - 1]; return r && r.kind ? USER_KINDS[r.kind - 1] : ""; }
+  return kindOfPreset(d.engine, facName(d.engine, d.preset) || "") || "";
+}
 // the notes a song's sound plays: its bank pattern's (pref), or (a unit before 0.9 / no bank read) the song's own
 function patOfSound(s, k) { const pf = prefOf(s, k); return patBankOk() ? (pf ? (decodePats(st.pbank)[pf - 1] || []).slice() : []) : (s.pat[k] || []).slice(); }
 function soundFilePicker(label, take, disabled = false, tip = "") {
@@ -1385,7 +1391,7 @@ async function readUsers() {
   try {
     const items = await bkList(dev.rq), raw = [], lay = userLayout(items, dev.id && dev.id.version ? dev.id.version >= 567140 : null);   // (1.0: USER 144/240 in banks 52..)
     for (const id of lay.ids) { const it = items.find((x) => x.id === id); raw.push(it && it.len ? await bkRead(dev.rq, it) : new Uint8Array(0)); }
-    users = { lay, raw, recs: decodeUsers(lay, raw), sel: new Set() };
+    users = { lay, raw, recs: decodeUsers(lay, raw), sel: new Set(), kf: users && users.kf };
     lib = { smp: await readSampleSlots(), fm6: await readFm6() };
   } catch (e) { users = { err: true }; sayErr(e); }
   finally { busy = false; render(); }
@@ -1435,7 +1441,7 @@ async function writeUsers(recs2, okKey, vars) {
   } catch (e) { sayErr(e); return false; }
   finally { busy = false; await readUsers(); }
 }
-const recOut = (r) => ({ name: r.name, kind: 1, engine: r.engine, np: r.np, p: r.p.slice(0, r.np), seq: r.seq });
+const recOut = (r) => ({ name: r.name, kind: 1, engine: r.engine, np: r.np, p: r.p.slice(0, r.np), seq: r.seq, cat: r.kind ? USER_KINDS[r.kind - 1] : "" });
 function freeUsers(n) { const out = []; users.recs.forEach((r, i) => { if (!r && out.length < n) out.push(i); }); return out; }
 async function importToUsers(f) {
   if (!users || users.err) return;
@@ -1451,7 +1457,7 @@ async function importToUsers(f) {
   busy = true; busyUsers = true; header();
   try { await placeAttachments(take, extra); } catch (e) { sayErr(e); } finally { busy = false; busyUsers = false; }
   const recs2 = users.recs.slice();
-  slots.forEach((i, j) => { const d = take[j]; recs2[i] = { engine: d.engine, np: st.info.pcount, name: upName(d.name), p: d.p.slice(), seq: d.seq }; });
+  slots.forEach((i, j) => { const d = take[j]; recs2[i] = { engine: d.engine, np: st.info.pcount, name: upName(d.name), p: d.p.slice(), seq: d.seq, kind: USER_KINDS.indexOf(d.cat) + 1 }; });
   const w = importNotes(r, extra);
   if (await writeUsers(recs2, "importUserOk", { n: slots.length }) && w.length) say(T("importUserOk", { n: slots.length }) + " " + w.join(" "), "warn");
 }
@@ -1833,10 +1839,15 @@ function libraryTab() {
     if (!users && !busy) readUsers();
     return [card(T("usersTitle"), users ? h("button", { class: "small", title: T("tipReloadUsers"), disabled: busy, onclick: readUsers }, T("reload")) : h("p", { class: "note" }, T("usersLoading")))];
   }
-  const sel = users.sel, used = users.recs.filter(Boolean).length;
-  const rows = users.recs.map((r, i) => r ? h("tr", { ...dropOn((d) => !!d && d.type === "juno" && !busy, (d) => junoTo(d.i, i)) },
+  const sel = users.sel, used = users.recs.filter(Boolean).length, uk = users.kf || "all";
+  const kOk = (r) => uk === "all" || (uk === "----" ? !r.kind : USER_KINDS[r.kind - 1] === uk);
+  const kindCell = (r, i) => (users.lay.v === 3
+    ? h("select", { class: "kindsel", title: T("tipUserKind"), "aria-label": T("kindF"), disabled: busy, onchange: (e) => { const recs2 = users.recs.slice(); recs2[i] = { ...r, kind: +e.target.value }; writeUsers(recs2, "userKindOk", { n: i + 1 }); } },
+      ["----", ...USER_KINDS].map((k, j) => h("option", { value: j, selected: j === (r.kind || 0) }, k)))
+    : (r.kind ? USER_KINDS[r.kind - 1] : "----"));
+  const rows = users.recs.map((r, i) => r && kOk(r) ? h("tr", { ...dropOn((d) => !!d && d.type === "juno" && !busy, (d) => junoTo(d.i, i)) },
     h("td", { class: "c" }, h("input", { type: "checkbox", checked: sel.has(i), onchange: (e) => { e.target.checked ? sel.add(i) : sel.delete(i); render(); } })),
-    h("td", { class: "n" }, uLabel(i)), h("td", {}, h("b", {}, r.name)), h("td", { class: "note" }, (engineLabel(st.info, r.engine) || "?") + fm6VoiceOf(r)),
+    h("td", { class: "n" }, uLabel(i)), h("td", {}, h("b", {}, r.name)), h("td", { class: "note kindc" }, kindCell(r, i)), h("td", { class: "note" }, (engineLabel(st.info, r.engine) || "?") + fm6VoiceOf(r)),
     h("td", { class: "r" },
       h("button", { class: "small", title: T("exportSoundT"), disabled: busy, onclick: () => exportSounds([recOut(r)], r.name) }, T("exportSound")),
       com.ready ? h("button", { class: "small", title: T("tipShare"), disabled: busy, onclick: () => shareFrom(recOut(r), "USER " + uLabel(users.recs.indexOf(r))) }, T("share")) : null,
@@ -1874,7 +1885,9 @@ function libraryTab() {
       soundFilePicker(T("importSound"), importToUsers, busy || used >= users.lay.slots, T("tipImportUser")),
       h("button", { class: "small ghost", title: T("tipReloadUsers"), disabled: busy, onclick: readUsers }, T("reload"))),
       h("p", { class: "note" }, T("usersNote")),
-      rows.length ? h("table", { class: "snd" }, h("tbody", {}, rows)) : h("p", { class: "note" }, T("usersNone")),
+      used ? h("div", { class: "row" }, h("select", { "aria-label": T("kindF"), title: T("kindF"), onchange: (e) => { users.kf = e.target.value; render(); } },
+        [["all", T("allKinds")], ...USER_KINDS.map((k) => [k, k]), ["----", "---- " + T("kindUnknown")]].map(([v, n]) => h("option", { value: v, selected: v === uk }, n)))) : null,
+      rows.length ? h("table", { class: "snd" }, h("tbody", {}, rows)) : h("p", { class: "note" }, T(used ? "noMatch" : "usersNone")),
       h("p", { class: "note" }, T("usersFree", { n: users.lay.slots - used }))),
     h("section", { class: "card" }, h("h2", {}, T("smpTitle")),
       h("p", { class: "note" }, T("smpNote", { s: slotSeconds().toFixed(1), n: lib.smp.length }) + (st.info.board !== 1 && lib.smp.length > 2 ? " " + T("smpUsr3", { s: slotSeconds(2, 0).toFixed(1) }) : "")),
@@ -2081,7 +2094,7 @@ async function cmLoad(more = false) {
   cm.busy = true; render();
   try {
     if (cm.me === undefined) cm.me = await com.me();
-    const page = await com.list({ q: cm.q, engine: cm.engine, mine: cm.mine, hidden: cm.hidden, offset: more && cm.list ? cm.list.length : 0 });
+    const page = await com.list({ q: cm.q, engine: cm.engine, cat: cm.cat || "", mine: cm.mine, hidden: cm.hidden, offset: more && cm.list ? cm.list.length : 0 });
     cm.list = more && cm.list ? cm.list.concat(page) : page; cm.more = page.length >= 40; cm.err = null;
   } catch (e) { console.error(e); cm.err = e; }
   finally { cm.busy = false; render(); }
@@ -2232,11 +2245,13 @@ function communityTab() {
   const search = h("div", { class: "row" },
     h("input", { type: "search", placeholder: T("cmSearch"), title: T("tipCmSearch"), value: cm.q, onchange: (e) => { cm.q = e.target.value; cmLoad(); } }),
     sel([["", T("cmAllEngines")], ...engines.map((e) => [e, e])].map(([v, l], i) => [i, l]), Math.max(0, ["", ...engines].indexOf(cm.engine)), (i) => { cm.engine = ["", ...engines][i]; cmLoad(); }, { title: T("tipCmEngine") }),
+    h("select", { "aria-label": T("kindF"), title: T("kindF"), onchange: (e) => { cm.cat = e.target.value; cmLoad(); } },
+      [["", T("allKinds")], ...USER_KINDS.map((k) => [k, k]), ["----", "---- " + T("kindUnknown")]].map(([v, n]) => h("option", { value: v, selected: v === (cm.cat || "") }, n))),
     me ? h("label", { class: "f row" }, h("input", { type: "checkbox", checked: cm.mine, onchange: (e) => { cm.mine = e.target.checked; cmLoad(); } }), h("span", {}, T("cmMine"))) : null,
     me && me.admin ? h("label", { class: "f row" }, h("input", { type: "checkbox", checked: cm.hidden, onchange: (e) => { cm.hidden = e.target.checked; cmLoad(); } }), h("span", {}, T("cmHiddenOnly"))) : null);
   const mineOf = (x) => me && x.owner === me.user.id;
   const rows = (cm.list || []).map((x) => h("div", { class: "cmRow" },
-    h("div", { class: "cmInfo" }, h("b", {}, x.name), h("div", { class: "note" }, `${x.engine} · ${T("cmBy", { name: (x.profiles && x.profiles.name) || "?" })} · ${new Date(x.created_at).toLocaleDateString(lang)}` + (x.hidden ? " · " + T("cmHidden") : "")),
+    h("div", { class: "cmInfo" }, h("b", {}, x.name), h("div", { class: "note" }, `${x.cat || "----"} · ${x.engine} · ${T("cmBy", { name: (x.profiles && x.profiles.name) || "?" })} · ${new Date(x.created_at).toLocaleDateString(lang)}` + (x.hidden ? " · " + T("cmHidden") : "")),
       x.notes ? h("div", { class: "note cmNotes" }, x.notes) : null),
     h("div", { class: "cmActs" },
       h("button", { class: "small", title: T("tipCmUser"), disabled: !dev || busy || cm.busy, onclick: () => cmToUser(x) }, T("toUser")),

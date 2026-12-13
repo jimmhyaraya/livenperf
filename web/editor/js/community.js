@@ -68,9 +68,11 @@ export class Community {
     this.profile = r[0]; return this.profile;
   }
   // the list (no file data): newest first; q searches the sound's name, engine and notes
-  async list({ q = "", engine = "", offset = 0, mine = false, hidden = false } = {}) {
-    const f = ["select=id,name,engine,notes,board,firmware,created_at,owner,hidden,reports,profiles(name)", "order=created_at.desc", `offset=${offset}`, `limit=${PAGE}`];
+  // cat (0.21): the sound's kind (its file's sounds[0].cat: BASS..FX; "----": a sound shared without one)
+  async list({ q = "", engine = "", cat = "", offset = 0, mine = false, hidden = false } = {}) {
+    const f = ["select=id,name,engine,notes,board,firmware,created_at,owner,hidden,reports,profiles(name),cat:data->sounds->0->>cat", "order=created_at.desc", `offset=${offset}`, `limit=${PAGE}`];
     if (engine) f.push(`engine=eq.${encodeURIComponent(engine)}`);
+    if (cat) f.push(cat === "----" ? "data->sounds->0->>cat=is.null" : `data->sounds->0->>cat=eq.${encodeURIComponent(cat)}`);
     if (mine && this.user) f.push(`owner=eq.${this.user.id}`);
     if (hidden) f.push("hidden=is.true");
     const w = q.trim().replace(/[,()*%"\\]/g, " ").trim();

@@ -3,8 +3,9 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=6b9cdb0a";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, songUnpack } from "./format.js?v=6b9cdb0a";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=0aa423ed";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=0aa423ed";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, songUnpack } from "./format.js?v=0aa423ed";
 
 const NENG = 12, PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0)
 const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
@@ -44,7 +45,12 @@ export function demoObjects(board = 0, u2 = false, s3 = false) {   // (s3: 1.4's
   objs.set(9, fill(1464, 9));
   objs.set(50, new Uint8Array(32).fill(0xFF));
   objs.set(51, new Uint8Array(0));                            // (0.9: the pattern bank, never written yet)                // (the LIBRARY favourites: none)
-  if (u2) {                                                    // (1.0: USER 144/240, Core 2684590; three sounds to see: U01, U33, the last)
+  if (u2 && s3) {                                              // (1.4: USER 336/504 in banks of 42 x 90 B; U01, U43 and the last)
+    const nb = board === 1 ? 12 : 8, recs = new Array(nb * UP3.NSLOT).fill(null);
+    const r = (name, engine, kind) => ({ engine, np: PCOUNT, name, kind, p: new Array(PCOUNT).fill(0) });
+    recs[0] = r("DEMO PAD", 0, 4); recs[42] = r("DEMO BASS", 1, 1); recs[recs.length - 1] = r("DEMO LAST", 2, 0);
+    for (let b = 0; b < nb; b++) objs.set(52 + b, encodeUpBank3(recs.slice(b * UP3.NSLOT, (b + 1) * UP3.NSLOT)));
+  } else if (u2) {                                             // (1.0: USER 144/240, Core 2684590; three sounds to see: U01, U33, the last)
     const nb = board === 1 ? 10 : 6, last = nb * 24 - 1;
     const rec = (name, e) => { const r = new Uint8Array(160); r.set([0xA5, 2, e, PCOUNT]); for (let i = 0; i < name.length; i++) r[4 + i] = name.charCodeAt(i); return r; };
     for (let b = 0; b < nb; b++) objs.set(52 + b, new Uint8Array(0));
@@ -122,6 +128,11 @@ export function validObject(id, d, s3 = false) {
   }
   if (id === 50) return d.length === 32 ? null : "favourites length";
   if ((id === 6 || id === 7) && d.length && (d.length !== 3080 || v.getUint32(0, true) !== 0x31425055 || v.getUint16(4, true) !== 192 || v.getUint16(6, true) !== 16)) return "user bank";   // (editor.c: up_bank_t)
+  if (s3 && id >= 52 && id < 64) {                             // (1.4: "UPB3" + 42 records of 90 B)
+    if (d.length !== UP3.BANK || v.getUint32(0, true) !== UP3.MAGIC) return "user bank";
+    for (let k = 0; k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] && (d[o] !== 0xA5 || d[o + 1] !== 3 || d[o + 2] >= NENG || d[o + 3] !== PCOUNT || !d[o + 4] || d[o + 16] > 8)) return "user record"; }
+    return null;
+  }
   if (id >= 52 && id < 62) {                                   // (1.0 lnp_bk.c: 24 records of 160 B, each empty or whole)
     if (d.length !== 3840) return "user bank length";
     for (let k = 0; k < 24; k++) { const o = k * 160; if (d[o] && (d[o] !== 0xA5 || d[o + 1] !== 2 || d[o + 2] >= NENG || d[o + 3] < 8 || d[o + 3] > PCOUNT || !d[o + 4] || !printable(d, o + 4, 12))) return "user record"; }
@@ -254,9 +265,9 @@ export function makeMockDevice(opts = {}) {
       case CMD.BK_PUT: {
         const op = r.b(), id = r.b(), ok = (rc) => reply(CMD.BK_PUT, [op, id, rc]);
         if (op === 0) {
-          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + (opts.s3 ? 7 : LNP.BANKS)) || ((id >= 1 && id <= 11 || id === 50 || id === 51 || (opts.u2 && id >= 52 && id < 62)) && !(opts.noIds || []).includes(id)))) { ok(5); return; }
+          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + (opts.s3 ? 7 : LNP.BANKS)) || ((id >= 1 && id <= 11 || id === 50 || id === 51 || (opts.u2 && id >= 52 && id < (opts.s3 ? 64 : 62))) && !(opts.noIds || []).includes(id)))) { ok(5); return; }
           if (dev.show) { ok(6); return; }
-          if (id >= 52 && id < 62 && !objs.has(id)) { ok(5); return; }
+          if (id >= 52 && id < 64 && !objs.has(id)) { ok(5); return; }
           const len = u35dec(r), crc = u35dec(r);
           dev.put = { id, len, crc, buf: new Uint8Array(len), pos: 0 };
           ok(0); return;

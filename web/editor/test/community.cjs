@@ -35,9 +35,10 @@ function fakeSupabase() {
         if (q.get("owner")) l = l.filter((s) => s.owner === q.get("owner").slice(3));
         if (q.get("engine")) l = l.filter((s) => s.engine === q.get("engine").slice(3));
         if (q.get("hidden")) l = l.filter((s) => s.hidden);
+        const cf = q.get("data->sounds->0->>cat"); if (cf) l = l.filter((s) => (cf === "is.null" ? !s.data.sounds[0].cat : s.data.sounds[0].cat === cf.slice(3)));
         const or = q.get("or"); if (or) { const w = or.match(/ilike\.\*(.*?)\*/)[1].toLowerCase(); l = l.filter((s) => [s.name, s.engine, s.notes].some((x) => x.toLowerCase().includes(w))); }
         l = l.slice().reverse().slice(+q.get("offset") || 0, (+q.get("offset") || 0) + (+q.get("limit") || 40));
-        return { status: 200, body: l.map(({ data, ...s }) => out(s)) };
+        return { status: 200, body: l.map(({ data, ...s }) => ({ ...out(s), ...(/cat:data->sounds->0->>cat/.test(q.get("select") || "") ? { cat: data.sounds[0].cat ?? null } : {}) })) };
       }
       if (method === "POST") {
         const ok = u && !db.bans.includes(u.id) && db.profiles.some((p) => p.id === u.id) && db.sounds.filter((s) => s.owner === u.id).length < 10;
@@ -73,7 +74,7 @@ function fakeSupabase() {
   let n = 0; const t = (c, what) => { assert.ok(c, what); n++; console.log("ok -", what); };
   // signed out: the list, a Sign in button that goes to Google through Supabase
   sb.db.profiles.push({ id: "j", name: "jimmhy" });
-  sb.db.sounds.push({ id: 99, owner: "j", name: "WARM PAD", engine: "ANALOG", notes: "verse of CONVERSION", board: 0, firmware: "", data: { format: "livenperf-sound", version: 1, sounds: [{ name: "WARM PAD", kind: 1, engine: "ANALOG", np: 72, p: new Array(72).fill(0) }] }, hidden: false, reports: 0, created_at: "2026-12-11T10:00:00Z" });
+  sb.db.sounds.push({ id: 99, owner: "j", name: "WARM PAD", engine: "ANALOG", notes: "verse of CONVERSION", board: 0, firmware: "", data: { format: "livenperf-sound", version: 1, sounds: [{ name: "WARM PAD", kind: 1, cat: "PAD", engine: "ANALOG", np: 72, p: new Array(72).fill(0) }] }, hidden: false, reports: 0, created_at: "2026-12-11T10:00:00Z" });
   await p.goto("http://localhost:8766/editor/?demo"); await p.waitForTimeout(1200);
   await p.click('button[data-tab="community"]'); await p.waitForTimeout(800);
   const tab = await p.textContent("#main");
@@ -107,10 +108,10 @@ function fakeSupabase() {
   t(mine && mine.name === "Chorus Bass" && mine.notes === "Bass for the chorus" && mine.data.format === "livenperf-sound" && /Shared/.test(await msg()) && /Signed in as Ana/.test(await p.textContent("#main")),
     "one button: the name saved and the sound shared (its name edited, engine, notes, file)");
   t(/by Ana/.test(await p.textContent("#main")), "it is in the list with the user's name");
-  // the picker in the tab: a song's sound without leaving Community
-  const opts = await p.locator("select.cmPick option").count();
-  await p.selectOption("select.cmPick", "1"); await p.waitForTimeout(1500);
-  t(opts > 1 && /Share "/.test(await p.textContent("#cmShare")) && await p.isHidden("input.cmName"), `the picker in Community (${opts - 1} sounds): the form opens, no name asked again`);
+  // the list in the tab (0.18): a song's sound ticked and shared without leaving Community; then the picker in the form
+  await p.locator(".cmsrc input[type=checkbox]").nth(1).check(); await p.waitForTimeout(300);
+  await p.click('button:has-text("Share 1")'); await p.waitForTimeout(1500);
+  t(/Share "/.test(await p.textContent("#cmShare")) && await p.isHidden("input.cmName"), "the list in Community: the form opens, no name asked again");
   const t1 = await p.textContent("#cmShare h2");
   await p.selectOption("select.cmPick", "2"); await p.waitForTimeout(1500);
   const t2 = await p.textContent("#cmShare h2");
@@ -122,6 +123,15 @@ function fakeSupabase() {
   const rows = await p.locator("#main .cmRow").count();
   t(rows === 1, "search finds by notes");
   await p.fill('input[type=search]', ""); await p.press('input[type=search]', "Enter"); await p.waitForTimeout(800);
+  // (0.21) the kind: shown, and filtered (a sound shared without one is "----")
+  t(/PAD · ANALOG/.test(await p.locator(".cmRow", { hasText: "WARM PAD" }).textContent()), "a sound's kind in the list");
+  const kSel = p.locator('#main select[aria-label="Kind of sound"]');
+  await kSel.selectOption("PAD"); await p.waitForTimeout(800);
+  t((await p.locator("#main .cmRow").count()) === 1 && /WARM PAD/.test(await p.textContent(".cmList")), "the kind filter: PAD");
+  await kSel.selectOption("LEAD"); await p.waitForTimeout(800);
+  t((await p.locator("#main .cmRow").count()) === 0, "the kind filter: LEAD, none");
+  await kSel.selectOption(""); await p.waitForTimeout(800);
+  console.log("    shared cat:", JSON.stringify(sb.db.sounds.find((s) => s.owner === "a").data.sounds[0].cat));
   // report someone else's: counted
   await p.locator(".cmRow", { hasText: "WARM PAD" }).locator("button", { hasText: "Report" }).click(); await p.waitForTimeout(800);
   t(sb.db.sounds.find((s) => s.id === 99).reports === 1 && /Reported/.test(await msg()), "Report counts once");
