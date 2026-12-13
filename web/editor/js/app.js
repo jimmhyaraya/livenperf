@@ -3,7 +3,7 @@
 import { STR } from "./i18n.js";
 import { Store } from "./store.js";
 import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js";
 import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js";
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 import * as PT from "./transport.js";
@@ -23,7 +23,7 @@ import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.20.2";
+export const EDITOR_VERSION = "0.21.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -63,10 +63,11 @@ const sel = (vals, cur, onchange, attrs = {}) => h("select", { onchange: (e) => 
 const st = new Store();
 let dev = null, tab = "set", cur = null, busy = false;   // cur: the song shown (slot)
 const keyLabel = (s) => NOTE[s.root] + (s.scale === 2 ? "m" : s.scale === 1 ? "" : " " + SCALE[s.scale]);
-const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS ? `S${String((id - LNP.OBJ_SONG0) * 3 + 1).padStart(2, "0")}-S${String((id - LNP.OBJ_SONG0) * 3 + 3).padStart(2, "0")}`
+const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS ? `S${String((id - LNP.OBJ_SONG0) * st.lay.perBank + 1).padStart(2, "0")}-S${String(Math.min(LNP.SONGS, (id - LNP.OBJ_SONG0 + 1) * st.lay.perBank)).padStart(2, "0")}`
   : id === 1 ? T("oSettings") : id <= 5 ? T("oProject", { x: "ABCD"[id - 2] }) : id <= 7 ? T("oPresets", { n: id - 5 }) : id === 8 ? T("oFm6") : id === 9 ? T("oSyn")
   : id === 10 ? T("oMidi") : id === 11 ? T("oTheme") : id === 50 ? T("oFav") : id === 51 ? T("oPat")
-  : id >= 52 && id < 62 ? `USER ${uLabel((id - 52) * 24)}-${uLabel((id - 52) * 24 + 23)}` : "USR" + (id - 31));
+  : id >= 52 && id < 64 ? `USER ${uLabel((id - 52) * uPer())}-${uLabel((id - 52) * uPer() + uPer() - 1)}` : "USR" + (id - 31));
+const uPer = () => (users && users.lay && users.lay.per) || 24;   // (USER records a bank: 24 on 1.0..1.3, 42 on 1.4)
 // the firmware's version in its identity: _9XY (up to 1.0.x) or, from 1.1, _567XYZ (Core 4a1f655)
 const lnpVersion = (n) => (n >= 567000 && n <= 567999 ? ` · LIVEnPERF ${Math.floor(n / 100) % 10}.${Math.floor(n / 10) % 10}.${n % 10}`
   : n >= 900 && n <= 999 ? ` · LIVEnPERF ${Math.floor((n % 100) / 10)}.${n % 10}` : "");
@@ -112,7 +113,7 @@ async function connect(how) {
   try {
     const onLost = () => { dev = null; unitName = null; say(T("noDevice"), "err"); header(); };
     users = null;
-    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1"].includes(new URLSearchParams(location.search).get("fw")) });   // (?demo&fw=1.0: USER 144/240)
+    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4"].includes(new URLSearchParams(location.search).get("fw")), s3: new URLSearchParams(location.search).get("fw") === "1.4" });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
@@ -2016,7 +2017,8 @@ async function moveOpen(file) {
     const has = (id) => m.has(id) && m.get(id).length;
     if (![...m.keys()].some((id) => id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS))) throw new Error("badFile");
     for (const id of [...m.keys()]) if (![...BK.GROUPS.filter((g) => BK.MOVE_KEYS.includes(g.key)).flatMap((g) => g.ids)].includes(id)) m.delete(id);
-    const songs = [...m.keys()].filter((id) => id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS).reduce((n, id) => n + decodeBank(m.get(id), id - LNP.OBJ_SONG0).filter((x) => x.used).length, 0);
+    const FL = songLayOf(m);
+    const songs = [...m.keys()].filter((id) => id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + FL.banks).reduce((n, id) => n + decodeBank(m.get(id), id - LNP.OBJ_SONG0, FL).filter((x) => x.used).length, 0);
     const smp = [0, 1, 2].map((k) => (has(32 + k) ? (slotInfo(m.get(32 + k)) || {}).name || "?" : null));
     mv = { f, m, from: f.from || file.name, file: file.name, at: new Date(f.date || Date.now()), songs, smp, samples: true, maps: false };
     sayK("mvOpened", { name: file.name }, "ok");

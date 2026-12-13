@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LNP, OFF } from "../js/format.js";
+import { LNP, OFF, SONG_LAY, SONG3 } from "../js/format.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const src = readFileSync(join(root, "firmware/src/lnp_song.c"), "utf8");
@@ -15,12 +15,16 @@ const types = [...src.matchAll(/typedef struct \{[\s\S]*?\} (\w+);/g)].map((m) =
 const hasRmt = /uint8_t rmt\[/.test(src);                       // (the MIDI remote's map, after ext)
 const hasFad = /uint8_t fad\[/.test(src);                       // (V5: the SMK-37's faders, after rmt)
 const fields = {
-  lnp_snd_t: OFF.snd, lnp_song_t: OFF.song, lnp_set_t: OFF.set, lnp_scn_t: OFF.scn, lnp_ugr_t: OFF.ugr,
+  // (1.4) lnp_song_t / lnp_snd_t the compact record (784 B); lnp_song2_t / lnp_snd2_t 1.0..1.3's (1,280 B), the editor's own
+  lnp_snd2_t: OFF.snd, lnp_song2_t: OFF.song,
+  lnp_snd_t: { kind: 0, engine: 1, preset: 2, user: 3, name: 4, p: SONG3.p, athi: SONG3.athi },
+  lnp_song_t: { used: 0, ver: 1, np: 2, root: 3, scale: 4, sig: 5, bpm: 8, swing: 10, name: 12, pref: 24, snd: 32, pat: SONG3.pat, plen: SONG3.plen, ref: SONG3.ref, rsv2: SONG3.rsv2 },
+  lnp_set_t: OFF.set, lnp_scn_t: OFF.scn, lnp_ugr_t: OFF.ugr,
   lnp_setobj_t: { set: LNP.SETOBJ.set, scn: LNP.SETOBJ.scn, ugr: LNP.SETOBJ.ugr, ped: LNP.SETOBJ.ped, ext: LNP.SETOBJ.ext, ...(hasRmt ? { rmt: LNP.SETOBJ.rmt } : {}), ...(hasFad ? { fad: LNP.SETOBJ.fad } : {}) },
 };
-const sizes = { lnp_snd_t: LNP.SND_SIZE, lnp_song_t: LNP.SONG_SIZE, lnp_scn_t: LNP.SCN_SIZE, lnp_ugr_t: LNP.UGR_SIZE, lnp_setobj_t: hasFad ? LNP.SETOBJ.sizeFad : hasRmt ? LNP.SETOBJ.sizeRmt : LNP.SETOBJ.size, lnp_set_t: 40 };
-const consts = { LNP_SND: LNP.SND, LNP_PER_BANK: LNP.PER_BANK, LNP_BANKS: LNP.BANKS, LNP_SETMAX: LNP.SETMAX, LNP_USED: LNP.USED,
-  LNP_VER: LNP.VER, LNP_SET_MAGIC: LNP.SET_MAGIC, LNP_SCN: LNP.SCN, LNP_SCN_USED: LNP.SCN_USED, LNP_UGR: LNP.UGR, LNP_UGRL: LNP.UGRL,
+const sizes = { lnp_snd2_t: LNP.SND_SIZE, lnp_song2_t: LNP.SONG_SIZE, lnp_snd_t: SONG3.SND, lnp_song_t: SONG_LAY[3].size, lnp_scn_t: LNP.SCN_SIZE, lnp_ugr_t: LNP.UGR_SIZE, lnp_setobj_t: hasFad ? LNP.SETOBJ.sizeFad : hasRmt ? LNP.SETOBJ.sizeRmt : LNP.SETOBJ.size, lnp_set_t: 40 };
+const consts = { LNP_SND: LNP.SND, LNP_PER_BANK: SONG_LAY[3].perBank, LNP_BANKS: SONG_LAY[3].banks, LNP_SETMAX: LNP.SETMAX, LNP_USED: LNP.USED,
+  LNP_VER: SONG_LAY[3].v, LNP_SET_MAGIC: LNP.SET_MAGIC, LNP_SCN: LNP.SCN, LNP_SCN_USED: LNP.SCN_USED, LNP_UGR: LNP.UGR, LNP_UGRL: LNP.UGRL,
   LNP_PA0: LNP.PA0, LNP_PA: LNP.PA, LNP_PED_OK: LNP.PED_OK, LNP_EXT_OK: LNP.EXT_OK, LNP_PED_OFF: LNP.PED_OFF };
 let c = `#include <stdio.h>\n#include <stdint.h>\n#include <stddef.h>\n#define UP_PMAX ${LNP.UP_PMAX}u\n#define ARP_PATN ${LNP.ARP_PATN}u\n#define LNP_PAT16 ${LNP.ARP_PATN}u\n${defs}\n${types}\nint main(void){\n`;
 for (const [t, f] of Object.entries(fields)) for (const k of Object.keys(f)) c += `printf("${t}.${k} %u\\n",(unsigned)offsetof(${t},${k}));\n`;

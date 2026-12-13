@@ -466,4 +466,52 @@ await t("a 1.0 backup on a 0.9 unit: 52/53 back to 6/7 (U01-U32), U33.. said; on
   const [u6, u7] = await Promise.all(u);
   assert.equal(u6[0].name, "U01"); assert.equal(u7[8].name, "U25"); assert.equal(u7[0], null);
 });
+await t("1.4 songs: 7 banks of 4 x 784 B read, edited, sent; a 1.3 backup converted onto a 1.4 unit and back; values as int8 + P_AT's high byte", async () => {
+  const F = await import("../js/format.js"), B = await import("../js/backup.js"), P = await import("../js/proto.js");
+  const a = connect({ s3: true }), st = new Store();
+  const info = await st.read(a.rq);
+  assert.equal(info.songVer, 3); assert.equal(st.lay.v, 3); assert.deepEqual(st.songIds, [41, 42, 43, 44, 45, 46, 47]);
+  assert.equal(st.songs[0].name, "CONVERSION"); assert.equal(st.songs[15].name, "SE TE HACE T"); assert.deepEqual(st.changed(), []);
+  // a pack / unpack round trip of every song, P_AT and a negative value kept
+  st.songs[5].snd[0].p[63] = -6000; st.songs[5].snd[0].p[3] = -77; st.songs[5].snd[1].p[70] = 99; st.songs[5].pat[0] = [60, 0x82, 0xC3, 64];
+  st.songs[26] = Object.assign(F.emptySong(26), { used: true, ver: 2, np: 72, name: "LAST", bpm: 99, snd: st.songs[0].snd.map((d) => ({ ...d, p: d.p.slice() })), pat: st.songs[0].pat, ref: st.songs[0].ref });
+  assert.deepEqual(st.changed(), [42, 47]);                    // (song 6 in bank 2, song 27 in bank 7)
+  await st.send(a.rq);
+  const b = new Store(); await b.read(a.rq);
+  assert.equal(b.songs[5].snd[0].p[63], -6000); assert.equal(b.songs[5].snd[0].p[3], -77); assert.equal(b.songs[5].snd[1].p[70], 99);
+  assert.deepEqual(b.songs[5].pat[0], [60, 0x82, 0xC3, 64]); assert.equal(b.songs[26].name, "LAST");
+  assert.equal(a.dev.objs.get(47).length, 3136); assert.equal(a.dev.objs.get(47)[2 * 784 + 1], 3);   // (song 27: bank 7 place 3, ver 3)
+  // a value past a byte is clamped (the firmware keeps every value but P_AT in 8 bits)
+  const raw = F.encodeSong(Object.assign(b.songs[5], {})), pk = F.songPack(raw);
+  assert.equal(pk.length, 784); assert.deepEqual(F.songPack(F.songUnpack(pk)), pk);
+  // a 1.3 backup (9 banks of 3, a song with np 71, a user sound with a stray preset, a USR ref with b) onto this unit
+  const old = connect({}), o = new Store(); await o.read(old.rq);
+  o.songs[2].np = 71; o.songs[2].snd[0].p = Array.from({ length: 72 }, (_, i) => (i < 71 ? i - 20 : 0));
+  o.songs[3].snd[1] = { ...o.songs[3].snd[1], user: 4, preset: 0 };
+  await o.send(old.rq);
+  const r3 = new Uint8Array(old.dev.objs.get(42)); r3[32 + 156 + 2] = 9; old.dev.objs.set(42, r3);   // (song 4's sound 2: preset 9 left by an old editor)
+  const m = B.objectsOf(await B.capture(old.rq, await readInfo(old.rq)));
+  assert.ok(m.has(48) && m.has(49));
+  const r = await B.restore(a.rq, m, ["gSongs"]);
+  assert.deepEqual(r.written, [41, 42, 43, 44, 45, 46, 47, 40]); assert.equal(r.failed.length, 0);
+  const c = new Store(); await c.read(a.rq);
+  assert.equal(c.songs[2].np, 72); assert.equal(c.songs[2].snd[0].p[63], F.P_AT_DEF); assert.equal(c.songs[2].snd[0].p[64], 43);   // (by count: E0 was 63)
+  assert.equal(c.songs[3].snd[1].user, 4); assert.equal(a.dev.objs.get(41)[3 * 784 + 32 + 85 + 2], 0);   // (song 4 = bank 1 place 3: preset 0)
+  assert.equal(c.songs[26].used, false); assert.equal(c.songs[15].name, "SE TE HACE T");
+  // and a 1.4 backup onto a 1.3 unit: back in 9 banks of 3
+  const m2 = B.objectsOf(await B.capture(a.rq, await readInfo(a.rq)));
+  assert.ok(!m2.has(48) && m2.get(41).length === 3136);
+  const r2 = await B.restore(old.rq, m2, ["gSongs"]);
+  assert.deepEqual(r2.written, [41, 42, 43, 44, 45, 46, 47, 48, 49, 40]);
+  const d = new Store(); await d.read(old.rq);
+  assert.equal(d.lay.v, 2); assert.equal(d.songs[2].np, 72); assert.equal(d.songs[2].snd[0].p[64], 43); assert.equal(d.songs[15].name, "SE TE HACE T");
+  // a file of the store (Save file) in 1.3's layout opened on the 1.4 unit: the songs as they were, sent in 1.4's
+  const f = o.toFile(); c.fromFile(f);
+  assert.equal(c.lay.v, 3); assert.equal(c.songs[2].np, 71);
+  const ch = c.changed(); assert.ok(ch.every((id) => id === 40 || (id >= 41 && id <= 47)));
+  await c.send(a.rq, () => {}, true);
+  const e = new Store(); await e.read(a.rq); assert.equal(e.songs[2].snd[0].p[64], 43); assert.equal(e.songs[2].np, 72);
+  // a 784 B bank on a 1.3 unit is refused; a 3,840 B bank on a 1.4 unit too
+  await assert.rejects(P.bkWrite(a.rq, 41, new Uint8Array(3840).fill(0)));
+});
 console.log(`protocol: ${n} tests OK`);

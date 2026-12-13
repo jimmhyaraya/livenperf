@@ -5,13 +5,14 @@
 //   1 the settings (persist_t: the panel calibration, colours, lights...)   10 the MIDI part (MIDI LEARN, channels)
 //   11 your theme                       (2..5 SLOOP's projects A..D: left out since 2026-12-10)
 //   6, 7 the user preset banks          8 the FM6 patch bank           9 the SYN drum kits
-//   32..34 the sample slots USR1..3     40 the setlist                 41..49 the song banks
+//   32..34 the sample slots USR1..3     40 the setlist                 41..49 the song banks (1.4: 41..47, 4 songs of 784 B:
+//   a file of either layout is written in the unit's, song k as song k; format.js convertSongs)
 //   51 the pattern and groove bank (0.9: 24 patterns of 80 B, 8 grooves; 0 B while there is none: then not written back)
 //   52..61 (1.0) the USER banks: 24 x 160 B (52..57 FM-1, 52..61 SMK-37); 6 / 7 then empty and refused (soundfile.js UP2);
 //   1.4: 42 x 90 B (UP3, 3784 B): a file of either layout is written in the unit's, slot k as slot k
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps } from "./format.js";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs } from "./format.js";
 import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js";
 import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js";
 
@@ -78,10 +79,17 @@ export function summary(m) {
 // opt.slots: the sample slots this unit has (the SMK-37: 1; Jim 2026-12-10, an FM-1 backup on an Elite stopped at USR2):
 // a slot it lacks is skipped ("noSlot"), never sent. A sample the unit does not answer for is reported and the rest goes on.
 export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
-  const want = new Map(m);
+  let want = new Map(m);
+  // (1.4) the songs in this unit's layout (opt.songLay, else by its BK_LIST: 7 banks of 3,136 B, or 9 of 3,840)
+  let SL = SONG_LAY[2];
+  if (keys.includes("gSongs") && [...want.keys()].some(isSongId)) {
+    SL = opt.songLay || songLayOf(new Map((await bkList(rq)).filter((it) => isSongId(it.id)).map((it) => [it.id, { length: it.len }])));
+    want = convertSongs(want, SL);
+    for (const id of SONGS) if (id - LNP.OBJ_SONG0 >= SL.banks) want.delete(id);
+  }
   // a bank or a setlist the unit never wrote is listed empty, but the firmware takes no empty one: written as the
   // FM-1 reads an empty one (songs unused; the default set)
-  for (const id of SONGS) if (want.has(id) && !want.get(id).length) want.set(id, new Uint8Array(LNP.BANK_SIZE));
+  for (const id of SONGS) if (want.has(id) && !want.get(id).length) want.set(id, new Uint8Array(SL.bank));
   if (want.has(LNP.OBJ_SETLIST) && !want.get(LNP.OBJ_SETLIST).length) want.set(LNP.OBJ_SETLIST, encodeSetobj(decodeSetobj(null)));
   if (keys.includes("gGlobal")) {
     // (BK_LIST leaves out 10 while the MIDI part is the default and 11 while there is no theme (editor.c ed_bk_obj): a

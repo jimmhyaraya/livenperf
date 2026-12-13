@@ -33,7 +33,7 @@ const t = async (name, f) => { await f(); n++; console.log("ok -", name); };
 let pcount;
 await t("INFO says LIVEnPERF contract 1; a fresh unit reads", async () => {
   const st = new Store(); const info = await st.read(rq);
-  assert.equal(info.lnp, 1); assert.equal(info.songVer, LNP.VER); assert.equal(info.setVer, 3);
+  assert.equal(info.lnp, 1); assert.equal(info.songVer, 3);   // (1.4: compact songs) assert.equal(info.setVer, 3);
   pcount = info.pcount;
   console.log("   ", info.version, "pcount", info.pcount, "songs used", st.songs.filter((s) => s.used).length, "set", st.setobj.set.slot.length);
 });
@@ -203,7 +203,7 @@ await t("USER presets (1.4, banks 52.. of 42 x 90 B): a sound to U03 and U100 (i
   const { SoundEditor } = await import("../js/sound.js");
   const info = await readInfo(rq), se = new SoundEditor(rq, info);
   const lay = SF.userLayout(await bkList(rq));
-  assert.equal(lay.v, 3); assert.equal(lay.slots, info.board === 1 ? 420 : 252);
+  assert.equal(lay.v, 3); assert.equal(lay.slots, info.board === 1 ? 504 : 336);   // (1.4 c3885cc: 8 banks FM-1, 12 SMK)
   const readAll = async () => { const items = await bkList(rq); return SF.decodeUsers(lay, await Promise.all(lay.ids.map((id) => { const it = items.find((x) => x.id === id); return it && it.len ? bkRead(rq, it) : null; }))); };
   const writeSlot = async (k, r) => {   // (as the Library tab writes: the slot's bank, the rest as it was)
     const id = lay.ids[Math.floor(k / lay.per)], it = (await bkList(rq)).find((x) => x.id === id), raw = it && it.len ? await bkRead(rq, it) : null;
@@ -315,6 +315,27 @@ await t("1.4: TRACK_PUT (101) puts a whole sound on a track in one message; a so
   const back = F.decodeSong(b, 0); assert.equal(back.snd[0].user, 300); assert.equal(back.snd[0].preset, 0); assert.equal(back.ref[0].a, 400);
   F.USER_SLOTS.max = 144; assert.equal(F.decodeSong(b, 0).snd[0].user, 45);   // (a 1.3 unit: an older editor's preset byte ignored)
   F.USER_SLOTS.max = 420;
+});
+await t("1.4 songs (c3885cc): 7 banks of 4 x 784 B; a 1.3 backup (9 x 3 x 1,280 B) converted and taken; a 3,840 B bank refused", async () => {
+  const B = await import("../js/backup.js"), F = await import("../js/format.js"), M = await import("../js/mock.js");
+  const { bkList, bkWrite } = await import("../js/proto.js");
+  const ids = (await bkList(rq)).filter((x) => F.isSongId(x.id)).map((x) => x.id);
+  assert.deepEqual(ids, [41, 42, 43, 44, 45, 46, 47]);
+  await assert.rejects(bkWrite(rq, 41, new Uint8Array(3840)));
+  await assert.rejects(bkWrite(rq, 48, new Uint8Array(3136)));
+  const old = M.demoObjects(0, false, false), m = new Map([...old].filter(([id]) => F.isSongId(id) || id === 40));
+  const so = F.decodeSetobj(m.get(40)); so.set.slot = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+  const songs13 = []; for (let b = 0; b < 9; b++) songs13.push(...F.decodeBank(m.get(41 + b), b));
+  songs13[3].snd[0].p[63] = -5000; songs13[3].snd[0].p[5] = -40;
+  songs13[26] = Object.assign(F.emptySong(26), { ...songs13[0], slot: 26, name: "VEINTISIETE" });
+  for (let b = 0; b < 9; b++) m.set(41 + b, F.encodeBank(songs13.slice(3 * b, 3 * b + 3)));
+  const r = await B.restore(rq, m, ["gSongs"]); run(400);
+  assert.equal(r.failed.length, 0, JSON.stringify(r)); assert.deepEqual(r.written, [41, 42, 43, 44, 45, 46, 47, 40]);
+  const st = new Store(); await st.read(rq);
+  assert.equal(st.lay.v, 3); assert.equal(st.songs[0].name, "CONVERSION"); assert.equal(st.songs[26].name, "VEINTISIETE");
+  assert.equal(st.songs[3].snd[0].p[63], -5000); assert.equal(st.songs[3].snd[0].p[5], -40);
+  st.songs[26].bpm = 77; await st.send(rq); run(300);
+  const st2 = new Store(); await st2.read(rq); assert.equal(st2.songs[26].bpm, 77); assert.deepEqual(st2.changed(), []);
 });
 console.log(`emu: ${n} tests OK (the firmware's wasm)`);
 process.exit(0);

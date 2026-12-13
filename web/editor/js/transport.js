@@ -109,8 +109,8 @@ export function openEmu({ onPush, onWaiting, onRestart } = {}) {
   });
 }
 
-export function openDemo({ onPush, board = 0, u2 = false } = {}) {
-  const dev = makeMockDevice({ latency: 3, board, u2 });
+export function openDemo({ onPush, board = 0, u2 = false, s3 = false } = {}) {
+  const dev = makeMockDevice({ latency: 3, board, u2, s3 });
   const { link, rq } = linked((d) => dev.send(d), onPush);
   dev.onmessage = (d) => link.receive(d);
   globalThis.__lnpDemo = dev;                                    // (the tests look at the demo unit)

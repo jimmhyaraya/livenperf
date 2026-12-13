@@ -64,7 +64,7 @@ export function encodeUpBank(recs, raw) {
 //      ids 52.. (52..57 FM-1, 52..61 SMK-37; listed with 0 B while a bank is empty); record: used 0xA5, ver 2, engine, np,
 //      name[12] (printable, 0s after), int16 LE p[72] from 16: the 0.9 record without its 32 B of pattern. Slot k: id 52 + k/24,
 //      record k%24. SLOOP's 6 / 7 are empty there and refused: an older file's are brought over here (slot k stays k).
-export const UP2 = { RSIZE: 160, NSLOT: 24, BANK: 24 * 160, VER: 2, OBJ0: 52, MAXB: 10 };
+export const UP2 = { RSIZE: 160, NSLOT: 24, BANK: 24 * 160, VER: 2, OBJ0: 52, MAXB: 12 }   // (1.4: 52..59 FM-1, 52..63 SMK-37);
 export const isUserBank2 = (id) => id >= UP2.OBJ0 && id < UP2.OBJ0 + UP2.MAXB;
 // how this unit keeps USER, from its BK_LIST: {v: 2, ids: [52..], per: 24, slots} (1.0) or {v: 1, ids: [6, 7], per: 16, slots: 32}
 // (1.4) the banks' length says the layout: 3784 B is 1.4's, 3840 B 1.0..1.3's. All empty: v3 (hint true), else 2 (the
