@@ -612,4 +612,6 @@ Object.assign(STR.es, {
   copyReplace: "Reemplazar (un lugar vacío también se vacía allá)", copyEmpty: "Solo donde la canción tiene ese lugar vacío", copyTracks: "También qué sonido toca cada pista al cargar la canción",
   copyGo: "Copiar en {n} canción(es)", copyOk: "Copiado en {n} canción(es). Enviar los escribe en el equipo.", copySkip: "Quedaron como estaban: {list}.",
 });
+Object.assign(STR.en, { srcCat: "CATALOG", srcCatT: "Only in the editor: not on the unit until you write it there", srcDev: "ON THE UNIT", srcDevT: "What is on the unit (as read; Send writes your changes)" });
+Object.assign(STR.es, { srcCat: "CATÁLOGO", srcCatT: "Solo en el editor: no está en el equipo hasta que lo escribas ahí", srcDev: "EN EL EQUIPO", srcDevT: "Lo que está en el equipo (tal como se leyó; Enviar escribe tus cambios)" });
 

@@ -1269,7 +1269,7 @@ async function exInstall() {
   else say(T("exCheck", { list: bad.map((p) => p.x.name).join(", ") }) + (bad[0].err ? ` (${bad[0].err.message})` : ""), "err");
 }
 function examplesCard() {
-  const card = (...b) => h("section", { class: "card" }, h("h2", {}, T("exTitle")), h("p", { class: "note" }, T("exNote")), ...b);
+  const card = (...b) => h("section", { class: "card cat" }, h("h2", {}, T("exTitle")), h("p", { class: "note" }, T("exNote")), ...b);
   if (!ex) { exLoad(); return card(h("p", { class: "note" }, T("exLoading"))); }
   if (ex.err || !ex.sets.length) return card(h("p", { class: "note" }, T("exNone")));
   const pl = EX.plan(ex.sets, exSlots(), new Set(ex.sets.map((x) => x.id)));
@@ -1466,13 +1466,13 @@ function junoCard() {
     hasDco ? h("label", { class: "btn small ghost" + (busy ? " off" : ""), title: T("junoOpenTip") }, h("span", {}, T("junoOpen")),
       h("input", { type: "file", accept: ".h,.txt,text/plain", hidden: true, disabled: busy, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) junoOpen(f); } })) : null),
     h("p", { class: "note" }, T("junoNote1"), " ", link, " ", T("junoNote2"))];
-  if (!hasDco) return h("section", { class: "card" }, head, h("p", { class: "note warn" }, T("junoNoDco")));
-  if (!jx) return h("section", { class: "card", id: "juno" }, head);
+  if (!hasDco) return h("section", { class: "card cat" }, head, h("p", { class: "note warn" }, T("junoNoDco")));
+  if (!jx) return h("section", { class: "card cat", id: "juno" }, head);
   const n = jx.rows.filter((r) => r.on).length, nFree = freeUsers(999).length;
   const rows = jx.rows.map((r) => h("tr", {},
     h("td", { class: "c" }, h("input", { type: "checkbox", checked: r.on, "aria-label": r.j.name, onchange: (e) => { r.on = e.target.checked; render(); } })),
     h("td", { class: "n" }, junoLabel(r.i)), h("td", {}, h("b", {}, r.j.name)), h("td", { class: "note" }, upName(r.j.name))));
-  return h("section", { class: "card", id: "juno" }, head,
+  return h("section", { class: "card cat", id: "juno" }, head,
     h("p", { class: "note" }, T("junoFrom", { f: jx.file, n: jx.rows.length, free: nFree })),
     h("div", { class: "row" },
       h("button", { class: "small ghost", onclick: () => { let k = nFree - n; jx.rows.forEach((r) => { if (!r.on && k > 0) { r.on = true; k--; } }); render(); } }, T("fm6TickFit")),
@@ -1493,7 +1493,7 @@ function fxCard() {
       (v) => { x.to = v < 0 ? null : v; render(); }, { title: T("tipFm6To") }) : null,
       x.on && x.to != null && used(x.to) ? h("span", { class: "note warn" }, " " + T("fm6Over")) : null),
     h("td", { class: "r" }, h("button", { class: "small", title: T("tipFm6Hear"), disabled: !dev || busy, onclick: () => fxListen(i) }, fx.on === i ? "♪ " + T("fm6Hearing") : T("fm6HearBtn")))));
-  return h("section", { class: "card", id: "fx" }, h("h2", {}, T("fm6FromFile", { name: fx.file, n: fx.rows.length })),
+  return h("section", { class: "card cat", id: "fx" }, h("h2", {}, T("fm6FromFile", { name: fx.file, n: fx.rows.length })),
     h("p", { class: "note" }, T("fxIsSource")),
     !fxFree().length && !fx.rows.some((x) => x.on) ? h("p", { class: "note warn" }, T("fm6NoFree")) : null,
     h("p", { class: "note" }, fx.examples ? T("fm6ExNote", { n: fxFree().length + fx.rows.filter((x) => x.on && x.to != null).length }) : T("fm6PickNote")),
@@ -1896,6 +1896,18 @@ function communityTab() {
   ];
 }
 
+// (0.17, Jim) what lives only in the editor (a catalog: LIVEnPERF voices, Juno patches, sample examples, the community,
+// files) and what is on the unit (songs, setlist, USER, samples, FM6 bank, patterns...): one color and one tag each
+function markCards(m) {
+  const devTab = ["set", "pedals", "grooves", "patterns", "users"].includes(tab);
+  for (const c of m.querySelectorAll("section.card")) {
+    const cat = c.classList.contains("cat") || tab === "community";
+    if (!cat && !devTab) continue;
+    c.classList.add(cat ? "cat" : "dev");
+    const h2 = c.querySelector("h2");
+    if (h2 && !h2.querySelector(".src")) h2.insertBefore(h("span", { class: "src", title: T(cat ? "srcCatT" : "srcDevT") }, T(cat ? "srcCat" : "srcDev")), h2.childNodes[1] || null);
+  }
+}
 function render() {
   if (sed && (sed.slot !== cur || tab !== "set")) soundClose();
   if (patRec && !((tab === "patterns" && patSt.get("bank") === patRec) || (tab === "set" && sed && patSt.get("snd") === patRec))) patStop();   // (another page: the recording ends)   // (another song or page: the FM-1's track back)
@@ -1912,6 +1924,7 @@ function render() {
   else if (tab === "users") m.append(...libraryTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "community") m.append(...communityTab().flat().filter((x) => x != null && x !== false));
   else m.append(helpTab());
+  markCards(m);
   window.scrollTo(0, y);
 }
 

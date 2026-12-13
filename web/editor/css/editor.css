@@ -215,3 +215,12 @@ table.snd tr.ref td.n { color: var(--label); font-style: italic; }
 
 .cpanel .chks { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0 8px; }
 .cpanel label.chk { display: inline-flex; gap: 6px; align-items: center; font-size: .9em; }
+
+/* (0.17) catalog (only in the editor) vs on the unit */
+:root { --cat: #6fc2c9; }
+section.card.dev { border-left: 3px solid var(--amber); }
+section.card.cat { border-left: 3px solid var(--cat); background: #121819; }
+section.card .src { font-size: 10.5px; letter-spacing: .08em; padding: 2px 7px; border-radius: 99px; margin-left: 10px; vertical-align: middle; font-weight: 600; }
+section.card.dev .src { color: var(--amber); border: 1px solid var(--amber); }
+section.card.cat .src { color: var(--cat); border: 1px solid var(--cat); }
+section.card.cat h2 { color: var(--cat); }
