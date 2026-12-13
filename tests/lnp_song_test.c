@@ -2960,7 +2960,13 @@ int main(void)
         ui_input_ms = fm1_ms - 10000u, autosave_ms = fm1_ms - 60000u, autosave_checked = 0;
         h0 = autosave_hash;
         autosave_tick();
-        CHECK(autosave_hash == h0, "1.2.3: the background clock on, no autosave");
+        CHECK(autosave_hash == h0, "1.2.3: the background clock on, no autosave 10 s untouched");
+        ui_input_ms = fm1_ms - LNP_BG_IDLE, autosave_checked = 0;
+        autosave_tick();
+        CHECK(autosave_hash != h0, "1.2.3: the background clock on, 30 s untouched: the autosave (it never ends alone)");
+        h0 = autosave_hash;
+        song.g[G_BPM]++;
+        ui_input_ms = fm1_ms - 10000u, autosave_ms = fm1_ms - 60000u, autosave_checked = 0;
         lnp_bg = 0, autosave_checked = 0;
         autosave_tick();
         CHECK(autosave_hash != h0, "1.2.3: the clock off, the autosave as before");

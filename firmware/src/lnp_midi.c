@@ -346,6 +346,6 @@ UI_SMALL static void lnp_poll(void)
             track_select(lnp_grid_sel - 1u);            /* the track selected before it, back (Jim N3) */
         lnp_grid_sel = 0;
     }
-    if (lnp_hdr_t0 && !song.playing && !lnp_bg && !lnp_show && fm1_ms - lnp_hdr_t0 > 1500u)   /* (1.2.3: nor the clock on) */
+    if (lnp_hdr_t0 && !song.playing && (!lnp_bg || fm1_ms - ui_input_ms >= LNP_BG_IDLE) && !lnp_show && fm1_ms - lnp_hdr_t0 > 1500u)   /* (1.2.3: the clock on, 30 s untouched) */
         lnp_put_hdr(lnp_cur);                            /* (SONG, NAME: by themselves, Jim O1 O2) */
 }

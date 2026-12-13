@@ -110,6 +110,7 @@ static void lnp_bg_block(uint32_t n);
  * this (the UI's own), 1 dark, then Jim's three levels: 2 low, 3 mid, 4 full; where the light is (the UI sets it,
  * lnp_stage.c lnp_on_leds): fm1_led's byte (the FM-1: fm1_led_dim's, fm1_led_bg's too, and the bit); dark between
  * the beats, LIGHTS too; after a TAP's move, no beat till the next one (lnp_pled_hold) */
+#define LNP_BG_IDLE 30000u                               /* (1.2.3) the background clock on: flash written only so long untouched */
 static volatile uint8_t lnp_pled, lnp_pled_bit, lnp_pled_hold;
 static uint8_t *volatile lnp_pled_p, *volatile lnp_pled_dp, *volatile lnp_pled_bp;
 /* the MIDI remote (Jim 2026-12-05, lnp_rmt.c, GLO > REMOTE): 25 controls, the 14 buttons in panel.c's order, KNOB
