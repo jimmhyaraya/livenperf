@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=f6e0864c";
-import { Store } from "./store.js?v=f6e0864c";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=f6e0864c";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=f6e0864c";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=f6e0864c";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=f6e0864c";
-import * as PT from "./transport.js?v=f6e0864c";
-import * as PG from "./patgrid.js?v=f6e0864c";
-import * as BK from "./backup.js?v=f6e0864c";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=f6e0864c";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=f6e0864c";
-import * as EX from "./examples.js?v=f6e0864c";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=f6e0864c";
-import { FM6 } from "./fm6.js?v=f6e0864c";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=f6e0864c";
+import { STR } from "./i18n.js?v=3ef957ad";
+import { Store } from "./store.js?v=3ef957ad";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=3ef957ad";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=3ef957ad";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=3ef957ad";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=3ef957ad";
+import * as PT from "./transport.js?v=3ef957ad";
+import * as PG from "./patgrid.js?v=3ef957ad";
+import * as BK from "./backup.js?v=3ef957ad";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=3ef957ad";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=3ef957ad";
+import * as EX from "./examples.js?v=3ef957ad";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=3ef957ad";
+import { FM6 } from "./fm6.js?v=3ef957ad";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=3ef957ad";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=f6e0864c";
-import { Community, NOTES_MAX } from "./community.js?v=f6e0864c";
+import { SoundEditor, groupsFor } from "./sound.js?v=3ef957ad";
+import { Community, NOTES_MAX } from "./community.js?v=3ef957ad";
 import { COMMUNITY } from "./community-config.js";
 
 export const EDITOR_VERSION = "0.17.0";
@@ -1323,6 +1323,14 @@ function bUsers(k) {
   st.songs.forEach((s, j) => { if (s && s.used) s.snd.forEach((d, n) => { const np = s.np || st.info.pcount; if (d.kind === 1 && d.engine === eng && d.p[np - 1] === FM6_B0 + k) out.push(`${s.name || slotLabel(j)} ${n + 1}`); }); });
   return out;
 }
+// (0.17, Jim) a USER sound on FM6: the voice it plays, " · voice B3 E.PIANO 1" (F1-F8: the built-in ones)
+function fm6VoiceOf(r) {
+  if (!st.info || r.engine !== st.info.engines.indexOf("FM6")) return "";
+  const v = r.p[r.np - 1];
+  if (v < FM6_B0) return " · " + T("fm6Voice", { v: "F" + (v + 1) });
+  const pk = lib && lib.fm6 && lib.fm6.slots[v - FM6_B0];
+  return " · " + T("fm6Voice", { v: "B" + (v - FM6_B0 + 1) + (pk ? " " + FM6.name(FM6.unpack(pk)) : lib && lib.fm6 ? " " + T("empty") : "") });
+}
 const bUsedText = (k) => { const u = bUsers(k); return u.length ? " " + T("fm6UsedBy", { n: u.length, list: u.slice(0, 6).join(", ") + (u.length > 6 ? "…" : "") }) : ""; };
 function fxWrite(whole) {
   sq(async () => {
@@ -1344,7 +1352,7 @@ function fxWrite(whole) {
     if (def && users && users.recs && lib.fm6.slots.every((x, k) => !rows.some((r) => r.to === k) || x)) {   // (the bank written: its sounds)
       const free = freeUsers(rows.length), recs2 = users.recs.slice();
       rows.slice(0, free.length).forEach((r, i) => { recs2[free[i]] = fm6UserRec(def, r.name, r.to); });
-      if (free.length) await writeUsers(recs2, "fm6UsersOk", { n: free.length, first: uLabel(free[0]), last: uLabel(free[free.length - 1]) });
+      if (free.length) await writeUsers(recs2, "fm6UsersOk", { n: free.length, first: uLabel(free[0]), last: uLabel(free[free.length - 1]), b1: "B" + (rows[0].to + 1), b2: "B" + (rows[free.length - 1].to + 1) });
     }
     fx = null; render();
   });
@@ -1448,7 +1456,7 @@ function libraryTab() {
   const sel = users.sel, used = users.recs.filter(Boolean).length;
   const rows = users.recs.map((r, i) => r ? h("tr", {},
     h("td", { class: "c" }, h("input", { type: "checkbox", checked: sel.has(i), onchange: (e) => { e.target.checked ? sel.add(i) : sel.delete(i); render(); } })),
-    h("td", { class: "n" }, uLabel(i)), h("td", {}, h("b", {}, r.name)), h("td", { class: "note" }, engineLabel(st.info, r.engine) || "?"),
+    h("td", { class: "n" }, uLabel(i)), h("td", {}, h("b", {}, r.name)), h("td", { class: "note" }, (engineLabel(st.info, r.engine) || "?") + fm6VoiceOf(r)),
     h("td", { class: "r" },
       h("button", { class: "small", title: T("exportSoundT"), disabled: busy, onclick: () => exportSounds([recOut(r)], r.name) }, T("exportSound")),
       com.ready ? h("button", { class: "small", title: T("tipShare"), disabled: busy, onclick: () => shareFrom(recOut(r), "USER " + uLabel(users.recs.indexOf(r))) }, T("share")) : null,
@@ -1473,6 +1481,7 @@ function libraryTab() {
         onclick: () => { if (confirm(T("smpEraseQ", { k: x.k + 1, name: x.name }))) libWrite(() => smpWrite(dev.rq, x.k, new Uint8Array(0)), "smpErased", { k: x.k + 1 }); } }, "✕") : null)));
   const fmUsed = lib.fm6.slots.filter(Boolean).length;
   const fmRows = lib.fm6.slots.map((pk, k) => pk ? h("tr", {}, h("td", { class: "n" }, "B" + (k + 1)), h("td", {}, h("b", {}, FM6.name(FM6.unpack(pk)) || "?")),
+    h("td", { class: "note" }, ((u) => (u.length ? "→ " + T("fm6PlayedBy", { list: u.slice(0, 4).join(", ") + (u.length > 4 ? ` +${u.length - 4}` : "") }) : T("fm6NoUse")))(bUsers(k))),
     h("td", { class: "r" },
       h("button", { class: "small", title: T("tipSyx"), onclick: () => download(FM6.singleSysex(FM6.unpack(pk)), `${fileSafe(FM6.name(FM6.unpack(pk)))}.syx`) }, ".syx"),
       h("button", { class: "small danger", disabled: busy, title: T("fm6Clear"), "aria-label": T("fm6Clear"),

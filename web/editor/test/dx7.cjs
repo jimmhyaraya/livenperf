@@ -53,11 +53,13 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   dialogs.length = 0;
   await p.locator("#fx button", { hasText: "Write 3 to the bank" }).click(); await p.waitForTimeout(2500);
   const card = await p.locator("section.card", { hasText: "FM6 bank (B1-B27)" }).first().textContent();
-  t(/V01 EP → B1.*V05 PAD → B2.*V10 BELL → B3/.test(dialogs.join(" ")) && /becomes a USER sound/.test(dialogs.join(" ")) && /Ready to play: 3 USER sound/.test(await p.textContent("#msg")), "asked with the list (each becomes a USER sound), then written: " + dialogs.join(" | "));
+  t(/V01 EP → B1.*V05 PAD → B2.*V10 BELL → B3/.test(dialogs.join(" ")) && /becomes a USER sound/.test(dialogs.join(" ")) && /3 USER sound\(s\) made that play them: U\d+-U\d+/.test(await p.textContent("#msg")), "asked with the list (each becomes a USER sound), then written: " + dialogs.join(" | "));
   t(/B1V01 EP/.test(card.replace(/\s/g, "").replace(/B1V01EP/, "B1V01 EP")) || (/V01 EP/.test(card) && /V05 PAD/.test(card) && /V10 BELL/.test(card)), "the bank shows the 3 voices");
   t(await p.locator("#fx").count() === 0, "the list closes after writing");
   const usersCard = await p.locator("section.card", { hasText: "USER sounds" }).first().textContent();
   t(/V01 EP/.test(usersCard) && /V05 PAD/.test(usersCard) && /V10 BELL/.test(usersCard) && /FM6/.test(usersCard), "the 3 voices are USER sounds too, engine FM6 (Jim, UX A)");
+  t(/voice B1 V01 EP/.test(usersCard) && /voice B3 V10 BELL/.test(usersCard), "each USER sound says the voice it plays (0.17, Jim)");
+  t(/V01 EP→ played by U\d+ V01 EP/.test(card.replace(/\s+/g, " ").replace(/ → /g, "→ ")) || /played by U\d+ V01 EP/.test(card), "each B row says which sounds play it: " + card.slice(0, 200));
   // used slots: the next ticks go to B4..; choosing a used one says 'replaces it'
   r = await open("bank.syx", F.bank);
   await p.locator("#fx tbody tr").nth(1).locator("input[type=checkbox]").check(); await p.waitForTimeout(300);
