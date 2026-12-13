@@ -155,19 +155,28 @@ def t_remote_play(c):
     to_rehearsal_stopped(c)
     if c.t.stats()["song"] == 255:
         return SKIP("no song loaded (an empty unit): load one, or run --fixture on the emulator")
-    c.t.remote_button("PLAY")
-    c.t.wait(1000)
-    p1 = c.t.stats()["playing"]
-    for _ in range(8):                                  # (1.0.1: a background clock left running: PLAY waits for the 1)
-        if p1:
-            break
-        c.t.wait(500)
+    guide = 0
+    for attempt in range(2):
+        c.t.remote_button("PLAY")
+        c.t.wait(1000)
         p1 = c.t.stats()["playing"]
+        for _ in range(8):                              # (1.0.1: a background clock left running: PLAY waits for the 1)
+            if p1:
+                break
+            c.t.wait(500)
+            p1 = c.t.stats()["playing"]
+        if p1 or attempt:
+            break
+        # (up to 1.3: the first-use welcome, open at every power-on of a unit as new, takes every button, the remote's
+        # too; HOME tapped closes it until the next power-on. From after 1.3 PLAY closes it and plays)
+        c.t.remote_button("HOME")
+        c.t.wait(500)
+        guide = 1
     c.t.remote_button("PLAY")
     c.t.wait(800)
     p0 = c.t.stats()["playing"]
     if p1 and not p0:
-        return PASS("plays and stops")
+        return PASS("plays and stops" + (" (the first-use welcome was open: closed with HOME)" if guide else ""))
     return FAIL("PLAY over MIDI: playing %d then %d. GLO > REMOTE 2: CONTROL ANY and the factory map?" % (p1, p0))
 
 

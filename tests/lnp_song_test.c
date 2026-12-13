@@ -3196,6 +3196,19 @@ int main(void)
             press(B_HOME);
             CHECK(!lnp_gd && (lnp_set.rsv[0] & (LNP_R0_MK | LNP_R0_GDONE)) == LNP_R0_MK, "GUIDE: HOME out, again at the "
                   "next power-on (%02x)", lnp_set.rsv[0]);
+            lnp_gd = 1;                                  /* (after 1.3, Jim 2026-12-13) PLAY: out as HOME, and it plays */
+            frames(2);
+            press(B_PLAY);
+            frames(4);
+            CHECK(!lnp_gd && (lnp_set.rsv[0] & (LNP_R0_MK | LNP_R0_GDONE)) == LNP_R0_MK && song.playing,
+                  "GUIDE: PLAY out (again at the next power-on), and it plays (%02x, playing %u)", lnp_set.rsv[0],
+                  song.playing);
+            press(B_PLAY);
+            frames(4);
+            if (song.playing) {                          /* (a background clock: the second PLAY waited for the 1) */
+                press(B_PLAY);
+                frames(4);
+            }
             lnp_gd = 1;
             frames(2);
             press(B_SAVE);

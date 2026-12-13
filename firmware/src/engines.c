@@ -49,6 +49,9 @@ static const int16_t *chip_trio_p(const track_t *t);
 #include "eng_ops4.c"           /* (LIVEnPERF after 1.2.3) OPS4: SLOOP's DIGITAL, its own number and sounds */
 #include "eng_wave.c"           /* (after 1.2.3) WAVE: wavetables and vector, our own tables */
 #include "eng_supersaw.c"       /* (after 1.2.3) SUPERSAW: seven saws a voice */
+#include "eng_la.c"             /* (after 1.3, lot B) LA: an attack over a sustain */
+#include "eng_reed.c"           /* (after 1.3) REED: accordion, bandoneon, harmonica */
+#include "eng_blade.c"          /* (after 1.3) BLADE: two layers a voice */
 
 typedef union {
     drw_part_t drawbar;                  /* eng_drawbar.c: the part's wheels, percussion and rotary (sloop-lab) */
@@ -56,6 +59,7 @@ typedef union {
     uint32_t phys[PHYS_ARENA / 4u];      /* eng_phys.c: two SYMP slots or three small ones */
     bbd_t bbd;                           /* (LIVEnPERF 1.1) eng_bbd.c: DCO's chorus, STRINGS' ensemble; TINE's tremolo */
     ssw_part_t supersaw;                 /* (after 1.2.3) eng_supersaw.c: each voice's seven phases */
+    reed_part_t reed;                    /* (after 1.3) eng_reed.c: each voice's four reeds, shake and air */
 } eng_arena_t;
 static eng_arena_t eng_arena[NPART] __attribute__((section(".pool")));
 static uint8_t eng_arena_own[NPART];            /* the engine + 1 whose state is in it, 0 = none */
@@ -134,11 +138,13 @@ static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_RETIRED, &EN
                                                     &ENG_RETIRED,
 #endif
                                                     &ENG_WAVE, &ENG_SUPERSAW,   /* 21, 22 (after 1.2.3) */
+                                                    &ENG_LA, &ENG_REED, &ENG_BLADE,   /* 23 .. 25 (after 1.3) */
 };
 _Static_assert(ENGI_FM6 == 9u, "ENGINES[ENGI_FM6] is FM6");
 _Static_assert(ENGI_DIGITAL == 1u && ENGI_CHIP == 3u && ENGI_SAMPLE == 4u && ENGI_TRIO == 6u && ENGI_GRAIN == 8u && ENGI_PHYS == 10u && ENGI_NOISE == 11u && ENGI_LADDER == 12u && ENGI_POLYMOD == 13u &&
                ENGI_DCO == 14u && ENGI_ACID == 15u && ENGI_STRINGS == 16u && ENGI_TINE == 17u && ENGI_CLAV == 18u &&
-               ENGI_OPS4 == 19u && ENGI_SLICE == 20u && ENGI_WAVE == 21u && ENGI_SUPERSAW == 22u, "ENGINES[] order");
+               ENGI_OPS4 == 19u && ENGI_SLICE == 20u && ENGI_WAVE == 21u && ENGI_SUPERSAW == 22u &&
+               ENGI_LA == 23u && ENGI_REED == 24u && ENGI_BLADE == 25u, "ENGINES[] order");
 
 /* (LIVEnPERF 1.1) the engine a retired one's sounds go to: DIGITAL FM6, TRIO CHIP, GRAIN SAMPLE (Jim 2026-12-11) */
 static uint32_t eng_live(uint32_t e)

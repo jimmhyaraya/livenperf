@@ -49,6 +49,9 @@ splash.c       the boot screen (LIVEnPERF's since 0.1; SLOOP's file name kept)
 eng_ops4.c     OPS4 (after 1.2.3): four-operator FM, SLOOP's DIGITAL (eng_digital.c, retired in 1.1) renamed
 eng_wave.c     WAVE (after 1.2.3): wavetables and a vector mode; its tables wave_tables.h (tools/gen_wavetables.py)
 eng_supersaw.c SUPERSAW (after 1.2.3): seven detuned saws a voice, the note's high-pass, the ladder
+eng_la.c       LA (after 1.3): a short attack over a synthesised sustain; its attacks la_attacks.h (tools/gen_la_attacks.py)
+eng_reed.c     REED (after 1.3): free reeds (accordion registers, bandoneon, harmonica), the bellows, the air
+eng_blade.c    BLADE (after 1.3): two layers a voice, the touch, layer II's swell
 lnp_smk.c      the SMK-37 Pro build only (BOARD_SMK37=1): the pads' colours (the tracks' notes and the scale),
                the hooks for the pads, faders and pressure (lnp_smk_leds, lnp_smk_poll); lnp.c includes it
 
@@ -449,6 +452,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   seven sounds after its INIT. The classic engines (own) get 49 sounds after their INITs (stored numbers stay).
   tests/regress.c MAXJ 1024 (and a guard); tests/ui_pages_test.c Program Change past the list by Bank Select (a byte
   no longer reaches past ~300 entries).
+- (after 1.3, Jim 2026-12-13: lot B) LA 23, REED 24 and BLADE 25 (own files), appended: core.h NENGINES 26,
+  engines.c ENGINES[] and the arena union (reed_part_t), params.c N_ENGNAME, icons.c engine_icon; ui.c BANK their
+  sounds at its end (Program Change from 512 on, after lot A's).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
