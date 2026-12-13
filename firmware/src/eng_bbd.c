@@ -33,7 +33,9 @@ static inline int32_t bbd_read(const bbd_t *b, uint32_t w, int32_t d8)   /* d8: 
  * KR-106, GPL-3.0, Karl LaRocca and David Mansfield): a centre delay of 3.30 ms; I a triangle at 0.514 Hz, +-2.13 ms;
  * II a triangle at 0.842 Hz, +-1.71 ms; I+II a sine at 7.85 Hz, +-0.236 ms; the two lines' LFOs in opposition, the wet
  * through a 2-pole low-pass at ~9.6 kHz, each side 0.43 dry + 0.63 wet. The 106 puts one line left and one right; a
- * part here is mono until its PAN, so it gets the two sides summed (the stereo width is not there). */
+ * part here is mono until its PAN, so it gets the two lines averaged (the stereo width is not there), +4.7 dB: their
+ * opposite sweeps cancel some of the top, and so a sound's level barely moves with CHOR on or off (the two sides
+ * summed, +6 dB, made a bass 3 dB louder with it on). */
 static void bbd_juno(bbd_t *b, int32_t *out, uint32_t n, uint32_t mode)
 {
     static const uint32_t INC[4] = {0, 50059u, 82002u, 764528u};   /* 2^32 / FS x Hz */
@@ -50,7 +52,7 @@ static void bbd_juno(bbd_t *b, int32_t *out, uint32_t n, uint32_t mode)
         wet = (bbd_read(b, w, center + m) + bbd_read(b, w, center - m)) >> 1;
         lp += ((wet - lp) >> 5) * 24445 >> 10;                     /* ~9.6 kHz, two poles */
         lp2 += ((lp - lp2) >> 5) * 24445 >> 10;
-        out[i] = ((x >> 6) * 28280 + (lp2 >> 6) * 41188) >> 9;    /* the two sides summed: 0.86 dry + 1.26 wet */
+        out[i] = ((x >> 6) * 24323 + (lp2 >> 6) * 35426) >> 9;    /* 0.74 dry + 1.08 wet: CHOR on about as loud as off */
         w++;
     }
     b->w = w;
