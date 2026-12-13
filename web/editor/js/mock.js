@@ -4,7 +4,7 @@
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
 import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js";
-import { LNP, OFF, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong } from "./format.js";
+import { LNP, OFF, PBANK, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong } from "./format.js";
 
 const NENG = 12, PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0)
 const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
@@ -41,7 +41,8 @@ export function demoObjects(board = 0, u2 = false) {
   objs.set(1, fill(220, 1));
   for (const id of [2, 3, 4, 5, 6, 7, 8, 32, 33, 34]) objs.set(id, new Uint8Array(0));
   objs.set(9, fill(1464, 9));
-  objs.set(50, new Uint8Array(32).fill(0xFF));                // (the LIBRARY favourites: none)
+  objs.set(50, new Uint8Array(32).fill(0xFF));
+  objs.set(51, new Uint8Array(0));                            // (0.9: the pattern bank, never written yet)                // (the LIBRARY favourites: none)
   if (u2) {                                                    // (1.0: USER 144/240, Core 2684590; three sounds to see: U01, U33, the last)
     const nb = board === 1 ? 10 : 6, last = nb * 24 - 1;
     const rec = (name, e) => { const r = new Uint8Array(160); r.set([0xA5, 2, e, PCOUNT]); for (let i = 0; i < name.length; i++) r[4 + i] = name.charCodeAt(i); return r; };
@@ -56,6 +57,18 @@ const printable = (b, o, n) => { let i = 0; for (; i < n && b[o + i]; i++) if (b
 // the firmware's structural checks (rc 2), contract 7a
 export function validObject(id, d) {
   const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  if (id === 51) {                             // (0.9) the pattern bank, as lnp_bk_pats_ok checks it
+    if (d.length !== PBANK.SIZE) return "pattern bank length";
+    for (let i = 0; i < PBANK.NPAT; i++) {
+      const o = i * PBANK.REC, n = d[o + 1];
+      if (!d[o]) continue;
+      if (d[o] !== PBANK.USED || !n || n > PBANK.EVN) return "pattern used/len";
+      let st = 0;
+      for (let j = 0; j < n; j++) { const e = d[o + PBANK.EV + j]; if (e > 127 && !(e & 63)) return "pattern event"; st += e < 128 ? 1 : e & 63; }
+      if (st > PBANK.STEPS) return "pattern steps";
+    }
+    return null;
+  }
   if (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS) {
     if (d.length !== LNP.BANK_SIZE) return "bank length";
     for (let i = 0; i < LNP.PER_BANK; i++) {
@@ -233,7 +246,7 @@ export function makeMockDevice(opts = {}) {
       case CMD.BK_PUT: {
         const op = r.b(), id = r.b(), ok = (rc) => reply(CMD.BK_PUT, [op, id, rc]);
         if (op === 0) {
-          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS) || ((id >= 1 && id <= 11 || id === 50 || (opts.u2 && id >= 52 && id < 62)) && !(opts.noIds || []).includes(id)))) { ok(5); return; }
+          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS) || ((id >= 1 && id <= 11 || id === 50 || id === 51 || (opts.u2 && id >= 52 && id < 62)) && !(opts.noIds || []).includes(id)))) { ok(5); return; }
           if (dev.show) { ok(6); return; }
           if (id >= 52 && id < 62 && !objs.has(id)) { ok(5); return; }
           const len = u35dec(r), crc = u35dec(r);

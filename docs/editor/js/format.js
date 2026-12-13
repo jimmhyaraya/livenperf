@@ -270,3 +270,21 @@ export function encodeSetobj(d) {
 }
 // a pedal code: 0..127 CC n, 0x81..0xFF NOTE 1..127, 0x80 OFF
 export const pedLabel = (c) => (c === LNP.PED_OFF ? "OFF" : c < 128 ? `CC ${c}` : `NOTE ${c - 128}`);
+
+// (0.9 firmware) the pattern bank, object 51 (lnp_song.c lnp_pbank_t): 24 patterns of up to 64 events / 128 steps that
+// a song's sound plays when its pref[] names one (1 + slot); then the song's own pat[] holds the first 16 (the unit's
+// fallback when the slot is cleared). After them the user grooves' headers and rows, kept as they are
+export const PBANK = { NPAT: 24, REC: 80, EV: 16, EVN: 64, STEPS: 128, USED: 0x50, SIZE: 3839 };
+export function decodePats(b) {
+  return Array.from({ length: PBANK.NPAT }, (_, i) => {
+    const o = i * PBANK.REC, used = b && b.length >= PBANK.SIZE && b[o] === PBANK.USED && b[o + 1] > 0 && b[o + 1] <= PBANK.EVN;
+    return used ? Array.from(b.subarray(o + PBANK.EV, o + PBANK.EV + b[o + 1])) : null;
+  });
+}
+// a copy of the bank with slot i holding ev (null / []: cleared); a unit without one (0 B): an empty bank made
+export function putPat(b, i, ev) {
+  const o = Uint8Array.from(b && b.length === PBANK.SIZE ? b : new Uint8Array(PBANK.SIZE)), r = i * PBANK.REC;
+  o.fill(0, r, r + PBANK.REC);
+  if (ev && ev.length) { o[r] = PBANK.USED; o[r + 1] = Math.min(ev.length, PBANK.EVN); o.set(ev.slice(0, PBANK.EVN), r + PBANK.EV); }
+  return o;
+}

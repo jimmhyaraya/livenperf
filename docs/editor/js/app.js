@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=e4162980";
-import { Store } from "./store.js?v=e4162980";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack } from "./format.js?v=e4162980";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=e4162980";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=e4162980";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=e4162980";
-import * as PT from "./transport.js?v=e4162980";
-import * as PG from "./patgrid.js?v=e4162980";
-import * as BK from "./backup.js?v=e4162980";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=e4162980";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=e4162980";
-import * as EX from "./examples.js?v=e4162980";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=e4162980";
-import { FM6 } from "./fm6.js?v=e4162980";
+import { STR } from "./i18n.js?v=9ab5b912";
+import { Store } from "./store.js?v=9ab5b912";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, decodePats, putPat } from "./format.js?v=9ab5b912";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=9ab5b912";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=9ab5b912";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=9ab5b912";
+import * as PT from "./transport.js?v=9ab5b912";
+import * as PG from "./patgrid.js?v=9ab5b912";
+import * as BK from "./backup.js?v=9ab5b912";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=9ab5b912";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=9ab5b912";
+import * as EX from "./examples.js?v=9ab5b912";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=9ab5b912";
+import { FM6 } from "./fm6.js?v=9ab5b912";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=e4162980";
-import { Community, NOTES_MAX } from "./community.js?v=e4162980";
+import { SoundEditor, groupsFor } from "./sound.js?v=9ab5b912";
+import { Community, NOTES_MAX } from "./community.js?v=9ab5b912";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.14.1";
+export const EDITOR_VERSION = "0.15.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -217,7 +217,7 @@ function newSong(k, from) {
     // its sounds: the selected song's (as the FM-1 does when a song is saved as another one); none: no sound stored, so
     // the FM-1 keeps what its tracks have when the song loads, and SAVE there stores them
     const src = cur != null && st.songs[cur] && st.songs[cur].used ? st.songs[cur] : null;
-    if (src) { s.snd = structuredClone(src.snd); s.pat = structuredClone(src.pat); s.np = src.np; }
+    if (src) { s.snd = structuredClone(src.snd); s.pat = structuredClone(src.pat); s.np = src.np; if (s.raw && src.raw) s.raw.set(src.raw.subarray(24, 24 + LNP.SND), 24); }
   }
   st.songs[k] = s;
   st.setobj.scn[k] = from ? structuredClone(st.setobj.scn[from.slot]) : st.setobj.scn[k].map((_, j) => defaultScene(j));
@@ -351,22 +351,25 @@ function soundsCard(s) {
     free >= 0 ? h("p", { class: "note" }, T("freeSlots", { n: s.snd.filter((d) => !d.kind).length })) : null,
     sed && sed.slot === s.slot ? soundEditor(s) : null);
 }
-// PAT: the notes the arpeggiator plays in MODE PAT (a note, a tie or a rest a step of RATE; up to 16 events, 64 steps),
-// kept with the song's sound; the unit plays them once the song is sent and loaded. (0.14, Jim: the old list of
-// chips was hard to use) a grid of steps to click or drag, a recording from any MIDI keyboard, the on-screen piano or
-// the computer's keys, and a preview in the browser (the notes and timing, not the sound: the unit cannot play a
-// pattern before it has it)
+// PAT patterns (Jim 2026-12-13): the unit's pattern bank (object 51, firmware 0.9+), P01..P24 of up to 64 events / 128
+// steps; a song's sound plays one when its ARP MODE is PAT (song pref[k] = 1 + slot, 0 none). Songs keep no patterns of
+// their own: the editor writes the chosen pattern's first 16 into the song's old pat[] only because units before Core's
+// next version read the bank only when that is not empty (lnp_pat_to); the next one ignores it.
+// The grid (0.14, Jim: the old list of chips was hard to use): click or drag on steps, record from any MIDI keyboard,
+// the on-screen piano or the computer's keys, and a preview in the browser (the notes and timing, not the sound)
 const patPrev = new PG.Preview();
-let patMidiOff = null;
+let patMidiOff = null, patRec = null;                    // patRec: the grid recording now (its state)
 const PAT_KEYS = "awsedftgyhujk";                         // (C..C, as on a piano: A W S E D F T G Y H U J K)
+const patSt = new Map();                                  // a grid's state by its key ("bank" / "snd"): rows, recording
 function patStop() {
   patPrev.stop();
   if (patMidiOff) { patMidiOff(); patMidiOff = null; }
   window.removeEventListener("keydown", patKeyDown);
-  if (sed && sed.pg) sed.pg.rec = false;
+  if (patRec) patRec.rec = false;
+  patRec = null;
 }
 function patKeyDown(e) {
-  const ps = sed && sed.pg;
+  const ps = patRec;
   if (!ps || !ps.rec || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   const c = e.key.toLowerCase(), i = PAT_KEYS.indexOf(c);
   if (i >= 0) { e.preventDefault(); ps.input(ps.kbd + i); }
@@ -375,20 +378,44 @@ function patKeyDown(e) {
   else if (c === "-" || c === "_") { e.preventDefault(); ps.tie(); }
   else if (c === "backspace") { e.preventDefault(); ps.undo(); }
 }
-function patEditor(s, k, d) {
-  const pat = (s.pat[k] = s.pat[k] || []);
-  const ps = sed.pg && sed.pg.k === k ? sed.pg : (sed.pg = { k, rec: false, cur: 0, step: 1, base: null, kbd: 60, msg: "", hist: [] });
+const patBankOk = () => !!(dev && st.pbankOn && !st.bad.has(51));
+const pLabel = (i) => "P" + String(i + 1).padStart(2, "0");
+const prefOf = (s, k) => (s.raw && k < LNP.SND ? s.raw[24 + k] : 0);
+function patUses(slot) {                                  // the songs' sounds that play bank slot: [{s, k}]
+  const out = [];
+  for (const s of st.songs) if (s && s.used && s.raw) for (let k = 0; k < LNP.SND; k++) if (s.raw[24 + k] === slot + 1) out.push({ s, k });
+  return out;
+}
+const patFree = () => { const b = decodePats(st.pbank); return b.findIndex((p, i) => !p && !patUses(i).length); };
+function patPoint(s, k, slot) {                           // song s's sound k plays bank slot (-1: none)
+  if (!s.raw || k >= LNP.SND) return;
+  s.raw[24 + k] = slot >= 0 ? slot + 1 : 0;
+  s.pat[k] = slot >= 0 ? (decodePats(st.pbank)[slot] || []).slice(0, LNP.ARP_PATN) : [];   // (units before Core's next version)
+}
+function patBankSave(slot, ev) {                          // the bank's slot now ev; the sounds that play it follow
+  st.pbank = putPat(st.pbank, slot, ev);
+  for (const u of patUses(slot)) u.s.pat[u.k] = ev.slice(0, LNP.ARP_PATN);
+  touched();
+  return true;
+}
+const usesText = (slot) => patUses(slot).map((u) => `S${String(u.s.slot + 1).padStart(2, "0")} ${u.s.name || ""} · ${T("soundN", { n: u.k + 1 })}`.trim());
+// the grid of one pattern: c = { key, get() its events, save(ev) (false: refused), opts() for the preview, rate }
+function patGrid(c) {
+  const ps = patSt.get(c.key) || { rec: false, cur: 0, step: 1, base: null, kbd: 60, msg: "", hist: [], id: null };
+  patSt.set(c.key, ps);
+  if (ps.id !== c.id) { if (patRec === ps) patStop(); Object.assign(ps, { id: c.id, base: null, msg: "", hist: [], cur: 0, rec: false }); }
+  const pat = c.get(), maxEv = PBANK.EVN;
   const g0 = PG.decode(pat), empty = !g0.len, view = empty ? PG.setLen(PG.clone(g0), 16) : g0;
-  const on = d.p[17] === AM_PAT, rateQ = sed.desc[18], rateName = rateQ && rateQ.names.length ? rateQ.names[d.p[18] - rateQ.min] : "1/16";
-  const opts = () => ({ bpm: s.bpm, rate: rateQ && rateQ.names.length ? rateQ.names[d.p[18] - rateQ.min] : "1/16", oct: d.p[19], gate: d.p[20] });
-  if (ps.base == null) ps.base = g0.notes.length ? Math.max(0, Math.min(103, Math.floor(Math.min(...g0.notes.map((x) => x.n)) / 12) * 12)) : 48;
-  const commit = (g) => {                                // the grid → the events: refused past 16 (the unit's limit)
+  if (ps.base == null) ps.base = g0.notes.length ? Math.max(0, Math.min(103, Math.round(((Math.min(...g0.notes.map((x) => x.n)) + Math.max(...g0.notes.map((x) => x.n))) / 2 - 12) / 12) * 12)) : 48;   // (its notes in the middle)
+  const save = (ev) => { if (!c.save(ev)) { render(); return false; } return true; };
+  const commit = (g) => {                                // the grid → the events: refused past 64 (the unit's limit)
     const ev = PG.encode(g);
-    if (ev.length > PG.MAX_EVENTS) { ps.msg = T("patTooMany"); render(); return false; }
-    pat.splice(0, pat.length, ...ev); ps.msg = ""; touched(); render(); return true;
+    if (ev.length > maxEv) { ps.msg = T("patTooMany64"); render(); return false; }
+    if (!save(ev)) return false;
+    ps.msg = ""; render(); return true;
   };
   // recording, one step at a time (as the unit's ARP > ARP PAT): each note on the marked step, then the next
-  const recPut = (f) => { const g = PG.decode(pat); ps.hist.push([pat.slice(), ps.cur]); if (!f(g) || !commit(g)) ps.hist.pop(); };
+  const recPut = (f) => { const g = PG.decode(c.get()); ps.hist.push([c.get(), ps.cur]); if (!f(g) || !commit(g)) ps.hist.pop(); };
   ps.input = (n) => {
     patPrev.hit(n);
     if (!ps.rec) return;
@@ -400,30 +427,30 @@ function patEditor(s, k, d) {
     if (!ps.rec || ps.cur >= PG.MAX_STEPS) return;
     recPut((g) => { const x = PG.noteAt(g, ps.cur - 1); if (!x) return false; PG.setLen(g, Math.max(g.len, ps.cur + 1)); PG.place(g, x.s, x.n, x.l + 1); ps.cur += 1; return true; });
   };
-  ps.undo = () => { const u = ps.hist.pop(); if (!u) return; pat.splice(0, pat.length, ...u[0]); ps.cur = u[1]; ps.msg = ""; touched(); render(); };
+  ps.undo = () => { const u = ps.hist.pop(); if (!u) return; save(u[0]); ps.cur = u[1]; ps.msg = ""; render(); };
   const recStart = async () => {
-    patPrev.stop();
-    ps.before = pat.slice(); ps.hist = []; ps.cur = 0; ps.rec = true; ps.msg = "";
-    pat.length = 0; touched();
+    patStop();
+    ps.before = c.get(); ps.hist = []; ps.cur = 0; ps.rec = true; ps.msg = "";
+    patRec = ps; save([]);
     window.addEventListener("keydown", patKeyDown);
-    if (!patMidiOff) patMidiOff = await PT.midiNotes((n) => { if (sed && sed.pg === ps) ps.input(n); });
+    if (!patMidiOff) patMidiOff = await PT.midiNotes((n) => { if (patRec === ps) ps.input(n); });
     render();
   };
-  const recEnd = (keep) => { if (!keep) pat.splice(0, pat.length, ...(ps.before || [])); patStop(); ps.rec = false; ps.hist = []; touched(); render(); };
+  const recEnd = (keep) => { if (!keep) save(ps.before || []); patStop(); ps.hist = []; render(); };
   // the grid: a row a note (two octaves from base, high on top), a column a step; click = a note there (one at a
   // time: it takes the step), drag right = longer, click its first step again = gone
   const rows = Array.from({ length: 25 }, (_, i) => ps.base + 24 - i).filter((n) => n >= 0 && n <= 127);
   const nn = (n) => NOTE[n % 12] + (Math.floor(n / 12) - 1), black = (n) => [1, 3, 6, 8, 10].includes(n % 12);
   const cells = new Map();                                 // "s,n" → its cell
   const paint = (g) => {
-    for (const [key, c] of cells) {
+    for (const [key, el] of cells) {
       const [sx, n] = key.split(",").map(Number), x = PG.noteAt(g, sx);
-      c.className = "pc" + (black(n) ? " bk" : "") + (sx % 4 === 0 ? " beat" : "") + (sx >= g.len ? " out" : "") + (sx < g.lead ? " lead" : "")
+      el.className = "pc" + (black(n) ? " bk" : "") + (sx % 4 === 0 ? " beat" : "") + (sx >= g.len ? " out" : "") + (sx < g.lead ? " lead" : "")
         + (x && x.n === n ? (x.s === sx ? " on st" : " on") : "") + (ps.rec && sx === ps.cur ? " cur" : "");
     }
   };
   let drag = null;
-  const at = (e) => { const c = document.elementFromPoint(e.clientX, e.clientY); return c && c.dataset && c.dataset.s != null ? [+c.dataset.s, +c.dataset.n] : null; };
+  const at = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.dataset && el.dataset.s != null ? [+el.dataset.s, +el.dataset.n] : null; };
   const down = (e) => {
     const p = at(e);
     if (!p || ps.rec || e.button > 0) return;
@@ -455,28 +482,27 @@ function patEditor(s, k, d) {
   const grid = h("div", { class: "pgrid", style: `grid-template-columns: 44px repeat(${cols}, var(--pc))`, onpointerdown: down },
     h("div", { class: "pl hd" }), Array.from({ length: cols }, (_, sx) => h("div", { class: "pn" + (sx % 4 === 0 ? " beat" : ""), "data-col": sx }, sx % 4 === 0 ? String(sx + 1) : "")),
     rows.flatMap((n) => [h("button", { class: "pl" + (black(n) ? " bk" : "") + (n % 12 === 0 ? " c" : ""), title: T("patHear"), onclick: () => ps.input(n) }, nn(n)),
-      ...Array.from({ length: cols }, (_, sx) => { const c = h("div", { "data-s": sx, "data-n": n }); cells.set(sx + "," + n, c); return c; })]));
+      ...Array.from({ length: cols }, (_, sx) => { const el = h("div", { "data-s": sx, "data-n": n }); cells.set(sx + "," + n, el); return el; })]));
   paint(view);
-  patPrev.onStep = (sx) => { grid.querySelectorAll(".ph").forEach((c) => c.classList.remove("ph")); if (sx >= 0) grid.querySelectorAll(`[data-s="${sx}"],[data-col="${sx}"]`).forEach((c) => c.classList.add("ph")); };
+  const onStep = (sx) => { grid.querySelectorAll(".ph").forEach((el) => el.classList.remove("ph")); if (sx >= 0) grid.querySelectorAll(`[data-s="${sx}"],[data-col="${sx}"]`).forEach((el) => el.classList.add("ph")); };
+  if (patPrev.playing && patPrev.key === c.key) patPrev.onStep = onStep;
   const outside = g0.notes.filter((x) => x.n < ps.base || x.n > ps.base + 24).length;
   const lens = [...new Set([4, 8, 12, 16, 24, 32, 48, 64, 96, 128, view.len])].sort((a, b) => a - b);
   const piano = h("div", { class: "piano" }, Array.from({ length: 25 }, (_, i) => ps.kbd + i).filter((n) => n <= 127).map((n) =>
     h("button", { class: black(n) ? "bk" : "", title: nn(n), onpointerdown: (e) => { e.preventDefault(); ps.input(n); } }, n % 12 === 0 ? nn(n) : "")));
-  return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, h("legend", {}, T("patTitle")),
-    on ? h("p", { class: "note" }, T("patOn", { r: rateName })) : h("p", { class: "note warn" }, T("patOff"), " ",
-      h("button", { class: "small primary", onclick: () => { d.p[17] = AM_PAT; sedLive(17, AM_PAT); render(); } }, T("patUse"))),
-    s.raw && s.raw[24 + k] ? h("p", { class: "note warn" }, T("patBank", { n: String(s.raw[24 + k]).padStart(2, "0") })) : null,
+  const playing = patPrev.playing && patPrev.key === c.key;
+  return [
     h("div", { class: "row patbar" },
-      h("button", { class: "small" + (patPrev.playing ? " primary" : ""), disabled: !pat.length, title: T("patPlayTip"),
-        onclick: () => { if (patPrev.playing) patPrev.stop(); else patPrev.start(() => pat, opts); render(); } }, patPrev.playing ? "■ " + T("patStop") : "▶ " + T("patPlay")),
+      h("button", { class: "small" + (playing ? " primary" : ""), disabled: !pat.length, title: T("patPlayTip"),
+        onclick: () => { if (playing) patPrev.stop(); else { patPrev.key = c.key; patPrev.onStep = onStep; patPrev.start(c.get, c.opts); } render(); } }, playing ? "■ " + T("patStop") : "▶ " + T("patPlay")),
       ps.rec ? null : h("button", { class: "small", title: T("patRecTip"), onclick: recStart }, "● " + T("patRec")),
       h("label", { class: "f" }, h("span", {}, T("patLen")), sel(lens.map((v) => [v, String(v)]), view.len, (v) => { const g = empty ? view : PG.decode(pat); commit(PG.setLen(g, v)); }, { disabled: ps.rec })),
       h("label", { class: "f" }, h("span", {}, T("patStepLen")), sel([1, 2, 3, 4, 6, 8, 16].map((v) => [v, String(v)]), ps.step, (v) => { ps.step = v; })),
       h("span", { class: "f" }, h("span", {}, T("patOct")), h("span", { class: "row tight" },
         h("button", { class: "small", title: T("patDown"), disabled: ps.base <= 0, onclick: () => { ps.base = Math.max(0, ps.base - 12); render(); } }, "▼"),
         h("button", { class: "small", title: T("patUp"), disabled: ps.base >= 103, onclick: () => { ps.base = Math.min(103, ps.base + 12); render(); } }, "▲"))),
-      ps.rec ? null : h("button", { class: "small", title: T("tipClearPat"), disabled: !pat.length, onclick: () => { pat.length = 0; patPrev.stop(); touched(); render(); } }, T("clear")),
-      h("span", { class: "note" }, T("patCount", { n: pat.length, s: PG.decode(pat).len }), " · ", T("patRate", { r: rateName }))),
+      ps.rec ? null : h("button", { class: "small", title: T("tipClearPat"), disabled: !pat.length, onclick: () => { save([]); patPrev.stop(); render(); } }, T("patEmptyIt")),
+      h("span", { class: "note" }, h("b", { class: pat.length >= maxEv ? "full" : "" }, T("patCount", { n: pat.length, m: maxEv, s: g0.len })), c.rate ? [" · ", T("patRate", { r: c.rate })] : null)),
     ps.rec ? h("div", { class: "patrec" },
       h("p", { class: "note" }, h("b", {}, "● " + T("patRecOn", { n: ps.cur + 1 })), " ", T("patRecHelp")),
       h("div", { class: "row" },
@@ -485,14 +511,72 @@ function patEditor(s, k, d) {
         h("button", { class: "small", disabled: !ps.hist.length, onclick: ps.undo }, T("patUndo") + " (⌫)"),
         h("button", { class: "small primary", onclick: () => recEnd(true) }, T("done")),
         h("button", { class: "small", onclick: () => recEnd(false) }, T("patCancel")))) : null,
-    ps.msg ? h("p", { class: "note warn" }, ps.msg) : null,
+    ps.msg ? h("p", { class: "patmsg" }, ps.msg) : pat.length >= maxEv ? h("p", { class: "patmsg" }, T("patFull64", { n: maxEv })) : null,
     outside ? h("p", { class: "note" }, T("patOutside", { n: outside })) : null,
     h("div", { class: "pscroll" }, grid),
     h("p", { class: "note" }, T(ps.rec ? "patPianoRec" : "patGridHelp")),
     h("div", { class: "row tight" },
       h("button", { class: "small", disabled: ps.kbd <= 0, onclick: () => { ps.kbd = Math.max(0, ps.kbd - 12); render(); } }, "◀ " + nn(Math.max(0, ps.kbd - 12))),
       piano,
-      h("button", { class: "small", disabled: ps.kbd >= 96, onclick: () => { ps.kbd = Math.min(108, ps.kbd + 12); render(); } }, nn(Math.min(108, ps.kbd + 12)) + " ▶")));
+      h("button", { class: "small", disabled: ps.kbd >= 96, onclick: () => { ps.kbd = Math.min(108, ps.kbd + 12); render(); } }, nn(Math.min(108, ps.kbd + 12)) + " ▶"))];
+}
+const patOpts = (s, d) => () => { const q = sed && sed.desc[18]; return { bpm: s ? s.bpm : 120, rate: q && q.names.length && d ? q.names[d.p[18] - q.min] : "1/16", oct: d ? d.p[19] : 1, gate: d ? d.p[20] : 96 }; };
+const patSummary = (ev) => { const g = PG.decode(ev); return T("patSum", { n: ev.length, s: g.len }); };
+// a song's sound: which bank pattern it plays (or none), and that pattern's grid right there
+function patEditor(s, k, d) {
+  const on = d.p[17] === AM_PAT, q = sed.desc[18], rateName = q && q.names.length ? q.names[d.p[18] - q.min] : "";
+  const head = [h("legend", {}, T("patTitle")),
+    on ? h("p", { class: "note" }, T("patOn", { r: rateName })) : h("p", { class: "note warn" }, T("patOff"), " ",
+      h("button", { class: "small primary", onclick: () => { d.p[17] = AM_PAT; sedLive(17, AM_PAT); render(); } }, T("patUse")))];
+  if (!patBankOk()) return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, head, h("p", { class: "note warn" }, T("patNoBank")));
+  if (k >= LNP.SND) return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, head, h("p", { class: "note" }, T("patRefSound")));
+  const bank = decodePats(st.pbank), pref = prefOf(s, k), slot = pref ? pref - 1 : -1;
+  const others = slot >= 0 ? patUses(slot).filter((u) => !(u.s === s && u.k === k)) : [];
+  const pick = (v) => { if (v === -2) { const f = patFree(); if (f < 0) { patSt.set("sndmsg", T("patBankFull")); render(); return; } patPoint(s, k, f); } else patPoint(s, k, v); touched(); render(); };
+  const copy = () => { const f = patFree(); if (f < 0) { patSt.set("sndmsg", T("patBankFull")); render(); return; } st.pbank = putPat(st.pbank, f, bank[slot] || []); patPoint(s, k, f); touched(); render(); };
+  const msg = patSt.get("sndmsg"); patSt.delete("sndmsg");
+  return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, head,
+    h("div", { class: "row" },
+      h("label", { class: "f" }, h("span", {}, T("patWhich")),
+        sel([[-1, T("patNone")], ...bank.map((p, i) => [i, pLabel(i) + (p ? " · " + patSummary(p) : " · " + T("patEmptySlot"))]), [-2, "+ " + T("patNew")]], slot, pick)),
+      slot >= 0 && others.length ? h("button", { class: "small", title: T("patCopyTip"), onclick: copy }, T("patCopyMine")) : null,
+      h("button", { class: "small ghost", onclick: () => { tab = "patterns"; patTab.sel = slot >= 0 ? slot : patTab.sel; render(); } }, T("patAll"))),
+    msg ? h("p", { class: "patmsg" }, msg) : null,
+    slot >= 0 && others.length ? h("p", { class: "note" }, T("patShared2", { p: pLabel(slot), c: others.length })) : null,
+    slot < 0 ? h("p", { class: "note" }, T("patNoneNote")) :
+      patGrid({ key: "snd", id: `${s.slot}:${k}:${slot}`, get: () => (decodePats(st.pbank)[slot] || []).slice(), save: (ev) => patBankSave(slot, ev), opts: patOpts(s, d), rate: rateName }));
+}
+// the Patterns tab: the bank P01..P24, which sounds play each, and the grid of the one picked
+const patTab = { sel: 0 };
+function patternsTab() {
+  const card = (title, ...body) => h("section", { class: "card" }, h("h2", {}, title), ...body);
+  if (!dev) return [card(T("patsTitle"), h("p", { class: "note" }, T("usersNeedsDevice")))];
+  if (!patBankOk()) return [card(T("patsTitle"), h("p", { class: "note warn" }, T("patNoBank")))];
+  const bank = decodePats(st.pbank), i0 = patTab.sel;
+  const clear = (i) => {
+    const u = patUses(i);
+    if (!confirm(u.length ? T("patClearUsedQ", { p: pLabel(i), c: u.length }) : T("patClearQ", { p: pLabel(i) }))) return;
+    st.pbank = putPat(st.pbank, i, null);
+    for (const x of u) patPoint(x.s, x.k, -1);
+    touched(); render();
+  };
+  const copy = (i) => { const f = patFree(); if (f < 0) { alert(T("patBankFull")); return; } st.pbank = putPat(st.pbank, f, bank[i]); patTab.sel = f; touched(); render(); };
+  const rows = bank.map((p, i) => {
+    const u = usesText(i);
+    return h("tr", { class: i === i0 ? "sel" : "" },
+      h("td", { class: "n" }, h("b", {}, pLabel(i))),
+      h("td", {}, p ? patSummary(p) : h("span", { class: "note" }, T("patEmptySlot"))),
+      h("td", { class: "note" }, u.length ? u.join(", ") : "—"),
+      h("td", { class: "r" },
+        h("button", { class: "small" + (i === i0 ? " primary" : ""), onclick: () => { patTab.sel = i; render(); } }, T(p ? "patEditBtn" : "patNew")),
+        p ? h("button", { class: "small", title: T("patCopyTip2"), onclick: () => copy(i) }, T("copy")) : null,
+        p || u.length ? h("button", { class: "small danger", title: T("patClearTip"), "aria-label": T("patClearTip"), onclick: () => clear(i) }, "✕") : null));
+  });
+  return [card(T("patsTitle"), h("p", { class: "note" }, T("patsNote")),
+      h("div", { class: "tablewrap" }, h("table", { class: "snd pats" }, h("tbody", {}, rows)))),
+    card(T("patEditing", { p: pLabel(i0) }), h("div", { class: "sed" }, h("fieldset", { class: "pg pat" },
+      usesText(i0).length ? h("p", { class: "note" }, T("patUsedBy", { u: usesText(i0).join(", ") })) : null,
+      patGrid({ key: "bank", id: i0, get: () => (decodePats(st.pbank)[i0] || []).slice(), save: (ev) => patBankSave(i0, ev), opts: patOpts(null, null), rate: "" }))))];
 }
 // the arpeggiator: MODE and RATE as buttons (the unit's own names), the rest as knobs; its pattern right after it
 function arpPanel(title, ids, ctl, d, s) {
@@ -1537,7 +1621,8 @@ function communityTab() {
 }
 
 function render() {
-  if (sed && (sed.slot !== cur || tab !== "set")) soundClose();   // (another song or page: the FM-1's track back)
+  if (sed && (sed.slot !== cur || tab !== "set")) soundClose();
+  if (patRec && !((tab === "patterns" && patSt.get("bank") === patRec) || (tab === "set" && sed && patSt.get("snd") === patRec))) patStop();   // (another page: the recording ends)   // (another song or page: the FM-1's track back)
   if (fx && fx.se && tab !== "users") sq(fxStop);              // (a DX7 voice heard: the track back when leaving Library)
   header();
   const m = $("main");
@@ -1546,6 +1631,7 @@ function render() {
   if (tab === "set") m.append(h("div", { class: "cols" }, h("div", { id: "lists" }, setlistCard(), libraryCard()), h("div", { id: "song" }, songCard())));
   else if (tab === "pedals") m.append(...pedalsTab());
   else if (tab === "grooves") m.append(...groovesTab());
+  else if (tab === "patterns") m.append(...patternsTab());
   else if (tab === "backup") m.append(...backupTab());
   else if (tab === "users") m.append(...libraryTab());
   else if (tab === "community") m.append(...communityTab());

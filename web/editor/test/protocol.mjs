@@ -174,7 +174,7 @@ await t("full backup: everything listed, back to another unit by groups; the set
   sa.songs[0].name = "OTRA"; await sa.send(A.rq);
   const f = fileOf(await BK.capture(A.rq, info));
   assert.equal(f.version, 2); assert.equal(f.kind, "full");
-  assert.deepEqual(f.objects.map((o) => o.id).sort((a, b) => a - b), [1, 6, 7, 8, 9, 32, 33, 34, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]);   // (no SLOOP projects 2-5: Jim, 1.0)
+  assert.deepEqual(f.objects.map((o) => o.id).sort((a, b) => a - b), [1, 6, 7, 8, 9, 32, 33, 34, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51]);   // (no SLOOP projects 2-5: Jim, 1.0)
   const m = BK.objectsOf(f), sum = BK.summary(m);
   assert.deepEqual(sum.filter((g) => g.on).map((g) => g.key), ["gSongs", "gSounds", "gSamples"]);
   const B = connect({ objects: new Map([...connect().dev.objs].map(([id, d]) => [id, id === 1 ? new Uint8Array(220).fill(9) : d])) });
