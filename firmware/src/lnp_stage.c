@@ -1615,7 +1615,7 @@ UI_SMALL static void lnp_gd_draw(void)                   /* (1.2.3, Jim) the FM-
     cv_blit(0, 0);
     cv_begin(240, 120, C_BLACK);
     lnp_gd_lines(LNP_GD_SMALL[0], 0, &FONT_S, 18, C_GRAY);
-    cv_text(120 - (int32_t)text_w(&FONT_S, "SAVE: PLAY   HOME: LATER") / 2, 84, &FONT_S, "SAVE: PLAY   HOME: LATER", C_AMB);
+    cv_text(120 - (int32_t)text_w(&FONT_S, "SAVE: GOT IT   HOME: LATER") / 2, 84, &FONT_S, "SAVE: GOT IT   HOME: LATER", C_AMB);
     cv_blit(0, 120);
 }
 #endif
@@ -1635,6 +1635,13 @@ UI_SMALL static void lnp_gd_input(uint32_t pressed, uint32_t home)
     uint32_t k;
     for (k = 0; k < NE; k++)                             /* (the knobs turned meanwhile: nothing) */
         panel_enc(k);
+    if (pressed & 1u << panel.btn[B_PLAY]) {             /* (after 1.3, Jim 2026-12-13) PLAY, the panel's or the remote's
+                                                          * (the SMK-37's SEQ PLAY): LATER, as HOME, and it plays */
+        lnp_gd_close(0);
+        if (!ft_owns_press())
+            transport_req = song.playing ? 2 : 1;
+        return;
+    }
     if (pressed & 1u << panel.btn[B_SAVE]) {
         if ((fm1_in.buttons >> panel.btn[B_HOME]) & 1u) {   /* HOME + SAVE: never again */
             lnp_gd_eat = 1;
