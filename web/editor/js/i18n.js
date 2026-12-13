@@ -668,3 +668,5 @@ Object.assign(STR.en, { tipUserKind: "Its kind (BASS, PAD, LEAD...): every sound
 Object.assign(STR.es, { tipUserKind: "Su tipo (BASS, PAD, LEAD...): todas las listas de sonidos filtran por él", userKindOk: "USER {n}: tipo guardado." });
 Object.assign(STR.en, { smpUsr2: "(USR2: up to {s} s.)" });
 Object.assign(STR.es, { smpUsr2: "(USR2: hasta {s} s.)" });
+Object.assign(STR.en, { transL: "TRANSPOSE / OCTAVE", semis: "st", octS: "oct", tipTrans: "How high or low this sound plays: semitones, or a whole octave with ±8va (the sound's TRANS)", tipOctDn: "One octave down", tipOctUp: "One octave up", tipSemiDn: "One semitone down", tipSemiUp: "One semitone up", tipTrans0: "Back to its own pitch" });
+Object.assign(STR.es, { transL: "TRANSPOSE / OCTAVA", semis: "st", octS: "oct", tipTrans: "Qué tan alto o bajo suena este sonido: semitonos, o una octava entera con ±8va (TRANS del sonido)", tipOctDn: "Una octava abajo", tipOctUp: "Una octava arriba", tipSemiDn: "Un semitono abajo", tipSemiUp: "Un semitono arriba", tipTrans0: "Volver a su altura propia" });

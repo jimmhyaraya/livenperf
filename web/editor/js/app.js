@@ -17,13 +17,14 @@ import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromNa
 import { FM6 } from "./fm6.js";
 import { parseJuno, junoParams, junoLabel } from "./juno.js";
 const SMP_SLOTS = SMP_P.SLOTS;
+const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
 import { SoundEditor, groupsFor } from "./sound.js";
 import * as VZ from "./viz.js";
 import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.21.3";
+export const EDITOR_VERSION = "0.21.4";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1027,6 +1028,18 @@ function soundEditor(s) {
     if (q.fmt === 8 && q.names.length) return h("label", { class: "f" }, h("span", {}, q.label), sel(q.names.map((n, i) => [q.min + i, n]), v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));
     return VZ.knob(q, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); });   // (0.19: knobs, the pictures follow them)
   };
+  // (0.21.4, Jim: "where do I set how high or low it plays") TRANSPOSE / OCTAVE at the top of every engine's sound:
+  // the sound's TRANS (28, semitones), with octave and semitone steps
+  const transCtl = () => {
+    const q = sed.desc[P_TRANS] || { min: -24, max: 24 }, v = d.p[P_TRANS] | 0;
+    const set = (x) => { x = Math.max(q.min, Math.min(q.max, x)); if (x === d.p[P_TRANS]) return; d.p[P_TRANS] = x; live(P_TRANS, x); render(); };
+    const oct = Math.trunc(v / 12), st0 = v - 12 * oct;
+    const txt = (v > 0 ? "+" : "") + v + " " + T("semis") + (v && !st0 ? ` (${oct > 0 ? "+" : ""}${oct} ${T("octS")})` : "");
+    const b = (label, dv, tip) => h("button", { class: "small", title: tip, disabled: v + dv < q.min || v + dv > q.max, onclick: () => set(v + dv) }, label);
+    return h("div", { class: "f trans", title: T("tipTrans") }, h("span", {}, T("transL")),
+      h("div", { class: "row" }, b("−8va", -12, T("tipOctDn")), b("−1", -1, T("tipSemiDn")), h("output", { class: "tval" }, txt), b("+1", 1, T("tipSemiUp")), b("+8va", 12, T("tipOctUp")),
+        v ? h("button", { class: "small ghost", title: T("tipTrans0"), onclick: () => set(0) }, "0") : null));
+  };
   // a group's values by the label the unit gives them (DESC), for the pictures
   const gOf = (ids) => (lb) => {
     for (const id of ids) {
@@ -1076,10 +1089,11 @@ function soundEditor(s) {
       h("label", { class: "f" }, h("span", {}, T("name")), h("input", { type: "text", maxLength: 8, value: d.name, oninput: (e) => { d.name = cleanName(e.target.value, 8); touched(); }, onchange: (e) => { e.target.value = d.name; renderLists(); } })),
       d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("engine")), sel(engineChoices(st.info, d.engine), d.engine, (e) => pick(e, 0))) : null,
       d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("preset")), sel(sed.names.list.map((n, i) => [i, n]), d.preset, (p) => pick(d.engine, p))) : null,
+      d.kind === 1 ? transCtl() : null,
       d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("playsOn")), sel([0, 1, 2].map((t) => [t, T("track", { n: t + 1 })]), sed.t, (t) => { const k = sed.k; sq(async () => { await soundClose1(); }); soundOpen(s, k, false, t); })) : null),
     groups.flatMap(([title, ids]) => {
       if (d.kind === 1 && ids[0] === 17) return arpPanel(title, ids, ctl, d, s);
-      const c = ids.flatMap((id) => ctl(id) || []);
+      const c = ids.filter((id) => !(d.kind === 1 && id === P_TRANS)).flatMap((id) => ctl(id) || []);   // (TRANS: at the top, transCtl)
       if (!c.length) return [];
       const vz = d.kind === 1 ? vizFor(ids) : [];
       return [h("fieldset", { class: "pg" + (vz.length ? " vzp" : "") }, h("legend", {}, title),

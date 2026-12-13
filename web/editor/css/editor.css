@@ -291,3 +291,6 @@ svg.vz .vfb { fill: none; stroke: var(--cat); stroke-width: 1.4; }
 svg.vz .vcar { fill: var(--amber); stroke: var(--amber); }
 svg.vz .vmod { fill: #1c1813; stroke: var(--cat); }
 svg.vz .vt.vcart { fill: #1a1206; font-weight: 600; }
+/* (0.21.4) TRANSPOSE / OCTAVE at the top of the sound */
+.sed .trans .row { gap: 4px; align-items: center; flex-wrap: nowrap; margin: 0; }
+.sed .trans .tval { min-width: 8.5em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
