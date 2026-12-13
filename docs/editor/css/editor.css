@@ -204,3 +204,11 @@ table.snd tr.ref td.n { color: var(--label); font-style: italic; }
 .spick .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .spick input[type=search] { min-width: 10em; flex: 1 1 10em; max-width: 18em; }
 .tablewrap.spl { max-height: 360px; overflow: auto; }
+
+/* (0.17) the FM6 flow: source -> bank -> sound -> song */
+.flow { display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; margin: 8px 0 10px; }
+.flow .box { flex: 1 1 150px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.flow .box b { color: var(--amber); font-size: .85em; letter-spacing: .04em; }
+.flow .box span { font-size: .85em; color: var(--label); }
+.flow .arr { align-self: center; color: var(--label); font-size: 1.3em; }
+@media (max-width: 600px) { .flow { flex-direction: column; } .flow .arr { transform: rotate(90deg); } }

@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=90ad7028";
-import { Store } from "./store.js?v=90ad7028";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=90ad7028";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=90ad7028";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=90ad7028";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=90ad7028";
-import * as PT from "./transport.js?v=90ad7028";
-import * as PG from "./patgrid.js?v=90ad7028";
-import * as BK from "./backup.js?v=90ad7028";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=90ad7028";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=90ad7028";
-import * as EX from "./examples.js?v=90ad7028";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=90ad7028";
-import { FM6 } from "./fm6.js?v=90ad7028";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=90ad7028";
+import { STR } from "./i18n.js?v=953da632";
+import { Store } from "./store.js?v=953da632";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=953da632";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=953da632";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=953da632";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=953da632";
+import * as PT from "./transport.js?v=953da632";
+import * as PG from "./patgrid.js?v=953da632";
+import * as BK from "./backup.js?v=953da632";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=953da632";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=953da632";
+import * as EX from "./examples.js?v=953da632";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=953da632";
+import { FM6 } from "./fm6.js?v=953da632";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=953da632";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=90ad7028";
-import { Community, NOTES_MAX } from "./community.js?v=90ad7028";
+import { SoundEditor, groupsFor } from "./sound.js?v=953da632";
+import { Community, NOTES_MAX } from "./community.js?v=953da632";
 import { COMMUNITY } from "./community-config.js";
 
 export const EDITOR_VERSION = "0.17.0";
@@ -1323,6 +1323,10 @@ function bUsers(k) {
   st.songs.forEach((s, j) => { if (s && s.used) s.snd.forEach((d, n) => { const np = s.np || st.info.pcount; if (d.kind === 1 && d.engine === eng && d.p[np - 1] === FM6_B0 + k) out.push(`${s.name || slotLabel(j)} ${n + 1}`); }); });
   return out;
 }
+// (0.17, Jim: "un gráfico que explique la relación") where a voice comes from and where it ends up
+const fm6Flow = () => h("div", { class: "flow", role: "img", "aria-label": T("flowAria") },
+  ...[["flow1", "flow1b"], ["flow2", "flow2b"], ["flow3", "flow3b"], ["flow4", "flow4b"]].flatMap(([a, b], i) =>
+    [i ? h("span", { class: "arr" }, "→") : null, h("div", { class: "box" }, h("b", {}, T(a)), h("span", {}, T(b)))]));
 // (0.17, Jim) a USER sound on FM6: the voice it plays, " · voice B3 E.PIANO 1" (F1-F8: the built-in ones)
 function fm6VoiceOf(r) {
   if (!st.info || r.engine !== st.info.engines.indexOf("FM6")) return "";
@@ -1430,6 +1434,7 @@ function fxCard() {
       x.on && x.to != null && used(x.to) ? h("span", { class: "note warn" }, " " + T("fm6Over")) : null),
     h("td", { class: "r" }, h("button", { class: "small", title: T("tipFm6Hear"), disabled: !dev || busy, onclick: () => fxListen(i) }, fx.on === i ? "♪ " + T("fm6Hearing") : T("fm6HearBtn")))));
   return h("section", { class: "card", id: "fx" }, h("h2", {}, T("fm6FromFile", { name: fx.file, n: fx.rows.length })),
+    h("p", { class: "note" }, T("fxIsSource")),
     !fxFree().length && !fx.rows.some((x) => x.on) ? h("p", { class: "note warn" }, T("fm6NoFree")) : null,
     h("p", { class: "note" }, fx.examples ? T("fm6ExNote", { n: fxFree().length + fx.rows.filter((x) => x.on && x.to != null).length }) : T("fm6PickNote")),
     warn.length ? h("p", { class: "note warn" }, warn.join(" ")) : null,
@@ -1504,6 +1509,7 @@ function libraryTab() {
         h("input", { type: "file", accept: ".syx,.SYX,.bin,application/octet-stream", hidden: true, disabled: busy, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) fm6Import(f); } })),
       h("button", { class: "small ghost", title: T("tipFm6Ex"), disabled: busy, onclick: fm6Examples }, T("fm6ExBtn")),
       h("button", { class: "small", title: T("tipFm6Export"), disabled: !fmUsed, onclick: () => download(FM6.bankSysex(lib.fm6.slots.map((pk) => (pk ? FM6.unpack(pk) : null))), "livenperf-fm6-bank.syx") }, T("fm6ExportBank"))),
+      fm6Flow(),
       h("p", { class: "note" }, T("fm6Note")),
       fmRows.length ? h("table", { class: "snd" }, h("tbody", {}, fmRows)) : h("p", { class: "note" }, T("fm6Empty")),
       h("p", { class: "note" }, T("fm6Free", { n: FM6.BANK_N - fmUsed }))),

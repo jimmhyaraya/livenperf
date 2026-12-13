@@ -1323,6 +1323,10 @@ function bUsers(k) {
   st.songs.forEach((s, j) => { if (s && s.used) s.snd.forEach((d, n) => { const np = s.np || st.info.pcount; if (d.kind === 1 && d.engine === eng && d.p[np - 1] === FM6_B0 + k) out.push(`${s.name || slotLabel(j)} ${n + 1}`); }); });
   return out;
 }
+// (0.17, Jim: "un gráfico que explique la relación") where a voice comes from and where it ends up
+const fm6Flow = () => h("div", { class: "flow", role: "img", "aria-label": T("flowAria") },
+  ...[["flow1", "flow1b"], ["flow2", "flow2b"], ["flow3", "flow3b"], ["flow4", "flow4b"]].flatMap(([a, b], i) =>
+    [i ? h("span", { class: "arr" }, "→") : null, h("div", { class: "box" }, h("b", {}, T(a)), h("span", {}, T(b)))]));
 // (0.17, Jim) a USER sound on FM6: the voice it plays, " · voice B3 E.PIANO 1" (F1-F8: the built-in ones)
 function fm6VoiceOf(r) {
   if (!st.info || r.engine !== st.info.engines.indexOf("FM6")) return "";
@@ -1430,6 +1434,7 @@ function fxCard() {
       x.on && x.to != null && used(x.to) ? h("span", { class: "note warn" }, " " + T("fm6Over")) : null),
     h("td", { class: "r" }, h("button", { class: "small", title: T("tipFm6Hear"), disabled: !dev || busy, onclick: () => fxListen(i) }, fx.on === i ? "♪ " + T("fm6Hearing") : T("fm6HearBtn")))));
   return h("section", { class: "card", id: "fx" }, h("h2", {}, T("fm6FromFile", { name: fx.file, n: fx.rows.length })),
+    h("p", { class: "note" }, T("fxIsSource")),
     !fxFree().length && !fx.rows.some((x) => x.on) ? h("p", { class: "note warn" }, T("fm6NoFree")) : null,
     h("p", { class: "note" }, fx.examples ? T("fm6ExNote", { n: fxFree().length + fx.rows.filter((x) => x.on && x.to != null).length }) : T("fm6PickNote")),
     warn.length ? h("p", { class: "note warn" }, warn.join(" ")) : null,
@@ -1504,6 +1509,7 @@ function libraryTab() {
         h("input", { type: "file", accept: ".syx,.SYX,.bin,application/octet-stream", hidden: true, disabled: busy, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) fm6Import(f); } })),
       h("button", { class: "small ghost", title: T("tipFm6Ex"), disabled: busy, onclick: fm6Examples }, T("fm6ExBtn")),
       h("button", { class: "small", title: T("tipFm6Export"), disabled: !fmUsed, onclick: () => download(FM6.bankSysex(lib.fm6.slots.map((pk) => (pk ? FM6.unpack(pk) : null))), "livenperf-fm6-bank.syx") }, T("fm6ExportBank"))),
+      fm6Flow(),
       h("p", { class: "note" }, T("fm6Note")),
       fmRows.length ? h("table", { class: "snd" }, h("tbody", {}, fmRows)) : h("p", { class: "note" }, T("fm6Empty")),
       h("p", { class: "note" }, T("fm6Free", { n: FM6.BANK_N - fmUsed }))),
