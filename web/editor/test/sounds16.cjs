@@ -28,7 +28,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   // choose a preset into ref 10 with the engine filter and the search
   await rows.nth(9).locator("button", { hasText: "Choose" }).click(); await p.waitForTimeout(1500);
   t(await p.locator(".spick").count() === 1, "the picker opens");
-  await p.selectOption(".spick select", { label: "FM6" }); await p.waitForTimeout(800);
+  await p.selectOption(".spick select >> nth=1", { label: "FM6" }); await p.waitForTimeout(800);
   const all = await p.locator(".spick table tr").count();
   t(all === 6 && /FM6/.test(await p.textContent(".spick table")), "FM6 only: " + all);
   await p.fill(".spick input[type=search]", "preset 2"); await p.waitForTimeout(300);
@@ -37,17 +37,18 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   t(/E6 PRESET 2/.test(await rowText(9)) && await p.locator(".spick").count() === 0, "10 = FM6 preset 2: " + await rowText(9));
   // USER into own slot 1
   await rows.nth(0).locator("button", { hasText: "Choose" }).click(); await p.waitForTimeout(2500);
-  await p.selectOption(".spick select", { label: "USER" }); await p.waitForTimeout(400);
+  await p.selectOption(".spick select >> nth=1", { label: "USER" }); await p.waitForTimeout(400);
   const u = p.locator(".spick table tr").first(); const un = (await u.locator("b").textContent()).trim();
-  await u.locator("button").click(); await p.waitForTimeout(400);
+  await u.locator("button", { hasText: "Use" }).click(); await p.waitForTimeout(400);
   t(new RegExp(un.slice(0, 8)).test(await rowText(0)) && /U\d\d/.test(await rowText(0)), "own 1 = USER " + un + ": " + await rowText(0));
   // a preset into own slot 2 (changed): it opens on the unit
   t(await rows.nth(1).locator("button", { hasText: /Replace|Choose/ }).count() === 0, "a used place has no Replace/Choose button (Jim): drag from the catalog");
   await p.locator('#sounds button:has-text("Presets & USER")').click(); await p.waitForTimeout(800);
-  await p.selectOption(".spick select", { label: "ANALOG" }); await p.waitForTimeout(800);
-  t(await p.locator(".spick table tr button").count() === 0, "the catalog: rows to drag, no Use buttons");
+  await p.selectOption(".spick select >> nth=1", { label: "ANALOG" }); await p.waitForTimeout(800);
+  t(await p.locator(".spick table tr button", { hasText: "Use" }).count() === 0 && await p.locator(".spick table tr button", { hasText: "Hear" }).count() > 0, "the catalog: rows to drag and to hear, no Use buttons");
+  const dn = (await p.locator(".spick table tr").nth(2).locator("b").textContent()).trim();
   await p.locator(".spick table tr").nth(2).dragTo(rows.nth(1)); await p.waitForTimeout(2000);
-  t(await p.locator(".sed").count() === 1 && /E0 PRESE/.test(await rowText(1)), "ANALOG preset 3 dragged onto own 2 (used: asked), open: " + await rowText(1));
+  t(await p.locator(".sed").count() === 1 && /E0 PRESE/.test(await rowText(1)) && (await p.locator(".sed select").nth(1).evaluate((e) => e.options[e.selectedIndex].text)) === dn, "ANALOG preset 3 dragged onto own 2 (used: asked), open: " + await rowText(1));
   await p.locator('.sed button:has-text("Done")').click(); await p.waitForTimeout(1500);
   // send and read back
   await p.locator("#bSend").click(); await p.waitForTimeout(4000);

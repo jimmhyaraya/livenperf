@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-3.0-only OR MIT
+// Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
+// LIVEnPERF editor: the sound panel's pictures and knobs (0.19, Jim 2026-12-13: "faltan pantallitas de gráficos").
+// Nothing here talks to the unit: the pictures are drawn from the values the panel holds, by the labels the unit gives
+// each parameter (DESC), so they follow any engine that names them the same (ATK DEC SUS REL, RATE WAVE PHS, CUT RES,
+// WAVE PW). They show the shape of a setting, not a measurement of the sound.
+
+const NS = "http://www.w3.org/2000/svg";
+const svg = (w, hgt, cls) => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", `0 0 ${w} ${hgt}`); s.setAttribute("class", cls || "vz"); s.setAttribute("aria-hidden", "true"); return s; };
+const f1 = (x) => Math.round(x * 10) / 10;
+const pts = (a) => a.map(([x, y], i) => (i ? "L" : "M") + f1(x) + " " + f1(y)).join(" ");
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+// a knob in place of a long slider: drag up/down (Shift: fine), the wheel, the arrow keys; double click = its default
+export function knob(q, v, onChange) {
+  const range = q.max - q.min, bip = q.min < 0;
+  const el = document.createElement("div");
+  el.className = "kn"; el.tabIndex = 0; el.setAttribute("role", "slider");
+  el.setAttribute("aria-label", q.label); el.setAttribute("aria-valuemin", q.min); el.setAttribute("aria-valuemax", q.max);
+  const s = svg(48, 48, "knv"), val = document.createElement("div"), lab = document.createElement("div");
+  val.className = "kval"; lab.className = "klab"; lab.textContent = q.label;
+  el.append(s, val, lab);
+  const A0 = 135, SW = 270, R = 19, C = 24;
+  const at = (deg) => { const r = (deg * Math.PI) / 180; return [C + R * Math.cos(r), C + R * Math.sin(r)]; };
+  const arc = (a, b) => { if (Math.abs(b - a) < 0.5) return ""; const [x0, y0] = at(Math.min(a, b)), [x1, y1] = at(Math.max(a, b)); return `M${f1(x0)} ${f1(y0)} A${R} ${R} 0 ${Math.abs(b - a) > 180 ? 1 : 0} 1 ${f1(x1)} ${f1(y1)}`; };
+  let cur = v;
+  const draw = () => {
+    const n = range ? (cur - q.min) / range : 0, a = A0 + SW * n, z = bip ? A0 + SW * ((0 - q.min) / range) : A0;
+    const [px, py] = at(a), [ix, iy] = [C + 8 * Math.cos((a * Math.PI) / 180), C + 8 * Math.sin((a * Math.PI) / 180)];
+    s.innerHTML = `<path class="kt" d="${arc(A0, A0 + SW)}"/><path class="ka" d="${arc(z, a)}"/><circle class="kb" cx="${C}" cy="${C}" r="13"/><path class="kp" d="M${f1(ix)} ${f1(iy)} L${f1(px)} ${f1(py)}"/>`;
+    val.textContent = cur + (q.unit ? " " + q.unit : "");
+    el.setAttribute("aria-valuenow", cur);
+  };
+  const set = (x) => { x = clamp(Math.round(x), q.min, q.max); if (x === cur) return; cur = x; draw(); onChange(x); };
+  let drag = null;
+  el.addEventListener("pointerdown", (e) => { if (e.button) return; el.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: cur }; el.classList.add("on"); el.focus(); e.preventDefault(); });
+  el.addEventListener("pointermove", (e) => { if (!drag) return; const k = e.shiftKey ? 600 : 160; set(drag.v + ((drag.y - e.clientY) * Math.max(range, 1)) / k); });
+  const up = () => { drag = null; el.classList.remove("on"); };
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  el.addEventListener("wheel", (e) => { e.preventDefault(); set(cur + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 1 : Math.max(1, Math.round(range / 64)))); }, { passive: false });
+  el.addEventListener("keydown", (e) => {
+    const st = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: Math.max(1, range / 10), PageDown: -Math.max(1, range / 10) }[e.key];
+    if (st) { e.preventDefault(); set(cur + st); } else if (e.key === "Home") set(q.min); else if (e.key === "End") set(q.max);
+  });
+  el.addEventListener("dblclick", () => set(q.def != null ? q.def : bip ? 0 : q.min));
+  draw();
+  return el;
+}
+
+// g(label) -> {v, n (0..1), b (-1..1 for a bipolar one, else n), name (a list's choice)} | null, from the panel's values
+const W = 260, H = 96;
+const frame = (s, inner, legend = "") => { s.innerHTML = `<rect class="vbg" x="0" y="0" width="${W}" height="${H}" rx="6"/>` + inner + legend; };
+const txt = (x, y, t, cls = "vt", anchor = "start") => `<text class="${cls}" x="${x}" y="${y}" text-anchor="${anchor}">${t}</text>`;
+const grid = (n) => Array.from({ length: n - 1 }, (_, i) => `<path class="vg" d="M${f1(((i + 1) * W) / n)} 6 V${H - 6}"/>`).join("");
+
+// the amp envelope: attack, decay to sustain, held, release; SHP bends the curves; FLT and PIT drawn as what they send
+export function envViz(g) {
+  const s = svg(W, H);
+  const draw = () => {
+    const A = g("ATK"), D = g("DEC"), S = g("SUS"), R = g("REL"), sh = g("SHP");
+    if (!A || !D || !R) { s.style.display = "none"; return; }
+    s.style.display = "";
+    const k = sh ? sh.b : 0, ex = Math.pow(2, -k * 1.6);          // (SHP: <0 slower start, >0 snappier)
+    const ta = 0.03 + A.n * 1.1, td = 0.03 + D.n * 1.1, th = 0.55, tr = 0.03 + R.n * 1.3, sus = S ? S.n : 1;
+    const tot = ta + td + th + tr, X = (t) => 8 + (t / tot) * (W - 16), top = 10, bot = H - 14, Y = (a) => bot - a * (bot - top);
+    const p = [];
+    for (let i = 0; i <= 24; i++) { const u = i / 24; p.push([X(u * ta), Y(Math.pow(u, ex))]); }
+    for (let i = 1; i <= 24; i++) { const u = i / 24; p.push([X(ta + u * td), Y(sus + (1 - sus) * Math.pow(1 - u, 1 / ex))]); }
+    p.push([X(ta + td + th), Y(sus)]);
+    for (let i = 1; i <= 24; i++) { const u = i / 24; p.push([X(ta + td + th + u * tr), Y(sus * Math.pow(1 - u, 1 / ex))]); }
+    const fill = pts(p) + ` L${f1(X(tot))} ${bot} L${f1(X(0))} ${bot} Z`;
+    let alt = "", leg = "";
+    const sends = [["FLT", "va", "→ FILTER"], ["PIT", "vb", "→ PITCH"]];
+    let ly = 12;
+    for (const [lb, cls, name] of sends) {
+      const x = g(lb);
+      if (!x || !x.b) continue;
+      const mid = (top + bot) / 2, amp = x.b * (bot - top) / 2;
+      alt += `<path class="${cls}" d="${pts(p.map(([px, py]) => [px, mid - ((bot - py) / (bot - top)) * amp]))}"/>`;
+      leg += txt(W - 8, ly, `${name} ${x.v > 0 ? "+" : ""}${x.v}`, "vt " + cls + "t", "end"); ly += 12;
+    }
+    const marks = [[ta, "A"], [ta + td, "D"], [ta + td + th, "S"], [tot, "R"]].map(([t, l]) => txt(X(t) - 3, H - 3, l, "vt dim", "end")).join("");
+    frame(s, grid(4) + `<path class="vf" d="${fill}"/><path class="vl" d="${pts(p)}"/>` + alt, marks + leg);
+  };
+  return { el: s, draw };
+}
+
+// an LFO: its wave over a few cycles as RATE sets them, PHS where it starts, FADE fading it in, POL uni or bipolar;
+// the bars right of it: how much goes to PIT, FLT, SHP and AMP
+const waveAt = (name, x, pw = 0.5, seed = 1) => {          // x in cycles -> -1..1
+  const ph = x - Math.floor(x), nm = (name || "SIN").toUpperCase();
+  if (/SQ|PUL|PLS/.test(nm)) return ph < pw ? 1 : -1;
+  if (/TRI/.test(nm)) return ph < 0.5 ? -1 + 4 * ph : 3 - 4 * ph;
+  if (/RSAW|DN|DOWN|RAMP ?D/.test(nm)) return 1 - 2 * ph;
+  if (/SAW|RAMP|UP/.test(nm)) return -1 + 2 * ph;
+  if (/S&H|S.H|SH|RND|RAND|SMP|STEP/.test(nm)) { const c = Math.floor(x) + seed * 97; return (((Math.sin(c * 12.9898) * 43758.5453) % 1) + 1) % 1 * 2 - 1; }
+  if (/NOI/.test(nm)) { return (((Math.sin(x * 7919.3 + seed) * 43758.5453) % 1) + 1) % 1 * 2 - 1; }
+  if (/EXP/.test(nm)) return Math.pow(ph, 3) * 2 - 1;
+  return Math.sin(2 * Math.PI * ph);
+};
+export function lfoViz(g) {
+  const s = svg(W, H);
+  const draw = () => {
+    const rate = g("RATE"), wv = g("WAVE");
+    if (!rate) { s.style.display = "none"; return; }
+    s.style.display = "";
+    const cyc = 0.75 + rate.n * 7.25, phs = g("PHS"), fade = g("FADE"), pol = g("POL"), uni = pol && /UNI/i.test(pol.name || "");
+    const x0 = 8, x1 = W - 58, top = 10, bot = H - 14, mid = uni ? bot : (top + bot) / 2, amp = uni ? bot - top : (bot - top) / 2;
+    const p = [];
+    const N = 160;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, fd = fade ? clamp(u / Math.max(0.02, fade.n * 0.9), 0, 1) : 1;
+      let y = waveAt(wv && wv.name, u * cyc + (phs ? phs.n : 0));
+      if (uni) y = (y + 1) / 2;
+      p.push([x0 + u * (x1 - x0), mid - y * amp * (fade && fade.n ? fd : 1)]);
+    }
+    const bars = ["PIT", "FLT", "SHP", "AMP"].map((lb, i) => {
+      const x = g(lb), bx = x1 + 10 + i * 12, c = (top + bot) / 2;
+      if (!x) return "";
+      const v = x.min < 0 ? x.b : x.n, hh = v * (bot - top) / (x.min < 0 ? 2 : 1), y0 = x.min < 0 ? c : bot;
+      return `<rect class="vbar0" x="${bx}" y="${top}" width="8" height="${bot - top}" rx="2"/>` +
+        (v ? `<rect class="vbar" x="${bx}" y="${f1(Math.min(y0, y0 - hh))}" width="8" height="${f1(Math.abs(hh))}" rx="2"/>` : "") + txt(bx + 4, H - 3, lb[0], "vt dim", "middle");
+    }).join("");
+    frame(s, `<path class="vg" d="M${x0} ${f1((top + bot) / 2)} H${x1}"/><path class="vl" d="${pts(p)}"/>` + bars,
+      txt(x0 + 2, 12, `${(wv && wv.name) || ""} · ${f1(cyc)}×`, "vt dim"));
+  };
+  return { el: s, draw };
+}
+
+// a filter: low pass with its peak (CUT, RES), log frequency; HP or BP when a choice beside it says so
+export function filterViz(g) {
+  const s = svg(W, H);
+  const draw = () => {
+    const cut = g("CUT") || g("CUTOFF") || g("FREQ"), res = g("RES") || g("RESO") || g("Q");
+    if (!cut) { s.style.display = "none"; return; }
+    s.style.display = "";
+    const type = (g("TYPE") || g("FTYP") || g("MODE") || {}).name || "", hp = /HP|HIGH/i.test(type), bp = /BP|BAND/i.test(type);
+    const fc = 20 * Math.pow(1000, cut.n), Q = 0.6 + (res ? res.n : 0) * 9, top = 8, bot = H - 14;
+    const db2y = (db) => top + ((18 - clamp(db, -36, 18)) / 54) * (bot - top);
+    const p = [];
+    for (let i = 0; i <= 120; i++) {
+      const f = 20 * Math.pow(1000, i / 120), x = f / fc, den = Math.sqrt((1 - x * x) ** 2 + (x / Q) ** 2);
+      const m = hp ? (x * x) / den : bp ? (x / Q) / den : 1 / den;
+      p.push([8 + (i / 120) * (W - 16), db2y(20 * Math.log10(Math.max(m, 1e-4)))]);
+    }
+    const fx = 8 + cut.n * (W - 16);
+    frame(s, [100, 1000, 10000].map((f) => { const x = 8 + (Math.log10(f / 20) / 3) * (W - 16); return `<path class="vg" d="M${f1(x)} 6 V${H - 14}"/>` + txt(x, H - 3, f >= 1000 ? f / 1000 + "k" : f, "vt dim", "middle"); }).join("") +
+      `<path class="vg" d="M8 ${f1(db2y(0))} H${W - 8}"/><path class="vf" d="${pts(p)} L${W - 8} ${bot} L8 ${bot} Z"/><path class="vl" d="${pts(p)}"/><path class="va" d="M${f1(fx)} 6 V${bot}"/>`,
+      txt(W - 8, 14, (hp ? "HP" : bp ? "BP" : "LP") + ` · CUT ${cut.v}` + (res ? ` · RES ${res.v}` : ""), "vt dim", "end"));
+  };
+  return { el: s, draw };
+}
+
+// an oscillator: two cycles of its WAVE (PW for a pulse; SYNC as a hard synced saw)
+const OSC = /SAW|SQ|PUL|PLS|TRI|SIN|NOI|SYNC|RAMP/i;
+export function oscViz(g) {
+  const s = svg(W, H);
+  const draw = () => {
+    const wv = g("WAVE") || g("WAV") || g("OSC") || g("SHAPE");
+    if (!wv || !OSC.test(wv.name || "")) { s.style.display = "none"; return; }
+    s.style.display = "";
+    const pw = g("PW") || g("DUTY") || g("PWM"), nm = wv.name.toUpperCase(), top = 12, bot = H - 12, mid = (top + bot) / 2, amp = (bot - top) / 2, p = [];
+    for (let i = 0; i <= 240; i++) {
+      const u = (i / 240) * 2;
+      const y = /SYNC/.test(nm) ? waveAt("SAW", (u % 1) * 2.6) : waveAt(nm, u, pw ? 0.05 + pw.n * 0.9 : 0.5, 3);
+      p.push([8 + (i / 240) * (W - 16), mid - y * amp]);
+    }
+    frame(s, `<path class="vg" d="M8 ${mid} H${W - 8}"/><path class="vl" d="${pts(p)}"/>`, txt(W - 8, 12, nm + (pw && /SQ|PUL|PLS/.test(nm) ? ` · PW ${pw.v}` : ""), "vt dim", "end"));
+  };
+  return { el: s, draw };
+}
+
+// the arpeggiator: the order it plays a C major chord in, over 16 steps (two octaves when OCT or RANGE asks for them)
+const ARP_CHORD = [0, 4, 7];
+function arpSeq(mode, oct) {
+  const up = []; for (let o = 0; o < oct; o++) for (const n of ARP_CHORD) up.push(n + 12 * o);
+  const dn = up.slice().reverse(), lo = up[0], hi = up[up.length - 1];
+  let rnd = 7; const r = () => (rnd = (rnd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const cyc = (a) => Array.from({ length: 16 }, (_, i) => a[i % a.length]);
+  switch (mode) {
+    case "UP": return cyc(up); case "DN": return cyc(dn);
+    case "UPDN": return cyc([...up, ...dn.slice(1, -1)]); case "DNUP": return cyc([...dn, ...up.slice(1, -1)]);
+    case "RND": return Array.from({ length: 16 }, () => up[Math.floor(r() * up.length)]);
+    case "ORD": return cyc([4, 0, 7].flatMap((n) => Array.from({ length: oct }, (_, o) => n + 12 * o)));
+    case "REPEAT": return cyc(up.flatMap((n) => [n, n]));
+    case "UP+8": return cyc(up.flatMap((n) => [n, n + 12]));
+    case "CONV": { const a = []; for (let i = 0, j = up.length - 1; i <= j; i++, j--) { a.push(up[i]); if (i !== j) a.push(up[j]); } return cyc(a); }
+    case "DIVG": { const a = [], m = Math.floor((up.length - 1) / 2); for (let d = 0; a.length < up.length; d++) { if (up[m - d] != null) a.push(up[m - d]); if (d && up[m + d] != null) a.push(up[m + d]); } return cyc(a); }
+    case "PINKY": return cyc(up.slice(0, -1).flatMap((n) => [n, hi]));
+    case "THUMB": return cyc(up.slice(1).flatMap((n) => [lo, n]));
+    case "WALK": { let i = 0; return Array.from({ length: 16 }, () => { const n = up[i]; i = clamp(i + (r() < 0.6 ? 1 : -1), 0, up.length - 1); return n; }); }
+    case "CHORD": return Array.from({ length: 16 }, (_, i) => (i % 2 ? null : "all"));
+    default: return null;
+  }
+}
+export function arpViz(g, modeName) {
+  const s = svg(W * 1.6, 70, "vz wide");
+  const draw = () => {
+    const mode = modeName(), o = g("OCT") || g("RANGE") || g("RNG"), oct = o ? clamp(Math.round(o.v) || 1, 1, 3) : 1;
+    const seq = arpSeq(mode, oct);
+    const w = W * 1.6;
+    if (!seq) { s.style.display = "none"; return; }
+    s.style.display = "";
+    const notes = []; for (let k = 0; k < oct; k++) for (const n of ARP_CHORD) notes.push(n + 12 * k);
+    const top = 8, bot = 62, cw = (w - 16) / 16, rows = notes.length, rh = (bot - top) / rows;
+    const yOf = (n) => bot - (notes.indexOf(n) + 0.5) * rh;
+    let cells = "";
+    for (let i = 0; i < 16; i++) {
+      const x = 8 + i * cw, n = seq[i];
+      cells += `<rect class="${i % 4 ? "vbar0" : "vbar0 beat"}" x="${f1(x + 1)}" y="${top}" width="${f1(cw - 2)}" height="${bot - top}" rx="2"/>`;
+      const list = n === "all" ? notes : n == null ? [] : [n];
+      for (const m of list) cells += `<rect class="vbar" x="${f1(x + 2)}" y="${f1(yOf(m) - rh / 2 + 1.5)}" width="${f1(cw - 4)}" height="${f1(rh - 3)}" rx="2"/>`;
+    }
+    s.innerHTML = `<rect class="vbg" x="0" y="0" width="${w}" height="70" rx="6"/>` + cells;
+  };
+  return { el: s, draw };
+}

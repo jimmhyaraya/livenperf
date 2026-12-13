@@ -658,3 +658,7 @@ Object.assign(STR.en, { dndMoved: "Sound {a} moved to place {b}; the tracks that
 Object.assign(STR.es, { dndMoved: "Sonido {a} movido al lugar {b}; las pistas que lo tocaban lo siguen. Enviar lo escribe." });
 Object.assign(STR.en, { catSnd: "Presets & USER…", tipCatSnd: "Every factory preset and USER sound: drag one onto a place of the song to put it there", catNote: "Drag a sound onto one of the song's places: an empty one takes it, a used one asks before it is replaced. The list stays open." });
 Object.assign(STR.es, { catSnd: "Presets y USER…", tipCatSnd: "Todos los presets de fábrica y sonidos USER: arrastra uno a un lugar de la canción para ponerlo ahí", catNote: "Arrastra un sonido a uno de los lugares de la canción: uno vacío lo toma, uno ocupado pregunta antes de reemplazarlo. La lista queda abierta." });
+Object.assign(STR.en, { arpPicT: "The order this mode plays a C major chord in, over 16 steps" });
+Object.assign(STR.es, { arpPicT: "El orden en que este modo toca un acorde de Do mayor, en 16 pasos" });
+Object.assign(STR.en, { kindF: "Kind of sound", allKinds: "All kinds", kindUnknown: "(no kind)", tipPickHear: "Hear it on the unit before choosing it (nothing is written)" });
+Object.assign(STR.es, { kindF: "Tipo de sonido", allKinds: "Todos los tipos", kindUnknown: "(sin tipo)", tipPickHear: "Escúchalo en el equipo antes de elegirlo (no se escribe nada)" });

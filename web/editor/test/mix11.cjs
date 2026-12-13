@@ -16,7 +16,12 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
     await p.click('button[data-tab="set"]'); await p.waitForTimeout(500);
     return p;
   };
-  const env = (p) => p.locator(".sed fieldset", { hasText: "ENV" }).or(p.locator(".sed fieldset").nth(2)).first().locator("input[type=range]").first();
+  // (0.19: knobs) the envelope's first knob: its value (aria-valuenow), set with the arrow keys
+  const env = (p) => {
+    const k = p.locator(".sed fieldset", { hasText: "ENV" }).or(p.locator(".sed fieldset").nth(2)).first().locator(".kn").first();
+    return { inputValue: () => k.getAttribute("aria-valuenow"),
+      fill: async (v) => { const cur = +(await k.getAttribute("aria-valuenow")); await k.focus(); for (let i = 0; i < Math.abs(+v - cur); i++) await k.press(+v > cur ? "ArrowUp" : "ArrowDown"); } };
+  };
   const open = async (p) => { await p.locator('#sounds button:has-text("Edit")').first().click(); await p.waitForTimeout(1500); };
   const done = async (p) => { await p.locator('.sed button:has-text("Done")').click(); await p.waitForTimeout(2500); };
   // 1.1: no parts (Jim 2026-12-11): no Parts card, the sounds say which track plays them

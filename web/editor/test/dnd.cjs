@@ -36,7 +36,7 @@ static const juno_x_t JUNO_X[1] = {
   t(await name(4) === n2, "the 2nd song's place 5 is it now");
   // the picker: a row dragged onto a place
   await rows.nth(12).locator("button", { hasText: "Choose" }).click(); await p.waitForTimeout(1500);
-  await p.selectOption(".spick select", { label: "FM6" }); await p.waitForTimeout(600);
+  await p.selectOption(".spick select >> nth=1", { label: "FM6" }); await p.waitForTimeout(600);
   await p.locator(".spick table tr").nth(3).dragTo(rows.nth(13)); await p.waitForTimeout(400);
   t(/E6 PRESET 4/.test(await rows.nth(13).textContent()), "picker row dragged onto 14: " + await rows.nth(13).textContent());
   t(!errs.length, "no page errors (demo) " + errs.join(" | "));
