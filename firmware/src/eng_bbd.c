@@ -14,7 +14,7 @@
 typedef struct {
     int16_t line[BBD_LEN];
     uint32_t w, ph[2];
-    int32_t lp, lp2;                     /* the BBD's top roll-off (lp2: the Juno chorus's second pole) */
+    int32_t lp, lp2, sp, sp2;            /* the BBD's top roll-off (lp2: the Juno chorus's second pole; sp, sp2: its side's) */
 } bbd_t;
 
 static inline int32_t mulq15l(int32_t a, int32_t b) { return (int32_t)(((int64_t)a * b) >> 15); }   /* (a part's sum) */
@@ -33,32 +33,66 @@ static inline int32_t bbd_read(const bbd_t *b, uint32_t w, int32_t d8)   /* d8: 
  * KR-106, GPL-3.0, Karl LaRocca and David Mansfield): a centre delay of 3.30 ms; I a triangle at 0.514 Hz, +-2.13 ms;
  * II a triangle at 0.842 Hz, +-1.71 ms; I+II a sine at 7.85 Hz, +-0.236 ms; the two lines' LFOs in opposition, the wet
  * through a 2-pole low-pass at ~9.6 kHz, each side 0.43 dry + 0.63 wet. The 106 puts one line left and one right; a
- * part here is mono until its PAN, so it gets the two lines averaged (the stereo width is not there), +4.7 dB: their
- * opposite sweeps cancel some of the top, and so a sound's level barely moves with CHOR on or off (the two sides
- * summed, +6 dB, made a bass 3 dB louder with it on). */
-static void bbd_juno(bbd_t *b, int32_t *out, uint32_t n, uint32_t mode)
+ * part's block is mono until its PAN: the two lines averaged go into it (+4.7 dB: their opposite sweeps cancel some of
+ * the top, and so a sound's level barely moves with CHOR on or off), their half difference into the part's side
+ * channel (bbd_side, Jim 2026-12-13: the chorus in stereo), which fx.c adds to the left and takes from the right after
+ * the part's LEVEL, MUTE and PAN (lnp_side_of, lnp_side_mix). A mono sum (the SMK's speaker, a mono cable) cancels the
+ * side: the mono chorus. */
+#define BBD_NSIDE 4u                                  /* NTRK */
+static int32_t bbd_side[BBD_NSIDE][CTL];
+static uint8_t bbd_side_on[BBD_NSIDE];               /* this block's side written (bbd_juno), read once (lnp_side_of) */
+static void bbd_juno(bbd_t *b, int32_t *out, uint32_t n, uint32_t mode, uint32_t ti)
 {
     static const uint32_t INC[4] = {0, 50059u, 82002u, 764528u};   /* 2^32 / FS x Hz */
     static const int32_t DEPTH[4] = {0, 24037, 19297, 2663};       /* samples, Q8 */
     const int32_t center = 37255;                                  /* 3.30 ms, Q8 */
     uint32_t i, w = b->w, ph = b->ph[0], inc = INC[mode & 3u];
-    int32_t dep = DEPTH[mode & 3u], lp = b->lp, lp2 = b->lp2;
+    int32_t dep = DEPTH[mode & 3u], lp = b->lp, lp2 = b->lp2, sp = b->sp, sp2 = b->sp2, *sd = bbd_side[ti % BBD_NSIDE];
     for (i = 0; i < n; i++) {
-        int32_t x = out[i], lfo, m, wet;
+        int32_t x = out[i], lfo, m, w0, w1;
         b->line[w & (BBD_LEN - 1u)] = (int16_t)clamp(x >> 3, -32768, 32767);
         ph += inc;
         lfo = (mode & 3u) == 3u ? osc_sine(ph) : osc_tri(ph);
         m = (lfo * dep) >> 15;
-        wet = (bbd_read(b, w, center + m) + bbd_read(b, w, center - m)) >> 1;
-        lp += ((wet - lp) >> 5) * 24445 >> 10;                     /* ~9.6 kHz, two poles */
+        w0 = bbd_read(b, w, center + m);                           /* the left line */
+        w1 = bbd_read(b, w, center - m);                           /* the right line, its LFO in opposition */
+        lp += ((((w0 + w1) >> 1) - lp) >> 5) * 24445 >> 10;       /* ~9.6 kHz, two poles (the lines' mean) */
         lp2 += ((lp - lp2) >> 5) * 24445 >> 10;
+        sp += ((((w0 - w1) >> 1) - sp) >> 5) * 24445 >> 10;       /* (and their half difference) */
+        sp2 += ((sp - sp2) >> 5) * 24445 >> 10;
         out[i] = ((x >> 6) * 24323 + (lp2 >> 6) * 35426) >> 9;    /* 0.74 dry + 1.08 wet: CHOR on about as loud as off */
+        sd[i] = ((sp2 >> 6) * 35426) >> 9;
         w++;
     }
+    bbd_side_on[ti % BBD_NSIDE] = 1;
     b->w = w;
     b->ph[0] = ph;
     b->lp = lp;
     b->lp2 = lp2;
+    b->sp = sp;
+    b->sp2 = sp2;
+}
+/* fx.c mix_part_run: the part's side channel for this block, or 0 (none written, or the part runs it through what is
+ * mono: DIST, the INSERT, the SLICER, its FILTER, which would leave the side unprocessed: then the mono chorus) */
+static const int32_t *lnp_side_of(const track_t *t)
+{
+    uint32_t ti = (uint32_t)(t - trk) % BBD_NSIDE;
+    const int16_t *p = t->p;
+    if (!bbd_side_on[ti])
+        return 0;
+    bbd_side_on[ti] = 0;
+    if (t->engine != ENGI_DCO || p[P_DIST] || p[P_ITYPE] || t->ins_run || p[P_SLCR] || p[P_TFLT])
+        return 0;
+    return bbd_side[ti];
+}
+/* one sample of it, as the part's: the LEVEL lv (Q12), the MUTE / duck g (Q12 once under 32767), the PAN's gl / gr */
+static inline void lnp_side_mix(int32_t *l, int32_t *r, int32_t s, int32_t lv, int32_t g, int32_t gl, int32_t gr)
+{
+    s = MULQ12R(s, lv, 2);
+    if (g < 32767)
+        s = MULQ12R(s, g, 4);
+    *l += (s * (gl >> 4) + 128) >> 8;
+    *r -= (s * (gr >> 4) + 128) >> 8;
 }
 /* depth 0..127, speed 0..127 (the slow sweep 0.3 .. 1.2 Hz; the fast one 10 x it) */
 static void bbd_ensemble(bbd_t *b, int32_t *out, uint32_t n, int32_t depth, int32_t speed)

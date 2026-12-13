@@ -1,16 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* TINE (LIVEnPERF 1.1, Jim 2026-12-11: the classic engines): the electric pianos. A struck tine (RHOD) or reed (WURL):
+/* TINE (LIVEnPERF 1.1, Jim 2026-12-11: the classic engines): the electric pianos. A struck tine (TINE) or reed (REED):
  * the fundamental, a short metallic partial over it (the strike's bell, its own decay), the pickup's nonlinearity
- * driven by how hard the note is played (BARK: the growl of a hard strike; RHOD's pickup off-centre adds the even
- * harmonics, WURL's reed is symmetric), a tone control and the amp's TREMOLO on the part (engine_t.post).
- *   MODE  RHOD, WURL
+ * driven by how hard the note is played (BARK: the growl of a hard strike; the tine's pickup off-centre adds the even
+ * harmonics, the reed is symmetric), a tone control and the amp's TREMOLO on the part (engine_t.post).
+ *   MODE  TINE, REED (1.1 named them after the brands: renamed after 1.2.3, Jim's rule)
  *   BELL  the strike partial's level; DEC its decay (20 .. 600 ms)
- *   BARK  the pickup's drive at full velocity; PICK the pickup's offset (RHOD: 0 centred, 127 far)
+ *   BARK  the pickup's drive at full velocity; PICK the pickup's offset (TINE: 0 centred, 127 far)
  *   TONE  brightness; TREM the tremolo's depth; RATE its speed (1 .. 10 Hz)
  * Voice: ph[0] the tine, ph[1] the partial; s[0] the partial's envelope (Q15), s[1] the DC blocker, s[2] the tone.
  * The part's tremolo phase: its engine arena. */
-static const char *const N_TINE_M[] = {"RHOD", "WURL"};
+static const char *const N_TINE_M[] = {"TINE", "REED"};
 
 static void tine_note_on(track_t *t, voice_t *v)
 {

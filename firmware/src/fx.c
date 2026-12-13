@@ -754,6 +754,7 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
             if (djf_block(f, t->p[P_TFLT], &fc, tflt_reso()))
                 tflt_run(f, &fc, b, n, 0);
         }
+        const int32_t *sd = lnp_side_of(t);             /* LIVEnPERF (after 1.2.3): the part's side (eng_bbd.c: DCO's chorus) */
         int32_t lvl0, dl, gl0, dgl, gr0, dgr;          /* (2.7) LEVEL (and a new sound's trim) and PAN glide (drums.c
                                                          * mix_glide), ramped sample by sample inside the block */
         if (!t->mix_on)
@@ -783,6 +784,8 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
             mx->l[i] += (x * (gl >> 4) + 128) >> 8;     /* (x may pass 2^19: PAN's Q12 to Q8, exact at rest: 64 a step;
                                                          * #4: x >> 4 floored the part to 16 LSB) */
             mx->r[i] += (x * (gr >> 4) + 128) >> 8;
+            if (sd)                                     /* LIVEnPERF: + left, - right, as the part's level and pan */
+                lnp_side_mix(&mx->l[i], &mx->r[i], sd[i], lv, g, gl, gr);
         }
         t->peak = pk;
     }

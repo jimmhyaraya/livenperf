@@ -14,8 +14,8 @@
  *         KYBD, as Jr-106's default); RES its resonance, the 106's curve (self-oscillates from ~120)
  *   CHOR  OFF, I, II, I+II
  * The VCF: the KR-106's 4-pole TPT cascade with its feedback solved with no delay, through the BA662's tanh; the VCA:
- * the ADSR through the 106's measured curve (dco_amp); its chorus (juno_chorus.c) as eng_bbd.c bbd_juno, mono. Not taken
- * from Jr-106: the Juno-60 mode, GATE, the KYBD slider, the chorus's stereo (fx.c) and its changes to voice.c
+ * the ADSR through the 106's measured curve (dco_amp); its chorus (juno_chorus.c) as eng_bbd.c bbd_juno, stereo by the part's side channel. Not
+ * taken from Jr-106: the Juno-60 mode, GATE, the KYBD slider, its fx.c chorus and its changes to voice.c
  * (m->cutoff here is LIVEnPERF's, also in slider steps).
  * Voice state (Jr-106's): s[0] s[1] s[4] s[5] the 4 integrators, s[6] the HPF (s[3] its remainder), s[2] the noise,
  * ph[1] the sub, ph[2] the FREQ slider's glide. */
@@ -162,7 +162,7 @@ static void dco_post(track_t *t, int32_t *out, uint32_t n)
 {
     uint32_t mode = (uint32_t)t->p[P_E7] & 3u;
     if (mode)
-        bbd_juno((bbd_t *)eng_arena_of(t, ENGI_DCO), out, n, mode);   /* (the arena's bbd; the 106's chorus) */
+        bbd_juno((bbd_t *)eng_arena_of(t, ENGI_DCO), out, n, mode, (uint32_t)(t - trk));   /* (the arena's bbd; the 106's chorus) */
 }
 
 static void dco_spread(track_t *t, voice_t *v, uint32_t r)
