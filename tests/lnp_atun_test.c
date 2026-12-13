@@ -526,6 +526,24 @@ int main(void)
     lnp_set_save();
     lnp_show = 0;
 
+    {   /* (1.4.1) a favourite USER sound past slot 255: fav_list took slot & 0xFF (U301 listed as U45, or left out) */
+        static up_rec_t r;
+        uint32_t u = 0, b[FAV_N], n, i;
+        while (u < UP_SLOTS && !up_used(u))
+            u++;
+        CHECK(u < UP_SLOTS, "a USER sound to copy (%u)", (unsigned)u);
+        up_get(u, &r);
+        CHECK(up_put(300u, &r, up_kind(u)) == 0 && up_used(300u), "USER sound into U301");
+        for (i = 0; i < FAV_N; i++)
+            fav[i] = FAV_NONE;
+        fav[0] = (uint16_t)(FAV_USER | 300u);
+        n = fav_list(b);
+        CHECK(n == 1u && b[0] == bank_n + up_rank(300u), "FAV U301: listed as U301 (%u, %u)", (unsigned)n,
+              (unsigned)(n ? b[0] : 0u));
+        fav[0] = FAV_NONE;
+        up_put(300u, 0, 0);
+    }
+
     printf("lnp_atun: %s (%d failures)\n", fails ? "FAIL" : "ok", fails);
     return fails != 0;
 }

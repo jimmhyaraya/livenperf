@@ -471,6 +471,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   driver's net keeps 0xF4000..0xFDFFF for the update loader only (FL_LDR_NET, loader.c). eng_sample.c: LNP_SMP_SLOTS 2,
   SMP_USER_OFF(1) 0xEB000, SMP_USER_LEN(1) 76 KiB, and on the SMK the data's CRC checked in smp_user_scan (a return to stock overwrites part of
   the slots). storage.c: a comment. tests/smk_flash_test.c, tests/smk_ldr_net_test.c (new).
+- (1.4.1) ui.c fav_list: a USER favourite's slot read with 15 bits (& 0x7FFF, as lnp_bk.c), not 8: past U256 (1.4)
+  it listed another sound or none. tests/lnp_atun_test.c.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

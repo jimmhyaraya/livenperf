@@ -941,9 +941,9 @@ UI_SMALL static uint32_t fav_list(uint32_t *b)                /* the favourites 
         if (f == FAV_NONE)
             continue;
         if (f & FAV_USER) {
-            if (!up_used(f & 0xFFu))
+            if (!up_used(f & 0x7FFFu))                     /* (LIVEnPERF 1.4.1: slots past 255) */
                 continue;
-            b[n++] = bank_n + up_rank(f & 0xFFu);
+            b[n++] = bank_n + up_rank(f & 0x7FFFu);
         } else if (f < NBANK && bank_pos[f] != BANK_NONE) {   /* (1.1: a GONE one, its sound now) */
             b[n++] = bank_pos[f];
         }
