@@ -230,3 +230,24 @@ section.card.cat h2 { color: var(--cat); }
 tr.drag, li.drag { opacity: .5; }
 .dropok, tr.dropok td { outline: 2px dashed var(--cat); outline-offset: -2px; background: #15292b !important; }
 section.card.dropok { outline: 2px dashed var(--cat); }
+
+/* (0.18) USER places to save into */
+.tablewrap.ugrid { max-height: 300px; overflow: auto; }
+div.ugridin { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 5px; }
+.ubox { display: flex; flex-direction: column; align-items: flex-start; padding: 5px 7px; font-size: 12px; white-space: normal; text-align: left; }
+.ubox b { font-size: 11px; color: var(--label); }
+.ubox.free { opacity: .65; border-style: dashed; }
+
+.tablewrap.cmsrc { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin: 6px 0; }
+.cmgrp { margin-bottom: 6px; } .cmgrp > b { font-size: 12px; color: var(--label); }
+.cmgrp .chks { display: flex; flex-wrap: wrap; gap: 2px 14px; } .cmgrp label.chk { display: inline-flex; gap: 6px; font-size: .9em; }
+
+/* the catalog beside the song's places (0.18) */
+div.sndcat { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 30%); gap: 12px; align-items: start; }
+div.sndcat > section.spick { position: sticky; top: 64px; margin-top: 0; }
+div.sndcat > section.spick .tablewrap.spl { max-height: calc(100vh - 220px); }
+div.sndcat > section.spick .row { flex-wrap: wrap; }
+@media (max-width: 900px) { div.sndcat { grid-template-columns: 1fr; } div.sndcat > section.spick { position: static; } }
+tr.under > td { padding: 0 0 8px; }
+div.sndcat > table.snd td:nth-child(2), div.sndcat > table.snd td:nth-child(3) { white-space: nowrap; }
+div.sndcat > table.snd td.r { white-space: normal; }

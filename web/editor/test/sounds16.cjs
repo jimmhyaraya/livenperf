@@ -8,11 +8,11 @@ let n = 0;
 const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
 (async () => {
   const b = await chromium.launch(), errs = [];
-  const p = await b.newPage(); p.on("pageerror", (e) => errs.push(e.message));
+  const p = await b.newPage({ viewport: { width: 1400, height: 4000 } }); p.on("pageerror", (e) => errs.push(e.message));
   p.on("dialog", (d) => d.accept());
   await p.goto("http://localhost:8766/editor/?demo&fw=1.1"); await p.waitForTimeout(1500);
   await p.click('button[data-tab="set"]'); await p.waitForTimeout(800);
-  const rows = p.locator("#sounds table.snd").first().locator("tr");
+  const rows = p.locator("#sounds table.snd").first().locator(":scope > tbody > tr:not(.under)");
   const rowText = async (k) => (await rows.nth(k).textContent()).replace(/\s+/g, " ");
   t(await rows.count() === 16, "16 rows: " + await rows.count());
   t(!/1\.1/.test(await p.textContent("#sounds p.note")), "the note names no version");
@@ -42,10 +42,12 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   await u.locator("button").click(); await p.waitForTimeout(400);
   t(new RegExp(un.slice(0, 8)).test(await rowText(0)) && /U\d\d/.test(await rowText(0)), "own 1 = USER " + un + ": " + await rowText(0));
   // a preset into own slot 2 (changed): it opens on the unit
-  await rows.nth(1).locator("button", { hasText: "Replace" }).click(); await p.waitForTimeout(800);
+  t(await rows.nth(1).locator("button", { hasText: /Replace|Choose/ }).count() === 0, "a used place has no Replace/Choose button (Jim): drag from the catalog");
+  await p.locator('#sounds button:has-text("Presets & USER")').click(); await p.waitForTimeout(800);
   await p.selectOption(".spick select", { label: "ANALOG" }); await p.waitForTimeout(800);
-  await p.locator(".spick table tr").nth(2).locator("button").click(); await p.waitForTimeout(2000);
-  t(await p.locator(".sed").count() === 1 && /E0 PRESE/.test(await rowText(1)), "own 2 = ANALOG preset 3, open: " + await rowText(1));
+  t(await p.locator(".spick table tr button").count() === 0, "the catalog: rows to drag, no Use buttons");
+  await p.locator(".spick table tr").nth(2).dragTo(rows.nth(1)); await p.waitForTimeout(2000);
+  t(await p.locator(".sed").count() === 1 && /E0 PRESE/.test(await rowText(1)), "ANALOG preset 3 dragged onto own 2 (used: asked), open: " + await rowText(1));
   await p.locator('.sed button:has-text("Done")').click(); await p.waitForTimeout(1500);
   // send and read back
   await p.locator("#bSend").click(); await p.waitForTimeout(4000);

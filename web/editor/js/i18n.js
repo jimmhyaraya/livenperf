@@ -567,7 +567,7 @@ Object.assign(STR.es, {
   tipCmDelete: "Borra este sonido de la comunidad.", cmDeleteQ: "¿Borrar \"{name}\" de la comunidad?", cmDeleted: "Borrado.",
 });
 Object.assign(STR.en, {
-  soundsNote16: "A song has 16 sounds. 1-7 are its own: Edit shapes one while you hear it on the unit (the song keeps its level, pan and arp; the rest comes from its preset or USER sound). 8-16 play a factory preset or a USER sound as it is. Hear plays one on the unit without sending anything; Choose / Replace picks another from PRESETS or USER. Send writes the song with its sounds.",
+  soundsNote16: "A song has 16 sounds. 1-7 are its own: Edit shapes one while you hear it on the unit (the song keeps its level, pan and arp; the rest comes from its preset or USER sound). 8-16 play a factory preset or a USER sound as it is. Hear plays one on the unit without sending anything. To change one, open Presets & USER and drag a sound onto its place (Choose… fills an empty one); drag a place onto another to move it. Send writes the song with its sounds.",
   chooseSnd: "Choose…", changeSnd: "Replace…", tipChooseSnd: "Pick another preset or USER sound for this place", ownSnd: "own sound", refSnd: "preset or USER, as it is",
   srcPreset: "preset", allEngines: "All engines", searchSnd: "Search by name", takeSnd: "Use", pickFor: "Sound {n}", close: "Close",
   pickOwnNote: "A preset opens on the unit as this sound, so you hear it: press Done to keep it. A USER sound is taken at once.",
@@ -575,7 +575,7 @@ Object.assign(STR.en, {
   loadingNames: "Reading the names from the unit…", noMatch: "No sound matches.", closeSoundFirst: "Press Done on the open sound first.",
 });
 Object.assign(STR.es, {
-  soundsNote16: "Una canción tiene 16 sonidos. Los 1-7 son propios: Editar les da forma mientras los escuchas en el equipo (la canción guarda su nivel, paneo y arpegio; el resto viene de su preset o sonido USER). Los 8-16 tocan un preset de fábrica o un sonido USER tal como está. Escuchar lo toca en el equipo sin enviar nada; Elegir / Reemplazar pone otro de PRESETS o USER. Enviar guarda la canción con sus sonidos.",
+  soundsNote16: "Una canción tiene 16 sonidos. Los 1-7 son propios: Editar les da forma mientras los escuchas en el equipo (la canción guarda su nivel, paneo y arpegio; el resto viene de su preset o sonido USER). Los 8-16 tocan un preset de fábrica o un sonido USER tal como está. Escuchar lo toca en el equipo sin enviar nada. Para cambiar uno, abre Presets y USER y arrastra un sonido a su lugar (Elegir… llena uno vacío); arrastra un lugar sobre otro para moverlo. Enviar guarda la canción con sus sonidos.",
   chooseSnd: "Elegir…", changeSnd: "Reemplazar…", tipChooseSnd: "Elegir otro preset o sonido USER para este lugar", ownSnd: "sonido propio", refSnd: "preset o USER, tal cual",
   srcPreset: "preset", allEngines: "Todos los motores", searchSnd: "Buscar por nombre", takeSnd: "Usar", pickFor: "Sonido {n}", close: "Cerrar",
   pickOwnNote: "Un preset se abre en el equipo como este sonido, para que lo escuches: presiona Listo para quedártelo. Un sonido USER se toma al tiro.",
@@ -631,7 +631,7 @@ Object.assign(STR.es, { junoTickShown: "Marcar los que se ven", tipJunoTickShown
 Object.assign(STR.en, { jk_init: "INIT (blank)", jk_winds: "Woodwinds", jk_synth: "Synth, funk, wah" });
 Object.assign(STR.es, { jk_init: "INIT (en blanco)", jk_winds: "Maderas", jk_synth: "Sinte, funk, wah" });
 Object.assign(STR.en, {
-  dndTipPlace: "Drag it onto another place (Alt: swap), or onto a song of the lists to put it in the same place there",
+  dndTipPlace: "Drag it onto another place to move it, its tracks with it (Alt: swap, Ctrl/Cmd: copy), or onto a song of the lists to copy it into the same place there",
   dndTipPick: "Drag it onto one of the song's places", dndTipVoice: "Drag it onto a B place of the FM6 bank", dndTipJuno: "Drag it onto the USER list (the first free place) or onto a USER sound to replace it",
   dndDropVoice: "drop a voice here", dndReplaceQ: "Replace sound {n} of {name}?", dndCopied: "Sound {a} copied to place {b} of {name}. Send writes it.", dndSwapped: "Places {a} and {b} swapped. Send writes it.",
   dndNoRef: "That song keeps only 7 sounds (saved by an older LIVEnPERF): places 8-16 are not there.", dndDrumsRef: "The drums go only in places 1-7.", dndDrumsHas: "{name} has its drums already.",
@@ -639,7 +639,7 @@ Object.assign(STR.en, {
   dndNoUser: "{u} is not on the unit (read the USER sounds again).", dndUserFull: "No free USER place: drop it onto a USER sound to replace it.", dndUserQ: "Replace {u} {name} with {j}?",
 });
 Object.assign(STR.es, {
-  dndTipPlace: "Arrástralo a otro lugar (Alt: intercambiar) o a una canción de las listas para ponerlo en el mismo lugar allá",
+  dndTipPlace: "Arrástralo a otro lugar para moverlo, con sus pistas (Alt: intercambiar, Ctrl/Cmd: copiar), o a una canción de las listas para copiarlo en el mismo lugar allá",
   dndTipPick: "Arrástralo a uno de los lugares de la canción", dndTipVoice: "Arrástrala a un lugar B del banco FM6", dndTipJuno: "Arrástralo a la lista USER (primer lugar libre) o sobre un sonido USER para reemplazarlo",
   dndDropVoice: "suelta una voz aquí", dndReplaceQ: "¿Reemplazar el sonido {n} de {name}?", dndCopied: "Sonido {a} copiado al lugar {b} de {name}. Enviar lo escribe.", dndSwapped: "Lugares {a} y {b} intercambiados. Enviar lo escribe.",
   dndNoRef: "Esa canción guarda solo 7 sonidos (guardada por un LIVEnPERF anterior): no tiene los lugares 8-16.", dndDrumsRef: "La batería va solo en los lugares 1-7.", dndDrumsHas: "{name} ya tiene batería.",
@@ -648,4 +648,13 @@ Object.assign(STR.es, {
 });
 Object.assign(STR.en, { tipPlaceHear: "Play this sound on the unit (a track borrowed, given back on Stop); nothing is sent", srcWas: "was {e} #{n}, the unit plays this now", retiredEng: "(retired: the unit converts it)" });
 Object.assign(STR.es, { tipPlaceHear: "Tocar este sonido en el equipo (usa una pista y la devuelve al detener); no se envía nada", srcWas: "era {e} #{n}, el equipo toca este ahora", retiredEng: "(retirado: el equipo lo convierte)" });
+Object.assign(STR.en, { ugTitle: "Save sound {n} {name} as USER: where?", ugNote: "Click a USER place (or drag one of this song's sounds onto it). A used place asks before it is replaced.", ugFree: "{u}: free", ugReplace: "{u}: {name} (replace)" });
+Object.assign(STR.es, { ugTitle: "Guardar el sonido {n} {name} como USER: ¿dónde?", ugNote: "Haz clic en un lugar USER (o arrastra ahí uno de los sonidos de esta canción). Si el lugar está ocupado, pregunta antes de reemplazarlo.", ugFree: "{u}: libre", ugReplace: "{u}: {name} (reemplazar)" });
+Object.assign(STR.en, { cmShareN: "Share {n} sound(s)", cmNSounds: "{n} sounds" });
+Object.assign(STR.es, { cmShareN: "Compartir {n} sonido(s)", cmNSounds: "{n} sonidos" });
 
+
+Object.assign(STR.en, { dndMoved: "Sound {a} moved to place {b}; the tracks that played it follow it. Send writes it." });
+Object.assign(STR.es, { dndMoved: "Sonido {a} movido al lugar {b}; las pistas que lo tocaban lo siguen. Enviar lo escribe." });
+Object.assign(STR.en, { catSnd: "Presets & USER…", tipCatSnd: "Every factory preset and USER sound: drag one onto a place of the song to put it there", catNote: "Drag a sound onto one of the song's places: an empty one takes it, a used one asks before it is replaced. The list stays open." });
+Object.assign(STR.es, { catSnd: "Presets y USER…", tipCatSnd: "Todos los presets de fábrica y sonidos USER: arrastra uno a un lugar de la canción para ponerlo ahí", catNote: "Arrastra un sonido a uno de los lugares de la canción: uno vacío lo toma, uno ocupado pregunta antes de reemplazarlo. La lista queda abierta." });

@@ -19,19 +19,21 @@ static const juno_x_t JUNO_X[1] = {
   let p = await b.newPage({ viewport: { width: 1400, height: 1000 } }); p.on("pageerror", (e) => errs.push(e.message)); p.on("dialog", (d) => d.accept());
   await p.goto("http://localhost:8766/editor/?demo&fw=1.1"); await p.waitForTimeout(1500);
   await p.click('button[data-tab="set"]'); await p.waitForTimeout(1500);
-  const rows = p.locator("#sounds table.snd").first().locator("tr");
+  const rows = p.locator("#sounds table.snd").first().locator(":scope > tbody > tr:not(.under)");
   const name = async (k) => (await rows.nth(k).locator("td").nth(1).textContent()).trim();
   const n1 = await name(0), n2 = await name(1);
+  const use2 = (await rows.nth(1).locator("td").nth(3).textContent()).trim();
   await rows.nth(1).dragTo(rows.nth(4)); await p.waitForTimeout(400);
-  t(await name(4) === n2 && await name(1) === n2, `own 2 dragged onto empty 5: copied (${await name(4)})`);
+  t(await name(4) === n2 && /empty/.test(await name(1)) && (await rows.nth(4).locator("td").nth(3).textContent()).trim() === use2 && /moved to place 5/.test(await p.textContent("#msg")),
+    `own 2 dragged onto empty 5 in the same song: moved, its tracks with it (${await name(4)}, ${use2})`);
   await rows.nth(0).dragTo(rows.nth(10)); await p.waitForTimeout(800);
   t(/preset|PRESET|#/.test((await rows.nth(10).textContent())) && /8-16 play the preset/.test(await p.textContent("#msg")), "own 1 onto 11: a reference to its preset, said: " + await rows.nth(10).textContent());
   // onto another song of the setlist: the same place there
   const li = p.locator("#lists ol li").nth(1);
-  await rows.nth(1).dragTo(li); await p.waitForTimeout(400);
-  t(/copied to place 2/.test(await p.textContent("#msg")), "place 2 dropped on the 2nd song of the set: " + await p.textContent("#msg"));
+  await rows.nth(4).dragTo(li); await p.waitForTimeout(400);
+  t(/copied to place 5/.test(await p.textContent("#msg")) && await name(4) === n2, "place 5 dropped on the 2nd song of the set: a copy, " + await p.textContent("#msg"));
   await li.click(); await p.waitForTimeout(600);
-  t(await name(1) === n2, "the 2nd song's place 2 is it now");
+  t(await name(4) === n2, "the 2nd song's place 5 is it now");
   // the picker: a row dragged onto a place
   await rows.nth(12).locator("button", { hasText: "Choose" }).click(); await p.waitForTimeout(1500);
   await p.selectOption(".spick select", { label: "FM6" }); await p.waitForTimeout(600);
