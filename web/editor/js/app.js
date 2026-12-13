@@ -9,6 +9,7 @@ import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 import * as PT from "./transport.js";
 import * as PG from "./patgrid.js";
 import * as BK from "./backup.js";
+import { USER_KINDS } from "./soundfile.js";
 import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js";
 import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js";
 import * as EX from "./examples.js";
@@ -22,7 +23,7 @@ import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.19.1";
+export const EDITOR_VERSION = "0.20.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -665,7 +666,7 @@ function soundPicker(s) {
   if (dev && !users && !busy) readUsers();
   const pn = pnOf(), q = pick.q.trim().toUpperCase(), all = [];
   if (pick.eng === "all" || pick.eng === "user")
-    (users && users.recs ? users.recs : []).forEach((u, i) => { if (u) all.push({ user: i, name: u.name, eng: engineLabel(st.info, u.engine) + fm6VoiceOf(u), src: uLabel(i), kind: u.cat || "" }); });
+    (users && users.recs ? users.recs : []).forEach((u, i) => { if (u) all.push({ user: i, name: u.name, eng: engineLabel(st.info, u.engine) + fm6VoiceOf(u), src: uLabel(i), kind: u.kind ? USER_KINDS[u.kind - 1] : "" }); });
   for (const [e, en] of choices) {
     if (pick.eng !== "all" && pick.eng !== e) continue;
     (pn.map.get(e) || []).forEach((n, p) => { if (n) all.push({ e, p, name: n, eng: en, src: T("srcPreset"), kind: kindOfPreset(e, n) || "" }); });
@@ -1376,7 +1377,7 @@ async function readUsers() {
   if (!dev || busy) return;
   busy = true; header();
   try {
-    const items = await bkList(dev.rq), raw = [], lay = userLayout(items);   // (1.0: USER 144/240 in banks 52..)
+    const items = await bkList(dev.rq), raw = [], lay = userLayout(items, dev.id && dev.id.version ? dev.id.version >= 567140 : null);   // (1.0: USER 144/240 in banks 52..)
     for (const id of lay.ids) { const it = items.find((x) => x.id === id); raw.push(it && it.len ? await bkRead(dev.rq, it) : new Uint8Array(0)); }
     users = { lay, raw, recs: decodeUsers(lay, raw), sel: new Set() };
     lib = { smp: await readSampleSlots(), fm6: await readFm6() };
@@ -1413,6 +1414,10 @@ async function writeUsers(recs2, okKey, vars) {
   if (!dev || busy || !users || users.err) return false;
   busy = true; header();
   try {
+    if (users.lay.unsure) {                                  // (1.4: every bank empty, the layout found by writing one)
+      const lay = await BK.userLayoutOf(dev.rq, await bkList(dev.rq));
+      users.lay = lay; users.raw = lay.ids.map(() => new Uint8Array(0));
+    }
     const { ids, per } = users.lay;
     for (let b = 0; b < ids.length; b++) {
       const part = recs2.slice(b * per, b * per + per).map((r, i) => (r === users.recs[b * per + i] ? undefined : r));
@@ -1454,7 +1459,8 @@ async function songSoundToUser(s, k, slot = null, update = false) {   // (slot: 
   const name = update && users.recs[i] ? users.recs[i].name : prompt(T("toUserName", { n: i + 1 }), upName(d.name || engName(d)));
   if (name == null) return;
   const recs2 = users.recs.slice();
-  recs2[i] = { engine: d.engine, np: st.info.pcount, name: upName(name), p: mapByCount(d.p, np, st.info.pcount), seq: null };
+  const kn = update && users.recs[i] ? users.recs[i].kind : d.user && users.recs[d.user - 1] ? users.recs[d.user - 1].kind : USER_KINDS.indexOf(kindOfPreset(d.engine, facName(d.engine, d.preset) || (sed && sed.d === d && sed.names ? sed.names.list[d.preset] : "")) || "") + 1;
+  recs2[i] = { engine: d.engine, np: st.info.pcount, name: upName(name), p: mapByCount(d.p, np, st.info.pcount), seq: null, kind: kn || 0 };
   return (await writeUsers(recs2, "toUserOk", { n: i + 1, name: upName(name) })) ? i : null;
 }
 // a long write (a sample, the FM6 bank), the device's refusals said; then the library read again
@@ -1694,7 +1700,7 @@ function junoWrite() {
     let def;
     try { def = await engDefaults("DCO"); } catch (e) { sayErr(e); return; }
     const eng = st.info.engines.indexOf("DCO"), np = st.info.pcount, recs2 = users.recs.slice();
-    pick.slice(0, free.length).forEach((r, k) => { recs2[free[k]] = { engine: eng, np, name: upName(r.j.name), p: junoParams(r.j, def, np), seq: null }; });
+    pick.slice(0, free.length).forEach((r, k) => { recs2[free[k]] = { engine: eng, np, name: upName(r.j.name), p: junoParams(r.j, def, np), seq: null, kind: JUNO_TO_KIND[junoKind(r.j.name)] || 0 }; });
     if (await writeUsers(recs2, "junoOk", { n: Math.min(pick.length, free.length), first: uLabel(free[0]), last: uLabel(free[Math.min(pick.length, free.length) - 1]) })) jx = null;
     render();
   });
@@ -1710,7 +1716,7 @@ function junoTo(i, slot) {
     let def;
     try { def = await engDefaults("DCO"); } catch (e) { sayErr(e); return; }
     const recs2 = users.recs.slice(), np = st.info.pcount;
-    recs2[slot] = { engine: st.info.engines.indexOf("DCO"), np, name: upName(r.j.name), p: junoParams(r.j, def, np), seq: null };
+    recs2[slot] = { engine: st.info.engines.indexOf("DCO"), np, name: upName(r.j.name), p: junoParams(r.j, def, np), seq: null, kind: JUNO_TO_KIND[junoKind(r.j.name)] || 0 };
     await writeUsers(recs2, "junoOk", { n: 1, first: uLabel(slot), last: uLabel(slot) });
     render();
   });
@@ -1724,6 +1730,7 @@ const JUNO_KINDS = [["init", /^\s*init\b/i], ["brass", /brass|horn|trump|tromb|s
   ["pluck", /pluck|guitar|harp|pizz|koto|banjo|sitar|lute|strum/i],
   ["fx", /fx|effect|noise|wind|laser|zap|bird|sci|drum|perc|tom|snare|kick|helicopter|thunder|storm|blizzard|rocket|ufo|planet|lunar|martian|vulcan|surge|cavern|frog|cat\b|surf|gong|timpani|shaker|clap|thud|taps|going up/i],
   ["synth", /funk|wah|reson|chorus|squonk|chop|chord|phase|pwm|repeat|sustain|rise|myster|popcorn|wave/i]];
+const JUNO_TO_KIND = { bass: 1, keys: 2, pad: 4, strings: 4, lead: 5, brass: 5, winds: 5, pluck: 6, fx: 8 };   // (1.4: USER's kind, 1..8 BASS..FX)
 const junoKind = (name) => { const k = JUNO_KINDS.find(([, re]) => re.test(name)); return k ? k[0] : "other"; };
 async function junoStop() {
   if (!jx || !jx.se) return;

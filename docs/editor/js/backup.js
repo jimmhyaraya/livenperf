@@ -7,12 +7,13 @@
 //   6, 7 the user preset banks          8 the FM6 patch bank           9 the SYN drum kits
 //   32..34 the sample slots USR1..3     40 the setlist                 41..49 the song banks
 //   51 the pattern and groove bank (0.9: 24 patterns of 80 B, 8 grooves; 0 B while there is none: then not written back)
-//   52..61 (1.0) the USER banks: 24 x 160 B (52..57 FM-1, 52..61 SMK-37); 6 / 7 then empty and refused (soundfile.js UP2)
+//   52..61 (1.0) the USER banks: 24 x 160 B (52..57 FM-1, 52..61 SMK-37); 6 / 7 then empty and refused (soundfile.js UP2);
+//   1.4: 42 x 90 B (UP3, 3784 B): a file of either layout is written in the unit's, slot k as slot k
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps } from "./format.js?v=90a0ddf4";
-import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=90a0ddf4";
-import { UP2, isUserBank2, userLayout, decodeUpBank, decodeUpBank2, encodeUpBank, encodeUpBank2 } from "./soundfile.js?v=90a0ddf4";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps } from "./format.js?v=e7e6081e";
+import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=e7e6081e";
+import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=e7e6081e";
 
 export const FORMAT = "livenperf-backup", VERSION = 2;
 const SONGS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);   // (41..49: S01-S27; App Developer)
@@ -122,31 +123,56 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
 async function usersFor(rq, want, out) {
   const has = (id) => want.has(id) && want.get(id).length;
   if (![6, 7].some((id) => want.has(id)) && ![...want.keys()].some(isUserBank2)) return;
-  const items = await bkList(rq), lay = userLayout(items);
-  if (lay.v !== 2) {
+  const items = await bkList(rq);
+  let lay = userLayout(items);
+  if (lay.v === 1) {                                           // (a 0.9 unit: banks 6 / 7, 32 slots)
     const v2 = [...want.keys()].filter(isUserBank2).sort((a, b) => a - b);
     if (!v2.length) return;
-    const r32 = new Array(32).fill(null);                      // (slot k of a 1.0 file: bank 52 + k/24, record k%24)
-    for (const id of v2) {
-      decodeUpBank2(want.get(id)).forEach((r, i) => { const k = (id - UP2.OBJ0) * UP2.NSLOT + i; if (r && k < 32) r32[k] = { ...r, seq: null }; });
-      if (decodeUpBank2(want.get(id)).some((r, i) => r && (id - UP2.OBJ0) * UP2.NSLOT + i >= 32)) out.skipped.push({ id, why: "noSlot" });
-      want.delete(id);
-    }
+    const r32 = new Array(32).fill(null);                      // (slot k of a newer file: its bank and record, by its layout)
+    const fper = v2.map((id) => anyUserBank(want.get(id)).per).find(Boolean) || UP2.NSLOT, said = new Set();
+    for (const [k, r] of fileUsers(want, v2)) { if (k < 32) r32[k] = { ...r, seq: null }; else { const id = UP2.OBJ0 + Math.floor(k / fper); if (!said.has(id)) { said.add(id); out.skipped.push({ id, why: "noSlot" }); } } }
+    for (const id of v2) want.delete(id);
     want.delete(6); want.delete(7);
     if (r32.some(Boolean)) { want.set(6, encodeUpBank(r32.slice(0, 16), null)); want.set(7, encodeUpBank(r32.slice(16), null)); }
     return;
   }
-  if ([6, 7].some(has) && ![...want.keys()].some((id) => isUserBank2(id) && has(id))) {
-    const cur = [];
-    for (const id of [UP2.OBJ0, UP2.OBJ0 + 1]) { const it = items.find((x) => x.id === id); cur.push(...decodeUpBank2(it && it.len ? await bkRead(rq, it) : null)); }
-    for (const [b, id] of [[0, 6], [1, 7]]) if (want.has(id)) decodeUpBank(want.get(id)).forEach((r, k) => { cur[b * 16 + k] = r; });
-    want.set(UP2.OBJ0, encodeUpBank2(cur.slice(0, 24))); want.set(UP2.OBJ0 + 1, encodeUpBank2(cur.slice(24, 48)));
+  // (1.0..1.4 units) the file's USER by slot, in whichever layout it was saved (0.9's 6 / 7, 1.0's 24 x 160, 1.4's 42 x 90),
+  // written in this unit's: slot k stays k (songs and favourites keep pointing at the same sound)
+  const fileIds = [...want.keys()].filter(isUserBank2).sort((a, b) => a - b), want0 = new Map(fileIds.map((id) => [id, want.get(id)]));
+  let recs;
+  if (fileIds.some(has)) recs = fileUsers(want, fileIds, true);
+  else if ([6, 7].some(has)) {                                 // (a 0.9 file: its 32 over what the unit has now)
+    recs = [];
+    for (const id of lay.ids) { const it = items.find((x) => x.id === id); recs.push(...anyUserBank(it && it.len ? await bkRead(rq, it) : null).recs.concat(new Array(lay.per).fill(null)).slice(0, lay.per)); }
+    for (const [b, id] of [[0, 6], [1, 7]]) if (want.has(id)) decodeUpBank(want.get(id)).forEach((r, k) => { recs[b * 16 + k] = r; });
+    recs.length = Math.ceil(32 / lay.per) * lay.per;           // (only the banks that hold U01..U32)
   }
   want.delete(6); want.delete(7);
-  for (const id of [...want.keys()].filter(isUserBank2)) {
-    if (!lay.ids.includes(id)) { if (has(id)) out.skipped.push({ id, why: "noSlot" }); want.delete(id); }
-    else if (!want.get(id).length) want.set(id, new Uint8Array(UP2.BANK));
-  }
+  for (const id of fileIds) want.delete(id);
+  if (!recs) return;
+  if (lay.unsure) lay = await userLayoutOf(rq, items);
+  const { m, over } = userBanksFor(lay, recs), fper = fileIds.map((id) => anyUserBank(want0.get(id)).per).find(Boolean) || lay.per;
+  const said = new Set();
+  for (const k of over) { const id = UP2.OBJ0 + Math.floor(k / fper); if (!said.has(id)) { said.add(id); out.skipped.push({ id, why: "noSlot" }); } }
+  for (const id of fileIds) if (!said.has(id) && !lay.ids.includes(id) && want0.get(id).length) { said.add(id); out.skipped.push({ id, why: "noSlot" }); }
+  out.skipped.sort((a, b) => a.id - b.id);
+  for (const [id, d] of m) if (lay.ids.indexOf(id) * lay.per < recs.length) want.set(id, d);   // (banks past the file's slots: as the unit has them)
+}
+// a file's USER banks -> [slot, record] (full: an array by slot, empty banks as empty slots)
+function fileUsers(want, ids, full = false) {
+  const per = ids.map((id) => anyUserBank(want.get(id)).per).find(Boolean) || UP2.NSLOT;
+  const recs = [];
+  for (const id of ids) { const r = anyUserBank(want.get(id)).recs; for (let i = 0; i < per; i++) recs[(id - UP2.OBJ0) * per + i] = r[i] || null; }
+  for (let k = 0; k < recs.length; k++) if (recs[k] === undefined) recs[k] = null;
+  return full ? recs : recs.map((r, k) => [k, r]).filter(([, r]) => r);
+}
+// (1.4) this unit's USER layout; when every bank is empty (lengths say nothing) an empty 1.4 bank is written to the first:
+// taken, it is 1.4's; refused (rc 2), 1.0..1.3's. Only before a write (the bank was empty: nothing lost)
+export async function userLayoutOf(rq, items) {
+  const lay = userLayout(items);
+  if (!lay.unsure) return lay;
+  try { await bkWrite(rq, UP3.OBJ0, encodeUpBank3([])); return userLayout(items, true); }
+  catch (e) { if (e.key !== "write") throw e; return userLayout(items, false); }
 }
 
 // "Move to another unit" (Jim 2026-12-08: set it up on the FM-1, play it on the SMK-37): what another unit's capture

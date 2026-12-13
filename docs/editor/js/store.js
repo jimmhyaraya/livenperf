@@ -2,8 +2,9 @@
 // Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj } from "./format.js?v=90a0ddf4";
-import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=90a0ddf4";
+import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS } from "./format.js?v=e7e6081e";
+import { userLayout } from "./soundfile.js?v=e7e6081e";
+import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=e7e6081e";
 
 const SONG_IDS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);
 const PATS = 51;                        // (0.9) the pattern bank: read and sent with the songs (before them) when the unit has it
@@ -75,7 +76,8 @@ export class Store {
   // keep: the working copy stays (changes not sent yet); only what the device has is read, to compare with
   async read(rq, progress = () => {}, keep = false) {
     const info = await readInfo(rq);
-    const items = (await bkList(rq)).filter((it) => ALL_IDS.includes(it.id));
+    const all = await bkList(rq), items = all.filter((it) => ALL_IDS.includes(it.id));
+    USER_SLOTS.max = userLayout(all).slots;                    // (1.4: a song's USER slot past it reads as before 1.4)
     const bad = new Set(items.filter((it) => !Store.knownLength(it.id, it.len)).map((it) => it.id));
     const total = items.reduce((s, it) => s + it.len, 0) || 1;
     let done = 0;

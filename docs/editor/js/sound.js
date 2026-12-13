@@ -6,10 +6,11 @@
 // FM-1 took it, so the song gets exactly what the FM-1 would have stored. Closing puts back what that track had.
 // Commands (web/EDITOR_PROTOCOL.md): INFO, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, PRESET 8, DESC 5, NAMES 10,
 // STATS 96 (LIVEnPERF, read only: index 31 SHOW, 34 playing).
-import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=90a0ddf4";
+import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=e7e6081e";
 
-const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, FM6_PUT: 69, STATS: 96 };
+const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, FM6_PUT: 69, STATS: 96, TRACK_PUT: 101 };
 export const DRUM_TRACK = 3;
+const NO_PUT = new WeakSet();                              // (the units that did not answer TRACK_PUT: before 1.4)
 // what a track keeps when a sound loads (ui.c param_kept): the key, the pattern, the chord, the track filter, STRUM,
 // VLEAD, MUTE (not TRANS, 28: the sound's, a preset sets it; Jim 2026-12-13: a lead an octave off once saved). LEVEL and PAN are kept by a preset but a song's sound brings its own (lnp_parts.c lnp_sound_to)
 const KEPT = new Set([25, 26, 27, 29, 30, 31, 32, 40, 49, 50, 51, 52]);
@@ -21,7 +22,7 @@ export function groupsFor(kind, pe0 = 64, at = false) {
   const fx = [...range(33, 36), ...range(53, 57)];
   if (kind === 2) return [["gKit", [pe0]], ["gMix", MIX], ["gFx", fx]];
   return [["gEngine", range(pe0, pe0 + 7)], ["gEnv", range(1, 8)], ["gLfo", [...range(9, 16), ...range(59, 62)]],
-    ["gArp", range(17, 24)], ["gVoice", [37, 38, 41, 42, 43, 44, 58]], ["gSlicer", range(45, 48)], ["gFx", fx], ["gMix", MIX],
+    ["gArp", range(17, 24)], ["gVoice", [28, 37, 38, 41, 42, 43, 44, 58]], ["gSlicer", range(45, 48)], ["gFx", fx], ["gMix", MIX],
     ...(at && pe0 > 63 ? [["gAt", [63]]] : [])];
 }
 // the ids a sound carries to the FM-1 (and back)
@@ -107,10 +108,23 @@ export class SoundEditor {
   // (0.18) a catalog sound heard quickly: only the values that differ from what the track has now (base: its values
   // after the preset, or the last sound heard), not one request per parameter
   async hear(d, base, fresh) {
+    if (await this.put(d)) return 0;                           // (1.4: the whole sound in one message)
     if (fresh || !base) { await this.ask(C.PRESET, [d.engine, d.preset], 1500); base = (await this.dump(this.t)).p; }
     let n = 0;
     for (const id of soundIds(1, d.np || this.info.pcount, this.info.pe0)) if (d.p[id] !== base[id]) { await this.param(id, d.p[id]); n++; }
     return n;
+  }
+  // (1.4, Core: TRACK_PUT, cmd 101) the borrowed track takes engine, preset and all P_COUNT values at once, in RAM; rc 1: a
+  // drum track, an engine there is not, a short frame. A unit before 1.4 does not answer: then never asked again
+  async put(d) {
+    if (NO_PUT.has(this.rq) || this.t == null || this.kind !== 1) return false;
+    const np = this.info.pcount, p = d.p.length >= np ? d.p : [...d.p, ...new Array(np - d.p.length).fill(0)];
+    try {
+      const a = await this.rq([C.TRACK_PUT, [this.t, d.engine, d.preset, ...p.slice(0, np).flatMap((v) => v14enc(v))]], { timeout: 600, retries: 0 });
+      const rc = a.length >= 2 ? a[1] : a[0];
+      if (rc) return false;
+      return true;
+    } catch { NO_PUT.add(this.rq); return false; }
   }
   async load(d) {
     const np = d.np || this.info.pcount;

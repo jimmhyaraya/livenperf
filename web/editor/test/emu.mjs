@@ -197,34 +197,42 @@ await t("0.6 P_AT (signed, 252bc22): a negative amount written and read, Done pu
   await se.close(); run(50);
   assert.equal((await se.dump(2)).p[P_AT], before.p[P_AT]);
 });
-await t("USER presets (1.0, banks 52..): a sound to U03 and U100, read back, to a file and back, deleted; 6 refused; a 0.9 backup's 6/7 brought over", async () => {
+await t("USER presets (1.4, banks 52.. of 42 x 90 B): a sound to U03 and U100 (its kind, P_AT), read back, to a file and back, deleted; 6 and a 1.3 bank refused; 0.9 and 1.3 backups brought over slot by slot", async () => {
   const SF = await import("../js/soundfile.js"), B = await import("../js/backup.js");
   const { bkList, bkRead, bkWrite, readInfo } = await import("../js/proto.js");
   const { SoundEditor } = await import("../js/sound.js");
   const info = await readInfo(rq), se = new SoundEditor(rq, info);
   const lay = SF.userLayout(await bkList(rq));
-  assert.equal(lay.v, 2); assert.equal(lay.slots, info.board === 1 ? 240 : 144);
+  assert.equal(lay.v, 3); assert.equal(lay.slots, info.board === 1 ? 420 : 252);
   const readAll = async () => { const items = await bkList(rq); return SF.decodeUsers(lay, await Promise.all(lay.ids.map((id) => { const it = items.find((x) => x.id === id); return it && it.len ? bkRead(rq, it) : null; }))); };
   const writeSlot = async (k, r) => {   // (as the Library tab writes: the slot's bank, the rest as it was)
-    const id = lay.ids[Math.floor(k / 24)], it = (await bkList(rq)).find((x) => x.id === id), raw = it && it.len ? await bkRead(rq, it) : null;
-    const part = new Array(24).fill(undefined); part[k % 24] = r;
+    const id = lay.ids[Math.floor(k / lay.per)], it = (await bkList(rq)).find((x) => x.id === id), raw = it && it.len ? await bkRead(rq, it) : null;
+    const part = new Array(lay.per).fill(undefined); part[k % lay.per] = r;
     await bkWrite(rq, id, SF.encodeUserBank(lay, part, raw)); run(300);
   };
   const d = await se.dump(0);                                   // (a sound as the unit has it: track 1)
-  const rec = (name) => ({ engine: d.engine, np: info.pcount, name, p: d.p.slice(0, 72), seq: null });
-  await writeSlot(2, rec("COMPARTIDO")); await writeSlot(99, rec("CIEN"));
+  const rec = (name, kind = 0) => ({ engine: d.engine, np: info.pcount, name, kind, p: d.p.slice(0, 72), seq: null });
+  await writeSlot(2, { ...rec("COMPARTIDO", 5), p: d.p.slice(0, 72).map((v, i) => (i === 63 ? 4133 : v)) }); await writeSlot(99, rec("CIEN"));
   let u = await readAll();
-  assert.equal(u[2].name, "COMPARTIDO"); assert.deepEqual(u[2].p.slice(0, 72), d.p.slice(0, 72)); assert.equal(u[99].name, "CIEN");
+  assert.equal(u[2].name, "COMPARTIDO"); assert.equal(u[2].kind, 5); assert.equal(u[2].p[63], 4133);
+  assert.deepEqual(u[2].p.slice(0, 72).filter((_, i) => i !== 63), d.p.slice(0, 72).filter((_, i) => i !== 63)); assert.equal(u[99].name, "CIEN");
+  await assert.rejects(bkWrite(rq, 53, SF.encodeUpBank2([rec("OLD")])));   // (a 1.0..1.3 bank: rc 2)
   const f = JSON.parse(JSON.stringify(SF.soundFile([{ name: u[2].name, kind: 1, engine: u[2].engine, np: u[2].np, p: u[2].p.slice(0, u[2].np) }], info)));
-  assert.deepEqual(SF.readSoundFile(f, info).sounds[0].p.slice(0, 72), d.p.slice(0, 72));
+  assert.deepEqual(SF.readSoundFile(f, info).sounds[0].p.slice(0, 72), u[2].p.slice(0, 72));
   await writeSlot(2, null);
   u = await readAll(); assert.equal(u[2], null); assert.equal(u[99].name, "CIEN");
   await assert.rejects(bkWrite(rq, 6, SF.encodeUpBank([rec("X")], null)), (e) => e.key === "invalid");
   // a 0.9 backup (6 and 7) restored: USER 1 and 17 where they were, U100 kept
   const old = new Map([[6, SF.encodeUpBank([rec("ONE")], null)], [7, SF.encodeUpBank([rec("SEVENTEEN")], null)]]);
   const r = await B.restore(rq, old, ["gSounds"]); run(300);
-  assert.deepEqual(r.written, [52, 53]); assert.equal(r.failed.length, 0);
+  assert.deepEqual(r.written, [52]); assert.equal(r.failed.length, 0);
   u = await readAll(); assert.equal(u[0].name, "ONE"); assert.equal(u[16].name, "SEVENTEEN"); assert.equal(u[99].name, "CIEN");
+  // a 1.3 backup (24 x 160 B banks): U31 and U50 where they were (bank 53 record 6 / bank 54 record 1 there)
+  const b53 = new Array(24).fill(null); b53[6] = rec("TREINTAYUNO"); const b54 = new Array(24).fill(null); b54[1] = rec("CINCUENTA");
+  const r13 = await B.restore(rq, new Map([[52, SF.encodeUpBank2([rec("ONE")])], [53, SF.encodeUpBank2(b53)], [54, SF.encodeUpBank2(b54)]]), ["gSounds"]); run(300);
+  assert.equal(r13.failed.length, 0, JSON.stringify(r13.failed));
+  u = await readAll(); assert.equal(u[30].name, "TREINTAYUNO"); assert.equal(u[49].name, "CINCUENTA"); assert.equal(u[0].name, "ONE");
+  await writeSlot(30, null); await writeSlot(49, null);
   // a full backup of 1.0 holds the banks and comes back as it was
   const m = B.objectsOf(await B.capture(rq, info));
   assert.ok(lay.ids.every((id) => m.has(id)));
@@ -287,6 +295,26 @@ await t("patterns (1.2.3, Jim): the bank (object 51) read and sent before the so
   assert.deepEqual(decodePats(b.pbank)[2], ev);
   assert.equal(b.songs[k].raw[24], 3);
   assert.equal(b.pbank.length, PBANK.SIZE);
+});
+await t("1.4: TRACK_PUT (101) puts a whole sound on a track in one message; a song's USER slot past 255 written and read back", async () => {
+  const { readInfo } = await import("../js/proto.js"), { SoundEditor } = await import("../js/sound.js");
+  const F = await import("../js/format.js");
+  const info = await readInfo(rq), se = new SoundEditor(rq, info);
+  await se.borrow(1);
+  const d0 = await se.dump(0), d = { kind: 1, engine: d0.engine, preset: d0.preset, np: info.pcount, p: d0.p.slice() };
+  d.p[1] = d.p[1] === 10 ? 11 : 10; d.p[28] = -12;
+  assert.equal(await se.put(d), true);
+  const got = await se.dump(1);
+  assert.equal(got.engine, d.engine); assert.equal(got.p[1], d.p[1]); assert.equal(got.p[28], -12);
+  await se.close();
+  const s = F.emptySong(0); s.used = true; s.ver = F.LNP.VER; s.np = info.pcount;
+  s.snd[0] = { kind: 1, engine: 0, preset: 0, user: 300, name: "U300", p: new Array(72).fill(0) };
+  s.ref = Array.from({ length: F.LNP.NREF }, () => ({ kind: 0, a: 0, b: 0 })); s.ref[0] = { kind: F.LNP.REF_USR, a: 400, b: 0 };
+  const b = F.encodeSong(s); assert.equal(b[F.OFF.song.snd + 2], 1); assert.equal(b[F.OFF.song.snd + 3], 300 - 255);
+  F.USER_SLOTS.max = 420;   // (an SMK-37: 420 slots)
+  const back = F.decodeSong(b, 0); assert.equal(back.snd[0].user, 300); assert.equal(back.snd[0].preset, 0); assert.equal(back.ref[0].a, 400);
+  F.USER_SLOTS.max = 144; assert.equal(F.decodeSong(b, 0).snd[0].user, 45);   // (a 1.3 unit: an older editor's preset byte ignored)
+  F.USER_SLOTS.max = 420;
 });
 console.log(`emu: ${n} tests OK (the firmware's wasm)`);
 process.exit(0);

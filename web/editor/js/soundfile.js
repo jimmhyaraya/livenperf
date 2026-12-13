@@ -67,9 +67,21 @@ export function encodeUpBank(recs, raw) {
 export const UP2 = { RSIZE: 160, NSLOT: 24, BANK: 24 * 160, VER: 2, OBJ0: 52, MAXB: 10 };
 export const isUserBank2 = (id) => id >= UP2.OBJ0 && id < UP2.OBJ0 + UP2.MAXB;
 // how this unit keeps USER, from its BK_LIST: {v: 2, ids: [52..], per: 24, slots} (1.0) or {v: 1, ids: [6, 7], per: 16, slots: 32}
-export function userLayout(items) {
-  const ids = items.map((x) => x.id).filter(isUserBank2).sort((a, b) => a - b);
-  return ids.length ? { v: 2, ids, per: UP2.NSLOT, slots: ids.length * UP2.NSLOT } : { v: 1, ids: [UP.OBJ0, UP.OBJ0 + 1], per: UP.NSLOT, slots: UP.SLOTS };
+// (1.4) the banks' length says the layout: 3784 B is 1.4's, 3840 B 1.0..1.3's. All empty: v3 (hint true), else 2 (the
+// write tries the other on rc 2: unsure)
+export function userLayout(items, v3hint = null) {
+  const its = items.filter((x) => isUserBank2(x.id)), ids = its.map((x) => x.id).sort((a, b) => a - b);
+  if (!ids.length) return { v: 1, ids: [UP.OBJ0, UP.OBJ0 + 1], per: UP.NSLOT, slots: UP.SLOTS };
+  const v3 = its.some((x) => x.len === UP3.BANK) ? true : its.some((x) => x.len === UP2.BANK) ? false : v3hint;
+  const per = v3 === false ? UP2.NSLOT : UP3.NSLOT;
+  return v3 === false ? { v: 2, ids, per, slots: ids.length * per } : { v: 3, ids, per, slots: ids.length * per, unsure: v3 == null };
+}
+// the same USER in this unit's layout: records by slot (any layout) -> Map id -> bank bytes (a slot past it: in over)
+export function userBanksFor(lay, recs) {
+  const m = new Map(), over = [];
+  lay.ids.forEach((id, b) => m.set(id, encodeUserBank(lay, recs.slice(b * lay.per, (b + 1) * lay.per).concat(new Array(lay.per).fill(null)).slice(0, lay.per), null)));
+  recs.forEach((r, k) => { if (r && k >= lay.slots) over.push(k); });
+  return { m, over };
 }
 export function decodeUpBank2(b) {
   const out = Array.from({ length: UP2.NSLOT }, () => null);
@@ -99,8 +111,56 @@ export function encodeUpBank2(recs, raw) {
   });
   return b;
 }
-export const decodeUsers = (lay, raws) => raws.flatMap((b) => (lay.v === 2 ? decodeUpBank2(b) : decodeUpBank(b)));
-export const encodeUserBank = (lay, part, raw) => (lay.v === 2 ? encodeUpBank2(part, raw) : encodeUpBank(part, raw));
+// ---- (LIVEnPERF 1.4, Core 015ca3f) USER 252 (FM-1) / 420 (SMK-37): banks 52.. of u32 "UPB3" + 42 records of 90 B
+//      (3784 B): used 0xA5, ver 3, engine, np (72), name[12], kind (0 unknown, 1..8 BASS..FX), athi (P_AT's high byte),
+//      int8 p[72] (P_AT = athi * 256 + (uint8) p[63]). Slot k: bank 52 + k / 42, record k % 42. A 3840 B bank: rc 2
+export const UP3 = { MAGIC: 0x33425055, RSIZE: 90, NSLOT: 42, BANK: 4 + 42 * 90, VER: 3, NP: 72, OBJ0: 52 };
+export const USER_KINDS = ["BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX"];
+export function decodeUpBank3(b) {
+  const out = Array.from({ length: UP3.NSLOT }, () => null);
+  if (!b || b.length !== UP3.BANK) return out;
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (v.getUint32(0, true) !== UP3.MAGIC) return out;
+  for (let k = 0; k < UP3.NSLOT; k++) {
+    const o = 4 + k * UP3.RSIZE;
+    if (b[o] !== UP.USED || b[o + 1] !== UP3.VER || b[o + 3] !== UP3.NP || !b[o + 4] || b[o + 16] > 8) continue;
+    const p = Array.from({ length: UP.PMAX }, (_, i) => (i === P_AT ? (v.getInt8(o + 17) * 256 + b[o + 18 + i]) : v.getInt8(o + 18 + i)));
+    out[k] = { engine: b[o + 2], np: UP3.NP, name: asc(b, o + 4, 12), kind: b[o + 16], p };
+  }
+  return out;
+}
+export function encodeUpBank3(recs, raw) {
+  const b = new Uint8Array(UP3.BANK);
+  if (raw && raw.length === UP3.BANK) b.set(raw);
+  const v = new DataView(b.buffer);
+  v.setUint32(0, UP3.MAGIC, true);
+  recs.forEach((r, k) => {
+    if (r === undefined || k >= UP3.NSLOT) return;
+    const o = 4 + k * UP3.RSIZE;
+    b.fill(0, o, o + UP3.RSIZE);
+    if (!r) return;
+    const p = r.np === UP3.NP ? r.p : mapByCount(r.p, r.np || UP3.NP, UP3.NP);
+    b[o] = UP.USED; b[o + 1] = UP3.VER; b[o + 2] = r.engine; b[o + 3] = UP3.NP;
+    const name = upName(r.name);
+    for (let i = 0; i < name.length; i++) b[o + 4 + i] = name.charCodeAt(i);
+    b[o + 16] = r.kind >= 0 && r.kind <= 8 ? r.kind : 0;
+    for (let i = 0; i < UP3.NP; i++) {
+      if (i === P_AT) { const a = Math.max(-32768, Math.min(32767, p[i] | 0)); v.setInt8(o + 17, a >> 8); b[o + 18 + i] = a & 255; }
+      else v.setInt8(o + 18 + i, Math.max(-128, Math.min(127, p[i] | 0)));
+    }
+  });
+  return b;
+}
+// a USER bank of any layout -> its records, by the slot of the whole USER (0.9 16 x 192, 1.0 24 x 160, 1.4 42 x 90)
+export function anyUserBank(b) {
+  if (!b || !b.length) return { per: 0, recs: [] };
+  if (b.length === UP3.BANK) return { per: UP3.NSLOT, recs: decodeUpBank3(b) };
+  if (b.length === UP2.BANK) return { per: UP2.NSLOT, recs: decodeUpBank2(b) };
+  if (b.length === UP.BANK) return { per: UP.NSLOT, recs: decodeUpBank(b) };
+  return { per: 0, recs: [] };
+}
+export const decodeUsers = (lay, raws) => raws.flatMap((b) => (lay.v === 3 ? decodeUpBank3(b) : lay.v === 2 ? decodeUpBank2(b) : decodeUpBank(b)));
+export const encodeUserBank = (lay, part, raw) => (lay.v === 3 ? encodeUpBank3(part, raw) : lay.v === 2 ? encodeUpBank2(part, raw) : encodeUpBank(part, raw));
 // 0.9's banks 6, 7 (an older backup or move file) -> 1.0's: Map 52 -> slots 1-24, 53 -> 25-32 (the rest of 53 empty)
 export function upgradeUserBanks(b6, b7) {
   const recs = [...decodeUpBank(b6), ...decodeUpBank(b7)];

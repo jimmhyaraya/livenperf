@@ -82,14 +82,15 @@ export function decodeSong(b, slot) {
   for (let k = 0; k < LNP.SND; k++) {
     const o = O.snd + k * LNP.SND_SIZE, p = [];
     for (let i = 0; i < LNP.UP_PMAX; i++) p.push(v.getInt16(o + OFF.snd.p + 2 * i, true));
-    s.snd.push({ kind: b[o], engine: b[o + 1], preset: b[o + 2], user: b[o + 3], name: rdStr(b, o + OFF.snd.name, 8), p });
+    s.snd.push({ kind: b[o], engine: b[o + 1], preset: b[o + 3] ? 0 : b[o + 2], user: userRef(b[o + 3], b[o + 2]), name: rdStr(b, o + OFF.snd.name, 8), p });
     const plen = Math.min(b[O.plen + k], LNP.ARP_PATN);
     s.pat.push(Array.from(b.subarray(O.pat + k * LNP.ARP_PATN, O.pat + k * LNP.ARP_PATN + plen)));
   }
   // (0.7) sounds 8..16: {kind 0 none / 1 factory (a engine, b preset) / 2 user (a slot)}; read only in a v2 song (lnp_snd_kind)
   s.ref = Array.from({ length: LNP.NREF }, (_, i) => {
     const o = O.ref + 4 * i;
-    return s.ver === LNP.VER && b[o] <= LNP.REF_USR ? { kind: b[o], a: b[o + 1], b: b[o + 2] } : { kind: 0, a: 0, b: 0 };
+    if (s.ver !== LNP.VER || b[o] > LNP.REF_USR) return { kind: 0, a: 0, b: 0 };
+    return b[o] === LNP.REF_USR ? { kind: b[o], a: b[o + 1] | (b[o + 2] << 8), b: 0 } : { kind: b[o], a: b[o + 1], b: b[o + 2] };   // (1.4: a USER slot is a | b << 8)
   });
   return s;
 }
@@ -124,7 +125,9 @@ export function encodeSong(s) {
   wrStr(b, O.name, 12, s.name || " ");              // (no name: a space, the device shows the slot, S07)
   s.snd.forEach((d, k) => {
     const o = O.snd + k * LNP.SND_SIZE;
-    b[o] = d.kind; b[o + 1] = d.engine; b[o + 2] = d.preset; b[o + 3] = d.user;
+    b[o] = d.kind; b[o + 1] = d.engine;
+    if (d.user) { b[o + 2] = Math.floor((d.user - 1) / 255); b[o + 3] = ((d.user - 1) % 255) + 1; }   // (1.4: slot + 1 = user + 255 * preset)
+    else { b[o + 2] = d.preset; b[o + 3] = 0; }
     wrStr(b, o + OFF.snd.name, 8, d.name);
     d.p.forEach((x, i) => v.setInt16(o + OFF.snd.p + 2 * i, x, true));
     const pat = (s.pat[k] || []).slice(0, LNP.ARP_PATN);
@@ -132,9 +135,14 @@ export function encodeSong(s) {
     pat.forEach((n, i) => { b[O.pat + k * LNP.ARP_PATN + i] = n & 255; });   // (a note 0..127; 0x80 | n a tie, 0xC0 | n a rest of n steps)
     b[O.plen + k] = pat.length;
   });
-  if (s.ref && b[O.ver] === LNP.VER) s.ref.forEach((r, i) => { const o = O.ref + 4 * i; b[o] = r.kind; b[o + 1] = r.kind ? r.a : 0; b[o + 2] = r.kind === LNP.REF_FAC ? r.b : 0; });
+  if (s.ref && b[O.ver] === LNP.VER) s.ref.forEach((r, i) => { const o = O.ref + 4 * i; b[o] = r.kind; b[o + 1] = r.kind ? r.a & 255 : 0; b[o + 2] = r.kind === LNP.REF_FAC ? r.b : r.kind === LNP.REF_USR ? r.a >> 8 : 0; });
   return b;
 }
+// (1.4, Core 015ca3f) a song's own sound on USER slot s: user = s % 255 + 1, preset = s / 255 (slot + 1 = user + 255 *
+// preset). Before 1.4 preset was meant to be 0, but older editors left the factory preset there: a slot past what the unit
+// has (USER_SLOTS.max, set from its BK_LIST) reads as user alone
+export const USER_SLOTS = { max: 420 };
+export function userRef(u, pr) { if (!u) return 0; const s = u + 255 * pr; return s - 1 < USER_SLOTS.max ? s : u; }
 export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(x) || 0)));
 
 export function decodeBank(b, bank) {
