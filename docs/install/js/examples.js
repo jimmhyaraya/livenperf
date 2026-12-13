@@ -7,7 +7,7 @@
 // Rules: only into an empty slot; a set already on the unit is not written again; nothing is replaced here
 // (the person frees a slot in Library first). Used by the editor's Library and by the web installer.
 
-import { CMD, req, parse, smpWrite } from "./proto.js?v=2cb8b4a3";
+import { CMD, req, parse, smpWrite } from "./proto.js?v=7d1634a7";
 
 export const DEFAULT_ON = ["PIANO"];                   // (PO: the set Jim's 16 songs use: first and ticked)
 
