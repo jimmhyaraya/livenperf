@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=7ad0d763";
-import { Store } from "./store.js?v=7ad0d763";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=7ad0d763";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=7ad0d763";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=7ad0d763";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=7ad0d763";
-import * as PT from "./transport.js?v=7ad0d763";
-import * as PG from "./patgrid.js?v=7ad0d763";
-import * as BK from "./backup.js?v=7ad0d763";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=7ad0d763";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=7ad0d763";
-import * as EX from "./examples.js?v=7ad0d763";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=7ad0d763";
-import { FM6 } from "./fm6.js?v=7ad0d763";
+import { STR } from "./i18n.js?v=7e262c26";
+import { Store } from "./store.js?v=7e262c26";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=7e262c26";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=7e262c26";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=7e262c26";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=7e262c26";
+import * as PT from "./transport.js?v=7e262c26";
+import * as PG from "./patgrid.js?v=7e262c26";
+import * as BK from "./backup.js?v=7e262c26";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=7e262c26";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=7e262c26";
+import * as EX from "./examples.js?v=7e262c26";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=7e262c26";
+import { FM6 } from "./fm6.js?v=7e262c26";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=7ad0d763";
-import { Community, NOTES_MAX } from "./community.js?v=7ad0d763";
+import { SoundEditor, groupsFor } from "./sound.js?v=7e262c26";
+import { Community, NOTES_MAX } from "./community.js?v=7e262c26";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.15.2";
+export const EDITOR_VERSION = "0.15.3";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -218,7 +218,7 @@ function newSong(k, from) {
     // its sounds: the selected song's (as the FM-1 does when a song is saved as another one); none: no sound stored, so
     // the FM-1 keeps what its tracks have when the song loads, and SAVE there stores them
     const src = cur != null && st.songs[cur] && st.songs[cur].used ? st.songs[cur] : null;
-    if (src) { s.snd = structuredClone(src.snd); s.pat = structuredClone(src.pat); s.np = src.np; if (s.raw && src.raw) s.raw.set(src.raw.subarray(24, 24 + LNP.SND), 24); }
+    if (src) { s.snd = structuredClone(src.snd); s.pat = patInSong() ? structuredClone(src.pat) : src.pat.map(() => []); s.np = src.np; if (s.raw && src.raw) s.raw.set(src.raw.subarray(24, 24 + LNP.SND), 24); }
   }
   st.songs[k] = s;
   st.setobj.scn[k] = from ? structuredClone(st.setobj.scn[from.slot]) : st.setobj.scn[k].map((_, j) => defaultScene(j));
@@ -383,6 +383,8 @@ function patKeyDown(e) {
 // (byte 0 = 0x51) and another length: read by its content once its offsets are known; until then the old one only
 const patL = () => (new URLSearchParams(location.search).get("pl") === "16x104" ? PBANK_L.v123 : PBANK_L.old);
 const decodePats = (b) => decodePats0(b, patL()), putPat = (b, i, ev) => putPat0(b, i, ev, patL());
+// (1.2.3, Core 8c19442) a song keeps no notes of its own: only pref. Before, the first 16 too (lnp_pat_to needs them)
+const patInSong = () => !(dev && dev.id && dev.id.version >= 567123 && dev.id.version <= 599999);
 const patBankOk = () => !!(dev && st.pbankOn && !st.bad.has(51));
 const pLabel = (i) => "P" + String(i + 1).padStart(2, "0");
 const prefOf = (s, k) => (s.raw && k < LNP.SND ? s.raw[24 + k] : 0);
@@ -395,11 +397,11 @@ const patFree = () => { const b = decodePats(st.pbank); return b.findIndex((p, i
 function patPoint(s, k, slot) {                           // song s's sound k plays bank slot (-1: none)
   if (!s.raw || k >= LNP.SND) return;
   s.raw[24 + k] = slot >= 0 ? slot + 1 : 0;
-  s.pat[k] = slot >= 0 ? (decodePats(st.pbank)[slot] || []).slice(0, LNP.ARP_PATN) : [];   // (units before Core's next version)
+  s.pat[k] = slot >= 0 && patInSong() ? (decodePats(st.pbank)[slot] || []).slice(0, LNP.ARP_PATN) : [];   // (units before 1.2.3)
 }
 function patBankSave(slot, ev) {                          // the bank's slot now ev; the sounds that play it follow
   st.pbank = putPat(st.pbank, slot, ev);
-  for (const u of patUses(slot)) u.s.pat[u.k] = ev.slice(0, LNP.ARP_PATN);
+  for (const u of patUses(slot)) u.s.pat[u.k] = patInSong() ? ev.slice(0, LNP.ARP_PATN) : [];
   touched();
   return true;
 }
@@ -893,7 +895,9 @@ function exportSounds(list, name) {
   });
 }
 const songSoundOut = (s, k) => ({ name: s.snd[k].name, kind: s.snd[k].kind, engine: s.snd[k].engine, np: s.np || (st.info && st.info.pcount) || 72,
-  p: s.snd[k].p.slice(0, s.np || 72), pat: s.pat[k] || [] });
+  p: s.snd[k].p.slice(0, s.np || 72), pat: patOfSound(s, k) });
+// the notes a song's sound plays: its bank pattern's (pref), or (a unit before 0.9 / no bank read) the song's own
+function patOfSound(s, k) { const pf = prefOf(s, k); return patBankOk() ? (pf ? (decodePats(st.pbank)[pf - 1] || []).slice() : []) : (s.pat[k] || []).slice(); }
 function soundFilePicker(label, take, disabled = false, tip = "") {
   return h("label", { class: "btn small ghost" + (disabled ? " off" : ""), title: tip }, h("span", {}, label),
     h("input", { type: "file", accept: ".lnpsound,.json,application/json", hidden: true, disabled,
@@ -952,7 +956,13 @@ function importToSong(s, f) {
     for (const d of put) {
       const k = d.kind === 2 ? s.snd.map((x) => !x.kind).lastIndexOf(true) : s.snd.findIndex((x) => !x.kind);
       s.snd[k] = { kind: d.kind, engine: d.engine, preset: 0, user: 0, name: cleanName(d.name, 8), p: d.p.slice() };
-      s.pat[k] = d.kind === 1 ? d.pat.slice() : [];
+      s.pat[k] = [];
+      if (d.kind === 1 && d.pat.length) {                 // (its pattern: into the unit's bank, the sound pointing at it)
+        const f = patBankOk() ? patFree() : -1;
+        if (f >= 0) { st.pbank = putPat(st.pbank, f, d.pat.slice(0, PBANK.EVN)); patPoint(s, k, f); }
+        else if (patBankOk()) extra.push(T("patBankFull"));
+        else s.pat[k] = d.pat.slice(0, LNP.ARP_PATN);
+      }
     }
     if (put.length) { s.used = true; touched(); }
     const w = importNotes(r, extra);
