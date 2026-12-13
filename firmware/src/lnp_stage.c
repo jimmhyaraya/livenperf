@@ -1197,6 +1197,11 @@ UI_SMALL static void lnp_home_tap(void)
         lnp_spk = 0;
         return;
     }
+    if (lnp_usub_on()) {                                 /* (1.4) USER's SEND TO, NEW: HOME, back to the list */
+        ui_message(lnp_usub == 1u ? "NOT SENT" : "NO NEW SOUND");
+        lnp_usub = 0, lnp_lconf = 0, lnp_act = 0;
+        return;
+    }
     if (lnp_lconf) {                                     /* (LIBRARY's question: HOME, no) */
         lnp_lconf = 0;
         ui_message("NOT STORED");
@@ -1206,7 +1211,7 @@ UI_SMALL static void lnp_home_tap(void)
     lnp_fx_back = 0;
     if (fb && !lnp_stage && !ui.home && !ui.menu && cur_fam() == FAM_FX && PAGES[fb - 1u].fam != FAM_FX &&
         page_shown(&PAGES[fb - 1u])) {                  /* (1.2.2, Jim) FX opened from a sound's page: back there; STAGE */
-        lnp_uedit = (uint8_t)ue;                        /* or USER after it, as it was */
+        lnp_uedit = (uint16_t)ue;                        /* or USER after it, as it was */
         ui.page = (uint8_t)(fb - 1u);
         page_entered();
         return;
