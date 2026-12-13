@@ -24,7 +24,7 @@ import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.21.5";
+export const EDITOR_VERSION = "0.21.6";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1408,7 +1408,7 @@ async function readUsers() {
   try {
     const items = await bkList(dev.rq), raw = [], lay = userLayout(items, dev.id && dev.id.version ? dev.id.version >= 567140 : null);   // (1.0: USER 144/240 in banks 52..)
     for (const id of lay.ids) { const it = items.find((x) => x.id === id); raw.push(it && it.len ? await bkRead(dev.rq, it) : new Uint8Array(0)); }
-    users = { lay, raw, recs: decodeUsers(lay, raw), sel: new Set(), kf: users && users.kf };
+    users = { lay, raw, recs: decodeUsers(lay, raw), sel: new Set(), kf: users && users.kf, ef: users && users.ef, q: users && users.q };
     lib = { smp: await readSampleSlots(), fm6: await readFm6() };
   } catch (e) { users = { err: true }; sayErr(e); }
   finally { busy = false; render(); }
@@ -1863,7 +1863,10 @@ function libraryTab() {
     return [card(T("usersTitle"), users ? h("button", { class: "small", title: T("tipReloadUsers"), disabled: busy, onclick: readUsers }, T("reload")) : h("p", { class: "note" }, T("usersLoading")))];
   }
   const sel = users.sel, used = users.recs.filter(Boolean).length, uk = users.kf || "all";
-  const kOk = (r) => uk === "all" || (uk === "----" ? !r.kind : USER_KINDS[r.kind - 1] === uk);
+  const ue = users.ef ?? "all", uq = (users.q || "").trim().toUpperCase();
+  const kOk = (r) => (uk === "all" || (uk === "----" ? !r.kind : USER_KINDS[r.kind - 1] === uk)) && (ue === "all" || r.engine === +ue)
+    && (!uq || r.name.toUpperCase().includes(uq));
+  const uEngs = [...new Set(users.recs.filter(Boolean).map((r) => r.engine))].sort((a, b) => a - b);
   const kindCell = (r, i) => (users.lay.v === 3
     ? h("select", { class: "kindsel", title: T("tipUserKind"), "aria-label": T("kindF"), disabled: busy, onchange: (e) => { const recs2 = users.recs.slice(); recs2[i] = { ...r, kind: +e.target.value }; writeUsers(recs2, "userKindOk", { n: i + 1 }); } },
       ["----", ...USER_KINDS].map((k, j) => h("option", { value: j, selected: j === (r.kind || 0) }, k)))
@@ -1909,7 +1912,10 @@ function libraryTab() {
       h("button", { class: "small ghost", title: T("tipReloadUsers"), disabled: busy, onclick: readUsers }, T("reload"))),
       h("p", { class: "note" }, T("usersNote")),
       used ? h("div", { class: "row" }, h("select", { "aria-label": T("kindF"), title: T("kindF"), onchange: (e) => { users.kf = e.target.value; render(); } },
-        [["all", T("allKinds")], ...USER_KINDS.map((k) => [k, k]), ["----", "---- " + T("kindUnknown")]].map(([v, n]) => h("option", { value: v, selected: v === uk }, n)))) : null,
+        [["all", T("allKinds")], ...USER_KINDS.map((k) => [k, k]), ["----", "---- " + T("kindUnknown")]].map(([v, n]) => h("option", { value: v, selected: v === uk }, n))),
+        h("select", { "aria-label": T("engine"), title: T("engine"), onchange: (e) => { users.ef = e.target.value; render(); } },
+          [["all", T("allEngines")], ...uEngs.map((e) => [String(e), (engineLabel(st.info, e) || "E" + e)])].map(([v, n]) => h("option", { value: v, selected: v === String(ue) }, n))),
+        h("input", { type: "search", class: "uq", placeholder: T("searchSnd"), value: users.q || "", oninput: (e) => { users.q = e.target.value; render(); const el = document.querySelector("input.uq"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } })) : null,
       rows.length ? h("table", { class: "snd" }, h("tbody", {}, rows)) : h("p", { class: "note" }, T(used ? "noMatch" : "usersNone")),
       h("p", { class: "note" }, T("usersFree", { n: users.lay.slots - used }))),
     h("section", { class: "card" }, h("h2", {}, T("smpTitle")),
