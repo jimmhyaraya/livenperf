@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=c7287319";
-import { Store } from "./store.js?v=c7287319";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=c7287319";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=c7287319";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=c7287319";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=c7287319";
-import * as PT from "./transport.js?v=c7287319";
-import * as PG from "./patgrid.js?v=c7287319";
-import * as BK from "./backup.js?v=c7287319";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=c7287319";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=c7287319";
-import * as EX from "./examples.js?v=c7287319";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=c7287319";
-import { FM6 } from "./fm6.js?v=c7287319";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=c7287319";
+import { STR } from "./i18n.js?v=acb08c7d";
+import { Store } from "./store.js?v=acb08c7d";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=acb08c7d";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=acb08c7d";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=acb08c7d";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=acb08c7d";
+import * as PT from "./transport.js?v=acb08c7d";
+import * as PG from "./patgrid.js?v=acb08c7d";
+import * as BK from "./backup.js?v=acb08c7d";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=acb08c7d";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=acb08c7d";
+import * as EX from "./examples.js?v=acb08c7d";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=acb08c7d";
+import { FM6 } from "./fm6.js?v=acb08c7d";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=acb08c7d";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=c7287319";
-import { Community, NOTES_MAX } from "./community.js?v=c7287319";
+import { SoundEditor, groupsFor } from "./sound.js?v=acb08c7d";
+import { Community, NOTES_MAX } from "./community.js?v=acb08c7d";
 import { COMMUNITY } from "./community-config.js";
 
 export const EDITOR_VERSION = "0.17.0";
@@ -1424,6 +1424,8 @@ function fxWrite(whole) {
 // Juno patches (PO / Jim 2026-12-13): the Jr-106 project's juno_patches.h, downloaded there by the person and opened
 // here, into USER sounds on the DCO engine (js/juno.js). LIVEnPERF does not ship them
 const JR106 = "https://github.com/fabiolopesmusic/Jr-106";
+const JR106_RAW = "https://raw.githubusercontent.com/fabiolopesmusic/Jr-106/master/firmware/src/juno_patches.h";   // (the file itself: Save as)
+const JR106_BLOB = "https://github.com/fabiolopesmusic/Jr-106/blob/master/firmware/src/juno_patches.h";
 let jx = null;                                          // {file, rows: [{j, i, on}]}
 let engDef = null;                                      // {dev, name, p}: a factory preset's values on this unit
 async function engDefaults(name) {                      // (Core: the engine's INIT, dry; DCO's is preset 5)
@@ -1465,7 +1467,10 @@ function junoCard() {
   const head = [h("h2", {}, T("junoTitle"), h("span", { class: "sp" }),
     hasDco ? h("label", { class: "btn small ghost" + (busy ? " off" : ""), title: T("junoOpenTip") }, h("span", {}, T("junoOpen")),
       h("input", { type: "file", accept: ".h,.txt,text/plain", hidden: true, disabled: busy, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) junoOpen(f); } })) : null),
-    h("p", { class: "note" }, T("junoNote1"), " ", link, " ", T("junoNote2"))];
+    h("p", { class: "note" }, T("junoNote1"), " ", link, " ", T("junoNote2")),
+    h("p", { class: "note" }, T("junoGet"), " ",
+      h("a", { href: JR106_RAW, target: "_blank", rel: "noopener" }, "juno_patches.h"), " · ",
+      h("a", { href: JR106_BLOB, target: "_blank", rel: "noopener" }, T("junoGitHub")))];
   if (!hasDco) return h("section", { class: "card cat" }, head, h("p", { class: "note warn" }, T("junoNoDco")));
   if (!jx) return h("section", { class: "card cat", id: "juno" }, head);
   const n = jx.rows.filter((r) => r.on).length, nFree = freeUsers(999).length;

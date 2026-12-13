@@ -1424,6 +1424,8 @@ function fxWrite(whole) {
 // Juno patches (PO / Jim 2026-12-13): the Jr-106 project's juno_patches.h, downloaded there by the person and opened
 // here, into USER sounds on the DCO engine (js/juno.js). LIVEnPERF does not ship them
 const JR106 = "https://github.com/fabiolopesmusic/Jr-106";
+const JR106_RAW = "https://raw.githubusercontent.com/fabiolopesmusic/Jr-106/master/firmware/src/juno_patches.h";   // (the file itself: Save as)
+const JR106_BLOB = "https://github.com/fabiolopesmusic/Jr-106/blob/master/firmware/src/juno_patches.h";
 let jx = null;                                          // {file, rows: [{j, i, on}]}
 let engDef = null;                                      // {dev, name, p}: a factory preset's values on this unit
 async function engDefaults(name) {                      // (Core: the engine's INIT, dry; DCO's is preset 5)
@@ -1465,7 +1467,10 @@ function junoCard() {
   const head = [h("h2", {}, T("junoTitle"), h("span", { class: "sp" }),
     hasDco ? h("label", { class: "btn small ghost" + (busy ? " off" : ""), title: T("junoOpenTip") }, h("span", {}, T("junoOpen")),
       h("input", { type: "file", accept: ".h,.txt,text/plain", hidden: true, disabled: busy, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) junoOpen(f); } })) : null),
-    h("p", { class: "note" }, T("junoNote1"), " ", link, " ", T("junoNote2"))];
+    h("p", { class: "note" }, T("junoNote1"), " ", link, " ", T("junoNote2")),
+    h("p", { class: "note" }, T("junoGet"), " ",
+      h("a", { href: JR106_RAW, target: "_blank", rel: "noopener" }, "juno_patches.h"), " · ",
+      h("a", { href: JR106_BLOB, target: "_blank", rel: "noopener" }, T("junoGitHub")))];
   if (!hasDco) return h("section", { class: "card cat" }, head, h("p", { class: "note warn" }, T("junoNoDco")));
   if (!jx) return h("section", { class: "card cat", id: "juno" }, head);
   const n = jx.rows.filter((r) => r.on).length, nFree = freeUsers(999).length;

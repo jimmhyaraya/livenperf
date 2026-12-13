@@ -614,4 +614,6 @@ Object.assign(STR.es, {
 });
 Object.assign(STR.en, { srcCat: "CATALOG", srcCatT: "Only in the editor: not on the unit until you write it there", srcDev: "ON THE UNIT", srcDevT: "What is on the unit (as read; Send writes your changes)" });
 Object.assign(STR.es, { srcCat: "CATÁLOGO", srcCatT: "Solo en el editor: no está en el equipo hasta que lo escribas ahí", srcDev: "EN EL EQUIPO", srcDevT: "Lo que está en el equipo (tal como se leyó; Enviar escribe tus cambios)" });
+Object.assign(STR.en, { junoGet: "Get the file: open this link and save the page (Save as… / Ctrl+S, Cmd+S on a Mac), then open it here with the button:", junoGitHub: "see it on GitHub (Download raw file)" });
+Object.assign(STR.es, { junoGet: "Para bajar el archivo: abre este enlace y guarda la página (Guardar como… / Ctrl+S, Cmd+S en Mac); después ábrelo aquí con el botón:", junoGitHub: "verlo en GitHub (Download raw file)" });
 
