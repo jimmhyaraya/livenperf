@@ -101,7 +101,7 @@ static void vel_put(uint8_t *b) { b[0] = VEL_MK, b[1] = vel_c[0], b[2] = vel_lo[
 /* (1.2) the curves per engine: VEL2_MK, their count, CURVE MIN MAX each, a sum; a record without them (1.1's, or
  * older: whatever the flash held there) leaves vel_take's */
 #define VEL2_MK 0x76u
-#define VEL2_LEN 68u
+#define VEL2_LEN 104u                               /* (1.2: 68; after 1.2.3: 104, room for 32 engines; the side record 192 B) */
 _Static_assert(3u * VEL_NE + 3u <= VEL2_LEN, "lnp_vel.h: the curves per engine fit the side record");
 static uint8_t vel_sum(const uint8_t *b, uint32_t n)
 {
