@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=f737750c";
-import { Store } from "./store.js?v=f737750c";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=f737750c";
-import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=f737750c";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=f737750c";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=f737750c";
-import * as PT from "./transport.js?v=f737750c";
-import * as PG from "./patgrid.js?v=f737750c";
-import * as BK from "./backup.js?v=f737750c";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=f737750c";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=f737750c";
-import * as EX from "./examples.js?v=f737750c";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=f737750c";
-import { FM6 } from "./fm6.js?v=f737750c";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=f737750c";
+import { STR } from "./i18n.js?v=2918631c";
+import { Store } from "./store.js?v=2918631c";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=2918631c";
+import { decodeBank, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=2918631c";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=2918631c";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=2918631c";
+import * as PT from "./transport.js?v=2918631c";
+import * as PG from "./patgrid.js?v=2918631c";
+import * as BK from "./backup.js?v=2918631c";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices } from "./soundfile.js?v=2918631c";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=2918631c";
+import * as EX from "./examples.js?v=2918631c";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=2918631c";
+import { FM6 } from "./fm6.js?v=2918631c";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=2918631c";
 const SMP_SLOTS = SMP_P.SLOTS;
-import { SoundEditor, groupsFor } from "./sound.js?v=f737750c";
-import { Community, NOTES_MAX } from "./community.js?v=f737750c";
+import { SoundEditor, groupsFor } from "./sound.js?v=2918631c";
+import { Community, NOTES_MAX } from "./community.js?v=2918631c";
 import { COMMUNITY } from "./community-config.js";
 
 export const EDITOR_VERSION = "0.17.0";
@@ -506,7 +506,8 @@ function pickTake(s, k, x) {
   if (x.user != null) {                                // (a USER sound: its values, the song plays it by its slot)
     const u = users.recs[x.user];
     s.snd[k] = { kind: 1, engine: u.engine, preset: 0, user: x.user + 1, name: cleanName(u.name, 8), p: mapByCount(u.p, u.np, np) };
-    if (old && old.kind === 1) for (const i of [0, 39, 40]) s.snd[k].p[i] = old.p[i];   // (the mix the song had: kept)
+    if (old && old.kind === 1) for (const i of [0, 39]) s.snd[k].p[i] = old.p[i];   // (the level and pan the song had: kept)
+    s.snd[k].p[40] = 0;                                // (P_MUTE off, as lnp_snd_user: a muted sound leaves its track silent)
     s.pat[k] = []; s.used = true; touched(); render(); return;
   }
   // a factory preset: the unit gives its values (the sound opens on it, as a new sound does: Done keeps it)

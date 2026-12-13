@@ -506,7 +506,8 @@ function pickTake(s, k, x) {
   if (x.user != null) {                                // (a USER sound: its values, the song plays it by its slot)
     const u = users.recs[x.user];
     s.snd[k] = { kind: 1, engine: u.engine, preset: 0, user: x.user + 1, name: cleanName(u.name, 8), p: mapByCount(u.p, u.np, np) };
-    if (old && old.kind === 1) for (const i of [0, 39, 40]) s.snd[k].p[i] = old.p[i];   // (the mix the song had: kept)
+    if (old && old.kind === 1) for (const i of [0, 39]) s.snd[k].p[i] = old.p[i];   // (the level and pan the song had: kept)
+    s.snd[k].p[40] = 0;                                // (P_MUTE off, as lnp_snd_user: a muted sound leaves its track silent)
     s.pat[k] = []; s.used = true; touched(); render(); return;
   }
   // a factory preset: the unit gives its values (the sound opens on it, as a new sound does: Done keeps it)
