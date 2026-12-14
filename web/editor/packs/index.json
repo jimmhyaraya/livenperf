@@ -1,5 +1,6 @@
 { "packs": [
   {"file": "helm-2.json", "name": "Helm factory presets (2)", "count": 211, "license": "CC BY 4.0", "replaces": "Helm factory preset", "id": "helm-2"},
   {"file": "surge-factory-2.json", "name": "Surge XT factory patches", "count": 402, "license": "GPL-3.0", "id": "surge-factory-2"},
-  {"file": "odin-1.json", "name": "Odin 2 factory presets", "count": 152, "license": "GPL-3.0", "id": "odin-1"}
+  {"file": "odin-1.json", "name": "Odin 2 factory presets", "count": 152, "license": "GPL-3.0", "id": "odin-1"},
+  {"file": "surge-3p-1.json", "name": "Surge XT third-party patches", "count": 1166, "license": "GPL-3.0", "id": "surge-3p-1"}
 ] }

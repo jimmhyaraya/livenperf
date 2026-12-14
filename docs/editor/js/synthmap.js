@@ -17,6 +17,9 @@
 
 const P = { LEVEL: 0, ATK: 1, DEC: 2, SUS: 3, REL: 4, ED_FLT: 5, LRATE: 9, LWAVE: 10, LD_PIT: 13, LD_FLT: 14, LD_AMP: 16,
   TRANS: 28, DIST: 33, CHOR: 34, DLY: 35, REV: 36, VOICE: 37, GLIDE: 38, FTYPE: 58 };
+// (1.4.1) LADDER's oscillator 2 at an interval; off for firmware before it (the packs made for 1.4)
+export let LADDER_IV = true;
+export const setLadderIv = (on) => { LADDER_IV = !!on; };
 export const c = (v, lo = 0, hi = 127) => Math.max(lo, Math.min(hi, Math.round(v)));
 export const FLT_PER_SEMI = 127 / (12 * Math.log2(16000 / 30));
 export const cutHz = (hz) => c((127 * Math.log(Math.max(30, hz) / 30)) / Math.log(16000 / 30));
@@ -99,8 +102,16 @@ export function buildSound(d) {
   } else if (engine === "LADDER") {
     const W = (x) => ({ saw: 0, tri: 1, sqr: 2, sin: 1 })[shp(x)];
     let osc2 = 0, osc3 = 0, dtn = 8;
-    if (o2) { if (interval === 0) { osc2 = c(lv(o2) * 127); dtn = c(Math.abs(o2.cents || 0)); } else if (interval === -12) osc3 = c(lv(o2) * 127); else return no(`oscillator 2 at ${interval} semitones`); }
-    p.e = [W(o1), W(o2 || o1), dtn, osc2, osc3, cut, res, null];
+    // (1.4.1, Core fbeb0d7) WAV2 = oscillator 2's wave | its interval << 2: 0, +7, +12, -12, +19, +24 (-12 stays osc 3, the sub)
+    const IV = { 7: 1, 12: 2, 19: 4, 24: 5 };
+    let iv = 0;
+    if (o2) {
+      if (interval === 0) { osc2 = c(lv(o2) * 127); dtn = c(Math.abs(o2.cents || 0)); }
+      else if (interval === -12) osc3 = c(lv(o2) * 127);
+      else if (LADDER_IV && IV[interval]) { osc2 = c(lv(o2) * 127); dtn = c(Math.abs(o2.cents || 0)); iv = IV[interval]; }
+      else return no(`oscillator 2 at ${interval} semitones`);
+    }
+    p.e = [W(o1), W(o2 || o1) + 4 * iv, dtn, osc2, osc3, cut, res, null];
   } else if (engine === "POLYMOD") {
     p.e = [shp(o1) === "sqr" ? 1 : 0, { saw: 0, tri: 1, sqr: 2, sin: 1 }[shp(o2)], interval, c(lv(o2) * 100), 0, null, cut, res];
   } else {
