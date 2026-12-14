@@ -35,8 +35,9 @@ static int ub_alias(uint32_t o, uint32_t o2)
     if (o2 >= OBJ_UB0) { uint32_t t = o; o = o2; o2 = t; }
     return o >= OBJ_UB0 && ((o - OBJ_UB0 < 4u && o2 == OBJ_PROJECT0 + o - OBJ_UB0) ||
                             (o - OBJ_UB0 >= 4u && o - OBJ_UB0 < 6u && o2 == OBJ_UPRESET0 + o - OBJ_UB0 - 4u) ||
-                            (o - OBJ_UB0 >= 6u && o2 == OBJ_PATS - 2u + o - OBJ_UB0 - 6u));   /* (1.4: the song banks 8, 9
-                                                                        * the compact songs left) */
+                            (o - OBJ_UB0 >= 6u && o - OBJ_UB0 < 8u && o2 == OBJ_PATS - 2u + o - OBJ_UB0 - 6u) ||   /* (1.4:
+                                                                        * the song banks 8, 9 the compact songs left; */
+                            (o - OBJ_UB0 >= 8u && o2 == OBJ_SONG0 + 2u + o - OBJ_UB0 - 8u));   /* 1.4.1: 3..7) */
 }
 
 static int check(const char *what, int ok)

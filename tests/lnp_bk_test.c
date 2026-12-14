@@ -107,7 +107,7 @@ static void a_save(void)                                 /* a part changed on th
     }
 }
 static lnp_setobj_t so, so2;
-static lnp_song_t bank[LNP_PER_BANK], bank2[LNP_PER_BANK];
+static lnp_csong_t bank[LNP_PER_BANK], bank2[LNP_PER_BANK];
 
 int main(void)
 {
@@ -139,14 +139,13 @@ int main(void)
     CHECK(bk_list() > 0 && list_has[40] && fl_erases + fl_progs == w && lnp_set_dirty, "LIST in Show: nothing written");
     lnp_show = 0;
     /* LIST: the set saved first, then 40..49 as stored */
-    CHECK(bk_list() == 25 + (int)UP_NBANK && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 10 + the USER banks (1.0) + NAMES (1.4.1), the set saved first");
+    CHECK(bk_list() == 20 + (int)UP_NBANK && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 40, 41, 42, 50, 51 + the USER banks (1.0) + NAMES (1.4.1), the set saved first");
     CHECK(list_has[40] && list_len[40] == sizeof(lnp_setobj_t) && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so),
           "LIST: 40 the setlist object, its CRC");
     CHECK(list_has[41] && list_len[41] == sizeof bank && list_crc[41] == st_crc32(lnp_bank_xip[0], sizeof bank) &&
-              list_has[42] && list_len[42] == sizeof bank && list_has[43] && list_len[43] == sizeof bank && !lnp_used(8) &&
-              list_has[47] && !list_has[48] && !list_has[49] && sizeof bank == 4u * 784u,
-          "LIST: 41, 42 stored, 43 without songs (1.4: every bank written at power-on), up to 47 (7 banks of 4 songs of "
-          "784 B)");
+              list_has[42] && list_len[42] == sizeof bank && !lnp_used(20) && !list_has[43] && !list_has[47] &&
+              sizeof bank == 14u * 274u && sizeof bank == LNP_BANK_LEN,
+          "LIST: 41, 42 (42 without songs: both written at power-on), no 43.. (1.4.1: 2 banks of 14 songs of 274 B)");
     {   /* the snapshot of 0 (the working project, in the staging RAM) outlives the unit's unsaved check, every 300 ms
          * with a song loaded: it captures the song elsewhere (App Developer, BK_GET 0 after LIST) */
         static uint8_t p0[sizeof(project_t)];
@@ -158,7 +157,7 @@ int main(void)
         fm1_ms += 3000;                                  /* the editor quiet 3 s: the check takes the buffer, */
         ui_400ms();
         CHECK(bk_get(0, p0, 256) == 0 && rx_last[6] == 5u, "GET 0, 3 s after: rc 5 (LIST again), not other bytes");
-        CHECK(bk_list() == 25 + (int)UP_NBANK && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
+        CHECK(bk_list() == 20 + (int)UP_NBANK && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
               "LIST again: GET 0 is what it listed");
     }
 
@@ -219,15 +218,27 @@ int main(void)
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: used 0x55, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].np = 200;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: np 200, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].snd[0].kind = 3;
+    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind = 3;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a sound of kind 3, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind |= 0x10u;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a place's kind with a spare bit, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].plc[LNP_SND].kind = LNP_SND_DRUM;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: drums in place 8, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind = LNP_SND_PART, bank[0].plc[0].engine = NENGINES;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: an engine there is not, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind = LNP_SND_PART, bank[0].plc[0].engine = 0;
+    bank[0].plc[0].ulo = (uint8_t)(UP_SLOTS + 1u), bank[0].plc[0].uhi = (uint8_t)((UP_SLOTS + 1u) >> 8);
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a USER slot past the last, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].level = 128;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: level 128, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].pan = 64;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: pan 64, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].drum = 3, bank[0].plc[3].kind = LNP_SND_PART;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: the drums' record on a synth place, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].name[2] = 7;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a name with a control byte, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 2; bank[0].pat[0][1] = 0xC0u;
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a PAT rest of 0 steps, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 3; bank[0].pat[0][0] = 0xBFu; bank[0].pat[0][1] = 0xFFu;
-    bank[0].pat[0][2] = 0xBFu;
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a PAT of 189 steps (over 128), rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].pref[0] = LNP_NPAT + 1u;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a pattern past the bank's, rc 2");
     CHECK(fl_erases + fl_progs == w && memcmp(lnp_setobj_xip, &so2, sizeof so2) == 0 &&
               memcmp(lnp_bank_xip[0], bank2, sizeof bank2) == 0,
           "refused: nothing written");
@@ -252,11 +263,11 @@ int main(void)
               "setlist as before: the factory's faders");
         w = fl_erases + fl_progs;
     }
-    memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 3;   /* (as REC makes them: a note, a tie, a rest; Web Developer) */
-    bank[0].pat[0][0] = 60u, bank[0].pat[0][1] = 0x82u, bank[0].pat[0][2] = 0xC3u;
+    memcpy(bank, bank2, sizeof bank);                    /* (1.4.1: the arpeggiator on PAT, a song's own) */
+    bank[0].plc[0].kind = LNP_SND_PART, bank[0].arp[0][0] = LNP_AM_PAT, bank[0].arp[0][7] = 2;
     w = bk_put(41, (const uint8_t *)bank, sizeof bank);
-    CHECK(w == 0 && lnp_bank_xip[0][0].pat[0][1] == 0x82u,
-          "bank: a PAT with a tie and a rest, taken");
+    CHECK(w == 0 && lnp_bank_xip[0][0].arp[0][7] == 2 && LNP_SP(&lnp_song(0)->snd[0], P_AORDER) == 2 &&
+              LNP_SP(&lnp_song(0)->snd[0], P_AMODE) == LNP_AM_PAT, "bank: MODE PAT's arpeggiator, taken");
     CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 0, "bank: back as it was");
     w = fl_erases + fl_progs;
     /* a value out of range is taken, clamped when loaded */
@@ -276,7 +287,7 @@ int main(void)
         CHECK(rx_n >= 9 && rx_last[7] == 5u, "PUT begin 70: rc 5 (no such object)");
     }
     crc = st_crc32(lnp_bank_xip[0], sizeof bank);
-    CHECK(bk_list() == 25 + (int)UP_NBANK && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
+    CHECK(bk_list() == 20 + (int)UP_NBANK && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
     for (i = 0; i < LNP_BANKS - 1u; i++)
         CHECK(list_len[42 + i] == sizeof bank, "LIST: bank %u", (unsigned)(i + 2));
 
@@ -365,8 +376,8 @@ int main(void)
         memset(bank[2].name, 0, sizeof bank[2].name);
         memcpy(bank[2].name, "NEW", 3);
         for (i = 0; i < LNP_SND; i++)
-            if (bank[2].snd[i].kind == LNP_SND_PART)
-                memset(&bank[2].snd[i], 0, sizeof bank[2].snd[i]);
+            if ((bank[2].plc[i].kind & LNP_PL_KIND) == LNP_SND_PART)
+                memset(&bank[2].plc[i], 0, sizeof bank[2].plc[i]);
         memcpy(&so, lnp_setobj_xip, sizeof so);
         so.scn[2][0] = so.scn[0][0];
         so.scn[2][0].snd[0] = 0, so.scn[2][0].snd[1] = 1, so.scn[2][0].snd[2] = LNP_NONE;
@@ -390,9 +401,9 @@ int main(void)
         trk[0].p[P_LEVEL] = (int16_t)(lv > 60 ? 40 : 90);
         ui_400ms();
         CHECK(lnp_unsaved(), "D2: T1's level changed: unsaved");
-        CHECK(lnp_put(2, 1) == 0 && lnp_bank_xip[0][2].snd[0].kind == LNP_SND_PART &&
-                  lnp_bank_xip[0][2].snd[0].p[P_LEVEL] == trk[0].p[P_LEVEL] && lnp_bank_xip[0][2].snd[1].kind == LNP_SND_PART &&
-                  lnp_bank_xip[0][2].snd[2].kind == LNP_SND_EMPTY,
+        CHECK(lnp_put(2, 1) == 0 && lnp_bank_xip[0][2].plc[0].kind == LNP_SND_PART &&
+                  lnp_bank_xip[0][2].plc[0].level == trk[0].p[P_LEVEL] && lnp_bank_xip[0][2].plc[1].kind == LNP_SND_PART &&
+                  lnp_bank_xip[0][2].plc[2].kind == LNP_SND_EMPTY,
               "D2: saved: sounds 1 and 2 are T1's and T2's, 3 still empty");
         ui_400ms();
         CHECK(!lnp_unsaved(), "D2: saved: nothing unsaved");
@@ -504,7 +515,7 @@ int main(void)
     }
     {   /* (1.1, Web Developer W-5) the editor keeps an edited song sound as a USER sound: the song's bank sent with the
          * sound's user = slot + 1; the loaded song plays it, and a save keeps it */
-        static lnp_song_t sb[LNP_PER_BANK];
+        static lnp_csong_t sb[LNP_PER_BANK];
         uint32_t k = lnp_cur, b, n, t;
         CHECK(k < LNP_SONGS, "W-5: a song loaded (%u)", k);
         b = k / LNP_PER_BANK;
@@ -512,8 +523,7 @@ int main(void)
         n = lnp_tsnd[t];
         bk_list();
         CHECK(n < LNP_SND && bk_get(LNP_BK_SET + 1u + b, (uint8_t *)sb, sizeof sb) == sizeof sb, "W-5: its bank read");
-        sb[k % LNP_PER_BANK].snd[n].user = 51u;          /* (U51, stored above) */
-        memcpy(sb[k % LNP_PER_BANK].snd[n].name, "BANK TES", 8);
+        sb[k % LNP_PER_BANK].plc[n].ulo = 51u, sb[k % LNP_PER_BANK].plc[n].uhi = 0;   /* (U51, stored above) */
         CHECK(bk_put(LNP_BK_SET + 1u + b, (const uint8_t *)sb, sizeof sb) == 0u, "W-5: PUT the bank");
         CHECK(lnp_cur == k && trk[t].user == 51u && lnp_song(k)->snd[n].user == 51u,
               "W-5: the song plays U51 (track user %u, stored %u)", trk[t].user, lnp_song(k)->snd[n].user);
@@ -529,7 +539,7 @@ int main(void)
             memset(&none, 0, sizeof none);
             none.magic = UP_BANK3_MAGIC;
             CHECK(bk_put(id, (const uint8_t *)&none, sizeof none) == 0u && !up_used(50) && trk[t].user == 0u,
-                  "W-5: U51 gone, the track plays the values stored");
+                  "W-5: U51 gone, the track plays its engine's INIT (1.4.1)");
             CHECK(bk_put(id, (const uint8_t *)&ub1, sizeof ub1) == 0u && up_used(50) && trk[t].user == 51u,
                   "W-5: U51 sent after the song: the song plays it (%u)", trk[t].user);
         }

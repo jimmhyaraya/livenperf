@@ -476,6 +476,11 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (1.4.1) params.c PAGES: LIBRARY and USER (!LNP_SEQ_UI) are one page, "BROWSE" (GR_BROWSE; lnp_pages.c lnp_brw_*:
   favourites, own sounds, factory; KNOB 2 TYPE, KNOB 3 ENGINE, KNOB 4 USE FAV EDIT SAVE NAME ERASE / NEW). GR_USER
   stays for the SEQ_UI build.
+- (1.4.1, Jim 2026-12-14: songs as references) storage.c st_sector: OBJ_UB0 + 8 .. 12 (FM-1) / + 12 .. 16 (SMK-37)
+  in the sectors of 1.4's song banks 3..7 (OBJ_SONG0 + 2 .. + 6, retired: the songs 14 a bank in 2, lnp_song.c
+  converts at power-on); core.h UP_NBANK 13 / 17 (546 / 714 USER sounds), UP_NBANK3 / UP_NBANK2 (1.4's, 1.0's
+  counts); upreset.c up_old reads 1.0's banks only, up_putc writes a bank past 1.4's only once the songs moved
+  (up_hi, set by lnp_song.c lnp_boot).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

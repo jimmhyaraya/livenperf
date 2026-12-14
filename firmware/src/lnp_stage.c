@@ -695,7 +695,12 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
     s = (lnp_song_t *)lnp_stage_buf();                    /* (the editor's snapshot, if any, is gone) */
     memcpy(s, o, sizeof *s);
     lnp_capture(s, lnp_cur);
-    return last = memcmp(s, o, sizeof *s) ? st_crc32(s, sizeof *s) | 1u : 0u;
+    {   /* (1.4.1) as it would be stored: what a song keeps (lnp_song4.h), not the sounds' own values */
+        lnp_csong_t *a = (lnp_csong_t *)(s + 1), *b = a + 1;
+        lnp_c_pack(a, o, lnp_drum_snd % LNP_SND);
+        lnp_c_pack(b, s, lnp_drum_snd % LNP_SND);
+        return last = memcmp(a, b, sizeof *a) ? st_crc32(b, sizeof *b) | 1u : 0u;
+    }
 }
 /* changed since it was stored or loaded: a song loaded as stored can still differ from what a save writes (QA D1:
  * one written by the web editor, a value clamped on the load); what the load gave counts as saved (loaded while the

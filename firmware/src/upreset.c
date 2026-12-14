@@ -293,7 +293,8 @@ UI_SMALL static const up_rec_t *up_old(uint32_t s)
     const up_rec_t *r = 0;
 #if FELUCCA_FLASH
     uint32_t len = 0;
-    const up_bank2_t *o = s < UP_NBANK * 24u ? (const up_bank2_t *)st_xip(OBJ_UB0 + s / 24u, &len) : 0;
+    const up_bank2_t *o = s < UP_NBANK2 * 24u ? (const up_bank2_t *)st_xip(OBJ_UB0 + s / 24u, &len) : 0;   /* (LIVEnPERF
+                                                     * 1.4.1: 1.0 .. 1.3's banks only; past them songs were, 3,840 B) */
     if (o && len == sizeof *o)
         return up_valid(&o->r[s % 24u], 2u) ? &o->r[s % 24u] : 0;
     if (s < 32u) {
@@ -342,11 +343,16 @@ UI_SMALL static void up_boot(void)
 
 /* slot k = *c (0: erase), then the bank to flash: 0 ok, 2 flash error, 3 no flash (nothing kept: there is no RAM
  * mirror). The bank is staged in the project buffer: its current copy, or an empty one, with the record put */
+static uint8_t up_hi;                                           /* (LIVEnPERF 1.4.1: banks UP_NBANK3.. taken from the songs,
+                                                                 * lnp_song.c lnp_boot: written only once the songs moved) */
 UI_SMALL static int up_putc(uint32_t k, const up_crec_t *c)
 {
     uint32_t b = (k / UP_PER_BANK) % NELEM(up_bank_xip), i;
-    up_bank_t *bk = (up_bank_t *)up_stage();
+    up_bank_t *bk;
     int rc = 3;
+    if (b >= UP_NBANK3 && !up_hi)
+        return 2;
+    bk = (up_bank_t *)up_stage();
     if (up_bank_xip[b]) {
         memcpy(bk, up_bank_xip[b], sizeof *bk);
     } else {

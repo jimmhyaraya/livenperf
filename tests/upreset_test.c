@@ -115,7 +115,7 @@ int main(void)
     up_parse(a, n, &r, &slot);
     up_pack(up_crec(50), r.engine, "Keys", r.p, 2);         /* (bank 1: slots 42..83) */
     up_bank[1].magic = UP_BANK3_MAGIC;
-    bad += check("bank fits one object", sizeof(up_bank_t) <= ST_PAYLOAD_MAX && UP_SLOTS == 336u && UP_NBANK == 8u);
+    bad += check("bank fits one object", sizeof(up_bank_t) <= ST_PAYLOAD_MAX && UP_SLOTS == 546u && UP_NBANK == 13u);   /* (1.4.1: 13 banks) */
     bad += check("bank save", st_save(OBJ_UB0 + 1, &up_bank[1], sizeof up_bank[1]) == 0);
     {
         up_crec_t c = *up_crec(50);

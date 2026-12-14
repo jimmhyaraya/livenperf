@@ -46,32 +46,19 @@ UI_SMALL static void lnp_nm_to(lnp_song_t *s)
 UI_SMALL static void lnp_hdr_touch(void) { lnp_hdr_t0 = fm1_ms | 1u; }
 UI_SMALL static int lnp_put_hdr(uint32_t k)
 {
-    uint32_t b = k / LNP_PER_BANK, i;
-    lnp_song_t *bk = (lnp_song_t *)lnp_stage_buf(), *s;
-    int rc = 3;
+    lnp_song_t *s;
     lnp_hdr_t0 = 0;
     if (k >= LNP_SONGS || !lnp_used(k))
         return 1;
-    memcpy(bk, lnp_bank_xip[b], sizeof(lnp_song_t) * LNP_PER_BANK);
-    s = &bk[k % LNP_PER_BANK];
+    s = lnp_wget(k);
     s->root = (uint8_t)trk[0].p[P_ROOT];
     s->scale = (uint8_t)trk[0].p[P_SCALE];
     s->sig = lnp_sig_now < LNP_NSIG ? lnp_sig_now : 0u;
     s->bpm = song.g[G_BPM];
     s->swing = song.g[G_SWING];
-    for (i = 0; i < LNP_SND; i++)                        /* (the key and scale each synth sound keeps, as a SAVE would) */
-        if (s->snd[i].kind == LNP_SND_PART) {
-            lnp_sp_set(&s->snd[i], P_ROOT, s->root);
-            lnp_sp_set(&s->snd[i], P_SCALE, s->scale);
-        }
     if (lnp_nm_for == k)
         lnp_nm_to(s);
-#if FELUCCA_FLASH
-    if (flash_ok)
-        rc = lnp_st_save(OBJ_SONG0 + b, bk, sizeof(lnp_song_t) * LNP_PER_BANK) ? 2 : 0;
-#endif
-    lnp_bank_find(b);
-    return rc;
+    return lnp_wput(k, LNP_NONE);
 }
 
 /* (1.1) user slot u -> a song's sound: its values, named as it, the slot kept as where it came from */
@@ -95,18 +82,16 @@ UI_SMALL static void lnp_snd_user(lnp_snd_t *d, uint32_t u)
  * (1.1, Jim 2026-12-11: TO) song k's, k any song; u < UP_SLOTS: user slot u in place of the track (8..16 refer to it) */
 UI_SMALL static int lnp_put_snd_to(uint32_t k, uint32_t n, uint32_t t, uint32_t u)
 {
-    uint32_t b = k / LNP_PER_BANK;
-    lnp_song_t *bk = (lnp_song_t *)lnp_stage_buf();
-    int rc = 3;
+    lnp_song_t *s;
     lnp_pv_end(1);                                       /* (what the track had, not what is heard) */
     if (k >= LNP_SONGS || !lnp_used(k) || n >= LNP_SNDS || (u < UP_SLOTS ? !up_used(u) :
                                                             n >= LNP_SND && t < NTRK && is_drum(&trk[t])))
         return 1;
     if (u >= UP_SLOTS)
         lnp_pat_commit(t, k, n);                         /* (0.9: a long PAT into the bank first: the same buffer) */
-    memcpy(bk, lnp_bank_xip[b], sizeof(lnp_song_t) * LNP_PER_BANK);
+    s = lnp_wget(k);
     if (n >= LNP_SND) {                                  /* (0.7: 8..16, the track's preset or user sound, by number) */
-        lnp_ref_t *r = &bk[k % LNP_PER_BANK].ref[n - LNP_SND];
+        lnp_ref_t *r = &s->ref[n - LNP_SND];
         memset(r, 0, sizeof *r);
         if (u >= UP_SLOTS && t < NTRK)
             u = user_of(&trk[t]);
@@ -116,19 +101,14 @@ UI_SMALL static int lnp_put_snd_to(uint32_t k, uint32_t n, uint32_t t, uint32_t 
             r->kind = LNP_REF_FAC, r->a = trk[t].eng_req, r->b = trk[t].preset;
     } else {
         if (u < UP_SLOTS)
-            lnp_snd_user(&bk[k % LNP_PER_BANK].snd[n], u);
+            lnp_snd_user(&s->snd[n], u);
         else if (t < NTRK)
-            lnp_snd_from(&bk[k % LNP_PER_BANK].snd[n], t);
+            lnp_snd_from(&s->snd[n], t);
         else
-            memset(&bk[k % LNP_PER_BANK].snd[n], 0, sizeof(lnp_snd_t));
-        lnp_pat_from(&bk[k % LNP_PER_BANK], n, u < UP_SLOTS ? LNP_NONE : t);   /* (a user sound: no PAT notes) */
+            memset(&s->snd[n], 0, sizeof(lnp_snd_t));
+        lnp_pat_from(s, n, u < UP_SLOTS ? LNP_NONE : t);   /* (a user sound: no PAT notes) */
     }
-#if FELUCCA_FLASH
-    if (flash_ok)
-        rc = lnp_st_save(OBJ_SONG0 + b, bk, sizeof(lnp_song_t) * LNP_PER_BANK) ? 2 : 0;
-#endif
-    lnp_bank_find(b);
-    return rc;
+    return lnp_wput(k, n);
 }
 UI_SMALL static int lnp_put_snd(uint32_t n, uint32_t t) { return lnp_put_snd_to(lnp_cur, n, t, UP_SLOTS); }
 static uint8_t lnp_snd_sel, lnp_scn_sel;               /* SOUNDS: the sound under the cursor; SCENES: the scene */
@@ -166,9 +146,20 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
         }
         return;
     }
-    for (i = 0; i < 8u && d->name[i] >= 32 && d->name[i] < 127; i++)
-        b[i] = d->name[i];
-    b[i] = 0;
+    {   /* (1.4.1: a song keeps no names) its USER sound's, its preset's; one gone: INIT (lnp_sound_put) */
+        char nm[16];
+        uint32_t e = d->engine, p = d->preset, su = lnp_su(d);
+        if (d->kind == LNP_SND_DRUM)
+            str_cpy(nm, "DRUM", sizeof nm);
+        else if (su && su <= UP_SLOTS && up_used(su - 1u))
+            up_name(su - 1u, nm);
+        else if (!su && (lnp_fac_live(&e, &p), e < NENGINES && p < ENGINES[e]->npresets))
+            str_cpy(nm, ENGINES[e]->presets[p].name, sizeof nm);
+        else
+            str_cpy(nm, "INIT", sizeof nm);
+        lnp_fitn(nm, 8);
+        str_cpy(b, nm, 9);
+    }
 }
 /* GLO's pages, what each is for, in the footer in place of the track's sound (Jim, UX Expert 2026-12-05): by the
  * page's place in GLO, 1..9 / 1..11 (14 letters at most; the MIDI pages' names may change with their redesign) */
@@ -242,6 +233,29 @@ UI_SMALL static const char *lnp_up_name(char *nm)                 /* nm: 16 byte
     }
     return nm;
 }
+/* (1.4.1) a song's sound POLY or UNISON: its USER sound's or preset's VOICE, as they are now (the song keeps none) */
+UI_SMALL static int lnp_snd_poly(const lnp_snd_t *d)
+{
+    uint32_t e = d->engine, p = d->preset, su = lnp_su(d), i;
+    int32_t v;
+    if (su && su <= UP_SLOTS && up_used(su - 1u)) {
+        v = up_crec(su - 1u)->p[P_VOICE];
+    } else {
+        const preset_t *pr;
+        if (su)
+            p = eng_init_pi(e);
+        else
+            lnp_fac_live(&e, &p);
+        if (e >= NENGINES || p >= ENGINES[e]->npresets)
+            return 0;
+        pr = &ENGINES[e]->presets[p];
+        v = pr->mono ? V_LEGATO : V_POLY;
+        for (i = 0; i + 1u < 8u; i += 2u)                /* (as apply_preset_to: its extras) */
+            if (pr->x[i] - 1 == P_VOICE)
+                v = pr->x[i + 1u];
+    }
+    return v == V_POLY || v == V_UNISON;
+}
 /* scene n's tracks 1..3 polyphonic sounds (POLY / UNISON): more than 2 share the 8 voices (the ensayo's warning) */
 UI_SMALL static uint32_t lnp_scn_poly(uint32_t n)
 {
@@ -249,8 +263,7 @@ UI_SMALL static uint32_t lnp_scn_poly(uint32_t n)
     uint32_t t, c = 0;
     for (t = 0; t < 3u; t++) {
         uint32_t w = lnp_scn[n].snd[t];
-        if (w < LNP_SND && s->snd[w].kind == LNP_SND_PART &&
-            (LNP_SP(&s->snd[w], P_VOICE) == V_POLY || LNP_SP(&s->snd[w], P_VOICE) == V_UNISON))
+        if (w < LNP_SND && s->snd[w].kind == LNP_SND_PART && lnp_snd_poly(&s->snd[w]))
             c++;
     }
     return c;
@@ -1769,6 +1782,19 @@ UI_SMALL static void lnp_bgo(uint32_t v, int load)       /* row v selected; hear
     if ((t = lnp_acts()) != 0 && lnp_act >= t->n)        /* (another kind of row: its first action) */
         lnp_act = 0;
 }
+UI_SMALL static uint32_t lnp_user_songs(uint32_t k)      /* (1.4.1) how many songs have USER slot k in a place */
+{
+    uint32_t i, n, c = 0;
+    for (i = 0; i < LNP_SONGS; i++) {
+        const lnp_csong_t *s = lnp_csong(i);
+        for (n = 0; lnp_used(i) && n < LNP_SNDS; n++)
+            if ((s->plc[n].kind & LNP_PL_KIND) == LNP_SND_PART && s->plc[n].ulo + 256u * s->plc[n].uhi == k + 1u) {
+                c++;
+                break;
+            }
+    }
+    return c;
+}
 UI_SMALL static void lnp_bfix(int first)                 /* the row selected no longer shown (a filter, ERASE, NAME's kind,
                                                           * FAV): the first one (a filter) or the nearest, heard */
 {
@@ -1892,11 +1918,17 @@ UI_SMALL static void lnp_brw_act(uint32_t a)             /* SAVE on BROWSE: KNOB
     } else if (a == LA_NAME) {
         lnp_urn_start(k);
     } else {                                             /* SAVE (the track's sound over it), ERASE: SAVE twice */
+        uint32_t n = a == LA_ERASE ? lnp_user_songs(k) : 0u;
         str_cpy(b, a == LA_SAVE ? "SAVE " : "ERASE ", sizeof b);
         up_slot_label(b + str_len(b), k);
         if (lnp_armed(a == LA_SAVE ? 0xDDu : 0xD5u, b)) {
             up_ui(a == LA_SAVE ? 2u : 1u, k);
             lnp_act = 0;
+        } else if (n && ui.arm == 0xD5u) {               /* (1.4.1) in songs: said (they play INIT then, lnp_parts.c) */
+            str_cpy(b, "IN ", sizeof b);
+            fmt_int(b + 3, (int32_t)n);
+            str_cpy(b + str_len(b), n > 1u ? " SONGS: " : " SONG: ", sizeof b - str_len(b));
+            ui_say(b, LNP_SEQ_UI ? "AGAIN" : "SAVE AGAIN");
         }
     }
 }

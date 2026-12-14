@@ -88,7 +88,8 @@ UI_SMALL static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset
         return ST_SMK_PATS + (copy & 1u) * ST_SECTOR;
     if (obj >= OBJ_UB0)                          /* (1.0) the projects' 4, SLOOP's 2 banks', then the spare */
         return obj < OBJ_UB0 + 6u ? st_sector(obj - OBJ_UB0 < 4u ? OBJ_PROJECT0 + obj - OBJ_UB0 : OBJ_UPRESET0 + obj - OBJ_UB0 - 4u, copy)
-             : obj >= OBJ_UB0 + 10u ? st_sector(OBJ_PATS - 2u + obj - OBJ_UB0 - 10u, copy)   /* (LIVEnPERF 1.4: the songs */
+             : obj >= OBJ_UB0 + 12u ? st_sector(OBJ_SONG0 + 2u + obj - OBJ_UB0 - 12u, copy)   /* (LIVEnPERF 1.4.1: the */
+             : obj >= OBJ_UB0 + 10u ? st_sector(OBJ_PATS - 2u + obj - OBJ_UB0 - 10u, copy)   /* songs as references; 1.4: */
                                   : ST_SMK_UB6 + ((obj - OBJ_UB0 - 6u) * 2u + (copy & 1u)) * ST_SECTOR;   /* compact) */
     if (obj >= OBJ_SETLIST)
         return FL_LNP_LO + ((obj - OBJ_SETLIST) * 2u + (copy & 1u)) * ST_SECTOR;
@@ -179,8 +180,8 @@ UI_SMALL static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset
 {
     if (obj >= OBJ_UB0)                          /* (1.0) the projects' 4 sectors pairs, then SLOOP's 2 banks', then */
         obj = obj - OBJ_UB0 < 4u ? OBJ_PROJECT0 + obj - OBJ_UB0 : obj - OBJ_UB0 < 6u ? OBJ_UPRESET0 + obj - OBJ_UB0 - 4u
-                                                                : OBJ_PATS - 2u + obj - OBJ_UB0 - 6u;   /* (LIVEnPERF 1.4)
-                                                     * the last 2 song banks' (the songs compact, lnp_song.c) */
+              : obj - OBJ_UB0 < 8u ? OBJ_PATS - 2u + obj - OBJ_UB0 - 6u : OBJ_SONG0 + 2u + obj - OBJ_UB0 - 8u;   /* (LIVEnPERF
+                                                     * 1.4: the last 2 song banks'; 1.4.1: banks 2..6's, lnp_song.c) */
     if (obj == OBJ_SETTINGS)
         return 0xFC000u + copy * ST_SECTOR;
     if (obj == OBJ_AUTOSAVE)

@@ -12,14 +12,14 @@
 #define LNP_BK_UB0 52u                                   /* (1.0) the user presets' banks, 52..: upreset.c up_bank_t (1.4:
                                                           * "UPB3", 42 x up_crec_t of 90 B; 1.0's, 3,840 B, the editor converts) */
 #if BOARD_SMK37
-#define LNP_BK_UBS , 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63
+#define LNP_BK_UBS , 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68
 #else
-#define LNP_BK_UBS , 52, 53, 54, 55, 56, 57, 58, 59
+#define LNP_BK_UBS , 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64
 #endif
-_Static_assert(LNP_BK_UB0 + UP_NBANK == (BOARD_SMK37 ? 64u : 60u), "the user presets' backup ids");
+_Static_assert(LNP_BK_UB0 + UP_NBANK == (BOARD_SMK37 ? 69u : 65u), "the user presets' backup ids (1.4.1: 5 more)");
 #define LNP_BK_NAMES 96u                                 /* (1.4.1) GLO > SETUP NAMES: lnp_names.h lnx_put's 4 bytes (an id no
                                                           * song bank ever had: Web Developer) */
-#define LNP_BK_IDS 40, 41, 42, 43, 44, 45, 46, 47, LNP_BK_FAV, LNP_BK_PATS LNP_BK_UBS, LNP_BK_NAMES   /* which its backup leaves out: QA RB-1) */
+#define LNP_BK_IDS 40, 41, 42, LNP_BK_FAV, LNP_BK_PATS LNP_BK_UBS, LNP_BK_NAMES   /* which its backup leaves out: QA RB-1) */
 #define LNP_PROTO 1u                                     /* INFO's LIVEnPERF bytes: this contract's version, */
 #define LNP_SETVER 3u                                    /* the song's (LNP_VER), the setlist object's (with ext[]) */
 static void ed_b(uint32_t v);                            /* (editor.c, after this file) */
@@ -39,28 +39,25 @@ UI_SMALL static int lnp_bk_txt(const char *s, uint32_t n)   /* ASCII 32..126, th
             return 0;
     return 1;
 }
-UI_SMALL static int lnp_bk_bank_ok(const lnp_song_t *s, uint32_t n)
+/* (1.4.1) a bank of songs as stored (lnp_song4.h): each empty or whole, its references in range. Values out of range
+ * are clamped where they are used (lnp_sound_put) */
+UI_SMALL static int lnp_bk_bank_ok(const lnp_csong_t *s, uint32_t n)
 {
-    uint32_t k, i, j, st;
-    if (n != sizeof(lnp_song_t) * LNP_PER_BANK)
+    uint32_t k, i;
+    if (n != LNP_BANK_LEN)
         return 0;
     for (k = 0; k < LNP_PER_BANK; k++, s++) {
         if (!s->used)
             continue;                                    /* (an empty slot) */
-        if (s->used != LNP_USED || s->ver != LNP_VER || s->np != P_COUNT ||
-            !lnp_bk_txt(s->name, sizeof s->name))
+        if (s->used != LNP_USED || s->ver != LNP_VER || s->np != P_COUNT || !lnp_bk_txt(s->name, sizeof s->name) ||
+            (s->drum != 0xFFu && (s->drum >= LNP_SND || (s->plc[s->drum].kind & LNP_PL_KIND) != LNP_SND_DRUM)))
             return 0;
-        for (i = 0; i < LNP_SND; i++) {
-            const lnp_snd_t *d = &s->snd[i];
-            if (d->kind > LNP_SND_DRUM || (d->kind == LNP_SND_PART && d->engine >= NENGINES) ||
-                !lnp_bk_txt(d->name, sizeof d->name) || s->plen[i] > LNP_PAT16 || s->pref[i] > LNP_NPAT)
-                return 0;
-            for (j = 0, st = 0; j < s->plen[i]; j++) {    /* a note, or a tie (0x80 | n) / a rest (0xC0 | n), n 1..63 */
-                if (s->pat[i][j] > 127u && !(s->pat[i][j] & 63u))
-                    return 0;
-                st += pat_dur(s->pat[i][j]);
-            }
-            if (st > ARP_PSTEPS)                          /* (as REC makes them: Web Developer, 2026-12-06) */
+        for (i = 0; i < LNP_SNDS; i++) {
+            const lnp_plc_t *p = &s->plc[i];
+            uint32_t kd = p->kind & LNP_PL_KIND, su = (uint32_t)p->ulo | (uint32_t)p->uhi << 8;
+            if ((p->kind & ~(LNP_PL_KIND | LNP_PL_MUTE)) || kd > LNP_SND_DRUM || (kd == LNP_SND_DRUM && i >= LNP_SND) ||
+                (kd == LNP_SND_PART && (p->engine >= NENGINES || su > UP_SLOTS)) || (i < LNP_SND && s->pref[i] > LNP_NPAT) ||
+                (p->level > 127u && p->level != LNP_LV_OWN) || (p->pan != LNP_PAN_OWN && (p->pan < -64 || p->pan > 63)))
                 return 0;
         }
     }
@@ -183,8 +180,8 @@ UI_SMALL static const uint8_t *lnp_on_bk_obj(uint32_t id, uint32_t *len)   /* 0:
         return lnp_setobj_xip ? (const uint8_t *)lnp_setobj_xip : (const uint8_t *)&lnp_song_none;
     }
     if (lnp_on_bk_id(id)) {
-        const lnp_song_t *bk = lnp_bank_xip[id - LNP_BK_SET - 1u];
-        *len = bk ? (uint32_t)sizeof(lnp_song_t) * LNP_PER_BANK : 0u;
+        const lnp_csong_t *bk = lnp_bank_xip[id - LNP_BK_SET - 1u];
+        *len = bk ? LNP_BANK_LEN : 0u;
         return bk ? (const uint8_t *)bk : (const uint8_t *)&lnp_song_none;
     }
     return 0;
@@ -281,7 +278,7 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         lnp_bk_reload();
         return 0;
     }
-    if (set ? !lnp_bk_set_ok((const lnp_setobj_t *)raw, n) : !lnp_bk_bank_ok((const lnp_song_t *)raw, n))
+    if (set ? !lnp_bk_set_ok((const lnp_setobj_t *)raw, n) : !lnp_bk_bank_ok((const lnp_csong_t *)raw, n))
         return 2;
     lnp_hdr_t0 = 0;                                      /* (SONG / NAME not saved yet: what was sent wins) */
     if (set && n == LNP_SETOBJ_V4)                       /* (an editor before 0.5: the unit's remote map kept) */
@@ -311,7 +308,7 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
 UI_SMALL static void lnp_on_ed_info(void)
 {
     ed_b(LNP_PROTO);
-    ed_b(LNP_VER);
+    ed_b(lnp_bank_xip[0] && lnp_bank_xip[1] ? LNP_VER : LNP_VER3);   /* (1.4.1: 4 once both banks are 1.4.1's) */
     ed_b(LNP_SETVER);
 #if defined(BOARD_SMK37) && BOARD_SMK37                  /* (0.6) the board: 0 the FM-1, 1 the SMK-37 Pro */
     ed_b(1);

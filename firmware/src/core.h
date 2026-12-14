@@ -48,9 +48,14 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define ENGI_BLADE 25u
 #define ENGI_FM6 9u              /* the FM6 engine's index (eng_fm6.c, the stores: append-only) */
 #if defined(BOARD_SMK37) && BOARD_SMK37   /* user presets (upreset.c; LIVEnPERF 1.0, Jim 2026-12-09: 32 before): */
-#define UP_NBANK 12u             /* storage objects (OBJ_UB0..; 1.4: + the 2 song banks the compact songs left) */
+#define UP_NBANK 17u             /* storage objects (OBJ_UB0..; 1.4: + the 2 song banks the compact songs left;
+                                  * LIVEnPERF 1.4.1: + 5 more, the songs as references) */
+#define UP_NBANK3 12u            /* (LIVEnPERF 1.4.1: 1.4's banks; 1.0 .. 1.3's: UP_NBANK2) */
+#define UP_NBANK2 10u
 #else
-#define UP_NBANK 8u
+#define UP_NBANK 13u
+#define UP_NBANK3 8u
+#define UP_NBANK2 6u
 #endif
 #define UP_PER_BANK 42u          /* (LIVEnPERF 1.4: 24 before, 144 / 240; now 336 / 504) */
 #define UP_SLOTS (UP_NBANK * UP_PER_BANK)

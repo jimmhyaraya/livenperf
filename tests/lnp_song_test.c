@@ -1748,12 +1748,14 @@ int main(void)
         }
         {   /* 1.1.1 (the Elite's MY ATUN of 1.0.1): a song's reference to a retired engine's preset (DIGITAL had 22, its
              * place now 1): SOUNDS names the sound it is now, never reads past the engine's presets */
-            static lnp_song_t sb[LNP_PER_BANK];
+            static lnp_csong_t sb[LNP_PER_BANK];          /* (1.4.1: the bank as stored, lnp_song4.h) */
             uint32_t k = lnp_cur, b = k / LNP_PER_BANK, e = ENGI_DIGITAL, p = 21;
+            lnp_plc_t *pl;
             char nm[9];
-            memcpy(sb, lnp_song(b * LNP_PER_BANK), sizeof sb);
-            sb[k % LNP_PER_BANK].ref[0].kind = LNP_REF_FAC, sb[k % LNP_PER_BANK].ref[0].a = ENGI_DIGITAL,
-                sb[k % LNP_PER_BANK].ref[0].b = 21;
+            memcpy(sb, lnp_bank_xip[b], sizeof sb);
+            pl = &sb[k % LNP_PER_BANK].plc[LNP_SND];
+            memset(pl, 0, sizeof *pl);
+            pl->kind = LNP_SND_PART, pl->engine = ENGI_DIGITAL, pl->preset = 21, pl->level = LNP_LV_OWN, pl->pan = LNP_PAN_OWN;
             CHECK(!lnp_st_save(OBJ_SONG0 + b, sb, sizeof sb), "1.1.1: a reference to DIGITAL's 22nd stored");
             lnp_bank_find(b);
             lnp_fac_live(&e, &p);
@@ -3384,8 +3386,8 @@ int main(void)
                       "1.4: U2, U24, U25, U42, U43, U101, U126, U144 as they were; SUB BASS a bass, WARM PAD a pad, OLD unknown");
                 for (i = ok = 0; i < UP_SLOTS; i++)
                     ok += (uint32_t)up_used(i);
-                CHECK(ok == 8u && up_bank_xip[0] && up_bank_xip[3] && !up_bank_xip[4] && UP_SLOTS == 336u,
-                      "1.4: nothing else (%u), banks 1..4 written, 336 slots", (unsigned)ok);
+                CHECK(ok == 8u && up_bank_xip[0] && up_bank_xip[3] && !up_bank_xip[4] && UP_SLOTS == 546u,
+                      "1.4: nothing else (%u), banks 1..4 written, 546 slots (1.4.1)", (unsigned)ok);
                 if (!j) {
                     st_erase(st_sector(OBJ_UB0 + 3, 0)), st_erase(st_sector(OBJ_UB0 + 3, 1));
                     st_erase(st_sector(OBJ_UB0 + 2, 0)), st_erase(st_sector(OBJ_UB0 + 2, 1));
@@ -3404,7 +3406,7 @@ int main(void)
                 CHECK(up_put(UP_SLOTS - 1u, &r, UP_KIND_KEEP) == 0 && up_used(UP_SLOTS - 1u) &&
                           up_crec(UP_SLOTS - 1u)->name[0] == 'Z' && up_crec(UP_SLOTS - 1u)->kind == 0u &&
                           up_put(200, &r, 1u + BK_LEAD) == 0 && up_crec(200)->kind == 1u + BK_LEAD,
-                      "1.4: U336 (bank 8, where song bank 9 was) and U201 stored, a kind given");
+                      "1.4.1: U546 (bank 13, where 1.4's song bank 7 was) and U201 stored, a kind given");
                 up_cvalues(up_crec(UP_SLOTS - 1u), v);
                 CHECK(!memcmp(v, want[2], sizeof v) && up_used(24) && up_used(143), "1.4: as U25's, the rest kept");
             }
@@ -3430,9 +3432,16 @@ int main(void)
                     s->snd[n].preset = (uint8_t)(n == 2u ? 5u : n);   /* (0.x editors: a user sound's preset left) */
                     for (j = 0; j < UP_PMAX; j++)
                         s->snd[n].p[j] = (int16_t)((int32_t)((i * 5u + n * 3u + j) % 200u) - 100);
+                    s->snd[n].p[P_LEVEL] = (int16_t)(40u + i + n), s->snd[n].p[P_PAN] = (int16_t)n - 3;   /* (in range: */
+                    s->snd[n].p[P_MUTE] = n == 1u;               /* 1.4.1 keeps the mix of a synth sound alone) */
                     if (s->np == P_COUNT)
                         s->snd[n].p[P_AT] = (int16_t)(-3000 - (int32_t)(i * 10u + n));
                 }
+                s->snd[6].p[s->np - 8u] = 2;             /* (the kit: P_E0, by count) */
+                if (i == 0u)                             /* (two drums, another kit) */
+                    s->snd[5].kind = LNP_SND_DRUM, s->snd[5].p[P_E0] = 5;
+                if (i == 2u)
+                    s->snd[0].p[P_AMODE] = LNP_AM_PAT, s->snd[0].p[P_AORDER] = 2;
                 s->pat[0][0] = 60, s->plen[0] = 1, s->ref[1].kind = LNP_REF_FAC, s->ref[1].a = 1, s->ref[1].b = 2;
                 s->ref[2].kind = LNP_REF_USR, s->ref[2].a = 9, s->ref[2].b = 3;
             }
@@ -3444,48 +3453,71 @@ int main(void)
             up_bank_find(6), up_bank_find(7);            /* (as at power-on: those sectors hold 1.3's songs, no USER bank) */
             CHECK(!up_bank_xip[6] && !up_bank_xip[7] && st_sector(OBJ_UB0 + 6u, 0) == st_sector(OBJ_SONG0 + 7u, 0) &&
                       st_sector(OBJ_UB0 + 7u, 1) == st_sector(OBJ_SONG0 + 8u, 1), "1.4: USER's banks 7, 8 in song banks 8, 9's sectors");
-            for (j = 0; j < 2u; j++) {                   /* (j 1: a cut after bank 3 was written) */
-                lnp_song_conv();
-                for (b = 0; b < LNP_BANKS; b++)
+            lnp_song_conv();                             /* (1.4's step, then the power went after its bank 3 was written) */
+            for (b = 3; b < LNP_OBANKS; b++) {
+                st_erase(st_sector(OBJ_SONG0 + b, 0)), st_erase(st_sector(OBJ_SONG0 + b, 1));
+                if (b == 4u || b == 7u || b == 8u)
+                    st_save(OBJ_SONG0 + b, ob[b], sizeof ob[b]);
+            }
+            for (j = 0; j < 2u; j++) {                   /* (j 1: 1.4.1's step cut after its bank 1) */
+                lnp_song_conv(), lnp_song_conv4();
+                for (b = 0, ok = 1; b < LNP_BANKS; b++)
                     lnp_bank_find(b), ok &= lnp_bank_xip[b] != 0;
-                CHECK(ok, "1.4: every song bank written, 4 songs each");
+                CHECK(ok && lnp_song_v4(), "1.4.1: both song banks written, 14 songs each");
                 for (i = 0, ok = 1; i < 5u; i++) {
                     const lnp_song2_t *o = &ob[SK[i] / 3u][SK[i] % 3u];
                     const lnp_song_t *s = lnp_song(SK[i]);
                     int good = lnp_used(SK[i]) && s->bpm == o->bpm && s->root == o->root && s->name[1] == o->name[1] &&
-                               (i == 1u ? !s->plen[0] && !s->ref[1].kind : s->plen[0] == 1u && s->pat[0][0] == 60u &&
-                                s->ref[1].kind == LNP_REF_FAC && s->ref[1].b == 2u && lnp_ru(&s->ref[2]) == 9u);
+                               (i == 1u ? !s->ref[1].kind : s->ref[1].kind == LNP_REF_FAC && s->ref[1].b == 2u &&
+                                s->ref[1].a == 1u && s->ref[2].kind == LNP_REF_USR && lnp_ru(&s->ref[2]) == 9u);
                     for (n = 0; n < LNP_SND; n++) {
-                        good &= s->snd[n].kind == o->snd[n].kind && s->snd[n].engine == o->snd[n].engine &&
-                                s->snd[n].name[0] == o->snd[n].name[0] && lnp_su(&s->snd[n]) == o->snd[n].user &&
-                                s->snd[n].preset == (o->snd[n].user ? 0u : o->snd[n].preset);
-                        for (b = 0; b < P_COUNT; b++) {
-                            int32_t w = o->np == P_COUNT ? o->snd[n].p[b] : b < P_AT ? o->snd[n].p[b]
-                                        : b == P_AT ? TP[P_AT].def : o->snd[n].p[b - 1u];
-                            if (LNP_SP(&s->snd[n], b) != w) {
-                                if (good)
-                                    printf("  song %u sound %u value %u: %d, want %d\n", (unsigned)SK[i], (unsigned)n,
-                                           (unsigned)b, (int)LNP_SP(&s->snd[n], b), (int)w);
-                                good = 0;
-                            }
+                        const lnp_snd2_t *d = &o->snd[n];
+                        uint32_t dn = d->kind == LNP_SND_DRUM && !i ? 5u : n;   /* (song 1: place 5's drums kept) */
+                        good &= s->snd[n].kind == d->kind && LNP_SP(&s->snd[n], P_LEVEL) == d->p[P_LEVEL] &&
+                                LNP_SP(&s->snd[n], P_PAN) == d->p[P_PAN] && LNP_SP(&s->snd[n], P_MUTE) == d->p[P_MUTE];
+                        if (d->kind == LNP_SND_PART) {
+                            good &= s->snd[n].engine == d->engine && lnp_su(&s->snd[n]) == d->user &&
+                                    s->snd[n].preset == (d->user ? 0u : d->preset) && !s->snd[n].name[0] &&
+                                    LNP_SP(&s->snd[n], P_AMODE) == (d->p[P_AMODE] == LNP_AM_PAT ? LNP_AM_PAT : 0) &&
+                                    LNP_SP(&s->snd[n], P_AORDER) == (d->p[P_AMODE] == LNP_AM_PAT ? d->p[P_AORDER] : 0);
+                            continue;
+                        }
+                        good &= LNP_SP(&s->snd[n], P_E0) == d->p[o->np - 8u];
+                        for (b = 0; b < P_E0; b++) {
+                            int32_t w = o->np == P_COUNT ? o->snd[dn].p[b] : b < P_AT ? o->snd[dn].p[b] : TP[P_AT].def;
+                            if (b == P_LEVEL || b == P_PAN || b == P_MUTE || LNP_SP(&s->snd[n], b) == w)
+                                continue;
+                            if (good)
+                                printf("  song %u drums %u value %u: %d, want %d\n", (unsigned)SK[i], (unsigned)n,
+                                       (unsigned)b, (int)LNP_SP(&s->snd[n], b), (int)w);
+                            good = 0;
                         }
                     }
+                    if (!good)
+                        printf("  song %u not as it was\n", (unsigned)SK[i]);
                     ok &= good;
                 }
                 for (i = n = 0; i < LNP_SONGS; i++)
                     n += lnp_used(i) != 0;
-                CHECK(ok && n == 5u, "1.4: songs 1, 4, 14, 22, 27 as they were (a 0.5 one by count, a v1 one without "
-                      "notes; a user sound's preset 0, U8 still), nothing else (%u)", (unsigned)n);
-                if (!j)
-                    for (b = 3; b < LNP_OBANKS; b++) {  /* (banks 1..3 written, then the power went: 4.. as 1.3 left them) */
-                        st_erase(st_sector(OBJ_SONG0 + b, 0)), st_erase(st_sector(OBJ_SONG0 + b, 1));
-                        if (b == 4u || b == 7u || b == 8u)
-                            st_save(OBJ_SONG0 + b, ob[b], sizeof ob[b]);
-                    }
+                CHECK(ok && n == 5u, "1.4.1: songs 1, 4, 14, 22, 27 as they were (a 0.5 one by count, a v1 one without "
+                      "references; U8; the mix, a PAT arpeggiator; one drums record, two kits), nothing else (%u)", (unsigned)n);
+                if (!j) {                                /* (bank 1 written, then the power went: bank 2 1.4's still) */
+                    static lnp_song_t z[LNP_PER_BANK3];
+                    st_erase(st_sector(OBJ_SONG0 + 1, 0)), st_erase(st_sector(OBJ_SONG0 + 1, 1));
+                    st_save(OBJ_SONG0 + 1, z, LNP_BANK3_LEN);   /* (1.4's songs 5..8: none) */
+                    lnp_bank_find(1);
+                    CHECK(!lnp_song_v4() && !lnp_bank_xip[1] && lnp_used(13) && !lnp_used(21), "1.4.1: a cut after bank 1");
+                }
             }
             lnp_put(13, 0);
-            lnp_song_conv();
+            lnp_song_conv(), lnp_song_conv4();
             CHECK(!lnp_used(13) && lnp_used(21), "1.4: once (a song erased stays erased at the next power-on)");
+            {
+                lnp_song_t *w = lnp_wget(3);
+                lnp_su_set(&w->snd[3], 300);
+                CHECK(lnp_wput(3, LNP_NONE) == 0 && lnp_su(&lnp_song(3)->snd[3]) == 300u && lnp_used(3) &&
+                          lnp_song(3)->snd[6].p[P_E0] == 2, "1.4.1: U300 in a song, saved");
+            }
             {
                 up_rec_t r;
                 memset(&r, 0, sizeof r);
@@ -3493,13 +3525,19 @@ int main(void)
                 memcpy(r.name, "LAST", 4);
                 for (i = 0; i < P_COUNT; i++)
                     r.p[i] = i < P_E0 ? TP[i].def : ENGINES[0]->edit[i - P_E0].def;
-                CHECK(up_put(UP_SLOTS - 1u, &r, 0) == 0 && up_put(UP_SLOTS - 43u, &r, 0) == 0 && up_used(UP_SLOTS - 1u) &&
-                          up_used(UP_SLOTS - 43u), "1.4: U294, U336 stored (song banks 8, 9's sectors)");
-                lnp_song_conv();
+                up_hi = (uint8_t)lnp_song_v4();          /* (as lnp_boot) */
+                for (b = UP_NBANK3; b < UP_NBANK; b++)
+                    up_bank_find(b);
+                CHECK(up_hi && up_put(UP_SLOTS - 1u, &r, 0) == 0 && up_put(UP_SLOTS - 43u, &r, 0) == 0 &&
+                          up_put(UP_NBANK3 * UP_PER_BANK, &r, 0) == 0 && up_used(UP_SLOTS - 1u) &&
+                          up_used(UP_SLOTS - 43u) && up_used(UP_NBANK3 * UP_PER_BANK),
+                      "1.4.1: U337, U504, U546 stored (1.4's song banks 3, 6, 7's sectors)");
+                lnp_song_conv(), lnp_song_conv4();
                 for (b = 0; b < LNP_BANKS; b++)
                     lnp_bank_find(b);
-                CHECK(lnp_used(21) && lnp_used(26) && lnp_song(26)->bpm == 94, "1.4: songs 22, 27 still there");
-                up_put(UP_SLOTS - 1u, 0, 0), up_put(UP_SLOTS - 43u, 0, 0);
+                CHECK(lnp_used(21) && lnp_used(26) && lnp_song(26)->bpm == 94 && up_used(UP_SLOTS - 1u),
+                      "1.4.1: songs 22, 27 still there, U546 too");
+                up_put(UP_SLOTS - 1u, 0, 0), up_put(UP_SLOTS - 43u, 0, 0), up_put(UP_NBANK3 * UP_PER_BANK, 0, 0);
             }
             for (i = 0; i < LNP_SONGS; i++)
                 if (lnp_used(i))
@@ -3538,26 +3576,29 @@ int main(void)
         CHECK(t->eng_req == ENGI_FM6 && !strncmp(ui.msg, "PIANO NOT INSTALLED", 19),
               "1.1: without PIANO in a slot it plays FM6 TINE EP and says so (%u, %s)", t->eng_req, ui.msg);
         {   /* 1.2 (Jim, Elite): SOUND + onto that sound says the warning at once, never its name first */
-            static lnp_song_t sb[LNP_PER_BANK];
-            const lnp_song_t *xb = lnp_bank_xip[0];
+            static lnp_csong_t sb[LNP_PER_BANK];
+            static lnp_song_t w;
+            const lnp_csong_t *xb = lnp_bank_xip[0];
             uint8_t c0 = lnp_cur, s0 = song.sel, t0 = lnp_tsnd[1];
-            sb[0] = sg;
+            w = sg, w.name[0] = 'S';
+            lnp_c_pack(&sb[0], &w, LNP_NONE), lnp_sc_gone();
             lnp_bank_xip[0] = sb, lnp_cur = 0, song.sel = 1;
             trk[1].p[P_E0] = 0, set_engine_of(&trk[1], ENGI_FM6);
             frames(2);
             ui.msg[0] = 0;
             CHECK(lnp_snd_pick(LNP_SND) && !strncmp(ui.msg, "PIANO NOT INSTALLED", 19) && t->eng_req == ENGI_FM6,
                   "1.2: SOUND + onto GRAND PNO without PIANO: the warning at once (%s)", ui.msg);
-            sb[0].ref[1].kind = LNP_REF_FAC, sb[0].ref[1].a = ENGI_FM6, sb[0].ref[1].b = 1;   /* (Jim on the Elite) */
+            w.ref[1].kind = LNP_REF_FAC, w.ref[1].a = ENGI_FM6, w.ref[1].b = 1;   /* (Jim on the Elite) */
+            lnp_c_pack(&sb[0], &w, LNP_NONE), lnp_sc_gone();
             lnp_tsnd[1] = (uint8_t)(LNP_SND + 1u);
             lnp_snd_step(-1);
             CHECK(lnp_tsnd[1] == LNP_SND + 1u && !strncmp(ui.msg, "NO OTHER SOUND", 14),
                   "1.2: SOUND - passes GRAND PNO without its set: no other sound (tsnd %u, %s)", lnp_tsnd[1], ui.msg);
-            sb[0].ref[2] = sb[0].ref[1];
+            w.ref[2] = w.ref[1];
+            lnp_c_pack(&sb[0], &w, LNP_NONE), lnp_sc_gone();
             lnp_snd_step(-1);
             CHECK(lnp_tsnd[1] == LNP_SND + 2u, "1.2: SOUND - from 10: 11, past 9 (tsnd %u)", lnp_tsnd[1]);
-            memset(&sb[0].ref[1], 0, 2 * sizeof sb[0].ref[1]);
-            lnp_bank_xip[0] = xb, lnp_cur = c0, song.sel = s0, lnp_tsnd[1] = t0;
+            lnp_bank_xip[0] = xb, lnp_sc_gone(), lnp_cur = c0, song.sel = s0, lnp_tsnd[1] = t0;
         }
         CHECK(n > 512u && n <= SMP_USER_LEN(1), "1.1: the PIANO example fits a slot (%u B)", (unsigned)n);
         memcpy(nor + SMP_USER_OFF(1), img, n);           /* the example in USR2, as the installer writes it */

@@ -78,7 +78,11 @@ int main(void)
         CHECK(lnp_snd_kind(s, i) == (i == 6u ? LNP_SND_DRUM : LNP_SND_PART), "sound %u's kind", (unsigned)i + 1u);
     for (i = 0; i < LNP_NREF; i++)
         CHECK(s->ref[i].kind == LNP_REF_FAC, "sound %u: a factory reference", (unsigned)(i + LNP_SND + 1u));
-    CHECK(!strncmp(s->snd[0].name, "TINE EP", 8), "sound 1 TINE EP (%.8s)", s->snd[0].name);
+    {
+        char nm[16];
+        lnp_snd_label(nm, 0, 0);                         /* (1.4.1: the preset's name, the song keeps none) */
+        CHECK(!strncmp(nm, "TINE EP", 8), "sound 1 TINE EP (%s)", nm);
+    }
     CHECK(lnp_tsnd[0] == 0u && lnp_tsnd[1] == 3u && lnp_tsnd[2] == 4u && lnp_drum_snd == 6u,
           "PART A: sounds 1, 4, 5, the drums 7 (%u %u %u %u)", lnp_tsnd[0], lnp_tsnd[1], lnp_tsnd[2], lnp_drum_snd);
     CHECK(!strncmp(lnp_scn[0].name, "PART A", 6), "the part's name");
@@ -144,8 +148,8 @@ int main(void)
     CHECK(!strcmp(ui.msg, "REPLACED U01") && !up_used(1), "SAVE again: %s, U02 still free", ui.msg);
     press(B_SAVE);
     dest1(LNP_LDST_END - 1u);
-    CHECK(lnp_ldst() == LNP_LDST_END - 1u && LNP_LDST_END - LNP_LDST_USER == UP_SLOTS && UP_SLOTS == 336u,
-          "KNOB 1 on to U336 (1.4: 42 a bank, 8 banks) (%u)", (unsigned)lnp_ldst());
+    CHECK(lnp_ldst() == LNP_LDST_END - 1u && LNP_LDST_END - LNP_LDST_USER == UP_SLOTS && UP_SLOTS == 546u,
+          "KNOB 1 on to U546 (1.4.1: 42 a bank, 13 banks) (%u)", (unsigned)lnp_ldst());
     press(B_HOME);
 
     /* (1.0, Jim on the Pro) the sound heard goes to USER under its own name; two in a row stay two; back on BROWSE,
@@ -370,11 +374,28 @@ int main(void)
               "NAME SAVED: %s, STAB, the sound as it was", nm0);
         CHECK(lnp_bsel != LNP_BO + a && lnp_bok(lnp_bsel) && lnp_bsid(lnp_bsel) == lnp_btsid(),
               "STAB out of TYPE FX: the nearest row, heard (%u)", lnp_bsel);
-        /* ERASE */
+        /* ERASE (1.4.1: a USER sound in a song says so) */
+        {
+            lnp_song_t *w = lnp_wget(5);
+            const lnp_song_t *m = lnp_song(0);
+            *w = *m, w->name[0] = 'X';
+            lnp_su_set(&w->snd[2], b + 1u);
+            CHECK(lnp_wput(5, LNP_NONE) == 0 && lnp_used(5) && lnp_user_songs(b) == 1u && !lnp_user_songs(a),
+                  "U%u in song 6", (unsigned)b + 1u);
+            row_to(LNP_BO + b);
+            act_to(5);
+            press(B_SAVE);
+            CHECK(up_used(b) && !strcmp(ui.msg, "IN 1 SONG: SAVE AGAIN"), "ERASE, SAVE once: in a song, said (%s)", ui.msg);
+            frames(100);                                 /* (not confirmed: the question goes) */
+            w = lnp_wget(5);
+            memset(w, 0, sizeof *w);
+            CHECK(lnp_wput(5, LNP_NONE) == 0 && !lnp_used(5) && !lnp_user_songs(b), "song 6 gone");
+        }
         row_to(LNP_BO + b);
         act_to(5);
         press(B_SAVE);
-        CHECK(up_used(b) && lnp_bsel == LNP_BO + b, "ERASE, SAVE once: asks (%s)", ui.msg);
+        CHECK(up_used(b) && lnp_bsel == LNP_BO + b && !strncmp(ui.msg, "SAVE AGAIN: ERASE U", 19),
+              "ERASE, SAVE once: asks (%s)", ui.msg);
         press(B_SAVE);
         frames(3);
         CHECK(!up_used(b) && up_used(a) && lnp_bsel != LNP_BO + b && (lnp_bsel == LNP_BN || lnp_bok(lnp_bsel)), "SAVE again: U%u erased (%s), U%u kept",
