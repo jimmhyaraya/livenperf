@@ -578,6 +578,14 @@ int main(void)
         p = lnp_tsnd[1];
         press(B_SAVE);                                   /* (MY ATUN: its 16 places taken, T2's own replaced) */
         CHECK(lnp_pon_on() && lnp_pon_cf && fl_erases == fe, "PUT ON, no place free: SAVE once asks");
+        {                                                /* (QA) a silent track, no place free: nowhere, said */
+            uint8_t t1 = lnp_tsnd[1];
+            uint32_t hw = 0;
+            lnp_tsnd[1] = LNP_NONE;
+            CHECK(lnp_pon_place(1, &hw) == LNP_NONE && hw == 3u, "PUT ON on a silent track, the song full: nowhere (%u)",
+                  (unsigned)hw);
+            lnp_tsnd[1] = t1;
+        }
         press(B_SAVE);
         lnp_snd_label(nm, lnp_cur, p);
         CHECK(!lnp_pon && lnp_tsnd[1] == p && p < LNP_SNDS && lnp_csong(lnp_cur)->plc[p].kind == LNP_SND_PART &&
