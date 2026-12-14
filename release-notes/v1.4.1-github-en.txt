@@ -25,7 +25,7 @@ LIVEnPERF is a live-performance firmware for the M-VAVE FM-1 and the M-VAVE SMK-
 ## Web editor 0.24
 
 - **Sounds tab: browse every sound without sending it.** One list with factory, USER and Community sounds, filters by type, engine and origin, and a search box. Hear plays a sound on the unit without saving anything; the arrow keys move to the next sound. One click puts it into a song or into a USER place.
-- **Community:** pick "Community" in the Origin selector to see more than a thousand shared sounds ready to use, among them sounds adapted from presets of Helm (CC BY 4.0), Surge XT and Odin 2 (GPL-3.0), each one credited to its original author.
+- **Community:** pick "Community" in the Origin selector to see thousands of shared sounds ready to use, among them sounds adapted from presets of Helm (CC BY 4.0), Surge XT and Odin 2 (GPL-3.0), each one credited to its original author.
 
 ## Before you update to 1.4.1 (please read)
 
