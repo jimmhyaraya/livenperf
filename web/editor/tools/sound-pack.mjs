@@ -2,7 +2,7 @@
 // Another synth's presets -> a Community pack of LIVEnPERF sounds: Helm (.helm, CC BY 4.0, js/helm.js) or Surge XT
 // (.fxp, GPL-3.0, js/surge.js). Each patch is translated on top of its engine's INIT, played on the emulator
 // (docs/emu/livenperf.wasm), dropped when silent or clipping, and its LEVEL set so all sound about as loud.
-// node web/editor/tools/sound-pack.mjs <helm|surge> <presets folder (one folder per kind)> <out.json>   (PACK=<file>: the editor's pack)
+// node web/editor/tools/sound-pack.mjs <helm|surge|odin> <presets folder (one folder per kind)> <out.json>   (PACK=<file>: the editor's pack)
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +12,7 @@ import { SoundEditor } from "../js/sound.js";
 import { soundFile } from "../js/soundfile.js";
 import { helmToSound, helmParams } from "../js/helm.js";
 import { parseSurge, surgeToSound } from "../js/surge.js";
+import { parseOdin, odinToSound } from "../js/odin.js";
 
 globalThis.btoa ??= (s) => Buffer.from(s, "binary").toString("base64");
 globalThis.atob ??= (s) => Buffer.from(s, "base64").toString("binary");
@@ -21,8 +22,10 @@ const SRC = {
     source: "https://github.com/mtytel/helm", note: "Helm by Matt Tytel and its preset authors; this sound is licensed CC BY 4.0." },
   surge: { ext: ".fxp", read: (b, hint) => surgeToSound(parseSurge(b), hint), license: "GPL-3.0-only", title: "Surge XT factory patches",
     source: "https://github.com/surge-synthesizer/surge", note: "Surge XT by the Surge Synth Team; this sound is licensed GPL-3.0." },
+  odin: { ext: ".odin", read: (b, hint) => odinToSound(parseOdin(b), hint), license: "GPL-3.0-only", title: "Odin 2 factory presets",
+    source: "https://github.com/TheWaveWarden/odin2", note: "Odin 2 by TheWaveWarden; this sound is licensed GPL-3.0." },
 }[kind];
-if (!SRC || !src || !outFile) { console.error("usage: sound-pack.mjs <helm|surge> <presets dir> <out.json>"); process.exit(2); }
+if (!SRC || !src || !outFile) { console.error("usage: sound-pack.mjs <helm|surge|odin> <presets dir> <out.json>"); process.exit(2); }
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const mod = await WebAssembly.compile(readFileSync(join(root, "docs/emu/livenperf.wasm")));
 const imports = {};
