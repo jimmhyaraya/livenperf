@@ -275,6 +275,16 @@ int main(void)
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 0 && song.g[G_BPM] == GP[G_BPM].max,
           "bank: BPM 9999 taken, loaded at the most (%d)", song.g[G_BPM]);
     CHECK(!lnp_unsaved(), "bank: BPM 9999 sent and loaded: nothing unsaved (QA D1)");
+    up_hi = 0;                                           /* (1.4.1, Auditor M1: the songs' conversion not done) */
+    CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 4, "songs not converted: bank 1 rc 4");
+    {
+        static up_bank_t eb;
+        eb.magic = UP_BANK3_MAGIC;
+        CHECK(bk_put(LNP_BK_UB0 + UP_NBANK3, (const uint8_t *)&eb, sizeof eb) == 4 &&
+                  bk_put(LNP_BK_UB0 + UP_NBANK3 - 1u, (const uint8_t *)&eb, sizeof eb) == 0,
+              "songs not converted: USER bank %u rc 4, %u taken", (unsigned)UP_NBANK3 + 1u, (unsigned)UP_NBANK3);
+    }
+    up_hi = 1;
     /* playing: rc 3 */
     song.playing = 1;
     CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 3, "playing: rc 3");
