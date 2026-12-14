@@ -549,6 +549,9 @@ await t("1.4.1 songs: 2 banks of 14 x 274 B (references and the mix) read, edite
   // this unit's backup onto the 1.4 unit: the songs and the setlist left out (said), the unit's kept
   const m2 = B.objectsOf(await B.capture(a.rq, await readInfo(a.rq)));
   assert.equal(m2.get(41).length, 3836); assert.ok(m2.has(96));
+  // (QA 0.24.0) its own backup restored onto it: songs, setlist and NAMES taken
+  const r3 = await B.restore(a.rq, m2, ["gSongs", "gGlobal"]);
+  assert.deepEqual(r3.failed, []); assert.ok(r3.written.includes(41) && r3.written.includes(96));
   const before = Uint8Array.from(old.dev.objs.get(41));
   const r2 = await B.restore(old.rq, m2, ["gSongs"]);
   assert.deepEqual(r2.written, []); assert.deepEqual(r2.skipped.map((x) => x.why), ["songsNewer", "songsNewer", "songsNewer"]);

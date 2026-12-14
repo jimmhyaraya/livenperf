@@ -24,7 +24,7 @@ import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.24.0";
+export const EDITOR_VERSION = "0.24.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -634,18 +634,24 @@ window.addEventListener("keydown", (e) => {
   if (tn === "TEXTAREA" || tn === "SELECT" || (tn === "INPUT" && el.type !== "search" && el.type !== "checkbox") || (el && el.getAttribute && el.getAttribute("role") === "slider")) return;
   if (browseStep(e.key === "ArrowDown" ? 1 : -1)) e.preventDefault();
 });
+// (QA 0.22/0.24) any other button stops what is heard first: the track goes back and the row no longer says "♪ playing"
+document.addEventListener("click", (e) => {
+  const b = e.target && e.target.closest && e.target.closest("button");
+  if (!hs || !b || b.classList.contains("hear") || b.closest(".brw")) return;
+  sq(async () => { await placeStop(); render(); });
+}, true);
 // the row heard: in sight after each render
 function hearInView() {
   const el = hs && document.querySelector(`[data-hk="${hs.slot}:${hs.k}"]`);
   if (el) el.scrollIntoView({ block: "nearest" });
 }
-const libHearBtn = (tag, key, get) => (dev && st.info ? h("button", { class: "small", disabled: busy, title: T("tipPickHear"),
+const libHearBtn = (tag, key, get) => (dev && st.info ? h("button", { class: "small hear", disabled: busy, title: T("tipPickHear"),
   onclick: () => (hs && hs.slot === tag && hs.k === key ? sq(async () => { await placeStop(); render(); }) : libHear(tag, key, get)) },
   hs && hs.slot === tag && hs.k === key ? "♪ " + T("fm6Hearing") : T("fm6HearBtn")) : null);
-const pickHearBtn = (s, x) => (dev && st.info ? h("button", { class: "small", disabled: busy, title: T("tipPickHear"),
+const pickHearBtn = (s, x) => (dev && st.info ? h("button", { class: "small hear", disabled: busy, title: T("tipPickHear"),
   onclick: () => (hs && hs.slot === "pick" && hs.k === pickKey(x) ? sq(async () => { await placeStop(); render(); }) : pickHear(s, x)) },
   hs && hs.slot === "pick" && hs.k === pickKey(x) ? "♪ " + T("fm6Hearing") : T("fm6HearBtn")) : null);
-const hearBtn = (s, k) => (dev && st.info ? h("button", { class: "small", title: T("tipPlaceHear"), disabled: busy,
+const hearBtn = (s, k) => (dev && st.info ? h("button", { class: "small hear", title: T("tipPlaceHear"), disabled: busy,
   onclick: () => (hs && hs.slot === s.slot && hs.k === k ? sq(async () => { await placeStop(); render(); }) : placeHear(s, k)) },
   hs && hs.slot === s.slot && hs.k === k ? "♪ " + T("fm6Hearing") : T("fm6HearBtn")) : null);
 function soundsCard(s) {
@@ -2335,8 +2341,10 @@ async function pickRestore(file) {
 async function restoreNow() {
   if (!dev || busy || !rs || !rs.pick.size) return;
   const keys = BK.ORDER.filter((k) => rs.pick.has(k));
-  const list = keys.map((k) => T(k)).join("; ");
-  if (!confirm(T("rsConfirm", { list }) + (keys.includes("gSongs") && st.dirty ? "\n\n" + T("rsDirty") : ""))) return;
+  // (QA 0.24) 1.4.1 songs onto an older unit: left out, so the question does not list them and says why
+  const newer = keys.includes("gSongs") && songLayOf(rs.m).v === 4 && st.info && (st.info.songVer || 0) < 4;
+  const list = keys.map((k) => (k === "gSongs" && newer ? T("gSongsNotSongs") : T(k))).join("; ");
+  if (!confirm(T("rsConfirm", { list }) + (newer ? "\n\n" + T("rsSongsNewerQ") : keys.includes("gSongs") && st.dirty ? "\n\n" + T("rsDirty") : ""))) return;
   busy = true; header(); sayK("rsRunning", null, "warn"); progress(0);
   const names = (a) => a.map((x) => objName(x.id ?? x)).join(", ");
   let text, kind;                                      // (a function: said again in the other language)
