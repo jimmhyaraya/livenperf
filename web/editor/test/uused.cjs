@@ -16,7 +16,7 @@ const assert = require("node:assert/strict");
   const c = await p.locator("td.uused").allTextContents(); console.log(c.join(" | "));
   assert.match(c[0], /S01 .*/); assert.doesNotMatch(c[0], /copy/); assert.match(c[1], /S01/); assert.doesNotMatch(c[1], /copy/, "1.4: a place 1-7 follows its USER sound too"); assert.match(c[2], /not in any song/);
   await p.locator("#sb tr", { hasText: "DEMO PAD" }).locator("button.danger").click(); await p.waitForTimeout(1500);
-  console.log(dlg); assert.match(dlg[dlg.length - 1], /play it directly.*S01/s);
+  console.log(dlg); assert.match(dlg[dlg.length - 1], /play it.*S01/s);
   await p.screenshot({ path: "/tmp/smk/uused.png", clip: { x: 0, y: 0, width: 1400, height: 500 } });
   assert.deepEqual(errs, []); console.log("uused ok"); await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -43,7 +43,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   t(new RegExp(un.slice(0, 8)).test(await rowText(0)) && /U\d\d/.test(await rowText(0)), "own 1 = USER " + un + ": " + await rowText(0));
   // a preset into own slot 2 (changed): it opens on the unit
   t(await rows.nth(1).locator("button", { hasText: /Replace|Choose/ }).count() === 0, "a used place has no Replace/Choose button (Jim): drag from the catalog");
-  await p.locator('#sounds button:has-text("Presets & USER")').click(); await p.waitForTimeout(800);
+  await p.locator('#sounds button:has-text("Sounds…")').click(); await p.waitForTimeout(800);
   await p.selectOption(".spick select >> nth=1", { label: "ANALOG" }); await p.waitForTimeout(800);
   t(await p.locator(".spick table tr button", { hasText: "Use" }).count() === 0 && await p.locator(".spick table tr button", { hasText: "Hear" }).count() > 0, "the catalog: rows to drag and to hear, no Use buttons");
   const dn = (await p.locator(".spick table tr").nth(2).locator("b").textContent()).trim();

@@ -24,7 +24,7 @@ import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.22.1";
+export const EDITOR_VERSION = "0.22.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -38,8 +38,33 @@ function unitWords(s) {
   return s.replace(/\b([Aa])n FM-1/g, (_, c) => (c === "A" ? a[0].toUpperCase() + a.slice(1) : a) + u)
     .replace(/^FM-1/, u[0].toUpperCase() + u.slice(1)).replace(/FM-1/g, u).replace(/\{fm1\}/g, "FM-1");
 }
+// (0.22.2, Jim: the unit's GLO > SETUP NAMES, SONGS or BANKS) with BANKS the editor says it the unit's way too: a song is a
+// bank, the setlist the bank list, S01 B01 (the firmware's lnp_names.h: whole words, where drawn). Chosen in the header
+let names = localStorage.getItem("lnp-ed-names") === "banks" ? "banks" : "songs";
+const BW = {
+  en: [[/\bSetlist\b/g, "Bank list"], [/\bsetlist\b/g, "bank list"], [/\bSETLIST\b/g, "BANK LIST"], [/\bSet list\b/g, "Bank list"], [/\bset list\b/g, "bank list"],
+    [/\bSongs\b/g, "Banks"], [/\bsongs\b/g, "banks"], [/\bSONGS\b/g, "BANKS"], [/\bSong\b/g, "Bank"], [/\bsong\b/g, "bank"], [/\bSONG\b/g, "BANK"],
+    [/\bSet & songs\b/g, "Banks"]],
+  es: [[/\b[Ll]a canción\b/g, (m) => (m[0] === "L" ? "El banco" : "el banco")], [/\b[Ll]as canciones\b/g, (m) => (m[0] === "L" ? "Los bancos" : "los bancos")],
+    [/\b[Uu]na canción\b/g, (m) => (m[0] === "U" ? "Un banco" : "un banco")], [/\b[Ee]sta canción\b/g, (m) => (m[0] === "E" ? "Este banco" : "este banco")],
+    [/\bninguna canción\b/g, "ningún banco"], [/\bcanción nueva\b/g, "banco nuevo"], [/\bnueva canción\b/g, "nuevo banco"], [/\b[Dd]e la canción\b/g, (m) => (m[0] === "D" ? "Del banco" : "del banco")],
+    [/\b[Aa] la canción\b/g, (m) => (m[0] === "A" ? "Al banco" : "al banco")],
+    [/\bSetlist\b/g, "Lista de bancos"], [/\bsetlist\b/g, "lista de bancos"], [/\bSETLIST\b/g, "LISTA DE BANCOS"],
+    [/Canciones/g, "Bancos"], [/canciones/g, "bancos"], [/CANCIONES/g, "BANCOS"], [/Canción/g, "Banco"], [/canción/g, "banco"], [/CANCIÓN/g, "BANCO"],
+    [/\bSONGS\b/g, "BANKS"], [/\bSONG\b/g, "BANK"]],
+};
+function bankWords(s) {
+  if (names !== "banks") return s;
+  if (Array.isArray(s)) return s.map(bankWords);
+  if (typeof s !== "string") return s;
+  return s.split(/(\{[^}]*\})/).map((x) => {           // (the {placeholders} as they are)
+    if (x[0] === "{") return x;
+    for (const [a, b] of BW[lang] || BW.en) x = x.replace(a, b);
+    return x.replace(/\bS(\d\d)\b/g, "B$1");
+  }).join("");
+}
 // (the unit's name first, then the values: a value naming a unit, "the FM-1" a move came from, stays as it is)
-const T = (k, vars) => { let s = unitWords(STR[lang][k] ?? STR.en[k] ?? k); if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
+const T = (k, vars) => { let s = unitWords(STR[lang][k] ?? STR.en[k] ?? k); if (!/^(names|tipNames)/.test(k)) s = bankWords(s); if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
 // the connected unit's model: what it reports (USB), else its board (INFO: 0 the FM-1, 1 the SMK-37), with the version
 function unitOf(d, info) {
   if (d && d.id && /^(FM-1|SMK-37 Pro|SMK-37 Elite)$/i.test(d.id.model)) return d.id.model;
@@ -72,7 +97,7 @@ const uPer = () => (users && users.lay && users.lay.per) || 24;   // (USER recor
 // the firmware's version in its identity: _9XY (up to 1.0.x) or, from 1.1, _567XYZ (Core 4a1f655)
 const lnpVersion = (n) => (n >= 567000 && n <= 567999 ? ` · LIVEnPERF ${Math.floor(n / 100) % 10}.${Math.floor(n / 10) % 10}.${n % 10}`
   : n >= 900 && n <= 999 ? ` · LIVEnPERF ${Math.floor((n % 100) / 10)}.${n % 10}` : "");
-const slotLabel = (k) => "S" + String(k + 1).padStart(2, "0");
+const slotLabel = (k) => (names === "banks" ? "B" : "S") + String(k + 1).padStart(2, "0");
 
 // ------------------------------------------------------------- messages ---
 let said = null;                                       // (the last message, said again in the other language)
@@ -2659,6 +2684,7 @@ $("bRead").onclick = () => read(false);
 $("bSend").onclick = send;
 $("bSave").onclick = saveFile;
 $("fOpen").onchange = (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ""; };
+$("sNames").onchange = (e) => { names = e.target.value === "banks" ? "banks" : "songs"; localStorage.setItem("lnp-ed-names", names); if (said) said(); render(); };
 $("bLang").onclick = () => { lang = lang === "es" ? "en" : "es"; localStorage.setItem("lnp-ed-lang", lang); if (said) said(); render(); };
 $("tabs").onclick = (e) => { const t = e.target.dataset.tab; if (t) { tab = t; render(); } };
 window.addEventListener("beforeunload", (e) => { if (dev && st.dirty) { e.preventDefault(); e.returnValue = T("unsaved"); } });

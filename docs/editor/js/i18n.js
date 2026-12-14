@@ -302,7 +302,7 @@ Object.assign(STR.en, {
   mixOnlyQ: "The song keeps only the level and pan of this sound: the other changes would be lost.\n\nOK: save it as a USER sound and have the song play it.\nCancel: keep only the level and pan.",
     toUserName: "Name of the sound in USER {n} (up to 12 characters):", toUserOk: "Saved as USER {n}: {name}.",
   toUserQ: "Write {n} sound(s) to USER {list}?", importUserOk: "{n} sound(s) saved as USER.", userFull: "Every USER slot is used: delete one first.",
-  deleteUser: "Delete user sound", deleteUserQ: "Delete USER {n} ({name}) from the unit? Songs that copied it keep their own copy.", deleteUserOk: "USER {n} deleted.",
+  deleteUser: "Delete user sound", deleteUserQ: "Delete USER {n} ({name}) from the unit?", deleteUserOk: "USER {n} deleted.",
   exportOk: "Exported {n} sound(s).", exportNeeds: "Exported {n} sound(s). They use {list} of this unit: that does not travel in the file.",
   importSongOk: "{n} sound(s) added to this song: Edit to hear them, Send to keep them.",
   importNeeds: "The file says the sound uses {list} of the unit it came from: here it plays whatever this unit has there.",
@@ -324,7 +324,7 @@ Object.assign(STR.es, {
   mixOnlyQ: "La canción guarda solo el nivel y el paneo de este sonido: los demás cambios se perderían.\n\nAceptar: guardarlo como sonido USER y que la canción toque ese.\nCancelar: conservar solo el nivel y el paneo.",
     toUserName: "Nombre del sonido en USER {n} (hasta 12 caracteres):", toUserOk: "Guardado como USER {n}: {name}.",
   toUserQ: "¿Escribir {n} sonido(s) en USER {list}?", importUserOk: "{n} sonido(s) guardado(s) como USER.", userFull: "Todos los espacios USER están ocupados: borra uno primero.",
-  deleteUser: "Borrar sonido de usuario", deleteUserQ: "¿Borrar USER {n} ({name}) del equipo? Las canciones que lo copiaron conservan su copia.", deleteUserOk: "USER {n} borrado.",
+  deleteUser: "Borrar sonido de usuario", deleteUserQ: "¿Borrar USER {n} ({name}) del equipo?", deleteUserOk: "USER {n} borrado.",
   exportOk: "{n} sonido(s) exportado(s).", exportNeeds: "{n} sonido(s) exportado(s). Usan {list} de este equipo: eso no viaja en el archivo.",
   importSongOk: "{n} sonido(s) agregado(s) a esta canción: Editar para oírlos, Enviar para guardarlos.",
   importNeeds: "El archivo indica que el sonido usa {list} del equipo de origen: aquí suena lo que este equipo tenga en ese lugar.",
@@ -567,7 +567,7 @@ Object.assign(STR.es, {
   tipCmDelete: "Borra este sonido de la comunidad.", cmDeleteQ: "¿Borrar \"{name}\" de la comunidad?", cmDeleted: "Borrado.",
 });
 Object.assign(STR.en, {
-  soundsNote16: "A song has 16 sounds. 1-7 are its own: Edit shapes one while you hear it on the unit (the song keeps its level, pan and arp; the rest comes from its preset or USER sound). 8-16 play a factory preset or a USER sound as it is. Hear plays one on the unit without sending anything. To change one, open Presets & USER and drag a sound onto its place (Choose… fills an empty one); drag a place onto another to move it. Send writes the song with its sounds.",
+  soundsNote16: "A song has 16 sounds. 1-7: Edit sets the song's own level, pan and pattern; the sound itself (its preset or USER sound) is edited in the Sounds tab. 8-16 play a factory preset or a USER sound as it is. Hear plays one on the unit without sending anything. To change one, open Sounds… and drag a sound onto its place (Choose… fills an empty one); drag a place onto another to move it. Send writes the song with its sounds.",
   chooseSnd: "Choose…", changeSnd: "Replace…", tipChooseSnd: "Pick another preset or USER sound for this place", ownSnd: "own sound", refSnd: "preset or USER, as it is",
   srcPreset: "preset", allEngines: "All engines", searchSnd: "Search by name", takeSnd: "Use", pickFor: "Sound {n}", close: "Close",
   pickOwnNote: "A preset opens on the unit as this sound, so you hear it: press Done to keep it. A USER sound is taken at once.",
@@ -575,7 +575,7 @@ Object.assign(STR.en, {
   loadingNames: "Reading the names from the unit…", noMatch: "No sound matches.", closeSoundFirst: "Press Done on the open sound first.",
 });
 Object.assign(STR.es, {
-  soundsNote16: "Una canción tiene 16 sonidos. Los 1-7 son propios: Editar les da forma mientras los escuchas en el equipo (la canción guarda su nivel, paneo y arpegio; el resto viene de su preset o sonido USER). Los 8-16 tocan un preset de fábrica o un sonido USER tal como está. Escuchar lo toca en el equipo sin enviar nada. Para cambiar uno, abre Presets y USER y arrastra un sonido a su lugar (Elegir… llena uno vacío); arrastra un lugar sobre otro para moverlo. Enviar guarda la canción con sus sonidos.",
+  soundsNote16: "Una canción tiene 16 sonidos. Los 1-7: Editar ajusta el nivel, el paneo y el patrón propios de la canción; el sonido mismo (su preset o sonido USER) se edita en la pestaña Sonidos. Los 8-16 tocan un preset de fábrica o un sonido USER tal como está. Escuchar lo toca en el equipo sin enviar nada. Para cambiar uno, abre Sonidos… y arrastra un sonido a su lugar (Elegir… llena uno vacío); arrastra un lugar sobre otro para moverlo. Enviar guarda la canción con sus sonidos.",
   chooseSnd: "Elegir…", changeSnd: "Reemplazar…", tipChooseSnd: "Elegir otro preset o sonido USER para este lugar", ownSnd: "sonido propio", refSnd: "preset o USER, tal cual",
   srcPreset: "preset", allEngines: "Todos los motores", searchSnd: "Buscar por nombre", takeSnd: "Usar", pickFor: "Sonido {n}", close: "Cerrar",
   pickOwnNote: "Un preset se abre en el equipo como este sonido, para que lo escuches: presiona Listo para quedártelo. Un sonido USER se toma al tiro.",
@@ -656,8 +656,8 @@ Object.assign(STR.es, { cmShareN: "Compartir {n} sonido(s)", cmNSounds: "{n} son
 
 Object.assign(STR.en, { dndMoved: "Sound {a} moved to place {b}; the tracks that played it follow it. Send writes it." });
 Object.assign(STR.es, { dndMoved: "Sonido {a} movido al lugar {b}; las pistas que lo tocaban lo siguen. Enviar lo escribe." });
-Object.assign(STR.en, { catSnd: "Presets & USER…", tipCatSnd: "Every factory preset and USER sound: drag one onto a place of the song to put it there", catNote: "Drag a sound onto one of the song's places: an empty one takes it, a used one asks before it is replaced. The list stays open." });
-Object.assign(STR.es, { catSnd: "Presets y USER…", tipCatSnd: "Todos los presets de fábrica y sonidos USER: arrastra uno a un lugar de la canción para ponerlo ahí", catNote: "Arrastra un sonido a uno de los lugares de la canción: uno vacío lo toma, uno ocupado pregunta antes de reemplazarlo. La lista queda abierta." });
+Object.assign(STR.en, { catSnd: "Sounds…", tipCatSnd: "Every factory preset and USER sound: drag one onto a place of the song to put it there", catNote: "Drag a sound onto one of the song's places: an empty one takes it, a used one asks before it is replaced. The list stays open." });
+Object.assign(STR.es, { catSnd: "Sonidos…", tipCatSnd: "Todos los presets de fábrica y sonidos USER: arrastra uno a un lugar de la canción para ponerlo ahí", catNote: "Arrastra un sonido a uno de los lugares de la canción: uno vacío lo toma, uno ocupado pregunta antes de reemplazarlo. La lista queda abierta." });
 Object.assign(STR.en, { arpPicT: "The order this mode plays a C major chord in, over 16 steps" });
 Object.assign(STR.es, { arpPicT: "El orden en que este modo toca un acorde de Do mayor, en 16 pasos" });
 Object.assign(STR.en, { kindF: "Type of sound", allKinds: "All types", kindUnknown: "(no type)", tipPickHear: "Hear it on the unit before choosing it (nothing is written)" });
@@ -687,9 +687,9 @@ Object.assign(STR.es, { cmHearNo: "Este sonido no se puede escuchar en este equi
 Object.assign(STR.en, { tipBrwUp: "Hear the sound above (↑ on the keyboard)", tipBrwDn: "Hear the sound below (↓ on the keyboard)", brwNote: "↑ ↓ hear one after another" });
 Object.assign(STR.es, { tipBrwUp: "Escuchar el sonido de arriba (↑ en el teclado)", tipBrwDn: "Escuchar el sonido de abajo (↓ en el teclado)", brwNote: "↑ ↓ escuchar uno tras otro" });
 Object.assign(STR.en, { uUsedIn: "in {list}", uCopy: "(copy)", uNoSong: "not in any song", uUsedTip: "Songs that use this sound: they play it as it is in this USER place, so changing it changes it there too. \"(copy)\" (units before 1.1 only): that song keeps a copy of its own.",
-  deleteUserRefs: "These songs play it directly and will lose it: {list}" });
+  deleteUserRefs: "These songs play it and will lose it: {list}" });
 Object.assign(STR.es, { uUsedIn: "en {list}", uCopy: "(copia)", uNoSong: "en ninguna canción", uUsedTip: "Canciones que usan este sonido: lo tocan tal como está en este lugar USER, así que cambiarlo lo cambia también ahí. \"(copia)\" (solo equipos anteriores a 1.1): esa canción guarda su propia copia.",
-  deleteUserRefs: "Estas canciones lo tocan directamente y lo perderán: {list}" });
+  deleteUserRefs: "Estas canciones lo tocan y lo perderán: {list}" });
 Object.assign(STR.en, { uToBtn: "To song", uToCancel: "Cancel", uToSel: "To song ({n})", tipUTo: "Put this USER sound (or the selected ones) into a song: choose the song and the place. Send writes it to the unit.",
   uToTitle: "{list} to", uToSong: "Song", uToPlace: "Place", tipUToPlace: "Places 1-7: the song sets the level and pan; 8-16: as it is.",
   uToPut: "Put it here", uToPutN: "Put the {n} from here", uToNote: "The song plays this USER sound as it is; in places 1-7 the song also sets its level and pan.", uToNoteN: "They go into the empty places from the one chosen on.",
@@ -732,3 +732,5 @@ Object.assign(STR.es, { songMix: "En esta canción", songOnlyUser: "Este lugar t
   songEditUser: "Editar el sonido ({u})", tipSongEditUser: "Abre este sonido USER en la pestaña Sonidos, con el editor de sonido.", songToUserEdit: "Guardar como USER y editar", tipSongToUserEdit: "Lo copia a un lugar USER libre y lo abre en la pestaña Sonidos para editarlo; este lugar toca ese sonido USER." });
 Object.assign(STR.en, { origComF: "Community" });
 Object.assign(STR.es, { origComF: "Community" });
+Object.assign(STR.en, { namesSongs: "Songs mode", namesBanks: "Banks mode", tipNames: "As GLO > SETUP NAMES on the unit: SONGS (setlist, songs) or BANKS (bank list, banks). Only the names change." });
+Object.assign(STR.es, { namesSongs: "Modo canciones", namesBanks: "Modo bancos", tipNames: "Como GLO > SETUP NAMES en el equipo: SONGS (setlist, canciones) o BANKS (lista de bancos, bancos). Solo cambian los nombres." });
