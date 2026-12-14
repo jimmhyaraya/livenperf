@@ -109,11 +109,14 @@ async function engDef(name) {
 for (const name of ["LADDER", "DCO", "SUPERSAW"]) await engDef(name);
 const TARGET = Math.max(...Object.values(ref).map((r) => r.rms)) - 2;   // (one loudness for all: the loudest INIT, 2 dB down)
 const out = [], dropped = [], seen = new Map(), names = new Set();
+// ONLY=<file>: only the patches it lists, one "folder/file" a line (a pack of what a new rule brings)
+const ONLY = process.env.ONLY ? new Set(readFileSync(process.env.ONLY, "utf8").split("\n").map((l) => l.trim()).filter(Boolean)) : null;
 for (const dir of readdirSync(src).sort()) {
   const dp = join(src, dir);
   if (!statSync(dp).isDirectory()) continue;
   for (const f of readdirSync(dp).sort()) {
     if (!f.endsWith(SRC.ext)) continue;
+    if (ONLY && !ONLY.has(`${dir}/${f}`)) continue;
     let t; try { t = SRC.read(readFileSync(join(dp, f)), { file: f, folder: dir }); } catch (e) { t = { ok: false, why: "unreadable: " + e.message }; }
     if (!t.ok) { dropped.push([f, t.why]); continue; }
     const D = await engDef(t.engine), p = helmParams(t, D.p, np), note = t.cat === "BASS" ? 48 : 60;
