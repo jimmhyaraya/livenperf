@@ -119,6 +119,8 @@ Object.assign(STR.en, {
   rsDirty: "The editor's changes not sent will be lost.", rsRunning: "Restoring… keep the FM-1 connected and stopped.",
   rsOk: "Restored: {list}.", rsSkipped: "Left as it was (this firmware does not have it): {list}.", rsFailed: "Refused by the FM-1 (left as it was): {list}.",
   rsSetSkipped: "The setlist was not written because a song bank was refused.",
+  fileSongsNewer: "This file's songs come from firmware 1.4.1 or later, and this unit has an older one: update the unit first, then open the file again.",
+  rsSongsNewer: "The songs and the setlist were not written: they come from firmware 1.4.1 or later, and this unit has an older one. Update the unit, then restore again.",
   rsStopped: "Restore stopped at {at}: {why} Restored before that: {done}.", rsNothing: "nothing",
   busyNow: "The music started or the FM-1 went into SHOW during the transfer. Stop it, leave SHOW and restore again.",
   fileFull: "This is a full backup: the editor opened its songs and set. To restore the sounds and samples too, use the Backup tab.",
@@ -160,6 +162,8 @@ Object.assign(STR.es, {
   rsDirty: "Se perderán los cambios del editor que no enviaste.", rsRunning: "Restaurando… mantén el FM-1 conectado y detenido.",
   rsOk: "Restaurado: {list}.", rsSkipped: "Quedó como estaba (este firmware no lo tiene): {list}.", rsFailed: "Rechazado por el FM-1 (quedó como estaba): {list}.",
   rsSetSkipped: "El setlist no se escribió porque se rechazó un banco de canciones.",
+  fileSongsNewer: "Las canciones de este archivo vienen del firmware 1.4.1 o posterior y este equipo tiene uno anterior: actualiza el equipo y vuelve a abrir el archivo.",
+  rsSongsNewer: "Las canciones y el setlist no se escribieron: vienen del firmware 1.4.1 o posterior y este equipo tiene uno anterior. Actualiza el equipo y vuelve a restaurar.",
   rsStopped: "La restauración se detuvo en {at}: {why} Restaurado antes: {done}.", rsNothing: "nada",
   busyNow: "La música empezó o el FM-1 entró en SHOW durante la transferencia. Detenla, sal de SHOW y restaura de nuevo.",
   fileFull: "Este es un respaldo completo: el editor abrió sus canciones y su set. Para restaurar también sonidos y samples, usa la pestaña Respaldo.",
@@ -687,9 +691,9 @@ Object.assign(STR.es, { cmHearNo: "Este sonido no se puede escuchar en este equi
 Object.assign(STR.en, { tipBrwUp: "Hear the sound above (↑ on the keyboard)", tipBrwDn: "Hear the sound below (↓ on the keyboard)", brwNote: "↑ ↓ hear one after another" });
 Object.assign(STR.es, { tipBrwUp: "Escuchar el sonido de arriba (↑ en el teclado)", tipBrwDn: "Escuchar el sonido de abajo (↓ en el teclado)", brwNote: "↑ ↓ escuchar uno tras otro" });
 Object.assign(STR.en, { uUsedIn: "in {list}", uCopy: "(copy)", uNoSong: "not in any song", uUsedTip: "Songs that use this sound: they play it as it is in this USER place, so changing it changes it there too. \"(copy)\" (units before 1.1 only): that song keeps a copy of its own.",
-  deleteUserRefs: "These songs play it and will lose it: {list}" });
+  deleteUserRefs: "These songs play it: {list}. Without it, they play the engine's INIT sound in its place." });
 Object.assign(STR.es, { uUsedIn: "en {list}", uCopy: "(copia)", uNoSong: "en ninguna canción", uUsedTip: "Canciones que usan este sonido: lo tocan tal como está en este lugar USER, así que cambiarlo lo cambia también ahí. \"(copia)\" (solo equipos anteriores a 1.1): esa canción guarda su propia copia.",
-  deleteUserRefs: "Estas canciones lo tocan y lo perderán: {list}" });
+  deleteUserRefs: "Estas canciones lo tocan: {list}. Sin él, en su lugar suena el sonido INIT del motor." });
 Object.assign(STR.en, { uToBtn: "To song", uToCancel: "Cancel", uToSel: "To song ({n})", tipUTo: "Put this USER sound (or the selected ones) into a song: choose the song and the place. Send writes it to the unit.",
   uToTitle: "{list} to", uToSong: "Song", uToPlace: "Place", tipUToPlace: "Places 1-7: the song sets the level and pan; 8-16: as it is.",
   uToPut: "Put it here", uToPutN: "Put the {n} from here", uToNote: "The song plays this USER sound as it is; in places 1-7 the song also sets its level and pan.", uToNoteN: "They go into the empty places from the one chosen on.",
@@ -732,5 +736,5 @@ Object.assign(STR.es, { songMix: "En esta canción", songOnlyUser: "Este lugar t
   songEditUser: "Editar el sonido ({u})", tipSongEditUser: "Abre este sonido USER en la pestaña Sonidos, con el editor de sonido.", songToUserEdit: "Guardar como USER y editar", tipSongToUserEdit: "Lo copia a un lugar USER libre y lo abre en la pestaña Sonidos para editarlo; este lugar toca ese sonido USER." });
 Object.assign(STR.en, { origComF: "Community" });
 Object.assign(STR.es, { origComF: "Community" });
-Object.assign(STR.en, { namesSongs: "Songs mode", namesBanks: "Banks mode", tipNames: "As GLO > SETUP NAMES on the unit: SONGS (setlist, songs) or BANKS (bank list, banks). Only the names change." });
-Object.assign(STR.es, { namesSongs: "Modo canciones", namesBanks: "Modo bancos", tipNames: "Como GLO > SETUP NAMES en el equipo: SONGS (setlist, canciones) o BANKS (lista de bancos, bancos). Solo cambian los nombres." });
+Object.assign(STR.en, { namesSongs: "Songs mode", namesBanks: "Banks mode", tipNames: "As GLO > SETUP NAMES on the unit: SONGS (setlist, songs) or BANKS (bank list, banks). Only the names change. From firmware 1.4.1 the editor reads it from the unit and changes it there too." });
+Object.assign(STR.es, { namesSongs: "Modo canciones", namesBanks: "Modo bancos", tipNames: "Como GLO > SETUP NAMES en el equipo: SONGS (setlist, canciones) o BANKS (lista de bancos, bancos). Solo cambian los nombres. Desde el firmware 1.4.1 el editor lo lee del equipo y también lo cambia ahí." });

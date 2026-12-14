@@ -151,13 +151,15 @@ export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(
 export const SONG_LAY = {
   2: { v: 2, perBank: 3, banks: 9, size: 1280, bank: 3840 },
   3: { v: 3, perBank: 4, banks: 7, size: 784, bank: 3136 },
+  4: { v: 4, perBank: 14, banks: 2, size: 274, bank: 3836 },     // (1.4.1: songs as references, 41..42; the 28th place ignored)
 };
 export const songIds = (L) => Array.from({ length: L.banks }, (_, b) => LNP.OBJ_SONG0 + b);
 export const isSongId = (id) => id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS;   // (either layout's)
 // the layout of a Map id -> bytes (a file, a unit's objects): a bank of 3,136 B, or no bank 48 / 49 among 41..47 -> v3
 export function songLayOf(objs, hint = null) {
-  for (const [id, d] of objs) if (isSongId(id) && d && d.length) return d.length === SONG_LAY[3].bank ? SONG_LAY[3] : SONG_LAY[2];
+  for (const [id, d] of objs) if (isSongId(id) && d && d.length) return d.length === SONG_LAY[4].bank ? SONG_LAY[4] : d.length === SONG_LAY[3].bank ? SONG_LAY[3] : SONG_LAY[2];
   const ids = [...objs.keys()].filter(isSongId);
+  if (ids.length && hint && hint.v === 4 && ids.every((id) => id < LNP.OBJ_SONG0 + 2)) return SONG_LAY[4];
   if (ids.length) return ids.some((id) => id >= LNP.OBJ_SONG0 + 7) ? SONG_LAY[2] : SONG_LAY[3];
   return hint || SONG_LAY[2];
 }
@@ -206,19 +208,87 @@ export function songUnpack(c) {
   s[O.ref + 4 * LNP.NREF] = c[C.rsv2];
   return s;
 }
+// (1.4.1, Core 23b2467, firmware/src/lnp_song4.h) the v4 record, 274 B: the header as v3's (0..23), pref[7], drum (the
+// place whose drums the record keeps, 0xFF none), 16 places of 7 B (kind | 0x80 MUTE, engine, preset (drums: the kit),
+// user slot + 1 u16, level (0xFF the sound's), pan (-128 the sound's)), arp[7][8] (P_AMODE.., only for MODE PAT), the
+// drums' record (kit, P_AT's high byte, p[0..63]), rsv. The sounds themselves are their USER sound or preset as they are
+export const SONG4 = { pref: 24, drum: 31, plc: 32, PLC: 7, arp: 144, NARP: 8, dkit: 200, dathi: 201, dp: 202, NDR: 64, LV_OWN: 0xFF, PAN_OWN: -128, LV_DEF: 104, AM_PAT: 15 };
+const P_LEVEL = 0, P_AMODE = 17, P_PAN = 39, P_MUTE = 40;
+// v3 record -> v4 (lnp_c_pack; dsnd: the drum place whose values the record keeps, else the first)
+export function songPack4(s, dsnd = 0xFF) {
+  const c = new Uint8Array(SONG_LAY[4].size), O = OFF.song, C = SONG3, F = SONG4;
+  if (s[O.used] !== LNP.USED || (s[O.ver] !== 3 && s[O.ver] !== 4) || s[O.np] !== LNP.UP_PMAX || !s[O.name]) return c;
+  c.set(s.subarray(0, F.pref)); c[O.ver] = 4;
+  c.set(s.subarray(O.pref, O.pref + LNP.SND), F.pref);
+  let dk = 0xFF;
+  for (let n = 0; n < LNP.SND; n++) {
+    const w = O.snd + n * C.SND, kind = s[w], pv = (i) => s8(s[w + C.p + i]), q = F.plc + n * F.PLC;
+    if (kind !== 1 && kind !== 2) continue;
+    c[q] = kind | (pv(P_MUTE) ? 0x80 : 0); c[q + 5] = s[w + C.p + P_LEVEL]; c[q + 6] = s[w + C.p + P_PAN];
+    if (kind === 2) { c[q + 2] = s[w + C.p + P_E0]; if (dk === 0xFF || n === dsnd) dk = n; continue; }
+    c[q + 1] = s[w + 1];
+    const su = s[w + 3] ? s[w + 3] + 255 * s[w + 2] : 0;
+    if (su) { c[q + 3] = su & 255; c[q + 4] = su >> 8; } else c[q + 2] = s[w + 2];
+    if (pv(P_AMODE) === F.AM_PAT) for (let j = 0; j < F.NARP; j++) c[F.arp + n * F.NARP + j] = s[w + C.p + P_AMODE + j];
+  }
+  if (dk < LNP.SND) {
+    const w = O.snd + dk * C.SND;
+    c[F.drum] = dk; c[F.dkit] = s[w + C.p + P_E0]; c[F.dathi] = s[w + C.athi]; c.set(s.subarray(w + C.p, w + C.p + F.NDR), F.dp);
+  } else c[F.drum] = 0xFF;
+  for (let n = 0; n < LNP.NREF; n++) {
+    const r = C.ref + 4 * n, q = F.plc + (LNP.SND + n) * F.PLC, su = (s[r + 1] | (s[r + 2] << 8)) + 1;
+    if (s[r] !== 1 && s[r] !== 2) continue;
+    c[q] = 1; c[q + 5] = F.LV_OWN; c[q + 6] = F.PAN_OWN & 255;
+    if (s[r] === 2) { c[q + 3] = su & 255; c[q + 4] = su >> 8; } else { c[q + 1] = s[r + 1]; c[q + 2] = s[r + 2]; }
+  }
+  return c;
+}
+// v4 record -> v3 (lnp_c_unpack, ver 3 so that songUnpack takes it): the references, the mix, the PAT arpeggiators, the drums
+export function songUnpack4(c) {
+  const s = new Uint8Array(SONG_LAY[3].size), O = OFF.song, C = SONG3, F = SONG4;
+  if (c[O.used] !== LNP.USED || c[O.ver] !== 4) return s;
+  s.set(c.subarray(0, F.pref)); s[O.ver] = 3; s[O.np] = LNP.UP_PMAX;
+  s.set(c.subarray(F.pref, F.pref + LNP.SND), O.pref);
+  for (let n = 0; n < LNP.SND; n++) {
+    const q = F.plc + n * F.PLC, k = c[q] & 3, w = O.snd + n * C.SND;
+    if (k !== 1 && k !== 2) continue;
+    s[w] = k;
+    if (k === 2 && c[F.drum] < LNP.SND) { s.set(c.subarray(F.dp, F.dp + F.NDR), w + C.p); s[w + C.athi] = c[F.dathi]; }
+    if (k === 2) s[w + C.p + P_E0] = c[q + 2];
+    else {
+      s[w + 1] = c[q + 1];
+      const su = c[q + 3] | (c[q + 4] << 8);
+      if (su) { s[w + 3] = (su - 1) % 255 + 1; s[w + 2] = Math.floor((su - 1) / 255); } else s[w + 2] = c[q + 2];
+      if (c[F.arp + n * F.NARP] === F.AM_PAT) for (let j = 0; j < F.NARP; j++) s[w + C.p + P_AMODE + j] = c[F.arp + n * F.NARP + j];
+    }
+    if (c[q + 5] !== F.LV_OWN) s[w + C.p + P_LEVEL] = c[q + 5] & 127;
+    else if (k === 1) s[w + C.p + P_LEVEL] = F.LV_DEF;
+    if (s8(c[q + 6]) !== F.PAN_OWN) s[w + C.p + P_PAN] = c[q + 6];
+    s[w + C.p + P_MUTE] = c[q] & 0x80 ? 1 : 0;
+  }
+  for (let n = 0; n < LNP.NREF; n++) {
+    const q = F.plc + (LNP.SND + n) * F.PLC, r = C.ref + 4 * n, su = c[q + 3] | (c[q + 4] << 8);
+    if ((c[q] & 3) !== 1) continue;
+    if (su) { s[r] = 2; s[r + 1] = (su - 1) & 255; s[r + 2] = (su - 1) >> 8; } else { s[r] = 1; s[r + 1] = c[q + 1]; s[r + 2] = c[q + 2]; }
+  }
+  return s;
+}
+// a unit's record (layout L) <-> the editor's (v2, 1,280 B)
+const fromUnit = (r, L) => (L.v === 4 ? songUnpack(songUnpack4(r)) : L.v === 3 ? songUnpack(r) : r);
+const toUnit = (r, L) => (L.v === 4 ? songPack4(songPack(r)) : L.v === 3 ? songPack(r) : r);
 export function decodeBank(b, bank, L = SONG_LAY[2]) {
   const out = [];
   for (let i = 0; i < L.perBank; i++) {
     const k = bank * L.perBank + i;
     if (k >= LNP.SONGS) break;                                   // (v3: the 28th place)
     const r = b && b.length === L.bank ? b.subarray(i * L.size, (i + 1) * L.size) : null;
-    out.push(r ? decodeSong(L.v === 3 ? songUnpack(r) : r, k) : emptySong(k));
+    out.push(r ? decodeSong(fromUnit(r, L), k) : emptySong(k));
   }
   return out;
 }
 export function encodeBank(songs, L = SONG_LAY[2]) {
   const b = new Uint8Array(L.bank);
-  songs.slice(0, L.perBank).forEach((s, i) => { const r = encodeSong(s); b.set(L.v === 3 ? songPack(r) : r, i * L.size); });
+  songs.slice(0, L.perBank).forEach((s, i) => { const r = encodeSong(s); b.set(toUnit(r, L), i * L.size); });
   return b;
 }
 // a Map's song banks (either layout) -> the same songs in layout L (the rest of the Map as it is). A bank absent from the

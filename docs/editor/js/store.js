@@ -2,9 +2,9 @@
 // Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf } from "./format.js?v=4230b9c8";
-import { userLayout } from "./soundfile.js?v=4230b9c8";
-import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=4230b9c8";
+import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf } from "./format.js?v=bc1f035a";
+import { userLayout } from "./soundfile.js?v=bc1f035a";
+import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=bc1f035a";
 
 const PATS = 51;                        // (0.9) the pattern bank: read and sent with the songs (before them) when the unit has it
 // the objects of a layout's unit (1.4: songs in 41..47; before, 41..49)
@@ -86,7 +86,7 @@ export class Store {
     const all = await bkList(rq), items = all.filter((it) => ANY_IDS.includes(it.id));
     USER_SLOTS.max = userLayout(all).slots;                    // (1.4: a song's USER slot past it reads as before 1.4)
     // (1.4: 7 banks of 3,136 B; INFO's song version 3)
-    const L = songLayOf(new Map(items.map((it) => [it.id, { length: it.len }])), info && info.songVer >= 3 ? SONG_LAY[3] : null);
+    const L = songLayOf(new Map(items.map((it) => [it.id, { length: it.len }])), info && info.songVer >= 4 ? SONG_LAY[4] : info && info.songVer >= 3 ? SONG_LAY[3] : null);
     const bad = new Set(items.filter((it) => !Store.knownLength(it.id, it.len, L)).map((it) => it.id));
     const total = items.reduce((s, it) => s + it.len, 0) || 1;
     let done = 0;
@@ -175,6 +175,8 @@ export class Store {
     if (!objs.has(PATS) && this.pbank) objs.set(PATS, this.pbank);   // (a file without the bank: the unit's stays)
     // (1.4) a file's songs in either layout; a file opened with no unit takes its own
     const F = songLayOf(objs, this.lay);
+    // (1.4.1) songs as references go to no older unit (their sounds are only named there): update the unit first
+    if (this.source === "device" && F.v === 4 && this.lay.v !== 4) throw Object.assign(new Error("songsNewer"), { key: "fileSongsNewer" });
     if (this.source !== "device") this.lay = F;
     this.setObjects(objs, F);
     if (this.source === "device") this.base = base;

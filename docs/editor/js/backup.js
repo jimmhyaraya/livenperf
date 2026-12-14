@@ -12,9 +12,9 @@
 //   1.4: 42 x 90 B (UP3, 3784 B): a file of either layout is written in the unit's, slot k as slot k
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs } from "./format.js?v=4230b9c8";
-import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=4230b9c8";
-import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=4230b9c8";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs } from "./format.js?v=bc1f035a";
+import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=bc1f035a";
+import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=bc1f035a";
 
 export const FORMAT = "livenperf-backup", VERSION = 2;
 const SONGS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);   // (41..49: S01-S27; App Developer)
@@ -24,7 +24,7 @@ export const GROUPS = [
   { key: "gSongs", ids: [51, ...SONGS, LNP.OBJ_SETLIST], on: true },   // (51 before the songs whose pref[] names its patterns)
   { key: "gSounds", ids: [6, 7, ...Array.from({ length: UP2.MAXB }, (_, b) => UP2.OBJ0 + b), 8, 9, 50], on: true },   // (50: the LIBRARY favourites, after the presets they name)
   { key: "gSamples", ids: [32, 33, 34], on: true },
-  { key: "gGlobal", ids: [11, 10, 1], on: false },        // (the panel's calibration is this FM-1's: off by default)
+  { key: "gGlobal", ids: [11, 10, 1, 96], on: false },   // (96: 1.4.1 NAMES, SONGS / BANKS)        // (the panel's calibration is this FM-1's: off by default)
 ];
 // (Jim 2026-12-10, for 1.0: SLOOP's projects A-D, objects 2-5, are neither backed up nor restored: 1.0 drops them and
 // may give their flash to more USER sounds. An older backup that has them still opens; 2-5 are left out, never written)
@@ -80,10 +80,16 @@ export function summary(m) {
 // a slot it lacks is skipped ("noSlot"), never sent. A sample the unit does not answer for is reported and the rest goes on.
 export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
   let want = new Map(m);
+  const newer = [];
   // (1.4) the songs in this unit's layout (opt.songLay, else by its BK_LIST: 7 banks of 3,136 B, or 9 of 3,840)
   let SL = SONG_LAY[2];
   if (keys.includes("gSongs") && [...want.keys()].some(isSongId)) {
     SL = opt.songLay || songLayOf(new Map((await bkList(rq)).filter((it) => isSongId(it.id)).map((it) => [it.id, { length: it.len }])));
+    // (1.4.1) songs as references go to no older unit (their sounds are only named there): the songs and the setlist
+    // that orders them are left out, the rest goes on ("songsNewer": update the unit first)
+    if (songLayOf(want).v === 4 && SL.v !== 4) {
+      for (const id of [...want.keys()]) if (isSongId(id) || id === LNP.OBJ_SETLIST) { want.delete(id); newer.push({ id, why: "songsNewer" }); }
+    }
     want = convertSongs(want, SL);
     for (const id of SONGS) if (id - LNP.OBJ_SONG0 >= SL.banks) want.delete(id);
   }
@@ -99,7 +105,7 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
     if (!want.has(11)) want.set(11, new Uint8Array(0));
   }
   if (want.has(51) && !want.get(51).length) want.delete(51);   // (no bank in the backup: the unit's stays)
-  const out = { written: [], skipped: [], failed: [] };
+  const out = { written: [], skipped: [...newer], failed: [] };
   if (keys.includes("gSounds")) await usersFor(rq, want, out);
   const ids = ORDER.filter((k) => keys.includes(k)).flatMap((k) => GROUPS.find((g) => g.key === k).ids).filter((id) => want.has(id));
   const total = ids.reduce((s, id) => s + Math.max(0, want.get(id).length - (isSample(id) ? SMP.DATA_OFF : 0)), 0) || 1;

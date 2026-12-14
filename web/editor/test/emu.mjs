@@ -33,7 +33,7 @@ const t = async (name, f) => { await f(); n++; console.log("ok -", name); };
 let pcount;
 await t("INFO says LIVEnPERF contract 1; a fresh unit reads", async () => {
   const st = new Store(); const info = await st.read(rq);
-  assert.equal(info.lnp, 1); assert.equal(info.songVer, 3);   // (1.4: compact songs) assert.equal(info.setVer, 3);
+  assert.equal(info.lnp, 1); assert.equal(info.songVer, 4);   // (1.4.1: songs as references) assert.equal(info.setVer, 3);
   pcount = info.pcount;
   console.log("   ", info.version, "pcount", info.pcount, "songs used", st.songs.filter((s) => s.used).length, "set", st.setobj.set.slot.length);
 });
@@ -49,10 +49,10 @@ await t("write songs, parts, grooves, pedals; read back the same; nothing left t
   st.setobj.ugr[0] = { len: 16, div: 2, lane: [0, 2, 4, 5, 3, 7], row: [0x11111111, 0x04040404, 0x55555555, 0, 0, 0] };
   st.setobj.ped[0] = 0x80 + 60; st.setobj.quant = 2; st.setobj.countIn = 1; st.setobj.midi.pedal = 6;
   const sent = await st.send(rq);
-  assert.deepEqual(sent, [LNP.OBJ_SONG0, LNP.OBJ_SONG0 + 1, LNP.OBJ_SETLIST]);
+  assert.deepEqual(sent, [LNP.OBJ_SONG0, LNP.OBJ_SETLIST]);   // (1.4.1: songs 1..14 in one bank)
   run(500);
   const b = new Store(); await b.read(rq);
-  assert.equal(b.songs[0].name, "CONVERSION"); assert.equal(b.songs[0].bpm, 125); assert.equal(b.songs[0].snd[0].name, "BAJO");
+  assert.equal(b.songs[0].name, "CONVERSION"); assert.equal(b.songs[0].bpm, 125); assert.equal(b.songs[0].snd[0].name, "");   // (1.4.1: a sound's name is its own, not the song's)
   assert.ok(b.songs[1].used); assert.equal(b.songs[1].name, "");
   assert.deepEqual(b.setobj.set.slot, [5, 0, 1]);
   assert.deepEqual(b.setobj.scn[0][1], st.setobj.scn[0][1]);
@@ -150,12 +150,12 @@ await t("sounds: ANALOG WAVE SYNC / SUB rename E1 / E2 (fresh describe); PHASE E
   assert.ok(nm.some((x) => /FOLD/.test(x)), "FOLD presets: " + nm.join(","));
   await se.close(); run(50);
 });
-await t("PAT with ties and rests: the FM-1 takes it and gives it back (4d075a8)", async () => {
+await t("a sound's bank pattern (pref, 1.2.3+: the song keeps no notes of its own) goes and comes back", async () => {
   const st = new Store(); await st.read(rq);
   const k = st.songs.findIndex((x) => x.used); assert.ok(k >= 0);
-  st.songs[k].pat[0] = [60, 0x82, 0xC3, 64, 67];
+  st.songs[k].raw[24] = 5;
   run(500); await st.send(rq); run(500);
-  const b = new Store(); await b.read(rq); assert.deepEqual(b.songs[k].pat[0], [60, 0x82, 0xC3, 64, 67]);
+  const b = new Store(); await b.read(rq); assert.equal(b.songs[k].raw[24], 5);
 });
 await t("faders (setlist V5, 3,840 B): written, refused when SOUND PARAM is not allowed, kept by a V4 PUT; board 0", async () => {
   const { FAD_CC, FAD_SOUND } = await import("../js/format.js");
@@ -203,7 +203,7 @@ await t("USER presets (1.4, banks 52.. of 42 x 90 B): a sound to U03 and U100 (i
   const { SoundEditor } = await import("../js/sound.js");
   const info = await readInfo(rq), se = new SoundEditor(rq, info);
   const lay = SF.userLayout(await bkList(rq));
-  assert.equal(lay.v, 3); assert.equal(lay.slots, info.board === 1 ? 504 : 336);   // (1.4 c3885cc: 8 banks FM-1, 12 SMK)
+  assert.equal(lay.v, 3); assert.equal(lay.slots, info.board === 1 ? 714 : 546);   // (1.4.1 23b2467: 13 banks FM-1, 17 SMK)
   const readAll = async () => { const items = await bkList(rq); return SF.decodeUsers(lay, await Promise.all(lay.ids.map((id) => { const it = items.find((x) => x.id === id); return it && it.len ? bkRead(rq, it) : null; }))); };
   const writeSlot = async (k, r) => {   // (as the Library tab writes: the slot's bank, the rest as it was)
     const id = lay.ids[Math.floor(k / lay.per)], it = (await bkList(rq)).find((x) => x.id === id), raw = it && it.len ? await bkRead(rq, it) : null;
@@ -316,26 +316,28 @@ await t("1.4: TRACK_PUT (101) puts a whole sound on a track in one message; a so
   F.USER_SLOTS.max = 144; assert.equal(F.decodeSong(b, 0).snd[0].user, 45);   // (a 1.3 unit: an older editor's preset byte ignored)
   F.USER_SLOTS.max = 420;
 });
-await t("1.4 songs (c3885cc): 7 banks of 4 x 784 B; a 1.3 backup (9 x 3 x 1,280 B) converted and taken; a 3,840 B bank refused", async () => {
+await t("1.4.1 songs (23b2467): 2 banks of 14 x 274 B; a 1.3 backup and a 1.4 one converted and taken (references and mix); 3,136 B and bank 43 refused", async () => {
   const B = await import("../js/backup.js"), F = await import("../js/format.js"), M = await import("../js/mock.js");
   const { bkList, bkWrite } = await import("../js/proto.js");
   const ids = (await bkList(rq)).filter((x) => F.isSongId(x.id)).map((x) => x.id);
-  assert.deepEqual(ids, [41, 42, 43, 44, 45, 46, 47]);
-  await assert.rejects(bkWrite(rq, 41, new Uint8Array(3840)));
-  await assert.rejects(bkWrite(rq, 48, new Uint8Array(3136)));
-  const old = M.demoObjects(0, false, false), m = new Map([...old].filter(([id]) => F.isSongId(id) || id === 40));
-  const so = F.decodeSetobj(m.get(40)); so.set.slot = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
-  const songs13 = []; for (let b = 0; b < 9; b++) songs13.push(...F.decodeBank(m.get(41 + b), b));
-  songs13[3].snd[0].p[63] = -5000; songs13[3].snd[0].p[5] = -40;
-  songs13[26] = Object.assign(F.emptySong(26), { ...songs13[0], slot: 26, name: "VEINTISIETE" });
-  for (let b = 0; b < 9; b++) m.set(41 + b, F.encodeBank(songs13.slice(3 * b, 3 * b + 3)));
-  const r = await B.restore(rq, m, ["gSongs"]); run(400);
-  assert.equal(r.failed.length, 0, JSON.stringify(r)); assert.deepEqual(r.written, [41, 42, 43, 44, 45, 46, 47, 40]);
-  const st = new Store(); await st.read(rq);
-  assert.equal(st.lay.v, 3); assert.equal(st.songs[0].name, "CONVERSION"); assert.equal(st.songs[26].name, "VEINTISIETE");
-  assert.equal(st.songs[3].snd[0].p[63], -5000); assert.equal(st.songs[3].snd[0].p[5], -40);
-  st.songs[26].bpm = 77; await st.send(rq); run(300);
-  const st2 = new Store(); await st2.read(rq); assert.equal(st2.songs[26].bpm, 77); assert.deepEqual(st2.changed(), []);
+  assert.deepEqual(ids, [41, 42]);
+  await assert.rejects(bkWrite(rq, 41, new Uint8Array(3136)));
+  await assert.rejects(bkWrite(rq, 43, new Uint8Array(3836)));
+  for (const lay of [2, 3]) {
+    const old = M.demoObjects(0, false, lay === 3 ? 3 : false), L = F.SONG_LAY[lay], m = new Map([...old].filter(([id]) => F.isSongId(id) || id === 40));
+    const songs = []; for (let b = 0; b < L.banks; b++) songs.push(...F.decodeBank(m.get(41 + b), b, L));
+    songs[3].snd[0].p[0] = 77; songs[3].snd[0].p[39] = -12; songs[3].snd[1].user = 300; songs[3].snd[2].p[17] = 15; songs[3].snd[2].p[19] = 2;
+    songs[26] = Object.assign(F.emptySong(26), { ...songs[0], slot: 26, name: "VEINTISIETE" + lay });
+    for (let b = 0; b < L.banks; b++) m.set(41 + b, F.encodeBank(songs.slice(L.perBank * b, L.perBank * (b + 1)), L));
+    const r = await B.restore(rq, m, ["gSongs"]); run(400);
+    assert.equal(r.failed.length, 0, JSON.stringify(r)); assert.deepEqual(r.written, [41, 42, 40]);
+    const st = new Store(); await st.read(rq);
+    assert.equal(st.lay.v, 4); assert.equal(st.songs[0].name, "CONVERSION"); assert.equal(st.songs[26].name, "VEINTISIETE" + lay);
+    const s3 = st.songs[3].snd;
+    assert.deepEqual([s3[0].p[0], s3[0].p[39], s3[1].user, s3[2].p[17], s3[2].p[19]], [77, -12, 300, 15, 2]);
+    st.songs[26].bpm = 70 + lay; await st.send(rq); run(300);
+    const st2 = new Store(); await st2.read(rq); assert.equal(st2.songs[26].bpm, 70 + lay); assert.deepEqual(st2.changed(), []);
+  }
 });
 await t("Hear on a track a part left silent (MUTE): it plays while heard, MUTE back after (Jim 2026-12-13)", async () => {
   const { readInfo } = await import("../js/proto.js"), { SoundEditor } = await import("../js/sound.js");

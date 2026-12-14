@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=4230b9c8";
-import { Store } from "./store.js?v=4230b9c8";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=4230b9c8";
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=4230b9c8";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=4230b9c8";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=4230b9c8";
-import * as PT from "./transport.js?v=4230b9c8";
-import * as PG from "./patgrid.js?v=4230b9c8";
-import * as BK from "./backup.js?v=4230b9c8";
-import { USER_KINDS } from "./soundfile.js?v=4230b9c8";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=4230b9c8";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=4230b9c8";
-import * as EX from "./examples.js?v=4230b9c8";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=4230b9c8";
-import { FM6 } from "./fm6.js?v=4230b9c8";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=4230b9c8";
+import { STR } from "./i18n.js?v=bc1f035a";
+import { Store } from "./store.js?v=bc1f035a";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=bc1f035a";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=bc1f035a";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=bc1f035a";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=bc1f035a";
+import * as PT from "./transport.js?v=bc1f035a";
+import * as PG from "./patgrid.js?v=bc1f035a";
+import * as BK from "./backup.js?v=bc1f035a";
+import { USER_KINDS } from "./soundfile.js?v=bc1f035a";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=bc1f035a";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=bc1f035a";
+import * as EX from "./examples.js?v=bc1f035a";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=bc1f035a";
+import { FM6 } from "./fm6.js?v=bc1f035a";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=bc1f035a";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=4230b9c8";
-import * as VZ from "./viz.js?v=4230b9c8";
-import { KINDS, kindOfPreset } from "./kinds.js?v=4230b9c8";
-import { Community, NOTES_MAX } from "./community.js?v=4230b9c8";
+import { SoundEditor, groupsFor } from "./sound.js?v=bc1f035a";
+import * as VZ from "./viz.js?v=bc1f035a";
+import { KINDS, kindOfPreset } from "./kinds.js?v=bc1f035a";
+import { Community, NOTES_MAX } from "./community.js?v=bc1f035a";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.23.1";
+export const EDITOR_VERSION = "0.24.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -53,6 +53,26 @@ const BW = {
     [/Canciones/g, "Bancos"], [/canciones/g, "bancos"], [/CANCIONES/g, "BANCOS"], [/Canción/g, "Banco"], [/canción/g, "banco"], [/CANCIÓN/g, "BANCO"],
     [/\bSONGS\b/g, "BANKS"], [/\bSONG\b/g, "BANK"]],
 };
+// (1.4.1, Core 23b2467) the unit says it: BK object 96, 4 B [0x4E, 0 SONGS / 1 BANKS, 0, 0], live. Read with the songs; the
+// header's choice written back to it (an older unit has none: the choice stays this browser's)
+const NAMES_ID = 96;
+let namesOnUnit = false;
+async function namesRead() {
+  namesOnUnit = false;
+  if (!dev) return;
+  try {
+    const it = (await bkList(dev.rq)).find((x) => x.id === NAMES_ID);
+    if (!it || it.len !== 4) return;
+    const d = await bkRead(dev.rq, it);
+    if (d[0] !== 0x4E) return;
+    namesOnUnit = true; names = d[1] === 1 ? "banks" : "songs"; localStorage.setItem("lnp-ed-names", names); $("sNames").value = names;
+  } catch (e) { console.warn("NAMES", e); }
+}
+async function namesWrite() {
+  if (!dev || !namesOnUnit) return;
+  try { await bkWrite(dev.rq, NAMES_ID, Uint8Array.from([0x4E, names === "banks" ? 1 : 0, 0, 0])); }
+  catch (e) { sayErr(e); }
+}
 function bankWords(s) {
   if (names !== "banks") return s;
   if (Array.isArray(s)) return s.map(bankWords);
@@ -140,7 +160,7 @@ async function connect(how) {
     const onLost = () => { dev = null; unitName = null; smpN = null; say(T("noDevice"), "err"); header(); };
     users = null;
     smpN = null;
-    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4"].includes(new URLSearchParams(location.search).get("fw")), s3: new URLSearchParams(location.search).get("fw") === "1.4" });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
+    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4 }[new URLSearchParams(location.search).get("fw")] || 0 });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
@@ -149,7 +169,7 @@ async function connect(how) {
   } catch (e) { dev = null; sayErr(e); }
   finally { busy = false; header(); }
 }
-function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); await fxStop(); await junoStop(); await placeStop(); if (d0) d0.close(); }); dev = null; unitName = null; smpN = null; fadNames = null; users = null; ex = null; say(""); render(); }
+function disconnect() { if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); await fxStop(); await junoStop(); await placeStop(); if (d0) d0.close(); }); dev = null; unitName = null; smpN = null; fadNames = null; users = null; ex = null; namesOnUnit = false; say(""); render(); }
 async function read(force, keep = false) {
   if (!dev || busy) return;
   if (!force && st.dirty && !confirm(T("confirmRead"))) return;
@@ -157,6 +177,7 @@ async function read(force, keep = false) {
   busy = true; header(); sayK("reading"); progress(0);
   try {
     await st.read(dev.rq, progress, keep);
+    await namesRead();
     unitName = unitOf(dev, st.info);
     const v = dev.id ? lnpVersion(dev.id.version) : "";
     dev.label = dev.id ? unitName + v : dev.name.includes(unitName) ? dev.name : `${unitName} · ${dev.name}`;
@@ -201,7 +222,7 @@ async function openFile(file) {
     st.fromFile(f, st.source === "device" && !confirm(T("fileMaps")));
     cur = st.setobj.set.slot[0] ?? null;
     sayK(f.kind === "full" ? "fileFull" : "fileOk", null, "ok");
-  } catch (e) { console.error(e); sayK("badFile", null, "err"); }
+  } catch (e) { console.error(e); sayK(e.key === "fileSongsNewer" ? e.key : "badFile", null, "err"); }
   render();
 }
 
@@ -494,6 +515,11 @@ function origBadge(d, ref = false) {
   const pn = facName(d.engine, d.preset) || "";
   return mixOnly() ? b("fac", T("origFac") + (pn ? " · " + pn : ""), T("origFacT", { name: pn || `#${d.preset + 1}` })) : b("own", T("origOwn") + (pn ? " · " + pn : ""), T("origOwnT", { name: pn || `#${d.preset + 1}` }));
 }
+// (1.4.1) a song keeps no names of its own sounds: a place 1-7 without one is named as its USER sound or preset is now
+function sndName(d) {
+  if (d.name || d.kind !== 1 || !st.info) return d.name || engName(d);
+  return refInfo(d.user ? { kind: LNP.REF_USR, a: d.user - 1, b: 0 } : { kind: LNP.REF_FAC, a: d.engine, b: d.preset }).name || engName(d);
+}
 function refInfo(r) {
   if (r.kind === LNP.REF_FAC) {
     const lv = facLive(r.a, r.b);
@@ -627,7 +653,8 @@ function soundsCard(s) {
   const free = s.snd.findIndex((d) => !d.kind), hasDrums = s.snd.some((d) => d.kind === 2);
   if (refs) wantNames(refs.filter((r) => r.kind === LNP.REF_FAC).flatMap((r) => { const old = st.info && st.info.engines[r.a] === "-" && RETIRED[r.a]; return old === "TRIO" ? [st.info.engines.indexOf("CHIP")] : old ? ["FM6", "TINE", "CLAV", "PHYS", "SAMPLE", "STRINGS", "DCO"].map((n) => st.info.engines.indexOf(n)).filter((i) => i >= 0) : [r.a]; }));
   if (refs && refs.some((r) => r.kind === LNP.REF_USR) && dev && !users && !busy) readUsers();
-  if (mixOnly()) wantNames(s.snd.filter((d) => d.kind === 1 && !d.user).map((d) => d.engine));   // (the FACTORY badge names the preset)
+  if (mixOnly()) wantNames(s.snd.filter((d) => d.kind === 1 && !d.user).map((d) => d.engine));
+  if (s.snd.some((d) => d.kind === 1 && d.user && !d.name) && dev && !users && !busy) readUsers();   // (1.4.1: their names)   // (the FACTORY badge names the preset)
   const useText = (k) => { const u = usesOf(s.slot, k); return u.length ? T("usedBy", { list: u.join(" ") }) : T(noParts() ? "notPlayed" : "notUsed"); };
   const chooseBtn = (k, has) => h("button", { class: "small", disabled: !dev || !st.info, title: dev ? T("tipChooseSnd") : T("soundNeedsDevice"),
     onclick: () => { pick = { slot: s.slot, k, eng: pick ? pick.eng : "all", kind: pick ? pick.kind : "all", orig: pick ? pick.orig : "all", q: "" }; render(); inView("#sounds tr.under .spick"); } }, T(has ? "changeSnd" : "chooseSnd"));
@@ -643,13 +670,13 @@ function soundsCard(s) {
     if (!d.kind) return h("tr", { class: "empty" + (isPick(k) ? " sel" : ""), ...dropOn(placeOk(k), placeAct(k)) }, h("td", { class: "n" }, k + 1), h("td", { class: "note" }, T("empty")), h("td", {}), h("td", { class: "note" }, T("ownSnd")), h("td", { class: "r" }, chooseBtn(k, false)));
     return h("tr", { class: open || isPick(k) ? "sel" : "", ...dragSrc({ type: "snd", slot: s.slot, k }), ...dropOn(placeOk(k), placeAct(k)), title: T("dndTipPlace") },
       h("td", { class: "n" }, k + 1),
-      h("td", {}, h("b", {}, d.name || engName(d))),
+      h("td", {}, h("b", {}, sndName(d))),
       h("td", { class: "note" }, d.kind === 2 ? T("drums") : engName(d)),
       h("td", { class: "note" }, origBadge(d), " " + useText(k)),
       h("td", { class: "r" },
         d.kind === 1 ? hearBtn(s, k) : null,
         h("button", { class: "small", disabled: !dev || open, title: dev ? T("tipEditSound") : T("soundNeedsDevice"), onclick: () => soundOpen(s, k) }, T("editSound")),
-        h("button", { class: "small", title: T("exportSoundT"), onclick: () => exportSounds([songSoundOut(s, k)], d.name || engName(d)) }, T("exportSound")),
+        h("button", { class: "small", title: T("exportSoundT"), onclick: () => exportSounds([songSoundOut(s, k)], sndName(d)) }, T("exportSound")),
       com.ready ? h("button", { class: "small", title: T("tipShare"), onclick: () => shareFrom(songSoundOut(s, k), s.name || slotLabel(s.slot)) }, T("share")) : null,
         d.kind === 1 ? h("button", { class: "small", disabled: !dev || busy, title: T("toUserT"), onclick: () => { ug = ug && ug.slot === s.slot && ug.k === k ? null : { slot: s.slot, k }; render(); } }, T("toUser") + "…") : null,
         h("button", { class: "small danger", disabled: open, title: T("deleteSound"), "aria-label": T("deleteSound"),
@@ -760,7 +787,7 @@ function userGrid(s) {
     onclick: () => take(i), ...dropOn((x) => !!x && x.type === "snd" && x.slot === s.slot && x.k < LNP.SND && s.snd[x.k].kind === 1 && !busy, (x) => { ug = { slot: s.slot, k: x.k }; take(i); }) },
     h("b", {}, uLabel(i)), h("span", {}, r ? r.name : T("empty")))) : [];
   return h("section", { class: "spick" },
-    h("div", { class: "row" }, h("b", {}, T("ugTitle", { n: ug.k + 1, name: d.name || engName(d) })), h("span", { class: "sp" }), h("button", { class: "small", onclick: () => { ug = null; render(); } }, T("close"))),
+    h("div", { class: "row" }, h("b", {}, T("ugTitle", { n: ug.k + 1, name: sndName(d) })), h("span", { class: "sp" }), h("button", { class: "small", onclick: () => { ug = null; render(); } }, T("close"))),
     h("p", { class: "note" }, T("ugNote")),
     users && users.recs ? h("div", { class: "tablewrap ugrid" }, h("div", { class: "ugridin" }, boxes)) : h("p", { class: "note" }, T("loadingNames")));
 }
@@ -1232,7 +1259,7 @@ function soundEditor(s) {
     });
     const goEdit = () => sq(async () => { await soundClose1(); tab = "sounds"; render(); uEdit(ui); });
     return h("div", { class: "sed sedmix" },
-      h("h3", {}, T("soundN", { n: sed.k + 1 }), " ", d.name || engName(d), " ", origBadge(d)),
+      h("h3", {}, T("soundN", { n: sed.k + 1 }), " ", sndName(d), " ", origBadge(d)),
       h("p", { class: "note live" }, T("soundLive", { t: sed.t + 1 })),
       h("p", { class: "note" }, T(ur ? "songOnlyUser" : "songOnlyFac", { u: ui >= 0 ? uLabel(ui) : "", name: facName(d.engine, d.preset) || d.name })),
       h("div", { class: "row" },
@@ -2323,6 +2350,7 @@ async function restoreNow() {
       if (ns.length) parts.push(T("rsNoSlot", { list: names(ns) }));
       if (r.failed.length) parts.push(T("rsFailed", { list: names(r.failed) }));
       if (r.skipped.some((x) => x.why === "songsFailed")) parts.push(T("rsSetSkipped"));
+      if (r.skipped.some((x) => x.why === "songsNewer")) parts.push(T("rsSongsNewer"));
       return parts.join(" ");
     };
     kind = r.failed.length ? "err" : "ok";
@@ -2375,7 +2403,7 @@ async function moveSend() {
     text = () => [T("mvOk", { to: unitName, list: names(r.written) || T("rsNothing") }),
       r.skipped.some((x) => x.why === "notHere") ? T("rsSkipped", { list: names(r.skipped.filter((x) => x.why === "notHere")) }) : "",
       r.skipped.some((x) => x.why === "noSlot") ? T("rsNoSlot", { list: names(r.skipped.filter((x) => x.why === "noSlot")) }) : "",
-      r.failed.length ? T("rsFailed", { list: names(r.failed) }) : "", lost.length ? T("mvLostDone", { list: lost.join(", ") }) : ""].filter(Boolean).join(" ");
+      r.failed.length ? T("rsFailed", { list: names(r.failed) }) : "", r.skipped.some((x) => x.why === "songsNewer") ? T("rsSongsNewer") : "", lost.length ? T("mvLostDone", { list: lost.join(", ") }) : ""].filter(Boolean).join(" ");
     kind = r.failed.length ? "err" : "ok";
   } catch (e) {
     console.error(e);
@@ -2741,7 +2769,7 @@ $("bRead").onclick = () => read(false);
 $("bSend").onclick = send;
 $("bSave").onclick = saveFile;
 $("fOpen").onchange = (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ""; };
-$("sNames").onchange = (e) => { names = e.target.value === "banks" ? "banks" : "songs"; localStorage.setItem("lnp-ed-names", names); if (said) said(); render(); };
+$("sNames").onchange = (e) => { names = e.target.value === "banks" ? "banks" : "songs"; localStorage.setItem("lnp-ed-names", names); namesWrite(); if (said) said(); render(); };
 $("bLang").onclick = () => { lang = lang === "es" ? "en" : "es"; localStorage.setItem("lnp-ed-lang", lang); if (said) said(); render(); };
 $("tabs").onclick = (e) => { const t = e.target.dataset.tab; if (t) { tab = t; render(); } };
 window.addEventListener("beforeunload", (e) => { if (dev && st.dirty) { e.preventDefault(); e.returnValue = T("unsaved"); } });
