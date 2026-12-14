@@ -32,6 +32,10 @@ as "authenticated:$A" "insert into sounds (name, engine, notes, data) values ('X
 as "authenticated:$A" "insert into sounds (name, engine, data) values ('X','ANALOG','{\"format\":\"other\"}')" 2>/dev/null && fail "format"; t "only a .lnpsound of one sound"
 for i in 2 3 4 5 6 7 8 9 10; do as "authenticated:$A" "insert into sounds (name, engine, data) values ('S$i','ANALOG','$F')"; done
 as "authenticated:$A" "insert into sounds (name, engine, data) values ('S11','ANALOG','$F')" 2>/dev/null && fail "11th"; t "10 a day"
+# (admins load packs) no daily cap for an admin, many rows in one insert
+as "authenticated:$J" "insert into profiles (id, name) values ('$J','LIVEnPERF') on conflict (id) do nothing" >/dev/null
+as "authenticated:$J" "insert into sounds (name, engine, data) select 'P'||g, 'DCO', '$F' from generate_series(1, 60) g" >/dev/null || fail "admin pack"
+[ "$(Q -c "select count(*) from sounds where owner='$J'")" -ge 60 ] || fail "admin count"; t "an admin shares 60 at once (no daily cap)"
 S=$(Q -c "select min(id) from sounds")
 as "authenticated:$B" "update sounds set notes = 'mine' where id = $S"; [ "$(Q -c "select notes from sounds where id=$S")" = warm ] || fail "edit other"; t "nobody edits someone else's sound"
 as "authenticated:$A" "update sounds set hidden = true where id = $S" 2>/dev/null && fail "owner hides"; t "the owner cannot hide / unhide"

@@ -42,10 +42,12 @@ function fakeSupabase() {
           ...(/credit:data->sounds->0->>credit/.test(q.get("select") || "") ? { credit: data.sounds[0].credit ?? null, license: data.sounds[0].license ?? null } : {}) })) };
       }
       if (method === "POST") {
-        const ok = u && !db.bans.includes(u.id) && db.profiles.some((p) => p.id === u.id) && db.sounds.filter((s) => s.owner === u.id).length < 10;
-        if (!ok || body.notes.length > 300 || body.data.format !== "livenperf-sound" || body.data.sounds.length !== 1) return err(403, "new row violates row-level security policy");
-        const s = { id: db.seq++, owner: u.id, name: body.name, engine: body.engine, notes: body.notes, board: body.board, firmware: body.firmware, data: body.data, hidden: false, reports: 0, created_at: new Date().toISOString() };
-        db.sounds.push(s); return { status: 201, body: [out(s)] };
+        const many = Array.isArray(body), rows = many ? body : [body];       // (a pack: many rows; an admin has no daily cap)
+        const ok = u && !db.bans.includes(u.id) && db.profiles.some((p) => p.id === u.id) && (isAdmin(u) || db.sounds.filter((s) => s.owner === u.id).length + rows.length <= 10);
+        if (!ok || rows.some((b) => b.notes.length > 300 || b.data.format !== "livenperf-sound" || b.data.sounds.length !== 1)) return err(403, "new row violates row-level security policy");
+        if (many) db.posts = (db.posts || 0) + 1;
+        const made = rows.map((b) => ({ id: db.seq++, owner: u.id, name: b.name, engine: b.engine, notes: b.notes, board: b.board, firmware: b.firmware, data: b.data, hidden: false, reports: 0, created_at: new Date().toISOString() }));
+        db.sounds.push(...made); return { status: 201, body: made.map(out) };
       }
       const s = db.sounds.find((x) => String(x.id) === eqId);
       if (!s || !u || (s.owner !== u.id && !isAdmin(u))) return { status: 204 };
@@ -76,15 +78,15 @@ function fakeSupabase() {
   // signed out: the list, a Sign in button that goes to Google through Supabase
   sb.db.profiles.push({ id: "j", name: "jimmhy" });
   sb.db.sounds.push({ id: 99, owner: "j", name: "WARM PAD", engine: "ANALOG", notes: "verse of CONVERSION", board: 0, firmware: "", data: { format: "livenperf-sound", version: 1, sounds: [{ name: "WARM PAD", kind: 1, cat: "PAD", engine: "ANALOG", np: 72, p: new Array(72).fill(0) }] }, hidden: false, reports: 0, created_at: "2026-12-11T10:00:00Z" });
-  sb.db.sounds.push({ id: 98, owner: "j", name: "SUPERSAW", engine: "SUPERSAW", notes: "", board: 0, firmware: "", data: { format: "livenperf-sound", version: 1, sounds: [{ name: "SUPERSAW", kind: 1, cat: "LEAD", engine: "SUPERSAW", np: 72, p: new Array(72).fill(0), credit: "Matt Tytel - Helm factory preset 'Supersaw' - adapted", license: "CC-BY-4.0" }] }, hidden: false, reports: 0, created_at: "2026-12-10T10:00:00Z" });
+  sb.db.sounds.push({ id: 98, owner: "j", name: "SUPER LEAD", engine: "SUPERSAW", notes: "", board: 0, firmware: "", data: { format: "livenperf-sound", version: 1, sounds: [{ name: "SUPER LEAD", kind: 1, cat: "LEAD", engine: "SUPERSAW", np: 72, p: new Array(72).fill(0), credit: "Matt Tytel - Helm factory preset 'Supersaw' - adapted", license: "CC-BY-4.0" }] }, hidden: false, reports: 0, created_at: "2026-12-10T10:00:00Z" });
   await p.goto("http://localhost:8766/editor/?demo"); await p.waitForTimeout(1200);
   await p.click('button[data-tab="community"]'); await p.waitForTimeout(800);
   const tab = await p.textContent("#main");
   t(/WARM PAD/.test(tab) && /by jimmhy/.test(tab) && /verse of CONVERSION/.test(tab) && /ANALOG/.test(tab), "signed out: anyone sees the sounds (name, engine, user, notes)");
   // (0.22.3, Jim) origin: license (none written = CC BY 4.0) and, for a sound made from another's work, where it comes from
-  const ss = await p.locator(".cmRow", { hasText: "SUPERSAW" }).textContent(), wp = await p.locator(".cmRow", { hasText: "WARM PAD" }).textContent();
+  const ss = await p.locator(".cmRow", { hasText: "SUPER LEAD" }).textContent(), wp = await p.locator(".cmRow", { hasText: "WARM PAD" }).textContent();
   t(/CC BY 4\.0 · Helm · Matt Tytel/.test(ss) && /CC BY 4\.0/.test(wp) && !/Helm/.test(wp), "community: license and source in the list");
-  t(/Credit: Matt Tytel - Helm factory preset 'Supersaw'/.test(await p.locator(".cmRow", { hasText: "SUPERSAW" }).locator(".cmInfo").getAttribute("title")), "community: the whole credit on hover");
+  t(/Credit: Matt Tytel - Helm factory preset 'Supersaw'/.test(await p.locator(".cmRow", { hasText: "SUPER LEAD" }).locator(".cmInfo").getAttribute("title")), "community: the whole credit on hover");
   await p.click('button[data-tab="sounds"]'); await p.waitForTimeout(500);
   await p.selectOption("select.origsel", "com"); await p.waitForTimeout(1500);
   const sc = await p.locator("tr", { hasText: "Matt Tytel" }).first().textContent().catch(() => "");
@@ -144,7 +146,7 @@ function fakeSupabase() {
   await kSel.selectOption("PAD"); await p.waitForTimeout(800);
   t((await p.locator("#main .cmRow").count()) === 1 && /WARM PAD/.test(await p.textContent(".cmList")), "the kind filter: PAD");
   await kSel.selectOption("LEAD"); await p.waitForTimeout(800);
-  t((await p.locator("#main .cmRow").count()) === 1 && /SUPERSAW/.test(await p.textContent(".cmList")), "the kind filter: LEAD, only SUPERSAW");
+  t((await p.locator("#main .cmRow").count()) === 1 && /SUPER LEAD/.test(await p.textContent(".cmList")), "the kind filter: LEAD, only SUPERSAW");
   await kSel.selectOption(""); await p.waitForTimeout(800);
   console.log("    shared cat:", JSON.stringify(sb.db.sounds.find((s) => s.owner === "a").data.sounds[0].cat));
   // report someone else's: counted
@@ -161,6 +163,16 @@ function fakeSupabase() {
   t(sb.db.sounds.find((s) => s.id === 99).hidden, "admin hides");
   await p.locator(".cmRow", { hasText: "WARM PAD" }).locator("button", { hasText: "Show" }).click(); await p.waitForTimeout(800);
   t(!sb.db.sounds.find((s) => s.id === 99).hidden && sb.db.sounds.find((s) => s.id === 99).reports === 0, "admin shows it again, reports cleared");
+  // (0.23) an admin loads a pack (packs/helm-1.json): in batches of 50, license and credit in each sound; again = nothing new
+  const n0 = sb.db.sounds.length;
+  t(await p.isVisible("#cmPacks") && /Helm factory presets · 97 · CC BY 4\.0/.test(await p.textContent("#cmPacks")), "admin: the pack card");
+  await p.click("#cmPacks button.primary"); await p.waitForTimeout(3000);
+  const added = sb.db.sounds.slice(n0);
+  t(added.length === 97 && sb.db.posts === 2 && added.every((x) => x.owner === "j" && x.data.sounds[0].license === "CC-BY-4.0" && /Helm factory preset/.test(x.data.sounds[0].credit)) && /97 sounds shared, 0 were there/.test(await p.textContent("#cmPacks")),
+    "admin: 97 sounds in 2 requests, each with license and credit: " + await p.textContent("#cmPacks"));
+  await p.click("#cmPacks button.primary"); await p.waitForTimeout(2000);
+  t(sb.db.sounds.length === n0 + 97 && /0 sounds shared, 97 were there/.test(await p.textContent("#cmPacks")), "admin: loading it again shares nothing");
+  sb.db.sounds.splice(n0);
   await p.click("#bLang"); await p.waitForTimeout(300);
   t(/Sonidos de la comunidad/.test(await p.textContent("#main")) && /Comunidad/.test(await p.textContent("#tabs")), "Spanish when chosen");
   await p.setViewportSize({ width: 390, height: 900 }); await p.waitForTimeout(300);

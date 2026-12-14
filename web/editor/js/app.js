@@ -24,7 +24,7 @@ import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.22.3";
+export const EDITOR_VERSION = "0.23.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -2585,6 +2585,45 @@ async function cmToUser(x) {
   if (f) await importToUsers(f);
 }
 async function cmDownload(x) { const f = await com.file(x.id); if (f) download(JSON.stringify(f, null, 1), `${fileSafe(x.name)}.lnpsound`, "application/json"); }
+// (admin, Jim 2026-12-14) sound packs made from others' presets (tools/helm-pack.mjs: packs/*.json, listed in
+// packs/index.json): loaded into the community in batches of 50, each with its license and credit in its file; a sound this
+// account has already shared (same name and engine) is left out, so a pack can be loaded again
+const PACK_BATCH = 50;
+const pk = { list: null, sel: "", busy: false, msg: "" };
+async function packList() {
+  try { const r = await fetch("packs/index.json", { cache: "no-cache" }); pk.list = r.ok ? (await r.json()).packs || [] : []; }
+  catch { pk.list = []; }
+  if (!pk.sel && pk.list.length) pk.sel = pk.list[0].file;
+  render();
+}
+async function packLoad() {
+  const e = pk.list.find((x) => x.file === pk.sel);
+  if (!e || !confirm(T("packQ", { name: e.name, n: e.count }))) return;
+  pk.busy = true; pk.msg = T("packReading"); render();
+  try {
+    const pack = await (await fetch("packs/" + e.file, { cache: "no-cache" })).json();
+    const have = await com.mineKeys(), rows = pack.sounds.filter((x) => !have.has(x.name + "|" + x.engine));
+    let n = 0;
+    for (let i = 0; i < rows.length; i += PACK_BATCH) {
+      await com.shareMany(rows.slice(i, i + PACK_BATCH));
+      n += Math.min(PACK_BATCH, rows.length - i);
+      pk.msg = T("packSent", { n, of: rows.length }); render();
+    }
+    pk.msg = T("packDone", { n, skip: pack.sounds.length - rows.length });
+    cmLoad();
+  } catch (err) { pk.msg = cmWhy(err); }
+  pk.busy = false; render();
+}
+function packCard() {
+  if (pk.list === null) { pk.list = []; packList(); return null; }
+  if (!pk.list.length) return null;
+  return h("section", { class: "card", id: "cmPacks" }, h("h2", {}, T("packTitle")), h("p", { class: "note" }, T("packNote")),
+    h("div", { class: "row" },
+      h("select", { "aria-label": T("packTitle"), disabled: pk.busy, onchange: (ev) => { pk.sel = ev.target.value; } },
+        pk.list.map((x) => h("option", { value: x.file, selected: x.file === pk.sel }, `${x.name} · ${x.count} · ${x.license}`))),
+      h("button", { class: "primary", title: T("tipPackLoad"), disabled: pk.busy || cm.busy, onclick: packLoad }, T("packLoad"))),
+    pk.msg ? h("p", { class: "note" }, pk.msg) : null);
+}
 function communityTab() {
   const card = (title, ...body) => h("section", { class: "card" }, h("h2", {}, title), ...body);
   if (!com.ready) return [card(T("cmTitle"), h("p", { class: "note" }, T("cmSoon")))];
@@ -2640,6 +2679,7 @@ function communityTab() {
   return [
     h("section", { class: "card" }, h("h2", {}, T("cmTitle")), who, h("p", { class: "note" }, T("cmNote"))),
     shareCard,
+    me && me.admin ? packCard() : null,
     h("section", { class: "card" }, h("h2", {}, T("cmListTitle"), h("span", { class: "sp" }),
       h("button", { class: "small ghost", title: T("tipCmReload"), disabled: cm.busy, onclick: () => cmLoad() }, T("reload"))),
       search,

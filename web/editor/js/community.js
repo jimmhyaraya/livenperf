@@ -85,6 +85,20 @@ export class Community {
       body: { name, engine, notes: String(notes || "").slice(0, NOTES_MAX), board: board ? 1 : 0, firmware: firmware || "", data } });
     return r[0];
   }
+  // (admin) a pack: many sounds in one request (rows as share takes them); the names this account has shared already, to
+  // load a pack again without doubles
+  shareMany(rows) {
+    return this.call("/rest/v1/sounds", { method: "POST", prefer: "return=minimal",
+      body: rows.map(({ name, engine, notes, board, firmware, data }) => ({ name, engine, notes: String(notes || "").slice(0, NOTES_MAX), board: board ? 1 : 0, firmware: firmware || "", data })) });
+  }
+  async mineKeys() {
+    const out = new Set();
+    for (let off = 0; ; off += 1000) {
+      const l = await this.call(`/rest/v1/sounds?select=name,engine&owner=eq.${this.user.id}&offset=${off}&limit=1000`);
+      for (const x of l) out.add(x.name + "|" + x.engine);
+      if (l.length < 1000) return out;
+    }
+  }
   remove(id) { return this.call(`/rest/v1/sounds?id=eq.${id}`, { method: "DELETE" }); }
   report(id) { return this.call("/rest/v1/reports", { method: "POST", body: { sound: id, reporter: this.user.id } }); }
   setHidden(id, hidden) { return this.call(`/rest/v1/sounds?id=eq.${id}`, { method: "PATCH", body: hidden ? { hidden } : { hidden, reports: 0 } }); }

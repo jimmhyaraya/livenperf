@@ -38,7 +38,8 @@ create or replace function public.is_admin() returns boolean language sql stable
 create or replace function public.can_share() returns boolean language sql stable security definer set search_path = public
   as $$ select auth.uid() is not null and not exists (select 1 from bans where id = auth.uid())
             and exists (select 1 from profiles where id = auth.uid())
-            and (select count(*) from sounds where owner = auth.uid() and created_at > now() - interval '1 day') < 10 $$;
+            and (public.is_admin()                -- (admins load packs: no daily cap)
+                 or (select count(*) from sounds where owner = auth.uid() and created_at > now() - interval '1 day') < 10) $$;
 -- a report counts once per person; the third hides the sound until an admin shows it again
 create or replace function public.on_report() returns trigger language plpgsql security definer set search_path = public as $$
 begin

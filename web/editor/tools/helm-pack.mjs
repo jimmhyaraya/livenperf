@@ -112,7 +112,7 @@ for (const dir of readdirSync(src).sort()) {
     seen.set(key, f);
     let nm = t.name; for (let k = 2; names.has(nm); k++) nm = (t.name.slice(0, 12 - String(k).length - 1).trim() + " " + k);
     names.add(nm); t.name = nm;
-    out.push({ name: t.name, kind: 1, cat: t.cat, engine: D.eng, np, p, credit: t.credit, author: t.author, file: `${dir}/${f}`, audio, rms: +m.rms.toFixed(1), peak: +m.peak.toFixed(1) });
+    out.push({ name: t.name, kind: 1, cat: t.cat, engine: D.eng, np, p, credit: t.credit, license: "CC-BY-4.0", author: t.author, file: `${dir}/${f}`, audio, rms: +m.rms.toFixed(1), peak: +m.peak.toFixed(1) });
     console.log("ok", t.engine.padEnd(8), t.name.padEnd(12), `rms ${m.rms.toFixed(1)} peak ${m.peak.toFixed(1)} LEVEL ${lv}`);
   }
 }
@@ -133,6 +133,13 @@ for (const cat of [...new Set(out.map((d) => d.cat))]) {
   writeFileSync(join(dirOut, `helm-${cat.toLowerCase()}.wav`), b);
   // the same sounds as a .lnpsound file: Library > Import puts them in USER
   writeFileSync(join(dirOut, `helm-${cat.toLowerCase()}.lnpsound`), JSON.stringify(soundFile(list, info)));
+}
+// the pack the editor's admin card loads into the community (web/editor/packs; PACK=<file> to write it there)
+if (process.env.PACK) {
+  const rows = out.map((d) => ({ name: d.name, engine: info.engines[d.engine], board: 0, firmware: "",
+    notes: `${d.credit}. Helm by Matt Tytel and its preset authors; this sound is licensed CC BY 4.0.`.slice(0, 300), data: soundFile([d], info) }));
+  writeFileSync(process.env.PACK, JSON.stringify({ format: "livenperf-pack", name: "Helm factory presets", license: "CC-BY-4.0",
+    source: "https://github.com/mtytel/helm", sounds: rows }));
 }
 writeFileSync(join(dirOut, "helm-index.txt"), idx.join("\n") + "\n");
 console.log(`\n${out.length} sounds, ${dropped.length} dropped -> ${outFile}`);
