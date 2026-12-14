@@ -1146,9 +1146,8 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             open_family(FAM_EDIT);
     } else if (g == GR_LGRV) {                           /* GROOVES: the drum track's GRID (as SEQ) */
         lnp_seq_tap();
-    } else if (g == GR_BROWSE) {                         /* PRESETS: SAVE twice stores the sound into the one SOUNDS
-                                                         * has on its cursor, then SOUNDS (UX Expert, Jim 2026-12-05) */
-        lnp_lib_store();
+    } else if (g == GR_BROWSE) {                         /* (1.4.1) BROWSE: its row's actions (lnp_brw_act); no row:
+                                                         * nothing (UX Expert) */
     } else {                                             /* (SLOOP's TOOLS: the song) */
         lnp_open_graph(GR_LSONG);
     }

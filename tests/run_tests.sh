@@ -45,7 +45,7 @@ run "LIVEnPERF: songs, setlist, CUE, stage screen, the song pages fuzzed" "$OUT/
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_atun_test" tests/lnp_atun_test.c -lm
 run "LIVEnPERF: the quick start (factory song MY ATUN, EDIT held = BROWSE: filters, USE (SEND TO), FAV, EDIT, SAVE, NAME, ERASE, NEW)" "$OUT/lnp_atun_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_bk_test" tests/lnp_bk_test.c -lm
-run "LIVEnPERF: the setlist and the songs through the editor's backup (40..49)" "$OUT/lnp_bk_test"
+run "LIVEnPERF: the setlist and the songs through the editor's backup (40..51, 52.. USER, 96 NAMES)" "$OUT/lnp_bk_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_rmt_test" tests/lnp_rmt_test.c -lm
 run "LIVEnPERF: the MIDI remote (buttons, knobs, LEARN with its channel, kept with the setlist)" "$OUT/lnp_rmt_test"
 $CC -O2 -w -DLNP_TEST=1 -DLNP_BL=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_test_test" tests/lnp_test_test.c -lm

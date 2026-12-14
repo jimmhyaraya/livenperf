@@ -139,7 +139,7 @@ int main(void)
     CHECK(bk_list() > 0 && list_has[40] && fl_erases + fl_progs == w && lnp_set_dirty, "LIST in Show: nothing written");
     lnp_show = 0;
     /* LIST: the set saved first, then 40..49 as stored */
-    CHECK(bk_list() == 24 + (int)UP_NBANK && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 10 + the USER banks (1.0), the set saved first");
+    CHECK(bk_list() == 25 + (int)UP_NBANK && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 10 + the USER banks (1.0) + NAMES (1.4.1), the set saved first");
     CHECK(list_has[40] && list_len[40] == sizeof(lnp_setobj_t) && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so),
           "LIST: 40 the setlist object, its CRC");
     CHECK(list_has[41] && list_len[41] == sizeof bank && list_crc[41] == st_crc32(lnp_bank_xip[0], sizeof bank) &&
@@ -158,7 +158,7 @@ int main(void)
         fm1_ms += 3000;                                  /* the editor quiet 3 s: the check takes the buffer, */
         ui_400ms();
         CHECK(bk_get(0, p0, 256) == 0 && rx_last[6] == 5u, "GET 0, 3 s after: rc 5 (LIST again), not other bytes");
-        CHECK(bk_list() == 24 + (int)UP_NBANK && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
+        CHECK(bk_list() == 25 + (int)UP_NBANK && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
               "LIST again: GET 0 is what it listed");
     }
 
@@ -276,7 +276,7 @@ int main(void)
         CHECK(rx_n >= 9 && rx_last[7] == 5u, "PUT begin 70: rc 5 (no such object)");
     }
     crc = st_crc32(lnp_bank_xip[0], sizeof bank);
-    CHECK(bk_list() == 24 + (int)UP_NBANK && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
+    CHECK(bk_list() == 25 + (int)UP_NBANK && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
     for (i = 0; i < LNP_BANKS - 1u; i++)
         CHECK(list_len[42 + i] == sizeof bank, "LIST: bank %u", (unsigned)(i + 2));
 
@@ -461,6 +461,24 @@ int main(void)
         CHECK(bk_put(50, (const uint8_t *)f0, sizeof f0) == 6u, "PUT 50 in SHOW: rc 6");
         lnp_show = 0;
         CHECK(bk_put(50, (const uint8_t *)f0, sizeof f0) == 0u && !memcmp(fav, f0, sizeof f0), "PUT 50: back as they were");
+    }
+    {                                                    /* (1.4.1) 96: GLO > SETUP NAMES (lnp_names.h, 4 B) */
+        uint8_t n1[4] = {LNX_MK, 1, 0, 0}, got[4], bad[4] = {0x31, 0, 0, 0};
+        uint8_t b0 = lnp_banks;
+        CHECK(bk_list() && list_has[96] && list_len[96] == 4u && !list_has[49], "LIST: 96, NAMES, 4 B (49: none)");
+        CHECK(bk_put(96, n1, 4) == 0u && lnp_banks == 1u && !fav_dirty, "PUT 96: BANKS, taken and written");
+        {
+            side_rec_t r;
+            CHECK(st_side_load(OBJ_SETTINGS, &r, sizeof r) == 0 && r.lnx[0] == LNX_MK && r.lnx[1] == 1u,
+                  "NAMES in the settings' side record (power-on)");
+        }
+        CHECK(bk_list() && bk_get(96, got, 4) == 4u && !memcmp(got, n1, 4), "GET 96: the same");
+        CHECK(bk_put(96, bad, 4) == 2u && lnp_banks == 1u, "PUT 96, not NAMES (an old song bank's bytes): rc 2");
+        CHECK(bk_put(96, n1, 3) == 2u, "PUT 96, 3 B: rc 2");
+        n1[1] = 2;
+        CHECK(bk_put(96, n1, 4) == 2u && lnp_banks == 1u, "PUT 96, NAMES 2: rc 2");
+        n1[1] = b0;
+        CHECK(bk_put(96, n1, 4) == 0u && lnp_banks == b0, "PUT 96: back as it was");
     }
     {                                                    /* (1.0) 52..: USER's banks (1.4: "UPB3", 42 records of 90 B) */
         static up_bank_t ub, got;

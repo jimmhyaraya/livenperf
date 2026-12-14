@@ -1501,6 +1501,7 @@ static const char *const LNP_AN[] = {"ENTER", "GO", "REMOVE", "LOAD", "SAVE", "E
 #define GR_BRWU 0xF9u                                    /*         on an own (user) sound */
 #define GR_BRWN 0xF8u                                    /*         on the NEW row */
 #define GR_BRWP 0xF7u                                    /*         on the NEW row, a NEW sound edited not saved yet */
+#define GR_BRW0 0xF6u                                    /*         no row (no table entry: no action) */
 typedef struct {
     uint8_t g, dead, n, a[6];                            /* dead: bit c, KNOB c+1 did an action (now nothing) */
 } lnp_acts_t;
@@ -1774,7 +1775,11 @@ UI_SMALL static void lnp_bfix(int first)                 /* the row selected no 
     uint32_t v = lnp_bsel;
     if (v < LNP_BN && lnp_bok(v))
         return;
-    if (first || v >= LNP_BN)
+    if (first && (v = lnp_btv()) < LNP_BN) {             /* (a filter: the track's sound, when shown; UX Expert 1.4.1) */
+        lnp_bgo(v, 0);
+        return;
+    }
+    if (first || lnp_bsel >= LNP_BN)
         v = lnp_bnext(-1, 1);
     else if ((v = lnp_bnext((int32_t)lnp_bsel, 1)) >= LNP_BN)
         v = lnp_bnext((int32_t)lnp_bsel, -1);
@@ -1935,6 +1940,8 @@ UI_SMALL static uint32_t lnp_brw_g(void)                 /* BROWSE's actions (ln
         return lnp_usub == 1u ? GR_USEND : GR_UNEW;
     if (!lnp_bsel)
         return lnp_bnew ? GR_BRWP : GR_BRWN;
+    if (lnp_bsel >= LNP_BN || !lnp_bok(lnp_bsel))
+        return GR_BRW0;                                  /* (no row: no action, SAVE nothing; UX Expert 1.4.1) */
     return s != LNP_BNONE && (s & 0x8000u) ? GR_BRWU : GR_BRWF;
 }
 static void lnp_graph_browse(void)                       /* the rows: the kind (FAV), the name, the engine at the right;
@@ -1958,7 +1965,7 @@ static void lnp_graph_browse(void)                       /* the rows: the kind (
     lnp_bprep();
     m = lnp_bcount(&r);
     if (lnp_bsel >= LNP_BN || !lnp_bok(lnp_bsel)) {
-        cv_text(14, 55, &FONT_S, "NO SOUND OF THESE", C_DIM);
+        cv_text(14, 55, &FONT_S, lnp_btype == 1u && !lnp_bnf ? "NO FAVOURITES YET" : "NO SOUND OF THESE", C_DIM);
         return;
     }
     first = r > 3u ? r - 3u : 0u;
@@ -2019,6 +2026,8 @@ UI_SMALL static void lnp_brw_cols(void)                  /* KNOB 1 the row (OF n
     lnp_bprep();
     m = lnp_bcount(&r);
     s = lnp_bsid(lnp_bsel);
+    if (!lnp_acts())                                     /* (no row: KNOB 4 blank) */
+        draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
     if (lnp_btype || lnp_lib_eng) {
         fmt_int(lb, (int32_t)(m ? r + 1u : 0u));
         str_cpy(lb + str_len(lb), "/", 2);
