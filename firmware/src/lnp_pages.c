@@ -2690,7 +2690,7 @@ UI_SMALL static void lnp_pon_open(uint32_t src)          /* src: LNP_PON_BRW, or
     lnp_pon_row = (uint8_t)(song.sel < NPART && song.sel < lnp_pon_rows() ? song.sel : 0u);
     ui.arm = 0, ui.force = 1;
 }
-/* where BROWSE's sound goes for track t: *how 2 in the song already, 0 a free place, 1 the track's own (LNP_NONE: none) */
+/* where BROWSE's sound goes for track t: *how 2 in the song already, 0 a free place, 1 the track's own, 3 none (LNP_NONE) */
 UI_SMALL static uint32_t lnp_pon_place(uint32_t t, uint32_t *how)
 {
     const lnp_csong_t *c = lnp_csong(lnp_cur);
@@ -2707,8 +2707,12 @@ UI_SMALL static uint32_t lnp_pon_place(uint32_t t, uint32_t *how)
         if (f == LNP_NONE && k == LNP_SND_EMPTY && lnp_snd_trk(m) >= NTRK)
             f = m;
     }
+    if (f == LNP_NONE && lnp_tsnd[t] >= LNP_SNDS) {
+        *how = 3;                                        /* (QA: a silent track, the song full: nowhere) */
+        return LNP_NONE;
+    }
     *how = f == LNP_NONE;
-    return f != LNP_NONE ? f : lnp_tsnd[t] < LNP_SNDS ? lnp_tsnd[t] : LNP_NONE;
+    return f != LNP_NONE ? f : lnp_tsnd[t];
 }
 UI_SMALL static void lnp_pon_label(char *b, uint32_t r)  /* row r: "T2", what it plays now (b holds 16) */
 {
@@ -2745,7 +2749,8 @@ UI_SMALL static int lnp_pon_box(void)                    /* the rows, over the p
         lnp_snd_label(nm, lnp_cur, lnp_pon - 1u);
     if (lnp_pon == LNP_PON_BRW && lnp_pon_row < NPART)
         lnp_pon_place(lnp_pon_row, &how);
-    ask = lnp_bw(lnp_pon_cf ? "SAVE AGAIN: REPLACE" : how == 1u ? "SAVE: REPLACE  HOME: BACK" : "SAVE: PUT ON   HOME: BACK");
+    ask = lnp_bw(lnp_pon_cf ? "SAVE AGAIN: REPLACE" : how == 1u ? "SAVE: REPLACE  HOME: BACK"
+                 : how == 3u ? "SONG FULL      HOME: BACK" : "SAVE: PUT ON   HOME: BACK");
     str_cpy(hd, "PUT ", sizeof hd);
     str_cpy(hd + 4, nm, 13);
     str_cpy(hd + str_len(hd), " ON", sizeof hd - str_len(hd));

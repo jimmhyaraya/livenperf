@@ -244,6 +244,8 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         uint32_t k, b = id - LNP_BK_UB0, t;
         if (!up_bank_ok(ub, (int)n))
             return 2;
+        if (b >= UP_NBANK3 && !up_hi)                    /* (1.4.1, Auditor M1: 1.4's songs still there, conv4 not done) */
+            return 4;
         for (k = 0; k < UP_PER_BANK; k++, r++)
             if (r->used && (!up_cvalid(r) || !lnp_bk_txt(r->name, sizeof r->name)))
                 return 2;
@@ -280,6 +282,8 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
     }
     if (set ? !lnp_bk_set_ok((const lnp_setobj_t *)raw, n) : !lnp_bk_bank_ok((const lnp_csong_t *)raw, n))
         return 2;
+    if (!set && !up_hi)                                  /* (1.4.1, Auditor M1: the songs not converted, a flash error) */
+        return 4;
     lnp_hdr_t0 = 0;                                      /* (SONG / NAME not saved yet: what was sent wins) */
     if (set && n == LNP_SETOBJ_V4)                       /* (an editor before 0.5: the unit's remote map kept) */
         lnp_rmt_put(((lnp_setobj_t *)(uintptr_t)raw)->rmt);
