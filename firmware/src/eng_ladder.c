@@ -6,12 +6,17 @@
  * (EMPH) through a saturating input stage, so a high EMPH loses some low end and sings (self-oscillates near the top)
  * instead of clipping. The filter's envelope is the track's ENV > FLT, its key tracking fixed (as ANALOG's KTR 64).
  *   WAVE  oscillator 1: SAW, TRI, SQR, PLS (PLS: the track's SHP moves its width)
- *   WAV2  oscillators 2 and 3
+ *   WAV2  oscillators 2 and 3: the wave (bits 0-1) and, in the bits above (1.4.1, Jim 2026-12-14), oscillator 2's
+ *         interval: 0, +7, +12, -12, +19, +24 semitones ("SAW+7" .. "PLS+24"; 0..3 as before)
  *   DTN   oscillator 2 above 1, in cents (3 a little below its octave down, by half of it)
  *   OSC2  oscillator 2's level; OSC3 oscillator 3's (an octave down)
  *   CUT   the ladder's cutoff; EMPH its resonance (emphasis); DRV the mixer's drive
  * Fixed point as ANALOG: Q15 signals, the stages' coefficient Q16 (1 - its pole, from SVF_G's tan, once a block). */
 static const char *const N_LADDER_WAVE[] = {"SAW", "TRI", "SQR", "PLS"};
+static const char *const N_LADDER_WAV2[] = {"SAW", "TRI", "SQR", "PLS", "SAW+7", "TRI+7", "SQR+7", "PLS+7",
+                                            "SAW+12", "TRI+12", "SQR+12", "PLS+12", "SAW-12", "TRI-12", "SQR-12", "PLS-12",
+                                            "SAW+19", "TRI+19", "SQR+19", "PLS+19", "SAW+24", "TRI+24", "SQR+24", "PLS+24"};
+static const int8_t LADDER_IV[6] = {0, 7, 12, -12, 19, 24};   /* oscillator 2's interval, semitones (WAV2 >> 2) */
 
 static void ladder_note_on(track_t *t, voice_t *v)
 {
@@ -51,14 +56,14 @@ static void ladder_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     uint32_t pw = 0x80000000u + (uint32_t)((m->shape - (64 << 8)) << 15);
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2];                 /* state in locals: out[] may alias v->s[] */
     int32_t s1 = v->s[0], s2 = v->s[1], s3 = v->s[2], s4 = v->s[3], y4 = v->s[4];
-    inc2 = pitch_inc((uint32_t)clamp(m->pitch16 + d16, 0, 2047));
+    inc2 = pitch_inc((uint32_t)clamp(m->pitch16 + d16 + LADDER_IV[((uint32_t)p[P_E1] >> 2) % 6u] * 16, 0, 2047));
     inc2 += (uint32_t)((int32_t)(inc2 >> 12) * (rem * 2367 / 16000));
     inc3 = pitch_inc((uint32_t)clamp(m->pitch16 - 192 - (d16 >> 1), 0, 2047));
     if (m->fine) {
         inc2 += (uint32_t)((int32_t)(inc2 >> 12) * m->fine);
         inc3 += (uint32_t)((int32_t)(inc3 >> 12) * m->fine);
     }
-    if (!det)
+    if (!det && p[P_E1] < 4)
         inc2 = inc1;
     cut = clamp(cut, 0, 127 << 8);
     ci = cut >> 8;
@@ -129,7 +134,7 @@ static const engine_t ENG_LADDER = {
     "LADDER", {"OSC", "FLT"},
     {
         {"WAVE", F_ENUM, 0, 3, 0, N_LADDER_WAVE, 0},
-        {"WAV2", F_ENUM, 0, 3, 0, N_LADDER_WAVE, 0},
+        {"WAV2", F_ENUM, 0, 23, 0, N_LADDER_WAV2, 0},
         {"DTN", F_INT, 0, 127, 8, 0, "ct"},
         {"OSC2", F_PCT, 0, 127, 100, 0, 0},
         {"OSC3", F_PCT, 0, 127, 0, 0, 0},
