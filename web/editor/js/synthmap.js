@@ -33,7 +33,7 @@ export function chooseEngine(d) {
   const interval = o2 ? Math.round(o2.semi) : 0;
   if (/organ/i.test(nm)) return "WHEEL";
   if (/chip|8.?bit|gameboy|\bnes\b/i.test(nm) || o1.wave === "chip") return "CHIP";
-  if (d.cat === "BASS" && d.mono && o.length === 1 && /saw|sqr/.test(o1.wave) && d.filter.res > 0.5 && Math.abs(d.filter.env) > 12 && f === "lp") return "ACID";
+  if (d.cat === "BASS" && d.mono && o.slice(1).every((x) => x.semi <= -12) && /saw|sqr/.test(o1.wave) && d.filter.res > 0.5 && Math.abs(d.filter.env) > 12 && f === "lp") return "ACID";
   if (o.some((x) => x.wave === "fm")) return "OPS4";
   if (f === "hp" || f === "bp" || d.noise > 0.5) return "ANALOG";
   if (o1.wave === "wt") return "WAVE";
