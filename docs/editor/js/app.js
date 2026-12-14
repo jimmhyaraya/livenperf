@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=6f809831";
-import { Store } from "./store.js?v=6f809831";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=6f809831";
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=6f809831";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=6f809831";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=6f809831";
-import * as PT from "./transport.js?v=6f809831";
-import * as PG from "./patgrid.js?v=6f809831";
-import * as BK from "./backup.js?v=6f809831";
-import { USER_KINDS } from "./soundfile.js?v=6f809831";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=6f809831";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=6f809831";
-import * as EX from "./examples.js?v=6f809831";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=6f809831";
-import { FM6 } from "./fm6.js?v=6f809831";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=6f809831";
+import { STR } from "./i18n.js?v=91aa6ee3";
+import { Store } from "./store.js?v=91aa6ee3";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=91aa6ee3";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=91aa6ee3";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=91aa6ee3";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=91aa6ee3";
+import * as PT from "./transport.js?v=91aa6ee3";
+import * as PG from "./patgrid.js?v=91aa6ee3";
+import * as BK from "./backup.js?v=91aa6ee3";
+import { USER_KINDS } from "./soundfile.js?v=91aa6ee3";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=91aa6ee3";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=91aa6ee3";
+import * as EX from "./examples.js?v=91aa6ee3";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=91aa6ee3";
+import { FM6 } from "./fm6.js?v=91aa6ee3";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=91aa6ee3";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=6f809831";
-import * as VZ from "./viz.js?v=6f809831";
-import { KINDS, kindOfPreset } from "./kinds.js?v=6f809831";
-import { Community, NOTES_MAX } from "./community.js?v=6f809831";
+import { SoundEditor, groupsFor } from "./sound.js?v=91aa6ee3";
+import * as VZ from "./viz.js?v=91aa6ee3";
+import { KINDS, kindOfPreset } from "./kinds.js?v=91aa6ee3";
+import { Community, NOTES_MAX } from "./community.js?v=91aa6ee3";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.22.0";
+export const EDITOR_VERSION = "0.22.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -558,7 +558,7 @@ const browseReg = (tag, keys, hear, use = null) => { browsers.set(tag, { keys, h
 const hearingTag = (tag) => (hs && hs.slot === tag ? hs.k : undefined);
 function browseTag() {
   if (hs && browsers.has(hs.slot)) return hs.slot;
-  return tab === "sounds" ? "snd" : tab === "users" ? "lib" : tab === "community" ? "cm" : tab === "set" && pick ? "pick" : null;
+  return tab === "sounds" ? (sb.orig === "com" ? "sbc" : "snd") : tab === "users" ? "lib" : tab === "community" ? "cm" : tab === "set" && pick ? "pick" : null;
 }
 function browseStep(dir, tag = browseTag()) {
   const b = tag && browsers.get(tag);
@@ -744,22 +744,23 @@ function userGrid(s) {
 // picker / catalog use it (sbEntries + sbFilters). Origin is its own filter: USER is no longer an engine
 function sbEntries(f) {
   const choices = engineChoices(st.info).filter(([, n]) => n && n !== "-");
-  if (f.orig !== "user") wantNames(choices.map(([e]) => e));
+  const oF = !f.orig || f.orig === "all" || f.orig === "fac", oU = !f.orig || f.orig === "all" || f.orig === "user";
+  if (oF) wantNames(choices.map(([e]) => e));
   if (dev && !users && !busy) readUsers();
   const pn = pnOf(), q = (f.q || "").trim().toUpperCase(), all = [], eng = f.eng ?? "all";
-  if (f.orig !== "fac")
+  if (oU)
     (users && users.recs ? users.recs : []).forEach((u, i) => { if (u && (eng === "all" || u.engine === eng)) all.push({ user: i, engine: u.engine, name: u.name, eng: engineLabel(st.info, u.engine) + fm6VoiceOf(u), src: uLabel(i), kind: u.kind ? USER_KINDS[u.kind - 1] : "" }); });
-  if (f.orig !== "user")
+  if (oF)
     for (const [e, en] of choices) {
       if (eng !== "all" && eng !== e) continue;
       (pn.map.get(e) || []).forEach((n, p) => { if (n) all.push({ e, p, engine: e, name: n, eng: en, src: T("srcPreset"), kind: kindOfPreset(e, n) || "" }); });
     }
   const kf = f.kind || "all";
   const list = all.filter((x) => (!q || x.name.toUpperCase().includes(q) || x.eng.toUpperCase().includes(q)) && (kf === "all" || (kf === "----" ? !x.kind : x.kind === kf)));
-  const loading = (f.orig !== "user" && choices.some(([e]) => (eng === "all" || eng === e) && !pn.map.has(e))) || (f.orig !== "fac" && !users);
+  const loading = (oF && choices.some(([e]) => (eng === "all" || eng === e) && !pn.map.has(e))) || (oU && !users);
   return { list, loading, choices };
 }
-function sbFilters(f, choices, qSel, onChange = () => {}) {
+function sbFilters(f, choices, qSel, onChange = () => {}, withCom = false) {
   const set = (k, v) => { f[k] = v; onChange(k); render(); };
   return [
     h("select", { "aria-label": T("kindF"), title: T("kindF"), onchange: (ev) => set("kind", ev.target.value) },
@@ -767,7 +768,7 @@ function sbFilters(f, choices, qSel, onChange = () => {}) {
     h("select", { "aria-label": T("engine"), title: T("engine"), onchange: (ev) => { const v = ev.target.value; set("eng", v === "all" ? v : +v); } },
       [["all", T("allEngines")], ...choices].map(([v, n]) => h("option", { value: v, selected: String(v) === String(f.eng ?? "all") }, n))),
     h("select", { "aria-label": T("origF"), title: T("origF"), class: "origsel", onchange: (ev) => set("orig", ev.target.value) },
-      [["all", T("origAll")], ["fac", T("origFacF")], ["user", T("origUserF")]].map(([v, n]) => h("option", { value: v, selected: v === (f.orig || "all") }, n))),
+      [["all", T("origAll")], ["fac", T("origFacF")], ["user", T("origUserF")], ...(withCom ? [["com", T("origComF")]] : [])].map(([v, n]) => h("option", { value: v, selected: v === (f.orig || "all") }, n))),
     h("input", { type: "search", placeholder: T("searchSnd"), value: f.q || "", oninput: (ev) => { f.q = ev.target.value; const at = ev.target.selectionStart; onChange("q"); render(); const el = document.querySelector(qSel); if (el) { el.focus(); el.setSelectionRange(at, at); } } }),
   ];
 }
@@ -1842,6 +1843,20 @@ function uUsers(i) {
   });
   return out;
 }
+// (0.22.1, Jim: "a factory preset can be in a song too") the songs that play factory preset (e, p): an own place on it
+// (not from a USER sound) or a reference to it
+function fUsers(e, p) {
+  const out = [];
+  st.songs.forEach((s, j) => {
+    if (!s || !s.used) return;
+    const ref = !!(s.ref && s.ref.some((r) => r && r.kind === LNP.REF_FAC && r.a === e && r.b === p));
+    const own = s.snd.some((d) => d.kind === 1 && !d.user && d.engine === e && d.preset === p);
+    if (ref || own) out.push({ label: `${slotLabel(j)} ${s.name || ""}`.trim(), ref: true });
+  });
+  return out;
+}
+const usedCell = (u) => (u.length ? h("span", { title: T("uUsedTip") }, "→ " + T("uUsedIn", { list: u.slice(0, 3).map((x) => x.label + (x.ref ? "" : " " + T("uCopy"))).join(", ") + (u.length > 3 ? ` +${u.length - 3}` : "") }))
+  : h("span", { class: "dim" }, T("uNoSong")));
 const uUsedCell = (i) => { const u = uUsers(i);
   return u.length ? h("span", { title: T("uUsedTip") }, "→ " + T("uUsedIn", { list: u.slice(0, 3).map((x) => x.label + (x.ref ? "" : " " + T("uCopy"))).join(", ") + (u.length > 3 ? ` +${u.length - 3}` : "") }))
     : h("span", { class: "dim" }, T("uNoSong")); };
@@ -2044,10 +2059,11 @@ function fxCard() {
 // (0.22, Sound Browser, UX Expert + Jim 2026-12-13) the Sounds tab: every sound in one table (factory and USER; Community
 // as a section of its own at the end, off by default: the server pages and filters it). Hear on every row, ↑ / ↓ go
 // through them, Enter opens "To song" for the one heard. USER rows: type, where it is used, export, share, delete
-const sb = { q: "", kind: "all", eng: "all", orig: "all", com: false };
+const sb = { q: "", kind: "all", eng: "all", orig: "all" };
+const sbCom = () => com.ready && (sb.orig === "all" || sb.orig === "com");   // (0.22.1, Jim: Community is one more origin, in All too)
 let sbT = 0;                                            // (the community list follows the filters, a moment after typing)
 function sbCm() {
-  if (!sb.com || !com.ready) return;
+  if (!sbCom()) return;
   const en = sb.eng === "all" ? "" : engineLabel(st.info, sb.eng) || "";
   cm.q = sb.q || ""; cm.engine = en; cm.cat = USER_KINDS.includes(sb.kind) ? sb.kind : sb.kind === "----" ? "----" : ""; cm.mine = false; cm.hidden = false;
   clearTimeout(sbT); sbT = setTimeout(() => cmLoad(), 400);
@@ -2127,8 +2143,7 @@ function soundsTab() {
   const key = pickKey;
   browseReg("snd", shown.map(key), (k) => { const x = shown.find((y) => key(y) === k); if (x) libHear("snd", k, sbGet(x)); },
     (k) => { const x = shown.find((y) => key(y) === k); if (x) uToOpen([x.user != null ? x.user : { e: x.e, p: x.p, name: x.name }]); });
-  const [kindSel, engSel, origSel, qIn] = sbFilters(sb, choices, "#sb input[type=search]", () => sbCm());
-  const comBox = com.ready ? h("label", { class: "f row", title: T("tipSbCom") }, h("input", { type: "checkbox", checked: sb.com, onchange: (e) => { sb.com = e.target.checked; if (sb.com) sbCm(); render(); } }), h("span", {}, T("sbCom"))) : null;
+  const [kindSel, engSel, origSel, qIn] = sbFilters(sb, choices, "#sb input[type=search]", () => sbCm(), com.ready);
   const rows = shown.map((x) => { const u = x.user != null ? users.recs[x.user] : null;
     return h("tr", { class: hearingTag("snd") === key(x) ? "hearing" : "", "data-hk": "snd:" + key(x) },
       h("td", { class: "c" }, u ? h("input", { type: "checkbox", "aria-label": T("sbSelect"), checked: sel.has(x.user), onchange: (e) => { e.target.checked ? sel.add(x.user) : sel.delete(x.user); render(); } }) : null),
@@ -2136,7 +2151,7 @@ function soundsTab() {
       h("td", { class: "note kindc" }, u ? uKindCell(u, x.user) : x.kind || "----"),
       h("td", { class: "note" }, x.eng),
       h("td", {}, origCell(x)),
-      h("td", { class: "note uused" }, u ? uUsedCell(x.user) : null),
+      h("td", { class: "note uused" }, u ? uUsedCell(x.user) : usedCell(fUsers(x.e, x.p))),
       h("td", { class: "r" },
         libHearBtn("snd", key(x), sbGet(x)),
         u ? h("button", { class: "small", title: T("tipUEdit"), disabled: busy || !!sed, onclick: () => uEdit(x.user) }, T("uEdBtn")) : null,
@@ -2146,7 +2161,7 @@ function soundsTab() {
         u ? h("button", { class: "small danger", disabled: busy, title: T("deleteUser"), "aria-label": T("deleteUser"), onclick: () => uDelete(x.user) }, "✕") : null)); });
   // Community: its own block, after the table (the server's search, pages of 40)
   let cmBlock = null;
-  if (sb.com && com.ready) {
+  if (sbCom()) {
     if (cm.list === null && !cm.busy && !cm.err) sbCm();
     browseReg("sbc", (cm.list || []).map((x) => x.id), (id) => { const x = cm.list.find((y) => y.id === id); if (x) libHear("sbc", id, cmGetFor(x)); });
     const crow = (x) => h("tr", { class: hearingTag("sbc") === x.id ? "hearing" : "", "data-hk": "sbc:" + x.id },
@@ -2168,13 +2183,13 @@ function soundsTab() {
       soundFilePicker(T("importSound"), importToUsers, busy || used >= users.lay.slots, T("tipImportUser")),
       h("button", { class: "small ghost", title: T("tipReloadUsers"), disabled: busy, onclick: readUsers }, T("reload"))),
     h("p", { class: "note" }, T("sbNote", { u: used, n: users.lay.slots })),
-    h("div", { class: "row" }, kindSel, engSel, origSel, qIn, browseBtns("snd"), comBox),
+    h("div", { class: "row" }, kindSel, engSel, origSel, qIn, browseBtns("snd")),
     h("p", { class: "note" }, T("sbKeys")),
     uToPanel(),
     sed && sed.slot === "U" && uSong ? h("div", { class: "uEd" }, soundEditor(uSong)) : null,
     loading ? h("p", { class: "note" }, T("loadingNames")) : null,
-    h("div", { class: "tablewrap sbl" }, h("table", { class: "snd" }, h("thead", {}, head), h("tbody", {}, rows.length ? rows : [h("tr", {}, h("td", { colspan: 7, class: "note" }, loading ? "" : T("noMatch")))]))),
-    h("p", { class: "note" }, T("sbCount", { n: list.length }) + (list.length > shown.length ? " " + T("sbMore", { n: shown.length }) : "")),
+    sb.orig === "com" ? null : h("div", { class: "tablewrap sbl" }, h("table", { class: "snd" }, h("thead", {}, head), h("tbody", {}, rows.length ? rows : [h("tr", {}, h("td", { colspan: 7, class: "note" }, loading ? "" : T("noMatch")))]))),
+    sb.orig === "com" ? null : h("p", { class: "note" }, T("sbCount", { n: list.length }) + (list.length > shown.length ? " " + T("sbMore", { n: shown.length }) : "")),
     cmBlock)];
 }
 function libraryTab() {

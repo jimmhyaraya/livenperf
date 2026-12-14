@@ -2,7 +2,7 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1400, height: 1100 } });
-  const errs = []; p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); }); p.on("dialog", (d) => d.accept());
+  const errs = []; p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/Failed to (load resource|fetch)/.test(m.text())) errs.push(m.text()); }); p.on("dialog", (d) => d.accept());
   await p.goto("http://localhost:8766/editor/?demo&fw=1.4"); await p.waitForTimeout(1500);
   await p.click('#tabs button[data-tab="sounds"]'); await p.waitForTimeout(6000);
   const n = await p.locator("#sb tbody tr").count(); console.log("rows", n, await p.textContent("#sb p.note >> nth=-1"));

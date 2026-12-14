@@ -311,3 +311,5 @@ td.uused .dim { opacity: .55; } td.uused { max-width: 28em; }
 .o.fac { color: var(--dim, #a89982); border-color: #5a4c3a; } .o.usr { border-color: currentColor; } .o.com { color: #6a99e6; border-color: #6a99e6; }
 .sbl { max-height: 70vh; overflow: auto; } .sbl thead th { position: sticky; top: 0; background: var(--panel, #1f1a14); text-align: left; font-size: 12px; z-index: 1; }
 .sbcom { margin-top: 1em; }
+.sbcomchk { display: inline-flex; align-items: center; gap: .3em; white-space: nowrap; }
+.o.fac { color: #ffb64a; border-color: #ffb64a80; }

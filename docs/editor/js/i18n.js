@@ -660,7 +660,7 @@ Object.assign(STR.en, { catSnd: "Presets & USER…", tipCatSnd: "Every factory p
 Object.assign(STR.es, { catSnd: "Presets y USER…", tipCatSnd: "Todos los presets de fábrica y sonidos USER: arrastra uno a un lugar de la canción para ponerlo ahí", catNote: "Arrastra un sonido a uno de los lugares de la canción: uno vacío lo toma, uno ocupado pregunta antes de reemplazarlo. La lista queda abierta." });
 Object.assign(STR.en, { arpPicT: "The order this mode plays a C major chord in, over 16 steps" });
 Object.assign(STR.es, { arpPicT: "El orden en que este modo toca un acorde de Do mayor, en 16 pasos" });
-Object.assign(STR.en, { kindF: "Kind of sound", allKinds: "All kinds", kindUnknown: "(no kind)", tipPickHear: "Hear it on the unit before choosing it (nothing is written)" });
+Object.assign(STR.en, { kindF: "Type of sound", allKinds: "All types", kindUnknown: "(no type)", tipPickHear: "Hear it on the unit before choosing it (nothing is written)" });
 Object.assign(STR.es, { kindF: "Tipo de sonido", allKinds: "Todos los tipos", kindUnknown: "(sin tipo)", tipPickHear: "Escúchalo en el equipo antes de elegirlo (no se escribe nada)" });
 Object.assign(STR.en, { userUpdQ: "This song plays {u} {name}.\n\nOK: save these changes into {u} (every song that plays it hears them).\nCancel: other choices (a new USER sound, or only the level and pan)." });
 Object.assign(STR.es, { userUpdQ: "Esta canción toca {u} {name}.\n\nAceptar: guardar estos cambios en {u} (todas las canciones que lo tocan los oyen).\nCancelar: otras opciones (un sonido USER nuevo, o solo nivel y paneo)." });
@@ -730,3 +730,5 @@ Object.assign(STR.en, { songMix: "In this song", songOnlyUser: "This place plays
 Object.assign(STR.es, { songMix: "En esta canción", songOnlyUser: "Este lugar toca {u} {name} tal como está: la canción guarda solo su nivel y pan (y su patrón, con ARP MODE PAT). Para cambiar el sonido, edita {u}: cambian todas las canciones que lo tocan.",
   songOnlyFac: "Este lugar toca el preset de fábrica {name}: la canción guarda solo su nivel y pan (y su patrón, con ARP MODE PAT). Para cambiar el sonido, guárdalo como USER y edítalo ahí.",
   songEditUser: "Editar el sonido ({u})", tipSongEditUser: "Abre este sonido USER en la pestaña Sonidos, con el editor de sonido.", songToUserEdit: "Guardar como USER y editar", tipSongToUserEdit: "Lo copia a un lugar USER libre y lo abre en la pestaña Sonidos para editarlo; este lugar toca ese sonido USER." });
+Object.assign(STR.en, { origComF: "Community" });
+Object.assign(STR.es, { origComF: "Community" });

@@ -129,7 +129,7 @@ function fakeSupabase() {
   await p.fill('input[type=search]', ""); await p.press('input[type=search]', "Enter"); await p.waitForTimeout(800);
   // (0.21) the kind: shown, and filtered (a sound shared without one is "----")
   t(/PAD · ANALOG/.test(await p.locator(".cmRow", { hasText: "WARM PAD" }).textContent()), "a sound's kind in the list");
-  const kSel = p.locator('#main select[aria-label="Kind of sound"]');
+  const kSel = p.locator('#main select[aria-label="Type of sound"]');
   await kSel.selectOption("PAD"); await p.waitForTimeout(800);
   t((await p.locator("#main .cmRow").count()) === 1 && /WARM PAD/.test(await p.textContent(".cmList")), "the kind filter: PAD");
   await kSel.selectOption("LEAD"); await p.waitForTimeout(800);
