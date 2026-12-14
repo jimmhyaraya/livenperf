@@ -28,8 +28,8 @@ const render = (n) => {
   for (let k = 0; k < n; k += 512) {
     const m = Math.min(512, n - k);
     ex.web_render(m);
-    if (cap) { const l = new Float32Array(ex.memory.buffer, ex.web_out_l(), m), r = new Float32Array(ex.memory.buffer, ex.web_out_r(), m);
-      for (let i = 0; i < m; i++) { cap.push(Math.max(Math.abs(l[i]), Math.abs(r[i])), (l[i] + r[i]) / 2); if (wav) wav.push(l[i], r[i]); } }
+    if (cap || wav) { const l = new Float32Array(ex.memory.buffer, ex.web_out_l(), m), r = new Float32Array(ex.memory.buffer, ex.web_out_r(), m);
+      for (let i = 0; i < m; i++) { if (cap) cap.push(Math.max(Math.abs(l[i]), Math.abs(r[i])), (l[i] + r[i]) / 2); if (wav) wav.push(l[i], r[i]); } }
   }
 };
 const run = (ms) => render(Math.round((ms * SR) / 1000));
@@ -58,6 +58,17 @@ function measure(note) {
   for (let i = 0; i < a.length; i += 2) { pk = Math.max(pk, a[i]); if (i < (1.2 * SR) * 2) { s += a[i + 1] ** 2; n++; } }
   const db = (x) => (x > 0 ? 20 * Math.log10(x) : -120);
   return { peak: db(pk), rms: db(Math.sqrt(s / Math.max(1, n))) };
+}
+// what goes in the WAV (Jim): two notes, the second a fifth up and tied (it starts before the first is let go), so the
+// glide and the legato sound where the sound has them: 0.9 s + 1 s held, 0.8 s to let go
+function demo(note) {
+  run(300);
+  wav = [];
+  ex.web_midi(0x90 | CH, note, 100); run(800);
+  ex.web_midi(0x90 | CH, note + 7, 100); run(100);
+  ex.web_midi(0x80 | CH, note, 0); run(900);
+  ex.web_midi(0x80 | CH, note + 7, 0); run(800);
+  const a = wav; wav = null; return a;
 }
 async function load(engine, preset, p) {
   if (!(await se.put({ engine, preset, np, p }))) { await rq([12, [engine, preset]]).catch(() => {}); throw new Error("TRACK_PUT refused"); }
@@ -92,7 +103,7 @@ for (const dir of readdirSync(src).sort()) {
     let m = measure(note);
     if (m.rms < -60) { dropped.push([f, "silent"]); continue; }
     const lv = Math.max(0, Math.min(127, Math.round(p[0] + 2 * (TARGET - m.rms))));
-    p[0] = lv; await load(D.eng, D.pr, p); wav = []; m = measure(note); const audio = wav; wav = null;
+    p[0] = lv; await load(D.eng, D.pr, p); m = measure(note); const audio = demo(note);
     if (m.peak > -0.3) { dropped.push([f, `clips (${m.peak.toFixed(1)} dB)`]); continue; }
     if (Math.abs(m.rms - TARGET) > 6) { dropped.push([f, `level ${m.rms.toFixed(1)} dB, LEVEL ${lv}`]); continue; }
     const key = p.join(",");
@@ -109,7 +120,7 @@ const pack = { license: "CC-BY-4.0", source: "https://github.com/mtytel/helm (Fa
   firmware: info.version, sounds: out.map((d) => ({ sound: soundFile([d], info), name: d.name, cat: d.cat, engine: info.engines[d.engine], credit: d.credit, author: d.author, helm: d.file, rms: d.rms, peak: d.peak })),
   dropped };
 writeFileSync(outFile, JSON.stringify(pack, null, 1));
-// to listen without a unit: one WAV per kind (each sound: its note held 1.2 s, let go, 0.3 s of silence), and its index
+// to listen without a unit: one WAV per kind (each sound: two tied notes, a fifth apart, let go, 0.3 s of silence), and its index
 const dirOut = dirname(outFile), idx = [];
 for (const cat of [...new Set(out.map((d) => d.cat))]) {
   const list = out.filter((d) => d.cat === cat), gap = new Array(Math.round(0.3 * SR) * 2).fill(0), all = [];
