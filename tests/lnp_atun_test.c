@@ -221,6 +221,43 @@ int main(void)
             ok &= sd & 0x8000u ? up_kind(sd & 0x7FFFu) == 1u : BANK[bank_list[sd]].kind == BK_BASS;
         }
         CHECK(ok, "TYPE BASS: bass sounds only");
+        {   /* (UX Expert 1.4.1) the engine filter on the track's bass's engine: it stays on it, not the first row */
+            uint32_t s1 = lnp_btsid(), e1 = lnp_beng(s1), x = lnp_lib_eng, n = 0;
+            while (x != e1 + 1u) {
+                x = (x + 1u) % (NENGINES + 1u);
+                if (!x || !ENG_HIDDEN(x - 1u))
+                    n++;
+            }
+            encs[panel.enc[EN_K3]] += (int32_t)n;
+            frames(3);
+            CHECK(lnp_lib_eng == e1 + 1u && lnp_btsid() == s1 && lnp_bsid(lnp_bsel) == s1,
+                  "ENGINE %s: the track's bass still selected (%u)", ENGINES[e1]->name, lnp_bsel);
+            for (x = lnp_lib_eng, n = 0; x; n++)             /* (back to ALL in one turn: still on it) */
+                do
+                    x = (x + 1u) % (NENGINES + 1u);
+                while (x && ENG_HIDDEN(x - 1u));
+            encs[panel.enc[EN_K3]] += (int32_t)n;
+            frames(3);
+            CHECK(!lnp_lib_eng && lnp_btsid() == s1 && lnp_bsid(lnp_bsel) == s1, "ENGINE ALL: still on it (%u)", lnp_bsel);
+        }
+        {   /* (UX Expert 1.4.1) TYPE FAV, no favourites: no row, KNOB 4 nothing, SAVE nothing */
+            uint16_t fv[FAV_N];
+            uint32_t s1 = lnp_btsid(), x;
+            memcpy(fv, fav, sizeof fv);
+            for (x = 0; x < FAV_N; x++)
+                fav[x] = FAV_NONE;
+            encs[panel.enc[EN_K2]] -= 2;                 /* BASS USER FAV */
+            frames(3);
+            CHECK(lnp_btype == 1u && (lnp_bsel >= LNP_BN || !lnp_bok(lnp_bsel)) && !lnp_acts(),
+                  "TYPE FAV, none: no row, no action (%u)", lnp_bsel);
+            press(B_SAVE);
+            frames(3);
+            CHECK(cur_page()->graph == GR_BROWSE && !lnp_usub_on() && lnp_btsid() == s1 && !ui.arm && !lnp_lconf,
+                  "TYPE FAV, none: SAVE does nothing");
+            memcpy(fav, fv, sizeof fv);
+            encs[panel.enc[EN_K2]] += 2;                 /* back to BASS */
+            frames(3);
+        }
         s0 = lnp_btsid(), b0 = lnp_bsel;
         encs[panel.enc[EN_K2]] -= 1;                     /* USER: the NEW row first, a bass of the factory out */
         frames(3);
