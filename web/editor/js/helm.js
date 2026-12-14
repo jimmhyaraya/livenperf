@@ -121,6 +121,6 @@ export function helmToSound(h, hint = {}) {
 export function helmParams(t, def, np) {
   const p = def.slice(0, np), e0 = np - 8;
   for (const [k, v] of Object.entries(t.p)) if (k !== "e") p[+k] = v;
-  t.p.e.forEach((v, i) => { p[e0 + i] = v; });
+  t.p.e.forEach((v, i) => { if (v != null) p[e0 + i] = v; });          // (null: the INIT's value)
   return p;
 }
