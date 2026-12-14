@@ -225,6 +225,14 @@ async function exampleFiles() {
     ok(/runs LIVEnPERF/.test(await text(page, "#found")) && await page.isChecked("input[value=elite]"), "port 'LIVEnPERF SMK-37 Elite', SMK-37 Elite_567110 (1.1): LIVEnPERF, the model from the unit");
     await ctx.close();
   }
+  {   /* (Auditor 1.4.1, P1) a unit newer than the package: said, and Install only once ticked */
+    const { page, ctx } = await open("base", [{ ...FM1, identity: "FM-1_567999", name: "LIVEnPERF FM-1" }]);
+    await connect(page);
+    const w = await text(page, "#warnBox"), off = await page.isDisabled("#go");
+    await page.check("#ack");
+    ok(/9\.9\.9, newer than this package/.test(w) && /backup/.test(w) && off && !(await page.isDisabled("#go")), "FM-1_567999 over an older package: warned, Install after the tick");
+    await ctx.close();
+  }
   {   /* the SMK while off in the manifest: never installable here */
     const { page, ctx } = await open("off", [{ ...PRO, identity: "SMK-37 Pro_016", name: "SMK-37 Pro" }]);
     await connect(page);
