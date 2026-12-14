@@ -5,11 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=32403094";
-import { checkPackage, modelOf } from "./pkg.js?v=32403094";
-import * as EX from "./examples.js?v=32403094";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=32403094";
-import { FM6 } from "./fm6.js?v=32403094";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=4a3b037c";
+import { checkPackage, modelOf } from "./pkg.js?v=4a3b037c";
+import * as EX from "./examples.js?v=4a3b037c";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=4a3b037c";
+import { FM6 } from "./fm6.js?v=4a3b037c";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,8 +39,13 @@ const T = {
     betaT: "Beta testers wanted: LIVEnPERF is new firmware. Install it, play it, and tell us what you find.",
     xiaoWarn: (m) => `Keep the ${m} connected until the install finishes. If an install on an SMK-37 is cut off halfway, recovering the keyboard needs the XIAO rescue cable (a Seeed XIAO RP2040, a few dollars): it is recommended to have one.`,
     resumeWarn: (m) => `Keep the ${m} connected until the install finishes. If it is cut off anyway, switch the keyboard off and on: it comes back in update mode, then press Connect and Install to finish. Last resort, if it does not come back: the XIAO rescue cable.`,
+    fm1Beta: "FM-1: beta. Versions 1.1 and 1.2 have been tested on the SMK-37 Pro and Elite, not yet on a real FM-1. Back up your setup with the editor before updating, and tell us how it goes.",
     fm1NormalNote: "FM-1: this is the normal 1.0 build, not a -test one (the -test does not fit on the FM-1 yet). It has no battery log.",
+    v14Note: "1.4 stores songs and USER sounds in a new format: they are converted the first time the unit starts. Going back to 1.3 or earlier afterwards leaves the songs and USER sounds empty. Before updating, save a full backup with the editor (Backup tab): it opens on any version.",
     usr3Note: "FM-1 from 0.8: user sample slot USR3 is now 76 KB (its last 4 KB keep the pattern bank). A USR3 sample longer than about 7 seconds stops playing after the update: back it up with the editor first and send it again shorter.",
+    v141Note: "1.4.1 stores songs as references to their sounds, in a new format: they are converted the first time the unit starts. Going back to 1.4 or an earlier version afterwards loses them: 1.4 erases, as soon as it starts and without asking, the 27 songs and the USER sounds past U336 (FM-1) or U504 (SMK-37); 1.3 and earlier show the songs empty. Before updating, save a full backup with the editor (Backup tab): it opens on any version.",
+    olderPkg: (cur, pkg) => `The unit has ${cur}, newer than this package (${pkg}). Installing an older version can erase songs and USER sounds when the unit starts (1.4 over 1.4.1 erases all 27 songs). Save a full backup with the editor (Backup tab) first.`,
+    olderAck: "I have a backup, or I accept losing the songs and USER sounds.",
     xiaoLink: "Recovery", xiaoAck: "I understand, and I know where the recovery guide is.",
     found: (t) => `Found: <span class="dev">${t}</span>`,
     foundOurs: "It runs LIVEnPERF (or SLOOP on an FM-1): it will be updated with the package for its model.",
@@ -119,8 +124,13 @@ const T = {
     betaT: "Se buscan beta testers: LIVEnPERF es un firmware nuevo. Instálalo, tócalo y cuéntanos lo que encuentres.",
     xiaoWarn: (m) => `Mantén el ${m} conectado hasta que termine la instalación. Si una instalación en un SMK-37 se corta a medias, recuperar el teclado requiere el cable de rescate XIAO (una Seeed XIAO RP2040, de pocos dólares): se recomienda tener uno.`,
     resumeWarn: (m) => `Mantén el ${m} conectado hasta que termine la instalación. Si aun así se corta, apaga y enciende el teclado: vuelve en modo de actualización; presiona Conectar e Instalar para terminar. Último recurso, si no vuelve: el cable de rescate XIAO.`,
+    fm1Beta: "FM-1: beta. Las versiones 1.1 y 1.2 se probaron en el SMK-37 Pro y Elite, pero aún no en un FM-1 real. Respalda tu configuración con el editor antes de actualizar y cuéntanos cómo te va.",
     fm1NormalNote: "FM-1: esta es la versión 1.0 normal, no una -test (la -test aún no cabe en el FM-1). No lleva registro de batería.",
+    v14Note: "La 1.4 guarda las canciones y los sonidos USER en un formato nuevo: se convierten la primera vez que el equipo arranca. Volver después a la 1.3 o anterior deja las canciones y los sonidos USER vacíos. Antes de actualizar, guarda un respaldo completo con el editor (pestaña Respaldo): se abre en cualquier versión.",
     usr3Note: "FM-1 desde la 0.8: el espacio de sample USR3 ahora es de 76 KB (sus últimos 4 KB guardan el banco de patrones). Un sample en USR3 de más de unos 7 segundos deja de sonar tras actualizar: respáldalo antes con el editor y vuelve a enviarlo más corto.",
+    v141Note: "La 1.4.1 guarda las canciones como referencias a sus sonidos, en un formato nuevo: se convierten la primera vez que el equipo arranca. Volver después a la 1.4 o a una versión anterior las pierde: la 1.4 borra, apenas arranca y sin preguntar, las 27 canciones y los sonidos USER sobre U336 (FM-1) o U504 (SMK-37); la 1.3 y anteriores muestran las canciones vacías. Antes de actualizar, guarda un respaldo completo con el editor (pestaña Respaldo): se abre en cualquier versión.",
+    olderPkg: (cur, pkg) => `El equipo tiene ${cur}, más nueva que este paquete (${pkg}). Instalar una versión anterior puede borrar canciones y sonidos USER al arrancar (la 1.4 sobre la 1.4.1 borra las 27 canciones). Guarda antes un respaldo completo con el editor (pestaña Respaldo).`,
+    olderAck: "Tengo un respaldo, o acepto perder las canciones y los sonidos USER.",
     xiaoLink: "Recuperación", xiaoAck: "Entiendo, y sé dónde está la guía de recuperación.",
     found: (t) => `Encontrado: <span class="dev">${t}</span>`,
     foundOurs: "Tiene LIVEnPERF (o SLOOP en un FM-1): se actualizará con el paquete de su modelo.",
@@ -249,6 +259,13 @@ function devKind() {
   return "stock";
 }
 
+// (Auditor 1.4.1, P1) the version an identity names, as a number to compare (_567XYZ = X.Y.Z; _9XY = 0.X.Y), or -1
+function verNum(text) {
+  const m = /_(?:567(\d)(\d)(\d)|9(\d)(\d))$/.exec(text || "");
+  return !m ? -1 : m[1] ? +m[1] * 100 + +m[2] * 10 + +m[3] : +m[4] * 10 + +m[5];
+}
+const verText = (text) => { const n = verNum(text); return n < 0 ? text : `${Math.floor(n / 100)}.${Math.floor(n / 10) % 10}.${n % 10}`; };
+
 function renderFound() {
   const f = $("found");
   if (!dev) { f.hidden = true; return; }
@@ -306,19 +323,28 @@ function check() {
   }
   if (!why && m && !m.enabled) { why = t("assisted"); warn = true; }
   const wb = $("warnBox");
-  wb.hidden = !(why === null && m && m.enabled && (m.warn === "xiao" || m.warn === "resume" || m.note));
+  // an older package than the unit's firmware: said, and ticked before it goes on (it can erase songs and USER sounds)
+  const older = why === null && m && m.enabled && k === "ours" && m.product && verNum(dev.text) > verNum(m.product) && verNum(m.product) >= 0;
+  wb.hidden = !(why === null && m && m.enabled && (m.warn === "xiao" || m.warn === "resume" || m.note || older));
   $("warnLink").hidden = !m || !m.warn;
   if (!wb.hidden && !m.warn) {                 // a note for this version only (packages.json "note": a key of T)
     $("ack").closest("label").hidden = true;
-    $("warnT").textContent = t(m.note);
+    $("warnT").textContent = m.note ? t(m.note) : "";
   } else if (!wb.hidden) {
     const must = m.warn === "xiao";            // "resume" (0.8): a cut install comes back by itself; the XIAO is the last resort
     $("ack").closest("label").hidden = !must;
-    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name);
+    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name) + (m.note ? "\n\n" + t(m.note) : "");   // (1.4: the version's note too)
     $("warnLink").textContent = t("xiaoLink");
     $("warnLink").href = (manifest.recovery || {})[lang] || "../manual/";
     $("ackT").textContent = t("xiaoAck");
     if (must && !$("ack").checked) why = "";
+  }
+  if (older) {
+    $("ack").closest("label").hidden = false;
+    const was = $("warnT").textContent;
+    $("warnT").textContent = t("olderPkg", verText(dev.text), verText(m.product)) + (was ? "\n\n" + was : "");
+    $("ackT").textContent = m.warn === "xiao" ? t("olderAck") + " " + t("xiaoAck") : t("olderAck");
+    if (!$("ack").checked) why = "";
   }
   msg.hidden = !why;
   msg.className = "msg" + (warn ? " warn" : " err");
