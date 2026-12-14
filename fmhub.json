@@ -14,7 +14,7 @@
   "cheat": "https://livenperf.jimmhy.band/",
   "image": "docs/home/fmhub.png",
   "color": "#FFB54A",
-  "sounds": "licensed: built-in samples CC0 (VCSL, VSCO-2 CE, Sonic Pi), the SLICE break included; the optional hip-hop sample pack in the repository adds Greg Sullivan's Wurlitzer EP200 samples, CC BY 3.0; the FM6 example bank is LIVEnPERF's own voices (GPL-3.0)",
+  "sounds": "licensed: built-in samples CC0 (VCSL, VSCO-2 CE, Sonic Pi), the SLICE break included; the optional hip-hop sample pack in the repository (assets/hiphop-pack, from SLOOP 2.0) is CC0 from VSCO-2 CE, VCSL and Sonic Pi, plus Greg Sullivan's Wurlitzer EP200 samples (EPIANO), CC BY 3.0, credited in its CREDITS.txt; the FM6 example bank is LIVEnPERF's own voices (GPL-3.0)",
   "verify": "hub-3519e4d9",
   "smk37": {
     "what": "The same firmware on the SMK-37 Pro and Elite: 16 pads in four modes (sounds, songs and tracks, stage gestures, play), pressure, two banks of assignable faders, key velocity per engine, and a footswitch for the next song.",
