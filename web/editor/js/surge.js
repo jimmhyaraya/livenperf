@@ -24,7 +24,11 @@ const DCO_HZ = [5, 10, 19, 38, 60, 108, 196, 373, 676, 1285, 2326, 4424, 8008, 1
 const dcoCut = (semi) => { const hz = 440 * 2 ** (semi / 12); let k = 0; while (k < DCO_HZ.length - 2 && DCO_HZ[k + 1] < hz) k++;
   const a = DCO_HZ[k], b = DCO_HZ[k + 1], f = Math.max(0, Math.min(1, Math.log(hz / a) / Math.log(b / a))); return c((k + f) * 8); };
 export const SURGE_KINDS = { Basses: "BASS", Leads: "LEAD", Pads: "PAD", Keys: "KEYS", Plucks: "PLCK", Polysynths: "STAB", Chords: "STAB",
-  Brass: "STAB", Winds: "LEAD", Sequences: "LEAD", FX: "FX", Percussion: "PLCK" };
+  Brass: "STAB", Winds: "LEAD", Sequences: "LEAD", FX: "FX", Percussion: "PLCK",
+  // (the third-party authors' folders)
+  Bass: "BASS", Organs: "KEYS", Mallets: "KEYS", Bells: "KEYS", Guitars: "PLCK", Drums: "PLCK", Strings: "PAD", Synths: "STAB",
+  Atmospheres: "PAD", Ambiance: "PAD", Ambiances: "PAD", Soundscapes: "PAD", Textures: "PAD", Drones: "PAD", Vox: "PAD", Vocals: "PAD", Voices: "PAD",
+  Woodwinds: "LEAD", Arps: "LEAD", Rhythms: "LEAD" };
 export const SURGE_SKIP = new Set(["Templates", "MPE", "Splits", "Vocoder", "Tutorials", "LinnStrument MPE", "Exquis MPE"]);
 // sst-filters' types by family (src/common/FilterConfiguration.h); a patch before streaming revision 15 uses the
 // first 20 in the same order

@@ -4,7 +4,7 @@
 // (docs/emu/livenperf.wasm), dropped when silent or clipping, and its LEVEL set so all sound about as loud.
 // node web/editor/tools/sound-pack.mjs <helm|surge|odin> <presets folder (one folder per kind)> <out.json>   (PACK=<file>: the editor's pack)
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { join, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Link, splitFrames } from "../js/proto.js";
 import { Store } from "../js/store.js";
@@ -13,6 +13,7 @@ import { soundFile } from "../js/soundfile.js";
 import { helmToSound, helmParams } from "../js/helm.js";
 import { parseSurge, surgeToSound } from "../js/surge.js";
 import { parseOdin, odinToSound } from "../js/odin.js";
+import { setLadderIv } from "../js/synthmap.js";
 
 globalThis.btoa ??= (s) => Buffer.from(s, "binary").toString("base64");
 globalThis.atob ??= (s) => Buffer.from(s, "base64").toString("binary");
@@ -22,10 +23,12 @@ const SRC = {
     source: "https://github.com/mtytel/helm", note: "Helm by Matt Tytel and its preset authors; this sound is licensed CC BY 4.0." },
   surge: { ext: ".fxp", read: (b, hint) => surgeToSound(parseSurge(b), hint), license: "GPL-3.0-only", title: "Surge XT factory patches",
     source: "https://github.com/surge-synthesizer/surge", note: "Surge XT by the Surge Synth Team; this sound is licensed GPL-3.0." },
+  surge3p: { ext: ".fxp", read: (b, hint) => surgeToSound(parseSurge(b), hint), license: "GPL-3.0-only", title: "Surge XT third-party patches",
+    source: "https://github.com/surge-synthesizer/surge", note: "Surge XT third-party patches by their authors, shipped with Surge XT under GPL-3.0." },
   odin: { ext: ".odin", read: (b, hint) => odinToSound(parseOdin(b), hint), license: "GPL-3.0-only", title: "Odin 2 factory presets",
     source: "https://github.com/TheWaveWarden/odin2", note: "Odin 2 by TheWaveWarden; this sound is licensed GPL-3.0." },
 }[kind];
-if (!SRC || !src || !outFile) { console.error("usage: sound-pack.mjs <helm|surge|odin> <presets dir> <out.json>"); process.exit(2); }
+if (!SRC || !src || !outFile) { console.error("usage: sound-pack.mjs <helm|surge|surge3p|odin> <presets dir> <out.json>"); process.exit(2); }
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const mod = await WebAssembly.compile(readFileSync(join(root, "docs/emu/livenperf.wasm")));
 const imports = {};
@@ -117,8 +120,11 @@ for (const dir of readdirSync(src).sort()) {
   for (const f of readdirSync(dp).sort()) {
     if (!f.endsWith(SRC.ext)) continue;
     if (ONLY && !ONLY.has(`${dir}/${f}`)) continue;
-    let t; try { t = SRC.read(readFileSync(join(dp, f)), { file: f, folder: dir }); } catch (e) { t = { ok: false, why: "unreadable: " + e.message }; }
+    let t; try { t = SRC.read(readFileSync(join(dp, f)), { file: f, folder: dir, author: basename(src) }); } catch (e) { t = { ok: false, why: "unreadable: " + e.message }; }
     if (!t.ok) { dropped.push([f, t.why]); continue; }
+    // a sound that only translates with LADDER's intervals (WAV2 > 3) needs firmware 1.4.1: marked in the index
+    { setLadderIv(false); let a; try { a = SRC.read(readFileSync(join(dp, f)), { file: f, folder: dir, author: basename(src) }); } catch { a = { ok: false }; } setLadderIv(true);
+      if (!a.ok || a.engine !== t.engine || JSON.stringify(a.p) !== JSON.stringify(t.p)) t.needs = "1.4.1"; }
     const D = await engDef(t.engine), p = helmParams(t, D.p, np), note = t.cat === "BASS" ? 48 : 60;
     await load(D.eng, D.pr, p);
     let m = measure(note);
@@ -135,20 +141,20 @@ for (const dir of readdirSync(src).sort()) {
     seen.set(key, f);
     let nm = t.name; for (let k = 2; names.has(nm); k++) nm = (t.name.slice(0, 12 - String(k).length - 1).trim() + " " + k);
     names.add(nm); t.name = nm;
-    out.push({ name: t.name, kind: 1, cat: t.cat, engine: D.eng, np, p, credit: t.credit, license: t.license || SRC.license, author: t.author, file: `${dir}/${f}`, audio, rms: +m.rms.toFixed(1), peak: +m.peak.toFixed(1) });
+    out.push({ name: t.name, kind: 1, cat: t.cat, engine: D.eng, np, p, credit: t.credit, license: t.license || SRC.license, author: t.author, file: `${dir}/${f}`, needs: t.needs, audio, rms: +m.rms.toFixed(1), peak: +m.peak.toFixed(1) });
     console.log("ok", t.engine.padEnd(8), t.name.padEnd(12), `rms ${m.rms.toFixed(1)} peak ${m.peak.toFixed(1)} LEVEL ${p[0]}`);
   }
 }
 await se.close().catch(() => {});
 const pack = { license: SRC.license, source: SRC.source, target_rms: +TARGET.toFixed(1),
-  firmware: info.version, sounds: out.map((d) => ({ sound: soundFile([d], info), name: d.name, cat: d.cat, engine: info.engines[d.engine], credit: d.credit, author: d.author, from: d.file, rms: d.rms, peak: d.peak })),
+  firmware: info.version, sounds: out.map((d) => ({ sound: soundFile([d], info), name: d.name, cat: d.cat, engine: info.engines[d.engine], credit: d.credit, author: d.author, from: d.file, needs: d.needs, rms: d.rms, peak: d.peak })),
   dropped };
 writeFileSync(outFile, JSON.stringify(pack, null, 1));
 // to listen without a unit: one WAV per kind (each sound: two tied notes, a fifth apart, let go, 0.3 s of silence), and its index
 const dirOut = dirname(outFile), idx = [];
 for (const cat of [...new Set(out.map((d) => d.cat))]) {
   const list = out.filter((d) => d.cat === cat), gap = new Array(Math.round(0.3 * SR) * 2).fill(0), all = [];
-  for (const d of list) { idx.push(`${cat.padEnd(5)} ${(all.length / 2 / SR).toFixed(1).padStart(6)} s  ${d.name.padEnd(12)}  ${info.engines[d.engine].padEnd(8)}  ${d.author || ""}  ${d.file}`); for (const x of d.audio) all.push(x); for (const x of gap) all.push(x); }
+  for (const d of list) { idx.push(`${cat.padEnd(5)} ${(all.length / 2 / SR).toFixed(1).padStart(6)} s  ${d.name.padEnd(12)}  ${info.engines[d.engine].padEnd(8)}  ${d.author || ""}  ${d.file}${d.needs ? "  [needs " + d.needs + "]" : ""}`); for (const x of d.audio) all.push(x); for (const x of gap) all.push(x); }
   const n = all.length, b = Buffer.alloc(44 + n * 2);
   b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22);
   b.writeUInt32LE(SR, 24); b.writeUInt32LE(SR * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
@@ -160,7 +166,7 @@ for (const cat of [...new Set(out.map((d) => d.cat))]) {
 // the pack the editor's admin card loads into the community (web/editor/packs; PACK=<file> to write it there)
 if (process.env.PACK) {
   const rows = out.map((d) => ({ name: d.name, engine: info.engines[d.engine], board: 0, firmware: "",
-    notes: `${d.credit}. ${SRC.note}`.slice(0, 300), data: soundFile([d], info) }));
+    notes: `${d.credit}. ${SRC.note}`.slice(0, 300), needs: d.needs, data: soundFile([d], info) }));
   writeFileSync(process.env.PACK, JSON.stringify({ format: "livenperf-pack", name: SRC.title, license: SRC.license, source: SRC.source, sounds: rows }));
 }
 writeFileSync(join(dirOut, `${kind}-index.txt`), idx.join("\n") + "\n");
