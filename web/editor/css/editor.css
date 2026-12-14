@@ -307,3 +307,7 @@ tr.hearing > td:first-child { box-shadow: inset 3px 0 0 #f2b544; }
 .brw { display: inline-flex; gap: 2px; }
 td.uused .dim { opacity: .55; } td.uused { max-width: 28em; }
 .uto { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; padding: .6em .8em; margin: .4em 0; border: 1px solid var(--accent, #f5a623); border-radius: 8px; }
+.o { font-size: 12px; padding: 2px 7px; border-radius: 10px; border: 1px solid; white-space: nowrap; }
+.o.fac { color: var(--dim, #a89982); border-color: #5a4c3a; } .o.usr { border-color: currentColor; } .o.com { color: #6a99e6; border-color: #6a99e6; }
+.sbl { max-height: 70vh; overflow: auto; } .sbl thead th { position: sticky; top: 0; background: var(--panel, #1f1a14); text-align: left; font-size: 12px; z-index: 1; }
+.sbcom { margin-top: 1em; }

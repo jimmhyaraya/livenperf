@@ -686,15 +686,47 @@ Object.assign(STR.en, { cmHearNo: "This sound cannot be heard on this unit (drum
 Object.assign(STR.es, { cmHearNo: "Este sonido no se puede escuchar en este equipo (solo batería, o un motor que no tiene)." });
 Object.assign(STR.en, { tipBrwUp: "Hear the sound above (↑ on the keyboard)", tipBrwDn: "Hear the sound below (↓ on the keyboard)", brwNote: "↑ ↓ hear one after another" });
 Object.assign(STR.es, { tipBrwUp: "Escuchar el sonido de arriba (↑ en el teclado)", tipBrwDn: "Escuchar el sonido de abajo (↓ en el teclado)", brwNote: "↑ ↓ escuchar uno tras otro" });
-Object.assign(STR.en, { uUsedIn: "in {list}", uCopy: "(copy)", uNoSong: "not in any song", uUsedTip: "Songs that use this sound. \"(copy)\": the song keeps its own copy, so changing or deleting this USER slot does not change it. Without \"(copy)\": the song plays this slot directly (sounds 8-16).",
+Object.assign(STR.en, { uUsedIn: "in {list}", uCopy: "(copy)", uNoSong: "not in any song", uUsedTip: "Songs that use this sound: they play it as it is in this USER place, so changing it changes it there too. \"(copy)\" (units before 1.1 only): that song keeps a copy of its own.",
   deleteUserRefs: "These songs play it directly and will lose it: {list}" });
-Object.assign(STR.es, { uUsedIn: "en {list}", uCopy: "(copia)", uNoSong: "en ninguna canción", uUsedTip: "Canciones que usan este sonido. \"(copia)\": la canción guarda su propia copia, así que cambiar o borrar este USER no la cambia. Sin \"(copia)\": la canción toca este espacio directamente (sonidos 8-16).",
+Object.assign(STR.es, { uUsedIn: "en {list}", uCopy: "(copia)", uNoSong: "en ninguna canción", uUsedTip: "Canciones que usan este sonido: lo tocan tal como está en este lugar USER, así que cambiarlo lo cambia también ahí. \"(copia)\" (solo equipos anteriores a 1.1): esa canción guarda su propia copia.",
   deleteUserRefs: "Estas canciones lo tocan directamente y lo perderán: {list}" });
 Object.assign(STR.en, { uToBtn: "To song", uToCancel: "Cancel", uToSel: "To song ({n})", tipUTo: "Put this USER sound (or the selected ones) into a song: choose the song and the place. Send writes it to the unit.",
-  uToTitle: "{list} to", uToSong: "Song", uToPlace: "Place", tipUToPlace: "Places 1-7 take a copy you can edit in the song; 8-16 play this USER slot itself.",
-  uToPut: "Put it here", uToPutN: "Put the {n} from here", uToNote: "Places 1-7: a copy, editable. 8-16: plays the USER slot.", uToNoteN: "They go into the empty places from the one chosen on.",
+  uToTitle: "{list} to", uToSong: "Song", uToPlace: "Place", tipUToPlace: "Places 1-7: the song sets the level and pan; 8-16: as it is.",
+  uToPut: "Put it here", uToPutN: "Put the {n} from here", uToNote: "The song plays this USER sound as it is; in places 1-7 the song also sets its level and pan.", uToNoteN: "They go into the empty places from the one chosen on.",
   uToOk: "Put in place(s) {list} of {name}. Send writes it.", uToNoRoom: "{name} has {m} empty place(s) from there for {n} sounds: choose an earlier place or another song.", uToNoSong: "There are no songs yet: make one in Set & songs." });
 Object.assign(STR.es, { uToBtn: "A canción", uToCancel: "Cancelar", uToSel: "A canción ({n})", tipUTo: "Pone este sonido USER (o los seleccionados) en una canción: eliges la canción y el lugar. Enviar lo escribe en el equipo.",
-  uToTitle: "{list} a", uToSong: "Canción", uToPlace: "Lugar", tipUToPlace: "Los lugares 1-7 reciben una copia que se edita en la canción; 8-16 tocan este USER directamente.",
-  uToPut: "Ponerlo aquí", uToPutN: "Poner los {n} desde aquí", uToNote: "Lugares 1-7: copia editable. 8-16: toca el USER directamente.", uToNoteN: "Van a los lugares vacíos desde el elegido en adelante.",
+  uToTitle: "{list} a", uToSong: "Canción", uToPlace: "Lugar", tipUToPlace: "Lugares 1-7: la canción ajusta nivel y pan; 8-16: tal cual.",
+  uToPut: "Ponerlo aquí", uToPutN: "Poner los {n} desde aquí", uToNote: "La canción toca este sonido USER tal como está; en los lugares 1-7 la canción además ajusta su nivel y pan.", uToNoteN: "Van a los lugares vacíos desde el elegido en adelante.",
   uToOk: "Puesto en el/los lugar(es) {list} de {name}. Enviar lo escribe.", uToNoRoom: "{name} tiene {m} lugar(es) vacío(s) desde ahí para {n} sonidos: elige un lugar anterior u otra canción.", uToNoSong: "Aún no hay canciones: crea una en Set y canciones." });
+Object.assign(STR.en, { tabSounds: "Sounds", tipTabSounds: "Every sound in one list: factory presets and your USER sounds (and Community, if you turn it on). Hear, go through them with ↑ ↓, put them into a song.",
+  sbTitle: "Sounds", sbNeedsDevice: "Connect a unit (or the emulator, or Demo) to see its sounds.", sbNote: "Factory presets and USER sounds ({u} of {n} USER places used) in one list. Hear plays a sound on track 1 without writing anything.",
+  sbKeys: "↑ ↓ hear the next / previous sound · Enter puts the one you hear into a song.", sbName: "Name", sbType: "Type", sbOrigin: "Origin", sbUsed: "Used in", sbSelect: "Select",
+  sbCount: "{n} sound(s).", sbMore: "The first {n} are shown: narrow the search.", sbCom: "+ Community", tipSbCom: "Add the sounds people share (internet needed), searched with the same filters, after your list.",
+  sbComTitle: "Community", sbComNote: "Shared by other people. To use one in a song, save it to a USER place first (To USER).", origComT: "Community · {name}",
+  origF: "Origin", origAll: "All origins", origFacF: "Factory", origUserF: "User", origUserT2: "User · {u}",
+  cmHearNeeds: "It brings or uses {list}: what you hear uses this unit's own, so it may sound different.",
+  usersMoved: "{n} USER sound(s) on the unit, {free} place(s) free. Your USER sounds are listed, heard, edited and put into songs in the Sounds tab. Drop a .lnpsound file or a Juno patch here to add it.",
+  openSoundsUser: "Open my USER sounds", uToNoteFac: "Places 1-7: the preset opens in the song (Done keeps it). 8-16: plays the preset as it is." });
+Object.assign(STR.es, { tabSounds: "Sonidos", tipTabSounds: "Todos los sonidos en una lista: presets de fábrica y tus sonidos USER (y Community, si lo activas). Escuchar, recorrer con ↑ ↓, poner en una canción.",
+  sbTitle: "Sonidos", sbNeedsDevice: "Conecta un equipo (o el emulador, o Demo) para ver sus sonidos.", sbNote: "Presets de fábrica y sonidos USER ({u} de {n} lugares USER ocupados) en una sola lista. Escuchar lo toca en la pista 1 sin escribir nada.",
+  sbKeys: "↑ ↓ escuchan el siguiente / anterior · Enter pone el que suena en una canción.", sbName: "Nombre", sbType: "Tipo", sbOrigin: "Origen", sbUsed: "Se usa en", sbSelect: "Seleccionar",
+  sbCount: "{n} sonido(s).", sbMore: "Se muestran los primeros {n}: acota la búsqueda.", sbCom: "+ Community", tipSbCom: "Agrega los sonidos que comparte la gente (necesita internet), con los mismos filtros, después de tu lista.",
+  sbComTitle: "Community", sbComNote: "Compartidos por otras personas. Para usar uno en una canción, primero guárdalo en un lugar USER (A USER).", origComT: "Community · {name}",
+  origF: "Origen", origAll: "Todo origen", origFacF: "Fábrica", origUserF: "Usuario", origUserT2: "Usuario · {u}",
+  cmHearNeeds: "Trae o usa {list}: lo que escuchas usa lo de este equipo, así que puede sonar distinto.",
+  usersMoved: "{n} sonido(s) USER en el equipo, {free} lugar(es) libre(s). Tus sonidos USER se listan, escuchan, editan y ponen en canciones en la pestaña Sonidos. Suelta aquí un .lnpsound o un patch Juno para agregarlo.",
+  openSoundsUser: "Abrir mis sonidos USER", uToNoteFac: "Lugares 1-7: el preset se abre en la canción (Hecho lo conserva). 8-16: toca el preset tal cual." });
+Object.assign(STR.en, { uEdBtn: "Edit", tipUEdit: "Edit this USER sound with the sound editor (it plays on track 1 while you edit). Save writes it to its USER place.",
+  uEdTitle: "Editing {u}", uEdSave: "Save to {u}", tipUEdSave: "Write the changes to this USER place on the unit.", uEdDiscard: "Close without saving", tipUEdDiscard: "Forget the changes: the USER place stays as it was.",
+  uEdNoSong: "No song uses it yet.", uEdLive: "Songs that play it and will sound the new way: {list}.", uEdCopy: "Songs with a copy of their own (not changed): {list}.",
+  uEdSaveQ: "Save the changes to {u} ({name}) on the unit?", uEdOk: "{u} {name} saved." });
+Object.assign(STR.es, { uEdBtn: "Editar", tipUEdit: "Edita este sonido USER con el editor de sonido (suena en la pista 1 mientras editas). Guardar lo escribe en su lugar USER.",
+  uEdTitle: "Editando {u}", uEdSave: "Guardar en {u}", tipUEdSave: "Escribe los cambios en este lugar USER del equipo.", uEdDiscard: "Cerrar sin guardar", tipUEdDiscard: "Olvida los cambios: el lugar USER queda como estaba.",
+  uEdNoSong: "Ninguna canción lo usa todavía.", uEdLive: "Canciones que lo tocan y van a sonar con el cambio: {list}.", uEdCopy: "Canciones con copia propia (no cambian): {list}.",
+  uEdSaveQ: "¿Guardar los cambios en {u} ({name}) en el equipo?", uEdOk: "{u} {name} guardado." });
+Object.assign(STR.en, { songMix: "In this song", songOnlyUser: "This place plays {u} {name} as it is now: the song keeps only its level and pan (and its pattern, on ARP MODE PAT). To change the sound, edit {u}: every song that plays it changes.",
+  songOnlyFac: "This place plays the factory preset {name}: the song keeps only its level and pan (and its pattern, on ARP MODE PAT). To change the sound, save it as a USER sound and edit it there.",
+  songEditUser: "Edit the sound ({u})", tipSongEditUser: "Open this USER sound in the Sounds tab, with the sound editor.", songToUserEdit: "Save as USER and edit", tipSongToUserEdit: "Copy it to a free USER place, then open it in the Sounds tab to edit it; this place plays that USER sound." });
+Object.assign(STR.es, { songMix: "En esta canción", songOnlyUser: "Este lugar toca {u} {name} tal como está: la canción guarda solo su nivel y pan (y su patrón, con ARP MODE PAT). Para cambiar el sonido, edita {u}: cambian todas las canciones que lo tocan.",
+  songOnlyFac: "Este lugar toca el preset de fábrica {name}: la canción guarda solo su nivel y pan (y su patrón, con ARP MODE PAT). Para cambiar el sonido, guárdalo como USER y edítalo ahí.",
+  songEditUser: "Editar el sonido ({u})", tipSongEditUser: "Abre este sonido USER en la pestaña Sonidos, con el editor de sonido.", songToUserEdit: "Guardar como USER y editar", tipSongToUserEdit: "Lo copia a un lugar USER libre y lo abre en la pestaña Sonidos para editarlo; este lugar toca ese sonido USER." });

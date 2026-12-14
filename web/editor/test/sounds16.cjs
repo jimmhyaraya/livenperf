@@ -37,7 +37,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   t(/E6 PRESET 2/.test(await rowText(9)) && await p.locator(".spick").count() === 0, "10 = FM6 preset 2: " + await rowText(9));
   // USER into own slot 1
   await rows.nth(0).locator("button", { hasText: "Choose" }).click(); await p.waitForTimeout(2500);
-  await p.selectOption(".spick select >> nth=1", { label: "USER" }); await p.waitForTimeout(400);
+  await p.selectOption(".spick select.origsel", "user"); await p.waitForTimeout(400);
   const u = p.locator(".spick table tr").first(); const un = (await u.locator("b").textContent()).trim();
   await u.locator("button", { hasText: "Use" }).click(); await p.waitForTimeout(400);
   t(new RegExp(un.slice(0, 8)).test(await rowText(0)) && /U\d\d/.test(await rowText(0)), "own 1 = USER " + un + ": " + await rowText(0));
@@ -48,7 +48,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   t(await p.locator(".spick table tr button", { hasText: "Use" }).count() === 0 && await p.locator(".spick table tr button", { hasText: "Hear" }).count() > 0, "the catalog: rows to drag and to hear, no Use buttons");
   const dn = (await p.locator(".spick table tr").nth(2).locator("b").textContent()).trim();
   await p.locator(".spick table tr").nth(2).dragTo(rows.nth(1)); await p.waitForTimeout(2000);
-  t(await p.locator(".sed").count() === 1 && /E0 PRESE/.test(await rowText(1)) && (await p.locator(".sed select").nth(1).evaluate((e) => e.options[e.selectedIndex].text)) === dn, "ANALOG preset 3 dragged onto own 2 (used: asked), open: " + await rowText(1));
+  t(await p.locator(".sed").count() === 1 && /E0 PRESE/.test(await rowText(1)) && new RegExp(dn.slice(0, 8)).test(await p.textContent(".sed h3")) && await p.locator(".sedmix").count() === 1, "an ANALOG preset dragged onto own 2 (used: asked), open with the song's own settings only (0.22): " + await rowText(1));
   await p.locator('.sed button:has-text("Done")').click(); await p.waitForTimeout(1500);
   // send and read back
   await p.locator("#bSend").click(); await p.waitForTimeout(4000);

@@ -40,7 +40,8 @@ static const juno_x_t JUNO_X[2] = {
   await p.locator('#juno button:has-text("Tick the ones shown")').click();
   await p.locator('#juno button:has-text("Make 2 USER sounds")').click(); await p.waitForTimeout(6000);
   t(/2 Juno patch\(es\) are USER sounds now/.test(await p.textContent("#msg")), "written: " + await p.textContent("#msg"));
-  t(/TEST BRASS/i.test(await p.textContent("main")) && /DCO/.test(await p.textContent("main")), "the USER list shows them on DCO");
+  await p.click('button[data-tab="sounds"]'); await p.waitForTimeout(2500);
+  t(/TEST BRASS/i.test(await p.textContent("#sb")) && /DCO/.test(await p.textContent("#sb")), "the USER list (Sounds tab) shows them on DCO");
   t(errs.length === 0, "no page errors " + errs.join("; "));
   await b.close();
   console.log(`juno: ${n} tests OK (free before: ${before})`);

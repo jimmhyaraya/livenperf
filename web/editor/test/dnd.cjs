@@ -59,7 +59,8 @@ static const juno_x_t JUNO_X[1] = {
   await p.setInputFiles('#juno input[type=file], section:has-text("Juno patches") input[type=file]', "/tmp/juno_dnd.h"); await p.waitForTimeout(500);
   const users = p.locator("section.card", { hasText: "User sounds" }).first();
   await p.locator("#juno table tr").first().dragTo(users.locator("h2")); await p.waitForTimeout(6000);
-  t(/DROP BRASS/.test(await users.textContent()), "Juno patch dropped on the USER list: a USER sound");
+  await p.click('button[data-tab="sounds"]'); await p.waitForTimeout(2500);
+  t(/DROP BRASS/.test(await p.textContent("#sb")), "Juno patch dropped on the USER card: a USER sound (in the Sounds tab)");
   t(!errs.length, "no page errors " + errs.join(" | "));
   console.log(`dnd: ${n} tests OK`); await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

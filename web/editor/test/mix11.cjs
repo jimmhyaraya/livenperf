@@ -32,31 +32,19 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   p = await page("");
   t(await p.isVisible("text=Add part") && /used by P1·T1/.test(await p.textContent("#sounds")), "before 1.1: the Parts card and 'used by P1·T1' as before");
   await p.close();
-  // 1.1: the note, then OK -> a USER sound
+  // 1.1 (0.22, Jim's way 1): a song's sound shows only what the song keeps; its sound is edited as a USER sound
   p = await page("&fw=1.1");
   await open(p);
-  t(/keeps only this sound's level and pan/.test(await p.textContent(".sed")), "1.1: the sound says the song keeps only level and pan");
-  const r = env(p), v0 = +(await r.inputValue()), v1 = v0 > 10 ? v0 - 10 : v0 + 10;
-  await r.fill(String(v1)); await p.waitForTimeout(600);
-  p.answers.push(true, "MY SOUND");
-  await done(p);
-  t(/would be lost/.test(p.dialogs[0] || "") && /USER/.test(p.dialogs[1] || ""), "Done with an envelope change: asked, then the USER name");
-  t(/MY SOUND/.test(await p.textContent("#msg")) && await p.locator(".sed").count() === 0, "saved as USER, the sound closed: " + await p.textContent("#msg"));
+  t(/keeps only its level and pan/.test(await p.textContent(".sed")) && await p.locator(".sedmix").count() === 1, "1.1: the song's sound: only level and pan (and the pattern), said");
+  t(await p.locator(".sedmix fieldset", { hasText: "ENV" }).count() === 0, "1.1: no envelope, no engine knobs in the song");
+  p.answers.push("MY SOUND");
+  await p.locator('.sed button:has-text("Save as USER and edit")').click(); await p.waitForTimeout(5000);
+  t(/USER/.test(p.dialogs[0] || "") && await p.locator(".uEd .sed").count() === 1 && (await p.inputValue(".uEd input[type=text]")) === "MY SOUND", "Save as USER and edit: named, then open in the Sounds tab: " + p.dialogs.join(" | "));
+  await p.click('button[data-tab="set"]'); await p.waitForTimeout(1500);
   await open(p);
-  t(/comes from U\d\d as it is now/.test(await p.textContent(".sed")), "opened again: it plays the USER sound now");
+  t(await p.locator('.sed button', { hasText: /Edit the sound \(U\d\d\)/ }).count() === 1, "opened again: it plays the USER sound, 'Edit the sound (Uxx)'");
   await done(p);
-  t(p.dialogs.length === 2, "no change: no question");
-  await p.close();
-  // 1.1: Cancel -> the preset's value back, level kept
-  p = await page("&fw=1.1");
-  await open(p);
-  const r2 = env(p), w0 = +(await r2.inputValue());
-  await r2.fill("37"); await p.waitForTimeout(600);
-  p.answers.push(false);
-  await done(p);
-  await open(p);
-  const w2 = +(await env(p).inputValue()); t(w2 !== 37 && p.dialogs.length === 1, `Cancel: only the mix kept, the envelope back to the preset's (37 -> ${w2})`);
-  await done(p);
+  t(p.dialogs.length === 1, "no change: no question");
   await p.close();
   // before 1.1: no note, no question
   p = await page("");
