@@ -473,6 +473,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   the slots). storage.c: a comment. tests/smk_flash_test.c, tests/smk_ldr_net_test.c (new).
 - (1.4.1) ui.c fav_list: a USER favourite's slot read with 15 bits (& 0x7FFF, as lnp_bk.c), not 8: past U256 (1.4)
   it listed another sound or none. tests/lnp_atun_test.c.
+- (1.4.1) params.c PAGES: LIBRARY and USER (!LNP_SEQ_UI) are one page, "BROWSE" (GR_BROWSE; lnp_pages.c lnp_brw_*:
+  favourites, own sounds, factory; KNOB 2 TYPE, KNOB 3 ENGINE, KNOB 4 USE FAV EDIT SAVE NAME ERASE / NEW). GR_USER
+  stays for the SEQ_UI build.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

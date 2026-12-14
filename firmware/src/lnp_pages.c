@@ -1488,15 +1488,19 @@ UI_SMALL static int lnp_armed(uint32_t id, const char *what)
  * (ENTER first where there is a level below) and SAVE runs it; then ACTION is the first again. What erases or
  * overwrites asks for SAVE twice (lnp_armed). Each action: its name << 3 | the knob code that does it (0: ENTER) */
 enum { LA_ENTER, LA_GO, LA_REMOVE, LA_LOAD, LA_SAVE, LA_ERASE, LA_TO, LA_STORE, LA_CLEAR, LA_UNDO, LA_LEARN, LA_INIT,
-       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_CALIB, LA_FACTORY, LA_GUIDE, LA_EDIT, LA_NAME, LA_ENTRY, LA_SEND };
+       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_CALIB, LA_FACTORY, LA_GUIDE, LA_EDIT, LA_NAME, LA_ENTRY, LA_SEND, LA_USE, LA_FAV };
 static const char *const LNP_AN[] = {"ENTER", "GO", "REMOVE", "LOAD", "SAVE", "ERASE", "TO", "STORE", "CLEAR", "UNDO",
                                      "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE", "CALIB", "RESET", "GUIDE", "EDIT",
-                                     "NAME", "ENTRY", "SEND"};
+                                     "NAME", "ENTRY", "SEND", "USE", "FAV"};
 #define LA(n, s) ((uint8_t)((n) << 3 | (s)))
 #define GR_TOOLS 0xFEu                                   /* (SLOOP's TOOLS has no graph of its own) */
 #define GR_UNAME 0xFDu                                   /* (1.0) USER's NAME: the slot's name under edit */
 #define GR_USEND 0xFCu                                   /* (1.4) USER's SEND TO: where its sound goes */
 #define GR_UNEW 0xFBu                                    /* (1.4) USER's NEW: the new sound's engine */
+#define GR_BRWF 0xFAu                                    /* (1.4.1) BROWSE on a factory sound */
+#define GR_BRWU 0xF9u                                    /*         on an own (user) sound */
+#define GR_BRWN 0xF8u                                    /*         on the NEW row */
+#define GR_BRWP 0xF7u                                    /*         on the NEW row, a NEW sound edited not saved yet */
 typedef struct {
     uint8_t g, dead, n, a[6];                            /* dead: bit c, KNOB c+1 did an action (now nothing) */
 } lnp_acts_t;
@@ -1512,10 +1516,10 @@ static const lnp_acts_t LNP_ACTS[] = {
     {GR_LPBK, 0, 1, {LA(LA_DEL, 5)}},
     {GR_LPED, 0, 1, {LA(LA_LEARN, 3)}},
     {GR_LRMT, 0, 2, {LA(LA_LEARN, 3), LA(LA_INIT, 2)}},
-    {GR_USER, 0, 6, {LA(LA_EDIT, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_NAME, 0), LA(LA_ERASE, 2), LA(LA_TO, 0)}},
-                                                         /* (0.9.2, Jim: EDIT first; 1.0: NAME, the slot renamed on the
-                                                          * unit; 1.1: TO; 1.4: KNOB 2 and 3 the filters, TO and NEW
-                                                          * their own screens, lnp_ua_knob) */
+    {GR_BRWF, 0, 2, {LA(LA_USE, 0), LA(LA_FAV, 0)}},  /* (1.4.1, Jim: BROWSE, LIBRARY and USER as one) */
+    {GR_BRWU, 0, 6, {LA(LA_USE, 0), LA(LA_FAV, 0), LA(LA_EDIT, 0), LA(LA_SAVE, 0), LA(LA_NAME, 0), LA(LA_ERASE, 0)}},
+    {GR_BRWN, 0, 1, {LA(LA_NEW, 0)}},
+    {GR_BRWP, 0, 2, {LA(LA_SAVE, 0), LA(LA_NEW, 0)}},
     {GR_UNAME, 0, 2, {LA(LA_SAVE, 0), LA(LA_DEL, 0)}},
     {GR_USEND, 0, 1, {LA(LA_SEND, 0)}},
     {GR_UNEW, 0, 1, {LA(LA_NEW, 0)}},
@@ -1527,126 +1531,26 @@ static const lnp_acts_t LNP_ACTS[] = {
 };
 static char lnp_char_step(char ch, int32_t steps);
 /* (1.0, Jim 2026-12-09) USER > NAME: the slot's name edited as a song's (KNOB 2 the letter's place, KNOB 3 the letter,
- * KNOB 4 SAVE or DEL); SAVE writes it, HOME leaves it as it was. Only while USER is the page shown */
+ * KNOB 4 SAVE or DEL); SAVE writes it, HOME leaves it as it was. Only while BROWSE is the page shown (1.4.1) */
 UI_SMALL static int lnp_urn_on(void)
 {
-    if (lnp_urn && (ui.page != lnp_urn_pg || ui.home || ui.menu || lnp_stage || cur_page()->graph != GR_USER))
+    if (lnp_urn && (ui.page != lnp_urn_pg || ui.home || ui.menu || lnp_stage || cur_page()->graph != GR_BROWSE))
         lnp_urn = 0;
     return lnp_urn != 0;
 }
-UI_SMALL static uint32_t lnp_usub_on(void)              /* (1.4) USER's SEND TO (1) or NEW (2), while USER is shown */
+UI_SMALL static uint32_t lnp_usub_on(void)              /* (1.4) SEND TO (1) or NEW (2), while BROWSE is shown */
 {
-    if (lnp_usub && (ui.page != lnp_usub_pg || ui.home || ui.menu || lnp_stage || cur_page()->graph != GR_USER))
+    if (lnp_usub && (ui.page != lnp_usub_pg || ui.home || ui.menu || lnp_stage || cur_page()->graph != GR_BROWSE))
         lnp_usub = 0;
     return lnp_usub;
 }
-/* (1.4, Jim 2026-12-13) USER's list: every slot (the empty ones to save into); a filter on (KNOB 2 the kind, KNOB 3 the
- * engine, both at once): the sounds it shows, and the first free slot, to save into or start a NEW one */
 UI_SMALL static uint32_t lnp_ufree(void);
-UI_SMALL static int lnp_u_ok(uint32_t k)
-{
-    static uint32_t gen = 0xFFFFFFFFu, f;
-    const up_crec_t *c;
-    if (!lnp_uf_k && !lnp_uf_e)
-        return k < UP_SLOTS;
-    if (!up_used(k)) {
-        if (gen != up_gen)
-            gen = up_gen, f = lnp_ufree();
-        return k == f;
-    }
-    c = up_crec(k);
-    return (!lnp_uf_k || c->kind == lnp_uf_k - 1u) && (!lnp_uf_e || c->engine == lnp_uf_e - 1u);
-}
-UI_SMALL static uint32_t lnp_u_next(uint32_t k, int32_t d)     /* the next slot shown after k, d +-1; UP_SLOTS: none */
-{
-    int32_t m;
-    for (m = (int32_t)k + d; m >= 0 && m < (int32_t)UP_SLOTS; m += d)
-        if (lnp_u_ok((uint32_t)m))
-            return (uint32_t)m;
-    return UP_SLOTS;
-}
-UI_SMALL static uint32_t lnp_u_walk(uint32_t k, int32_t s)     /* s shown slots on from k, as far as there are */
-{
-    uint32_t m;
-    for (; s; s += s > 0 ? -1 : 1) {
-        m = lnp_u_next(k, s > 0 ? 1 : -1);
-        if (m >= UP_SLOTS)
-            break;
-        k = m;
-    }
-    return k;
-}
-UI_SMALL static uint32_t lnp_u_count(uint32_t *rank)            /* the slots shown; *rank: the selected one's place */
-{
-    uint32_t k, n = 0;
-    *rank = 0;
-    for (k = 0; k < UP_SLOTS; k++)
-        if (lnp_u_ok(k))
-            *rank += k < ui.uslot, n++;
-    return n;
-}
 UI_SMALL static const char *lnp_u_kind(uint32_t kind)          /* a kind's tag: 0 "----" (not known), 1 + BK_* */
 {
     return kind && kind <= 8u ? BANK_KIND[kind - 1u] : "----";
 }
-UI_SMALL static void lnp_u_filter(uint32_t slot, int32_t s);
 static void lnp_u_new(uint32_t k, uint32_t e);
 UI_SMALL static int lnp_ldst_txt(char *v);
-/* (1.1, Jim 2026-12-11) USER: KNOB 1 plays the slot it lands on, as PRESETS does (an empty one: the sound it had);
- * left without LOAD or EDIT, the track has its sound back. SAVE and ERASE act on the sound it had */
-static lnp_snd_t lnp_ua;                                 /* the track's sound before USER played others */
-static uint8_t lnp_ua_on, lnp_ua_t, lnp_ua_song, lnp_ua_scn;
-UI_SMALL static void lnp_ua_back(void)
-{
-    if (lnp_ua_on && lnp_ua_t < NPART && lnp_cur == lnp_ua_song && lnp_scene == lnp_ua_scn)
-        lnp_sound_put(&trk[lnp_ua_t], P_COUNT, &lnp_ua, 0);
-    lnp_ua_on = 0;
-}
-static int lnp_ua_knob(uint32_t slot, int32_t steps);
-static uint8_t lnp_ua_in;                                /* (1.2.2) USER is the page shown */
-static uint8_t lnp_ld_in;                                /* (1.2.3) LIBRARY or USER shown (its graph), for TO */
-UI_SMALL static void lnp_ua_poll(void)                   /* (lnp_poll) USER left, another track: as it was */
-{
-    uint32_t in = !ui.home && !ui.menu && !lnp_stage && cur_page()->graph == GR_USER, k;
-    if (lnp_ua_on && (!in || song.sel != lnp_ua_t))
-        lnp_ua_back();
-    if (in && !lnp_ua_in && !is_drum(TSEL)) {            /* (1.2.2, Jim: the slot marked is the one heard) USER entered: */
-        k = user_of(TSEL);                               /* on the track's own USER sound; another sound: the slot */
-        if (k < UP_SLOTS && lnp_u_ok(k))                 /* marked plays, as KNOB 1 would (left: the sound back; 1.4: */
-            ui.uslot = (uint16_t)k, ui.force = 1;        /* one the filters show) */
-        else if (!lnp_u_ok(ui.uslot))
-            lnp_u_filter(1, 0);
-        else if (up_used(ui.uslot))
-            lnp_ua_knob(0, 0);
-    }
-    lnp_ua_in = (uint8_t)in;
-    in = !ui.home && !lnp_stage && (cur_page()->graph == GR_BROWSE || cur_page()->graph == GR_USER) ? cur_page()->graph : 0u;
-    if (in && in != lnp_ld_in)                           /* (1.2.3, Jim 2026-12-12) LIBRARY or USER entered: TO on the song's */
-        lnp_ldest = 0xFFFFu;                             /* sound; turned there, it stays till the page is left */
-    if (in == GR_BROWSE && (lnp_set.rsv[2] & LNP_R2_ALLS)) {   /* (1.2.3) LIBRARY opened: STAGE's line to it, gone for good */
-        lnp_set.rsv[2] &= (uint8_t)~LNP_R2_ALLS;         /* (written when stopped, as any set change) */
-        lnp_set_touch();
-    }
-    lnp_ld_in = (uint8_t)in;
-}
-UI_SMALL static void lnp_u_filter(uint32_t slot, int32_t s)    /* (1.4) KNOB 2 the kind, KNOB 3 the engine; ALL first */
-{
-    uint32_t k;
-    for (; s; s += s < 0 ? 1 : -1) {
-        if (slot == 1u)
-            lnp_uf_k = (uint8_t)(((int32_t)lnp_uf_k + (s < 0 ? -1 : 1) + 10) % 10);
-        else
-            do
-                lnp_uf_e = (uint8_t)(((int32_t)lnp_uf_e + (s < 0 ? -1 : 1) + NENGINES + 1) % (NENGINES + 1));
-            while (lnp_uf_e && ENG_HIDDEN(lnp_uf_e - 1u));
-    }
-    k = ui.uslot;                                        /* (the slot not shown now: the next one that is, heard) */
-    if (!lnp_u_ok(k) && ((k = lnp_u_next(ui.uslot, 1)) < UP_SLOTS || (k = lnp_u_next(ui.uslot, -1)) < UP_SLOTS)) {
-        ui.uslot = (uint16_t)k;
-        lnp_ua_knob(0, 0);
-    }
-    ui.force = 1;
-}
 UI_SMALL static void lnp_new_step(int32_t s)            /* (1.1) NEW SOUND's engine (1.4: KNOB 1 on its screen) */
 {
     uint32_t e = lnp_new_eng();
@@ -1656,53 +1560,8 @@ UI_SMALL static void lnp_new_step(int32_t s)            /* (1.1) NEW SOUND's eng
         while (ENG_HIDDEN(e));
     lnp_new_e = (uint8_t)e;
 }
-UI_SMALL static int lnp_ua_knob(uint32_t slot, int32_t steps)   /* 1: done here */
-{
-    if (lnp_usub_on()) {                                 /* (1.4) SEND TO: KNOB 1 where; NEW: KNOB 1 the engine */
-        if (slot == 0u && steps && !lnp_act_run) {
-            if (lnp_usub == 1u)
-                lnp_ldst_knob(steps);
-            else
-                lnp_new_step(steps);
-        }
-        ui.force = 1;
-        return 1;
-    }
-    if ((slot == 1u || slot == 2u) && !lnp_act_run) {    /* (1.4, Jim) KNOB 2 the kind, KNOB 3 the engine */
-        if (steps)
-            lnp_u_filter(slot, steps);
-        return 1;
-    }
-    if (slot == 0u) {                                    /* KNOB 1: the slots shown, the one it lands on heard */
-        uint32_t k = lnp_u_walk(ui.uslot, steps ? accel(EN_K1, steps, (int32_t)UP_SLOTS) : 0);
-        ui.arm = 0;
-        ui.force = 1;
-        if (is_drum(TSEL)) {
-            ui.uslot = (uint16_t)k;
-            return 1;
-        }
-        if (!lnp_ua_on) {
-            lnp_snd_from(&lnp_ua, song.sel);
-            lnp_ua_on = 1, lnp_ua_t = (uint8_t)song.sel, lnp_ua_song = (uint8_t)lnp_cur, lnp_ua_scn = lnp_scene;
-        }
-        ui.uslot = (uint16_t)k;
-        if (up_load(ui.uslot))
-            lnp_sound_put(TSEL, P_COUNT, &lnp_ua, 0);
-        return 1;
-    }
-    if (is_drum(TSEL))
-        return 0;
-    if (slot <= 3u && steps > 0 && ui.arm == 0xE0u + slot) {   /* (the second detent: it acts now) */
-        if (slot == 1u)
-            lnp_ua_on = 0;                               /* LOAD: kept */
-        else
-            lnp_ua_back();                               /* ERASE, SAVE: on the sound it had */
-    }
-    return 0;
-}
 UI_SMALL static void lnp_u_new(uint32_t k, uint32_t e)  /* (1.1) NEW SOUND in slot k: engine e's INIT, then EDIT */
 {
-    lnp_ua_on = 0;
     set_engine_of(TSEL, e);
     apply_preset_to(TSEL, eng_init_pi(e));
     lnp_uedit = (uint16_t)(k + 1u), open_family(FAM_EDIT);
@@ -1755,87 +1614,7 @@ UI_SMALL static void lnp_urn_knob(uint32_t slot, int32_t steps)
         lnp_urn_nm[lnp_urn_pos] = lnp_char_step(lnp_urn_nm[lnp_urn_pos], steps);
     ui.force = 1;
 }
-/* (1.4, Jim 2026-12-13) USER: each row the kind, the name and, at the right, the engine (as PRESETS); the slots the
- * filters show; the one the track plays marked at the left. NAME and NEW their screens (SEND TO: lnp_lib_box) */
 UI_SMALL static void lnp_urn_graph(void);
-UI_SMALL static void lnp_user_graph(void)
-{
-    uint32_t r, m, k, i, first, row;
-    if (lnp_urn_on()) {
-        lnp_urn_graph();
-        return;
-    }
-    if (lnp_usub_on() == 2u) {                           /* NEW: the engine, KNOB 1 */
-        char t[5];
-        up_slot_label(t, ui.uslot);
-        cv_text(14, 6, &FONT_S, "NEW SOUND IN", C_DIM);
-        cv_text(130, 6, &FONT_S, t, C_HI);
-        lnp_big(36, ENGINES[lnp_new_eng()]->name, C_WHITE, 1, 1);
-        cv_text(120 - (int32_t)text_w(&FONT_S, "SAVE: NEW   HOME: BACK") / 2, 96, &FONT_S, lnp_bw("SAVE: NEW   HOME: BACK"),
-                C_GRAY);
-        return;
-    }
-    m = lnp_u_count(&r);
-    if (!lnp_u_ok(ui.uslot)) {
-        cv_text(14, 55, &FONT_S, "NO SOUND OF THESE", C_DIM);
-        return;
-    }
-    first = r > 3u ? r - 3u : 0u;
-    if (m > 7u && first > m - 7u)
-        first = m - 7u;
-    for (k = ui.uslot, i = r; i > first; i--)
-        k = lnp_u_next(k, -1);
-    for (row = 0; row < 7u && k < UP_SLOTS; row++, k = lnp_u_next(k, 1)) {
-        int32_t y = 4 + (int32_t)row * 17;
-        int used = up_used(k), sel = k == ui.uslot;
-        const up_crec_t *c = up_crec(k);
-        char nm[13];
-        if (used)
-            up_name(k, nm);
-        else
-            str_cpy(nm, "EMPTY", sizeof nm);
-        lnp_row(y, used ? lnp_u_kind(c->kind) : "", nm, sel, used ? C_HI : C_DIM, 0, 0);
-        if (used) {
-            const char *en = N_ENGNAME[c->engine % NENGINES];
-            cv_text(236 - (int32_t)text_w(&FONT_S, en), y, &FONT_S, en, sel ? C_BLACK : C_DIM);
-        }
-        if (user_of(TSEL) == k)                          /* (the track's sound) */
-            cv_rect(5, y + 6, 3, 3, sel ? C_BLACK : C_WHITE);
-    }
-}
-UI_SMALL static void lnp_urn_cols(void);
-UI_SMALL static void lnp_user_cols(void)                 /* KNOB 1 the slot (k of n when filtered), 2 the kind, 3 the engine */
-{
-    char v[8], lb[12];
-    uint32_t r, m;
-    if (lnp_urn_on()) {
-        lnp_urn_cols();
-        return;
-    }
-    if (lnp_usub_on() == 1u) {
-        lnp_lib_col();
-    } else if (lnp_usub_on() == 2u) {
-        const char *en = ENGINES[lnp_new_eng()]->name;
-        draw_column(0, "ENGINE", en, "", VAL(0u), -1, engine_icon(en));
-    }
-    if (lnp_usub_on()) {
-        draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
-        draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
-        return;
-    }
-    if (lnp_uf_k || lnp_uf_e) {                          /* (filtered: its place among the slots shown) */
-        m = lnp_u_count(&r);
-        fmt_int(lb, (int32_t)r + 1);
-        str_cpy(lb + str_len(lb), "/", 2);
-        fmt_int(lb + str_len(lb), (int32_t)m);
-        up_slot_label(v, ui.uslot);
-        draw_column(0, lb, v, "", VAL(0u), (int32_t)r * 1000 / (int32_t)(m > 1u ? m - 1u : 1u), ICON_AUTO);
-    }
-    draw_column(1, "TYPE", lnp_uf_k ? (lnp_uf_k == 1u ? "----" : BANK_KIND[lnp_uf_k - 2u]) : "ALL", "",
-                lnp_uf_k ? VAL(1u) : C_DIM, -1, ICON_AUTO);
-    draw_column(2, "ENGINE", lnp_uf_e ? ENGINES[lnp_uf_e - 1u]->name : "ALL", "", lnp_uf_e ? VAL(2u) : C_DIM, -1,
-                lnp_uf_e ? engine_icon(ENGINES[lnp_uf_e - 1u]->name) : ICON_AUTO);
-}
 UI_SMALL static void lnp_urn_graph(void)                 /* the name, as NAME draws a song's */
 {
     char t[5];
@@ -1863,11 +1642,409 @@ UI_SMALL static void lnp_urn_cols(void)
         str_cpy(c, "SPC", sizeof c);
     draw_column(2, "CHAR", c, "", VAL(2u), -1, ICON_AUTO);
 }
+static void lnp_open_graph(uint32_t g);
+UI_SMALL static const lnp_acts_t *lnp_acts(void);
+UI_SMALL static void lnp_urn_cols(void);
+/* (1.4.1, Jim 2026-12-13; UX Expert's BROWSE) LIBRARY and USER as one page: the favourites first, then the user's own
+ * sounds, then the factory's. KNOB 1 walks it, the row heard at once on the track (no audition apart); KNOB 2 TYPE (ALL,
+ * FAV, USER, BASS .. FX, ---- the own ones of no kind), KNOB 3 the engine, both at once; KNOB 4 what SAVE does with the
+ * row: USE (SEND TO), FAV, and on an own sound EDIT SAVE NAME ERASE. A row is its place v: 0 the NEW row (TYPE USER),
+ * 1 + n favourite n, LNP_BO + k user slot k, LNP_BF + p the factory list's place p (ui.c bank_list) */
+#define LNP_BO (1u + FAV_N)
+#define LNP_BF (LNP_BO + UP_SLOTS)
+#define LNP_BN (LNP_BF + NBANK)
+#define LNP_BNONE 0xFFFFu
+static uint16_t lnp_bsel = LNP_BN, lnp_bnew;             /* the row selected; a NEW sound edited, not saved: its slot + 1 */
+static uint8_t lnp_bkeep;                                /* BROWSE opened back from EDIT: placed already */
+static uint16_t lnp_bfb[FAV_N];                          /* the favourites as fav_list has them: 0x8000 | user slot, or */
+static uint32_t lnp_bnf;                                 /* the factory list's place */
+UI_SMALL static void lnp_bprep(void)
+{
+    uint32_t i, f;
+    if (!bank_ready)
+        bank_resolve();
+    for (i = lnp_bnf = 0; i < FAV_N; i++) {
+        f = fav[i];
+        if (f == FAV_NONE)
+            continue;
+        if (f & FAV_USER) {
+            if (up_used(f & 0x7FFFu))
+                lnp_bfb[lnp_bnf++] = (uint16_t)(0x8000u | (f & 0x7FFFu));
+        } else if (f < NBANK && bank_pos[f] != BANK_NONE) {
+            lnp_bfb[lnp_bnf++] = bank_pos[f];
+        }
+    }
+}
+UI_SMALL static uint32_t lnp_bsid(uint32_t v)            /* row v's sound: 0x8000 | slot, the factory place; NEW: none */
+{
+    return !v || v >= LNP_BN ? LNP_BNONE : v < LNP_BO ? lnp_bfb[(v - 1u) % FAV_N] : v < LNP_BF ? 0x8000u | (v - LNP_BO)
+                                                                                               : v - LNP_BF;
+}
+UI_SMALL static uint32_t lnp_beng(uint32_t s)
+{
+    return s & 0x8000u ? up_crec(s & 0x7FFFu)->engine : BANK[bank_list[s % NBANK]].e;
+}
+UI_SMALL static int lnp_bok(uint32_t v)                  /* row v shown (TYPE, ENGINE) */
+{
+    uint32_t t = lnp_btype, kd;
+    if (!v)
+        return t == 2u;
+    if (v < LNP_BO) {
+        if (t > 1u || v - 1u >= lnp_bnf)
+            return 0;
+    } else if (v < LNP_BF) {
+        if (t == 1u || !up_used(v - LNP_BO))
+            return 0;
+        kd = up_crec(v - LNP_BO)->kind;
+        if (t >= 3u && kd != (t == 11u ? 0u : t - 2u))
+            return 0;
+    } else if (v >= LNP_BN || v - LNP_BF >= bank_n || (t && (t < 3u || t > 10u || BANK[bank_list[v - LNP_BF]].kind != t - 3u))) {
+        return 0;
+    }
+    return !lnp_lib_eng || lnp_beng(lnp_bsid(v)) == lnp_lib_eng - 1u;
+}
+UI_SMALL static uint32_t lnp_bnext(int32_t v, int32_t d) /* the next row shown after v, d +-1 (v -1: the first); LNP_BN none */
+{
+    for (v += d; v >= 0 && v < (int32_t)LNP_BN; v += d)
+        if (lnp_bok((uint32_t)v))
+            return (uint32_t)v;
+    return LNP_BN;
+}
+UI_SMALL static uint32_t lnp_bcount(uint32_t *rank)      /* the rows shown; *rank: the selected one's place */
+{
+    uint32_t v, n = 0;
+    *rank = 0;
+    for (v = 0; v < LNP_BN; v++)
+        if (lnp_bok(v))
+            *rank += v < lnp_bsel, n++;
+    return n;
+}
+UI_SMALL static uint32_t lnp_btsid(void)                 /* the track's sound, as lnp_bsid; none: the drum track */
+{
+    uint32_t i, u = user_of(TSEL), s = LNP_BNONE;
+    if (is_drum(TSEL))
+        return s;
+    if (u < UP_SLOTS)
+        return 0x8000u | u;
+    for (i = 0; i < bank_n; i++)                         /* (as base_pos) */
+        if (BANK[bank_list[i]].e == TSEL->eng_req && bank_pi[bank_list[i]] == TSEL->preset)
+            s = i;
+    return s;
+}
+UI_SMALL static uint32_t lnp_btv(void)                   /* the row of the track's sound shown (the favourite it came from
+                                                          * first); LNP_BN: none */
+{
+    uint32_t s = lnp_btsid(), v, n;
+    if (s == LNP_BNONE)
+        return LNP_BN;
+    if (fav_at >= 0 && (uint32_t)fav_at < lnp_bnf && lnp_bfb[fav_at] == s && lnp_bok(1u + (uint32_t)fav_at))
+        return 1u + (uint32_t)fav_at;
+    v = s & 0x8000u ? LNP_BO + (s & 0x7FFFu) : LNP_BF + s;
+    for (n = 0; !lnp_bok(v) && n < lnp_bnf; n++)
+        if (lnp_bfb[n] == s)
+            v = 1u + n;
+    return lnp_bok(v) ? v : LNP_BN;
+}
+UI_SMALL static void lnp_bgo(uint32_t v, int load)       /* row v selected; heard (load), if the track has not it already */
+{
+    const lnp_acts_t *t;
+    lnp_bsel = (uint16_t)v;
+    if (load && v && v < LNP_BN && !is_drum(TSEL) && lnp_btsid() != lnp_bsid(v)) {
+        if (v < LNP_BO) {
+            preset_go(v - 1u);
+        } else if (v < LNP_BF) {
+            fav_at = -1;
+            up_load(v - LNP_BO);
+        } else {
+            preset_go(lnp_bnf + v - LNP_BF);
+        }
+    } else if (v && v < LNP_BN) {
+        fav_at = (int8_t)(v < LNP_BO ? (int32_t)v - 1 : -1);
+    }
+    lnp_lib_pos = (uint16_t)(v + 1u), lnp_lib_trk = (uint8_t)song.sel, lnp_lib_song = (uint8_t)lnp_cur;   /* (back on
+                                                          * BROWSE: here again, lnp_brw_poll) */
+    ui.arm = 0;
+    ui.force = 1;
+    if ((t = lnp_acts()) != 0 && lnp_act >= t->n)        /* (another kind of row: its first action) */
+        lnp_act = 0;
+}
+UI_SMALL static void lnp_bfix(int first)                 /* the row selected no longer shown (a filter, ERASE, NAME's kind,
+                                                          * FAV): the first one (a filter) or the nearest, heard */
+{
+    uint32_t v = lnp_bsel;
+    if (v < LNP_BN && lnp_bok(v))
+        return;
+    if (first || v >= LNP_BN)
+        v = lnp_bnext(-1, 1);
+    else if ((v = lnp_bnext((int32_t)lnp_bsel, 1)) >= LNP_BN)
+        v = lnp_bnext((int32_t)lnp_bsel, -1);
+    if (v < LNP_BN)
+        lnp_bgo(v, 1);
+    else
+        lnp_bsel = LNP_BN;
+}
+UI_SMALL static void lnp_brw_poll(void)                  /* (lnp_poll) BROWSE entered: where it was left for this track and
+                                                          * song (heard again), else on the track's sound */
+{
+    static uint8_t was, wtrk;
+    uint32_t in = !ui.home && !ui.menu && !lnp_stage && cur_page()->graph == GR_BROWSE, v;
+    if (in) {
+        lnp_bprep();
+        if ((!was || wtrk != song.sel) && !lnp_bkeep) {
+            lnp_bnew = 0;
+            lnp_ldest = 0xFFFFu;                         /* (1.2.3, Jim 2026-12-12: TO on the song's sound) */
+            v = lnp_lib_pos - 1u;                        /* (the NEW row: not again, the track's sound) */
+            if (lnp_lib_pos < 2u || lnp_lib_trk != song.sel || lnp_lib_song != lnp_cur || v >= LNP_BN || !lnp_bok(v)) {
+                if ((v = lnp_btv()) >= LNP_BN && !is_drum(TSEL)) {
+                    lnp_btype = 0, lnp_lib_eng = 0;      /* (the track's sound not shown: every sound) */
+                    v = lnp_btv();
+                }
+            }
+            if (v < LNP_BN)
+                lnp_bgo(v, 1);
+            else
+                lnp_bsel = (uint16_t)lnp_bnext(-1, 1);   /* (a sound the list has not, the drum track: nothing heard) */
+        }
+        lnp_bkeep = 0;
+        lnp_bfix(0);
+        if (lnp_set.rsv[2] & LNP_R2_ALLS) {              /* (1.2.3) opened: STAGE's line to it, gone for good (written */
+            lnp_set.rsv[2] &= (uint8_t)~LNP_R2_ALLS;     /* when stopped, as any set change) */
+            lnp_set_touch();
+        }
+    }
+    was = (uint8_t)in, wtrk = (uint8_t)song.sel;
+}
+UI_SMALL static void lnp_brw_back(uint32_t k)            /* (HOME from EDIT, opened by BROWSE) back on its row, KNOB 4 on
+                                                          * SAVE; a NEW sound not saved yet: the NEW row, SAVE puts it in k */
+{
+    lnp_open_graph(GR_BROWSE);
+    lnp_bprep();
+    lnp_bkeep = 1;
+    lnp_act_pg = (uint8_t)ui.page;
+    if (up_used(k)) {
+        if (!lnp_bok(LNP_BO + k))
+            lnp_btype = 0, lnp_lib_eng = 0;
+        lnp_bgo(LNP_BO + k, 0);
+        lnp_act = 3;
+    } else {
+        lnp_btype = 2, lnp_bnew = (uint16_t)(k + 1u);
+        lnp_bgo(0, 0);
+        lnp_act = 0;
+    }
+}
+UI_SMALL static void lnp_brw_new(void)                   /* NEW: in the first free slot, the engine filter's (else its
+                                                          * screen, KNOB 1 the engine); its INIT, then EDIT */
+{
+    uint32_t k = lnp_ufree();
+    if (is_drum(TSEL)) {
+        ui_message("DRUM TRACK: NO SOUND");
+    } else if (k >= UP_SLOTS) {
+        ui_message("USER FULL");
+    } else {
+        lnp_bnew = 0;
+        if (lnp_lib_eng)
+            lnp_u_new(k, lnp_lib_eng - 1u);
+        else
+            lnp_new_e = 0xFFu, ui.uslot = (uint16_t)k, lnp_usub = 2, lnp_usub_pg = (uint8_t)ui.page, lnp_act = 0;
+    }
+}
+UI_SMALL static void lnp_brw_act(uint32_t a)             /* SAVE on BROWSE: KNOB 4's action on the row */
+{
+    uint32_t s = lnp_bsid(lnp_bsel), k = s & 0x7FFFu, v;
+    char b[16];
+    if (a == LA_USE) {                                   /* the track's sound (the row's), SEND TO */
+        lnp_usub = 1, lnp_usub_pg = (uint8_t)ui.page, lnp_lconf = 0, lnp_act = 0;
+    } else if (a == LA_FAV) {
+        fav_toggle(!fav_has(fav_key()));
+        lnp_bprep();                                     /* (the favourites moved: the row of the sound, or the nearest) */
+        if ((v = lnp_btv()) >= LNP_BN && !lnp_bok(v = lnp_bsel) && (v = lnp_bnext((int32_t)lnp_bsel, -1)) >= LNP_BN)
+            v = lnp_bnext(-1, 1);
+        if (v < LNP_BN)
+            lnp_bgo(v, 1);
+    } else if (a == LA_NEW) {
+        lnp_brw_new();
+    } else if (a == LA_SAVE && !lnp_bsel) {              /* the NEW sound edited: into its slot (free: once) */
+        k = lnp_bnew - 1u;
+        if (!lnp_bnew || (up_used(k) && (k = lnp_ufree()) >= UP_SLOTS)) {
+            ui_message(lnp_bnew ? "USER FULL" : "NOTHING TO SAVE");
+            return;
+        }
+        up_ui(2u, k);
+        if (up_used(k)) {
+            lnp_bnew = 0, lnp_btype = 2;
+            if (!lnp_bok(LNP_BO + k))
+                lnp_lib_eng = 0;
+            lnp_bgo(LNP_BO + k, 0);
+            lnp_act = 0;
+        }
+    } else if (!(s & 0x8000u) || s == LNP_BNONE) {
+        return;
+    } else if (a == LA_EDIT) {                           /* (0.9.2, Jim) the sound's EDIT pages; HOME back here, on SAVE */
+        if (is_drum(TSEL))
+            ui_message("DRUM TRACK: NO SOUND");
+        else if (user_of(TSEL) == k || !up_load(k))
+            lnp_uedit = (uint16_t)(k + 1u), open_family(FAM_EDIT);
+    } else if (a == LA_NAME) {
+        lnp_urn_start(k);
+    } else {                                             /* SAVE (the track's sound over it), ERASE: SAVE twice */
+        str_cpy(b, a == LA_SAVE ? "SAVE " : "ERASE ", sizeof b);
+        up_slot_label(b + str_len(b), k);
+        if (lnp_armed(a == LA_SAVE ? 0xDDu : 0xD5u, b)) {
+            up_ui(a == LA_SAVE ? 2u : 1u, k);
+            lnp_act = 0;
+        }
+    }
+}
+UI_SMALL static void lnp_brw_knob(uint32_t k, int32_t s)  /* (lnp_ui.c lnp_on_knob) */
+{
+    uint32_t v, m;
+    int32_t d = s > 0 ? 1 : -1;
+    if (k == 3u) {
+        lnp_act_knob(3, s);
+    } else if (lnp_urn_on()) {
+        lnp_urn_knob(k, s);
+    } else if (lnp_usub_on()) {                          /* SEND TO: KNOB 1 where; NEW: KNOB 1 the engine */
+        if (k == 0u && s)
+            lnp_usub == 1u ? lnp_ldst_knob(s) : lnp_new_step(s);
+    } else if (k == 0u && s && lnp_bsel < LNP_BN) {      /* the rows shown, the one it lands on heard */
+        for (v = lnp_bsel, s = accel(EN_K1, s, 300); s; s -= d) {
+            if ((m = lnp_bnext((int32_t)v, d)) >= LNP_BN)
+                break;
+            v = m;
+        }
+        if (v != lnp_bsel)
+            lnp_bgo(v, 1);
+    } else if (k == 1u && s) {                           /* TYPE: ALL FAV USER BASS .. FX ---- */
+        lnp_btype = (uint8_t)(((int32_t)lnp_btype + s % 12 + 12) % 12);
+        lnp_bfix(1);
+    } else if (k == 2u && s) {                           /* the engine: ALL, ANALOG .. (not a retired one, 1.1) */
+        for (; s; s -= d)
+            do
+                lnp_lib_eng = (uint8_t)(((int32_t)lnp_lib_eng + d + NENGINES + 1) % (NENGINES + 1));
+            while (lnp_lib_eng && ENG_HIDDEN(lnp_lib_eng - 1u));
+        lnp_bfix(1);
+    }
+    ui.force = 1;
+}
+UI_SMALL static uint32_t lnp_brw_g(void)                 /* BROWSE's actions (lnp_acts): the row's kind, or its screens */
+{
+    uint32_t s = lnp_bsid(lnp_bsel);
+    if (lnp_urn_on())
+        return GR_UNAME;
+    if (lnp_usub_on())
+        return lnp_usub == 1u ? GR_USEND : GR_UNEW;
+    if (!lnp_bsel)
+        return lnp_bnew ? GR_BRWP : GR_BRWN;
+    return s != LNP_BNONE && (s & 0x8000u) ? GR_BRWU : GR_BRWF;
+}
+static void lnp_graph_browse(void)                       /* the rows: the kind (FAV), the name, the engine at the right;
+                                                          * own ones bright, the factory's amber; the track's marked */
+{
+    uint32_t r, m, v, i, first, row, ts = lnp_btsid();
+    if (lnp_urn_on()) {
+        lnp_urn_graph();
+        return;
+    }
+    if (lnp_usub_on() == 2u) {                           /* NEW: the engine, KNOB 1 */
+        char t[5];
+        up_slot_label(t, ui.uslot);
+        cv_text(14, 6, &FONT_S, "NEW SOUND IN", C_DIM);
+        cv_text(130, 6, &FONT_S, t, C_HI);
+        lnp_big(36, ENGINES[lnp_new_eng()]->name, C_WHITE, 1, 1);
+        cv_text(120 - (int32_t)text_w(&FONT_S, "SAVE: NEW   HOME: BACK") / 2, 96, &FONT_S, lnp_bw("SAVE: NEW   HOME: BACK"),
+                C_GRAY);
+        return;
+    }
+    lnp_bprep();
+    m = lnp_bcount(&r);
+    if (lnp_bsel >= LNP_BN || !lnp_bok(lnp_bsel)) {
+        cv_text(14, 55, &FONT_S, "NO SOUND OF THESE", C_DIM);
+        return;
+    }
+    first = r > 3u ? r - 3u : 0u;
+    if (m > 7u && first > m - 7u)
+        first = m - 7u;
+    for (v = lnp_bsel, i = r; i > first; i--)
+        v = lnp_bnext((int32_t)v, -1);
+    for (row = 0; row < 7u && v < LNP_BN; row++, v = lnp_bnext((int32_t)v, 1)) {
+        int32_t y = 4 + (int32_t)row * 17;
+        uint32_t s = lnp_bsid(v), sel = v == lnp_bsel, b;
+        char tag[5], nm[16];
+        const char *en;
+        if (!v) {
+            const char *t = lnp_bnew ? "+ NEW SOUND, EDITED" : "+ NEW SOUND";
+            if (sel)
+                cv_rect(0, y - 1, 240, 17, C_AMB);
+            cv_text(120 - (int32_t)text_w(&FONT_S, t) / 2, y, &FONT_S, t, sel ? C_BLACK : C_HI);
+            continue;
+        }
+        if (s & 0x8000u) {
+            up_name(s & 0x7FFFu, nm);
+            str_cpy(tag, lnp_u_kind(up_crec(s & 0x7FFFu)->kind), sizeof tag);
+        } else {
+            b = bank_list[s % NBANK];
+            str_cpy(nm, ENGINES[BANK[b].e]->presets[bank_pi[b]].name, 13);
+            str_cpy(tag, BANK_KIND[BANK[b].kind], sizeof tag);
+        }
+        if (v < LNP_BO)
+            str_cpy(tag, "FAV", sizeof tag);
+        lnp_row(y, tag, nm, (int)sel, s & 0x8000u ? C_HI : C_AMB, 0, 0);
+        en = N_ENGNAME[lnp_beng(s) % NENGINES];
+        cv_text(236 - (int32_t)text_w(&FONT_S, en), y, &FONT_S, en, sel ? C_BLACK : C_DIM);
+        if (s == ts)                                     /* (the track's sound) */
+            cv_rect(5, y + 6, 3, 3, sel ? C_BLACK : C_WHITE);
+    }
+}
+UI_SMALL static void lnp_brw_cols(void)                  /* KNOB 1 the row (OF n; k/n filtered), 2 TYPE, 3 ENGINE, 4 its action */
+{
+    static const char *const TY[3] = {"ALL", "FAV", "USER"};
+    char v[8], lb[12];
+    uint32_t r, m, s;
+    lnp_act_cols(3);
+    if (lnp_urn_on()) {
+        lnp_urn_cols();
+        return;
+    }
+    if (lnp_usub_on()) {
+        if (lnp_usub == 1u) {
+            lnp_lib_col();
+        } else {
+            const char *en = ENGINES[lnp_new_eng()]->name;
+            draw_column(0, "ENGINE", en, "", VAL(0u), -1, engine_icon(en));
+        }
+        draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
+        draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
+        return;
+    }
+    lnp_bprep();
+    m = lnp_bcount(&r);
+    s = lnp_bsid(lnp_bsel);
+    if (lnp_btype || lnp_lib_eng) {
+        fmt_int(lb, (int32_t)(m ? r + 1u : 0u));
+        str_cpy(lb + str_len(lb), "/", 2);
+        fmt_int(lb + str_len(lb), (int32_t)m);
+    } else {
+        str_cpy(lb, "OF ", sizeof lb);                   /* (0.9: "157 /158" did not fit: "OF 158" over it) */
+        fmt_int(lb + 3, (int32_t)m);
+    }
+    if (!m)
+        str_cpy(v, "--", sizeof v);
+    else if (!lnp_bsel)
+        str_cpy(v, "NEW", sizeof v);
+    else if (s != LNP_BNONE && (s & 0x8000u))
+        up_slot_label(v, s & 0x7FFFu);
+    else
+        fmt_int(v, (int32_t)r + 1);
+    draw_column(0, lb, v, "", VAL(0u), m > 1u ? (int32_t)(r * 1000u / (m - 1u)) : -1, ICON_NONE);
+    draw_column(1, "TYPE", lnp_btype < 3u ? TY[lnp_btype] : lnp_btype == 11u ? "----" : BANK_KIND[lnp_btype - 3u], "",
+                lnp_btype ? VAL(1u) : C_DIM, -1, ICON_AUTO);
+    draw_column(2, "ENGINE", lnp_lib_eng ? ENGINES[lnp_lib_eng - 1u]->name : "ALL", "", lnp_lib_eng ? VAL(2u) : C_DIM, -1,
+                lnp_lib_eng ? engine_icon(ENGINES[lnp_lib_eng - 1u]->name) : ICON_AUTO);
+}
 UI_SMALL static const lnp_acts_t *lnp_acts(void)          /* the page's actions (0: none) */
 {
     const page_t *pg = cur_page();
-    uint32_t g = pg->fam == FAM_SAVE && pg->graph == GR_NONE ? GR_TOOLS : pg->graph == GR_USER && lnp_urn_on() ? GR_UNAME
-                 : pg->graph == GR_USER && lnp_usub_on() ? (lnp_usub == 1u ? GR_USEND : GR_UNEW) : pg->graph, i;
+    uint32_t g = pg->fam == FAM_SAVE && pg->graph == GR_NONE ? GR_TOOLS : pg->graph == GR_BROWSE ? lnp_brw_g() : pg->graph, i;
     if (LNP_SEQ_UI || ui.home || lnp_stage || ui.menu)
         return 0;
     if (lnp_act_pg != ui.page)                           /* (another page: its first action) */
@@ -1902,7 +2079,6 @@ UI_SMALL static void lnp_act_cols(uint32_t from)        /* KNOB 4: ACTION; the k
         if ((t->dead >> c) & 1u)
             draw_column(c, "", "", "", C_DIM, -1, ICON_AUTO);
     draw_column(3, "SAVE", LNP_SEQ_UI ? "" : t->g == GR_LPED && lnp_plearn ? "PRESS"
-                : t->g == GR_USER && (t->a[lnp_act % t->n] >> 3) == LA_EDIT && !up_used(ui.uslot) ? "NEW"   /* (1.1) */
                 : LNP_AN[t->a[lnp_act % t->n] >> 3],
                 "", VAL(3u), -1, ICON_AUTO);
 }
@@ -1989,12 +2165,8 @@ UI_SMALL static int lnp_act_do(void)
         ui.force = 1;
         return 1;
     }
-    if (t->g == GR_USER && (a >> 3) == LA_TO) {         /* (1.4, Jim) USER's TO: its own screen, SEND TO */
-        if (!up_used(ui.uslot)) {
-            ui_message("EMPTY SLOT");
-            return 1;
-        }
-        lnp_usub = 1, lnp_usub_pg = (uint8_t)ui.page, lnp_lconf = 0, lnp_act = 0;
+    if (t->g >= GR_BRWP && t->g <= GR_BRWF) {           /* (1.4.1) BROWSE: lnp_brw_act */
+        lnp_brw_act(a >> 3);
         ui.force = 1;
         return 1;
     }
@@ -2013,26 +2185,6 @@ UI_SMALL static int lnp_act_do(void)
     if (t->g == GR_UNEW) {                               /* (1.4) NEW: SAVE starts it */
         lnp_usub = 0, lnp_act = 0;
         lnp_u_new(ui.uslot, lnp_new_eng());
-        return 1;
-    }
-    if ((a >> 3) == LA_NAME) {
-        lnp_urn_start(ui.uslot);
-        ui.force = 1;
-        return 1;
-    }
-    if ((a >> 3) == LA_EDIT) {                           /* (0.9.2, Jim) USER's EDIT: the slot on the track (loaded, if
-                                                          * it is not there), its EDIT pages; HOME back here on SAVE */
-        k = ui.uslot;
-        lnp_ua_on = 0;                                   /* (1.1: the slot played is the one edited) */
-        if (user_of(TSEL) == k || !up_load(k)) {
-            lnp_uedit = (uint16_t)(k + 1u), open_family(FAM_EDIT);
-        } else if (!up_used(k) && !is_drum(TSEL)) {     /* (1.1, Jim) NEW SOUND: the engine's INIT, then EDIT; 1.4: the */
-            if (lnp_uf_e)                                /* engine filter's, else its own screen (KNOB 1 the engine) */
-                lnp_u_new(k, lnp_uf_e - 1u);
-            else
-                lnp_new_e = 0xFFu, lnp_usub = 2, lnp_usub_pg = (uint8_t)ui.page, lnp_act = 0, ui.force = 1;
-        } else
-            ui_message(up_used(k) ? "DRUM TRACK: NO SOUND" : "EMPTY SLOT");
         return 1;
     }
     lnp_act_run = 1;
@@ -2319,93 +2471,16 @@ UI_SMALL static int lnp_ldst_txt(char *v)
     v[j] = 0;
     return lnp_snd_kind(lnp_song(n / LNP_SNDS), n % LNP_SNDS) != LNP_SND_EMPTY;
 }
-/* (1.0, Jim 2026-12-09) LIBRARY: each row the kind, the name and, at the right, the engine; KNOB 2 a filter, ALL or one
- * engine (its factory sounds and its user ones, the favourites only under ALL); KNOB 1 and PRESETS walk what it shows */
-UI_SMALL static uint32_t lnp_lib_e(uint32_t n)           /* list index n's engine */
-{
-    uint32_t k, e = preset_at(n, &k);
-    return e == NENGINES ? up_crec(k)->engine : e;
-}
-UI_SMALL static int lnp_lib_ok(uint32_t n, uint32_t nf)  /* n shown under the filter (nf: the favourites first) */
-{
-    return !lnp_lib_eng || (n >= nf && lnp_lib_e(n) == lnp_lib_eng - 1u);
-}
-UI_SMALL static uint32_t lnp_lib_next(uint32_t n, int32_t d, uint32_t total, uint32_t nf)   /* the next shown, d +-1 */
-{
-    uint32_t i;
-    for (i = 0; i < total; i++) {
-        n = (n + total + (uint32_t)d) % total;
-        if (lnp_lib_ok(n, nf))
-            return n;
-    }
-    return total;                                        /* (none) */
-}
-static void lnp_lib_walk(int32_t s)
-{
-    uint32_t total, n = preset_pos(&total), b[FAV_N], nf = fav_list(b), m;
-    if (!total || is_drum(TSEL))
-        return;
-    while (s) {
-        m = lnp_lib_next(n, s > 0 ? 1 : -1, total, nf);
-        if (m >= total)
-            return;
-        n = m, s += s > 0 ? -1 : 1;
-    }
-    preset_go(n);
-    lnp_lib_pos = (uint16_t)(n + 1u), lnp_lib_trk = (uint8_t)song.sel, lnp_lib_song = (uint8_t)lnp_cur;   /* (back on
-                                                         * LIBRARY: here again, lnp_poll) */
-}
-static void lnp_lib_filter(int32_t s)           /* KNOB 2: ALL, ANALOG .. NOISE; a sound of it, heard at once */
-{
-    uint32_t total, n = preset_pos(&total), b[FAV_N], nf = fav_list(b);
-    for (; s; s += s < 0 ? 1 : -1)                     /* a detent a step, over a retired engine (1.1) */
-        do
-            lnp_lib_eng = (uint8_t)(((int32_t)lnp_lib_eng + (s < 0 ? -1 : 1) + NENGINES + 1) % (NENGINES + 1));
-        while (lnp_lib_eng && ENG_HIDDEN(lnp_lib_eng - 1u));
-    if (total && !lnp_lib_ok(n, nf))
-        lnp_lib_walk(1);
-    ui.force = 1;
-}
-static void lnp_graph_browse(void)
-{
-    uint32_t total, cur = preset_pos(&total), b[FAV_N], nf = fav_list(b), e, k, n, m = 0, i, up, dn;
-    int32_t row;
-    if (!total)
-        return;
-    for (n = 0; n < total; n++)                          /* (fewer than 7 shown: each once, the rest above/below) */
-        m += (uint32_t)lnp_lib_ok(n, nf);
-    m = m ? m - 1u : 0u;
-    up = m / 2u < 3u ? m / 2u : 3u;
-    dn = m - up < 3u ? m - up : 3u;
-    for (row = -(int32_t)up; row <= (int32_t)dn; row++) {
-        int32_t y = 4 + (3 + row) * 17;
-        char tag[5], nm[13];
-        const char *en;
-        for (n = cur, i = (uint32_t)(row < 0 ? -row : row); i; i--)
-            n = lnp_lib_next(n, row < 0 ? -1 : 1, total, nf);
-        e = preset_at(n, &k);
-        if (e == NENGINES) {
-            up_slot_label(tag, k);
-            up_name(k, nm);
-        } else {
-            str_cpy(tag, preset_kind(n), sizeof tag);
-            str_cpy(nm, ENGINES[e]->presets[k].name, sizeof nm);
-        }
-        lnp_row(y, tag, nm, !row, C_GRAY, 0, 0);
-        en = N_ENGNAME[lnp_lib_e(n) % NENGINES];
-        cv_text(236 - (int32_t)text_w(&FONT_S, en), y, &FONT_S, en, !row ? C_BLACK : C_DIM);
-    }
-}
 UI_SMALL static void lnp_lib_col(void)
 {
     char v[8];
     int on = lnp_ldst_txt(v);                            /* (1.1: taken bright, free dim) */
-    draw_column(cur_page()->graph == GR_USER ? 0 : 3, "TO", v, "", on ? VAL(3u) : C_DIM, -1, ICON_AUTO);   /* (1.4: SEND TO's K1) */
+    draw_column(0, "TO", v, "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);   /* (1.4: SEND TO's KNOB 1) */
 }
 UI_SMALL static void lnp_ldst_knob(int32_t s)
 {
     uint32_t was = lnp_ldst(), k = lnp_ufree(), g;
-    int32_t n = (int32_t)was, d = s > 0 ? 1 : -1, a = accel(EN_K1 + (cur_page()->graph == GR_USER ? 0u : 3u), s, 1000);
+    int32_t n = (int32_t)was, d = s > 0 ? 1 : -1, a = accel(EN_K1, s, 1000);
     if (a != s && n < (int32_t)LNP_LDST_USER + (d < 0)) {   /* (1.2.3, Jim 2026-12-12) turned fast: a song at a time (its
                                                          * sound 1), then USER; in USER, the turn's speed */
         g = (uint32_t)n / LNP_SNDS;
@@ -2438,7 +2513,7 @@ UI_SMALL static void lnp_ldst_knob(int32_t s)
     if (lnp_lconf)
         lnp_lconf = 0, ui.force = 1;
 }
-UI_SMALL static int lnp_lib_box(void)                    /* the question, over LIBRARY's graph (1.1: USER's TO too) */
+UI_SMALL static int lnp_lib_box(void)                    /* the question, over BROWSE's graph (SEND TO) */
 {
     static uint32_t last;
     char nm[16], v[8], to[20], old[20];
@@ -2446,10 +2521,7 @@ UI_SMALL static int lnp_lib_box(void)                    /* the question, over L
     const char *ask = lnp_bw(lnp_usub_on() == 1u ? (lnp_lconf ? "SAVE AGAIN: REPLACE" : rp ? "SAVE: REPLACE  HOME: BACK"
                                                                                           : "SAVE: SEND   HOME: BACK")
                                                  : rp ? "SAVE: REPLACE   HOME: NO" : "SAVE: STORE   HOME: NO");
-    if (cur_page()->graph == GR_USER)
-        up_name(ui.uslot, nm);
-    else
-        lnp_up_name(nm);
+    lnp_up_name(nm);
     str_cpy(to, rp ? "REPLACE " : n >= LNP_LDST_USER ? "TO USER " : "TO ", 20);
     str_cpy(to + str_len(to), v, 8);
     old[0] = 0;
@@ -2477,10 +2549,10 @@ UI_SMALL static int lnp_lib_box(void)                    /* the question, over L
     ui.graph_top = 1;
     return 1;
 }
-/* SAVE on LIBRARY (the track's sound), or USER's TO (1.1: its slot): asked, then stored where TO says */
+/* SEND TO (BROWSE's USE, 1.4.1: the track's sound): asked, then stored where TO says */
 UI_SMALL static int lnp_lib_store(void)                  /* 1: stored (1.4) */
 {
-    uint32_t n = lnp_ldst(), t = song.sel, k, m, u = cur_page()->graph == GR_USER ? ui.uslot : UP_SLOTS;
+    uint32_t n = lnp_ldst(), t = song.sel, k, m, u = UP_SLOTS;
     char nm[16], b[24];
     if (u < UP_SLOTS && !up_used(u)) {
         ui_message("EMPTY SLOT");
@@ -2523,12 +2595,9 @@ UI_SMALL static int lnp_lib_store(void)                  /* 1: stored (1.4) */
     if (k != lnp_cur || u < UP_SLOTS) {                  /* (1.1: another song, or a user slot: said, the page stays) */
         uint32_t i;
         for (i = 0; k == lnp_cur && i < NPART; i++)      /* (1.4, QA C15-1: a track playing that sound takes the one sent,
-                                                          * USER's browsing given back to it: a song SAVE keeps it) */
-            if (lnp_tsnd[i] == m) {
-                if (lnp_ua_on && lnp_ua_t == i)
-                    lnp_ua_on = 0;
+                                                          * a song SAVE keeps it) */
+            if (lnp_tsnd[i] == m)
                 lnp_snd_to(&trk[i], lnp_song(k), m, 0);
-            }
         lnp_ldst_txt(nm);
         str_cpy(b, "STORED IN ", 24);
         str_cpy(b + 10, nm, 12);
