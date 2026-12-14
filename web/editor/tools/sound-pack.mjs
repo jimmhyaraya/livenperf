@@ -14,6 +14,7 @@ import { helmToSound, helmParams } from "../js/helm.js";
 import { parseSurge, surgeToSound } from "../js/surge.js";
 import { parseOdin, odinToSound } from "../js/odin.js";
 import { setLadderIv } from "../js/synthmap.js";
+import { parseVital, vitalToSound } from "../js/vital.js";
 
 globalThis.btoa ??= (s) => Buffer.from(s, "binary").toString("base64");
 globalThis.atob ??= (s) => Buffer.from(s, "base64").toString("binary");
@@ -25,10 +26,17 @@ const SRC = {
     source: "https://github.com/surge-synthesizer/surge", note: "Surge XT by the Surge Synth Team; this sound is licensed GPL-3.0." },
   surge3p: { ext: ".fxp", read: (b, hint) => surgeToSound(parseSurge(b), hint), license: "GPL-3.0-only", title: "Surge XT third-party patches",
     source: "https://github.com/surge-synthesizer/surge", note: "Surge XT third-party patches by their authors, shipped with Surge XT under GPL-3.0." },
+  // instatetragrammaton/Patches (CC BY 4.0, one author): the credit names him and the synth
+  itgsurge: { ext: ".fxp", read: (b, hint) => surgeToSound(parseSurge(b), hint), license: "CC-BY-4.0", title: "instatetragrammaton: Surge patches",
+    source: "https://github.com/instatetragrammaton/Patches", note: "Patches by instatetragrammaton (github.com/instatetragrammaton/Patches); this sound is licensed CC BY 4.0.",
+    credit: (t) => `instatetragrammaton - Surge patch '${t.src || t.name}' - adapted` },
+  itgvital: { ext: ".vital", read: (b, hint) => vitalToSound(parseVital(b.toString("utf8")), hint), license: "CC-BY-4.0", title: "instatetragrammaton: Vital patches",
+    source: "https://github.com/instatetragrammaton/Patches", note: "Patches by instatetragrammaton (github.com/instatetragrammaton/Patches); this sound is licensed CC BY 4.0.",
+    credit: (t) => `instatetragrammaton - Vital patch '${t.src || t.name}' - adapted` },
   odin: { ext: ".odin", read: (b, hint) => odinToSound(parseOdin(b), hint), license: "GPL-3.0-only", title: "Odin 2 factory presets",
     source: "https://github.com/TheWaveWarden/odin2", note: "Odin 2 by TheWaveWarden; this sound is licensed GPL-3.0." },
 }[kind];
-if (!SRC || !src || !outFile) { console.error("usage: sound-pack.mjs <helm|surge|surge3p|odin> <presets dir> <out.json>"); process.exit(2); }
+if (!SRC || !src || !outFile) { console.error("usage: sound-pack.mjs <helm|surge|surge3p|itgsurge|itgvital|odin> <presets dir> <out.json>"); process.exit(2); }
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const mod = await WebAssembly.compile(readFileSync(join(root, "docs/emu/livenperf.wasm")));
 const imports = {};
@@ -122,6 +130,7 @@ for (const dir of readdirSync(src).sort()) {
     if (ONLY && !ONLY.has(`${dir}/${f}`)) continue;
     let t; try { t = SRC.read(readFileSync(join(dp, f)), { file: f, folder: dir, author: basename(src) }); } catch (e) { t = { ok: false, why: "unreadable: " + e.message }; }
     if (!t.ok) { dropped.push([f, t.why]); continue; }
+    if (SRC.credit) { t.src = f.replace(/\.[a-z0-9]+$/i, "").replace(/-v[\d.]+$/, "").replace(/I4GON$/, ""); t.credit = SRC.credit(t).slice(0, 200); t.author = "instatetragrammaton"; t.license = SRC.license; }
     // a sound that only translates with LADDER's intervals (WAV2 > 3) needs firmware 1.4.1: marked in the index
     { setLadderIv(false); let a; try { a = SRC.read(readFileSync(join(dp, f)), { file: f, folder: dir, author: basename(src) }); } catch { a = { ok: false }; } setLadderIv(true);
       if (!a.ok || a.engine !== t.engine || JSON.stringify(a.p) !== JSON.stringify(t.p)) t.needs = "1.4.1"; }

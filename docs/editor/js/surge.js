@@ -8,8 +8,8 @@
 //   the rest, poly low-pass -> DCO. Band / high-pass, notch, comb and effect filters are left out (ANALOG has no
 //   filter type yet), as are vocoder, MPE, split and two-scene patches.
 // Surge's values: times 2^v seconds; cutoff v semitones from A 440; envmod in semitones; levels 0..1.
-import { helmName } from "./helm.js?v=d9a02a5c";
-import { buildSound } from "./synthmap.js?v=d9a02a5c";
+import { helmName } from "./helm.js?v=c40a0f65";
+import { buildSound } from "./synthmap.js?v=c40a0f65";
 
 const P = { LEVEL: 0, ATK: 1, DEC: 2, SUS: 3, REL: 4, ED_FLT: 5, LRATE: 9, LWAVE: 10, LD_PIT: 13, LD_FLT: 14, LD_AMP: 16,
   TRANS: 28, DIST: 33, CHOR: 34, DLY: 35, REV: 36, VOICE: 37, GLIDE: 38 };
@@ -28,7 +28,9 @@ export const SURGE_KINDS = { Basses: "BASS", Leads: "LEAD", Pads: "PAD", Keys: "
   // (the third-party authors' folders)
   Bass: "BASS", Organs: "KEYS", Mallets: "KEYS", Bells: "KEYS", Guitars: "PLCK", Drums: "PLCK", Strings: "PAD", Synths: "STAB",
   Atmospheres: "PAD", Ambiance: "PAD", Ambiances: "PAD", Soundscapes: "PAD", Textures: "PAD", Drones: "PAD", Vox: "PAD", Vocals: "PAD", Voices: "PAD",
-  Woodwinds: "LEAD", Arps: "LEAD", Rhythms: "LEAD" };
+  Woodwinds: "LEAD", Arps: "LEAD", Rhythms: "LEAD",
+  // (instatetragrammaton's folders)
+  Bell: "KEYS", Effects: "FX", Guitar: "PLCK", NES: "LEAD", Organ: "KEYS", Polysynth: "STAB", Wind: "LEAD" };
 export const SURGE_SKIP = new Set(["Templates", "MPE", "Splits", "Vocoder", "Tutorials", "LinnStrument MPE", "Exquis MPE"]);
 // sst-filters' types by family (src/common/FilterConfiguration.h); a patch before streaming revision 15 uses the
 // first 20 in the same order

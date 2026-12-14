@@ -1,27 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=d9a02a5c";
-import { Store } from "./store.js?v=d9a02a5c";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=d9a02a5c";
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=d9a02a5c";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=d9a02a5c";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=d9a02a5c";
-import * as PT from "./transport.js?v=d9a02a5c";
-import * as PG from "./patgrid.js?v=d9a02a5c";
-import * as BK from "./backup.js?v=d9a02a5c";
-import { USER_KINDS } from "./soundfile.js?v=d9a02a5c";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=d9a02a5c";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=d9a02a5c";
-import * as EX from "./examples.js?v=d9a02a5c";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=d9a02a5c";
-import { FM6 } from "./fm6.js?v=d9a02a5c";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=d9a02a5c";
+import { STR } from "./i18n.js?v=c40a0f65";
+import { Store } from "./store.js?v=c40a0f65";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=c40a0f65";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=c40a0f65";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=c40a0f65";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=c40a0f65";
+import * as PT from "./transport.js?v=c40a0f65";
+import * as PG from "./patgrid.js?v=c40a0f65";
+import * as BK from "./backup.js?v=c40a0f65";
+import { USER_KINDS } from "./soundfile.js?v=c40a0f65";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=c40a0f65";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=c40a0f65";
+import * as EX from "./examples.js?v=c40a0f65";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=c40a0f65";
+import { FM6 } from "./fm6.js?v=c40a0f65";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=c40a0f65";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=d9a02a5c";
-import * as VZ from "./viz.js?v=d9a02a5c";
-import { KINDS, kindOfPreset } from "./kinds.js?v=d9a02a5c";
-import { Community, NOTES_MAX } from "./community.js?v=d9a02a5c";
+import { SoundEditor, groupsFor } from "./sound.js?v=c40a0f65";
+import * as VZ from "./viz.js?v=c40a0f65";
+import { KINDS, kindOfPreset } from "./kinds.js?v=c40a0f65";
+import { Community, NOTES_MAX } from "./community.js?v=c40a0f65";
 import { COMMUNITY } from "./community-config.js";
 
 export const EDITOR_VERSION = "0.24.1";

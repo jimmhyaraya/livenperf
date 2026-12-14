@@ -28,7 +28,9 @@ export const SURGE_KINDS = { Basses: "BASS", Leads: "LEAD", Pads: "PAD", Keys: "
   // (the third-party authors' folders)
   Bass: "BASS", Organs: "KEYS", Mallets: "KEYS", Bells: "KEYS", Guitars: "PLCK", Drums: "PLCK", Strings: "PAD", Synths: "STAB",
   Atmospheres: "PAD", Ambiance: "PAD", Ambiances: "PAD", Soundscapes: "PAD", Textures: "PAD", Drones: "PAD", Vox: "PAD", Vocals: "PAD", Voices: "PAD",
-  Woodwinds: "LEAD", Arps: "LEAD", Rhythms: "LEAD" };
+  Woodwinds: "LEAD", Arps: "LEAD", Rhythms: "LEAD",
+  // (instatetragrammaton's folders)
+  Bell: "KEYS", Effects: "FX", Guitar: "PLCK", NES: "LEAD", Organ: "KEYS", Polysynth: "STAB", Wind: "LEAD" };
 export const SURGE_SKIP = new Set(["Templates", "MPE", "Splits", "Vocoder", "Tutorials", "LinnStrument MPE", "Exquis MPE"]);
 // sst-filters' types by family (src/common/FilterConfiguration.h); a patch before streaming revision 15 uses the
 // first 20 in the same order
