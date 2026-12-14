@@ -197,14 +197,16 @@ export function engineIndex(info, name) {
 }
 
 // ---- the file
-// sounds: [{name, kind, engine (index), np, p, pat?, seq?, needs?}]; info: the unit's INFO (engine names)
+// sounds: [{name, kind, engine (index), np, p, pat?, seq?, needs?, credit?, license?}] (credit: who made it and where it
+// comes from, as its license asks, e.g. "Matt Tytel - Helm factory preset 'X' - adapted"; license: an SPDX id, none = CC-BY-4.0); info: the unit's INFO (engine names)
 export function soundFile(sounds, info) {
   const eng = (d) => (d.kind === 2 ? "DRUM" : engineLabel(info, d.engine) || "E" + d.engine);
   return { format: SOUND_FORMAT, version: SOUND_VERSION,
     from: { firmware: info.version || "", board: info.board || 0, pcount: info.pcount, pe0: info.pe0 },
     sounds: sounds.map((d) => ({ name: d.name || "", kind: d.kind, ...(USER_KINDS.includes(d.cat) ? { cat: d.cat } : {}), engine: eng(d), np: d.np, p: d.p.slice(0, d.np),
       ...(d.pat && d.pat.length ? { pat: d.pat.slice() } : {}), ...(d.seq ? { seq: d.seq } : {}),
-      ...(d.needs && d.needs.length ? { needs: d.needs } : {}), ...(d.attach && d.attach.length ? { attach: d.attach } : {}) })) };
+      ...(d.needs && d.needs.length ? { needs: d.needs } : {}), ...(d.attach && d.attach.length ? { attach: d.attach } : {}),
+      ...(d.credit ? { credit: String(d.credit).slice(0, 200) } : {}), ...(d.license ? { license: String(d.license).slice(0, 32) } : {}) })) };
 }
 // -> {sounds: [{name, kind, engine (index on this unit), np: info.pcount, p, pat, seq, needs}], warnings: [key, args]}
 // throws Error("badSound" | "soundNewer") for a file this editor cannot take
@@ -226,7 +228,8 @@ export function readSoundFile(f, info) {
     const attach = Array.isArray(x.attach) ? x.attach.filter((a) => a && (a.type === "sample" ? /^USR\d$/.test(a.from) : a.type === "fm6" && /^B\d+$/.test(a.from))
       && Number.isInteger(a.id) && a.id >= np - 8 && a.id < np && Number.isInteger(a.value) && typeof a.data === "string").map((a) => ({ ...a, id: a.id - np + np2 })) : [];
     sounds.push({ name: String(x.name || "").slice(0, 12), kind, cat: USER_KINDS.includes(x.cat) ? x.cat : "", engine, np: np2, p: mapByCount(x.p, np, np2), pat, seq, needs, attach,
-      engineName: kind === 2 ? "DRUM" : engineLabel(info, engine) });
+      engineName: kind === 2 ? "DRUM" : engineLabel(info, engine),
+      ...(typeof x.credit === "string" && x.credit ? { credit: x.credit.slice(0, 200) } : {}), ...(typeof x.license === "string" && x.license ? { license: x.license.slice(0, 32) } : {}) });
   }
   if (f.from && f.from.board === 1 && !info.board && sounds.some((d) => d.kind === 1 && d.p[P_AT] !== P_AT_DEF && np2 > P_AT))
     warnings.push(["soundPressure", {}]);

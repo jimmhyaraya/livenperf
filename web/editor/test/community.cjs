@@ -38,7 +38,8 @@ function fakeSupabase() {
         const cf = q.get("data->sounds->0->>cat"); if (cf) l = l.filter((s) => (cf === "is.null" ? !s.data.sounds[0].cat : s.data.sounds[0].cat === cf.slice(3)));
         const or = q.get("or"); if (or) { const w = or.match(/ilike\.\*(.*?)\*/)[1].toLowerCase(); l = l.filter((s) => [s.name, s.engine, s.notes].some((x) => x.toLowerCase().includes(w))); }
         l = l.slice().reverse().slice(+q.get("offset") || 0, (+q.get("offset") || 0) + (+q.get("limit") || 40));
-        return { status: 200, body: l.map(({ data, ...s }) => ({ ...out(s), ...(/cat:data->sounds->0->>cat/.test(q.get("select") || "") ? { cat: data.sounds[0].cat ?? null } : {}) })) };
+        return { status: 200, body: l.map(({ data, ...s }) => ({ ...out(s), ...(/cat:data->sounds->0->>cat/.test(q.get("select") || "") ? { cat: data.sounds[0].cat ?? null } : {}),
+          ...(/credit:data->sounds->0->>credit/.test(q.get("select") || "") ? { credit: data.sounds[0].credit ?? null, license: data.sounds[0].license ?? null } : {}) })) };
       }
       if (method === "POST") {
         const ok = u && !db.bans.includes(u.id) && db.profiles.some((p) => p.id === u.id) && db.sounds.filter((s) => s.owner === u.id).length < 10;
@@ -75,10 +76,20 @@ function fakeSupabase() {
   // signed out: the list, a Sign in button that goes to Google through Supabase
   sb.db.profiles.push({ id: "j", name: "jimmhy" });
   sb.db.sounds.push({ id: 99, owner: "j", name: "WARM PAD", engine: "ANALOG", notes: "verse of CONVERSION", board: 0, firmware: "", data: { format: "livenperf-sound", version: 1, sounds: [{ name: "WARM PAD", kind: 1, cat: "PAD", engine: "ANALOG", np: 72, p: new Array(72).fill(0) }] }, hidden: false, reports: 0, created_at: "2026-12-11T10:00:00Z" });
+  sb.db.sounds.push({ id: 98, owner: "j", name: "SUPERSAW", engine: "SUPERSAW", notes: "", board: 0, firmware: "", data: { format: "livenperf-sound", version: 1, sounds: [{ name: "SUPERSAW", kind: 1, cat: "LEAD", engine: "SUPERSAW", np: 72, p: new Array(72).fill(0), credit: "Matt Tytel - Helm factory preset 'Supersaw' - adapted", license: "CC-BY-4.0" }] }, hidden: false, reports: 0, created_at: "2026-12-10T10:00:00Z" });
   await p.goto("http://localhost:8766/editor/?demo"); await p.waitForTimeout(1200);
   await p.click('button[data-tab="community"]'); await p.waitForTimeout(800);
   const tab = await p.textContent("#main");
   t(/WARM PAD/.test(tab) && /by jimmhy/.test(tab) && /verse of CONVERSION/.test(tab) && /ANALOG/.test(tab), "signed out: anyone sees the sounds (name, engine, user, notes)");
+  // (0.22.3, Jim) origin: license (none written = CC BY 4.0) and, for a sound made from another's work, where it comes from
+  const ss = await p.locator(".cmRow", { hasText: "SUPERSAW" }).textContent(), wp = await p.locator(".cmRow", { hasText: "WARM PAD" }).textContent();
+  t(/CC BY 4\.0 · Helm · Matt Tytel/.test(ss) && /CC BY 4\.0/.test(wp) && !/Helm/.test(wp), "community: license and source in the list");
+  t(/Credit: Matt Tytel - Helm factory preset 'Supersaw'/.test(await p.locator(".cmRow", { hasText: "SUPERSAW" }).locator(".cmInfo").getAttribute("title")), "community: the whole credit on hover");
+  await p.click('button[data-tab="sounds"]'); await p.waitForTimeout(500);
+  await p.selectOption("select.origsel", "com"); await p.waitForTimeout(1500);
+  const sc = await p.locator("tr", { hasText: "Matt Tytel" }).first().textContent().catch(() => "");
+  t(/Community · jimmhy/.test(sc) && /CC BY 4\.0 · Helm · Matt Tytel/.test(sc), "Sounds tab: community origin with who, license and source: " + sc.slice(0, 120));
+  await p.click('button[data-tab="community"]'); await p.waitForTimeout(800);
   const href = await p.evaluate(() => [...document.querySelectorAll("button")].find((x) => /Sign in with Google/.test(x.textContent)) ? "yes" : "no");
   t(href === "yes" && !/Report/.test(tab), "signed out: Sign in with Google, no Report");
   // (0.21.8) Hear a community sound on the unit before taking it
@@ -133,7 +144,7 @@ function fakeSupabase() {
   await kSel.selectOption("PAD"); await p.waitForTimeout(800);
   t((await p.locator("#main .cmRow").count()) === 1 && /WARM PAD/.test(await p.textContent(".cmList")), "the kind filter: PAD");
   await kSel.selectOption("LEAD"); await p.waitForTimeout(800);
-  t((await p.locator("#main .cmRow").count()) === 0, "the kind filter: LEAD, none");
+  t((await p.locator("#main .cmRow").count()) === 1 && /SUPERSAW/.test(await p.textContent(".cmList")), "the kind filter: LEAD, only SUPERSAW");
   await kSel.selectOption(""); await p.waitForTimeout(800);
   console.log("    shared cat:", JSON.stringify(sb.db.sounds.find((s) => s.owner === "a").data.sounds[0].cat));
   // report someone else's: counted

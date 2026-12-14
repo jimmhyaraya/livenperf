@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=d506b545";
-import { Store } from "./store.js?v=d506b545";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=d506b545";
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=d506b545";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=d506b545";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=d506b545";
-import * as PT from "./transport.js?v=d506b545";
-import * as PG from "./patgrid.js?v=d506b545";
-import * as BK from "./backup.js?v=d506b545";
-import { USER_KINDS } from "./soundfile.js?v=d506b545";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=d506b545";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=d506b545";
-import * as EX from "./examples.js?v=d506b545";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=d506b545";
-import { FM6 } from "./fm6.js?v=d506b545";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=d506b545";
+import { STR } from "./i18n.js?v=7027cfe0";
+import { Store } from "./store.js?v=7027cfe0";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=7027cfe0";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=7027cfe0";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=7027cfe0";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=7027cfe0";
+import * as PT from "./transport.js?v=7027cfe0";
+import * as PG from "./patgrid.js?v=7027cfe0";
+import * as BK from "./backup.js?v=7027cfe0";
+import { USER_KINDS } from "./soundfile.js?v=7027cfe0";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=7027cfe0";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=7027cfe0";
+import * as EX from "./examples.js?v=7027cfe0";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=7027cfe0";
+import { FM6 } from "./fm6.js?v=7027cfe0";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=7027cfe0";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=d506b545";
-import * as VZ from "./viz.js?v=d506b545";
-import { KINDS, kindOfPreset } from "./kinds.js?v=d506b545";
-import { Community, NOTES_MAX } from "./community.js?v=d506b545";
+import { SoundEditor, groupsFor } from "./sound.js?v=7027cfe0";
+import * as VZ from "./viz.js?v=7027cfe0";
+import { KINDS, kindOfPreset } from "./kinds.js?v=7027cfe0";
+import { Community, NOTES_MAX } from "./community.js?v=7027cfe0";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.22.2";
+export const EDITOR_VERSION = "0.22.3";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -797,6 +797,19 @@ function sbFilters(f, choices, qSel, onChange = () => {}, withCom = false) {
     h("input", { type: "search", placeholder: T("searchSnd"), value: f.q || "", oninput: (ev) => { f.q = ev.target.value; const at = ev.target.selectionStart; onChange("q"); render(); const el = document.querySelector(qSel); if (el) { el.focus(); el.setSelectionRange(at, at); } } }),
   ];
 }
+// a community sound's origin (Jim 2026-12-14): who shared it, its license (none written = CC BY 4.0, the community's), and
+// where it comes from when it was made from another's work ("Helm · Matt Tytel"); the whole credit on hover
+const LIC = { "CC-BY-4.0": "CC BY 4.0", "CC-BY-SA-4.0": "CC BY-SA 4.0", "CC0-1.0": "CC0", "GPL-3.0-only": "GPL-3.0", "MIT": "MIT" };
+const licShort = (l) => LIC[l || "CC-BY-4.0"] || l;
+function creditShort(c) {
+  if (!c) return "";
+  const m = /^(.*?) - (.+?) factory preset/i.exec(c);
+  return m ? `${m[2]} · ${m[1]}` : c.length > 40 ? c.slice(0, 39) + "…" : c;
+}
+const comWho = (x) => (x.profiles && x.profiles.name) || "?";
+const comTip = (x) => T("tipComOrigin", { name: comWho(x), lic: licShort(x.license) }) + (x.credit ? "\n" + T("comCredit", { c: x.credit }) : "");
+const comOrigin = (x) => h("span", { class: "comorig", title: comTip(x) }, h("span", { class: "o com" }, T("origComT", { name: comWho(x) })),
+  h("span", { class: "note comlic" }, [licShort(x.license), creditShort(x.credit)].filter(Boolean).join(" · ")));
 const origCell = (x) => (x.user != null ? h("span", { class: "o usr" }, T("origUserT2", { u: uLabel(x.user) })) : h("span", { class: "o fac" }, T("origFac")));
 // the picker: the song's catalog (k == null, to drag) or the chooser of place k
 function soundPicker(s) {
@@ -2191,7 +2204,7 @@ function soundsTab() {
     browseReg("sbc", (cm.list || []).map((x) => x.id), (id) => { const x = cm.list.find((y) => y.id === id); if (x) libHear("sbc", id, cmGetFor(x)); });
     const crow = (x) => h("tr", { class: hearingTag("sbc") === x.id ? "hearing" : "", "data-hk": "sbc:" + x.id },
       h("td", {}), h("td", {}, h("b", {}, x.name)), h("td", { class: "note kindc" }, x.cat || "----"), h("td", { class: "note" }, x.engine),
-      h("td", {}, h("span", { class: "o com" }, T("origComT", { name: (x.profiles && x.profiles.name) || "?" }))), h("td", { class: "note" }, x.notes ? x.notes.slice(0, 60) : ""),
+      h("td", {}, comOrigin(x)), h("td", { class: "note" }, x.notes ? x.notes.slice(0, 60) : ""),
       h("td", { class: "r" }, libHearBtn("sbc", x.id, cmGetFor(x)),
         h("button", { class: "small", title: T("tipCmUser"), disabled: busy || cm.busy, onclick: () => cmToUser(x) }, T("toUser")),
         h("button", { class: "small", title: T("tipCmDownload"), onclick: () => cmDownload(x) }, ".lnpsound")));
@@ -2614,7 +2627,7 @@ function communityTab() {
   const cmGet = cmGetFor;
   browseReg("cm", (cm.list || []).map((x) => x.id), (id) => { const x = cm.list.find((y) => y.id === id); if (x) libHear("cm", id, cmGet(x)); });
   const rows = (cm.list || []).map((x) => h("div", { class: "cmRow" + (hearingTag("cm") === x.id ? " hearing" : ""), "data-hk": "cm:" + x.id },
-    h("div", { class: "cmInfo" }, h("b", {}, x.name), h("div", { class: "note" }, `${x.cat || "----"} · ${x.engine} · ${T("cmBy", { name: (x.profiles && x.profiles.name) || "?" })} · ${new Date(x.created_at).toLocaleDateString(lang)}` + (x.hidden ? " · " + T("cmHidden") : "")),
+    h("div", { class: "cmInfo", title: comTip(x) }, h("b", {}, x.name), h("div", { class: "note" }, `${x.cat || "----"} · ${x.engine} · ${T("cmBy", { name: comWho(x) })} · ${licShort(x.license)}` + (x.credit ? ` · ${creditShort(x.credit)}` : "") + ` · ${new Date(x.created_at).toLocaleDateString(lang)}` + (x.hidden ? " · " + T("cmHidden") : "")),
       x.notes ? h("div", { class: "note cmNotes" }, x.notes) : null),
     h("div", { class: "cmActs" },
       libHearBtn("cm", x.id, cmGet(x)),
