@@ -225,7 +225,7 @@ UI_SMALL static void lnp_end_tgl(void)                   /* (v0.3) END: a crash 
 static void lnp_bl_poll(void);
 #endif
 #include "lnp_batt.c"                                   /* (1.0) the time left on the battery */
-static void lnp_ua_poll(void);
+static void lnp_brw_poll(void);
 static void lnp_vel_poll(void);
 UI_SMALL static void lnp_poll(void)
 {
@@ -234,17 +234,8 @@ UI_SMALL static void lnp_poll(void)
     if (lib && !lib_was && lnp_cur != LNP_NONE)
         lnp_slot = lnp_cur, ui.force = 1;                /* (Jim N9: SONGS opens on the song loaded, as SETLIST) */
     lib_was = (uint8_t)lib;
-    if (!LNP_SEQ_UI) {                                   /* (1.0, Jim on the Pro) back on LIBRARY: the list where KNOB 1
-                                                          * left it (lnp_lib_walk) for this track and song, heard again
-                                                          * (EDIT held: the track's own sound, lnp_stage.c) */
-        static uint8_t brw_was;
-        int brw = !ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_BROWSE;
-        if (brw && !brw_was && lnp_lib_pos && lnp_lib_trk == song.sel && lnp_lib_song == lnp_cur && !is_drum(TSEL))
-            preset_go(lnp_lib_pos - 1u);
-        brw_was = (uint8_t)brw;
-    }
     if (!LNP_SEQ_UI)
-        lnp_ua_poll();                                   /* (1.1: USER's played slot, left) */
+        lnp_brw_poll();                                  /* (1.4.1: BROWSE entered, its row) */
     lnp_vel_poll();                                      /* (1.2: VELO opens on the track's engine) */
     lnp_retired();                                       /* (1.1: DIGITAL, TRIO, GRAIN retired) */
     lnp_smp_fb();                                        /* (1.1: a SAMPLE sound without its set: FM6) */

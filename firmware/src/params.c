@@ -499,9 +499,9 @@ static const page_t PAGES[] = {
     {"PART LINK", FAM_SAVE, SC_GLOBAL, GR_LSCNL, {0xFF, 0xFF, 0xFF, 0xFF}}, /* 6.4: tracks 1..3 played together by the keys */
     {"PART NAME", FAM_SAVE, SC_GLOBAL, GR_LSCNN, {0xFF, 0xFF, 0xFF, 0xFF}}, /* the scene's name and colour: POS CHAR COLOR */
     {"SOUNDS", FAM_SAVE, SC_GLOBAL, GR_LSND, {0xFF, 0xFF, 0xFF, 0xFF}},    /* the song's 8 sounds: SOUND TO-TRK STORE CLEAR */
-#if !LNP_SEQ_UI                                         /* LIVEnPERF (UX Expert, Jim 2026-12-05): the library beside SOUNDS */
-    {"LIBRARY", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* SLOOP's PRESETS; SAVE twice stores */
-    {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},
+#if !LNP_SEQ_UI                                         /* LIVEnPERF (UX Expert, Jim 2026-12-05): the library beside SOUNDS;
+                                                         * 1.4.1 (Jim 2026-12-13): BROWSE, SLOOP's PRESETS and USER as one */
+    {"BROWSE", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},
 #endif
     {"GROOVES", FAM_SAVE, SC_GLOBAL, GR_LGRV, {0xFF, 0xFF, 0xFF, 0xFF}},  /* 7.2: GROOVE LOAD SAVE CLEAR (DRUMS > GRID edits) */
     {"ARP", FAM_ARP, SC_TRACK, GR_NONE, {P_AMODE, P_ARATE, P_AOCT, P_AGATE}},   /* (2.7.2: its values large, as ARP 2:

@@ -119,24 +119,21 @@ static uint8_t lnp_lconf;
 static void lnp_lib_col(void);
 static void lnp_ldst_knob(int32_t s);
 static int lnp_lib_store(void);
-static int lnp_ua_knob(uint32_t slot, int32_t steps);   /* (1.1) USER: KNOB 1 plays the slot (lnp_pages.c) */
 static int lnp_lib_box(void);
-static void lnp_graph_browse(void);                             /* (1.0, Jim 2026-12-09) LIBRARY: the list, its engine filter */
-static void lnp_lib_walk(int32_t s);
-static void lnp_lib_filter(int32_t s);
-static uint16_t lnp_lib_pos;                                    /* (1.0) LIBRARY's place + 1 (0: none), its track and song */
+static void lnp_graph_browse(void);                             /* (1.4.1) BROWSE: the list (lnp_pages.c) */
+static void lnp_brw_knob(uint32_t k, int32_t s);
+static void lnp_brw_cols(void);
+static uint8_t lnp_btype;                                       /* (1.4.1) BROWSE's TYPE: 0 ALL, 1 FAV, 2 USER, 3 + BK_*, 11 ---- */
+static uint16_t lnp_lib_pos;                                    /* (1.0) BROWSE's row + 1 (0: none), its track and song */
 static uint8_t lnp_lib_trk, lnp_lib_song;
-static uint16_t lnp_uedit;                                      /* (0.9.2) USER's EDIT: its slot + 1 (HOME: back to USER) */
-/* (1.4, Jim 2026-12-13) USER: KNOB 2 the kind (0 ALL, 1 ----, 2 + BK_*), KNOB 3 the engine (0 ALL, 1 + e), the list
- * filtered by both; its own screens for SEND TO (1) and NEW (2) on the page lnp_usub_pg; NAME's kind (0 ----) */
-static uint8_t lnp_uf_k, lnp_uf_e, lnp_usub, lnp_usub_pg, lnp_urn_k;
+static uint16_t lnp_uedit;                                      /* (0.9.2) a user sound's EDIT: its slot + 1 (HOME: BROWSE) */
+/* (1.4) BROWSE's own screens, SEND TO (1) and NEW (2), on the page lnp_usub_pg; NAME's kind (0 ----) */
+static uint8_t lnp_usub, lnp_usub_pg, lnp_urn_k;
 static uint32_t lnp_usub_on(void);
-static void lnp_user_graph(void);
-static void lnp_user_cols(void);
 static uint16_t lnp_urn;                                        /* (1.0) USER's NAME: its slot + 1, the page, the letter */
 static uint8_t lnp_urn_pg, lnp_urn_pos;
 static char lnp_urn_nm[13];                                     /*       the name under edit (12, spaces at the end) */
-static uint8_t lnp_lib_eng;                                     /* LIBRARY's filter: 0 ALL, e + 1 engine e (KNOB 2) */
+static uint8_t lnp_lib_eng;                                     /* BROWSE's ENGINE: 0 ALL, e + 1 engine e (KNOB 3) */
 static void lnp_big(uint32_t y, const char *s, uint16_t col, uint32_t num, uint32_t den);
 #if BOARD_SMK37
 static uint8_t lnp_smk_play;                     /* the SMK-37's pads: 0 the stage's, 1 PLAY (an instrument), 2 SOUNDS (lnp_smk.c) */

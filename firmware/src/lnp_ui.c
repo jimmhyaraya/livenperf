@@ -38,8 +38,7 @@ static uint32_t lnp_level(const page_t *p)
     case GR_LSCNN:
         return lnp_parts_on ? 3u : LNP_LV_OFF;
     case GR_LSND:
-    case GR_BROWSE:                                      /* (PRESETS, USER: beside SOUNDS; UX Expert, Jim 2026-12-05) */
-    case GR_USER:
+    case GR_BROWSE:                                      /* (BROWSE: beside SOUNDS; UX Expert, Jim 2026-12-05, 1.4.1) */
         return 4;
     case GR_LGRV:
         return 5;
@@ -179,10 +178,10 @@ UI_SMALL static const char *lnp_bw(const char *s)
 }
 UI_SMALL static int lnp_on_draw_graph(void)
 {
-    if (!LNP_SEQ_UI && !ui.home && lnp_usub_on() == 1u)   /* (1.4) USER's SEND TO: what goes where, always */
+    if (!LNP_SEQ_UI && !ui.home && lnp_usub_on() == 1u)   /* (1.4) SEND TO: what goes where, always */
         return lnp_lib_box();
     if (!LNP_SEQ_UI && lnp_lconf) {                      /* LIBRARY's question (0.7); another page: forgotten */
-        if (!ui.home && (cur_page()->graph == GR_BROWSE || (cur_page()->graph == GR_USER && !lnp_urn_on())))
+        if (!ui.home && cur_page()->graph == GR_BROWSE && !lnp_urn_on())
             return lnp_lib_box();
         lnp_lconf = 0;
         ui.force = 1;
@@ -196,19 +195,8 @@ UI_SMALL static int lnp_on_columns_top(void)
 {
     if (LNP_SEQ_UI)
         return 0;
-    if (!ui.home && cur_page()->graph == GR_BROWSE && !on_drum_page()) {   /* LIBRARY (UX Expert, Jim 2026-12-05): FAV
-                                                         * on KNOB 3, SAVE's action in column 4, as USER */
-        uint32_t total, cur = preset_pos(&total);
-        char v[8], u[8];
-        fmt_int(v, (int32_t)cur + 1);
-        str_cpy(u, "OF ", 8);                            /* (0.9: "157 /158" did not fit: "OF 158" over it) */
-        fmt_int(u + 3, (int32_t)total);
-        draw_column(0, u, v, "", VAL(0u), -1, ICON_NONE);
-        draw_column(1, "ENG", lnp_lib_eng ? N_ENGNAME[(lnp_lib_eng - 1u) % NENGINES] : "ALL", "", VAL(1u), -1,
-                    lnp_lib_eng ? engine_icon(ENGINES[(lnp_lib_eng - 1u) % NENGINES]->name) : ICON_NONE);   /* (1.0: the
-                                                         * filter) */
-        draw_column(2, "FAV", fav_has(fav_key()) ? "ON" : "--", "", VAL(2u), -1, ICON_NONE);
-        lnp_lib_col();                                   /* (0.7: KNOB 4, where SAVE stores it) */
+    if (!ui.home && cur_page()->graph == GR_BROWSE && !on_drum_page()) {   /* (1.4.1) BROWSE (lnp_pages.c) */
+        lnp_brw_cols();
         return 1;
     }
     if (!on_drum_page())
@@ -246,21 +234,8 @@ UI_SMALL static uint32_t lnp_new_eng(void)
 {
     return lnp_new_e < NENGINES && !ENG_HIDDEN(lnp_new_e) ? lnp_new_e : eng_live(TSEL->eng_req) % NENGINES;
 }
-UI_SMALL static int lnp_on_user_cols(void)          /* USER: KNOB 4 ACTION, SAVE runs it */
-{
-    if (LNP_SEQ_UI)
-        return 0;
-    lnp_act_cols(1);
-    lnp_user_cols();                                /* (1.4: the filters; NAME, SEND TO, NEW: lnp_pages.c) */
-    return 1;
-}
-UI_SMALL static int lnp_on_user_graph(void)         /* (1.4) USER's list, filtered; NAME, NEW (lnp_pages.c) */
-{
-    if (LNP_SEQ_UI)
-        return 0;
-    lnp_user_graph();
-    return 1;
-}
+UI_SMALL static int lnp_on_user_cols(void) { return 0; }    /* (1.4.1: no USER page, BROWSE has it) */
+UI_SMALL static int lnp_on_user_graph(void) { return 0; }
 UI_SMALL static int lnp_glo_page(void)                   /* a GLO page shown (not HOME, the menu): its title in the */
 {                                                        /* footer (lnp_pages.c LNP_GLO_TI) */
     return !LNP_SEQ_UI && !ui.home && !ui.menu && cur_page()->fam == FAM_GLO;
@@ -740,12 +715,6 @@ UI_SMALL static int lnp_on_edit_param(const page_t *pg, uint32_t slot, int32_t s
 {
     if (!LNP_SEQ_UI && lnp_act_knob(slot, steps))
         return 1;
-    if (!LNP_SEQ_UI && pg->graph == GR_USER && lnp_urn_on()) {   /* (1.0) USER > NAME: KNOB 1 stays on its slot */
-        lnp_urn_knob(slot, steps);
-        return 1;
-    }
-    if (!LNP_SEQ_UI && pg->graph == GR_USER && lnp_ua_knob(slot, steps))   /* (1.1) KNOB 1 plays the slot */
-        return 1;
     if (LNP_PAGE(pg)) {                                 /* (never a STEP or TRACKS page) */
         lnp_knob(pg->graph, slot, steps);
         return 1;
@@ -862,16 +831,9 @@ UI_SMALL static int lnp_on_knob(uint32_t k, int32_t s)   /* on STAGE, the perfor
 {
     if (LNP_SEQ_UI)
         return 0;
-    if (!lnp_stage && !ui.home && cur_page()->graph == GR_BROWSE) {   /* LIBRARY: KNOB 3 FAV, KNOB 4 where SAVE stores it
-                                                         * (0.7); 1.0: KNOB 1 the sounds the filter shows, KNOB 2 it */
-        if (k == 0u && s && !is_drum(TSEL))
-            lnp_lib_walk(s);
-        else if (k == 1u && s && !is_drum(TSEL))
-            lnp_lib_filter(s);
-        else if (k == 2u && !is_drum(TSEL))
-            fav_toggle(s > 0);
-        else if (k == 3u && s)
-            lnp_ldst_knob(s);
+    if (!lnp_stage && !ui.home && cur_page()->graph == GR_BROWSE) {   /* (1.4.1) BROWSE: KNOB 1 the rows, 2 TYPE, 3 the
+                                                         * engine, 4 the action (lnp_pages.c) */
+        lnp_brw_knob(k, s);
         return 1;
     }
     if (!lnp_stage)

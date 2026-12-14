@@ -189,7 +189,7 @@ UI_SMALL static const char *lnp_tip(void)                /* the tip to show now,
         return 0;
     }
     if (lnp_set.rsv[2] & LNP_R2_ALLS) {                  /* (1.2.3, Jim) a unit as new: the way to every sound, at once and
-                                                          * held, till LIBRARY is opened (lnp_pages.c lnp_ua_poll) */
+                                                          * held, till BROWSE is opened (lnp_pages.c lnp_brw_poll) */
         lnp_tip_on = 2;
         lnp_tip_t = fm1_ms;
         return LNP_TIP_ALLS;
@@ -1250,11 +1250,12 @@ UI_SMALL static void lnp_home_tap(void)
         n = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u];
         if (n < LNP_SNDS)
             lnp_snd_sel = (uint8_t)n;
-                                                        /* (0.9.2, Jim) a USER sound's pages, opened by its EDIT: back
-                                                         * to USER on its slot, KNOB 4 on SAVE (twice stores it) */
-        lnp_open_graph(ue ? GR_USER : GR_LSND);
+                                                        /* (0.9.2, Jim) a user sound's pages, opened by its EDIT: back
+                                                         * to BROWSE on its row, KNOB 4 on SAVE (1.4.1) */
         if (ue)
-            lnp_act_pg = ui.page, lnp_act = 2;
+            lnp_brw_back(ue - 1u);
+        else
+            lnp_open_graph(GR_LSND);
     }
 }
 /* PRESETS in rehearsal (Jim, UX Expert 2026-12-05): the tree's levels, one a detent, a pause after each: 0 STAGE, 1
@@ -1423,10 +1424,10 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
             ui_message("NOT SAVED YET");
         }
     } else if (l == LY_ERASE && d && dt >= 1000u && !*used && !lnp_show && !ui.menu && !lnp_ask) {
-        *used = 1;                                       /* EDIT held 1 s: LIBRARY on the track (0.7, Jim 2026-12-08) */
+        *used = 1;                                       /* EDIT held 1 s: BROWSE on the track (0.7, Jim 2026-12-08) */
         lnp_ldest = 0xFFFFu;
         lnp_lconf = 0;
-        lnp_lib_pos = 0, lnp_lib_eng = 0;                /* (1.0: on the track's own sound, every engine) */
+        lnp_lib_pos = 0, lnp_lib_eng = 0, lnp_btype = 0; /* (1.0: on the track's own sound, every engine, 1.4.1 type) */
         lnp_open_graph(GR_BROWSE);
         ui.force = 1;
     }
