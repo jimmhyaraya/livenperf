@@ -24,7 +24,7 @@ import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.23.0";
+export const EDITOR_VERSION = "0.23.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -2598,9 +2598,13 @@ async function packList() {
 }
 async function packLoad() {
   const e = pk.list.find((x) => x.file === pk.sel);
-  if (!e || !confirm(T("packQ", { name: e.name, n: e.count }))) return;
+  if (!e) return;
+  // a pack that replaces an older one (index.json "replaces": a piece of the older sounds' credit): those go first
+  const old = e.replaces ? (await com.mineLike(e.replaces, e.id)).length : 0;
+  if (!confirm(T("packQ", { name: e.name, n: e.count }) + (old ? "\n" + T("packReplaceQ", { n: old }) : ""))) return;
   pk.busy = true; pk.msg = T("packReading"); render();
   try {
+    if (old) await com.removeMineLike(e.replaces, e.id);
     const pack = await (await fetch("packs/" + e.file, { cache: "no-cache" })).json();
     const have = await com.mineKeys(), rows = pack.sounds.filter((x) => !have.has(x.name + "|" + x.engine));
     let n = 0;
@@ -2609,7 +2613,7 @@ async function packLoad() {
       n += Math.min(PACK_BATCH, rows.length - i);
       pk.msg = T("packSent", { n, of: rows.length }); render();
     }
-    pk.msg = T("packDone", { n, skip: pack.sounds.length - rows.length });
+    pk.msg = T("packDone", { n, skip: pack.sounds.length - rows.length }) + (old ? " " + T("packReplaced", { n: old }) : "");
     cmLoad();
   } catch (err) { pk.msg = cmWhy(err); }
   pk.busy = false; render();
@@ -2620,7 +2624,7 @@ function packCard() {
   return h("section", { class: "card", id: "cmPacks" }, h("h2", {}, T("packTitle")), h("p", { class: "note" }, T("packNote")),
     h("div", { class: "row" },
       h("select", { "aria-label": T("packTitle"), disabled: pk.busy, onchange: (ev) => { pk.sel = ev.target.value; } },
-        pk.list.map((x) => h("option", { value: x.file, selected: x.file === pk.sel }, `${x.name} · ${x.count} · ${x.license}`))),
+        pk.list.map((x) => h("option", { value: x.file, selected: x.file === pk.sel }, `${x.name} · ${x.count} · ${x.license}` + (x.replaces ? " · " + T("packReplaces") : "")))),
       h("button", { class: "primary", title: T("tipPackLoad"), disabled: pk.busy || cm.busy, onclick: packLoad }, T("packLoad"))),
     pk.msg ? h("p", { class: "note" }, pk.msg) : null);
 }

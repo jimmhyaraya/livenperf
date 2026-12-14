@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=02ad96d5";
-import { Store } from "./store.js?v=02ad96d5";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=02ad96d5";
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=02ad96d5";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=02ad96d5";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=02ad96d5";
-import * as PT from "./transport.js?v=02ad96d5";
-import * as PG from "./patgrid.js?v=02ad96d5";
-import * as BK from "./backup.js?v=02ad96d5";
-import { USER_KINDS } from "./soundfile.js?v=02ad96d5";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=02ad96d5";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=02ad96d5";
-import * as EX from "./examples.js?v=02ad96d5";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=02ad96d5";
-import { FM6 } from "./fm6.js?v=02ad96d5";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=02ad96d5";
+import { STR } from "./i18n.js?v=4230b9c8";
+import { Store } from "./store.js?v=4230b9c8";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js?v=4230b9c8";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=4230b9c8";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=4230b9c8";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=4230b9c8";
+import * as PT from "./transport.js?v=4230b9c8";
+import * as PG from "./patgrid.js?v=4230b9c8";
+import * as BK from "./backup.js?v=4230b9c8";
+import { USER_KINDS } from "./soundfile.js?v=4230b9c8";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=4230b9c8";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js?v=4230b9c8";
+import * as EX from "./examples.js?v=4230b9c8";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=4230b9c8";
+import { FM6 } from "./fm6.js?v=4230b9c8";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=4230b9c8";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=02ad96d5";
-import * as VZ from "./viz.js?v=02ad96d5";
-import { KINDS, kindOfPreset } from "./kinds.js?v=02ad96d5";
-import { Community, NOTES_MAX } from "./community.js?v=02ad96d5";
+import { SoundEditor, groupsFor } from "./sound.js?v=4230b9c8";
+import * as VZ from "./viz.js?v=4230b9c8";
+import { KINDS, kindOfPreset } from "./kinds.js?v=4230b9c8";
+import { Community, NOTES_MAX } from "./community.js?v=4230b9c8";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.23.0";
+export const EDITOR_VERSION = "0.23.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -2598,9 +2598,13 @@ async function packList() {
 }
 async function packLoad() {
   const e = pk.list.find((x) => x.file === pk.sel);
-  if (!e || !confirm(T("packQ", { name: e.name, n: e.count }))) return;
+  if (!e) return;
+  // a pack that replaces an older one (index.json "replaces": a piece of the older sounds' credit): those go first
+  const old = e.replaces ? (await com.mineLike(e.replaces, e.id)).length : 0;
+  if (!confirm(T("packQ", { name: e.name, n: e.count }) + (old ? "\n" + T("packReplaceQ", { n: old }) : ""))) return;
   pk.busy = true; pk.msg = T("packReading"); render();
   try {
+    if (old) await com.removeMineLike(e.replaces, e.id);
     const pack = await (await fetch("packs/" + e.file, { cache: "no-cache" })).json();
     const have = await com.mineKeys(), rows = pack.sounds.filter((x) => !have.has(x.name + "|" + x.engine));
     let n = 0;
@@ -2609,7 +2613,7 @@ async function packLoad() {
       n += Math.min(PACK_BATCH, rows.length - i);
       pk.msg = T("packSent", { n, of: rows.length }); render();
     }
-    pk.msg = T("packDone", { n, skip: pack.sounds.length - rows.length });
+    pk.msg = T("packDone", { n, skip: pack.sounds.length - rows.length }) + (old ? " " + T("packReplaced", { n: old }) : "");
     cmLoad();
   } catch (err) { pk.msg = cmWhy(err); }
   pk.busy = false; render();
@@ -2620,7 +2624,7 @@ function packCard() {
   return h("section", { class: "card", id: "cmPacks" }, h("h2", {}, T("packTitle")), h("p", { class: "note" }, T("packNote")),
     h("div", { class: "row" },
       h("select", { "aria-label": T("packTitle"), disabled: pk.busy, onchange: (ev) => { pk.sel = ev.target.value; } },
-        pk.list.map((x) => h("option", { value: x.file, selected: x.file === pk.sel }, `${x.name} · ${x.count} · ${x.license}`))),
+        pk.list.map((x) => h("option", { value: x.file, selected: x.file === pk.sel }, `${x.name} · ${x.count} · ${x.license}` + (x.replaces ? " · " + T("packReplaces") : "")))),
       h("button", { class: "primary", title: T("tipPackLoad"), disabled: pk.busy || cm.busy, onclick: packLoad }, T("packLoad"))),
     pk.msg ? h("p", { class: "note" }, pk.msg) : null);
 }

@@ -99,6 +99,12 @@ export class Community {
       if (l.length < 1000) return out;
     }
   }
+  // (admin) this account's sounds whose credit contains `like` (a pack that replaces an older one): count, then delete
+  // (sounds of the pack itself carry data.sounds[0].pack = its id and are kept, so loading it again deletes nothing)
+  likeQ(like, pack) { return `owner=eq.${this.user.id}&data->sounds->0->>credit=like.*${encodeURIComponent(like)}*` +
+    `&or=(data->sounds->0->>pack.is.null,data->sounds->0->>pack.neq.${encodeURIComponent(pack || "")})`; }
+  mineLike(like, pack) { return this.call(`/rest/v1/sounds?select=id&${this.likeQ(like, pack)}&limit=5000`); }
+  removeMineLike(like, pack) { return this.call(`/rest/v1/sounds?${this.likeQ(like, pack)}`, { method: "DELETE" }); }
   remove(id) { return this.call(`/rest/v1/sounds?id=eq.${id}`, { method: "DELETE" }); }
   report(id) { return this.call("/rest/v1/reports", { method: "POST", body: { sound: id, reporter: this.user.id } }); }
   setHidden(id, hidden) { return this.call(`/rest/v1/sounds?id=eq.${id}`, { method: "PATCH", body: hidden ? { hidden } : { hidden, reports: 0 } }); }

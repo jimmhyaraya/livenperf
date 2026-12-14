@@ -28,6 +28,10 @@ function fakeSupabase() {
       if (p) p.name = name; else db.profiles.push(p = { id: u.id, name });
       return { status: 201, body: [p] };
     }
+    // credit like *X* and (pack is null or pack <> Y), as the pack loader asks
+    const likeF = (l) => { const c = q.get("data->sounds->0->>credit"); if (!c) return l; const w = decodeURIComponent(c.match(/^like\.\*(.*)\*$/)[1]);
+      const pk = (q.get("or") || "").match(/pack\.neq\.(.*)\)$/); const keep = pk ? decodeURIComponent(pk[1]) : null;
+      return l.filter((s) => String(s.data.sounds[0].credit || "").includes(w) && (s.data.sounds[0].pack == null || s.data.sounds[0].pack !== keep)); };
     if (path === "/rest/v1/sounds") {
       if (method === "GET") {
         let l = db.sounds.filter(visible(u));
@@ -36,7 +40,8 @@ function fakeSupabase() {
         if (q.get("engine")) l = l.filter((s) => s.engine === q.get("engine").slice(3));
         if (q.get("hidden")) l = l.filter((s) => s.hidden);
         const cf = q.get("data->sounds->0->>cat"); if (cf) l = l.filter((s) => (cf === "is.null" ? !s.data.sounds[0].cat : s.data.sounds[0].cat === cf.slice(3)));
-        const or = q.get("or"); if (or) { const w = or.match(/ilike\.\*(.*?)\*/)[1].toLowerCase(); l = l.filter((s) => [s.name, s.engine, s.notes].some((x) => x.toLowerCase().includes(w))); }
+        l = likeF(l);
+        const or = q.get("or"); if (or && !q.get("data->sounds->0->>credit")) { const w = or.match(/ilike\.\*(.*?)\*/)[1].toLowerCase(); l = l.filter((s) => [s.name, s.engine, s.notes].some((x) => x.toLowerCase().includes(w))); }
         l = l.slice().reverse().slice(+q.get("offset") || 0, (+q.get("offset") || 0) + (+q.get("limit") || 40));
         return { status: 200, body: l.map(({ data, ...s }) => ({ ...out(s), ...(/cat:data->sounds->0->>cat/.test(q.get("select") || "") ? { cat: data.sounds[0].cat ?? null } : {}),
           ...(/credit:data->sounds->0->>credit/.test(q.get("select") || "") ? { credit: data.sounds[0].credit ?? null, license: data.sounds[0].license ?? null } : {}) })) };
@@ -48,6 +53,11 @@ function fakeSupabase() {
         if (many) db.posts = (db.posts || 0) + 1;
         const made = rows.map((b) => ({ id: db.seq++, owner: u.id, name: b.name, engine: b.engine, notes: b.notes, board: b.board, firmware: b.firmware, data: b.data, hidden: false, reports: 0, created_at: new Date().toISOString() }));
         db.sounds.push(...made); return { status: 201, body: made.map(out) };
+      }
+      if (method === "DELETE" && q.get("data->sounds->0->>credit")) {     // (an admin pack that replaces an older one)
+        const gone = likeF(db.sounds.filter((x) => u && x.owner === q.get("owner").slice(3) && (x.owner === u.id || isAdmin(u))));
+        for (const x of gone) db.sounds.splice(db.sounds.indexOf(x), 1);
+        db.deletes = (db.deletes || 0) + gone.length; return { status: 204 };
       }
       const s = db.sounds.find((x) => String(x.id) === eqId);
       if (!s || !u || (s.owner !== u.id && !isAdmin(u))) return { status: 204 };
@@ -163,16 +173,21 @@ function fakeSupabase() {
   t(sb.db.sounds.find((s) => s.id === 99).hidden, "admin hides");
   await p.locator(".cmRow", { hasText: "WARM PAD" }).locator("button", { hasText: "Show" }).click(); await p.waitForTimeout(800);
   t(!sb.db.sounds.find((s) => s.id === 99).hidden && sb.db.sounds.find((s) => s.id === 99).reports === 0, "admin shows it again, reports cleared");
-  // (0.23) an admin loads a pack (packs/helm-1.json): in batches of 50, license and credit in each sound; again = nothing new
+  // (0.23) an admin loads a pack: in batches of 50, license and credit in each sound; again = nothing new.
+  // (0.23.1) helm-2 replaces the older Helm sounds of this account (the seed SUPER LEAD here), not its own on a 2nd load
   const n0 = sb.db.sounds.length;
-  t(await p.isVisible("#cmPacks") && /Helm factory presets · 97 · CC BY 4\.0/.test(await p.textContent("#cmPacks")), "admin: the pack card");
-  await p.click("#cmPacks button.primary"); await p.waitForTimeout(3000);
-  const added = sb.db.sounds.slice(n0);
-  t(added.length === 97 && sb.db.posts === 2 && added.every((x) => x.owner === "j" && x.data.sounds[0].license === "CC-BY-4.0" && /Helm factory preset/.test(x.data.sounds[0].credit)) && /97 sounds shared, 0 were there/.test(await p.textContent("#cmPacks")),
-    "admin: 97 sounds in 2 requests, each with license and credit: " + await p.textContent("#cmPacks"));
-  await p.click("#cmPacks button.primary"); await p.waitForTimeout(2000);
-  t(sb.db.sounds.length === n0 + 97 && /0 sounds shared, 97 were there/.test(await p.textContent("#cmPacks")), "admin: loading it again shares nothing");
-  sb.db.sounds.splice(n0);
+  t(await p.isVisible("#cmPacks") && /Helm factory presets \(2\) · 211 · CC BY 4\.0 · replaces the older one/.test(await p.textContent("#cmPacks")), "admin: the pack card");
+  await p.click("#cmPacks button.primary"); await p.waitForTimeout(4000);
+  const added = sb.db.sounds.filter((x) => x.data.sounds[0].pack === "helm-2");
+  t(!sb.db.sounds.some((x) => x.name === "SUPER LEAD") && sb.db.deletes === 1 && sb.db.sounds.length === n0 - 1 + 211 && added.length === 211 && sb.db.posts === 5 &&
+    added.every((x) => x.owner === "j" && x.data.sounds[0].license === "CC-BY-4.0" && /Helm factory preset/.test(x.data.sounds[0].credit)) &&
+    /211 sounds shared, 0 were there already\. 1 sounds of the older pack deleted/.test(await p.textContent("#cmPacks")),
+    "admin: older Helm deleted, 211 in 5 requests, each with license and credit: " + await p.textContent("#cmPacks"));
+  await p.click("#cmPacks button.primary"); await p.waitForTimeout(2500);
+  t(sb.db.deletes === 1 && sb.db.sounds.length === n0 - 1 + 211 && /0 sounds shared, 211 were there/.test(await p.textContent("#cmPacks")), "admin: loading it again deletes and shares nothing");
+  await p.selectOption("#cmPacks select", "odin-1.json"); await p.click("#cmPacks button.primary"); await p.waitForTimeout(3000);
+  t(sb.db.deletes === 1 && sb.db.sounds.filter((x) => x.data.sounds[0].pack === "odin-1" && x.data.sounds[0].license === "GPL-3.0-only").length === 152, "admin: Odin pack, GPL, deletes nothing");
+  sb.db.sounds.splice(n0 - 1);
   await p.click("#bLang"); await p.waitForTimeout(300);
   t(/Sonidos de la comunidad/.test(await p.textContent("#main")) && /Comunidad/.test(await p.textContent("#tabs")), "Spanish when chosen");
   await p.setViewportSize({ width: 390, height: 900 }); await p.waitForTimeout(300);

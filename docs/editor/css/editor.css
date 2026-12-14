@@ -314,3 +314,4 @@ td.uused .dim { opacity: .55; } td.uused { max-width: 28em; }
 .sbcom { margin-top: 1em; }
 .sbcomchk { display: inline-flex; align-items: center; gap: .3em; white-space: nowrap; }
 .o.fac { color: #ffb64a; border-color: #ffb64a80; }
+#cmPacks select { max-width: 100%; min-width: 0; }
