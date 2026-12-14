@@ -22,7 +22,7 @@ import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
 
-export const APP_VERSION = "0.5.0";
+export const APP_VERSION = "0.5.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-app-lang") || "en";      // (Jim: English by default, Spanish only when chosen)
 const T = (k, v) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split(`{${a}}`).join(b); return s; };
@@ -71,7 +71,7 @@ function bannerErr(e) {
 }
 function progress(f) { const p = $("prog"); p.hidden = f == null; if (f != null) p.firstChild.style.width = Math.round(f * 100) + "%"; }
 const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? T("justNow") : s < 3600 ? T("minAgo", { n: Math.floor(s / 60) }) : s < 86400 ? T("hAgo", { n: Math.floor(s / 3600) }) : T("dAgo", { n: Math.floor(s / 86400) }); };
-const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : T("bank", { a: (id - LNP.OBJ_SONG0) * 3 + 1, b: (id - LNP.OBJ_SONG0) * 3 + 3 }));
+const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : T("bank", { a: (id - LNP.OBJ_SONG0) * st.lay.perBank + 1, b: Math.min(LNP.SONGS, (id - LNP.OBJ_SONG0 + 1) * st.lay.perBank) }));
 const keyLabel = (s) => NOTE[s.root] + (s.scale === 2 ? "m" : s.scale === 1 ? "" : " " + SCALE[s.scale]);
 
 // ---------------------------------------------------------------- header ---
@@ -191,7 +191,7 @@ async function autoBackup(c = conn, manual = false) {
 function changed() { saveWork(kv, st).catch(console.error); render(); }
 const setSlots = () => st.setobj.set.slot.filter((k) => st.songs[k] && st.songs[k].used);
 function songChanged(k) {
-  const id = LNP.OBJ_SONG0 + Math.floor(k / 3), base = st.base.get(id), cur = st.objectBytes(id), i = k % 3, S = LNP.SONG_SIZE;
+  const { id, i, size: S } = st.songAt(k), base = st.base.get(id), cur = st.objectBytes(id);
   if (!base) return !!st.source;
   for (let j = i * S; j < (i + 1) * S; j++) if (cur[j] !== base[j]) return true;
   return false;
