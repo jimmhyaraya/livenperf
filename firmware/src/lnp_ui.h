@@ -130,6 +130,14 @@ static uint16_t lnp_uedit;                                      /* (0.9.2) a use
 /* (1.4) BROWSE's own screens, SEND TO (1) and NEW (2), on the page lnp_usub_pg; NAME's kind (0 ----) */
 static uint8_t lnp_usub, lnp_usub_pg, lnp_urn_k;
 static uint32_t lnp_usub_on(void);
+static uint8_t lnp_pon, lnp_pon_pg, lnp_pon_row, lnp_pon_cf;   /* (1.4.1) PUT ON (lnp_pages.c lnp_pon_*) */
+#define LNP_PON_BRW 0xFFu                                       /*         BROWSE's (else the song's sound + 1) */
+static uint32_t lnp_pon_on(void);
+static int lnp_pon_box(void);
+static void lnp_pon_knob(int32_t s);
+static void lnp_pon_cols(void);
+static void lnp_pon_save(void);
+static void lnp_pon_open(uint32_t src);
 static uint16_t lnp_urn;                                        /* (1.0) USER's NAME: its slot + 1, the page, the letter */
 static uint8_t lnp_urn_pg, lnp_urn_pos;
 static char lnp_urn_nm[13];                                     /*       the name under edit (12, spaces at the end) */

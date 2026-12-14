@@ -1201,6 +1201,11 @@ UI_SMALL static void lnp_home_tap(void)
         lnp_spk = 0;
         return;
     }
+    if (lnp_pon_on()) {                                  /* (1.4.1) PUT ON: HOME, back */
+        lnp_pon = 0;
+        ui_message("NOT PUT ON");
+        return;
+    }
     if (lnp_usub_on()) {                                 /* (1.4) USER's SEND TO, NEW: HOME, back to the list */
         ui_message(lnp_usub == 1u ? "NOT SENT" : "NO NEW SOUND");
         lnp_usub = 0, lnp_lconf = 0, lnp_act = 0;

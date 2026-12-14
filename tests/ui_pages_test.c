@@ -129,6 +129,9 @@ static void lnp_ldst_knob(int32_t s) { (void)s; }
 static int lnp_lib_store(void) { return 0; }
 static int lnp_lib_box(void) { return 0; }
 static uint32_t lnp_usub_on(void) { return 0; }             /* (1.4: SEND TO, NEW) */
+static uint32_t lnp_pon_on(void) { return 0; }              /* (1.4.1: PUT ON) */
+static int lnp_pon_box(void) { return 0; }
+static void lnp_pon_knob(int32_t s) { (void)s; }
 static void lnp_graph_browse(void) {}                  /* (1.4.1: BROWSE's list, its knobs, its columns) */
 static void lnp_brw_knob(uint32_t k, int32_t s) { (void)k; (void)s; }
 static void lnp_brw_cols(void) {}

@@ -178,6 +178,8 @@ UI_SMALL static const char *lnp_bw(const char *s)
 }
 UI_SMALL static int lnp_on_draw_graph(void)
 {
+    if (!LNP_SEQ_UI && lnp_pon_on())                     /* (1.4.1) PUT ON: the tracks */
+        return lnp_pon_box();
     if (!LNP_SEQ_UI && !ui.home && lnp_usub_on() == 1u)   /* (1.4) SEND TO: what goes where, always */
         return lnp_lib_box();
     if (!LNP_SEQ_UI && lnp_lconf) {                      /* LIBRARY's question (0.7); another page: forgotten */
@@ -831,6 +833,11 @@ UI_SMALL static int lnp_on_knob(uint32_t k, int32_t s)   /* on STAGE, the perfor
 {
     if (LNP_SEQ_UI)
         return 0;
+    if (lnp_pon_on()) {                                  /* (1.4.1) PUT ON: KNOB 1 the track; the others nothing */
+        if (k == 0u && s)
+            lnp_pon_knob(s);
+        return 1;
+    }
     if (!lnp_stage && !ui.home && cur_page()->graph == GR_BROWSE) {   /* (1.4.1) BROWSE: KNOB 1 the rows, 2 TYPE, 3 the
                                                          * engine, 4 the action (lnp_pages.c) */
         lnp_brw_knob(k, s);

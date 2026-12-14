@@ -56,11 +56,14 @@ static void scn_knob(uint32_t g, uint32_t slot, int32_t steps)
         lnp_level_down(GR_LSCN);
     lnp_knob(g, slot, steps);
 }
-static void snd_to(void)                                 /* SOUNDS: TO (KNOB 4's, SAVE; 0.9: KNOB 2 the track) */
+static void snd_to(void)                                 /* SOUNDS: TO (KNOB 4's, SAVE), 1.4.1: PUT ON, SAVE on the
+                                                          * selected track's row (a drum sound: DR) */
 {
     lnp_act_run = 1;
     lnp_knob(GR_LSND, 1, 1);
     lnp_act_run = 0;
+    if (lnp_pon)                                         /* (the page under STAGE in these tests: lnp_pon_on says 0) */
+        lnp_pon_save();
 }
 static void wheel(int32_t d)                              /* a PRESETS detent, then past the wheel's pause */
 {
@@ -1362,7 +1365,10 @@ int main(void)
                 song.playing = 0;
                 lnp_snd_sel = lnp_tsnd[0];               /* (the track's own sound: stored back where it is) */
                 lnp_save_tap();
-                CHECK(cur_page()->graph == GR_BROWSE && lnp_usub_on() == 1u, "UX: BROWSE, USE: SEND TO");
+                CHECK(cur_page()->graph == GR_BROWSE && lnp_pon_on() == LNP_PON_BRW, "UX: BROWSE, USE: PUT ON (1.4.1)");
+                lnp_pon_row = 3;                         /* OTHER PLACE... */
+                lnp_save_tap();
+                CHECK(cur_page()->graph == GR_BROWSE && lnp_usub_on() == 1u, "UX: PUT ON, OTHER PLACE...: SEND TO");
                 lnp_save_tap();
                 CHECK(cur_page()->graph == GR_BROWSE && lnp_lconf, "UX: SEND TO, SAVE once (taken): asks again");
                 lnp_save_tap();
@@ -1508,16 +1514,15 @@ int main(void)
         lnp_snd_sel = 0;                                 /* TO: sound 1 back into track 1 */
         snd_to();
         CHECK(trk[0].eng_req == ENGI_TINE && lnp_tsnd[0] == 0, "SOUNDS > TO: sound 1 into track 1 (%u)", trk[0].eng_req);
-        {                                                /* (0.9, Jim on the Pro; QA C18-1) KNOB 2 turned: the TRACK */
+        {                                                /* (1.4.1, Jim: before, KNOB 2 the TRACK, 0.9) KNOB 2: nothing */
             open_page(GR_LSND);
             track_select(0);
             frames(2);
             encs[panel.enc[EN_K2]] += 1;
             frames(3);
-            CHECK(song.sel == 1u, "SOUNDS, KNOB 2: T2 (%u)", song.sel);
+            CHECK(song.sel == 0u, "SOUNDS, KNOB 2: T1 still (%u)", song.sel);
             encs[panel.enc[EN_K2]] -= 1;
             frames(3);
-            CHECK(song.sel == 0u, "SOUNDS, KNOB 2 back: T1 (%u)", song.sel);
         }
         {                                                /* SOUNDS, KNOB 1: heard while browsing, given back */
             open_page(GR_LSND);
@@ -1555,8 +1560,8 @@ int main(void)
             open_page(GR_LSND);
             lnp_knob(GR_LSND, 0, 4);
             lnp_knob(GR_LSND, 1, 1);
-            CHECK(song.sel == 1u && trk[0].eng_req == 5 && lnp_tsnd[0] == 4 && !lnp_pv.on,
-                  "1.2: KNOB 2 to T2: sound 5, heard on T1, stays there (%u, tsnd %u)", trk[0].eng_req, lnp_tsnd[0]);
+            CHECK(song.sel == 0u && trk[0].eng_req == 5 && lnp_tsnd[0] == 0 && lnp_pv.on,
+                  "1.4.1: KNOB 2: T1 still selected, sound 5 heard on it, not put (%u, tsnd %u)", trk[0].eng_req, lnp_tsnd[0]);
             lnp_knob(GR_LSND, 1, -1);
             lnp_knob(GR_LSND, 0, -4);
             go_home();
