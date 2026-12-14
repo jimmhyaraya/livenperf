@@ -103,7 +103,8 @@ for (const dir of readdirSync(src).sort()) {
     let m = measure(note);
     if (m.rms < -60) { dropped.push([f, "silent"]); continue; }
     const lv = Math.max(0, Math.min(127, Math.round(p[0] + 2 * (TARGET - m.rms))));
-    p[0] = lv; await load(D.eng, D.pr, p); m = measure(note); const audio = demo(note);
+    p[0] = lv; await load(D.eng, D.pr, p); m = measure(note); const audio = demo(note); let dpk = 0; for (const x of audio) dpk = Math.max(dpk, Math.abs(x));
+    if (dpk > 0.97) console.log("two notes clip:", t.name, dpk.toFixed(2));
     if (m.peak > -0.3) { dropped.push([f, `clips (${m.peak.toFixed(1)} dB)`]); continue; }
     if (Math.abs(m.rms - TARGET) > 6) { dropped.push([f, `level ${m.rms.toFixed(1)} dB, LEVEL ${lv}`]); continue; }
     const key = p.join(",");
