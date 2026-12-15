@@ -11,6 +11,13 @@
  *   - storage: the flash image as one file (vibe_store), written outside the audio.
  * Two flows (VIBE_PARALLEL_AUDIO): the audio flow owns the firmware (it runs the main loop between blocks, as the
  * emulator does); the event flow only queues; the draw flow only reads the picture. */
+#ifndef V_UI_FLOW
+#define V_UI_FLOW 1                     /* 1: the FM-1's main loop (inputs, UI, saving) in the control flow, the audio flow
+                                         * renders only, as the FM-1's audio ISR; 0: all in the audio flow (0.1) */
+#endif
+#if V_UI_FLOW
+#define WEB_UI_EXTERN
+#endif
 #define LNP_GD_FM1 0                    /* (the FM-1's welcome GUIDE names FM-1 buttons: not on VIBE) */
 #include "../../../web/emu/livenperf_web.c"
 #include "vibe.h"
@@ -27,8 +34,17 @@ enum { VQ_BTN, VQ_ENC, VQ_KEY, VQ_MIDI, VQ_TAP, VQ_PARAM };   /* VQ_TAP: press, 
 #define VQ_N 256u
 static vq_ev vq[VQ_N];
 static volatile uint32_t vq_w, vq_r;
+static void v_apply(vq_ev e);
 static void vq_put(uint8_t kind, uint8_t id, int16_t v, const uint8_t *m)
 {
+#if V_UI_FLOW
+    if (kind != VQ_MIDI) {                       /* the main loop's inputs: applied here, in the control flow */
+        vq_ev e;
+        e.kind = kind, e.id = id, e.v = v, e.m[0] = e.m[1] = e.m[2] = 0;
+        v_apply(e);
+        return;
+    }
+#endif
     uint32_t w = vq_w;
     if (w - vq_r >= VQ_N)
         return;                                  /* full: dropped (a burst of 256 events inside one block) */
@@ -77,10 +93,8 @@ static void v_rel_poll(void)
         web_buttons(v_labels);
 }
 
-static void vq_drain(void)
+static void v_apply(vq_ev e)
 {
-    while (vq_r != __atomic_load_n(&vq_w, __ATOMIC_ACQUIRE)) {
-        vq_ev e = vq[vq_r % VQ_N];
         if (e.kind == VQ_BTN) {
             if (e.v)
                 v_labels |= 1u << e.id;
@@ -110,8 +124,31 @@ static void vq_drain(void)
             song.g[G_BPM] = (int16_t)clamp(e.v, GP[G_BPM].min, GP[G_BPM].max);
             lnp_gen++;
         }
+}
+static void vq_drain(void)                         /* the audio flow: MIDI (and, with V_UI_FLOW 0, everything) */
+{
+    while (vq_r != __atomic_load_n(&vq_w, __ATOMIC_ACQUIRE)) {
+        v_apply(vq[vq_r % VQ_N]);
         __atomic_store_n(&vq_r, vq_r + 1u, __ATOMIC_RELEASE);
     }
+}
+
+/* the main loop, in the control flow (V_UI_FLOW): a frame every 15 ms of device time, the inputs in between;
+ * from every event and every draw (a plugin with its window closed still sends events) */
+static void v_loop(void)
+{
+#if V_UI_FLOW
+    if (!web_ui_ready)
+        return;
+    v_rel_poll();
+    if (fm1_ms - web_last_frame >= 15u) {
+        web_last_frame = fm1_ms;
+        web_frame();
+    } else {
+        web_btn_merge();
+        ui_input();
+    }
+#endif
 }
 
 /* ---- the four functions ---- */
@@ -147,7 +184,7 @@ static const char *const V_HELP[] = {
     "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "LEVELS (PRESETS) / PAGES (SELECT) / ALGORITHM",
     "K1-K6", "SEL ENV LFO ARP FX SEQ", "RETURN / F5", "HOME (held 3 s: SHOW / REH)",
     "DATA PUSH / F6", "SAVE", "PLAY  REC  OCT", "PLAY  REC(TAP)  OCT", "TOUCH: SHOW", "PUNCH DROP: tap on, tap off"};
-void vibe_on_event(const vibe_event *e)
+static void v_event(const vibe_event *e)
 {
     if (e->type == VIBE_EV_BUTTON && e->id == VB_HOME) {
         if (e->down)
@@ -231,7 +268,9 @@ void vibe_on_audio(const float *in, float *ol, float *or_, int frames)
     int i;
     (void)in;
     vq_drain();
+#if !V_UI_FLOW
     v_rel_poll();
+#endif
     if (v_sr == 48000.0f) {                        /* the usual host rate: the FIR */
         for (i = 0; i < frames; i++)
             v_fir_out(&ol[i], &or_[i]);
@@ -375,9 +414,16 @@ static void v_column(void)
     }
 }
 
+void vibe_on_event(const vibe_event *e)
+{
+    v_event(e);
+    v_loop();
+}
+
 void vibe_on_draw(uint16_t *fb)
 {
     uint32_t w;
+    v_loop();
     if (!web_booted || web_boot_ms) {             /* the firmware's own logo time (930 ms): the VIBE start screen */
         memcpy(fb, V_SPLASH, sizeof V_SPLASH);
         return;

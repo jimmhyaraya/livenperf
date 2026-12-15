@@ -262,6 +262,9 @@ static void web_frame(void)
     lnp_poll();
 }
 
+#ifdef WEB_UI_EXTERN
+static volatile uint32_t web_ui_ready;
+#endif
 /* every millisecond of device time: the boot, then the loop */
 static void web_tick_ms(void)
 {
@@ -272,6 +275,10 @@ static void web_tick_ms(void)
         lcd_fill(0, 0, 240, 240, C_BLACK);
         web_last_frame = fm1_ms - 15u;
     }
+#ifdef WEB_UI_EXTERN
+    web_ui_ready = 1;                                    /* (targets/vibe: the main loop runs in the control flow) */
+    return;
+#endif
     if (fm1_ms - web_last_frame >= 15u) {
         web_last_frame = fm1_ms;
         web_frame();
