@@ -188,15 +188,64 @@ void vibe_on_event(const vibe_event *e)
     }
 }
 
+/* 44.1 -> 48 kHz: the polyphase FIR 160 / 147 of the USB audio input (uac_fir.h, usb.c's uac_tap48),
+ * in float. Output frame k sits at input time k * 147 / 160; phase ph = (k * 147) % 160 */
+#include "../../../firmware/src/uac_fir.h"
+#define V_RH 16u                                   /* the input history, written twice: a window never wraps */
+static float v_rl[2u * V_RH], v_rr[2u * V_RH];
+static uint32_t v_rh, v_ph = UAC_FIR_L;            /* (UAC_FIR_L: take the first input) */
+static void v_fir_in(void)
+{
+    uint32_t s = v_rh++ & (V_RH - 1u);
+    web_render(1);
+    v_rl[s] = v_rl[s + V_RH] = out_l[0];
+    v_rr[s] = v_rr[s + V_RH] = out_r[0];
+}
+static void v_fir_out(float *l, float *r)
+{
+    uint32_t j, s;
+    float al = 0.0f, ar = 0.0f;
+    const float *xl, *xr;
+    while (v_ph >= UAC_FIR_L) {
+        v_ph -= UAC_FIR_L;
+        v_fir_in();
+    }
+    s = (v_rh - UAC_FIR_N) & (V_RH - 1u);          /* the window: oldest .. newest */
+    xl = &v_rl[s], xr = &v_rr[s];
+    if (v_ph < UAC_FIR_L / 2u) {
+        const int16_t *c = UAC_FIR[v_ph];
+        for (j = 0; j < UAC_FIR_N; j++)
+            al += (float)c[j] * xl[j], ar += (float)c[j] * xr[j];
+    } else {
+        const int16_t *c = UAC_FIR[UAC_FIR_L - 1u - v_ph];
+        for (j = 0; j < UAC_FIR_N; j++)
+            al += (float)c[UAC_FIR_N - 1u - j] * xl[j], ar += (float)c[UAC_FIR_N - 1u - j] * xr[j];
+    }
+    *l = al * (1.0f / 32768.0f);
+    *r = ar * (1.0f / 32768.0f);
+    v_ph += UAC_FIR_M;
+}
+
 void vibe_on_audio(const float *in, float *ol, float *or_, int frames)
 {
     int i;
     (void)in;
     vq_drain();
     v_rel_poll();
-    for (i = 0; i < frames; i++) {
+    if (v_sr == 48000.0f) {                        /* the usual host rate: the FIR */
+        for (i = 0; i < frames; i++)
+            v_fir_out(&ol[i], &or_[i]);
+        return;
+    }
+    if (v_sr == (float)FS) {                       /* the engine's own rate: as it is */
+        web_render((uint32_t)frames);
+        for (i = 0; i < frames; i++)
+            ol[i] = out_l[i], or_[i] = out_r[i];
+        return;
+    }
+    for (i = 0; i < frames; i++) {                 /* any other rate: linear */
         float f;
-        while (v_pos >= 1.0f) {                   /* the next 44.1 kHz sample */
+        while (v_pos >= 1.0f) {
             web_render(1);
             v_hist_l[0] = v_hist_l[1], v_hist_r[0] = v_hist_r[1];
             v_hist_l[1] = out_l[0], v_hist_r[1] = out_r[0];
