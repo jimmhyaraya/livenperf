@@ -198,7 +198,7 @@ static void v_blit_scaled(uint16_t *fb)
  * GLO / EDIT the next / previous song; HOME held 3 s the other mode) ---- */
 typedef struct { const char *cap; uint8_t label; } v_btn;
 static const v_btn V_REH[6] = {{"GLO", B_GLO}, {"EDIT", B_EDIT}, {"PLAY", B_PLAY}, {"TAP", B_REC},
-                               {"FX", B_FX}, {"HOLD: SHOW", B_HOME}};
+                               {0, 0}, {"HOLD: SHOW", B_HOME}};
 static const v_btn V_SHOW[6] = {{"PUNCH", B_FX}, {"DROP", B_SCL}, {"LATCH", B_ARP}, {"TAP", B_REC},
                                 {"< SONG", B_EDIT}, {"SONG >", B_GLO}};
 #define V_COL_X0 324
@@ -222,7 +222,7 @@ static void v_touch(const vibe_event *e)
 {
     if (e->id == VIBE_TOUCH_DOWN && v_touch_btn < 0) {
         int i = v_btn_at(VIBE_TOUCH_X(e), VIBE_TOUCH_Y(e));
-        if (i >= 0) {
+        if (i >= 0 && (lnp_show ? V_SHOW : V_REH)[i].cap) {
             v_touch_btn = (int8_t)i;
             v_touch_label = (lnp_show ? V_SHOW : V_REH)[i].label;
             vq_put(VQ_BTN, v_touch_label, 1, 0);
@@ -242,6 +242,8 @@ static void v_column(void)
     for (i = 0; i < 6; i++) {
         int bx = (i & 1) ? V_COL_X1 : V_COL_X0, by = V_ROW_Y[i >> 1];
         int on = v_touch_btn == i;
+        if (!bt[i].cap)
+            continue;
         if (show && bt[i].label == B_FX) on |= lnp_pon != 0;
         if (show && bt[i].label == B_SCL) on |= lnp_drop != 0;
         if (show && bt[i].label == B_ARP) on |= lnp_latch != 0;
