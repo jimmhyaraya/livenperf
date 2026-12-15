@@ -14,6 +14,7 @@
 #include "../../../web/emu/livenperf_web.c"
 #include "vibe.h"
 #include "vibe_gfx.h"
+#include "vibe_splash.h"
 
 VIBE_PARALLEL_AUDIO
 
@@ -264,6 +265,10 @@ static void v_column(void)
 void vibe_on_draw(uint16_t *fb)
 {
     uint32_t w;
+    if (!web_booted || web_boot_ms) {             /* the firmware's own logo time (930 ms): the VIBE start screen */
+        memcpy(fb, V_SPLASH, sizeof V_SPLASH);
+        return;
+    }
     vg_clear(V_BG);
     v_blit_scaled(fb);
     v_column();
