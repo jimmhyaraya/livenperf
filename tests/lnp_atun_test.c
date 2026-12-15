@@ -414,7 +414,7 @@ int main(void)
             act_to(5);
             press(B_SAVE);
             CHECK(up_used(b) && !strcmp(ui.msg, "IN 1 SONG: SAVE AGAIN"), "ERASE, SAVE once: in a song, said (%s)", ui.msg);
-            frames(100);                                 /* (not confirmed: the question goes) */
+            frames(UI_ARM_T + 10u);                      /* (not confirmed: the question goes) */
             w = lnp_wget(5);
             memset(w, 0, sizeof *w);
             CHECK(lnp_wput(5, LNP_NONE) == 0 && !lnp_used(5) && !lnp_user_songs(b), "song 6 gone");

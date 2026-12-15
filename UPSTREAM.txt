@@ -103,7 +103,7 @@ editor.c      ed_bk_obj           lnp_on_bk_obj()               40..49: read whe
 editor.c      ed_backup (LIST)    lnp_on_bk_list()              what waits to be saved, first (stopped, no Show)
 editor.c      ed_backup (GET)     lnp_on_bk_get()               the snapshot of 0 kept while the editor reads (3 s)
 project.c     persist_boot        lnp_flash_id                  the flash's JEDEC id kept (STATS, the installer; DevOps P1)
-project.c     persist_boot, settings_restore  panel_up()    the SMK-37's map from before 1.0, K2 / K3 swapped (panel.c)
+project.c     persist_boot, settings_restore  panel_up()    a map from before (SMK-37 1.0, FM-1 1.4.2): SELECT / PRESETS swapped
 felucca.c     st_erase, st_prog   FL_ERR_LATE_READY -> 0        a slow part's late end counts as done (read back after)
 recovery.c    recovery_main       "LIVEnPERF USB RESCUE"        the rescue screen's title (text only; DevOps P3)
 editor.c      ed_service          lnp_state_poll()              STATE's pushes (cmd 100, the Companion app)
@@ -481,6 +481,19 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   converts at power-on); core.h UP_NBANK 13 / 17 (546 / 714 USER sounds), UP_NBANK3 / UP_NBANK2 (1.4's, 1.0's
   counts); upreset.c up_old reads 1.0's banks only, up_putc writes a bank past 1.4's only once the songs moved
   (up_hi, set by lnp_song.c lnp_boot).
+- (1.4.2, Jim 2026-12-14: the messages went by in ~0.3 s) ui.c ui_say, ui_draw.c ui_timers, ui_input.c (arm_t):
+  msg_t / arm_t / bpm_t / hot_t counted in 20 ms ticks of fm1_ms with UI_MS_TICKS (lnp_ui.h; the hardware and the
+  emulator), frames in the host tests; a message 1.5 s (UI_MSG_T), a question 2.5 s (UI_ARM_T), shown while armed.
+- (1.4.2, Jim 2026-12-15: LATCH arms) seq.c arp_add / arp_remove / kh_on / input_on / the hold drop: LNP_AHOLD(t) in
+  place of t->p[P_AHOLD]: the latched track holds as KBD HOLD TGL (lnp_seq.h lnp_lat_p) without its sound changing.
+- (1.4.2, Jim 2026-12-15: every autosave clicked, the lights blinked) audio.c audio_block / fm1_alnk0_irq: the
+  output's peak and audio_gate (AUDIO_OUT_QUIET, the duck's ramps); felucca.c fl_erase4k_quiet / st_prog: the
+  output faded out before an erase unless silent (audio_duck_out, AUDIO_DUCK_TICK in lnp_poll), the LEDs' scan in
+  the erase's wait (fl_leds_keep through FL_WAIT_IDLE, firmware/hal/fm1_flash_wait.h); project.c autosave_tick /
+  sections_flush: also AUDIO_OUT_QUIET (silence ~300 ms, the tails too).
+- (1.4.2, Jim 2026-12-15) panel.c: the FM-1's SELECT and PRESETS swapped as the SMK-37's (the knob printed SELECT
+  the levels, PRESETS the pages); PANEL_MAGIC "PAN6", panel_up for a map from before ("PAN5"), E_NAME by the knobs
+  printed where the roles are now.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

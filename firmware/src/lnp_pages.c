@@ -580,7 +580,7 @@ UI_SMALL static void lnp_knob_pbk(uint32_t slot, int32_t steps)
         n = lnp_pbk_used(lnp_pbk_sel);
         if (ui.arm != 0xE2u) {
             ui.arm = 0xE2u;
-            ui.arm_t = 90;
+            ui.arm_t = UI_ARM_T;
             str_cpy(b, "USED BY ", sizeof b);
             fmt_int(b + 8, (int32_t)n);
             str_cpy(b + str_len(b), ": AGAIN", 8);
@@ -1497,7 +1497,7 @@ UI_SMALL static int lnp_armed(uint32_t id, const char *what)
     }
     if (ui.arm != id) {
         ui.arm = (uint8_t)id;
-        ui.arm_t = 90;
+        ui.arm_t = UI_ARM_T;
         ui_say(LNP_AGAIN, what);
         return 0;
     }

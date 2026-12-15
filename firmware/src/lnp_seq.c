@@ -284,7 +284,7 @@ static int lnp_on_input(track_t *t, uint32_t note, uint32_t vel)
         trk_note_on(t, note, vel);
         return 1;
     }
-    if (t->p[P_AMODE] && t->p[P_AHOLD] == 2 && !is_drum(t)) {   /* (1.0, Jim's Pro 2026-12-09: HOLD TGL with the ARP
+    if (t->p[P_AMODE] && LNP_AHOLD(t) == 2 && !is_drum(t)) {   /* (1.0, Jim's Pro 2026-12-09: HOLD TGL with the ARP
                                                          * on: a key adds its note to the arpeggio, the same key again
                                                          * takes it out; the others stay. Before, as HOLD ON) */
         uint32_t i, k = 0, ti = trk_index(t), ph = t->arp_phys;
@@ -303,7 +303,7 @@ static int lnp_on_input(track_t *t, uint32_t note, uint32_t vel)
         t->arp_phys = (uint8_t)(ph + 1u);                /* (the key's up counts it down: arp_remove) */
         return 1;
     }
-    if (kh_on(t) && t->p[P_AHOLD] == 2) {
+    if (kh_on(t) && LNP_AHOLD(t) == 2) {
         uint32_t ti = trk_index(t) % NTRK, *m = &kh_set[ti][(note >> 5) & 3u], bit = 1u << (note & 31u);
         if (*m & bit) {
             *m &= ~bit;
@@ -569,6 +569,19 @@ static void lnp_on_ui_req(void)
 #endif
     if (lnp_tpq)
         lnp_tap_apply();
+    if (lnp_lat_rel) {                                   /* (1.4.2) LATCH off: what it held ends (the track's own HOLD
+                                                         * ON keeps nothing of it either) */
+        track_t *t = &trk[(lnp_lat_rel - 1u) % NPART];
+        lnp_lat_rel = 0;
+        if (t->p[P_AMODE]) {
+            if (!t->arp_phys) {
+                t->nheld = 0;
+                arp_end(t);
+            }
+        } else if (kh_any(t)) {
+            kh_release(t);
+        }
+    }
     if (lnp_lreq) {
         uint32_t r = lnp_lreq, lt = (r >> 8) & 3u;
         lnp_lreq = 0;

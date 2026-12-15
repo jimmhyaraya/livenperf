@@ -19,6 +19,7 @@
 #include <math.h>
 #define FELUCCA_ARRANGER 1
 #define FELUCCA_FLASH 1
+#define UI_MS_TICKS 1     /* (1.4.2) the UI's timers in ms, as the FM-1 (lnp_ui.h) */
 #define FELUCCA_OTA 1
 #define LNP_NO_CALIB 1                  /* (1.0: GLO > SETUP CALIB waits on the hardware keys; not here) */
 #ifndef LNP_GD_FM1

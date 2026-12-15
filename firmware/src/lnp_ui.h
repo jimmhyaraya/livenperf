@@ -58,7 +58,18 @@ static int lnp_foot_name(uint32_t t, char *b);                 /* LIVEnPERF: the
 static uint16_t lnp_trk_label(uint32_t i, char *b, char *e);   /* LIVEnPERF: TRACKS, the instruments (lnp_song.c) */
 static void lnp_trk_snd(int32_t d);
 #define LNP_AGAIN (LNP_SEQ_UI ? "AGAIN: " : "SAVE AGAIN: ")   /* LIVEnPERF: SAVE confirms, not a knob */
+/* (1.4.2, Jim on the FM-1: the messages went by in ~0.3 s) the UI's timers (ui_timers) count ticks of UI_TICK_MS of the
+ * clock, not frames: the FM-1's loop turns ~130 times a second, the emulator's 60. UI_MS_TICKS 1: the FM-1, the SMK and
+ * the emulator (build.py, livenperf_web.c); 0: the host tests, a frame a tick. A message 1.5 s, a question (SAVE
+ * twice) shown while it is armed, 2.5 s */
+#ifndef UI_MS_TICKS
+#define UI_MS_TICKS 0
+#endif
+#define UI_TICK_MS 20u
+#define UI_MSG_T 75u
+#define UI_ARM_T 125u
 static int lnp_act_knob(uint32_t slot, int32_t steps);
+static void lnp_latch_off(void);                                 /* (lnp_midi.c; lnp_parts.c at a song change) */
 static void lnp_act_cols(uint32_t from);
 #define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LVEL)   /* (1.1: VELO) */
 static const char *lnp_version(void);                          /* "v0.5" (splash.c) */

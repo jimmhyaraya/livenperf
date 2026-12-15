@@ -1542,7 +1542,7 @@ static uint8_t in_key;
 static void arp_add(track_t *t, uint32_t note)
 {
     uint32_t i;
-    if (t->p[P_AHOLD] && t->arp_phys == 0u)
+    if (LNP_AHOLD(t) && t->arp_phys == 0u)          /* (LIVEnPERF 1.4.2: LATCH, LNP_AHOLD) */
         t->nheld = 0;                               /* new chord replaces the latched one */
     t->arp_phys++;                                  /* every key-down: arp_remove counts every key-up */
     for (i = 0; i < t->nheld; i++)
@@ -1566,7 +1566,7 @@ static void arp_remove(track_t *t, uint32_t note)
     uint32_t i, k = 0;
     if (t->arp_phys)
         t->arp_phys--;
-    if (t->p[P_AHOLD])
+    if (LNP_AHOLD(t))                               /* (LIVEnPERF 1.4.2: LATCH) */
         return;
     for (i = 0; i < t->nheld; i++)
         if (t->held[i] != note) {
@@ -1843,7 +1843,7 @@ static uint32_t kh_set[NTRK][4];                   /* the notes held (bit per MI
 static uint32_t kh_mo[NTRK][4];                    /* .. of them, a key's: its MIDI note-off waits */
 static uint8_t kh_mc[NTRK];                        /* .. on this channel */
 static uint8_t kh_phys[NTRK];                      /* note-ons still down (a chord key: one per note) */
-static int kh_on(const track_t *t) { return !t->p[P_AMODE] && t->p[P_AHOLD] && !is_drum(t); }
+static int kh_on(const track_t *t) { return !t->p[P_AMODE] && LNP_AHOLD(t) && !is_drum(t); }   /* (LIVEnPERF 1.4.2: LATCH) */
 static int kh_has(const track_t *t, uint32_t note)
 {
     return (kh_set[trk_index(t) % NTRK][(note >> 5) & 3u] >> (note & 31u)) & 1u;
@@ -1916,7 +1916,7 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
     arm_start(t);
     if (lnp_on_input(t, note, vel))
         return;                                   /* (LIVEnPERF: PAT recording, HOLD TGL; lnp_seq.c) */
-    if (kh_on(t) && t->p[P_AHOLD] != 2) {         /* (2.7) KBD HOLD (before the free take's note: the held notes end
+    if (kh_on(t) && LNP_AHOLD(t) != 2) {          /* (2.7) KBD HOLD (before the free take's note: the held notes end
                                                    * there first, then this one starts) */
         uint32_t ti = trk_index(t) % NTRK;
         if (!kh_phys[ti])
@@ -3528,7 +3528,7 @@ static void events_block(uint32_t n)
         if (i < NPART)
             engine_block(t);                          /* engine switch: fade, then switch (voice.c) */
         /* ARP turned off, or HOLD released with no key down: drop the latched chord */
-        if ((t->armp && !t->p[P_AMODE]) || (t->aholdp && !t->p[P_AHOLD] && !t->arp_phys)) {
+        if ((t->armp && !t->p[P_AMODE]) || (t->aholdp && !LNP_AHOLD(t) && !t->arp_phys)) {   /* (LIVEnPERF 1.4.2: LATCH) */
             t->nheld = 0;
             if (!t->p[P_AMODE])
                 t->arp_phys = 0;
@@ -3537,7 +3537,7 @@ static void events_block(uint32_t n)
         if (kh_any(t) && !kh_on(t))
             kh_release(t);                            /* (2.7) KBD HOLD off (HOLD OFF, ARP on): the held notes end */
         t->armp = t->p[P_AMODE];
-        t->aholdp = t->p[P_AHOLD];
+        t->aholdp = (int16_t)LNP_AHOLD(t);
     }
     if (pr)
         arp_keep_req = 0;

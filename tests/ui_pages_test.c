@@ -1899,7 +1899,7 @@ int main(int argc, char **argv)
         ui.force = 1; frame(); ppm("page-project-erase");
         encs[panel.enc[EN_K2]] = 1; frames(2);
         check(erases == e0 + 1u && !ui.arm && !strcmp(ui.msg, "ERASED"), "PROJECT, KNOB 2 again: the slot erased");
-        encs[panel.enc[EN_K2]] = 1; frames(100);
+        encs[panel.enc[EN_K2]] = 1; frames(UI_ARM_T + 10u);   /* (1.4.2: UI_ARM_T, lnp_ui.h) */
         encs[panel.enc[EN_K2]] = 1; frames(2);
         check(erases == e0 + 1u && ui.arm == 0xE8u, "  the arm runs out (~1.5 s): a detent after it arms again");
         ui.arm = 0; song.g[G_SLOT] = 1;
