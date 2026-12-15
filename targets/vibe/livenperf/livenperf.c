@@ -55,7 +55,7 @@ static int8_t ve_role(uint32_t ve)                /* VIBE encoder -> FM-1 encode
 {
     switch (ve) {
     case VE_1: return EN_K1; case VE_2: return EN_K2; case VE_3: return EN_K3; case VE_4: return EN_K4;
-    case VE_A: return EN_SELECT; case VE_B: return EN_PRESET; case VE_DATA: return EN_ALGO;
+    case VE_A: return EN_PRESET; case VE_B: return EN_SELECT; case VE_DATA: return EN_ALGO;   /* (Jim 2026-12-15: levels left, pages right, as the SMK) */
     default: return -1;
     }
 }
@@ -135,12 +135,16 @@ void vibe_on_init(float sample_rate)
     v_flash_writes = web_flash_writes_count();
     vibe_params(V_PARAMS, 2);                     /* (hosts take a firmware with parameters in groups as native: touch on) */
     vibe_param_groups(V_GROUPS);
+    vibe_label(VB_F5, "HOME"), vibe_label(VB_F6, "SAVE");   /* the keys' captions (the host's panel) */
+    vibe_label(VB_K1, "SEL"), vibe_label(VB_K2, "ENV"), vibe_label(VB_K3, "LFO");
+    vibe_label(VB_K4, "ARP"), vibe_label(VB_K5, "FX"), vibe_label(VB_K6, "SEQ");
+    vibe_label(VB_ENTER, "SAVE"), vibe_label(VB_RETURN, "HOME");
     vibe_log("LIVEnPERF VIBE started");
 }
 
 static volatile int v_help;                        /* HOME (the VIBE's): what every control does */
 static const char *const V_HELP[] = {
-    "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "SELECT / PRESETS / ALGORITHM",
+    "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "LEVELS (PRESETS) / PAGES (SELECT) / ALGORITHM",
     "K1-K6", "SEL ENV LFO ARP FX SEQ", "RETURN / F5", "HOME (held 3 s: SHOW / REH)",
     "DATA PUSH / F6", "SAVE", "PLAY  REC  OCT", "PLAY  REC(TAP)  OCT", "TOUCH: SHOW", "PUNCH DROP: tap on, tap off"};
 void vibe_on_event(const vibe_event *e)
