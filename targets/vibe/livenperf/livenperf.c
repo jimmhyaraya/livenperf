@@ -45,7 +45,7 @@ static int8_t vb_label(uint32_t vb)               /* VIBE button -> FM-1 label (
     case VB_RETURN: return B_HOME; case VB_DATA_PUSH: return B_SAVE; case VB_ENTER: return B_SAVE;
     case VB_PLAY: return B_PLAY; case VB_STOP: return B_PLAY; case VB_REC: return B_REC;
     case VB_OCT_DOWN: return B_OCTDN; case VB_OCT_UP: return B_OCTUP;
-    case VB_F5: return B_GLO; case VB_F6: return B_EDIT;
+    case VB_F5: return B_HOME; case VB_F6: return lnp_show ? B_HOME : B_SAVE;   /* (UX variant D) */
     default: return -1;
     }
 }
@@ -96,6 +96,7 @@ static void vq_drain(void)
 }
 
 /* ---- the four functions ---- */
+static void v_touch(const vibe_event *e);
 static uint8_t v_saved[sizeof nor];               /* the image as last written to the store (the draw flow's) */
 
 void vibe_on_init(float sample_rate)
@@ -130,6 +131,8 @@ void vibe_on_event(const vibe_event *e)
             vq_put(VQ_KEY, (uint8_t)k, (int16_t)(e->down ? 1 : 0), 0);
     } else if (e->type == VIBE_EV_MIDI) {
         vq_put(VQ_MIDI, 0, 0, e->midi);
+    } else if (e->type == VIBE_EV_TOUCH) {
+        v_touch(e);
     } else if (e->type == VIBE_EV_SAVE) {
         if (memcmp(v_saved, nor, sizeof nor)) {
             memcpy(v_saved, nor, sizeof nor);
@@ -159,30 +162,109 @@ void vibe_on_audio(const float *in, float *ol, float *or_, int frames)
 }
 
 /* ---- the display ---- */
+/* the FM-1's picture scaled 4/3 to 320 x 320 (UX variant D), bilinear (V_SMOOTH 1) or nearest (0) */
+#ifndef V_SMOOTH
+#define V_SMOOTH 1
+#endif
+#define V_PIC 320u
+static uint32_t v_rgb(uint16_t p) { p = (uint16_t)(p << 8 | p >> 8); return p; }   /* (the panel's pixels are byte-swapped) */
+static void v_blit_scaled(uint16_t *fb)
+{
+    uint32_t x, y;
+    for (y = 0; y < V_PIC; y++) {
+        uint32_t sy = y * 3u, y0 = sy >> 2, fy = sy & 3u, y1 = y0 + 1u < 240u ? y0 + 1u : y0;
+        for (x = 0; x < V_PIC; x++) {
+            uint32_t sx = x * 3u, x0 = sx >> 2, fx = sx & 3u, x1 = x0 + 1u < 240u ? x0 + 1u : x0;
+#if V_SMOOTH
+            uint32_t a = v_rgb(screen[y0 * 240u + x0]), b = v_rgb(screen[y0 * 240u + x1]);
+            uint32_t c = v_rgb(screen[y1 * 240u + x0]), d = v_rgb(screen[y1 * 240u + x1]);
+            uint32_t w00 = (4u - fx) * (4u - fy), w01 = fx * (4u - fy), w10 = (4u - fx) * fy, w11 = fx * fy;
+            uint32_t r = ((a >> 11) * w00 + (b >> 11) * w01 + (c >> 11) * w10 + (d >> 11) * w11 + 8u) >> 4;
+            uint32_t g = (((a >> 5) & 63u) * w00 + ((b >> 5) & 63u) * w01 + ((c >> 5) & 63u) * w10 + ((d >> 5) & 63u) * w11 + 8u) >> 4;
+            uint32_t bl = ((a & 31u) * w00 + (b & 31u) * w01 + (c & 31u) * w10 + (d & 31u) * w11 + 8u) >> 4;
+            fb[y * VIBE_SCREEN_W + x] = (uint16_t)(r << 11 | g << 5 | bl);
+#else
+            fb[y * VIBE_SCREEN_W + x] = (uint16_t)v_rgb(screen[(fy >= 2u ? y1 : y0) * 240u + (fx >= 2u ? x1 : x0)]);
+#endif
+        }
+    }
+}
 #define V_BG 0x000000
 #define V_AMBER 0xF2A33A
 #define V_DIM 0x6A5A40
+/* ---- the column beside the picture (UX variant D, Jim 2026-12-15): tempo on top, eight touch buttons; the last row
+ * is the host's F5 / F6 (HOME / SAVE; in SHOW both HOME: held = back to rehearsal). Each button presses an FM-1
+ * label while touched, so SHOW's gestures stay the firmware's own (FX held PUNCH, SEL held DROP, ARP LATCH, REC TAP,
+ * GLO / EDIT the next / previous song; HOME held 3 s the other mode) ---- */
+typedef struct { const char *cap; uint8_t label; } v_btn;
+static const v_btn V_REH[6] = {{"GLO", B_GLO}, {"EDIT", B_EDIT}, {"PLAY", B_PLAY}, {"TAP", B_REC},
+                               {"FX", B_FX}, {"HOLD: SHOW", B_HOME}};
+static const v_btn V_SHOW[6] = {{"PUNCH", B_FX}, {"DROP", B_SCL}, {"LATCH", B_ARP}, {"TAP", B_REC},
+                                {"< SONG", B_EDIT}, {"SONG >", B_GLO}};
+#define V_COL_X0 324
+#define V_COL_X1 401
+#define V_BW 73
+#define V_BH 56
+static const int16_t V_ROW_Y[3] = {68, 130, 192};
+static int8_t v_touch_btn = -1;                   /* the button under the finger (0..5), -1 none */
+static uint8_t v_touch_label;
+static int v_btn_at(int x, int y)
+{
+    int i;
+    for (i = 0; i < 6; i++) {
+        int bx = (i & 1) ? V_COL_X1 : V_COL_X0, by = V_ROW_Y[i >> 1];
+        if (x >= bx && x < bx + V_BW && y >= by && y < by + V_BH)
+            return i;
+    }
+    return -1;
+}
+static void v_touch(const vibe_event *e)
+{
+    if (e->id == VIBE_TOUCH_DOWN && v_touch_btn < 0) {
+        int i = v_btn_at(VIBE_TOUCH_X(e), VIBE_TOUCH_Y(e));
+        if (i >= 0) {
+            v_touch_btn = (int8_t)i;
+            v_touch_label = (lnp_show ? V_SHOW : V_REH)[i].label;
+            vq_put(VQ_BTN, v_touch_label, 1, 0);
+        }
+    } else if (e->id == VIBE_TOUCH_UP && v_touch_btn >= 0) {
+        vq_put(VQ_BTN, v_touch_label, 0, 0);
+        v_touch_btn = -1;
+    }
+}
+static void v_column(void)
+{
+    char buf[24];
+    int i, show = lnp_show != 0;
+    const v_btn *bt = show ? V_SHOW : V_REH;
+    vg_text(vg_itoa((int)bpm_div(), buf), 400, 0, VG_HUGE, V_AMBER, VG_CENTER);
+    vg_text(show ? "SHOW" : "REH", 400, 56, VG_SMALL, show ? 0xE0664A : V_DIM, VG_CENTER);
+    for (i = 0; i < 6; i++) {
+        int bx = (i & 1) ? V_COL_X1 : V_COL_X0, by = V_ROW_Y[i >> 1];
+        int on = v_touch_btn == i;
+        if (show && bt[i].label == B_FX) on |= lnp_pon != 0;
+        if (show && bt[i].label == B_SCL) on |= lnp_drop != 0;
+        if (show && bt[i].label == B_ARP) on |= lnp_latch != 0;
+        vg_round(bx, by, V_BW, V_BH, 6, on ? V_AMBER : 0x2A2418);
+        vg_text(bt[i].cap, bx + V_BW / 2, by + V_BH / 2 - 9, VG_SMALL, on ? 0x000000 : V_AMBER, VG_CENTER);
+    }
+    if (show) {                                   /* the last row (F5 / F6): HOME held, back to rehearsal */
+        vg_round(V_COL_X0, 258, V_COL_X1 + V_BW - V_COL_X0, 56, 6, 0x3A1A14);
+        vg_text("HOLD: REH", 400, 277, VG_SMALL, 0xE0664A, VG_CENTER);
+    } else {
+        vg_round(V_COL_X0, 258, V_BW, 56, 6, 0x2A2418);
+        vg_round(V_COL_X1, 258, V_BW, 56, 6, 0x2A2418);
+        vg_text("HOME", V_COL_X0 + V_BW / 2, 277, VG_SMALL, V_AMBER, VG_CENTER);
+        vg_text("SAVE", V_COL_X1 + V_BW / 2, 277, VG_SMALL, V_AMBER, VG_CENTER);
+    }
+}
+
 void vibe_on_draw(uint16_t *fb)
 {
-    uint32_t x, y, w;
-    char buf[24];
+    uint32_t w;
     vg_clear(V_BG);
-    for (y = 0; y < 240u; y++)                    /* the FM-1's picture, unscaled (its pixels are byte-swapped) */
-        for (x = 0; x < 240u; x++) {
-            uint16_t p = screen[y * 240u + x];
-            fb[y * VIBE_SCREEN_W + x] = (uint16_t)(p << 8 | p >> 8);
-        }
-    vg_text("LIVEnPERF", 360, 12, VG_MED, V_AMBER, VG_CENTER);
-    vg_text("VIBE 0.1", 360, 40, VG_SMALL, V_DIM, VG_CENTER);
-    vg_text(vg_itoa((int)bpm_div(), buf), 360, 90, VG_HUGE, V_AMBER, VG_CENTER);
-    vg_text("BPM", 360, 160, VG_SMALL, V_DIM, VG_CENTER);
-    vg_text(lnp_show ? "SHOW" : "REHEARSAL", 120, 252, VG_MED, lnp_show ? 0xE0664A : V_DIM, VG_CENTER);
-    /* the soft keys' captions (y 282-320, six fields of 80 px: the host makes them F1-F6) */
-    {
-        static const char *const CAP[6] = {"", "", "", "", "GLO", "EDIT"};
-        for (x = 0; x < 6u; x++)
-            vg_text(CAP[x], 40 + 80 * (int)x, 292, VG_SMALL, V_AMBER, VG_CENTER);
-    }
+    v_blit_scaled(fb);
+    v_column();
     /* the flash: a store write a moment after the last change, never from the audio */
     w = web_flash_writes_count();
     if (w != v_flash_writes) {
