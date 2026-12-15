@@ -11,6 +11,7 @@
  *   - storage: the flash image as one file (vibe_store), written outside the audio.
  * Two flows (VIBE_PARALLEL_AUDIO): the audio flow owns the firmware (it runs the main loop between blocks, as the
  * emulator does); the event flow only queues; the draw flow only reads the picture. */
+#define LNP_GD_FM1 0                    /* (the FM-1's welcome GUIDE names FM-1 buttons: not on VIBE) */
 #include "../../../web/emu/livenperf_web.c"
 #include "vibe.h"
 #include "vibe_gfx.h"
@@ -22,7 +23,7 @@ void abort(void) { __builtin_trap(); }   /* (the harness's assert paths: never t
 
 /* ---- the event queue: event flow -> audio flow (one writer, one reader) ---- */
 typedef struct { uint8_t kind, id; int16_t v; uint8_t m[3]; } vq_ev;
-enum { VQ_BTN, VQ_ENC, VQ_KEY, VQ_MIDI };
+enum { VQ_BTN, VQ_ENC, VQ_KEY, VQ_MIDI, VQ_TAP, VQ_PARAM };   /* VQ_TAP: press, released v ms later */
 #define VQ_N 256u
 static vq_ev vq[VQ_N];
 static volatile uint32_t vq_w, vq_r;
@@ -65,6 +66,16 @@ static float v_hist_l[2], v_hist_r[2];            /* the last two 44.1 kHz sampl
 static uint32_t v_labels;                         /* FM-1 labels held */
 static float v_enc_acc[NE];                       /* fractional detents, per role */
 static volatile uint32_t v_flash_dirty_at, v_flash_writes;
+static uint32_t v_rel_label[NB];                  /* a tap's release time (fm1_ms), 0 none */
+static void v_rel_poll(void)
+{
+    uint32_t b, ch = 0;
+    for (b = 0; b < NB; b++)
+        if (v_rel_label[b] && (int32_t)(fm1_ms - v_rel_label[b]) >= 0)
+            v_rel_label[b] = 0, v_labels &= ~(1u << b), ch = 1;
+    if (ch)
+        web_buttons(v_labels);
+}
 
 static void vq_drain(void)
 {
@@ -91,6 +102,13 @@ static void vq_drain(void)
                 fm1_in.notes &= ~(1u << e.id);
         } else if (e.kind == VQ_MIDI) {
             web_midi(e.m[0], e.m[1], e.m[2]);
+        } else if (e.kind == VQ_TAP) {
+            v_labels |= 1u << e.id;
+            v_rel_label[e.id] = fm1_ms + (uint32_t)e.v;
+            web_buttons(v_labels);
+        } else if (e.kind == VQ_PARAM && e.id == 0) {
+            song.g[G_BPM] = (int16_t)clamp(e.v, GP[G_BPM].min, GP[G_BPM].max);
+            lnp_gen++;
         }
         __atomic_store_n(&vq_r, vq_r + 1u, __ATOMIC_RELEASE);
     }
@@ -99,6 +117,10 @@ static void vq_drain(void)
 /* ---- the four functions ---- */
 static void v_touch(const vibe_event *e);
 static uint8_t v_saved[sizeof nor];               /* the image as last written to the store (the draw flow's) */
+
+static const vibe_param V_PARAMS[2] = {{"tempo", "Tempo", 40, 300, 100, "BPM", 0, 0},
+                                       {"show_mode", "Show mode", 0, 1, 0, "", 2, 0}};
+static const char *const V_GROUPS[2] = {"Stage", "Stage"};
 
 void vibe_on_init(float sample_rate)
 {
@@ -111,11 +133,31 @@ void vibe_on_init(float sample_rate)
     memcpy(v_saved, nor, sizeof nor);
     web_boot();
     v_flash_writes = web_flash_writes_count();
+    vibe_params(V_PARAMS, 2);                     /* (hosts take a firmware with parameters in groups as native: touch on) */
+    vibe_param_groups(V_GROUPS);
     vibe_log("LIVEnPERF VIBE started");
 }
 
+static volatile int v_help;                        /* HOME (the VIBE's): what every control does */
+static const char *const V_HELP[] = {
+    "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "SELECT / PRESETS / ALGORITHM",
+    "K1-K6", "SEL ENV LFO ARP FX SEQ", "RETURN / F5", "HOME (held 3 s: SHOW / REH)",
+    "DATA PUSH / F6", "SAVE", "PLAY  REC  OCT", "PLAY  REC(TAP)  OCT", "TOUCH: SHOW", "PUNCH DROP: tap on, tap off"};
 void vibe_on_event(const vibe_event *e)
 {
+    if (e->type == VIBE_EV_BUTTON && e->id == VB_HOME) {
+        if (e->down)
+            v_help = !v_help;
+        return;
+    }
+    if (v_help && e->type == VIBE_EV_BUTTON && e->down && e->id == VB_RETURN) {
+        v_help = 0;
+        return;
+    }
+    if (e->type == VIBE_EV_PARAM && e->id == 0) {
+        vq_put(VQ_PARAM, 0, (int16_t)e->value, 0);
+        return;
+    }
     if (e->type == VIBE_EV_BUTTON) {
         int8_t b = vb_label((uint32_t)e->id);
         if (b >= 0)
@@ -147,6 +189,7 @@ void vibe_on_audio(const float *in, float *ol, float *or_, int frames)
     int i;
     (void)in;
     vq_drain();
+    v_rel_poll();
     for (i = 0; i < frames; i++) {
         float f;
         while (v_pos >= 1.0f) {                   /* the next 44.1 kHz sample */
@@ -199,7 +242,7 @@ static void v_blit_scaled(uint16_t *fb)
  * GLO / EDIT the next / previous song; HOME held 3 s the other mode) ---- */
 typedef struct { const char *cap; uint8_t label; } v_btn;
 static const v_btn V_REH[6] = {{"GLO", B_GLO}, {"EDIT", B_EDIT}, {"PLAY", B_PLAY}, {"TAP", B_REC},
-                               {0, 0}, {"HOLD: SHOW", B_HOME}};
+                               {0, 0}, {"SHOW", B_HOME}};
 static const v_btn V_SHOW[6] = {{"PUNCH", B_FX}, {"DROP", B_SCL}, {"LATCH", B_ARP}, {"TAP", B_REC},
                                 {"< SONG", B_EDIT}, {"SONG >", B_GLO}};
 #define V_COL_X0 324
@@ -219,17 +262,26 @@ static int v_btn_at(int x, int y)
     }
     return -1;
 }
-static void v_touch(const vibe_event *e)
+static uint32_t v_held;                           /* PUNCH / DROP latched by a tap (the event flow's) */
+static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts that take mouse clicks send DOWN only at
+                                                   * the release, so nothing here waits for a finger held */
 {
     if (e->id == VIBE_TOUCH_DOWN && v_touch_btn < 0) {
         int i = v_btn_at(VIBE_TOUCH_X(e), VIBE_TOUCH_Y(e));
-        if (i >= 0 && (lnp_show ? V_SHOW : V_REH)[i].cap) {
-            v_touch_btn = (int8_t)i;
-            v_touch_label = (lnp_show ? V_SHOW : V_REH)[i].label;
-            vq_put(VQ_BTN, v_touch_label, 1, 0);
-        }
-    } else if (e->id == VIBE_TOUCH_UP && v_touch_btn >= 0) {
-        vq_put(VQ_BTN, v_touch_label, 0, 0);
+        const v_btn *bt = lnp_show ? V_SHOW : V_REH;
+        if (i < 0 || !bt[i].cap)
+            return;
+        v_touch_btn = (int8_t)i;
+        v_touch_label = bt[i].label;
+        if (v_touch_label == B_HOME)
+            vq_put(VQ_TAP, B_HOME, 3300, 0);      /* HOME held 3 s: the other mode */
+        else if (lnp_show && (v_touch_label == B_FX || v_touch_label == B_SCL)) {
+            uint32_t m = 1u << v_touch_label;     /* PUNCH / DROP: on at a tap, off at the next */
+            v_held ^= m;
+            vq_put(VQ_BTN, v_touch_label, (int16_t)((v_held & m) != 0), 0);
+        } else
+            vq_put(VQ_TAP, v_touch_label, 80, 0);
+    } else if (e->id == VIBE_TOUCH_UP) {
         v_touch_btn = -1;
     }
 }
@@ -238,6 +290,13 @@ static void v_column(void)
     char buf[24];
     int i, show = lnp_show != 0;
     const v_btn *bt = show ? V_SHOW : V_REH;
+    if (!show && v_held) {                        /* back in rehearsal: PUNCH / DROP let go */
+        if (v_held >> B_FX & 1u)
+            vq_put(VQ_BTN, B_FX, 0, 0);
+        if (v_held >> B_SCL & 1u)
+            vq_put(VQ_BTN, B_SCL, 0, 0);
+        v_held = 0;
+    }
     vg_text(vg_itoa((int)bpm_div(), buf), 400, 0, VG_HUGE, V_AMBER, VG_CENTER);
     vg_text(show ? "SHOW" : "REH", 400, 56, VG_SMALL, show ? 0xE0664A : V_DIM, VG_CENTER);
     for (i = 0; i < 6; i++) {
@@ -245,7 +304,8 @@ static void v_column(void)
         int on = v_touch_btn == i;
         if (!bt[i].cap)
             continue;
-        if (show && bt[i].label == B_FX) on |= lnp_pon != 0;
+        if (show && bt[i].label == B_FX) on |= lnp_pon != 0 || (v_held >> B_FX & 1u);
+        if (show && bt[i].label == B_SCL) on |= (v_held >> B_SCL & 1u);
         if (show && bt[i].label == B_SCL) on |= lnp_drop != 0;
         if (show && bt[i].label == B_ARP) on |= lnp_latch != 0;
         vg_round(bx, by, V_BW, V_BH, 6, on ? V_AMBER : 0x2A2418);
@@ -270,6 +330,10 @@ void vibe_on_draw(uint16_t *fb)
         return;
     }
     vg_clear(V_BG);
+    if (v_help) {
+        vg_controls("LIVEnPERF", V_HELP, (int)(sizeof V_HELP / sizeof V_HELP[0] / 2));
+        return;
+    }
     v_blit_scaled(fb);
     v_column();
     /* the flash: a store write a moment after the last change, never from the audio */
