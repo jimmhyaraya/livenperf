@@ -209,7 +209,8 @@ UI_SMALL static int lnp_on_columns_top(void)
 /* a page the drum track has no use for, its second line (C1-5: FX, the drums' sends are on KIT) */
 UI_SMALL static const char *lnp_drum_hint(const page_t *pg, const char *l1)
 {
-    return !LNP_SEQ_UI && pg->graph == GR_FX ? "SENDS: KIT  SELECT >" : l1;
+    return !LNP_SEQ_UI && pg->graph == GR_FX ? (BOARD_SMK37 ? "SENDS: KIT  SELECT >" : "SENDS: KIT  PRESETS >") : l1;   /* (1.4.2: the
+                                                         * FM-1's knob printed PRESETS turns the pages; the SMK's K3 by lnp_bw) */
 }
 UI_SMALL static void lnp_on_graph(uint32_t g)       /* its pages' graph (lnp_pages.c), from the top */
 {
@@ -294,7 +295,8 @@ UI_SMALL static int32_t lnp_foot_badge(const track_t *t, char *en)
  * (level 0), Show, GLO, the menu. Its shape a table (the pick's outline, variant 2): each bar two rows of 1 px, every
  * 3 px, centred. Its tones the palette's, top to bottom C_HI .. C_GRAY with the halves between (in AMBER #FFE2B0
  * #FFCB7D #FFB54A #D8922F #B07020); unlit C_LINE */
-static const uint8_t LNP_PICK_W[10] = {9, 11, 11, 11, 11, 9, 7, 5, 3, 1};
+/* LIVEnPERF 1.4.2 (Jim 2026-12-15, the insignia M2): the mic's head, a round base where the pick had its point */
+static const uint8_t LNP_PICK_W[10] = {9, 11, 11, 11, 11, 11, 11, 9, 7, 5};
 UI_SMALL static uint16_t lnp_mix565(uint16_t a, uint16_t b)     /* halfway between two RGB565 colours */
 {
     return (uint16_t)((((a & 0xF7DEu) >> 1) + ((b & 0xF7DEu) >> 1)));
@@ -326,7 +328,7 @@ UI_SMALL static int32_t lnp_pick_draw(uint32_t lv)            /* drawn in the ca
     c[1] = lnp_mix565(c[0], c[2]), c[3] = lnp_mix565(c[2], c[4]);
     if (!lnp_parts_on) {                                 /* (0.7: the parts hidden, four bars: SETLIST, SONG, SOUNDS,
                                                          * the sound's pages; the third bar left out) */
-        static const uint8_t W4[8] = {9, 11, 11, 9, 7, 5, 3, 1}, C4[4] = {0, 1, 3, 4};
+        static const uint8_t W4[8] = {9, 11, 11, 11, 11, 9, 7, 5}, C4[4] = {0, 1, 3, 4};   /* (1.4.2 M2) */
         for (i = 0; i < 8u; i++)
             cv_rect(2 + (11 - W4[i]) / 2, 1 + 3 * (int32_t)(i >> 1) + (int32_t)(i & 1u), W4[i], 1,
                     i >> 1 < lv ? c[C4[i >> 1]] : C_LINE);

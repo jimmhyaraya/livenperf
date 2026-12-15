@@ -585,7 +585,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
             return;
         if (ui.arm != 0xE0u + slot) {                     /* one detent arms, a second one within ~1.5 s acts */
             ui.arm = (uint8_t)(0xE0u + slot);
-            ui.arm_t = 90;
+            ui.arm_t = UI_ARM_T;                    /* (LIVEnPERF 1.4.2: in ms, lnp_ui.h) */
             ui_say(LNP_AGAIN, UP_GO[slot - 1u]);
             return;
         }
@@ -598,7 +598,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
             return;
         if (ui.arm != 0xE8u) {                            /* one detent arms, a second one within ~1.5 s acts */
             ui.arm = 0xE8u;
-            ui.arm_t = 90;
+            ui.arm_t = UI_ARM_T;                    /* (LIVEnPERF 1.4.2: in ms, lnp_ui.h) */
             ui_say(LNP_AGAIN, "ERASE");
             return;
         }
@@ -622,7 +622,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         ui.arm != id) {                                   /* one detent arms, a second one within ~1.5 s acts */
         *vp = 0;
         ui.arm = (uint8_t)id;
-        ui.arm_t = 90;
+        ui.arm_t = UI_ARM_T;                    /* (LIVEnPERF 1.4.2: in ms, lnp_ui.h) */
         ui_say(LNP_AGAIN, d->label);
         return;
     }

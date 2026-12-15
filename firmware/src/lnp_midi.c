@@ -4,12 +4,16 @@
  * (lnp_qpoll), END, and lnp_poll (the main loop's tick: the pedal, the cue, saving SONG / NAME by themselves). Was
  * lnp_song.c (split 2026-12-05, no change). */
 
-/* LATCH: a key held for the selected track (the song's key, C4 up): its sound sustained, or its arpeggio / PAT going */
+/* LATCH (1.4.2, Jim 2026-12-15: armed, nothing sounds): the keys played on the selected track go on sounding, each until
+ * it is played again (HOLD TGL, lnp_seq.h LNP_AHOLD); with its arp, they join and leave the arpeggio. Off, or another
+ * song: what it held ends. (Up to 1.4.1 it held the song's key, C4 up, at once) */
 static void lnp_set_go(uint32_t n);                      /* (lnp_stage.c) */
 UI_SMALL static void lnp_latch_off(void)
 {
-    if (lnp_latch)
-        lnp_lreq = (uint16_t)(lnp_latch & ~0x4000u);
+    if (lnp_latch) {
+        lnp_lat_p = 0;
+        lnp_lat_rel = (uint8_t)(((lnp_latch >> 8) & 3u) + 1u);
+    }
     lnp_latch = 0;
 }
 UI_SMALL static void lnp_latch_tgl(void)
@@ -20,8 +24,8 @@ UI_SMALL static void lnp_latch_tgl(void)
     } else if (song.sel >= NPART) {
         ui_message("NOT ON DRUMS");
     } else {
-        lnp_latch = (uint16_t)(0xC000u | song.sel << 8 | (60u + (uint32_t)TSEL->p[P_ROOT] % 12u));
-        lnp_lreq = lnp_latch;
+        lnp_latch = (uint16_t)(0xC000u | song.sel << 8);
+        lnp_lat_p = TSEL;
         ui_message("LATCH ON");
     }
 }
@@ -231,6 +235,7 @@ UI_SMALL static void lnp_poll(void)
 {
     static uint8_t lib_was;
     int lib = !ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LLIB;
+    AUDIO_DUCK_TICK();                                   /* (1.4.2: the output back after a flash write, felucca.c) */
     if (lib && !lib_was && lnp_cur != LNP_NONE)
         lnp_slot = lnp_cur, ui.force = 1;                /* (Jim N9: SONGS opens on the song loaded, as SETLIST) */
     lib_was = (uint8_t)lib;
@@ -330,7 +335,7 @@ UI_SMALL static void lnp_poll(void)
         arp_prec = 0;                                    /* (6.3: REC only on ARP PAT, on its track) */
     if (lnp_cue != LNP_NONE && !song.playing)
         lnp_load_now(lnp_cue);
-    if (lnp_set_dirty && !song.playing && !lnp_show && fm1_ms - lnp_set_t0 > 1500u)
+    if (lnp_set_dirty && !song.playing && !lnp_show && fm1_ms - lnp_set_t0 > 1500u && AUDIO_OUT_QUIET())   /* (1.4.2: silent, no click) */
         lnp_set_save();
     if (lnp_grid_sel && (lnp_stage || ui.home || ui.menu || !on_drum_page())) {   /* the GRID left (not for KIT): */
         if (is_drum(TSEL))
@@ -338,6 +343,6 @@ UI_SMALL static void lnp_poll(void)
         lnp_grid_sel = 0;
     }
     if (lnp_hdr_t0 && !song.playing && (!lnp_bg || (fm1_ms - ui_input_ms >= LNP_BG_IDLE && audio_quiet())) && !lnp_show &&
-        fm1_ms - lnp_hdr_t0 > 1500u)                    /* (1.2.3: the clock on, 30 s untouched, nothing sounding: Auditor R1) */
+        fm1_ms - lnp_hdr_t0 > 1500u && AUDIO_OUT_QUIET())   /* (1.2.3: the clock on, 30 s untouched, nothing sounding: Auditor R1; 1.4.2 silent) */
         lnp_put_hdr(lnp_cur);                            /* (SONG, NAME: by themselves, Jim O1 O2) */
 }

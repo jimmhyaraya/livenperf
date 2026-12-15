@@ -759,6 +759,12 @@ UI_SMALL static void project_load(uint32_t slot)
 static project_t autosave_buf __attribute__((section(".pool")));
 static uint32_t autosave_hash, autosave_ms, autosave_checked;
 
+#ifndef AUDIO_OUT_QUIET                                 /* LIVEnPERF 1.4.2: the output silent ~300 ms (audio.c); the */
+#define AUDIO_OUT_QUIET() 1                             /* host tests and the emulator: always */
+#endif
+#ifndef AUDIO_DUCK_TICK
+#define AUDIO_DUCK_TICK() ((void)0)
+#endif
 UI_SMALL static int audio_quiet(void)
 {
     uint32_t p, i;
@@ -783,7 +789,7 @@ UI_SMALL static void autosave_tick(void)                /* main loop */
     autosave_checked = now;                             /* ends alone, so an edit still gets written) */
     proj_capture(&autosave_buf);
     h = autosave_buf.sum;
-    if (h == autosave_hash || !audio_quiet())
+    if (h == autosave_hash || !audio_quiet() || !AUDIO_OUT_QUIET())   /* (LIVEnPERF 1.4.2: the tails too: no click) */
         return;
     if (st_save(OBJ_AUTOSAVE, &autosave_buf, sizeof autosave_buf) == 0)
         autosave_hash = h;
@@ -1290,7 +1296,7 @@ UI_SMALL static void sections_flush(void)                        /* main loop */
         settings_later = 0;
         song_dirty = 1;                                 /* (settings_save when quiet, with the song) */
     }
-    if ((!sec_dirty && !song_dirty) || song.playing || transport_req || !audio_quiet() || fm1_ms - ui_input_ms < 1500u ||
+    if ((!sec_dirty && !song_dirty) || song.playing || transport_req || !audio_quiet() || !AUDIO_OUT_QUIET() || fm1_ms - ui_input_ms < 1500u ||
         fm1_ms - tried < 5000u)
         return;
     tried = fm1_ms;                                     /* (a failed write: again in 5 s, not every frame) */
