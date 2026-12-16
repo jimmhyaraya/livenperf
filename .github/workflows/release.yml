@@ -18,7 +18,7 @@ on:
         default: 'none'
 concurrency:                     # a newer push to the branch replaces a branch build still running
   group: release-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' && !startsWith(github.ref_name, 'release/v') }}   # (Auditor 3: a release branch's run is never cut)
 jobs:
   build:
     # (a pull request from a fork cannot sign the attestation: its build is left to the merge)
@@ -104,4 +104,5 @@ jobs:
     if: startsWith(github.ref_name, 'release/v') || github.ref_name == 'release-check' || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/vibe.yml
     permissions:
-      contents: write
+      contents: write            # (vibe.yml's release job asks for it, so it must be granted; it runs on a tag vibe-v* only,
+                                 # never from here, and vibe.yml's build job reads only)

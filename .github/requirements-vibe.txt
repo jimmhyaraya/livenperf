@@ -1,0 +1,7 @@
+# vibe.yml's Python packages, pinned with their hashes (pip --require-hashes; Auditor 3 M7). The CI runs Python 3.12 on
+# x86_64 Linux: the wheels it takes. To update one, take the new version's wheel hash from pypi.org (its JSON API:
+# https://pypi.org/pypi/<name>/<version>/json) and change both lines together.
+ziglang==0.13.0 \
+    --hash=sha256:3ce0c9f16547e5d61b32e0d226926e9a2552ef4b91fccf7ab5ea1a623a77824b
+pillow==13.0.0 \
+    --hash=sha256:42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca
