@@ -50,8 +50,15 @@ Implementations
 Concurrency
   Two sides: the AUDIO side (mix_block, midi_in_event) and the MAIN side (the main loop: ui_input, ui_draw,
   lnp_poll, ed_service, the autosave). On the FM-1 the audio interrupts the main loop on one core; on the VIBE they
-  may run in parallel on two cores. They share data only through single-writer rings (RING_PUBLISH) and values of
-  32 bits or less with one writer. A port must never call a MAIN function from the audio side or the reverse.
+  may run in parallel on two cores. Beside the single-writer rings (RING_PUBLISH), the core's state (voices, tracks, the
+  song, LEDs, the screen) is written by both sides on the FM-1's assumption that they never run at the same time
+  (ThreadSanitizer on lnp-host, 16-dic: 171 races without a lock). A port must never call a MAIN function from the
+  audio side or the reverse.
+  A port whose two sides run in PARALLEL (the VIBE host, lnp-host) sets LNP_MT 1 and includes firmware/src/lnp_mt.h:
+  LNP_MT_LOCK / LNP_MT_UNLOCK around each audio block (with the MIDI applied before it) and around each main step
+  (its own input handling, ui_input, ui_draw, lnp_poll, ed_service, the autosave, native pages that read the core).
+  The two sides then never run at the same time, as on the FM-1 (tests/lnp_mt_test.c, ThreadSanitizer). A main step
+  must not wait for the audio while it holds the lock. Linux: a mutex with priority inheritance; wasm32: a spin lock.
 
 Rules
   - Every change to the core is measured on the FM-1 (flash, RAM, CPU) and keeps it byte for byte the same when a

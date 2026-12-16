@@ -329,4 +329,15 @@ $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-r
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_view_test" tests/lnp_view_test.c -lm
 run "LIVEnPERF 2.0-A: the page's model for a port (lnp_view: columns, title k/n, footer, rows, header)" "$OUT/lnp_view_test"
 
+# LIVEnPERF 2.0: the core on two threads (lnp_mt.h, a port whose audio and main flows run in parallel) under
+# ThreadSanitizer: no race with the lock; without it, the test must see races (it would not catch them otherwise)
+for v in "" -DLNP_MT_SPIN; do                            # (Linux's mutex with priority inheritance; the spin lock)
+    gcc -O1 -g -fsanitize=thread -w $v -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_mt_test" tests/lnp_mt_test.c -lm -lpthread
+    run "LIVEnPERF 2.0: the core on two threads under TSan (lnp_mt.h): audio and main never race $v" \
+        env TSAN_OPTIONS="halt_on_error=1 exitcode=66" "$OUT/lnp_mt_test" 3000
+done
+gcc -O1 -g -fsanitize=thread -w -DNOLOCK -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_mt_nolock" tests/lnp_mt_test.c -lm -lpthread
+run "the same without the lock: TSan sees the races (the test is able to)" \
+    sh -c '! env TSAN_OPTIONS="halt_on_error=1 exitcode=66" "$0" 3000 > /dev/null 2>&1' "$OUT/lnp_mt_nolock"
+
 [ $fail -eq 0 ] && echo "ALL HOST TESTS PASSED" || { echo "HOST TESTS FAILED"; exit 1; }
