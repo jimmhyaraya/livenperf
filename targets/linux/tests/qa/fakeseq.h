@@ -105,6 +105,26 @@ static void fs_unplug(fs_dev *d)
     fs_announce_ev(SND_SEQ_EVENT_CLIENT_EXIT, c, -1);
 }
 static long fs_in_sent, fs_in_unsubscribed;
+/* a device sends one SysEx as ALSA's rawmidi bridge hands a long one over: in events of up to `piece` bytes each, the
+ * first starting with F0, only the last ending with F7 (or none, as a cut cable) */
+static void fs_send_pieces(fs_dev *d, const uint8_t *b, int n, int piece)
+{
+    int i;
+    for (i = 0; i < n; i += piece) {
+        snd_seq_event_t e;
+        int len = n - i < piece ? n - i : piece;
+        memset(&e, 0, sizeof e);
+        e.source.client = (unsigned char)d->client, e.source.port = (unsigned char)d->port;
+        e.dest.client = (unsigned char)fs_host_client, e.dest.port = (unsigned char)fs_host_port;
+        e.type = SND_SEQ_EVENT_SYSEX, e.flags = SND_SEQ_EVENT_LENGTH_VARIABLE;
+        e.data.ext.len = (unsigned)len;
+        fs_in_sent++;
+        if (d->sub_in)
+            fs_push(&e, b + i, len);
+        else
+            fs_in_unsubscribed++;
+    }
+}
 /* a device sends bytes (one or more whole messages, full status bytes) */
 static void fs_send(fs_dev *d, const uint8_t *b, int n)
 {

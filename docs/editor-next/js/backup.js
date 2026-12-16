@@ -12,9 +12,9 @@
 //   1.4: 42 x 90 B (UP3, 3784 B): a file of either layout is written in the unit's, slot k as slot k
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs } from "./format.js?v=4036b9d3";
-import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=4036b9d3";
-import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=4036b9d3";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs } from "./format.js?v=72778f9d";
+import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=72778f9d";
+import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=72778f9d";
 
 export const FORMAT = "livenperf-backup", VERSION = 2;
 const SONGS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);   // (41..49: S01-S27; App Developer)
@@ -186,6 +186,16 @@ function fileUsers(want, ids, full = false) {
 }
 // (1.4) this unit's USER layout; when every bank is empty (lengths say nothing) an empty 1.4 bank is written to the first:
 // taken, it is 1.4's; refused (rc 2), 1.0..1.3's. Only before a write (the bank was empty: nothing lost)
+// USER slots a file or move would bring that this unit has no room for (1-based, as "U601"): so the question can list them BEFORE writing
+export async function userOver(rq, m) {
+  const ids = [...m.keys()].filter(isUserBank2).sort((a, b) => a - b);
+  if (!ids.length) return [];
+  const lay = userLayout(await bkList(rq));
+  if (lay.v === 1 || lay.unsure || !lay.slots) return [];
+  const out = [];
+  fileUsers(m, ids, true).forEach((r, k) => { if (r && k >= lay.slots) out.push(k + 1); });
+  return out;
+}
 export async function userLayoutOf(rq, items) {
   const lay = userLayout(items);
   if (!lay.unsure) return lay;
