@@ -97,6 +97,7 @@ UI_SMALL static void draw_head(void)
         b[2] = 0;
         cv_text(158, 1, &FONT_S, b, C_HI);
     }
+#if !defined(LNP_NO_BATT) || !LNP_NO_BATT              /* LIVEnPERF 2.0: a port without either (the VIBE) */
     {   /* battery, 3 bars; USB when a host is there */
         int32_t lvl = batt_shown(), k;
         int32_t bx = 236 - 19;                          /* right edge (the CPU figure is in the console) */
@@ -110,6 +111,7 @@ UI_SMALL static void draw_head(void)
         if (usb.config && !usb.suspended)
             cv_text(bx - 28, 1, &FONT_S, "USB", C_DIM);
     }
+#endif
     cv_blit(0, Y_HEAD);
 }
 /* full redraw: the strips (head, columns, graph, foot) cover the rest, so only

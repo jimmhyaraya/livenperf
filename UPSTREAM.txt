@@ -520,7 +520,7 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   while a controller is heard, REMOTE off too.
 - (2.0, the VIBE's GLO, Jim 2026-12-16) ui_draw.c draw_column: LNP_COL_HOOK(c, label, val, unit, vc) first, only
   where a port defines it (it reads each column as drawn); none by default, the FM-1's and the SMK's builds the same
-  preprocessed source.
+  preprocessed source. draw_head: the battery and USB left out where a port sets LNP_NO_BATT (the VIBE has neither).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
