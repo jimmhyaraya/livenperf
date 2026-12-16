@@ -297,7 +297,7 @@ static void vs_band(void)                          /* the band: the part, or the
     }
     vg_rect(0, 40, 480, 26, col);
     if (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE || lnp_cue != LNP_NONE) {
-        int e = lnp_end_s != LNP_S_NONE, blink = (fm1_ms / 400u) & 1u;
+        int e = lnp_end_s != LNP_S_NONE, blink = (v_sn_ms / 400u) & 1u;
         uint32_t wc = e ? VS_RE : vs_565(LNP_SCOL[lnp_scn_col(lnp_qscn != LNP_NONE ? lnp_qscn : lnp_scene)]);
         if (e)
             str_cpy(wn, "> END", sizeof wn);
