@@ -1718,7 +1718,7 @@ async function songSoundToUser(s, k, slot = null, update = false, autoName = nul
   if (i == null) { sayK("userFull", null, "warn"); return; }
   if (slot != null && users.recs[i] && !update && !confirm(T("dndUserQ", { u: uLabel(i), name: users.recs[i].name, j: s.snd[k].name || engName(s.snd[k]) }))) return;
   const d = s.snd[k], np = s.np || st.info.pcount;
-  const name = autoName != null ? autoName : update && users.recs[i] ? users.recs[i].name : prompt(T("toUserName", { n: i + 1 }), upName(d.name || engName(d)));
+  const name = autoName != null ? autoName : update && users.recs[i] ? users.recs[i].name : prompt(T("toUserName", { n: i + 1 }), upName(sndName(d)));
   if (name == null) return;
   const recs2 = users.recs.slice();
   const kn = update && users.recs[i] ? users.recs[i].kind : d.user && users.recs[d.user - 1] ? users.recs[d.user - 1].kind : USER_KINDS.indexOf(kindOfPreset(d.engine, facName(d.engine, d.preset) || (sed && sed.d === d && sed.names ? sed.names.list[d.preset] : "")) || "") + 1;
