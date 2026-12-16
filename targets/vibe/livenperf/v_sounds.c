@@ -225,11 +225,12 @@ static void vo_draw(void)
     uint32_t r, n = lnp_pon_rows(), how = 0;
     const char *ask;
     const char *sub[6] = {0, 0, 0, 0, 0, 0};
-    if (lnp_pon == LNP_PON_BRW)
+    uint32_t src = lnp_pon_on();                   /* (its state through the function: Core renames it, de510cd) */
+    if (src == LNP_PON_BRW)
         lnp_up_name(nm);
     else
-        lnp_snd_label(nm, lnp_cur, lnp_pon - 1u);
-    if (lnp_pon == LNP_PON_BRW && lnp_pon_row < NPART)
+        lnp_snd_label(nm, lnp_cur, src - 1u);
+    if (src == LNP_PON_BRW && lnp_pon_row < NPART)
         lnp_pon_place(lnp_pon_row, &how);
     ask = lnp_pon_cf ? "SAVE AGAIN: REPLACE" : how == 1u ? "SAVE REPLACES WHAT IT PLAYS"
           : how == 3u ? "THE SONG IS FULL" : "";
