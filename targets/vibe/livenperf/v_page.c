@@ -6,14 +6,18 @@
  * F3 PAGE >, F4 STORE (SAVE held; red while the song is not saved), F5 GLO, F6 SAVE. Read from the core's tables
  * (PAGES, page_desc, param_format) as draw_columns reads them: one unit with the core, nothing of it changed. */
 
+static struct { char lb[10], val[14], un[6]; uint8_t ok; } vg_col[4];   /* (v_glo.c: the core's columns) */
+static void vg_knobs(void);
 static int vp_on(void)                             /* the native sound page instead of the FM-1's picture */
 {
     const page_t *pg = cur_page();
-    return !lnp_stage && !(lnp_gd && !lnp_show) && !ui.home && !ui.menu && !LNP_PAGE(pg) && !is_drum(TSEL) &&
+    return !lnp_stage && !(lnp_gd && !lnp_show) && !ui.home && !ui.menu && !is_drum(TSEL) &&
+           (!LNP_PAGE(pg) || ((pg->graph == GR_LPAT || pg->graph == GR_LPBK) && vg_col[0].ok)) &&
            (pg->fam == FAM_EDIT || pg->fam == FAM_ENV || pg->fam == FAM_LFO || pg->fam == FAM_SCL || pg->fam == FAM_ARP ||
             pg->fam == FAM_FX) &&
            (pg->graph == GR_NONE || pg->graph == GR_ADSR || pg->graph == GR_LFO || pg->graph == GR_SCALE ||
-            pg->graph == GR_FX || pg->graph == GR_SLCR || pg->graph == GR_INS) && pg->scope != SC_STEP &&
+            pg->graph == GR_FX || pg->graph == GR_SLCR || pg->graph == GR_INS || pg->graph == GR_LPAT ||
+            pg->graph == GR_LPBK) && pg->scope != SC_STEP &&
            !lnp_pon_on() && !lnp_usub_on() && !lnp_lconf && !lnp_urn_on();
 }
 #define VP_MAXP 8u
@@ -83,7 +87,7 @@ static uint32_t vp_row0(void)                      /* the first summary row: the
 }
 static int vp_store(void)                          /* STORE only when what is edited is the sound's (UX Expert) */
 {
-    return cur_page()->scope != SC_GLOBAL;
+    return cur_page()->scope != SC_GLOBAL && cur_page()->graph != GR_LPBK;
 }
 static void vp_head(void)
 {
@@ -200,6 +204,124 @@ static void vp_scale(void)                         /* SEL: an octave, the scale'
         vg_text(NN[i], x + 15, y + 16, VG_BOLD, on ? (deg == 0u ? 0xFFFFFF : VS_HI) : VS_DIM, VG_CENTER);
     }
 }
+/* ARP PAT, PAT BANK (UX Expert's fifth set, n-arppat-1x.png, n-patbank-1x.png): a PAT as a piano roll, x the
+ * steps (a window of w0.. w0 + ns), y the pitch within the pattern's range; a note a bar as long as its ties, a rest
+ * a gap (pat_dur: < 0x80 a note, 0x80 | n a tie, 0xC0 | n a rest) */
+static void vp_roll(const uint8_t *ev, uint32_t n, int x0, int y0, int w0, int h0, uint32_t s0, uint32_t ns,
+                    uint32_t play, uint32_t col, int rec)
+{
+    uint32_t i, at, lo = 127, hi = 0, tot = 0, rh;
+    float sw = (float)w0 / (float)ns;
+    for (i = 0; i < n; i++) {
+        tot += pat_dur(ev[i]);
+        if (ev[i] < 0x80u)
+            lo = ev[i] < lo ? ev[i] : lo, hi = ev[i] > hi ? ev[i] : hi;
+    }
+    if (lo > hi)
+        lo = hi = 60u;
+    rh = (uint32_t)h0 / (hi - lo + 1u);
+    rh = rh < 3u ? 3u : rh > 10u ? 10u : rh;
+    for (i = 0; i <= ns; i++)                      /* the bars, the beats */
+        if ((s0 + i) % 16u == 0u)
+            vg_rect(x0 + (int)((float)i * sw), y0, 1, h0, VS_MID);
+        else if ((s0 + i) % 4u == 0u)
+            vg_rect(x0 + (int)((float)i * sw), y0 + h0 - 4, 1, 4, VS_SEP);
+    for (i = 0, at = 0; i < n; i++) {
+        uint32_t e = ev[i], d = pat_dur(e), len = d, j, a, b;
+        if (e < 0x80u) {
+            for (j = i + 1u; j < n && (ev[j] & 0xC0u) == 0x80u; j++)
+                len += pat_dur(ev[j]);
+            a = at > s0 ? at : s0;
+            b = at + len < s0 + ns ? at + len : s0 + ns;
+            if (b > a)
+                vg_rect(x0 + (int)((float)(a - s0) * sw) + 1, y0 + (int)((hi - e) * (uint32_t)(h0 - (int)rh) / (hi - lo + 1u)),
+                        (int)((float)(b - a) * sw) - 2, (int)rh, i + 1u == n && rec ? 0xFFFFFF : col);
+        }
+        at += d;
+    }
+    if (tot > s0 && tot <= s0 + ns)                /* the pattern's end */
+        vg_rect(x0 + (int)((float)(tot - s0) * sw), y0, 2, h0, VS_AM);
+    if (play >= s0 && play < s0 + ns)              /* the step playing */
+        vg_rect(x0 + (int)(((float)(play - s0) + 0.5f) * sw), y0, 1, h0, VS_GR);
+}
+#define VP_RW 64u                                  /* (steps a screen: four bars) */
+static void vp_pat(void)
+{
+    uint32_t ti = song.sel, n, tot, play = 0xFFFFu, w0, i;
+    char b[48];
+    if (ti >= NPART)
+        return;
+    n = arp_plen[ti] <= ARP_PATN ? arp_plen[ti] : ARP_PATN;
+    tot = arp_psteps(ti);
+    b[0] = 'T', b[1] = (char)('1' + ti), b[2] = 0;
+    vg_text(b, 10, 72, VG_BOLD, VS_TCOL[ti & 3u], VG_LEFT);
+    if (arp_prec)
+        str_cpy(b, "REC", sizeof b);
+    else
+        lnp_pat_name(b, ti);
+    vg_text(b, 40, 72, VG_BOLD, arp_prec ? VS_RE : VS_HI, VG_LEFT);
+    fmt_int(b, (int32_t)n);
+    str_cpy(b + str_len(b), "/64 EVENTS   ", 14);
+    fmt_int(b + str_len(b), (int32_t)tot);
+    str_cpy(b + str_len(b), "/128 STEPS   ", 14);
+    fmt_int(b + str_len(b), (int32_t)(tot / 16u));
+    i = str_len(b);
+    b[i] = '.', b[i + 1u] = (char)('0' + tot % 16u * 10u / 16u), b[i + 2u] = 0;
+    str_cpy(b + str_len(b), " BARS", 6);
+    vg_text(b, 470, 74, VG_SMALL, n >= ARP_PATN || tot >= ARP_PSTEPS ? VS_RE : VS_MID, VG_RIGHT);
+    if (song.playing && tot && TSEL->p[P_AMODE] == AM_PAT)
+        play = TSEL->arp_idx % tot;
+    w0 = !arp_prec && play < tot ? play / VP_RW * VP_RW : tot ? (tot - 1u) / VP_RW * VP_RW : 0u;
+    vg_rect(10, 92, 460, 104, 0x0C0A08);
+    vp_roll(arp_pat[ti], n, 10, 92, 460, 104, w0, VP_RW, play, VS_BL, arp_prec != 0);
+    for (i = 0; i < VP_RW / 16u; i++) {            /* the bars' numbers */
+        fmt_int(b, (int32_t)((w0 / 16u) + i + 1u));
+        vg_text(b, 12 + (int)(i * 115u), 198, VG_SMALL, VS_DIM, VG_LEFT);
+    }
+}
+static uint8_t vp_pbk_first;
+static void vp_pbk(void)
+{
+    int f = (int)lnp_pbk_sel - 2, r;
+    const lnp_patrec_t *p;
+    f = f < 0 ? 0 : f > (int)LNP_NPAT - 6 ? (int)LNP_NPAT - 6 : f;
+    vp_pbk_first = (uint8_t)f;
+    for (r = 0; r < 6; r++) {
+        uint32_t k = (uint32_t)(f + r), st = 0, j, on = k == lnp_pbk_sel;
+        const lnp_patrec_t *q = lnp_patrec(k);
+        int y = 72 + r * 24;
+        char tag[6], b[16];
+        if (on)
+            vg_rect(0, y, 244, 23, VS_AM);
+        lnp_pat_label(tag, k);
+        vg_text(tag, 10, y + 4, VG_BOLD, on ? 0x000000 : q ? VS_HI : VS_DIM, VG_LEFT);
+        if (!q) {
+            vg_text("--", 60, y + 5, VG_SMALL, on ? 0x000000 : VS_DIM, VG_LEFT);
+            continue;
+        }
+        for (j = 0; j < q->len; j++)
+            st += pat_dur(q->ev[j]);
+        fmt_int(b, (int32_t)q->len), str_cpy(b + str_len(b), " EV", 4);
+        vg_text(b, 60, y + 5, VG_SMALL, on ? 0x000000 : VS_MID, VG_LEFT);
+        fmt_int(b, (int32_t)st), str_cpy(b + str_len(b), " ST", 4);
+        vg_text(b, 116, y + 5, VG_SMALL, on ? 0x000000 : VS_MID, VG_LEFT);
+        if ((j = lnp_pbk_used(k)) != 0u) {
+            str_cpy(b, "USED ", sizeof b), fmt_int(b + 5, (int32_t)j);
+            vg_text(b, 236, y + 5, VG_SMALL, on ? 0x000000 : VS_AM, VG_RIGHT);
+        }
+    }
+    vg_rect(254, 72, 216, 140, 0x0C0A08);
+    vg_frame(254, 72, 216, 140, 1, VS_SEP);
+    if ((p = lnp_patrec(lnp_pbk_sel)) != 0) {      /* the one under KNOB 1, as it is in the bank (not loaded) */
+        uint32_t j, st = 0;
+        for (j = 0; j < p->len; j++)
+            st += pat_dur(p->ev[j]);
+        vp_roll(p->ev, p->len <= ARP_PATN ? p->len : ARP_PATN, 256, 76, 212, 132, 0, st > 16u ? (st + 15u) / 16u * 16u : 16u,
+                0xFFFFu, VS_BL, 0);
+    } else {
+        vg_text("EMPTY", 362, 134, VG_SMALL, VS_DIM, VG_CENTER);
+    }
+}
 static void vp_knobs(void)
 {
     char lb[8], val[12];
@@ -266,7 +388,7 @@ static void vp_key(int i, int down)                /* (the control flow) F1-F6 o
 static int vp_summary(void)                         /* the middle is the family's rows (no graph of its own) */
 {
     uint32_t g = cur_page()->graph;
-    return g != GR_ADSR && g != GR_LFO && g != GR_SCALE;
+    return g != GR_ADSR && g != GR_LFO && g != GR_SCALE && g != GR_LPAT && g != GR_LPBK;
 }
 static void vp_touch(int x, int y)                 /* a DOWN: a tab, or a row (EDIT's summary) */
 {
@@ -281,6 +403,10 @@ static void vp_touch(int x, int y)                 /* a DOWN: a tab, or a row (E
             }
             tx += tw + 6u;
         }
+    } else if (cur_page()->graph == GR_LPBK && x < 244 && y >= 72 && y < 72 + 6 * 24) {
+        k = vp_pbk_first + (uint32_t)(y - 72) / 24u;   /* a pattern: under KNOB 1 */
+        if (k < LNP_NPAT && k != lnp_pbk_sel)
+            lnp_knob(GR_LPBK, 0, (int32_t)k - (int32_t)lnp_pbk_sel), ui.force = 1;
     } else if (y >= 72 && y < 216 && vp_summary()) {
         k = vp_row0() + (uint32_t)(y - 72) / 24u;
         vp_go(k);
@@ -296,9 +422,16 @@ static void vp_draw(void)
         vp_lfo();
     else if (cur_page()->graph == GR_SCALE)
         vp_scale();
+    else if (cur_page()->graph == GR_LPAT)
+        vp_pat();
+    else if (cur_page()->graph == GR_LPBK)
+        vp_pbk();
     else
         vp_rows();
-    vp_knobs();
+    if (LNP_PAGE(cur_page()))
+        vg_knobs();                                /* (ARP PAT, PAT BANK: the core's columns) */
+    else
+        vp_knobs();
     vp_keys();
     if (ui.msg_t && vs_msg_ok()) {
         vg_rect(0, 263, 480, 17, 0xFFFFFF);

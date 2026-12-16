@@ -6,7 +6,7 @@
  * the FM-1's: not shown here. The knobs' labels and values are the ones the core draws (draw_column, LNP_COL_HOOK);
  * until the core has that hook nothing is captured, and GLO stays the FM-1 picture. */
 
-static struct { char lb[10], val[14], un[6]; uint8_t ok; } vg_col[4];   /* the columns as the core last drew them */
+/* (vg_col, the columns as the core last drew them: declared in v_page.c) */
 static void v_col_hook(unsigned int c, const char *lb, const char *val, const char *un)
 {
     if (c >= 4u)
@@ -107,6 +107,11 @@ static void vg_knobs(void)                         /* the four values as the cor
         str_cpy(v, vg_col[c].val, sizeof v);
         if (vg_col[c].un[0] && str_len(v) + str_len(vg_col[c].un) < sizeof v)
             str_cpy(v + str_len(v), vg_col[c].un, sizeof v - str_len(v));
+        {
+            uint32_t i;                            /* (the FM-1's small names, "kick": capitals here) */
+            for (i = 0; vd_on() && v[i]; i++)
+                v[i] = (char)(v[i] >= 'a' && v[i] <= 'z' ? v[i] - 32 : v[i]);
+        }
         vn_knob4(VS_CX[c], hid ? "" : vg_col[c].lb, hid ? "" : v, VS_TCOL[c], vg_col[c].ok && !hid, c == 3);
     }
 }

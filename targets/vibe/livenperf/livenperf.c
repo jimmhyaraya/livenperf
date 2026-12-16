@@ -509,6 +509,7 @@ static uint32_t v_held;                           /* PUNCH / DROP latched by a t
 #include "v_name.c"                               /* (2.0-B) NAME with a touch keyboard */
 #include "v_song.c"                               /* (2.0-B) SETLIST, SONGS, SONG */
 #include "v_glo.c"                                /* (2.0-B) GLO */
+#include "v_drum.c"                               /* (2.0-B) the drums, the grooves */
 static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts that take mouse clicks send DOWN only at
                                                    * the release, so nothing here waits for a finger held */
 {
@@ -612,6 +613,8 @@ void vibe_on_draw(uint16_t *fb)
         vp_draw();                                /* (2.0-B) the native sound pages */
     } else if (vg_on()) {
         vg_draw();                                /* (2.0-B) GLO */
+    } else if (vd_on() || vr_on()) {
+        vd_draw();                                /* (2.0-B) the drums' GRID, KIT, SOUND; GROOVES */
     } else if (vl_on()) {
         vl_draw();                                /* (2.0-B) SETLIST, SONGS, SONG */
     } else if (vk_on()) {
