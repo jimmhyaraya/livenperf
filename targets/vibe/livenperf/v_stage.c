@@ -42,13 +42,15 @@ static void vs_pick(int x, int y, uint32_t level, int k)
 
 /* the touch row: six keys, 80 px each */
 typedef struct { const char *cap, *sub; uint8_t act; } vs_key;
-enum { VA_NONE, VA_MODE, VA_TAP, VA_PREV, VA_NEXT, VA_GLO, VA_SAVE, VA_PUNCH, VA_DROP, VA_LATCH };
+enum { VA_NONE, VA_MODE, VA_TAP, VA_PREV, VA_NEXT, VA_GLO, VA_SAVE, VA_PUNCH, VA_DROP, VA_LATCH,
+       VA_HOMEK, VA_FAV, VA_PUTON, VA_PGP, VA_PGN, VA_STORE };   /* (the rows below are tables: a key's place is its index,
+                                                                  * F1..F6; UX Expert / Jim may move them) */
 static const vs_key VS_REH_K[6] = {{"HOME", "HOLD/2X", VA_MODE}, {"TAP", 0, VA_TAP}, {"<SONG", 0, VA_PREV},
                                    {"SONG>", 0, VA_NEXT}, {"GLO", 0, VA_GLO}, {"SAVE", "SETLIST", VA_SAVE}};
 static const vs_key VS_SHOW_K[6] = {{"HOME", "HOLD/2X", VA_MODE}, {"PUNCH", 0, VA_PUNCH}, {"DROP", 0, VA_DROP},
                                     {"LATCH", 0, VA_LATCH}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
-static const vs_key VS_BRW_K[6] = {{"HOME", "SONG", VA_NONE}, {"FAV", 0, VA_NONE}, {"PUT ON", 0, VA_NONE},
-                                   {0, 0, VA_NONE}, {"GLO", 0, VA_NONE}, {"SAVE", 0, VA_NONE}};
+static const vs_key VS_BRW_K[6] = {{"HOME", "SONG", VA_HOMEK}, {"FAV", 0, VA_FAV}, {"PUT ON", 0, VA_PUTON},
+                                   {0, 0, VA_NONE}, {"GLO", 0, VA_GLO}, {"SAVE", 0, VA_SAVE}};
 static uint32_t vs_arm_ms;                         /* HOME: the first tap (fm1_ms | 1), the second within 2 s changes
                                                     * the mode (a host sends a tap, never a hold: HOME held 3 s here) */
 static int8_t vs_down = -1;                        /* the key under the finger */
@@ -185,8 +187,12 @@ static int vs_touch(const vibe_event *e)           /* 1: taken by the native sta
         }
     } else if (y >= 126 && y < 216) {              /* a track's card: the track the keys play (ALGORITHM's) */
         for (i = 0; i < 4; i++)
-            if (x >= VS_CX[i] && x < VS_CX[i] + 111 && i != TRK_DRUM)
-                track_select((uint32_t)i);
+            if (x >= VS_CX[i] && x < VS_CX[i] + 111 && i != TRK_DRUM) {
+                if ((uint32_t)i == song.sel && !lnp_show)
+                    vq_put(VQ_TAP, B_EDIT, 80, 0);  /* (UX Expert, Jim 2026-12-16) the track chosen: its sound's pages */
+                else
+                    track_select((uint32_t)i);
+            }
     }
     return 1;
 }
@@ -579,16 +585,15 @@ static void vs_brw_knobs(void)                     /* as lnp_brw_cols: KNOB 1 th
 static int vs_brw_row(void) { return lnp_bsel && lnp_bsel < LNP_BN && lnp_bok(lnp_bsel); }
 static void vs_brw_key(int i)                      /* (the control flow) */
 {
-    if (i == 0)
+    uint32_t a = VS_BRW_K[i % 6].act;
+    if (a == VA_HOMEK)
         vq_put(VQ_TAP, B_HOME, 80, 0);
-    else if (i == 1 && vs_brw_row())
+    else if (a == VA_FAV && vs_brw_row())
         lnp_brw_act(LA_FAV), ui.force = 1;
-    else if (i == 2 && vs_brw_row())
+    else if (a == VA_PUTON && vs_brw_row())
         lnp_brw_act(LA_USE), ui.force = 1;
-    else if (i == 4)
-        vq_put(VQ_TAP, B_GLO, 80, 0);
-    else if (i == 5)
-        vq_put(VQ_TAP, B_SAVE, 80, 0);
+    else if (a == VA_GLO || a == VA_SAVE)
+        vs_act(a);
 }
 static void vs_brw_keys(void)
 {
@@ -597,13 +602,14 @@ static void vs_brw_keys(void)
     int i;
     vg_rect(0, 280, 480, 1, VS_SEP);
     for (i = 0; i < 6; i++) {
-        int a = i * 80, on = vs_down == i, dead = (i == 1 || i == 2) && !vs_brw_row();
-        const char *sub = i == 2 ? tn : i == 5 ? (t ? LNP_AN[t->a[lnp_act % t->n] >> 3] : "") : VS_BRW_K[i].sub;
+        uint32_t ac = VS_BRW_K[i].act;
+        int a = i * 80, on = vs_down == i, dead = (ac == VA_FAV || ac == VA_PUTON) && !vs_brw_row();
+        const char *sub = ac == VA_PUTON ? tn : ac == VA_SAVE ? (t ? LNP_AN[t->a[lnp_act % t->n] >> 3] : "") : VS_BRW_K[i].sub;
         if (!VS_BRW_K[i].cap)
             continue;
         vg_rect(a + 2, 284, 76, 34, on ? VS_AM : VS_BG2);
         if (!on)
-            vg_frame(a + 2, 284, 76, 34, 1, i == 5 ? VS_HI : VS_MID);
+            vg_frame(a + 2, 284, 76, 34, 1, ac == VA_SAVE ? VS_HI : VS_MID);
         if (sub && *sub) {
             vg_text(VS_BRW_K[i].cap, a + 40, 285, VG_BOLD, on ? 0x000000 : dead ? VS_DIM : VS_HI, VG_CENTER);
             vg_text(sub, a + 40, 301, VG_SMALL, on ? 0x000000 : VS_DIM, VG_CENTER);

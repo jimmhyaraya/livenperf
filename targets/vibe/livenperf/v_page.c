@@ -176,17 +176,19 @@ static void vp_knobs(void)
             vg_rect(x + 114, 224, 1, 52, VS_SEP);
     }
 }
-static const vs_key VP_K[6] = {{"HOME", "SOUNDS", 0}, {"<PAGE", 0, 0}, {"PAGE>", 0, 0}, {"STORE", "SOUND", 0},
-                               {"GLO", 0, 0}, {"SAVE", 0, 0}};
+static const vs_key VP_K[6] = {{"HOME", "SOUNDS", VA_HOMEK}, {"<PAGE", 0, VA_PGP}, {"PAGE>", 0, VA_PGN},
+                               {"STORE", "SOUND", VA_STORE}, {"GLO", 0, VA_GLO}, {"SAVE", 0, VA_SAVE}};
 static void vp_keys(void)
 {
     int i, dirty = lnp_dirty();
     vg_rect(0, 280, 480, 1, VS_SEP);
     for (i = 0; i < 6; i++) {
-        int a = i * 80, on = vs_down == i, red = i == 3 && dirty;
+        int a = i * 80, on = vs_down == i, red = VP_K[i].act == VA_STORE && dirty;
         vg_rect(a + 2, 284, 76, 34, on ? (red ? VS_RE : VS_AM) : VS_BG2);
         if (!on)
-            vg_frame(a + 2, 284, 76, 34, 1, red ? VS_RE : i == 5 ? VS_HI : VS_MID);
+            vg_frame(a + 2, 284, 76, 34, 1, red ? VS_RE : VP_K[i].act == VA_SAVE ? VS_HI : VS_MID);
+        if (!VP_K[i].cap)
+            continue;
         if (VP_K[i].sub) {
             vg_text(VP_K[i].cap, a + 40, 285, VG_BOLD, on ? 0x000000 : red ? VS_RE : VS_HI, VG_CENTER);
             vg_text(VP_K[i].sub, a + 40, 301, VG_SMALL, on ? 0x000000 : VS_DIM, VG_CENTER);
@@ -197,22 +199,23 @@ static void vp_keys(void)
 }
 static void vp_key(int i, int down)                /* (the control flow) F1-F6 on a sound page */
 {
+    uint32_t a = VP_K[i % 6].act;
     vs_down = down ? (int8_t)i : (int8_t)-1;
-    if (i == 3) {                                  /* STORE: SAVE held as long as F4 (the song stored at 1 s) */
+    if (a == VA_STORE) {                           /* STORE: SAVE held as long as the key (the song stored at 1 s) */
         vq_put(VQ_BTN, B_SAVE, (int16_t)(down != 0), 0);
         return;
     }
     if (!down)
         return;
     vp_pages();
-    switch (i) {
-    case 0: vq_put(VQ_TAP, B_HOME, 80, 0); break;
-    case 1: vp_go(vp_cur ? vp_cur - 1u : 0u); break;
-    case 2: vp_go(vp_cur + 1u); break;
-    case 4: vq_put(VQ_TAP, B_GLO, 80, 0); break;
-    case 5: vq_put(VQ_TAP, B_SAVE, 80, 0); break;
-    default: break;
-    }
+    if (a == VA_HOMEK)
+        vq_put(VQ_TAP, B_HOME, 80, 0);
+    else if (a == VA_PGP)
+        vp_go(vp_cur ? vp_cur - 1u : 0u);
+    else if (a == VA_PGN)
+        vp_go(vp_cur + 1u);
+    else if (a == VA_GLO || a == VA_SAVE)
+        vs_act(a);
 }
 static void vp_touch(int x, int y)                 /* a DOWN: a tab, or a row (EDIT's summary) */
 {
