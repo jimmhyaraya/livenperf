@@ -20,6 +20,7 @@ function done(tag) {
 async function boot(browser, path = "emu", opts = {}) {
   const ctx = opts.context || await browser.newContext({ viewport: { width: 1100, height: 800 }, ...(opts.ctxOpts || {}) });
   if (opts.init) await ctx.addInitScript(opts.init, opts.initArg);
+  await ctx.route(/supabase\.co/, (r) => r.abort());   // (Community offline: the QA never touches the real catalog; CI the same as here)
   const p = await ctx.newPage();
   const errs = [];
   p.on("pageerror", (e) => errs.push("pageerror: " + e.message));

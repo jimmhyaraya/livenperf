@@ -24,6 +24,7 @@ function done(label) {
 async function editor(browser, url = "/editor/?demo", opt = {}) {
   const ctx = opt.ctx || await browser.newContext({ acceptDownloads: true, viewport: opt.viewport || { width: 1280, height: 900 }, locale: opt.locale || "en-US" });
   if (opt.lang) await ctx.addInitScript((l) => { if (!localStorage.getItem("lnp-ed-lang")) localStorage.setItem("lnp-ed-lang", l); }, opt.lang);
+  await ctx.route(/supabase\.co/, (r) => r.abort());   // (Community offline: the QA never touches the real catalog; CI the same as here)
   const p = await ctx.newPage();
   const errs = [], dialogs = [];
   const dlg = { next: true, log: dialogs };

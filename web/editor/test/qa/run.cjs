@@ -23,7 +23,7 @@ const known = fs.readFileSync(path.join(__dirname, "known.txt"), "utf8").split("
   .map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))
   .map((l) => { const i = l.indexOf("|"); return { id: l.slice(0, i).trim(), re: new RegExp(l.slice(i + 1).trim()), seen: 0 }; });
 const isFail = (l) => /\bFAIL\b/.test(l) && !/\d+ ok, \d+ FAIL|\d+ FAIL, \d+ ok/.test(l);
-const isSummary = (l) => /\d+ ok, \d+ FAIL|\d+ FAIL, \d+ ok|: (all tests )?OK\b|tests OK/.test(l);
+const isSummary = (l) => /\d+ ok, \d+ FAIL|\d+ FAIL, \d+ ok|: (all tests )?OK\b|tests OK|: all \d+ ok/.test(l);
 function run(j) {
   return new Promise((res) => {
     const out = [];

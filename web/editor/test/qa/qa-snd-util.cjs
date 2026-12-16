@@ -15,6 +15,7 @@ async function open(query = "?demo&fw=1.4.1", { width = 1400, height = 1100, lan
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width, height }, acceptDownloads: true });
   await ctx.addInitScript((l) => { try { localStorage.setItem("lnp-ed-lang", l); } catch (_) {} }, lang);
+  await ctx.route(/supabase\.co/, (r) => r.abort());   // (Community offline: the QA never touches the real catalog; CI the same as here)
   const p = await ctx.newPage();
   const errs = [], dialogs = [], answers = [];
   p.on("pageerror", (e) => errs.push("pageerror: " + e.message));
