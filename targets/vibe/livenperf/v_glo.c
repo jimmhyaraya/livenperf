@@ -57,9 +57,11 @@ static void vg_go(uint32_t k)
     if (k < vg_np && k != vg_cp)
         lnp_page_walk((int32_t)k - (int32_t)vg_cp), ui.force = 1;
 }
-static int vg_hidden(const char *lb)               /* (UX Expert, Jim: the FM-1's own, nothing on a VIBE) */
+static int vg_hidden(uint32_t c)                   /* (UX Expert, Jim: the FM-1's own, nothing on a VIBE) */
 {
-    return str_eq(lb, "CALIB") || str_eq(lb, "LIGHTS") || str_eq(lb, "USB");
+    const char *lb = vg_col[c].lb;
+    return str_eq(lb, "CALIB") || str_eq(lb, "LIGHTS") || str_eq(lb, "USB") || str_eq(lb, "BATT") ||
+           str_eq(lb, "LEFT") || str_eq(vg_col[c].val, "CALIB");
 }
 static void vg_head(void)
 {
@@ -78,12 +80,19 @@ static void vg_head(void)
     vg_rect(0, 37, 480, 1, VS_SEP);
     vg_pages();
     vg_rect(0, 40, 480, 27, VS_BG2);
-    vg_text("<", 16, 44, VG_BOLD, vg_cp ? VS_HI : VS_SEP, VG_CENTER);
-    vg_text(">", 464, 44, VG_BOLD, vg_cp + 1u < vg_np ? VS_HI : VS_SEP, VG_CENTER);
+    if (!vg_index) {                               /* (the INDEX: no arrows, "12 PAGES") */
+        vg_text("<", 16, 44, VG_BOLD, vg_cp ? VS_HI : VS_SEP, VG_CENTER);
+        vg_text(">", 464, 44, VG_BOLD, vg_cp + 1u < vg_np ? VS_HI : VS_SEP, VG_CENTER);
+    }
     vg_text(vg_index ? "INDEX" : vg_title(vg_cp), 240, 44, VG_BOLD, VS_HI, VG_CENTER);
-    fmt_int(b, (int32_t)(vg_index ? vg_isel : vg_cp) + 1);
-    str_cpy(b + str_len(b), "/", 2);
-    fmt_int(b + str_len(b), (int32_t)vg_np);
+    if (vg_index) {
+        fmt_int(b, (int32_t)vg_np);
+        str_cpy(b + str_len(b), " PAGES", 8);
+    } else {
+        fmt_int(b, (int32_t)vg_cp + 1);
+        str_cpy(b + str_len(b), "/", 2);
+        fmt_int(b + str_len(b), (int32_t)vg_np);
+    }
     vg_text(b, 440, 46, VG_SMALL, VS_MID, VG_RIGHT);
     vg_rect(0, 68, 480, 1, VS_SEP);
 }
@@ -93,7 +102,7 @@ static void vg_knobs(void)                         /* the four values as the cor
     vg_rect(0, 220, 480, 1, VS_SEP);
     for (c = 0; c < 4; c++) {
         char v[20];
-        int hid = vg_hidden(vg_col[c].lb);
+        int hid = vg_hidden((uint32_t)c);
         str_cpy(v, vg_col[c].val, sizeof v);
         if (vg_col[c].un[0] && str_len(v) + str_len(vg_col[c].un) < sizeof v)
             str_cpy(v + str_len(v), vg_col[c].un, sizeof v - str_len(v));
@@ -161,7 +170,7 @@ static void vg_rows(void)
     for (c = 0; c < 4; c++) {
         int y = 72 + r * 36;
         char v[20];
-        if (!vg_col[c].ok || !vg_col[c].lb[0] || vg_hidden(vg_col[c].lb))
+        if (!vg_col[c].ok || !vg_col[c].lb[0] || vg_hidden((uint32_t)c))
             continue;
         str_cpy(v, vg_col[c].val, sizeof v);
         if (vg_col[c].un[0] && str_len(v) + str_len(vg_col[c].un) < sizeof v)
@@ -173,6 +182,15 @@ static void vg_rows(void)
             vg_rect(16, y + 35, 456, 1, VS_SEP);
         r++;
     }
+}
+
+/* INFO: the version; the credits are the core's (asked of Core: lnp_glo_help, and INFO's lines) */
+static void vg_info(void)
+{
+    vg_text("LIVEnPERF", 16, 80, VG_BIG, VS_HI, VG_LEFT);
+    vg_text(lnp_version(), 16, 116, VG_BOLD, VS_AM, VG_LEFT);
+    vg_text("VIBE", 16, 142, VG_BOLD, VS_MID, VG_LEFT);
+    vg_text("GPL-3.0", 464, 142, VG_BOLD, VS_DIM, VG_RIGHT);
 }
 
 /* the INDEX */
@@ -215,9 +233,16 @@ static void vg_draw(void)
             vg_list(g);
         else
             vg_rows();
+        if (g == GR_LINFO)
+            vg_info();
         vg_knobs();
     }
     vn_keys_draw(vg_keys(), sub, 0u);
+    if (vs_down != 0) {                            /* GLO lit: the state it names is on (UX Expert, as LATCH ON) */
+        vg_rect(2, 284, 76, 34, VS_AM);
+        vg_text("GLO", 40, 285, VG_BOLD, 0x000000, VG_CENTER);
+        vg_text("EXIT", 40, 301, VG_SMALL, 0x000000, VG_CENTER);
+    }
     vn_msg();
 }
 static void vg_open(uint32_t k)                    /* the INDEX: page k */
