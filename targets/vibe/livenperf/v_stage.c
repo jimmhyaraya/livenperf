@@ -43,14 +43,16 @@ static void vs_pick(int x, int y, uint32_t level, int k)
 /* the touch row: six keys, 80 px each */
 typedef struct { const char *cap, *sub; uint8_t act; } vs_key;
 enum { VA_NONE, VA_MODE, VA_TAP, VA_PREV, VA_NEXT, VA_GLO, VA_SAVE, VA_PUNCH, VA_DROP, VA_LATCH,
-       VA_HOMEK, VA_FAV, VA_PUTON, VA_PGP, VA_PGN, VA_STORE, VA_SNDS, VA_NAME };   /* (the rows below are tables: a key's place is its index,
+       VA_HOMEK, VA_FAV, VA_PUTON, VA_PGP, VA_PGN, VA_STORE, VA_SNDS, VA_NAME, VA_PADS };   /* (the rows below are tables: a key's place is its index,
                                                                   * F1..F6; UX Expert / Jim may move them) */
 /* (Jim 2026-12-16, via UX Expert: the screen does not repeat the VIBE's own keys. HOME is Back (RETURN), held 3 s
  * rehearsal / SHOW; SAVE is DATA pressed; PLAY STOP REC the transport; the house key the host's) */
 static const vs_key VS_REH_K[6] = {{"GLO", 0, VA_GLO}, {"SOUNDS", 0, VA_SNDS}, {"TAP", 0, VA_TAP},
-                                   {0, 0, VA_NONE}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
+                                   {"PADS", 0, VA_PADS}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
 static const vs_key VS_SHOW_K[6] = {{"PUNCH", 0, VA_PUNCH}, {"DROP", 0, VA_DROP}, {"LATCH", 0, VA_LATCH},
-                                    {"TAP", 0, VA_TAP}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
+                                    {"PADS", 0, VA_PADS}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
+                                    /* (Jim 2026-12-16: PADS on F4, the mode under it; in SHOW the tempo is REC tapped) */
+static const char *const VS_PADM[4] = {"STAGE", "PLAY", "SOUNDS", "SONG+TR"};
 static const vs_key VS_BRW_K[6] = {{"GLO", 0, VA_GLO}, {"FAV", 0, VA_FAV}, {"PUT ON", 0, VA_PUTON},
                                    {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static int8_t vs_down = -1;                        /* the key under the finger */
@@ -83,6 +85,7 @@ static void vs_act(uint32_t a)                     /* (the control flow: the mai
         break;
     }
     case VA_LATCH: vq_put(VQ_TAP, B_ARP, 80, 0); break;
+    case VA_PADS: lnp_pads_mode_next(); break;     /* STAGE -> PLAY -> SOUNDS -> SONG+TRACKS (the SMK's KNOB BANK) */
     default: break;
     }
 }
@@ -350,6 +353,7 @@ static void vs_keys(void)
         case VA_PUNCH: on |= lnp_pon != 0; red = on; break;
         case VA_DROP: on |= lnp_drop != 0; red = on; break;
         case VA_LATCH: on |= lnp_latch != 0; sub = lnp_latch ? "ON" : 0; break;
+        case VA_PADS: sub = VS_PADM[lnp_smk_play & 3u]; break;
         default: break;
         }
         vg_rect(a + 2, 284, 76, 34, on ? (red ? VS_RE : VS_AM) : VS_BG2);

@@ -313,7 +313,14 @@ static void v_event(const vibe_event *e)
     }
     if (e->type == VIBE_EV_BUTTON && vs_fkey(e))
         return;
-    if (e->type == VIBE_EV_BUTTON && e->id == VB_STOP) {   /* STOP stops; it never starts (PLAY toggles, as the unit) */
+    if (e->type == VIBE_EV_BUTTON && (e->id == VB_MENU || e->id == VB_LEFT || e->id == VB_RIGHT)) {
+        /* (Jim 2026-12-16, aliases where the device has them) MENU = GLO; < > = the pages, as B (not on STAGE, where B
+         * is the tempo, nor MENU in SHOW, where GLO is the next song) */
+        if (e->down && e->id == VB_MENU && !lnp_show)
+            vq_put(VQ_TAP, B_GLO, 80, 0);
+        else if (e->down && e->id != VB_MENU && !lnp_stage)
+            vq_put(VQ_ENC, EN_SELECT, (int16_t)(e->id == VB_RIGHT ? 256 : -256), 0);
+    } else if (e->type == VIBE_EV_BUTTON && e->id == VB_STOP) {   /* STOP stops; it never starts (PLAY toggles, as the unit) */
         if (e->down && song.playing)
             vq_put(VQ_TAP, B_PLAY, 80, 0);
     } else if (e->type == VIBE_EV_BUTTON) {
