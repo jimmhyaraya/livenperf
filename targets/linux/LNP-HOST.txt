@@ -40,6 +40,9 @@ Controls
   MIDI      everything reaches the firmware as MIDI (VIBE_EV_MIDI), and SysEx as VIBE_EV_SYSEX. LIVEnPERF's own
             remote (LEARN, CC 116-119), the SMK-37 controller bridge (HELLO, lights by SysEx) and the editor need
             nothing more.
+            Out, notes, CCs and the clock go to every port; the controller's SysEx (F0 7D 4C 50) only to the port
+            its last HELLO came from, the editor's (F0 7D 46 4C) only to the port of its last request (lnp_route.h):
+            an SMK playing the controller never gets the editor's replies.
   --map F   optional: turns a controller's CC or notes into VIBE buttons and encoders. One line each:
               cc <channel 1-16> <cc> enc <E1|E2|E3|E4|A|B|DATA>     relative: 1..63 right, 65..127 left
               cc <channel> <cc> btn <NAME>                          >= 64 pressed

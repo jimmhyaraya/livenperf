@@ -358,6 +358,11 @@ fi
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_view_test" tests/lnp_view_test.c -lm
 run "LIVEnPERF 2.0-A: the page's model for a port (lnp_view: columns, title k/n, footer, rows, header)" "$OUT/lnp_view_test"
+# LIVEnPERF 2.0: lnp-host (targets/linux) sends the controller's SysEx only to its HELLO's port, the editor's only to
+# its request's (lnp_route.h)
+$CC -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -o "$OUT/lnp_route_test" \
+    tests/lnp_route_test.c
+run "LIVEnPERF 2.0: lnp-host's SysEx back to its own port (lnp_route: the SMK controller, the editor)" "$OUT/lnp_route_test"
 
 # LIVEnPERF 2.0: the core on two threads (lnp_mt.h, a port whose audio and main flows run in parallel) under
 # ThreadSanitizer: no race with the lock; without it, the test must see races (it would not catch them otherwise)
