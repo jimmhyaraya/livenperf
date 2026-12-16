@@ -395,10 +395,10 @@ static volatile int v_help;                        /* HOME (the VIBE's): what ev
 #define V_HSW_SET(i) (v_help_sw[((unsigned)(i) >> 5) & 3u] |= 1u << ((unsigned)(i) & 31u))
 static uint32_t v_help_sw[4];                       /* (VB-08) the buttons whose release the help swallows */
 static const char *const V_HELP[] = {
-    "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "LEVELS (PRESETS) / PAGES (SELECT) / ALGORITHM",
+    "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "LEVELS / PAGES / TRACK",
     "K1-K6", "SEL ENV LFO ARP FX SEQ", "BACK", "HOME (held 3 s: SHOW / REH)",
     "DATA PUSH", "SAVE (held: store the song)", "ENTER held", "FOCUS: DATA walks, ENTER presses", "PLAY  STOP  REC  OCT", "PLAY  STOP  REC(TAP)  OCT", "F1-F6", "the row on screen",
-    "TOUCH", "rows, tabs, a track; the pick: up a level; SAVE's value: SAVE"};
+    "TOUCH", "rows, tabs, tracks; pick: up; SAVE value: SAVE"};   /* (QA TRANSVERSAL-13: fits its row) */
 static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
 static int vu_event(const vibe_event *e);          /* (Port A, v_user.c) */
 static void v_event(const vibe_event *e)
@@ -837,6 +837,7 @@ void vibe_on_draw(uint16_t *fb)
     {   /* (QA VB-12) a question armed (SAVE AGAIN: ...) is dropped when the screen changes: its second SAVE would do
          * something else there. (Core's 1.4.3 does it in the core; this is the same rule, harmless twice) */
         static uint32_t where;
+        static uint8_t was;                       /* (QA VB-12 re-test: a knob disarms it, its words stay: they go too) */
         uint32_t w = ui.page | (uint32_t)(lnp_stage != 0) << 8 | (uint32_t)(lnp_show != 0) << 9 |
                      (uint32_t)(lnp_spk != 0) << 10 | (uint32_t)(ui.home != 0) << 11 | (uint32_t)(ui.menu != 0) << 12;
         if (w != where) {
@@ -847,6 +848,9 @@ void vibe_on_draw(uint16_t *fb)
             }
             where = w;
         }
+        if (was && !ui.arm && ui.msg_t && !memcmp(ui.msg, LNP_AGAIN, str_len(LNP_AGAIN)))
+            ui.msg_t = 0, ui.force = 1;
+        was = ui.arm;
     }
     v_pads_leds();
     vs_labels();

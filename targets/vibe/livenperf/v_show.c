@@ -46,6 +46,12 @@ static void vw_tag(int x, int y, uint32_t t, int dim)   /* a track's badge: T1 T
     vg_rect(x, y, 22, 17, dim ? VS_DIM : VS_TCOL[t & 3u]);
     vg_text(tn, x + 11, y + 1, VG_BOLD, 0x000000, VG_CENTER);
 }
+static void vw_ring(void)                          /* (QA STAGE-11) RETURN held: the 3 s to the other mode, as STAGE */
+{
+    uint32_t ring = lnp_home_held();
+    if (ring)
+        vg_rect(0, 278, (int)(ring * 480u / 1000u), 3, lnp_show ? VS_AM : VS_RE);
+}
 static void vw_pick_draw(void)
 {
     const lnp_song_t *s = lnp_cur != LNP_NONE ? lnp_song(lnp_cur) : 0;
@@ -74,7 +80,11 @@ static void vw_pick_draw(void)
             vw_tag(x + VW_PW - 26, y + 3, h, off);
     }
     vs_keys();
-    vn_msg();
+    if (ui.msg_t && vs_msg_ok()) {                 /* (QA VB-25) over the title, not over the cells' fourth row */
+        vg_rect(0, 42, 440, 24, 0xFFFFFF);
+        vg_text(ui.msg, 220, 46, VG_BOLD, 0x000000, VG_CENTER);
+    }
+    vw_ring();
 }
 static void vw_pick_touch(int x, int y)
 {
@@ -127,8 +137,10 @@ static void vw_list_draw(void)
     vs_knobs();
     vs_keys();
     vn_msg();
+    vw_ring();
 }
-static void vw_list_touch(int x, int y)           /* a song: cued, as a STAGE pad (lnp_go: a second touch, at once) */
+static void vw_list_touch(int x, int y)           /* a song: cued, as a STAGE pad (QA STAGE-10: a second touch keeps
+                                                    * it cued, as the pads; the core loads at once only stopped) */
 {
     uint32_t r;
     (void)x;

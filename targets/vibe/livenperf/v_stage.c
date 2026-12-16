@@ -476,7 +476,8 @@ static void vs_draw(void)
     vs_tracks();
     vs_knobs();
     vs_keys();
-    if (ui.msg_t && vs_msg_ok()) {                 /* a message: the white bar (zones: the momentary's place) */
+    if (ui.msg_t && vs_msg_ok() && !(!lnp_parts_on && str_eq(ui.msg, "LAST SONG"))) {   /* a message: the white bar
+                                                    * (zones: the momentary's place; QA VB-27: LAST SONG the band says) */
         vg_rect(0, 263, 480, 17, 0xFFFFFF);
         vg_text(ui.msg, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
     }
