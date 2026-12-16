@@ -6,7 +6,7 @@
  * (lnp_new_e, as lnp_new_step), the place (lnp_ldest, as lnp_ldst_knob), SAVE (B_SAVE tapped), a track (track_select),
  * the drums' KIT (EDIT on the drums). Nothing of the core changed. WHERE (KNOB 2 on SEND TO, UX Expert): the songs or
  * USER, as KNOB 1 turned fast crosses them; vu_event takes it (the lead routes VE_2 there). Included after v_show.c
- * (vw_tag), v_page.c (vp_pages, the tabs) and v_sounds.c (vn_knob4, vn_keys_draw, vn_msg). */
+ * (vw_tag), v_page.c (vp_pages, the tabs) and v_sounds.c (vn_knob4, vn_keys_draw), v_stage.c (vs_msg_ok). */
 
 static int vu_base(void)
 {
@@ -34,11 +34,13 @@ static int vu_on(void)
 
 static const vs_key VU_K[6] = {{"GLO", 0, VA_GLO}, {0, 0, VA_NONE}, {0, 0, VA_NONE},
                                {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (Back: back; DATA: SAVE) */
+static const vs_key VU_NEW_K[6] = {{"GLO", 0, VA_GLO}, {"<MORE", 0, VA_NONE}, {"MORE>", 0, VA_NONE},
+                                   {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (F2 / F3: vu_key, 12 at a time) */
 static const vs_key VU_DRUM_K[6] = {{"GLO", 0, VA_GLO}, {"DRUM", "KIT", VA_NONE}, {0, 0, VA_NONE},
                                     {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (F2: vu_key) */
 static const vs_key *vu_keys(void)
 {
-    return vu_drum_on() ? VU_DRUM_K : VU_K;
+    return vu_drum_on() ? VU_DRUM_K : vu_new_on() ? VU_NEW_K : VU_K;
 }
 static void vu_band(const char *t)                 /* the line under the header: what the screen asks */
 {
@@ -47,15 +49,25 @@ static void vu_band(const char *t)                 /* the line under the header:
     vg_rect(0, 68, 480, 1, VS_SEP);
 }
 
+static void vu_msg(const char *ask)             /* (UX Expert: one place for a message, 198-218 over the values; one at a
+                                                * time, the question of the screen first) */
+{
+    const char *m = ask && *ask ? ask : ui.msg_t && vs_msg_ok() ? ui.msg : 0;
+    if (!m)
+        return;
+    vg_rect(0, 198, 480, 20, 0xFFFFFF);
+    vg_text(m, 240, 200, VG_BOLD, 0x000000, VG_CENTER);
+}
+
 /* ---- NEW SOUND: the engines as cells (the ones shown on the unit), KNOB 1 ENGINE, SAVE NEW ---- */
-#define VU_EX 6                                    /* (the unit offers 22: 4 columns of 6 rows, 22 px cells; UX's sketch had 11) */
-#define VU_EY 72
+#define VU_EX 6                                    /* (UX Expert: 4 x 3 cells of 42 px for the finger; the unit offers 22, */
+#define VU_EY 74                                   /* a window of 3 rows that follows KNOB 1, F2 / F3 12 at a time) */
 #define VU_EW 112
-#define VU_EH 22
+#define VU_EH 38
 #define VU_ESX 118
-#define VU_ESY 24
-#define VU_EROWS 6
-static uint8_t vu_eng[NENGINES];
+#define VU_ESY 42
+#define VU_EROWS 3
+static uint8_t vu_eng[NENGINES], vu_etop;
 static uint32_t vu_engs(void)                      /* the engines NEW can start (lnp_new_step's walk) */
 {
     uint32_t e, n = 0;
@@ -64,23 +76,42 @@ static uint32_t vu_engs(void)                      /* the engines NEW can start 
             vu_eng[n++] = (uint8_t)e;
     return n;
 }
+static uint32_t vu_eat(uint32_t n)                 /* the place of the engine picked in the list */
+{
+    uint32_t i, cur = lnp_new_eng();
+    for (i = 0; i < n; i++)
+        if (vu_eng[i] == cur)
+            return i;
+    return 0;
+}
 static void vu_new_draw(void)
 {
     char t[8], b[48];
-    uint32_t i, n = vu_engs(), cur = lnp_new_eng(), at = 0;
+    uint32_t i, n = vu_engs(), cur = lnp_new_eng(), at = vu_eat(n), row = at / 4u;
+    if (row < vu_etop)                             /* (the window follows the engine picked, a row at a time) */
+        vu_etop = (uint8_t)row;
+    else if (row >= vu_etop + VU_EROWS)
+        vu_etop = (uint8_t)(row - VU_EROWS + 1u);
     vs_brw_head2(-1);
     up_slot_label(t, ui.uslot);
     str_cpy(b, "NEW SOUND IN ", sizeof b);
     str_cpy(b + str_len(b), t, 8);
     str_cpy(b + str_len(b), ": PICK AN ENGINE", sizeof b - str_len(b));
     vu_band(b);
-    for (i = 0; i < n && i < 4u * VU_EROWS; i++) {
-        int x = VU_EX + (int)(i % 4u) * VU_ESX, y = VU_EY + (int)(i / 4u) * VU_ESY, on = vu_eng[i] == cur;
+    fmt_int(b, (int32_t)vu_etop * 4 + 1);
+    str_cpy(b + str_len(b), "-", 2);
+    fmt_int(b + str_len(b), (int32_t)(vu_etop * 4u + 4u * VU_EROWS < n ? vu_etop * 4u + 4u * VU_EROWS : n));
+    str_cpy(b + str_len(b), " OF ", 5);
+    fmt_int(b + str_len(b), (int32_t)n);
+    vg_text(b, 470, 47, VG_SMALL, VS_MID, VG_RIGHT);
+    for (i = vu_etop * 4u; i < n && i < (vu_etop + VU_EROWS) * 4u; i++) {
+        uint32_t k = i - vu_etop * 4u;
+        int x = VU_EX + (int)(k % 4u) * VU_ESX, y = VU_EY + (int)(k / 4u) * VU_ESY, on = vu_eng[i] == cur;
         if (on)
-            vg_rect(x, y, VU_EW, VU_EH, VS_AM), at = i;
+            vg_rect(x, y, VU_EW, VU_EH, VS_AM);
         else
             vg_frame(x, y, VU_EW, VU_EH, 1, VS_MID);
-        vg_text(ENGINES[vu_eng[i]]->name, x + VU_EW / 2, y + 3, VG_BOLD, on ? 0x000000 : VS_HI, VG_CENTER);
+        vg_text(ENGINES[vu_eng[i]]->name, x + VU_EW / 2, y + 11, VG_BOLD, on ? 0x000000 : VS_HI, VG_CENTER);
     }
     vg_rect(0, 220, 480, 1, VS_SEP);
     vn_knob4(VS_CX[0], "ENGINE", ENGINES[cur]->name, VS_TCOL[0], 1, 0);
@@ -89,21 +120,30 @@ static void vu_new_draw(void)
     vn_knob4(VS_CX[1], "", "", VS_TCOL[1], 0, 0);
     vn_knob4(VS_CX[2], "", "", VS_TCOL[2], 0, 0);
     vn_knob4(VS_CX[3], "SAVE", "NEW", VS_TCOL[3], 1, 1);
-    vn_keys_draw(VU_K, (const char *const[6]){0, 0, 0, 0, 0, 0}, 0u);
-    vn_msg();
+    vn_keys_draw(VU_NEW_K, (const char *const[6]){0, 0, 0, 0, 0, 0},
+                 (vu_etop ? 0u : 2u) | ((vu_etop + VU_EROWS) * 4u >= n ? 4u : 0u));
+    vu_msg(0);
 }
-static void vu_new_touch(int x, int y)             /* an engine: picked; the one picked: SAVE (NEW) */
+static void vu_new_more(int d)                     /* <MORE / MORE>: the dozen before / after, on its first engine */
+{
+    uint32_t n = vu_engs(), at = vu_eat(n);
+    int32_t to = d > 0 ? (int32_t)((vu_etop + VU_EROWS) * 4u) : (int32_t)vu_etop * 4 - 4 * VU_EROWS;
+    (void)at;
+    if (to < 0)
+        to = 0;
+    if ((uint32_t)to >= n || (d < 0 && !vu_etop))
+        return;
+    vu_etop = (uint8_t)((uint32_t)to / 4u);
+    lnp_new_e = vu_eng[to], ui.force = 1;
+}
+static void vu_new_touch(int x, int y)             /* an engine: picked (only: SAVE creates it, UX Expert) */
 {
     int c = (x - VU_EX) / VU_ESX, r = (y - VU_EY) / VU_ESY;
     uint32_t i, n = vu_engs();
     if (x < VU_EX || y < VU_EY || c > 3 || r >= VU_EROWS || (x - VU_EX) % VU_ESX >= VU_EW || (y - VU_EY) % VU_ESY >= VU_EH)
         return;
-    i = (uint32_t)(r * 4 + c);
-    if (i >= n)
-        return;
-    if (vu_eng[i] == lnp_new_eng())
-        vs_act(VA_SAVE);
-    else
+    i = vu_etop * 4u + (uint32_t)(r * 4 + c);
+    if (i < n)
         lnp_new_e = vu_eng[i], ui.force = 1;
 }
 
@@ -176,14 +216,13 @@ static void vu_send_draw(void)
             vg_text("REPLACE", 468, y + 4, VG_BOLD, 0x000000, VG_RIGHT);
         f = vu_step(f, 1);
     }
-    if (lnp_lconf) {                               /* (the second SAVE: the white bar says what it does) */
+    b[0] = 0;
+    if (lnp_lconf) {                               /* (the second SAVE: the bar says what it does) */
         vu_place((uint32_t)cur, wh, wt);
         str_cpy(b, "SAVE AGAIN: REPLACE ", sizeof b);
         str_cpy(b + str_len(b), wt, 16);
         str_cpy(b + str_len(b), " IN ", 5);
         str_cpy(b + str_len(b), wh, sizeof b - str_len(b));
-        vg_rect(0, 199, 480, 19, 0xFFFFFF);
-        vg_text(b, 240, 200, VG_BOLD, 0x000000, VG_CENTER);
     }
     vg_rect(0, 220, 480, 1, VS_SEP);
     lnp_ldst_txt(v);
@@ -192,7 +231,7 @@ static void vu_send_draw(void)
     vn_knob4(VS_CX[2], "", "", VS_TCOL[2], 0, 0);
     vn_knob4(VS_CX[3], "SAVE", taken ? "REPLACE" : "SEND", VS_TCOL[3], 1, 1);
     vn_keys_draw(VU_K, (const char *const[6]){0, 0, 0, 0, 0, 0}, 0u);
-    vn_msg();
+    vu_msg(b);
 }
 static void vu_send_to(int32_t n)                  /* the place: n (as KNOB 1 landed there), the question dropped */
 {
@@ -273,7 +312,7 @@ static void vu_drum_draw(void)
     for (i = 1; i < 4u; i++)
         vg_rect(VS_CX[i] - 4, 224, 1, 52, VS_SEP);
     vn_keys_draw(VU_DRUM_K, (const char *const[6]){0, 0, 0, 0, 0, 0}, 0u);
-    vn_msg();
+    vu_msg(0);
 }
 static void vu_drum_touch(int x, int y)
 {
@@ -309,6 +348,8 @@ static void vu_key(int i)                          /* F1-F6 */
         vs_act(VA_GLO);
     else if (i == 1 && vu_drum_on())
         vq_put(VQ_TAP, B_EDIT, 80, 0);             /* DRUM KIT: EDIT on the drums opens their KIT */
+    else if ((i == 1 || i == 2) && vu_new_on())
+        vu_new_more(i == 2 ? 1 : -1);
 }
 static void vu_touch(int x, int y)                 /* a DOWN */
 {
