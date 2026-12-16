@@ -179,6 +179,9 @@ UI_SMALL static void lnp_ctlh_leds(const uint8_t *nl, const uint8_t *dl, const u
         id = panel.btn[k];
         lnp_ctlh_lvl[k] = (uint8_t)(LNP_CH_LIT(nl, id) ? 3u : LNP_CH_LIT(dl, id) ? 2u : LNP_CH_LIT(bl, id) ? 1u : 0u);
     }
+    if (lnp_pled)                                        /* PLAY with the beat (lnp_seq.c lnp_pled_blk): not sampled at */
+        lnp_ctlh_lvl[B_PLAY] = song.playing ? 3u : 4u;   /* 30 a second (it came out 0 1 2 at random): lit while it */
+                                                         /* plays, the SMK's own blink while the clock runs stopped */
     lnp_ctlh_lvl[NB] = (uint8_t)(song.playing && SONG_REC ? 3u : 0u);   /* (PLAY's red: recording) */
 #if !LNP_PADS
     {
