@@ -251,6 +251,8 @@ static void vd_draw(void)
         if (!drum_page) {
             uint32_t len = vd_len();
             lnp_grid_title(b);
+            if (str_eq(b, "GRV --"))               /* (no groove in the steps: nothing, UX) */
+                b[0] = 0;
             if (len > 16u) {                       /* (more than a bar: which one, UX Expert) */
                 str_cpy(b + str_len(b), "  ", 3);
                 fmt_int(b + str_len(b), (int32_t)(drum_cursor / 16u) + 1);

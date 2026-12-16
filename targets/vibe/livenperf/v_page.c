@@ -271,34 +271,63 @@ static void vp_pat(void)
     vg_text(b, 470, 74, VG_SMALL, n >= ARP_PATN || tot >= ARP_PSTEPS ? VS_RE : VS_MID, VG_RIGHT);
     if (song.playing && tot && TSEL->p[P_AMODE] == AM_PAT)
         play = TSEL->arp_idx % tot;
-    w0 = !arp_prec && play < tot ? play / VP_RW * VP_RW : tot ? (tot - 1u) / VP_RW * VP_RW : 0u;
-    vg_rect(10, 92, 460, 104, 0x0C0A08);
-    vp_roll(arp_pat[ti], n, 10, 92, 460, 104, w0, VP_RW, play, VS_BL, arp_prec != 0);
-    for (i = 0; i < VP_RW / 16u; i++) {            /* the bars' numbers */
-        fmt_int(b, (int32_t)((w0 / 16u) + i + 1u));
-        vg_text(b, 12 + (int)(i * 115u), 198, VG_SMALL, VS_DIM, VG_LEFT);
+    {                                              /* the window: the pattern's bars (1..4; recording: one more as it grows) */
+        uint32_t rw = (tot + (arp_prec ? 1u : 0u) + 15u) / 16u * 16u;
+        rw = rw < 16u ? 16u : rw > VP_RW ? VP_RW : rw;
+        w0 = !arp_prec && play < tot ? play / rw * rw : tot ? (tot - (arp_prec ? 0u : 1u)) / rw * rw : 0u;
+        vg_rect(10, 92, 460, 104, 0x0C0A08);
+        vp_roll(arp_pat[ti], n, 10, 92, 460, 104, w0, rw, play, VS_BL, arp_prec != 0);
+        for (i = 0; i < rw / 16u; i++) {           /* the bars' numbers */
+            fmt_int(b, (int32_t)((w0 / 16u) + i + 1u));
+            vg_text(b, 12 + (int)(i * 460u / (rw / 16u)), 198, VG_SMALL, VS_DIM, VG_LEFT);
+        }
     }
 }
-static uint8_t vp_pbk_first;
+static uint8_t vp_pbk_k[LNP_NPAT], vp_pbk_n, vp_pbk_first;   /* the patterns that exist, the first row shown */
+static void vp_pbk_list(void)                      /* (UX: a list without empty rows; KNOB 1 lands on one that exists) */
+{
+    static uint8_t prev;
+    uint32_t k, i;
+    vp_pbk_n = 0;
+    for (k = 0; k < LNP_NPAT; k++)
+        if (lnp_patrec(k))
+            vp_pbk_k[vp_pbk_n++] = (uint8_t)k;
+    if (vp_pbk_n && !lnp_patrec(lnp_pbk_sel)) {    /* on an empty slot: on to the next one that way, else back */
+        int d = lnp_pbk_sel >= prev ? 1 : -1, t;
+        for (i = 0; i < 2u; i++, d = -d)
+            for (t = (int)lnp_pbk_sel + d; t >= 0 && t < (int)LNP_NPAT; t += d)
+                if (lnp_patrec((uint32_t)t)) {
+                    lnp_pbk_sel = (uint8_t)t, i = 2u, ui.force = 1;
+                    break;
+                }
+    }
+    prev = lnp_pbk_sel;
+}
 static void vp_pbk(void)
 {
-    int f = (int)lnp_pbk_sel - 2, r;
+    int f, r, cur = 0;
     const lnp_patrec_t *p;
-    f = f < 0 ? 0 : f > (int)LNP_NPAT - 6 ? (int)LNP_NPAT - 6 : f;
+    char b[24];
+    vp_pbk_list();
+    if (!vp_pbk_n) {
+        vg_text("NO PATTERNS YET", 10, 76, VG_MED, VS_HI, VG_LEFT);
+    }
+    for (r = 0; r < (int)vp_pbk_n; r++)
+        if (vp_pbk_k[r] == lnp_pbk_sel)
+            cur = r;
+    f = cur - 2;
+    f = f < 0 ? 0 : f > (int)vp_pbk_n - 5 ? (int)vp_pbk_n - 5 : f;
+    f = f < 0 ? 0 : f;
     vp_pbk_first = (uint8_t)f;
-    for (r = 0; r < 6; r++) {
-        uint32_t k = (uint32_t)(f + r), st = 0, j, on = k == lnp_pbk_sel;
+    for (r = 0; r < 5 && f + r < (int)vp_pbk_n; r++) {
+        uint32_t k = vp_pbk_k[f + r], st = 0, j, on = k == lnp_pbk_sel;
         const lnp_patrec_t *q = lnp_patrec(k);
         int y = 72 + r * 24;
-        char tag[6], b[16];
+        char tag[6];
         if (on)
             vg_rect(0, y, 244, 23, VS_AM);
         lnp_pat_label(tag, k);
-        vg_text(tag, 10, y + 4, VG_BOLD, on ? 0x000000 : q ? VS_HI : VS_DIM, VG_LEFT);
-        if (!q) {
-            vg_text("--", 60, y + 5, VG_SMALL, on ? 0x000000 : VS_DIM, VG_LEFT);
-            continue;
-        }
+        vg_text(tag, 10, y + 4, VG_BOLD, on ? 0x000000 : VS_HI, VG_LEFT);
         for (j = 0; j < q->len; j++)
             st += pat_dur(q->ev[j]);
         fmt_int(b, (int32_t)q->len), str_cpy(b + str_len(b), " EV", 4);
@@ -309,6 +338,11 @@ static void vp_pbk(void)
             str_cpy(b, "USED ", sizeof b), fmt_int(b + 5, (int32_t)j);
             vg_text(b, 236, y + 5, VG_SMALL, on ? 0x000000 : VS_AM, VG_RIGHT);
         }
+    }
+    if (vp_pbk_n) {
+        fmt_int(b, (int32_t)vp_pbk_n);
+        str_cpy(b + str_len(b), " OF 24 PATTERNS", 16);
+        vg_text(b, 10, 72 + (r < 5 ? r : 5) * 24 + 5, VG_SMALL, VS_DIM, VG_LEFT);
     }
     vg_rect(254, 72, 216, 140, 0x0C0A08);
     vg_frame(254, 72, 216, 140, 1, VS_SEP);
@@ -405,6 +439,7 @@ static void vp_touch(int x, int y)                 /* a DOWN: a tab, or a row (E
         }
     } else if (cur_page()->graph == GR_LPBK && x < 244 && y >= 72 && y < 72 + 6 * 24) {
         k = vp_pbk_first + (uint32_t)(y - 72) / 24u;   /* a pattern: under KNOB 1 */
+        k = k < vp_pbk_n && (y - 72) / 24 < 5 ? vp_pbk_k[k] : LNP_NPAT;
         if (k < LNP_NPAT && k != lnp_pbk_sel)
             lnp_knob(GR_LPBK, 0, (int32_t)k - (int32_t)lnp_pbk_sel), ui.force = 1;
     } else if (y >= 72 && y < 216 && vp_summary()) {
