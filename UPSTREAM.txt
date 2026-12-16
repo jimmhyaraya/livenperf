@@ -598,6 +598,11 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   per key up: it ended above zero and the arpeggio kept the last notes after every key was up. A repeated note-on
   is not a key more, a key is counted only when taken in, and a key up counts only a note found in the list.
   tests/lnp_stuck_test.c. Not reported upstream yet (SLOOP has the same arp).
+- editor.c ed_send / ed_service (LIVEnPERF's fix, 1.4.5; DevOps on the Pro, 2026-12-16): a host that sends the port's
+  own output back into it (REAPER with the port as input and output) made each reply a request again: answered, echoed,
+  ~45 frames a second without end, and a backup read took those for its answers. A frame equal to one of the last 4
+  replies, within 250 ms, is not answered. tests/lnp_bk_test.c. Not reported upstream yet (SLOOP / Felucca answer the
+  same way).
 - Felucca #321 (TRIO retriggered in its release) and Felucca-Engines #4 (LOFI's tone multiply): already fixed in
   SLOOP 2.8.5 its own way; tests/lnp_upstream_test.c keeps them. (01bc1c0)
 - midi_uart.c um_drain / um_find: after a TRS ring overrun the input stayed deaf; it now finds the next message
