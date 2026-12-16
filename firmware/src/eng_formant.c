@@ -85,9 +85,9 @@ static void fres_coef(fres_t *r, uint32_t f16, uint32_t bw16)
 static void formant_note_on(track_t *t, voice_t *v)
 {
     (void)t;
-    formant_nz ^= formant_nz << 13;                     /* a random vowel for this note (RAND) */
+    formant_nz ^= (int32_t)((uint32_t)formant_nz << 13);   /* a random vowel for this note (RAND; LIVEnPERF 2.0: unsigned) */
     formant_nz ^= (int32_t)((uint32_t)formant_nz >> 17);
-    formant_nz ^= formant_nz << 5;
+    formant_nz ^= (int32_t)((uint32_t)formant_nz << 5);
     v->s[7] = (int32_t)(((uint32_t)formant_nz >> 25) << 25);   /* TALK starts over, random vowel kept */
     if (!v->env && !v->env_out) {                       /* a fresh voice (not a retrigger): from rest */
         uint32_t i;
