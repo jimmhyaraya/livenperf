@@ -422,6 +422,7 @@ await test("DISCOVER: the manual's screens, found by the unit's screen title, or
   const at = (q) => { const r = HL.locate(en, q); return r && r.n ? HL.byN(en, r.n).title : r && r.group; };
   assert.equal(at({ screen: "LIVE TIMING" }), "LIVE TIMING");
   assert.equal(at({ screen: "REMOTE MAP" }), "REMOTE MAP");
+  assert.equal(at({ screen: "BROWSE" }), "BROWSE"); assert.equal(at({ screen: "PUT ON" }), "PUT ON");
   assert.equal(at({ screen: "FILTER (FX)" }), "FILTER (FX)");
   assert.equal(at({ screen: "DRUMS GRID" }), "DRUMS GRID");
   assert.equal(at({ stage: true, show: true }), "SHOW STAGE");

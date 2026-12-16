@@ -7,7 +7,8 @@ import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } fr
 import { UP3, encodeUpBank3 } from "./soundfile.js";
 import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, songUnpack } from "./format.js";
 
-const NENG = 12, PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0)
+const NENG = 12, PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
+const NENGF = 26;                                            // (the firmware's NENGINES since 1.2.3: what the unit accepts)
 const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
   ["CONVERSION", 125, 11, 1], ["HUIR DE HORA", 125, 11, 1], ["PARABIEN", 123, 2, 1], ["MAMA MIRA", 118, 2, 1],
   ["JORNALERO", 100, 0, 0], ["CANSADO", 113, 2, 1], ["HACIA FINAL", 140, 0, 0], ["OPORTUNIDAD", 103, 11, 1],
@@ -92,7 +93,7 @@ export function validObject(id, d, s3 = false) {
       for (let n = 0; n < LNP.SNDS; n++) {
         const q = F.plc + n * F.PLC, k = c[q] & 0x7F, su = c[q + 3] | (c[q + 4] << 8), pan = (c[q + 6] << 24) >> 24;
         if (k > 2 || (k === 2 && n >= LNP.SND)) return "place kind";
-        if (k === 1 && (c[q + 1] >= NENG || su > 714)) return "place engine / user";
+        if (k === 1 && (c[q + 1] >= NENGF || su > 714)) return "place engine / user";
         if (c[q + 5] > 127 && c[q + 5] !== 0xFF) return "place level";
         if ((pan < -64 || pan > 63) && pan !== -128) return "place pan";
       }
@@ -116,7 +117,7 @@ export function validObject(id, d, s3 = false) {
       if (!printable(s, O.name, 12)) return "song name";
       for (let k = 0; k < LNP.SND; k++) {
         const o = O.snd + k * LNP.SND_SIZE;
-        if (s[o] > 2 || (s[o] === 1 && s[o + 1] >= NENG)) return "sound kind/engine";
+        if (s[o] > 2 || (s[o] === 1 && s[o + 1] >= NENGF)) return "sound kind/engine";
         for (let j = 0; j < 8; j++) if (s[o + 4 + j] > 127) return "sound name";
         if (s[O.plen + k] > LNP.ARP_PATN) return "plen";
         for (let j = 0; j < s[O.plen + k]; j++) { const x = s[O.pat + k * LNP.ARP_PATN + j]; if (x >= 128 && !(x & 63)) return "pat run"; }   // (a tie / rest run 1..63)
@@ -152,12 +153,12 @@ export function validObject(id, d, s3 = false) {
   if ((id === 6 || id === 7) && d.length && (d.length !== 3080 || v.getUint32(0, true) !== 0x31425055 || v.getUint16(4, true) !== 192 || v.getUint16(6, true) !== 16)) return "user bank";   // (editor.c: up_bank_t)
   if (s3 && id >= 52 && id < (s3 === 4 ? 69 : 64)) {           // (1.4: "UPB3" + 42 records of 90 B)
     if (d.length !== UP3.BANK || v.getUint32(0, true) !== UP3.MAGIC) return "user bank";
-    for (let k = 0; k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] && (d[o] !== 0xA5 || d[o + 1] !== 3 || d[o + 2] >= NENG || d[o + 3] !== PCOUNT || !d[o + 4] || d[o + 16] > 8)) return "user record"; }
+    for (let k = 0; k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] && (d[o] !== 0xA5 || d[o + 1] !== 3 || d[o + 2] >= NENGF || d[o + 3] !== PCOUNT || !d[o + 4] || d[o + 16] > 8)) return "user record"; }
     return null;
   }
   if (id >= 52 && id < 62) {                                   // (1.0 lnp_bk.c: 24 records of 160 B, each empty or whole)
     if (d.length !== 3840) return "user bank length";
-    for (let k = 0; k < 24; k++) { const o = k * 160; if (d[o] && (d[o] !== 0xA5 || d[o + 1] !== 2 || d[o + 2] >= NENG || d[o + 3] < 8 || d[o + 3] > PCOUNT || !d[o + 4] || !printable(d, o + 4, 12))) return "user record"; }
+    for (let k = 0; k < 24; k++) { const o = k * 160; if (d[o] && (d[o] !== 0xA5 || d[o + 1] !== 2 || d[o + 2] >= NENGF || d[o + 3] < 8 || d[o + 3] > PCOUNT || !d[o + 4] || !printable(d, o + 4, 12))) return "user record"; }
     return null;
   }
   if (id >= 1 && id <= 11) return null;                        // (SLOOP's objects: the firmware's own checks)
