@@ -376,6 +376,7 @@ UI_SMALL static void lnp_slot_label(char *b, uint32_t k)    /* "S07" */
 
 UI_SMALL static void lnp_row(int32_t y, const char *tag, const char *nm, int sel, uint16_t c, int cur, int cue)
 {
+    LNP_VIEW_ROW(tag, nm, sel, c, cur, cue);             /* (2.0-A: the list's rows for a port, lnp_view.h) */
     if (sel)                                         /* (identity: the selected row filled, black on amber) */
         cv_rect(0, y - 1, 240, 17, C_AMB);
     cv_text(14, y, &FONT_S, tag, sel ? C_BLACK : C_GRAY);
@@ -838,6 +839,9 @@ UI_SMALL static void lnp_graph_snd(void) /* the 16 sounds, 7 at a time, the trac
             str_cpy(hold, "DR", 4), hold[3] = 3;     /* (the drums only when they play it) */
         lnp_row(4 + row * 17, tag, nm, n == lnp_snd_sel,
                 kd == LNP_SND_EMPTY ? C_DIM : n == lnp_snd_sel ? C_WHITE : n >= LNP_SND ? C_GRAY : C_HI, 0, 0);
+#if LNP_VIEW
+        lnp_view_sndx(n, hold[0] ? (uint32_t)hold[3] : 0xFFu);   /* (2.0-A: the row's engine, USER, track) */
+#endif
         if (kd != LNP_SND_EMPTY && LNP_ENTRY(n))   /* (1.1: ENTRY BAR, on the 1) */
             cv_text(148, 4 + row * 17, &FONT_S, "1", n == lnp_snd_sel ? C_WHITE : C_HI);
         if (hold[0]) {
@@ -848,6 +852,7 @@ UI_SMALL static void lnp_graph_snd(void) /* the 16 sounds, 7 at a time, the trac
             cv_rect(160, 4 + row * 17 + 12, (int32_t)(30u * lv / 127u), 2, TE_COL[hold[3] & 3]);
         }
     }
+    LNP_VIEW_TOTAL(LNP_SNDS, lnp_snd_sel);              /* (2.0-A: the 16, the selected one) */
     return;
 }
 UI_SMALL static void lnp_graph_scnn(void) /* the scene's name, large, its character under edit marked */
@@ -2000,6 +2005,7 @@ static void lnp_graph_browse(void)                       /* the rows: the kind (
             if (sel)
                 cv_rect(0, y - 1, 240, 17, C_AMB);
             cv_text(120 - (int32_t)text_w(&FONT_S, t) / 2, y, &FONT_S, t, sel ? C_BLACK : C_HI);
+            LNP_VIEW_ROW("+", t, (int)sel, C_HI, 0, 0);
             continue;
         }
         if (s & 0x8000u) {
@@ -2014,10 +2020,12 @@ static void lnp_graph_browse(void)                       /* the rows: the kind (
             str_cpy(tag, "FAV", sizeof tag);
         lnp_row(y, tag, nm, (int)sel, s & 0x8000u ? C_HI : C_AMB, 0, 0);
         en = N_ENGNAME[lnp_beng(s) % NENGINES];
+        LNP_VIEW_ROWX(en, v < LNP_BO, (s & 0x8000u) != 0u, 0xFFu, s == ts);   /* (2.0-A, lnp_view.h) */
         cv_text(236 - (int32_t)text_w(&FONT_S, en), y, &FONT_S, en, sel ? C_BLACK : C_DIM);
         if (s == ts)                                     /* (the track's sound) */
             cv_rect(5, y + 6, 3, 3, sel ? C_BLACK : C_WHITE);
     }
+    LNP_VIEW_TOTAL(m, r);                                /* (2.0-A: the list's length, the selected one's place) */
 }
 UI_SMALL static void lnp_brw_cols(void)                  /* KNOB 1 the row (OF n; k/n filtered), 2 TYPE, 3 ENGINE, 4 its action */
 {
