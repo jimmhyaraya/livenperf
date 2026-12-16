@@ -19,7 +19,10 @@
 _Static_assert(LNP_BK_UB0 + UP_NBANK == (BOARD_SMK37 ? 69u : 65u), "the user presets' backup ids (1.4.1: 5 more)");
 #define LNP_BK_NAMES 96u                                 /* (1.4.1) GLO > SETUP NAMES: lnp_names.h lnx_put's 4 bytes (an id no
                                                           * song bank ever had: Web Developer) */
-#define LNP_BK_IDS 40, 41, 42, LNP_BK_FAV, LNP_BK_PATS LNP_BK_UBS, LNP_BK_NAMES   /* which its backup leaves out: QA RB-1) */
+#define LNP_BK_VELO 97u                                  /* (2.0) GLO > VELO: lnp_vel.h vel_put2's record, every engine's curve
+                                                          * and the drums' (VEL2_MK, n, CURVE MIN MAX x n, a sum: 3n + 3 B) */
+#define LNP_BK_IDS 40, 41, 42, LNP_BK_FAV, LNP_BK_PATS LNP_BK_UBS, LNP_BK_NAMES, LNP_BK_VELO   /* (which its backup leaves
+                                                          * out: QA RB-1) */
 #define LNP_PROTO 1u                                     /* INFO's LIVEnPERF bytes: this contract's version, */
 #define LNP_SETVER 3u                                    /* the song's (LNP_VER), the setlist object's (with ext[]) */
 static void ed_b(uint32_t v);                            /* (editor.c, after this file) */
@@ -118,7 +121,7 @@ UI_SMALL static void lnp_on_bk_get(void) { lnp_bk_rd = fm1_ms; }   /* BK_GET: th
 UI_SMALL static int lnp_on_bk_id(uint32_t id)
 {
     return (id >= LNP_BK_SET && id <= LNP_BK_SET + LNP_BANKS) || id == LNP_BK_FAV || id == LNP_BK_PATS ||
-           (id >= LNP_BK_UB0 && id < LNP_BK_UB0 + UP_NBANK) || id == LNP_BK_NAMES;
+           (id >= LNP_BK_UB0 && id < LNP_BK_UB0 + UP_NBANK) || id == LNP_BK_NAMES || id == LNP_BK_VELO;
 }
 UI_SMALL static int lnp_bk_pats_ok(const lnp_pbank_t *b, uint32_t n)   /* (0.9) each pattern empty or well formed */
 {
@@ -166,6 +169,12 @@ UI_SMALL static const uint8_t *lnp_on_bk_obj(uint32_t id, uint32_t *len)   /* 0:
         lnx_put(lnx);
         *len = sizeof lnx;
         return lnx;
+    }
+    if (id == LNP_BK_VELO) {                             /* (2.0) 97: VELO, this unit's engines and the drums */
+        static uint8_t v[VEL2_LEN];
+        vel_put2(v);
+        *len = 3u * VEL_NE + 3u;
+        return v;
     }
     if (id == LNP_BK_PATS) {                             /* (0.9) 51: the pattern bank (none: 0 bytes) */
         *len = lnp_pbank_xip ? (uint32_t)sizeof(lnp_pbank_t) : 0u;
@@ -236,6 +245,18 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         fav_dirty = 1;
         settings_save();
         lnp_gen++;
+        ui.force = 1;
+        return fav_dirty ? 4u : 0u;
+    }
+    if (id == LNP_BK_VELO) {                             /* (2.0) VELO: checked as at power-on (vel_take2: the marker, the
+                                                          * sum, each CURVE < 5 and MIN / MAX 1..127), taken at once (the
+                                                          * next note plays it), kept with the settings. Another unit's
+                                                          * count of engines: as a record of an older firmware (its last
+                                                          * curve the drums', an engine this one lacks left out) */
+        if (n < 6u || n > VEL2_LEN || n != 3u * raw[1] + 3u || !vel_take2(raw))
+            return 2;
+        fav_dirty = 1;
+        settings_save();
         ui.force = 1;
         return fav_dirty ? 4u : 0u;
     }
