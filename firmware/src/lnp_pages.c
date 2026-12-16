@@ -1493,7 +1493,8 @@ UI_SMALL static int lnp_armed(uint32_t id, const char *what)
         str_cpy(m + n, what, sizeof m - n);
         if (o[0])
             n = str_len(m), str_cpy(m + n, " ", sizeof m - n), n++, str_cpy(m + n, o, sizeof m - n);
-        ui_say(str_len(m) < sizeof ui.msg ? m : m + 5, "");   /* (too long: "AGAIN: ERASE ..." without SAVE) */
+        ui_say(str_len(m) < sizeof ui.msg || memcmp(m, "SAVE ", 5) ? m : m + 5, "");   /* (too long: "AGAIN: ERASE ..."
+                                                         * without SAVE; Auditor N2: only where it starts so) */
         lnp_arm_at = lnp_arm_where(), lnp_arm_ob = lnp_arm_row();
         return 0;
     }

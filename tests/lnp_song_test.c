@@ -6,6 +6,7 @@
  *   - a song asked for while playing waits for STOP (CUE)
  *   - the pages: random knobs on SETLIST / SONG / SONGS and the stage screen keep every value in range */
 #define LNP_PARTS_KEEP 1                      /* (1.1: the parts gone from the unit; their code tested) */
+#define LNP_FSV_TEST 1                        /* (1.4.4: the SMK-37 faders' Show values given back, lnp_stage.c) */
 #include "editor_host.c"
 
 static int fails;
@@ -476,6 +477,86 @@ int main(void)
         trk[0].p[P_LEVEL] = lv;
         lnp_put(4, 1);
         CHECK(!lnp_show && !lnp_unsaved(), "rehearsal again, the song as it was");
+        {   /* (1.4.4, QA QF-04) rehearsal, edits not saved: a song picked by the pedal, a PC, < > or a pad asks first */
+            int32_t at = lnp_at(lnp_cur, lnp_spos), d;
+            uint32_t c0 = lnp_cur, k;
+            CHECK(lnp_set.n >= 2u && at >= 0, "QF-04: a set, the song in it (%u, at %d)", lnp_set.n, at);
+            d = at + 1 < (int32_t)lnp_set.n ? 1 : -1;
+            for (k = 0; k < 3u; k++) {                   /* SONG+ (lnp_step), PART# hidden / a pad (lnp_set_go), PC */
+                trk[0].p[P_LEVEL] = (int16_t)(lv - 7);
+                ui.msg[0] = 0, lnp_nsv = 0;
+                if (k == 0)
+                    lnp_step(d);
+                else if (k == 1)
+                    lnp_set_go((uint32_t)(at + d));
+                else
+                    lnp_mq[lnp_mq_w % LNP_MQ] = 0x8000u | (uint32_t)(at + d), lnp_mq_w++;
+                frames(3);
+                CHECK(lnp_cur == c0 && lnp_cue == LNP_NONE && trk[0].p[P_LEVEL] == lv - 7 &&
+                          !strcmp(ui.msg, "NOT SAVED: AGAIN TO GO"), "QF-04 (%u): asked, nothing loaded (%s)", k, ui.msg);
+                fm1_ms += 2100;                          /* (its 2 s over: asks again) */
+                if (k == 0)
+                    lnp_step(d);
+                else if (k == 1)
+                    lnp_set_go((uint32_t)(at + d));
+                else
+                    lnp_mq[lnp_mq_w % LNP_MQ] = 0x8000u | (uint32_t)(at + d), lnp_mq_w++;
+                frames(3);
+                CHECK(lnp_cur == c0 && lnp_nsv, "QF-04 (%u): 2 s later: asked again", k);
+                if (k == 0)
+                    lnp_step(d);
+                else if (k == 1)
+                    lnp_set_go((uint32_t)(at + d));
+                else
+                    lnp_mq[lnp_mq_w % LNP_MQ] = 0x8000u | (uint32_t)(at + d), lnp_mq_w++;
+                frames(3);
+                CHECK(lnp_cur == lnp_set.slot[at + d] && lnp_at(lnp_cur, lnp_spos) == at + d,
+                      "QF-04 (%u): again within 2 s: the song (%u)", k, lnp_cur);
+                lnp_want = (uint8_t)at;
+                lnp_load_now(c0);
+                frames(3);
+            }
+            lnp_show = 1;                                /* (Show: never asked) */
+            trk[0].p[P_LEVEL] = (int16_t)(lv - 7);
+            lnp_step(d);
+            frames(3);
+            CHECK(lnp_cur == lnp_set.slot[at + d], "QF-04: Show: the song at once (%u)", lnp_cur);
+            lnp_show = 0;
+            lnp_want = (uint8_t)at;
+            lnp_load_now(c0);
+            frames(3);
+            CHECK(lnp_cur == c0 && !lnp_unsaved(), "QF-04: back on the song, as saved");
+            {   /* (1.4.4, the coordinator) a tempo tapped alone: the song goes at once */
+                int16_t b0 = song.g[G_BPM];
+                song.g[G_BPM] = (int16_t)(b0 + 6);
+                CHECK(lnp_unsaved(), "QF-04: the tempo moved: unsaved");
+                ui.msg[0] = 0, lnp_nsv = 0;
+                lnp_step(d);
+                frames(3);
+                CHECK(lnp_cur == lnp_set.slot[at + d] && strcmp(ui.msg, "NOT SAVED: AGAIN TO GO"),
+                      "QF-04: only the tempo: not asked (%u, %s)", lnp_cur, ui.msg);
+                lnp_want = (uint8_t)at;
+                lnp_load_now(c0);
+                frames(3);
+                CHECK(lnp_cur == c0 && !lnp_unsaved(), "QF-04: back, as saved (%d)", song.g[G_BPM]);
+            }
+        }
+        {   /* (1.4.4, QA QF-05) what the SMK-37's faders move on a track in SHOW is given back when Show ends */
+            int16_t l0 = trk[0].p[P_LEVEL], r0 = trk[1].p[P_REV];
+            hold_home(3200);
+            CHECK(lnp_show, "QF-05: Show");
+            lnp_fsv_keep(&trk[0].p[P_LEVEL]), trk[0].p[P_LEVEL] = (int16_t)(l0 > 60 ? 20 : 100);
+            lnp_fsv_keep(&trk[0].p[P_LEVEL]), trk[0].p[P_LEVEL] = 50;   /* (a second move: the first value kept) */
+            lnp_fsv_keep(&trk[1].p[P_REV]), trk[1].p[P_REV] = (int16_t)(r0 > 60 ? 10 : 90);
+            hold_home(3200);
+            CHECK(!lnp_show && trk[0].p[P_LEVEL] == l0 && trk[1].p[P_REV] == r0 && !lnp_unsaved(),
+                  "QF-05: Show left: T1 LEVEL %d (was %d), T2 REV %d (was %d), not unsaved", trk[0].p[P_LEVEL], l0,
+                  trk[1].p[P_REV], r0);
+            trk[0].p[P_LEVEL] = (int16_t)(l0 > 60 ? 20 : 100);   /* (rehearsal: a move is an edit, kept) */
+            lnp_fsv_keep(&trk[0].p[P_LEVEL]);
+            CHECK(!lnp_fsvn, "QF-05: rehearsal: nothing kept to give back");
+            trk[0].p[P_LEVEL] = l0;
+        }
     }
     {                                                    /* 0.7: the parts hidden (Jim 2026-12-08) */
         uint32_t i, sn = LNP_SND, w;
@@ -1298,9 +1379,18 @@ int main(void)
             CHECK(fl_erases + fl_progs == w, "playing: still no write");
             song.playing = 0;
             frames(3);
-            CHECK(fl_erases + fl_progs > w, "stopped: the mode saved");
+            CHECK(fl_erases + fl_progs == w, "1.4.4 (QA QF-10): stopped in Show: still no write (Show never writes)");
             lnp_show_exit();
             frames(3);
+            CHECK(fl_erases + fl_progs == w && !(lnp_set.rsv[0] & LNP_R0_SHOW),
+                  "1.4.4 (QF-10): Show left: rehearsal, as the flash has it: nothing written");
+            lnp_show_enter();                            /* (stopped: the transition itself writes the mode, as before) */
+            frames(3);
+            CHECK(fl_erases + fl_progs > w, "stopped: Show entered: the mode saved");
+            w = fl_erases + fl_progs;
+            lnp_show_exit();
+            frames(3);
+            CHECK(fl_erases + fl_progs > w, "stopped: Show left: the mode saved");
             open_page(GR_LSONG);
         }
         {                                                /* PRESETS in rehearsal (Jim, UX Expert 2026-12-05): the levels */
@@ -2540,8 +2630,9 @@ int main(void)
         CHECK(lnp_cur == lnp_set.slot[1], "PC OFF: the set does not move");
         lnp_knob(GR_LMIDI, 0, 1);
         song.playing = 1;
-        LNP_MIN(0xC4u, 0, 0);
-        CHECK(lnp_cur == lnp_set.slot[1] && lnp_cue == lnp_set.slot[0], "PC while playing: CUE");
+        CHECK(lnp_unsaved(), "the tempo tapped: unsaved");
+        LNP_MIN(0xC4u, 0, 0);                            /* (1.4.4, the coordinator: a tapped tempo alone does not ask) */
+        CHECK(lnp_cur == lnp_set.slot[1] && lnp_cue == lnp_set.slot[0], "PC while playing, the tempo tapped: CUE at once");
         song.playing = 0;
         frames(2);
         lnp_knob(GR_LMCH, 2, -17);
@@ -3505,6 +3596,20 @@ int main(void)
         frames(2);
         press(B_SAVE);
         CHECK(!lnp_fac_t && ui.arm == 0xDEu, "QF-03: SAVE asks again (%s)", ui.msg);
+        {   /* (1.4.4, Auditor N1) armed stopped, then PLAY, SAVE held 3 s: nothing erased, STOP FIRST */
+            uint32_t t0 = fm1_ms, w = fl_erases;
+            song.playing = 1;
+            hold_btn(B_SAVE, 1);
+            while (fm1_ms - t0 < 3300u)
+                frames(1);
+            hold_btn(B_SAVE, 0);
+            CHECK(!lnp_fac_t && fl_erases == w && !ui.arm && !strcmp(ui.msg, "STOP FIRST"),
+                  "N1: playing, SAVE held 3 s: nothing erased (%s)", ui.msg);
+            song.playing = 0, transport_req = 0;
+            frames(2);
+            press(B_SAVE);
+            CHECK(!lnp_fac_t && ui.arm == 0xDEu, "N1: stopped, SAVE: asks again (%s)", ui.msg);
+        }
         {
             uint32_t t0 = fm1_ms;
             hold_btn(B_SAVE, 1);
