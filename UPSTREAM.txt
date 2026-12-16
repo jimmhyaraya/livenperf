@@ -493,7 +493,7 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (1.4.2, Jim 2026-12-15: every autosave clicked, the lights blinked) audio.c audio_block / fm1_alnk0_irq: the
   output's peak and audio_gate (AUDIO_OUT_QUIET, the duck's ramps); felucca.c fl_erase4k_quiet / st_prog: the
   output faded out before an erase unless silent (audio_duck_out, AUDIO_DUCK_TICK in lnp_poll), the LEDs' scan in
-  the erase's wait (fl_leds_keep through FL_WAIT_IDLE, firmware/hal/fm1_flash_wait.h); project.c autosave_tick /
+  the erase's wait (fl_leds_keep, firmware/hal/lnp_flash_leds.h, through FL_WAIT_IDLE, firmware/hal/fm1_flash_wait.h); project.c autosave_tick /
   sections_flush: also AUDIO_OUT_QUIET (silence ~300 ms, the tails too).
   Then (Auditor, before compiling): audio.c audio_out_quiet, a write kept waiting 10 s goes anyway (faded);
   main.c: fl_leds_ready = 1 after fm1_input_init (the boot's erases leave the LEDs alone); tools/build.py: .ram_text
