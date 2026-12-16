@@ -409,6 +409,8 @@ UI_SMALL static void fm1_main(void)
         smk_wheels();
         lnp_smk_poll();                                 /* (LIVEnPERF, lnp_smk.c: faders, pedal) */
         padled_flush();                                 /* the pads' colours, between LCD transfers */
+#elif LNP_PADS
+        lnp_pads_poll();                                /* (LIVEnPERF 2.0: a port's pads, lnp_pads.c) */
 #endif
         ui_draw();
         felucca_dbg.stage = 8;

@@ -56,6 +56,10 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_show_test" tes
 run "LIVEnPERF: a whole set in SHOW (pedal, PC, scenes, STOP / PLAY), then the Show channel fuzzed: no flash write" "$OUT/lnp_show_test"
 $CC -O2 -Wall -Wno-unused-function -Ifirmware/src -o "$OUT/lnp_ctl_test" tests/lnp_ctl_test.c
 run "LIVEnPERF 2.0: the SMK-37 as a MIDI controller (what each control sends, the receiver's lights and text, NO HOST, SYNTH again)" "$OUT/lnp_ctl_test"
+if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
+    -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_pads_test" tests/lnp_pads_test.c -lm 2>/dev/null; then
+    run "LIVEnPERF 2.0: the pads' four modes and the faders on a port (STAGE, SOUNDS, PLAY, SONG+TRACKS, pickup), ASan + UBSan" "$OUT/lnp_pads_test"
+fi
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_trs_test" tests/lnp_trs_test.c -lm
 run "LIVEnPERF: TRS MIDI IN against Felucca #264 / #258 / #269 (ring by content, clock under CCs, 20 min drift) and an overrun" "$OUT/lnp_trs_test"
 if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \

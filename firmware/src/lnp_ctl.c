@@ -17,12 +17,15 @@
  *   the pedal             CC 23 (the PEDAL map's PART+), 127 down, 0 up
  *   HELLO                 F0 7D 4C 50 07 01 <1 Pro, 2 Elite> F7 every 2 s
  * and takes F0 7D 4C 50 <cmd> ... F7 (editor.c ed_service): 01 PAD, 02 PADS (pad 0 bottom left, r g b 0..127), 03
- * BUTTON, 04 BUTTONS (19 lights: 0..17 the buttons' ids, 18 SEQ PLAY's red; 0 off, 1 glow, 2 mid, 3 lit, 4 blink), 05
+ * BUTTON, 04 BUTTONS (15 lights: the FM-1's buttons in the remote's order, as BUTTON MAP puts them here, then PLAY's
+ * red; 0 off, 1 glow, 2 mid, 3 lit, 4 blink), 05
  * TEXT (field 0 song, 1 sound, 2 level/page, 3 message, 4 track, 5 the control touched), 06 STATE, 07 HELLO. Every other
  * MIDI message is ignored. Without the receiver (nothing from it in 5 s): NO HOST, the pads a dim fixed palette; a pad or
  * a button down is lit whatever. HOME + SAVE (PATCH + PARA) held 2 s: back to SYNTH */
 #define LNP_CTL_CH 15u
 #define LNP_CTL_PAD0 36u
+#define SMK_BTN_SEQ_PLAY 16u                             /* (smk_input.h: button 16, its LED two-colour, 18 the red) */
+#define SMK_LED_PLAY_RED 18u
 #define LNP_CTL_HOLD 2000u
 #define LNP_CTL_HOST 5000u
 #if LNP_ELITE
@@ -31,7 +34,8 @@
 #define LNP_CTL_MODEL 1u
 #endif
 static uint8_t lnp_ctl_rgb[SMK_NPAD][3];                 /* the receiver's colours (0..127), by pad number (0 bottom left) */
-static uint8_t lnp_ctl_lvl[SMK_NLED];                    /* its lights' levels */
+#define LNP_CTL_NL (NB + 1u)                             /* the receiver's lights: by the FM-1 button (the remote's order), */
+static uint8_t lnp_ctl_lvl[LNP_CTL_NL];                  /* then PLAY's red; BUTTON MAP puts them on the SMK's */
 static char lnp_ctl_txt[6][21];
 static uint8_t lnp_ctl_st[8];                            /* STATE as sent */
 static uint32_t lnp_ctl_host_t, lnp_ctl_hello_t, lnp_ctl_touch_t, lnp_ctl_sig, lnp_ctl_combo_t;
@@ -115,7 +119,7 @@ UI_SMALL static void lnp_ctl_set(uint32_t on)
         (void)fm1_enc_take(i);                           /* (what was turned before: not sent) */
     memset(lnp_ctl_txt, 0, sizeof lnp_ctl_txt);
     memset(lnp_ctl_lvl, 0, sizeof lnp_ctl_lvl);
-    lnp_smk_stage = 0, lnp_smk_held = 0;
+    lnp_smk_stage = 0, lnp_smk_held = 0, lnp_pad_pick = 0;   /* (lnp_pads.c: the pads the UI took, none) */
     lnp_fsig = ~0u;                                      /* (SYNTH again: the faders caught again) */
     lcd_fill(0, 0, 240, 240, C_BLACK);
     ui.force = 1;
@@ -139,10 +143,10 @@ static int lnp_ctl_frame(const uint8_t *p, uint32_t n)
             if (c == 1u)
                 break;
         }
-    } else if (c == 3u && n >= 2u && p[0] < SMK_NLED) {
+    } else if (c == 3u && n >= 2u && p[0] < LNP_CTL_NL) {
         lnp_ctl_lvl[p[0]] = p[1] <= 4u ? p[1] : 0u;
     } else if (c == 4u) {
-        for (i = 0; i < SMK_NLED && i < n; i++)
+        for (i = 0; i < LNP_CTL_NL && i < n; i++)
             lnp_ctl_lvl[i] = p[i] <= 4u ? p[i] : 0u;
     } else if (c == 5u && n >= 1u && p[0] < 6u) {
         char *t = lnp_ctl_txt[p[0]];
@@ -288,13 +292,19 @@ UI_SMALL static void lnp_ctl_leds(void)
     smk_pad_daw = 1;
     smk_glow = (uint8_t)(lights_lvl ? lights_lvl : 1u), smk_mid = (uint8_t)(smk_glow + 2u);
     for (i = 0; i < SMK_NLED; i++)
-        fm1_led[i] = (uint8_t)(h ? (lnp_ctl_lvl[i] == 4u ? blink : L[lnp_ctl_lvl[i] % 5u]) : 0u);
+        fm1_led[i] = 0;
+    for (i = 0; h && i < LNP_CTL_NL; i++) {              /* (by the FM-1 button: on the SMK's BUTTON MAP gives it; PLAY's
+                                                          * red only where SEQ PLAY's LED has it) */
+        uint32_t id = i < NB ? panel.btn[i] : panel.btn[B_PLAY] == SMK_BTN_SEQ_PLAY ? SMK_LED_PLAY_RED : SMK_NLED;
+        if (id < SMK_NLED)
+            fm1_led[id] = (uint8_t)(lnp_ctl_lvl[i] == 4u ? blink : L[lnp_ctl_lvl[i] % 5u]);
+    }
     for (i = 0; i < FM1_NBTN; i++)                       /* (a button down: lit) */
         if ((lnp_ctl_btn >> i) & 1u)
             fm1_led[i] = 1u;
     fm1_led[SMK_BTN_FADER_BANK] = (uint8_t)(lnp_ctl_bank | ((lnp_ctl_btn >> SMK_BTN_FADER_BANK) & 1u));
-    if (lnp_ctl_oct)
-        fm1_led[lnp_ctl_oct < 0 ? FM1_BTN_OCT_DOWN : FM1_BTN_OCT_UP] = 1u;
+    if (lnp_ctl_oct && panel.btn[lnp_ctl_oct < 0 ? B_OCTDN : B_OCTUP] < SMK_NLED)
+        fm1_led[panel.btn[lnp_ctl_oct < 0 ? B_OCTDN : B_OCTUP]] = 1u;
     for (i = 0; i < SMK_NPAD; i++) {
         uint32_t d = LNP_PP_DEG(i);                      /* (hardware pad i: its number, 0 bottom left) */
         if ((dn >> i) & 1u)

@@ -1202,7 +1202,7 @@ UI_SMALL static void lnp_home_tap(void)
         return;
     }
     if (lnp_pon_on()) {                                  /* (1.4.1) PUT ON: HOME, back */
-        lnp_pon = 0;
+        lnp_pon_src = 0;
         ui_message("NOT PUT ON");
         return;
     }

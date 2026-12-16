@@ -1300,7 +1300,7 @@ UI_SMALL static int lnp_snd_pick(uint32_t n)
         ui_say("SOUND ", nm);
     return 1;
 }
-#if defined(BOARD_SMK37) && BOARD_SMK37
+#if defined(LNP_PADS) && LNP_PADS
 /* (1.2) another sound of the song the selected track can take (SONG+TRACKS: SOUND - / + lit only then) */
 UI_SMALL static int lnp_snd_other(void)
 {

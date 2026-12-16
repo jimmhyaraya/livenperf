@@ -39,7 +39,7 @@ typedef struct { int h; } felucca_font_t;
 static const felucca_font_t FONT_S = {16}, FONT_L = {32};
 static uint32_t fm1_ms = 1000, kb_prev, lnp_fsig;
 static volatile uint8_t smk_pad_daw, smk_master_hold, smk_glow, smk_mid, lights_lvl, lnp_smk_stage, lnp_gd_eat;
-static volatile uint16_t smk_pad_pick, smk_pick_hits, lnp_smk_held;
+static volatile uint16_t smk_pad_pick, smk_pick_hits, lnp_smk_held, lnp_pad_pick;
 static uint8_t smk_master_enc = 0, bend_up = 2, bend_dn = 2, lnp_pp_v[SMK_NPAD], fm1_led[SMK_NLED];
 static int8_t smk_master_dir = 1;
 static int32_t perf_bend, perf_modw, enc_steps[FM1_NENC];
@@ -194,15 +194,15 @@ int main(void)
     ui.force = 1, lnp_ctl_draw();
     CHECK(!strcmp(screen[2], "NO HOST"), "NO HOST shown (%s)", screen[2]);
     lnp_ctl_leds();
-    CHECK(pad_rgb[8] != 0 && fm1_led[6] == 0, "dim pads, lights off");
+    CHECK(pad_rgb[8] != 0 && fm1_led[12] == 0, "dim pads, lights off");
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 1, 0, 127, 0, 0}, 8);
-    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 3, 6, 3}, 6);
-    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 3, 7, 4}, 6);
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 3, B_HOME, 3}, 6);   /* (HOME is button 12 in the test's map) */
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 3, B_SAVE, 4}, 6);
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 5, 0, 'S', 'O', 'N', 'G', ' ', '1'}, 11);
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 6, 0, 120, 1, 0, 0, 1 | 4, 0, 0}, 12);
     lnp_ctl_leds();
     CHECK(pad_rgb[8] == 0xFE0000u, "pad 1 red (%06x)", pad_rgb[8]);
-    CHECK(fm1_led[6] == 1 && fm1_led[7] <= 1, "lit, blinking");
+    CHECK(fm1_led[12] == 1 && fm1_led[13] <= 1, "HOME lit, SAVE blinking, by BUTTON MAP");
     ui.force = 1, lnp_ctl_draw();
     CHECK(!strcmp(screen[2], "SONG 1"), "the song (%s)", screen[2]);
     CHECK(!strcmp(screen[5], "120 BPM  SHOW"), "BPM, SHOW (%s)", screen[5]);

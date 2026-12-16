@@ -62,7 +62,7 @@ static void snd_to(void)                                 /* SOUNDS: TO (KNOB 4's
     lnp_act_run = 1;
     lnp_knob(GR_LSND, 1, 1);
     lnp_act_run = 0;
-    if (lnp_pon)                                         /* (the page under STAGE in these tests: lnp_pon_on says 0) */
+    if (lnp_pon_src)                                     /* (the page under STAGE in these tests: lnp_pon_on says 0) */
         lnp_pon_save();
 }
 static void wheel(int32_t d)                              /* a PRESETS detent, then past the wheel's pause */
@@ -2550,6 +2550,9 @@ int main(void)
             lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_PUNCH, 127u);
             frames(2);
             CHECK(lnp_pon, "pedals in Show (%d): PUNCH held", tries);
+            CHECK(!lnp_pon_on() && lnp_pon, "pedals in Show (%d): PUT ON's check leaves PUNCH held", tries);   /* (1.4.2,
+                                                          * Port Developer: PUT ON's state was lnp_pon too; a knob or
+                                                          * HOME on STAGE cleared PUNCH's, its release then lost) */
             lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_PUNCH, 0u);
             frames(2);
             CHECK(!lnp_pon, "pedals in Show (%d): PUNCH let go", tries);

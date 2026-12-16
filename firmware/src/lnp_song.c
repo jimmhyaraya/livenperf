@@ -686,8 +686,10 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
     o->ext[0] = LNP_EXT_OK, o->ext[1] = lnp_quant, o->ext[2] = lnp_cin;
     o->ext[3] = lnp_ped[LNP_PA_END], o->ext[4] = lnp_ped[LNP_PA_DROP];
     o->ext[5] = lnp_parts_on ? LNP_PARTS_MK : 0u;        /* (0.7: the parts shown; a 0.6 draft's pressure was here) */
-#if BOARD_SMK37
+#if LNP_PADS
     o->ext[6] = (uint8_t)(LNP_PADS_MK | lnp_smk_play);   /* (0.7: the SMK's pads mode, remembered) */
+#endif
+#if BOARD_SMK37
     o->ext[7] = (uint8_t)(LNP_VEL_MK | (vel_curve == VC_FIXED ? (vel_min >= 120u ? VEL_FIX127 : vel_min >= 82u ? VEL_FIX100
                 : VEL_FIX64) : vel_curve == VC_SOFT ? VEL_SOFT : vel_curve == VC_HARD ? VEL_HARD : VEL_DYNAMIC));
                                                          /* (0.9: KEY VELOCITY; 1.1: GLO > VELO, in the settings' side
@@ -804,7 +806,7 @@ UI_SMALL static void lnp_set_read(void)
     else if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V3 && lnp_setobj_xip->ped[LNP_PA0 - 1u] == LNP_PED_OK)
         memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA0 - 1u);   /* (before PUNCH: its 10, PUNCH on CC 30) */
     lnp_quant = lnp_cin = lnp_parts_on = 0;
-#if BOARD_SMK37
+#if LNP_PADS
     lnp_smk_play = 2u;                                   /* (0.7, a unit as new: the pads on the song's SOUNDS) */
 #endif
     if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V4 && lnp_setobj_xip->ext[0] == LNP_EXT_OK) {
@@ -812,9 +814,11 @@ UI_SMALL static void lnp_set_read(void)
         lnp_ped[LNP_PA_END] = lnp_setobj_xip->ext[3], lnp_ped[LNP_PA_DROP] = lnp_setobj_xip->ext[4];   /* CC 31, 32) */
         lnp_parts_on = LNP_PARTS_KEEP && lnp_setobj_xip->ext[5] == LNP_PARTS_MK;   /* (1.1, Jim 2026-12-11: no parts;
                                                           * the host tests of their code keep them) */
-#if BOARD_SMK37
+#if LNP_PADS
         if ((lnp_setobj_xip->ext[6] & 0xFCu) == LNP_PADS_MK)
             lnp_smk_play = lnp_setobj_xip->ext[6] & 3u;
+#endif
+#if BOARD_SMK37
         /* (1.2) 0.9's KEY VELOCITY (ext[7]) no longer read: the factory curves per engine (lnp_vel.h); still written */
 #endif
     }
