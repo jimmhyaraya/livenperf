@@ -159,11 +159,17 @@ export function parseMidi(buf) {
 // a track's notes on a grid of spb steps a beat (RATE): one note a step (the highest of a chord), from the bar of its
 // first note (4/4), each as long as it is (at least a step, up to the next one); at most maxSteps and maxEv events:
 // cut there. → { g, cut (steps dropped), steps }
-export function fromMidi(track, ppq, spb, maxSteps = MAX_STEPS, maxEv = 64) {
+// opt (2026-12-16, Jim: "a MIDI file has a lot of silence: take the part where the sound is"): from / to (ticks: only
+// the notes that start in [from, to)), low (no note below it), maxLen (ticks: no note longer, a held drone), start
+// "note" (the pattern starts on the first note kept, snapped to the grid: no lead-in) or "bar" (its bar, as before)
+export function fromMidi(track, ppq, spb, maxSteps = MAX_STEPS, maxEv = 64, opt = {}) {
   const tick = ppq / spb, bar = ppq * 4;
-  const t0 = Math.floor(track.notes[0].t / bar) * bar;
+  const keep = track.notes.filter((x) => (opt.from == null || x.t >= opt.from) && (opt.to == null || x.t < opt.to) &&
+    (opt.low == null || x.n >= opt.low) && (!opt.maxLen || x.d <= opt.maxLen));
+  if (!keep.length) return { g: { len: 1, lead: 0, notes: [] }, cut: false, steps: 0 };
+  const t0 = opt.start === "note" ? keep[0].t : Math.floor(keep[0].t / bar) * bar;
   const by = new Map();
-  for (const x of track.notes) {
+  for (const x of keep) {
     const s = Math.round((x.t - t0) / tick), l = Math.max(1, Math.round(x.d / tick));
     const o = by.get(s);
     if (!o || x.n > o.n) by.set(s, { s, n: x.n, l });
@@ -176,4 +182,23 @@ export function fromMidi(track, ppq, spb, maxSteps = MAX_STEPS, maxEv = 64) {
   const full = Math.ceil(last / spb) * spb;
   while (g.notes.length && encode(g).length > maxEv) { const x = g.notes.pop(); setLen(g, Math.max(1, Math.ceil(x.s / spb) * spb)); }
   return { g, cut: full > g.len, steps: full };
+}
+
+// where the sound is (Jim 2026-12-16): the longest run of bars (4/4) with at least `dense` notes starting in each, a bar
+// with fewer between two of them allowed. -> { from, to (ticks), fromBar, toBar (1-based, inclusive), notes, quiet (bars
+// before it with any note) } or null
+export function findSound(track, ppq, dense = 2) {
+  const bar = ppq * 4, cnt = new Map();
+  for (const x of track.notes) { const k = Math.floor(x.t / bar); cnt.set(k, (cnt.get(k) || 0) + 1); }
+  const last = Math.max(...cnt.keys());
+  let best = null, run = null;
+  for (let k = 0; k <= last + 1; k++) {
+    const ok = (cnt.get(k) || 0) >= dense, gap = !ok && run && (cnt.get(k + 1) || 0) >= dense && k - run.b === 1;
+    if (ok || gap) { if (!run) run = { a: k, b: k }; else run.b = k; continue; }
+    if (run && (!best || run.b - run.a > best.b - best.a)) best = run;
+    run = null;
+  }
+  if (!best) return null;
+  const from = best.a * bar, to = (best.b + 1) * bar, notes = track.notes.filter((x) => x.t >= from && x.t < to).length;
+  return { from, to, fromBar: best.a + 1, toBar: best.b + 1, notes, quiet: best.a };
 }

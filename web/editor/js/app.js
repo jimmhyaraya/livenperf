@@ -23,8 +23,11 @@ import * as VZ from "./viz.js";
 import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
+import * as GL from "./glo.js";
+import { DEV_STR } from "./i18n-device.js";
+for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
 
-export const EDITOR_VERSION = "0.24.2";
+export const EDITOR_VERSION = "0.25.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -157,10 +160,10 @@ async function connect(how) {
   if (busy) return;
   busy = true; header();
   try {
-    const onLost = () => { dev = null; unitName = null; smpN = null; say(T("noDevice"), "err"); header(); };
+    const onLost = () => { dev = null; glo = null; unitName = null; smpN = null; say(T("noDevice"), "err"); header(); };
     users = null;
     smpN = null;
-    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4 }[new URLSearchParams(location.search).get("fw")] || 0 });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
+    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4, "2.0": 4 }[new URLSearchParams(location.search).get("fw")] || 0, vel: new URLSearchParams(location.search).get("fw") === "2.0" });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
@@ -246,7 +249,7 @@ function setlistCard() {
       h("button", { title: T("down"), "aria-label": T("down"), onclick: (e) => { e.stopPropagation(); move(i, i + 1); } }, "▼"),
       h("button", { title: T("remove"), "aria-label": T("remove"), onclick: (e) => { e.stopPropagation(); slots.splice(i, 1); render(); } }, "✕")));
   });
-  return h("section", { class: "card" }, h("h2", {}, T("setlist"), h("span", { class: "sp" }), h("span", { class: "meta" }, `${slots.length}/${LNP.SONGS}`)),
+  return h("section", { class: "card" }, h("h2", {}, T("setlist"), h("span", { class: "sp" }), h("span", { class: "meta" }, `${slots.length}/${LNP.SETMAX}`)),
     slots.length ? h("ol", { class: "list" }, items) : h("p", { class: "note" }, T("setEmpty")));
 }
 function libraryCard() {
@@ -255,7 +258,7 @@ function libraryCard() {
     h("span", { class: "n" }, slotLabel(k)), h("span", { class: "nm", "data-k": s.bad ? null : k }, s.bad ? T("unreadable") : s.used ? s.name || slotLabel(k) : T("empty")),
     s.used ? h("span", { class: "meta" }, inSet(k) ? "●" : "") : null,
     h("span", { class: "ctl" }, s.used
-      ? h("button", { title: T("tipAddSet"), disabled: inSet(k) || st.setobj.set.slot.length >= LNP.SETMAX, onclick: (e) => { e.stopPropagation(); st.setobj.set.slot.push(k); render(); } }, "+ " + T("add"))
+      ? h("button", { title: T("tipAddSet"), disabled: st.setobj.set.slot.length >= LNP.SETMAX,   /* (the unit takes a song twice too: lnp_song.c) */ onclick: (e) => { e.stopPropagation(); st.setobj.set.slot.push(k); render(); } }, "+ " + T("add"))
       : s.bad ? null : h("button", { title: T("tipNewSong"), onclick: (e) => { e.stopPropagation(); newSong(k); } }, "+ " + T("newSong")))));
   const free = st.songs.findIndex((x) => !x.used && !x.bad);
   return h("section", { class: "card" }, h("h2", {}, T("library"), h("span", { class: "sp" }),
@@ -353,6 +356,10 @@ function soundOpen(s, k, fresh = false, t = null) {
     if (t == null) { const u = st.setobj.scn[s.slot].find((c) => c.used && c.snd.includes(k)); t = d.kind === 2 ? 3 : u ? u.snd.indexOf(k) : 0; }
     if (songToNp(s, st.info.pcount)) touched();          // (a song from before 0.6: its sounds to today's parameters, as the unit does)
     d.np = s.np || st.info.pcount;
+    if (!fresh && mixOnly() && d.kind === 1 && s.slot !== "U") {   // (a USER opened in place holds its own values) (B3: the unit's real sound under the song's mix, not zeros)
+      const r = await realSoundP(s, k);
+      if (r) { d.engine = r.engine; d.p = r.p; }
+    }
     sed = { slot: s.slot, k, d, t, se: editorFor(), busy: true, snap: structuredClone(d) };
     render(); inView("#sounds .sed");
     try { await sed.se.open(d, t, fresh); await soundMeta(); if (fresh) { if (d.kind === 1) d.name = cleanName(sed.names.list[d.preset] || "", 8); sed.snap = structuredClone(d); } }
@@ -775,7 +782,7 @@ function copyNow(s) {
     }
     if (cp.tracks && noParts()) {
       const a = st.setobj.scn[s.slot][0], b = st.setobj.scn[j][0];
-      b.snd = a.snd.slice(); b.drum = (b.drum & ~1) | (a.drum & 1); b.used = a.used || b.used;
+      b.snd = a.snd.slice(); b.drum = a.drum & 1; b.used = a.used || b.used;   // (its groove, dg, stays the song's own)
     }
     done++;
   }
@@ -903,7 +910,7 @@ function patStop() {
   patPrev.stop();
   if (patMidiOff) { patMidiOff(); patMidiOff = null; }
   window.removeEventListener("keydown", patKeyDown);
-  if (patRec) patRec.rec = false;
+  if (patRec) { patRec.rec = false; if (patRec.rt) { clearTimeout(patRec.rt.timer); patRec.rt = null; } }
   patRec = null;
 }
 function patKeyDown(e) {
@@ -981,6 +988,41 @@ function patGrid(c) {
     render();
   };
   const recEnd = (keep) => { if (!keep) save(ps.before || []); patStop(); ps.hist = []; render(); };
+  // (2026-12-16, Jim: "record continuously") live: a bar of clicks, then each note played lands on the step its time
+  // falls on (the pattern's RATE at the song's BPM), as long as it is held; one note a step (the newest wins); stops at
+  // 128 steps or Done. Web MIDI notes, the computer's keys too (their own time)
+  const rtStart = async () => {
+    patStop();
+    const o = c.opts ? c.opts() : {}, stepMs = 60000 / Math.max(20, o.bpm || 120) / PG.stepsPerBeat(c.rate || o.rate || "1/16");
+    const beatMs = 60000 / Math.max(20, o.bpm || 120), t0 = performance.now() + 4 * beatMs;
+    ps.before = c.get(); ps.hist = []; ps.cur = 0; ps.rec = true; ps.rt = { t0, stepMs, held: new Map(), g: { len: 16, lead: 0, notes: [] } }; ps.msg = T("patRtOn");
+    patRec = ps; save([]);
+    const off = await PT.midiEvents((n, v, on, ts) => { if (patRec === ps && ps.rt) rtNote(n, on, ts); });
+    if (!off) { patStop(); ps.rec = false; ps.rt = null; ps.msg = T("patRtNoMidi"); save(ps.before); render(); return; }
+    patMidiOff = off;
+    let ac = null;                                             // (the clicks: the count-in, then every beat while it records)
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {}
+    const click = (hi) => { if (!ac) return; const t = ac.currentTime, os = ac.createOscillator(), gn = ac.createGain(); os.frequency.value = hi ? 1760 : 880; gn.gain.setValueAtTime(0.25, t); gn.gain.exponentialRampToValueAtTime(0.001, t + 0.05); os.connect(gn).connect(ac.destination); os.start(t); os.stop(t + 0.06); };
+    let beat = -4;
+    const tick = () => { if (patRec !== ps || !ps.rt) { if (ac) ac.close(); return; } click(beat % 4 === 0); ps.cur = Math.max(0, Math.floor((performance.now() - t0) / stepMs)); if (beat < 0) { ps.msg = T("patRtOn") + " " + (-beat); render(); } else if (beat === 0) { ps.msg = T("patRtOn"); render(); } beat++; ps.rt.timer = setTimeout(tick, t0 + beat * beatMs - performance.now()); };
+    tick();
+    render();
+  };
+  const rtNote = (n, on, ts) => {
+    const r = ps.rt, s = Math.round((ts - r.t0) / r.stepMs);
+    patPrev.hit(n);
+    if (on) { if (s >= -1 && s < PG.MAX_STEPS) r.held.set(n, Math.max(0, s)); return; }
+    if (!r.held.has(n)) return;
+    const s0 = r.held.get(n); r.held.delete(n);
+    const l = Math.max(1, Math.min(PG.MAX_STEPS - s0, s - s0));
+    const g = r.g;
+    PG.setLen(g, Math.min(PG.MAX_STEPS, Math.max(g.len, Math.ceil((s0 + l) / 16) * 16)));
+    PG.place(g, s0, n, l);
+    const ev = PG.encode(g);
+    if (ev.length > maxEv) { PG.remove(g, s0); ps.msg = T("patTooMany64", { n: maxEv }); render(); return; }
+    save(ev); render();
+    if (s0 + l >= PG.MAX_STEPS) recEnd(true);
+  };
   // the grid: a row a note (two octaves from base, high on top), a column a step; click = a note there (one at a
   // time: it takes the step), drag right = longer, click its first step again = gone
   const rows = Array.from({ length: 25 }, (_, i) => ps.base + 24 - i).filter((n) => n >= 0 && n <= 127);
@@ -1024,19 +1066,29 @@ function patGrid(c) {
   };
   // a MIDI file (Jim): one track's notes on the grid's steps (a step = RATE, or what is picked), cut at 64 events / 128 steps
   const STEPV = ["1/4", "1/8", "1/16", "1/32", "8T", "16T"];
+  // (2026-12-16, Jim: "the MIDI has a lot of silence: centre on where the sound is") the part: where the sound is (the
+  // longest run of bars with notes, from its first note, no drones longer than 4 bars), the whole track, or the bars picked
   const midApply = () => {
-    const m = ps.mid, tr = m.m.tracks[m.tr], r = PG.fromMidi(tr, m.m.ppq, PG.stepsPerBeat(m.step), PG.MAX_STEPS, maxEv);
+    const m = ps.mid, tr = m.m.tracks[m.tr], bar = m.m.ppq * 4, found = PG.findSound(tr, m.m.ppq);
+    m.found = found;
+    if (m.part === "auto" && found) { m.a = found.fromBar; m.b = found.toBar; }
+    const opt = m.part === "all" ? {} : { from: (m.a - 1) * bar, to: m.b * bar, start: "note" };
+    if (m.low > 0) opt.low = m.low;
+    if (m.long) opt.maxLen = m.long * bar;
+    const r = PG.fromMidi(tr, m.m.ppq, PG.stepsPerBeat(m.step), PG.MAX_STEPS, maxEv, opt);
     if (!r.g.notes.length) { ps.msg = T("midNone"); render(); return; }
     if (!save(PG.encode(r.g))) return;
-    ps.base = null; ps.msg = r.cut ? T("midCut", { s: r.g.len, all: r.steps, n: maxEv }) : ""; render();
+    const where = found && m.part === "auto" ? T("midFound", { a: found.fromBar, b: found.toBar, n: found.notes, s: found.quiet }) + " " : "";
+    ps.base = null; ps.msg = where + (r.cut ? T("midCut", { s: r.g.len, all: r.steps, n: maxEv }) : ""); render();
   };
   const midOpen = async (f) => {
     const m = PG.parseMidi(new Uint8Array(await f.arrayBuffer()));
     if (!m || !m.tracks.length) { ps.msg = T(m ? "midNone" : "midBad"); render(); return; }
     const tr = m.tracks.reduce((bi, x, i, a) => (x.notes.length > a[bi].notes.length ? i : bi), 0);
-    ps.mid = { m, tr, step: STEPV.includes(c.rate) ? c.rate : "1/16", file: f.name };
+    ps.mid = { m, tr, step: STEPV.includes(c.rate) ? c.rate : "1/16", file: f.name, part: "auto", a: 1, b: 1, low: 0, long: 4 };
     midApply();
   };
+  const midBars = (m) => Math.max(1, Math.ceil(Math.max(...m.m.tracks[m.tr].notes.map((x) => x.t + x.d)) / (m.m.ppq * 4)));
   const cols = ps.rec ? Math.min(PG.MAX_STEPS, Math.max(view.len, ps.cur + 1, 16)) : view.len;   // (recording: room after the end)
   const grid = h("div", { class: "pgrid", style: `grid-template-columns: 44px repeat(${cols}, var(--pc))`, onpointerdown: down },
     h("div", { class: "pl hd" }), Array.from({ length: cols }, (_, sx) => h("div", { class: "pn" + (sx % 4 === 0 ? " beat" : ""), "data-col": sx }, sx % 4 === 0 ? String(sx + 1) : "")),
@@ -1055,6 +1107,7 @@ function patGrid(c) {
       h("button", { class: "small" + (playing ? " primary" : ""), disabled: !pat.length, title: T("patPlayTip"),
         onclick: () => { if (playing) patPrev.stop(); else { patPrev.key = c.key; patPrev.onStep = onStep; patPrev.start(c.get, c.opts); } render(); } }, playing ? "■ " + T("patStop") : "▶ " + T("patPlay")),
       ps.rec ? null : h("button", { class: "small", title: T("patRecTip"), onclick: recStart }, "● " + T("patRec")),
+      ps.rec ? null : h("button", { class: "small", title: T("tipPatRt"), onclick: rtStart }, "◉ " + T("patRt")),
       h("label", { class: "f" }, h("span", {}, T("patLen")), sel(lens.map((v) => [v, String(v)]), view.len, (v) => { const g = empty ? view : PG.decode(pat); commit(PG.setLen(g, v)); }, { disabled: ps.rec })),
       h("label", { class: "f" }, h("span", {}, T("patStepLen")), sel([1, 2, 3, 4, 6, 8, 16].map((v) => [v, String(v)]), ps.step, (v) => { ps.step = v; })),
       h("span", { class: "f" }, h("span", {}, T("patOct")), h("span", { class: "row tight" },
@@ -1064,7 +1117,9 @@ function patGrid(c) {
       ps.rec ? null : h("label", { class: "btn small", title: T("midTip") }, h("span", {}, T("midImport")),
         h("input", { type: "file", accept: ".mid,.midi,audio/midi", hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) midOpen(f); } })),
       h("span", { class: "note" }, h("b", { class: pat.length >= maxEv ? "full" : "" }, T("patCount", { n: pat.length, m: maxEv, s: g0.len })), c.rate ? [" · ", T("patRate", { r: c.rate })] : null)),
-    ps.rec ? h("div", { class: "patrec" },
+    ps.rec && ps.rt ? h("div", { class: "patrec" }, h("p", { class: "note" }, h("b", {}, "◉ " + (ps.msg || T("patRtOn")))),
+      h("div", { class: "row" }, h("button", { class: "small primary", onclick: () => recEnd(true) }, T("done")), h("button", { class: "small", onclick: () => recEnd(false) }, T("patCancel"))))
+    : ps.rec ? h("div", { class: "patrec" },
       h("p", { class: "note" }, h("b", {}, "● " + T("patRecOn", { n: ps.cur + 1 })), " ", T("patRecHelp")),
       h("div", { class: "row" },
         h("button", { class: "small", onclick: ps.rest }, T("patRest") + " (␣)"),
@@ -1076,6 +1131,14 @@ function patGrid(c) {
       h("span", { class: "note" }, T("midFrom", { f: ps.mid.file })),
       h("label", { class: "f" }, h("span", {}, T("midTrack")), sel(ps.mid.m.tracks.map((x, i) => [i, `${x.name} (${x.notes.length})`]), ps.mid.tr, (v) => { ps.mid.tr = v; midApply(); })),
       h("label", { class: "f" }, h("span", {}, T("midStep")), sel(STEPV.map((v, i) => [i, v]), STEPV.indexOf(ps.mid.step), (v) => { ps.mid.step = STEPV[v]; midApply(); })),
+      h("label", { class: "f" }, h("span", {}, T("midRange")), h("select", { onchange: (e) => { ps.mid.part = e.target.value; midApply(); } },
+        opt("auto", T("midAuto"), ps.mid.part), opt("all", T("midAll"), ps.mid.part), opt("bars", T("midManual"), ps.mid.part))),
+      ps.mid.part === "all" ? null : h("label", { class: "f" }, h("span", {}, T("midRgFrom")), h("input", { type: "number", min: 1, max: midBars(ps.mid), value: ps.mid.a,
+        onchange: (e) => { ps.mid.part = "bars"; ps.mid.a = Math.max(1, Math.min(midBars(ps.mid), +e.target.value || 1)); ps.mid.b = Math.max(ps.mid.a, ps.mid.b); midApply(); } })),
+      ps.mid.part === "all" ? null : h("label", { class: "f" }, h("span", {}, T("midRgTo")), h("input", { type: "number", min: 1, max: midBars(ps.mid), value: ps.mid.b,
+        onchange: (e) => { ps.mid.part = "bars"; ps.mid.b = Math.max(ps.mid.a, Math.min(midBars(ps.mid), +e.target.value || 1)); midApply(); } })),
+      h("label", { class: "f" }, h("span", {}, T("midLow")), sel([[0, "—"], ...Array.from({ length: 8 }, (_, k) => [24 + 12 * k, nn(24 + 12 * k)])], ps.mid.low, (v) => { ps.mid.low = v; midApply(); })),
+      h("label", { class: "f" }, h("span", {}, T("midLong")), sel([[0, T("midLongOff")], [1, "1 " + T("midBars")], [2, "2 " + T("midBars")], [4, "4 " + T("midBars")]], ps.mid.long, (v) => { ps.mid.long = v; midApply(); })),
       h("button", { class: "small", onclick: () => { ps.mid = null; render(); } }, T("done"))) : null,
     ps.msg ? h("p", { class: "patmsg" }, ps.msg) : pat.length >= maxEv ? h("p", { class: "patmsg" }, T("patFull64", { n: maxEv })) : null,
     outside ? h("p", { class: "note" }, T("patOutside", { n: outside })) : null,
@@ -1424,6 +1487,136 @@ function pedalsTab() {
   ];
 }
 
+// ---------------------------------------------------------------- device ---
+// (Jim 2026-12-16) the unit's GLO pages from the editor (js/glo.js): live values (GET / SET scope 1, kept by the unit at
+// once), the settings object 1 (LIGHTS, LOWCUT, USB: written when the person presses Apply) and the setlist object's bits
+// (sent with the songs). Read when the tab opens, once a connection
+let glo = null;                                          // {dev, live: {id: v}, s1: {raw, cur, base}, err}
+function gloLoad(force) {
+  if (!dev || (glo && glo.dev === dev && !force) || (glo && glo.loading)) return;
+  glo = { dev, loading: true, live: null, s1: null };
+  sq(async () => {
+    try { glo.live = await GL.readLive(dev.rq); } catch (e) { glo.liveErr = e.message || String(e); }
+    try {
+      const it = (await bkList(dev.rq)).find((x) => x.id === 1);
+      const raw = it && it.len ? await bkRead(dev.rq, it) : null, d = GL.decodeSettings(raw);
+      if (d) glo.s1 = { raw, cur: { ...d }, base: { ...d } };
+      const v = (await bkList(dev.rq)).find((x) => x.id === GL.VEL_ID), vr = v && v.len ? await bkRead(dev.rq, v) : null, vd = GL.decodeVel(vr);
+      if (vd) glo.vel = { cur: vd.map((r) => ({ ...r })), base: JSON.stringify(vd) };
+    } catch (e) { glo.s1Err = e.message || String(e); }
+    glo.loading = false; render();
+  });
+}
+function gloLiveSet(d, v) {
+  if (!dev || !glo || !glo.live) return;
+  glo.live[d.id] = GL.clampLive(d, v);
+  sq(async () => { glo.live[d.id] = await GL.writeLive(dev.rq, d, v); sayK("gloSaved", { what: d.label }, "ok"); render(); });
+}
+function gloS1Apply() {
+  const s = glo && glo.s1;
+  if (!s || !dev) return;
+  sq(async () => {
+    // (Core 1: GET 1 is the snapshot of the last LIST, and the lights word also holds SYNC, OUT, IN: so LIST, GET, change only
+    // LIGHTS / LOWCUT / USB, PUT, one after the other; the panel and the song order go back as they came)
+    try {
+      const it = (await bkList(dev.rq)).find((x) => x.id === 1), now = await bkRead(dev.rq, it), d = GL.decodeSettings(now);
+      const out = GL.encodeSettings(now, { ...d, ...s.cur });
+      await bkWrite(dev.rq, 1, out); s.raw = out; s.base = { ...s.cur }; sayK("gloSaved", { what: T("gloLights") }, "ok");
+    }
+    catch (e) { sayErr(e); }
+    render();
+  });
+}
+function gloVelApply() {
+  const v = glo && glo.vel;
+  if (!v || !dev) return;
+  sq(async () => {
+    try { await bkWrite(dev.rq, GL.VEL_ID, GL.encodeVel(v.cur)); v.base = JSON.stringify(v.cur); sayK("gloSaved", { what: "VELO" }, "ok"); }
+    catch (e) { sayErr(e); }
+    render();
+  });
+}
+// VELO: one row a engine (the unit's names; retired ones, "-", left out) and the drums last
+function velCard() {
+  const v = glo && glo.vel;
+  if (!v) return h("section", { class: "card" }, h("h2", {}, "KEY VELOCITY"), h("p", { class: "note" }, T("gloVelNote")));
+  const names = (st.info && st.info.engines) || [], dirty = JSON.stringify(v.cur) !== v.base;
+  const rows = v.cur.map((r, i) => {
+    const name = i === v.cur.length - 1 ? T("gloDrums") : names[i] || "E" + i;
+    if (name === "-") return null;
+    const num = (k) => h("input", { type: "number", min: 1, max: 127, value: r[k], disabled: k === "max" && r.curve === 4, onchange: (e) => { r[k] = Math.max(1, Math.min(127, +e.target.value || 1)); render(); } });
+    return h("tr", {}, h("td", {}, h("b", {}, name)), h("td", {}, sel(GL.VCURVE.map((c, k) => [k, c]), r.curve, (x) => { r.curve = x; render(); })),
+      h("td", {}, num("min")), h("td", {}, num("max")));
+  });
+  return h("section", { class: "card" }, h("h2", {}, "KEY VELOCITY (GLO > VELO)"), h("p", { class: "note" }, T("gloVelOn")),
+    h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("gloEngine")), h("th", {}, "CURVE"), h("th", {}, "MIN / VALUE"), h("th", {}, "MAX"))), h("tbody", {}, rows)),
+    h("p", {}, h("button", { class: dirty ? "primary" : "", disabled: !dirty, title: T("tipGloVelApply"), onclick: gloVelApply }, T("gloApply"))));
+}
+function deviceTab() {
+  if (!dev) return [h("section", { class: "card" }, h("h2", {}, T("tabDevice")), h("p", { class: "note" }, T("gloConnect")))];
+  gloLoad(false);
+  const so = st.setobj, raw = so && so.raw, bits = raw ? GL.decodeUnitBits(raw) : null, smk = st.info && st.info.board === 1;
+  const f = (label, input, tip) => h("label", { class: "f", title: tip || "" }, h("span", {}, label), input);
+  const liveField = (d) => {
+    const v = glo && glo.live ? glo.live[d.id] : null;
+    if (v == null) return f(d.label, h("span", { class: "note" }, glo && glo.loading ? "…" : "—"));
+    const input = d.names ? sel(d.names.map((n, i) => [i, n]), v, (x) => gloLiveSet(d, x))
+      : h("input", { type: "number", min: d.min, max: d.max, value: v, onchange: (e) => gloLiveSet(d, +e.target.value) });
+    return f(d.label + (d.unit ? ` (${d.unit})` : ""), input);
+  };
+  const page = (p) => GL.LIVE.filter((d) => d.page === p).map(liveField);
+  const taken = GL.takenChannels(so && so.midi), tchBad = glo && glo.live ? GL.LIVE.filter((d) => d.page === "tch" && taken.has(glo.live[d.id])) : [];
+  const bit = (key, label, names, tip) => (bits && bits[key] != null ? f(label, sel(names.map((n, i) => [i, n]), bits[key], (v) => { GL.setUnitBit(raw, key, v); touched(); render(); }), tip) : null);
+  const s1 = glo && glo.s1, s1dirty = s1 && JSON.stringify(s1.cur) !== JSON.stringify(s1.base);
+  const rem = raw ? GL.decodeRemote(raw) : null, clash = rem ? GL.remoteClashes(rem) : new Set();
+  const remRow = (r, i) => {
+    const kind = r.code === 0x80 ? "off" : r.code < 128 ? "cc" : "note", val = r.code === 0x80 ? 0 : r.code & 127;
+    const put = (code, ch) => { GL.setRemote(raw, i, code, ch); touched(); render(); };
+    return h("tr", { class: clash.has(i) ? "dup" : "" }, h("td", {}, h("b", {}, r.name)),
+      h("td", {}, h("div", { class: "code" },
+        h("select", { onchange: (e) => put(e.target.value === "off" ? 0x80 : e.target.value === "cc" ? GL.remoteDefault(i) & 127 : 0x80 + 60, r.ch) },
+          opt("off", T("off"), kind), opt("cc", "CC", kind), opt("note", "NOTE", kind)),
+        kind === "off" ? null : h("input", { type: "number", min: kind === "cc" ? 0 : 1, max: 127, value: val,
+          onchange: (e) => put(kind === "cc" ? Math.max(0, Math.min(127, +e.target.value)) : 0x80 + Math.max(1, Math.min(127, +e.target.value)), r.ch) }))),
+      h("td", {}, sel([[0, T("gloSameCtrl")], ...Array.from({ length: 16 }, (_, k) => [k + 1, "CH " + (k + 1)])], r.ch, (v) => put(r.code, v))),
+      h("td", {}, r.code !== GL.remoteDefault(i) || r.ch ? h("button", { class: "small", title: T("tipGloRemReset"), onclick: () => put(GL.remoteDefault(i), 0) }, T("fadReset")) : ""));
+  };
+  return [
+    h("section", { class: "card" }, h("h2", {}, T("gloLiveTitle")), h("p", { class: "note" }, T("gloLiveNote")),
+      glo && glo.liveErr ? h("p", { class: "banner err" }, T("gloNoLive")) : null,
+      h("h3", {}, "CLICK + SYNC"), h("div", { class: "grid" }, ...page("clock")),
+      h("h3", {}, "LIVE TIMING"), h("div", { class: "grid" }, ...page("play")),
+      h("h3", {}, "MIDI OPTIONS"), h("div", { class: "grid" }, ...page("midi")),
+      h("h3", {}, "TRACK CH MULTI"), h("div", { class: "grid" }, ...page("tch")),
+      h("h3", {}, "FX > DLY"), h("div", { class: "grid" }, ...page("dly")),
+      h("h3", {}, "FX > REV / CHO"), h("div", { class: "grid" }, ...page("rev")),
+      tchBad.length ? h("p", { class: "banner warn" }, "⚠ " + T("gloTchTaken", { t: tchBad.map((d) => d.label).join(", ") })) : null,
+      h("p", {}, h("button", { class: "small", title: T("tipGloReread"), onclick: () => gloLoad(true) }, T("gloReread")))),
+    h("section", { class: "card" }, h("h2", {}, T("gloLights")), h("p", { class: "note" }, T("gloLightsNote")),
+      s1 ? h("div", { class: "grid" },
+        f("LIGHTS", sel(GL.LIGHTS.map((n, i) => [i, n]), s1.cur.lights, (v) => { s1.cur.lights = v; render(); })),
+        f("LOWCUT", sel([[0, "OFF"], [1, "ON"]], s1.cur.lowcut, (v) => { s1.cur.lowcut = v; render(); })),
+        f("USB", sel([[0, "MASTER"], [1, "FULL"]], s1.cur.usb, (v) => { s1.cur.usb = v; render(); }), T("tipGloUsb")))
+        : h("p", { class: "note" }, glo && glo.loading ? "…" : T("gloNoSettings")),
+      s1 ? h("p", {}, h("button", { class: s1dirty ? "primary" : "", disabled: !s1dirty, title: T("tipGloApply"), onclick: gloS1Apply }, T("gloApply"))) : null),
+    h("section", { class: "card" }, h("h2", {}, T("gloSetTitle")), h("p", { class: "note" }, T("gloSetNote")),
+      bits ? h("div", { class: "grid" },
+        bit("knobs", "KNOBS", GL.KNOBS, T("tipGloKnobs")),
+        bit("tips", "TIPS", ["OFF", "ON"]),
+        bit("tap8", "TAP", ["BEAT", "8THS"], T("tipGloTap")),
+        bit("punch", "PUNCH (KNOB 4)", GL.PUNCH, T("tipGloPunch")),
+        f(T("output"), sel([[0, T("stereo")], [1, T("mono")]], so.mono, (v) => { so.mono = v; touched(); })),
+        smk ? bit("lr", "< >", GL.LR) : null,
+        smk ? bit("mode", "MODE", GL.MODE, T("tipGloMode")) : null,
+        smk ? bit("pads", "PADS", GL.PADS) : null) : h("p", { class: "note" }, T("gloNoSet"))),
+    rem ? h("section", { class: "card" }, h("h2", {}, T("gloRemTitle")), h("p", { class: "note" }, T("gloRemNote")),
+      clash.size ? h("p", { class: "banner err" }, "⚠ " + T("gloRemClash")) : null,
+      h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("gloRemCtl")), h("th", {}, T("code")), h("th", {}, T("gloRemCh")), h("th", {}, ""))),
+        h("tbody", {}, rem.map(remRow)))) : null,
+    velCard(),
+  ];
+}
+
 // --------------------------------------------------------------- grooves ---
 function groovesTab() {
   const cycle = [0, 1, 3, 2];                                     // off, NORM, HARD, SOFT
@@ -1682,6 +1875,23 @@ async function importToUsers(f) {
   const w = importNotes(r, extra);
   if (await writeUsers(recs2, "importUserOk", { n: slots.length }) && w.length) say(T("importUserOk", { n: slots.length }) + " " + w.join(" "), "warn");
 }
+// (QA Elite B3, 2026-12-16) on a unit that keeps only the mix in a song (1.1+), a song's own sound's p[] holds the mix and
+// zeros: its real values are its USER's or its factory preset's. -> p[] (np values) as the unit plays place k, the song's
+// level and pan (and its arp on MODE PAT) on top; read from the unit for a factory preset (a track borrowed, put back)
+async function realSoundP(s, k) {
+  const d = s.snd[k], np = st.info.pcount, ps = placeSound(s, k);
+  if (!ps) return null;
+  let p = ps.p;
+  if (!p) {
+    const se = new SoundEditor(dev.rq, st.info);
+    try { await se.borrow(0); await se.ask(8, [ps.engine, ps.preset], 1500); p = (await se.dump(0)).p.slice(0, np); }
+    finally { await se.close(); }
+  }
+  p = mapByCount(p, p.length, np);
+  p[0] = d.p[0]; p[39] = d.p[39]; p[40] = 0;
+  if (d.p[17] === 15) for (let i = 17; i <= 24; i++) p[i] = d.p[i];    // (ARP MODE PAT: the song's arp)
+  return { engine: ps.engine, p };
+}
 async function songSoundToUser(s, k, slot = null, update = false) {   // (slot: the USER place picked; none: the first free one; update: that place's own sound, its name kept, nothing asked)
   if (!users || users.err) await readUsers();
   if (!users || users.err) return;
@@ -1693,7 +1903,13 @@ async function songSoundToUser(s, k, slot = null, update = false) {   // (slot: 
   if (name == null) return;
   const recs2 = users.recs.slice();
   const kn = update && users.recs[i] ? users.recs[i].kind : d.user && users.recs[d.user - 1] ? users.recs[d.user - 1].kind : USER_KINDS.indexOf(kindOfPreset(d.engine, facName(d.engine, d.preset) || (sed && sed.d === d && sed.names ? sed.names.list[d.preset] : "")) || "") + 1;
-  recs2[i] = { engine: d.engine, np: st.info.pcount, name: upName(name), p: mapByCount(d.p, np, st.info.pcount), seq: null, kind: kn || 0 };
+  let eng = d.engine, pv = mapByCount(d.p, np, st.info.pcount);
+  if (mixOnly() && d.kind === 1 && s.slot !== "U" && !(sed && sed.d === d)) {            // (not open: its p[] is the mix only, B3)
+    const r = await realSoundP(s, k);
+    if (!r) { sayK("dndNoUser", { u: uLabel(d.user - 1) }, "warn"); return; }
+    eng = r.engine; pv = r.p;
+  }
+  recs2[i] = { engine: eng, np: st.info.pcount, name: upName(name), p: pv, seq: null, kind: kn || 0 };
   return (await writeUsers(recs2, "toUserOk", { n: i + 1, name: upName(name) })) ? i : null;
 }
 // a long write (a sample, the FM6 bank), the device's refusals said; then the library read again
@@ -2145,6 +2361,17 @@ function uKindCell(r, i) {
       ["----", ...USER_KINDS].map((k, j) => h("option", { value: j, selected: j === (r.kind || 0) }, k)))
     : (r.kind ? USER_KINDS[r.kind - 1] : "----");
 }
+// (H14, as the unit's BROWSE > SAVE onto another place) a copy of USER i in the first free USER place, its name and kind
+function uDup(i) {
+  return sq(async () => {
+    const [j] = freeUsers(1);
+    if (j == null) { sayK("uDupFull", null, "warn"); return; }
+    const recs2 = users.recs.slice();
+    recs2[j] = { ...structuredClone(users.recs[i]), seq: null };
+    await writeUsers(recs2, "uDupDone", { slot: uLabel(j) });
+    render();
+  });
+}
 function uDelete(i) {
   const r = users.recs[i];
   return sq(async () => {
@@ -2227,6 +2454,7 @@ function soundsTab() {
         libHearBtn("snd", key(x), sbGet(x)),
         u ? h("button", { class: "small", title: T("tipUEdit"), disabled: busy || !!sed, onclick: () => uEdit(x.user) }, T("uEdBtn")) : null,
         h("button", { class: "small", title: T("tipUTo"), disabled: busy, onclick: () => uToOpen([u ? x.user : { e: x.e, p: x.p, name: x.name }]) }, T("uToBtn")),
+        u ? h("button", { class: "small", title: T("tipUDup"), disabled: busy, onclick: () => uDup(x.user) }, T("uDup")) : null,
         u ? h("button", { class: "small", title: T("exportSoundT"), disabled: busy, onclick: () => exportSounds([recOut(u)], u.name) }, T("exportSound")) : null,
         u && com.ready ? h("button", { class: "small", title: T("tipShare"), disabled: busy, onclick: () => shareFrom(recOut(u), "USER " + uLabel(x.user)) }, T("share")) : null,
         u ? h("button", { class: "small danger", disabled: busy, title: T("deleteUser"), "aria-label": T("deleteUser"), onclick: () => uDelete(x.user) }, "✕") : null)); });
@@ -2757,6 +2985,7 @@ function render() {
   m.replaceChildren();
   if (tab === "set") m.append(h("div", { class: "cols" }, h("div", { id: "lists" }, setlistCard(), libraryCard()), h("div", { id: "song" }, songCard())));
   else if (tab === "pedals") m.append(...pedalsTab().flat().filter((x) => x != null && x !== false));
+  else if (tab === "device") m.append(...deviceTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "grooves") m.append(...groovesTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "patterns") m.append(...patternsTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "backup") m.append(...backupTab().flat().filter((x) => x != null && x !== false));

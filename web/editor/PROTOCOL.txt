@@ -23,10 +23,15 @@ request). LIVEnPERF adds:
               A = 13-16 (LEVEL T1, T2, T3, DR), B = 2-5. The editor writes only the positions the person changed.
               A V4 object (3,828 B) written to a V5 unit keeps the unit's faders (firmware); opening a file without
               faders in the editor keeps the unit's too.
-              ext[5], ext[6] (cc2d037, same size): the SMK's pad pressure in PLAY (GLO > PADS): ext[5] = 0x80 |
-              destination (0 OFF, 1 FILTER, 2 VIBRATO), ext[6] amount 0..127; ext[5] = 0 the factory's (FILTER 64);
-              other values rc 2. The editor keeps both as they came from the unit (it does not show them yet).
-     41 + b   song bank b (b = 0..8): songs 3b, 3b+1, 3b+2, 3 x lnp_song_t = 3,840 B. An empty song is all zeros.
+              ext[5], ext[6], ext[7] (firmware today, lnp_song.c): ext[5] = 0x5B parts shown (0 hidden), ext[6] = 0xA0 | the
+              SMK's pads mode (0 STAGE, 1 PLAY, 2 SOUNDS, 3 SONG+TRACKS), ext[7] = 0xC0 | 0.9's KEY VELOCITY (written, not
+              read since 1.2). Pad pressure is per sound (P_AT). (cc2d037's ext[5]/ext[6] pad pressure: gone.)
+              rsv[0]: bit 0 SHOW at power-off, 1 TIPS OFF, 2 GUIDE seen, 3-4 the SMK's < > (AUTO SONGS PAGES OFF), 5 TAP
+              8THS, 7 the 1.0 mark; rsv[2]: bit 1 OUTPUT MONO, 2-6 the PUNCH effect (punch.c order), 7 internal.
+              rmt[2] KNOBS (ABS REL64 REL2C), rmt[3..27] the 25 controls' codes, rmt[28..52] their channels (0 SAME),
+              rmt[54] bit 2 the SMK's MODE CONTROL (2.0; lnp_bk accepts it from PR #37). Device tab: js/glo.js.
+     41 + b   song bank b. Since 1.4.1 (lnp_song4.h): b = 0..1, 14 x lnp_csong_t of 274 B = 3,836 B (references and the
+              mix). Before: b = 0..8, 3 x lnp_song_t of 1,280 B (1.4: 7 banks of 4 x 784 B). An empty song is all zeros.
    BK_LIST lists 40..49 (length 0: never saved). Before its snapshot the FM-1 saves what is pending (stopped and not
    in SHOW only).
    A commit is checked as a load: structural errors answer rc 2 (lengths, magics, versions, names, sound kinds,
@@ -61,3 +66,14 @@ web/editor/test/layout.mjs compares the editor's offsets with lnp_song.c on ever
    refused. The unit's USER presets are backup objects 6 and 7 (upreset.c up_bank_t, 3,080 B: u32 "UPB1", u16 192,
    u16 16, 16 x up_rec_t {used 0xA5, ver 1, engine, np, name[12], int16 p[72], note[16], flags[16]}), written whole
    with BK_PUT (rc 3 playing, 6 SHOW, 2 a bank of another shape); the editor changes only the slots asked.
+
+8. The unit's own settings (editor 0.25.0, the Device tab, js/glo.js; test/device-emu.mjs against the firmware):
+   - GET / SET scope 1 (cmd 2 / 3: [1, G_id, v14]): SLOOP's globals as GLO shows them: CLICK 2, TUNE 3, DLY 4-7, REV/CHO
+     8-11, OUT 12, SYNC 13, DR channel 24, DUCK 28, T1-T3 channels 33-35, BEND 44, DR MAP 46, CLOCK OUT 48. The unit
+     clamps and keeps them itself (project.c sections_flush: the settings or the working project).
+   - Object 1 (persist_t): LOWCUT u32 at 8, the lights word at 84 (bits 0-3 LIGHTS, 11 USB FULL; 12-13 SYNC, 14 OUT,
+     15/21-25 IN: not touched). Written LIST, GET, change, PUT in a row (GET is the last LIST's snapshot); applied at once;
+     the SMK's wheels after 88 are the unit's (settings_restore).
+   - Object 97 (2.0, Core 1, PR #39): GLO > VELO: 0x76, n, n x {CURVE 0-4, MIN 1-127, MAX 1-127} (the engines in order,
+     the last the drums), a sum (s = 0x5A; s = (s * 31 + b) & 255 over every byte before it). rc 2 if anything is off;
+     a unit without it: not listed, begin rc 5.

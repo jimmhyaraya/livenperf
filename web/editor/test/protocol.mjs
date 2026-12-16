@@ -37,7 +37,7 @@ await t("edit a song and the set: banks first, then the setlist; read back equal
   await st.read(rq);
   st.songs[4].bpm = 101; st.songs[4].name = "Jornalero 2";
   st.setobj.set.slot.reverse(); st.setobj.quant = 2; st.setobj.ped[4] = 0x80 + 60;
-  st.setobj.scn[4][1] = { used: true, snd: [0, 0xFF, 2], drum: 0, arp: [3, 0, 0], dry: 1 | 8, name: "PUENTE", col: 5, fill: 1 };
+  st.setobj.scn[4][1] = { used: true, snd: [0, 0xFF, 2], drum: 0, dg: 2, arp: [3, 0, 0], dry: 1 | 8, name: "PUENTE", col: 5, fill: 1 };
   const sent = await st.send(rq);
   assert.deepEqual(sent, [LNP.OBJ_SONG0 + 1, LNP.OBJ_SETLIST]);
   const st2 = new Store(); await st2.read(rq);

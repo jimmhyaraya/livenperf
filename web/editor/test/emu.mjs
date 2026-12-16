@@ -45,7 +45,7 @@ await t("write songs, parts, grooves, pedals; read back the same; nothing left t
     s.snd = s.snd.map((x, i) => ({ ...x, kind: i < 3 ? 1 : i === 3 ? 2 : 0, engine: 0, preset: 0, user: 0, name: i === 0 ? "BAJO" : "" }));
   }
   st.setobj.set.slot = [5, 0, 1];
-  st.setobj.scn[0][1] = { used: true, snd: [0, LNP.NONE, 2], drum: 1, arp: [2, 0, 0], dry: 1 | 16, name: "CORO", col: 4, fill: 1 };
+  st.setobj.scn[0][1] = { used: true, snd: [0, LNP.NONE, 2], drum: 1, dg: 3, arp: [2, 0, 0], dry: 1 | 16, name: "CORO", col: 4, fill: 1 };
   st.setobj.ugr[0] = { len: 16, div: 2, lane: [0, 2, 4, 5, 3, 7], row: [0x11111111, 0x04040404, 0x55555555, 0, 0, 0] };
   st.setobj.ped[0] = 0x80 + 60; st.setobj.quant = 2; st.setobj.countIn = 1; st.setobj.midi.pedal = 6;
   const sent = await st.send(rq);

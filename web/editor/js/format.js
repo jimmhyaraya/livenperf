@@ -315,7 +315,7 @@ export function emptySong(slot) { return decodeSong(new Uint8Array(LNP.SONG_SIZE
 // a scene (a PART on the device): snd[t] the song's sound on track t (0xFF silent), drum on/off, arp[t] 0 = the sound's own
 // else 1 + arp mode, dry bit t = track t without DLY/REV, bit 3 + t = track t LINKed, col 0 by number / 1..8, fill = bit 7
 export function defaultScene(n) {     // as the device makes scene 1 of a new song (lnp_scn_default): parts 1..3, drums on
-  return { used: n === 0, snd: [0, 1, 2], drum: 1, arp: [0, 0, 0], dry: 0, name: "", col: 0, fill: 0 };
+  return { used: n === 0, snd: [0, 1, 2], drum: 1, dg: 0, arp: [0, 0, 0], dry: 0, name: "", col: 0, fill: 0 };
 }
 export function decodeSetobj(b) {
   const S = LNP.SETOBJ, len = b ? b.length : 0;
@@ -330,7 +330,7 @@ export function decodeSetobj(b) {
     const row = [];
     for (let j = 0; j < LNP.SCN; j++) {
       const p = S.scn + (k * LNP.SCN + j) * LNP.SCN_SIZE;
-      row.push(len >= S.ugr ? { used: o[p] === LNP.SCN_USED, snd: [o[p + 1], o[p + 2], o[p + 3]], drum: o[p + 4] & 1,
+      row.push(len >= S.ugr ? { used: o[p] === LNP.SCN_USED, snd: [o[p + 1], o[p + 2], o[p + 3]], drum: o[p + 4] & 1, dg: o[p + 4] >> 1,
         arp: [o[p + 5], o[p + 6], o[p + 7]], dry: o[p + 8], name: rdStr(o, p + 9, 6), col: o[p + 15] & 15, fill: o[p + 15] >> 7 } : defaultScene(j));
     }
     scn.push(row[0].used ? row : row.map((_, j) => defaultScene(j)));   // (lnp_scn_read: none stored, the default)
@@ -411,7 +411,7 @@ export function encodeSetobj(d) {
     const p = S.scn + (k * LNP.SCN + j) * LNP.SCN_SIZE;
     o.fill(0, p, p + LNP.SCN_SIZE);
     if (!c.used) return;
-    o[p] = LNP.SCN_USED; o[p + 1] = c.snd[0]; o[p + 2] = c.snd[1]; o[p + 3] = c.snd[2]; o[p + 4] = c.drum & 1;
+    o[p] = LNP.SCN_USED; o[p + 1] = c.snd[0]; o[p + 2] = c.snd[1]; o[p + 3] = c.snd[2]; o[p + 4] = (c.drum & 1) | ((c.dg & 127) << 1);   // (bits 1-7: the part's groove, lnp_parts.c: kept, QA Elite B1)
     o[p + 5] = c.arp[0]; o[p + 6] = c.arp[1]; o[p + 7] = c.arp[2]; o[p + 8] = c.dry; wrStr(o, p + 9, 6, c.name); o[p + 15] = clamp(c.col & 15, 0, 8) | (c.fill ? 0x80 : 0);
   }));
   d.ugr.forEach((g, i) => {
