@@ -44,7 +44,7 @@ static void tine_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         hp += (y - hp) >> 9;                                    /* the pickup's DC out (~14 Hz) */
         y -= hp;
         lp += mulq15(y - lp, tk);
-        out[i] += mulq15(mulq15(lp, amp_at(m, i)), VOICE_FS) << 1;
+        out[i] += mulq15(mulq15(lp, amp_at(m, i)), VOICE_FS) * 2;
     }
     v->ph[0] = ph;
     v->ph[1] = pb;

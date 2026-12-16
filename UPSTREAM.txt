@@ -583,6 +583,10 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   main loop calls ota_service only then (only the main loop takes frames, so it is the same one); recovery's
   ota_service is unchanged. tests/midi_uart_test.c, tests/lnp_bk_test.c. Not reported
   upstream yet (SLOOP / Felucca have the same one-frame buffer and the same order).
+- eng_*.c (each engine's last "VOICE_FS) << 1"), eng_fm6.c, eng_formant.c, eng_lofi.c, punch.c ring_at, fx.c chorus /
+  mix, eng_analog.c (LIVEnPERF 2.0, Auditor M3 / L5): a left shift of a negative value (undefined in C) written as a
+  multiply or done unsigned: the same bits, no UB. Found with -fsanitize=shift-base on tests/lnp_show_test.c and
+  tests/soak_test.c; the soak still meets others in punch.c (not yet all done, so no shift-base run in the suite yet).
 - Felucca #321 (TRIO retriggered in its release) and Felucca-Engines #4 (LOFI's tone multiply): already fixed in
   SLOOP 2.8.5 its own way; tests/lnp_upstream_test.c keeps them. (01bc1c0)
 - midi_uart.c um_drain / um_find: after a TRS ring overrun the input stayed deaf; it now finds the next message

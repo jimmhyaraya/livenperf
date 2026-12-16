@@ -66,7 +66,7 @@ static inline __attribute__((always_inline)) void analog_body(track_t *t, voice_
     int32_t d16 = det * 16 / 100, rem = det * 16 - d16 * 100;            /* rem: 1/1600 semitone */
     uint32_t inc2 = pitch_inc(clamp(m->pitch16 + d16, 0, 2047));
     inc2 += (uint32_t)((int32_t)(inc2 >> 12) * (rem * 2367 / 16000));
-    uint32_t pw = 0x80000000u + (uint32_t)((m->shape - (64 << 8)) << 15);
+    uint32_t pw = 0x80000000u + ((uint32_t)(m->shape - (64 << 8)) << 15);   /* (LIVEnPERF 2.0: shifted unsigned) */
     int32_t m2 = mix * 258, m1 = 32767 - m2;                    /* osc mix Q15 */
     int32_t nz = noise * 200, drv = p[P_E6];
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1];                  /* state in locals: out[] may alias v->s[] */
@@ -148,9 +148,9 @@ static inline __attribute__((always_inline)) void analog_body(track_t *t, voice_
                 a = 16000 + (softclip((a - 16000) * 2) >> 1);
                 y = y < 0 ? -a : a;
             }
-            s = y << 1;
+            s = y * 2;                                  /* (LIVEnPERF 2.0: * 2, not << 1 of a negative) */
         }
-        out[i] += mulq15(mulq15(s, amp_at(m, i)), VOICE_FS) << 1;
+        out[i] += mulq15(mulq15(s, amp_at(m, i)), VOICE_FS) * 2;
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;

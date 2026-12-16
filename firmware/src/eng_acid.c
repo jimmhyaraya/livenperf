@@ -49,7 +49,7 @@ static void acid_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         ph += inc;
         y = lad4(s >> 1, st, gk, k);
         y = softclip((y * drv) >> 12);
-        out[i] += mulq15(mulq15(mulq15(y, g), amp_at(m, i)), VOICE_FS) << 1;
+        out[i] += mulq15(mulq15(mulq15(y, g), amp_at(m, i)), VOICE_FS) * 2;
     }
     v->ph[0] = ph;
     v->s[5] = fe;

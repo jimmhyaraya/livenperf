@@ -106,7 +106,7 @@ static void la_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
             x = mulq15(x, alvl);
             pos += step;
         }
-        out[i] += mulq15(mulq15(y * 2 + x, amp_at(m, i)), VOICE_FS) << 1;
+        out[i] += mulq15(mulq15(y * 2 + x, amp_at(m, i)), VOICE_FS) * 2;
     }
     sw += swd;
     v->s[5] = sw > 32767 ? 32767 : sw;

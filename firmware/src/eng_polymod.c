@@ -67,7 +67,7 @@ static void polymod_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             pa = 0;
         s = (a >> 1) + (mulq15(b, mixb) >> 1);
         s = lad4(s, st, gk, k);
-        out[i] += mulq15(mulq15(s, amp_at(m, i)), VOICE_FS) << 1;
+        out[i] += mulq15(mulq15(s, amp_at(m, i)), VOICE_FS) * 2;
     }
     v->ph[0] = pa;
     v->ph[1] = pb;

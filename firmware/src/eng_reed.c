@@ -105,7 +105,7 @@ static void reed_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
             n2 += (n1 - n2) >> 4;
             s += mulq15(n1 - n2, mulq15(air, pr));
         }
-        out[i] += mulq15(mulq15(tsvf_lp(&c, s, &ic1, &ic2), amp_at(m, i)), VOICE_FS) << 1;
+        out[i] += mulq15(mulq15(tsvf_lp(&c, s, &ic1, &ic2), amp_at(m, i)), VOICE_FS) * 2;
     }
     for (k = 0, nr = 0; k < REED_RANKS && REED_REG[r][k][0] >= 0; k++)
         V->ph[k] = ph[nr++];

@@ -94,7 +94,7 @@ static void ladder_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         vv = mulq16(x - s4, (uint32_t)gk);
         y4 = vv + s4;
         s4 = y4 + vv;
-        out[i] += mulq15(mulq15(y4, amp_at(m, i)), VOICE_FS) << 1;
+        out[i] += mulq15(mulq15(y4, amp_at(m, i)), VOICE_FS) * 2;
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;

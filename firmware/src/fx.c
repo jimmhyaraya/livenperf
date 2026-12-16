@@ -248,8 +248,8 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
             uint32_t i0 = (uint32_t)r0 >> 8, i1 = (uint32_t)r1 >> 8;
             int32_t c0 = cho_buf[(fx.cho_w - i0) & (CHO_LEN - 1u)], c1 = cho_buf[(fx.cho_w - i0 - 1u) & (CHO_LEN - 1u)];
             int32_t d0 = cho_buf[(fx.cho_w - i1) & (CHO_LEN - 1u)], d1 = cho_buf[(fx.cho_w - i1 - 1u) & (CHO_LEN - 1u)];
-            yl = (c0 + (((c1 - c0) * (r0 & 255)) >> 8)) << 1;
-            yr = (d0 + (((d1 - d0) * (r1 & 255)) >> 8)) << 1;
+            yl = (c0 + (((c1 - c0) * (r0 & 255)) >> 8)) * 2;   /* (LIVEnPERF 2.0: * 2, not << 1 of a negative: UB) */
+            yr = (d0 + (((d1 - d0) * (r1 & 255)) >> 8)) * 2;
         }
         fx.cho_w++;
         /* delay with a low-passed feedback (in the middle) */
@@ -263,7 +263,7 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         dly_buf[fx.dly_w & (DLY_LEN - 1u)] =
             (int16_t)clamp((dly_in[i] >> 1) + mulq15(fx.dly_lp, fb), -32768, 32767);
         fx.dly_w++;
-        x = mulq15(x << 1, dmix);
+        x = mulq15(x * 2, dmix);                         /* (LIVEnPERF 2.0: * 2, as above) */
         yl += x;
         yr += x;
         /* reverb: two diffusers, then the four lines */
