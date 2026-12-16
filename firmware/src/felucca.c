@@ -162,6 +162,7 @@ static void audio_silence(void)                 /* IRQs off: the DMA would loop 
 #if BOARD_SMK37
 static void st_stock_touch(uint32_t off);        /* storage.c: the stock mapping's end marker, before USRFLASH */
 #endif
+static uint32_t lnp_er_n, lnp_er_max;           /* LIVEnPERF 1.4.3 (STATS): every erase, the longest (us) */
 static int fl_erase4k_quiet(uint32_t off, uint32_t *took)
 {
 #if BOARD_SMK37
@@ -179,6 +180,9 @@ static int fl_erase4k_quiet(uint32_t off, uint32_t *took)
     audio_silence();
     rc = FL_FAR(fl_erase4k_ram)(off, took);
     irq_restore(f);
+    lnp_er_n++;                                  /* (LIVEnPERF 1.4.3: the clock stood still meanwhile; STATS sees it) */
+    if (*took > lnp_er_max)
+        lnp_er_max = *took;
     audio_duck_ms = fm1_ms;                      /* (LIVEnPERF 1.4.2: the duck from the erase's end) */
     return rc;
 }
