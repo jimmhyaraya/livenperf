@@ -440,9 +440,25 @@ export function decodePats(b, L = PBANK_L.old) {
   });
 }
 // a copy of the bank with slot i holding ev (null / []: cleared); a unit without one (0 B): an empty bank made
+// (2026-12-16) a pattern edited keeps its name (2..9) and its reserve (10..15: [10] the next pattern, 2.0); cleared: all 0
 export function putPat(b, i, ev, L = PBANK_L.old) {
   const o = Uint8Array.from(b && b.length === PBANK.SIZE ? b : new Uint8Array(PBANK.SIZE)), r = i * L.REC;
+  const keep = ev && ev.length && o[r] === PBANK.USED ? o.slice(r + 2, r + PBANK.EV) : null;
   o.fill(0, r, r + L.REC);
-  if (ev && ev.length) { o[r] = PBANK.USED; o[r + 1] = Math.min(ev.length, L.EVN); o.set(ev.slice(0, L.EVN), r + PBANK.EV); }
+  if (ev && ev.length) { o[r] = PBANK.USED; o[r + 1] = Math.min(ev.length, L.EVN); o.set(ev.slice(0, L.EVN), r + PBANK.EV); if (keep) o.set(keep, r + 2); }
+  return o;
+}
+// (2.0, Core 2) the pattern that plays after pattern i: its record's rsv[0] (offset 10), 1..NPAT (0: none, it loops).
+// Units before 2.0 keep it and play only the first one. → the next slot (0-based) or -1
+export const PAT_NEXT = 10;
+export function patNext(b, i, L = PBANK_L.old) {
+  const r = i * L.REC;
+  if (!b || b.length < PBANK.SIZE || b[r] !== PBANK.USED) return -1;
+  const n = b[r + PAT_NEXT];
+  return n >= 1 && n <= L.NPAT ? n - 1 : -1;
+}
+export function setPatNext(b, i, j, L = PBANK_L.old) {          // (j: the slot that follows, -1: none) → a copy
+  const o = Uint8Array.from(b && b.length === PBANK.SIZE ? b : new Uint8Array(PBANK.SIZE)), r = i * L.REC;
+  if (o[r] === PBANK.USED) o[r + PAT_NEXT] = j >= 0 && j < L.NPAT ? j + 1 : 0;
   return o;
 }

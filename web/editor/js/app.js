@@ -2,7 +2,7 @@
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
 import { STR } from "./i18n.js";
 import { Store } from "./store.js";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0 } from "./format.js";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js";
 import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js";
 import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js";
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
@@ -177,6 +177,7 @@ async function read(force, keep = false) {
   if (!dev || busy) return;
   if (!force && st.dirty && !confirm(T("confirmRead"))) return;
   await sq(soundClose1);
+  undo = null;
   busy = true; header(); sayK("reading"); progress(0);
   try {
     await st.read(dev.rq, progress, keep);
@@ -223,6 +224,7 @@ async function openFile(file) {
     await sq(soundClose1);
     const f = JSON.parse(await file.text());
     st.fromFile(f, st.source === "device" && !confirm(T("fileMaps")));
+    undo = null;
     cur = st.setobj.set.slot[0] ?? null;
     sayK(f.kind === "full" ? "fileFull" : "fileOk", null, "ok");
   } catch (e) { console.error(e); sayK(e.key === "fileSongsNewer" ? e.key : "badFile", null, "err"); }
@@ -231,6 +233,13 @@ async function openFile(file) {
 
 // ------------------------------------------------------------ the set tab ---
 function inSet(k) { return st.setobj.set.slot.includes(k); }
+// (QA Web C1, decided: undo in place, no question) the last removal (a song out of the set, a groove cleared), with an
+// Undo next to where it was; a Read or a file opened drops it
+let undo = null;                                         // {where, text, fn}
+function undoBar(where) {
+  if (!undo || undo.where !== where) return null;
+  return h("p", { class: "note undo" }, undo.text, " ", h("button", { class: "small", onclick: () => { const u = undo; undo = null; u.fn(); touched(); render(); } }, T("undoIt")));
+}
 function setlistCard() {
   const slots = st.setobj.set.slot;
   let dragFrom = null;
@@ -247,10 +256,13 @@ function setlistCard() {
     h("span", { class: "ctl" },
       h("button", { title: T("up"), "aria-label": T("up"), onclick: (e) => { e.stopPropagation(); move(i, i - 1); } }, "▲"),
       h("button", { title: T("down"), "aria-label": T("down"), onclick: (e) => { e.stopPropagation(); move(i, i + 1); } }, "▼"),
-      h("button", { title: T("remove"), "aria-label": T("remove"), onclick: (e) => { e.stopPropagation(); slots.splice(i, 1); render(); } }, "✕")));
+      h("button", { title: T("remove"), "aria-label": T("remove"), onclick: (e) => {
+        e.stopPropagation(); slots.splice(i, 1);
+        undo = { where: "set", text: T("setRemoved", { name: s.name || slotLabel(k) }), fn: () => { if (slots.length < LNP.SETMAX) slots.splice(Math.min(i, slots.length), 0, k); } };
+        render(); } }, "✕")));
   });
   return h("section", { class: "card" }, h("h2", {}, T("setlist"), h("span", { class: "sp" }), h("span", { class: "meta" }, `${slots.length}/${LNP.SETMAX}`)),
-    slots.length ? h("ol", { class: "list" }, items) : h("p", { class: "note" }, T("setEmpty")));
+    undoBar("set"), slots.length ? h("ol", { class: "list" }, items) : h("p", { class: "note" }, T("setEmpty")));
 }
 function libraryCard() {
   const items = st.songs.map((s, k) => h("li", { class: (k === cur ? "sel " : "") + (s.used ? "" : "empty"), onclick: () => { if (s.used) { cur = k; render(); showSong(); } },
@@ -296,12 +308,14 @@ function songCard() {
   const head = h("section", { class: "card" },
     h("h2", {}, `${T("song")} · ${slotLabel(k)}`, h("span", { class: "sp" }), dup, erase),
     h("div", { class: "grid" },
-      f(T("name"), h("input", { type: "text", maxLength: 12, value: s.name, placeholder: slotLabel(k), oninput: (e) => { s.name = cleanName(e.target.value, 12); touched(); }, onchange: (e) => { e.target.value = s.name; renderLists(); } })),
+      f(T("name"), h("input", { type: "text", maxLength: 12, value: s.name, placeholder: slotLabel(k), oninput: (e) => { s.name = cleanName(e.target.value, 12); touched(); }, onchange: (e) => { e.target.value = s.name; render(); } })),
       f(T("bpm"), num("bpm", 40, 240)),
       f(T("key"), sel(NOTE.map((n, i) => [i, n]), s.root, (v) => { s.root = v; render(); })),
       f(T("scale"), sel(SCALE.map((n, i) => [i, n]), s.scale, (v) => { s.scale = v; render(); })),
       f(T("sig"), sel(SIG.map((n, i) => [i, n]), s.sig, (v) => { s.sig = v; render(); })),
-      f(T("swing"), num("swing", 0, 100))));
+      f(T("swing"), num("swing", 0, 100))),
+    (() => { const n = (s.name || "").trim().toUpperCase(), j = n ? st.songs.findIndex((x, i) => i !== k && x.used && (x.name || "").trim().toUpperCase() === n) : -1;   // (QA Web C3: allowed, said softly)
+      return j >= 0 ? h("p", { class: "note" }, T("dupName", { name: s.name.trim(), slot: slotLabel(j) })) : null; })());
   return [head, noParts() ? null : partsCard(k), soundsCard(s)];   // (1.1: no parts, Jim 2026-12-11; the stored scenes kept as they are)
 }
 // (0.7) a song's sound 8..16, by reference: "9 FM6 #12" (a factory preset) or "10 USER 3 PADNAME"; null when empty
@@ -927,6 +941,7 @@ function patKeyDown(e) {
 // (byte 0 = 0x51) and another length: read by its content once its offsets are known; until then the old one only
 const patL = () => (new URLSearchParams(location.search).get("pl") === "16x104" ? PBANK_L.v123 : PBANK_L.old);
 const decodePats = (b) => decodePats0(b, patL()), putPat = (b, i, ev) => putPat0(b, i, ev, patL());
+const patNext = (i) => patNext0(st.pbank, i, patL()), setPatNext = (i, j) => { st.pbank = setPatNext0(st.pbank, i, j, patL()); };
 // (1.2.3, Core 8c19442) a song keeps no notes of its own: only pref. Before, the first 16 too (lnp_pat_to needs them)
 const patInSong = () => !(dev && dev.id && dev.id.version >= 567123 && dev.id.version <= 599999);
 const patBankOk = () => !!(dev && st.pbankOn && !st.bad.has(51));
@@ -945,6 +960,7 @@ function patPoint(s, k, slot) {                           // song s's sound k pl
 }
 function patBankSave(slot, ev) {                          // the bank's slot now ev; the sounds that play it follow
   st.pbank = putPat(st.pbank, slot, ev);
+  if (!ev || !ev.length) decodePats(st.pbank).forEach((p, i) => { if (p && patNext(i) === slot) setPatNext(i, -1); });   // (none plays an empty one next)
   for (const u of patUses(slot)) u.s.pat[u.k] = patInSong() ? ev.slice(0, LNP.ARP_PATN) : [];
   touched();
   return true;
@@ -1078,14 +1094,26 @@ function patGrid(c) {
     const r = PG.fromMidi(tr, m.m.ppq, PG.stepsPerBeat(m.step), PG.MAX_STEPS, maxEv, opt);
     if (!r.g.notes.length) { ps.msg = T("midNone"); render(); return; }
     if (!save(PG.encode(r.g))) return;
+    // (2026-12-16, decided: chain patterns) what does not fit goes on in a second, free pattern of the bank (the same
+    // one on each re-import, emptied when it is no longer needed); the unit plays them one after the other from 2.0
+    let rest = "";
+    if (m.restAt >= 0 && (decodePats(st.pbank)[m.restAt] || null) && !patUses(m.restAt).length) patBankSave(m.restAt, []);
+    if (r.cut && c.slot >= 0) {
+      const r2 = PG.fromMidi(tr, m.m.ppq, PG.stepsPerBeat(m.step), PG.MAX_STEPS, maxEv, { ...opt, from: Math.max(opt.from || 0, r.end), start: r.end });
+      const at = m.restAt >= 0 && !patUses(m.restAt).length && !decodePats(st.pbank)[m.restAt] ? m.restAt : patFree();
+      if (r2.g.notes.length && at >= 0 && at !== c.slot) {
+        patBankSave(at, PG.encode(r2.g)); m.restAt = at; setPatNext(c.slot, at);
+        rest = " " + T("midRest", { p: pLabel(at), s: r2.g.len }) + (r2.cut ? " " + T("midRest2", { all: r.steps - r.g.len - r2.g.len }) : "");
+      } else if (r2.g.notes.length) rest = " " + T("patBankFull");
+    } else { if (m.restAt >= 0 && patNext(c.slot) === m.restAt) setPatNext(c.slot, -1); m.restAt = -1; }
     const where = found && m.part === "auto" ? T("midFound", { a: found.fromBar, b: found.toBar, n: found.notes, s: found.quiet }) + " " : "";
-    ps.base = null; ps.msg = where + (r.cut ? T("midCut", { s: r.g.len, all: r.steps, n: maxEv }) : ""); render();
+    ps.base = null; ps.msg = where + (r.cut ? T("midCut", { s: r.g.len, all: r.steps, n: maxEv }) + rest : ""); render();
   };
   const midOpen = async (f) => {
     const m = PG.parseMidi(new Uint8Array(await f.arrayBuffer()));
     if (!m || !m.tracks.length) { ps.msg = T(m ? "midNone" : "midBad"); render(); return; }
     const tr = m.tracks.reduce((bi, x, i, a) => (x.notes.length > a[bi].notes.length ? i : bi), 0);
-    ps.mid = { m, tr, step: STEPV.includes(c.rate) ? c.rate : "1/16", file: f.name, part: "auto", a: 1, b: 1, low: 0, long: 4 };
+    ps.mid = { m, tr, step: STEPV.includes(c.rate) ? c.rate : "1/16", file: f.name, part: "auto", a: 1, b: 1, low: 0, long: 4, restAt: -1 };
     midApply();
   };
   const midBars = (m) => Math.max(1, Math.ceil(Math.max(...m.m.tracks[m.tr].notes.map((x) => x.t + x.d)) / (m.m.ppq * 4)));
@@ -1174,7 +1202,7 @@ function patEditor(s, k, d) {
     msg ? h("p", { class: "patmsg" }, msg) : null,
     slot >= 0 && others.length ? h("p", { class: "note" }, T("patShared2", { p: pLabel(slot), c: others.length })) : null,
     slot < 0 ? h("p", { class: "note" }, T("patNoneNote")) :
-      patGrid({ key: "snd", id: `${s.slot}:${k}:${slot}`, get: () => (decodePats(st.pbank)[slot] || []).slice(), save: (ev) => patBankSave(slot, ev), opts: patOpts(s, d), rate: rateName }));
+      patGrid({ key: "snd", id: `${s.slot}:${k}:${slot}`, slot, get: () => (decodePats(st.pbank)[slot] || []).slice(), save: (ev) => patBankSave(slot, ev), opts: patOpts(s, d), rate: rateName }));
 }
 // the Patterns tab: the bank P01..P24, which sounds play each, and the grid of the one picked
 const patTab = { sel: 0 };
@@ -1195,7 +1223,7 @@ function patternsTab() {
     const u = usesText(i);
     return h("tr", { class: i === i0 ? "sel" : "" },
       h("td", { class: "n" }, h("b", {}, pLabel(i))),
-      h("td", {}, p ? patSummary(p) : h("span", { class: "note" }, T("patEmptySlot"))),
+      h("td", {}, p ? [patSummary(p), patNext(i) >= 0 ? " → " + pLabel(patNext(i)) : ""] : h("span", { class: "note" }, T("patEmptySlot"))),
       h("td", { class: "note" }, u.length ? u.join(", ") : "—"),
       h("td", { class: "r" },
         h("button", { class: "small" + (i === i0 ? " primary" : ""), onclick: () => { patTab.sel = i; render(); } }, T(p ? "patEditBtn" : "patNew")),
@@ -1206,7 +1234,10 @@ function patternsTab() {
       h("div", { class: "tablewrap" }, h("table", { class: "snd pats" }, h("tbody", {}, rows)))),
     card(T("patEditing", { p: pLabel(i0) }), h("div", { class: "sed" }, h("fieldset", { class: "pg pat" },
       usesText(i0).length ? h("p", { class: "note" }, T("patUsedBy", { u: usesText(i0).join(", ") })) : null,
-      patGrid({ key: "bank", id: i0, get: () => (decodePats(st.pbank)[i0] || []).slice(), save: (ev) => patBankSave(i0, ev), opts: patOpts(null, null), rate: "" }))))];
+      bank[i0] && patL() === PBANK_L.old ? h("div", { class: "row" }, h("label", { class: "f", title: T("tipPatNext") }, h("span", {}, T("patNext")),
+        sel([[-1, T("patNextNone")], ...bank.map((p, i) => [i, pLabel(i) + (p ? " · " + patSummary(p) : " · " + T("patEmptySlot"))]).filter(([i]) => i !== i0 && bank[i])],
+          patNext(i0), (v) => { setPatNext(i0, v); touched(); render(); })), h("span", { class: "note" }, T("patNextNote"))) : null,
+      patGrid({ key: "bank", id: i0, slot: i0, get: () => (decodePats(st.pbank)[i0] || []).slice(), save: (ev) => patBankSave(i0, ev), opts: patOpts(null, null), rate: "" }))))];
 }
 // the arpeggiator: MODE and RATE as buttons (the unit's own names), the rest as knobs; its pattern right after it
 function arpPanel(title, ids, ctl, d, s) {
@@ -1643,7 +1674,12 @@ function groovesTab() {
       h("h2", {}, T("groove", { n: gi + 1 }), h("span", { class: "sp" }),
         h("label", { class: "f row" }, h("span", {}, T("steps")), sel([[0, "—"], ...Array.from({ length: 16 }, (_, i) => [i + 1, String(i + 1)])], g.len, (v) => { g.len = v; render(); })),
         h("label", { class: "f row" }, h("span", {}, T("div")), sel(SDIV.map((d, i) => [i, d]), g.div, (v) => { g.div = v; touched(); })),
-        h("button", { class: "small", title: T("tipClearGroove"), onclick: () => { g.len = 0; g.row = g.row.map(() => 0); render(); } }, T("clear"))),
+        h("button", { class: "small", title: T("tipClearGroove"), onclick: () => {
+          const was = { len: g.len, row: g.row.slice(), lane: g.lane && g.lane.slice() };
+          g.len = 0; g.row = g.row.map(() => 0);
+          if (was.len || was.row.some((x) => x)) undo = { where: "groove" + gi, text: T("grooveCleared", { n: gi + 1 }), fn: () => { g.len = was.len; g.row = was.row; if (was.lane) g.lane = was.lane; } };
+          render(); } }, T("clear"))),
+      undoBar("groove" + gi),
       h("div", { class: "gr" }, h("table", {}, h("tbody", {}, rows))));
   });
   return [h("p", { class: "note" }, T("groovesNote")), ...cards];

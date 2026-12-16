@@ -62,6 +62,47 @@ function smf(ppq, notes) {                                   // one track: [tick
   await p.locator(".midrow label", { hasText: "Part to import" }).locator("select").selectOption("all"); await p.waitForTimeout(400);
   t(await p.locator(".pgrid [data-n='34'].st").count() + await p.locator(".patmsg").count() >= 1, "MIDI: the whole track still on offer");
   await p.close();
+  // 2b. a part longer than 64 events (Solo.midi: 8 bars of 16ths): the first 4 bars here, the rest in a free pattern
+  const long = [[100, 2000, 34, 20]], b0 = ppq * 4 * 10;
+  for (let i = 0; i < 128; i++) long.push([b0 + i * 120, 110, [67, 71, 74, 78][i % 4] + (i >= 64 ? 12 : 0), 100]);
+  fs.writeFileSync("/tmp/solo-long.mid", smf(ppq, long));
+  p = await page("demo");
+  await p.click('#tabs button[data-tab="patterns"]'); await p.waitForTimeout(400);
+  await p.locator("table.pats tr").nth(5).locator("button", { hasText: "New pattern" }).click(); await p.waitForTimeout(300);
+  await p.setInputFiles(".pat .patbar input[type=file]", "/tmp/solo-long.mid"); await p.waitForTimeout(800);
+  const msg = await p.textContent(".patmsg");
+  const m2 = /is in pattern (P\d+)/.exec(msg);
+  t(!!m2, "MIDI long: says where the rest went: " + msg.slice(0, 160));
+  const rowOf = async (lab) => p.locator("table.pats tr", { hasText: lab }).first().locator("td").nth(1).textContent();
+  t(m2 && !/empty/i.test(await rowOf(m2[1])), "MIDI long: the rest pattern " + (m2 && m2[1]) + " is not empty: " + (m2 ? await rowOf(m2[1]) : ""));
+  t(m2 && (await p.locator("table.pats tr").nth(5).textContent()).includes("→ " + m2[1]), "MIDI long: the first pattern chains to the rest (next pattern, 2.0)");
+  await p.locator(".midrow label", { hasText: "A step" }).locator("select").selectOption({ label: "1/4" }); await p.waitForTimeout(500);
+  t(m2 && /empty/i.test(await rowOf(m2[1])), "MIDI long: when all fits again, the rest pattern is emptied");
+  await p.locator(".midrow label", { hasText: "A step" }).locator("select").selectOption({ label: "1/16" }); await p.waitForTimeout(500);
+  const m3 = /is in pattern (P\d+)/.exec(await p.textContent(".patmsg"));
+  t(m3 && m2 && m3[1] === m2[1], "MIDI long: re-importing does not take another pattern");
+  await p.close();
+  // 2c. QA Web: removing from the set / clearing a groove is undone in place; a second song with the same name is said
+  p = await page("demo");
+  const n0 = await p.locator("ol.list li").count(), first = await p.locator("ol.list li .nm").first().textContent();
+  await p.locator("ol.list li").first().locator("button[aria-label='Remove from set']").click(); await p.waitForTimeout(200);
+  t(await p.locator("ol.list li").count() === n0 - 1 && /left the set/.test(await p.textContent(".undo")), "Set: removed, with an Undo");
+  await p.locator(".undo button").click(); await p.waitForTimeout(200);
+  t(await p.locator("ol.list li").count() === n0 && (await p.locator("ol.list li .nm").first().textContent()) === first, "Set: Undo puts it back in its place");
+  await p.locator("ol.list li").first().click(); await p.waitForTimeout(200);
+  const nm = await p.inputValue("#song input[maxlength=\"12\"]");
+  await p.locator("ol.list li").nth(1).click(); await p.waitForTimeout(200);
+  await p.fill("#song input[maxlength=\"12\"]", nm); await p.locator("#song input[maxlength=\"12\"]").dispatchEvent("change"); await p.waitForTimeout(200);
+  t(/Another song is also called/.test(await p.textContent("#song")), "Song: a name another song has is said, not refused");
+  await p.click('#tabs button[data-tab="grooves"]'); await p.waitForTimeout(300);
+  const gcard = p.locator("section.card").filter({ has: p.locator("h2", { hasText: "Groove 1" }) });
+  await gcard.locator("button.st").first().click(); await p.waitForTimeout(100);
+  const on0 = await gcard.locator("button.st:not(.v0)").count();
+  await gcard.locator("h2 button", { hasText: "Clear" }).click(); await p.waitForTimeout(200);
+  t(/cleared/.test(await gcard.locator(".undo").textContent()), "Groove: cleared, with an Undo");
+  await gcard.locator(".undo button").click(); await p.waitForTimeout(200);
+  t(await gcard.locator("button.st:not(.v0)").count() === on0, "Groove: Undo brings its steps back");
+  await p.close();
   // 3. Live recording: four notes on the beat after the count-in
   p = await page("demo");
   await p.click('#tabs button[data-tab="patterns"]'); await p.waitForTimeout(400);
