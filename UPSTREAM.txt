@@ -521,6 +521,14 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (2.0, the VIBE's GLO, Jim 2026-12-16) ui_draw.c draw_column: LNP_COL_HOOK(c, label, val, unit, vc) first, only
   where a port defines it (it reads each column as drawn); none by default, the FM-1's and the SMK's builds the same
   preprocessed source. draw_head: the battery and USB left out where a port sets LNP_NO_BATT (the VIBE has neither).
+- (2.0-A A5, the page's model for a port: lnp_view.h / lnp_view.c) ui_draw.c draw_column: LNP_VIEW_COL(c, label, val,
+  unit, vc, ratio) after LNP_COL_HOOK; draw_foot: LNP_VIEW_FOOT(ti, pn, ename) once the title is built (before its
+  cache check); draw_graph: LNP_VIEW_GRAPH() once it redraws (a list's rows start again). All empty unless a port
+  sets LNP_VIEW 1 (the VIBE): the FM-1's and the SMK's builds the same preprocessed source (checked with and without
+  LNP_TEST). The rows come from lnp_row (lnp_pages.c, LIVEnPERF's own), SOUNDS' and BROWSE's extras from there too.
+- (1.4.3, DevOps 2026-12-16: requests unanswered 2 s on the Pro and the Elite) STATS' new counters: editor.c ed_send
+  counts a reply ota_wire_send dropped (lnp_sx_drops); felucca.c fl_erase4k_quiet counts every erase and the longest
+  (lnp_er_n, lnp_er_max, us: fm1_ms stands still while the IRQs are off). Read only.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
@@ -557,6 +565,11 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   (73a615e)
 - fx.c dc_block / lowcut1, fm6_core.c (phase wraps, LFO, velocity), eng_phys.c: signed arithmetic without overflow
   or a shift of a negative (Felucca #265, 1.7.0); tests/lnp_signed_test.c. (01bc1c0)
+- fx.c fx_buses (LIVEnPERF's fix, 1.4.3; Jim on the FM-1 and the Pro, 2026-12-16, DevOps measured it on the delay's
+  LEVEL alone): a new delay time (the BPM moved, TIME, a song loaded) jumped the echo's read point from one sample to
+  the next, a glitch at every BPM step (SPACE's floor sends every track to the delay). The old read now fades out and
+  the new one in over 512 samples (~12 ms); nothing changes while the time stays (the golden renders the same).
+  tests/lnp_dly_test.c. Not reported upstream yet (SLOOP / Felucca have the same fx_buses).
 - Felucca #321 (TRIO retriggered in its release) and Felucca-Engines #4 (LOFI's tone multiply): already fixed in
   SLOOP 2.8.5 its own way; tests/lnp_upstream_test.c keeps them. (01bc1c0)
 - midi_uart.c um_drain / um_find: after a TRS ring overrun the input stayed deaf; it now finds the next message

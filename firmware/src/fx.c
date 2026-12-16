@@ -198,6 +198,12 @@ static uint32_t delay_samples(void)
     uint32_t s = dly_samples((uint32_t)song.g[G_DTIME]);
     return s < 16u ? 16u : s >= DLY_LEN ? DLY_LEN - 1u : s;
 }
+/* LIVEnPERF 2.0 (Jim on the FM-1 and the Pro, 2026-12-16: the BPM moved, the echoes glitched; DevOps measured it on
+ * the delay's LEVEL alone): a new delay time (the BPM, TIME, a song loaded) jumped the read point from one sample to
+ * the next. Now the old read fades out and the new one in over DLY_XF samples (~12 ms, no pitch glide); a time asked
+ * for during a fade waits for its end. Nothing changes while the time stays: the same samples, bit for bit */
+#define DLY_XF_LOG2 9u
+static uint32_t dly_cur, dly_old, dly_xf;               /* the read point, the one it leaves, samples of fade left */
 
 /* process the three buses for one block; sends in, wet out (stereo). The LFOs (chorus, reverb line)
  * are computed per block and ramped: no sine per sample */
@@ -206,6 +212,12 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
                      int32_t *wet_r, uint32_t n)
 {
     uint32_t i, k, dl = delay_samples();
+    if (dl != dly_cur && !dly_xf) {                     /* (LIVEnPERF 2.0: the read point fades to the new time) */
+        if (dly_cur)
+            dly_old = dly_cur, dly_xf = 1u << DLY_XF_LOG2;
+        dly_cur = dl;
+    }
+    dl = dly_cur;
     int32_t fb = song.g[G_DFDBK] * 230, col = 2000 + song.g[G_DCOLOR] * 240;
     if (thr_dly && fb < 89 * 230)                       /* ECHO THROW: FDBK at least 70 %, gliding with it (2.6) */
         fb += ((89 * 230 - fb) * thr_dly) >> 15;
@@ -242,6 +254,11 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         fx.cho_w++;
         /* delay with a low-passed feedback (in the middle) */
         x = dly_buf[(fx.dly_w - dl) & (DLY_LEN - 1u)];
+        if (dly_xf) {                                   /* (LIVEnPERF 2.0: the old read fading out) */
+            int32_t xo = dly_buf[(fx.dly_w - dly_old) & (DLY_LEN - 1u)];
+            dly_xf--;
+            x += ((xo - x) * (int32_t)dly_xf) >> DLY_XF_LOG2;
+        }
         fx.dly_lp += mulq15(x - fx.dly_lp, col);
         dly_buf[fx.dly_w & (DLY_LEN - 1u)] =
             (int16_t)clamp((dly_in[i] >> 1) + mulq15(fx.dly_lp, fb), -32768, 32767);

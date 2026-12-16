@@ -30,6 +30,7 @@ static void v_col_hook(unsigned int c, const char *lb, const char *val, const ch
 #define LNP_COL_HOOK(c, lb, val, un, vc) v_col_hook((c), (lb), (val), (un), (vc))   /* (the core's columns, for GLO) */
 #define LNP_BOARD_ID 2            /* INFO's board byte: the editor reads BK_GET in 192 B pieces (frames <= 256 B) */
 #define RING_PUBLISH() __atomic_thread_fence(__ATOMIC_RELEASE)   /* (A3) the two flows may run on two cores (Orange Pi) */
+#define LNP_VIEW 1                      /* (2.0-A A5) the page model, lnp_view (firmware/src/lnp_view.h) */
 #define LNP_GD_FM1 0                    /* (the FM-1's welcome GUIDE names FM-1 buttons: not on VIBE) */
 #include "../../host/lnp_host.c"
 #include "vibe.h"
@@ -290,6 +291,7 @@ static const char *const V_HELP[] = {
     "DATA PUSH", "SAVE (held: store the song)", "ENTER held", "FOCUS: DATA walks, ENTER presses", "PLAY  STOP  REC  OCT", "PLAY  STOP  REC(TAP)  OCT", "F1-F6", "the row on screen",
     "TOUCH", "rows, tabs, a track; the pick: up a level; SAVE's value: SAVE"};
 static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
+static int vu_event(const vibe_event *e);          /* (Port A, v_user.c) */
 static void v_event(const vibe_event *e)
 {
     if (e->type == VIBE_EV_BUTTON && e->id == VB_HOME) {
@@ -323,6 +325,8 @@ static void v_event(const vibe_event *e)
     }
     if (vg_event(e))
         return;                                   /* (GLO's INDEX: KNOB 1, DATA, Back) */
+    if (vu_event(e))
+        return;                                   /* (Port A) SEND TO's KNOB 2, WHERE */
     if (e->type == VIBE_EV_BUTTON && vs_fkey(e))
         return;
     if (e->type == VIBE_EV_BUTTON && (e->id == VB_MENU || e->id == VB_LEFT || e->id == VB_RIGHT)) {
@@ -511,6 +515,8 @@ static uint32_t v_held;                           /* PUNCH / DROP latched by a t
 #include "v_song.c"                               /* (2.0-B) SETLIST, SONGS, SONG */
 #include "v_glo.c"                                /* (2.0-B) GLO */
 #include "v_drum.c"                               /* (2.0-B) the drums, the grooves */
+#include "v_show.c"                               /* (Port A) SHOW's PICK and SETLIST, NOT SAVED */
+#include "v_user.c"                               /* (Port A) USER's NEW SOUND and SEND TO; the DRUM track on a sound page */
 /* the parallel ports (vibe/plan-ports-paralelo-es.txt): each brings its own file; until it is there, nothing */
 #if __has_include("v_io.c")
 #define V_HAS_IO 1
@@ -646,6 +652,10 @@ void vibe_on_draw(uint16_t *fb)
         vo_draw(), v_view = 8;                    /* (2.0-B) the native PUT ON */
     } else if (vn_on()) {
         vn_draw(), v_view = 9;                    /* (2.0-B) the native SOUNDS */
+    } else if (vw_on()) {
+        vw_draw(), v_view = 10;                   /* (Port A) PICK, SETLIST in SHOW, NOT SAVED */
+    } else if (vu_on()) {
+        vu_draw(), v_view = 11;                   /* (Port A) NEW SOUND, SEND TO, the DRUM track on a sound page */
     } else {
         v_blit_scaled(fb), v_view = 0;
         v_column();

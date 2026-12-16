@@ -35,7 +35,9 @@ const ACT = {
   'HOME(host)': () => btn(17), 'SAVE held': () => btn(B.DATA, 1.5), 'ENTER held': () => btn(B.ENTER, 1.5),
 };
 run(3.0);   // boot
-const PREFIX = (process.env.PREFIX || '').split(',').filter(Boolean);   // a scenario's start: these actions first (the census from there)
+const touch = (x, y) => { e.vibe_wasm_event(16, 0, 1, y * 512 + x, 0); run(0.06); e.vibe_wasm_event(16, 2, 0, y * 512 + x, 0); run(0.2); };
+const PREFIX = (process.env.PREFIX || '').split(',').filter(Boolean);   // ("T@x:y": a touch at x, y)
+for (const a of PREFIX) { const m = /^T@(\d+):(\d+)$/.exec(a); if (m) ACT[a] = () => touch(+m[1], +m[2]); }   // a scenario's start: these actions first (the census from there)
 for (const a of PREFIX) { if (!ACT[a]) throw new Error('no action ' + a); ACT[a](); }
 const view = () => { const v = e.lnp_vibe_view(); return [v & 255, v >>> 8]; };
 const head = () => (e.lnp_census_state ? e.lnp_census_state() : 0) >>> 0;   // (census_main.c: the overlays)
@@ -51,7 +53,8 @@ function png(file) {
 // snapshots: the whole linear memory (the stack pointer is back at its base between calls)
 const snap = () => Buffer.from(new Uint8Array(e.memory.buffer).slice());
 const restore = (m) => { new Uint8Array(e.memory.buffer).set(m); };
-const VIEWS = ['FM-1 picture', 'STAGE/SHOW', 'BROWSE', 'sound page', 'GLO', 'drums/GROOVES', 'SETLIST/SONG', 'NAME', 'PUT ON', 'SOUNDS'];
+const VIEWS = ['FM-1 picture', 'STAGE/SHOW', 'BROWSE', 'sound page', 'GLO', 'drums/GROOVES', 'SETLIST/SONG', 'NAME', 'PUT ON', 'SOUNDS',
+  'PICK/SETLIST/ASK', 'NEW/SEND TO/DR'];   // (livenperf.c v_view; the host's CONTROLS help shows as 0 with 'help')
 const SB = ['stage', 'show', 'show-list', 'pick', 'ask', 'guide', 'home', 'menu', 'put-on', 'user-sub', 'user-rename', 'lconf', 'drum', 'help', 'spk', 'sheet'];
 const STATE = (h) => SB.filter((_, i) => h >> i & 1).concat(h >>> 16 ? ['browse-g' + (h >>> 16)] : []).join(',');
 const found = new Map();      // key -> {view, page, path, head}
@@ -71,7 +74,7 @@ for (let d = 0; d < MAXD && frontier.length; d++) {
 }
 const rows = [...found.values()].sort((a, b) => a.page - b.page || a.view - b.view);
 const out = rows.map((r) => ({ page: r.page, title: PAGES[r.page] ? PAGES[r.page][0] : '?', fam: PAGES[r.page] ? PAGES[r.page][1] : '?', graph: PAGES[r.page] ? PAGES[r.page][3] : '?',
-  view: VIEWS[r.view] || r.view, state: STATE(r.st), from: [...PREFIX, ...r.path].join(' > ') || '(start)', shot: r.shot }));
+  view: VIEWS[r.view] || 'view ' + r.view, state: STATE(r.st), from: [...PREFIX, ...r.path].join(' > ') || '(start)', shot: r.shot }));
 fs.writeFileSync(`${outDir}/census.json`, JSON.stringify(out, null, 1));
 const seen = new Set(rows.map((r) => r.page));
 const never = PAGES.map((p, i) => [i, p]).filter(([i]) => !seen.has(i)).map(([i, p]) => `${i} ${p[0]} (${p[1]}, ${p[3]})`);
