@@ -2,9 +2,9 @@
 // Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf } from "./format.js?v=47747b0b";
-import { userLayout } from "./soundfile.js?v=47747b0b";
-import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=47747b0b";
+import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf } from "./format.js?v=15365c97";
+import { userLayout } from "./soundfile.js?v=15365c97";
+import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=15365c97";
 
 const PATS = 51;                        // (0.9) the pattern bank: read and sent with the songs (before them) when the unit has it
 // the objects of a layout's unit (1.4: songs in 41..47; before, 41..49)
@@ -13,6 +13,14 @@ const ANY_IDS = idsOf(SONG_LAY[2]);     // (every id either layout may have)
 const eq = (a, b) => a && b && a.length === b.length && a.every((x, i) => x === b[i]);
 
 // what the editor shows of an object (its decoded fields), to tell a change the person could see from one they could not
+// bit by bit: where mine differs from old (the person's change) mine, else theirs (the device's now); no old: theirs
+function merge3(old, mine, theirs) {
+  if (!theirs) return mine;
+  if (!old || !mine || old.length !== theirs.length || mine.length !== theirs.length) return theirs;
+  const out = Uint8Array.from(theirs);
+  for (let i = 0; i < out.length; i++) { const m = old[i] ^ mine[i]; if (m) out[i] = (theirs[i] & ~m) | (mine[i] & m); }
+  return out;
+}
 function shown(id, d, L) {
   const strip = (o) => JSON.stringify(o, (k, v) => (k === "raw" || k === "len" || k === "rsv" ? undefined : v));
   if (id === PATS) return d ? d.join(",") : "";
@@ -130,8 +138,17 @@ export class Store {
         catch (e) { if (e.key === "stale") e.key = "staleSend"; throw e; }   // (QA: it changed while sending, not reading)
         if (shown(id, d, this.lay) !== shown(id, this.devRaw.get(id) || null, this.lay)) continue;
         if (id === PATS) { this.devRaw.set(id, d); this.devCrc.set(id, it.crc); quiet.push(id); continue; }   // (the same bytes)
-        if (id === LNP.OBJ_SETLIST) { const so = decodeSetobj(d); this.setobj.raw = so.raw; this.setobj.set.rsv = so.set.rsv; }
-        else decodeBank(d, id - LNP.OBJ_SONG0, this.lay).forEach((x) => { this.songs[x.slot].raw = x.raw; });
+        // (QA Web QW-D1) a 3-way merge, bit by bit: what the person changed since the read (mine vs. as read) stays theirs,
+        // the rest is the device's now. Before, the device's raw replaced it all, and what lives only in raw (the Device
+        // tab's TAP, PUNCH, TIPS, KNOBS, < >, MODE, PADS, the remote's map) was lost, "Sent" all the same
+        const was = this.devRaw.get(id) || null;
+        if (id === LNP.OBJ_SETLIST) {
+          const so = decodeSetobj(d), old = was ? decodeSetobj(was).raw : null;
+          this.setobj.raw = merge3(old, this.setobj.raw, so.raw); this.setobj.set.rsv = so.set.rsv;
+        } else {
+          const olds = was ? decodeBank(was, id - LNP.OBJ_SONG0, this.lay) : [];
+          decodeBank(d, id - LNP.OBJ_SONG0, this.lay).forEach((x, j) => { const s = this.songs[x.slot]; s.raw = merge3(olds[j] && olds[j].raw, s.raw, x.raw); });
+        }
         this.devRaw.set(id, d); this.devCrc.set(id, it.crc); quiet.push(id);
         // (QA: the base follows the device, or its marks would count as a change of the person's)
         this.base.set(id, id === LNP.OBJ_SETLIST ? encodeSetobj(decodeSetobj(d)) : encodeBank(decodeBank(d, id - LNP.OBJ_SONG0, this.lay), this.lay));
