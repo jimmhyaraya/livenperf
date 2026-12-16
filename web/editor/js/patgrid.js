@@ -191,7 +191,7 @@ export function fromMidi(track, ppq, spb, maxSteps = MAX_STEPS, maxEv = 64, opt 
 export function findSound(track, ppq, dense = 2) {
   const bar = ppq * 4, cnt = new Map();
   for (const x of track.notes) { const k = Math.floor(x.t / bar); cnt.set(k, (cnt.get(k) || 0) + 1); }
-  const last = Math.max(...cnt.keys());
+  let last = 0; for (const k of cnt.keys()) if (k > last) last = k;   // (QW-D4: no spread, a track of 150 000 notes)
   let best = null, run = null;
   for (let k = 0; k <= last + 1; k++) {
     const ok = (cnt.get(k) || 0) >= dense, gap = !ok && run && (cnt.get(k + 1) || 0) >= dense && k - run.b === 1;

@@ -177,7 +177,7 @@ async function read(force, keep = false) {
   if (!dev || busy) return;
   if (!force && st.dirty && !confirm(T("confirmRead"))) return;
   await sq(soundClose1);
-  undo = null;
+  undo = null; glo = null;                                // (QW-D2: the Device tab reads the unit again too)
   busy = true; header(); sayK("reading"); progress(0);
   try {
     await st.read(dev.rq, progress, keep);
@@ -370,18 +370,25 @@ function soundOpen(s, k, fresh = false, t = null) {
     if (t == null) { const u = st.setobj.scn[s.slot].find((c) => c.used && c.snd.includes(k)); t = d.kind === 2 ? 3 : u ? u.snd.indexOf(k) : 0; }
     if (songToNp(s, st.info.pcount)) touched();          // (a song from before 0.6: its sounds to today's parameters, as the unit does)
     d.np = s.np || st.info.pcount;
+    let back = null;
     if (!fresh && mixOnly() && d.kind === 1 && s.slot !== "U") {   // (a USER opened in place holds its own values) (B3: the unit's real sound under the song's mix, not zeros)
       const r = await realSoundP(s, k);
-      if (r) { d.engine = r.engine; d.p = r.p; }
+      if (r) { back = { p: d.p.slice(), engine: d.engine, shown: r.engine }; d.engine = r.engine; d.p = r.p; }
     }
-    sed = { slot: s.slot, k, d, t, se: editorFor(), busy: true, snap: structuredClone(d) };
+    sed = { slot: s.slot, k, d, t, se: editorFor(), busy: true, snap: structuredClone(d), back };
     render(); inView("#sounds .sed");
     try { await sed.se.open(d, t, fresh); await soundMeta(); if (fresh) { if (d.kind === 1) d.name = cleanName(sed.names.list[d.preset] || "", 8); sed.snap = structuredClone(d); } }
     catch (e) { const x = sed; sed = null; if (fresh) Object.assign(d, blankSound(0), { kind: 0, name: "" }); try { await x.se.close(); } catch {} throw e; }
     sed.busy = false; say(""); render();
   });
 }
-async function soundClose1() { patStop(); if (!sed) return; const x = sed; sed = null; try { await x.se.close(); } catch (e) { console.error(e); } }   // (a lost device: nothing to put back)
+async function soundClose1() {
+  patStop(); if (!sed) return; const x = sed; sed = null;
+  // (QA Web QW-D3) what was shown only (the preset's values under the song's mix) goes back as the song had it: the song keeps
+  // only the mix, so its record does not change by opening and closing (units 1.1-1.4 store the rest, unused)
+  if (x.back) { for (let i = 0; i < x.d.p.length; i++) if (!songKeeps(i, x.d.p)) x.d.p[i] = x.back.p[i] ?? 0; if (x.d.engine === x.back.shown) x.d.engine = x.back.engine; }
+  try { await x.se.close(); } catch (e) { console.error(e); }
+}   // (a lost device: nothing to put back)
 // (1.1, Core 7a6c4b8 / 0f67c4e, Jim C) a song keeps of a sound of its own only its level and pan (the arp too on MODE PAT):
 // the rest is its preset's or USER sound's as they are now (lnp_parts.c lnp_song_prm). Units before 1.1 keep it all
 const AM_PAT = 15;
@@ -1011,7 +1018,7 @@ function patGrid(c) {
     if (!patMidiOff) patMidiOff = await PT.midiNotes((n) => { if (patRec === ps) ps.input(n); });
     render();
   };
-  const recEnd = (keep) => { if (!keep) save(ps.before || []); patStop(); ps.hist = []; render(); };
+  const recEnd = (keep) => { if (!keep) save(ps.before || []); patStop(); ps.hist = []; if (ps.msg === T("patRtOn")) ps.msg = ""; render(); };   // (QW-D7: "Recording…" not left after Done)
   // (2026-12-16, Jim: "record continuously") live: a bar of clicks, then each note played lands on the step its time
   // falls on (the pattern's RATE at the song's BPM), as long as it is held; one note a step (the newest wins); stops at
   // 128 steps or Done. Web MIDI notes, the computer's keys too (their own time)
@@ -1114,7 +1121,7 @@ function patGrid(c) {
         rest = " " + T("midRest", { p: pLabel(at), s: r2.g.len }) + (r2.cut ? " " + T("midRest2", { all: r.steps - r.g.len - r2.g.len }) : "");
       } else if (r2.g.notes.length) rest = " " + T("patBankFull");
     } else { if (m.restAt >= 0 && patNext(c.slot) === m.restAt) setPatNext(c.slot, -1); m.restAt = -1; }
-    const where = found && m.part === "auto" ? T("midFound", { a: found.fromBar, b: found.toBar, n: found.notes, s: found.quiet }) + " " : "";
+    const where = found && m.part === "auto" ? T(found.quiet ? "midFound" : "midFound0", { a: found.fromBar, b: found.toBar, n: found.notes, s: found.quiet }) + " " : "";
     ps.base = null; ps.msg = where + (r.cut ? T("midCut", { s: r.g.len, all: r.steps, n: maxEv }) + rest : ""); render();
   };
   const midOpen = async (f) => {
@@ -1124,7 +1131,7 @@ function patGrid(c) {
     ps.mid = { m, tr, step: STEPV.includes(c.rate) ? c.rate : "1/16", file: f.name, part: "auto", a: 1, b: 1, low: 0, long: 4, restAt: -1 };
     midApply();
   };
-  const midBars = (m) => Math.max(1, Math.ceil(Math.max(...m.m.tracks[m.tr].notes.map((x) => x.t + x.d)) / (m.m.ppq * 4)));
+  const midBars = (m) => Math.max(1, Math.ceil(m.m.tracks[m.tr].notes.reduce((a, x) => Math.max(a, x.t + x.d), 0) / (m.m.ppq * 4)));   // (QW-D4: no spread)
   const cols = ps.rec ? Math.min(PG.MAX_STEPS, Math.max(view.len, ps.cur + 1, 16)) : view.len;   // (recording: room after the end)
   const grid = h("div", { class: "pgrid", style: `grid-template-columns: 44px repeat(${cols}, var(--pc))`, onpointerdown: down },
     h("div", { class: "pl hd" }), Array.from({ length: cols }, (_, sx) => h("div", { class: "pn" + (sx % 4 === 0 ? " beat" : ""), "data-col": sx }, sx % 4 === 0 ? String(sx + 1) : "")),
@@ -1548,10 +1555,15 @@ function gloLoad(force) {
 }
 function gloLiveSet(d, v) {
   if (!dev || !glo || !glo.live) return;
+  const was = glo.live[d.id];
   glo.live[d.id] = GL.clampLive(d, v);
-  sq(async () => { glo.live[d.id] = await GL.writeLive(dev.rq, d, v); sayK("gloSaved", { what: d.label }, "ok"); render(); });
+  sq(async () => {
+    try { glo.live[d.id] = await GL.writeLive(dev.rq, d, v); sayK("gloSaved", { what: d.label }, "ok"); }
+    catch (e) { glo.live[d.id] = was; sayErr(e); }                 // (QW-D8: not taken, the field shows what the unit keeps)
+    render();
+  });
 }
-function gloS1Apply(what) {
+function gloS1Apply(what, key) {
   const s = glo && glo.s1;
   if (!s || !dev) return;
   sq(async () => {
@@ -1559,8 +1571,10 @@ function gloS1Apply(what) {
     // LIGHTS / LOWCUT / USB, PUT, one after the other; the panel and the song order go back as they came)
     try {
       const it = (await bkList(dev.rq)).find((x) => x.id === 1), now = await bkRead(dev.rq, it), d = GL.decodeSettings(now);
-      const out = GL.encodeSettings(now, { ...d, ...s.cur });
-      await bkWrite(dev.rq, 1, out); s.raw = out; s.base = { ...s.cur }; s.err = null; sayK("gloSaved", { what: what || T("gloLights") }, "ok");
+      // (QA Web QW-D2) only the field changed here; the others as the unit has them now (it may have changed them since)
+      const want = key ? { ...d, [key]: s.cur[key] } : { ...d, ...s.cur };
+      const out = GL.encodeSettings(now, want);
+      await bkWrite(dev.rq, 1, out); s.raw = out; s.cur = { ...want }; s.base = { ...want }; s.err = null; sayK("gloSaved", { what: what || T("gloLights") }, "ok");
     }
     catch (e) { s.cur = { ...s.base }; s.err = e.key === "invalid" ? T("gloS1Refused") : (e.message || String(e)); sayErr(e); }   // (Elite B13: said in the card too, the value back)
     render();
@@ -1583,12 +1597,12 @@ function velCard() {
   const rows = v.cur.map((r, i) => {
     const name = i === v.cur.length - 1 ? T("gloDrums") : names[i] || "E" + i;
     if (name === "-") return null;
-    const num = (k) => h("input", { type: "number", min: 1, max: 127, value: r[k], disabled: k === "max" && r.curve === 4, onchange: (e) => { r[k] = Math.max(1, Math.min(127, +e.target.value || 1)); render(); } });
+    const num = (k) => h("input", { type: "number", min: 1, max: 127, value: r[k], disabled: k === "max" && r.curve === 4, onchange: (e) => { r[k] = Math.max(1, Math.min(127, +e.target.value || 1)); if (r.min > r.max) { if (k === "min") r.max = r.min; else r.min = r.max; } render(); } });   // (QW-D13: MIN never above MAX)
     return h("tr", {}, h("td", {}, h("b", {}, name)), h("td", {}, sel(GL.VCURVE.map((c, k) => [k, c]), r.curve, (x) => { r.curve = x; render(); })),
       h("td", {}, num("min")), h("td", {}, num("max")));
   });
   return h("section", { class: "card" }, h("h2", {}, "KEY VELOCITY (GLO > VELO)"), h("p", { class: "note" }, T("gloVelOn")),
-    h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("gloEngine")), h("th", {}, "CURVE"), h("th", {}, "MIN / VALUE"), h("th", {}, "MAX"))), h("tbody", {}, rows)),
+    h("div", { class: "tablewrap dev" }, h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("gloEngine")), h("th", {}, "CURVE"), h("th", {}, "MIN / VALUE"), h("th", {}, "MAX"))), h("tbody", {}, rows))),
     h("p", {}, h("button", { class: dirty ? "primary" : "", disabled: !dirty, title: T("tipGloVelApply"), onclick: gloVelApply }, T("gloApply"))));
 }
 function deviceTab() {
@@ -1600,7 +1614,7 @@ function deviceTab() {
     const v = glo && glo.live ? glo.live[d.id] : null;
     if (v == null) return f(d.label, h("span", { class: "note" }, glo && glo.loading ? "…" : "—"));
     const input = d.names ? sel(d.names.map((n, i) => [i, n]), v, (x) => gloLiveSet(d, x))
-      : h("input", { type: "number", min: d.min, max: d.max, value: v, onchange: (e) => gloLiveSet(d, +e.target.value) });
+      : h("input", { type: "number", min: d.min, max: d.max, value: v, onchange: (e) => { if (e.target.value.trim() === "") { e.target.value = v; return; } gloLiveSet(d, +e.target.value); } });   // (QW-D11: emptied, nothing written)
     return f(d.label + (d.unit ? ` (${d.unit})` : ""), input);
   };
   const page = (p) => GL.LIVE.filter((d) => d.page === p).map(liveField);
@@ -1634,9 +1648,9 @@ function deviceTab() {
     h("section", { class: "card" }, h("h2", {}, T("gloLights")), h("p", { class: "note" }, T("gloLightsNote")),
       s1 ? h("div", { class: "grid" },
         // (Elite B13: the other values here are kept at once, so these too: written on each change, no Apply)
-        f("LIGHTS", sel(GL.LIGHTS.map((n, i) => [i, n]), s1.cur.lights, (v) => { s1.cur.lights = v; gloS1Apply("LIGHTS"); })),
-        f("LOWCUT", sel([[0, "OFF"], [1, "ON"]], s1.cur.lowcut, (v) => { s1.cur.lowcut = v; gloS1Apply("LOWCUT"); })),
-        f("USB", sel([[0, "MASTER"], [1, "FULL"]], s1.cur.usb, (v) => { s1.cur.usb = v; gloS1Apply("USB"); }), T("tipGloUsb")))
+        f("LIGHTS", sel(GL.LIGHTS.map((n, i) => [i, n]), s1.cur.lights, (v) => { s1.cur.lights = v; gloS1Apply("LIGHTS", "lights"); })),
+        f("LOWCUT", sel([[0, "OFF"], [1, "ON"]], s1.cur.lowcut, (v) => { s1.cur.lowcut = v; gloS1Apply("LOWCUT", "lowcut"); })),
+        f("USB", sel([[0, "MASTER"], [1, "FULL"]], s1.cur.usb, (v) => { s1.cur.usb = v; gloS1Apply("USB", "usb"); }), T("tipGloUsb")))
         : h("p", { class: "note" }, glo && glo.loading ? "…" : T("gloNoSettings")),
       s1 && s1.err ? h("p", { class: "banner warn" }, "⚠ " + s1.err) : null),
     h("section", { class: "card" }, h("h2", {}, T("gloSetTitle")), h("p", { class: "note" }, T("gloSetNote")),
@@ -1651,8 +1665,8 @@ function deviceTab() {
         smk ? bit("pads", "PADS", GL.PADS) : null) : h("p", { class: "note" }, T("gloNoSet"))),
     rem ? h("section", { class: "card" }, h("h2", {}, T("gloRemTitle")), h("p", { class: "note" }, T("gloRemNote")),
       clash.size ? h("p", { class: "banner err" }, "⚠ " + T("gloRemClash")) : null,
-      h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("gloRemCtl")), h("th", {}, T("code")), h("th", {}, T("gloRemCh")), h("th", {}, ""))),
-        h("tbody", {}, rem.map(remRow)))) : null,
+      h("div", { class: "tablewrap dev" }, h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("gloRemCtl")), h("th", {}, T("gloRemSends")), h("th", {}, T("gloRemCh")), h("th", {}, ""))),
+        h("tbody", {}, rem.map(remRow))))) : null,
     velCard(),
   ];
 }

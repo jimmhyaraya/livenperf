@@ -555,6 +555,20 @@ await t("a port's long replies in pieces (F0 7D 46 4C 7E seq last ... F7, VIBE 2
   assert.ok(lost && got == null, "a lone second piece is not taken as a reply");
 });
 
+await t("QW-D1: the set's raw-only settings (TAP, PUNCH) survive a send after the unit rewrote its set (a 3-way merge, bit by bit)", async () => {
+  const GL = await import("../js/glo.js");
+  const a = connect({ s3: 4, u2: true }), st = new Store();
+  await st.read(a.rq);
+  GL.setUnitBit(st.setobj.raw, "tap8", 1); GL.setUnitBit(st.setobj.raw, "punch", 3);
+  const o = a.dev.objs.get(40), b = Uint8Array.from(o); b[5] |= 1;              // (the unit meanwhile: SHOW on, a byte the editor does not show)
+  a.dev.objs.set(40, b);
+  const sent = await st.send(a.rq);
+  assert.ok(sent.includes(40));
+  const st2 = new Store(); await st2.read(a.rq);
+  const u = GL.decodeUnitBits(st2.setobj.raw);
+  assert.equal(u.tap8, 1); assert.equal(u.punch, 3); assert.equal(st2.setobj.raw[5] & 1, 1, "the unit's own bit kept");
+});
+
 await t("1.4.1 songs: 2 banks of 14 x 274 B (references and the mix) read, edited, sent; a 1.4 backup converted onto it; its backup kept from a 1.4 unit", async () => {
   const F = await import("../js/format.js"), B = await import("../js/backup.js"), P = await import("../js/proto.js");
   const a = connect({ s3: 4, u2: true }), st = new Store();
