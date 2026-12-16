@@ -487,6 +487,25 @@ int main(void)
             CHECK(k == 1 && sx_fw != sx_fr, "ed_service: another's frame -> left for ota_service, 1");
             ota_frame_done();
         }
+        {   /* (1.4.5, DevOps on the Pro: REAPER echoing the port) our own reply coming back is not answered: no ping-pong */
+            static const uint8_t PING[] = {ED_HDR0, ED_HDR1, ED_HDR2, ED_PING};
+            static const uint8_t BAD[] = {ED_HDR0, ED_HDR1, ED_HDR2, ED_BK_GET, 0, 1, 1, 1, 1, 1, 1, 0, 0};
+            uint8_t e[64];
+            uint32_t m, q;
+            for (q = 0; q < 2u; q++) {
+                ed_inject(q ? BAD : PING, q ? sizeof BAD : sizeof PING);
+                CHECK(rx_n > 6u && rx_last[4] == (q ? ED_BK_GET : ED_PING), "echo %u: the request answered (%u B)", q,
+                      (unsigned)rx_n);
+                m = rx_n - 2u;
+                memcpy(e, rx_last + 1, m);
+                ed_inject(e, m);
+                CHECK(rx_n == 0u, "echo %u: the reply coming back: not answered (%u B)", q, (unsigned)rx_n);
+                fm1_ms += 300u;
+                ed_inject(e, m);
+                CHECK(rx_n > 0u, "echo %u: the same frame 300 ms later: a request again, answered", q);
+                fm1_ms += 300u;
+            }
+        }
         {   /* a flash part fm1_flash_id.h does not know (DevOps P2): said at power-on and on a save of the set */
             uint8_t ok0 = flash_ok, sh = lnp_show;
             flash_ok = 0, lnp_show = 0;

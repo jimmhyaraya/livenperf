@@ -23,8 +23,8 @@ class Target:
     kind = "?"
     sim_time = False
 
-    def sysex(self, req, cmd=None, timeout=1.0):
-        """send one request, return the first reply to cmd (None: no reply within timeout)"""
+    def sysex(self, req, cmd=None, timeout=1.0, match=None):
+        """send one request, return the first reply to cmd that match(frame) accepts (None: no reply within timeout)"""
         raise NotImplementedError
 
     def midi(self, st, d1, d2):
@@ -57,7 +57,9 @@ class Target:
         data = bytearray()
         for off in range(0, it["len"], 256):
             c = min(256, it["len"] - off)
-            f = self.sysex(P.bk_get_req(it["id"], off, c), P.BK_GET, timeout=2.0)
+            # (1.4.5, DevOps: a DAW echoing the port) only the reply to this object and offset, not an echo's
+            f = self.sysex(P.bk_get_req(it["id"], off, c), P.BK_GET, timeout=2.0,
+                           match=lambda g, o=off: P.parse_bk_get(g)[0] == it["id"] and P.parse_bk_get(g)[2] == o)
             if not f:
                 raise TargetError("BK_GET %d: no reply" % it["id"])
             _, rc, _, d = P.parse_bk_get(f)
@@ -119,11 +121,11 @@ class EmuTarget(Target):
             raise TargetError(r.get("err", "bridge error"))
         return r
 
-    def sysex(self, req, cmd=None, timeout=1.0):
+    def sysex(self, req, cmd=None, timeout=1.0, match=None):
         r = self._call({"op": "sysex", "data": list(req)})
         self.wait(20)
         for f in r["out"]:
-            if cmd is None or P.is_reply(f, cmd):
+            if (cmd is None or P.is_reply(f, cmd)) and (match is None or match(bytes(f))):
                 return bytes(f)
         return None
 
@@ -175,7 +177,7 @@ class FM1Target(Target):
         for _ in self.inp.iter_pending():
             pass
 
-    def sysex(self, req, cmd=None, timeout=1.0):
+    def sysex(self, req, cmd=None, timeout=1.0, match=None):
         for _ in self.inp.iter_pending():
             pass
         self.out.send(self.mido.Message("sysex", data=list(req[1:-1])))
@@ -188,7 +190,7 @@ class FM1Target(Target):
             if m.type != "sysex":
                 continue
             f = bytes([0xF0] + list(m.data) + [0xF7])
-            if cmd is None or P.is_reply(f, cmd):
+            if (cmd is None or P.is_reply(f, cmd)) and (match is None or match(f)):
                 return f
         return None
 
