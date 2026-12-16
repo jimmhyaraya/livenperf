@@ -461,7 +461,7 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 }
 #define lnp_on_rmt_msg lnp_rmt_msg1
 #endif
-static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
+static int lnp_rmt_msg0(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
     uint32_t code, v, i, r;
     if (st == 0xC0u)                                      /* (a Program Change not the PEDAL channel's: nothing, as */
@@ -546,6 +546,26 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
         lnp_rdv[i - LNP_RC_FLT] = (uint8_t)(0x80u | v);
     }
     return 1;
+}
+/* (1.4.4, QA fuzz seed 1019) a note the remote takes now (LEARN, a mapping made while it sounded): what a note-on of that
+ * channel and note started as music before ends here, its note-off being the remote's now (seq.c midi_sel_again's way) */
+static void lnp_rmt_mus_off(uint32_t ch, uint32_t n)
+{
+    uint32_t w = midi_sel_get(ch, n), q = (n >> 5) & 3u, b = 1u << (n & 31u);
+    track_t *o = w ? &trk[(w - 1u) % NTRK] : midi_own(ch);
+    if (w)
+        midi_sel_set(ch, n, 0);
+    if (!o || !(mi_trk_held[trk_index(o) % NTRK][q] & b))
+        return;
+    mi_trk_held[trk_index(o) % NTRK][q] &= ~b;
+    input_off(o, n);
+}
+static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
+{
+    int r = lnp_rmt_msg0(st, ch, d1, d2);
+    if (r && st == 0x90u && d2)
+        lnp_rmt_mus_off(ch, d1);
+    return r;
 }
 #if LNP_TEST
 #undef lnp_on_rmt_msg
