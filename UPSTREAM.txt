@@ -504,6 +504,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (2.0, Jim 2026-12-16: the SMK-37 as a MIDI controller, lnp_ctl.c, the SMK build only) seq.c keyboard_block: its
   first, lnp_ctl_keys (the keys and the pads out as MIDI, nothing played); audio.c audio_gate: silent while on
   (LNP_CTL_ON); editor.c ed_service: the frames F0 7D 4C 50 (the receiver's lights and text) to lnp_ctl_frame first.
+- (2.0, the VIBE port: Port Developer's A3) core.h: RING_PUBLISH only if the port has not defined its own (a barrier
+  on a multicore ARM); the FM-1 and the SMK unchanged.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
