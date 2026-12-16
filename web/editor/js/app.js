@@ -1671,7 +1671,9 @@ async function writeUsers(recs2, okKey, vars) {
   try {
     if (users.lay.unsure) {                                  // (1.4: every bank empty, the layout found by writing one)
       const lay = await BK.userLayoutOf(dev.rq, await bkList(dev.rq));
-      users.lay = lay; users.raw = lay.ids.map(() => new Uint8Array(0));
+      const its = await bkList(dev.rq);                      // (finding the layout wrote a bank: what is there now is the base)
+      users.lay = lay; users.raw = [];
+      for (const id of lay.ids) { const it = its.find((x) => x.id === id); users.raw.push(it && it.len ? await bkRead(dev.rq, it) : new Uint8Array(0)); }
     }
     const { ids, per } = users.lay;
     for (let b = 0; b < ids.length; b++) {
