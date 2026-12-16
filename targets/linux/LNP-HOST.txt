@@ -1,0 +1,75 @@
+lnp-host: LIVEnPERF on Linux without the VIBE host
+=================================================
+
+lnp-host runs LIVEnPERF as a native Linux program on an Orange Pi Zero 2W or a Linux PC. It does not need the VIBE
+host. The firmware is the VIBE target's C code (targets/vibe/livenperf/livenperf.c), unchanged, linked with the
+glue of the VIBE FM SDK (Apache-2.0, see targets/vibe/third-party). targets/linux/lnp_linux.c is the host. Built
+with the VIBE FM SDK.
+
+How it works
+------------
+In a native build, the SDK asks the host for three functions, which lnp_linux.c provides:
+  vibe_host_log, vibe_host_request (3 = restart: lnp-host exits with code 75 and the service starts it again),
+  vibe_host_store (ops 0-5: the firmware's files, 6-12: media, 13-18: answered "not here", so the SDK uses its
+  defaults).
+The host drives the firmware through the SDK's own functions, the ones a .wasm exports:
+  vibe_wasm_init, then vibe_wasm_audio in the audio thread, and vibe_wasm_event, vibe_wasm_sysex_in and
+  vibe_wasm_draw in the control thread (the main thread), which also drains the firmware's MIDI out queue.
+
+Threads
+  audio    SCHED_FIFO 70 when allowed. ALSA, 16-bit stereo, 48 kHz, period 128, 2 periods (5.3 ms of buffer).
+  control  MIDI in (ALSA sequencer: every hardware port both ways, new ones on hotplug), touch (evdev), the window,
+           a picture every 15 ms (only changed rows reach an SPI display), MIDI and SysEx out, media events.
+  --cpu N  puts both threads on one core. On the FM-1 the audio is an interrupt: it stops the main loop and never
+           runs beside it. The core's shared state (rings published with a compiler barrier only, voices, LEDs)
+           assumes that. ThreadSanitizer, with the two threads free on several cores, reports races in that state
+           (ui.c apply_preset_to, ui_input.c ui_leds/midi_entry, project.c audio_quiet, lnp_seq.c, voice.c ...).
+           On one core, with the audio at real-time priority, the firmware runs as on the FM-1. Use --cpu on the
+           device until the core is made safe for parallel flows (the VIBE host runs the two flows in parallel too).
+
+Files
+  --data DIR (./lnp-data):  store/<id>/ = the firmware's files (flash.bin: its 1 MiB flash image).
+                            media/ = the "card" media source (writes go to media/VIBE FM/<id>/).
+  Every write goes to a temporary file, then fsync, then rename, then fsync of the folder. A power cut leaves the
+  old file or the new one, never half of one. USB sticks mounted under /media or /run/media show up as sources
+  "usb-<name>" (checked every second; VIBE_EV_MEDIA tells the firmware).
+
+Controls
+  MIDI      everything reaches the firmware as MIDI (VIBE_EV_MIDI), and SysEx as VIBE_EV_SYSEX. LIVEnPERF's own
+            remote (LEARN, CC 116-119), the SMK-37 controller bridge (HELLO, lights by SysEx) and the editor need
+            nothing more.
+  --map F   optional: turns a controller's CC or notes into VIBE buttons and encoders. One line each:
+              cc <channel 1-16> <cc> enc <E1|E2|E3|E4|A|B|DATA>     relative: 1..63 right, 65..127 left
+              cc <channel> <cc> btn <NAME>                          >= 64 pressed
+              note <channel> <note> btn <NAME>
+            NAME: F1-F6 K1-K6 RETURN HOME SHIFT ENTER DATA_PUSH PLAY STOP REC OCT_DOWN OCT_UP LEFT MENU RIGHT.
+            A mapped message does not reach the firmware as MIDI.
+  --window  (a PC, SDL) the picture in a window. The mouse is the touch screen, and the keyboard plays the VIBE's
+            controls: F1-F6, 1-6 = K1-K6, Esc = RETURN (LIVEnPERF's HOME; hold it 3 s for SHOW), Home = HOME,
+            Enter = DATA push, Space = PLAY, End = STOP, Insert = REC, - / = = OCT, Shift, arrows LEFT/RIGHT, M = MENU.
+            Encoders: q/a E1, w/s E2, e/d E3, r/f E4, u/j A, i/k B, Up/Down DATA.
+  --touch /dev/input/eventN   the display's touch panel (FT6336U, edt-ft5x06), scaled to 480 x 320
+            (--touch-swap, --touch-inv-x, --touch-inv-y for a rotated panel).
+  --fb /dev/fbN               the display (RGB565, 480 x 320 or more), e.g. the kernel's panel-mipi-dbi for the
+                              ST7796S.
+
+Build
+  Generators first (as in .github/workflows/vibe.yml), then
+    VIBE_SDK=<vibe-fm-sdk checkout> sh tools/build_linux.sh                       PC: ALSA and SDL when installed
+    CC=<aarch64 compiler> ALSA=0 SDL=0 ... sh tools/build_linux.sh                ARM64 without libraries (tests)
+    SAN=thread OUT=build/linux-tsan ... sh tools/build_linux.sh                   ThreadSanitizer
+  Debian/Ubuntu packages: libasound2-dev, libsdl2-dev (optional).
+
+Run
+  PC:          build/linux/lnp-host --window --audio default
+  Orange Pi:   lnp-host --audio plughw:<card> --fb /dev/fb0 --touch /dev/input/event0 --cpu 3 --data /data
+  Test:        lnp-host --audio none --fast --seconds 9 --script F --shot out.ppm --wav out.wav
+               (a script line is "<ms of audio> <what> ...": midi 90 3c 64 | sysex f0 .. f7 | btn RETURN 1 |
+               enc DATA 1 | touch 440 300 | shot file.ppm | save | quit)
+  Smoke test:  sh targets/linux/tests/smoke.sh [binary] [qemu-aarch64-static]
+
+Tested (16-dic-2026, no hardware)
+  x86-64 with gcc: smoke PASSED. ARM64 (zig cc, aarch64-linux-musl, static) under qemu-aarch64: smoke PASSED, and
+  the three pictures are identical byte for byte to x86. A block of 128 takes 0.009 ms on average on a PC, against
+  a budget of 2.667 ms. The ALSA playback path ran on alsa-lib's "null" device. Not tested yet: a real sound card, the
+  ALSA sequencer (no /dev/snd in the build container), the framebuffer and touch (they need the Orange Pi).

@@ -1,0 +1,1226 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * lnp-host: LIVEnPERF's own Linux host (an Orange Pi Zero 2W, a Linux PC). Copyright (C) 2026 jimmhy araya.
+ *
+ * Runs a firmware written with the VIBE FM SDK (Apache-2.0, targets/vibe/third-party) as a native program, without
+ * Sven's host: the firmware's C (targets/vibe/livenperf/livenperf.c, unchanged) and the SDK's own glue
+ * (sdk/src/vibe_sdk.c, vibe_font.c) are linked in, and this file is the rest. "Built with the VIBE FM SDK".
+ *
+ * What the SDK asks of a native host (vibe_sdk.c: "native builds (device runtime, tests) provide these"):
+ *   vibe_host_log, vibe_host_request, vibe_host_store (ops 0-18: files, media, device, scale)
+ * and what a host does with the firmware (the vibe_wasm_* functions, the same ones a .wasm exports):
+ *   vibe_wasm_init once; vibe_wasm_audio from the audio flow; vibe_wasm_event / vibe_wasm_sysex_in / vibe_wasm_draw
+ *   from the firmware's other flow (VIBE_PARALLEL_AUDIO: two flows); the MIDI out queue drained by the host.
+ *
+ * Threads: audio (SCHED_FIFO if allowed) = vibe_wasm_audio only; control (main) = MIDI in, touch, keys, drawing,
+ * MIDI out, media events. Backends chosen when compiling: LNP_ALSA (audio + MIDI by the ALSA sequencer), LNP_SDL
+ * (a window on a PC: picture, mouse = touch, keyboard = the VIBE's controls); always present: the Linux framebuffer
+ * (/dev/fbN, RGB565: the SPI display through the kernel's panel-mipi-dbi), evdev touch, and a null audio device
+ * (real-time pacing or as fast as possible, to a WAV file) for tests without hardware. */
+#define _GNU_SOURCE
+#include <stdio.h>
+#include <stdarg.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <dirent.h>
+#include <signal.h>
+#include <time.h>
+#include <math.h>
+#include <poll.h>
+#include <pthread.h>
+#include <sched.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <sys/ioctl.h>
+#include <linux/fb.h>
+#include <linux/input.h>
+#include "vibe.h"
+#if LNP_ALSA
+#include <alsa/asoundlib.h>
+#endif
+#if LNP_SDL
+#include <SDL2/SDL.h>
+#endif
+
+/* ---- the SDK's host functions (vibe_sdk.c section 4) ---- */
+int vibe_sdk_version(void);
+void vibe_wasm_init(float sr);
+int vibe_wasm_flows(void);
+void vibe_wasm_event(int type, int id, int down, float value, int midi);
+float *vibe_wasm_io(void);
+void vibe_wasm_audio(int frames, int has_input);
+uint16_t *vibe_wasm_draw(void);
+void *vibe_wasm_midi_out(void);
+void *vibe_wasm_time(void);
+uint8_t *vibe_wasm_sysex_buf(void);
+void vibe_wasm_sysex_in(int n);
+typedef struct { uint16_t frame; uint8_t st, d1, d2, len; } h_midi_msg;      /* (vibe_sdk.c: the MIDI out queue) */
+typedef struct { volatile uint32_t w, r, dropped, sysex_len; h_midi_msg q[256]; uint8_t sysex[256]; } h_mout;
+typedef struct { uint32_t heard_lo, heard_hi, latency_out, latency_in, flags, pad[3]; } h_time;
+
+/* ---- options ---- */
+static struct {
+    const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map;
+    int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu;
+} opt = { "./lnp-data", "livenperf", "default", 0, 0, 0, 0, 0, 0, 48000, 128, 2, 0, 0, 1, 1, 0, 0, 0, 0, -1 };
+
+static volatile sig_atomic_t quit;
+static int exit_code;
+static void on_sig(int s) { (void)s; quit = 1; }
+static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
+static void hlog(const char *f, ...) __attribute__((format(printf, 1, 2)));
+static void hlog(const char *f, ...)
+{
+    va_list a;
+    va_start(a, f);
+    fputs("lnp-host: ", stderr);
+    vfprintf(stderr, f, a);
+    fputc('\n', stderr);
+    va_end(a);
+}
+
+/* ================================================================ files: vibe_host_store ========================= */
+static char store_dir[1024];
+static int mkdirs(const char *path, int last_too)        /* every folder of path (not its last part unless last_too) */
+{
+    char b[1200];
+    size_t i, n = strlen(path);
+    if (n >= sizeof b)
+        return -1;
+    memcpy(b, path, n + 1);
+    for (i = 1; i <= n; i++)
+        if (b[i] == '/' || (i == n && last_too)) {
+            char c = b[i];
+            b[i] = 0;
+            if (mkdir(b, 0755) && errno != EEXIST)
+                return -1;
+            b[i] = c;
+        }
+    return 0;
+}
+/* a write that a power cut cannot half-do: a temporary file, fsync, rename over the old one, fsync the folder */
+static int write_atomic(const char *path, const void *d, int n)
+{
+    char tmp[1200], dir[1200];
+    int fd, ok;
+    char *sl;
+    if (snprintf(tmp, sizeof tmp, "%s.tmp~", path) >= (int)sizeof tmp)
+        return -1;
+    fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd < 0)
+        return -1;
+    ok = n == 0 || write(fd, d, (size_t)n) == n;
+    ok = ok && fsync(fd) == 0;
+    close(fd);
+    if (!ok || rename(tmp, path)) {
+        unlink(tmp);
+        return -1;
+    }
+    snprintf(dir, sizeof dir, "%s", path);
+    sl = strrchr(dir, '/');
+    if (sl) {
+        *sl = 0;
+        fd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        if (fd >= 0)
+            fsync(fd), close(fd);
+    }
+    return 0;
+}
+static int store_path(char *out, size_t max, const char *name, int len)
+{
+    int i;
+    if (len < 1 || len > 127)
+        return -1;
+    for (i = 0; i < len; i++)                     /* (vibe_sdk.c checked it; checked again: never leave the folder) */
+        if (!((name[i] >= 'a' && name[i] <= 'z') || (name[i] >= '0' && name[i] <= '9') || name[i] == '.' || name[i] == '_' ||
+              name[i] == '-' || name[i] == '/') || (name[i] == '.' && (i == 0 || name[i - 1] == '/')))
+            return -1;
+    return snprintf(out, max, "%s/%.*s", store_dir, len, name) < (int)max ? 0 : -1;
+}
+static long file_size(const char *p)
+{
+    struct stat st;
+    return stat(p, &st) == 0 && S_ISREG(st.st_mode) ? (long)st.st_size : -1;
+}
+static int read_at(const char *p, long off, void *d, int n)
+{
+    int fd = open(p, O_RDONLY | O_CLOEXEC), r;
+    if (fd < 0)
+        return -1;
+    r = (int)pread(fd, d, (size_t)n, off);
+    close(fd);
+    return r < 0 ? -1 : r;
+}
+static int list_rec(const char *base, const char *rel, char *out, int max, int *at)
+{
+    char p[1200];
+    DIR *d;
+    struct dirent *e;
+    snprintf(p, sizeof p, "%s%s%s", base, *rel ? "/" : "", rel);
+    d = opendir(p);
+    if (!d)
+        return 0;
+    while ((e = readdir(d))) {
+        char r[400], f[1600];
+        struct stat st;
+        if (e->d_name[0] == '.')
+            continue;
+        snprintf(r, sizeof r, "%s%s%s", rel, *rel ? "/" : "", e->d_name);
+        snprintf(f, sizeof f, "%s/%s", base, r);
+        if (lstat(f, &st))
+            continue;
+        if (S_ISDIR(st.st_mode))
+            list_rec(base, r, out, max, at);
+        else if (S_ISREG(st.st_mode) && !strstr(e->d_name, ".tmp~")) {
+            int l = (int)strlen(r);
+            if (*at + l + 1 > max)
+                continue;                          /* (whole names only) */
+            memcpy(out + *at, r, (size_t)l);
+            out[*at + l] = '\n';
+            *at += l + 1;
+        }
+    }
+    closedir(d);
+    return 0;
+}
+
+/* ---- media (ops 6-12): sources = the data folder's "media" (writes go there) and USB sticks mounted under /media ---- */
+#define MSRC_MAX 8
+typedef struct { char key[48], label[64], root[512]; char flags[4]; } msrc;
+static msrc msrcs[MSRC_MAX];
+static int nmsrc, media_asked;
+static uint32_t media_sig;
+static uint32_t scan_sources(msrc *s, int *n)
+{
+    static const char *roots[] = { "/media", "/run/media" };
+    uint32_t sig = 2166136261u;
+    unsigned i;
+    *n = 0;
+    snprintf(s[0].key, sizeof s[0].key, "card");
+    snprintf(s[0].label, sizeof s[0].label, "CARD");
+    snprintf(s[0].root, sizeof s[0].root, "%s/media", opt.data);
+    snprintf(s[0].flags, sizeof s[0].flags, "w");
+    *n = 1;
+    for (i = 0; i < 2; i++) {
+        DIR *d = opendir(roots[i]);
+        struct dirent *e;
+        if (!d)
+            continue;
+        while ((e = readdir(d)) && *n < MSRC_MAX) {
+            char p[600];
+            struct stat st, up;
+            const char *c;
+            int ok = 1;
+            if (e->d_name[0] == '.')
+                continue;
+            snprintf(p, sizeof p, "%s/%s", roots[i], e->d_name);
+            if (stat(p, &st) || !S_ISDIR(st.st_mode) || stat(roots[i], &up) || st.st_dev == up.st_dev)
+                continue;                          /* (a mount point only: a stick, not an empty folder) */
+            for (c = e->d_name; *c; c++)
+                if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == '_' || *c == '-'))
+                    ok = 0;
+            if (!ok || strlen(e->d_name) > 40)
+                continue;
+            snprintf(s[*n].key, sizeof s[*n].key, "usb-%s", e->d_name);
+            snprintf(s[*n].label, sizeof s[*n].label, "%s", e->d_name);
+            snprintf(s[*n].root, sizeof s[*n].root, "%s", p);
+            snprintf(s[*n].flags, sizeof s[*n].flags, "u");
+            (*n)++;
+        }
+        closedir(d);
+    }
+    for (i = 0; i < (unsigned)*n; i++) {
+        const char *k = s[i].key;
+        while (*k)
+            sig = (sig ^ (uint8_t)*k++) * 16777619u;
+    }
+    return sig;
+}
+static int media_resolve(const char *path, int len, char *out, size_t max)   /* "<key>/<parts>" -> a real path */
+{
+    int i, k;
+    char p[1100];
+    if (len < 1 || len > 1023)
+        return -1;
+    memcpy(p, path, (size_t)len);
+    p[len] = 0;
+    for (i = 0; p[i] && p[i] != '/'; i++) {}
+    for (k = 0; k < nmsrc; k++)
+        if ((int)strlen(msrcs[k].key) == i && !strncmp(p, msrcs[k].key, (size_t)i))
+            break;
+    if (k == nmsrc)
+        return -1;
+    if (strstr(p, "/../") || strstr(p, "/./") || strstr(p, "\\") || (i < len && (!strcmp(p + len - 3, "/..") || !strcmp(p + len - 2, "/."))))
+        return -1;
+    return snprintf(out, max, "%s%s", msrcs[k].root, p + i) < (int)max ? 0 : -1;
+}
+static int cmp_ent(const void *a, const void *b)
+{
+    const char *x = *(const char *const *)a, *y = *(const char *const *)b;
+    if (x[0] != y[0])
+        return x[0] == 'd' ? -1 : 1;              /* (folders first) */
+    return strcmp(x + 1, y + 1);
+}
+static int media_list(const char *dir, int skip, char *out, int max)
+{
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    char **v = 0;
+    int n = 0, cap = 0, i, at = 0;
+    if (!d)
+        return -1;
+    while ((e = readdir(d))) {
+        char f[2048];
+        struct stat st;
+        if (e->d_name[0] == '.')
+            continue;
+        snprintf(f, sizeof f, "%s/%s", dir, e->d_name);
+        if (lstat(f, &st) || !(S_ISDIR(st.st_mode) || S_ISREG(st.st_mode)) || strstr(e->d_name, ".part~"))
+            continue;                              /* (links and half-written files are left out) */
+        if (n == cap) {
+            char **nv = realloc(v, sizeof *v * (size_t)(cap = cap ? cap * 2 : 64));
+            if (!nv)
+                break;
+            v = nv;
+        }
+        v[n] = malloc(strlen(e->d_name) + 32);
+        if (!v[n])
+            break;
+        if (S_ISDIR(st.st_mode))
+            sprintf(v[n], "d%s\t", e->d_name);
+        else
+            sprintf(v[n], "f%s\t%lld", e->d_name, (long long)st.st_size);
+        n++;
+    }
+    closedir(d);
+    qsort(v, (size_t)n, sizeof *v, cmp_ent);
+    for (i = skip; i < n; i++) {
+        char line[600], *tab = strchr(v[i] + 1, '\t');
+        int l;
+        *tab = 0;
+        l = snprintf(line, sizeof line, "%c\t%s\t%s\n", v[i][0], tab + 1, v[i] + 1);
+        if (l >= (int)sizeof line || at + l > max)
+            break;
+        memcpy(out + at, line, (size_t)l);
+        at += l;
+    }
+    for (i = 0; i < n; i++)
+        free(v[i]);
+    free(v);
+    return at;
+}
+#define MH_MAX 8
+static struct { int fd; char tmp[1200], fin[1200]; } mh[MH_MAX + 1];
+static volatile int media_written[MH_MAX + 1];           /* 1 kept, -1 failed: VIBE_EV_MEDIA from the control flow */
+
+int vibe_host_store(int op, const char *name, int len, void *data, int n)
+{
+    char p[1200];
+    long sz;
+    switch (op) {
+    case 0:                                          /* read */
+        if (store_path(p, sizeof p, name, len) || (sz = file_size(p)) < 0)
+            return -1;
+        return read_at(p, 0, data, n < sz ? n : (int)sz);
+    case 1:                                          /* write */
+        if (store_path(p, sizeof p, name, len) || mkdirs(p, 0) || write_atomic(p, data, n))
+            return -1;
+        return 0;
+    case 2:                                          /* size */
+        return store_path(p, sizeof p, name, len) ? -1 : (int)file_size(p);
+    case 3:                                          /* delete */
+        return store_path(p, sizeof p, name, len) || unlink(p) ? -1 : 0;
+    case 4: {                                        /* list: full names, one per line */
+        int at = 0;
+        list_rec(store_dir, "", data, n, &at);
+        return at;
+    }
+    case 5: {                                        /* read at: the offset in the data's first 4 bytes */
+        const uint8_t *b = data;
+        long off = (long)((uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24);
+        if (store_path(p, sizeof p, name, len) || file_size(p) < 0)
+            return -1;
+        return read_at(p, off, data, n);
+    }
+    case 6: {                                        /* media sources */
+        int k, at = 0;
+        media_asked = 1;
+        for (k = 0; k < nmsrc; k++) {
+            char line[200];
+            int l = snprintf(line, sizeof line, "%s\t%s\t%s\n", msrcs[k].key, msrcs[k].flags, msrcs[k].label);
+            if (at + l > n)
+                break;
+            memcpy((char *)data + at, line, (size_t)l);
+            at += l;
+        }
+        return at;
+    }
+    case 7: {                                        /* list a folder: the skip in the first 4 bytes */
+        const uint8_t *b = data;
+        int skip = (int)((uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24);
+        return media_resolve(name, len, p, sizeof p) ? -1 : media_list(p, skip, data, n);
+    }
+    case 8: {                                        /* stat: bytes, mtime */
+        struct stat st;
+        uint64_t *t = data;
+        if (media_resolve(name, len, p, sizeof p) || stat(p, &st))
+            return -1;
+        if (n >= 16)
+            t[0] = (uint64_t)st.st_size, t[1] = (uint64_t)st.st_mtime;
+        return S_ISDIR(st.st_mode) ? 2 : S_ISREG(st.st_mode) ? 1 : -1;
+    }
+    case 9: {                                        /* read: the offset in the first 8 bytes */
+        const uint8_t *b = data;
+        uint64_t off = 0;
+        int i;
+        for (i = 0; i < 8; i++)
+            off |= (uint64_t)b[i] << (8 * i);
+        if (media_resolve(name, len, p, sizeof p) || file_size(p) < 0)
+            return -1;
+        return read_at(p, (long)off, data, n);
+    }
+    case 10: {                                       /* create in "VIBE FM/<id>/" on the writing source */
+        char dir[1200], wish[300];
+        int h, k;
+        if (len < 1 || len > 255 || memchr(name, '/', (size_t)len) || name[0] == '.')
+            return -1;
+        for (h = 1; h <= MH_MAX && mh[h].fd > 0; h++) {}
+        if (h > MH_MAX)
+            return -1;
+        snprintf(wish, sizeof wish, "%.*s", len, name);
+        snprintf(dir, sizeof dir, "%s/VIBE FM/%s", msrcs[0].root, opt.id);
+        if (mkdirs(dir, 1))
+            return -1;
+        for (k = 1; k < 1000; k++) {
+            const char *dot = strrchr(wish, '.');
+            if (k == 1)
+                snprintf(mh[h].fin, sizeof mh[h].fin, "%s/%s", dir, wish);
+            else if (dot)
+                snprintf(mh[h].fin, sizeof mh[h].fin, "%s/%.*s (%d)%s", dir, (int)(dot - wish), wish, k, dot);
+            else
+                snprintf(mh[h].fin, sizeof mh[h].fin, "%s/%s (%d)", dir, wish, k);
+            if (access(mh[h].fin, F_OK))
+                break;
+        }
+        snprintf(mh[h].tmp, sizeof mh[h].tmp, "%s.part~", mh[h].fin);
+        mh[h].fd = open(mh[h].tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+        if (mh[h].fd < 0) {
+            mh[h].fd = 0;
+            return -1;
+        }
+        snprintf(data, (size_t)n, "card%s", mh[h].fin + strlen(msrcs[0].root));
+        return h;
+    }
+    case 11:                                         /* append */
+        if (len < 1 || len > MH_MAX || mh[len].fd <= 0)
+            return -1;
+        return n == 0 || write(mh[len].fd, data, (size_t)n) == n ? 0 : -1;
+    case 12: {                                       /* close: keep or throw away */
+        int ok;
+        if (len < 1 || len > MH_MAX || mh[len].fd <= 0)
+            return -1;
+        ok = fsync(mh[len].fd) == 0;
+        close(mh[len].fd);
+        mh[len].fd = 0;
+        if (n && ok && !rename(mh[len].tmp, mh[len].fin))
+            media_written[len] = 1;
+        else {
+            unlink(mh[len].tmp);
+            media_written[len] = n ? -1 : 0;
+        }
+        return 0;
+    }
+    case 13:                                         /* drops: none on this host */
+        return -1;
+    default:                                         /* 14 device, 15 media add, 16-18 scale: the SDK's defaults */
+        return -1;
+    }
+}
+void vibe_host_log(const char *s, int n) { fprintf(stderr, "[fw] %.*s\n", n, s); }
+void vibe_host_request(int what)
+{
+    if (what == 3) {                                 /* VIBE_REQ_RESTART: exit 75, the service starts us again */
+        hlog("firmware asked for a restart");
+        exit_code = 75, quit = 1;
+    } else if (opt.verbose)
+        hlog("request %d (not on this host)", what);
+}
+
+/* ================================================================ audio ========================================= */
+static volatile uint64_t blocks, xruns, allow;   /* allow: --fast, the blocks the control flow lets the audio run */
+static double worst_block_s, sum_block_s;
+static float peak;
+static FILE *wav;
+static uint32_t wav_frames;
+static void wav_header(void)
+{
+    uint32_t data = wav_frames * 4u, v;
+    uint16_t s;
+    fseek(wav, 0, SEEK_SET);
+    fwrite("RIFF", 1, 4, wav); v = 36u + data; fwrite(&v, 4, 1, wav);
+    fwrite("WAVEfmt ", 1, 8, wav); v = 16; fwrite(&v, 4, 1, wav);
+    s = 1; fwrite(&s, 2, 1, wav); s = 2; fwrite(&s, 2, 1, wav);
+    v = (uint32_t)opt.rate; fwrite(&v, 4, 1, wav); v = (uint32_t)opt.rate * 4u; fwrite(&v, 4, 1, wav);
+    s = 4; fwrite(&s, 2, 1, wav); s = 16; fwrite(&s, 2, 1, wav);
+    fwrite("data", 1, 4, wav); fwrite(&data, 4, 1, wav);
+    fseek(wav, 0, SEEK_END);
+}
+static void render(int16_t *pcm, int frames)
+{
+    float *io = vibe_wasm_io(), *l = io + VIBE_MAX_BLOCK, *r = io + 2 * VIBE_MAX_BLOCK;
+    double t = now_s();
+    int i;
+    vibe_wasm_audio(frames, 0);
+    t = now_s() - t;
+    sum_block_s += t;
+    if (t > worst_block_s)
+        worst_block_s = t;
+    for (i = 0; i < frames; i++) {
+        float a = l[i], b = r[i];
+        if (fabsf(a) > peak) peak = fabsf(a);
+        if (fabsf(b) > peak) peak = fabsf(b);
+        a = a > 1.0f ? 1.0f : a < -1.0f ? -1.0f : a;
+        b = b > 1.0f ? 1.0f : b < -1.0f ? -1.0f : b;
+        pcm[2 * i] = (int16_t)lrintf(a * 32767.0f);
+        pcm[2 * i + 1] = (int16_t)lrintf(b * 32767.0f);
+    }
+    if (wav) {
+        fwrite(pcm, 4, (size_t)frames, wav);
+        wav_frames += (uint32_t)frames;
+    }
+    blocks++;
+}
+/* --cpu N: the audio and the control flow on ONE core, as on the FM-1, where the audio is an interrupt that stops the
+ * main loop and never runs beside it. The firmware's core was written for that (its rings publish with a compiler
+ * barrier only, and the main loop and the audio share state without locks): on one core with the audio at real-time
+ * priority it behaves as on the FM-1, on four cores in parallel it does not (ThreadSanitizer, LNP-HOST.txt). */
+static void pin_cpu(void)
+{
+    cpu_set_t c;
+    if (opt.cpu < 0)
+        return;
+    CPU_ZERO(&c);
+    CPU_SET(opt.cpu, &c);
+    if (pthread_setaffinity_np(pthread_self(), sizeof c, &c))
+        hlog("cannot pin to core %d", opt.cpu);
+}
+static void set_rt(int prio)
+{
+    pin_cpu();
+    struct sched_param sp;
+    sp.sched_priority = prio;
+    if (opt.rt && pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) && opt.verbose)
+        hlog("no real-time priority (%s): running as a normal thread", strerror(errno));
+}
+static void *audio_null(void *u)                     /* no device: real-time pacing, or as fast as it goes (--fast) */
+{
+    int16_t pcm[2 * VIBE_MAX_BLOCK];
+    double t0 = now_s(), per = (double)opt.period / opt.rate;
+    (void)u;
+    set_rt(70);
+    while (!quit) {
+        if (opt.fast && __atomic_load_n(&blocks, __ATOMIC_ACQUIRE) >= __atomic_load_n(&allow, __ATOMIC_ACQUIRE)) {
+            sched_yield();                         /* (tests: audio and control in step, 15 ms of audio per picture) */
+            continue;
+        }
+        render(pcm, opt.period);
+        if (!opt.fast) {
+            double due = t0 + (double)blocks * per, w = due - now_s();
+            if (w > 0) {
+                struct timespec ts = { 0, (long)(w * 1e9) };
+                nanosleep(&ts, 0);
+            }
+        }
+    }
+    return 0;
+}
+#if LNP_ALSA
+static snd_pcm_t *pcm_h;
+static int alsa_open(void)
+{
+    snd_pcm_hw_params_t *hw;
+    snd_pcm_sw_params_t *sw;
+    snd_pcm_uframes_t per = (snd_pcm_uframes_t)opt.period, buf = (snd_pcm_uframes_t)(opt.period * opt.periods);
+    unsigned rate = (unsigned)opt.rate;
+    int e;
+    if ((e = snd_pcm_open(&pcm_h, opt.audio_dev, SND_PCM_STREAM_PLAYBACK, 0)) < 0) {
+        hlog("audio: cannot open %s: %s", opt.audio_dev, snd_strerror(e));
+        return -1;
+    }
+    snd_pcm_hw_params_alloca(&hw);
+    snd_pcm_hw_params_any(pcm_h, hw);
+    snd_pcm_hw_params_set_access(pcm_h, hw, SND_PCM_ACCESS_RW_INTERLEAVED);
+    snd_pcm_hw_params_set_format(pcm_h, hw, SND_PCM_FORMAT_S16_LE);
+    snd_pcm_hw_params_set_channels(pcm_h, hw, 2);
+    snd_pcm_hw_params_set_rate_near(pcm_h, hw, &rate, 0);
+    snd_pcm_hw_params_set_period_size_near(pcm_h, hw, &per, 0);
+    snd_pcm_hw_params_set_buffer_size_near(pcm_h, hw, &buf);
+    if ((e = snd_pcm_hw_params(pcm_h, hw)) < 0) {
+        hlog("audio: %s refuses 16-bit stereo: %s", opt.audio_dev, snd_strerror(e));
+        return -1;
+    }
+    if (rate != (unsigned)opt.rate)
+        hlog("audio: %s runs at %u Hz, not %d (use plughw: or default to convert)", opt.audio_dev, rate, opt.rate);
+    opt.rate = (int)rate;
+    opt.period = per > VIBE_MAX_BLOCK ? VIBE_MAX_BLOCK : (int)per;
+    snd_pcm_sw_params_alloca(&sw);
+    snd_pcm_sw_params_current(pcm_h, sw);
+    snd_pcm_sw_params_set_start_threshold(pcm_h, sw, buf);
+    snd_pcm_sw_params(pcm_h, sw);
+    ((h_time *)vibe_wasm_time())->latency_out = (uint32_t)buf;
+    hlog("audio: %s, %u Hz, period %d, buffer %lu (%.1f ms)", opt.audio_dev, rate, opt.period, (unsigned long)buf, 1000.0 * (double)buf / rate);
+    return 0;
+}
+static void *audio_alsa(void *u)
+{
+    int16_t pcm[2 * VIBE_MAX_BLOCK];
+    (void)u;
+    set_rt(70);
+    while (!quit) {
+        snd_pcm_sframes_t w;
+        int off = 0;
+        render(pcm, opt.period);
+        while (off < opt.period && !quit) {
+            w = snd_pcm_writei(pcm_h, pcm + 2 * off, (snd_pcm_uframes_t)(opt.period - off));
+            if (w < 0) {
+                xruns++;
+                if (snd_pcm_recover(pcm_h, (int)w, 1) < 0) {
+                    hlog("audio: lost the device");
+                    quit = 1;
+                }
+                continue;
+            }
+            off += (int)w;
+        }
+        if (wav && blocks * (uint64_t)opt.period >= (uint64_t)opt.rate * 600u)
+            fclose(wav), wav = 0;                    /* (a recording stops by itself after 10 minutes) */
+    }
+    snd_pcm_drain(pcm_h);
+    return 0;
+}
+#endif
+
+/* ================================================================ MIDI ========================================== */
+static void midi_in_bytes(const uint8_t *m, int n)   /* one complete message: a SysEx or a short one */
+{
+    if (n >= 2 && m[0] == 0xF0) {
+        if (n <= 4096) {
+            memcpy(vibe_wasm_sysex_buf(), m, (size_t)n);
+            vibe_wasm_sysex_in(n);
+        }
+        return;
+    }
+    if (n >= 1 && m[0] >= 0x80)
+        vibe_wasm_event(VIBE_EV_MIDI, 0, 0, 0.0f, m[0] | (n > 1 ? m[1] << 8 : 0) | (n > 2 ? m[2] << 16 : 0));
+}
+#if LNP_ALSA
+static snd_seq_t *seq;
+static int seq_port;
+static snd_midi_event_t *seq_dec, *seq_enc;
+static void seq_connect_all(void)                     /* every hardware MIDI port, both ways (new ones too: hotplug) */
+{
+    snd_seq_client_info_t *ci;
+    snd_seq_port_info_t *pi;
+    snd_seq_client_info_alloca(&ci);
+    snd_seq_port_info_alloca(&pi);
+    snd_seq_client_info_set_client(ci, -1);
+    while (snd_seq_query_next_client(seq, ci) >= 0) {
+        int c = snd_seq_client_info_get_client(ci);
+        if (c == snd_seq_client_id(seq) || c == SND_SEQ_CLIENT_SYSTEM)
+            continue;
+        snd_seq_port_info_set_client(pi, c);
+        snd_seq_port_info_set_port(pi, -1);
+        while (snd_seq_query_next_port(seq, pi) >= 0) {
+            unsigned cap = snd_seq_port_info_get_capability(pi), ty = snd_seq_port_info_get_type(pi);
+            int p = snd_seq_port_info_get_port(pi);
+            if (!(ty & SND_SEQ_PORT_TYPE_HARDWARE) && !getenv("LNP_MIDI_ALL"))
+                continue;                          /* (hardware only: no loops through software ports) */
+            if ((cap & SND_SEQ_PORT_CAP_READ) && (cap & SND_SEQ_PORT_CAP_SUBS_READ))
+                snd_seq_connect_from(seq, seq_port, c, p);
+            if ((cap & SND_SEQ_PORT_CAP_WRITE) && (cap & SND_SEQ_PORT_CAP_SUBS_WRITE))
+                snd_seq_connect_to(seq, seq_port, c, p);
+        }
+    }
+}
+static int midi_open(void)
+{
+    if (snd_seq_open(&seq, "default", SND_SEQ_OPEN_DUPLEX, SND_SEQ_NONBLOCK) < 0) {
+        hlog("midi: no ALSA sequencer: running without MIDI");
+        return -1;
+    }
+    snd_seq_set_client_name(seq, "LIVEnPERF");
+    seq_port = snd_seq_create_simple_port(seq, "LIVEnPERF", SND_SEQ_PORT_CAP_READ | SND_SEQ_PORT_CAP_SUBS_READ |
+                                          SND_SEQ_PORT_CAP_WRITE | SND_SEQ_PORT_CAP_SUBS_WRITE,
+                                          SND_SEQ_PORT_TYPE_MIDI_GENERIC | SND_SEQ_PORT_TYPE_APPLICATION);
+    snd_seq_connect_from(seq, seq_port, SND_SEQ_CLIENT_SYSTEM, SND_SEQ_PORT_SYSTEM_ANNOUNCE);
+    snd_midi_event_new(4096, &seq_dec);
+    snd_midi_event_new(4096, &seq_enc);
+    snd_midi_event_no_status(seq_dec, 1);
+    seq_connect_all();
+    return 0;
+}
+static void midi_poll(void)
+{
+    snd_seq_event_t *ev;
+    uint8_t b[4096];
+    while (seq && snd_seq_event_input(seq, &ev) >= 0 && ev) {
+        if (ev->type == SND_SEQ_EVENT_PORT_START || ev->type == SND_SEQ_EVENT_CLIENT_START) {
+            seq_connect_all();
+            continue;
+        }
+        if (ev->type == SND_SEQ_EVENT_SYSEX) {
+            int n = (int)ev->data.ext.len;
+            if (n > 0 && n <= (int)sizeof b) {
+                memcpy(b, ev->data.ext.ptr, (size_t)n);
+                midi_in_bytes(b, n);               /* (ALSA joins a long SysEx's pieces only up to its buffer: one event) */
+            }
+            continue;
+        }
+        {
+            long n = snd_midi_event_decode(seq_dec, b, sizeof b, ev);
+            if (n > 0)
+                midi_in_bytes(b, (int)n);
+        }
+    }
+}
+static void midi_send(const uint8_t *b, int n)
+{
+    snd_seq_event_t ev;
+    if (!seq)
+        return;
+    snd_seq_ev_clear(&ev);
+    snd_seq_ev_set_source(&ev, seq_port);
+    snd_seq_ev_set_subs(&ev);
+    snd_seq_ev_set_direct(&ev);
+    if (b[0] == 0xF0)
+        snd_seq_ev_set_sysex(&ev, (unsigned)n, (void *)b);
+    else if (snd_midi_event_encode(seq_enc, b, n, &ev) <= 0 || ev.type == SND_SEQ_EVENT_NONE)
+        return;
+    snd_seq_ev_set_source(&ev, seq_port);
+    snd_seq_ev_set_subs(&ev);
+    snd_seq_ev_set_direct(&ev);
+    snd_seq_event_output_direct(seq, &ev);
+}
+#else
+static void midi_send(const uint8_t *b, int n) { (void)b; (void)n; }
+#endif
+static uint64_t midi_out_count;
+static void midi_drain(void)                           /* the firmware's MIDI out queue (one reader: this flow) */
+{
+    h_mout *q = vibe_wasm_midi_out();
+    uint32_t w = __atomic_load_n(&q->w, __ATOMIC_ACQUIRE), r = q->r;
+    for (; r != w; r++) {
+        const h_midi_msg *m = &q->q[r % 256u];
+        if (m->st == 0xF0 && m->len == 0) {
+            midi_send(q->sysex, (int)q->sysex_len);
+            __atomic_store_n(&q->sysex_len, 0u, __ATOMIC_RELEASE);
+        } else {
+            uint8_t b[3] = { m->st, m->d1, m->d2 };
+            midi_send(b, m->len);
+        }
+        midi_out_count++;
+    }
+    __atomic_store_n(&q->r, r, __ATOMIC_RELEASE);
+}
+
+/* ================================================================ the picture ==================================== */
+static uint16_t shown[VIBE_SCREEN_W * VIBE_SCREEN_H];
+static uint64_t frames_drawn, rows_sent;
+static int fb_fd = -1;
+static uint8_t *fb_mem;
+static struct fb_var_screeninfo fb_var;
+static struct fb_fix_screeninfo fb_fix;
+static int fb_open(void)
+{
+    if (!opt.fb_dev)
+        return 0;
+    fb_fd = open(opt.fb_dev, O_RDWR | O_CLOEXEC);
+    if (fb_fd < 0 || ioctl(fb_fd, FBIOGET_VSCREENINFO, &fb_var) || ioctl(fb_fd, FBIOGET_FSCREENINFO, &fb_fix)) {
+        hlog("display: cannot open %s", opt.fb_dev);
+        return -1;
+    }
+    if (fb_var.bits_per_pixel != 16 || fb_var.xres < VIBE_SCREEN_W || fb_var.yres < VIBE_SCREEN_H) {
+        hlog("display: %s is %ux%u at %u bits; RGB565 480x320 or more needed", opt.fb_dev, fb_var.xres, fb_var.yres,
+             fb_var.bits_per_pixel);
+        return -1;
+    }
+    fb_mem = mmap(0, fb_fix.smem_len, PROT_READ | PROT_WRITE, MAP_SHARED, fb_fd, 0);
+    if (fb_mem == MAP_FAILED) {
+        fb_mem = 0;
+        return -1;
+    }
+    hlog("display: %s %ux%u", opt.fb_dev, fb_var.xres, fb_var.yres);
+    return 0;
+}
+static void show(const uint16_t *px)                   /* only the rows that changed: an SPI display is slow */
+{
+    int y;
+    frames_drawn++;
+    for (y = 0; y < VIBE_SCREEN_H; y++) {
+        const uint16_t *s = px + y * VIBE_SCREEN_W;
+        if (!memcmp(s, shown + y * VIBE_SCREEN_W, VIBE_SCREEN_W * 2u) && frames_drawn > 1)
+            continue;
+        memcpy(shown + y * VIBE_SCREEN_W, s, VIBE_SCREEN_W * 2u);
+        rows_sent++;
+        if (fb_mem)
+            memcpy(fb_mem + (size_t)y * fb_fix.line_length, s, VIBE_SCREEN_W * 2u);
+    }
+}
+static int save_png_ppm(const char *path, const uint16_t *px)
+{
+    FILE *f = fopen(path, "wb");
+    int i;
+    if (!f)
+        return -1;
+    fprintf(f, "P6 %d %d 255\n", VIBE_SCREEN_W, VIBE_SCREEN_H);
+    for (i = 0; i < VIBE_SCREEN_W * VIBE_SCREEN_H; i++) {
+        uint16_t c = px[i];
+        uint8_t o[3] = { (uint8_t)((c >> 11) << 3 | (c >> 13)), (uint8_t)(((c >> 5) & 63) << 2 | ((c >> 9) & 3)),
+                         (uint8_t)((c & 31) << 3 | ((c >> 2) & 7)) };
+        fwrite(o, 1, 3, f);
+    }
+    fclose(f);
+    return 0;
+}
+
+/* ---- touch: an evdev touchscreen (the FT6336U through edt-ft5x06), scaled to 480 x 320 ---- */
+static int touch_fd = -1, t_x, t_y, t_down, t_was, t_minx, t_maxx = 1, t_miny, t_maxy = 1;
+static void touch_event(int id, int x, int y)
+{
+    x = x < 0 ? 0 : x >= VIBE_SCREEN_W ? VIBE_SCREEN_W - 1 : x;
+    y = y < 0 ? 0 : y >= VIBE_SCREEN_H ? VIBE_SCREEN_H - 1 : y;
+    vibe_wasm_event(VIBE_EV_TOUCH, id, id != VIBE_TOUCH_UP, (float)(y * 512 + x), 0);
+}
+static void touch_open(void)
+{
+    struct input_absinfo ax, ay;
+    if (!opt.touch_dev)
+        return;
+    touch_fd = open(opt.touch_dev, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (touch_fd < 0) {
+        hlog("touch: cannot open %s", opt.touch_dev);
+        return;
+    }
+    if (!ioctl(touch_fd, EVIOCGABS(ABS_X), &ax) && !ioctl(touch_fd, EVIOCGABS(ABS_Y), &ay))
+        t_minx = ax.minimum, t_maxx = ax.maximum, t_miny = ay.minimum, t_maxy = ay.maximum;
+}
+static void touch_poll(void)
+{
+    struct input_event ev[32];
+    ssize_t n;
+    while (touch_fd >= 0 && (n = read(touch_fd, ev, sizeof ev)) > 0) {
+        int i;
+        for (i = 0; i < (int)(n / (ssize_t)sizeof ev[0]); i++) {
+            if (ev[i].type == EV_ABS && (ev[i].code == ABS_X || ev[i].code == ABS_MT_POSITION_X))
+                t_x = ev[i].value;
+            else if (ev[i].type == EV_ABS && (ev[i].code == ABS_Y || ev[i].code == ABS_MT_POSITION_Y))
+                t_y = ev[i].value;
+            else if (ev[i].type == EV_KEY && ev[i].code == BTN_TOUCH)
+                t_down = ev[i].value != 0;
+            else if (ev[i].type == EV_SYN && ev[i].code == SYN_REPORT) {
+                int a = t_x, b = t_y, x, y, sw = t_maxx - t_minx, sh = t_maxy - t_miny;
+                if (opt.touch_swap) {
+                    int c = a; a = b; b = c; c = sw; sw = sh; sh = c;
+                }
+                x = (int)((long)(a - (opt.touch_swap ? t_miny : t_minx)) * VIBE_SCREEN_W / (sw ? sw : 1));
+                y = (int)((long)(b - (opt.touch_swap ? t_minx : t_miny)) * VIBE_SCREEN_H / (sh ? sh : 1));
+                if (opt.touch_inv_x) x = VIBE_SCREEN_W - 1 - x;
+                if (opt.touch_inv_y) y = VIBE_SCREEN_H - 1 - y;
+                if (t_down && !t_was)
+                    touch_event(VIBE_TOUCH_DOWN, x, y);
+                else if (t_down)
+                    touch_event(VIBE_TOUCH_MOVE, x, y);
+                else if (t_was)
+                    touch_event(VIBE_TOUCH_UP, x, y);
+                t_was = t_down;
+            }
+        }
+    }
+}
+
+/* ================================================================ the controller map ============================ */
+/* A plain text file (--map): one line per control, "cc <ch 1-16> <num> enc|btn <name>" or "note <ch> <num> btn <name>".
+ * A mapped message becomes the VIBE's control and does not reach the firmware as MIDI; the rest pass as they are
+ * (LIVEnPERF's own MIDI remote, LEARN and the SMK controller bridge need nothing here). enc: a relative encoder
+ * (65..127 = left, 1..63 = right, as the X-Touch Mini's relative mode). */
+static const struct { const char *n; int id; } ctl_names[] = {
+    { "F1", VB_F1 }, { "F2", VB_F2 }, { "F3", VB_F3 }, { "F4", VB_F4 }, { "F5", VB_F5 }, { "F6", VB_F6 },
+    { "SHIFT", VB_SHIFT }, { "OCT_DOWN", VB_OCT_DOWN }, { "OCT_UP", VB_OCT_UP }, { "ENTER", VB_ENTER },
+    { "K1", VB_K1 }, { "K2", VB_K2 }, { "K3", VB_K3 }, { "K4", VB_K4 }, { "K5", VB_K5 }, { "K6", VB_K6 },
+    { "RETURN", VB_RETURN }, { "HOME", VB_HOME }, { "LEFT", VB_LEFT }, { "MENU", VB_MENU }, { "RIGHT", VB_RIGHT },
+    { "REC", VB_REC }, { "STOP", VB_STOP }, { "PLAY", VB_PLAY }, { "DATA_PUSH", VB_DATA_PUSH },
+    { "E1", 100 + VE_1 }, { "E2", 100 + VE_2 }, { "E3", 100 + VE_3 }, { "E4", 100 + VE_4 }, { "A", 100 + VE_A },
+    { "B", 100 + VE_B }, { "DATA", 100 + VE_DATA } };
+typedef struct { uint8_t kind, ch, num; int16_t id; } ctl_rule;   /* kind 1 cc, 2 note; id 0..99 button, 100+ encoder */
+static ctl_rule rules[128];
+static int nrules;
+static void map_load(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    char line[200];
+    if (!f) {
+        hlog("map: cannot read %s", path);
+        return;
+    }
+    while (fgets(line, sizeof line, f) && nrules < 128) {
+        char kind[8], what[8], name[16];
+        int ch, num;
+        unsigned k;
+        if (line[0] == '#' || sscanf(line, "%7s %d %d %7s %15s", kind, &ch, &num, what, name) != 5)
+            continue;
+        for (k = 0; k < sizeof ctl_names / sizeof ctl_names[0]; k++)
+            if (!strcmp(name, ctl_names[k].n) && ch >= 1 && ch <= 16 && num >= 0 && num <= 127) {
+                rules[nrules].kind = (uint8_t)(!strcmp(kind, "cc") ? 1 : !strcmp(kind, "note") ? 2 : 0);
+                rules[nrules].ch = (uint8_t)(ch - 1), rules[nrules].num = (uint8_t)num;
+                rules[nrules].id = (int16_t)ctl_names[k].id;
+                if (rules[nrules].kind && ((ctl_names[k].id >= 100) == !strcmp(what, "enc")))
+                    nrules++;
+            }
+    }
+    fclose(f);
+    hlog("map: %d controls from %s", nrules, path);
+}
+static int map_take(const uint8_t *m, int n)           /* 1 = it was a mapped control */
+{
+    int i, st = m[0] & 0xF0, ch = m[0] & 15;
+    if (n < 3)
+        return 0;
+    for (i = 0; i < nrules; i++) {
+        const ctl_rule *r = &rules[i];
+        if (r->ch != ch || r->num != m[1])
+            continue;
+        if (r->kind == 1 && st == 0xB0) {
+            if (r->id >= 100) {
+                int d = m[2] == 0 || m[2] == 64 ? 0 : m[2] < 64 ? m[2] : m[2] - 128;
+                if (d)
+                    vibe_wasm_event(VIBE_EV_ENCODER, r->id - 100, 0, (float)d, 0);
+            } else
+                vibe_wasm_event(VIBE_EV_BUTTON, r->id, m[2] >= 64, 0.0f, 0);
+            return 1;
+        }
+        if (r->kind == 2 && (st == 0x90 || st == 0x80) && r->id < 100) {
+            vibe_wasm_event(VIBE_EV_BUTTON, r->id, st == 0x90 && m[2] > 0, 0.0f, 0);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* ================================================================ scripted events (tests) ======================= */
+/* --script: lines "<ms> <what> ...": "midi 90 3c 64", "btn <NAME> 1|0", "enc <NAME> <detents>", "touch <x> <y>",
+ * "sysex f0 .. f7", "shot <file.ppm>", "save", "quit". Times are milliseconds of audio (blocks rendered). */
+typedef struct { double ms; char line[600]; } sc_line;
+static sc_line *sc;
+static int nsc, sc_at;
+static void script_load(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    char line[700];
+    int cap = 0;
+    if (!f) {
+        hlog("script: cannot read %s", path);
+        exit(2);
+    }
+    while (fgets(line, sizeof line, f)) {
+        double ms;
+        int k;
+        if (line[0] == '#' || sscanf(line, "%lf %n", &ms, &k) < 1)
+            continue;
+        if (nsc == cap)
+            sc = realloc(sc, sizeof *sc * (size_t)(cap = cap ? cap * 2 : 64));
+        sc[nsc].ms = ms;
+        snprintf(sc[nsc].line, sizeof sc[nsc].line, "%s", line + k);
+        nsc++;
+    }
+    fclose(f);
+}
+static int ctl_id(const char *n)
+{
+    unsigned k;
+    for (k = 0; k < sizeof ctl_names / sizeof ctl_names[0]; k++)
+        if (!strcmp(n, ctl_names[k].n))
+            return ctl_names[k].id;
+    return -1;
+}
+static void script_run(void)
+{
+    double ms = (double)blocks * opt.period * 1000.0 / opt.rate;
+    while (sc_at < nsc && sc[sc_at].ms <= ms) {
+        char *l = sc[sc_at++].line, w[16], a[64];
+        int k, v, x, y;
+        uint8_t b[300];
+        if (sscanf(l, "%15s %n", w, &k) < 1)
+            continue;
+        l += k;
+        if (!strcmp(w, "midi") || !strcmp(w, "sysex")) {
+            int n = 0;
+            unsigned u;
+            while (n < 300 && sscanf(l, "%x%n", &u, &k) == 1)
+                b[n++] = (uint8_t)u, l += k;
+            if (n && !map_take(b, n))
+                midi_in_bytes(b, n);
+        } else if (!strcmp(w, "btn") && sscanf(l, "%63s %d", a, &v) == 2 && (k = ctl_id(a)) >= 0 && k < 100)
+            vibe_wasm_event(VIBE_EV_BUTTON, k, v, 0.0f, 0);
+        else if (!strcmp(w, "enc") && sscanf(l, "%63s %d", a, &v) == 2 && (k = ctl_id(a)) >= 100)
+            vibe_wasm_event(VIBE_EV_ENCODER, k - 100, 0, (float)v, 0);
+        else if (!strcmp(w, "touch") && sscanf(l, "%d %d", &x, &y) == 2) {
+            touch_event(VIBE_TOUCH_DOWN, x, y);
+            touch_event(VIBE_TOUCH_UP, x, y);
+        } else if (!strcmp(w, "shot") && sscanf(l, "%63s", a) == 1)
+            save_png_ppm(a, vibe_wasm_draw());
+        else if (!strcmp(w, "save"))
+            vibe_wasm_event(VIBE_EV_SAVE, 0, 0, 0.0f, 0);
+        else if (!strcmp(w, "quit"))
+            quit = 1;
+    }
+}
+
+/* ================================================================ a window on a PC (SDL) ======================= */
+#if LNP_SDL
+static SDL_Window *win;
+static SDL_Renderer *ren;
+static SDL_Texture *tex;
+static int sdl_open(void)
+{
+    if (SDL_Init(SDL_INIT_VIDEO)) {
+        hlog("window: %s", SDL_GetError());
+        return -1;
+    }
+    win = SDL_CreateWindow("LIVEnPERF (lnp-host)", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, VIBE_SCREEN_W * 2,
+                           VIBE_SCREEN_H * 2, SDL_WINDOW_RESIZABLE);
+    ren = win ? SDL_CreateRenderer(win, -1, 0) : 0;
+    tex = ren ? SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, VIBE_SCREEN_W, VIBE_SCREEN_H) : 0;
+    if (!tex) {
+        hlog("window: %s", SDL_GetError());
+        return -1;
+    }
+    SDL_RenderSetLogicalSize(ren, VIBE_SCREEN_W, VIBE_SCREEN_H);
+    return 0;
+}
+static const struct { SDL_Keycode k; int id; } sdl_btn[] = {   /* the VIBE's buttons on a PC keyboard (LNP-HOST.txt) */
+    { SDLK_F1, VB_F1 }, { SDLK_F2, VB_F2 }, { SDLK_F3, VB_F3 }, { SDLK_F4, VB_F4 }, { SDLK_F5, VB_F5 }, { SDLK_F6, VB_F6 },
+    { SDLK_1, VB_K1 }, { SDLK_2, VB_K2 }, { SDLK_3, VB_K3 }, { SDLK_4, VB_K4 }, { SDLK_5, VB_K5 }, { SDLK_6, VB_K6 },
+    { SDLK_ESCAPE, VB_RETURN }, { SDLK_HOME, VB_HOME }, { SDLK_RETURN, VB_DATA_PUSH }, { SDLK_SPACE, VB_PLAY },
+    { SDLK_END, VB_STOP }, { SDLK_INSERT, VB_REC }, { SDLK_MINUS, VB_OCT_DOWN }, { SDLK_EQUALS, VB_OCT_UP },
+    { SDLK_LSHIFT, VB_SHIFT }, { SDLK_LEFT, VB_LEFT }, { SDLK_RIGHT, VB_RIGHT }, { SDLK_m, VB_MENU } };
+static const struct { SDL_Keycode up, dn; int id; } sdl_enc[] = {
+    { SDLK_q, SDLK_a, VE_1 }, { SDLK_w, SDLK_s, VE_2 }, { SDLK_e, SDLK_d, VE_3 }, { SDLK_r, SDLK_f, VE_4 },
+    { SDLK_u, SDLK_j, VE_A }, { SDLK_i, SDLK_k, VE_B }, { SDLK_UP, SDLK_DOWN, VE_DATA } };
+static int sdl_mouse_down;
+static void sdl_poll(void)
+{
+    SDL_Event e;
+    unsigned k;
+    while (SDL_PollEvent(&e)) {
+        if (e.type == SDL_QUIT)
+            quit = 1;
+        else if ((e.type == SDL_KEYDOWN || e.type == SDL_KEYUP)) {
+            for (k = 0; k < sizeof sdl_btn / sizeof sdl_btn[0]; k++)
+                if (e.key.keysym.sym == sdl_btn[k].k && !e.key.repeat)
+                    vibe_wasm_event(VIBE_EV_BUTTON, sdl_btn[k].id, e.type == SDL_KEYDOWN, 0.0f, 0);
+            if (e.type == SDL_KEYDOWN)
+                for (k = 0; k < sizeof sdl_enc / sizeof sdl_enc[0]; k++)
+                    if (e.key.keysym.sym == sdl_enc[k].up || e.key.keysym.sym == sdl_enc[k].dn)
+                        vibe_wasm_event(VIBE_EV_ENCODER, sdl_enc[k].id, 0, e.key.keysym.sym == sdl_enc[k].up ? 1.0f : -1.0f, 0);
+        } else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP || (e.type == SDL_MOUSEMOTION && sdl_mouse_down)) {
+            int x = e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x, y = e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y;
+            int id = e.type == SDL_MOUSEBUTTONDOWN ? VIBE_TOUCH_DOWN : e.type == SDL_MOUSEBUTTONUP ? VIBE_TOUCH_UP : VIBE_TOUCH_MOVE;
+            sdl_mouse_down = e.type != SDL_MOUSEBUTTONUP;
+            touch_event(id, x, y);
+        }
+    }
+}
+static void sdl_show(const uint16_t *px)
+{
+    SDL_UpdateTexture(tex, 0, px, VIBE_SCREEN_W * 2);
+    SDL_RenderClear(ren);
+    SDL_RenderCopy(ren, tex, 0, 0);
+    SDL_RenderPresent(ren);
+}
+#endif
+
+/* ================================================================ main ========================================== */
+static void usage(void)
+{
+    fputs("lnp-host: LIVEnPERF without Sven's host (built with the VIBE FM SDK)\n"
+          "  --data DIR        files (store/, media/), default ./lnp-data\n"
+          "  --audio DEV       ALSA device (default, hw:1, plughw:UGREEN...), or none (no device)\n"
+          "  --rate HZ --period N --periods N   48000 / 128 / 2\n"
+          "  --fb /dev/fbN     the SPI display (RGB565)      --touch /dev/input/eventN [--touch-swap --touch-inv-x --touch-inv-y]\n"
+          "  --window          a window on a PC (SDL)        --map FILE   controller map\n"
+          "  --seconds N  --fast  --wav FILE  --script FILE  --shot FILE.ppm   (tests)\n"
+          "  --cpu N           audio and control on core N (as on the FM-1: the audio interrupts, never runs beside)\n"
+          "  --no-rt  -v\n", stderr);
+}
+int main(int argc, char **argv)
+{
+    pthread_t at;
+    int i, use_alsa = 0;
+    double t_frame = 0, t_media = 0, t_stat = 0, t0;
+    for (i = 1; i < argc; i++) {
+        const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : 0;
+#define ARG(s) (!strcmp(a, s) && v && ++i)
+        if (ARG("--data")) opt.data = v;
+        else if (ARG("--id")) opt.id = v;
+        else if (ARG("--audio")) opt.audio_dev = v;
+        else if (ARG("--rate")) opt.rate = atoi(v);
+        else if (ARG("--period")) opt.period = atoi(v);
+        else if (ARG("--periods")) opt.periods = atoi(v);
+        else if (ARG("--fb")) opt.fb_dev = v;
+        else if (ARG("--touch")) opt.touch_dev = v;
+        else if (ARG("--map")) opt.map = v;
+        else if (ARG("--cpu")) opt.cpu = atoi(v);
+        else if (ARG("--seconds")) opt.seconds = atoi(v);
+        else if (ARG("--wav")) opt.wav = v;
+        else if (ARG("--script")) opt.script = v;
+        else if (ARG("--shot")) opt.shot = v;
+        else if (!strcmp(a, "--fast")) opt.fast = 1;
+        else if (!strcmp(a, "--window")) opt.window = 1;
+        else if (!strcmp(a, "--no-rt")) opt.rt = 0;
+        else if (!strcmp(a, "--touch-swap")) opt.touch_swap = 1;
+        else if (!strcmp(a, "--touch-inv-x")) opt.touch_inv_x = 1;
+        else if (!strcmp(a, "--touch-inv-y")) opt.touch_inv_y = 1;
+        else if (!strcmp(a, "-v")) opt.verbose = 1;
+        else {
+            usage();
+            return 2;
+        }
+    }
+    if (opt.period < 16 || opt.period > VIBE_MAX_BLOCK || opt.rate < 8000 || opt.periods < 2) {
+        usage();
+        return 2;
+    }
+    signal(SIGINT, on_sig);
+    signal(SIGTERM, on_sig);
+    if (opt.rt && mlockall(MCL_CURRENT | MCL_FUTURE) && opt.verbose)
+        hlog("memory not locked (%s)", strerror(errno));
+    snprintf(store_dir, sizeof store_dir, "%s/store/%s", opt.data, opt.id);
+    if (mkdirs(store_dir, 1)) {
+        hlog("cannot make %s", store_dir);
+        return 1;
+    }
+    {
+        char m[1100];
+        snprintf(m, sizeof m, "%s/media", opt.data);
+        mkdirs(m, 1);
+    }
+    media_sig = scan_sources(msrcs, &nmsrc);
+    if (opt.map)
+        map_load(opt.map);
+    if (opt.script)
+        script_load(opt.script);
+#if LNP_ALSA
+    use_alsa = strcmp(opt.audio_dev, "none") != 0;
+    if (use_alsa && alsa_open())
+        return 1;
+    midi_open();
+#else
+    opt.audio_dev = "none";
+#endif
+    if (opt.wav) {
+        wav = fopen(opt.wav, "wb");
+        if (wav)
+            wav_header();
+    }
+    fb_open();
+    touch_open();
+#if LNP_SDL
+    if (opt.window && sdl_open())
+        return 1;
+#endif
+    pin_cpu();
+    hlog("SDK protocol %d, %d flow(s), %d Hz, block %d, data %s", vibe_sdk_version(), vibe_wasm_flows(), opt.rate, opt.period, opt.data);
+    vibe_wasm_init((float)opt.rate);
+#if LNP_ALSA
+    if (use_alsa)
+        pthread_create(&at, 0, audio_alsa, 0);
+    else
+#endif
+        pthread_create(&at, 0, audio_null, 0);
+    (void)use_alsa;
+    t0 = now_s();
+    while (!quit) {                                    /* the control flow */
+        double t = now_s(), wait = t_frame - t;
+#if LNP_ALSA
+        struct pollfd pf[8];
+        int npf = seq ? snd_seq_poll_descriptors(seq, pf, 6, POLLIN) : 0;
+        if (touch_fd >= 0)
+            pf[npf].fd = touch_fd, pf[npf].events = POLLIN, npf++;
+        if (wait > 0)
+            poll(pf, (nfds_t)npf, opt.fast ? 0 : (int)(wait * 1000.0) + 1);   /* (wakes at once for MIDI in) */
+        midi_poll();
+#else
+        if (wait > 0 && !opt.fast) {
+            struct timespec ts = { 0, (long)((wait > 0.002 ? 0.002 : wait) * 1e9) };
+            nanosleep(&ts, 0);
+        }
+#endif
+        touch_poll();
+#if LNP_SDL
+        if (opt.window)
+            sdl_poll();
+#endif
+        if (sc)
+            script_run();
+        midi_drain();
+        t = now_s();
+        if (t >= t_frame || opt.fast) {                /* a picture every 15 ms, as the FM-1's main loop wants it */
+            const uint16_t *px = vibe_wasm_draw();
+            show(px);
+#if LNP_SDL
+            if (opt.window)
+                sdl_show(px);
+#endif
+            t_frame = t + 0.015;
+        }
+        if (opt.fast) {                                /* (tests: one picture per 15 ms of audio, not of wall time) */
+            uint64_t a = allow + (uint64_t)(0.015 * opt.rate / opt.period + 1.0);
+            __atomic_store_n(&allow, a, __ATOMIC_RELEASE);
+            while (__atomic_load_n(&blocks, __ATOMIC_ACQUIRE) < a && !quit)
+                sched_yield();
+        }
+        if (t >= t_media) {                            /* sticks in and out, written files */
+            uint32_t s;
+            int n;
+            msrc tmp[MSRC_MAX];
+            t_media = t + 1.0;
+            s = scan_sources(tmp, &n);
+            if (s != media_sig) {
+                memcpy(msrcs, tmp, sizeof tmp);
+                nmsrc = n, media_sig = s;
+                if (media_asked)
+                    vibe_wasm_event(VIBE_EV_MEDIA, VIBE_MEDIA_EV_SOURCES, 1, (float)n, 0);
+            }
+            for (n = 1; n <= MH_MAX; n++)
+                if (media_written[n]) {
+                    vibe_wasm_event(VIBE_EV_MEDIA, VIBE_MEDIA_EV_WRITTEN, media_written[n] > 0, (float)n, 0);
+                    media_written[n] = 0;
+                }
+        }
+        if (opt.verbose && t >= t_stat) {
+            t_stat = t + 5.0;
+            hlog("blocks %llu, worst %.3f ms, xruns %llu, pictures %llu, MIDI out %llu", (unsigned long long)blocks,
+                 worst_block_s * 1e3, (unsigned long long)xruns, (unsigned long long)frames_drawn, (unsigned long long)midi_out_count);
+        }
+        if (opt.seconds && (double)blocks * opt.period >= (double)opt.seconds * opt.rate)
+            quit = 1;
+    }
+    pthread_join(at, 0);
+    vibe_wasm_event(VIBE_EV_SAVE, 0, 0, 0.0f, 0);      /* (the firmware keeps its state, as before a VIBE switches off) */
+    if (opt.shot)
+        save_png_ppm(opt.shot, vibe_wasm_draw());
+    if (wav) {
+        wav_header();
+        fclose(wav);
+    }
+    printf("lnp-host: %.1f s of audio in %.1f s, %llu blocks of %d, block avg %.4f ms worst %.4f ms (budget %.3f ms), "
+           "xruns %llu, peak %.3f, pictures %llu, rows sent %llu, MIDI out %llu\n",
+           (double)blocks * opt.period / opt.rate, now_s() - t0, (unsigned long long)blocks, opt.period,
+           blocks ? sum_block_s / (double)blocks * 1e3 : 0.0, worst_block_s * 1e3, 1000.0 * opt.period / opt.rate,
+           (unsigned long long)xruns, peak, (unsigned long long)frames_drawn, (unsigned long long)rows_sent,
+           (unsigned long long)midi_out_count);
+    return exit_code;
+}
