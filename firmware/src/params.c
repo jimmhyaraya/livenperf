@@ -77,6 +77,9 @@ static const char *const N_ENGNAME[] = {"ANALOG", "-", "PHASE", "CHIP", "SAMPLE"
 #endif
                                         "WAVE", "SUPERSAW",   /* (after 1.2.3) */
                                         "LA", "REED", "BLADE",   /* (after 1.3) */
+#if LNP_CUERPO
+                                        "REZO",   /* (2.1 prototype) */
+#endif
 };
 
 #define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0, 0}
