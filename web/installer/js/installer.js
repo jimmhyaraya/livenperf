@@ -292,7 +292,7 @@ function renderModels() {
     const lab = document.createElement("label");
     const r = document.createElement("input");
     r.type = "radio"; r.name = "model"; r.value = key; r.checked = chosen === key;
-    r.disabled = writing || !dev || devKind() === "foreign" || (fixed && fixed !== key);
+    r.disabled = writing || installing || !dev || devKind() === "foreign" || (fixed && fixed !== key);
     r.onchange = () => { chosen = key; $("other").checked = false; $("ack").checked = false; check(); };
     lab.append(r, document.createTextNode(m.name));
     if (!m.enabled) { const s = document.createElement("small"); s.textContent = t("soon"); lab.append(s); }
@@ -304,6 +304,7 @@ function renderModels() {
 
 // what stops the install with the chosen model, or null; sets the step 2 message and the button
 function check() {
+  if (installing) { $("go").disabled = true; return false; }   // (Auditor 3 B1: nothing else starts while one install runs)
   const msg = $("modelMsg"), other = $("otherBox"), go = $("go");
   let why = null, warn = null;
   other.hidden = true;
@@ -352,13 +353,14 @@ function check() {
   const ready = dev && m && why === null && !blocked;
   $("step2").classList.toggle("off", !dev);
   $("step3").classList.toggle("off", !ready);
-  go.disabled = !ready || writing;
+  go.disabled = !ready || writing || installing;
   renderEx();
   go.textContent = m ? (k === "loader" ? t("goResume", m.name) : t("go", manifest.version, m.name)) : t("go", manifest ? manifest.version : "", "…");
   return ready;
 }
 
 async function connect() {
+  if (installing) return;                                       // (a Connect during the download or the write stops it)
   $("connect").disabled = true;
   showResult(null); setStatus(null); bar(0);
   const before = dev && { text: dev.text, chosen, other: $("other").checked, ack: $("ack").checked };
@@ -393,7 +395,7 @@ async function connect() {
     $("found").textContent = errText(e);
     dev = null;
   } finally {
-    $("connect").disabled = writing;
+    $("connect").disabled = writing || installing;
     render();
   }
 }
@@ -406,7 +408,7 @@ function lock(on, busy = "busy") {
   $("busy").dataset.t = busy; $("busy").textContent = t(busy);
   document.body.classList.toggle("writing", on);
   $("busy").hidden = !on;
-  $("connect").disabled = on;
+  $("connect").disabled = on || installing;
   if (on) wake(); else { try { wakeLock?.release(); } catch (_) {} wakeLock = null; }
   renderModels();
 }
@@ -422,8 +424,17 @@ function errText(e) {
   return t("error") + (e && e.message ? e.message : String(e));
 }
 
+// (Auditor 3 B1) set at once, before the first await: a double click, or Connect during the download, can not start
+// a second session on the same MIDI input. Only the session that set it clears it.
+let installing = false;
 async function install() {
-  if (!check()) return;
+  if (installing || !check()) return;
+  installing = true;
+  $("go").disabled = true; $("connect").disabled = true;
+  renderModels();
+  try { await install1(); } finally { installing = false; $("connect").disabled = writing; render(); check(); }
+}
+async function install1() {
   const m = manifest.models[chosen];
   const resume = devKind() === "loader";
   const exSets = exPicked(), fm6 = fm6Picked();

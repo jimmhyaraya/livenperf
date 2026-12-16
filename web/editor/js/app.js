@@ -1589,6 +1589,20 @@ function importToSong(s, f) {
         else s.pat[k] = d.pat.slice(0, LNP.ARP_PATN);
       }
     }
+    // (QA Web QW-N3) a 1.4.1 song keeps only the engine, the preset or USER place, the level and the pan of a sound: an imported
+    // sound goes to a free USER place (its name), which the song plays; none free (or no unit): said, not "Send to keep them"
+    if (mixOnly()) {
+      let lost = 0;
+      for (const d of put) {
+        if (d.kind !== 1) continue;
+        const k = s.snd.findIndex((x, j) => x.kind === 1 && x.user === 0 && x.engine === d.engine && x.name === cleanName(d.name, 8) && JSON.stringify(x.p) === JSON.stringify(d.p) && j >= 0);
+        if (k < 0) continue;
+        const i = dev ? await songSoundToUser(s, k, null, false, cleanName(d.name, 8) || "SOUND") : null;
+        if (i != null) { s.snd[k].user = i + 1; const r2 = users && users.recs[i]; if (r2 && r2.name) s.snd[k].name = cleanName(r2.name, 8); }
+        else lost++;
+      }
+      if (lost) extra.push(T("importMixLost", { n: lost }));
+    }
     if (put.length) { s.used = true; touched(); }
     const w = importNotes(r, extra);
     say(T("importSongOk", { n: put.length }) + (w.length ? " " + w.join(" ") : ""), w.length ? "warn" : "ok");
@@ -1682,14 +1696,14 @@ async function importToUsers(f) {
   const w = importNotes(r, extra);
   if (await writeUsers(recs2, "importUserOk", { n: slots.length }) && w.length) say(T("importUserOk", { n: slots.length }) + " " + w.join(" "), "warn");
 }
-async function songSoundToUser(s, k, slot = null, update = false) {   // (slot: the USER place picked; none: the first free one; update: that place's own sound, its name kept, nothing asked)
+async function songSoundToUser(s, k, slot = null, update = false, autoName = null) {   // (slot: the USER place picked; none: the first free one; update: that place's own sound, its name kept, nothing asked)
   if (!users || users.err) await readUsers();
   if (!users || users.err) return;
   const [i] = slot != null ? [slot] : freeUsers(1);
   if (i == null) { sayK("userFull", null, "warn"); return; }
   if (slot != null && users.recs[i] && !update && !confirm(T("dndUserQ", { u: uLabel(i), name: users.recs[i].name, j: s.snd[k].name || engName(s.snd[k]) }))) return;
   const d = s.snd[k], np = s.np || st.info.pcount;
-  const name = update && users.recs[i] ? users.recs[i].name : prompt(T("toUserName", { n: i + 1 }), upName(d.name || engName(d)));
+  const name = autoName != null ? autoName : update && users.recs[i] ? users.recs[i].name : prompt(T("toUserName", { n: i + 1 }), upName(d.name || engName(d)));
   if (name == null) return;
   const recs2 = users.recs.slice();
   const kn = update && users.recs[i] ? users.recs[i].kind : d.user && users.recs[d.user - 1] ? users.recs[d.user - 1].kind : USER_KINDS.indexOf(kindOfPreset(d.engine, facName(d.engine, d.preset) || (sed && sed.d === d && sed.names ? sed.names.list[d.preset] : "")) || "") + 1;
