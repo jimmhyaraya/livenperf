@@ -200,6 +200,9 @@ static void lnp_on_mel_tick(track_t *t);
 static void lnp_grid_block(void);
 static void lnp_count_in(uint32_t n);
 static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
+#if LNP_AT && !BOARD_SMK37
+static int lnp_on_at_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);   /* (2.0-A) a keyboard's pressure */
+#endif
 static void lnp_on_ui_req(void);
 #if BOARD_SMK37
 static void lnp_on_ext_pad(uint32_t k, uint32_t v);   /* seq.c ext_keys_block: a pad in PLAY (lnp_smk.c) */

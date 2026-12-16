@@ -593,3 +593,22 @@ static void lnp_on_ui_req(void)
         }
     }
 }
+
+#if LNP_AT && !BOARD_SMK37
+/* (2.0-A, Port Developer 2026-12-16) a MIDI keyboard's pressure, on a board without pads of its own (VIBE): channel
+ * pressure (Dn) or poly pressure (An, the note's) to the track that channel plays (IN = CH n: the selected track's),
+ * for its sound's AFTERTOUCH (P_AT, voice.c); the drum track takes none. The audio side, as the notes */
+static int lnp_on_at_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
+{
+    track_t *t;
+    if (st != 0xD0u && st != 0xA0u)
+        return 0;
+    if (song.g[G_ROUTE] >= 2)
+        t = ch == (uint32_t)song.g[G_ROUTE] - 2u ? TSEL : 0;
+    else
+        t = song.g[G_ROUTE] ? 0 : midi_track(ch);
+    if (t && !is_drum(t))
+        perf_at[trk_index(t) % NTRK] = (uint8_t)(st == 0xD0u ? d1 : d2);
+    return 1;
+}
+#endif
