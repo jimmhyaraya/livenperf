@@ -24,7 +24,7 @@ What is in it
     image). No network, no Wi-Fi: the Wi-Fi chip (UWE5622) has no mainline driver.
   - Tools for the first tests: aplay, speaker-test, amidi, aconnect, aseqdump, evtest.
 
-Pins (a PROPOSAL, in board/opi-zero2w/sun50i-h618-orangepi-zero2w-livenperf.dts; check against the panel's own
+Pins (a PROPOSAL, in board/opi-zero2w/dts/allwinner/sun50i-h618-orangepi-zero2w-livenperf.dts; check against the panel's own
 pin list before wiring)
   display (SPI1)   23 SCK (PH6), 19 MOSI (PH7), 24 CS (PH5), 18 DC (PH4), 16 RESET (PI14), 12 backlight (PI1),
                    1 or 17 3.3 V, any GND
