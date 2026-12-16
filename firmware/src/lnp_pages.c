@@ -162,11 +162,11 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
     }
 }
 /* GLO's pages, what each is for, in the footer in place of the track's sound (Jim, UX Expert 2026-12-05): by the
- * page's place in GLO, 1..9 / 1..11 (14 letters at most; the MIDI pages' names may change with their redesign) */
+ * page's place in GLO, 1..11 / 1..13 (the SMK; 2.0 a port with FADERS 1..12) (14 letters at most) */
 static const char *const LNP_GLO_TI[] = {"CLICK + SYNC", "LIVE TIMING", "KEY VELOCITY", "MIDI CHANNELS", "MIDI OPTIONS",
                                          "TRACK CH MULTI", "PEDAL MAP", "REMOTE MAP",
-#if BOARD_SMK37
-                                         "FADERS",                       /* (the SMK-37's, lnp_smk.c) */
+#if LNP_FADERS
+                                         "FADERS",                       /* (the SMK-37's; 2.0 a port's, lnp_pads.c) */
 #endif
                                          "DEVICE SETUP", "LIGHTS + AUDIO",   /* (1.0: SETUP 2, no menu) */
 #if BOARD_SMK37
@@ -804,7 +804,7 @@ UI_SMALL static void lnp_graph_ped(void) /* 8: the pedal's map, every action */
     int32_t row;
     if (!lnp_mch) {
         cv_text(14, 22, &FONT_S, "PEDAL CH OFF", C_DIM);
-        cv_text(14, 40, &FONT_S, "SET IT IN GLO 3" LNP_GLO_OF, C_DIM);
+        cv_text(14, 40, &FONT_S, "SET IT IN GLO 4" LNP_GLO_OF, C_DIM);
         return;
     }
     for (row = 0; row < (int)LNP_PA; row++) {            /* (the lists' rule: the picked one a bar) */
@@ -3048,7 +3048,7 @@ UI_SMALL static void lnp_knob_ped(uint32_t slot, int32_t steps) /* 8: ACTION, TY
     }
     if (slot == 3u) {                                /* right: the next press on the Show channel; left: not */
         lnp_plearn = (uint8_t)(lnp_act_run ? !lnp_plearn && lnp_mch : steps > 0 && lnp_mch);   /* (SAVE: on / off) */
-        ui_message(!lnp_mch ? "PEDAL CH: GLO 3" LNP_GLO_OF : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
+        ui_message(!lnp_mch ? "PEDAL CH: GLO 4" LNP_GLO_OF : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
         return;
     }
     if (slot == 2u) {                                /* (1.0.1, Jim 2026-12-10) TAP in 6/8, 12/8: the dotted beat or */
