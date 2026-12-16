@@ -45,8 +45,16 @@ typedef struct {
     int32_t sk;                          /* STRKE on the string: samples to the second (comb) impulse, -1 none */
     uint32_t rng, ph;                    /* noise; the held sources' phase */
     int64_t imp2;                        /* that impulse, Q24 */
+    uint32_t key[4];                     /* what the cached coefficients below were made from (key[0] 0: none) */
+    uint32_t cut;                        /* the exciter's low-pass: its frequency and coefficients, cached */
+    px_svf_t ex;
     union {
-        int32_t m[PX_NMODE][2];          /* the modes (s1, s2), Q22 */
+        struct {
+            int32_t s[PX_NMODE][2];      /* the modes (s1, s2), Q22 */
+            px_mode_t c[PX_NMODE];       /* their coefficients, cached: made again only when the key moves (two
+                                          * 64-bit divisions a mode, a library call on the AC79) */
+            uint32_t nm, q1;
+        } m;
         px_string_t s;                   /* PHYS's string */
     } u;
 } cb_vc_t;
@@ -86,7 +94,7 @@ static const int32_t CB_GAIN[CS_COUNT][CR_COUNT] = {   /* (struck: the same peak
     {6050, 2080, 2280, 2190}, {8250, 3310, 3640, 3480},
 };
 /* the Q (Q8) under a held source, per body: the bow / the lips damp the body while they play */
-static const uint16_t CB_QHELD[CR_COUNT] = {120u * 256u, 300u * 256u, 160u * 256u, 60u * 256u};
+static const uint16_t CB_QHELD[CR_COUNT] = {120u * 256u, 44u * 256u, 160u * 256u, 60u * 256u};   /* (PLATE 44: as tuned) */
 
 static void cuerpo_note_on(track_t *t, voice_t *v)
 {
@@ -117,6 +125,7 @@ static void cuerpo_kind(cb_vc_t *V, uint32_t kind)
         V->u.s.src = 1u << 30;
     }
     V->kind = (uint8_t)kind;
+    V->key[0] = 0;
 }
 
 /* the per-block coefficients of the modes: their ratios, levels at the excitation point and Q */
@@ -196,9 +205,14 @@ static __attribute__((noinline)) uint32_t cuerpo_modes(px_mode_t *M, int32_t (*s
     }
     for (a = i; a < PX_NMODE; a++)
         st[a][0] = st[a][1] = 0;
-    for (a = 0; a < i; a++) {                           /* bounded as phys_dsp.c: every sum fits in 32 bits */
-        st[a][0] = px_clamp(st[a][0], -(1 << 28), 1 << 28);
-        st[a][1] = px_clamp(st[a][1], -(1 << 28), 1 << 28);
+    {                                                   /* a mode 48 dB under the loudest (a node, a closed tube's even
+                                                         * partials): not run (cuerpo_render skips a = 0) */
+        int32_t top = 0;
+        for (a = 0; a < i; a++)
+            top = M[a].a > top ? M[a].a : -M[a].a > top ? -M[a].a : top;
+        for (a = 0; a < i; a++)
+            if (M[a].a < (top >> 8) && M[a].a > -(top >> 8))
+                M[a].a = 0;
     }
     return i;
 }
@@ -213,7 +227,6 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     int32_t brit = clamp(p[P_E4] * 516 + m->cutoff * 2, 0, 65536), damp = p[P_E3] * 516, touch = p[P_E6];
     int32_t air = p[P_E7] * 258, g = CB_GAIN[src][body], oct, drive = 0, bowl = 0, tone = 32767, e1, e2;
     int64_t imp = 0;
-    px_mode_t M[PX_NMODE];
     px_svf_t ex;
     if (!V)
         return;
@@ -236,9 +249,36 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             tgt = 0;
         V->pr += (tgt - V->pr) >> (tgt > V->pr ? 4 : 3);   /* ~25 ms up, ~12 ms down */
     }
-    if (!kar)
-        nm = cuerpo_modes(M, V->u.m, f0, body, p[P_E2], brit, damp, p[P_E5],
-                          held && V->pr > 600 ? CB_QHELD[body] : 0u, &q1);
+    {                                                   /* the coefficients: again only when what makes them moves */
+        uint32_t qc = !kar && held && V->pr > 600 ? CB_QHELD[body] : 0u;
+        uint32_t k0 = f0 | 1u, k1 = (uint32_t)brit, k2 = (uint32_t)damp,
+                 k3 = src | body << 3 | (uint32_t)p[P_E2] << 5 | (uint32_t)p[P_E5] << 12 | (qc >> 8) << 19;
+        if (V->key[0] != k0 || V->key[1] != k1 || V->key[2] != k2 || V->key[3] != k3) {
+            V->key[0] = k0;
+            V->key[1] = k1;
+            V->key[2] = k2;
+            V->key[3] = k3;
+            if (!kar)
+                V->u.m.nm = cuerpo_modes(V->u.m.c, V->u.m.s, f0, body, p[P_E2], brit, damp, p[P_E5], qc, &V->u.m.q1);
+            /* the exciter's low-pass: f0 2^(-1 .. +6 octaves) by the brightness (held: +1 .. +6) */
+            oct = held ? 65536 + px_m(brit, 327680, 16) : -65536 + px_m(brit, 458752, 16);
+            {
+                uint64_t fr = ((uint64_t)(f0 > 0x40000000u ? 0x40000000u : f0) * px_exp2(oct)) >> 16;
+                V->cut = fr > 2000000000u ? 2000000000u : fr < 65536u ? 65536u : (uint32_t)fr;
+            }
+            px_svf_coef(&V->ex, V->cut, 181u);           /* q 0.7 */
+        }
+        if (!kar) {
+            nm = V->u.m.nm;
+            q1 = V->u.m.q1;
+            for (k = 0; k < nm; k++) {                   /* bounded as phys_dsp.c: every sum fits in 32 bits */
+                V->u.m.s[k][0] = px_clamp(V->u.m.s[k][0], -(1 << 28), 1 << 28);
+                V->u.m.s[k][1] = px_clamp(V->u.m.s[k][1], -(1 << 28), 1 << 28);
+            }
+        }
+        cut = V->cut;
+        ex = V->ex;
+    }
     if (held) {
         uint32_t sc = (uint32_t)(((uint64_t)1 << 29) / q1);   /* a driven mode grows to its Q: drive / Q, the body
                                                                * as loud at any DAMP (32 / Q, at most 1) */
@@ -251,13 +291,6 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             pw = 0x80000000u - (uint32_t)px_m(brit, 65536, 16) * 24576u;
         }
     }
-    /* the exciter's low-pass: f0 2^(-1 .. +6 octaves) by the brightness (held: +1 .. +6) */
-    oct = held ? 65536 + px_m(brit, 327680, 16) : -65536 + px_m(brit, 458752, 16);
-    {
-        uint64_t fr = ((uint64_t)(f0 > 0x40000000u ? 0x40000000u : f0) * px_exp2(oct)) >> 16;
-        cut = fr > 2000000000u ? 2000000000u : fr < 65536u ? 65536u : (uint32_t)fr;
-    }
-    px_svf_coef(&ex, cut, 181u);                        /* q 0.7 */
     if (V->trig) {
         V->trig = 0;
         if (src == CS_PLUCK) {
@@ -315,7 +348,7 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         if (V->click) {                                 /* AIR: the pick's / the mallet's noise, ~4 ms */
             int32_t z = (int32_t)px_rand(&rs) >> 12;    /* Q20 */
             d[i] = px_m(px_m(z, V->click, 15), air, 15);
-            in += (int64_t)d[i] << 3;
+            in += (int64_t)d[i] * 8;
             V->click = px_m(V->click, 31900, 15);
             if (V->click < 64)
                 V->click = 0;
@@ -347,20 +380,26 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         for (i = 0; i < n; i++)
             y[i] += d[i];
     } else {
-        for (i = 0; i < n; i++) {                       /* the modes, band-pass (phys_dsp.c px_modal_run) */
-            int64_t acc = 0;
-            const px_mode_t *c = M;
-            int32_t (*st)[2] = V->u.m, xi = x[i];
-            for (k = 0; k < nm; k++, c++, st++) {
-                int32_t s1 = st[0][0], s2 = st[0][1], tt, vv;
-                tt = px_m(c->gh, xi - px_m(c->rpg, s1, 28) - s2, 30);
-                vv = s1 + tt;
-                st[0][0] = vv + tt;
-                tt = px_m(c->g, vv, 28);
-                st[0][1] = s2 + tt + tt;
-                acc += (int64_t)c->a * vv;
+        for (i = 0; i < n; i++)                         /* AIR's click straight out */
+            y[i] = d[i];
+        for (k = 0; k < nm; k++) {                      /* the modes, band-pass (phys_dsp.c px_modal_run), one at a
+                                                         * time through the block: its state and coefficients held */
+            const px_mode_t c = V->u.m.c[k];
+            int32_t s1 = V->u.m.s[k][0], s2 = V->u.m.s[k][1], tt, vv;
+            if (!c.a) {                                 /* not heard: at rest */
+                V->u.m.s[k][0] = V->u.m.s[k][1] = 0;
+                continue;
             }
-            y[i] = (int32_t)(acc >> 30) + d[i];        /* Q20, and AIR's click straight out */
+            for (i = 0; i < n; i++) {
+                tt = px_m(c.gh, x[i] - px_m(c.rpg, s1, 28) - s2, 30);
+                vv = s1 + tt;
+                s1 = vv + tt;
+                tt = px_m(c.g, vv, 28);
+                s2 += tt + tt;
+                y[i] += px_m(c.a, vv, 30);              /* Q20 */
+            }
+            V->u.m.s[k][0] = s1;
+            V->u.m.s[k][1] = s2;
         }
     }
     for (i = 0; i < n; i++) {

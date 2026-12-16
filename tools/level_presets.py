@@ -29,6 +29,8 @@ QUIET = 20 * np.log10(4096 / 1024)            # (1.2) preset_level's "quiet": MA
 TARGET = -15.0                                 # LUFS (integrated), at the default LEVEL
 ROLE = {0: 0.0, 1: -1.0, 2: 0.0, 3: 0.0, 4: 0.0, 5: 0.0}   # bass, chords held (pads, organs), comping, melody, one-key chords, SLICE in order
 SKIP = {"GM KIT"}                              # (the drum map on a synth track: as it is)
+SKIP |= {"VIBES", "BELL"}                      # (BODY, 2.1 prototype: struck plates that ring on; their trims from a
+                                               # held chord's peak on the host and the Elite, 2026-12-16, kept as set)
 
 
 FLAGGED = {26: "LNP_CUERPO"}                   # (2.1 prototype) an engine behind its flag: its row too, so a build
