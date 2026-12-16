@@ -277,7 +277,8 @@ static uint32_t vm_smp(uint32_t cmd, uint32_t k, uint32_t off, const uint8_t *d,
     return cmd == 12u ? (na >= 5u ? a[4] : 99u) : (na >= 2u ? a[1] : 99u);
 }
 /* SMP_INFO: how many slots and each one's room in bytes (LIVEnPERF 1.1: KiB per slot; 0 = no such slot) */
-static uint32_t vm_slots, vm_slot_room[4];
+static uint32_t vm_slots, vm_slot_room[4], vm_slot_nz[4];
+static char vm_slot_name[4][9];                    /* what each slot holds now (its header's name; nz 0: empty) */
 static int vm_smp_info(void)
 {
     uint32_t na, i, k, p;
@@ -289,9 +290,17 @@ static int vm_smp_info(void)
         return 0;
     vm_slots = a[0] > 4u ? 4u : a[0];
     for (k = 0, p = 2; k < a[0] && p < na; k++) {    /* per slot: zones, name (0-ended), data KiB */
+        uint32_t c = 0;
+        if (k < 4u)
+            vm_slot_nz[k] = a[p];
         p++;
-        while (p < na && a[p])
+        while (p < na && a[p]) {
+            if (k < 4u && c < 8u)
+                vm_slot_name[k][c++] = (char)a[p];
             p++;
+        }
+        if (k < 4u)
+            vm_slot_name[k][c] = 0;
         p += 2u;
     }
     for (i = 0; i < vm_slots; i++)
@@ -436,9 +445,12 @@ static int vm_flush(int all)                       /* 1 = drained enough, 0 = th
 
 /* ---------------------------------------------------------------- the job ----------------------------- */
 static uint32_t vm_step, vm_i, vm_j;               /* the job's step and counters */
+static uint8_t vm_stop;                            /* (FILES: Back) stop after the object being written */
 static uint32_t vm_written_ev;                     /* 1 = waiting for VIBE_MEDIA_EV_WRITTEN of vm_wh */
+static uint32_t vm_nend;                           /* jobs ended (FILES: one that starts and ends between two frames) */
 static void vm_end(uint32_t err)
 {
+    vm_nend++;
     if (vm_wh) {
         vibe_media_close(vm_wh, 0);
         vm_wh = 0;
@@ -460,7 +472,7 @@ static int vm_start(uint32_t job)
     memset(&vm_st, 0, sizeof vm_st);
     vm_st.job = (uint8_t)job;
     vm_st.busy = 1;
-    vm_step = vm_i = vm_j = 0;
+    vm_step = vm_i = vm_j = vm_stop = 0;
     vm_on = 0;
     vm_wh = 0;
     return 1;
@@ -655,6 +667,7 @@ static struct {
     char sv[40];                                   /* a short string being read (a key, "format") */
     uint32_t svn, num, innum, numlen;
     uint8_t fmt_ok, ver_ok;
+    char fw[24], from[8];                          /* the file's "firmware" and "from" (FILES shows them) */
     int cur_id;
     uint32_t cur_len, cur_crc;
     uint64_t data_off;
@@ -705,6 +718,10 @@ static int vm_js_feed(const uint8_t *p, uint32_t n)   /* 0 ok, -1 not this file 
                 const char *k = vm_js.key[d < 8 ? d : 7];
                 if (d == 1 && !strcmp(k, "format"))
                     vm_js.fmt_ok = !strcmp(vm_js.sv, "livenperf-backup");
+                if (d == 1 && !strcmp(k, "firmware"))
+                    vm_scpy(vm_js.fw, vm_js.sv, sizeof vm_js.fw);
+                if (d == 1 && !strcmp(k, "from"))
+                    vm_scpy(vm_js.from, vm_js.sv, sizeof vm_js.from);
                 if (d == 3 && vm_js.objs_depth == 2 && !strcmp(k, "data")) {
                     vm_js.has_data = 1;            /* (data_off noted at its opening quote) */
                     vm_ix[0].n64 = vm_js.pos - vm_js.data_off;   /* (kept for the object's end below) */
@@ -787,12 +804,36 @@ static void vm_plan_add(const uint8_t *ids, uint32_t n)
         if (vm_ix[ids[i]].have && vm_nplan < sizeof vm_plan)
             vm_plan[vm_nplan++] = ids[i];
 }
+static uint8_t vm_rs_prep, vm_rs_ready;
+static char vm_smpname[3][9];                      /* the file's USR1..3 names (FILES' SAMPLES row) */
+static int v_media_restore_commit(const char *path, uint32_t groups);
 static int v_media_restore(const char *path, uint32_t groups)
 {
     if (!vm_start(VM_RESTORE))
         return 0;
     vm_scpy(vm_st.path, path, sizeof vm_st.path);
     vm_groups = groups ? groups : VM_GR_DEFAULT;
+    vm_rs_prep = 0;
+    vm_rs_ready = 0;
+    vm_log("media: restore ", path);
+    return 1;
+}
+static int v_media_restore_prep(const char *path)  /* (FILES) the file's index and its samples' names, nothing written */
+{
+    if (!v_media_restore(path, 0))
+        return 0;
+    vm_rs_prep = 1;
+    return 1;
+}
+static int v_media_restore_commit(const char *path, uint32_t groups)   /* the index read before: write */
+{
+    if (!vm_rs_ready || !vm_start(VM_RESTORE))
+        return 0;
+    vm_scpy(vm_st.path, path, sizeof vm_st.path);
+    vm_scpy(vm_path, path, sizeof vm_path);
+    vm_groups = groups ? groups : VM_GR_DEFAULT;
+    vm_rs_prep = 0;
+    vm_step = 2;
     vm_log("media: restore ", path);
     return 1;
 }
@@ -831,9 +872,12 @@ static int vm_b64_read(uint64_t end, uint8_t *out, uint32_t max)
 static uint8_t vm_obj[4096];                       /* an object's next piece (and a sample's header) */
 static uint32_t vm_objn, vm_rs_id, vm_rs_pos, vm_rs_songs_failed;
 static uint8_t vm_hdr[512];
+static uint32_t vm_rs_conv;                        /* skipped: the web editor would convert them */
 static void vm_rs_skip(uint32_t id, const char *why)
 {
     vm_st.skipped++;
+    if (why[13] == 'o')                            /* ("media: skip (older ..." / "(other ...") */
+        vm_rs_conv++;
     vm_logn(why, id);
 }
 static void vm_restore_step(void)
@@ -861,7 +905,9 @@ static void vm_restore_step(void)
                     vm_end(VM_E_BADFILE);
                     return;
                 }
-                vm_step = 2;
+                vm_step = vm_rs_prep ? 20u : 2u;
+                vm_i = 32;
+                memset(vm_smpname, 0, sizeof vm_smpname);
                 break;
             }
             p = vm_at(vm_js.pos, (uint32_t)(vm_size - vm_js.pos > 4096u ? 4096u : vm_size - vm_js.pos), &got);
@@ -876,6 +922,30 @@ static void vm_restore_step(void)
             }
             vm_st.permille = (uint16_t)(vm_js.pos * 100u / (vm_size ? vm_size : 1u));
         }
+    }
+    while (vm_step == 20) {                        /* (FILES) the samples' names: their headers' bytes 8..15 */
+        uint8_t h[16];
+        int n;
+        if (vm_i > 34u) {
+            vm_rs_ready = 1;
+            vm_st.permille = 1000;
+            vm_end(VM_OK);
+            return;
+        }
+        if (vm_ix[vm_i].have && vm_ix[vm_i].len >= 16u) {
+            vm_dpos = vm_ix[vm_i].off;
+            vm_dacc = vm_dbits = 0;
+            n = vm_b64_read(vm_ix[vm_i].off + vm_ix[vm_i].n64, h, 16);
+            if (n < 0) {
+                vm_end(vm_gone ? VM_E_GONE : VM_E_BADFILE);
+                return;
+            }
+            if (n < 16)
+                return;                            /* (not here yet) */
+            for (n = 0; n < 8 && h[8 + n] >= 32u && h[8 + n] < 127u; n++)
+                vm_smpname[vm_i - 32u][n] = (char)h[8 + n];
+        }
+        vm_i++;
     }
     if (vm_step == 2) {                            /* the plan, against what this unit has */
         if (!vm_bk_list() || !vm_smp_info()) {
@@ -892,6 +962,7 @@ static void vm_restore_step(void)
         if (vm_groups & VM_GR_SAMPLES)
             vm_plan_add(VM_G_SAMPLES, sizeof VM_G_SAMPLES);
         vm_rs_songs_failed = 0;
+        vm_rs_conv = 0;
         vm_i = 0;
         vm_step = 3;
         vm_logn("media: restore objects ", vm_nplan);
@@ -901,6 +972,10 @@ static void vm_restore_step(void)
         const vm_obj_t *u;
         uint32_t id, rc;
         if (vm_step == 3) {                        /* the next object: may it go? */
+            if (vm_stop && vm_i < vm_nplan) {
+                vm_end(VM_E_CANCEL);
+                return;
+            }
             if (vm_i >= vm_nplan) {
                 vm_st.permille = 1000;
                 vm_end(VM_OK);
@@ -1115,7 +1190,11 @@ static struct {
     uint32_t pass;                                 /* 1 the peak, 2 trim and keep */
     double pk, th;
     uint64_t a, b, kept;                           /* first / last+1 above the threshold; samples kept in vm_y */
-    uint32_t len, dlen, wpos;
+    uint32_t len, dlen, wpos, F;                   /* F: the fade at a cut end (441 samples), 0 none */
+    uint64_t tlen;                                 /* trimmed length (pass 2) */
+    uint8_t prep, ready;                           /* prep: stop after the analysis (FILES shows it first) */
+    uint64_t est;                                  /* outputs expected (the envelope's scale) */
+    uint8_t env[440];                              /* the sound's outline, 440 columns, 0..255 of its peak (pass 1) */
     char name[12];
 } vm_w;
 static int vm_isdigit(char c) { return c >= '0' && c <= '9'; }
@@ -1181,6 +1260,31 @@ static int v_media_wav(const char *path, int slot, int root, int loop)
     if (!o)
         vm_scpy(vm_w.name, "SAMPLE", sizeof vm_w.name);
     vm_log("media: wav ", path);
+    return 1;
+}
+/* FILES: analyse first (the outline, the trimmed length), write when SAVE says so */
+static int v_media_wav_prep(const char *path)
+{
+    if (!v_media_wav(path, 0, -1, 0))
+        return 0;
+    vm_w.prep = 1;
+    return 1;
+}
+static int v_media_wav_commit(int slot, int root, int loop)
+{
+    char p[VIBE_MEDIA_PATH];
+    if (!vm_w.ready || slot < 0 || slot > 2)
+        return 0;
+    vm_scpy(p, vm_st.path, sizeof p);
+    if (!vm_start(VM_WAV))
+        return 0;
+    vm_scpy(vm_st.path, p, sizeof vm_st.path);
+    vm_w.slot = (uint32_t)slot;
+    vm_w.root = (uint32_t)(root < 0 ? 0 : root > 127 ? 127 : root);
+    vm_w.loop = loop ? 1u : 0u;
+    vm_w.prep = 0;
+    vm_step = 10;
+    vm_log("media: wav to slot ", p);
     return 1;
 }
 static uint32_t vm_le16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
@@ -1309,8 +1413,14 @@ static void vm_emit(double v)
 {
     double a = v < 0 ? -v : v;
     if (vm_w.pass == 1u) {
+        uint64_t c = vm_w.est ? vm_w.yi * 440u / vm_w.est : 0u;
         if (a > vm_w.pk)
             vm_w.pk = a;
+        if (c < 440u) {                            /* (the outline: the column's peak, scaled at the end) */
+            uint32_t q = a >= 1.0 ? 255u : (uint32_t)(a * 255.0);
+            if (q > vm_w.env[c])
+                vm_w.env[c] = (uint8_t)q;
+        }
     } else {
         if (a >= vm_w.th) {
             if (vm_w.a == (uint64_t)-1)
@@ -1411,6 +1521,28 @@ static const int16_t VM_IMA_STEP[89] = { 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19
     4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350,
     22385, 24623, 27086, 29794, 32767 };
 static const int8_t VM_IMA_IDX[8] = { -1, -1, -1, -1, 2, 4, 6, 8 };
+static float vm_yf(uint32_t i)                     /* vm_y[i], faded at a cut end as slotImage does (y *= i / F) */
+{
+    uint32_t n = vm_w.len;
+    if (vm_w.F && i + vm_w.F >= n) {
+        uint32_t k = n - 1u - i;
+        return (float)(vm_y[i] * ((double)k / vm_w.F));
+    }
+    return vm_y[i];
+}
+static void vm_wav_fit(void)                       /* the trimmed sound into this slot's room: cut, fade */
+{
+    uint32_t max = vm_w.room < VM_MAXS ? vm_w.room : VM_MAXS;
+    uint64_t len = vm_w.tlen;
+    vm_st.cut = len > max;
+    vm_w.F = 0;
+    if (len > max) {
+        len = max;
+        vm_w.F = max < 441u ? max : 441u;
+    }
+    vm_w.len = (uint32_t)len;
+    vm_st.seconds10 = (uint16_t)(len * 10u / VM_RATE);
+}
 static void vm_build_slot(void)                    /* vm_y[0 .. len) -> vm_img (samples.js slotImage / buildSlot) */
 {
     uint32_t n = vm_w.len, i, dl = (n + 1u) >> 1;
@@ -1418,14 +1550,15 @@ static void vm_build_slot(void)                    /* vm_y[0 .. len) -> vm_img (
     double pk = 1e-9;
     uint8_t *h = vm_img, *d = vm_img + 512;
     for (i = 0; i < n; i++) {
-        double a = vm_y[i] < 0 ? -(double)vm_y[i] : (double)vm_y[i];
+        float y = vm_yf(i);
+        double a = y < 0 ? -(double)y : (double)y;
         if (a > pk)
             pk = a;
     }
     memset(vm_img, 0xFF, sizeof vm_img);
     memset(h, 0, 480);
     for (i = 0; i < n; i++) {
-        double v = (double)vm_y[i] / pk * 30000.0;
+        double v = (double)vm_yf(i) / pk * 30000.0;
         int32_t s = (int32_t)v, diff, step, vd, code = 0;   /* (Math.trunc, then clamped) */
         if (s > 32767)
             s = 32767;
@@ -1511,7 +1644,7 @@ static void vm_wav_step(void)
             vm_end(VM_E_NOSLOT);
             return;
         }
-        vm_w.room = 2u * (vm_slot_room[vm_w.slot] - 512u);
+        vm_w.room = vm_w.prep ? VM_MAXS : 2u * (vm_slot_room[vm_w.slot] - 512u);
         vm_hpos = 0;
         vm_what("READING", -1);
         vm_step = 1;
@@ -1533,6 +1666,8 @@ static void vm_wav_step(void)
                 vm_w.k = 32;                       /* (768 kHz and up: the ring keeps 64) */
             vm_w.step = q;
         }
+        vm_w.est = vm_w.sr == VM_RATE ? vm_w.nfr : (uint64_t)((double)(vm_w.nfr - 1u) / vm_w.step) + 1u;
+        memset(vm_w.env, 0, sizeof vm_w.env);
         vm_pass_begin(1);
         vm_step = 2;
     }
@@ -1554,27 +1689,42 @@ static void vm_wav_step(void)
             vm_step = 3;
             return;
         }
-        {                                          /* trimmed [a, b), cut to the slot (fade 441 samples) */
-            uint64_t len = vm_w.a == (uint64_t)-1 ? 0u : vm_w.b - vm_w.a;
-            uint32_t max = vm_w.room < VM_MAXS ? vm_w.room : VM_MAXS, i, F;
-            if (len < 2u) {
-                vm_end(VM_E_EMPTY);
-                return;
-            }
-            vm_st.cut = len > max;
-            if (len > max) {
-                len = max;
-                F = max < 441u ? max : 441u;
-                for (i = 0; i < F; i++)
-                    vm_y[len - 1u - i] *= (float)((double)i / F);
-            }
-            vm_w.len = (uint32_t)len;
-            vm_st.seconds10 = (uint16_t)(len * 10u / VM_RATE);
+        vm_w.tlen = vm_w.a == (uint64_t)-1 ? 0u : vm_w.b - vm_w.a;   /* trimmed [a, b) */
+        if (vm_w.tlen < 2u) {
+            vm_end(VM_E_EMPTY);
+            return;
         }
+        vm_w.ready = 1;
+        if (vm_w.prep) {                           /* (FILES: shown first; v_media_wav_commit writes it) */
+            vm_w.room = vm_slot_room[vm_w.slot] ? 2u * (vm_slot_room[vm_w.slot] - 512u) : VM_MAXS;
+            vm_wav_fit();
+            vm_st.permille = 1000;
+            vm_end(VM_OK);
+            return;
+        }
+        vm_wav_fit();
         vm_build_slot();
         vm_w.wpos = 0;
         vm_what("WRITING USR", (int)vm_w.slot + 1);
         vm_step = 4;
+    }
+    if (vm_step == 10) {                           /* (FILES) the analysed sound into the slot picked */
+        if (!vm_smp_info()) {
+            vm_end(VM_E_NODEVICE);
+            return;
+        }
+        if (vm_w.slot >= vm_slots || !vm_slot_room[vm_w.slot]) {
+            vm_end(VM_E_NOSLOT);
+            return;
+        }
+        vm_w.room = 2u * (vm_slot_room[vm_w.slot] - 512u);
+        vm_wav_fit();
+        vm_build_slot();
+        vm_w.wpos = 0;
+        vm_what("WRITING USR", (int)vm_w.slot + 1);
+        vm_st.permille = 800;
+        vm_step = 4;
+        return;
     }
     if (vm_step == 4) {                            /* SMP_BEGIN, the data from 512, SMP_END with the header */
         uint32_t rc, k;
@@ -1616,7 +1766,7 @@ static void vm_wav_step(void)
 static uint8_t vm_vox[128][128];                   /* the voices found, packed (sanitised) */
 static uint32_t vm_nvox, vm_badsum;
 static uint8_t vm_bank[VM_FM6_OBJ];
-static struct { uint32_t first, slot, count; } vm_x;
+static struct { uint32_t first, slot, count; uint8_t prep, ready, mkuser; uint16_t users; } vm_x;
 static uint8_t vm_fm6_max(uint32_t i)              /* fm6.js max(i) */
 {
     static const uint8_t OP[21] = { 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 3, 3, 7, 3, 7, 99, 1, 31, 99, 14 };
@@ -1775,8 +1925,78 @@ static int v_media_dx7(const char *path, int first, int slot, int count)
     vm_x.first = (uint32_t)first;
     vm_x.slot = (uint32_t)slot;
     vm_x.count = (uint32_t)count;
+    vm_x.prep = 0;
+    vm_x.mkuser = 0;
     vm_log("media: dx7 ", path);
     return 1;
+}
+static int v_media_dx7_prep(const char *path)      /* (FILES) the voices and the unit's bank, nothing written */
+{
+    if (!v_media_dx7(path, 0, 0, 0))
+        return 0;
+    vm_x.prep = 1;
+    vm_x.ready = 0;
+    return 1;
+}
+static int v_media_dx7_commit(int first, int slot, int count, int mkuser)   /* the voices read before */
+{
+    char p[VIBE_MEDIA_PATH];
+    if (!vm_x.ready || first < 0 || slot < 0 || slot >= (int)VM_FM6_N || count < 0 || (uint32_t)first >= vm_nvox)
+        return 0;
+    vm_scpy(p, vm_st.path, sizeof p);
+    if (!vm_start(VM_DX7))
+        return 0;
+    vm_scpy(vm_st.path, p, sizeof vm_st.path);
+    vm_x.first = (uint32_t)first;
+    vm_x.slot = (uint32_t)slot;
+    vm_x.count = (uint32_t)count;
+    vm_x.prep = 0;
+    vm_x.mkuser = (uint8_t)(mkuser != 0);
+    vm_step = 2;
+    vm_log("media: dx7 to bank ", p);
+    return 1;
+}
+/* (Jim 2026-12-16, as the web editor does) a USER sound per voice written: engine FM6, the voice's name, the engine's
+ * defaults, ALG..DTUN 0 (the voice as it is), PTCH = B(slot+1); in the first free USER slots. Returns how many. */
+static uint32_t vm_fm6_engine(void)
+{
+    uint32_t e;
+    for (e = 0; e < NENGINES; e++)
+        if (ENGINES[e] && ENGINES[e]->name && !strcmp(ENGINES[e]->name, "FM6"))
+            return e;
+    return NENGINES;
+}
+static uint32_t vm_dx7_users(uint32_t first, uint32_t slot, uint32_t n)
+{
+    uint32_t e = vm_fm6_engine(), i, k = 0, made = 0, j;
+    if (e >= NENGINES)
+        return 0;
+    for (i = 0; i < n; i++) {
+        up_rec_t r;
+        while (k < UP_SLOTS && up_used(k))
+            k++;
+        if (k >= UP_SLOTS)
+            break;
+        memset(&r, 0, sizeof r);
+        r.used = UP_USED;
+        r.ver = UP_VER;
+        r.engine = (uint8_t)e;
+        r.np = P_COUNT;
+        for (j = 0; j < 10u; j++)                  /* the voice's name (packed bytes 118..127), trailing blanks off */
+            r.name[j] = (char)vm_vox[first + i][118 + j];
+        for (j = 10; j > 0 && r.name[j - 1u] == ' '; j--)
+            r.name[j - 1u] = 0;
+        up_defs(e, r.p);
+        for (j = 0; j < 7u; j++)
+            r.p[P_E0 + j] = 0;
+        r.p[P_E7] = (int16_t)(8u + slot + i);
+        if (up_put(k, &r, up_kind_of(e, 0)))
+            break;
+        made++;
+        k++;
+    }
+    vm_logn("media: dx7 users ", made);
+    return made;
 }
 static void vm_dx7_step(void)
 {
@@ -1841,6 +2061,12 @@ static void vm_dx7_step(void)
         } else {
             vm_bank[0] = 'F', vm_bank[1] = 'M', vm_bank[2] = '6', vm_bank[3] = 'B', vm_bank[4] = 1, vm_bank[6] = VM_FM6_N;
         }
+        if (vm_x.prep) {                           /* (FILES: the voices and the bank's names are known) */
+            vm_x.ready = 1;
+            vm_st.permille = 1000;
+            vm_end(VM_OK);
+            return;
+        }
         used = vm_le32(vm_bank + 8);
         n = vm_nvox - vm_x.first;
         if (vm_x.count && vm_x.count < n)
@@ -1868,6 +2094,8 @@ static void vm_dx7_step(void)
         }
         vm_st.written = (uint16_t)n;
         vm_logn("media: dx7 written ", n);
+        if (vm_x.mkuser)
+            vm_x.users = (uint16_t)vm_dx7_users(vm_x.first, vm_x.slot, n);
         vm_st.permille = 1000;
         vm_end(VM_OK);
     }
@@ -1878,6 +2106,1283 @@ static void vm_dx7_step(void)
  * "f\t<bytes>\t<name>\n"), as the host gives them; VIBE_MEDIA_PENDING: ask again at the next frame */
 static int v_media_sources(char *out, int max) { return vibe_media_sources(out, max); }
 static int v_media_list(const char *folder, int skip, char *out, int max) { return vibe_media_list(folder, skip, out, max); }
+
+/* ===================================================================== FILES, the page (GLO 12/13) ====== */
+/* UX Expert's design approved by Jim 2026-12-16 (ux/n-files, n-picker, n-sample, n-dx7, n-restore, n-progress -1x.png):
+ * four tasks; one file picker (CARD / USB / FOLDER on KNOB 2, the folder in the strip, folders and the task's files only,
+ * how long a sound is on the right); LOAD SAMPLE (the outline, what does not fit dimmed, USR1-3, ROOT, ONCE / LOOP);
+ * LOAD DX7 BANK (the voices, TO B1-B27, ONE / ALL, a USER sound per voice); RESTORE (groups, a backup first); progress
+ * (Back: stop after this one). Only in rehearsal with the music stopped. HEAR: later (lot 2). v_glo.c shows the page
+ * (vg_pages: "FILES" before INFO) and hands it its keys; the knobs, DATA, Back and the touches come here first. */
+enum { VX_TASKS, VX_PICK, VX_SAMPLE, VX_DX7, VX_RESTORE, VX_PROG };
+enum { VT_BACKUP, VT_RESTORE, VT_SAMPLE, VT_DX7 };
+static uint8_t vx_is_open, vx_scr, vx_tsel, vx_task, vx_arm, vx_after;   /* vx_after: the screen a job returns to */
+static float vx_acc[5];
+static char vx_bar[64];                            /* the white bar (UX: messages), until vx_bar_ms */
+static uint32_t vx_bar_ms;
+static char vx_q[64];                              /* the screen's question (SAVE AGAIN...): before any notice */
+static char vx_file[VIBE_MEDIA_PATH];              /* the file picked */
+static void vx_say(const char *a, const char *b)
+{
+    vx_bar[0] = 0;
+    vm_scat(vx_bar, a, sizeof vx_bar);
+    vm_scat(vx_bar, b, sizeof vx_bar);
+    vx_bar_ms = fm1_ms + 2500u;
+    ui.force = 1;
+}
+static void vx_upper(char *s)
+{
+    for (; *s; s++)
+        if (*s >= 'a' && *s <= 'z')
+            *s = (char)(*s - 32);
+}
+static const char *vx_err(uint32_t e)              /* (UX: the messages) */
+{
+    return e == VM_E_PLAYING ? "STOP THE MUSIC FIRST" : e == VM_E_SHOW ? "LEAVE SHOW FIRST"
+         : e == VM_E_NOMEDIA ? "NO CARD OR DRIVE FOUND" : e == VM_E_NOWRITE ? "NO ROOM ON THE CARD"
+         : e == VM_E_GONE ? "DRIVE REMOVED: NOTHING CHANGED" : e == VM_E_REFUSED ? "NEWER BACKUP: USE THE WEB EDITOR"
+         : e == VM_E_BADFILE ? (vx_task == VT_SAMPLE ? "NOT A WAV OR AIFF FILE" : vx_task == VT_DX7 ? "NOT A DX7 FILE"
+                                                                                   : "NOT A LIVENPERF BACKUP")
+         : e == VM_E_EMPTY ? "NO SOUND IN THIS FILE" : e == VM_E_CANCEL ? "STOPPED" : VM_ERR[e < 15u ? e : 0];
+}
+static int vx_open_ok(void) { return vg_on() && !lnp_show; }
+static int vm_files_here(void) { return vx_is_open && vx_open_ok(); }   /* FILES is GLO's page now */
+static int vm_files_on(void) { return vm_files_here() && !vg_index; }    /* ... and has the screen (not the INDEX) */
+static int vm_files_sub(void) { return vm_files_on() && vx_scr != VX_TASKS; }
+static void vm_files_open(int on)
+{
+    vx_is_open = (uint8_t)(on != 0);
+    vx_scr = VX_TASKS;
+    vx_arm = 0;
+    ui.force = 1;
+}
+
+/* ---- the picker: sources, a folder's entries (folders, then the task's files) ---- */
+typedef struct { char key[48], label[16]; uint8_t usb, w; } vx_src_t;
+static vx_src_t vx_src[8];
+static uint32_t vx_nsrc, vx_cs;
+static uint8_t vx_src_want = 1, vx_list_want;
+typedef struct { uint8_t dir; int16_t d10; uint32_t bytes; int64_t mtime; char name[64]; } vx_ent_t;   /* d10: -1 not yet */
+static vx_ent_t vx_e[160];
+static uint32_t vx_ne, vx_hskip, vx_sel, vx_top;
+static char vx_dir[VIBE_MEDIA_PATH];               /* "<key>" or "<key>/<folders>" */
+static int vx_depth(void)
+{
+    int d = 0;
+    const char *c;
+    for (c = vx_dir; *c; c++)
+        d += *c == '/';
+    return d;
+}
+static uint32_t vx_rows(void) { return vx_ne + (vx_depth() > 0 ? 1u : 0u); }
+static int vx_ext(const char *n, const char *x)    /* the name ends in ".x" (any case) */
+{
+    int a = (int)strlen(n), b = (int)strlen(x), i;
+    if (a <= b + 1 || n[a - b - 1] != '.')
+        return 0;
+    for (i = 0; i < b; i++) {
+        char c = n[a - b + i];
+        if (c >= 'A' && c <= 'Z')
+            c = (char)(c + 32);
+        if (c != x[i])
+            return 0;
+    }
+    return 1;
+}
+static int vx_takes(const char *n)
+{
+    return vx_task == VT_SAMPLE ? vx_ext(n, "wav") || vx_ext(n, "aif") || vx_ext(n, "aiff")
+         : vx_task == VT_DX7 ? vx_ext(n, "syx") : vx_ext(n, "json");
+}
+static char vx_bkdir[VIBE_MEDIA_PATH];             /* the folder the last backup went to (RESTORE opens there) */
+static void vx_go_dir(const char *d)
+{
+    vm_scpy(vx_dir, d, sizeof vx_dir);
+    vx_ne = vx_hskip = vx_sel = vx_top = 0;
+    vx_list_want = 1;
+}
+static void vx_pick_open(void)
+{
+    vx_scr = VX_PICK;
+    vx_src_want = 1;
+    vx_dir[0] = 0;
+    vx_ne = vx_sel = vx_top = 0;
+    vx_arm = 0;
+    if (vx_task == VT_RESTORE && vx_bkdir[0])
+        vx_go_dir(vx_bkdir);
+}
+static void vx_sources(void)
+{
+    static char b[1024];
+    int r = v_media_sources(b, sizeof b - 1), i = 0;
+    if (r == VIBE_MEDIA_PENDING)
+        return;
+    vx_src_want = 0;
+    vx_nsrc = 0;
+    if (r <= 0) {
+        vx_dir[0] = 0;
+        vx_ne = 0;
+        return;
+    }
+    b[r] = 0;
+    while (b[i] && vx_nsrc < 8u) {                 /* "<key>\t<flags>\t<label>\n" */
+        vx_src_t *s = &vx_src[vx_nsrc];
+        int k = 0;
+        memset(s, 0, sizeof *s);
+        while (b[i] && b[i] != '\t' && b[i] != '\n')
+            s->key[k < 47 ? k++ : k] = b[i], i++;
+        s->key[k < 47 ? k : 47] = 0;
+        if (b[i] == '\t')
+            i++;
+        while (b[i] && b[i] != '\t' && b[i] != '\n') {
+            if (b[i] == 'u')
+                s->usb = 1;
+            if (b[i] == 'w')
+                s->w = 1;
+            i++;
+        }
+        if (b[i] == '\t')
+            i++;
+        k = 0;
+        while (b[i] && b[i] != '\n')
+            s->label[k < 15 ? k++ : k] = b[i], i++;
+        s->label[k < 15 ? k : 15] = 0;
+        if (b[i])
+            i++;
+        vx_upper(s->label);
+        if (s->key[0])
+            vx_nsrc++;
+    }
+    {                                              /* the folder still there? else the first source (a stick first) */
+        uint32_t j, n = 0, ok = 0;
+        for (j = 0; j < vx_nsrc; j++) {
+            n = (uint32_t)strlen(vx_src[j].key);
+            if (vx_dir[0] && !strncmp(vx_dir, vx_src[j].key, n) && (vx_dir[n] == '/' || !vx_dir[n]))
+                ok = 1, vx_cs = j;
+        }
+        if (!ok && vx_nsrc) {
+            for (vx_cs = 0, j = 0; j < vx_nsrc; j++)
+                if (vx_src[j].usb) {
+                    vx_cs = j;
+                    break;
+                }
+            vx_go_dir(vx_src[vx_cs].key);
+        }
+        if (!vx_nsrc)
+            vx_dir[0] = 0, vx_ne = 0;
+    }
+}
+static void vx_list(void)
+{
+    static char b[4096];
+    int r, i = 0, lines = 0;
+    if (!vx_dir[0])
+        return;
+    r = v_media_list(vx_dir, (int)vx_hskip, b, sizeof b - 1);
+    if (r == VIBE_MEDIA_PENDING)
+        return;
+    if (r < 0) {                                   /* (gone: back to the sources, the first one) */
+        vx_list_want = 0;
+        vx_dir[0] = 0;
+        vx_src_want = 1;
+        return;
+    }
+    if (r == 0) {
+        vx_list_want = 0;
+        return;
+    }
+    b[r] = 0;
+    while (b[i]) {
+        char t = b[i];
+        uint32_t by = 0;
+        int k = 0;
+        vx_ent_t *e = &vx_e[vx_ne < 160u ? vx_ne : 159u];
+        lines++;
+        i += 2;                                    /* "d\t" / "f\t" */
+        while (b[i] >= '0' && b[i] <= '9')
+            by = by * 10u + (uint32_t)(b[i++] - '0');
+        if (b[i] == '\t')
+            i++;
+        e->name[0] = 0;
+        while (b[i] && b[i] != '\n') {
+            if (k < 63)
+                e->name[k++] = b[i];
+            i++;
+        }
+        e->name[k] = 0;
+        if (b[i])
+            i++;
+        if (vx_ne < 160u && (t == 'd' || vx_takes(e->name))) {
+            e->dir = t == 'd';
+            e->bytes = by;
+            e->d10 = -1;
+            e->mtime = 0;
+            vx_ne++;
+        }
+    }
+    if (!vx_hskip && vx_sel == 0u && vx_depth() > 0) {   /* (in a folder: the cursor on its first file, not BACK) */
+        uint32_t j;
+        for (j = 0; j < vx_ne; j++)
+            if (!vx_e[j].dir) {
+                vx_sel = j + 1u;
+                break;
+            }
+    }
+    vx_hskip += (uint32_t)lines;
+    if (vx_ne >= 160u)
+        vx_list_want = 0;
+}
+/* how long a WAV / AIFF is, from its first 4 KB (-2: not known there); a backup's date (stat) */
+static int16_t vx_d10(const uint8_t *p, int n)
+{
+    uint32_t i = 12, ch = 0, sr = 0, bits = 0, aiff;
+    uint64_t frames = 0;
+    if (n < 12)
+        return -2;
+    aiff = vm_id4(p, "FORM");
+    if (!aiff && !vm_id4(p, "RIFF"))
+        return -2;
+    while (i + 8u <= (uint32_t)n) {
+        uint32_t m = aiff ? vm_be32(p + i + 4) : vm_le32(p + i + 4);
+        if (!aiff && vm_id4(p + i, "fmt ") && i + 24u <= (uint32_t)n) {
+            ch = vm_le16(p + i + 10), sr = vm_le32(p + i + 12), bits = vm_le16(p + i + 22);
+        } else if (!aiff && vm_id4(p + i, "data")) {
+            if (ch && bits >= 8u)
+                frames = m / (ch * (bits >> 3));
+            break;
+        } else if (aiff && vm_id4(p + i, "COMM") && i + 26u <= (uint32_t)n) {
+            uint32_t e = vm_be16(p + i + 16) & 0x7FFFu;
+            double mm = (double)vm_be32(p + i + 18) * 4294967296.0 + (double)vm_be32(p + i + 22);
+            frames = vm_be32(p + i + 10);
+            sr = (uint32_t)vm_round(mm * vm_pow2((int)e - 16383 - 63));
+            break;
+        }
+        i += 8u + m + (m & 1u);
+    }
+    if (!sr || !frames)
+        return -2;
+    frames = frames * 10u / sr;
+    return (int16_t)(frames > 9999u ? 9999u : frames);
+}
+static void vx_probe(void)                         /* one visible file a frame: its length or its date */
+{
+    uint32_t r;
+    for (r = vx_top; r < vx_top + 6u && r < vx_rows(); r++) {
+        uint32_t k = r - (vx_depth() > 0 ? 1u : 0u);
+        vx_ent_t *e;
+        char p[VIBE_MEDIA_PATH];
+        if (vx_depth() > 0 && r == 0u)
+            continue;
+        e = &vx_e[k];
+        if (e->dir || e->d10 != -1)
+            continue;
+        vm_scpy(p, vx_dir, sizeof p);
+        vm_scat(p, "/", sizeof p);
+        vm_scat(p, e->name, sizeof p);
+        if (vx_task == VT_SAMPLE) {
+            static uint8_t b[4096];
+            int n = vibe_media_read(p, 0, b, sizeof b);
+            if (n == VIBE_MEDIA_PENDING)
+                return;
+            e->d10 = n > 0 ? vx_d10(b, n) : -2;
+        } else {
+            uint64_t by;
+            int64_t t = 0;
+            int n = vibe_media_stat(p, &by, &t);
+            if (n == VIBE_MEDIA_PENDING)
+                return;
+            e->mtime = n == 1 ? t : 0;
+            e->d10 = -2;
+        }
+        return;
+    }
+}
+static void vx_date(char *o, int64_t t)            /* "16 DEC 15:40" (UTC: the host gives no zone) */
+{
+    static const char M[] = "JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC";
+    int64_t d = t / 86400, sday = t % 86400, y, m, dd;
+    int64_t z = d + 719468, era = (z >= 0 ? z : z - 146096) / 146097;
+    int64_t doe = z - era * 146097, yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153;
+    dd = doy - (153 * mp + 2) / 5 + 1;
+    m = mp < 10 ? mp + 3 : mp - 9;
+    y = yoe + era * 400 + (m <= 2);
+    (void)y;
+    o[0] = (char)('0' + dd / 10), o[1] = (char)('0' + dd % 10), o[2] = ' ';
+    o[3] = M[(m - 1) * 3], o[4] = M[(m - 1) * 3 + 1], o[5] = M[(m - 1) * 3 + 2], o[6] = ' ';
+    o[7] = (char)('0' + sday / 36000), o[8] = (char)('0' + sday / 3600 % 10), o[9] = ':';
+    o[10] = (char)('0' + sday % 3600 / 600), o[11] = (char)('0' + sday % 600 / 60), o[12] = 0;
+}
+static void vx_secs(char *o, uint32_t d10)         /* "12.4 S" */
+{
+    int n = 0;
+    char t[12];
+    vg_itoa((int)(d10 / 10u), t);
+    n = vm_scpy(o, t, 12);
+    o[n++] = '.';
+    o[n++] = (char)('0' + d10 % 10u);
+    o[n++] = ' ';
+    o[n++] = 'S';
+    o[n] = 0;
+}
+
+/* ---- the screens' state ---- */
+static uint32_t vx_slot, vx_root, vx_loop;         /* LOAD SAMPLE */
+static uint32_t vx_voice, vx_to, vx_all;           /* LOAD DX7 BANK */
+static uint8_t vx_take[4] = {1, 1, 1, 0}, vx_grp;  /* RESTORE: SONGS SOUNDS SAMPLES SETTINGS */
+static uint8_t vx_chain;                           /* RESTORE: the backup first, then the restore */
+static int32_t vx_used_n = -1;                     /* USED BY, for what the cursor points at (-1: not counted) */
+static uint32_t vx_used_key = 0xFFFFFFFFu;
+/* how many USER sounds play USR k (an engine's value named "USRk", "USR3+4") or B(k+1) (FM6, PTCH = 8 + k) */
+static uint32_t vx_used(uint32_t what, uint32_t k)   /* what 0: USR k, 1: FM6 slot k */
+{
+    uint32_t u, n = 0, fm6 = vm_fm6_engine(), i;
+    for (u = 0; u < UP_SLOTS; u++) {
+        up_rec_t r;
+        if (!up_used(u))
+            continue;
+        up_get(u, &r);
+        if (r.engine >= NENGINES || !ENGINES[r.engine])
+            continue;
+        if (what == 1u) {
+            n += r.engine == fm6 && r.p[P_E7] == (int16_t)(8u + k);
+            continue;
+        }
+        for (i = 0; i < 8u; i++) {
+            const param_desc_t *d = &ENGINES[r.engine]->edit[i];
+            int32_t v = r.p[P_E0 + i];
+            const char *nm;
+            if (d->fmt != F_ENUM || !d->names || v < d->min || v > d->max)
+                continue;
+            nm = d->names[v - d->min];
+            if (nm && nm[0] == 'U' && nm[1] == 'S' && nm[2] == 'R' &&
+                (nm[3] == (char)('1' + k) || (nm[4] == '+' && (k == 2u || k == 3u)))) {
+                n++;
+                break;
+            }
+        }
+    }
+    return n;
+}
+static uint32_t vx_used_cached(uint32_t what, uint32_t k)
+{
+    uint32_t key = what << 8 | k;
+    if (key != vx_used_key || vx_used_n < 0) {
+        vx_used_key = key;
+        vx_used_n = (int32_t)vx_used(what, k);
+    }
+    return (uint32_t)vx_used_n;
+}
+static void vx_fm6_name(char *o, const uint8_t *pk)   /* a packed voice's name, blanks at the end off */
+{
+    int j;
+    for (j = 0; j < 10; j++)
+        o[j] = (char)(pk[118 + j] >= 32u && pk[118 + j] < 127u ? pk[118 + j] : ' ');
+    for (j = 10; j > 0 && o[j - 1] == ' '; j--)
+        ;
+    o[j] = 0;
+}
+static int vx_bank_used(uint32_t k) { return (int)(vm_le32(vm_bank + 8) >> k & 1u); }
+static void vx_note(char *o, uint32_t n)           /* MIDI 48 = "C3" (samples.js rootFromName's octaves) */
+{
+    static const char *const N[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    int o8 = (int)(n / 12u) - 1, k = vm_scpy(o, N[n % 12u], 4);
+    if (o8 < 0)
+        o[k++] = '-', o8 = -o8;
+    o[k++] = (char)('0' + o8);
+    o[k] = 0;
+}
+static void vx_job_done(void);
+
+/* ---- drawing ---- */
+static void vx_head(const char *a, const char *b)  /* "REH  FILES  LOAD SAMPLE", BPM */
+{
+    char t[16];
+    int w, x;
+    vs_pick(6, 4, 0, 2);
+    vg_rect(40, 11, 14, 14, VS_HI);
+    w = vg_text("REH", 64, 10, VG_BOLD, VS_AM, VG_LEFT);
+    x = 64 + w + 12;
+    x += vg_text("FILES", x, 10, VG_SMALL, VS_MID, VG_LEFT) + 10;
+    if (a)
+        x += vg_text(a, x, 10, VG_SMALL, VS_MID, VG_LEFT) + 10;
+    (void)b;
+    fmt_int(t, (int32_t)bpm_div());
+    w = vg_text(t, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
+    vg_text("BPM", 474 - w - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
+    vg_rect(0, 37, 480, 1, VS_SEP);
+}
+static void vx_strip(const char *l, const char *r) /* the file's strip under the head */
+{
+    char b[64];
+    vg_rect(0, 40, 480, 27, VS_BG2);
+    vm_scpy(b, l, sizeof b);
+    vx_upper(b);
+    vg_text(b, 12, 46, VG_BOLD, VS_HI, VG_LEFT);
+    if (r)
+        vg_text(r, 468, 46, VG_SMALL, VS_MID, VG_RIGHT);
+    vg_rect(0, 68, 480, 1, VS_SEP);
+}
+static void vx_knob(int c, const char *lb, const char *v, int lit) { vn_knob4(VS_CX[c], lb, v, VS_TCOL[c], lit, c == 3); }
+static void vx_meter(int c, uint32_t k, uint32_t n)
+{
+    vg_rect(VS_CX[c] + 4, 266, 100, 3, VS_SEP);
+    vg_rect(VS_CX[c] + 4, 266, (int)((k + 1u) * 100u / (n ? n : 1u)), 3, VS_TCOL[c]);
+}
+static void vx_frac(char *o, uint32_t k, uint32_t n)
+{
+    fmt_int(o, (int32_t)k + 1);
+    vm_scat(o, "/", 12);
+    fmt_int(o + strlen(o), (int32_t)n);
+}
+static const vs_key VX_TK[6] = {{"GLO", "EXIT", VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE>", 0, VA_PGN},
+                                {"INDEX", 0, VA_NAME}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
+static const vs_key VX_SK[6] = {{"GLO", "EXIT", VA_GLO}, {0, 0, VA_NONE}, {0, 0, VA_NONE},
+                                {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (HEAR: lot 2, no dead key) */
+static const vs_key *vm_files_keys(void) { return vx_scr == VX_TASKS ? VX_TK : VX_SK; }
+static void vx_draw_tasks(void)
+{
+    static const char *const T[4][2] = {{"BACKUP TO FILE", "EVERYTHING ON THIS VIBE, IN ONE FILE"},
+                                        {"RESTORE FROM FILE", "SONGS, SOUNDS OR SAMPLES FROM A BACKUP"},
+                                        {"LOAD SAMPLE", "A WAV OR AIFF INTO USR1, USR2 OR USR3"},
+                                        {"LOAD DX7 BANK", "VOICES FROM A .SYX BANK INTO FM6"}};
+    uint32_t k;
+    char v[12];
+    for (k = 0; k < 4u; k++) {
+        int y = 72 + (int)k * 36, on = k == vx_tsel;
+        if (on)
+            vg_rect(0, y, 480, 35, VS_AM);
+        vg_text(T[k][0], 16, y + 2, VG_BOLD, on ? 0x000000 : VS_HI, VG_LEFT);
+        vg_text(T[k][1], 16, y + 19, VG_SMALL, on ? 0x000000 : VS_MID, VG_LEFT);
+        vg_text(">", 466, y + 10, VG_BOLD, on ? 0x000000 : VS_MID, VG_RIGHT);
+        if (k < 3u)
+            vg_rect(0, y + 35, 480, 1, VS_SEP);
+    }
+    vg_rect(0, 220, 480, 1, VS_SEP);
+    vx_frac(v, vx_tsel, 4);
+    vx_knob(0, "DO", v, 1);
+    vx_meter(0, vx_tsel, 4);
+    vx_knob(1, "", "", 0);
+    vx_knob(2, "", "", 0);
+    vx_knob(3, "SAVE", "OPEN", 1);
+}
+static void vx_draw_pick(void)
+{
+    static const char *const H[4] = {"RESTORE FROM FILE", "RESTORE", "LOAD SAMPLE", "LOAD DX7 BANK"};
+    uint32_t r, n = vx_rows(), j;
+    int x = 10;
+    char v[24];
+    vx_head(H[vx_task], 0);
+    vg_rect(0, 40, 480, 27, VS_BG2);           /* the strip: the sources as tabs, the folder, the kind */
+    for (j = 0; j < vx_nsrc && j < 3u; j++) {
+        const char *l = vx_src[j].usb ? "USB" : vx_src[j].w ? "CARD" : vx_src[j].label;
+        int w = vg_text_width(l, VG_BOLD) + 20, on = j == vx_cs;
+        vg_rect(x, 43, w, 22, on ? VS_AM : VS_BG2);
+        if (!on)
+            vg_frame(x, 43, w, 22, 1, VS_SEP);
+        vg_text(l, x + w / 2, 46, VG_BOLD, on ? 0x000000 : VS_MID, VG_CENTER);
+        x += w + 6;
+    }
+    {
+        const char *f = vx_dir;
+        char b[48];
+        while (*f && *f != '/')
+            f++;
+        b[0] = '/';
+        b[1] = ' ';
+        vm_scpy(b + 2, *f ? f + 1 : "", sizeof b - 2);
+        vx_upper(b);
+        vg_text(b, x + 6, 46, VG_BOLD, VS_MID, VG_LEFT);
+    }
+    vg_text(vx_task == VT_SAMPLE ? "WAV AIFF" : vx_task == VT_DX7 ? "SYX" : "JSON", 468, 46, VG_SMALL, VS_MID, VG_RIGHT);
+    vg_rect(0, 68, 480, 1, VS_SEP);
+    if (!vx_nsrc) {
+        vg_text("NO CARD OR DRIVE FOUND", 240, 130, VG_BOLD, VS_MID, VG_CENTER);
+    } else if (!n) {
+        vg_text(vx_list_want ? "READING" : "NOTHING TO LOAD HERE", 240, 130, VG_BOLD, VS_MID, VG_CENTER);
+    }
+    if (vx_sel < vx_top)
+        vx_top = vx_sel;
+    if (vx_sel >= vx_top + 6u)
+        vx_top = vx_sel - 5u;
+    for (r = vx_top; r < n && r < vx_top + 6u; r++) {
+        int y = 72 + (int)(r - vx_top) * 24, on = r == vx_sel;
+        uint32_t fg = on ? 0x000000 : VS_HI, dim = on ? 0x000000 : VS_MID;
+        char nm[64];
+        if (on)
+            vg_rect(0, y, 480, 23, VS_AM);
+        if (vx_depth() > 0 && r == 0u) {
+            vg_text("<", 14, y + 4, VG_BOLD, dim, VG_LEFT);
+            vg_text(vx_nsrc ? (vx_src[vx_cs].usb ? "BACK TO USB" : "BACK") : "BACK", 36, y + 4, VG_MED, dim, VG_LEFT);
+            continue;
+        }
+        {
+            vx_ent_t *e = &vx_e[r - (vx_depth() > 0 ? 1u : 0u)];
+            vm_scpy(nm, e->name, sizeof nm);
+            vx_upper(nm);
+            if (e->dir)
+                vg_text(">", 14, y + 4, VG_BOLD, dim, VG_LEFT);
+            vg_text(nm, 36, y + 4, VG_MED, fg, VG_LEFT);
+            v[0] = 0;
+            if (!e->dir && vx_task == VT_SAMPLE && e->d10 >= 0)
+                vx_secs(v, (uint32_t)e->d10);
+            else if (!e->dir && e->mtime > 0)
+                vx_date(v, e->mtime);
+            else if (!e->dir && e->d10 == -2) {
+                fmt_int(v, (int32_t)((e->bytes + 1023u) / 1024u));
+                vm_scat(v, " KB", sizeof v);
+            }
+            vg_text(v, 466, y + 4, VG_MED, dim, VG_RIGHT);
+        }
+    }
+    vg_rect(0, 220, 480, 1, VS_SEP);
+    {
+        uint32_t files = 0, k, sel_file = 0;
+        for (k = 0; k < vx_ne; k++)
+            if (!vx_e[k].dir) {
+                if (k + (vx_depth() > 0 ? 1u : 0u) <= vx_sel)
+                    sel_file = files;
+                files++;
+            }
+        if (n) {
+            vx_frac(v, vx_sel, n);
+            vx_knob(0, "FILE", v, 1);
+            vx_meter(0, vx_sel, n);
+        } else
+            vx_knob(0, "FILE", "--", 0);
+        (void)sel_file;
+        vx_knob(1, "FROM", vx_nsrc ? (vx_src[vx_cs].usb ? "USB" : vx_src[vx_cs].w ? "CARD" : vx_src[vx_cs].label) : "--",
+                vx_nsrc > 1u);
+        vx_knob(2, "", "", 0);
+        vx_knob(3, "SAVE", n ? "USE" : "", n != 0);
+    }
+}
+static void vx_draw_sample(void)
+{
+    char v[64], t[16];
+    uint32_t k, x, cut, lead;
+    double total = (double)vm_w.nfr / (vm_w.sr ? vm_w.sr : 1u);
+    vx_head("LOAD SAMPLE", 0);
+    vx_secs(t, (uint32_t)(total * 10.0));
+    vx_strip(vm_base(vx_file), t);
+    vg_frame(10, 74, 460, 70, 1, VS_SEP);           /* the outline: kept bright, the cut end and the trimmed ends dim */
+    lead = vm_w.est ? (uint32_t)(vm_w.a * 440u / vm_w.est) : 0u;
+    {
+        uint32_t room = vm_slot_room[vx_slot] ? 2u * (vm_slot_room[vx_slot] - 512u) : VM_MAXS, fit;
+        fit = (uint32_t)(vm_w.tlen < room ? vm_w.tlen : room);
+        cut = vm_w.est ? (uint32_t)((vm_w.a + fit) * 440u / vm_w.est) : 440u;
+        for (x = 0; x < 440u; x++) {
+            uint32_t pk = vm_w.pk > 0 ? (uint32_t)(vm_w.env[x] / (vm_w.pk * 255.0) * 255.0) : 0u, h = pk * 30u / 255u;
+            int in = x >= lead && x < cut;
+            if (h)
+                vg_rect(20 + (int)x, 109 - (int)h, 1, (int)h * 2, in ? VS_YE : VS_DIM);
+        }
+        if (cut < 440u)
+            vg_rect(20 + (int)cut, 76, 2, 66, VS_RE);
+        vm_st.cut = vm_w.tlen > room;
+        if (vm_w.tlen > room) {
+            vm_scpy(v, "THE END IS CUT: ", sizeof v);
+            vx_secs(t, (uint32_t)((uint64_t)room * 10u / VM_RATE));
+            t[strlen(t) - 2] = 0;
+            vm_scat(v, t, sizeof v);
+            vm_scat(v, " OF ", sizeof v);
+            vx_secs(t, (uint32_t)(vm_w.tlen * 10u / VM_RATE));
+            vm_scat(v, t, sizeof v);
+            vm_scat(v, " FIT", sizeof v);
+            vg_text(v, 12, 148, VG_BOLD, VS_AM, VG_LEFT);
+        } else {
+            vx_secs(t, (uint32_t)(vm_w.tlen * 10u / VM_RATE));
+            vm_scpy(v, "IT ALL FITS: ", sizeof v);
+            vm_scat(v, t, sizeof v);
+            vg_text(v, 12, 148, VG_BOLD, VS_MID, VG_LEFT);
+        }
+    }
+    for (k = 0; k < 3u; k++) {                     /* USR1-3 and what they hold */
+        int bx = 10 + (int)k * 155, on = k == vx_slot, have = k < vm_slots && vm_slot_room[k];
+        vg_rect(bx, 168, 150, 26, VS_BG2);
+        vg_frame(bx, 168, 150, 26, 1, on ? VS_AM : VS_SEP);
+        vm_scpy(v, "USR", sizeof v);
+        v[3] = (char)('1' + k), v[4] = ' ', v[5] = 0;
+        vm_scat(v, !have ? "--" : vm_slot_nz[k] ? vm_slot_name[k] : "EMPTY", sizeof v);
+        vg_text(v, bx + 8, 173, VG_BOLD, on ? VS_HI : VS_DIM, VG_LEFT);
+    }
+    if (vx_arm == 1u) {                            /* SAVE once on a slot in use */
+        vm_scpy(v, "SAVE AGAIN: REPLACE ", sizeof v);
+        vm_scat(v, vm_slot_name[vx_slot], sizeof v);
+        vm_scat(v, " (USED BY ", sizeof v);
+        fmt_int(t, (int32_t)vx_used_cached(0, vx_slot));
+        vm_scat(v, t, sizeof v);
+        vm_scat(v, vx_used_cached(0, vx_slot) == 1 ? " SOUND)" : " SOUNDS)", sizeof v);
+        vm_scpy(vx_q, v, sizeof vx_q);
+    }
+    vg_rect(0, 220, 480, 1, VS_SEP);
+    vm_scpy(v, "USR", sizeof v);
+    v[3] = (char)('1' + vx_slot), v[4] = 0;
+    vx_knob(0, "SLOT", v, 1);
+    vx_note(t, vx_root);
+    vx_knob(1, "ROOT", t, 1);
+    vx_meter(1, vx_root, 128);
+    vx_knob(2, "MODE", vx_loop ? "LOOP" : "ONCE", 1);
+    vx_knob(3, "SAVE", "LOAD", 1);
+}
+static void vx_draw_dx7(void)
+{
+    char v[64], t[16], nm[12];
+    uint32_t r, top;
+    vx_head("LOAD DX7 BANK", 0);
+    fmt_int(t, (int32_t)vm_nvox);
+    vm_scat(t, " VOICES", sizeof t);
+    vx_strip(vm_base(vx_file), t);
+    top = vx_voice < 2u ? 0u : vx_voice - 2u;
+    if (top + 5u > vm_nvox)
+        top = vm_nvox > 5u ? vm_nvox - 5u : 0u;
+    for (r = top; r < vm_nvox && r < top + 5u; r++) {
+        int y = 72 + (int)(r - top) * 24, on = r == vx_voice;
+        if (on)
+            vg_rect(0, y, 480, 23, VS_AM);
+        fmt_int(t, (int32_t)r + 1);
+        vg_text(t, 30, y + 4, VG_MED, on ? 0x000000 : VS_MID, VG_RIGHT);
+        vx_fm6_name(nm, vm_vox[r]);
+        vg_text(nm, 46, y + 4, VG_MED, on ? 0x000000 : VS_HI, VG_LEFT);
+        if (on || (vx_all && r < VM_FM6_N)) {
+            vm_scpy(v, "TO B", sizeof v);
+            fmt_int(v + 4, (int32_t)(vx_all ? r : vx_to) + 1);
+            vg_text(v, 466, y + 4, VG_MED, on ? 0x000000 : VS_MID, VG_RIGHT);
+        }
+    }
+    vg_rect(0, 194, 480, 1, VS_SEP);
+    {                                              /* what B(to) holds now, and who plays it */
+        uint32_t k = vx_all ? 0u : vx_to;
+        vm_scpy(v, "B", sizeof v);
+        fmt_int(v + 1, (int32_t)k + 1);
+        vm_scat(v, " NOW: ", sizeof v);
+        if (vx_bank_used(k)) {
+            vx_fm6_name(nm, vm_bank + 16u + k * 128u);
+            vm_scat(v, nm, sizeof v);
+            fmt_int(t, (int32_t)vx_used_cached(1, k));
+            vm_scat(t, vx_used_cached(1, k) == 1 ? " SOUND" : " SOUNDS", sizeof t);
+            vg_text("USED BY", 468 - vg_text_width(t, VG_SMALL) - 6, 199, VG_SMALL, VS_MID, VG_RIGHT);
+            vg_text(t, 468, 199, VG_SMALL, VS_MID, VG_RIGHT);
+        } else
+            vm_scat(v, "EMPTY", sizeof v);
+        if (vx_all)
+            vm_scpy(v, "ALL: THE FIRST 27 VOICES TO B1-B27", sizeof v);
+        vg_text(v, 12, 199, VG_SMALL, VS_MID, VG_LEFT);
+    }
+    if (vx_arm == 2u || vx_arm == 3u) {
+        if (vx_arm == 3u)
+            vm_scpy(v, "SAVE AGAIN: REPLACE B1-B27", sizeof v);
+        else {
+            vx_fm6_name(nm, vm_bank + 16u + vx_to * 128u);
+            vm_scpy(v, "SAVE AGAIN: REPLACE ", sizeof v);
+            vm_scat(v, nm, sizeof v);
+            vm_scat(v, " (USED BY ", sizeof v);
+            fmt_int(t, (int32_t)vx_used_cached(1, vx_to));
+            vm_scat(v, t, sizeof v);
+            vm_scat(v, vx_used_cached(1, vx_to) == 1 ? " SOUND)" : " SOUNDS)", sizeof v);
+        }
+        vm_scpy(vx_q, v, sizeof vx_q);
+    }
+    vg_rect(0, 220, 480, 1, VS_SEP);
+    vx_frac(v, vx_voice, vm_nvox);
+    vx_knob(0, "VOICE", v, 1);
+    vx_meter(0, vx_voice, vm_nvox);
+    vm_scpy(v, "B", sizeof v);
+    fmt_int(v + 1, (int32_t)vx_to + 1);
+    vx_knob(1, "TO", vx_all ? "B1" : v, !vx_all);
+    vx_meter(1, vx_all ? 0u : vx_to, VM_FM6_N);
+    vx_knob(2, "", "", 0);
+    vx_knob(3, "SAVE", vx_all ? "ALL" : "ONE", 1);
+}
+static int vx_grp_has(uint32_t g)                  /* the file holds something of group g */
+{
+    static const uint8_t *const G[4] = {VM_G_SONGS, VM_G_SOUNDS, VM_G_SAMPLES, VM_G_GLOBAL};
+    static const uint8_t N[4] = {sizeof VM_G_SONGS, sizeof VM_G_SOUNDS, sizeof VM_G_SAMPLES, sizeof VM_G_GLOBAL};
+    uint32_t i;
+    for (i = 0; i < N[g]; i++)
+        if (vm_ix[G[g][i]].have && vm_ix[G[g][i]].len)
+            return 1;
+    return 0;
+}
+static void vx_draw_restore(void)
+{
+    static const char *const G[4] = {"SONGS", "SOUNDS", "SAMPLES", "SETTINGS"};
+    char v[64], t[32];
+    uint32_t g;
+    vx_head("RESTORE", 0);
+    vm_scpy(t, vm_js.from[0] ? vm_js.from : "", sizeof t);
+    if (vm_js.fw[0]) {
+        if (t[0])
+            vm_scat(t, "  ", sizeof t);
+        vm_scat(t, vm_js.fw, sizeof t);
+    }
+    vx_upper(t);
+    vx_strip(vm_base(vx_file), t);
+    for (g = 0; g < 4u; g++) {
+        int y = 72 + (int)g * 36, on = g == vx_grp, has = vx_grp_has(g), tk = has && vx_take[g];
+        uint32_t fg = on ? 0x000000 : has ? VS_HI : VS_DIM, dim = on ? 0x000000 : VS_MID;
+        if (on)
+            vg_rect(0, y, 480, 35, VS_AM);
+        vg_rect(14, y + 10, 14, 14, tk ? (on ? 0x000000 : VS_AM) : (on ? VS_AM : VS_BG2));
+        vg_frame(14, y + 10, 14, 14, 1, on ? 0x000000 : VS_MID);
+        vg_text(G[g], 40, y + 2, VG_BOLD, fg, VG_LEFT);
+        if (!has)
+            vm_scpy(v, "NOT IN THIS FILE", sizeof v);
+        else if (g == 0u)
+            vm_scpy(v, "SONGS, SETLIST AND PATTERNS", sizeof v);
+        else if (g == 1u)
+            vm_scpy(v, "USER SOUNDS, FM6 VOICES, KITS", sizeof v);
+        else if (g == 3u)
+            vm_scpy(v, "MIDI, PEDAL AND REMOTE MAPS OF THAT UNIT", sizeof v);
+        else {
+            uint32_t k;
+            v[0] = 0;
+            for (k = 0; k < 3u; k++)
+                if (vm_ix[32u + k].have && vm_ix[32u + k].len) {
+                    if (v[0])
+                        vm_scat(v, ", ", sizeof v);
+                    vm_scat(v, "USR", sizeof v);
+                    t[0] = (char)('1' + k), t[1] = ' ', t[2] = 0;
+                    vm_scat(v, t, sizeof v);
+                    vm_scat(v, vm_smpname[k], sizeof v);
+                }
+        }
+        vg_text(v, 40, y + 19, VG_SMALL, dim, VG_LEFT);
+        vg_text(tk ? "ON" : "OFF", 466, y + 10, VG_BOLD, on ? 0x000000 : tk ? VS_HI : VS_DIM, VG_RIGHT);
+        if (g < 3u)
+            vg_rect(0, y + 35, 480, 1, VS_SEP);
+    }
+    if (vx_arm == 4u) {
+        vm_scpy(vx_q, "SAVE AGAIN: RESTORE (A BACKUP OF THIS VIBE COMES FIRST)", sizeof vx_q);
+    }
+    vg_rect(0, 220, 480, 1, VS_SEP);
+    vx_frac(v, vx_grp, 4);
+    vx_knob(0, "GROUP", v, 1);
+    vx_meter(0, vx_grp, 4);
+    vx_knob(1, "TAKE", vx_grp_has(vx_grp) && vx_take[vx_grp] ? "ON" : "OFF", vx_grp_has(vx_grp));
+    vx_knob(2, "", "", 0);
+    vx_knob(3, "SAVE", "RESTORE", 1);
+}
+static uint32_t vx_grp_of(uint32_t id)             /* (FILES' order: SONGS SOUNDS SAMPLES SETTINGS) */
+{
+    return vm_in(VM_G_SONGS, sizeof VM_G_SONGS, id) ? 0u : vm_in(VM_G_SOUNDS, sizeof VM_G_SOUNDS, id) ? 1u
+         : vm_in(VM_G_SAMPLES, sizeof VM_G_SAMPLES, id) ? 2u : 3u;
+}
+static void vx_draw_prog(void)
+{
+    static const char *const G[4] = {"SONGS", "SOUNDS", "SAMPLES", "SETTINGS"};
+    char v[40], t[12];
+    int y = 76;
+    const char *big = vm_st.what[0] ? vm_st.what : "WORKING";
+    vx_head(vx_task == VT_BACKUP ? "BACKUP" : vx_task == VT_RESTORE ? "RESTORE" : vx_task == VT_SAMPLE ? "LOAD SAMPLE"
+                                                                                                      : "LOAD DX7 BANK", 0);
+    vx_strip(vx_task == VT_BACKUP || (vx_chain && vm_st.job == VM_BACKUP) ? (vm_st.path[0] ? vm_base(vm_st.path) : "BACKUP")
+                                                                          : vm_base(vx_file), 0);
+    v[0] = 0;
+    if (vm_st.job == VM_RESTORE && vm_step >= 3u) {   /* the groups done, the one now, n OF m */
+        uint32_t g, i, at = 0, of = 0, cur = vm_i ? vx_grp_of(vm_plan[vm_i - 1u]) : 0u;
+        static const uint8_t ORD[4] = {1, 0, 3, 2};   /* (the order they are written: sounds, songs, settings, samples) */
+        for (i = 0; i < 4u; i++) {
+            uint32_t left = 0;
+            g = ORD[i];
+            for (at = 0; at < vm_nplan; at++)
+                if (vx_grp_of(vm_plan[at]) == g && at >= (vm_i ? vm_i - 1u : 0u))
+                    left++;
+            if (g != cur && !left && vx_grp_of(vm_plan[0]) != 4u) {
+                int any = 0;
+                for (at = 0; at < vm_nplan; at++)
+                    any |= vx_grp_of(vm_plan[at]) == g;
+                if (any) {
+                    vg_text(G[g], 12, y, VG_SMALL, VS_MID, VG_LEFT);
+                    vg_text("DONE", 468, y, VG_SMALL, VS_GR, VG_RIGHT);
+                    y += 22;
+                }
+            }
+        }
+        big = G[cur];
+        for (i = 0, at = 0, of = 0; i < vm_nplan; i++)
+            if (vx_grp_of(vm_plan[i]) == cur) {
+                of++;
+                if (i < vm_i)
+                    at++;
+            }
+        fmt_int(v, (int32_t)(at ? at : 1u));
+        vm_scat(v, " OF ", sizeof v);
+        fmt_int(t, (int32_t)of);
+        vm_scat(v, t, sizeof v);
+    } else if (vm_st.job == VM_BACKUP && vx_chain) {
+        big = "BACKUP FIRST";
+    }
+    vg_text(big, 12, 120, VG_BIG, VS_HI, VG_LEFT);
+    vg_text(v, 468, 120, VG_BIG, VS_HI, VG_RIGHT);
+    vg_frame(12, 162, 456, 16, 1, VS_AM);
+    vg_rect(14, 164, (int)(vm_st.permille * 452u / 1000u), 12, VS_AM);
+    vg_text(vm_st.job == VM_RESTORE || vm_st.job == VM_BACKUP ? "KEEP THE DRIVE IN.  BACK: STOP AFTER THIS ONE"
+                                                              : "KEEP THE DRIVE IN.", 240, 190, VG_SMALL, VS_MID, VG_CENTER);
+    vg_rect(0, 220, 480, 1, VS_SEP);
+    vx_knob(0, "", "", 0);
+    vx_knob(1, "", "", 0);
+    vx_knob(2, "", "", 0);
+    vx_knob(3, "", "", 0);
+}
+static void vm_files_draw(void)                    /* (v_glo.c vg_draw: the head and strip are vg_head's on TASKS) */
+{
+    vx_q[0] = 0;
+    switch (vx_scr) {
+    case VX_TASKS:
+        vx_draw_tasks();
+        break;
+    case VX_PICK:
+        vx_draw_pick();
+        break;
+    case VX_SAMPLE:
+        vx_draw_sample();
+        break;
+    case VX_DX7:
+        vx_draw_dx7();
+        break;
+    case VX_RESTORE:
+        vx_draw_restore();
+        break;
+    default:
+        vx_draw_prog();
+        break;
+    }
+    vn_keys_draw(vm_files_keys(), (const char *const[6]){0, 0, 0, 0, 0, 0}, 0u);
+    if (vx_bar[0] && (int32_t)(vx_bar_ms - fm1_ms) <= 0)
+        vx_bar[0] = 0;
+    if (vx_q[0] || vx_bar[0]) {                    /* (UX: one place for messages, y 263; the question first) */
+        vg_rect(0, 263, 480, 17, 0xFFFFFF);
+        vg_text(vx_q[0] ? vx_q : vx_bar, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
+    } else if (vx_scr != VX_PROG)
+        vn_msg();                                  /* (the core's, as the other native screens; none while a job runs) */
+}
+
+/* ---- acting ---- */
+static void vx_start(uint32_t ok, uint32_t task)   /* a job asked for: on to the progress screen, or why not */
+{
+    if (!ok) {
+        vx_say(song.playing ? "STOP THE MUSIC FIRST" : "BUSY", "");
+        return;
+    }
+    vx_task = (uint8_t)task;
+    vx_after = vx_scr;
+    vx_scr = VX_PROG;
+}
+static void vx_save(void)                          /* SAVE (DATA pushed) */
+{
+    if (song.playing && vx_scr != VX_PICK) {
+        vx_say("STOP THE MUSIC FIRST", "");
+        return;
+    }
+    switch (vx_scr) {
+    case VX_TASKS:
+        vx_task = vx_tsel;
+        if (vx_tsel == VT_BACKUP) {
+            vx_chain = 0;
+            vx_start((uint32_t)v_media_backup(), VT_BACKUP);
+            vx_after = VX_TASKS;
+        } else
+            vx_pick_open();
+        break;
+    case VX_PICK: {
+        uint32_t back = vx_depth() > 0 ? 1u : 0u;
+        vx_ent_t *e;
+        if (!vx_rows())
+            return;
+        if (back && vx_sel == 0u) {                /* up a folder */
+            char *c = vx_dir + strlen(vx_dir);
+            while (c > vx_dir && *c != '/')
+                c--;
+            *c = 0;
+            vx_go_dir(vx_dir);
+            return;
+        }
+        e = &vx_e[vx_sel - back];
+        {
+            char p[VIBE_MEDIA_PATH];
+            vm_scpy(p, vx_dir, sizeof p);
+            vm_scat(p, "/", sizeof p);
+            vm_scat(p, e->name, sizeof p);
+            if (e->dir) {
+                vx_go_dir(p);
+                return;
+            }
+            vm_scpy(vx_file, p, sizeof vx_file);
+        }
+        vx_after = VX_PICK;
+        vx_task = vx_task;
+        if (vx_task == VT_SAMPLE) {                /* analysed first, then shown */
+            if (v_media_wav_prep(vx_file))
+                vx_scr = VX_PROG;
+        } else if (vx_task == VT_DX7) {
+            if (v_media_dx7_prep(vx_file))
+                vx_scr = VX_PROG;
+        } else if (v_media_restore_prep(vx_file))
+            vx_scr = VX_PROG;
+        break;
+    }
+    case VX_SAMPLE:
+        if (vx_arm != 1u && vx_slot < vm_slots && vm_slot_nz[vx_slot]) {
+            vx_arm = 1;                            /* (in use: SAVE again) */
+            vx_used_n = -1;
+            return;
+        }
+        vx_arm = 0;
+        vx_start((uint32_t)v_media_wav_commit((int)vx_slot, (int)vx_root, (int)vx_loop), VT_SAMPLE);
+        vx_after = VX_SAMPLE;
+        break;
+    case VX_DX7:
+        if (vx_all && vx_arm != 3u) {
+            vx_arm = 3;
+            return;
+        }
+        if (!vx_all && vx_arm != 2u && vx_bank_used(vx_to)) {
+            vx_arm = 2;
+            vx_used_n = -1;
+            return;
+        }
+        vx_arm = 0;
+        vx_start((uint32_t)(vx_all ? v_media_dx7_commit(0, 0, (int)VM_FM6_N, 1)
+                                   : v_media_dx7_commit((int)vx_voice, (int)vx_to, 1, 1)), VT_DX7);
+        vx_after = VX_DX7;
+        break;
+    case VX_RESTORE: {
+        uint32_t g = 0;
+        if (vx_take[0] && vx_grp_has(0))
+            g |= VM_GR_SONGS;
+        if (vx_take[1] && vx_grp_has(1))
+            g |= VM_GR_SOUNDS;
+        if (vx_take[2] && vx_grp_has(2))
+            g |= VM_GR_SAMPLES;
+        if (vx_take[3] && vx_grp_has(3))
+            g |= VM_GR_GLOBAL;
+        if (!g) {
+            vx_say("NOTHING TO RESTORE", "");
+            return;
+        }
+        if (vx_arm != 4u) {
+            vx_arm = 4;
+            return;
+        }
+        vx_arm = 0;
+        vm_groups = g;
+        vx_chain = 1;                              /* (Jim: a backup of this VIBE first) */
+        vx_start((uint32_t)v_media_backup(), VT_RESTORE);
+        vx_after = VX_TASKS;
+        break;
+    }
+    default:
+        break;
+    }
+}
+static void vx_back(void)                          /* Back */
+{
+    vx_arm = 0;
+    switch (vx_scr) {
+    case VX_PROG:
+        if (vm_st.busy)
+            vm_stop = 1, vx_chain = vx_chain ? 2u : 0u;   /* (a backup stops at once; a restore after this object) */
+        if (vm_st.busy && vm_st.job == VM_BACKUP)
+            v_media_cancel();
+        break;
+    case VX_PICK:
+        if (vx_depth() > 0) {
+            char *c = vx_dir + strlen(vx_dir);
+            while (c > vx_dir && *c != '/')
+                c--;
+            *c = 0;
+            vx_go_dir(vx_dir);
+        } else
+            vx_scr = VX_TASKS;
+        break;
+    case VX_TASKS:
+        vm_files_open(0);                          /* (out of FILES: GLO's page before it) */
+        break;
+    default:
+        vx_scr = VX_PICK;
+        break;
+    }
+}
+static void vx_turn(uint32_t knob, int n)          /* knob 0..3 (DATA = 0) */
+{
+    if (!n)
+        return;
+    switch (vx_scr) {
+    case VX_TASKS:
+        if (knob == 0u)
+            vx_tsel = (uint8_t)clamp((int32_t)vx_tsel + n, 0, 3);
+        break;
+    case VX_PICK:
+        if (knob == 0u && vx_rows())
+            vx_sel = (uint32_t)clamp((int32_t)vx_sel + n, 0, (int32_t)vx_rows() - 1);
+        else if (knob == 1u && vx_nsrc > 1u) {
+            vx_cs = (uint32_t)clamp((int32_t)vx_cs + n, 0, (int32_t)vx_nsrc - 1);
+            vx_go_dir(vx_src[vx_cs].key);
+        }
+        break;
+    case VX_SAMPLE:
+        vx_arm = 0;
+        if (knob == 0u)
+            vx_slot = (uint32_t)clamp((int32_t)vx_slot + n, 0, 2);
+        else if (knob == 1u)
+            vx_root = (uint32_t)clamp((int32_t)vx_root + n, 0, 127);
+        else if (knob == 2u)
+            vx_loop = n > 0;
+        break;
+    case VX_DX7:
+        vx_arm = 0;
+        if (knob == 0u && vm_nvox)
+            vx_voice = (uint32_t)clamp((int32_t)vx_voice + n, 0, (int32_t)vm_nvox - 1);
+        else if (knob == 1u)
+            vx_to = (uint32_t)clamp((int32_t)vx_to + n, 0, (int32_t)VM_FM6_N - 1);
+        else if (knob == 3u)
+            vx_all = n > 0;
+        vx_used_n = -1;
+        break;
+    case VX_RESTORE:
+        vx_arm = 0;
+        if (knob == 0u)
+            vx_grp = (uint8_t)clamp((int32_t)vx_grp + n, 0, 3);
+        else if (knob == 1u && vx_grp_has(vx_grp))
+            vx_take[vx_grp] = n > 0;
+        break;
+    default:
+        break;
+    }
+    ui.force = 1;
+}
+static void vm_files_key(int i)                    /* F1-F6 (v_glo.c vg_key hands them here) */
+{
+    const vs_key *k = vm_files_keys();
+    if (i < 0 || i > 5)
+        return;
+    if (k[i].act == VA_GLO) {
+        vm_files_open(0);
+        vs_act(VA_GLO);
+    } else if (vx_scr == VX_TASKS) {
+        vg_key(i);                                 /* (<PAGE PAGE> INDEX: GLO's) */
+    }
+}
+static void vm_files_touch(int x, int y)           /* below the strip (the strip is GLO's on TASKS) */
+{
+    if (y >= 282) {
+        vm_files_key(x / 80);
+        return;
+    }
+    if (y >= 220 && y < 280 && x >= VS_CX[3]) {     /* the value that says what SAVE does */
+        vx_save();
+        return;
+    }
+    if (vx_scr == VX_TASKS && y >= 72 && y < 72 + 4 * 36) {
+        uint32_t k = (uint32_t)(y - 72) / 36u;
+        if (k == vx_tsel)
+            vx_save();
+        else
+            vx_tsel = (uint8_t)k;
+    } else if (vx_scr == VX_PICK && y >= 40 && y < 68 && vx_nsrc) {   /* the tabs */
+        if (x < 240) {
+            vx_cs = (vx_cs + 1u) % vx_nsrc;
+            vx_go_dir(vx_src[vx_cs].key);
+        }
+    } else if (vx_scr == VX_PICK && y >= 72 && y < 72 + 6 * 24) {
+        uint32_t r = vx_top + (uint32_t)(y - 72) / 24u;
+        if (r < vx_rows()) {
+            if (r == vx_sel)
+                vx_save();
+            else
+                vx_sel = r;
+        }
+    } else if (vx_scr == VX_SAMPLE && y >= 168 && y < 194) {
+        vx_slot = (uint32_t)(x / 160), vx_arm = 0;
+    } else if (vx_scr == VX_RESTORE && y >= 72 && y < 72 + 4 * 36) {
+        uint32_t g = (uint32_t)(y - 72) / 36u;
+        if (g == vx_grp && vx_grp_has(g))
+            vx_take[g] = !vx_take[g];
+        vx_grp = (uint8_t)g, vx_arm = 0;
+    } else if (vx_scr == VX_DX7 && y >= 72 && y < 72 + 5 * 24) {
+        uint32_t top = vx_voice < 2u ? 0u : vx_voice - 2u, r;
+        if (top + 5u > vm_nvox)
+            top = vm_nvox > 5u ? vm_nvox - 5u : 0u;
+        r = top + (uint32_t)(y - 72) / 24u;
+        if (r < vm_nvox)
+            vx_voice = r, vx_arm = 0, vx_used_n = -1;
+    }
+    ui.force = 1;
+}
+/* the knobs, DATA, Back, F1-F6 and touches while FILES is open (1: taken) */
+static int vx_event(const vibe_event *e)
+{
+    if (!vm_files_on())
+        return 0;
+    if (e->type == VIBE_EV_ENCODER) {
+        int k = e->id == VE_DATA ? 0 : e->id >= VE_1 && e->id <= VE_4 ? (int)(e->id - VE_1) : -1, n;
+        if (k < 0)
+            return 0;
+        vx_acc[k] += e->value;
+        n = (int)vx_acc[k];
+        vx_acc[k] -= (float)n;
+        if (vx_scr != VX_PROG)
+            vx_turn((uint32_t)k, n);
+        return 1;
+    }
+    if (e->type == VIBE_EV_BUTTON && e->id == VB_RETURN && vx_scr == VX_TASKS)
+        return 0;                                  /* (on its first screen Back is GLO's, as on any GLO page) */
+    if (e->type == VIBE_EV_BUTTON && (e->id == VB_DATA_PUSH || e->id == VB_RETURN)) {
+        if (e->down) {
+            if (e->id == VB_RETURN)
+                vx_back();
+            else if (vx_scr != VX_PROG)
+                vx_save();
+        }
+        ui.force = 1;
+        return 1;
+    }
+    if (e->type == VIBE_EV_BUTTON && e->id >= VB_F1 && e->id <= VB_F6) {
+        vs_down = e->down ? (int8_t)(e->id - VB_F1) : (int8_t)-1;
+        if (e->down)
+            vm_files_key((int)(e->id - VB_F1));
+        return 1;
+    }
+    if (e->type == VIBE_EV_TOUCH) {
+        int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e);
+        if (e->id == VIBE_TOUCH_UP) {
+            vs_down = -1;
+            return vx_scr != VX_TASKS || y >= 72;
+        }
+        if (e->id != VIBE_TOUCH_DOWN)
+            return 1;
+        if (vx_scr == VX_TASKS && y < 72)
+            return 0;                              /* (the strip and the pick: GLO's) */
+        if (x < 40 && y < 36) {                    /* (the pick: Back) */
+            vx_back();
+            return 1;
+        }
+        vm_files_touch(x, y);
+        return 1;
+    }
+    return 0;
+}
+/* a job ended: where FILES goes, what it says */
+static void vx_job_done(void)
+{
+    char t[24];
+    uint32_t e = vm_st.err;
+    if (vx_scr != VX_PROG)
+        return;
+    if (vm_st.job == VM_BACKUP && vx_chain == 1u && !e) {   /* the backup first: now the restore */
+        vx_chain = 0;
+        if (!v_media_restore_commit(vx_file, vm_groups)) {
+            vx_scr = VX_TASKS;
+            vx_say("NOT READY", "");
+        }
+        return;
+    }
+    if (vm_st.job == VM_BACKUP && vx_chain) {      /* (the backup before a restore failed or was stopped) */
+        vx_chain = 0;
+        vx_scr = VX_RESTORE;
+        vx_say(e == VM_E_CANCEL ? "STOPPED: NOTHING CHANGED" : vx_err(e), "");
+        return;
+    }
+    vx_chain = 0;
+    if (e) {
+        vx_scr = vx_after == VX_PROG ? VX_TASKS : vx_after;
+        if (vm_st.job == VM_RESTORE && (e == VM_E_GONE || e == VM_E_CANCEL) && vm_i > 1u) {
+            static const char *const G[4] = {"SONGS", "SOUNDS", "SAMPLES", "SETTINGS"};
+            vx_say(e == VM_E_GONE ? "DRIVE REMOVED: STOPPED AT " : "STOPPED AT ", G[vx_grp_of(vm_plan[vm_i - 1u])]);
+        } else
+            vx_say(vx_err(e), "");
+        return;
+    }
+    switch (vx_after) {
+    case VX_PICK:                                  /* a file analysed: its screen */
+        if (vm_st.job == VM_WAV) {
+            vx_scr = VX_SAMPLE;
+            vx_slot = 0;
+            vx_root = vm_w.root;
+            vx_loop = 0;
+            vm_smp_info();
+            vx_used_n = -1;
+        } else if (vm_st.job == VM_DX7) {
+            vx_scr = VX_DX7;
+            vx_voice = vx_to = vx_all = 0;
+            vx_used_n = -1;
+        } else {
+            vx_scr = VX_RESTORE;
+            vx_grp = 0;
+            vx_take[0] = vx_take[1] = vx_take[2] = 1, vx_take[3] = 0;
+            if (!vm_js.ver_ok)
+                vx_say("NEWER BACKUP: USE THE WEB EDITOR", "");
+        }
+        vx_arm = 0;
+        return;
+    case VX_SAMPLE:
+        vm_smp_info();
+        vx_scr = VX_SAMPLE;
+        vm_scpy(t, "USR", sizeof t);
+        t[3] = (char)('1' + vx_slot), t[4] = 0;
+        vx_say(vm_w.name, vm_st.cut ? " LOADED, THE END CUT" : " LOADED");
+        (void)t;
+        vx_used_n = -1;
+        return;
+    case VX_DX7: {
+        char m[40];
+        vx_scr = VX_DX7;
+        fmt_int(m, (int32_t)vm_st.written);
+        vm_scat(m, vm_st.written == 1u ? " VOICE IN THE BANK, " : " VOICES IN THE BANK, ", sizeof m);
+        fmt_int(t, (int32_t)vm_x.users);
+        vm_scat(t, " USER", sizeof t);
+        vx_say(m, t);
+        vx_used_n = -1;
+        return;
+    }
+    default:
+        vx_scr = VX_TASKS;
+        if (vm_st.job == VM_BACKUP) {
+            char *c;
+            vx_say("SAVED: ", vm_base(vm_st.path));
+            vm_scpy(vx_bkdir, vm_st.path, sizeof vx_bkdir);
+            c = vx_bkdir + strlen(vx_bkdir);
+            while (c > vx_bkdir && *c != '/')
+                c--;
+            *c = 0;
+        }
+        else if (vm_st.job == VM_RESTORE) {
+            char m[48];
+            vm_scpy(m, "RESTORED ", sizeof m);
+            fmt_int(t, (int32_t)vm_st.written);
+            vm_scat(m, t, sizeof m);
+            if (vm_rs_conv) {
+                vm_scat(m, "; SOME NEED THE WEB EDITOR", sizeof m);
+            } else if (vm_st.skipped) {
+                vm_scat(m, ", SKIPPED ", sizeof m);
+                fmt_int(t, (int32_t)vm_st.skipped);
+                vm_scat(m, t, sizeof m);
+            }
+            vx_say(m, "");
+        }
+        return;
+    }
+}
+static void vx_poll(void)                          /* each frame (and on READY): the picker's lists, the jobs' ends */
+{
+    static uint32_t seen;
+    if (vx_is_open && !vx_open_ok() && !vm_st.busy)
+        vx_is_open = 0;                            /* (GLO left: FILES closes) */
+    if (seen != vm_nend && !vm_st.busy && !vm_written_ev) {
+        seen = vm_nend;
+        vx_job_done();
+        ui.force = 1;
+    }
+    if (!vm_files_on() || vx_scr != VX_PICK)
+        return;
+    if (vx_src_want)
+        vx_sources();
+    else if (vx_list_want)
+        vx_list();
+    else
+        vx_probe();
+}
 
 /* ===================================================================== a self-test (wasmtest) =========== */
 #ifndef V_MEDIA_SELFTEST
@@ -2009,11 +3514,12 @@ static void v_media_poll(void)
     vm_selftest();
 #endif
     vm_work();
+    vx_poll();
 }
 static int v_media_event(const vibe_event *e)
 {
     if (e->type != VIBE_EV_MEDIA)
-        return 0;
+        return vx_event(e);
     if (e->id == VIBE_MEDIA_EV_WRITTEN && vm_written_ev && (uint32_t)e->value == vm_written_ev) {
         vm_written_ev = 0;
         vm_st.busy = 1;                            /* (vm_end below reports it) */
@@ -2023,9 +3529,13 @@ static int v_media_event(const vibe_event *e)
             vm_end(VM_E_GONE);
         return 1;
     }
+    if (e->id == VIBE_MEDIA_EV_SOURCES)
+        vx_src_want = 1;                           /* (FILES' tabs) */
     if (e->id == VIBE_MEDIA_EV_SOURCES && !e->down && vm_st.busy)
         vm_work();                                 /* (a stick pulled: the next read says -1) */
-    if (e->id == VIBE_MEDIA_EV_READY)
+    if (e->id == VIBE_MEDIA_EV_READY) {
         vm_work();                                 /* (also when the host does not draw: the plugin, closed) */
+        vx_poll();
+    }
     return 1;
 }
