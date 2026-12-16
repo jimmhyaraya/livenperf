@@ -26,8 +26,8 @@
 #define LNP_FADERS 1              /* (2.0) a device's faders: GLO > FADERS */
 #define LNP_GH_ALL 1              /* (2.0) a help line for every GLO knob (lnp_glo_help): the VIBE draws one under each row */
 #define LNP_NO_BATT 1             /* (2.0) no battery nor USB in the FM-1 picture's header: not a VIBE's (UX Expert) */
-static void v_col_hook(unsigned int c, const char *lb, const char *val, const char *un);   /* (v_glo.c) */
-#define LNP_COL_HOOK(c, lb, val, un, vc) v_col_hook((c), (lb), (val), (un))   /* (the core's columns, for GLO) */
+static void v_col_hook(unsigned int c, const char *lb, const char *val, const char *un, unsigned int vc);   /* (v_glo.c) */
+#define LNP_COL_HOOK(c, lb, val, un, vc) v_col_hook((c), (lb), (val), (un), (vc))   /* (the core's columns, for GLO) */
 #define LNP_BOARD_ID 2            /* INFO's board byte: the editor reads BK_GET in 192 B pieces (frames <= 256 B) */
 #define LNP_GD_FM1 0                    /* (the FM-1's welcome GUIDE names FM-1 buttons: not on VIBE) */
 #include "../../host/lnp_host.c"

@@ -6,7 +6,7 @@
  * F3 PAGE >, F4 STORE (SAVE held; red while the song is not saved), F5 GLO, F6 SAVE. Read from the core's tables
  * (PAGES, page_desc, param_format) as draw_columns reads them: one unit with the core, nothing of it changed. */
 
-static struct { char lb[10], val[14], un[6]; uint8_t ok; } vg_col[4];   /* (v_glo.c: the core's columns) */
+static struct { char lb[10], val[14], un[6]; uint8_t ok; uint16_t vc; } vg_col[4];   /* (v_glo.c: the core's columns) */
 static void vg_knobs(void);
 static int vp_on(void)                             /* the native sound page instead of the FM-1's picture */
 {
@@ -377,7 +377,7 @@ static void vp_knobs(void)
     }
 }
 static const vs_key VP_K[6] = {{"GLO", 0, VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE>", 0, VA_PGN},
-                               {"STORE", "SOUND", VA_STORE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
+                               {"STORE", "SONG", VA_STORE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static void vp_keys(void)
 {
     int i, dirty = lnp_dirty();
