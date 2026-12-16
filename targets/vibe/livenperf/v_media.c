@@ -450,11 +450,14 @@ static uint32_t vm_step, vm_i, vm_j;               /* the job's step and counter
 static uint8_t vm_stop;                            /* (FILES: Back) stop after the object being written */
 static uint32_t vm_written_ev;                     /* 1 = waiting for VIBE_MEDIA_EV_WRITTEN of vm_wh */
 static uint32_t vm_nend;                           /* jobs ended (FILES: one that starts and ends between two frames) */
+static int vm_wclose;                              /* (Auditor 2 M7) a write handle to close in v_media_poll, out of the lock */
 static void vm_end(uint32_t err)
 {
     vm_nend++;
-    if (vm_wh) {
-        vibe_media_close(vm_wh, 0);
+    if (vm_wh) {                                   /* (closing may sync the file: never under the core's lock) */
+        if (vm_wclose)
+            vibe_media_close(vm_wclose, 0);
+        vm_wclose = vm_wh;
         vm_wh = 0;
     }
     vm_st.err = (uint8_t)err;
@@ -490,7 +493,7 @@ static void v_media_cancel(void)
 static const uint8_t VM_G_SONGS[] = { 51, 41, 42, 43, 44, 45, 46, 47, 48, 49, 40 };
 static const uint8_t VM_G_SOUNDS[] = { 6, 7, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 8, 9, 50 };
 static const uint8_t VM_G_SAMPLES[] = { 32, 33, 34 };
-static const uint8_t VM_G_GLOBAL[] = { 11, 10, 1, 96 };
+static const uint8_t VM_G_GLOBAL[] = { 11, 10, 1, 96, 97 };   /* (97: GLO > VELO, Core PR #39; listed only where known) */
 enum { VM_GR_SOUNDS = 1, VM_GR_SONGS = 2, VM_GR_GLOBAL = 4, VM_GR_SAMPLES = 8 };   /* backup.js ORDER, as bits */
 #define VM_GR_DEFAULT (VM_GR_SOUNDS | VM_GR_SONGS | VM_GR_SAMPLES)   /* (the editor: the global settings off) */
 static int vm_in(const uint8_t *a, uint32_t n, uint32_t id)
@@ -744,8 +747,8 @@ static int vm_js_feed(const uint8_t *p, uint32_t n)   /* 0 ok, -1 not this file 
             break;
         case '{':
         case '[':
-            if (d >= 8)
-                return -1;
+            if (d >= 7)
+                return -1;                         /* (Auditor 2: key[d + 1] stays in its 8; a backup goes 4 deep) */
             if (d == 0 && c != '{')
                 return -1;
             if (c == '[' && d == 1 && !strcmp(vm_js.key[1], "objects"))
@@ -869,6 +872,8 @@ static int vm_b64_read(uint64_t end, uint8_t *out, uint32_t max)
         }
         vm_dpos += i;
     }
+    if (o < max && vm_dpos >= end)
+        return -1;                                 /* (Auditor 2 B3) the object's base64 ended short: a bad file, not "later" */
     return (int)o;
 }
 static uint8_t vm_obj[4096];                       /* an object's next piece (and a sample's header) */
@@ -928,6 +933,10 @@ static void vm_restore_step(void)
     while (vm_step == 20) {                        /* (FILES) the samples' names: their headers' bytes 8..15 */
         uint8_t h[16];
         int n;
+        if (vm_stop) {
+            vm_end(VM_E_CANCEL);
+            return;
+        }
         if (vm_i > 34u) {
             vm_rs_ready = 1;
             vm_st.permille = 1000;
@@ -1030,7 +1039,7 @@ static void vm_restore_step(void)
                     vm_rs_skip(id, "media: skip (its songs were not written) ");
                 continue;
             }
-            if ((id == 51u || id == 8u || id == 9u || id == 50u || (id >= 1u && id <= 11u) || id == 96u) && !x->len)
+            if ((id == 51u || id == 8u || id == 9u || id == 50u || (id >= 1u && id <= 11u) || id == 96u || id == 97u) && !x->len)
                 continue;                          /* (none in the file: the unit's stays) */
             if (id >= 32u && id <= 34u) {          /* a sample slot */
                 uint32_t k = id - 32u;
@@ -1094,6 +1103,16 @@ static void vm_restore_step(void)
         }
         if (vm_step == 4) {                        /* an object from the file, 8 pieces a call */
             int smp = id >= 32u && id <= 34u, k;
+            if (vm_stop) {                         /* (Auditor 2 B3) Back stops it here too */
+                if (!smp && vm_rs_pos)
+                    vm_bk_put(3, id, 0, 0, 0, 0);
+                vm_end(VM_E_CANCEL);
+                return;
+            }
+            if (vm_rs_pos == 0u && ((smp && x->len < 512u) || x->n64 < (uint64_t)(x->len / 3u) * 4u + (x->len % 3u ? x->len % 3u + 1u : 0u))) {
+                vm_end(VM_E_BADFILE);              /* (Auditor 2 B3) short data: refused before SMP_BEGIN empties the slot */
+                return;
+            }
             if (vm_rs_pos == 0u) {
                 rc = smp ? vm_smp(11u, id - 32u, 0, 0, 0) : vm_bk_put(0, id, x->len, x->crc, 0, 0);
                 if (rc) {
@@ -1304,6 +1323,10 @@ static double vm_pow2(int e)
     return r;
 }
 static double vm_round(double v) { return v < 0 ? -(double)(int64_t)(-v + 0.5) : (double)(int64_t)(v + 0.5); }
+static uint32_t vm_rate(double v)                  /* (Auditor 2 M3, item 5) an AIFF's rate: 0 (refused) out of 1 kHz..384 kHz */
+{
+    return v >= 1000.0 && v <= 384000.0 ? (uint32_t)vm_round(v) : 0u;
+}
 static uint32_t vm_pyround(double v)               /* Python's round: halves to even */
 {
     uint32_t f = (uint32_t)v;
@@ -1357,7 +1380,7 @@ static int vm_wav_header(void)
             vm_w.ch = vm_be16(p + 8);
             vm_w.nfr = vm_be32(p + 10);            /* (frames, here) */
             vm_w.bits = vm_be16(p + 14);
-            vm_w.sr = (uint32_t)vm_round(m * vm_pow2((int)e - 16383 - 63));
+            vm_w.sr = vm_rate(m * vm_pow2((int)e - 16383 - 63));
             vm_w.fmt = 1;
             vm_w.le = 0;
             if (vm_w.aiff == 2u && n >= 22u && got >= 30u) {
@@ -1369,11 +1392,11 @@ static int vm_wav_header(void)
         } else if (vm_w.aiff && vm_id4(p, "SSND") && got >= 12u) {
             vm_w.data = vm_hpos + 16u + vm_be32(p + 8);
         }
-        vm_hpos += 8u + n + (n & 1u);
+        vm_hpos += 8u + (uint64_t)n + (n & 1u);    /* (Auditor 2 M2: in 64 bits, a size near 4 GB wrapped to no step) */
     }
     if (vm_hpos + 8u <= vm_size && k == 64)
         return 0;                                  /* (more chunks: on at the next call) */
-    if (!vm_w.ch || !vm_w.sr || !vm_w.data || !vm_w.bits)
+    if (!vm_w.ch || vm_w.sr < 1000u || vm_w.sr > 384000u || !vm_w.data || !vm_w.bits)   /* (Auditor 2 M3: 1 kHz..384 kHz) */
         return -1;
     vm_w.bps = vm_w.aiff ? (vm_w.bits + 7u) >> 3 : vm_w.bits >> 3;
     if (!(vm_w.fmt == 1u || vm_w.fmt == 3u) || !vm_w.bps || vm_w.bps > 4u || (vm_w.fmt == 3u && vm_w.bps != 4u))
@@ -1396,6 +1419,12 @@ static double vm_frame(const uint8_t *q)           /* one frame, mixed to mono, 
             union { uint32_t u; float f; } u;
             u.u = vm_le32(q);
             s = u.f;
+            if (s != s)                            /* (Auditor 2 M4) NaN: silence; past +-8: cut (no UB downstream) */
+                s = 0;
+            else if (s > 8.0)
+                s = 8.0;
+            else if (s < -8.0)
+                s = -8.0;
         } else if (b == 1u)
             s = vm_w.aiff ? (double)(int8_t)q[0] / 128.0 : ((double)q[0] - 128.0) / 128.0;
         else if (b == 2u)
@@ -2422,12 +2451,17 @@ static int16_t vx_d10(const uint8_t *p, int n)
             uint32_t e = vm_be16(p + i + 16) & 0x7FFFu;
             double mm = (double)vm_be32(p + i + 18) * 4294967296.0 + (double)vm_be32(p + i + 22);
             frames = vm_be32(p + i + 10);
-            sr = (uint32_t)vm_round(mm * vm_pow2((int)e - 16383 - 63));
+            sr = vm_rate(mm * vm_pow2((int)e - 16383 - 63));
             break;
         }
-        i += 8u + m + (m & 1u);
+        {                                          /* (Auditor 2 B1/B2) in 64 bits: a size near 4 GB wrapped i back */
+            uint64_t nx = (uint64_t)i + 8u + m + (m & 1u);
+            if (nx + 8u > (uint64_t)n)
+                break;
+            i = (uint32_t)nx;
+        }
     }
-    if (!sr || !frames)
+    if (sr < 1000u || sr > 384000u || !frames)
         return -2;
     frames = frames * 10u / sr;
     return (int16_t)(frames > 9999u ? 9999u : frames);
@@ -3615,6 +3649,10 @@ static void vm_work(void)
 static void v_media_poll(void)
 {
     static uint8_t asked;
+    if (vm_wclose) {
+        vibe_media_close(vm_wclose, 0);
+        vm_wclose = 0;
+    }
     if (!asked) {                                  /* (the first call asks for VIBE_EV_MEDIA) */
         char t[8];
         asked = 1;
