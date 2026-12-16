@@ -50,7 +50,8 @@ static void vg_pages(void)                         /* GLO's pages, as SELECT wal
 }
 static const char *vg_title(uint32_t k)            /* page k's (0..) title, as the footer names it */
 {
-    return k < NELEM(LNP_GLO_TI) ? LNP_GLO_TI[k] : PAGES[vg_pg[k % VG_MAXP]].title;
+    const char *t = k < NELEM(LNP_GLO_TI) ? LNP_GLO_TI[k] : PAGES[vg_pg[k % VG_MAXP]].title;
+    return str_eq(t, "LIGHTS + AUDIO") ? "AUDIO" : t;   /* (no LIGHTS on a VIBE: UX Expert) */
 }
 static void vg_go(uint32_t k)
 {
@@ -187,6 +188,12 @@ static int vg_help(uint32_t g, uint32_t knob, char *out, uint32_t n)
         if (l && l + 1u < n)
             out[l++] = ' ', out[l] = 0;
         str_cpy(out + l, t, n - l);
+    }
+    {
+        uint32_t i;                                /* "STAGE  RESET: FACTORY": RESET is hidden here (UX Expert) */
+        for (i = 0; out[i]; i++)
+            if (out[i] == ' ' && out[i + 1] == ' ' && out[i + 2] == 'R' && out[i + 3] == 'E' && out[i + 4] == 'S')
+                out[i] = 0;
     }
     return out[0] != 0;
 }
