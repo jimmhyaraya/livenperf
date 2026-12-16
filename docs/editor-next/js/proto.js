@@ -19,6 +19,9 @@ export const LNP_PROTO = 1;                              // the LIVEnPERF contra
 const SOX = 0xF0, EOX = 0xF7;
 const is7 = (x) => Number.isInteger(x) && x >= 0 && x < 128;
 
+// (2.0) a reply longer than a port's MIDI can carry (the VIBE: 256 bytes a SysEx) comes in pieces: 0x7E, no command uses it
+export const PIECE = 0x7E;
+
 // [cmd, args] -> the bytes of one request
 export function frame(cmd, args = []) {
   const out = new Array(args.length + 6);
@@ -198,9 +201,28 @@ export class Link {
   receive(bytes) {
     const f = unframe(bytes);
     if (!f) return;
+    if (f.cmd === PIECE) {                                // (2.0, a port: VIBE, Orange Pi) a long reply in pieces
+      const whole = this.join(f.a);
+      if (whole) this.receive(whole);
+      return;
+    }
     if (PUSH.has(f.cmd)) { this.onPush(f); return; }
     const job = this.active;
     if (job && job.cmd === f.cmd && replyMatches(job.cmd, job.args, f.a)) this.settle(job, null, f.a);
+  }
+  // F0 7D 46 4C 7E seq last <bytes> F7, seq 0, 1, 2... (last 1 on the final one) -> F0 7D 46 4C <the bytes joined> F7;
+  // a piece out of order drops what was gathered (the request then times out and is retried, as a lost reply)
+  join(a) {
+    if (a.length < 2) { this.pieces = null; return null; }
+    const [seq, last] = a;
+    if (seq === 0) this.pieces = { next: 0, data: [] };
+    if (!this.pieces || seq !== this.pieces.next) { this.pieces = null; return null; }
+    for (let i = 2; i < a.length; i++) this.pieces.data.push(a[i]);
+    this.pieces.next++;
+    if (!last) return null;
+    const out = [SOX, HDR[0], HDR[1], HDR[2], ...this.pieces.data, EOX];
+    this.pieces = null;
+    return out;
   }
   close() {
     this.closed = true;
