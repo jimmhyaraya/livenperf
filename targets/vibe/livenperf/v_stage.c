@@ -666,7 +666,7 @@ static void vs_brw_keys(void)
     const lnp_acts_t *t = lnp_acts();
     char tn[4] = {'T', (char)('1' + song.sel % 3u), 0, 0};
     int i;
-    if (is_drum(TSEL))                             /* (QA VB-14) the DRUM track: PUT ON sends to the drums' places */
+    if (is_drum(TSEL))                             /* (QA VB-14, Core) the DRUM track: SEND / DR, to the drums' places */
         tn[0] = 'D', tn[1] = 'R';
     vg_rect(0, 280, 480, 1, VS_SEP);
     for (i = 0; i < 6; i++) {
@@ -679,10 +679,10 @@ static void vs_brw_keys(void)
         if (!on)
             vg_frame(a + 2, 284, 76, 34, 1, ac == VA_SAVE ? VS_HI : VS_MID);
         if (sub && *sub) {
-            vg_text(VS_BRW_K[i].cap, a + 40, 285, VG_BOLD, on ? 0x000000 : dead ? VS_DIM : VS_HI, VG_CENTER);
+            vg_text(ac == VA_PUTON && is_drum(TSEL) ? "SEND" : VS_BRW_K[i].cap, a + 40, 285, VG_BOLD, on ? 0x000000 : dead ? VS_DIM : VS_HI, VG_CENTER);
             vg_text(sub, a + 40, 301, VG_SMALL, on ? 0x000000 : VS_DIM, VG_CENTER);
         } else {
-            vg_text(VS_BRW_K[i].cap, a + 40, 293, VG_BOLD, on ? 0x000000 : dead ? VS_DIM : VS_HI, VG_CENTER);
+            vg_text(ac == VA_PUTON && is_drum(TSEL) ? "SEND" : VS_BRW_K[i].cap, a + 40, 293, VG_BOLD, on ? 0x000000 : dead ? VS_DIM : VS_HI, VG_CENTER);
         }
     }
 }
