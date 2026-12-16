@@ -54,8 +54,8 @@ static inline void lnp_mt_unlock(void) { pthread_mutex_unlock(&lnp_mt_mx); }
 #ifndef LNP_MT_LOCK                                     /* anywhere else (wasm32: the VIBE host): a spin lock */
 #if defined(__x86_64__) || defined(__i386__)
 #define LNP_MT_RELAX() __builtin_ia32_pause()
-#elif defined(__aarch64__) || defined(__arm__)
-#define LNP_MT_RELAX() __asm__ __volatile__("yield")
+#elif defined(__clang__) && (defined(__aarch64__) || defined(__arm__))
+#define LNP_MT_RELAX() __builtin_arm_yield()    /* no inline asm outside hal/ */
 #else
 #define LNP_MT_RELAX() ((void)0)
 #endif
