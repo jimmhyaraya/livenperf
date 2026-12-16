@@ -20,11 +20,15 @@ What is in it
     saves and switches off) and a status LED (heartbeat).
   - Read-only root (ext4, mounted ro): a power cut cannot damage the system. The firmware's files live in /data
     (partition 2, ext4, 256 MB), written as temporary file + fsync + rename.
+  - /log (partition 3, FAT, label LNPLOG, 32 MB): report.txt (what the kernel found: sound cards and their rates,
+    input devices, framebuffer, MIDI ports, USB, kernel messages), dmesg.txt, and lnp-host.txt (copied every 10 s; a
+    line every 5 s with blocks, worst block and xruns). Read it with the card in a Mac or PC (ignore the warning
+    about the other partitions).
   - Serial console on ttyS0, 115200 8N1 (pins 8 TX, 10 RX, 6 GND), root login without a password (a development
     image). No network, no Wi-Fi: the Wi-Fi chip (UWE5622) has no mainline driver.
   - Tools for the first tests: aplay, speaker-test, amidi, aconnect, aseqdump, evtest.
 
-Pins (a PROPOSAL, in board/opi-zero2w/sun50i-h618-orangepi-zero2w-livenperf.dts; check against the panel's own
+Pins (a PROPOSAL, in board/opi-zero2w/dts/allwinner/sun50i-h618-orangepi-zero2w-livenperf.dts; check against the panel's own
 pin list before wiring)
   display (SPI1)   23 SCK (PH6), 19 MOSI (PH7), 24 CS (PH5), 18 DC (PH4), 16 RESET (PI14), 12 backlight (PI1),
                    1 or 17 3.3 V, any GND
@@ -39,7 +43,7 @@ To check on the hardware (marked [check] in the files)
     command. If the picture is mirrored, change 0x28 (0xE8, 0x68 ...).
   - SPI speed 32 MHz with about 15 cm of cable (spi-max-frequency).
   - Touch orientation: the panel is portrait (320 x 480). Use lnp-host --touch-swap / --touch-inv-x / --touch-inv-y
-    through /etc/default/livenperf (LNP_HOST_ARGS="..."). /etc is read-only: mount -o remount,rw / to edit.
+    in livenperf.conf on the LNPLOG partition (LNP_HOST_ARGS="..."), editable on a Mac or PC.
 
 Build (Linux, about 1 hour the first time)
   python3 tools/gen_*.py ... (the generators, as in .github/workflows/linux.yml)

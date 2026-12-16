@@ -10,6 +10,3 @@ race:vibe_midi_send_sysex
 # web_boot_ms after V_MT_LEAVE (livenperf.c), vs_draw -> lnp_home_held reads fm1_ms (lnp_stage.c).
 race:web_boot_ms
 race:lnp_home_held
-# Linux image (QA L4): lnp_linux.c reads `quit` without an atomic until PR 29 (a3c274a); the harness's own writes
-# (DONE()) are atomic. Remove once PR 29 is in livenperf.
-race:quit

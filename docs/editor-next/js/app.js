@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=8e0699e8";
-import { Store } from "./store.js?v=8e0699e8";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=8e0699e8";
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=8e0699e8";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=8e0699e8";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=8e0699e8";
-import * as PT from "./transport.js?v=8e0699e8";
-import * as PG from "./patgrid.js?v=8e0699e8";
-import * as BK from "./backup.js?v=8e0699e8";
-import { USER_KINDS } from "./soundfile.js?v=8e0699e8";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=8e0699e8";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=8e0699e8";
-import * as EX from "./examples.js?v=8e0699e8";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=8e0699e8";
-import { FM6 } from "./fm6.js?v=8e0699e8";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=8e0699e8";
+import { STR } from "./i18n.js?v=72778f9d";
+import { Store } from "./store.js?v=72778f9d";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=72778f9d";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=72778f9d";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=72778f9d";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=72778f9d";
+import * as PT from "./transport.js?v=72778f9d";
+import * as PG from "./patgrid.js?v=72778f9d";
+import * as BK from "./backup.js?v=72778f9d";
+import { USER_KINDS } from "./soundfile.js?v=72778f9d";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=72778f9d";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=72778f9d";
+import * as EX from "./examples.js?v=72778f9d";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=72778f9d";
+import { FM6 } from "./fm6.js?v=72778f9d";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=72778f9d";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=8e0699e8";
-import * as VZ from "./viz.js?v=8e0699e8";
-import { KINDS, kindOfPreset } from "./kinds.js?v=8e0699e8";
-import { Community, NOTES_MAX } from "./community.js?v=8e0699e8";
-import { COMMUNITY } from "./community-config.js";
-import * as GL from "./glo.js?v=8e0699e8";
-import { DEV_STR } from "./i18n-device.js";
+import { SoundEditor, groupsFor } from "./sound.js?v=72778f9d";
+import * as VZ from "./viz.js?v=72778f9d";
+import { KINDS, kindOfPreset } from "./kinds.js?v=72778f9d";
+import { Community, NOTES_MAX } from "./community.js?v=72778f9d";
+import { COMMUNITY } from "./community-config.js?v=72778f9d";
+import * as GL from "./glo.js?v=72778f9d";
+import { DEV_STR } from "./i18n-device.js?v=72778f9d";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
 
 export const EDITOR_VERSION = "0.25.0";
@@ -552,6 +552,7 @@ function refInfo(r) {
   if (r.kind === LNP.REF_FAC) {
     const lv = facLive(r.a, r.b);
     if (lv) return { name: lv.name || facName(lv.e, lv.p) || `#${lv.p + 1}`, eng: engineLabel(st.info, lv.e), src: T("srcWas", { e: engineLabel(st.info, r.a), n: r.b + 1 }) };
+    if (!facName(r.a, r.b)) wantNames([r.a]);          // (Elite: "#1" where the preset's name goes: its engine's names asked)
     return { name: facName(r.a, r.b) || `#${r.b + 1}`, eng: (st.info && engineLabel(st.info, r.a)) || "ENG " + r.a, src: T("srcPreset") };
   }
   const u = users && users.recs && users.recs[r.a];
@@ -1559,9 +1560,9 @@ function gloS1Apply(what) {
     try {
       const it = (await bkList(dev.rq)).find((x) => x.id === 1), now = await bkRead(dev.rq, it), d = GL.decodeSettings(now);
       const out = GL.encodeSettings(now, { ...d, ...s.cur });
-      await bkWrite(dev.rq, 1, out); s.raw = out; s.base = { ...s.cur }; sayK("gloSaved", { what: what || T("gloLights") }, "ok");
+      await bkWrite(dev.rq, 1, out); s.raw = out; s.base = { ...s.cur }; s.err = null; sayK("gloSaved", { what: what || T("gloLights") }, "ok");
     }
-    catch (e) { sayErr(e); }
+    catch (e) { s.cur = { ...s.base }; s.err = e.key === "invalid" ? T("gloS1Refused") : (e.message || String(e)); sayErr(e); }   // (Elite B13: said in the card too, the value back)
     render();
   });
 }
@@ -1636,7 +1637,8 @@ function deviceTab() {
         f("LIGHTS", sel(GL.LIGHTS.map((n, i) => [i, n]), s1.cur.lights, (v) => { s1.cur.lights = v; gloS1Apply("LIGHTS"); })),
         f("LOWCUT", sel([[0, "OFF"], [1, "ON"]], s1.cur.lowcut, (v) => { s1.cur.lowcut = v; gloS1Apply("LOWCUT"); })),
         f("USB", sel([[0, "MASTER"], [1, "FULL"]], s1.cur.usb, (v) => { s1.cur.usb = v; gloS1Apply("USB"); }), T("tipGloUsb")))
-        : h("p", { class: "note" }, glo && glo.loading ? "…" : T("gloNoSettings"))),
+        : h("p", { class: "note" }, glo && glo.loading ? "…" : T("gloNoSettings")),
+      s1 && s1.err ? h("p", { class: "banner warn" }, "⚠ " + s1.err) : null),
     h("section", { class: "card" }, h("h2", {}, T("gloSetTitle")), h("p", { class: "note" }, T("gloSetNote")),
       bits ? h("div", { class: "grid" },
         bit("knobs", "KNOBS", GL.KNOBS, T("tipGloKnobs")),
@@ -1905,7 +1907,9 @@ async function writeUsers(recs2, okKey, vars) {
   try {
     if (users.lay.unsure) {                                  // (1.4: every bank empty, the layout found by writing one)
       const lay = await BK.userLayoutOf(dev.rq, await bkList(dev.rq));
-      users.lay = lay; users.raw = lay.ids.map(() => new Uint8Array(0));
+      const its = await bkList(dev.rq);                      // (finding the layout wrote a bank: what is there now is the base)
+      users.lay = lay; users.raw = [];
+      for (const id of lay.ids) { const it = its.find((x) => x.id === id); users.raw.push(it && it.len ? await bkRead(dev.rq, it) : new Uint8Array(0)); }
     }
     const { ids, per } = users.lay;
     for (let b = 0; b < ids.length; b++) {

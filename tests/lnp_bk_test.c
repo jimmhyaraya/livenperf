@@ -139,7 +139,7 @@ int main(void)
     CHECK(bk_list() > 0 && list_has[40] && fl_erases + fl_progs == w && lnp_set_dirty, "LIST in Show: nothing written");
     lnp_show = 0;
     /* LIST: the set saved first, then 40..49 as stored */
-    CHECK(bk_list() == 20 + (int)UP_NBANK && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 40, 41, 42, 50, 51 + the USER banks (1.0) + NAMES (1.4.1), the set saved first");
+    CHECK(bk_list() == 21 + (int)UP_NBANK && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 40, 41, 42, 50, 51 + the USER banks (1.0) + NAMES (1.4.1) + VELO (2.0), the set saved first");
     CHECK(list_has[40] && list_len[40] == sizeof(lnp_setobj_t) && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so),
           "LIST: 40 the setlist object, its CRC");
     CHECK(list_has[41] && list_len[41] == sizeof bank && list_crc[41] == st_crc32(lnp_bank_xip[0], sizeof bank) &&
@@ -157,7 +157,7 @@ int main(void)
         fm1_ms += 3000;                                  /* the editor quiet 3 s: the check takes the buffer, */
         ui_400ms();
         CHECK(bk_get(0, p0, 256) == 0 && rx_last[6] == 5u, "GET 0, 3 s after: rc 5 (LIST again), not other bytes");
-        CHECK(bk_list() == 20 + (int)UP_NBANK && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
+        CHECK(bk_list() == 21 + (int)UP_NBANK && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
               "LIST again: GET 0 is what it listed");
     }
 
@@ -299,7 +299,7 @@ int main(void)
         CHECK(rx_n >= 9 && rx_last[7] == 5u, "PUT begin 70: rc 5 (no such object)");
     }
     crc = st_crc32(lnp_bank_xip[0], sizeof bank);
-    CHECK(bk_list() == 20 + (int)UP_NBANK && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
+    CHECK(bk_list() == 21 + (int)UP_NBANK && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
     for (i = 0; i < LNP_BANKS - 1u; i++)
         CHECK(list_len[42 + i] == sizeof bank, "LIST: bank %u", (unsigned)(i + 2));
 
@@ -545,6 +545,47 @@ int main(void)
         CHECK(bk_put(96, n1, 4) == 2u && lnp_banks == 1u, "PUT 96, NAMES 2: rc 2");
         n1[1] = b0;
         CHECK(bk_put(96, n1, 4) == 0u && lnp_banks == b0, "PUT 96: back as it was");
+    }
+    {                                                    /* (2.0) 97: GLO > VELO (lnp_vel.h vel_put2, 3 x VEL_NE + 3 B) */
+        static uint8_t v0[VEL2_LEN], v1[VEL2_LEN], got[VEL2_LEN];
+        uint32_t L = 3u * VEL_NE + 3u, e, n_old;
+        CHECK(bk_list() && list_has[97] && list_len[97] == L, "LIST: 97, VELO, %u B", (unsigned)L);
+        CHECK(bk_get(97, v0, L) == L && v0[0] == VEL2_MK && v0[1] == VEL_NE, "GET 97: this unit's curves");
+        memcpy(v1, v0, L);
+        v1[2u + 3u * 4u] = VC_SOFT, v1[3u + 3u * 4u] = 20u, v1[4u + 3u * 4u] = 110u;   /* engine 4 */
+        v1[2u + 3u * VEL_DRUMS] = VC_FIXED, v1[3u + 3u * VEL_DRUMS] = 90u;              /* the drums */
+        v1[L - 1u] = vel_sum(v1, L - 1u);
+        CHECK(bk_put(97, v1, L) == 0u && !fav_dirty && vel_c[4] == VC_SOFT && vel_lo[4] == 20u && vel_hi[4] == 110u &&
+                  vel_c[VEL_DRUMS] == VC_FIXED && vel_map_e(VEL_DRUMS, 5u) == 90u && vel_map_e(4u, 127u) == 110u,
+              "PUT 97: taken at once (the next note plays it) and written");
+        {
+            side_rec_t r;                                /* (as at power-on) */
+            CHECK(st_side_load(OBJ_SETTINGS, &r, sizeof r) == 0 && !memcmp(r.vel2, v1, L),
+                  "VELO in the settings' side record (power-on)");
+        }
+        CHECK(bk_list() && bk_get(97, got, L) == L && !memcmp(got, v1, L), "GET 97: the same");
+        memcpy(got, v1, L), got[L - 1u] ^= 1u;
+        CHECK(bk_put(97, got, L) == 2u && vel_c[4] == VC_SOFT, "PUT 97, a wrong sum: rc 2, nothing taken");
+        memcpy(got, v1, L), got[2u + 3u * 4u] = VC_N, got[L - 1u] = vel_sum(got, L - 1u);
+        CHECK(bk_put(97, got, L) == 2u && vel_c[4] == VC_SOFT, "PUT 97, a CURVE that is not: rc 2");
+        memcpy(got, v1, L), got[3u + 3u * 4u] = 0u, got[L - 1u] = vel_sum(got, L - 1u);
+        CHECK(bk_put(97, got, L) == 2u && vel_lo[4] == 20u, "PUT 97, MIN 0: rc 2");
+        CHECK(bk_put(97, v1, L - 3u) == 2u, "PUT 97, its count and its length not agreeing: rc 2");
+        n_old = VEL_NE - 2u;                             /* another unit's firmware with 2 engines less: its engines, */
+        got[0] = VEL2_MK, got[1] = (uint8_t)n_old;      /* its last curve the drums' */
+        for (e = 0; e < n_old; e++)
+            got[2u + 3u * e] = VC_HARD, got[3u + 3u * e] = 30u, got[4u + 3u * e] = 100u;
+        got[3u + 3u * (n_old - 1u)] = 7u;
+        got[2u + 3u * n_old] = vel_sum(got, 2u + 3u * n_old);
+        CHECK(bk_put(97, got, 3u * n_old + 3u) == 0u && vel_c[0] == VC_HARD && vel_lo[VEL_DRUMS] == 7u &&
+                  vel_c[NENGINES - 1u] == v1[2u + 3u * (NENGINES - 1u)],
+              "PUT 97 with fewer engines: theirs and the drums taken, the rest kept");
+        lnp_show = 1;
+        CHECK(bk_put(97, v0, L) == 6u, "PUT 97 in SHOW: rc 6");
+        lnp_show = 0;
+        e = bk_put(97, v0, L);
+        CHECK(e == 0u && bk_list() && bk_get(97, got, L) == L && !memcmp(got, v0, L), "PUT 97: back as they were (rc %u)",
+              (unsigned)e);
     }
     {                                                    /* (1.0) 52..: USER's banks (1.4: "UPB3", 42 records of 90 B) */
         static up_bank_t ub, got;

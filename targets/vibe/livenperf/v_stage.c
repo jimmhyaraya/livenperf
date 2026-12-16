@@ -113,10 +113,26 @@ static const vs_key *vd_keys(void);
 static void vd_key(int i), vd_touch(int x, int y);
 /* F1-F6 under the display (the soft keys: hosts send no touch there, SDK 18): the row's keys. PUNCH / DROP held as
  * the unit's FX / SEL; the rest on the press */
+static uint8_t vs_fheld[6];                        /* (QA VB-02) the label an F key holds down (FX / SEL), + 1 */
+static void vs_frel_all(void)                      /* (QA VB-02) out of SHOW: let go of what F keys hold */
+{
+    int i;
+    for (i = 0; i < 6; i++)
+        if (vs_fheld[i]) {
+            vq_put(VQ_BTN, (uint8_t)(vs_fheld[i] - 1u), 0, 0);
+            vs_fheld[i] = 0;
+        }
+}
 static int vs_fkey(const vibe_event *e)            /* 1: taken */
 {
     const vs_key *k = lnp_show ? VS_SHOW_K : VS_REH_K;
     int i = (int)e->id - VB_F1;
+    if (i >= 0 && i <= 5 && !e->down && vs_fheld[i]) {   /* (QA VB-02) its release, whatever row shows now */
+        vq_put(VQ_BTN, (uint8_t)(vs_fheld[i] - 1u), 0, 0);
+        vs_fheld[i] = 0;
+        vs_down = -1;
+        return 1;
+    }
     if (i >= 0 && i <= 5 && vp_on()) {
         vp_key(i, e->down != 0);
         return 1;
@@ -137,7 +153,10 @@ static int vs_fkey(const vibe_event *e)            /* 1: taken */
     if (!(vs_on() || vw_pick_on() || vw_list_on()) || i < 0 || i > 5)   /* (Port A: PICK, SETLIST keep SHOW's keys) */
         return 0;
     if (k[i].act == VA_PUNCH || k[i].act == VA_DROP) {
-        vq_put(VQ_BTN, k[i].act == VA_PUNCH ? B_FX : B_SCL, (int16_t)(e->down != 0), 0);
+        if (!e->down)
+            return 1;                              /* (its release: above) */
+        vq_put(VQ_BTN, k[i].act == VA_PUNCH ? B_FX : B_SCL, 1, 0);
+        vs_fheld[i] = (uint8_t)((k[i].act == VA_PUNCH ? B_FX : B_SCL) + 1u);
         vs_down = e->down ? (int8_t)i : (int8_t)-1;
         return 1;
     }
