@@ -278,6 +278,19 @@ int main(int argc, char **argv)
         }
 #endif
         save_backup(argv[2]);
+        {                                                /* (2.0, editor thread on the Elite) the unit's own settings
+                                                          * (object 1) back as read: the SMK's buttons 14..17, K8 */
+            static uint8_t o1[4096];
+            uint32_t n1;
+            bk_list();
+            n1 = list_has[1] && list_len[1] < sizeof o1 ? bk_get(1u, o1, list_len[1]) : 0u;
+            CHECK(n1 && n1 < sizeof o1, "GET 1: the settings (%u B)", n1);
+            if (n1 && n1 < sizeof o1) {
+                uint32_t rc = bk_put(1u, o1, n1);
+                CHECK(rc == 0u, "PUT 1: its own settings taken (rc %u)", rc);
+            }
+            frames(2);
+        }
     } else {
         take_backup(argv[2]);
     }
