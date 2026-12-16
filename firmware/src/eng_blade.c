@@ -49,7 +49,7 @@ static void blade_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         y += mulq15(tsvf_lp(&f2, blade_osc(ph1, inc2, k2), &c, &d), g2);
         ph0 += inc;
         ph1 += inc2;
-        out[i] += mulq15(mulq15(y, amp_at(m, i)), VOICE_FS) << 1;
+        out[i] += mulq15(mulq15(y, amp_at(m, i)), VOICE_FS) * 2;
     }
     sw += p[P_E4] ? 23774 / ms : 32767;
     v->s[4] = sw > 32767 ? 32767 : sw;

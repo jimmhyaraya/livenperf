@@ -55,7 +55,7 @@ static int px_replay(int32_t fx) { return fx <= PX_HALF || fx == PX_LOOP8T; } /*
 static uint32_t beat_samples(void) { return (uint32_t)FS * 60u / bpm_div(); }
 
 static int32_t ring_raw(uint32_t i) { return punch_ring[i & (PUNCH_N - 1u)]; }   /* the stored 16 bits (mix / 8) */
-static int32_t ring_at(uint32_t i) { return ring_raw(i) << 3; }
+static int32_t ring_at(uint32_t i) { return ring_raw(i) * 8; }
 static int32_t ring_q16(uint32_t p)                 /* read at Q16 position, linear (on the stored values: no overflow) */
 {
     int32_t a = ring_raw(p >> 16), b = ring_raw((p >> 16) + 1u);

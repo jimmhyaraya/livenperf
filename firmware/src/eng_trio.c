@@ -342,7 +342,7 @@ static void trio_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
             a = 16000 + (softclip((a - 16000) * 2) >> 1);
             y = y < 0 ? -a : a;
         }
-        out[i] += mulq15(mulq15(y << 1, amp_at(m, i)), VOICE_FS) << 1;
+        out[i] += mulq15(mulq15(y << 1, amp_at(m, i)), VOICE_FS) * 2;
     }
     prev = cur + cr[n];
     v->ph[0] = ph0;

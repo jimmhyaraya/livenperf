@@ -45,7 +45,7 @@ static void strings_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         s = mulq15(o8 + (o4 >> 1), lv) + mulq15(a, la) + mulq15(o16 + (a >> 1), lc) + mulq15(b, lb);
         c += mulq15((s >> 2) - c, tk);                         /* TONE: two one-poles */
         d += mulq15(c - d, tk);
-        out[i] += mulq15(mulq15(d, amp_at(m, i)), VOICE_FS) << 1;
+        out[i] += mulq15(mulq15(d, amp_at(m, i)), VOICE_FS) * 2;
     }
     v->ph[0] = p8;
     v->ph[1] = p4;
