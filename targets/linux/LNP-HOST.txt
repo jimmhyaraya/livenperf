@@ -71,10 +71,13 @@ Run
   PC:          build/linux/lnp-host --window --audio default
   Orange Pi:   the image in targets/linux/buildroot (README.txt) starts it by itself (/etc/init.d/S90livenperf):
                lnp-host --audio plughw:<card> --fb /dev/fb0 --touch /dev/input/event0 --cpu 3 --data /data
-  Test:        lnp-host --audio none --fast --seconds 9 --script F --shot out.ppm --wav out.wav
+  Test:        lnp-host --audio none --fast --seconds 9 --script F --shot out.ppm --wav out.wav [--midi-log out.txt]
                (a script line is "<ms of audio> <what> ...": midi 90 3c 64 | sysex f0 .. f7 | btn RETURN 1 |
                enc DATA 1 | touch 440 300 | shot file.ppm | save | quit)
   Smoke test:  sh targets/linux/tests/smoke.sh [binary] [qemu-aarch64-static]
+  Controller:  sh targets/linux/tests/ctl_e2e.sh [binary] [runner]: the SMK-37 as the controller (HELLO, channel 16,
+               the frames back, the editor at the same time), read from --midi-log FILE (each message out, before
+               the routing, one line: "<ms> f0 7d ..")
 
 Tested (16-dic-2026, no hardware)
   x86-64 with gcc: smoke PASSED. ARM64 (zig cc, aarch64-linux-musl, static) under qemu-aarch64: smoke PASSED, and

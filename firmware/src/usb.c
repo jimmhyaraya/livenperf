@@ -143,15 +143,18 @@ static struct {
 } usb;
 
 #if FELUCCA_OTA
-/* M-UPGRADE SysEx (ota.c): one received frame at a time (7-bit bytes between
- * F0 and F7; frames arriving while one is pending are dropped, the host
- * retries), and a TX ring of SysEx event packets sent before any MIDI. */
-static uint8_t sx_frame[640];
+/* M-UPGRADE SysEx (ota.c): received frames (7-bit bytes between F0 and F7)
+ * queue two deep; a frame arriving while two are pending is dropped, the host
+ * retries; and a TX ring of SysEx event packets sent before any MIDI.
+ * LIVEnPERF 1.4.3: two frames, not one (the editor's next request may arrive
+ * before the main loop took the last one: DevOps, INFO unanswered at 20/s).
+ * The ISR writes sx_fw only, the main loop sx_fr only; pending = sx_fw - sx_fr. */
+static uint8_t sx_frames[2][640];
 static uint32_t sx_pos;
-static volatile uint32_t sx_frame_len;
-static volatile uint8_t sx_ready, sx_collect, sx_busy;
+static volatile uint32_t sx_frame_len[2];
+static volatile uint8_t sx_fw, sx_fr, sx_collect, sx_busy;
 static volatile uint32_t lnp_sx_in, lnp_sx_lost;        /* LIVEnPERF 1.4.3 (STATS): frames handed to the main loop; frames
-                                                         * lost because the one before was still waiting for it */
+                                                         * lost because two were still waiting */
 #define SXQ 64u
 static uint32_t sx_out_q[SXQ];
 static volatile uint32_t so_w, so_r;
@@ -834,8 +837,8 @@ static void sysex_byte(uint8_t b)
         usb.sx_on = 1;
         usb.sx_len = 0;
 #if FELUCCA_OTA
-        sx_collect = !sx_ready;
-        if (sx_ready)
+        sx_collect = (uint8_t)(sx_fw - sx_fr) < 2u;    /* (LIVEnPERF 1.4.3: a slot free) */
+        if (!sx_collect)
             lnp_sx_lost++;                              /* (LIVEnPERF 1.4.3) */
         sx_pos = 0;
 #endif
@@ -844,8 +847,8 @@ static void sysex_byte(uint8_t b)
         return;
 #if FELUCCA_OTA
     if (sx_collect && b != 0xF0 && b != 0xF7) {
-        if (sx_pos < sizeof sx_frame)
-            sx_frame[sx_pos++] = b;
+        if (sx_pos < sizeof sx_frames[0])
+            sx_frames[sx_fw & 1u][sx_pos++] = b;
         else
             sx_collect = 0;                             /* too long: not ours */
     }
@@ -863,9 +866,9 @@ static void sysex_byte(uint8_t b)
                  usb.sysex[4] == 0x7F)
             usb.ota_req = 1;
         else if (sx_collect && sx_pos) {
-            sx_frame_len = sx_pos;
+            sx_frame_len[sx_fw & 1u] = sx_pos;
             RING_PUBLISH();
-            sx_ready = 1;                               /* main loop: ota_take() / ed_service() */
+            sx_fw++;                                    /* main loop: ota_take() / ed_service() */
             lnp_sx_in++;                                /* (LIVEnPERF 1.4.3) */
         }
         sx_collect = 0;
@@ -989,17 +992,17 @@ static int ota_wire_send(const uint8_t *p, uint32_t n)   /* F0..F7 -> USB-MIDI S
 }
 static int ota_frame_get(const uint8_t **p, uint32_t *n)
 {
-    if (!sx_ready)
+    if (sx_fw == sx_fr)
         return 0;
-    RING_PUBLISH();                                     /* read the frame only after the flag */
-    *p = sx_frame;
-    *n = sx_frame_len;
+    RING_PUBLISH();                                     /* read the frame only after the count */
+    *p = sx_frames[sx_fr & 1u];
+    *n = sx_frame_len[sx_fr & 1u];
     return 1;
 }
 static void ota_frame_done(void)
 {
     RING_PUBLISH();                                     /* done with the frame before the ISR may refill it */
-    sx_ready = 0;
+    sx_fr++;                                            /* (LIVEnPERF 1.4.3: the oldest out of two) */
 }
 #endif
 

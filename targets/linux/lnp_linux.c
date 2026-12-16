@@ -64,7 +64,7 @@ typedef struct { uint32_t heard_lo, heard_hi, latency_out, latency_in, flags, pa
 
 /* ---- options ---- */
 static struct {
-    const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev;
+    const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log;
     int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu;
 } opt = { .data = "./lnp-data", .id = "livenperf", .audio_dev = "default", .rate = 48000, .period = 128, .periods = 2,
         .rt = 1, .cpu = -1 };
@@ -724,6 +724,15 @@ static void midi_send(const uint8_t *b, int n)
 static void midi_send(const uint8_t *b, int n) { (void)b; (void)n; }
 #endif
 static uint64_t midi_out_count;
+static FILE *midi_log;                                 /* --midi-log: each message out, before routing (tests) */
+static void midi_log_line(const uint8_t *b, int n)
+{
+    int i;
+    fprintf(midi_log, "%.0f", (double)BLOCKS() * opt.period * 1000.0 / opt.rate);
+    for (i = 0; i < n; i++)
+        fprintf(midi_log, " %02x", b[i]);
+    fputc('\n', midi_log);
+}
 static void midi_drain(void)                           /* the firmware's MIDI out queue (one reader: this flow) */
 {
     h_mout *q = vibe_wasm_midi_out();
@@ -731,10 +740,14 @@ static void midi_drain(void)                           /* the firmware's MIDI ou
     for (; r != w; r++) {
         const h_midi_msg *m = &q->q[r % 256u];
         if (m->st == 0xF0 && m->len == 0) {
+            if (midi_log)
+                midi_log_line(q->sysex, (int)q->sysex_len);
             midi_send(q->sysex, (int)q->sysex_len);
             __atomic_store_n(&q->sysex_len, 0u, __ATOMIC_RELEASE);
         } else {
             uint8_t b[3] = { m->st, m->d1, m->d2 };
+            if (midi_log)
+                midi_log_line(b, m->len);
             midi_send(b, m->len);
         }
         midi_out_count++;
@@ -1091,7 +1104,7 @@ static void usage(void)
           "  --rate HZ --period N --periods N   48000 / 128 / 2\n"
           "  --fb /dev/fbN     the SPI display (RGB565)      --touch /dev/input/eventN [--touch-swap --touch-inv-x --touch-inv-y]\n"
           "  --window          a window on a PC (SDL)        --map FILE   controller map\n"
-          "  --seconds N  --fast  --wav FILE  --script FILE  --shot FILE.ppm   (tests)\n"
+          "  --seconds N  --fast  --wav FILE  --script FILE  --shot FILE.ppm  --midi-log FILE   (tests)\n"
           "  --power-key /dev/input/eventN   KEY_POWER held 2 s: save, exit 76 (the service switches off)\n"
           "  --cpu N           audio and control on core N (as on the FM-1: the audio interrupts, never runs beside)\n"
           "  --no-rt  -v\n", stderr);
@@ -1119,6 +1132,7 @@ int main(int argc, char **argv)
         else if (ARG("--wav")) opt.wav = v;
         else if (ARG("--script")) opt.script = v;
         else if (ARG("--shot")) opt.shot = v;
+        else if (ARG("--midi-log")) opt.midi_log = v;
         else if (!strcmp(a, "--fast")) opt.fast = 1;
         else if (!strcmp(a, "--window")) opt.window = 1;
         else if (!strcmp(a, "--no-rt")) opt.rt = 0;
@@ -1154,6 +1168,10 @@ int main(int argc, char **argv)
         map_load(opt.map);
     if (opt.script)
         script_load(opt.script);
+    if (opt.midi_log && !(midi_log = fopen(opt.midi_log, "w"))) {
+        hlog("midi-log: cannot write %s", opt.midi_log);
+        return 2;
+    }
 #if LNP_ALSA
     use_alsa = strcmp(opt.audio_dev, "none") != 0;
     if (use_alsa && alsa_open())
