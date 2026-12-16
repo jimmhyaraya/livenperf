@@ -104,6 +104,9 @@ int main(void)
     hello();
     frames(1);
     CHECK(lnp_ctlh_on && !strcmp(ui.msg, "SMK CONTROLLER"), "HELLO: connected (%s)", ui.msg);
+    lnp_msrc = 1;
+    CHECK(lnp_ctlh_on == 1u && !lnp_ctlh_msg(0xB0u, 15u, 89u, 64u), "hosted by USB: channel 16 by TRS not taken");
+    lnp_msrc = 0;
     frames(40);
     f = last(7u);
     CHECK(f >= 0 && frn[f] == 8u && fr[f][5] == 1u && fr[f][6] == 0u, "HELLO: ours back (version 1, model 0)");
@@ -135,7 +138,8 @@ int main(void)
     CHECK(song.playing, "PLAY over channel 16: playing");
     {                                                    /* (BUTTONS from ui_leds' picture: the harness has no LED map,
                                                           * so PLAY's place is given here) */
-        uint8_t nl[LED_BUF] = {0}, dl[LED_BUF] = {0}, bl[LED_BUF] = {0}, q = led_pos[panel.btn[B_PLAY]];
+        uint8_t nl[LED_BUF] = {0}, dl[LED_BUF] = {0}, bl[LED_BUF] = {0}, q = led_pos[panel.btn[B_PLAY]], pl = lnp_pled;
+        lnp_pled = 0;                                    /* (a light as ui_leds drew it; the beat's below) */
         led_pos[panel.btn[B_PLAY]] = 3u << 3 | 2u;
         nl[3] = 4u;
         lnp_ctlh_leds(nl, dl, bl);
@@ -151,6 +155,15 @@ int main(void)
         f &= lnp_ctlh_lvl[B_PLAY] == 0u;
         led_pos[panel.btn[B_PLAY]] = q;
         CHECK(f, "BUTTONS: PLAY's three levels and off");
+        lnp_pled = 2u;                                   /* (the beat, between two samples: a level that holds) */
+        lnp_ctlh_leds(nl, dl, bl);
+        f = lnp_ctlh_lvl[B_PLAY] == 4u;
+        song.playing = 0, lnp_pled = 3u;
+        lnp_ctlh_leds(nl, dl, bl);
+        f &= lnp_ctlh_lvl[B_PLAY] == 4u;
+        song.playing = 1;
+        lnp_pled = pl;
+        CHECK(f, "BUTTONS: PLAY with the beat: the SMK's even blink, playing or stopped");
     }
     f = last(6u);
     CHECK(f >= 0 && (fr[f][10] & 1u), "STATE: PLAY");
@@ -250,6 +263,11 @@ int main(void)
     frames(2);
     CHECK(lnp_ctlh_on, "the TRS jack's HELLO: hosted");
     CHECK(count(7u) == 0, "the TRS jack's HELLO: nothing answered");
+    lnp_msrc = 0;                                        /* (QA, 16-dic: channel 16 only from the input of the HELLO) */
+    CHECK(lnp_ctlh_on == 2u && !lnp_ctlh_msg(0xB0u, 15u, 89u, 64u), "hosted by TRS: channel 16 by USB not taken");
+    lnp_msrc = 1;
+    CHECK(lnp_ctlh_msg(0xB0u, 15u, 89u, 64u), "hosted by TRS: channel 16 by TRS taken");
+    lnp_msrc = 0;
     {
         static const uint8_t X[] = {0xF0, 0x7D, 0x4C, 0x50, 0x06, 0x01, 0x02, 0xF7};
         uint32_t t = lnp_um_hello;                     /* (a count) */

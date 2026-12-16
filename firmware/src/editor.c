@@ -110,6 +110,22 @@ UI_SMALL static void ed_pack7(const uint8_t *p, uint32_t n)      /* pack7: a top
 }
 static uint8_t ed_smp_buf[512] __attribute__((aligned(4)));
 static uint8_t ed_smp_open[SMP_USER_SLOTS];        /* SMP_BEGIN done, END not yet: WRITE / END may act */
+/* (LIVEnPERF 2.0, Port M7) the CRCs counted as the data comes, a piece at a time (st_crc32's, c ~0 at the start, ~ at
+ * the end): SMP_END and a BK commit stay short (the VIBE holds the core's lock through each). A sample's from the
+ * flash as written, in order from its data's start (ed_smp_at: where the next goes, 0: out of order, counted at END) */
+UI_SMALL static uint32_t ed_crc_on(uint32_t c, const uint8_t *b, uint32_t n)
+{
+    static const uint32_t T[16] = {
+        0x00000000u, 0x1DB71064u, 0x3B6E20C8u, 0x26D930ACu, 0x76DC4190u, 0x6B6B51F4u, 0x4DB26158u, 0x5005713Cu,
+        0xEDB88320u, 0xF00F9344u, 0xD6D6A3E8u, 0xCB61B38Cu, 0x9B64C2B0u, 0x86D3D2D4u, 0xA00AE278u, 0xBDBDF21Cu};
+    while (n--) {
+        c ^= *b++;
+        c = (c >> 4) ^ T[c & 15u];
+        c = (c >> 4) ^ T[c & 15u];
+    }
+    return c;
+}
+static uint32_t ed_smp_crc[SMP_USER_SLOTS], ed_smp_at[SMP_USER_SLOTS];
 UI_SMALL static uint32_t ed_smp_slot(uint32_t k) { return SMP_USER_OFF(k); }
 UI_SMALL static void ed_smp_inval(uint32_t k)
 {
@@ -147,7 +163,8 @@ UI_SMALL static int ed_smp_end(uint32_t k, const uint8_t *a, uint32_t na)
             return 2;
     ed_smp_open[k] = 0;
     ed_smp_inval(k);
-    if (st_crc32(smp_user_xip(k) + SMP_USER_DATA, h->data_len) != h->crc)
+    if ((ed_smp_at[k] == SMP_USER_DATA + h->data_len ? ~ed_smp_crc[k]
+                                                      : st_crc32(smp_user_xip(k) + SMP_USER_DATA, h->data_len)) != h->crc)
         return 3;
     if (fl_write(ed_smp_slot(k), ed_smp_buf, sizeof(smp_user_hdr_t)))
         return 4;
@@ -423,7 +440,7 @@ _Static_assert(sizeof proj_tmp >= sizeof(project_t) && sizeof proj_tmp >= sizeof
 static persist_t ed_bk_set;                             /* LIST's snapshot of the settings */
 static uint8_t ed_bk_ml[MIDI_PART];                     /* .. and of the MIDI part (2.6, object 10: project.c) */
 static uint8_t ed_bk_valid, ed_bk_put, ed_bk_id;
-static uint32_t ed_bk_len, ed_bk_crc, ed_bk_pos, ed_bk_ms;
+static uint32_t ed_bk_len, ed_bk_crc, ed_bk_pos, ed_bk_ms, ed_bk_run;   /* (2.0: ed_bk_run, the CRC as it comes) */
 UI_SMALL static void ed_bk_u32(uint32_t v) { uint32_t i; for (i = 0; i < 5u; i++) ed_b((v >> (7u * i)) & 127u); }
 UI_SMALL static uint32_t ed_bk_r32(const uint8_t *a)
 {
@@ -492,7 +509,7 @@ UI_SMALL static uint32_t ed_bk_commit(void)
     uint32_t id = ed_bk_id, n = ed_bk_len;
     if (lnp_flash_busy())                                 /* (LIVEnPERF: PLAY or Show since the begin, every id: */
         return lnp_flash_rc();                            /* nothing written; Auditor H1) */
-    if (ed_bk_pos != n || st_crc32(raw, n) != ed_bk_crc)
+    if (ed_bk_pos != n || ~ed_bk_run != ed_bk_crc)
         return 2;
     if (id == 1u)
         return settings_restore(raw, n);
@@ -634,6 +651,7 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
                     ed_bk_len = len;
                     ed_bk_crc = ed_bk_r32(a + 7);
                     ed_bk_pos = 0;
+                    ed_bk_run = 0xFFFFFFFFu;
                     ed_bk_ms = fm1_ms;
                     rc = 0;
                 }
@@ -644,6 +662,7 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
             uint32_t k = ed_unpack7(a + 7, na - 7u, ed_smp_buf, 256u);
             if (k && k <= ed_bk_len - ed_bk_pos) {
                 memcpy(ED_BK_RAW + ed_bk_pos, ed_smp_buf, k);
+                ed_bk_run = ed_crc_on(ed_bk_run, ED_BK_RAW + ed_bk_pos, k);
                 ed_bk_pos += k;
                 ed_bk_ms = fm1_ms;
                 rc = 0;
@@ -840,6 +859,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             return;
         rc = lnp_flash_busy() ? lnp_flash_rc() : ed_smp_erase(a[0], cmd == ED_SMP_ERASE) ? 1u : 0u;   /* (LIVEnPERF: 3 playing, 6 SHOW) */
         ed_smp_open[a[0]] = (uint8_t)(cmd == ED_SMP_BEGIN && !rc);
+        ed_smp_at[a[0]] = SMP_USER_DATA, ed_smp_crc[a[0]] = 0xFFFFFFFFu;
         ed_b(a[0]);
         ed_b(rc);
         break;
@@ -862,6 +882,15 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
                 rc = fl_erase4k_quiet(ed_smp_slot(a[0]) + off, &took) ? 2u : 0u;
             if (!rc && fl_write(ed_smp_slot(a[0]) + off, ed_smp_buf, len))
                 rc = 3;
+            if (!rc && off == ed_smp_at[a[0]]) {           /* (2.0: its CRC, from the flash as written) */
+                fm1_irq_off();
+                fl_inval(ed_smp_slot(a[0]) + off, len);
+                fm1_irq_on();
+                ed_smp_crc[a[0]] = ed_crc_on(ed_smp_crc[a[0]], smp_user_xip(a[0]) + off, len);
+                ed_smp_at[a[0]] = off + len;
+            } else {
+                ed_smp_at[a[0]] = 0;
+            }
         }
         ed_b(a[0]);
         ed_b(off);

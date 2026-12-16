@@ -12,7 +12,7 @@
 #include <stdint.h>
 
 typedef struct { int c, p; } lnp_rport;                   /* an ALSA sequencer address; c < 0: none */
-typedef struct { lnp_rport ctl, ed; } lnp_route;
+typedef struct { lnp_rport ctl, ed; uint32_t ctl_ms; } lnp_route;   /* ctl_ms: its last HELLO */
 
 enum { LNP_RT_ALL = 0, LNP_RT_ONE = 1, LNP_RT_NONE = -1 };
 
@@ -32,16 +32,28 @@ static inline void lnp_route_init(lnp_route *r)
     r->ctl.c = r->ctl.p = r->ed.c = r->ed.p = -1;
 }
 
-/* a message heard from client c, port p (c < 0: not from a port, as a test script's): remember who spoke */
-static inline void lnp_route_in(lnp_route *r, const uint8_t *b, int n, int c, int p)
+/* a message heard from client c, port p (c < 0: not from a port, as a test script's) at ms: remember who spoke */
+static inline void lnp_route_in(lnp_route *r, const uint8_t *b, int n, int c, int p, uint32_t ms)
 {
     int k = lnp_rt_kind(b, n);
     if (c < 0)
         return;
     if (k == 1 && b[4] == 0x07)                            /* the controller's HELLO: its port, again every 5 s at most */
-        r->ctl.c = c, r->ctl.p = p;
+        r->ctl.c = c, r->ctl.p = p, r->ctl_ms = ms;
     else if (k == 2)
         r->ed.c = c, r->ed.p = p;
+}
+
+/* a channel message heard from c:p at ms: 0 to drop it. While a controller is hosted (a HELLO within 5 s, as
+ * lnp_ctlh.c), channel 16 is the controller's from its own port only: another port's would be taken as its buttons
+ * (QA, coordinator 16-dic) */
+static inline int lnp_route_ch_ok(const lnp_route *r, const uint8_t *b, int n, int c, int p, uint32_t ms)
+{
+    if (n < 1 || b[0] < 0x80 || b[0] >= 0xF0 || (b[0] & 15) != 15 || r->ctl.c < 0 || c < 0)
+        return 1;
+    if (ms - r->ctl_ms >= 5000u)
+        return 1;
+    return c == r->ctl.c && p == r->ctl.p;
 }
 
 /* a port went away (ALSA PORT_EXIT / CLIENT_EXIT: p < 0 for the whole client) */
@@ -65,4 +77,5 @@ static inline int lnp_route_out(const lnp_route *r, const uint8_t *b, int n, lnp
     *to = *d;
     return LNP_RT_ONE;
 }
+
 #endif

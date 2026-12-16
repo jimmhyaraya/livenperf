@@ -36,6 +36,8 @@ static uint32_t lnp_ctlh_m5t, lnp_ctlh_m5s;               /* (when it was made f
 static uint8_t lnp_ctlh_m5d;                             /* TEXT 5 to send (it shows ~2 s there, so only when touched) */
 
 static uint32_t lnp_ctlh_trs;                            /* the TRS jack's last HELLO (fm1_ms | 1; one way: nothing goes back) */
+/* hosted: 0 no, 1 by USB, 2 by the TRS jack (QA, coordinator 16-dic: channel 16 is the controller's only from the
+ * input its HELLO came by, lnp_seq.c lnp_ctlh_msg) */
 static int lnp_ctlh_hosted(void)
 {
     uint32_t t = lnp_ctlh_t;
@@ -44,9 +46,12 @@ static int lnp_ctlh_hosted(void)
     if (lnp_um_hello != seen)                            /* (midi_uart.c counts them) */
         seen = lnp_um_hello, lnp_ctlh_trs = fm1_ms | 1u;
 #endif
-    if (lnp_ctlh_trs && (!t || (int32_t)(lnp_ctlh_trs - t) > 0))
-        t = lnp_ctlh_trs;
-    return t && fm1_ms - (t & ~1u) < LNP_CH_HOST && !LNP_CTL_ON();
+    if (LNP_CTL_ON())
+        return 0;
+    if (t && fm1_ms - (t & ~1u) < LNP_CH_HOST)
+        return 1;                                        /* (USB first: both cables in, it stays put) */
+    t = lnp_ctlh_trs;
+    return t && fm1_ms - (t & ~1u) < LNP_CH_HOST ? 2 : 0;
 }
 
 /* the audio side (lnp_ctlh_msg, lnp_on_show_msg's first): lnp_seq.c, with the remote it shares */
@@ -179,6 +184,9 @@ UI_SMALL static void lnp_ctlh_leds(const uint8_t *nl, const uint8_t *dl, const u
         id = panel.btn[k];
         lnp_ctlh_lvl[k] = (uint8_t)(LNP_CH_LIT(nl, id) ? 3u : LNP_CH_LIT(dl, id) ? 2u : LNP_CH_LIT(bl, id) ? 1u : 0u);
     }
+    if (lnp_pled)                                        /* PLAY with the beat (lnp_seq.c lnp_pled_blk): not sampled at */
+        lnp_ctlh_lvl[B_PLAY] = 4u;                       /* 30 a second (it came out 0 1 2 at random): the SMK's own */
+                                                         /* even blink (coordinator, 16-dic, QA C1) */
     lnp_ctlh_lvl[NB] = (uint8_t)(song.playing && SONG_REC ? 3u : 0u);   /* (PLAY's red: recording) */
 #if !LNP_PADS
     {
@@ -328,7 +336,7 @@ UI_SMALL static int lnp_ctlh_one(uint32_t w)
 UI_SMALL static void lnp_ctlh_out(void)
 {
     uint32_t j;
-    if (!lnp_ctlh_on || !usb.config || fm1_ms - lnp_ctlh_ot < 33u)
+    if (lnp_ctlh_on != 1u || !usb.config || fm1_ms - lnp_ctlh_ot < 33u)   /* (by TRS: one way, nothing back) */
         return;
     lnp_ctlh_touched();
     if (fm1_ms - lnp_ctlh_rt >= 2000u)                   /* (every 2 s all again: the SMK may have come back) */

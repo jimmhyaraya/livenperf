@@ -56,23 +56,64 @@ static uint32_t lnp_on_arp_list(const track_t *t, uint32_t *list, uint32_t *cnt)
 
 /* PAT, one step of the grid: a note starts (held through the ties after it), a tie goes on, a rest ends it. OCT: each
  * pass of the pattern an octave up, as many as OCT */
+static const uint8_t *lnp_pat_ev(uint32_t slot, uint32_t *len, uint32_t *nx)   /* (2.0) bank slot's events, 0: none */
+{
+    const uint8_t *r = lnp_pbank_raw;
+    if (!r || slot >= LNP_PCH)
+        return 0;
+    r += slot * 80u;                                /* (lnp_patrec_t: lnp_song.c checks the layout) */
+    if (r[0] != 0x50u || !r[1] || r[1] > ARP_PATN)
+        return 0;
+    *len = r[1], *nx = r[10];
+    return r + 16;
+}
+static uint32_t lnp_pch_tot(uint32_t ti)               /* the steps PAT ti lasts with its chain (the bank's NEXT) */
+{
+    uint32_t s = arp_pref[ti], h = arp_psteps(ti), len, nx, j, k, st, n = 0, seen;
+    const uint8_t *ev;
+    if (lnp_pchn[ti].ok && lnp_pchn[ti].gen == lnp_pbgen && lnp_pchn[ti].pg == arp_pgen && lnp_pchn[ti].pref == s &&
+        lnp_pchn[ti].head == h)                     /* (the head's steps counted each time, as before: edits) */
+        return lnp_pchn[ti].tot;
+    lnp_pchn[ti].head = lnp_pchn[ti].tot = (uint16_t)h;
+    if (s && s <= LNP_PCH && lnp_pat_ev(s - 1u, &len, &nx))
+        for (seen = 1u << (s - 1u); nx && nx <= LNP_PCH && !(seen >> (nx - 1u) & 1u) && n < LNP_PCH &&
+                                    (ev = lnp_pat_ev(nx - 1u, &len, &j)); nx = j) {
+            seen |= 1u << (nx - 1u);
+            for (k = 0, st = 0; k < len; k++)
+                st += pat_dur(ev[k]);
+            lnp_pchn[ti].slot[n] = (uint8_t)(nx - 1u), lnp_pchn[ti].st[n++] = (uint8_t)st;
+            lnp_pchn[ti].tot = (uint16_t)(lnp_pchn[ti].tot + st);
+        }
+    lnp_pchn[ti].n = (uint8_t)n, lnp_pchn[ti].pref = (uint8_t)s, lnp_pchn[ti].pg = arp_pgen, lnp_pchn[ti].gen = lnp_pbgen;
+    lnp_pchn[ti].ok = 1;
+    return lnp_pchn[ti].tot;
+}
 static void arp_pat_step(track_t *t, uint32_t ti, uint32_t slen)
 {
-    uint32_t tot = arp_psteps(ti), n = arp_plen[ti] < ARP_PATN ? arp_plen[ti] : ARP_PATN, i, at = 0, s, e, l;
+    uint32_t tot = lnp_pch_tot(ti), n = arp_plen[ti] < ARP_PATN ? arp_plen[ti] : ARP_PATN, i, at = 0, s, e, l, k;
+    const uint8_t *ev = arp_pat[ti];
     if (!tot)
         return;
     t->arp_idx++;
     s = t->arp_idx % tot;
-    for (i = 0; i < n && s >= at + pat_dur(arp_pat[ti][i]); i++)
-        at += pat_dur(arp_pat[ti][i]);
-    e = i < n ? arp_pat[ti][i] : 0xC1u;
+    if (s >= lnp_pchn[ti].head) {                    /* (2.0) a pattern of the chain */
+        s -= lnp_pchn[ti].head;
+        for (k = 0; k < lnp_pchn[ti].n && s >= lnp_pchn[ti].st[k]; k++)
+            s -= lnp_pchn[ti].st[k];
+        ev = k < lnp_pchn[ti].n ? lnp_pat_ev(lnp_pchn[ti].slot[k], &n, &l) : 0;
+        if (!ev)
+            n = 0;
+    }
+    for (i = 0; i < n && s >= at + pat_dur(ev[i]); i++)
+        at += pat_dur(ev[i]);
+    e = i < n ? ev[i] : 0xC1u;
     if ((e & 0xC0u) == 0x80u)
         return;                                     /* a tie: the note goes on */
     arp_end(t);
     if (e >= 0x80u || (uint32_t)(rng() & 127u) > (uint32_t)t->p[P_APROB])
         return;                                     /* a rest (or PROB) */
-    for (l = 1, i++; i < n && (arp_pat[ti][i] & 0xC0u) == 0x80u; i++)
-        l += pat_dur(arp_pat[ti][i]);               /* the ties after it: held over them */
+    for (l = 1, i++; i < n && (ev[i] & 0xC0u) == 0x80u; i++)
+        l += pat_dur(ev[i]);                        /* the ties after it: held over them (to its pattern's end) */
     t->arp_note = (uint8_t)clamp((int32_t)e + 12 * (int32_t)((t->arp_idx / tot) % (uint32_t)(t->p[P_AOCT] > 0 ? t->p[P_AOCT] : 1)),
                                  0, 127);
     arp_play(t, t->arp_note);
@@ -496,7 +537,8 @@ static void lnp_ctlh_pad(uint32_t n, uint32_t v)
 }
 static int lnp_ctlh_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
-    if (ch != LNP_CH_CH || !lnp_ctlh_on)                 /* (lnp_ctlh_input: hosted now) */
+    if (ch != LNP_CH_CH || !lnp_ctlh_on || (lnp_msrc != 0u) != (lnp_ctlh_on == 2u))   /* (lnp_ctlh_input: hosted now, */
+                                                                                     /* by the input it came by) */
         return 0;
     if (st == 0x90u || st == 0x80u) {
         if (d1 >= 36u && d1 < 52u)

@@ -110,7 +110,7 @@ static int vg_hidden(uint32_t c)                   /* (UX Expert, Jim: the FM-1'
 {
     const char *lb = vg_col[c].lb;
     return str_eq(lb, "CALIB") || str_eq(lb, "LIGHTS") || str_eq(lb, "USB") || str_eq(lb, "BATT") ||
-           str_eq(lb, "LEFT") || str_eq(vg_col[c].val, "CALIB");
+           str_eq(lb, "LEFT");                     /* (QA VB-05: DEVICE SETUP's action, RESET, is no longer hidden) */
 }
 static void vg_head(void)
 {
@@ -152,7 +152,7 @@ static void vg_knobs(void)                         /* the four values as the cor
     for (c = 0; c < 4; c++) {
         char v[20];
         int hid = vg_hidden((uint32_t)c);
-        str_cpy(v, vg_col[c].val, sizeof v);
+        str_cpy(v, str_eq(vg_col[c].val, "CALIB") ? "---" : vg_col[c].val, sizeof v);   /* (CALIB: not a VIBE's) */
         if (vg_col[c].un[0] && str_len(v) + str_len(vg_col[c].un) < sizeof v)
             str_cpy(v + str_len(v), vg_col[c].un, sizeof v - str_len(v));
         {
@@ -242,12 +242,6 @@ static int vg_help(uint32_t g, uint32_t knob, char *out, uint32_t n)
             out[l++] = ' ', out[l] = 0;
         str_cpy(out + l, t, n - l);
     }
-    {
-        uint32_t i;                                /* "STAGE  RESET: FACTORY": RESET is hidden here (UX Expert) */
-        for (i = 0; out[i]; i++)
-            if (out[i] == ' ' && out[i + 1] == ' ' && out[i + 2] == 'R' && out[i + 3] == 'E' && out[i + 4] == 'S')
-                out[i] = 0;
-    }
     return out[0] != 0;
 }
 static void vg_page_help(uint32_t g, int y)     /* the page's lines, centred, from y */
@@ -269,7 +263,7 @@ static void vg_rows(void)
         char v[20];
         if (!vg_col[c].ok || !vg_col[c].lb[0] || vg_hidden((uint32_t)c))
             continue;
-        str_cpy(v, vg_col[c].val, sizeof v);
+        str_cpy(v, str_eq(vg_col[c].val, "CALIB") ? "---" : vg_col[c].val, sizeof v);   /* (CALIB: not a VIBE's) */
         if (vg_col[c].un[0] && str_len(v) + str_len(vg_col[c].un) < sizeof v)
             str_cpy(v + str_len(v), vg_col[c].un, sizeof v - str_len(v));
         vg_rect(4, y + 4, 4, 28, VS_TCOL[c]);
@@ -402,6 +396,9 @@ static void vg_key(int i)                          /* (the control flow) */
 }
 static int vg_event(const vibe_event *e)           /* the INDEX's own: KNOB 1 walks, DATA opens, Back closes (1: taken) */
 {
+    if (!vg_index && vg_on() && e->type == VIBE_EV_ENCODER && e->id >= VE_1 && e->id <= VE_4 &&
+        vg_hidden((uint32_t)(e->id - VE_1)))
+        return 1;                                  /* (QA VB-05, GDS-4) a knob not shown changes nothing */
     if (!vg_index || !vg_on())
         return 0;
     if (e->type == VIBE_EV_ENCODER && (e->id == VE_1 || e->id == VE_DATA)) {

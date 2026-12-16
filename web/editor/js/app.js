@@ -11,7 +11,7 @@ import * as PG from "./patgrid.js";
 import * as BK from "./backup.js";
 import { USER_KINDS } from "./soundfile.js";
 import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P } from "./proto.js";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js";
 import * as EX from "./examples.js";
 import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js";
 import { FM6 } from "./fm6.js";
@@ -517,8 +517,10 @@ function origBadge(d, ref = false) {
 }
 // (1.4.1) a song keeps no names of its own sounds: a place 1-7 without one is named as its USER sound or preset is now
 function sndName(d) {
-  if (d.name || d.kind !== 1 || !st.info) return d.name || engName(d);
-  return refInfo(d.user ? { kind: LNP.REF_USR, a: d.user - 1, b: 0 } : { kind: LNP.REF_FAC, a: d.engine, b: d.preset }).name || engName(d);
+  if (d.kind !== 1 || !st.info) return d.name || engName(d);
+  // (QW-N2) 1.4.1 keeps no name of its own for sounds 1-7: shown is the preset's or USER sound's, which is what it plays
+  if (d.name && !mixOnly()) return d.name;
+  return refInfo(d.user ? { kind: LNP.REF_USR, a: d.user - 1, b: 0 } : { kind: LNP.REF_FAC, a: d.engine, b: d.preset }).name || d.name || engName(d);
 }
 function refInfo(r) {
   if (r.kind === LNP.REF_FAC) {
@@ -1589,6 +1591,20 @@ function importToSong(s, f) {
         else s.pat[k] = d.pat.slice(0, LNP.ARP_PATN);
       }
     }
+    // (QA Web QW-N3) a 1.4.1 song keeps only the engine, the preset or USER place, the level and the pan of a sound: an imported
+    // sound goes to a free USER place (its name), which the song plays; none free (or no unit): said, not "Send to keep them"
+    if (mixOnly()) {
+      let lost = 0;
+      for (const d of put) {
+        if (d.kind !== 1) continue;
+        const k = s.snd.findIndex((x, j) => x.kind === 1 && x.user === 0 && x.engine === d.engine && x.name === cleanName(d.name, 8) && JSON.stringify(x.p) === JSON.stringify(d.p) && j >= 0);
+        if (k < 0) continue;
+        const i = dev ? await songSoundToUser(s, k, null, false, cleanName(d.name, 8) || "SOUND") : null;
+        if (i != null) { s.snd[k].user = i + 1; const r2 = users && users.recs[i]; if (r2 && r2.name) s.snd[k].name = cleanName(r2.name, 8); }
+        else lost++;
+      }
+      if (lost) extra.push(T("importMixLost", { n: lost }));
+    }
     if (put.length) { s.used = true; touched(); }
     const w = importNotes(r, extra);
     say(T("importSongOk", { n: put.length }) + (w.length ? " " + w.join(" ") : ""), w.length ? "warn" : "ok");
@@ -1642,6 +1658,12 @@ async function readFm6() {
   return { raw, slots };
 }
 async function readFm6Patch(k) { return (await readFm6()).slots[k] || null; }
+// the unit's object still equals what was read (another editor or the unit itself may have changed it): else refuse (lost update)
+async function unchanged(id, raw) {
+  const it = (await bkList(dev.rq)).find((x) => x.id === id), len = it ? it.len : 0;
+  if (len !== (raw ? raw.length : 0) || (len && it.crc !== crc32(raw))) throw new DeviceError("stale", `object ${id} changed since it was read`);
+}
+const fm6Put = async (slots) => { await unchanged(8, lib && lib.fm6 && lib.fm6.raw); await bkWrite(dev.rq, 8, FM6.bankObj(slots)); };
 // recs2: the 32 as they should be; writes the banks that changed
 async function writeUsers(recs2, okKey, vars) {
   if (!dev || busy || !users || users.err) return false;
@@ -1649,21 +1671,30 @@ async function writeUsers(recs2, okKey, vars) {
   try {
     if (users.lay.unsure) {                                  // (1.4: every bank empty, the layout found by writing one)
       const lay = await BK.userLayoutOf(dev.rq, await bkList(dev.rq));
-      users.lay = lay; users.raw = lay.ids.map(() => new Uint8Array(0));
+      const its = await bkList(dev.rq);                      // (finding the layout wrote a bank: what is there now is the base)
+      users.lay = lay; users.raw = [];
+      for (const id of lay.ids) { const it = its.find((x) => x.id === id); users.raw.push(it && it.len ? await bkRead(dev.rq, it) : new Uint8Array(0)); }
     }
     const { ids, per } = users.lay;
     for (let b = 0; b < ids.length; b++) {
       const part = recs2.slice(b * per, b * per + per).map((r, i) => (r === users.recs[b * per + i] ? undefined : r));
       if (part.every((r) => r === undefined)) continue;
+      await unchanged(ids[b], users.raw[b]);
       await bkWrite(dev.rq, ids[b], encodeUserBank(users.lay, part, users.raw[b]));
     }
-    sayK(okKey, vars, "ok");
+    const reused = recs2.map((r, i) => (r && !users.recs[i] && uUsers(i).length ? uLabel(i) : null)).filter(Boolean);
+    if (reused.length) say(T(okKey, vars) + " " + T("userReused", { list: reused.join(", ") }), "warn"); else sayK(okKey, vars, "ok");
     return true;
   } catch (e) { sayErr(e); return false; }
   finally { busy = false; await readUsers(); }
 }
 const recOut = (r) => ({ name: r.name, kind: 1, engine: r.engine, np: r.np, p: r.p.slice(0, r.np), seq: r.seq, cat: r.kind ? USER_KINDS[r.kind - 1] : "" });
-function freeUsers(n) { const out = []; users.recs.forEach((r, i) => { if (!r && out.length < n) out.push(i); }); return out; }
+// (QW-N4) the empty places no song still points at come first: a new sound must not change what an existing song plays
+function freeUsers(n) {
+  const clean = [], used = [];
+  users.recs.forEach((r, i) => { if (!r) (uUsers(i).length ? used : clean).push(i); });
+  return clean.concat(used).slice(0, n).sort((x, y) => x - y);
+}
 async function importToUsers(f) {
   if (!users || users.err) return;
   const r = readSounds(f);
@@ -1682,14 +1713,14 @@ async function importToUsers(f) {
   const w = importNotes(r, extra);
   if (await writeUsers(recs2, "importUserOk", { n: slots.length }) && w.length) say(T("importUserOk", { n: slots.length }) + " " + w.join(" "), "warn");
 }
-async function songSoundToUser(s, k, slot = null, update = false) {   // (slot: the USER place picked; none: the first free one; update: that place's own sound, its name kept, nothing asked)
+async function songSoundToUser(s, k, slot = null, update = false, autoName = null) {   // (slot: the USER place picked; none: the first free one; update: that place's own sound, its name kept, nothing asked)
   if (!users || users.err) await readUsers();
   if (!users || users.err) return;
   const [i] = slot != null ? [slot] : freeUsers(1);
   if (i == null) { sayK("userFull", null, "warn"); return; }
   if (slot != null && users.recs[i] && !update && !confirm(T("dndUserQ", { u: uLabel(i), name: users.recs[i].name, j: s.snd[k].name || engName(s.snd[k]) }))) return;
   const d = s.snd[k], np = s.np || st.info.pcount;
-  const name = update && users.recs[i] ? users.recs[i].name : prompt(T("toUserName", { n: i + 1 }), upName(d.name || engName(d)));
+  const name = autoName != null ? autoName : update && users.recs[i] ? users.recs[i].name : prompt(T("toUserName", { n: i + 1 }), upName(sndName(d)));
   if (name == null) return;
   const recs2 = users.recs.slice();
   const kn = update && users.recs[i] ? users.recs[i].kind : d.user && users.recs[d.user - 1] ? users.recs[d.user - 1].kind : USER_KINDS.indexOf(kindOfPreset(d.engine, facName(d.engine, d.preset) || (sed && sed.d === d && sed.names ? sed.names.list[d.preset] : "")) || "") + 1;
@@ -1960,7 +1991,7 @@ function fxWrite(whole, only = null) {                   // (only: one voice dro
     let def = null;
     if (freeU.length) { try { def = await fm6Defaults(); } catch (e) { console.error(e); sayErr(e); } }
     rows.forEach((r) => { slots[r.to] = FM6.pack(r.v); });
-    await libWrite(() => bkWrite(dev.rq, 8, FM6.bankObj(slots)), "fm6Sent", { n: rows.length });
+    await libWrite(() => fm6Put(slots), "fm6Sent", { n: rows.length });
     if (def && users && users.recs && lib.fm6.slots.every((x, k) => !rows.some((r) => r.to === k) || x)) {   // (the bank written: its sounds)
       const free = freeUsers(rows.length), recs2 = users.recs.slice();
       rows.slice(0, free.length).forEach((r, i) => { recs2[free[i]] = fm6UserRec(def, r.name, r.to); });
@@ -2155,7 +2186,7 @@ function uDelete(i) {
     users.sel.delete(i);
     if (!(await writeUsers(recs2, "deleteUserOk", { n: i + 1 }))) return;
     if (lib && k >= 0 && k < FM6.BANK_N && lib.fm6.slots[k] && !bUsers(k).length && confirm(T("fm6FreeB", { k: k + 1, name: FM6.name(FM6.unpack(lib.fm6.slots[k])) }))) {   // (Jim, UX A: nothing else plays it)
-      const s2 = lib.fm6.slots.slice(); s2[k] = null; await libWrite(() => bkWrite(dev.rq, 8, FM6.bankObj(s2)), "fm6Cleared", { k: k + 1 });
+      const s2 = lib.fm6.slots.slice(); s2[k] = null; await libWrite(() => fm6Put(s2), "fm6Cleared", { k: k + 1 });
     }
     render();
   });
@@ -2287,7 +2318,7 @@ function libraryTab() {
     h("td", { class: "r" },
       h("button", { class: "small", title: T("tipSyx"), onclick: () => download(FM6.singleSysex(FM6.unpack(pk)), `${fileSafe(FM6.name(FM6.unpack(pk)))}.syx`) }, ".syx"),
       h("button", { class: "small danger", disabled: busy, title: T("fm6Clear"), "aria-label": T("fm6Clear"),
-        onclick: () => { if (!confirm(T("fm6ClearQ", { k: k + 1 }) + bUsedText(k))) return; const s2 = lib.fm6.slots.slice(); s2[k] = null; libWrite(() => bkWrite(dev.rq, 8, FM6.bankObj(s2)), "fm6Cleared", { k: k + 1 }); } }, T("fm6ClearBtn"))))).filter(Boolean);
+        onclick: () => { if (!confirm(T("fm6ClearQ", { k: k + 1 }) + bUsedText(k))) return; const s2 = lib.fm6.slots.slice(); s2[k] = null; libWrite(() => fm6Put(s2), "fm6Cleared", { k: k + 1 }); } }, T("fm6ClearBtn"))))).filter(Boolean);
   return [
     // (0.22, Sound Browser) the USER list itself is in the Sounds tab; here: how many, import, and the drop place for files and Juno patches
     h("section", { class: "card", id: "uSum", ...dropOn((d, file) => (file ? !busy : !!d && d.type === "juno" && !busy), (d, file) => (file ? importToUsers(file) : junoTo(d.i, null))) }, h("h2", {}, T("usersTitleN", { n: users.lay.slots }), h("span", { class: "sp" }),
@@ -2344,7 +2375,9 @@ async function restoreNow() {
   // (QA 0.24) 1.4.1 songs onto an older unit: left out, so the question does not list them and says why
   const newer = keys.includes("gSongs") && songLayOf(rs.m).v === 4 && st.info && (st.info.songVer || 0) < 4;
   const list = keys.map((k) => (k === "gSongs" && newer ? T("gSongsNotSongs") : T(k))).join("; ");
-  if (!confirm(T("rsConfirm", { list }) + (newer ? "\n\n" + T("rsSongsNewerQ") : keys.includes("gSongs") && st.dirty ? "\n\n" + T("rsDirty") : ""))) return;
+  let overQ = "";
+  try { const ov = keys.includes("gSounds") ? await BK.userOver(dev.rq, rs.m) : []; if (ov.length) overQ = "\n\n" + T("userOverQ", { n: ov.length, first: ov[0], last: ov[ov.length - 1], to: unitName }); } catch (_) {}
+  if (!confirm(T("rsConfirm", { list }) + overQ + (newer ? "\n\n" + T("rsSongsNewerQ") : keys.includes("gSongs") && st.dirty ? "\n\n" + T("rsDirty") : ""))) return;
   busy = true; header(); sayK("rsRunning", null, "warn"); progress(0);
   const names = (a) => a.map((x) => objName(x.id ?? x)).join(", ");
   let text, kind;                                      // (a function: said again in the other language)
@@ -2402,6 +2435,7 @@ async function moveSend() {
   const lost = mv.smp.map((n, k) => (n && (k >= slots || plan.dropped.some((x) => x.id === 32 + k)) ? `USR${k + 1} ${n}` : null)).filter(Boolean);
   const q = [T("mvConfirm", { from: mv.from, to: unitName }), T(mv.maps ? "mvMapsFrom" : "mvMapsKept", { from: mv.from, to: unitName })];
   if (lost.length) q.push(T("mvLost", { list: lost.join(", "), to: unitName }));
+  try { const ov = await BK.userOver(dev.rq, plan.m); if (ov.length) q.push(T("userOverQ", { n: ov.length, first: ov[0], last: ov[ov.length - 1], to: unitName })); } catch (_) {}
   if (st.dirty) q.push(T("rsDirty"));
   if (!confirm(q.join("\n\n"))) return;
   busy = true; header(); sayK("mvSending", { to: unitName }, "warn"); progress(0);

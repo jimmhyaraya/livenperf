@@ -5,14 +5,16 @@
 name: linux
 on:
   push:
-    paths: ['targets/linux/**', 'targets/vibe/**', 'targets/host/**', 'firmware/src/**', 'firmware/hal/**', 'assets/**', 'tools/gen_*.py', 'tools/build_linux.sh', '.github/workflows/linux.yml']
+    paths: ['targets/linux/**', 'tests/lnp_ctl_peer.c', 'tests/lnp_ctl_stub.h', 'targets/vibe/**', 'targets/host/**', 'firmware/src/**', 'firmware/hal/**', 'assets/**', 'tools/gen_*.py', 'tools/build_linux.sh', '.github/workflows/linux.yml']
   workflow_dispatch:
+permissions:                    # (Auditor 3) nothing here writes to the repository
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0
         with: {python-version: '3.12'}
       - name: SDK (pinned, as vibe.yml) and tools
         run: |
@@ -39,7 +41,14 @@ jobs:
           sh targets/linux/tests/smoke.sh build/linux-a64/lnp-host qemu-aarch64
           sh targets/linux/tests/ctl_e2e.sh build/linux/lnp-host
           sh targets/linux/tests/ctl_e2e.sh build/linux-a64/lnp-host qemu-aarch64
-      - uses: actions/upload-artifact@v4
+      - name: QA, the SMK as controller of lnp-host (targets/linux/tests/qa; x86, ARM64 under qemu, ASan + UBSan)
+        run: |
+          VIBE_SDK=/tmp/vibe-sdk sh targets/linux/tests/qa/run.sh x86
+          CC_A64=/tmp/cc-a64 VIBE_SDK=/tmp/vibe-sdk sh targets/linux/tests/qa/run.sh a64
+          VIBE_SDK=/tmp/vibe-sdk sh targets/linux/tests/qa/run.sh asan
+      - name: QA under ThreadSanitizer in real time (audio and control flows truly in parallel; tsan-known.supp)
+        run: QA_REALTIME=1 VIBE_SDK=/tmp/vibe-sdk sh targets/linux/tests/qa/run.sh tsan
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
         with:
           name: lnp-host
           path: |

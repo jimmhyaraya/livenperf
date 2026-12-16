@@ -85,7 +85,7 @@ int main(void)
     uint32_t i, sets;
     harness_init();
     CHECK(flash_ok, "the harness's flash known");
-    CHECK(strcmp(ui.msg, "HOLD EDIT FOR SOUNDS") == 0 && ui.msg_t >= 200u, "power-on: the hint (%s, %u)", ui.msg,
+    CHECK(strcmp(ui.msg, "HOLD EDIT FOR SOUNDS") == 0 && ui.msg_t >= 90u, "power-on: the hint (%s, %u)", ui.msg,
           (unsigned)ui.msg_t);
     frames(5);
 

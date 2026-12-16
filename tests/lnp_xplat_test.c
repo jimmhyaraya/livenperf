@@ -270,11 +270,32 @@ int main(int argc, char **argv)
     song.playing = 0;
     if (!strcmp(argv[1], "make")) {
         make();
+#if BOARD_SMK37
+        if (getenv("XP_CTL")) {                          /* (the SMK in MODE CONTROL: settings' rmt[54] bit 2, saved) */
+            lnp_ctl_want = 1, lnp_set_touch();
+            fm1_ms += 3000;
+            frames(10);
+        }
+#endif
         save_backup(argv[2]);
+        {                                                /* (2.0, editor thread on the Elite) the unit's own settings
+                                                          * (object 1) back as read: the SMK's buttons 14..17, K8 */
+            static uint8_t o1[4096];
+            uint32_t n1;
+            bk_list();
+            n1 = list_has[1] && list_len[1] < sizeof o1 ? bk_get(1u, o1, list_len[1]) : 0u;
+            CHECK(n1 && n1 < sizeof o1, "GET 1: the settings (%u B)", n1);
+            if (n1 && n1 < sizeof o1) {
+                uint32_t rc = bk_put(1u, o1, n1);
+                CHECK(rc == 0u, "PUT 1: its own settings taken (rc %u)", rc);
+            }
+            frames(2);
+        }
     } else {
         take_backup(argv[2]);
     }
     fingerprint(argv[3]);
+    printf("lnp_xplat: control %u\n", (unsigned)LNP_CTL_WANT);
     if (fails) { printf("lnp_xplat: FAILED (%d)\n", fails); return 1; }
     printf("lnp_xplat: %s ok\n", argv[1]);
     return 0;

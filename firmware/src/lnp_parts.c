@@ -482,22 +482,30 @@ UI_SMALL static void lnp_pat_label(char *b, uint32_t slot)   /* "P05" (4 bytes) 
     b[0] = 'P', b[1] = (char)('0' + (slot + 1u) / 10u % 10u), b[2] = (char)('0' + (slot + 1u) % 10u), b[3] = 0;
 }
 static char lnp_pmsg[24];                                /* (said after the save's own message, lnp_poll) */
-/* (0.9) bank slot's pattern <- ev (len 0: deleted). 0 ok */
-UI_SMALL static int lnp_pat_put(uint32_t slot, const uint8_t *ev, uint32_t len)
+/* (0.9) bank slot's pattern <- ev (len 0: deleted). 0 ok. (2.0) its NEXT that of slot nxs (itself: kept; edited
+ * on the unit, the chain stays); deleted: the patterns that went on to it end there */
+UI_SMALL static int lnp_pat_put(uint32_t slot, const uint8_t *ev, uint32_t len, uint32_t nxs)
 {
     lnp_pbank_t *bk = (lnp_pbank_t *)lnp_stage_buf();
     int rc = 3;
+    uint32_t i, nx;
     if (slot >= LNP_NPAT)
         return 1;
     if (lnp_pbank_xip)
         memcpy(bk, lnp_pbank_xip, sizeof *bk);
     else
         memset(bk, 0, sizeof *bk);
+    nx = nxs < LNP_NPAT && bk->p[nxs].next <= LNP_NPAT ? bk->p[nxs].next : 0u;
     memset(&bk->p[slot], 0, sizeof bk->p[slot]);
     if (len) {
         bk->p[slot].used = LNP_PAT_USED;
         bk->p[slot].len = (uint8_t)len;
+        bk->p[slot].next = (uint8_t)nx;
         memcpy(bk->p[slot].ev, ev, len);
+    } else {
+        for (i = 0; i < LNP_NPAT; i++)
+            if (bk->p[i].next == slot + 1u)
+                bk->p[i].next = 0;
     }
 #if FELUCCA_FLASH
     if (flash_ok)
@@ -525,7 +533,7 @@ UI_SMALL static void lnp_pat_commit(uint32_t t, uint32_t k, uint32_t n)
     if (r && r->len == len && !memcmp(r->ev, arp_pat[t], len))
         return;                                          /* (the bank's, as it is) */
     slot = r && !lnp_pat_refs(p - 1u, k, n, t) ? p - 1u : lnp_pat_free();
-    if (slot >= LNP_NPAT || lnp_pat_put(slot, arp_pat[t], len)) {
+    if (slot >= LNP_NPAT || lnp_pat_put(slot, arp_pat[t], len, r ? p - 1u : slot)) {   /* (a copy: its chain too) */
         arp_pref[t] = 0;
         str_cpy(lnp_pmsg, slot >= LNP_NPAT ? "PATTERNS FULL: NOT KEPT" : "PATTERN NOT SAVED", sizeof lnp_pmsg);
         return;
