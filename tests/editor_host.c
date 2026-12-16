@@ -31,6 +31,7 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 static void lcd_fill(uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint16_t c)
 { uint32_t i,j; lnp_dh_prim(2u,x,y,w,h,0,c); assert(x+w<=240&&y+h<=240); for(j=0;j<h;j++)for(i=0;i<w;i++)screen[(y+j)*240+x+i]=swap16(c); }
 static int32_t encs[7];
+#if !BOARD_SMK37                                      /* (LIVEnPERF 2.0: the SMK's are its HAL's, tests/smk_host_hw.h) */
 static uint32_t fm1_ticks(void) { return fm1_ms * 1000u * 24u; }
 #define FM1_TICKS_PER_US 24u
 static int32_t fm1_enc_take(uint32_t e) { int32_t s = encs[e]; encs[e] = 0; return s; }
@@ -42,8 +43,13 @@ static void fm1_led_key(uint32_t id, int on) { (void)id; (void)on; }
 static uint32_t edges_btn, notes_seen;
 static uint32_t fm1_input_edges(int x) { uint32_t e = edges_btn; (void)x; edges_btn = 0; return e; }
 static uint32_t fm1_input_note_edges(void) { uint32_t e = fm1_in.notes & ~notes_seen; notes_seen = fm1_in.notes; return e; }
+#else
+static uint32_t edges_btn;
+#endif
 static void fm1_wdt_feed(void) {}
+#if !BOARD_SMK37
 static int32_t fm1_adc_read(int c) { (void)c; return -1; }
+#endif
 static struct { uint32_t magic, stage, page, home, ui_frames; } felucca_dbg;
 #define FELUCCA_ICONS 1
 #define SCOPE_N 512u
@@ -60,23 +66,7 @@ static uint32_t scope_w;
 #include "../firmware/src/ui_menu.c"
 #include "../firmware/src/ui_input.c"
 /* ---- felucca.c's flash part, on the RAM image (as hal/fm1_flash.h: ranges, one page a program) */
-#define FL_DATA_LO 0x00097000u
-#define FL_DATA_HI 0x000E0000u
-#define FL_GLOB_LO 0x000FC000u
-#define FL_GLOB_HI 0x000FF000u
-#define FL_OTA_LO 0x000E0000u
-#define FL_OTA_HI 0x000E5000u
-#define FL_FM6_LO 0x000E5000u
-#define FL_FM6_HI 0x000E7000u
-#define FL_USR4_LO 0x000E7000u
-#define FL_USR4_HI 0x000FB000u
-#define FL_PAT_LO 0x000FB000u                         /* (LIVEnPERF 0.9: the pattern bank's copy A) */
-#define FL_PAT_HI 0x000FC000u
-#define FL_IN(off, n, lo, hi) ((uint32_t)(off) >= (lo) && (uint32_t)(off) <= (hi) && (uint32_t)(n) <= (hi) - (uint32_t)(off))
-#define FL_STORE_OK(off, n) (FL_IN(off, n, FL_DATA_LO, FL_DATA_HI) || FL_IN(off, n, FL_GLOB_LO, FL_GLOB_HI) || \
-                             FL_IN(off, n, FL_FM6_LO, FL_FM6_HI) || FL_IN(off, n, FL_USR4_LO, FL_USR4_HI) || \
-                             FL_IN(off, n, FL_PAT_LO, FL_PAT_HI))
-#define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_IN(off, n, FL_OTA_LO, FL_OTA_HI))
+#include "fm1_flash_map.h"                     /* (LIVEnPERF 2.0: the board's own map, FM-1 or SMK: FL_STORE_OK, FL_RANGE_OK) */
 #define FL_FAR(fn) fn
 static uint32_t fl_erases, fl_progs, fl_bad;          /* counters; fl_bad: a refused (out of range) access */
 static int fl_fail_at = -1;                           /* > 0: the n-th program from now fails (a torn write) */
