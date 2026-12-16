@@ -4,7 +4,9 @@
  *   QF-08: the sustain pedal down, a key played and let go, a sound loaded under the running arp, the pedal up: the
  *          arp lets that note go.
  *   QF-09: the same MIDI note on twice on one channel, another track selected between, two note-offs: nothing left
- *          on the first track. */
+ *          on the first track.
+ *   1.4.4 (QA's fuzz, seeds 1029 and 1019): the same MIDI note on twice into the arp, one note-off: the arp empty, no
+ *          key counted down; a note mapped to the remote after its note-on went to a track: its note-off ends it there. */
 #include "editor_host.c"
 
 static int fails;
@@ -86,6 +88,42 @@ int main(void)
     blocks(2000);
     CHECK(sounding(&trk[0]) == 0u && sounding(&trk[1]) == 0u, "QF-09: two note-offs: nothing left (T1 %u, T2 %u)",
           (unsigned)sounding(&trk[0]), (unsigned)sounding(&trk[1]));
+    track_select(0);
+    blocks(20);
+
+    /* 1.4.4: a note on twice into the arp, one off */
+    t->p[P_AMODE] = 1;
+    blocks(20);
+    msg(0x90u, 62, 100);
+    msg(0x90u, 62, 90);
+    msg(0x80u, 62, 0);
+    blocks(50);
+    CHECK(t->nheld == 0u && t->arp_phys == 0u, "arp: a note on twice, one off: nothing left (%u notes, %u keys)",
+          (unsigned)t->nheld, (unsigned)t->arp_phys);
+    msg(0x90u, 64, 100);                                 /* (the next key: the arp plays it, as a new chord) */
+    CHECK(t->nheld == 1u && t->arp_phys == 1u, "arp: the next key in (%u, %u)", (unsigned)t->nheld, (unsigned)t->arp_phys);
+    msg(0x80u, 64, 0);
+    t->p[P_AMODE] = 0;
+    blocks(400);
+
+    /* 1.4.4: the remote maps a note while it sounds as music */
+    {
+        uint8_t keep = lnp_rc[0];
+        msg(0x90u, 72, 100);
+        CHECK(sounding(t) >= 1u, "remote: note 72 on T1, as music");
+        lnp_rc[0] = (uint8_t)(128u + 72u);               /* (FX on note 72, the CONTROL channel = PLAY's) */
+        lnp_rmt_sync();
+        msg(0x80u, 72, 0);
+        blocks(2000);
+        CHECK(sounding(t) == 0u, "remote: its note-off ends it on T1 (%u)", (unsigned)sounding(t));
+        msg(0x90u, 72, 100);                             /* (a note-on now: the remote's FX) */
+        blocks(20);
+        CHECK(sounding(t) == 0u, "remote: note 72 now FX's, not music (%u)", (unsigned)sounding(t));
+        msg(0x80u, 72, 0);
+        blocks(20);
+        lnp_rc[0] = keep;
+        lnp_rmt_sync();
+    }
     printf("lnp_stuck: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
 }

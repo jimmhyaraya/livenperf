@@ -2046,7 +2046,8 @@ UI_SMALL static void lnp_brw_act(uint32_t a)             /* SAVE on BROWSE: KNOB
         up_ui(2u, k);
         if (up_used(k)) {
             lnp_bun_take();                              /* (1.4.3: saved, kept) */
-            lnp_bnew = 0, lnp_btype = 2;
+            TSEL->user = (uint16_t)(k + 1u);             /* (1.4.4, QA VB-16) the track plays it now: its row marked, */
+            lnp_bnew = 0, lnp_btype = 2;                 /* its NAME seen on STAGE (as STORE, VIBE's v_page.c) */
             if (!lnp_bok(LNP_BO + k))
                 lnp_lib_eng = 0;
             lnp_bgo(LNP_BO + k, 0);

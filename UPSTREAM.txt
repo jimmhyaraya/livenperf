@@ -566,6 +566,11 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   forgotten but stayed in the arpeggio; they leave it now. (c) The same note again on another track (SEL moved in
   between): the first track's voice was never sent its note off (the note's track was taken over); midi_sel_again
   ends it first. tests/lnp_stuck_test.c. Not reported upstream yet (SLOOP has the same arp and the same routing).
+- seq.c arp_add / arp_remove (LIVEnPERF's fix, 1.4.4; QA firmware's fuzz, seed 1029): the arpeggio's key count
+  (arp_phys) went up on a repeated note-on (MIDI sends one) and on a 17th key not taken in, but came down once
+  per key up: it ended above zero and the arpeggio kept the last notes after every key was up. A repeated note-on
+  is not a key more, a key is counted only when taken in, and a key up counts only a note found in the list.
+  tests/lnp_stuck_test.c. Not reported upstream yet (SLOOP has the same arp).
 - Felucca #321 (TRIO retriggered in its release) and Felucca-Engines #4 (LOFI's tone multiply): already fixed in
   SLOOP 2.8.5 its own way; tests/lnp_upstream_test.c keeps them. (01bc1c0)
 - midi_uart.c um_drain / um_find: after a TRS ring overrun the input stayed deaf; it now finds the next message
