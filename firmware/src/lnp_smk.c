@@ -619,9 +619,9 @@ static void lnp_fd_set(uint32_t i, uint32_t v)
     b[0] = 0;
     switch (d) {
     case LNP_FD_OFF: return;
-    case LNP_FD_LEVEL: tr->p[P_LEVEL] = (int16_t)v; break;
-    case LNP_FD_REV: tr->p[P_REV] = (int16_t)v; break;
-    case LNP_FD_DLY: tr->p[P_DLY] = (int16_t)v; break;
+    case LNP_FD_LEVEL: lnp_fsv_keep(&tr->p[P_LEVEL]), tr->p[P_LEVEL] = (int16_t)v; break;
+    case LNP_FD_REV: lnp_fsv_keep(&tr->p[P_REV]), tr->p[P_REV] = (int16_t)v; break;
+    case LNP_FD_DLY: lnp_fsv_keep(&tr->p[P_DLY]), tr->p[P_DLY] = (int16_t)v; break;
     case LNP_FD_FILTER: song.g[G_FILT] = (int16_t)((int32_t)v - 64); break;
     case LNP_FD_SPACE: fx_space = (uint8_t)v; break;
     case LNP_FD_DUST: song.g[G_DUST] = (int16_t)v; break;
@@ -638,6 +638,7 @@ static void lnp_fd_set(uint32_t i, uint32_t v)
     default:
         if (!(vp = lnp_fd_ptr(i, &pd)))
             return;
+        lnp_fsv_keep(vp);
         *vp = (int16_t)(pd->min + (int32_t)v * (pd->max - pd->min) / 127);
         str_cpy(b, pd->label, sizeof b);
         break;

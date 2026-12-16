@@ -83,9 +83,10 @@ UI_SMALL static void lnp_midi_poll(void)
         if (burst && v && !(e & 0x8000u))
             continue;
         if (e & 0x8000u) {                               /* PC n: the set's song n + 1 (playing: CUE) */
-            if (v < lnp_set.n)
-                lnp_want = (uint8_t)v, lnp_go(lnp_set.slot[v]);   /* (that place: a song can be there twice) */
-            else
+            if (v < lnp_set.n) {
+                if (!lnp_nsv_hold())                     /* (1.4.4, QF-04: rehearsal, NOT SAVED: a second PC goes) */
+                    lnp_want = (uint8_t)v, lnp_go(lnp_set.slot[v]);   /* (that place: a song can be there twice) */
+            } else
                 ui_message("NO SUCH SONG");
             continue;
         }
@@ -300,7 +301,7 @@ UI_SMALL static void lnp_poll(void)
     if (lnp_rst.cur != lnp_cur || lnp_rst.scene != lnp_scene || lnp_rst.show != lnp_show ||
         (lnp_rst.tries && fm1_ms >= 10000u) || !lnp_rst_ok())
         lnp_rst_put(lnp_rst.tries && fm1_ms < 10000u);   /* (10 s up: the resume worked, a later reset may again) */
-    if (lnp_mode_pend && !song.playing && !transport_req && AUDIO_OUT_QUIET()) {   /* (the mode, changed while playing; 1.4.2:
+    if (lnp_mode_pend && !lnp_show && !song.playing && !transport_req && AUDIO_OUT_QUIET()) {   /* (the mode, changed while playing; 1.4.2:
                                                          * after the tail, Auditor M1) */
         lnp_mode_pend = 0;
         lnp_set_save();
