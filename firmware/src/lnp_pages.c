@@ -1437,7 +1437,8 @@ UI_SMALL static void lnp_columns(uint32_t g)
         if (g == GR_LMAP) {                              /* (0.9.1) what < > do (lnp_smk_poll) */
             static const char *const LR[4] = {"AUTO", "SONGS", "PAGES", "OFF"};
             draw_column(0, "< >", LR[LNP_R0_LR(lnp_set.rsv[0])], "", VAL(0u), -1, ICON_NONE);
-            done |= 1u;
+            draw_column(1, "MODE", lnp_ctl_want ? "CONTROL" : "SYNTH", "", VAL(1u), -1, ICON_NONE);   /* (2.0, lnp_ctl.c) */
+            done |= 3u;
         }
 #endif
         if (g == GR_LINFO) {                             /* (the GLO review: the CPU; no USB host: its state. 1.0: here,
@@ -3140,6 +3141,11 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             lnp_set.rsv[0] = (uint8_t)((LNP_R0_UP(lnp_set.rsv[0]) & ~0x18u) |
                                        (uint32_t)clamp((int32_t)LNP_R0_LR(lnp_set.rsv[0]) + (steps > 0 ? 1 : -1), 0, 3) << 3);
             lnp_set_touch();
+        } else if (slot == 1u && (steps > 0) != (lnp_ctl_want != 0u)) {   /* (2.0) MODE: SYNTH / CONTROL (lnp_ctl.c) */
+            if (song.playing || transport_req)
+                ui_message("STOP FIRST");
+            else
+                lnp_ctl_want = (uint8_t)(steps > 0), lnp_set_touch();
         }
         lnp_knob_map(slot);
         break;

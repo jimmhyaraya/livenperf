@@ -362,6 +362,10 @@ UI_SMALL static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const ui
 {
     const uint8_t *col = LNP_SMK_PAL[song.sel % NTRK];
     uint32_t c, w;
+    if (lnp_ctl) {                                       /* (2.0) the receiver's lights (lnp_ctl.c) */
+        lnp_ctl_leds();
+        return;
+    }
     for (c = 0; c < SMK_NLED; c++)                 /* the buttons: on, a glow (1.0.1, the lights' rule: a software */
         fm1_led[c] = (uint8_t)(nl[c] ? 1u : dl[c] || bl[c] ? 2u : 0u);   /* one, in the scan: GLO > SETUP 2 LIGHTS */
     smk_glow = (uint8_t)(lights_lvl ? lights_lvl : 1u);   /* its ticks, smk_input.h), off */
@@ -876,6 +880,12 @@ UI_SMALL static void lnp_knob_at(uint32_t slot, int32_t steps)
 UI_SMALL static void lnp_smk_poll(void)
 {
     uint32_t st = (lnp_stage || lnp_show) && !lnp_smk_play, hits, p, f;
+    if (lnp_ctl_want != lnp_ctl && !lnp_show)
+        lnp_ctl_set(lnp_ctl_want);                       /* (2.0: BUTTON MAP > MODE, the setlist at power-on) */
+    if (lnp_ctl) {
+        lnp_ctl_poll();
+        return;
+    }
     if (lnp_smk_play >= 2u && !ui.menu && layer_now() == LY_PLAY)
         st = lnp_smk_play;                               /* SOUNDS, 1.1 SONG + TRACKS (a layer held, the menu: their
                                                           * pads, as before) */

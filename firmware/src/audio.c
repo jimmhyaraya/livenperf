@@ -63,7 +63,7 @@ static void audio_gate(int32_t *o)              /* the ISR, a half rendered: its
     if (audio_pk > AUDIO_QUIET_Q15)
         audio_loud_half = audio_halves;
     audio_pk = 0;
-    if (audio_duck) {
+    if (audio_duck || LNP_CTL_ON()) {           /* (LIVEnPERF 2.0: the SMK-37 as a controller, silent) */
         if (!audio_ducked)                      /* a half down to nothing (5.8 ms), then silence */
             for (i = 0; i < n; i++)
                 o[i] = (o[i] >> 8) * (int32_t)(HALF_FRAMES - (i >> 1));
