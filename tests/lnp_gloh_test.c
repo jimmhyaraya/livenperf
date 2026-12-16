@@ -8,9 +8,11 @@
  *   2. lnp_glo_help: the lines in order, NULL after the last; a knob's lines (MIDI OPTIONS: one each; PLAY: QUANT two,
  *      COUNT IN two, DUCK none); the pedal's page has lines only while its channel is off;  a page without help none;
  *      INFO: its credits (the testers' line once there are)
+ *      With LNP_GH_ALL (the port's build): a phrase for the knobs the FM-1 has none for, not drawn (x 0)
  *   3. LNP_COL_HOOK (a port's, defined before ui_draw.c): every column's label and value as drawn (GLO > PLAY) */
 #define LNP_ATUN 1
 #include <stdint.h>
+#include <stdio.h>
 static char col_l[4][16], col_v[4][16];                  /* 3. LNP_COL_HOOK (ui_draw.c draw_column): what a port reads */
 #define LNP_COL_HOOK(c, label, val, unit, vc) col_hook(c, label, val)
 static void col_hook(uint32_t c, const char *l, const char *v)
@@ -86,7 +88,23 @@ static void api(void)
     CHECK(lnp_glo_help(GR_LMIDI, 0, &m) && m.tone == 4u, "PC's line bright with the pedal channel");
     for (k = 0, n = 0; lnp_glo_help(GR_LPLAY, k, &m); k++)   /* PLAY: QUANT two, COUNT IN two, DUCK none */
         n += m.knob == 0u ? 1u : m.knob == 1u ? 16u : m.knob == 3u ? 256u : 0u;
-    CHECK(k == 4u && n == 2u + 32u, "PLAY's lines by knob (%u lines, %x)", k, n);
+    CHECK(k == 4u + LNP_GH_ALL && n == 2u + 32u + 256u * LNP_GH_ALL, "PLAY's lines by knob (%u lines, %x)", k, n);
+#if LNP_GH_ALL
+    for (k = 0, n = 0; (s = lnp_glo_help(GR_NONE, k, &m)) != 0; k++)   /* a port's: GLO's first page, a line a knob */
+    {
+        n |= 1u << m.knob;
+        CHECK(m.x == 0u && strlen(s) <= 28u, "GLO 1's line %u (%s)", k, s);
+    }
+    CHECK(k == 4u && n == 15u, "GLO 1: CLICK, TUNE, SYNC, CLOCK (%u, %x)", k, n);
+    for (k = 0, n = 0; (s = lnp_glo_help(GR_LVEL, k, &m)) != 0; k++)
+        n |= m.knob < 4u ? 1u << m.knob : 0u;
+    CHECK(n == 15u, "VELO: CURVE, MIN, MAX, ENGINE (%x)", n);
+    for (k = 0, n = 0; (s = lnp_glo_help(GR_LMCH, k, &m)) != 0; k++)
+        n |= m.knob < 4u ? 1u << m.knob : 0u;
+    CHECK(n == 15u, "MIDI CHANNELS: PLAY, CTRL, PEDAL, MULTI (%x)", n);
+#else
+    CHECK(!lnp_glo_help(GR_NONE, 0, &m), "the FM-1's build: no port's lines");
+#endif
     CHECK(!lnp_glo_help(GR_LPED, 0, &m), "the pedal's page: its list, no help, with its channel on");
     CHECK(!lnp_glo_help(GR_LTCH, 3, &m), "TRACK CH: no taken channel, three lines");
     CHECK(!lnp_glo_help(GR_LGRV, 0, &m) && !lnp_glo_help(GR_LFAD, 0, &m), "a page without help: none");

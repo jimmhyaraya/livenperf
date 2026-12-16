@@ -416,7 +416,12 @@ UI_SMALL static void lnp_knob_tch(uint32_t slot, int32_t steps)   /* (a setting 
 
 /* (2.0, Jim 2026-12-16: the VIBE's GLO, a phrase by each knob, the same words on every board) GLO's help lines, as the
  * FM-1 has drawn them since 1.1: the text, where (x, y), pal[] tone (1 DIM, 2 GRAY, 4 HI; 0x80: the SMK-37's button
- * names, lnp_bw), the knob it speaks of (0xFF: the page). A NULL text: said by the state, below */
+ * names, lnp_bw), the knob it speaks of (0xFF: the page). A NULL text: said by the state, below.
+ * LNP_GH_ALL (a port's, UX Expert 2026-12-16): a phrase for the knobs the FM-1 has none for, x 0 (not drawn there,
+ * no room in 240 x 240), at the end of their page; GR_NONE then is GLO's first page (CLICK, TUNE, SYNC, CLOCK) */
+#ifndef LNP_GH_ALL
+#define LNP_GH_ALL 0
+#endif
 typedef struct {
     const char *s;
     uint8_t x, y, tone, knob;
@@ -425,17 +430,39 @@ typedef struct {
 static const lnp_ghl_t LNP_GH_PLAY[] = {{"QUANT: A PART OR A SONG", 14, 4, 4, 0},
                                         {"ASKED FOR COMES ON THE BAR", 14, 22, 4, 0},
                                         {"COUNT IN: A BAR OF CLICKS", 14, 44, 2, 1},
-                                        {"BEFORE PLAY", 14, 62, 2, 1}};
+                                        {"BEFORE PLAY", 14, 62, 2, 1},
+#if LNP_GH_ALL
+                                        {"DUCK: KICK DIPS THE SYNTHS", 0, 0, 2, 3},
+#endif
+};
 static const lnp_ghl_t LNP_GH_VEL[] = {{"PLAYED", 152, 24, 2, 0xFF},
                                        {"-> GIVEN", 152, 38, 2, 0xFF},
 #if BOARD_SMK37
                                        {"KEYS, PADS", 152, 60, 1, 0xFF},
-                                       {"AND MIDI IN", 152, 74, 1, 0xFF}};
+                                       {"AND MIDI IN", 152, 74, 1, 0xFF},
 #else
                                        {"MIDI IN", 152, 60, 1, 0xFF},
-                                       {"(KEYS: 100)", 152, 74, 1, 0xFF}};
+                                       {"(KEYS: 100)", 152, 74, 1, 0xFF},
 #endif
-static const lnp_ghl_t LNP_GH_MCH[] = {{"KEYS PLAY THE TRACK IN USE", 14, 62, 2, 0}, {0, 14, 80, 1, 3}};
+#if LNP_GH_ALL
+                                       {"CURVE: SOFT, HARD, S, FIXED", 0, 0, 2, 0},
+                                       {"MIN: THE SOFTEST NOTE GIVEN", 0, 0, 2, 1},
+                                       {"MAX: THE HARDEST NOTE GIVEN", 0, 0, 2, 2},
+                                       {"ENGINE: EACH HAS ITS CURVE", 0, 0, 2, 3},
+#endif
+};
+static const lnp_ghl_t LNP_GH_MCH[] = {{"KEYS PLAY THE TRACK IN USE", 14, 62, 2, 0}, {0, 14, 80, 1, 3},
+#if LNP_GH_ALL
+                                       {"CTRL: REMOTE KNOBS, BUTTONS", 0, 0, 2, 1},
+                                       {"PEDAL: FOOT SWITCHES AND PC", 0, 0, 2, 2},
+#endif
+};
+#if LNP_GH_ALL
+static const lnp_ghl_t LNP_GH_GLOBAL[] = {{"CLICK: METRONOME (OR IN REC)", 0, 0, 2, 0},
+                                          {"TUNE: WHOLE UNIT, IN CENTS", 0, 0, 2, 1},
+                                          {"SYNC: OWN TEMPO, USB OR TRS", 0, 0, 2, 2},
+                                          {"CLOCK: MIDI CLOCK OUT (USB)", 0, 0, 2, 3}};
+#endif
 static const lnp_ghl_t LNP_GH_MIDI[] = {{"PC n ON PEDAL CH: SONG n+1", 14, 4, 4, 0},   /* (DIM: PC off, or no PEDAL CH) */
                                         {"OUT: THE KEYS, OR SEQ TOO", 14, 22, 4, 1},
                                         {"BEND: PITCH BEND RANGE", 14, 40, 4, 2},
@@ -476,6 +503,9 @@ UI_SMALL static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m)
     const char *s;
     uint32_t n, tone;
     switch (g) {
+#if LNP_GH_ALL
+    case GR_NONE: t = LNP_GH_GLOBAL, n = LNP_GH_N(LNP_GH_GLOBAL); break;
+#endif
     case GR_LPLAY: t = LNP_GH_PLAY, n = LNP_GH_N(LNP_GH_PLAY); break;
     case GR_LVEL: t = LNP_GH_VEL, n = LNP_GH_N(LNP_GH_VEL); break;
     case GR_LMCH: t = LNP_GH_MCH, n = LNP_GH_N(LNP_GH_MCH); break;
@@ -493,7 +523,7 @@ UI_SMALL static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m)
     t += k, s = t->s, tone = t->tone;
     if (g == GR_LMIDI && !k && (lnp_mpc_off || !lnp_mch))
         tone = 1u;
-    if (g == GR_LMCH && k == 1u)
+    if (g == GR_LMCH && k == 1u && !t->s)
         s = lnp_multi ? "MULTI: TRACK CH, GLO 6" LNP_GLO_OF : "ALL OTHER CHANNELS: IGNORED";
     if (g == GR_LTCH && k == 0u)
         s = lnp_multi ? "MULTI ON: EACH TRACK ALSO" : "MULTI OFF: KEYS ON PLAY ONLY";
@@ -523,5 +553,6 @@ UI_SMALL static void lnp_glo_draw(uint32_t g)            /* the FM-1's, the SMK-
     const char *s;
     uint32_t k;
     for (k = 0; (s = lnp_glo_help(g, k, &m)) != 0; k++)
-        cv_text(m.x, m.y, &FONT_S, s, pal[m.tone]);
+        if (m.x)                                         /* (x 0: a port's only, LNP_GH_ALL) */
+            cv_text(m.x, m.y, &FONT_S, s, pal[m.tone]);
 }
