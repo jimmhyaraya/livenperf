@@ -453,8 +453,8 @@ static void vs_draw(void)
     vs_knobs();
     vs_keys();
     if (ui.msg_t && vs_msg_ok()) {                 /* a message: the white bar (zones: the momentary's place) */
-        vg_rect(0, 198, 480, 20, 0xFFFFFF);   /* (UX Expert: one place, 198-218 over the values) */
-        vg_text(ui.msg, 240, 200, VG_BOLD, 0x000000, VG_CENTER);
+        vg_rect(0, 263, 480, 17, 0xFFFFFF);
+        vg_text(ui.msg, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
     }
     if (ring)                                      /* HOME held (a pedal, a key): the 3 s to the other mode */
         vg_rect(0, 278, (int)(ring * 480u / 1000u), 3, lnp_show ? VS_AM : VS_RE);
@@ -666,8 +666,8 @@ static void vs_brw_draw(void)
     vs_brw_knobs();
     vs_brw_keys();
     if (ui.msg_t && vs_msg_ok()) {
-        vg_rect(0, 198, 480, 20, 0xFFFFFF);   /* (UX Expert: one place, 198-218 over the values) */
-        vg_text(ui.msg, 240, 200, VG_BOLD, 0x000000, VG_CENTER);
+        vg_rect(0, 263, 480, 17, 0xFFFFFF);
+        vg_text(ui.msg, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
     }
 }
 static int vs_brw_touch(int x, int y)              /* a DOWN on BROWSE: 1 taken */

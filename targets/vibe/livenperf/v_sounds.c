@@ -44,8 +44,8 @@ static void vn_keys_draw(const vs_key *K, const char *const sub[6], uint32_t dea
 static void vn_msg(void)
 {
     if (ui.msg_t && vs_msg_ok()) {
-        vg_rect(0, 198, 480, 20, 0xFFFFFF);   /* (UX Expert: one place, 198-218 over the values) */
-        vg_text(ui.msg, 240, 200, VG_BOLD, 0x000000, VG_CENTER);
+        vg_rect(0, 263, 480, 17, 0xFFFFFF);
+        vg_text(ui.msg, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
     }
 }
 static void vn_knob4(int x, const char *lb, const char *v, uint32_t c, int lit, int last)
