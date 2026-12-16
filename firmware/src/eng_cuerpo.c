@@ -391,7 +391,7 @@ static const preset_t CUERPO_PRESETS[] = {
 };
 
 static const engine_t ENG_CUERPO = {
-    .name = "CUERPO",
+    .name = "BODY",
     .page_title = {"RESO", "TOUCH"},
     .edit = {
         {"SRC", F_ENUM, 0, CS_COUNT - 1, 0, (const char *const[]){"PLUCK", "STRKE", "BOW", "BLOW", "BUZZ"}, 0},

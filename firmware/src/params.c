@@ -78,7 +78,7 @@ static const char *const N_ENGNAME[] = {"ANALOG", "-", "PHASE", "CHIP", "SAMPLE"
                                         "WAVE", "SUPERSAW",   /* (after 1.2.3) */
                                         "LA", "REED", "BLADE",   /* (after 1.3) */
 #if LNP_CUERPO
-                                        "CUERPO",   /* (2.1 prototype) */
+                                        "BODY",   /* (2.1 prototype) */
 #endif
 };
 

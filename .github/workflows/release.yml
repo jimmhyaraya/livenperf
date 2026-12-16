@@ -10,6 +10,12 @@ on:
   pull_request:                  # (2.0-A A6) a pull request into livenperf: the branch build (FM-1, Pro, Elite sizes, and
     branches: ['livenperf']      # whether the FM-1's and the SMK's .bin changed against livenperf)
   workflow_dispatch:             # a branch's build by hand (Actions > release > Run workflow)
+    inputs:
+      test_flag:                 # (2.1 prototype, Core 4) a flag that ships off, on in the three -test packages only
+        description: 'Build only the -test packages (FM-1, Pro, Elite) with this flag on'
+        type: choice
+        options: ['none', 'LNP_CUERPO']
+        default: 'none'
 concurrency:                     # a newer push to the branch replaces a branch build still running
   group: release-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_type == 'branch' }}
@@ -30,6 +36,16 @@ jobs:
       # livenperf-smk37-X.Y-test.fwsc, livenperf-smk37-X.Y.fwsc) go first, then the SMK-37 Elite's (MODEL=elite, the same
       # build under the Elite's name: livenperf-smk37-elite-X.Y[-test].fwsc; Jim 2026-12-06), the FM-1's after them
       build: |
+        # (2.1 prototype) a hand-run build with a test flag: the three -test packages with it on, version 0.0-flag
+        # (INFO: 0.0-LNP_CUERPO-TEST would not fit the --release pattern: the flag's short name), nothing else
+        F="${{ github.event_name == 'workflow_dispatch' && inputs.test_flag || 'none' }}"
+        if [ "$F" != none ]; then
+          V="0.0-$(echo "${F#LNP_}" | tr 'A-Z' 'a-z')"
+          export "$F=1"
+          LNP_TEST=1 BOARD=smk37 sh ./build.sh --release "$V" &&
+          LNP_TEST=1 BOARD=smk37 MODEL=elite sh ./build.sh --release "$V" &&
+          LNP_TEST=1 sh ./build.sh --release "$V"; exit $?
+        fi
         case "$GITHUB_REF_NAME" in
         release/v*) V="${GITHUB_REF_NAME#release/v}"
                     LNP_TEST=1 BOARD=smk37 sh ./build.sh --release "$V" && BOARD=smk37 sh ./build.sh --release "$V" &&
