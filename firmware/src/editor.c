@@ -12,7 +12,7 @@
  *   F0 7D 46 4C cmd args.. F7     (7D = non-commercial ID, "FL")
  * Values are 14 bit, two 7-bit bytes LSB first, offset by 8192 (so -8192..8191).
  * Every request gets a reply with the same cmd; 23/24/26 are also pushed
- * while watched. Frames arrive through sx_frame (usb.c), replies leave
+ * while watched. Frames arrive through sx_frames (usb.c), replies leave
  * through ota_wire_send(). */
 #ifndef UI_SMALL                 /* (2.7) compiled for size: not the audio path (gfx.c UI_SMALL); the host tests: nothing */
 #define UI_SMALL
@@ -1228,20 +1228,23 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
     ed_send();
 }
 
-/* main loop: editor frames first; anything else stays for ota_service() */
-UI_SMALL static void ed_service(void)
+/* main loop: editor frames first; anything else stays for ota_service(). LIVEnPERF 1.4.3: 1 = a frame was
+ * waiting and is not the editor's (the main loop's ota_service may take it); 0 = none, or taken here */
+UI_SMALL static int ed_service(void)
 {
     const uint8_t *p;
     uint32_t n;
     ed_sync();                                             /* v2 pushes (while watched) */
     lnp_state_poll();                                      /* LIVEnPERF: STATE's pushes (lnp_state.c, the app) */
-    if (!ota_frame_get(&p, &n) || n < 4u || p[0] != ED_HDR0 || p[1] != ED_HDR1 || p[2] != ED_HDR2)
-        return;
+    if (!ota_frame_get(&p, &n))
+        return 0;
+    if (n < 4u || p[0] != ED_HDR0 || p[1] != ED_HDR1 || p[2] != ED_HDR2)
+        return 1;
     ed_w.last_ms = fm1_ms;                                 /* any request keeps WATCH alive */
     if (p[3] >= ED_SMP_BEGIN) {                            /* large frames: handled in place, then freed */
         ed_handle(p, n);
         ota_frame_done();
-        return;
+        return 0;
     }
     {
         static uint8_t f[64];
@@ -1251,4 +1254,5 @@ UI_SMALL static void ed_service(void)
         ota_frame_done();                                  /* free the frame buffer before replying */
         ed_handle(f, k);
     }
+    return 0;
 }

@@ -368,8 +368,10 @@ UI_SMALL static void fm1_main(void)
             }
         }
 #if FELUCCA_OTA
-        ed_service();                                   /* web editor SysEx */
-        ota_service();                                  /* M-UPGRADE handshake */
+        if (ed_service())                               /* web editor SysEx */
+            ota_service();                              /* M-UPGRADE handshake: LIVEnPERF 1.4.3, only a frame
+                                                         * ed_service looked at and left (one that completed
+                                                         * after it looked is its own next turn's) */
         if (usb.ota_req) {                              /* M-UPGRADE upgrade command */
             usb.ota_req = 0;
             panic_req = (1u << NTRK) - 1u;               /* every track (bit per track) */
