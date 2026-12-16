@@ -14,7 +14,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT/css" "$OUT/js"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@BUILD@/$BUILD/g" index.html > "$OUT/index.html"
 cp css/*.css "$OUT/css/"
-for f in js/*.js; do sed -e "s/\(from \"\.\/[a-z0-9]*\.js\)\"/\1?v=$BUILD\"/g" "$f" > "$OUT/$f"; done
+for f in js/*.js; do sed -e "s/\(from \"\.\/[a-z0-9-]*\.js\)\"/\1?v=$BUILD\"/g" "$f" > "$OUT/$f"; done
 cp pick.svg privacy.html "$OUT/"
 if [ -d packs ]; then mkdir -p "$OUT/packs" && cp packs/*.json "$OUT/packs/"; fi
 echo "editor: $OUT (version $VERSION, build $BUILD)"

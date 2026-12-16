@@ -552,6 +552,7 @@ function refInfo(r) {
   if (r.kind === LNP.REF_FAC) {
     const lv = facLive(r.a, r.b);
     if (lv) return { name: lv.name || facName(lv.e, lv.p) || `#${lv.p + 1}`, eng: engineLabel(st.info, lv.e), src: T("srcWas", { e: engineLabel(st.info, r.a), n: r.b + 1 }) };
+    if (!facName(r.a, r.b)) wantNames([r.a]);          // (Elite: "#1" where the preset's name goes: its engine's names asked)
     return { name: facName(r.a, r.b) || `#${r.b + 1}`, eng: (st.info && engineLabel(st.info, r.a)) || "ENG " + r.a, src: T("srcPreset") };
   }
   const u = users && users.recs && users.recs[r.a];
@@ -1559,9 +1560,9 @@ function gloS1Apply(what) {
     try {
       const it = (await bkList(dev.rq)).find((x) => x.id === 1), now = await bkRead(dev.rq, it), d = GL.decodeSettings(now);
       const out = GL.encodeSettings(now, { ...d, ...s.cur });
-      await bkWrite(dev.rq, 1, out); s.raw = out; s.base = { ...s.cur }; sayK("gloSaved", { what: what || T("gloLights") }, "ok");
+      await bkWrite(dev.rq, 1, out); s.raw = out; s.base = { ...s.cur }; s.err = null; sayK("gloSaved", { what: what || T("gloLights") }, "ok");
     }
-    catch (e) { sayErr(e); }
+    catch (e) { s.cur = { ...s.base }; s.err = e.key === "invalid" ? T("gloS1Refused") : (e.message || String(e)); sayErr(e); }   // (Elite B13: said in the card too, the value back)
     render();
   });
 }
@@ -1636,7 +1637,8 @@ function deviceTab() {
         f("LIGHTS", sel(GL.LIGHTS.map((n, i) => [i, n]), s1.cur.lights, (v) => { s1.cur.lights = v; gloS1Apply("LIGHTS"); })),
         f("LOWCUT", sel([[0, "OFF"], [1, "ON"]], s1.cur.lowcut, (v) => { s1.cur.lowcut = v; gloS1Apply("LOWCUT"); })),
         f("USB", sel([[0, "MASTER"], [1, "FULL"]], s1.cur.usb, (v) => { s1.cur.usb = v; gloS1Apply("USB"); }), T("tipGloUsb")))
-        : h("p", { class: "note" }, glo && glo.loading ? "…" : T("gloNoSettings"))),
+        : h("p", { class: "note" }, glo && glo.loading ? "…" : T("gloNoSettings")),
+      s1 && s1.err ? h("p", { class: "banner warn" }, "⚠ " + s1.err) : null),
     h("section", { class: "card" }, h("h2", {}, T("gloSetTitle")), h("p", { class: "note" }, T("gloSetNote")),
       bits ? h("div", { class: "grid" },
         bit("knobs", "KNOBS", GL.KNOBS, T("tipGloKnobs")),
