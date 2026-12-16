@@ -227,6 +227,10 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     knob's colour on the label and the bar, 6-letter values.
   - storage.c: the setlist and the 9 song banks at 0xE7000..0xFAFFF (what was the user sample slot USR4);
     eng_sample.c / eng_grain.c / editor.c: USR4 out of the sample slots (LNP_SMP_SLOTS).
+  - (Jim 2026-12-16, 1.4.2) assets/icons.png: LIVEnPERF's own 86 icons (tools/art/draw_icons.py draws them), same
+    cell, order and names as icons.json, so tools/gen_icons.py and icons.c are unchanged. Felucca's atlas
+    (Hugelton Instruments, no published licence) is no longer in the tree; a Felucca fix that adds an icon needs
+    one drawn in draw_icons.py.
   - main.c: no logo wait after a warm reset in a show (lnp_resumed, lnp_warm); Show writes nothing to flash.
 4c. Small edits (one or two lines, each marked "LIVEnPERF" in its comment): ui_input.c (the drums' EDIT / SEQ
   taps, the SELECT knob, the HOME hold, SAVE's tap), ui_draw.c (draw_foot's title and row 2), ui_studio.c
