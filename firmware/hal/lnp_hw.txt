@@ -29,7 +29,7 @@ Implementations
 
 4. Screen and lights
   lcd_blit / lcd_fill / lcd_sync    240 x 240 RGB565; gfx.c draws on top. A port with its own screen may draw its own
-                          pages from the core's state (the VIBE: LNP_COL_HOOK today, lnp_view_* from A5) and use the
+                          pages from the core's state (the VIBE: LNP_COL_HOOK, and LNP_VIEW 1: lnp_view, firmware/src/lnp_view.h) and use the
                           240 x 240 picture only where it has no page of its own.
   fm1_led_key / fm1_led / fm1_led_dim / fm1_led_bg    the buttons' and keys' lights; SMK: pad colours
 
