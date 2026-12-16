@@ -7,7 +7,7 @@
 set -e
 cd "$(dirname "$0")/../../../.."
 SDK="${VIBE_SDK:?set VIBE_SDK}"; MODE="${1:-x86}"; ONLY="${2:-all}"; OUT="${OUT:-build/qa-linux}"
-export QA_KNOWN="${QA_KNOWN-burst2 editor editor2}"
+export QA_KNOWN="${QA_KNOWN-burst2 editor}"
 CC=cc; RUN=""; CF="-O2 -ffast-math -g -w"; LIBS="-lm -lpthread"; AI="-I/usr/include"
 case "$MODE" in
   a64)  CC="${CC_A64:?set CC_A64}"; RUN="${QEMU:-qemu-aarch64}"; CF="$CF -static"; mkdir -p "$OUT/alsainc"

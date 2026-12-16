@@ -23,5 +23,6 @@ save-held, garbage, silent, storm, rate, latency.
 Known failures (QA_KNOWN in run.sh; reported to the owners, 16-dic-2026; take each out when it is fixed):
   burst2   more than ~250 MIDI messages in one pass of the control flow: the VIBE target's event queue (livenperf.c
            vq_put, 256) drops the rest without a word; note-offs among them leave notes sounding.
-  editor   the SDK keeps ONE SysEx for the host per pass (vibe_midi_send_sysex: "one SysEx at a time"); livenperf.c
-  editor2  v_sx_send ignores the refusal, so a second reply in the same pass is lost: two GETs in one pass, one reply.
+  editor   (L2, after 1.4.3's v_sx_q in livenperf.c, which fixed editor2: two or ten GETs in one pass, a reply each)
+           200 editor requests in one pass: v_sx_q (4 KB) fills, as the host takes one SysEx per pass (~66 a
+           second); 124 replies of 200, and the SMK's frames wait behind the editor's for seconds (1 frame in 2 s).
