@@ -250,6 +250,9 @@ UI_SMALL static void fm1_main(void)
     felucca_dbg.prev_frames = felucca_dbg.ui_frames;
     felucca_dbg.prev_rst = fm1_boot.p3_rst;
     fm1_input_init();
+#if FELUCCA_FLASH
+    fl_leds_ready = 1;                              /* LIVEnPERF 1.4.2 (Auditor M2): the flash wait's LED scan from now */
+#endif
     fm1_adc_init();
 #if BOARD_SMK37 && FELUCCA_FLASH
     if (flash_ok)                                   /* the factory key / pad velocity curves (USRTRIM, read only) */

@@ -514,6 +514,16 @@ await t("1.4 songs: 7 banks of 4 x 784 B read, edited, sent; a 1.3 backup conver
   // a 784 B bank on a 1.3 unit is refused; a 3,840 B bank on a 1.4 unit too
   await assert.rejects(P.bkWrite(a.rq, 41, new Uint8Array(3840).fill(0)));
 });
+await t("VIBE (INFO board 2): reads in 192-byte pieces, so no reply frame passes the host's 256 B", async () => {
+  const P = await import("../js/proto.js"), B = await import("../js/backup.js");
+  const a = connect({ s3: 4, u2: true, board: 2 }), seen = [];
+  const rq = (r, o) => { if (r[0] === P.CMD.BK_GET) seen.push(r[1][6] | (r[1][7] << 7)); return a.rq(r, o); };
+  const info = await readInfo(rq); assert.equal(info.board, 2); assert.equal(P.readStep(), 192);
+  const m = B.objectsOf(await B.capture(rq, info));
+  assert.ok(m.get(41).length === 3836 && seen.length > 0 && Math.max(...seen) === 192);
+  await readInfo(connect({ s3: 4, u2: true }).rq); assert.equal(P.readStep(), 256);
+});
+
 await t("1.4.1 songs: 2 banks of 14 x 274 B (references and the mix) read, edited, sent; a 1.4 backup converted onto it; its backup kept from a 1.4 unit", async () => {
   const F = await import("../js/format.js"), B = await import("../js/backup.js"), P = await import("../js/proto.js");
   const a = connect({ s3: 4, u2: true }), st = new Store();
@@ -552,6 +562,10 @@ await t("1.4.1 songs: 2 banks of 14 x 274 B (references and the mix) read, edite
   // (QA 0.24.0) its own backup restored onto it: songs, setlist and NAMES taken
   const r3 = await B.restore(a.rq, m2, ["gSongs", "gGlobal"]);
   assert.deepEqual(r3.failed, []); assert.ok(r3.written.includes(41) && r3.written.includes(96));
+  // (Core 1.4.2) a 1.4.2 FM-1's settings (panel "PAN6") onto a 1.4.1 FM-1: refused there, said as newer, the rest written
+  const m4 = new Map(m2), s1 = Uint8Array.from(m4.get(1)); s1.set([0x36, 0x4E, 0x41, 0x50], 16); m4.set(1, s1);
+  const a5 = connect({ s3: 4, u2: true, panel5: true }), r4 = await B.restore(a5.rq, m4, ["gGlobal"]);
+  assert.deepEqual(r4.failed, []); assert.deepEqual(r4.skipped.map((x) => [x.id, x.why]), [[1, "settingsNewer"]]); assert.ok(r4.written.includes(96) && r4.written.includes(10));
   const before = Uint8Array.from(old.dev.objs.get(41));
   const r2 = await B.restore(old.rq, m2, ["gSongs"]);
   assert.deepEqual(r2.written, []); assert.deepEqual(r2.skipped.map((x) => x.why), ["songsNewer", "songsNewer", "songsNewer"]);
