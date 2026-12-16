@@ -3,7 +3,7 @@
  * Copyright (C) 2026 jimmhy araya. Based on SLOOP (isod89) and Felucca (Leo Kuroshita, Hugelton Instruments), GPL-3.0.
  *
  * Version 0.1 (the "adapter" stage of /mnt/project-files/livenperf/vibe/plan-port-vibe-es.txt): the whole firmware
- * runs as the browser emulator runs it (web/emu/livenperf_web.c, included below: the simulated FM-1, its 1 MiB flash
+ * runs as the browser emulator runs it (targets/host/lnp_host.c, as the emulator's web/emu/livenperf_web.c; included below: the simulated FM-1, its 1 MiB flash
  * in RAM, the main loop driven by the audio clock), and this file is the hardware contract on the VIBE side:
  *   - audio: the engine renders at 44.1 kHz (FS) and is resampled to the host's rate;
  *   - input: VIBE buttons / encoders as FM-1 labels / roles, MIDI as the FM-1's MIDI input, VIBE keys as FM-1 keys;
@@ -21,7 +21,7 @@
 #define LNP_AT 1                  /* (2.0-A) a MIDI keyboard's pressure (channel or poly) plays the sound's AFTERTOUCH */
 #define LNP_BOARD_ID 2            /* INFO's board byte: the editor reads BK_GET in 192 B pieces (frames <= 256 B) */
 #define LNP_GD_FM1 0                    /* (the FM-1's welcome GUIDE names FM-1 buttons: not on VIBE) */
-#include "../../../web/emu/livenperf_web.c"
+#include "../../host/lnp_host.c"
 #include "vibe.h"
 #include "vibe_gfx.h"
 #include "vibe_splash.h"

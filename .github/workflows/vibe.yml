@@ -4,7 +4,7 @@
 name: vibe
 on:
   push:
-    paths: ['targets/vibe/**', 'assets/**', 'tools/gen_*.py', 'firmware/hal/**', 'tools/build_vibe.sh', 'web/emu/livenperf_web.c', 'firmware/src/**', 'tests/hostsim.c', '.github/workflows/vibe.yml']
+    paths: ['targets/vibe/**', 'assets/**', 'tools/gen_*.py', 'firmware/hal/**', 'tools/build_vibe.sh', 'web/emu/livenperf_web.c', 'targets/host/**', 'firmware/src/**', 'tests/hostsim.c', '.github/workflows/vibe.yml']
     tags: ['vibe-v*']
   workflow_dispatch:
 permissions:
