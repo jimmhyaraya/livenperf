@@ -95,6 +95,21 @@ tap(VB.RETURN); step(0.2);
 ok(frameBox() === null, 'RETURN: FOCUS off');
 tap(VB.RETURN); step(0.4);
 
+// NAME (SONG > NAME): its touch keyboard with FOCUS, a letter written by DATA + ENTER
+tap(VB.F1 + 1); step(0.4); tap(VB.RETURN); step(0.4);   // SOUNDS, up to SONG
+for (let i = 0; i < 3 && view() !== 7; i++) { turn(VE.B, 1); step(0.3); }
+ok(view() === 7, `NAME (view ${view()})`);
+const nameArea = () => { const p = px(), a = []; for (let y = 36; y < 66; y++) for (let x = 112; x < 376; x++) a.push(p[y * 480 + x]); return a.join(','); };
+const before = nameArea();
+tap(VB.ENTER, 0.8);
+turn(VE.DATA, 2);                                        // the pick, B, then the key A
+b = frameBox();
+ok(b && b.x0 < 12 && b.y0 >= 66 && b.y1 < 110, `DATA: the keyboard's first key ${JSON.stringify(b)}`);
+shot('focus-name');
+tap(VB.ENTER); step(0.3);
+ok(nameArea() !== before, 'ENTER on a key: the letter written');
+tap(VB.RETURN); step(0.2); tap(VB.RETURN); step(0.4);   // FOCUS off, out (the name as the song keeps it)
+
 // the lights: PLAY lit while playing, dark when stopped
 tap(VB.PLAY); step(1.0);
 let lit = 0; for (let i = 0; i < 20; i++) { step(0.05); lit = Math.max(lit, btnLvl(VB.PLAY)); }

@@ -17,6 +17,7 @@ static uint8_t v_view;                             /* (livenperf.c: the drawing 
 
 #define VIO_HOLD_S 0.6f                            /* ENTER held this long: FOCUS on / off (the SDK's VF_ON_HOLD time) */
 #define VIO_BTN 100                                /* vf_button ids of the touch column (the FM-1 picture): VIO_BTN + i */
+#define VIO_KEY 200                                /* vf_button ids of NAME's touch keyboard: VIO_KEY + i (vk_keyrect) */
 #define VIO_COLOR 0xFF8A1F                         /* the frame (the SDK's FOCUS orange) */
 
 static uint8_t vio_init, vio_on;                   /* FOCUS on */
@@ -29,13 +30,8 @@ static void vio_set(int on)
 {
     vio_on = (uint8_t)on;
     vf_enable(on);
-    if (on && vio_n) {
-        int i, f = vf_focus();
-        for (i = 0; i < vio_n && vio_ids[i] != f; i++)
-            ;
-        if (i == vio_n)
-            vf_set_focus(vio_ids[0]);              /* (on: the frame shows at once, on the first control) */
-    }
+    if (on && vio_n)
+        vf_set_focus(vio_ids[0]);                  /* (on: the frame shows at once, on the first control, the pick) */
 }
 static void vio_hold_check(void)
 {
@@ -53,6 +49,21 @@ static void vio_first(void)
     vf_enable(0);
 }
 
+static void vio_press_column(int i);
+static void vio_press_key(int i)                   /* NAME: key i of the touch keyboard, as a touch on it */
+{
+    int x, y, w, h;
+    if (vk_keyrect(i, &x, &y, &w, &h))
+        vk_touch(x + w / 2, y + h / 2);
+}
+static int vio_press(int r, int id)                /* a FOCUS press on one of our own buttons */
+{
+    if (r == VF_PRESS && id >= VIO_BTN && id < VIO_BTN + 6)
+        vio_press_column(id - VIO_BTN);
+    else if (r == VF_PRESS && id >= VIO_KEY && id < VIO_KEY + 36)
+        vio_press_key(id - VIO_KEY);
+    return r;
+}
 static void vio_press_column(int i)                /* (the FM-1 picture) a touch on the column's button i: as a finger */
 {
     vibe_event t;
@@ -87,9 +98,7 @@ int v_io_event(const vibe_event *e)                /* (livenperf.c, first in vib
         if (vio_on) {                              /* FOCUS: ENTER presses the control in the frame */
             vibe_event d = *e;
             d.down = 1;
-            r = vf_event(&d, &id);
-            if (r == VF_PRESS && id >= VIO_BTN && id < VIO_BTN + 6)
-                vio_press_column(id - VIO_BTN);
+            r = vio_press(vf_event(&d, &id), id);
             if (r != VF_NO)
                 return 1;
         }
@@ -109,9 +118,7 @@ int v_io_event(const vibe_event *e)                /* (livenperf.c, first in vib
     }
     if (e->type == VIBE_EV_ENCODER && e->id != VE_DATA)
         return 0;                                  /* (the other knobs, a stand-in's turns: as always) */
-    r = vf_event(e, &id);
-    if (r == VF_PRESS && id >= VIO_BTN && id < VIO_BTN + 6)
-        vio_press_column(id - VIO_BTN);
+    r = vio_press(vf_event(e, &id), id);
     return r != VF_NO;
 }
 
@@ -150,6 +157,11 @@ static void vio_controls(void)
             vio_add_enc(VE_B, 404, 0, 76, 34);     /* STAGE: B is the tempo */
         else
             vio_add_enc(VE_B, 36, 0, 360, 34);     /* the header: the pages */
+        if (v_view == 7) {                         /* NAME: the touch keyboard, A..Z 0..9 */
+            int kx, ky, kw, kh;
+            for (i = 0; vk_keyrect(i, &kx, &ky, &kw, &kh); i++)
+                vio_add_btn(VIO_KEY + i, kx, ky, kw, kh);
+        }
         for (c = 0; c < 4; c++)
             if (v_view == 1 || vio_col_has((uint32_t)c))
                 vio_add_enc(VE_1 + c, VS_CX[c], 222, 111, 56);
