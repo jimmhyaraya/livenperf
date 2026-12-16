@@ -647,15 +647,20 @@ static int v_btn_at(int x, int y)
 static uint32_t v_held;                           /* PUNCH / DROP latched by a tap (the event flow's) */
 /* (QA L3) what the native pages read of the audio flow's state, copied under the lock each frame (lnp_mt.h's rule):
  * they draw outside it. lnp_dirty() compares the song with its record, lnp_beat_now() reads the clock (events_block) */
-static uint8_t v_sn_dirty;
-static uint32_t v_sn_bt = 0xFFu, v_sn_n, v_sn_ms;
+static uint8_t v_sn_dirty, v_sn_qscn = 0xFFu, v_sn_cue = LNP_NONE, v_sn_scene;
+static uint32_t v_sn_bt = 0xFFu, v_sn_n, v_sn_ms, v_sn_end_s = LNP_S_NONE;
 static void v_snap(void)                          /* (under the lock) */
 {
     v_sn_dirty = (uint8_t)(lnp_dirty)();
     v_sn_bt = (lnp_beat_now)(&v_sn_n);
     v_sn_ms = fm1_ms;
+    v_sn_qscn = lnp_qscn, v_sn_cue = lnp_cue, v_sn_scene = lnp_scene, v_sn_end_s = lnp_end_s;   /* (the audio's QUANT, END) */
 }
 #define lnp_dirty() ((int)v_sn_dirty)
+#define lnp_qscn v_sn_qscn                        /* (CI TSan: vs_band read them while events_block wrote) */
+#define lnp_cue v_sn_cue
+#define lnp_scene v_sn_scene
+#define lnp_end_s v_sn_end_s
 #define lnp_beat_now(n) (*(n) = v_sn_n, v_sn_bt)
 #include "v_stage.c"                              /* (2.0-B) the native STAGE / SHOW */
 #include "v_page.c"                               /* (2.0-B) the native sound pages */
