@@ -29,8 +29,15 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4.4.0
         with: {node-version: '20'}
       - name: SDK (pinned)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git clone -q https://github.com/Vibe-FM-SDK/vibe-fm-sdk /tmp/vibe-sdk
+          # (a 403 on an anonymous clone, 2026-12-16: the token reads public repos; tries 4 times, waiting 5 10 20 s)
+          for t in 5 10 20 0; do
+            a=; [ -n "$GH_TOKEN" ] && a="http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            git -c "${a:-core.quotepath=true}" clone -q https://github.com/Vibe-FM-SDK/vibe-fm-sdk /tmp/vibe-sdk && break
+            [ "$t" = 0 ] && exit 1; rm -rf /tmp/vibe-sdk; sleep "$t"
+          done
           git -C /tmp/vibe-sdk checkout -q af3ca4e
           pip install -q --only-binary :all: --require-hashes -r .github/requirements-vibe.txt
           printf '#!/bin/sh\nexec python3 -m ziglang "$@"\n' > /tmp/zig && chmod +x /tmp/zig
