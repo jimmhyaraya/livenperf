@@ -63,9 +63,8 @@ static int8_t vb_label(uint32_t vb)               /* VIBE button -> FM-1 label (
     case VB_K1: return B_SCL;  case VB_K2: return B_ENV;  case VB_K3: return B_LFO;
     case VB_K4: return B_ARP;  case VB_K5: return B_FX;   case VB_K6: return B_SEQ;
     case VB_RETURN: return B_HOME; case VB_DATA_PUSH: return B_SAVE; case VB_ENTER: return B_SAVE;
-    case VB_PLAY: return B_PLAY; case VB_STOP: return B_PLAY; case VB_REC: return B_REC;
+    case VB_PLAY: return B_PLAY; case VB_REC: return B_REC;   /* (STOP: v_event, only while playing) */
     case VB_OCT_DOWN: return B_OCTDN; case VB_OCT_UP: return B_OCTUP;
-    case VB_F5: return B_HOME; case VB_F6: return lnp_show ? B_HOME : B_SAVE;   /* (UX variant D) */
     default: return -1;
     }
 }
@@ -259,7 +258,6 @@ void vibe_on_init(float sample_rate)
     v_flash_writes = web_flash_writes_count();
     vibe_params(V_PARAMS, V_NPAR);                     /* (hosts take a firmware with parameters in groups as native: touch on) */
     vibe_param_groups(V_GROUPS);
-    vibe_label(VB_F5, "HOME"), vibe_label(VB_F6, "SAVE");   /* the keys' captions (the host's panel) */
     vibe_label(VB_K1, "SEL"), vibe_label(VB_K2, "ENV"), vibe_label(VB_K3, "LFO");
     vibe_label(VB_K4, "ARP"), vibe_label(VB_K5, "FX"), vibe_label(VB_K6, "SEQ");
     vibe_label(VB_ENTER, "SAVE"), vibe_label(VB_RETURN, "HOME");
@@ -269,8 +267,9 @@ void vibe_on_init(float sample_rate)
 static volatile int v_help;                        /* HOME (the VIBE's): what every control does */
 static const char *const V_HELP[] = {
     "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "LEVELS (PRESETS) / PAGES (SELECT) / ALGORITHM",
-    "K1-K6", "SEL ENV LFO ARP FX SEQ", "RETURN / F5", "HOME (held 3 s: SHOW / REH)",
-    "DATA PUSH / F6", "SAVE", "PLAY  REC  OCT", "PLAY  REC(TAP)  OCT", "F1-F6 (STAGE)", "the row on screen; F1 held 3 s or twice: SHOW / REH", "TOUCH", "the row, a track (STAGE); PUNCH DROP: tap on, tap off"};
+    "K1-K6", "SEL ENV LFO ARP FX SEQ", "BACK", "HOME (held 3 s: SHOW / REH)",
+    "DATA PUSH", "SAVE (held: store the song)", "PLAY  STOP  REC  OCT", "PLAY  STOP  REC(TAP)  OCT", "F1-F6", "the row on screen",
+    "TOUCH", "rows, tabs, a track; the pick: up a level; SAVE's value: SAVE"};
 static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
 static void v_event(const vibe_event *e)
 {
@@ -305,7 +304,10 @@ static void v_event(const vibe_event *e)
     }
     if (e->type == VIBE_EV_BUTTON && vs_fkey(e))
         return;
-    if (e->type == VIBE_EV_BUTTON) {
+    if (e->type == VIBE_EV_BUTTON && e->id == VB_STOP) {   /* STOP stops; it never starts (PLAY toggles, as the unit) */
+        if (e->down && song.playing)
+            vq_put(VQ_TAP, B_PLAY, 80, 0);
+    } else if (e->type == VIBE_EV_BUTTON) {
         int8_t b = vb_label((uint32_t)e->id);
         if (b >= 0)
             vq_put(VQ_BTN, (uint8_t)b, (int16_t)(e->down ? 1 : 0), 0);

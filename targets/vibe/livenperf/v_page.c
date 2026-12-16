@@ -176,8 +176,8 @@ static void vp_knobs(void)
             vg_rect(x + 114, 224, 1, 52, VS_SEP);
     }
 }
-static const vs_key VP_K[6] = {{"HOME", "SOUNDS", VA_HOMEK}, {"<PAGE", 0, VA_PGP}, {"PAGE>", 0, VA_PGN},
-                               {"STORE", "SOUND", VA_STORE}, {"GLO", 0, VA_GLO}, {"SAVE", 0, VA_SAVE}};
+static const vs_key VP_K[6] = {{"GLO", 0, VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE>", 0, VA_PGN},
+                               {"STORE", "SOUND", VA_STORE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static void vp_keys(void)
 {
     int i, dirty = lnp_dirty();

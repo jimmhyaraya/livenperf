@@ -16,10 +16,10 @@ static int vo_on(void)                             /* PUT ON, from SOUNDS or BRO
 }
 
 /* the rows (positions are tables: UX Expert / Jim may move them) */
-static const vs_key VN_K[6] = {{"HOME", "SONG", VA_HOMEK}, {"PUT ON", 0, VA_PUTON}, {0, 0, VA_NONE},
-                               {0, 0, VA_NONE}, {"GLO", 0, VA_GLO}, {"SAVE", 0, VA_SAVE}};
-static const vs_key VO_K[6] = {{"HOME", "BACK", VA_HOMEK}, {0, 0, VA_NONE}, {0, 0, VA_NONE},
-                               {0, 0, VA_NONE}, {0, 0, VA_NONE}, {"SAVE", "PUT ON", VA_SAVE}};
+static const vs_key VN_K[6] = {{"GLO", 0, VA_GLO}, {"PUT ON", 0, VA_PUTON}, {"NAME", 0, VA_NAME},
+                               {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
+static const vs_key VO_K[6] = {{0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE},
+                               {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (Back: back; DATA: SAVE) */
 
 static void vn_keys_draw(const vs_key *K, const char *const sub[6], uint32_t dead)
 {
@@ -175,7 +175,7 @@ static void vn_draw(void)
 {
     const lnp_acts_t *t = lnp_acts();
     char on[4] = {'T', (char)('1' + song.sel % 3u), 0, 0};
-    const char *sub[6] = {0, on, 0, 0, 0, t ? LNP_AN[t->a[lnp_act % t->n] >> 3] : ""};
+    const char *sub[6] = {0, on, 0, 0, 0, 0};
     uint32_t h = lnp_snd_trk(lnp_snd_sel);
     if (h < NPART)
         on[1] = (char)('1' + h);
@@ -184,7 +184,7 @@ static void vn_draw(void)
     vs_brw_head2(0);
     vn_rows();
     vn_knobs();
-    vn_keys_draw(VN_K, sub, vn_full() ? 0u : 2u);
+    vn_keys_draw(VN_K, sub, vn_full() ? 4u : 6u);   /* (NAME: not yet, see vn_key) */
     vn_msg();
 }
 static void vn_sel(uint32_t n)                     /* to sound n, as KNOB 1 turned there (heard as it is picked) */

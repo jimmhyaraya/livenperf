@@ -43,32 +43,31 @@ static void vs_pick(int x, int y, uint32_t level, int k)
 /* the touch row: six keys, 80 px each */
 typedef struct { const char *cap, *sub; uint8_t act; } vs_key;
 enum { VA_NONE, VA_MODE, VA_TAP, VA_PREV, VA_NEXT, VA_GLO, VA_SAVE, VA_PUNCH, VA_DROP, VA_LATCH,
-       VA_HOMEK, VA_FAV, VA_PUTON, VA_PGP, VA_PGN, VA_STORE };   /* (the rows below are tables: a key's place is its index,
+       VA_HOMEK, VA_FAV, VA_PUTON, VA_PGP, VA_PGN, VA_STORE, VA_SNDS, VA_NAME };   /* (the rows below are tables: a key's place is its index,
                                                                   * F1..F6; UX Expert / Jim may move them) */
-static const vs_key VS_REH_K[6] = {{"HOME", "HOLD/2X", VA_MODE}, {"TAP", 0, VA_TAP}, {"<SONG", 0, VA_PREV},
-                                   {"SONG>", 0, VA_NEXT}, {"GLO", 0, VA_GLO}, {"SAVE", "SETLIST", VA_SAVE}};
-static const vs_key VS_SHOW_K[6] = {{"HOME", "HOLD/2X", VA_MODE}, {"PUNCH", 0, VA_PUNCH}, {"DROP", 0, VA_DROP},
-                                    {"LATCH", 0, VA_LATCH}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
-static const vs_key VS_BRW_K[6] = {{"HOME", "SONG", VA_HOMEK}, {"FAV", 0, VA_FAV}, {"PUT ON", 0, VA_PUTON},
-                                   {0, 0, VA_NONE}, {"GLO", 0, VA_GLO}, {"SAVE", 0, VA_SAVE}};
-static uint32_t vs_arm_ms;                         /* HOME: the first tap (fm1_ms | 1), the second within 2 s changes
-                                                    * the mode (a host sends a tap, never a hold: HOME held 3 s here) */
+/* (Jim 2026-12-16, via UX Expert: the screen does not repeat the VIBE's own keys. HOME is Back (RETURN), held 3 s
+ * rehearsal / SHOW; SAVE is DATA pressed; PLAY STOP REC the transport; the house key the host's) */
+static const vs_key VS_REH_K[6] = {{"GLO", 0, VA_GLO}, {"SOUNDS", 0, VA_SNDS}, {"TAP", 0, VA_TAP},
+                                   {0, 0, VA_NONE}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
+static const vs_key VS_SHOW_K[6] = {{"PUNCH", 0, VA_PUNCH}, {"DROP", 0, VA_DROP}, {"LATCH", 0, VA_LATCH},
+                                    {"TAP", 0, VA_TAP}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
+static const vs_key VS_BRW_K[6] = {{"GLO", 0, VA_GLO}, {"FAV", 0, VA_FAV}, {"PUT ON", 0, VA_PUTON},
+                                   {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static int8_t vs_down = -1;                        /* the key under the finger */
-static uint32_t vs_f1_t0;                          /* F1 (HOME) down since (fm1_ms | 1), 0 up; held 3 s: the other mode
-                                                    * (the VIBE's own key sends down and up; UX Expert, Jim's HOME held) */
-static uint8_t vs_f1_fired;
 
 static void vs_act(uint32_t a)                     /* (the control flow: the main loop's side) */
 {
     switch (a) {
-    case VA_MODE:
-        if (vs_arm_ms && fm1_ms - vs_arm_ms < 2000u) {
-            vs_arm_ms = 0;
-            vq_put(VQ_TAP, B_HOME, 3300, 0);       /* HOME held 3 s: the other mode, as the unit */
-        } else {
-            vs_arm_ms = fm1_ms | 1u;
-        }
+    case VA_SNDS: {                                /* SOUNDS: the song's sounds, on the one the track plays */
+        uint32_t m = song.sel == TRK_DRUM ? lnp_drum_snd : lnp_tsnd[song.sel % NPART];
+        if (lnp_cur == LNP_NONE)
+            break;
+        if (m < LNP_SNDS)
+            lnp_snd_sel = (uint8_t)m;
+        lnp_open_graph(GR_LSND);
+        ui.force = 1;
         break;
+    }
     case VA_TAP: vq_put(VQ_TAP, B_REC, 80, 0); break;
     case VA_PREV: case VA_NEXT:
         lnp_song_dir(a == VA_NEXT ? 1 : -1);       /* (as the SMK-37's < >: on STAGE and in Show, the set) */
@@ -121,30 +120,13 @@ static int vs_fkey(const vibe_event *e)            /* 1: taken */
         vs_down = e->down ? (int8_t)i : (int8_t)-1;
         return 1;
     }
-    if (k[i].act == VA_MODE)
-        vs_f1_t0 = e->down ? fm1_ms | 1u : 0u, vs_f1_fired = 0;
     if (e->down) {
-        if (k[i].act != VA_MODE)
-            vs_arm_ms = 0;
         vs_down = (int8_t)i;
         vs_act(k[i].act);
     } else {
         vs_down = -1;
     }
     return 1;
-}
-static uint32_t vs_f1_held(void)                   /* (each frame) 0..1000 of the 3 s; at 3 s the mode, as HOME held */
-{
-    uint32_t d = vs_f1_t0 && !vs_f1_fired ? fm1_ms - vs_f1_t0 : 0u;
-    if (vs_f1_t0 && !vs_on())
-        vs_f1_t0 = 0;                              /* (left the stage meanwhile) */
-    if (d >= 3000u) {
-        vs_f1_fired = 1, vs_arm_ms = 0;
-        lnp_home_mode();
-        ui.force = 1;
-        return 0;
-    }
-    return d * 1000u / 3000u;
 }
 static void vs_labels(void)                        /* the keys' captions for the host's panel, when the row changes */
 {
@@ -155,11 +137,21 @@ static void vs_labels(void)                        /* the keys' captions for the
         return;
     last = (int8_t)m;
     for (i = 0; i < 6; i++)
-        vibe_label(VB_F1 + i, m ? (K[i].cap ? K[i].cap : "") : i == 4 ? "HOME" : i == 5 ? "SAVE" : "");
+        vibe_label(VB_F1 + i, m && K[i].cap ? K[i].cap : "");
 }
 static int vs_touch(const vibe_event *e)           /* 1: taken by the native stage */
 {
     int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e), i;
+    if (e->id == VIBE_TOUCH_DOWN && !vs_on() && (vp_on() || vs_brw_on() || vn_on() || vo_on())) {
+        if (x < 40 && y < 36) {                    /* (the Display view, no keys: the pick, up a level, as Back) */
+            vq_put(VQ_TAP, B_HOME, 80, 0);
+            return 1;
+        }
+        if (!vp_on() && x >= VS_CX[3] && y >= 220 && y < 280) {   /* (the value that says what SAVE does: SAVE) */
+            vs_act(VA_SAVE);
+            return 1;
+        }
+    }
     if (vp_on()) {
         if (e->id == VIBE_TOUCH_DOWN)
             vp_touch(x, y);
@@ -186,8 +178,6 @@ static int vs_touch(const vibe_event *e)           /* 1: taken by the native sta
         i = x / 80;
         if (i >= 0 && i < 6) {
             vs_down = (int8_t)i;
-            if (k[i].act != VA_MODE)
-                vs_arm_ms = 0;
             vs_act(k[i].act);
         }
     } else if (y >= 126 && y < 216) {              /* a track's card: the track the keys play (ALGORITHM's) */
@@ -352,19 +342,12 @@ static void vs_keys(void)
     for (i = 0; i < 6; i++) {
         int a = i * 80, on = vs_down == i, red = 0;
         const char *sub = k[i].sub;
+        if (!k[i].cap)
+            continue;
         switch (k[i].act) {
         case VA_PUNCH: on |= lnp_pon != 0; red = on; break;
         case VA_DROP: on |= lnp_drop != 0; red = on; break;
         case VA_LATCH: on |= lnp_latch != 0; sub = lnp_latch ? "ON" : 0; break;
-        case VA_MODE:
-            red = lnp_show;
-            if (vs_f1_t0 && !vs_f1_fired)
-                on = 1, sub = lnp_show ? "HOLD: REH" : "HOLD: SHOW";
-            else if (vs_arm_ms && fm1_ms - vs_arm_ms < 2000u)
-                on = 1, sub = lnp_show ? "AGAIN: REH" : "AGAIN: SHOW";
-            else
-                vs_arm_ms = 0;
-            break;
         default: break;
         }
         vg_rect(a + 2, 284, 76, 34, on ? (red ? VS_RE : VS_AM) : VS_BG2);
@@ -414,8 +397,7 @@ static int vs_msg_ok(void)                         /* (UX Expert c) no FM-1 hint
 static void vs_draw(void)
 {
     char nm[24];
-    uint32_t ring = lnp_home_held(), f1 = vs_f1_held();
-    ring = f1 > ring ? f1 : ring;
+    uint32_t ring = lnp_home_held();
     vs_header();
     vs_band();
     if (lnp_cur != LNP_NONE)
