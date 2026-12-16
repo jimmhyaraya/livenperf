@@ -50,6 +50,8 @@ Controls
             Encoders: q/a E1, w/s E2, e/d E3, r/f E4, u/j A, i/k B, Up/Down DATA.
   --touch /dev/input/eventN   the display's touch panel (FT6336U, edt-ft5x06), scaled to 480 x 320
             (--touch-swap, --touch-inv-x, --touch-inv-y for a rotated panel).
+  --power-key /dev/input/eventN   a gpio-keys button: KEY_POWER held 2 s saves (VIBE_EV_SAVE) and exits 76, so
+                              the service switches the board off.
   --fb /dev/fbN               the display (RGB565, 480 x 320 or more), e.g. the kernel's panel-mipi-dbi for the
                               ST7796S.
 
@@ -62,7 +64,8 @@ Build
 
 Run
   PC:          build/linux/lnp-host --window --audio default
-  Orange Pi:   lnp-host --audio plughw:<card> --fb /dev/fb0 --touch /dev/input/event0 --cpu 3 --data /data
+  Orange Pi:   the image in targets/linux/buildroot (README.txt) starts it by itself (/etc/init.d/S90livenperf):
+               lnp-host --audio plughw:<card> --fb /dev/fb0 --touch /dev/input/event0 --cpu 3 --data /data
   Test:        lnp-host --audio none --fast --seconds 9 --script F --shot out.ppm --wav out.wav
                (a script line is "<ms of audio> <what> ...": midi 90 3c 64 | sysex f0 .. f7 | btn RETURN 1 |
                enc DATA 1 | touch 440 300 | shot file.ppm | save | quit)

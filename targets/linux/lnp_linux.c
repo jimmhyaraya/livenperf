@@ -63,9 +63,10 @@ typedef struct { uint32_t heard_lo, heard_hi, latency_out, latency_in, flags, pa
 
 /* ---- options ---- */
 static struct {
-    const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map;
+    const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev;
     int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu;
-} opt = { "./lnp-data", "livenperf", "default", 0, 0, 0, 0, 0, 0, 48000, 128, 2, 0, 0, 1, 1, 0, 0, 0, 0, -1 };
+} opt = { .data = "./lnp-data", .id = "livenperf", .audio_dev = "default", .rate = 48000, .period = 128, .periods = 2,
+        .rt = 1, .cpu = -1 };
 
 static volatile sig_atomic_t quit;
 static int exit_code;
@@ -841,6 +842,30 @@ static void touch_poll(void)
     }
 }
 
+/* ---- the power button (gpio-keys, KEY_POWER): held 2 s = save and switch off (exit 76: the service powers off) ---- */
+static int key_fd = -1;
+static double key_down_at;
+static void key_open(void)
+{
+    if (opt.key_dev && (key_fd = open(opt.key_dev, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0)
+        hlog("power key: cannot open %s", opt.key_dev);
+}
+static void key_poll(void)
+{
+    struct input_event ev[16];
+    ssize_t n;
+    while (key_fd >= 0 && (n = read(key_fd, ev, sizeof ev)) > 0) {
+        int i;
+        for (i = 0; i < (int)(n / (ssize_t)sizeof ev[0]); i++)
+            if (ev[i].type == EV_KEY && ev[i].code == KEY_POWER)
+                key_down_at = ev[i].value ? now_s() : 0.0;
+    }
+    if (key_down_at > 0.0 && now_s() - key_down_at >= 2.0) {
+        hlog("power key held: saving and switching off");
+        exit_code = 76, quit = 1, key_down_at = 0.0;
+    }
+}
+
 /* ================================================================ the controller map ============================ */
 /* A plain text file (--map): one line per control, "cc <ch 1-16> <num> enc|btn <name>" or "note <ch> <num> btn <name>".
  * A mapped message becomes the VIBE's control and does not reach the firmware as MIDI; the rest pass as they are
@@ -1052,6 +1077,7 @@ static void usage(void)
           "  --fb /dev/fbN     the SPI display (RGB565)      --touch /dev/input/eventN [--touch-swap --touch-inv-x --touch-inv-y]\n"
           "  --window          a window on a PC (SDL)        --map FILE   controller map\n"
           "  --seconds N  --fast  --wav FILE  --script FILE  --shot FILE.ppm   (tests)\n"
+          "  --power-key /dev/input/eventN   KEY_POWER held 2 s: save, exit 76 (the service switches off)\n"
           "  --cpu N           audio and control on core N (as on the FM-1: the audio interrupts, never runs beside)\n"
           "  --no-rt  -v\n", stderr);
 }
@@ -1073,6 +1099,7 @@ int main(int argc, char **argv)
         else if (ARG("--touch")) opt.touch_dev = v;
         else if (ARG("--map")) opt.map = v;
         else if (ARG("--cpu")) opt.cpu = atoi(v);
+        else if (ARG("--power-key")) opt.key_dev = v;
         else if (ARG("--seconds")) opt.seconds = atoi(v);
         else if (ARG("--wav")) opt.wav = v;
         else if (ARG("--script")) opt.script = v;
@@ -1127,6 +1154,7 @@ int main(int argc, char **argv)
     }
     fb_open();
     touch_open();
+    key_open();
 #if LNP_SDL
     if (opt.window && sdl_open())
         return 1;
@@ -1149,6 +1177,8 @@ int main(int argc, char **argv)
         int npf = seq ? snd_seq_poll_descriptors(seq, pf, 6, POLLIN) : 0;
         if (touch_fd >= 0)
             pf[npf].fd = touch_fd, pf[npf].events = POLLIN, npf++;
+        if (key_fd >= 0)
+            pf[npf].fd = key_fd, pf[npf].events = POLLIN, npf++;
         if (wait > 0)
             poll(pf, (nfds_t)npf, opt.fast ? 0 : (int)(wait * 1000.0) + 1);   /* (wakes at once for MIDI in) */
         midi_poll();
@@ -1159,6 +1189,7 @@ int main(int argc, char **argv)
         }
 #endif
         touch_poll();
+        key_poll();
 #if LNP_SDL
         if (opt.window)
             sdl_poll();
