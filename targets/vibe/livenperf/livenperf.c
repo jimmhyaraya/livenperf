@@ -823,9 +823,9 @@ void vibe_on_draw(uint16_t *fb)
     vs_labels();
     if (ui.msg_t && !vs_msg_ok())                 /* (UX Expert) no FM-1 tip or hint: they name its buttons, not the VIBE's */
         ui.msg_t = 0, ui.force = 1;
-    V_MT_LEAVE();
-    /* the native pages draw OUTSIDE the lock: 480 x 320 takes longer than an audio block, and the audio must not wait
-     * for it (SDK rule 7). They only read the core; at worst a frame shows a value a block old */
+    /* (M5, CI TSan) the native pages draw UNDER the lock: they read the core (song, parts, seq) while the audio writes
+     * it. Measured: median 0.29 ms, max 0.57 ms a frame (x86), well under a 2.67 ms block; the audio waits at most
+     * that once a frame. To check on the Orange Pi (ARM): if a frame gets near a block, snapshot instead */
     if (vs_on()) {
         vs_draw(), v_view = 1;                    /* (2.0-B) the native STAGE / SHOW */
     } else if (vs_brw_on()) {
@@ -852,6 +852,7 @@ void vibe_on_draw(uint16_t *fb)
         v_blit_scaled(fb), v_view = 0;
         v_column();
     }
+    V_MT_LEAVE();
 #if V_HAS_MEDIA
     v_media_poll();                               /* (Port C) its own lock, only on the core's calls (the door, up_*) */
 #endif
