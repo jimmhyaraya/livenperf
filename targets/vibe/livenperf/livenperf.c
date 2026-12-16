@@ -441,8 +441,8 @@ static void v_blit_scaled(uint16_t *fb)
  * label while touched, so SHOW's gestures stay the firmware's own (FX held PUNCH, SEL held DROP, ARP LATCH, REC TAP,
  * GLO / EDIT the next / previous song; HOME held 3 s the other mode) ---- */
 typedef struct { const char *cap; uint8_t label; } v_btn;
-static const v_btn V_REH[6] = {{"GLO", B_GLO}, {"EDIT", B_EDIT}, {"PLAY", B_PLAY}, {"TAP", B_REC},
-                               {0, 0}, {"SHOW", B_HOME}};
+static const v_btn V_REH[6] = {{"GLO", B_GLO}, {"EDIT", B_EDIT}, {"TAP", B_REC}, {0, 0},
+                               {0, 0}, {0, 0}};   /* (Jim 2026-12-16: no HOME SAVE PLAY SHOW, the VIBE has them as keys) */
 static const v_btn V_SHOW[6] = {{"PUNCH", B_FX}, {"DROP", B_SCL}, {"LATCH", B_ARP}, {"TAP", B_REC},
                                 {"< SONG", B_EDIT}, {"SONG >", B_GLO}};
 #define V_COL_X0 324
@@ -519,15 +519,6 @@ static void v_column(void)
         vg_round(bx, by, V_BW, V_BH, 6, on ? V_AMBER : 0x2A2418);
         vg_text(bt[i].cap, bx + V_BW / 2, by + V_BH / 2 - 9, VG_SMALL, on ? 0x000000 : V_AMBER, VG_CENTER);
     }
-    if (show) {                                   /* the last row (F5 / F6): HOME held, back to rehearsal */
-        vg_round(V_COL_X0, 258, V_COL_X1 + V_BW - V_COL_X0, 56, 6, 0x3A1A14);
-        vg_text("HOLD: REH", 400, 277, VG_SMALL, 0xE0664A, VG_CENTER);
-    } else {
-        vg_round(V_COL_X0, 258, V_BW, 56, 6, 0x2A2418);
-        vg_round(V_COL_X1, 258, V_BW, 56, 6, 0x2A2418);
-        vg_text("HOME", V_COL_X0 + V_BW / 2, 277, VG_SMALL, V_AMBER, VG_CENTER);
-        vg_text("SAVE", V_COL_X1 + V_BW / 2, 277, VG_SMALL, V_AMBER, VG_CENTER);
-    }
 }
 
 void vibe_on_event(const vibe_event *e)
@@ -551,6 +542,8 @@ void vibe_on_draw(uint16_t *fb)
     }
     v_held_rel();
     vs_labels();
+    if (ui.msg_t && !vs_msg_ok())                 /* (UX Expert) no FM-1 tip or hint: they name its buttons, not the VIBE's */
+        ui.msg_t = 0, ui.force = 1;
     if (vs_on()) {
         vs_draw();                                /* (2.0-B) the native STAGE / SHOW */
     } else if (vs_brw_on()) {

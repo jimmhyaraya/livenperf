@@ -16,7 +16,7 @@ static int vo_on(void)                             /* PUT ON, from SOUNDS or BRO
 }
 
 /* the rows (positions are tables: UX Expert / Jim may move them) */
-static const vs_key VN_K[6] = {{"GLO", 0, VA_GLO}, {"PUT ON", 0, VA_PUTON}, {"NAME", 0, VA_NAME},
+static const vs_key VN_K[6] = {{"GLO", 0, VA_GLO}, {"PUT ON", 0, VA_PUTON}, {0, 0, VA_NONE},
                                {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static const vs_key VO_K[6] = {{0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE},
                                {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (Back: back; DATA: SAVE) */
@@ -184,7 +184,7 @@ static void vn_draw(void)
     vs_brw_head2(0);
     vn_rows();
     vn_knobs();
-    vn_keys_draw(VN_K, sub, vn_full() ? 4u : 6u);   /* (NAME: not yet, see vn_key) */
+    vn_keys_draw(VN_K, sub, vn_full() ? 0u : 2u);
     vn_msg();
 }
 static void vn_sel(uint32_t n)                     /* to sound n, as KNOB 1 turned there (heard as it is picked) */
@@ -263,8 +263,7 @@ static void vo_draw(void)
     vn_knob4(VS_CX[1], "", "", VS_TCOL[1], 0, 0);
     vn_knob4(VS_CX[2], "", "", VS_TCOL[2], 0, 0);
     vn_knob4(VS_CX[3], "SAVE", "PUT ON", VS_TCOL[3], how != 3u, 1);
-    vn_keys_draw(VO_K, sub, 0u);
-    vn_msg();
+    vn_keys_draw(VO_K, sub, 0u);                   /* (no message bar: BROWSE's, ENGINE ..., are not this screen's) */
 }
 static void vo_key(int i)                          /* (the control flow) */
 {

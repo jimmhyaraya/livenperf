@@ -117,7 +117,7 @@ static void vp_rows(void)                          /* every page of the family: 
 static int32_t vp_p(uint32_t id) { return TSEL->p[id]; }
 static void vp_env(void)                           /* ATK DEC SUS REL at full width: each time as its share (a floor of 14, so 0 stays readable) */
 {
-    float x0 = 22.0f, y0 = 206.0f, h = 124.0f, a = (float)vp_p(P_ATK) + 14.0f, d = (float)vp_p(P_DEC) + 14.0f, s = (float)vp_p(P_SUS) / 127.0f,
+    float x0 = 22.0f, y0 = 190.0f, h = 110.0f, a = (float)vp_p(P_ATK) + 14.0f, d = (float)vp_p(P_DEC) + 14.0f, s = (float)vp_p(P_SUS) / 127.0f,
           r = (float)vp_p(P_REL) + 14.0f, tot = a + d + r + 50.0f, k = 436.0f / tot, xa, xd, xs, xr, px, py;
     int i;
     xa = x0 + a * k, xd = xa + d * k, xs = xd + 50.0f * k, xr = xs + r * k;
@@ -131,11 +131,11 @@ static void vp_env(void)                           /* ATK DEC SUS REL at full wi
         float t = (float)i / 24.0f, e = 1.0f - t, yy = y0 - h * s * e * e * e, xx = xs + (xr - xs) * t;
         vg_line(px, py, xx, yy, 2.0f, VS_BL), px = xx, py = yy;
     }
-    vg_text("ATK", (int)x0 + 2, 196, VG_SMALL, VS_MID, VG_LEFT);
-    vg_text("DEC", (int)xa + 4, 196, VG_SMALL, VS_MID, VG_LEFT);
-    vg_text("SUS", (int)xd + 4, 196, VG_SMALL, VS_MID, VG_LEFT);
-    vg_text("REL", (int)xs + 4, 196, VG_SMALL, VS_MID, VG_LEFT);
-    vg_rect(20, 210, 440, 1, VS_SEP);
+    vg_text("ATK", (int)x0 + 2, 197, VG_SMALL, VS_MID, VG_LEFT);
+    vg_text("DEC", (int)xa + 4, 197, VG_SMALL, VS_MID, VG_LEFT);
+    vg_text("SUS", (int)xd + 4, 197, VG_SMALL, VS_MID, VG_LEFT);
+    vg_text("REL", (int)xs + 4, 197, VG_SMALL, VS_MID, VG_LEFT);
+    vg_rect(20, 192, 440, 1, VS_SEP);              /* (the axis; the names under it, UX Expert) */
 }
 static void vp_lfo(void)                           /* the wave, its rate as cycles across, its phase, its fade-in */
 {
