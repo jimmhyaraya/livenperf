@@ -270,7 +270,7 @@ static volatile int v_help;                        /* HOME (the VIBE's): what ev
 static const char *const V_HELP[] = {
     "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "LEVELS (PRESETS) / PAGES (SELECT) / ALGORITHM",
     "K1-K6", "SEL ENV LFO ARP FX SEQ", "RETURN / F5", "HOME (held 3 s: SHOW / REH)",
-    "DATA PUSH / F6", "SAVE", "PLAY  REC  OCT", "PLAY  REC(TAP)  OCT", "F1-F6 (STAGE)", "the row on screen; F1 twice: SHOW / REH", "TOUCH", "the row, a track (STAGE); PUNCH DROP: tap on, tap off"};
+    "DATA PUSH / F6", "SAVE", "PLAY  REC  OCT", "PLAY  REC(TAP)  OCT", "F1-F6 (STAGE)", "the row on screen; F1 held 3 s or twice: SHOW / REH", "TOUCH", "the row, a track (STAGE); PUNCH DROP: tap on, tap off"};
 static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
 static void v_event(const vibe_event *e)
 {
