@@ -1543,6 +1543,55 @@ static void vm_wav_fit(void)                       /* the trimmed sound into thi
     vm_w.len = (uint32_t)len;
     vm_st.seconds10 = (uint16_t)(len * 10u / VM_RATE);
 }
+/* ---- HEAR (lot 2): the sample screen plays what SAVE would load, from vm_y, at its own pitch. The control flow arms
+ * it (vh_len, vh_F, vh_loop, then vh_on), the audio side only reads vm_y and adds it to the output (v_media_audio,
+ * called by livenperf.c's vibe_on_audio). vm_y is not written while it plays: a new file is only analysed after the
+ * sample screen is left, which stops it. ---- */
+static volatile uint32_t vh_on, vh_len, vh_F, vh_loop, vh_restart;
+static double vh_pos;                              /* (the audio side's) */
+static void v_media_audio(float *l, float *r, int n)   /* (livenperf.c vibe_on_audio, after the host rate) */
+{
+    double step;
+    uint32_t len, F;
+    float sr = v_sr;                               /* (livenperf.c: the host's rate) */
+    int i;
+    if (!__atomic_load_n(&vh_on, __ATOMIC_ACQUIRE) || sr <= 0.0f)
+        return;
+    if (vh_restart)
+        vh_pos = 0.0, vh_restart = 0;
+    len = vh_len, F = vh_F;
+    step = (double)VM_RATE / sr;
+    for (i = 0; i < n; i++) {
+        uint32_t k = (uint32_t)vh_pos;
+        double f = vh_pos - k, y0, y1, g = 1.0;
+        if (k + 1u >= len) {
+            if (!vh_loop || len < 2u) {
+                __atomic_store_n(&vh_on, 0u, __ATOMIC_RELEASE);
+                return;
+            }
+            vh_pos -= (double)(len - 1u), k = (uint32_t)vh_pos, f = vh_pos - k;
+        }
+        y0 = vm_y[k], y1 = vm_y[k + 1u];
+        if (F && k + F >= len)                     /* (the fade at a cut end, as it will be loaded) */
+            g = (double)(len - 1u - k) / F;
+        y0 = (y0 + (y1 - y0) * f) * g * 0.5;
+        l[i] += (float)y0, r[i] += (float)y0;
+        vh_pos += step;
+    }
+}
+static void vh_stop(void) { __atomic_store_n(&vh_on, 0u, __ATOMIC_RELEASE); }
+static void vh_start(uint32_t room, uint32_t loop)
+{
+    uint32_t max = room < VM_MAXS ? room : VM_MAXS;
+    uint64_t len = vm_w.tlen < VM_MAXS ? vm_w.tlen : VM_MAXS;
+    vh_stop();
+    vh_F = 0;
+    if (len > max)
+        len = max, vh_F = max < 441u ? max : 441u;
+    vh_len = (uint32_t)len, vh_loop = loop, vh_restart = 1;
+    if (len >= 2u)
+        __atomic_store_n(&vh_on, 1u, __ATOMIC_RELEASE);
+}
 static void vm_build_slot(void)                    /* vm_y[0 .. len) -> vm_img (samples.js slotImage / buildSlot) */
 {
     uint32_t n = vm_w.len, i, dl = (n + 1u) >> 1;
@@ -2540,7 +2589,9 @@ static const vs_key VX_TK[6] = {{"GLO", "EXIT", VA_GLO}, {"<PAGE", 0, VA_PGP}, {
                                 {"INDEX", 0, VA_NAME}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static const vs_key VX_SK[6] = {{"GLO", "EXIT", VA_GLO}, {0, 0, VA_NONE}, {0, 0, VA_NONE},
                                 {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (HEAR: lot 2, no dead key) */
-static const vs_key *vm_files_keys(void) { return vx_scr == VX_TASKS ? VX_TK : VX_SK; }
+static const vs_key VX_HK[6] = {{"GLO", "EXIT", VA_GLO}, {"HEAR", 0, VA_NONE}, {0, 0, VA_NONE},
+                                {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (lot 2: the sample screen) */
+static const vs_key *vm_files_keys(void) { return vx_scr == VX_TASKS ? VX_TK : vx_scr == VX_SAMPLE && vm_w.ready ? VX_HK : VX_SK; }
 static void vx_draw_tasks(void)
 {
     static const char *const T[4][2] = {{"BACKUP TO FILE", "EVERYTHING ON THIS VIBE, IN ONE FILE"},
@@ -2956,6 +3007,11 @@ static void vm_files_draw(void)                    /* (v_glo.c vg_draw: the head
         break;
     }
     vn_keys_draw(vm_files_keys(), (const char *const[6]){0, 0, 0, 0, 0, 0}, 0u);
+    if (vx_scr == VX_SAMPLE && vh_on && vs_down != 1) {   /* HEAR lit while it plays (as GLO EXIT, LATCH ON) */
+        vg_rect(82, 284, 76, 34, VS_AM);
+        vg_text("HEAR", 120, 285, VG_BOLD, 0x000000, VG_CENTER);
+        vg_text("ON", 120, 301, VG_SMALL, 0x000000, VG_CENTER);
+    }
     if (vx_bar[0] && (int32_t)(vx_bar_ms - fm1_ms) <= 0)
         vx_bar[0] = 0;
     if (vx_q[0] || vx_bar[0]) {                    /* (UX: one place for messages, y 263; the question first) */
@@ -2978,6 +3034,7 @@ static void vx_start(uint32_t ok, uint32_t task)   /* a job asked for: on to the
 }
 static void vx_save(void)                          /* SAVE (DATA pushed) */
 {
+    vh_stop();
     if (song.playing && vx_scr != VX_PICK) {
         vx_say("STOP THE MUSIC FIRST", "");
         return;
@@ -3137,6 +3194,8 @@ static void vx_turn(uint32_t knob, int n)          /* knob 0..3 (DATA = 0) */
             vx_root = (uint32_t)clamp((int32_t)vx_root + n, 0, 127);
         else if (knob == 2u)
             vx_loop = n > 0;
+        if (vh_on && knob != 1u)                   /* (HEAR follows the slot's room and ONCE / LOOP) */
+            vh_start(vm_slot_room[vx_slot] ? 2u * (vm_slot_room[vx_slot] - 512u) : VM_MAXS, vx_loop);
         break;
     case VX_DX7:
         vx_arm = 0;
@@ -3170,6 +3229,12 @@ static void vm_files_key(int i)                    /* F1-F6 (v_glo.c vg_key hand
         vs_act(VA_GLO);
     } else if (vx_scr == VX_TASKS) {
         vg_key(i);                                 /* (<PAGE PAGE> INDEX: GLO's) */
+    } else if (vx_scr == VX_SAMPLE && i == 1 && k[i].cap) {   /* HEAR: on / off */
+        if (vh_on)
+            vh_stop();
+        else
+            vh_start(vm_slot_room[vx_slot] ? 2u * (vm_slot_room[vx_slot] - 512u) : VM_MAXS, vx_loop);
+        ui.force = 1;
     }
 }
 static void vm_files_touch(int x, int y)           /* below the strip (the strip is GLO's on TASKS) */
@@ -3203,6 +3268,8 @@ static void vm_files_touch(int x, int y)           /* below the strip (the strip
         }
     } else if (vx_scr == VX_SAMPLE && y >= 168 && y < 194) {
         vx_slot = (uint32_t)(x / 160), vx_arm = 0;
+        if (vh_on)
+            vh_start(vm_slot_room[vx_slot] ? 2u * (vm_slot_room[vx_slot] - 512u) : VM_MAXS, vx_loop);
     } else if (vx_scr == VX_RESTORE && y >= 72 && y < 72 + 4 * 36) {
         uint32_t g = (uint32_t)(y - 72) / 36u;
         if (g == vx_grp && vx_grp_has(g))
@@ -3381,6 +3448,8 @@ static void vx_job_done(void)
 static void vx_poll(void)                          /* each frame (and on READY): the picker's lists, the jobs' ends */
 {
     static uint32_t seen;
+    if (vh_on && (!vm_files_on() || vx_scr != VX_SAMPLE || vm_st.busy))
+        vh_stop();                                 /* (HEAR: only on the sample screen, never during a job) */
     if (vx_is_open && !vx_open_ok() && !vm_st.busy)
         vx_is_open = 0;                            /* (GLO left: FILES closes) */
     if (seen != vm_nend && !vm_st.busy && !vm_written_ev) {
