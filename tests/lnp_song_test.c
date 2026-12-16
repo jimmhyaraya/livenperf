@@ -3649,6 +3649,23 @@ int main(void)
         memset(nor + SMP_USER_OFF(1), 0xFF, SMP_USER_LEN(1)), smp_user_scan(1);
         lnp_smp_fb_on = 0;
     }
+    {   /* (1.4.3, QA VB-06) the faders' codes (setlist object, fad[]) read back the destination they were given, the
+         * same table as the web editor's format.js (fadCode): 1 OFF, 2..6 FILTER..MASTER, 7..10 KNOB 1-4, 11 CC,
+         * 12/17/22/27 + track LEVEL / REV / DLY / SOUND PARAM; the factory's bank B (2..5) is FILTER SPACE DUST PUNCH */
+        static const uint8_t WEB[15] = {1, 12, 2, 3, 4, 5, 6, 17, 22, 7, 8, 9, 10, 27, 11};
+        static const uint8_t TRK[15] = {0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0};
+        uint32_t d, t, bad = 0;
+        for (d = 0; d < LNP_FD_N; d++)
+            for (t = 0; t < (TRK[d] ? 5u : 1u); t++) {
+                uint32_t c = LNP_FD_ENC(d, t);
+                if (c != WEB[d] + t || LNP_FD_DEST(c) != d || c > 31u)
+                    bad++, printf("  fader dest %u track %u: code %u, read back %u\n", (unsigned)d, (unsigned)t,
+                                  (unsigned)c, (unsigned)LNP_FD_DEST(c));
+            }
+        CHECK(!bad, "1.4.3: a fader's destination survives its code (FILTER is not LEVEL; MASTER, PUNCH reachable)");
+        CHECK(LNP_FD_DEST(2u) == 2u && LNP_FD_DEST(5u) == 5u && LNP_FD_DEST(6u) == 6u && LNP_FD_DEST(1u) == 0u,
+              "1.4.3: bank B from the factory: FILTER SPACE DUST PUNCH");
+    }
     printf("lnp_song: %s (%u songs, set of %u, %u erases)\n", fails ? "FAILED" : "ok", (unsigned)LNP_SONGS,
            (unsigned)lnp_set.n, (unsigned)fl_erases);
     return fails ? 1 : 0;
