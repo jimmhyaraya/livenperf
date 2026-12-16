@@ -521,6 +521,10 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (2.0, the VIBE's GLO, Jim 2026-12-16) ui_draw.c draw_column: LNP_COL_HOOK(c, label, val, unit, vc) first, only
   where a port defines it (it reads each column as drawn); none by default, the FM-1's and the SMK's builds the same
   preprocessed source. draw_head: the battery and USB left out where a port sets LNP_NO_BATT (the VIBE has neither).
+- (2.0-A A5, the page's model for a port: lnp_view.h / lnp_view.c) ui_draw.c draw_column: LNP_VIEW_COL(c, label, val,
+  unit, vc, ratio) after LNP_COL_HOOK; draw_foot: LNP_VIEW_FOOT(ti, pn, ename) once the title is built (before its
+  cache check). Both empty unless a port sets LNP_VIEW 1 (the VIBE): the FM-1's and the SMK's builds the same
+  preprocessed source (checked with and without LNP_TEST). The rows come from lnp_row (lnp_pages.c, LIVEnPERF's own).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

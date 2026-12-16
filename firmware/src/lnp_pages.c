@@ -376,6 +376,7 @@ UI_SMALL static void lnp_slot_label(char *b, uint32_t k)    /* "S07" */
 
 UI_SMALL static void lnp_row(int32_t y, const char *tag, const char *nm, int sel, uint16_t c, int cur, int cue)
 {
+    LNP_VIEW_ROW(tag, nm, sel, c, cur, cue);             /* (2.0-A: the list's rows for a port, lnp_view.h) */
     if (sel)                                         /* (identity: the selected row filled, black on amber) */
         cv_rect(0, y - 1, 240, 17, C_AMB);
     cv_text(14, y, &FONT_S, tag, sel ? C_BLACK : C_GRAY);
