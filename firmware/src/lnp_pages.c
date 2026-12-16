@@ -792,19 +792,13 @@ UI_SMALL static void lnp_graph_name(void) /* the name, its character under edit 
 }
 UI_SMALL static void lnp_graph_midi(void) /* GLO > MIDI OPTIONS (4/8): what each does */
 {
-    int32_t row;
-    static const char *const L[4] = {"PC n ON PEDAL CH: SONG n+1", "OUT: THE KEYS, OR SEQ TOO", "BEND: PITCH BEND RANGE",
-                                     "DRMAP: THE DRUMS' NOTES"};
-    for (row = 0; row < 4; row++)
-        cv_text(14, 4 + row * 18, &FONT_S, L[row], !row && (lnp_mpc_off || !lnp_mch) ? C_DIM : C_HI);
-    return;
+    lnp_glo_draw(GR_LMIDI);                              /* (2.0: its lines in lnp_glo_help, one by knob) */
 }
 UI_SMALL static void lnp_graph_ped(void) /* 8: the pedal's map, every action */
 {
     int32_t row;
-    if (!lnp_mch) {
-        cv_text(14, 22, &FONT_S, "PEDAL CH OFF", C_DIM);
-        cv_text(14, 40, &FONT_S, "SET IT IN GLO 4" LNP_GLO_OF, C_DIM);
+    if (!lnp_mch) {                                      /* (PEDAL CH OFF: lnp_glo_help) */
+        lnp_glo_draw(GR_LPED);
         return;
     }
     for (row = 0; row < (int)LNP_PA; row++) {            /* (the lists' rule: the picked one a bar) */
@@ -1007,15 +1001,7 @@ UI_SMALL static void lnp_graph_vel(void)
         px = x, py = y;
     }
     cv_text(152, 4, &FONT_S, lnp_vel_name(vel_ed), C_HI);   /* (1.2, Jim: the engine this curve is for, on top) */
-    cv_text(152, 24, &FONT_S, "PLAYED", C_GRAY);
-    cv_text(152, 38, &FONT_S, "-> GIVEN", C_GRAY);
-#if BOARD_SMK37
-    cv_text(152, 60, &FONT_S, "KEYS, PADS", C_DIM);
-    cv_text(152, 74, &FONT_S, "AND MIDI IN", C_DIM);
-#else
-    cv_text(152, 60, &FONT_S, "MIDI IN", C_DIM);
-    cv_text(152, 74, &FONT_S, "(KEYS: 100)", C_DIM);
-#endif
+    lnp_glo_draw(GR_LVEL);                               /* (PLAYED -> GIVEN, what it acts on: lnp_glo_help) */
 }
 UI_SMALL static void lnp_graph(uint32_t g)
 {
@@ -1035,29 +1021,10 @@ UI_SMALL static void lnp_graph(uint32_t g)
     case GR_LLIB: lnp_graph_lib(); break;
     case GR_LNAME: lnp_graph_name(); break;
     case GR_LMIDI: lnp_graph_midi(); break;
-    case GR_LPLAY:                                       /* (v0.3) */
-        cv_text(14, 4, &FONT_S, "QUANT: A PART OR A SONG", C_HI);
-        cv_text(14, 22, &FONT_S, "ASKED FOR COMES ON THE BAR", C_HI);
-        cv_text(14, 44, &FONT_S, "COUNT IN: A BAR OF CLICKS", C_GRAY);
-        cv_text(14, 62, &FONT_S, "BEFORE PLAY", C_GRAY);
-
-        break;
+    case GR_LPLAY:                                       /* (v0.3; 2.0: their lines in lnp_glo_help) */
     case GR_LSETUP:                                      /* (1.0: no menu behind it) KNOB 4's actions */
-        cv_text(14, 4, &FONT_S, lnp_bw("KNOB 4, SAVE: CALIB, RESET"), C_HI);
-        cv_text(14, 26, &FONT_S, "CALIB: TEACH THE CONTROLS", C_GRAY);
-        cv_text(14, 44, &FONT_S, "LIGHTS, AUDIO: NEXT PAGE", C_GRAY);
-        cv_text(14, 62, &FONT_S, "KNOBS: THE REMOTE'S (ABS, REL)", C_DIM);
-        cv_text(14, 80, &FONT_S, "\1NAMES: SONGS OR BANKS", C_DIM);   /* (1.1, Jim; as it is) */
-        cv_text(14, 98, &FONT_S, "TIPS: STAGE  RESET: FACTORY", C_DIM);   /* (1.1: VELO its own page) */
-        break;
+    case GR_LSET2: lnp_glo_draw(g); break;               /* (1.0, Jim 2026-12-09) what the menu had that matters */
     case GR_LVEL: lnp_graph_vel(); break;               /* (1.1, Jim) GLO > VELO */
-    case GR_LSET2:                                       /* (1.0, Jim 2026-12-09) what the menu had that matters */
-        cv_text(14, 4, &FONT_S, "LIGHTS: THE BUTTONS' LEDS", C_GRAY);
-        cv_text(14, 22, &FONT_S, "OUTPUT: STEREO OR MONO", C_GRAY);
-        cv_text(14, 40, &FONT_S, "LOWCUT: LESS LOW END", C_GRAY);
-        cv_text(14, 58, &FONT_S, "USB: THE MIX OR", C_GRAY);
-        cv_text(14, 76, &FONT_S, "EACH TRACK (FULL)", C_GRAY);
-        break;
     case GR_LPED: lnp_graph_ped(); break;
     case GR_LRMT: lnp_graph_rmt(); break;
     case GR_LINFO: lnp_graph_info(); break;
@@ -2163,10 +2130,12 @@ UI_SMALL static void lnp_graph_info(void)
     lnp_bl_draw();                                       /* (0.9.1: the battery log, in place of the credits) */
     return;
 #endif
-    cv_text(14, 40, &FONT_S, "BY JIMMHY ARAYA", C_HI);
-    cv_text(14, 62, &FONT_S, "THANKS TO FELUCCA, SLOOP", C_GRAY);
-    cv_text(14, 80, &FONT_S, "AND SNOOP37", C_GRAY);
-    if (LNP_TESTERS[0])
+    for (i = 0; i < 3u; i++) {                           /* (2.0: the credits in lnp_glo_help, a port's INFO too) */
+        lnp_gh_t h;
+        const char *c = lnp_glo_help(GR_LINFO, i, &h);
+        cv_text(h.x, h.y, &FONT_S, c, pal[h.tone]);
+    }
+    if (LNP_TESTERS[0])                                  /* (lnp_glo_help's 4th: "TESTERS: ..." in one) */
         cv_text(cv_text(14, 98, &FONT_S, "TESTERS:", C_DIM) + 8, 98, &FONT_S, LNP_TESTERS, C_GRAY);
 }
 #if BOARD_SMK37

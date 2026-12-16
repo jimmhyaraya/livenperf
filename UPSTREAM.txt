@@ -518,6 +518,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   midi_uart.c um_byte: one SysEx counted, the controller's HELLO F0 7D 4C 50 07 01 .. F7 (lnp_um_hello; every other
   SysEx still dropped), so a unit fed only by TRS hears it; ui_input.c remote_poll's LNP_RMT_ON() (lnp_seq.h) is on
   while a controller is heard, REMOTE off too.
+- (2.0, the VIBE's GLO, Jim 2026-12-16) ui_draw.c draw_column: LNP_COL_HOOK(c, label, val, unit, vc) first, only
+  where a port defines it (it reads each column as drawn); none by default, the FM-1's and the SMK's builds the same
+  preprocessed source.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

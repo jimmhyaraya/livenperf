@@ -253,9 +253,8 @@ UI_SMALL static void lnp_rmt_poll(void)
 UI_SMALL static void lnp_graph_rmt(void)
 {
     uint32_t i, top = lnp_rsel >= 7u ? lnp_rsel - 6u : 0u;
-    if (!lnp_cch) {
-        cv_text(14, 22, &FONT_S, "REMOTE OFF", C_DIM);
-        cv_text(14, 40, &FONT_S, "CTRL CHANNEL: GLO 4" LNP_GLO_OF, C_DIM);
+    if (!lnp_cch) {                                      /* (REMOTE OFF: lnp_glo_help) */
+        lnp_glo_draw(GR_LRMT);
         return;
     }
     for (i = top; i < top + 7u && i < LNP_RC; i++) {     /* (the lists' rule, Jim 2026-12-05: the picked row a bar, */
@@ -347,8 +346,7 @@ UI_SMALL static void lnp_graph_mch(void)
         lnp_ch_lbl(b, e[i]);
         cv_text(130, 4 + (int32_t)i * 17, &FONT_S, b, e[i] ? C_HI : C_DIM);
     }
-    cv_text(14, 62, &FONT_S, "KEYS PLAY THE TRACK IN USE", C_GRAY);
-    cv_text(14, 80, &FONT_S, lnp_multi ? "MULTI: TRACK CH, GLO 6" LNP_GLO_OF : "ALL OTHER CHANNELS: IGNORED", C_DIM);
+    lnp_glo_draw(GR_LMCH);                               /* (what PLAY, MULTI come to: lnp_glo_help) */
 }
 UI_SMALL static void lnp_cols_mch(void)
 {
@@ -386,21 +384,7 @@ UI_SMALL static void lnp_knob_mch(uint32_t slot, int32_t steps)
 static const char *const LNP_TCH_L[4] = {"T1", "T2", "T3", "DR"};
 UI_SMALL static void lnp_graph_tch(void)
 {
-    uint32_t i, x = 4u;
-    char b[28];
-    for (i = 4u; i--;)                                   /* (the first track on PLAY's, CTRL's or PEDAL's channel) */
-        if (song.g[i < 3u ? G_CH1 + i : G_DRCH] && LNP_CH_FREE((uint32_t)song.g[i < 3u ? G_CH1 + i : G_DRCH] - 1u))
-            x = i;
-    cv_text(14, 4, &FONT_S, lnp_multi ? "MULTI ON: EACH TRACK ALSO" : "MULTI OFF: KEYS ON PLAY ONLY", C_HI);
-    cv_text(14, 22, &FONT_S, lnp_multi ? "PLAYS FROM ITS CHANNEL" : "(MULTI: GLO 4" LNP_GLO_OF ")", C_GRAY);
-    cv_text(14, 44, &FONT_S, "MIDI OUT: EACH TRACK'S CH", C_GRAY);
-    if (x < 4u) {                                        /* (UX Expert: said plainly, not an error; out still on it) */
-        uint32_t c = (uint32_t)song.g[x < 3u ? G_CH1 + x : G_DRCH];
-        str_cpy(b, LNP_TCH_L[x], sizeof b);
-        str_cpy(b + 2, c == lnp_pch ? " = PLAY CH: NO OWN INPUT" : c == lnp_cch ? " = CTRL CH: NO OWN INPUT" :
-                       " = PEDAL CH: NO OWN INPUT", sizeof b - 2u);
-        cv_text(14, 66, &FONT_S, b, C_DIM);
-    }
+    lnp_glo_draw(GR_LTCH);                               /* (MULTI, MIDI OUT, a track on a taken channel: lnp_glo_help) */
 }
 UI_SMALL static void lnp_cols_tch(void)
 {
@@ -430,3 +414,114 @@ UI_SMALL static void lnp_knob_tch(uint32_t slot, int32_t steps)   /* (a setting 
     song.g[gi] = (int16_t)c;
 }
 
+/* (2.0, Jim 2026-12-16: the VIBE's GLO, a phrase by each knob, the same words on every board) GLO's help lines, as the
+ * FM-1 has drawn them since 1.1: the text, where (x, y), pal[] tone (1 DIM, 2 GRAY, 4 HI; 0x80: the SMK-37's button
+ * names, lnp_bw), the knob it speaks of (0xFF: the page). A NULL text: said by the state, below */
+typedef struct {
+    const char *s;
+    uint8_t x, y, tone, knob;
+} lnp_ghl_t;
+#define LNP_GH_BW 0x80u
+static const lnp_ghl_t LNP_GH_PLAY[] = {{"QUANT: A PART OR A SONG", 14, 4, 4, 0},
+                                        {"ASKED FOR COMES ON THE BAR", 14, 22, 4, 0},
+                                        {"COUNT IN: A BAR OF CLICKS", 14, 44, 2, 1},
+                                        {"BEFORE PLAY", 14, 62, 2, 1}};
+static const lnp_ghl_t LNP_GH_VEL[] = {{"PLAYED", 152, 24, 2, 0xFF},
+                                       {"-> GIVEN", 152, 38, 2, 0xFF},
+#if BOARD_SMK37
+                                       {"KEYS, PADS", 152, 60, 1, 0xFF},
+                                       {"AND MIDI IN", 152, 74, 1, 0xFF}};
+#else
+                                       {"MIDI IN", 152, 60, 1, 0xFF},
+                                       {"(KEYS: 100)", 152, 74, 1, 0xFF}};
+#endif
+static const lnp_ghl_t LNP_GH_MCH[] = {{"KEYS PLAY THE TRACK IN USE", 14, 62, 2, 0}, {0, 14, 80, 1, 3}};
+static const lnp_ghl_t LNP_GH_MIDI[] = {{"PC n ON PEDAL CH: SONG n+1", 14, 4, 4, 0},   /* (DIM: PC off, or no PEDAL CH) */
+                                        {"OUT: THE KEYS, OR SEQ TOO", 14, 22, 4, 1},
+                                        {"BEND: PITCH BEND RANGE", 14, 40, 4, 2},
+                                        {"DRMAP: THE DRUMS' NOTES", 14, 58, 4, 3}};
+static const lnp_ghl_t LNP_GH_TCH[] = {{0, 14, 4, 4, 0xFF}, {0, 14, 22, 2, 0xFF},
+                                       {"MIDI OUT: EACH TRACK'S CH", 14, 44, 2, 0xFF}, {0, 14, 66, 1, 0xFF}};
+static const lnp_ghl_t LNP_GH_PED[] = {{"PEDAL CH OFF", 14, 22, 1, 0xFF}, {"SET IT IN GLO 4" LNP_GLO_OF, 14, 40, 1, 0xFF}};
+static const lnp_ghl_t LNP_GH_RMT[] = {{"REMOTE OFF", 14, 22, 1, 0xFF},
+                                       {"CTRL CHANNEL: GLO 4" LNP_GLO_OF, 14, 40, 1, 0xFF}};
+static const lnp_ghl_t LNP_GH_INFO[] = {{"BY JIMMHY ARAYA", 14, 40, 4, 0xFF},   /* (the credits; then the testers) */
+                                        {"THANKS TO FELUCCA, SLOOP", 14, 62, 2, 0xFF},
+                                        {"AND SNOOP37", 14, 80, 2, 0xFF},
+                                        {0, 14, 98, 2, 0xFF}};
+static const lnp_ghl_t LNP_GH_SETUP[] = {{"KNOB 4, SAVE: CALIB, RESET", 14, 4, 4 | LNP_GH_BW, 3},
+                                         {"CALIB: TEACH THE CONTROLS", 14, 26, 2, 3},
+                                         {"LIGHTS, AUDIO: NEXT PAGE", 14, 44, 2, 0xFF},
+                                         {"KNOBS: THE REMOTE'S (ABS, REL)", 14, 62, 1, 0},
+                                         {"\1NAMES: SONGS OR BANKS", 14, 80, 1, 1},   /* (1.1, Jim; as it is) */
+                                         {"TIPS: STAGE  RESET: FACTORY", 14, 98, 1, 2}};   /* (1.1: VELO its own page) */
+static const lnp_ghl_t LNP_GH_SET2[] = {{"LIGHTS: THE BUTTONS' LEDS", 14, 4, 2, 0},
+                                        {"OUTPUT: STEREO OR MONO", 14, 22, 2, 1},
+                                        {"LOWCUT: LESS LOW END", 14, 40, 2, 2},
+                                        {"USB: THE MIX OR", 14, 58, 2, 3},
+                                        {"EACH TRACK (FULL)", 14, 76, 2, 3}};
+#define LNP_GH_N(t) (uint32_t)(sizeof(t) / sizeof((t)[0]))
+UI_SMALL static uint32_t lnp_tch_taken(void)            /* the first track on PLAY's, CTRL's or PEDAL's channel (4: none) */
+{
+    uint32_t i, x = 4u;
+    for (i = 4u; i--;)
+        if (song.g[i < 3u ? G_CH1 + i : G_DRCH] && LNP_CH_FREE((uint32_t)song.g[i < 3u ? G_CH1 + i : G_DRCH] - 1u))
+            x = i;
+    return x;
+}
+UI_SMALL static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m)
+{
+    static char b[28];
+    const lnp_ghl_t *t;
+    const char *s;
+    uint32_t n, tone;
+    switch (g) {
+    case GR_LPLAY: t = LNP_GH_PLAY, n = LNP_GH_N(LNP_GH_PLAY); break;
+    case GR_LVEL: t = LNP_GH_VEL, n = LNP_GH_N(LNP_GH_VEL); break;
+    case GR_LMCH: t = LNP_GH_MCH, n = LNP_GH_N(LNP_GH_MCH); break;
+    case GR_LMIDI: t = LNP_GH_MIDI, n = LNP_GH_N(LNP_GH_MIDI); break;
+    case GR_LTCH: t = LNP_GH_TCH, n = LNP_GH_N(LNP_GH_TCH) - (lnp_tch_taken() > 3u); break;
+    case GR_LPED: t = LNP_GH_PED, n = lnp_mch ? 0u : LNP_GH_N(LNP_GH_PED); break;   /* (its list when on) */
+    case GR_LRMT: t = LNP_GH_RMT, n = lnp_cch ? 0u : LNP_GH_N(LNP_GH_RMT); break;
+    case GR_LINFO: t = LNP_GH_INFO, n = LNP_GH_N(LNP_GH_INFO) - !LNP_TESTERS[0]; break;
+    case GR_LSETUP: t = LNP_GH_SETUP, n = LNP_GH_N(LNP_GH_SETUP); break;
+    case GR_LSET2: t = LNP_GH_SET2, n = LNP_GH_N(LNP_GH_SET2); break;
+    default: return 0;
+    }
+    if (k >= n)
+        return 0;
+    t += k, s = t->s, tone = t->tone;
+    if (g == GR_LMIDI && !k && (lnp_mpc_off || !lnp_mch))
+        tone = 1u;
+    if (g == GR_LMCH && k == 1u)
+        s = lnp_multi ? "MULTI: TRACK CH, GLO 6" LNP_GLO_OF : "ALL OTHER CHANNELS: IGNORED";
+    if (g == GR_LTCH && k == 0u)
+        s = lnp_multi ? "MULTI ON: EACH TRACK ALSO" : "MULTI OFF: KEYS ON PLAY ONLY";
+    if (g == GR_LTCH && k == 1u)
+        s = lnp_multi ? "PLAYS FROM ITS CHANNEL" : "(MULTI: GLO 4" LNP_GLO_OF ")";
+    if (g == GR_LTCH && k == 3u) {                       /* (UX Expert: said plainly, not an error; out still on it) */
+        uint32_t x = lnp_tch_taken(), c = (uint32_t)song.g[x < 3u ? G_CH1 + x : G_DRCH];
+        str_cpy(b, LNP_TCH_L[x], sizeof b);
+        str_cpy(b + 2, c == lnp_pch ? " = PLAY CH: NO OWN INPUT" : c == lnp_cch ? " = CTRL CH: NO OWN INPUT" :
+                       " = PEDAL CH: NO OWN INPUT", sizeof b - 2u);
+        s = b;
+    }
+    if (g == GR_LINFO && k == 3u) {                      /* (the FM-1 draws "TESTERS:" DIM, the names GRAY) */
+        str_cpy(b, "TESTERS: ", sizeof b);
+        str_cpy(b + 9, LNP_TESTERS, sizeof b - 9u);
+        s = b;
+    }
+    if (tone & LNP_GH_BW)
+        s = lnp_bw(s), tone &= ~LNP_GH_BW;
+    if (m)
+        m->x = t->x, m->y = t->y, m->tone = (uint8_t)tone, m->knob = t->knob;
+    return s;
+}
+UI_SMALL static void lnp_glo_draw(uint32_t g)            /* the FM-1's, the SMK-37's: every line where it has been */
+{
+    lnp_gh_t m;
+    const char *s;
+    uint32_t k;
+    for (k = 0; (s = lnp_glo_help(g, k, &m)) != 0; k++)
+        cv_text(m.x, m.y, &FONT_S, s, pal[m.tone]);
+}
