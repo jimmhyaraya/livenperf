@@ -503,7 +503,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   printed where the roles are now.
 - (1.4.3, DevOps 2026-12-16: requests unanswered 2 s on the Pro and the Elite) STATS' new counters: editor.c ed_send
   counts a reply ota_wire_send dropped (lnp_sx_drops); felucca.c fl_erase4k_quiet counts every erase and the longest
-  (lnp_er_n, lnp_er_max, us: fm1_ms stands still while the IRQs are off). Read only.
+  (lnp_er_n, lnp_er_max, us: fm1_ms stands still while the IRQs are off); usb.c usb_sysex_byte: the frames handed to
+  the main loop and those lost because the one before still waited (lnp_sx_in, lnp_sx_lost); ed_send the replies
+  queued whole (lnp_sx_out). Read only.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

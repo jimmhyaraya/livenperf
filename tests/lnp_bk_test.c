@@ -455,6 +455,20 @@ int main(void)
             CHECK(lnp_loop_max == 1500u && lnp_loop_slow == s0 + 1u && lnp_loop_slow_at == fm1_ms,
                   "STATS: a turn of 1.5 s, counted once (%u)", (unsigned)lnp_loop_max);
         }
+        {   /* (1.4.3) two requests before the main loop takes the first: the second lost, counted (DevOps: INFO
+             * unanswered now and then on the SMK) */
+            static const uint8_t F[] = {0xF0, ED_HDR0, ED_HDR1, ED_HDR2, LNP_ED_STATS, 0xF7, 0};
+            uint32_t in0 = lnp_sx_in, lost0 = lnp_sx_lost, out0 = lnp_sx_out, k, j;
+            for (k = 0; k < 2u; k++)
+                for (j = 0; j < 6u; j += 3u)
+                    midi_in_event(4u | (j ? 3u : 0u) | (uint32_t)F[j] << 8 | (uint32_t)F[j + 1] << 16 |
+                                  (uint32_t)F[j + 2] << 24);
+            ed_service();
+            rx_take();
+            CHECK(lnp_sx_in == in0 + 1u && lnp_sx_lost == lost0 + 1u && lnp_sx_out == out0 + 1u,
+                  "STATS: two requests at once, the second lost and counted (in %u lost %u out %u)",
+                  (unsigned)(lnp_sx_in - in0), (unsigned)(lnp_sx_lost - lost0), (unsigned)(lnp_sx_out - out0));
+        }
         {   /* a flash part fm1_flash_id.h does not know (DevOps P2): said at power-on and on a save of the set */
             uint8_t ok0 = flash_ok, sh = lnp_show;
             flash_ok = 0, lnp_show = 0;

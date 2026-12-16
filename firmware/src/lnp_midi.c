@@ -234,7 +234,7 @@ static void lnp_vel_poll(void);
 /* (1.4.3, DevOps 2026-12-16: the Pro and the Elite left a request unanswered 2 s, now and then, the Elite at rest every
  * ~3 min; the FM-1 never) STATS: the main loop's longest turn (between two lnp_poll), the turns of 1 s or more and the
  * uptime of the last; the editor's replies dropped (editor.c ed_send: USB's ring full 200 ms) */
-static uint32_t lnp_loop_t, lnp_loop_max, lnp_loop_slow, lnp_loop_slow_at, lnp_sx_drops;
+static uint32_t lnp_loop_t, lnp_loop_max, lnp_loop_slow, lnp_loop_slow_at, lnp_sx_drops, lnp_sx_out;
 static uint8_t lnp_loop_on;                              /* (the first turn: no gap yet) */
 UI_SMALL static void lnp_poll(void)
 {
