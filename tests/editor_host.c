@@ -163,14 +163,15 @@ static void rx_take(void)
 /* a frame of n bytes (between F0 and F7) straight into the frame buffer, as usb.c leaves it: ed_service */
 static void ed_inject(const uint8_t *f, uint32_t n)
 {
-    if (n > sizeof sx_frame) n = sizeof sx_frame;
-    memcpy(sx_frame, f, n);
-    sx_frame_len = n;
-    sx_ready = 1;
+    sx_fr = sx_fw;
+    if (n > sizeof sx_frames[0]) n = sizeof sx_frames[0];
+    memcpy(sx_frames[sx_fw & 1u], f, n);
+    sx_frame_len[sx_fw & 1u] = n;
+    sx_fw++;
     rx_n = 0;
     ed_service();
     rx_take();
-    sx_ready = 0;                                      /* (ota_service would take one that is not the editor's) */
+    sx_fr = sx_fw;                                     /* (ota_service would take one that is not the editor's) */
 }
 /* the same through USB-MIDI packets (usb.c midi_in_event / sysex_byte) */
 static void usb_sysex(const uint8_t *f, uint32_t n)
@@ -188,7 +189,7 @@ static void usb_sysex(const uint8_t *f, uint32_t n)
     rx_n = 0;
     ed_service();
     rx_take();
-    sx_ready = 0;
+    sx_fr = sx_fw;
 }
 static int32_t audio_peak;
 static uint32_t audio_bad;

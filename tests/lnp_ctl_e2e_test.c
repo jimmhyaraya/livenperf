@@ -108,7 +108,7 @@ static void in_sysex(const uint8_t *b, uint32_t n)       /* F0 .. F7 into usb.c,
         midi_in_event(cin | (uint32_t)b[i] << 8 | (k > 1u ? (uint32_t)b[i + 1] << 16 : 0u) | (k > 2u ? (uint32_t)b[i + 2] << 24 : 0u));
     }
     ed_service();
-    sx_ready = 0;
+    sx_fr = sx_fw;
     up_sx++;
 }
 static void to_receiver(const uint8_t *b, uint32_t n)
