@@ -6,14 +6,15 @@
  * the FM-1's: not shown here. The knobs' labels and values are the ones the core draws (draw_column, LNP_COL_HOOK);
  * until the core has that hook nothing is captured, and GLO stays the FM-1 picture. */
 
-static struct { char lb[10], val[14], un[6]; uint8_t ok; } vg_col[4];   /* the columns as the core last drew them */
-static void v_col_hook(unsigned int c, const char *lb, const char *val, const char *un)
+/* (vg_col, the columns as the core last drew them: declared in v_page.c) */
+static void v_col_hook(unsigned int c, const char *lb, const char *val, const char *un, unsigned int vc)
 {
     if (c >= 4u)
         return;
     str_cpy(vg_col[c].lb, lb ? lb : "", sizeof vg_col[c].lb);
     str_cpy(vg_col[c].val, val ? val : "", sizeof vg_col[c].val);
     str_cpy(vg_col[c].un, un ? un : "", sizeof vg_col[c].un);
+    vg_col[c].vc = (uint16_t)vc;
     vg_col[c].ok = 1;
 }
 static uint8_t vg_isel;                  /* the INDEX open; its row */
@@ -107,6 +108,11 @@ static void vg_knobs(void)                         /* the four values as the cor
         str_cpy(v, vg_col[c].val, sizeof v);
         if (vg_col[c].un[0] && str_len(v) + str_len(vg_col[c].un) < sizeof v)
             str_cpy(v + str_len(v), vg_col[c].un, sizeof v - str_len(v));
+        {
+            uint32_t i;                            /* (the FM-1's small names, "kick": capitals here) */
+            for (i = 0; vd_on() && v[i]; i++)
+                v[i] = (char)(v[i] >= 'a' && v[i] <= 'z' ? v[i] - 32 : v[i]);
+        }
         vn_knob4(VS_CX[c], hid ? "" : vg_col[c].lb, hid ? "" : v, VS_TCOL[c], vg_col[c].ok && !hid, c == 3);
     }
 }
@@ -220,9 +226,11 @@ static void vg_rows(void)
         if (vg_col[c].un[0] && str_len(v) + str_len(vg_col[c].un) < sizeof v)
             str_cpy(v + str_len(v), vg_col[c].un, sizeof v - str_len(v));
         vg_rect(4, y + 4, 4, 28, VS_TCOL[c]);
+        if (str_eq(vg_col[c].lb, "COLOR") && !str_eq(vg_col[c].val, "--"))   /* (the colour it names, UX) */
+            vg_rect(470 - vg_text_width(v, VG_BIG) - 22, y + 8, 14, 20, vs_565(vg_col[c].vc));
         {
             char h[96];
-            int vw = vg_text(v, 470, y + 2, VG_BIG, VS_HI, VG_RIGHT);
+            int vw = vg_text(v, 470, y + 2, VG_BIG, str_eq(vg_col[c].lb, "COLOR") && !str_eq(vg_col[c].val, "--") ? vs_565(vg_col[c].vc) : VS_HI, VG_RIGHT);
             if (vg_help(cur_page()->graph, (uint32_t)c, h, sizeof h)) {
                 int room = 470 - vw - 16 - 16;
                 while (str_len(h) > 3u && vg_text_width(h, VG_SMALL) > room)   /* (too long: cut, with "..") */
