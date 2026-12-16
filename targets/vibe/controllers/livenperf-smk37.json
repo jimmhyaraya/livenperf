@@ -1,0 +1,178 @@
+{
+  "format": 1,
+  "name": "LIVEnPERF SMK-37 (controller mode)",
+  "match": [
+    "LIVEnPERF SMK",
+    "Felucca"
+  ],
+  "knobs": "rel2c",
+  "pads": {
+    "channel": 10,
+    "note": 36,
+    "rows": "top-down"
+  },
+  "map": [
+    {
+      "cc": 20,
+      "channel": 16,
+      "to": "volume"
+    },
+    {
+      "cc": 21,
+      "channel": 16,
+      "to": "encoder",
+      "id": "A",
+      "knobs": "rel2c"
+    },
+    {
+      "cc": 22,
+      "channel": 16,
+      "to": "encoder",
+      "id": "B",
+      "knobs": "rel2c"
+    },
+    {
+      "cc": 23,
+      "channel": 16,
+      "to": "encoder",
+      "id": "DATA",
+      "knobs": "rel2c"
+    },
+    {
+      "cc": 24,
+      "channel": 16,
+      "to": "encoder",
+      "id": "1",
+      "knobs": "rel2c"
+    },
+    {
+      "cc": 25,
+      "channel": 16,
+      "to": "encoder",
+      "id": "2",
+      "knobs": "rel2c"
+    },
+    {
+      "cc": 26,
+      "channel": 16,
+      "to": "encoder",
+      "id": "3",
+      "knobs": "rel2c"
+    },
+    {
+      "cc": 27,
+      "channel": 16,
+      "to": "encoder",
+      "id": "4",
+      "knobs": "rel2c"
+    },
+    {
+      "note": 0,
+      "channel": 16,
+      "to": "button",
+      "id": "SHIFT"
+    },
+    {
+      "note": 1,
+      "channel": 16,
+      "to": "button",
+      "id": "MENU"
+    },
+    {
+      "note": 2,
+      "channel": 16,
+      "to": "button",
+      "id": "LEFT"
+    },
+    {
+      "note": 3,
+      "channel": 16,
+      "to": "button",
+      "id": "RIGHT"
+    },
+    {
+      "note": 4,
+      "channel": 16,
+      "to": "button",
+      "id": "OCT_DOWN"
+    },
+    {
+      "note": 5,
+      "channel": 16,
+      "to": "button",
+      "id": "OCT_UP"
+    },
+    {
+      "note": 6,
+      "channel": 16,
+      "to": "button",
+      "id": "K4"
+    },
+    {
+      "note": 7,
+      "channel": 16,
+      "to": "button",
+      "id": "K3"
+    },
+    {
+      "note": 8,
+      "channel": 16,
+      "to": "button",
+      "id": "K1"
+    },
+    {
+      "note": 9,
+      "channel": 16,
+      "to": "button",
+      "id": "K2"
+    },
+    {
+      "note": 10,
+      "channel": 16,
+      "to": "button",
+      "id": "F1"
+    },
+    {
+      "note": 11,
+      "channel": 16,
+      "to": "button",
+      "id": "F2"
+    },
+    {
+      "note": 12,
+      "channel": 16,
+      "to": "button",
+      "id": "RETURN"
+    },
+    {
+      "note": 13,
+      "channel": 16,
+      "to": "button",
+      "id": "ENTER"
+    },
+    {
+      "note": 14,
+      "channel": 16,
+      "to": "button",
+      "id": "K5"
+    },
+    {
+      "note": 15,
+      "channel": 16,
+      "to": "button",
+      "id": "K6"
+    },
+    {
+      "note": 16,
+      "channel": 16,
+      "to": "button",
+      "id": "PLAY"
+    },
+    {
+      "note": 17,
+      "channel": 16,
+      "to": "button",
+      "id": "REC"
+    }
+  ]
+}
