@@ -177,6 +177,13 @@ static uint8_t lnp_fad[12];
 #define LNP_FD_N 15u                             /* the faders' destinations (lnp_smk.c LNP_FD_*) */
 #define LNP_FD_CODE(f, i) ((uint32_t)(f)[i] & 31u)
 #define LNP_FD_ARG(f, i) ((uint32_t)(f)[i] >> 5 | (((uint32_t)(f)[8u + (i) / 2u] >> (4u * ((i) & 1u))) & 15u) << 3)
+/* code <-> destination (lnp_smk.c LNP_FD_*: 0 OFF 1 LEVEL 2..6 FILTER SPACE DUST PUNCH MASTER 7 REV 8 DLY 9..12 KNOB 1-4
+ * 13 SOUND PARAM 14 CC), t the track (SEL T1 T2 T3 DR) where it has one; the web editor's format.js the same.
+ * (1.4.3, QA VB-06: codes 2..6 were read one down, a FILTER fader drove LEVEL, MASTER and PUNCH unreachable) */
+#define LNP_FD_DEST(c) ((c) >= 27u ? 13u : (c) >= 22u ? 8u : (c) >= 17u ? 7u : (c) >= 12u ? 1u : (c) == 11u ? 14u \
+                        : (c) >= 7u ? (c) + 2u : (c) == 1u ? 0u : (c))
+#define LNP_FD_ENC(d, t) ((d) == 0u ? 1u : (d) == 1u ? 12u + (t) : (d) <= 6u ? (d) : (d) == 7u ? 17u + (t) \
+                          : (d) == 8u ? 22u + (t) : (d) <= 12u ? (d) - 2u : (d) == 13u ? 27u + (t) : 11u)
 #define LNP_FD_CPRM 27u                          /* codes 27..31: SOUND PARAM (SEL T1 T2 T3 DR), a P_* it may drive */
 #define LNP_FD_POK(id) ((id) < P_COUNT && ((id) >= P_E0 || (!TP[id].names && TP[id].max - TP[id].min >= 16 && (id) != P_SLEN && (id) != P_AT)))
 _Static_assert(P_COUNT <= 128u, "a fader's SOUND PARAM: a 7-bit argument");
@@ -584,6 +591,7 @@ static int lnp_put_hdr(uint32_t k);
 static void lnp_pv_end(int give_back);
 static void lnp_pv_keys(uint32_t kind);
 static uint8_t lnp_act, lnp_act_run, lnp_act_pg = 0xFFu, lnp_addk = 0xFFu;
+static uint32_t lnp_arm_at, lnp_arm_ob, lnp_fac_ms, lnp_fac_hold;   /* (1.4.3: lnp_pages.c lnp_armed, ERASE ALL held) */
    /* (lnp_addk: SETLIST's picker, the song SAVE adds; 0xFF NEW SONG) */   /* KNOB 4 ACTION: which, running it, on which page */
 static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps);
 static uint8_t lnp_pv_osel;                      /* SOUNDS: the track the keys played before KNOB 1 lent them another (+ 1) */

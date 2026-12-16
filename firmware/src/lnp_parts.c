@@ -377,6 +377,60 @@ UI_SMALL static int lnp_smp_subbed(uint32_t t)
 {
     return t < NPART && ((lnp_smp_sub >> t) & 1u) && trk[t].eng_req == ENGI_FM6 && !trk[t].preset;
 }
+/* (1.4.3, the coordinator on QA VB-01) a track's sound edited and not stored: a song keeps its preset or USER sound as
+ * it is (1.1), so the edit goes when the song is loaded again; SONG SAVED says so (lnp_saved_msg). The values the
+ * sound's preset (ui.c apply_preset_to) or USER record gives, compared where the song does not keep its own: not the
+ * mix, the pattern's (param_kept), the arp (a running one goes on across sounds); a scene's arp / FX: the sound's */
+UI_SMALL static int lnp_snd_edited(uint32_t t)
+{
+    static const uint8_t FX_DEF[4] = {0, 24, 28, 36};    /* (apply_preset_to's) */
+    const track_t *tr = &trk[t % NTRK];
+    int16_t v[P_COUNT];
+    uint32_t i, j, u = user_of(tr);
+    if (t >= NPART || is_drum(tr) || lnp_smp_subbed(t))
+        return 0;
+    if (u < UP_SLOTS) {
+        if (!up_used(u))
+            return 0;
+        up_cvalues(up_crec(u), v);
+    } else {
+        const engine_t *e = ENGINES[tr->eng_req % NENGINES];
+        const preset_t *pr;
+        if (!e->npresets)
+            return 0;
+        pr = &e->presets[tr->preset % e->npresets];
+        for (i = 0; i < P_E0; i++)
+            v[i] = TP[i].def;
+        for (i = 0; i < 8u; i++)
+            v[P_E0 + i] = (int16_t)pr->e[i];
+        v[P_ATK] = pr->env[0], v[P_DEC] = pr->env[1], v[P_SUS] = pr->env[2], v[P_REL] = pr->env[3];
+        v[P_ED_FLT] = pr->fenv;
+        v[P_ED_FX] = preset_trim(tr->eng_req % NENGINES, tr->preset % e->npresets);
+        v[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;
+        for (i = 0; i < 4u; i++)
+            v[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
+        preset_extras(v, pr);
+    }
+    for (i = 0; i < P_COUNT; i++) {
+        int32_t x = tr->p[i];
+        if (param_kept(i) || lnp_song_prm(i) || arp_param(i))
+            continue;
+        for (j = 0; t < 3u && j < 3u; j++)
+            if (((lnp_ovr >> (t + 3u * j)) & 1u) && LNP_OVR_P[j] == i)
+                x = lnp_keep[t][j];
+        if (x != v[i])
+            return 1;
+    }
+    return 0;
+}
+UI_SMALL static const char *lnp_saved_msg(void)          /* "SONG SAVED", or that a sound's edit is not with it */
+{
+    uint32_t t;
+    for (t = 0; t < NPART; t++)
+        if (lnp_snd_edited(t))
+            return "SAVED: SOUND NOT STORED";
+    return "SONG SAVED";
+}
 /* track t's sound -> d (the mute is the scene's: d keeps its own, 0 when d was empty) */
 UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
 {

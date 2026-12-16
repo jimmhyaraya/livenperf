@@ -1574,6 +1574,8 @@ static void arp_remove(track_t *t, uint32_t note)
             held_dt[trk_index(t)][k] = held_dt[trk_index(t)][i];
             t->held[k++] = t->held[i];
         }
+    if (!t->arp_phys)                               /* (LIVEnPERF 1.4.3, QA QF-07: no key down and nothing holding: */
+        k = 0;                                      /* what a LATCH / HOLD let go with a key down kept, gone too) */
     t->nheld = (uint8_t)k;
 }
 
@@ -3040,6 +3042,18 @@ static inline void midi_sel_set(uint32_t ch, uint32_t note, uint32_t v)
     uint32_t sh = 4u * (note & 1u);
     *b = (uint8_t)((*b & ~(15u << sh)) | ((v & 15u) << sh));
 }
+/* (LIVEnPERF 1.4.3, QA QF-09) the same note on again on a channel, another track selected since: the first track's
+ * ends now (the one note-off the map keeps goes to the second; the first would sound for ever) */
+static void midi_sel_again(uint32_t ch, uint32_t note)
+{
+    uint32_t w = midi_sel_get(ch, note);
+    track_t *o;
+    if (!w || w - 1u == song.sel)
+        return;
+    o = &trk[(w - 1u) % NTRK];
+    mi_trk_held[trk_index(o) % NTRK][(note >> 5) & 3u] &= ~(1u << (note & 31u));
+    input_off(o, note & 127u);
+}
 static track_t *midi_route(uint32_t ch, uint32_t note, int on)
 {
     track_t *t = midi_own(ch);
@@ -3050,7 +3064,7 @@ static track_t *midi_route(uint32_t ch, uint32_t note, int on)
                                                        * that channel started on the selected track, before) */
     t = TSEL;
     if (on)
-        midi_sel_set(ch, note, song.sel + 1u);
+        midi_sel_again(ch, note), midi_sel_set(ch, note, song.sel + 1u);
     else if (midi_sel_get(ch, note)) {
         t = &trk[(midi_sel_get(ch, note) - 1u) % NTRK];
         midi_sel_set(ch, note, 0);
@@ -3518,6 +3532,12 @@ static void events_block(uint32_t n)
             } else {
                 trk_all_off(t);
             }
+            if ((arp_keep_req >> i) & 1u) {           /* (LIVEnPERF 1.4.3, QA QF-08: the arp kept, the keys only the */
+                uint32_t n;                           /* pedal held leave it, as the pedal's let-go would have done) */
+                for (n = 0; n < 128u; n++)
+                    if ((sus_wait[i][n >> 5] >> (n & 31u)) & 1u)
+                        arp_remove(t, n);
+            }
             live_held[i][0] = live_held[i][1] = live_held[i][2] = live_held[i][3] = 0;   /* (2.8.3: all of it ended) */
             mi_trk_held[i][0] = mi_trk_held[i][1] = mi_trk_held[i][2] = mi_trk_held[i][3] = 0;
             sus_wait[i][0] = sus_wait[i][1] = sus_wait[i][2] = sus_wait[i][3] = 0;   /* (what the pedal held: gone too, */
@@ -3603,6 +3623,7 @@ static void events_block(uint32_t n)
             if (st != 0x90u && st != 0x80u)
                 continue;
             if (st == 0x90u && d2) {
+                midi_sel_again(ch, d1);               /* (LIVEnPERF 1.4.3, QA QF-09) */
                 midi_sel_set(ch, d1, song.sel + 1u);
                 t = TSEL;
             } else {                                  /* the note-off: the track its note-on went to */

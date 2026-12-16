@@ -480,7 +480,7 @@ static const lnp_ghl_t LNP_GH_INFO[] = {{"BY JIMMHY ARAYA", 14, 40, 4, 0xFF},   
 static const lnp_ghl_t LNP_GH_SETUP[] = {{"KNOB 4, SAVE: CALIB, RESET", 14, 4, 4 | LNP_GH_BW, 3},
                                          {"CALIB: TEACH THE CONTROLS", 14, 26, 2, 3},
                                          {"LIGHTS, AUDIO: NEXT PAGE", 14, 44, 2, 0xFF},
-                                         {"KNOBS: THE REMOTE'S (ABS, REL)", 14, 62, 1, 0},
+                                         {"KNOBS: REMOTE ABS OR REL", 14, 62, 1, 0},   /* (1.4.3, QA E5) */
                                          {"\1NAMES: SONGS OR BANKS", 14, 80, 1, 1},   /* (1.1, Jim; as it is) */
                                          {"TIPS: STAGE  RESET: FACTORY", 14, 98, 1, 2}};   /* (1.1: VELO its own page) */
 static const lnp_ghl_t LNP_GH_SET2[] = {{"LIGHTS: THE BUTTONS' LEDS", 14, 4, 2, 0},

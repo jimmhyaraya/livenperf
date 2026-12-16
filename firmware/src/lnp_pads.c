@@ -549,6 +549,8 @@ UI_SMALL static void lnp_pads_poll(void)
 enum { LNP_FD_OFF, LNP_FD_LEVEL, LNP_FD_FILTER, LNP_FD_SPACE, LNP_FD_DUST, LNP_FD_PUNCH, LNP_FD_MASTER, LNP_FD_REV,
        LNP_FD_DLY, LNP_FD_K1, LNP_FD_K2, LNP_FD_K3, LNP_FD_K4, LNP_FD_PARAM, LNP_FD_CC };
 _Static_assert(LNP_FD_CC + 1u == LNP_FD_N, "lnp_song.c LNP_FD_N: the destinations");
+_Static_assert(LNP_FD_DEST(2u) == LNP_FD_FILTER && LNP_FD_DEST(6u) == LNP_FD_MASTER && LNP_FD_DEST(10u) == LNP_FD_K4 && LNP_FD_DEST(11u) == LNP_FD_CC &&
+               LNP_FD_DEST(17u) == LNP_FD_REV && LNP_FD_DEST(22u) == LNP_FD_DLY && LNP_FD_DEST(27u) == LNP_FD_PARAM, "lnp_song.c LNP_FD_DEST");
 static const char *const LNP_FDN[LNP_FD_N] = {"OFF", "LEVEL", "FILTER", "SPACE", "DUST", "PUNCH", "MASTER", "REV",
                                               "DLY", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4", "PARAM", "CC"};
 static const char *const LNP_FTN[NTRK + 1u] = {"SEL", "T1", "T2", "T3", "DR"};
@@ -568,9 +570,8 @@ static uint32_t lnp_fd_code(uint32_t i)
 }
 static uint32_t lnp_fd_dest(uint32_t i)
 {
-    static const uint8_t D[4] = {LNP_FD_LEVEL, LNP_FD_REV, LNP_FD_DLY, LNP_FD_PARAM};
     uint32_t c = lnp_fd_code(i);
-    return c >= 12u ? D[(c - 12u) / 5u] : c == 11u ? LNP_FD_CC : c >= 7u ? c + 2u : c - 1u;
+    return LNP_FD_DEST(c);                               /* (1.4.3, QA VB-06: 2..6 are FILTER..MASTER as stored, not one off) */
 }
 static uint32_t lnp_fd_trk(uint32_t i)                   /* 0 SEL, 1..4 T1 T2 T3 DR */
 {
@@ -592,8 +593,7 @@ static const param_desc_t *lnp_fd_pdesc(uint32_t i)
 }
 static void lnp_fd_store(uint32_t i, uint32_t d, uint32_t t, uint32_t a)
 {
-    static const uint8_t C[LNP_FD_N] = {1, 12, 2, 3, 4, 5, 6, 17, 22, 7, 8, 9, 10, 27, 11};
-    uint32_t c = C[d] + (LNP_FD_TRK(d) ? t % 5u : 0u), h = 8u + i / 2u, sh = 4u * (i & 1u);
+    uint32_t c = LNP_FD_ENC(d, LNP_FD_TRK(d) ? t % 5u : 0u), h = 8u + i / 2u, sh = 4u * (i & 1u);
     a &= 127u;
     lnp_fad[i] = (uint8_t)(c | (a & 7u) << 5);
     lnp_fad[h] = (uint8_t)((lnp_fad[h] & ~(15u << sh)) | (a >> 3) << sh);
