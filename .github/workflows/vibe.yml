@@ -35,6 +35,10 @@ jobs:
         run: VIBE_SDK=/tmp/vibe-sdk ZIG=/tmp/zig sh tools/build_vibe.sh
       - name: vibe-check
         run: node /tmp/vibe-sdk/tools/vibe-check.mjs build/vibe/livenperf.wasm | tee check.txt && grep -q '^PASSED' check.txt
+      - name: Port tests (FOCUS, rings, lights; the SMK controller bridge)
+        run: |
+          node targets/vibe/tests/io_focus.mjs build/vibe/livenperf.wasm
+          VIBE_SDK=/tmp/vibe-sdk node targets/vibe/tests/ctlh_bridge.mjs build/vibe/livenperf.wasm
       - uses: actions/upload-artifact@v4
         with:
           name: livenperf-vibe
