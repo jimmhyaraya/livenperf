@@ -102,6 +102,7 @@ static void lnp_smk_words(char *b, uint32_t cap);               /* lnp_pages.c *
 static const char *const LNP_PR[FM1_NBTN];                      /* the SMK-37's printed buttons (lnp_pages.c) */
 #endif
 static void lnp_on_say(char *m);                                /* ui.c ui_say: the SMK-37's button names (0.9) */
+static void lnp_on_page(void);                                  /* ui.c page_entered: nothing armed from before (1.4.3) */
 static const char *lnp_bw(const char *s);
 static const char *lnp_bname(uint32_t b);                       /* a hint's button names, the SMK-37's (0.9) */
 static const char *lnp_drum_hint(const page_t *pg, const char *l1);

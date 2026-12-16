@@ -1190,6 +1190,7 @@ UI_SMALL static void lnp_home_tap(void)
 {
     uint32_t lv = ui.home || lnp_stage ? 0u : lnp_level(cur_page()), n, fs = lnp_from_stg, ue = lnp_uedit, fb = lnp_fx_back;
     ui.force = 1;
+    lnp_disarm();                                        /* (1.4.3, QA QW-E2: HOME is no to a question armed) */
     lnp_uedit = 0;
     lnp_newnm = 0;
     if (lnp_urn_on()) {                                  /* (1.0: USER's NAME: HOME, as it was) */
@@ -1216,6 +1217,8 @@ UI_SMALL static void lnp_home_tap(void)
         ui_message("NOT STORED");
         return;
     }
+    if (!lnp_stage && !ui.home && !ui.menu && cur_page()->graph == GR_BROWSE)
+        lnp_bun_back();                                  /* (1.4.3, QA QW-E4: HOME out of BROWSE changes nothing) */
     vis_on = 0;
     lnp_fx_back = 0;
     if (fb && !lnp_stage && !ui.home && !ui.menu && cur_fam() == FAM_FX && PAGES[fb - 1u].fam != FAM_FX &&
@@ -1409,7 +1412,7 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
             ui_message("STOP TO SAVE");                  /* (robustness 2: a flash erase silences ~50 ms) */
         else if (lnp_put(lnp_cur, 1) == 0) {
             lnp_set_save();
-            ui_message("SONG SAVED");
+            ui_message(lnp_saved_msg());                 /* (1.4.3: a sound's edit not with it, said) */
         } else {
             ui_message("SAVE FAILED");
         }

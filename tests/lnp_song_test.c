@@ -902,6 +902,42 @@ int main(void)
         CHECK(lnp_stage, "SETLIST, HOME: STAGE");
         press(B_HOME);
         CHECK(lnp_stage && (strcmp(ui.msg, "HOLD 3 S: SHOW") == 0 || strstr(ui.msg, "HOLD 3S:SHOW")), "STAGE, HOME: the top, it stays (%s)", ui.msg);
+        {   /* (1.4.3, QA QW-E2) SETLIST's REMOVE armed, HOME, back: KNOB 4 on ENTER, one SAVE removes nothing */
+            uint32_t n0 = lnp_set.n;
+            lnp_pos = 1;
+            press(B_SAVE);
+            CHECK(!lnp_stage && cur_page()->graph == GR_LSET && n0 >= 2u, "E2: STAGE, SAVE: SETLIST (%u songs)", (unsigned)n0);
+            encs[panel.enc[EN_K4]] += 2;
+            frames(2);
+            press(B_SAVE);
+            CHECK(ui.arm && lnp_set.n == n0 && strstr(ui.msg, "REMOVE"), "E2: REMOVE, SAVE: asked (%s)", ui.msg);
+            press(B_HOME);
+            CHECK(lnp_stage && !ui.arm && (!ui.msg_t || !strstr(ui.msg, "AGAIN")), "E2: HOME: STAGE, not armed (%s)", ui.msg);
+            lnp_pos = 1;
+            press(B_SAVE);
+            CHECK(cur_page()->graph == GR_LSET && !lnp_act && !ui.arm, "E2: SETLIST again: KNOB 4 on ENTER (%u)",
+                  (unsigned)lnp_act);
+            press(B_SAVE);
+            CHECK(lnp_set.n == n0 && cur_page()->graph == GR_LSONG, "E2: one SAVE: the song entered, none removed (%u)",
+                  (unsigned)lnp_set.n);
+            /* QW-E3: SONGS' ERASE armed, HOME, back by another way: no question left in the bar */
+            go_home();
+            lnp_stage = 1;
+            press(B_SAVE);
+            encs[panel.enc[EN_SELECT]] += 1, frames(2), fm1_ms += 200;   /* (the pages' knob) */
+            CHECK(cur_page()->graph == GR_LLIB, "E3: PRESETS: SONGS (%u)", (unsigned)cur_page()->graph);
+            encs[panel.enc[EN_K4]] += 3;
+            frames(2);
+            press(B_SAVE);
+            CHECK(ui.arm && strstr(ui.msg, "ERASE"), "E3: ERASE, SAVE: asked (%s)", ui.msg);
+            press(B_HOME);
+            press(B_SAVE);
+            encs[panel.enc[EN_SELECT]] += 1, frames(2), fm1_ms += 200;   /* (the pages' knob) */
+            CHECK(cur_page()->graph == GR_LLIB && !ui.arm && (!ui.msg_t || !strstr(ui.msg, "AGAIN")),
+                  "E3: SONGS again: no old question (%s)", ui.msg);
+            go_home();
+            lnp_stage = 1;
+        }
         lnp_stage = 0;
         go_home();
         press(B_HOME);
@@ -1131,6 +1167,48 @@ int main(void)
             frames(3);
             CHECK(fl_erases + fl_progs > w && strcmp(ui.msg, "SONG SAVED") == 0, "SAVE held 1 s: SONG SAVED (%s)", ui.msg);
             CHECK(cur_page()->graph == GR_LSONG, "SAVE held: the page stays");
+        }
+        {   /* (1.4.3, VB-01) a sound edited, not stored: SAVE held says so; every preset as loaded: not edited */
+            uint32_t t0 = fm1_ms, e, k, bad = 0, s0 = song.sel;
+            track_t *t = &trk[0];
+            int16_t keep[P_COUNT];
+            uint32_t ke = t->eng_req, kp = t->preset;
+            uint16_t ku = t->user;
+            memcpy(keep, t->p, sizeof keep);
+            for (e = 0; e < NENGINES; e++)
+                for (k = 0; k < ENGINES[e]->npresets; k++) {
+                    set_engine_of(t, e);
+                    apply_preset_to(t, k);
+                    if (eng_live(e) == e && lnp_snd_edited(0))
+                        bad++, printf("  edited as loaded: engine %u preset %u\n", (unsigned)e, (unsigned)k);
+                }
+            CHECK(!bad, "1.4.3: every factory sound as loaded: not edited (%u)", (unsigned)bad);
+            t->p[P_ATK] = (int16_t)(t->p[P_ATK] == 20 ? 21 : 20);
+            CHECK(lnp_snd_edited(0), "1.4.3: ATTACK turned: edited");
+            song.sel = 0;
+            for (k = 0; k < UP_SLOTS && up_used(k); k++)
+                ;
+            if (k < UP_SLOTS && !up_store(k, "EDITED")) {
+                up_load(k);
+                CHECK(!lnp_snd_edited(0), "1.4.3: stored into USER and loaded: not edited");
+                t->p[P_ATK] = (int16_t)(t->p[P_ATK] == 20 ? 21 : 20);
+                CHECK(lnp_snd_edited(0), "1.4.3: the USER sound turned: edited");
+                up_put(k, 0, 0);
+            }
+            song.sel = (uint8_t)s0;
+            open_page(GR_LSONG);
+            hold_btn(B_SAVE, 1);
+            while (fm1_ms - t0 < 1200u)
+                frames(1);
+            hold_btn(B_SAVE, 0);
+            frames(3);
+            CHECK(!strcmp(ui.msg, "SAVED: SOUND NOT STORED"), "1.4.3: SAVE held, a sound edited: said (%s)", ui.msg);
+            set_engine_of(t, ke);
+            apply_preset_to(t, kp);
+            fm1_irq_off();
+            memcpy(t->p, keep, sizeof keep);
+            fm1_irq_on();
+            t->user = ku;
         }
         {                                                /* robustness 2: no flash erase under the music */
             uint32_t t0, w = fl_erases + fl_progs;
@@ -1377,6 +1455,40 @@ int main(void)
                 open_page(GR_BROWSE);
                 press(B_HOME);
                 CHECK(cur_page()->graph == GR_LSCN, "UX: HOME from BROWSE: PARTS");
+                {   /* (1.4.3, QA QW-E4) HOME out of BROWSE: the track's sound as it was, the song not "unsaved"; PUT ON keeps */
+                    track_t *t = &trk[0];
+                    int16_t p0[P_COUNT];
+                    uint32_t e0, r0, u0;
+                    int un0;
+                    open_page(GR_LSND);
+                    t->p[P_ATK] = (int16_t)(t->p[P_ATK] == 20 ? 21 : 20);   /* (an edit not stored: given back too) */
+                    e0 = t->eng_req, r0 = t->preset, u0 = t->user, un0 = lnp_unsaved();
+                    memcpy(p0, t->p, sizeof p0);
+                    open_page(GR_BROWSE);
+                    lnp_brw_knob(0, 3);
+                    frames(2);
+                    CHECK(t->eng_req != e0 || t->preset != r0 || t->user != u0, "E4: BROWSE, KNOB 1: another sound heard");
+                    press(B_HOME);
+                    CHECK(cur_page()->graph == GR_LSCN && t->eng_req == e0 && t->preset == r0 && t->user == u0 &&
+                              !memcmp(t->p, p0, sizeof p0) && lnp_unsaved() == un0,
+                          "E4: HOME: the sound as it was, its edit too, unsaved as before (%u %u %u, %d)",
+                          (unsigned)t->eng_req, (unsigned)t->preset, (unsigned)t->user, lnp_unsaved());
+                    open_page(GR_BROWSE);
+                    lnp_brw_knob(0, 3);
+                    frames(2);
+                    e0 = t->eng_req, r0 = t->preset, u0 = t->user;
+                    lnp_snd_sel = lnp_tsnd[0];
+                    lnp_save_tap();                      /* USE: PUT ON, on T1 */
+                    lnp_pon_row = 0;
+                    lnp_save_tap();
+                    if (lnp_pon_on())
+                        lnp_save_tap();                  /* (a place taken: SAVE again) */
+                    frames(2);
+                    if (!lnp_stage && !ui.home && cur_page()->graph == GR_BROWSE)
+                        press(B_HOME);
+                    CHECK(t->eng_req == e0 && t->preset == r0 && t->user == u0, "E4: PUT ON, then HOME: the sound kept (%s)",
+                          ui.msg);
+                }
                 open_page(GR_LSCN2);
                 lnp_scn_sel = lnp_scene;
                 gq = lnp_scn_groove(&lnp_scn[lnp_scn_sel]);

@@ -1046,7 +1046,7 @@ UI_SMALL static void lnp_graph(uint32_t g)
         cv_text(14, 4, &FONT_S, lnp_bw("KNOB 4, SAVE: CALIB, RESET"), C_HI);
         cv_text(14, 26, &FONT_S, "CALIB: TEACH THE CONTROLS", C_GRAY);
         cv_text(14, 44, &FONT_S, "LIGHTS, AUDIO: NEXT PAGE", C_GRAY);
-        cv_text(14, 62, &FONT_S, "KNOBS: THE REMOTE'S (ABS, REL)", C_DIM);
+        cv_text(14, 62, &FONT_S, "KNOBS: REMOTE ABS OR REL", C_DIM);
         cv_text(14, 80, &FONT_S, "\1NAMES: SONGS OR BANKS", C_DIM);   /* (1.1, Jim; as it is) */
         cv_text(14, 98, &FONT_S, "TIPS: STAGE  RESET: FACTORY", C_DIM);   /* (1.1: VELO its own page) */
         break;
@@ -1504,6 +1504,18 @@ UI_SMALL static int lnp_armed(uint32_t id, const char *what)
     ui.arm = 0;
     return 1;
 }
+/* (1.4.3, QA QW-E2 / E3) a question armed and the page left (HOME, another page, the same one entered again): not
+ * armed any more, its message gone with it; KNOB 4 on the page's first action (lnp_acts) */
+UI_SMALL static void lnp_disarm(void)
+{
+    if (ui.arm)
+        ui.arm = 0, ui.arm_t = 0, ui.msg_t = 0;
+}
+UI_SMALL static void lnp_on_page(void)
+{
+    lnp_act_pg = 0xFFu;
+    lnp_disarm();
+}
 
 /* SAVE is the one "do it" (Jim, 2026-12-04): the knobs only pick. Where a page has something to do, KNOB 4 is ACTION
  * (ENTER first where there is a level below) and SAVE runs it; then ACTION is the first again. What erases or
@@ -1824,6 +1836,47 @@ UI_SMALL static void lnp_bfix(int first)                 /* the row selected no 
     else
         lnp_bsel = LNP_BN;
 }
+/* (1.4.3, QA QW-E4, decided by the coordinator) BROWSE tries its rows on the track; HOME takes back the sound the track
+ * had when BROWSE was entered (its values, edits too; the favourite it came from), so the song is as it was. USE / SAVE
+ * (PUT ON, SEND TO, a SAVE into USER) keep the one tried: what is kept then is the one HOME goes back to */
+static struct {
+    uint8_t on, t, eng, preset;
+    uint16_t user;
+    int8_t fav;
+    int16_t p[P_COUNT];
+} lnp_bun;
+UI_SMALL static void lnp_bun_take(void)
+{
+    const track_t *t = TSEL;
+    lnp_bun.on = (uint8_t)!is_drum(t);
+    lnp_bun.t = (uint8_t)song.sel, lnp_bun.eng = t->eng_req, lnp_bun.preset = t->preset, lnp_bun.user = t->user;
+    lnp_bun.fav = fav_at;
+    memcpy(lnp_bun.p, t->p, sizeof lnp_bun.p);
+}
+UI_SMALL static void lnp_bun_back(void)
+{
+    track_t *t = &trk[lnp_bun.t % NTRK];
+    uint32_t u = lnp_bun.user;
+    if (!lnp_bun.on || is_drum(t))
+        return;
+    lnp_bun.on = 0;
+    if (t->eng_req != lnp_bun.eng || t->preset != lnp_bun.preset || t->user != u) {
+        if (!u || up_load_to(t, u - 1u)) {               /* (its USER sound erased since: the engine's preset) */
+            if (t->eng_req != lnp_bun.eng)
+                set_engine_of(t, lnp_bun.eng);
+            apply_preset_to(t, lnp_bun.preset);
+            u = 0;
+        }
+    }
+    fm1_irq_off();                                       /* (the audio ISR never sees half a sound) */
+    memcpy(t->p, lnp_bun.p, sizeof t->p);
+    fm1_irq_on();
+    t->user = (uint16_t)u;
+    fm6_track_loaded(t);
+    if (lnp_bun.t == song.sel)
+        fav_at = lnp_bun.fav, sync_reload = 1;
+    ui.force = 1;
+}
 UI_SMALL static void lnp_brw_poll(void)                  /* (lnp_poll) BROWSE entered: where it was left for this track and
                                                           * song (heard again), else on the track's sound */
 {
@@ -1832,6 +1885,7 @@ UI_SMALL static void lnp_brw_poll(void)                  /* (lnp_poll) BROWSE en
     if (in) {
         lnp_bprep();
         if ((!was || wtrk != song.sel) && !lnp_bkeep) {
+            lnp_bun_take();                              /* (1.4.3: what HOME gives back) */
             lnp_bnew = 0;
             lnp_ldest = 0xFFFFu;                         /* (1.2.3, Jim 2026-12-12: TO on the song's sound) */
             v = lnp_lib_pos - 1u;                        /* (the NEW row: not again, the track's sound) */
@@ -1915,6 +1969,7 @@ UI_SMALL static void lnp_brw_act(uint32_t a)             /* SAVE on BROWSE: KNOB
         }
         up_ui(2u, k);
         if (up_used(k)) {
+            lnp_bun_take();                              /* (1.4.3: saved, kept) */
             lnp_bnew = 0, lnp_btype = 2;
             if (!lnp_bok(LNP_BO + k))
                 lnp_lib_eng = 0;
@@ -1937,6 +1992,8 @@ UI_SMALL static void lnp_brw_act(uint32_t a)             /* SAVE on BROWSE: KNOB
         if (lnp_armed(a == LA_SAVE ? 0xDDu : 0xD5u, b)) {
             up_ui(a == LA_SAVE ? 2u : 1u, k);
             lnp_act = 0;
+            if (a == LA_SAVE)
+                lnp_bun_take();                          /* (1.4.3: saved, kept) */
         } else if (n && ui.arm == 0xD5u) {               /* (1.4.1) in songs: said (they play INIT then, lnp_parts.c) */
             str_cpy(b, "IN ", sizeof b);
             fmt_int(b + 3, (int32_t)n);
@@ -2236,7 +2293,7 @@ UI_SMALL static int lnp_act_do(void)
         if (!taken)
             lnp_lconf = 1;
         if (lnp_lib_store())
-            lnp_usub = 0, lnp_act = 0;
+            lnp_usub = 0, lnp_act = 0, lnp_bun_take();   /* (1.4.3: sent, kept) */
         else if (!taken)
             lnp_lconf = 0;
         ui.force = 1;
@@ -2815,6 +2872,7 @@ UI_SMALL static void lnp_pon_save(void)
         }
         lnp_snd_stored(p, n);
         trk[n].p[P_MUTE] = 0;
+        lnp_bun_take();                                  /* (1.4.3: put on, kept) */
     } else {                                             /* SOUNDS: the song's sound onto the track */
         p = lnp_pon_src - 1u;
         lnp_pv_end(1);
@@ -3105,7 +3163,7 @@ UI_SMALL static void lnp_knob_lib(uint32_t slot, int32_t steps)
             lnp_cur = lnp_slot;
             lnp_set_add(lnp_slot);
             lnp_set_save();                          /* (its scenes with it, at once) */
-            ui_message("SONG SAVED");
+            ui_message(lnp_saved_msg());             /* (1.4.3: a sound's edit not with it, said) */
         } else {
             ui_message("SAVE FAILED");
         }

@@ -182,6 +182,7 @@ ui_input.c    ui_input            lnp_kit_step()                the kits skip US
 ui_input.c    ui_input            lnp_on_knob()                 STAGE's performance knobs
 ui_input.c    (end)               #include "lnp_ui.c"           the interface's hooks
 ui.c          ui_say              lnp_on_say()                  (0.9) the SMK-37: a hint's button named as printed
+ui.c          page_entered        lnp_on_page()                 (1.4.3, QA QW-E2/E3) a question armed on the page left: gone, KNOB 4 first
 ui_studio.c   drum_screen_input   lnp_grid_len()                (0.9) GRID: OCT+ tapped turns the LEN (1-4 pages)
 upreset.c     up_ui               lnp_up_name()                 USER SAVE stores the sound's name (Jim N8)
 
