@@ -1570,6 +1570,18 @@ function gloLiveSet(d, v) {
     render();
   });
 }
+// (QA Web QW-D10) a value set back to what the unit has: its byte(s) as read, so no change is left for Send (TIPS and PADS
+// also set a mark when written)
+function unitBitBack(raw) {
+  const base = st.base.get(LNP.OBJ_SETLIST);
+  if (!base || base.length !== raw.length) return;
+  const now = JSON.stringify(GL.decodeUnitBits(raw));
+  for (const o of [5, 7, 3764 + 6, 3772 + 2, 3772 + 54]) {
+    if (raw[o] === base[o]) continue;
+    const keep = raw[o]; raw[o] = base[o];
+    if (JSON.stringify(GL.decodeUnitBits(raw)) !== now) raw[o] = keep;
+  }
+}
 function gloS1Apply(what, key) {
   const s = glo && glo.s1;
   if (!s || !dev) return;
@@ -1583,7 +1595,7 @@ function gloS1Apply(what, key) {
       const out = GL.encodeSettings(now, want);
       await bkWrite(dev.rq, 1, out); s.raw = out; s.cur = { ...want }; s.base = { ...want }; s.err = null; sayK("gloSaved", { what: what || T("gloLights") }, "ok");
     }
-    catch (e) { s.cur = { ...s.base }; s.err = e.key === "invalid" ? T("gloS1Refused") : (e.message || String(e)); sayErr(e); }   // (Elite B13: said in the card too, the value back)
+    catch (e) { s.cur = { ...s.base }; s.err = e.key === "invalid" ? T("gloS1Refused") : e.key === "showMode" ? T("gloS1Show") : (e.message || String(e)); if (e.key === "showMode") sayK("gloS1Show", null, "warn"); else sayErr(e); }   // (QW-D17: in SHOW nothing stays pending: said so)   // (Elite B13: said in the card too, the value back)
     render();
   });
 }
@@ -1599,7 +1611,7 @@ function gloVelApply() {
 // VELO: one row a engine (the unit's names; retired ones, "-", left out) and the drums last
 function velCard() {
   const v = glo && glo.vel;
-  if (!v) return h("section", { class: "card" }, h("h2", {}, "KEY VELOCITY"), h("p", { class: "note" }, T("gloVelNote")));
+  if (!v) return h("section", { class: "card" }, h("h2", {}, T("gloVelT")), h("p", { class: "note" }, T("gloVelNote")));
   const names = (st.info && st.info.engines) || [], dirty = JSON.stringify(v.cur) !== v.base;
   const rows = v.cur.map((r, i) => {
     const name = i === v.cur.length - 1 ? T("gloDrums") : names[i] || "E" + i;
@@ -1608,8 +1620,8 @@ function velCard() {
     return h("tr", {}, h("td", {}, h("b", {}, name)), h("td", {}, sel(GL.VCURVE.map((c, k) => [k, c]), r.curve, (x) => { r.curve = x; render(); })),
       h("td", {}, num("min")), h("td", {}, num("max")));
   });
-  return h("section", { class: "card" }, h("h2", {}, "KEY VELOCITY (GLO > VELO)"), h("p", { class: "note" }, T("gloVelOn")),
-    h("div", { class: "tablewrap dev" }, h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("gloEngine")), h("th", {}, "CURVE"), h("th", {}, "MIN / VALUE"), h("th", {}, "MAX"))), h("tbody", {}, rows))),
+  return h("section", { class: "card" }, h("h2", {}, T("gloVelT") + " (GLO > VELO)"), h("p", { class: "note" }, T("gloVelOn")),
+    h("div", { class: "tablewrap dev" }, h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("gloEngine")), h("th", {}, T("gloVelCurve")), h("th", {}, T("gloVelMin")), h("th", {}, "MAX"))), h("tbody", {}, rows))),
     h("p", {}, h("button", { class: dirty ? "primary" : "", disabled: !dirty, title: T("tipGloVelApply"), onclick: gloVelApply }, T("gloApply"))));
 }
 function deviceTab() {
@@ -1626,7 +1638,7 @@ function deviceTab() {
   };
   const page = (p) => GL.LIVE.filter((d) => d.page === p).map(liveField);
   const taken = GL.takenChannels(so && so.midi), tchBad = glo && glo.live ? GL.LIVE.filter((d) => d.page === "tch" && taken.has(glo.live[d.id])) : [];
-  const bit = (key, label, names, tip) => (bits && bits[key] != null ? f(label, sel(names.map((n, i) => [i, n]), bits[key], (v) => { GL.setUnitBit(raw, key, v); touched(); render(); }), tip) : null);
+  const bit = (key, label, names, tip) => (bits && bits[key] != null ? f(label, sel(names.map((n, i) => [i, n]), bits[key], (v) => { GL.setUnitBit(raw, key, v); unitBitBack(raw); touched(); render(); }), tip) : null);
   const s1 = glo && glo.s1;
   const rem = raw ? GL.decodeRemote(raw) : null, clash = rem ? GL.remoteClashes(rem) : new Set();
   const remRow = (r, i) => {
