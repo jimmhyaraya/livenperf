@@ -18,6 +18,7 @@
 #define LNP_CUERPO 0
 #endif
 #include <stddef.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <sys/time.h>
