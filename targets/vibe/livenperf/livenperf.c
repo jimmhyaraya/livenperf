@@ -416,7 +416,7 @@ static void v_fir_out(float *l, float *r)
     v_ph += UAC_FIR_M;
 }
 
-void vibe_on_audio(const float *in, float *ol, float *or_, int frames)
+static void v_audio(const float *in, float *ol, float *or_, int frames)
 {
     int i;
     (void)in;
@@ -448,6 +448,24 @@ void vibe_on_audio(const float *in, float *ol, float *or_, int frames)
         or_[i] = v_hist_r[0] + (v_hist_r[1] - v_hist_r[0]) * f;
         v_pos += v_step;
     }
+}
+#if __has_include("v_media.c")
+static void v_media_audio(float *l, float *r, int n);   /* (Port C, v_media.c: HEAR, added to the output) */
+static volatile uint32_t vh_on;                         /* (v_media.c: HEAR playing) */
+#endif
+void vibe_on_audio(const float *in, float *ol, float *or_, int frames)
+{
+    v_audio(in, ol, or_, frames);
+#if __has_include("v_media.c")
+    if (__atomic_load_n(&vh_on, __ATOMIC_ACQUIRE)) {   /* (HEAR on top of the mix: kept within -1..+1, rule 4) */
+        int i;
+        v_media_audio(ol, or_, frames);
+        for (i = 0; i < frames; i++) {
+            ol[i] = ol[i] > 1.0f ? 1.0f : ol[i] < -1.0f ? -1.0f : ol[i];
+            or_[i] = or_[i] > 1.0f ? 1.0f : or_[i] < -1.0f ? -1.0f : or_[i];
+        }
+    }
+#endif
 }
 
 /* ---- the display ---- */
