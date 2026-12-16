@@ -537,6 +537,11 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   (73a615e)
 - fx.c dc_block / lowcut1, fm6_core.c (phase wraps, LFO, velocity), eng_phys.c: signed arithmetic without overflow
   or a shift of a negative (Felucca #265, 1.7.0); tests/lnp_signed_test.c. (01bc1c0)
+- fx.c fx_buses (LIVEnPERF's fix, 1.4.3; Jim on the FM-1 and the Pro, 2026-12-16, DevOps measured it on the delay's
+  LEVEL alone): a new delay time (the BPM moved, TIME, a song loaded) jumped the echo's read point from one sample to
+  the next, a glitch at every BPM step (SPACE's floor sends every track to the delay). The old read now fades out and
+  the new one in over 512 samples (~12 ms); nothing changes while the time stays (the golden renders the same).
+  tests/lnp_dly_test.c. Not reported upstream yet (SLOOP / Felucca have the same fx_buses).
 - Felucca #321 (TRIO retriggered in its release) and Felucca-Engines #4 (LOFI's tone multiply): already fixed in
   SLOOP 2.8.5 its own way; tests/lnp_upstream_test.c keeps them. (01bc1c0)
 - midi_uart.c um_drain / um_find: after a TRS ring overrun the input stayed deaf; it now finds the next message
