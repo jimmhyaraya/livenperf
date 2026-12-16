@@ -152,7 +152,9 @@ static const uint8_t *vm_rq(uint32_t *na)
     if (vm_qn > 1024u)
         return 0;
     memcpy(web_sysex_buf(), vm_q, vm_qn);
+    V_MT_ENTER();                                  /* (lnp_mt.h: only the door's own step holds the core) */
     n = web_sysex(vm_qn);
+    V_MT_LEAVE();
     o = web_sysex_out();
     while (i < n) {
         if (o[i] != 0xF0u) {
@@ -2022,7 +2024,16 @@ static uint32_t vm_fm6_engine(void)
             return e;
     return NENGINES;
 }
-static uint32_t vm_dx7_users(uint32_t first, uint32_t slot, uint32_t n)
+static uint32_t vm_dx7_users_(uint32_t first, uint32_t slot, uint32_t n);
+static uint32_t vm_dx7_users(uint32_t first, uint32_t slot, uint32_t n)   /* (under the core's lock: up_put) */
+{
+    uint32_t m;
+    V_MT_ENTER();
+    m = vm_dx7_users_(first, slot, n);
+    V_MT_LEAVE();
+    return m;
+}
+static uint32_t vm_dx7_users_(uint32_t first, uint32_t slot, uint32_t n)
 {
     uint32_t e = vm_fm6_engine(), i, k = 0, made = 0, j;
     if (e >= NENGINES)
@@ -2491,7 +2502,16 @@ static uint8_t vx_chain;                           /* RESTORE: the backup first,
 static int32_t vx_used_n = -1;                     /* USED BY, for what the cursor points at (-1: not counted) */
 static uint32_t vx_used_key = 0xFFFFFFFFu;
 /* how many USER sounds play USR k (an engine's value named "USRk", "USR3+4") or B(k+1) (FM6, PTCH = 8 + k) */
-static uint32_t vx_used(uint32_t what, uint32_t k)   /* what 0: USR k, 1: FM6 slot k */
+static uint32_t vx_used_(uint32_t what, uint32_t k);
+static uint32_t vx_used(uint32_t what, uint32_t k)   /* (under the core's lock: up_get) */
+{
+    uint32_t n;
+    V_MT_ENTER();
+    n = vx_used_(what, k);
+    V_MT_LEAVE();
+    return n;
+}
+static uint32_t vx_used_(uint32_t what, uint32_t k)   /* what 0: USR k, 1: FM6 slot k */
 {
     uint32_t u, n = 0, fm6 = vm_fm6_engine(), i;
     for (u = 0; u < UP_SLOTS; u++) {
