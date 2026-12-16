@@ -30,6 +30,7 @@ static void v_col_hook(unsigned int c, const char *lb, const char *val, const ch
 #define LNP_COL_HOOK(c, lb, val, un, vc) v_col_hook((c), (lb), (val), (un), (vc))   /* (the core's columns, for GLO) */
 #define LNP_BOARD_ID 2            /* INFO's board byte: the editor reads BK_GET in 192 B pieces (frames <= 256 B) */
 #define RING_PUBLISH() __atomic_thread_fence(__ATOMIC_RELEASE)   /* (A3) the two flows may run on two cores (Orange Pi) */
+#define LNP_VIEW 1                      /* (2.0-A A5) the page model, lnp_view (firmware/src/lnp_view.h) */
 #define LNP_GD_FM1 0                    /* (the FM-1's welcome GUIDE names FM-1 buttons: not on VIBE) */
 #include "../../host/lnp_host.c"
 #include "vibe.h"
