@@ -45,10 +45,11 @@ jobs:
         run: VIBE_SDK=/tmp/vibe-sdk ZIG=/tmp/zig sh tools/build_vibe.sh
       - name: vibe-check
         run: node /tmp/vibe-sdk/tools/vibe-check.mjs build/vibe/livenperf.wasm | tee check.txt && grep -q '^PASSED' check.txt
-      - name: Port tests (FOCUS, rings, lights; the SMK controller bridge)
+      - name: Port tests (FOCUS, rings, lights; the SMK controller bridge; a MIDI burst)
         run: |
           node targets/vibe/tests/io_focus.mjs build/vibe/livenperf.wasm
           VIBE_SDK=/tmp/vibe-sdk node targets/vibe/tests/ctlh_bridge.mjs build/vibe/livenperf.wasm
+          node targets/vibe/tests/midi_burst.mjs build/vibe/livenperf.wasm
       - name: The core on two threads under ThreadSanitizer (lnp_mt.h, as the VIBE host and lnp-host run it)
         run: |
           for v in "" -DLNP_MT_SPIN; do   # Linux's mutex with priority inheritance, then the spin lock (the VIBE host)

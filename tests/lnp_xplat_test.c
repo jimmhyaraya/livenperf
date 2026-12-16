@@ -270,11 +270,19 @@ int main(int argc, char **argv)
     song.playing = 0;
     if (!strcmp(argv[1], "make")) {
         make();
+#if BOARD_SMK37
+        if (getenv("XP_CTL")) {                          /* (the SMK in MODE CONTROL: settings' rmt[54] bit 2, saved) */
+            lnp_ctl_want = 1, lnp_set_touch();
+            fm1_ms += 3000;
+            frames(10);
+        }
+#endif
         save_backup(argv[2]);
     } else {
         take_backup(argv[2]);
     }
     fingerprint(argv[3]);
+    printf("lnp_xplat: control %u\n", (unsigned)LNP_CTL_WANT);
     if (fails) { printf("lnp_xplat: FAILED (%d)\n", fails); return 1; }
     printf("lnp_xplat: %s ok\n", argv[1]);
     return 0;
