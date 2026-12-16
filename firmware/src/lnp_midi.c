@@ -231,9 +231,23 @@ static void lnp_bl_poll(void);
 #include "lnp_batt.c"                                   /* (1.0) the time left on the battery */
 static void lnp_brw_poll(void);
 static void lnp_vel_poll(void);
+/* (1.4.3, DevOps 2026-12-16: the Pro and the Elite left a request unanswered 2 s, now and then, the Elite at rest every
+ * ~3 min; the FM-1 never) STATS: the main loop's longest turn (between two lnp_poll), the turns of 1 s or more and the
+ * uptime of the last; the editor's replies dropped (editor.c ed_send: USB's ring full 200 ms) */
+static uint32_t lnp_loop_t, lnp_loop_max, lnp_loop_slow, lnp_loop_slow_at, lnp_sx_drops;
 UI_SMALL static void lnp_poll(void)
 {
     static uint8_t lib_was;
+    {
+        uint32_t now = fm1_ms, d = now - lnp_loop_t;
+        if (lnp_loop_t) {
+            if (d > lnp_loop_max)
+                lnp_loop_max = d;
+            if (d >= 1000u)
+                lnp_loop_slow++, lnp_loop_slow_at = now;
+        }
+        lnp_loop_t = now | 1u;
+    }
     int lib = !ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LLIB;
     AUDIO_DUCK_TICK();                                   /* (1.4.2: the output back after a flash write, felucca.c) */
     if (lib && !lib_was && lnp_cur != LNP_NONE)

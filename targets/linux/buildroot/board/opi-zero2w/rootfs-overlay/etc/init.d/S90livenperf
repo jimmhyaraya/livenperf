@@ -1,0 +1,48 @@
+#!/bin/sh
+# LIVEnPERF OS: starts lnp-host and keeps it running.
+#   exit 75 = the firmware asked for a restart; 76 = the power button (saved): switch off; anything else: start again.
+# The sound card: the first USB audio interface (waits for one); the display /dev/fb0; the touch panel (ft5x06).
+
+DATA=/data/livenperf
+run() {
+	mkdir -p "$DATA"
+	for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo performance > "$g" 2>/dev/null; done
+	while :; do
+		card=""
+		while [ -z "$card" ]; do
+			card=$(sed -n 's/^ *\([0-9]*\) \[\([^ ]*\) *\]: USB-Audio.*/\1/p' /proc/asound/cards 2>/dev/null | head -1)
+			[ -z "$card" ] && sleep 1
+		done
+		touch_dev=""
+		for e in /sys/class/input/event*; do
+			grep -qi "ft5x06\|ft6236\|edt" "$e/device/name" 2>/dev/null && touch_dev="/dev/input/${e##*/}"
+		done
+		key_dev=""
+		for e in /sys/class/input/event*; do
+			grep -qi "gpio-keys\|gpio_keys" "$e/device/name" 2>/dev/null && key_dev="/dev/input/${e##*/}"
+		done
+		fb=""; [ -e /dev/fb0 ] && fb="--fb /dev/fb0"
+		lnp-host --data "$DATA" --audio "plughw:$card" $fb ${touch_dev:+--touch $touch_dev} \
+			${key_dev:+--power-key $key_dev} --cpu 3 $LNP_HOST_ARGS >> /tmp/lnp-host.log 2>&1
+		rc=$?
+		echo "lnp-host exited $rc" >> /tmp/lnp-host.log
+		sync
+		[ "$rc" = 76 ] && { poweroff; exit 0; }
+		sleep 1
+	done
+}
+
+case "$1" in
+start)
+	[ -f /etc/default/livenperf ] && . /etc/default/livenperf
+	run &
+	;;
+stop)
+	killall lnp-host 2>/dev/null
+	sleep 1
+	sync
+	;;
+*)
+	echo "usage: $0 start|stop"
+	;;
+esac

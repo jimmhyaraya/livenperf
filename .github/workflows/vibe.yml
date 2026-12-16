@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # LIVEnPERF on VIBE: builds targets/vibe/livenperf with the VIBE FM SDK (pinned), runs its vibe-check and keeps the
 # .wasm / .zip as an artifact; a tag vibe-vX.Y publishes them as a GitHub Release (VIBE FM Lab: a release with a .wasm).
+# (2.0-A A6) release.yml calls it on release/v* and release-check: the artifact livenperf-vibe in that same run.
 name: vibe
 on:
   push:
-    paths: ['targets/vibe/**', 'assets/**', 'tools/gen_*.py', 'firmware/hal/**', 'tools/build_vibe.sh', 'web/emu/livenperf_web.c', 'targets/host/**', 'firmware/src/**', 'tests/hostsim.c', '.github/workflows/vibe.yml']
+    branches-ignore: ['release/v*', 'release-check']   # (2.0-A A6: there release.yml calls this file, one run)
+    paths: ['targets/vibe/**', 'tests/lnp_mt_test.c', 'tests/editor_host.c', 'assets/**', 'tools/gen_*.py', 'firmware/hal/**', 'tools/build_vibe.sh', 'web/emu/livenperf_web.c', 'targets/host/**', 'firmware/src/**', 'tests/hostsim.c', '.github/workflows/vibe.yml']
     tags: ['vibe-v*']
   workflow_dispatch:
+  workflow_call:                 # (2.0-A A6) release.yml: the VIBE in the same run as the FM-1, Pro and Elite
 permissions:
   contents: write
 jobs:
@@ -35,10 +38,28 @@ jobs:
         run: VIBE_SDK=/tmp/vibe-sdk ZIG=/tmp/zig sh tools/build_vibe.sh
       - name: vibe-check
         run: node /tmp/vibe-sdk/tools/vibe-check.mjs build/vibe/livenperf.wasm | tee check.txt && grep -q '^PASSED' check.txt
+      - name: Port tests (FOCUS, rings, lights; the SMK controller bridge)
+        run: |
+          node targets/vibe/tests/io_focus.mjs build/vibe/livenperf.wasm
+          VIBE_SDK=/tmp/vibe-sdk node targets/vibe/tests/ctlh_bridge.mjs build/vibe/livenperf.wasm
+      - name: The core on two threads under ThreadSanitizer (lnp_mt.h, as the VIBE host and lnp-host run it)
+        run: |
+          for v in "" -DLNP_MT_SPIN; do   # Linux's mutex with priority inheritance, then the spin lock (the VIBE host)
+            gcc -O1 -g -fsanitize=thread -w $v -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o /tmp/lnp_mt tests/lnp_mt_test.c -lm -lpthread
+            TSAN_OPTIONS="halt_on_error=1 exitcode=66" /tmp/lnp_mt 5000
+          done
+          gcc -O1 -g -fsanitize=thread -w -DNOLOCK -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o /tmp/lnp_mt_nolock tests/lnp_mt_test.c -lm -lpthread
+          if TSAN_OPTIONS="halt_on_error=1 exitcode=66" /tmp/lnp_mt_nolock 5000 > /dev/null 2>&1; then echo "lnp_mt: without the lock TSan saw no race: the test is blind"; exit 1; fi
+          echo "lnp_mt: without the lock TSan sees the races, as it should"
       - uses: actions/upload-artifact@v4
         with:
           name: livenperf-vibe
           path: build/vibe/livenperf.*
+      - name: Size
+        run: |
+          n=$(wc -c < build/vibe/livenperf.wasm)
+          echo "lnp_size_vibe: wasm $n B, zip $(wc -c < build/vibe/livenperf.zip) B"
+          printf '### VIBE\n\nlivenperf.wasm %s B, vibe-check: %s\n' "$n" "$(head -1 check.txt)" >> "$GITHUB_STEP_SUMMARY"
       - name: Release
         if: startsWith(github.ref, 'refs/tags/vibe-v')
         env: {GH_TOKEN: '${{ github.token }}'}

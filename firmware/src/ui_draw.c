@@ -141,6 +141,7 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
 #ifdef LNP_COL_HOOK
     LNP_COL_HOOK(c, label, val, unit, vc);              /* LIVEnPERF 2.0: a port reads each column (the VIBE's GLO) */
 #endif
+    LNP_VIEW_COL(c, label, val, unit, vc, ratio);        /* LIVEnPERF 2.0-A: the page's model for a port (lnp_view.h) */
     if (icon == ICON_AUTO)
         icon = icon_for_label(label);
     if (FELUCCA_ICONS && text_w(&FONT_S, label) > 54 - LABEL_X)
@@ -787,6 +788,7 @@ UI_SMALL static void draw_graph(void)
     if (!ui.force && sig == ui.graph_sig)
         return;
     ui.graph_sig = sig;
+    LNP_VIEW_GRAPH();                                /* LIVEnPERF 2.0-A: a list's rows start again (lnp_view.h) */
     cv_begin(240, H_GRAPH, C_BLACK);
     cv_oy = G_OY;
     if (ui.home) {
@@ -920,6 +922,7 @@ UI_SMALL static void draw_foot(void)
         str_cpy(ti, lnp_menu_ti, sizeof ti);
     if (!LNP_SEQ_UI && lnp_spk && !lnp_stage)          /* LIVEnPERF 1.2.1: SETLIST's picker, not the songs' list */
         str_cpy(ti, "ADD TO SET", sizeof ti);
+    LNP_VIEW_FOOT(ti, pn, ename);                       /* LIVEnPERF 2.0-A: the title, k / n, the sound (lnp_view.h) */
     str_cpy(s, ename, sizeof s);
     s[str_len(s) + 1u] = 0;
     s[str_len(s)] = (char)('1' + song.sel);

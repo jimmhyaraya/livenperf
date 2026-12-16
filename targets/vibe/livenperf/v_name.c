@@ -15,6 +15,13 @@ static const vs_key VK_K[6] = {{"<", 0, VA_PGP}, {">", 0, VA_PGN}, {"DEL", 0, VA
 static const char VK_CH[37] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 #define VK_X0 8
 #define VK_Y0 72
+static int vk_keyrect(int i, int *x, int *y, int *w, int *h)   /* key i's place (A..Z 0..9), 0 past the last (v_io.c) */
+{
+    if (i < 0 || i >= 36)
+        return 0;
+    *x = VK_X0 + (i % 9) * 52, *y = VK_Y0 + (i / 9) * 36, *w = 48, *h = 32;
+    return 1;
+}
 static char *vk_buf(uint8_t **pos)                 /* the name under edit (12 + 0) and its cursor */
 {
     if (vk_user()) {
@@ -97,11 +104,12 @@ static void vk_draw(void)
     }
     vg_rect(0, 68, 480, 1, VS_SEP);
     for (i = 0; i < 36; i++) {
-        int kx = VK_X0 + (i % 9) * 52, ky = VK_Y0 + (i / 9) * 36;
+        int kx, ky, kw, kh;
         char c[2] = {VK_CH[i], 0};
-        vg_rect(kx, ky, 48, 32, VS_BG2);
-        vg_frame(kx, ky, 48, 32, 1, VS_DIM);
-        vg_text(c, kx + 24, ky + 7, VG_BOLD, VS_HI, VG_CENTER);
+        vk_keyrect(i, &kx, &ky, &kw, &kh);
+        vg_rect(kx, ky, kw, kh, VS_BG2);
+        vg_frame(kx, ky, kw, kh, 1, VS_DIM);
+        vg_text(c, kx + kw / 2, ky + 7, VG_BOLD, VS_HI, VG_CENTER);
     }
     vg_rect(0, 220, 480, 1, VS_SEP);
     if (vk_user())

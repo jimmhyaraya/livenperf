@@ -33,6 +33,18 @@ static void hold_edit(uint32_t ms)
     hold_btn(B_EDIT, 0);
     frames(3);
 }
+/* the selected track with user preset k loaded, into *d: on another track of trk[] for a moment (up_load_to indexes its
+ * track in trk[]; a copy outside it shifted by a huge index, Auditor M3) */
+static void up_peek(track_t *d, uint32_t k)
+{
+    uint32_t x = (song.sel + 1u) % NPART;
+    static track_t keep;
+    memcpy(&keep, &trk[x], sizeof keep);
+    memcpy(&trk[x], TSEL, sizeof keep);
+    up_load_to(&trk[x], k);
+    memcpy(d, &trk[x], sizeof *d);
+    memcpy(&trk[x], &keep, sizeof keep);
+}
 static void knob4(int32_t d) { encs[panel.enc[EN_K4]] += d; frames(2); }
 static void row_to(uint32_t v)                           /* (1.4.1) BROWSE: KNOB 1 until row v (the rows shown) */
 {
@@ -339,8 +351,7 @@ int main(void)
               (unsigned)a + 1u);
         /* EDIT */
         up_name(a, nm0);
-        memcpy(&orig, TSEL, sizeof orig);
-        up_load_to(&orig, a);
+        up_peek(&orig, a);
         act_to(2);
         press(B_SAVE);
         CHECK(cur_page()->fam == FAM_EDIT && user_of(TSEL) == a && lnp_uedit == a + 1u, "EDIT: U%u's EDIT page (fam %u)",
@@ -356,8 +367,7 @@ int main(void)
         press(B_SAVE);
         up_name(a, nm1);
         CHECK(!strncmp(ui.msg, "SAVED", 5) && !strcmp(nm0, nm1), "SAVE twice: stored, the name kept (%s, %s)", ui.msg, nm1);
-        memcpy(&chk, TSEL, sizeof chk);
-        up_load_to(&chk, a);
+        up_peek(&chk, a);
         for (i3 = 0; i3 < P_COUNT; i3++)
             same &= chk.p[i3] == TSEL->p[i3], diff += chk.p[i3] != orig.p[i3];
         CHECK(same && diff, "U%u: the edit stored (%u values changed)", (unsigned)a + 1u, diff);

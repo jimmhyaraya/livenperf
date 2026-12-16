@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# lnp-host (targets/linux/LNP-HOST.txt): LIVEnPERF as a native Linux program, without the VIBE host. Builds it for
+# x86-64 (ALSA + SDL) and ARM64 (static, the Orange Pi Zero 2W) with the same pinned VIBE FM SDK as vibe.yml, and runs
+# the smoke test on both (ARM64 under qemu-user).
+name: linux
+on:
+  push:
+    paths: ['targets/linux/**', 'targets/vibe/**', 'targets/host/**', 'firmware/src/**', 'firmware/hal/**', 'assets/**', 'tools/gen_*.py', 'tools/build_linux.sh', '.github/workflows/linux.yml']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: SDK (pinned, as vibe.yml) and tools
+        run: |
+          git clone -q https://github.com/Vibe-FM-SDK/vibe-fm-sdk /tmp/vibe-sdk
+          git -C /tmp/vibe-sdk checkout -q af3ca4e
+          pip install -q ziglang==0.13.0 Pillow
+          sudo apt-get update -q && sudo apt-get install -y -q libasound2-dev libsdl2-dev qemu-user
+          printf '#!/bin/sh\nexec python3 -m ziglang cc -target aarch64-linux-musl -mcpu=cortex_a53 "$@"\n' > /tmp/cc-a64 && chmod +x /tmp/cc-a64
+      - name: Generators (build/gen)
+        run: |
+          mkdir -p build/gen
+          for g in "font felucca_font" "icons felucca_icons" "tables felucca_tables" "samples felucca_samples" \
+                   "drumkits felucca_drumkits" "fm6_patches felucca_fm6" "logo sloop_logo"; do
+            set -- $g; python3 tools/gen_$1.py build/gen/$2.h
+          done
+      - name: Build x86-64 and ARM64
+        run: |
+          VIBE_SDK=/tmp/vibe-sdk sh tools/build_linux.sh
+          CC=/tmp/cc-a64 ALSA=0 SDL=0 OUT=build/linux-a64 CFLAGS_EXTRA=-static VIBE_SDK=/tmp/vibe-sdk sh tools/build_linux.sh
+      - name: Smoke (x86-64, ARM64 under qemu)
+        run: |
+          sh targets/linux/tests/smoke.sh build/linux/lnp-host
+          sh targets/linux/tests/smoke.sh build/linux-a64/lnp-host qemu-aarch64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lnp-host
+          path: |
+            build/linux/lnp-host
+            build/linux-a64/lnp-host

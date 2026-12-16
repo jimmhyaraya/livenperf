@@ -7,11 +7,16 @@ on:
     branches: ['livenperf',      # a push to the branch only builds (quick check, no tests, no release)
                'release-check',  # release 0.0, every test, the package as an artifact
                'release/v*']     # release/v0.4: release 0.4, every test, the package as an artifact (nothing published)
+  pull_request:                  # (2.0-A A6) a pull request into livenperf: the branch build (FM-1, Pro, Elite sizes, and
+    branches: ['livenperf']      # whether the FM-1's and the SMK's .bin changed against livenperf)
+  workflow_dispatch:             # a branch's build by hand (Actions > release > Run workflow)
 concurrency:                     # a newer push to the branch replaces a branch build still running
   group: release-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_type == 'branch' }}
 jobs:
   build:
+    # (a pull request from a fork cannot sign the attestation: its build is left to the merge)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     uses: zvenson/fm1-build/.github/workflows/build.yml@v1
     permissions:
       contents: write
@@ -71,4 +76,16 @@ jobs:
           python3 -c "import sys; sys.path.insert(0, 'tools'); import fm1_install as I; print('lnp_size_smk_elite: identity', I.product_of(open('build/livenperf-smk37-elite.fwsc', 'rb').read()))" || true
         else echo "lnp_size_smk_elite: the MODEL=elite build failed"; tail -30 /tmp/smke.log; fi
         sh ./build.sh > /dev/null 2>&1 || true
+        # (2.0-A A6) one firmware, every board: the FM-1's and the SMK-37's .bin against the branch this goes into (a pull
+        # request) or the commit before (a push). "the same" is the rule for a change behind a flag a board leaves off;
+        # anything else is said, for the review (a change agreed for that board), never a failure
+        python3 tools/lnp_board_cmp.py || true
         echo "branch build: the tests run on tags"
+  # (2.0-A A6) the VIBE in the same run on release/v* and release-check: its .wasm and .zip as the artifact
+  # livenperf-vibe, next to the .fwsc packages (and by hand). A push to any other branch that touches the core or
+  # the port (livenperf, a port's or a pull request's branch) builds it through vibe.yml's own trigger
+  vibe:
+    if: startsWith(github.ref_name, 'release/v') || github.ref_name == 'release-check' || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/vibe.yml
+    permissions:
+      contents: write
