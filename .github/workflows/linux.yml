@@ -19,7 +19,7 @@ jobs:
           git clone -q https://github.com/Vibe-FM-SDK/vibe-fm-sdk /tmp/vibe-sdk
           git -C /tmp/vibe-sdk checkout -q af3ca4e
           pip install -q ziglang==0.13.0 Pillow
-          sudo apt-get update -q && sudo apt-get install -y -q libasound2-dev libsdl2-dev qemu-user-static
+          sudo apt-get update -q && sudo apt-get install -y -q libasound2-dev libsdl2-dev qemu-user
           printf '#!/bin/sh\nexec python3 -m ziglang cc -target aarch64-linux-musl -mcpu=cortex_a53 "$@"\n' > /tmp/cc-a64 && chmod +x /tmp/cc-a64
       - name: Generators (build/gen)
         run: |
@@ -35,7 +35,7 @@ jobs:
       - name: Smoke (x86-64, ARM64 under qemu)
         run: |
           sh targets/linux/tests/smoke.sh build/linux/lnp-host
-          sh targets/linux/tests/smoke.sh build/linux-a64/lnp-host qemu-aarch64-static
+          sh targets/linux/tests/smoke.sh build/linux-a64/lnp-host qemu-aarch64
       - uses: actions/upload-artifact@v4
         with:
           name: lnp-host
