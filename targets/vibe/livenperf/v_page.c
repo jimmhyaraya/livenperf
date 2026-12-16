@@ -411,7 +411,27 @@ static void vp_key(int i, int down)                /* (the control flow) F1-F6 o
             ui_message("NO SOUND PLACE");
         else if (nn >= LNP_SND && is_drum(TSEL))
             ui_message("NO DRUMS IN 8-16");
-        else if (lnp_armed(0xD6u, "STORE")) {
+        else if (!is_drum(TSEL)) {                 /* (QA VB-01 re-test) a sound's edits live in a USER sound: its own one,
+                                                    * or (a factory sound) a new one, which the song's place then plays */
+            uint32_t k = user_of(TSEL);
+            char b[16];
+            if (k >= UP_SLOTS)
+                k = lnp_ufree();
+            if (k >= UP_SLOTS) {
+                ui_message("USER FULL");
+            } else {
+                str_cpy(b, user_of(TSEL) < UP_SLOTS ? "STORE " : "NEW ", sizeof b);
+                up_slot_label(b + str_len(b), k);
+                if (lnp_armed(0xD6u, b)) {
+                    up_ui(2u, k);
+                    if (up_used(k)) {
+                        TSEL->user = (uint16_t)(k + 1u);
+                        if (lnp_put_snd(nn, t) == 0)
+                            lnp_snd_stored(nn, t);
+                    }
+                }
+            }
+        } else if (lnp_armed(0xD6u, "STORE")) {
             if (lnp_put_snd(nn, t) == 0) {
                 lnp_snd_stored(nn, t);
                 ui_message(nn >= LNP_SND ? "STORED AS ITS PRESET" : "SOUND STORED");
