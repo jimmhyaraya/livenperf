@@ -444,6 +444,17 @@ int main(void)
                   v[LNP_ST_FLASH_MAX_MS] == 0u && voice_kills == 0u && lnp_show == 1u,
               "STATS_CLR: the counts of trouble at 0, nothing else changed");
         CHECK(fl_erases + fl_progs == w, "STATS: nothing written");
+        {   /* (1.4.3) the main loop's turns: two in the same ms, then one of 1.5 s (DevOps on the Elite: -1 counted) */
+            uint32_t s0 = lnp_loop_slow;
+            lnp_loop_max = 0;
+            lnp_poll(), lnp_poll();
+            CHECK(lnp_loop_max < 100u && lnp_loop_slow == s0, "STATS: two turns in the same ms, no gap (%u, %u)",
+                  (unsigned)lnp_loop_max, (unsigned)(lnp_loop_slow - s0));
+            fm1_ms += 1500u;
+            lnp_poll();
+            CHECK(lnp_loop_max == 1500u && lnp_loop_slow == s0 + 1u && lnp_loop_slow_at == fm1_ms,
+                  "STATS: a turn of 1.5 s, counted once (%u)", (unsigned)lnp_loop_max);
+        }
         {   /* a flash part fm1_flash_id.h does not know (DevOps P2): said at power-on and on a save of the set */
             uint8_t ok0 = flash_ok, sh = lnp_show;
             flash_ok = 0, lnp_show = 0;
