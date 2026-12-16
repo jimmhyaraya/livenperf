@@ -138,7 +138,8 @@ int main(void)
     CHECK(song.playing, "PLAY over channel 16: playing");
     {                                                    /* (BUTTONS from ui_leds' picture: the harness has no LED map,
                                                           * so PLAY's place is given here) */
-        uint8_t nl[LED_BUF] = {0}, dl[LED_BUF] = {0}, bl[LED_BUF] = {0}, q = led_pos[panel.btn[B_PLAY]];
+        uint8_t nl[LED_BUF] = {0}, dl[LED_BUF] = {0}, bl[LED_BUF] = {0}, q = led_pos[panel.btn[B_PLAY]], pl = lnp_pled;
+        lnp_pled = 0;                                    /* (a light as ui_leds drew it; the beat's below) */
         led_pos[panel.btn[B_PLAY]] = 3u << 3 | 2u;
         nl[3] = 4u;
         lnp_ctlh_leds(nl, dl, bl);
@@ -154,6 +155,15 @@ int main(void)
         f &= lnp_ctlh_lvl[B_PLAY] == 0u;
         led_pos[panel.btn[B_PLAY]] = q;
         CHECK(f, "BUTTONS: PLAY's three levels and off");
+        lnp_pled = 2u;                                   /* (the beat, between two samples: a level that holds) */
+        lnp_ctlh_leds(nl, dl, bl);
+        f = lnp_ctlh_lvl[B_PLAY] == 4u;
+        song.playing = 0, lnp_pled = 3u;
+        lnp_ctlh_leds(nl, dl, bl);
+        f &= lnp_ctlh_lvl[B_PLAY] == 4u;
+        song.playing = 1;
+        lnp_pled = pl;
+        CHECK(f, "BUTTONS: PLAY with the beat: the SMK's even blink, playing or stopped");
     }
     f = last(6u);
     CHECK(f >= 0 && (fr[f][10] & 1u), "STATE: PLAY");
