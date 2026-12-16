@@ -1096,6 +1096,8 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             ui_message("NO SONG HERE");
             return;
         }
+        if (k != lnp_cur && lnp_nsv_hold())              /* (1.4.4, QF-04: rehearsal, NOT SAVED: SAVE again goes) */
+            return;
         if (g == GR_LSET)                                /* (the place picked: a song can be there twice) */
             lnp_want = lnp_pos;
         if (k != lnp_cur && song.playing) {

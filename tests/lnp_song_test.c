@@ -477,20 +477,26 @@ int main(void)
         trk[0].p[P_LEVEL] = lv;
         lnp_put(4, 1);
         CHECK(!lnp_show && !lnp_unsaved(), "rehearsal again, the song as it was");
-        {   /* (1.4.4, QA QF-04) rehearsal, edits not saved: a song picked by the pedal, a PC, < > or a pad asks first */
+        {   /* (1.4.4, QA QF-04) rehearsal, edits not saved: a song picked by the pedal, a PC, < > or a pad asks first;
+             * (1.4.5) SETLIST's GO and SAVE on a row of SETLIST too */
             int32_t at = lnp_at(lnp_cur, lnp_spos), d;
             uint32_t c0 = lnp_cur, k;
             CHECK(lnp_set.n >= 2u && at >= 0, "QF-04: a set, the song in it (%u, at %d)", lnp_set.n, at);
             d = at + 1 < (int32_t)lnp_set.n ? 1 : -1;
-            for (k = 0; k < 3u; k++) {                   /* SONG+ (lnp_step), PART# hidden / a pad (lnp_set_go), PC */
+            for (k = 0; k < 5u; k++) {                   /* SONG+ (lnp_step), PART# hidden / a pad (lnp_set_go), PC,
+                                                          * SETLIST's GO (KNOB 4), SAVE on its row (lnp_level_down) */
                 trk[0].p[P_LEVEL] = (int16_t)(lv - 7);
                 ui.msg[0] = 0, lnp_nsv = 0;
                 if (k == 0)
                     lnp_step(d);
                 else if (k == 1)
                     lnp_set_go((uint32_t)(at + d));
-                else
+                else if (k == 2)
                     lnp_mq[lnp_mq_w % LNP_MQ] = 0x8000u | (uint32_t)(at + d), lnp_mq_w++;
+                else if (k == 3)
+                    lnp_pos = (uint8_t)(at + d), lnp_knob_set(3u, 1);
+                else
+                    lnp_pos = (uint8_t)(at + d), lnp_level_down(GR_LSET);
                 frames(3);
                 CHECK(lnp_cur == c0 && lnp_cue == LNP_NONE && trk[0].p[P_LEVEL] == lv - 7 &&
                           !strcmp(ui.msg, "NOT SAVED: AGAIN TO GO"), "QF-04 (%u): asked, nothing loaded (%s)", k, ui.msg);
@@ -499,16 +505,24 @@ int main(void)
                     lnp_step(d);
                 else if (k == 1)
                     lnp_set_go((uint32_t)(at + d));
-                else
+                else if (k == 2)
                     lnp_mq[lnp_mq_w % LNP_MQ] = 0x8000u | (uint32_t)(at + d), lnp_mq_w++;
+                else if (k == 3)
+                    lnp_pos = (uint8_t)(at + d), lnp_knob_set(3u, 1);
+                else
+                    lnp_pos = (uint8_t)(at + d), lnp_level_down(GR_LSET);
                 frames(3);
                 CHECK(lnp_cur == c0 && lnp_nsv, "QF-04 (%u): 2 s later: asked again", k);
                 if (k == 0)
                     lnp_step(d);
                 else if (k == 1)
                     lnp_set_go((uint32_t)(at + d));
-                else
+                else if (k == 2)
                     lnp_mq[lnp_mq_w % LNP_MQ] = 0x8000u | (uint32_t)(at + d), lnp_mq_w++;
+                else if (k == 3)
+                    lnp_pos = (uint8_t)(at + d), lnp_knob_set(3u, 1);
+                else
+                    lnp_pos = (uint8_t)(at + d), lnp_level_down(GR_LSET);
                 frames(3);
                 CHECK(lnp_cur == lnp_set.slot[at + d] && lnp_at(lnp_cur, lnp_spos) == at + d,
                       "QF-04 (%u): again within 2 s: the song (%u)", k, lnp_cur);

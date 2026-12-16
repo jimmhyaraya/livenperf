@@ -2506,7 +2506,8 @@ UI_SMALL static void lnp_knob_set(uint32_t slot, int32_t steps)
         lnp_pos = (uint8_t)to;
         lnp_set_touch();
     } else if (slot == 3u && steps > 0 && lnp_pos < lnp_set.n) {
-        lnp_go(lnp_set.slot[lnp_pos]);
+        if (!lnp_nsv_hold())                             /* (1.4.4, QF-04: rehearsal, NOT SAVED: again goes) */
+            lnp_go(lnp_set.slot[lnp_pos]);
     } else if (slot == 4u && lnp_pos < lnp_set.n && lnp_armed(0xDCu, "REMOVE")) {   /* (the song stays in SONGS) */
         uint32_t i;
         for (i = lnp_pos; i + 1u < lnp_set.n; i++)
