@@ -38,6 +38,7 @@
 #include <linux/fb.h>
 #include <linux/input.h>
 #include "vibe.h"
+#include "lnp_route.h"                              /* the controller's and the editor's SysEx: back to their port */
 #if LNP_ALSA
 #include <alsa/asoundlib.h>
 #endif
@@ -623,6 +624,7 @@ static void midi_in_bytes(const uint8_t *m, int n)   /* one complete message: a 
 static snd_seq_t *seq;
 static int seq_port;
 static snd_midi_event_t *seq_dec, *seq_enc;
+static lnp_route seq_route;                           /* (main flow only: midi_poll, midi_send) */
 static void seq_connect_all(void)                     /* every hardware MIDI port, both ways (new ones too: hotplug) */
 {
     snd_seq_client_info_t *ci;
@@ -662,6 +664,7 @@ static int midi_open(void)
     snd_midi_event_new(4096, &seq_dec);
     snd_midi_event_new(4096, &seq_enc);
     snd_midi_event_no_status(seq_dec, 1);
+    lnp_route_init(&seq_route);
     seq_connect_all();
     return 0;
 }
@@ -674,10 +677,15 @@ static void midi_poll(void)
             seq_connect_all();
             continue;
         }
+        if (ev->type == SND_SEQ_EVENT_PORT_EXIT || ev->type == SND_SEQ_EVENT_CLIENT_EXIT) {
+            lnp_route_gone(&seq_route, ev->data.addr.client, ev->type == SND_SEQ_EVENT_PORT_EXIT ? ev->data.addr.port : -1);
+            continue;
+        }
         if (ev->type == SND_SEQ_EVENT_SYSEX) {
             int n = (int)ev->data.ext.len;
             if (n > 0 && n <= (int)sizeof b) {
                 memcpy(b, ev->data.ext.ptr, (size_t)n);
+                lnp_route_in(&seq_route, b, n, ev->source.client, ev->source.port);
                 midi_in_bytes(b, n);               /* (ALSA joins a long SysEx's pieces only up to its buffer: one event) */
             }
             continue;
@@ -692,7 +700,9 @@ static void midi_poll(void)
 static void midi_send(const uint8_t *b, int n)
 {
     snd_seq_event_t ev;
-    if (!seq)
+    lnp_rport to;
+    int rt;
+    if (!seq || (rt = lnp_route_out(&seq_route, b, n, &to)) == LNP_RT_NONE)
         return;
     snd_seq_ev_clear(&ev);
     snd_seq_ev_set_source(&ev, seq_port);
@@ -703,7 +713,10 @@ static void midi_send(const uint8_t *b, int n)
     else if (snd_midi_event_encode(seq_enc, b, n, &ev) <= 0 || ev.type == SND_SEQ_EVENT_NONE)
         return;
     snd_seq_ev_set_source(&ev, seq_port);
-    snd_seq_ev_set_subs(&ev);
+    if (rt == LNP_RT_ONE)
+        snd_seq_ev_set_dest(&ev, (unsigned char)to.c, (unsigned char)to.p);   /* (only its own port) */
+    else
+        snd_seq_ev_set_subs(&ev);
     snd_seq_ev_set_direct(&ev);
     snd_seq_event_output_direct(seq, &ev);
 }
