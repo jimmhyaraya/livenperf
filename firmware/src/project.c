@@ -1123,12 +1123,12 @@ UI_SMALL static int panel_valid(const panel_t *q)           /* a permutation of 
     if (q->magic != PANEL_MAGIC)
         return 0;
     for (i = 0; i < NB; i++) {
-        if (q->btn[i] >= 14u || (b >> q->btn[i]) & 1u)
+        if (q->btn[i] >= FM1_NBTN || (b >> q->btn[i]) & 1u)   /* (LIVEnPERF 1.4.3: the board's, the SMK-37's 18) */
             return 0;
         b |= 1u << q->btn[i];
     }
     for (i = 0; i < NE; i++) {
-        if (q->enc[i] >= 7u || (e >> q->enc[i]) & 1u || (q->dir[i] != 1 && q->dir[i] != -1))
+        if (q->enc[i] >= FM1_NENC || (e >> q->enc[i]) & 1u || (q->dir[i] != 1 && q->dir[i] != -1))
             return 0;
         e |= 1u << q->enc[i];
     }
