@@ -227,8 +227,10 @@ int main(void)
     memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind = LNP_SND_PART, bank[0].plc[0].engine = NENGINES;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: an engine there is not, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind = LNP_SND_PART, bank[0].plc[0].engine = 0;
-    bank[0].plc[0].ulo = (uint8_t)(UP_SLOTS + 1u), bank[0].plc[0].uhi = (uint8_t)((UP_SLOTS + 1u) >> 8);
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a USER slot past the last, rc 2");
+    bank[0].plc[0].ulo = (uint8_t)(UP_SLOTS_ANY + 1u), bank[0].plc[0].uhi = (uint8_t)((UP_SLOTS_ANY + 1u) >> 8);
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a USER slot past any board's last, rc 2");
+    /* (2.0) one past this unit's, in another board's (the SMK's 714 on the FM-1): taken, played as a USER sound
+     * gone (tests/lnp_xplat_test.c) */
     memcpy(bank, bank2, sizeof bank); bank[0].plc[0].level = 128;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: level 128, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].plc[0].pan = 64;
@@ -444,6 +446,31 @@ int main(void)
                   v[LNP_ST_FLASH_MAX_MS] == 0u && voice_kills == 0u && lnp_show == 1u,
               "STATS_CLR: the counts of trouble at 0, nothing else changed");
         CHECK(fl_erases + fl_progs == w, "STATS: nothing written");
+        {   /* (1.4.3) the main loop's turns: two in the same ms, then one of 1.5 s (DevOps on the Elite: -1 counted) */
+            uint32_t s0 = lnp_loop_slow;
+            lnp_loop_max = 0;
+            lnp_poll(), lnp_poll();
+            CHECK(lnp_loop_max < 100u && lnp_loop_slow == s0, "STATS: two turns in the same ms, no gap (%u, %u)",
+                  (unsigned)lnp_loop_max, (unsigned)(lnp_loop_slow - s0));
+            fm1_ms += 1500u;
+            lnp_poll();
+            CHECK(lnp_loop_max == 1500u && lnp_loop_slow == s0 + 1u && lnp_loop_slow_at == fm1_ms,
+                  "STATS: a turn of 1.5 s, counted once (%u)", (unsigned)lnp_loop_max);
+        }
+        {   /* (1.4.3) two requests before the main loop takes the first: the second lost, counted (DevOps: INFO
+             * unanswered now and then on the SMK) */
+            static const uint8_t F[] = {0xF0, ED_HDR0, ED_HDR1, ED_HDR2, LNP_ED_STATS, 0xF7, 0};
+            uint32_t in0 = lnp_sx_in, lost0 = lnp_sx_lost, out0 = lnp_sx_out, k, j;
+            for (k = 0; k < 2u; k++)
+                for (j = 0; j < 6u; j += 3u)
+                    midi_in_event(4u | (j ? 3u : 0u) | (uint32_t)F[j] << 8 | (uint32_t)F[j + 1] << 16 |
+                                  (uint32_t)F[j + 2] << 24);
+            ed_service();
+            rx_take();
+            CHECK(lnp_sx_in == in0 + 1u && lnp_sx_lost == lost0 + 1u && lnp_sx_out == out0 + 1u,
+                  "STATS: two requests at once, the second lost and counted (in %u lost %u out %u)",
+                  (unsigned)(lnp_sx_in - in0), (unsigned)(lnp_sx_lost - lost0), (unsigned)(lnp_sx_out - out0));
+        }
         {   /* a flash part fm1_flash_id.h does not know (DevOps P2): said at power-on and on a save of the set */
             uint8_t ok0 = flash_ok, sh = lnp_show;
             flash_ok = 0, lnp_show = 0;

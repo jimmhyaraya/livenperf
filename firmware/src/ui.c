@@ -856,6 +856,14 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_STAB, ENGI_BLADE, "FILM BRASS"}, {BK_PAD, ENGI_BLADE, "BLADE PAD"}, {BK_STAB, ENGI_BLADE, "SWELL BRSS"},
     {BK_PAD, ENGI_BLADE, "DARK STRNG"}, {BK_STAB, ENGI_BLADE, "SYNC HORNS"}, {BK_PAD, ENGI_BLADE, "HOLLOW PAD"},
     {BK_LEAD, ENGI_BLADE, "SOLO BRASS"}, {BK_STAB, ENGI_BLADE, "EPIC CHORD"}, {BK_INIT, ENGI_BLADE, "INIT"},
+#if LNP_CUERPO                                       /* (2.1 prototype) REZO, last: the entries before keep their places */
+    {BK_PLUCK, ENGI_CUERPO, "SHORT HARP"}, {BK_PLUCK, ENGI_CUERPO, "PSALTERY"}, {BK_PAD, ENGI_CUERPO, "BOWED STR"},
+    {BK_PAD, ENGI_CUERPO, "AEOLIAN"}, {BK_PLUCK, ENGI_CUERPO, "MARIMBA LO"}, {BK_LEAD, ENGI_CUERPO, "QUENA"},
+    {BK_LEAD, ENGI_CUERPO, "REED PIPE"}, {BK_PLUCK, ENGI_CUERPO, "HARP BELL"}, {BK_KEYS, ENGI_CUERPO, "VIBES"},
+    {BK_PLUCK, ENGI_CUERPO, "BELL"}, {BK_PLUCK, ENGI_CUERPO, "WOOD BAR"}, {BK_FX, ENGI_CUERPO, "SAW BLADE"},
+    {BK_PAD, ENGI_CUERPO, "GLASS HARM"}, {BK_PLUCK, ENGI_CUERPO, "SLIT DRUM"}, {BK_BASS, ENGI_CUERPO, "BOX BASS"},
+    {BK_INIT, ENGI_CUERPO, "INIT"},
+#endif
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 #define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */

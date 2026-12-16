@@ -75,6 +75,8 @@ UI_SMALL static void ed_send(void)
     ed_out[ed_n++] = 0xF7;
     if (ota_wire_send(ed_out, ed_n) < 0)
         lnp_sx_drops++;                                  /* LIVEnPERF 1.4.3 (STATS): a reply the host never got */
+    else
+        lnp_sx_out++;                                    /* (and one queued whole) */
 }
 UI_SMALL static int32_t ed_rv(const uint8_t *p) { return (int32_t)(p[0] | p[1] << 7) - 8192; }
 
