@@ -19,10 +19,11 @@ enum { LNP_ST_UPTIME, LNP_ST_CPU_Q8, LNP_ST_AUDIO_MAX_US, LNP_ST_LATE, LNP_ST_HA
        LNP_ST_USB_RETRIES, LNP_ST_USB_STALLS, LNP_ST_USB_MAX_GAP, LNP_ST_MIDI_RX, LNP_ST_MIDI_TX, LNP_ST_FLASH_MAX_MS,
        LNP_ST_FLASH_WRITES, LNP_ST_SHOW, LNP_ST_SONG, LNP_ST_PART, LNP_ST_PLAYING,
        LNP_ST_FLASH_ID, LNP_ST_VOICES, LNP_ST_LOOP_MAX_MS, LNP_ST_LOOP_SLOW, LNP_ST_LOOP_SLOW_AT, LNP_ST_SX_DROPS,
-       LNP_ST_ERASES, LNP_ST_ERASE_MAX_US, LNP_ST_N };   /* (0.5: the flash's JEDEC id, after the rest: same version;
+       LNP_ST_ERASES, LNP_ST_ERASE_MAX_US, LNP_ST_SX_IN, LNP_ST_SX_LOST, LNP_ST_SX_OUT, LNP_ST_N };   /* (0.5: the flash's JEDEC id, after the rest: same version;
                                                           * 1.1: the voices sounding now, every synth part; 1.4.3: the
                                                           * main loop's longest turn, its turns of 1 s or more and when
-                                                          * the last, the replies dropped, every erase and the longest) */
+                                                          * the last, the replies dropped, every erase and the longest;
+                                                          * the SysEx frames in, lost in (one still waiting), replies out) */
 #if LNP_HW
 static uint32_t lowram_state(void);                      /* main.c (after this file), as console.c has them */
 static uint32_t stack_free_main(void), stack_free_sup(void);
@@ -143,6 +144,9 @@ UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)  
     v[LNP_ST_LOOP_SLOW] = lnp_loop_slow;
     v[LNP_ST_LOOP_SLOW_AT] = lnp_loop_slow_at;
     v[LNP_ST_SX_DROPS] = lnp_sx_drops;
+    v[LNP_ST_SX_IN] = lnp_sx_in;
+    v[LNP_ST_SX_LOST] = lnp_sx_lost;
+    v[LNP_ST_SX_OUT] = lnp_sx_out;
 #if LNP_HW
     v[LNP_ST_ERASES] = lnp_er_n;
     v[LNP_ST_ERASE_MAX_US] = lnp_er_max;
