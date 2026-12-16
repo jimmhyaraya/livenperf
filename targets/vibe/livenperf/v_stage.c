@@ -140,16 +140,26 @@ static int vs_fkey(const vibe_event *e)            /* 1: taken */
     }
     return 1;
 }
+static int vs_mode(void)                           /* which row of keys: 0 none (the FM-1's picture) */
+{
+    return vs_on() ? 1 + (lnp_show != 0) : vs_brw_on() ? 3 : vp_on() ? 4 : vn_on() ? 5 : vo_on() ? 6 : vk_on() ? 7 : vl_on() ? 8 + (cur_page()->graph == GR_LSONG) : vg_on() ? 10 + vg_index : vr_on() ? 14 : vd_on() ? 12 + (drum_page != 0) : 0;
+}
+static const vs_key *vs_row(void)                  /* F1-F6 now: the 6 keys of the open page, NULL = none (v_io.c reads it) */
+{
+    int m = vs_mode();
+    return !m ? 0 : m >= 12 ? vd_keys() : m >= 10 ? vg_keys() : m >= 8 ? vl_keys() : m == 7 ? VK_K : m == 6 ? VO_K : m == 5 ? VN_K : m == 4 ? VP_K : m == 3 ? VS_BRW_K : m == 2 ? VS_SHOW_K : VS_REH_K;
+}
 static void vs_labels(void)                        /* the keys' captions for the host's panel, when the row changes */
 {
     static int8_t last = -1;
-    int m = vs_on() ? 1 + (lnp_show != 0) : vs_brw_on() ? 3 : vp_on() ? 4 : vn_on() ? 5 : vo_on() ? 6 : vk_on() ? 7 : vl_on() ? 8 + (cur_page()->graph == GR_LSONG) : vg_on() ? 10 + vg_index : vr_on() ? 14 : vd_on() ? 12 + (drum_page != 0) : 0, i;
-    const vs_key *K = m >= 12 ? vd_keys() : m >= 10 ? vg_keys() : m >= 8 ? vl_keys() : m == 7 ? VK_K : m == 6 ? VO_K : m == 5 ? VN_K : m == 4 ? VP_K : m == 3 ? VS_BRW_K : m == 2 ? VS_SHOW_K : VS_REH_K;
+    int m = vs_mode(), i;
+    const vs_key *K;
     if (m == last)
         return;
     last = (int8_t)m;
+    K = vs_row();
     for (i = 0; i < 6; i++)
-        vibe_label(VB_F1 + i, m && K[i].cap ? K[i].cap : "");
+        vibe_label(VB_F1 + i, K && K[i].cap ? K[i].cap : "");
 }
 static int vs_touch(const vibe_event *e)           /* 1: taken by the native stage */
 {
