@@ -154,13 +154,13 @@ int main(void)
         CHECK(f, "BUTTONS: PLAY's three levels and off");
         lnp_pled = 2u;                                   /* (the beat, between two samples: a level that holds) */
         lnp_ctlh_leds(nl, dl, bl);
-        f = lnp_ctlh_lvl[B_PLAY] == 3u;
-        song.playing = 0;
+        f = lnp_ctlh_lvl[B_PLAY] == 4u;
+        song.playing = 0, lnp_pled = 3u;
         lnp_ctlh_leds(nl, dl, bl);
         f &= lnp_ctlh_lvl[B_PLAY] == 4u;
         song.playing = 1;
         lnp_pled = pl;
-        CHECK(f, "BUTTONS: PLAY with the beat: lit playing, blink stopped");
+        CHECK(f, "BUTTONS: PLAY with the beat: the SMK's even blink, playing or stopped");
     }
     f = last(6u);
     CHECK(f >= 0 && (fr[f][10] & 1u), "STATE: PLAY");
