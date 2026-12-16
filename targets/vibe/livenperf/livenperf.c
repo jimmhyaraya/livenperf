@@ -372,6 +372,7 @@ static void v_par_sync(void)                       /* the panel's own changes go
     }
 }
 
+static volatile int v_help;                        /* HOME (the VIBE's): what every control does; 2: the first start's quick start */
 void vibe_on_init(float sample_rate)
 {
     int n;
@@ -379,7 +380,7 @@ void vibe_on_init(float sample_rate)
     v_step = (float)FS / v_sr;
     n = vibe_store_read("flash.bin", nor, (int)sizeof nor);
     if (n != (int)sizeof nor)
-        web_nor_erase();                          /* a first start: an empty flash (the unit's GUIDE / MY ATUN) */
+        web_nor_erase(), v_help = 2;              /* a first start: an empty flash (MY ATUN), and the quick start */
     memcpy(v_saved, nor, sizeof nor);
     web_boot();
     v_flash_writes = web_flash_writes_count();
@@ -391,18 +392,35 @@ void vibe_on_init(float sample_rate)
     vibe_log("LIVEnPERF VIBE started");
 }
 
-static volatile int v_help;                        /* HOME (the VIBE's): what every control does */
 #define V_HSW_SET(i) (v_help_sw[((unsigned)(i) >> 5) & 3u] |= 1u << ((unsigned)(i) & 31u))
 static uint32_t v_help_sw[4];                       /* (VB-08) the buttons whose release the help swallows */
 static const char *const V_HELP[] = {
     "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "LEVELS / PAGES / TRACK",
     "K1-K6", "SEL ENV LFO ARP FX SEQ", "BACK", "HOME (held 3 s: SHOW / REH)",
-    "DATA PUSH", "SAVE (held: store the song)", "ENTER held", "FOCUS: DATA walks, ENTER presses", "PLAY  STOP  REC  OCT", "PLAY  STOP  REC(TAP)  OCT", "F1-F6", "the row on screen",
+    "ENTER / DATA PUSH", "SAVE: go in (DATA held: store the song)", "ENTER held", "FOCUS: DATA walks, ENTER presses", "PLAY  STOP  REC  OCT", "PLAY  STOP  REC(TAP)  OCT", "F1-F6", "the row on screen",
     "TOUCH", "rows, tabs, tracks; pick: up; SAVE value: SAVE"};   /* (QA TRANSVERSAL-13: fits its row) */
+/* (Jim 2026-12-16, in REAPER: "which one is ENTER?") the first start's one screen: the way down, up and around. Any
+ * control closes it (that press does nothing else); the HOME help above has it all again */
+static const char *const V_QUICK[] = {
+    "ENTER (SAVE)", "go in, one level down", "BACK", "go up (held 3 s: SHOW / REH)",
+    "A", "levels: STAGE, SETLIST, SONG, SOUNDS", "B", "pages of this level",
+    "DATA", "track (held: store the song)", "K1-K6", "SEL ENV LFO ARP FX SEQ: the sound's pages",
+    "PLAY", "the song plays", "F1-F6 / TOUCH", "the row on screen, rows and tabs",
+    "HOME", "every control, any time", "", "ANY CONTROL: START"};
 static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
 static int vu_event(const vibe_event *e);          /* (Port A, v_user.c) */
 static void v_event(const vibe_event *e)
 {
+    if (v_help == 2 && e->type == VIBE_EV_SYSEX)
+        v_help = 0;                               /* (a controller or the editor speaks: its own guide; the event goes on) */
+    if (v_help == 2 && (e->type == VIBE_EV_BUTTON || e->type == VIBE_EV_ENCODER || e->type == VIBE_EV_TOUCH ||
+                        e->type == VIBE_EV_STAGE || e->type == VIBE_EV_AREA || e->type == VIBE_EV_PAD)) {
+        if (e->type == VIBE_EV_BUTTON && e->down)    /* (the quick start: a press closes it, its release is swallowed) */
+            v_help = 0, V_HSW_SET(e->id);
+        else if (e->type != VIBE_EV_BUTTON && (e->type != VIBE_EV_TOUCH || e->down))
+            v_help = 0;
+        return;
+    }
     if (e->type == VIBE_EV_BUTTON && e->id == VB_HOME) {
         if (e->down)
             v_help = !v_help;
@@ -828,7 +846,10 @@ void vibe_on_draw(uint16_t *fb)
     }
     vg_clear(V_BG);
     if (v_help) {
-        vg_controls("LIVEnPERF", V_HELP, (int)(sizeof V_HELP / sizeof V_HELP[0] / 2));
+        if (v_help == 2)
+            vg_controls("LIVEnPERF QUICK START", V_QUICK, (int)(sizeof V_QUICK / sizeof V_QUICK[0] / 2));
+        else
+            vg_controls("LIVEnPERF", V_HELP, (int)(sizeof V_HELP / sizeof V_HELP[0] / 2));
         return;
     }
     V_MT_ENTER();

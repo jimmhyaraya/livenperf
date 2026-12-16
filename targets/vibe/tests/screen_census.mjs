@@ -35,6 +35,7 @@ const ACT = {
   'HOME(host)': () => btn(17), 'SAVE held': () => btn(B.DATA, 1.5), 'ENTER held': () => btn(B.ENTER, 1.5),
 };
 run(3.0);   // boot
+btn(17);    // (the first start's quick start: any control closes it)
 const touch = (x, y) => { e.vibe_wasm_event(16, 0, 1, y * 512 + x, 0); run(0.06); e.vibe_wasm_event(16, 2, 0, y * 512 + x, 0); run(0.2); };
 const PREFIX = (process.env.PREFIX || '').split(',').filter(Boolean);   // ("T@x:y": a touch at x, y)
 for (const a of PREFIX) { const m = /^T@(\d+):(\d+)$/.exec(a); if (m) ACT[a] = () => touch(+m[1], +m[2]); }   // a scenario's start: these actions first (the census from there)
