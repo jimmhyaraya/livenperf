@@ -833,6 +833,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     int32_t bendq;
 #if LNP_AT
     int32_t at_q, at_c, at_s, at_v;                     /* (LIVEnPERF: AFTERTOUCH's pitch, cutoff, shape, vibrato) */
+#if !BOARD_SMK37
+    uint32_t at_ph;                                     /* (2.0-A) the vibrato's phase this block, once per track */
+#endif
 #endif
     int16_t pe_new[8];
     for (i = 0; i < n; i++)
@@ -865,6 +868,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             default: break;
             }
         }
+#if !BOARD_SMK37
+        at_ph = (at_vph[ti % NTRK] += n * (SMK_VIB_HZ * 97391u));   /* (one step a block, whatever the voices) */
+#endif
     }
 #endif
     for (i = 0; i < NVOICE; i++) {
@@ -949,7 +955,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #elif LNP_AT
             if (at_v) {                                 /* (2.0-A) AFTERTOUCH's vibrato, as the SMK's: a phase of the
                                                          * track's own, by samples (no TIMER4 on a host) */
-                uint32_t ph = (at_vph[(uint32_t)(t - trk) % NTRK] += n * (SMK_VIB_HZ * 97391u));
+                uint32_t ph = at_ph;
                 int32_t tri = (int32_t)((ph >> 15) & 0xFFFFu);
                 tri = (ph & 0x80000000u ? 0xFFFF - tri : tri) - 32768;
                 q += (tri * at_v) >> 10;
