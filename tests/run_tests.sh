@@ -99,11 +99,17 @@ xplat() {
     XP_HIGH=1 "$OUT/lnp_xplat_smk" make "$OUT/xp_h.bk" "$OUT/xp_h.fp" >/dev/null || return 1
     sed '/^song 5/,$d; /^ sound /d' "$OUT/xp_h.fp" > "$OUT/xp_h.head"   # (the SMK plays velocity its own way: voice.c LNP_VEL_SMK)
     for d in fm1 vibe; do
-        "$OUT/lnp_xplat_$d" take "$OUT/xp_h.bk" "$OUT/xp_h-$d.fp" | grep -v "left out\| ok$" && return 1
+        "$OUT/lnp_xplat_$d" take "$OUT/xp_h.bk" "$OUT/xp_h-$d.fp" | grep -v "left out\| ok$\|: control " && return 1
         sed '/^song 5/,$d; /^ sound /d' "$OUT/xp_h-$d.fp" | cmp -s - "$OUT/xp_h.head" || { echo "lnp_xplat: the SMK's U601 on $d"; return 1; }
         grep -q "^song 5 " "$OUT/xp_h-$d.fp" || { echo "lnp_xplat: song 5 on $d"; return 1; }
     done
-    echo "lnp_xplat: ok (3 x 3 moves as each unit's own; the SMK's U601 on the FM-1 and the VIBE: all taken, plays as a USER sound gone)"
+    XP_CTL=1 "$OUT/lnp_xplat_smk" make "$OUT/xp_c.bk" "$OUT/xp_c.fp" >/dev/null || return 1   # (the SMK in MODE CONTROL)
+    for d in fm1 smk vibe; do
+        "$OUT/lnp_xplat_$d" take "$OUT/xp_c.bk" "$OUT/xp_c-$d.fp" > "$OUT/xp_c-$d.out" || { echo "lnp_xplat: the SMK in CONTROL on $d"; cat "$OUT/xp_c-$d.out"; return 1; }
+    done
+    grep -q "control 1" "$OUT/xp_c-smk.out" && grep -q "control 0" "$OUT/xp_c-fm1.out" && grep -q "control 0" "$OUT/xp_c-vibe.out" ||
+        { echo "lnp_xplat: MODE CONTROL not kept on the SMK, or taken elsewhere"; return 1; }
+    echo "lnp_xplat: ok (3 x 3 moves as each unit's own; the SMK's U601 on the FM-1 and the VIBE: all taken, plays as a USER sound gone; the SMK in CONTROL restored on all three, CONTROL kept on the SMK only)"
 }
 [ $xp_ok = 1 ] && run "LIVEnPERF 2.0: songs, USER sounds, the setlist and the favourites moved between the FM-1, the SMK-37 and the VIBE through the editor's backup" xplat
 for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1 -DLNP_GH_ALL=1"; do
