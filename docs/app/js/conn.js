@@ -8,7 +8,7 @@
 //
 // states: "off" (not started) | "searching" (no FM-1 yet) | "ready" | "lost" (had one, looking for it again)
 import { Link, readInfo, req } from "#core/proto.js";
-import { candidates } from "./midi/port.js?v=cf87caa7";
+import { candidates } from "./midi/port.js?v=92fd992b";
 
 const STATS = 96;
 
