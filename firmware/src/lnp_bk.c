@@ -87,8 +87,9 @@ UI_SMALL static int lnp_bk_set_ok(const lnp_setobj_t *o, uint32_t n)
     for (i = 0; i < LNP_UGR; i++)
         if (o->ugr[i].len >= 1u && o->ugr[i].len <= 16u && o->ugr[i].div >= NDIV_STEP)
             return 0;
-    if (n >= LNP_SETOBJ_V5) {                            /* (0.5: the MIDI remote's map) */
-        if (o->rmt[0] != LNP_RMT_OK || o->rmt[1] > 17u || o->rmt[2] > 2u || o->rmt[53] > 17u || o->rmt[54] > 3u ||
+    if (n >= LNP_SETOBJ_V5) {                            /* (0.5: the MIDI remote's map; 54: bit 0 MULTI, 1 PC, 2 (2.0) the
+                                                          * SMK-37 as a controller, read on the SMK only: lnp_rmt.c) */
+        if (o->rmt[0] != LNP_RMT_OK || o->rmt[1] > 17u || o->rmt[2] > 2u || o->rmt[53] > 17u || o->rmt[54] > 7u ||
             o->rmt[55] > 18u)
             return 0;
         for (i = 0; i < LNP_RC; i++)
