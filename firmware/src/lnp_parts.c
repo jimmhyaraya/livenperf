@@ -1193,9 +1193,16 @@ static uint32_t lnp_nsv;                                 /* the scene change hel
 /* (1.4.4, QA QF-04, the coordinator) a song picked without a question (the pedal's SONG- / SONG+ and PART#, a Program
  * Change, the SMK-37's < > and pads), in rehearsal with edits not saved: the first asks, as a part does; the same
  * again within 2 s goes. Show never asks (nothing there is kept); a song already waiting was asked for */
+static uint8_t lnp_cap_nobpm;                            /* (1.4.4) lnp_cap_crc: the tempo as saved (lnp_stage.c) */
 UI_SMALL static int lnp_nsv_hold(void)
 {
-    if (lnp_show || lnp_cue != LNP_NONE || !lnp_unsaved())
+    int u;
+    if (lnp_show || lnp_cue != LNP_NONE)
+        return 0;
+    lnp_cap_nobpm = 1;                                   /* (the coordinator: a tempo tapped, the usual in rehearsal, */
+    u = lnp_unsaved();                                   /* does not ask; it goes as any change does) */
+    lnp_cap_nobpm = 0;
+    if (!u)
         return 0;
     if (lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= 2000) {
         lnp_nsv = 0;

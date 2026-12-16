@@ -747,6 +747,8 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
     s = (lnp_song_t *)lnp_stage_buf();                    /* (the editor's snapshot, if any, is gone) */
     memcpy(s, o, sizeof *s);
     lnp_capture(s, lnp_cur);
+    if (lnp_cap_nobpm)
+        s->bpm = o->bpm;                                 /* (1.4.4, the coordinator: a tempo tapped is not asked for) */
     {   /* (1.4.1) as it would be stored: what a song keeps (lnp_song4.h), not the sounds' own values */
         lnp_csong_t *a = (lnp_csong_t *)(s + 1), *b = a + 1;
         lnp_c_pack(a, o, lnp_drum_snd % LNP_SND);
@@ -1466,6 +1468,10 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
         ui.arm_t = UI_ARM_T, lnp_fac_hold = dt | 1u, ui.force = 1;
         if (dt >= 3000u && !lnp_fac_t) {
             ui.arm = 0, lnp_fac_hold = 0;
+            if (song.playing || transport_req || lnp_show) {   /* (1.4.4, Auditor N1: as KNOB 4's way; PLAY since */
+                ui_message("STOP FIRST");                /* it was armed) */
+                return;
+            }
             ui_message("ERASING: KEEP POWER ON");
             lnp_fac_t = fm1_ms | 1u;
         }

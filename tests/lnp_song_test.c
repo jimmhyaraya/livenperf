@@ -526,6 +526,20 @@ int main(void)
             lnp_load_now(c0);
             frames(3);
             CHECK(lnp_cur == c0 && !lnp_unsaved(), "QF-04: back on the song, as saved");
+            {   /* (1.4.4, the coordinator) a tempo tapped alone: the song goes at once */
+                int16_t b0 = song.g[G_BPM];
+                song.g[G_BPM] = (int16_t)(b0 + 6);
+                CHECK(lnp_unsaved(), "QF-04: the tempo moved: unsaved");
+                ui.msg[0] = 0, lnp_nsv = 0;
+                lnp_step(d);
+                frames(3);
+                CHECK(lnp_cur == lnp_set.slot[at + d] && strcmp(ui.msg, "NOT SAVED: AGAIN TO GO"),
+                      "QF-04: only the tempo: not asked (%u, %s)", lnp_cur, ui.msg);
+                lnp_want = (uint8_t)at;
+                lnp_load_now(c0);
+                frames(3);
+                CHECK(lnp_cur == c0 && !lnp_unsaved(), "QF-04: back, as saved (%d)", song.g[G_BPM]);
+            }
         }
         {   /* (1.4.4, QA QF-05) what the SMK-37's faders move on a track in SHOW is given back when Show ends */
             int16_t l0 = trk[0].p[P_LEVEL], r0 = trk[1].p[P_REV];
@@ -2616,12 +2630,9 @@ int main(void)
         CHECK(lnp_cur == lnp_set.slot[1], "PC OFF: the set does not move");
         lnp_knob(GR_LMIDI, 0, 1);
         song.playing = 1;
-        LNP_MIN(0xC4u, 0, 0);
-        if (lnp_unsaved()) {                             /* (1.4.4, QF-04: the tempo tapped is an edit: asked, then the PC again) */
-            CHECK(lnp_cue == LNP_NONE && !strcmp(ui.msg, "NOT SAVED: AGAIN TO GO"), "PC, the tempo not saved: asked (%s)", ui.msg);
-            LNP_MIN(0xC4u, 0, 0);
-        }
-        CHECK(lnp_cur == lnp_set.slot[1] && lnp_cue == lnp_set.slot[0], "PC while playing: CUE");
+        CHECK(lnp_unsaved(), "the tempo tapped: unsaved");
+        LNP_MIN(0xC4u, 0, 0);                            /* (1.4.4, the coordinator: a tapped tempo alone does not ask) */
+        CHECK(lnp_cur == lnp_set.slot[1] && lnp_cue == lnp_set.slot[0], "PC while playing, the tempo tapped: CUE at once");
         song.playing = 0;
         frames(2);
         lnp_knob(GR_LMCH, 2, -17);
@@ -3585,6 +3596,20 @@ int main(void)
         frames(2);
         press(B_SAVE);
         CHECK(!lnp_fac_t && ui.arm == 0xDEu, "QF-03: SAVE asks again (%s)", ui.msg);
+        {   /* (1.4.4, Auditor N1) armed stopped, then PLAY, SAVE held 3 s: nothing erased, STOP FIRST */
+            uint32_t t0 = fm1_ms, w = fl_erases;
+            song.playing = 1;
+            hold_btn(B_SAVE, 1);
+            while (fm1_ms - t0 < 3300u)
+                frames(1);
+            hold_btn(B_SAVE, 0);
+            CHECK(!lnp_fac_t && fl_erases == w && !ui.arm && !strcmp(ui.msg, "STOP FIRST"),
+                  "N1: playing, SAVE held 3 s: nothing erased (%s)", ui.msg);
+            song.playing = 0, transport_req = 0;
+            frames(2);
+            press(B_SAVE);
+            CHECK(!lnp_fac_t && ui.arm == 0xDEu, "N1: stopped, SAVE: asks again (%s)", ui.msg);
+        }
         {
             uint32_t t0 = fm1_ms;
             hold_btn(B_SAVE, 1);
