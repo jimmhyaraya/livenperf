@@ -135,6 +135,7 @@ static void vq_drain(void)                         /* the audio flow: MIDI (and,
 
 /* the main loop, in the control flow (V_UI_FLOW): a frame every 15 ms of device time, the inputs in between;
  * from every event and every draw (a plugin with its window closed still sends events) */
+static void v_par_sync(void);
 static void v_loop(void)
 {
 #if V_UI_FLOW
@@ -144,6 +145,7 @@ static void v_loop(void)
     if (fm1_ms - web_last_frame >= 15u) {
         web_last_frame = fm1_ms;
         web_frame();
+        v_par_sync();
     } else {
         web_btn_merge();
         ui_input();
@@ -155,9 +157,68 @@ static void v_loop(void)
 static void v_touch(const vibe_event *e);
 static uint8_t v_saved[sizeof nor];               /* the image as last written to the store (the draw flow's) */
 
-static const vibe_param V_PARAMS[2] = {{"tempo", "Tempo", 40, 300, 100, "BPM", 0, 0},
-                                       {"show_mode", "Show mode", 0, 1, 0, "", 2, 0}};
-static const char *const V_GROUPS[2] = {"Stage", "Stage"};
+/* the host's parameters: tempo and the show mode (what the hosts need to take it as native, touch on), then the
+ * mixer of SDK 11 (fixed ids: a mixer controller, a profile's faders or the DAW move the tracks T1 T2 T3 DR) */
+static const char *const V_ONOFF[2] = {"OFF", "ON"};
+#define V_NPAR 14
+enum { VP_TEMPO, VP_SHOW, VP_MIX };                /* VP_MIX + 3 t: level, pan, mute of track t */
+static const vibe_param V_PARAMS[V_NPAR] = {
+    {"tempo", "Tempo", 40, 300, 100, "BPM", 0, 0},
+    {"show_mode", "Show mode", 0, 1, 0, "", 2, 0},
+    {"mix_1_level", "T1 Level", 0, 1, 104.0f / 127.0f, "", 0, 0}, {"mix_1_pan", "T1 Pan", -1, 1, 0, "", 0, 0},
+    {"mix_1_mute", "T1 Mute", 0, 1, 0, "", 2, V_ONOFF},
+    {"mix_2_level", "T2 Level", 0, 1, 104.0f / 127.0f, "", 0, 0}, {"mix_2_pan", "T2 Pan", -1, 1, 0, "", 0, 0},
+    {"mix_2_mute", "T2 Mute", 0, 1, 0, "", 2, V_ONOFF},
+    {"mix_3_level", "T3 Level", 0, 1, 104.0f / 127.0f, "", 0, 0}, {"mix_3_pan", "T3 Pan", -1, 1, 0, "", 0, 0},
+    {"mix_3_mute", "T3 Mute", 0, 1, 0, "", 2, V_ONOFF},
+    {"mix_4_level", "Drums Level", 0, 1, 104.0f / 127.0f, "", 0, 0}, {"mix_4_pan", "Drums Pan", -1, 1, 0, "", 0, 0},
+    {"mix_4_mute", "Drums Mute", 0, 1, 0, "", 2, V_ONOFF}};
+static const char *const V_GROUPS[V_NPAR] = {"Stage", "Stage", "Mix", "Mix", "Mix", "Mix", "Mix", "Mix",
+                                             "Mix", "Mix", "Mix", "Mix", "Mix", "Mix"};
+static float v_par_seen[V_NPAR];                   /* what the host was last told (the control flow's) */
+
+static int16_t *v_lvl(uint32_t t) { return t == TRK_DRUM ? &song.g[G_DRLVL] : &trk[t].p[P_LEVEL]; }
+static float v_par_now(int i)                      /* the firmware's value of parameter i */
+{
+    uint32_t t, w;
+    if (i == VP_TEMPO) return (float)song.g[G_BPM];
+    if (i == VP_SHOW) return lnp_show ? 1.0f : 0.0f;
+    t = (uint32_t)(i - VP_MIX) / 3u, w = (uint32_t)(i - VP_MIX) % 3u;
+    if (w == 0u) return (float)*v_lvl(t) / 127.0f;
+    if (w == 1u) return trk[t].p[P_PAN] < 0 ? (float)trk[t].p[P_PAN] / 64.0f : (float)trk[t].p[P_PAN] / 63.0f;
+    return trk[t].p[P_MUTE] ? 1.0f : 0.0f;
+}
+static void v_par_from_host(int i, float v)        /* (the control flow: the main loop's side, as the editor's ED_TRACK_MIX) */
+{
+    uint32_t t, w;
+    if (i < 0 || i >= V_NPAR || i == VP_SHOW)
+        return;                                    /* (the show mode is reported, not set: HOME held is the way in) */
+    v_par_seen[i] = v;
+    if (i == VP_TEMPO) {
+        song.g[G_BPM] = (int16_t)clamp((int32_t)(v + 0.5f), GP[G_BPM].min, GP[G_BPM].max);
+        lnp_gen++;
+        return;
+    }
+    t = (uint32_t)(i - VP_MIX) / 3u, w = (uint32_t)(i - VP_MIX) % 3u;
+    if (w == 0u)
+        *v_lvl(t) = (int16_t)clamp((int32_t)(v * 127.0f + 0.5f), 0, 127);
+    else if (w == 1u)
+        trk[t].p[P_PAN] = (int16_t)clamp((int32_t)(v < 0 ? v * 64.0f - 0.5f : v * 63.0f + 0.5f), -64, 63);
+    else
+        trk[t].p[P_MUTE] = (int16_t)(v >= 0.5f);
+    ui.force = 1;
+}
+static void v_par_sync(void)                       /* the panel's own changes go back to the host (a frame's work) */
+{
+    int i;
+    for (i = 0; i < V_NPAR; i++) {
+        float v = v_par_now(i), d = v - v_par_seen[i];
+        if (d > 0.004f || d < -0.004f) {
+            v_par_seen[i] = v;
+            vibe_param_set(i, v);
+        }
+    }
+}
 
 void vibe_on_init(float sample_rate)
 {
@@ -170,7 +231,7 @@ void vibe_on_init(float sample_rate)
     memcpy(v_saved, nor, sizeof nor);
     web_boot();
     v_flash_writes = web_flash_writes_count();
-    vibe_params(V_PARAMS, 2);                     /* (hosts take a firmware with parameters in groups as native: touch on) */
+    vibe_params(V_PARAMS, V_NPAR);                     /* (hosts take a firmware with parameters in groups as native: touch on) */
     vibe_param_groups(V_GROUPS);
     vibe_label(VB_F5, "HOME"), vibe_label(VB_F6, "SAVE");   /* the keys' captions (the host's panel) */
     vibe_label(VB_K1, "SEL"), vibe_label(VB_K2, "ENV"), vibe_label(VB_K3, "LFO");
@@ -195,8 +256,13 @@ static void v_event(const vibe_event *e)
         v_help = 0;
         return;
     }
-    if (e->type == VIBE_EV_PARAM && e->id == 0) {
-        vq_put(VQ_PARAM, 0, (int16_t)e->value, 0);
+    if (e->type == VIBE_EV_PARAM) {
+#if V_UI_FLOW
+        v_par_from_host((int)e->id, e->value);
+#else
+        if (e->id == VP_TEMPO)
+            vq_put(VQ_PARAM, 0, (int16_t)e->value, 0);
+#endif
         return;
     }
     if (e->type == VIBE_EV_BUTTON) {
