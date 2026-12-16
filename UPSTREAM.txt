@@ -572,6 +572,15 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   the next, a glitch at every BPM step (SPACE's floor sends every track to the delay). The old read now fades out and
   the new one in over 512 samples (~12 ms); nothing changes while the time stays (the golden renders the same).
   tests/lnp_dly_test.c. Not reported upstream yet (SLOOP / Felucca have the same fx_buses).
+- usb.c sysex_byte / ota_frame_get / ota_frame_done, editor.c ed_service, main.c (LIVEnPERF's fix, 1.4.3; DevOps on the
+  Elite, 2026-12-16: INFO at 20/s, ~1 in 1,700 unanswered, at 1/s none): two ways a host request was lost. (a) Only
+  one received frame could wait: a request arriving before the main loop took the last one was dropped. Frames now
+  queue two deep (the ISR moves sx_fw, the main loop sx_fr; a third while two wait is dropped and counted). (b) A
+  web-editor frame completing between the main loop's ed_service() and ota_service() was decoded by ota_take as not
+  M-UPGRADE's and thrown away. ed_service now returns 1 when it left a waiting frame that is not its own, and the
+  main loop calls ota_service only then (only the main loop takes frames, so it is the same one); recovery's
+  ota_service is unchanged. tests/midi_uart_test.c, tests/lnp_bk_test.c. Not reported
+  upstream yet (SLOOP / Felucca have the same one-frame buffer and the same order).
 - Felucca #321 (TRIO retriggered in its release) and Felucca-Engines #4 (LOFI's tone multiply): already fixed in
   SLOOP 2.8.5 its own way; tests/lnp_upstream_test.c keeps them. (01bc1c0)
 - midi_uart.c um_drain / um_find: after a TRS ring overrun the input stayed deaf; it now finds the next message
