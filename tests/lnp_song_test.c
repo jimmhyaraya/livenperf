@@ -2037,6 +2037,26 @@ int main(void)
                 lnp_pat_put(LNP_NPAT - 1u, 0, 0, LNP_NPAT);
                 arp_plen[0] = 0;
             }
+            {                                            /* (2.0, VB-22) the FX pages walked: each its own hint */
+                uint32_t i, pf = NPAGES, ps = NPAGES, h = ui.home, st = lnp_stage, mn = ui.menu, pgs = ui.page;
+                for (i = 0; i < NPAGES; i++)
+                    if (PAGES[i].fam == FAM_FX && str_eq(PAGES[i].title, "FILTER"))
+                        pf = i;
+                    else if (PAGES[i].fam == FAM_FX && str_eq(PAGES[i].title, "SLICER"))
+                        ps = i;
+                CHECK(pf < NPAGES && ps < NPAGES, "VB-22: FILTER and SLICER pages (%u %u)", pf, ps);
+                ui.home = 0, lnp_stage = 0, ui.menu = 0, ui.msg_t = 0;
+                ui.page = (uint8_t)pf;
+                lnp_poll();
+                CHECK(ui.msg_t && !strcmp(ui.msg, "LEFT DARK, RIGHT THIN"), "VB-22: FILTER's hint (%s)", ui.msg);
+                ui.page = (uint8_t)ps;
+                lnp_poll();
+                CHECK(ui.msg_t && !strcmp(ui.msg, "CUTS THE SOUND IN TIME"), "VB-22: then SLICER's, not FILTER's (%s)", ui.msg);
+                ui.page = (uint8_t)pgs, ui.home = (uint8_t)h, lnp_stage = (uint8_t)st, ui.menu = (uint8_t)mn;
+                lnp_poll();
+                CHECK(!ui.msg_t || strcmp(ui.msg, "CUTS THE SOUND IN TIME"), "VB-22: off the FX pages, the hint gone");
+                ui.msg_t = 0;
+            }
             {                                            /* (2.0) a chain: P23 then P24 (NEXT, byte 10), back to P23 */
                 static lnp_pbank_t cb;
                 track_t *t = &trk[0];

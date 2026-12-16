@@ -330,15 +330,22 @@ UI_SMALL static void lnp_poll(void)
                                              {"SLICER", "CUTS THE SOUND IN TIME"}, {"DLY", "SHARED BY ALL SOUNDS"},
                                              {"REV/CHO", "SHARED BY ALL SOUNDS"}};
         static uint8_t pg0 = 0xFF;
+        static const char *fxh;                          /* (2.0, VB-22) the hint showing, 0: none */
         if (lnp_pmsg[0] && ui.msg_t < 20) {              /* (0.9: the pattern bank's word, after the save's own) */
             ui_message(lnp_pmsg);
             lnp_pmsg[0] = 0;
         }
         uint32_t pg = lnp_stage || ui.home || ui.menu ? 0xFFu : ui.page, i;
-        if (pg != pg0 && pg != 0xFFu && cur_page()->fam == FAM_FX && ui.msg_t < 30)
-            for (i = 0; i < sizeof FXH / sizeof FXH[0]; i++)
-                if (str_eq(cur_page()->title, FXH[i][0]))
-                    ui_message(FXH[i][1]);
+        if (pg != pg0) {
+            int own = fxh && ui.msg_t && str_eq(ui.msg, fxh);   /* (the last page's hint still up: not another's */
+            if (own)                                     /* message, it goes with its page; VB-22: FILTER's stayed */
+                ui.msg_t = 0, ui.force = 1;              /* over the next FX pages, theirs never said) */
+            fxh = 0;
+            if (pg != 0xFFu && cur_page()->fam == FAM_FX && (own || ui.msg_t < 30))
+                for (i = 0; i < sizeof FXH / sizeof FXH[0]; i++)
+                    if (str_eq(cur_page()->title, FXH[i][0]))
+                        ui_message(fxh = FXH[i][1]);
+        }
         pg0 = (uint8_t)pg;
     }
     if ((lnp_pv.on || lnp_pv_osel) && (lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_LSND)) {
