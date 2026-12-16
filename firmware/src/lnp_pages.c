@@ -478,7 +478,7 @@ UI_SMALL static void lnp_graph_pat(void)
     rh = H / (hi - lo + 1u);
     rh = rh < 2u ? 2u : rh > 8u ? 8u : rh;
     if (song.playing && tot && TSEL->p[P_AMODE] == AM_PAT)
-        play = TSEL->arp_idx % tot;
+        play = TSEL->arp_idx % lnp_pch_tot(ti);          /* (2.0: in a pattern of its chain, no cursor here) */
     w0 = !arp_prec && play < tot ? play / LNP_PRW * LNP_PRW : tot ? (tot - 1u) / LNP_PRW * LNP_PRW : 0u;
     for (i = 0; i <= LNP_PRW; i++) {                     /* the beats, the bars */
         int32_t x = 14 + (int32_t)i * 7;
@@ -589,7 +589,7 @@ UI_SMALL static void lnp_knob_pbk(uint32_t slot, int32_t steps)
             return;
         }
         ui.arm = 0;
-        if (lnp_pat_put(lnp_pbk_sel, 0, 0)) {
+        if (lnp_pat_put(lnp_pbk_sel, 0, 0, LNP_NPAT)) {
             ui_message("DELETE FAILED");
             return;
         }

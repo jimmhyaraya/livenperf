@@ -517,7 +517,7 @@ document.getElementById("midiknobs").hidden = !navigator.requestMIDIAccess;
 // (LIVEnPERF 2.0) an SMK-37 in CONTROL (GLO > BUTTON MAP > MODE) plugged in: its HELLO and channel 16 go to the
 // firmware's receiver (lnp_ctlh.c) as from the FM-1's USB, and what the receiver sends back (F0 7D 4C 50 ..., the pads'
 // colours, the lights, the text) goes to the SMK's MIDI output, the one named as the input its HELLO came from
-let midiAccess = null, ctlOut = null, ctlSeen = 0;
+let midiAccess = null, ctlOut = null, ctlIn = null, ctlSeen = 0;
 const isCtl = (b) => b.length >= 5 && b[0] === 0xF0 && b[1] === 0x7D && b[2] === 0x4C && b[3] === 0x50;
 function ctlFrames(bytes) {                                       // the frames of a reply: the controller's to the SMK,
   const rest = [];                                                // the others (the editor's) returned
@@ -533,7 +533,7 @@ function ctlFrames(bytes) {                                       // the frames 
 }
 function ctlBind(input) {
   if (!midiAccess) return;
-  ctlOut = null;
+  ctlOut = null, ctlIn = input;
   const outs = [...midiAccess.outputs.values()].filter((o) => o.state === "connected"), nm = input.name || "";
   // (QA Web: on Windows the two names differ, "MIDIOUT2 (X)" and "X"): the same name, else one that holds the other, else the only SMK-named output
   ctlOut = outs.find((o) => o.name === nm) || outs.find((o) => nm && o.name && (o.name.includes(nm) || nm.includes(o.name)))
@@ -562,9 +562,11 @@ async function midiOn() {
             return;
           }
           if (d.length < 2 || d[0] < 0x80 || d[0] > 0xEF) return;
-          const smk = d[0] === 0xBF && performance.now() - ctlSeen < 5000;   // (its channel 16: the receiver's, not a knob)
+          const hosted = ctlIn && performance.now() - ctlSeen < 5000, c16 = (d[0] & 0x0F) === 15 && hosted;
+          const smk = c16 && input === ctlIn;                     // (channel 16 while an SMK is hosted: the receiver's
           const k = knobsOn && !smk && (d[0] & 0xF0) === 0xB0 ? midiKnob(knobCC, d[1], d[2] || 0, knobMode) : null;
-          if (!k) send({ type: "midi", data: [d[0], d[1], d[2] || 0] });
+          if (!k) { if (!c16 || smk) send({ type: "midi", data: [d[0], d[1], d[2] || 0] }); }   // from its own input
+          // only; another input's: a knob of the panel, or nothing, never the SMK's buttons)
           else if (k.master !== undefined) { setMaster(k.master); drawKnob(knobs.find((x) => x.role === "master")); }
           else turn(knobs.find((x) => x.role === k.role), k.n);
         };

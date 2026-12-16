@@ -355,6 +355,28 @@ int main(void)
         CHECK(strcmp(ui.msg, "THE SET IS EMPTY") == 0, "stage: no set, said (%s)", ui.msg);
         lnp_set.n = n0;
     }
+    {   /* the song loaded taken out of the set (QA 16-dic): SONG > goes to the one now at its place */
+        lnp_set_t keep = lnp_set;
+        uint32_t x = 1;
+        while (x < LNP_SONGS && (x == 4u || !lnp_used(x)))
+            x++;
+        CHECK(x < LNP_SONGS, "out of the set: a third song");
+        lnp_set.n = 0;
+        lnp_set.slot[lnp_set.n++] = 4;
+        lnp_set.slot[lnp_set.n++] = 0;
+        lnp_set.slot[lnp_set.n++] = (uint8_t)x;
+        lnp_want = 1;
+        lnp_load_now(0);
+        CHECK(lnp_at(lnp_cur, lnp_spos) == 1, "out of the set: loaded at place 2 (%d)", (int)lnp_at(lnp_cur, lnp_spos));
+        lnp_set.slot[1] = lnp_set.slot[2], lnp_set.n = 2;   /* (lnp_knob_set's REMOVE) */
+        CHECK(lnp_cur == 0 && lnp_at(lnp_cur, lnp_spos) < 0, "out of the set: still loaded, no place");
+        lnp_step(1);
+        CHECK(lnp_cur == x && lnp_at(lnp_cur, lnp_spos) == 1, "out of the set: SONG > the song now at its place (%u)",
+              lnp_cur);
+        lnp_set = keep;
+        lnp_want = 0;
+        lnp_load_now(lnp_set.slot[0]);
+    }
     {   /* a song twice in the set: GLO / EDIT go by place (QA, Jim's set [S1,S1,S2,S3,S2] 2026-12-06) */
         lnp_set_t keep = lnp_set;
         uint8_t pl[4];
@@ -2009,11 +2031,56 @@ int main(void)
                 arp_plen[0] = (uint8_t)ARP_PATN;
                 m = lnp_on_arp_list(&trk[0], L, &c);
                 CHECK(m <= 64u && c <= 64u, "a pattern of %u notes: the arp's list within its 64 (%u)", (unsigned)ARP_PATN, m);
-                CHECK(lnp_pat_put(LNP_NPAT - 1u, arp_pat[0], ARP_PATN) == 0 && lnp_patrec(LNP_NPAT - 1u) &&
+                CHECK(lnp_pat_put(LNP_NPAT - 1u, arp_pat[0], ARP_PATN, LNP_NPAT - 1u) == 0 && lnp_patrec(LNP_NPAT - 1u) &&
                           lnp_patrec(LNP_NPAT - 1u)->len == ARP_PATN && lnp_patrec(LNP_NPAT - 1u)->ev[ARP_PATN - 1u] == arp_pat[0][ARP_PATN - 1u],
                       "P24: %u events kept", (unsigned)ARP_PATN);
-                lnp_pat_put(LNP_NPAT - 1u, 0, 0);
+                lnp_pat_put(LNP_NPAT - 1u, 0, 0, LNP_NPAT);
                 arp_plen[0] = 0;
+            }
+            {                                            /* (2.0) a chain: P23 then P24 (NEXT, byte 10), back to P23 */
+                static lnp_pbank_t cb;
+                track_t *t = &trk[0];
+                const uint8_t a[2] = {60, 0x81}, c[2] = {64, 0xC1};
+                uint8_t seen[5], sp = arp_plen[0], spr = arp_pref[0], sv[ARP_PATN];
+                int16_t pr = t->p[P_APROB], oc = t->p[P_AOCT];
+                uint32_t k;
+                memcpy(sv, arp_pat[0], ARP_PATN);
+                CHECK(!lnp_pat_put(22, a, 2, 22) && !lnp_pat_put(23, c, 2, 23), "chain: P23, P24 stored");
+                memcpy(&cb, lnp_pbank_xip, sizeof cb);
+                ((uint8_t *)&cb.p[22])[10] = 24, cb.p[23].next = 23;     /* (P24 back to P23: the chain's end) */
+                CHECK(!lnp_st_save(OBJ_PATS, &cb, sizeof cb), "chain: the bank with NEXT stored");
+                lnp_pbank_find();
+                memcpy(arp_pat[0], a, 2), arp_plen[0] = 2, arp_pref[0] = 23, arp_pgen++;
+                CHECK(lnp_pch_tot(0) == 4u, "chain: P23 2 steps + P24 2 (%u)", lnp_pch_tot(0));
+                t->p[P_APROB] = 127, t->p[P_AOCT] = 1;
+                arp_end(t);
+                t->arp_idx = 0xFFFFFFFFu;
+                for (k = 0; k < 5u; k++) {
+                    arp_pat_step(t, 0, 1000);
+                    seen[k] = t->arp_note;
+                }
+                CHECK(seen[0] == 60 && seen[1] == 60 && seen[2] == 64 && !seen[3] && seen[4] == 60,
+                      "chain: P23's note, its tie, P24's note, its rest, P23 again (%u %u %u %u %u)", seen[0], seen[1],
+                      seen[2], seen[3], seen[4]);
+                arp_end(t);
+                CHECK(!lnp_pat_put(22, a, 2, 22) && lnp_patrec(22)->next == 24u, "chain: P23 stored again, its NEXT kept");
+                memcpy(&cb, lnp_pbank_xip, sizeof cb);
+                cb.p[23].next = 24;                      /* (a loop on itself, and P24 -> P23 -> P24: each once) */
+                lnp_st_save(OBJ_PATS, &cb, sizeof cb), lnp_pbank_find();
+                CHECK(lnp_pch_tot(0) == 4u, "chain: a loop ends it (%u)", lnp_pch_tot(0));
+                cb.p[22].next = 99;
+                lnp_st_save(OBJ_PATS, &cb, sizeof cb), lnp_pbank_find();
+                CHECK(lnp_pch_tot(0) == 2u, "chain: NEXT 99 read as none (%u)", lnp_pch_tot(0));
+                cb.p[22].next = 24, cb.p[23].next = 0;
+                lnp_st_save(OBJ_PATS, &cb, sizeof cb), lnp_pbank_find();
+                lnp_pat_put(23, 0, 0, LNP_NPAT);
+                CHECK(lnp_patrec(22)->next == 0u && lnp_pch_tot(0) == 2u, "chain: P24 deleted, P23 ends there");
+                arp_pref[0] = 0, arp_pgen++;
+                CHECK(lnp_pch_tot(0) == 2u, "chain: a sound's own pattern, no chain");
+                lnp_pat_put(22, 0, 0, LNP_NPAT);
+                memcpy(arp_pat[0], sv, ARP_PATN);
+                arp_plen[0] = sp, arp_pref[0] = spr, arp_pgen++;
+                t->p[P_APROB] = pr, t->p[P_AOCT] = oc;
             }
             lnp_scene_step(-1);
         }

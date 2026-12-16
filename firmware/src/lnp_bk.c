@@ -217,6 +217,53 @@ UI_SMALL static void lnp_bk_reload(void)
 }
 /* BK_PUT's commit of 40..49 (raw: the staging RAM, n bytes, its CRC checked): editor.c's rc (0 ok, 1 not ours, 2 not
  * valid, 3 playing, 4 flash, 6 SHOW) */
+/* (2.0, coordinator 2026-12-16) a backup from a unit with an engine this build lacks (REZO, 26, while LNP_CUERPO is 0
+ * here; any later one): its sounds become PHYS (a song's: PHYS's INIT, its level and pan kept; a USER sound: PHYS's
+ * defaults, its name kept), said once stored. Before the checks: the rest of the bank goes in as it is */
+static uint8_t lnp_bk_gone, lnp_bk_gone_e;
+UI_SMALL static void lnp_bk_gone_eng(uint8_t *e)
+{
+    if (*e < NENGINES)
+        return;
+    lnp_bk_gone_e = *e, *e = (uint8_t)ENGI_PHYS;
+    lnp_bk_gone += lnp_bk_gone < 255u;
+}
+UI_SMALL static void lnp_bk_gone_songs(lnp_csong_t *s, uint32_t n)
+{
+    uint32_t k, i;
+    for (k = 0; n == LNP_BANK_LEN && k < LNP_PER_BANK; k++, s++)
+        for (i = 0; s->used == LNP_USED && i < LNP_SNDS; i++)
+            if ((s->plc[i].kind & LNP_PL_KIND) == LNP_SND_PART && s->plc[i].engine >= NENGINES) {
+                lnp_bk_gone_eng(&s->plc[i].engine);
+                s->plc[i].preset = (uint8_t)eng_init_pi(ENGI_PHYS);
+            }
+}
+UI_SMALL static void lnp_bk_gone_user(up_bank_t *ub, uint32_t n)
+{
+    uint32_t k;
+    int16_t v[P_COUNT];
+    char nm[13];
+    for (k = 0; n == sizeof *ub && k < UP_PER_BANK; k++) {
+        up_crec_t *r = &ub->r[k];
+        if (r->used != UP_USED || r->ver != UP_VER || r->engine < NENGINES)
+            continue;
+        memcpy(nm, r->name, 12), nm[12] = 0;
+        lnp_bk_gone_eng(&r->engine);
+        up_defs(ENGI_PHYS, v);
+        up_pack(r, ENGI_PHYS, nm, v, r->kind);
+    }
+}
+UI_SMALL static void lnp_bk_gone_say(void)
+{
+    char b[24];
+    if (!lnp_bk_gone)
+        return;
+    str_cpy(b, lnp_bk_gone_e == ENGI_CUERPO ? "REZO -> PHYS: " : "NEW ENGINE -> PHYS: ", sizeof b);
+    fmt_int(b + str_len(b), (int32_t)lnp_bk_gone);
+    ui_message(b);
+    ui.msg_t = 150;
+    lnp_bk_gone = 0;
+}
 UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint32_t n)
 {
     uint32_t set = id == LNP_BK_SET, sn;
@@ -267,6 +314,8 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         uint32_t k, b = id - LNP_BK_UB0, t;
         if (!up_bank_ok(ub, (int)n))
             return 2;
+        lnp_bk_gone = 0;
+        lnp_bk_gone_user((up_bank_t *)(uintptr_t)raw, n);
         if (b >= UP_NBANK3 && !up_hi)                    /* (1.4.1, Auditor M1: 1.4's songs still there, conv4 not done) */
             return 4;
         for (k = 0; k < UP_PER_BANK; k++, r++)
@@ -290,6 +339,7 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
             }
         up_gen++;
         ui.force = 1;
+        lnp_bk_gone_say();
         return 0;
     }
     if (id == LNP_BK_PATS) {                             /* (0.9) the pattern bank */
@@ -303,6 +353,9 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         lnp_bk_reload();
         return 0;
     }
+    lnp_bk_gone = 0;
+    if (!set)
+        lnp_bk_gone_songs((lnp_csong_t *)(uintptr_t)raw, n);
     if (set ? !lnp_bk_set_ok((const lnp_setobj_t *)raw, n) : !lnp_bk_bank_ok((const lnp_csong_t *)raw, n))
         return 2;
     if (!set && !up_hi)                                  /* (1.4.1, Auditor M1: the songs not converted, a flash error) */
@@ -329,6 +382,7 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
             lnp_set_touch();
     }
     lnp_bk_reload();
+    lnp_bk_gone_say();                                   /* (after the song's own message) */
     return 0;
 }
 /* INFO, after SLOOP's protocol byte: this is LIVEnPERF, the contract's version, the song's, the setlist object's */

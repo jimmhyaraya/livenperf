@@ -247,8 +247,8 @@ static int media_resolve(const char *path, int len, char *out, size_t max)   /* 
 {
     int i, k;
     char p[1100];
-    if (len < 1 || len > 1023)
-        return -1;
+    if (len < 1 || len > 1023 || memchr(path, 0, (size_t)len))
+        return -1;                                 /* (a NUL inside: the checks below would see less than the path) */
     memcpy(p, path, (size_t)len);
     p[len] = 0;
     for (i = 0; p[i] && p[i] != '/'; i++) {}
@@ -301,7 +301,7 @@ static int media_list(const char *dir, int skip, char *out, int max)
     }
     closedir(d);
     qsort(v, (size_t)n, sizeof *v, cmp_ent);
-    for (i = skip; i < n; i++) {
+    for (i = skip < 0 ? 0 : skip; i < n; i++) {
         char line[600], *tab = strchr(v[i] + 1, '\t');
         int l;
         *tab = 0;
@@ -711,7 +711,7 @@ static void midi_poll(void)
             if (d[0] == 0xF0 && d[n - 1] == 0xF7 && sx_n && (sx_c != ev->source.client || sx_p != ev->source.port)) {
                 if (n <= (int)sizeof b) {         /* (a whole one from another sender, e.g. the SMK's HELLO, passes */
                     memcpy(b, d, (size_t)n);      /*  without breaking the one being joined) */
-                    lnp_route_in(&seq_route, b, n, ev->source.client, ev->source.port);
+                    lnp_route_in(&seq_route, b, n, ev->source.client, ev->source.port, (uint32_t)(now_s() * 1000.0));
                     midi_in_bytes(b, n);
                 }
                 continue;
@@ -730,7 +730,7 @@ static void midi_poll(void)
             sx_n += n;
             if (sx[sx_n - 1] == 0xF7) {
                 memcpy(b, sx, (size_t)sx_n);
-                lnp_route_in(&seq_route, b, sx_n, ev->source.client, ev->source.port);
+                lnp_route_in(&seq_route, b, sx_n, ev->source.client, ev->source.port, (uint32_t)(now_s() * 1000.0));
                 midi_in_bytes(b, sx_n);
                 sx_n = 0;
             }
@@ -738,7 +738,8 @@ static void midi_poll(void)
         }
         {
             long n = snd_midi_event_decode(seq_dec, b, sizeof b, ev);
-            if (n > 0)
+            if (n > 0 && lnp_route_ch_ok(&seq_route, b, (int)n, ev->source.client, ev->source.port,
+                                         (uint32_t)(now_s() * 1000.0)))   /* (channel 16 while hosted: the SMK's port only) */
                 midi_in_bytes(b, (int)n);
         }
     }

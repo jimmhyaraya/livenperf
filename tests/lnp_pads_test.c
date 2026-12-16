@@ -154,6 +154,21 @@ int main(void)
     lnp_fader_in(5, 30);                                 /* (B2, the factory's: SPACE) */
     lnp_fader_in(5, (uint32_t)fx_space + 10u > 127u ? 0u : (uint32_t)fx_space + 10u);
     lnp_fader_in(8, 50);                                 /* (slot 8: none, nothing) */
+    {   /* (2.0, QA QF-05) a fader moved in SHOW: given back when Show ends, the song not "unsaved" */
+        int16_t sv;
+        CHECK(lnp_cur != LNP_NONE, "QF-05: a song loaded (%u)", lnp_cur);
+        song.sel = 0;
+        lnp_show_enter();
+        frames(2);
+        sv = trk[0].p[P_LEVEL] = 90;
+        lnp_fader_in(0, 90);
+        lnp_fader_in(0, 40);
+        CHECK(trk[0].p[P_LEVEL] == 40, "QF-05: in SHOW, fader A1 moves T1's LEVEL (%d)", trk[0].p[P_LEVEL]);
+        lnp_show_exit();
+        frames(2);
+        CHECK(trk[0].p[P_LEVEL] == sv && !lnp_unsaved(), "QF-05: Show left, T1's LEVEL as before (%d), not unsaved",
+              trk[0].p[P_LEVEL]);
+    }
     printf(fails ? "lnp_pads: FAILED\n" : "lnp_pads: ok\n");
     return fails ? 1 : 0;
 }

@@ -657,6 +657,39 @@ static int32_t lnp_fd_get(uint32_t i)
         return (*vp - pd->min) * 127 / (pd->max - pd->min);
     }
 }
+/* (2.0, QA QF-05) what a fader moves on a track in SHOW does not stay, as the rest of Show (lnp_show_exit): each value
+ * as it was before its first move, given back when Show ends on the same song (another one: loaded as saved) */
+#define LNP_FSV 8u
+static struct {
+    uint8_t t, id;
+    uint16_t cur;
+    int16_t v;
+} lnp_fsv[LNP_FSV];
+static uint8_t lnp_fsvn;
+static void lnp_fsv_keep(const int16_t *vp)
+{
+    uint32_t t, k;
+    if (!lnp_show || lnp_cur == LNP_NONE)
+        return;
+    for (t = 0; t < NTRK && !(vp >= trk[t].p && vp < trk[t].p + P_COUNT); t++)
+        ;
+    if (t >= NTRK)
+        return;
+    for (k = 0; k < lnp_fsvn; k++)
+        if (lnp_fsv[k].t == t && lnp_fsv[k].id == vp - trk[t].p && lnp_fsv[k].cur == lnp_cur)
+            return;
+    if (lnp_fsvn < LNP_FSV)
+        lnp_fsv[lnp_fsvn].t = (uint8_t)t, lnp_fsv[lnp_fsvn].id = (uint8_t)(vp - trk[t].p),
+        lnp_fsv[lnp_fsvn].cur = (uint16_t)lnp_cur, lnp_fsv[lnp_fsvn++].v = *vp;
+}
+UI_SMALL static void lnp_fsv_back(void)
+{
+    uint32_t k;
+    for (k = 0; k < lnp_fsvn; k++)
+        if (lnp_fsv[k].cur == lnp_cur)
+            trk[lnp_fsv[k].t].p[lnp_fsv[k].id] = lnp_fsv[k].v;
+    lnp_fsvn = 0;
+}
 static void lnp_fd_set(uint32_t i, uint32_t v)
 {
     uint32_t d = lnp_fd_dest(i), t = lnp_fd_trk(i);
@@ -667,9 +700,9 @@ static void lnp_fd_set(uint32_t i, uint32_t v)
     b[0] = 0;
     switch (d) {
     case LNP_FD_OFF: return;
-    case LNP_FD_LEVEL: tr->p[P_LEVEL] = (int16_t)v; break;
-    case LNP_FD_REV: tr->p[P_REV] = (int16_t)v; break;
-    case LNP_FD_DLY: tr->p[P_DLY] = (int16_t)v; break;
+    case LNP_FD_LEVEL: lnp_fsv_keep(&tr->p[P_LEVEL]), tr->p[P_LEVEL] = (int16_t)v; break;
+    case LNP_FD_REV: lnp_fsv_keep(&tr->p[P_REV]), tr->p[P_REV] = (int16_t)v; break;
+    case LNP_FD_DLY: lnp_fsv_keep(&tr->p[P_DLY]), tr->p[P_DLY] = (int16_t)v; break;
     case LNP_FD_FILTER: song.g[G_FILT] = (int16_t)((int32_t)v - 64); break;
     case LNP_FD_SPACE: fx_space = (uint8_t)v; break;
     case LNP_FD_DUST: song.g[G_DUST] = (int16_t)v; break;
@@ -686,6 +719,7 @@ static void lnp_fd_set(uint32_t i, uint32_t v)
     default:
         if (!(vp = lnp_fd_ptr(i, &pd)))
             return;
+        lnp_fsv_keep(vp);
         *vp = (int16_t)(pd->min + (int32_t)v * (pd->max - pd->min) / 127);
         str_cpy(b, pd->label, sizeof b);
         break;
