@@ -27,6 +27,7 @@ static const vs_key *vm_files_keys(void);
 #define VG_FILES 0
 #define vm_files_here() 0
 #define vm_files_on() 0
+#define vm_files_sub() 0
 #endif
 #define VG_FP 0xFFu                                /* (vg_pg: the FILES page) */
 
@@ -104,6 +105,18 @@ static void vg_go(uint32_t k)
 #endif
     if (t != c)
         lnp_page_walk((int32_t)t - (int32_t)c);
+    ui.force = 1;
+}
+/* (QA VB-09, VB-10) GLO EXIT, MENU in GLO: out of GLO, as the unit's HOME there (the top: STAGE). GLO itself, tapped
+ * in GLO, is the core's next page: not an exit */
+static void vg_exit(void)
+{
+#if VG_FILES
+    if (vm_files_here())
+        vm_files_open(0);
+#endif
+    vg_index = 0;
+    vq_put(VQ_TAP, B_HOME, 80, 0);
     ui.force = 1;
 }
 static int vg_hidden(uint32_t c)                   /* (UX Expert, Jim: the FM-1's own, nothing on a VIBE) */
@@ -381,12 +394,10 @@ static void vg_key(int i)                          /* (the control flow) */
         vm_files_key(i);
         return;
     }
-    if (a == VA_GLO && vm_files_here())
-        vm_files_open(0);
 #endif
     vg_pages();
     if (a == VA_GLO)
-        vg_index = 0, vs_act(VA_GLO);
+        vg_exit();
     else if (a == VA_PGP && vg_cp)
         vg_go(vg_cp - 1u);
     else if (a == VA_PGN)
@@ -396,6 +407,13 @@ static void vg_key(int i)                          /* (the control flow) */
 }
 static int vg_event(const vibe_event *e)           /* the INDEX's own: KNOB 1 walks, DATA opens, Back closes (1: taken) */
 {
+    if (vg_on() && e->type == VIBE_EV_BUTTON && (e->id == VB_MENU || e->id == VB_LEFT || e->id == VB_RIGHT)) {
+        if (e->down && e->id == VB_MENU)          /* (QA VB-09/VB-10) in GLO: MENU out, < > GLO's pages with FILES */
+            vg_exit();
+        else if (e->down && !vg_index && !vm_files_sub())
+            vg_pages(), vg_go(e->id == VB_RIGHT ? vg_cp + 1u : vg_cp ? vg_cp - 1u : 0u);
+        return 1;
+    }
     if (!vg_index && vg_on() && e->type == VIBE_EV_ENCODER && e->id >= VE_1 && e->id <= VE_4 &&
         vg_hidden((uint32_t)(e->id - VE_1)))
         return 1;                                  /* (QA VB-05, GDS-4) a knob not shown changes nothing */
@@ -411,6 +429,8 @@ static int vg_event(const vibe_event *e)           /* the INDEX's own: KNOB 1 wa
         vg_isel = (uint8_t)clamp((int32_t)vg_isel + n, 0, (int32_t)vg_np - 1);
         return 1;
     }
+    if (e->type == VIBE_EV_ENCODER)
+        return 1;                                  /* (QA GDS-8) the other knobs change nothing under the INDEX */
     if (e->type == VIBE_EV_BUTTON && (e->id == VB_DATA_PUSH || e->id == VB_ENTER)) {
         if (e->down)
             vg_open(vg_isel);
@@ -437,6 +457,8 @@ static void vg_touch(int x, int y)
         ui.force = 1;
     } else if (y >= 282) {
         vg_key(x / 80);
+    } else if (vg_index && y >= 220 && y < 280 && x >= VS_CX[3]) {
+        vg_open(vg_isel);                          /* (QA GDS-8) SAVE's value, OPEN: as DATA */
     } else if (vg_index && y >= 72 && y < 72 + (int)vg_ir() * vg_ih()) {
         uint32_t k = (x >= 240 ? vg_ir() : 0u) + (uint32_t)(y - 72) / (uint32_t)vg_ih();
         if (k < vg_np)

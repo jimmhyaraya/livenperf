@@ -209,7 +209,7 @@ static int vs_touch(const vibe_event *e)           /* 1: taken by the native sta
             vq_put(VQ_TAP, B_HOME, 80, 0);
             return 1;
         }
-        if (!vp_on() && !vd_on() && x >= VS_CX[3] && y >= 220 && y < 280) {   /* (the value that says what SAVE does: SAVE) */
+        if (!vp_on() && !vd_on() && !(vg_index && vg_on()) && x >= VS_CX[3] && y >= 220 && y < 280) {   /* (the value that says what SAVE does: SAVE) */
             vs_act(VA_SAVE);
             return 1;
         }
@@ -244,7 +244,7 @@ static int vs_touch(const vibe_event *e)           /* 1: taken by the native sta
         }
     } else if (y >= 126 && y < 216) {              /* a track's card: the track the keys play (ALGORITHM's) */
         for (i = 0; i < 4; i++)
-            if (x >= VS_CX[i] && x < VS_CX[i] + 111 && i != TRK_DRUM) {
+            if (x >= VS_CX[i] && x < VS_CX[i] + 111) {   /* (QA VB-21: DR too, as DATA picks it) */
                 if ((uint32_t)i == song.sel && !lnp_show)
                     vq_put(VQ_TAP, B_EDIT, 80, 0);  /* (UX Expert, Jim 2026-12-16) the track chosen: its sound's pages */
                 else
@@ -308,7 +308,8 @@ static void vs_band(void)                          /* the band: the part, or the
             str_cpy(nm, "NEXT: ", sizeof nm);
             lnp_name(lnp_set.slot[at + 1], nm + 6);
         } else {
-            str_cpy(nm, at >= 0 ? "LAST SONG" : "", sizeof nm);
+            str_cpy(nm, at >= 0 ? "END OF THE SET" : "", sizeof nm);   /* (QA VB-27: the state; LAST SONG is the
+                                                    * message of a tap on SONG> there, in the bar) */
         }
     } else if (!lnp_scn_name(lnp_scene, nm)) {
         str_cpy(nm, "PART ", sizeof nm);
@@ -339,7 +340,7 @@ static void vs_tracks(void)
     for (i = 0; i < NTRK && i < 4u; i++) {
         const track_t *t = &trk[i];
         const engine_t *e = ENGINES[t->eng_req % NENGINES];
-        int x = VS_CX[i], sel = i == song.sel && i != TRK_DRUM, mute = t->p[P_MUTE] != 0;
+        int x = VS_CX[i], sel = i == song.sel, mute = t->p[P_MUTE] != 0;
         int32_t lv = *v_lvl(i);
         uint32_t c = mute ? VS_SEP : VS_TCOL[i], w;
         if (sel)
@@ -359,7 +360,12 @@ static void vs_tracks(void)
         vg_rect(x + 6, 182, 98, 6, VS_SEP);
         vg_rect(x + 6, 182, (int)w, 6, c);
         vg_text(mute ? "MUTE" : "LEVEL", x + 6, 194, VG_SMALL, mute ? VS_RE : VS_DIM, VG_LEFT);
-        fmt_int(nm, lv);
+        {                                          /* (QA VB-19) the level as SOUNDS and the pages say it (dB) */
+            const char *un = 0;
+            param_format(i == TRK_DRUM ? &GP[G_DRLVL] : &TP[P_LEVEL], lv, nm, &un);
+            if (un && *un && str_len(nm) + str_len(un) + 1u < sizeof nm)
+                str_cpy(nm + str_len(nm), un, sizeof nm - str_len(nm));
+        }
         vg_text(nm, x + 104, 194, VG_SMALL, VS_MID, VG_RIGHT);
     }
 }
@@ -660,6 +666,8 @@ static void vs_brw_keys(void)
     const lnp_acts_t *t = lnp_acts();
     char tn[4] = {'T', (char)('1' + song.sel % 3u), 0, 0};
     int i;
+    if (is_drum(TSEL))                             /* (QA VB-14, Core) the DRUM track: SEND / DR, to the drums' places */
+        tn[0] = 'D', tn[1] = 'R';
     vg_rect(0, 280, 480, 1, VS_SEP);
     for (i = 0; i < 6; i++) {
         uint32_t ac = VS_BRW_K[i].act;
@@ -671,10 +679,10 @@ static void vs_brw_keys(void)
         if (!on)
             vg_frame(a + 2, 284, 76, 34, 1, ac == VA_SAVE ? VS_HI : VS_MID);
         if (sub && *sub) {
-            vg_text(VS_BRW_K[i].cap, a + 40, 285, VG_BOLD, on ? 0x000000 : dead ? VS_DIM : VS_HI, VG_CENTER);
+            vg_text(ac == VA_PUTON && is_drum(TSEL) ? "SEND" : VS_BRW_K[i].cap, a + 40, 285, VG_BOLD, on ? 0x000000 : dead ? VS_DIM : VS_HI, VG_CENTER);
             vg_text(sub, a + 40, 301, VG_SMALL, on ? 0x000000 : VS_DIM, VG_CENTER);
         } else {
-            vg_text(VS_BRW_K[i].cap, a + 40, 293, VG_BOLD, on ? 0x000000 : dead ? VS_DIM : VS_HI, VG_CENTER);
+            vg_text(ac == VA_PUTON && is_drum(TSEL) ? "SEND" : VS_BRW_K[i].cap, a + 40, 293, VG_BOLD, on ? 0x000000 : dead ? VS_DIM : VS_HI, VG_CENTER);
         }
     }
 }
