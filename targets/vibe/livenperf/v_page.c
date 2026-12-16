@@ -468,7 +468,7 @@ static void vp_draw(void)
         vp_knobs();
     vp_keys();
     if (ui.msg_t && vs_msg_ok()) {
-        vg_rect(0, 263, 480, 17, 0xFFFFFF);
-        vg_text(ui.msg, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
+        vg_rect(0, 198, 480, 20, 0xFFFFFF);   /* (UX Expert: one place, 198-218 over the values) */
+        vg_text(ui.msg, 240, 200, VG_BOLD, 0x000000, VG_CENTER);
     }
 }
