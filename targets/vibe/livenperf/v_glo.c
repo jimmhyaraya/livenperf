@@ -110,6 +110,8 @@ static void vg_knobs(void)                         /* the four values as the cor
     }
 }
 
+static void vg_page_help(uint32_t g, int y);
+
 /* the lists: PEDAL MAP, REMOTE MAP, FADERS */
 static uint8_t vg_first;
 static uint32_t vg_list_n(uint32_t g) { return g == GR_LPED ? LNP_PA : g == GR_LRMT ? LNP_RC : 8u; }
@@ -121,8 +123,7 @@ static void vg_list(uint32_t g)
     f = f < 0 ? 0 : f > (int)n - 6 ? (int)n - 6 : f;
     vg_first = (uint8_t)f;
     if ((g == GR_LPED && !lnp_mch) || (g == GR_LRMT && !lnp_cch)) {
-        vg_text(g == GR_LPED ? "PEDAL CHANNEL OFF" : "REMOTE CHANNEL OFF", 240, 110, VG_MED, VS_DIM, VG_CENTER);
-        vg_text("SET IT IN MIDI CHANNELS", 240, 140, VG_SMALL, VS_DIM, VG_CENTER);
+        vg_page_help(g, 100);                     /* (the core's words: the channel is off, where to set it) */
         return;
     }
     for (r = 0; r < 6u && (uint32_t)f + r < n; r++) {
@@ -163,7 +164,43 @@ static void vg_list(uint32_t g)
     }
 }
 
-/* a page of settings: a row a knob */
+/* the core's help (lnp_glo_help): a knob's lines joined, or the page's (knob 0xFF) one by one */
+static int vg_help(uint32_t g, uint32_t knob, char *out, uint32_t n)
+{
+    uint32_t k;
+    const char *t;
+    lnp_gh_t m;
+    out[0] = 0;
+    for (k = 0; (t = lnp_glo_help(g, k, &m)) != 0 && k < 16u; k++) {
+        uint32_t l = str_len(out);
+        if (m.knob != knob)
+            continue;
+        while (*t && (*t < ' ' || *t > '~'))         /* (the FM-1 font's own marks: not here) */
+            t++;
+        {
+            uint32_t i;                            /* "QUANT: ..." under QUANT: the words after the name */
+            for (i = 0; t[i] && i < 12u && t[i] != ':'; i++)
+                ;
+            if (t[i] == ':' && t[i + 1] == ' ')
+                t += i + 2;
+        }
+        if (l && l + 1u < n)
+            out[l++] = ' ', out[l] = 0;
+        str_cpy(out + l, t, n - l);
+    }
+    return out[0] != 0;
+}
+static void vg_page_help(uint32_t g, int y)     /* the page's lines, centred, from y */
+{
+    uint32_t k;
+    const char *t;
+    lnp_gh_t m;
+    for (k = 0; (t = lnp_glo_help(g, k, &m)) != 0 && k < 16u; k++)
+        if (m.knob == 0xFFu)
+            vg_text(t, 240, y, VG_SMALL, m.tone >= 4 ? VS_HI : VS_MID, VG_CENTER), y += 18;
+}
+
+/* a page of settings: a row a knob, the core's help under its label */
 static void vg_rows(void)
 {
     int c, r = 0;
@@ -176,8 +213,19 @@ static void vg_rows(void)
         if (vg_col[c].un[0] && str_len(v) + str_len(vg_col[c].un) < sizeof v)
             str_cpy(v + str_len(v), vg_col[c].un, sizeof v - str_len(v));
         vg_rect(4, y + 4, 4, 28, VS_TCOL[c]);
-        vg_text(vg_col[c].lb, 16, y + 10, VG_BOLD, VS_TCOL[c], VG_LEFT);
-        vg_text(v, 470, y + 2, VG_BIG, VS_HI, VG_RIGHT);
+        {
+            char h[96];
+            int vw = vg_text(v, 470, y + 2, VG_BIG, VS_HI, VG_RIGHT);
+            if (vg_help(cur_page()->graph, (uint32_t)c, h, sizeof h)) {
+                int room = 470 - vw - 16 - 16;
+                while (str_len(h) > 3u && vg_text_width(h, VG_SMALL) > room)   /* (too long: cut, with "..") */
+                    h[str_len(h) - 3u] = '.', h[str_len(h) - 2u] = '.', h[str_len(h) - 1u] = 0;
+                vg_text(vg_col[c].lb, 16, y + 2, VG_BOLD, VS_TCOL[c], VG_LEFT);
+                vg_text(h, 16, y + 19, VG_SMALL, VS_MID, VG_LEFT);
+            } else {
+                vg_text(vg_col[c].lb, 16, y + 10, VG_BOLD, VS_TCOL[c], VG_LEFT);
+            }
+        }
         if (c < 3)
             vg_rect(16, y + 35, 456, 1, VS_SEP);
         r++;
@@ -191,6 +239,12 @@ static void vg_info(void)
     vg_text(lnp_version(), 16, 116, VG_BOLD, VS_AM, VG_LEFT);
     vg_text("VIBE", 16, 142, VG_BOLD, VS_MID, VG_LEFT);
     vg_text("GPL-3.0", 464, 142, VG_BOLD, VS_DIM, VG_RIGHT);
+    {
+        uint32_t k;
+        const char *t;
+        for (k = 0; (t = lnp_glo_help(GR_LINFO, k, 0)) != 0 && k < 6u; k++)   /* the credits, the core's */
+            vg_text(t, 16, 168 + (int)k * 16, VG_SMALL, k ? VS_MID : VS_HI, VG_LEFT);
+    }
 }
 
 /* the INDEX */
