@@ -372,15 +372,14 @@ static void vu_touch(int x, int y)                 /* a DOWN */
 }
 static int vu_event(const vibe_event *e)           /* SEND TO's KNOB 2 (WHERE), which the core leaves unused (1: taken) */
 {
-    static uint8_t pick_rt;                        /* (VB-20) RETURN's down closed PICK: its release is ours too */
     if (e->type == VIBE_EV_BUTTON && e->id == VB_RETURN) {
-        if (e->down && vw_pick_on()) {             /* (QA VB-20) RETURN closes PICK (the core would open the SETLIST
-                                                    * under it: the screen and the state apart) */
-            lnp_pick = 0, ui.force = 1, pick_rt = 1;
+        if (e->down && vw_pick_on()) {             /* (QA VB-20) RETURN closes PICK (the core would open the SETLIST under
+                                                    * it); (QA VB-35) held 3 s: back to REH (v_prt, v_held_rel) */
+            lnp_pick = 0, ui.force = 1, v_prt = 1, v_prt_t = fm1_ms;
             return 1;
         }
-        if (!e->down && pick_rt)
-            return pick_rt = 0, 1;
+        if (!e->down && v_prt)
+            return v_prt = 0, 1;
     }
     if (e->type == VIBE_EV_ENCODER && e->id >= VE_1 && e->id <= VE_4 && vu_drum_on())
         return 1;                                  /* (QA VB-04) the DRUM track's notice: its knobs edit nothing unseen */
