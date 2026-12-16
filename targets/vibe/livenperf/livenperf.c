@@ -135,6 +135,29 @@ static void vq_drain(void)                         /* the audio flow: MIDI (and,
 
 /* the main loop, in the control flow (V_UI_FLOW): a frame every 15 ms of device time, the inputs in between;
  * from every event and every draw (a plugin with its window closed still sends events) */
+/* the web editor's SysEx (web/editor/PROTOCOL.txt), as the FM-1 takes it over USB: in through VIBE_EV_SYSEX, the
+ * replies out frame by frame (vibe_midi_send_sysex: up to 256 bytes a frame; a longer one is dropped and counted) */
+static uint32_t v_sx_dropped;
+static void v_sx_send(uint32_t n)
+{
+    const uint8_t *o = web_sysex_out();
+    uint32_t i = 0, j;
+    while (i < n) {
+        if (o[i] != 0xF0u) {
+            i++;
+            continue;
+        }
+        for (j = i + 1u; j < n && o[j] != 0xF7u; j++)
+            ;
+        if (j >= n)
+            break;                                 /* (no end: not sent) */
+        if (j - i + 1u <= 256u)
+            vibe_midi_send_sysex(o + i, (int)(j - i + 1u));
+        else
+            v_sx_dropped++;
+        i = j + 1u;
+    }
+}
 static void v_par_sync(void);
 static void v_loop(void)
 {
@@ -146,6 +169,7 @@ static void v_loop(void)
         web_last_frame = fm1_ms;
         web_frame();
         v_par_sync();
+        v_sx_send(web_sysex_idle());               /* (WATCH's pushes) */
     } else {
         web_btn_merge();
         ui_input();
@@ -256,6 +280,17 @@ static void v_event(const vibe_event *e)
         v_help = 0;
         return;
     }
+#if V_UI_FLOW
+    if (e->type == VIBE_EV_SYSEX) {
+        const uint8_t *b = vibe_sysex_in();
+        uint32_t n = (uint32_t)e->value;
+        if (b && n >= 3u && n <= 1024u) {
+            memcpy(web_sysex_buf(), b, n);
+            v_sx_send(web_sysex(n));
+        }
+        return;
+    }
+#endif
     if (e->type == VIBE_EV_PARAM) {
 #if V_UI_FLOW
         v_par_from_host((int)e->id, e->value);
