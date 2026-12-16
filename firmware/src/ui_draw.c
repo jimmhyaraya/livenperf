@@ -1096,16 +1096,27 @@ UI_SMALL static void draw_columns(void)
 
 /* the UI's timers, once a frame whatever the screen (a message, the BPM highlight, an armed GO, the
  * white value of the knob just turned) */
+UI_SMALL static uint8_t ui_tdown(uint8_t t, uint32_t n) { return (uint8_t)(t > n ? t - n : 0u); }
 UI_SMALL static void ui_timers(void)
 {
-    if (ui.msg_t)
-        ui.msg_t--;
-    if (ui.bpm_t)
-        ui.bpm_t--;
-    if (ui.arm_t && !--ui.arm_t)
+#if UI_MS_TICKS                                         /* (LIVEnPERF 1.4.2: ticks of the clock, lnp_ui.h) */
+    static uint32_t t0;
+    uint32_t n = (fm1_ms - t0) / UI_TICK_MS;
+    if (!n)
+        return;
+    t0 += n * UI_TICK_MS;
+    if (n > 255u)
+        n = 255u;
+#else
+    uint32_t n = 1;
+#endif
+    ui.msg_t = ui_tdown(ui.msg_t, n);
+    ui.bpm_t = ui_tdown(ui.bpm_t, n);
+    if (ui.arm_t && !(ui.arm_t = ui_tdown(ui.arm_t, n)))
         ui.arm = 0;
-    if (ui.hot_t)
-        ui.hot_t--;
+    if (ui.msg_t && ui.arm && ui.msg_t < ui.arm_t)     /* (LIVEnPERF 1.4.2: the question shown while it is armed) */
+        ui.msg_t = ui.arm_t;
+    ui.hot_t = ui_tdown(ui.hot_t, n);
 }
 
 static void vis_draw(void);                     /* ui_vis.c */

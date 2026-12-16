@@ -2386,13 +2386,33 @@ int main(void)
             CHECK(!lnp_latch, "the learning press does nothing else");
             LNP_MIN(0x84u, 36, 0);
             fm1_ms += 200;                               /* (a person's next press: past LNP_PED_DEB) */
-            LNP_MIN(0x94u, 36, 100);                     /* NOTE 36: LATCH on, the key held on track 1 */
-            CHECK(lnp_latch && trk[0].nheld + trk[0].arp_phys + lnp_ringing(0) > 0, "NOTE 36: LATCH on, track 1 sounds");
+            LNP_MIN(0x94u, 36, 100);                     /* NOTE 36: LATCH on, armed (1.4.2: nothing sounds yet) */
+            CHECK(lnp_latch && !trk[0].nheld && !lnp_ringing(0), "NOTE 36: LATCH on, armed, track 1 silent");
             LNP_MIN(0x84u, 36, 0);
             CHECK(lnp_latch, "the note-off: still latched");
+            input_on(&trk[0], 64u, 100u);                /* a key played: it goes on sounding after it is let go */
+            input_off(&trk[0], 64u);
+            mix_block(ob, CTL), mix_block(ob, CTL);
+            CHECK(trk[0].nheld + lnp_ringing(0) > 0, "LATCH: the key let go goes on sounding");
+            input_on(&trk[0], 64u, 100u);                /* the same key again: let go */
+            input_off(&trk[0], 64u);
+            {
+                uint32_t q;
+                for (q = 0; q < 44100u * 3u / CTL; q++)
+                    mix_block(ob, CTL);
+            }
+            CHECK(!trk[0].nheld && !lnp_ringing(0), "LATCH: the same key again lets it go");
+            input_on(&trk[0], 67u, 100u);                /* held again: LATCH off lets it go */
+            input_off(&trk[0], 67u);
             fm1_ms += 200;
             LNP_MIN(0x94u, 36, 100);
             CHECK(!lnp_latch && strcmp(ui.msg, "LATCH OFF") == 0, "NOTE 36 again: LATCH off");
+            {
+                uint32_t q;
+                for (q = 0; q < 44100u * 3u / CTL; q++)
+                    mix_block(ob, CTL);
+            }
+            CHECK(!trk[0].nheld && !lnp_ringing(0), "LATCH off: what it held ends");
             lnp_knob(GR_LPED, 3, 1);                     /* LEARN the same note for MUTE: LATCH lets it go */
             lnp_knob(GR_LPED, 0, 1);
             CHECK(!lnp_plearn && lnp_pact == LNP_PA_MUTE, "another action: LEARN off");

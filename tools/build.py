@@ -203,6 +203,7 @@ def build_app():
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
+    flags.append("-DUI_MS_TICKS=1")     # LIVEnPERF 1.4.2: the UI's timers in ms (lnp_ui.h), not frames
     if VERSION:
         flags.append(f'-DFELUCCA_VERSION="{VERSION}"')
     if LNP_VER:                     # LIVEnPERF: the screen's version (splash.c, GLO > INFO) the package's (Jim 2026-12-08)

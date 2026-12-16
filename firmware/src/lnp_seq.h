@@ -97,6 +97,12 @@ static volatile uint32_t lnp_tq_ms;
 static volatile uint32_t lnp_pmap[8];
 static volatile uint8_t lnp_plearn;
 static volatile uint16_t lnp_ptap = 0xFFFFu, lnp_lreq;
+/* (1.4.2, Jim 2026-12-15) LATCH armed: the track it holds for plays as HOLD TGL (a key latches its note, the same key
+ * again lets it go; with the arp, it joins / leaves the arpeggio) whatever its HOLD; nothing sounds until a key is
+ * played. lnp_lat_p the track (0: none, the main loop's), lnp_lat_rel its notes let go at LATCH off (track + 1) */
+static track_t *volatile lnp_lat_p;
+static volatile uint8_t lnp_lat_rel;
+#define LNP_AHOLD(t) ((t) == lnp_lat_p ? 2 : (t)->p[P_AHOLD])
 /* (1.0.1, Jim 2026-12-10) TAP and the background clock (lnp_seq.c, lnp_ui.c lnp_tap): lnp_bg the clock runs stopped
  * too; lnp_w1 PLAY waits for the next 1; the song's bar in eighths and the tap's figure in sixteenths (lnp_poll); the
  * UI's ask (lnp_tpq: 1 the pulse onto the nearest tap, 2 the bar onto lnp_tph units into it, 3 the same, the clock

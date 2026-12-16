@@ -482,7 +482,7 @@ UI_SMALL static void lnp_stage_draw(void)
         uint32_t turn = fm1_ms / 4000u % (song.playing ? 2u : 4u);   /* (0.7: stopped, the sounds' way in too, Jim;
                                                                          * 0.9: and the rhythm's, Jim) */
         const char *h = lnp_show ? (lnp_parts_on ? LNP_HINT : LNP_HINT1) : lnp_cur == LNP_NONE ? "SAVE: NEW SONG" :
-                        turn == 3u ? "SEQ: GROOVES, DRUM GRID" : turn == 2u ? LNP_HINT_SND : turn ? "PRESETS: DRILL DOWN" :
+                        turn == 3u ? "SEQ: GROOVES, DRUM GRID" : turn == 2u ? LNP_HINT_SND : turn ? (BOARD_SMK37 ? "PRESETS: DRILL DOWN" : "SELECT: DRILL DOWN") :
                         "SAVE:SETLIST  HOME 3S:SHOW";   /* (the
                         * wheel's levels, in turns; on STAGE only down, UX Expert) */
         if (tip && (str_eq(h, tip) || (lnp_tip_on == 2u && str_eq(h, LNP_HINT_SND))))

@@ -189,6 +189,7 @@ int main(void)
     }
     lnp_mute = 0;
     lnp_hush = 0;
+    lnp_latch_off();                                      /* (1.4.2: LATCH holds what was played until it is let go) */
     transport_req = 2;
     blocks(44100u * 6u / CTL);                            /* six seconds after STOP */
     CHECK(!song.playing, "stopped");

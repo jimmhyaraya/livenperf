@@ -29,10 +29,14 @@ static const char *const B_CAL[NB] = {"FX", "SCALE", "CHORD", "NOTE REPEAT", "BT
 #define PANEL_MAGIC 0x4C4E5334u          /* "LNS4" (LIVEnPERF, SMK-37): bump when PANEL_DEFAULT changes */
 #define PANEL_MAGIC_K23 0x4C4E5333u      /* "LNS3": before 1.0, K2 SELECT and K3 PRESETS (panel_up) */
 #else
-static const char *const E_NAME[NE] = {"SELECT", "ALGORITHM", "PRESETS", "KNOB 1", "KNOB 2",
+/* LIVEnPERF 1.4.2 (Jim 2026-12-15, after the SMK-37 and the VIBE port): the FM-1's two swapped as well. The knob printed
+ * SELECT goes through the levels (the role PRESETS, the "drill"), the one printed PRESETS turns the pages (the role
+ * SELECT): HARDWARE CALIBRATION asks for each role by the knob printed where it is now */
+static const char *const E_NAME[NE] = {"PRESETS", "ALGORITHM", "SELECT", "KNOB 1", "KNOB 2",
                                         "KNOB 3", "KNOB 4"};
 #define B_CAL B_NAME                     /* (HARDWARE CALIBRATION: the buttons as printed) */
-#define PANEL_MAGIC 0x50414E35u          /* "PAN5": bump when PANEL_DEFAULT changes */
+#define PANEL_MAGIC 0x50414E36u          /* "PAN6": bump when PANEL_DEFAULT changes (1.4.2: SELECT / PRESETS swapped) */
+#define PANEL_MAGIC_K23 0x50414E35u      /* "PAN5": before 1.4.2 (panel_up) */
 #endif
 
 typedef struct {
@@ -59,13 +63,13 @@ static const panel_t PANEL_DEFAULT = {
 static const panel_t PANEL_DEFAULT = {
     PANEL_MAGIC,
     {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1},   /* PLAY = 12, REC = 13 */
-    {0, 1, 6, 2, 3, 4, 5},                           /* SELECT = enc 0, ALGORITHM = enc 1, PRESETS = enc 6 */
+    {6, 1, 0, 2, 3, 4, 5},                           /* (1.4.2) SELECT = enc 6 (printed PRESETS), ALGORITHM = enc 1,
+                                                      * PRESETS = enc 0 (printed SELECT) */
     {1, 1, 1, 1, 1, 1, 1},
 };
 #endif
 
-#if BOARD_SMK37
-UI_SMALL static int panel_up(panel_t *q)                  /* (1.0) a map from before: SELECT and PRESETS swapped, as taught */
+UI_SMALL static int panel_up(panel_t *q)                  /* (1.0 SMK, 1.4.2 FM-1) a map from before: SELECT and PRESETS swapped, as taught */
 {
     uint8_t e = q->enc[EN_SELECT];
     int8_t d = q->dir[EN_SELECT];
@@ -76,9 +80,6 @@ UI_SMALL static int panel_up(panel_t *q)                  /* (1.0) a map from be
     q->magic = PANEL_MAGIC;
     return 1;
 }
-#else
-#define panel_up(q) 0
-#endif
 
 UI_SMALL static void panel_init(void)                     /* also after a flash load: ids are used as array indexes and shifts */
 {
