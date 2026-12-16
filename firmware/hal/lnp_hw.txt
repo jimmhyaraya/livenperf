@@ -39,7 +39,8 @@ Implementations
   irq_save / irq_restore  keep the audio out of a critical section (a no-op where the audio cannot interrupt)
 
 6. USB / MIDI
-  sx_frame, sx_frame_len, sx_ready    a SysEx frame in (the editor, the app, an SMK controller's HELLO)
+  sx_frames, sx_frame_len, sx_fw / sx_fr   SysEx frames in, two deep (the editor, the app, an SMK controller's HELLO;
+                          1.4.3: the ISR moves sx_fw, ed_service / ota_service sx_fr)
   sx_out_q                the replies and pushes out (ed_service, lnp_state_poll, lnp_ctlh_out)
 
 7. Misc

@@ -514,6 +514,18 @@ await t("1.4 songs: 7 banks of 4 x 784 B read, edited, sent; a 1.3 backup conver
   // a 784 B bank on a 1.3 unit is refused; a 3,840 B bank on a 1.4 unit too
   await assert.rejects(P.bkWrite(a.rq, 41, new Uint8Array(3840).fill(0)));
 });
+await t("1.4.1 song bank from an SMK-37 on an FM-1 (546 slots): USER U601 kept, not remapped (Auditor 3 B2)", async () => {
+  const F = await import("../js/format.js"), L = F.SONG_LAY[4];
+  F.USER_SLOTS.max = 714;
+  const s = F.emptySong(0); Object.assign(s, { used: true, ver: F.LNP.VER, np: 72, name: "XPLAT", bpm: 120 });
+  s.snd[0] = { ...s.snd[0], kind: 1, engine: 0, preset: 0, user: 601, name: "HIGH", p: new Array(72).fill(0) }; s.ref[0] = { kind: F.LNP.REF_USR, a: 600, b: 0 };
+  const bank = F.encodeBank([s, ...Array.from({ length: 13 }, (_, i) => F.emptySong(i + 1))], L);
+  F.USER_SLOTS.max = 546;
+  const back = F.decodeBank(bank, 0, L), again = F.encodeBank(back, L);
+  assert.equal(back[0].snd[0].user, 601); assert.equal(back[0].ref[0].a, 600); assert.deepEqual(again, bank);
+  F.USER_SLOTS.max = 420;
+});
+
 await t("VIBE (INFO board 2): reads in 192-byte pieces, so no reply frame passes the host's 256 B", async () => {
   const P = await import("../js/proto.js"), B = await import("../js/backup.js");
   const a = connect({ s3: 4, u2: true, board: 2 }), seen = [];
@@ -522,6 +534,25 @@ await t("VIBE (INFO board 2): reads in 192-byte pieces, so no reply frame passes
   const m = B.objectsOf(await B.capture(rq, info));
   assert.ok(m.get(41).length === 3836 && seen.length > 0 && Math.max(...seen) === 192);
   await readInfo(connect({ s3: 4, u2: true }).rq); assert.equal(P.readStep(), 256);
+});
+
+await t("a port's long replies in pieces (F0 7D 46 4C 7E seq last ... F7, VIBE 248 B a piece) are joined: a whole read with 256-byte reads", async () => {
+  const P = await import("../js/proto.js");
+  const dev = makeMockDevice({ s3: 4, u2: true }); let pieces = 0, lost = false;
+  const link = new Link((d) => dev.send(d), { timeout: 200 });
+  dev.onmessage = (d) => {                                   // (as targets/vibe/livenperf/livenperf.c v_sx_send)
+    if (d.length <= 256) { link.receive(d); return; }
+    const body = d.slice(4, d.length - 1), np = Math.ceil(body.length / 248);
+    for (let k = 0; k < np; k++) { pieces++; link.receive([0xF0, 0x7D, 0x46, 0x4C, 0x7E, k, k + 1 === np ? 1 : 0, ...body.slice(k * 248, (k + 1) * 248), 0xF7]); }
+  };
+  const rq = (r, o) => link.request(r, o), st = new Store();
+  await st.read(rq);
+  assert.ok(pieces > 0 && st.songs[0].name === "CONVERSION", "read through pieces");
+  // a piece out of order: dropped, the request retried (here: answered whole the second time)
+  const l2 = new Link(() => {}, { timeout: 50 }); let got = null;
+  const pr = l2.request([P.CMD.PING, []], { retries: 0 }).then((a) => { got = a; }, () => { lost = true; });
+  l2.receive([0xF0, 0x7D, 0x46, 0x4C, 0x7E, 1, 1, 9, 0xF7]); await pr;
+  assert.ok(lost && got == null, "a lone second piece is not taken as a reply");
 });
 
 await t("1.4.1 songs: 2 banks of 14 x 274 B (references and the mix) read, edited, sent; a 1.4 backup converted onto it; its backup kept from a 1.4 unit", async () => {

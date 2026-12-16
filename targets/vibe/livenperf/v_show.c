@@ -122,7 +122,7 @@ static void vw_list_draw(void)
         if (now)
             vg_text("NOW", 468, y + 11, VG_BOLD, 0x000000, VG_RIGHT);
         else if (nx)
-            vg_text("NEXT", 468, y + 11, VG_BOLD, ((fm1_ms / 400u) & 1u) ? VS_GR : VS_DIM, VG_RIGHT);
+            vg_text("NEXT", 468, y + 11, VG_BOLD, ((v_sn_ms / 400u) & 1u) ? VS_GR : VS_DIM, VG_RIGHT);
     }
     vs_knobs();
     vs_keys();

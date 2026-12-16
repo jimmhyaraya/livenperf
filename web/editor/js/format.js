@@ -74,7 +74,7 @@ export const cleanName = (s, n) => String(s ?? "").normalize("NFD").replace(/[\u
 
 // ---------------------------------------------------------------- songs ---
 // A song keeps its raw bytes (`raw`), so every field the editor does not know survives a round trip.
-export function decodeSong(b, slot) {
+export function decodeSong(b, slot, any = false) {   // (any: a 1.4.1 record: its USER slots are kept up to UP_SLOTS_ANY, whatever this unit has)
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), O = OFF.song;
   const used = b[O.used] === LNP.USED && (b[O.ver] === 1 || b[O.ver] === LNP.VER) && b[O.np] >= 8 && b[O.np] <= LNP.UP_PMAX && b[O.name] >= 32 && b[O.name] < 127;
   const s = { slot, used, raw: Uint8Array.from(b), ver: b[O.ver], np: b[O.np], root: b[O.root] % 12, scale: b[O.scale], sig: b[O.sig],
@@ -82,7 +82,7 @@ export function decodeSong(b, slot) {
   for (let k = 0; k < LNP.SND; k++) {
     const o = O.snd + k * LNP.SND_SIZE, p = [];
     for (let i = 0; i < LNP.UP_PMAX; i++) p.push(v.getInt16(o + OFF.snd.p + 2 * i, true));
-    s.snd.push({ kind: b[o], engine: b[o + 1], preset: b[o + 3] ? 0 : b[o + 2], user: userRef(b[o + 3], b[o + 2]), name: rdStr(b, o + OFF.snd.name, 8), p });
+    s.snd.push({ kind: b[o], engine: b[o + 1], preset: b[o + 3] ? 0 : b[o + 2], user: userRef(b[o + 3], b[o + 2], any), name: rdStr(b, o + OFF.snd.name, 8), p });
     const plen = Math.min(b[O.plen + k], LNP.ARP_PATN);
     s.pat.push(Array.from(b.subarray(O.pat + k * LNP.ARP_PATN, O.pat + k * LNP.ARP_PATN + plen)));
   }
@@ -90,7 +90,7 @@ export function decodeSong(b, slot) {
   s.ref = Array.from({ length: LNP.NREF }, (_, i) => {
     const o = O.ref + 4 * i;
     if (s.ver !== LNP.VER || b[o] > LNP.REF_USR) return { kind: 0, a: 0, b: 0 };
-    return b[o] === LNP.REF_USR ? { kind: b[o], a: (b[o + 1] | (b[o + 2] << 8)) < USER_SLOTS.max ? b[o + 1] | (b[o + 2] << 8) : b[o + 1], b: 0 } : { kind: b[o], a: b[o + 1], b: b[o + 2] };   // (1.4: a USER slot is a | b << 8)
+    return b[o] === LNP.REF_USR ? { kind: b[o], a: (b[o + 1] | (b[o + 2] << 8)) < (any ? USER_SLOTS.any : USER_SLOTS.max) ? b[o + 1] | (b[o + 2] << 8) : b[o + 1], b: 0 } : { kind: b[o], a: b[o + 1], b: b[o + 2] };   // (1.4: a USER slot is a | b << 8)
   });
   return s;
 }
@@ -141,8 +141,10 @@ export function encodeSong(s) {
 // (1.4, Core 015ca3f) a song's own sound on USER slot s: user = s % 255 + 1, preset = s / 255 (slot + 1 = user + 255 *
 // preset). Before 1.4 preset was meant to be 0, but older editors left the factory preset there: a slot past what the unit
 // has (USER_SLOTS.max, set from its BK_LIST) reads as user alone
-export const USER_SLOTS = { max: 420 };
-export function userRef(u, pr) { if (!u) return 0; const s = u + 255 * pr; return s - 1 < USER_SLOTS.max ? s : u; }
+// (Auditor 3 B2) 1.4.1 and later keep a song's slot as it is up to UP_SLOTS_ANY (714, lnp_bk.c): a song brought from an
+// SMK-37 to an FM-1 (546) keeps U601, and editing another song of its bank must not turn it into another sound
+export const USER_SLOTS = { max: 420, any: 714 };
+export function userRef(u, pr, any = false) { if (!u) return 0; const s = u + 255 * pr; return s - 1 < (any ? USER_SLOTS.any : USER_SLOTS.max) ? s : u; }
 export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(x) || 0)));
 
 // The unit's song banks (1.4, Core c3885cc, Jim 2026-12-13): v2 = 1.0..1.3's 9 banks of 3 songs of 1,280 B (41..49);
@@ -282,7 +284,7 @@ export function decodeBank(b, bank, L = SONG_LAY[2]) {
     const k = bank * L.perBank + i;
     if (k >= LNP.SONGS) break;                                   // (v3: the 28th place)
     const r = b && b.length === L.bank ? b.subarray(i * L.size, (i + 1) * L.size) : null;
-    out.push(r ? decodeSong(fromUnit(r, L), k) : emptySong(k));
+    out.push(r ? decodeSong(fromUnit(r, L), k, L.v === 4) : emptySong(k));
   }
   return out;
 }

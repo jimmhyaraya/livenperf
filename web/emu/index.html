@@ -534,13 +534,20 @@ function ctlFrames(bytes) {                                       // the frames 
 function ctlBind(input) {
   if (!midiAccess) return;
   ctlOut = null;
-  for (const o of midiAccess.outputs.values()) if (o.name === input.name && o.state === "connected") ctlOut = o;
+  const outs = [...midiAccess.outputs.values()].filter((o) => o.state === "connected"), nm = input.name || "";
+  // (QA Web: on Windows the two names differ, "MIDIOUT2 (X)" and "X"): the same name, else one that holds the other, else the only SMK-named output
+  ctlOut = outs.find((o) => o.name === nm) || outs.find((o) => nm && o.name && (o.name.includes(nm) || nm.includes(o.name)))
+    || (outs.filter((o) => SMK_PORT.test(o.name || "")).length === 1 ? outs.find((o) => SMK_PORT.test(o.name || "")) : null);
 }
+const SMK_PORT = /smk|felucca|livenperf/i;
 async function midiOn() {
   if (!navigator.requestMIDIAccess) return;
   try {
-    const access = midiAccess = await navigator.requestMIDIAccess({ sysex: true })
-      .catch(() => navigator.requestMIDIAccess());                // (no SysEx allowed: the notes and CCs only, as before)
+    // (QA Web: the SysEx permission is asked only when an input that looks like an SMK-37 is there: a keyboard alone
+    // needs no more than notes and CCs)
+    let access = midiAccess = await navigator.requestMIDIAccess();
+    if ([...access.inputs.values()].some((i) => SMK_PORT.test(i.name || "")))
+      access = midiAccess = await navigator.requestMIDIAccess({ sysex: true }).catch(() => access);   // (no SysEx allowed: notes and CCs only)
     const bind = () => {
       if (ctlOut && ctlOut.state !== "connected") ctlOut = null;
       for (const input of access.inputs.values()) {

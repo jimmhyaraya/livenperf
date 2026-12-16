@@ -77,3 +77,13 @@ web/editor/test/layout.mjs compares the editor's offsets with lnp_song.c on ever
    - Object 97 (2.0, Core 1, PR #39): GLO > VELO: 0x76, n, n x {CURVE 0-4, MIN 1-127, MAX 1-127} (the engines in order,
      the last the drums), a sum (s = 0x5A; s = (s * 31 + b) & 255 over every byte before it). rc 2 if anything is off;
      a unit without it: not listed, begin rc 5.
+
+9. Ports: long replies in pieces (2.0; the VIBE, the Orange Pi)
+--------------------------------------------------------------
+A port whose MIDI carries at most 256 bytes a SysEx (the VIBE SDK) sends a longer reply in pieces:
+  F0 7D 46 4C 7E seq last <up to 248 bytes> F7
+seq 0, 1, 2... in order; last = 1 on the final piece. The bytes are what followed the header (F0 7D 46 4C) in
+the whole reply, its command byte first. The host joins them into F0 7D 46 4C <bytes> F7 and takes that as the
+reply (proto.js Link.join). 0x7E is no command of this protocol. A piece out of order drops what was gathered:
+the request times out and is retried, as with a lost reply. Requests stay one frame each (the editor reads
+in 192-byte pieces from a board 2 unit, so its requests and most replies fit anyway).
