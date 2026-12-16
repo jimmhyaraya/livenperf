@@ -1,0 +1,34 @@
+# LIVEnPERF OS: U-Boot at 8 KiB, the root (read-only, 128 MB) and /data (the firmware's files, 256 MB, read-write)
+image data.ext4 {
+	ext4 {
+		label = "DATA"
+		use-mke2fs = true
+		features = "has_journal"
+	}
+	size = 256M
+}
+
+image sdcard.img {
+	partition u-boot {
+		in-partition-table = false
+		image = "u-boot-sunxi-with-spl.bin"
+		offset = 8K
+		size = 1000K # 1MB - 8KB(offset) - 16KB(GPT)
+	}
+
+	hdimage {
+		partition-table-type = "gpt"
+		gpt-location = 1008K # 1MB - 16KB(GPT)
+		gpt-no-backup = true
+	}
+
+	partition rootfs {
+		offset = 1M
+		image = "rootfs.ext4"
+		partition-uuid = %PARTUUID%
+	}
+
+	partition data {
+		image = "data.ext4"
+	}
+}

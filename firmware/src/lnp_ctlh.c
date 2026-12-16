@@ -88,6 +88,15 @@ UI_SMALL static void lnp_ctlh_input(void)
         lnp_ctlh_ev = 0, lnp_ctlh_mst = 0, lnp_ctlh_kb = 0, lnp_ctlh_touch = 0;   /* (gone: the white keys it held let go) */
         for (i = 0; i < 8u; i++)
             lnp_ctlh_fad[i] = 0;
+        for (i = 0; i < NB; i++)                         /* (Auditor M1: its buttons and pads let go too, their own */
+            if ((lnp_ctlh_bt >> i) & 1u)                 /* release lost with it: a held FX / HOME, a PLAY pad's note) */
+                lnp_rmt_btn(i, 0);
+#if LNP_PADS
+        for (i = 0; i < 16u; i++)
+            if ((lnp_ctlh_pd >> i) & 1u)
+                lnp_pad_in(i, 0);
+#endif
+        lnp_ctlh_bt = 0, lnp_ctlh_pd = 0;
         irq_restore(f);
         lnp_ctlh_pdn = 0, lnp_ctlh_due = 0xFFFFu;
 #if LNP_FADERS
