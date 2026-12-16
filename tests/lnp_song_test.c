@@ -355,6 +355,28 @@ int main(void)
         CHECK(strcmp(ui.msg, "THE SET IS EMPTY") == 0, "stage: no set, said (%s)", ui.msg);
         lnp_set.n = n0;
     }
+    {   /* the song loaded taken out of the set (QA 16-dic): SONG > goes to the one now at its place */
+        lnp_set_t keep = lnp_set;
+        uint32_t x = 1;
+        while (x < LNP_SONGS && (x == 4u || !lnp_used(x)))
+            x++;
+        CHECK(x < LNP_SONGS, "out of the set: a third song");
+        lnp_set.n = 0;
+        lnp_set.slot[lnp_set.n++] = 4;
+        lnp_set.slot[lnp_set.n++] = 0;
+        lnp_set.slot[lnp_set.n++] = (uint8_t)x;
+        lnp_want = 1;
+        lnp_load_now(0);
+        CHECK(lnp_at(lnp_cur, lnp_spos) == 1, "out of the set: loaded at place 2 (%d)", (int)lnp_at(lnp_cur, lnp_spos));
+        lnp_set.slot[1] = lnp_set.slot[2], lnp_set.n = 2;   /* (lnp_knob_set's REMOVE) */
+        CHECK(lnp_cur == 0 && lnp_at(lnp_cur, lnp_spos) < 0, "out of the set: still loaded, no place");
+        lnp_step(1);
+        CHECK(lnp_cur == x && lnp_at(lnp_cur, lnp_spos) == 1, "out of the set: SONG > the song now at its place (%u)",
+              lnp_cur);
+        lnp_set = keep;
+        lnp_want = 0;
+        lnp_load_now(lnp_set.slot[0]);
+    }
     {   /* a song twice in the set: GLO / EDIT go by place (QA, Jim's set [S1,S1,S2,S3,S2] 2026-12-06) */
         lnp_set_t keep = lnp_set;
         uint8_t pl[4];

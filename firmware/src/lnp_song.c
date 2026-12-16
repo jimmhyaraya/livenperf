@@ -910,9 +910,9 @@ UI_SMALL static void lnp_boot(void)
         ui_say("RESUMED", "");
     }
     lnp_ly_off = lnp_show ? 0xFEu : LNP_LY_REH;
-    if (!lnp_show && !lnp_resumed) {                     /* (0.7: the way to the sounds, 4 s at power-on; never in Show) */
+    if (!lnp_show && !lnp_resumed) {                     /* (0.7: the way to the sounds, 2 s at power-on (QA, 16-dic: it hid the foot); never in Show) */
         ui_message(LNP_HINT_SND);
-        ui.msg_t = 240;
+        ui.msg_t = 100;
     }
 #if FELUCCA_FLASH
     if (!flash_ok) {                                     /* (a flash part not known: nothing is ever written, said) */

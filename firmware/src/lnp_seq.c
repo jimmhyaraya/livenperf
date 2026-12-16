@@ -496,7 +496,8 @@ static void lnp_ctlh_pad(uint32_t n, uint32_t v)
 }
 static int lnp_ctlh_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
-    if (ch != LNP_CH_CH || !lnp_ctlh_on)                 /* (lnp_ctlh_input: hosted now) */
+    if (ch != LNP_CH_CH || !lnp_ctlh_on || (lnp_msrc != 0u) != (lnp_ctlh_on == 2u))   /* (lnp_ctlh_input: hosted now, */
+                                                                                     /* by the input it came by) */
         return 0;
     if (st == 0x90u || st == 0x80u) {
         if (d1 >= 36u && d1 < 52u)

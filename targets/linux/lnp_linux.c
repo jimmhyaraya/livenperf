@@ -245,8 +245,8 @@ static int media_resolve(const char *path, int len, char *out, size_t max)   /* 
 {
     int i, k;
     char p[1100];
-    if (len < 1 || len > 1023)
-        return -1;
+    if (len < 1 || len > 1023 || memchr(path, 0, (size_t)len))
+        return -1;                                 /* (a NUL inside: the checks below would see less than the path) */
     memcpy(p, path, (size_t)len);
     p[len] = 0;
     for (i = 0; p[i] && p[i] != '/'; i++) {}
@@ -299,7 +299,7 @@ static int media_list(const char *dir, int skip, char *out, int max)
     }
     closedir(d);
     qsort(v, (size_t)n, sizeof *v, cmp_ent);
-    for (i = skip; i < n; i++) {
+    for (i = skip < 0 ? 0 : skip; i < n; i++) {
         char line[600], *tab = strchr(v[i] + 1, '\t');
         int l;
         *tab = 0;
@@ -625,6 +625,7 @@ static snd_seq_t *seq;
 static int seq_port;
 static snd_midi_event_t *seq_dec, *seq_enc;
 static lnp_route seq_route;                           /* (main flow only: midi_poll, midi_send) */
+static lnp_sxjoin seq_join;                           /* (midi_poll: a SysEx in pieces) */
 static void seq_connect_all(void)                     /* every hardware MIDI port, both ways (new ones too: hotplug) */
 {
     snd_seq_client_info_t *ci;
@@ -665,6 +666,7 @@ static int midi_open(void)
     snd_midi_event_new(4096, &seq_enc);
     snd_midi_event_no_status(seq_dec, 1);
     lnp_route_init(&seq_route);
+    lnp_sxjoin_init(&seq_join);
     seq_connect_all();
     return 0;
 }
@@ -682,17 +684,18 @@ static void midi_poll(void)
             continue;
         }
         if (ev->type == SND_SEQ_EVENT_SYSEX) {
-            int n = (int)ev->data.ext.len;
-            if (n > 0 && n <= (int)sizeof b) {
-                memcpy(b, ev->data.ext.ptr, (size_t)n);
-                lnp_route_in(&seq_route, b, n, ev->source.client, ev->source.port);
-                midi_in_bytes(b, n);               /* (ALSA joins a long SysEx's pieces only up to its buffer: one event) */
+            int n = lnp_sxjoin_add(&seq_join, (const uint8_t *)ev->data.ext.ptr, (int)ev->data.ext.len,
+                                   ev->source.client, ev->source.port);   /* (a long one comes in pieces: joined) */
+            if (n > 0) {
+                lnp_route_in(&seq_route, seq_join.b, n, ev->source.client, ev->source.port, (uint32_t)(now_s() * 1000.0));
+                midi_in_bytes(seq_join.b, n);
             }
             continue;
         }
         {
             long n = snd_midi_event_decode(seq_dec, b, sizeof b, ev);
-            if (n > 0)
+            if (n > 0 && lnp_route_ch_ok(&seq_route, b, (int)n, ev->source.client, ev->source.port,
+                                         (uint32_t)(now_s() * 1000.0)))   /* (channel 16 while hosted: the SMK's port only) */
                 midi_in_bytes(b, (int)n);
         }
     }

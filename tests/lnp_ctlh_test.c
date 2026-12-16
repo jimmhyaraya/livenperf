@@ -104,6 +104,9 @@ int main(void)
     hello();
     frames(1);
     CHECK(lnp_ctlh_on && !strcmp(ui.msg, "SMK CONTROLLER"), "HELLO: connected (%s)", ui.msg);
+    lnp_msrc = 1;
+    CHECK(lnp_ctlh_on == 1u && !lnp_ctlh_msg(0xB0u, 15u, 89u, 64u), "hosted by USB: channel 16 by TRS not taken");
+    lnp_msrc = 0;
     frames(40);
     f = last(7u);
     CHECK(f >= 0 && frn[f] == 8u && fr[f][5] == 1u && fr[f][6] == 0u, "HELLO: ours back (version 1, model 0)");
@@ -250,6 +253,11 @@ int main(void)
     frames(2);
     CHECK(lnp_ctlh_on, "the TRS jack's HELLO: hosted");
     CHECK(count(7u) == 0, "the TRS jack's HELLO: nothing answered");
+    lnp_msrc = 0;                                        /* (QA, 16-dic: channel 16 only from the input of the HELLO) */
+    CHECK(lnp_ctlh_on == 2u && !lnp_ctlh_msg(0xB0u, 15u, 89u, 64u), "hosted by TRS: channel 16 by USB not taken");
+    lnp_msrc = 1;
+    CHECK(lnp_ctlh_msg(0xB0u, 15u, 89u, 64u), "hosted by TRS: channel 16 by TRS taken");
+    lnp_msrc = 0;
     {
         static const uint8_t X[] = {0xF0, 0x7D, 0x4C, 0x50, 0x06, 0x01, 0x02, 0xF7};
         uint32_t t = lnp_um_hello;                     /* (a count) */

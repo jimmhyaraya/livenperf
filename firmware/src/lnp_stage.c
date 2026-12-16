@@ -48,7 +48,10 @@ UI_SMALL static void lnp_step(int32_t d)
         ui.msg_t = 90;                                   /* long enough to be read on stage: QA, Jim 2026-12-06) */
         return;
     }
-    i = i < 0 ? 0 : clamp(i + d, 0, (int32_t)lnp_set.n - 1);
+    if (i < 0 && lnp_spos < lnp_set.n)                   /* (taken out of the set: from the place it left, QA 16-dic) */
+        i = d > 0 ? (int32_t)lnp_spos : lnp_spos ? (int32_t)lnp_spos - 1 : 0;
+    else
+        i = i < 0 ? 0 : clamp(i + d, 0, (int32_t)lnp_set.n - 1);
     if (i == p) {
         if (lnp_cue != LNP_NONE) {
             lnp_cue = LNP_NONE;                          /* (back to the place playing: nothing waits) */
@@ -337,6 +340,12 @@ UI_SMALL static void lnp_stage_draw(void)
                 str_cpy(pt + 6, nx2, sizeof pt - 6u);
             } else if (at >= 0) {
                 str_cpy(pt, "LAST SONG", sizeof pt);
+            } else if (lnp_spos < lnp_set.n) {           /* (taken out of the set: the song now at its place, */
+                char nx2[13];                            /* which SONG > loads; QA, coordinator 16-dic) */
+                lnp_name(lnp_set.slot[lnp_spos], nx2);
+                lnp_fitn(nx2, 12);
+                str_cpy(pt, "NEXT: ", sizeof pt);
+                str_cpy(pt + 6, nx2, sizeof pt - 6u);
             } else {
                 pt[0] = 0;
             }
