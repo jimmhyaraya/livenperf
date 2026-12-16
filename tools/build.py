@@ -266,6 +266,20 @@ def check(img, syms, dis, rt):
         errors.append(f".ram_text contains calls: {rt_calls[:3]}")
     else:
         notes.append(f".ram_text: {len([ln for ln in rt.splitlines() if LINE.match(ln)])} insns, no calls")
+    # nor a load from it: no operand may hold an address in the XIP window (a constant pool, .rodata, a table left in
+    # the flash: the first erase would hang there; LIVEnPERF 1.4.2, Auditor on fl_leds_keep)
+    rt_xip = []
+    for ln in rt.splitlines():
+        mm = LINE.match(ln)
+        if not mm:
+            continue
+        for v in re.findall(r"(?<![\w.])(-?\d+|0x[0-9a-f]+)\b", mm.group(3)):
+            val = (int(v, 16) if v.startswith("0x") else int(v)) & 0xFFFFFFFF
+            if 0x02000000 <= val < 0x02200000:
+                rt_xip.append(ln.strip())
+                break
+    if rt_xip:
+        errors.append(f".ram_text refers to the XIP window: {rt_xip[:3]}")
     mc1 = [re.search(r"^([0-9a-f]+) .*\s" + n + r"$", syms, re.M) for n in ("_c1_start", "_c1_end")]
     if all(mc1):
         notes.append(f".c1_text: {int(mc1[1].group(1), 16) - int(mc1[0].group(1), 16)} B, the second core's loop in RAM")

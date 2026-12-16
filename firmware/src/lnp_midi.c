@@ -282,7 +282,8 @@ UI_SMALL static void lnp_poll(void)
     if (lnp_rst.cur != lnp_cur || lnp_rst.scene != lnp_scene || lnp_rst.show != lnp_show ||
         (lnp_rst.tries && fm1_ms >= 10000u) || !lnp_rst_ok())
         lnp_rst_put(lnp_rst.tries && fm1_ms < 10000u);   /* (10 s up: the resume worked, a later reset may again) */
-    if (lnp_mode_pend && !song.playing && !transport_req) {   /* (the mode, changed while playing) */
+    if (lnp_mode_pend && !song.playing && !transport_req && AUDIO_OUT_QUIET()) {   /* (the mode, changed while playing; 1.4.2:
+                                                         * after the tail, Auditor M1) */
         lnp_mode_pend = 0;
         lnp_set_save();
     }

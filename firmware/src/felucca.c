@@ -121,12 +121,14 @@
  * the rest went dark. The scan goes on from the flash's wait loop (fm1_flash_wait.h FL_WAIT_IDLE), the same steps
  * without the keys: inlined into the RAM code, so registers and RAM only (no call, no table in the flash: build.py
  * checks .ram_text for calls). The tick takes over where it left off */
+static uint8_t fl_leds_ready;                       /* main.c, after fm1_input_init: the erases of before (persist_boot,
+                                                     * ota_boot_cleanup) leave the LEDs alone (Auditor M2) */
 #if BOARD_SMK37
 FM1_INLINE void fl_leds_keep(void)
 {
     static uint32_t t, w;
     uint32_t col, next, now = FM1_T4_CNT;
-    if (now - t < 100u * FM1_TICKS_PER_US)
+    if (!fl_leds_ready || now - t < 100u * FM1_TICKS_PER_US)
         return;
     t = now;
     col = smk_col;
@@ -154,7 +156,7 @@ FM1_INLINE void fl_leds_keep(void)
 {
     static uint32_t t;
     uint32_t p, n, w, i, lit, dim, now = FM1_T4_CNT;
-    if (now - t < 100u * FM1_TICKS_PER_US)
+    if (!fl_leds_ready || now - t < 100u * FM1_TICKS_PER_US)
         return;
     t = now;
     p = fm1__tick_col;

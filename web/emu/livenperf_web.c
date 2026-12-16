@@ -22,7 +22,9 @@
 #define UI_MS_TICKS 1     /* (1.4.2) the UI's timers in ms, as the FM-1 (lnp_ui.h) */
 #define FELUCCA_OTA 1
 #define LNP_NO_CALIB 1                  /* (1.0: GLO > SETUP CALIB waits on the hardware keys; not here) */
-#define LNP_GD_FM1 1                    /* (1.2.3: the FM-1's GUIDE screen on an empty flash, as the unit) */
+#ifndef LNP_GD_FM1
+#define LNP_GD_FM1 1                    /* (1.2.3: the FM-1's GUIDE screen on an empty flash, as the unit; VIBE: 0) */
+#endif
 #define LNP_ATUN 1                      /* (0.7 quick start: an empty flash boots on MY ATUN, as the unit; tests/hostsim.c: 0) */
 /* the flash: a RAM image, read where it is (the XIP window) */
 static uint8_t nor[0x100000] __attribute__((aligned(4096)));
@@ -260,6 +262,9 @@ static void web_frame(void)
     lnp_poll();
 }
 
+#ifdef WEB_UI_EXTERN
+static volatile uint32_t web_ui_ready;
+#endif
 /* every millisecond of device time: the boot, then the loop */
 static void web_tick_ms(void)
 {
@@ -270,6 +275,10 @@ static void web_tick_ms(void)
         lcd_fill(0, 0, 240, 240, C_BLACK);
         web_last_frame = fm1_ms - 15u;
     }
+#ifdef WEB_UI_EXTERN
+    web_ui_ready = 1;                                    /* (targets/vibe: the main loop runs in the control flow) */
+    return;
+#endif
     if (fm1_ms - web_last_frame >= 15u) {
         web_last_frame = fm1_ms;
         web_frame();
