@@ -495,6 +495,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   output faded out before an erase unless silent (audio_duck_out, AUDIO_DUCK_TICK in lnp_poll), the LEDs' scan in
   the erase's wait (fl_leds_keep through FL_WAIT_IDLE, firmware/hal/fm1_flash_wait.h); project.c autosave_tick /
   sections_flush: also AUDIO_OUT_QUIET (silence ~300 ms, the tails too).
+  Then (Auditor, before compiling): audio.c audio_out_quiet, a write kept waiting 10 s goes anyway (faded);
+  main.c: fl_leds_ready = 1 after fm1_input_init (the boot's erases leave the LEDs alone); tools/build.py: .ram_text
+  may not refer to the XIP window.
 - (1.4.2, Jim 2026-12-15) panel.c: the FM-1's SELECT and PRESETS swapped as the SMK-37's (the knob printed SELECT
   the levels, PRESETS the pages); PANEL_MAGIC "PAN6", panel_up for a map from before ("PAN5"), E_NAME by the knobs
   printed where the roles are now.

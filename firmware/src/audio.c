@@ -34,7 +34,28 @@ static uint32_t scope_w;
 static uint32_t audio_pk;                       /* the half being rendered: its peak (Q15) */
 static volatile uint32_t audio_loud_half, audio_pk_last;   /* audio_halves when one went over it; the last half's peak */
 static volatile uint8_t audio_duck, audio_ducked;   /* main: 1 = fade out and hold silent, 0 = back; the ISR: silent halves */
-#define AUDIO_OUT_QUIET() (audio_halves - audio_loud_half >= AUDIO_QUIET_HALVES)
+/* an automatic write waits for that silence, but never for ever (Auditor B1: TEXTURE ALWAYS, or a drone left on, is
+ * never that quiet, and the setlist, SONG/NAME, the settings and the autosave would never be written): one kept waiting
+ * AUDIO_QUIET_WAIT goes anyway, faded out and back by audio_duck (the sound pauses ~50 ms, no click). A wait not asked
+ * about for 3 s is over (nothing pending any more) */
+#define AUDIO_QUIET_WAIT 10000u
+static uint32_t audio_qw0, audio_qw_last;
+static int audio_out_quiet(void)
+{
+    uint32_t now = fm1_ms;
+    if (audio_halves - audio_loud_half >= AUDIO_QUIET_HALVES) {
+        audio_qw0 = 0;
+        return 1;
+    }
+    if (!audio_qw0 || now - audio_qw_last > 3000u)
+        audio_qw0 = now | 1u;
+    audio_qw_last = now;
+    if (now - (audio_qw0 & ~1u) < AUDIO_QUIET_WAIT)   /* (bit 0: a wait on) */
+        return 0;
+    audio_qw0 = 0;                              /* (the next one waits its own 10 s) */
+    return 1;
+}
+#define AUDIO_OUT_QUIET() audio_out_quiet()
 static void audio_gate(int32_t *o)              /* the ISR, a half rendered: its level, then the duck's ramps */
 {
     uint32_t i, n = 2u * HALF_FRAMES;
