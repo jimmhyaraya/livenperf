@@ -21,12 +21,16 @@
 #define LNP_AT 1                  /* (2.0-A) a MIDI keyboard's pressure (channel or poly) plays the sound's AFTERTOUCH */
 #define LNP_PADS 1                /* (2.0) the pads' four modes (lnp_pads.c), the VIBE's 4 x 4 */
 #define LNP_FADERS 1              /* (2.0) a device's faders: GLO > FADERS */
+static void v_col_hook(unsigned int c, const char *lb, const char *val, const char *un);   /* (v_glo.c) */
+#define LNP_COL_HOOK(c, lb, val, un, vc) v_col_hook((c), (lb), (val), (un))   /* (the core's columns, for GLO) */
 #define LNP_BOARD_ID 2            /* INFO's board byte: the editor reads BK_GET in 192 B pieces (frames <= 256 B) */
 #define LNP_GD_FM1 0                    /* (the FM-1's welcome GUIDE names FM-1 buttons: not on VIBE) */
 #include "../../host/lnp_host.c"
 #include "vibe.h"
 #include "vibe_gfx.h"
 #include "vibe_splash.h"
+
+static int vg_event(const vibe_event *e);   /* (v_glo.c) */
 
 VIBE_PARALLEL_AUDIO
 
@@ -311,6 +315,8 @@ static void v_event(const vibe_event *e)
 #endif
         return;
     }
+    if (vg_event(e))
+        return;                                   /* (GLO's INDEX: KNOB 1, DATA, Back) */
     if (e->type == VIBE_EV_BUTTON && vs_fkey(e))
         return;
     if (e->type == VIBE_EV_BUTTON && (e->id == VB_MENU || e->id == VB_LEFT || e->id == VB_RIGHT)) {
@@ -497,6 +503,7 @@ static uint32_t v_held;                           /* PUNCH / DROP latched by a t
 #include "v_sounds.c"                             /* (2.0-B) the native SOUNDS and PUT ON */
 #include "v_name.c"                               /* (2.0-B) NAME with a touch keyboard */
 #include "v_song.c"                               /* (2.0-B) SETLIST, SONGS, SONG */
+#include "v_glo.c"                                /* (2.0-B) GLO */
 static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts that take mouse clicks send DOWN only at
                                                    * the release, so nothing here waits for a finger held */
 {
@@ -598,6 +605,8 @@ void vibe_on_draw(uint16_t *fb)
         vs_brw_draw();                            /* (2.0-B) the native BROWSE */
     } else if (vp_on()) {
         vp_draw();                                /* (2.0-B) the native sound pages */
+    } else if (vg_on()) {
+        vg_draw();                                /* (2.0-B) GLO */
     } else if (vl_on()) {
         vl_draw();                                /* (2.0-B) SETLIST, SONGS, SONG */
     } else if (vk_on()) {
