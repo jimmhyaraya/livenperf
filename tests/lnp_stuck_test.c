@@ -6,7 +6,8 @@
  *   QF-09: the same MIDI note on twice on one channel, another track selected between, two note-offs: nothing left
  *          on the first track.
  *   1.4.4 (QA's fuzz, seeds 1029 and 1019): the same MIDI note on twice into the arp, one note-off: the arp empty, no
- *          key counted down; a note mapped to the remote after its note-on went to a track: its note-off ends it there. */
+ *          key counted down; a note mapped to the remote after its note-on went to a track: its note-off ends it there;
+ *          the remote taking a note that sounds (mapped, LEARN): the music note ends then. */
 #include "editor_host.c"
 
 static int fails;
@@ -123,6 +124,29 @@ int main(void)
         blocks(20);
         lnp_rc[0] = keep;
         lnp_rmt_sync();
+    }
+    /* 1.4.4 (QA fuzz seed 1019 again): the remote takes a note that sounds as music; its note-on again is the remote's
+     * (mapped now, or LEARN), the note-off too: the music note ends when the remote takes it */
+    {
+        uint8_t keep = lnp_rc[0];
+        msg(0x90u, 72, 100);
+        lnp_rc[0] = (uint8_t)(128u + 72u);
+        lnp_rmt_sync();
+        msg(0x90u, 72, 90);                              /* (FX now) */
+        msg(0x80u, 72, 0);
+        blocks(2000);
+        CHECK(sounding(t) == 0u, "remote: a note mapped while it sounds, on again then off: nothing left (%u)",
+              (unsigned)sounding(t));
+        lnp_rc[0] = keep;
+        lnp_rmt_sync();
+        msg(0x90u, 74, 100);
+        lnp_rlrn = 1;                                    /* (LEARN: the next message) */
+        msg(0x90u, 74, 90);
+        CHECK(lnp_rlrn == (0x8000u | 74u + 128u), "LEARN: note 74 learned (%04x)", (unsigned)lnp_rlrn);
+        msg(0x80u, 74, 0);
+        lnp_rlrn = 0;
+        blocks(2000);
+        CHECK(sounding(t) == 0u, "LEARN: a note learned while it sounds: nothing left (%u)", (unsigned)sounding(t));
     }
     printf("lnp_stuck: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
