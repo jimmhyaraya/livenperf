@@ -60,6 +60,12 @@ if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitiz
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_pads_test" tests/lnp_pads_test.c -lm 2>/dev/null; then
     run "LIVEnPERF 2.0: the pads' four modes and the faders on a port (STAGE, SOUNDS, PLAY, SONG+TRACKS, pickup), ASan + UBSan" "$OUT/lnp_pads_test"
 fi
+for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do
+    if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w $v \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ctlh_test" tests/lnp_ctlh_test.c -lm 2>/dev/null; then
+        run "LIVEnPERF 2.0: an SMK-37 controller heard (HELLO, channel 16, the lights / text / state back, gone, TRS) $v" "$OUT/lnp_ctlh_test"
+    fi
+done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_trs_test" tests/lnp_trs_test.c -lm
 run "LIVEnPERF: TRS MIDI IN against Felucca #264 / #258 / #269 (ring by content, clock under CCs, 20 min drift) and an overrun" "$OUT/lnp_trs_test"
 if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \

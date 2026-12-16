@@ -11,6 +11,7 @@
  *   lnp_stats.c  STATS: the unit's counters over the editor's SysEx (the hardware tests)
  *   lnp_state.c  STATE: what the unit is doing, for the Companion app (cmd 99, pushes 100)
  *   lnp_pads.c   (2.0) the pads' four modes and the faders' table: the SMK-37's, a port's (LNP_PADS, LNP_FADERS)
+ *   lnp_ctlh.c   (2.0) an SMK-37 controller heard (its channel 16, its HELLO; the lights, text and state back), any board
  *   lnp_smk.c    the SMK-37 Pro build only (BOARD_SMK37): its pads' pressure and lights, faders read, the pedal */
 #include "lnp_song.c"
 #include "lnp_parts.c"
@@ -24,6 +25,7 @@
 #if LNP_PADS || LNP_FADERS
 #include "lnp_pads.c"            /* (2.0) the pads' modes and the faders' table, any board with them */
 #endif
+#include "lnp_ctlh.c"            /* (2.0) an SMK-37 controller heard, any board */
 #if BOARD_SMK37
 #include "lnp_smk.c"             /* the SMK-37 Pro's own controls */
 #include "lnp_ctl.c"             /* (2.0) the SMK-37 as a MIDI controller */

@@ -1232,12 +1232,11 @@ UI_SMALL static void ed_service(void)
     uint32_t n;
     ed_sync();                                             /* v2 pushes (while watched) */
     lnp_state_poll();                                      /* LIVEnPERF: STATE's pushes (lnp_state.c, the app) */
-#if BOARD_SMK37
-    if (ota_frame_get(&p, &n) && lnp_ctl_frame(p, n)) {    /* LIVEnPERF 2.0: the controller's lights and text */
-        ota_frame_done();
+    lnp_ctlh_out();                                        /* LIVEnPERF 2.0: an SMK-37 controller's lights and text */
+    if (ota_frame_get(&p, &n) && LNP_CTL_FRAME(p, n)) {    /* LIVEnPERF 2.0: the controller's SysEx (lnp_ctl.c, */
+        ota_frame_done();                                  /* lnp_ctlh.c) */
         return;
     }
-#endif
     if (!ota_frame_get(&p, &n) || n < 4u || p[0] != ED_HDR0 || p[1] != ED_HDR1 || p[2] != ED_HDR2)
         return;
     ed_w.last_ms = fm1_ms;                                 /* any request keeps WATCH alive */

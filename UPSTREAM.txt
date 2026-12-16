@@ -511,6 +511,13 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   it sets them). params.c: GLO > FADERS under LNP_FADERS (was BOARD_SMK37); ui_input.c ui_leds and main.c's loop: on a
   board that is not the SMK, lnp_pads_leds and lnp_pads_poll when LNP_PADS. The FM-1's build unchanged (the same
   preprocessed source).
+- (2.0, contract vibe/contrato-smk-controlador-core-es.txt: an SMK-37 controller heard by any board, lnp_ctlh.c)
+  seq.c keyboard_block: cur = fm1_in.notes | lnp_ctlh_kb (its pads as the white keys where the board has no pads'
+  modes); editor.c ed_service: lnp_ctlh_out (the lights, text and state back) after STATE's pushes, and the frames
+  F0 7D 4C 50 to LNP_CTL_FRAME on every board (lnp_ctl_frame on the SMK, lnp_ctlh_frame elsewhere; was SMK only);
+  midi_uart.c um_byte: one SysEx counted, the controller's HELLO F0 7D 4C 50 07 01 .. F7 (lnp_um_hello; every other
+  SysEx still dropped), so a unit fed only by TRS hears it; ui_input.c remote_poll's LNP_RMT_ON() (lnp_seq.h) is on
+  while a controller is heard, REMOTE off too.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

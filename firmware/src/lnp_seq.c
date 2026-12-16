@@ -411,6 +411,8 @@ static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     uint32_t code, v;
     if (LNP_CTL_ON())                                    /* (2.0) the SMK-37 as a controller: nothing played, nothing done */
         return 1;
+    if (lnp_ctlh_msg(st, ch, d1, d2))                    /* (2.0) an SMK-37 controller's channel 16 (lnp_ctlh.c) */
+        return 1;
     if (!lnp_mch || ch != lnp_mch - 1u || lnp_rlrn == 1u)   /* (the remote's LEARN waiting: it, first; QA C10-2) */
         return 0;
     code = st == 0xB0u ? d1 : st == 0x90u || st == 0x80u ? 128u + d1 : 0x200u;
@@ -452,6 +454,79 @@ static int32_t lnp_on_enc(uint32_t role)
     fm1_irq_on();
     return s;
 }
+/* a remote's button i (the FM-1's, B_* order) at v: held while 64 and up; (2.0) the SMK-37 controller's too (lnp_ctlh.c) */
+static void lnp_rmt_btn(uint32_t i, uint32_t v)
+{
+    if (v >= 64u && !((remote_lbl >> i) & 1u)) {
+        lnp_rbt[i] = fm1_ms | 1u;
+        lnp_rtrs = (uint16_t)(lnp_msrc ? lnp_rtrs | 1u << i : lnp_rtrs & ~(1u << i));   /* (its origin: P2) */
+        if (i == 6u)
+            lnp_rhup = 0;                                 /* (HOME, panel.c B_HOME: its hold timed here, lnp_home_poll) */
+    } else if (v < 64u) {
+        lnp_rtrs &= (uint16_t)~(1u << i);
+        if (i == 6u && ((remote_lbl >> i) & 1u))
+            lnp_rhup = fm1_ms | 1u;
+    }
+    remote_cc(i, v);
+}
+/* a remote's knob, role r (panel.c EN_*): n steps more for lnp_on_enc */
+static void lnp_rmt_steps(uint32_t r, int32_t n)
+{
+    n += lnp_rsteps[r];                                   /* (a page that never reads that knob: held at +-512) */
+    lnp_rsteps[r] = (int16_t)(n > 512 ? 512 : n < -512 ? -512 : n);
+}
+/* (2.0) an SMK-37 controller's channel 16 (lnp_ctlh.c, its header), the audio side (events_block, lnp_on_show_msg's
+ * first): 1 the controller's */
+static void lnp_ctlh_pad(uint32_t n, uint32_t v)
+{
+    uint32_t k = LNP_CH_WHITE[n & 15u];
+#if LNP_PADS
+    if (lnp_pad_in(n, v))
+        return;
+#endif
+    if (v) {
+#if BOARD_SMK37
+        fm1_in.key_vel[SMK_KEY_F3 + k] = (uint8_t)v;     /* (seq.c key_vel: its velocity) */
+#endif
+        lnp_ctlh_kb |= 1u << k;
+    } else {
+        lnp_ctlh_kb &= ~(1u << k);
+    }
+}
+static int lnp_ctlh_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
+{
+    if (ch != LNP_CH_CH || !lnp_ctlh_on)                 /* (lnp_ctlh_input: hosted now) */
+        return 0;
+    if (st == 0x90u || st == 0x80u) {
+        if (d1 >= 36u && d1 < 52u)
+            lnp_ctlh_pad(d1 - 36u, st == 0x90u ? d2 : 0u);
+    } else if (st == 0xA0u) {
+#if LNP_PADS
+        if (d1 >= 36u && d1 < 52u)
+            lnp_pad_press(d1 - 36u, d2);
+#endif
+    } else if (st == 0xB0u) {
+        static const uint8_t KR[3] = {0, 2, 1};          /* CC 86 PAGES, 87 LEVELS, 88 ALGORITHM: panel.c EN_SELECT, */
+        if (d1 >= 102u && d1 < 116u) {                   /* EN_PRESET, EN_ALGO */
+            lnp_rmt_btn(d1 - 102u, d2);
+        } else if ((d1 >= 116u && d1 < 120u) || (d1 >= 86u && d1 <= 88u)) {
+            uint32_t r = d1 >= 116u ? 3u + d1 - 116u : KR[d1 - 86u];   /* (KNOB 1-4: EN_K1..) */
+            lnp_rmt_steps(r, LNP_CH_REL(d2));
+            lnp_ctlh_touch = ((fm1_ms | 1u) & 0xFFFFFFu) | r << 24;
+        } else if (d1 == 89u) {
+            lnp_ctlh_mst = (int16_t)clamp(lnp_ctlh_mst + LNP_CH_REL(d2), -512, 512);
+        } else if (d1 >= 90u && d1 <= 92u) {
+            if (d2 >= 64u)
+                lnp_ctlh_ev |= (uint8_t)(1u << (d1 - 90u));
+        } else if (d1 >= 41u && d1 < 49u) {
+            lnp_ctlh_fad[d1 - 41u] = (uint8_t)(0x80u | d2);
+        } else if (d1 == 23u) {
+            lnp_ctlh_ev |= (uint8_t)(d2 >= 64u ? 8u : 16u);
+        }
+    }
+    return 1;                                            /* (the rest of channel 16: nobody's) */
+}
+
 #if LNP_TEST
 static int lnp_rmt_msg1(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
 static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
@@ -507,18 +582,7 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     if (i == LNP_RC)
         return 0;
     if (i < 14u) {                                        /* a button: held while 64 and up (a NOTE: while down) */
-        v = st == 0xB0u ? v : v ? 127u : 0u;
-        if (v >= 64u && !((remote_lbl >> i) & 1u)) {
-            lnp_rbt[i] = fm1_ms | 1u;
-            lnp_rtrs = (uint16_t)(lnp_msrc ? lnp_rtrs | 1u << i : lnp_rtrs & ~(1u << i));   /* (its origin: P2) */
-            if (i == 6u)
-                lnp_rhup = 0;                             /* (HOME, panel.c B_HOME: its hold timed here, lnp_home_poll) */
-        } else if (v < 64u) {
-            lnp_rtrs &= (uint16_t)~(1u << i);
-            if (i == 6u && ((remote_lbl >> i) & 1u))
-                lnp_rhup = fm1_ms | 1u;
-        }
-        remote_cc(i, v);
+        lnp_rmt_btn(i, st == 0xB0u ? v : v ? 127u : 0u);
     } else if (i < LNP_RC_FLT) {                          /* a knob: steps, by panel.c's role (EN_*: SELECT 0, ALGORITHM */
         static const uint8_t ROLE[7] = {3, 4, 5, 6, 0, 2, 1};   /* 1, PRESETS 2, KNOB 1..4 3..6) */
         r = ROLE[i - LNP_RC_K1];
@@ -532,8 +596,7 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
                 n = (int32_t)v - lnp_rlast[r];
             lnp_rlast[r] = (uint8_t)v, lnp_rlast_t[r] = fm1_ms;
         }
-        n += lnp_rsteps[r];                               /* (a page that never reads that knob: held at +-512) */
-        lnp_rsteps[r] = (int16_t)(n > 512 ? 512 : n < -512 ? -512 : n);
+        lnp_rmt_steps(r, n);
     } else {
         lnp_rdv[i - LNP_RC_FLT] = (uint8_t)(0x80u | v);
     }

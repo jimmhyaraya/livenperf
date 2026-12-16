@@ -134,7 +134,7 @@ static int lnp_ctl_frame(const uint8_t *p, uint32_t n)
     if (n < 4u || p[0] != 0x7Du || p[1] != 0x4Cu || p[2] != 0x50u)
         return 0;
     if (!lnp_ctl)
-        return 1;                                        /* (ours, nothing to do in SYNTH) */
+        return lnp_ctlh_frame(p, n), 1;                  /* (ours; in SYNTH another SMK's HELLO, lnp_ctlh.c) */
     c = p[3], p += 4, n -= 4u;
     lnp_ctl_host_t = fm1_ms | 1u;
     if ((c == 1u && n >= 4u && p[0] < SMK_NPAD) || (c == 2u && n >= 3u * SMK_NPAD)) {

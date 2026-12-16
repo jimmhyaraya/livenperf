@@ -180,7 +180,8 @@ static void lnp_t_plat(uint32_t p);
 #endif
 static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
 static int32_t lnp_on_enc(uint32_t role);
-#define LNP_RMT_ON() (lnp_ron != 0u)                    /* (ui_input.c remote_poll: the buttons kept) */
+#define LNP_RMT_ON() (lnp_ron != 0u || lnp_ctlh_on)     /* (ui_input.c remote_poll: the buttons kept; 2.0 an SMK-37
+                                                          * controller's too, REMOTE off) */
 /* the CCs a keyboard sends as music (modulation, breath, foot, volume, pan, expression, the pedals): never a burst */
 #define LNP_STDCC(c) ((c) < 12u ? (0xC96u >> (c)) & 1u : (c) >= 64u && (c) <= 67u)
 
@@ -201,6 +202,30 @@ static void lnp_grid_block(void);
 static void lnp_count_in(uint32_t n);
 static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
 static void lnp_on_ui_req(void);
+/* (2.0) an SMK-37 controller heard, any board (lnp_ctlh.c): its channel 16 (lnp_on_show_msg's first), its pads played
+ * as the white keys here with the keys' own (keyboard_block), its SysEx (editor.c ed_service), the lights (lnp_on_leds) */
+static volatile uint32_t lnp_ctlh_kb;
+static volatile uint8_t lnp_ctlh_on;                 /* (hosted now: lnp_ctlh_input's) */
+#define LNP_CH_CH 15u                                 /* (channel 16) */
+#define LNP_CH_REL(v) ((v) < 64u ? (int32_t)(v) : (int32_t)(v) - 128)
+static const uint8_t LNP_CH_WHITE[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};   /* F3.. (FM-1 keys) */
+static volatile uint8_t lnp_ctlh_ev;                  /* the audio side's for the main loop: 1 <, 2 >, 4 the pads' mode,
+                                                       * 8 the pedal down, 16 up */
+static volatile int16_t lnp_ctlh_mst;                 /* MASTER's steps */
+static volatile uint8_t lnp_ctlh_fad[8];              /* a fader's value | 0x80: new */
+static volatile uint32_t lnp_ctlh_touch;              /* a knob, MASTER or a fader moved: fm1_ms's low 24 bits | 1, its
+                                                       * role << 24 (panel.c EN_*; 0xFF MASTER, 0xFE a fader) */
+#if defined(LNP_PADS) && LNP_PADS
+static int lnp_pad_in(uint32_t n, uint32_t v);        /* (lnp_pads.c) */
+static void lnp_pad_press(uint32_t n, uint32_t v);
+#endif
+static int lnp_ctlh_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
+static int lnp_ctlh_frame(const uint8_t *p, uint32_t n);
+static void lnp_ctlh_input(void);
+static void lnp_ctlh_out(void);
+static void lnp_ctlh_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl);
+static void lnp_rmt_btn(uint32_t i, uint32_t v);
+static void lnp_rmt_steps(uint32_t r, int32_t n);
 #if BOARD_SMK37
 static void lnp_on_ext_pad(uint32_t k, uint32_t v);   /* seq.c ext_keys_block: a pad in PLAY (lnp_pads.c) */
 /* (2.0) the SMK-37 as a MIDI controller (lnp_ctl.c): on, the keys' octave there; keyboard_block's first, the SysEx */
@@ -216,7 +241,9 @@ static int lnp_ctl_keys(void);
 static int lnp_ctl_frame(const uint8_t *p, uint32_t n);
 #define LNP_CTL_ON() (lnp_ctl != 0u)
 #define LNP_CTL_WANT (lnp_ctl_want != 0u)
+#define LNP_CTL_FRAME lnp_ctl_frame                   /* (the SMK's own first: CONTROL's lights; SYNTH, lnp_ctlh_frame) */
 #else
+#define LNP_CTL_FRAME lnp_ctlh_frame
 #define LNP_CTL_ON() 0
 #define LNP_CTL_WANT 0u
 #endif

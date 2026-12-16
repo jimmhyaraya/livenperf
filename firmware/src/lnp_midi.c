@@ -250,6 +250,7 @@ UI_SMALL static void lnp_poll(void)
     }
     lnp_midi_poll();
     lnp_rmt_poll();
+    lnp_ctlh_input();                                    /* (2.0: an SMK-37 controller, lnp_ctlh.c) */
 #if LNP_BT_N
     lnp_bt_poll();                                       /* (1.0: the battery's warnings) */
 #endif
