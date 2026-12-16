@@ -16,6 +16,12 @@
  * The lock is held for one step at a time, so the audio waits at most one main step (ui_draw is the longest: measured
  * by tests/lnp_mt_test.c). A port with the steps short enough for its buffer needs nothing more.
  *
+ * The lock is NOT reentrant: taking it twice on one thread hangs (the mutex) or spins forever (the spin lock). Take it
+ * at the outermost entry only. A host may call an entry from inside another (the VIBE SDK re-sends vibe_on_event from
+ * an event: FOCUS, keyboard notes; web_sysex runs inside an event): keep a depth count on the main side and lock only
+ * when it goes 0 -> 1 (the VIBE port does, livenperf.c 8779c93). Copy what the native pages draw from (lnp_view)
+ * under the lock, and draw outside it.
+ *
  * LNP_MT 0 (the FM-1, the SMK-37, the emulator, the host tests): both macros are empty; nothing changes.
  * LNP_MT 1, Linux (lnp-host): a pthread mutex with priority inheritance (a spin lock there, with the audio at
  * real-time priority and both threads on one core, would never let the main thread finish). Anywhere else (wasm32, the
