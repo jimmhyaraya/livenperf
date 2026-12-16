@@ -5,7 +5,8 @@ LNP_HOST_VERSION = local
 LNP_HOST_SITE = $(BR2_EXTERNAL_LIVENPERF_PATH)/../../..
 LNP_HOST_SITE_METHOD = local
 LNP_HOST_LICENSE = GPL-3.0-only, Apache-2.0 (VIBE FM SDK glue), OFL-1.1 (fonts)
-LNP_HOST_LICENSE_FILES = LICENSE LICENSING.md
+LNP_HOST_LICENSE_FILES = LICENSE LICENSING.md targets/vibe/third-party/VIBE-FM-SDK-LICENSE-Apache-2.0.txt \
+	targets/vibe/third-party/VIBE-FM-SDK-NOTICE.txt targets/vibe/third-party/VIBE-FM-SDK-LICENSE-FONTS-OFL-1.1.txt
 LNP_HOST_DEPENDENCIES = alsa-lib vibe-fm-sdk host-pkgconf
 
 define LNP_HOST_BUILD_CMDS
@@ -17,6 +18,11 @@ endef
 
 define LNP_HOST_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/build/linux-br/lnp-host $(TARGET_DIR)/usr/bin/lnp-host
+	$(INSTALL) -D -m 0644 $(@D)/LICENSE $(TARGET_DIR)/usr/share/licenses/livenperf/LICENSE
+	$(INSTALL) -D -m 0644 $(@D)/LICENSING.md $(TARGET_DIR)/usr/share/licenses/livenperf/LICENSING.md
+	$(INSTALL) -D -m 0644 $(VIBE_FM_SDK_DIR)/sdk/LICENSE $(TARGET_DIR)/usr/share/licenses/vibe-fm-sdk/LICENSE
+	$(INSTALL) -D -m 0644 $(VIBE_FM_SDK_DIR)/sdk/NOTICE $(TARGET_DIR)/usr/share/licenses/vibe-fm-sdk/NOTICE
+	$(INSTALL) -D -m 0644 $(VIBE_FM_SDK_DIR)/sdk/LICENSE-FONTS $(TARGET_DIR)/usr/share/licenses/vibe-fm-sdk/LICENSE-FONTS
 endef
 
 $(eval $(generic-package))

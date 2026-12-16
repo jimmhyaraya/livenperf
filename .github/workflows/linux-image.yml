@@ -12,6 +12,8 @@ on:
 concurrency:
   group: linux-image-${{ github.ref }}
   cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
   image:
     runs-on: ubuntu-latest

@@ -700,11 +700,31 @@ static void midi_poll(void)
             continue;
         }
         if (ev->type == SND_SEQ_EVENT_SYSEX) {
+            /* ALSA's rawmidi bridge hands a long SysEx over in pieces (about 256 bytes each): F0 starts one, F7 ends
+             * it. The pieces are joined here, per sender; a piece from another sender, or too long, drops it. */
+            static uint8_t sx[4096];
+            static int sx_n, sx_c = -1, sx_p = -1;
+            const uint8_t *d = (const uint8_t *)ev->data.ext.ptr;
             int n = (int)ev->data.ext.len;
-            if (n > 0 && n <= (int)sizeof b) {
-                memcpy(b, ev->data.ext.ptr, (size_t)n);
-                lnp_route_in(&seq_route, b, n, ev->source.client, ev->source.port);
-                midi_in_bytes(b, n);               /* (ALSA joins a long SysEx's pieces only up to its buffer: one event) */
+            if (n <= 0)
+                continue;
+            if (d[0] == 0xF0)
+                sx_n = 0, sx_c = ev->source.client, sx_p = ev->source.port;
+            else if (sx_c != ev->source.client || sx_p != ev->source.port || sx_n == 0) {
+                sx_n = 0;
+                continue;
+            }
+            if (sx_n + n > (int)sizeof sx) {
+                sx_n = 0;
+                continue;
+            }
+            memcpy(sx + sx_n, d, (size_t)n);
+            sx_n += n;
+            if (sx[sx_n - 1] == 0xF7) {
+                memcpy(b, sx, (size_t)sx_n);
+                lnp_route_in(&seq_route, b, sx_n, ev->source.client, ev->source.port);
+                midi_in_bytes(b, sx_n);
+                sx_n = 0;
             }
             continue;
         }

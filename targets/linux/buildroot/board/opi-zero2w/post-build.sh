@@ -29,8 +29,8 @@ cat > "$BINARIES_DIR/lnplog/livenperf.conf" <<'TXT'
 TXT
 
 
-grep -q " /data " "$TARGET_DIR/etc/fstab" || echo "/dev/mmcblk0p2	/data	ext4	noatime,nofail	0	0" >> "$TARGET_DIR/etc/fstab"
-grep -q " /log " "$TARGET_DIR/etc/fstab" || echo "/dev/mmcblk0p3	/log	vfat	noatime,nofail,flush	0	0" >> "$TARGET_DIR/etc/fstab"
+grep -q " /data " "$TARGET_DIR/etc/fstab" || echo "/dev/mmcblk0p2	/data	ext4	noatime,nofail,nosuid,nodev,noexec	0	0" >> "$TARGET_DIR/etc/fstab"
+grep -q " /log " "$TARGET_DIR/etc/fstab" || echo "/dev/mmcblk0p3	/log	vfat	noatime,nofail,flush,nosuid,nodev,noexec	0	0" >> "$TARGET_DIR/etc/fstab"
 install -d "$TARGET_DIR/data"
 
 # panel-mipi-dbi's firmware file: "MIPI DBI" + 7 zero bytes + version 1, then command, count, parameters...

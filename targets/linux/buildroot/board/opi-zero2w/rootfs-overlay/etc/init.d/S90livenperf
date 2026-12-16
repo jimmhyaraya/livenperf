@@ -5,6 +5,24 @@
 
 DATA=/data/livenperf
 LOG=/log    # FAT partition 3 (LNPLOG): read with the card in a Mac or PC
+PIDS=/run/livenperf.pids
+
+# The user's settings on LNPLOG (written on a Mac or PC: maybe CRLF, maybe broken). The file is NOT run: only the
+# last LNP_HOST_ARGS line is read, and only the options on this list pass.
+conf_args() {
+	[ -f "$LOG/livenperf.conf" ] || return
+	line=$(tr -d '\r' < "$LOG/livenperf.conf" | sed -n 's/^[[:space:]]*LNP_HOST_ARGS=//p' | tail -1 | tr -d "\"'")
+	out=""
+	set -f                                     # (no wildcards from the file)
+	for w in $line; do
+		case "$w" in
+		--touch-swap|--touch-inv-x|--touch-inv-y) out="$out $w" ;;
+		*) echo "livenperf.conf: ignored option '$w'" >> /tmp/lnp-host.log ;;
+		esac
+	done
+	set +f
+	echo "$out"
+}
 
 # A hardware report for the first tests: what the kernel found (display, touch, sound card, MIDI, button).
 report() {
@@ -31,6 +49,9 @@ report() {
 # temp.txt: seconds since start and the SoC temperature (millidegrees).
 logcopy() {
 	while :; do
+		for f in /tmp/lnp-host.log /tmp/temp.log; do      # (kept to the last 2000 lines)
+			[ -f "$f" ] && [ "$(wc -c < "$f")" -gt 262144 ] && { tail -n 2000 "$f" > "$f.t"; mv "$f.t" "$f"; }
+		done
 		echo "$(cut -d' ' -f1 /proc/uptime) $(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null)" >> /tmp/temp.log
 		[ -d "$LOG" ] && cp /tmp/lnp-host.log "$LOG/lnp-host.txt" 2>/dev/null && cp /tmp/temp.log "$LOG/temp.txt" && sync
 		sleep 10
@@ -40,6 +61,7 @@ logcopy() {
 run() {
 	mkdir -p "$DATA"
 	for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo performance > "$g" 2>/dev/null; done
+	fails=0                                    # quick exits in a row: wait longer each time (1 s .. 30 s)
 	while :; do
 		card=""
 		while [ -z "$card" ]; do
@@ -55,26 +77,38 @@ run() {
 			grep -qi "gpio-keys\|gpio_keys" "$e/device/name" 2>/dev/null && key_dev="/dev/input/${e##*/}"
 		done
 		fb=""; [ -e /dev/fb0 ] && fb="--fb /dev/fb0"
-		report
+		[ "$fails" = 0 ] || [ "$fails" = 5 ] && report   # (the FAT is rewritten at start and on the 5th failure only)
+		args="$LNP_HOST_ARGS $(conf_args)"
+		[ "$fails" -ge 5 ] && { args=""; echo "safe mode: livenperf.conf not used" >> /tmp/lnp-host.log; }
+		started=$(cut -d. -f1 /proc/uptime)
 		lnp-host --data "$DATA" --audio "plughw:$card" $fb ${touch_dev:+--touch $touch_dev} \
-			${key_dev:+--power-key $key_dev} --cpu 3 -v $LNP_HOST_ARGS >> /tmp/lnp-host.log 2>&1
+			${key_dev:+--power-key $key_dev} --cpu 3 -v $args >> /tmp/lnp-host.log 2>&1
 		rc=$?
 		echo "lnp-host exited $rc" >> /tmp/lnp-host.log
 		sync
 		[ "$rc" = 76 ] && { poweroff; exit 0; }
-		sleep 1
+		if [ "$rc" = 75 ] || [ $(( $(cut -d. -f1 /proc/uptime) - started )) -ge 60 ]; then
+			fails=0
+		else
+			fails=$((fails + 1))
+		fi
+		w=$((1 << (fails > 5 ? 5 : fails))); [ "$w" -gt 30 ] && w=30
+		sleep "$w"
 	done
 }
 
 case "$1" in
 start)
 	[ -f /etc/default/livenperf ] && . /etc/default/livenperf
-	# Settings a Mac or PC can edit on the LNPLOG partition, e.g. LNP_HOST_ARGS="--touch-swap --touch-inv-y"
-	[ -f /log/livenperf.conf ] && . /log/livenperf.conf
+	# (LNPLOG/livenperf.conf, written on a Mac or PC, is read by conf_args, never run)
 	logcopy &
+	echo $! > "$PIDS"
 	run &
+	echo $! >> "$PIDS"
 	;;
 stop)
+	[ -f "$PIDS" ] && kill $(cat "$PIDS") 2>/dev/null
+	rm -f "$PIDS"
 	killall lnp-host 2>/dev/null
 	sleep 1
 	sync
