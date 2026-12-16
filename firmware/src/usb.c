@@ -150,6 +150,8 @@ static uint8_t sx_frame[640];
 static uint32_t sx_pos;
 static volatile uint32_t sx_frame_len;
 static volatile uint8_t sx_ready, sx_collect, sx_busy;
+static volatile uint32_t lnp_sx_in, lnp_sx_lost;        /* LIVEnPERF 1.4.3 (STATS): frames handed to the main loop; frames
+                                                         * lost because the one before was still waiting for it */
 #define SXQ 64u
 static uint32_t sx_out_q[SXQ];
 static volatile uint32_t so_w, so_r;
@@ -833,6 +835,8 @@ static void sysex_byte(uint8_t b)
         usb.sx_len = 0;
 #if FELUCCA_OTA
         sx_collect = !sx_ready;
+        if (sx_ready)
+            lnp_sx_lost++;                              /* (LIVEnPERF 1.4.3) */
         sx_pos = 0;
 #endif
     }
@@ -862,6 +866,7 @@ static void sysex_byte(uint8_t b)
             sx_frame_len = sx_pos;
             RING_PUBLISH();
             sx_ready = 1;                               /* main loop: ota_take() / ed_service() */
+            lnp_sx_in++;                                /* (LIVEnPERF 1.4.3) */
         }
         sx_collect = 0;
 #endif

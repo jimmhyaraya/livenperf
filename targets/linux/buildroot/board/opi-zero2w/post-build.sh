@@ -1,0 +1,30 @@
+#!/bin/sh
+# LIVEnPERF OS post-build: boot menu (read-only root, core 3 kept for the audio), /data, the display's start-up file.
+set -e
+BOARD="$(dirname "$0")"
+PARTUUID="$("$HOST_DIR/bin/uuidgen")"
+install -d "$TARGET_DIR/boot/extlinux"
+cat > "$TARGET_DIR/boot/extlinux/extlinux.conf" <<EOT
+LABEL livenperf
+  kernel /boot/Image
+  fdt /boot/sun50i-h618-orangepi-zero2w-livenperf.dtb
+  append root=PARTUUID=$PARTUUID ro rootwait rootfstype=ext4 console=ttyS0,115200 quiet panic=10 isolcpus=3 irqaffinity=0-2
+EOT
+sed "s/%PARTUUID%/$PARTUUID/g" "$BOARD/genimage.cfg.in" > "$BINARIES_DIR/genimage.cfg"
+
+grep -q " /data " "$TARGET_DIR/etc/fstab" || echo "/dev/mmcblk0p2	/data	ext4	noatime,nofail	0	0" >> "$TARGET_DIR/etc/fstab"
+install -d "$TARGET_DIR/data"
+
+# panel-mipi-dbi's firmware file: "MIPI DBI" + 7 zero bytes + version 1, then command, count, parameters...
+# (command 0, 1 parameter = sleep that many ms). ST7796S, landscape 480 x 320, RGB565. [check on the panel]
+install -d "$TARGET_DIR/lib/firmware"
+printf 'MIPI DBI\000\000\000\000\000\000\000\001'\
+'\001\000\000\001\170'\
+'\021\000\000\001\170'\
+'\360\001\303\360\001\226'\
+'\066\001\050'\
+'\072\001\125'\
+'\264\001\001'\
+'\360\001\074\360\001\151'\
+'\041\000'\
+'\051\000\000\001\024' > "$TARGET_DIR/lib/firmware/livenperf,st7796s-480x320.bin"

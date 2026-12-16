@@ -29,6 +29,8 @@ mkdir -p "$OUT"
 CC="${CC:-cc} -O1 -Wall -Wno-unused-function"
 fail=0
 run() { echo "== $1"; shift; "$@" || fail=1; }
+# an ASan + UBSan build: if it does not build, the suite fails (was skipped quietly, Auditor M3 2026-12-16)
+san_build() { "$@" && return 0; echo "== the build failed: $*"; fail=1; return 1; }
 
 [ -f build/felucca.fwsc ] || { echo "run ./build.sh first"; exit 1; }
 # the generated headers the FM6 engine needs (tools/build.py generate() makes them too; no Pillow needed)
@@ -56,14 +58,22 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_show_test" tes
 run "LIVEnPERF: a whole set in SHOW (pedal, PC, scenes, STOP / PLAY), then the Show channel fuzzed: no flash write" "$OUT/lnp_show_test"
 $CC -O2 -Wall -Wno-unused-function -Ifirmware/src -o "$OUT/lnp_ctl_test" tests/lnp_ctl_test.c
 run "LIVEnPERF 2.0: the SMK-37 as a MIDI controller (what each control sends, the receiver's lights and text, NO HOST, SYNTH again)" "$OUT/lnp_ctl_test"
-if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
-    -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_pads_test" tests/lnp_pads_test.c -lm 2>/dev/null; then
+if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
+    -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_pads_test" tests/lnp_pads_test.c -lm; then
     run "LIVEnPERF 2.0: the pads' four modes and the faders on a port (STAGE, SOUNDS, PLAY, SONG+TRACKS, pickup), ASan + UBSan" "$OUT/lnp_pads_test"
 fi
 for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do
-    if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w $v \
-        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ctlh_test" tests/lnp_ctlh_test.c -lm 2>/dev/null; then
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w $v \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ctlh_test" tests/lnp_ctlh_test.c -lm; then
         run "LIVEnPERF 2.0: an SMK-37 controller heard (HELLO, channel 16, the lights / text / state back, gone, TRS) $v" "$OUT/lnp_ctlh_test"
+    fi
+done
+$CC -O2 -Wall -Wno-unused-function -Ifirmware/src -o "$OUT/lnp_ctl_peer" tests/lnp_ctl_peer.c
+for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w $v \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ctl_e2e_test" tests/lnp_ctl_e2e_test.c -lm; then
+        run "LIVEnPERF 2.0: the SMK-37 controller and a receiver end to end (two firmwares in step: keys, PLAY, knobs, pads, pedal, SYNTH again and the cable out let go of what they held) $v" \
+            "$OUT/lnp_ctl_e2e_test" "$OUT/lnp_ctl_peer"
     fi
 done
 for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1 -DLNP_GH_ALL=1"; do
@@ -72,18 +82,18 @@ for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1 -DLNP_GH_ALL=1"; do
 done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_trs_test" tests/lnp_trs_test.c -lm
 run "LIVEnPERF: TRS MIDI IN against Felucca #264 / #258 / #269 (ring by content, clock under CCs, 20 min drift) and an overrun" "$OUT/lnp_trs_test"
-if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
-    -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_show_san" tests/lnp_show_test.c -lm 2>/dev/null; then
+if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
+    -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_show_san" tests/lnp_show_test.c -lm; then
     run "the same under ASan + UBSan" "$OUT/lnp_show_san"
 fi
 # Felucca #265 (ported): signed DSP arithmetic and FM6's phase wrap, under strict UBSan with nothing left out
-if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src \
-    -o "$OUT/lnp_signed_test" tests/lnp_signed_test.c -lm 2>/dev/null; then
+if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src \
+    -o "$OUT/lnp_signed_test" tests/lnp_signed_test.c -lm; then
     run "signed DSP arithmetic (Felucca #265), strict ASan + UBSan" env ASAN_OPTIONS=detect_leaks=0 "$OUT/lnp_signed_test"
 fi
 # Felucca #321 (TRIO retrigger) and Felucca-Engines #4 (LOFI tone filter), which SLOOP carries its own way
-if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w -Ibuild/gen \
-    -Ifirmware/src -o "$OUT/lnp_upstream_test" tests/lnp_upstream_test.c -lm 2>/dev/null; then
+if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w -Ibuild/gen \
+    -Ifirmware/src -o "$OUT/lnp_upstream_test" tests/lnp_upstream_test.c -lm; then
     run "TRIO retrigger keeps its filter, LOFI's WAVE under a note: no overflow (ASan + UBSan)" \
         env ASAN_OPTIONS=detect_leaks=0 "$OUT/lnp_upstream_test"
 fi
@@ -318,5 +328,16 @@ fi
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_view_test" tests/lnp_view_test.c -lm
 run "LIVEnPERF 2.0-A: the page's model for a port (lnp_view: columns, title k/n, footer, rows, header)" "$OUT/lnp_view_test"
+
+# LIVEnPERF 2.0: the core on two threads (lnp_mt.h, a port whose audio and main flows run in parallel) under
+# ThreadSanitizer: no race with the lock; without it, the test must see races (it would not catch them otherwise)
+for v in "" -DLNP_MT_SPIN; do                            # (Linux's mutex with priority inheritance; the spin lock)
+    gcc -O1 -g -fsanitize=thread -w $v -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_mt_test" tests/lnp_mt_test.c -lm -lpthread
+    run "LIVEnPERF 2.0: the core on two threads under TSan (lnp_mt.h): audio and main never race $v" \
+        env TSAN_OPTIONS="halt_on_error=1 exitcode=66" "$OUT/lnp_mt_test" 3000
+done
+gcc -O1 -g -fsanitize=thread -w -DNOLOCK -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_mt_nolock" tests/lnp_mt_test.c -lm -lpthread
+run "the same without the lock: TSan sees the races (the test is able to)" \
+    sh -c '! env TSAN_OPTIONS="halt_on_error=1 exitcode=66" "$0" 3000 > /dev/null 2>&1' "$OUT/lnp_mt_nolock"
 
 [ $fail -eq 0 ] && echo "ALL HOST TESTS PASSED" || { echo "HOST TESTS FAILED"; exit 1; }

@@ -480,6 +480,7 @@ static void lnp_rmt_steps(uint32_t r, int32_t n)
 static void lnp_ctlh_pad(uint32_t n, uint32_t v)
 {
     uint32_t k = LNP_CH_WHITE[n & 15u];
+    lnp_ctlh_pd = (uint16_t)(v ? lnp_ctlh_pd | 1u << (n & 15u) : lnp_ctlh_pd & ~(1u << (n & 15u)));
 #if LNP_PADS
     if (lnp_pad_in(n, v))
         return;
@@ -508,6 +509,7 @@ static int lnp_ctlh_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     } else if (st == 0xB0u) {
         static const uint8_t KR[3] = {0, 2, 1};          /* CC 86 PAGES, 87 LEVELS, 88 ALGORITHM: panel.c EN_SELECT, */
         if (d1 >= 102u && d1 < 116u) {                   /* EN_PRESET, EN_ALGO */
+            lnp_ctlh_bt = (uint16_t)(d2 >= 64u ? lnp_ctlh_bt | 1u << (d1 - 102u) : lnp_ctlh_bt & ~(1u << (d1 - 102u)));
             lnp_rmt_btn(d1 - 102u, d2);
         } else if ((d1 >= 116u && d1 < 120u) || (d1 >= 86u && d1 <= 88u)) {
             uint32_t r = d1 >= 116u ? 3u + d1 - 116u : KR[d1 - 86u];   /* (KNOB 1-4: EN_K1..) */

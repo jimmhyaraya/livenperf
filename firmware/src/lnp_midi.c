@@ -234,19 +234,21 @@ static void lnp_vel_poll(void);
 /* (1.4.3, DevOps 2026-12-16: the Pro and the Elite left a request unanswered 2 s, now and then, the Elite at rest every
  * ~3 min; the FM-1 never) STATS: the main loop's longest turn (between two lnp_poll), the turns of 1 s or more and the
  * uptime of the last; the editor's replies dropped (editor.c ed_send: USB's ring full 200 ms) */
-static uint32_t lnp_loop_t, lnp_loop_max, lnp_loop_slow, lnp_loop_slow_at, lnp_sx_drops;
+static uint32_t lnp_loop_t, lnp_loop_max, lnp_loop_slow, lnp_loop_slow_at, lnp_sx_drops, lnp_sx_out;
+static uint8_t lnp_loop_on;                              /* (the first turn: no gap yet) */
 UI_SMALL static void lnp_poll(void)
 {
     static uint8_t lib_was;
     {
-        uint32_t now = fm1_ms, d = now - lnp_loop_t;
-        if (lnp_loop_t) {
+        uint32_t now = fm1_ms, d = now - lnp_loop_t;   /* (DevOps on the Elite: "now | 1" as the mark made d -1 in the
+                                                          * same ms: a turn of 4294967295 ms; a plain flag now) */
+        if (lnp_loop_on) {
             if (d > lnp_loop_max)
                 lnp_loop_max = d;
             if (d >= 1000u)
                 lnp_loop_slow++, lnp_loop_slow_at = now;
         }
-        lnp_loop_t = now | 1u;
+        lnp_loop_t = now, lnp_loop_on = 1;
     }
     int lib = !ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LLIB;
     AUDIO_DUCK_TICK();                                   /* (1.4.2: the output back after a flash write, felucca.c) */
