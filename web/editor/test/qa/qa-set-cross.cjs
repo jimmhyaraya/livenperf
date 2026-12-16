@@ -36,7 +36,7 @@ async function restore(p, file, boxes = null) {
   await L.tab(p, "backup");
   await p.setInputFiles(`${sec(3)} input[type=file]`, file); await p.waitForTimeout(400);
   if (boxes) for (const [i, on] of boxes.entries()) { const x = p.locator(`${sec(3)} .picks input`).nth(i); if (!(await x.isDisabled())) await x.setChecked(on); }
-  await p.click(`${sec(3)} .restore button.primary`); await waitIdle(p);
+  await p.click(`${sec(3)} .restore button.primary`); await L.waitWork(p);
   return L.msg(p);
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

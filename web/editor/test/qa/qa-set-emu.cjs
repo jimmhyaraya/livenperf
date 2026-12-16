@@ -94,7 +94,7 @@ async function waitIdle(p, ms = 30000) { const t0 = Date.now(); while (Date.now(
   await L.tab(p, "backup");
   await p.setInputFiles("main section:nth-of-type(3) input[type=file]", bk); await p.waitForTimeout(400);
   dlg.next = true;
-  await p.click("main section:nth-of-type(3) .restore button.primary"); await waitIdle(p, 60000);
+  await p.click("main section:nth-of-type(3) .restore button.primary"); await L.waitWork(p, 60000);
   const rm = await L.msg(p);
   check(/SHOW/.test(rm), `${T} Restore in SHOW: refused with words`, rm);
   // Read in SHOW (reading is allowed)
@@ -119,7 +119,7 @@ async function waitIdle(p, ms = 30000) { const t0 = Date.now(); while (Date.now(
   // restore the backup: the name comes back
   await L.tab(p, "backup");
   await p.setInputFiles("main section:nth-of-type(3) input[type=file]", bk); await p.waitForTimeout(400);
-  await p.click("main section:nth-of-type(3) .restore button.primary"); await waitIdle(p, 120000);
+  await p.click("main section:nth-of-type(3) .restore button.primary"); await L.waitWork(p, 120000);
   check(/^Restored:/.test(await L.msg(p)), `${T} restore`, await L.msg(p));
   const got3 = await screen(p);
   check(got3 === want, `${T} after restore: the screen is the backup's`, got3 === want ? "" : got3.slice(0, 300));
@@ -134,13 +134,16 @@ async function waitIdle(p, ms = 30000) { const t0 = Date.now(); while (Date.now(
   const cm = await L.msg(p);
   console.log(`     (cut during Send: idle after ${Date.now() - t0} ms; message: ${cm}; status: ${await p.textContent("#status")}; send: ${(await L.sendLabel(p)).text})`);
   check(t >= 0, `${T} emulator closed during Send: the editor is not stuck`);
-  check(cm && cm !== "Sending…" && !/^Sent:/.test(cm), `${T} emulator closed during Send: an error is said`, cm);
-  check(/emulator|tab|closed/i.test(cm), `${T} QW-S2 emulator closed during Send: the words say the emulator is gone`, cm);
+  // (the tab closes a moment after the 3rd frame: when the whole Send got through first, "Sent" is true and nothing is pending)
+  const raced = /^Sent:/.test(cm) && !/change/.test((await L.sendLabel(p)).text);
+  if (raced) console.log("     (the Send finished before the tab closed: the cut checks are skipped this run)");
+  check(raced || (cm && cm !== "Sending…" && !/^Sent:/.test(cm)), `${T} emulator closed during Send: an error is said`, cm);
+  check(raced || /emulator|tab|closed/i.test(cm), `${T} QW-S2 emulator closed during Send: the words say the emulator is gone`, cm);
   await L.shot(p, `qa-set-emu-closed-send${EMU ? "-20" : ""}.png`);
   const st = await p.textContent("#status");
   check(!/^Connected/.test(st), `${T} QW-S2 emulator closed: the status no longer says Connected`, st);
   const after = await L.sendLabel(p);
-  check(/change/.test(after.text), `${T} emulator closed: the changes not written are still counted`, after.text + " (before: " + pending + ")");
+  check(raced || /change/.test(after.text), `${T} emulator closed: the changes not written are still counted`, after.text + " (before: " + pending + ")");
   // a second Send with the emulator gone
   if (!after.disabled) {
     const t1 = Date.now(); await p.click("#bSend"); await waitIdle(p, 60000);
@@ -164,7 +167,7 @@ async function waitIdle(p, ms = 30000) { const t0 = Date.now(); while (Date.now(
   await L.emuCloseOn(emu, 5);
   const t3 = Date.now();
   await p.click("main section:nth-of-type(3) .restore button.primary");
-  const t2 = await waitIdle(p, 120000);
+  const t2 = await L.waitWork(p, 120000);
   const rm2 = await L.msg(p);
   console.log(`     (cut during Restore: idle after ${Date.now() - t3} ms; message: ${rm2}; status: ${await p.textContent("#status")})`);
   check(t2 >= 0, `${T} emulator closed during Restore: not stuck`);

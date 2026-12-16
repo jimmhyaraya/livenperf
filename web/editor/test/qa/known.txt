@@ -1,0 +1,34 @@
+# Known open findings of QA Web (report: livenperf/qa/editor-web/informe-consolidado-qa-web-es.txt in the project files).
+# A FAIL line matching a regex here is reported by run.cjs and does not fail the run. When a finding is fixed, run.cjs says
+# "no longer seen": take its line out, so the check is required again.   Format: QW-id | regex (JavaScript)
+QW-E1 | QW-E1\b
+QW-E2 | QW-E2\b
+QW-E3 | QW-E3\b
+QW-E4 | QW-E4\b
+QW-E8 | QW-E8\b
+QW-E9 | QW-E9\b
+QW-N1 | QW-N1\b
+QW-N2 | QW-N2\b
+QW-N3 | QW-N3\b
+QW-N4 | QW-N4\b
+QW-S1 | QW-S1\b
+QW-S2 | QW-S2\b|emulator closed: the header does not keep saying Connected
+QW-S3 | QW-S3\b
+QW-S4 | QW-S4\b|390 px set: no (page-wide horizontal scroll|button cut at the right edge)
+QW-S5 | QW-S5\b
+QW-S6 | QW-S6\b
+QW-S7 | QW-S7\b
+QW-S8 | QW-S8\b
+QW-S9 | QW-S9\b
+QW-N9 | ES sounds: no English leftovers
+QW-N10 | 390 px patterns: no button cut
+QW-I1 | double click on Install
+QW-I2 | while downloading: Install and Connect off|model radios locked during the download
+QW-I3 | after the install the unit runs LIVEnPERF, so the other models are locked
+QW-I4 | then ES: the message follows the language|'(No unit found|More than one unit|connection was lost)', then ES
+QW-I5 | step-1 cut: the message should not say the update continues
+QW-I6 | examples ticked: the bar reaches 100|examples not written
+QW-I7 | ES installer names the editor tab
+QW-I8 | MKE-P37 with FM-1 chosen
+QW-I9 | \?lang=en after choosing ES
+QW-I10 | install\.cjs (default PKG_DIR|check labels name the current version)

@@ -50,6 +50,9 @@ const demoState = (p) => p.evaluate(async () => {
 // the editor's song list as shown (library)
 const libRows = (p) => p.$$eval("#lists section:nth-child(2) ul.list li", (ls) => ls.map((l) => ({ n: l.querySelector(".n").textContent, nm: l.querySelector(".nm").textContent, inSet: (l.querySelector(".meta") || {}).textContent === "●", empty: l.classList.contains("empty") })));
 const setRows = (p) => p.$$eval("#lists section:nth-child(1) ol.list li", (ls) => ls.map((l) => ({ n: l.querySelector(".n").textContent, nm: l.querySelector(".nm").textContent, meta: l.querySelector(".meta").textContent })));
+// after Restore: the editor may ask the unit something before it confirms (0.25: the USER places a restore overwrites),
+// so the work starts a moment later; wait for it to start (Read off), then for it to end
+async function waitWork(p, ms = 120000) { const t0 = Date.now(); while (Date.now() - t0 < 8000) { if (await p.$eval("#bRead", (x) => x.disabled)) break; await p.waitForTimeout(200); } while (Date.now() - t0 < ms) { if (!(await p.$eval("#bRead", (x) => x.disabled))) return true; await p.waitForTimeout(250); } return false; }
 const setCount = (p) => p.$eval("#lists section:nth-child(1) h2 .meta", (e) => e.textContent);
 const sendLabel = (p) => p.$eval("#bSend", (b) => ({ text: b.textContent, disabled: b.disabled }));
 
@@ -84,4 +87,4 @@ async function emuHoldHome(emu, ms = 3600, dismiss = false) {
 async function launch() { return chromium.launch(); }
 function tmpFile(name, content) { const d = fs.mkdtempSync("/tmp/qa-set-"); const f = path.join(d, name); fs.writeFileSync(f, content); return f; }
 
-module.exports = { BASE, SHOTS, ROOT, check, done, editor, msg, tab, shot, demoState, libRows, setRows, setCount, sendLabel, withEmu, emuHoldHome, emuTap, emuCloseOn, launch, tmpFile, fs, path };
+module.exports = { waitWork, BASE, SHOTS, ROOT, check, done, editor, msg, tab, shot, demoState, libRows, setRows, setCount, sendLabel, withEmu, emuHoldHome, emuTap, emuCloseOn, launch, tmpFile, fs, path };

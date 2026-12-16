@@ -30,7 +30,7 @@ async function run(q) {
   check(/32 steps/.test(await bar(p)), "Steps 32", await bar(p));
   const mine = await cells(p);
   // record from the keys: a s d, then Cancel: as before
-  await p.locator(".patbar button", { hasText: "Record" }).click(); await p.waitForTimeout(300);
+  await p.locator(".patbar button", { hasText: /^\W*Record$/ }).click(); await p.waitForTimeout(300);
   await p.locator("main h2").first().click();
   for (const k of ["a", "s", "d"]) { await p.keyboard.press(k); await p.waitForTimeout(80); }
   await p.locator(".patrec button", { hasText: "Cancel" }).click(); await p.waitForTimeout(300);

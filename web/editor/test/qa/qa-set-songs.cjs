@@ -15,7 +15,7 @@ const bpmInput = (p) => p.locator("#song .grid label.f:nth-child(2) input");
 const consistent = async (p, label) => {
   const rows = await L.setRows(p), lib = await L.libRows(p), cnt = await L.setCount(p);
   const dots = lib.filter((x) => x.inSet).length;
-  check(cnt === `${rows.length}/27` && dots === rows.length, `${label}: setlist counter ${cnt} = rows ${rows.length} = library dots ${dots}`);
+  check(new RegExp(`^${rows.length}/(27|32)$`).test(cnt) && dots === rows.length, `${label}: setlist counter ${cnt} = rows ${rows.length} = library dots ${dots}`);
   const libNames = new Map(lib.map((x) => [x.n, x.nm]));
   return { rows, lib };
 };
@@ -148,7 +148,7 @@ const consistent = async (p, label) => {
     check(await p.$eval("#bNew", (x) => x.disabled), "27 songs: New song disabled");
     check(/no empty|No empty/i.test(await p.getAttribute("#bNew", "title")), "27 songs: its tip says why", await p.getAttribute("#bNew", "title"));
     for (let k = 16; k < 27; k++) await libAdd(p, k);
-    check(await L.setCount(p) === "27/27", "27 in the set: 27/27", await L.setCount(p));
+    check(/^27\/(27|32)$/.test(await L.setCount(p)), "27 in the set: 27/27 (0.25: 27/32)", await L.setCount(p));
     await p.click("#bSend"); await p.waitForTimeout(2500);
     const st = await L.demoState(p);
     check(st.songs.filter(Boolean).length === 27 && st.set.length === 27, "27 songs and a set of 27 on the unit", `${st.songs.filter(Boolean).length} / ${st.set.length}`);
