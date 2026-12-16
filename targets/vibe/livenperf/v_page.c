@@ -133,6 +133,8 @@ static void vp_rows(void)                          /* every page of the family: 
         if (cur)
             vg_frame(4, y - 2, 472, 24, 1, VS_AM), vg_rect(5, y - 1, 470, 22, 0x1A1206);
         vg_text(vp_title(pg), 12, y + 2, VG_SMALL, cur ? VS_HI : VS_DIM, VG_LEFT);
+        if (pg->graph == GR_LPAT || pg->graph == GR_LPBK)   /* (no values of their own: what opening them shows, UX) */
+            vg_text(pg->graph == GR_LPAT ? "PATTERN EDITOR" : "PATTERN BANK", 88, y + 2, VG_SMALL, VS_DIM, VG_LEFT);
         for (c = 0; c < 4u; c++) {
             int x = 88 + (int)c * 97;
             if (!vp_val(pg, c, lb, val, &r))
