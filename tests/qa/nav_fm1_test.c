@@ -466,8 +466,19 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
         if (arm_act(a) && strstr(arm_msg, "AGAIN")) {      /* a question armed, then another control: it must be gone */
             char who[120];
             flash_who(who, sizeof who);
-            if (gone || (s1.fl != s0->fl && strcmp(who, "AUTOSAVE ")) || s1.users != s0->users || s1.user_crc != s0->user_crc ||
-                s1.set_n != s0->set_n)
+            /* (the second SAVE armed the question again, "SAVE AGAIN" still on screen: it did not run; a write then is
+             * the knob's own setting, kept with the set, as on any settings page) */
+            const char *last = msg_log;
+            int rearmed;
+            {
+                size_t m = strlen(msg_log);
+                while (m && msg_log[m - 1] == '|') m--;
+                while (m && msg_log[m - 1] != '|') m--;
+                last = msg_log + m;
+            }
+            rearmed = !strncmp(last, "SAVE AGAIN", 10);
+            if (gone || (s1.fl != s0->fl && strcmp(who, "AUTOSAVE ") && !rearmed) || s1.users != s0->users ||
+                s1.user_crc != s0->user_crc || s1.set_n != s0->set_n)
                 viol("ARMMOVE", sg, "SAVE armed (%s), then %s, then SAVE: it ran [%s songs-gone %x] (msg: %s)", arm_msg,
                      a == A_SAVEK1 ? "KNOB 1" : a == A_SAVEK4 ? "KNOB 4" : "ALGORITHM", who, gone, msg_log);
         }
