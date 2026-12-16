@@ -203,3 +203,14 @@ export function findSound(track, ppq, dense = 2) {
   const from = best.a * bar, to = (best.b + 1) * bar, notes = track.notes.filter((x) => x.t >= from && x.t < to).length;
   return { from, to, fromBar: best.a + 1, toBar: best.b + 1, notes, quiet: best.a };
 }
+
+// (2026-12-16, Jim: "two 4-bar phrases that repeat") how many notes of b are not a's (same step, same note) or are
+// missing from it, over b's length: 0 = b repeats a; a few = a variation of it
+export function differs(a, b) {
+  const at = new Map(a.notes.map((x) => [x.s, x.n]));
+  let d = 0;
+  for (const x of b.notes) if (at.get(x.s) !== x.n) d++;
+  const bs = new Set(b.notes.map((x) => x.s));
+  for (const x of a.notes) if (x.s < b.len && !bs.has(x.s)) d++;
+  return d;
+}

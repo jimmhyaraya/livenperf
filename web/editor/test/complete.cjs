@@ -82,6 +82,20 @@ function smf(ppq, notes) {                                   // one track: [tick
   const m3 = /is in pattern (P\d+)/.exec(await p.textContent(".patmsg"));
   t(m3 && m2 && m3[1] === m2[1], "MIDI long: re-importing does not take another pattern");
   await p.close();
+  // 2b'. two phrases that repeat (Jim: Solo.midi is 4 bars twice): imported once, no second pattern
+  const twice = [[100, 2000, 34, 20]];
+  for (let i = 0; i < 128; i++) twice.push([b0 + i * 120, 110, [67, 71, 74, 78][i % 4] + (i % 64 === 9 ? 1 : 0) + (i === 64 + 20 ? 2 : 0), 100]);
+  fs.writeFileSync("/tmp/solo-twice.mid", smf(ppq, twice));
+  p = await page("demo");
+  await p.click('#tabs button[data-tab="patterns"]'); await p.waitForTimeout(400);
+  const freeBefore = await p.locator("table.pats tr", { hasText: "empty" }).count();
+  await p.locator("table.pats tr").nth(6).locator("button", { hasText: "New pattern" }).click(); await p.waitForTimeout(300);
+  await p.setInputFiles(".pat .patbar input[type=file]", "/tmp/solo-twice.mid"); await p.waitForTimeout(800);
+  const mt = await p.textContent(".patmsg");
+  t(/repeats it with 1 note/.test(mt) && await p.locator("table.pats tr", { hasText: "empty" }).count() === freeBefore - 1, "MIDI twice: the repeat imported once, no second pattern: " + mt.slice(0, 140));
+  await p.locator(".midrow input[type=checkbox]").check(); await p.waitForTimeout(500);
+  t(/is in pattern P\d+/.test(await p.textContent(".patmsg")), "MIDI twice: 'Keep the variation' chains the rest");
+  await p.close();
   // 2c. QA Web: removing from the set / clearing a groove is undone in place; a second song with the same name is said
   p = await page("demo");
   const n0 = await p.locator("ol.list li").count(), first = await p.locator("ol.list li .nm").first().textContent();

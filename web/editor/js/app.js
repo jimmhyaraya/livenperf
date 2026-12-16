@@ -1116,13 +1116,18 @@ function patGrid(c) {
     if (r.cut && c.slot >= 0) {
       const r2 = PG.fromMidi(tr, m.m.ppq, PG.stepsPerBeat(m.step), PG.MAX_STEPS, maxEv, { ...opt, from: Math.max(opt.from || 0, r.end), start: r.end });
       const at = m.restAt >= 0 && !patUses(m.restAt).length && !decodePats(st.pbank)[m.restAt] ? m.restAt : patFree();
-      if (r2.g.notes.length && at >= 0 && at !== c.slot) {
+      // (coordinator, 2026-12-16) the rest repeats the first phrase (at most 15 % of its notes differ): imported once, no
+      // chain; the pattern loops while the key is held. "Chain the variation" keeps the rest as a second pattern
+      const dn = PG.differs(r.g, r2.g), rep = r2.g.len <= r.g.len && dn <= Math.max(1, Math.round(r.g.notes.length * 0.15));
+      m.rep = rep && r2.g.notes.length ? { dn, steps: r2.g.len } : null;
+      if (m.rep && !m.chainVar) { if (m.restAt >= 0 && patNext(c.slot) === m.restAt) setPatNext(c.slot, -1); m.restAt = -1; rest = " " + T(dn ? "midRepVar" : "midRep", { n: dn }); }
+      else if (r2.g.notes.length && at >= 0 && at !== c.slot) {
         patBankSave(at, PG.encode(r2.g)); m.restAt = at; setPatNext(c.slot, at);
         rest = " " + T("midRest", { p: pLabel(at), s: r2.g.len }) + (r2.cut ? " " + T("midRest2", { all: r.steps - r.g.len - r2.g.len }) : "");
       } else if (r2.g.notes.length) rest = " " + T("patBankFull");
-    } else { if (m.restAt >= 0 && patNext(c.slot) === m.restAt) setPatNext(c.slot, -1); m.restAt = -1; }
+    } else { if (m.restAt >= 0 && patNext(c.slot) === m.restAt) setPatNext(c.slot, -1); m.restAt = -1; m.rep = null; }
     const where = found && m.part === "auto" ? T(found.quiet ? "midFound" : "midFound0", { a: found.fromBar, b: found.toBar, n: found.notes, s: found.quiet }) + " " : "";
-    ps.base = null; ps.msg = where + (r.cut ? T("midCut", { s: r.g.len, all: r.steps, n: maxEv }) + rest : ""); render();
+    ps.base = null; ps.msg = where + (r.cut ? (m.rep && !m.chainVar ? T("midOnce", { s: r.g.len }) : T("midCut", { s: r.g.len, all: r.steps, n: maxEv })) + rest : ""); render();
   };
   const midOpen = async (f) => {
     const m = PG.parseMidi(new Uint8Array(await f.arrayBuffer()));
@@ -1182,6 +1187,8 @@ function patGrid(c) {
         onchange: (e) => { ps.mid.part = "bars"; ps.mid.b = Math.max(ps.mid.a, Math.min(midBars(ps.mid), +e.target.value || 1)); midApply(); } })),
       h("label", { class: "f" }, h("span", {}, T("midLow")), sel([[0, "—"], ...Array.from({ length: 8 }, (_, k) => [24 + 12 * k, nn(24 + 12 * k)])], ps.mid.low, (v) => { ps.mid.low = v; midApply(); })),
       h("label", { class: "f" }, h("span", {}, T("midLong")), sel([[0, T("midLongOff")], [1, "1 " + T("midBars")], [2, "2 " + T("midBars")], [4, "4 " + T("midBars")]], ps.mid.long, (v) => { ps.mid.long = v; midApply(); })),
+      ps.mid.rep && ps.mid.rep.dn && c.slot >= 0 ? h("label", { class: "f row", title: T("tipMidChainVar") }, h("input", { type: "checkbox", checked: !!ps.mid.chainVar,
+        onchange: (e) => { ps.mid.chainVar = e.target.checked; midApply(); } }), h("span", {}, T("midChainVar"))) : null,
       h("button", { class: "small", onclick: () => { ps.mid = null; render(); } }, T("done"))) : null,
     ps.msg ? h("p", { class: "patmsg" }, ps.msg) : pat.length >= maxEv ? h("p", { class: "patmsg" }, T("patFull64", { n: maxEv })) : null,
     outside ? h("p", { class: "note" }, T("patOutside", { n: outside })) : null,
