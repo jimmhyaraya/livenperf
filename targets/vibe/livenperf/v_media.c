@@ -1547,7 +1547,7 @@ static void vm_wav_fit(void)                       /* the trimmed sound into thi
  * it (vh_len, vh_F, vh_loop, then vh_on), the audio side only reads vm_y and adds it to the output (v_media_audio,
  * called by livenperf.c's vibe_on_audio). vm_y is not written while it plays: a new file is only analysed after the
  * sample screen is left, which stops it. ---- */
-static volatile uint32_t vh_on, vh_len, vh_F, vh_loop, vh_restart;
+static volatile uint32_t vh_on, vh_len, vh_F, vh_loop, vh_gen;   /* vh_gen: the control's, a new start each */
 static double vh_pos;                              /* (the audio side's) */
 static void v_media_audio(float *l, float *r, int n)   /* (livenperf.c vibe_on_audio, after the host rate) */
 {
@@ -1557,8 +1557,12 @@ static void v_media_audio(float *l, float *r, int n)   /* (livenperf.c vibe_on_a
     int i;
     if (!__atomic_load_n(&vh_on, __ATOMIC_ACQUIRE) || sr <= 0.0f)
         return;
-    if (vh_restart)
-        vh_pos = 0.0, vh_restart = 0;
+    {
+        static uint32_t seen;                      /* (only the audio side writes it) */
+        uint32_t g = __atomic_load_n(&vh_gen, __ATOMIC_ACQUIRE);
+        if (g != seen)
+            vh_pos = 0.0, seen = g;
+    }
     len = vh_len, F = vh_F;
     step = (double)VM_RATE / sr;
     for (i = 0; i < n; i++) {
@@ -1574,6 +1578,8 @@ static void v_media_audio(float *l, float *r, int n)   /* (livenperf.c vibe_on_a
         y0 = vm_y[k], y1 = vm_y[k + 1u];
         if (F && k + F >= len)                     /* (the fade at a cut end, as it will be loaded) */
             g = (double)(len - 1u - k) / F;
+        if (!vh_loop && k + 66u >= len)            /* (ONCE: 3 ms out at the end, no click; the slot keeps its own) */
+            g *= (double)(len - 1u - k) / 66.0;
         y0 = (y0 + (y1 - y0) * f) * g * 0.5;
         l[i] += (float)y0, r[i] += (float)y0;
         vh_pos += step;
@@ -1588,7 +1594,8 @@ static void vh_start(uint32_t room, uint32_t loop)
     vh_F = 0;
     if (len > max)
         len = max, vh_F = max < 441u ? max : 441u;
-    vh_len = (uint32_t)len, vh_loop = loop, vh_restart = 1;
+    vh_len = (uint32_t)len, vh_loop = loop;
+    __atomic_add_fetch(&vh_gen, 1u, __ATOMIC_RELEASE);
     if (len >= 2u)
         __atomic_store_n(&vh_on, 1u, __ATOMIC_RELEASE);
 }
