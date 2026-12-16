@@ -52,6 +52,9 @@ static const int16_t *chip_trio_p(const track_t *t);
 #include "eng_la.c"             /* (after 1.3, lot B) LA: an attack over a sustain */
 #include "eng_reed.c"           /* (after 1.3) REED: accordion, bandoneon, harmonica */
 #include "eng_blade.c"          /* (after 1.3) BLADE: two layers a voice */
+#if LNP_CUERPO
+#include "eng_cuerpo.c"         /* (2.1 prototype) CUERPO: a source that excites a ringing body (PHYS's modal bank) */
+#endif
 
 typedef union {
     drw_part_t drawbar;                  /* eng_drawbar.c: the part's wheels, percussion and rotary (sloop-lab) */
@@ -60,6 +63,9 @@ typedef union {
     bbd_t bbd;                           /* (LIVEnPERF 1.1) eng_bbd.c: DCO's chorus, STRINGS' ensemble; TINE's tremolo */
     ssw_part_t supersaw;                 /* (after 1.2.3) eng_supersaw.c: each voice's seven phases */
     reed_part_t reed;                    /* (after 1.3) eng_reed.c: each voice's four reeds, shake and air */
+#if LNP_CUERPO
+    cb_part_t cuerpo;                    /* (2.1 prototype) eng_cuerpo.c: each voice's modes and exciter */
+#endif
 } eng_arena_t;
 static eng_arena_t eng_arena[NPART] __attribute__((section(".pool")));
 static uint8_t eng_arena_own[NPART];            /* the engine + 1 whose state is in it, 0 = none */
@@ -139,6 +145,9 @@ static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_RETIRED, &EN
 #endif
                                                     &ENG_WAVE, &ENG_SUPERSAW,   /* 21, 22 (after 1.2.3) */
                                                     &ENG_LA, &ENG_REED, &ENG_BLADE,   /* 23 .. 25 (after 1.3) */
+#if LNP_CUERPO
+                                                    &ENG_CUERPO,   /* 26 (2.1 prototype) */
+#endif
 };
 _Static_assert(ENGI_FM6 == 9u, "ENGINES[ENGI_FM6] is FM6");
 _Static_assert(ENGI_DIGITAL == 1u && ENGI_CHIP == 3u && ENGI_SAMPLE == 4u && ENGI_TRIO == 6u && ENGI_GRAIN == 8u && ENGI_PHYS == 10u && ENGI_NOISE == 11u && ENGI_LADDER == 12u && ENGI_POLYMOD == 13u &&
