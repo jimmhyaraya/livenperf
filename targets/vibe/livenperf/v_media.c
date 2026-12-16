@@ -3599,10 +3599,29 @@ static void v_media_poll(void)
     vm_work();
     vx_poll();
 }
+/* knob B (the pages, EN_SELECT) walks GLO's pages through FILES too: the core's walk does not know it (QA, 96a20f5) */
+static int vx_pages(const vibe_event *e)
+{
+    static float acc;
+    int n;
+    if (e->type != VIBE_EV_ENCODER || e->id != VE_B || vg_index || !vx_open_ok() || vm_st.busy)
+        return 0;
+    vg_pages();
+    if (vg_fp >= vg_np || !(vg_cp + 1u == vg_fp || vg_cp == vg_fp || vg_cp == vg_fp + 1u))
+        return acc = 0.0f, 0;                      /* (away from FILES: the core's own walk) */
+    acc += e->value;
+    n = (int)acc;
+    acc -= (float)n;
+    if (n > 0 && vg_cp + 1u < vg_np)
+        vg_go(vg_cp + 1u), acc = 0.0f;
+    else if (n < 0 && vg_cp > 0u)
+        vg_go(vg_cp - 1u), acc = 0.0f;
+    return 1;
+}
 static int v_media_event(const vibe_event *e)
 {
     if (e->type != VIBE_EV_MEDIA)
-        return vx_event(e);
+        return vx_pages(e) || vx_event(e);
     if (e->id == VIBE_MEDIA_EV_WRITTEN && vm_written_ev && (uint32_t)e->value == vm_written_ev) {
         vm_written_ev = 0;
         vm_st.busy = 1;                            /* (vm_end below reports it) */
