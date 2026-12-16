@@ -583,6 +583,16 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
             break;
     if (i == LNP_RC)
         return 0;
+    if (st != 0xB0u) {                                    /* (1.4.4, QA fuzz: a note mapped since its note-on went to */
+        static uint32_t non[4];                           /* music: its note-off goes to music too, not the remote) */
+        uint32_t b = 1u << (d1 & 31u), *w = &non[d1 >> 5];
+        if (v)
+            *w |= b;
+        else if (!(*w & b))
+            return 0;
+        else
+            *w &= ~b;
+    }
     if (i < 14u) {                                        /* a button: held while 64 and up (a NOTE: while down) */
         lnp_rmt_btn(i, st == 0xB0u ? v : v ? 127u : 0u);
     } else if (i < LNP_RC_FLT) {                          /* a knob: steps, by panel.c's role (EN_*: SELECT 0, ALGORITHM */

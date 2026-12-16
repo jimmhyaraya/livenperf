@@ -1544,11 +1544,11 @@ static void arp_add(track_t *t, uint32_t note)
     uint32_t i;
     if (LNP_AHOLD(t) && t->arp_phys == 0u)          /* (LIVEnPERF 1.4.2: LATCH, LNP_AHOLD) */
         t->nheld = 0;                               /* new chord replaces the latched one */
-    t->arp_phys++;                                  /* every key-down: arp_remove counts every key-up */
     for (i = 0; i < t->nheld; i++)
         if (t->held[i] == note)
-            return;                                 /* repeated note-on: not a new note */
-    if (t->nheld < 16u) {
+            return;                                 /* repeated note-on: not a new note (LIVEnPERF 1.4.4, QA fuzz: */
+    if (t->nheld < 16u) {                           /* nor a key more: arp_remove counts a note it finds) */
+        t->arp_phys++;                              /* every note taken in: arp_remove counts its key-up */
         uint32_t k = in_key - 1u, ti = trk_index(t);
         held_key[ti][t->nheld] = in_key && kb_scaled(t) ? (uint8_t)(in_key | (uint32_t)(kb_oct[k % 27u] + 3) << 5) : 0u;   /* (the
                                                        * key's octave: a CHORD+ note added after OCT moved, too) */
@@ -1563,9 +1563,11 @@ static void arp_add(track_t *t, uint32_t note)
 
 static void arp_remove(track_t *t, uint32_t note)
 {
-    uint32_t i, k = 0;
-    if (t->arp_phys)
-        t->arp_phys--;
+    uint32_t i, k = 0, in = 0;
+    for (i = 0; i < t->nheld; i++)
+        in |= t->held[i] == note;
+    if (t->arp_phys && (in || LNP_AHOLD(t) == 2))   /* (LIVEnPERF 1.4.4, QA fuzz: a note-off for a note not in the arp, */
+        t->arp_phys--;                              /* a second one, is no key up; HOLD TGL counts each key) */
     if (LNP_AHOLD(t))                               /* (LIVEnPERF 1.4.2: LATCH) */
         return;
     for (i = 0; i < t->nheld; i++)

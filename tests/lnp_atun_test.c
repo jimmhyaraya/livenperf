@@ -478,6 +478,7 @@ int main(void)
         press(B_SAVE);
         CHECK(up_used(ff) && up_crec(ff)->engine == e && lnp_bsel == LNP_BO + ff && !lnp_bnew, "SAVE: U%u stored (%s)",
               (unsigned)ff + 1u, ui.msg);
+        CHECK(user_of(TSEL) == ff, "SAVE: the track plays U%u now (QA VB-16: %u)", (unsigned)ff + 1u, TSEL->user);
         encs[panel.enc[EN_K3]] -= (int32_t)NENGINES + 1;
         frames(3);
         for (i = 0; i < NENGINES + 1u && lnp_lib_eng; i++) {
