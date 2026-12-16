@@ -1235,7 +1235,7 @@ int main(int argc, char **argv)
         }
         if (opt.verbose && t >= t_stat) {
             t_stat = t + 5.0;
-            hlog("BLOCKS() %llu, worst %.3f ms, xruns %llu, pictures %llu, MIDI out %llu", (unsigned long long)BLOCKS(),
+            hlog("blocks %llu, worst %.3f ms, xruns %llu, pictures %llu, MIDI out %llu", (unsigned long long)BLOCKS(),
                  worst_block_s * 1e3, (unsigned long long)XRUNS(), (unsigned long long)frames_drawn, (unsigned long long)midi_out_count);
         }
         if (opt.seconds && (double)BLOCKS() * opt.period >= (double)opt.seconds * opt.rate)

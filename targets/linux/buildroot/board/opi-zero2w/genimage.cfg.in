@@ -1,4 +1,5 @@
-# LIVEnPERF OS: U-Boot at 8 KiB, the root (read-only, 128 MB) and /data (the firmware's files, 256 MB, read-write)
+# LIVEnPERF OS: U-Boot at 8 KiB, the root (read-only, 128 MB), /data (the firmware's files, 256 MB, read-write) and
+# /log (FAT, 32 MB, label LNPLOG: logs and a hardware report that a Mac or PC reads with the card in a reader)
 image data.ext4 {
 	ext4 {
 		label = "DATA"
@@ -6,6 +7,13 @@ image data.ext4 {
 		features = "has_journal"
 	}
 	size = 256M
+}
+
+image log.vfat {
+	vfat {
+		label = "LNPLOG"
+	}
+	size = 32M
 }
 
 image sdcard.img {
@@ -30,5 +38,10 @@ image sdcard.img {
 
 	partition data {
 		image = "data.ext4"
+	}
+
+	partition log {
+		partition-type-uuid = "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7" # Microsoft basic data: a Mac or PC mounts it
+		image = "log.vfat"
 	}
 }

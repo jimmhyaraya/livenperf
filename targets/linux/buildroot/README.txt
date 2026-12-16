@@ -20,6 +20,10 @@ What is in it
     saves and switches off) and a status LED (heartbeat).
   - Read-only root (ext4, mounted ro): a power cut cannot damage the system. The firmware's files live in /data
     (partition 2, ext4, 256 MB), written as temporary file + fsync + rename.
+  - /log (partition 3, FAT, label LNPLOG, 32 MB): report.txt (what the kernel found: sound cards and their rates,
+    input devices, framebuffer, MIDI ports, USB, kernel messages), dmesg.txt, and lnp-host.txt (copied every 10 s; a
+    line every 5 s with blocks, worst block and xruns). Read it with the card in a Mac or PC (ignore the warning
+    about the other partitions).
   - Serial console on ttyS0, 115200 8N1 (pins 8 TX, 10 RX, 6 GND), root login without a password (a development
     image). No network, no Wi-Fi: the Wi-Fi chip (UWE5622) has no mainline driver.
   - Tools for the first tests: aplay, speaker-test, amidi, aconnect, aseqdump, evtest.
