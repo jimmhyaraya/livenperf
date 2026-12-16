@@ -21,13 +21,8 @@ Scenarios: handshake, keys, buttons, songs, pads, unplug, editor, editor2, two-s
 save-held, garbage, silent, storm, rate, sxpieces, latency.
 
 ThreadSanitizer (CI: run.sh tsan with QA_REALTIME=1, the flows truly in parallel): a race not listed in
-tsan-known.supp fails the run; each line there names its owner (the VIBE SDK, Port, the Linux image).
+tsan-known.supp fails the run; each line there names its owner (the VIBE SDK, Port).
 
-Known failures (QA_KNOWN in run.sh; reported to the owners, 16-dic-2026; take each out when it is fixed):
-  editor   (L2, after 1.4.3's v_sx_q in livenperf.c, which fixed editor2: two or ten GETs in one pass, a reply each)
-           200 editor requests in one pass: v_sx_q (4 KB) fills, as the host takes one SysEx per pass (~66 a
-           second); 124 replies of 200, and the SMK's frames wait behind the editor's for seconds (1 frame in 2 s).
-  sxpieces a long SysEx in pieces (ALSA's rawmidi bridge, ~256 bytes an event): lnp-host hands each piece on as a
-           SysEx of its own, so a cut one is taken in part (a backup DATA shorter than sent, a 1.5 KB or a 5 KB
-           SysEx answered from its first piece). Joined per sender in the Linux image's PR 29 (7eb3c39).
+Known failures (QA_KNOWN in run.sh): none. Take one in only while its owner fixes it, and say so here.
 Fixed: burst2 (L1, more than ~250 MIDI messages in one pass left notes sounding): vq 4096 in livenperf.c (PR 36).
+Fixed: editor (L2, 200 requests in one pass) and sxpieces (a SysEx in pieces): lnp_linux.c in PR 29.
