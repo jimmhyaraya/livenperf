@@ -24,7 +24,7 @@ import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 
-export const EDITOR_VERSION = "0.24.1";
+export const EDITOR_VERSION = "0.24.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -2359,6 +2359,7 @@ async function restoreNow() {
       if (r.failed.length) parts.push(T("rsFailed", { list: names(r.failed) }));
       if (r.skipped.some((x) => x.why === "songsFailed")) parts.push(T("rsSetSkipped"));
       if (r.skipped.some((x) => x.why === "songsNewer")) parts.push(T("rsSongsNewer"));
+      if (r.skipped.some((x) => x.why === "settingsNewer")) parts.push(T("rsSettingsNewer"));
       return parts.join(" ");
     };
     kind = r.failed.length ? "err" : "ok";
@@ -2411,7 +2412,7 @@ async function moveSend() {
     text = () => [T("mvOk", { to: unitName, list: names(r.written) || T("rsNothing") }),
       r.skipped.some((x) => x.why === "notHere") ? T("rsSkipped", { list: names(r.skipped.filter((x) => x.why === "notHere")) }) : "",
       r.skipped.some((x) => x.why === "noSlot") ? T("rsNoSlot", { list: names(r.skipped.filter((x) => x.why === "noSlot")) }) : "",
-      r.failed.length ? T("rsFailed", { list: names(r.failed) }) : "", r.skipped.some((x) => x.why === "songsNewer") ? T("rsSongsNewer") : "", lost.length ? T("mvLostDone", { list: lost.join(", ") }) : ""].filter(Boolean).join(" ");
+      r.failed.length ? T("rsFailed", { list: names(r.failed) }) : "", r.skipped.some((x) => x.why === "songsNewer") ? T("rsSongsNewer") : "", r.skipped.some((x) => x.why === "settingsNewer") ? T("rsSettingsNewer") : "", lost.length ? T("mvLostDone", { list: lost.join(", ") }) : ""].filter(Boolean).join(" ");
     kind = r.failed.length ? "err" : "ok";
   } catch (e) {
     console.error(e);

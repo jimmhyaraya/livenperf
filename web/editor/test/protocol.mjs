@@ -552,6 +552,10 @@ await t("1.4.1 songs: 2 banks of 14 x 274 B (references and the mix) read, edite
   // (QA 0.24.0) its own backup restored onto it: songs, setlist and NAMES taken
   const r3 = await B.restore(a.rq, m2, ["gSongs", "gGlobal"]);
   assert.deepEqual(r3.failed, []); assert.ok(r3.written.includes(41) && r3.written.includes(96));
+  // (Core 1.4.2) a 1.4.2 FM-1's settings (panel "PAN6") onto a 1.4.1 FM-1: refused there, said as newer, the rest written
+  const m4 = new Map(m2), s1 = Uint8Array.from(m4.get(1)); s1.set([0x36, 0x4E, 0x41, 0x50], 16); m4.set(1, s1);
+  const a5 = connect({ s3: 4, u2: true, panel5: true }), r4 = await B.restore(a5.rq, m4, ["gGlobal"]);
+  assert.deepEqual(r4.failed, []); assert.deepEqual(r4.skipped.map((x) => [x.id, x.why]), [[1, "settingsNewer"]]); assert.ok(r4.written.includes(96) && r4.written.includes(10));
   const before = Uint8Array.from(old.dev.objs.get(41));
   const r2 = await B.restore(old.rq, m2, ["gSongs"]);
   assert.deepEqual(r2.written, []); assert.deepEqual(r2.skipped.map((x) => x.why), ["songsNewer", "songsNewer", "songsNewer"]);
