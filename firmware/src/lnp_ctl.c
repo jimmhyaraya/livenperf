@@ -105,13 +105,42 @@ UI_SMALL static int lnp_ctl_hosted(void) { return lnp_ctl_host_t && fm1_ms - (ln
 UI_SMALL static void lnp_ctl_set(uint32_t on)
 {
     uint32_t i;
+    uint8_t kn[FM1_NKEY];
+    uint16_t pd;
     on = on != 0u;
     if (on == lnp_ctl)
         return;
     fm1_irq_off();
+    memcpy(kn, lnp_ctl_kn, sizeof kn), memset(lnp_ctl_kn, 0, sizeof lnp_ctl_kn);   /* (Auditor M2: what it sent, ended */
+    pd = lnp_ctl_pdn, lnp_ctl_pdn = 0;                   /* at the receiver; what sounds here, ended going in) */
+    if (on)
+        for (i = 0; i < NTRK; i++)
+            trk_all_off(&trk[i]);
     lnp_ctl = (uint8_t)on;
     smk_pad_daw = (uint8_t)on, smk_pad_pick = 0, smk_pick_hits = 0, smk_master_hold = (uint8_t)on;
     fm1_irq_on();
+    if (on) {                                            /* CONTROL makes no sound: the transport, LATCH */
+        if (song.playing)
+            transport_req = 2;
+        lnp_latch_off();
+    } else {                                             /* SYNTH: the receiver lets go of the keys, pads, pedal, buttons */
+        for (i = 0; i < FM1_NKEY; i++)
+            if (kn[i])
+                lnp_ui_midi(0x08u | 0x80u << 8 | (uint32_t)(kn[i] - 1u) << 16);   /* (the UI's way out, not the audio's) */
+        for (i = 0; i < SMK_NPAD; i++)
+            if ((pd >> i) & 1u)
+                lnp_ui_midi(0x08u | (0x80u | LNP_CTL_CH) << 8 | (LNP_CTL_PAD0 + LNP_PP_DEG(i)) << 16);
+        if (lnp_ctl_ped)
+            lnp_ctl_cc(23u, 0u), lnp_ctl_ped = 0;
+        for (i = 0; i < NB; i++)
+            if (panel.btn[i] < FM1_NBTN && ((lnp_ctl_btn >> panel.btn[i]) & 1u))
+                lnp_ctl_cc(102u + i, 0u);
+        if (lnp_ctl_pb != 8192u && lnp_ctl_pb)
+            lnp_ui_midi(0x0Eu | 0xE0u << 8 | 64u << 24), lnp_ctl_pb = 8192u;
+        if (lnp_ctl_mw)
+            lnp_ui_midi(0x0Bu | 0xB0u << 8 | 1u << 16), lnp_ctl_mw = 0;
+        memset(lnp_ctl_at, 0, sizeof lnp_ctl_at);
+    }
     lnp_ctl_btn = fm1_in.buttons, lnp_ctl_combo_t = 0, lnp_ctl_host_t = 0, lnp_ctl_new = 1;
     for (i = 0; i < 4u; i++)
         lnp_ctl_fad[i] = fm1_in.fader[i];
