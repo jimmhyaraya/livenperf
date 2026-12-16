@@ -48,6 +48,7 @@ typedef struct {
     int64_t imp2;                        /* that impulse, Q24 */
     uint32_t key[4];                     /* what the cached coefficients below were made from (key[0] 0: none) */
     uint32_t cut;                        /* the exciter's low-pass: its frequency and coefficients, cached */
+    int32_t exb;                         /* the brightness they were made for (-1: none) */
     px_svf_t ex;
     union {
         struct {
@@ -271,7 +272,8 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     }
     {                                                   /* the coefficients: again only when what makes them moves */
         uint32_t qc = !kar && held && V->pr > 600 ? CB_QHELD[body] : 0u;
-        uint32_t k0 = f0 | 1u, k1 = (uint32_t)brit, k2 = (uint32_t)damp,
+        uint32_t k0 = f0 | 1u, k1 = (uint32_t)brit >> 11, k2 = (uint32_t)damp,   /* (the modes' Q in 32 steps of
+                                                         * BRIT: an LFO on the filter remakes them only at a step) */
                  k3 = src | body << 3 | (uint32_t)p[P_E2] << 5 | (uint32_t)p[P_E5] << 12 | (qc >> 8) << 19;
         if (V->key[0] != k0 || V->key[1] != k1 || V->key[2] != k2 || V->key[3] != k3) {
             V->key[0] = k0;
@@ -279,8 +281,13 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             V->key[2] = k2;
             V->key[3] = k3;
             if (!kar)
-                V->u.m.nm = cuerpo_modes(V->u.m.c, V->u.m.s, f0, body, p[P_E2], brit, damp, p[P_E5], qc, &V->u.m.q1);
-            /* the exciter's low-pass: f0 2^(-1 .. +6 octaves) by the brightness (held: +1 .. +6) */
+                V->u.m.nm = cuerpo_modes(V->u.m.c, V->u.m.s, f0, body, p[P_E2], (int32_t)(k1 << 11), damp, p[P_E5],
+                                         qc, &V->u.m.q1);
+            V->exb = -1;
+        }
+        if (V->exb != brit) {                           /* the exciter's low-pass: f0 2^(-1 .. +6 octaves) by the
+                                                         * brightness (held: +1 .. +6); two divisions */
+            V->exb = brit;
             oct = held ? 65536 + px_m(brit, 327680, 16) : -65536 + px_m(brit, 458752, 16);
             {
                 uint64_t fr = ((uint64_t)(f0 > 0x40000000u ? 0x40000000u : f0) * px_exp2(oct)) >> 16;
