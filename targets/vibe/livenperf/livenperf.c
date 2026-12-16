@@ -166,6 +166,23 @@ static void vq_drain(void)                         /* the audio flow: MIDI (and,
 /* the web editor's SysEx (web/editor/PROTOCOL.txt), as the FM-1 takes it over USB: in through VIBE_EV_SYSEX, the
  * replies out frame by frame (vibe_midi_send_sysex: up to 256 bytes a frame; a longer one is dropped and counted) */
 static uint32_t v_sx_dropped;
+static uint8_t v_sx_q[4096];                       /* frames still to go: the SDK takes one SysEx at a time, until */
+static uint32_t v_sx_qn;                           /* the host has taken it (vibe_midi_send_sysex -1 meanwhile) */
+static void v_sx_flush(void)
+{
+    uint32_t i = 0, j;
+    while (i < v_sx_qn) {
+        for (j = i + 1u; j < v_sx_qn && v_sx_q[j] != 0xF7u; j++)
+            ;
+        if (vibe_midi_send_sysex(v_sx_q + i, (int)(j - i + 1u)) < 0)
+            break;                                 /* (the slot is busy: the rest waits for the next pass) */
+        i = j + 1u;
+    }
+    if (i) {
+        memmove(v_sx_q, v_sx_q + i, v_sx_qn - i);
+        v_sx_qn -= i;
+    }
+}
 static void v_sx_send(uint32_t n)
 {
     const uint8_t *o = web_sysex_out();
@@ -179,12 +196,15 @@ static void v_sx_send(uint32_t n)
             ;
         if (j >= n)
             break;                                 /* (no end: not sent) */
-        if (j - i + 1u <= 256u)
-            vibe_midi_send_sysex(o + i, (int)(j - i + 1u));
-        else
+        if (j - i + 1u <= 256u && v_sx_qn + (j - i + 1u) <= sizeof v_sx_q) {
+            memcpy(v_sx_q + v_sx_qn, o + i, j - i + 1u);
+            v_sx_qn += j - i + 1u;
+        } else {
             v_sx_dropped++;
+        }
         i = j + 1u;
     }
+    v_sx_flush();
 }
 static void v_par_sync(void);
 static void v_loop(void)
@@ -193,6 +213,7 @@ static void v_loop(void)
     if (!web_ui_ready)
         return;
     v_rel_poll();
+    v_sx_flush();                                  /* (what the SDK could not take yet) */
     if (fm1_ms - web_last_frame >= 15u) {
         web_last_frame = fm1_ms;
         web_frame();
