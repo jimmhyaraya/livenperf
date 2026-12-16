@@ -708,6 +708,14 @@ static void midi_poll(void)
             int n = (int)ev->data.ext.len;
             if (n <= 0)
                 continue;
+            if (d[0] == 0xF0 && d[n - 1] == 0xF7 && sx_n && (sx_c != ev->source.client || sx_p != ev->source.port)) {
+                if (n <= (int)sizeof b) {         /* (a whole one from another sender, e.g. the SMK's HELLO, passes */
+                    memcpy(b, d, (size_t)n);      /*  without breaking the one being joined) */
+                    lnp_route_in(&seq_route, b, n, ev->source.client, ev->source.port);
+                    midi_in_bytes(b, n);
+                }
+                continue;
+            }
             if (d[0] == 0xF0)
                 sx_n = 0, sx_c = ev->source.client, sx_p = ev->source.port;
             else if (sx_c != ev->source.client || sx_p != ev->source.port || sx_n == 0) {
