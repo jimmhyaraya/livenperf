@@ -372,6 +372,8 @@ static void vu_touch(int x, int y)                 /* a DOWN */
 }
 static int vu_event(const vibe_event *e)           /* SEND TO's KNOB 2 (WHERE), which the core leaves unused (1: taken) */
 {
+    if (e->type == VIBE_EV_ENCODER && e->id >= VE_1 && e->id <= VE_4 && vu_drum_on())
+        return 1;                                  /* (QA VB-04) the DRUM track's notice: its knobs edit nothing unseen */
     if (e->type == VIBE_EV_ENCODER && e->id == VE_2 && vu_send_on() && e->value != 0.0f) {
         vu_where(e->value > 0.0f ? 1 : -1);
         return 1;

@@ -306,7 +306,11 @@ function renderModels() {
 
 // what stops the install with the chosen model, or null; sets the step 2 message and the button
 function check() {
-  if (installing) { $("go").disabled = true; return false; }   // (Auditor 3 B1: nothing else starts while one install runs)
+  if (installing) {                                            // (Auditor 3 B1: nothing else starts while one install runs)
+    const cm = chosen && manifest && manifest.models[chosen];
+    if (cm) $("go").textContent = t("go", manifest.version, cm.name);   // (QW-I11: the label still follows the language)
+    $("go").disabled = true; return false;
+  }
   const msg = $("modelMsg"), other = $("otherBox"), go = $("go");
   let why = null, warn = null;
   other.hidden = true;

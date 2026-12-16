@@ -60,6 +60,18 @@ static volatile uint8_t arp_prec, arp_pgen;
 static inline uint32_t pat_dur(uint32_t b);
 static uint32_t arp_psteps(uint32_t ti);
 static int arp_pat_ev(uint32_t kind);
+/* (2.0, editor's request) a bank pattern's NEXT (lnp_patrec_t next, 1 + slot, 0: none): at its end PAT plays that one,
+ * then its next, back to the head at the chain's end. Only the head is the track's own (arp_pat, saved with the
+ * sound); the rest read from the bank. Each pattern once (a loop ends it), LNP_PCH at most; ties cut at the border */
+#define LNP_PCH 24u
+static volatile uint8_t lnp_pbgen;       /* (the bank read again: lnp_pbank_find) */
+static struct {
+    uint8_t ok, gen, pg, pref, n, slot[LNP_PCH], st[LNP_PCH];
+    uint16_t head, tot;
+} lnp_pchn[NPART];
+static const uint8_t *volatile lnp_pbank_raw;   /* (the bank's patterns, 80 B each: used 0, len 1, next 10, ev 16;
+                                                  * lnp_song.c lnp_pbank_find, 0: none) */
+static uint32_t lnp_pch_tot(uint32_t ti);
 
 /* (phase 4): the Show channel (GLO > MIDI 4 > SHOW CH, kept with the setlist): Program Change n the set's song n + 1
  * (PC: OFF leaves Program Change to the tracks); the CCs and NOTEs mapped on GLO > MIDI 5 (phase 8; by default
@@ -209,7 +221,7 @@ static void lnp_on_ui_req(void);
 /* (2.0) an SMK-37 controller heard, any board (lnp_ctlh.c): its channel 16 (lnp_on_show_msg's first), its pads played
  * as the white keys here with the keys' own (keyboard_block), its SysEx (editor.c ed_service), the lights (lnp_on_leds) */
 static volatile uint32_t lnp_ctlh_kb;
-static volatile uint8_t lnp_ctlh_on;                 /* (hosted now: lnp_ctlh_input's) */
+static volatile uint8_t lnp_ctlh_on;                 /* (hosted now: lnp_ctlh_input's; 1 USB, 2 the TRS jack) */
 static volatile uint16_t lnp_ctlh_bt, lnp_ctlh_pd;    /* its buttons (B_* order) and pads (number) held: let go when it
                                                        * goes (Auditor M1) */
 #define LNP_CH_EXIT() (lnp_ctlh_on && (lnp_ctlh_bt & (1u << B_HOME | 1u << B_SAVE)) == (1u << B_HOME | 1u << B_SAVE))

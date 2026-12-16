@@ -214,6 +214,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
     PEDAL's channel: no track's) and LNP_CHOTH(ch) (OTHER = OFF but PLAY's channel: the selected track) in place of
     song.g[G_CHOTH]; lnp_rmt_sync sets IN (CH n, or NOTES with MULTI) and OTHER = OFF. panel.c MIDI_SET_DEF: OTHER
     OFF by default (the MIDI part, editor object 10, not listed while default).
+  - usb.c midi_out_event (2.0): LNP_MIDI_OUT_HOOK(pkt), only where a port defines it (the VIBE's own MIDI out); the
+    FM-1 and SMK-37 builds do not define it (same .bin).
 4b. Data and identity (tables, colours, texts)
   - params.c: ARP mode PAT, HOLD TGL, the GLO pages (PLAY, MIDI CHANNELS / OPTIONS / TRACK CH, PEDALS, REMOTE, FADERS on the SMK-37, SETUP), the SAVE pages by level, ARP PAT,
     FILTER's TYPE only, short names DRMAP / RMT. F_LFOHZ shown a digit finer (tools/gen_tables.py LFO_HZ_X1000:

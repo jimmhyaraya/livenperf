@@ -657,6 +657,39 @@ static int32_t lnp_fd_get(uint32_t i)
         return (*vp - pd->min) * 127 / (pd->max - pd->min);
     }
 }
+/* (2.0, QA QF-05) what a fader moves on a track in SHOW does not stay, as the rest of Show (lnp_show_exit): each value
+ * as it was before its first move, given back when Show ends on the same song (another one: loaded as saved) */
+#define LNP_FSV 8u
+static struct {
+    uint8_t t, id;
+    uint16_t cur;
+    int16_t v;
+} lnp_fsv[LNP_FSV];
+static uint8_t lnp_fsvn;
+static void lnp_fsv_keep(const int16_t *vp)
+{
+    uint32_t t, k;
+    if (!lnp_show || lnp_cur == LNP_NONE)
+        return;
+    for (t = 0; t < NTRK && !(vp >= trk[t].p && vp < trk[t].p + P_COUNT); t++)
+        ;
+    if (t >= NTRK)
+        return;
+    for (k = 0; k < lnp_fsvn; k++)
+        if (lnp_fsv[k].t == t && lnp_fsv[k].id == vp - trk[t].p && lnp_fsv[k].cur == lnp_cur)
+            return;
+    if (lnp_fsvn < LNP_FSV)
+        lnp_fsv[lnp_fsvn].t = (uint8_t)t, lnp_fsv[lnp_fsvn].id = (uint8_t)(vp - trk[t].p),
+        lnp_fsv[lnp_fsvn].cur = (uint16_t)lnp_cur, lnp_fsv[lnp_fsvn++].v = *vp;
+}
+UI_SMALL static void lnp_fsv_back(void)
+{
+    uint32_t k;
+    for (k = 0; k < lnp_fsvn; k++)
+        if (lnp_fsv[k].cur == lnp_cur)
+            trk[lnp_fsv[k].t].p[lnp_fsv[k].id] = lnp_fsv[k].v;
+    lnp_fsvn = 0;
+}
 static void lnp_fd_set(uint32_t i, uint32_t v)
 {
     uint32_t d = lnp_fd_dest(i), t = lnp_fd_trk(i);

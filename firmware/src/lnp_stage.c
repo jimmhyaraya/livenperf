@@ -48,7 +48,10 @@ UI_SMALL static void lnp_step(int32_t d)
         ui.msg_t = 90;                                   /* long enough to be read on stage: QA, Jim 2026-12-06) */
         return;
     }
-    i = i < 0 ? 0 : clamp(i + d, 0, (int32_t)lnp_set.n - 1);
+    if (i < 0 && lnp_spos < lnp_set.n)                   /* (taken out of the set: from the place it left, QA 16-dic) */
+        i = d > 0 ? (int32_t)lnp_spos : lnp_spos ? (int32_t)lnp_spos - 1 : 0;
+    else
+        i = i < 0 ? 0 : clamp(i + d, 0, (int32_t)lnp_set.n - 1);
     if (i == p) {
         if (lnp_cue != LNP_NONE) {
             lnp_cue = LNP_NONE;                          /* (back to the place playing: nothing waits) */
@@ -119,7 +122,8 @@ UI_SMALL static int32_t lnp_head_marks(int stage)
         cv_rect(mx, 7, 5, 5, RGB(255, 60, 60));
     if (LNP_SMK_PLAY)                                    /* (the SMK-37: its pads play / load sounds, KNOB BANK +
                                                          * FADER BANK) */
-        mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, LNP_SMK_PLAY == 2u ? "SNDS" : "PADS", C_AMB);
+        mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, LNP_SMK_PLAY == 2u ? "SNDS" : LNP_SMK_PLAY == 3u ? "TRKS" : "PADS",
+                          C_AMB);                        /* (2.0, QA QF-21: PADS in PLAY only; SONG + TRACKS: TRKS) */
 #if LNP_TEST
     if (lnp_t_on)                                        /* (the hardware tests: unlocked, lnp_test.c) */
         mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, "TEST", RGB(255, 60, 60));
@@ -341,6 +345,12 @@ UI_SMALL static void lnp_stage_draw(void)
                 str_cpy(pt + 6, nx2, sizeof pt - 6u);
             } else if (at >= 0) {
                 str_cpy(pt, "LAST SONG", sizeof pt);
+            } else if (lnp_spos < lnp_set.n) {           /* (taken out of the set: the song now at its place, */
+                char nx2[13];                            /* which SONG > loads; QA, coordinator 16-dic) */
+                lnp_name(lnp_set.slot[lnp_spos], nx2);
+                lnp_fitn(nx2, 12);
+                str_cpy(pt, "NEXT: ", sizeof pt);
+                str_cpy(pt + 6, nx2, sizeof pt - 6u);
             } else {
                 pt[0] = 0;
             }
@@ -599,44 +609,8 @@ UI_SMALL static void lnp_show_enter(void)
     ui.force = 1;
     ui_message("SHOW");
 }
-#if LNP_FADERS || defined(LNP_FSV_TEST)
-/* (1.4.4, QA QF-05; Core 2's 2.0 lines; the faders' table: lnp_pads.c) what a fader moves on a track in SHOW does not stay, as the rest of
- * Show (lnp_show_exit): each value as it was before its first move, given back when Show ends on the same song
- * (another one: loaded as saved) */
-#define LNP_FSV 8u
-static struct {
-    uint8_t t, id;
-    uint16_t cur;
-    int16_t v;
-} lnp_fsv[LNP_FSV];
-static uint8_t lnp_fsvn;
-static void lnp_fsv_keep(const int16_t *vp)
-{
-    uint32_t t, k;
-    if (!lnp_show || lnp_cur == LNP_NONE)
-        return;
-    for (t = 0; t < NTRK && !(vp >= trk[t].p && vp < trk[t].p + P_COUNT); t++)
-        ;
-    if (t >= NTRK)
-        return;
-    for (k = 0; k < lnp_fsvn; k++)
-        if (lnp_fsv[k].t == t && lnp_fsv[k].id == vp - trk[t].p && lnp_fsv[k].cur == lnp_cur)
-            return;
-    if (lnp_fsvn < LNP_FSV)
-        lnp_fsv[lnp_fsvn].t = (uint8_t)t, lnp_fsv[lnp_fsvn].id = (uint8_t)(vp - trk[t].p),
-        lnp_fsv[lnp_fsvn].cur = (uint16_t)lnp_cur, lnp_fsv[lnp_fsvn++].v = *vp;
-}
-UI_SMALL static void lnp_fsv_back(void)
-{
-    uint32_t k;
-    for (k = 0; k < lnp_fsvn; k++)
-        if (lnp_fsv[k].cur == lnp_cur)
-            trk[lnp_fsv[k].t].p[lnp_fsv[k].id] = lnp_fsv[k].v;
-    lnp_fsvn = 0;
-}
-#define LNP_FSV_BACK() lnp_fsv_back()
-#else
-#define LNP_FSV_BACK() ((void)0)
+#if LNP_FADERS
+static void lnp_fsv_back(void);                         /* (lnp_pads.c) */
 #endif
 UI_SMALL static void lnp_show_exit(void)
 {
@@ -649,7 +623,9 @@ UI_SMALL static void lnp_show_exit(void)
     lnp_show_list = 0;
     lnp_stage = 1;                                       /* (back on the same screen: STAGE, in rehearsal) */
     vis_on = 0;
-    LNP_FSV_BACK();                                      /* (1.4.4, QA QF-05: the SMK-37's faders' moves on the tracks too) */
+#if LNP_FADERS
+    lnp_fsv_back();                                      /* (2.0, QA QF-05: the faders' moves on the tracks too) */
+#endif
     if (lnp_cur != LNP_NONE) {                           /* what Show did does not stay (Jim, UX Expert 2026-12-05): the
                                                          * song's tempo and swing as saved, the STAGE knobs clean, the
                                                          * part as designed (only the tracks changed reload) */
@@ -920,6 +896,10 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
             break;
         case B_HOME:
             break;
+#if BOARD_SMK37
+        case NB:                                         /* (2.0, QA QF-25) the SMK's own (KNOB BANK, FADER BANK, < >): */
+            break;                                       /* they act in Show (lnp_smk.c), not locked */
+#endif
         default:
             locked = 1;
             break;
