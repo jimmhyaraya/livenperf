@@ -257,6 +257,9 @@ static void web_frame(void)
     web_btn_merge();
     ui_input();
     ui_leds();
+#if LNP_PADS && !BOARD_SMK37
+    lnp_pads_poll();                                /* (2.0, as main.c: a port's pads, lnp_pads.c) */
+#endif
     ui_draw();
     if (!lnp_show) {
         autosave_tick();

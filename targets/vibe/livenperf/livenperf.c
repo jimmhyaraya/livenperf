@@ -19,6 +19,8 @@
 #define WEB_UI_EXTERN
 #endif
 #define LNP_AT 1                  /* (2.0-A) a MIDI keyboard's pressure (channel or poly) plays the sound's AFTERTOUCH */
+#define LNP_PADS 1                /* (2.0) the pads' four modes (lnp_pads.c), the VIBE's 4 x 4 */
+#define LNP_FADERS 1              /* (2.0) a device's faders: GLO > FADERS */
 #define LNP_BOARD_ID 2            /* INFO's board byte: the editor reads BK_GET in 192 B pieces (frames <= 256 B) */
 #define LNP_GD_FM1 0                    /* (the FM-1's welcome GUIDE names FM-1 buttons: not on VIBE) */
 #include "../../host/lnp_host.c"
@@ -32,7 +34,7 @@ void abort(void) { __builtin_trap(); }   /* (the harness's assert paths: never t
 
 /* ---- the event queue: event flow -> audio flow (one writer, one reader) ---- */
 typedef struct { uint8_t kind, id; int16_t v; uint8_t m[3]; } vq_ev;
-enum { VQ_BTN, VQ_ENC, VQ_KEY, VQ_MIDI, VQ_TAP, VQ_PARAM };   /* VQ_TAP: press, released v ms later */
+enum { VQ_BTN, VQ_ENC, VQ_KEY, VQ_MIDI, VQ_TAP, VQ_PARAM, VQ_PAD };   /* VQ_TAP: press, released v ms later */
 #define VQ_N 256u
 static vq_ev vq[VQ_N];
 static volatile uint32_t vq_w, vq_r;
@@ -115,6 +117,13 @@ static void v_apply(vq_ev e)
                 fm1_in.notes |= 1u << e.id;
             else
                 fm1_in.notes &= ~(1u << e.id);
+        } else if (e.kind == VQ_PAD) {             /* (2.0) a pad: its mode's, else the white key it stands for */
+            if (!lnp_pad_in(e.id, (uint32_t)e.v) && LNP_PAD_WHITE[e.id % LNP_NPAD] < 27u) {
+                if (e.v)
+                    fm1_in.notes |= 1u << LNP_PAD_WHITE[e.id % LNP_NPAD];
+                else
+                    fm1_in.notes &= ~(1u << LNP_PAD_WHITE[e.id % LNP_NPAD]);
+            }
         } else if (e.kind == VQ_MIDI) {
             web_midi(e.m[0], e.m[1], e.m[2]);
         } else if (e.kind == VQ_TAP) {
@@ -321,6 +330,19 @@ static void v_event(const vibe_event *e)
         int32_t k = (int32_t)e->id + 7;           /* VIBE key 0 = C; FM-1 key 0 = F3: C3 is its key 7 */
         if (k >= 0 && k < 27)
             vq_put(VQ_KEY, (uint8_t)k, (int16_t)(e->down ? 1 : 0), 0);
+    } else if (e->type == VIBE_EV_PAD) {
+        /* the VIBE's grid from the top left (4 x 4; a 8 x 2 too): its first two rows the pads' top row (LIVEnPERF's
+         * numbers 8..15), the next two the bottom (0..7): STAGE's parts above, T1 T2 T3 DR / PUNCH DROP LATCH END below */
+        if (e->id < 16) {
+            uint32_t n = e->id < 8 ? 8u + (uint32_t)e->id : (uint32_t)e->id - 8u;
+            int v = e->down ? (int)(e->value * 127.0f + 0.5f) : 0;
+            vq_put(VQ_PAD, (uint8_t)n, (int16_t)(e->down ? (v < 1 ? 1 : v > 127 ? 127 : v) : 0), 0);
+        }
+    } else if (e->type == VIBE_EV_FADER) {
+        if (e->id < 8) {                           /* GLO > FADERS (the main loop's side: here, V_UI_FLOW) */
+            float v = e->value * 127.0f + 0.5f;
+            lnp_fader_in((uint32_t)e->id, (uint32_t)(v < 0.0f ? 0.0f : v > 127.0f ? 127.0f : v));
+        }
     } else if (e->type == VIBE_EV_MIDI) {
         vq_put(VQ_MIDI, 0, 0, e->midi);
     } else if (e->type == VIBE_EV_TOUCH) {
@@ -528,6 +550,22 @@ void vibe_on_event(const vibe_event *e)
     v_loop();
 }
 
+static void v_pads_leds(void)                     /* (2.0) the pads' colours (lnp_pads.c) onto the VIBE's grid, when changed */
+{
+    static uint32_t last[16];
+    static uint8_t once;
+    uint8_t c[LNP_NPAD][3];
+    uint32_t p;
+    lnp_pads_rgb(c);
+    for (p = 0; p < 16u; p++) {
+        uint32_t n = p < 8u ? 8u + p : p - 8u, rgb = (uint32_t)c[n][0] << 16 | (uint32_t)c[n][1] << 8 | c[n][2];
+        if (once && rgb == last[p])
+            continue;
+        last[p] = rgb;
+        vibe_led_pad((int)p, rgb, rgb ? 1.0f : 0.0f);
+    }
+    once = 1;
+}
 void vibe_on_draw(uint16_t *fb)
 {
     uint32_t w;
@@ -542,6 +580,7 @@ void vibe_on_draw(uint16_t *fb)
         return;
     }
     v_held_rel();
+    v_pads_leds();
     vs_labels();
     if (ui.msg_t && !vs_msg_ok())                 /* (UX Expert) no FM-1 tip or hint: they name its buttons, not the VIBE's */
         ui.msg_t = 0, ui.force = 1;
