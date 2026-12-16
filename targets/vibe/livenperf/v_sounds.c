@@ -154,6 +154,8 @@ static void vn_knobs(void)                         /* as lnp_cols_snd: SOUND n/1
         param_format(&TP[P_LEVEL], trk[h].p[P_LEVEL], lv, &un);
     else
         str_cpy(lv, "--", sizeof lv);
+    if (h < NTRK && un && *un && str_len(lv) + str_len(un) < sizeof lv)   /* (QA VB-19: dB, as STAGE says it) */
+        str_cpy(lv + str_len(lv), un, sizeof lv - str_len(lv));
     vg_rect(0, 220, 480, 1, VS_SEP);
     vn_knob4(VS_CX[0], lnp_snd_sel >= LNP_SND ? "PRESET" : "SOUND", v, VS_TCOL[0], 1, 0);
     vg_rect(VS_CX[0] + 4, 266, 100, 3, VS_SEP);

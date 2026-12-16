@@ -392,6 +392,8 @@ void vibe_on_init(float sample_rate)
 }
 
 static volatile int v_help;                        /* HOME (the VIBE's): what every control does */
+#define V_HSW_SET(i) (v_help_sw[((unsigned)(i) >> 5) & 3u] |= 1u << ((unsigned)(i) & 31u))
+static uint32_t v_help_sw[4];                       /* (VB-08) the buttons whose release the help swallows */
 static const char *const V_HELP[] = {
     "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "LEVELS (PRESETS) / PAGES (SELECT) / ALGORITHM",
     "K1-K6", "SEL ENV LFO ARP FX SEQ", "BACK", "HOME (held 3 s: SHOW / REH)",
@@ -408,6 +410,19 @@ static void v_event(const vibe_event *e)
     }
     if (v_help && e->type == VIBE_EV_BUTTON && e->down && e->id == VB_RETURN) {
         v_help = 0;
+        V_HSW_SET(VB_RETURN);
+        return;
+    }
+    /* (QA VB-08) the help covers the screen: the controls under it do nothing (the keys and MIDI still play). A
+     * button pressed while it shows has its release swallowed too, one pressed before it gets its release */
+    if (e->type == VIBE_EV_BUTTON && !e->down && (v_help_sw[(e->id >> 5) & 3u] >> (e->id & 31u) & 1u)) {
+        v_help_sw[(e->id >> 5) & 3u] &= ~(1u << (e->id & 31u));
+        return;
+    }
+    if (v_help && (e->type == VIBE_EV_BUTTON || e->type == VIBE_EV_ENCODER || e->type == VIBE_EV_TOUCH ||
+                   e->type == VIBE_EV_STAGE || e->type == VIBE_EV_AREA || e->type == VIBE_EV_PAD)) {
+        if (e->type == VIBE_EV_BUTTON && e->down)
+            V_HSW_SET(e->id);
         return;
     }
 #if V_UI_FLOW
@@ -819,8 +834,34 @@ void vibe_on_draw(uint16_t *fb)
     V_MT_ENTER();
     v_snap();                                     /* (QA L3) */
     v_held_rel();
+    {   /* (QA VB-12) a question armed (SAVE AGAIN: ...) is dropped when the screen changes: its second SAVE would do
+         * something else there. (Core's 1.4.3 does it in the core; this is the same rule, harmless twice) */
+        static uint32_t where;
+        uint32_t w = ui.page | (uint32_t)(lnp_stage != 0) << 8 | (uint32_t)(lnp_show != 0) << 9 |
+                     (uint32_t)(lnp_spk != 0) << 10 | (uint32_t)(ui.home != 0) << 11 | (uint32_t)(ui.menu != 0) << 12;
+        if (w != where) {
+            if (ui.arm) {
+                ui.arm = 0, ui.arm_t = 0;
+                if (ui.msg_t)
+                    ui.msg_t = 0, ui.force = 1;
+            }
+            where = w;
+        }
+    }
     v_pads_leds();
     vs_labels();
+    if (ui.msg_t) {                               /* (QA VB-23) the core's words for the FM-1's keys, the VIBE's */
+        static const char *const FROM[] = {"HOLD 3 S: SHOW", "HOLD SAVE TO SAVE", "DRUM SOUND: SELECT DR",
+                                           "SELECT T1, T2 OR T3"};
+        static const char *const TO[] = {"HOLD BACK 3 S: SHOW", "HOLD DATA TO SAVE", "DRUM SOUND: DATA TO DR",
+                                         "DATA: T1, T2 OR T3"};
+        uint32_t i, n = str_len(ui.msg);
+        if (n > 13u && !memcmp(ui.msg, "BATT ", 5) && str_eq(ui.msg + n - 13u, " HOLD 3S:SHOW"))
+            str_cpy(ui.msg, TO[0], sizeof ui.msg), ui.force = 1;   /* (no battery on a VIBE) */
+        for (i = 0; i < NELEM(FROM); i++)
+            if (str_eq(ui.msg, FROM[i]))
+                str_cpy(ui.msg, TO[i], sizeof ui.msg), ui.force = 1;
+    }
     if (ui.msg_t && !vs_msg_ok())                 /* (UX Expert) no FM-1 tip or hint: they name its buttons, not the VIBE's */
         ui.msg_t = 0, ui.force = 1;
     /* (M5, CI TSan) the native pages draw UNDER the lock: they read the core (song, parts, seq) while the audio writes

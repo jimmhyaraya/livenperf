@@ -372,8 +372,29 @@ static void vu_touch(int x, int y)                 /* a DOWN */
 }
 static int vu_event(const vibe_event *e)           /* SEND TO's KNOB 2 (WHERE), which the core leaves unused (1: taken) */
 {
+    static uint8_t pick_rt;                        /* (VB-20) RETURN's down closed PICK: its release is ours too */
+    if (e->type == VIBE_EV_BUTTON && e->id == VB_RETURN) {
+        if (e->down && vw_pick_on()) {             /* (QA VB-20) RETURN closes PICK (the core would open the SETLIST
+                                                    * under it: the screen and the state apart) */
+            lnp_pick = 0, ui.force = 1, pick_rt = 1;
+            return 1;
+        }
+        if (!e->down && pick_rt)
+            return pick_rt = 0, 1;
+    }
     if (e->type == VIBE_EV_ENCODER && e->id >= VE_1 && e->id <= VE_4 && vu_drum_on())
         return 1;                                  /* (QA VB-04) the DRUM track's notice: its knobs edit nothing unseen */
+    if (vk_user() && vk_on() &&
+        ((e->type == VIBE_EV_BUTTON && ((e->id >= VB_K1 && e->id <= VB_K6) || e->id == VB_MENU || e->id == VB_LEFT ||
+                                        e->id == VB_RIGHT)) ||
+         (e->type == VIBE_EV_ENCODER && (e->id == VE_A || e->id == VE_B)))) {
+        if (e->type == VIBE_EV_BUTTON && e->down)  /* (QA VB-17) a USER name open: nothing else closes it unsaid */
+            ui_message("BACK: LEAVE  DATA: SAVE");
+        return 1;
+    }
+    if (e->type == VIBE_EV_ENCODER && e->id == VE_DATA && (vu_send_on() || vo_on()))
+        return 1;                                  /* (QA VB-15) PUT ON, SEND TO: DATA (the track) would change the
+                                                    * sound being put or sent under the question */
     if (e->type == VIBE_EV_ENCODER && e->id == VE_2 && vu_send_on() && e->value != 0.0f) {
         vu_where(e->value > 0.0f ? 1 : -1);
         return 1;

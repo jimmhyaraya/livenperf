@@ -462,6 +462,10 @@ static void vp_touch(int x, int y)                 /* a DOWN: a tab, or a row (E
 {
     uint32_t k, tx;
     vp_pages();
+    if (y >= 282) {                                /* (QA VB-29) the F row touched: as its key, pressed and let go */
+        vp_key(x / 80, 1), vp_key(x / 80, 0);
+        return;
+    }
     if (y >= 40 && y < 68) {
         for (k = vp_tab0(), tx = 10; k < vp_n; k++) {
             uint32_t tw = (uint32_t)vg_text_width(vp_title(&PAGES[vp_idx[k]]), VG_BOLD) + 20u;
