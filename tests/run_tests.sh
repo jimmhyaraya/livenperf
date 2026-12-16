@@ -66,6 +66,10 @@ for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do
         run "LIVEnPERF 2.0: an SMK-37 controller heard (HELLO, channel 16, the lights / text / state back, gone, TRS) $v" "$OUT/lnp_ctlh_test"
     fi
 done
+for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do
+    $CC -O1 -w $v -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_gloh_test" tests/lnp_gloh_test.c -lm
+    run "LIVEnPERF 2.0: GLO's help in one table (lnp_glo_help): every page drawn as before, a knob's lines, the columns a port reads $v" "$OUT/lnp_gloh_test"
+done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_trs_test" tests/lnp_trs_test.c -lm
 run "LIVEnPERF: TRS MIDI IN against Felucca #264 / #258 / #269 (ring by content, clock under CCs, 20 min drift) and an overrun" "$OUT/lnp_trs_test"
 if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \

@@ -136,6 +136,9 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
 {
     char l[8], v[8], u[8], key[32];
     int32_t x, gw = 52, fx;
+#ifdef LNP_COL_HOOK
+    LNP_COL_HOOK(c, label, val, unit, vc);              /* LIVEnPERF 2.0: a port reads each column (the VIBE's GLO) */
+#endif
     if (icon == ICON_AUTO)
         icon = icon_for_label(label);
     if (FELUCCA_ICONS && text_w(&FONT_S, label) > 54 - LABEL_X)

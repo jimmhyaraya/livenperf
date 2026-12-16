@@ -114,6 +114,14 @@ static const char *lnp_bw(const char *s);
 static const char *lnp_bname(uint32_t b);                       /* a hint's button names, the SMK-37's (0.9) */
 static const char *lnp_drum_hint(const page_t *pg, const char *l1);
 static void lnp_on_graph(uint32_t g);
+/* (2.0, Jim 2026-12-16) GLO's help lines, one table for every board (lnp_rmt.c): line k of graph g's help, NULL after the
+ * last; m (or 0): where the FM-1 draws it (x, y on the graph), its colour (pal[tone]) and the knob it speaks of (0-3;
+ * 0xFF the page). The VIBE's GLO puts a knob's lines under its row; the FM-1 and the SMK-37 draw them all (lnp_glo_draw) */
+typedef struct {
+    uint8_t x, y, tone, knob;
+} lnp_gh_t;
+static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m);
+static void lnp_glo_draw(uint32_t g);
 static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uint32_t *n);
 static int32_t lnp_foot_badge(const track_t *t, char *en);
 static uint32_t lnp_pick_lv(void);
