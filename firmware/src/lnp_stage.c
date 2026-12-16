@@ -1401,6 +1401,8 @@ UI_SMALL static void lnp_mute_tgl(void)                 /* MUTE: the master at 0
 /* the holds of the buttons whose SLOOP layer is off (ui_input.c layers_input, each frame): d down, dt ms since */
 UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used, uint32_t *pressed)
 {
+    if (l == LY_SONG && d && LNP_CH_EXIT())
+        *used = 1;                                       /* (2.0: an SMK-37 controller's HOME + SAVE, leaving CONTROL) */
     if (l == LY_SONG && d && dt >= 1000u && !*used) {     /* SAVE held 1 s: the loaded song saved, its scenes too */
         *used = 1;
         if (lnp_cur == LNP_NONE)

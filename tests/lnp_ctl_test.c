@@ -4,87 +4,7 @@
  * rest of the firmware: what each control sends (vibe/contrato-smk-controlador-core-es.txt), the receiver's SysEx taken
  * (lights, text, state), NO HOST, HELLO every 2 s, HOME + SAVE held 2 s back to SYNTH.
  *   cc -O2 -Wall -Ifirmware/src -o lnp_ctl_test tests/lnp_ctl_test.c && ./lnp_ctl_test */
-#include <stdint.h>
-#include <stdio.h>
-#include <string.h>
-
-#define UI_SMALL
-#define LNP_ELITE 0
-#define SMK_NPAD 16u
-#define SMK_NLED 19u
-#define FM1_NKEY 37u
-#define FM1_NBTN 18u
-#define FM1_NENC 8u
-#define SMK_KEY_F3 5u
-#define SMK_EXT_DAW 0x60u
-enum { SMK_BTN_KNOB_BANK = 0, SMK_BTN_FADER_BANK = 1, SMK_BTN_LEFT = 2, SMK_BTN_RIGHT = 3 };
-enum { FM1_BTN_OCT_DOWN = 4, FM1_BTN_OCT_UP = 5 };
-enum { B_FX, B_SCL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC, B_OCTDN, B_OCTUP, NB };
-#define LNP_PP_DEG(p) ((p) >= 8u ? (p) - 8u : (p) + 8u)
-#define LNP_SMK_PED_TH 300u
-#define LNP_SMK_PED_DEB 25u
-#define C_BLACK 0
-#define C_GRAY 1
-#define C_WHITE 2
-#define C_HI 3
-
-static struct {
-    uint32_t notes, buttons;
-    uint8_t key_vel[FM1_NKEY], fader[4];
-    uint16_t pedal;
-} fm1_in;
-static struct { uint8_t btn[NB], enc[7]; int8_t dir[7]; } panel;
-static struct { int force; } ui;
-typedef struct { int h; } felucca_font_t;
-static const felucca_font_t FONT_S = {16}, FONT_L = {32};
-static uint32_t fm1_ms = 1000, kb_prev, lnp_fsig;
-static volatile uint8_t smk_pad_daw, smk_master_hold, smk_glow, smk_mid, lights_lvl, lnp_smk_stage, lnp_gd_eat;
-static volatile uint16_t smk_pad_pick, smk_pick_hits, lnp_smk_held, lnp_pad_pick;
-static uint8_t smk_master_enc = 0, bend_up = 2, bend_dn = 2, lnp_pp_v[SMK_NPAD], fm1_led[SMK_NLED];
-static int8_t smk_master_dir = 1;
-static int32_t perf_bend, perf_modw, enc_steps[FM1_NENC];
-static uint32_t pad_rgb[SMK_NPAD];
-static char screen[8][32];
-static int touched, said;
-
-static volatile uint8_t lnp_ctl, lnp_ctl_want;
-static volatile int8_t lnp_ctl_oct;
-
-static int32_t clamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
-static void str_cpy(char *d, const char *s, unsigned max) { snprintf(d, max, "%s", s); }
-static uint32_t str_len(const char *s) { return (uint32_t)strlen(s); }
-static void fmt_int(char *b, int32_t v) { sprintf(b, "%d", (int)v); }
-static void fm1_irq_off(void) {}
-static void fm1_irq_on(void) {}
-static void lcd_fill(int x, int y, int w, int h, int c) { (void)x, (void)y, (void)w, (void)h, (void)c; }
-static void lnp_set_touch(void) { touched++; }
-static void ui_message(const char *s) { (void)s, said++; }
-static void lnp_smk_ppoll(void) {}
-static void padled_set(uint32_t p, uint8_t r, uint8_t g, uint8_t b) { pad_rgb[p] = (uint32_t)r << 16 | (uint32_t)g << 8 | b; }
-static void draw_text_box(uint32_t x, uint32_t y, uint32_t w, const felucca_font_t *f, const char *s, uint16_t c, int a)
-{
-    (void)x, (void)w, (void)f, (void)c, (void)a;
-    if (y / 30u < 8u)
-        str_cpy(screen[y / 30u], s, sizeof screen[0]);
-}
-static int32_t fm1_enc_take(uint32_t e) { int32_t s = enc_steps[e]; enc_steps[e] = 0; return s; }
-
-/* what went out: the audio side's (midi_out_note) and the UI's (lnp_ui_midi), as MIDI bytes */
-static uint8_t out[4096];
-static uint32_t nout;
-static void put3(uint32_t a, uint32_t b, uint32_t c, uint32_t n) { out[nout++] = (uint8_t)a; if (n > 1) out[nout++] = (uint8_t)b; if (n > 2) out[nout++] = (uint8_t)c; }
-static void midi_out_note(uint32_t ch, uint32_t note, uint32_t vel) { put3((vel ? 0x90u : 0x80u) | ch, note, vel, 3); }
-static void lnp_ui_midi(uint32_t pkt)
-{
-    uint32_t cin = pkt & 15u, n = cin == 4u || cin == 7u ? 3u : cin == 6u ? 2u : cin == 5u ? 1u : cin == 12u || cin == 13u ? 2u : 3u;
-    put3(pkt >> 8 & 255u, pkt >> 16 & 255u, pkt >> 24 & 255u, n);
-}
-static int32_t extq[64];
-static uint32_t extw, extr;
-static int32_t smk_extkey_take(void) { return extr < extw ? extq[extr++] : -1; }
-static int lnp_ctlh_frame(const uint8_t *p, uint32_t n) { (void)p; (void)n; return 1; }   /* (SYNTH: the receiver's, lnp_ctlh_test) */
-
-#include "lnp_ctl.c"
+#include "lnp_ctl_stub.h"
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -114,8 +34,11 @@ int main(void)
     CHECK(lnp_ctl_frame((const uint8_t[]){0x7D, 0x4C, 0x50, 7, 1}, 5) == 1, "ours in SYNTH");
     CHECK(lnp_ctl_frame((const uint8_t[]){0x7D, 0x46, 0x4C, 1}, 4) == 0, "the editor's taken");
 
+    song.playing = 1, trk[0].sounding = trk[3].sounding = 1;
     lnp_ctl_set(1);
     CHECK(lnp_ctl && smk_pad_daw && smk_master_hold, "CONTROL on");
+    CHECK(!trk[0].sounding && !trk[3].sounding && transport_req == 2u && latch_offs == 1,
+          "CONTROL on: what sounded here ended, the transport stopped, LATCH off (Auditor M2)");
     CHECK(SENT(0xF0, 0x7D, 0x4C, 0x50, 0x07, 0x01, 0x01, 0xF7), "HELLO at once");
     nout = 0;
 
@@ -228,13 +151,22 @@ int main(void)
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 5, 1, 'A', 1, 'B'}, 8);
     CHECK(!strcmp(lnp_ctl_txt[1], "A"), "text stops at a control byte");
 
-    /* HOME + SAVE 2 s: SYNTH, kept */
+    /* HOME + SAVE 2 s: SYNTH, kept; what it held let go at the receiver (Auditor M2) */
+    fm1_in.key_vel[SMK_KEY_F3] = 90, fm1_in.notes = 1, lnp_ctl_keys();
+    extq[extw++] = (int32_t)(SMK_EXT_DAW + 8u) << 8 | 100;
+    lnp_ctl_keys();
+    fm1_in.pedal = 900, fm1_ms += 30, lnp_ctl_poll();
+    nout = 0;
     lnp_ctl_want = 1, touched = 0;
     fm1_in.buttons = 1u << panel.btn[B_HOME] | 1u << panel.btn[B_SAVE], lnp_ctl_input();
     fm1_ms += 1000, lnp_ctl_input();
     CHECK(lnp_ctl, "1 s: still CONTROL");
     fm1_ms += 1100, lnp_ctl_input();
     CHECK(!lnp_ctl && !lnp_ctl_want && touched && !smk_pad_daw && !smk_master_hold && lnp_gd_eat, "SYNTH after 2 s");
+    CHECK(SENT(0x80, 53, 0) && SENT(0x8F, 36, 0), "SYNTH: the key and the pad it held, their note-offs");
+    CHECK(SENT(0xBF, 23, 0), "SYNTH: the pedal up");
+    CHECK(SENT(0xBF, 102 + B_HOME, 0) && SENT(0xBF, 102 + B_SAVE, 0), "SYNTH: HOME and SAVE up at the receiver");
+    CHECK(SENT(0xE0, 0x00, 0x40) && SENT(0xB0, 1, 0), "SYNTH: the wheels back");
     CHECK(lnp_ctl_keys() == 0, "keys back to the synth");
 
     printf(fails ? "lnp_ctl: %d failures\n" : "lnp_ctl: ok\n", fails);

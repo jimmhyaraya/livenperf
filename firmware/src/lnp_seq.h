@@ -209,6 +209,10 @@ static void lnp_on_ui_req(void);
  * as the white keys here with the keys' own (keyboard_block), its SysEx (editor.c ed_service), the lights (lnp_on_leds) */
 static volatile uint32_t lnp_ctlh_kb;
 static volatile uint8_t lnp_ctlh_on;                 /* (hosted now: lnp_ctlh_input's) */
+static volatile uint16_t lnp_ctlh_bt, lnp_ctlh_pd;    /* its buttons (B_* order) and pads (number) held: let go when it
+                                                       * goes (Auditor M1) */
+#define LNP_CH_EXIT() (lnp_ctlh_on && (lnp_ctlh_bt & (1u << B_HOME | 1u << B_SAVE)) == (1u << B_HOME | 1u << B_SAVE))
+                                                      /* its HOME + SAVE: held 2 s there, back to SYNTH; no SAVE here */
 #define LNP_CH_CH 15u                                 /* (channel 16) */
 #define LNP_CH_REL(v) ((v) < 64u ? (int32_t)(v) : (int32_t)(v) - 128)
 static const uint8_t LNP_CH_WHITE[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};   /* F3.. (FM-1 keys) */
