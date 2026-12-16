@@ -184,7 +184,7 @@ int main(int argc, char **argv)
                    20 * log10(rms(0, nbuf) / 32768.0 + 1e-12));
         }
     }
-    /* 1. each combination (INIT with SRC and RESO set), its phrase as a WAV, level and release */
+    /* 1. each combination (INIT with SRC and BODY set), its phrase as a WAV, level and release */
     for (s = 0; s < CS_COUNT; s++)
         for (b = 0; b < CR_COUNT; b++) {
             FILE *w = 0;

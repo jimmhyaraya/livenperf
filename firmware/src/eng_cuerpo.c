@@ -14,7 +14,7 @@
  *         BOW, BLOW and BUZZ sound while the key is held: the pressure follows the velocity and, on the SMK, the pad's
  *         pressure (TOUCH); under them the body's Q is held down (the bow, the lips on it), so it speaks at once, and
  *         when they let go it rings on with DAMP
- *   RESO  STRNG   harmonic partials; SIZE the stiffness (0 harmonic .. 127 a stiff steel string). Plucked or struck:
+ *   BODY  STRNG   harmonic partials; SIZE the stiffness (0 harmonic .. 127 a stiff steel string). Plucked or struck:
  *                 PHYS's string (POS: a comb on the burst); bowed, blown or buzzed: the modal bank, sin(pi n pos)
  *         PLATE   inharmonic partials: SIZE goes wood bar (0) .. metal plate (64) .. bell (127), the losses with it
  *         TUBE    a pipe: SIZE opens it, closed (odd partials: a clarinet's) .. open (all: a flute's)
@@ -25,7 +25,7 @@
  *   TOUCH PLUCK, STRKE: how much the velocity changes the tone; BOW, BLOW, BUZZ: how much of the pressure is the
  *         pad's (0: the velocity alone holds the note, as on the FM-1, which has no key pressure; 127: only the pad's)
  *   AIR   the noise of the pick / mallet, or the rosin, the breath
- * (The parameter is RESO, not BODY: PHYS's first page is titled BODY.) Polyphony 3 (CB_POLY), as PHYS. State: the
+ * (On the device the engine is REZO (Jim, 2026-12-16) and this parameter BODY.) Polyphony 3 (CB_POLY), as PHYS. State: the
  * part's engine arena (engines.c eng_arena_of): each voice's exciter, pressure and either the modes or the string. */
 #ifndef CB_POLY
 #define CB_POLY 3u
@@ -232,7 +232,7 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         return;
     if (n > 32u)
         n = 32u;
-    if (V->kind != (kar ? 2u : 1u))                     /* first block, or RESO / SRC changed under the note */
+    if (V->kind != (kar ? 2u : 1u))                     /* first block, or BODY / SRC changed under the note */
         cuerpo_kind(V, kar ? 2u : 1u);
     if (!held)                                          /* TOUCH: a hard note brighter, a soft one darker */
         brit = clamp(brit + (touch * (v->vel - 80) * 8), 0, 65536);
@@ -409,7 +409,7 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
 }
 
 static const preset_t CUERPO_PRESETS[] = {
-    /* name, {SRC, RESO, SIZE, DAMP, BRIT, POS, TOUCH, AIR}, {A D S R}, fenv, mono. The held sources (BOW, BLOW, BUZZ)
+    /* name, {SRC, BODY, SIZE, DAMP, BRIT, POS, TOUCH, AIR}, {A D S R}, fenv, mono. The held sources (BOW, BLOW, BUZZ)
      * keep TOUCH low: on the FM-1 the velocity alone holds them */
     {"SHORT HARP", {CS_PLUCK, CR_STRING, 8, 88, 70, 30, 60, 10}, {0, 100, 127, 60}, 0, 0, FX(0, 15, 20, 45)},
     {"PSALTERY", {CS_STRIKE, CR_STRING, 30, 100, 80, 20, 60, 20}, {0, 100, 127, 70}, 0, 0, FX(0, 15, 20, 50)},
@@ -430,11 +430,11 @@ static const preset_t CUERPO_PRESETS[] = {
 };
 
 static const engine_t ENG_CUERPO = {
-    .name = "BODY",
-    .page_title = {"RESO", "TOUCH"},
+    .name = "REZO",
+    .page_title = {"BODY", "TOUCH"},
     .edit = {
         {"SRC", F_ENUM, 0, CS_COUNT - 1, 0, (const char *const[]){"PLUCK", "STRKE", "BOW", "BLOW", "BUZZ"}, 0},
-        {"RESO", F_ENUM, 0, CR_COUNT - 1, 0, (const char *const[]){"STRNG", "PLATE", "TUBE", "BOX"}, 0},
+        {"BODY", F_ENUM, 0, CR_COUNT - 1, 0, (const char *const[]){"STRNG", "PLATE", "TUBE", "BOX"}, 0},
         {"SIZE", F_PCT, 0, 127, 0, 0, 0},
         {"DAMP", F_PCT, 0, 127, 80, 0, 0},
         {"BRIT", F_PCT, 0, 127, 70, 0, 0},
