@@ -290,7 +290,8 @@ static const lnp_csong_t *lnp_bank_xip[LNP_BANKS];
 typedef struct {
     uint8_t used, len;                           /* LNP_PAT_USED; events */
     char name[8];                                /* (later: a name of its own; "" shows P01..) */
-    uint8_t rsv[6];
+    uint8_t next;                                /* (2.0) the pattern after it (1 + slot, 0: none; else read as 0) */
+    uint8_t rsv[5];
     uint8_t ev[ARP_PATN];                        /* as arp_pat (lnp_seq.h) */
 } lnp_patrec_t;
 /* (0.9, Jim 2026-12-08) the user grooves of up to 64 steps and the 16 sounds, kept beside the patterns: each groove
@@ -312,6 +313,9 @@ typedef struct {
 } lnp_pbank_t;
 _Static_assert(DRUM_LANES == 16 && NSTEP == 64, "a user groove's row: 16 lanes, 64 steps");
 _Static_assert(sizeof(lnp_pbank_t) <= ST_PAYLOAD_MAX, "the pattern bank: one storage object");
+_Static_assert(LNP_PCH == LNP_NPAT && LNP_NPAT <= 32u && __builtin_offsetof(lnp_patrec_t, next) == 10u && sizeof(lnp_patrec_t) == 80u &&
+               __builtin_offsetof(lnp_patrec_t, ev) == 16u && LNP_PAT_USED == 0x50u,
+               "the bank's NEXT: byte 10 of each 80 (the editor's)");
 static const lnp_pbank_t *lnp_pbank_xip;
 static const lnp_setobj_t *lnp_setobj_xip;      /* the setlist object in flash (with the scenes), 0: none / old */
 static uint32_t lnp_setobj_len;                  /* its length: sizeof, or LNP_SETOBJ_V1 (no user grooves yet) */
@@ -490,6 +494,8 @@ UI_SMALL static void lnp_pbank_find(void)
 #endif
     lnp_pbank_xip = p && len == sizeof(lnp_pbank_t) ? (const lnp_pbank_t *)p : 0;
     lnp_gen++;
+    lnp_pbank_raw = lnp_pbank_xip ? (const uint8_t *)lnp_pbank_xip->p : 0;
+    lnp_pbgen++;
 }
 UI_SMALL static const lnp_patrec_t *lnp_patrec(uint32_t slot)   /* slot's pattern, 0: none */
 {

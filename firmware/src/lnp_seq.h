@@ -60,6 +60,18 @@ static volatile uint8_t arp_prec, arp_pgen;
 static inline uint32_t pat_dur(uint32_t b);
 static uint32_t arp_psteps(uint32_t ti);
 static int arp_pat_ev(uint32_t kind);
+/* (2.0, editor's request) a bank pattern's NEXT (lnp_patrec_t next, 1 + slot, 0: none): at its end PAT plays that one,
+ * then its next, back to the head at the chain's end. Only the head is the track's own (arp_pat, saved with the
+ * sound); the rest read from the bank. Each pattern once (a loop ends it), LNP_PCH at most; ties cut at the border */
+#define LNP_PCH 24u
+static volatile uint8_t lnp_pbgen;       /* (the bank read again: lnp_pbank_find) */
+static struct {
+    uint8_t ok, gen, pg, pref, n, slot[LNP_PCH], st[LNP_PCH];
+    uint16_t head, tot;
+} lnp_pchn[NPART];
+static const uint8_t *volatile lnp_pbank_raw;   /* (the bank's patterns, 80 B each: used 0, len 1, next 10, ev 16;
+                                                  * lnp_song.c lnp_pbank_find, 0: none) */
+static uint32_t lnp_pch_tot(uint32_t ti);
 
 /* (phase 4): the Show channel (GLO > MIDI 4 > SHOW CH, kept with the setlist): Program Change n the set's song n + 1
  * (PC: OFF leaves Program Change to the tracks); the CCs and NOTEs mapped on GLO > MIDI 5 (phase 8; by default
