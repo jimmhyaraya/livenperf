@@ -3,8 +3,9 @@ LIVEnPERF OS for the Orange Pi Zero 2W (Buildroot)
 
 This is a Buildroot external tree. It builds a microSD image that boots straight into lnp-host
 (targets/linux/LNP-HOST.txt), which runs LIVEnPERF without the VIBE host. It uses only public sources: Buildroot
-2026.11, the board's mainline support (Linux 6.12.3, U-Boot 2024.10 and TF-A v2.11, the same versions and patches as
-Buildroot's own orangepi_zero2w_defconfig), and this repository.
+2026.11, the board's mainline support (Linux 6.12.3 and TF-A v2.11 as in Buildroot's own orangepi_zero2w_defconfig;
+U-Boot is Buildroot's default 2026.10, because the binman of 2024.10 needs Python's pkg_resources, which current
+setuptools no longer ships), and this repository.
 
 STATUS: built by CI, never booted. No hardware has run it yet.
 
