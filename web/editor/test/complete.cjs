@@ -36,8 +36,8 @@ function smf(ppq, notes) {                                   // one track: [tick
   t(await p.evaluate(() => globalThis.__lnpDemo.g[13]) === 2, "Device: SYNC TRS goes to the unit at once (SET scope 1)");
   await f("TIME").selectOption("6"); await p.waitForTimeout(400);
   t(await p.evaluate(() => globalThis.__lnpDemo.g[4]) === 6, "Device: FX > DLY TIME 1/8D at once");
-  await f("LIGHTS").selectOption("3"); await p.locator("section", { hasText: "Lights and audio" }).locator("button", { hasText: "Apply" }).click(); await p.waitForTimeout(800);
-  t(await p.evaluate(() => { const o = globalThis.__lnpDemo.objs.get(1); return new DataView(o.buffer, o.byteOffset).getUint32(84, true) & 15; }) === 3, "Device: LIGHTS HIGH written in object 1 (Apply)");
+  await f("LIGHTS").selectOption("3"); await p.waitForTimeout(800);
+  t(await p.evaluate(() => { const o = globalThis.__lnpDemo.objs.get(1); return new DataView(o.buffer, o.byteOffset).getUint32(84, true) & 15; }) === 3, "Device: LIGHTS HIGH written in object 1 at once (Elite B13)");
   const vel = p.locator("section", { hasText: "GLO > VELO" });
   await vel.locator("tbody tr").first().locator("select").selectOption("4"); await vel.locator("button", { hasText: "Apply" }).click(); await p.waitForTimeout(800);
   t(await p.evaluate(() => globalThis.__lnpDemo.objs.get(97)[2]) === 4, "Device: VELO first engine FIXED written (object 97)");
