@@ -10,7 +10,9 @@ SDK="${VIBE_SDK:?set VIBE_SDK to a checkout of github.com/Vibe-FM-SDK/vibe-fm-sd
 ZIG="${ZIG:-zig}"
 [ -f build/gen/felucca_tables.h ] || { echo "vibe: run the generators first (build/gen)"; exit 1; }
 DIR=targets/vibe/livenperf; T=build/vibe/obj; OUT=build/vibe
-rm -rf "$T"; mkdir -p "$T"
+rm -rf "$T" build/vibe/zig-cache; mkdir -p "$T"
+# (zig's cache does not record __has_include: a port's new v_io.c / v_media.c came out missing. A fresh cache each time.)
+export ZIG_LOCAL_CACHE_DIR="$PWD/build/vibe/zig-cache" ZIG_GLOBAL_CACHE_DIR="$PWD/build/vibe/zig-cache"
 CF="-target wasm32-freestanding -O2 -ffast-math -fno-builtin-memset -matomics -mbulk-memory -I$SDK/sdk/include -I$SDK/sdk/src"
 "$ZIG" cc $CF -w -I$DIR/freestanding -Ibuild/gen -Ifirmware/src -Ifirmware/hal -c -o "$T/livenperf.o" "$DIR/livenperf.c"
 "$ZIG" cc $CF -w -c -o "$T/vibe_sdk.o" "$SDK/sdk/src/vibe_sdk.c"

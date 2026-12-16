@@ -4,11 +4,13 @@
  * knobs as the unit's; a touch on a row picks it as KNOB 1 does. Read from the core (lnp_set, lnp_name, lnp_song_col,
  * lnp_in_set, lnp_at); nothing of it changed. */
 
+static void vg_rows(void), vg_knobs(void);
 static int vl_on(void)
 {
     const page_t *pg = cur_page();
     return !lnp_stage && !(lnp_gd && !lnp_show) && !ui.home && !ui.menu && pg->fam == FAM_SAVE && !lnp_spk &&
-           (pg->graph == GR_LSET || pg->graph == GR_LLIB || pg->graph == GR_LSONG);
+           (pg->graph == GR_LSET || pg->graph == GR_LLIB || pg->graph == GR_LSONG ||
+            ((pg->graph == GR_LSCN2 || pg->graph == GR_LSCNL) && vg_col[0].ok));   /* (PART DRUMS, PART LINK: rows) */
 }
 static const vs_key VL_K[6] = {{"GLO", 0, VA_GLO}, {0, 0, VA_NONE}, {0, 0, VA_NONE},
                                {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
@@ -46,7 +48,7 @@ static void vl_head(void)
     else
         vg_rect(40, 11, 14, 14, VS_HI);
     w = vg_text(lnp_show ? "SHOW" : "REH", 64, 10, VG_BOLD, lnp_show ? VS_RE : VS_AM, VG_LEFT);
-    if (pg->graph == GR_LSONG) {
+    if (pg->graph == GR_LSONG || pg->graph == GR_LSCN2 || pg->graph == GR_LSCNL) {
         str_cpy(b, "SONG ", sizeof b);
         if (at >= 0) {
             fmt_int(b + 5, at + 1);
@@ -245,8 +247,10 @@ static void vl_draw(void)
         vl_set_draw();
     else if (g == GR_LLIB)
         vl_lib_draw();
-    else
+    else if (g == GR_LSONG)
         vl_song_draw();
+    else
+        vg_rows(), vg_knobs();                     /* PART DRUMS, PART LINK: a row a knob, the core's values */
     vn_keys_draw(vl_keys(), sub, 0u);
     vn_msg();
 }

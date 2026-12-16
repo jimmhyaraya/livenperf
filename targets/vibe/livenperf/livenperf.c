@@ -26,9 +26,11 @@
 #define LNP_FADERS 1              /* (2.0) a device's faders: GLO > FADERS */
 #define LNP_GH_ALL 1              /* (2.0) a help line for every GLO knob (lnp_glo_help): the VIBE draws one under each row */
 #define LNP_NO_BATT 1             /* (2.0) no battery nor USB in the FM-1 picture's header: not a VIBE's (UX Expert) */
-static void v_col_hook(unsigned int c, const char *lb, const char *val, const char *un);   /* (v_glo.c) */
-#define LNP_COL_HOOK(c, lb, val, un, vc) v_col_hook((c), (lb), (val), (un))   /* (the core's columns, for GLO) */
+static void v_col_hook(unsigned int c, const char *lb, const char *val, const char *un, unsigned int vc);   /* (v_glo.c) */
+#define LNP_COL_HOOK(c, lb, val, un, vc) v_col_hook((c), (lb), (val), (un), (vc))   /* (the core's columns, for GLO) */
 #define LNP_BOARD_ID 2            /* INFO's board byte: the editor reads BK_GET in 192 B pieces (frames <= 256 B) */
+#define RING_PUBLISH() __atomic_thread_fence(__ATOMIC_RELEASE)   /* (A3) the two flows may run on two cores (Orange Pi) */
+#define LNP_VIEW 1                      /* (2.0-A A5) the page model, lnp_view (firmware/src/lnp_view.h) */
 #define LNP_GD_FM1 0                    /* (the FM-1's welcome GUIDE names FM-1 buttons: not on VIBE) */
 #include "../../host/lnp_host.c"
 #include "vibe.h"
@@ -286,9 +288,10 @@ static volatile int v_help;                        /* HOME (the VIBE's): what ev
 static const char *const V_HELP[] = {
     "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "LEVELS (PRESETS) / PAGES (SELECT) / ALGORITHM",
     "K1-K6", "SEL ENV LFO ARP FX SEQ", "BACK", "HOME (held 3 s: SHOW / REH)",
-    "DATA PUSH", "SAVE (held: store the song)", "PLAY  STOP  REC  OCT", "PLAY  STOP  REC(TAP)  OCT", "F1-F6", "the row on screen",
+    "DATA PUSH", "SAVE (held: store the song)", "ENTER held", "FOCUS: DATA walks, ENTER presses", "PLAY  STOP  REC  OCT", "PLAY  STOP  REC(TAP)  OCT", "F1-F6", "the row on screen",
     "TOUCH", "rows, tabs, a track; the pick: up a level; SAVE's value: SAVE"};
 static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
+static int vu_event(const vibe_event *e);          /* (Port A, v_user.c) */
 static void v_event(const vibe_event *e)
 {
     if (e->type == VIBE_EV_BUTTON && e->id == VB_HOME) {
@@ -322,6 +325,8 @@ static void v_event(const vibe_event *e)
     }
     if (vg_event(e))
         return;                                   /* (GLO's INDEX: KNOB 1, DATA, Back) */
+    if (vu_event(e))
+        return;                                   /* (Port A) SEND TO's KNOB 2, WHERE */
     if (e->type == VIBE_EV_BUTTON && vs_fkey(e))
         return;
     if (e->type == VIBE_EV_BUTTON && (e->id == VB_MENU || e->id == VB_LEFT || e->id == VB_RIGHT)) {
@@ -509,6 +514,18 @@ static uint32_t v_held;                           /* PUNCH / DROP latched by a t
 #include "v_name.c"                               /* (2.0-B) NAME with a touch keyboard */
 #include "v_song.c"                               /* (2.0-B) SETLIST, SONGS, SONG */
 #include "v_glo.c"                                /* (2.0-B) GLO */
+#include "v_drum.c"                               /* (2.0-B) the drums, the grooves */
+#include "v_show.c"                               /* (Port A) SHOW's PICK and SETLIST, NOT SAVED */
+#include "v_user.c"                               /* (Port A) USER's NEW SOUND and SEND TO; the DRUM track on a sound page */
+/* the parallel ports (vibe/plan-ports-paralelo-es.txt): each brings its own file; until it is there, nothing */
+#if __has_include("v_io.c")
+#define V_HAS_IO 1
+#include "v_io.c"                                 /* (Port B) FOCUS, rings, button lights: v_io_frame(), v_io_event(e) */
+#endif
+#if __has_include("v_media.c")
+#define V_HAS_MEDIA 1
+#include "v_media.c"                              /* (Port C) the VIBE's media: v_media_poll() each frame, v_media_event(e) */
+#endif
 static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts that take mouse clicks send DOWN only at
                                                    * the release, so nothing here waits for a finger held */
 {
@@ -566,6 +583,14 @@ static void v_column(void)
 
 void vibe_on_event(const vibe_event *e)
 {
+#if V_HAS_IO
+    if (v_io_event(e))                            /* (Port B) 1 = taken (FOCUS' DATA / ENTER) */
+        return;
+#endif
+#if V_HAS_MEDIA
+    if (v_media_event(e))                         /* (Port C) 1 = taken (VIBE_EV_MEDIA, its own page's keys) */
+        return;
+#endif
     v_event(e);
     v_loop();
 }
@@ -586,6 +611,11 @@ static void v_pads_leds(void)                     /* (2.0) the pads' colours (ln
     }
     once = 1;
 }
+/* tests (the screen census, Port A): which drawing the last frame used, 0 = the FM-1's picture; and the page's
+ * index in PAGES[] (ui.page) */
+static uint8_t v_view;
+__attribute__((export_name("lnp_vibe_view"))) uint32_t lnp_vibe_view(void) { return v_view | (uint32_t)ui.page << 8; }
+
 void vibe_on_draw(uint16_t *fb)
 {
     uint32_t w;
@@ -605,25 +635,37 @@ void vibe_on_draw(uint16_t *fb)
     if (ui.msg_t && !vs_msg_ok())                 /* (UX Expert) no FM-1 tip or hint: they name its buttons, not the VIBE's */
         ui.msg_t = 0, ui.force = 1;
     if (vs_on()) {
-        vs_draw();                                /* (2.0-B) the native STAGE / SHOW */
+        vs_draw(), v_view = 1;                    /* (2.0-B) the native STAGE / SHOW */
     } else if (vs_brw_on()) {
-        vs_brw_draw();                            /* (2.0-B) the native BROWSE */
+        vs_brw_draw(), v_view = 2;                /* (2.0-B) the native BROWSE */
     } else if (vp_on()) {
-        vp_draw();                                /* (2.0-B) the native sound pages */
+        vp_draw(), v_view = 3;                    /* (2.0-B) the native sound pages */
     } else if (vg_on()) {
-        vg_draw();                                /* (2.0-B) GLO */
+        vg_draw(), v_view = 4;                    /* (2.0-B) GLO */
+    } else if (vd_on() || vr_on()) {
+        vd_draw(), v_view = 5;                    /* (2.0-B) the drums' GRID, KIT, SOUND; GROOVES */
     } else if (vl_on()) {
-        vl_draw();                                /* (2.0-B) SETLIST, SONGS, SONG */
+        vl_draw(), v_view = 6;                    /* (2.0-B) SETLIST, SONGS, SONG */
     } else if (vk_on()) {
-        vk_draw();                                /* (2.0-B) NAME, the touch keyboard */
+        vk_draw(), v_view = 7;                    /* (2.0-B) NAME, the touch keyboard */
     } else if (vo_on()) {
-        vo_draw();                                /* (2.0-B) the native PUT ON */
+        vo_draw(), v_view = 8;                    /* (2.0-B) the native PUT ON */
     } else if (vn_on()) {
-        vn_draw();                                /* (2.0-B) the native SOUNDS */
+        vn_draw(), v_view = 9;                    /* (2.0-B) the native SOUNDS */
+    } else if (vw_on()) {
+        vw_draw(), v_view = 10;                   /* (Port A) PICK, SETLIST in SHOW, NOT SAVED */
+    } else if (vu_on()) {
+        vu_draw(), v_view = 11;                   /* (Port A) NEW SOUND, SEND TO, the DRUM track on a sound page */
     } else {
-        v_blit_scaled(fb);
+        v_blit_scaled(fb), v_view = 0;
         v_column();
     }
+#if V_HAS_MEDIA
+    v_media_poll();                               /* (Port C) reads ahead / writes, never from the audio */
+#endif
+#if V_HAS_IO
+    v_io_frame();                                 /* (Port B, v_io.c) FOCUS, rings, button lights: over every page */
+#endif
     /* the flash: a store write a moment after the last change, never from the audio */
     w = web_flash_writes_count();
     if (w != v_flash_writes) {
