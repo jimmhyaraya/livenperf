@@ -12,9 +12,9 @@
 //   1.4: 42 x 90 B (UP3, 3784 B): a file of either layout is written in the unit's, slot k as slot k
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs } from "./format.js?v=c40a0f65";
-import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=c40a0f65";
-import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=c40a0f65";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs } from "./format.js?v=47747b0b";
+import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=47747b0b";
+import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=47747b0b";
 
 export const FORMAT = "livenperf-backup", VERSION = 2;
 const SONGS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);   // (41..49: S01-S27; App Developer)
@@ -78,6 +78,9 @@ export function summary(m) {
 // (a set that points to songs not written).
 // opt.slots: the sample slots this unit has (the SMK-37: 1; Jim 2026-12-10, an FM-1 backup on an Elite stopped at USR2):
 // a slot it lacks is skipped ("noSlot"), never sent. A sample the unit does not answer for is reported and the rest goes on.
+// (Core, 1.4.2) the settings of an FM-1 on 1.4.2 or later: its panel says "PAN6" (SELECT / PRESETS swapped), which a 1.4.1
+// FM-1 refuses whole (rc 2); not a failure: "settingsNewer" (update the unit first). The other way round the unit converts it
+const panelNewer = (d) => d && d.length >= 20 && (d[16] | (d[17] << 8) | (d[18] << 16) | (d[19] << 24)) >>> 0 === 0x50414e36;
 export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
   let want = new Map(m);
   const newer = [];
@@ -122,6 +125,7 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
       if (isSample(id) && !(e instanceof DeviceError) && /no answer/.test(e.message)) { out.failed.push({ id, why: "noAnswer" }); continue; }
       if (e.key === "playing" || e.key === "showMode" || e.key === "busyNow" || !(e instanceof DeviceError)) { e.result = out; e.at = id; throw e; }
       if (e.key === "firmwareOld") out.skipped.push({ id, why: "notHere" });
+      else if (e.key === "invalid" && id === 1 && panelNewer(d)) out.skipped.push({ id, why: "settingsNewer" });
       else out.failed.push({ id, why: e.key === "invalid" ? "refused" : "write" });
     }
   }

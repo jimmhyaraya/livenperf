@@ -127,7 +127,7 @@ export const parse = {
     const r = new Reader(a);
     const o = { version: r.s(), nengines: r.b(), pcount: r.b(), gcount: r.b(), nstep: r.b(), pe0: r.b() };
     o.engines = Array.from({ length: o.nengines }, () => r.s());
-    for (const k of ["ntrk", "proto", "lnp", "songVer", "setVer", "board"]) o[k] = r.more ? r.b() : 0;   // (board: 0 FM-1, 1 SMK-37)
+    for (const k of ["ntrk", "proto", "lnp", "songVer", "setVer", "board"]) o[k] = r.more ? r.b() : 0;   // (board: 0 FM-1, 1 SMK-37, 2 VIBE)
     return o;
   },
   [CMD.BK_LIST](a) {
@@ -218,6 +218,7 @@ export class DeviceError extends Error { constructor(key, detail) { super(detail
 export async function readInfo(rq) {
   const info = parse[CMD.INFO](await rq(req.info(), { timeout: 800, retries: 2 }));
   if (info.lnp !== LNP_PROTO) throw new DeviceError(info.lnp > LNP_PROTO ? "editorOld" : "firmwareOld", `lnp_proto ${info.lnp}`);
+  getStep = info.board === 2 ? 192 : 256;
   return info;
 }
 export async function bkList(rq) {
@@ -225,10 +226,14 @@ export async function bkList(rq) {
   if (L.rc) throw new DeviceError(L.rc === 4 ? "noFlash" : "read", `LIST rc ${L.rc}`);
   return L.items;
 }
+// (VIBE, Port Developer e17d387) the host sends no SysEx frame over 256 B, and BK_GET's 256 data bytes come in ~300:
+// on a unit whose INFO says board 2 (LIVEnPERF on VIBE) the reads go in 192-byte pieces (~230 B a frame)
+let getStep = 256;
+export const readStep = () => getStep;
 export async function bkRead(rq, it, progress = () => {}) {
   const data = new Uint8Array(it.len);
-  for (let off = 0; off < it.len; off += 256) {
-    const n = Math.min(256, it.len - off);
+  for (let off = 0; off < it.len; off += getStep) {
+    const n = Math.min(getStep, it.len - off);
     const g = parse[CMD.BK_GET](await rq(req.bkGet(it.id, off, n), { timeout: 1500, retries: 2 }));
     if (g.rc) throw new DeviceError(g.rc === 5 ? "stale" : "read", `GET ${it.id}+${off} rc ${g.rc}`);
     if (g.data.length !== n) throw new DeviceError("read", `GET ${it.id}+${off}: ${g.data.length} bytes`);
