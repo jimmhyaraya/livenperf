@@ -49,14 +49,14 @@ static void vu_band(const char *t)                 /* the line under the header:
     vg_rect(0, 68, 480, 1, VS_SEP);
 }
 
-static void vu_msg(const char *ask)             /* (UX Expert: one place for a message, 198-218 over the values; one at a
-                                                * time, the question of the screen first) */
+static void vu_msg(const char *ask)             /* (UX Expert: one place for a message in the whole VIBE, 263 over the
+                                                * F row; one at a time, the question of the screen first) */
 {
     const char *m = ask && *ask ? ask : ui.msg_t && vs_msg_ok() ? ui.msg : 0;
     if (!m)
         return;
-    vg_rect(0, 198, 480, 20, 0xFFFFFF);
-    vg_text(m, 240, 200, VG_BOLD, 0x000000, VG_CENTER);
+    vg_rect(0, 263, 480, 17, 0xFFFFFF);
+    vg_text(m, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
 }
 
 /* ---- NEW SOUND: the engines as cells (the ones shown on the unit), KNOB 1 ENGINE, SAVE NEW ---- */
