@@ -2492,7 +2492,7 @@ static void ext_keys_block(void)
 
 static void keyboard_block(void)
 {
-    uint32_t cur = fm1_in.notes, ch = cur ^ kb_prev, k, r;
+    uint32_t cur = fm1_in.notes | lnp_ctlh_kb, ch = cur ^ kb_prev, k, r;   /* (LIVEnPERF 2.0: | an SMK-37 controller's pads) */
     LNP_T_BLK();                                      /* (LIVEnPERF, the hardware tests' build: KEY / SOUND marks) */
 #if BOARD_SMK37
     if (lnp_ctl_keys())                               /* (LIVEnPERF 2.0: the SMK-37 as a controller, lnp_ctl.c) */

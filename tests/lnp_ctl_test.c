@@ -82,6 +82,7 @@ static void lnp_ui_midi(uint32_t pkt)
 static int32_t extq[64];
 static uint32_t extw, extr;
 static int32_t smk_extkey_take(void) { return extr < extw ? extq[extr++] : -1; }
+static int lnp_ctlh_frame(const uint8_t *p, uint32_t n) { (void)p; (void)n; return 1; }   /* (SYNTH: the receiver's, lnp_ctlh_test) */
 
 #include "lnp_ctl.c"
 

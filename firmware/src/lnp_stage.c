@@ -1489,6 +1489,7 @@ UI_SMALL static void lnp_on_leds(uint8_t *nl, uint8_t *dl, uint8_t *bl)
         else if (st == 2u)
             led_put(bl, id, 1);
     }
+    lnp_ctlh_leds(nl, dl, bl);                           /* (2.0: an SMK-37 controller's, lnp_ctlh.c) */
 }
 
 /* the set as a list (HOME tapped in Show), the song playing and the one waiting marked */
