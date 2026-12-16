@@ -788,6 +788,7 @@ UI_SMALL static void draw_graph(void)
     if (!ui.force && sig == ui.graph_sig)
         return;
     ui.graph_sig = sig;
+    LNP_VIEW_GRAPH();                                /* LIVEnPERF 2.0-A: a list's rows start again (lnp_view.h) */
     cv_begin(240, H_GRAPH, C_BLACK);
     cv_oy = G_OY;
     if (ui.home) {

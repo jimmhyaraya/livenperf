@@ -7,7 +7,10 @@
  *   3. the setlist (SETLIST, GR_LSET): its rows (tag, name, the selected one), kept on the frames it is not drawn
  *      again, dropped when the screen is another
  *   4. GLO: the title is GLO's page name, k / n its place
- *   5. lnp_view_head: BPM, the transport, the set, SHOW, the message */
+ *   5. lnp_view_head: BPM, the transport, the set, SHOW, the message and its kind (a notice, a question armed)
+ *   6. bipolar: some page's column is (a parameter's range across 0), and only such ones
+ *   7. SOUNDS: each row's engine, USER and track, the list's 16 and the selected place; BROWSE: engine, favourite,
+ *      USER, the list's length */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #include <stdint.h>
@@ -94,6 +97,54 @@ static void set_list(void)
     CHECK(!lnp_view_rows_now(), "ENV: the setlist's rows still shown as this screen's");
 }
 
+static void bipolar(void)
+{
+    uint32_t p, c, n = 0, bad = 0;
+    for (p = 0; p < NPAGES; p++) {
+        if (PAGES[p].fam == FAM_GLO || PAGES[p].scope == SC_STEP)
+            continue;
+        go(p);
+        if (!lnp_view_cols_now())
+            continue;
+        for (c = 0; c < 4u; c++) {
+            int16_t *vp;
+            const param_desc_t *d = page_desc(cur_page(), c, &vp);
+            if (lnp_view.col[c].bipolar)
+                n++, bad += !(d && d->min < 0 && d->max > 0);
+        }
+    }
+    CHECK(n > 0u && !bad, "bipolar columns: %u, %u not a signed range", n, bad);
+}
+
+static void lists(void)
+{
+    uint32_t p = page_of(GR_LSND, 0), i, eng = 0;
+    go(p);
+    CHECK(lnp_view_rows_now() && lnp_view.total == LNP_SNDS && lnp_view.pos == lnp_snd_sel,
+          "SOUNDS: total %u pos %u", lnp_view.total, lnp_view.pos);
+    for (i = 0; i < lnp_view.nrows; i++)
+        eng += lnp_view.row[i].eng[0] != 0;
+    CHECK(eng >= 6u && !strcmp(lnp_view.row[6].eng, "DRUM"), "SOUNDS: engines (%u, row 7 %s)", eng, lnp_view.row[6].eng);
+    CHECK(lnp_view.row[0].trk == 0u, "SOUNDS: T1 plays sound 1 (%u)", lnp_view.row[0].trk);
+    p = page_of(GR_BROWSE, 0);
+    go(p);
+    lnp_btype = 0, lnp_bsel = LNP_BN;                    /* (ALL; the first row, as on entering) */
+    lnp_bfix(1);
+    ui.force = 1;
+    ui_frame();
+    ui_frame();
+    CHECK(lnp_view_rows_now() && lnp_view.total > 7u && lnp_view.pos < lnp_view.total, "BROWSE: total %u pos %u (%u rows)",
+          lnp_view.total, lnp_view.pos, lnp_view.nrows);
+    for (i = 0, eng = 0; i < lnp_view.nrows; i++)
+        eng += lnp_view.row[i].eng[0] != 0;
+    CHECK(eng >= 5u, "BROWSE: engines (%u of %u)", eng, lnp_view.nrows);
+    lnp_btype = 1, lnp_bnf = 0;                          /* FAV, none yet: the graph says so, no rows */
+    ui.force = 1;
+    ui_frame();
+    CHECK(!lnp_view_rows_now(), "BROWSE FAV, none: the rows of ALL still there (%u)", lnp_view.nrows);
+    lnp_btype = 0;
+}
+
 static void head(void)
 {
     lnp_vhead_t h;
@@ -102,7 +153,11 @@ static void head(void)
     lnp_view_head(&h);
     CHECK(h.bpm == 123u && !strcmp(h.msg, "HELLO") && h.set_n == lnp_set.n && h.beats >= 2u,
           "head: BPM %u, msg %s, set %u", h.bpm, h.msg, h.set_n);
-    CHECK(h.screen[0], "head: the screen's name");
+    CHECK(h.screen[0] && h.msg_kind == 1u, "head: the screen's name, a notice (%u)", h.msg_kind);
+    ui.arm = 0xE2u, ui.arm_t = 60;
+    lnp_view_head(&h);
+    CHECK(h.msg_kind == 2u, "head: a question armed (%u)", h.msg_kind);
+    ui.arm = 0, ui.arm_t = 0;
 }
 
 int main(void)
@@ -112,9 +167,11 @@ int main(void)
     sound_page();
     glo_page();
     set_list();
+    bipolar();
+    lists();
     head();
     if (fails)
         return 1;
-    printf("lnp_view: ok (columns, title k/n, footer, rows, head)\n");
+    printf("lnp_view: ok (columns, bipolar, title k/n, footer, rows, SOUNDS / BROWSE, head)\n");
     return 0;
 }

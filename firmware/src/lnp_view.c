@@ -33,6 +33,13 @@ UI_SMALL static void lnp_view_col(uint32_t c, const char *lb, const char *val, c
     ch = lnp_v_cpy(v->lb, lb, sizeof v->lb);
     ch |= lnp_v_cpy(v->val, val, sizeof v->val);
     ch |= lnp_v_cpy(v->un, un, sizeof v->un);
+    {   /* bipolar: the column is a parameter's (its label the description's own), whose range has both signs */
+        int16_t *vp;
+        const param_desc_t *d = ui.home ? home_param(c, &vp) : page_desc(cur_page(), c, &vp);
+        uint8_t bp = (uint8_t)(d && d->label == lb && d->min < 0 && d->max > 0);
+        if (v->bipolar != bp)
+            v->bipolar = bp, ch = 1;
+    }
     if (v->vc != vc || v->ratio != (int16_t)ratio)
         v->vc = vc, v->ratio = (int16_t)ratio, ch = 1;
     if (lnp_view.col_f + 1u != ui.frame && lnp_view.col_f != ui.frame)
@@ -74,22 +81,75 @@ UI_SMALL static void lnp_view_foot(const char *ti, const char *sound, const char
     lnp_view.ver += (uint32_t)ch;
 }
 
+/* ui_draw.c draw_graph, the graph drawn again: no rows until its list draws them (a list emptied by a filter) */
+UI_SMALL static void lnp_view_graph(void)
+{
+    lnp_view.ver += lnp_view.nrows != 0u;
+    lnp_view.rows_f = ui.frame, lnp_view.rows_key = lnp_view_key(), lnp_view.nrows = 0, lnp_view.sel = 0xFFu;
+    lnp_view.total = 0, lnp_view.pos = 0xFFFFu;
+}
 /* lnp_pages.c lnp_row: a list's row as drawn; the first of a frame starts the list again */
 UI_SMALL static void lnp_view_row(const char *tag, const char *nm, int sel, uint16_t c, int cur, int cue)
 {
     lnp_vrow_t *r;
     if (lnp_view.rows_f != ui.frame || lnp_view.rows_key != lnp_view_key())
-        lnp_view.rows_f = ui.frame, lnp_view.rows_key = lnp_view_key(), lnp_view.nrows = 0, lnp_view.sel = 0xFFu;
+        lnp_view.rows_f = ui.frame, lnp_view.rows_key = lnp_view_key(), lnp_view.nrows = 0, lnp_view.sel = 0xFFu,
+        lnp_view.total = 0, lnp_view.pos = 0xFFFFu;
     if (lnp_view.nrows >= LNP_VIEW_ROWS)
         return;
     r = &lnp_view.row[lnp_view.nrows];
     str_cpy(r->tag, tag ? tag : "", sizeof r->tag);
     str_cpy(r->nm, nm ? nm : "", sizeof r->nm);
     r->c = c, r->sel = (uint8_t)(sel != 0), r->cur = (uint8_t)(cur != 0), r->cue = (uint8_t)(cue != 0);
+    r->eng[0] = 0, r->fav = r->user = 0, r->trk = 0xFFu;
     if (sel)
         lnp_view.sel = lnp_view.nrows;
     lnp_view.nrows++;
     lnp_view.ver++;                                     /* (a list is drawn only when it changed) */
+}
+
+/* lnp_pages.c, after lnp_row in SOUNDS and BROWSE: the last row's engine, favourite, USER, track; cur: the track's */
+UI_SMALL static void lnp_view_rowx(const char *eng, int fav, int user, uint32_t trk, int cur)
+{
+    lnp_vrow_t *r;
+    if (!lnp_view.nrows || lnp_view.rows_f != ui.frame)
+        return;
+    r = &lnp_view.row[lnp_view.nrows - 1u];
+    str_cpy(r->eng, eng ? eng : "", sizeof r->eng);
+    r->fav = (uint8_t)(fav != 0), r->user = (uint8_t)(user != 0), r->trk = (uint8_t)(trk < 0xFFu ? trk : 0xFFu);
+    r->cur |= (uint8_t)(cur != 0);
+}
+UI_SMALL static void lnp_view_total(uint32_t total, uint32_t pos)   /* after the rows: the whole list */
+{
+    if (lnp_view.rows_f != ui.frame)
+        return;
+    lnp_view.total = (uint16_t)total, lnp_view.pos = (uint16_t)(pos < 0xFFFFu ? pos : 0xFFFFu);
+}
+/* SOUNDS' row n (lnp_pages.c lnp_graph_snd): the song's sound's engine and whether it is a USER sound */
+UI_SMALL static void lnp_view_sndx(uint32_t n, uint32_t trk)
+{
+    const lnp_song_t *s = lnp_cur == LNP_NONE ? 0 : lnp_song(lnp_cur);
+    uint32_t kd = s ? lnp_snd_kind(s, n) : LNP_SND_EMPTY, e = NENGINES, u = 0;
+    if (kd == LNP_SND_EMPTY) {
+        lnp_view_rowx("", 0, 0, trk, 0);
+        return;
+    }
+    if (kd == LNP_SND_DRUM) {
+        lnp_view_rowx("DRUM", 0, 0, trk, 0);
+        return;
+    }
+    if (n < LNP_SND) {
+        u = lnp_su(&s->snd[n]) != 0u;
+        e = u && lnp_su(&s->snd[n]) <= UP_SLOTS ? up_crec(lnp_su(&s->snd[n]) - 1u)->engine : s->snd[n].engine;
+    } else {
+        const lnp_ref_t *r = &s->ref[n - LNP_SND];
+        uint32_t pe = r->a, pp = r->b;
+        if (r->kind == LNP_REF_FAC)
+            lnp_fac_live(&pe, &pp), e = pe;
+        else
+            u = 1, e = up_crec(lnp_ru(r))->engine;
+    }
+    lnp_view_rowx(e < NENGINES ? N_ENGNAME[e] : "", 0, (int)u, trk, 0);
 }
 
 /* the header's state and the transport, read from the core now (the same values as STATE, lnp_state.c) */
@@ -110,4 +170,5 @@ UI_SMALL static void lnp_view_head(lnp_vhead_t *h)
     h->octave = (int8_t)song.octave, h->punch_fx = lnp_pfx;
     str_cpy(h->screen, lnp_sv_screen(), sizeof h->screen);
     str_cpy(h->msg, ui.msg_t ? ui.msg : "", sizeof h->msg);
+    h->msg_kind = !ui.msg_t ? 0u : ui.arm && ui.arm_t ? 2u : 1u;
 }
