@@ -19,6 +19,7 @@
 #define WEB_UI_EXTERN
 #endif
 #define LNP_AT 1                  /* (2.0-A) a MIDI keyboard's pressure (channel or poly) plays the sound's AFTERTOUCH */
+#define LNP_BOARD_ID 2            /* INFO's board byte: the editor reads BK_GET in 192 B pieces (frames <= 256 B) */
 #define LNP_GD_FM1 0                    /* (the FM-1's welcome GUIDE names FM-1 buttons: not on VIBE) */
 #include "../../../web/emu/livenperf_web.c"
 #include "vibe.h"

@@ -314,7 +314,9 @@ UI_SMALL static void lnp_on_ed_info(void)
     ed_b(LNP_PROTO);
     ed_b(lnp_bank_xip[0] && lnp_bank_xip[1] ? LNP_VER : LNP_VER3);   /* (1.4.1: 4 once both banks are 1.4.1's) */
     ed_b(LNP_SETVER);
-#if defined(BOARD_SMK37) && BOARD_SMK37                  /* (0.6) the board: 0 the FM-1, 1 the SMK-37 Pro */
+#if defined(LNP_BOARD_ID)                               /* (2.0-A) a port's own: 2 the VIBE (targets/vibe) */
+    ed_b(LNP_BOARD_ID);
+#elif defined(BOARD_SMK37) && BOARD_SMK37                /* (0.6) the board: 0 the FM-1, 1 the SMK-37 Pro */
     ed_b(1);
 #else
     ed_b(0);
