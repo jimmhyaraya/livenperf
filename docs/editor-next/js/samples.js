@@ -3,7 +3,7 @@
 // browser decodes), mono, 22,050 Hz, peak-normalised, IMA ADPCM, the slot's header (eng_sample.c smp_user_hdr_t).
 // Taken from the SLOOP editor (web/editor.html, GPL-3.0, Leo Kuroshita / Felucca): imaEncode, parseWav, resample,
 // normalize, rootFromName, buildSlot. GPL only (not the dual-licensed core).
-import { crc32 } from "./proto.js?v=4036b9d3";
+import { crc32 } from "./proto.js?v=8e0699e8";
 export const SMP = { SLOT_SIZE: 0x14000, DATA_OFF: 512, RATE: 22050, HDR_LEN: 32 + 16 * 28, MAX_ZONES: 16 };
 SMP.MAX_DATA = SMP.SLOT_SIZE - SMP.DATA_OFF;
 const IMA_STEP = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88,
@@ -46,6 +46,7 @@ export function parseWav(buf) {
       let tag = v.getUint16(i + 8, true);
       const ch = v.getUint16(i + 10, true), sr = v.getUint32(i + 12, true), bits = v.getUint16(i + 22, true);
       if (tag === 0xFFFE) tag = v.getUint16(i + 32, true);
+      badFormat(ch, sr, bits);
       fmt = { tag, ch, sr, bits };
     } else if (cid === "data") {
       data = [i + 8, Math.min(d.length, i + 8 + n)];
@@ -75,8 +76,15 @@ export function parseWav(buf) {
   return { sr, x, loop };
 }
 
+// (Auditor 3 M4) a rate of 0, 1 or 4e9 in a damaged file hung the tab (a loop without end, or hours of averaging)
+function badFormat(ch, sr, bits) {
+  if (!Number.isFinite(sr) || sr < 1000 || sr > 384000) throw new Error("this audio file's sample rate is not valid");
+  if (ch < 1 || ch > 32) throw new Error("this audio file's channel count is not valid");
+  if (![8, 16, 24, 32, 64].includes(bits)) throw new Error("this audio file's bit depth is not supported");
+}
 /* gen_samples.resample: moving average over the ratio, then linear interpolation */
 export function resample(x, sr, to) {
+  if (!(sr >= 1000 && sr <= 384000) || !(to >= 1000)) throw new Error("this audio file's sample rate is not valid");
   if (sr === to) return Array.from(x);
   if (sr > to) {
     const k = Math.max(1, pyRound(sr / to));
@@ -193,6 +201,8 @@ export function parseAiff(buf) {
       const e = v.getUint16(i + 16) & 0x7FFF, m = v.getUint32(i + 18) * 2 ** 32 + v.getUint32(i + 22);   // (80-bit extended)
       const sr = Math.round(m * 2 ** (e - 16383 - 63));
       const comp = id(8) === "AIFC" && n >= 22 ? id(i + 26) : "NONE";
+      badFormat(ch, sr, bits);
+      if (frames > 2 ** 28) throw new Error("this audio file is too long");
       comm = { ch, frames, bits, sr, le: comp === "sowt" };
       if (!(comp === "NONE" || comp === "sowt")) throw new Error("compressed AIFF-C is not supported");
     } else if (cid === "SSND") ssnd = i + 16 + v.getUint32(i + 8, false);
