@@ -370,7 +370,6 @@ static void vp_knobs(void)
             vg_rect(x + 4, 266, 100, 4, VS_SEP);
             if (r >= 0)
                 vg_rect(x + 4, 266, (int)(r * 100 / 1000) + 1, 4, VS_TCOL[c]);
-            vibe_led_ring(VE_1 + (int)c, r >= 0 ? (float)r / 1000.0f : 0.0f, 0);
         }
         if (c < 3u)
             vg_rect(x + 114, 224, 1, 52, VS_SEP);
