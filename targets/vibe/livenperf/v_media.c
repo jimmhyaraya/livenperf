@@ -3645,6 +3645,18 @@ static int vx_pages(const vibe_event *e)
         vg_go(vg_cp - 1u), acc = 0.0f;
     return 1;
 }
+/* the media's step from an event, out of vibe_on_event's lock (lnp_mt.h): the step locks only its core calls
+ * itself, so the audio never waits for a file read or a WAV pass (lead, d42f2f8). Nested events keep the lock. */
+static void vm_step_free(void)
+{
+    uint32_t d = v_mt_depth;
+    if (d == 1u)
+        V_MT_LEAVE();
+    vm_work();
+    vx_poll();
+    if (d == 1u)
+        V_MT_ENTER();
+}
 static int v_media_event(const vibe_event *e)
 {
     if (e->type != VIBE_EV_MEDIA)
@@ -3660,11 +3672,8 @@ static int v_media_event(const vibe_event *e)
     }
     if (e->id == VIBE_MEDIA_EV_SOURCES)
         vx_src_want = 1;                           /* (FILES' tabs) */
-    if (e->id == VIBE_MEDIA_EV_SOURCES && !e->down && vm_st.busy)
-        vm_work();                                 /* (a stick pulled: the next read says -1) */
-    if (e->id == VIBE_MEDIA_EV_READY) {
-        vm_work();                                 /* (also when the host does not draw: the plugin, closed) */
-        vx_poll();
-    }
+    if ((e->id == VIBE_MEDIA_EV_SOURCES && !e->down && vm_st.busy) || e->id == VIBE_MEDIA_EV_READY)
+        vm_step_free();                            /* (a stick pulled: the next read says -1; READY: also when the
+                                                      host does not draw, the plugin closed) */
     return 1;
 }
