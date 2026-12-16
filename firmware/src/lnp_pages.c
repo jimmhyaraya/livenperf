@@ -1935,8 +1935,15 @@ static void lnp_arm_obj(char *b)                         /* what the question on
 }
 UI_SMALL static void lnp_arm_poll(void)                  /* (lnp_poll) a question armed: still where it was asked? */
 {
+    uint32_t turned = lnp_turned;
+    lnp_turned = 0;
     if ((ui.arm & 0xF0u) != 0xD0u)
         return;
+    if (turned) {                                        /* (QA QF-03, the coordinator: any knob turned is a no; */
+        lnp_disarm();                                    /* KNOB 4 where it was put) */
+        lnp_fac_hold = 0;
+        return;
+    }
     if (lnp_arm_where() != lnp_arm_at) {                 /* (A1, NV-01: STAGE, Show, another page: no, KNOB 4 on */
         lnp_disarm();                                    /* ENTER) */
         lnp_act = 0, lnp_act_pg = 0xFFu, lnp_fac_hold = 0;

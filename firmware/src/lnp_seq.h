@@ -180,6 +180,7 @@ static void lnp_t_plat(uint32_t p);
 #endif
 static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
 static int32_t lnp_on_enc(uint32_t role);
+static uint8_t lnp_turned;                                      /* (1.4.3) a knob turned (panel.c panel_enc), lnp_arm_poll */
 #define LNP_RMT_ON() (lnp_ron != 0u)                    /* (ui_input.c remote_poll: the buttons kept) */
 /* the CCs a keyboard sends as music (modulation, breath, foot, volume, pan, expression, the pedals): never a burst */
 #define LNP_STDCC(c) ((c) < 12u ? (0xC96u >> (c)) & 1u : (c) >= 64u && (c) <= 67u)

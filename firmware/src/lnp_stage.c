@@ -575,6 +575,8 @@ UI_SMALL static void lnp_show_btn_off(void)              /* FX / SEL let go (or 
 UI_SMALL static void lnp_show_enter(void)
 {
     ui.menu = 0;
+    if (on_drum_page())
+        go_home();                                       /* (1.4.3, QA QF-06) not the drum page under STAGE: KNOB 1 FILTER */
     lnp_show = 1;
     lnp_ly_off = 0xFEu;                                  /* (no layer under the stage controls: seq.c) */
     ly_lock = LY_PLAY;

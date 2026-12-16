@@ -1053,6 +1053,24 @@ int main(void)
             press(B_SAVE);
             CHECK(strcmp(ui.msg, "SOUND STORED") == 0 && lnp_act == 0, "STORE: SAVE again stores, ACTION back to ENTER (%s)",
                   ui.msg);
+            {   /* (1.4.3, QA QF-02) STORE asked on T1, ALGORITHM (the track) turned: no, nothing stored on the next SAVE */
+                uint32_t sel0 = song.sel;
+                encs[panel.enc[EN_K4]] += 2;
+                frames(2);
+                press(B_SAVE);
+                CHECK(ui.arm && lnp_act == 2u, "QF-02: STORE asked");
+                encs[panel.enc[EN_ALGO]] += 1;
+                frames(2);
+                CHECK(!ui.arm && lnp_act == 2u, "QF-02: ALGORITHM turned: not armed, KNOB 4 kept (sel %u, was %u)",
+                      (unsigned)song.sel, (unsigned)sel0);
+                ui.msg[0] = 0;
+                press(B_SAVE);
+                CHECK(ui.arm && strcmp(ui.msg, "SOUND STORED"), "QF-02: SAVE asks again, nothing stored (%s)", ui.msg);
+                encs[panel.enc[EN_ALGO]] -= 1;
+                frames(2);
+                CHECK(!ui.arm && song.sel == sel0, "QF-02: back on its track, not armed");
+                lnp_act = 0;
+            }
             lnp_snd_sel = (uint8_t)sn;
             open_page(GR_LSET);
             lnp_pos = lnp_set.n;                         /* the ADD row */
@@ -1373,6 +1391,20 @@ int main(void)
         open_page(GR_TRK);
         press(B_EDIT);
         CHECK(on_drum_page() && drum_page == 1u, "drum track, EDIT: the drums on KIT (%u)", drum_page);
+        {   /* (1.4.3, QA QF-06) Show from a drum page: STAGE over the tracks, not over KIT; out of Show, STAGE */
+            uint32_t a = lnp_unsaved();
+            hold_home(3200);
+            if (lnp_ask)
+                press(B_EDIT);                           /* (discarded: Show) */
+            CHECK(lnp_show && lnp_stage && !on_drum_page(), "QF-06: Show from KIT: not on the drums (%u, unsaved %u)",
+                  (unsigned)drum_page, (unsigned)a);
+            hold_home(3200);
+            CHECK(!lnp_show && lnp_stage && !on_drum_page(), "QF-06: out of Show: STAGE, not the drums (%u)", drum_page);
+            song.sel = TRK_DRUM;
+            open_page(GR_TRK);
+            press(B_EDIT);
+            CHECK(on_drum_page() && drum_page == 1u, "QF-06: EDIT again: KIT (%u)", drum_page);
+        }
         press(B_EDIT);
         CHECK(drum_page == 2u, "EDIT again: SOUND");
         press(B_EDIT);
@@ -3466,6 +3498,13 @@ int main(void)
         press(B_SAVE);
         press(B_SAVE);
         CHECK(!lnp_fac_t && ui.arm == 0xDEu, "1.4.3 FACTORY (QA A7): SAVE twice erases nothing, still armed (%s)", ui.msg);
+        encs[panel.enc[EN_K1]] += 1;                     /* (1.4.3, QA QF-03) another knob: no */
+        frames(2);
+        CHECK(!ui.arm && lnp_act == 1u, "QF-03: KNOB 1 turned: not armed, KNOB 4 kept (%x)", ui.arm);
+        encs[panel.enc[EN_K1]] -= 1;
+        frames(2);
+        press(B_SAVE);
+        CHECK(!lnp_fac_t && ui.arm == 0xDEu, "QF-03: SAVE asks again (%s)", ui.msg);
         {
             uint32_t t0 = fm1_ms;
             hold_btn(B_SAVE, 1);
