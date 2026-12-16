@@ -308,7 +308,8 @@ static void vs_band(void)                          /* the band: the part, or the
             str_cpy(nm, "NEXT: ", sizeof nm);
             lnp_name(lnp_set.slot[at + 1], nm + 6);
         } else {
-            str_cpy(nm, at >= 0 ? "LAST SONG" : "", sizeof nm);
+            str_cpy(nm, at >= 0 ? "END OF THE SET" : "", sizeof nm);   /* (QA VB-27: the state; LAST SONG is the
+                                                    * message of a tap on SONG> there, in the bar) */
         }
     } else if (!lnp_scn_name(lnp_scene, nm)) {
         str_cpy(nm, "PART ", sizeof nm);
@@ -476,8 +477,7 @@ static void vs_draw(void)
     vs_tracks();
     vs_knobs();
     vs_keys();
-    if (ui.msg_t && vs_msg_ok() && !(!lnp_parts_on && str_eq(ui.msg, "LAST SONG"))) {   /* a message: the white bar
-                                                    * (zones: the momentary's place; QA VB-27: LAST SONG the band says) */
+    if (ui.msg_t && vs_msg_ok()) {                 /* a message: the white bar (zones: the momentary's place) */
         vg_rect(0, 263, 480, 17, 0xFFFFFF);
         vg_text(ui.msg, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
     }
