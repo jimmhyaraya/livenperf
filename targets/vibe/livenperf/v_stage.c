@@ -47,6 +47,8 @@ static const vs_key VS_REH_K[6] = {{"HOME", "2X", VA_MODE}, {"TAP", 0, VA_TAP}, 
                                    {"SONG>", 0, VA_NEXT}, {"GLO", 0, VA_GLO}, {"SAVE", "SETLIST", VA_SAVE}};
 static const vs_key VS_SHOW_K[6] = {{"HOME", "2X", VA_MODE}, {"PUNCH", 0, VA_PUNCH}, {"DROP", 0, VA_DROP},
                                     {"LATCH", 0, VA_LATCH}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
+static const vs_key VS_BRW_K[6] = {{"HOME", "SONG", VA_NONE}, {"FAV", 0, VA_NONE}, {"PUT ON", 0, VA_NONE},
+                                   {0, 0, VA_NONE}, {0, 0, VA_NONE}, {"SAVE", 0, VA_NONE}};
 static uint32_t vs_arm_ms;                         /* HOME: the first tap (fm1_ms | 1), the second within 2 s changes
                                                     * the mode (a host sends a tap, never a hold: HOME held 3 s here) */
 static int8_t vs_down = -1;                        /* the key under the finger */
@@ -80,12 +82,21 @@ static void vs_act(uint32_t a)                     /* (the control flow: the mai
     default: break;
     }
 }
+static int vs_brw_on(void);
+static void vs_brw_key(int i);
+static int vs_brw_touch(int x, int y);
 /* F1-F6 under the display (the soft keys: hosts send no touch there, SDK 18): the row's keys. PUNCH / DROP held as
  * the unit's FX / SEL; the rest on the press */
 static int vs_fkey(const vibe_event *e)            /* 1: taken */
 {
     const vs_key *k = lnp_show ? VS_SHOW_K : VS_REH_K;
     int i = (int)e->id - VB_F1;
+    if (i >= 0 && i <= 5 && vs_brw_on()) {
+        vs_down = e->down ? (int8_t)i : (int8_t)-1;
+        if (e->down)
+            vs_brw_key(i);
+        return 1;
+    }
     if (!vs_on() || i < 0 || i > 5)
         return 0;
     if (k[i].act == VA_PUNCH || k[i].act == VA_DROP) {
@@ -106,16 +117,24 @@ static int vs_fkey(const vibe_event *e)            /* 1: taken */
 static void vs_labels(void)                        /* the keys' captions for the host's panel, when the row changes */
 {
     static int8_t last = -1;
-    int m = vs_on() ? 1 + (lnp_show != 0) : 0, i;
+    int m = vs_on() ? 1 + (lnp_show != 0) : vs_brw_on() ? 3 : 0, i;
     if (m == last)
         return;
     last = (int8_t)m;
     for (i = 0; i < 6; i++)
-        vibe_label(VB_F1 + i, m == 2 ? VS_SHOW_K[i].cap : m == 1 ? VS_REH_K[i].cap : i == 4 ? "HOME" : i == 5 ? "SAVE" : "");
+        vibe_label(VB_F1 + i, m == 3 ? (VS_BRW_K[i].cap ? VS_BRW_K[i].cap : "") : m == 2 ? VS_SHOW_K[i].cap : m == 1 ? VS_REH_K[i].cap
+                              : i == 4 ? "HOME" : i == 5 ? "SAVE" : "");
 }
 static int vs_touch(const vibe_event *e)           /* 1: taken by the native stage */
 {
     int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e), i;
+    if (vs_brw_on()) {
+        if (e->id == VIBE_TOUCH_UP)
+            vs_down = -1;
+        else if (e->id == VIBE_TOUCH_DOWN)
+            vs_brw_touch(x, y);
+        return 1;
+    }
     if (!vs_on())
         return 0;
     if (e->id == VIBE_TOUCH_UP) {
@@ -341,7 +360,7 @@ static void vs_name(char *nm)                      /* the song's name: VG_HUGE, 
 static int vs_msg_ok(void)                         /* (UX Expert c) no FM-1 hint or tip: their button names are not the VIBE's */
 {
     uint32_t i;
-    if (str_eq(ui.msg, LNP_HINT_SND))
+    if (str_eq(ui.msg, LNP_HINT_SND) || str_eq(ui.msg, "SHOW") || str_eq(ui.msg, "REHEARSAL"))   /* (the header says it) */
         return 0;
     for (i = 0; i < LNP_NTIP; i++)
         if (str_eq(ui.msg, LNP_TIPS[i]))
@@ -368,4 +387,220 @@ static void vs_draw(void)
     }
     if (ring)                                      /* HOME held (a pedal, a key): the 3 s to the other mode */
         vg_rect(0, 278, (int)(ring * 480u / 1000u), 3, lnp_show ? VS_AM : VS_RE);
+}
+
+/* ---- BROWSE (UX Expert's n-browse, approved by Jim 2026-12-16): the library as rows; KNOB 1-4 as on the unit; the tabs
+ * and the rows answer a touch; F1 HOME, F2 FAV, F3 PUT ON, F6 SAVE (KNOB 4's action). Its questions (PUT ON, SEND TO,
+ * NAME, NEW) stay the FM-1's picture ---- */
+static int vs_brw_on(void)
+{
+    return !lnp_stage && !(lnp_gd && !lnp_show) && !ui.home && !ui.menu && cur_page()->graph == GR_BROWSE &&
+           !on_drum_page() && !lnp_urn_on() && !lnp_usub_on() && !lnp_lconf && !lnp_pon_on();
+}
+static uint32_t vs_tsid(uint32_t t)                /* as lnp_btsid, for track t */
+{
+    uint32_t i, u = user_of(&trk[t]), s = LNP_BNONE;
+    if (is_drum(&trk[t]))
+        return s;
+    if (u < UP_SLOTS)
+        return 0x8000u | u;
+    for (i = 0; i < bank_n; i++)
+        if (BANK[bank_list[i]].e == trk[t].eng_req && bank_pi[bank_list[i]] == trk[t].preset)
+            s = i;
+    return s;
+}
+#define VS_ROWS 6u
+static uint16_t vs_rowv[VS_ROWS];                  /* the rows drawn (their places), for a touch */
+static uint32_t vs_rown;
+static void vs_brw_rows(void)
+{
+    uint32_t r, m, v, i, first, row, ts[3];
+    lnp_bprep();
+    m = lnp_bcount(&r);
+    vs_rown = 0;
+    if (lnp_bsel >= LNP_BN || !lnp_bok(lnp_bsel)) {
+        vg_text(lnp_btype == 1u && !lnp_bnf ? "NO FAVOURITES YET" : "NO SOUND OF THESE", 240, 130, VG_MED, VS_DIM, VG_CENTER);
+        return;
+    }
+    for (i = 0; i < 3u; i++)
+        ts[i] = vs_tsid(i);
+    first = r > 2u ? r - 2u : 0u;
+    if (m > VS_ROWS && first > m - VS_ROWS)
+        first = m - VS_ROWS;
+    for (v = lnp_bsel, i = r; i > first; i--)
+        v = lnp_bnext((int32_t)v, -1);
+    for (row = 0; row < VS_ROWS && v < LNP_BN; row++, v = lnp_bnext((int32_t)v, 1)) {
+        int y = 72 + (int)row * 24;
+        uint32_t s = lnp_bsid(v), sel = v == lnp_bsel, b, own = (s & 0x8000u) && s != LNP_BNONE, fv = v < LNP_BO, x = 448;
+        char tag[6], nm[16], org[8];
+        uint32_t c, c2;
+        vs_rowv[vs_rown++] = (uint16_t)v;
+        if (sel)
+            vg_rect(0, y, 480, 23, VS_AM);
+        if (!v) {
+            vg_text(lnp_bnew ? "+ NEW SOUND, EDITED" : "+ NEW SOUND", 240, y + 4, VG_BOLD, sel ? 0x000000 : VS_HI, VG_CENTER);
+            continue;
+        }
+        if (own) {
+            up_name(s & 0x7FFFu, nm);
+            str_cpy(tag, lnp_u_kind(up_crec(s & 0x7FFFu)->kind), sizeof tag);
+            up_slot_label(org, s & 0x7FFFu);
+        } else {
+            b = bank_list[s % NBANK];
+            str_cpy(nm, ENGINES[BANK[b].e]->presets[bank_pi[b]].name, 13);
+            str_cpy(tag, BANK_KIND[BANK[b].kind], sizeof tag);
+            str_cpy(org, "FACTORY", sizeof org);
+        }
+        for (i = 0; !fv && i < lnp_bnf; i++)
+            fv = lnp_bfb[i] == s;
+        c = sel ? 0x000000 : own ? VS_HI : VS_MID;
+        c2 = sel ? 0x000000 : VS_DIM;
+        vg_text(tag, 12, y + 4, VG_SMALL, c2, VG_LEFT);
+        vg_text(nm, 56, y + 4, VG_MED, c, VG_LEFT);
+        vg_text(N_ENGNAME[lnp_beng(s) % NENGINES], 176, y + 4, VG_SMALL, c2, VG_LEFT);
+        vg_text(org, 264, y + 4, VG_SMALL, own ? c : c2, VG_LEFT);
+        if (fv)
+            vg_text("FAV", 344, y + 4, VG_SMALL, c2, VG_LEFT);
+        for (i = 3u; i-- > 0u;)                    /* the tracks that play it: T3 T2 T1 from the right */
+            if (ts[i] == s) {
+                char tn[3] = {'T', (char)('1' + i), 0};
+                vg_rect((int)x, y + 3, 22, 17, sel ? 0x000000 : VS_TCOL[i]);
+                vg_text(tn, (int)x + 11, y + 4, VG_BOLD, sel ? VS_AM : 0x000000, VG_CENTER);
+                x -= 26;
+            }
+    }
+}
+static void vs_brw_head(void)
+{
+    char b[24], nm[14];
+    uint32_t w;
+    vs_pick(6, 4, 4, 2);
+    if (song.playing)
+        vg_tri(40, 10, 40, 26, 54, 18, VS_GR);
+    else
+        vg_rect(40, 11, 14, 14, VS_HI);
+    w = (uint32_t)vg_text(lnp_show ? "SHOW" : "REH", 64, 10, VG_BOLD, lnp_show ? VS_RE : VS_AM, VG_LEFT);
+    if (lnp_cur != LNP_NONE)
+        lnp_name(lnp_cur, nm);
+    else
+        str_cpy(nm, "NO SONG", sizeof nm);
+    w = 64 + w + 12 + (uint32_t)vg_text(nm, 64 + (int)w + 12, 10, VG_SMALL, VS_MID, VG_LEFT) + 12;
+    b[0] = 'T', b[1] = (char)('1' + song.sel % 3u), b[2] = 0;
+    vg_text(song.sel == TRK_DRUM ? "DR" : b, (int)w, 10, VG_BOLD, VS_TCOL[song.sel & 3u], VG_LEFT);
+    fmt_int(b, (int32_t)bpm_div());
+    w = (uint32_t)vg_text(b, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
+    vg_text("BPM", 474 - (int)w - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
+    vg_rect(0, 37, 480, 1, VS_SEP);
+    /* the tabs: SOUNDS, BROWSE */
+    vg_frame(10, 42, 86, 25, 1, VS_SEP);
+    vg_text("SOUNDS", 53, 46, VG_BOLD, VS_MID, VG_CENTER);
+    vg_rect(102, 42, 86, 25, VS_AM);
+    vg_text("BROWSE", 145, 46, VG_BOLD, 0x000000, VG_CENTER);
+    vg_rect(0, 68, 480, 1, VS_SEP);
+}
+static void vs_brw_knobs(void)                     /* as lnp_brw_cols: KNOB 1 the row, 2 TYPE, 3 ENGINE, 4 the action */
+{
+    static const char *const TY[3] = {"ALL", "FAV", "USER"};
+    const lnp_acts_t *t = lnp_acts();
+    char v[8], lb[12];
+    uint32_t r, m, s;
+    int c;
+    m = lnp_bcount(&r);
+    s = lnp_bsid(lnp_bsel);
+    if (lnp_btype || lnp_lib_eng) {
+        fmt_int(lb, (int32_t)(m ? r + 1u : 0u));
+        str_cpy(lb + str_len(lb), "/", 2);
+        fmt_int(lb + str_len(lb), (int32_t)m);
+    } else {
+        str_cpy(lb, "OF ", sizeof lb);
+        fmt_int(lb + 3, (int32_t)m);
+    }
+    if (!m)
+        str_cpy(v, "--", sizeof v);
+    else if (!lnp_bsel)
+        str_cpy(v, "NEW", sizeof v);
+    else if (s != LNP_BNONE && (s & 0x8000u))
+        up_slot_label(v, s & 0x7FFFu);
+    else
+        fmt_int(v, (int32_t)r + 1);
+    vg_rect(0, 220, 480, 1, VS_SEP);
+    {
+        const char *L[4] = {lb, "TYPE", "ENGINE", "SAVE"};
+        const char *V[4] = {v, lnp_btype < 3u ? TY[lnp_btype] : lnp_btype == 11u ? "----" : BANK_KIND[lnp_btype - 3u],
+                            lnp_lib_eng ? ENGINES[lnp_lib_eng - 1u]->name : "ALL", t ? LNP_AN[t->a[lnp_act % t->n] >> 3] : ""};
+        int lit[4] = {1, lnp_btype != 0, lnp_lib_eng != 0, t != 0};
+        for (c = 0; c < 4; c++) {
+            int x = VS_CX[c];
+            vg_text(L[c], x + 4, 224, VG_BOLD, VS_TCOL[c], VG_LEFT);
+            vg_text(V[c], x + 4, 238, VG_BIG, lit[c] ? VS_HI : VS_DIM, VG_LEFT);
+            if (c == 0 && m > 1u) {
+                vg_rect(x + 62, 250, 46, 5, VS_SEP);
+                vg_rect(x + 62, 250, (int)(r * 46u / (m - 1u)) + 1, 5, VS_TCOL[0]);
+            }
+            if (c < 3)
+                vg_rect(x + 114, 224, 1, 52, VS_SEP);
+        }
+    }
+}
+static int vs_brw_row(void) { return lnp_bsel && lnp_bsel < LNP_BN && lnp_bok(lnp_bsel); }
+static void vs_brw_key(int i)                      /* (the control flow) */
+{
+    if (i == 0)
+        vq_put(VQ_TAP, B_HOME, 80, 0);
+    else if (i == 1 && vs_brw_row())
+        lnp_brw_act(LA_FAV), ui.force = 1;
+    else if (i == 2 && vs_brw_row())
+        lnp_brw_act(LA_USE), ui.force = 1;
+    else if (i == 5)
+        vq_put(VQ_TAP, B_SAVE, 80, 0);
+}
+static void vs_brw_keys(void)
+{
+    const lnp_acts_t *t = lnp_acts();
+    char tn[4] = {'T', (char)('1' + song.sel % 3u), 0, 0};
+    int i;
+    vg_rect(0, 280, 480, 1, VS_SEP);
+    for (i = 0; i < 6; i++) {
+        int a = i * 80, on = vs_down == i, dead = (i == 1 || i == 2) && !vs_brw_row();
+        const char *sub = i == 2 ? tn : i == 5 ? (t ? LNP_AN[t->a[lnp_act % t->n] >> 3] : "") : VS_BRW_K[i].sub;
+        if (!VS_BRW_K[i].cap)
+            continue;
+        vg_rect(a + 2, 284, 76, 34, on ? VS_AM : VS_BG2);
+        if (!on)
+            vg_frame(a + 2, 284, 76, 34, 1, i == 5 ? VS_HI : VS_MID);
+        if (sub && *sub) {
+            vg_text(VS_BRW_K[i].cap, a + 40, 285, VG_BOLD, on ? 0x000000 : dead ? VS_DIM : VS_HI, VG_CENTER);
+            vg_text(sub, a + 40, 301, VG_SMALL, on ? 0x000000 : VS_DIM, VG_CENTER);
+        } else {
+            vg_text(VS_BRW_K[i].cap, a + 40, 293, VG_BOLD, on ? 0x000000 : dead ? VS_DIM : VS_HI, VG_CENTER);
+        }
+    }
+}
+static void vs_brw_draw(void)
+{
+    vs_brw_head();
+    vs_brw_rows();
+    vs_brw_knobs();
+    vs_brw_keys();
+    if (ui.msg_t && vs_msg_ok()) {
+        vg_rect(0, 263, 480, 17, 0xFFFFFF);
+        vg_text(ui.msg, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
+    }
+}
+static int vs_brw_touch(int x, int y)              /* a DOWN on BROWSE: 1 taken */
+{
+    uint32_t r;
+    if (y >= 40 && y < 68 && x >= 10 && x < 96) {  /* the SOUNDS tab */
+        lnp_open_graph(GR_LSND);
+        return 1;
+    }
+    if (y >= 72 && y < 72 + (int)VS_ROWS * 24) {
+        r = (uint32_t)(y - 72) / 24u;
+        if (r < vs_rown && vs_rowv[r] != lnp_bsel)
+            lnp_bgo(vs_rowv[r], 1);
+        return 1;
+    }
+    if (y >= 282 && x >= 0 && x < 480)
+        vs_brw_key(x / 80);
+    return 1;
 }

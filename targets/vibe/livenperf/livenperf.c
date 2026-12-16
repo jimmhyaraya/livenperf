@@ -549,6 +549,8 @@ void vibe_on_draw(uint16_t *fb)
     vs_labels();
     if (vs_on()) {
         vs_draw();                                /* (2.0-B) the native STAGE / SHOW */
+    } else if (vs_brw_on()) {
+        vs_brw_draw();                            /* (2.0-B) the native BROWSE */
     } else {
         v_blit_scaled(fb);
         v_column();
