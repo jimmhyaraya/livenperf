@@ -514,6 +514,16 @@ await t("1.4 songs: 7 banks of 4 x 784 B read, edited, sent; a 1.3 backup conver
   // a 784 B bank on a 1.3 unit is refused; a 3,840 B bank on a 1.4 unit too
   await assert.rejects(P.bkWrite(a.rq, 41, new Uint8Array(3840).fill(0)));
 });
+await t("VIBE (INFO board 2): reads in 192-byte pieces, so no reply frame passes the host's 256 B", async () => {
+  const P = await import("../js/proto.js"), B = await import("../js/backup.js");
+  const a = connect({ s3: 4, u2: true, board: 2 }), seen = [];
+  const rq = (r, o) => { if (r[0] === P.CMD.BK_GET) seen.push(r[1][6] | (r[1][7] << 7)); return a.rq(r, o); };
+  const info = await readInfo(rq); assert.equal(info.board, 2); assert.equal(P.readStep(), 192);
+  const m = B.objectsOf(await B.capture(rq, info));
+  assert.ok(m.get(41).length === 3836 && seen.length > 0 && Math.max(...seen) === 192);
+  await readInfo(connect({ s3: 4, u2: true }).rq); assert.equal(P.readStep(), 256);
+});
+
 await t("1.4.1 songs: 2 banks of 14 x 274 B (references and the mix) read, edited, sent; a 1.4 backup converted onto it; its backup kept from a 1.4 unit", async () => {
   const F = await import("../js/format.js"), B = await import("../js/backup.js"), P = await import("../js/proto.js");
   const a = connect({ s3: 4, u2: true }), st = new Store();

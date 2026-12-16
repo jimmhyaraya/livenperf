@@ -88,7 +88,7 @@ const T = (k, vars) => { let s = unitWords(STR[lang][k] ?? STR.en[k] ?? k); if (
 // the connected unit's model: what it reports (USB), else its board (INFO: 0 the FM-1, 1 the SMK-37), with the version
 function unitOf(d, info) {
   if (d && d.id && /^(FM-1|SMK-37 Pro|SMK-37 Elite)$/i.test(d.id.model)) return d.id.model;
-  return info && info.board === 1 ? "SMK-37" : "FM-1";
+  return info && info.board === 1 ? "SMK-37" : info && info.board === 2 ? "VIBE" : "FM-1";
 }
 function h(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
