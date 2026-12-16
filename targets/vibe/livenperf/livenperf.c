@@ -270,7 +270,8 @@ static volatile int v_help;                        /* HOME (the VIBE's): what ev
 static const char *const V_HELP[] = {
     "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "LEVELS (PRESETS) / PAGES (SELECT) / ALGORITHM",
     "K1-K6", "SEL ENV LFO ARP FX SEQ", "RETURN / F5", "HOME (held 3 s: SHOW / REH)",
-    "DATA PUSH / F6", "SAVE", "PLAY  REC  OCT", "PLAY  REC(TAP)  OCT", "TOUCH: SHOW", "PUNCH DROP: tap on, tap off"};
+    "DATA PUSH / F6", "SAVE", "PLAY  REC  OCT", "PLAY  REC(TAP)  OCT", "F1-F6 (STAGE)", "the row on screen; F1 twice: SHOW / REH", "TOUCH", "the row, a track (STAGE); PUNCH DROP: tap on, tap off"};
+static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
 static void v_event(const vibe_event *e)
 {
     if (e->type == VIBE_EV_BUTTON && e->id == VB_HOME) {
@@ -302,6 +303,8 @@ static void v_event(const vibe_event *e)
 #endif
         return;
     }
+    if (e->type == VIBE_EV_BUTTON && vs_fkey(e))
+        return;
     if (e->type == VIBE_EV_BUTTON) {
         int8_t b = vb_label((uint32_t)e->id);
         if (b >= 0)
@@ -458,9 +461,12 @@ static int v_btn_at(int x, int y)
     return -1;
 }
 static uint32_t v_held;                           /* PUNCH / DROP latched by a tap (the event flow's) */
+#include "v_stage.c"                              /* (2.0-B) the native STAGE / SHOW */
 static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts that take mouse clicks send DOWN only at
                                                    * the release, so nothing here waits for a finger held */
 {
+    if (vs_touch(e))
+        return;
     if (e->id == VIBE_TOUCH_DOWN && v_touch_btn < 0) {
         int i = v_btn_at(VIBE_TOUCH_X(e), VIBE_TOUCH_Y(e));
         const v_btn *bt = lnp_show ? V_SHOW : V_REH;
@@ -480,18 +486,21 @@ static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts t
         v_touch_btn = -1;
     }
 }
-static void v_column(void)
+static void v_held_rel(void)                      /* back in rehearsal: PUNCH / DROP let go */
 {
-    char buf[24];
-    int i, show = lnp_show != 0;
-    const v_btn *bt = show ? V_SHOW : V_REH;
-    if (!show && v_held) {                        /* back in rehearsal: PUNCH / DROP let go */
+    if (!lnp_show && v_held) {                        /* back in rehearsal: PUNCH / DROP let go */
         if (v_held >> B_FX & 1u)
             vq_put(VQ_BTN, B_FX, 0, 0);
         if (v_held >> B_SCL & 1u)
             vq_put(VQ_BTN, B_SCL, 0, 0);
         v_held = 0;
     }
+}
+static void v_column(void)
+{
+    char buf[24];
+    int i, show = lnp_show != 0;
+    const v_btn *bt = show ? V_SHOW : V_REH;
     vg_text(vg_itoa((int)bpm_div(), buf), 400, 0, VG_HUGE, V_AMBER, VG_CENTER);
     vg_text(show ? "SHOW" : "REH", 400, 56, VG_SMALL, show ? 0xE0664A : V_DIM, VG_CENTER);
     for (i = 0; i < 6; i++) {
@@ -536,8 +545,14 @@ void vibe_on_draw(uint16_t *fb)
         vg_controls("LIVEnPERF", V_HELP, (int)(sizeof V_HELP / sizeof V_HELP[0] / 2));
         return;
     }
-    v_blit_scaled(fb);
-    v_column();
+    v_held_rel();
+    vs_labels();
+    if (vs_on()) {
+        vs_draw();                                /* (2.0-B) the native STAGE / SHOW */
+    } else {
+        v_blit_scaled(fb);
+        v_column();
+    }
     /* the flash: a store write a moment after the last change, never from the audio */
     w = web_flash_writes_count();
     if (w != v_flash_writes) {
