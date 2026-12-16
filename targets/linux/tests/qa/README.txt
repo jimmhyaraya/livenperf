@@ -18,11 +18,16 @@ Run:  VIBE_SDK=<vibe-fm-sdk checkout> sh targets/linux/tests/qa/run.sh [x86|a64|
       QA_REALTIME=1: real-time pacing instead of --fast.  QA_TRACE=1: every frame the host sends the SMK.
 
 Scenarios: handshake, keys, buttons, songs, pads, unplug, editor, editor2, two-smk, burst, burst2, mode, idle-flash,
-save-held, garbage, silent, storm, rate, latency.
+save-held, garbage, silent, storm, rate, sxpieces, latency.
+
+ThreadSanitizer (CI: run.sh tsan with QA_REALTIME=1, the flows truly in parallel): a race not listed in
+tsan-known.supp fails the run; each line there names its owner (the VIBE SDK, Port, the Linux image).
 
 Known failures (QA_KNOWN in run.sh; reported to the owners, 16-dic-2026; take each out when it is fixed):
-  burst2   more than ~250 MIDI messages in one pass of the control flow: the VIBE target's event queue (livenperf.c
-           vq_put, 256) drops the rest without a word; note-offs among them leave notes sounding.
   editor   (L2, after 1.4.3's v_sx_q in livenperf.c, which fixed editor2: two or ten GETs in one pass, a reply each)
            200 editor requests in one pass: v_sx_q (4 KB) fills, as the host takes one SysEx per pass (~66 a
            second); 124 replies of 200, and the SMK's frames wait behind the editor's for seconds (1 frame in 2 s).
+  sxpieces a long SysEx in pieces (ALSA's rawmidi bridge, ~256 bytes an event): lnp-host hands each piece on as a
+           SysEx of its own, so a cut one is taken in part (a backup DATA shorter than sent, a 1.5 KB or a 5 KB
+           SysEx answered from its first piece). Joined per sender in the Linux image's PR 29 (7eb3c39).
+Fixed: burst2 (L1, more than ~250 MIDI messages in one pass left notes sounding): vq 4096 in livenperf.c (PR 36).
