@@ -1,0 +1,288 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * LIVEnPERF on VIBE: the native SOUNDS and PUT ON (UX Expert's n-sounds-1x.png and n-puton-1x.png, approved by Jim
+ * 2026-12-16). SOUNDS: the song's 16 sounds as rows (number, name, engine, its level, the track that plays it), the tabs
+ * SOUNDS / BROWSE, KNOB 1 SOUND, 2 ON, 3 LEVEL, 4 the action SAVE runs. PUT ON: the places the sound can go, SAVE puts
+ * it there. Read from the core as lnp_graph_snd / lnp_pon_box read it; what a key or a touch does is what the unit's
+ * knob or SAVE does (lnp_knob_snd, lnp_pon_*): nothing of the core changed. */
+
+static int vn_on(void)                             /* the native SOUNDS instead of the FM-1's picture */
+{
+    return !lnp_stage && !(lnp_gd && !lnp_show) && !ui.home && !ui.menu && cur_page()->graph == GR_LSND &&
+           lnp_cur != LNP_NONE && !lnp_pon_on() && !lnp_usub_on() && !lnp_lconf && !lnp_urn_on();
+}
+static int vo_on(void)                             /* PUT ON, from SOUNDS or BROWSE */
+{
+    return !lnp_stage && !(lnp_gd && !lnp_show) && !ui.home && !ui.menu && lnp_pon_on() != 0;
+}
+
+/* the rows (positions are tables: UX Expert / Jim may move them) */
+static const vs_key VN_K[6] = {{"HOME", "SONG", VA_HOMEK}, {"PUT ON", 0, VA_PUTON}, {0, 0, VA_NONE},
+                               {0, 0, VA_NONE}, {"GLO", 0, VA_GLO}, {"SAVE", 0, VA_SAVE}};
+static const vs_key VO_K[6] = {{"HOME", "BACK", VA_HOMEK}, {0, 0, VA_NONE}, {0, 0, VA_NONE},
+                               {0, 0, VA_NONE}, {0, 0, VA_NONE}, {"SAVE", "PUT ON", VA_SAVE}};
+
+static void vn_keys_draw(const vs_key *K, const char *const sub[6], uint32_t dead)
+{
+    int i;
+    vg_rect(0, 280, 480, 1, VS_SEP);
+    for (i = 0; i < 6; i++) {
+        int a = i * 80, on = vs_down == i, dd = (int)(dead >> i) & 1;
+        const char *sb = sub[i] ? sub[i] : K[i].sub;
+        if (!K[i].cap)
+            continue;
+        vg_rect(a + 2, 284, 76, 34, on ? VS_AM : VS_BG2);
+        if (!on)
+            vg_frame(a + 2, 284, 76, 34, 1, K[i].act == VA_SAVE ? VS_HI : VS_MID);
+        if (sb && *sb) {
+            vg_text(K[i].cap, a + 40, 285, VG_BOLD, on ? 0x000000 : dd ? VS_DIM : VS_HI, VG_CENTER);
+            vg_text(sb, a + 40, 301, VG_SMALL, on ? 0x000000 : VS_DIM, VG_CENTER);
+        } else {
+            vg_text(K[i].cap, a + 40, 293, VG_BOLD, on ? 0x000000 : dd ? VS_DIM : VS_HI, VG_CENTER);
+        }
+    }
+}
+static void vn_msg(void)
+{
+    if (ui.msg_t && vs_msg_ok()) {
+        vg_rect(0, 263, 480, 17, 0xFFFFFF);
+        vg_text(ui.msg, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
+    }
+}
+static void vn_knob4(int x, const char *lb, const char *v, uint32_t c, int lit, int last)
+{
+    vg_text(lb, x + 4, 224, VG_BOLD, c, VG_LEFT);
+    vg_text(v, x + 4, 238, VG_BIG, lit ? VS_HI : VS_DIM, VG_LEFT);
+    if (!last)
+        vg_rect(x + 114, 224, 1, 52, VS_SEP);
+}
+
+/* ---- SOUNDS ---- */
+#define VN_ROWS 6u
+static uint8_t vn_first;
+static uint32_t vn_trk(uint32_t n)                 /* the track that plays sound n (NTRK none), as lnp_graph_snd marks it */
+{
+    return lnp_snd_trk(n);
+}
+static const char *vn_eng(uint32_t n, char *b)     /* sound n's engine, as stored (KIT and its kit for the drums) */
+{
+    const lnp_csong_t *c = lnp_csong(lnp_cur);
+    const lnp_plc_t *p;
+    uint32_t u, h = vn_trk(n);
+    if (!c)                                        /* (not stored yet: as its track plays it) */
+        return h < NPART ? N_ENGNAME[trk[h].eng_req % NENGINES] : "";   /* (stored: a track may be lending it to the
+                                                    * sound heard while KNOB 1 picks, lnp_pv_hear) */
+    p = &c->plc[n % LNP_SNDS];
+    if ((p->kind & LNP_PL_KIND) == LNP_SND_EMPTY)
+        return "";
+    if ((p->kind & LNP_PL_KIND) == LNP_SND_DRUM) {
+        str_cpy(b, "KIT ", 12);
+        str_cpy(b + 4, DRUM_KIT_NAMES[clamp(p->preset, 0, DRUM_KITS - 1)], 8);
+        return b;
+    }
+    u = p->ulo + 256u * p->uhi;
+    return N_ENGNAME[(u ? up_crec(u - 1u)->engine : p->engine) % NENGINES];
+}
+static void vn_rows(void)
+{
+    const lnp_song_t *s = lnp_song(lnp_cur);
+    const lnp_csong_t *c = lnp_csong(lnp_cur);
+    uint32_t row, n, sel = lnp_snd_sel;
+    int f = (int)sel - 2;
+    f = f < 0 ? 0 : f > (int)(LNP_SNDS - VN_ROWS) ? (int)(LNP_SNDS - VN_ROWS) : f;
+    vn_first = (uint8_t)f;
+    for (row = 0; row < VN_ROWS; row++) {
+        int y = 72 + (int)row * 24, on;
+        uint32_t kd, h, lv, cl, c2;
+        char tag[4], nm[16], eb[12];
+        n = (uint32_t)f + row;
+        on = n == sel;
+        kd = lnp_snd_kind(s, n);
+        h = vn_trk(n);
+        if (on)
+            vg_rect(0, y, 480, 23, VS_AM);
+        fmt_int(tag, (int32_t)n + 1);
+        lnp_snd_label(nm, lnp_cur, n);
+        cl = on ? 0x000000 : kd == LNP_SND_EMPTY ? VS_DIM : n >= LNP_SND ? VS_MID : VS_HI;
+        c2 = on ? 0x000000 : VS_DIM;
+        vg_text(tag, 12, y + 4, VG_BOLD, c2, VG_LEFT);
+        vg_text(nm, 40, y + 4, VG_MED, cl, VG_LEFT);
+        vg_text(vn_eng(n, eb), 176, y + 4, VG_SMALL, c2, VG_LEFT);
+        if (kd != LNP_SND_EMPTY && LNP_ENTRY(n))
+            vg_text("ON 1", 250, y + 4, VG_SMALL, c2, VG_LEFT);   /* (ENTRY BAR: its arp waits for the 1) */
+        if (kd != LNP_SND_EMPTY) {                 /* its level: the track's, or the one kept with it */
+            if (h == TRK_DRUM)
+                lv = (uint32_t)song.g[G_DRLVL];
+            else if (h < NTRK)
+                lv = (uint32_t)trk[h].p[P_LEVEL];
+            else
+                lv = c && c->plc[n].level != LNP_LV_OWN ? c->plc[n].level : LNP_LV_DEF;
+            vg_rect(290, y + 10, 90, 3, on ? 0x5A3A10 : VS_SEP);
+            vg_rect(290, y + 10, (int)(lv * 90u / 127u), 3, on ? 0x000000 : h < NTRK ? VS_AM : VS_DIM);
+        }
+        {                                          /* the tracks that play it, their colours, from the right */
+            int x = 448;
+            uint32_t t;
+            for (t = NTRK; t-- > 0u;) {
+                char tn[3] = {'T', (char)('1' + t), 0};
+                if (t == TRK_DRUM ? !(h == TRK_DRUM) : !(t < NPART && lnp_tsnd[t] == n))
+                    continue;
+                if (t == TRK_DRUM)
+                    tn[0] = 'D', tn[1] = 'R';
+                vg_rect(x, y + 3, 22, 17, on ? 0x000000 : VS_TCOL[t & 3u]);
+                vg_text(tn, x + 11, y + 4, VG_BOLD, on ? VS_AM : 0x000000, VG_CENTER);
+                x -= 26;
+            }
+        }
+    }
+}
+static void vn_knobs(void)                         /* as lnp_cols_snd: SOUND n/16, ON, LEVEL, the action */
+{
+    const lnp_acts_t *t = lnp_acts();
+    uint32_t h = lnp_snd_trk(lnp_snd_sel);
+    char v[16], on[4], lv[16];
+    const char *un = "";
+    fmt_int(v, (int32_t)lnp_snd_sel + 1);
+    str_cpy(v + str_len(v), "/16", 4);
+    on[0] = 'T', on[1] = (char)('1' + h), on[2] = 0;
+    if (h == TRK_DRUM)
+        str_cpy(on, "DR", sizeof on);
+    else if (h >= NPART)
+        str_cpy(on, "--", sizeof on);
+    if (h == TRK_DRUM)
+        param_format(&GP[G_DRLVL], song.g[G_DRLVL], lv, &un);
+    else if (h < NTRK)
+        param_format(&TP[P_LEVEL], trk[h].p[P_LEVEL], lv, &un);
+    else
+        str_cpy(lv, "--", sizeof lv);
+    vg_rect(0, 220, 480, 1, VS_SEP);
+    vn_knob4(VS_CX[0], lnp_snd_sel >= LNP_SND ? "PRESET" : "SOUND", v, VS_TCOL[0], 1, 0);
+    vg_rect(VS_CX[0] + 4, 266, 100, 3, VS_SEP);
+    vg_rect(VS_CX[0] + 4, 266, (int)((lnp_snd_sel + 1u) * 100u / LNP_SNDS), 3, VS_TCOL[0]);
+    vn_knob4(VS_CX[1], "ON", on, VS_TCOL[1], h < NTRK, 0);
+    vn_knob4(VS_CX[2], "LEVEL", lv, VS_TCOL[2], h < NTRK, 0);
+    if (h < NTRK) {
+        uint32_t l = (uint32_t)(h == TRK_DRUM ? song.g[G_DRLVL] : trk[h].p[P_LEVEL]);
+        vg_rect(VS_CX[2] + 4, 266, 100, 3, VS_SEP);
+        vg_rect(VS_CX[2] + 4, 266, (int)(l * 100u / 127u), 3, VS_TCOL[2]);
+    }
+    vn_knob4(VS_CX[3], "SAVE", t ? LNP_AN[t->a[lnp_act % t->n] >> 3] : "", VS_TCOL[3], t != 0, 1);
+}
+static int vn_full(void)
+{
+    return lnp_snd_kind(lnp_song(lnp_cur), lnp_snd_sel) != LNP_SND_EMPTY;
+}
+static void vn_draw(void)
+{
+    const lnp_acts_t *t = lnp_acts();
+    char on[4] = {'T', (char)('1' + song.sel % 3u), 0, 0};
+    const char *sub[6] = {0, on, 0, 0, 0, t ? LNP_AN[t->a[lnp_act % t->n] >> 3] : ""};
+    uint32_t h = lnp_snd_trk(lnp_snd_sel);
+    if (h < NPART)
+        on[1] = (char)('1' + h);
+    else if (h == TRK_DRUM)
+        on[0] = 'D', on[1] = 'R';
+    vs_brw_head2(0);
+    vn_rows();
+    vn_knobs();
+    vn_keys_draw(VN_K, sub, vn_full() ? 0u : 2u);
+    vn_msg();
+}
+static void vn_sel(uint32_t n)                     /* to sound n, as KNOB 1 turned there (heard as it is picked) */
+{
+    if (n < LNP_SNDS && n != lnp_snd_sel)
+        lnp_knob_snd(0, (int32_t)n - (int32_t)lnp_snd_sel), ui.force = 1;
+}
+static void vn_key(int i)                          /* (the control flow) */
+{
+    uint32_t a = VN_K[i % 6].act;
+    if (a == VA_HOMEK) {
+        vq_put(VQ_TAP, B_HOME, 80, 0);
+    } else if (a == VA_PUTON) {                    /* TO, as SAVE on KNOB 4's TO: PUT ON */
+        lnp_act_run = 1;
+        lnp_knob_snd(1, 1);
+        lnp_act_run = 0;
+        ui.force = 1;
+    } else if (a == VA_GLO || a == VA_SAVE) {
+        vs_act(a);
+    }
+}
+static void vn_touch(int x, int y)                 /* a DOWN on SOUNDS */
+{
+    if (y >= 40 && y < 68 && x >= 102 && x < 188) {   /* the BROWSE tab: the page after SOUNDS, as SELECT */
+        lnp_page_walk(1);
+        ui.force = 1;
+    } else if (y >= 72 && y < 72 + (int)VN_ROWS * 24) {
+        vn_sel(vn_first + (uint32_t)(y - 72) / 24u);
+    } else if (y >= 282) {
+        vn_key(x / 80);
+    }
+}
+
+/* ---- PUT ON ---- */
+static void vo_draw(void)
+{
+    char nm[16], b[16], hd[28];
+    uint32_t r, n = lnp_pon_rows(), how = 0;
+    const char *ask;
+    const char *sub[6] = {0, 0, 0, 0, 0, 0};
+    if (lnp_pon == LNP_PON_BRW)
+        lnp_up_name(nm);
+    else
+        lnp_snd_label(nm, lnp_cur, lnp_pon - 1u);
+    if (lnp_pon == LNP_PON_BRW && lnp_pon_row < NPART)
+        lnp_pon_place(lnp_pon_row, &how);
+    ask = lnp_pon_cf ? "SAVE AGAIN: REPLACE" : how == 1u ? "SAVE REPLACES WHAT IT PLAYS"
+          : how == 3u ? "THE SONG IS FULL" : "";
+    vs_brw_head2(-1);
+    str_cpy(hd, "PUT ", sizeof hd);
+    str_cpy(hd + 4, nm, 14);
+    str_cpy(hd + str_len(hd), " ON", sizeof hd - str_len(hd));
+    vg_text(hd, 240, 44, VG_BOLD, VS_HI, VG_CENTER);
+    vg_rect(0, 68, 480, 1, VS_SEP);
+    for (r = 0; r < n; r++) {
+        int y = 72 + (int)r * 24, on = r == lnp_pon_row, place = r < NPART || n == 1u;
+        const char *tg = lnp_pon_tag(r);
+        if (on)
+            vg_rect(0, y, 480, 23, VS_AM);
+        if (place) {
+            uint32_t ti = n == 1u ? TRK_DRUM : r;
+            vg_rect(140, y + 3, 22, 17, on ? 0x000000 : VS_TCOL[ti & 3u]);
+            vg_text(tg, 151, y + 4, VG_BOLD, on ? VS_AM : 0x000000, VG_CENTER);
+            lnp_pon_label(b, r);
+            vg_text(b, 172, y + 4, VG_MED, on ? 0x000000 : VS_HI, VG_LEFT);
+            vg_text("NOW", 340, y + 4, VG_SMALL, on ? 0x000000 : VS_DIM, VG_LEFT);
+        } else {
+            vg_text(tg, 172, y + 4, VG_MED, on ? 0x000000 : VS_MID, VG_LEFT);
+        }
+    }
+    if (*ask)
+        vg_text(ask, 240, 198, VG_BOLD, lnp_pon_cf ? VS_RE : VS_AM, VG_CENTER);
+    vg_rect(0, 220, 480, 1, VS_SEP);
+    vn_knob4(VS_CX[0], "PUT ON", lnp_pon_row < NPART || n == 1u ? lnp_pon_tag(lnp_pon_row)
+                                 : lnp_pon_row == 3u ? "PLACE" : "USER", VS_TCOL[0], 1, 0);
+    vn_knob4(VS_CX[1], "", "", VS_TCOL[1], 0, 0);
+    vn_knob4(VS_CX[2], "", "", VS_TCOL[2], 0, 0);
+    vn_knob4(VS_CX[3], "SAVE", "PUT ON", VS_TCOL[3], how != 3u, 1);
+    vn_keys_draw(VO_K, sub, 0u);
+    vn_msg();
+}
+static void vo_key(int i)                          /* (the control flow) */
+{
+    uint32_t a = VO_K[i % 6].act;
+    if (a == VA_HOMEK)
+        vq_put(VQ_TAP, B_HOME, 80, 0);
+    else if (a == VA_SAVE)
+        vs_act(a);
+}
+static void vo_touch(int x, int y)                 /* a DOWN on PUT ON: a row picks it; the row picked, SAVE */
+{
+    if (y >= 72 && y < 72 + (int)lnp_pon_rows() * 24) {
+        uint32_t r = (uint32_t)(y - 72) / 24u;
+        if (r == lnp_pon_row)
+            vs_act(VA_SAVE);
+        else
+            lnp_pon_knob((int32_t)r - (int32_t)lnp_pon_row);
+    } else if (y >= 282) {
+        vo_key(x / 80);
+    }
+}

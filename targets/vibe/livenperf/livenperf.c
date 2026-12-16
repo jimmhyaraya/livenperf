@@ -463,6 +463,7 @@ static int v_btn_at(int x, int y)
 static uint32_t v_held;                           /* PUNCH / DROP latched by a tap (the event flow's) */
 #include "v_stage.c"                              /* (2.0-B) the native STAGE / SHOW */
 #include "v_page.c"                               /* (2.0-B) the native sound pages */
+#include "v_sounds.c"                             /* (2.0-B) the native SOUNDS and PUT ON */
 static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts that take mouse clicks send DOWN only at
                                                    * the release, so nothing here waits for a finger held */
 {
@@ -554,6 +555,10 @@ void vibe_on_draw(uint16_t *fb)
         vs_brw_draw();                            /* (2.0-B) the native BROWSE */
     } else if (vp_on()) {
         vp_draw();                                /* (2.0-B) the native sound pages */
+    } else if (vo_on()) {
+        vo_draw();                                /* (2.0-B) the native PUT ON */
+    } else if (vn_on()) {
+        vn_draw();                                /* (2.0-B) the native SOUNDS */
     } else {
         v_blit_scaled(fb);
         v_column();

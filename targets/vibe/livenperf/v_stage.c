@@ -94,6 +94,9 @@ static void vp_key(int i, int down);
 static void vp_touch(int x, int y);
 static void vs_brw_key(int i);
 static int vs_brw_touch(int x, int y);
+static int vn_on(void), vo_on(void);
+static const vs_key VN_K[6], VO_K[6];
+static void vn_key(int i), vo_key(int i), vn_touch(int x, int y), vo_touch(int x, int y);
 /* F1-F6 under the display (the soft keys: hosts send no touch there, SDK 18): the row's keys. PUNCH / DROP held as
  * the unit's FX / SEL; the rest on the press */
 static int vs_fkey(const vibe_event *e)            /* 1: taken */
@@ -104,10 +107,11 @@ static int vs_fkey(const vibe_event *e)            /* 1: taken */
         vp_key(i, e->down != 0);
         return 1;
     }
-    if (i >= 0 && i <= 5 && vs_brw_on()) {
+    if (i >= 0 && i <= 5 && (vs_brw_on() || vn_on() || vo_on())) {
+        int w = vo_on() ? 2 : vn_on() ? 1 : 0;
         vs_down = e->down ? (int8_t)i : (int8_t)-1;
         if (e->down)
-            vs_brw_key(i);
+            w == 2 ? vo_key(i) : w == 1 ? vn_key(i) : vs_brw_key(i);
         return 1;
     }
     if (!vs_on() || i < 0 || i > 5)
@@ -145,13 +149,13 @@ static uint32_t vs_f1_held(void)                   /* (each frame) 0..1000 of th
 static void vs_labels(void)                        /* the keys' captions for the host's panel, when the row changes */
 {
     static int8_t last = -1;
-    int m = vs_on() ? 1 + (lnp_show != 0) : vs_brw_on() ? 3 : vp_on() ? 4 : 0, i;
+    int m = vs_on() ? 1 + (lnp_show != 0) : vs_brw_on() ? 3 : vp_on() ? 4 : vn_on() ? 5 : vo_on() ? 6 : 0, i;
+    const vs_key *K = m == 6 ? VO_K : m == 5 ? VN_K : m == 4 ? VP_K : m == 3 ? VS_BRW_K : m == 2 ? VS_SHOW_K : VS_REH_K;
     if (m == last)
         return;
     last = (int8_t)m;
     for (i = 0; i < 6; i++)
-        vibe_label(VB_F1 + i, m == 4 ? VP_K[i].cap : m == 3 ? (VS_BRW_K[i].cap ? VS_BRW_K[i].cap : "") : m == 2 ? VS_SHOW_K[i].cap : m == 1 ? VS_REH_K[i].cap
-                              : i == 4 ? "HOME" : i == 5 ? "SAVE" : "");
+        vibe_label(VB_F1 + i, m ? (K[i].cap ? K[i].cap : "") : i == 4 ? "HOME" : i == 5 ? "SAVE" : "");
 }
 static int vs_touch(const vibe_event *e)           /* 1: taken by the native stage */
 {
@@ -161,11 +165,12 @@ static int vs_touch(const vibe_event *e)           /* 1: taken by the native sta
             vp_touch(x, y);
         return 1;
     }
-    if (vs_brw_on()) {
+    if (vs_brw_on() || vn_on() || vo_on()) {
+        int w = vo_on() ? 2 : vn_on() ? 1 : 0;
         if (e->id == VIBE_TOUCH_UP)
             vs_down = -1;
         else if (e->id == VIBE_TOUCH_DOWN)
-            vs_brw_touch(x, y);
+            w == 2 ? vo_touch(x, y) : w == 1 ? vn_touch(x, y) : (void)vs_brw_touch(x, y);
         return 1;
     }
     if (!vs_on())
@@ -510,7 +515,9 @@ static void vs_brw_rows(void)
             }
     }
 }
-static void vs_brw_head(void)
+static void vs_brw_head2(int tab);
+static void vs_brw_head(void) { vs_brw_head2(1); }
+static void vs_brw_head2(int tab)                  /* tab: 0 SOUNDS, 1 BROWSE lit; -1 no tabs */
 {
     char b[24], nm[14];
     uint32_t w;
@@ -531,11 +538,19 @@ static void vs_brw_head(void)
     w = (uint32_t)vg_text(b, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
     vg_text("BPM", 474 - (int)w - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
     vg_rect(0, 37, 480, 1, VS_SEP);
+    if (tab < 0)
+        return;
     /* the tabs: SOUNDS, BROWSE */
-    vg_frame(10, 42, 86, 25, 1, VS_SEP);
-    vg_text("SOUNDS", 53, 46, VG_BOLD, VS_MID, VG_CENTER);
-    vg_rect(102, 42, 86, 25, VS_AM);
-    vg_text("BROWSE", 145, 46, VG_BOLD, 0x000000, VG_CENTER);
+    if (tab == 0)
+        vg_rect(10, 42, 86, 25, VS_AM);
+    else
+        vg_frame(10, 42, 86, 25, 1, VS_SEP);
+    vg_text("SOUNDS", 53, 46, VG_BOLD, tab == 0 ? 0x000000 : VS_MID, VG_CENTER);
+    if (tab == 1)
+        vg_rect(102, 42, 86, 25, VS_AM);
+    else
+        vg_frame(102, 42, 86, 25, 1, VS_SEP);
+    vg_text("BROWSE", 145, 46, VG_BOLD, tab == 1 ? 0x000000 : VS_MID, VG_CENTER);
     vg_rect(0, 68, 480, 1, VS_SEP);
 }
 static void vs_brw_knobs(void)                     /* as lnp_brw_cols: KNOB 1 the row, 2 TYPE, 3 ENGINE, 4 the action */
