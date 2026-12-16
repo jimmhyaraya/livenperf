@@ -460,8 +460,9 @@ static const lnp_ghl_t LNP_GH_MCH[] = {{"KEYS PLAY THE TRACK IN USE", 14, 62, 2,
 #if LNP_GH_ALL
 static const lnp_ghl_t LNP_GH_GLOBAL[] = {{"CLICK: METRONOME (OR IN REC)", 0, 0, 2, 0},
                                           {"TUNE: WHOLE UNIT, IN CENTS", 0, 0, 2, 1},
-                                          {"SYNC: OWN TEMPO, USB OR TRS", 0, 0, 2, 2},
-                                          {"CLOCK: MIDI CLOCK OUT (USB)", 0, 0, 2, 3}};
+                                          {"SYNC: INTERNAL OR MIDI CLOCK", 0, 0, 2, 2},
+                                          {"CLOCK: SENDS THE MIDI CLOCK", 0, 0, 2, 3}};   /* (no USB, TRS named:
+                                                                                     * the VIBE's MIDI is its host's) */
 #endif
 static const lnp_ghl_t LNP_GH_MIDI[] = {{"PC n ON PEDAL CH: SONG n+1", 14, 4, 4, 0},   /* (DIM: PC off, or no PEDAL CH) */
                                         {"OUT: THE KEYS, OR SEQ TOO", 14, 22, 4, 1},
