@@ -43,7 +43,7 @@ To check on the hardware (marked [check] in the files)
     command. If the picture is mirrored, change 0x28 (0xE8, 0x68 ...).
   - SPI speed 32 MHz with about 15 cm of cable (spi-max-frequency).
   - Touch orientation: the panel is portrait (320 x 480). Use lnp-host --touch-swap / --touch-inv-x / --touch-inv-y
-    through /etc/default/livenperf (LNP_HOST_ARGS="..."). /etc is read-only: mount -o remount,rw / to edit.
+    in livenperf.conf on the LNPLOG partition (LNP_HOST_ARGS="..."), editable on a Mac or PC.
 
 Build (Linux, about 1 hour the first time)
   python3 tools/gen_*.py ... (the generators, as in .github/workflows/linux.yml)

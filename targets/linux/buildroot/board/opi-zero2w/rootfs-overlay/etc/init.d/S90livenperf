@@ -66,6 +66,8 @@ run() {
 case "$1" in
 start)
 	[ -f /etc/default/livenperf ] && . /etc/default/livenperf
+	# Settings a Mac or PC can edit on the LNPLOG partition, e.g. LNP_HOST_ARGS="--touch-swap --touch-inv-y"
+	[ -f /log/livenperf.conf ] && . /log/livenperf.conf
 	logcopy &
 	run &
 	;;
