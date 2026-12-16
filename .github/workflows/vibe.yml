@@ -4,7 +4,7 @@
 name: vibe
 on:
   push:
-    paths: ['targets/vibe/**', 'tools/build_vibe.sh', 'web/emu/livenperf_web.c', 'firmware/src/**', 'tests/hostsim.c', '.github/workflows/vibe.yml']
+    paths: ['targets/vibe/**', 'assets/**', 'tools/gen_*.py', 'firmware/hal/**', 'tools/build_vibe.sh', 'web/emu/livenperf_web.c', 'targets/host/**', 'firmware/src/**', 'tests/hostsim.c', '.github/workflows/vibe.yml']
     tags: ['vibe-v*']
   workflow_dispatch:
 permissions:
@@ -42,4 +42,4 @@ jobs:
       - name: Release
         if: startsWith(github.ref, 'refs/tags/vibe-v')
         env: {GH_TOKEN: '${{ github.token }}'}
-        run: gh release create "$GITHUB_REF_NAME" build/vibe/livenperf.wasm build/vibe/livenperf.zip --prerelease --title "LIVEnPERF VIBE ${GITHUB_REF_NAME#vibe-v}" --notes "LIVEnPERF for the VIBE FM SDK (Playground, VIBE FM VST, VIBE Box). GPL-3.0-only. Based on SLOOP (isod89) and Felucca (Hugelton Instruments)."
+        run: gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" build/vibe/livenperf.wasm build/vibe/livenperf.zip --prerelease --title "LIVEnPERF VIBE ${GITHUB_REF_NAME#vibe-v}" --notes "LIVEnPERF for the VIBE FM SDK (Playground, VIBE FM VST, VIBE Box). GPL-3.0-only. Based on SLOOP (isod89) and Felucca (Hugelton Instruments)."

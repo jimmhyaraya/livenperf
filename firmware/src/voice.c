@@ -23,7 +23,17 @@ static uint32_t vage;                                   /* voice ages: one clock
 #define SMK_VIB_K (SMK_VIB_HZ * 179u)          /* phase per TIMER4 tick: 2^32 / 24e6 = 178.96 */
 static volatile int32_t perf_bend;
 static volatile int32_t perf_modw;
-static volatile uint8_t perf_at[NTRK];         /* LIVEnPERF 0.6: each track's pressure now, 0..127 (lnp_smk.c: the pads) */
+#endif
+#if LNP_AT
+#ifndef SMK_VIB_K
+#define SMK_VIB_HZ 6u
+#define SMK_VIB_K (SMK_VIB_HZ * 179u)          /* (AFTERTOUCH's VIBRATO, as the SMK's mod wheel's) */
+#endif
+static volatile uint8_t perf_at[NTRK];         /* LIVEnPERF 0.6: each track's pressure now, 0..127 (lnp_smk.c: the pads;
+                                                * 2.0-A, not the SMK: a MIDI keyboard's pressure, lnp_seq.c lnp_on_at_msg) */
+#if !BOARD_SMK37
+static uint32_t at_vph[NTRK];                   /* (the vibrato's phase per track: 2^32/44100 a Hz-sample) */
+#endif
 #endif
 /* engines that play recorded material (a position, not a phase): no phases kept or spread */
 #if FELUCCA_SLICE
@@ -821,8 +831,11 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     int32_t tune_fine = (song.g[G_TUNE] * 16 - tune * 100) * 2367 / 16000;   /* rest, in 1/4096 (1 ct = 2.367) */
     uint32_t nr = 0, fade = t->xf_on && t->xf;
     int32_t bendq;
-#if BOARD_SMK37
+#if LNP_AT
     int32_t at_q, at_c, at_s, at_v;                     /* (LIVEnPERF: AFTERTOUCH's pitch, cutoff, shape, vibrato) */
+#if !BOARD_SMK37
+    uint32_t at_ph;                                     /* (2.0-A) the vibrato's phase this block, once per track */
+#endif
 #endif
     int16_t pe_new[8];
     for (i = 0; i < n; i++)
@@ -839,7 +852,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                                                                          * gliding (a quarter of the way a block) */
     if (e->block)                                       /* the engine's per-part work (DRAWBAR: bars, rotor) */
         e->block(t);
-#if BOARD_SMK37
+#if LNP_AT
     {   /* LIVEnPERF 0.6 AFTERTOUCH (the sound's P_AT, lnp_core.h): the track's pressure by SENS, to PITCH, CUT, SHAPE or
          * a vibrato of its own, AMOUNT either way; this block's */
         uint32_t ti = (uint32_t)(t - trk), a = ti < NTRK ? perf_at[ti] : 0u, s = LNP_AT_SENS(p[P_AT]);
@@ -855,6 +868,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             default: break;
             }
         }
+#if !BOARD_SMK37
+        at_ph = (at_vph[ti % NTRK] += n * (SMK_VIB_HZ * 97391u));   /* (one step a block, whatever the voices) */
+#endif
     }
 #endif
     for (i = 0; i < NVOICE; i++) {
@@ -936,6 +952,15 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 q += (tri * at_v) >> 10;
             }
             q += at_q;
+#elif LNP_AT
+            if (at_v) {                                 /* (2.0-A) AFTERTOUCH's vibrato, as the SMK's: a phase of the
+                                                         * track's own, by samples (no TIMER4 on a host) */
+                uint32_t ph = at_ph;
+                int32_t tri = (int32_t)((ph >> 15) & 0xFFFFu);
+                tri = (ph & 0x80000000u ? 0xFFFF - tri : tri) - 32768;
+                q += (tri * at_v) >> 10;
+            }
+            q += at_q;
 #endif
             pitch = (q >> 8) + tune;
             m.pitch16 = clamp(pitch, 0, 2047);
@@ -956,11 +981,11 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (v->vel > 110)                               /* accent opens the filter with the env */
             m.cutoff += (m.envq15 * 24) >> 7;
 #endif
-#if BOARD_SMK37
+#if LNP_AT
         m.cutoff += at_c;                               /* LIVEnPERF: AFTERTOUCH */
 #endif
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
-#if BOARD_SMK37
+#if LNP_AT
         m.shape += at_s;                                /* LIVEnPERF: AFTERTOUCH */
 #endif
         e->render(t, v, out, n, &m);

@@ -201,6 +201,9 @@ static void lnp_on_mel_tick(track_t *t);
 static void lnp_grid_block(void);
 static void lnp_count_in(uint32_t n);
 static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
+#if LNP_AT && !BOARD_SMK37
+static int lnp_on_at_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);   /* (2.0-A) a keyboard's pressure */
+#endif
 static void lnp_on_ui_req(void);
 /* (2.0) an SMK-37 controller heard, any board (lnp_ctlh.c): its channel 16 (lnp_on_show_msg's first), its pads played
  * as the white keys here with the keys' own (keyboard_block), its SysEx (editor.c ed_service), the lights (lnp_on_leds) */

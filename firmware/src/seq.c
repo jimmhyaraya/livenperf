@@ -3562,6 +3562,10 @@ static void events_block(uint32_t n)
             continue;                                 /* (LIVEnPERF: the Show channel, for the UI; lnp_seq.c) */
         if (lnp_on_rmt_msg(st, ch, d1, d2))
             continue;                                 /* (LIVEnPERF: the MIDI remote, GLO > REMOTE; lnp_seq.c) */
+#if LNP_AT && !BOARD_SMK37
+        if (lnp_on_at_msg(st, ch, d1, d2))
+            continue;                                 /* (LIVEnPERF 2.0-A: a keyboard's pressure; lnp_seq.c) */
+#endif
         if (LNP_SEQ_UI && song.g[G_RMCH] && ch == (uint32_t)song.g[G_RMCH] - 1u && st == 0xB0u && d1 >= REMOTE_CC0 &&
             d1 < REMOTE_CC0 + 14u) {                  /* 2.7: REMOTE (GLO > MIDI 3): the buttons over MIDI */
             remote_cc(d1 - REMOTE_CC0, d2);

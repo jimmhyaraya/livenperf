@@ -3,7 +3,7 @@
  * Copyright (C) 2026 jimmhy araya. Based on SLOOP (isod89) and Felucca (Leo Kuroshita, Hugelton Instruments), GPL-3.0.
  *
  * Version 0.1 (the "adapter" stage of /mnt/project-files/livenperf/vibe/plan-port-vibe-es.txt): the whole firmware
- * runs as the browser emulator runs it (web/emu/livenperf_web.c, included below: the simulated FM-1, its 1 MiB flash
+ * runs as the browser emulator runs it (targets/host/lnp_host.c, as the emulator's web/emu/livenperf_web.c; included below: the simulated FM-1, its 1 MiB flash
  * in RAM, the main loop driven by the audio clock), and this file is the hardware contract on the VIBE side:
  *   - audio: the engine renders at 44.1 kHz (FS) and is resampled to the host's rate;
  *   - input: VIBE buttons / encoders as FM-1 labels / roles, MIDI as the FM-1's MIDI input, VIBE keys as FM-1 keys;
@@ -18,11 +18,24 @@
 #if V_UI_FLOW
 #define WEB_UI_EXTERN
 #endif
+#ifndef LNP_VERSION
+#define LNP_VERSION "0.2-dev"         /* (INFO, the splash: the VIBE port's own; a release passes -DLNP_VERSION) */
+#endif
+#define LNP_AT 1                  /* (2.0-A) a MIDI keyboard's pressure (channel or poly) plays the sound's AFTERTOUCH */
+#define LNP_PADS 1                /* (2.0) the pads' four modes (lnp_pads.c), the VIBE's 4 x 4 */
+#define LNP_FADERS 1              /* (2.0) a device's faders: GLO > FADERS */
+#define LNP_GH_ALL 1              /* (2.0) a help line for every GLO knob (lnp_glo_help): the VIBE draws one under each row */
+#define LNP_NO_BATT 1             /* (2.0) no battery nor USB in the FM-1 picture's header: not a VIBE's (UX Expert) */
+static void v_col_hook(unsigned int c, const char *lb, const char *val, const char *un);   /* (v_glo.c) */
+#define LNP_COL_HOOK(c, lb, val, un, vc) v_col_hook((c), (lb), (val), (un))   /* (the core's columns, for GLO) */
+#define LNP_BOARD_ID 2            /* INFO's board byte: the editor reads BK_GET in 192 B pieces (frames <= 256 B) */
 #define LNP_GD_FM1 0                    /* (the FM-1's welcome GUIDE names FM-1 buttons: not on VIBE) */
-#include "../../../web/emu/livenperf_web.c"
+#include "../../host/lnp_host.c"
 #include "vibe.h"
 #include "vibe_gfx.h"
 #include "vibe_splash.h"
+
+static int vg_event(const vibe_event *e);   /* (v_glo.c) */
 
 VIBE_PARALLEL_AUDIO
 
@@ -30,7 +43,7 @@ void abort(void) { __builtin_trap(); }   /* (the harness's assert paths: never t
 
 /* ---- the event queue: event flow -> audio flow (one writer, one reader) ---- */
 typedef struct { uint8_t kind, id; int16_t v; uint8_t m[3]; } vq_ev;
-enum { VQ_BTN, VQ_ENC, VQ_KEY, VQ_MIDI, VQ_TAP, VQ_PARAM };   /* VQ_TAP: press, released v ms later */
+enum { VQ_BTN, VQ_ENC, VQ_KEY, VQ_MIDI, VQ_TAP, VQ_PARAM, VQ_PAD };   /* VQ_TAP: press, released v ms later */
 #define VQ_N 256u
 static vq_ev vq[VQ_N];
 static volatile uint32_t vq_w, vq_r;
@@ -61,9 +74,8 @@ static int8_t vb_label(uint32_t vb)               /* VIBE button -> FM-1 label (
     case VB_K1: return B_SCL;  case VB_K2: return B_ENV;  case VB_K3: return B_LFO;
     case VB_K4: return B_ARP;  case VB_K5: return B_FX;   case VB_K6: return B_SEQ;
     case VB_RETURN: return B_HOME; case VB_DATA_PUSH: return B_SAVE; case VB_ENTER: return B_SAVE;
-    case VB_PLAY: return B_PLAY; case VB_STOP: return B_PLAY; case VB_REC: return B_REC;
+    case VB_PLAY: return B_PLAY; case VB_REC: return B_REC;   /* (STOP: v_event, only while playing) */
     case VB_OCT_DOWN: return B_OCTDN; case VB_OCT_UP: return B_OCTUP;
-    case VB_F5: return B_HOME; case VB_F6: return lnp_show ? B_HOME : B_SAVE;   /* (UX variant D) */
     default: return -1;
     }
 }
@@ -114,6 +126,13 @@ static void v_apply(vq_ev e)
                 fm1_in.notes |= 1u << e.id;
             else
                 fm1_in.notes &= ~(1u << e.id);
+        } else if (e.kind == VQ_PAD) {             /* (2.0) a pad: its mode's, else the white key it stands for */
+            if (!lnp_pad_in(e.id, (uint32_t)e.v) && LNP_PAD_WHITE[e.id % LNP_NPAD] < 27u) {
+                if (e.v)
+                    fm1_in.notes |= 1u << LNP_PAD_WHITE[e.id % LNP_NPAD];
+                else
+                    fm1_in.notes &= ~(1u << LNP_PAD_WHITE[e.id % LNP_NPAD]);
+            }
         } else if (e.kind == VQ_MIDI) {
             web_midi(e.m[0], e.m[1], e.m[2]);
         } else if (e.kind == VQ_TAP) {
@@ -135,6 +154,30 @@ static void vq_drain(void)                         /* the audio flow: MIDI (and,
 
 /* the main loop, in the control flow (V_UI_FLOW): a frame every 15 ms of device time, the inputs in between;
  * from every event and every draw (a plugin with its window closed still sends events) */
+/* the web editor's SysEx (web/editor/PROTOCOL.txt), as the FM-1 takes it over USB: in through VIBE_EV_SYSEX, the
+ * replies out frame by frame (vibe_midi_send_sysex: up to 256 bytes a frame; a longer one is dropped and counted) */
+static uint32_t v_sx_dropped;
+static void v_sx_send(uint32_t n)
+{
+    const uint8_t *o = web_sysex_out();
+    uint32_t i = 0, j;
+    while (i < n) {
+        if (o[i] != 0xF0u) {
+            i++;
+            continue;
+        }
+        for (j = i + 1u; j < n && o[j] != 0xF7u; j++)
+            ;
+        if (j >= n)
+            break;                                 /* (no end: not sent) */
+        if (j - i + 1u <= 256u)
+            vibe_midi_send_sysex(o + i, (int)(j - i + 1u));
+        else
+            v_sx_dropped++;
+        i = j + 1u;
+    }
+}
+static void v_par_sync(void);
 static void v_loop(void)
 {
 #if V_UI_FLOW
@@ -144,6 +187,8 @@ static void v_loop(void)
     if (fm1_ms - web_last_frame >= 15u) {
         web_last_frame = fm1_ms;
         web_frame();
+        v_par_sync();
+        v_sx_send(web_sysex_idle());               /* (WATCH's pushes) */
     } else {
         web_btn_merge();
         ui_input();
@@ -155,9 +200,68 @@ static void v_loop(void)
 static void v_touch(const vibe_event *e);
 static uint8_t v_saved[sizeof nor];               /* the image as last written to the store (the draw flow's) */
 
-static const vibe_param V_PARAMS[2] = {{"tempo", "Tempo", 40, 300, 100, "BPM", 0, 0},
-                                       {"show_mode", "Show mode", 0, 1, 0, "", 2, 0}};
-static const char *const V_GROUPS[2] = {"Stage", "Stage"};
+/* the host's parameters: tempo and the show mode (what the hosts need to take it as native, touch on), then the
+ * mixer of SDK 11 (fixed ids: a mixer controller, a profile's faders or the DAW move the tracks T1 T2 T3 DR) */
+static const char *const V_ONOFF[2] = {"OFF", "ON"};
+#define V_NPAR 14
+enum { VP_TEMPO, VP_SHOW, VP_MIX };                /* VP_MIX + 3 t: level, pan, mute of track t */
+static const vibe_param V_PARAMS[V_NPAR] = {
+    {"tempo", "Tempo", 40, 300, 100, "BPM", 0, 0},
+    {"show_mode", "Show mode", 0, 1, 0, "", 2, 0},
+    {"mix_1_level", "T1 Level", 0, 1, 104.0f / 127.0f, "", 0, 0}, {"mix_1_pan", "T1 Pan", -1, 1, 0, "", 0, 0},
+    {"mix_1_mute", "T1 Mute", 0, 1, 0, "", 2, V_ONOFF},
+    {"mix_2_level", "T2 Level", 0, 1, 104.0f / 127.0f, "", 0, 0}, {"mix_2_pan", "T2 Pan", -1, 1, 0, "", 0, 0},
+    {"mix_2_mute", "T2 Mute", 0, 1, 0, "", 2, V_ONOFF},
+    {"mix_3_level", "T3 Level", 0, 1, 104.0f / 127.0f, "", 0, 0}, {"mix_3_pan", "T3 Pan", -1, 1, 0, "", 0, 0},
+    {"mix_3_mute", "T3 Mute", 0, 1, 0, "", 2, V_ONOFF},
+    {"mix_4_level", "Drums Level", 0, 1, 104.0f / 127.0f, "", 0, 0}, {"mix_4_pan", "Drums Pan", -1, 1, 0, "", 0, 0},
+    {"mix_4_mute", "Drums Mute", 0, 1, 0, "", 2, V_ONOFF}};
+static const char *const V_GROUPS[V_NPAR] = {"Stage", "Stage", "Mix", "Mix", "Mix", "Mix", "Mix", "Mix",
+                                             "Mix", "Mix", "Mix", "Mix", "Mix", "Mix"};
+static float v_par_seen[V_NPAR];                   /* what the host was last told (the control flow's) */
+
+static int16_t *v_lvl(uint32_t t) { return t == TRK_DRUM ? &song.g[G_DRLVL] : &trk[t].p[P_LEVEL]; }
+static float v_par_now(int i)                      /* the firmware's value of parameter i */
+{
+    uint32_t t, w;
+    if (i == VP_TEMPO) return (float)song.g[G_BPM];
+    if (i == VP_SHOW) return lnp_show ? 1.0f : 0.0f;
+    t = (uint32_t)(i - VP_MIX) / 3u, w = (uint32_t)(i - VP_MIX) % 3u;
+    if (w == 0u) return (float)*v_lvl(t) / 127.0f;
+    if (w == 1u) return trk[t].p[P_PAN] < 0 ? (float)trk[t].p[P_PAN] / 64.0f : (float)trk[t].p[P_PAN] / 63.0f;
+    return trk[t].p[P_MUTE] ? 1.0f : 0.0f;
+}
+static void v_par_from_host(int i, float v)        /* (the control flow: the main loop's side, as the editor's ED_TRACK_MIX) */
+{
+    uint32_t t, w;
+    if (i < 0 || i >= V_NPAR || i == VP_SHOW)
+        return;                                    /* (the show mode is reported, not set: HOME held is the way in) */
+    v_par_seen[i] = v;
+    if (i == VP_TEMPO) {
+        song.g[G_BPM] = (int16_t)clamp((int32_t)(v + 0.5f), GP[G_BPM].min, GP[G_BPM].max);
+        lnp_gen++;
+        return;
+    }
+    t = (uint32_t)(i - VP_MIX) / 3u, w = (uint32_t)(i - VP_MIX) % 3u;
+    if (w == 0u)
+        *v_lvl(t) = (int16_t)clamp((int32_t)(v * 127.0f + 0.5f), 0, 127);
+    else if (w == 1u)
+        trk[t].p[P_PAN] = (int16_t)clamp((int32_t)(v < 0 ? v * 64.0f - 0.5f : v * 63.0f + 0.5f), -64, 63);
+    else
+        trk[t].p[P_MUTE] = (int16_t)(v >= 0.5f);
+    ui.force = 1;
+}
+static void v_par_sync(void)                       /* the panel's own changes go back to the host (a frame's work) */
+{
+    int i;
+    for (i = 0; i < V_NPAR; i++) {
+        float v = v_par_now(i), d = v - v_par_seen[i];
+        if (d > 0.004f || d < -0.004f) {
+            v_par_seen[i] = v;
+            vibe_param_set(i, v);
+        }
+    }
+}
 
 void vibe_on_init(float sample_rate)
 {
@@ -170,9 +274,8 @@ void vibe_on_init(float sample_rate)
     memcpy(v_saved, nor, sizeof nor);
     web_boot();
     v_flash_writes = web_flash_writes_count();
-    vibe_params(V_PARAMS, 2);                     /* (hosts take a firmware with parameters in groups as native: touch on) */
+    vibe_params(V_PARAMS, V_NPAR);                     /* (hosts take a firmware with parameters in groups as native: touch on) */
     vibe_param_groups(V_GROUPS);
-    vibe_label(VB_F5, "HOME"), vibe_label(VB_F6, "SAVE");   /* the keys' captions (the host's panel) */
     vibe_label(VB_K1, "SEL"), vibe_label(VB_K2, "ENV"), vibe_label(VB_K3, "LFO");
     vibe_label(VB_K4, "ARP"), vibe_label(VB_K5, "FX"), vibe_label(VB_K6, "SEQ");
     vibe_label(VB_ENTER, "SAVE"), vibe_label(VB_RETURN, "HOME");
@@ -182,8 +285,10 @@ void vibe_on_init(float sample_rate)
 static volatile int v_help;                        /* HOME (the VIBE's): what every control does */
 static const char *const V_HELP[] = {
     "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "LEVELS (PRESETS) / PAGES (SELECT) / ALGORITHM",
-    "K1-K6", "SEL ENV LFO ARP FX SEQ", "RETURN / F5", "HOME (held 3 s: SHOW / REH)",
-    "DATA PUSH / F6", "SAVE", "PLAY  REC  OCT", "PLAY  REC(TAP)  OCT", "TOUCH: SHOW", "PUNCH DROP: tap on, tap off"};
+    "K1-K6", "SEL ENV LFO ARP FX SEQ", "BACK", "HOME (held 3 s: SHOW / REH)",
+    "DATA PUSH", "SAVE (held: store the song)", "PLAY  STOP  REC  OCT", "PLAY  STOP  REC(TAP)  OCT", "F1-F6", "the row on screen",
+    "TOUCH", "rows, tabs, a track; the pick: up a level; SAVE's value: SAVE"};
+static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
 static void v_event(const vibe_event *e)
 {
     if (e->type == VIBE_EV_BUTTON && e->id == VB_HOME) {
@@ -195,11 +300,41 @@ static void v_event(const vibe_event *e)
         v_help = 0;
         return;
     }
-    if (e->type == VIBE_EV_PARAM && e->id == 0) {
-        vq_put(VQ_PARAM, 0, (int16_t)e->value, 0);
+#if V_UI_FLOW
+    if (e->type == VIBE_EV_SYSEX) {
+        const uint8_t *b = vibe_sysex_in();
+        uint32_t n = (uint32_t)e->value;
+        if (b && n >= 3u && n <= 1024u) {
+            memcpy(web_sysex_buf(), b, n);
+            v_sx_send(web_sysex(n));
+        }
         return;
     }
-    if (e->type == VIBE_EV_BUTTON) {
+#endif
+    if (e->type == VIBE_EV_PARAM) {
+#if V_UI_FLOW
+        v_par_from_host((int)e->id, e->value);
+#else
+        if (e->id == VP_TEMPO)
+            vq_put(VQ_PARAM, 0, (int16_t)e->value, 0);
+#endif
+        return;
+    }
+    if (vg_event(e))
+        return;                                   /* (GLO's INDEX: KNOB 1, DATA, Back) */
+    if (e->type == VIBE_EV_BUTTON && vs_fkey(e))
+        return;
+    if (e->type == VIBE_EV_BUTTON && (e->id == VB_MENU || e->id == VB_LEFT || e->id == VB_RIGHT)) {
+        /* (Jim 2026-12-16, aliases where the device has them) MENU = GLO; < > = the pages, as B (not on STAGE, where B
+         * is the tempo, nor MENU in SHOW, where GLO is the next song) */
+        if (e->down && e->id == VB_MENU && !lnp_show)
+            vq_put(VQ_TAP, B_GLO, 80, 0);
+        else if (e->down && e->id != VB_MENU && !lnp_stage)
+            vq_put(VQ_ENC, EN_SELECT, (int16_t)(e->id == VB_RIGHT ? 256 : -256), 0);
+    } else if (e->type == VIBE_EV_BUTTON && e->id == VB_STOP) {   /* STOP stops; it never starts (PLAY toggles, as the unit) */
+        if (e->down && song.playing)
+            vq_put(VQ_TAP, B_PLAY, 80, 0);
+    } else if (e->type == VIBE_EV_BUTTON) {
         int8_t b = vb_label((uint32_t)e->id);
         if (b >= 0)
             vq_put(VQ_BTN, (uint8_t)b, (int16_t)(e->down ? 1 : 0), 0);
@@ -213,6 +348,19 @@ static void v_event(const vibe_event *e)
         int32_t k = (int32_t)e->id + 7;           /* VIBE key 0 = C; FM-1 key 0 = F3: C3 is its key 7 */
         if (k >= 0 && k < 27)
             vq_put(VQ_KEY, (uint8_t)k, (int16_t)(e->down ? 1 : 0), 0);
+    } else if (e->type == VIBE_EV_PAD) {
+        /* the VIBE's grid from the top left (4 x 4; a 8 x 2 too): its first two rows the pads' top row (LIVEnPERF's
+         * numbers 8..15), the next two the bottom (0..7): STAGE's parts above, T1 T2 T3 DR / PUNCH DROP LATCH END below */
+        if (e->id < 16) {
+            uint32_t n = e->id < 8 ? 8u + (uint32_t)e->id : (uint32_t)e->id - 8u;
+            int v = e->down ? (int)(e->value * 127.0f + 0.5f) : 0;
+            vq_put(VQ_PAD, (uint8_t)n, (int16_t)(e->down ? (v < 1 ? 1 : v > 127 ? 127 : v) : 0), 0);
+        }
+    } else if (e->type == VIBE_EV_FADER) {
+        if (e->id < 8) {                           /* GLO > FADERS (the main loop's side: here, V_UI_FLOW) */
+            float v = e->value * 127.0f + 0.5f;
+            lnp_fader_in((uint32_t)e->id, (uint32_t)(v < 0.0f ? 0.0f : v > 127.0f ? 127.0f : v));
+        }
     } else if (e->type == VIBE_EV_MIDI) {
         vq_put(VQ_MIDI, 0, 0, e->midi);
     } else if (e->type == VIBE_EV_TOUCH) {
@@ -333,8 +481,8 @@ static void v_blit_scaled(uint16_t *fb)
  * label while touched, so SHOW's gestures stay the firmware's own (FX held PUNCH, SEL held DROP, ARP LATCH, REC TAP,
  * GLO / EDIT the next / previous song; HOME held 3 s the other mode) ---- */
 typedef struct { const char *cap; uint8_t label; } v_btn;
-static const v_btn V_REH[6] = {{"GLO", B_GLO}, {"EDIT", B_EDIT}, {"PLAY", B_PLAY}, {"TAP", B_REC},
-                               {0, 0}, {"SHOW", B_HOME}};
+static const v_btn V_REH[6] = {{"GLO", B_GLO}, {"EDIT", B_EDIT}, {"TAP", B_REC}, {0, 0},
+                               {0, 0}, {0, 0}};   /* (Jim 2026-12-16: no HOME SAVE PLAY SHOW, the VIBE has them as keys) */
 static const v_btn V_SHOW[6] = {{"PUNCH", B_FX}, {"DROP", B_SCL}, {"LATCH", B_ARP}, {"TAP", B_REC},
                                 {"< SONG", B_EDIT}, {"SONG >", B_GLO}};
 #define V_COL_X0 324
@@ -355,9 +503,17 @@ static int v_btn_at(int x, int y)
     return -1;
 }
 static uint32_t v_held;                           /* PUNCH / DROP latched by a tap (the event flow's) */
+#include "v_stage.c"                              /* (2.0-B) the native STAGE / SHOW */
+#include "v_page.c"                               /* (2.0-B) the native sound pages */
+#include "v_sounds.c"                             /* (2.0-B) the native SOUNDS and PUT ON */
+#include "v_name.c"                               /* (2.0-B) NAME with a touch keyboard */
+#include "v_song.c"                               /* (2.0-B) SETLIST, SONGS, SONG */
+#include "v_glo.c"                                /* (2.0-B) GLO */
 static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts that take mouse clicks send DOWN only at
                                                    * the release, so nothing here waits for a finger held */
 {
+    if (vs_touch(e))
+        return;
     if (e->id == VIBE_TOUCH_DOWN && v_touch_btn < 0) {
         int i = v_btn_at(VIBE_TOUCH_X(e), VIBE_TOUCH_Y(e));
         const v_btn *bt = lnp_show ? V_SHOW : V_REH;
@@ -377,18 +533,21 @@ static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts t
         v_touch_btn = -1;
     }
 }
-static void v_column(void)
+static void v_held_rel(void)                      /* back in rehearsal: PUNCH / DROP let go */
 {
-    char buf[24];
-    int i, show = lnp_show != 0;
-    const v_btn *bt = show ? V_SHOW : V_REH;
-    if (!show && v_held) {                        /* back in rehearsal: PUNCH / DROP let go */
+    if (!lnp_show && v_held) {                        /* back in rehearsal: PUNCH / DROP let go */
         if (v_held >> B_FX & 1u)
             vq_put(VQ_BTN, B_FX, 0, 0);
         if (v_held >> B_SCL & 1u)
             vq_put(VQ_BTN, B_SCL, 0, 0);
         v_held = 0;
     }
+}
+static void v_column(void)
+{
+    char buf[24];
+    int i, show = lnp_show != 0;
+    const v_btn *bt = show ? V_SHOW : V_REH;
     vg_text(vg_itoa((int)bpm_div(), buf), 400, 0, VG_HUGE, V_AMBER, VG_CENTER);
     vg_text(show ? "SHOW" : "REH", 400, 56, VG_SMALL, show ? 0xE0664A : V_DIM, VG_CENTER);
     for (i = 0; i < 6; i++) {
@@ -403,15 +562,6 @@ static void v_column(void)
         vg_round(bx, by, V_BW, V_BH, 6, on ? V_AMBER : 0x2A2418);
         vg_text(bt[i].cap, bx + V_BW / 2, by + V_BH / 2 - 9, VG_SMALL, on ? 0x000000 : V_AMBER, VG_CENTER);
     }
-    if (show) {                                   /* the last row (F5 / F6): HOME held, back to rehearsal */
-        vg_round(V_COL_X0, 258, V_COL_X1 + V_BW - V_COL_X0, 56, 6, 0x3A1A14);
-        vg_text("HOLD: REH", 400, 277, VG_SMALL, 0xE0664A, VG_CENTER);
-    } else {
-        vg_round(V_COL_X0, 258, V_BW, 56, 6, 0x2A2418);
-        vg_round(V_COL_X1, 258, V_BW, 56, 6, 0x2A2418);
-        vg_text("HOME", V_COL_X0 + V_BW / 2, 277, VG_SMALL, V_AMBER, VG_CENTER);
-        vg_text("SAVE", V_COL_X1 + V_BW / 2, 277, VG_SMALL, V_AMBER, VG_CENTER);
-    }
 }
 
 void vibe_on_event(const vibe_event *e)
@@ -420,6 +570,22 @@ void vibe_on_event(const vibe_event *e)
     v_loop();
 }
 
+static void v_pads_leds(void)                     /* (2.0) the pads' colours (lnp_pads.c) onto the VIBE's grid, when changed */
+{
+    static uint32_t last[16];
+    static uint8_t once;
+    uint8_t c[LNP_NPAD][3];
+    uint32_t p;
+    lnp_pads_rgb(c);
+    for (p = 0; p < 16u; p++) {
+        uint32_t n = p < 8u ? 8u + p : p - 8u, rgb = (uint32_t)c[n][0] << 16 | (uint32_t)c[n][1] << 8 | c[n][2];
+        if (once && rgb == last[p])
+            continue;
+        last[p] = rgb;
+        vibe_led_pad((int)p, rgb, rgb ? 1.0f : 0.0f);
+    }
+    once = 1;
+}
 void vibe_on_draw(uint16_t *fb)
 {
     uint32_t w;
@@ -433,8 +599,31 @@ void vibe_on_draw(uint16_t *fb)
         vg_controls("LIVEnPERF", V_HELP, (int)(sizeof V_HELP / sizeof V_HELP[0] / 2));
         return;
     }
-    v_blit_scaled(fb);
-    v_column();
+    v_held_rel();
+    v_pads_leds();
+    vs_labels();
+    if (ui.msg_t && !vs_msg_ok())                 /* (UX Expert) no FM-1 tip or hint: they name its buttons, not the VIBE's */
+        ui.msg_t = 0, ui.force = 1;
+    if (vs_on()) {
+        vs_draw();                                /* (2.0-B) the native STAGE / SHOW */
+    } else if (vs_brw_on()) {
+        vs_brw_draw();                            /* (2.0-B) the native BROWSE */
+    } else if (vp_on()) {
+        vp_draw();                                /* (2.0-B) the native sound pages */
+    } else if (vg_on()) {
+        vg_draw();                                /* (2.0-B) GLO */
+    } else if (vl_on()) {
+        vl_draw();                                /* (2.0-B) SETLIST, SONGS, SONG */
+    } else if (vk_on()) {
+        vk_draw();                                /* (2.0-B) NAME, the touch keyboard */
+    } else if (vo_on()) {
+        vo_draw();                                /* (2.0-B) the native PUT ON */
+    } else if (vn_on()) {
+        vn_draw();                                /* (2.0-B) the native SOUNDS */
+    } else {
+        v_blit_scaled(fb);
+        v_column();
+    }
     /* the flash: a store write a moment after the last change, never from the audio */
     w = web_flash_writes_count();
     if (w != v_flash_writes) {
