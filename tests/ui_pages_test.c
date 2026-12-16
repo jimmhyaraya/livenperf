@@ -133,7 +133,8 @@ static uint32_t lnp_pon_on(void) { return 0; }              /* (1.4.1: PUT ON) *
 static int lnp_pon_box(void) { return 0; }
 static void lnp_pon_knob(int32_t s) { (void)s; }
 static void lnp_graph_browse(void) {}                  /* (1.4.1: BROWSE's list, its knobs, its columns) */
-static void lnp_on_page(void) {}                       /* (1.4.3: ui.c page_entered; lnp_song_test runs the real one) */
+static void lnp_on_page(void) {}
+static void lnp_on_arm_out(uint32_t id) { (void)id; }                       /* (1.4.3: ui.c page_entered; lnp_song_test runs the real one) */
 static void lnp_brw_knob(uint32_t k, int32_t s) { (void)k; (void)s; }
 static void lnp_brw_cols(void) {}
 /* (2.7) the theme's CRC: storage.c's st_crc32 (its flash hooks unused here) */

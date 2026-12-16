@@ -591,6 +591,7 @@ static int lnp_put_hdr(uint32_t k);
 static void lnp_pv_end(int give_back);
 static void lnp_pv_keys(uint32_t kind);
 static uint8_t lnp_act, lnp_act_run, lnp_act_pg = 0xFFu, lnp_addk = 0xFFu;
+static uint32_t lnp_arm_at, lnp_arm_ob, lnp_fac_ms, lnp_fac_hold;   /* (1.4.3: lnp_pages.c lnp_armed, ERASE ALL held) */
    /* (lnp_addk: SETLIST's picker, the song SAVE adds; 0xFF NEW SONG) */   /* KNOB 4 ACTION: which, running it, on which page */
 static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps);
 static uint8_t lnp_pv_osel;                      /* SOUNDS: the track the keys played before KNOB 1 lent them another (+ 1) */

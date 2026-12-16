@@ -422,7 +422,8 @@ UI_SMALL static void lnp_stage_draw(void)
     }
     if (lnp_ask) {                                       /* RF-11: the question instead */
         lnp_big(4, "NOT SAVED", RGB(255, 60, 60), 1, 1);
-        cv_text(cv_text(8, 46, &FONT_S, lnp_bname(B_GLO), C_AMB) + 8, 46, &FONT_S, "SAVE + SHOW", C_AMB);
+        cv_text(cv_text(cv_text(cv_text(8, 46, &FONT_S, lnp_bname(B_GLO), C_AMB), 46, &FONT_S, "/", C_AMB), 46, &FONT_S,
+                        lnp_bname(B_SAVE), C_AMB) + 8, 46, &FONT_S, "SAVE + SHOW", C_AMB);   /* (1.4.3: SAVE too) */
         cv_text(cv_text(8, 64, &FONT_S, lnp_bname(B_EDIT), C_AMB) + 8, 64, &FONT_S, "DISCARD + SHOW", C_AMB);
         cv_text(cv_text(8, 82, &FONT_S, lnp_bname(B_HOME), C_GRAY) + 8, 82, &FONT_S, "CANCEL", C_GRAY);
         if (ui.msg_t) {
@@ -723,7 +724,7 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
         panel_enc(k);
     if (pressed & (1u << panel.btn[B_PLAY]))
         transport_req = song.playing ? 2 : 1;
-    if (pressed & (1u << panel.btn[B_GLO])) {
+    if (pressed & (1u << panel.btn[B_GLO] | 1u << panel.btn[B_SAVE])) {   /* (1.4.3, QA A6: SAVE saves too) */
         if (song.playing) {                              /* (robustness 2: a save stopped only) */
             ui_message("STOP TO SAVE");
             return;
@@ -1404,6 +1405,21 @@ UI_SMALL static void lnp_mute_tgl(void)                 /* MUTE: the master at 0
 /* the holds of the buttons whose SLOOP layer is off (ui_input.c layers_input, each frame): d down, dt ms since */
 UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used, uint32_t *pressed)
 {
+    if (l == LY_SONG && ui.arm == 0xDEu && !lnp_stage && !ui.home && cur_page()->graph == GR_LSETUP) {
+        if (!d || (int32_t)(fm1_ms - dt - lnp_fac_ms) < 0) {   /* (1.4.3, QA A7: ERASE ALL armed, SAVE held 3 s, */
+            lnp_fac_hold = 0;                            /* from a press after it was armed; let go: still armed) */
+            ui.force = 1;
+            return;
+        }
+        *used = 1;                                       /* (not the song's save at 1 s) */
+        ui.arm_t = UI_ARM_T, lnp_fac_hold = dt | 1u, ui.force = 1;
+        if (dt >= 3000u && !lnp_fac_t) {
+            ui.arm = 0, lnp_fac_hold = 0;
+            ui_message("ERASING: KEEP POWER ON");
+            lnp_fac_t = fm1_ms | 1u;
+        }
+        return;
+    }
     if (l == LY_SONG && d && dt >= 1000u && !*used) {     /* SAVE held 1 s: the loaded song saved, its scenes too */
         *used = 1;
         if (lnp_cur == LNP_NONE)

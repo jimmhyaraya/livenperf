@@ -467,6 +467,12 @@ int main(void)
         press(B_GLO);
         CHECK(!lnp_ask && lnp_show && !lnp_unsaved() && lnp_cur == 4, "GLO: saved, Show, the same song");
         hold_home(3200);
+        trk[0].p[P_LEVEL] = (int16_t)(lv - 5);           /* (1.4.3, QA A6) SAVE on NOT SAVED: saved, Show, as GLO */
+        hold_home(3200);
+        CHECK(lnp_ask && !lnp_show, "A6: asked again");
+        press(B_SAVE);
+        CHECK(!lnp_ask && lnp_show && !lnp_unsaved() && lnp_cur == 4, "A6: SAVE: saved, Show, the same song (%s)", ui.msg);
+        hold_home(3200);
         trk[0].p[P_LEVEL] = lv;
         lnp_put(4, 1);
         CHECK(!lnp_show && !lnp_unsaved(), "rehearsal again, the song as it was");
@@ -938,6 +944,44 @@ int main(void)
             go_home();
             lnp_stage = 1;
         }
+        {   /* (1.4.3, QA navigation NV-01, A1-A3) the question names its row; HOME, STAGE, another row, its time: not armed */
+            uint32_t n0 = lnp_set.n, a;
+            char q[24];
+            lnp_pos = 1;
+            press(B_SAVE);                               /* SETLIST */
+            lnp_pos = 1;
+            encs[panel.enc[EN_K4]] += 2;
+            frames(2);
+            press(B_SAVE);
+            str_cpy(q, "SAVE AGAIN: REMOVE ", sizeof q);
+            lnp_slot_label(q + 19, lnp_set.slot[1]);
+            CHECK(ui.arm && !strcmp(ui.msg, q), "A3: REMOVE asks, naming the song (%s)", ui.msg);
+            lnp_stage = 1, frames(2);                    /* (STAGE by any way, not HOME) */
+            CHECK(!ui.arm && !lnp_act, "A1: STAGE: not armed, KNOB 4 on ENTER (%u)", (unsigned)lnp_act);
+            lnp_pos = 0;
+            press(B_SAVE);
+            press(B_SAVE);
+            CHECK(lnp_set.n == n0, "NV-01: SAVE, SAVE from STAGE: the song loaded entered, not removed (%u)", (unsigned)lnp_set.n);
+            open_page(GR_LSET);
+            lnp_pos = 1;
+            encs[panel.enc[EN_K4]] += 2;
+            frames(2);
+            a = lnp_act;
+            press(B_SAVE);
+            CHECK(ui.arm, "A1: REMOVE armed again");
+            lnp_pos = 0, frames(2);                      /* (another row: asked again, KNOB 4 kept, as SONGS) */
+            CHECK(!ui.arm && lnp_act == a, "A1: another row: not armed, KNOB 4 kept (%u)", (unsigned)lnp_act);
+            press(B_SAVE);
+            CHECK(ui.arm && lnp_set.n == n0, "A1: SAVE: asks again, on that row");
+            {
+                uint32_t t0 = fm1_ms;
+                while (ui.arm && fm1_ms - t0 < 5000u)
+                    fm1_ms += 20, frames(1);
+            }
+            CHECK(!ui.arm && !lnp_act && lnp_set.n == n0, "A2: not answered: gone, KNOB 4 on ENTER (%u)", (unsigned)lnp_act);
+            go_home();
+            lnp_stage = 1;
+        }
         lnp_stage = 0;
         go_home();
         press(B_HOME);
@@ -1001,7 +1045,11 @@ int main(void)
             frames(2);
             CHECK(lnp_act == 2u, "SOUNDS: KNOB 4 picks the ACTION, STORE (%u)", lnp_act);
             press(B_SAVE);
-            CHECK(strcmp(ui.msg, "SAVE AGAIN: STORE") == 0 && cur_page()->graph == GR_LSND, "STORE: SAVE once asks (%s)", ui.msg);
+            {
+                char q[24] = "AGAIN: STORE SOUND ";              /* (1.4.3, QA A3: the question names the sound) */
+                fmt_int(q + 19, (int32_t)lnp_snd_sel + 1);
+                CHECK(strcmp(ui.msg, q) == 0 && cur_page()->graph == GR_LSND, "STORE: SAVE once asks, naming it (%s)", ui.msg);
+            }
             press(B_SAVE);
             CHECK(strcmp(ui.msg, "SOUND STORED") == 0 && lnp_act == 0, "STORE: SAVE again stores, ACTION back to ENTER (%s)",
                   ui.msg);
@@ -3401,7 +3449,7 @@ int main(void)
         nor[fo] = 0x55, nor[fo + 1] = 0xAA, nor[fo + 2] = 0xAA, nor[fo + 3] = 0x55;
         sc0 = st_crc32(nor + 0xA0000u, 0xDB000u - 0xA0000u);
         press(B_SAVE);
-        CHECK(strcmp(ui.msg, "SAVE AGAIN: ERASE ALL") == 0 && !lnp_fac_t, "FACTORY: SAVE once asks (%s)", ui.msg);
+        CHECK(strcmp(ui.msg, "HOLD SAVE 3S: ERASE ALL") == 0 && !lnp_fac_t, "FACTORY: SAVE once asks for SAVE held (%s)", ui.msg);
         flash_ok = 0;                                    /* (a part not known: nothing erased, said; Auditor F2) */
         w0 = fl_erases;
         lnp_fac_t = fm1_ms | 1u;
@@ -3417,7 +3465,25 @@ int main(void)
         frames(2);
         press(B_SAVE);
         press(B_SAVE);
-        CHECK(strcmp(ui.msg, "ERASING: KEEP POWER ON") == 0 && lnp_fac_t && !lnp_rebooted, "FACTORY: SAVE again (%s)", ui.msg);
+        CHECK(!lnp_fac_t && ui.arm == 0xDEu, "1.4.3 FACTORY (QA A7): SAVE twice erases nothing, still armed (%s)", ui.msg);
+        {
+            uint32_t t0 = fm1_ms;
+            hold_btn(B_SAVE, 1);
+            while (fm1_ms - t0 < 1500u)
+                frames(1);
+            CHECK(!lnp_fac_t && lnp_fac_hold && strcmp(ui.msg, "SONG SAVED") && strncmp(ui.msg, "SAVED", 5),
+                  "1.4.3 FACTORY: SAVE held 1.5 s: not yet, no song saved, the bar (%s)", ui.msg);
+            while (fm1_ms - t0 < 3200u && !lnp_fac_t)
+                frames(1);
+            hold_btn(B_SAVE, 0);
+            for (fo = 0, o = 0; o < OBJ_COUNT && !fo; o++)   /* (the 3 s: the settings written meanwhile; the mark on a */
+                for (c = 0; c < 2u && !fo; c++)              /* copy still not written, before the erase) */
+                    if (st_head(o, c, &h))
+                        fo = st_sector(o, c);
+            CHECK(fo != 0, "a copy not written yet (after the hold)");
+            nor[fo] = 0x55, nor[fo + 1] = 0xAA, nor[fo + 2] = 0xAA, nor[fo + 3] = 0x55;
+        }
+        CHECK(strcmp(ui.msg, "ERASING: KEEP POWER ON") == 0 && lnp_fac_t && !lnp_rebooted, "FACTORY: SAVE held 3 s (%s)", ui.msg);
         fm1_ms += 200;
         frames(2);
         CHECK(lnp_rebooted == 1, "FACTORY: then a reset");

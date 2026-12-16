@@ -1113,7 +1113,7 @@ UI_SMALL static void ui_timers(void)
     ui.msg_t = ui_tdown(ui.msg_t, n);
     ui.bpm_t = ui_tdown(ui.bpm_t, n);
     if (ui.arm_t && !(ui.arm_t = ui_tdown(ui.arm_t, n)))
-        ui.arm = 0;
+        lnp_on_arm_out(ui.arm), ui.arm = 0;          /* (LIVEnPERF 1.4.3: KNOB 4 back on ENTER) */
     if (ui.msg_t && ui.arm && ui.msg_t < ui.arm_t)     /* (LIVEnPERF 1.4.2: the question shown while it is armed) */
         ui.msg_t = ui.arm_t;
     ui.hot_t = ui_tdown(ui.hot_t, n);

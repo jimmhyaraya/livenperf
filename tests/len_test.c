@@ -97,6 +97,8 @@ static void lnp_stage_draw(void) {}
 static int lnp_home_poll(void) { return 0; }
 static void lnp_show_input(uint32_t pressed, uint32_t home) { (void)pressed; (void)home; }
 static void lnp_ask_input(uint32_t pressed, uint32_t home) { (void)pressed; (void)home; }
+static void lnp_on_page(void) {}                       /* (1.4.3: ui.c page_entered) */
+static void lnp_on_arm_out(uint32_t id) { (void)id; }   /* (1.4.3: ui_draw.c, a question timed out) */
 static void lnp_scene_step(int32_t d) { (void)d; }
 static void lnp_show_leds(uint8_t *nl, uint8_t *dl) { (void)nl; (void)dl; }
 static int lnp_stage_tap(uint32_t layer) { (void)layer; lnp_stage = 0; return 0; }
