@@ -1,29 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=77dc2ec2";
-import { Store } from "./store.js?v=77dc2ec2";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=77dc2ec2";
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=77dc2ec2";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=77dc2ec2";
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=77dc2ec2";
-import * as PT from "./transport.js?v=77dc2ec2";
-import * as PG from "./patgrid.js?v=77dc2ec2";
-import * as BK from "./backup.js?v=77dc2ec2";
-import { USER_KINDS } from "./soundfile.js?v=77dc2ec2";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=77dc2ec2";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=77dc2ec2";
-import * as EX from "./examples.js?v=77dc2ec2";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=77dc2ec2";
-import { FM6 } from "./fm6.js?v=77dc2ec2";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=77dc2ec2";
+import { STR } from "./i18n.js?v=8e0699e8";
+import { Store } from "./store.js?v=8e0699e8";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=8e0699e8";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=8e0699e8";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=8e0699e8";
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=8e0699e8";
+import * as PT from "./transport.js?v=8e0699e8";
+import * as PG from "./patgrid.js?v=8e0699e8";
+import * as BK from "./backup.js?v=8e0699e8";
+import { USER_KINDS } from "./soundfile.js?v=8e0699e8";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=8e0699e8";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=8e0699e8";
+import * as EX from "./examples.js?v=8e0699e8";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=8e0699e8";
+import { FM6 } from "./fm6.js?v=8e0699e8";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=8e0699e8";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=77dc2ec2";
-import * as VZ from "./viz.js?v=77dc2ec2";
-import { KINDS, kindOfPreset } from "./kinds.js?v=77dc2ec2";
-import { Community, NOTES_MAX } from "./community.js?v=77dc2ec2";
+import { SoundEditor, groupsFor } from "./sound.js?v=8e0699e8";
+import * as VZ from "./viz.js?v=8e0699e8";
+import { KINDS, kindOfPreset } from "./kinds.js?v=8e0699e8";
+import { Community, NOTES_MAX } from "./community.js?v=8e0699e8";
 import { COMMUNITY } from "./community-config.js";
-import * as GL from "./glo.js?v=77dc2ec2";
+import * as GL from "./glo.js?v=8e0699e8";
 import { DEV_STR } from "./i18n-device.js";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
 
@@ -505,6 +505,11 @@ function wantNames(engs) {                             // (asked once, one at a 
   });
 }
 const facName = (e, p) => { const l = pnOf().map.get(e); return l && l[p] ? l[p] : null; };
+async function facNameNow(e, p) {                      // (Elite B12) the same, its engine's names asked first if not here yet
+  const pn = pnOf();
+  if (dev && st.info && !pn.map.has(e)) { try { pn.map.set(e, ((await editorFor().presetNames(e)).list || []).slice()); } catch (x) { console.error(x); } }
+  return facName(e, p);
+}
 // (1.1, lnp_parts.c lnp_fac_live) a factory sound of a retired engine as the unit plays it now: TRIO's are CHIP's from 8 on
 // (CHIP_TRIO0, LOFI's 8), DIGITAL's and GRAIN's the nearest sound of another engine, by name. -> {e, p, name?} | null
 const NEAR_DIG = [["TINE", "STAGE EP"], ["FM6", "TINE EP"], ["TINE", "REED EP"], ["CLAV", "FUNK CLAV"], ["TINE", "BELL EP"], ["TINE", "SUITCASE"],
@@ -582,7 +587,7 @@ function placeHear(s, k) {
     }
     await hs.se.param(40, 0);     // (Jim 2026-12-13: a track a part leaves silent is MUTE on the unit; heard, it plays; Done / Stop put it back)
     hs.slot = s.slot; hs.k = k;
-    const nm = k < LNP.SND ? s.snd[k].name || engName(s.snd[k]) : refInfo(s.ref[k - LNP.SND]).name;
+    const nm = k < LNP.SND ? sndName(s.snd[k]) : refInfo(s.ref[k - LNP.SND]).name;
     sayK("fm6Hear", { name: `${k + 1} ${nm}`, t: t + 1 }, "ok"); render();
   });
 }
@@ -753,7 +758,7 @@ function soundsCard(s) {
 let cp = null;                                         // {slot, places: Set, songs: Set, mode, tracks}
 function copyPanel(s) {
   const nPl = LNP.SND + (s.ver === LNP.VER ? LNP.NREF : 0), others = st.songs.map((x, j) => [x, j]).filter(([x, j]) => x && x.used && j !== s.slot);
-  const label = (k) => (k < LNP.SND ? (s.snd[k].kind ? s.snd[k].name || engName(s.snd[k]) : T("empty")) : s.ref[k - LNP.SND].kind ? refInfo(s.ref[k - LNP.SND]).name : T("empty"));
+  const label = (k) => (k < LNP.SND ? (s.snd[k].kind ? sndName(s.snd[k]) : T("empty")) : s.ref[k - LNP.SND].kind ? refInfo(s.ref[k - LNP.SND]).name : T("empty"));
   const box = (set, v, text) => h("label", { class: "chk" }, h("input", { type: "checkbox", checked: set.has(v), onchange: (e) => { e.target.checked ? set.add(v) : set.delete(v); render(); } }), h("span", {}, text));
   const all = (set, vals, on) => h("button", { class: "small ghost", onclick: () => { vals.forEach((v) => (on ? set.add(v) : set.delete(v))); render(); } }, T(on ? "tickAll" : "untickAll"));
   const places = Array.from({ length: nPl }, (_, k) => k);
@@ -1545,7 +1550,7 @@ function gloLiveSet(d, v) {
   glo.live[d.id] = GL.clampLive(d, v);
   sq(async () => { glo.live[d.id] = await GL.writeLive(dev.rq, d, v); sayK("gloSaved", { what: d.label }, "ok"); render(); });
 }
-function gloS1Apply() {
+function gloS1Apply(what) {
   const s = glo && glo.s1;
   if (!s || !dev) return;
   sq(async () => {
@@ -1554,7 +1559,7 @@ function gloS1Apply() {
     try {
       const it = (await bkList(dev.rq)).find((x) => x.id === 1), now = await bkRead(dev.rq, it), d = GL.decodeSettings(now);
       const out = GL.encodeSettings(now, { ...d, ...s.cur });
-      await bkWrite(dev.rq, 1, out); s.raw = out; s.base = { ...s.cur }; sayK("gloSaved", { what: T("gloLights") }, "ok");
+      await bkWrite(dev.rq, 1, out); s.raw = out; s.base = { ...s.cur }; sayK("gloSaved", { what: what || T("gloLights") }, "ok");
     }
     catch (e) { sayErr(e); }
     render();
@@ -1600,7 +1605,7 @@ function deviceTab() {
   const page = (p) => GL.LIVE.filter((d) => d.page === p).map(liveField);
   const taken = GL.takenChannels(so && so.midi), tchBad = glo && glo.live ? GL.LIVE.filter((d) => d.page === "tch" && taken.has(glo.live[d.id])) : [];
   const bit = (key, label, names, tip) => (bits && bits[key] != null ? f(label, sel(names.map((n, i) => [i, n]), bits[key], (v) => { GL.setUnitBit(raw, key, v); touched(); render(); }), tip) : null);
-  const s1 = glo && glo.s1, s1dirty = s1 && JSON.stringify(s1.cur) !== JSON.stringify(s1.base);
+  const s1 = glo && glo.s1;
   const rem = raw ? GL.decodeRemote(raw) : null, clash = rem ? GL.remoteClashes(rem) : new Set();
   const remRow = (r, i) => {
     const kind = r.code === 0x80 ? "off" : r.code < 128 ? "cc" : "note", val = r.code === 0x80 ? 0 : r.code & 127;
@@ -1627,11 +1632,11 @@ function deviceTab() {
       h("p", {}, h("button", { class: "small", title: T("tipGloReread"), onclick: () => gloLoad(true) }, T("gloReread")))),
     h("section", { class: "card" }, h("h2", {}, T("gloLights")), h("p", { class: "note" }, T("gloLightsNote")),
       s1 ? h("div", { class: "grid" },
-        f("LIGHTS", sel(GL.LIGHTS.map((n, i) => [i, n]), s1.cur.lights, (v) => { s1.cur.lights = v; render(); })),
-        f("LOWCUT", sel([[0, "OFF"], [1, "ON"]], s1.cur.lowcut, (v) => { s1.cur.lowcut = v; render(); })),
-        f("USB", sel([[0, "MASTER"], [1, "FULL"]], s1.cur.usb, (v) => { s1.cur.usb = v; render(); }), T("tipGloUsb")))
-        : h("p", { class: "note" }, glo && glo.loading ? "…" : T("gloNoSettings")),
-      s1 ? h("p", {}, h("button", { class: s1dirty ? "primary" : "", disabled: !s1dirty, title: T("tipGloApply"), onclick: gloS1Apply }, T("gloApply"))) : null),
+        // (Elite B13: the other values here are kept at once, so these too: written on each change, no Apply)
+        f("LIGHTS", sel(GL.LIGHTS.map((n, i) => [i, n]), s1.cur.lights, (v) => { s1.cur.lights = v; gloS1Apply("LIGHTS"); })),
+        f("LOWCUT", sel([[0, "OFF"], [1, "ON"]], s1.cur.lowcut, (v) => { s1.cur.lowcut = v; gloS1Apply("LOWCUT"); })),
+        f("USB", sel([[0, "MASTER"], [1, "FULL"]], s1.cur.usb, (v) => { s1.cur.usb = v; gloS1Apply("USB"); }), T("tipGloUsb")))
+        : h("p", { class: "note" }, glo && glo.loading ? "…" : T("gloNoSettings"))),
     h("section", { class: "card" }, h("h2", {}, T("gloSetTitle")), h("p", { class: "note" }, T("gloSetNote")),
       bits ? h("div", { class: "grid" },
         bit("knobs", "KNOBS", GL.KNOBS, T("tipGloKnobs")),
@@ -1962,8 +1967,9 @@ async function songSoundToUser(s, k, slot = null, update = false, autoName = nul
   if (!users || users.err) return;
   const [i] = slot != null ? [slot] : freeUsers(1);
   if (i == null) { sayK("userFull", null, "warn"); return; }
-  if (slot != null && users.recs[i] && !update && !confirm(T("dndUserQ", { u: uLabel(i), name: users.recs[i].name, j: s.snd[k].name || engName(s.snd[k]) }))) return;
+  if (slot != null && users.recs[i] && !update && !confirm(T("dndUserQ", { u: uLabel(i), name: users.recs[i].name, j: sndName(s.snd[k]) }))) return;
   const d = s.snd[k], np = s.np || st.info.pcount;
+  if (d.kind === 1 && !d.user) { const lv = facLive(d.engine, d.preset); await facNameNow(lv ? lv.e : d.engine, lv ? lv.p : d.preset); }   // (B12: its preset's name and type, not "FM6" / "----")
   const name = autoName != null ? autoName : update && users.recs[i] ? users.recs[i].name : prompt(T("toUserName", { n: i + 1 }), upName(sndName(d)));
   if (name == null) return;
   const recs2 = users.recs.slice();
@@ -2144,7 +2150,7 @@ function bUsers(k) {
 // Use (pickTake): nothing is written until Send
 let uTo = null;                                         // {list: [USER index | {e, p, name} (0.22: a factory preset)...], s: song slot, k: place}
 const uToName = (it) => (typeof it === "number" ? users && users.recs && users.recs[it] && users.recs[it].name : it.name);
-const placeName = (so, k) => (k < LNP.SND ? (so.snd[k].kind ? (so.snd[k].kind === 2 ? T("drums") : so.snd[k].name || engName(so.snd[k])) : "")
+const placeName = (so, k) => (k < LNP.SND ? (so.snd[k].kind ? (so.snd[k].kind === 2 ? T("drums") : sndName(so.snd[k])) : "")
   : so.ref && so.ref[k - LNP.SND] && so.ref[k - LNP.SND].kind ? refInfo(so.ref[k - LNP.SND]).name : "");
 function uToOpen(list) {
   const songs = st.songs.filter((x) => x && x.used);
@@ -2844,7 +2850,7 @@ function shareFrom(d, from = "") {
 function cmSources() {
   const out = [];
   if (users && users.recs) users.recs.forEach((r, i) => { if (r) out.push({ g: "USER", label: `${uLabel(i)} ${r.name}`, get: () => recOut(r), from: "USER " + uLabel(i) }); });
-  st.songs.forEach((s, i) => { if (s.used) s.snd.forEach((d, k) => { if (d.kind) out.push({ g: s.name || `S${String(i + 1).padStart(2, "0")}`, label: d.name || engName(d), get: () => songSoundOut(s, k), from: s.name || `S${String(i + 1).padStart(2, "0")}` }); }); });
+  st.songs.forEach((s, i) => { if (s.used) s.snd.forEach((d, k) => { if (d.kind) out.push({ g: s.name || slotLabel(i), label: sndName(d), get: () => songSoundOut(s, k), from: s.name || `S${String(i + 1).padStart(2, "0")}` }); }); });
   return out;
 }
 // (0.18, Jim: USER sounds too, and several at once) every sound that can be shared, ticked in a list; "Share N" makes
@@ -2915,6 +2921,8 @@ async function cmToUser(x) {
   if (!dev) { sayK("soundNeedsDevice", null, "warn"); return; }
   const f = await com.file(x.id);
   if (!users || users.err) await readUsers();
+  // (Elite B14) the name and the type it was shared with, not the ones inside its file
+  if (f && Array.isArray(f.sounds) && f.sounds.length === 1) { if (x.name) f.sounds[0].name = x.name; if (USER_KINDS.includes(x.cat)) f.sounds[0].cat = x.cat; }
   if (f) await importToUsers(f);
 }
 async function cmDownload(x) { const f = await com.file(x.id); if (f) download(JSON.stringify(f, null, 1), `${fileSafe(x.name)}.lnpsound`, "application/json"); }
