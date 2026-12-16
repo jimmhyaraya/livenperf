@@ -126,7 +126,10 @@ static void vw_list_draw(void)
     }
     vs_knobs();
     vs_keys();
-    vn_msg();
+    if (ui.msg_t && vs_msg_ok()) {                 /* (UX Expert: the message over the values, 198-218) */
+        vg_rect(0, 198, 480, 20, 0xFFFFFF);
+        vg_text(ui.msg, 240, 200, VG_BOLD, 0x000000, VG_CENTER);
+    }
 }
 static void vw_list_touch(int x, int y)           /* a song: cued, as a STAGE pad (lnp_go: a second touch, at once) */
 {
