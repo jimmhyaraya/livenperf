@@ -43,9 +43,9 @@ static void vs_pick(int x, int y, uint32_t level, int k)
 /* the touch row: six keys, 80 px each */
 typedef struct { const char *cap, *sub; uint8_t act; } vs_key;
 enum { VA_NONE, VA_MODE, VA_TAP, VA_PREV, VA_NEXT, VA_GLO, VA_SAVE, VA_PUNCH, VA_DROP, VA_LATCH };
-static const vs_key VS_REH_K[6] = {{"HOME", "HOLD", VA_MODE}, {"TAP", 0, VA_TAP}, {"<SONG", 0, VA_PREV},
+static const vs_key VS_REH_K[6] = {{"HOME", "2X", VA_MODE}, {"TAP", 0, VA_TAP}, {"<SONG", 0, VA_PREV},
                                    {"SONG>", 0, VA_NEXT}, {"GLO", 0, VA_GLO}, {"SAVE", "SETLIST", VA_SAVE}};
-static const vs_key VS_SHOW_K[6] = {{"HOME", "HOLD", VA_MODE}, {"PUNCH", 0, VA_PUNCH}, {"DROP", 0, VA_DROP},
+static const vs_key VS_SHOW_K[6] = {{"HOME", "2X", VA_MODE}, {"PUNCH", 0, VA_PUNCH}, {"DROP", 0, VA_DROP},
                                     {"LATCH", 0, VA_LATCH}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
 static uint32_t vs_arm_ms;                         /* HOME: the first tap (fm1_ms | 1), the second within 2 s changes
                                                     * the mode (a host sends a tap, never a hold: HOME held 3 s here) */
@@ -230,7 +230,7 @@ static void vs_tracks(void)
         int32_t lv = *v_lvl(i);
         uint32_t c = mute ? VS_SEP : VS_TCOL[i], w;
         if (sel)
-            vg_rect(x, 126, 111, 88, 0x10141E), vg_frame(x, 126, 111, 88, 1, c);
+            vg_rect(x, 126, 111, 88, vg_mix(0x000000, c, 0.16f)), vg_frame(x, 126, 111, 88, 1, c);
         vg_rect(x + 6, 132, 20, 16, c);
         vg_text(i == TRK_DRUM ? "DR" : i == 0 ? "T1" : i == 1 ? "T2" : "T3", x + 16, 132, VG_BOLD, 0x000000, VG_CENTER);
         str_cpy(nm, i == TRK_DRUM ? "KIT" : e->name, sizeof nm);
@@ -316,6 +316,38 @@ static void vs_keys(void)
     }
 }
 
+static int vs_huge_ok(const char *t)              /* VG_HUGE: digits, capitals, space and . , : ; - + / % # only */
+{
+    for (; *t; t++)
+        if (!((*t >= 'A' && *t <= 'Z') || (*t >= '0' && *t <= '9') || *t == ' ' || *t == '.' || *t == ',' || *t == ':' ||
+              *t == ';' || *t == '-' || *t == '+' || *t == '/' || *t == '%' || *t == '#'))
+            return 0;
+    return 1;
+}
+static void vs_name(char *nm)                      /* the song's name: VG_HUGE, else VG_BIG; cut with "..." */
+{
+    uint32_t c = lnp_cur != LNP_NONE ? VS_HI : VS_DIM;
+    if (vs_huge_ok(nm) && vg_text_width(nm, VG_HUGE) <= 470) {
+        vg_text(nm, 240, 66, VG_HUGE, c, VG_CENTER);
+        return;
+    }
+    if (vg_text_width(nm, VG_BIG) > 470) {
+        uint32_t n = str_len(nm);
+        while (n > 1u && (nm[n] = 0, str_cpy(nm + n, "...", 4), vg_text_width(nm, VG_BIG) > 470))
+            nm[--n] = 0;
+    }
+    vg_text(nm, 240, 84, VG_BIG, c, VG_CENTER);
+}
+static int vs_msg_ok(void)                         /* (UX Expert c) no FM-1 hint or tip: their button names are not the VIBE's */
+{
+    uint32_t i;
+    if (str_eq(ui.msg, LNP_HINT_SND))
+        return 0;
+    for (i = 0; i < LNP_NTIP; i++)
+        if (str_eq(ui.msg, LNP_TIPS[i]))
+            return 0;
+    return 1;
+}
 static void vs_draw(void)
 {
     char nm[24];
@@ -326,12 +358,11 @@ static void vs_draw(void)
         lnp_name(lnp_cur, nm);
     else
         str_cpy(nm, "NO SONG", sizeof nm);
-    vg_text(nm, 240, 72, vg_text_width(nm, VG_BIG | VG_X2) <= 470 ? VG_BIG | VG_X2 : VG_BIG, lnp_cur != LNP_NONE ? VS_HI : VS_DIM,
-            VG_CENTER);
+    vs_name(nm);
     vs_tracks();
     vs_knobs();
     vs_keys();
-    if (ui.msg_t) {                                /* a message: the white bar (zones: the momentary's place) */
+    if (ui.msg_t && vs_msg_ok()) {                 /* a message: the white bar (zones: the momentary's place) */
         vg_rect(0, 263, 480, 17, 0xFFFFFF);
         vg_text(ui.msg, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
     }
