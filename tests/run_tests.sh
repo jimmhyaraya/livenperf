@@ -54,6 +54,8 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_load_test" tes
 run "LIVEnPERF: render load of the heaviest show against SLOOP's reference, scene changes by half buffer (host ratios)" "$OUT/lnp_load_test" q
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_show_test" tests/lnp_show_test.c -lm
 run "LIVEnPERF: a whole set in SHOW (pedal, PC, scenes, STOP / PLAY), then the Show channel fuzzed: no flash write" "$OUT/lnp_show_test"
+$CC -O2 -Wall -Wno-unused-function -Ifirmware/src -o "$OUT/lnp_ctl_test" tests/lnp_ctl_test.c
+run "LIVEnPERF 2.0: the SMK-37 as a MIDI controller (what each control sends, the receiver's lights and text, NO HOST, SYNTH again)" "$OUT/lnp_ctl_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_trs_test" tests/lnp_trs_test.c -lm
 run "LIVEnPERF: TRS MIDI IN against Felucca #264 / #258 / #269 (ring by content, clock under CCs, 20 min drift) and an overrun" "$OUT/lnp_trs_test"
 if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \

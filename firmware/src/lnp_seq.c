@@ -409,6 +409,8 @@ static void lnp_count_in(uint32_t n)
 static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
     uint32_t code, v;
+    if (LNP_CTL_ON())                                    /* (2.0) the SMK-37 as a controller: nothing played, nothing done */
+        return 1;
     if (!lnp_mch || ch != lnp_mch - 1u || lnp_rlrn == 1u)   /* (the remote's LEARN waiting: it, first; QA C10-2) */
         return 0;
     code = st == 0xB0u ? d1 : st == 0x90u || st == 0x80u ? 128u + d1 : 0x200u;
@@ -544,7 +546,7 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 #if BOARD_SMK37
 /* MIDI out asked by the UI (the SMK-37's faders' CC, its pads' pressure): midi_out_event is the audio side's (its ring
  * has one producer), so the UI's packets wait here and lnp_on_ui_req sends them, in order */
-#define LNP_UMQ 16u
+#define LNP_UMQ 64u                                     /* (2.0: 64, the controller's bursts; a power of 2) */
 static volatile uint32_t lnp_umq[LNP_UMQ];
 static volatile uint8_t lnp_umq_w, lnp_umq_r;
 static void lnp_ui_midi(uint32_t pkt)                    /* the UI side: whole or dropped */

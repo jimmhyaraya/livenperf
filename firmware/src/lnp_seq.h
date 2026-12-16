@@ -206,4 +206,20 @@ static int lnp_on_at_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);   
 static void lnp_on_ui_req(void);
 #if BOARD_SMK37
 static void lnp_on_ext_pad(uint32_t k, uint32_t v);   /* seq.c ext_keys_block: a pad in PLAY (lnp_smk.c) */
+/* (2.0) the SMK-37 as a MIDI controller (lnp_ctl.c): on, the keys' octave there; keyboard_block's first, the SysEx */
+static volatile uint8_t lnp_ctl;
+static volatile int8_t lnp_ctl_oct;
+static uint8_t lnp_ctl_want;                          /* (the setlist's rmt[54] bit 2, BUTTON MAP > MODE) */
+static void lnp_ctl_input(void);
+static void lnp_ctl_set(uint32_t on);
+static void lnp_ctl_draw(void);
+static void lnp_ctl_poll(void);
+static void lnp_ctl_leds(void);
+static int lnp_ctl_keys(void);
+static int lnp_ctl_frame(const uint8_t *p, uint32_t n);
+#define LNP_CTL_ON() (lnp_ctl != 0u)
+#define LNP_CTL_WANT (lnp_ctl_want != 0u)
+#else
+#define LNP_CTL_ON() 0
+#define LNP_CTL_WANT 0u
 #endif

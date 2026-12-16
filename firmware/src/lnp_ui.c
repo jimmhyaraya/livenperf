@@ -501,6 +501,14 @@ UI_SMALL static void drum_std_pads(void)
 /* ui_draw: the stage screen (lnp_stage.c) up, or just left */
 UI_SMALL static int lnp_on_draw(void)
 {
+#if BOARD_SMK37
+    if (LNP_CTL_ON()) {                                  /* (2.0) the SMK-37 as a controller */
+        lnp_ctl_draw();
+        ui_timers();
+        ui.force = 0;
+        return 1;
+    }
+#endif
     if (lnp_gd && !lnp_show) {                           /* (1.0) the GUIDE (lnp_stage.c) */
         lnp_gd_draw();
         ui_timers();
@@ -746,6 +754,12 @@ UI_SMALL static void lnp_on_drum_open(void)        /* EDIT on the drums: their K
 /* ui_input, first: HOME held 3 s (rehearsal <-> Show), RF-11's question (unsaved changes before Show), Show's controls */
 UI_SMALL static int lnp_on_ui_input(uint32_t pressed, uint32_t home)
 {
+#if BOARD_SMK37
+    if (LNP_CTL_ON()) {                                  /* (2.0) the SMK-37 as a controller: its own (lnp_ctl.c) */
+        lnp_ctl_input();
+        return 1;
+    }
+#endif
     if (lnp_gd_eat) {                                    /* (1.0) the GUIDE left with HOME + SAVE: HOME's release eaten
                                                           * (1.2.3: SAVE's too) */
         lnp_gd_eat = (uint8_t)((fm1_in.buttons & (1u << panel.btn[B_HOME] | 1u << panel.btn[B_SAVE])) != 0u);

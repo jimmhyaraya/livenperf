@@ -68,6 +68,9 @@ UI_SMALL static void lnp_rmt_get(const uint8_t *r)       /* the map from the set
     lnp_multi = ok && (r[54] & 1u);                      /* two channels: CONTROL ANY is SAME, the Show channel the */
     lnp_pedset = ok && r[55] >= 1u && r[55] <= 18u ? r[55] - 1u : lnp_mch ? lnp_mch + 1u : 1u;   /* PEDAL's) */
     lnp_mpc_off = !(ok && (r[54] & 2u));                 /* (PC: bit 1 of 54, OFF by default; rsv[2] bit 7 is AMBER's) */
+#if BOARD_SMK37
+    lnp_ctl_want = (uint8_t)(ok && (r[54] & 4u));        /* (2.0: bit 2, the SMK-37 as a controller; lnp_ctl.c) */
+#endif
     lnp_rmt_sync();
 }
 UI_SMALL static void lnp_rmt_put(uint8_t *r)
@@ -75,7 +78,7 @@ UI_SMALL static void lnp_rmt_put(uint8_t *r)
     uint32_t i;
     memset(r, 0, sizeof((lnp_setobj_t *)0)->rmt);
     r[0] = LNP_RMT_OK, r[1] = lnp_rctl, r[2] = lnp_rmode;
-    r[53] = lnp_play, r[54] = (uint8_t)(lnp_multi | !lnp_mpc_off << 1), r[55] = (uint8_t)(lnp_pedset + 1u);   /* (0 in 53, 55: a map of before) */
+    r[53] = lnp_play, r[54] = (uint8_t)(lnp_multi | !lnp_mpc_off << 1 | LNP_CTL_WANT << 2), r[55] = (uint8_t)(lnp_pedset + 1u);   /* (0 in 53, 55: a map of before) */
     for (i = 0; i < LNP_RC; i++)
         r[3u + i] = lnp_rc[i], r[3u + LNP_RC + i] = lnp_rch[i];
 }

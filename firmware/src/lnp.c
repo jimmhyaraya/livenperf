@@ -22,6 +22,7 @@
 #include "lnp_state.c"
 #if BOARD_SMK37
 #include "lnp_smk.c"             /* the SMK-37 Pro's own controls */
+#include "lnp_ctl.c"             /* (2.0) the SMK-37 as a MIDI controller */
 #endif
 #if LNP_TEST
 #include "lnp_test.c"            /* the hardware tests' build only: cmd 98 TEST */

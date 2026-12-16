@@ -501,6 +501,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (1.4.2, Jim 2026-12-15) panel.c: the FM-1's SELECT and PRESETS swapped as the SMK-37's (the knob printed SELECT
   the levels, PRESETS the pages); PANEL_MAGIC "PAN6", panel_up for a map from before ("PAN5"), E_NAME by the knobs
   printed where the roles are now.
+- (2.0, Jim 2026-12-16: the SMK-37 as a MIDI controller, lnp_ctl.c, the SMK build only) seq.c keyboard_block: its
+  first, lnp_ctl_keys (the keys and the pads out as MIDI, nothing played); audio.c audio_gate: silent while on
+  (LNP_CTL_ON); editor.c ed_service: the frames F0 7D 4C 50 (the receiver's lights and text) to lnp_ctl_frame first.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
