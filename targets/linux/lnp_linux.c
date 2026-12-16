@@ -452,6 +452,8 @@ void vibe_host_request(int what)
 
 /* ================================================================ audio ========================================= */
 static volatile uint64_t blocks, xruns, allow;   /* allow: --fast, the blocks the control flow lets the audio run */
+#define BLOCKS() __atomic_load_n(&blocks, __ATOMIC_ACQUIRE)   /* render writes, other flows read */
+#define XRUNS() __atomic_load_n(&xruns, __ATOMIC_RELAXED)
 static double worst_block_s, sum_block_s;
 static float peak;
 static FILE *wav;
@@ -492,7 +494,7 @@ static void render(int16_t *pcm, int frames)
         fwrite(pcm, 4, (size_t)frames, wav);
         wav_frames += (uint32_t)frames;
     }
-    blocks++;
+    __atomic_fetch_add(&blocks, 1, __ATOMIC_RELEASE);
 }
 /* --cpu N: the audio and the control flow on ONE core, as on the FM-1, where the audio is an interrupt that stops the
  * main loop and never runs beside it. The firmware's core was written for that (its rings publish with a compiler
@@ -529,7 +531,7 @@ static void *audio_null(void *u)                     /* no device: real-time pac
         }
         render(pcm, opt.period);
         if (!opt.fast) {
-            double due = t0 + (double)blocks * per, w = due - now_s();
+            double due = t0 + (double)BLOCKS() * per, w = due - now_s();
             if (w > 0) {
                 struct timespec ts = { 0, (long)(w * 1e9) };
                 nanosleep(&ts, 0);
@@ -587,7 +589,7 @@ static void *audio_alsa(void *u)
         while (off < opt.period && !quit) {
             w = snd_pcm_writei(pcm_h, pcm + 2 * off, (snd_pcm_uframes_t)(opt.period - off));
             if (w < 0) {
-                xruns++;
+                __atomic_fetch_add(&xruns, 1, __ATOMIC_RELAXED);
                 if (snd_pcm_recover(pcm_h, (int)w, 1) < 0) {
                     hlog("audio: lost the device");
                     quit = 1;
@@ -596,7 +598,7 @@ static void *audio_alsa(void *u)
             }
             off += (int)w;
         }
-        if (wav && blocks * (uint64_t)opt.period >= (uint64_t)opt.rate * 600u)
+        if (wav && BLOCKS() * (uint64_t)opt.period >= (uint64_t)opt.rate * 600u)
             fclose(wav), wav = 0;                    /* (a recording stops by itself after 10 minutes) */
     }
     snd_pcm_drain(pcm_h);
@@ -972,7 +974,7 @@ static int ctl_id(const char *n)
 }
 static void script_run(void)
 {
-    double ms = (double)blocks * opt.period * 1000.0 / opt.rate;
+    double ms = (double)BLOCKS() * opt.period * 1000.0 / opt.rate;
     while (sc_at < nsc && sc[sc_at].ms <= ms) {
         char *l = sc[sc_at++].line, w[16], a[64];
         int k, v, x, y;
@@ -1233,10 +1235,10 @@ int main(int argc, char **argv)
         }
         if (opt.verbose && t >= t_stat) {
             t_stat = t + 5.0;
-            hlog("blocks %llu, worst %.3f ms, xruns %llu, pictures %llu, MIDI out %llu", (unsigned long long)blocks,
-                 worst_block_s * 1e3, (unsigned long long)xruns, (unsigned long long)frames_drawn, (unsigned long long)midi_out_count);
+            hlog("BLOCKS() %llu, worst %.3f ms, xruns %llu, pictures %llu, MIDI out %llu", (unsigned long long)BLOCKS(),
+                 worst_block_s * 1e3, (unsigned long long)XRUNS(), (unsigned long long)frames_drawn, (unsigned long long)midi_out_count);
         }
-        if (opt.seconds && (double)blocks * opt.period >= (double)opt.seconds * opt.rate)
+        if (opt.seconds && (double)BLOCKS() * opt.period >= (double)opt.seconds * opt.rate)
             quit = 1;
     }
     pthread_join(at, 0);
@@ -1247,11 +1249,11 @@ int main(int argc, char **argv)
         wav_header();
         fclose(wav);
     }
-    printf("lnp-host: %.1f s of audio in %.1f s, %llu blocks of %d, block avg %.4f ms worst %.4f ms (budget %.3f ms), "
+    printf("lnp-host: %.1f s of audio in %.1f s, %llu BLOCKS() of %d, block avg %.4f ms worst %.4f ms (budget %.3f ms), "
            "xruns %llu, peak %.3f, pictures %llu, rows sent %llu, MIDI out %llu\n",
-           (double)blocks * opt.period / opt.rate, now_s() - t0, (unsigned long long)blocks, opt.period,
-           blocks ? sum_block_s / (double)blocks * 1e3 : 0.0, worst_block_s * 1e3, 1000.0 * opt.period / opt.rate,
-           (unsigned long long)xruns, peak, (unsigned long long)frames_drawn, (unsigned long long)rows_sent,
+           (double)BLOCKS() * opt.period / opt.rate, now_s() - t0, (unsigned long long)BLOCKS(), opt.period,
+           BLOCKS() ? sum_block_s / (double)BLOCKS() * 1e3 : 0.0, worst_block_s * 1e3, 1000.0 * opt.period / opt.rate,
+           (unsigned long long)XRUNS(), peak, (unsigned long long)frames_drawn, (unsigned long long)rows_sent,
            (unsigned long long)midi_out_count);
     return exit_code;
 }

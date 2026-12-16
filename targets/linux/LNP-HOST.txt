@@ -24,8 +24,10 @@ Threads
            runs beside it. The core's shared state (rings published with a compiler barrier only, voices, LEDs)
            assumes that. ThreadSanitizer, with the two threads free on several cores, reports races in that state
            (ui.c apply_preset_to, ui_input.c ui_leds/midi_entry, project.c audio_quiet, lnp_seq.c, voice.c ...).
-           On one core, with the audio at real-time priority, the firmware runs as on the FM-1. Use --cpu on the
-           device until the core is made safe for parallel flows (the VIBE host runs the two flows in parallel too).
+           On one core, with the audio at real-time priority, the firmware runs as on the FM-1. The core lock
+           (firmware/src/lnp_mt.h, a mutex with priority inheritance on Linux) removes those races; once it is in
+           the build, --cpu is kept only for latency (an isolated core for the audio). For ThreadSanitizer runs use
+           TSAN_OPTIONS=suppressions=targets/linux/tests/tsan.supp (the SDK frame seqlock is benign).
 
 Files
   --data DIR (./lnp-data):  store/<id>/ = the firmware's files (flash.bin: its 1 MiB flash image).
