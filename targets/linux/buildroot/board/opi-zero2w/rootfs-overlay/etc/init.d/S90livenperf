@@ -12,6 +12,7 @@ report() {
 	{
 		echo "== LIVEnPERF OS report, uptime $(cut -d' ' -f1 /proc/uptime) s"
 		uname -a; cat /proc/cmdline
+		echo "== temperature (millidegrees)"; cat /sys/class/thermal/thermal_zone*/temp 2>&1
 		echo "== cpufreq"; cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq 2>&1
 		echo "== sound cards"; cat /proc/asound/cards
 		for f in /proc/asound/card*/stream*; do echo "-- $f"; cat "$f"; done
@@ -26,10 +27,12 @@ report() {
 	sync
 }
 
-# Copies the lnp-host log (a line every 5 s: blocks, worst block, xruns) to the FAT partition every 10 s.
+# Copies the lnp-host log (a line every 5 s: blocks, worst block, xruns) to the FAT partition every 10 s, and keeps
+# temp.txt: seconds since start and the SoC temperature (millidegrees).
 logcopy() {
 	while :; do
-		[ -d "$LOG" ] && cp /tmp/lnp-host.log "$LOG/lnp-host.txt" 2>/dev/null && sync
+		echo "$(cut -d' ' -f1 /proc/uptime) $(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null)" >> /tmp/temp.log
+		[ -d "$LOG" ] && cp /tmp/lnp-host.log "$LOG/lnp-host.txt" 2>/dev/null && cp /tmp/temp.log "$LOG/temp.txt" && sync
 		sleep 10
 	done
 }
