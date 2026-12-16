@@ -159,7 +159,7 @@ static void host_to_smk(void)
                 switch (b[4]) {
                 case 2: if (n - 6 >= 48) memcpy(H.rgb, b + 5, 48), H.have_rgb = 1; break;
                 case 4: H.nlvl = n - 6 > 32 ? 32 : n - 6, memcpy(H.lvl, b + 5, (size_t)H.nlvl), H.have_lvl = 1;
-                        if (H.nlvl > QB_PLAY_IDX && H.lvl[QB_PLAY_IDX] == 3) play_lit_seen = 1;
+                        if (H.nlvl > QB_PLAY_IDX && H.lvl[QB_PLAY_IDX] == 4) play_lit_seen = 1;
                         break;
                 case 5: if (b[5] == 3 && n - 7 > 0 && strlen(H.msgs) + (size_t)(n - 7) + 2 < sizeof H.msgs) {
                             strncat(H.msgs, (const char *)b + 6, (size_t)(n - 7)); strcat(H.msgs, "|"); }
@@ -368,7 +368,7 @@ static void sc_buttons(void)
           CHECK(!strncmp(P.scr[6], "PLAY", 4), "the SMK screen says PLAY ('%s')", P.scr[6]);
           host_lvl_str();
           CHECK(!strcmp(P.lvl, lvl_host), "SMK lights = host's while playing (%s / %s)", P.lvl, lvl_host);
-          CHECK(play_lit_seen, "PLAY's light lit (3) at the SMK at least once while playing");
+          CHECK(play_lit_seen, "PLAY's light with the beat (4) at the SMK while playing");
           shot("playing");
           peer_cmd("b %x", HW(QB_PLAY)); WAIT(60);
     AT(4) peer_cmd("b 0"); WAIT(900);
@@ -779,11 +779,130 @@ static void sc_rate(void)
     }
 }
 
+/* 19. a long SysEx in pieces, as ALSA's rawmidi bridge hands it over (about 256 bytes an event): lnp-host joins them
+ *     per sender. The oracle is the editor's backup upload (BK_PUT 36, web/editor/PROTOCOL.txt): BEGIN, then DATA
+ *     frames of 256 bytes (306 on the wire) at an offset that must follow the last one: a DATA cut short is still
+ *     taken (shorter), so the next DATA's offset no longer fits and gets rc 1. Then ABORT (nothing is written).
+ *     Pieces with a short message between them; with the SMK's HELLO between them; a piece without its F7; a 1.5 KB
+ *     SysEx (the target takes up to 1024) and a 5 KB one (the host joins up to 4096): dropped, the next answered */
+static uint8_t sxp[6000];
+static int sx_bk(int op, int off)                        /* sxp = BK_PUT op on object 0; DATA: 256 bytes at off */
+{
+    int n = 0, i, k;
+    sxp[n++] = 0xF0, sxp[n++] = 0x7D, sxp[n++] = 0x46, sxp[n++] = 0x4C, sxp[n++] = 36, sxp[n++] = (uint8_t)op, sxp[n++] = 0;
+    if (op == 0) {                                       /* BEGIN: length 512, CRC 0 (aborted before the commit) */
+        static const uint8_t b[10] = {0, 4, 0, 0, 0, 0, 0, 0, 0, 0};
+        memcpy(sxp + n, b, 10), n += 10;
+    } else if (op == 1) {
+        for (i = 0; i < 5; i++)
+            sxp[n++] = (uint8_t)((off >> (7 * i)) & 127);
+        for (i = 0; i < 256; i += 7) {                    /* pack7: a top-bits byte (0), then up to 7 bytes */
+            sxp[n++] = 0;
+            for (k = 0; k < 7 && i + k < 256; k++)
+                sxp[n++] = (uint8_t)((i + k) & 127);
+        }
+    }
+    sxp[n++] = 0xF7;
+    return n;
+}
+static int sx_get(int par, int total)                    /* sxp = GET track 0 parameter `par`, padded to `total` */
+{
+    memset(sxp, 0, (size_t)total);
+    sxp[0] = 0xF0, sxp[1] = 0x7D, sxp[2] = 0x46, sxp[3] = 0x4C, sxp[4] = 0x02, sxp[5] = 0, sxp[6] = (uint8_t)par;
+    sxp[total - 1] = 0xF7;
+    return total;
+}
+static int ed_got(int par)                               /* the editor's replies to GET 0 par so far */
+{
+    int i, n = 0;
+    for (i = 0; ED && ED->used && i + 6 < ED->nlog; i++)
+        if (ED->log[i] == 0xF0 && ED->log[i + 1] == 0x7D && ED->log[i + 2] == 0x46 && ED->log[i + 3] == 0x4C &&
+            ED->log[i + 4] == 0x02 && ED->log[i + 5] == 0 && ED->log[i + 6] == par)
+            n++;
+    return n;
+}
+static int bk_from;
+static int bk_n(int op, int rc)                          /* BK_PUT replies (op, object 0, rc) since bk_from */
+{
+    int i, n = 0;
+    for (i = bk_from; ED && ED->used && i + 7 < ED->nlog; i++)
+        if (ED->log[i] == 0xF0 && ED->log[i + 1] == 0x7D && ED->log[i + 2] == 0x46 && ED->log[i + 3] == 0x4C &&
+            ED->log[i + 4] == 36 && ED->log[i + 5] == op && ED->log[i + 6] == 0 && ED->log[i + 7] == rc)
+            n++;
+    return n;
+}
+static void sc_sxpieces(void)
+{
+    static int f0;
+    int n;
+    switch (step) {
+    AT(0) peer_cmd("m 1"); WAIT(1500);
+    AT(1) bk_from = ED->nlog; n = sx_bk(0, 0); fs_send(ED, sxp, n); WAIT(300);
+    AT(2) CHECK(bk_n(0, 0) == 1, "backup BEGIN accepted (rc 0: %d)", bk_n(0, 0));
+          bk_from = ED->nlog;
+          n = sx_bk(1, 0); fs_send_pieces(ED, sxp, n, 64);               /* 306 bytes in 5 pieces */
+          n = sx_bk(1, 256); fs_send(ED, sxp, n);                         /* the next one, whole */
+          n = sx_bk(3, 0); fs_send(ED, sxp, n);                           /* ABORT */
+          WAIT(500);
+    AT(3) CHECK(bk_n(1, 0) == 2, "a 306-byte DATA in 5 pieces joined: the next DATA's offset fits (rc 0: %d, rc 1: %d)",
+                bk_n(1, 0), bk_n(1, 1));
+          CHECK(bk_n(3, 0) == 1, "ABORT answered (%d)", bk_n(3, 0));
+          /* a note from another port between the pieces: the SysEx still joins, the note plays */
+          bk_from = ED->nlog;
+          n = sx_bk(0, 0); fs_send(ED, sxp, n);
+          n = sx_bk(1, 0); fs_send_pieces(ED, sxp, 128, 64);
+          dev_send_hex(KB2, "90 40 64");
+          fs_send_pieces(ED, sxp + 128, n - 128, 64);
+          n = sx_bk(1, 256); fs_send(ED, sxp, n);
+          n = sx_bk(3, 0); fs_send(ED, sxp, n);
+          WAIT(500);
+    AT(4) CHECK(bk_n(1, 0) == 2, "a note between the pieces: the DATA still joins (rc 0: %d, rc 1: %d)", bk_n(1, 0), bk_n(1, 1));
+          audio_expect("KBD2 note between SysEx pieces: sound", qa_ms() - 300, qa_ms(), 1);
+          dev_send_hex(KB2, "80 40 00");
+          /* the SMK's HELLO from its own port between the editor's pieces */
+          f0 = H.frames; bk_from = ED->nlog;
+          n = sx_bk(0, 0); fs_send(ED, sxp, n);
+          n = sx_bk(1, 0); fs_send_pieces(ED, sxp, 64, 64);
+          dev_send_hex(SMK, "f0 7d 4c 50 07 01 02 f7");
+          fs_send_pieces(ED, sxp + 64, n - 64, 64);
+          n = sx_bk(1, 256); fs_send(ED, sxp, n);
+          n = sx_bk(3, 0); fs_send(ED, sxp, n);
+          WAIT(500);
+    AT(5) printf("qa_host [%s] note: the SMK's HELLO between the editor's pieces -> DATA rc 0: %d, rc 1: %d"
+                 " (2/0 joined per sender, 0/1 the cut DATA dropped)\n", scen_name, bk_n(1, 0), bk_n(1, 1));
+          CHECK(bk_n(1, 0) != 1, "a cut DATA was never taken in part (rc 0: %d, rc 1: %d)", bk_n(1, 0), bk_n(1, 1));
+          peer_q();
+          CHECK(P.hosted == 1 && seq_route.ctl.c == SMK->client, "the SMK's HELLO between the pieces kept its host");
+          CHECK(H.frames > f0, "the SMK still got frames (%d)", H.frames - f0);
+          CHECK(H.editor_frames == 0, "no editor reply reached the SMK (%d)", H.editor_frames);
+          /* too long for the target (1.5 KB), then a whole request */
+          n = sx_get(8, 1500); fs_send_pieces(ED, sxp, n, 250);
+          dev_send_hex(ED, "f0 7d 46 4c 02 00 09 f7");
+          /* a piece without its F7, then a new request: F0 starts over */
+          n = sx_get(12, 600); fs_send_pieces(ED, sxp, 300, 150);
+          dev_send_hex(ED, "f0 7d 46 4c 02 00 0d f7");
+          /* too long for the host (5000 B in 20 pieces), then a whole one */
+          n = sx_get(14, 5000); fs_send_pieces(ED, sxp, n, 250);
+          dev_send_hex(ED, "f0 7d 46 4c 02 00 0f f7");
+          WAIT(500);
+    AT(6) CHECK(ed_got(8) == 0, "a 1.5 KB SysEx in 6 pieces (over the target's 1024) was not taken in part (%d)", ed_got(8));
+          CHECK(ed_got(9) == 1, "after it, the next request is answered (%d)", ed_got(9));
+          CHECK(ed_got(12) == 0, "a request without its F7 was not taken in part (%d)", ed_got(12));
+          CHECK(ed_got(13) == 1, "a new F0 after a cut one is answered (%d)", ed_got(13));
+          CHECK(ed_got(14) == 0, "a 5000-byte SysEx (over the host's 4096) was dropped (%d)", ed_got(14));
+          CHECK(ed_got(15) == 1, "after it, the next request is answered (%d)", ed_got(15));
+          peer_q();
+          CHECK(P.hosted == 1, "the SMK still hosted at the end");
+          audio_expect("KBD2 note let go: silence", qa_ms() - 300, qa_ms(), 0);
+          DONE();
+    }
+}
+
 static const struct { const char *name; scen_fn f; double secs; } SCEN[] = {
     {"handshake", sc_handshake, 6}, {"keys", sc_keys, 17}, {"buttons", sc_buttons, 10}, {"songs", sc_songs, 8},
     {"pads", sc_pads, 40}, {"unplug", sc_unplug, 20}, {"editor", sc_editor, 12}, {"editor2", sc_editor2, 5}, {"two-smk", sc_two_smk, 12},
     {"burst", sc_burst, 12}, {"burst2", sc_burst2, 8}, {"mode", sc_mode, 14}, {"idle-flash", sc_idle_flash, 14}, {"save-held", sc_save_held, 10}, {"garbage", sc_garbage, 12}, {"silent", sc_silent, 16},
-    {"storm", sc_storm, 14}, {"rate", sc_rate, 10}, {"latency", sc_latency, 30}};
+    {"storm", sc_storm, 14}, {"rate", sc_rate, 10}, {"sxpieces", sc_sxpieces, 8}, {"latency", sc_latency, 30}};
 
 static int pre_done;
 static double peer_ms = -100;

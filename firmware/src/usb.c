@@ -171,6 +171,9 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
 #if BOARD_SMK37 && !defined(FELUCCA_LOADER)      /* (the update loader: no TRS) */
     smo_put(pkt);                                   /* SMK-37 (Snoop37): the TRS jack too, with or without a computer */
 #endif
+#ifdef LNP_MIDI_OUT_HOOK                            /* LIVEnPERF 2.0: a port's own MIDI out (e.g. the VIBE) */
+    LNP_MIDI_OUT_HOOK(pkt);
+#endif
     if (usb.config && mo_w - mo_r < MQ) {
         midi_out_q[mo_w % MQ] = pkt;
         RING_PUBLISH();
