@@ -2681,17 +2681,19 @@ UI_SMALL static int lnp_lib_store(void)                  /* 1: stored (1.4) */
  * one, else the track's own (SAVE twice); the track selected stays selected (ALGORITHM's), with its sound back */
 UI_SMALL static uint32_t lnp_pon_on(void)                /* 0 off; LNP_PON_BRW; the song's sound + 1 (SOUNDS) */
 {
-    if (lnp_pon && (ui.page != lnp_pon_pg || ui.home || ui.menu || lnp_stage || lnp_cur == LNP_NONE))
-        lnp_pon = 0;
-    return lnp_pon;
+    if (lnp_pon_src && (ui.page != lnp_pon_pg || ui.home || ui.menu || lnp_stage || lnp_cur == LNP_NONE))
+        lnp_pon_src = 0;
+    return lnp_pon_src;
 }
 UI_SMALL static uint32_t lnp_pon_rows(void)
 {
-    return lnp_pon == LNP_PON_BRW ? 5u : lnp_snd_kind(lnp_song(lnp_cur), lnp_pon - 1u) == LNP_SND_DRUM ? 1u : NPART;
+    return lnp_pon_src == LNP_PON_BRW ? 5u
+           : lnp_snd_kind(lnp_song(lnp_cur), lnp_pon_src - 1u) == LNP_SND_DRUM ? 1u : NPART;
 }
 UI_SMALL static void lnp_pon_open(uint32_t src)          /* src: LNP_PON_BRW, or the song's sound */
 {
-    lnp_pon = (uint8_t)(src == LNP_PON_BRW ? src : src + 1u), lnp_pon_pg = (uint8_t)ui.page, lnp_pon_cf = 0, lnp_act = 0;
+    lnp_pon_src = (uint8_t)(src == LNP_PON_BRW ? src : src + 1u), lnp_pon_pg = (uint8_t)ui.page;
+    lnp_pon_cf = 0, lnp_act = 0;
     lnp_pon_row = (uint8_t)(song.sel < NPART && song.sel < lnp_pon_rows() ? song.sel : 0u);
     ui.arm = 0, ui.force = 1;
 }
@@ -2722,7 +2724,7 @@ UI_SMALL static uint32_t lnp_pon_place(uint32_t t, uint32_t *how)
 UI_SMALL static void lnp_pon_label(char *b, uint32_t r)  /* row r: "T2", what it plays now (b holds 16) */
 {
     uint32_t w = r < NPART ? lnp_tsnd[r] : LNP_NONE;
-    if (lnp_pon != LNP_PON_BRW && lnp_pon_rows() == 1u)
+    if (lnp_pon_src != LNP_PON_BRW && lnp_pon_rows() == 1u)
         w = lnp_drum_snd;
     if (w < LNP_SNDS)
         lnp_snd_label(b, lnp_cur, w);
@@ -2732,7 +2734,7 @@ UI_SMALL static void lnp_pon_label(char *b, uint32_t r)  /* row r: "T2", what it
 static const char *const LNP_PON_T[5] = {"T1", "T2", "T3", "OTHER PLACE...", "USER..."};
 UI_SMALL static const char *lnp_pon_tag(uint32_t r)
 {
-    return lnp_pon != LNP_PON_BRW && lnp_pon_rows() == 1u ? "DR" : LNP_PON_T[r % 5u];
+    return lnp_pon_src != LNP_PON_BRW && lnp_pon_rows() == 1u ? "DR" : LNP_PON_T[r % 5u];
 }
 UI_SMALL static void lnp_pon_cols(void)
 {
@@ -2748,11 +2750,11 @@ UI_SMALL static int lnp_pon_box(void)                    /* the rows, over the p
     char nm[16], b[16], hd[24];
     uint32_t r, n = lnp_pon_rows(), h, how = 0;
     const char *ask;
-    if (lnp_pon == LNP_PON_BRW)
+    if (lnp_pon_src == LNP_PON_BRW)
         lnp_up_name(nm);
     else
-        lnp_snd_label(nm, lnp_cur, lnp_pon - 1u);
-    if (lnp_pon == LNP_PON_BRW && lnp_pon_row < NPART)
+        lnp_snd_label(nm, lnp_cur, lnp_pon_src - 1u);
+    if (lnp_pon_src == LNP_PON_BRW && lnp_pon_row < NPART)
         lnp_pon_place(lnp_pon_row, &how);
     ask = lnp_bw(lnp_pon_cf ? "SAVE AGAIN: REPLACE" : how == 1u ? "SAVE: REPLACE  HOME: BACK"
                  : how == 3u ? "SONG FULL      HOME: BACK" : "SAVE: PUT ON   HOME: BACK");
@@ -2788,12 +2790,12 @@ UI_SMALL static void lnp_pon_save(void)
 {
     uint32_t r = lnp_pon_row, t = song.sel, p, n = r, how = 0, m;
     char b[24];
-    if (lnp_pon == LNP_PON_BRW && r >= NPART) {          /* OTHER PLACE..., USER...: SEND TO, on it */
-        lnp_pon = 0, lnp_usub = 1, lnp_usub_pg = (uint8_t)ui.page, lnp_lconf = 0;
+    if (lnp_pon_src == LNP_PON_BRW && r >= NPART) {          /* OTHER PLACE..., USER...: SEND TO, on it */
+        lnp_pon_src = 0, lnp_usub = 1, lnp_usub_pg = (uint8_t)ui.page, lnp_lconf = 0;
         lnp_ldest = (uint16_t)(r == 3u ? 0xFFFFu : LNP_LDST_USER + lnp_ufree() % UP_SLOTS);
         return;
     }
-    if (lnp_pon == LNP_PON_BRW) {
+    if (lnp_pon_src == LNP_PON_BRW) {
         if (song.playing) {                              /* (a flash write: stopped only) */
             ui_message("STOP TO SAVE");
             return;
@@ -2819,7 +2821,7 @@ UI_SMALL static void lnp_pon_save(void)
         lnp_snd_stored(p, n);
         trk[n].p[P_MUTE] = 0;
     } else {                                             /* SOUNDS: the song's sound onto the track */
-        p = lnp_pon - 1u;
+        p = lnp_pon_src - 1u;
         lnp_pv_end(1);
         if (lnp_pon_rows() == 1u) {
             n = TRK_DRUM;
@@ -2838,7 +2840,7 @@ UI_SMALL static void lnp_pon_save(void)
     str_cpy(b, n < NPART ? LNP_PON_T[n] : "DR", sizeof b);
     str_cpy(b + 2, ": ", sizeof b - 2);
     lnp_snd_label(b + 4, lnp_cur, p);
-    lnp_pon = 0;
+    lnp_pon_src = 0;
     ui_message(b);
 }
 UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)

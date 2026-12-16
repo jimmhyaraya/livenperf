@@ -149,7 +149,8 @@ static uint16_t lnp_uedit;                                      /* (0.9.2) a use
 /* (1.4) BROWSE's own screens, SEND TO (1) and NEW (2), on the page lnp_usub_pg; NAME's kind (0 ----) */
 static uint8_t lnp_usub, lnp_usub_pg, lnp_urn_k;
 static uint32_t lnp_usub_on(void);
-static uint8_t lnp_pon, lnp_pon_pg, lnp_pon_row, lnp_pon_cf;   /* (1.4.1) PUT ON (lnp_pages.c lnp_pon_*) */
+static uint8_t lnp_pon_src, lnp_pon_pg, lnp_pon_row, lnp_pon_cf;   /* (1.4.1) PUT ON (lnp_pages.c lnp_pon_*; 1.4.2:
+                                                          * its own, not PUNCH's lnp_pon, Port Developer) */
 #define LNP_PON_BRW 0xFFu                                       /*         BROWSE's (else the song's sound + 1) */
 static uint32_t lnp_pon_on(void);
 static int lnp_pon_box(void);
