@@ -17,7 +17,7 @@ CF="-target wasm32-freestanding -O2 -ffast-math -fno-builtin-memset -matomics -m
 "$ZIG" cc $CF -w -I$DIR/freestanding -Ibuild/gen -Ifirmware/src -Ifirmware/hal -c -o "$T/livenperf.o" "$DIR/livenperf.c"
 "$ZIG" cc $CF -w -c -o "$T/vibe_sdk.o" "$SDK/sdk/src/vibe_sdk.c"
 "$ZIG" cc $CF -w -c -o "$T/vibe_font.o" "$SDK/sdk/src/vibe_font.c"
-"$ZIG" wasm-ld --no-entry --export-dynamic --export=__heap_base --export=__data_end \
+"$ZIG" wasm-ld --strip-debug --no-entry --export-dynamic --export=__heap_base --export=__data_end \
   --shared-memory --max-memory=67108864 -z stack-size=262144 -o "$OUT/livenperf.wasm" "$T"/*.o
 cp "$DIR/firmware.json" "$OUT/livenperf.json"
 [ -f "$DIR/icon.png" ] && cp "$DIR/icon.png" "$OUT/livenperf.png"

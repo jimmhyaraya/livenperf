@@ -32,7 +32,14 @@ static void v_col_hook(unsigned int c, const char *lb, const char *val, const ch
 #define RING_PUBLISH() __atomic_thread_fence(__ATOMIC_RELEASE)   /* (A3) the two flows may run on two cores (Orange Pi) */
 #define LNP_VIEW 1                      /* (2.0-A A5) the page model, lnp_view (firmware/src/lnp_view.h) */
 #define LNP_GD_FM1 0                    /* (the FM-1's welcome GUIDE names FM-1 buttons: not on VIBE) */
+#define LNP_MT 1                        /* (2.0, lnp_mt.h) the audio and control flows may run in parallel: one lock */
 #include "../../host/lnp_host.c"
+#include "lnp_mt.h"
+/* the control flow's lock: the SDK sends events from inside an event (FOCUS' stand-ins, vf_event; a note from a key),
+ * and LNP_MT_LOCK is not reentrant: only the outermost step takes it (one control flow: a plain depth count) */
+static uint32_t v_mt_depth;
+#define V_MT_ENTER() do { if (!v_mt_depth++) LNP_MT_LOCK(); } while (0)
+#define V_MT_LEAVE() do { if (!--v_mt_depth) LNP_MT_UNLOCK(); } while (0)
 #include "vibe.h"
 #include "vibe_gfx.h"
 #include "vibe_splash.h"
@@ -159,6 +166,23 @@ static void vq_drain(void)                         /* the audio flow: MIDI (and,
 /* the web editor's SysEx (web/editor/PROTOCOL.txt), as the FM-1 takes it over USB: in through VIBE_EV_SYSEX, the
  * replies out frame by frame (vibe_midi_send_sysex: up to 256 bytes a frame; a longer one is dropped and counted) */
 static uint32_t v_sx_dropped;
+static uint8_t v_sx_q[4096];                       /* frames still to go: the SDK takes one SysEx at a time, until */
+static uint32_t v_sx_qn;                           /* the host has taken it (vibe_midi_send_sysex -1 meanwhile) */
+static void v_sx_flush(void)
+{
+    uint32_t i = 0, j;
+    while (i < v_sx_qn) {
+        for (j = i + 1u; j < v_sx_qn && v_sx_q[j] != 0xF7u; j++)
+            ;
+        if (vibe_midi_send_sysex(v_sx_q + i, (int)(j - i + 1u)) < 0)
+            break;                                 /* (the slot is busy: the rest waits for the next pass) */
+        i = j + 1u;
+    }
+    if (i) {
+        memmove(v_sx_q, v_sx_q + i, v_sx_qn - i);
+        v_sx_qn -= i;
+    }
+}
 static void v_sx_send(uint32_t n)
 {
     const uint8_t *o = web_sysex_out();
@@ -172,12 +196,15 @@ static void v_sx_send(uint32_t n)
             ;
         if (j >= n)
             break;                                 /* (no end: not sent) */
-        if (j - i + 1u <= 256u)
-            vibe_midi_send_sysex(o + i, (int)(j - i + 1u));
-        else
+        if (j - i + 1u <= 256u && v_sx_qn + (j - i + 1u) <= sizeof v_sx_q) {
+            memcpy(v_sx_q + v_sx_qn, o + i, j - i + 1u);
+            v_sx_qn += j - i + 1u;
+        } else {
             v_sx_dropped++;
+        }
         i = j + 1u;
     }
+    v_sx_flush();
 }
 static void v_par_sync(void);
 static void v_loop(void)
@@ -186,6 +213,7 @@ static void v_loop(void)
     if (!web_ui_ready)
         return;
     v_rel_poll();
+    v_sx_flush();                                  /* (what the SDK could not take yet) */
     if (fm1_ms - web_last_frame >= 15u) {
         web_last_frame = fm1_ms;
         web_frame();
@@ -416,7 +444,7 @@ static void v_fir_out(float *l, float *r)
     v_ph += UAC_FIR_M;
 }
 
-void vibe_on_audio(const float *in, float *ol, float *or_, int frames)
+static void v_audio(const float *in, float *ol, float *or_, int frames)
 {
     int i;
     (void)in;
@@ -448,6 +476,26 @@ void vibe_on_audio(const float *in, float *ol, float *or_, int frames)
         or_[i] = v_hist_r[0] + (v_hist_r[1] - v_hist_r[0]) * f;
         v_pos += v_step;
     }
+}
+#if __has_include("v_media.c")
+static void v_media_audio(float *l, float *r, int n);   /* (Port C, v_media.c: HEAR, added to the output) */
+static volatile uint32_t vh_on;                         /* (v_media.c: HEAR playing) */
+#endif
+void vibe_on_audio(const float *in, float *ol, float *or_, int frames)
+{
+    LNP_MT_LOCK();                                /* (lnp_mt.h: the AUDIO side, the block with its MIDI) */
+    v_audio(in, ol, or_, frames);
+    LNP_MT_UNLOCK();
+#if __has_include("v_media.c")
+    if (__atomic_load_n(&vh_on, __ATOMIC_ACQUIRE)) {   /* (HEAR on top of the mix: kept within -1..+1, rule 4) */
+        int i;
+        v_media_audio(ol, or_, frames);
+        for (i = 0; i < frames; i++) {
+            ol[i] = ol[i] > 1.0f ? 1.0f : ol[i] < -1.0f ? -1.0f : ol[i];
+            or_[i] = or_[i] > 1.0f ? 1.0f : or_[i] < -1.0f ? -1.0f : or_[i];
+        }
+    }
+#endif
 }
 
 /* ---- the display ---- */
@@ -581,7 +629,14 @@ static void v_column(void)
     }
 }
 
-void vibe_on_event(const vibe_event *e)
+static void v_on_event(const vibe_event *e);
+void vibe_on_event(const vibe_event *e)          /* (lnp_mt.h: the core's MAIN side, one step under the lock) */
+{
+    V_MT_ENTER();
+    v_on_event(e);
+    V_MT_LEAVE();
+}
+static void v_on_event(const vibe_event *e)
 {
 #if V_HAS_IO
     if (v_io_event(e))                            /* (Port B) 1 = taken (FOCUS' DATA / ENTER) */
@@ -619,7 +674,9 @@ __attribute__((export_name("lnp_vibe_view"))) uint32_t lnp_vibe_view(void) { ret
 void vibe_on_draw(uint16_t *fb)
 {
     uint32_t w;
+    V_MT_ENTER();                                /* (lnp_mt.h) the FM-1's main loop: one step under the lock */
     v_loop();
+    V_MT_LEAVE();
     if (!web_booted || web_boot_ms) {             /* the firmware's own logo time (930 ms): the VIBE start screen */
         memcpy(fb, V_SPLASH, sizeof V_SPLASH);
         return;
@@ -629,11 +686,15 @@ void vibe_on_draw(uint16_t *fb)
         vg_controls("LIVEnPERF", V_HELP, (int)(sizeof V_HELP / sizeof V_HELP[0] / 2));
         return;
     }
+    V_MT_ENTER();
     v_held_rel();
     v_pads_leds();
     vs_labels();
     if (ui.msg_t && !vs_msg_ok())                 /* (UX Expert) no FM-1 tip or hint: they name its buttons, not the VIBE's */
         ui.msg_t = 0, ui.force = 1;
+    V_MT_LEAVE();
+    /* the native pages draw OUTSIDE the lock: 480 x 320 takes longer than an audio block, and the audio must not wait
+     * for it (SDK rule 7). They only read the core; at worst a frame shows a value a block old */
     if (vs_on()) {
         vs_draw(), v_view = 1;                    /* (2.0-B) the native STAGE / SHOW */
     } else if (vs_brw_on()) {
@@ -661,11 +722,13 @@ void vibe_on_draw(uint16_t *fb)
         v_column();
     }
 #if V_HAS_MEDIA
-    v_media_poll();                               /* (Port C) reads ahead / writes, never from the audio */
+    v_media_poll();                               /* (Port C) its own lock, only on the core's calls (the door, up_*) */
 #endif
+    V_MT_ENTER();                                /* (the ports' steps that touch the core: FOCUS' keys) */
 #if V_HAS_IO
     v_io_frame();                                 /* (Port B, v_io.c) FOCUS, rings, button lights: over every page */
 #endif
+    V_MT_LEAVE();
     /* the flash: a store write a moment after the last change, never from the audio */
     w = web_flash_writes_count();
     if (w != v_flash_writes) {
