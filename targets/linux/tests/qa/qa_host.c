@@ -253,7 +253,7 @@ static double wait_to, step_t0;
 #define AT(n) case n:
 #define WAIT(ms) do { wait_to = qa_ms() + (ms); step++; return; } while (0)
 #define NEXT() do { step++; return; } while (0)
-#define DONE() do { quit = 1; return; } while (0)
+#define DONE() do { __atomic_store_n(&quit, 1, __ATOMIC_RELEASE); return; } while (0)
 typedef void (*scen_fn)(void);
 static scen_fn scen;
 static char save_txt0[32];
