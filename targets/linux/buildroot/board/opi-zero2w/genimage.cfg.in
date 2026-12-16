@@ -12,6 +12,7 @@ image data.ext4 {
 image log.vfat {
 	vfat {
 		label = "LNPLOG"
+		files = { "lnplog/README.txt", "lnplog/livenperf.conf" }
 	}
 	size = 32M
 }

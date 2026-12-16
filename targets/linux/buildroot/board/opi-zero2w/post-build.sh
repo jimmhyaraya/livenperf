@@ -11,6 +11,23 @@ LABEL livenperf
   append root=PARTUUID=$PARTUUID ro rootwait rootfstype=ext4 console=ttyS0,115200 quiet panic=10 isolcpus=3 irqaffinity=0-2
 EOT
 sed "s/%PARTUUID%/$PARTUUID/g" "$BOARD/genimage.cfg.in" > "$BINARIES_DIR/genimage.cfg"
+# The first files of the LNPLOG partition (FAT, read on a Mac or PC): what it holds, and an example of settings.
+mkdir -p "$BINARIES_DIR/lnplog"
+cat > "$BINARIES_DIR/lnplog/README.txt" <<'TXT'
+LIVEnPERF OS - LNPLOG
+This partition is written by the device and read on a Mac or PC.
+  report.txt      what the system found at start: sound cards, display, touch, MIDI ports, USB, kernel messages
+  dmesg.txt       all kernel messages
+  lnp-host.txt    a line every 5 s: blocks, worst block (ms), xruns (audio dropouts)
+  temp.txt        every 10 s: seconds since start and the chip temperature (millidegrees)
+  livenperf.conf  settings read at start (see the example inside)
+TXT
+cat > "$BINARIES_DIR/lnplog/livenperf.conf" <<'TXT'
+# LIVEnPERF OS settings, read at start. Remove the # in front of a line to use it.
+# Touch panel turned or mirrored: try combinations of --touch-swap --touch-inv-x --touch-inv-y
+#LNP_HOST_ARGS="--touch-swap --touch-inv-y"
+TXT
+
 
 grep -q " /data " "$TARGET_DIR/etc/fstab" || echo "/dev/mmcblk0p2	/data	ext4	noatime,nofail	0	0" >> "$TARGET_DIR/etc/fstab"
 grep -q " /log " "$TARGET_DIR/etc/fstab" || echo "/dev/mmcblk0p3	/log	vfat	noatime,nofail,flush	0	0" >> "$TARGET_DIR/etc/fstab"
