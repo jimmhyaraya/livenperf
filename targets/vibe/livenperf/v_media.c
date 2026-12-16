@@ -2122,6 +2122,7 @@ static char vx_bar[64];                            /* the white bar (UX: message
 static uint32_t vx_bar_ms;
 static char vx_q[64];                              /* the screen's question (SAVE AGAIN...): before any notice */
 static char vx_file[VIBE_MEDIA_PATH];              /* the file picked */
+static int64_t vx_file_mtime;                      /* ... its date (0: not known) */
 static void vx_say(const char *a, const char *b)
 {
     vx_bar[0] = 0;
@@ -2709,10 +2710,12 @@ static void vx_draw_sample(void)
     if (vx_arm == 1u) {                            /* SAVE once on a slot in use */
         vm_scpy(v, "SAVE AGAIN: REPLACE ", sizeof v);
         vm_scat(v, vm_slot_name[vx_slot], sizeof v);
-        vm_scat(v, " (USED BY ", sizeof v);
-        fmt_int(t, (int32_t)vx_used_cached(0, vx_slot));
-        vm_scat(v, t, sizeof v);
-        vm_scat(v, vx_used_cached(0, vx_slot) == 1 ? " SOUND)" : " SOUNDS)", sizeof v);
+        if (vx_used_cached(0, vx_slot) > 0) {      /* (UX: the count only when something uses it) */
+            vm_scat(v, " (USED BY ", sizeof v);
+            fmt_int(t, (int32_t)vx_used_cached(0, vx_slot));
+            vm_scat(v, t, sizeof v);
+            vm_scat(v, vx_used_cached(0, vx_slot) == 1 ? " SOUND)" : " SOUNDS)", sizeof v);
+        }
         vm_scpy(vx_q, v, sizeof vx_q);
     }
     vg_rect(0, 220, 480, 1, VS_SEP);
@@ -2776,10 +2779,12 @@ static void vx_draw_dx7(void)
             vx_fm6_name(nm, vm_bank + 16u + vx_to * 128u);
             vm_scpy(v, "SAVE AGAIN: REPLACE ", sizeof v);
             vm_scat(v, nm, sizeof v);
-            vm_scat(v, " (USED BY ", sizeof v);
-            fmt_int(t, (int32_t)vx_used_cached(1, vx_to));
-            vm_scat(v, t, sizeof v);
-            vm_scat(v, vx_used_cached(1, vx_to) == 1 ? " SOUND)" : " SOUNDS)", sizeof v);
+            if (vx_used_cached(1, vx_to) > 0) {
+                vm_scat(v, " (USED BY ", sizeof v);
+                fmt_int(t, (int32_t)vx_used_cached(1, vx_to));
+                vm_scat(v, t, sizeof v);
+                vm_scat(v, vx_used_cached(1, vx_to) == 1 ? " SOUND)" : " SOUNDS)", sizeof v);
+            }
         }
         vm_scpy(vx_q, v, sizeof vx_q);
     }
@@ -2810,11 +2815,13 @@ static void vx_draw_restore(void)
     char v[64], t[32];
     uint32_t g;
     vx_head("RESTORE", 0);
-    vm_scpy(t, vm_js.from[0] ? vm_js.from : "", sizeof t);
-    if (vm_js.fw[0]) {
+    vm_scpy(t, vm_js.from[0] ? vm_js.from : "", sizeof t);   /* (UX: the model it came from and the file's date) */
+    if (vx_file_mtime > 0) {
+        char d[16];
+        vx_date(d, vx_file_mtime);
         if (t[0])
             vm_scat(t, "  ", sizeof t);
-        vm_scat(t, vm_js.fw, sizeof t);
+        vm_scat(t, d, sizeof t);
     }
     vx_upper(t);
     vx_strip(vm_base(vx_file), t);
@@ -3009,6 +3016,7 @@ static void vx_save(void)                          /* SAVE (DATA pushed) */
                 return;
             }
             vm_scpy(vx_file, p, sizeof vx_file);
+            vx_file_mtime = e->mtime;
         }
         vx_after = VX_PICK;
         vx_task = vx_task;
@@ -3321,18 +3329,26 @@ static void vx_job_done(void)
         vx_scr = VX_SAMPLE;
         vm_scpy(t, "USR", sizeof t);
         t[3] = (char)('1' + vx_slot), t[4] = 0;
-        vx_say(vm_w.name, vm_st.cut ? " LOADED, THE END CUT" : " LOADED");
-        (void)t;
+        vm_scat(t, " LOADED: ", sizeof t);
+        vx_say(t, vm_w.name);
+        if (vm_st.cut)
+            vm_scat(vx_bar, ", THE END CUT", sizeof vx_bar);
         vx_used_n = -1;
         return;
     case VX_DX7: {
-        char m[40];
+        char m[40], nm[12];
         vx_scr = VX_DX7;
-        fmt_int(m, (int32_t)vm_st.written);
-        vm_scat(m, vm_st.written == 1u ? " VOICE IN THE BANK, " : " VOICES IN THE BANK, ", sizeof m);
-        fmt_int(t, (int32_t)vm_x.users);
-        vm_scat(t, " USER", sizeof t);
-        vx_say(m, t);
+        if (vm_st.written == 1u) {                 /* (UX: "B1 LOADED: LNP TEST01", as "USR1 LOADED: ...") */
+            m[0] = 'B';
+            fmt_int(m + 1, (int32_t)vm_x.slot + 1);
+            vm_scat(m, " LOADED: ", sizeof m);
+            vx_fm6_name(nm, vm_bank + 16u + vm_x.slot * 128u);
+            vx_say(m, nm);
+        } else {
+            fmt_int(m, (int32_t)vm_st.written);
+            vm_scat(m, " VOICES LOADED", sizeof m);
+            vx_say(m, "");
+        }
         vx_used_n = -1;
         return;
     }
@@ -3349,9 +3365,7 @@ static void vx_job_done(void)
         }
         else if (vm_st.job == VM_RESTORE) {
             char m[48];
-            vm_scpy(m, "RESTORED ", sizeof m);
-            fmt_int(t, (int32_t)vm_st.written);
-            vm_scat(m, t, sizeof m);
+            vm_scpy(m, "RESTORE DONE", sizeof m);
             if (vm_rs_conv) {
                 vm_scat(m, "; SOME NEED THE WEB EDITOR", sizeof m);
             } else if (vm_st.skipped) {
