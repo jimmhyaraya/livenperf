@@ -184,11 +184,11 @@ static void vp_keys(void)
     vg_rect(0, 280, 480, 1, VS_SEP);
     for (i = 0; i < 6; i++) {
         int a = i * 80, on = vs_down == i, red = VP_K[i].act == VA_STORE && dirty;
+        if (!VP_K[i].cap)
+            continue;                              /* (a place without an action: nothing drawn, UX Expert) */
         vg_rect(a + 2, 284, 76, 34, on ? (red ? VS_RE : VS_AM) : VS_BG2);
         if (!on)
             vg_frame(a + 2, 284, 76, 34, 1, red ? VS_RE : VP_K[i].act == VA_SAVE ? VS_HI : VS_MID);
-        if (!VP_K[i].cap)
-            continue;
         if (VP_K[i].sub) {
             vg_text(VP_K[i].cap, a + 40, 285, VG_BOLD, on ? 0x000000 : red ? VS_RE : VS_HI, VG_CENTER);
             vg_text(VP_K[i].sub, a + 40, 301, VG_SMALL, on ? 0x000000 : VS_DIM, VG_CENTER);
