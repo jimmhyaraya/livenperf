@@ -159,7 +159,7 @@ static void host_to_smk(void)
                 switch (b[4]) {
                 case 2: if (n - 6 >= 48) memcpy(H.rgb, b + 5, 48), H.have_rgb = 1; break;
                 case 4: H.nlvl = n - 6 > 32 ? 32 : n - 6, memcpy(H.lvl, b + 5, (size_t)H.nlvl), H.have_lvl = 1;
-                        if (H.nlvl > QB_PLAY_IDX && H.lvl[QB_PLAY_IDX] == 3) play_lit_seen = 1;
+                        if (H.nlvl > QB_PLAY_IDX && H.lvl[QB_PLAY_IDX] >= 3) play_lit_seen = 1;   /* (C1: 4 on the beat) */
                         break;
                 case 5: if (b[5] == 3 && n - 7 > 0 && strlen(H.msgs) + (size_t)(n - 7) + 2 < sizeof H.msgs) {
                             strncat(H.msgs, (const char *)b + 6, (size_t)(n - 7)); strcat(H.msgs, "|"); }
@@ -368,7 +368,7 @@ static void sc_buttons(void)
           CHECK(!strncmp(P.scr[6], "PLAY", 4), "the SMK screen says PLAY ('%s')", P.scr[6]);
           host_lvl_str();
           CHECK(!strcmp(P.lvl, lvl_host), "SMK lights = host's while playing (%s / %s)", P.lvl, lvl_host);
-          CHECK(play_lit_seen, "PLAY's light lit (3) at the SMK at least once while playing");
+          CHECK(play_lit_seen, "PLAY's light lit (3+) at the SMK at least once while playing");
           shot("playing");
           peer_cmd("b %x", HW(QB_PLAY)); WAIT(60);
     AT(4) peer_cmd("b 0"); WAIT(900);
