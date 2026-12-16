@@ -119,7 +119,7 @@ UI_SMALL static void lnp_ctl_set(uint32_t on)
         (void)fm1_enc_take(i);                           /* (what was turned before: not sent) */
     memset(lnp_ctl_txt, 0, sizeof lnp_ctl_txt);
     memset(lnp_ctl_lvl, 0, sizeof lnp_ctl_lvl);
-    lnp_smk_stage = 0, lnp_smk_held = 0;
+    lnp_smk_stage = 0, lnp_smk_held = 0, lnp_pad_pick = 0;   /* (lnp_pads.c: the pads the UI took, none) */
     lnp_fsig = ~0u;                                      /* (SYNTH again: the faders caught again) */
     lcd_fill(0, 0, 240, 240, C_BLACK);
     ui.force = 1;

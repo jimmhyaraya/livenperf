@@ -543,8 +543,8 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 #undef lnp_on_rmt_msg
 #endif
 
-#if BOARD_SMK37
-/* MIDI out asked by the UI (the SMK-37's faders' CC, its pads' pressure): midi_out_event is the audio side's (its ring
+#if BOARD_SMK37 || LNP_PADS || LNP_FADERS
+/* MIDI out asked by the UI (the SMK-37's faders' CC, its pads' pressure; 2.0: a port's): midi_out_event is the audio side's (its ring
  * has one producer), so the UI's packets wait here and lnp_on_ui_req sends them, in order */
 #define LNP_UMQ 64u                                     /* (2.0: 64, the controller's bursts; a power of 2) */
 static volatile uint32_t lnp_umq[LNP_UMQ];
@@ -563,7 +563,7 @@ static void lnp_ui_midi(uint32_t pkt)                    /* the UI side: whole o
  * latch (a key held or let go) */
 static void lnp_on_ui_req(void)
 {
-#if BOARD_SMK37
+#if BOARD_SMK37 || LNP_PADS || LNP_FADERS
     while (lnp_umq_r != lnp_umq_w) {
         midi_out_event(lnp_umq[lnp_umq_r % LNP_UMQ]);
         lnp_umq_r = (uint8_t)(lnp_umq_r + 1u);

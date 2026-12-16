@@ -1065,8 +1065,10 @@ UI_SMALL static void lnp_graph(uint32_t g)
 #if BOARD_SMK37
     case GR_LMAP: lnp_graph_map(); break;
 #endif
-#if BOARD_SMK37
+#if LNP_FADERS
     case GR_LFAD: lnp_graph_fad(); break;
+#endif
+#if BOARD_SMK37
     case GR_LAT: lnp_graph_at(); break;
 #endif
     case GR_LMCH: lnp_graph_mch(); break;
@@ -1475,8 +1477,10 @@ UI_SMALL static void lnp_columns(uint32_t g)
                 draw_column(c, "", "", "", C_DIM, -1, ICON_AUTO);
         break;
     }
-#if BOARD_SMK37
+#if LNP_FADERS
     case GR_LFAD: lnp_cols_fad(); break;
+#endif
+#if BOARD_SMK37
     case GR_LAT: lnp_cols_at(); break;
 #endif
     case GR_LMCH: lnp_cols_mch(); break;
@@ -3130,8 +3134,10 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
     case GR_LSND: lnp_knob_snd(slot, steps); break;
     case GR_LPED: lnp_knob_ped(slot, steps); break;
     case GR_LRMT: lnp_knob_rmt(g, slot, steps); break;
-#if BOARD_SMK37
+#if LNP_FADERS
     case GR_LFAD: lnp_knob_fad(slot, steps); break;
+#endif
+#if BOARD_SMK37
     case GR_LAT: lnp_knob_at(slot, steps); break;
 #endif
     case GR_LMCH: lnp_knob_mch(slot, steps); break;

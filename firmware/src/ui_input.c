@@ -292,6 +292,9 @@ UI_SMALL static void ui_leds(void)
     }
     fm1_led_bg_ns = LIGHTS_NS[lights_lvl % LIGHTS_N] ? LIGHTS_NS[lights_lvl % LIGHTS_N] : lnp_pled ? LIGHTS_NS[1] : 0u;   /* (LIVEnPERF
                                                      * 1.2.3: PLAY's low level, LIGHTS OFF too; lnp_seq.c lnp_pled_blk) */
+#if LNP_PADS
+    lnp_pads_leds(nl, dl, bl);                     /* (LIVEnPERF 2.0: a port's pads, lnp_pads.c lnp_pads_rgb) */
+#endif
 #endif
 }
 

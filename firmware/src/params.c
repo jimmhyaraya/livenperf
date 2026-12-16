@@ -464,8 +464,8 @@ static const page_t PAGES[] = {
     {"MIDI 3", FAM_GLO, SC_GLOBAL, GR_LTCH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the tracks' channels (MULTI) */
     {"PEDALS", FAM_GLO, SC_GLOBAL, GR_LPED, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the pedal's map (lnp_song.c) */
     {"REMOTE", FAM_GLO, SC_GLOBAL, GR_LRMT, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.5) the MIDI remote's map (lnp_rmt.c) */
-#if BOARD_SMK37
-    {"FADERS", FAM_GLO, SC_GLOBAL, GR_LFAD, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.6) the SMK-37's faders (lnp_smk.c) */
+#if LNP_FADERS
+    {"FADERS", FAM_GLO, SC_GLOBAL, GR_LFAD, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.6) the SMK-37's faders (2.0: lnp_pads.c) */
 #endif
 #endif
 #if !LNP_SEQ_UI

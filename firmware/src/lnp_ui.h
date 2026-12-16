@@ -32,17 +32,25 @@ static void lnp_ask_input(uint32_t pressed, uint32_t home);
 static void lnp_scene_step(int32_t d);                          /* LIVEnPERF: the previous / next scene (lnp_song.c) */
 static void lnp_show_leds(uint8_t *nl, uint8_t *dl);
 static void lnp_on_leds(uint8_t *nl, uint8_t *dl, uint8_t *bl);
+#if LNP_PADS
+static void lnp_pads_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl);   /* (2.0) the pads (lnp_pads.c) */
+static void lnp_pads_poll(void);
+#endif
+#if LNP_FADERS
+static void lnp_graph_fad(void);                                /* GLO > FADERS (lnp_pads.c) */
+static void lnp_cols_fad(void);
+static void lnp_knob_fad(uint32_t slot, int32_t steps);
+#endif
 #if BOARD_SMK37
 static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl);   /* LIVEnPERF, lnp_smk.c: the SMK-37's */
 static void lnp_smk_poll(void);                                 /* button LEDs and pads; its faders and pedal (main loop) */
 static void lnp_wheel_setup(void);                             /* (1.0) HARDWARE CALIBRATION's wheels (lnp_smk.c) */
-static void lnp_graph_fad(void);                                /* GLO > FADERS (lnp_smk.c) */
-static void lnp_cols_fad(void);
-static void lnp_knob_fad(uint32_t slot, int32_t steps);
 static void lnp_graph_at(void);                                 /* EDIT > PRESSURE, the sound's AFTERTOUCH (lnp_smk.c) */
 static void lnp_cols_at(void);
 static void lnp_knob_at(uint32_t slot, int32_t steps);
 #define LNP_GLO_OF "/11"                                        /* (GLO's pages: FADERS the 8th, BUTTON MAP the 10th) */
+#elif LNP_FADERS
+#define LNP_GLO_OF "/10"                                        /* (2.0: FADERS the 8th, no BUTTON MAP) */
 #else
 #define LNP_GLO_OF "/9"                                         /* (INFO the 9th) */
 #endif
@@ -154,8 +162,8 @@ static uint8_t lnp_urn_pg, lnp_urn_pos;
 static char lnp_urn_nm[13];                                     /*       the name under edit (12, spaces at the end) */
 static uint8_t lnp_lib_eng;                                     /* BROWSE's ENGINE: 0 ALL, e + 1 engine e (KNOB 3) */
 static void lnp_big(uint32_t y, const char *s, uint16_t col, uint32_t num, uint32_t den);
-#if BOARD_SMK37
-static uint8_t lnp_smk_play;                     /* the SMK-37's pads: 0 the stage's, 1 PLAY (an instrument), 2 SOUNDS (lnp_smk.c) */
+#if LNP_PADS
+static uint8_t lnp_smk_play;                     /* the pads' mode: 0 the stage's, 1 PLAY (an instrument), 2 SOUNDS, 3 SONG+TRACKS (lnp_pads.c) */
 #define LNP_SMK_PLAY lnp_smk_play
 #else
 #define LNP_SMK_PLAY 0u

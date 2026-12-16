@@ -506,6 +506,11 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   (LNP_CTL_ON); editor.c ed_service: the frames F0 7D 4C 50 (the receiver's lights and text) to lnp_ctl_frame first.
 - (2.0, the VIBE port: Port Developer's A3) core.h: RING_PUBLISH only if the port has not defined its own (a barrier
   on a multicore ARM); the FM-1 and the SMK unchanged.
+- (2.0, Jim 2026-12-16: the pads keep their four modes wherever LIVEnPERF runs) the SMK-37's pads' modes and faders'
+  table moved out of lnp_smk.c into lnp_pads.c (LNP_PADS, LNP_FADERS, lnp_core.h: the SMK's by default, a port's when
+  it sets them). params.c: GLO > FADERS under LNP_FADERS (was BOARD_SMK37); ui_input.c ui_leds and main.c's loop: on a
+  board that is not the SMK, lnp_pads_leds and lnp_pads_poll when LNP_PADS. The FM-1's build unchanged (the same
+  preprocessed source).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
