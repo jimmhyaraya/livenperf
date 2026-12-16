@@ -53,9 +53,14 @@ void abort(void) { __builtin_trap(); }   /* (the harness's assert paths: never t
 /* ---- the event queue: event flow -> audio flow (one writer, one reader) ---- */
 typedef struct { uint8_t kind, id; int16_t v; uint8_t m[3]; } vq_ev;
 enum { VQ_BTN, VQ_ENC, VQ_KEY, VQ_MIDI, VQ_TAP, VQ_PARAM, VQ_PAD };   /* VQ_TAP: press, released v ms later */
-#define VQ_N 256u
+#define VQ_N 4096u                                 /* (QA L1) a DAW's panic sends up to 2048 note-offs at once */
 static vq_ev vq[VQ_N];
 static volatile uint32_t vq_w, vq_r;
+/* (QA L1) a note-off never lost: one that finds the queue full waits here, as a bit (channel x 128 + note), and the
+ * audio flow sends it once the queue before it is applied; a note-on for that note meanwhile is dropped (it would
+ * sound before its own earlier note's end) */
+static volatile uint32_t vq_off[16u * 128u / 32u];
+static volatile uint32_t vq_off_any;
 static void v_apply(vq_ev e);
 static void vq_put(uint8_t kind, uint8_t id, int16_t v, const uint8_t *m)
 {
@@ -68,8 +73,19 @@ static void vq_put(uint8_t kind, uint8_t id, int16_t v, const uint8_t *m)
     }
 #endif
     uint32_t w = vq_w;
-    if (w - vq_r >= VQ_N)
-        return;                                  /* full: dropped (a burst of 256 events inside one block) */
+    if (kind == VQ_MIDI && m && (m[0] & 0xE0u) == 0x80u) {    /* a note on / off: the pending note-off rule (QA L1) */
+        uint32_t k = (uint32_t)(m[0] & 15u) << 7 | (m[1] & 127u);
+        int off = (m[0] & 0xF0u) == 0x80u || !m[2];
+        if (off && w - __atomic_load_n(&vq_r, __ATOMIC_ACQUIRE) >= VQ_N) {
+            __atomic_fetch_or(&vq_off[k >> 5], 1u << (k & 31u), __ATOMIC_RELEASE);
+            __atomic_store_n(&vq_off_any, 1u, __ATOMIC_RELEASE);
+            return;
+        }
+        if (!off && (__atomic_load_n(&vq_off[k >> 5], __ATOMIC_ACQUIRE) >> (k & 31u) & 1u))
+            return;                              /* its earlier note's end still waits: this one is lost, not stuck */
+    }
+    if (w - __atomic_load_n(&vq_r, __ATOMIC_ACQUIRE) >= VQ_N)
+        return;                                  /* full: dropped (a burst of 4096 events inside one block; never a note-off) */
     vq[w % VQ_N].kind = kind, vq[w % VQ_N].id = id, vq[w % VQ_N].v = v;
     if (m)
         vq[w % VQ_N].m[0] = m[0], vq[w % VQ_N].m[1] = m[1], vq[w % VQ_N].m[2] = m[2];
@@ -153,11 +169,35 @@ static void v_apply(vq_ev e)
             lnp_gen++;
         }
 }
+/* (QA L1) the core's own MIDI ring (usb.c, MQ = 64) is read once a block: a burst fed into it at once overflows it,
+ * and a lost note ends every held note (seq.c, midi_in_lost). So a block feeds it at most what fits, keeping room
+ * (the clock, the SMK's own); the rest waits in the queue for the next block (2.7 ms: ~20 000 messages a second) */
+#define VQ_ROOM 8u
+static int vq_fits(void) { return MQ - (mi_w - mi_r) > VQ_ROOM; }
 static void vq_drain(void)                         /* the audio flow: MIDI (and, with V_UI_FLOW 0, everything) */
 {
+    uint32_t i;
     while (vq_r != __atomic_load_n(&vq_w, __ATOMIC_ACQUIRE)) {
+        if (vq[vq_r % VQ_N].kind == VQ_MIDI && !vq_fits())
+            return;
         v_apply(vq[vq_r % VQ_N]);
         __atomic_store_n(&vq_r, vq_r + 1u, __ATOMIC_RELEASE);
+    }
+    if (!__atomic_load_n(&vq_off_any, __ATOMIC_ACQUIRE))
+        return;
+    __atomic_store_n(&vq_off_any, 0u, __ATOMIC_RELEASE);
+    for (i = 0; i < 16u * 128u / 32u; i++) {        /* the pending note-offs, after all that came before them */
+        uint32_t b = __atomic_load_n(&vq_off[i], __ATOMIC_ACQUIRE);
+        while (b) {
+            uint32_t j = (uint32_t)__builtin_ctz(b), k = i << 5 | j;
+            if (!vq_fits()) {                     /* the rest next block */
+                __atomic_store_n(&vq_off_any, 1u, __ATOMIC_RELEASE);
+                return;
+            }
+            __atomic_fetch_and(&vq_off[i], ~(1u << j), __ATOMIC_RELEASE);
+            b &= ~(1u << j);
+            web_midi(0x80u | k >> 7, k & 127u, 0u);
+        }
     }
 }
 
@@ -556,6 +596,18 @@ static int v_btn_at(int x, int y)
     return -1;
 }
 static uint32_t v_held;                           /* PUNCH / DROP latched by a tap (the event flow's) */
+/* (QA L3) what the native pages read of the audio flow's state, copied under the lock each frame (lnp_mt.h's rule):
+ * they draw outside it. lnp_dirty() compares the song with its record, lnp_beat_now() reads the clock (events_block) */
+static uint8_t v_sn_dirty;
+static uint32_t v_sn_bt = 0xFFu, v_sn_n, v_sn_ms;
+static void v_snap(void)                          /* (under the lock) */
+{
+    v_sn_dirty = (uint8_t)(lnp_dirty)();
+    v_sn_bt = (lnp_beat_now)(&v_sn_n);
+    v_sn_ms = fm1_ms;
+}
+#define lnp_dirty() ((int)v_sn_dirty)
+#define lnp_beat_now(n) (*(n) = v_sn_n, v_sn_bt)
 #include "v_stage.c"                              /* (2.0-B) the native STAGE / SHOW */
 #include "v_page.c"                               /* (2.0-B) the native sound pages */
 #include "v_sounds.c"                             /* (2.0-B) the native SOUNDS and PUT ON */
@@ -687,6 +739,7 @@ void vibe_on_draw(uint16_t *fb)
         return;
     }
     V_MT_ENTER();
+    v_snap();                                     /* (QA L3) */
     v_held_rel();
     v_pads_leds();
     vs_labels();
