@@ -161,13 +161,14 @@ export function parseMidi(buf) {
 // cut there. → { g, cut (steps dropped), steps }
 // opt (2026-12-16, Jim: "a MIDI file has a lot of silence: take the part where the sound is"): from / to (ticks: only
 // the notes that start in [from, to)), low (no note below it), maxLen (ticks: no note longer, a held drone), start
-// "note" (the pattern starts on the first note kept, snapped to the grid: no lead-in) or "bar" (its bar, as before)
+// "note" (the pattern starts on the first note kept, snapped to the grid: no lead-in), "bar" (its bar, as before) or a
+// tick (the pattern starts there: the rest of a cut part, right after the pattern before it)
 export function fromMidi(track, ppq, spb, maxSteps = MAX_STEPS, maxEv = 64, opt = {}) {
   const tick = ppq / spb, bar = ppq * 4;
   const keep = track.notes.filter((x) => (opt.from == null || x.t >= opt.from) && (opt.to == null || x.t < opt.to) &&
     (opt.low == null || x.n >= opt.low) && (!opt.maxLen || x.d <= opt.maxLen));
   if (!keep.length) return { g: { len: 1, lead: 0, notes: [] }, cut: false, steps: 0 };
-  const t0 = opt.start === "note" ? keep[0].t : Math.floor(keep[0].t / bar) * bar;
+  const t0 = typeof opt.start === "number" ? opt.start : opt.start === "note" ? keep[0].t : Math.floor(keep[0].t / bar) * bar;
   const by = new Map();
   for (const x of keep) {
     const s = Math.round((x.t - t0) / tick), l = Math.max(1, Math.round(x.d / tick));
@@ -181,7 +182,7 @@ export function fromMidi(track, ppq, spb, maxSteps = MAX_STEPS, maxEv = 64, opt 
   g = setLen(g, g.len);
   const full = Math.ceil(last / spb) * spb;
   while (g.notes.length && encode(g).length > maxEv) { const x = g.notes.pop(); setLen(g, Math.max(1, Math.ceil(x.s / spb) * spb)); }
-  return { g, cut: full > g.len, steps: full };
+  return { g, cut: full > g.len, steps: full, t0, end: t0 + g.len * tick };   // (end: the tick the pattern stops at)
 }
 
 // where the sound is (Jim 2026-12-16): the longest run of bars (4/4) with at least `dense` notes starting in each, a bar

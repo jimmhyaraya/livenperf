@@ -3,10 +3,10 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=4036b9d3";
-import { UP3, encodeUpBank3 } from "./soundfile.js?v=4036b9d3";
-import { encodeVel, decodeVel } from "./glo.js?v=4036b9d3";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, songUnpack } from "./format.js?v=4036b9d3";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=77dc2ec2";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=77dc2ec2";
+import { encodeVel, decodeVel } from "./glo.js?v=77dc2ec2";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, songUnpack } from "./format.js?v=77dc2ec2";
 
 const NENG = 12, PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
 const NENGF = 26;                                            // (the firmware's NENGINES since 1.2.3: what the unit accepts)
