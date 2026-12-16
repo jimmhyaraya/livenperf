@@ -93,9 +93,11 @@ static void vp_key(int i, int down);
 static void vp_touch(int x, int y);
 static void vs_brw_key(int i);
 static int vs_brw_touch(int x, int y);
-static int vn_on(void), vo_on(void), vk_on(void);
+static int vn_on(void), vo_on(void), vk_on(void), vl_on(void);
 static const vs_key VN_K[6], VO_K[6], VK_K[6];
+static const vs_key *vl_keys(void);
 static void vn_key(int i), vo_key(int i), vn_touch(int x, int y), vo_touch(int x, int y), vk_key(int i), vk_touch(int x, int y);
+static void vl_key(int i), vl_touch(int x, int y);
 /* F1-F6 under the display (the soft keys: hosts send no touch there, SDK 18): the row's keys. PUNCH / DROP held as
  * the unit's FX / SEL; the rest on the press */
 static int vs_fkey(const vibe_event *e)            /* 1: taken */
@@ -106,11 +108,11 @@ static int vs_fkey(const vibe_event *e)            /* 1: taken */
         vp_key(i, e->down != 0);
         return 1;
     }
-    if (i >= 0 && i <= 5 && (vs_brw_on() || vn_on() || vo_on() || vk_on())) {
-        int w = vk_on() ? 3 : vo_on() ? 2 : vn_on() ? 1 : 0;
+    if (i >= 0 && i <= 5 && (vs_brw_on() || vn_on() || vo_on() || vk_on() || vl_on())) {
+        int w = vl_on() ? 4 : vk_on() ? 3 : vo_on() ? 2 : vn_on() ? 1 : 0;
         vs_down = e->down ? (int8_t)i : (int8_t)-1;
         if (e->down)
-            w == 3 ? vk_key(i) : w == 2 ? vo_key(i) : w == 1 ? vn_key(i) : vs_brw_key(i);
+            w == 4 ? vl_key(i) : w == 3 ? vk_key(i) : w == 2 ? vo_key(i) : w == 1 ? vn_key(i) : vs_brw_key(i);
         return 1;
     }
     if (!vs_on() || i < 0 || i > 5)
@@ -131,8 +133,8 @@ static int vs_fkey(const vibe_event *e)            /* 1: taken */
 static void vs_labels(void)                        /* the keys' captions for the host's panel, when the row changes */
 {
     static int8_t last = -1;
-    int m = vs_on() ? 1 + (lnp_show != 0) : vs_brw_on() ? 3 : vp_on() ? 4 : vn_on() ? 5 : vo_on() ? 6 : vk_on() ? 7 : 0, i;
-    const vs_key *K = m == 7 ? VK_K : m == 6 ? VO_K : m == 5 ? VN_K : m == 4 ? VP_K : m == 3 ? VS_BRW_K : m == 2 ? VS_SHOW_K : VS_REH_K;
+    int m = vs_on() ? 1 + (lnp_show != 0) : vs_brw_on() ? 3 : vp_on() ? 4 : vn_on() ? 5 : vo_on() ? 6 : vk_on() ? 7 : vl_on() ? 8 + (cur_page()->graph == GR_LSONG) : 0, i;
+    const vs_key *K = m >= 8 ? vl_keys() : m == 7 ? VK_K : m == 6 ? VO_K : m == 5 ? VN_K : m == 4 ? VP_K : m == 3 ? VS_BRW_K : m == 2 ? VS_SHOW_K : VS_REH_K;
     if (m == last)
         return;
     last = (int8_t)m;
@@ -142,7 +144,7 @@ static void vs_labels(void)                        /* the keys' captions for the
 static int vs_touch(const vibe_event *e)           /* 1: taken by the native stage */
 {
     int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e), i;
-    if (e->id == VIBE_TOUCH_DOWN && !vs_on() && (vp_on() || vs_brw_on() || vn_on() || vo_on() || vk_on())) {
+    if (e->id == VIBE_TOUCH_DOWN && !vs_on() && (vp_on() || vs_brw_on() || vn_on() || vo_on() || vk_on() || vl_on())) {
         if (x < 40 && y < 36) {                    /* (the Display view, no keys: the pick, up a level, as Back) */
             vq_put(VQ_TAP, B_HOME, 80, 0);
             return 1;
@@ -157,12 +159,12 @@ static int vs_touch(const vibe_event *e)           /* 1: taken by the native sta
             vp_touch(x, y);
         return 1;
     }
-    if (vs_brw_on() || vn_on() || vo_on() || vk_on()) {
-        int w = vk_on() ? 3 : vo_on() ? 2 : vn_on() ? 1 : 0;
+    if (vs_brw_on() || vn_on() || vo_on() || vk_on() || vl_on()) {
+        int w = vl_on() ? 4 : vk_on() ? 3 : vo_on() ? 2 : vn_on() ? 1 : 0;
         if (e->id == VIBE_TOUCH_UP)
             vs_down = -1;
         else if (e->id == VIBE_TOUCH_DOWN)
-            w == 3 ? vk_touch(x, y) : w == 2 ? vo_touch(x, y) : w == 1 ? vn_touch(x, y) : (void)vs_brw_touch(x, y);
+            w == 4 ? vl_touch(x, y) : w == 3 ? vk_touch(x, y) : w == 2 ? vo_touch(x, y) : w == 1 ? vn_touch(x, y) : (void)vs_brw_touch(x, y);
         return 1;
     }
     if (!vs_on())
