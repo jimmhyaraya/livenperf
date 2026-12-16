@@ -46,6 +46,8 @@ jobs:
           VIBE_SDK=/tmp/vibe-sdk sh targets/linux/tests/qa/run.sh x86
           CC_A64=/tmp/cc-a64 VIBE_SDK=/tmp/vibe-sdk sh targets/linux/tests/qa/run.sh a64
           VIBE_SDK=/tmp/vibe-sdk sh targets/linux/tests/qa/run.sh asan
+      - name: QA under ThreadSanitizer in real time (audio and control flows truly in parallel; tsan-known.supp)
+        run: QA_REALTIME=1 VIBE_SDK=/tmp/vibe-sdk sh targets/linux/tests/qa/run.sh tsan
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
         with:
           name: lnp-host

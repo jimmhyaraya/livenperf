@@ -97,6 +97,7 @@ const T = {
     lost: "The USB connection was lost. Plug it back in (same cable, straight to the computer; switch the unit off and on if it does not show up), press Connect, then Install: the update continues.",
     stopped: "The unit stopped answering. Plug it back in, press Connect, then Install: the update continues.",
     stopped1: "The unit stopped before writing anything. Press Connect and try again.",
+    lost1: "The USB connection was lost before anything was written; the unit keeps its previous firmware. Plug it back in (same cable, straight to the computer), press Connect and try again.",
     noloader: "The unit in update mode did not appear. Unplug it, plug it back in, press Connect, then Install: it stays in update mode until it is finished.",
     noreturn: "The unit did not come back after the write. On a Mac, check for a window asking to allow the accessory and click Allow; otherwise switch the unit off and on. Then press Connect to check.",
     mismatch: (id) => `Written, but the unit reports ${id}. Press Connect to check, and ask for assistance if it repeats.`,
@@ -182,6 +183,7 @@ const T = {
     lost: "Se perdió la conexión USB. Vuelve a conectarlo (mismo cable, directo al computador; apaga y enciende el equipo si no aparece), presiona Conectar y luego Instalar: la actualización continúa.",
     stopped: "El equipo dejó de responder. Vuelve a conectarlo, presiona Conectar y luego Instalar: la actualización continúa.",
     stopped1: "El equipo se detuvo antes de escribir nada. Presiona Conectar y vuelve a intentarlo.",
+    lost1: "Se perdió la conexión USB antes de escribir nada; el equipo conserva su firmware anterior. Vuelve a conectarlo (mismo cable, directo al computador), presiona Conectar y vuelve a intentarlo.",
     noloader: "No apareció el equipo en modo de actualización. Desconéctalo, vuelve a conectarlo, presiona Conectar y luego Instalar: se queda en modo de actualización hasta terminar.",
     noreturn: "El equipo no volvió después de escribir. En un Mac, revisa si hay una ventana que pide permitir el accesorio y presiona Permitir; si no, apaga y enciende el equipo. Luego presiona Conectar para revisar.",
     mismatch: (id) => `Escrito, pero el equipo dice ${id}. Presiona Conectar para revisar y pide asistencia si se repite.`,
@@ -292,7 +294,7 @@ function renderModels() {
     const lab = document.createElement("label");
     const r = document.createElement("input");
     r.type = "radio"; r.name = "model"; r.value = key; r.checked = chosen === key;
-    r.disabled = writing || !dev || devKind() === "foreign" || (fixed && fixed !== key);
+    r.disabled = writing || installing || !dev || devKind() === "foreign" || (fixed && fixed !== key);
     r.onchange = () => { chosen = key; $("other").checked = false; $("ack").checked = false; check(); };
     lab.append(r, document.createTextNode(m.name));
     if (!m.enabled) { const s = document.createElement("small"); s.textContent = t("soon"); lab.append(s); }
@@ -304,6 +306,7 @@ function renderModels() {
 
 // what stops the install with the chosen model, or null; sets the step 2 message and the button
 function check() {
+  if (installing) { $("go").disabled = true; return false; }   // (Auditor 3 B1: nothing else starts while one install runs)
   const msg = $("modelMsg"), other = $("otherBox"), go = $("go");
   let why = null, warn = null;
   other.hidden = true;
@@ -352,13 +355,14 @@ function check() {
   const ready = dev && m && why === null && !blocked;
   $("step2").classList.toggle("off", !dev);
   $("step3").classList.toggle("off", !ready);
-  go.disabled = !ready || writing;
+  go.disabled = !ready || writing || installing;
   renderEx();
   go.textContent = m ? (k === "loader" ? t("goResume", m.name) : t("go", manifest.version, m.name)) : t("go", manifest ? manifest.version : "", "…");
   return ready;
 }
 
 async function connect() {
+  if (installing) return;                                       // (a Connect during the download or the write stops it)
   $("connect").disabled = true;
   showResult(null); setStatus(null); bar(0);
   const before = dev && { text: dev.text, chosen, other: $("other").checked, ack: $("ack").checked };
@@ -393,7 +397,7 @@ async function connect() {
     $("found").textContent = errText(e);
     dev = null;
   } finally {
-    $("connect").disabled = writing;
+    $("connect").disabled = writing || installing;
     render();
   }
 }
@@ -406,7 +410,7 @@ function lock(on, busy = "busy") {
   $("busy").dataset.t = busy; $("busy").textContent = t(busy);
   document.body.classList.toggle("writing", on);
   $("busy").hidden = !on;
-  $("connect").disabled = on;
+  $("connect").disabled = on || installing;
   if (on) wake(); else { try { wakeLock?.release(); } catch (_) {} wakeLock = null; }
   renderModels();
 }
@@ -422,8 +426,17 @@ function errText(e) {
   return t("error") + (e && e.message ? e.message : String(e));
 }
 
+// (Auditor 3 B1) set at once, before the first await: a double click, or Connect during the download, can not start
+// a second session on the same MIDI input. Only the session that set it clears it.
+let installing = false;
 async function install() {
-  if (!check()) return;
+  if (installing || !check()) return;
+  installing = true;
+  $("go").disabled = true; $("connect").disabled = true;
+  renderModels();
+  try { await install1(); } finally { installing = false; $("connect").disabled = writing; render(); check(); }
+}
+async function install1() {
   const m = manifest.models[chosen];
   const resume = devKind() === "loader";
   const exSets = exPicked(), fm6 = fm6Picked();
@@ -462,7 +475,8 @@ async function install() {
     lock(false);
     showResult("ok", exSets.length || fm6 ? "doneEx" : "done", got);
     dev = { text: got, model: modelOf(got), loader: false };
-    renderFound();
+    { const k = keyOf(modelOf(got)); if (k) chosen = k; }   // (QW-I3: the other models are not offered for a unit that now runs this one)
+    renderFound(); renderModels();
     check();
     if (exSets.length || fm6) await exUpload(exSets, fm6);
   } catch (e) {
@@ -470,7 +484,7 @@ async function install() {
     setStatus(null);
     const c = e && e.code;
     // "stopped" in step 1 (nothing written) reads differently from a stop during the write
-    const shown = c === "stopped" && !wrote && !resume ? Object.assign(e, { code: "stopped1" }) : e;
+    const shown = (c === "stopped" || c === "lost") && !wrote && !resume ? Object.assign(e, { code: c + "1" }) : e;
     lastResult = null;
     const r = $("result"); r.hidden = false; r.className = "msg err"; r.textContent = errText(shown);
     if (["lost", "stopped", "noloader", "noreturn", "mismatch"].includes(c)) { dev = null; render(); }

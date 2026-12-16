@@ -186,6 +186,16 @@ function fileUsers(want, ids, full = false) {
 }
 // (1.4) this unit's USER layout; when every bank is empty (lengths say nothing) an empty 1.4 bank is written to the first:
 // taken, it is 1.4's; refused (rc 2), 1.0..1.3's. Only before a write (the bank was empty: nothing lost)
+// USER slots a file or move would bring that this unit has no room for (1-based, as "U601"): so the question can list them BEFORE writing
+export async function userOver(rq, m) {
+  const ids = [...m.keys()].filter(isUserBank2).sort((a, b) => a - b);
+  if (!ids.length) return [];
+  const lay = userLayout(await bkList(rq));
+  if (lay.v === 1 || lay.unsure || !lay.slots) return [];
+  const out = [];
+  fileUsers(m, ids, true).forEach((r, k) => { if (r && k >= lay.slots) out.push(k + 1); });
+  return out;
+}
 export async function userLayoutOf(rq, items) {
   const lay = userLayout(items);
   if (!lay.unsure) return lay;

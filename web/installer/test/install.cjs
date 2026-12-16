@@ -145,7 +145,7 @@ const badSha = JSON.parse(JSON.stringify(base));
 badSha.models.fm1.sha256 = "0".repeat(64);
 
 // (the identities follow packages.json: a unit that comes back with another one is a "Written, but…" error)
-const unitOf = (k) => ({ file: base.models[k].file, loaderId: "ota-" + base.models[k].product, after: base.models[k].product });
+const unitOf = (k) => ({ file: base.models[k].file, loaderId: "ota-" + base.models[k].product.split("_")[0] + "_900", after: base.models[k].product });
 const FM1 = unitOf("fm1"), PRO = unitOf("pro"), ELITE = unitOf("elite");
 const NEW = (k) => new RegExp("^Done: the unit runs " + base.models[k].product.replace(/[.]/g, "\\."));
 
@@ -210,6 +210,19 @@ async function exampleFiles() {
     const r = await text(page, "#result");
     ok(NEW("fm1").test(r) && u[0].bad === 0 && u[0].writes === 1 && await page.isHidden("#busy") && await page.evaluate(() => window.__wake) > 0,
       `installed: the unit runs the new FM-1 identity (${u[0].served} replies, all bytes right, screen kept awake)`);
+    await ctx.close();
+  }
+  {   /* (Auditor 3 B1) a double click on Install, and Connect during the install: one session only */
+    const { page, ctx } = await open("base", [{ ...FM1, identity: "FM-1_015", name: "FM-1" }]);
+    await connect(page);
+    await pick(page, "fm1");
+    await page.click("#go");
+    const offNow = await page.isDisabled("#go") && await page.isDisabled("#connect") && await page.isDisabled("input[value=fm1]");
+    await page.evaluate(() => { document.getElementById("go").disabled = false; document.getElementById("go").click(); document.getElementById("connect").disabled = false; document.getElementById("connect").click(); });   // (a second click, even if the button were on)
+    await finish(page);
+    const u = await page.evaluate(() => window.__units.map((x) => ({ bad: x.bad, writes: x.writes, upgrades: x.upgrades })));
+    ok(offNow && NEW("fm1").test(await text(page, "#result")) && u[0].bad === 0 && u[0].writes === 1 && u[0].upgrades <= 3,
+      `a second Install click and a Connect during the install: ignored, one write (${u[0].upgrades} UPGRADE)`);
     await ctx.close();
   }
   {   /* an FM-1 running LIVEnPERF: the model from the unit, the others locked */

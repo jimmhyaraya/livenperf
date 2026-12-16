@@ -514,6 +514,18 @@ await t("1.4 songs: 7 banks of 4 x 784 B read, edited, sent; a 1.3 backup conver
   // a 784 B bank on a 1.3 unit is refused; a 3,840 B bank on a 1.4 unit too
   await assert.rejects(P.bkWrite(a.rq, 41, new Uint8Array(3840).fill(0)));
 });
+await t("1.4.1 song bank from an SMK-37 on an FM-1 (546 slots): USER U601 kept, not remapped (Auditor 3 B2)", async () => {
+  const F = await import("../js/format.js"), L = F.SONG_LAY[4];
+  F.USER_SLOTS.max = 714;
+  const s = F.emptySong(0); Object.assign(s, { used: true, ver: F.LNP.VER, np: 72, name: "XPLAT", bpm: 120 });
+  s.snd[0] = { ...s.snd[0], kind: 1, engine: 0, preset: 0, user: 601, name: "HIGH", p: new Array(72).fill(0) }; s.ref[0] = { kind: F.LNP.REF_USR, a: 600, b: 0 };
+  const bank = F.encodeBank([s, ...Array.from({ length: 13 }, (_, i) => F.emptySong(i + 1))], L);
+  F.USER_SLOTS.max = 546;
+  const back = F.decodeBank(bank, 0, L), again = F.encodeBank(back, L);
+  assert.equal(back[0].snd[0].user, 601); assert.equal(back[0].ref[0].a, 600); assert.deepEqual(again, bank);
+  F.USER_SLOTS.max = 420;
+});
+
 await t("VIBE (INFO board 2): reads in 192-byte pieces, so no reply frame passes the host's 256 B", async () => {
   const P = await import("../js/proto.js"), B = await import("../js/backup.js");
   const a = connect({ s3: 4, u2: true, board: 2 }), seen = [];
