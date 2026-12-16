@@ -71,7 +71,9 @@ static struct {
 
 static volatile sig_atomic_t quit;
 static int exit_code;
-static void on_sig(int s) { (void)s; quit = 1; }
+#define QUIT() __atomic_load_n(&quit, __ATOMIC_ACQUIRE)          /* control and signals write, audio reads */
+#define SET_QUIT() __atomic_store_n(&quit, 1, __ATOMIC_RELEASE)
+static void on_sig(int s) { (void)s; SET_QUIT(); }
 static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
 static void hlog(const char *f, ...) __attribute__((format(printf, 1, 2)));
 static void hlog(const char *f, ...)
@@ -446,7 +448,7 @@ void vibe_host_request(int what)
 {
     if (what == 3) {                                 /* VIBE_REQ_RESTART: exit 75, the service starts us again */
         hlog("firmware asked for a restart");
-        exit_code = 75, quit = 1;
+        exit_code = 75; SET_QUIT();
     } else if (opt.verbose)
         hlog("request %d (not on this host)", what);
 }
@@ -525,7 +527,7 @@ static void *audio_null(void *u)                     /* no device: real-time pac
     double t0 = now_s(), per = (double)opt.period / opt.rate;
     (void)u;
     set_rt(70);
-    while (!quit) {
+    while (!QUIT()) {
         if (opt.fast && __atomic_load_n(&blocks, __ATOMIC_ACQUIRE) >= __atomic_load_n(&allow, __ATOMIC_ACQUIRE)) {
             sched_yield();                         /* (tests: audio and control in step, 15 ms of audio per picture) */
             continue;
@@ -583,17 +585,17 @@ static void *audio_alsa(void *u)
     int16_t pcm[2 * VIBE_MAX_BLOCK];
     (void)u;
     set_rt(70);
-    while (!quit) {
+    while (!QUIT()) {
         snd_pcm_sframes_t w;
         int off = 0;
         render(pcm, opt.period);
-        while (off < opt.period && !quit) {
+        while (off < opt.period && !QUIT()) {
             w = snd_pcm_writei(pcm_h, pcm + 2 * off, (snd_pcm_uframes_t)(opt.period - off));
             if (w < 0) {
                 __atomic_fetch_add(&xruns, 1, __ATOMIC_RELAXED);
                 if (snd_pcm_recover(pcm_h, (int)w, 1) < 0) {
                     hlog("audio: lost the device");
-                    quit = 1;
+                    SET_QUIT();
                 }
                 continue;
             }
@@ -608,17 +610,21 @@ static void *audio_alsa(void *u)
 #endif
 
 /* ================================================================ MIDI ========================================== */
+static void midi_drain(void);
+static int midi_in_left;                             /* short messages this poll may still pass (see midi_poll) */
 static void midi_in_bytes(const uint8_t *m, int n)   /* one complete message: a SysEx or a short one */
 {
     if (n >= 2 && m[0] == 0xF0) {
         if (n <= 4096) {
             memcpy(vibe_wasm_sysex_buf(), m, (size_t)n);
             vibe_wasm_sysex_in(n);
+            midi_drain();                          /* the SDK keeps one SysEx out: send each reply before the next ask */
         }
         return;
     }
     if (n >= 1 && m[0] >= 0x80)
-        vibe_wasm_event(VIBE_EV_MIDI, 0, 0, 0.0f, m[0] | (n > 1 ? m[1] << 8 : 0) | (n > 2 ? m[2] << 16 : 0));
+        vibe_wasm_event(VIBE_EV_MIDI, 0, 0, 0.0f, m[0] | (n > 1 ? m[1] << 8 : 0) | (n > 2 ? m[2] << 16 : 0)),
+            midi_in_left--;
 }
 #if LNP_ALSA
 static snd_seq_t *seq;
@@ -668,11 +674,23 @@ static int midi_open(void)
     seq_connect_all();
     return 0;
 }
+/* The firmware's MIDI queue (256 messages) is emptied by the audio, a block at a time, and drops what does not fit.
+ * So a poll passes at most MIDI_PER_BLOCK short messages per audio block rendered since the last one; the rest waits
+ * in ALSA's own queue (a DAW's panic: hundreds of messages at once, none lost). */
+#define MIDI_PER_BLOCK 96
+static uint64_t midi_blk = ~0ull;                           /* blocks rendered when the budget was last given */
+static int midi_in_budget(void)                       /* 1: this poll may read; 0: wait for the audio to catch up */
+{
+    uint64_t b = BLOCKS();
+    if (b != midi_blk)
+        midi_blk = b, midi_in_left = MIDI_PER_BLOCK;
+    return midi_in_left > 0;
+}
 static void midi_poll(void)
 {
     snd_seq_event_t *ev;
     uint8_t b[4096];
-    while (seq && snd_seq_event_input(seq, &ev) >= 0 && ev) {
+    while (seq && midi_in_budget() && snd_seq_event_input(seq, &ev) >= 0 && ev) {
         if (ev->type == SND_SEQ_EVENT_PORT_START || ev->type == SND_SEQ_EVENT_CLIENT_START) {
             seq_connect_all();
             continue;
@@ -890,7 +908,7 @@ static void key_poll(void)
     }
     if (key_down_at > 0.0 && now_s() - key_down_at >= 2.0) {
         hlog("power key held: saving and switching off");
-        exit_code = 76, quit = 1, key_down_at = 0.0;
+        exit_code = 76; SET_QUIT(); key_down_at = 0.0;
     }
 }
 
@@ -1027,7 +1045,7 @@ static void script_run(void)
         else if (!strcmp(w, "save"))
             vibe_wasm_event(VIBE_EV_SAVE, 0, 0, 0.0f, 0);
         else if (!strcmp(w, "quit"))
-            quit = 1;
+            SET_QUIT();
     }
 }
 
@@ -1069,7 +1087,7 @@ static void sdl_poll(void)
     unsigned k;
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT)
-            quit = 1;
+            SET_QUIT();
         else if ((e.type == SDL_KEYDOWN || e.type == SDL_KEYUP)) {
             for (k = 0; k < sizeof sdl_btn / sizeof sdl_btn[0]; k++)
                 if (e.key.keysym.sym == sdl_btn[k].k && !e.key.repeat)
@@ -1203,11 +1221,14 @@ int main(int argc, char **argv)
         pthread_create(&at, 0, audio_null, 0);
     (void)use_alsa;
     t0 = now_s();
-    while (!quit) {                                    /* the control flow */
+    while (!QUIT()) {                                    /* the control flow */
         double t = now_s(), wait = t_frame - t;
 #if LNP_ALSA
         struct pollfd pf[8];
-        int npf = seq ? snd_seq_poll_descriptors(seq, pf, 6, POLLIN) : 0;
+        int full = seq && !midi_in_budget();      /* (MIDI waiting for the audio: don't spin on its descriptor) */
+        int npf = seq && !full ? snd_seq_poll_descriptors(seq, pf, 6, POLLIN) : 0;
+        if (full && wait > 0.001)
+            wait = 0.001;
         if (touch_fd >= 0)
             pf[npf].fd = touch_fd, pf[npf].events = POLLIN, npf++;
         if (key_fd >= 0)
@@ -1243,7 +1264,7 @@ int main(int argc, char **argv)
         if (opt.fast) {                                /* (tests: one picture per 15 ms of audio, not of wall time) */
             uint64_t a = allow + (uint64_t)(0.015 * opt.rate / opt.period + 1.0);
             __atomic_store_n(&allow, a, __ATOMIC_RELEASE);
-            while (__atomic_load_n(&blocks, __ATOMIC_ACQUIRE) < a && !quit)
+            while (__atomic_load_n(&blocks, __ATOMIC_ACQUIRE) < a && !QUIT())
                 sched_yield();
         }
         if (t >= t_media) {                            /* sticks in and out, written files */
@@ -1270,7 +1291,7 @@ int main(int argc, char **argv)
                  worst_block_s * 1e3, (unsigned long long)XRUNS(), (unsigned long long)frames_drawn, (unsigned long long)midi_out_count);
         }
         if (opt.seconds && (double)BLOCKS() * opt.period >= (double)opt.seconds * opt.rate)
-            quit = 1;
+            SET_QUIT();
     }
     pthread_join(at, 0);
     vibe_wasm_event(VIBE_EV_SAVE, 0, 0, 0.0f, 0);      /* (the firmware keeps its state, as before a VIBE switches off) */
