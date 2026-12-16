@@ -1,12 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # LIVEnPERF OS: the Buildroot image for the Orange Pi Zero 2W (targets/linux/buildroot/README.txt). Long (about an
-# hour): runs when the image's files change, or by hand. Keeps sdcard.img.xz and the sources of everything in it
+# hour): runs when the image's files change on livenperf or on the image's own branch, or by hand (other branches
+# that merge livenperf do not start it). Keeps sdcard.img.xz and the sources of everything in it
 # (legal-info: the GPL's corresponding sources) as artifacts. Nothing is published.
 name: linux-image
 on:
   push:
+    branches: [livenperf, claude/project-thread-hycefu]
     paths: ['targets/linux/buildroot/**', '.github/workflows/linux-image.yml']
   workflow_dispatch:
+concurrency:
+  group: linux-image-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   image:
     runs-on: ubuntu-latest
