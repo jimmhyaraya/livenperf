@@ -40,7 +40,8 @@ UI_SMALL static int lnp_bk_txt(const char *s, uint32_t n)   /* ASCII 32..126, th
     return 1;
 }
 /* (1.4.1) a bank of songs as stored (lnp_song4.h): each empty or whole, its references in range. Values out of range
- * are clamped where they are used (lnp_sound_put) */
+ * are clamped where they are used (lnp_sound_put). (2.0) A USER reference in any board's range: from a unit with more
+ * USER slots (the SMK's 714 on an FM-1's 546), one past this unit's plays as a USER sound gone */
 UI_SMALL static int lnp_bk_bank_ok(const lnp_csong_t *s, uint32_t n)
 {
     uint32_t k, i;
@@ -56,7 +57,7 @@ UI_SMALL static int lnp_bk_bank_ok(const lnp_csong_t *s, uint32_t n)
             const lnp_plc_t *p = &s->plc[i];
             uint32_t kd = p->kind & LNP_PL_KIND, su = (uint32_t)p->ulo | (uint32_t)p->uhi << 8;
             if ((p->kind & ~(LNP_PL_KIND | LNP_PL_MUTE)) || kd > LNP_SND_DRUM || (kd == LNP_SND_DRUM && i >= LNP_SND) ||
-                (kd == LNP_SND_PART && (p->engine >= NENGINES || su > UP_SLOTS)) || (i < LNP_SND && s->pref[i] > LNP_NPAT) ||
+                (kd == LNP_SND_PART && (p->engine >= NENGINES || su > UP_SLOTS_ANY)) || (i < LNP_SND && s->pref[i] > LNP_NPAT) ||
                 (p->level > 127u && p->level != LNP_LV_OWN) || (p->pan != LNP_PAN_OWN && (p->pan < -64 || p->pan > 63)))
                 return 0;
         }
@@ -219,7 +220,7 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
             return 2;
         memcpy(f, raw, sizeof f);
         for (sn = 0; sn < FAV_N; sn++)
-            if (f[sn] != FAV_NONE && !(f[sn] & FAV_USER ? (f[sn] & 0x7FFFu) < UP_SLOTS : f[sn] < NBANK))
+            if (f[sn] != FAV_NONE && !(f[sn] & FAV_USER ? (f[sn] & 0x7FFFu) < UP_SLOTS_ANY : f[sn] < NBANK))
                 return 2;
         memcpy(fav, f, sizeof f);
         fav_dirty = 1;

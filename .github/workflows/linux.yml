@@ -34,8 +34,11 @@ jobs:
           CC=/tmp/cc-a64 ALSA=0 SDL=0 OUT=build/linux-a64 CFLAGS_EXTRA=-static VIBE_SDK=/tmp/vibe-sdk sh tools/build_linux.sh
       - name: Smoke (x86-64, ARM64 under qemu)
         run: |
+          gcc -Wall -Wextra -Werror -fsanitize=address,undefined -o /tmp/lnp_route_test tests/lnp_route_test.c && /tmp/lnp_route_test
           sh targets/linux/tests/smoke.sh build/linux/lnp-host
           sh targets/linux/tests/smoke.sh build/linux-a64/lnp-host qemu-aarch64
+          sh targets/linux/tests/ctl_e2e.sh build/linux/lnp-host
+          sh targets/linux/tests/ctl_e2e.sh build/linux-a64/lnp-host qemu-aarch64
       - uses: actions/upload-artifact@v4
         with:
           name: lnp-host

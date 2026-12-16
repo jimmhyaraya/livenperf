@@ -20,7 +20,10 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 /* SLOOP 2.4: FM6 (eng_fm6.c) is engine 9 in every build; SLICE, when built, comes last (10). Projects and user
  * presets store the engine index as a byte, and no shipped SLOOP was built with SLICE, so its number is stored
  * nowhere: FM6 may take 9 and SLICE moves up (engines.c ENGINES[], params.c N_ENGNAME follow this order) */
-#define NENGINES 26u             /* (LIVEnPERF 1.1: + LADDER 12, POLYMOD .. CLAV 13 .. 18; after 1.2.3: OPS4 19,
+#ifndef LNP_CUERPO               /* (2.1 prototype, Core 4) the CUERPO engine (eng_cuerpo.c), 26: off in every build until it ships */
+#define LNP_CUERPO 0
+#endif
+#define NENGINES (26u + (LNP_CUERPO ? 1u : 0u))   /* (LIVEnPERF 1.1: + LADDER 12, POLYMOD .. CLAV 13 .. 18; after 1.2.3: OPS4 19,
                                   * SLICE 20 (stored from now: a build without it keeps its place, empty), WAVE 21,
                                   * SUPERSAW 22; after 1.3: LA 23, REED 24, BLADE 25) */
 #define ENGI_GRAIN 8u            /* GRAIN, PHYS, NOISE (SLOOP 2.5, appended after FM6: the stores keep the numbers) */
@@ -46,6 +49,7 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define ENGI_LA 23u              /* (after 1.3, Jim 2026-12-13: lot B) */
 #define ENGI_REED 24u
 #define ENGI_BLADE 25u
+#define ENGI_CUERPO 26u          /* (2.1 prototype, LNP_CUERPO) */
 #define ENGI_FM6 9u              /* the FM6 engine's index (eng_fm6.c, the stores: append-only) */
 #ifndef LNP_AT                   /* (2.0-A, capabilities not boards) the sound's AFTERTOUCH (P_AT) in voice.c: the SMK-37's pads,
                                   * or (not on the SMK) a MIDI keyboard's channel or poly pressure; the FM-1: 0, as before */
@@ -67,6 +71,10 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #endif
 #define UP_PER_BANK 42u          /* (LIVEnPERF 1.4: 24 before, 144 / 240; now 336 / 504) */
 #define UP_SLOTS (UP_NBANK * UP_PER_BANK)
+#define UP_SLOTS_ANY (17u * UP_PER_BANK)   /* (LIVEnPERF 2.0) the most of any board (the SMK's): a song or a favourite
+                                          * brought from it keeps its USER reference; one past this unit's is a USER
+                                          * sound gone (lnp_bk.c; tests/lnp_xplat_test.c) */
+_Static_assert(UP_SLOTS <= UP_SLOTS_ANY, "UP_SLOTS_ANY: the most USER slots of any board");
 #define NELEM(a) (sizeof(a) / sizeof((a)[0]))
 
 /* ------------------------------------------------------- parameters --- */

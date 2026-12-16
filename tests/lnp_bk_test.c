@@ -227,8 +227,10 @@ int main(void)
     memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind = LNP_SND_PART, bank[0].plc[0].engine = NENGINES;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: an engine there is not, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind = LNP_SND_PART, bank[0].plc[0].engine = 0;
-    bank[0].plc[0].ulo = (uint8_t)(UP_SLOTS + 1u), bank[0].plc[0].uhi = (uint8_t)((UP_SLOTS + 1u) >> 8);
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a USER slot past the last, rc 2");
+    bank[0].plc[0].ulo = (uint8_t)(UP_SLOTS_ANY + 1u), bank[0].plc[0].uhi = (uint8_t)((UP_SLOTS_ANY + 1u) >> 8);
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a USER slot past any board's last, rc 2");
+    /* (2.0) one past this unit's, in another board's (the SMK's 714 on the FM-1): taken, played as a USER sound
+     * gone (tests/lnp_xplat_test.c) */
     memcpy(bank, bank2, sizeof bank); bank[0].plc[0].level = 128;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: level 128, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].plc[0].pan = 64;
@@ -455,19 +457,37 @@ int main(void)
             CHECK(lnp_loop_max == 1500u && lnp_loop_slow == s0 + 1u && lnp_loop_slow_at == fm1_ms,
                   "STATS: a turn of 1.5 s, counted once (%u)", (unsigned)lnp_loop_max);
         }
-        {   /* (1.4.3) two requests before the main loop takes the first: the second lost, counted (DevOps: INFO
-             * unanswered now and then on the SMK) */
+        {   /* (1.4.3) three requests before the main loop takes the first: two wait in order, the third lost and
+             * counted (DevOps: INFO unanswered now and then on the SMK) */
             static const uint8_t F[] = {0xF0, ED_HDR0, ED_HDR1, ED_HDR2, LNP_ED_STATS, 0xF7, 0};
             uint32_t in0 = lnp_sx_in, lost0 = lnp_sx_lost, out0 = lnp_sx_out, k, j;
-            for (k = 0; k < 2u; k++)
+            for (k = 0; k < 3u; k++)
                 for (j = 0; j < 6u; j += 3u)
                     midi_in_event(4u | (j ? 3u : 0u) | (uint32_t)F[j] << 8 | (uint32_t)F[j + 1] << 16 |
                                   (uint32_t)F[j + 2] << 24);
             ed_service();
             rx_take();
-            CHECK(lnp_sx_in == in0 + 1u && lnp_sx_lost == lost0 + 1u && lnp_sx_out == out0 + 1u,
-                  "STATS: two requests at once, the second lost and counted (in %u lost %u out %u)",
+            ed_service();
+            rx_take();
+            CHECK(lnp_sx_in == in0 + 2u && lnp_sx_lost == lost0 + 1u && lnp_sx_out == out0 + 2u && sx_fw == sx_fr,
+                  "STATS: three requests at once, two answered, the third lost and counted (in %u lost %u out %u)",
                   (unsigned)(lnp_sx_in - in0), (unsigned)(lnp_sx_lost - lost0), (unsigned)(lnp_sx_out - out0));
+            /* (1.4.3) the main loop calls ota_service only when ed_service says it left a frame that is not the
+             * editor's: a request completing after ed_service looked is its own next turn's, never ota_take's (which
+             * decoded it as not M-UPGRADE's and dropped it: ~1 in 2,000 unanswered at 20/s on the Elite) */
+            CHECK(ed_service() == 0, "ed_service: nothing waiting -> 0 (ota_service not called)");
+            for (j = 0; j < 6u; j += 3u)
+                midi_in_event(4u | (j ? 3u : 0u) | (uint32_t)F[j] << 8 | (uint32_t)F[j + 1] << 16 |
+                              (uint32_t)F[j + 2] << 24);
+            out0 = lnp_sx_out;
+            k = (uint32_t)ed_service();
+            rx_take();
+            CHECK(k == 0 && lnp_sx_out == out0 + 1u && sx_fw == sx_fr, "ed_service: its own request -> answered, 0");
+            midi_in_event(4u | 0xF0u << 8 | 0x01u << 16 | 0x02u << 24);       /* a frame that is someone else's */
+            midi_in_event(5u | 0xF7u << 8);
+            k = (uint32_t)ed_service();
+            CHECK(k == 1 && sx_fw != sx_fr, "ed_service: another's frame -> left for ota_service, 1");
+            ota_frame_done();
         }
         {   /* a flash part fm1_flash_id.h does not know (DevOps P2): said at power-on and on a save of the set */
             uint8_t ok0 = flash_ok, sh = lnp_show;

@@ -18,6 +18,17 @@ static void v_col_hook(unsigned int c, const char *lb, const char *val, const ch
     vg_col[c].ok = 1;
 }
 static uint8_t vg_isel;                  /* the INDEX open; its row */
+#if __has_include("v_media.c")                     /* (Port C) FILES: a page of GLO's own, before INFO (v_media.c) */
+#define VG_FILES 1
+static int vm_files_here(void), vm_files_on(void), vm_files_sub(void);
+static void vm_files_open(int on), vm_files_draw(void), vm_files_key(int i);
+static const vs_key *vm_files_keys(void);
+#else
+#define VG_FILES 0
+#define vm_files_here() 0
+#define vm_files_on() 0
+#endif
+#define VG_FP 0xFFu                                /* (vg_pg: the FILES page) */
 
 static int vg_on(void)
 {
@@ -30,11 +41,18 @@ static const vs_key VG_K[6] = {{"GLO", "EXIT", VA_GLO}, {"<PAGE", 0, VA_PGP}, {"
                                {"INDEX", 0, VA_NAME}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static const vs_key VG_IK[6] = {{"GLO", "EXIT", VA_GLO}, {0, 0, VA_NONE}, {0, 0, VA_NONE},
                                 {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
-static const vs_key *vg_keys(void) { return vg_index ? VG_IK : VG_K; }
+static const vs_key *vg_keys(void)
+{
+#if VG_FILES
+    if (vm_files_on())
+        return vm_files_keys();
+#endif
+    return vg_index ? VG_IK : VG_K;
+}
 
 #define VG_MAXP 14u
 static uint8_t vg_pg[VG_MAXP];
-static uint32_t vg_np, vg_cp;
+static uint32_t vg_np, vg_cp, vg_fp = VG_MAXP;      /* vg_fp: where FILES is (VG_MAXP: none) */
 static void vg_pages(void)                         /* GLO's pages, as SELECT walks them */
 {
     uint32_t i;
@@ -48,16 +66,45 @@ static void vg_pages(void)                         /* GLO's pages, as SELECT wal
             vg_cp = vg_np;
         vg_pg[vg_np++] = (uint8_t)o;
     }
+    vg_fp = VG_MAXP;
+#if VG_FILES
+    if (vg_np && vg_np < VG_MAXP) {                /* FILES before INFO (or last); the core stays on the page before it */
+        uint32_t f = vg_np, j;
+        for (j = 0; j < vg_np; j++)
+            if (PAGES[vg_pg[j]].graph == GR_LINFO)
+                f = j;
+        if (f) {
+            for (j = vg_np; j > f; j--)
+                vg_pg[j] = vg_pg[j - 1u];
+            vg_pg[f] = (uint8_t)VG_FP, vg_np++, vg_fp = f;
+            if (vm_files_here())
+                vg_cp = f;
+            else if (vg_cp >= f)
+                vg_cp++;
+        }
+    }
+#endif
 }
+static uint32_t vg_core(uint32_t k) { return k > vg_fp ? k - 1u : k; }   /* list position -> the core's walk */
 static const char *vg_title(uint32_t k)            /* page k's (0..) title, as the footer names it */
 {
-    const char *t = k < NELEM(LNP_GLO_TI) ? LNP_GLO_TI[k] : PAGES[vg_pg[k % VG_MAXP]].title;
+    const char *t;
+    if (k == vg_fp)
+        return "FILES";
+    t = vg_core(k) < NELEM(LNP_GLO_TI) ? LNP_GLO_TI[vg_core(k)] : PAGES[vg_pg[k % VG_MAXP]].title;
     return str_eq(t, "LIGHTS + AUDIO") ? "AUDIO" : t;   /* (no LIGHTS on a VIBE: UX Expert) */
 }
 static void vg_go(uint32_t k)
 {
-    if (k < vg_np && k != vg_cp)
-        lnp_page_walk((int32_t)k - (int32_t)vg_cp), ui.force = 1;
+    uint32_t c = vg_cp == vg_fp ? vg_fp - 1u : vg_core(vg_cp), t = k == vg_fp ? vg_fp - 1u : vg_core(k);
+    if (k >= vg_np || k == vg_cp)
+        return;
+#if VG_FILES
+    vm_files_open(k == vg_fp);                     /* (FILES: the core on the page before it) */
+#endif
+    if (t != c)
+        lnp_page_walk((int32_t)t - (int32_t)c);
+    ui.force = 1;
 }
 static int vg_hidden(uint32_t c)                   /* (UX Expert, Jim: the FM-1's own, nothing on a VIBE) */
 {
@@ -262,15 +309,17 @@ static void vg_info(void)
     }
 }
 
-/* the INDEX */
+/* the INDEX (two columns; 7 rows a little closer with FILES's 13th page) */
+static uint32_t vg_ir(void) { return vg_np > 12u ? (vg_np + 1u) / 2u : 6u; }
+static int vg_ih(void) { return vg_ir() > 6u ? 21 : 24; }
 static void vg_idx_draw(void)
 {
-    uint32_t k;
+    uint32_t k, r = vg_ir();
     for (k = 0; k < vg_np; k++) {
-        int x = k < 6u ? 6 : 246, y = 72 + (int)(k % 6u) * 24, on = k == vg_isel;
+        int x = k < r ? 6 : 246, y = 72 + (int)(k % r) * vg_ih(), on = k == vg_isel;
         char b[4];
         if (on)
-            vg_rect(x, y, 228, 23, VS_AM);
+            vg_rect(x, y, 228, vg_ih() - 1, VS_AM);
         fmt_int(b, (int32_t)k + 1);
         vg_text(b, x + 22, y + 4, VG_BOLD, on ? 0x000000 : VS_MID, VG_RIGHT);
         vg_text(vg_title(k), x + 32, y + 4, VG_MED, on ? 0x000000 : k == vg_cp ? VS_AM : VS_HI, VG_LEFT);
@@ -294,6 +343,14 @@ static void vg_draw(void)
 {
     const char *sub[6] = {0, 0, 0, 0, 0, 0};
     uint32_t g = cur_page()->graph;
+#if VG_FILES
+    if (vm_files_on()) {                           /* (FILES: the strip GLO's on its first screen, then its own) */
+        if (!vm_files_sub())
+            vg_head();
+        vm_files_draw();
+    } else
+#endif
+    {
     vg_head();
     if (vg_index) {
         vg_idx_draw();
@@ -307,12 +364,14 @@ static void vg_draw(void)
         vg_knobs();
     }
     vn_keys_draw(vg_keys(), sub, 0u);
+    }
     if (vs_down != 0) {                            /* GLO lit: the state it names is on (UX Expert, as LATCH ON) */
         vg_rect(2, 284, 76, 34, VS_AM);
         vg_text("GLO", 40, 285, VG_BOLD, 0x000000, VG_CENTER);
         vg_text("EXIT", 40, 301, VG_SMALL, 0x000000, VG_CENTER);
     }
-    vn_msg();
+    if (!vm_files_on())                            /* (FILES: its own question or notice, else this, in the one place) */
+        vn_msg();
 }
 static void vg_open(uint32_t k)                    /* the INDEX: page k */
 {
@@ -323,6 +382,14 @@ static void vg_open(uint32_t k)                    /* the INDEX: page k */
 static void vg_key(int i)                          /* (the control flow) */
 {
     uint32_t a = vg_keys()[i % 6].act;
+#if VG_FILES
+    if (vm_files_sub()) {                          /* (its own keys; it hands <PAGE PAGE> INDEX back on TASKS) */
+        vm_files_key(i);
+        return;
+    }
+    if (a == VA_GLO && vm_files_here())
+        vm_files_open(0);
+#endif
     vg_pages();
     if (a == VA_GLO)
         vg_index = 0, vs_act(VA_GLO);
@@ -373,8 +440,8 @@ static void vg_touch(int x, int y)
         ui.force = 1;
     } else if (y >= 282) {
         vg_key(x / 80);
-    } else if (vg_index && y >= 72 && y < 72 + 6 * 24) {
-        uint32_t k = (uint32_t)(x >= 240 ? 6 : 0) + (uint32_t)(y - 72) / 24u;
+    } else if (vg_index && y >= 72 && y < 72 + (int)vg_ir() * vg_ih()) {
+        uint32_t k = (x >= 240 ? vg_ir() : 0u) + (uint32_t)(y - 72) / (uint32_t)vg_ih();
         if (k < vg_np)
             vg_open(k);
     } else if ((g == GR_LPED || g == GR_LRMT || g == GR_LFAD) && y >= 72 && y < 72 + 6 * 24) {
