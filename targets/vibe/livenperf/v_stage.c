@@ -48,7 +48,7 @@ static const vs_key VS_REH_K[6] = {{"HOME", "HOLD/2X", VA_MODE}, {"TAP", 0, VA_T
 static const vs_key VS_SHOW_K[6] = {{"HOME", "HOLD/2X", VA_MODE}, {"PUNCH", 0, VA_PUNCH}, {"DROP", 0, VA_DROP},
                                     {"LATCH", 0, VA_LATCH}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
 static const vs_key VS_BRW_K[6] = {{"HOME", "SONG", VA_NONE}, {"FAV", 0, VA_NONE}, {"PUT ON", 0, VA_NONE},
-                                   {0, 0, VA_NONE}, {0, 0, VA_NONE}, {"SAVE", 0, VA_NONE}};
+                                   {0, 0, VA_NONE}, {"GLO", 0, VA_NONE}, {"SAVE", 0, VA_NONE}};
 static uint32_t vs_arm_ms;                         /* HOME: the first tap (fm1_ms | 1), the second within 2 s changes
                                                     * the mode (a host sends a tap, never a hold: HOME held 3 s here) */
 static int8_t vs_down = -1;                        /* the key under the finger */
@@ -86,6 +86,10 @@ static void vs_act(uint32_t a)                     /* (the control flow: the mai
     }
 }
 static int vs_brw_on(void);
+static int vp_on(void);
+static const vs_key VP_K[6];
+static void vp_key(int i, int down);
+static void vp_touch(int x, int y);
 static void vs_brw_key(int i);
 static int vs_brw_touch(int x, int y);
 /* F1-F6 under the display (the soft keys: hosts send no touch there, SDK 18): the row's keys. PUNCH / DROP held as
@@ -94,6 +98,10 @@ static int vs_fkey(const vibe_event *e)            /* 1: taken */
 {
     const vs_key *k = lnp_show ? VS_SHOW_K : VS_REH_K;
     int i = (int)e->id - VB_F1;
+    if (i >= 0 && i <= 5 && vp_on()) {
+        vp_key(i, e->down != 0);
+        return 1;
+    }
     if (i >= 0 && i <= 5 && vs_brw_on()) {
         vs_down = e->down ? (int8_t)i : (int8_t)-1;
         if (e->down)
@@ -135,17 +143,22 @@ static uint32_t vs_f1_held(void)                   /* (each frame) 0..1000 of th
 static void vs_labels(void)                        /* the keys' captions for the host's panel, when the row changes */
 {
     static int8_t last = -1;
-    int m = vs_on() ? 1 + (lnp_show != 0) : vs_brw_on() ? 3 : 0, i;
+    int m = vs_on() ? 1 + (lnp_show != 0) : vs_brw_on() ? 3 : vp_on() ? 4 : 0, i;
     if (m == last)
         return;
     last = (int8_t)m;
     for (i = 0; i < 6; i++)
-        vibe_label(VB_F1 + i, m == 3 ? (VS_BRW_K[i].cap ? VS_BRW_K[i].cap : "") : m == 2 ? VS_SHOW_K[i].cap : m == 1 ? VS_REH_K[i].cap
+        vibe_label(VB_F1 + i, m == 4 ? VP_K[i].cap : m == 3 ? (VS_BRW_K[i].cap ? VS_BRW_K[i].cap : "") : m == 2 ? VS_SHOW_K[i].cap : m == 1 ? VS_REH_K[i].cap
                               : i == 4 ? "HOME" : i == 5 ? "SAVE" : "");
 }
 static int vs_touch(const vibe_event *e)           /* 1: taken by the native stage */
 {
     int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e), i;
+    if (vp_on()) {
+        if (e->id == VIBE_TOUCH_DOWN)
+            vp_touch(x, y);
+        return 1;
+    }
     if (vs_brw_on()) {
         if (e->id == VIBE_TOUCH_UP)
             vs_down = -1;
@@ -572,6 +585,8 @@ static void vs_brw_key(int i)                      /* (the control flow) */
         lnp_brw_act(LA_FAV), ui.force = 1;
     else if (i == 2 && vs_brw_row())
         lnp_brw_act(LA_USE), ui.force = 1;
+    else if (i == 4)
+        vq_put(VQ_TAP, B_GLO, 80, 0);
     else if (i == 5)
         vq_put(VQ_TAP, B_SAVE, 80, 0);
 }

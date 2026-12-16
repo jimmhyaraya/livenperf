@@ -1,0 +1,251 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * LIVEnPERF on VIBE: the native sound pages (UX Expert's second set, approved by Jim 2026-12-16: n-edit-1x.png,
+ * n-env-1x.png). EDIT, ENV and LFO: the header (the pick at the sound's level), the family's pages as tabs (a touch
+ * opens one), in the middle every page of the family as a row of its four values (the one shown framed, a touch opens
+ * it) or, on ENV and LFO's own pages, their curve drawn at full width; the four knobs; the row F1 HOME, F2 < PAGE,
+ * F3 PAGE >, F4 STORE (SAVE held; red while the song is not saved), F5 GLO, F6 SAVE. Read from the core's tables
+ * (PAGES, page_desc, param_format) as draw_columns reads them: one unit with the core, nothing of it changed. */
+
+static int vp_on(void)                             /* the native sound page instead of the FM-1's picture */
+{
+    const page_t *pg = cur_page();
+    return !lnp_stage && !(lnp_gd && !lnp_show) && !ui.home && !ui.menu && !LNP_PAGE(pg) && !is_drum(TSEL) &&
+           (pg->fam == FAM_EDIT || pg->fam == FAM_ENV || pg->fam == FAM_LFO) &&
+           (pg->graph == GR_NONE || pg->graph == GR_ADSR || pg->graph == GR_LFO) && pg->scope != SC_STEP &&
+           !lnp_pon_on() && !lnp_usub_on() && !lnp_lconf && !lnp_urn_on();
+}
+#define VP_MAXP 8u
+static uint8_t vp_idx[VP_MAXP];
+static uint32_t vp_n, vp_cur;
+static void vp_pages(void)                         /* the family's pages as SELECT walks them (lnp_page_walk) */
+{
+    const page_t *pg = cur_page();
+    uint32_t i;
+    vp_n = vp_cur = 0;
+    for (i = 0; i < NPAGES && vp_n < VP_MAXP; i++) {
+        uint32_t o = lnp_pg_ord(i);
+        if (PAGES[o].fam != pg->fam || PAGES[o].scope == SC_SONG || PAGES[o].scope == SC_DRUM ||
+            (o != ui.page && !page_shown(&PAGES[o])))
+            continue;
+        if (o == ui.page)
+            vp_cur = vp_n;
+        vp_idx[vp_n++] = (uint8_t)o;
+    }
+}
+static const char *vp_title(const page_t *pg)
+{
+    const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
+    const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] : 0;
+    return pt ? pt : pg->title;
+}
+static void vp_go(uint32_t k)                      /* to page k of the family, as SELECT does */
+{
+    if (k < vp_n && k != vp_cur)
+        lnp_page_walk((int32_t)k - (int32_t)vp_cur), ui.force = 1;
+}
+static int vp_val(const page_t *pg, uint32_t c, char *lb, char *val, int32_t *ratio)   /* 0: an empty slot */
+{
+    int16_t *vp;
+    const char *unit;
+    const param_desc_t *d = page_desc(pg, c, &vp);
+    if (!d || !d->label || d->label[0] == '-' || !vp)
+        return 0;
+    str_cpy(lb, d->label, 8);
+    param_format(d, *vp, val, &unit);
+    if (unit && unit[0] && str_len(val) + str_len(unit) < 11u)
+        str_cpy(val + str_len(val), unit, 12 - str_len(val));
+    *ratio = d->fmt == F_ENUM && d->max < 2 ? -1 : RATIO(d, *vp);
+    return 1;
+}
+
+static void vp_head(void)
+{
+    char b[24], nm[14];
+    uint32_t w, k, x;
+    const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
+    vs_pick(6, 4, 5, 2);
+    if (song.playing)
+        vg_tri(40, 10, 40, 26, 54, 18, VS_GR);
+    else
+        vg_rect(40, 11, 14, 14, VS_HI);
+    w = (uint32_t)vg_text(lnp_show ? "SHOW" : "REH", 64, 10, VG_BOLD, lnp_show ? VS_RE : VS_AM, VG_LEFT);
+    trk_short_name(song.sel, nm);
+    w = 64 + w + 12 + (uint32_t)vg_text(nm, 64 + (int)w + 12, 10, VG_SMALL, VS_MID, VG_LEFT) + 12;
+    b[0] = 'T', b[1] = (char)('1' + song.sel % 3u), b[2] = 0;
+    vg_text(b, (int)w, 10, VG_BOLD, VS_TCOL[song.sel & 3u], VG_LEFT);
+    fmt_int(b, (int32_t)bpm_div());
+    w = (uint32_t)vg_text(b, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
+    vg_text("BPM", 474 - (int)w - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
+    if (lnp_dirty() && !lnp_show)
+        vg_rect(474 - (int)w - 46, 14, 6, 10, VS_RE);
+    vg_rect(0, 37, 480, 1, VS_SEP);
+    for (k = 0, x = 10; k < vp_n; k++) {           /* the tabs */
+        const char *t = vp_title(&PAGES[vp_idx[k]]);
+        uint32_t tw = (uint32_t)vg_text_width(t, VG_BOLD) + 20u;
+        if (x + tw > 400u)
+            break;
+        if (k == vp_cur)
+            vg_rect((int)x, 42, (int)tw, 25, VS_AM), vg_text(t, (int)(x + tw / 2u), 46, VG_BOLD, 0x000000, VG_CENTER);
+        else
+            vg_frame((int)x, 42, (int)tw, 25, 1, VS_SEP), vg_text(t, (int)(x + tw / 2u), 46, VG_BOLD, VS_MID, VG_CENTER);
+        x += tw + 6u;
+    }
+    vg_text(cur_page()->fam == FAM_EDIT ? e->name : cur_page()->fam == FAM_ENV ? "K2 ENV" : "K3 LFO", 470, 46,
+            VG_SMALL, VS_MID, VG_RIGHT);
+    vg_rect(0, 68, 480, 1, VS_SEP);
+}
+static void vp_rows(void)                          /* every page of the family: its name, its four values */
+{
+    uint32_t k, c;
+    char lb[8], val[12];
+    int32_t r;
+    for (k = 0; k < vp_n && k < 6u; k++) {
+        const page_t *pg = &PAGES[vp_idx[k]];
+        int y = 74 + (int)k * 24, cur = k == vp_cur;
+        if (cur)
+            vg_frame(4, y - 2, 472, 24, 1, VS_AM), vg_rect(5, y - 1, 470, 22, 0x1A1206);
+        vg_text(vp_title(pg), 12, y + 2, VG_SMALL, cur ? VS_HI : VS_DIM, VG_LEFT);
+        for (c = 0; c < 4u; c++) {
+            int x = 88 + (int)c * 97;
+            if (!vp_val(pg, c, lb, val, &r))
+                continue;
+            x += vg_text(lb, x, y + 2, VG_SMALL, cur ? VS_TCOL[c] : VS_DIM, VG_LEFT) + 5;
+            vg_text(val, x, y + 2, VG_BOLD, cur ? VS_HI : VS_MID, VG_LEFT);
+        }
+    }
+}
+static int32_t vp_p(uint32_t id) { return TSEL->p[id]; }
+static void vp_env(void)                           /* ATK DEC SUS REL at full width: each time as its share (a floor of 14, so 0 stays readable) */
+{
+    float x0 = 22.0f, y0 = 206.0f, h = 124.0f, a = (float)vp_p(P_ATK) + 14.0f, d = (float)vp_p(P_DEC) + 14.0f, s = (float)vp_p(P_SUS) / 127.0f,
+          r = (float)vp_p(P_REL) + 14.0f, tot = a + d + r + 50.0f, k = 436.0f / tot, xa, xd, xs, xr, px, py;
+    int i;
+    xa = x0 + a * k, xd = xa + d * k, xs = xd + 50.0f * k, xr = xs + r * k;
+    vg_line(x0, y0, xa, y0 - h, 2.0f, VS_BL);
+    for (i = 1, px = xa, py = y0 - h; i <= 24; i++) {   /* the decay: an exponential towards SUS */
+        float t = (float)i / 24.0f, e = 1.0f - t, yy = y0 - h * (s + (1.0f - s) * e * e * e), xx = xa + (xd - xa) * t;
+        vg_line(px, py, xx, yy, 2.0f, VS_BL), px = xx, py = yy;
+    }
+    vg_line(xd, py, xs, py, 2.0f, VS_BL);
+    for (i = 1, px = xs; i <= 24; i++) {
+        float t = (float)i / 24.0f, e = 1.0f - t, yy = y0 - h * s * e * e * e, xx = xs + (xr - xs) * t;
+        vg_line(px, py, xx, yy, 2.0f, VS_BL), px = xx, py = yy;
+    }
+    vg_text("ATK", (int)x0 + 2, 196, VG_SMALL, VS_MID, VG_LEFT);
+    vg_text("DEC", (int)xa + 4, 196, VG_SMALL, VS_MID, VG_LEFT);
+    vg_text("SUS", (int)xd + 4, 196, VG_SMALL, VS_MID, VG_LEFT);
+    vg_text("REL", (int)xs + 4, 196, VG_SMALL, VS_MID, VG_LEFT);
+    vg_rect(20, 210, 440, 1, VS_SEP);
+}
+static void vp_lfo(void)                           /* the wave, its rate as cycles across, its phase, its fade-in */
+{
+    uint32_t w = (uint32_t)vp_p(P_LWAVE) % 5u, i, seed = 0x2545F491u;
+    float cyc = 1.0f + (float)vp_p(P_LRATE) * 6.0f / 127.0f, ph = (float)vp_p(P_LPHASE) / 128.0f,
+          fade = (float)vp_p(P_LFADE) / 127.0f, px = 0, py = 0, sh = 0;
+    for (i = 0; i <= 220u; i++) {
+        float t = (float)i / 220.0f, u = t * cyc + ph, f = u - (float)(int)u, v, amp, xx, yy;
+        v = w == 0u ? -4.0f * (2.0f * f - 1.0f) * (1.0f - (f < 0.5f ? 1.0f - 2.0f * f : 2.0f * f - 1.0f)) : w == 1u ? (f < 0.5f ? 4.0f * f - 1.0f : 3.0f - 4.0f * f) : w == 2u ? 2.0f * f - 1.0f
+            : w == 3u ? (f < 0.5f ? 1.0f : -1.0f) : sh;
+        if (w == 4u && (i == 0u || (int)(u) != (int)(u - cyc / 220.0f)))   /* S&H: a new level each cycle */
+            seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5, sh = (float)(seed & 0xFFFFu) / 32768.0f - 1.0f, v = sh;
+        amp = fade > 0.0f && t < fade ? t / fade : 1.0f;
+        xx = 22.0f + t * 436.0f, yy = 140.0f - v * amp * 58.0f;
+        if (i)
+            vg_line(px, py, xx, yy, 2.0f, VS_GR);
+        px = xx, py = yy;
+    }
+    vg_rect(20, 140, 440, 1, VS_SEP);
+}
+static void vp_knobs(void)
+{
+    char lb[8], val[12];
+    int32_t r;
+    uint32_t c;
+    vg_rect(0, 220, 480, 1, VS_SEP);
+    for (c = 0; c < 4u; c++) {
+        int x = VS_CX[c];
+        if (vp_val(cur_page(), c, lb, val, &r)) {
+            vg_text(lb, x + 4, 224, VG_BOLD, VS_TCOL[c], VG_LEFT);
+            vg_text(val, x + 4, 238, VG_BIG, c == ui.hot_col && ui.hot_t ? 0xFFFFFF : VS_HI, VG_LEFT);
+            vg_rect(x + 4, 266, 100, 4, VS_SEP);
+            if (r >= 0)
+                vg_rect(x + 4, 266, (int)(r * 100 / 1000) + 1, 4, VS_TCOL[c]);
+            vibe_led_ring(VE_1 + (int)c, r >= 0 ? (float)r / 1000.0f : 0.0f, 0);
+        }
+        if (c < 3u)
+            vg_rect(x + 114, 224, 1, 52, VS_SEP);
+    }
+}
+static const vs_key VP_K[6] = {{"HOME", "SOUNDS", 0}, {"<PAGE", 0, 0}, {"PAGE>", 0, 0}, {"STORE", "SOUND", 0},
+                               {"GLO", 0, 0}, {"SAVE", 0, 0}};
+static void vp_keys(void)
+{
+    int i, dirty = lnp_dirty();
+    vg_rect(0, 280, 480, 1, VS_SEP);
+    for (i = 0; i < 6; i++) {
+        int a = i * 80, on = vs_down == i, red = i == 3 && dirty;
+        vg_rect(a + 2, 284, 76, 34, on ? (red ? VS_RE : VS_AM) : VS_BG2);
+        if (!on)
+            vg_frame(a + 2, 284, 76, 34, 1, red ? VS_RE : i == 5 ? VS_HI : VS_MID);
+        if (VP_K[i].sub) {
+            vg_text(VP_K[i].cap, a + 40, 285, VG_BOLD, on ? 0x000000 : red ? VS_RE : VS_HI, VG_CENTER);
+            vg_text(VP_K[i].sub, a + 40, 301, VG_SMALL, on ? 0x000000 : VS_DIM, VG_CENTER);
+        } else {
+            vg_text(VP_K[i].cap, a + 40, 293, VG_BOLD, on ? 0x000000 : VS_HI, VG_CENTER);
+        }
+    }
+}
+static void vp_key(int i, int down)                /* (the control flow) F1-F6 on a sound page */
+{
+    vs_down = down ? (int8_t)i : (int8_t)-1;
+    if (i == 3) {                                  /* STORE: SAVE held as long as F4 (the song stored at 1 s) */
+        vq_put(VQ_BTN, B_SAVE, (int16_t)(down != 0), 0);
+        return;
+    }
+    if (!down)
+        return;
+    vp_pages();
+    switch (i) {
+    case 0: vq_put(VQ_TAP, B_HOME, 80, 0); break;
+    case 1: vp_go(vp_cur ? vp_cur - 1u : 0u); break;
+    case 2: vp_go(vp_cur + 1u); break;
+    case 4: vq_put(VQ_TAP, B_GLO, 80, 0); break;
+    case 5: vq_put(VQ_TAP, B_SAVE, 80, 0); break;
+    default: break;
+    }
+}
+static void vp_touch(int x, int y)                 /* a DOWN: a tab, or a row (EDIT's summary) */
+{
+    uint32_t k, tx;
+    vp_pages();
+    if (y >= 40 && y < 68) {
+        for (k = 0, tx = 10; k < vp_n; k++) {
+            uint32_t tw = (uint32_t)vg_text_width(vp_title(&PAGES[vp_idx[k]]), VG_BOLD) + 20u;
+            if ((uint32_t)x >= tx && (uint32_t)x < tx + tw) {
+                vp_go(k);
+                return;
+            }
+            tx += tw + 6u;
+        }
+    } else if (y >= 72 && y < 216 && cur_page()->graph == GR_NONE) {
+        k = (uint32_t)(y - 72) / 24u;
+        vp_go(k);
+    }
+}
+static void vp_draw(void)
+{
+    vp_pages();
+    vp_head();
+    if (cur_page()->graph == GR_ADSR)
+        vp_env();
+    else if (cur_page()->graph == GR_LFO)
+        vp_lfo();
+    else
+        vp_rows();
+    vp_knobs();
+    vp_keys();
+    if (ui.msg_t && vs_msg_ok()) {
+        vg_rect(0, 263, 480, 17, 0xFFFFFF);
+        vg_text(ui.msg, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
+    }
+}
