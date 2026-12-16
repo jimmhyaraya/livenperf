@@ -33,6 +33,16 @@ static void v_col_hook(unsigned int c, const char *lb, const char *val, const ch
 #define LNP_VIEW 1                      /* (2.0-A A5) the page model, lnp_view (firmware/src/lnp_view.h) */
 #define LNP_GD_FM1 0                    /* (the FM-1's welcome GUIDE names FM-1 buttons: not on VIBE) */
 #define LNP_MT 1                        /* (2.0, lnp_mt.h) the audio and control flows may run in parallel: one lock */
+/* (Auditor 2 M9) the core's MIDI out (usb.c midi_out_event: notes, CC, clock, START / STOP) to the VIBE's MIDI out,
+ * from the audio flow as the core makes it; with a core that has no LNP_MIDI_OUT_HOOK nothing goes (as before) */
+int vibe_midi_send(unsigned char st, unsigned char d1, unsigned char d2);
+static void v_mout(unsigned int p)
+{
+    unsigned int cin = p & 15u, st = (p >> 8) & 0xFFu;
+    if ((cin >= 8u && cin <= 0xEu) || (cin == 0xFu && st >= 0xF8u))
+        vibe_midi_send((unsigned char)st, (unsigned char)((p >> 16) & 127u), (unsigned char)((p >> 24) & 127u));
+}
+#define LNP_MIDI_OUT_HOOK(p) v_mout(p)
 #include "../../host/lnp_host.c"
 #include "lnp_mt.h"
 /* the control flow's lock: the SDK sends events from inside an event (FOCUS' stand-ins, vf_event; a note from a key),
@@ -204,8 +214,10 @@ static void vq_drain(void)                         /* the audio flow: MIDI (and,
 /* the main loop, in the control flow (V_UI_FLOW): a frame every 15 ms of device time, the inputs in between;
  * from every event and every draw (a plugin with its window closed still sends events) */
 /* the web editor's SysEx (web/editor/PROTOCOL.txt), as the FM-1 takes it over USB: in through VIBE_EV_SYSEX, the
- * replies out frame by frame (vibe_midi_send_sysex: up to 256 bytes a frame; a longer one is dropped and counted) */
+ * replies out frame by frame (vibe_midi_send_sysex: up to 256 bytes a frame; a longer one goes in pieces, below) */
 static uint32_t v_sx_dropped;
+#define V_SX_PIECES 0x7Eu                          /* (Auditor 2 M1) a long reply's piece: the editor's protocol has no 126 */
+#define V_SX_PIECE 248u                            /* (8 bytes around it: 256 a piece) */
 static uint8_t v_sx_q[4096];                       /* frames still to go: the SDK takes one SysEx at a time, until */
 static uint32_t v_sx_qn;                           /* the host has taken it (vibe_midi_send_sysex -1 meanwhile) */
 static void v_sx_flush(void)
@@ -239,6 +251,23 @@ static void v_sx_send(uint32_t n)
         if (j - i + 1u <= 256u && v_sx_qn + (j - i + 1u) <= sizeof v_sx_q) {
             memcpy(v_sx_q + v_sx_qn, o + i, j - i + 1u);
             v_sx_qn += j - i + 1u;
+        } else if (j - i + 1u > 256u && j - i >= 4u) {   /* (Auditor 2 M1) longer than the SDK's 256: in pieces */
+            /* F0 h0 h1 h2 7E seq last <up to 249 bytes of what followed the header> F7; the editor joins them into
+             * F0 h0 h1 h2 <the bytes> F7 (web/editor/PROTOCOL.txt, "VIBE: long replies in pieces") */
+            uint32_t a = i + 4u, len = j - a, np = (len + V_SX_PIECE - 1u) / V_SX_PIECE, k;
+            if (v_sx_qn + len + np * 8u > sizeof v_sx_q || np > 127u) {
+                v_sx_dropped++;
+            } else {
+                for (k = 0; k < np; k++) {
+                    uint32_t c = len - k * V_SX_PIECE < V_SX_PIECE ? len - k * V_SX_PIECE : V_SX_PIECE;
+                    uint8_t *q = v_sx_q + v_sx_qn;
+                    q[0] = 0xF0u, q[1] = o[i + 1u], q[2] = o[i + 2u], q[3] = o[i + 3u];
+                    q[4] = V_SX_PIECES, q[5] = (uint8_t)k, q[6] = k + 1u == np;
+                    memcpy(q + 7, o + a + k * V_SX_PIECE, c);
+                    q[7u + c] = 0xF7u;
+                    v_sx_qn += c + 8u;
+                }
+            }
         } else {
             v_sx_dropped++;
         }
@@ -268,7 +297,17 @@ static void v_loop(void)
 
 /* ---- the four functions ---- */
 static void v_touch(const vibe_event *e);
+static int vn_on(void), vr_on(void);              /* (v_sounds.c, v_drum.c) */
+static uint8_t v_rs_g, v_rs_dn;                    /* (QA D-1) the page STAGE opened (its graph), RETURN held */
+static uint32_t v_rs_t;
 static uint8_t v_saved[sizeof nor];               /* the image as last written to the store (the draw flow's) */
+static void v_save_now(void)                       /* (only the control flow writes nor: read out of the lock is safe) */
+{
+    if (memcmp(v_saved, nor, sizeof nor)) {
+        memcpy(v_saved, nor, sizeof nor);
+        vibe_store_write("flash.bin", v_saved, (int)sizeof v_saved);
+    }
+}
 
 /* the host's parameters: tempo and the show mode (what the hosts need to take it as native, touch on), then the
  * mixer of SDK 11 (fixed ids: a mixer controller, a profile's faders or the DAW move the tracks T1 T2 T3 DR) */
@@ -400,7 +439,7 @@ static void v_event(const vibe_event *e)
     if (e->type == VIBE_EV_BUTTON && (e->id == VB_MENU || e->id == VB_LEFT || e->id == VB_RIGHT)) {
         /* (Jim 2026-12-16, aliases where the device has them) MENU = GLO; < > = the pages, as B (not on STAGE, where B
          * is the tempo, nor MENU in SHOW, where GLO is the next song) */
-        if (e->down && e->id == VB_MENU && !lnp_show)
+        if (e->down && e->id == VB_MENU && !lnp_show && !lnp_ask)   /* (QA VB-03: NOT SAVED takes GLO as SAVE) */
             vq_put(VQ_TAP, B_GLO, 80, 0);
         else if (e->down && e->id != VB_MENU && !lnp_stage)
             vq_put(VQ_ENC, EN_SELECT, (int16_t)(e->id == VB_RIGHT ? 256 : -256), 0);
@@ -409,6 +448,19 @@ static void v_event(const vibe_event *e)
             vq_put(VQ_TAP, B_PLAY, 80, 0);
     } else if (e->type == VIBE_EV_BUTTON) {
         int8_t b = vb_label((uint32_t)e->id);
+        if (e->id == VB_RETURN && (v_rs_dn || (v_rs_g && e->down && cur_page()->graph == v_rs_g && !lnp_show &&
+                                               (v_rs_g == GR_LSND ? vn_on() : vr_on())))) {   /* (QA VB-34: not PUT ON over it) */
+            /* (QA D-1) SOUNDS / GROOVES opened from STAGE: RETURN back to STAGE at once, as a sound's page (the core's
+             * one exception); held 3 s, the other mode as ever (at the release) */
+            if (e->down) {
+                v_rs_dn = 1, v_rs_t = fm1_ms;
+            } else {
+                if (v_rs_dn == 1u)                 /* (held 3 s: the mode changed already, v_held_rel; QA VB-33) */
+                    lnp_stage = 1, v_rs_g = 0, ui.force = 1;
+                v_rs_dn = 0;
+            }
+            return;
+        }
         if (b >= 0)
             vq_put(VQ_BTN, (uint8_t)b, (int16_t)(e->down ? 1 : 0), 0);
     } else if (e->type == VIBE_EV_ENCODER) {
@@ -439,10 +491,7 @@ static void v_event(const vibe_event *e)
     } else if (e->type == VIBE_EV_TOUCH) {
         v_touch(e);
     } else if (e->type == VIBE_EV_SAVE) {
-        if (memcmp(v_saved, nor, sizeof nor)) {
-            memcpy(v_saved, nor, sizeof nor);
-            vibe_store_write("flash.bin", v_saved, (int)sizeof v_saved);
-        }
+        v_save_now();
     }
 }
 
@@ -531,8 +580,8 @@ void vibe_on_audio(const float *in, float *ol, float *or_, int frames)
         int i;
         v_media_audio(ol, or_, frames);
         for (i = 0; i < frames; i++) {
-            ol[i] = ol[i] > 1.0f ? 1.0f : ol[i] < -1.0f ? -1.0f : ol[i];
-            or_[i] = or_[i] > 1.0f ? 1.0f : or_[i] < -1.0f ? -1.0f : or_[i];
+            ol[i] = ol[i] > 1.0f ? 1.0f : ol[i] < -1.0f ? -1.0f : ol[i] == ol[i] ? ol[i] : 0.0f;   /* (NaN: 0) */
+            or_[i] = or_[i] > 1.0f ? 1.0f : or_[i] < -1.0f ? -1.0f : or_[i] == or_[i] ? or_[i] : 0.0f;
         }
     }
 #endif
@@ -598,15 +647,20 @@ static int v_btn_at(int x, int y)
 static uint32_t v_held;                           /* PUNCH / DROP latched by a tap (the event flow's) */
 /* (QA L3) what the native pages read of the audio flow's state, copied under the lock each frame (lnp_mt.h's rule):
  * they draw outside it. lnp_dirty() compares the song with its record, lnp_beat_now() reads the clock (events_block) */
-static uint8_t v_sn_dirty;
-static uint32_t v_sn_bt = 0xFFu, v_sn_n, v_sn_ms;
+static uint8_t v_sn_dirty, v_sn_qscn = 0xFFu, v_sn_cue = LNP_NONE, v_sn_scene;
+static uint32_t v_sn_bt = 0xFFu, v_sn_n, v_sn_ms, v_sn_end_s = LNP_S_NONE;
 static void v_snap(void)                          /* (under the lock) */
 {
     v_sn_dirty = (uint8_t)(lnp_dirty)();
     v_sn_bt = (lnp_beat_now)(&v_sn_n);
     v_sn_ms = fm1_ms;
+    v_sn_qscn = lnp_qscn, v_sn_cue = lnp_cue, v_sn_scene = lnp_scene, v_sn_end_s = lnp_end_s;   /* (the audio's QUANT, END) */
 }
 #define lnp_dirty() ((int)v_sn_dirty)
+#define lnp_qscn v_sn_qscn                        /* (CI TSan: vs_band read them while events_block wrote) */
+#define lnp_cue v_sn_cue
+#define lnp_scene v_sn_scene
+#define lnp_end_s v_sn_end_s
 #define lnp_beat_now(n) (*(n) = v_sn_n, v_sn_bt)
 #include "v_stage.c"                              /* (2.0-B) the native STAGE / SHOW */
 #include "v_page.c"                               /* (2.0-B) the native sound pages */
@@ -652,6 +706,26 @@ static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts t
 }
 static void v_held_rel(void)                      /* back in rehearsal: PUNCH / DROP let go */
 {
+    if (v_rs_dn == 1u && fm1_ms - v_rs_t >= 3000u) {   /* (QA VB-33) RETURN held 3 s there: the other mode at 3 s */
+        v_rs_dn = 2, v_rs_g = 0;
+        lnp_home_mode();
+    }
+    {                                             /* (QA D-1) which page STAGE opened: SOUNDS (F2) or GROOVES */
+        static uint8_t from;
+        uint32_t g = cur_page()->graph;
+        if (lnp_stage)
+            from = 1, v_rs_g = 0;
+        else if (from && (g == GR_LSND || g == GR_LGRV))
+            v_rs_g = (uint8_t)g, from = 0;
+        else if (g != v_rs_g)
+            v_rs_g = 0, from = 0;
+    }
+    static uint8_t was_show;
+    if (!lnp_show && was_show) {                      /* (QA VB-02) SHOW -> REH: the F keys' holds, and DROP, end */
+        vs_frel_all();
+        lnp_drop = 0;
+    }
+    was_show = lnp_show != 0;
     if (!lnp_show && v_held) {                        /* back in rehearsal: PUNCH / DROP let go */
         if (v_held >> B_FX & 1u)
             vq_put(VQ_BTN, B_FX, 0, 0);
@@ -684,6 +758,10 @@ static void v_column(void)
 static void v_on_event(const vibe_event *e);
 void vibe_on_event(const vibe_event *e)          /* (lnp_mt.h: the core's MAIN side, one step under the lock) */
 {
+    if (e->type == VIBE_EV_SAVE && !v_mt_depth) {  /* (Auditor 2 M7) 1 MiB compared, copied and written: out of the lock */
+        v_save_now();
+        return;
+    }
     V_MT_ENTER();
     v_on_event(e);
     V_MT_LEAVE();
@@ -745,9 +823,9 @@ void vibe_on_draw(uint16_t *fb)
     vs_labels();
     if (ui.msg_t && !vs_msg_ok())                 /* (UX Expert) no FM-1 tip or hint: they name its buttons, not the VIBE's */
         ui.msg_t = 0, ui.force = 1;
-    V_MT_LEAVE();
-    /* the native pages draw OUTSIDE the lock: 480 x 320 takes longer than an audio block, and the audio must not wait
-     * for it (SDK rule 7). They only read the core; at worst a frame shows a value a block old */
+    /* (M5, CI TSan) the native pages draw UNDER the lock: they read the core (song, parts, seq) while the audio writes
+     * it. Measured: median 0.29 ms, max 0.57 ms a frame (x86), well under a 2.67 ms block; the audio waits at most
+     * that once a frame. To check on the Orange Pi (ARM): if a frame gets near a block, snapshot instead */
     if (vs_on()) {
         vs_draw(), v_view = 1;                    /* (2.0-B) the native STAGE / SHOW */
     } else if (vs_brw_on()) {
@@ -774,6 +852,7 @@ void vibe_on_draw(uint16_t *fb)
         v_blit_scaled(fb), v_view = 0;
         v_column();
     }
+    V_MT_LEAVE();
 #if V_HAS_MEDIA
     v_media_poll();                               /* (Port C) its own lock, only on the core's calls (the door, up_*) */
 #endif

@@ -62,29 +62,6 @@ int main(void)
         lnp_route_gone(&q, 20, 0);
         CHECK(lnp_route_ch_ok(&q, cc16, 3, 30, 0, 1500));            /* its port gone: nobody's */
     }
-    {                                                      /* a long SysEx in ALSA's pieces, joined per port */
-        static lnp_sxjoin j;
-        uint8_t big[600];
-        int i, k;
-        lnp_sxjoin_init(&j);
-        big[0] = 0xF0, big[1] = 0x7D, big[2] = 0x46, big[3] = 0x4C;
-        for (i = 4; i < 599; i++)
-            big[i] = (uint8_t)(i & 0x7F);
-        big[599] = 0xF7;
-        CHECK(lnp_sxjoin_add(&j, hello, sizeof hello, 20, 0) == (int)sizeof hello);   /* whole: at once */
-        CHECK(lnp_sxjoin_add(&j, big, 256, 24, 1) == 0);
-        CHECK(lnp_sxjoin_add(&j, big + 256, 100, 30, 0) == 0);                       /* another port's piece: no */
-        CHECK(lnp_sxjoin_add(&j, big + 256, 256, 24, 1) == 0);
-        k = lnp_sxjoin_add(&j, big + 512, 88, 24, 1);
-        CHECK(k == 600 && !memcmp(j.b, big, 600));
-        CHECK(lnp_sxjoin_add(&j, big + 512, 88, 24, 1) == 0);                        /* a tail with no start */
-        CHECK(lnp_sxjoin_add(&j, big, 256, 24, 1) == 0 && lnp_sxjoin_add(&j, hello, sizeof hello, 20, 0) ==
-              (int)sizeof hello);                                                     /* a new start drops the old */
-        CHECK(lnp_sxjoin_add(&j, big + 256, 256, 24, 1) == 0);
-        for (i = 0; i < 20; i++)
-            k = lnp_sxjoin_add(&j, i ? big + 4 : big, 250, 24, 1);                    /* never ends: dropped at 4 KB */
-        CHECK(k == 0 && j.n < (int)sizeof j.b);
-    }
     printf("lnp_route: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
 }

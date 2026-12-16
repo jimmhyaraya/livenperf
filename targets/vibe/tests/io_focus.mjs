@@ -95,8 +95,11 @@ tap(VB.RETURN); step(0.2);
 ok(frameBox() === null, 'RETURN: FOCUS off');
 tap(VB.RETURN); step(0.4);
 
+// (QA D-1) SOUNDS opened from STAGE: RETURN back to STAGE at once
+tap(VB.F1 + 1); step(0.4); tap(VB.RETURN); step(0.4);
+ok(view() === 1, `SOUNDS from STAGE: RETURN back to STAGE (view ${view()})`);
 // NAME (SONG > NAME): its touch keyboard with FOCUS, a letter written by DATA + ENTER
-tap(VB.F1 + 1); step(0.4); tap(VB.RETURN); step(0.4);   // SOUNDS, up to SONG
+tap(VB.F1 + 1); step(0.4); turn(VE.A, -1); step(0.4);   // SOUNDS, up to SONG by A (RETURN goes back to STAGE: QA D-1)
 for (let i = 0; i < 3 && view() !== 7; i++) { turn(VE.B, 1); step(0.3); }
 ok(view() === 7, `NAME (view ${view()})`);
 const nameArea = () => { const p = px(), a = []; for (let y = 36; y < 66; y++) for (let x = 112; x < 376; x++) a.push(p[y * 480 + x]); return a.join(','); };

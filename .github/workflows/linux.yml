@@ -7,6 +7,8 @@ on:
   push:
     paths: ['targets/linux/**', 'tests/lnp_ctl_peer.c', 'tests/lnp_ctl_stub.h', 'targets/vibe/**', 'targets/host/**', 'firmware/src/**', 'firmware/hal/**', 'assets/**', 'tools/gen_*.py', 'tools/build_linux.sh', '.github/workflows/linux.yml']
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest

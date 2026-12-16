@@ -78,32 +78,4 @@ static inline int lnp_route_out(const lnp_route *r, const uint8_t *b, int n, lnp
     return LNP_RT_ONE;
 }
 
-/* ALSA's sequencer hands a long SysEx from a hardware port in pieces (its rawmidi buffer: ~256 B each): joined here,
- * per port, before the firmware sees it (Auditor 2, 16-dic). A piece: returns the whole message's length in j->b when
- * it ends with F7 (0 while it goes on, or for a piece that does not belong: dropped) */
-typedef struct { int c, p, n; uint8_t b[4096]; } lnp_sxjoin;
-static inline void lnp_sxjoin_init(lnp_sxjoin *j) { j->c = j->p = -1, j->n = 0; }
-static inline int lnp_sxjoin_add(lnp_sxjoin *j, const uint8_t *b, int n, int c, int p)
-{
-    int k;
-    if (n < 1)
-        return 0;
-    if (b[0] == 0xF0)                                      /* a new one (another port's unfinished: dropped) */
-        j->n = 0, j->c = c, j->p = p;
-    else if (!j->n || j->c != c || j->p != p)
-        return 0;                                          /* (a piece with no start here) */
-    for (k = 0; k < n; k++) {
-        if (j->n >= (int)sizeof j->b) {
-            j->n = 0;                                      /* (too long: dropped) */
-            return 0;
-        }
-        j->b[j->n++] = b[k];
-        if (b[k] == 0xF7) {
-            int len = j->n;
-            j->n = 0;
-            return len;
-        }
-    }
-    return 0;
-}
 #endif
