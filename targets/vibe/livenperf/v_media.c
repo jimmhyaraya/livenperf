@@ -747,8 +747,8 @@ static int vm_js_feed(const uint8_t *p, uint32_t n)   /* 0 ok, -1 not this file 
             break;
         case '{':
         case '[':
-            if (d >= 8)
-                return -1;
+            if (d >= 7)
+                return -1;                         /* (Auditor 2: key[d + 1] stays in its 8; a backup goes 4 deep) */
             if (d == 0 && c != '{')
                 return -1;
             if (c == '[' && d == 1 && !strcmp(vm_js.key[1], "objects"))

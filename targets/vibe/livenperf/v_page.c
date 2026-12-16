@@ -376,7 +376,7 @@ static void vp_knobs(void)
     }
 }
 static const vs_key VP_K[6] = {{"GLO", 0, VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE>", 0, VA_PGN},
-                               {"STORE", "SONG", VA_STORE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
+                               {"STORE", "SOUND", VA_STORE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static void vp_keys(void)
 {
     int i, dirty = lnp_dirty();
@@ -402,8 +402,23 @@ static void vp_key(int i, int down)                /* (the control flow) F1-F6 o
     vs_down = down ? (int8_t)i : (int8_t)-1;
     if (a == VA_STORE && !vp_store())
         return;
-    if (a == VA_STORE) {                           /* STORE: SAVE held as long as the key (the song stored at 1 s) */
-        vq_put(VQ_BTN, B_SAVE, (int16_t)(down != 0), 0);
+    if (a == VA_STORE) {                           /* (QA VB-01, D-2, boceto) STORE / SOUND: the selected track's sound into
+                                                    * its place in the song, as SOUNDS' STORE (twice; stopped only) */
+        uint32_t t = song.sel, nn = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[t % 3u];
+        if (!down)
+            return;
+        if (lnp_cur == LNP_NONE || nn >= LNP_SNDS)
+            ui_message("NO SOUND PLACE");
+        else if (nn >= LNP_SND && is_drum(TSEL))
+            ui_message("NO DRUMS IN 8-16");
+        else if (lnp_armed(0xD6u, "STORE")) {
+            if (lnp_put_snd(nn, t) == 0) {
+                lnp_snd_stored(nn, t);
+                ui_message(nn >= LNP_SND ? "STORED AS ITS PRESET" : "SOUND STORED");
+            } else
+                ui_message("STORE FAILED");
+        }
+        ui.force = 1;
         return;
     }
     if (!down)

@@ -297,6 +297,8 @@ static void v_loop(void)
 
 /* ---- the four functions ---- */
 static void v_touch(const vibe_event *e);
+static uint8_t v_rs_g, v_rs_dn;                    /* (QA D-1) the page STAGE opened (its graph), RETURN held */
+static uint32_t v_rs_t;
 static uint8_t v_saved[sizeof nor];               /* the image as last written to the store (the draw flow's) */
 static void v_save_now(void)                       /* (only the control flow writes nor: read out of the lock is safe) */
 {
@@ -436,7 +438,7 @@ static void v_event(const vibe_event *e)
     if (e->type == VIBE_EV_BUTTON && (e->id == VB_MENU || e->id == VB_LEFT || e->id == VB_RIGHT)) {
         /* (Jim 2026-12-16, aliases where the device has them) MENU = GLO; < > = the pages, as B (not on STAGE, where B
          * is the tempo, nor MENU in SHOW, where GLO is the next song) */
-        if (e->down && e->id == VB_MENU && !lnp_show)
+        if (e->down && e->id == VB_MENU && !lnp_show && !lnp_ask)   /* (QA VB-03: NOT SAVED takes GLO as SAVE) */
             vq_put(VQ_TAP, B_GLO, 80, 0);
         else if (e->down && e->id != VB_MENU && !lnp_stage)
             vq_put(VQ_ENC, EN_SELECT, (int16_t)(e->id == VB_RIGHT ? 256 : -256), 0);
@@ -445,6 +447,20 @@ static void v_event(const vibe_event *e)
             vq_put(VQ_TAP, B_PLAY, 80, 0);
     } else if (e->type == VIBE_EV_BUTTON) {
         int8_t b = vb_label((uint32_t)e->id);
+        if (e->id == VB_RETURN && (v_rs_dn || (v_rs_g && e->down && cur_page()->graph == v_rs_g && !lnp_show))) {
+            /* (QA D-1) SOUNDS / GROOVES opened from STAGE: RETURN back to STAGE at once, as a sound's page (the core's
+             * one exception); held 3 s, the other mode as ever (at the release) */
+            if (e->down) {
+                v_rs_dn = 1, v_rs_t = fm1_ms;
+            } else {
+                v_rs_dn = 0;
+                if (fm1_ms - v_rs_t >= 3000u)
+                    vq_put(VQ_TAP, B_HOME, 3300, 0);
+                else
+                    lnp_stage = 1, v_rs_g = 0, ui.force = 1;
+            }
+            return;
+        }
         if (b >= 0)
             vq_put(VQ_BTN, (uint8_t)b, (int16_t)(e->down ? 1 : 0), 0);
     } else if (e->type == VIBE_EV_ENCODER) {
@@ -685,6 +701,22 @@ static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts t
 }
 static void v_held_rel(void)                      /* back in rehearsal: PUNCH / DROP let go */
 {
+    {                                             /* (QA D-1) which page STAGE opened: SOUNDS (F2) or GROOVES */
+        static uint8_t from;
+        uint32_t g = cur_page()->graph;
+        if (lnp_stage)
+            from = 1, v_rs_g = 0;
+        else if (from && (g == GR_LSND || g == GR_LGRV))
+            v_rs_g = (uint8_t)g, from = 0;
+        else if (g != v_rs_g)
+            v_rs_g = 0, from = 0;
+    }
+    static uint8_t was_show;
+    if (!lnp_show && was_show) {                      /* (QA VB-02) SHOW -> REH: the F keys' holds, and DROP, end */
+        vs_frel_all();
+        lnp_drop = 0;
+    }
+    was_show = lnp_show != 0;
     if (!lnp_show && v_held) {                        /* back in rehearsal: PUNCH / DROP let go */
         if (v_held >> B_FX & 1u)
             vq_put(VQ_BTN, B_FX, 0, 0);
