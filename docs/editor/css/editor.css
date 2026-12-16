@@ -74,6 +74,9 @@ table.ped { border-collapse: collapse; width: 100%; }
 table.ped td, table.ped th { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: left; }
 table.ped th { color: var(--label); font-size: 12px; font-weight: 600; }
 table.ped td.h { color: var(--dim); font-size: 13px; }
+/* (QA Web QW-D5) the Device tab's tables at 390 px: names on one line, the table scrolls sideways instead */
+.tablewrap.dev { overflow-x: auto; }
+.tablewrap.dev table.ped td:first-child, .tablewrap.dev table.ped th { white-space: nowrap; }
 .ped .code { display: flex; gap: 4px; }
 .ped .code input { width: 5em; }
 .gr { overflow-x: auto; }
