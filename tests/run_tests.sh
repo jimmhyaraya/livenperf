@@ -76,6 +76,36 @@ for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do
             "$OUT/lnp_ctl_e2e_test" "$OUT/lnp_ctl_peer"
     fi
 done
+# LIVEnPERF 2.0: one LIVEnPERF on every platform. The same songs, USER sounds, setlist and favourites made on each
+# (the FM-1, the SMK-37 Pro: its own firmware on the host, tests/smk_host_hw.h; the VIBE's capabilities), moved through the
+# editor's backup to each: they load and sound as that unit's own. Then the SMK's USER sounds past the FM-1's slots
+xp_ok=1
+for p in fm1: "smk:-DBOARD_SMK37=1" "vibe:-DLNP_AT=1 -DLNP_PADS=1 -DLNP_FADERS=1 -DLNP_GH_ALL=1 -DLNP_NO_BATT=1 -DLNP_BOARD_ID=2 -DLNP_VIEW=1"; do
+    n=${p%%:*}
+    san_build $CC -O1 -w ${p#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_xplat_$n" tests/lnp_xplat_test.c -lm || xp_ok=0
+done
+xplat() {
+    for n in fm1 smk vibe; do "$OUT/lnp_xplat_$n" make "$OUT/xp_$n.bk" "$OUT/xp_$n.fp" >/dev/null || return 1; done
+    for s in fm1 smk vibe; do
+        for d in fm1 smk vibe; do
+            "$OUT/lnp_xplat_$d" take "$OUT/xp_$s.bk" "$OUT/xp_$s-$d.fp" >/dev/null || { echo "lnp_xplat: $s -> $d"; return 1; }
+        done
+    done
+    for s in fm1 smk vibe; do
+        for d in fm1 smk vibe; do
+            cmp -s "$OUT/xp_$d-$d.fp" "$OUT/xp_$s-$d.fp" || { echo "lnp_xplat: $s -> $d not as $d's own"; diff "$OUT/xp_$d-$d.fp" "$OUT/xp_$s-$d.fp" | head; return 1; }
+        done
+    done
+    XP_HIGH=1 "$OUT/lnp_xplat_smk" make "$OUT/xp_h.bk" "$OUT/xp_h.fp" >/dev/null || return 1
+    sed '/^song 5/,$d; /^ sound /d' "$OUT/xp_h.fp" > "$OUT/xp_h.head"   # (the SMK plays velocity its own way: voice.c LNP_VEL_SMK)
+    for d in fm1 vibe; do
+        "$OUT/lnp_xplat_$d" take "$OUT/xp_h.bk" "$OUT/xp_h-$d.fp" | grep -v "left out\| ok$" && return 1
+        sed '/^song 5/,$d; /^ sound /d' "$OUT/xp_h-$d.fp" | cmp -s - "$OUT/xp_h.head" || { echo "lnp_xplat: the SMK's U601 on $d"; return 1; }
+        grep -q "^song 5 " "$OUT/xp_h-$d.fp" || { echo "lnp_xplat: song 5 on $d"; return 1; }
+    done
+    echo "lnp_xplat: ok (3 x 3 moves as each unit's own; the SMK's U601 on the FM-1 and the VIBE: all taken, plays as a USER sound gone)"
+}
+[ $xp_ok = 1 ] && run "LIVEnPERF 2.0: songs, USER sounds, the setlist and the favourites moved between the FM-1, the SMK-37 and the VIBE through the editor's backup" xplat
 for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1 -DLNP_GH_ALL=1"; do
     $CC -O1 -w $v -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_gloh_test" tests/lnp_gloh_test.c -lm
     run "LIVEnPERF 2.0: GLO's help in one table (lnp_glo_help): every page drawn as before, a knob's lines, the columns a port reads $v" "$OUT/lnp_gloh_test"

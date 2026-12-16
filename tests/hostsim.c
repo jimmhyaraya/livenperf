@@ -25,6 +25,9 @@
 static uint32_t host_slots[4u * 0x14000u / 4u];
 #define SMP_USER_XIP(k) ((const uint8_t *)host_slots + (k) * SMP_USER_SIZE)
 #endif
+#if BOARD_SMK37
+#include "smk_host_hw.h"                        /* (LIVEnPERF 2.0: the SMK's input HAL, its registers mapped to RAM) */
+#endif
 #define __attribute__(x)
 #ifndef LNP_GD_FM1
 #define LNP_GD_FM1 0                            /* (LIVEnPERF 1.2.3: no FM-1 GUIDE at the tests' power-ons; the emulator: 1) */
@@ -40,9 +43,11 @@ static uint32_t host_slots[4u * 0x14000u / 4u];
 #undef memset
 #undef memcpy
 #undef memcmp
+#if !BOARD_SMK37
 static struct { volatile uint32_t notes, buttons; } fm1_in;
 static volatile uint32_t fm1_remote_btn;           /* (2.7, fm1_input.h: the buttons held over MIDI) */
 static volatile uint32_t fm1_press_ms;             /* (LIVEnPERF 1.0.1, fm1_input.h: a button's press, its ms) */
+#endif
 static void fm1_irq_off(void) {}                 /* (the host: one thread) */
 static void fm1_irq_on(void) {}
 #include "../firmware/src/core.h"
@@ -55,10 +60,18 @@ static void fm1_irq_on(void) {}
 #include "../firmware/src/slicer.c"
 #include "../firmware/src/fx.c"
 static void fm1_delay_ms(uint32_t ms) { (void)ms; }
+#if BOARD_SMK37
+#include "../firmware/hal/smk_uart_tx.h"
+#include "../firmware/src/smk_midi_out.h"           /* (the SMK: TRS MIDI OUT, fed by usb.c) */
+#endif
 #include "../firmware/src/usb.c"
-#include "../firmware/src/midi_uart.c"                /* TRS MIDI IN: its parser (um_byte) feeds midi_in_q */
+#include "../firmware/src/midi_uart.c"                /* TRS MIDI IN: its parser (um_byte) feeds midi_in_q (the SMK has none: the host's tests only) */
 #if FELUCCA_ARRANGER
 #include "../firmware/src/arranger.c"
+#endif
+#if BOARD_SMK37
+#include "../firmware/src/smk_vel.h"
+#include "../firmware/src/smk_wheel.h"
 #endif
 #include "../firmware/src/lnp_vel.h"               /* (LIVEnPERF 1.1: GLO > VELO, read by seq.c) */
 #include "../firmware/src/seq.c"

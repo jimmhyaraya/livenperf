@@ -227,8 +227,10 @@ int main(void)
     memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind = LNP_SND_PART, bank[0].plc[0].engine = NENGINES;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: an engine there is not, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind = LNP_SND_PART, bank[0].plc[0].engine = 0;
-    bank[0].plc[0].ulo = (uint8_t)(UP_SLOTS + 1u), bank[0].plc[0].uhi = (uint8_t)((UP_SLOTS + 1u) >> 8);
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a USER slot past the last, rc 2");
+    bank[0].plc[0].ulo = (uint8_t)(UP_SLOTS_ANY + 1u), bank[0].plc[0].uhi = (uint8_t)((UP_SLOTS_ANY + 1u) >> 8);
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a USER slot past any board's last, rc 2");
+    /* (2.0) one past this unit's, in another board's (the SMK's 714 on the FM-1): taken, played as a USER sound
+     * gone (tests/lnp_xplat_test.c) */
     memcpy(bank, bank2, sizeof bank); bank[0].plc[0].level = 128;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: level 128, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].plc[0].pan = 64;

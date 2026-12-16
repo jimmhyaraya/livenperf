@@ -71,6 +71,10 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #endif
 #define UP_PER_BANK 42u          /* (LIVEnPERF 1.4: 24 before, 144 / 240; now 336 / 504) */
 #define UP_SLOTS (UP_NBANK * UP_PER_BANK)
+#define UP_SLOTS_ANY (17u * UP_PER_BANK)   /* (LIVEnPERF 2.0) the most of any board (the SMK's): a song or a favourite
+                                          * brought from it keeps its USER reference; one past this unit's is a USER
+                                          * sound gone (lnp_bk.c; tests/lnp_xplat_test.c) */
+_Static_assert(UP_SLOTS <= UP_SLOTS_ANY, "UP_SLOTS_ANY: the most USER slots of any board");
 #define NELEM(a) (sizeof(a) / sizeof((a)[0]))
 
 /* ------------------------------------------------------- parameters --- */
