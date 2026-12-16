@@ -10,8 +10,10 @@ static int vp_on(void)                             /* the native sound page inst
 {
     const page_t *pg = cur_page();
     return !lnp_stage && !(lnp_gd && !lnp_show) && !ui.home && !ui.menu && !LNP_PAGE(pg) && !is_drum(TSEL) &&
-           (pg->fam == FAM_EDIT || pg->fam == FAM_ENV || pg->fam == FAM_LFO) &&
-           (pg->graph == GR_NONE || pg->graph == GR_ADSR || pg->graph == GR_LFO) && pg->scope != SC_STEP &&
+           (pg->fam == FAM_EDIT || pg->fam == FAM_ENV || pg->fam == FAM_LFO || pg->fam == FAM_SCL || pg->fam == FAM_ARP ||
+            pg->fam == FAM_FX) &&
+           (pg->graph == GR_NONE || pg->graph == GR_ADSR || pg->graph == GR_LFO || pg->graph == GR_SCALE ||
+            pg->graph == GR_FX || pg->graph == GR_SLCR || pg->graph == GR_INS) && pg->scope != SC_STEP &&
            !lnp_pon_on() && !lnp_usub_on() && !lnp_lconf && !lnp_urn_on();
 }
 #define VP_MAXP 8u
@@ -58,6 +60,31 @@ static int vp_val(const page_t *pg, uint32_t c, char *lb, char *val, int32_t *ra
     return 1;
 }
 
+static const char *vp_famkey(void)                 /* the physical key that opens the family (UX Expert) */
+{
+    uint32_t f = cur_page()->fam;
+    return f == FAM_ENV ? "K2 ENV" : f == FAM_LFO ? "K3 LFO" : f == FAM_SCL ? "K1 SEL" : f == FAM_ARP ? "K4 ARP" :
+           f == FAM_FX ? "K5 FX" : ENGINES[TSEL->eng_req % NENGINES]->name;
+}
+static uint32_t vp_tab0(void)                      /* the first tab drawn: the current one fits in 400 px */
+{
+    uint32_t f, k, x;
+    for (f = 0; f < vp_cur; f++) {
+        for (k = f, x = 10; k <= vp_cur; k++)
+            x += (uint32_t)vg_text_width(vp_title(&PAGES[vp_idx[k]]), VG_BOLD) + 26u;
+        if (x <= 406u)
+            break;
+    }
+    return f;
+}
+static uint32_t vp_row0(void)                      /* the first summary row: the current one among the 6 shown */
+{
+    return vp_n <= 6u || vp_cur < 3u ? 0u : vp_cur + 3u > vp_n ? vp_n - 6u : vp_cur - 2u;
+}
+static int vp_store(void)                          /* STORE only when what is edited is the sound's (UX Expert) */
+{
+    return cur_page()->scope != SC_GLOBAL;
+}
 static void vp_head(void)
 {
     char b[24], nm[14];
@@ -79,7 +106,7 @@ static void vp_head(void)
     if (lnp_dirty() && !lnp_show)
         vg_rect(474 - (int)w - 46, 14, 6, 10, VS_RE);
     vg_rect(0, 37, 480, 1, VS_SEP);
-    for (k = 0, x = 10; k < vp_n; k++) {           /* the tabs */
+    for (k = vp_tab0(), x = 10; k < vp_n; k++) {   /* the tabs (from the first that lets the current show) */
         const char *t = vp_title(&PAGES[vp_idx[k]]);
         uint32_t tw = (uint32_t)vg_text_width(t, VG_BOLD) + 20u;
         if (x + tw > 400u)
@@ -90,8 +117,8 @@ static void vp_head(void)
             vg_frame((int)x, 42, (int)tw, 25, 1, VS_SEP), vg_text(t, (int)(x + tw / 2u), 46, VG_BOLD, VS_MID, VG_CENTER);
         x += tw + 6u;
     }
-    vg_text(cur_page()->fam == FAM_EDIT ? e->name : cur_page()->fam == FAM_ENV ? "K2 ENV" : "K3 LFO", 470, 46,
-            VG_SMALL, VS_MID, VG_RIGHT);
+    (void)e;
+    vg_text(vp_famkey(), 470, 46, VG_SMALL, VS_MID, VG_RIGHT);
     vg_rect(0, 68, 480, 1, VS_SEP);
 }
 static void vp_rows(void)                          /* every page of the family: its name, its four values */
@@ -99,9 +126,10 @@ static void vp_rows(void)                          /* every page of the family: 
     uint32_t k, c;
     char lb[8], val[12];
     int32_t r;
-    for (k = 0; k < vp_n && k < 6u; k++) {
+    uint32_t k0 = vp_row0();
+    for (k = k0; k < vp_n && k < k0 + 6u; k++) {
         const page_t *pg = &PAGES[vp_idx[k]];
-        int y = 74 + (int)k * 24, cur = k == vp_cur;
+        int y = 74 + (int)(k - k0) * 24, cur = k == vp_cur;
         if (cur)
             vg_frame(4, y - 2, 472, 24, 1, VS_AM), vg_rect(5, y - 1, 470, 22, 0x1A1206);
         vg_text(vp_title(pg), 12, y + 2, VG_SMALL, cur ? VS_HI : VS_DIM, VG_LEFT);
@@ -156,6 +184,20 @@ static void vp_lfo(void)                           /* the wave, its rate as cycl
     }
     vg_rect(20, 140, 440, 1, VS_SEP);
 }
+static void vp_scale(void)                         /* SEL: an octave, the scale's notes lit, the root white (graph_scale) */
+{
+    static const uint8_t BLACK[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};
+    static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    uint32_t i, mask = scale_mask(TSEL), root = (uint32_t)TSEL->p[P_ROOT] % 12u;
+    for (i = 0; i < 12u; i++) {
+        uint32_t deg = (i + 12u - root) % 12u, on = (mask >> deg) & 1u;
+        int x = 24 + (int)i * 36, y = BLACK[i] ? 82 : 132;
+        uint32_t c = on ? (deg == 0u ? 0xFFFFFF : VS_TCOL[song.sel & 3u]) : VS_SEP;
+        vg_rect(x, y, 30, 50, on ? vg_mix(0x000000, c, 0.25f) : 0x000000);
+        vg_frame(x, y, 30, 50, on ? 2 : 1, c);
+        vg_text(NN[i], x + 15, y + 16, VG_BOLD, on ? (deg == 0u ? 0xFFFFFF : VS_HI) : VS_DIM, VG_CENTER);
+    }
+}
 static void vp_knobs(void)
 {
     char lb[8], val[12];
@@ -184,7 +226,7 @@ static void vp_keys(void)
     vg_rect(0, 280, 480, 1, VS_SEP);
     for (i = 0; i < 6; i++) {
         int a = i * 80, on = vs_down == i, red = VP_K[i].act == VA_STORE && dirty;
-        if (!VP_K[i].cap)
+        if (!VP_K[i].cap || (VP_K[i].act == VA_STORE && !vp_store()))
             continue;                              /* (a place without an action: nothing drawn, UX Expert) */
         vg_rect(a + 2, 284, 76, 34, on ? (red ? VS_RE : VS_AM) : VS_BG2);
         if (!on)
@@ -201,6 +243,8 @@ static void vp_key(int i, int down)                /* (the control flow) F1-F6 o
 {
     uint32_t a = VP_K[i % 6].act;
     vs_down = down ? (int8_t)i : (int8_t)-1;
+    if (a == VA_STORE && !vp_store())
+        return;
     if (a == VA_STORE) {                           /* STORE: SAVE held as long as the key (the song stored at 1 s) */
         vq_put(VQ_BTN, B_SAVE, (int16_t)(down != 0), 0);
         return;
@@ -217,12 +261,17 @@ static void vp_key(int i, int down)                /* (the control flow) F1-F6 o
     else if (a == VA_GLO || a == VA_SAVE)
         vs_act(a);
 }
+static int vp_summary(void)                         /* the middle is the family's rows (no graph of its own) */
+{
+    uint32_t g = cur_page()->graph;
+    return g != GR_ADSR && g != GR_LFO && g != GR_SCALE;
+}
 static void vp_touch(int x, int y)                 /* a DOWN: a tab, or a row (EDIT's summary) */
 {
     uint32_t k, tx;
     vp_pages();
     if (y >= 40 && y < 68) {
-        for (k = 0, tx = 10; k < vp_n; k++) {
+        for (k = vp_tab0(), tx = 10; k < vp_n; k++) {
             uint32_t tw = (uint32_t)vg_text_width(vp_title(&PAGES[vp_idx[k]]), VG_BOLD) + 20u;
             if ((uint32_t)x >= tx && (uint32_t)x < tx + tw) {
                 vp_go(k);
@@ -230,8 +279,8 @@ static void vp_touch(int x, int y)                 /* a DOWN: a tab, or a row (E
             }
             tx += tw + 6u;
         }
-    } else if (y >= 72 && y < 216 && cur_page()->graph == GR_NONE) {
-        k = (uint32_t)(y - 72) / 24u;
+    } else if (y >= 72 && y < 216 && vp_summary()) {
+        k = vp_row0() + (uint32_t)(y - 72) / 24u;
         vp_go(k);
     }
 }
@@ -243,6 +292,8 @@ static void vp_draw(void)
         vp_env();
     else if (cur_page()->graph == GR_LFO)
         vp_lfo();
+    else if (cur_page()->graph == GR_SCALE)
+        vp_scale();
     else
         vp_rows();
     vp_knobs();
