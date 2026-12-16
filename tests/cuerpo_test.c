@@ -110,7 +110,7 @@ static double pitch_of(uint32_t a, uint32_t len, double fmin, double fmax)
     }
 }
 
-static const char *SRC_N[] = {"pluck", "strike", "bow"}, *BODY_N[] = {"string", "plate"};
+static const char *SRC_N[] = {"pluck", "strike", "bow", "blow", "buzz"}, *BODY_N[] = {"string", "plate", "tube", "box"};
 
 /* a phrase that shows a combination: single notes across the range, then a chord; BOW held longer */
 static void phrase(int bow, FILE *w)
@@ -142,6 +142,7 @@ int main(int argc, char **argv)
     const char *dir = argc > 1 ? argv[1] : 0;
     char path[512];
     double lv[CS_COUNT][CR_COUNT];
+    int32_t pkv[CS_COUNT][CR_COUNT];
     uint32_t pi, s, b;
     quiet = getenv("QUIET") != 0;
     if (dir) {                                       /* PHYS's nearest sounds, the same phrase, to compare by ear */
@@ -199,9 +200,10 @@ int main(int argc, char **argv)
             if (b == CR_PLATE)
                 trk[0].p[P_E2] = 64;                    /* (a metal plate: INIT's SIZE 0 is wood) */
             nbuf = 0;
-            phrase(s == CS_BOW, w);
+            phrase(CS_HELD(s), w);
             pk = peak();
             lv[s][b] = 20 * log10(rms(0, nbuf) / 32768.0 + 1e-12);
+            pkv[s][b] = pk;
             printf("cuerpo_test: %-6s x %-6s peak %5d (%5.1f dBFS), mean %5.1f dBFS\n", SRC_N[s], BODY_N[b], pk,
                    20 * log10(pk / 32768.0), lv[s][b]);
             CHECK(pk > 520 && pk < 32700, "%s x %s: peak %d out of -36 .. 0 dBFS", SRC_N[s], BODY_N[b], pk);
@@ -213,26 +215,41 @@ int main(int argc, char **argv)
             }
         }
     {
-        double lo = 1e9, hi = -1e9;
+        double lo = 1e9, hi = -1e9, plo = 1e9, phi = -1e9;   /* held: the mean; struck: the peak */
         for (s = 0; s < CS_COUNT; s++)
             for (b = 0; b < CR_COUNT; b++)
-                lo = lv[s][b] < lo ? lv[s][b] : lo, hi = lv[s][b] > hi ? lv[s][b] : hi;
-        CHECK(hi - lo <= 9.0, "the combinations' levels spread %.1f dB (over 9)", hi - lo);
+                if (CS_HELD(s))
+                    lo = lv[s][b] < lo ? lv[s][b] : lo, hi = lv[s][b] > hi ? lv[s][b] : hi;
+                else {
+                    double pd = 20 * log10(pkv[s][b] / 32768.0);
+                    plo = pd < plo ? pd : plo, phi = pd > phi ? pd : phi;
+                }
+        CHECK(phi - plo <= 6.0, "the struck combinations' peaks spread %.1f dB (over 6)", phi - plo);
+        CHECK(hi - lo <= 6.0, "the held combinations' levels spread %.1f dB (over 6)", hi - lo);
+        if (getenv("GAINS")) {                       /* (tuning) the gains that would bring each to -31 dBFS (QUIET) */
+            printf("cuerpo_test: gains for -31 dBFS:");
+            for (s = 0; s < CS_COUNT; s++)
+                for (b = 0; b < CR_COUNT; b++)
+                    printf(" %.0f", CB_GAIN[s][b] * pow(10, (-31 - lv[s][b]) / 20));
+            printf("\n");
+        }
+        (void)pkv;
     }
-    /* 2. pitch: a dry STRNG, SIZE 0, plucked and bowed */
-    for (s = 0; s < CS_COUNT; s++) {
+    /* 2. pitch: a dry STRNG (SIZE 0) by every source, a closed TUBE by the held ones */
+    for (uint32_t pb = 0; pb < 2u; pb++)
+    for (s = pb ? CS_BOW : 0u; s < CS_COUNT; s++) {
         static const uint8_t NN[] = {45, 57, 69};
         for (uint32_t k = 0; k < 3u; k++) {
             double f, want = 440.0 * pow(2, (NN[k] - 69) / 12.0), cents;
-            setup(ENGINES[ENGI_CUERPO]->npresets - 1u, (int)s, CR_STRING, 1);
+            setup(ENGINES[ENGI_CUERPO]->npresets - 1u, (int)s, pb ? CR_TUBE : CR_STRING, 1);
             trk[0].p[P_E2] = 0;
             nbuf = 0;
             trk_note_on(&trk[0], NN[k], 100);
             run(FS * 6 / 10, 0);
             f = pitch_of(FS * 3 / 10, 2048, want / 1.6, want * 1.6);
             cents = f > 0 ? 1200 * log2(f / want) : 9999;
-            printf("cuerpo_test: pitch %-6s string note %u: %.2f Hz (%+.1f cents)\n", SRC_N[s], NN[k], f, cents);
-            CHECK(fabs(cents) <= 10, "%s string note %u: %.2f Hz, %+.1f cents off", SRC_N[s], NN[k], f, cents);
+            printf("cuerpo_test: pitch %-6s %s note %u: %.2f Hz (%+.1f cents)\n", SRC_N[s], BODY_N[pb ? CR_TUBE : 0], NN[k], f, cents);
+            CHECK(fabs(cents) <= 10, "%s %s note %u: %.2f Hz, %+.1f cents off", SRC_N[s], BODY_N[pb ? CR_TUBE : 0], NN[k], f, cents);
             trk_note_off(&trk[0], NN[k]);
         }
     }
@@ -247,8 +264,8 @@ int main(int argc, char **argv)
             run(FS * 2, 0);
             a = rms(FS / 20, FS * 3 / 20), z = rms(FS * 15 / 10, FS * 16 / 10);
             printf("cuerpo_test: hold %-6s x %-6s: 0.1 s %.0f, 1.5 s %.0f\n", SRC_N[s], BODY_N[b], a, z);
-            if (s == CS_BOW)
-                CHECK(z >= a * 0.5 && a > 100, "BOW x %s does not hold (%.0f -> %.0f)", BODY_N[b], a, z);
+            if (CS_HELD(s))
+                CHECK(z >= a * 0.5 && a > 100, "%s x %s does not hold (%.0f -> %.0f)", SRC_N[s], BODY_N[b], a, z);
             else
                 CHECK(z < a * 0.7, "%s x %s does not die away (%.0f -> %.0f)", SRC_N[s], BODY_N[b], a, z);
         }
@@ -288,7 +305,7 @@ int main(int argc, char **argv)
         }
         setup(pi, -1, 0, 0);
         nbuf = 0;
-        phrase(pr->e[0] == CS_BOW, w);
+        phrase(CS_HELD(pr->e[0]), w);
         pk = peak();
         for (int rep = 0; rep < 2; rep++) {             /* each in a child, from the state at start (as regress.c) */
             int fd[2];
@@ -300,7 +317,7 @@ int main(int argc, char **argv)
             if (!c) {
                 setup(pi, -1, 0, 1);
                 nbuf = 0;
-                phrase(pr->e[0] == CS_BOW, 0);
+                phrase(CS_HELD(pr->e[0]), 0);
                 for (uint32_t i = 0; i < nbuf; i++)
                     h = (h ^ (uint32_t)buf[i]) * 1099511628211ull;
                 if (write(fd[1], &h, 8) != 8)
