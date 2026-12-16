@@ -700,10 +700,10 @@ void vibe_on_draw(uint16_t *fb)
         v_blit_scaled(fb), v_view = 0;
         v_column();
     }
-    V_MT_ENTER();                                /* (the ports' steps that touch the core: media, FOCUS' keys) */
 #if V_HAS_MEDIA
-    v_media_poll();                               /* (Port C) reads ahead / writes, never from the audio */
+    v_media_poll();                               /* (Port C) its own lock, only on the core's calls (the door, up_*) */
 #endif
+    V_MT_ENTER();                                /* (the ports' steps that touch the core: FOCUS' keys) */
 #if V_HAS_IO
     v_io_frame();                                 /* (Port B, v_io.c) FOCUS, rings, button lights: over every page */
 #endif
