@@ -224,8 +224,7 @@ int main(void)
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a place's kind with a spare bit, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].plc[LNP_SND].kind = LNP_SND_DRUM;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: drums in place 8, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind = LNP_SND_PART, bank[0].plc[0].engine = NENGINES;
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: an engine there is not, rc 2");
+    /* (an engine there is not: taken as PHYS since 2.0, below: REZO) */
     memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind = LNP_SND_PART, bank[0].plc[0].engine = 0;
     bank[0].plc[0].ulo = (uint8_t)(UP_SLOTS_ANY + 1u), bank[0].plc[0].uhi = (uint8_t)((UP_SLOTS_ANY + 1u) >> 8);
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a USER slot past any board's last, rc 2");
@@ -377,6 +376,41 @@ int main(void)
         lnp_show = 0;
     }
     CHECK(fl_erases + fl_progs == w, "B0, B1: nothing written");
+    {   /* (2.0, Port M7) a sample's CRC counted as its writes come: in order, out of order (counted at END), a bad one */
+        static uint8_t d[600], a[700], hdr[sizeof(smp_user_hdr_t)];
+        smp_user_hdr_t *h = (smp_user_hdr_t *)hdr;
+        static const uint32_t ord[3][3] = {{0, 1, 2}, {1, 0, 2}, {0, 1, 2}};
+        uint32_t r, j, i, n, k = 0, rcs[3];
+        for (i = 0; i < sizeof d; i++)
+            d[i] = (uint8_t)(i * 37u + 11u);
+        memset(hdr, 0, sizeof hdr);
+        h->magic = SMP_USER_MAGIC, h->version = 1, h->nz = 1, h->data_len = sizeof d;
+        memcpy(h->name, "CRC", 3);
+        h->zone[0].n = 2u * sizeof d, h->zone[0].le = 2u * sizeof d - 1u, h->zone[0].rate = 1u << 16;
+        h->zone[0].root16 = 960, h->zone[0].hi = 127;
+        for (r = 0; r < 3u; r++) {
+            a[0] = (uint8_t)k;
+            ed(ED_SMP_ERASE, a, 1);
+            ed(ED_SMP_BEGIN, a, 1);
+            for (j = 0; j < 3u; j++) {
+                uint32_t c = ord[r][j], o = SMP_USER_DATA + c * 256u, l = sizeof d - c * 256u > 256u ? 256u : sizeof d - c * 256u;
+                n = 0;
+                a[n++] = (uint8_t)k, a[n++] = o & 127u, a[n++] = (o >> 7) & 127u, a[n++] = (o >> 14) & 127u;
+                n += pack7(a + n, d + c * 256u, l);
+                ed(ED_SMP_WRITE, a, n);
+            }
+            h->crc = st_crc32(d, sizeof d) ^ (r == 2u ? 1u : 0u);
+            n = 0;
+            a[n++] = (uint8_t)k;
+            n += pack7(a + n, hdr, sizeof hdr);
+            ed(ED_SMP_END, a, n);
+            rcs[r] = rx_n >= 8 ? rx_last[6] : 99u;
+        }
+        CHECK(rcs[0] == 0u && rcs[1] == 0u && rcs[2] == 3u,
+              "M7: SMP_END rc 0 in order, 0 out of order, 3 with a bad CRC (%u %u %u)", rcs[0], rcs[1], rcs[2]);
+        a[0] = (uint8_t)k;
+        ed(ED_SMP_ERASE, a, 1);
+    }
 
     /* (QA D2) a song made in the editor: its sounds empty, its part on sounds 1 and 2 (as the web editor sends a new
      * song). Loaded, its tracks keep the sounds they had and are those sounds: nothing unsaved; a change marked, and
@@ -598,6 +632,48 @@ int main(void)
             CHECK(bk_put(id, (const uint8_t *)&ub1, sizeof ub1) == 0u && up_used(50) && trk[t].user == 51u,
                   "W-5: U51 sent after the song: the song plays it (%u)", trk[t].user);
         }
+    }
+
+    {   /* (2.0, coordinator 2026-12-16) a backup from a unit with REZO (26; LNP_CUERPO 0 here): its sounds PHYS, said */
+        static up_bank_t ub, got;
+        static lnp_csong_t sb[LNP_PER_BANK], sv[LNP_PER_BANK];
+        uint32_t id = LNP_BK_UB0 + 1u, k, i, sid = 0, si = 0, found = 0;
+        bk_list();
+        CHECK(bk_get(id, (uint8_t *)&ub, sizeof ub) == sizeof ub && ub.r[8].used, "REZO: USER bank 1 read (U51)");
+        memcpy(&got, &ub, sizeof got);
+        got.r[8].engine = ENGI_CUERPO;
+        ui.msg[0] = 0;
+        CHECK(bk_put(id, (const uint8_t *)&got, sizeof got) == 0u && up_used(50) && up_crec(50)->engine == ENGI_PHYS &&
+                  !memcmp(up_crec(50)->name, "BANK TEST", 9),
+              "REZO: a USER sound of REZO taken as PHYS, its name kept (engine %u)", up_crec(50)->engine);
+        CHECK(!strcmp(ui.msg, "REZO -> PHYS: 1"), "REZO: said (%s)", ui.msg);
+        CHECK(bk_put(id, (const uint8_t *)&ub, sizeof ub) == 0u && up_crec(50)->engine == ub.r[8].engine, "REZO: USER put back");
+        for (k = 0; k < LNP_BANKS && !found; k++) {
+            bk_list();
+            if (bk_get(LNP_BK_SET + 1u + k, (uint8_t *)sb, sizeof sb) != sizeof sb)
+                continue;
+            for (i = 0; i < LNP_PER_BANK * LNP_SNDS && !found; i++) {
+                const lnp_plc_t *q = &sb[i / LNP_SNDS].plc[i % LNP_SNDS];
+                if (sb[i / LNP_SNDS].used == LNP_USED && (q->kind & LNP_PL_KIND) == LNP_SND_PART && !q->ulo && !q->uhi)
+                    found = 1, sid = k, si = i;
+            }
+        }
+        CHECK(found, "REZO: a song with a factory sound");
+        memcpy(sv, sb, sizeof sv);
+        sb[si / LNP_SNDS].plc[si % LNP_SNDS].engine = ENGI_CUERPO, sb[si / LNP_SNDS].plc[si % LNP_SNDS].preset = 3;
+        sb[si / LNP_SNDS].plc[(si + 1u) % LNP_SNDS].kind = LNP_SND_PART;   /* (two: counted) */
+        sb[si / LNP_SNDS].plc[(si + 1u) % LNP_SNDS].engine = 40, sb[si / LNP_SNDS].plc[(si + 1u) % LNP_SNDS].ulo = 0;
+        sb[si / LNP_SNDS].plc[(si + 1u) % LNP_SNDS].uhi = 0;
+        ui.msg[0] = 0;
+        CHECK(bk_put(LNP_BK_SET + 1u + sid, (const uint8_t *)sb, sizeof sb) == 0u, "REZO: a song bank with REZO taken (rc 0)");
+        bk_list();
+        CHECK(bk_get(LNP_BK_SET + 1u + sid, (uint8_t *)sb, sizeof sb) == sizeof sb &&
+                  sb[si / LNP_SNDS].plc[si % LNP_SNDS].engine == ENGI_PHYS &&
+                  sb[si / LNP_SNDS].plc[si % LNP_SNDS].preset == eng_init_pi(ENGI_PHYS) &&
+                  sb[si / LNP_SNDS].plc[(si + 1u) % LNP_SNDS].engine == ENGI_PHYS,
+              "REZO: its sound stored as PHYS's INIT, an engine 40 too");
+        CHECK(!strcmp(ui.msg, "NEW ENGINE -> PHYS: 2") || !strcmp(ui.msg, "REZO -> PHYS: 2"), "REZO: said, 2 (%s)", ui.msg);
+        CHECK(bk_put(LNP_BK_SET + 1u + sid, (const uint8_t *)sv, sizeof sv) == 0u, "REZO: the song bank put back");
     }
 
     {   /* (1.4, Web Developer) TRACK_PUT 101: track 0's sound (TRACK_DUMP) onto track 1 in one message; the drum track, a
