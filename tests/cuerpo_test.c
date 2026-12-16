@@ -270,19 +270,26 @@ int main(int argc, char **argv)
                 CHECK(z < a * 0.7, "%s x %s does not die away (%.0f -> %.0f)", SRC_N[s], BODY_N[b], a, z);
         }
 #if LNP_AT
-    /* 3b. (the SMK) TOUCH 127: the pad's pressure alone holds the bow; without it the body rings out (-26 dB by 1.5 s:
-     * relative, as the preset's level trim moves it) */
-    for (int at = 0; at < 2; at++) {
+    /* 3b. (the SMK) TOUCH 127: a key with no pressure plays by its velocity (QA REZO-2); a pad holds the bow by its
+     * pressure, and once it pressed, letting go lets the body ring out (-20 dB by 1.5 s: relative, as the preset's
+     * level trim moves it) */
+    for (int at = 0; at < 3; at++) {                   /* 0 none, 1 held at 100, 2 at 100 for 0.3 s then let go */
         double a, z;
         setup(ENGINES[ENGI_CUERPO]->npresets - 1u, CS_BOW, CR_STRING, 1);
         trk[0].p[P_E3] = 60, trk[0].p[P_E6] = 127;
         perf_at[0] = at ? 100 : 0;
         nbuf = 0;
         trk_note_on(&trk[0], 57, 100);
-        run(FS * 2, 0);
+        run(FS * 4 / 10, 0);
+        if (at == 2)
+            perf_at[0] = 0;
+        run(FS * 16 / 10, 0);
         a = rms(FS * 3 / 10, FS * 4 / 10), z = rms(FS * 15 / 10, FS * 16 / 10);
-        printf("cuerpo_test: BOW, TOUCH 127, pad pressure %d: 0.3 s %.0f, 1.5 s %.0f\n", at ? 100 : 0, a, z);
-        CHECK(at ? z > 200 && z >= a * 0.5 : z < a * 0.05, "BOW with the pad's pressure %s", at ? "does not hold" : "sounds without it");
+        printf("cuerpo_test: BOW, TOUCH 127, pad pressure %s: 0.3 s %.0f, 1.5 s %.0f\n",
+               at == 0 ? "none" : at == 1 ? "100" : "100 then 0", a, z);
+        CHECK(at < 2 ? z > 200 && z >= a * 0.5 : z < a * 0.1, "BOW, TOUCH 127, %s",
+              at == 0 ? "a key with no pressure does not hold" : at == 1 ? "the pad's pressure does not hold" :
+                        "the pad let go does not ring out");
         perf_at[0] = 0;
         trk_note_off(&trk[0], 57);
     }

@@ -30,6 +30,6 @@ static const int8_t PRESET_TRIM[PT_ENGINES][PT_MAX] = {
     {/* 24.0 CUMBIA ACC */ -6, /* 24.1 MUSETTE */ -7, /* 24.2 MASTER ACC */ -8, /* 24.3 BANDONEON */ -4, /* 24.4 TANGO BAND */ -6, /* 24.5 BLUES HARP */ 1, /* 24.6 FOLK HARP */ -3, /* 24.7 CLARINET */ -5, /* 24.8 BASSOON */ 2, /* 24.9 SHAKE ACC */ -5, /* 24.10 REED ORGAN */ -19, /* 24.11 INIT */ -20},
     {/* 25.0 FILM BRASS */ 2, /* 25.1 BLADE PAD */ -6, /* 25.2 SWELL BRSS */ 16, /* 25.3 DARK STRNG */ 6, /* 25.4 SYNC HORNS */ 1, /* 25.5 HOLLOW PAD */ -12, /* 25.6 SOLO BRASS */ 12, /* 25.7 EPIC CHORD */ 16, /* 25.8 INIT */ -7},
 #if LNP_CUERPO
-    {/* 26.0 SHORT HARP */ 0, /* 26.1 PSALTERY */ 17, /* 26.2 BOWED STR */ 0, /* 26.3 AEOLIAN */ 7, /* 26.4 MARIMBA LO */ -11, /* 26.5 QUENA */ 9, /* 26.6 REED PIPE */ 4, /* 26.7 HARP BELL */ -10, /* 26.8 VIBES */ -7, /* 26.9 BELL */ 1, /* 26.10 WOOD BAR */ 23, /* 26.11 SAW BLADE */ 3, /* 26.12 GLASS HARM */ 0, /* 26.13 SLIT DRUM */ 8, /* 26.14 BOX BASS */ 14, /* 26.15 INIT */ 20},
+    {/* 26.0 SHORT HARP */ 0, /* 26.1 PSALTERY */ -6, /* 26.2 BOWED STR */ -26, /* 26.3 AEOLIAN */ -11, /* 26.4 MARIMBA LO */ -9, /* 26.5 QUENA */ 9, /* 26.6 REED PIPE */ 4, /* 26.7 HARP BELL */ 0, /* 26.8 VIBES */ -17, /* 26.9 BELL */ -7, /* 26.10 WOOD BAR */ 21, /* 26.11 SAW BLADE */ 3, /* 26.12 GLASS HARM */ 0, /* 26.13 SLIT DRUM */ 4, /* 26.14 BOX BASS */ 14, /* 26.15 INIT */ 23},
 #endif
 };

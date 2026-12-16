@@ -38,6 +38,7 @@ enum { CR_STRING, CR_PLATE, CR_TUBE, CR_BOX, CR_COUNT };
 typedef struct {
     uint8_t kind;                        /* what the union holds: 0 nothing yet, 1 the modes, 2 the string */
     uint8_t trig;
+    uint8_t atseen;                      /* a pad's pressure came since the note began (TOUCH weighs it only then) */
     uint16_t burst;                      /* PLUCK on the modes: samples of the burst left */
     int32_t e1, e2;                      /* the exciter's low-pass, Q24 */
     int32_t pr;                          /* BOW / BLOW / BUZZ: the pressure now, Q15 */
@@ -47,6 +48,7 @@ typedef struct {
     int64_t imp2;                        /* that impulse, Q24 */
     uint32_t key[4];                     /* what the cached coefficients below were made from (key[0] 0: none) */
     uint32_t cut;                        /* the exciter's low-pass: its frequency and coefficients, cached */
+    int32_t exb;                         /* the brightness they were made for (-1: none) */
     px_svf_t ex;
     union {
         struct {
@@ -108,7 +110,9 @@ static void cuerpo_note_on(track_t *t, voice_t *v)
         V->ph = 0;
     }
     V->sk = -1;
-    V->rng = (0x9E3779B9u ^ v->note * 0x7F4A7C15u ^ v->vel * 0x2545F491u) | 1u;   /* the same note, the same pluck */
+    V->rng = (0x9E3779B9u ^ v->note * 0x7F4A7C15u) | 1u;   /* the same note, the same pluck (not the velocity: its
+                                                         * noise would change with it, the level by +-3..7 dB, QA REZO-4) */
+    V->atseen = 0;
     V->trig = 1;                                        /* a retrigger excites the ringing body again (the held
                                                          * sources keep the pressure they have) */
 }
@@ -194,6 +198,9 @@ static __attribute__((noinline)) uint32_t cuerpo_modes(px_mode_t *M, int32_t (*s
         q = 256u + ((mf * q8) >> 32);                   /* Q8 */
         if (qcap && q > qcap)
             q = qcap;
+        if (q > 3000u * 256u)                           /* (QA) Q 3000 at most: a bell at full BRIT and no DAMP rang
+                                                         * on for minutes (Q ~15000), into the next note on its voice */
+            q = 3000u * 256u;
         px_svf_coef(&c, (uint32_t)mf, (uint32_t)q);
         if (!i)
             *q1 = (uint32_t)q;                          /* the lowest mode's Q (Q8) */
@@ -213,6 +220,15 @@ static __attribute__((noinline)) uint32_t cuerpo_modes(px_mode_t *M, int32_t (*s
         for (a = 0; a < i; a++)
             if (M[a].a < (top >> 8) && M[a].a > -(top >> 8))
                 M[a].a = 0;
+        if (body == CR_STRING && top > 0 && top < (1 << 26)) {   /* (QA REZO-3) the string bowed near its end (POS
+                                                         * low) every mode small: the loudest brought to the middle's
+                                                         * fundamental (1 / 4 at most: +12 dB) */
+            uint32_t sc = (uint32_t)(((uint64_t)1 << 34) / (uint32_t)top);   /* Q8 */
+            if (sc > 4096u)
+                sc = 4096u;
+            for (a = 0; a < i; a++)
+                M[a].a = (int32_t)(((int64_t)M[a].a * sc) >> 8);
+        }
     }
     return i;
 }
@@ -244,14 +260,20 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             at = ti < NTRK ? perf_at[ti] * 258 : 0;
         }
 #endif
-        tgt = (tgt * (127 - touch) + at * touch) / 127;
+        if (at)
+            V->atseen = 1;
+        if (V->atseen)                                  /* (QA REZO-2) a key with no pressure (the FM-1's, the SMK's
+                                                         * keys) plays by its velocity at any TOUCH; a pad's, once it
+                                                         * presses, by its pressure, so letting go fades the note */
+            tgt = (tgt * (127 - touch) + at * touch) / 127;
         if (v->stage >= 3u)                             /* the key let go: the bow / the breath lifts, it rings on */
             tgt = 0;
         V->pr += (tgt - V->pr) >> (tgt > V->pr ? 4 : 3);   /* ~25 ms up, ~12 ms down */
     }
     {                                                   /* the coefficients: again only when what makes them moves */
         uint32_t qc = !kar && held && V->pr > 600 ? CB_QHELD[body] : 0u;
-        uint32_t k0 = f0 | 1u, k1 = (uint32_t)brit, k2 = (uint32_t)damp,
+        uint32_t k0 = f0 | 1u, k1 = (uint32_t)brit >> 11, k2 = (uint32_t)damp,   /* (the modes' Q in 32 steps of
+                                                         * BRIT: an LFO on the filter remakes them only at a step) */
                  k3 = src | body << 3 | (uint32_t)p[P_E2] << 5 | (uint32_t)p[P_E5] << 12 | (qc >> 8) << 19;
         if (V->key[0] != k0 || V->key[1] != k1 || V->key[2] != k2 || V->key[3] != k3) {
             V->key[0] = k0;
@@ -259,8 +281,13 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             V->key[2] = k2;
             V->key[3] = k3;
             if (!kar)
-                V->u.m.nm = cuerpo_modes(V->u.m.c, V->u.m.s, f0, body, p[P_E2], brit, damp, p[P_E5], qc, &V->u.m.q1);
-            /* the exciter's low-pass: f0 2^(-1 .. +6 octaves) by the brightness (held: +1 .. +6) */
+                V->u.m.nm = cuerpo_modes(V->u.m.c, V->u.m.s, f0, body, p[P_E2], (int32_t)(k1 << 11), damp, p[P_E5],
+                                         qc, &V->u.m.q1);
+            V->exb = -1;
+        }
+        if (V->exb != brit) {                           /* the exciter's low-pass: f0 2^(-1 .. +6 octaves) by the
+                                                         * brightness (held: +1 .. +6); two divisions */
+            V->exb = brit;
             oct = held ? 65536 + px_m(brit, 327680, 16) : -65536 + px_m(brit, 458752, 16);
             {
                 uint64_t fr = ((uint64_t)(f0 > 0x40000000u ? 0x40000000u : f0) * px_exp2(oct)) >> 16;
@@ -300,8 +327,19 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                 uint32_t per = f0 ? (uint32_t)(0xFFFFFFFFu / f0) : 512u;
                 V->burst = (uint16_t)(per < 8u ? 8u : per > 2048u ? 2048u : per);
             }
-        } else if (src == CS_STRIKE) {                  /* an impulse, its area kept as the low-pass narrows */
-            imp = (int64_t)(172938225691027040ull / cut);   /* 2.4 / cut, Q24 (PHYS's strike x 16) */
+        } else if (src == CS_STRIKE) {                  /* an impulse */
+            {                                           /* (QA REZO-1) the same area at any brightness: 2.4 / the
+                                                         * low-pass at BRIT 64 (f0 2^2.5), Q24 (PHYS's strike x 16).
+                                                         * Was 2.4 / cut: the same peak, so a darker strike (or a
+                                                         * softer one, with TOUCH) put in far more of the note */
+                uint64_t fr = ((uint64_t)(f0 > 0x40000000u ? 0x40000000u : f0) * 370728u) >> 16;
+                uint32_t cref = fr > 2000000000u ? 2000000000u : fr < 65536u ? 65536u : (uint32_t)fr;
+                imp = (int64_t)(172938225691027040ull / cref);
+                if (!kar)                               /* (QA) the modes 4x quieter inside (out 4x louder, below):
+                                                         * eight keys on three voices, each struck again while it
+                                                         * rings, reached the modes' clamps */
+                    imp >>= 2;
+            }
             if (kar && p[P_E5]) {                       /* the string: minus itself POS / 2 periods later (a comb) */
                 uint32_t per = f0 ? (uint32_t)(0xFFFFFFFFu / f0) : 512u;
                 V->sk = (int32_t)((per * (uint32_t)p[P_E5]) >> 8);
@@ -353,15 +391,17 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             if (V->click < 64)
                 V->click = 0;
         }
+        in >>= 2;                                       /* Q22 through the low-pass: a bright strike's peak (its area
+                                                         * now kept, QA REZO-1) up to ~11x the old, with headroom */
         tt = (int32_t)((ex.gh * (in - px_m(ex.rpg, e1, 28) - e2)) >> 30);   /* the low-pass (phys_dsp.c's exciter) */
         bp = e1 + tt;
         e1 = bp + tt;
         tt = px_m(ex.g, bp, 28);
         bp = e2 + tt;
         e2 = bp + tt;
-        x[i] = kar ? bp >> 4 : bp >> 2;                 /* the string takes Q20, the modes run in Q22 */
+        x[i] = kar ? bp >> 2 : bp;                      /* the string takes Q20, the modes run in Q22 */
     }
-    if (!held && !V->burst && !V->click && V->sk < 0 && e1 > -256 && e1 < 256 && e2 > -256 && e2 < 256)
+    if (!held && !V->burst && !V->click && V->sk < 0 && e1 > -64 && e1 < 64 && e2 > -64 && e2 < 64)
         e1 = e2 = 0;                                    /* rung out */
     V->e1 = px_clamp(e1, -(1 << 30), 1 << 30);
     V->e2 = px_clamp(e2, -(1 << 30), 1 << 30);
@@ -380,6 +420,7 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         for (i = 0; i < n; i++)
             y[i] += d[i];
     } else {
+        const uint32_t osh = src == CS_STRIKE ? 28u : 30u;   /* STRKE: its impulse a quarter (above) */
         for (i = 0; i < n; i++)                         /* AIR's click straight out */
             y[i] = d[i];
         for (k = 0; k < nm; k++) {                      /* the modes, band-pass (phys_dsp.c px_modal_run), one at a
@@ -396,7 +437,7 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                 s1 = vv + tt;
                 tt = px_m(c.g, vv, 28);
                 s2 += tt + tt;
-                y[i] += px_m(c.a, vv, 30);              /* Q20 */
+                y[i] += px_m(c.a, vv, osh);             /* Q20 */
             }
             V->u.m.s[k][0] = s1;
             V->u.m.s[k][1] = s2;
