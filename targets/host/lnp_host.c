@@ -471,8 +471,8 @@ EXPORT uint32_t web_sysex(uint32_t len)
     if (b - a > sizeof sx_frames[0])
         return 0;
     sx_fr = sx_fw;
-    memcpy(sx_frames[sx_fw & 1u], web_sx_in + a, b - a);
-    sx_frame_len[sx_fw & 1u] = b - a;
+    memcpy(sx_frames[sx_fw & (SXF - 1u)], web_sx_in + a, b - a);
+    sx_frame_len[sx_fw & (SXF - 1u)] = b - a;
     sx_fw++;
     web_sx_service();
     sx_fr = sx_fw;                                       /* (a frame that is not the editor's: dropped) */
