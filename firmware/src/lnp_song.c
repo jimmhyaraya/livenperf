@@ -584,6 +584,23 @@ UI_SMALL static void lnp_w_sane(lnp_song_t *w)
         }
     }
 }
+/* (2.0, coordinator on QA QW-V20-E7: 1.x's LINK is the places' LAYER) a LAYER made on the unit (SONG's LAYER page,
+ * lnp_layer_set): the loaded song's partners, saved by themselves with SONG's values (lnp_put_hdr) or by a SAVE
+ * (lnp_capture); mutual, both places sounds */
+static uint8_t lnp_lay_k, lnp_lay_new[LNP_SNDS];  /* song + 1 (0: none waiting), each place's partner (1 + place) */
+UI_SMALL static void lnp_lay_apply(lnp_song_t *s, uint32_t k)
+{
+    uint32_t n, l;
+    if (lnp_lay_k != k + 1u)
+        return;
+    for (n = 0; n < LNP_SNDS; n++) {
+        l = lnp_lay_new[n];
+        s->layer[n] = (uint8_t)(l && l - 1u < LNP_SNDS && l - 1u != n && lnp_lay_new[l - 1u] == n + 1u &&
+                                        s->snd[n].kind == LNP_SND_PART && s->snd[l - 1u].kind == LNP_SND_PART
+                                    ? l
+                                    : 0u);
+    }
+}
 static uint8_t lnp_sck[LNP_SC], lnp_scu[LNP_SC], lnp_sct;   /* song + 1 (0: none), its last use */
 UI_SMALL static void lnp_sc_gone(void) { memset(lnp_sck, 0, sizeof lnp_sck); }
 UI_SMALL static const lnp_song_t *lnp_song(uint32_t k)

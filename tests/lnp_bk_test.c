@@ -558,6 +558,36 @@ int main(void)
             lnp_load_now(2);
             frames(3);
         }
+        {   /* (2.0, coordinator on QA QW-V20-E7) SONG's LAYER page: KNOB 2 a sound played with the chosen one, heard at
+             * once, saved by itself with SONG's values; OFF undoes both */
+            lnp_c5song_t *c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2, keep = *c5;
+            uint32_t p0, p1, l0, lk, u0, u1, s0, s1;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+            ui_400ms();
+            p0 = lnp_place_of(0), p1 = lnp_place_of(1);
+            lnp_play_place(p0);
+            lnp_knob_layer(1, 1);
+            l0 = lnp_place_layer(p0), lk = lnp_link;
+            u0 = (uint32_t)lnp_unsaved();
+            s0 = lnp_put_hdr(2) == 0 && (c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2)->pl[p0].layer == p1 + 1u && c5->pl[p1].layer == p0 + 1u && !lnp_lay_k;
+            u1 = (uint32_t)lnp_unsaved();
+            CHECK(p1 < LNP_SNDS && l0 == p1 && lnp_place == p0 && lk == (1u << lnp_place_trk(p0) | 1u << lnp_place_trk(p1)) &&
+                      u0 && s0 && !u1,
+                  "E7: LAYER %u with %u (%u), both on the keys (%u), unsaved %u, saved by itself %u, then %u", p0 + 1u,
+                  p1 + 1u, l0, lk, u0, s0, u1);
+            lnp_knob_layer(1, -1);
+            s1 = lnp_place_layer(p0) == LNP_NONE && !lnp_link && lnp_put_hdr(2) == 0 && !(c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2)->pl[p0].layer && !c5->pl[p1].layer;
+            CHECK(s1 && !lnp_unsaved(), "E7: LAYER OFF: undone both ways, saved (%u %u %u %u)", lnp_place_layer(p0), lnp_link, c5->pl[p0].layer, (uint32_t)lnp_unsaved());
+            lnp_knob_layer(0, 1);
+            CHECK(lnp_place == p1, "E7: KNOB 1 chooses the sound (%u)", lnp_place);
+            c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2;
+            *c5 = keep;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+        }
     }
 
     /* STATS (96) and STATS_CLR (97, lnp_stats.c): version 1, LNP_ST_N values of 5 x 7 bits; read only */

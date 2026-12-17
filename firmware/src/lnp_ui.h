@@ -215,6 +215,8 @@ static int lnp_trk_rings(uint32_t t);
 static int lnp_on_tracks_draw(void);                /* (2.0) MIX: a row per sound + DRUMS (lnp_play.c) */
 static int lnp_mix_knob(uint32_t slot, int32_t steps);
 static uint32_t lnp_place_layer(uint32_t place);
+static void lnp_knob_layer(uint32_t slot, int32_t steps);   /* (2.0, E7) SONG's LAYER page (lnp_play.c) */
+static void lnp_graph_layer(void);
 static void lnp_ring_stop(void);
 static int lnp_drums_muted(void);
 static void lnp_drums_mute(int on);

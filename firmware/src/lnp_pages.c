@@ -64,7 +64,10 @@ UI_SMALL static int lnp_put_hdr(uint32_t k)
     s->swing = song.g[G_SWING];
     if (lnp_nm_for == k)
         lnp_nm_to(s);
+    lnp_lay_apply(s, k);                                 /* (2.0, E7: a LAYER made on the unit) */
     rc = lnp_wput(k);
+    if (!rc && lnp_lay_k == k + 1u)
+        lnp_lay_k = 0;
     if (!rc && same)
         lnp_load_crc = lnp_cap_crc();                    /* (the header saved: the rest as loaded) */
     return rc;
@@ -999,6 +1002,10 @@ UI_SMALL static void lnp_graph(uint32_t g)
         cv_text(14, 48, &FONT_S, g == GR_LSND ? "FOR ITS SOUNDS" : "FOR ITS PARTS", C_DIM);
         return;
     }
+    if (g == GR_LSCNL && !lnp_parts_on) {            /* (2.0, E7) LAYER */
+        lnp_graph_layer();
+        return;
+    }
     if (LNP_SCNPG(g) && g != GR_LSCNN) {
         lnp_graph_scn(g);
         return;
@@ -1233,6 +1240,18 @@ UI_SMALL static void lnp_cols_scn(uint32_t g)
             draw_column(t + 1u, AL[t], !ex ? "--" : a ? N_AMODE[(a - 1u) % NELEM(N_AMODE)] : "SND", "",
                         ex ? VAL(t + 1u) : C_DIM, -1, ICON_AUTO);
         }
+        return;
+    }
+    if (g == GR_LSCNL && !lnp_parts_on) {            /* (2.0, E7) LAYER: the chosen sound, the one played with it */
+        uint32_t l = lnp_place_layer(lnp_place);
+        if (lnp_place < LNP_SNDS)
+            fmt_int(val, (int32_t)lnp_place + 1);
+        draw_column(0, "SOUND", lnp_place < LNP_SNDS ? val : "--", "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
+        if (l < LNP_SNDS)
+            fmt_int(val, (int32_t)l + 1);
+        draw_column(1, "LAYER", l < LNP_SNDS ? val : "OFF", "", lnp_place < LNP_SNDS ? VAL(1u) : C_DIM, -1, ICON_AUTO);
+        draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
+        draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
         return;
     }
     if (g == GR_LSCNL) {                             /* 6.4: LINK 1..3 */
@@ -3026,6 +3045,10 @@ UI_SMALL static void lnp_knob_scn(uint32_t g, uint32_t slot, int32_t steps)
     if (!lnp_parts_on && g == GR_LSCN2 && slot == 2u && lnp_scn_count()) {   /* (1.1, Jim) the song's COLOR */
         lnp_scn[0].col = (uint8_t)((lnp_scn[0].col & 0x80u) | (1u + (lnp_scn_col(0) + 8u + (uint32_t)(steps % 8)) % 8u));
         lnp_set_touch();
+        return;
+    }
+    if (!lnp_parts_on && g == GR_LSCNL) {            /* (2.0, coordinator on QA QW-V20-E7: LINK is LAYER, by sound) */
+        lnp_knob_layer(slot, steps);
         return;
     }
     if (!lnp_parts_on && (slot == 0u || (g == GR_LSCN2 && slot >= 2u)))

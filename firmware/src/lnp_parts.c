@@ -685,7 +685,6 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
         memset(s->name, 0, sizeof s->name);
         s->name[0] = ' ';
     }
-    (void)k;
     s->used = LNP_USED;
     s->ver = LNP_VER5;
     s->np = P_COUNT;
@@ -695,6 +694,7 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
     s->rsv0[0] = (uint8_t)lnp_entm, s->rsv0[1] = (uint8_t)(lnp_entm >> 8);   /* (1.1: ENTRY) */
     s->bpm = song.g[G_BPM];
     s->swing = song.g[G_SWING];
+    lnp_lay_apply(s, k);                                 /* (2.0, E7: a LAYER made on the unit) */
     lnp_smp_cap = 1;
     for (i = 0; i < NPART; i++)                          /* each track into the sound it came from (phase 3: the */
         if (lnp_tsnd[i] < LNP_SNDS) {                    /* others, and the silent tracks, stay as stored) */
