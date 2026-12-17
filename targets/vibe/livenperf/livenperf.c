@@ -803,9 +803,28 @@ static void v_column(void)
     }
 }
 
+/* (QA VB-36) GLO > DEVICE SETUP, ERASE ALL: the core erases the flash and asks a reset (the FM-1 restarts, the
+ * emulator's page reloads). Here: the erased image stored at once, the host asked to start the firmware afresh, and
+ * till then the old RAM frozen (no step, no event, no later store write puts the old song back) */
+static uint8_t v_restart;
+static void v_loop_step(void)
+{
+    if (v_restart)
+        return;
+    v_loop();
+    if (web_rebooted()) {
+        v_restart = 1;
+        memcpy(v_saved, nor, sizeof nor);
+        vibe_store_write("flash.bin", v_saved, (int)sizeof v_saved);
+        vibe_request(VIBE_REQ_RESTART);
+        vibe_log("LIVEnPERF: erased, restart asked");
+    }
+}
 static void v_on_event(const vibe_event *e);
 void vibe_on_event(const vibe_event *e)          /* (lnp_mt.h: the core's MAIN side, one step under the lock) */
 {
+    if (v_restart)
+        return;
     if (e->type == VIBE_EV_SAVE && !v_mt_depth) {  /* (Auditor 2 M7) 1 MiB compared, copied and written: out of the lock */
         v_save_now();
         return;
@@ -825,7 +844,7 @@ static void v_on_event(const vibe_event *e)
         return;
 #endif
     v_event(e);
-    v_loop();
+    v_loop_step();
 }
 
 static void v_pads_leds(void)                     /* (2.0) the pads' colours (lnp_pads.c) onto the VIBE's grid, when changed */
@@ -853,8 +872,15 @@ void vibe_on_draw(uint16_t *fb)
 {
     uint32_t w;
     V_MT_ENTER();                                /* (lnp_mt.h) the FM-1's main loop: one step under the lock */
-    v_loop();
+    v_loop_step();
     V_MT_LEAVE();
+    if (v_restart) {                              /* (QA VB-36) till the host starts it afresh */
+        vg_clear(V_BG);
+        vg_text("ERASED", 240, 120, VG_BOLD, 0xFFFFFF, VG_CENTER);
+        vg_text("RESTARTING...", 240, 150, VG_BOLD, 0xFFB54A, VG_CENTER);
+        vg_text("(IF IT STAYS HERE: LOAD LIVENPERF AGAIN)", 240, 180, VG_SMALL, 0x9AA0AA, VG_CENTER);
+        return;
+    }
     if (!web_booted || web_boot_ms) {             /* the firmware's own logo time (930 ms): the VIBE start screen */
         memcpy(fb, V_SPLASH, sizeof V_SPLASH);
         return;
