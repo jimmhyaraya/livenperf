@@ -544,11 +544,11 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
             hh = lnp_bw(hh);
         cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, hh)) / 2, LNP_SY_FOOT + 2, &FONT_S, hh, C_DIM);
     }
-    lnp_foot_msg(lnp_show ? LNP_SY_DOTS - 2 : LNP_SY_FOOT);   /* a message (SHOW LOCK, NEXT ..) over the last line; Show:
-                                                          * over the beat, PCH DRP LAT always seen (UX) */
+    lnp_foot_msg(LNP_SY_DOTS - 2);                       /* a message (SHOW LOCK, NEXT ..) over the beat or the tip (UX:
+                                                          * one place in both modes; PCH DRP LAT, the hint always seen) */
     if (ring) {                                          /* HOME held: the 3 s to the other mode, a bar */
-        cv_rect(0, LNP_SY_FOOT - 4, 240, 4, C_DIM);
-        cv_rect(0, LNP_SY_FOOT - 4, (int32_t)(ring * 240u / 1000u), 4, lnp_show ? C_AMB : RGB(255, 60, 60));
+        cv_rect(0, LNP_SY_KNOB - 3, 240, 3, C_DIM);   /* (Auditor M2: between the beat and the knobs, not on their bars) */
+        cv_rect(0, LNP_SY_KNOB - 3, (int32_t)(ring * 240u / 1000u), 3, lnp_show ? C_AMB : RGB(255, 60, 60));
     }
 }
 UI_SMALL static void lnp_stage_draw(void)
@@ -586,7 +586,7 @@ UI_SMALL static void lnp_stage_draw(void)
     int32_t at = lnp_at(lnp_cur, lnp_spos);
     if (!ui.force && sig == lnp_stage_sig) {             /* (1.2.1, Jim: the dots after PLAY's light, by a whole screen's
                                                          * transfer) only the beat moved: its strip alone, at once */
-        if (bt != lnp_stage_bt && !tip && !lnp_ask && !(lnp_show && (lnp_show_list || ui.msg_t))) {   /* (Auditor M1: not over the
+        if (bt != lnp_stage_bt && !tip && !lnp_ask && !ui.msg_t && !(lnp_show && lnp_show_list)) {   /* (Auditor M1: not over the
                                                           * Show list's rows) */
             cv_begin(240, 16, C_BLACK);
             lnp_stage_dots(0);

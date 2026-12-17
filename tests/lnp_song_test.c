@@ -3476,6 +3476,7 @@ int main(void)
             static uint16_t a[240 * 240], c[240 * 240];
             uint32_t t0 = lnp_tips, st0 = lnp_stage, b0;
             lnp_tips = 0, lnp_stage = 1, lnp_bg = 1, lnp_tapu = 4, lnp_bar_e = 8;
+            ui.msg_t = 0;                                /* (2.0, UX: a message goes over the beat's row: none here) */
             ui.force = 1;
             lnp_stage_draw();
             memcpy(c, screen, sizeof c);
