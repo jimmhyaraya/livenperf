@@ -108,10 +108,10 @@ if [ -z "$H144" ]; then
     log "INFO sin base 1.4.4 (NO144=1, sin la etiqueta v1.4.4 o no compila): la parte 2 no medida"
 else
     run today_144 "$H144" today "$OUT/o144"
-    noplace "$OUT/o144/fm1.nfp" "$OUT/v4/144.nfp"
+    nosongs "$OUT/o144/fm1.nfp" "$OUT/v4/144.nfp"
     # 1.4.4's flash powered on with 2.0 (FM-1: the flash image is the FM-1's)
     run v4boot_fm1 "$OUT/datos_fm1" v4boot "$OUT/o144/fm1.img" "$OUT/v4"
-    noplace "$OUT/v4/fm1_v4read.nfp" "$OUT/v4/boot_read.nfp"
+    nosongs "$OUT/v4/fm1_v4read.nfp" "$OUT/v4/boot_read.nfp"
     same "V4_PLAYS_AS_144_BOOT (la flash de 1.4.4 en 2.0: cada canción suena como en 1.4.4)" "$OUT/v4/144.nfp" "$OUT/v4/boot_read.nfp"
     # (saved as v5: the same, but the song without drums: the record's default drums, contract 6)
     nosongs "$OUT/o144/fm1.nfp" "$OUT/v4/144_nodr.nfp"
@@ -121,7 +121,7 @@ else
     for b in fm1 smk; do
         mkdir -p "$OUT/v4/$b"
         run v4take_$b "$OUT/datos_$b" v4take "$OUT/o144/fm1.bk" "$OUT/v4/$b"
-        noplace "$OUT/v4/$b/${b}_v4read.nfp" "$OUT/v4/$b/read.nfp"
+        nosongs "$OUT/v4/$b/${b}_v4read.nfp" "$OUT/v4/$b/read.nfp"
         same "V4_PLAYS_AS_144_BK_$b (respaldo 1.4.4 en 2.0)" "$OUT/v4/144.nfp" "$OUT/v4/$b/read.nfp"
         run v4down_bk_$b "$H144" take "$OUT/v4/$b/${b}_v4take.bk" "$OUT/v4/$b/down.fp" "$OUT/v4/$b/down.nfp"
         same "BACKUP_20V4->144_$b (respaldo 2.0 sin guardar nada: 1.4.4 lo toma igual)" "$OUT/o144/fm1.fp" "$OUT/v4/$b/down.fp"
