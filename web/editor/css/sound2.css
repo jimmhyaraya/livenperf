@@ -227,7 +227,7 @@ table.snd:not(.cards) td.r { white-space: nowrap; }
 .sedhead .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
 .sedid { flex-wrap: wrap; align-items: center; gap: 0 12px; }
 .sedhead .chips select.chipsel, .chips select.chipsel { font: 16px/1.1 LNP, ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0; height: 28px; padding: 0 22px 0 12px; border-radius: 999px; border: 1px solid #ffb54a; background-color: #0a0806; color: #ffb54a; color-scheme: dark; max-width: 190px; cursor: pointer; }
-.chips select.chipsel.pre { border-color: #33291d; color: #ffe2b0; }
+.chips select.chipsel.pre { border-color: #33291d; color: #ffe2b0; max-width: none; }
 .chips select.chipsel.on { border-color: #6FC2C9; color: #6FC2C9; }
 .chips select.chipsel:focus-visible { outline: 2px solid #ffb54a; outline-offset: 2px; }
 .sedhead .chip.trans { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; height: 28px; border-color: #33291d; color: #ffe2b0; }
@@ -378,9 +378,10 @@ body.editing .sed .sedstrip { margin-bottom: 0; }
   body.editing .sed > .sedhead .sedid { flex: 1 1 auto; flex-wrap: nowrap; gap: 8px; min-width: 0; }
   body.editing .sed > .sedhead .sedid .crumb { flex: 0 0 auto; font-size: 0; margin: 0; }
   body.editing .sed > .sedhead .sedid .crumb .backbtn { font-size: 16px; }
-  body.editing .sed > .sedhead input.sedname { flex: 0 1 auto; width: 10.5ch; }
+  body.editing .sed > .sedhead input.sedname { flex: 0 1 auto; width: 13ch; }
   body.editing .sed > .sedhead .chips { flex-wrap: nowrap; flex: 0 1 auto; min-width: 0; }
   body.editing .sed > .sedhead .chips select.chipsel { max-width: 130px; }
+  body.editing .sed > .sedhead .chips select.chipsel.pre { max-width: none; }
   body.editing .sed > .sedhead .chips select.chipsel.eng { max-width: 160px; }
   body.editing .sed > .sedhead .chip.cat { display: none; }
   body.editing .sed > .sedhead .sedact { flex-wrap: nowrap; flex: 0 0 auto; margin-left: auto; }

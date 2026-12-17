@@ -3046,7 +3046,7 @@ function soundsTab() {
       h("div", { class: "sc1" }, typeof lab === "string" ? h("span", { class: "klab" + (none ? " empty" : ""), title: u ? "" : T("tipKindFixed") }, lab) : h("span", { class: "klab" + (none ? " empty" : "") }, lab), starBtn("s:" + k)),
       h("b", { class: "scn" + nolnp(x.name), title: x.name }, x.name),
       h("div", { class: "sc3" },
-        h("div", { class: "sco" }, x.eng, h("span", { class: "nolnp" }, " · "), (u ? T("origUserT2", { u: uLabel(x.user) }) : T("origFac"))),
+        h("div", { class: "sco" }, x.eng, h("span", { class: "nolnp" }, " · "), (u ? uLabel(x.user) : T("origFac"))),
         dev && st.info ? h("button", { class: "hear rnd", disabled: busy, title: T("tipPickHear"), "aria-label": hearing ? T("cardStop") : T("cardHear"), onclick: () => (hearing ? sq(async () => { await placeStop(); render(); }) : libHear("snd", k, sbGet(x))) }, hearing ? "\u25A0" : "\u25B6") : null),
       g.length ? h("div", { class: "scin" + nolnp(T("inSongN", { n: 2 })), title: T("uUsedTip") + " " + g.map((y) => y.label).join(", ") }, T(g.length === 1 ? "inSong1" : "inSongN", { n: g.length })) : null); };
   // Community: its own block, after the table (the server's search, pages of 40)

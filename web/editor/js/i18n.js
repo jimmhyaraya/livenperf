@@ -47,7 +47,7 @@ export const STR = {
   es: {
     title: "Editor LIVEnPERF", tagline: "Arma tu set en vivo en el computador y envíalo al FM-1.",
     connect: "Conectar FM-1", emu: "Emulador", demo: "Demo", disconnect: "Desconectar",
-    read: "Leer del FM-1", send: "Enviar al FM-1", sendN: "Enviar {n} cambio(s)", fillNeedsDrums: "FILL toca en la batería: primero enciende la batería.", delPartQ: "¿Borrar la parte {n}?",
+    read: "Leer", send: "Enviar", sendN: "Enviar {n} cambio(s)", fillNeedsDrums: "FILL toca en la batería: primero enciende la batería.", delPartQ: "¿Borrar la parte {n}?",
     pedDup: "mismo código que otra acción", pedDupMsg: "{c} está en dos acciones: solo una va a actuar. Dale a cada acción su propio código.", saveFile: "Guardar archivo", openFile: "Abrir archivo",
     notConnected: "Sin conexión", connectedTo: "Conectado: {name}", fromFile: "Desde un archivo", demoNote: "Demo: un FM-1 simulado con un set de ejemplo. Nada sale de esta página.",
     noMidi: "Este navegador no tiene Web MIDI y no puede hablar con el FM-1. Usa Chrome o Edge en un computador, o Chrome en Android. Safari, iPhone y iPad no lo tienen. Igual puedes probar la Demo y trabajar con archivos.",
@@ -468,9 +468,9 @@ Object.assign(STR.en, {
   tipMvSave: "Save what you took in a file, to send it to someone or to move it later.", tipMvDiscard: "Forget what you took.",
 });
 Object.assign(STR.es, {
-  saveFile: "Guardar set en archivo", openFile: "Abrir archivo de set",
-  rsSetOnly: "Este archivo tiene solo el set y las canciones (hecho con Guardar set en archivo).",
-  headHelp: "Leer / Enviar: traer aquí las canciones y el setlist del equipo, y escribir tus cambios en él. Guardar / Abrir archivo de set: guardar las canciones y el setlist en un archivo en este computador (no es un respaldo completo: ese está en la pestaña Respaldo).",
+  saveFile: "Guardar archivo", openFile: "Abrir archivo",
+  rsSetOnly: "Este archivo tiene solo el set y las canciones (hecho con Guardar archivo).",
+  headHelp: "Leer / Enviar: traer aquí las canciones y el setlist del equipo, y escribir tus cambios en él. Guardar / Abrir archivo: guardar las canciones y el setlist en un archivo en este computador (no es un respaldo completo: ese está en la pestaña Respaldo).",
   tipConnect: "Conecta el equipo por USB (Chrome o Edge) y luego aprieta Leer para ver aquí sus canciones y su setlist.",
   tipEmu: "Abre el emulador de LIVEnPERF en otra pestaña y se conecta a él: prueba el editor sin equipo.",
   tipDemo: "Carga canciones de ejemplo sin equipo, solo para mirar. No se envía nada.",
@@ -478,7 +478,7 @@ Object.assign(STR.es, {
   tipRead: "Trae al editor las canciones, partes y setlist del equipo. Los cambios aún no enviados se reemplazan.",
   tipSend: "Escribe tus cambios (canciones, partes, setlist, pedalera) en el equipo. Solo se envía lo que cambió.",
   tipSave: "Guarda las canciones, partes y setlist que ves aquí en un archivo .json en este computador, para seguir después o compartirlos. No lleva sonidos, samples ni ajustes: para todo, usa Respaldo.",
-  tipOpen: "Abre en el editor un archivo de set (.json) hecho con Guardar set en archivo, o un respaldo. Nada llega al equipo hasta que aprietes Enviar.",
+  tipOpen: "Abre en el editor un archivo de set (.json) hecho con Guardar archivo, o un respaldo. Nada llega al equipo hasta que aprietes Enviar.",
   tipLang: "Cambiar a español / switch to English",
   tipTabSet: "Tus canciones, el orden en que las tocas (setlist) y los sonidos y partes de cada una.",
   tipTabPedals: "Qué hace cada pedal y cada control MIDI, y los canales MIDI.",
