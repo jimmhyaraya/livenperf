@@ -41,6 +41,7 @@ function shot(name) {
 }
 
 step(3.0);                                               // the boot, the splash
+tap(VB.HOME);                                            // (the first start's quick start: any control closes it)
 ok(view() === 1, `STAGE after the boot (view ${view()})`);
 ok(frameBox() === null, 'no FOCUS frame at the start');
 ok(ringOf(VE.K1) && ringOf(VE.K1).bip, 'STAGE: FILTER says where it stands, from the middle');

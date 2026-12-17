@@ -300,6 +300,19 @@ static void v_touch(const vibe_event *e);
 static int vn_on(void), vr_on(void);              /* (v_sounds.c, v_drum.c) */
 static uint8_t v_rs_g, v_rs_dn;                    /* (QA D-1) the page STAGE opened (its graph), RETURN held */
 static uint32_t v_rs_t;
+static uint8_t v_prt;                              /* (QA VB-20/35) RETURN pressed in SHOW's PICK: PICK closed at once, the
+                                                    * core never sees it (its tap would open the SETLIST); 3 s = the mode */
+static uint32_t v_prt_t;
+static uint32_t v_home_held(void)                  /* the 3 s bar: the core's HOME, or that RETURN */
+{
+    uint32_t r = lnp_home_held(), t;
+    if (v_prt == 1u) {
+        t = (fm1_ms - v_prt_t) / 3u;
+        if (t > r)
+            r = t > 1000u ? 1000u : t;
+    }
+    return r;
+}
 static uint8_t v_saved[sizeof nor];               /* the image as last written to the store (the draw flow's) */
 static void v_save_now(void)                       /* (only the control flow writes nor: read out of the lock is safe) */
 {
@@ -372,6 +385,7 @@ static void v_par_sync(void)                       /* the panel's own changes go
     }
 }
 
+static volatile int v_help;                        /* HOME (the VIBE's): what every control does; 2: the first start's quick start */
 void vibe_on_init(float sample_rate)
 {
     int n;
@@ -379,7 +393,7 @@ void vibe_on_init(float sample_rate)
     v_step = (float)FS / v_sr;
     n = vibe_store_read("flash.bin", nor, (int)sizeof nor);
     if (n != (int)sizeof nor)
-        web_nor_erase();                          /* a first start: an empty flash (the unit's GUIDE / MY ATUN) */
+        web_nor_erase(), v_help = 2;              /* a first start: an empty flash (MY ATUN), and the quick start */
     memcpy(v_saved, nor, sizeof nor);
     web_boot();
     v_flash_writes = web_flash_writes_count();
@@ -391,16 +405,35 @@ void vibe_on_init(float sample_rate)
     vibe_log("LIVEnPERF VIBE started");
 }
 
-static volatile int v_help;                        /* HOME (the VIBE's): what every control does */
+#define V_HSW_SET(i) (v_help_sw[((unsigned)(i) >> 5) & 3u] |= 1u << ((unsigned)(i) & 31u))
+static uint32_t v_help_sw[4];                       /* (VB-08) the buttons whose release the help swallows */
 static const char *const V_HELP[] = {
-    "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "LEVELS (PRESETS) / PAGES (SELECT) / ALGORITHM",
+    "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "LEVELS / PAGES / TRACK",
     "K1-K6", "SEL ENV LFO ARP FX SEQ", "BACK", "HOME (held 3 s: SHOW / REH)",
-    "DATA PUSH", "SAVE (held: store the song)", "ENTER held", "FOCUS: DATA walks, ENTER presses", "PLAY  STOP  REC  OCT", "PLAY  STOP  REC(TAP)  OCT", "F1-F6", "the row on screen",
-    "TOUCH", "rows, tabs, a track; the pick: up a level; SAVE's value: SAVE"};
+    "ENTER / DATA PUSH", "SAVE: go in (DATA held: store the song)", "ENTER held", "FOCUS: DATA walks, ENTER presses", "PLAY  STOP  REC  OCT", "PLAY  STOP  REC(TAP)  OCT", "F1-F6", "the row on screen",
+    "TOUCH", "rows, tabs, tracks; pick: up; SAVE value: SAVE"};   /* (QA TRANSVERSAL-13: fits its row) */
+/* (Jim 2026-12-16, in REAPER: "which one is ENTER?") the first start's one screen: the way down, up and around. Any
+ * control closes it (that press does nothing else); the HOME help above has it all again */
+static const char *const V_QUICK[] = {
+    "ENTER (SAVE)", "go in, one level down", "BACK", "go up (held 3 s: SHOW / REH)",
+    "A", "levels: STAGE, SETLIST, SONG, SOUNDS", "B", "pages of this level",
+    "DATA", "track (held: store the song)", "K1-K6", "SEL ENV LFO ARP FX SEQ: the sound's pages",
+    "PLAY", "the song plays", "F1-F6 / TOUCH", "the row on screen, rows and tabs",
+    "HOME", "every control, any time", "", "ANY BUTTON OR KNOB: START"};
 static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
 static int vu_event(const vibe_event *e);          /* (Port A, v_user.c) */
 static void v_event(const vibe_event *e)
 {
+    if (v_help == 2 && e->type == VIBE_EV_SYSEX)
+        v_help = 0;                               /* (a controller or the editor speaks: its own guide; the event goes on) */
+    if (v_help == 2 && (e->type == VIBE_EV_BUTTON || e->type == VIBE_EV_ENCODER || e->type == VIBE_EV_TOUCH ||
+                        e->type == VIBE_EV_STAGE || e->type == VIBE_EV_AREA || e->type == VIBE_EV_PAD)) {
+        if (e->type == VIBE_EV_BUTTON && e->down)    /* (the quick start: a press closes it, its release is swallowed) */
+            v_help = 0, V_HSW_SET(e->id);
+        else if (e->type != VIBE_EV_BUTTON && (e->type != VIBE_EV_TOUCH || e->down))
+            v_help = 0;
+        return;
+    }
     if (e->type == VIBE_EV_BUTTON && e->id == VB_HOME) {
         if (e->down)
             v_help = !v_help;
@@ -408,6 +441,19 @@ static void v_event(const vibe_event *e)
     }
     if (v_help && e->type == VIBE_EV_BUTTON && e->down && e->id == VB_RETURN) {
         v_help = 0;
+        V_HSW_SET(VB_RETURN);
+        return;
+    }
+    /* (QA VB-08) the help covers the screen: the controls under it do nothing (the keys and MIDI still play). A
+     * button pressed while it shows has its release swallowed too, one pressed before it gets its release */
+    if (e->type == VIBE_EV_BUTTON && !e->down && (v_help_sw[(e->id >> 5) & 3u] >> (e->id & 31u) & 1u)) {
+        v_help_sw[(e->id >> 5) & 3u] &= ~(1u << (e->id & 31u));
+        return;
+    }
+    if (v_help && (e->type == VIBE_EV_BUTTON || e->type == VIBE_EV_ENCODER || e->type == VIBE_EV_TOUCH ||
+                   e->type == VIBE_EV_STAGE || e->type == VIBE_EV_AREA || e->type == VIBE_EV_PAD)) {
+        if (e->type == VIBE_EV_BUTTON && e->down)
+            V_HSW_SET(e->id);
         return;
     }
 #if V_UI_FLOW
@@ -706,6 +752,8 @@ static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts t
 }
 static void v_held_rel(void)                      /* back in rehearsal: PUNCH / DROP let go */
 {
+    if (v_prt == 1u && fm1_ms - v_prt_t >= 3000u)     /* (QA VB-35) RETURN held 3 s from PICK: back to REH */
+        v_prt = 2, lnp_home_mode();
     if (v_rs_dn == 1u && fm1_ms - v_rs_t >= 3000u) {   /* (QA VB-33) RETURN held 3 s there: the other mode at 3 s */
         v_rs_dn = 2, v_rs_g = 0;
         lnp_home_mode();
@@ -755,9 +803,28 @@ static void v_column(void)
     }
 }
 
+/* (QA VB-36) GLO > DEVICE SETUP, ERASE ALL: the core erases the flash and asks a reset (the FM-1 restarts, the
+ * emulator's page reloads). Here: the erased image stored at once, the host asked to start the firmware afresh, and
+ * till then the old RAM frozen (no step, no event, no later store write puts the old song back) */
+static uint8_t v_restart;
+static void v_loop_step(void)
+{
+    if (v_restart)
+        return;
+    v_loop();
+    if (web_rebooted()) {
+        v_restart = 1;
+        memcpy(v_saved, nor, sizeof nor);
+        vibe_store_write("flash.bin", v_saved, (int)sizeof v_saved);
+        vibe_request(VIBE_REQ_RESTART);
+        vibe_log("LIVEnPERF: erased, restart asked");
+    }
+}
 static void v_on_event(const vibe_event *e);
 void vibe_on_event(const vibe_event *e)          /* (lnp_mt.h: the core's MAIN side, one step under the lock) */
 {
+    if (v_restart)
+        return;
     if (e->type == VIBE_EV_SAVE && !v_mt_depth) {  /* (Auditor 2 M7) 1 MiB compared, copied and written: out of the lock */
         v_save_now();
         return;
@@ -777,7 +844,7 @@ static void v_on_event(const vibe_event *e)
         return;
 #endif
     v_event(e);
-    v_loop();
+    v_loop_step();
 }
 
 static void v_pads_leds(void)                     /* (2.0) the pads' colours (lnp_pads.c) onto the VIBE's grid, when changed */
@@ -805,22 +872,62 @@ void vibe_on_draw(uint16_t *fb)
 {
     uint32_t w;
     V_MT_ENTER();                                /* (lnp_mt.h) the FM-1's main loop: one step under the lock */
-    v_loop();
+    v_loop_step();
     V_MT_LEAVE();
+    if (v_restart) {                              /* (QA VB-36) till the host starts it afresh */
+        vg_clear(V_BG);
+        vg_text("ERASED", 240, 120, VG_BOLD, 0xFFFFFF, VG_CENTER);
+        vg_text("RESTARTING...", 240, 150, VG_BOLD, 0xFFB54A, VG_CENTER);
+        vg_text("(IF IT STAYS HERE: LOAD LIVENPERF AGAIN)", 240, 180, VG_SMALL, 0x9AA0AA, VG_CENTER);
+        return;
+    }
     if (!web_booted || web_boot_ms) {             /* the firmware's own logo time (930 ms): the VIBE start screen */
         memcpy(fb, V_SPLASH, sizeof V_SPLASH);
         return;
     }
     vg_clear(V_BG);
     if (v_help) {
-        vg_controls("LIVEnPERF", V_HELP, (int)(sizeof V_HELP / sizeof V_HELP[0] / 2));
+        if (v_help == 2)
+            vg_controls("LIVEnPERF QUICK START", V_QUICK, (int)(sizeof V_QUICK / sizeof V_QUICK[0] / 2));
+        else
+            vg_controls("LIVEnPERF", V_HELP, (int)(sizeof V_HELP / sizeof V_HELP[0] / 2));
         return;
     }
     V_MT_ENTER();
     v_snap();                                     /* (QA L3) */
     v_held_rel();
+    {   /* (QA VB-12) a question armed (SAVE AGAIN: ...) is dropped when the screen changes: its second SAVE would do
+         * something else there. (Core's 1.4.3 does it in the core; this is the same rule, harmless twice) */
+        static uint32_t where;
+        static uint8_t was;                       /* (QA VB-12 re-test: a knob disarms it, its words stay: they go too) */
+        uint32_t w = ui.page | (uint32_t)(lnp_stage != 0) << 8 | (uint32_t)(lnp_show != 0) << 9 |
+                     (uint32_t)(lnp_spk != 0) << 10 | (uint32_t)(ui.home != 0) << 11 | (uint32_t)(ui.menu != 0) << 12;
+        if (w != where) {
+            if (ui.arm) {
+                ui.arm = 0, ui.arm_t = 0;
+                if (ui.msg_t)
+                    ui.msg_t = 0, ui.force = 1;
+            }
+            where = w;
+        }
+        if (was && !ui.arm && ui.msg_t && !memcmp(ui.msg, LNP_AGAIN, str_len(LNP_AGAIN)))
+            ui.msg_t = 0, ui.force = 1;
+        was = ui.arm;
+    }
     v_pads_leds();
     vs_labels();
+    if (ui.msg_t) {                               /* (QA VB-23) the core's words for the FM-1's keys, the VIBE's */
+        static const char *const FROM[] = {"HOLD 3 S: SHOW", "HOLD SAVE TO SAVE", "DRUM SOUND: SELECT DR",
+                                           "SELECT T1, T2 OR T3"};
+        static const char *const TO[] = {"HOLD BACK 3 S: SHOW", "HOLD DATA TO SAVE", "DRUM SOUND: DATA TO DR",
+                                         "DATA: T1, T2 OR T3"};
+        uint32_t i, n = str_len(ui.msg);
+        if (n > 13u && !memcmp(ui.msg, "BATT ", 5) && str_eq(ui.msg + n - 13u, " HOLD 3S:SHOW"))
+            str_cpy(ui.msg, TO[0], sizeof ui.msg), ui.force = 1;   /* (no battery on a VIBE) */
+        for (i = 0; i < NELEM(FROM); i++)
+            if (str_eq(ui.msg, FROM[i]))
+                str_cpy(ui.msg, TO[i], sizeof ui.msg), ui.force = 1;
+    }
     if (ui.msg_t && !vs_msg_ok())                 /* (UX Expert) no FM-1 tip or hint: they name its buttons, not the VIBE's */
         ui.msg_t = 0, ui.force = 1;
     /* (M5, CI TSan) the native pages draw UNDER the lock: they read the core (song, parts, seq) while the audio writes

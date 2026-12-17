@@ -3286,8 +3286,7 @@ static void vm_files_key(int i)                    /* F1-F6 (v_glo.c vg_key hand
     if (i < 0 || i > 5)
         return;
     if (k[i].act == VA_GLO) {
-        vm_files_open(0);
-        vs_act(VA_GLO);
+        vg_exit();                                 /* (QA VB-09/VB-10: out of GLO, FILES closed) */
     } else if (vx_scr == VX_TASKS) {
         vg_key(i);                                 /* (<PAGE PAGE> INDEX: GLO's) */
     } else if (vx_scr == VX_SAMPLE && i == 1 && k[i].cap) {   /* HEAR: on / off */

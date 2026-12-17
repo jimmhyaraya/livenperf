@@ -13,6 +13,14 @@ const ANY_IDS = idsOf(SONG_LAY[2]);     // (every id either layout may have)
 const eq = (a, b) => a && b && a.length === b.length && a.every((x, i) => x === b[i]);
 
 // what the editor shows of an object (its decoded fields), to tell a change the person could see from one they could not
+// bit by bit: where mine differs from old (the person's change) mine, else theirs (the device's now); no old: theirs
+function merge3(old, mine, theirs) {
+  if (!theirs) return mine;
+  if (!old || !mine || old.length !== theirs.length || mine.length !== theirs.length) return theirs;
+  const out = Uint8Array.from(theirs);
+  for (let i = 0; i < out.length; i++) { const m = old[i] ^ mine[i]; if (m) out[i] = (theirs[i] & ~m) | (mine[i] & m); }
+  return out;
+}
 function shown(id, d, L) {
   const strip = (o) => JSON.stringify(o, (k, v) => (k === "raw" || k === "len" || k === "rsv" ? undefined : v));
   if (id === PATS) return d ? d.join(",") : "";
@@ -130,8 +138,17 @@ export class Store {
         catch (e) { if (e.key === "stale") e.key = "staleSend"; throw e; }   // (QA: it changed while sending, not reading)
         if (shown(id, d, this.lay) !== shown(id, this.devRaw.get(id) || null, this.lay)) continue;
         if (id === PATS) { this.devRaw.set(id, d); this.devCrc.set(id, it.crc); quiet.push(id); continue; }   // (the same bytes)
-        if (id === LNP.OBJ_SETLIST) { const so = decodeSetobj(d); this.setobj.raw = so.raw; this.setobj.set.rsv = so.set.rsv; }
-        else decodeBank(d, id - LNP.OBJ_SONG0, this.lay).forEach((x) => { this.songs[x.slot].raw = x.raw; });
+        // (QA Web QW-D1) a 3-way merge, bit by bit: what the person changed since the read (mine vs. as read) stays theirs,
+        // the rest is the device's now. Before, the device's raw replaced it all, and what lives only in raw (the Device
+        // tab's TAP, PUNCH, TIPS, KNOBS, < >, MODE, PADS, the remote's map) was lost, "Sent" all the same
+        const was = this.devRaw.get(id) || null;
+        if (id === LNP.OBJ_SETLIST) {
+          const so = decodeSetobj(d), old = was ? decodeSetobj(was).raw : null;
+          this.setobj.raw = merge3(old, this.setobj.raw, so.raw); this.setobj.set.rsv = so.set.rsv;
+        } else {
+          const olds = was ? decodeBank(was, id - LNP.OBJ_SONG0, this.lay) : [];
+          decodeBank(d, id - LNP.OBJ_SONG0, this.lay).forEach((x, j) => { const s = this.songs[x.slot]; s.raw = merge3(olds[j] && olds[j].raw, s.raw, x.raw); });
+        }
         this.devRaw.set(id, d); this.devCrc.set(id, it.crc); quiet.push(id);
         // (QA: the base follows the device, or its marks would count as a change of the person's)
         this.base.set(id, id === LNP.OBJ_SETLIST ? encodeSetobj(decodeSetobj(d)) : encodeBank(decodeBank(d, id - LNP.OBJ_SONG0, this.lay), this.lay));

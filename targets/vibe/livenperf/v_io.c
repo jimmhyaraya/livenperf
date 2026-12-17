@@ -102,6 +102,10 @@ int v_io_event(const vibe_event *e)                /* (livenperf.c, first in vib
             if (r != VF_NO)
                 return 1;
         }
+        if (vg_index && vg_on()) {                 /* (QA GDS-8) GLO's INDEX: ENTER opens the page, as DATA */
+            vg_open(vg_isel);
+            return 1;
+        }
         {                                          /* ENTER tapped: what ENTER is (vb_label, SAVE), once */
             int8_t b = vb_label(VB_ENTER);
             if (b >= 0)

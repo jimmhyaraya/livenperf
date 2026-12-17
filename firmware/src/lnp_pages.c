@@ -1028,7 +1028,12 @@ UI_SMALL static void lnp_graph(uint32_t g)
     case GR_LMIDI: lnp_graph_midi(); break;
     case GR_LPLAY:                                       /* (v0.3; 2.0: their lines in lnp_glo_help) */
     case GR_LSETUP:                                      /* (1.0: no menu behind it) KNOB 4's actions */
-    case GR_LSET2: lnp_glo_draw(g); break;               /* (1.0, Jim 2026-12-09) what the menu had that matters */
+    case GR_LSET2:                                       /* (1.0, Jim 2026-12-09) what the menu had that matters */
+        lnp_glo_draw(g);
+        if (g == GR_LSETUP && lnp_fac_hold)              /* (1.4.3: SAVE held for ERASE ALL, the 3 s as Show's bar) */
+            cv_rect(0, H_GRAPH - 6, (int32_t)((lnp_fac_hold < 3000u ? lnp_fac_hold : 3000u) * 240u / 3000u), 4,
+                    RGB(255, 60, 60));
+        break;
     case GR_LVEL: lnp_graph_vel(); break;               /* (1.1, Jim) GLO > VELO */
     case GR_LPED: lnp_graph_ped(); break;
     case GR_LRMT: lnp_graph_rmt(); break;
@@ -1463,6 +1468,11 @@ UI_SMALL static void lnp_columns(uint32_t g)
 }
 
 /* one detent arms a GO, a second one within ~1.5 s acts (as SAVE > USER) */
+/* (1.4.3, QA navigation NV-01, A1-A3, decided by the coordinator) a question armed: where (lnp_arm_where) and on what
+ * row (lnp_arm_row) it was asked; anything else and it is gone (lnp_arm_poll), its timeout too (lnp_on_arm_out) */
+static uint32_t lnp_arm_where(void);
+static uint32_t lnp_arm_row(void);
+static void lnp_arm_obj(char *b);
 UI_SMALL static int lnp_armed(uint32_t id, const char *what)
 {
     if (song.playing && id >= 0xD0u && ((0xCDCu >> (id - 0xD0u)) & 1u)) {   /* (robustness 2: ERASE, SAVE, SAVE NAME,
@@ -1473,13 +1483,41 @@ UI_SMALL static int lnp_armed(uint32_t id, const char *what)
         return 0;
     }
     if (ui.arm != id) {
+        char m[48], o[12];
+        uint32_t n;
         ui.arm = (uint8_t)id;
         ui.arm_t = UI_ARM_T;
-        ui_say(LNP_AGAIN, what);
+        lnp_arm_obj(o);                                  /* (A3: the question names what it does it to) */
+        str_cpy(m, LNP_AGAIN, sizeof m);
+        n = str_len(m);
+        str_cpy(m + n, what, sizeof m - n);
+        if (o[0])
+            n = str_len(m), str_cpy(m + n, " ", sizeof m - n), n++, str_cpy(m + n, o, sizeof m - n);
+        ui_say(str_len(m) < sizeof ui.msg || memcmp(m, "SAVE ", 5) ? m : m + 5, "");   /* (too long: "AGAIN: ERASE ..."
+                                                         * without SAVE; Auditor N2: only where it starts so) */
+        lnp_arm_at = lnp_arm_where(), lnp_arm_ob = lnp_arm_row();
         return 0;
     }
     ui.arm = 0;
     return 1;
+}
+/* (1.4.3, QA QW-E2 / E3) a question armed and the page left (HOME, another page, the same one entered again): not
+ * armed any more, its message gone with it; KNOB 4 on the page's first action (lnp_acts) */
+UI_SMALL static void lnp_disarm(void)
+{
+    if (ui.arm)
+        ui.arm = 0, ui.arm_t = 0, ui.msg_t = 0;
+}
+UI_SMALL static void lnp_on_page(void)
+{
+    lnp_act_pg = 0xFFu;
+    lnp_disarm();
+}
+UI_SMALL static void lnp_on_arm_out(uint32_t id)         /* (ui_draw.c ui_timers) the question not answered in time */
+{
+    if ((id & 0xF0u) == 0xD0u)                           /* (A2: KNOB 4 on the page's first action again, as after */
+        lnp_act = 0, ui.force = 1;                       /* leaving; not SLOOP's knob arms, 0xE0..) */
+    lnp_fac_hold = 0;
 }
 
 /* SAVE is the one "do it" (Jim, 2026-12-04): the knobs only pick. Where a page has something to do, KNOB 4 is ACTION
@@ -1801,6 +1839,99 @@ UI_SMALL static void lnp_bfix(int first)                 /* the row selected no 
     else
         lnp_bsel = LNP_BN;
 }
+/* (1.4.3, QA QW-E4, decided by the coordinator) BROWSE tries its rows on the track; HOME takes back the sound the track
+ * had when BROWSE was entered (its values, edits too; the favourite it came from), so the song is as it was. USE / SAVE
+ * (PUT ON, SEND TO, a SAVE into USER) keep the one tried: what is kept then is the one HOME goes back to */
+static struct {
+    uint8_t on, t, eng, preset;
+    uint16_t user;
+    int8_t fav;
+    int16_t p[P_COUNT];
+} lnp_bun;
+UI_SMALL static void lnp_bun_take(void)
+{
+    const track_t *t = TSEL;
+    lnp_bun.on = (uint8_t)!is_drum(t);
+    lnp_bun.t = (uint8_t)song.sel, lnp_bun.eng = t->eng_req, lnp_bun.preset = t->preset, lnp_bun.user = t->user;
+    lnp_bun.fav = fav_at;
+    memcpy(lnp_bun.p, t->p, sizeof lnp_bun.p);
+}
+UI_SMALL static void lnp_bun_back(void)
+{
+    track_t *t = &trk[lnp_bun.t % NTRK];
+    uint32_t u = lnp_bun.user;
+    if (!lnp_bun.on || is_drum(t))
+        return;
+    lnp_bun.on = 0;
+    if (t->eng_req != lnp_bun.eng || t->preset != lnp_bun.preset || t->user != u) {
+        if (!u || up_load_to(t, u - 1u)) {               /* (its USER sound erased since: the engine's preset) */
+            if (t->eng_req != lnp_bun.eng)
+                set_engine_of(t, lnp_bun.eng);
+            apply_preset_to(t, lnp_bun.preset);
+            u = 0;
+        }
+    }
+    fm1_irq_off();                                       /* (the audio ISR never sees half a sound) */
+    memcpy(t->p, lnp_bun.p, sizeof t->p);
+    fm1_irq_on();
+    t->user = (uint16_t)u;
+    fm6_track_loaded(t);
+    if (lnp_bun.t == song.sel)
+        fav_at = lnp_bun.fav, sync_reload = 1;
+    ui.force = 1;
+}
+static uint32_t lnp_arm_where(void)                      /* the page, the mode: STAGE, Show, HOME, the menu */
+{
+    return (uint32_t)ui.page | (uint32_t)lnp_stage << 8 | (uint32_t)lnp_show << 9 | (uint32_t)ui.home << 10 |
+           (uint32_t)ui.menu << 11;
+}
+static uint32_t lnp_arm_row(void)                        /* the rows and the track a question can be about */
+{
+    return (((((uint32_t)lnp_pos * 31u + lnp_slot) * 31u + lnp_snd_sel) * 31u + lnp_scn_sel) * 31u + lnp_grv_sel) *
+               31u + lnp_bsel * 7u + song.sel;
+}
+static void lnp_arm_obj(char *b)                         /* what the question on this page is about: "S02", "SOUND 3" */
+{
+    uint32_t g = lnp_stage || ui.home || ui.menu ? GR_NONE : cur_page()->graph;
+    b[0] = 0;
+    if (g == GR_LSET && lnp_pos < lnp_set.n) {
+        lnp_slot_label(b, lnp_set.slot[lnp_pos]);
+    } else if (g == GR_LLIB) {
+        lnp_slot_label(b, lnp_slot);
+    } else if (g == GR_LSND && ui.arm != 0xDFu) {        /* (STORE, CLEAR: the sound; INIT: the track's, below) */
+        str_cpy(b, "SOUND ", 12);
+        fmt_int(b + 6, (int32_t)lnp_snd_sel + 1);
+    } else if (g == GR_LSND || g == GR_LPAT) {
+        str_cpy(b, is_drum(TSEL) ? "DR" : "T", 4);
+        if (!is_drum(TSEL))
+            fmt_int(b + 1, (int32_t)song.sel + 1);
+    } else if (g == GR_LGRV) {
+        b[0] = 'G';
+        fmt_int(b + 1, (int32_t)lnp_grv_sel);
+    } else if (g >= GR_LSCN && g <= GR_LSCNN) {
+        str_cpy(b, "PART ", 12);
+        fmt_int(b + 5, (int32_t)lnp_scn_sel + 1);
+    }
+}
+UI_SMALL static void lnp_arm_poll(void)                  /* (lnp_poll) a question armed: still where it was asked? */
+{
+    uint32_t turned = lnp_turned;
+    lnp_turned = 0;
+    if ((ui.arm & 0xF0u) != 0xD0u)
+        return;
+    if (turned) {                                        /* (QA QF-03, the coordinator: any knob turned is a no; */
+        lnp_disarm();                                    /* KNOB 4 where it was put) */
+        lnp_fac_hold = 0;
+        return;
+    }
+    if (lnp_arm_where() != lnp_arm_at) {                 /* (A1, NV-01: STAGE, Show, another page: no, KNOB 4 on */
+        lnp_disarm();                                    /* ENTER) */
+        lnp_act = 0, lnp_act_pg = 0xFFu, lnp_fac_hold = 0;
+    } else if (lnp_arm_row() != lnp_arm_ob) {            /* (another row, another track: asked again, as SONGS did) */
+        lnp_disarm();
+        lnp_fac_hold = 0;
+    }
+}
 UI_SMALL static void lnp_brw_poll(void)                  /* (lnp_poll) BROWSE entered: where it was left for this track and
                                                           * song (heard again), else on the track's sound */
 {
@@ -1809,6 +1940,7 @@ UI_SMALL static void lnp_brw_poll(void)                  /* (lnp_poll) BROWSE en
     if (in) {
         lnp_bprep();
         if ((!was || wtrk != song.sel) && !lnp_bkeep) {
+            lnp_bun_take();                              /* (1.4.3: what HOME gives back) */
             lnp_bnew = 0;
             lnp_ldest = 0xFFFFu;                         /* (1.2.3, Jim 2026-12-12: TO on the song's sound) */
             v = lnp_lib_pos - 1u;                        /* (the NEW row: not again, the track's sound) */
@@ -1892,7 +2024,9 @@ UI_SMALL static void lnp_brw_act(uint32_t a)             /* SAVE on BROWSE: KNOB
         }
         up_ui(2u, k);
         if (up_used(k)) {
-            lnp_bnew = 0, lnp_btype = 2;
+            lnp_bun_take();                              /* (1.4.3: saved, kept) */
+            TSEL->user = (uint16_t)(k + 1u);             /* (1.4.4, QA VB-16) the track plays it now: its row marked, */
+            lnp_bnew = 0, lnp_btype = 2;                 /* its NAME seen on STAGE (as STORE, VIBE's v_page.c) */
             if (!lnp_bok(LNP_BO + k))
                 lnp_lib_eng = 0;
             lnp_bgo(LNP_BO + k, 0);
@@ -1914,6 +2048,8 @@ UI_SMALL static void lnp_brw_act(uint32_t a)             /* SAVE on BROWSE: KNOB
         if (lnp_armed(a == LA_SAVE ? 0xDDu : 0xD5u, b)) {
             up_ui(a == LA_SAVE ? 2u : 1u, k);
             lnp_act = 0;
+            if (a == LA_SAVE)
+                lnp_bun_take();                          /* (1.4.3: saved, kept) */
         } else if (n && ui.arm == 0xD5u) {               /* (1.4.1) in songs: said (they play INIT then, lnp_parts.c) */
             str_cpy(b, "IN ", sizeof b);
             fmt_int(b + 3, (int32_t)n);
@@ -2218,7 +2354,7 @@ UI_SMALL static int lnp_act_do(void)
         if (!taken)
             lnp_lconf = 1;
         if (lnp_lib_store())
-            lnp_usub = 0, lnp_act = 0;
+            lnp_usub = 0, lnp_act = 0, lnp_bun_take();   /* (1.4.3: sent, kept) */
         else if (!taken)
             lnp_lconf = 0;
         ui.force = 1;
@@ -2354,7 +2490,8 @@ UI_SMALL static void lnp_knob_set(uint32_t slot, int32_t steps)
         lnp_pos = (uint8_t)to;
         lnp_set_touch();
     } else if (slot == 3u && steps > 0 && lnp_pos < lnp_set.n) {
-        lnp_go(lnp_set.slot[lnp_pos]);
+        if (!lnp_nsv_hold())                             /* (1.4.4, QF-04: rehearsal, NOT SAVED: again goes) */
+            lnp_go(lnp_set.slot[lnp_pos]);
     } else if (slot == 4u && lnp_pos < lnp_set.n && lnp_armed(0xDCu, "REMOVE")) {   /* (the song stays in SONGS) */
         uint32_t i;
         for (i = lnp_pos; i + 1u < lnp_set.n; i++)
@@ -2797,6 +2934,7 @@ UI_SMALL static void lnp_pon_save(void)
         }
         lnp_snd_stored(p, n);
         trk[n].p[P_MUTE] = 0;
+        lnp_bun_take();                                  /* (1.4.3: put on, kept) */
     } else {                                             /* SOUNDS: the song's sound onto the track */
         p = lnp_pon_src - 1u;
         lnp_pv_end(1);
@@ -3087,7 +3225,7 @@ UI_SMALL static void lnp_knob_lib(uint32_t slot, int32_t steps)
             lnp_cur = lnp_slot;
             lnp_set_add(lnp_slot);
             lnp_set_save();                          /* (its scenes with it, at once) */
-            ui_message("SONG SAVED");
+            ui_message(lnp_saved_msg());             /* (1.4.3: a sound's edit not with it, said) */
         } else {
             ui_message("SAVE FAILED");
         }
@@ -3199,9 +3337,13 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             else if (!flash_ok)
                 ui_message(LNP_NOFL);                    /* (nothing is written on a part not known) */
 #endif
-            else if (lnp_armed(0xDEu, "ERASE ALL")) {
-                ui_message("ERASING: KEEP POWER ON");
-                lnp_fac_t = fm1_ms | 1u;
+            else if (ui.arm != 0xDEu) {                  /* (1.4.3, QA A7: armed by SAVE, done by SAVE held 3 s, */
+                lnp_armed(0xDEu, "");                    /* lnp_hold; a tap again does not do it) */
+                ui_message("HOLD SAVE 3S: ERASE ALL");
+                lnp_fac_ms = fm1_ms;
+            } else {
+                ui.arm_t = UI_ARM_T;
+                ui_message("HOLD SAVE 3S: ERASE ALL");
             }
         }
         break;

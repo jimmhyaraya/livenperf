@@ -5,6 +5,7 @@
 // check is the emulator (docs/emu), which runs the firmware itself.
 import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js";
 import { UP3, encodeUpBank3 } from "./soundfile.js";
+import { encodeVel, decodeVel } from "./glo.js";
 import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, songUnpack } from "./format.js";
 
 const NENG = 12, PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
@@ -66,6 +67,7 @@ const printable = (b, o, n) => { let i = 0; for (; i < n && b[o + i]; i++) if (b
 // the firmware's structural checks (rc 2), contract 7a
 export function validObject(id, d, s3 = false) {
   const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  if (id === 97) return decodeVel(d) ? null : "VELO";          // (2.0: marked, n, the sum, the ranges)
   if (id === 51) {                             // (0.9) the pattern bank, as lnp_bk_pats_ok checks it
     if (d.length !== PBANK.SIZE) return "pattern bank length";
     const bad = (L) => {                       // (either layout: 24 x 64 before 1.2.3, 16 x 104 from it)
@@ -176,6 +178,10 @@ function sampleHeader(h, data) {
 // the sound side, enough for the editor's sound page (js/sound.js): 4 tracks (3 synth + drums), DESC of ids 0..62 as
 // the firmware answers them (labels, ranges, enums), the engine's 8 as E1..E8 0..127 (the drum track's first: KIT),
 // 6 presets an engine, STATS (index 31 SHOW, 34 playing)
+// scope 1 (params.c GP): fmt, min, max, def, label of the ids the Device tab shows
+const GDESC = { 2: [8, 0, 2, 0, "CLICK"], 3: [0, -50, 50, 0, "TUNE"], 12: [8, 0, 1, 0, "OUT"], 13: [8, 0, 2, 0, "SYNC"], 24: [8, 0, 16, 10, "CH4"], 28: [1, 0, 127, 0, "DUCK"],
+  33: [8, 0, 16, 1, "CH1"], 34: [8, 0, 16, 2, "CH2"], 35: [8, 0, 16, 3, "CH3"], 44: [0, 1, 12, 2, "BEND"], 4: [8, 0, 8, 1, "TIME"], 5: [1, 0, 120, 60, "REPEAT"], 6: [1, 0, 127, 70, "TONE"], 7: [1, 0, 127, 90, "LEVEL"],
+  8: [1, 0, 127, 90, "SIZE"], 9: [1, 0, 127, 60, "DARK"], 10: [1, 0, 127, 40, "SPEED"], 11: [1, 0, 127, 60, "DEPTH"], 46: [8, 0, 1, 0, "DRMAP"], 48: [8, 0, 1, 0, "CLOCK"] };
 const DESC0 = [[6,0,127,104,"LVL",""],[3,0,127,10,"ATK",""],[3,0,127,70,"DEC",""],[1,0,127,90,"SUS",""],[3,0,127,60,"REL",""],[2,-64,63,0,"FLT",""],[2,-64,63,0,"PIT",""],[2,-64,63,0,"SHP",""],[0,-64,63,0,"TRIM",""],[4,0,127,60,"RATE",""],[8,0,4,0,"WAVE","SIN/TRI/SAW/SQR/S&H"],[0,0,127,0,"PHS",""],[3,0,127,0,"FADE",""],[2,-64,63,0,"PIT",""],[2,-64,63,0,"FLT",""],[2,-64,63,0,"SHP",""],[1,0,127,0,"AMP",""],[8,0,15,0,"MODE",["OFF","UP","DN","UPDN","RND","ORD","REPEAT","DNUP","UP+8","CONV","DIVG","PINKY","THUMB","WALK","CHORD","PAT"]],[8,0,5,2,"RATE",["1/4","1/8","1/16","1/32","8T","16T"]],[0,1,4,1,"OCT",""],[1,1,127,64,"GATE",""],[14,0,100,0,"SWG",""],[1,0,127,127,"PROB",""],[8,0,2,0,"HOLD","OFF/ON/TGL"],[8,0,1,0,"ORD","NOTE/PLAY"],[10,0,11,0,"ROOT",""],[8,0,15,0,"SCL","CHR/MAJ/MIN/DOR/MIX/PEN"],[8,0,2,0,"QNT","OFF/SNAP/WHITE"],[7,-24,24,0,"TRN",""],[13,1,64,16,"LEN",""],[8,0,8,2,"DIV","1/4/1/8/1/16/1/32/8T/16T"],[14,0,100,0,"SWG",""],[1,1,127,64,"GATE",""],[1,0,127,0,"DST",""],[1,0,127,0,"CHO",""],[1,0,127,0,"DLY",""],[1,0,127,0,"REV",""],[8,0,3,0,"VCE","POLY/MONO/LEG/UNI"],[3,0,127,0,"GLD",""],[2,-64,63,0,"PAN",""],[8,0,1,0,"MUTE","OFF/ON"],[8,0,1,0,"GLMOD","RATE/TIME"],[8,0,2,0,"PRIO","LAST/LOW/HIGH"],[8,0,1,0,"ALLOC","ROT/REUSE"],[0,0,127,40,"DTUNE",""],[8,0,2,0,"SLCR","OFF/GATE/STUT"],[0,1,16,1,"PAT",""],[8,0,5,1,"RATE","1/8/1/16/1/32/8T/16T/32T"],[1,0,127,127,"DEPTH",""],[8,0,5,0,"CHORD","OFF/TRIAD/7TH/9TH/SUS4/POWER"],[15,-64,63,0,"FILT",""],[0,-60,60,0,"STRUM",""],[8,0,1,0,"VLEAD","OFF/ON"],[8,0,8,0,"INSRT","OFF/SOFT/HARD/FOLD/FUZZ/CRUSH"],[1,0,127,64,"INS","A"],[1,0,127,96,"INS","B"],[1,0,127,96,"INS","C"],[1,0,127,127,"MIX",""],[8,0,2,0,"TYPE","LP/BP/HP"],[8,0,1,0,"ESYNC","OFF/ON"],[8,0,10,0,"SYNC","OFF/4BAR/2BAR/1BAR/1/2/1/4"],[8,0,1,0,"TRIG","NOTE/FREE"],[8,0,1,0,"POL","BI/UNI"],[0,-8192,8191,2085,"AT",""]];
 // engine 4 SAMPLE: E1 SET (two factory sets, then USR1..USR4); engine 6 FM6: E8 PTCH (F1..F8, B1..B27); the kits: USR, SYN
 const enumD = (label, names) => ({ fmt: 8, min: 0, max: names.length - 1, def: 0, label, names });
@@ -194,6 +200,12 @@ function soundSide(dev) {
   dev.trk = [0, 1, 2, 3].map(fresh); dev.sel = 0;
   return (cmd, r, a, reply) => {
     const T = dev.trk;
+    if ((cmd === 2 || cmd === 3 || cmd === 5) && a[0] === 1) {   // (scope 1: SLOOP's globals, the Device tab's live values)
+      const G = GDESC[a[1]]; if (!G) return true;
+      if (cmd === 5) { reply(5, [1, a[1], G[0], ...v14(G[1]), ...v14(G[2]), ...v14(G[3]), ...str(G[4]), 0]); return true; }
+      if (cmd === 3 && a.length >= 4) dev.g[a[1]] = Math.max(G[1], Math.min(G[2], (a[2] | (a[3] << 7)) - 8192));
+      reply(cmd, [1, a[1], ...v14(dev.g[a[1]] ?? G[3])]); return true;
+    }
     switch (cmd) {
       case 27: if (a.length && a[0] < 4) dev.sel = a[0]; reply(27, [dev.sel, 4, ...T.flatMap((x) => [x.engine, x.preset, ...v14(x.p[0]), 0, 0]), 0]); return true;
       case 29: { const x = T[a[0]]; if (!x) return true; reply(29, [a[0], x.engine, x.preset, ...x.p.flatMap(v14)]); return true; }
@@ -221,7 +233,8 @@ function soundSide(dev) {
 // -> {send(bytes), onmessage}: a MIDI port pair in one object
 export function makeMockDevice(opts = {}) {
   const objs = opts.objects || demoObjects(opts.board, opts.u2, opts.s3);
-  const dev = { objs, playing: false, writes: 0, onmessage: null, put: null, log: [] };
+  if (opts.vel && !objs.has(97)) objs.set(97, encodeVel(Array.from({ length: (opts.nengines || 27) + 1 }, (_, i) => ({ curve: i % 5, min: 1 + i, max: 127 }))));   // (2.0: GLO > VELO)
+  const dev = { objs, playing: false, writes: 0, onmessage: null, put: null, log: [], g: { 2: 0, 3: 0, 12: 0, 13: 0, 24: 10, 28: 0, 33: 1, 34: 2, 35: 3, 44: 2, 46: 0, 48: 0 } };
   const reply = (cmd, args) => setTimeout(() => dev.onmessage && dev.onmessage(Uint8Array.from(frame(cmd, args))), opts.latency ?? 2);
   const sound = soundSide(dev);
   dev.send = (bytes) => {
@@ -288,7 +301,7 @@ export function makeMockDevice(opts = {}) {
       case CMD.BK_PUT: {
         const op = r.b(), id = r.b(), ok = (rc) => reply(CMD.BK_PUT, [op, id, rc]);
         if (op === 0) {
-          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + (opts.s3 === 4 ? 2 : opts.s3 ? 7 : LNP.BANKS)) || ((id >= 1 && id <= 11 || id === 50 || id === 51 || (opts.s3 === 4 && id === 96) || (opts.u2 && id >= 52 && id < (opts.s3 === 4 ? (opts.board === 1 ? 69 : 65) : opts.s3 ? 64 : 62))) && !(opts.noIds || []).includes(id)))) { ok(5); return; }
+          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + (opts.s3 === 4 ? 2 : opts.s3 ? 7 : LNP.BANKS)) || ((id >= 1 && id <= 11 || id === 50 || id === 51 || (opts.s3 === 4 && id === 96) || (opts.vel && id === 97) || (opts.u2 && id >= 52 && id < (opts.s3 === 4 ? (opts.board === 1 ? 69 : 65) : opts.s3 ? 64 : 62))) && !(opts.noIds || []).includes(id)))) { ok(5); return; }
           if (dev.show) { ok(6); return; }
           if (id >= 52 && id < 64 && !objs.has(id)) { ok(5); return; }
           const len = u35dec(r), crc = u35dec(r);

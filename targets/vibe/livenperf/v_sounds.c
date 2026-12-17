@@ -154,6 +154,8 @@ static void vn_knobs(void)                         /* as lnp_cols_snd: SOUND n/1
         param_format(&TP[P_LEVEL], trk[h].p[P_LEVEL], lv, &un);
     else
         str_cpy(lv, "--", sizeof lv);
+    if (h < NTRK && un && *un && str_len(lv) + str_len(un) < sizeof lv)   /* (QA VB-19: dB, as STAGE says it) */
+        str_cpy(lv + str_len(lv), un, sizeof lv - str_len(lv));
     vg_rect(0, 220, 480, 1, VS_SEP);
     vn_knob4(VS_CX[0], lnp_snd_sel >= LNP_SND ? "PRESET" : "SOUND", v, VS_TCOL[0], 1, 0);
     vg_rect(VS_CX[0] + 4, 266, 100, 3, VS_SEP);
@@ -256,8 +258,8 @@ static void vo_draw(void)
             vg_text(tg, 172, y + 4, VG_MED, on ? 0x000000 : VS_MID, VG_LEFT);
         }
     }
-    if (*ask)
-        vg_text(ask, 240, 198, VG_BOLD, lnp_pon_cf ? VS_RE : VS_AM, VG_CENTER);
+    if (*ask && !lnp_pon_cf)
+        vg_text(ask, 240, 198, VG_BOLD, VS_AM, VG_CENTER);
     vg_rect(0, 220, 480, 1, VS_SEP);
     vn_knob4(VS_CX[0], "PUT ON", lnp_pon_row < NPART || n == 1u ? lnp_pon_tag(lnp_pon_row)
                                  : lnp_pon_row == 3u ? "PLACE" : "USER", VS_TCOL[0], 1, 0);
@@ -265,6 +267,10 @@ static void vo_draw(void)
     vn_knob4(VS_CX[2], "", "", VS_TCOL[2], 0, 0);
     vn_knob4(VS_CX[3], "SAVE", "PUT ON", VS_TCOL[3], how != 3u, 1);
     vn_keys_draw(VO_K, sub, 0u);                   /* (no message bar: BROWSE's, ENGINE ..., are not this screen's) */
+    if (lnp_pon_cf) {                              /* (QA VB-28) the question in the one place of questions: the bar */
+        vg_rect(0, 263, 480, 17, 0xFFFFFF);
+        vg_text(ask, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
+    }
 }
 static void vo_key(int i)                          /* (the control flow) */
 {

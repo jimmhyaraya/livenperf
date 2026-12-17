@@ -108,6 +108,15 @@ int main(void)
     CHECK(lnp_tsnd[0] == 0u && lnp_tsnd[1] == 3u && lnp_tsnd[2] == 4u && lnp_drum_snd == 6u,
           "PART A: sounds 1, 4, 5, the drums 7 (%u %u %u %u)", lnp_tsnd[0], lnp_tsnd[1], lnp_tsnd[2], lnp_drum_snd);
     CHECK(!strncmp(lnp_scn[0].name, "PART A", 6), "the part's name");
+    {   /* (1.4.5, Jim) PLAY on the factory song: the drums play (its part: the groove POP) */
+        char g[12];
+        uint32_t k, hits = 0;
+        lnp_groove_name(lnp_scn_groove(&lnp_scn[0]), g);
+        for (k = 0; k < 16u; k++)
+            hits += dstep_mask(&trk[TRK_DRUM].dstep[k]) != 0u;
+        CHECK((lnp_scn[0].drum & 1u) && !strcmp(g, "POP") && hits >= 8u, "PART A: the drums on, POP (%s, %u steps)", g,
+              (unsigned)hits);
+    }
     CHECK(song.g[G_BPM] == 100, "100 BPM (%d)", song.g[G_BPM]);
     /* a second power-on: not made again, no second song */
     sets = fl_erases;
@@ -478,6 +487,7 @@ int main(void)
         press(B_SAVE);
         CHECK(up_used(ff) && up_crec(ff)->engine == e && lnp_bsel == LNP_BO + ff && !lnp_bnew, "SAVE: U%u stored (%s)",
               (unsigned)ff + 1u, ui.msg);
+        CHECK(user_of(TSEL) == ff, "SAVE: the track plays U%u now (QA VB-16: %u)", (unsigned)ff + 1u, TSEL->user);
         encs[panel.enc[EN_K3]] -= (int32_t)NENGINES + 1;
         frames(3);
         for (i = 0; i < NENGINES + 1u && lnp_lib_eng; i++) {

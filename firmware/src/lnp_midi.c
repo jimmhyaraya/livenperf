@@ -83,9 +83,10 @@ UI_SMALL static void lnp_midi_poll(void)
         if (burst && v && !(e & 0x8000u))
             continue;
         if (e & 0x8000u) {                               /* PC n: the set's song n + 1 (playing: CUE) */
-            if (v < lnp_set.n)
-                lnp_want = (uint8_t)v, lnp_go(lnp_set.slot[v]);   /* (that place: a song can be there twice) */
-            else
+            if (v < lnp_set.n) {
+                if (!lnp_nsv_hold())                     /* (1.4.4, QF-04: rehearsal, NOT SAVED: a second PC goes) */
+                    lnp_want = (uint8_t)v, lnp_go(lnp_set.slot[v]);   /* (that place: a song can be there twice) */
+            } else
                 ui_message("NO SUCH SONG");
             continue;
         }
@@ -230,6 +231,7 @@ static void lnp_bl_poll(void);
 #endif
 #include "lnp_batt.c"                                   /* (1.0) the time left on the battery */
 static void lnp_brw_poll(void);
+static void lnp_arm_poll(void);
 static void lnp_vel_poll(void);
 /* (1.4.3, DevOps 2026-12-16: the Pro and the Elite left a request unanswered 2 s, now and then, the Elite at rest every
  * ~3 min; the FM-1 never) STATS: the main loop's longest turn (between two lnp_poll), the turns of 1 s or more and the
@@ -257,6 +259,7 @@ UI_SMALL static void lnp_poll(void)
     lib_was = (uint8_t)lib;
     if (!LNP_SEQ_UI)
         lnp_brw_poll();                                  /* (1.4.1: BROWSE entered, its row) */
+    lnp_arm_poll();                                      /* (1.4.3: a question armed and left behind: gone) */
     lnp_vel_poll();                                      /* (1.2: VELO opens on the track's engine) */
     lnp_retired();                                       /* (1.1: DIGITAL, TRIO, GRAIN retired) */
     lnp_smp_fb();                                        /* (1.1: a SAMPLE sound without its set: FM6) */
@@ -299,7 +302,7 @@ UI_SMALL static void lnp_poll(void)
     if (lnp_rst.cur != lnp_cur || lnp_rst.scene != lnp_scene || lnp_rst.show != lnp_show ||
         (lnp_rst.tries && fm1_ms >= 10000u) || !lnp_rst_ok())
         lnp_rst_put(lnp_rst.tries && fm1_ms < 10000u);   /* (10 s up: the resume worked, a later reset may again) */
-    if (lnp_mode_pend && !song.playing && !transport_req && AUDIO_OUT_QUIET()) {   /* (the mode, changed while playing; 1.4.2:
+    if (lnp_mode_pend && !lnp_show && !song.playing && !transport_req && AUDIO_OUT_QUIET()) {   /* (the mode, changed while playing; 1.4.2:
                                                          * after the tail, Auditor M1) */
         lnp_mode_pend = 0;
         lnp_set_save();

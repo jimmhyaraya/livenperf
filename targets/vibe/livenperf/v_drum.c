@@ -145,7 +145,8 @@ static void vd_cells(void)
 {
     uint32_t i;
     for (i = 0; i < DRUM_LANES; i++) {
-        int x = 6 + (int)(i % 4u) * 118, y = 72 + (int)(3u - i / 4u) * 36;   /* (1 bottom left, as the pads) */
+        int x = 6 + (int)(i % 4u) * 118, y = 72 + (int)(i < 8u ? 2u + i / 4u : (i - 8u) / 4u) * 36;
+        /* (QA VB-11) as the VIBE's pads (livenperf.c, VIBE_EV_PAD): 9-12 and 13-16 above, 1-4 and 5-8 below */
         int sel = i == drum_lane;
         char b[20];
         vg_rect(x, y, 112, 32, pad_lit[i] ? VS_AM : sel ? 0x2A1A10 : 0x141414);
@@ -163,7 +164,7 @@ static void vd_cells_touch(int x, int y)
     uint32_t c, r, l;
     if (y < 72 || y >= 216 || x < 6 || x >= 6 + 4 * 118)
         return;
-    c = (uint32_t)(x - 6) / 118u, r = 3u - (uint32_t)(y - 72) / 36u, l = r * 4u + c;
+    c = (uint32_t)(x - 6) / 118u, r = (uint32_t)(y - 72) / 36u, l = (r < 2u ? 8u + r * 4u : (r - 2u) * 4u) + c;
     drum_lane = (uint8_t)l, ui.force = 1;
     drum_hear(l);
 }

@@ -48,6 +48,16 @@ export async function midiNotes(cb) {
   return () => ins.forEach((i) => i.removeEventListener("midimessage", f));
 }
 
+// (2026-12-16, live recording into a pattern) note-ons and note-offs with their time: cb(note, velocity, on, timeStamp ms)
+export async function midiEvents(cb) {
+  if (!hasWebMidi()) return null;
+  try { lastAccess = lastAccess || (await navigator.requestMIDIAccess()); } catch { return null; }
+  const f = (e) => { const d = e.data, k = d && d[0] & 0xF0; if (d && d.length >= 3 && (k === 0x90 || k === 0x80)) cb(d[1], d[2], k === 0x90 && d[2] > 0, e.timeStamp || performance.now()); };
+  const ins = [...lastAccess.inputs.values()];
+  ins.forEach((i) => { i.addEventListener("midimessage", f); if (i.open) i.open().catch(() => {}); });
+  return ins.length ? () => ins.forEach((i) => i.removeEventListener("midimessage", f)) : null;
+}
+
 export async function openUsb({ onPush, onLost } = {}) {
   if (!hasWebMidi()) throw Object.assign(new Error("noMidi"), { key: "noMidi" });
   let access;
@@ -109,8 +119,8 @@ export function openEmu({ onPush, onWaiting, onRestart } = {}) {
   });
 }
 
-export function openDemo({ onPush, board = 0, u2 = false, s3 = false } = {}) {
-  const dev = makeMockDevice({ latency: 3, board, u2, s3 });
+export function openDemo({ onPush, board = 0, u2 = false, s3 = false, vel = false } = {}) {
+  const dev = makeMockDevice({ latency: 3, board, u2, s3, vel });
   const { link, rq } = linked((d) => dev.send(d), onPush);
   dev.onmessage = (d) => link.receive(d);
   globalThis.__lnpDemo = dev;                                    // (the tests look at the demo unit)

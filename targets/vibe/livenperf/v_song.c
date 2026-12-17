@@ -8,7 +8,7 @@ static void vg_rows(void), vg_knobs(void);
 static int vl_on(void)
 {
     const page_t *pg = cur_page();
-    return !lnp_stage && !(lnp_gd && !lnp_show) && !ui.home && !ui.menu && pg->fam == FAM_SAVE && !lnp_spk &&
+    return !lnp_stage && !(lnp_gd && !lnp_show) && !ui.home && !ui.menu && pg->fam == FAM_SAVE &&
            (pg->graph == GR_LSET || pg->graph == GR_LLIB || pg->graph == GR_LSONG ||
             ((pg->graph == GR_LSCN2 || pg->graph == GR_LSCNL) && vg_col[0].ok));   /* (PART DRUMS, PART LINK: rows) */
 }
@@ -149,6 +149,47 @@ static void vl_set_draw(void)
     }
 }
 
+/* ---- SETLIST > ADD SONG: the songs to pick from (QA VB-07; the core's lnp_graph_pick): NEW SONG, then the saved ---- */
+static void vl_pick_draw(void)
+{
+    uint8_t l[LNP_SONGS];
+    uint32_t c, n = lnp_pk_list(l, &c), r;
+    int f = (int)c - 2;
+    char tag[6], nm[14];
+    f = f < 0 ? 0 : (int)n + 1 > 6 && f > (int)n + 1 - 6 ? (int)n + 1 - 6 : (int)n + 1 <= 6 ? 0 : f;
+    vl_first = (uint8_t)f;
+    for (r = 0; r < 6u && (uint32_t)f + r <= n; r++) {
+        uint32_t i = (uint32_t)f + r, k;
+        int y = 72 + (int)r * 24, sel = i == c;
+        if (sel)
+            vg_rect(0, y, 480, 23, VS_AM);
+        if (!i) {
+            vg_text("+", 18, y + 4, VG_BOLD, sel ? 0x000000 : VS_DIM, VG_LEFT);
+            vg_text("NEW SONG", 64, y + 4, VG_MED, sel ? 0x000000 : VS_HI, VG_LEFT);
+            continue;
+        }
+        k = l[i - 1u];
+        vg_rect(4, y + 3, 5, 17, vl_col(k));
+        lnp_slot_label(tag, k);
+        vg_text(tag, 18, y + 4, VG_BOLD, sel ? 0x000000 : VS_MID, VG_LEFT);
+        lnp_name(k, nm);
+        vg_text(nm, 64, y + 4, VG_MED, sel ? 0x000000 : VS_HI, VG_LEFT);
+        if (lnp_in_set(k))
+            vg_text("IN SET", 470, y + 4, VG_SMALL, sel ? 0x000000 : VS_MID, VG_RIGHT);
+    }
+    vg_rect(0, 220, 480, 1, VS_SEP);
+    if (c)
+        lnp_slot_label(tag, l[c - 1u]);
+    else
+        str_cpy(tag, "NEW", sizeof tag);
+    vn_knob4(VS_CX[0], "SONG", tag, VS_TCOL[0], 1, 0);
+    vg_rect(VS_CX[0] + 4, 266, 100, 3, VS_SEP);
+    vg_rect(VS_CX[0] + 4, 266, (int)((c + 1u) * 100u / (n + 1u)), 3, VS_TCOL[0]);
+    vn_knob4(VS_CX[1], "", "", VS_TCOL[1], 0, 0);
+    vn_knob4(VS_CX[2], "", "", VS_TCOL[2], 0, 0);
+    vn_knob4(VS_CX[3], "SAVE", c ? "ADD" : "NEW", VS_TCOL[3], 1, 1);
+}
+
 /* ---- SONGS: every slot, six rows ---- */
 static void vl_lib_draw(void)
 {
@@ -243,7 +284,9 @@ static void vl_draw(void)
     const char *sub[6] = {0, 0, 0, 0, 0, 0};
     uint32_t g = cur_page()->graph;
     vl_head();
-    if (g == GR_LSET)
+    if (g == GR_LSET && lnp_spk)
+        vl_pick_draw();
+    else if (g == GR_LSET)
         vl_set_draw();
     else if (g == GR_LLIB)
         vl_lib_draw();
@@ -271,6 +314,11 @@ static void vl_touch(int x, int y)
             lnp_page_walk(t - (int)vl_ct), ui.force = 1;
     } else if (y >= 282) {
         vl_key(x / 80);
+    } else if (g == GR_LSET && lnp_spk && y >= 72 && y < 72 + 6 * 24) {   /* (VB-07) the picker's row: that song */
+        uint8_t l[LNP_SONGS];
+        uint32_t c, n = lnp_pk_list(l, &c), i = vl_first + (uint32_t)(y - 72) / 24u;
+        if (i <= n && i != c)
+            lnp_knob_set(0, (int32_t)i - (int32_t)c), ui.force = 1;
     } else if (g == GR_LSET && y >= 72 && y < 72 + 4 * 36) {
         uint32_t i = vl_first + (uint32_t)(y - 72) / 36u;
         if (i <= lnp_set.n && i != lnp_pos)
