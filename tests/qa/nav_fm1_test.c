@@ -10,7 +10,8 @@
  *             documented exceptions: a sound's page opened from STAGE, FX opened from a sound's page), the same place
  *             whatever the way in (every screen reached by up to 4 ways, HOME tried from each)
  *   PRESETS   a level down / up, the tree's (as HOME), nothing on GLO
- *   SELECT    stays on its level
+ *   SELECT    stays on its level; on STAGE (1.x, SELBPM) the tempo; 2.0 (-DQA_V20_CONTRACT=1, SELSND / ALGOBPM) the
+ *             next / previous sound (lnp_place, stopped at the list's ends), ALGORITHM the tempo, neither the other
  *   page btns ENV LFO FX SEL ARP EDIT GLO SEQ open their family (the drums: said)
  *   flash     written only by a save (SAVE held, SAVE on a SAVE page) or the documented autosave (a knob on a song /
  *             GLO / setlist page): any other action writing = a failure
@@ -30,6 +31,12 @@
  * Exit 0 when every failure found is in KNOWN (tests/qa/nav_fm1_known.txt: "NAV-n<TAB>signature" lines). */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
+/* 2.0 "sounds" (v20-sonidos/contrato-2.0-sonidos.txt §3): STAGE's SELECT walks the sounds (lnp_place), ALGORITHM the
+ * tempo. Built with -DQA_V20_CONTRACT=1 (run_nav_fm1.sh: when firmware/src defines lnp_play_place and lnp_place_of)
+ * the SELECT / ALGORITHM check is 2.0's; otherwise 1.x's (SELECT on STAGE = the tempo) */
+#ifndef QA_V20_CONTRACT
+#define QA_V20_CONTRACT 0
+#endif
 #define LNP_CUT_CHECK 1
 #include "editor_host.c"
 #include <sys/mman.h>
@@ -415,6 +422,9 @@ static void flash_who(char *b, size_t n)
             }
         }
 }
+#if QA_V20_CONTRACT
+static uint32_t qa_place0;                                 /* lnp_place before the action (2.0's SELECT check) */
+#endif
 static int knob_act(uint32_t a) { return a >= A_ENC0 && ((a - A_ENC0) / 4u == EN_K1 || (a - A_ENC0) / 4u >= EN_K1); }
 static int arm_act(uint32_t a) { return a == A_SAVEK1 || a == A_SAVEK4 || a == A_SAVEALG; }
 static int save_act(uint32_t a) { return a == A_SAVE || a == A_SAVEH || a == A_SAVE2 || arm_act(a) || a == A_HOMESAVE; }
@@ -473,7 +483,9 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
         }
         if (changed & ~(lnp_cur != LNP_NONE ? 1u << lnp_cur : 0u) && !(a == A_SAVE2 || arm_act(a) || a == A_SAVE))
             viol("OVERWR", sg, "song(s) %x changed, not the loaded one (msg: %s)", changed, msg_log);
-        if (changed && !save_act(a) && !(knob_act(a) && sp0) && a != A_HOME3)
+        if (changed && !save_act(a) && !(knob_act(a) && sp0) && a != A_HOME3 && !(ask0 && a == A_GLO))
+                                                         /* (the question NOT SAVED: GLO / SAVE = SAVE + SHOW, an explicit
+                                                          * save; lnp_stage.c lnp_ask; as FLASH's ask0) */
             viol("SONGW", sg, "song(s) %x written by %s (msg: %s)", changed, an, msg_log);
         if (s1.users < s0->users && !(a == A_SAVE2 || arm_act(a)))
             viol("UERASE", sg, "user sound erased without a second SAVE (msg: %s)", msg_log);
@@ -515,15 +527,38 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
         } else if (nosong0 && d < 0 && lv0 >= 2u && lv1 == 1u) {
             ;                                              /* (no song: STAGE and SETLIST only) */
         } else if ((int)lv1 != (int)lv0 + d && !(d < 0 && lv0 == 0u) && !(d > 0 && lv0 >= top) &&
-                   !(drum0 && strstr(k0, "GRID") && d > 0)) {
+                   !(drum0 && d > 0 && (strstr(k0, "GRID") || !strncmp(k0, "DRUMS ", 6)))) {   /* (the GRID, 1.x; 2.0:
+                                                          * its siblings KIT / DRUM too, the drums' bottom: nothing below) */
             viol("PRESLV", sg, "PRESETS %+d: level %u -> %u (%s)", d, lv0, lv1, k1);
         }
     }
     /* SELECT: the same level */
     if (a >= A_ENC0 && (a - A_ENC0) / 4u == EN_SELECT && !sub0 && lv1 != lv0 && !(lv0 == 2u && lv1 == 2u))
         viol("SELLV", sg, "SELECT: level %u -> %u (%s)", lv0, lv1, k1);
+#if QA_V20_CONTRACT
+    /* 2.0: SELECT on STAGE = the previous / next sound (lnp_sound_step: stops at the ends), the tempo untouched;
+     * ALGORITHM = the tempo (lnp_tempo_step), the sound untouched */
+    if (a >= A_ENC0 && (a - A_ENC0) / 4u == EN_SELECT && stage0 && !lnp_ask && !nosong0) {
+        int d = EDET[(a - A_ENC0) % 4u] > 0 ? 1 : -1;
+        uint32_t n = lnp_nsounds(), p0 = qa_place0 < 16u ? lnp_list_pos(qa_place0) : LNP_NONE;
+        int end = p0 == LNP_NONE ? n == 0u : d > 0 ? p0 + 1u >= n : p0 == 0u;
+        if (!end && lnp_place == qa_place0)
+            viol("SELSND", sg, "SELECT on STAGE: the sound did not change (place %u, %u of %u)", qa_place0, p0 + 1u, n);
+        if ((uint32_t)song.g[G_BPM] != bpm0)
+            viol("SELSND", sg, "SELECT on STAGE: the tempo changed %u -> %d", bpm0, song.g[G_BPM]);
+    }
+    if (a >= A_ENC0 && (a - A_ENC0) / 4u == EN_ALGO && stage0 && !lnp_ask && !nosong0) {
+        int d = EDET[(a - A_ENC0) % 4u] > 0 ? 1 : -1;
+        int32_t b = song.g[G_BPM];
+        if ((uint32_t)b == bpm0 && !(d > 0 ? bpm0 >= (uint32_t)GP[G_BPM].max : bpm0 <= (uint32_t)GP[G_BPM].min))
+            viol("ALGOBPM", sg, "ALGORITHM on STAGE: the tempo did not change (%u)", bpm0);
+        if (lnp_place != qa_place0)
+            viol("ALGOBPM", sg, "ALGORITHM on STAGE: the sound changed (place %u -> %u)", qa_place0, lnp_place);
+    }
+#else
     if (a >= A_ENC0 && (a - A_ENC0) / 4u == EN_SELECT && stage0 && (uint32_t)song.g[G_BPM] == bpm0 && !lnp_ask)
         viol("SELBPM", sg, "SELECT on STAGE: the tempo did not change (%u)", bpm0);
+#endif
     /* the page buttons open their family */
     if (!sub0 && !play0 && a >= A_EDIT && a <= A_ARP && !lnp_ask) {
         static const uint8_t FAM[] = {FAM_EDIT, FAM_GLO, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_ARP};
@@ -606,6 +641,9 @@ static void expand(uint32_t ni)
             uint32_t fam0 = lnp_stage || ui.home ? 0xFFu : cur_page()->fam;
             alarm(20);
             snap(&s0);
+#if QA_V20_CONTRACT
+            qa_place0 = lnp_place;
+#endif
             memcpy(nor0, nor, sizeof nor);
             skey(k0, sizeof k0);
             msg_log[0] = 0, arm_msg[0] = 0;

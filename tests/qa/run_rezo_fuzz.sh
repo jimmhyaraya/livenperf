@@ -8,11 +8,12 @@
 # are KNOWN in rezo_test.c, the fuzz ones (FUZZ-1..4) are counted apart by fuzz_test.c, not as failures.
 #   tests/qa/run_rezo_fuzz.sh                 all (fuzz: FUZZ_SEQ seeds from FUZZ_FROM, default 40 from 1000, FUZZ_ACT 1500)
 #   QUICK=1 tests/qa/run_rezo_fuzz.sh         the REZO tests only
+#   OUT=dir (or QA_REZO_DIR=dir)              the work dir: binaries, logs, rezo.img (default /tmp/qa-rezo/run)
 # A failing seed:  $W/fuzz_fm1 SEED NACT  (minimises it: the shortest sequence of actions that fails the same way),
 #   then FUZZ_INLINE=1 FUZZ_TRACE=1 FUZZ_KEEP=i,j,.. $W/fuzz_fm1 SEED NACT  (its trace)
 set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-W=${QA_REZO_DIR:-/tmp/qa-rezo/run}
+W=${OUT:-${QA_REZO_DIR:-/tmp/qa-rezo/run}}
 mkdir -p "$W"
 INC="-I$ROOT/build/gen -I$ROOT/firmware/src -I$ROOT/firmware/hal -I$ROOT/tests"
 SAN="-fsanitize=address,undefined -fno-sanitize=shift-base,signed-integer-overflow -fno-sanitize-recover=all"

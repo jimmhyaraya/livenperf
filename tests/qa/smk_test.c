@@ -249,7 +249,12 @@ static FILE *txt_all;
 static void txt_scan(const char *where)
 {
     unsigned i;
-    if (!txt_all) txt_all = fopen("/tmp/qa-smk/texts_raw.txt", "w");
+    if (!txt_all) {                                    /* $QA_SMK_DIR (run_smk.sh exports it), default /tmp/qa-smk */
+        const char *d = getenv("QA_SMK_DIR");
+        char fn[512];
+        snprintf(fn, sizeof fn, "%s/texts_raw.txt", d && *d ? d : "/tmp/qa-smk");
+        txt_all = fopen(fn, "w");
+    }
     for (i = 0; i < qa_txt_n; i++) {
         const char *s = qa_txt_log[i], *q;
         if (txt_all) fprintf(txt_all, "%s\t%s\n", s, where);

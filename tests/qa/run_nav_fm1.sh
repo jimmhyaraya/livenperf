@@ -5,6 +5,7 @@
 #   DEPTH=n    the walk's depth, parts hidden (default 10); NODES=n at most n screens (default 1200: ~30 min on one
 #              core); PDEPTH=n the same, parts shown (default 8, ~1050 screens, ~25 min); QUICK=1: depth 4 (~5 min)
 #   ASAN=1     built with -fsanitize=address,undefined (slower: use with QUICK=1)
+#   CONTRACT=0|1  2.0's STAGE checks (SELECT the sound, ALGORITHM the tempo) off / on (default: detected)
 #   OUT=dir    where the reports go (default /tmp/qa-nav): violations.txt, nodes.txt, edges.tsv, dead.txt, writes.txt
 # (needs build/gen: the generated headers, as tests/run_tests.sh)
 set -e
@@ -18,7 +19,18 @@ CF="-O1 -w"
 [ -n "$ASAN" ] && CF="-O1 -g -w -fsanitize=address,undefined -fno-omit-frame-pointer"
 mkdir -p "$OUT"
 BIN="$OUT/nav_fm1_test"
-cc $CF -I build/gen -I firmware/src -I firmware/hal -I tests -o "$BIN" tests/qa/nav_fm1_test.c -lm
+# 2.0's contract (STAGE: SELECT the sounds, ALGORITHM the tempo): defined in firmware/src (as run_nav_stage.sh);
+# CONTRACT=0|1 forces it
+if [ -z "$CONTRACT" ]; then
+    CONTRACT=0
+    if grep -Eq '^[A-Za-z_][A-Za-z0-9_ ]*[ *]lnp_play_place *\(' firmware/src/*.c firmware/src/*.h 2>/dev/null &&
+       grep -Eq '^[A-Za-z_][A-Za-z0-9_ ]*[ *]lnp_place_of *\(' firmware/src/*.c firmware/src/*.h 2>/dev/null; then
+        CONTRACT=1
+    fi
+fi
+echo "nav_fm1: 2.0 contract $( [ "$CONTRACT" = 1 ] && echo 'present: SELECT on STAGE = the sound, ALGORITHM = the tempo' || echo 'absent: SELECT on STAGE = the tempo')"
+# shellcheck disable=SC2086
+cc $CF -DQA_V20_CONTRACT=$CONTRACT -I build/gen -I firmware/src -I firmware/hal -I tests -o "$BIN" tests/qa/nav_fm1_test.c -lm
 KNOWN="$(pwd)/tests/qa/nav_fm1_known.txt"
 rc=0
 export ASAN_OPTIONS=${ASAN_OPTIONS:-detect_leaks=0}
