@@ -10,7 +10,7 @@ body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:16px LNP,
 h1{font:400 32px LNPBig,monospace;margin:4px 4px 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .p{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
 .p header{display:flex;gap:10px;align-items:baseline;margin-bottom:8px;white-space:nowrap;overflow:hidden}.p h3{margin:0;font:400 16px LNP,monospace;color:var(--a)}
-.tab{color:var(--dim)}.tab.on{color:var(--text)}.ro{margin-left:auto;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+.tab{color:var(--dim);cursor:pointer;padding-bottom:2px;border-bottom:2px solid transparent}.tab.on{color:var(--text);border-bottom-color:var(--a)}.ro{margin-left:auto;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
 .gs{display:grid;gap:8px;margin-bottom:8px}.gs canvas{display:block;width:100%;border-radius:6px}
 .cs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.c{background:var(--well);border-radius:6px;padding:6px 8px 8px}.c .l{color:var(--a)}.c .v{font:400 32px/1.05 LNPBig,monospace}.c.t{outline:1px solid var(--a)}
 </style></head><body><h1 id="t"></h1><div class="grid" id="g"></div>
@@ -34,7 +34,7 @@ for (const [home, title, col] of panels) {
   const hidden = all.filter((g) => !g.main && touch != null && (g.trigger || []).includes(touch));
   if (hidden.length) shown = [shown[0], hidden[0]];
   const el = document.createElement("section"); el.className = "p"; el.style.setProperty("--a", (shown[0] && shown[0].color) || col);
-  const hd = document.createElement("header"); hd.innerHTML = `<h3>${title}</h3>` + all.map((g) => `<span class="tab ${shown.includes(g) ? "on" : ""}">${g.title}</span>`).join("") + `<span class="ro"></span>`;
+  const hd = document.createElement("header"); hd.innerHTML = `<h3>${title}</h3>` + (all.length === 1 && all[0].title === title ? "" : all.length === 1 ? `<span class="tab on" style="border:0;cursor:default">${all[0].title}</span>` : all.map((g) => `<span class="tab ${shown.includes(g) ? "on" : ""}">${g.title}</span>`).join("")) + `<span class="ro"></span>`;
   el.append(hd);
   const gs = document.createElement("div"); gs.className = "gs"; gs.style.gridTemplateColumns = shown.length > 1 ? "1fr 1fr" : "1fr"; el.append(gs);
   const cvs = shown.map((g) => { const cv = document.createElement("canvas"); cv.style.height = "132px"; gs.append(cv); return [cv, g]; });
