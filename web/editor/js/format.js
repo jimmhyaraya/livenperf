@@ -65,7 +65,7 @@ export const SCOL = ["#6E9BE0", "#6CBE8C", "#E3CF5C", "#E0664A", "#D05470", "#B7
 export const SCOLN = ["BLUE", "GREEN", "YELLW", "ORANG", "RED", "PINK", "CYAN", "WHITE"];
 export const DRUM_LANE = ["KICK", "KICK 2", "SNARE", "CLAP", "HAT", "OPEN HAT", "PEDAL", "RIM",
   "SNARE 2", "LOW TOM", "HI TOM", "CRASH", "RIDE", "SHAKER", "CONGA", "COWBELL"];
-export const PED_ACTION = ["SONG-", "SONG+", "PART-", "PART+", "TAP", "PART#", "SND-", "SND+", "LATCH", "DRUMS", "PUNCH", "END", "DROP", "STOP", "MUTE"];   // (2.0: SND-/SND+ step the sound, MUTE mutes the drums, STOP lets the ringing sounds go; STOP is kept in ext[5])
+export const PED_ACTION = ["SONG-", "SONG+", "PART-", "PART+", "TAP", "PART#", "SND-", "SND+", "LATCH", "DR MUTE", "PUNCH", "END", "DROP", "STOP", "ALL MUTE"];   // (2.0: SND-/SND+ step the sound, MUTE mutes the drums, STOP lets the ringing sounds go; STOP is kept in ext[5])
 export const PED_STOP_DEFAULT = 80;   // (2.0: STOP's CC lives in ext[7]: < 0x80 the CC, else (1.x's VEL mark) the default)
 export const QUANT = ["NOW", "1 BAR", "2 BARS", "4 BARS"];
 
