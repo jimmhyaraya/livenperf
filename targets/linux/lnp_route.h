@@ -38,7 +38,10 @@ static inline void lnp_route_in(lnp_route *r, const uint8_t *b, int n, int c, in
     int k = lnp_rt_kind(b, n);
     if (c < 0)
         return;
-    if (k == 1 && b[4] == 0x07)                            /* the controller's HELLO: its port, again every 5 s at most */
+    if (k == 1 && b[4] == 0x07 && n >= 7 && b[6] >= 1 && b[6] < 0x80)   /* the controller's HELLO: its port, again every
+                                                           * 5 s at most. (2.0.1, QA VBF-LNX-3) only one the firmware
+                                                           * takes (lnp_ctlh_frame: a model 1 or 2; 0 is a unit's reply,
+                                                           * a truncated one nothing): neither moves the route */
         r->ctl.c = c, r->ctl.p = p, r->ctl_ms = ms;
     else if (k == 2)
         r->ed.c = c, r->ed.p = p;

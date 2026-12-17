@@ -90,8 +90,14 @@ UI_SMALL static uint32_t lnp_player_for(uint32_t place, uint32_t keep)
     uint32_t t, best = LNP_NONE;
     if ((t = lnp_place_trk(place)) != LNP_NONE)
         return t;
-    if (song.sel < NPART && song.sel != keep && !lnp_trk_rings(song.sel))
+    if (song.sel < NPART && song.sel != keep && !lnp_trk_rings(song.sel) && !lnp_snd_edited(song.sel))
         return song.sel;                                 /* (the chosen sound's player, silent: it changes sound) */
+    for (t = 0; t < NPART; t++)                          /* (2.0.1, QA VBF-SCR-3: a sound edited, not STOREd, keeps */
+        if (t != keep && !lnp_trk_rings(t) && !lnp_snd_edited(t) &&   /* its player while another is free: back on */
+            (best == LNP_NONE || lnp_puse[t] < lnp_puse[best]))       /* it, the edit is there) */
+            best = t;
+    if (best != LNP_NONE)
+        return best;
     for (t = 0; t < NPART; t++)
         if (t != keep && !lnp_trk_rings(t) && (best == LNP_NONE || lnp_puse[t] < lnp_puse[best]))
             best = t;
@@ -120,8 +126,11 @@ UI_SMALL static void lnp_play_place(uint32_t place)
     if (t == LNP_NONE)
         return;
     if (lnp_tsnd[t] != place) {
+        int lost = !lnp_show && lnp_snd_edited(t);       /* (2.0.1, SCR-3: every player holds an edit: said, not silent) */
         lnp_player_cut(t);
         lnp_snd_on(t, place);
+        if (lost)
+            ui_message("LOST: SOUND NOT STORED");
     }
     trk[t].p[P_MUTE] = 0;
     lnp_puse[t] = ++lnp_pclk;

@@ -111,6 +111,12 @@ UI_SMALL static void lnp_midi_poll(void)
                 continue;
             if (a == LNP_PA_SCN) {                       /* a CC by its value, NOTE n..n + 7 */
                 uint32_t sc = m < 128u ? (c == m ? v : 0xFFu) : c >= m && c < m + 8u && v ? c - m : 0xFFu;
+                if (m < 128u && c == m) {                /* (2.0.1, QA MAN-3: a momentary pedal's 127 then 0: a value */
+                    uint32_t lv = lnp_ped_lv[a];         /* 64 and up is a press, not a place, and the 0 that */
+                    lnp_ped_lv[a] = (uint8_t)v;          /* releases it nothing: no jump to place 1) */
+                    if (v >= 64u || (!v && lv >= 64u))
+                        continue;
+                }
                 if (sc == 0xFFu)
                     continue;
                 LNP_T_MARK(2u, a);

@@ -5,13 +5,12 @@
 # Taken out on 6bcb7b6 (full run DEPTH=10 PDEPTH=8 NODES=1200: 1200 + 985 screens, 0 T1-T3 texts; C_MIXGO clean):
 #   V20-T123 (SOUNDS T1-T3 rows / ON column / "SAVE AGAIN: INIT T1", ARP PAT's tag, GLO > PLAYER CH "CH n = TRACK n":
 #            none drawn any more) and V20-MIX-1 (MIX reached by SELECT: QA QF-51, e6db836 lnp_ui.c:155).
-#   B_LATCH_REH  show_test.c's known B_LATCH_REH: LATCH on in rehearsal, not shown on STAGE.
+#   B_LATCH_REH  (2.0.1, Core: fixed, a LAT box on rehearsal's STAGE; now required, here and in show_test.c)
 #   QF-57    decided 17-dic (coordinator): GLO > PEDAL MAP names the drums' mute "DR MUTE" and the master's "ALL MUTE".
 #            6bcb7b6 still draws "DRUMS" and "MUTE" (lnp_song.c:220-221 LNP_PAN; lnp_pages.c:800 the list, :1344 ACT).
 #   QE6-01   (new, 6bcb7b6) MIX has no pick at the top left: its header is te_header's (lnp_ui.c:620-625
 #            lnp_on_tracks_head, from lnp_play.c:336 lnp_on_tracks_draw), not ui_draw.c:56 lnp_head_pick; every other
 #            page of the song's level draws it (Jim's fixed regression "the pick, top left, on every screen").
-B_LATCH_REH	STGLATCHTX	STAGE
 QF-57	QF57	PEDAL list DR MUTE
 QF-57	QF57	PEDAL list ALL MUTE
 QF-57	QF57	PEDAL list old

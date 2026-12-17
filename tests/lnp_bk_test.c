@@ -1139,12 +1139,13 @@ int main(void)
             {"PARTS", FAM_SAVE, 0, "PARTS"}, {"SOUNDS", FAM_SAVE, 0, "SOUNDS"}, {"EDIT 1", FAM_EDIT, 0, "EDIT 1"},
             {"FILTER", FAM_EDIT, 0, "FILTER (EDIT)"}, {"FILTER", FAM_FX, 0, "FILTER (FX)"},
             {"GLOBAL", FAM_GLO, 0, "CLICK + SYNC"}, {"REMOTE", FAM_GLO, 0, "REMOTE MAP"}, {"SETUP", FAM_GLO, 0, "DEVICE SETUP"},
-            {"TRACKS", FAM_TRK, 0, "TRACKS"}, {"DRUMS", FAM_TRK, 1, "DRUMS KIT"}, {"DRUMS", FAM_TRK, 2, "DRUMS SOUND"},
-            {"DRUMS", FAM_TRK, 0, "DRUMS GRID"}};
+            {"TRACKS", FAM_TRK, 0, "MIX"}, {"DRUMS", FAM_TRK, 1, "KIT"}, {"DRUMS", FAM_TRK, 2, "DRUM"},
+            {"DRUMS", FAM_TRK, 0, "GRID"}, {"GROOVES", FAM_SAVE, 0, "GROOVE"},   /* (2.0.1, AP-4: the 2.0 names) */
+            {"PART LINK", FAM_SAVE, 0, "LAYER"}};
         uint8_t a1[1] = {3}, pg0 = ui.page, hm = ui.home, st = lnp_stage, sh = lnp_show, sl = lnp_show_list, dp = drum_page;
         uint32_t i, j;
         char why[48];
-        ui.home = 0, lnp_show = 0, lnp_show_list = 0;
+        ui.home = 0, lnp_show = 0, lnp_show_list = 0, lnp_parts_on = 0;   /* (2.0: no parts; LAYER is the song's) */
         for (i = 0; i < sizeof SC / sizeof SC[0]; i++) {
             lnp_stage = 0, ui.menu = 0;
             for (j = 0; j < NPAGES && (PAGES[j].fam != SC[i].fam || strcmp(PAGES[j].title, SC[i].title)); j++)
@@ -1167,7 +1168,7 @@ int main(void)
         ui.menu = 1;
         ed(99, a1, 1);
         CHECK(!strcmp((const char *)rx_last + 7, "MENU"), "SCREEN: MENU");
-        ui.menu = 0, ui.page = pg0, ui.home = hm, lnp_stage = st, lnp_show = sh, lnp_show_list = sl, drum_page = dp;
+        ui.menu = 0, ui.page = pg0, ui.home = hm, lnp_stage = st, lnp_show = sh, lnp_show_list = sl, drum_page = dp, lnp_parts_on = 1;
     }
 
     printf("lnp_bk: %s\n", fails ? "FAILED" : "ok");

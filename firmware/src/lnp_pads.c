@@ -448,9 +448,10 @@ static void lnp_pads_rgb(uint8_t c[LNP_NPAD][3])
         c[n][0] = lnp_pad_c[LNP_PP_DEG(n)][0], c[n][1] = lnp_pad_c[LNP_PP_DEG(n)][1],
         c[n][2] = lnp_pad_c[LNP_PP_DEG(n)][2];
 }
-UI_SMALL static void lnp_pads_mode_next(void)            /* STAGE -> PLAY -> SOUNDS -> SONG+TRACKS */
+UI_SMALL static void lnp_pads_mode_next(void)            /* STAGE -> PLAY -> SOUNDS -> SONG+TRACKS (2.0.1: said
+                                                          * "PADS: SONGS", no tracks in 2.0) */
 {
-    static const char *const M[4] = {"PADS: STAGE", "PADS: PLAY", "PADS: SOUNDS", "PADS: SONG+TRACKS"};
+    static const char *const M[4] = {"PADS: STAGE", "PADS: PLAY", "PADS: SOUNDS", "PADS: SONGS"};
     lnp_smk_play = (uint8_t)((lnp_smk_play + 1u) % 4u);   /* (1.1: SONG + TRACKS) */
     ui_message(M[lnp_smk_play]);
     lnp_set_touch();                                     /* (0.7: remembered, the setlist's ext[6]) */
@@ -844,7 +845,7 @@ UI_SMALL static void lnp_cols_fad(void)
     if (d == LNP_FD_CC)
         fmt_int(v, lnp_fd_arg(i)), draw_column(2, "CC", v, "", VAL(2u), -1, ICON_AUTO);
     else
-        draw_column(2, "TRACK", LNP_FD_TRK(d) ? LNP_FTN[lnp_fd_trk(i)] : "--", "", LNP_FD_TRK(d) ? VAL(2u) : C_DIM, -1,
+        draw_column(2, "SOUND", LNP_FD_TRK(d) ? LNP_FTN[lnp_fd_trk(i)] : "--", "", LNP_FD_TRK(d) ? VAL(2u) : C_DIM, -1,
                     ICON_AUTO);
     draw_column(3, "PARAM", d == LNP_FD_PARAM && lnp_fd_pdesc(i) ? lnp_fd_pdesc(i)->label : "--", "",
                 d == LNP_FD_PARAM ? VAL(3u) : C_DIM, -1, ICON_AUTO);

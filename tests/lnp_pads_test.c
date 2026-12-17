@@ -216,6 +216,32 @@ int main(void)
         lnp_set_read();
         CHECK(lnp_ped[LNP_PA_STOP] == 40u && lnp_setobj_xip->ext[7] == 40u, "pedal STOP > on CC 40: kept (%u)",
               lnp_ped[LNP_PA_STOP]);
+        {   /* (2.0.1, QA MAN-2) a NOTE 64..127 (0xC0..) kept too; 0.9's KEY VELOCITY mark there, unmarked: CC 80 */
+            static const uint8_t NC[] = {0x80u | 50u, 0x80u | 64u, 0x80u | 100u, 0x80u | 127u, LNP_PED_OFF};
+            uint32_t k;
+            for (k = 0; k < sizeof NC; k++) {
+                lnp_ped[LNP_PA_STOP] = NC[k];
+                lnp_set_touch();
+                lnp_set_save();
+                lnp_ped[LNP_PA_STOP] = 0u;
+                lnp_set_read();
+                CHECK(lnp_ped[LNP_PA_STOP] == NC[k], "pedal STOP > on code 0x%02X: kept (0x%02X)", NC[k], lnp_ped[LNP_PA_STOP]);
+            }
+            lnp_ped[LNP_PA_STOP] = LNP_PED_STOP0;
+            {
+                lnp_setobj_t *o = (lnp_setobj_t *)(uintptr_t)lnp_setobj_xip;
+                o->ext[7] = 0xC1u;                       /* (a 0.9 set: its mark; the host's flash is RAM) */
+            }
+            lnp_set_touch();
+            lnp_set_save();                              /* (kept as it was at CC 80, rmt[54] bit 3 clear) */
+            CHECK(lnp_setobj_xip->ext[7] == 0xC1u && !(lnp_setobj_xip->rmt[54] & LNP_RMT_STOPHI),
+                  "pedal STOP > at CC 80: 0.9's mark kept unmarked (%x %x)", lnp_setobj_xip->ext[7], lnp_setobj_xip->rmt[54]);
+            lnp_ped[LNP_PA_STOP] = 0u;
+            lnp_set_read();
+            CHECK(lnp_ped[LNP_PA_STOP] == LNP_PED_STOP0, "pedal STOP >: 0.9's mark 0xC1 unmarked reads as CC 80 (%u)",
+                  lnp_ped[LNP_PA_STOP]);
+            lnp_ped[LNP_PA_STOP] = 40u;
+        }
         /* the master MUTE, action 15 (its code ^ 0x80 in ext[5]: 0, a 1.x set's, OFF) */
         CHECK(!strcmp(LNP_PAN[LNP_PA_MALL], "ALL MUTE") && LNP_PA == 15u, "pedal: action 15 ALL MUTE (QA QF-57; was MUTE) (%s)", LNP_PAN[LNP_PA_MALL]);
         lnp_ped[LNP_PA_MALL] = 41u, lnp_ped_sync();

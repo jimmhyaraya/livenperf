@@ -468,7 +468,8 @@ def screen_walk(c, t):
         for b in seq:
             k = P.BUTTONS.index(b)
             t.test(2, P.u35(1 << k)); t.wait(80); t.test(2, P.u35(0)); t.wait(250)
-        t.test(5, b"\x00")
+        t.wait(1400)                                     # (2.0.1: a button's message, 1.5 s, gone before the hash: on
+        t.test(5, b"\x00")                               # a unit its timing moved it in or out of the walk's hash)
         t.wait(400)
         r = t.test(5, b"\x01")
         ok = r and r[0] in (0, 4)

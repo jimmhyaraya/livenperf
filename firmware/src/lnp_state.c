@@ -70,12 +70,14 @@ UI_SMALL static const char *lnp_sv_screen(void)
         return "MENU";
     if (lnp_show && lnp_show_list)
         return "SHOW SETLIST";
-    if (lnp_stage || lnp_show)
-        return layer_now() == LY_STEP ? "STAGE LAYER" : lnp_show ? "SHOW STAGE" : "STAGE";
+    if (lnp_stage || lnp_show)                         /* (2.0.1, App AP-4: the screen's and the 2.0 manual's names, */
+        return lnp_show ? "SHOW STAGE" : "STAGE";      /* as lnp_ui.c's title: SEQ held is STAGE's, no page of its own) */
+    if (on_drum_page() || (!ui.home && pg->graph == GR_LGRV))
+        return LNP_DRUM_SIB[lnp_drum_sib_at()];        /* GROOVE GRID KIT DRUM */
     if (ui.home || pg->scope == SC_TRK)
-        return "TRACKS";
-    if (on_drum_page())
-        return drum_page == 2u ? "DRUMS SOUND" : drum_page ? "DRUMS KIT" : "DRUMS GRID";
+        return "MIX";
+    if (pg->graph == GR_LSCNL && !lnp_parts_on)
+        return "LAYER";
     if (pg->fam == FAM_GLO) {
         k = page_pos(&n);
         return k >= 1u && k <= NELEM(LNP_GLO_TI) ? LNP_GLO_TI[k - 1u] : pg->title;

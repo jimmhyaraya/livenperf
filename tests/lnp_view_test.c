@@ -112,7 +112,7 @@ static void bipolar(void)
         if (PAGES[p].fam == FAM_GLO || PAGES[p].scope == SC_STEP)
             continue;
         go(p);
-        if (!lnp_view_cols_now())
+        if (!lnp_view_cols_now() || on_drum_page())     /* (the drums' pages: their own columns, below) */
             continue;
         for (c = 0; c < 4u; c++) {
             int16_t *vp;
@@ -122,6 +122,25 @@ static void bipolar(void)
         }
     }
     CHECK(n > 0u && !bad, "bipolar columns: %u, %u not a signed range", n, bad);
+    {   /* (2.0.1, QA VBF-SCR-13) the drums' pages: what centres, what picks (no gauge) */
+        static const struct { uint8_t dp; int8_t bip, none0, none1; } DP[3] = {{0, -1, 1, 1}, {1, 3, 1, 0}, {2, 1, 1, 0}};
+        uint32_t i;
+        for (i = 0; i < 3u; i++) {
+            go(page_of(GR_NONE, FAM_ENV));
+            song.sel = TRK_DRUM, studio_open(SC_DRUM);
+            drum_page = DP[i].dp, ui.force = 1;
+            ui_frame(), ui_frame(), ui_frame();
+            CHECK(on_drum_page() && lnp_view_cols_now(), "drums page %u: its columns", DP[i].dp);
+            for (c = 0; c < 4u; c++)
+                CHECK(lnp_view.col[c].bipolar == ((int)c == DP[i].bip), "drums page %u column %u (%s): bipolar %u",
+                      DP[i].dp, c, lnp_view.col[c].lb, lnp_view.col[c].bipolar);
+            CHECK(lnp_view.col[0].ratio == -1 && (lnp_view.col[1].ratio == -1) == DP[i].none1 &&
+                  lnp_view.col[2].ratio >= 0, "drums page %u: no gauge where a column picks (%d %d %d)", DP[i].dp,
+                  lnp_view.col[0].ratio, lnp_view.col[1].ratio, lnp_view.col[2].ratio);
+        }
+        drum_page = 0, song.sel = 0;
+        go(page_of(GR_NONE, FAM_ENV));
+    }
 }
 
 static void lists(void)

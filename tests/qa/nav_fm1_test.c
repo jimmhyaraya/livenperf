@@ -527,7 +527,8 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
         } else if (nosong0 && d < 0 && lv0 >= 2u && lv1 == 1u) {
             ;                                              /* (no song: STAGE and SETLIST only) */
         } else if ((int)lv1 != (int)lv0 + d && !(d < 0 && lv0 == 0u) && !(d > 0 && lv0 >= top) &&
-                   !(drum0 && d > 0 && (strstr(k0, "GRID") || !strncmp(k0, "DRUMS ", 6)))) {   /* (the GRID, 1.x; 2.0:
+                   !(drum0 && d > 0 && (strstr(k0, "GRID") || !strncmp(k0, "DRUMS ", 6) || !strncmp(k0, "KIT|", 4) ||
+                                    !strncmp(k0, "DRUM|", 5)))) {   /* (2.0.1, AP-4: the screens' 2.0 names) */   /* (the GRID, 1.x; 2.0:
                                                           * its siblings KIT / DRUM too, the drums' bottom: nothing below) */
             viol("PRESLV", sg, "PRESETS %+d: level %u -> %u (%s)", d, lv0, lv1, k1);
         }
@@ -574,7 +575,7 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
             viol("PAGEBTN", sg, "%s went to %s (msg %s)", an, k1, msg_log);
         (void)fam0;
     }
-    if (a == A_SEQ && !sub0 && !strstr(k1, "GROOVES") && !strstr(k1, "GRID"))
+    if (a == A_SEQ && !sub0 && !strstr(k1, "GROOVE") && !strstr(k1, "GRID"))   /* (GROOVES 1.x, GROOVE 2.0.1) */
         viol("SEQBTN", sg, "SEQ went to %s", k1);
     /* new cuts */
     /* dead */

@@ -65,7 +65,7 @@ static const char *qa_ln(const char *s)
 /* ------------------------------------------------------------------ violations */
 static const char *const KNOWN[] = {
     /* filled with the findings confirmed by reading the code (see /tmp/qa-show/informe.txt) */
-    "B_LATCH_REH", "B_LIST_MUTE", "B_LIST_LATCH", "B_LIST_PUNCH", "B_LIST_DROP", "B_LIST_PFX", "B_LIST_END",
+    "B_LIST_MUTE", "B_LIST_LATCH", "B_LIST_PUNCH", "B_LIST_DROP", "B_LIST_PFX", "B_LIST_END",
     "B_PICK_LATCH", "B_PICK_CUE", "B_DROP_UNDER_MUTE", "B_COUNT_TEXT", "C_BAND_CUE", "A_FLASH_MODEPEND",
     "A_PERSIST_PFX", "A_PERSIST_PADS", "X_ENVLFO_TWICE", "B_PICK_OCT", "B_ASK_TOGGLES", "B_LIST_CUE_NAME",
     "F_EXIT_SCREEN_HELD", "Y_REH_PEDAL_DISCARDS", "Y_SHOW_OCT_STAYS", "X_PARTNUM_RELEASE", "X_FX_ENDS_PEDAL_PUNCH",

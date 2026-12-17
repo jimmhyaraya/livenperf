@@ -206,12 +206,14 @@ static uint8_t lnp_fad[12];
 #define LNP_FD_POK(id) ((id) < P_COUNT && ((id) >= P_E0 || (!TP[id].names && TP[id].max - TP[id].min >= 16 && (id) != P_SLEN && (id) != P_AT)))
 _Static_assert(P_COUNT <= 128u, "a fader's SOUND PARAM: a 7-bit argument");
 #define LNP_RMT_OK 0x7Eu
+#define LNP_RMT_STOPHI 8u                        /* (2.0.1, QA MAN-2) rmt[54] bit 3: ext[7] 0xC0.. is STOP >'s NOTE 64..127 */
 /* phase 8: what each CC or NOTE of the Show channel does (GLO > MIDI 5). A byte an action: 0..127 that CC, 0x81..0xFF
  * NOTE 1..127 (the same code seq.c lnp_pmap uses), 0x80 OFF. SCN 1-8: a CC by its value (0..7), a NOTE n by n..n + 7 */
 #define LNP_PA0 11u                               /* (PUNCH, the 11th: an object with 10, its OK at [10], read) */
 #define LNP_PA 15u                                /* (v0.3: END and DROP, kept in ext[3], ext[4]; 2.0 STOP > in ext[7]:
-                                                  * 1..0x7F its CC, 0x80 OFF, 0x81..0xBF NOTE 1..63; 0 (1.x, never
-                                                  * set) or 0xC0.. (0.9's SMK KEY VELOCITY mark): CC 80; 2.0 MUTE, the
+                                                  * 1..0x7F its CC, 0x80 OFF, 0x81..0xFF NOTE 1..127 (0xC0.. with
+                                                  * rmt[54] bit 3, 2.0.1); 0 (1.x, never set) or 0xC0.. unmarked (0.9's SMK
+                                                  * KEY VELOCITY mark): CC 80; 2.0 MUTE, the
                                                   * master, in ext[5] as its code ^ 0x80 (0: OFF, a 1.x set's) */
 #define LNP_PED_OFF 0x80u
 #define LNP_PED_OK 0xA5u
@@ -821,10 +823,12 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
     if (lnp_ped[LNP_PA_STOP] != LNP_PED_STOP0 || (o->ext[7] && o->ext[7] < 0xC0u))   /* (2.0: STOP >; at its CC 80
                                                           * a 1.x byte that reads as it (0, the SMK's KEY VELOCITY mark
                                                           * 0xC0..) is kept as it was; CC 0 reads back as 80) */
-        o->ext[7] = lnp_ped[LNP_PA_STOP] < 0xC0u ? lnp_ped[LNP_PA_STOP] : LNP_PED_OFF;
+        o->ext[7] = lnp_ped[LNP_PA_STOP];               /* (2.0.1, QA MAN-2: NOTE 64..127 too, 0xC0.., marked) */
                                                          /* (1.0, DevOps: the FM-1 keeps ext[6] as read: an SMK's set
                                                           * through an FM-1 and back keeps its pads) */
     lnp_rmt_put(o->rmt);
+    if (o->ext[7] >= 0xC0u && o->ext[7] == lnp_ped[LNP_PA_STOP])
+        o->rmt[54] |= LNP_RMT_STOPHI;                   /* (2.0.1: this ext[7] is STOP >'s NOTE, not 0.9's mark) */
     memcpy(o->fad, lnp_fad, sizeof lnp_fad);
     return o;
 }
@@ -942,8 +946,9 @@ UI_SMALL static void lnp_set_read(void)
     if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V4 && lnp_setobj_xip->ext[0] == LNP_EXT_OK) {
         lnp_quant = lnp_setobj_xip->ext[1] & 3u, lnp_cin = lnp_setobj_xip->ext[2] & 1u;   /* (v0.3; before: NOW, OFF, */
         lnp_ped[LNP_PA_END] = lnp_setobj_xip->ext[3], lnp_ped[LNP_PA_DROP] = lnp_setobj_xip->ext[4];   /* CC 31, 32) */
-        if (lnp_setobj_xip->ext[7] && lnp_setobj_xip->ext[7] < 0xC0u)   /* (2.0: STOP >; 0: a 1.x set, 0xC0..: 0.9's
-                                                          * KEY VELOCITY mark: CC 80) */
+        if (lnp_setobj_xip->ext[7] && (lnp_setobj_xip->ext[7] < 0xC0u ||   /* (2.0: STOP >; 0: a 1.x set, 0xC0..: */
+            (lnp_setobj_len >= LNP_SETOBJ_V5 && lnp_setobj_xip->rmt[0] == LNP_RMT_OK &&   /* 0.9's KEY VELOCITY mark, */
+             (lnp_setobj_xip->rmt[54] & LNP_RMT_STOPHI))))  /* CC 80; 2.0.1: NOTE 64..127, marked in rmt[54]) */
             lnp_ped[LNP_PA_STOP] = lnp_setobj_xip->ext[7];
         lnp_parts_on = LNP_PARTS_KEEP && lnp_setobj_xip->ext[5] == LNP_PARTS_MK;
         if (!lnp_parts_on)                               /* (2.0: the master MUTE; 0, a 1.x set's: OFF) */
