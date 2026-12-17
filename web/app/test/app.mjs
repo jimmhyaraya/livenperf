@@ -8,6 +8,7 @@ import { memoryKv } from "../js/kv.js";
 import { Store } from "#core/store.js";
 import { objectsOf, restore } from "#core/backup.js";
 import { LNP } from "#core/format.js";
+import { Names } from "../js/names.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(f, ms = 3000, what = "condition") {
@@ -180,6 +181,29 @@ await test("the emulator's port (any name) is tried; a USB port with a stranger'
   const be = demoBackend({ latency: 0 }); be.kind = "emu"; const list = be.list; be.list = async () => (await list()).map((p) => ({ ...p, name: "Emulator 0.5" }));
   const c = new Connection(be, fast); c.start(); await until(() => c.ready); c.stop();
 });
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
+});
 console.log(`app: ${n} tests passed (total)`);
 await test("STATS status: playing / SHOW known; a firmware without STATS: unknown", async () => {
   const be = demoBackend({ latency: 0 }), c = new Connection(be, fast);
@@ -206,6 +230,31 @@ await test("STATE layout: encode / parse round trip", async () => {
   const p = parseState(encodeState(s));
   for (const k of Object.keys(s)) assert.deepEqual(p[k], s[k], k);
   assert.equal(parseState([2, ...encodeState(s).slice(1)]), null, "another version: not read");
+});
+await test("2.0 STATE (28 bytes): the chosen sound, the list, the drums' mute, the ones still sounding, the layer", async () => {
+  const s = { playing: true, song: 3, bpm: 120, sound: 9, nSounds: 12, drumsMuted: true, ringing: [0, 6, 7, 13, 15], layer: 10 };
+  const b = encodeState(s); assert.equal(b.length, 28); assert.ok(b.every((x) => x >= 0 && x <= 127), "7-bit");
+  const p = parseState(b);
+  for (const k of ["sound", "nSounds", "drumsMuted", "ringing", "layer"]) assert.deepEqual(p[k], s[k], k);
+  assert.deepEqual(b.slice(24, 27), [0b1000001, 0b1000001, 0b10], "bit p of 24..26 (contract 5)");
+  const none = parseState(encodeState({ ...s, sound: null, layer: null, ringing: [] }));
+  assert.equal(none.sound, null); assert.equal(none.layer, null); assert.deepEqual(none.ringing, []);
+  const old = parseState(encodeState({ song: 3 })); assert.equal(old.sound, undefined, "a 1.x firmware (21 bytes): no sounds view");
+  // the demo as a 2.0 unit
+  const be = demoBackend({ latency: 0, v2: true }), c = new Connection(be, fast), ls = new LiveState(c);
+  c.start(); await until(() => ls.supported === true, 2000, "watch");
+  assert.equal(ls.s.sound, 0); assert.equal(ls.s.nSounds, 9); assert.equal(ls.s.drumsMuted, false);
+  be.sim.soundStep(1); be.sim.drums(); await until(() => ls.s.sound === 1 && ls.s.drumsMuted, 2000, "pushed");
+  c.stop();
+});
+await test("2.0 PERFORM: SOUND -/+ and STOP from the pedal map; STOP absent before 2.0", async () => {
+  const FMT = await import("#core/format.js"), PF = await import("../js/perform.js");
+  const so = FMT.decodeSetobj(null); so.ped[6] = 26; so.ped[7] = 27; so.ped[9] = 29;
+  let m = PF.mapFrom(so);
+  assert.deepEqual([m.sndm.code, m.sndp.code, m.mute.code], [26, 27, 29]);
+  assert.equal(m.stop.code, so.ped[13] ?? null, "STOP: the editor core's code (factory CC 86 in 2.0)");
+  so.ped[13] = 0x80; m = PF.mapFrom(so); assert.ok(!PF.usable(m.stop), "STOP OFF: the button stays off");
+  so.ped[13] = 33; m = PF.mapFrom(so); assert.equal(m.stop.code, 33);
 });
 await test("live state: WATCH, pushes while playing, part changes, stop", async () => {
   const be = demoBackend({ latency: 0 }), c = new Connection(be, fast), ls = new LiveState(c);
@@ -263,6 +312,36 @@ await test("a working copy saved before the update to 1.4.1 is converted, not lo
   assert.ok(s, "the song is still there"); assert.equal(s.bpm, 133, "the change survived");
   c.stop();
 });
+await test("2.0 (lnp 2, songs v5): connects, merges by bank, a 1.4 working copy survives the update", async () => {
+  const be = demoBackend({ latency: 0, mock: { s3: 5, u2: true } }), kv = memoryKv();
+  let c = new Connection(be, fast), st = new Store();
+  c.start(); await until(() => c.ready || c.err, 3000, "ready"); assert.ok(c.ready, "lnp_proto 2 accepted: " + c.err);
+  await readMerged(c.rq, st);
+  assert.equal(st.lay.v, 5);
+  const used = st.songs.filter((x) => x.used).map((x) => x.slot), mine = used[0], theirs = used.find((k) => st.songAt(k).id !== st.songAt(mine).id);
+  st.songs[mine].bpm = 141; await saveWork(kv, st); c.stop();
+  const bid = st.songAt(theirs).id, fmw = new Store(); fmw.lay = st.lay; fmw.setObjects(be.device.objs, st.lay); fmw.songs[theirs].bpm = 77;
+  be.device.objs.set(bid, fmw.objectBytes(bid));
+  st = new Store(); await loadWork(kv, st); assert.equal(st.lay.v, 5);
+  c = new Connection(be, fast); c.start(); await until(() => c.ready);
+  const r = await readMerged(c.rq, st);
+  assert.deepEqual(r.conflicts, []); assert.deepEqual(r.took, [bid]);
+  await c.write((rq) => st.send(rq));
+  const check = new Store(); await check.read(c.rq);
+  assert.equal(check.songs[mine].bpm, 141); assert.equal(check.songs[theirs].bpm, 77);
+  c.stop();
+  // a copy saved on 1.4.x (v4), the unit updated to 2.0 (v5): converted, the change kept
+  const o = demoBackend({ latency: 0, mock: { s3: 4, u2: true } }), kv2 = memoryKv();
+  c = new Connection(o, fast); st = new Store(); c.start(); await until(() => c.ready);
+  await readMerged(c.rq, st); const k = st.songs.find((x) => x.used).slot, name = st.songs[k].name;
+  st.songs[k].bpm = 133; await saveWork(kv2, st); c.stop();
+  const n5 = demoBackend({ latency: 0, mock: { s3: 5, u2: true } });
+  st = new Store(); await loadWork(kv2, st); assert.equal(st.lay.v, 4);
+  c = new Connection(n5, fast); c.start(); await until(() => c.ready);
+  await readMerged(c.rq, st); assert.equal(st.lay.v, 5);
+  const s5 = st.songs.find((x) => x.used && x.name === name); assert.ok(s5); assert.equal(s5.bpm, 133);
+  c.stop();
+});
 await test("lyrics follow the song, never the slot", async () => {
   const song = (name) => ({ used: true, name });
   let songs = [song("LUZ"), song("MAR"), song("RUTA")];
@@ -280,6 +359,29 @@ await test("lyrics follow the song, never the slot", async () => {
   // two songs with a name whose note is elsewhere: ambiguous, not shown
   const n2 = { 5: { name: "ECO", text: "x" } }, s2 = [song("ECO"), song("ECO")];
   assert.equal(NT.noteFor(n2, s2, 0).state, "ambiguous");
+});
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
 });
 console.log(`app: ${n} tests passed (total)`);
 
@@ -321,6 +423,29 @@ await test("PERFORM: two pedal codes never reach the FM-1 together (burst filter
   p.cut();                                                                 // the app goes away: presses dropped, releases sent
   assert.deepEqual(sent.slice(3).map((s) => s[1] + ":" + s[2]), ["85:0"]);
 });
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
+});
 console.log(`app: ${n} tests passed (total)`);
 
 const UMP = await import("../js/midi/ump.js");
@@ -354,6 +479,29 @@ await test("iOS module (fake CoreMIDI): the app talks UMP to it, gets whole SysE
   assert.deepEqual(rx, [reply]);
   ls.state({ id: "77", state: "disconnected" }); assert.equal(closed, 1);
 });
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
+});
 console.log(`app: ${n} tests passed (total)`);
 await test("setlist object V5 (3,844 B, SMK-37 faders): PERFORM reads the same maps", async () => {
   const raw = new Uint8Array(LNP.SETOBJ.sizeFad);
@@ -362,6 +510,29 @@ await test("setlist object V5 (3,844 B, SMK-37 faders): PERFORM reads the same m
   raw[LNP.SETOBJ.ext + 5] = 77; raw[LNP.SETOBJ.ext + 6] = 88; raw[3839] = 99;          // (pads' pressure, faders)
   const back = FMT.encodeSetobj(FMT.decodeSetobj(raw));
   assert.equal(back.length, 3840); assert.deepEqual([back[LNP.SETOBJ.ext + 5], back[LNP.SETOBJ.ext + 6], back[3839]], [77, 88, 99]);
+});
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
 });
 console.log(`app: ${n} tests passed (total)`);
 
@@ -409,6 +580,29 @@ await test("tuner: guitar strings found within 2 cents; silence and noise give n
   assert.deepEqual(PT.noteOf(442, 440), { midi: 69, name: "A", octave: 4, cents: 8 });
   assert.equal(PT.noteOf(432, 432).cents, 0);
 });
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
+});
 console.log(`app: ${n} tests passed (total)`);
 
 const HL = await import("../js/help.js"), { annex } = await import("../tools/help-build.mjs");
@@ -435,6 +629,29 @@ await test("DISCOVER: the manual's screens, found by the unit's screen title, or
   const be2 = demoBackend({ latency: 0, noScreen: true }), c2 = new Connection(be2, fast);
   c2.start(); await until(() => c2.ready); assert.equal(await readScreen(c2), null); c2.stop();
 });
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
+});
 console.log(`app: ${n} tests passed (total)`);
 await test("1.0: the automatic backup keeps the USER banks 52.. (FM-1 52-57, SMK-37 52-61), 6/7 only empty, and restores them", async () => {
   for (const [board, last] of [[0, 57], [1, 61]]) {
@@ -450,5 +667,28 @@ await test("1.0: the automatic backup keeps the USER banks 52.. (FM-1 52-57, SMK
     assert.equal(out.failed.length, 0); assert.ok(out.written.includes(52));
     c.stop();
   }
+});
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
 });
 console.log(`app: ${n} tests passed (total)`);

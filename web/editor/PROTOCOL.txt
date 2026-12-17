@@ -3,7 +3,7 @@ LIVEnPERF editor door - USB protocol, contract v1 (agreed 2026-12-05 between the
 The FM-1 keeps SLOOP's editor protocol (web/EDITOR_PROTOCOL.md: SysEx F0 7D 46 4C <cmd> ... F7, one reply per
 request). LIVEnPERF adds:
 
-1. INFO (cmd 1): after the protocol byte, three bytes: lnp_proto = 1, song_ver = LNP_VER (2), set_ver = 3; then one
+1. INFO (cmd 1): after the protocol byte, three bytes: lnp_proto = 1, song_ver = LNP_VER (2; 3 in 1.4, 4 in 1.4.1, 5 in 2.0), set_ver = 3; then one
    byte board: 0 FM-1, 1 SMK-37 (a firmware without it reads as an FM-1; agreed with Core Developer 2026-12-06).
    The version string stays the inherited one. No lnp_proto byte: not LIVEnPERF, or a firmware without the door.
    The editor writes nothing to a device whose lnp_proto differs from its own.
@@ -32,6 +32,19 @@ request). LIVEnPERF adds:
               rmt[54] bit 2 the SMK's MODE CONTROL (2.0; lnp_bk accepts it from PR #37). Device tab: js/glo.js.
      41 + b   song bank b. Since 1.4.1 (lnp_song4.h): b = 0..1, 14 x lnp_csong_t of 274 B = 3,836 B (references and the
               mix). Before: b = 0..8, 3 x lnp_song_t of 1,280 B (1.4: 7 banks of 4 x 784 B). An empty song is all zeros.
+              2.0 (INFO song_ver 5; contract-2.0 section 6): the same banks 41/42, 14 x 274 B = 3,836 B, record version 5:
+                0 used (0xA6), ver 5, np, root    4 scale, sig, rsv[2]    8 bpm i16, swing i16    12 name[12]
+                24 place[16] x 7 B: f (bits 0-1 kind: 0 empty, 1 a sound; bit 6 MODE PAT; bit 7 muted), ref lo, ref hi (bit 15: a
+                   USER sound, bits 0-14 = slot + 1; else factory: engine = bits 8-14, preset = bits 0-7), level 0..127 (0xFF: the
+                   sound's own), pan -64..63 (-128: own), pattern (bank pattern 1..24, 0 none), layer (1 + the partner place, 0 none)
+                136 arp[8] x 9 B: 1 + the place (0 free), then P_AMODE..P_AORDER (the song's arp of places on MODE PAT)
+                208 dkit, 209 dathi (P_AT's high byte), 210 dp[64] = the drums' P_LEVEL..P_AT (the song's own drums; P_MUTE = drums muted)
+              The unit converts a v4 bank at power-on and when BK_PUT brings one (places keep their index; the v4 drum place becomes
+              empty; pref -> place.pattern; the PAT arps of places 1..7 -> arp[]; the drums' record -> dkit/dathi/dp). A 1.4.x unit
+              reads only ver 4: a v5 bank to it is refused (rc 2). The editor (js/format.js) reads v4 and v5 and writes the unit's:
+              song4to5 / song5to4 / unpack5 / pack5into / encode5 / convertSongs; backups of either layout restore onto a v5 unit
+              (v4 converted, v5 byte-exact); v5 files onto 1.4.x units are left out ("songsNewer"); js/mock.js {s3: 5} / ?demo&fw=2.0
+              is a 2.0 unit.
    BK_LIST lists 40..49 (length 0: never saved). Before its snapshot the FM-1 saves what is pending (stopped and not
    in SHOW only).
    A commit is checked as a load: structural errors answer rc 2 (lengths, magics, versions, names, sound kinds,

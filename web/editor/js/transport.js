@@ -58,6 +58,13 @@ export async function midiEvents(cb) {
   return ins.length ? () => ins.forEach((i) => i.removeEventListener("midimessage", f)) : null;
 }
 
+let usbOut = null;
+// one MIDI channel message to the FM-1 on USB; false when there is none
+export function usbMidi(bytes) {
+  if (!usbOut) return false;
+  try { usbOut.send(Array.from(bytes)); return true; } catch { return false; }
+}
+
 export async function openUsb({ onPush, onLost } = {}) {
   if (!hasWebMidi()) throw Object.assign(new Error("noMidi"), { key: "noMidi" });
   let access;
@@ -75,9 +82,10 @@ export async function openUsb({ onPush, onLost } = {}) {
     input.onmidimessage = (e) => link.receive(e.data);
     try {
       await rq([1, []], { timeout: 500, retries: 3 });          // INFO: the first one that answers is the FM-1
-      access.onstatechange = (e) => { if (e.port === input && e.port.state === "disconnected") { link.close(); onLost && onLost(); } };
+      access.onstatechange = (e) => { if (e.port === input && e.port.state === "disconnected") { if (usbOut === output) usbOut = null; link.close(); onLost && onLost(); } };
       const id = await identify(input, output);
-      return { name: input.name, id, rq, close: () => { link.close(); input.onmidimessage = null; access.onstatechange = null; } };
+      usbOut = output;
+      return { name: input.name, id, rq, close: () => { if (usbOut === output) usbOut = null; link.close(); input.onmidimessage = null; access.onstatechange = null; } };
     } catch { link.close(); input.onmidimessage = null; }
   }
   }
@@ -119,8 +127,15 @@ export function openEmu({ onPush, onWaiting, onRestart } = {}) {
   });
 }
 
-export function openDemo({ onPush, board = 0, u2 = false, s3 = false, vel = false } = {}) {
-  const dev = makeMockDevice({ latency: 3, board, u2, s3, vel });
+// (2026-12-17, the play panel) one MIDI channel message to the emulator tab; false when there is none open
+export function emuMidi(bytes) {
+  if (!emuWin || emuWin.closed) return false;
+  emuWin.postMessage({ lnp: "midi", bytes: Array.from(bytes) }, location.origin);
+  return true;
+}
+
+export function openDemo({ onPush, board = 0, u2 = false, s3 = false, vel = false, engines } = {}) {
+  const dev = makeMockDevice({ latency: 3, board, u2, s3, vel, engines });
   const { link, rq } = linked((d) => dev.send(d), onPush);
   dev.onmessage = (d) => link.receive(d);
   globalThis.__lnpDemo = dev;                                    // (the tests look at the demo unit)

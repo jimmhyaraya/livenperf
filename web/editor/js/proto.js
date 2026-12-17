@@ -14,7 +14,8 @@ export const CMD = Object.freeze({
   STATE: 99, STATE_PUSH: 100,                            // (the FM-1's state, web/app/STATE.txt v1)
 });
 export const PUSH = new Set([23, 24, 26, 32, 100]);          // frames the device sends on its own (they answer nothing)
-export const LNP_PROTO = 1;                              // the LIVEnPERF contract this editor speaks
+export const LNP_PROTO = 2;                              // the LIVEnPERF contract this editor speaks (2.0: 16 sound places, v5 songs)
+export const LNP_PROTO_MIN = 1;                          // ...and the 1.x units' (INFO song_ver says which song record to write)
 
 const SOX = 0xF0, EOX = 0xF7;
 const is7 = (x) => Number.isInteger(x) && x >= 0 && x < 128;
@@ -239,7 +240,7 @@ export class DeviceError extends Error { constructor(key, detail) { super(detail
 // dev = {rq(r, opt) -> reply args}: what the editor does with an FM-1 (or the emulator, or the demo)
 export async function readInfo(rq) {
   const info = parse[CMD.INFO](await rq(req.info(), { timeout: 800, retries: 2 }));
-  if (info.lnp !== LNP_PROTO) throw new DeviceError(info.lnp > LNP_PROTO ? "editorOld" : "firmwareOld", `lnp_proto ${info.lnp}`);
+  if (info.lnp < LNP_PROTO_MIN || info.lnp > LNP_PROTO) throw new DeviceError(info.lnp > LNP_PROTO ? "editorOld" : "firmwareOld", `lnp_proto ${info.lnp}`);
   getStep = info.board === 2 ? 192 : 256;
   return info;
 }

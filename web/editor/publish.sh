@@ -7,14 +7,16 @@ set -e
 cd "$(dirname "$0")"
 node test/layout.mjs
 node test/protocol.mjs
+node test/viz.mjs
+node test/graphs.mjs
 OUT=${OUT:-../../docs/editor}
 VERSION=$(sed -n 's/^export const EDITOR_VERSION = "\([^"]*\)".*/\1/p' js/app.js)
-BUILD=$(cat index.html css/*.css js/*.js pick.svg | sha256sum | cut -c1-8)
+BUILD=$(cat index.html css/*.css js/*.js pick.svg fonts/*.ttf | sha256sum | cut -c1-8)
 rm -rf "$OUT"
 mkdir -p "$OUT/css" "$OUT/js"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@BUILD@/$BUILD/g" index.html > "$OUT/index.html"
-cp css/*.css "$OUT/css/"
+for f in css/*.css; do sed -e "s/@BUILD@/$BUILD/g" "$f" > "$OUT/$f"; done   # (the fonts are fetched with ?v=BUILD too: theme2.css)
 for f in js/*.js; do sed -e "s/\(from \"\.\/[a-z0-9-]*\.js\)\"/\1?v=$BUILD\"/g" "$f" > "$OUT/$f"; done
-cp pick.svg privacy.html "$OUT/"
+mkdir -p "$OUT/fonts" && cp fonts/* "$OUT/fonts/"; cp pick.svg privacy.html "$OUT/"
 if [ -d packs ]; then mkdir -p "$OUT/packs" && cp packs/*.json "$OUT/packs/"; fi
 echo "editor: $OUT (version $VERSION, build $BUILD)"
