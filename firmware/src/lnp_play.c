@@ -357,7 +357,7 @@ UI_SMALL static int lnp_on_tracks_draw(void)     /* 1: MIX drawn (a song loaded)
             if (r < tot) {
                 lv = lnp_mix_val(p, &pn);
                 if (on)
-                    cv_rect(0, 1, 234, LNP_MX_H - 2, C_AMB);
+                    lnp_rrect(0, 1, 234, LNP_MX_H - 2, C_AMB);
                 if (p < LNP_SNDS) {
                     char num[4];
                     lnp_lbl_n = 10;                      /* (the list's names: 10 letters, nm holds 16) */

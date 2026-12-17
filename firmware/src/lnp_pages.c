@@ -366,7 +366,7 @@ UI_SMALL static void lnp_row(int32_t y, const char *tag, const char *nm, int sel
 {
     LNP_VIEW_ROW(tag, nm, sel, c, cur, cue);             /* (2.0-A: the list's rows for a port, lnp_view.h) */
     if (sel)                                         /* (identity: the selected row filled, black on amber) */
-        cv_rect(0, y - 1, 240, 17, C_AMB);
+        lnp_rrect(0, y - 1, 240, 17, C_AMB);
     cv_text(14, y, &FONT_S, tag, sel ? C_BLACK : C_GRAY);
     cv_text(54, y, &FONT_S, nm, sel ? C_BLACK : c);
     if (cur)
@@ -791,7 +791,7 @@ UI_SMALL static void lnp_graph_ped(void) /* 8: the pedal's map, every action */
         uint32_t m = lnp_ped[row];
         int32_t x = row < 8 ? 14 : 124, y = 3 + (row % 8) * 15, sel = row == lnp_pact;   /* (2.0: 15, 8 rows) */
         if (sel)
-            cv_rect(x - 12, y - 1, 116, 15, C_AMB);
+            lnp_rrect(x - 12, y - 1, 116, 15, C_AMB);
         str_cpy(b, LNP_PAN[row], sizeof b);
         cv_text(x, y, &FONT_S, b, sel ? C_BLACK : C_HI);
         lnp_code_lbl(b, m);
@@ -834,7 +834,7 @@ UI_SMALL static void lnp_graph_snd(void) /* the 16 sounds, 7 at a time, the trac
             uint32_t lv = (uint32_t)((hold[3] & 3) == TRK_DRUM ? song.g[G_DRLVL] : trk[hold[3] & 3].p[P_LEVEL]);
             uint16_t hc = (hold[3] & 3) == TRK_DRUM ? TE_COL[TRK_DRUM] : hold[0] == 'K' ? C_AMB : C_GRAY;
             char hs[4] = {hold[0], hold[1], hold[2], 0};
-            cv_rect(198, 3 + row * 17, (int32_t)text_w(&FONT_S, hs) + 5, 17, hc);
+            lnp_rrect(198, 3 + row * 17, (int32_t)text_w(&FONT_S, hs) + 5, 17, hc);
             cv_text(200, 4 + row * 17, &FONT_S, hs, C_BLACK);   /* (its badge: KEY, ON, DR) */
             cv_rect(160, 4 + row * 17 + 12, 30, 2, n == lnp_snd_sel ? C_BLACK : C_DIM);   /* (its LEVEL, KNOB 3) */
             cv_rect(160, 4 + row * 17 + 12, (int32_t)(30u * lv / 127u), 2, hc);
@@ -2163,7 +2163,7 @@ static void lnp_graph_browse(void)                       /* the rows: the kind (
         if (!v) {
             const char *t = lnp_bnew ? "+ NEW SOUND, EDITED" : "+ NEW SOUND";
             if (sel)
-                cv_rect(0, y - 1, 240, 17, C_AMB);
+                lnp_rrect(0, y - 1, 240, 17, C_AMB);
             cv_text(120 - (int32_t)text_w(&FONT_S, t) / 2, y, &FONT_S, t, sel ? C_BLACK : C_HI);
             LNP_VIEW_ROW("+", t, (int)sel, C_HI, 0, 0);
             continue;

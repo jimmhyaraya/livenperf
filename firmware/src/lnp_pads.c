@@ -809,7 +809,7 @@ UI_SMALL static void lnp_graph_fad(void)
         int32_t y = 4 + (int32_t)(i - top) * 17;
         uint32_t d = lnp_fd_dest(i), sel = i == lnp_fsel;
         if (sel)
-            cv_rect(0, y - 1, 240, 17, C_AMB);
+            lnp_rrect(0, y - 1, 240, 17, C_AMB);
         b[0] = (char)('A' + i / 4u), b[1] = (char)('1' + i % 4u), b[2] = 0;
         cv_text(14, y, &FONT_S, b, sel ? C_BLACK : i / 4u == lnp_fbank ? C_HI : C_GRAY);
         cv_text(50, y, &FONT_S, LNP_FDN[d], sel ? C_BLACK : d == LNP_FD_OFF ? C_DIM : C_HI);

@@ -4,6 +4,7 @@
  * or the host tests' doubles) and of its hooks (lnp_ui.c, included at the end of ui_input.c). Included once, by ui.c.
  * Moved here from ui.c, ui_draw.c and drums.c 2026-12-05, no change (UPSTREAM.txt). */
 
+#include "lnp_gfx.h"                                           /* (2.0 image D) rounded shapes, dotted guides */
 #include "lnp_view.h"                                          /* (2.0-A) the page's model for a port: its hooks, empty unless LNP_VIEW */
 static uint32_t lnp_sig(void);                                  /* LIVEnPERF: lnp_song.c, the SETLIST / SONG / SONGS pages */
 static void lnp_graph(uint32_t g);

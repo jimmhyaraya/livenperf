@@ -329,7 +329,7 @@ UI_SMALL static int32_t lnp_foot_badge(const track_t *t, char *en)
         fmt_int(en, (int32_t)p + 1);
     else
         str_cpy(en, "--", 4);
-    cv_rect(2, 19, text_w(&FONT_S, en) + 5, 18, g ? C_GRAY : is_drum(t) ? TE_COL[TRK_DRUM] : C_AMB);
+    lnp_rrect(2, 19, text_w(&FONT_S, en) + 5, 18, g ? C_GRAY : is_drum(t) ? TE_COL[TRK_DRUM] : C_AMB);
     return cv_text(4, 20, &FONT_S, en, C_BLACK) + 2;
 }
 /* the pick (Jim, UX Expert 2026-12-05): the navigation's mark, top left on every screen at (2, 1), 11 x 14: five bars,
@@ -393,7 +393,7 @@ UI_SMALL static void lnp_foot_msg(int32_t y)
 {
     if (LNP_SEQ_UI || !ui.msg_t)
         return;
-    cv_rect(0, y, 240, 20, C_WHITE);
+    lnp_rrect(0, y, 240, 20, C_WHITE);
     cv_text(120 - text_w(&FONT_S, ui.msg) / 2, y + 2, &FONT_S, ui.msg, C_BLACK);
 }
 /* ui_draw.c draw_head: the room before the transport (Jim: its square apart from the pick, not read as part of it) */
