@@ -14,7 +14,7 @@ const assert = require("node:assert/strict");
   await p.selectOption("#sb select.origsel", "fac"); await p.waitForTimeout(400);
   await p.fill("#sb input[type=search]", "preset 2"); await p.waitForTimeout(300);
   console.log("fac rows", await p.locator("#sb tbody tr, #sb .scard").count());
-  await p.locator("#sb tbody tr, #sb .scard").first().locator("button", { hasText: "Hear" }).click(); await p.waitForTimeout(2500); console.log(await p.textContent("#msg"));
+  await p.locator("#sb tbody tr, #sb .scard").first().locator("button.hear").click(); await p.waitForTimeout(2500); console.log(await p.textContent("#msg"));
   await p.click('#tabs button[data-tab="users"]'); await p.waitForTimeout(1500);
   console.log(await p.textContent("#uSum"));
   assert.deepEqual(errs, []); console.log("sb ok"); await b.close();

@@ -171,7 +171,7 @@ async function connect(how) {
     const onLost = () => { dev = null; glo = null; unitName = null; smpN = null; say(T("noDevice"), "err"); header(); };
     users = null;
     smpN = null;
-    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5 }[new URLSearchParams(location.search).get("fw")] || 0, vel: new URLSearchParams(location.search).get("fw") === "2.0" });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
+    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5 }[new URLSearchParams(location.search).get("fw")] || 0, vel: new URLSearchParams(location.search).get("fw") === "2.0", engines: new URLSearchParams(location.search).get("engines") });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
@@ -267,7 +267,7 @@ function setlistCard() {
       h("button", { title: T("remove"), "aria-label": T("remove"), onclick: (e) => {
         e.stopPropagation(); slots.splice(i, 1);
         undo = { where: "set", text: T("setRemoved", { name: s.name || slotLabel(k) }), fn: () => { if (slots.length < LNP.SETMAX) slots.splice(Math.min(i, slots.length), 0, k); } };
-        render(); } }, "✕")));
+        render(); } }, "X")));
   });
   return h("section", { class: "card" }, h("h2", {}, T("setlist"), h("span", { class: "sp" }), h("span", { class: "meta" }, `${slots.length}/${LNP.SETMAX}`)),
     undoBar("set"), slots.length ? h("ol", { class: "list" }, items) : h("p", { class: "note" }, T("setEmpty")));
@@ -740,7 +740,7 @@ function soundsCard(s) {
       com.ready ? h("button", { class: "small", title: T("tipShare"), onclick: () => shareFrom(songSoundOut(s, k), s.name || slotLabel(s.slot)) }, T("share")) : null,
         d.kind === 1 ? h("button", { class: "small", disabled: !dev || busy, title: T("toUserT"), onclick: () => { ug = ug && ug.slot === s.slot && ug.k === k ? null : { slot: s.slot, k }; render(); } }, T("toUser") + "…") : null,
         h("button", { class: "small danger", disabled: open, title: T("deleteSound"), "aria-label": T("deleteSound"),
-          onclick: () => { if (!confirm(T("deleteSoundQ", { n: k + 1, uses: useText(k) }))) return; if (d.kind === 1) silenceUses(s.slot, k); s.snd[k] = Object.assign(blankSound(0), { kind: 0, name: "", p: new Array(LNP.UP_PMAX).fill(0) }); touched(); render(); } }, "✕")));
+          onclick: () => { if (!confirm(T("deleteSoundQ", { n: k + 1, uses: useText(k) }))) return; if (d.kind === 1) silenceUses(s.slot, k); s.snd[k] = Object.assign(blankSound(0), { kind: 0, name: "", p: new Array(LNP.UP_PMAX).fill(0) }); touched(); render(); } }, "X")));
   });
   if (refs) refs.forEach((r, i) => {
     const k = LNP.SND + i;
@@ -753,7 +753,7 @@ function soundsCard(s) {
       h("td", { class: "note" }, origBadge(r, true), (r.kind === LNP.REF_FAC && facLive(r.a, r.b) ? " " + x.src : "") + " " + useText(k)),
       h("td", { class: "r" }, hearBtn(s, k),
         h("button", { class: "small danger", title: T("deleteSound"), "aria-label": T("deleteSound"),
-          onclick: () => { if (!confirm(T("deleteSoundQ", { n: k + 1, uses: useText(k) }))) return; silenceUses(s.slot, k); s.ref[i] = { kind: 0, a: 0, b: 0 }; touched(); render(); } }, "✕"))));
+          onclick: () => { if (!confirm(T("deleteSoundQ", { n: k + 1, uses: useText(k) }))) return; silenceUses(s.slot, k); s.ref[i] = { kind: 0, a: 0, b: 0 }; touched(); render(); } }, "X"))));
   });
   // (Jim 2026-12-13: what opens from a place opens right under it, in sight)
   const und = [];
@@ -952,7 +952,7 @@ function soundsCard5(s) {
         h("button", { class: "small", disabled: !dev || !st.info, title: T("tipChooseSnd"), onclick: () => { pick = { slot: s.slot, k: n, eng: pick ? pick.eng : "all", kind: pick ? pick.kind : "all", orig: pick ? pick.orig : "all", q: "" }; render(); inView("#sounds .spick"); } }, T("changeSnd")),
         x.user && users && users.recs && users.recs[x.user - 1] ? h("button", { class: "small", title: T("exportSoundT"), onclick: () => exportSounds([recOut(users.recs[x.user - 1])], users.recs[x.user - 1].name) }, T("exportSound")) : null,
         h("button", { class: "small danger", disabled: !!editing, title: T("deleteSound"), "aria-label": T("deleteSound"),
-          onclick: () => { if (!confirm(T("v5RemoveQ", { name: inf.name }))) return; clearPlace5(s, n); done5(s); } }, "✕")));
+          onclick: () => { if (!confirm(T("v5RemoveQ", { name: inf.name }))) return; clearPlace5(s, n); done5(s); } }, "X")));
     return editing ? [tr, h("tr", { class: "under" }, h("td", { colspan: 10 }, soundEditor(uSong)))] : [tr];
   }).flat();
   const head = h("tr", {}, ...["#", T("sbName"), T("engine"), T("v5Level"), T("v5Pan"), T("v5Mute"), T("v5Pat"), T("v5Layer"), T("v5ModePat"), ""].map((t) => h("th", { style: "white-space:nowrap" }, t)));
@@ -1513,7 +1513,7 @@ function patternsTab() {
       h("td", { class: "r" },
         h("button", { class: "small" + (i === i0 ? " primary" : ""), onclick: () => { patTab.sel = i; render(); } }, T(p ? "patEditBtn" : "patNew")),
         p ? h("button", { class: "small", title: T("patCopyTip2"), onclick: () => copy(i) }, T("copy")) : null,
-        p || u.length ? h("button", { class: "small danger", title: T("patClearTip"), "aria-label": T("patClearTip"), onclick: () => clear(i) }, "✕") : null));
+        p || u.length ? h("button", { class: "small danger", title: T("patClearTip"), "aria-label": T("patClearTip"), onclick: () => clear(i) }, "X") : null));
   });
   return [card(T("patsTitle", { p: pLabel(patL().NPAT - 1) }), h("p", { class: "note" }, T("patsNote", { n: patL().EVN })),
       h("div", { class: "tablewrap" }, h("table", { class: "snd pats" }, h("tbody", {}, rows)))),
@@ -1620,7 +1620,7 @@ function soundEditor(s) {
   sed.gshow = sed.gshow || {};                                  // (the panel's pictures shown, by home: kept when the screen is redrawn)
   // a panel's pictures: the main ones (2 at most) always, the others as tabs in its header that take the second place (by a tap, or by touching
   // one of their cells: they stay when it is let go); one picture = full width, two = half and half; the reading goes in the header, right
-  const grFor = (scc, title) => {
+  const grFor = (scc, title, cap) => {
     if (!en) return null;
     const home = HOME[scc], all = GR.graphs(en).filter((g) => g.home === home);
     if (!all.length) return null;
@@ -1631,7 +1631,7 @@ function soundEditor(s) {
     const grid = h("div", { class: "grs" }, ws.map((w) => w.cv)), ro = h("span", { class: "grro" });
     const tabs = all.length > 1 ? all.map((g) => h("span", { class: "grtab", "data-g": g.id, role: "button", onclick: () => show(g.id) }, String(g.title).toUpperCase())) : [];
     const one = all.length === 1 && String(all[0].title).toUpperCase() !== String(scc === "sc-env" ? "ENV" : scc === "sc-lfo" ? "LFO" : title).toUpperCase() ? [h("span", { class: "grtab on one" }, String(all[0].title).toUpperCase())] : [];
-    const head = h("div", { class: "grh", style: `--a:${col}` }, h("b", { class: "grt" }, scc === "sc-env" ? "ENV" : scc === "sc-lfo" ? "LFO" : title), ...tabs, ...one, ro);
+    const head = h("div", { class: "grh", style: `--a:${col}` }, h("b", { class: "grt" }, cap), ...tabs, ...one, ro);
     const draw = () => {
       const rd = [];
       ws.forEach((w) => {
@@ -1653,7 +1653,9 @@ function soundEditor(s) {
     // touching a cell (k = the engine's value 0..7) brings the picture that waits for it
     const hook = (ctls, ks) => {
       const hit = (ev) => {
-        const cell = [...ctls.children].find((c) => c.contains(ev.target)), k = ks.get(cell);
+        let cell = ev.target;
+        while (cell && cell !== ctls && !ks.has(cell)) cell = cell.parentNode;
+        const k = ks.get(cell);
         if (k == null) return;
         const g = all.find((x) => !x.main && (x.trigger || []).includes(k));
         if (g) show(g.id);
@@ -1761,20 +1763,25 @@ function soundEditor(s) {
       const grp = h("div", { class: "sgrp " + (scc || "sc-mix") }, h("div", { class: "slab" }, lt !== lk ? lt : title), h("div", { class: "scells" }, c));
       return isArp ? [[scc, grp], ["arppat", patEditor(s, sed.k, d)]] : [[scc, grp]];
     }
-    const gr = d.kind === 1 ? grFor(scc, title) : null;
-    const vz = gr || (d.kind === 1 && en) ? [] : d.kind === 1 ? vizFor(ids, scc) : [];
     const np = Math.ceil(c.length / 4), pages = Array.from({ length: np }, (_, i) => c.slice(i * 4, i * 4 + 4));   // (2.0) a row of 4 = a page of the unit
-    // the page caption on the legend line (the panel's first row; the others only as the cells' tooltip); the picture's reading beside it
-    const ep = en && (scc === "sc-osc" || scc === "sc-flt");   // (an engine's EDIT page 1/2 or 2/2; the others by the rows of 4)
-    const cap0 = (i) => T("pageCap", { t: title, i: String(ep ? (scc === "sc-osc" ? 1 : 2) : i + 1), n: String(ep ? 2 : np), k: String(pages[i].length) });
-    pages.forEach((pg, i) => pg.forEach((el) => { if (el.title !== undefined) el.title = (el.title ? el.title + " · " : "") + cap0(i); }));
-    const capEl = h("div", { class: "pagecap pc1" }, cap0(0));
-    const cells = pages.flatMap((pg, i) => (i ? pg : [capEl, ...pg]));
-    const ctls = h("div", { class: "ctls" }, cells);
+    // (UX 17-dic) the header says the page: "OSC 1/2" (an engine's EDIT page 1/2 or 2/2); ENV / LFO: their name, the rows of 4 carry their "1/2" at the left
+    const ep = en && (scc === "sc-osc" || scc === "sc-flt");
+    const cap = ep ? title + " " + (scc === "sc-osc" ? 1 : 2) + "/2" : scc === "sc-env" ? "ENV" : scc === "sc-lfo" ? "LFO" : title;
+    const gr = d.kind === 1 ? grFor(scc, title, cap) : null;
+    const vz = gr || (d.kind === 1 && en) ? [] : d.kind === 1 ? vizFor(ids, scc) : [];
+    // "K1 TO K4" is the cells' tooltip (the row's), not a label
+    const kTip = (i) => T("pageCap", { t: title, i: String(ep ? (scc === "sc-osc" ? 1 : 2) : i + 1), n: String(ep ? 2 : np), k: String(pages[i].length) }).replace(/^.*?· /, "");
+    pages.forEach((pg, i) => pg.forEach((el) => { if (el.title !== undefined) el.title = (el.title ? el.title + " · " : "") + kTip(i); }));
+    // an engine with no ENV of its own (FM6: its operators' envelopes): the four cells stay, dim, under a line that says so
+    const noEnv = scc === "sc-env" && en && GR.ENGINES[en] && (GR.ENGINES[en].hide || []).includes("env");
+    const cells = pages.flatMap((pg, i) => (np > 1 ? [h("span", { class: "pgn", title: kTip(i) }, `${i + 1}/${np}`), ...pg] : pg));
+    const ctls = h("div", { class: "ctls" + (np > 1 ? " mp" : "") + (noEnv ? " noenv" : ""), title: kTip(0) }, cells);
+    if (noEnv) ctls.setAttribute("aria-disabled", "true");
     if (gr) gr.hook(ctls, cellOf);
     const wells = gr ? gr.el : vz.length ? h("div", { class: "viz" }, vz) : null;
-    return [[scc, h("fieldset", { class: "pg" + (wells ? " vzp" : "") + (gr ? " grp" : "") + (scc ? " " + scc : "") }, gr ? gr.head : h("legend", {}, title),
-      ...(SFIRST.has(scc) && !gr ? [ctls, wells] : [wells, ctls]))]];
+    const nenote = noEnv ? h("div", { class: "noenvnote" }, T("noEnv", { e: en })) : null;
+    return [[scc, h("fieldset", { class: "pg" + (wells ? " vzp" : "") + (gr ? " grp" : "") + (scc ? " " + scc : "") }, gr ? gr.head : h("legend", {}, cap),
+      ...(SFIRST.has(scc) && !gr ? [ctls, wells] : [wells, ctls, nenote]))]];
   }).map(([scc, el]) => [scc, [].concat(el).filter(Boolean)]);
   return h("div", { class: "sed" }, sndHead(),
     h("div", { class: "sedgrid" }, parts.filter(([c]) => MAIN.includes(c)).flatMap(([, el]) => el)),
@@ -1806,7 +1813,7 @@ function partsCard(k) {
     return h("div", { class: "part", style: `--c:${SCOL[col]}` },
       h("header", {}, h("b", {}, `${T("part")} ${j + 1}`),
         h("input", { type: "text", maxLength: 6, value: c.name, placeholder: `PART ${j + 1}`, oninput: (e) => { c.name = cleanName(e.target.value, 6); touched(); }, onchange: (e) => { e.target.value = c.name; } }),
-        j > 0 ? h("button", { class: "small danger", title: T("delPart"), onclick: () => { if (!confirm(T("delPartQ", { n: j + 1 }))) return; row.splice(j, 1); row.push(defaultScene(LNP.SCN)); render(); } }, "✕") : null),
+        j > 0 ? h("button", { class: "small danger", title: T("delPart"), onclick: () => { if (!confirm(T("delPartQ", { n: j + 1 }))) return; row.splice(j, 1); row.push(defaultScene(LNP.SCN)); render(); } }, "X") : null),
       h("table", {}, h("tbody", {}, trk,
         h("tr", {}, h("td", {}, T("drums")), h("td", { colspan: 2 }, h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!c.drum, onchange: (e) => { c.drum = e.target.checked ? 1 : 0; render(); } }), "ON"),
           h("label", { class: "chk" + (c.drum ? "" : " off"), title: c.drum ? "" : T("fillNeedsDrums") }, h("input", { type: "checkbox", disabled: !c.drum, checked: !!c.fill, onchange: (e) => { c.fill = e.target.checked ? 1 : 0; touched(); } }), T("fill")))),
@@ -2881,11 +2888,11 @@ function sbCm() {
   cm.q = sb.q || ""; cm.engine = en; cm.cat = USER_KINDS.includes(sb.kind) ? sb.kind : sb.kind === "----" ? "----" : ""; cm.mine = false; cm.hidden = false;
   clearTimeout(sbT); sbT = setTimeout(() => cmLoad(), 400);
 }
-function uKindCell(r, i) {
+function uKindCell(r, i, card) {
   return users.lay.v === 3
     ? h("select", { class: "kindsel", title: T("tipUserKind"), "aria-label": T("kindF"), disabled: busy, onchange: (e) => { const recs2 = users.recs.slice(); recs2[i] = { ...r, kind: +e.target.value }; writeUsers(recs2, "userKindOk", { n: i + 1 }); } },
-      ["----", ...USER_KINDS].map((k, j) => h("option", { value: j, selected: j === (r.kind || 0) }, k)))
-    : (r.kind ? USER_KINDS[r.kind - 1] : "----");
+      ["----", ...USER_KINDS].map((k, j) => h("option", { value: j, selected: j === (r.kind || 0) }, card && j === 0 ? T("kindAdd") : k)))
+    : (r.kind ? USER_KINDS[r.kind - 1] : card ? T("kindAdd") : "----");
 }
 // (H14, as the unit's BROWSE > SAVE onto another place) a copy of USER i in the first free USER place, its name and kind
 function uDup(i) {
@@ -2968,7 +2975,15 @@ let sndCards = (() => { try { const v = localStorage.getItem(viewKey); return v 
 const sndViewBtn = () => h("button", { class: "small", title: T("tipCards"), "aria-pressed": sndCards ? "true" : "false", onclick: () => { sndCards = !sndCards; try { localStorage.setItem(viewKey, sndCards ? "cards" : "list"); } catch (_) {} render(); } }, sndCards ? T("viewList") : T("viewCards"));
 // (P2) play sounds without the unit: one piano panel, moved to where it is wanted (sound editor, Sounds tab)
 let playEl = null;
-const playBox = () => (playEl = playEl || playPanel({ h, T, send: (b) => PT.emuMidi(b) === true, channel: () => 0 }));
+let playLang = null;
+const playSend = (b) => PT.usbMidi(b) || PT.emuMidi(b) || !!(dev && dev.mock);   // (the unit on USB, else the emulator tab; the Demo only pretends)
+const playBox = () => {
+  if (playEl && playLang !== lang) { playEl.detach(); playEl = null; }   // (the panel's texts are built once: new language, new panel)
+  if (!playEl) { playEl = playPanel({ h, T, send: playSend, channel: () => 0 }); playLang = lang; }
+  playEl.setConnected(!!dev);
+  return playEl;
+};
+const nolnp = (t) => (/[^\x20-\x7e]/.test(String(t)) ? " nolnp" : "");   // (the LNP fonts are ASCII only: other text goes in the system font)
 // (2.0) the Sounds tab: the keyboard folded into one line until it is asked for (or a sound is heard)
 let kbOpen = false;
 const kbBox = () => h("div", { class: "kbfold" + (kbOpen ? " open" : "") }, h("button", { class: "small kbtn", "aria-expanded": kbOpen ? "true" : "false", title: T("tipKb"), onclick: () => { kbOpen = !kbOpen; render(); } }, (kbOpen ? "▾ " : "▸ ") + T("kbBtn")), kbOpen ? playBox() : null);
@@ -3020,20 +3035,20 @@ function soundsTab() {
         u ? h("button", { class: "small", title: T("tipUDup"), disabled: busy, onclick: () => uDup(x.user) }, T("uDup")) : null,
         u ? h("button", { class: "small", title: T("exportSoundT"), disabled: busy, onclick: () => exportSounds([recOut(u)], u.name) }, T("exportSound")) : null,
         u && com.ready ? h("button", { class: "small", title: T("tipShare"), disabled: busy, onclick: () => shareFrom(recOut(u), "USER " + uLabel(x.user)) }, T("share")) : null,
-        u ? h("button", { class: "small danger", disabled: busy, title: T("deleteUser"), "aria-label": T("deleteUser"), onclick: () => uDelete(x.user) }, "✕") : null)); });
+        u ? h("button", { class: "small danger", disabled: busy, title: T("deleteUser"), "aria-label": T("deleteUser"), onclick: () => uDelete(x.user) }, "X") : null)); });
   // (2.0 it. 5) the card: category label (click: change it), star, name, "ENGINE · ORIGIN" and ▶ HEAR; the rest is in the actions above
   const scard = (x, i) => { const u = x.user != null ? users.recs[x.user] : null, g = u ? uUsers(x.user) : fUsers(x.e, x.p), k = key(x), on = ks.has(k), hearing = hearingTag("snd") === k;
-    const lab = u && users.lay.v === 3 ? uKindCell(u, x.user) : x.kind || "----";
+    const lab = u && users.lay.v === 3 ? uKindCell(u, x.user, true) : x.kind || T("kindAdd"), none = u ? !u.kind : !x.kind;
     return h("div", { class: "scard " + kindClass(x.kind) + (on ? " sel" : "") + (hearing ? " hearing" : ""), role: "option", tabindex: "0", "aria-selected": on ? "true" : "false", "data-hk": "snd:" + k, ...dragSrc({ type: "pick", x }), title: T("dndTipPick"),
       onclick: (e) => cardPick(e, x, i),
       ondblclick: (e) => { if (u && !busy && !sed && !(e.target.closest && e.target.closest("button, select, input, a"))) uEdit(x.user); },
       onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === " ") { e.preventDefault(); cardPick({ target: e.target, ctrlKey: true }, x, i); } else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); if (u && !busy && !sed) uEdit(x.user); } } },
-      h("div", { class: "sc1" }, typeof lab === "string" ? h("span", { class: "klab", title: u ? "" : T("tipKindFixed") }, lab) : h("span", { class: "klab" }, lab), starBtn("s:" + k)),
-      h("b", { class: "scn", title: x.name }, x.name),
-      h("div", { class: "sco" }, x.eng + " · " + (u ? T("origUserT2", { u: uLabel(x.user) }) : T("origFac"))),
+      h("div", { class: "sc1" }, typeof lab === "string" ? h("span", { class: "klab" + (none ? " empty" : ""), title: u ? "" : T("tipKindFixed") }, lab) : h("span", { class: "klab" + (none ? " empty" : "") }, lab), starBtn("s:" + k)),
+      h("b", { class: "scn" + nolnp(x.name), title: x.name }, x.name),
       h("div", { class: "sc3" },
-        dev && st.info ? h("button", { class: "small hear", disabled: busy, title: T("tipPickHear"), onclick: () => (hearing ? sq(async () => { await placeStop(); render(); }) : libHear("snd", k, sbGet(x))) }, hearing ? "■ " + T("cardStop") : "▶ " + T("cardHear")) : null,
-        g.length ? h("span", { class: "scin", title: T("uUsedTip") + " " + g.map((y) => y.label).join(", ") }, T(g.length === 1 ? "inSong1" : "inSongN", { n: g.length })) : null)); };
+        h("div", { class: "sco" }, x.eng, h("span", { class: "nolnp" }, " · "), (u ? T("origUserT2", { u: uLabel(x.user) }) : T("origFac"))),
+        dev && st.info ? h("button", { class: "hear rnd", disabled: busy, title: T("tipPickHear"), "aria-label": hearing ? T("cardStop") : T("cardHear"), onclick: () => (hearing ? sq(async () => { await placeStop(); render(); }) : libHear("snd", k, sbGet(x))) }, hearing ? "\u25A0" : "\u25B6") : null),
+      g.length ? h("div", { class: "scin" + nolnp(T("inSongN", { n: 2 })), title: T("uUsedTip") + " " + g.map((y) => y.label).join(", ") }, T(g.length === 1 ? "inSong1" : "inSongN", { n: g.length })) : null); };
   // Community: its own block, after the table (the server's search, pages of 40)
   let cmBlock = null;
   if (sbCom()) {
@@ -3094,7 +3109,7 @@ function libraryTab() {
     h("td", { class: "note" }, x.name ? x.seconds.toFixed(1) + " s" : ""),
     h("td", { class: "r" }, audioPick(x.k),
       x.name ? h("button", { class: "small danger", disabled: busy, title: T("smpErase"), "aria-label": T("smpErase"),
-        onclick: () => { if (confirm(T("smpEraseQ", { k: x.k + 1, name: x.name }))) libWrite(() => smpWrite(dev.rq, x.k, new Uint8Array(0)), "smpErased", { k: x.k + 1 }); } }, "✕") : null)));
+        onclick: () => { if (confirm(T("smpEraseQ", { k: x.k + 1, name: x.name }))) libWrite(() => smpWrite(dev.rq, x.k, new Uint8Array(0)), "smpErased", { k: x.k + 1 }); } }, "X") : null)));
   const fmUsed = lib.fm6.slots.filter(Boolean).length;
   const bDrop = (k) => dropOn((d) => !!d && d.type === "fmv" && !!fx && !busy, (d) => { const x = fx.rows[d.i]; if (x) fxWrite(false, { ...x, on: true, to: k }); });
   const fmRows = lib.fm6.slots.map((pk, k) => !pk ? (fx ? h("tr", { class: "empty", ...bDrop(k) }, h("td", { class: "n" }, "B" + (k + 1)), h("td", { class: "note" }, T("empty")), h("td", { class: "note" }, T("dndDropVoice")), h("td", {})) : null)
@@ -3538,7 +3553,7 @@ function communityTab() {
       me && !mineOf(x) ? h("button", { class: "small ghost", title: T("tipCmReport"), disabled: cm.busy, onclick: () => { if (confirm(T("cmReportQ", { name: x.name }))) cmDo(() => com.report(x.id), "cmReported"); } }, T("cmReport")) : null,
       me && me.admin ? h("button", { class: "small ghost", title: T(x.hidden ? "tipCmShow" : "tipCmHide"), disabled: cm.busy, onclick: () => cmDo(() => com.setHidden(x.id, !x.hidden)) }, T(x.hidden ? "cmShow" : "cmHide")) : null,
       me && me.admin && !mineOf(x) ? h("button", { class: "small danger", title: T("tipCmBan"), disabled: cm.busy, onclick: () => { if (confirm(T("cmBanQ", { name: (x.profiles && x.profiles.name) || "?" }))) cmDo(() => com.ban(x.owner), "cmBanned"); } }, T("cmBan")) : null,
-      me && (mineOf(x) || me.admin) ? h("button", { class: "small danger", title: T("tipCmDelete"), "aria-label": T("tipCmDelete"), disabled: cm.busy, onclick: () => { if (confirm(T("cmDeleteQ", { name: x.name }))) cmDo(() => com.remove(x.id), "cmDeleted"); } }, "✕") : null)));
+      me && (mineOf(x) || me.admin) ? h("button", { class: "small danger", title: T("tipCmDelete"), "aria-label": T("tipCmDelete"), disabled: cm.busy, onclick: () => { if (confirm(T("cmDeleteQ", { name: x.name }))) cmDo(() => com.remove(x.id), "cmDeleted"); } }, "X") : null)));
   return [
     h("section", { class: "card" }, h("h2", {}, T("cmTitle")), who, h("p", { class: "note" }, T("cmNote"))),
     shareCard,
@@ -3564,6 +3579,14 @@ function markCards(m) {
     if (h2 && !h2.querySelector(".src")) h2.insertBefore(h("span", { class: "src", title: T(cat ? "srcCatT" : "srcDevT") }, T(cat ? "srcCat" : "srcDev")), h2.childNodes[1] || null);
   }
 }
+// (1280x800) while a sound is edited the top bar keeps the brand and the connection and the sound's header (CSS: absolute, in the
+// bar's line) takes the rest of it: where the connection ends and the language button begins
+function sedBar() {
+  const top = document.querySelector("header.top"), cn = top.querySelector(".conn").getBoundingClientRect(), lg = $("bLang").getBoundingClientRect();
+  const r = document.documentElement.style;
+  r.setProperty("--sedl", Math.round(cn.right + 8) + "px"); r.setProperty("--sedr", Math.round(document.documentElement.clientWidth - lg.left + 8) + "px"); r.setProperty("--toph", top.offsetHeight + "px");
+}
+window.addEventListener("resize", () => { if (sed) sedBar(); });
 function render() {
   if (sed && (sed.slot === "U" ? tab !== "sounds" && !(tab === "set" && ed5 && ed5.slot === cur) : (sed.slot !== cur || tab !== "set")) && !sed.closing) { sed.closing = true; soundClose(); }
   if (patRec && !((tab === "patterns" && patSt.get("bank") === patRec) || (tab === "set" && sed && patSt.get("snd") === patRec))) patStop();   // (another page: the recording ends)   // (another song or page: the FM-1's track back)
@@ -3591,6 +3614,7 @@ function render() {
   else if (tab === "community") m.append(...communityTab().flat().filter((x) => x != null && x !== false));
   else m.append(helpTab());
   markCards(m);
+  sedBar();
   for (const [k, e] of inner(m)) if (keep.get(k)) e.scrollTop = keep.get(k);
   window.scrollTo(0, y);
   hearInView();

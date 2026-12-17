@@ -11,6 +11,7 @@ const FULL = {
   ESYNC: "ENV SYNC", SYNC: "SYNC", TRIG: "TRIGGER", POL: "POLARITY", AT: "AFTERTOUCH",
   SHAPE: "SHAPE", DETUNE: "DETUNE", SUB: "SUB", CUT: "CUTOFF", CUTOFF: "CUTOFF", RES: "RESONANCE", RESO: "RESONANCE", "ENV AMT": "ENV AMOUNT",
   DRIVE: "DRIVE", OSC: "OSCILLATOR", ALG: "ALGORITHM", FREQ: "FREQUENCY", FB: "FEEDBACK", MOD: "MODULATION", SPD: "SPEED", DET: "DETUNE", WID: "WIDTH",
+  MLVL: "MOD LEVEL", MRAT: "MOD RATIO", MEG: "MOD SPEED", VMOD: "VELOCITY MOD", DTUN: "DETUNE", PTCH: "PATCH",
 };
 // group: the picture class of the group ("sc-env", "sc-lfo": there FLT is the amount sent to the filter); elsewhere FLT is the filter itself
 export function fullLabel(short, group) {

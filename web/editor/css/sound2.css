@@ -363,3 +363,32 @@ body.editing .sed .sedstrip { margin-bottom: 0; }
 .sed .grro { margin-left: auto; color: #8a6a3a; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .sed .grs { display: grid; gap: 8px; grid-template-columns: 1fr; flex: 0 0 auto; }
 .sed .grs canvas.grc { height: 132px; }
+
+/* ===== 2.0 UX 17-dic (2): header = [PAGE n/m] [graph tabs] ... [reading]; rows carry their page; 1280x800 ===== */
+.sed fieldset.pg .ctls.mp { grid-template-columns: 3ch repeat(4, minmax(0, 1fr)); }
+.sed fieldset.pg .ctls > .pgn { align-self: center; color: #8a6a3a; opacity: .7; font: 16px/1 LNP, ui-monospace, monospace; white-space: nowrap; }
+.sed fieldset.pg .ctls.noenv > :not(.pgn) { opacity: .35; pointer-events: none; }
+.sed .noenvnote { color: #8a6a3a; font: 16px/1.1 LNP, ui-monospace, monospace; text-transform: uppercase; text-align: center; margin: -2px 0 0; }
+.sed fieldset.pg.sc-env .grs canvas.grc, .sed fieldset.pg.sc-lfo .grs canvas.grc, body.editing .sed fieldset.pg.sc-env .grs canvas.grc, body.editing .sed fieldset.pg.sc-lfo .grs canvas.grc { height: 104px; }
+/* editing (1000 px and up): the top bar keeps the brand and the connection; the sound's header (back ... save) takes the rest of the same line (app.js sedBar) */
+@media (min-width: 1000px) {
+  body.editing .top .acts > :not(#bLang) { display: none; }
+  body.editing .top .brand b { display: none; }
+  body.editing .sed > .sedhead { position: absolute; top: 0; left: var(--sedl, 420px); right: var(--sedr, 60px); height: var(--toph, 44px); margin: 0; padding: 0; flex-wrap: nowrap; gap: 8px; align-items: center; z-index: 6; }
+  body.editing .sed > .sedhead .sedid { flex: 1 1 auto; flex-wrap: nowrap; gap: 8px; min-width: 0; }
+  body.editing .sed > .sedhead .sedid .crumb { flex: 0 0 auto; font-size: 0; margin: 0; }
+  body.editing .sed > .sedhead .sedid .crumb .backbtn { font-size: 16px; }
+  body.editing .sed > .sedhead input.sedname { flex: 0 1 auto; width: 10.5ch; }
+  body.editing .sed > .sedhead .chips { flex-wrap: nowrap; flex: 0 1 auto; min-width: 0; }
+  body.editing .sed > .sedhead .chips select.chipsel { max-width: 130px; }
+  body.editing .sed > .sedhead .chips select.chipsel.eng { max-width: 160px; }
+  body.editing .sed > .sedhead .chip.cat { display: none; }
+  body.editing .sed > .sedhead .sedact { flex-wrap: nowrap; flex: 0 0 auto; margin-left: auto; }
+  body.editing .sed > .sedhead button { white-space: nowrap; }
+  body.editing .top .conn { flex: 0 1 auto; min-width: 0; }
+  /* the page does not scroll: the four panels keep their size and the strip below them is what scrolls (a second row of wells, ARP playing...) */
+  body.editing .sed { display: flex; flex-direction: column; height: calc(100vh - var(--toph, 36px) - 14px); }
+  body.editing .sed > .sedgrid { flex: 0 0 auto; }
+  body.editing .sed > .sedstrip { flex: 1 1 auto; min-height: 72px; overflow-y: auto; overflow-x: hidden; align-content: flex-start; }
+  body.editing .sed > :not(.sedgrid):not(.sedstrip):not(.sedhead) { flex: 0 0 auto; }
+}

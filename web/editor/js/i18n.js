@@ -733,11 +733,11 @@ Object.assign(STR.es, { tabSounds: "Sonidos", tipTabSounds: "Todos los sonidos e
   usersMoved: "{n} sonido(s) USER en el equipo, {free} lugar(es) libre(s). Tus sonidos USER se listan, escuchan, editan y ponen en canciones en la pestaña Sonidos. Suelta aquí un .lnpsound o un patch Juno para agregarlo.",
   openSoundsUser: "Abrir mis sonidos USER", uToNoteFac: "Lugares 1-7: el preset se abre en la canción (Hecho lo conserva). 8-16: toca el preset tal cual." });
 Object.assign(STR.en, { uEdBtn: "Edit", tipUEdit: "Edit this USER sound with the sound editor (it plays on track 1 while you edit). Save writes it to its USER place.",
-  uEdTitle: "Editing {u}", uEdSave: "Save to {u}", tipUEdSave: "Write the changes to this USER place on the unit.", uEdDiscard: "Close without saving", tipUEdDiscard: "Forget the changes: the USER place stays as it was.",
+  uEdTitle: "Editing {u}", uEdSave: "Save to {u}", tipUEdSave: "Write the changes to this USER place on the unit.", uEdDiscard: "Discard", tipUEdDiscard: "Forget the changes: the USER place stays as it was.",
   uEdNoSong: "No song uses it yet.", uEdLive: "Songs that play it and will sound the new way: {list}.", uEdCopy: "Songs with a copy of their own (not changed): {list}.",
   uEdSaveQ: "Save the changes to {u} ({name}) on the unit?", uEdOk: "{u} {name} saved." });
 Object.assign(STR.es, { uEdBtn: "Editar", tipUEdit: "Edita este sonido USER con el editor de sonido (suena en la pista 1 mientras editas). Guardar lo escribe en su lugar USER.",
-  uEdTitle: "Editando {u}", uEdSave: "Guardar en {u}", tipUEdSave: "Escribe los cambios en este lugar USER del equipo.", uEdDiscard: "Cerrar sin guardar", tipUEdDiscard: "Olvida los cambios: el lugar USER queda como estaba.",
+  uEdTitle: "Editando {u}", uEdSave: "Guardar en {u}", tipUEdSave: "Escribe los cambios en este lugar USER del equipo.", uEdDiscard: "Descartar", tipUEdDiscard: "Olvida los cambios: el lugar USER queda como estaba.",
   uEdNoSong: "Ninguna canción lo usa todavía.", uEdLive: "Canciones que lo tocan y van a sonar con el cambio: {list}.", uEdCopy: "Canciones con copia propia (no cambian): {list}.",
   uEdSaveQ: "¿Guardar los cambios en {u} ({name}) en el equipo?", uEdOk: "{u} {name} guardado." });
 Object.assign(STR.en, { songMix: "In this song", songOnlyUser: "This place plays {u} {name} as it is now: the song keeps only its level and pan (and its pattern, on ARP MODE PAT). To change the sound, edit {u}: every song that plays it changes.",
@@ -850,6 +850,8 @@ Object.assign(STR.es, {
 
 Object.assign(STR.en, { pageCap: "{t} {i}/{n} · K1 TO K{k}" });
 Object.assign(STR.en, { sgArp: "ARP", sgVoice: "VOICE", sgSlicer: "SLICER", sgFx: "EFFECTS", sgMix: "LEVEL", sgAt: "TOUCH", backTo: "◀ {w}", backSong: "SONG", arpModeT: "Arpeggiator mode: click to choose" });
+Object.assign(STR.en, { noEnv: "{e} USES ITS OPERATOR ENVELOPES" });
+Object.assign(STR.es, { noEnv: "{e} USA LAS ENVOLVENTES DE SUS OPERADORES" });
 Object.assign(STR.es, { pageCap: "{t} {i}/{n} · K1 A K{k}" });
 Object.assign(STR.es, { sgArp: "ARP", sgVoice: "VOZ", sgSlicer: "SLICER", sgFx: "EFECTOS", sgMix: "NIVEL", sgAt: "TOQUE", backTo: "◀ {w}", backSong: "CANCIÓN", arpModeT: "Modo del arpegiador: clic para elegir" });
 Object.assign(STR.en, {
@@ -864,7 +866,7 @@ Object.assign(STR.en, { kbBtn: "KEYBOARD", tipKb: "Show or hide the piano keyboa
 Object.assign(STR.es, { kbBtn: "TECLADO", tipKb: "Mostrar u ocultar el teclado de piano para tocar los sonidos.", kindAll: "TODOS", tipKindChip: "Mostrar solo este tipo de sonido (otra vez: todos).", lpPlace: "Lugar {n}" });
 
 // (2.0 iteration 5) the Sounds tab's cards: selection, actions above, "IN n SONGS" only when used
-Object.assign(STR.en, { cardHear: "Hear", cardStop: "Playing", inSong1: "IN 1 SONG", inSongN: "IN {n} SONGS", sbDelete: "Delete", sbActs: "Actions on the selected sounds",
+Object.assign(STR.en, { kindAdd: "+ TYPE", cardHear: "Hear", cardStop: "Playing", inSong1: "IN 1 SONG", inSongN: "IN {n} SONGS", sbDelete: "Delete", sbActs: "Actions on the selected sounds",
   sbCardKeys: "Click selects (Ctrl or Shift: several) · double click edits.", tipKindFixed: "A factory preset: its category is fixed." });
-Object.assign(STR.es, { cardHear: "Escuchar", cardStop: "Sonando", inSong1: "EN 1 CANCIÓN", inSongN: "EN {n} CANCIONES", sbDelete: "Borrar", sbActs: "Acciones sobre los sonidos elegidos",
+Object.assign(STR.es, { kindAdd: "+ TIPO", cardHear: "Escuchar", cardStop: "Sonando", inSong1: "EN 1 CANCIÓN", inSongN: "EN {n} CANCIONES", sbDelete: "Borrar", sbActs: "Acciones sobre los sonidos elegidos",
   sbCardKeys: "Clic elige (Ctrl o Mayús: varios) · doble clic edita.", tipKindFixed: "Un preset de fábrica: su categoría es fija." });

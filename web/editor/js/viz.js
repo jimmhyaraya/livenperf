@@ -35,7 +35,7 @@ export function knob(q, v, onChange) {
   el.addEventListener("pointermove", (e) => { if (!drag) return; const k = e.shiftKey ? 600 : 160; set(drag.v + ((drag.y - e.clientY) * Math.max(range, 1)) / k); });
   const up = () => { drag = null; el.classList.remove("on"); };
   el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
-  el.addEventListener("wheel", (e) => { e.preventDefault(); set(cur + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 1 : Math.max(1, Math.round(range / 64)))); }, { passive: false });
+  el.addEventListener("wheel", (e) => { if (document.activeElement !== el && !e.ctrlKey) return; e.preventDefault(); set(cur + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 1 : Math.max(1, Math.round(range / 64)))); }, { passive: false });
   el.addEventListener("keydown", (e) => {
     const st = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: Math.max(1, range / 10), PageDown: -Math.max(1, range / 10) }[e.key];
     if (st) { e.preventDefault(); set(cur + st); } else if (e.key === "Home") set(q.min); else if (e.key === "End") set(q.max);

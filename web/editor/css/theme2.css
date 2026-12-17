@@ -62,4 +62,21 @@ body:not([data-tab="set"]) .headHelp { display: none; }
   .libpanel li .nm { white-space: normal; overflow-wrap: anywhere; }
 }
 @media (max-width: 1099px) { .libwrap.libwrap { grid-template-columns: minmax(0, 1fr); } .libwrap .libpanel { position: static; max-height: none; } }
-#sb .scard .sc3 { flex-wrap: wrap; } #sb .scard .scin { overflow: visible; }
+#sb .scard .scin { overflow: visible; }
+
+/* ===== 2.0 UX round 2 (cards and library panel) ===== */
+.nolnp, .libwrap .nolnp, #sb .scard .nolnp { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: 0; }
+/* no category: a dashed "+ TYPE" chip, not a filled "----" */
+#sb .scard .klab.empty { background: transparent; border: 1px dashed var(--kc); color: var(--kc); line-height: 18px; height: 20px; box-sizing: border-box; }
+#sb .scard .klab.empty select.kindsel { color: var(--kc); }
+/* the card: engine · origin with the round HEAR at the right, "IN n SONGS" one row below */
+#sb .scard .sc3 { flex-wrap: nowrap; margin-top: 2px; align-items: flex-end; }
+#sb .scard .sc3 .sco { flex: 1 1 auto; min-width: 0; }
+#sb .scard button.hear.rnd { flex: none; width: 30px; height: 30px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-family: system-ui, sans-serif; font-size: 13px; line-height: 1; background: var(--kc); color: #14110d; border-color: var(--kc); }
+#sb .scard button.hear.rnd:disabled { opacity: .5; }
+#sb .scard > .scin { margin-top: 0; }
+/* the panel's title is the song selector */
+.libpanel select.lpname { width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 2px 22px 2px 6px; font: 32px/1.1 LNPBig, LNP, monospace; text-transform: uppercase; letter-spacing: 0; color: #ffe2b0; background-color: transparent; border: 1px solid transparent; border-radius: 6px; color-scheme: dark; cursor: pointer; text-overflow: ellipsis; }
+.libpanel select.lpname:hover, .libpanel select.lpname:focus-visible { border-color: #4a3a26; }
+.libpanel select.lpname.nolnp { font-family: system-ui, sans-serif; font-size: 24px; }
+.libpanel select.lpname option { font: 16px/1.2 system-ui, sans-serif; background: #14110d; color: #ffe2b0; }

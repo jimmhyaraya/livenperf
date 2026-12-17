@@ -47,9 +47,9 @@ import SAMPLE from "./gr-e-sample.js";
 import SLICE from "./gr-e-slice.js";
 import REZO from "./gr-e-rezo.js";
 
-// the engine numbers of the editor protocol (params.c N_ENGNAME; "-" a retired place)
-export const ENGINE_NAMES = ["ANALOG", "-", "PHASE", "CHIP", "SAMPLE", "VOICE", "-", "WHEEL", "-", "FM6", "PHYS", "NOISE",
-  "LADDER", "POLYMOD", "DCO", "ACID", "STRINGS", "TINE", "CLAV", "OPS4", "SLICE", "WAVE", "SUPERSAW", "LA", "REED", "BLADE", "REZO"];
+// the engine numbers of the editor protocol (gr-labels.js: params.c N_ENGNAME; "-" a retired place)
+export { ENGINE_NAMES } from "./gr-labels.js";
+import { ENGINE_NAMES } from "./gr-labels.js";
 export const ENGINES = { ANALOG, LADDER, ACID, DCO, POLYMOD, SUPERSAW, PHASE, WAVE, CHIP, LA, BLADE, FM6, OPS4, TINE, CLAV, WHEEL, STRINGS, REED, VOICE, PHYS, NOISE, SAMPLE, SLICE, REZO };   // (one file each: gr-e-<name>.js)
 export const COLORS = { osc: "#6E9BE0", filter: "#6CBE8C", env: "#E3CF5C", lfo: "#E0664A", fx: "#B77FC4", arp: "#6FC2C9" };
 const UI = { well: "#0a0806", line: "#33291d", dim: "#8a6a3a", text: "#ffe2b0" };

@@ -42,13 +42,14 @@ export function allOff() {
 }
 export function setOctave(o) { allOff(); core.oct = Math.max(0, Math.min(8, o)); refresh(); }
 
-export function attachKeyboard(sendFn) {
+export function attachKeyboard(sendFn, active) {   // active(): optional, the keys act only while it returns true
   if (core.off) core.off();
   core.sendFn = sendFn;
   const typing = (e) => { const t = e.target; return t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable) && t.type !== "range" && t.type !== "checkbox"; };
   const held = new Map();                                 // (code -> note, so a key lifted after an octave change still ends its note)
   const dn = (e) => {
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (active && !active()) return;
     if (e.code === "KeyZ" || e.code === "KeyX") { if (!e.repeat) setOctave(core.oct + (e.code === "KeyX" ? 1 : -1)); return; }
     const s = KEYMAP[e.code];
     if (s == null || e.repeat) return;
@@ -149,7 +150,7 @@ export function playPanel({ h, T, send, channel, onOpen, collapsed }) {
   panels.add(setCol);
   if (collapsed) setCol(true);
   core.ui.add(sync);
-  attachKeyboard(route);
+  attachKeyboard(route, () => el.isConnected && !el.classList.contains("collapsed") && el.getClientRects().length > 0);
   core.sendFn = route;
   sync(); show();
   el.setConnected = (b) => { connected = !!b; show(); };

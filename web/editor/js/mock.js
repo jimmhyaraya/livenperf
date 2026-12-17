@@ -6,9 +6,12 @@
 import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js";
 import { UP3, encodeUpBank3 } from "./soundfile.js";
 import { encodeVel, decodeVel } from "./glo.js";
+import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js";
 import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js";
 
-const NENG = 12, PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
+const PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
+const DEMO_ENGS = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];   // (the demo's engines in INFO)
+let ENGS = DEMO_ENGS;                                         // (makeMockDevice({ engines: "all" }): the firmware's own 27 places, ?demo&engines=all)
 const NENGF = 26;                                            // (the firmware's NENGINES since 1.2.3: what the unit accepts)
 const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
   ["CONVERSION", 125, 11, 1], ["HUIR DE HORA", 125, 11, 1], ["PARABIEN", 123, 2, 1], ["MAMA MIRA", 118, 2, 1],
@@ -228,11 +231,13 @@ const DESC0 = [[6,0,127,104,"LVL",""],[3,0,127,10,"ATK",""],[3,0,127,70,"DEC",""
 const enumD = (label, names) => ({ fmt: 8, min: 0, max: names.length - 1, def: 0, label, names });
 const ENG_LABELS = ["WAVE", "SHAPE", "DETUNE", "SUB", "CUTOFF", "RESO", "ENV AMT", "DRIVE"];
 const descOf = (t, id, eng) => {
-  if (eng === 4 && id === PE0) return enumD("SET", ["PIANO", "STRINGS", "USR1", "USR2", "USR3", "USR4"]);
-  if (eng === 6 && id === PE0 + 7) return enumD("PTCH", [...Array.from({ length: 8 }, (_, i) => "F" + (i + 1)), ...Array.from({ length: 27 }, (_, i) => "B" + (i + 1))]);
+  const en = t === 3 ? "" : ENGS[eng];                        // (the engine of the track, by name: its labels are its own)
+  if (en === "SAMPLE" && id === PE0) return enumD("SET", ["PIANO", "STRINGS", "USR1", "USR2", "USR3", "USR4"]);
+  if (en === "FM6" && id === PE0 + 7) return enumD("PTCH", [...Array.from({ length: 8 }, (_, i) => "F" + (i + 1)), ...Array.from({ length: 27 }, (_, i) => "B" + (i + 1))]);
   if (id < PE0) { const [fmt, min, max, def, label, n] = DESC0[id]; const names = Array.isArray(n) ? n.slice() : n ? n.split("/") : []; while (fmt === 8 && names.length < max - min + 1) names.push("V" + names.length); return { fmt, min, max, def, label, names }; }
   if (t === 3 && id === PE0) return enumD("KIT", [...Array.from({ length: 10 }, (_, i) => "KIT " + i), "USR1", "USR2", "USR3", "USR4", "USR3+4", "SYN1", "SYN2", "SYN3", "SYN4"]);
-  return { fmt: 1, min: 0, max: 127, def: 64, label: ENG_LABELS[(id - PE0) % 8], names: [] };   // (a real unit says its own; the demo gives the usual names, not E1..E8)
+  const lb = (ENGINE_LABELS[en] || ENG_LABELS)[(id - PE0) % 8];   // (a real unit says its own: gr-labels.js; "-" = not used by this engine: no label)
+  return { fmt: 1, min: 0, max: 127, def: 64, label: lb === "-" ? "" : lb, names: [] };
 };
 const v14 = (v) => { const x = Math.max(0, Math.min(16383, v + 8192));   // (ed_v clamps)
   return [x & 127, x >> 7]; };
@@ -257,7 +262,7 @@ function soundSide(dev) {
         reply(31, [a[0], id, ...v14(x.p[id])]); return true;
       }
       case 8: {
-        const x = T[dev.sel]; if (a[0] >= 12 || dev.sel === 3) return true;
+        const x = T[dev.sel]; if (a[0] >= ENGS.length || ENGS[a[0]] === "-" || dev.sel === 3) return true;
         const keep = [0, 39, 40, 25, 26, 27, 28, 29, 30, 31, 32, 49, 50, 51, 52].map((i) => [i, x.p[i]]);
         x.engine = a[0]; x.preset = Math.min(a[1], 5);
         x.p = x.p.map((_, i) => (i >= PE0 ? (x.engine * 7 + x.preset * 11 + i) % 128 : descOf(dev.sel, i).def));
@@ -274,6 +279,7 @@ function soundSide(dev) {
 
 // -> {send(bytes), onmessage}: a MIDI port pair in one object
 export function makeMockDevice(opts = {}) {
+  ENGS = opts.engines === "all" ? ENGINE_NAMES : DEMO_ENGS;
   const objs = opts.objects || demoObjects(opts.board, opts.u2, opts.s3);
   if (opts.vel && !objs.has(97)) objs.set(97, encodeVel(Array.from({ length: (opts.nengines || 27) + 1 }, (_, i) => ({ curve: i % 5, min: 1 + i, max: 127 }))));   // (2.0: GLO > VELO)
   const dev = { objs, playing: false, writes: 0, onmessage: null, put: null, log: [], g: { 2: 0, 3: 0, 12: 0, 13: 0, 24: 10, 28: 0, 33: 1, 34: 2, 35: 3, 44: 2, 46: 0, 48: 0 } };
@@ -288,8 +294,7 @@ export function makeMockDevice(opts = {}) {
     switch (f.cmd) {
       case CMD.INFO: {
         const s = (t) => [...Array.from(t, (c) => c.charCodeAt(0)), 0];
-        const engines = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];
-        reply(CMD.INFO, [...s("FELUCCA SLOOP 2.8.5"), NENG, PCOUNT, 45, 64, PE0, ...engines.flatMap(s), 4, 12,
+        reply(CMD.INFO, [...s("FELUCCA SLOOP 2.8.5"), ENGS.length, PCOUNT, 45, 64, PE0, ...ENGS.flatMap(s), 4, 12,
           ...(opts.legacy ? [] : [opts.lnp ?? (opts.s3 >= 5 ? 2 : 1), opts.s3 >= 4 ? opts.s3 : opts.s3 ? 3 : LNP.VER, 3, ...(opts.board != null ? [opts.board] : [])])]);
         return;
       }
