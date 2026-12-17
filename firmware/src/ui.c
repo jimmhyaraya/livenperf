@@ -1264,7 +1264,7 @@ UI_SMALL static void ml_knob(const track_t *t, uint32_t id)
     if (!mlu.pick || mlu.id != id || mlu.trk != (uint8_t)trk_index(t)) {
         mlu.trk = (uint8_t)trk_index(t);
         mlu.id = (uint8_t)id;
-        b[0] = 'T';
+        b[0] = LNP_SEQ_UI ? 'T' : 'P';                   /* (LIVEnPERF 2.0: P1-P3, GLO's PLAYERS; no T1-T3) */
         b[1] = (char)('1' + mlu.trk);
         b[2] = ' ';
         str_cpy(b + 3, track_desc(t, id)->label, 9);

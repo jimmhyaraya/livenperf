@@ -114,7 +114,10 @@ static volatile uint16_t lnp_ptap = 0xFFFFu, lnp_lreq;
  * played. lnp_lat_p the track (0: none, the main loop's), lnp_lat_rel its notes let go at LATCH off (track + 1) */
 static track_t *volatile lnp_lat_p;
 static volatile uint8_t lnp_lat_rel;
-#define LNP_AHOLD(t) ((t) == lnp_lat_p ? 2 : (t)->p[P_AHOLD])
+/* (2.0, QA QF-42) LATCH on a sound with a LAYER: its partner's player held too (lnp_lat_lnk, a bit a player, set when
+ * LATCH goes on); LATCH off lets both go (lnp_lat_relm) */
+static volatile uint8_t lnp_lat_lnk, lnp_lat_relm;
+#define LNP_AHOLD(t) ((t) == lnp_lat_p || (lnp_lat_p && ((lnp_lat_lnk >> (uint32_t)((t) - trk)) & 1u)) ? 2 : (t)->p[P_AHOLD])
 /* (1.0.1, Jim 2026-12-10) TAP and the background clock (lnp_seq.c, lnp_ui.c lnp_tap): lnp_bg the clock runs stopped
  * too; lnp_w1 PLAY waits for the next 1; the song's bar in eighths and the tap's figure in sixteenths (lnp_poll); the
  * UI's ask (lnp_tpq: 1 the pulse onto the nearest tap, 2 the bar onto lnp_tph units into it, 3 the same, the clock

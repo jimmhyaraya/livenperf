@@ -607,8 +607,9 @@ int main(void)
         {
             int pk = sn < LNP_SNDS && lnp_snd_pick(sn);
             frames(3);
-            CHECK(pk && lnp_tsnd[0] == sn, "hidden: sound %u onto T1 (%d, %u)", sn, pk, lnp_tsnd[0]);
-            CHECK(lnp_unsaved(), "hidden: another sound on T1, unsaved");
+            CHECK(pk && lnp_place == sn && lnp_tsnd[lnp_place_trk(sn) % NPART] == sn,
+                  "hidden: sound %u chosen, on a player (%d, %u)", sn, pk, lnp_place);
+            CHECK(!lnp_unsaved(), "hidden: another sound chosen: navigation, not unsaved (2.0, coordinator)");
         }
         lnp_put(4, 1);
         CHECK(lnp_scn[0].snd[0] == sn, "hidden: SAVE keeps what T1 plays as the song's (%u)", lnp_scn[0].snd[0]);
@@ -616,7 +617,8 @@ int main(void)
         lnp_load_now(0);
         lnp_load_now(4);
         frames(3);
-        CHECK(lnp_tsnd[0] == sn && lnp_scn_count() == 1u, "hidden: loaded again, T1 on sound %u (%u)", sn, lnp_tsnd[0]);
+        CHECK(lnp_place == sn && lnp_place_trk(sn) < NPART && lnp_scn_count() == 1u,
+              "hidden: loaded again, sound %u chosen (%u, on %u)", sn, lnp_place, lnp_place_trk(sn));
         lnp_spos = 0, lnp_cue = LNP_NONE;
         lnp_scene_step(1);                               /* (ENV / LFO, the pedal's PART+: the next song) */
         CHECK(lnp_cur == 0u || lnp_cue == 0u, "hidden: the next part is the set's next song (cur %u cue %u)", lnp_cur, lnp_cue);
@@ -1534,10 +1536,13 @@ int main(void)
             press(B_EDIT);
             CHECK(on_drum_page() && drum_page == 1u, "QF-06: EDIT again: KIT (%u)", drum_page);
         }
+        press(B_EDIT);                                   /* (2.0, QA QF-50: EDIT on the drums' pages, the chosen sound's) */
+        CHECK(!on_drum_page() && song.sel < NPART && cur_page()->fam == FAM_EDIT,
+              "QF-50: KIT, EDIT: the chosen sound's EDIT (%u, fam %u)", (unsigned)song.sel, (unsigned)cur_page()->fam);
+        song.sel = TRK_DRUM;
+        open_page(GR_TRK);
         press(B_EDIT);
-        CHECK(drum_page == 2u, "EDIT again: SOUND");
-        press(B_EDIT);
-        CHECK(drum_page == 1u, "EDIT again: KIT (the GRID is SEQ's)");
+        CHECK(on_drum_page() && drum_page == 1u, "drum track, EDIT: KIT again (%u)", drum_page);
         for (k1 = 0; k1 < 10u; k1++) {
             encs[panel.enc[EN_SELECT]] -= 1;
             frames(2);
@@ -1984,7 +1989,7 @@ int main(void)
         {   /* 1.1 (Jim 2026-12-11): a song's sound is its preset (or USER sound) as it is: an edit not kept, the mix and
              * the arp the song's; ENTRY ON THE 1 (1.2): the sound at once, its arp on the 1 */
             const lnp_song_t *sg;
-            uint32_t k, m = LNP_SNDS, bar = 2u * LNP_SIGE[lnp_sig_now % LNP_NSIG], was, sc = lnp_scene;
+            uint32_t k, m = LNP_SNDS, bar = 2u * LNP_SIGE[lnp_sig_now % LNP_NSIG], was, sc = lnp_scene, pm;
             int16_t rel, pan;
             lnp_scene_go(0);
             track_select(0);
@@ -2018,20 +2023,21 @@ int main(void)
             for (k = 0; k < 400u && lnp_six() % bar != 5u; k++)
                 frames(1);
             lnp_snd_pick(m);
-            CHECK(lnp_tsnd[0] == m && strncmp(ui.msg, "SOUND ", 6) == 0,
-                  "1.2 (Jim): ENTRY ON THE 1, playing: the sound changed at once (%u, %s)", lnp_tsnd[0], ui.msg);
+            pm = lnp_place_trk(m) % NPART;               /* (2.0: on a free player, the contract's 2) */
+            CHECK(lnp_place == m && lnp_tsnd[pm] == m && song.sel == pm && strncmp(ui.msg, "SOUND ", 6) == 0,
+                  "1.2 (Jim): ENTRY ON THE 1, playing: the sound changed at once (%u on %u, %s)", lnp_place, pm, ui.msg);
             {                                            /* (1.2) its arp: a chord mid-bar starts on the next 1 */
                 uint32_t on = 0, at = 0, k2, s0;
-                trk[0].p[P_AMODE] = AM_UP, trk[0].p[P_ARATE] = 6;
+                trk[pm].p[P_AMODE] = AM_UP, trk[pm].p[P_ARATE] = 6;
                 frames(2);
                 for (k = 0; k < 400u && lnp_six() % bar != 5u; k++)
                     frames(1);
                 s0 = lnp_six();
-                input_on(&trk[0], 60, 100);
-                input_on(&trk[0], 64, 100);
+                input_on(&trk[pm], 60, 100);
+                input_on(&trk[pm], 64, 100);
                 for (k2 = 0; k2 < 20000u && !on; k2++) {
                     audio_blocks(1);
-                    if (trk[0].arp_note)
+                    if (trk[pm].arp_note)
                         on = 1, at = lnp_six();
                     if (!(k2 % 22u))
                         lnp_poll(), fm1_ms += 16;
@@ -2039,28 +2045,28 @@ int main(void)
                 CHECK(on && at >= (s0 / bar + 1u) * bar && at < (s0 / bar + 1u) * bar + 4u,   /* (its grid's first step from
                                                          * the 1: on it in x/4; in 7/8 a quarter's grid may land after) */
                       "1.2: ENTRY ON THE 1: the arp's first note from the 1, none before (%u, at %u, bar %u)", on, at, bar);
-                input_off(&trk[0], 60), input_off(&trk[0], 64);
+                input_off(&trk[pm], 60), input_off(&trk[pm], 64);
                 frames(4);
                 for (k = 0; k < 20000u && lnp_six() % bar != 1u; k++)
                     audio_blocks(1);
-                input_on(&trk[0], 60, 100);
+                input_on(&trk[pm], 60, 100);
                 for (k2 = 0, on = 0; k2 < 300u && !on; k2++)
-                    audio_blocks(1), on = trk[0].arp_note != 0, at = lnp_six();
+                    audio_blocks(1), on = trk[pm].arp_note != 0, at = lnp_six();
                 CHECK(on && at % bar <= 2u, "1.2: a chord an eighth after the 1 at most: the arp on it, now (%u)", at % bar);
-                input_off(&trk[0], 60);
+                input_off(&trk[pm], 60);
                 lnp_entm = 0;
                 frames(4);
                 for (k = 0; k < 400u && lnp_six() % bar != 5u; k++)
                     frames(1);
-                input_on(&trk[0], 60, 100);
+                input_on(&trk[pm], 60, 100);
                 for (k2 = 0, on = 0; k2 < 300u && !on; k2++)
-                    audio_blocks(1), on = trk[0].arp_note != 0, at = lnp_six();
+                    audio_blocks(1), on = trk[pm].arp_note != 0, at = lnp_six();
                 CHECK(on && at % bar >= 5u && at % bar <= 7u, "1.2: ENTRY NOW: the arp at once (%u)", at % bar);
-                input_off(&trk[0], 60);
-                trk[0].p[P_AMODE] = 0;
+                input_off(&trk[pm], 60);
+                trk[pm].p[P_AMODE] = 0;
             }
             lnp_snd_pick(was);
-            CHECK(lnp_tsnd[0] == was, "ENTRY NOW: at once");
+            CHECK(lnp_place == was && lnp_tsnd[song.sel % NPART] == was, "ENTRY NOW: at once");
             transport_req = 2;
             frames(30);
             CHECK(!song.playing && !transport_req, "stopped");
@@ -3227,11 +3233,15 @@ int main(void)
         studio_open(SC_DRUM);
         drum_page = 0;
         ui.msg[0] = 0;
-        press(B_ENV);
-        CHECK(on_drum_page() && strcmp(ui.msg, "DRUMS: NO ENV") == 0, "J3: GRID, ENV said (%s)", ui.msg);
+        press(B_ENV);                                    /* (2.0, QA QF-50: was "DRUMS: NO ENV", Jim J3; now the */
+        CHECK(!on_drum_page() && song.sel < NPART && cur_page()->fam == FAM_ENV,   /* chosen sound's, the contract's 3) */
+              "QF-50: GRID, ENV: the chosen sound's ENV (%u, fam %u)", (unsigned)song.sel, (unsigned)cur_page()->fam);
+        song.sel = TRK_DRUM;
+        studio_open(SC_DRUM);
         drum_page = 1;
         press(B_LFO);
-        CHECK(on_drum_page() && strcmp(ui.msg, "DRUMS: NO LFO") == 0, "J3: KIT, LFO said (%s)", ui.msg);
+        CHECK(!on_drum_page() && song.sel < NPART && cur_page()->fam == FAM_LFO,
+              "QF-50: KIT, LFO: the chosen sound's LFO (%u, fam %u)", (unsigned)song.sel, (unsigned)cur_page()->fam);
         song.sel = 0;
         go_home();
         arp_plen[0] = 0;

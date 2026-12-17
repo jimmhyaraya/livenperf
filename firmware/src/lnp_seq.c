@@ -709,16 +709,21 @@ static void lnp_on_ui_req(void)
     if (lnp_tpq)
         lnp_tap_apply();
     if (lnp_lat_rel) {                                   /* (1.4.2) LATCH off: what it held ends (the track's own HOLD
-                                                         * ON keeps nothing of it either) */
-        track_t *t = &trk[(lnp_lat_rel - 1u) % NPART];
-        lnp_lat_rel = 0;
-        if (t->p[P_AMODE]) {
-            if (!t->arp_phys) {
-                t->nheld = 0;
-                arp_end(t);
+                                                         * ON keeps nothing of it either; 2.0: its LAYER's too) */
+        uint32_t m = 1u << ((lnp_lat_rel - 1u) % NPART) | lnp_lat_relm, i;
+        lnp_lat_rel = 0, lnp_lat_relm = 0;
+        for (i = 0; i < NPART; i++) {
+            track_t *t = &trk[i];
+            if (!((m >> i) & 1u))
+                continue;
+            if (t->p[P_AMODE]) {
+                if (!t->arp_phys) {
+                    t->nheld = 0;
+                    arp_end(t);
+                }
+            } else if (kh_any(t)) {
+                kh_release(t);
             }
-        } else if (kh_any(t)) {
-            kh_release(t);
         }
     }
     if (lnp_lreq) {

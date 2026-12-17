@@ -49,15 +49,26 @@ UI_SMALL static uint32_t lnp_place_trk(uint32_t place)
             return t;
     return LNP_NONE;
 }
-UI_SMALL static int lnp_trk_rings(uint32_t t)    /* player t sounds on its own: LATCH on it, a voice, its arp running */
+UI_SMALL static int lnp_trk_held(uint32_t t)     /* a voice of player t held (attack, decay, sustain), not let go */
+{
+    uint32_t i;
+    for (i = 0; i < NVOICE; i++)
+        if (trk[t].v[i].active && trk[t].v[i].stage && trk[t].v[i].stage < 3u)
+            return 1;
+    return 0;
+}
+/* player t sounds on its own: LATCH on it, a note held, its arp running; a note let go, in its release, is not
+ * (QA QF-39, QF-40: the contract's "rings", and a player free for the next sound) */
+UI_SMALL static int lnp_trk_rings(uint32_t t)
 {
     track_t *p = &trk[t % NTRK];
-    return (lnp_latch && ((lnp_latch >> 8) & 3u) == t) || lnp_ringing(t) || (p->p[P_AMODE] && p->nheld);
+    return (lnp_latch && (((lnp_latch >> 8) & 3u) == t || ((lnp_lat_lnk >> t) & 1u))) || lnp_trk_held(t % NTRK) ||
+           (p->p[P_AMODE] && p->nheld);
 }
-UI_SMALL static int lnp_place_ringing(uint32_t place)
+UI_SMALL static int lnp_place_ringing(uint32_t place)   /* (QA QF-41: not the chosen one's LAYER partner, played with it) */
 {
     uint32_t t = lnp_place_trk(place);
-    return t != LNP_NONE && t != song.sel && lnp_trk_rings(t);
+    return t != LNP_NONE && t != song.sel && !((lnp_link >> t) & 1u) && lnp_trk_rings(t);
 }
 UI_SMALL static uint32_t lnp_place_layer(uint32_t place)
 {
@@ -181,6 +192,17 @@ UI_SMALL static void lnp_drums_open(uint32_t page)
     studio_open(SC_DRUM);
     drum_page = (uint8_t)(page == 1u ? 0u : page == 2u ? 1u : 2u);
     ui.force = 1;
+}
+/* off the drums' pages to a sound's (EDIT, ENV, LFO there): the keys back on the chosen sound's player */
+UI_SMALL static void lnp_drums_back(void)
+{
+    uint32_t t = lnp_grid_sel ? lnp_grid_sel - 1u : lnp_place_trk(lnp_place);
+    lnp_grid_sel = 0;
+    if (t >= NPART && lnp_place_ok(lnp_place)) {         /* (on no player: put on one, as choosing it does) */
+        lnp_play_place(lnp_place);
+        t = lnp_place_trk(lnp_place);
+    }
+    track_select(t < NPART ? t : 0u);
 }
 /* the chosen sound, from the players (a song loaded, a part, the editor): the player the keys play */
 UI_SMALL static void lnp_play_sync(void)

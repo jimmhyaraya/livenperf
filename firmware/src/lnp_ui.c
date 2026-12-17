@@ -778,6 +778,12 @@ UI_SMALL static int lnp_on_layer_tap(uint32_t layer)
         ui.force = 1;
         return 1;
     }
+    if (!LNP_SEQ_UI && layer == LY_ERASE && on_drum_page()) {   /* (2.0, the contract's 3, QA QF-50: EDIT on the
+                                                         * drums' pages, the chosen sound's; the drums' KIT, DRUM by SELECT) */
+        lnp_drums_back();
+        open_family(FAM_EDIT);
+        return 1;
+    }
     return lnp_stage && lnp_stage_tap(layer);
 }
 UI_SMALL static void lnp_on_drum_open(void)        /* EDIT on the drums: their KIT (review R2-1: from STAGE too) */
@@ -820,9 +826,13 @@ UI_SMALL static int lnp_on_ui_input(uint32_t pressed, uint32_t home)
         return 1;
     }
     lnp_lvl_wheel();                                     /* rehearsal: PRESETS walks the tree's levels (lnp_stage.c) */
-    if (!LNP_SEQ_UI && on_drum_page() && (pressed & (1u << panel.btn[B_ENV] | 1u << panel.btn[B_LFO])))
-        ui_message(pressed & 1u << panel.btn[B_ENV] ? "DRUMS: NO ENV" : "DRUMS: NO LFO");   /* (GRID, KIT, SOUND: the
-                                                         * drums have neither; said, not silent: Jim J3) */
+    if (!LNP_SEQ_UI && on_drum_page() &&
+        (pressed & (1u << panel.btn[B_ENV] | 1u << panel.btn[B_LFO]))) {
+        lnp_drums_back();                                /* (2.0, the contract's 3, QA QF-50: ENV, LFO always the chosen */
+        open_family(pressed & 1u << panel.btn[B_ENV] ? FAM_ENV : FAM_LFO);   /* sound's, from the drums' pages too;
+                                                         * EDIT: lnp_on_layer_tap) */
+        return 1;
+    }
     return 0;
 }
 UI_SMALL static int lnp_on_menu_home(uint32_t home) /* the menu: HOME a level up, ABOUT -> the menu -> SETUP */

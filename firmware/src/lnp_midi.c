@@ -12,6 +12,7 @@ UI_SMALL static void lnp_latch_off(void)
 {
     if (lnp_latch) {
         lnp_lat_p = 0;
+        lnp_lat_relm = lnp_lat_lnk, lnp_lat_lnk = 0;   /* (2.0: its LAYER's player too) */
         lnp_lat_rel = (uint8_t)(((lnp_latch >> 8) & 3u) + 1u);
     }
     lnp_latch = 0;
@@ -25,6 +26,7 @@ UI_SMALL static void lnp_latch_tgl(void)
         ui_message("NOT ON DRUMS");
     } else {
         lnp_latch = (uint16_t)(0xC000u | song.sel << 8);
+        lnp_lat_lnk = (uint8_t)(lnp_link & 7u & ~(1u << song.sel));   /* (2.0, QA QF-42: the LAYER held with it) */
         lnp_lat_p = TSEL;
         ui_message("LATCH ON");
     }

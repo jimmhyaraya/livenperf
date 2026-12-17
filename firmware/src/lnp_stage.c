@@ -815,7 +815,7 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
 UI_SMALL static int lnp_unsaved(void)
 {
     uint32_t c = lnp_cap_crc();
-    if (lnp_tsnd_moved() || lnp_pats_unsaved())
+    if (lnp_pats_unsaved())                              /* (2.0, the coordinator: another sound chosen is not an edit) */
         return 1;                                        /* (0.9: a long PAT, the bank's, edited) */                                        /* (0.7: the parts hidden, a track on another of its sounds) */
     if (lnp_load_crc == LNP_CRC_LATER && !LNP_ED_STAGING())
         lnp_load_crc = c;

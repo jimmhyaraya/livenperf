@@ -413,13 +413,16 @@ UI_SMALL static void lnp_graph_pat(void)
     uint32_t ti = song.sel, i, n, tot, at, lo = 127, hi = 0, w0, rh, y0 = 28, H = 58, play = 0xFFFFu;
     uint16_t col;
     if (is_drum(TSEL) || ti >= NPART) {
-        cv_text(14, 40, &FONT_S, "SYNTH TRACKS ONLY", C_DIM);
+        cv_text(14, 40, &FONT_S, "SOUNDS ONLY, NOT DRUMS", C_DIM);
         return;
     }
-    col = TE_COL[ti & 3u];
+    col = C_AMB;                                         /* (2.0, QA QF-49: the sound's place, not T1-T3) */
     n = arp_plen[ti] <= ARP_PATN ? arp_plen[ti] : ARP_PATN;
     tot = arp_psteps(ti);
-    b[0] = 'T', b[1] = (char)('1' + ti), b[2] = 0;
+    if (lnp_tsnd[ti] < LNP_SNDS)
+        fmt_int(b, (int32_t)lnp_tsnd[ti] + 1);
+    else
+        str_cpy(b, "--", sizeof b);
     cv_text(14, 2, &FONT_S, b, col);
     if (arp_prec)
         str_cpy(b, "REC", sizeof b);
@@ -801,9 +804,10 @@ UI_SMALL static void lnp_graph_snd(void) /* the 16 sounds, 7 at a time, the trac
         char hold[4] = {0, 0, 0, 0};
         fmt_int(tag, (int32_t)n + 1);
         lnp_snd_label(nm, lnp_cur, n);
-        for (t = 0; t < 3u; t++)
-            if (lnp_tsnd[t] == n)
-                hold[0] = 'T', hold[1] = (char)('1' + t), hold[3] = (char)t;
+        for (t = 0; t < 3u; t++)                         /* (2.0, QA QF-49: no T1-T3: KEY, the chosen one, else ON) */
+            if (lnp_tsnd[t] == n && !trk[t].p[P_MUTE])
+                hold[0] = t == song.sel ? 'K' : 'O', hold[1] = t == song.sel ? 'E' : 'N', hold[2] = t == song.sel ? 'Y' : 0,
+                hold[3] = (char)t;
         if (kd == LNP_SND_DRUM && lnp_drum_snd == n)
             str_cpy(hold, "DR", 4), hold[3] = 3;     /* (the drums only when they play it) */
         lnp_row(4 + row * 17, tag, nm, n == lnp_snd_sel,
@@ -815,10 +819,12 @@ UI_SMALL static void lnp_graph_snd(void) /* the 16 sounds, 7 at a time, the trac
             cv_text(148, 4 + row * 17, &FONT_S, "1", n == lnp_snd_sel ? C_WHITE : C_HI);
         if (hold[0]) {
             uint32_t lv = (uint32_t)((hold[3] & 3) == TRK_DRUM ? song.g[G_DRLVL] : trk[hold[3] & 3].p[P_LEVEL]);
-            cv_rect(198, 3 + row * 17, (int32_t)text_w(&FONT_S, hold) + 5, 17, TE_COL[hold[3] & 3]);
-            cv_text(200, 4 + row * 17, &FONT_S, hold, C_BLACK);   /* (the track's colour: its badge) */
+            uint16_t hc = (hold[3] & 3) == TRK_DRUM ? TE_COL[TRK_DRUM] : hold[0] == 'K' ? C_AMB : C_GRAY;
+            char hs[4] = {hold[0], hold[1], hold[2], 0};
+            cv_rect(198, 3 + row * 17, (int32_t)text_w(&FONT_S, hs) + 5, 17, hc);
+            cv_text(200, 4 + row * 17, &FONT_S, hs, C_BLACK);   /* (its badge: KEY, ON, DR) */
             cv_rect(160, 4 + row * 17 + 12, 30, 2, n == lnp_snd_sel ? C_BLACK : C_DIM);   /* (its LEVEL, KNOB 3) */
-            cv_rect(160, 4 + row * 17 + 12, (int32_t)(30u * lv / 127u), 2, TE_COL[hold[3] & 3]);
+            cv_rect(160, 4 + row * 17 + 12, (int32_t)(30u * lv / 127u), 2, hc);
         }
     }
     LNP_VIEW_TOTAL(LNP_SNDS, lnp_snd_sel);              /* (2.0-A: the 16, the selected one) */
@@ -1144,7 +1150,7 @@ UI_SMALL static void lnp_cols_snd(void)
                 -1, ICON_AUTO);                          /* (0.7: 8..16 a preset as it is: PRESET) */
     {                                                /* (1.4.1, Jim) ON: the track that plays it (TO: PUT ON) */
         uint32_t h = on ? lnp_snd_trk(lnp_snd_sel) : NTRK;
-        u[0] = 'T', u[1] = (char)('1' + h), u[2] = 0;
+        str_cpy(u, h == song.sel ? "KEYS" : "YES", sizeof u);   /* (2.0, QA QF-49: no T1-T3) */
         if (h == TRK_DRUM)
             str_cpy(u, "DR", sizeof u);
         else if (h >= NPART)
@@ -1875,9 +1881,11 @@ static void lnp_arm_obj(char *b)                         /* what the question on
         str_cpy(b, "SOUND ", 12);
         fmt_int(b + 6, (int32_t)lnp_snd_sel + 1);
     } else if (g == GR_LSND || g == GR_LPAT) {
-        str_cpy(b, is_drum(TSEL) ? "DR" : "T", 4);
-        if (!is_drum(TSEL))
-            fmt_int(b + 1, (int32_t)song.sel + 1);
+        str_cpy(b, is_drum(TSEL) ? "DRUMS" : "SOUND ", 12);   /* (2.0, QA QF-49: the chosen sound, not T1-T3) */
+        if (!is_drum(TSEL) && lnp_tsnd[song.sel % NPART] < LNP_SNDS)
+            fmt_int(b + 6, (int32_t)lnp_tsnd[song.sel % NPART] + 1);
+        else if (!is_drum(TSEL))
+            b[5] = 0;
     } else if (g == GR_LGRV) {
         b[0] = 'G';
         fmt_int(b + 1, (int32_t)lnp_grv_sel);
