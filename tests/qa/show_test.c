@@ -1626,17 +1626,23 @@ static void act_name(const qa_act_t *a, char *b, size_t n)
     default: snprintf(b, n, "%s", AK[a->k]); break;
     }
 }
+/* where the reports go: $QA_SHOW_DIR (run_show.sh exports it), default /tmp/qa-show */
+static const char *qa_dir(void)
+{
+    const char *d = getenv("QA_SHOW_DIR");
+    return d && *d ? d : "/tmp/qa-show";
+}
 static int fuzz(int show, uint32_t s0, uint32_t s1, uint32_t n)
 {
     uint32_t s, i, bad = 0, nnew = 0;
     static uint32_t idx[MAXA];
     static char seen[64][28];
     uint32_t nseen = 0;
-    char fn[128];
+    char fn[512];
     fuzz_show = (uint32_t)show;
     if (n > MAXA)
         n = MAXA;
-    snprintf(fn, sizeof fn, "/tmp/qa-show/fuzz_ids_%s_%s_%u.txt", BOARD_SMK37 ? "smk" : "fm1", show ? "show" : "reh", s0);
+    snprintf(fn, sizeof fn, "%s/fuzz_ids_%s_%s_%u.txt", qa_dir(), BOARD_SMK37 ? "smk" : "fm1", show ? "show" : "reh", s0);
     fz_ids = fopen(fn, "w");
     if (show)
         enter_show();
@@ -1692,7 +1698,9 @@ int main(int argc, char **argv)
     setup();
     if (!strcmp(mode, "matrix")) {
         uint32_t v, i, bad = 0, v0 = argc > 2 ? (uint32_t)atoi(argv[2]) : 0u, v1 = argc > 3 ? (uint32_t)atoi(argv[3]) : 5u;
-        mout = fopen(argc > 4 ? argv[4] : "/tmp/qa-show/matrix.tsv", "w");
+        char mfn[512];
+        snprintf(mfn, sizeof mfn, "%s/matrix.tsv", qa_dir());
+        mout = fopen(argc > 4 ? argv[4] : mfn, "w");
         if (mout)
             fprintf(mout, "set\testado\tcontrol\tefecto\tmensaje\tflash\n");
         for (v = v0; v < v1 && v < 5u; v++) {

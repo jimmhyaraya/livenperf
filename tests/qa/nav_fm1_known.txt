@@ -13,6 +13,15 @@
 #              (PRESLV). Steps: STAGE > SEQ (GROOVE 1/4, mic 3 bars of 4) > SELECT +1 (GRID 2/4, 4 bars).
 #   NAV-3      (1.x, still) PRESETS -1 = SONG, HOME = PART DRUMS (lnp_stage.c:1368 to 3 -> 2 GR_LSONG; :1310 GR_LSCN2),
 #              now on the four siblings (their k/4 counters are new signatures).
+#   V20-NAV-4  (6bcb7b6, MIX reachable since QF-51) MIX is drawn as SLOOP's TRACKS screen: no mic at the top left, no
+#              footer, its own "MIX 5/5" top right (lnp_stage.c:1005 lnp_trk_label, lnp_ui.c:50 lnp_mix_pos), while the
+#              song level's other pages count 4 ("SONG 1/4" .. "LAYER 4/4": ui_draw.c:872 page_pos leaves MIX out). Steps:
+#              STAGE > SAVE > SAVE (SONG 1/4) > SELECT +1 x4: MIX 5/5. Low (the count; the missing mic / footer: to decide).
+#   V20-NAV-5  (6bcb7b6) LAYER (the song's 4/4, parts hidden) draws column 1 twice every frame: lnp_pages.c:1210-1211
+#              lnp_cols_scn an empty column 1 ("no part to pick"), then :1250-1254 the 2.0 LAYER branch "SOUND n": lnp_view's
+#              version moves +2 each frame with nothing changing (a port / lnp_view reader sees the page change forever;
+#              the FM-1 redraws the column each frame). Steps: STAGE > SAVE > SAVE > SELECT +1 x3 (LAYER 4/4), idle. Low.
+#   (the keys' "T" / "DR" at the end of a signature is this test's: the keys on a sound / on the drums, not T1-T3)
 NAV-5	ARMMOVE	SAVE,ALGORITHM+1,SAVE @ DEVICE SETUP|
 NAV-5	ARMMOVE	SAVE,ALGORITHM+1,SAVE @ SETLIST|SETLIST
 NAV-5	ARMMOVE	SAVE,ALGORITHM+1,SAVE @ SONGS|ALL SONGS
@@ -188,3 +197,6 @@ V20-NAV-3	SELLV	SELECT +1 @ GROOVES|GROOVE
 V20-NAV-3	SELLV	SELECT +10 @ GROOVES|GROOVE
 V20-NAV-3	SELLV	SELECT -1 @ DRUMS GRID|GRID|DR
 V20-NAV-3	SELLV	SELECT -10 @ DRUMS GRID|GRID|DR
+V20-NAV-4	PICK	TRACKS|-
+V20-NAV-4	FOOT	TRACKS|-
+V20-NAV-5	UNSTABLE	PART LINK|LAYER

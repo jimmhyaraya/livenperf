@@ -10,7 +10,7 @@
  *   3. the EDIT pages (UI): the columns as the parameters (label, value, unit), knobs turned to both ends, the titles
  *      and the engine's name (REZO / BODY, never CUERPO / RESO)
  *   4. voices: 8 keys at once (CB_POLY 3), MONO / LEGATO / UNISON, engine switches to and from REZO with notes held
- *   5. a song with REZO sounds saved and loaded: the same sounds, the same audio
+ *   5. a song with REZO sounds saved and loaded: the same sounds (2.0: its places, each chosen; 1.x: T1-T3)
  *   6. the factory list: the 16 REZO entries found (BANK), Program Change reaches them
  * Build (tests/qa/run_rezo_fuzz.sh):
  *   cc -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests tests/qa/rezo_test.c -lm
@@ -779,6 +779,108 @@ static uint32_t song_cmp(const char *what, int16_t keep[NPART][P_COUNT], const u
     return bad;
 }
 static void frames_n(uint32_t n) { while (n--) ui_frame(), lnp_poll(); }
+#if defined(LNP_F5_KIND)                                 /* (2.0, contrato-2.0-sonidos: the song record v5) */
+/* 2.0: a song keeps 16 places (each a sound by reference, its LEVEL / PAN), not T1-T3; only the chosen one is on a
+ * player (lnp_play_place). Song A: REZO factory sounds in places with holes between them, their own level and pan,
+ * and an edited REZO sound stored as a USER sound in another place; saved, the players put on something else, loaded:
+ * the list is those places in order, and each one chosen (forwards, then backwards: the 3 players taken over) is
+ * on a player with its engine, preset and every parameter as stored */
+#define SONG_NPL 7u
+static const uint8_t SONG_PL[SONG_NPL] = {0, 2, 5, 7, 9, 12, 15};   /* (7: the USER sound) */
+static uint32_t song_places(uint32_t slot, int16_t keep[LNP_SNDS][P_COUNT], const uint8_t *eng, const uint8_t *pre,
+                            uint32_t *checked)
+{
+    uint32_t i, j, n, bad = 0;
+    for (j = 0; j < NPART; j++)                          /* the players on something else */
+        set_engine_of(&trk[j], ENGI_PHYS), apply_preset_to(&trk[j], 0), trk[j].engine = trk[j].eng_req;
+    frames_n(20);
+    lnp_load_now(slot);
+    frames_n(40);
+    if (lnp_nsounds() != SONG_NPL)
+        bad++, FAIL("song %u: %u sounds in the list, %u stored", slot, lnp_nsounds(), SONG_NPL);
+    for (i = 0; i < SONG_NPL; i++)
+        if (lnp_place_of(i) != SONG_PL[i])
+            bad++, FAIL("song %u: list position %u is place %u, expected %u", slot, i + 1u, lnp_place_of(i) + 1u,
+                        SONG_PL[i] + 1u);
+    for (j = 0; j < 2u * SONG_NPL; j++) {                /* forwards, then backwards */
+        uint32_t t, k;
+        char what[48];
+        n = SONG_PL[j < SONG_NPL ? j : 2u * SONG_NPL - 1u - j];
+        lnp_play_place(n);
+        frames_n(10);
+        t = lnp_place_trk(n);
+        snprintf(what, sizeof what, "place %u%s", n + 1u, n == 7u ? " (USER)" : "");
+        if (lnp_place != n || t >= NPART || song.sel != t) {
+            bad++, FAIL("song %s: chosen %u, on player %u, keys on %u", what, lnp_place, t, song.sel);
+            continue;
+        }
+        (*checked)++;
+        if (trk[t].eng_req != eng[n] || trk[t].preset != pre[n])
+            bad++, FAIL("song %s: engine %u preset %u, stored %u %u", what, trk[t].eng_req, trk[t].preset, eng[n], pre[n]);
+        for (k = 0; k < P_COUNT; k++)
+            if (trk[t].p[k] != keep[n][k]) {
+                const param_desc_t *d = track_desc(&trk[t], k);
+                bad++, FAIL("song %s: p[%u] (%s) %d, stored %d", what, k, d ? d->label : "?", trk[t].p[k], keep[n][k]);
+            }
+    }
+    return bad;
+}
+static void t_song(void)
+{
+    static int16_t keep[LNP_SNDS][P_COUNT];
+    uint8_t eng[LNP_SNDS], pre[LNP_SNDS];
+    uint32_t i, j, n, slot = 7, u = 3, bad = 0, checked = 0;
+    song.sel = 0;
+    frames_n(10);
+    if (lnp_put(slot, 1)) {
+        FAIL("song %u: not saved", slot);
+        return;
+    }
+    lnp_load_now(slot);
+    frames_n(20);
+    for (n = 0; n < LNP_SNDS; n++)                       /* (the places a new song took from the players: emptied) */
+        if (lnp_put_snd(n, LNP_NONE))
+            FAIL("song %u: place %u not emptied", slot, n + 1u);
+    for (i = 0; i < SONG_NPL; i++) {
+        n = SONG_PL[i];
+        ui_load(0, (n * 5u + 2u) % NPRE);
+        if (n == 7u) {                                   /* an edited REZO sound, a USER sound */
+            ui_load(0, 9);                               /* (BELL) */
+            trk[0].p[P_E0] = CS_BOW, trk[0].p[P_E2] = 17, trk[0].p[P_E5] = 99, trk[0].p[P_E6] = 33, trk[0].p[P_E7] = 127;
+            if (up_store(u, "QA REZO") || up_load_to(&trk[0], u)) {
+                FAIL("USER sound: up_store / up_load_to failed");
+                continue;
+            }
+        }
+        trk[0].p[P_LEVEL] = (int16_t)(40 + n * 5u);
+        trk[0].p[P_PAN] = (int16_t)(-60 + (int32_t)n * 8);
+        frames_n(5);
+        memcpy(keep[n], trk[0].p, sizeof keep[n]), eng[n] = trk[0].eng_req, pre[n] = trk[0].preset;
+        if (lnp_put_snd(n, 0))
+            bad++, FAIL("song %u: place %u not stored", slot, n + 1u);
+    }
+    /* (no SAVE here: lnp_put_snd saved each place at once; a SAVE now would take player 1's sound, still the
+     * place-1 sound's player but loaded above with another preset, back into place 1: the edit of the chosen sound) */
+    frames_n(20);
+    bad += song_places(slot, keep, eng, pre, &checked);
+    /* SAVE: the chosen sound's level and pan changed on its player, the song saved: the place keeps them, the others
+     * as they were */
+    lnp_play_place(9);
+    frames_n(10);
+    if ((j = lnp_place_trk(9)) < NPART) {
+        trk[j].p[P_LEVEL] = 77, trk[j].p[P_PAN] = -21;
+        keep[9][P_LEVEL] = 77, keep[9][P_PAN] = -21;
+        frames_n(5);
+        if (lnp_put(slot, 1))
+            bad++, FAIL("song %u: not saved", slot);
+        frames_n(20);
+        bad += song_places(slot, keep, eng, pre, &checked);
+    } else
+        bad++, FAIL("song %u: place 10 chosen, on no player", slot);
+    printf("rezo_test: 5. a song's places with REZO sounds (factory, and an edited one as a USER sound) saved, loaded and "
+           "chosen: %u choices checked, %u values differ\n", checked, bad);
+}
+#else
 static void t_song(void)
 {
     int16_t keep[NPART][P_COUNT];
@@ -838,6 +940,7 @@ static void t_song(void)
     printf("rezo_test: 5. songs with REZO sounds (factory, and an edited one as a USER sound%s) saved and loaded: %u values differ\n",
            ok ? "" : ": not run", bad);
 }
+#endif
 
 /* ------------------------------------------------------ 6. the factory list --- */
 static void t_list(void)
