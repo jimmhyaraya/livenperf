@@ -60,6 +60,8 @@ UI_SMALL static void lnp_step(int32_t d)
         }
         return;
     }
+    if (lnp_nsv_hold())
+        return;
     lnp_want = (uint8_t)i;
     lnp_go(lnp_set.slot[i]);                             /* (the same song at another place: loaded again, from its start) */
 }
@@ -75,6 +77,8 @@ UI_SMALL static void lnp_set_go(uint32_t n)
             lnp_cue = LNP_NONE, lnp_qsong = 0, lnp_gen++;
         return;
     }
+    if (lnp_nsv_hold())
+        return;
     lnp_want = (uint8_t)n;
     lnp_go(lnp_set.slot[n]);
 }
@@ -432,7 +436,8 @@ UI_SMALL static void lnp_stage_draw(void)
     }
     if (lnp_ask) {                                       /* RF-11: the question instead */
         lnp_big(4, "NOT SAVED", RGB(255, 60, 60), 1, 1);
-        cv_text(cv_text(8, 46, &FONT_S, lnp_bname(B_GLO), C_AMB) + 8, 46, &FONT_S, "SAVE + SHOW", C_AMB);
+        cv_text(cv_text(cv_text(cv_text(8, 46, &FONT_S, lnp_bname(B_GLO), C_AMB), 46, &FONT_S, "/", C_AMB), 46, &FONT_S,
+                        lnp_bname(B_SAVE), C_AMB) + 8, 46, &FONT_S, "SAVE + SHOW", C_AMB);   /* (1.4.3: SAVE too) */
         cv_text(cv_text(8, 64, &FONT_S, lnp_bname(B_EDIT), C_AMB) + 8, 64, &FONT_S, "DISCARD + SHOW", C_AMB);
         cv_text(cv_text(8, 82, &FONT_S, lnp_bname(B_HOME), C_GRAY) + 8, 82, &FONT_S, "CANCEL", C_GRAY);
         if (ui.msg_t) {
@@ -567,6 +572,11 @@ UI_SMALL static void lnp_song_dir(int32_t d)
 UI_SMALL static void lnp_mode_save(void)                 /* the mode with the set (a transition: Show writes nothing) */
 {
     lnp_set.rsv[0] = (uint8_t)((lnp_set.rsv[0] & ~LNP_R0_SHOW) | lnp_show);   /* (1.0: the other bits kept) */
+    if ((lnp_show && song.playing) ||                    /* (1.4.4, QA QF-10: Show entered playing writes nothing, not */
+        (lnp_setobj_xip && !((lnp_setobj_xip->set.rsv[0] ^ lnp_set.rsv[0]) & LNP_R0_SHOW))) {   /* at its STOP either; */
+        lnp_mode_pend = 0;                               /* the mode the flash has already: nothing to write) */
+        return;
+    }
     if (song.playing)
         lnp_mode_pend = 1;                               /* (robustness 2: no flash erase under the music) */
     else
@@ -584,6 +594,8 @@ UI_SMALL static void lnp_show_btn_off(void)              /* FX / SEL let go (or 
 UI_SMALL static void lnp_show_enter(void)
 {
     ui.menu = 0;
+    if (on_drum_page())
+        go_home();                                       /* (1.4.3, QA QF-06) not the drum page under STAGE: KNOB 1 FILTER */
     lnp_show = 1;
     lnp_ly_off = 0xFEu;                                  /* (no layer under the stage controls: seq.c) */
     ly_lock = LY_PLAY;
@@ -711,6 +723,8 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
     s = (lnp_song_t *)lnp_stage_buf();                    /* (the editor's snapshot, if any, is gone) */
     memcpy(s, o, sizeof *s);
     lnp_capture(s, lnp_cur);
+    if (lnp_cap_nobpm)
+        s->bpm = o->bpm;                                 /* (1.4.4, the coordinator: a tempo tapped is not asked for) */
     {   /* (1.4.1) as it would be stored: what a song keeps (lnp_song4.h), not the sounds' own values */
         lnp_csong_t *a = (lnp_csong_t *)(s + 1), *b = a + 1;
         lnp_c_pack(a, o, lnp_drum_snd % LNP_SND);
@@ -739,7 +753,7 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
         panel_enc(k);
     if (pressed & (1u << panel.btn[B_PLAY]))
         transport_req = song.playing ? 2 : 1;
-    if (pressed & (1u << panel.btn[B_GLO])) {
+    if (pressed & (1u << panel.btn[B_GLO] | 1u << panel.btn[B_SAVE])) {   /* (1.4.3, QA A6: SAVE saves too) */
         if (song.playing) {                              /* (robustness 2: a save stopped only) */
             ui_message("STOP TO SAVE");
             return;
@@ -1062,6 +1076,8 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             ui_message("NO SONG HERE");
             return;
         }
+        if (k != lnp_cur && lnp_nsv_hold())              /* (1.4.4, QF-04: rehearsal, NOT SAVED: SAVE again goes) */
+            return;
         if (g == GR_LSET)                                /* (the place picked: a song can be there twice) */
             lnp_want = lnp_pos;
         if (k != lnp_cur && song.playing) {
@@ -1210,6 +1226,7 @@ UI_SMALL static void lnp_home_tap(void)
 {
     uint32_t lv = ui.home || lnp_stage ? 0u : lnp_level(cur_page()), n, fs = lnp_from_stg, ue = lnp_uedit, fb = lnp_fx_back;
     ui.force = 1;
+    lnp_disarm();                                        /* (1.4.3, QA QW-E2: HOME is no to a question armed) */
     lnp_uedit = 0;
     lnp_newnm = 0;
     if (lnp_urn_on()) {                                  /* (1.0: USER's NAME: HOME, as it was) */
@@ -1236,6 +1253,8 @@ UI_SMALL static void lnp_home_tap(void)
         ui_message("NOT STORED");
         return;
     }
+    if (!lnp_stage && !ui.home && !ui.menu && cur_page()->graph == GR_BROWSE)
+        lnp_bun_back();                                  /* (1.4.3, QA QW-E4: HOME out of BROWSE changes nothing) */
     vis_on = 0;
     lnp_fx_back = 0;
     if (fb && !lnp_stage && !ui.home && !ui.menu && cur_fam() == FAM_FX && PAGES[fb - 1u].fam != FAM_FX &&
@@ -1423,6 +1442,25 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
 {
     if (l == LY_SONG && d && LNP_CH_EXIT())
         *used = 1;                                       /* (2.0: an SMK-37 controller's HOME + SAVE, leaving CONTROL) */
+    if (l == LY_SONG && ui.arm == 0xDEu && !lnp_stage && !ui.home && cur_page()->graph == GR_LSETUP) {
+        if (!d || (int32_t)(fm1_ms - dt - lnp_fac_ms) < 0) {   /* (1.4.3, QA A7: ERASE ALL armed, SAVE held 3 s, */
+            lnp_fac_hold = 0;                            /* from a press after it was armed; let go: still armed) */
+            ui.force = 1;
+            return;
+        }
+        *used = 1;                                       /* (not the song's save at 1 s) */
+        ui.arm_t = UI_ARM_T, lnp_fac_hold = dt | 1u, ui.force = 1;
+        if (dt >= 3000u && !lnp_fac_t) {
+            ui.arm = 0, lnp_fac_hold = 0;
+            if (song.playing || transport_req || lnp_show) {   /* (1.4.4, Auditor N1: as KNOB 4's way; PLAY since */
+                ui_message("STOP FIRST");                /* it was armed) */
+                return;
+            }
+            ui_message("ERASING: KEEP POWER ON");
+            lnp_fac_t = fm1_ms | 1u;
+        }
+        return;
+    }
     if (l == LY_SONG && d && dt >= 1000u && !*used) {     /* SAVE held 1 s: the loaded song saved, its scenes too */
         *used = 1;
         if (lnp_cur == LNP_NONE)
@@ -1431,7 +1469,7 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
             ui_message("STOP TO SAVE");                  /* (robustness 2: a flash erase silences ~50 ms) */
         else if (lnp_put(lnp_cur, 1) == 0) {
             lnp_set_save();
-            ui_message("SONG SAVED");
+            ui_message(lnp_saved_msg());                 /* (1.4.3: a sound's edit not with it, said) */
         } else {
             ui_message("SAVE FAILED");
         }

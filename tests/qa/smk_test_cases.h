@@ -812,6 +812,8 @@ static void case_faders(void)
     for (f = 0; f < 4u; f++) fm1_in.fader[f] = 10;
     frames(3);
     trk[0].p[P_LEVEL] = 80;
+    if (lnp_unsaved())                                   /* (1.4.4, QF-04: an unsaved song asks first; again: goes) */
+        lnp_set_go(1), frames(10);
     lnp_set_go(1); frames(10); lnp_set_go(0); frames(10);   /* (a new context: caught again) */
     trk[0].p[P_LEVEL] = 80;
     frames(2);

@@ -377,6 +377,60 @@ UI_SMALL static int lnp_smp_subbed(uint32_t t)
 {
     return t < NPART && ((lnp_smp_sub >> t) & 1u) && trk[t].eng_req == ENGI_FM6 && !trk[t].preset;
 }
+/* (1.4.3, the coordinator on QA VB-01) a track's sound edited and not stored: a song keeps its preset or USER sound as
+ * it is (1.1), so the edit goes when the song is loaded again; SONG SAVED says so (lnp_saved_msg). The values the
+ * sound's preset (ui.c apply_preset_to) or USER record gives, compared where the song does not keep its own: not the
+ * mix, the pattern's (param_kept), the arp (a running one goes on across sounds); a scene's arp / FX: the sound's */
+UI_SMALL static int lnp_snd_edited(uint32_t t)
+{
+    static const uint8_t FX_DEF[4] = {0, 24, 28, 36};    /* (apply_preset_to's) */
+    const track_t *tr = &trk[t % NTRK];
+    int16_t v[P_COUNT];
+    uint32_t i, j, u = user_of(tr);
+    if (t >= NPART || is_drum(tr) || lnp_smp_subbed(t))
+        return 0;
+    if (u < UP_SLOTS) {
+        if (!up_used(u))
+            return 0;
+        up_cvalues(up_crec(u), v);
+    } else {
+        const engine_t *e = ENGINES[tr->eng_req % NENGINES];
+        const preset_t *pr;
+        if (!e->npresets)
+            return 0;
+        pr = &e->presets[tr->preset % e->npresets];
+        for (i = 0; i < P_E0; i++)
+            v[i] = TP[i].def;
+        for (i = 0; i < 8u; i++)
+            v[P_E0 + i] = (int16_t)pr->e[i];
+        v[P_ATK] = pr->env[0], v[P_DEC] = pr->env[1], v[P_SUS] = pr->env[2], v[P_REL] = pr->env[3];
+        v[P_ED_FLT] = pr->fenv;
+        v[P_ED_FX] = preset_trim(tr->eng_req % NENGINES, tr->preset % e->npresets);
+        v[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;
+        for (i = 0; i < 4u; i++)
+            v[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
+        preset_extras(v, pr);
+    }
+    for (i = 0; i < P_COUNT; i++) {
+        int32_t x = tr->p[i];
+        if (param_kept(i) || lnp_song_prm(i) || arp_param(i))
+            continue;
+        for (j = 0; t < 3u && j < 3u; j++)
+            if (((lnp_ovr >> (t + 3u * j)) & 1u) && LNP_OVR_P[j] == i)
+                x = lnp_keep[t][j];
+        if (x != v[i])
+            return 1;
+    }
+    return 0;
+}
+UI_SMALL static const char *lnp_saved_msg(void)          /* "SONG SAVED", or that a sound's edit is not with it */
+{
+    uint32_t t;
+    for (t = 0; t < NPART; t++)
+        if (lnp_snd_edited(t))
+            return "SAVED: SOUND NOT STORED";
+    return "SONG SAVED";
+}
 /* track t's sound -> d (the mute is the scene's: d keeps its own, 0 when d was empty) */
 UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
 {
@@ -1144,6 +1198,28 @@ UI_SMALL static void lnp_scene_now(uint32_t n)           /* (v0.3) the part that
     lnp_quant &= 3u;
 }
 static uint32_t lnp_nsv;                                 /* the scene change held back (NOT SAVED), since */
+/* (1.4.4, QA QF-04, the coordinator) a song picked without a question (the pedal's SONG- / SONG+ and PART#, a Program
+ * Change, the SMK-37's < > and pads), in rehearsal with edits not saved: the first asks, as a part does; the same
+ * again within 2 s goes. Show never asks (nothing there is kept); a song already waiting was asked for */
+static uint8_t lnp_cap_nobpm;                            /* (1.4.4) lnp_cap_crc: the tempo as saved (lnp_stage.c) */
+UI_SMALL static int lnp_nsv_hold(void)
+{
+    int u;
+    if (lnp_show || lnp_cue != LNP_NONE)
+        return 0;
+    lnp_cap_nobpm = 1;                                   /* (the coordinator: a tempo tapped, the usual in rehearsal, */
+    u = lnp_unsaved();                                   /* does not ask; it goes as any change does) */
+    lnp_cap_nobpm = 0;
+    if (!u)
+        return 0;
+    if (lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= 2000) {
+        lnp_nsv = 0;
+        return 0;
+    }
+    lnp_nsv = fm1_ms | 1u;
+    ui_message("NOT SAVED: AGAIN TO GO");
+    return 1;
+}
 static void lnp_step(int32_t d);
 UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next scene (no wrap; from the one waiting);
                                                          * the parts hidden: the previous / next song of the set */
@@ -1233,8 +1309,9 @@ UI_SMALL static void lnp_atun(void)
     if (lnp_wput(0, LNP_NONE))
         return;
     lnp_set.n = 1, lnp_set.slot[0] = 0;
-    lnp_scn_default(lnp_scn);                            /* PART A: TINE EP, WARM PAD, SUB BASS, the drums on */
+    lnp_scn_default(lnp_scn);                            /* PART A: TINE EP, WARM PAD, SUB BASS, the drums on, POP */
     lnp_scn[0].snd[1] = 3, lnp_scn[0].snd[2] = 4;
+    lnp_scn[0].drum = (uint8_t)(1u | 3u << 1);           /* (1.4.5, Jim: PLAY plays the drums) the groove POP */
     memcpy(lnp_scn[0].name, "PART A", 6);
     lnp_set.rsv[2] |= LNP_R2_ALLS;                       /* (1.2.3, Jim) STAGE says the way to every sound till it is taken */
     lnp_cur = 0;
