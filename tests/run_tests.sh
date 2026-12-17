@@ -190,6 +190,8 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/punch_test" tests/punch_test.c -l
 run "punch-in FX: 27 effects (11 on the black keys), bounded, dry after release, FX-held keys" "$OUT/punch_test" "$OUT/punch-fx.wav"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/lnp_dly_test" tests/lnp_dly_test.c -lm
 run "LIVEnPERF 1.4.3: the delay's time changed (the BPM 131 -> 141, TIME): faded, no jump in the echoes" "$OUT/lnp_dly_test"
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_stuck_test" tests/lnp_stuck_test.c -lm
+run "LIVEnPERF 1.4.3: no note left sounding (LATCH off with a key held, a sound changed under the ARP and the pedal, a note again on another track)" "$OUT/lnp_stuck_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -o "$OUT/fx251_test" tests/fx251_test.c -lm
 run "after Felucca 1.4 / 1.5: INSERT, filter TYPE, ENV SYNC, LFO 2, drum mutes, MIDI LEARN" "$OUT/fx251_test"
 

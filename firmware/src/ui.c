@@ -127,6 +127,7 @@ UI_SMALL static void ui_message(const char *s) { ui_say(s, ""); }
 UI_SMALL static void page_entered(void)
 {
     const page_t *pg = cur_page();
+    lnp_on_page();                               /* (LIVEnPERF 1.4.3: a question armed on the page left, gone) */
     song.seq_mode = !ui.home && pg->fam == FAM_SEQ;
     if (!ui.home && pg->fam == FAM_GLO && pg->id[0] == G_CH1 && song.g[G_ROUTE]) {   /* (2.6) GLO > MIDI while MIDI 2 >
                                                                                    * IN sets the channels aside */
