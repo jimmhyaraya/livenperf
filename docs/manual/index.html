@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LIVEnPERF Manual</title>
-<meta name="description" content="User manual for LIVEnPERF, live-performance firmware for the M-VAVE FM-1: songs, setlist, sounds, drum grooves, Show mode and MIDI control.">
+<meta name="description" content="User manual for LIVEnPERF, live-performance firmware for the M-VAVE FM-1, the SMK-37 Pro and Elite and the VIBE FM: songs, setlist, sounds, drum grooves, Show mode and MIDI control.">
 <style>
 :root {
   --bg: #f4f4f1; --paper: #ffffff; --fg: #1b1b1d; --dim: #5d5d63; --rule: #dcdcd6;
@@ -157,7 +157,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <body>
 <header>
   <h1><svg class="logo" role="img" aria-label="LIVEnPERF" viewBox="0 0 11 14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="9" height="1" fill="#FFE2B0"/><rect x="0" y="1" width="11" height="1" fill="#FFE2B0"/><rect x="0" y="3" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="4" width="11" height="1" fill="#FFCB7D"/><rect x="0" y="6" width="11" height="1" fill="#FFB54A"/><rect x="0" y="7" width="11" height="1" fill="#FFB54A"/><rect x="0" y="9" width="11" height="1" fill="#D8922F"/><rect x="1" y="10" width="9" height="1" fill="#D8922F"/><rect x="2" y="12" width="7" height="1" fill="#B07020"/><rect x="3" y="13" width="5" height="1" fill="#B07020"/></svg>LIVEnPERF Manual</h1>
-  <p>Live-performance firmware for the <span class="nw">M-VAVE FM-1</span> and the <span class="nw">SMK-37 Pro</span> and <span class="nw">Elite</span> · version 2.0 (beta) · <a href="es/">Español</a></p>
+  <p>Live-performance firmware for the <span class="nw">M-VAVE FM-1</span> and the <span class="nw">SMK-37 Pro</span> and <span class="nw">Elite</span>, and the <span class="nw">VIBE FM</span> · version 2.0 (beta) · <a href="es/">Español</a></p>
   <p class="hero-tag">Songs, sounds, a setlist and one-gesture changes: the <span class="nw">FM-1</span> as an instrument in the band.</p>
   <a class="cta" href="../emu/">Try it in the emulator</a>
 </header>
@@ -229,6 +229,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><a href="#editor">The web editor</a></li>
     <li><a href="#app">The Companion app</a></li>
     <li><a href="#smk37">LIVEnPERF on the SMK-37 Pro and Elite</a></li>
+    <li><a href="#vibe">LIVEnPERF on the VIBE FM</a></li>
     <li><a href="#screens">Annex: every screen</a></li>
     <li><a href="nav/">Annex: navigation map</a> (every screen, every button)</li>
   </ol>
@@ -236,7 +237,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <section id="what">
   <h2>1. What it is</h2>
-  <p>LIVEnPERF turns the unit into an instrument for the stage. The same firmware runs on the <span class="nw">M-VAVE FM-1</span>, the <span class="nw">SMK-37 Pro</span> and <span class="nw">Elite</span> (see <a href="#smk37">section 14</a>) and the <span class="nw">VIBE FM</span> (in production and not on sale yet; today in the Playground and as a DAW plugin); this manual uses the <span class="nw">FM-1</span>'s names. It keeps SLOOP's sounds, effects and arpeggiator, and adds songs, a setlist and sound changes with a single button, with one hand free (for example, while playing another instrument). Some SLOOP features, such as the note sequencer and recording, were trimmed to make room for the stage features. The drum sequencer is still available, through the drum grid and the grooves.</p>
+  <p>LIVEnPERF turns the unit into an instrument for the stage. The same firmware runs on the <span class="nw">M-VAVE FM-1</span>, the <span class="nw">SMK-37 Pro</span> and <span class="nw">Elite</span> (see <a href="#smk37">section 14</a>) and the <span class="nw">VIBE FM</span> (in production and not on sale yet; today in the Playground and as a DAW plugin; see <a href="#vibe">section 15</a>); this manual uses the <span class="nw">FM-1</span>'s names. It keeps SLOOP's sounds, effects and arpeggiator, and adds songs, a setlist and sound changes with a single button, with one hand free (for example, while playing another instrument). Some SLOOP features, such as the note sequencer and recording, were trimmed to make room for the stage features. The drum sequencer is still available, through the drum grid and the grooves.</p>
   <div class="concepts">
     <div><b>Song</b><span>Name, BPM, key, scale, time signature, swing, color, up to 16 sounds and its own drums. 27 fit.</span></div>
     <div><b>Sound</b><span>A factory or user sound (engine and all its settings). The song keeps a reference to it, with the song's level, pan and pattern for it.</span></div>
@@ -1433,6 +1434,71 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <p>The <span class="nw">SMK-37</span> shows its battery like the <span class="nw">FM-1</span>, with <span class="btn">PATCH</span> in place of HOME: see <a href="#battery">Battery</a>.</p>
   <h3 id="smk-calib">Calibration</h3>
   <p>GLO → DEVICE SETUP, KNOB 4 <b>CALIB</b> (SAVE twice, with the music stopped) teaches the unit its own controls: the screen names each printed button in turn (SCALE, CHORD, NOTE REPEAT, BT, GLOBE, PATCH, PARA…), then the wheels: the pitch wheel at rest, fully down and fully up, then the mod wheel. The result stays in the unit's settings.</p>
+</section>
+<section id="vibe">
+  <h2>15. LIVEnPERF on the VIBE FM</h2>
+  <p>The <span class="nw">VIBE FM</span> is in production and not on sale yet. Today LIVEnPERF 2.0 runs on it, as a native Vibe, in two ways. The start screen shows V2.0. It is a beta: test your set before you play it live.</p>
+  <ul>
+    <li><b>Playground, no install.</b> Open the <a href="https://play.thefirmwarehub.com/">Playground</a> (play.thefirmwarehub.com) and load the file <b>livenperf.wasm</b> from the release <b>vibe-v2.0</b> on <a href="https://github.com/jimmhyaraya/livenperf/releases">GitHub</a>.</li>
+    <li><b>DAW plugin.</b> Download <b>livenperf.zip</b> from the same release and install it in your DAW as a <span class="nw">VIBE FM</span> plugin. Tested in REAPER on macOS; not yet tested in other DAWs.</li>
+  </ul>
+  <h3>What is the same</h3>
+  <p>It is the same LIVEnPERF as on the <span class="nw">FM-1</span> and the <span class="nw">SMK-37</span>: the same songs and setlist, the 16 sounds of each song, the factory and USER sounds and their engines, the drums and grooves, the arpeggiator and PAT, the pages and what their knobs do, and the same SHOW rules (only the stage gestures work, SAVE is locked and nothing you change in SHOW is saved; back in REH the song is as saved). A first start opens on <b>MY ATUN</b>, as a new <span class="nw">FM-1</span>. Everything in this manual applies; where it names an <span class="nw">FM-1</span> button, the table below gives the <span class="nw">VIBE FM</span> control.</p>
+  <h3>How the screen differs</h3>
+  <ul>
+    <li><b>480 × 320, touch.</b> Tap rows, tabs and sound cards; drag the four value columns at the bottom, as you would turn KNOB 1 to KNOB 4.</li>
+    <li><b>STAGE</b> shows the song's sounds as cards (framed: the one the keys play), the DRUMS line with the song's groove, and FILTER, SPACE, DUST and PUNCH over KNOB 1 to 4. The top line shows the mode (REH or SHOW), the song, the key, the bar and the BPM; the blue bar shows where you are in the set.</li>
+    <li><b>F1 to F6.</b> Under the screen, its bottom row names the six F buttons. On STAGE in REH they are GLO, SOUNDS, TAP, PADS, &lt;SONG and SONG&gt;; in SHOW the row turns into PUNCH, DROP, LATCH, PADS, &lt;SONG and SONG&gt;. On other screens the bottom row says what F1 to F6 do there.</li>
+    <li><b>SOUNDS</b> (F2 on STAGE) shows the song's 16 places with their level; the chosen one plays on the keys. The <b>BROWSE</b> tab lists every sound, and PUT ON (F3) puts the chosen one into a place.</li>
+    <li><b>Help.</b> The first start shows one guide screen; any button or knob closes it. HOME (⌂) brings the full help back at any time: what each control does (HOME again or RETURN closes it).</li>
+    <li>There is no battery: the header shows no battery or USB.</li>
+  </ul>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin:10px 0 14px">
+    <figure style="margin:0"><img src="../quick-start/img/vibe-start.png" alt="VIBE FM start screen, V2.0" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>Start screen (V2.0)</figcaption></figure>
+    <figure style="margin:0"><img src="../quick-start/img/vibe-stage-reh.png" alt="VIBE FM, STAGE in REH" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>STAGE · REH: F1–F6 in the bottom row</figcaption></figure>
+    <figure style="margin:0"><img src="../quick-start/img/vibe-stage-show.png" alt="VIBE FM, STAGE in SHOW" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>STAGE · SHOW: PUNCH, DROP, LATCH, PADS, &lt;SONG, SONG&gt;</figcaption></figure>
+    <figure style="margin:0"><img src="../quick-start/img/vibe-sounds.png" alt="VIBE FM, SOUNDS" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>SOUNDS (F2 on STAGE)</figcaption></figure>
+  </div>
+  <h3 id="vibe-controls">The controls: REH and SHOW</h3>
+  <p class="note">The numbers match the table. Shaded controls do something different in SHOW. K1 to K6 are names added for this manual (the row of six buttons under the knobs).</p>
+  <div style="display:flex;flex-wrap:wrap;gap:12px">
+    <figure style="flex:1 1 320px;margin:0"><img src="img/panel-vibe-reh.png" alt="VIBE FM, REH · rehearsal" style="width:100%;height:auto;border-radius:8px"><figcaption>REH · rehearsal</figcaption></figure>
+    <figure style="flex:1 1 320px;margin:0"><img src="img/panel-vibe-show.png" alt="VIBE FM, SHOW · stage" style="width:100%;height:auto;border-radius:8px"><figcaption>SHOW · stage</figcaption></figure>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>No.</th><th>Control</th><th>REH</th><th>SHOW</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><b>VOLUME · SHIFT</b></td><td>The <span class="nw">VIBE FM</span>'s own controls (volume, and SHIFT for its own functions). LIVEnPERF does not use them.</td><td>Same.</td></tr>
+      <tr><td>2</td><td><b>RETURN ↵</b></td><td>Tap: one level up (the <span class="nw">FM-1</span>'s HOME). Hold 3 s: SHOW.</td><td>Tap: opens / closes the SETLIST. Hold 3 s: back to REH.</td></tr>
+      <tr><td>3</td><td><b>HOME ⌂</b></td><td>Help: what each control does (HOME again or RETURN closes it). Hold 1 s: the <span class="nw">VIBE FM</span>'s library of firmwares.</td><td>Same.</td></tr>
+      <tr><td>4</td><td><b>Touch screen</b></td><td>Tap rows, tabs and sound cards; drag the four value columns at the bottom.</td><td>Same.</td></tr>
+      <tr><td>5</td><td><b>F1 · F2 · F3</b></td><td>On STAGE: GLO (settings), SOUNDS (the song's sounds), TAP (tempo). On other screens: what the bottom row says.</td><td>F1 held: PUNCH. F2 held: DROP. F3: LATCH on / off.</td></tr>
+      <tr><td>6</td><td><b>F4 PADS</b></td><td>Changes the pads' mode: STAGE, PLAY, SOUNDS, SONG+TR (shown under PADS).</td><td>Same.</td></tr>
+      <tr><td>7</td><td><b>F5 · F6</b></td><td>&lt;SONG / SONG&gt;: previous / next song of the setlist.</td><td>Same.</td></tr>
+      <tr><td>8</td><td><b>KNOB 1–4</b></td><td>On STAGE: FILTER, SPACE, DUST, PUNCH (the effect). On other pages: the four values at the bottom.</td><td>FILTER, SPACE, DUST, PUNCH (not saved).</td></tr>
+      <tr><td>9</td><td><b>DATA</b></td><td>Turn: tempo (the <span class="nw">FM-1</span>'s ALGORITHM). Press: one level down (SAVE). Hold: saves the song.</td><td>Turn: tempo (not saved). Press: locked (SHOW LOCK).</td></tr>
+      <tr><td>10</td><td><b>K1 SEL · K5 FX</b></td><td>Open the chosen sound's pages: SEL (key and scale), FX (effects).</td><td>Hold K1: DROP. Hold K5: PUNCH.</td></tr>
+      <tr><td>11</td><td><b>K2 ENV · K3 LFO</b></td><td>Open the sound's ENV and LFO pages.</td><td>Previous / next song (as ENV and LFO on the <span class="nw">FM-1</span>).</td></tr>
+      <tr><td>12</td><td><b>K4 ARP</b></td><td>Opens the arpeggiator page.</td><td>Tap: LATCH on / off.</td></tr>
+      <tr><td>13</td><td><b>K6 SEQ</b></td><td>The song's drums (GROOVES).</td><td>Drums off / on (until the next song).</td></tr>
+      <tr><td>14</td><td><b>A</b></td><td>Levels: STAGE, SETLIST, SONG, SOUNDS.</td><td>Previous / next sound of the song.</td></tr>
+      <tr><td>15</td><td><b>B</b></td><td>On STAGE: previous / next sound of the song. Elsewhere: the pages of the level.</td><td>Previous / next sound of the song.</td></tr>
+      <tr><td>16</td><td><b>− · +</b></td><td>Octave down / up (both together: back to 0).</td><td>Same.</td></tr>
+      <tr><td>17</td><td><b>○ · ■ · ▶</b></td><td>○ REC: tap tempo. ■ STOP: stops (never starts). ▶ PLAY: plays / stops the song.</td><td>Same (the tapped tempo is not saved).</td></tr>
+      <tr><td>18</td><td><b>Pads 1–16</b></td><td>F4 picks the mode, as on the <span class="nw">SMK-37</span>. STAGE: the top two rows are the setlist's songs; the bottom two are SOUND −, SOUND +, STOP ▶, DRUMS, PUNCH, DROP, LATCH, END. PLAY: they play the chosen sound in its scale, with pressure. SOUNDS: pad n picks sound n of the song (the mode of a first start). SONG+TR: the set's songs, SOUND − / +, STOP ▶, DRUMS, LATCH, previous / next song.</td><td>Same.</td></tr>
+      <tr><td>19</td><td><b>Keys (25)</b></td><td>Play the chosen sound (C on the first key).</td><td>Same.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3>First steps on the VIBE FM</h3>
+  <ol class="steps">
+    <li><b>Make the setlist.</b> On STAGE, press DATA: the SETLIST opens. Use <b>+ ADD SONG</b> to add songs in order.</li>
+    <li><b>Build a song.</b> DATA on a song opens its page: BPM, swing, key and scale. DATA again opens SOUNDS, the song's 16 places (F2 on STAGE goes straight there). Touch the BROWSE tab for every sound; PUT ON (F3) puts the chosen one into a place.</li>
+    <li><b>Save.</b> Hold DATA: the song is saved. RETURN goes back up, one level at a time.</li>
+    <li><b>Go on stage.</b> Hold RETURN 3 s: <span class="show">SHOW</span>. Hold F1 for PUNCH and F2 for DROP; F3 is LATCH; F5 and F6 change song. Hold RETURN 3 s again to go back to <span class="reh">REH</span>.</li>
+  </ol>
+  <p>A printable sheet with these controls is in the <a href="../quick-start/">quick start</a> (pages 4 and 5).</p>
 </section>
 <section id="screens">
   <h2>Annex: every screen</h2>
