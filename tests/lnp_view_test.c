@@ -10,7 +10,9 @@
  *   5. lnp_view_head: BPM, the transport, the set, SHOW, the message and its kind (a notice, a question armed)
  *   6. bipolar: some page's column is (a parameter's range across 0), and only such ones
  *   7. SOUNDS: each row's engine, USER and track, the list's 16 and the selected place; BROWSE: engine, favourite,
- *      USER, the list's length */
+ *      USER, the list's length
+ *   8. (2.0) lnp_view_sounds: the song's list as lnp_nsounds / lnp_place_of / lnp_place_info give it, the chosen
+ *      one's position, first (the chosen one on the second of 4 rows), each one's player, the drums */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #include <stdint.h>
@@ -160,6 +162,44 @@ static void head(void)
     ui.arm = 0, ui.arm_t = 0;
 }
 
+static void sounds(void)
+{
+    lnp_vsounds_t v;
+    uint32_t i, n, k;
+    char nm[16], eng[10];
+    lnp_view_sounds(&v);
+    n = lnp_nsounds();
+    CHECK(v.n == (n < 16u ? n : 16u), "sounds: n %u, the core's %u", v.n, n);
+    CHECK(n > 4u, "sounds: the test song has more than 4 sounds (%u)", n);
+    for (i = 0; i < v.n; i++) {
+        k = lnp_place_info(lnp_place_of(i), nm, eng);
+        CHECK(v.s[i].place == lnp_place_of(i) && v.s[i].kind == k && k && !strcmp(v.s[i].nm, nm) &&
+              !strcmp(v.s[i].eng, eng), "sounds: row %u (place %u, %s %s)", i, v.s[i].place, v.s[i].nm, v.s[i].eng);
+        CHECK(v.s[i].trk == (lnp_place_trk(v.s[i].place) < NTRK ? lnp_place_trk(v.s[i].place) : 0xFFu),
+              "sounds: row %u's player", i);
+    }
+    for (i = 0; i < v.n; i++) {                          /* each one chosen in turn: sel, first, its player */
+        lnp_play_place(v.s[i].place);
+        ui_frame();
+        lnp_view_sounds(&v);
+        CHECK(v.sel == i, "sounds: chose row %u, sel %u", i, v.sel);
+        CHECK(v.first == (i < 1u ? 0u : i - 1u > v.n - 4u ? v.n - 4u : i - 1u), "sounds: row %u, first %u", i, v.first);
+        CHECK(v.first <= v.sel && v.sel < v.first + 4u, "sounds: row %u not among the 4 shown", i);
+        CHECK(v.s[i].trk < 3u && v.s[i].trk == song.sel, "sounds: row %u's player %u, keys %u", i, v.s[i].trk, song.sel);
+        CHECK(!v.s[i].ring, "sounds: the chosen one has no ring mark");
+    }
+    CHECK(v.level == (uint8_t)TDRUM->p[P_LEVEL] && !strcmp(v.kitnm, DRUM_KIT_NAMES[drum_kit()]) && v.groove[0],
+          "sounds: drums (level %u, kit %s, groove %s)", v.level, v.kitnm, v.groove);
+    k = v.muted;
+    lnp_drums_mute_toggle();
+    lnp_view_sounds(&v);
+    CHECK(v.muted == !k, "sounds: drums mute %u", v.muted);
+    lnp_drums_mute_toggle();
+    lnp_place = 0xFFu;
+    lnp_view_sounds(&v);
+    CHECK(v.sel == 0xFFu && v.first == 0u, "sounds: no choice (sel %u first %u)", v.sel, v.first);
+}
+
 int main(void)
 {
     harness_init();
@@ -170,8 +210,9 @@ int main(void)
     bipolar();
     lists();
     head();
+    sounds();
     if (fails)
         return 1;
-    printf("lnp_view: ok (columns, bipolar, title k/n, footer, rows, SOUNDS / BROWSE, head)\n");
+    printf("lnp_view: ok (columns, bipolar, title k/n, footer, rows, SOUNDS / BROWSE, head, the song's sounds)\n");
     return 0;
 }
