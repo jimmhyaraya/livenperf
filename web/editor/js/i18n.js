@@ -33,9 +33,9 @@ export const STR = {
     selectSong: "Pick a song in the setlist or the library.", sounds: "Sounds", soundsNote: "A song has up to 7 sounds; its parts choose which sound each track plays. Edit a sound and you hear it on the FM-1 while you change it; Done puts the FM-1 back as it was. Send writes the song with its sounds.",
     kind: ["empty", "synth", "drums"], parts: "Parts", addPart: "Add part", delPart: "Delete", part: "Part",
     track: "Track {n}", drums: "Drums", silent: "silent", own: "sound's own", arp: "Arp", noFx: "No FX", link: "Link", fill: "Fill", colour: "Colour", auto: "auto",
-    pedals: "Pedal map and MIDI channels", chPlay: "PLAY channel (notes)", chPedal: "PEDAL channel (this map)", chCtrl: "CONTROL channel (the remote)", chMulti: "MULTI: each track on its own channel", same: "SAME as PLAY", sameCtrl: "SAME as CONTROL", chOnDevice: "The MIDI channels are set on the FM-1 (GLO > MIDI): this FM-1's firmware is older than the editor's channels page.", off: "OFF", pcOn: "Program Change picks the song", action: "Action", code: "Pedal sends",
+    pedals: "Pedal map and MIDI channels", chPlay: "PLAY channel (notes)", chPedal: "PEDAL channel (this map)", chCtrl: "CONTROL channel (the remote)", chMulti: "MULTI: each player (3 sounds + the drums) on its own channel", same: "SAME as PLAY", sameCtrl: "SAME as CONTROL", chOnDevice: "The MIDI channels are set on the FM-1 (GLO > MIDI): this FM-1's firmware is older than the editor's channels page.", off: "OFF", pcOn: "Program Change picks the song", action: "Action", code: "Pedal sends",
     play: "Play", quant: "QUANT (parts and songs change on)", countIn: "COUNT IN", output: "Output", stereo: "STEREO", mono: "MONO",
-    pedHelp: { "SONG-": "previous song", "SONG+": "next song", "PART-": "previous part", "PART+": "next part", TAP: "tap tempo", "PART#": "part by value (CC 0-7) or by note (n..n+7)", "SND-": "previous sound", "SND+": "next sound", LATCH: "hold the notes", MUTE: "mute all", PUNCH: "punch-in effect while held", END: "end the song on the bar", DROP: "drop the drums while held" },
+    pedHelp: { "SONG-": "previous song", "SONG+": "next song", "PART-": "previous part", "PART+": "next part", TAP: "tap tempo", "PART#": "part by value (CC 0-7) or by note (n..n+7)", "SND-": "previous sound of the list", "SND+": "next sound of the list", LATCH: "hold the notes", MUTE: "mute / unmute the drums", PUNCH: "punch-in effect while held", END: "end the song on the bar", DROP: "drop the drums while held", STOP: "let go every sound still ringing (not the chosen one)" },
     grooves: "User grooves", groovesNote: "8 grooves of up to 16 steps, 6 drum sounds each. Click a step: normal, hard, soft, off.",
     groove: "Groove {n}", steps: "Steps", div: "Step", sound: "Sound", clear: "Clear",
     help: "How it works", helpText: ["Connect: an FM-1 by USB (Chrome or Edge), the emulator in another tab, or the demo.", "Read from FM-1: the editor reads the set, the songs, the grooves and the pedal map.", "Edit here. Nothing changes on the FM-1 until you press Send.", "Send to FM-1: only what changed is written, with the music stopped. Songs first, then the set.", "Save set file keeps the set and the songs on your computer, to edit them offline or load them on another FM-1.", "Sounds (in each song): make or edit a sound while you hear it on the FM-1 or the emulator; Done leaves the FM-1 as it was, and Send stores the song with its sounds.", "Backup (tab): everything on the FM-1 in one file (sounds, samples and settings too), and restore it later to this or another FM-1."],
@@ -72,9 +72,9 @@ export const STR = {
     selectSong: "Elige una canción del setlist o de la biblioteca.", sounds: "Sonidos", soundsNote: "Los sonidos se hacen en el FM-1 (SOUNDS). Aquí puedes renombrarlos. Una canción nueva parte con los sonidos de la canción elegida; si no hay ninguna, usa lo que el FM-1 esté tocando hasta que la guardes ahí.",
     kind: ["vacío", "sinte", "batería"], parts: "Partes", addPart: "Agregar parte", delPart: "Borrar", part: "Parte",
     track: "Pista {n}", drums: "Batería", silent: "en silencio", own: "la del sonido", arp: "Arp", noFx: "Sin FX", link: "Link", fill: "Fill", colour: "Color", auto: "auto",
-    pedals: "Pedalera y canales MIDI", chPlay: "Canal PLAY (notas)", chPedal: "Canal PEDAL (este mapa)", chCtrl: "Canal CONTROL (el remoto)", chMulti: "MULTI: cada pista en su propio canal", same: "IGUAL que PLAY", sameCtrl: "IGUAL que CONTROL", chOnDevice: "Los canales MIDI se ajustan en el FM-1 (GLO > MIDI): el firmware de este FM-1 es anterior a la página de canales del editor.", off: "OFF", pcOn: "Program Change elige la canción", action: "Acción", code: "El pedal manda",
+    pedals: "Pedalera y canales MIDI", chPlay: "Canal PLAY (notas)", chPedal: "Canal PEDAL (este mapa)", chCtrl: "Canal CONTROL (el remoto)", chMulti: "MULTI: cada reproductor (3 sonidos + la batería) en su propio canal", same: "IGUAL que PLAY", sameCtrl: "IGUAL que CONTROL", chOnDevice: "Los canales MIDI se ajustan en el FM-1 (GLO > MIDI): el firmware de este FM-1 es anterior a la página de canales del editor.", off: "OFF", pcOn: "Program Change elige la canción", action: "Acción", code: "El pedal manda",
     play: "Play", quant: "QUANT (partes y canciones cambian en)", countIn: "COUNT IN", output: "Salida", stereo: "STEREO", mono: "MONO",
-    pedHelp: { "SONG-": "canción anterior", "SONG+": "canción siguiente", "PART-": "parte anterior", "PART+": "parte siguiente", TAP: "tap tempo", "PART#": "parte por valor (CC 0-7) o por nota (n..n+7)", "SND-": "sonido anterior", "SND+": "sonido siguiente", LATCH: "mantener las notas", MUTE: "silenciar todo", PUNCH: "efecto punch-in mientras se pisa", END: "terminar la canción en el compás", DROP: "sacar la batería mientras se pisa" },
+    pedHelp: { "SONG-": "canción anterior", "SONG+": "canción siguiente", "PART-": "parte anterior", "PART+": "parte siguiente", TAP: "tap tempo", "PART#": "parte por valor (CC 0-7) o por nota (n..n+7)", "SND-": "sonido anterior de la lista", "SND+": "sonido siguiente de la lista", LATCH: "mantener las notas", MUTE: "silenciar / activar la batería", PUNCH: "efecto punch-in mientras se pisa", END: "terminar la canción en el compás", DROP: "sacar la batería mientras se pisa", STOP: "soltar todos los sonidos que siguen sonando (menos el elegido)" },
     grooves: "Grooves propios", groovesNote: "8 grooves de hasta 16 pasos, 6 sonidos de batería cada uno. Clic en un paso: normal, fuerte, suave, nada.",
     groove: "Groove {n}", steps: "Pasos", div: "Paso", sound: "Sonido", clear: "Limpiar",
     help: "Cómo funciona", helpText: ["Conecta: un FM-1 por USB (Chrome o Edge), el emulador en otra pestaña, o la demo.", "Leer del FM-1: el editor lee el set, las canciones, los grooves y la pedalera.", "Edita aquí. Nada cambia en el FM-1 hasta que presiones Enviar.", "Enviar al FM-1: se escribe solo lo que cambió, con la música detenida. Primero las canciones, después el set.", "Guardar set en archivo deja el set y las canciones en tu computador, para editarlos sin conexión o cargarlos en otro FM-1.", "Sonidos (en cada canción): crea o edita un sonido mientras lo escuchas en el FM-1 o el emulador; Listo deja el FM-1 como estaba, y Enviar guarda la canción con sus sonidos.", "Respaldo (pestaña): todo lo del FM-1 en un archivo (también sonidos, samples y ajustes), para restaurarlo después en este u otro FM-1."],
@@ -283,14 +283,14 @@ Object.assign(STR.es, {
 
 // the SMK-37's faders (setlist object V5)
 Object.assign(STR.en, {
-  fadTitle: "Faders (SMK-37)", fadNote: "The 4 faders, in 2 banks (FADER BANK switches them): what each position moves, for every song. A fader does nothing after a song, part or bank change until it crosses its value (pickup).",
-  fadPos: "Fader", fadDest: "Moves", fadTrack: "Track", fadArg: "Number", fadFactory: "factory", fadReset: "Factory",
-  fadParam: "Sound parameter", fadCc: "MIDI CC", fadSel: "Selected", fadDrums: "Drums",
+  fadTitle: "Faders (SMK-37)", fadNote: "The 4 faders, in 2 banks (FADER BANK switches them): what each position moves, for every song. A fader does nothing after a song, sound or bank change until it crosses its value (pickup).",
+  fadPos: "Fader", fadDest: "Moves", fadTrack: "Applies to", fadArg: "Number", fadFactory: "factory", fadReset: "Factory",
+  fadParam: "Sound parameter", fadCc: "MIDI CC", fadSel: "Chosen sound", fadDrums: "Drums",
 });
 Object.assign(STR.es, {
-  fadTitle: "Faders (SMK-37)", fadNote: "Los 4 faders, en 2 bancos (FADER BANK los cambia): qué mueve cada posición, para todas las canciones. Tras cambiar de canción, parte o banco, un fader no actúa hasta cruzar su valor (pickup).",
-  fadPos: "Fader", fadDest: "Mueve", fadTrack: "Pista", fadArg: "Número", fadFactory: "fábrica", fadReset: "Fábrica",
-  fadParam: "Parámetro del sonido", fadCc: "MIDI CC", fadSel: "Seleccionada", fadDrums: "Batería",
+  fadTitle: "Faders (SMK-37)", fadNote: "Los 4 faders, en 2 bancos (FADER BANK los cambia): qué mueve cada posición, para todas las canciones. Tras cambiar de canción, sonido o banco, un fader no actúa hasta cruzar su valor (pickup).",
+  fadPos: "Fader", fadDest: "Mueve", fadTrack: "Aplica a", fadArg: "Número", fadFactory: "fábrica", fadReset: "Fábrica",
+  fadParam: "Parámetro del sonido", fadCc: "MIDI CC", fadSel: "Sonido elegido", fadDrums: "Batería",
 });
 
 // the sound's AFTERTOUCH (P_AT, 0.6): the SMK-37's pad pressure
@@ -744,3 +744,38 @@ Object.assign(STR.en, { origComF: "Community" });
 Object.assign(STR.es, { origComF: "Community" });
 Object.assign(STR.en, { namesSongs: "Songs mode", namesBanks: "Banks mode", tipNames: "As GLO > SETUP NAMES on the unit: SONGS (setlist, songs) or BANKS (bank list, banks). Only the names change. From firmware 1.4.1 the editor reads it from the unit and changes it there too." });
 Object.assign(STR.es, { namesSongs: "Modo canciones", namesBanks: "Modo bancos", tipNames: "Como GLO > SETUP NAMES en el equipo: SONGS (setlist, canciones) o BANKS (lista de bancos, bancos). Solo cambian los nombres. Desde el firmware 1.4.1 el editor lo lee del equipo y también lo cambia ahí." });
+// ---- 2.0 (v5): the song's sounds in places and its own drums (song view; Web Developer, 17-Dec-2026)
+Object.assign(STR.en, {
+  v5Add: "Add sound", tipV5Add: "Chooses a sound (a preset or a USER sound) and puts it in the first empty place of the song.",
+  v5NoSounds: "This song has no sounds yet. Add one, or drag a sound here.",
+  v5Note: "The song plays its sounds in this order (up to 16). Each keeps its own level, pan, mute and pattern for this song; blank level or pan = the sound's own. Layer plays another sound of the list together with it. MODE PAT: the song's arpeggiator plays the pattern. The sound itself is edited with Edit. Drag a sound to move it (or onto another song to copy it). Send writes the song.",
+  v5NoteOff: "The song plays its sounds in this order (up to 16), each with its own level, pan, mute and pattern for this song. Connect a unit to choose, hear or edit sounds. Send writes the song.",
+  v5Level: "Level", v5Pan: "Pan", v5Mute: "Mute", v5Pat: "Pattern", v5Layer: "Layer", tipV5Layer: "Plays another sound of the list together with this one.", v5ModePat: "MODE PAT", tipV5ModePat: "The song's arpeggiator plays the pattern on this sound (at most 8 sounds per song).",
+  v5Own: "own", v5Up: "Move up", v5Down: "Move down",
+  v5RemoveQ: "Remove {name} from this song? Its place empties.", v5Full: "The song has 16 sounds: remove one first.", v5FullSong: "{name} has 16 sounds: remove one there first.",
+  v5ReplaceQ: "Replace that sound in {name}?", v5Moved: "{name}: moved.", v5Copied: "{name}: copied to {song}.",
+  v5NoArp: "Only 8 sounds of a song can use MODE PAT: turn it off on another first.",
+  v5Hearing: "Hearing {name}: play the keys.", v5Live: "Playing on the unit. Done puts it back as it was. The unit shows its red unsaved mark meanwhile: do not hold SAVE there.",
+  v5FacEditQ: "{name} is a factory preset. To edit it, it becomes a USER sound of its own that this place then plays. Continue?",
+  v5AddFor: "Add a sound to the song", v5ChangeFor: "Change this sound", v5PickNote: "Pick a sound for this place: Use puts it there (its level, pan and pattern stay). Hear plays it on the unit first.",
+  v5CatNote: "Drag a sound onto the list to add it, or onto a sound to replace it. Hear plays it on the unit first.", v5CopyDrums: "The drums too",
+  v5DrumsNote: "The song's own drums: their kit, level, pan and mute are saved with the song. The groove is the one the song starts with.",
+  v5Kit: "Kit", v5Groove: "Groove", v5NoGroove: "none", tipV5Groove: "The drum pattern the song plays.", v5GrooveEdit: "Edit grooves…", tipV5GrooveEdit: "Opens the Grooves tab: your USER 1-8 grooves are made there.",
+});
+Object.assign(STR.es, {
+  v5Add: "Agregar sonido", tipV5Add: "Elige un sonido (un preset o un sonido USER) y lo pone en el primer lugar vacío de la canción.",
+  v5NoSounds: "Esta canción aún no tiene sonidos. Agrega uno, o arrastra un sonido aquí.",
+  v5Note: "La canción toca sus sonidos en este orden (hasta 16). Cada uno guarda su nivel, paneo, mute y patrón propios para esta canción; nivel o paneo en blanco = los del sonido. Layer toca otro sonido de la lista junto con este. MODE PAT: el arpegiador de la canción toca el patrón. El sonido mismo se edita con Editar. Arrastra un sonido para moverlo (o sobre otra canción para copiarlo). Enviar guarda la canción.",
+  v5NoteOff: "La canción toca sus sonidos en este orden (hasta 16), cada uno con su nivel, paneo, mute y patrón propios para esta canción. Conecta un equipo para elegir, escuchar o editar sonidos. Enviar guarda la canción.",
+  v5Level: "Nivel", v5Pan: "Paneo", v5Mute: "Mute", v5Pat: "Patrón", v5Layer: "Layer", tipV5Layer: "Toca otro sonido de la lista junto con este.", v5ModePat: "MODE PAT", tipV5ModePat: "El arpegiador de la canción toca el patrón en este sonido (máximo 8 sonidos por canción).",
+  v5Own: "propio", v5Up: "Subir", v5Down: "Bajar",
+  v5RemoveQ: "¿Quitar {name} de esta canción? Su lugar queda vacío.", v5Full: "La canción tiene 16 sonidos: quita uno primero.", v5FullSong: "{name} tiene 16 sonidos: quita uno ahí primero.",
+  v5ReplaceQ: "¿Reemplazar ese sonido en {name}?", v5Moved: "{name}: movido.", v5Copied: "{name}: copiado a {song}.",
+  v5NoArp: "Solo 8 sonidos de una canción pueden usar MODE PAT: apágalo en otro primero.",
+  v5Hearing: "Escuchando {name}: toca las teclas.", v5Live: "Sonando en el equipo. Listo lo deja como estaba. Mientras tanto el equipo muestra su marca roja de sin guardar: no mantengas SAVE ahí.",
+  v5FacEditQ: "{name} es un preset de fábrica. Para editarlo se convierte en un sonido USER propio que este lugar pasa a tocar. ¿Continuar?",
+  v5AddFor: "Agregar un sonido a la canción", v5ChangeFor: "Cambiar este sonido", v5PickNote: "Elige un sonido para este lugar: Usar lo pone ahí (su nivel, paneo y patrón se quedan). Escuchar lo toca antes en el equipo.",
+  v5CatNote: "Arrastra un sonido a la lista para agregarlo, o sobre un sonido para reemplazarlo. Escuchar lo toca antes en el equipo.", v5CopyDrums: "También la batería",
+  v5DrumsNote: "La batería propia de la canción: su kit, nivel, paneo y mute se guardan con la canción. El groove es con el que parte la canción.",
+  v5Kit: "Kit", v5Groove: "Groove", v5NoGroove: "ninguno", tipV5Groove: "El ritmo de batería que toca la canción.", v5GrooveEdit: "Editar grooves…", tipV5GrooveEdit: "Abre la pestaña Grooves: ahí se hacen tus grooves USER 1-8.",
+});

@@ -6,7 +6,7 @@
 import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js";
 import { UP3, encodeUpBank3 } from "./soundfile.js";
 import { encodeVel, decodeVel } from "./glo.js";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, songUnpack } from "./format.js";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js";
 
 const NENG = 12, PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
 const NENGF = 26;                                            // (the firmware's NENGINES since 1.2.3: what the unit accepts)
@@ -29,8 +29,16 @@ export function demoObjects(board = 0, u2 = false, s3 = false) {   // (s3: 1.4's
     songs.push(s);
   }
   const objs = new Map();
-  const SL = SONG_LAY[s3 === 4 ? 4 : s3 ? 3 : 2];
+  const SL = SONG_LAY[s3 >= 4 ? s3 : s3 ? 3 : 2];
   for (let b = 0; b < SL.banks; b++) objs.set(LNP.OBJ_SONG0 + b, encodeBank(songs.slice(b * SL.perBank, (b + 1) * SL.perBank), SL));
+  if (s3 === 5) {                                              // (2.0: the songs as v4 became v5; two songs show what only v5 has: places 8..16, a layer, the drums' own kit)
+    const b0 = decodeBank(objs.get(LNP.OBJ_SONG0), 0, SL), s = b0[0].v5, f = b0[1].v5;
+    s.pl[7] = { ...s.pl[7], on: true, user: 0, e: 3, p: 2, level: 90, pan: -10, pat: 0, layer: 0 };   // (place 8: a sound beyond the old 7)
+    s.pl[8] = { ...s.pl[8], on: true, user: 2, e: 0, p: 0, level: null, pan: null, pat: 0, layer: 1 };    // (place 9: a user sound layered on place 1)
+    s.dkit = 1; s.dp[0] = 96;
+    f.dkit = 2; f.dp[0] = 110;
+    objs.set(LNP.OBJ_SONG0, encodeBank(b0, SL));
+  }
   const so = decodeSetobj(null);
   so.set.slot = DEMO.map((_, i) => i);
   so.scn[0][1] = { used: true, snd: [0, 1, 0xFF], drum: 1, arp: [0, 0, 0], dry: 0, name: "VERSE", col: 2, fill: 0 };
@@ -48,11 +56,11 @@ export function demoObjects(board = 0, u2 = false, s3 = false) {   // (s3: 1.4's
   objs.set(50, new Uint8Array(32).fill(0xFF));
   objs.set(51, new Uint8Array(0));                            // (0.9: the pattern bank, never written yet)                // (the LIBRARY favourites: none)
   if (u2 && s3) {                                              // (1.4: USER 336/504 in banks of 42 x 90 B; U01, U43 and the last)
-    const nb = s3 === 4 ? (board === 1 ? 17 : 13) : board === 1 ? 12 : 8, recs = new Array(nb * UP3.NSLOT).fill(null);   // (1.4.1: 546 / 714)
+    const nb = s3 >= 4 ? (board === 1 ? 17 : 13) : board === 1 ? 12 : 8, recs = new Array(nb * UP3.NSLOT).fill(null);   // (1.4.1: 546 / 714)
     const r = (name, engine, kind) => ({ engine, np: PCOUNT, name, kind, p: new Array(PCOUNT).fill(0) });
     recs[0] = r("DEMO PAD", 0, 4); recs[42] = r("DEMO BASS", 1, 1); recs[recs.length - 1] = r("DEMO LAST", 2, 0);
     for (let b = 0; b < nb; b++) objs.set(52 + b, encodeUpBank3(recs.slice(b * UP3.NSLOT, (b + 1) * UP3.NSLOT)));
-    if (s3 === 4) objs.set(96, Uint8Array.from([0x4E, 0, 0, 0]));   // (1.4.1: NAMES, SONGS / BANKS)
+    if (s3 >= 4) objs.set(96, Uint8Array.from([0x4E, 0, 0, 0]));   // (1.4.1: NAMES, SONGS / BANKS)
   } else if (u2) {                                             // (1.0: USER 144/240, Core 2684590; three sounds to see: U01, U33, the last)
     const nb = board === 1 ? 10 : 6, last = nb * 24 - 1;
     const rec = (name, e) => { const r = new Uint8Array(160); r.set([0xA5, 2, e, PCOUNT]); for (let i = 0; i < name.length; i++) r[4 + i] = name.charCodeAt(i); return r; };
@@ -63,6 +71,24 @@ export function demoObjects(board = 0, u2 = false, s3 = false) {   // (s3: 1.4's
   return objs;
 }
 
+// (2.0) a v5 record as the firmware checks it (contract section 6)
+function check5(c) {
+  const F = SONG5, O = OFF.song;
+  if (c[0] !== LNP.USED || c[O.ver] !== 5 || c[O.np] !== PCOUNT) return "v5 header";
+  if (!c[O.name] || !printable(c, O.name, 12)) return "song name";
+  for (let n = 0; n < F.NPL; n++) {
+    const q = F.place + n * F.PL, k = c[q] & 3, r = c[q + 1] | (c[q + 2] << 8), pan = (c[q + 4] << 24) >> 24;
+    if (k > 1) return "place kind";
+    if (!k) continue;
+    if (r & 0x8000 ? (r & 0x7FFF) < 1 || (r & 0x7FFF) > 714 : ((r >> 8) & 127) >= NENGF) return "place engine / user";
+    if (c[q + 3] > 127 && c[q + 3] !== 0xFF) return "place level";
+    if ((pan < -64 || pan > 63) && pan !== -128) return "place pan";
+    if (c[q + 5] > 24) return "place pattern";
+    if (c[q + 6] > 16) return "place layer";
+  }
+  for (let j = 0; j < F.NARP; j++) if (c[F.arp + j * F.ARPL] > 16) return "arp place";
+  return null;
+}
 const printable = (b, o, n) => { let i = 0; for (; i < n && b[o + i]; i++) if (b[o + i] < 32 || b[o + i] > 126) return false; for (; i < n; i++) if (b[o + i]) return false; return true; };
 // the firmware's structural checks (rc 2), contract 7a
 export function validObject(id, d, s3 = false) {
@@ -84,12 +110,14 @@ export function validObject(id, d, s3 = false) {
     return bad(PBANK_L.old) && bad(PBANK_L.v123);
   }
   if (id === 96) return d.length === 4 && d[0] === 0x4E && d[1] <= 1 ? null : "names";
-  if (s3 === 4 && id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + 2) {    // (1.4.1, lnp_bk.c: as lnp_song4.h; the 28th place ignored)
+  if (s3 >= 4 && id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + 2) {    // (1.4.1, lnp_bk.c: as lnp_song4.h; the 28th place ignored)
     const L = SONG_LAY[4], F = SONG4;
     if (d.length !== L.bank) return "bank length";
     for (let i = 0; i < L.perBank; i++) {
       const c = d.subarray(i * L.size, (i + 1) * L.size), O = OFF.song;
       if (c[0] === 0 || (id - LNP.OBJ_SONG0) * L.perBank + i >= LNP.SONGS) continue;
+      // (2.0: a unit on v5 takes a v4 record too and converts it; a 1.4.x unit takes no v5)
+      if (s3 === 5 && c[0] === LNP.USED && c[O.ver] === 5) { const w = check5(c); if (w) return w; continue; }
       if (c[0] !== LNP.USED || c[O.ver] !== 4 || c[O.np] !== PCOUNT) return "v4 header";
       if (!c[O.name] || !printable(c, O.name, 12)) return "song name";
       for (let n = 0; n < LNP.SNDS; n++) {
@@ -153,7 +181,7 @@ export function validObject(id, d, s3 = false) {
   }
   if (id === 50) return d.length === 32 ? null : "favourites length";
   if ((id === 6 || id === 7) && d.length && (d.length !== 3080 || v.getUint32(0, true) !== 0x31425055 || v.getUint16(4, true) !== 192 || v.getUint16(6, true) !== 16)) return "user bank";   // (editor.c: up_bank_t)
-  if (s3 && id >= 52 && id < (s3 === 4 ? 69 : 64)) {           // (1.4: "UPB3" + 42 records of 90 B)
+  if (s3 && id >= 52 && id < (s3 >= 4 ? 69 : 64)) {           // (1.4: "UPB3" + 42 records of 90 B)
     if (d.length !== UP3.BANK || v.getUint32(0, true) !== UP3.MAGIC) return "user bank";
     for (let k = 0; k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] && (d[o] !== 0xA5 || d[o + 1] !== 3 || d[o + 2] >= NENGF || d[o + 3] !== PCOUNT || !d[o + 4] || d[o + 16] > 8)) return "user record"; }
     return null;
@@ -248,7 +276,7 @@ export function makeMockDevice(opts = {}) {
         const s = (t) => [...Array.from(t, (c) => c.charCodeAt(0)), 0];
         const engines = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];
         reply(CMD.INFO, [...s("FELUCCA SLOOP 2.8.5"), NENG, PCOUNT, 45, 64, PE0, ...engines.flatMap(s), 4, 12,
-          ...(opts.legacy ? [] : [opts.lnp ?? 1, opts.s3 === 4 ? 4 : opts.s3 ? 3 : LNP.VER, 3, ...(opts.board != null ? [opts.board] : [])])]);
+          ...(opts.legacy ? [] : [opts.lnp ?? (opts.s3 >= 5 ? 2 : 1), opts.s3 >= 4 ? opts.s3 : opts.s3 ? 3 : LNP.VER, 3, ...(opts.board != null ? [opts.board] : [])])]);
         return;
       }
       case CMD.PING: reply(CMD.PING, [0]); return;
@@ -301,7 +329,7 @@ export function makeMockDevice(opts = {}) {
       case CMD.BK_PUT: {
         const op = r.b(), id = r.b(), ok = (rc) => reply(CMD.BK_PUT, [op, id, rc]);
         if (op === 0) {
-          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + (opts.s3 === 4 ? 2 : opts.s3 ? 7 : LNP.BANKS)) || ((id >= 1 && id <= 11 || id === 50 || id === 51 || (opts.s3 === 4 && id === 96) || (opts.vel && id === 97) || (opts.u2 && id >= 52 && id < (opts.s3 === 4 ? (opts.board === 1 ? 69 : 65) : opts.s3 ? 64 : 62))) && !(opts.noIds || []).includes(id)))) { ok(5); return; }
+          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + (opts.s3 >= 4 ? 2 : opts.s3 ? 7 : LNP.BANKS)) || ((id >= 1 && id <= 11 || id === 50 || id === 51 || (opts.s3 >= 4 && id === 96) || (opts.vel && id === 97) || (opts.u2 && id >= 52 && id < (opts.s3 >= 4 ? (opts.board === 1 ? 69 : 65) : opts.s3 ? 64 : 62))) && !(opts.noIds || []).includes(id)))) { ok(5); return; }
           if (dev.show) { ok(6); return; }
           if (id >= 52 && id < 64 && !objs.has(id)) { ok(5); return; }
           const len = u35dec(r), crc = u35dec(r);
@@ -322,7 +350,12 @@ export function makeMockDevice(opts = {}) {
           if (p.pos !== p.len || crc32(p.buf) !== p.crc) { ok(2); return; }
           const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf, opts.s3) || (opts.panel5 && id === 1 && p.buf.length >= 20 && p.buf[16] === 0x36 && p.buf[17] === 0x4E ? "1.4.1 FM-1: panel PAN6" : null);   // (Core 1.4.2: settings_restore of a 1.4.1 FM-1 wants PAN5)
           if (why) { dev.lastRefusal = why; ok(2); return; }
-          objs.set(id, p.buf); dev.writes++; ok(0); return;
+          let buf = p.buf;
+          if (opts.s3 === 5 && id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + 2) {   // (2.0: a v4 bank is converted at once, as at power-on: lnp_c_conv)
+            buf = new Uint8Array(buf.length);
+            for (let i = 0; i < SONG_LAY[5].perBank; i++) { const c = p.buf.subarray(i * 274, (i + 1) * 274); buf.set(c[0] === LNP.USED && c[1] === 4 ? song4to5(c) : c, i * 274); }
+          }
+          objs.set(id, buf); dev.writes++; ok(0); return;
         }
         dev.put = null; ok(0); return;
       }

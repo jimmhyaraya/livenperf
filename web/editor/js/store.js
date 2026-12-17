@@ -2,7 +2,7 @@
 // Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf } from "./format.js";
+import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf, convertSongs } from "./format.js";
 import { userLayout } from "./soundfile.js";
 import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js";
 
@@ -96,6 +96,8 @@ export class Store {
     // (1.4: 7 banks of 3,136 B; INFO's song version 3)
     const L = songLayOf(new Map(items.map((it) => [it.id, { length: it.len }])), info && info.songVer >= 5 ? SONG_LAY[5] : info && info.songVer >= 4 ? SONG_LAY[4] : info && info.songVer >= 3 ? SONG_LAY[3] : null);
     const bad = new Set(items.filter((it) => !Store.knownLength(it.id, it.len, L)).map((it) => it.id));
+    // (2.0) the working copy of a 2.0 file (songs with their drums) does not go onto a 1.4.x unit: said, nothing changes
+    if (keep && L.v < 5 && this.songs.some((s) => s && s.v5)) throw Object.assign(new Error("songsNewer"), { key: "fileSongsNewer" });
     const total = items.reduce((s, it) => s + it.len, 0) || 1;
     let done = 0;
     const objs = new Map();
@@ -193,9 +195,11 @@ export class Store {
     // (1.4) a file's songs in either layout; a file opened with no unit takes its own
     const F = songLayOf(objs, this.lay);
     // (1.4.1) songs as references go to no older unit (their sounds are only named there): update the unit first
-    if (this.source === "device" && F.v === 4 && this.lay.v !== 4) throw Object.assign(new Error("songsNewer"), { key: "fileSongsNewer" });
+    // (2.0) likewise v5 (the drums with the song) to a unit with v4 or older; a v4 file onto a v5 unit is converted (v4 -> v5)
+    if (this.source === "device" && F.v >= 4 && this.lay.v < F.v) throw Object.assign(new Error("songsNewer"), { key: "fileSongsNewer" });
+    const conv = this.source === "device" && F.v !== this.lay.v && this.lay.v === 5 ? convertSongs(objs, this.lay) : objs;
     if (this.source !== "device") this.lay = F;
-    this.setObjects(objs, F);
+    this.setObjects(conv, this.source === "device" && conv !== objs ? this.lay : F);
     if (this.source === "device") this.base = base;
     else this.source = "file";
     // a file without the faders (or older) on a unit that has them: the unit's stay (a file never resets what it lacks)

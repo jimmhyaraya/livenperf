@@ -5,7 +5,7 @@
 // The firmware is the single source of truth: change lnp_song.c first, then this table.
 
 export const LNP = {
-  SND: 7, PER_BANK: 3, BANKS: 9, SONGS: 27, SETMAX: 32, SCN: 8, UGR: 8, UGRL: 6, PA0: 11, PA: 13,
+  SND: 7, PER_BANK: 3, BANKS: 9, SONGS: 27, SETMAX: 32, SCN: 8, UGR: 8, UGRL: 6, PA0: 11, PA: 14,
   USED: 0xA6, VER: 2, SET_MAGIC: 0x3154534C, NONE: 0xFF, SCN_USED: 0x5C, PED_OK: 0xA5, EXT_OK: 0x5E, PED_OFF: 0x80,
   UP_PMAX: 72, ARP_PATN: 16,
   NREF: 9, SNDS: 16, REF_NONE: 0, REF_FAC: 1, REF_USR: 2,   // (0.7) sounds 8..16 of a song, by reference (lnp_ref_t)
@@ -31,10 +31,11 @@ export const SND_KIND = ["EMPTY", "PART", "DRUM"];
 //   fad[i] bits 0-4 its code (0: the factory's), bits 5-7 its number's bits 0-2; fad[8 + i/2] its bits 3-6 (low
 //   nibble for an even i). Codes: 1 OFF, 2 FILTER, 3 SPACE, 4 DUST, 5 PUNCH DEPTH, 6 MASTER, 7-10 KNOB 1-4, 11 MIDI CC
 //   (the CC), and per track t (0 SEL, 1-3 T1-T3, 4 DR): 12+t LEVEL, 17+t REVERB SEND, 22+t DELAY SEND, 27+t SOUND PARAM
-//   (a P_* id). The editor's model: {on, dest, track, arg}, dest an index of FAD_DEST
+//   (a P_* id). 2.0: there is no T1-T3 for the user: track 0 = the chosen sound, 1-3 are read as the same (kept as stored
+//   until the row is edited, then written as 0), 4 = the drums. The editor's model: {on, dest, track, arg}, dest an index of FAD_DEST
 export const FAD_DEST = ["OFF", "LEVEL", "FILTER", "SPACE", "DUST", "PUNCH DEPTH", "MASTER", "REVERB SEND", "DELAY SEND",
   "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4", "SOUND PARAM", "MIDI CC"];
-export const FAD_TRACK = ["SEL", "T1", "T2", "T3", "DR"];
+export const FAD_TRACK = ["SOUND", "SOUND", "SOUND", "SOUND", "DRUMS"];   // (labels: 0-3 the chosen sound, 4 the drums)
 export const FAD_GLOBAL = new Set([0, 2, 3, 4, 5, 6, 9, 10, 11, 12, 14]);   // (no track: KNOB acts on the selected one, CC goes out on CONTROL)
 export const FAD_SOUND = 13, FAD_CC = 14, FADERS = 8;
 const FAD_PER_TRACK = { 1: 12, 7: 17, 8: 22, 13: 27 };            // dest -> its first code (track 0)
@@ -64,7 +65,8 @@ export const SCOL = ["#6E9BE0", "#6CBE8C", "#E3CF5C", "#E0664A", "#D05470", "#B7
 export const SCOLN = ["BLUE", "GREEN", "YELLW", "ORANG", "RED", "PINK", "CYAN", "WHITE"];
 export const DRUM_LANE = ["KICK", "KICK 2", "SNARE", "CLAP", "HAT", "OPEN HAT", "PEDAL", "RIM",
   "SNARE 2", "LOW TOM", "HI TOM", "CRASH", "RIDE", "SHAKER", "CONGA", "COWBELL"];
-export const PED_ACTION = ["SONG-", "SONG+", "PART-", "PART+", "TAP", "PART#", "SND-", "SND+", "LATCH", "MUTE", "PUNCH", "END", "DROP"];
+export const PED_ACTION = ["SONG-", "SONG+", "PART-", "PART+", "TAP", "PART#", "SND-", "SND+", "LATCH", "MUTE", "PUNCH", "END", "DROP", "STOP"];   // (2.0: SND-/SND+ step the sound, MUTE mutes the drums, STOP lets the ringing sounds go; STOP is kept in ext[5])
+export const PED_STOP_DEFAULT = 86;   // (2.0: STOP's CC lives in ext[7]: < 0x80 the CC, else (1.x's VEL mark) the default)
 export const QUANT = ["NOW", "1 BAR", "2 BARS", "4 BARS"];
 
 const rdStr = (b, o, n) => { let s = ""; for (let i = 0; i < n && b[o + i] >= 32 && b[o + i] < 127; i++) s += String.fromCharCode(b[o + i]); return s; };
@@ -285,7 +287,7 @@ export function songUnpack4(c) {
 // ------------------------------------------------------------- 2.0: the v5 record (contract 2.0, Core 17-Dec-2026) ---
 // 16 equal sound places (a sound by reference with its own level, pan, mute, pattern and LAYER partner), the arp of the
 // places on MODE PAT, and the song's own drums (kit + values). The editor's model of it: s.v5 = {pl[16], arp[8], dkit, dathi, dp[64]}
-export const SONG5 = { place: 24, PL: 7, NPL: 16, arp: 136, ARPL: 9, NARP: 8, dkit: 208, dathi: 209, dp: 210, NDR: 64, LV_OWN: 0xFF, PAN_OWN: -128 };
+export const SONG5 = { place: 24, PL: 7, NPL: 16, arp: 136, ARPL: 9, NARP: 7, dkit: 208, dathi: 209, dp: 210, NDR: 64, LV_OWN: 0xFF, PAN_OWN: -128 };
 export const emptyPlace = () => ({ on: false, user: 0, e: 0, p: 0, mpat: false, mute: false, level: null, pan: null, pat: 0, layer: 0 });
 export const defaultDrums = () => { const dp = new Array(SONG5.NDR).fill(0); dp[P_LEVEL] = SONG4.LV_DEF; return { dkit: 0, dathi: 0, dp }; };
 // the places a v5 record holds, from its bytes
@@ -338,7 +340,7 @@ export function song4to5(c4) {
   }
   ar.forEach((a, j) => c.set(a, F.arp + j * F.ARPL));
   if (dr !== 0xFF) { c[F.dkit] = c4[G.dkit]; c[F.dathi] = c4[G.dathi]; c.set(c4.subarray(G.dp, G.dp + G.NDR), F.dp); }
-  else { const d = defaultDrums(); c[F.dkit] = d.dkit; c[F.dathi] = d.dathi; c[F.dp] = d.dp[0]; }
+  else { const d = defaultDrums(); d.dkit = 1; c[F.dkit] = d.dkit; c[F.dathi] = d.dathi; c[F.dp] = d.dp[0]; }
   return c;
 }
 // v5 -> the editor's legacy v4 projection (for the views that still read s.snd / s.ref): places keep their index, no drum place
@@ -373,7 +375,8 @@ export function decodeBank(b, bank, L = SONG_LAY[2]) {
   for (let i = 0; i < L.perBank; i++) {
     const k = bank * L.perBank + i;
     if (k >= LNP.SONGS) break;                                   // (v3: the 28th place)
-    const r = b && b.length === L.bank ? b.subarray(i * L.size, (i + 1) * L.size) : null;
+    let r = b && b.length === L.bank ? b.subarray(i * L.size, (i + 1) * L.size) : null;
+    if (r && L.v === 5 && r[0] === LNP.USED && r[1] === 4) r = song4to5(r);   // (a v4 record in a v5 bank: the unit converts it at once; so does the editor)
     const sg = r ? decodeSong(fromUnit(r, L), k, L.v >= 4) : emptySong(k);
     if (r && L.v === 5 && sg.used) { sg.v5 = unpack5(r); sg.rec5 = Uint8Array.from(r); }   // (2.0: the places and the drums are the model's; s.snd / s.ref a projection)
     out.push(sg);
@@ -393,6 +396,15 @@ export function encodeBank(songs, L = SONG_LAY[2]) {
 export function convertSongs(objs, L) {
   const F = songLayOf(objs);
   if (F.v === L.v) return objs;
+  if (L.v === 5 && F.v === 4) {                                  // (2.0: v4 -> v5 on the bytes, as the unit does it: nothing is lost)
+    const out = new Map(objs);
+    for (const [id, d] of objs) if (isSongId(id) && d && d.length === SONG_LAY[4].bank) {
+      const b = new Uint8Array(d.length);
+      for (let i = 0; i < SONG_LAY[4].perBank; i++) { const c = d.subarray(i * 274, (i + 1) * 274); b.set(c[0] === LNP.USED && c[1] === 4 ? song4to5(c) : c, i * 274); }
+      out.set(id, b);
+    }
+    return out;
+  }
   const songs = Array.from({ length: LNP.SONGS }, (_, k) => null);
   for (const [id, d] of objs) if (isSongId(id) && id - LNP.OBJ_SONG0 < F.banks) decodeBank(d && d.length ? d : null, id - LNP.OBJ_SONG0, F).forEach((s) => { songs[s.slot] = s; });
   const out = new Map([...objs].filter(([id]) => !isSongId(id)));
@@ -439,11 +451,11 @@ export function decodeSetobj(b) {
       row: [0, 1, 2, 3, 4, 5].map((r) => (has ? v.getUint32(p + 8 + 4 * r, true) : 0)) });
   }
   // the pedal map: defaults CC 20..32 (lnp_boot), the stored one when its mark is there
-  const ped = PED_ACTION.map((_, i) => (i === 12 ? 85 : 20 + i));   // (DROP CC 85: 32 is the bank select's LSB)
+  const ped = PED_ACTION.map((_, i) => (i === 12 ? 85 : i === 13 ? PED_STOP_DEFAULT : 20 + i));   // (DROP CC 85: 32 is the bank select's LSB)
   if (len >= S.ext && o[S.ped + LNP.PA0] === LNP.PED_OK) for (let i = 0; i < LNP.PA0; i++) ped[i] = o[S.ped + i];
   else if (len >= S.ext && o[S.ped + LNP.PA0 - 1] === LNP.PED_OK) for (let i = 0; i < LNP.PA0 - 1; i++) ped[i] = o[S.ped + i];
   let quant = 0, countIn = 0;
-  if (len >= S.size && o[S.ext] === LNP.EXT_OK) { quant = o[S.ext + 1] & 3; countIn = o[S.ext + 2] & 1; ped[11] = o[S.ext + 3]; ped[12] = o[S.ext + 4]; }
+  if (len >= S.size && o[S.ext] === LNP.EXT_OK) { quant = o[S.ext + 1] & 3; countIn = o[S.ext + 2] & 1; ped[11] = o[S.ext + 3]; ped[12] = o[S.ext + 4]; if (o[S.ext + 7] < 0x80 && o[S.ext + 7]) ped[13] = o[S.ext + 7]; }   // (2.0: ext[7] STOP's CC; 0 or a 1.x mark >= 0x80 = the default)
   const r2 = set.rsv[2];
   const out = { raw: o, len, set, scn, ugr, ped, quant, countIn,
     mono: (r2 >> 1) & 1, midi: decodeMidi(o, set), fad: decodeFad(o, len) };
@@ -519,6 +531,10 @@ export function encodeSetobj(d) {
   for (let i = 0; i < LNP.PA0; i++) o[S.ped + i] = d.ped[i];
   o[S.ped + LNP.PA0] = LNP.PED_OK;
   o[S.ext] = LNP.EXT_OK; o[S.ext + 1] = d.quant & 3; o[S.ext + 2] = d.countIn & 1; o[S.ext + 3] = d.ped[11]; o[S.ext + 4] = d.ped[12];
+  if (d.ped[13] !== undefined) {                         // (ext[7]: a CC < 0x80 is STOP's; the default writes nothing, or 0x80 over a CC set before)
+    if (d.ped[13] !== PED_STOP_DEFAULT && d.ped[13] > 0 && d.ped[13] < 0x80) o[S.ext + 7] = d.ped[13];
+    else if (o[S.ext + 7] > 0 && o[S.ext + 7] < 0x80) o[S.ext + 7] = 0x80;
+  }
   return o;
 }
 // a pedal code: 0..127 CC n, 0x81..0xFF NOTE 1..127, 0x80 OFF
