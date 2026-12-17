@@ -228,7 +228,8 @@ await test("2.0 PERFORM: SOUND -/+ and STOP from the pedal map; STOP absent befo
   const so = FMT.decodeSetobj(null); so.ped[6] = 26; so.ped[7] = 27; so.ped[9] = 29;
   let m = PF.mapFrom(so);
   assert.deepEqual([m.sndm.code, m.sndp.code, m.mute.code], [26, 27, 29]);
-  assert.ok(!PF.usable(m.stop), "no STOP code: the button stays off");
+  assert.equal(m.stop.code, so.ped[13] ?? null, "STOP: the editor core's code (factory CC 86 in 2.0)");
+  so.ped[13] = 0x80; m = PF.mapFrom(so); assert.ok(!PF.usable(m.stop), "STOP OFF: the button stays off");
   so.ped[13] = 33; m = PF.mapFrom(so); assert.equal(m.stop.code, 33);
 });
 await test("live state: WATCH, pushes while playing, part changes, stop", async () => {
@@ -285,6 +286,36 @@ await test("a working copy saved before the update to 1.4.1 is converted, not lo
   assert.equal(st.lay.v, 4, "the unit's layout");
   const s = st.songs.find((x) => x.used && x.name === name);
   assert.ok(s, "the song is still there"); assert.equal(s.bpm, 133, "the change survived");
+  c.stop();
+});
+await test("2.0 (lnp 2, songs v5): connects, merges by bank, a 1.4 working copy survives the update", async () => {
+  const be = demoBackend({ latency: 0, mock: { s3: 5, u2: true } }), kv = memoryKv();
+  let c = new Connection(be, fast), st = new Store();
+  c.start(); await until(() => c.ready || c.err, 3000, "ready"); assert.ok(c.ready, "lnp_proto 2 accepted: " + c.err);
+  await readMerged(c.rq, st);
+  assert.equal(st.lay.v, 5);
+  const used = st.songs.filter((x) => x.used).map((x) => x.slot), mine = used[0], theirs = used.find((k) => st.songAt(k).id !== st.songAt(mine).id);
+  st.songs[mine].bpm = 141; await saveWork(kv, st); c.stop();
+  const bid = st.songAt(theirs).id, fmw = new Store(); fmw.lay = st.lay; fmw.setObjects(be.device.objs, st.lay); fmw.songs[theirs].bpm = 77;
+  be.device.objs.set(bid, fmw.objectBytes(bid));
+  st = new Store(); await loadWork(kv, st); assert.equal(st.lay.v, 5);
+  c = new Connection(be, fast); c.start(); await until(() => c.ready);
+  const r = await readMerged(c.rq, st);
+  assert.deepEqual(r.conflicts, []); assert.deepEqual(r.took, [bid]);
+  await c.write((rq) => st.send(rq));
+  const check = new Store(); await check.read(c.rq);
+  assert.equal(check.songs[mine].bpm, 141); assert.equal(check.songs[theirs].bpm, 77);
+  c.stop();
+  // a copy saved on 1.4.x (v4), the unit updated to 2.0 (v5): converted, the change kept
+  const o = demoBackend({ latency: 0, mock: { s3: 4, u2: true } }), kv2 = memoryKv();
+  c = new Connection(o, fast); st = new Store(); c.start(); await until(() => c.ready);
+  await readMerged(c.rq, st); const k = st.songs.find((x) => x.used).slot, name = st.songs[k].name;
+  st.songs[k].bpm = 133; await saveWork(kv2, st); c.stop();
+  const n5 = demoBackend({ latency: 0, mock: { s3: 5, u2: true } });
+  st = new Store(); await loadWork(kv2, st); assert.equal(st.lay.v, 4);
+  c = new Connection(n5, fast); c.start(); await until(() => c.ready);
+  await readMerged(c.rq, st); assert.equal(st.lay.v, 5);
+  const s5 = st.songs.find((x) => x.used && x.name === name); assert.ok(s5); assert.equal(s5.bpm, 133);
   c.stop();
 });
 await test("lyrics follow the song, never the slot", async () => {
