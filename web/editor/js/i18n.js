@@ -849,7 +849,9 @@ Object.assign(STR.es, {
 });
 
 Object.assign(STR.en, { pageCap: "{t} {i}/{n} · K1 TO K{k}" });
+Object.assign(STR.en, { sgArp: "ARP", sgVoice: "VOICE", sgSlicer: "SLICER", sgFx: "EFFECTS", sgMix: "LEVEL", sgAt: "TOUCH", backTo: "◀ {w}", backSong: "SONG", arpModeT: "Arpeggiator mode: click to choose" });
 Object.assign(STR.es, { pageCap: "{t} {i}/{n} · K1 A K{k}" });
+Object.assign(STR.es, { sgArp: "ARP", sgVoice: "VOZ", sgSlicer: "SLICER", sgFx: "EFECTOS", sgMix: "NIVEL", sgAt: "TOQUE", backTo: "◀ {w}", backSong: "CANCIÓN", arpModeT: "Modo del arpegiador: clic para elegir" });
 Object.assign(STR.en, {
   lpTitle: "The song", lpSong: "Song", lpFree: "free", lpHint: "Drag a sound to a place ({n}/16).", lpDrumsT: "The drums are the song's own: set them in the song's Drums card.",
 });
@@ -860,3 +862,9 @@ Object.assign(STR.en, { crumbSnd: "{song} · SOUND {n} OF {m}", crumbUser: "USER
 Object.assign(STR.es, { crumbSnd: "{song} · SONIDO {n} DE {m}", crumbUser: "USER {u}", sndNameT: "Clic para renombrar el sonido.", saveTo: "Guardar en {u}", closeSnd: "Cerrar" });
 Object.assign(STR.en, { kbBtn: "KEYBOARD", tipKb: "Show or hide the piano keyboard to play the sounds.", kindAll: "ALL", tipKindChip: "Show only this type of sound (again: all).", lpPlace: "Place {n}" });
 Object.assign(STR.es, { kbBtn: "TECLADO", tipKb: "Mostrar u ocultar el teclado de piano para tocar los sonidos.", kindAll: "TODOS", tipKindChip: "Mostrar solo este tipo de sonido (otra vez: todos).", lpPlace: "Lugar {n}" });
+
+// (2.0 iteration 5) the Sounds tab's cards: selection, actions above, "IN n SONGS" only when used
+Object.assign(STR.en, { cardHear: "Hear", cardStop: "Playing", inSong1: "IN 1 SONG", inSongN: "IN {n} SONGS", sbDelete: "Delete", sbActs: "Actions on the selected sounds",
+  sbCardKeys: "Click selects (Ctrl or Shift: several) · double click edits.", tipKindFixed: "A factory preset: its category is fixed." });
+Object.assign(STR.es, { cardHear: "Escuchar", cardStop: "Sonando", inSong1: "EN 1 CANCIÓN", inSongN: "EN {n} CANCIONES", sbDelete: "Borrar", sbActs: "Acciones sobre los sonidos elegidos",
+  sbCardKeys: "Clic elige (Ctrl o Mayús: varios) · doble clic edita.", tipKindFixed: "Un preset de fábrica: su categoría es fija." });

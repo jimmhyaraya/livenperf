@@ -30,3 +30,36 @@ table.snd.cards tr { background: var(--panel); border-radius: 10px; }
 .libpanel li.dropok { outline: 2px solid #ffb347; background: #2a2010; }
 .libpanel .lpdrums { display: flex; gap: 8px; align-items: center; padding: 8px; border: 1px solid #8a3a2a; border-radius: 8px; }
 @media (max-width: 1099px) { .libwrap { grid-template-columns: 1fr; } .libpanel { position: static; max-height: none; } }
+
+/* ===== 2.0 iteration 5: sound cards (select / edit from the bar above), Read / Send help on SET & SONGS only ===== */
+body:not([data-tab="set"]) .headHelp { display: none; }
+#sb .sndgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; user-select: none; -webkit-user-select: none; }
+#sb .scard { --kc: #8a6a3a; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px; background: var(--panel, #14110d); border: 1px solid #2a2218; border-radius: 10px; cursor: pointer; }
+#sb .scard.k-BASS { --kc: #E0664A; } #sb .scard.k-KEYS { --kc: #E3CF5C; } #sb .scard.k-ORGN { --kc: #D05470; } #sb .scard.k-PAD { --kc: #6E9BE0; }
+#sb .scard.k-LEAD { --kc: #6CBE8C; } #sb .scard.k-PLCK { --kc: #6FC2C9; } #sb .scard.k-STAB { --kc: #B77FC4; } #sb .scard.k-FX { --kc: #D8D0C4; }
+#sb .scard:hover { border-color: #4a3a26; }
+#sb .scard.sel, #sb .scard.sel:hover { border-color: #ffb54a; box-shadow: 0 0 0 1px #ffb54a inset; background: #1d1710; }
+#sb .scard.hearing { border-color: #ffb54a; }
+#sb .scard:focus-visible { outline: 2px solid #ffb54a; outline-offset: 2px; }
+#sb .scard .sc1 { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+#sb .scard .klab { display: inline-block; max-width: 100%; padding: 0 8px; border-radius: 999px; background: var(--kc); color: #14110d; line-height: 20px; height: 20px; overflow: hidden; }
+#sb .scard .klab select.kindsel { appearance: none; -webkit-appearance: none; background: transparent; color: #14110d; border: 0; margin: 0; padding: 0; height: 20px; width: auto; max-width: 100%; font: inherit; text-transform: uppercase; cursor: pointer; }
+#sb .scard .klab select.kindsel option { background: #14110d; color: #ffe2b0; }
+#sb .scard button.star { padding: 0; flex: none; }
+#sb .scard .scn { font-weight: 400; color: #ffe2b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sb .scard .sco { color: #c9974a; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+#sb .scard .sc3 { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; min-width: 0; }
+#sb .scard .scin { color: #6FC2C9; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+#sb .scard button.hear { flex: none; }
+.sbact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 8px; }
+.sbact > * { margin: 0; }
+.libpanel li .kdot { flex: none; width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+@media (max-width: 700px) {
+  #sb .sndgrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .libwrap, .libmain, #sb { max-width: 100%; min-width: 0; }
+  #sb h2 { flex-wrap: wrap; gap: 6px; }
+  .sbact button, .sbbar button { padding: 4px 8px; }
+  .libpanel li .nm { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (max-width: 1099px) { .libwrap.libwrap { grid-template-columns: minmax(0, 1fr); } .libwrap .libpanel { position: static; max-height: none; } }
+#sb .scard .sc3 { flex-wrap: wrap; } #sb .scard .scin { overflow: visible; }

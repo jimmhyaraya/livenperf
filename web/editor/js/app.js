@@ -10,7 +10,7 @@ import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, def
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 import * as PT from "./transport.js";
 import { playPanel } from "./play.js";
-import * as GR from "./graphs.js";
+let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
 import * as PG from "./patgrid.js";
 import * as BK from "./backup.js";
 import { USER_KINDS } from "./soundfile.js";
@@ -371,6 +371,7 @@ function editorFor() {
 async function soundMeta() {
   const d = sed.d, se = sed.se;
   sed.names = d.kind === 1 ? await se.presetNames(d.engine) : null;
+  if (!GR) { try { GR = await import("./graphs.js" + new URL(import.meta.url).search); } catch (e) { console.warn("graphs.js:", e); } }
   sed.desc = await se.describe(d.kind === 2 ? st.info.nengines : d.engine, groupsFor(d.kind, st.info.pe0, AT_UI && st.info.board === 1).flatMap((g) => g[1]));
 }
 // (Jim: what opens must open in sight) the panel just opened, scrolled to when it is not on screen
@@ -1578,7 +1579,7 @@ function soundEditor(s) {
     }
     const q = sed.desc[id];
     if (!q || !q.label || q.max <= q.min) return null;
-    const v = d.p[id], full = fullLabel(q.label, scc), tip = (el) => { el.title = q.label.trim(); return el; };   // (2.0: plain words; the unit's short label on hover)
+    const v = d.p[id], full = id >= 54 && id <= 56 && q.label.trim().toUpperCase() === "INS" ? "INS " + "ABC"[id - 54] : fullLabel(q.label, scc), tip = (el) => { el.title = q.label.trim(); return el; };   // (2.0: plain words; the unit's short label on hover)
     if (q.fmt === 8 && q.names.length) return tip(selCell(full, q.names.map((n, i) => [q.min + i, n]), v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));
     return tip(VZ.knob({ ...q, label: full, short: q.label }, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));   // (0.19: knobs, the pictures follow them)
   };
@@ -1602,16 +1603,25 @@ function soundEditor(s) {
     return null;
   };
   sed.redraw = [];
-  // (P2) the pictures drawn from the engine's own parameters (graphs.js): OSC, FILTER, ENV, LFO; the old pictures stay where it has none
-  const grFor = (kind) => {
-    const en = st.info.engines[d.engine], cv = h("canvas", { class: "grc vz2", "data-kind": kind });
-    const draw = () => { GR.draw(cv, en, d.p, kind); };
-    cv.draw = draw;
-    return { el: cv, draw, ok: d.kind === 1 && GR.panels(en).includes(kind) };
+  // (2.0) the pictures drawn from the engine's own parameters (graphs.js: graphs(engine)): the ones of EDIT page 1 under the OSC cells,
+  // page 2 under FILTER, the sound's own (page 0) and ENV / LFO in their row. A picture's reading goes to the panel's caption line
+  const en = d.kind === 1 && GR ? (GR.engineOf(st.info.engines[d.engine]) ? st.info.engines[d.engine] : GR.engineOf(d.engine) ? d.engine : null) : null;   // (its name; the protocol number where the unit names it otherwise)
+  const gdata = () => ({ fm6Bank: lib && lib.fm6 ? lib.fm6.slots : undefined });
+  const grFor = (scc) => {
+    if (!en) return null;
+    const gs = GR.graphs(en).filter((g) => scc === "sc-osc" ? g.page === 1 : scc === "sc-flt" ? g.page === 2 : scc === "sc-env" ? g.page === 0 && g.id !== "lfo" : scc === "sc-lfo" ? g.id === "lfo" : false);
+    if (!gs.length) return null;
+    const o = () => ({ data: gdata(), nolabel: true });
+    const ws = gs.map((g) => { const cv = h("canvas", { class: "grc vz2", "data-kind": g.id, title: String(g.title || g.id).toUpperCase() + (g.why ? " · " + g.why : "") });
+      return { g, cv, draw: () => GR.draw(cv, en, d.p, g.id, o()), read: () => { const pc = GR.picture(g.id, en, d.p, o()); return pc && pc.label ? String(pc.label).toUpperCase() : ""; } }; });
+    const nn = ws.filter((w) => !w.g.wide).length, per = Math.max(1, nn <= 3 ? nn : 2);          // (up to 3 side by side, a wide one on its own row)
+    const el = h("div", { class: "grs" }, ws.map((w) => h("div", { class: "gw" + (w.g.wide ? " wide" : ""), "data-kind": w.g.id, style: w.g.wide ? "" : `flex-basis:calc(${(100 / per).toFixed(3)}% - 4px)` }, w.cv)));
+    const draw = () => { for (const w of ws) w.draw(); };
+    const reading = () => ws.flatMap((w) => { const r = w.read(); return r ? [ws.length > 1 && w.g.title && !/^(OSC|FLT|ENV|LFO)$/i.test(w.g.title) ? String(w.g.title).toUpperCase() + " " + r : r] : []; });
+    draw(); sed.redraw.push(draw); setTimeout(draw, 0);
+    return { el, draw, reading };
   };
   const vizFor = (ids, scc) => {
-    const gk = { "sc-osc": "osc", "sc-flt": "filter", "sc-env": "env", "sc-lfo": "lfo" }[scc];
-    if (gk) { const g = grFor(gk); if (g.ok) { g.draw(); sed.redraw.push(g.draw); setTimeout(g.draw, 0); return [g.el]; } }
     const eng = ids.filter((i) => i >= st.info.pe0 && i < st.info.pe0 + 8).length ? Array.from({ length: 8 }, (_, i) => st.info.pe0 + i) : null;
     const has = (lb) => ids.some((i) => sed.desc[i] && (sed.desc[i].label || "").trim().toUpperCase() === lb);
     const out = [];
@@ -1632,7 +1642,7 @@ function soundEditor(s) {
   sed.gOf = gOf;
   sed.live = live;
   const titles = sed.names ? sed.names.titles : [];
-  const groups = groupsFor(d.kind, st.info.pe0, AT_UI && st.info.board === 1).flatMap(([g, ids]) => (g === "gEngine" ? [[titles[0] || T("gEngine"), ids.slice(0, 4), "sc-osc"], [titles[1] || T("gEngine"), ids.slice(4), "sc-flt"]] : [[T(g), ids, { gEnv: "sc-env", gLfo: "sc-lfo", gFx: "sc-fx", gArp: "sc-arp" }[g] || ""]]));
+  const groups = groupsFor(d.kind, st.info.pe0, AT_UI && st.info.board === 1).flatMap(([g, ids]) => (g === "gEngine" ? [[titles[0] || T("gEngine"), ids.slice(0, 4), "sc-osc", g], [titles[1] || T("gEngine"), ids.slice(4), "sc-flt", g]] : [[T(g), ids, { gEnv: "sc-env", gLfo: "sc-lfo", gFx: "sc-fx", gArp: "sc-arp", gVoice: "sc-voice", gSlicer: "sc-slc", gMix: "sc-mix", gAt: "sc-at" }[g] || "", g]]));
   const reload = (f) => sq(async () => { sed.busy = true; render(); await f(); await soundMeta(); sed.busy = false; render(); });
   const pick = (engine, preset) => reload(async () => {
     const old = sed.names && sed.names.list[d.preset];
@@ -1674,7 +1684,7 @@ function soundEditor(s) {
     const crumb = isU ? T("crumbUser", { u: uLabel(s.ui) }) : T("crumbSnd", { song: (s.name || "").trim() || slotLabel(s.slot), n: String(sed.k + 1), m: String(v5on(s) ? 16 : LNP.SND) });
     const nameIn = h("input", { type: "text", class: "sedname", title: T("sndNameT"), "aria-label": T("name"), maxLength: isU ? 12 : 8, value: d.name,
       oninput: (e) => { d.name = isU ? upName(e.target.value) : cleanName(e.target.value, 8); if (!isU) touched(); }, onchange: (e) => { e.target.value = d.name; if (!isU) renderLists(); } });
-    return h("header", { class: "sedhead", title: help }, h("div", { class: "sedid" }, h("h3", { class: "crumb" }, crumb), nameIn,
+    return h("header", { class: "sedhead", title: help }, h("div", { class: "sedid" }, h("h3", { class: "crumb" }, h("button", { class: "small backbtn", title: T(isU ? "tipDone" : "tipDone"), onclick: soundClose }, T("backTo", { w: isU ? T("tabSounds").toUpperCase() : T("backSong") })), " ", crumb), nameIn,
       h("div", { class: "chips" },
         d.kind === 1 ? h("select", { class: "chipsel eng", "aria-label": T("engine"), title: T("engine"), onchange: (e) => pick(+e.target.value, 0) }, engineChoices(st.info, d.engine).map(([v, n]) => opt(v, n, d.engine))) : h("span", { class: "chip eng" }, engName(d)),
         d.kind === 1 ? h("select", { class: "chipsel pre", "aria-label": T("preset"), title: T("preset"), onchange: (e) => pick(d.engine, +e.target.value) }, sed.names.list.map((n, i) => opt(i, n, d.preset))) : null,
@@ -1689,23 +1699,54 @@ function soundEditor(s) {
   const help = [isU ? uEdUses(s.ui) : d.kind === 1 ? T(d.user ? "origUserEd" : mixOnly() ? "origFacEd" : "origOwnEd", { u: d.user ? uLabel(d.user - 1) : "", name: facName(d.engine, d.preset) || "" }) : "",
     st.lay.v === 5 ? T("v5Live") : T("soundLive", { t: sed.t === 3 ? T("drums") : sed.t + 1 }),
     d.kind === 1 && mixOnly() && !isU ? T(d.user ? "mixOnlyUser" : "mixOnlyNote", { u: d.user ? uLabel(d.user - 1) : "" }) : ""].filter(Boolean).join(" ");
-  const parts = groups.flatMap(([title, ids, scc]) => {
-    if (d.kind === 1 && ids[0] === 17) return [[scc, arpPanel(title, ids, ctl, d, s)]];
-    const c = ids.filter((id) => !(d.kind === 1 && id === P_TRANS)).flatMap((id) => ctl(id, scc) || []);   // (TRANS: at the top, transCtl)
-    if (!c.length) return [];
-    const vz = d.kind === 1 ? vizFor(ids, scc) : [];
-    const np = Math.ceil(c.length / 4), pages = Array.from({ length: np }, (_, i) => c.slice(i * 4, i * 4 + 4));   // (2.0) a row of 4 = a page of the unit
-    // (2.0) the page caption: visible on the panel's first row (class pc1), on the others only as the cells' tooltip
-    const cells = pages.flatMap((pg, i) => { const cap = T("pageCap", { t: title, i: String(i + 1), n: String(np), k: String(pg.length) }); pg.forEach((el) => { if (el.title !== undefined) el.title = (el.title ? el.title + " · " : "") + cap; });
-      return i ? pg : [h("div", { class: "pagecap pc1" }, cap), ...pg]; });
-    return [[scc, h("fieldset", { class: "pg" + (vz.length ? " vzp" : "") + (scc ? " " + scc : "") }, h("legend", {}, title),
-      vz.length ? h("div", { class: "viz" }, vz) : null, h("div", { class: "ctls" }, cells))]];
-  }).map(([scc, el]) => [scc, [].concat(el)]);
+  // (2.0) the arpeggiator is one cell, MODE (a click opens the menu of modes); once it plays, its other knobs follow in the same strip
+  const arpCells = (ids) => {
+    const q = sed.desc[17];
+    if (!q || !q.names.length) return ids.flatMap((i) => ctl(i) || []);
+    const mode = selCell(q.label.trim(), q.names.map((n, i) => [q.min + i, n]), d.p[17], (x) => { d.p[17] = x; sedLive(17, x); if (x !== AM_PAT) patPrev.stop(); render(); });
+    mode.title = T("arpModeT");
+    return [mode, ...(d.p[17] === 0 ? [] : ids.filter((i) => i > 17).flatMap((i) => ctl(i) || []))];
+  };
   const MAIN = ["sc-osc", "sc-flt", "sc-env", "sc-lfo"];
+  const SFIRST = new Set(["sc-osc", "sc-flt"]);                 // (cells first, the pictures under them; ENV / LFO: the pictures above)
+  const parts = groups.flatMap(([title, ids, scc, gk]) => {
+    const isArp = d.kind === 1 && ids[0] === 17;
+    const c = isArp ? arpCells(ids) : ids.filter((id) => !(d.kind === 1 && id === P_TRANS)).flatMap((id) => ctl(id, scc) || []);   // (TRANS: at the top, transCtl)
+    if (!c.length) return [];
+    if (!MAIN.includes(scc)) {                                  // the strip: one row of cells, a coloured label over each group
+      const lk = "sg" + String(gk || "").slice(1), lt = T(lk);
+      const grp = h("div", { class: "sgrp " + (scc || "sc-mix") }, h("div", { class: "slab" }, lt !== lk ? lt : title), h("div", { class: "scells" }, c));
+      return isArp ? [[scc, grp], ["arppat", patEditor(s, sed.k, d)]] : [[scc, grp]];
+    }
+    const gr = d.kind === 1 ? grFor(scc) : null;
+    const vz = gr ? [] : d.kind === 1 ? vizFor(ids, scc) : [];
+    const np = Math.ceil(c.length / 4), pages = Array.from({ length: np }, (_, i) => c.slice(i * 4, i * 4 + 4));   // (2.0) a row of 4 = a page of the unit
+    // the page caption on the legend line (the panel's first row; the others only as the cells' tooltip); the picture's reading beside it
+    const cap0 = (i) => T("pageCap", { t: title, i: String(i + 1), n: String(np), k: String(pages[i].length) });
+    pages.forEach((pg, i) => pg.forEach((el) => { if (el.title !== undefined) el.title = (el.title ? el.title + " · " : "") + cap0(i); }));
+    const capEl = h("div", { class: "pagecap pc1" }, cap0(0));
+    const setCap = () => {
+      if (!gr) return;
+      const full = cap0(0), short = full.replace(/ · K1 \S+ K\d+$/, ""), parts = gr.reading().join(" · ").split(" · ").filter(Boolean), room = 48;
+      let head = full, tail = parts.slice();
+      if (head.length + (tail.length ? 3 : 0) + tail.join(" · ").length > room) head = short;
+      while (tail.length && head.length + 3 + tail.join(" · ").length > room) tail.pop();
+      capEl.textContent = head + (tail.length ? " · " + tail.join(" · ") : "");
+    };
+    if (gr) { setCap(); sed.redraw.push(setCap); }
+    const cells = pages.flatMap((pg, i) => (i ? pg : [capEl, ...pg]));
+    const ctls = h("div", { class: "ctls" }, cells);
+    const wells = gr ? gr.el : vz.length ? h("div", { class: "viz" }, vz) : null;
+    return [[scc, h("fieldset", { class: "pg" + (wells ? " vzp" : "") + (scc ? " " + scc : "") }, h("legend", {}, title),
+      ...(SFIRST.has(scc) ? [ctls, wells] : [wells, ctls]))]];
+  }).map(([scc, el]) => [scc, [].concat(el).filter(Boolean)]);
   return h("div", { class: "sed" }, sndHead(),
     h("div", { class: "sedgrid" }, parts.filter(([c]) => MAIN.includes(c)).flatMap(([, el]) => el)),
-    h("div", { class: "sedstrip" }, parts.filter(([c]) => !MAIN.includes(c)).flatMap(([, el]) => el)),
-    playBox());
+    h("div", { class: "sedstrip" }, parts.filter(([c]) => !MAIN.includes(c) && c !== "arppat").flatMap(([, el]) => el),
+      // (2.0) the keyboard is folded in the editor too: its button ends the strip, the keys open below it
+      h("button", { class: "small kbtn skb", "aria-expanded": kbOpen ? "true" : "false", title: T("tipKb"), onclick: () => { kbOpen = !kbOpen; render(); } }, (kbOpen ? "▾ " : "▸ ") + T("kbBtn"))),
+    ...parts.filter(([c]) => c === "arppat").flatMap(([, el]) => el),
+    kbOpen ? playBox() : null);
 }
 function partsCard(k) {
   const s = st.songs[k], row = st.setobj.scn[k];
@@ -2592,10 +2633,10 @@ function fUsers(e, p) {
   return out;
 }
 const usedCell = (u) => (u.length ? h("span", { title: T("uUsedTip") }, "→ " + T("uUsedIn", { list: u.slice(0, 3).map((x) => x.label + (x.ref ? "" : " " + T("uCopy"))).join(", ") + (u.length > 3 ? ` +${u.length - 3}` : "") }))
-  : h("span", { class: "dim" }, T("uNoSong")));
+  : null);
 const uUsedCell = (i) => { const u = uUsers(i);
   return u.length ? h("span", { title: T("uUsedTip") }, "→ " + T("uUsedIn", { list: u.slice(0, 3).map((x) => x.label + (x.ref ? "" : " " + T("uCopy"))).join(", ") + (u.length > 3 ? ` +${u.length - 3}` : "") }))
-    : h("span", { class: "dim" }, T("uNoSong")); };
+    : null; };
 // (0.17, Jim: "un gráfico que explique la relación") where a voice comes from and where it ends up
 const fm6Flow = () => h("div", { class: "flow", role: "img", "aria-label": T("flowAria") },
   ...[["flow1", "flow1b"], ["flow2", "flow2b"], ["flow3", "flow3b"], ["flow4", "flow4b"]].flatMap(([a, b], i) =>
@@ -2911,14 +2952,26 @@ function soundsTab() {
   }
   const { list: list0, loading, choices } = sbEntries(sb);
   const list = sb.star ? list0.filter((x) => starOn("s:" + pickKey(x))) : list0;
-  const shown = list.slice(0, 800), sel = users.sel, used = users.recs.filter(Boolean).length;
+  const shown = list.slice(0, 800), used = users.recs.filter(Boolean).length;
   const key = pickKey;
+  // (2.0 it. 5) the selection is by key (USER and factory sounds): click selects, Ctrl / Cmd adds, Shift takes a range; the actions above act on it
+  const ks = sb.ks || (sb.ks = new Set()), selX = list.filter((x) => ks.has(key(x))), selU = selX.filter((x) => x.user != null).map((x) => x.user).sort((a, b) => a - b);
+  const one = selX.length === 1 ? selX[0] : null, entry = (x) => (x.user != null ? x.user : { e: x.e, p: x.p, name: x.name });
+  const eachU = (f) => { (async () => { for (const i of selU) await f(i); })(); };
+  const cardPick = (e, x, i) => {
+    if (e.target.closest && e.target.closest("button, select, input, a")) return;
+    const k = key(x), add = e.ctrlKey || e.metaKey, a = e.shiftKey && sb.anchor != null ? shown.findIndex((y) => key(y) === sb.anchor) : -1;
+    if (a >= 0) { if (!add) ks.clear(); for (let j = Math.min(a, i); j <= Math.max(a, i); j++) ks.add(key(shown[j])); }
+    else if (add) { ks.has(k) ? ks.delete(k) : ks.add(k); sb.anchor = k; }
+    else { if (ks.size === 1 && ks.has(k)) return; ks.clear(); ks.add(k); sb.anchor = k; }
+    render();
+  };
   browseReg("snd", shown.map(key), (k) => { const x = shown.find((y) => key(y) === k); if (x) libHear("snd", k, sbGet(x)); },
     (k) => { const x = shown.find((y) => key(y) === k); if (x) uToOpen([x.user != null ? x.user : { e: x.e, p: x.p, name: x.name }]); });
   const [kindSel, engSel, origSel, qIn] = sbFilters(sb, choices, "#sb input[type=search]", () => sbCm(), com.ready);
   const rows = shown.map((x) => { const u = x.user != null ? users.recs[x.user] : null;
     return h("tr", { class: (hearingTag("snd") === key(x) ? "hearing " : "") + kindClass(x.kind), "data-hk": "snd:" + key(x), ...dragSrc({ type: "pick", x }), title: T("dndTipPick") },
-      h("td", { class: "c" }, u ? h("input", { type: "checkbox", "aria-label": T("sbSelect"), checked: sel.has(x.user), onchange: (e) => { e.target.checked ? sel.add(x.user) : sel.delete(x.user); render(); } }) : null),
+      h("td", { class: "c" }, h("input", { type: "checkbox", "aria-label": T("sbSelect"), checked: ks.has(key(x)), onchange: (e) => { e.target.checked ? ks.add(key(x)) : ks.delete(key(x)); render(); } })),
       h("td", {}, starBtn("s:" + key(x)), h("b", {}, x.name)),
       h("td", { class: "note kindc" }, u ? uKindCell(u, x.user) : x.kind || "----"),
       h("td", { class: "note" }, x.eng),
@@ -2932,6 +2985,19 @@ function soundsTab() {
         u ? h("button", { class: "small", title: T("exportSoundT"), disabled: busy, onclick: () => exportSounds([recOut(u)], u.name) }, T("exportSound")) : null,
         u && com.ready ? h("button", { class: "small", title: T("tipShare"), disabled: busy, onclick: () => shareFrom(recOut(u), "USER " + uLabel(x.user)) }, T("share")) : null,
         u ? h("button", { class: "small danger", disabled: busy, title: T("deleteUser"), "aria-label": T("deleteUser"), onclick: () => uDelete(x.user) }, "✕") : null)); });
+  // (2.0 it. 5) the card: category label (click: change it), star, name, "ENGINE · ORIGIN" and ▶ HEAR; the rest is in the actions above
+  const scard = (x, i) => { const u = x.user != null ? users.recs[x.user] : null, g = u ? uUsers(x.user) : fUsers(x.e, x.p), k = key(x), on = ks.has(k), hearing = hearingTag("snd") === k;
+    const lab = u && users.lay.v === 3 ? uKindCell(u, x.user) : x.kind || "----";
+    return h("div", { class: "scard " + kindClass(x.kind) + (on ? " sel" : "") + (hearing ? " hearing" : ""), role: "option", tabindex: "0", "aria-selected": on ? "true" : "false", "data-hk": "snd:" + k, ...dragSrc({ type: "pick", x }), title: T("dndTipPick"),
+      onclick: (e) => cardPick(e, x, i),
+      ondblclick: (e) => { if (u && !busy && !sed && !(e.target.closest && e.target.closest("button, select, input, a"))) uEdit(x.user); },
+      onkeydown: (e) => { if (e.target !== e.currentTarget) return; if (e.key === " ") { e.preventDefault(); cardPick({ target: e.target, ctrlKey: true }, x, i); } else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); if (u && !busy && !sed) uEdit(x.user); } } },
+      h("div", { class: "sc1" }, typeof lab === "string" ? h("span", { class: "klab", title: u ? "" : T("tipKindFixed") }, lab) : h("span", { class: "klab" }, lab), starBtn("s:" + k)),
+      h("b", { class: "scn", title: x.name }, x.name),
+      h("div", { class: "sco" }, x.eng + " · " + (u ? T("origUserT2", { u: uLabel(x.user) }) : T("origFac"))),
+      h("div", { class: "sc3" },
+        dev && st.info ? h("button", { class: "small hear", disabled: busy, title: T("tipPickHear"), onclick: () => (hearing ? sq(async () => { await placeStop(); render(); }) : libHear("snd", k, sbGet(x))) }, hearing ? "■ " + T("cardStop") : "▶ " + T("cardHear")) : null,
+        g.length ? h("span", { class: "scin", title: T("uUsedTip") + " " + g.map((y) => y.label).join(", ") }, T(g.length === 1 ? "inSong1" : "inSongN", { n: g.length })) : null)); };
   // Community: its own block, after the table (the server's search, pages of 40)
   let cmBlock = null;
   if (sbCom()) {
@@ -2953,19 +3019,27 @@ function soundsTab() {
   return [h("section", { class: "card", id: "sb", ...dropOn((d, file) => (file ? !busy : false), (d, file) => (file ? importToUsers(file) : null)) },
     h("h2", {}, T("sbTitle"), h("span", { class: "sp" }),
       h("button", { class: "small", title: T("tipStarOnly"), "aria-pressed": sb.star ? "true" : "false", onclick: () => { sb.star = !sb.star; render(); } }, sb.star ? "★ " + T("starsOnly") : "☆ " + T("starsOnly")), sndViewBtn(),
-      h("button", { class: "small", title: T("tipUTo"), disabled: !sel.size || busy, onclick: () => uToOpen([...sel].sort((a, b) => a - b)) }, T("uToSel", { n: sel.size })),
-      h("button", { class: "small", title: T("tipExportSel"), disabled: !sel.size || busy, onclick: () => exportSounds([...sel].sort((a, b) => a - b).map((i) => recOut(users.recs[i])), sel.size === 1 ? users.recs[[...sel][0]].name : `livenperf-${sel.size}-sounds`) }, T("exportSel", { n: sel.size })),
       soundFilePicker(T("importSound"), importToUsers, busy || used >= users.lay.slots, T("tipImportUser")),
       h("button", { class: "small ghost", title: T("tipReloadUsers"), disabled: busy, onclick: readUsers }, T("reload"))),
     h("p", { class: "note" }, T("sbNote", { u: used, n: users.lay.slots })),
+    h("div", { class: "row sbact", role: "toolbar", "aria-label": T("sbActs") },
+      h("button", { class: "small", title: T("tipUEdit"), disabled: busy || !!sed || !(one && one.user != null), onclick: () => uEdit(one.user) }, T("uEdBtn")),
+      h("button", { class: "small", title: T("tipUTo"), disabled: !selX.length || busy, onclick: () => uToOpen(selX.map(entry)) }, T("uToSel", { n: selX.length })),
+      h("button", { class: "small", title: T("tipUDup"), disabled: !selU.length || busy, onclick: () => eachU(uDup) }, T("uDup")),
+      h("button", { class: "small", title: T("tipExportSel"), disabled: !selU.length || busy, onclick: () => exportSounds(selU.map((i) => recOut(users.recs[i])), selU.length === 1 ? users.recs[selU[0]].name : `livenperf-${selU.length}-sounds`) }, T("exportSel", { n: selU.length })),
+      com.ready ? h("button", { class: "small", title: T("tipShare"), disabled: busy || !(one && one.user != null), onclick: () => shareFrom(recOut(users.recs[one.user]), "USER " + uLabel(one.user)) }, T("share")) : null,
+      h("button", { class: "small danger", title: T("deleteUser"), disabled: !selU.length || busy, onclick: () => eachU(uDelete) }, "✕ " + T("sbDelete")),
+      selX.length ? h("button", { class: "small ghost", onclick: () => { ks.clear(); render(); } }, T("untickAll")) : null),
     h("div", { class: "row sbbar" }, qIn, engSel, origSel, browseBtns("snd")),
     kindChips(sb),
-    h("p", { class: "note" }, T("sbKeys")),
+    h("p", { class: "note" }, T("sbKeys") + (sndCards ? " " + T("sbCardKeys") : "")),
     uToPanel(),
     sed && sed.slot === "U" && uSong ? h("div", { class: "uEd" }, soundEditor(uSong)) : null,
     loading ? h("p", { class: "note" }, T("loadingNames")) : null,
     kbBox(),
-    sb.orig === "com" ? null : h("div", { class: "tablewrap sbl" }, h("table", { class: "snd" + (sndCards ? " cards" : "") }, h("thead", {}, head), h("tbody", {}, rows.length ? rows : [h("tr", {}, h("td", { colspan: 7, class: "note" }, loading ? "" : T("noMatch")))]))),
+    sb.orig === "com" ? null : sndCards
+      ? h("div", { class: "tablewrap sbl" }, shown.length ? h("div", { class: "sndgrid", role: "listbox", "aria-multiselectable": "true", "aria-label": T("sbTitle") }, shown.map(scard)) : h("p", { class: "note" }, loading ? "" : T("noMatch")))
+      : h("div", { class: "tablewrap sbl" }, h("table", { class: "snd" }, h("thead", {}, head), h("tbody", {}, rows.length ? rows : [h("tr", {}, h("td", { colspan: 7, class: "note" }, loading ? "" : T("noMatch")))]))),
     sb.orig === "com" ? null : h("p", { class: "note" }, T("sbCount", { n: list.length }) + (list.length > shown.length ? " " + T("sbMore", { n: shown.length }) : "")),
     cmBlock)];
 }
@@ -3461,6 +3535,7 @@ function render() {
   if (jx && jx.se && tab !== "users") sq(junoStop);
   if (hs && hs.se && (hs.slot === "lib" ? tab !== "users" : hs.slot === "cm" ? tab !== "community" : hs.slot === "snd" || hs.slot === "sbc" ? tab !== "sounds" : (tab !== "set" || (hs.slot === "pick" ? !pick : cur !== hs.slot)))) sq(placeStop);   // (a song's sound heard: the track back)            // (a Juno patch heard: the same)              // (a DX7 voice heard: the track back when leaving Library)
   header();
+  document.body.dataset.tab = tab;                        // (the Read / Send help shows on SET & SONGS only)
   document.body.classList.toggle("editing", !!sed);       // (the sound editor is its own view: the page's explanations step aside)
   const m = $("main");
   const y = window.scrollY;

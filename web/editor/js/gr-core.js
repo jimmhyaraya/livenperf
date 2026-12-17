@@ -6,7 +6,9 @@
 //
 // A picture: { lines: [{ pts: [[x, y], ...] (0..1, y up), ghost?: true, fill?: "bottom" | "mid" }], dots?: [[x, y]],
 //   marks?: [x], bars?: [{ x0, x1, y0, y1, ghost? }], labels?: [{ text, x, y, align? }], label?: "the summary, top right",
-//   grid?: { cols, rows } }
+//   boxes?: [{ x0, x1, y0, y1, fill?, text?, ghost? }], grid?: { cols, rows, logX? } }
+// labels: { text, x, y, align: left | center | right, valign?: top | middle | bottom (at y; without it, y < 0.5 puts it
+//   under the picture), color?: "text" | "line" (the panel's) | the dim default }
 // A ghost line is where the sound goes when it moves (the ENV's peak on the filter, the shape swept): drawn faint.
 
 export const FS = 44100;
@@ -28,7 +30,7 @@ export const lfoHz = (v) => 0.05 * Math.pow(800, clamp(v, 0, 127) / 127);       
 // CUT as the engines feed it: 0..127 << 8 (a fraction between table points, as tsvf_coef interpolates g)
 export const cutoffHz = (q8) => 30 * Math.pow(16000 / 30, clamp(q8, 0, 127 << 8) / 256 / 127);
 export const cutoffHzOf = (v) => cutoffHz(v * 256);
-const svfG = (q8) => {                                                                   // SVF_G, interpolated as tsvf_coef
+export const svfG = (q8) => {                                                                   // SVF_G, interpolated as tsvf_coef
   const c = clamp(q8, 0, 127 << 8), i = c >> 8, g = (k) => Math.tan(Math.PI * Math.min(30 * Math.pow(16000 / 30, k / 127), 0.45 * FS) / FS);
   return i < 127 ? lerp(g(i), g(i + 1), (c & 255) / 256) : g(127);
 };
@@ -123,11 +125,11 @@ export function wavePicture(ys, { ghost = null, label = "", ghosts = null } = {}
 }
 // bars: values 0..1 (or -1..1 with bip) side by side, with their names under them
 export function barsPicture(vals, { names = [], bip = false, label = "" } = {}) {
-  const n = vals.length, w = 1 / n, bars = [], labels = [];
+  const n = vals.length, w = 1 / n, bars = [], labels = [], lo = names.length ? 0.2 : 0.08, hi = 0.92;   // (room for the names)
   vals.forEach((v, i) => {
-    const x0 = i * w + w * 0.18, x1 = (i + 1) * w - w * 0.18, mid = bip ? 0.5 : 0.08;
-    const y = bip ? 0.5 + clamp(v, -1, 1) * 0.42 : 0.08 + clamp(v, 0, 1) * 0.84;
-    bars.push({ x0, x1, y0: 0.08, y1: 0.92, ghost: true }, { x0, x1, y0: Math.min(mid, y), y1: Math.max(mid, y) });
+    const x0 = i * w + w * 0.18, x1 = (i + 1) * w - w * 0.18, mid = bip ? (lo + hi) / 2 : lo;
+    const y = bip ? mid + clamp(v, -1, 1) * (hi - lo) / 2 : lo + clamp(v, 0, 1) * (hi - lo);
+    bars.push({ x0, x1, y0: lo, y1: hi, ghost: true }, { x0, x1, y0: Math.min(mid, y), y1: Math.max(mid, y) });
     if (names[i] != null) labels.push({ text: String(names[i]), x: (x0 + x1) / 2, y: 0.02, align: "center" });
   });
   return { lines: [], bars, labels, label, grid: { cols: 0, rows: 4 } };

@@ -299,3 +299,56 @@ body.editing main, body.editing .wrap { padding-bottom: 8px; }
 body.editing .sed fieldset.pg.vzp .viz, body.editing .sed fieldset.pg .viz { flex: 0 0 104px; height: 104px; min-height: 104px; position: relative; }
 body.editing .sed .viz canvas.grc { position: absolute; inset: 0; width: 100%; height: 100%; }
 body.editing .sed fieldset.pg.sc-env .viz { flex-basis: 140px; height: 140px; min-height: 140px; }
+
+/* ===== 2.0 iteration 5: pictures under the cells (132 px wells), one strip of cells, tabs replaced by the back button ===== */
+.sc-voice{--sc:#E08A4A}.sc-slc{--sc:#D05470}.sc-mix{--sc:#ffb54a}.sc-at{--sc:#6E9BE0}
+body.editing .tabs { display: none; }
+.sedid .crumb .backbtn { padding: 2px 8px; margin-right: 4px; color: #ffb54a; border-color: #ffb54a; background: transparent; }
+.vclab, .vcval { text-overflow: clip; }
+/* the caption line carries the pictures' reading: never cut */
+.sed fieldset.pg .ctls > .pagecap.pc1 { text-overflow: clip; overflow: visible; max-width: none; white-space: nowrap; }
+/* the wells: 132 px, the whole curve; two small pictures side by side, a wide one on its own row */
+.sed .grs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+.sed .grs .gw { flex: 1 1 calc(50% - 4px); min-width: 0; height: 132px; background: #0a0806; border-radius: 6px; overflow: hidden; }
+.sed .grs .gw.wide, .sed .grs .gw:only-child { flex-basis: 100%; }
+.sed .grs canvas.grc, body.editing .sed .grs canvas.grc { position: static; display: block; width: 100%; height: 132px; border-radius: 0; }
+body.editing .sed fieldset.pg { gap: 4px; padding-bottom: 6px; }
+body.editing .sed .sedgrid { gap: 6px; margin-bottom: 6px; }
+body.editing .sed .vc, body.editing .sed fieldset.pg .ctls > label.f { min-height: 48px; padding: 2px 8px; gap: 2px; }
+/* the strip: one row of one-high cells, grouped under a coloured label */
+.sed .sedstrip { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: flex-start; margin: 0 0 6px; }
+.sed .sedstrip .sgrp { min-width: 0; flex: 0 0 auto; }
+.sed .sedstrip .slab { font: 16px/1.1 LNP, ui-monospace, monospace; color: var(--sc, #ffb54a); border-bottom: 2px solid var(--sc, #ffb54a); margin: 0 0 3px; text-transform: uppercase; }
+.sed .sedstrip .scells { display: flex; gap: 3px; }
+.sed .sedstrip .scells > .vc, .sed .sedstrip .scells > label.f { flex: 0 0 auto; width: 76px; min-height: 40px; padding: 2px 6px; gap: 1px; border-radius: 6px; }
+.sed .sedstrip .scells > .vc.vc-sel { width: 84px; }
+.sed .sedstrip .vcval, .sed .sedstrip .scells > label.f select { font: 16px/1.1 LNP, ui-monospace, monospace; }
+.sed .sedstrip .vcbar { height: 3px; }
+.sed .sedstrip .vclab { font-size: 16px; }
+.kbfold { margin: 0 0 4px; }
+/* 1280x800 without scrolling: tighter frame, the footer steps aside, back button on the name's line */
+body.editing .foot { display: none; }
+body.editing main { padding: 4px 8px 4px; }
+body.editing section.sedview { padding: 4px 8px; margin: 0; }
+.sedid .crumb { flex: 0 0 auto; }
+body.editing .sedid .crumb { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
+body.editing .sed .sedhead { margin-bottom: 4px; align-items: center; }
+body.editing .sed .vc, body.editing .sed fieldset.pg .ctls > label.f { min-height: 0; padding: 1px 8px; gap: 0; }
+body.editing .sed fieldset.pg .ctls { gap: 3px; }
+body.editing .sed .vcval { line-height: 1; }
+body.editing .sed .vclab { line-height: 1.05; }
+body.editing .sed .vcbar { height: 3px; margin-bottom: 1px; }
+body.editing .sed fieldset.pg { padding: 2px 8px 6px; }
+body.editing .sed .sedgrid, body.editing .sed .sedstrip { margin-bottom: 4px; }
+body.editing .kbfold { margin: 0; }
+body.editing .kbfold > button.kbtn { padding: 2px 12px; }
+.sed .sedstrip .skb { margin-left: auto; align-self: flex-end; height: 28px; padding: 0 12px; text-transform: uppercase; color: #ffb54a; background: #14110d; border: 1px solid #2a2218; border-radius: 8px; }
+body.editing .sed .sedstrip { align-items: flex-start; }
+body.editing .sed fieldset.pg { padding-top: 6px; }
+.sed fieldset.pg .ctls > .pagecap.pc1 { top: -11px; }
+body.editing .sed .sedgrid { gap: 4px 6px; }
+.sed .sedstrip .slab { margin-bottom: 2px; }
+body.editing .playbox.card { margin: 0 0 4px; }
+body.editing main { padding: 2px 8px 2px; }
+body.editing section.sedview { padding: 2px 8px; }
+body.editing .sed .sedstrip { margin-bottom: 0; }

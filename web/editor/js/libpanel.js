@@ -24,7 +24,7 @@ export function libPanel(c) {
     if (!x.on) return h("li", { class: "free" + (n === free ? " next" : ""), "data-place": n, style: "border-left:3px dashed #5a5a5a", ...drop }, h("span", { class: "n" }, n + 1), h("span", { class: "nm" }, T("lpFree")));
     const kc = KCOL[c.kindOfPlace ? c.kindOfPlace(x) : ""] || "#5a5a5a";
     return h("li", { class: "on" + (x.mute ? " mute" : ""), "data-place": n, style: "border-left:4px solid " + kc, title: T("dndTipPlace"), ...c.dragSrc({ type: "snd", slot: s.slot, k: n }), ...drop },
-      h("span", { class: "n" }, n + 1), h("span", { class: "nm" }, inf.name),
+      h("span", { class: "n" }, n + 1), h("i", { class: "kdot", style: "background:" + kc, title: c.kindOfPlace ? c.kindOfPlace(x) || "" : "" }), h("span", { class: "nm" }, inf.name),
       x.layer ? h("span", { class: "tag" }, "+") : null, x.mute ? h("span", { class: "tag" }, "M") : null);
   });
   const kn = c.kitNames && c.kitNames(), kit = (kn && kn[s.v5.dkit]) || `${T("v5Kit")} ${s.v5.dkit + 1}`;
