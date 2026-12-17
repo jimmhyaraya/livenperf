@@ -106,7 +106,9 @@ static void api(void)
     CHECK(!lnp_glo_help(GR_NONE, 0, &m), "the FM-1's build: no port's lines");
 #endif
     CHECK(!lnp_glo_help(GR_LPED, 0, &m), "the pedal's page: its list, no help, with its channel on");
-    CHECK(!lnp_glo_help(GR_LTCH, 3, &m), "TRACK CH: no taken channel, three lines");
+    CHECK(!lnp_glo_help(GR_LTCH, 4, &m), "PLAYER CH: no taken channel, four lines");
+    s = lnp_glo_help(GR_LTCH, 2, &m);
+    CHECK(s && !strcmp(s, "P1-P3: THE 3 SOUND PLAYERS"), "PLAYER CH: the players said (%s)", s ? s : "-");
     CHECK(!lnp_glo_help(GR_LGRV, 0, &m) && !lnp_glo_help(GR_LFAD, 0, &m), "a page without help: none");
     s = lnp_glo_help(GR_LINFO, 0, &m);                   /* INFO: the credits, no testers yet */
     CHECK(s && !strcmp(s, "BY JIMMHY ARAYA") && lnp_glo_help(GR_LINFO, 2, &m) && !lnp_glo_help(GR_LINFO, 3, &m),
@@ -117,10 +119,26 @@ static void api(void)
     CHECK(lnp_glo_help(GR_LMIDI, 0, &m) && m.tone == 1u, "PC's line dim without the pedal channel");
     state(3);
     s = lnp_glo_help(GR_LMCH, 1, &m);
-    CHECK(s && !strncmp(s, "MULTI: TRACK CH, GLO 6/", 23) && m.knob == 3u, "MIDI CHANNELS with MULTI (%s)", s ? s : "-");
+    CHECK(s && !strncmp(s, "MULTI: PLAYER CH, GLO 6/", 24) && m.knob == 3u, "MIDI CHANNELS with MULTI (%s)", s ? s : "-");
     state(4);
-    s = lnp_glo_help(GR_LTCH, 3, &m);
-    CHECK(s && !strcmp(s, "T1 = PLAY CH: NO OWN INPUT"), "TRACK CH: T1 on PLAY's channel (%s)", s ? s : "-");
+    s = lnp_glo_help(GR_LTCH, 4, &m);
+    CHECK(s && !strcmp(s, "P1 = PLAY CH: NO OWN INPUT"), "PLAYER CH: P1 on PLAY's channel (%s)", s ? s : "-");
+    {                                                    /* (2.0 "sounds", coordinator 2026-12-17) no T1-T3 in GLO */
+        uint32_t st, i, c;
+        for (st = 0; st < NS; st++) {
+            state(st);
+            for (i = 0; i < NG; i++) {
+                for (k = 0; (s = lnp_glo_help(GS[i], k, &m)) != 0; k++)
+                    CHECK(!strstr(s, "T1") && !strstr(s, "T2") && !strstr(s, "T3") && !strstr(s, "TRACK"),
+                          "no T1-T3 in GLO's help (%s)", s);
+                memset(col_l, 0, sizeof col_l);
+                lnp_columns(GS[i]);
+                for (c = 0; c < 4u; c++)
+                    CHECK(strcmp(col_l[c], "T1") && strcmp(col_l[c], "T2") && strcmp(col_l[c], "T3"),
+                          "no T1-T3 in GLO's columns (graph %u: %s)", (unsigned)GS[i], col_l[c]);
+            }
+        }
+    }
     state(0);
     memset(col_l, 0, sizeof col_l);
     lnp_quant = 0, lnp_cin = 1;

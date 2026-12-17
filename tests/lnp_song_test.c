@@ -2719,7 +2719,7 @@ int main(void)
         {                                                /* phase 8: the pedal (GLO > MIDI 5) */
             uint32_t a0, s0;
             for (a0 = 0; a0 < LNP_PA; a0++)
-                CHECK(lnp_ped[a0] == (a0 == LNP_PA_DROP ? 85u : a0 == LNP_PA_STOP ? 86u : 20u + a0), "MIDI 5: action %u on CC %u by default (DROP 85, 0.5; STOP 86, 2.0)", (unsigned)a0, (unsigned)lnp_ped[a0]);
+                CHECK(lnp_ped[a0] == (a0 == LNP_PA_DROP ? 85u : a0 == LNP_PA_STOP ? 86u : a0 == LNP_PA_MALL ? LNP_PED_OFF : 20u + a0), "MIDI 5: action %u on CC %u by default (DROP 85, 0.5; STOP 86, MUTE OFF, 2.0)", (unsigned)a0, (unsigned)lnp_ped[a0]);
             lnp_knob(GR_LMCH, 2, 6);   /* (PEDAL 5: from OFF, 0.5) */
             song.playing = 0;
             song.sel = 0;
@@ -2768,12 +2768,13 @@ int main(void)
                     mix_block(ob, CTL);
             }
             CHECK(!trk[0].nheld && !lnp_ringing(0), "LATCH off: what it held ends");
-            lnp_knob(GR_LPED, 3, 1);                     /* LEARN the same note for MUTE: LATCH lets it go */
-            lnp_knob(GR_LPED, 0, 1);
-            CHECK(!lnp_plearn && lnp_pact == LNP_PA_MUTE, "another action: LEARN off");
+            lnp_knob(GR_LPED, 3, 1);                     /* LEARN the same note for MUTE (2.0: action 15, the master;
+                                                          * the 10th, DRUMS, the drums' mute): LATCH lets it go */
+            lnp_knob(GR_LPED, 0, (int32_t)(LNP_PA_MALL - LNP_PA_LATCH));
+            CHECK(!lnp_plearn && lnp_pact == LNP_PA_MALL, "another action: LEARN off (%u)", lnp_pact);
             lnp_knob(GR_LPED, 3, 1);
             LNP_MIN(0x94u, 36, 100);
-            CHECK(lnp_ped[LNP_PA_MUTE] == 0x80u + 36u && lnp_ped[LNP_PA_LATCH] == LNP_PED_OFF,
+            CHECK(lnp_ped[LNP_PA_MALL] == 0x80u + 36u && lnp_ped[LNP_PA_LATCH] == LNP_PED_OFF,
                   "one action a pedal: MUTE takes NOTE 36, LATCH OFF");
             LNP_MIN(0x94u, 36, 100);
             CHECK(lnp_mute && strcmp(ui.msg, "MUTED") == 0, "NOTE 36: MUTED");
@@ -2789,6 +2790,20 @@ int main(void)
             fm1_ms += 200;
             LNP_MIN(0x94u, 36, 100);
             CHECK(!lnp_mute, "NOTE 36 again: the sound back");
+            {                                            /* (2.0) DRUMS, the 10th: the drums' mute, not the master */
+                int dm = lnp_drums_muted();
+                fm1_ms += 200;
+                LNP_MIN(0xB4u, lnp_ped[LNP_PA_MUTE], 127);
+                CHECK(lnp_drums_muted() == !dm && !lnp_mute, "pedal DRUMS: the drums' mute (%d), the master on",
+                      lnp_drums_muted());
+                LNP_MIN(0xB4u, lnp_ped[LNP_PA_MUTE], 0);
+                fm1_ms += 200;
+                LNP_MIN(0xB4u, lnp_ped[LNP_PA_MUTE], 127);
+                LNP_MIN(0xB4u, lnp_ped[LNP_PA_MUTE], 0);
+                CHECK(lnp_drums_muted() == dm, "pedal DRUMS again: back");
+            }
+            lnp_ped[LNP_PA_MALL] = LNP_PED_OFF, lnp_ped_sync();   /* (CODE below: on DRUMS, NOTE 36 free again) */
+            lnp_knob(GR_LPED, 0, -(int32_t)(LNP_PA_MALL - LNP_PA_MUTE));
             song.playing = 1;                            /* TAP: the transport onto the beat (4/4: a tap a beat) */
             sig0 = lnp_sig_now, lnp_sig_now = 0;
             fm1_ms += 3000;                              /* (a new burst: a tap alone moves the pulse only) */
@@ -2818,9 +2833,9 @@ int main(void)
             lnp_knob(GR_LPED, 1, -1);
             CHECK(lnp_ped[LNP_PA_MUTE] == 29u, "CODE back: past them, CC 29");
             lnp_knob(GR_LPED, 1, 1);
-            lnp_knob(GR_LPED, 1, 127 - 32 + 36 - 1);     /* (DROP's 85 skipped: one step fewer) */
+            lnp_knob(GR_LPED, 1, 127 - 32 + 36 - 2);     /* (DROP's 85, STOP's 86 skipped: two steps fewer) */
             CHECK(lnp_ped[LNP_PA_MUTE] == 0x80u + 36u, "CODE: past C127, N36 (%02X)", (unsigned)lnp_ped[LNP_PA_MUTE]);
-            lnp_knob(GR_LPED, 1, -(127 - 32 + 36 - 1));
+            lnp_knob(GR_LPED, 1, -(127 - 32 + 36 - 2));
             CHECK(lnp_ped[LNP_PA_MUTE] == 32u, "CODE: back to CC 32 (%u)", lnp_ped[LNP_PA_MUTE]);
             knob_accel_off = 0;
             lnp_set_save();                              /* kept with the setlist, through a power cycle */

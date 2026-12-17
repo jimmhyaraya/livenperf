@@ -380,8 +380,10 @@ UI_SMALL static void lnp_knob_mch(uint32_t slot, int32_t steps)
     lnp_ped_sync();
     lnp_set_touch();
 }
-/* GLO > TRACK CH MULTI (5/8): each track's channel, in with MULTI, out always; never PLAY's, CTRL's, PEDAL's */
-static const char *const LNP_TCH_L[4] = {"T1", "T2", "T3", "DR"};
+/* GLO > TRACK CH MULTI (5/8): each track's channel, in with MULTI, out always; never PLAY's, CTRL's, PEDAL's. (2.0
+ * "sounds", coordinator 2026-12-17: no T1-T3 shown; the tracks are the 3 players of the song's sounds, P1-P3 here
+ * only, said by a line: "PLAYER CH") */
+static const char *const LNP_TCH_L[4] = {"P1", "P2", "P3", "DR"};
 UI_SMALL static void lnp_graph_tch(void)
 {
     lnp_glo_draw(GR_LTCH);                               /* (MULTI, MIDI OUT, a track on a taken channel: lnp_glo_help) */
@@ -451,7 +453,7 @@ static const lnp_ghl_t LNP_GH_VEL[] = {{"PLAYED", 152, 24, 2, 0xFF},
                                        {"ENGINE: EACH HAS ITS CURVE", 0, 0, 2, 3},
 #endif
 };
-static const lnp_ghl_t LNP_GH_MCH[] = {{"KEYS PLAY THE TRACK IN USE", 14, 62, 2, 0}, {0, 14, 80, 1, 3},
+static const lnp_ghl_t LNP_GH_MCH[] = {{"KEYS PLAY THE SOUND IN USE", 14, 62, 2, 0}, {0, 14, 80, 1, 3},
 #if LNP_GH_ALL
                                        {"CTRL: REMOTE KNOBS, BUTTONS", 0, 0, 2, 1},
                                        {"PEDAL: FOOT SWITCHES AND PC", 0, 0, 2, 2},
@@ -469,7 +471,8 @@ static const lnp_ghl_t LNP_GH_MIDI[] = {{"PC n ON PEDAL CH: SONG n+1", 14, 4, 4,
                                         {"BEND: PITCH BEND RANGE", 14, 40, 4, 2},
                                         {"DRMAP: THE DRUMS' NOTES", 14, 58, 4, 3}};
 static const lnp_ghl_t LNP_GH_TCH[] = {{0, 14, 4, 4, 0xFF}, {0, 14, 22, 2, 0xFF},
-                                       {"MIDI OUT: EACH TRACK'S CH", 14, 44, 2, 0xFF}, {0, 14, 66, 1, 0xFF}};
+                                       {"P1-P3: THE 3 SOUND PLAYERS", 14, 44, 2, 0xFF},   /* (2.0, no T1-T3) */
+                                       {"MIDI OUT: EACH PLAYER'S CH", 14, 62, 2, 0xFF}, {0, 14, 84, 1, 0xFF}};
 static const lnp_ghl_t LNP_GH_PED[] = {{"PEDAL CH OFF", 14, 22, 1, 0xFF}, {"SET IT IN GLO 4" LNP_GLO_OF, 14, 40, 1, 0xFF}};
 static const lnp_ghl_t LNP_GH_RMT[] = {{"REMOTE OFF", 14, 22, 1, 0xFF},
                                        {"CTRL CHANNEL: GLO 4" LNP_GLO_OF, 14, 40, 1, 0xFF}};
@@ -487,7 +490,7 @@ static const lnp_ghl_t LNP_GH_SET2[] = {{"LIGHTS: THE BUTTONS' LEDS", 14, 4, 2, 
                                         {"OUTPUT: STEREO OR MONO", 14, 22, 2, 1},
                                         {"LOWCUT: LESS LOW END", 14, 40, 2, 2},
                                         {"USB: THE MIX OR", 14, 58, 2, 3},
-                                        {"EACH TRACK (FULL)", 14, 76, 2, 3}};
+                                        {"EACH PLAYER (FULL)", 14, 76, 2, 3}};
 #define LNP_GH_N(t) (uint32_t)(sizeof(t) / sizeof((t)[0]))
 UI_SMALL static uint32_t lnp_tch_taken(void)            /* the first track on PLAY's, CTRL's or PEDAL's channel (4: none) */
 {
@@ -525,12 +528,12 @@ UI_SMALL static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m)
     if (g == GR_LMIDI && !k && (lnp_mpc_off || !lnp_mch))
         tone = 1u;
     if (g == GR_LMCH && k == 1u && !t->s)
-        s = lnp_multi ? "MULTI: TRACK CH, GLO 6" LNP_GLO_OF : "ALL OTHER CHANNELS: IGNORED";
+        s = lnp_multi ? "MULTI: PLAYER CH, GLO 6" LNP_GLO_OF : "ALL OTHER CHANNELS: IGNORED";
     if (g == GR_LTCH && k == 0u)
-        s = lnp_multi ? "MULTI ON: EACH TRACK ALSO" : "MULTI OFF: KEYS ON PLAY ONLY";
+        s = lnp_multi ? "MULTI ON: EACH PLAYER ALSO" : "MULTI OFF: KEYS ON PLAY ONLY";
     if (g == GR_LTCH && k == 1u)
         s = lnp_multi ? "PLAYS FROM ITS CHANNEL" : "(MULTI: GLO 4" LNP_GLO_OF ")";
-    if (g == GR_LTCH && k == 3u) {                       /* (UX Expert: said plainly, not an error; out still on it) */
+    if (g == GR_LTCH && k == 4u) {                       /* (UX Expert: said plainly, not an error; out still on it) */
         uint32_t x = lnp_tch_taken(), c = (uint32_t)song.g[x < 3u ? G_CH1 + x : G_DRCH];
         str_cpy(b, LNP_TCH_L[x], sizeof b);
         str_cpy(b + 2, c == lnp_pch ? " = PLAY CH: NO OWN INPUT" : c == lnp_cch ? " = CTRL CH: NO OWN INPUT" :

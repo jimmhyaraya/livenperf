@@ -159,6 +159,8 @@ UI_SMALL static void lnp_midi_poll(void)
                 lnp_end_tgl();
             else if (a == LNP_PA_STOP)
                 lnp_ring_stop();                         /* (2.0: STOP >) */
+            else if (a == LNP_PA_MALL)
+                lnp_mute_tgl();                          /* (2.0: MUTE, the master, as in 1.x) */
             else {
                 lnp_drums_mute_toggle();                 /* (2.0: MUTE, the drums') */
                 ui_message(lnp_drums_muted() ? "DRUMS MUTED" : "DRUMS ON");

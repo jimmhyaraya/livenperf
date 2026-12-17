@@ -140,7 +140,7 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
 /* GLO's pages, what each is for, in the footer in place of the track's sound (Jim, UX Expert 2026-12-05): by the
  * page's place in GLO, 1..11 / 1..13 (the SMK; 2.0 a port with FADERS 1..12) (14 letters at most) */
 static const char *const LNP_GLO_TI[] = {"CLICK + SYNC", "LIVE TIMING", "KEY VELOCITY", "MIDI CHANNELS", "MIDI OPTIONS",
-                                         "TRACK CH MULTI", "PEDAL MAP", "REMOTE MAP",
+                                         "PLAYER CH", "PEDAL MAP", "REMOTE MAP",
 #if LNP_FADERS
                                          "FADERS",                       /* (the SMK-37's; 2.0 a port's, lnp_pads.c) */
 #endif
@@ -774,9 +774,9 @@ UI_SMALL static void lnp_graph_ped(void) /* 8: the pedal's map, every action */
     for (row = 0; row < (int)LNP_PA; row++) {            /* (the lists' rule: the picked one a bar) */
         char b[16];
         uint32_t m = lnp_ped[row];
-        int32_t x = row < 7 ? 14 : 124, y = 4 + (row % 7) * 17, sel = row == lnp_pact;
+        int32_t x = row < 8 ? 14 : 124, y = 3 + (row % 8) * 15, sel = row == lnp_pact;   /* (2.0: 15, 8 rows) */
         if (sel)
-            cv_rect(x - 12, y - 1, 116, 17, C_AMB);
+            cv_rect(x - 12, y - 1, 116, 15, C_AMB);
         str_cpy(b, LNP_PAN[row], sizeof b);
         cv_text(x, y, &FONT_S, b, sel ? C_BLACK : C_HI);
         lnp_code_lbl(b, m);
