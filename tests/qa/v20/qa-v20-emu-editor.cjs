@@ -1,5 +1,5 @@
 // QA (no product code): editor 2.0 (Web Developer branch, served on :8767 from /home/user/wt20/docs) against the 2.0
-// emulator /emu-v5/ (build 0ab5938) through the emulator bridge: Read, INFO accepted, the Device page's PLAYER channels
+// emulator /emu-v5e/ (firmware 629ff74; QA_EMU to change) through the emulator bridge: Read, INFO accepted, the Device page's PLAYER channels
 // next to the unit's GLO > PLAYER CH, the pedal / remote maps' names and STOP / PAGES CC 86, a v5 song's level / pan
 // per place as the editor shows them, Backup -> change -> Restore byte for byte.
 //   QA_BASE=http://localhost:8767 NODE_PATH=$(npm root -g) node tests/qa/v20/qa-v20-emu-editor.cjs
@@ -21,7 +21,7 @@ const note = (s) => console.log("#    " + s);
   const P = await import(ED + "/proto.js");
   const b = await L.launch();
   const { p, ctx, errs, dlg } = await L.editor(b, "/editor/", { wait: 800 });
-  const { emu, eerrs } = await L.withEmu(p, ctx, { emuPath: process.env.QA_EMU || "/emu-v5/", wait: 7000 });
+  const { emu, eerrs } = await L.withEmu(p, ctx, { emuPath: process.env.QA_EMU || "/emu-v5e/", wait: 7000 });
   await L.emuTap(emu, "SAVE");                                  // (the welcome)
   // the bridge from here: one SysEx frame in, the reply out (as the editor does)
   let nid = 0;
@@ -31,7 +31,7 @@ const note = (s) => console.log("#    " + s);
   }), [Array.from(bytes), "qa" + (++nid)]);
   const rq = async ([cmd, args]) => { const out = await sx(P.frame(cmd, args)); for (const f of P.splitFrames(Uint8Array.from(out || []))) { const x = P.unframe(f); if (x && x.cmd === cmd) return x.a; } throw new Error("no answer " + cmd); };
   const info = await P.readInfo(rq);
-  check(info.lnp === 2 && info.songVer === 5, "bridge INFO from /emu-v5/: lnp 2, songVer 5", { lnp: info.lnp, songVer: info.songVer });
+  check(info.lnp === 2 && info.songVer === 5, "bridge INFO from " + (process.env.QA_EMU || "/emu-v5e/") + ": lnp 2, songVer 5", { lnp: info.lnp, songVer: info.songVer });
   const lcd = async (name) => { const d = await emu.evaluate(() => { const s = document.getElementById("screen"), c = document.createElement("canvas"); c.width = c.height = 480; const x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(s, 0, 0, 480, 480); return c.toDataURL("image/png"); }); fs.writeFileSync(`${SH}/${name}`, Buffer.from(d.split(",")[1], "base64")); };
   // a v5 song with own level / pan per place (as qa-v20-emu-sysex.cjs) in bank 41 slot 2
   const it41 = (await P.bkList(rq)).find((x) => x.id === 41);
@@ -83,9 +83,10 @@ const note = (s) => console.log("#    " + s);
   await V.tab(p, "pedals"); await p.waitForTimeout(1500);
   const ped = await V.pageText(p, "main");
   await V.shot(p, "v20e-ed-pedals.png");
-  const hasDrumsName = ped.some((s) => /^DRUMS( MUTE)?$/.test(s));
-  check(hasDrumsName, "QW-V20-E15 pedal map: action 10 named DRUMS / DRUMS MUTE as on the unit's GLO > PEDAL MAP (contract §3)", ped.filter((s) => /MUTE|DRUMS/.test(s)).join(" | "));
-  check(ped.filter((s) => /^MUTE$/.test(s)).length <= 1 && ped.some((s) => /master|todo el sonido|whole/i.test(s)), "QW-V20-E15 pedal map: action 15 MUTE (the master, unit GLO > PEDAL MAP 15th row) offered", ped.filter((s) => /MUTE/.test(s)).join(" | "));
+  // (unit 629ff74, GLO > PEDAL MAP: action 10 "DR MUTE", action 15 "ALL MUTE" (Core 8c91d84, QF-57))
+  const hasDrumsName = ped.some((s) => /^DR MUTE$/.test(s));
+  check(hasDrumsName, "QW-V20-E15 pedal map: action 10 named DR MUTE as on the unit's GLO > PEDAL MAP (629ff74)", ped.filter((s) => /MUTE|DRUMS/.test(s)).join(" | "));
+  check(ped.some((s) => /^ALL MUTE$/.test(s)) && ped.some((s) => /master|todo|whole|everything/i.test(s)), "QW-V20-E15 pedal map: action 15 ALL MUTE (the master, unit GLO > PEDAL MAP 15th row) offered", ped.filter((s) => /MUTE/.test(s)).join(" | "));
   const stop86 = ped.some((s) => /STOP/.test(s));
   note("pedals page shows STOP: " + stop86);
   // ---- Backup -> change -> Restore
