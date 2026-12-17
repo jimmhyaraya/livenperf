@@ -330,12 +330,12 @@ enum { VP_TEMPO, VP_SHOW, VP_MIX };                /* VP_MIX + 3 t: level, pan, 
 static const vibe_param V_PARAMS[V_NPAR] = {
     {"tempo", "Tempo", 40, 300, 100, "BPM", 0, 0},
     {"show_mode", "Show mode", 0, 1, 0, "", 2, 0},
-    {"mix_1_level", "T1 Level", 0, 1, 104.0f / 127.0f, "", 0, 0}, {"mix_1_pan", "T1 Pan", -1, 1, 0, "", 0, 0},
-    {"mix_1_mute", "T1 Mute", 0, 1, 0, "", 2, V_ONOFF},
-    {"mix_2_level", "T2 Level", 0, 1, 104.0f / 127.0f, "", 0, 0}, {"mix_2_pan", "T2 Pan", -1, 1, 0, "", 0, 0},
-    {"mix_2_mute", "T2 Mute", 0, 1, 0, "", 2, V_ONOFF},
-    {"mix_3_level", "T3 Level", 0, 1, 104.0f / 127.0f, "", 0, 0}, {"mix_3_pan", "T3 Pan", -1, 1, 0, "", 0, 0},
-    {"mix_3_mute", "T3 Mute", 0, 1, 0, "", 2, V_ONOFF},
+    {"mix_1_level", "Sound A Level", 0, 1, 104.0f / 127.0f, "", 0, 0}, {"mix_1_pan", "Sound A Pan", -1, 1, 0, "", 0, 0},
+    {"mix_1_mute", "Sound A Mute", 0, 1, 0, "", 2, V_ONOFF},
+    {"mix_2_level", "Sound B Level", 0, 1, 104.0f / 127.0f, "", 0, 0}, {"mix_2_pan", "Sound B Pan", -1, 1, 0, "", 0, 0},
+    {"mix_2_mute", "Sound B Mute", 0, 1, 0, "", 2, V_ONOFF},
+    {"mix_3_level", "Sound C Level", 0, 1, 104.0f / 127.0f, "", 0, 0}, {"mix_3_pan", "Sound C Pan", -1, 1, 0, "", 0, 0},
+    {"mix_3_mute", "Sound C Mute", 0, 1, 0, "", 2, V_ONOFF},
     {"mix_4_level", "Drums Level", 0, 1, 104.0f / 127.0f, "", 0, 0}, {"mix_4_pan", "Drums Pan", -1, 1, 0, "", 0, 0},
     {"mix_4_mute", "Drums Mute", 0, 1, 0, "", 2, V_ONOFF}};
 static const char *const V_GROUPS[V_NPAR] = {"Stage", "Stage", "Mix", "Mix", "Mix", "Mix", "Mix", "Mix",
@@ -487,7 +487,11 @@ static void v_event(const vibe_event *e)
          * is the tempo, nor MENU in SHOW, where GLO is the next song) */
         if (e->down && e->id == VB_MENU && !lnp_show && !lnp_ask)   /* (QA VB-03: NOT SAVED takes GLO as SAVE) */
             vq_put(VQ_TAP, B_GLO, 80, 0);
+#if LNP_VIEW_SOUNDS
+        else if (e->down && e->id != VB_MENU)       /* (2.0) on STAGE too: SELECT walks the song's sounds there */
+#else
         else if (e->down && e->id != VB_MENU && !lnp_stage)
+#endif
             vq_put(VQ_ENC, EN_SELECT, (int16_t)(e->id == VB_RIGHT ? 256 : -256), 0);
     } else if (e->type == VIBE_EV_BUTTON && e->id == VB_STOP) {   /* STOP stops; it never starts (PLAY toggles, as the unit) */
         if (e->down && song.playing)

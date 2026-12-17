@@ -242,6 +242,10 @@ static int vs_touch(const vibe_event *e)           /* 1: taken by the native sta
             vs_down = (int8_t)i;
             vs_act(k[i].act);
         }
+#if LNP_VIEW_SOUNDS
+    } else if (y >= VS_SY && y < VS_DY + VS_DH) {
+        vs_snd_touch(x, y);
+#else
     } else if (y >= 126 && y < 216) {              /* a track's card: the track the keys play (ALGORITHM's) */
         for (i = 0; i < 4; i++)
             if (x >= VS_CX[i] && x < VS_CX[i] + 111) {   /* (QA VB-21: DR too, as DATA picks it) */
@@ -250,6 +254,7 @@ static int vs_touch(const vibe_event *e)           /* 1: taken by the native sta
                 else
                     track_select((uint32_t)i);
             }
+#endif
     }
     return 1;
 }
@@ -370,6 +375,95 @@ static void vs_tracks(void)
     }
 }
 
+#if LNP_VIEW_SOUNDS
+/* ---- (2.0, Jim 2026-12-17: no T1 / T2 / T3; design SEB3rtFZFG35iDq4H9ZyFL, VIBE alternative A) the song's sounds: a row
+ * of 4 cards (number, engine, name, "▶" still ringing, "+ LAYER"), the chosen one lit; the drums apart, a strip of their
+ * own (groove, kit, MUTED). SELECT (B, ◀ ▶) walks the list, DATA the tempo (the core's roles); a card's touch plays that
+ * sound, the chosen one's opens its pages (rehearsal); the strip's opens the drums (rehearsal), mutes them (SHOW) ---- */
+#define VS_SY 114                                  /* the cards: y 114-182 */
+#define VS_SH 68
+#define VS_DY 186                                  /* the drums' strip: y 186-218 (32 px: a finger on a phone panel) */
+#define VS_DH 32
+static lnp_vsounds_t vs_v;                         /* (read in the draw and in a touch: both under the core's lock) */
+static void vs_sounds(void)
+{
+    char b[24];
+    uint32_t i, k;
+    lnp_view_sounds(&vs_v);
+    if (!vs_v.n) {
+        vg_frame(10, VS_SY, 460, VS_SH, 1, VS_SEP);
+        vg_text(lnp_cur == LNP_NONE ? "NO SONG" : "NO SOUNDS IN THIS SONG: SOUNDS (F2) ADDS ONE", 240, VS_SY + 26,
+                VG_BOLD, VS_DIM, VG_CENTER);
+    }
+    for (k = 0; k < 4u && vs_v.first + k < vs_v.n; k++) {
+        const lnp_vsnd_t *s = &vs_v.s[vs_v.first + k];
+        int x = VS_CX[k], sel = vs_v.first + k == vs_v.sel;
+        uint32_t c = sel ? VS_AM : VS_MID;
+        if (sel)
+            vg_rect(x, VS_SY, 111, VS_SH, vg_mix(0x000000, VS_AM, 0.18f));
+        vg_frame(x, VS_SY, 111, VS_SH, sel ? 2 : 1, c);
+        fmt_int(b, (int32_t)s->place + 1);
+        vg_rect(x + 5, VS_SY + 5, 22, 17, sel ? VS_AM : VS_SEP);
+        vg_text(b, x + 16, VS_SY + 6, VG_BOLD, sel ? 0x000000 : VS_HI, VG_CENTER);
+        vg_text(s->kind == 2 ? "USER" : s->eng, x + 32, VS_SY + 7, VG_SMALL, VS_DIM, VG_LEFT);
+        str_cpy(b, s->nm, sizeof b);
+        while (str_len(b) > 1u && vg_text_width(b, VG_MED) > 101)
+            b[str_len(b) - 1u] = 0;
+        vg_text(b, x + 5, VS_SY + 26, VG_MED, sel ? VS_HI : VS_AM, VG_LEFT);
+        if (s->ring)                               /* still ringing on its own (LATCH, held, its arp) */
+            vg_text("\xE2\x96\xB6 RINGING", x + 5, VS_SY + 50, VG_SMALL, VS_GR, VG_LEFT);
+        else if (s->layer != 0xFFu)
+            vg_text("+ LAYER", x + 5, VS_SY + 50, VG_SMALL, 0xAA78DC, VG_LEFT);
+    }
+    if (vs_v.first)                                /* more to the left / right: ◀ ▶ (B) scroll */
+        vg_text("\xE2\x97\x80", 2, VS_SY + 26, VG_BOLD, VS_AM, VG_LEFT);
+    if (vs_v.first + 4u < vs_v.n)
+        vg_text("\xE2\x96\xB6", 478, VS_SY + 26, VG_BOLD, VS_AM, VG_RIGHT);
+    i = vs_v.sel != 0xFFu ? vs_v.sel + 1u : 0u;    /* the chosen one's place in the list: SOUND k/n, by the cards */
+    fmt_int(b, (int32_t)i);
+    str_cpy(b + str_len(b), "/", sizeof b - str_len(b));
+    fmt_int(b + str_len(b), (int32_t)vs_v.n);
+    vg_text("SOUND", 380, VS_SY - 16, VG_SMALL, VS_DIM, VG_RIGHT);
+    vg_text(b, 470, VS_SY - 16, VG_SMALL, VS_HI, VG_RIGHT);
+    {                                              /* the drums: their own strip, never a sound of the list */
+        uint32_t dc = vs_v.muted ? VS_DIM : VS_RE;
+        vg_rect(10, VS_DY, 460, VS_DH, vg_mix(0x000000, dc, vs_v.muted ? 0.06f : 0.16f));
+        vg_frame(10, VS_DY, 460, VS_DH, 1, dc);
+        vg_text("DRUMS", 18, VS_DY + 8, VG_BOLD, dc, VG_LEFT);
+        str_cpy(b, vs_v.groove[0] ? vs_v.groove : "NO GROOVE", sizeof b);
+        vg_text(b, 90, VS_DY + 8, VG_BOLD, vs_v.muted ? VS_DIM : VS_HI, VG_LEFT);
+        vg_text(vs_v.kitnm, 250, VS_DY + 9, VG_SMALL, VS_MID, VG_LEFT);
+        if (vs_v.muted)
+            vg_text("MUTED", 462, VS_DY + 8, VG_BOLD, VS_RE, VG_RIGHT);
+        else {
+            vg_rect(392, VS_DY + 13, 70, 6, VS_SEP);
+            vg_rect(392, VS_DY + 13, (int)((uint32_t)vs_v.level * 70u / 127u), 6, VS_RE);
+        }
+    }
+}
+static void vs_snd_touch(int x, int y)             /* a DOWN in the cards or the strip (rehearsal and SHOW) */
+{
+    uint32_t k;
+    if (y >= VS_DY && y < VS_DY + VS_DH) {
+        if (lnp_show)
+            lnp_drums_mute_toggle();
+        else
+            lnp_drums_open(0);
+        return;
+    }
+    if (y < VS_SY || y >= VS_SY + VS_SH)
+        return;
+    lnp_view_sounds(&vs_v);
+    for (k = 0; k < 4u && vs_v.first + k < vs_v.n; k++)
+        if (x >= VS_CX[k] && x < VS_CX[k] + 111) {
+            if (vs_v.first + k == vs_v.sel && !lnp_show)
+                vq_put(VQ_TAP, B_EDIT, 80, 0);      /* the chosen one again: its sound's pages, as before */
+            else
+                lnp_play_place(vs_v.s[vs_v.first + k].place);
+        }
+}
+#endif
+
 static void vs_knobs(void)                         /* the STAGE knobs: FILTER from the middle, SPACE, DUST, PUNCH */
 {
     static const char *const KN[4] = {"FILTER", "SPACE", "DUST", "PUNCH"};
@@ -474,7 +568,11 @@ static void vs_draw(void)
     else
         str_cpy(nm, "NO SONG", sizeof nm);
     vs_name(nm);
+#if LNP_VIEW_SOUNDS
+    vs_sounds();
+#else
     vs_tracks();
+#endif
     vs_knobs();
     vs_keys();
     if (ui.msg_t && vs_msg_ok()) {                 /* a message: the white bar (zones: the momentary's place) */
