@@ -9,7 +9,7 @@ const fs = require("fs");
 let n = 0;
 const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
 (async () => {
-  const b = await chromium.launch(); const p = await b.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  const b = await chromium.launch(); const p = await b.newPage(); await p.addInitScript(() => { try { localStorage.setItem("lnp.editor.sndview", "list"); } catch (_) {} }); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   const dialogs = []; p.on("dialog", (d) => { dialogs.push(d.message()); d.accept(); });
   await p.goto("http://localhost:8766/editor/?demo"); await p.waitForTimeout(1200);
   await p.click('button[data-tab="users"]'); await p.waitForTimeout(1500);
@@ -114,7 +114,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   await p.locator("#fx button", { hasText: "Replace the bank with these" }).click(); await p.waitForTimeout(3000);
   t(/Replace B1-B27/.test(dialogs.join(" ")) && /V01 EP/.test(await p.locator("section.card", { hasText: "FM6 bank (B1-B27)" }).first().textContent()) && await p.locator("#fx").count() === 0, "one click + one question: B1-B27 from the file");
   // a USER sound made by the import, deleted: nothing else plays its voice, so clearing its B is offered (Jim, UX A)
-  const p2 = await b.newPage(); p2.on("pageerror", (e) => errs.push(e.message));
+  const p2 = await b.newPage(); await p2.addInitScript(() => { try { localStorage.setItem("lnp.editor.sndview", "list"); } catch (_) {} }); p2.on("pageerror", (e) => errs.push(e.message));
   const d2 = []; p2.on("dialog", (d) => { d2.push(d.message()); d.accept(); });
   await p2.goto("http://localhost:8766/editor/?demo"); await p2.waitForTimeout(1200);
   await p2.click('button[data-tab="users"]'); await p2.waitForTimeout(1500);

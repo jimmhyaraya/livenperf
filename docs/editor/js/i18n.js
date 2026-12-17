@@ -22,19 +22,22 @@ export const STR = {
     stale: "The FM-1 changed while reading. Read again.", staleSend: "The FM-1 changed while sending (it saved something, or went into SHOW). Nothing more was written; check it and send again.", read_: "Reading failed: {d}", write: "Sending failed: {d}",
     popup: "The browser blocked the emulator's tab. Allow pop-ups for this site.", emuClosed: "The emulator tab was closed.",
     emuWaiting: "In the emulator's tab, press Power on. The editor connects by itself.",
-    reading: "Reading…", sending: "Sending…", readOk: "Read: {songs} songs, {set} in the set.", sendOk: "Sent: {n} change(s). The FM-1 has them.",
+    reading: "Reading...", sending: "Sending...", readOk: "Read: {songs} songs, {set} in the set.", sendOk: "Sent: {n} change(s). The FM-1 has them.",
     nothingToSend: "Nothing changed.", fileOk: "File loaded. Send it to write it to the FM-1.", badFile: "This is not a LIVEnPERF backup, or it is damaged.",
     unsaved: "There are changes not sent to the FM-1. Leave anyway?", confirmRead: "Reading replaces the changes you have not sent. Continue?",
     tabSet: "Set & songs", tabPedals: "Pedals & play", tabGrooves: "Grooves", tabPatterns: "Patterns", tabAbout: "Help",
     setlist: "Setlist", setEmpty: "The set is empty. Add songs from the library.", library: "Song library", slot: "Slot",
-    add: "Add to set", remove: "Remove from set", up: "Up", down: "Down", newSong: "New song", duplicate: "Duplicate to…", erase: "Erase",
+    add: "Add to set", remove: "Remove from set", up: "Up", down: "Down", newSong: "New song", duplicate: "Duplicate to...", erase: "Erase",
     eraseQ: "Erase song {name}? It leaves the set too.", empty: "(empty)", pickSlot: "Pick an empty slot", noEmpty: "No empty slot left.",
     song: "Song", name: "Name", bpm: "BPM", key: "Key", scale: "Scale", sig: "Time sig.", swing: "Swing",
     selectSong: "Pick a song in the setlist or the library.", sounds: "Sounds", soundsNote: "A song has up to 7 sounds; its parts choose which sound each track plays. Edit a sound and you hear it on the FM-1 while you change it; Done puts the FM-1 back as it was. Send writes the song with its sounds.",
     kind: ["empty", "synth", "drums"], parts: "Parts", addPart: "Add part", delPart: "Delete", part: "Part",
     track: "Track {n}", drums: "Drums", silent: "silent", own: "sound's own", arp: "Arp", noFx: "No FX", link: "Link", fill: "Fill", colour: "Colour", auto: "auto",
-    pedals: "Pedal map and MIDI channels", chPlay: "PLAY channel (notes)", chPedal: "PEDAL channel (this map)", chCtrl: "CONTROL channel (the remote)", chMulti: "MULTI: each track on its own channel", same: "SAME as PLAY", sameCtrl: "SAME as CONTROL", chOnDevice: "The MIDI channels are set on the FM-1 (GLO > MIDI): this FM-1's firmware is older than the editor's channels page.", off: "OFF", pcOn: "Program Change picks the song", action: "Action", code: "Pedal sends",
+    pedals: "Pedal map and MIDI channels", chPlay: "PLAY channel (notes)", chPedal: "PEDAL channel (this map)", chCtrl: "CONTROL channel (the remote)", chMulti: "MULTI: each player (3 sounds + the drums) on its own channel", same: "SAME as PLAY", sameCtrl: "SAME as CONTROL", chOnDevice: "The MIDI channels are set on the FM-1 (GLO > MIDI): this FM-1's firmware is older than the editor's channels page.", off: "OFF", pcOn: "Program Change picks the song", action: "Action", code: "Pedal sends",
     play: "Play", quant: "QUANT (parts and songs change on)", countIn: "COUNT IN", output: "Output", stereo: "STEREO", mono: "MONO",
+    tipStar: "Star it (kept in this browser).", tipStarOnly: "Show only the starred sounds.", starsOnly: "Starred", viewCards: "Cards", viewList: "List", tipCards: "Switch between the list and the cards.",
+    playTitle: "Play", playDemoMute: "Demo: no sound", playKeys: "Piano keyboard", playOctDn: "Octave down", playOctUp: "Octave up", playVel: "Velocity", playKeysHelp: "Computer keys: A-L (white), W-P (black), Z / X octave.", playNoBridge: "To hear it, the emulator has to be open (or connect it first).", playOpen: "Open emulator", playHere: "Sound in this page", playFramePower: "Press Power on in the small emulator below, then play.",
+
     pedHelp: { "SONG-": "previous song", "SONG+": "next song", "PART-": "previous part", "PART+": "next part", TAP: "tap tempo", "PART#": "part by value (CC 0-7) or by note (n..n+7)", "SND-": "previous sound", "SND+": "next sound", LATCH: "hold the notes", MUTE: "mute all", PUNCH: "punch-in effect while held", END: "end the song on the bar", DROP: "drop the drums while held" },
     grooves: "User grooves", groovesNote: "8 grooves of up to 16 steps, 6 drum sounds each. Click a step: normal, hard, soft, off.",
     groove: "Groove {n}", steps: "Steps", div: "Step", sound: "Sound", clear: "Clear",
@@ -44,7 +47,7 @@ export const STR = {
   es: {
     title: "Editor LIVEnPERF", tagline: "Arma tu set en vivo en el computador y envíalo al FM-1.",
     connect: "Conectar FM-1", emu: "Emulador", demo: "Demo", disconnect: "Desconectar",
-    read: "Leer del FM-1", send: "Enviar al FM-1", sendN: "Enviar {n} cambio(s)", fillNeedsDrums: "FILL toca en la batería: primero enciende la batería.", delPartQ: "¿Borrar la parte {n}?",
+    read: "Leer", send: "Enviar", sendN: "Enviar {n} cambio(s)", fillNeedsDrums: "FILL toca en la batería: primero enciende la batería.", delPartQ: "¿Borrar la parte {n}?",
     pedDup: "mismo código que otra acción", pedDupMsg: "{c} está en dos acciones: solo una va a actuar. Dale a cada acción su propio código.", saveFile: "Guardar archivo", openFile: "Abrir archivo",
     notConnected: "Sin conexión", connectedTo: "Conectado: {name}", fromFile: "Desde un archivo", demoNote: "Demo: un FM-1 simulado con un set de ejemplo. Nada sale de esta página.",
     noMidi: "Este navegador no tiene Web MIDI y no puede hablar con el FM-1. Usa Chrome o Edge en un computador, o Chrome en Android. Safari, iPhone y iPad no lo tienen. Igual puedes probar la Demo y trabajar con archivos.",
@@ -61,19 +64,22 @@ export const STR = {
     stale: "El FM-1 cambió mientras se leía. Vuelve a leer.", staleSend: "El FM-1 cambió durante el envío (guardó algo o entró a SHOW). No se escribió nada más; revísalo y vuelve a enviar.", read_: "Falló la lectura: {d}", write: "Falló el envío: {d}",
     popup: "El navegador bloqueó la pestaña del emulador. Permite ventanas emergentes para este sitio.", emuClosed: "Se cerró la pestaña del emulador.",
     emuWaiting: "En la pestaña del emulador, presiona Power on. El editor se conecta solo.",
-    reading: "Leyendo…", sending: "Enviando…", readOk: "Leído: {songs} canciones, {set} en el set.", sendOk: "Enviado: {n} cambio(s). El FM-1 ya los tiene.",
+    reading: "Leyendo...", sending: "Enviando...", readOk: "Leído: {songs} canciones, {set} en el set.", sendOk: "Enviado: {n} cambio(s). El FM-1 ya los tiene.",
     nothingToSend: "No hay cambios.", fileOk: "Archivo cargado. Envíalo para escribirlo en el FM-1.", badFile: "No es un respaldo de LIVEnPERF, o está dañado.",
     unsaved: "Hay cambios sin enviar al FM-1. ¿Salir igual?", confirmRead: "Leer reemplaza los cambios que no has enviado. ¿Continuar?",
     tabSet: "Set y canciones", tabPedals: "Pedalera y play", tabGrooves: "Grooves", tabPatterns: "Patrones", tabAbout: "Ayuda",
     setlist: "Setlist", setEmpty: "El set está vacío. Agrega canciones desde la biblioteca.", library: "Biblioteca de canciones", slot: "Espacio",
-    add: "Agregar al set", remove: "Quitar del set", up: "Subir", down: "Bajar", newSong: "Canción nueva", duplicate: "Duplicar en…", erase: "Borrar",
+    add: "Agregar al set", remove: "Quitar del set", up: "Subir", down: "Bajar", newSong: "Canción nueva", duplicate: "Duplicar en...", erase: "Borrar",
     eraseQ: "¿Borrar la canción {name}? También sale del set.", empty: "(vacío)", pickSlot: "Elige un espacio vacío", noEmpty: "No quedan espacios vacíos.",
     song: "Canción", name: "Nombre", bpm: "BPM", key: "Tono", scale: "Escala", sig: "Compás", swing: "Swing",
     selectSong: "Elige una canción del setlist o de la biblioteca.", sounds: "Sonidos", soundsNote: "Los sonidos se hacen en el FM-1 (SOUNDS). Aquí puedes renombrarlos. Una canción nueva parte con los sonidos de la canción elegida; si no hay ninguna, usa lo que el FM-1 esté tocando hasta que la guardes ahí.",
     kind: ["vacío", "sinte", "batería"], parts: "Partes", addPart: "Agregar parte", delPart: "Borrar", part: "Parte",
     track: "Pista {n}", drums: "Batería", silent: "en silencio", own: "la del sonido", arp: "Arp", noFx: "Sin FX", link: "Link", fill: "Fill", colour: "Color", auto: "auto",
-    pedals: "Pedalera y canales MIDI", chPlay: "Canal PLAY (notas)", chPedal: "Canal PEDAL (este mapa)", chCtrl: "Canal CONTROL (el remoto)", chMulti: "MULTI: cada pista en su propio canal", same: "IGUAL que PLAY", sameCtrl: "IGUAL que CONTROL", chOnDevice: "Los canales MIDI se ajustan en el FM-1 (GLO > MIDI): el firmware de este FM-1 es anterior a la página de canales del editor.", off: "OFF", pcOn: "Program Change elige la canción", action: "Acción", code: "El pedal manda",
+    pedals: "Pedalera y canales MIDI", chPlay: "Canal PLAY (notas)", chPedal: "Canal PEDAL (este mapa)", chCtrl: "Canal CONTROL (el remoto)", chMulti: "MULTI: cada reproductor (3 sonidos + la batería) en su propio canal", same: "IGUAL que PLAY", sameCtrl: "IGUAL que CONTROL", chOnDevice: "Los canales MIDI se ajustan en el FM-1 (GLO > MIDI): el firmware de este FM-1 es anterior a la página de canales del editor.", off: "OFF", pcOn: "Program Change elige la canción", action: "Acción", code: "El pedal manda",
     play: "Play", quant: "QUANT (partes y canciones cambian en)", countIn: "COUNT IN", output: "Salida", stereo: "STEREO", mono: "MONO",
+    tipStar: "Márcalo con estrella (se guarda en este navegador).", tipStarOnly: "Mostrar solo los sonidos con estrella.", starsOnly: "Con estrella", viewCards: "Tarjetas", viewList: "Lista", tipCards: "Cambiar entre lista y tarjetas.",
+    playTitle: "Tocar", playDemoMute: "Demo: sin sonido", playKeys: "Teclado de piano", playOctDn: "Octava abajo", playOctUp: "Octava arriba", playVel: "Velocidad", playKeysHelp: "Teclas del ordenador: A-L (blancas), W-P (negras), Z / X octava.", playNoBridge: "Para oírlo hace falta el emulador abierto (o conectarlo antes).", playOpen: "Abrir emulador", playHere: "Sonar en esta página", playFramePower: "Pulsa Power on en el emulador pequeño de abajo y toca.",
+
     pedHelp: { "SONG-": "canción anterior", "SONG+": "canción siguiente", "PART-": "parte anterior", "PART+": "parte siguiente", TAP: "tap tempo", "PART#": "parte por valor (CC 0-7) o por nota (n..n+7)", "SND-": "sonido anterior", "SND+": "sonido siguiente", LATCH: "mantener las notas", MUTE: "silenciar todo", PUNCH: "efecto punch-in mientras se pisa", END: "terminar la canción en el compás", DROP: "sacar la batería mientras se pisa" },
     grooves: "Grooves propios", groovesNote: "8 grooves de hasta 16 pasos, 6 sonidos de batería cada uno. Clic en un paso: normal, fuerte, suave, nada.",
     groove: "Groove {n}", steps: "Pasos", div: "Paso", sound: "Sonido", clear: "Limpiar",
@@ -87,12 +93,12 @@ Object.assign(STR.en, {
   tabBackup: "Backup",
   emuRestarted: "The emulator started again (reloaded or reset): its memory may have changed. Read from it before you send.",
   rsPlaying: "The FM-1 is playing. Stop the music and restore again.", rsShow: "The FM-1 is in SHOW: nothing is saved there. Leave SHOW and restore again.",
-  mvSave: "Save as a file (to share)", mvOpen: "Or open a file from someone…", mvSaved: "Saved. Whoever opens it here (this page, Backup tab) can send it to their unit: their faders, pedals and remote stay.",
+  mvSave: "Save as a file (to share)", mvOpen: "Or open a file from someone...", mvSaved: "Saved. Whoever opens it here (this page, Backup tab) can send it to their unit: their faders, pedals and remote stay.",
   mvOpened: "{name} opened. Connect the unit and press Send.",
   rsNoSlot: "Not on this unit (it has fewer sample or USER slots): {list}.",
   mvTitle: "Move to another unit",
   mvText: "Set it up on one unit, play it on another (an {fm1} and an SMK-37 take the same songs and sounds). 1: take everything from this unit. 2: disconnect, connect the other unit (this page stays open). 3: send it there. Its settings, calibration and, unless you say so, its pedal map, MIDI remote map and faders stay as they are.",
-  mvTake: "1. Take everything from this FM-1", mvTaking: "Reading everything from the FM-1…",
+  mvTake: "1. Take everything from this FM-1", mvTaking: "Reading everything from the FM-1...",
   mvTaken: "Taken from the {from}. Now press Disconnect, connect the other unit and press Send.",
   mvHave: "From the {from}, {at}: {n} songs, the setlist, parts, grooves, pattern bank, sounds; samples: {smp}.",
   mvSamples: "Also the samples (USR slots)", mvMaps: "Also the {from}'s pedal map, MIDI remote map, channels and faders",
@@ -103,12 +109,12 @@ Object.assign(STR.en, {
   userOverQ: "{n} USER sounds (U{first}..U{last}) do not fit in this {to}: they will not be written, and songs or favorites that point at them will be silent.",
   userReused: "No empty place was free of songs: {list} had songs that still point at it, and now play this sound.",
   mvLost: "Not here: {list} (the {to} has no such slot, or it is shorter). Sounds that play them will be silent.",
-  mvSending: "Sending to the {to}…", mvOk: "Done: the {to} has it ({list}).", mvLostDone: "Not copied: {list}.",
+  mvSending: "Sending to the {to}...", mvOk: "Done: the {to} has it ({list}).", mvLostDone: "Not copied: {list}.",
   bkTitle: "Full backup of the FM-1",
   bkText: "Saves everything on the FM-1 in one file on this computer: songs, setlist, parts, grooves, pedals and the remote's map, your sound presets and favourites, the FM6 bank, the SYN kits, the samples USR1-USR3 and the settings.",
   bkBtn: "Back up to a file", bkNeedsDevice: "Connect the FM-1 (or the emulator) first.",
   bkDirty: "The editor has changes not sent yet. The backup holds what the FM-1 has now. Back up anyway? (Cancel, then Send, to include them.)",
-  bkReading: "Reading everything from the FM-1…", bkOk: "Backup saved: {n} memory blocks, {kb} KB.",
+  bkReading: "Reading everything from the FM-1...", bkOk: "Backup saved: {n} memory blocks, {kb} KB.",
   rsTitle: "Restore a backup to the FM-1",
   rsText: "Choose a backup file, tick what to restore and press Restore. What you tick replaces what the FM-1 has, empty slots included. The FM-1 checks every block before it keeps it. Stop the music and leave SHOW first.",
   rsChoose: "Choose a backup file", rsFile: "{name} · made {date} · {n} memory blocks", rsSetOnly: "This file has the set and the songs only (made with Save file).",
@@ -118,11 +124,11 @@ Object.assign(STR.en, {
   rsGlobalNote: "Leave the settings off when moving to another FM-1: the panel calibration belongs to each unit.",
   rsNone: "not in this file", rsEmpty: "empty", rsBtn: "Restore",
   rsConfirm: "Replace on the FM-1: {list}? This cannot be undone. If unsure, make a backup of the FM-1 first.",
-  rsDirty: "The editor's changes not sent will be lost.", rsRunning: "Restoring… keep the FM-1 connected and stopped.",
+  rsDirty: "The editor's changes not sent will be lost.", rsRunning: "Restoring... keep the FM-1 connected and stopped.",
   rsOk: "Restored: {list}.", rsSkipped: "Left as it was (this firmware does not have it): {list}.", rsFailed: "Refused by the FM-1 (left as it was): {list}.",
   rsSetSkipped: "The setlist was not written because a song bank was refused.",
-  fileSongsNewer: "This file's songs come from firmware 1.4.1 or later, and this unit has an older one: update the unit first, then open the file again.",
-  rsSettingsNewer: "The unit's settings were not written: they come from firmware 1.4.2 or later (the knobs SELECT and PRESETS swapped), and this unit has an older one. Update it, then restore again.", gSongsNotSongs: "the pattern bank (not the songs nor the setlist)", rsSongsNewerQ: "The songs and the setlist (with the pedals, MIDI channels and the remote's map) will not be written: they come from firmware 1.4.1 or later, and this unit has an older one.", rsSongsNewer: "The songs and the setlist were not written: they come from firmware 1.4.1 or later, and this unit has an older one. Update the unit, then restore again.",
+  fileSongsNewer: "This file's songs come from firmware {fw} or later, and this unit has an older one: update the unit first, then open the file again.",
+  rsSettingsNewer: "The unit's settings were not written: they come from firmware 1.4.2 or later (the knobs SELECT and PRESETS swapped), and this unit has an older one. Update it, then restore again.", gSongsNotSongs: "the pattern bank (not the songs nor the setlist)", rsSongsNewerQ: "The songs and the setlist (with the pedals, MIDI channels and the remote's map) will not be written: they come from firmware {fw} or later, and this unit has an older one.", rsBadSongs: "The songs and the setlist were not written: a song bank in the file has a length no firmware uses (the file is damaged or not from LIVEnPERF). The rest was restored.", rsSongsNewer: "The songs and the setlist were not written: they come from firmware {fw} or later, and this unit has an older one. Update the unit, then restore again.",
   rsStopped: "Restore stopped at {at}: {why} Restored before that: {done}.", rsNothing: "nothing",
   busyNow: "The music started or the FM-1 went into SHOW during the transfer. Stop it, leave SHOW and restore again.",
   fileFull: "This is a full backup: the editor opened its songs and set. To restore the sounds and samples too, use the Backup tab.",
@@ -132,12 +138,12 @@ Object.assign(STR.es, {
   tabBackup: "Respaldo",
   emuRestarted: "El emulador se reinició (recarga o RESET): su memoria pudo cambiar. Léelo antes de enviar.",
   rsPlaying: "El FM-1 está sonando. Detén la música y restaura de nuevo.", rsShow: "El FM-1 está en SHOW: ahí no se guarda nada. Sal de SHOW y restaura de nuevo.",
-  mvSave: "Guardar como archivo (para compartir)", mvOpen: "O abrir un archivo de alguien…", mvSaved: "Guardado. Quien lo abra aquí (esta página, pestaña Backup) puede enviarlo a su equipo: sus faders, pedalera y remoto se conservan.",
+  mvSave: "Guardar como archivo (para compartir)", mvOpen: "O abrir un archivo de alguien...", mvSaved: "Guardado. Quien lo abra aquí (esta página, pestaña Backup) puede enviarlo a su equipo: sus faders, pedalera y remoto se conservan.",
   mvOpened: "{name} abierto. Conecta el equipo y presiona Enviar.",
   rsNoSlot: "No están en este equipo (tiene menos espacios de sample o USER): {list}.",
   mvTitle: "Pasar a otro equipo",
   mvText: "Ármalo en un equipo y tócalo en otro (un {fm1} y un SMK-37 aceptan las mismas canciones y sonidos). 1: toma todo de este equipo. 2: desconéctalo y conecta el otro (esta página queda abierta). 3: envíalo ahí. Sus ajustes, calibración y, salvo que lo pidas, su mapa de pedalera, mapa del control remoto MIDI y faders no cambian.",
-  mvTake: "1. Tomar todo de este FM-1", mvTaking: "Leyendo todo del FM-1…",
+  mvTake: "1. Tomar todo de este FM-1", mvTaking: "Leyendo todo del FM-1...",
   mvTaken: "Tomado del {from}. Ahora presiona Desconectar, conecta el otro equipo y presiona Enviar.",
   mvHave: "Del {from}, {at}: {n} canciones, setlist, partes, grooves, banco de patrones, sonidos; samples: {smp}.",
   mvSamples: "También los samples (espacios USR)", mvMaps: "También el mapa de pedalera, mapa del remoto MIDI, canales y faders del {from}",
@@ -148,12 +154,12 @@ Object.assign(STR.es, {
   userOverQ: "{n} sonidos USER (U{first}..U{last}) no caben en este {to}: no se escribirán, y las canciones o favoritos que los usan quedarán en silencio.",
   userReused: "No quedó un lugar vacío sin canciones: {list} tenía canciones que aún lo usan, y ahora tocan este sonido.",
   mvLost: "No caben aquí: {list} (el {to} no tiene ese espacio, o es más corto). Los sonidos que los usan quedarán en silencio.",
-  mvSending: "Enviando al {to}…", mvOk: "Listo: el {to} ya lo tiene ({list}).", mvLostDone: "No se copiaron: {list}.",
+  mvSending: "Enviando al {to}...", mvOk: "Listo: el {to} ya lo tiene ({list}).", mvLostDone: "No se copiaron: {list}.",
   bkTitle: "Respaldo completo del FM-1",
   bkText: "Guarda todo lo del FM-1 en un archivo en este computador: canciones, setlist, partes, grooves, pedalera y mapa del remoto, tus presets de sonido y favoritos, el banco FM6, los kits SYN, los samples USR1-USR3 y los ajustes.",
   bkBtn: "Respaldar a un archivo", bkNeedsDevice: "Conecta primero el FM-1 (o el emulador).",
   bkDirty: "El editor tiene cambios sin enviar. El respaldo guarda lo que el FM-1 tiene ahora. ¿Respaldar igual? (Cancela y luego Enviar para incluirlos.)",
-  bkReading: "Leyendo todo del FM-1…", bkOk: "Respaldo guardado: {n} bloques de memoria, {kb} KB.",
+  bkReading: "Leyendo todo del FM-1...", bkOk: "Respaldo guardado: {n} bloques de memoria, {kb} KB.",
   rsTitle: "Restaurar un respaldo en el FM-1",
   rsText: "Elige un archivo de respaldo, marca lo que quieres restaurar y presiona Restaurar. Lo marcado reemplaza lo que tiene el FM-1, incluidos los espacios vacíos. El FM-1 revisa cada bloque antes de guardarlo. Detén la música y sal de SHOW antes.",
   rsChoose: "Elegir archivo de respaldo", rsFile: "{name} · hecho {date} · {n} bloques de memoria", rsSetOnly: "Este archivo tiene solo el set y las canciones (hecho con Guardar archivo).",
@@ -163,11 +169,11 @@ Object.assign(STR.es, {
   rsGlobalNote: "Deja los ajustes sin marcar al pasar a otro FM-1: la calibración del panel es de cada equipo.",
   rsNone: "no está en este archivo", rsEmpty: "vacío", rsBtn: "Restaurar",
   rsConfirm: "¿Reemplazar en el FM-1: {list}? No se puede deshacer. Si tienes dudas, respalda antes el FM-1.",
-  rsDirty: "Se perderán los cambios del editor que no enviaste.", rsRunning: "Restaurando… mantén el FM-1 conectado y detenido.",
+  rsDirty: "Se perderán los cambios del editor que no enviaste.", rsRunning: "Restaurando... mantén el FM-1 conectado y detenido.",
   rsOk: "Restaurado: {list}.", rsSkipped: "Quedó como estaba (este firmware no lo tiene): {list}.", rsFailed: "Rechazado por el FM-1 (quedó como estaba): {list}.",
   rsSetSkipped: "El setlist no se escribió porque se rechazó un banco de canciones.",
-  fileSongsNewer: "Las canciones de este archivo vienen del firmware 1.4.1 o posterior y este equipo tiene uno anterior: actualiza el equipo y vuelve a abrir el archivo.",
-  rsSettingsNewer: "Los ajustes del equipo no se escribieron: vienen del firmware 1.4.2 o posterior (perillas SELECT y PRESETS intercambiadas) y este equipo tiene uno anterior. Actualízalo y vuelve a restaurar.", gSongsNotSongs: "el banco de patrones (no las canciones ni el setlist)", rsSongsNewerQ: "Las canciones y el setlist (con pedalera, canales MIDI y mapa del remoto) no se escribirán: vienen del firmware 1.4.1 o posterior y este equipo tiene uno anterior.", rsSongsNewer: "Las canciones y el setlist no se escribieron: vienen del firmware 1.4.1 o posterior y este equipo tiene uno anterior. Actualiza el equipo y vuelve a restaurar.",
+  fileSongsNewer: "Las canciones de este archivo vienen del firmware {fw} o posterior y este equipo tiene uno anterior: actualiza el equipo y vuelve a abrir el archivo.",
+  rsSettingsNewer: "Los ajustes del equipo no se escribieron: vienen del firmware 1.4.2 o posterior (perillas SELECT y PRESETS intercambiadas) y este equipo tiene uno anterior. Actualízalo y vuelve a restaurar.", gSongsNotSongs: "el banco de patrones (no las canciones ni el setlist)", rsSongsNewerQ: "Las canciones y el setlist (con pedalera, canales MIDI y mapa del remoto) no se escribirán: vienen del firmware {fw} o posterior y este equipo tiene uno anterior.", rsBadSongs: "Las canciones y el setlist no se escribieron: un banco de canciones del archivo tiene un largo que ningún firmware usa (el archivo está dañado o no es de LIVEnPERF). Lo demás se restauró.", rsSongsNewer: "Las canciones y el setlist no se escribieron: vienen del firmware {fw} o posterior y este equipo tiene uno anterior. Actualiza el equipo y vuelve a restaurar.",
   rsStopped: "La restauración se detuvo en {at}: {why} Restaurado antes: {done}.", rsNothing: "nada",
   busyNow: "La música empezó o el FM-1 entró en SHOW durante la transferencia. Detenla, sal de SHOW y restaura de nuevo.",
   fileFull: "Este es un respaldo completo: el editor abrió sus canciones y su set. Para restaurar también sonidos y samples, usa la pestaña Respaldo.",
@@ -181,7 +187,7 @@ Object.assign(STR.en, {
   newSound: "New sound", newDrums: "Drum kit", editSound: "Edit", deleteSound: "Delete sound",
   deleteSoundQ: "Delete sound {n}? {uses}. A track that plays it goes silent (its place stays empty).",
   usedBy: "used by {list}", notPlayed: "no track plays it when the song loads", soundsNote11: "A song has up to 16 sounds (7 of its own and 9 by reference); there are no parts: the sounds are picked on the unit (SOUNDS). Edit a sound and you hear it on the unit while you change it; Done puts the unit back as it was. Send writes the song with its sounds.", notUsed: "not used by any part", noSounds: "This song has no sounds yet.", freeSlots: "{n} free sound slot(s).",
-  soundN: "Sound {n}", soundLive: "Playing on the FM-1, track {t}. Done puts that track back as it was. The FM-1 shows its red unsaved mark meanwhile: do not hold SAVE there, or this sound goes into the song loaded on it.", soundLoading: "Loading the sound on the FM-1…",
+  soundN: "Sound {n}", soundLive: "Playing on the FM-1, track {t}. Done puts that track back as it was. The FM-1 shows its red unsaved mark meanwhile: do not hold SAVE there, or this sound goes into the song loaded on it.", soundLoading: "Loading the sound on the FM-1...",
   engine: "Engine", preset: "Start from preset", playsOn: "Hear it on", revert: "Undo changes", done: "Done",
   soundShow: "The FM-1 is in SHOW: sounds are not edited there. Leave SHOW to edit sounds.",
   gEngine: "Engine", gEnv: "Envelope", gLfo: "LFO", gArp: "Arpeggiator", gVoice: "Voice", gSlicer: "Slicer", gFx: "Effects", gMix: "Level and pan", gKit: "Kit",
@@ -193,7 +199,7 @@ Object.assign(STR.es, {
   newSound: "Sonido nuevo", newDrums: "Kit de batería", editSound: "Editar", deleteSound: "Borrar sonido",
   deleteSoundQ: "¿Borrar el sonido {n}? {uses}. La pista que lo toque queda en silencio (su lugar queda vacío).",
   usedBy: "lo usa {list}", notPlayed: "ninguna pista lo toca al cargar la canción", soundsNote11: "Una canción tiene hasta 16 sonidos (7 propios y 9 por referencia); no hay partes: los sonidos se eligen en el equipo (SOUNDS). Al editar un sonido lo escuchas en el equipo mientras lo cambias; Listo lo deja como estaba. Enviar guarda la canción con sus sonidos.", notUsed: "ninguna parte lo usa", noSounds: "Esta canción todavía no tiene sonidos.", freeSlots: "{n} espacio(s) libre(s) para sonidos.",
-  soundN: "Sonido {n}", soundLive: "Sonando en el FM-1, pista {t}. Listo deja esa pista como estaba. Mientras tanto el FM-1 muestra su marca roja de sin guardar: no mantengas SAVE ahí, o este sonido quedará en la canción cargada en el equipo.", soundLoading: "Cargando el sonido en el FM-1…",
+  soundN: "Sonido {n}", soundLive: "Sonando en el FM-1, pista {t}. Listo deja esa pista como estaba. Mientras tanto el FM-1 muestra su marca roja de sin guardar: no mantengas SAVE ahí, o este sonido quedará en la canción cargada en el equipo.", soundLoading: "Cargando el sonido en el FM-1...",
   engine: "Motor", preset: "Partir de preset", playsOn: "Escucharlo en", revert: "Deshacer cambios", done: "Listo",
   soundShow: "El FM-1 está en SHOW: ahí no se editan sonidos. Sal de SHOW para editarlos.",
   gEngine: "Motor", gEnv: "Envolvente", gLfo: "LFO", gArp: "Arpegiador", gVoice: "Voz", gSlicer: "Slicer", gFx: "Efectos", gMix: "Nivel y paneo", gKit: "Kit",
@@ -223,7 +229,7 @@ Object.assign(STR.en, {
   patEmptyIt: "Clear", patSum: "{n} events · {s} steps", patNoBank: "Patterns need a unit with firmware 0.9 or later, read with Read: connect it and read first.",
   patRefSound: "Sounds 8-16 of a song play their preset's or USER sound's arpeggiator; a pattern goes on sounds 1-7.",
   patWhich: "Pattern", patNone: "— none —", patEmptySlot: "empty", patNew: "New pattern", patCopyMine: "A copy for this sound",
-  patCopyTip: "Other sounds play this pattern too: make a copy that only this sound plays.", patAll: "All patterns…",
+  patCopyTip: "Other sounds play this pattern too: make a copy that only this sound plays.", patAll: "All patterns...",
   patShared2: "{c} other sound(s) play {p} too: a change here changes it for them as well.",
   patNoneNote: "This sound plays no pattern. Pick one of the unit's patterns, or New pattern.",
   patsTitle: "Patterns (P01-{p})", patsNote: "The unit's arpeggiator patterns: up to {n} events and 128 steps each. A song's sound plays one when its arpeggiator MODE is PAT (pick it in the sound). Changes go to the unit with Send.",
@@ -263,7 +269,7 @@ Object.assign(STR.es, {
   patEmptyIt: "Vaciar", patSum: "{n} eventos · {s} pasos", patNoBank: "Los patrones necesitan un equipo con firmware 0.9 o superior, leído con Leer: conéctalo y lee primero.",
   patRefSound: "Los sonidos 8-16 de una canción tocan el arpegiador de su preset o sonido USER; un patrón va en los sonidos 1-7.",
   patWhich: "Patrón", patNone: "— ninguno —", patEmptySlot: "vacío", patNew: "Patrón nuevo", patCopyMine: "Una copia para este sonido",
-  patCopyTip: "Otros sonidos tocan este patrón: haz una copia que toque solo este sonido.", patAll: "Todos los patrones…",
+  patCopyTip: "Otros sonidos tocan este patrón: haz una copia que toque solo este sonido.", patAll: "Todos los patrones...",
   patShared2: "{c} sonido(s) más tocan {p}: un cambio aquí también les cambia a ellos.",
   patNoneNote: "Este sonido no toca ningún patrón. Elige uno de los patrones del equipo, o Patrón nuevo.",
   patsTitle: "Patrones (P01-{p})", patsNote: "Los patrones del arpegiador del equipo: hasta {n} eventos y 128 pasos cada uno. Un sonido de canción toca uno cuando el MODE de su arpegiador es PAT (se elige en el sonido). Los cambios van al equipo con Enviar.",
@@ -283,14 +289,14 @@ Object.assign(STR.es, {
 
 // the SMK-37's faders (setlist object V5)
 Object.assign(STR.en, {
-  fadTitle: "Faders (SMK-37)", fadNote: "The 4 faders, in 2 banks (FADER BANK switches them): what each position moves, for every song. A fader does nothing after a song, part or bank change until it crosses its value (pickup).",
-  fadPos: "Fader", fadDest: "Moves", fadTrack: "Track", fadArg: "Number", fadFactory: "factory", fadReset: "Factory",
-  fadParam: "Sound parameter", fadCc: "MIDI CC", fadSel: "Selected", fadDrums: "Drums",
+  fadTitle: "Faders (SMK-37)", fadNote: "The 4 faders, in 2 banks (FADER BANK switches them): what each position moves, for every song. A fader does nothing after a song, sound or bank change until it crosses its value (pickup).",
+  fadPos: "Fader", fadDest: "Moves", fadTrack: "Applies to", fadArg: "Number", fadFactory: "factory", fadReset: "Factory",
+  fadParam: "Sound parameter", fadCc: "MIDI CC", fadSel: "Chosen sound", fadDrums: "Drums",
 });
 Object.assign(STR.es, {
-  fadTitle: "Faders (SMK-37)", fadNote: "Los 4 faders, en 2 bancos (FADER BANK los cambia): qué mueve cada posición, para todas las canciones. Tras cambiar de canción, parte o banco, un fader no actúa hasta cruzar su valor (pickup).",
-  fadPos: "Fader", fadDest: "Mueve", fadTrack: "Pista", fadArg: "Número", fadFactory: "fábrica", fadReset: "Fábrica",
-  fadParam: "Parámetro del sonido", fadCc: "MIDI CC", fadSel: "Seleccionada", fadDrums: "Batería",
+  fadTitle: "Faders (SMK-37)", fadNote: "Los 4 faders, en 2 bancos (FADER BANK los cambia): qué mueve cada posición, para todas las canciones. Tras cambiar de canción, sonido o banco, un fader no actúa hasta cruzar su valor (pickup).",
+  fadPos: "Fader", fadDest: "Mueve", fadTrack: "Aplica a", fadArg: "Número", fadFactory: "fábrica", fadReset: "Fábrica",
+  fadParam: "Parámetro del sonido", fadCc: "MIDI CC", fadSel: "Sonido elegido", fadDrums: "Batería",
 });
 
 // the sound's AFTERTOUCH (P_AT, 0.6): the SMK-37's pad pressure
@@ -299,7 +305,7 @@ Object.assign(STR.es, { gAt: "Presión de los pads (aftertouch)", atSens: "Sensi
 
 // sounds to share (.lnpsound) and the unit's USER presets
 Object.assign(STR.en, {
-  tabUsers: "User sounds", usersTitle: "User sounds", usersTitleN: "User sounds (USER 1-{n})", usersLoading: "Reading the user sounds…",
+  tabUsers: "User sounds", usersTitle: "User sounds", usersTitleN: "User sounds (USER 1-{n})", usersLoading: "Reading the user sounds...",
   usersNote: "The sounds saved on the unit as USER (SAVE > USER). Export one or several to share them as a .lnpsound file; Import puts a file's sounds in free USER slots.",
   usersNeedsDevice: "Connect the FM-1 or the emulator to see its user sounds.", usersNone: "No user sounds yet.", usersFree: "{n} free USER slot(s).",
   exportSound: "Export", exportSoundT: "Save this sound as a .lnpsound file, to share it", exportSel: "Export selected ({n})",
@@ -322,7 +328,7 @@ Object.assign(STR.en, {
   badSound: "This file is not a LIVEnPERF sound.", soundNewer: "This sound file is from a newer editor: reload the page to update it.",
 });
 Object.assign(STR.es, {
-  tabUsers: "Sonidos USER", usersTitle: "Sonidos de usuario", usersTitleN: "Sonidos de usuario (USER 1-{n})", usersLoading: "Leyendo los sonidos de usuario…",
+  tabUsers: "Sonidos USER", usersTitle: "Sonidos de usuario", usersTitleN: "Sonidos de usuario (USER 1-{n})", usersLoading: "Leyendo los sonidos de usuario...",
   usersNote: "Los sonidos guardados en el equipo como USER (SAVE > USER). Exporta uno o varios para compartirlos como archivo .lnpsound; Importar pone los sonidos de un archivo en espacios USER libres.",
   usersNeedsDevice: "Conecta el FM-1 o el emulador para ver sus sonidos de usuario.", usersNone: "Todavía no hay sonidos de usuario.", usersFree: "{n} espacio(s) USER libre(s).",
   exportSound: "Exportar", exportSoundT: "Guardar este sonido como archivo .lnpsound, para compartirlo", exportSel: "Exportar selección ({n})",
@@ -355,7 +361,7 @@ Object.assign(STR.en, {
   attachFm6Q: "The sound brings its FM6 voice {name} (it was {from}). Which bank slot (B1-B27) does it go to?\n{list}\n\nSlot number (cancel: leave it out):",
   attachReplace: "{slot} is used. Replace it with {name}?", attachPlaced: "{name} placed in {to}.",
   exTitle: "Example samples", exNote: "The recordings that used to come inside the firmware (piano, bass, vibes...). The factory sounds that use them find them by name in any USR slot. Only empty slots are used: to replace one of your samples, delete it above first.",
-  exLoading: "Reading the list of example samples…", exNone: "No example samples for this version yet.", exThere: "on USR{k}", exNoSlot: "no free slot it fits",
+  exLoading: "Reading the list of example samples...", exNone: "No example samples for this version yet.", exThere: "on USR{k}", exNoSlot: "no free slot it fits",
   exInstall: "Install selected ({n})", exFree: "Delete a sample above to make room.", exQ: "Write these example samples: {list}?", exOk: "Example samples installed: {n}.", exBadFile: "{name} could not be downloaded whole ({why}); nothing was written for it. Try again later.",
   exCheck: "Written, but the unit does not show: {list}. Press Read again; if it stays, install them again.", tipExPick: "Install this example sample in a free USR slot.",
   tipExInstall: "Write the ticked example samples into the free USR slots shown (never over one of your samples).",
@@ -391,7 +397,7 @@ Object.assign(STR.es, {
   attachFm6Q: "El sonido trae su voz FM6 {name} (era {from}). ¿En qué espacio del banco (B1-B27) va?\n{list}\n\nNúmero de espacio (cancelar: omitirlo):",
   attachReplace: "{slot} está ocupado. ¿Reemplazarlo por {name}?", attachPlaced: "{name} quedó en {to}.",
   exTitle: "Samples de ejemplo", exNote: "Las grabaciones que antes venían dentro del firmware (piano, bajo, vibráfono...). Los sonidos de fábrica que las usan las encuentran por nombre en cualquier espacio USR. Solo se usan espacios vacíos: para reemplazar uno de tus samples, bórralo antes arriba.",
-  exLoading: "Leyendo la lista de samples de ejemplo…", exNone: "Todavía no hay samples de ejemplo para esta versión.", exThere: "en USR{k}", exNoSlot: "no hay espacio libre donde quepa",
+  exLoading: "Leyendo la lista de samples de ejemplo...", exNone: "Todavía no hay samples de ejemplo para esta versión.", exThere: "en USR{k}", exNoSlot: "no hay espacio libre donde quepa",
   exInstall: "Instalar los elegidos ({n})", exFree: "Borra un sample arriba para hacer espacio.", exQ: "¿Escribir estos samples de ejemplo: {list}?", exOk: "Samples de ejemplo instalados: {n}.", exBadFile: "{name} no se pudo descargar completo ({why}); no se escribió nada para él. Inténtalo más tarde.",
   exCheck: "Se escribieron, pero el equipo no muestra: {list}. Aprieta Leer de nuevo; si sigue igual, instálalos otra vez.", tipExPick: "Instalar este sample de ejemplo en un espacio USR libre.",
   tipExInstall: "Escribe los samples de ejemplo marcados en los espacios USR libres indicados (nunca sobre uno de tus samples).",
@@ -446,11 +452,11 @@ Object.assign(STR.en, {
   tipEditSound: "Open this sound on the unit to change its settings while you hear it.",
   tipNewSound: "Add a synth sound to this song.", tipNewDrums: "Add a drum kit to this song.",
   tipRevert: "Put the sound back as it was when you opened it.", tipDone: "Keep your changes in the song and give the unit's track back as it was.",
-  tipAddPart: "Add a part (verse, chorus…): which sounds play while you are in it.",
+  tipAddPart: "Add a part (verse, chorus...): which sounds play while you are in it.",
   tipFadReset: "Back to the factory assignment.", tipClearGroove: "Empty this groove.", tipClearPat: "Empty this pattern.",
   tipReloadUsers: "Read the list again from the unit.", tipExportSel: "Save the selected sounds in one .lnpsound file, to share or keep them.",
   tipImportUser: "Put the sounds of a .lnpsound file in free USER slots of the unit.", tipImportSong: "Add the sounds of a .lnpsound file to this song.",
-  tipSmpUpload: "Send an audio file (WAV, AIFF…) to this sample slot. It is converted to the unit's format.",
+  tipSmpUpload: "Send an audio file (WAV, AIFF...) to this sample slot. It is converted to the unit's format.",
   tipSyx: "Download this voice as a DX7 .syx file.", tipFm6Import: "Add DX7 voices (.syx) to the unit's FM6 bank.",
   tipFm6Export: "Download the whole FM6 bank as a DX7 .syx file.",
   tipBk: "Read everything from the unit (songs, setlist, sounds, samples, settings) into one file on this computer. Keep it: it brings the unit back as it is now.",
@@ -462,9 +468,9 @@ Object.assign(STR.en, {
   tipMvSave: "Save what you took in a file, to send it to someone or to move it later.", tipMvDiscard: "Forget what you took.",
 });
 Object.assign(STR.es, {
-  saveFile: "Guardar set en archivo", openFile: "Abrir archivo de set",
-  rsSetOnly: "Este archivo tiene solo el set y las canciones (hecho con Guardar set en archivo).",
-  headHelp: "Leer / Enviar: traer aquí las canciones y el setlist del equipo, y escribir tus cambios en él. Guardar / Abrir archivo de set: guardar las canciones y el setlist en un archivo en este computador (no es un respaldo completo: ese está en la pestaña Respaldo).",
+  saveFile: "Guardar archivo", openFile: "Abrir archivo",
+  rsSetOnly: "Este archivo tiene solo el set y las canciones (hecho con Guardar archivo).",
+  headHelp: "Leer / Enviar: traer aquí las canciones y el setlist del equipo, y escribir tus cambios en él. Guardar / Abrir archivo: guardar las canciones y el setlist en un archivo en este computador (no es un respaldo completo: ese está en la pestaña Respaldo).",
   tipConnect: "Conecta el equipo por USB (Chrome o Edge) y luego aprieta Leer para ver aquí sus canciones y su setlist.",
   tipEmu: "Abre el emulador de LIVEnPERF en otra pestaña y se conecta a él: prueba el editor sin equipo.",
   tipDemo: "Carga canciones de ejemplo sin equipo, solo para mirar. No se envía nada.",
@@ -472,7 +478,7 @@ Object.assign(STR.es, {
   tipRead: "Trae al editor las canciones, partes y setlist del equipo. Los cambios aún no enviados se reemplazan.",
   tipSend: "Escribe tus cambios (canciones, partes, setlist, pedalera) en el equipo. Solo se envía lo que cambió.",
   tipSave: "Guarda las canciones, partes y setlist que ves aquí en un archivo .json en este computador, para seguir después o compartirlos. No lleva sonidos, samples ni ajustes: para todo, usa Respaldo.",
-  tipOpen: "Abre en el editor un archivo de set (.json) hecho con Guardar set en archivo, o un respaldo. Nada llega al equipo hasta que aprietes Enviar.",
+  tipOpen: "Abre en el editor un archivo de set (.json) hecho con Guardar archivo, o un respaldo. Nada llega al equipo hasta que aprietes Enviar.",
   tipLang: "Cambiar a español / switch to English",
   tipTabSet: "Tus canciones, el orden en que las tocas (setlist) y los sonidos y partes de cada una.",
   tipTabPedals: "Qué hace cada pedal y cada control MIDI, y los canales MIDI.",
@@ -487,11 +493,11 @@ Object.assign(STR.es, {
   tipEditSound: "Abre este sonido en el equipo para cambiar sus ajustes mientras lo escuchas.",
   tipNewSound: "Agrega un sonido de sintetizador a esta canción.", tipNewDrums: "Agrega una batería a esta canción.",
   tipRevert: "Deja el sonido como estaba al abrirlo.", tipDone: "Guarda tus cambios en la canción y devuelve la pista del equipo como estaba.",
-  tipAddPart: "Agrega una parte (estrofa, coro…): qué sonidos suenan mientras estás en ella.",
+  tipAddPart: "Agrega una parte (estrofa, coro...): qué sonidos suenan mientras estás en ella.",
   tipFadReset: "Vuelve a la asignación de fábrica.", tipClearGroove: "Vacía este groove.", tipClearPat: "Vacía este patrón.",
   tipReloadUsers: "Lee de nuevo la lista desde el equipo.", tipExportSel: "Guarda los sonidos elegidos en un archivo .lnpsound, para compartirlos o guardarlos.",
   tipImportUser: "Pone los sonidos de un archivo .lnpsound en espacios USER libres del equipo.", tipImportSong: "Agrega a esta canción los sonidos de un archivo .lnpsound.",
-  tipSmpUpload: "Envía un archivo de audio (WAV, AIFF…) a este espacio de sample. Se convierte al formato del equipo.",
+  tipSmpUpload: "Envía un archivo de audio (WAV, AIFF...) a este espacio de sample. Se convierte al formato del equipo.",
   tipSyx: "Descarga esta voz como archivo .syx de DX7.", tipFm6Import: "Agrega voces de DX7 (.syx) al banco FM6 del equipo.",
   tipFm6Export: "Descarga todo el banco FM6 como archivo .syx de DX7.",
   tipBk: "Lee todo el equipo (canciones, setlist, sonidos, samples, ajustes) a un archivo en este computador. Guárdalo: deja el equipo como está ahora.",
@@ -516,7 +522,7 @@ Object.assign(STR.en, {
   cmNameFirst: "Pick your name above first.", cmSignInToShare: "Sign in (above) to share a sound.",
   cmHow1: "Sign in with Google (once on this computer). Only the name you pick is shown, never your e-mail.",
   cmHow2: "Pick the sound here (from your songs or USER), or press Share next to it in a song or in Library. A .lnpsound file works too.",
-  cmFrom: "Pick a sound to share…", tipCmFrom: "The sounds of the songs and USER sounds read from the unit (or the emulator).",
+  cmFrom: "Pick a sound to share...", tipCmFrom: "The sounds of the songs and USER sounds read from the unit (or the emulator).",
   cmHow3: "Check the name, add a note if you like, and press Share with the community.",
   cmSignInShare: "Sign in with Google to share it", cmShareThis: "Share \"{name}\"", cmSoundName: "Name in the community",
   cmFromFile: "file", cmFromWhere: "From {from}", cmOther: "or pick another sound",
@@ -524,14 +530,14 @@ Object.assign(STR.en, {
   cmNameEg: "e.g. Ana Keys", cmNoSoundName: "Give the sound a name.",
   cmShareTitle: "Share a sound", cmShareNote: "Press Share next to a sound in a song or in Library (USER), or pick a .lnpsound file. One sound at a time; up to 10 a day.",
   cmPickFile: "Pick a .lnpsound file", tipCmPick: "A sound saved with Export: share it as it is.", cmOrShare: "Tip: make or edit the sound first (in a song, with the unit or the emulator connected), then share it here.",
-  cmNotes: "Notes (optional, up to {n} characters): how to play it, which song, what it uses…",
+  cmNotes: "Notes (optional, up to {n} characters): how to play it, which song, what it uses...",
   cmLicence: "Shared sounds are under CC BY 4.0: anyone may use them, naming you. They are public; you can delete yours at any time.",
   cmShareBtn: "Share with the community", tipCmShare: "Publish this sound with your name, its engine and the notes.",
   cmShared: "Shared. It is in the list below.", cmOneSound: "That file has several sounds: share them one at a time.",
   cmTooBig: "This sound is too big to share ({kb} KB; its sample makes it big): try a shorter sample.",
-  cmListTitle: "Sounds", tipCmReload: "Read the list again.", cmSearch: "Search name, engine, notes…", cmAllEngines: "All engines",
-  cmMine: "Only mine", cmHiddenOnly: "Hidden only", cmBy: "by {name}", cmHidden: "hidden", cmLoading: "Reading the community's sounds…",
-  cmEmpty: "No sounds here yet.", cmMore: "More…", cmFailed: "The community did not answer: {why}", cmOffline: "Could not reach the community. Check your connection and press Read again.",
+  cmListTitle: "Sounds", tipCmReload: "Read the list again.", cmSearch: "Search name, engine, notes...", cmAllEngines: "All engines",
+  cmMine: "Only mine", cmHiddenOnly: "Hidden only", cmBy: "by {name}", cmHidden: "hidden", cmLoading: "Reading the community's sounds...",
+  cmEmpty: "No sounds here yet.", cmMore: "More...", cmFailed: "The community did not answer: {why}", cmOffline: "Could not reach the community. Check your connection and press Read again.",
   cmRefused: "Not allowed: signed out, blocked, or 10 sounds shared today already.",
   tipCmUser: "Save this sound in a free USER slot of the unit connected.", tipCmDownload: "Download the sound's file (.lnpsound) to keep or edit.",
   cmReport: "Report", tipCmReport: "Tell the admins this sound is spam or offensive. Three reports hide it until they look.",
@@ -552,7 +558,7 @@ Object.assign(STR.es, {
   cmNameFirst: "Primero elige tu nombre (arriba).", cmSignInToShare: "Inicia sesión (arriba) para compartir un sonido.",
   cmHow1: "Inicia sesión con Google (una vez en este computador). Solo se muestra el nombre que elijas, nunca tu correo.",
   cmHow2: "Elige el sonido aquí (de tus canciones o USER), o aprieta Compartir junto a él en una canción o en Biblioteca. También sirve un archivo .lnpsound.",
-  cmFrom: "Elige un sonido para compartir…", tipCmFrom: "Los sonidos de las canciones y los USER leídos del equipo (o del emulador).",
+  cmFrom: "Elige un sonido para compartir...", tipCmFrom: "Los sonidos de las canciones y los USER leídos del equipo (o del emulador).",
   cmHow3: "Revisa el nombre, agrega una nota si quieres y aprieta Compartir con la comunidad.",
   cmSignInShare: "Inicia sesión con Google para compartirlo", cmShareThis: "Compartir \"{name}\"", cmSoundName: "Nombre en la comunidad",
   cmFromFile: "archivo", cmFromWhere: "De {from}", cmOther: "o elige otro sonido",
@@ -560,14 +566,14 @@ Object.assign(STR.es, {
   cmNameEg: "ej. Ana Teclados", cmNoSoundName: "Ponle un nombre al sonido.",
   cmShareTitle: "Compartir un sonido", cmShareNote: "Aprieta Compartir junto a un sonido de una canción o de Biblioteca (USER), o elige un archivo .lnpsound. Un sonido a la vez; hasta 10 al día.",
   cmPickFile: "Elegir archivo .lnpsound", tipCmPick: "Un sonido guardado con Exportar: se comparte tal cual.", cmOrShare: "Consejo: primero crea o edita el sonido (en una canción, con el equipo o el emulador conectado) y luego compártelo aquí.",
-  cmNotes: "Notas (opcional, hasta {n} caracteres): cómo tocarlo, en qué canción, qué usa…",
+  cmNotes: "Notas (opcional, hasta {n} caracteres): cómo tocarlo, en qué canción, qué usa...",
   cmLicence: "Los sonidos compartidos quedan bajo CC BY 4.0: cualquiera puede usarlos nombrándote. Son públicos; puedes borrar los tuyos cuando quieras.",
   cmShareBtn: "Compartir con la comunidad", tipCmShare: "Publica este sonido con tu nombre, su motor y las notas.",
   cmShared: "Compartido. Está en la lista de abajo.", cmOneSound: "Ese archivo trae varios sonidos: compártelos de a uno.",
   cmTooBig: "Este sonido es demasiado grande para compartir ({kb} KB; su sample lo agranda): prueba con un sample más corto.",
-  cmListTitle: "Sonidos", tipCmReload: "Lee la lista de nuevo.", cmSearch: "Buscar nombre, motor, notas…", cmAllEngines: "Todos los motores",
-  cmMine: "Solo los míos", cmHiddenOnly: "Solo ocultos", cmBy: "de {name}", cmHidden: "oculto", cmLoading: "Leyendo los sonidos de la comunidad…",
-  cmEmpty: "Todavía no hay sonidos aquí.", cmMore: "Más…", cmFailed: "La comunidad no respondió: {why}", cmOffline: "No se pudo llegar a la comunidad. Revisa tu conexión y aprieta Leer de nuevo.",
+  cmListTitle: "Sonidos", tipCmReload: "Lee la lista de nuevo.", cmSearch: "Buscar nombre, motor, notas...", cmAllEngines: "Todos los motores",
+  cmMine: "Solo los míos", cmHiddenOnly: "Solo ocultos", cmBy: "de {name}", cmHidden: "oculto", cmLoading: "Leyendo los sonidos de la comunidad...",
+  cmEmpty: "Todavía no hay sonidos aquí.", cmMore: "Más...", cmFailed: "La comunidad no respondió: {why}", cmOffline: "No se pudo llegar a la comunidad. Revisa tu conexión y aprieta Leer de nuevo.",
   cmRefused: "No permitido: sin sesión, bloqueado, o ya compartiste 10 sonidos hoy.",
   tipCmUser: "Guarda este sonido en un espacio USER libre del equipo conectado.", tipCmDownload: "Descarga el archivo del sonido (.lnpsound) para guardarlo o editarlo.",
   cmReport: "Reportar", tipCmReport: "Avisa a los administradores que este sonido es spam u ofensivo. Con tres reportes se oculta hasta que lo revisen.",
@@ -577,20 +583,20 @@ Object.assign(STR.es, {
   tipCmDelete: "Borra este sonido de la comunidad.", cmDeleteQ: "¿Borrar \"{name}\" de la comunidad?", cmDeleted: "Borrado.",
 });
 Object.assign(STR.en, {
-  soundsNote16: "A song has 16 sounds. 1-7: Edit sets the song's own level, pan and pattern; the sound itself (its preset or USER sound) is edited in the Sounds tab. 8-16 play a factory preset or a USER sound as it is. Hear plays one on the unit without sending anything. To change one, open Sounds… and drag a sound onto its place (Choose… fills an empty one); drag a place onto another to move it. Send writes the song with its sounds.",
-  chooseSnd: "Choose…", changeSnd: "Replace…", tipChooseSnd: "Pick another preset or USER sound for this place", ownSnd: "own sound", refSnd: "preset or USER, as it is",
+  soundsNote16: "A song has 16 sounds. 1-7: Edit sets the song's own level, pan and pattern; the sound itself (its preset or USER sound) is edited in the Sounds tab. 8-16 play a factory preset or a USER sound as it is. Hear plays one on the unit without sending anything. To change one, open Sounds... and drag a sound onto its place (Choose... fills an empty one); drag a place onto another to move it. Send writes the song with its sounds.",
+  chooseSnd: "Choose...", changeSnd: "Replace...", tipChooseSnd: "Pick another preset or USER sound for this place", ownSnd: "own sound", refSnd: "preset or USER, as it is",
   srcPreset: "preset", allEngines: "All engines", searchSnd: "Search by name", takeSnd: "Use", pickFor: "Sound {n}", close: "Close",
   pickOwnNote: "A preset opens on the unit as this sound, so you hear it: press Done to keep it. A USER sound is taken at once.",
   pickRefNote: "The song plays this preset or USER sound as it is on the unit: a later change to that USER sound is heard here too.",
-  loadingNames: "Reading the names from the unit…", noMatch: "No sound matches.", closeSoundFirst: "Press Done on the open sound first.",
+  loadingNames: "Reading the names from the unit...", noMatch: "No sound matches.", closeSoundFirst: "Press Done on the open sound first.",
 });
 Object.assign(STR.es, {
-  soundsNote16: "Una canción tiene 16 sonidos. Los 1-7: Editar ajusta el nivel, el paneo y el patrón propios de la canción; el sonido mismo (su preset o sonido USER) se edita en la pestaña Sonidos. Los 8-16 tocan un preset de fábrica o un sonido USER tal como está. Escuchar lo toca en el equipo sin enviar nada. Para cambiar uno, abre Sonidos… y arrastra un sonido a su lugar (Elegir… llena uno vacío); arrastra un lugar sobre otro para moverlo. Enviar guarda la canción con sus sonidos.",
-  chooseSnd: "Elegir…", changeSnd: "Reemplazar…", tipChooseSnd: "Elegir otro preset o sonido USER para este lugar", ownSnd: "sonido propio", refSnd: "preset o USER, tal cual",
+  soundsNote16: "Una canción tiene 16 sonidos. Los 1-7: Editar ajusta el nivel, el paneo y el patrón propios de la canción; el sonido mismo (su preset o sonido USER) se edita en la pestaña Sonidos. Los 8-16 tocan un preset de fábrica o un sonido USER tal como está. Escuchar lo toca en el equipo sin enviar nada. Para cambiar uno, abre Sonidos... y arrastra un sonido a su lugar (Elegir... llena uno vacío); arrastra un lugar sobre otro para moverlo. Enviar guarda la canción con sus sonidos.",
+  chooseSnd: "Elegir...", changeSnd: "Reemplazar...", tipChooseSnd: "Elegir otro preset o sonido USER para este lugar", ownSnd: "sonido propio", refSnd: "preset o USER, tal cual",
   srcPreset: "preset", allEngines: "Todos los motores", searchSnd: "Buscar por nombre", takeSnd: "Usar", pickFor: "Sonido {n}", close: "Cerrar",
   pickOwnNote: "Un preset se abre en el equipo como este sonido, para que lo escuches: presiona Listo para quedártelo. Un sonido USER se toma al tiro.",
   pickRefNote: "La canción toca este preset o sonido USER tal como está en el equipo: si después cambias ese sonido USER, aquí también se escucha el cambio.",
-  loadingNames: "Leyendo los nombres desde el equipo…", noMatch: "Ningún sonido coincide.", closeSoundFirst: "Primero presiona Listo en el sonido abierto.",
+  loadingNames: "Leyendo los nombres desde el equipo...", noMatch: "Ningún sonido coincide.", closeSoundFirst: "Primero presiona Listo en el sonido abierto.",
 });
 Object.assign(STR.en, { fm6PlayedBy: "played by {list}", fm6NoUse: "no sound plays it yet", fm6Voice: "voice {v}" });
 Object.assign(STR.es, { fm6PlayedBy: "la tocan {list}", fm6NoUse: "ningún sonido la toca todavía", fm6Voice: "voz {v}" });
@@ -611,21 +617,21 @@ Object.assign(STR.es, {
   fxIsSource: "Estas voces todavía no están en el equipo: marca las que quieras y escríbelas. Cada una va a un lugar B del banco y recibe un sonido USER que la toca.",
 });
 Object.assign(STR.en, {
-  copySnd: "Copy to songs…", tipCopySnd: "Use these sounds in other songs: pick the places and the songs", copyTitle: "Copy the sounds of {name}",
+  copySnd: "Copy to songs...", tipCopySnd: "Use these sounds in other songs: pick the places and the songs", copyTitle: "Copy the sounds of {name}",
   copyPlaces: "Places to copy:", copySongs: "Into these songs:", tickAll: "All", untickAll: "None",
   copyReplace: "Replace (an empty place empties it there too)", copyEmpty: "Only where the song has that place empty", copyTracks: "Also which sound each track plays when the song loads",
   copyGo: "Copy into {n} song(s)", copyOk: "Copied into {n} song(s). Send writes them to the unit.", copySkip: "Left as they were: {list}.",
 });
 Object.assign(STR.es, {
-  copySnd: "Copiar a canciones…", tipCopySnd: "Usar estos sonidos en otras canciones: elige los lugares y las canciones", copyTitle: "Copiar los sonidos de {name}",
+  copySnd: "Copiar a canciones...", tipCopySnd: "Usar estos sonidos en otras canciones: elige los lugares y las canciones", copyTitle: "Copiar los sonidos de {name}",
   copyPlaces: "Lugares a copiar:", copySongs: "En estas canciones:", tickAll: "Todos", untickAll: "Ninguno",
   copyReplace: "Reemplazar (un lugar vacío también se vacía allá)", copyEmpty: "Solo donde la canción tiene ese lugar vacío", copyTracks: "También qué sonido toca cada pista al cargar la canción",
   copyGo: "Copiar en {n} canción(es)", copyOk: "Copiado en {n} canción(es). Enviar los escribe en el equipo.", copySkip: "Quedaron como estaban: {list}.",
 });
 Object.assign(STR.en, { srcCat: "CATALOG", srcCatT: "Only in the editor: not on the unit until you write it there", srcDev: "ON THE UNIT", srcDevT: "What is on the unit (as read; Send writes your changes)" });
 Object.assign(STR.es, { srcCat: "CATÁLOGO", srcCatT: "Solo en el editor: no está en el equipo hasta que lo escribas ahí", srcDev: "EN EL EQUIPO", srcDevT: "Lo que está en el equipo (tal como se leyó; Enviar escribe tus cambios)" });
-Object.assign(STR.en, { junoGet: "Get the file: open this link and save the page (Save as… / Ctrl+S, Cmd+S on a Mac), then open it here with the button:", junoGitHub: "see it on GitHub (Download raw file)" });
-Object.assign(STR.es, { junoGet: "Para bajar el archivo: abre este enlace y guarda la página (Guardar como… / Ctrl+S, Cmd+S en Mac); después ábrelo aquí con el botón:", junoGitHub: "verlo en GitHub (Download raw file)" });
+Object.assign(STR.en, { junoGet: "Get the file: open this link and save the page (Save as... / Ctrl+S, Cmd+S on a Mac), then open it here with the button:", junoGitHub: "see it on GitHub (Download raw file)" });
+Object.assign(STR.es, { junoGet: "Para bajar el archivo: abre este enlace y guarda la página (Guardar como... / Ctrl+S, Cmd+S en Mac); después ábrelo aquí con el botón:", junoGitHub: "verlo en GitHub (Download raw file)" });
 Object.assign(STR.en, {
   junoPickNote: "Hear a patch first (it plays on the chosen track as the USER sound would), then tick the ones you want.", tipJunoHear: "Play this patch on the unit before making it a USER sound",
   junoKind: "Kind", junoAll: "All patches", junoShown: "{n} shown · {m} ticked",
@@ -666,8 +672,8 @@ Object.assign(STR.es, { cmShareN: "Compartir {n} sonido(s)", cmNSounds: "{n} son
 
 Object.assign(STR.en, { dndMoved: "Sound {a} moved to place {b}; the tracks that played it follow it. Send writes it." });
 Object.assign(STR.es, { dndMoved: "Sonido {a} movido al lugar {b}; las pistas que lo tocaban lo siguen. Enviar lo escribe." });
-Object.assign(STR.en, { catSnd: "Sounds…", tipCatSnd: "Every factory preset and USER sound: drag one onto a place of the song to put it there", catNote: "Drag a sound onto one of the song's places: an empty one takes it, a used one asks before it is replaced. The list stays open." });
-Object.assign(STR.es, { catSnd: "Sonidos…", tipCatSnd: "Todos los presets de fábrica y sonidos USER: arrastra uno a un lugar de la canción para ponerlo ahí", catNote: "Arrastra un sonido a uno de los lugares de la canción: uno vacío lo toma, uno ocupado pregunta antes de reemplazarlo. La lista queda abierta." });
+Object.assign(STR.en, { catSnd: "Sounds...", tipCatSnd: "Every factory preset and USER sound: drag one onto a place of the song to put it there", catNote: "Drag a sound onto one of the song's places: an empty one takes it, a used one asks before it is replaced. The list stays open." });
+Object.assign(STR.es, { catSnd: "Sonidos...", tipCatSnd: "Todos los presets de fábrica y sonidos USER: arrastra uno a un lugar de la canción para ponerlo ahí", catNote: "Arrastra un sonido a uno de los lugares de la canción: uno vacío lo toma, uno ocupado pregunta antes de reemplazarlo. La lista queda abierta." });
 Object.assign(STR.en, { arpPicT: "The order this mode plays a C major chord in, over 16 steps" });
 Object.assign(STR.es, { arpPicT: "El orden en que este modo toca un acorde de Do mayor, en 16 pasos" });
 Object.assign(STR.en, { kindF: "Type of sound", allKinds: "All types", kindUnknown: "(no type)", tipPickHear: "Hear it on the unit before choosing it (nothing is written)" });
@@ -712,7 +718,7 @@ Object.assign(STR.en, { tabSounds: "Sounds", tipTabSounds: "Every sound in one l
   sbTitle: "Sounds", sbNeedsDevice: "Connect a unit (or the emulator, or Demo) to see its sounds.", sbNote: "Factory presets and USER sounds ({u} of {n} USER places used) in one list. Hear plays a sound on track 1 without writing anything.",
   sbKeys: "↑ ↓ hear the next / previous sound · Enter puts the one you hear into a song.", sbName: "Name", sbType: "Type", sbOrigin: "Origin", sbUsed: "Used in", sbSelect: "Select",
   sbCount: "{n} sound(s).", sbMore: "The first {n} are shown: narrow the search.", sbCom: "+ Community", tipSbCom: "Add the sounds people share (internet needed), searched with the same filters, after your list.",
-  sbComTitle: "Community", sbComNote: "Shared by other people. To use one in a song, save it to a USER place first (To USER).", origComT: "Community · {name}", packTitle: "Load a sound pack (admin)", packNote: "Sounds made from other synths' presets, with their license and credit. Each goes to the community under this account; the ones already there are left out.", packLoad: "Load into the community", tipPackLoad: "Shares every sound of the pack under this account, 50 at a time", packQ: "Share the {n} sounds of {name} in the community under this account?", packReading: "Reading the pack…", packSent: "Shared {n} of {of}…", packDone: "Done: {n} sounds shared, {skip} were there already.", packReplaceQ: "It replaces an older pack: its {n} sounds shared by this account are deleted first.", packReplaced: "{n} sounds of the older pack deleted.", packReplaces: "replaces the older one", tipComOrigin: "Shared in the community by {name}. License: {lic}.", comCredit: "Credit: {c}",
+  sbComTitle: "Community", sbComNote: "Shared by other people. To use one in a song, save it to a USER place first (To USER).", origComT: "Community · {name}", packTitle: "Load a sound pack (admin)", packNote: "Sounds made from other synths' presets, with their license and credit. Each goes to the community under this account; the ones already there are left out.", packLoad: "Load into the community", tipPackLoad: "Shares every sound of the pack under this account, 50 at a time", packQ: "Share the {n} sounds of {name} in the community under this account?", packReading: "Reading the pack...", packSent: "Shared {n} of {of}...", packDone: "Done: {n} sounds shared, {skip} were there already.", packReplaceQ: "It replaces an older pack: its {n} sounds shared by this account are deleted first.", packReplaced: "{n} sounds of the older pack deleted.", packReplaces: "replaces the older one", tipComOrigin: "Shared in the community by {name}. License: {lic}.", comCredit: "Credit: {c}",
   origF: "Origin", origAll: "All origins", origFacF: "Factory", origUserF: "User", origUserT2: "User · {u}",
   cmHearNeeds: "It brings or uses {list}: what you hear uses this unit's own, so it may sound different.",
   usersMoved: "{n} USER sound(s) on the unit, {free} place(s) free. Your USER sounds are listed, heard, edited and put into songs in the Sounds tab. Drop a .lnpsound file or a Juno patch here to add it.",
@@ -721,17 +727,17 @@ Object.assign(STR.es, { tabSounds: "Sonidos", tipTabSounds: "Todos los sonidos e
   sbTitle: "Sonidos", sbNeedsDevice: "Conecta un equipo (o el emulador, o Demo) para ver sus sonidos.", sbNote: "Presets de fábrica y sonidos USER ({u} de {n} lugares USER ocupados) en una sola lista. Escuchar lo toca en la pista 1 sin escribir nada.",
   sbKeys: "↑ ↓ escuchan el siguiente / anterior · Enter pone el que suena en una canción.", sbName: "Nombre", sbType: "Tipo", sbOrigin: "Origen", sbUsed: "Se usa en", sbSelect: "Seleccionar",
   sbCount: "{n} sonido(s).", sbMore: "Se muestran los primeros {n}: acota la búsqueda.", sbCom: "+ Community", tipSbCom: "Agrega los sonidos que comparte la gente (necesita internet), con los mismos filtros, después de tu lista.",
-  sbComTitle: "Community", sbComNote: "Compartidos por otras personas. Para usar uno en una canción, primero guárdalo en un lugar USER (A USER).", origComT: "Community · {name}", packTitle: "Cargar un paquete de sonidos (admin)", packNote: "Sonidos hechos a partir de presets de otros sintetizadores, con su licencia y crédito. Cada uno queda en la comunidad a nombre de esta cuenta; los que ya están se omiten.", packLoad: "Cargar en la comunidad", tipPackLoad: "Comparte todos los sonidos del paquete a nombre de esta cuenta, de a 50", packQ: "¿Compartir los {n} sonidos de {name} en la comunidad a nombre de esta cuenta?", packReading: "Leyendo el paquete…", packSent: "Compartidos {n} de {of}…", packDone: "Listo: {n} sonidos compartidos, {skip} ya estaban.", packReplaceQ: "Reemplaza a un paquete anterior: antes se borran sus {n} sonidos compartidos por esta cuenta.", packReplaced: "Se borraron {n} sonidos del paquete anterior.", packReplaces: "reemplaza al anterior", tipComOrigin: "Compartido en la comunidad por {name}. Licencia: {lic}.", comCredit: "Crédito: {c}",
+  sbComTitle: "Community", sbComNote: "Compartidos por otras personas. Para usar uno en una canción, primero guárdalo en un lugar USER (A USER).", origComT: "Community · {name}", packTitle: "Cargar un paquete de sonidos (admin)", packNote: "Sonidos hechos a partir de presets de otros sintetizadores, con su licencia y crédito. Cada uno queda en la comunidad a nombre de esta cuenta; los que ya están se omiten.", packLoad: "Cargar en la comunidad", tipPackLoad: "Comparte todos los sonidos del paquete a nombre de esta cuenta, de a 50", packQ: "¿Compartir los {n} sonidos de {name} en la comunidad a nombre de esta cuenta?", packReading: "Leyendo el paquete...", packSent: "Compartidos {n} de {of}...", packDone: "Listo: {n} sonidos compartidos, {skip} ya estaban.", packReplaceQ: "Reemplaza a un paquete anterior: antes se borran sus {n} sonidos compartidos por esta cuenta.", packReplaced: "Se borraron {n} sonidos del paquete anterior.", packReplaces: "reemplaza al anterior", tipComOrigin: "Compartido en la comunidad por {name}. Licencia: {lic}.", comCredit: "Crédito: {c}",
   origF: "Origen", origAll: "Todo origen", origFacF: "Fábrica", origUserF: "Usuario", origUserT2: "Usuario · {u}",
   cmHearNeeds: "Trae o usa {list}: lo que escuchas usa lo de este equipo, así que puede sonar distinto.",
   usersMoved: "{n} sonido(s) USER en el equipo, {free} lugar(es) libre(s). Tus sonidos USER se listan, escuchan, editan y ponen en canciones en la pestaña Sonidos. Suelta aquí un .lnpsound o un patch Juno para agregarlo.",
   openSoundsUser: "Abrir mis sonidos USER", uToNoteFac: "Lugares 1-7: el preset se abre en la canción (Hecho lo conserva). 8-16: toca el preset tal cual." });
 Object.assign(STR.en, { uEdBtn: "Edit", tipUEdit: "Edit this USER sound with the sound editor (it plays on track 1 while you edit). Save writes it to its USER place.",
-  uEdTitle: "Editing {u}", uEdSave: "Save to {u}", tipUEdSave: "Write the changes to this USER place on the unit.", uEdDiscard: "Close without saving", tipUEdDiscard: "Forget the changes: the USER place stays as it was.",
+  uEdTitle: "Editing {u}", uEdSave: "Save to {u}", tipUEdSave: "Write the changes to this USER place on the unit.", uEdDiscard: "Discard", tipUEdDiscard: "Forget the changes: the USER place stays as it was.",
   uEdNoSong: "No song uses it yet.", uEdLive: "Songs that play it and will sound the new way: {list}.", uEdCopy: "Songs with a copy of their own (not changed): {list}.",
   uEdSaveQ: "Save the changes to {u} ({name}) on the unit?", uEdOk: "{u} {name} saved." });
 Object.assign(STR.es, { uEdBtn: "Editar", tipUEdit: "Edita este sonido USER con el editor de sonido (suena en la pista 1 mientras editas). Guardar lo escribe en su lugar USER.",
-  uEdTitle: "Editando {u}", uEdSave: "Guardar en {u}", tipUEdSave: "Escribe los cambios en este lugar USER del equipo.", uEdDiscard: "Cerrar sin guardar", tipUEdDiscard: "Olvida los cambios: el lugar USER queda como estaba.",
+  uEdTitle: "Editando {u}", uEdSave: "Guardar en {u}", tipUEdSave: "Escribe los cambios en este lugar USER del equipo.", uEdDiscard: "Descartar", tipUEdDiscard: "Olvida los cambios: el lugar USER queda como estaba.",
   uEdNoSong: "Ninguna canción lo usa todavía.", uEdLive: "Canciones que lo tocan y van a sonar con el cambio: {list}.", uEdCopy: "Canciones con copia propia (no cambian): {list}.",
   uEdSaveQ: "¿Guardar los cambios en {u} ({name}) en el equipo?", uEdOk: "{u} {name} guardado." });
 Object.assign(STR.en, { songMix: "In this song", songOnlyUser: "This place plays {u} {name} as it is now: the song keeps only its level and pan (and its pattern, on ARP MODE PAT). To change the sound, edit {u}: every song that plays it changes.",
@@ -744,3 +750,123 @@ Object.assign(STR.en, { origComF: "Community" });
 Object.assign(STR.es, { origComF: "Community" });
 Object.assign(STR.en, { namesSongs: "Songs mode", namesBanks: "Banks mode", tipNames: "As GLO > SETUP NAMES on the unit: SONGS (setlist, songs) or BANKS (bank list, banks). Only the names change. From firmware 1.4.1 the editor reads it from the unit and changes it there too." });
 Object.assign(STR.es, { namesSongs: "Modo canciones", namesBanks: "Modo bancos", tipNames: "Como GLO > SETUP NAMES en el equipo: SONGS (setlist, canciones) o BANKS (lista de bancos, bancos). Solo cambian los nombres. Desde el firmware 1.4.1 el editor lo lee del equipo y también lo cambia ahí." });
+// ---- 2.0 (v5): the song's sounds in places and its own drums (song view; Web Developer, 17-Dec-2026)
+Object.assign(STR.en, {
+  v5Add: "Add sound", tipV5Add: "Chooses a sound (a preset or a USER sound) and puts it in the first empty place of the song.",
+  v5NoSounds: "This song has no sounds yet. Add one, or drag a sound here.",
+  v5Note: "The song plays its sounds in this order (up to 16). Each keeps its own level, pan, mute and pattern for this song; blank level or pan = the sound's own. Layer plays another sound of the list together with it. MODE PAT: the song's arpeggiator plays the pattern. The sound itself is edited with Edit. Drag a sound to move it (or onto another song to copy it). Send writes the song.",
+  v5NoteOff: "The song plays its sounds in this order (up to 16), each with its own level, pan, mute and pattern for this song. Connect a unit to choose, hear or edit sounds. Send writes the song.",
+  v5Level: "Level", v5Pan: "Pan", v5Mute: "Mute", v5Pat: "Pattern", v5Layer: "Layer", tipV5Layer: "Plays another sound of the list together with this one.", v5ModePat: "MODE PAT", tipV5ModePat: "The song's arpeggiator plays the pattern on this sound (at most 7 sounds per song).",
+  v5Own: "own", v5Up: "Move up", v5Down: "Move down",
+  v5RemoveQ: "Remove {name} from this song? Its place empties.", v5Full: "The song has 16 sounds: remove one first.", v5FullSong: "{name} has 16 sounds: remove one there first.",
+  v5ReplaceQ: "Replace that sound in {name}?", v5Moved: "{name}: moved.", v5Copied: "{name}: copied to {song}.",
+  v5NoArp: "Only 7 sounds of a song can use MODE PAT: turn it off on another first.",
+  v5Hearing: "Hearing {name}: play the keys.", v5Live: "Playing on the unit. Done puts it back as it was. The unit shows its red unsaved mark meanwhile: do not hold SAVE there.",
+  v5FacEditQ: "{name} is a factory preset. To edit it, it becomes a USER sound of its own that this place then plays. Continue?",
+  v5AddFor: "Add a sound to the song", v5ChangeFor: "Change this sound", v5PickNote: "Pick a sound for this place: Use puts it there (its level, pan and pattern stay). Hear plays it on the unit first.",
+  v5CatNote: "Drag a sound onto the list to add it, or onto a sound to replace it. Hear plays it on the unit first.", v5CopyDrums: "The drums too",
+  v5DrumsNote: "The song's own drums: their kit, level, pan and mute are saved with the song. The groove is the one the song starts with.",
+  v5Kit: "Kit", v5Groove: "Groove", v5NoGroove: "none", tipV5Groove: "The drum pattern the song plays.", v5GrooveEdit: "Edit grooves...", tipV5GrooveEdit: "Opens the Grooves tab: your USER 1-8 grooves are made there.",
+});
+Object.assign(STR.es, {
+  v5Add: "Agregar sonido", tipV5Add: "Elige un sonido (un preset o un sonido USER) y lo pone en el primer lugar vacío de la canción.",
+  v5NoSounds: "Esta canción aún no tiene sonidos. Agrega uno, o arrastra un sonido aquí.",
+  v5Note: "La canción toca sus sonidos en este orden (hasta 16). Cada uno guarda su nivel, paneo, mute y patrón propios para esta canción; nivel o paneo en blanco = los del sonido. Layer toca otro sonido de la lista junto con este. MODE PAT: el arpegiador de la canción toca el patrón. El sonido mismo se edita con Editar. Arrastra un sonido para moverlo (o sobre otra canción para copiarlo). Enviar guarda la canción.",
+  v5NoteOff: "La canción toca sus sonidos en este orden (hasta 16), cada uno con su nivel, paneo, mute y patrón propios para esta canción. Conecta un equipo para elegir, escuchar o editar sonidos. Enviar guarda la canción.",
+  v5Level: "Nivel", v5Pan: "Paneo", v5Mute: "Mute", v5Pat: "Patrón", v5Layer: "Layer", tipV5Layer: "Toca otro sonido de la lista junto con este.", v5ModePat: "MODE PAT", tipV5ModePat: "El arpegiador de la canción toca el patrón en este sonido (máximo 7 sonidos por canción).",
+  v5Own: "propio", v5Up: "Subir", v5Down: "Bajar",
+  v5RemoveQ: "¿Quitar {name} de esta canción? Su lugar queda vacío.", v5Full: "La canción tiene 16 sonidos: quita uno primero.", v5FullSong: "{name} tiene 16 sonidos: quita uno ahí primero.",
+  v5ReplaceQ: "¿Reemplazar ese sonido en {name}?", v5Moved: "{name}: movido.", v5Copied: "{name}: copiado a {song}.",
+  v5NoArp: "Solo 7 sonidos de una canción pueden usar MODE PAT: apágalo en otro primero.",
+  v5Hearing: "Escuchando {name}: toca las teclas.", v5Live: "Sonando en el equipo. Listo lo deja como estaba. Mientras tanto el equipo muestra su marca roja de sin guardar: no mantengas SAVE ahí.",
+  v5FacEditQ: "{name} es un preset de fábrica. Para editarlo se convierte en un sonido USER propio que este lugar pasa a tocar. ¿Continuar?",
+  v5AddFor: "Agregar un sonido a la canción", v5ChangeFor: "Cambiar este sonido", v5PickNote: "Elige un sonido para este lugar: Usar lo pone ahí (su nivel, paneo y patrón se quedan). Escuchar lo toca antes en el equipo.",
+  v5CatNote: "Arrastra un sonido a la lista para agregarlo, o sobre un sonido para reemplazarlo. Escuchar lo toca antes en el equipo.", v5CopyDrums: "También la batería",
+  v5DrumsNote: "La batería propia de la canción: su kit, nivel, paneo y mute se guardan con la canción. El groove es con el que parte la canción.",
+  v5Kit: "Kit", v5Groove: "Groove", v5NoGroove: "ninguno", tipV5Groove: "El ritmo de batería que toca la canción.", v5GrooveEdit: "Editar grooves...", tipV5GrooveEdit: "Abre la pestaña Grooves: ahí se hacen tus grooves USER 1-8.",
+});
+
+// (2.0) sounds in places: the words of the 2.0 song view and its flows (a "$20" key replaces its 1.x namesake on a 2.0 unit: no tracks)
+Object.assign(STR.en, {
+  "pedHelp$20": { "SONG-": "previous song", "SONG+": "next song", "PART-": "previous part", "PART+": "next part", TAP: "tap tempo", "PART#": "part by value (CC 0-7) or by note (n..n+7)", "SND-": "previous sound of the list", "SND+": "next sound of the list", LATCH: "hold the notes", "DR MUTE": "mute / unmute the drums", "ALL MUTE": "master mute: everything (0 = off)", PUNCH: "punch-in effect while held", END: "end the song on the bar", DROP: "drop the drums while held", STOP: "let go every sound still ringing (not the chosen one)" },
+  "soundsNote$20": "A song has up to 16 sounds, in the order it plays them. Edit a sound and you hear it on the unit while you change it; Done puts the unit back as it was. Send writes the song with its sounds.",
+  "soundsNoteOff$20": "A song has up to 16 sounds, in the order it plays them. To make or edit a sound, connect the unit or the emulator: you hear the sound on it while you edit.",
+  "deleteSoundQ$20": "Remove sound {n} from the song? {uses}. Its place stays empty.",
+  "notPlayed$20": "not played by this song", "usedBy$20": "used by {list}",
+  "soundLive$20": "Playing on the unit. Done puts the unit back as it was. The unit shows its red unsaved mark meanwhile: do not hold SAVE there, or this sound goes into the song loaded on it.",
+  "copyTracks$20": "Also the sound the song starts on",
+  "dndTipPlace$20": "Drag it onto another sound to swap places (Ctrl/Cmd: copy), or onto a song of the lists to copy it there",
+  "tipPlaceHear$20": "Play this sound on the unit (given back on Stop); nothing is sent",
+  "dndMoved$20": "Sound {a} moved to place {b}. Send writes it.",
+  "tipFm6Hear$20": "Play this voice on the unit (FM6) without writing it. Done or Discard gives the sound back.",
+  "fm6PickNote$20": "Tick the voices you want: each becomes a USER sound, ready to play, and its voice goes to the next free place of the FM6 bank (change it in its list). Press Hear to play one on the unit before writing it; play the keys to hear it.",
+  "fm6HearOn$20": "Hear with", "tipFm6Track$20": "The player the voices sound on while you choose.", "fm6StopHear$20": "Stop (give the sound back)",
+  "fm6Hear$20": "{name}: play the keys.",
+  "junoPickNote$20": "Hear a patch first (it plays on the unit as the USER sound would), then tick the ones you want.",
+  "sbNote$20": "Factory presets and USER sounds ({u} of {n} USER places used) in one list. Hear plays a sound on the unit without writing anything.",
+  "tipUEdit$20": "Edit this USER sound with the sound editor (you hear it on the unit while you edit). Save writes it to its USER place.",
+  "tipDone$20": "Keep your changes in the song and give the unit back as it was.",
+  "uToNote$20": "The song plays this USER sound as it is, with the level and pan of its place.",
+  "uToNoteFac$20": "The song plays the preset as it is; make it a USER sound to edit it.",
+  "tipUToPlace$20": "A place of the song's list, or the first empty one.",
+  "uToNoRoom$20": "{name} has {m} empty place(s) for {n} sounds: choose an earlier place or another song.",
+  uToFirstEmpty: "First empty place", uToNote5: "The song plays this USER sound as it is, with the level, pan and pattern of its place.",
+  uToOk5: "Put at position {list} of {name}. Send writes it.",
+  tipImportSong5: "Add the sounds of a .lnpsound file to this song: each becomes a USER sound in a free USER place of the unit. You can also drop the file on the list.",
+  v5ImportNeedsUnit: "Connect a unit (or the emulator) to add sounds from a file: each becomes a USER sound.",
+  v5ImportDrums: "The drums are the song's own: the drums in the file were not taken.",
+  "helpText$20": ["Connect: a unit by USB (Chrome or Edge), the emulator in another tab, or the demo.", "Read: the editor reads the set, the songs, the grooves and the pedal map.", "Edit here. Nothing changes on the unit until you press Send.", "Send: only what changed is written, with the music stopped. Songs first, then the set.", "Save set file keeps the set and the songs on your computer, to edit them offline or load them on another unit.", "Sounds (in each song): the song plays a list of up to 16 sounds, in order; the unit shows the first ones and SELECT goes to the previous or next one (ALGORITHM changes the tempo). Each sound keeps its own level, pan, mute, pattern and LAYER partner for this song. Edit a sound while you hear it on the unit; Done leaves the unit as it was.", "Drums (in each song): every song has its own drums: kit, level, pan, mute and groove. They are not one of the sounds.", "Add a sound from the Add button, drag it from the Sounds tab, or drop a .lnpsound file on the list. USER sounds are edited once and every song that plays them follows.", "Backup (tab): everything on the unit in one file (sounds, samples and settings too), and restore it later to this or another unit."],
+});
+Object.assign(STR.es, {
+  "pedHelp$20": { "SONG-": "canción anterior", "SONG+": "canción siguiente", "PART-": "parte anterior", "PART+": "parte siguiente", TAP: "tap tempo", "PART#": "parte por valor (CC 0-7) o por nota (n..n+7)", "SND-": "sonido anterior de la lista", "SND+": "sonido siguiente de la lista", LATCH: "mantener las notas", "DR MUTE": "silenciar / activar la batería", "ALL MUTE": "silencio general: todo (0 = apagado)", PUNCH: "efecto punch-in mientras se pisa", END: "terminar la canción en el compás", DROP: "sacar la batería mientras se pisa", STOP: "soltar todos los sonidos que siguen sonando (menos el elegido)" },
+  "soundsNote$20": "Una canción tiene hasta 16 sonidos, en el orden en que los toca. Al editar un sonido lo escuchas en el equipo mientras lo cambias; Listo deja el equipo como estaba. Enviar guarda la canción con sus sonidos.",
+  "soundsNoteOff$20": "Una canción tiene hasta 16 sonidos, en el orden en que los toca. Para crear o editar un sonido, conecta el equipo o el emulador: lo escuchas ahí mientras lo editas.",
+  "deleteSoundQ$20": "¿Quitar el sonido {n} de la canción? {uses}. Su lugar queda vacío.",
+  "notPlayed$20": "esta canción no lo toca", "usedBy$20": "lo usa {list}",
+  "soundLive$20": "Sonando en el equipo. Listo deja el equipo como estaba. Mientras tanto el equipo muestra su marca roja de sin guardar: no mantengas SAVE ahí, o este sonido quedará en la canción cargada en el equipo.",
+  "copyTracks$20": "También el sonido con el que parte la canción",
+  "dndTipPlace$20": "Arrástralo sobre otro sonido para intercambiarlos (Ctrl/Cmd: copiar), o a una canción de las listas para copiarlo allá",
+  "tipPlaceHear$20": "Tocar este sonido en el equipo (se devuelve al detener); no se envía nada",
+  "dndMoved$20": "Sonido {a} movido al lugar {b}. Enviar lo escribe.",
+  "tipFm6Hear$20": "Toca esta voz en el equipo (FM6) sin escribirla. Al terminar o descartar se devuelve el sonido.",
+  "fm6PickNote$20": "Marca las voces que quieras: cada una queda como sonido USER, listo para tocar, y su voz va al siguiente espacio libre del banco FM6 (cámbialo en su lista). Aprieta Escuchar para tocar una en el equipo antes de escribirla; toca las teclas para oírla.",
+  "fm6HearOn$20": "Escuchar con", "tipFm6Track$20": "El reproductor donde suenan las voces mientras eliges.", "fm6StopHear$20": "Detener (devolver el sonido)",
+  "fm6Hear$20": "{name}: toca las teclas.",
+  "junoPickNote$20": "Primero escucha un parche (suena en el equipo tal como quedaría el sonido USER) y después marca los que quieras.",
+  "sbNote$20": "Presets de fábrica y sonidos USER ({u} de {n} lugares USER ocupados) en una sola lista. Escuchar lo toca en el equipo sin escribir nada.",
+  "tipUEdit$20": "Edita este sonido USER con el editor de sonido (lo escuchas en el equipo mientras editas). Guardar lo escribe en su lugar USER.",
+  "tipDone$20": "Guarda tus cambios en la canción y deja el equipo como estaba.",
+  "uToNote$20": "La canción toca este sonido USER tal como está, con el nivel y paneo de su lugar.",
+  "uToNoteFac$20": "La canción toca el preset tal cual; hazlo sonido USER para editarlo.",
+  "tipUToPlace$20": "Un lugar de la lista de la canción, o el primero vacío.",
+  "uToNoRoom$20": "{name} tiene {m} lugar(es) vacío(s) para {n} sonidos: elige un lugar anterior u otra canción.",
+  uToFirstEmpty: "Primer lugar vacío", uToNote5: "La canción toca este sonido USER tal como está, con el nivel, paneo y patrón de su lugar.",
+  uToOk5: "Puesto en la posición {list} de {name}. Enviar lo escribe.",
+  tipImportSong5: "Agrega a esta canción los sonidos de un archivo .lnpsound: cada uno queda como sonido USER en un lugar USER libre del equipo. También puedes soltar el archivo sobre la lista.",
+  v5ImportNeedsUnit: "Conecta un equipo (o el emulador) para agregar sonidos desde un archivo: cada uno queda como sonido USER.",
+  v5ImportDrums: "La batería es propia de la canción: no se tomó la batería del archivo.",
+  "helpText$20": ["Conecta: un equipo por USB (Chrome o Edge), el emulador en otra pestaña, o la demo.", "Leer: el editor lee el set, las canciones, los grooves y la pedalera.", "Edita aquí. Nada cambia en el equipo hasta que presiones Enviar.", "Enviar: se escribe solo lo que cambió, con la música detenida. Primero las canciones, después el set.", "Guardar set en archivo deja el set y las canciones en tu computador, para editarlos sin conexión o cargarlos en otro equipo.", "Sonidos (en cada canción): la canción toca una lista de hasta 16 sonidos, en orden; el equipo muestra los primeros y SELECT va al sonido anterior o siguiente (ALGORITHM cambia el tempo). Cada sonido guarda su nivel, paneo, mute, patrón y pareja LAYER propios para esta canción. Edita un sonido mientras lo escuchas en el equipo; Listo deja el equipo como estaba.", "Batería (en cada canción): cada canción tiene su propia batería: kit, nivel, paneo, mute y groove. No es uno de los sonidos.", "Agrega un sonido con el botón Agregar, arrástralo desde la pestaña Sonidos, o suelta un archivo .lnpsound sobre la lista. Los sonidos USER se editan una vez y todas las canciones que los tocan lo siguen.", "Respaldo (pestaña): todo lo del equipo en un archivo (también sonidos, samples y ajustes), para restaurarlo después en este u otro equipo."],
+});
+
+Object.assign(STR.en, { pageCap: "{t} {i}/{n} · K1 TO K{k}" });
+Object.assign(STR.en, { sgArp: "ARP", sgVoice: "VOICE", sgSlicer: "SLICER", sgFx: "EFFECTS", sgMix: "LEVEL", sgAt: "TOUCH", backTo: "◀ {w}", backSong: "SONG", dropDone: "Sound dropped.", backSet: "SET", arpModeT: "Arpeggiator mode: click to choose" });
+Object.assign(STR.en, { noEnv: "{e} USES ITS OPERATOR ENVELOPES" });
+Object.assign(STR.es, { noEnv: "{e} USA LAS ENVOLVENTES DE SUS OPERADORES" });
+Object.assign(STR.es, { pageCap: "{t} {i}/{n} · K1 A K{k}" });
+Object.assign(STR.es, { sgArp: "ARP", sgVoice: "VOZ", sgSlicer: "SLICER", sgFx: "EFECTOS", sgMix: "NIVEL", sgAt: "TOQUE", backTo: "◀ {w}", backSong: "CANCIÓN", dropDone: "Sonido soltado.", backSet: "SET", arpModeT: "Modo del arpegiador: clic para elegir" });
+Object.assign(STR.en, {
+  lpTitle: "The song", lpSong: "Song", lpFree: "free", lpHint: "Drag a sound to a place ({n}/16).", lpDrumsT: "The drums are the song's own: set them in the song's Drums card.",
+});
+Object.assign(STR.es, {
+  lpTitle: "La canción", lpSong: "Canción", lpFree: "libre", lpHint: "Arrastra un sonido a un lugar ({n}/16).", lpDrumsT: "La batería es propia de la canción: se ajusta en la tarjeta Batería de la canción.",
+});
+Object.assign(STR.en, { crumbSnd: "{song} · SOUND {n} OF {m}", crumbUser: "USER {u}", sndNameT: "Click to rename the sound.", saveTo: "Save to {u}", closeSnd: "Close" });
+Object.assign(STR.es, { crumbSnd: "{song} · SONIDO {n} DE {m}", crumbUser: "USER {u}", sndNameT: "Clic para renombrar el sonido.", saveTo: "Guardar en {u}", closeSnd: "Cerrar" });
+Object.assign(STR.en, { kbBtn: "KEYBOARD", tipKb: "Show or hide the piano keyboard to play the sounds.", kindAll: "ALL", tipKindChip: "Show only this type of sound (again: all).", lpPlace: "Place {n}" });
+Object.assign(STR.es, { kbBtn: "TECLADO", tipKb: "Mostrar u ocultar el teclado de piano para tocar los sonidos.", kindAll: "TODOS", tipKindChip: "Mostrar solo este tipo de sonido (otra vez: todos).", lpPlace: "Lugar {n}" });
+
+// (2.0 iteration 5) the Sounds tab's cards: selection, actions above, "IN n SONGS" only when used
+Object.assign(STR.en, { kindAdd: "+ TYPE", cardHear: "Hear", cardStop: "Playing", inSong1: "IN 1 SONG", inSongN: "IN {n} SONGS", sbDelete: "Delete", sbActs: "Actions on the selected sounds",
+  sbCardKeys: "Click selects (Ctrl or Shift: several) · double click edits.", tipKindFixed: "A factory preset: its category is fixed." });
+Object.assign(STR.es, { kindAdd: "+ TIPO", cardHear: "Escuchar", cardStop: "Sonando", inSong1: "EN 1 CANCIÓN", inSongN: "EN {n} CANCIONES", sbDelete: "Borrar", sbActs: "Acciones sobre los sonidos elegidos",
+  sbCardKeys: "Clic elige (Ctrl o Mayús: varios) · doble clic edita.", tipKindFixed: "Un preset de fábrica: su categoría es fija." });

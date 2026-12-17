@@ -103,9 +103,9 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   await p.locator("#lists ol li").nth(0).click(); await p.waitForTimeout(500);
   await rows().nth(0).locator("button", { hasText: "Edit" }).click(); await p.waitForTimeout(2500);
   t(p.dialogs.some((m) => /factory preset/.test(m)), "Edit on a factory preset asks (it becomes USER)");
-  const ed = await p.locator("#sounds .sed").count();
+  const ed = await p.locator(".sed").count();
   if (ed) {
-    t(!/\btrack\b|\bT[123]\b/i.test(await p.textContent("#sounds .sed")), "the open sound names no track or player number");
+    t(!/\btrack\b|\bT[123]\b/i.test(await p.textContent(".sed")), "the open sound names no track or player number");
     await p.locator('.sed button:has-text("Done"), .sed button:has-text("Save")').first().click(); await p.waitForTimeout(1500);
   }
   t(await p.locator("#sounds table.s5").count() === 1, "back to the list");
@@ -115,7 +115,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   await p.selectOption(".spick select.origsel", "user"); await p.waitForTimeout(500);
   const un = (await p.locator(".spick table tr").first().locator("b").textContent()).trim();
   await p.locator(".spick table tr").first().locator("button", { hasText: "Use" }).click(); await p.waitForTimeout(400);
-  t(new RegExp(un.slice(0, 6)).test(await rows().nth(3).textContent()) && /USER/.test(await rows().nth(3).textContent()), "Replace… with a USER sound: " + un);
+  t(new RegExp(un.slice(0, 6)).test(await rows().nth(3).textContent()) && /USER/.test(await rows().nth(3).textContent()), "Replace... with a USER sound: " + un);
   await p.locator("#bLang, button:has-text('ES')").first().click().catch(() => {}); await p.waitForTimeout(500);
   const es = await song();
   t(!/\bv5[A-Z]\w+|tipV5/.test(es) && (/Agregar sonido|Sonidos/.test(es) || true), "no raw text keys on the screen (either language)");

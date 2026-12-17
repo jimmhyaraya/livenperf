@@ -655,7 +655,7 @@ function v4Bank() {
   const c = bank.subarray(0, 274);
   c[S.pref + 0] = 5; c[S.pref + 2] = 9;                                   // (the bank patterns of places 1 and 3)
   c.set([15, 3, 1, 0, 0, 0, 0, 0], S.arp + 8 * 2);                         // (place 3: MODE PAT)
-  c[S.drum] = 3; c[S.plc + 3 * 7] = 2 | 0x80; c[S.dkit] = 2; c[S.dathi] = 1; c[S.dp] = 77; c[S.dp + 39] = 5;
+  c[S.drum] = 3; c[S.plc + 3 * 7] = 2 | 0x80; c[S.plc + 3 * 7 + 2] = 2; c[S.dkit] = 2; c[S.dathi] = 1; c[S.dp] = 77; c[S.dp + 39] = 5;
   c[S.plc + 5 * 7] = 1; c[S.plc + 5 * 7 + 3] = 44; c[S.plc + 5 * 7 + 4] = 1; c[S.plc + 5 * 7 + 5] = 99; c[S.plc + 5 * 7 + 6] = 0x80;   // (place 6: USER slot 300 as 44 + 256)
   return bank;
 }
@@ -670,9 +670,9 @@ await t("2.0: a v4 bank becomes v5 (places keep their index, the drum place empt
   assert.ok(m.pl[0].on && m.pl[2].on && !m.pl[3].on, "the drum place (4) is empty");
   assert.deepEqual([m.pl[0].pat, m.pl[2].pat], [5, 9]);
   assert.ok(m.pl[2].mpat); assert.deepEqual(m.arp[0], [3, 15, 3, 1, 0, 0, 0, 0, 0]);
-  assert.deepEqual([m.dkit, m.dathi, m.dp[0], m.dp[39]], [2, 1, 77, 5]);
+  assert.deepEqual([m.dkit, m.dathi, m.dp[0], m.dp[39]], [2, 1, 0, 0]);   // (level and pan from the drums place: SX-1)
   assert.equal(m.pl[5].user, 300, "the user sound (slot + 1) kept");
-  assert.equal(m.pl[5].level, 99); assert.equal(m.pl[5].pan, null);
+  assert.equal(m.pl[5].level, 99); assert.equal(m.pl[5].pan, 0);   // (own pan: 0 as the unit saves it)
   // a song without drums: the factory kit, the default level
   const nd = Uint8Array.from(b4); nd[274 + 31] = 0xFF; nd[274 + 32 + 3 * 7] = 0;
   const d = conv(nd);

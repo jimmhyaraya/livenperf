@@ -5,7 +5,7 @@
 // The firmware is the single source of truth: change lnp_song.c first, then this table.
 
 export const LNP = {
-  SND: 7, PER_BANK: 3, BANKS: 9, SONGS: 27, SETMAX: 32, SCN: 8, UGR: 8, UGRL: 6, PA0: 11, PA: 13,
+  SND: 7, PER_BANK: 3, BANKS: 9, SONGS: 27, SETMAX: 32, SCN: 8, UGR: 8, UGRL: 6, PA0: 11, PA: 15,
   USED: 0xA6, VER: 2, SET_MAGIC: 0x3154534C, NONE: 0xFF, SCN_USED: 0x5C, PED_OK: 0xA5, EXT_OK: 0x5E, PED_OFF: 0x80,
   UP_PMAX: 72, ARP_PATN: 16,
   NREF: 9, SNDS: 16, REF_NONE: 0, REF_FAC: 1, REF_USR: 2,   // (0.7) sounds 8..16 of a song, by reference (lnp_ref_t)
@@ -31,10 +31,11 @@ export const SND_KIND = ["EMPTY", "PART", "DRUM"];
 //   fad[i] bits 0-4 its code (0: the factory's), bits 5-7 its number's bits 0-2; fad[8 + i/2] its bits 3-6 (low
 //   nibble for an even i). Codes: 1 OFF, 2 FILTER, 3 SPACE, 4 DUST, 5 PUNCH DEPTH, 6 MASTER, 7-10 KNOB 1-4, 11 MIDI CC
 //   (the CC), and per track t (0 SEL, 1-3 T1-T3, 4 DR): 12+t LEVEL, 17+t REVERB SEND, 22+t DELAY SEND, 27+t SOUND PARAM
-//   (a P_* id). The editor's model: {on, dest, track, arg}, dest an index of FAD_DEST
+//   (a P_* id). 2.0: there is no T1-T3 for the user: track 0 = the chosen sound, 1-3 are read as the same (kept as stored
+//   until the row is edited, then written as 0), 4 = the drums. The editor's model: {on, dest, track, arg}, dest an index of FAD_DEST
 export const FAD_DEST = ["OFF", "LEVEL", "FILTER", "SPACE", "DUST", "PUNCH DEPTH", "MASTER", "REVERB SEND", "DELAY SEND",
   "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4", "SOUND PARAM", "MIDI CC"];
-export const FAD_TRACK = ["SEL", "T1", "T2", "T3", "DR"];
+export const FAD_TRACK = ["SOUND", "SOUND", "SOUND", "SOUND", "DRUMS"];   // (labels: 0-3 the chosen sound, 4 the drums)
 export const FAD_GLOBAL = new Set([0, 2, 3, 4, 5, 6, 9, 10, 11, 12, 14]);   // (no track: KNOB acts on the selected one, CC goes out on CONTROL)
 export const FAD_SOUND = 13, FAD_CC = 14, FADERS = 8;
 const FAD_PER_TRACK = { 1: 12, 7: 17, 8: 22, 13: 27 };            // dest -> its first code (track 0)
@@ -64,7 +65,8 @@ export const SCOL = ["#6E9BE0", "#6CBE8C", "#E3CF5C", "#E0664A", "#D05470", "#B7
 export const SCOLN = ["BLUE", "GREEN", "YELLW", "ORANG", "RED", "PINK", "CYAN", "WHITE"];
 export const DRUM_LANE = ["KICK", "KICK 2", "SNARE", "CLAP", "HAT", "OPEN HAT", "PEDAL", "RIM",
   "SNARE 2", "LOW TOM", "HI TOM", "CRASH", "RIDE", "SHAKER", "CONGA", "COWBELL"];
-export const PED_ACTION = ["SONG-", "SONG+", "PART-", "PART+", "TAP", "PART#", "SND-", "SND+", "LATCH", "MUTE", "PUNCH", "END", "DROP"];
+export const PED_ACTION = ["SONG-", "SONG+", "PART-", "PART+", "TAP", "PART#", "SND-", "SND+", "LATCH", "DR MUTE", "PUNCH", "END", "DROP", "STOP", "ALL MUTE"];   // (2.0: SND-/SND+ step the sound, MUTE mutes the drums, STOP lets the ringing sounds go; STOP is kept in ext[5])
+export const PED_STOP_DEFAULT = 80;   // (2.0: STOP's CC lives in ext[7]: < 0x80 the CC, else (1.x's VEL mark) the default)
 export const QUANT = ["NOW", "1 BAR", "2 BARS", "4 BARS"];
 
 const rdStr = (b, o, n) => { let s = ""; for (let i = 0; i < n && b[o + i] >= 32 && b[o + i] < 127; i++) s += String.fromCharCode(b[o + i]); return s; };
@@ -154,14 +156,25 @@ export const SONG_LAY = {
   2: { v: 2, perBank: 3, banks: 9, size: 1280, bank: 3840 },
   3: { v: 3, perBank: 4, banks: 7, size: 784, bank: 3136 },
   4: { v: 4, perBank: 14, banks: 2, size: 274, bank: 3836 },     // (1.4.1: songs as references, 41..42; the 28th place ignored)
+  5: { v: 5, perBank: 14, banks: 2, size: 274, bank: 3836 },     // (2.0: 16 equal sound places and the song's own drums; the same banks and size as v4)
 };
 export const songIds = (L) => Array.from({ length: L.banks }, (_, b) => LNP.OBJ_SONG0 + b);
 export const isSongId = (id) => id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS;   // (either layout's)
+// a song bank of a length no layout has (a damaged or foreign file) is refused, never read as the oldest layout
+export function checkSongLens(objs) {
+  const ok = new Set([SONG_LAY[2].bank, SONG_LAY[3].bank, SONG_LAY[4].bank]);
+  for (const [id, d] of objs) if (isSongId(id) && d && d.length && !ok.has(d.length)) throw Object.assign(new Error("songBank"), { key: "badFile" });
+}
 // the layout of a Map id -> bytes (a file, a unit's objects): a bank of 3,136 B, or no bank 48 / 49 among 41..47 -> v3
 export function songLayOf(objs, hint = null) {
-  for (const [id, d] of objs) if (isSongId(id) && d && d.length) return d.length === SONG_LAY[4].bank ? SONG_LAY[4] : d.length === SONG_LAY[3].bank ? SONG_LAY[3] : SONG_LAY[2];
+  // (2.0) a 3,836 B bank is v4 or v5: the version byte of its first song says which (an all-empty bank: the hint)
+  const v5 = (d) => { if (!d.subarray) return null; let any = null; for (let i = 0; i < SONG_LAY[5].perBank; i++) { const r = d.subarray(i * SONG_LAY[5].size, (i + 1) * SONG_LAY[5].size); if (r[0] === LNP.USED) { if (r[1] === 5) return true; any = false; } } return any; };   // (a bank may mix v4 and v5 records: one v5 makes it v5)
+  for (const [id, d] of objs) if (isSongId(id) && d && d.length) {
+    if (d.length === SONG_LAY[4].bank) { const is5 = v5(d); return is5 || (hint && hint.v === 5) ? SONG_LAY[5] : SONG_LAY[4]; }   // (a 2.0 unit: v5 whatever its first songs are)
+    return d.length === SONG_LAY[3].bank ? SONG_LAY[3] : SONG_LAY[2];
+  }
   const ids = [...objs.keys()].filter(isSongId);
-  if (ids.length && hint && hint.v === 4 && ids.every((id) => id < LNP.OBJ_SONG0 + 2)) return SONG_LAY[4];
+  if (ids.length && hint && hint.v >= 4 && ids.every((id) => id < LNP.OBJ_SONG0 + 2)) return hint;
   if (ids.length) return ids.some((id) => id >= LNP.OBJ_SONG0 + 7) ? SONG_LAY[2] : SONG_LAY[3];
   return hint || SONG_LAY[2];
 }
@@ -275,22 +288,127 @@ export function songUnpack4(c) {
   }
   return s;
 }
+
+// ------------------------------------------------------------- 2.0: the v5 record (contract 2.0, Core 17-Dec-2026) ---
+// 16 equal sound places (a sound by reference with its own level, pan, mute, pattern and LAYER partner), the arp of the
+// places on MODE PAT, and the song's own drums (kit + values). The editor's model of it: s.v5 = {pl[16], arp[8], dkit, dathi, dp[64]}
+export const SONG5 = { place: 24, PL: 7, NPL: 16, arp: 136, ARPL: 9, NARP: 7, dkit: 208, dathi: 209, dp: 210, NDR: 64, LV_OWN: 0xFF, PAN_OWN: -128 };
+export const emptyPlace = () => ({ on: false, user: 0, e: 0, p: 0, mpat: false, mute: false, level: null, pan: null, pat: 0, layer: 0 });
+export const defaultDrums = () => { const dp = new Array(SONG5.NDR).fill(0); dp[P_LEVEL] = SONG4.LV_DEF; dp[63] = 2085 & 255; return { dkit: 0, dathi: 2085 >> 8, dp }; };   // (as the unit saves a song with no drums: kit 1, P_AT 2085)
+// the places a v5 record holds, from its bytes
+export function unpack5(c) {
+  const F = SONG5, pl = [], arp = [];
+  for (let n = 0; n < F.NPL; n++) {
+    const q = F.place + n * F.PL, f = c[q], on = (f & 3) === 1, r = c[q + 1] | (c[q + 2] << 8), user = on && r & 0x8000 ? (r & 0x7FFF) : 0;
+    pl.push(!on ? emptyPlace() : { on, user, e: user ? 0 : (r >> 8) & 127, p: user ? 0 : r & 255, mpat: !!(f & 64), mute: !!(f & 128),
+      level: c[q + 3] === F.LV_OWN ? null : c[q + 3] & 127, pan: s8(c[q + 4]) === F.PAN_OWN ? null : s8(c[q + 4]), pat: c[q + 5], layer: c[q + 6] });
+  }
+  for (let j = 0; j < F.NARP; j++) arp.push(Array.from(c.subarray(F.arp + j * F.ARPL, F.arp + (j + 1) * F.ARPL)));
+  return { pl, arp, dkit: c[F.dkit], dathi: c[F.dathi], dp: Array.from(c.subarray(F.dp, F.dp + F.NDR)) };
+}
+// the model -> into a v5 record (c: its bytes, kept where the editor knows nothing)
+export function pack5into(c, m) {
+  const F = SONG5;
+  m.pl.forEach((x, n) => { if (x.on && x.layer) { const o = m.pl[x.layer - 1]; if (x.layer - 1 === n || !o || !o.on || o.layer !== n + 1) x.layer = 0; } });   // (LAYER: mutual, not itself, no chains: the unit refuses a bank otherwise)
+  { const seen = new Set(); m.arp.forEach((a, j) => { if (a && a[0] && (seen.has(a[0]) || !m.pl[a[0] - 1] || !m.pl[a[0] - 1].on)) m.arp[j] = []; else if (a && a[0]) seen.add(a[0]); }); }
+  m.pl.forEach((x, n) => {
+    const q = F.place + n * F.PL;
+    c.fill(0, q, q + F.PL);
+    if (!x.on) return;
+    c[q] = 1 | (x.mpat ? 64 : 0) | (x.mute ? 128 : 0);
+    const r = x.user ? 0x8000 | (x.user & 0x7FFF) : ((x.e & 127) << 8) | (x.p & 255);
+    c[q + 1] = r & 255; c[q + 2] = r >> 8;
+    c[q + 3] = x.level == null ? F.LV_OWN : clamp(x.level, 0, 127); c[q + 4] = (x.pan == null ? F.PAN_OWN : clamp(x.pan, -64, 63)) & 255;
+    c[q + 5] = clamp(x.pat, 0, 24); c[q + 6] = clamp(x.layer, 0, 16);
+  });
+  for (let j = 0; j < F.NARP; j++) { const a = m.arp[j] || []; for (let i = 0; i < F.ARPL; i++) c[F.arp + j * F.ARPL + i] = a[i] || 0; }
+  c[F.dkit] = m.dkit; c[F.dathi] = m.dathi;
+  for (let i = 0; i < F.NDR; i++) c[F.dp + i] = (m.dp[i] || 0) & 255;
+  return c;
+}
+// v4 record -> v5 (what the unit does at power-on, lnp_c_conv; the editor needs it to put a v4 song on a v5 store): places keep
+// their index; the drum place becomes empty; the bank patterns of places 1..7 -> place.pattern; the PAT arps of places 1..7 ->
+// arp slots; the drums' record -> dkit / dathi / dp (no drums: the factory kit, default values)
+export function song4to5(c4) {
+  const c = new Uint8Array(SONG_LAY[5].size), O = OFF.song, G = SONG4, F = SONG5;
+  if (c4[O.used] !== LNP.USED || c4[O.ver] !== 4) return c;
+  c.set(c4.subarray(0, G.pref)); c[O.ver] = 5;
+  const dr = c4[G.drum] < LNP.SND ? c4[G.drum] : 0xFF, ar = [];
+  for (let n = 0; n < F.NPL; n++) {
+    const q = G.plc + n * G.PLC, o = F.place + n * F.PL, k = c4[q] & 3;
+    if (k !== 1 || n === dr) continue;                                  // (kind 2: the drums leave the list)
+    c[o] = 1 | (c4[q] & 0x80) | (c4[F.arp + 0] === 0 ? 0 : 0);
+    const su = c4[q + 3] | (c4[q + 4] << 8);
+    const r = su ? 0x8000 | su : ((c4[q + 1] & 127) << 8) | c4[q + 2];
+    c[o + 1] = r & 255; c[o + 2] = r >> 8;
+    c[o + 3] = c4[q + 5]; c[o + 4] = c4[q + 6];
+    if (n < LNP.SND) { if (c[o + 3] === F.LV_OWN) c[o + 3] = G.LV_DEF; if (s8(c[o + 4]) === F.PAN_OWN) c[o + 4] = 0; }   // (as the unit saves it: 1.4.x played a place's own level and pan as 104 and 0)
+    if (n < LNP.SND) c[o + 5] = c4[G.pref + n];
+    if (n < LNP.SND && c4[G.arp + n * G.NARP] === G.AM_PAT && ar.length < F.NARP) { c[o] |= 64; ar.push([1 + n, ...c4.subarray(G.arp + n * G.NARP, G.arp + (n + 1) * G.NARP)]); }
+  }
+  ar.forEach((a, j) => c.set(a, F.arp + j * F.ARPL));
+  if (dr !== 0xFF) {                                              // (the drums' kit and values; their level, pan and mute come from their place, not from dp[])
+    const q = G.plc + dr * G.PLC;
+    c[F.dkit] = c4[G.dkit]; c[F.dathi] = c4[G.dathi]; c.set(c4.subarray(G.dp, G.dp + G.NDR), F.dp);
+    if (!(c4[q + 3] | c4[q + 4])) c[F.dkit] = c4[q + 2];                          // (a factory kit on the place is the kit that plays)
+    if (c4[q + 5] !== F.LV_OWN) c[F.dp + P_LEVEL] = c4[q + 5] & 127;               // (own level / pan: the drums' own values stay)
+    if (s8(c4[q + 6]) !== F.PAN_OWN) c[F.dp + P_PAN] = c4[q + 6];
+    c[F.dp + P_MUTE] = c4[q] & 0x80 ? 1 : 0;
+  }
+  else { const d = defaultDrums(); c[F.dkit] = d.dkit; c[F.dathi] = d.dathi; c[F.dp] = d.dp[0]; c[F.dp + 63] = d.dp[63]; }
+  return c;
+}
+// v5 -> the editor's legacy v4 projection (for the views that still read s.snd / s.ref): places keep their index, no drum place
+export function song5to4(c5) {
+  const c = new Uint8Array(SONG_LAY[4].size), O = OFF.song, G = SONG4, F = SONG5;
+  if (c5[O.used] !== LNP.USED || c5[O.ver] !== 5) return c;
+  c.set(c5.subarray(0, G.pref)); c[O.ver] = 4; c[G.drum] = 0xFF;
+  for (let n = 0; n < F.NPL; n++) {
+    const q = F.place + n * F.PL, o = G.plc + n * G.PLC;
+    if ((c5[q] & 3) !== 1) continue;
+    const r = c5[q + 1] | (c5[q + 2] << 8);
+    c[o] = 1 | (c5[q] & 0x80);
+    if (r & 0x8000) { c[o + 3] = r & 255; c[o + 4] = (r >> 8) & 127; } else { c[o + 1] = (r >> 8) & 127; c[o + 2] = r & 255; }
+    c[o + 5] = c5[q + 3]; c[o + 6] = c5[q + 4];
+    if (n < LNP.SND) c[G.pref + n] = c5[q + 5];
+  }
+  return c;
+}
+// a v5 song's record: the header from the song's fields, the rest from its model; what the editor does not know stays
+export function encode5(s) {
+  const c = Uint8Array.from(s.rec5 || new Uint8Array(SONG_LAY[5].size)), v = new DataView(c.buffer), O = OFF.song;
+  c[O.used] = LNP.USED; c[O.ver] = 5; c[O.np] = s.np; c[O.root] = s.root % 12; c[O.scale] = s.scale; c[O.sig] = s.sig;
+  v.setInt16(O.bpm, clamp(s.bpm, 40, 240), true); v.setInt16(O.swing, clamp(s.swing, 0, 100), true);
+  wrStr(c, O.name, 12, s.name || " ");
+  return pack5into(c, s.v5);
+}
 // a unit's record (layout L) <-> the editor's (v2, 1,280 B)
-const fromUnit = (r, L) => (L.v === 4 ? songUnpack(songUnpack4(r)) : L.v === 3 ? songUnpack(r) : r);
-const toUnit = (r, L) => (L.v === 4 ? songPack4(songPack(r)) : L.v === 3 ? songPack(r) : r);
+const fromUnit = (r, L) => (L.v === 5 ? songUnpack(songUnpack4(song5to4(r))) : L.v === 4 ? songUnpack(songUnpack4(r)) : L.v === 3 ? songUnpack(r) : r);
+const toUnit = (r, L) => (L.v === 5 ? song4to5(songPack4(songPack(r))) : L.v === 4 ? songPack4(songPack(r)) : L.v === 3 ? songPack(r) : r);
 export function decodeBank(b, bank, L = SONG_LAY[2]) {
   const out = [];
   for (let i = 0; i < L.perBank; i++) {
     const k = bank * L.perBank + i;
     if (k >= LNP.SONGS) break;                                   // (v3: the 28th place)
-    const r = b && b.length === L.bank ? b.subarray(i * L.size, (i + 1) * L.size) : null;
-    out.push(r ? decodeSong(fromUnit(r, L), k, L.v === 4) : emptySong(k));
+    let r = b && b.length === L.bank ? b.subarray(i * L.size, (i + 1) * L.size) : null;
+    let was4 = null;
+    if (r && L.v === 5 && r[0] === LNP.USED && r[1] === 4) { was4 = Uint8Array.from(r); r = song4to5(r); }   // (a v4 record on a v5 unit stays v4 there until saved; the editor shows it as v5 and writes it back as it was unless it is changed)
+    const sg = r ? decodeSong(fromUnit(r, L), k, L.v >= 4) : emptySong(k);
+    if (r && L.v === 5 && sg.used) { sg.v5 = unpack5(r); sg.rec5 = Uint8Array.from(r); if (was4) sg.was4 = was4; }   // (2.0: the places and the drums are the model's; s.snd / s.ref a projection)
+    out.push(sg);
   }
   return out;
 }
 export function encodeBank(songs, L = SONG_LAY[2]) {
   const b = new Uint8Array(L.bank);
-  songs.slice(0, L.perBank).forEach((s, i) => { const r = encodeSong(s); b.set(toUnit(r, L), i * L.size); });
+  songs.slice(0, L.perBank).forEach((s, i) => {
+    if (L.v === 5 && s.used && s.v5) {
+      const c5 = encode5(s);
+      if (s.was4) { const o = s.base5 || song4to5(s.was4); if (o.length === c5.length && o.every((x, j) => x === c5[j])) { b.set(s.was4, i * L.size); return; } }   // (not changed: the v4 record as it was)
+      b.set(c5, i * L.size); return;
+    }
+    const r = encodeSong(s); b.set(toUnit(r, L), i * L.size);
+  });
   return b;
 }
 // a Map's song banks (either layout) -> the same songs in layout L (the rest of the Map as it is). A bank absent from the
@@ -298,6 +416,7 @@ export function encodeBank(songs, L = SONG_LAY[2]) {
 export function convertSongs(objs, L) {
   const F = songLayOf(objs);
   if (F.v === L.v) return objs;
+  if (L.v === 5 && F.v === 4) return objs;                      // (2.0: a v4 bank stays v4; the unit takes it as it is (contract v2) and a song becomes v5 when saved)
   const songs = Array.from({ length: LNP.SONGS }, (_, k) => null);
   for (const [id, d] of objs) if (isSongId(id) && id - LNP.OBJ_SONG0 < F.banks) decodeBank(d && d.length ? d : null, id - LNP.OBJ_SONG0, F).forEach((s) => { songs[s.slot] = s; });
   const out = new Map([...objs].filter(([id]) => !isSongId(id)));
@@ -344,11 +463,11 @@ export function decodeSetobj(b) {
       row: [0, 1, 2, 3, 4, 5].map((r) => (has ? v.getUint32(p + 8 + 4 * r, true) : 0)) });
   }
   // the pedal map: defaults CC 20..32 (lnp_boot), the stored one when its mark is there
-  const ped = PED_ACTION.map((_, i) => (i === 12 ? 85 : 20 + i));   // (DROP CC 85: 32 is the bank select's LSB)
+  const ped = PED_ACTION.map((_, i) => (i === 12 ? 85 : i === 13 ? PED_STOP_DEFAULT : i === 14 ? 0 : 20 + i));   // (DROP CC 85: 32 is the bank select's LSB)
   if (len >= S.ext && o[S.ped + LNP.PA0] === LNP.PED_OK) for (let i = 0; i < LNP.PA0; i++) ped[i] = o[S.ped + i];
   else if (len >= S.ext && o[S.ped + LNP.PA0 - 1] === LNP.PED_OK) for (let i = 0; i < LNP.PA0 - 1; i++) ped[i] = o[S.ped + i];
   let quant = 0, countIn = 0;
-  if (len >= S.size && o[S.ext] === LNP.EXT_OK) { quant = o[S.ext + 1] & 3; countIn = o[S.ext + 2] & 1; ped[11] = o[S.ext + 3]; ped[12] = o[S.ext + 4]; }
+  if (len >= S.size && o[S.ext] === LNP.EXT_OK) { quant = o[S.ext + 1] & 3; countIn = o[S.ext + 2] & 1; ped[11] = o[S.ext + 3]; ped[12] = o[S.ext + 4]; const st7 = o[S.ext + 7]; if (st7 >= 1 && st7 < 0x80) ped[13] = st7; else if (st7 === 0x80) ped[13] = 0; const m5 = o[S.ext + 5] ^ 0x80; if (o[S.ext + 5] && m5 < 0x80) ped[14] = m5; }   // (ext[7] STOP: 1..127 its CC, 0x80 OFF, else 86; ext[5] master MUTE = code ^ 0x80, 0 OFF)   // (2.0: ext[7] STOP's CC; 0 or a 1.x mark >= 0x80 = the default)
   const r2 = set.rsv[2];
   const out = { raw: o, len, set, scn, ugr, ped, quant, countIn,
     mono: (r2 >> 1) & 1, midi: decodeMidi(o, set), fad: decodeFad(o, len) };
@@ -424,6 +543,17 @@ export function encodeSetobj(d) {
   for (let i = 0; i < LNP.PA0; i++) o[S.ped + i] = d.ped[i];
   o[S.ped + LNP.PA0] = LNP.PED_OK;
   o[S.ext] = LNP.EXT_OK; o[S.ext + 1] = d.quant & 3; o[S.ext + 2] = d.countIn & 1; o[S.ext + 3] = d.ped[11]; o[S.ext + 4] = d.ped[12];
+  // (ext[7] STOP: its CC, 0x80 OFF, the default 80 leaves a byte of 0 or >= 0xC0 as it came; ext[5] master MUTE = code ^ 0x80, 0 OFF)
+  if (d.ped[13] !== undefined) {
+    const v = d.ped[13], b7 = o[S.ext + 7];
+    if (v === 0) o[S.ext + 7] = 0x80;
+    else if (v !== PED_STOP_DEFAULT) o[S.ext + 7] = v;
+    else if (b7 >= 1 && b7 < 0xC0) o[S.ext + 7] = PED_STOP_DEFAULT;
+  }
+  if (d.ped[14] !== undefined) {
+    const v = d.ped[14];
+    if (v > 0 && v < 0x80) o[S.ext + 5] = v ^ 0x80; else if (o[S.ext + 5] && (o[S.ext + 5] ^ 0x80) < 0x80) o[S.ext + 5] = 0;
+  }
   return o;
 }
 // a pedal code: 0..127 CC n, 0x81..0xFF NOTE 1..127, 0x80 OFF

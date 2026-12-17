@@ -342,11 +342,19 @@ export function song4to5(c4) {
     const r = su ? 0x8000 | su : ((c4[q + 1] & 127) << 8) | c4[q + 2];
     c[o + 1] = r & 255; c[o + 2] = r >> 8;
     c[o + 3] = c4[q + 5]; c[o + 4] = c4[q + 6];
+    if (n < LNP.SND) { if (c[o + 3] === F.LV_OWN) c[o + 3] = G.LV_DEF; if (s8(c[o + 4]) === F.PAN_OWN) c[o + 4] = 0; }   // (as the unit saves it: 1.4.x played a place's own level and pan as 104 and 0)
     if (n < LNP.SND) c[o + 5] = c4[G.pref + n];
     if (n < LNP.SND && c4[G.arp + n * G.NARP] === G.AM_PAT && ar.length < F.NARP) { c[o] |= 64; ar.push([1 + n, ...c4.subarray(G.arp + n * G.NARP, G.arp + (n + 1) * G.NARP)]); }
   }
   ar.forEach((a, j) => c.set(a, F.arp + j * F.ARPL));
-  if (dr !== 0xFF) { c[F.dkit] = c4[G.dkit]; c[F.dathi] = c4[G.dathi]; c.set(c4.subarray(G.dp, G.dp + G.NDR), F.dp); }
+  if (dr !== 0xFF) {                                              // (the drums' kit and values; their level, pan and mute come from their place, not from dp[])
+    const q = G.plc + dr * G.PLC;
+    c[F.dkit] = c4[G.dkit]; c[F.dathi] = c4[G.dathi]; c.set(c4.subarray(G.dp, G.dp + G.NDR), F.dp);
+    if (!(c4[q + 3] | c4[q + 4])) c[F.dkit] = c4[q + 2];                          // (a factory kit on the place is the kit that plays)
+    if (c4[q + 5] !== F.LV_OWN) c[F.dp + P_LEVEL] = c4[q + 5] & 127;               // (own level / pan: the drums' own values stay)
+    if (s8(c4[q + 6]) !== F.PAN_OWN) c[F.dp + P_PAN] = c4[q + 6];
+    c[F.dp + P_MUTE] = c4[q] & 0x80 ? 1 : 0;
+  }
   else { const d = defaultDrums(); c[F.dkit] = d.dkit; c[F.dathi] = d.dathi; c[F.dp] = d.dp[0]; c[F.dp + 63] = d.dp[63]; }
   return c;
 }

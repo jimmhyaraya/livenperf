@@ -57,8 +57,8 @@ const file = (...s) => JSON.stringify({ format: "livenperf-sound", version: 1, f
   // --- USER sound -> song (Sounds tab, To song)
   const curName = await p.locator("#song input[type=text]").first().inputValue();
   await p.click('#tabs button[data-tab="sounds"]'); await p.waitForTimeout(1500);
-  const rowU = p.locator("#sb tr", { hasText: "IMPA" }).first();
-  await rowU.locator("button", { hasText: "To song" }).click(); await p.waitForTimeout(300);
+  await p.locator("#sb .scard", { hasText: "IMPA" }).first().click();
+  await p.locator("#sb .sbact button", { hasText: "To song" }).click(); await p.waitForTimeout(300);
   const before = n0 + 3;
   t(await p.locator(".uto").count() === 1 && /First empty place/.test(await p.textContent(".uto")) && !/\b1-7\b|track/i.test(await p.textContent(".uto")), "To song: first empty place, no places 1-7 / track wording");
   const opt = await p.locator(".uto select").first().locator("option", { hasText: curName }).first().getAttribute("value");
