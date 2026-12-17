@@ -211,6 +211,7 @@ static void lnp_play_place(uint32_t place);
 static void lnp_sound_step(int32_t d);
 static uint32_t lnp_place_trk(uint32_t place);
 static int lnp_place_ringing(uint32_t place);
+static int lnp_trk_rings(uint32_t t);
 static uint32_t lnp_place_layer(uint32_t place);
 static void lnp_ring_stop(void);
 static int lnp_drums_muted(void);

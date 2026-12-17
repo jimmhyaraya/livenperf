@@ -126,7 +126,8 @@ static void lists(void)
           "SOUNDS: total %u pos %u", lnp_view.total, lnp_view.pos);
     for (i = 0; i < lnp_view.nrows; i++)
         eng += lnp_view.row[i].eng[0] != 0;
-    CHECK(eng >= 6u && !strcmp(lnp_view.row[6].eng, "DRUM"), "SOUNDS: engines (%u, row 7 %s)", eng, lnp_view.row[6].eng);
+    CHECK(eng >= 6u && strcmp(lnp_view.row[6].eng, "DRUM") != 0 && lnp_view.row[6].eng[0],   /* (2.0: MY ATUN's 7 a */
+          "SOUNDS: engines (%u, row 7 %s)", eng, lnp_view.row[6].eng);                    /* sound, its drums apart) */
     CHECK(lnp_view.row[0].trk == 0u, "SOUNDS: T1 plays sound 1 (%u)", lnp_view.row[0].trk);
     p = page_of(GR_BROWSE, 0);
     go(p);

@@ -2378,10 +2378,13 @@ int main(void)
         }
         {                                                /* 7.2: a user groove, from the drum steps */
             uint32_t k;
+            uint8_t dr0 = lnp_scn[lnp_scene].drum, sc0 = lnp_scene;
             lnp_grv_sel = 1;                             /* ROCK */
             lnp_knob(GR_LGRV, 1, 1);
             lnp_knob(GR_LGRV, 1, 1);
-            CHECK(lnp_groove_now == 0xFEu && (TDRUM->dstep[0].on[0] & 1u), "GROOVES: LOAD ROCK into the drum steps");
+            CHECK(lnp_groove_now == 1u && (TDRUM->dstep[0].on[0] & 1u) && lnp_scn_groove(&lnp_scn[lnp_scene]) == 1u &&
+                      !strcmp(ui.msg, "THE SONG'S GROOVE"),
+                  "2.0: GROOVES: LOAD ROCK, the song's groove (the part playing), into the drum steps");
             dstep_set(&TDRUM->dstep[1], 13, LV_SOFT, 0);  /* (as the GRID does) a shaker on step 2 */
             lnp_knob(GR_LGRV, 2, 1);
             lnp_knob(GR_LGRV, 2, 1);
@@ -2392,8 +2395,9 @@ int main(void)
                   "GROOVE: USER 1, the grooves on the way heard (the shaker not in them) on %u now %u", lnp_gpv.on, lnp_groove_now);
             lnp_knob(GR_LGRV, 2, 1);
             lnp_knob(GR_LGRV, 2, 1);
-            CHECK(!lnp_gpv.on && (TDRUM->dstep[1].on[1] & (1u << 5)) && lnp_groove_now == 0xFEu,
+            CHECK(!lnp_gpv.on && (TDRUM->dstep[1].on[1] & (1u << 5)) && lnp_groove_now == 1u,
                   "SAVE: the drum steps given back first (the shaker)");
+            lnp_scn[sc0].drum = dr0;                     /* (the part's drums as they were) */
             CHECK(lnp_ugr(0) == 16u && lnp_pbank_xip && lnp_pbank_xip->gh[0].ok == LNP_LGR_OK, "USER 1 saved (16 steps), in the bank");
             {
                 uint32_t cell[DRUM_LANES][4], div = 0, len = lnp_groove_cells(LNP_NGROOVE + 1u, cell, &div);
@@ -2719,12 +2723,14 @@ int main(void)
             lnp_knob(GR_LMCH, 2, 6);   /* (PEDAL 5: from OFF, 0.5) */
             song.playing = 0;
             song.sel = 0;
-            CHECK(lnp_snd_pick(0) && lnp_tsnd[0] == 0, "the track 1 on sound 1");
-            LNP_MIN(0xB4u, 27, 127);                     /* CC 27: SND + */
-            CHECK(lnp_tsnd[0] != 0 && lnp_tsnd[0] < LNP_SND, "CC 27: the next sound (%u)", (unsigned)lnp_tsnd[0]);
-            s0 = lnp_tsnd[0];
+            lnp_play_place(0);
+            CHECK(lnp_place == 0u && lnp_tsnd[song.sel] == 0, "sound 1 chosen");
+            LNP_MIN(0xB4u, 27, 127);                     /* CC 27: SND + (2.0: the song's sounds) */
+            CHECK(lnp_place != 0 && lnp_place < LNP_SNDS, "CC 27: the next sound (%u)", (unsigned)lnp_place);
+            s0 = lnp_place;
             LNP_MIN(0xB4u, 26, 127);                     /* CC 26: SND - */
-            CHECK(lnp_tsnd[0] == 0, "CC 26: back to sound 1 (from %u)", (unsigned)s0);
+            CHECK(lnp_place == 0, "CC 26: back to sound 1 (from %u)", (unsigned)s0);
+            song.sel = 0;
             lnp_knob(GR_LPED, 0, (int32_t)LNP_PA_LATCH); /* LATCH: LEARN a NOTE */
             CHECK(lnp_pact == LNP_PA_LATCH, "MIDI 5: ACTION LATCH");
             lnp_knob(GR_LPED, 3, 1);
@@ -2863,7 +2869,7 @@ int main(void)
         CHECK(lnp_show && lnp_cur != LNP_NONE && lnp_set.n >= 2u && lnp_scn_count() >= 2u, "pedals in Show: a set, parts");
         w = fl_erases + fl_progs;
         for (tries = 0; tries < 2; tries++) {            /* plain, then with the screen locked */
-            lnp_show_list = (uint8_t)tries, lnp_pick = (uint8_t)tries;
+            lnp_show_list = (uint8_t)tries;
             c0 = lnp_cur;
             PED(20 + LNP_PA_SONGU, 127);
             CHECK(lnp_cur != c0, "pedals in Show (%d): SONG+", tries);
@@ -2881,21 +2887,24 @@ int main(void)
             frames(2);
             CHECK(lnp_scene == 0u, "pedals in Show (%d): PART# 1", tries);
             song.sel = 0;
-            sc0 = lnp_tsnd[0];
+            sc0 = lnp_place;                             /* (2.0: the song's sounds, lnp_sound_step) */
             PED(20 + LNP_PA_SNDU, 127);
-            CHECK(lnp_tsnd[0] != sc0, "pedals in Show (%d): SND+", tries);
+            CHECK(lnp_place != sc0 || lnp_nsounds() < 2u, "pedals in Show (%d): SND+ (%u, %u)", tries, sc0, lnp_place);
             PED(20 + LNP_PA_SNDD, 127);
-            CHECK(lnp_tsnd[0] == sc0, "pedals in Show (%d): SND-", tries);
+            CHECK(lnp_place == sc0, "pedals in Show (%d): SND-", tries);
             PED(20 + LNP_PA_TAP, 127);
             PED(20 + LNP_PA_TAP, 127);                   /* (no crash, no lock; the tempo has its own test) */
             PED(20 + LNP_PA_LATCH, 127);
             CHECK(lnp_latch != 0u, "pedals in Show (%d): LATCH on", tries);
             PED(20 + LNP_PA_LATCH, 127);
             CHECK(!lnp_latch, "pedals in Show (%d): LATCH off", tries);
-            PED(20 + LNP_PA_MUTE, 127);
-            CHECK(lnp_mute, "pedals in Show (%d): MUTE", tries);
-            PED(20 + LNP_PA_MUTE, 127);
-            CHECK(!lnp_mute, "pedals in Show (%d): MUTE off", tries);
+            {                                            /* (2.0: the pedal's MUTE, the drums') */
+                int m0 = lnp_drums_muted();
+                PED(20 + LNP_PA_MUTE, 127);
+                CHECK(lnp_drums_muted() != m0, "pedals in Show (%d): DRUMS (MUTE)", tries);
+                PED(20 + LNP_PA_MUTE, 127);
+                CHECK(lnp_drums_muted() == m0, "pedals in Show (%d): DRUMS again", tries);
+            }
             lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_PUNCH, 127u);
             frames(2);
             CHECK(lnp_pon, "pedals in Show (%d): PUNCH held", tries);
@@ -3093,7 +3102,7 @@ int main(void)
             frames(3);
         }
         CHECK(fl_erases + fl_progs == w, "pedals in Show: nothing written");
-        lnp_show_list = 0, lnp_pick = 0;
+        lnp_show_list = 0;
         lnp_show_exit();
         frames(3);
     }
@@ -3429,7 +3438,8 @@ int main(void)
             lnp_stage_draw();
             memcpy(a, screen, sizeof a);
             CHECK(lnp_beat_now(&n) != b0 && memcmp(a, c, sizeof a) &&
-                      !memcmp(a, c, 240u * 184u * 2u) && !memcmp(a + 240 * 194, c + 240 * 194, 240u * 46u * 2u),
+                      !memcmp(a, c, 240u * LNP_SY_DOTS * 2u) &&   /* (2.0: the strip at LNP_SY_DOTS, 16 rows) */
+                      !memcmp(a + 240 * (LNP_SY_DOTS + 16), c + 240 * (LNP_SY_DOTS + 16), 240u * (224u - LNP_SY_DOTS) * 2u),
                   "1.2.1 beat dots: the beat moved, only their strip drawn (%u -> %u)", (unsigned)b0, (unsigned)lnp_beat_now(&n));
             ui.force = 1;
             lnp_stage_draw();

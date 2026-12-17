@@ -613,7 +613,9 @@ int main(void)
         fe = fl_erases;
         CHECK(lnp_pon_on() && lnp_pon_row == 1u && !lnp_pon_taken(1), "PUT ON again: on its place, 2, not taken");
         press(B_SAVE);
-        CHECK(!lnp_pon_src && lnp_place == 1u && fl_erases == fe, "the same sound: its place, nothing written");
+        CHECK(lnp_pon_on() && lnp_place == 1u && fl_erases == fe && !strcmp(ui.msg, "ALREADY HERE"),
+              "the same sound: its place, SAVE does nothing (UX: ALREADY HERE)");
+        press(B_HOME);
         go_home();
         frames(3);
         lnp_open_graph(GR_LSND);
