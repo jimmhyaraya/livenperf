@@ -35,7 +35,7 @@ async function demo() {
   check(names0.length === 16, "the panel has 16 places", "", names0.length);
   const on0 = names0.filter((x) => x && !/^(free|libre)$/i.test(x));
   check(same(on0, setNames), "the panel's places = the Set tab's sound list of song 1 (names, order)", "", { panel: on0, set: setNames });
-  const hint0 = await p.textContent("#libpanel p.note");
+  const hint0 = await p.textContent("#libpanel p.note:not(.undo)");
   check(/5\/16/.test(hint0), "the count says 5/16", "", hint0);
   const raw0 = await demoSong(p, 0), pl0 = pl(raw0);
   info("song 1 places before: " + pl0.map((x, i) => x.kind ? `${i + 1}:${x.user ? "U" + x.user : "E" + x.engine + "P" + x.preset} L${x.level} P${x.pan} pat${x.pattern} lay${x.layer}` : "").filter(Boolean).join(" | "));
@@ -45,7 +45,7 @@ async function demo() {
   check(names1[6] === "DEMO BASS", "DEMO BASS dropped on place 7 lands in place 7", "", names1[6]);
   check(same(names1.filter((_, i) => i !== 6), names0.filter((_, i) => i !== 6)), "the other 15 places unchanged on screen", "", names1);
   check(/1 change/.test(await sendTxt(p)), "Send counter: 1 change (song 1)", "", await sendTxt(p));
-  check(/6\/16/.test(await p.textContent("#libpanel p.note")), "the count goes to 6/16", "", await p.textContent("#libpanel p.note"));
+  check(/6\/16/.test(await p.textContent("#libpanel p.note:not(.undo)")), "the count goes to 6/16", "", await p.textContent("#libpanel p.note:not(.undo)"));
   await R.shot(p, "rd3-panel-drop-place7.png");
   // 4. undo
   const undoBtn = await p.locator("#libpanel button, #sb button", { hasText: /^(Undo|Deshacer)/ }).count();
@@ -53,6 +53,7 @@ async function demo() {
   await p.keyboard.press("Control+z"); await p.waitForTimeout(400);
   const afterZ = await panelNames(p);
   check(undoBtn > 0 || afterZ[6] !== "DEMO BASS", "a drop can be undone (an Undo button, or Ctrl+Z)", "RD-25", { undoButtons: undoBtn, place7AfterCtrlZ: afterZ[6] });
+  if (afterZ[6] !== "DEMO BASS") { info("Ctrl+Z undid the drop (RD-25, 04f64dd): DEMO BASS dropped on place 7 again for the rest"); await drop(p, "DEMO BASS", 6); }
   // 3. occupied place 2: cancel, then OK
   p.dlg.next = false;
   await drop(p, "DEMO PAD", 1);

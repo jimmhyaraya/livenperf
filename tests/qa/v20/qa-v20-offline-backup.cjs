@@ -72,7 +72,7 @@ async function fill(p, tag, { emu, smk, seed }) {
   await p.locator("#lists ol li").first().click(); await p.waitForTimeout(400);
   await p.fill("#song input[type=text]", "QA BACKUP"); await p.press("#song input[type=text]", "Tab");
   const bpm = p.locator("#song input[type=number]").first(); await bpm.fill("134"); await bpm.press("Tab");
-  await p.locator("#lists ol li").nth(1).hover(); await p.locator("#lists ol li").nth(1).locator("button", { hasText: "▼" }).click({ force: true }); await p.waitForTimeout(300);
+  await p.locator("#lists ol li").nth(1).hover(); await p.locator("#lists ol li").nth(1).locator('button:has-text("▼"), button:has(.ic-dn)').first().click({ force: true }); await p.waitForTimeout(300);   // (▼ text on 0.25, a CSS icon on the redesign)
   await O.tab(p, "pedals");
   const pin = p.locator("table.ped tbody tr").first().locator("input[type=number]"); await pin.fill("51"); await pin.press("Tab");
   const chSel = p.locator("main section.card").first().locator(".grid select").first();

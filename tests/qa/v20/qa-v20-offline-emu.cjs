@@ -56,15 +56,15 @@ async function shows(p) {
     // the Sounds tab's ▲ / ▼ (hear the sound above / below): checked on their own, the sweep's single click can land on a stop
     await O.tab(p, "sounds", 3000);
     const hear = async () => [await p.$$eval("#sb tr.hearing b", (a) => a.map((e) => e.textContent).join()), await p.emu.evaluate(() => window.__qaRx)];
-    const h0 = await hear(); await p.locator("#sb .row button", { hasText: "▼" }).first().click(); await p.waitForTimeout(900);
-    const h1 = await hear(); await p.locator("#sb .row button", { hasText: "▼" }).first().click(); await p.waitForTimeout(900);
-    const h2 = await hear(); await p.locator("#sb .row button", { hasText: "▲" }).first().click(); await p.waitForTimeout(900);
+    const h0 = await hear(); await p.locator('#sb .row button:has-text("▼"), #sb .row button:has(.ic-dn)').first().click(); await p.waitForTimeout(900);
+    const h1 = await hear(); await p.locator('#sb .row button:has-text("▼"), #sb .row button:has(.ic-dn)').first().click(); await p.waitForTimeout(900);
+    const h2 = await hear(); await p.locator('#sb .row button:has-text("▲"), #sb .row button:has(.ic-up)').first().click(); await p.waitForTimeout(900);
     const h3 = await hear();
     check(h1[0] && h2[0] && h2[0] !== h1[0] && h3[0] === h1[0] && h3[1] > h2[1] && h2[1] > h1[1] && h1[1] > h0[1], `${tag} Sounds ▼ ▼ ▲: hears ${h1[0]}, ${h2[0]}, ${h3[0]} on the emulator (frames ${h0[1]}->${h3[1]})`, "QW-V20-V23", [h0, h1, h2, h3]);
     for (const t of TABS) {
       const r = await O.sweep(p, t, { max: 30 });
       const dead = r.filter((x) => x.alive === false);
-      const bnd = dead.filter((x) => (BOUNDARY[t] && BOUNDARY[t].test(x.text)) || (t === "sounds" && /^[▲▼]$/.test(x.text))), real = dead.filter((x) => !bnd.includes(x));
+      const bnd = dead.filter((x) => (BOUNDARY[t] && BOUNDARY[t].test(x.text)) || (t === "sounds" && /^([▲▼]|Hear the sound (above|below)|Escuchar el sonido de (arriba|abajo))/.test(x.text))), real = dead.filter((x) => !bnd.includes(x));
       if (bnd.length) info(`${tag} ${t}: no-op on a boundary (a one-song set) or checked on its own above: ${bnd.map((x) => x.text).join(", ")}`);
       check(real.length === 0, `${tag} tab ${t}: ${r.filter((x) => x.alive).length} of ${r.length} distinct enabled buttons do something`, "QW-V20-V23", real.map((x) => `${x.text}: ${x.what}`));
     }

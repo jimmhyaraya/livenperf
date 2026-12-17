@@ -25,7 +25,7 @@ async function sweep(p, label) {
   await L.tab(p, "set");
   if (await p.locator("#bAdd5").count()) {
     await p.click("#bAdd5"); await p.waitForTimeout(900); add("set:+Add sound", await L.pageText(p, "#sounds"));
-    await p.locator("#sounds h2 button", { hasText: /Sounds…|Sonidos…/ }).click(); await p.waitForTimeout(900); add("set:Sounds…", await L.pageText(p, "#sounds"));
+    await p.locator("#sounds h2 button", { hasText: /Sounds(…|\.\.\.)|Sonidos(…|\.\.\.)/ }).click(); await p.waitForTimeout(900); add("set:Sounds…", await L.pageText(p, "#sounds"));
     await p.locator("#sounds h2 button", { hasText: /Copy to songs|Copiar a canciones/ }).click(); await p.waitForTimeout(500); add("set:Copy to songs", await L.pageText(p, "#sounds"));
     await L.rows(p).nth(0).locator("button.hear").click(); await p.waitForTimeout(900); add("set:Hear msg", [await L.msg(p)]);
     await L.rows(p).nth(0).locator("button.hear").click(); await p.waitForTimeout(500);

@@ -22,9 +22,9 @@ const { check, info } = L;
   await zero("+ Add sound opened twice (opens / stays)");
   const pickOpen = await p.locator("#sounds .spick").count();
   info("+ Add sound clicked twice: picker open = " + pickOpen);
-  await p.locator("#sounds h2 button", { hasText: "Sounds…" }).click(); await p.waitForTimeout(500);
+  await p.locator("#sounds h2 button", { hasText: /^Sounds(…|\.\.\.)$/ }).click(); await p.waitForTimeout(500);
   const catOpen = await p.locator("#sounds .spick").count();
-  await p.locator("#sounds h2 button", { hasText: "Sounds…" }).click(); await p.waitForTimeout(400);
+  await p.locator("#sounds h2 button", { hasText: /^Sounds(…|\.\.\.)$/ }).click(); await p.waitForTimeout(400);
   check(catOpen === 1 && await p.locator("#sounds .spick").count() === 0, "Sounds… toggles the catalog open / closed");
   await zero("Sounds… opened and closed");
   await L.rows(p).nth(1).locator("button", { hasText: "Replace" }).click(); await p.waitForTimeout(800);
@@ -141,12 +141,12 @@ const { check, info } = L;
     await zero("Export");
     const wA = (await L.unitSongs(p)).writes;
     await L.rows(p).nth(ui).locator("button", { hasText: /^Edit$/ }).click(); await p.waitForTimeout(2500);
-    const opened = await p.locator("#sounds tr.under").count();
+    const opened = await p.locator("#sounds tr.under").count() || await p.locator(".sed > .sedhead").count();   // (editor redesign 04f64dd, RD-22: Set > Edit opens the sound's own view)
     check(opened === 1, "Edit on a USER place opens the sound editor under it");
     const hearOther = L.rows(p).nth(ui === 0 ? 1 : 0).locator("button.hear");
-    if (await hearOther.count()) { await hearOther.click(); await p.waitForTimeout(500); info("Hear another sound while editing: " + await L.msg(p)); }
+    if (await hearOther.count() && await hearOther.isVisible()) { await hearOther.click(); await p.waitForTimeout(500); info("Hear another sound while editing: " + await L.msg(p)); }
     // (editor redesign: no Done under the place; the sound's header has ◀ (back = Save to Uxx) and the tabs are hidden until it closes)
-    const dn = p.locator("#sounds tr.under button:text-matches('^(Done|Listo)$'), #sounds .sedhead .backbtn").first();
+    const dn = p.locator("#sounds tr.under button:text-matches('^(Done|Listo)$'), #sounds .sedhead .backbtn, .sed > .sedhead .backbtn").first();
     if (await dn.count()) { await dn.click(); await p.waitForTimeout(1500); }
     await zero("Edit a USER sound + Done without touching it");
     check((await L.unitSongs(p)).writes === wA, "Edit + Done unchanged: nothing written to the unit", "QW-V20-V14", `${wA} -> ${(await L.unitSongs(p)).writes}`);

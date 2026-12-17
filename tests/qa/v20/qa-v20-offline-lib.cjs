@@ -251,7 +251,7 @@ async function flow(p, tag, opt = {}) {
   await p.waitForTimeout(300);
   // setlist: row 2 down one
   const s2 = (await p.locator("#lists ol li").nth(1).locator(".nm").textContent()).trim();
-  await p.locator("#lists ol li").nth(1).hover(); await p.locator("#lists ol li").nth(1).locator("button", { hasText: "▼" }).click({ force: true }); await p.waitForTimeout(300);
+  await p.locator("#lists ol li").nth(1).hover(); await p.locator("#lists ol li").nth(1).locator('button:has-text("▼"), button:has(.ic-dn)').first().click({ force: true }); await p.waitForTimeout(300);   // (▼ text on 0.25, a CSS icon on the redesign)
   const s3now = (await p.locator("#lists ol li").nth(2).locator(".nm").textContent()).trim();
   check(s3now === s2, T(`setlist ▼ moves "${s2}" to row 3`), "", s3now);
   // pedals: action 1 -> CC 50

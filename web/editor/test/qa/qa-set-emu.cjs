@@ -137,7 +137,7 @@ async function waitIdle(p, ms = 30000) { const t0 = Date.now(); while (Date.now(
   // (the tab closes a moment after the 3rd frame: when the whole Send got through first, "Sent" is true and nothing is pending)
   const raced = /^Sent:/.test(cm) && !/change/.test((await L.sendLabel(p)).text);
   if (raced) console.log("     (the Send finished before the tab closed: the cut checks are skipped this run)");
-  check(raced || (cm && cm !== "Sending…" && !/^Sent:/.test(cm)), `${T} emulator closed during Send: an error is said`, cm);
+  check(raced || (cm && !/^Sending(…|\.\.\.)$/.test(cm) && !/^Sent:/.test(cm)), `${T} emulator closed during Send: an error is said`, cm);
   check(raced || /emulator|tab|closed/i.test(cm), `${T} QW-S2 emulator closed during Send: the words say the emulator is gone`, cm);
   await L.shot(p, `qa-set-emu-closed-send${EMU ? "-20" : ""}.png`);
   const st = await p.textContent("#status");

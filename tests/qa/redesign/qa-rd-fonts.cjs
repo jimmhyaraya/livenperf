@@ -23,7 +23,12 @@ const { check, info } = R;
       const same = await p.evaluate(() => { const c = document.createElement("canvas").getContext("2d"); const w = (f) => { c.font = f; return c.measureText("0123456789").width; }; return w('32px LNPBIG') === w('32px LNPBig') && w('32px LNPBig') !== w('32px monospace'); });
       check(same, "the value cell's family (written LNPBIG in viz2.css) resolves to the LNPBig font", "", fam);
     }
-    // glyph coverage: LNP texts with characters outside printable ASCII
+    // glyph coverage: LNP texts with characters outside printable ASCII. (04f64dd: Set > Edit is the sound's own view, without the
+    // lists and the song rows: the sound view, the Set tab and the Sounds tab are scanned one after the other)
+    for (const view of ["sound view", "Set", "Sounds"]) {
+    if (view !== "sound view" && await p.locator(".sed .backbtn").count()) { await p.locator(".sed .backbtn").click(); await p.waitForTimeout(1200); }
+    if (view === "Set") await R.tab(p, "set", 1200);
+    if (view === "Sounds") await R.tab(p, "sounds", 2500);
     const miss = await p.evaluate(() => {
       const out = new Set();
       document.querySelectorAll("button, th, legend, h1, h2, .vclab, .vcval, #tabs button").forEach((e) => {
@@ -35,19 +40,20 @@ const { check, info } = R;
       });
       return [...out];
     });
-    info(`${lang} ${W}: ${miss.length} LNP texts with characters the font does not have: ${JSON.stringify(miss.slice(0, 12))}`);
-    check(miss.length === 0, `${lang} ${W} px: every text in the LNP letter has its glyphs in the font (accents, ▲▼✕, −, …)`, "RD-9", miss.slice(0, 8));
+    info(`${lang} ${W} ${view}: ${miss.length} LNP texts with characters the font does not have: ${JSON.stringify(miss.slice(0, 12))}`);
+    check(miss.length === 0, `${lang} ${W} px ${view}: every text in the LNP letter has its glyphs in the font (accents, ▲▼✕, −, …)`, "RD-9", miss.slice(0, 8));
     // heading letter only on titles
     const big = await p.evaluate(() => [...document.querySelectorAll("main h2 select, main h2 .sp ~ *, main h2 span:not(.o):not(.sp)")].filter((e) => e.offsetParent && parseFloat(getComputedStyle(e).fontSize) >= 30).map((e) => e.tagName + ":" + (e.textContent || "").trim().slice(0, 20)));
-    check(big.length === 0, `${lang} ${W} px: no control or counter inside a heading in the 32 px letter`, "RD-10", big.slice(0, 6));
+    check(big.length === 0, `${lang} ${W} px ${view}: no control or counter inside a heading in the 32 px letter`, "RD-10", big.slice(0, 6));
     // the Set tab's sounds table: sound names readable
     const nm = await p.evaluate(() => [...document.querySelectorAll("#sounds table tbody tr td:nth-child(2) b")].slice(0, 5).map((b) => { const r = b.getBoundingClientRect(), lh = parseFloat(getComputedStyle(b).lineHeight) || 20; return { t: b.textContent, w: Math.round(r.width), lines: Math.round(r.height / lh) }; }));
     const worst = nm.reduce((m, x) => Math.max(m, x.lines), 0);
-    info(`${lang} ${W}: sound names in the Set table ${JSON.stringify(nm.slice(0, 3))}`);
-    if (W === 1280) check(worst <= 2, `${lang} 1280 px: the Set table's sound names take at most 2 lines`, "RD-8", nm.slice(0, 3));
+    info(`${lang} ${W} ${view}: sound names in the Set table ${JSON.stringify(nm.slice(0, 3))}`);
+    if (W === 1280 && view === "Set") check(nm.length > 0 && worst <= 2, `${lang} 1280 px: the Set table's sound names take at most 2 lines`, "RD-8", nm.slice(0, 3));
     // labels styled as buttons: same letter as the buttons
     const odd = await p.evaluate(() => [...document.querySelectorAll("header label, #sb h2 label, #sounds h2 label, header select")].filter((e) => e.offsetParent && !/LNP/.test(getComputedStyle(e).fontFamily)).map((e) => e.textContent.trim().slice(0, 20)));
-    check(odd.length === 0, `${lang} ${W} px: header / card buttons all in the same letter (no file-picker labels in another)`, "RD-10", odd);
+    check(odd.length === 0, `${lang} ${W} px ${view}: header / card buttons all in the same letter (no file-picker labels in another)`, "RD-10", odd);
+    }
     await R.shot(p, `rd-fonts-${lang}-${W}.png`);
     await R.close();
   }

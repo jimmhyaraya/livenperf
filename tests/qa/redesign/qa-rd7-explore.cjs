@@ -94,7 +94,9 @@ async function editDemoPad(p) {
     await p.keyboard.press("ArrowUp"); await p.keyboard.press("ArrowUp"); await p.waitForTimeout(300);
     const v1 = +(await c0.getAttribute("aria-valuenow"));
     info(`FM6 ENV ${await c0.getAttribute("aria-label")}: focusable ${foc}, keys ${v0} -> ${v1}`);
-    check(!foc && v1 === v0, "FM6: the dimmed ENV cells cannot be focused or changed from the keyboard (they are shown as off)", "RD-35", { focusable: foc, v0, v1 });
+    // (04f64dd: tabIndex -1 + aria-disabled: out of the Tab order; .focus() from a script still focuses any tabIndex -1 element,
+    // so the check is: not in the Tab order (tabIndex < 0) and no change by the keys)
+    check(f.tab.every((t) => t < 0) && v1 === v0, "FM6: the dimmed ENV cells are out of the Tab order and do not change from the keyboard (they are shown as off)", "RD-35", { tab: f.tab, scriptFocus: foc, v0, v1 });
     await R.shot(p, "rd7-fm6-noenv-1280.png");
     await p.locator(".sed .sedhead .sedact button", { hasText: /^(Discard|Descartar)$/ }).click().catch(() => {}); await p.waitForTimeout(1500);
     check(p.errs.length === 0, "sound view: no page errors", "", p.errs.slice(0, 3));

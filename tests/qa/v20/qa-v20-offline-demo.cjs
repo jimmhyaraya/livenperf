@@ -14,7 +14,8 @@ const ONLY = (process.argv[2] || "D1,D2,D3,D4").split(",");
 const TABS = ["set", "sounds", "pedals", "device", "grooves", "patterns", "users", "backup", "community", "help"];
 // a click that does nothing on a boundary (not a dead button): ▲ on the first row, Clear on an empty groove, New pattern on
 // the empty pattern already open
-const BOUNDARY = { set: /^▲$/, grooves: /^(Clear|Borrar|Limpiar)$/, patterns: /^(New pattern|Patrón nuevo)$/ };
+const BOUNDARY = { set: /^(▲|Up|Subir)$/,   // (redesign 04f64dd: the arrows are CSS icons, the button is named by its aria-label)
+  grooves: /^(Clear|Borrar|Limpiar)$/, patterns: /^(New pattern|Patrón nuevo)$/ };
 
 (async () => {
   const b = await O.L.launch();

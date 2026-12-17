@@ -102,11 +102,13 @@ const names = async (p) => (await L.table(p)).map((x) => x.name);
   p.answers.push(true);
   await L.rows(p).nth(f0).locator("button", { hasText: /^Edit$/ }).click(); await p.waitForTimeout(3500);
   const tE = await L.table(p);
-  check(/^U\d\d/.test(tE[f0].name) || /USER/.test(await L.rows(p).nth(f0).textContent()), "Edit + OK: the place now plays a new USER sound: " + tE[f0].name);
-  const sed = await p.locator("#sounds .sed, #sounds tr.under").count();
+  // (editor redesign 04f64dd, RD-22: Set > Edit is the sound's own view, the song rows are hidden: the header names the USER place)
+  const crumbE = tE[f0] ? "" : ((await p.locator(".sed .crumb").first().textContent().catch(() => "")) || "").trim();
+  check(tE[f0] ? (/^U\d\d/.test(tE[f0].name) || /USER/.test(await L.rows(p).nth(f0).textContent())) : /USER U\d+/.test(crumbE), "Edit + OK: the place now plays a new USER sound: " + (tE[f0] ? tE[f0].name : crumbE));
+  const sed = await p.locator("#sounds .sed, #sounds tr.under, .sed").count();
   check(sed >= 1, "the sound editor opens under the place");
   // Done without touching anything (editor redesign: the tabs are hidden while a sound is open: close it first, then count)
-  const done = p.locator("#sounds button", { hasText: /^(Done|Listo)$/ }).first(), back = p.locator("#sounds .sedhead .backbtn").first();
+  const done = p.locator("#sounds button", { hasText: /^(Done|Listo)$/ }).first(), back = p.locator("#sounds .sedhead .backbtn, .sed > .sedhead .backbtn").first();   // (redesign 04f64dd: Set > Edit is the Sounds view, outside #sounds)
   if (await done.count()) { await done.click(); await p.waitForTimeout(1500); } else if (await back.count()) { await back.click(); await p.waitForTimeout(2500); }
   const uB = await userUsed(p);
   check(uB === uA + 1, `USER used counter: ${uA} -> ${uB} (one new USER sound)`, "", { uA, uB });
