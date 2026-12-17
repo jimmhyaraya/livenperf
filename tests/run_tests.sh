@@ -229,7 +229,7 @@ run "soak: ${SOAK_MIN:-10} minutes of random live use (bounded, no hanging voice
 $CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -o "$OUT/soak_seq" tests/soak_test.c -lm
 run "soak with SLOOP's interface (LNP_SEQ_UI=1): 3 minutes, recording and free takes too" "$OUT/soak_seq" 3
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/stress_test" tests/stress_test.c -lm
-run "stress (2.4): FONT_L = FONT_S at 2x, hard random use of every 2.4 addition, clean stop" "$OUT/stress_test" "${STRESS_FRAMES:-40000}"
+run "stress (2.4): FONT_L (2.0: its own 16x32, S's cell at 2x), hard random use of every 2.4 addition, clean stop" "$OUT/stress_test" "${STRESS_FRAMES:-40000}"
 # the same under AddressSanitizer + UBSan: any read or write out of bounds stops it (left shifts of negative values
 # are left out: the DSP's two's complement idiom, as every compiler builds it; signed overflow is checked since #265)
 ASAN="${CC_UB:-cc} -O1 -g -w -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -Ibuild/gen -Ifirmware/src -Ifirmware/hal"

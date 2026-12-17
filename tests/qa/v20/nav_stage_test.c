@@ -1085,7 +1085,7 @@ static void c_mix_own(void)
     }
 }
 /* the footer (a sound's page): the place's number (1..16, 2.0: not T1-T3) in an amber badge; a drum page: "DR" */
-static uint32_t foot_badge_px(void) { return px(3, Y_FOOT + 19u); }   /* (lnp_ui.c lnp_foot_badge: cv_rect(2, 19)) */
+static uint32_t foot_badge_px(void) { return px(2, Y_FOOT + 28u); }   /* (lnp_ui.c lnp_foot_badge: lnp_rrect(2, 19, w, 18): its left edge, mid-height; 2.0 image D rounds the corners) */
 static void foot_t123(const char *where)
 {
     uint32_t i;

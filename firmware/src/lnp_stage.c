@@ -292,7 +292,7 @@ UI_SMALL static void lnp_stage_sounds(void)              /* four of the song's s
         if (!ok)
             continue;
         if (on)
-            cv_rect(0, y, 234, 21, C_AMB);
+            lnp_rrect(0, y, 234, 21, C_AMB);   /* (2.0 image D: rounded, lnp_gfx.h) */
         fmt_int(num, (int32_t)p + 1);
         cv_text(6, y + 3, &FONT_S, num, on ? C_BLACK : C_DIM);
         lnp_fitn(nm, 12);
@@ -319,8 +319,7 @@ UI_SMALL static void lnp_stage_drums(void)               /* DRUMS (red, muted), 
                                                           * reads as on, recording, and competes with SHOW) */
     if (lnp_cur == LNP_NONE)
         return;
-    cv_rect(2, LNP_SY_DRUM, 58, 1, rc), cv_rect(2, LNP_SY_DRUM + 18, 58, 1, rc);
-    cv_rect(2, LNP_SY_DRUM, 1, 19, rc), cv_rect(59, LNP_SY_DRUM, 1, 19, rc);
+    lnp_rframe(2, LNP_SY_DRUM, 58, 19, rc);
     cv_text(31 - text_w(&FONT_S, m ? "MUTED" : "DRUMS") / 2, LNP_SY_DRUM + 2, &FONT_S, m ? "MUTED" : "DRUMS", rc);
     lnp_drum_what(g);
     g[7] = 0;
@@ -448,7 +447,7 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
             str_cpy(nm, "PART ", sizeof nm);
             fmt_int(nm + 5, (int32_t)lnp_scene + 1);
         }
-        cv_rect(0, LNP_SY_BAND, 240, 18, LNP_SCOL[lnp_scn_col(lnp_scene)]);
+        lnp_rrect(0, LNP_SY_BAND, 240, 18, LNP_SCOL[lnp_scn_col(lnp_scene)]);
         if (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE) {   /* (v0.3) what waits for the bar: the right half */
             char wn[13];
             int e = lnp_end_s != LNP_S_NONE;
@@ -461,10 +460,10 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
             else if (str_cpy(wn, "> ", sizeof wn), !lnp_scn_name(lnp_qscn, wn + 2))
                 str_cpy(wn + 2, "PART ", 6), fmt_int(wn + 7, (int32_t)lnp_qscn + 1);
             if ((ui.frame / 8u) & 1u) {
-                cv_rect(120, LNP_SY_BAND, 120, 18, e ? RGB(255, 60, 60) : LNP_SCOL[lnp_scn_col(lnp_qscn)]);
+                lnp_rrect(120, LNP_SY_BAND, 120, 18, e ? RGB(255, 60, 60) : LNP_SCOL[lnp_scn_col(lnp_qscn)]);
                 cv_text(180 - (int32_t)text_w(&FONT_S, wn) / 2, LNP_SY_BAND + 1, &FONT_S, wn, C_BLACK);
             } else {
-                cv_rect(120, LNP_SY_BAND, 120, 18, C_BLACK);
+                cv_rect(120, LNP_SY_BAND, 120, 18, C_BLACK), lnp_rrect(110, LNP_SY_BAND, 10, 18, LNP_SCOL[lnp_scn_col(lnp_scene)]);
                 cv_text(180 - (int32_t)text_w(&FONT_S, wn) / 2, LNP_SY_BAND + 1, &FONT_S, wn, C_HI);
             }
         } else {
@@ -483,10 +482,11 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         uint32_t k = (uint32_t)mo >> 3, m = (uint32_t)mo & 7u, n = 28u;
         int32_t y = LNP_SY_DOTS - 2;
         tb[k + n] = 0;
-        cv_rect(0, y, 240, 18, RGB(58, 46, 10));
+        lnp_rrect(0, y, 240, 18, RGB(58, 46, 10));
         cv_text(16 - (int32_t)m, y + 1, &FONT_S, tb + k, RGB(255, 226, 120));
-        cv_rect(0, y, 15, 18, RGB(58, 46, 10));
-        cv_rect(0, y, 240, 1, RGB(150, 118, 34));
+        cv_rect(234, y, 6, 18, C_BLACK), lnp_rrect(226, y, 14, 18, RGB(58, 46, 10));   /* (the text's tail inside) */
+        lnp_rrect(0, y, 15, 18, RGB(58, 46, 10)), cv_rect(5, y, 10, 18, RGB(58, 46, 10));
+        cv_rect(3, y, 234, 1, RGB(150, 118, 34));
         for (n = 0; n < 7u; n++)
             cv_rect(BULB[n][0], y + BULB[n][1], BULB[n][2], BULB[n][3], RGB(255, 226, 120));
     } else {
@@ -498,7 +498,7 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         v[0] = song.g[G_FILT] * 26 / 64, v[1] = fx_space * 52 / 127, v[2] = song.g[G_DUST] * 52 / 127, v[3] = lnp_pon ? 52 : 0;
         for (c = 0; c < 4; c++) {
             int32_t xc = c * 60 + 4;
-            cv_rect(xc, yb + 2, 52, 1, C_LINE);
+            lnp_dots(xc, yb + 2, 52, C_DIM);
             if (c == 0) {
                 cv_rect(xc + 26 + (v[0] < 0 ? v[0] : 0), yb, v[0] < 0 ? -v[0] : v[0], 4, TE_COL[0]);
                 cv_rect(xc + 26, yb - 1, 1, 6, C_DIM);
@@ -528,10 +528,9 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
             int32_t bx = 2 + 33 * (int32_t)i;
             uint16_t c = (on >> i) & 1u ? (i < 2u ? RGB(255, 60, 60) : C_AMB) : C_DIM;
             if ((on >> i) & 1u) {
-                cv_rect(bx, by, 30, 16, c);
+                lnp_rrect(bx, by, 30, 16, c);
             } else {
-                cv_rect(bx, by, 30, 1, c), cv_rect(bx, by + 15, 30, 1, c);
-                cv_rect(bx, by, 1, 16, c), cv_rect(bx + 29, by, 1, 16, c);
+                lnp_rframe(bx, by, 30, 16, c);
             }
             cv_text(bx + 15 - (int32_t)text_w(&FONT_S, LB[i]) / 2, by, &FONT_S, LB[i], (on >> i) & 1u ? C_BLACK : c);
         }
