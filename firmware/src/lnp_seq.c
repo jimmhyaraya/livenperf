@@ -371,7 +371,8 @@ static void lnp_on_key_down(uint32_t k, uint32_t sel)
             kb_lnk[k] |= (uint8_t)(1u << i);
             kb_lnt[k][i] = (uint8_t)n2;
             input_on(&trk[i], n2, 100);
-            midi_out_note(trk_midi_ch(i), n2, 100u);
+            if (LNP_SEQ_UI || !lnp_pch)                  /* (2.0, QA MIDI 6: the keys on PLAY's channel, the */
+                midi_out_note(trk_midi_ch(i), n2, 100u);   /* chosen sound's note only; its LAYER's, not twice) */
         }
 }
 
@@ -383,7 +384,9 @@ static void lnp_on_key_up(uint32_t k)
         if ((kb_lnk[k] >> i) & 1u) {
             uint32_t n2 = kb_lnt[k][i];
             input_off(&trk[i], n2);
-            if (kh_on(&trk[i]) && kh_has(&trk[i], n2)) {
+            if (!LNP_SEQ_UI && lnp_pch) {
+                ;                                        /* (2.0: its note never went out, above) */
+            } else if (kh_on(&trk[i]) && kh_has(&trk[i], n2)) {
                 kh_mo[i][(n2 >> 5) & 3u] |= 1u << (n2 & 31u);
                 kh_mc[i] = (uint8_t)trk_midi_ch(i);
             } else {
@@ -487,11 +490,15 @@ static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 static int32_t lnp_on_enc(uint32_t role)
 {
     int32_t s;
+    if (role < 8u)
+        lnp_enc_raw &= (uint8_t)~(1u << role);
     if (role >= 7u || !lnp_rsteps[role])
         return 0;
     fm1_irq_off();
     s = lnp_rsteps[role];
     lnp_rsteps[role] = 0;
+    if ((lnp_rraw >> role) & 1u)
+        lnp_enc_raw |= (uint8_t)(1u << role);            /* (a MIDI knob's: one value a step, QA MIDI M3) */
     fm1_irq_on();
     return s;
 }
@@ -555,6 +562,7 @@ static int lnp_ctlh_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
             lnp_rmt_btn(d1 - 102u, d2);
         } else if ((d1 >= 116u && d1 < 120u) || (d1 >= 86u && d1 <= 88u)) {
             uint32_t r = d1 >= 116u ? 3u + d1 - 116u : KR[d1 - 86u];   /* (KNOB 1-4: EN_K1..) */
+            lnp_rraw &= (uint8_t)~(1u << r);              /* (an SMK's encoder: accel() as its own) */
             lnp_rmt_steps(r, LNP_CH_REL(d2));
             lnp_ctlh_touch = ((fm1_ms | 1u) & 0xFFFFFFu) | r << 24;
         } else if (d1 == 89u) {
@@ -636,6 +644,20 @@ static int lnp_rmt_msg0(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
             *w &= ~b;
     }
     if (i < 14u) {                                        /* a button: held while 64 and up (a NOTE: while down) */
+        static uint8_t kv[14];                            /* (2.0, coordinator, QA MIDI M1: a knob on a button's CC */
+        static uint32_t kt[14];                           /* presses nothing; lnp_midi_poll's rule) */
+        static uint16_t kn;
+        if (st == 0xB0u) {
+            if (!kt[i] || fm1_ms - kt[i] >= LNP_KNOB_MS)
+                kn &= (uint16_t)~(1u << i);
+            if (v && v < 127u) {
+                if (kt[i] && fm1_ms - kt[i] < LNP_KNOB_MS && kv[i] != v)
+                    kn |= (uint16_t)(1u << i);
+                kv[i] = (uint8_t)v, kt[i] = fm1_ms | 1u;
+            }
+            if ((kn >> i) & 1u)
+                v = 0;                                    /* (a knob: let go, never pressed) */
+        }
         lnp_rmt_btn(i, st == 0xB0u ? v : v ? 127u : 0u);
     } else if (i < LNP_RC_FLT) {                          /* a knob: steps, by panel.c's role (EN_*: SELECT 0, ALGORITHM */
         static const uint8_t ROLE[7] = {3, 4, 5, 6, 0, 2, 1};   /* 1, PRESETS 2, KNOB 1..4 3..6) */
@@ -650,6 +672,7 @@ static int lnp_rmt_msg0(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
                 n = (int32_t)v - lnp_rlast[r];
             lnp_rlast[r] = (uint8_t)v, lnp_rlast_t[r] = fm1_ms;
         }
+        lnp_rraw |= (uint8_t)(1u << r);                   /* (2.0, QA MIDI M3: one value a step) */
         lnp_rmt_steps(r, n);
     } else {
         lnp_rdv[i - LNP_RC_FLT] = (uint8_t)(0x80u | v);
@@ -738,8 +761,14 @@ static void lnp_on_ui_req(void)
     }
 }
 
-#if LNP_AT && !BOARD_SMK37
-/* (2.0-A, Port Developer 2026-12-16) a MIDI keyboard's pressure, on a board without pads of its own (VIBE): channel
+#if LNP_AT
+#if LNP_PADS                                             /* (2.0, QA MIDI M6) a board with pads: theirs and the keyboard's, */
+static volatile uint8_t lnp_at_ext[NTRK];                /* the harder (lnp_pads.c lnp_smk_pressure) */
+#define LNP_AT_SET(ti, a) (lnp_at_ext[ti] = (uint8_t)(a))
+#else
+#define LNP_AT_SET(ti, a) (perf_at[ti] = (uint8_t)(a))
+#endif
+/* (2.0-A, Port Developer 2026-12-16; 2.0 every board, QA MIDI M6) a MIDI keyboard's pressure: channel
  * pressure (Dn) or poly pressure (An, the note's) to the track that channel plays (IN = CH n: the selected track's),
  * for its sound's AFTERTOUCH (P_AT, voice.c); the drum track takes none. The audio side, as the notes */
 static int lnp_on_at_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
@@ -752,7 +781,7 @@ static int lnp_on_at_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     else
         t = song.g[G_ROUTE] ? 0 : midi_track(ch);
     if (t && !is_drum(t))
-        perf_at[trk_index(t) % NTRK] = (uint8_t)(st == 0xD0u ? d1 : d2);
+        LNP_AT_SET(trk_index(t) % NTRK, st == 0xD0u ? d1 : d2);
     return 1;
 }
 #endif

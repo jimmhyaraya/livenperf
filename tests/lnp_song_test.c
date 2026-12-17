@@ -2757,7 +2757,7 @@ int main(void)
         {                                                /* phase 8: the pedal (GLO > MIDI 5) */
             uint32_t a0, s0;
             for (a0 = 0; a0 < LNP_PA; a0++)
-                CHECK(lnp_ped[a0] == (a0 == LNP_PA_DROP ? 85u : a0 == LNP_PA_STOP ? 86u : a0 == LNP_PA_MALL ? LNP_PED_OFF : 20u + a0), "MIDI 5: action %u on CC %u by default (DROP 85, 0.5; STOP 86, MUTE OFF, 2.0)", (unsigned)a0, (unsigned)lnp_ped[a0]);
+                CHECK(lnp_ped[a0] == (a0 == LNP_PA_DROP ? 85u : a0 == LNP_PA_STOP ? 80u : a0 == LNP_PA_MALL ? LNP_PED_OFF : 20u + a0), "MIDI 5: action %u on CC %u by default (DROP 85, 0.5; STOP 80, MUTE OFF, 2.0)", (unsigned)a0, (unsigned)lnp_ped[a0]);
             lnp_knob(GR_LMCH, 2, 6);   /* (PEDAL 5: from OFF, 0.5) */
             song.playing = 0;
             song.sel = 0;
@@ -3004,6 +3004,9 @@ int main(void)
             frames(2);
             CHECK(lnp_cur == c0, "pedals, 127 only: every press acts");
             fm1_ms += 200;
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 0u);    /* (2.0, QA MIDI M1: a value between 0 and 127 */
+            frames(2);                                   /* presses as it crosses 64, from a release) */
+            fm1_ms += 200;
             lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 64u);   /* (a toggle's 127, then its 0: one step) */
             frames(2);
             lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGU, 0u);
@@ -3012,7 +3015,11 @@ int main(void)
             fm1_ms += 200;
             lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGD, 1u);
             frames(2);
-            CHECK(lnp_cur == c0, "pedals: value 1 is a press");
+            CHECK(lnp_cur != c0, "pedals: value 1 under 64, no press (2.0, coordinator, QA MIDI M1; was a press)");
+            fm1_ms += 2200;                              /* (rested: not a knob) */
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SONGD, 127u);
+            frames(2);
+            CHECK(lnp_cur == c0, "pedals: then 127, a press");
             fm1_ms += 200;
             lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_PUNCH, 127u);
             frames(2);

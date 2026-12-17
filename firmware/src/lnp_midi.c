@@ -50,6 +50,15 @@ UI_SMALL static void lnp_drop_hold(int on)               /* (v0.3) the drums' st
     lnp_gen++;
 }
 /* phase 4 / 8: what the Show channel asked (seq.c lnp_mq), in the main loop as the buttons */
+static void lnp_ped_take(uint32_t c, int sure);         /* (lnp_rmt.c) */
+static uint16_t lnp_ppend;                               /* (2.0) the pedal's LEARN: a standard code waiting for SAVE */
+/* (2.0, coordinator, QA MIDI M1) a pedal's CC is a press, never a knob's turn: a generic controller's knobs on CC 20..31
+ * (a Launchkey's 21..28) stepped songs, set 240 BPM, LATCH. 0 and 127 as they come (a pedal that sends 127 only: each a
+ * press); a value between, a threshold crossed (64: a pedal that sends 100 / 0); two values between, unlike, within
+ * LNP_KNOB_MS: a knob, all of that code's ignored till it rests that long (a DROP / PUNCH it held let go) */
+static uint8_t lnp_ped_lv[LNP_PA], lnp_ped_kv[LNP_PA];
+static uint32_t lnp_ped_kt[LNP_PA];
+static uint16_t lnp_ped_kn;
 static uint8_t lnp_mode_pend;                           /* the mode changed while playing: saved at the stop */
 /* the burst filter (Jim 2026-12-05; seq.c lnp_on_show_msg): a controller that sends its CCs again on a preset change
  * must not step the show. What is mapped waits LNP_BURST ms with no CC / NOTE on the Show channel (LNP_BURST_MAX at
@@ -93,17 +102,8 @@ UI_SMALL static void lnp_midi_poll(void)
             continue;
         }
         if (lnp_plearn) {                                /* LEARN: the first press, for the action shown */
-            if (v && c != LNP_PED_OFF) {
-                for (a = 0; a < LNP_PA; a++)
-                    if (lnp_ped[a] == c)
-                        lnp_ped[a] = LNP_PED_OFF;        /* (one action a pedal: the one it had is let go) */
-                lnp_ped[lnp_pact] = (uint8_t)c;
-                lnp_plearn = 0;
-                lnp_ped_sync();
-                lnp_set_touch();
-                ui_message("LEARNED");
-                ui.force = 1;
-            }
+            if (v && c != LNP_PED_OFF)
+                lnp_ped_take(c, 0);                      /* (2.0, QA MIDI M7: the remote's rules, lnp_rmt.c) */
             continue;
         }
         for (a = 0; a < LNP_PA; a++) {
@@ -124,6 +124,23 @@ UI_SMALL static void lnp_midi_poll(void)
             }
             if (c != m)
                 continue;
+            if (m < 128u) {                              /* (a CC: a press, not a knob, above) */
+                uint32_t lv = lnp_ped_lv[a], kn = lnp_ped_kt[a] && fm1_ms - lnp_ped_kt[a] < LNP_KNOB_MS;
+                lnp_ped_lv[a] = (uint8_t)v;
+                if (!kn)
+                    lnp_ped_kn &= (uint16_t)~(1u << a);
+                if (v && v < 127u) {
+                    if (kn && lnp_ped_kv[a] != v)
+                        lnp_ped_kn |= (uint16_t)(1u << a);
+                    lnp_ped_kv[a] = (uint8_t)v, lnp_ped_kt[a] = fm1_ms | 1u;
+                    v = v >= 64u ? (lv < 64u ? 127u : 0xFFu) : lv >= 64u ? 0u : 0xFFu;   /* (crossed: a press, a
+                                                         * release; not: nothing) */
+                }
+                if ((lnp_ped_kn >> a) & 1u)
+                    v = (lnp_ped_hi >> a) & 1u ? 0u : 0xFFu;
+                if (v == 0xFFu)
+                    continue;
+            }
             /* (Jim 2026-12-05: whatever the pedal sends) any value above 0 is a press, 0 a release; one press in
              * LNP_PED_DEB ms (a bounce, a message sent twice). DROP / PUNCH last while held: on at a press, off at a
              * release, and a press while on is off too (a pedal that sends 127 only: on, off, in turns). The rest act
@@ -359,8 +376,8 @@ UI_SMALL static void lnp_poll(void)
     }
     if (lnp_gpv.on && (lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_LGRV))
         lnp_gpv_end(1);                                  /* (GROOVES left: the drum steps given back) */
-    if (lnp_plearn && cur_page()->graph != GR_LPED)
-        lnp_plearn = 0;                                  /* (8: LEARN only on MIDI 5) */
+    if ((lnp_plearn || lnp_ppend) && cur_page()->graph != GR_LPED)
+        lnp_plearn = 0, lnp_ppend = 0;                                  /* (8: LEARN only on MIDI 5) */
     if (arp_prec && (cur_page()->graph != GR_LPAT || arp_prec != song.sel + 1u || ui.home))
         arp_prec = 0;                                    /* (6.3: REC only on ARP PAT, on its track) */
     if (lnp_cue != LNP_NONE && !song.playing)

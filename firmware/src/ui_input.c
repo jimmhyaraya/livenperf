@@ -313,7 +313,7 @@ UI_SMALL static void ui_leds(void)
 UI_SMALL static int32_t accel(uint32_t role, int32_t s, int32_t range)
 {
     uint32_t now = fm1_ms & 0xFFFFFFu, st = ui.enc_t[role], up = s > 0, pi = st >> 25, a, i, m = 1;
-    if (knob_accel_off || range <= 16 || !s)
+    if (knob_accel_off || range <= 16 || !s || LNP_ENC_RAW(role))   /* (LIVEnPERF 2.0: a MIDI knob, one a step) */
         return s;
     a = (uint32_t)(s < 0 ? -s : s);
     i = ((now - st) & 0xFFFFFFu) / a;                   /* ms per detent of this read */

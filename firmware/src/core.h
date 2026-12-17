@@ -52,12 +52,9 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define ENGI_CUERPO 26u          /* (2.1 prototype, LNP_CUERPO) */
 #define ENGI_FM6 9u              /* the FM6 engine's index (eng_fm6.c, the stores: append-only) */
 #ifndef LNP_AT                   /* (2.0-A, capabilities not boards) the sound's AFTERTOUCH (P_AT) in voice.c: the SMK-37's pads,
-                                  * or (not on the SMK) a MIDI keyboard's channel or poly pressure; the FM-1: 0, as before */
-#if defined(BOARD_SMK37) && BOARD_SMK37
+                                  * and a MIDI keyboard's channel or poly pressure (2.0, coordinator, QA MIDI M6: on every
+                                  * board, the FM-1 too; its sound's P_AT as stored, no PRESSURE page there) */
 #define LNP_AT 1
-#else
-#define LNP_AT 0
-#endif
 #endif
 #if defined(BOARD_SMK37) && BOARD_SMK37   /* user presets (upreset.c; LIVEnPERF 1.0, Jim 2026-12-09: 32 before): */
 #define UP_NBANK 17u             /* storage objects (OBJ_UB0..; 1.4: + the 2 song banks the compact songs left;

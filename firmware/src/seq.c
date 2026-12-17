@@ -2162,7 +2162,7 @@ static uint32_t chord_mods(void)
  * the ones it gains start; the ones it keeps ring on) */
 static void chord_revoice(uint32_t sel)
 {
-    uint32_t k, i, j, mods = chord_mods(), mc = trk_midi_ch(sel);
+    uint32_t k, i, j, mods = chord_mods(), mc = LNP_KEY_CH(sel);   /* (LIVEnPERF 2.0: PLAY's channel) */
     track_t *t = &trk[sel % NTRK];
     for (k = 0; k < 27u; k++) {
         uint8_t nw[4];
@@ -2337,7 +2337,7 @@ static void key_down(uint32_t k)
             kb_nt[k][0] = (uint8_t)n;
             kb_n[k] = 1;
         }
-        mc = trk_midi_ch(sel);
+        mc = LNP_KEY_CH(sel);                       /* (LIVEnPERF 2.0: PLAY's channel) */
         in_key = (uint8_t)(k + 1u);                 /* (the arp keeps the key: arp_add, #191) */
         for (i = 0; i < kb_n[k]; i++) {
             in_chord = kb_n[k] > 1u ? kb_nt[k] : 0;
@@ -2389,7 +2389,7 @@ static void key_up(uint32_t k)
         return;
     case KS_NOTE:
         lnp_on_key_up(k);                             /* (LIVEnPERF 6.4 LINK: the linked tracks' notes too) */
-        mc = trk_midi_ch(kb_trk[k] % NTRK);
+        mc = LNP_KEY_CH(kb_trk[k] % NTRK);           /* (LIVEnPERF 2.0: PLAY's channel) */
         for (i = 0; i < kb_n[k]; i++) {
             uint32_t n = kb_nt[k][i];
             input_off(t, n);
@@ -3580,11 +3580,12 @@ static void events_block(uint32_t n)
             continue;
         }
         lnp_msrc = (uint8_t)(((pkt >> 4) & 15u) != 0u);   /* (LIVEnPERF: cable 1 TRS, for lnp_on_show_msg / rmt_msg) */
+        LNP_MIN_REC(st, ch, d1, d2);                  /* (LIVEnPERF 2.0: GLO 4's LAST IN) */
         if (lnp_on_show_msg(st, ch, d1, d2))
             continue;                                 /* (LIVEnPERF: the Show channel, for the UI; lnp_seq.c) */
         if (lnp_on_rmt_msg(st, ch, d1, d2))
             continue;                                 /* (LIVEnPERF: the MIDI remote, GLO > REMOTE; lnp_seq.c) */
-#if LNP_AT && !BOARD_SMK37
+#if LNP_AT                                    /* (LIVEnPERF 2.0, QA MIDI M6: every board's) */
         if (lnp_on_at_msg(st, ch, d1, d2))
             continue;                                 /* (LIVEnPERF 2.0-A: a keyboard's pressure; lnp_seq.c) */
 #endif
@@ -3598,7 +3599,10 @@ static void events_block(uint32_t n)
             midi_fx(d1, st == 0x90u && d2);
             continue;
         }
-        if (song.g[G_ROUTE] >= 2) {                   /* 2.6: IN = CH n: that channel only, on the selected
+        if (LNP_DR_IN(st, ch)) {                      /* (LIVEnPERF 2.0, QA MIDI M5: the drums' channel, 10, the drums,
+                                                       * MULTI or not) */
+            t = TDRUM;
+        } else if (song.g[G_ROUTE] >= 2) {            /* 2.6: IN = CH n: that channel only, on the selected
                                                        * track (notes and CCs); every other channel ignored */
             if (ch != (uint32_t)song.g[G_ROUTE] - 2u)
                 continue;

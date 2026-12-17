@@ -211,7 +211,7 @@ _Static_assert(P_COUNT <= 128u, "a fader's SOUND PARAM: a 7-bit argument");
 #define LNP_PA0 11u                               /* (PUNCH, the 11th: an object with 10, its OK at [10], read) */
 #define LNP_PA 15u                                /* (v0.3: END and DROP, kept in ext[3], ext[4]; 2.0 STOP > in ext[7]:
                                                   * 1..0x7F its CC, 0x80 OFF, 0x81..0xBF NOTE 1..63; 0 (1.x, never
-                                                  * set) or 0xC0.. (0.9's SMK KEY VELOCITY mark): CC 86; 2.0 MUTE, the
+                                                  * set) or 0xC0.. (0.9's SMK KEY VELOCITY mark): CC 80; 2.0 MUTE, the
                                                   * master, in ext[5] as its code ^ 0x80 (0: OFF, a 1.x set's) */
 #define LNP_PED_OFF 0x80u
 #define LNP_PED_OK 0xA5u
@@ -227,6 +227,8 @@ static uint16_t lnp_ped_hi;                      /* DROP / PUNCH on by their ped
 static uint16_t lnp_ped_trs;                     /* of those, the ones a TRS pedal holds (USB gone: still held, P2) */
 static uint32_t lnp_ped_t[LNP_PA];               /* each action's last press (ms) */
 #define LNP_PED_DEB 150u                         /* (a second press within it: a bounce, ignored) */
+#define LNP_PED_STOP0 80u                        /* (2.0, coordinator, QA MIDI M2) STOP >'s factory CC: 80, a general
+                                                  * purpose button's; on 86 it took the remote's PAGES (SELECT) away */
 static uint8_t lnp_pfx = PX_STUT, lnp_pon;       /* STAGE KNOB 4: the punch-in effect the pedal's PUNCH holds; held */
 static uint16_t lnp_latch;                       /* the latched key, as seq.c lnp_lreq has it (0: none) */
 static void lnp_ped_sync(void);
@@ -769,9 +771,9 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
 #if LNP_PADS
     o->ext[6] = (uint8_t)(LNP_PADS_MK | lnp_smk_play);   /* (0.7: the SMK's pads mode, remembered) */
 #endif
-    if (lnp_ped[LNP_PA_STOP] != 86u || (o->ext[7] && o->ext[7] < 0xC0u))   /* (2.0: STOP >; at its CC 86 a 1.x byte
-                                                          * that reads as it (0, the SMK's KEY VELOCITY mark 0xC0..) is
-                                                          * kept as it was; CC 0 reads back as 86) */
+    if (lnp_ped[LNP_PA_STOP] != LNP_PED_STOP0 || (o->ext[7] && o->ext[7] < 0xC0u))   /* (2.0: STOP >; at its CC 80
+                                                          * a 1.x byte that reads as it (0, the SMK's KEY VELOCITY mark
+                                                          * 0xC0..) is kept as it was; CC 0 reads back as 80) */
         o->ext[7] = lnp_ped[LNP_PA_STOP] < 0xC0u ? lnp_ped[LNP_PA_STOP] : LNP_PED_OFF;
                                                          /* (1.0, DevOps: the FM-1 keeps ext[6] as read: an SMK's set
                                                           * through an FM-1 and back keeps its pads) */
@@ -880,7 +882,7 @@ UI_SMALL static void lnp_set_read(void)
     for (b = 0; b < LNP_PA; b++)
         lnp_ped[b] = (uint8_t)(20u + b);                 /* (by default CC 20..31, phase 4's 20..25 as they were; */
     lnp_ped[LNP_PA_DROP] = 85u;                          /* DROP CC 85: 32 is the bank select's LSB, Jim 2026-12-05) */
-    lnp_ped[LNP_PA_STOP] = 86u;                          /* (2.0: STOP > CC 86, beside DROP) */
+    lnp_ped[LNP_PA_STOP] = LNP_PED_STOP0;                /* (2.0: STOP > CC 80; QA MIDI M2) */
     lnp_ped[LNP_PA_MALL] = LNP_PED_OFF;                  /* (2.0: the master MUTE OFF, a pedal of 1.x unchanged) */
     if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V3 && lnp_setobj_xip->ped[LNP_PA0] == LNP_PED_OK)
         memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA0);
@@ -894,7 +896,7 @@ UI_SMALL static void lnp_set_read(void)
         lnp_quant = lnp_setobj_xip->ext[1] & 3u, lnp_cin = lnp_setobj_xip->ext[2] & 1u;   /* (v0.3; before: NOW, OFF, */
         lnp_ped[LNP_PA_END] = lnp_setobj_xip->ext[3], lnp_ped[LNP_PA_DROP] = lnp_setobj_xip->ext[4];   /* CC 31, 32) */
         if (lnp_setobj_xip->ext[7] && lnp_setobj_xip->ext[7] < 0xC0u)   /* (2.0: STOP >; 0: a 1.x set, 0xC0..: 0.9's
-                                                          * KEY VELOCITY mark: CC 86) */
+                                                          * KEY VELOCITY mark: CC 80) */
             lnp_ped[LNP_PA_STOP] = lnp_setobj_xip->ext[7];
         lnp_parts_on = LNP_PARTS_KEEP && lnp_setobj_xip->ext[5] == LNP_PARTS_MK;
         if (!lnp_parts_on)                               /* (2.0: the master MUTE; 0, a 1.x set's: OFF) */

@@ -189,6 +189,11 @@ ui_input.c    ui_input            lnp_kit_step()                the kits skip US
 ui_input.c    ui_input            lnp_on_knob()                 STAGE's performance knobs
 ui_input.c    (end)               #include "lnp_ui.c"           the interface's hooks
 ui.c          midi_learn_ui       (letter)                      (2.0) MIDI LEARN says P1-P3 (GLO's players), not T1-T3
+ui_input.c    accel               LNP_ENC_RAW(role)             (2.0, QA MIDI M3) a MIDI knob's steps one value a step
+seq.c         events_block        LNP_DR_IN(), LNP_MIN_REC()    (2.0, QA MIDI M5, 7) channel 10 the drums, MULTI or not; LAST IN
+seq.c         chord_revoice, key_down, key_up  LNP_KEY_CH()     (2.0, QA MIDI 6) the keys' MIDI OUT on PLAY's channel
+seq.c         events_block        #if LNP_AT (was && !SMK)      (2.0, QA MIDI M6) a keyboard's pressure on every board
+core.h        LNP_AT              1 on every board              (2.0, QA MIDI M6) the FM-1 too (flash: the Auditor measures)
 ui.c          ui_say              lnp_on_say()                  (0.9) the SMK-37: a hint's button named as printed
 ui.c          page_entered        lnp_on_page()                 (1.4.3, QA QW-E2/E3) a question armed on the page left: gone, KNOB 4 first
 ui_draw.c     ui_timers           lnp_on_arm_out()              (1.4.3, QA A2) a question not answered in time: KNOB 4 on ENTER

@@ -3122,10 +3122,15 @@ UI_SMALL static void lnp_knob_ped(uint32_t slot, int32_t steps) /* 8: ACTION, TY
 {
     if (slot == 0u) {
         lnp_pact = (uint8_t)clamp((int32_t)lnp_pact + steps, 0, LNP_PA - 1);
-        lnp_plearn = 0;
+        lnp_plearn = 0, lnp_ppend = 0;
         return;
     }
     if (slot == 3u) {                                /* right: the next press on the Show channel; left: not */
+        if (lnp_act_run && lnp_ppend) {              /* (2.0, QA MIDI M7: a standard code, SAVE again: taken) */
+            lnp_ped_take(lnp_ppend & 0xFFu, 1);
+            return;
+        }
+        lnp_ppend = 0;
         lnp_plearn = (uint8_t)(lnp_act_run ? !lnp_plearn && lnp_mch : steps > 0 && lnp_mch);   /* (SAVE: on / off) */
         ui_message(!lnp_mch ? "PEDAL CH: GLO 4" LNP_GLO_OF : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
         return;
@@ -3138,7 +3143,7 @@ UI_SMALL static void lnp_knob_ped(uint32_t slot, int32_t steps) /* 8: ACTION, TY
     if (slot != 1u)
         return;
     if (lnp_ped[lnp_pact] == LNP_PED_OFF && steps > 0)   /* (from OFF: its factory CC first, 20.., DROP 85) */
-        lnp_ped[lnp_pact] = (uint8_t)(lnp_pact == LNP_PA_DROP ? 85u : lnp_pact == LNP_PA_STOP ? 86u : 20u + lnp_pact);
+        lnp_ped[lnp_pact] = (uint8_t)(lnp_pact == LNP_PA_DROP ? 85u : lnp_pact == LNP_PA_STOP ? LNP_PED_STOP0 : 20u + lnp_pact);
     else
         lnp_ped[lnp_pact] = (uint8_t)lnp_code_walk(lnp_ped[lnp_pact], accel(EN_K1 + 1u, steps, 255), lnp_ped_busy);
     lnp_ped_sync();
