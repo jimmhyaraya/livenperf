@@ -1,18 +1,14 @@
 #!/bin/sh
-# QA 2.0 asig: the automatic assignment of sounds to the hidden tracks T1-T3 (host, no hardware). Builds (ASan + UBSan)
-# and runs, for the FM-1 and the SMK-37:
-#   1. asig_test.c  directed cases: BASE (today's primitives: held keys, LATCH, ARP, song changes, SHOW, STOP, no flash
-#                   write in SHOW) always; C1..C12 the contract lnp_play_place / lnp_place_of when firmware/src has it
-#                   (-DQA_V20_CONTRACT=1), else "PENDIENTE CONTRATO" (not a failure).
-#   2. asig_self*   the harness against asig_mock.h (a reference model of the contract on today's primitives): the
-#                   correct model passes, each planted bug (ASIG_MOCK_BUG 1..3) is caught. Proves the cases can tell.
-#   3. asig_fuzz.c  seeded fuzz (tests/qa/fuzz_test.c + the 2.0 actions and invariants). BASE: fuzz_test.c's actions
-#                   only (the comparison line); with the contract also choose-sound-n, SELECT, LATCH, set songs, SHOW,
-#                   pads (ASIG_NEW=1 forces them on today's firmware too).
+# QA 2.0 asig: the automatic assignment of the song's sounds to the 3 hidden players (contract 2.0 v2, section 2:
+# lnp_play_place, lnp_place_trk, lnp_place_ringing, lnp_place_layer, lnp_ring_stop, lnp_sound_step) on the REAL
+# firmware (host, no hardware). Builds (ASan + UBSan) and runs, for the FM-1 and the SMK-37:
+#   1. asig_test.c  directed cases: BASE B1-B8 (1.4 primitives) always; C0-C18 the contract when firmware/src has
+#                   lnp_play_place (-DQA_V20_CONTRACT=1), else "PENDIENTE CONTRATO" (not a failure).
+#   2. asig_fuzz.c  seeded fuzz (tests/qa/fuzz_test.c + the 2.0 actions: PLACE, SND-/+, STOP ▶, DRUMS mute, LATCH,
+#                   SELECT, set songs, SHOW, pads; and the 2.0 invariants).
 # Exit 0 when nothing fails but the known findings (asig_known.txt; fuzz_test.c's FUZZ-1..4 counted apart).
-#   tests/qa/v20/run_asig.sh                  full: FUZZ_SEQ seeds from FUZZ_FROM (default 40 from 1000), FUZZ_ACT 1500
-#   QUICK=1 tests/qa/v20/run_asig.sh          CI (< 3 min): directed + self-test + 8 seeds x 600 per board
-#   ASIG_NEW=1 ...                            the new actions on today's firmware too (exploring; not the base line)
+#   tests/qa/v20/run_asig.sh                  full: FUZZ_SEQ seeds from FUZZ_FROM (default 60 from 1000), FUZZ_ACT 1500
+#   QUICK=1 tests/qa/v20/run_asig.sh          CI (< 2 min): directed + 8 seeds x 600 per board
 # A failing seed: $W/asig_fuzz_fm1 SEED NACT (minimises it), then
 #   FUZZ_INLINE=1 FUZZ_TRACE=1 FUZZ_KEEP=i,j,.. $W/asig_fuzz_fm1 SEED NACT (its trace)
 set -u
@@ -27,9 +23,9 @@ KNOWN=$D/asig_known.txt
 CON=""
 if grep -qs "lnp_play_place" "$ROOT"/firmware/src/*.c "$ROOT"/firmware/src/*.h; then
     CON="-DQA_V20_CONTRACT=1"
-    echo "contract: lnp_play_place found in firmware/src: C1..C12 and the new fuzz actions run"
+    echo "contract: lnp_play_place found in firmware/src: C0..C18 and the 2.0 fuzz actions run"
 else
-    echo "contract: lnp_play_place not in firmware/src: C1..C12 PENDIENTE CONTRATO, the fuzz runs fuzz_test.c's actions"
+    echo "contract: lnp_play_place not in firmware/src: C0..C18 PENDIENTE CONTRATO, the fuzz runs fuzz_test.c's actions"
 fi
 bad=0
 export FUZZ_MIN=${FUZZ_MIN:-0}
@@ -86,7 +82,7 @@ F=$D/asig_fuzz.c
 if [ "${QUICK:-0}" = 1 ]; then
     FR=${FUZZ_FROM:-1000}; FN=${FUZZ_SEQ:-8}; FA=${FUZZ_ACT:-600}
 else
-    FR=${FUZZ_FROM:-1000}; FN=${FUZZ_SEQ:-40}; FA=${FUZZ_ACT:-1500}
+    FR=${FUZZ_FROM:-1000}; FN=${FUZZ_SEQ:-60}; FA=${FUZZ_ACT:-1500}
 fi
 # 1. every binary, in parallel
 ALL=""
@@ -96,42 +92,12 @@ for b in fm1 smk; do
     build asig_fuzz_$b $SAN $def $CON "$F"
     ALL="$ALL asig_$b asig_fuzz_$b"
 done
-if [ -z "$CON" ]; then   # (the self-test against the reference model: never with the contract's firmware, it would clash)
-    for bug in 0 1 2 3; do
-        build asig_self$bug $SAN -DQA_V20_CONTRACT=1 -DASIG_MOCK_MODEL=1 -DASIG_MOCK_BUG=$bug "$T"
-        ALL="$ALL asig_self$bug"
-    done
-    build asig_fuzz_self $SAN -DQA_V20_CONTRACT=1 -DASIG_MOCK_MODEL=1 "$F"
-    build asig_fuzz_self3 $SAN -DQA_V20_CONTRACT=1 -DASIG_MOCK_MODEL=1 -DASIG_MOCK_BUG=3 "$F"
-    ALL="$ALL asig_fuzz_self asig_fuzz_self3"
-fi
 wait_builds $ALL
 # 2. the directed cases
 for b in fm1 smk; do
     step asig_$b "$W/asig_$b"
 done
-# 3. the self-test
-if [ -z "$CON" ]; then
-    for bug in 0 1 2 3; do
-        if [ $bug = 0 ]; then
-            step asig_self0 "$W/asig_self0"
-        else                                             # (caught: a contract case C.. fails; BASE ones do not count)
-            "$W/asig_self$bug" > "$W/asig_self$bug.log" 2>&1
-            c=$(grep -cE "FAIL C[0-9]" "$W/asig_self$bug.log")
-            if [ "$c" -gt 0 ]; then echo "ok    asig_self$bug: planted bug caught ($c contract checks)"
-            else echo "FAIL  asig_self$bug: the planted bug $bug was not caught (log $W/asig_self$bug.log)"; bad=1; fi
-        fi
-    done
-    "$W/asig_fuzz_self3" seeds 2000 "${SELF_SEQ:-4}" 600 > "$W/asig_fuzz_self3.log" 2>&1 &
-    step asig_fuzz_self "$W/asig_fuzz_self" seeds 2000 "${SELF_SEQ:-4}" 600
-    wait
-    if grep -q "FAIL ASIG" "$W/asig_fuzz_self3.log"; then
-        echo "ok    asig_fuzz_self3: planted bug caught ($(grep -c "FAIL ASIG" "$W/asig_fuzz_self3.log") seeds)"
-    else
-        echo "FAIL  asig_fuzz_self3: a sound doubled on two tracks was not caught (log $W/asig_fuzz_self3.log)"; bad=1
-    fi
-fi
-# 4. the fuzz, both boards at once
+# 3. the fuzz, both boards at once
 ( "$W/asig_fuzz_smk" seeds "$FR" "$FN" "$FA" > "$W/asig_fuzz_smk.log" 2>&1; echo $? > "$W/asig_fuzz_smk.rc" ) &
 "$W/asig_fuzz_fm1" seeds "$FR" "$FN" "$FA" > "$W/asig_fuzz_fm1.log" 2>&1; echo $? > "$W/asig_fuzz_fm1.rc"
 wait
@@ -144,8 +110,14 @@ for b in fm1 smk; do
     [ "$k" -gt 0 ] && echo "      asig_fuzz_$b: $k seeds with fuzz_test.c's known findings (FUZZ-1..4)"
     k=$(grep -cE "ASIG-1 [1-9]" "$W/asig_fuzz_$b.log")
     [ "$k" -gt 0 ] && echo "      asig_fuzz_$b: $k seeds with ASIG-1 (asig_known.txt)"
+    k=$(grep -cE "ASIG-4 [1-9]" "$W/asig_fuzz_$b.log")
+    [ "$k" -gt 0 ] && echo "      asig_fuzz_$b: $k seeds with ASIG-4 (asig_known.txt)"
+    k=$(grep -cE "ASIG-5 [1-9]" "$W/asig_fuzz_$b.log")
+    [ "$k" -gt 0 ] && echo "      asig_fuzz_$b: $k seeds with ASIG-5 (asig_known.txt)"
     k=$(grep -oE "PLACE skipped [1-9][0-9]*" "$W/asig_fuzz_$b.log" | wc -l)
     [ "$k" -gt 0 ] && echo "      asig_fuzz_$b: choose-sound actions skipped in $k seeds (PENDIENTE CONTRATO)"
+    k=$(grep -oE "sel-mismatch frames [1-9][0-9]*" "$W/asig_fuzz_$b.log" | wc -l)
+    [ "$k" -gt 0 ] && echo "      asig_fuzz_$b: $k seeds with a frame or two of the keys' player not on lnp_place (in passing; 1 s fails)"
 done
 [ $bad = 0 ] && echo "run_asig: OK (no new failures)" || echo "run_asig: FAILED"
 exit $bad

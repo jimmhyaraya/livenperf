@@ -1,52 +1,25 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* QA 2.0 "La pantalla principal muestra sonidos" (2026-12-17): automatic assignment of sounds to the hidden tracks
- * T1-T3 (v20-sonidos/fase1-dependencias-T1T3-es.txt A1/A2, modelo-datos-hechos-es.txt point 7). The whole firmware on
- * the host (tests/editor_host.c: UI, audio, flash in RAM), the main loop as main.c runs it. FM-1, or the SMK-37 with
- * -DBOARD_SMK37=1. Nothing here changes the firmware.
+/* QA 2.0 "La pantalla principal muestra sonidos" (2026-12-17): the automatic assignment of the song's sounds to the
+ * 3 hidden players (contract 2.0 v2, v20-sonidos/contrato-2.0-sonidos.txt section 2: lnp_play_place and company,
+ * lnp_play.c). The whole firmware on the host (tests/editor_host.c: UI, audio, flash in RAM), the main loop as main.c
+ * runs it. FM-1, or the SMK-37 with -DBOARD_SMK37=1. Nothing here changes the firmware.
  *
  * Two groups:
- *   BASE  (always): what the device does today with the primitives 1.4/2.0 has (track_select, lnp_snd_on, LATCH,
- *         lnp_go, SHOW, STOP): no hanging notes when the sound / track / song / mode changes under a held key or a
- *         LATCH, no flash write in SHOW. They are the comparison line for the contract.
- *   C-xx  (only with -DQA_V20_CONTRACT=1: run_asig.sh sets it when firmware/src has lnp_play_place): the contract
- *         lnp_play_place(n) / lnp_place_of(i). Without it each prints "PENDIENTE CONTRATO" and does not fail.
- *
- * The contract as this test reads it (adjust the ASIG_* macros below, not the cases, if Core's names differ):
- *   ASIG_PLAY(i)    choose list place i (0-based: 0..14 the sounds, 15 the drums) -> lnp_play_place(ASIG_PLACE_BASE + i)
- *   ASIG_SND(i)     the song's v4 sound (0..15) behind list place i -> lnp_place_of(i)
- *   ASIG_LATCHED(t) track t held by LATCH (today: lnp_latch's one track; 2.0: up to 3)
- *   ASIG_LATCH_ON() LATCH on for the chosen sound (today: lnp_latch_tgl when the chosen track is not latched)
- *   ASIG_LATCH_OFF_ALL() every LATCH off (today: lnp_latch_tgl when on)
- * A place sounds on track t when lnp_tsnd[t] == ASIG_SND(i) (lnp_song.c: song.sel / lnp_tsnd stay internal data).
- * Exit 0: no failure (PENDIENTE does not count). */
+ *   BASE  (always): the 1.4 primitives (track_select, lnp_snd_on, LATCH, lnp_go, SHOW, STOP): no hanging notes when
+ *         the sound / track / song / mode changes under a held key or a LATCH, no flash write in SHOW.
+ *   C0-C18 (with -DQA_V20_CONTRACT=1: run_asig.sh sets it when firmware/src has lnp_play_place): the contract on the
+ *         real firmware (the reference model asig_mock.h is gone: the firmware is the thing tested).
+ * Exit 0: no failure. */
 #ifndef LNP_ATUN
 #define LNP_ATUN 1                                       /* (MY ATUN: 16 sounds, the drums the 7th) */
 #endif
 #include "editor_host.c"
-#ifdef ASIG_MOCK_MODEL                                   /* (the harness's self-test: a reference model, asig_mock.h) */
-#include "asig_mock.h"
-#endif
 
 #ifndef QA_V20_CONTRACT
 #define QA_V20_CONTRACT 0
 #endif
-#ifndef ASIG_PLACE_BASE
-#define ASIG_PLACE_BASE 0
-#endif
 #ifndef ASIG_PLAY
-#define ASIG_PLAY(i) lnp_play_place((uint32_t)(i) + ASIG_PLACE_BASE)
-#endif
-#ifndef ASIG_SND
-#define ASIG_SND(i) ((uint32_t)lnp_place_of((uint32_t)(i)))
-#endif
-#ifndef ASIG_LATCHED
-#define ASIG_LATCHED(t) (lnp_latch && ((lnp_latch >> 8) & 3u) == (uint32_t)(t))
-#endif
-#ifndef ASIG_LATCH_ON
-#define ASIG_LATCH_ON() do { if (!ASIG_LATCHED(song.sel)) lnp_latch_tgl(); } while (0)
-#endif
-#ifndef ASIG_LATCH_OFF_ALL
-#define ASIG_LATCH_OFF_ALL() do { if (lnp_latch) lnp_latch_tgl(); } while (0)
+#define ASIG_PLAY(p) lnp_play_place((uint32_t)(p))       /* a place 0..15 (contract v2) */
 #endif
 #define BOARD_NAME (BOARD_SMK37 ? "SMK-37" : "FM-1")
 
@@ -104,6 +77,21 @@ static void key(uint32_t k, uint32_t vel)
     else fm1_in.notes &= ~(1u << k);
 }
 #endif
+#if BOARD_SMK37
+static void tap(uint32_t id)                             /* a panel button tapped (as the HAL leaves it) */
+{
+    uint32_t bit = 1u << id;
+    fm1_in.buttons |= bit, fm1_in.pressed |= bit, fm1_press_ms = fm1_ms, frames(3);
+    fm1_in.buttons &= ~bit, fm1_in.released |= bit, frames(3);
+}
+#else
+static void tap(uint32_t id)
+{
+    uint32_t bit = 1u << id;
+    fm1_in.buttons |= bit, edges_btn |= bit, frames(3);
+    fm1_in.buttons &= ~bit, frames(3);
+}
+#endif
 static void kdn(uint32_t k) { key(k, 100), frames(3); }
 static void kup(uint32_t k) { key(k, 0), frames(3); }
 static void all_up(void)
@@ -125,7 +113,6 @@ static uint32_t tracks_sounding(void) { return (gated(0) > 0) + (gated(1) > 0) +
 static void latch_off(void)
 {
     if (lnp_latch) lnp_latch_tgl();
-    ASIG_LATCH_OFF_ALL();
     frames(4);
 }
 static void stop(void)
@@ -293,198 +280,367 @@ static void base_cases(void)
 
 /* ================================================================ C: the 2.0 contract ========================= */
 #if QA_V20_CONTRACT
-static uint32_t nplaces;                                 /* the song's sound places in the list (15 at most) */
-static uint32_t pl[16];                                  /* the first part places (list index) */
-static uint32_t drum_place = 15u;
-static int track_of(uint32_t i)                          /* the track list place i sounds on, -1: none */
+/* contract 2.0 v2 (v20-sonidos/contrato-2.0-sonidos.txt section 2): places 0..15 (a place = the song's sound n,
+ * lnp_tsnd[t] == place on its player), the list lnp_nsounds / lnp_place_of(i) -> place, the chosen one lnp_place.
+ * LATCH stays one player's (lnp_latch); "free" = no notes (voices, their release too), no LATCH, no arp running. */
+static uint32_t ns, pl[16];
+static uint32_t trk_of(uint32_t p)                       /* the (unmuted) player holding place p, LNP_NONE none */
 {
-    uint32_t t, s = ASIG_SND(i);
+    uint32_t t;
     for (t = 0; t < NPART; t++)
-        if (lnp_tsnd[t] == s) return (int)t;
-    return -1;
+        if (lnp_tsnd[t] == p && !trk[t].p[P_MUTE]) return t;
+    return LNP_NONE;
 }
-static uint32_t tracks_with(uint32_t i)
+static uint32_t n_trk_with(uint32_t p)
 {
-    uint32_t t, n = 0, s = ASIG_SND(i);
-    for (t = 0; t < NPART; t++) n += lnp_tsnd[t] == s;
+    uint32_t t, n = 0;
+    for (t = 0; t < NPART; t++) n += lnp_tsnd[t] == p && !trk[t].p[P_MUTE];
     return n;
 }
-static void places_read(void)
+static uint32_t g_of(uint32_t p) { uint32_t t = trk_of(p); return t < NPART ? gated(t) : 0u; }
+static void play(uint32_t p) { ASIG_PLAY(p); frames(4); }
+static void latch_here(void)                             /* LATCH on for the chosen sound (one at a time) */
 {
-    const lnp_song_t *s = lnp_song(lnp_cur);
-    uint32_t i;
-    nplaces = 0;
-    for (i = 0; i < 15u; i++) {
-        uint32_t v = ASIG_SND(i);
-        if (v < LNP_SNDS && lnp_snd_kind(s, v) == LNP_SND_PART) pl[nplaces++] = i;
-    }
+    if (lnp_latch && ((lnp_latch >> 8) & 3u) != song.sel) lnp_latch_tgl(), frames(2);
+    if (!lnp_latch) lnp_latch_tgl(), frames(2);
 }
-static void play(uint32_t i) { ASIG_PLAY(i); frames(4); }
-static void play_latched(uint32_t i, uint32_t k)        /* choose i, LATCH on for it, a key down and up */
+static void list_read(void)
 {
-    play(i);
-    ASIG_LATCH_ON();
-    frames(2);
-    kdn(k), kup(k), ms(100);
+    uint32_t i;
+    ns = lnp_nsounds();
+    for (i = 0; i < ns && i < 16u; i++) pl[i] = lnp_place_of(i);
+}
+static uint32_t ringing_mask(void)
+{
+    uint32_t p, m = 0;
+    for (p = 0; p < 16u; p++) m |= (uint32_t)(lnp_place_ringing(p) != 0) << p;
+    return m;
+}
+/* A latched (a chord tapped), B a key held, C chosen last (a key held when hold_c) */
+static void three_ringing(uint32_t a, uint32_t b, uint32_t c, int hold_c)
+{
+    play(a), latch_here(), kdn(10), kdn(17), kup(10), kup(17), ms(100);
+    play(b), kdn(12), ms(50);
+    play(c);
+    if (hold_c) kdn(14), ms(50);
 }
 static void contract_cases(void)
 {
-    int t0, t1, t2, t3;
-    uint32_t g1, g2, d0, e0;
-    places_read();
-    CHECK(nplaces >= 5u, "MY ATUN lists at least 5 part sounds (%u)", nplaces);
-    CHECK(ASIG_SND(drum_place) == lnp_drum_snd, "place 16 is the drums (place_of(15) %u, drum sound %u)",
-          ASIG_SND(drum_place), lnp_drum_snd);
-    if (nplaces < 5u) return;
+    uint32_t i, ta, tb, tc, td, ga, gb, gc, d0, e0, w0;
+    list_read();
+
+    cur_case = "C0 the list";
+    CHECK(ns >= 6u && ns <= 16u, "MY ATUN lists 6..16 sounds (%u)", ns);
+    for (i = 0; i < ns; i++) {
+        CHECK(pl[i] < 16u && (i == 0u || pl[i] > pl[i - 1u]), "list %u -> place %u (in place order)", i, pl[i]);
+        CHECK(lnp_list_pos(pl[i]) == i, "lnp_list_pos(place %u) %u, not %u", pl[i], lnp_list_pos(pl[i]), i);
+    }
+    CHECK(lnp_place_of(ns) == LNP_NONE, "lnp_place_of(n) past the end: %u", lnp_place_of(ns));
+    CHECK(lnp_list_pos(LNP_PL_DRUM) == LNP_NONE, "the drums are no place of the list (%u)", lnp_list_pos(LNP_PL_DRUM));
+    CHECK(lnp_place != LNP_NONE && lnp_place == lnp_tsnd[song.sel % NPART] && lnp_list_pos(lnp_place) != LNP_NONE,
+          "a song loaded: a sound chosen, on the keys' player (place %u, sel %u holds %u)", lnp_place, song.sel,
+          lnp_tsnd[song.sel % NPART]);
+    if (ns < 6u) return;
 
     cur_case = "C1 one sound chosen, the keys play it";
     play(pl[0]);
-    t0 = track_of(pl[0]);
-    CHECK(t0 >= 0 && (uint32_t)t0 == song.sel, "place %u on a track (%d), the selected one (%u)", pl[0], t0, song.sel);
+    ta = trk_of(pl[0]);
+    CHECK(lnp_place == pl[0], "lnp_place %u, chosen %u", lnp_place, pl[0]);
+    CHECK(ta < NPART && ta == song.sel && lnp_place_trk(pl[0]) == ta, "on a player (%u), the keys' (sel %u), "
+          "lnp_place_trk %u", ta, song.sel, lnp_place_trk(pl[0]));
     kdn(10);
-    CHECK(t0 >= 0 && gated((uint32_t)t0) >= 1u, "the key sounds on its track (%u)", t0 >= 0 ? gated((uint32_t)t0) : 0u);
-    CHECK(tracks_sounding() == 1u, "only that track sounds (%u tracks)", tracks_sounding());
+    CHECK(ta < NPART && gated(ta) >= 1u && tracks_sounding() == 1u, "the key on its player only (%u; %u sounding)",
+          ta < NPART ? gated(ta) : 0u, tracks_sounding());
     kup(10);
     quiet_check("C1");
 
-    cur_case = "C2 three sounds with LATCH: three tracks";
-    play_latched(pl[0], 10), play_latched(pl[1], 12), play_latched(pl[2], 14);
-    t0 = track_of(pl[0]), t1 = track_of(pl[1]), t2 = track_of(pl[2]);
-    CHECK(t0 >= 0 && t1 >= 0 && t2 >= 0 && t0 != t1 && t1 != t2 && t0 != t2, "three different tracks (%d %d %d)", t0, t1, t2);
+    cur_case = "C2 three ringing (LATCH, a held key, the chosen one): three players";
+    three_ringing(pl[0], pl[1], pl[2], 1);
+    ta = trk_of(pl[0]), tb = trk_of(pl[1]), tc = trk_of(pl[2]);
+    CHECK(ta < NPART && tb < NPART && tc < NPART && ta != tb && tb != tc && ta != tc, "three players (%u %u %u)", ta, tb, tc);
     CHECK(tracks_sounding() == 3u, "three sounding (T1 %u, T2 %u, T3 %u)", gated(0), gated(1), gated(2));
+    CHECK(lnp_place_ringing(pl[0]) && lnp_place_ringing(pl[1]) && !lnp_place_ringing(pl[2]),
+          "the ▶ marks: latched %d, held %d, the chosen one %d (none)", lnp_place_ringing(pl[0]),
+          lnp_place_ringing(pl[1]), lnp_place_ringing(pl[2]));
+    CHECK(ringing_mask() == (1u << pl[0] | 1u << pl[1]), "▶ only on those two (mask %04x)", ringing_mask());
 
-    cur_case = "C3 the 4th cuts the oldest, only it";
-    g1 = t1 >= 0 ? gated((uint32_t)t1) : 0u, g2 = t2 >= 0 ? gated((uint32_t)t2) : 0u;
-    play_latched(pl[3], 16);
-    t3 = track_of(pl[3]);
-    CHECK(t3 >= 0 && t3 == t0, "the 4th on the oldest's track (%d, oldest %d)", t3, t0);
-    CHECK(track_of(pl[0]) < 0, "the oldest gone from the tracks (on %d)", track_of(pl[0]));
-    CHECK(t1 >= 0 && gated((uint32_t)t1) == g1 && t2 >= 0 && gated((uint32_t)t2) == g2,
-          "the other two go on: %u -> %u, %u -> %u voices", g1, t1 >= 0 ? gated((uint32_t)t1) : 0u, g2,
-          t2 >= 0 ? gated((uint32_t)t2) : 0u);
-    CHECK(tracks_sounding() <= 3u, "at most 3 synth tracks (%u)", tracks_sounding());
-    CHECK(t3 >= 0 && gated((uint32_t)t3) == 1u, "the 4th's track: only its own note (%u)", t3 >= 0 ? gated((uint32_t)t3) : 0u);
+    cur_case = "C3 the 4th cuts the one chosen longest ago, only it";
+    gb = g_of(pl[1]), gc = g_of(pl[2]);
+    play(pl[3]);
+    td = trk_of(pl[3]);
+    CHECK(td < NPART && td == ta, "the 4th on the oldest's player (%u, oldest %u)", td, ta);
+    CHECK(trk_of(pl[0]) == LNP_NONE && lnp_place_trk(pl[0]) == LNP_NONE && !lnp_place_ringing(pl[0]),
+          "the oldest gone (on %u, place_trk %u, ▶ %d)", trk_of(pl[0]), lnp_place_trk(pl[0]), lnp_place_ringing(pl[0]));
+    CHECK(!lnp_latch, "its LATCH ended with it (lnp_latch %04x)", lnp_latch);
+    CHECK(g_of(pl[1]) == gb && g_of(pl[2]) == gc, "the other two go on: %u -> %u, %u -> %u voices", gb, g_of(pl[1]), gc,
+          g_of(pl[2]));
+    ms(600);
+    CHECK(td < NPART && gated(td) == 0u, "the 4th's player: nothing of the oldest left (%u gated)", td < NPART ? gated(td) : 0u);
+    kdn(16);
+    CHECK(td < NPART && gated(td) == 1u && tracks_sounding() == 3u, "the keys on the 4th (%u; %u sounding)",
+          td < NPART ? gated(td) : 0u, tracks_sounding());
+    CHECK(ringing_mask() == (1u << pl[1] | 1u << pl[2]), "▶ on the 2 held (mask %04x)", ringing_mask());
 
-    cur_case = "C4 a sound that already sounds is not doubled";
+    cur_case = "C4 a sound already on a player is not doubled";
     play(pl[1]);
-    CHECK(tracks_with(pl[1]) == 1u, "place %u on %u tracks", pl[1], tracks_with(pl[1]));
-    CHECK(t1 >= 0 && track_of(pl[1]) == t1 && song.sel == (uint32_t)t1, "chosen again: its own track (%d, sel %u)",
-          track_of(pl[1]), song.sel);
-    CHECK(tracks_sounding() == 3u, "nothing cut (%u tracks)", tracks_sounding());
-    quiet_check("C2-C4");
+    CHECK(n_trk_with(pl[1]) == 1u && trk_of(pl[1]) == tb && song.sel == tb, "place %u on %u players, on %u (was %u, "
+          "sel %u)", pl[1], n_trk_with(pl[1]), trk_of(pl[1]), tb, song.sel);
+    CHECK(tracks_sounding() == 3u, "nothing cut (%u sounding)", tracks_sounding());
 
-    cur_case = "C5 the keys play the chosen sound";
-    play(pl[2]), kdn(11);
-    t2 = track_of(pl[2]);
-    play(pl[4]), kdn(15);
-    t3 = track_of(pl[4]);
-    CHECK(t3 >= 0 && t3 != t2 && gated((uint32_t)t3) == 1u, "key 2 on the newly chosen track %d (%u)", t3,
-          t3 >= 0 ? gated((uint32_t)t3) : 0u);
-    CHECK(t2 >= 0 && gated((uint32_t)t2) == 1u, "key 1 stays on its track %d (%u)", t2, t2 >= 0 ? gated((uint32_t)t2) : 0u);
+    cur_case = "C5 note-off on the player that took the note-on";
+    kup(12), kup(14), kup(16), ms(800);
+    CHECK(gated_parts() == 0u, "keys let go with other sounds chosen: T1 %u, T2 %u, T3 %u", gated(0), gated(1), gated(2));
+    quiet_check("C2-C5");
 
-    cur_case = "C6 a held note gets its note-off on its own track";
-    kup(11), ms(400);
-    CHECK(t2 >= 0 && gated((uint32_t)t2) == 0u, "key 1 let go with another sound chosen: %u left on track %d",
-          t2 >= 0 ? gated((uint32_t)t2) : 0u, t2);
-    kup(15);
-    quiet_check("C5-C6");
+    cur_case = "C6 the oldest is the one CHOSEN longest ago (not the first that sounded)";
+    three_ringing(pl[0], pl[1], pl[2], 1);
+    ta = trk_of(pl[0]), tb = trk_of(pl[1]), tc = trk_of(pl[2]);
+    play(pl[0]);                                         /* (A chosen again: now B is the oldest choice) */
+    CHECK(trk_of(pl[0]) == ta && lnp_latch, "A chosen again: its player (%u, was %u), latched", trk_of(pl[0]), ta);
+    ga = g_of(pl[0]);
+    play(pl[3]);
+    CHECK(trk_of(pl[3]) == tb, "the 4th on B's player (%u; B %u, A %u, C %u)", trk_of(pl[3]), tb, ta, tc);
+    CHECK(trk_of(pl[0]) == ta && g_of(pl[0]) == ga && lnp_latch, "A and its LATCH untouched (%u voices -> %u, latch %04x)",
+          ga, g_of(pl[0]), lnp_latch);
 
-    cur_case = "C7 a free track first; ARP and LATCH count as busy";
-    play_latched(pl[0], 10);
-    t0 = track_of(pl[0]);
+    cur_case = "C7 a held key whose player was taken: its note-off hangs nothing";
+    kup(12), ms(600);
+    CHECK(tb < NPART && gated(tb) == 0u, "B's key let go on the 4th's player: %u gated", tb < NPART ? gated(tb) : 0u);
+    kup(14);
+    quiet_check("C6-C7");
+
+    cur_case = "C8 a free player first; LATCH, held notes and a running arp count as busy";
+    play(pl[0]), latch_here(), kdn(10), kup(10), ms(100);
+    ta = trk_of(pl[0]);
     play(pl[1]);
-    t1 = track_of(pl[1]);
-    trk[t1 >= 0 ? (uint32_t)t1 : 0u].p[P_AMODE] = 1, frames(3);   /* (an arp running on it, latched) */
-    ASIG_LATCH_ON();
-    kdn(12), kup(12), ms(300);
+    tb = trk_of(pl[1]);
+    if (tb < NPART) trk[tb].p[P_AMODE] = 1, trk[tb].p[P_AHOLD] = 1, frames(3);   /* (an arp holding its notes) */
+    kdn(12), kdn(15), kup(12), kup(15), ms(1500);
+    CHECK(tb < NPART && trk[tb].nheld > 0u, "the arp holds its notes (%u)", tb < NPART ? trk[tb].nheld : 0u);
     play(pl[2]);
-    t2 = track_of(pl[2]);
-    CHECK(t2 >= 0 && t2 != t0 && t2 != t1, "the 3rd on the free track (%d; LATCH %d, ARP %d)", t2, t0, t1);
-    kdn(14), kup(14);
-    play(pl[3]);                                         /* (the 3rd let go, not latched: its track is free again) */
-    CHECK(track_of(pl[3]) == t2, "the 4th on the track let go (%d, free %d)", track_of(pl[3]), t2);
-    ASIG_LATCH_ON();
-    kdn(16), kup(16), ms(100);
-    play(pl[4]);                                         /* (no free one: the oldest, the latched one) */
-    CHECK(track_of(pl[4]) == t0, "the 5th on the oldest (%d, oldest %d)", track_of(pl[4]), t0);
-    CHECK(t1 >= 0 && gated((uint32_t)t1) + trk[t1].nheld > 0u, "the arp goes on (%u voices, %u notes)",
-          t1 >= 0 ? gated((uint32_t)t1) : 0u, t1 >= 0 ? trk[t1].nheld : 0u);
-    if (t1 >= 0) trk[t1].p[P_AMODE] = 0;
-    quiet_check("C7");
-
-    cur_case = "C8 the drums are never taken";
-    d0 = lnp_drum_snd, e0 = (uint32_t)TDRUM->p[P_E0];
-    play_latched(pl[0], 10), play_latched(pl[1], 12), play_latched(pl[2], 14), play_latched(pl[3], 16),
-        play_latched(pl[4], 18);
-    CHECK(lnp_drum_snd == d0 && (uint32_t)TDRUM->p[P_E0] == e0 && is_drum(TDRUM), "drum sound %u -> %u, kit %u -> %u",
-          d0, lnp_drum_snd, e0, (uint32_t)TDRUM->p[P_E0]);
-    {
-        uint8_t ts[3];
-        memcpy(ts, lnp_tsnd, 3);
-        play(drum_place);
-        CHECK(!memcmp(ts, lnp_tsnd, 3), "the drums chosen: no synth track reloaded (%u %u %u -> %u %u %u)", ts[0], ts[1],
-              ts[2], lnp_tsnd[0], lnp_tsnd[1], lnp_tsnd[2]);
-    }
+    tc = trk_of(pl[2]);
+    CHECK(tc < NPART && tc != ta && tc != tb, "the 3rd on the free player (%u; LATCH %u, arp %u)", tc, ta, tb);
+    kdn(14), kup(14), ms(3000);                          /* (tapped, its release over: free again) */
+    play(pl[3]);
+    CHECK(trk_of(pl[3]) == tc, "the 4th on the player let go (%u, free %u)", trk_of(pl[3]), tc);
+    CHECK(trk_of(pl[0]) == ta && trk_of(pl[1]) == tb, "the latched and the arp kept (%u %u)", trk_of(pl[0]), trk_of(pl[1]));
+    kdn(16);
+    play(pl[4]);                                         /* (none free: the oldest choice, the latched one) */
+    CHECK(trk_of(pl[4]) == ta, "the 5th on the oldest (%u, oldest %u)", trk_of(pl[4]), ta);
+    CHECK(tb < NPART && trk[tb].nheld > 0u && trk_of(pl[1]) == tb, "the arp goes on (%u notes)", tb < NPART ? trk[tb].nheld : 0u);
+    CHECK(lnp_place_ringing(pl[1]) && lnp_place_ringing(pl[3]), "▶ on the arp's %d and the held one's %d",
+          lnp_place_ringing(pl[1]), lnp_place_ringing(pl[3]));
+    kup(16);
+    if (tb < NPART) trk[tb].p[P_AHOLD] = 0, trk[tb].p[P_AMODE] = 0, trk[tb].nheld = 0;
     quiet_check("C8");
 
-#ifdef ASIG_LINK
-    cur_case = "C9 LINK takes 2 tracks";
-    ASIG_LINK(pl[0], pl[1]);
-    play_latched(pl[0], 10);
-    CHECK(track_of(pl[0]) >= 0 && track_of(pl[1]) >= 0 && tracks_sounding() == 2u, "a linked place sounds on 2 tracks (%d %d, %u sounding)",
-          track_of(pl[0]), track_of(pl[1]), tracks_sounding());
-    play_latched(pl[2], 12), play_latched(pl[3], 14);
-    CHECK(tracks_sounding() <= 3u, "at most 3 (%u)", tracks_sounding());
+    cur_case = "C9 the drums are never taken";
+    d0 = lnp_drum_snd, e0 = (uint32_t)TDRUM->eng_req;
+    for (i = 0; i < 6u; i++) play(pl[i]), kdn(8u + 2u * i);
+    CHECK(lnp_drum_snd == d0 && (uint32_t)TDRUM->eng_req == e0 && is_drum(TDRUM), "drum sound %u -> %u, engine %u -> %u",
+          d0, lnp_drum_snd, e0, (uint32_t)TDRUM->eng_req);
+    CHECK(trk_of(LNP_PL_DRUM) == LNP_NONE, "no player holds the drums' slot");
+    {
+        uint8_t ts[3], p0 = lnp_place, s0 = song.sel;
+        uint32_t empty = LNP_NONE;
+        memcpy(ts, lnp_tsnd, 3);
+        play(LNP_PL_DRUM);
+        CHECK(!memcmp(ts, lnp_tsnd, 3) && lnp_place == p0 && song.sel == s0, "lnp_play_place(the drums' slot %u): "
+              "nothing changed (%u %u %u -> %u %u %u, place %u -> %u)", LNP_PL_DRUM, ts[0], ts[1], ts[2], lnp_tsnd[0],
+              lnp_tsnd[1], lnp_tsnd[2], p0, lnp_place);
+        for (i = 0; i < 16u && empty == LNP_NONE; i++)
+            if (lnp_list_pos(i) == LNP_NONE) empty = i;
+        if (empty != LNP_NONE) {
+            play(empty);
+            CHECK(!memcmp(ts, lnp_tsnd, 3) && lnp_place == p0, "an empty place (%u) chosen: nothing changed", empty);
+        }
+        play(200u);
+        CHECK(!memcmp(ts, lnp_tsnd, 3) && lnp_place == p0, "place 200: nothing changed");
+    }
+    all_up();
     quiet_check("C9");
-#else
-    pending("C9", "LINK by place takes 2 players (no LINK by place in the contract yet: -DASIG_LINK(a,b)=...)");
-#endif
 
-    cur_case = "C10 three latched, a song change";
-    play_latched(pl[0], 10), play_latched(pl[1], 12), play_latched(pl[2], 14);
-    lnp_go(1), ms(2000);
-    lnp_go(0), ms(300);
-    all_up(), ms(1000);
-    CHECK(tracks_sounding() == 0u || lnp_latch, "after the song change nothing held but by LATCH (%u tracks)",
-          tracks_sounding());
+    cur_case = "C10 lnp_ring_stop: lets go all that rings but the chosen one";
+    three_ringing(pl[0], pl[1], pl[2], 1);
+    ta = trk_of(pl[0]), tb = trk_of(pl[1]), tc = trk_of(pl[2]);
+    gc = g_of(pl[2]);
+    lnp_ring_stop(), ms(300);
+    CHECK(ta < NPART && tb < NPART && gated(ta) == 0u && gated(tb) == 0u, "the latched %u and the held %u let go (%u, %u)",
+          ta, tb, ta < NPART ? gated(ta) : 0u, tb < NPART ? gated(tb) : 0u);
+    CHECK(!lnp_latch, "LATCH ended (%04x)", lnp_latch);
+    CHECK(g_of(pl[2]) == gc && gc >= 1u && lnp_place == pl[2], "the chosen one goes on (%u -> %u voices, place %u)", gc,
+          g_of(pl[2]), lnp_place);
+    ms(3000);                                            /* (▶ lasts while a cut player's release tail sounds: lnp_ringing) */
+    CHECK(ringing_mask() == 0u, "no ▶ left once their tails ended (mask %04x)", ringing_mask());
+    kup(12), ms(300);                                    /* (B's key, held through the STOP ▶) */
+    CHECK(tb < NPART && gated(tb) == 0u, "B's key let go after STOP ▶: %u", tb < NPART ? gated(tb) : 0u);
+    kdn(12), ms(50);
+    CHECK(g_of(pl[2]) >= 2u, "a new key plays the chosen one (%u)", g_of(pl[2]));
     quiet_check("C10");
 
-    cur_case = "C11 three latched, SHOW in and out";
-    lnp_show_enter(), ms(300);
-    e0 = fl_erases + fl_progs;
-    play_latched(pl[0], 10), play_latched(pl[1], 12), play_latched(pl[2], 14), play_latched(pl[3], 16);
-    CHECK(tracks_sounding() <= 3u, "SHOW: at most 3 (%u)", tracks_sounding());
-    CHECK(fl_erases + fl_progs == e0, "SHOW: sounds chosen wrote the flash (%u)", fl_erases + fl_progs - e0);
-    lnp_show_exit(), ms(2000);
-    CHECK(gated_parts() == 0u, "SHOW left: nothing held (T1 %u, T2 %u, T3 %u)", gated(0), gated(1), gated(2));
+    cur_case = "C11 lnp_sound_step stops at the ends";
+    play(pl[0]);
+    lnp_sound_step(-1), frames(4);
+    CHECK(lnp_place == pl[0], "SND- at the first: stays (%u)", lnp_place);
+    lnp_sound_step(1), frames(4);
+    CHECK(lnp_place == pl[1] && trk_of(pl[1]) == song.sel, "SND+: the 2nd (%u, on %u, sel %u)", lnp_place, trk_of(pl[1]),
+          song.sel);
+    play(pl[ns - 1u]);
+    lnp_sound_step(1), frames(4);
+    CHECK(lnp_place == pl[ns - 1u], "SND+ at the last: stays (%u)", lnp_place);
     quiet_check("C11");
 
-    cur_case = "C12 three latched, PLAY, STOP";
+    cur_case = "C17 SOUNDS: a sound heard with KNOB 1 and kept on leaving is not doubled";
+    {                                                    /* (fuzz FM-1 seed 1032: lnp_midi.c lnp_pv_keep on leaving) */
+        uint32_t a = pl[3], b = pl[5];
+        play(a), kdn(13);
+        ta = trk_of(a);
+        play(b);
+        lnp_open_graph(GR_LSND), frames(5);
+        lnp_snd_sel = (uint8_t)b;
+        lnp_knob_snd(0, (int32_t)a - (int32_t)b), frames(5);   /* (the cursor on A: heard on B's player) */
+        tap(panel.btn[B_ENV]), frames(10);               /* (SOUNDS left for ENV: what was heard stays) */
+        if (!ui.home && cur_page()->graph == GR_LSND)    /* (the SMK: ENV does not leave it; HOME, as a person) */
+            ui.home = 1, frames(10);
+        CHECK(n_trk_with(a) == 1u, "place %u on %u players (held on %u; players hold %u %u %u, sel %u)", a,
+              n_trk_with(a), ta, lnp_tsnd[0], lnp_tsnd[1], lnp_tsnd[2], song.sel);
+        CHECK(lnp_place != a || !lnp_place_ringing(a), "the chosen sound marked ▶ itself (place %u on %u, sel %u)", a,
+              lnp_place_trk(a), song.sel);
+        all_up();
+        ui.home = 1, lnp_stage = 1, frames(5);
+        quiet_check("C17");
+        lnp_go(1), ms(300), lnp_go(0), ms(300);          /* (the players as a song leaves them: no double left over) */
+    }
+
+    cur_case = "C18 SEQ held + a key (the STAGE layer's 1..16 = the song's sounds): the same rules";
+    {                                                    /* (fuzz SMK-37 seed 1098: lnp_stage.c lnp_pick_key) */
+        uint32_t a = pl[0], b = pl[1], c = pl[2], k, ka = LNP_NONE, kc = LNP_NONE;
+        for (k = 0; k < 32u; k++) {                      /* (the key that picks place a / c: punch_key, as seq.c gives it) */
+            if (punch_key(k) == (int32_t)a && ka == LNP_NONE) ka = k;
+            if (punch_key(k) == (int32_t)c && kc == LNP_NONE) kc = k;
+        }
+        CHECK(ka != LNP_NONE && kc != LNP_NONE, "keys for places %u / %u (%u %u)", a, c, ka, kc);
+        play(a), latch_here(), kdn(10), kup(10), ms(100);
+        ta = trk_of(a);
+        play(b), kdn(12);
+        tb = trk_of(b);
+        if (kc != LNP_NONE) lnp_pick_key(kc), frames(4);   /* (C picked by key: B still held on its player) */
+        CHECK(trk_of(b) == tb && g_of(b) >= 1u, "B (held) kept on its player: B on %u (was %u), %u voices", trk_of(b), tb,
+              g_of(b));
+        CHECK(trk_of(c) != LNP_NONE && trk_of(c) != ta && trk_of(c) != tb && lnp_place == c, "C on the free player (%u; "
+              "latched %u, held %u), chosen (lnp_place %u)", trk_of(c), ta, tb, lnp_place);
+        if (ka != LNP_NONE) lnp_pick_key(ka), frames(4);   /* (A picked by key: it is on a player already) */
+        CHECK(n_trk_with(a) == 1u && trk_of(a) == ta, "A not doubled: on %u players (players hold %u %u %u, muted %d %d %d)",
+              n_trk_with(a), lnp_tsnd[0], lnp_tsnd[1], lnp_tsnd[2], trk[0].p[P_MUTE], trk[1].p[P_MUTE], trk[2].p[P_MUTE]);
+        all_up();
+        quiet_check("C18");
+        lnp_go(1), ms(300), lnp_go(0), ms(300);
+    }
+
+#if !defined(ASIG_NO_LAYER)
+    cur_case = "C12 a LAYER takes 2 players (mutual)";
+    {
+        lnp_song_t *w = (lnp_song_t *)lnp_song(lnp_cur);  /* (the song's working record, as a v4 link or the editor */
+        uint32_t a = pl[0], b = pl[1], tl;               /*  leaves it: lnp_song.c lnp_w_links) */
+        uint8_t la = w->layer[a], lb = w->layer[b];
+        w->layer[a] = (uint8_t)(b + 1u), w->layer[b] = (uint8_t)(a + 1u);
+        CHECK(lnp_place_layer(a) == b && lnp_place_layer(b) == a, "lnp_place_layer %u <-> %u (%u, %u)", a, b,
+              lnp_place_layer(a), lnp_place_layer(b));
+        play(pl[2]), ms(100);
+        play(a);
+        ta = trk_of(a), tl = trk_of(b);
+        CHECK(ta < NPART && tl < NPART && ta != tl, "A on %u, its LAYER on %u", ta, tl);
+        kdn(10);
+        CHECK(ta < NPART && tl < NPART && gated(ta) == 1u && gated(tl) == 1u, "a key plays both (%u, %u)",
+              ta < NPART ? gated(ta) : 0u, tl < NPART ? gated(tl) : 0u);
+        CHECK(!lnp_place_ringing(a) && !lnp_place_ringing(b), "the chosen one and its layer: no ▶ (%d %d)",
+              lnp_place_ringing(a), lnp_place_ringing(b));
+        kup(10), ms(600);
+        CHECK(gated_parts() == 0u, "its note-off on both (T1 %u, T2 %u, T3 %u)", gated(0), gated(1), gated(2));
+        play(b);
+        CHECK(trk_of(a) == ta && trk_of(b) == tl && n_trk_with(a) == 1u && n_trk_with(b) == 1u, "its partner chosen: the "
+              "same 2 players (%u %u)", trk_of(a), trk_of(b));
+        lnp_ring_stop(), frames(4);
+        CHECK(trk_of(a) == ta && trk_of(b) == tl, "STOP ▶ leaves the chosen layer (%u %u)", trk_of(a), trk_of(b));
+        latch_here(), kdn(10), kup(10), ms(300);
+        CHECK(tl < NPART && ta < NPART && gated(ta) >= 1u && gated(tl) >= 1u, "LAYER + LATCH: both halves held "
+              "(A %u, its layer %u)", ta < NPART ? gated(ta) : 0u, tl < NPART ? gated(tl) : 0u);
+        latch_off();
+        kdn(10);                                         /* (held: the layer rings) */
+        play(pl[3]), kdn(12);
+        play(pl[4]);
+        CHECK(tracks_sounding() <= 3u, "at most 3 players (%u)", tracks_sounding());
+        if ((trk_of(a) == LNP_NONE) ^ (trk_of(b) == LNP_NONE))   /* (the contract does not say: a note, not a FAIL) */
+            printf("asig %s: NOTA C12: the oldest choice was a LAYER: only one half cut (A on %u, its layer on %u, the "
+                   "5th on %u; the other half rings alone)\n", BOARD_NAME, trk_of(a), trk_of(b), trk_of(pl[4]));
+        all_up();
+        w = (lnp_song_t *)lnp_song(lnp_cur);
+        w->layer[a] = la, w->layer[b] = lb;
+        quiet_check("C12");
+    }
+#endif
+
+    cur_case = "C13 ringing + a song change (stopped): no notes left, the new song's sound chosen";
+    three_ringing(pl[0], pl[1], pl[2], 1);
+    lnp_go(1), ms(300);
+    CHECK(lnp_cur == 1u && !lnp_latch, "song 2 (cur %u), LATCH off (%04x)", lnp_cur, lnp_latch);
+    all_up(), ms(2000);
+    CHECK(gated_parts() == 0u, "nothing held (T1 %u, T2 %u, T3 %u)", gated(0), gated(1), gated(2));
+    CHECK(lnp_place != LNP_NONE && lnp_tsnd[song.sel % NPART] == lnp_place && ringing_mask() == 0u,
+          "a sound of song 2 chosen on the keys' player (place %u, sel %u holds %u), no ▶ (%04x)", lnp_place, song.sel,
+          lnp_tsnd[song.sel % NPART], ringing_mask());
+    kdn(10);
+    CHECK(tracks_sounding() == 1u, "a key: one player (%u)", tracks_sounding());
+    lnp_go(0), ms(300);
+    quiet_check("C13");
+
+    cur_case = "C14 ringing + PLAY + a cued song + STOP";
+    transport_req = 1, ms(300);
+    three_ringing(pl[0], pl[1], pl[2], 1);
+    lnp_go(1), ms(300);
+    stop(), ms(300);
+    CHECK(lnp_cur == 1u, "the cued song at STOP (cur %u)", lnp_cur);
+    all_up(), ms(2000);
+    CHECK(gated_parts() == 0u, "nothing held (T1 %u, T2 %u, T3 %u)", gated(0), gated(1), gated(2));
+    lnp_go(0), ms(300);
+    quiet_check("C14");
+
+    cur_case = "C15 ringing + STOP: nothing but LATCH holds";
     transport_req = 1, ms(200);
-    play_latched(pl[0], 10), play_latched(pl[1], 12), play_latched(pl[2], 14);
-    stop();
-    quiet_check("C12");
+    three_ringing(pl[0], pl[1], pl[2], 0);
+    kup(12);
+    stop(), ms(2000);
+    CHECK(tracks_sounding() <= 1u && (tracks_sounding() == 0u || (lnp_latch && gated((lnp_latch >> 8) & 3u))),
+          "after STOP only the latched one (T1 %u, T2 %u, T3 %u, latch %04x)", gated(0), gated(1), gated(2), lnp_latch);
+    quiet_check("C15");
+
+    cur_case = "C16 SHOW: choosing, ringing, STOP ▶, songs: no flash write, nothing left";
+    lnp_show_enter(), ms(300);
+    w0 = fl_erases + fl_progs;
+    show_writes = 0;
+    list_read();
+    three_ringing(pl[0], pl[1], pl[2], 1);
+    play(pl[3]), play(pl[4]);
+    CHECK(tracks_sounding() <= 3u, "SHOW: at most 3 (%u)", tracks_sounding());
+    lnp_sound_step(1), frames(4), lnp_sound_step(-1), frames(4);
+    lnp_ring_stop(), frames(4);
+    lnp_drums_mute_toggle(), frames(4);
+    all_up();
+    lnp_go(1), ms(300);
+    three_ringing(pl[0], pl[1], pl[2], 1);
+    lnp_go(0), ms(300);
+    all_up();
+    transport_req = 1, ms(300), play(pl[1]), stop(), ms(300);
+    CHECK(fl_erases + fl_progs == w0, "SHOW wrote the flash: %u erases + programs", fl_erases + fl_progs - w0);
+    lnp_show_exit(), ms(2000);
+    all_up(), latch_off(), ms(1500);
+    CHECK(gated_parts() == 0u, "SHOW left: nothing held (T1 %u, T2 %u, T3 %u)", gated(0), gated(1), gated(2));
+    quiet_check("C16");
 }
 #else
 static void contract_cases(void)
 {
-    static const char *const C[][2] = {
-        {"C1", "one sound chosen: it sounds on a track, the keys play it"},
-        {"C2", "three sounds with LATCH: three sounding on different tracks"},
-        {"C3", "the 4th cuts exactly the oldest, the other two go on (voices per track)"},
-        {"C4", "a sound that already sounds is not doubled"},
-        {"C5", "the keys play the chosen sound"},
-        {"C6", "a note held across a sound change gets its note-off on its own track"},
-        {"C7", "a free track first; ARP and LATCH count as busy"},
-        {"C8", "the drums are never taken"},
-        {"C9", "LINK by place takes 2 players"},
-        {"C10", "three latched + a song change: no hanging notes"},
-        {"C11", "three latched + SHOW in and out: no hanging notes, no flash write"},
-        {"C12", "three latched + PLAY / STOP: no hanging notes"},
-    };
-    uint32_t i;
-    for (i = 0; i < sizeof C / sizeof C[0]; i++)
-        pending(C[i][0], C[i][1]);
+    pending("C0-C18", "lnp_play_place not in firmware/src");
 }
 #endif
 

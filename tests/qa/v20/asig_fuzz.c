@@ -35,9 +35,6 @@
 #ifndef QA_V20_CONTRACT
 #define QA_V20_CONTRACT 0
 #endif
-#ifndef ASIG_PLACE_BASE
-#define ASIG_PLACE_BASE 0
-#endif
 #include <stddef.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -47,14 +44,8 @@
 #include <unistd.h>
 #include "editor_host.c"
 #include <sanitizer/common_interface_defs.h>
-#ifdef ASIG_MOCK_MODEL                                   /* (the harness's self-test: a reference model, asig_mock.h) */
-#include "asig_mock.h"
-#endif
 #ifndef ASIG_PLAY
-#define ASIG_PLAY(i) lnp_play_place((uint32_t)(i) + ASIG_PLACE_BASE)
-#endif
-#ifndef ASIG_SND
-#define ASIG_SND(i) ((uint32_t)lnp_place_of((uint32_t)(i)))
+#define ASIG_PLAY(p) lnp_play_place((uint32_t)(p))       /* a place 0..15 (contract 2.0 v2) */
 #endif
 
 #define BOARD_NAME (BOARD_SMK37 ? (QA_V20_CONTRACT ? "SMK-37 v20" : "SMK-37") : (QA_V20_CONTRACT ? "FM-1 v20" : "FM-1"))
@@ -66,11 +57,12 @@ static uint32_t rr(uint32_t *s, uint32_t n) { return n ? xr(s) % n : 0; }
 /* ---------------------------------------------------------------- actions --- */
 enum { A_TAP, A_HOLD, A_DOWN, A_UP, A_KNOB, A_KEYTAP, A_KEYDN, A_KEYUP, A_CHORD, A_MIDI, A_SYX, A_SYXBAD, A_WAIT,
        A_SONG, A_PLAY, A_PAD, A_FADER, A_PEDAL,
-       A_PLACE, A_SELECT, A_LATCH, A_SETSONG, A_SHOW, A_SPAD, A_NKIND };   /* (2.0: the last six, asig) */
+       A_PLACE, A_SELECT, A_LATCH, A_SETSONG, A_SHOW, A_SPAD, A_STEP, A_RSTOP, A_DMUTE, A_NKIND };   /* (2.0, asig) */
 #define A_OLD A_PLACE                                    /* (fuzz_test.c's kinds: before it) */
 static const char *const A_NAME[A_NKIND] = {"TAP", "HOLD", "DOWN", "UP", "KNOB", "KEYTAP", "KEYDN", "KEYUP", "CHORD",
                                             "MIDI", "SYSEX", "SYSEX-BAD", "WAIT", "SONG", "PLAY/STOP/REC", "PAD", "FADER",
-                                            "PEDAL", "PLACE", "SELECT", "LATCH", "SETSONG", "SHOW", "SPAD"};
+                                            "PEDAL", "PLACE", "SELECT", "LATCH", "SETSONG", "SHOW", "SPAD", "SND-STEP",
+                                            "STOP-RING", "DRUMS-MUTE"};
 typedef struct { uint8_t kind; uint32_t s; } act_t;     /* the kind, and the seed of its details */
 #define MAXACT 20000u
 static act_t acts[MAXACT];
@@ -97,7 +89,7 @@ static void gen(uint32_t seed, uint32_t n)
         asig_new = getenv("ASIG_NEW") ? atoi(getenv("ASIG_NEW")) != 0 : QA_V20_CONTRACT;
     if (asig_new) {                                      /* (2.0) one action in 4 replaced by a new one: its own stream, */
         uint32_t s2 = seed * 2246822519u + 777u;         /* fuzz_test.c's sequence untouched with them off */
-        static const uint8_t W2[A_NKIND - A_OLD] = {10, 4, 4, 2, 1, 3};
+        static const uint8_t W2[A_NKIND - A_OLD] = {12, 3, 4, 2, 1, 3, 4, 3, 1};
         if (!s2) s2 = 1;
         for (i = 0; i < nacts; i++) {
             uint32_t tot = 0, k, r;
@@ -216,6 +208,9 @@ static uint32_t gated_n(uint32_t t)
     for (v = 0; v < NVOICE; v++) n += trk[t].v[v].active && trk[t].v[v].gate;
     return n;
 }
+static uint32_t asig_selmis, asig_selrun;                /* frames where the keys' player did not hold lnp_place */
+static uint32_t asig4_mask, known_pvdup;                 /* ASIG-4: places doubled by SOUNDS' preview kept on leaving */
+static uint32_t asig5_mask, known_kbdup;                 /* ASIG-5: by SEQ held + a key (lnp_pick_key) */
 static void asig_check(void)                             /* (2.0) the players: 3 synth tracks + the drums */
 {
     uint32_t t, u, n = 0;
@@ -229,10 +224,38 @@ static void asig_check(void)                             /* (2.0) the players: 3
             if (lnp_tsnd[t] != LNP_NONE && lnp_tsnd[t] == lnp_drum_snd)
                 failf(F_ASIG, "T%u holds the drums' sound %u", t + 1u, lnp_drum_snd);
 #if QA_V20_CONTRACT
-    for (t = 0; t < NPART; t++)                          /* (a place on one track only: chosen again, not doubled) */
+    for (t = 0; t < NPART; t++)                          /* (a place on one player only: chosen again, not doubled) */
         for (u = t + 1u; u < NPART; u++)
-            if (lnp_tsnd[t] != LNP_NONE && lnp_tsnd[t] == lnp_tsnd[u] && gated_n(t) && gated_n(u))
-                failf(F_ASIG, "sound %u sounds on T%u and T%u", lnp_tsnd[t], t + 1u, u + 1u);
+            if (lnp_tsnd[t] != LNP_NONE && lnp_tsnd[t] == lnp_tsnd[u] && gated_n(t) && gated_n(u) && !trk[t].p[P_MUTE] &&
+                !trk[u].p[P_MUTE]) {                     /* (a muted player is silent: a song change parks them) */
+                if (lnp_tsnd[t] < 16u && ((asig4_mask >> lnp_tsnd[t]) & 1u)) {
+                    if (!((asig4_mask >> (16u + lnp_tsnd[t])) & 1u))
+                        known_pvdup++, asig4_mask |= 1u << (16u + lnp_tsnd[t]);   /* (asig_known.txt ASIG-4) */
+                } else if (lnp_tsnd[t] < 16u && ((asig5_mask >> lnp_tsnd[t]) & 1u)) {
+                    if (!((asig5_mask >> (16u + lnp_tsnd[t])) & 1u))
+                        known_kbdup++, asig5_mask |= 1u << (16u + lnp_tsnd[t]);   /* (asig_known.txt ASIG-5) */
+                } else
+                    failf(F_ASIG, "place %u sounds on players %u and %u", lnp_tsnd[t], t, u);
+            }
+    for (t = 0; t < NPART; t++)
+        if (lnp_tsnd[t] == LNP_PL_DRUM)
+            failf(F_ASIG, "player %u holds the drums' slot", t);
+    if (lnp_cur != LNP_NONE) {
+        uint32_t p, l;
+        if (lnp_place != LNP_NONE && lnp_list_pos(lnp_place) == LNP_NONE)
+            failf(F_ASIG, "lnp_place %u is no sound of the list", lnp_place);
+        for (p = 0; p < 16u; p++)
+            if ((l = lnp_place_layer(p)) != LNP_NONE && (l == p || lnp_place_layer(l) != p))
+                failf(F_ASIG, "LAYER not mutual: %u -> %u -> %u", p, l, lnp_place_layer(l));
+        if (lnp_place != LNP_NONE && song.sel < NPART && !lnp_grid_sel && lnp_tsnd[song.sel] != lnp_place) {
+            asig_selmis++;                               /* (the keys play the chosen sound: lnp_place on song.sel's
+                                                          * player; a frame or two in passing counted, 1 s a FAIL) */
+            if (++asig_selrun == 63u)
+                failf(F_ASIG, "1 s with the keys' player %u holding place %u, not the chosen lnp_place %u (page %u, "
+                      "stage %u, show %u)", song.sel, lnp_tsnd[song.sel], lnp_place, ui.page, lnp_stage, lnp_show);
+        } else
+            asig_selrun = 0;
+    }
 #else
     (void)u;
 #endif
@@ -251,7 +274,8 @@ static void check_frame(void)
 static uint32_t known_hdr;                               /* ASIG-1 (asig_known.txt): a SONG header pending, saved in SHOW */
 static void frame(void)
 {
-    uint32_t show0 = lnp_show, w0 = fl_erases + fl_progs, pend0 = lnp_mode_pend, hdr0 = lnp_hdr_t0;
+    uint32_t show0 = lnp_show, w0 = fl_erases + fl_progs, pend0 = lnp_mode_pend, hdr0 = lnp_hdr_t0, pv0 = lnp_pv.on,
+             kb0 = lnp_kb_pick;
     wd_frame++;
     audio_blocks(22);
     ed_service();
@@ -270,6 +294,20 @@ static void frame(void)
     lnp_poll();
     fm1_ms += 16;
     frame_no++;
+    {                                                    /* ASIG-4: the SOUNDS preview kept (lnp_pv_keep) on a place
+                                                          * another player holds: marked (known), until it is single */
+        uint32_t t, u, m = 0;
+        for (t = 0; t < NPART; t++)
+            for (u = t + 1u; u < NPART; u++)
+                if (lnp_tsnd[t] < 16u && lnp_tsnd[t] == lnp_tsnd[u] && !trk[t].p[P_MUTE] && !trk[u].p[P_MUTE])
+                    m |= 1u << lnp_tsnd[t];
+        if (pv0 && !lnp_pv.on)
+            asig4_mask |= m & ~(asig4_mask | asig5_mask);
+        else if (kb0 || lnp_kb_pick)
+            asig5_mask |= m & ~(asig4_mask | asig5_mask);
+        asig4_mask &= m | m << 16;
+        asig5_mask &= m | m << 16;
+    }
     if (trace) {
         static uint32_t ls = 0xFFFFFFFFu;
         uint32_t st = lnp_show | lnp_stage << 1 | song.playing << 2 | (uint32_t)ui.menu << 3 | (uint32_t)ui.home << 5 |
@@ -469,9 +507,12 @@ static void run_act(const act_t *a)
         break;
     }
 #endif
-    case A_PLACE:                                        /* (2.0) choose sound n (the list: 0..14, 15 the drums) */
-#if QA_V20_CONTRACT
-        ASIG_PLAY(rr(&s, 8) ? rr(&s, 15) : rr(&s, 16));
+    case A_PLACE:                                        /* (2.0) choose a sound: mostly one of the list, else any */
+#if QA_V20_CONTRACT                                      /* place 0..17 (16 the drums' slot, empty ones, out of range) */
+        {
+            uint32_t n = lnp_nsounds();
+            ASIG_PLAY(rr(&s, 6) && n ? lnp_place_of(rr(&s, n)) : rr(&s, 18));
+        }
         frames(1 + rr(&s, 3));
 #else
         n_place_skip++;
@@ -484,6 +525,11 @@ static void run_act(const act_t *a)
         if (rr(&s, 2)) enc_add(panel.enc[rr(&s, NE)], (int32_t)rr(&s, 5) - 2), frames(1);
         break;
     case A_LATCH: lnp_latch_tgl(), frames(1 + rr(&s, 4)); break;   /* (as the pedal's LATCH) */
+#if QA_V20_CONTRACT
+    case A_STEP: lnp_sound_step(rr(&s, 2) ? 1 : -1), frames(1 + rr(&s, 3)); break;   /* (the pedal's SND- / SND+) */
+    case A_RSTOP: lnp_ring_stop(), frames(1 + rr(&s, 3)); break;                     /* (STOP ▶) */
+    case A_DMUTE: lnp_drums_mute_toggle(), frames(1 + rr(&s, 3)); break;             /* (DRUMS mute) */
+#endif
     case A_SETSONG:                                      /* a song of the set (stopped: at once; playing: cued) */
         if (rr(&s, 3)) lnp_go(lnp_set.n ? lnp_set.slot[rr(&s, lnp_set.n)] : 0u);
         else lnp_song_dir(rr(&s, 2) ? 1 : -1);
@@ -655,6 +701,11 @@ static int run_seq(uint32_t upto)
         if (run_mask && !run_mask[i]) continue;
         cur_act = i;
         run_act(&acts[i]);
+        if (trace)                                       /* (2.0: the players after each action) */
+            printf("  after #%u %s: players hold %u %u %u, muted %d %d %d, gated %u %u %u, sel %u, lnp_place %u, "
+                   "latch %04x, link %x, page %u\n", i, A_NAME[acts[i].kind], lnp_tsnd[0], lnp_tsnd[1], lnp_tsnd[2],
+                   trk[0].p[P_MUTE], trk[1].p[P_MUTE], trk[2].p[P_MUTE], gated_n(0), gated_n(1), gated_n(2), song.sel,
+                   lnp_place, lnp_latch, lnp_link, ui.page);
     }
     cur_act = i;
     if (!fail_kind)
@@ -680,8 +731,9 @@ static int try_child(const uint8_t *mask, uint32_t upto, char *why, size_t wn)
         {
             char b[512];
             int m = k ? snprintf(b, sizeof b, "%d %d %s", k, fail_at, fail_why)
-                      : snprintf(b, sizeof b, "0 -1 known: FUZZ-1 %u, FUZZ-2 %u, FUZZ-3/4 %u, ASIG-1 %u; PLACE skipped %u",
-                                 known_mode_pend, known_dup, known_arp, known_hdr, n_place_skip);
+                      : snprintf(b, sizeof b, "0 -1 known: FUZZ-1 %u, FUZZ-2 %u, FUZZ-3/4 %u, ASIG-1 %u; PLACE skipped %u; "
+                                 "sel-mismatch frames %u; ASIG-4 %u, ASIG-5 %u", known_mode_pend, known_dup, known_arp,
+                                 known_hdr, n_place_skip, asig_selmis, known_pvdup, known_kbdup);
             if (write(fd[1], b, (size_t)m + 1u) < 0) _exit(3);
         }
         _exit(k ? 1 : 0);
@@ -774,7 +826,7 @@ static void print_seq(const uint8_t *m, uint32_t upto)
             break;
         }
         case A_KEYTAP: case A_KEYDN: printf(" key %u", rr(&s, NKEYS)); break;
-        case A_PLACE: printf(" place %u", rr(&s, 8) ? rr(&s, 15) : rr(&s, 16)); break;
+        case A_PLACE: printf(" (a place; 5 in 6 one of the list)"); break;
         default: break;
         }
         printf("  (seed %08x)\n", acts[i].s);
