@@ -315,17 +315,13 @@ UI_SMALL static void lnp_stage_drums(void)               /* DRUMS (red, muted), 
     char g[10], k[16];
     int m = lnp_drums_muted();
     int32_t x;
-    uint16_t rc = RGB(255, 60, 60);
+    uint16_t rc = m ? C_GRAY : RGB(255, 60, 60);         /* (UX: muted, a box in a middle tone, never filled red: that
+                                                          * reads as on, recording, and competes with SHOW) */
     if (lnp_cur == LNP_NONE)
         return;
-    if (m) {
-        cv_rect(2, LNP_SY_DRUM, 58, 19, rc);
-    } else {
-        cv_rect(2, LNP_SY_DRUM, 58, 1, rc), cv_rect(2, LNP_SY_DRUM + 18, 58, 1, rc);
-        cv_rect(2, LNP_SY_DRUM, 1, 19, rc), cv_rect(59, LNP_SY_DRUM, 1, 19, rc);
-    }
-    cv_text(31 - text_w(&FONT_S, m ? "MUTED" : "DRUMS") / 2, LNP_SY_DRUM + 2, &FONT_S, m ? "MUTED" : "DRUMS",
-            m ? C_BLACK : rc);
+    cv_rect(2, LNP_SY_DRUM, 58, 1, rc), cv_rect(2, LNP_SY_DRUM + 18, 58, 1, rc);
+    cv_rect(2, LNP_SY_DRUM, 1, 19, rc), cv_rect(59, LNP_SY_DRUM, 1, 19, rc);
+    cv_text(31 - text_w(&FONT_S, m ? "MUTED" : "DRUMS") / 2, LNP_SY_DRUM + 2, &FONT_S, m ? "MUTED" : "DRUMS", rc);
     lnp_drum_what(g);
     g[7] = 0;
     x = cv_text(68, LNP_SY_DRUM + 2, &FONT_S, g, m ? C_DIM : C_HI) + 10;
@@ -336,7 +332,7 @@ UI_SMALL static void lnp_stage_drums(void)               /* DRUMS (red, muted), 
     if (song.playing && !m && (lnp_scn[lnp_scene % LNP_SCN].drum & 1u))
         lnp_stage_play_tri(226, LNP_SY_DRUM + 4, RGB(60, 220, 120));
     else
-        cv_rect(226, LNP_SY_DRUM + 5, 8, 8, m ? rc : C_AMB);
+        cv_rect(226, LNP_SY_DRUM + 5, 8, 8, C_AMB);
 }
 /* one half of STAGE: h 0 the top (cv_oy 0), 1 the bottom (cv_oy -120); what crosses the line, drawn in both */
 UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, char *tb, int32_t mo, uint32_t ring)
@@ -539,6 +535,7 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         uint32_t turn = fm1_ms / 4000u % (song.playing ? 2u : 4u);   /* (in turns; 2.0: the sounds and the tempo) */
         const char *hn = BOARD_SMK37 ? "K3: SOUND  K4: BPM" : "SELECT: SOUND  ALGO: BPM";
         const char *hh = lnp_show ? (BOARD_SMK37 ? "K3: SOUND" : "SELECT: SOUND") : lnp_cur == LNP_NONE ? "SAVE: NEW SONG" :
+                         !tip ? hn :                     /* (2.0, UX: the new gesture, fixed while no tip shows) */
                          turn == 3u ? "SEQ: THE DRUMS" : turn == 2u ? LNP_HINT_SND : turn ? hn :
                          "SAVE:SETLIST  HOME 3S:SHOW";
         if (tip && (str_eq(hh, tip) || (lnp_tip_on == 2u && str_eq(hh, LNP_HINT_SND))))
@@ -547,7 +544,8 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
             hh = lnp_bw(hh);
         cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, hh)) / 2, LNP_SY_FOOT + 2, &FONT_S, hh, C_DIM);
     }
-    lnp_foot_msg(LNP_SY_FOOT);                           /* a message (SHOW LOCK, NEXT ..) over the last line */
+    lnp_foot_msg(lnp_show ? LNP_SY_DOTS - 2 : LNP_SY_FOOT);   /* a message (SHOW LOCK, NEXT ..) over the last line; Show:
+                                                          * over the beat, PCH DRP LAT always seen (UX) */
     if (ring) {                                          /* HOME held: the 3 s to the other mode, a bar */
         cv_rect(0, LNP_SY_FOOT - 4, 240, 4, C_DIM);
         cv_rect(0, LNP_SY_FOOT - 4, (int32_t)(ring * 240u / 1000u), 4, lnp_show ? C_AMB : RGB(255, 60, 60));
@@ -588,7 +586,7 @@ UI_SMALL static void lnp_stage_draw(void)
     int32_t at = lnp_at(lnp_cur, lnp_spos);
     if (!ui.force && sig == lnp_stage_sig) {             /* (1.2.1, Jim: the dots after PLAY's light, by a whole screen's
                                                          * transfer) only the beat moved: its strip alone, at once */
-        if (bt != lnp_stage_bt && !tip && !lnp_ask && !(lnp_show && lnp_show_list)) {   /* (Auditor M1: not over the
+        if (bt != lnp_stage_bt && !tip && !lnp_ask && !(lnp_show && (lnp_show_list || ui.msg_t))) {   /* (Auditor M1: not over the
                                                           * Show list's rows) */
             cv_begin(240, 16, C_BLACK);
             lnp_stage_dots(0);

@@ -794,7 +794,7 @@ UI_SMALL static void draw_graph(void)
     if (ui.home) {
         graph_scope(c);
     } else if (drum_note) {                          /* a page the drum track has no use for */
-        static const char *const L[2] = {"DRUM TRACK", LNP_SEQ_UI ? "SEQ  TRACKS  GLO DRUMS" : "THE DRUMS: SEQ"};   /* (LIVEnPERF 2.0:
+        static const char *const L[2] = {"DRUM TRACK", LNP_SEQ_UI ? "SEQ  TRACKS  GLO DRUMS" : "DRUMS: PRESS SEQ"};   /* (LIVEnPERF 2.0:
                                                            * no T1-T3 in sight) */
         const char *l1 = lnp_drum_hint(pg, L[1]);    /* (LIVEnPERF, C1-5: FX, the drums' sends are on KIT) */
         cv_text((240 - text_w(&FONT_S, L[0])) / 2, 26, &FONT_S, L[0], C_HI);

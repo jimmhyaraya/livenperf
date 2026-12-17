@@ -165,7 +165,7 @@ ui_studio.c   studio_tracks_draw  lnp_on_tracks_draw(),         TRACKS: (2.0) MI
                                   lnp_trk_label(),              the sounds, KNOB 1 sound / 3 swing
                                   lnp_on_tracks_vals()
 ui_studio.c   drum_screen_input   lnp_drum_sib()                (2.0) SELECT: GROOVE|GRID|KIT|DRUM siblings
-ui_draw.c     draw_graph          (string)                      (2.0) the drums' unused page: "THE DRUMS: SEQ"
+ui_draw.c     draw_graph          (string)                      (2.0) the drums' unused page: "DRUMS: PRESS SEQ"
 ui_studio.c   drum_screen_input   lnp_on_drum_input(),          HOME a level up; leaving goes to the track's
                                   lnp_drum_leave(),             sound; the kits skip USR4; SELECT stays in the
                                   lnp_kit_step()                GRID or in KIT <-> SOUND (QA C11-1, marked edit)
