@@ -34,10 +34,10 @@ export const LIVE = [
   { id: 9, page: "rev", label: "DARK", min: 0, max: 127 },
   { id: 10, page: "rev", label: "SPEED", min: 0, max: 127 },
   { id: 11, page: "rev", label: "DEPTH", min: 0, max: 127 },
-  { id: G.CH1, page: "tch", label: "T1", names: MCH },
-  { id: G.CH2, page: "tch", label: "T2", names: MCH },
-  { id: G.CH3, page: "tch", label: "T3", names: MCH },
-  { id: G.DRCH, page: "tch", label: "DR", names: MCH },
+  { id: G.CH1, page: "tch", label: "T1", label20: "PLAYER 1", names: MCH },
+  { id: G.CH2, page: "tch", label: "T2", label20: "PLAYER 2", names: MCH },
+  { id: G.CH3, page: "tch", label: "T3", label20: "PLAYER 3", names: MCH },
+  { id: G.DRCH, page: "tch", label: "DRUMS", names: MCH },
 ];
 const lo = (d) => (d.names ? 0 : d.min), hi = (d) => (d.names ? d.names.length - 1 : d.max);
 export const clampLive = (d, v) => Math.max(lo(d), Math.min(hi(d), Math.round(+v || 0)));
@@ -53,7 +53,7 @@ export async function writeLive(rq, d, v) {
   const a = await rq([3, [1, d.id, ...v14enc(clampLive(d, v))]], { timeout: 800, retries: 1 });
   return v14dec(a[2], a[3]);
 }
-// the 4 tracks' channels never on PLAY's, CONTROL's or PEDAL's (lnp_rmt.c lnp_knob_tch skips them, LNP_CH_FREE): the
+// the 4 players' (3 sound players + the drums) channels never on PLAY's, CONTROL's or PEDAL's (lnp_rmt.c lnp_knob_tch skips them, LNP_CH_FREE): the
 // channels those three take, 1..16, from the setlist object's decoded midi (format.js decodeMidi)
 export function takenChannels(m) {
   if (!m || !m.ok) return new Set();
@@ -89,7 +89,7 @@ const r0up = (r) => (r & R0_MK ? r : r | R0_MK | R0_GDONE);   // (lnp_song.c LNP
 export const KNOBS = ["ABS", "REL64", "REL2C"];
 export const LR = ["AUTO", "SONGS", "PAGES", "OFF"];
 export const MODE = ["SYNTH", "CONTROL"];
-export const PADS = ["STAGE", "PLAY", "SOUNDS", "SONG+TRACKS"];
+export const PADS = ["STAGE", "PLAY", "SOUNDS", "SONG+TRACKS"];   // (2.0: SOUNDS = pad p is place p; STAGE and SONG+TRACKS: the 4 pads are SOUND-, SOUND+, STOP, DRUMS)
 export const PUNCH = ["LOOP 4", "LOOP 8", "LOOP 16", "LOOP 32", "STUTTER", "REVERSE", "STOP", "HALF", "LOW", "HIGH", "PHONE",
   "CRUSH", "ALIAS", "GATE", "ECHO", "WOBBLE", "KILL LOW", "KILL MID", "KILL HIGH", "REWIND", "OCT UP", "FLANGER", "AUTO-PAN",
   "FREEZE", "LOOP 8T", "MONO", "FADE OUT"];                  // (punch.c PUNCH_NAME: the order is the stored number)
@@ -122,6 +122,7 @@ export function setUnitBit(o, key, v) {
 
 // the remote's map (GLO > REMOTE): 25 controls, each a code (0..127 CC, 0x81..0xFF NOTE 1..127, 0x80 none) and a
 // channel (0 SAME = CONTROL's, 1..16)
+// (2.0: SEL = previous/next sound, ALGO = tempo; the names are the unit's buttons)
 export const RCN = ["FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+",
   "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4", "PAGES", "LEVELS", "ALGO", "FILTER", "SPACE", "DUST", "PUNCH"];
 const RDEF = [116, 117, 118, 119, 86, 87, 88, 3, 9, 14, 15];
