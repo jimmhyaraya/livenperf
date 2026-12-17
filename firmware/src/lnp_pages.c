@@ -121,6 +121,10 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
     uint32_t i;
     if (lnp_snd_kind(lnp_song(k), n % (LNP_PL_DRUM + 1u)) == LNP_SND_EMPTY) {   /* (an erased reference too) */
         char nm[13];
+        if (d->kind == LNP_SND_PART) {                   /* (2.0, QA QW-V20-E19: its USER sound erased: EMPTY, as */
+            str_cpy(b, "EMPTY", 9);                      /* STAGE says, though it plays INIT) */
+            return;
+        }
         for (i = 0; k == lnp_cur && i < NPART && lnp_tsnd[i] != n % (LNP_PL_DRUM + 1u); i++)
             ;
         str_cpy(b, "--", 9);
@@ -2956,7 +2960,8 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
     } else if (slot == 2u) {                         /* LEVEL: the sound's, on the track that plays it (MIX gone) */
         uint32_t h = lnp_snd_trk(n);
         if (h >= NTRK) {
-            ui_message("NOT PLAYING: CHOOSE IT");   /* (2.0, QA QW-V20-E6) */
+            ui_message(lnp_pv.on && lnp_pv.snd == n ? "HOME CHOOSES IT FIRST"   /* (QA QW-V20-E22: heard, */
+                                                    : "NOT PLAYING: CHOOSE IT");   /* not chosen yet; E6) */
         } else {
             int16_t v;
             if (h == TRK_DRUM)

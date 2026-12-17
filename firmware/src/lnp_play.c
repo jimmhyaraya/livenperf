@@ -408,11 +408,9 @@ UI_SMALL static int lnp_on_tracks_draw(void)     /* 1: MIX drawn (a song loaded)
  * (as SELECT), KNOB 2 the one the keys play with it, OFF or another sound of the song (not an empty place, not the
  * drums); mutual, no chains (a pair it breaks undone both ways), heard at once, unsaved until SAVE (lnp_lay_apply).
  * Not in Show */
-UI_SMALL static void lnp_layer_set(uint32_t place, uint32_t with)
+UI_SMALL static void lnp_lay_pair(uint32_t place, uint32_t with)   /* the pending table only (lnp_lay_apply) */
 {
     uint32_t o;
-    if (lnp_show || !lnp_place_ok(place) || (with != LNP_NONE && (with == place || !lnp_place_ok(with))))
-        return;
     if (lnp_lay_k != lnp_cur + 1u) {
         memcpy(lnp_lay_new, lnp_song(lnp_cur)->layer, sizeof lnp_lay_new);
         lnp_lay_k = (uint8_t)(lnp_cur + 1u);
@@ -425,8 +423,17 @@ UI_SMALL static void lnp_layer_set(uint32_t place, uint32_t with)
             lnp_lay_new[(o - 1u) % LNP_SNDS] = 0;
         lnp_lay_new[with] = (uint8_t)(place + 1u), lnp_lay_new[place] = (uint8_t)(with + 1u);
     }
+}
+UI_SMALL static void lnp_layer_set(uint32_t place, uint32_t with)
+{
+    if (lnp_show || !lnp_place_ok(place) || (with != LNP_NONE && (with == place || !lnp_place_ok(with))))
+        return;
+    lnp_lay_pair(place, with);
     lnp_play_place(place);
 }
+/* (QA QW-V20-E21) KNOB 2 walks the sounds: each step from the pairs as they were when the walk began on this sound, so
+ * a sound passed over keeps its partner; only the one KNOB 2 stops on leaves its own. Another sound chosen, a song
+ * loaded, a backup sent: a new walk (lnp_lay_cp) */
 UI_SMALL static void lnp_knob_layer(uint32_t slot, int32_t steps)
 {
     uint32_t n = lnp_nsounds(), i, c = 0, at = 0, l;
@@ -455,8 +462,15 @@ UI_SMALL static void lnp_knob_layer(uint32_t slot, int32_t steps)
         if (list[i] == l)
             at = i;
     i = (uint32_t)clamp((int32_t)at + steps, 0, (int32_t)c - 1);
-    if (i != at)
+    if (i != at) {
+        if (lnp_lay_cp != lnp_place) {
+            memcpy(lnp_lay_snap, lnp_lay_k == lnp_cur + 1u ? lnp_lay_new : lnp_song(lnp_cur)->layer, sizeof lnp_lay_snap);
+            lnp_lay_cp = lnp_place;
+        }
+        memcpy(lnp_lay_new, lnp_lay_snap, sizeof lnp_lay_new);
+        lnp_lay_k = (uint8_t)(lnp_cur + 1u);
         lnp_layer_set(lnp_place, list[i]);
+    }
 }
 UI_SMALL static void lnp_graph_layer(void)
 {

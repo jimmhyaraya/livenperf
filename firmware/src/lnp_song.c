@@ -588,6 +588,7 @@ UI_SMALL static void lnp_w_sane(lnp_song_t *w)
  * lnp_layer_set): the loaded song's partners, unsaved (the red mark) until SAVE stores them (lnp_capture), as a sound's
  * level and pan (UX, coordinator); another song loaded: gone. Mutual, both places sounds */
 static uint8_t lnp_lay_k, lnp_lay_new[LNP_SNDS];  /* song + 1 (0: none waiting), each place's partner (1 + place) */
+static uint8_t lnp_lay_cp = 0xFFu, lnp_lay_snap[LNP_SNDS];   /* (QA E21) KNOB 2's walk: its place (0xFF none), the pairs before */
 UI_SMALL static void lnp_lay_apply(lnp_song_t *s, uint32_t k)
 {
     uint32_t n, l;

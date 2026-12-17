@@ -679,7 +679,7 @@ int main(void)
         CHECK(!strncmp(nm, "MYPAD", 5), "sound 10 named as the user sound (%s)", nm);
         CHECK(up_put(5, 0, 0) == 0 && lnp_snd_kind(lnp_song(4), 9) == LNP_SND_EMPTY, "the user sound erased: sound 10 empty");
         lnp_snd_label(nm, 4, 9);
-        CHECK(!strcmp(nm, "--"), "and shown as -- (%s)", nm);
+        CHECK(!strcmp(nm, "EMPTY"), "and shown as EMPTY (%s) (2.0, coordinator on QA QW-V20-E9, E19: was --)", nm);
         CHECK(!lnp_snd_pick(9), "an erased reference: nothing loaded");
         lnp_load_now(4);
         frames(3);

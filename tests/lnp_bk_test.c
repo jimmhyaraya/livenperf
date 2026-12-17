@@ -553,6 +553,18 @@ int main(void)
                       song.sel < NPART && lnp_tsnd[song.sel] == 15u,
                   "E9: an erased USER sound listed as EMPTY (%u -> %u sounds, at %u, kind %u, %s), chosen (%u)", n0, n1, i0,
                   k1, nm, lnp_place);
+            ui_400ms();
+            {   /* (QA QW-V20-E18, E9 again) chosen and played as INIT: nothing unsaved; SAVE keeps its reference */
+                int un = lnp_unsaved();
+                const lnp_c5song_t *c6;
+                int ok = lnp_put(2, 1) == 0;
+                c6 = (const lnp_c5song_t *)lnp_bank_xip[0] + 2;
+                CHECK(!un && ok && (c6->pl[15].f & 3u) == 1u && c6->pl[15].rlo == (uint8_t)(u + 1u) &&
+                          c6->pl[15].rhi == (uint8_t)((LNP_R5_USER | (u + 1u)) >> 8),
+                      "E18, E9: the EMPTY place chosen, unsaved %d; SAVE keeps its USER %u (f %u, %u %u)", un, u + 1u,
+                      c6->pl[15].f, c6->pl[15].rhi, c6->pl[15].rlo);
+                c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2;
+            }
             *c5 = keep;
             lnp_sc_gone();
             lnp_load_now(2);
@@ -591,6 +603,31 @@ int main(void)
             lnp_load_now(2);
             frames(2);
             CHECK(lnp_place_layer(lnp_place_of(0)) == LNP_NONE && !lnp_lay_k, "E7: a LAYER not saved, the song loaded again: gone");
+            {   /* (QA QW-V20-E21) KNOB 2 walking past a pair leaves it: 2+3 paired, sound 1's KNOB 2 over 2, 3, 4 */
+                uint32_t a, b2, b3, b4, q;
+                c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2;
+                for (q = 2; q < 6u; q++)                     /* (song 3: four sounds at least) */
+                    if (!(c5->pl[q].f & 3u))
+                        c5->pl[q] = c5->pl[0], c5->pl[q].layer = 0, c5->pl[q].pat = 0;
+                lnp_sc_gone();
+                lnp_load_now(2);
+                frames(3);
+                a = lnp_place_of(0), b2 = lnp_place_of(1), b3 = lnp_place_of(2), b4 = lnp_place_of(3);
+                lnp_play_place(b2);
+                lnp_knob_layer(1, 2);                        /* (OFF -> 1 -> 3: the list skips sound 2 itself) */
+                lnp_play_place(a);
+                lnp_knob_layer(1, 1);                        /* OFF -> 2 (2+3 broken) */
+                lnp_knob_layer(1, 1);                        /* -> 3 (2+3 broken: 3 taken) */
+                lnp_knob_layer(1, 1);                        /* -> 4: 2+3 again */
+                CHECK(b4 < LNP_SNDS && lnp_place_layer(a) == b4 && lnp_place_layer(b2) == b3 && lnp_place_layer(b3) == b2,
+                      "E21: 1 with 4, 2+3 kept (%u %u %u)", lnp_place_layer(a), lnp_place_layer(b2), lnp_place_layer(b3));
+                lnp_knob_layer(1, -2);                       /* -> 2: 3 left alone */
+                CHECK(lnp_put(2, 1) == 0, "E21: saved");
+                CHECK(lnp_place_layer(a) == b2 && lnp_place_layer(b3) == LNP_NONE, "E21: 1 with 2, 3 alone (%u)",
+                      lnp_place_layer(b3));
+                lnp_load_now(2);
+                frames(2);
+            }
             lnp_knob_layer(0, 1);
             CHECK(lnp_place == lnp_place_of(1), "E7: KNOB 1 chooses the sound (%u)", lnp_place);
             c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2;

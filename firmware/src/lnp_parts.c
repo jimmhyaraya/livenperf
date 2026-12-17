@@ -678,6 +678,7 @@ UI_SMALL static void lnp_pv_keep(void)                   /* (1.2) the sound hear
     lnp_pv_end(0);
 }
 
+static lnp_snd_t lnp_snd_gone;                   /* (lnp_capture's: a place's record kept, off the stack) */
 UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as they are now -> s (its name kept) */
 {
     uint32_t i, j;
@@ -697,10 +698,20 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
     lnp_lay_apply(s, k);                                 /* (2.0, E7: a LAYER made on the unit) */
     lnp_smp_cap = 1;
     for (i = 0; i < NPART; i++)                          /* each track into the sound it came from (phase 3: the */
-        if (lnp_tsnd[i] < LNP_SNDS) {                    /* others, and the silent tracks, stay as stored) */
+        if (lnp_tsnd[i] < LNP_SNDS && !(lnp_pv.on && lnp_pv.trk == i)) {   /* others, and the silent tracks, stay as
+                                                         * stored; QA QW-V20-E22: one SOUNDS lends to KNOB 1's browsing too) */
             lnp_snd_t *d = &s->snd[lnp_tsnd[i]];
             int32_t ol = LNP_SP(d, P_LEVEL), op = LNP_SP(d, P_PAN);
+            int gone = d->kind == LNP_SND_PART && lnp_snd_kind(s, lnp_tsnd[i]) != LNP_SND_PART;
+            if (gone)                                    /* (2.0, QA QW-V20-E9, E18: a USER sound erased, played as */
+                lnp_snd_gone = *d;                       /* INIT: its reference kept, not the INIT; its mix taken) */
             lnp_snd_from(d, i);
+            if (gone) {
+                int32_t lv = LNP_SP(d, P_LEVEL), pn = LNP_SP(d, P_PAN);
+                *d = lnp_snd_gone;
+                lnp_sp_set(d, P_LEVEL, lv);
+                lnp_sp_set(d, P_PAN, pn);
+            }
             lnp_pat_from(s, lnp_tsnd[i], i);
             if (ol == LNP_LV5_OWN && LNP_SP(d, P_LEVEL) == LNP_LV_DEF)
                 lnp_sp_set(d, P_LEVEL, LNP_LV5_OWN);     /* (2.0: its own level and pan, as lnp_sound_put gave them: */
@@ -970,7 +981,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
         lnp_hdr_t0 = 0;
     }
     lnp_latch_off();                                     /* (8: the pedal's LATCH let go with the song) */
-    lnp_lay_k = 0;                                       /* (2.0, E7: a LAYER not saved: gone, as the levels) */
+    lnp_lay_k = 0, lnp_lay_cp = LNP_NONE;               /* (2.0, E7: a LAYER not saved: gone, as the levels) */
     if (lnp_set_dirty && !lnp_show)
         lnp_set_save();                                  /* (the scenes edited of the song before: kept) */
     song.g[G_BPM] = (int16_t)clamp(s->bpm, GP[G_BPM].min, GP[G_BPM].max);
