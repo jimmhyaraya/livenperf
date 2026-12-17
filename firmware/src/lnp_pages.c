@@ -1158,6 +1158,7 @@ UI_SMALL static void lnp_cols_name(void)
     lnp_act_cols(3);
     return;
 }
+static uint32_t lnp_mix_val(uint32_t n, int32_t *pan);   /* (lnp_play.c) */
 UI_SMALL static void lnp_cols_snd(void)
 {
     char val[16], u[8];
@@ -1181,7 +1182,11 @@ UI_SMALL static void lnp_cols_snd(void)
             param_format(&GP[G_DRLVL], song.g[G_DRLVL], val, &un);   /* (the drums': GLO > DRUMS LVL) */
         else if (h < NTRK)
             param_format(&TP[P_LEVEL], trk[h].p[P_LEVEL], val, &un);
-        else
+        else if (full && lnp_snd_sel < LNP_SNDS && lnp_snd_kind(lnp_song(lnp_cur), lnp_snd_sel) == LNP_SND_PART) {
+            int32_t pn;                              /* (2.0, QA VIBE D9: on no player, its level all the same: KNOB 3) */
+            param_format(&TP[P_LEVEL], (int32_t)lnp_mix_val(lnp_snd_sel, &pn), val, &un);
+            h = 0;
+        } else
             str_cpy(val, "--", sizeof val);
         draw_column(2, "LEVEL", val, un, h < NTRK ? VAL(2u) : C_DIM, -1, ICON_AUTO);
     }
@@ -2260,7 +2265,8 @@ UI_SMALL static int lnp_act_knob(uint32_t slot, int32_t steps)
     if (!t)
         return 0;
     if (slot == 3u) {
-        lnp_act = (uint8_t)clamp((int32_t)lnp_act + steps, 0, (int32_t)t->n - 1);
+        lnp_act = (uint8_t)((((int32_t)lnp_act + steps) % (int32_t)t->n + (int32_t)t->n) % (int32_t)t->n);   /* (2.0, QA
+                                                          * VIBE D12, the coordinator: the list goes round) */
         ui.arm = 0;
         lnp_lconf = 0;                                   /* (1.1: USER's TO asked, another action: not asked) */
         lnp_gen++;
@@ -2978,9 +2984,17 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
         lnp_pv_hear(lnp_snd_sel);                    /* (heard as it is picked, given back on leaving) */
     } else if (slot == 2u) {                         /* LEVEL: the sound's, on the track that plays it (MIX gone) */
         uint32_t h = lnp_snd_trk(n);
-        if (h >= NTRK) {
-            ui_message(lnp_pv.on && lnp_pv.snd == n ? "HOME CHOOSES IT FIRST"   /* (QA QW-V20-E22: heard, */
-                                                    : "NOT PLAYING: CHOOSE IT");   /* not chosen yet; E6) */
+        if (h >= NTRK) {                             /* (2.0, QA VIBE D9, the coordinator: a sound on no player, its
+                                                      * level all the same, kept as MIX's rows: until SAVE, E30) */
+            if (n >= LNP_SNDS || lnp_snd_kind(s, n) != LNP_SND_PART) {
+                ui_message("EMPTY SOUND");
+            } else {
+                int32_t pn;
+                int16_t v = (int16_t)clamp((int32_t)lnp_mix_val(n, &pn) + steps, TP[P_LEVEL].min, TP[P_LEVEL].max);
+                lnp_mix_put(n, v, pn);
+                if (lnp_pv.on && lnp_pv.snd == n && lnp_pv.trk < NPART)
+                    trk[lnp_pv.trk].p[P_LEVEL] = v;      /* (heard: at that level) */
+            }
         } else {
             int16_t v;
             if (h == TRK_DRUM)

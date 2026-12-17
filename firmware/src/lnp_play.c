@@ -151,8 +151,9 @@ UI_SMALL static void lnp_sound_step(int32_t d)
     else if ((d < 0 && !i) || (d > 0 && i + 1u >= n)) {
         ui_message(d < 0 ? "FIRST SOUND" : "LAST SOUND");
         return;
-    } else
-        i = (uint32_t)((int32_t)i + (d < 0 ? -1 : 1));
+    } else                                               /* (2.0, QA VIBE D3, the coordinator: a turn's detents all
+                                                          * counted, up to the list's ends) */
+        i = (uint32_t)clamp((int32_t)i + d, 0, (int32_t)n - 1);
     lnp_play_place(lnp_place_of(i));
 }
 UI_SMALL static void lnp_ring_stop(void)         /* STOP ▶: every sound still ringing, not the chosen one, not the drums */

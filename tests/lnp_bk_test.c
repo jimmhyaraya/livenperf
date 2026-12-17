@@ -303,6 +303,11 @@ int main(void)
     song.playing = 1;
     CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 3, "playing: rc 3");
     song.playing = 0;
+    ci_on = 1;                                           /* (2.0, QA VBF-SX-6) PLAY's wait: the count-in, WAIT 1 */
+    CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 3, "SX-6: the count-in: rc 3");
+    ci_on = 0, lnp_w1 = 1;
+    CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 3, "SX-6: WAIT 1: rc 3");
+    lnp_w1 = 0;
     /* an id that is not ours, a begin for 70: refused (52.. are USER's banks since 1.0) */
     {
         uint8_t a[12];
@@ -695,6 +700,35 @@ int main(void)
                 frames(2);
                 CHECK(!lnp_ccm_on, "M2: another load: MIDI's gone (%x)", lnp_ccm_on);
             }
+            {   /* (QA VBF-SCR-2) SOUNDS, KNOB 1 to another sound, CHOOSE (TO): the level of the one it leaves kept, unsaved,
+                 * back when it is chosen again, as SELECT's way */
+                uint32_t a = lnp_place_of(0), b = lnp_place_of(3), u0, g0;
+                int32_t pn = 0;
+                lnp_load_now(2);
+                frames(3);
+                ui_400ms();
+                lnp_play_place(a);
+                trk[song.sel].p[P_LEVEL] = 44;
+                lnp_snd_sel = (uint8_t)b;
+                lnp_pv_hear(b);
+                lnp_act_run = 1;
+                lnp_knob_snd(1, 1);                          /* (CHOOSE: TO) */
+                lnp_act_run = 0;
+                ui_400ms();
+                u0 = (uint32_t)lnp_unsaved();
+                g0 = lnp_mix_val(a, &pn) == 44u;
+                CHECK(lnp_place == b && u0 && g0, "SCR-2: CHOOSE another: the level left kept (unsaved %u, kept %u, %u)", u0,
+                      g0, lnp_mix_val(a, &pn));
+                lnp_snd_sel = (uint8_t)a;
+                lnp_pv_hear(a);
+                lnp_act_run = 1;
+                lnp_knob_snd(1, 1);
+                lnp_act_run = 0;
+                CHECK(lnp_place == a && trk[song.sel].p[P_LEVEL] == 44, "SCR-2: chosen again: its level back (%d)",
+                      trk[song.sel].p[P_LEVEL]);
+                lnp_load_now(2);
+                frames(2);
+            }
             c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2;
             *c5 = keep;
             lnp_sc_gone();
@@ -784,10 +818,13 @@ int main(void)
                 memcpy(e, rx_last + 1, m);
                 ed_inject(e, m);
                 CHECK(rx_n == 0u, "echo %u: the reply coming back: not answered (%u B)", q, (unsigned)rx_n);
-                fm1_ms += 300u;
+                fm1_ms += 1000u;                         /* (2.0, QA VBF-SX-4: a slow loop, 260..1000 ms: still an echo) */
                 ed_inject(e, m);
-                CHECK(rx_n > 0u, "echo %u: the same frame 300 ms later: a request again, answered", q);
-                fm1_ms += 300u;
+                CHECK(rx_n == 0u, "echo %u: the reply back 1 s later: not answered (%u B)", q, (unsigned)rx_n);
+                fm1_ms += 1100u;
+                ed_inject(e, m);
+                CHECK(rx_n > 0u, "echo %u: the same frame 2.1 s after the reply: a request again, answered", q);
+                fm1_ms += 2100u;
             }
         }
         {   /* a flash part fm1_flash_id.h does not know (DevOps P2): said at power-on and on a save of the set */

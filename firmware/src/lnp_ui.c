@@ -111,12 +111,12 @@ UI_SMALL static uint32_t lnp_drum_sib_at(void)
 UI_SMALL static int lnp_drum_sib(int32_t s)      /* SELECT on GROOVES or a drums' page: 1, done here */
 {
     uint32_t i = lnp_drum_sib_at();
-    int32_t j = (int32_t)i + (s > 0 ? 1 : -1);
+    int32_t j = clamp((int32_t)i + s, 0, 3);             /* (QA VIBE D3: a turn's detents all counted) */
     if (LNP_SEQ_UI || !s || (!on_drum_page() && (ui.home || ui.menu || lnp_stage || cur_page()->graph != GR_LGRV)))
         return 0;
     if (!LNP_DGRID && j == 1)                            /* (no GRID: GROOVE <-> KIT) */
         j += s > 0 ? 1 : -1;
-    if (j < 0 || j > 3)
+    if (j == (int32_t)i)
         return 1;
     if (!j)
         lnp_drums_open(0);                               /* (the keys back on the sound: lnp_grid_sel, lnp_midi.c) */
@@ -937,7 +937,7 @@ UI_SMALL static int lnp_on_algo(int32_t s)
     }
     if (!lnp_nsounds())
         return 0;
-    lnp_sound_step(s > 0 ? 1 : -1);
+    lnp_sound_step(s);                                   /* (QA VIBE D3: every detent) */
     return 1;
 }
 UI_SMALL static int lnp_on_knob(uint32_t k, int32_t s)   /* on STAGE, the performance knobs (not the page under it) */

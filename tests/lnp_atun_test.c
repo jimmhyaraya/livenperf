@@ -110,7 +110,7 @@ int main(void)
           "PART A: sound 1 (with parts: 4, 5), the song's drums (%u %u %u)", lnp_tsnd[0], lnp_tsnd[1], lnp_tsnd[2]);
     CHECK(!strncmp(lnp_scn[0].name, "PART A", 6), "the part's name");
     {   /* (1.4.5, Jim) PLAY on the factory song: the drums play (its part: the groove ROCK, 2.0, Jim 2026-12-17; it was
-         * POP), its kit loaded: ACOUSTIC, not muted */
+         * POP), its kit loaded: 80S, not muted */
         char g[12];
         uint32_t k, hits = 0;
         lnp_groove_name(lnp_scn_groove(&lnp_scn[0]), g);
@@ -118,9 +118,10 @@ int main(void)
             hits += dstep_mask(&trk[TRK_DRUM].dstep[k]) != 0u;
         CHECK((lnp_scn[0].drum & 1u) && !strcmp(g, "ROCK") && hits >= 8u, "PART A: the drums on, ROCK (%s, %u steps)", g,
               (unsigned)hits);
-        CHECK(s->snd[LNP_PL_DRUM].kind == LNP_SND_DRUM && LNP_SP(&s->snd[LNP_PL_DRUM], P_E0) == 0 &&
-              TDRUM->p[P_E0] == 0 && !strcmp(DRUM_KIT_NAMES[TDRUM->p[P_E0]], "ACOUSTIC") && !lnp_drums_muted(),
-              "the song's kit: ACOUSTIC, loaded, not muted (%d, %d)", LNP_SP(&s->snd[LNP_PL_DRUM], P_E0), TDRUM->p[P_E0]);
+        CHECK(s->snd[LNP_PL_DRUM].kind == LNP_SND_DRUM && LNP_SP(&s->snd[LNP_PL_DRUM], P_E0) == LNP_ATUN_KIT &&
+              TDRUM->p[P_E0] == LNP_ATUN_KIT && !strcmp(DRUM_KIT_NAMES[TDRUM->p[P_E0]], "80S") &&
+              !LNP_KIT_OFF((uint32_t)TDRUM->p[P_E0]) && !lnp_drums_muted(),
+              "the song's kit: 80S, loaded, not muted (%d, %d)", LNP_SP(&s->snd[LNP_PL_DRUM], P_E0), TDRUM->p[P_E0]);
     }
     CHECK(song.g[G_BPM] == 100, "100 BPM (%d)", song.g[G_BPM]);
     /* a second power-on: not made again, no second song */

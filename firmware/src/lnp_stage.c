@@ -929,7 +929,7 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
             lnp_tempo_step(accel(EN_ALGO, st, 200));
             lnp_gen++;
         } else if (st && (k == EN_SELECT || k == EN_PRESET) && !lnp_show_list) {
-            lnp_sound_step(st > 0 ? 1 : -1);             /* (2.0, Jim) the song's sounds; nothing saved */
+            lnp_sound_step(st);                          /* (2.0, Jim) the song's sounds; nothing saved (D3: every detent) */
             ui.force = 1;
         } else if (st)
             locked = 1;
@@ -1564,6 +1564,8 @@ UI_SMALL static void lnp_show_leds(uint8_t *nl, uint8_t *dl)
     led_put(nl, panel.btn[B_SCL], lnp_drop);             /* DROP, LATCH; REC a flash at each TAP */
     led_put(nl, panel.btn[B_ARP], lnp_latch != 0u);
     led_put(nl, panel.btn[B_REC], fm1_ms - lnp_tap_t < 120u);
+    led_put(nl, panel.btn[B_OCTDN], song.octave < 0);    /* (2.0, QA VBF-SCR-6: the octave, as in rehearsal: full while */
+    led_put(nl, panel.btn[B_OCTUP], song.octave > 0);    /* the keys are shifted) */
 }
 /* (1.0.1) the lights: Show's; (1.2.3) PLAY's as the clock's side has it (lnp_seq.c lnp_pled_blk), its three levels
  * as the layers: full lit, mid (the SMK: fm1_led 3, lnp_smk.c; the FM-1: the glow), low (the backlight, bl) */

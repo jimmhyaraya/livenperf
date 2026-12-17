@@ -96,6 +96,42 @@ int main(void)
          CHECK(lnp_spk, "SETLIST > ADD SONG > SAVE: the picker");
          go(page_of(GR_LSONG)); frames(2);
          CHECK(!lnp_spk, "another page: the picker left"));
+    /* 9. (QA VIBE D3) SELECT on STAGE: a turn of 3 detents, 3 sounds on; ALGORITHM off STAGE too */
+    FORK(uint32_t p0; lnp_play_place(lnp_place_of(0)); frames(2); p0 = lnp_list_pos(lnp_place);
+         knob(EN_SELECT, 3);
+         CHECK(lnp_nsounds() > 3u && lnp_list_pos(lnp_place) == p0 + 3u, "SELECT +3: 3 sounds on (%u -> %u)", p0,
+               lnp_list_pos(lnp_place));
+         knob(EN_SELECT, -2);
+         CHECK(lnp_list_pos(lnp_place) == p0 + 1u, "SELECT -2: back 2 (%u)", lnp_list_pos(lnp_place)));
+    /* 10. (QA VIBE D9) SOUNDS: KNOB 3 LEVEL on a sound no player holds: its level, kept until SAVE, unsaved */
+    FORK(uint32_t n, t, k; int32_t pn; uint32_t l0;
+         for (n = 0, k = LNP_NONE; n < lnp_nsounds() && k == LNP_NONE; n++) {
+             k = lnp_place_of(n);
+             for (t = 0; t < NPART; t++)
+                 if (lnp_tsnd[t] == k) k = LNP_NONE;
+         }
+         CHECK(k != LNP_NONE, "a sound on no player");
+         go(page_of(GR_LSND)); lnp_snd_sel = (uint8_t)k; lnp_pv_end(1); frames(2);
+         l0 = lnp_mix_val(k, &pn);
+         lnp_knob_snd(2, -6); frames(2);
+         CHECK(lnp_mix_val(k, &pn) == l0 - 6u && lnp_snd_trk(k) >= NTRK, "LEVEL on it: %u -> %u, not chosen", l0,
+               lnp_mix_val(k, &pn));
+         CHECK(lnp_unsaved() && dirty(), "LEVEL on it: unsaved");
+         CHECK(lnp_put(lnp_cur, 1) == 0, "SAVE");
+         lnp_load_now(lnp_cur); frames(3);
+         CHECK(lnp_mix_val(k, &pn) == l0 - 6u, "saved, loaded again: %u", lnp_mix_val(k, &pn)));
+    /* 11. (QA VBF-SCR-6) Show: OCT- / OCT+ lit while the keys are shifted */
+    FORK(uint8_t nl[LED_BUF], dl[LED_BUF], ref[LED_BUF]; uint32_t i, hit = 0;
+         lnp_home_mode(); frames(2); CHECK(lnp_show, "Show");
+         song.octave = -1;
+         memset(nl, 0, sizeof nl), memset(dl, 0, sizeof dl), memset(ref, 0, sizeof ref);
+         lnp_show_leds(nl, dl);
+         led_put(ref, panel.btn[B_OCTDN], 1);
+         for (i = 0; i < LED_BUF; i++) hit |= nl[i] & ref[i];
+         CHECK(hit, "Show, octave -1: OCT- lit"));
+    /* 12. (QA VIBE D11) KIT and a sound's LEVEL: unsaved at once on their pages (300 ms), not only on STAGE */
+    FORK(lnp_drums_open(2); frames(2); knob(EN_K1, 1);
+         CHECK(dirty(), "KIT changed: unsaved on KIT"));
     if (fails) {
         printf("lnp_tempo_test: %d FAILED\n", fails);
         return 1;
