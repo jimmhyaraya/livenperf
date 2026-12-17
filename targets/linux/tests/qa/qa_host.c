@@ -906,7 +906,10 @@ static void sc_sxpieces(void)
           CHECK(ed_got(15) == 1, "after it, the next request is answered (%d)", ed_got(15));
           peer_q();
           CHECK(P.hosted == 1, "the SMK still hosted at the end");
-          audio_expect("KBD2 note let go: silence", qa_ms() - 300, qa_ms(), 0);
+          WAIT(700);                                     /* (2.0: the release's tail, under TSan in real time the
+                                                          * audio behind the clock: 0.0015 rms at 1.0 s, 1 run in 5 on
+                                                          * fd91652 and on CI e08990a; the same bound, later) */
+    AT(7) audio_expect("KBD2 note let go: silence", qa_ms() - 300, qa_ms(), 0);
           DONE();
     }
 }
