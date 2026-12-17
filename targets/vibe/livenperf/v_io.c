@@ -116,8 +116,11 @@ int v_io_event(const vibe_event *e)                /* (livenperf.c, first in vib
     if (!vio_on)
         return 0;
     if (e->type == VIBE_EV_BUTTON && e->id == VB_RETURN && !vf_editing()) {
-        if (e->down)
+        if (e->down) {
             vio_set(0);                            /* RETURN: FOCUS off (DATA is ALGORITHM again) */
+            if (ui.arm)                            /* (QA VBF-SCR-11: and a question armed is dropped, as without FOCUS) */
+                ui.arm = 0, ui.msg_t = 0, ui.force = 1;
+        }
         return 1;
     }
     if (e->type == VIBE_EV_ENCODER && e->id != VE_DATA)
@@ -172,7 +175,7 @@ static void vio_controls(void)
         {
             const vs_key *k = vs_row();
             for (i = 0; k && i < 6; i++)
-                if (k[i].cap && !(k[i].act == VA_STORE && !vp_store()))
+                if (k[i].cap && !(k[i].act == VA_STORE && vp_on() && !vp_store()))   /* (QA VBF-SCR-7: NAME's DEL) */
                     vio_add_key(VB_F1 + i, i * 80 + 2, 284, 76, 34);
         }
     } else {                                       /* the FM-1 picture (320 x 320, 4/3) and its touch column */
@@ -225,6 +228,9 @@ static void vio_rings(void)
             d = page_desc(cur_page(), c, &vp);
         if (d && vp && d->label && d->label[0] != '-')
             vio_ring(VE_1 + (int)c, d, *vp);
+        else if (LNP_PAGE(cur_page()) && lnp_view_cols_now() && lnp_view.col[c].ratio >= 0 && lnp_view.col[c].vc != C_DIM)
+            vibe_led_ring(VE_1 + (int)c, (float)(lnp_view.col[c].ratio > 1000 ? 1000 : lnp_view.col[c].ratio) / 1000.0f,
+                          lnp_view.col[c].bipolar);   /* (QA VBF-SCR-10: the core's own pages, the drums', by the model) */
     }
 }
 

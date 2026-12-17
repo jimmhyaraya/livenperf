@@ -113,7 +113,7 @@ static void vn_rows(void)
             vg_rect(0, y, 480, 23, VS_AM);
         fmt_int(tag, (int32_t)n + 1);
         lnp_snd_label(nm, lnp_cur, n);
-        cl = on ? 0x000000 : kd == LNP_SND_EMPTY ? VS_DIM : n >= LNP_SND ? VS_MID : VS_HI;
+        cl = on ? 0x000000 : kd == LNP_SND_EMPTY ? VS_DIM : n >= LNP_SND && !LNP_VIEW_SOUNDS ? VS_MID : VS_HI;
         c2 = on ? 0x000000 : VS_DIM;
         vg_text(tag, 12, y + 4, VG_BOLD, c2, VG_LEFT);
         vg_text(nm, 40, y + 4, VG_MED, cl, VG_LEFT);
@@ -166,10 +166,18 @@ static void vn_knobs(void)                         /* as lnp_cols_snd: SOUND n/1
     const char *un = "";
     fmt_int(v, (int32_t)lnp_snd_sel + 1);
     str_cpy(v + str_len(v), "/16", 4);
+#if LNP_VIEW_SOUNDS                                /* (QA VBF-SCR-8: as the model, KEYS on the chosen one) */
+    char ok[6];
+    str_cpy(ok, lnp_snd_sel == lnp_place ? "KEYS" : "--", sizeof ok);
+    (void)on;
+#define VN_ON ok
+#else
     if (h == TRK_DRUM || h < NPART)
         v_ttag(on, h);
     else
         str_cpy(on, "--", sizeof on);
+#define VN_ON on
+#endif
     if (h == TRK_DRUM)
         param_format(&GP[G_DRLVL], song.g[G_DRLVL], lv, &un);
     else if (h < NTRK)
@@ -179,10 +187,10 @@ static void vn_knobs(void)                         /* as lnp_cols_snd: SOUND n/1
     if (h < NTRK && un && *un && str_len(lv) + str_len(un) < sizeof lv)   /* (QA VB-19: dB, as STAGE says it) */
         str_cpy(lv + str_len(lv), un, sizeof lv - str_len(lv));
     vg_rect(0, 220, 480, 1, VS_SEP);
-    vn_knob4(VS_CX[0], lnp_snd_sel >= LNP_SND ? "PRESET" : "SOUND", v, VS_TCOL[0], 1, 0);
+    vn_knob4(VS_CX[0], lnp_snd_sel >= LNP_SND && !LNP_VIEW_SOUNDS ? "PRESET" : "SOUND", v, VS_TCOL[0], 1, 0);   /* (QA VBF-SCR-9) */
     vg_rect(VS_CX[0] + 4, 266, 100, 3, VS_SEP);
     vg_rect(VS_CX[0] + 4, 266, (int)((lnp_snd_sel + 1u) * 100u / LNP_SNDS), 3, VS_TCOL[0]);
-    vn_knob4(VS_CX[1], "ON", on, VS_TCOL[1], h < NTRK, 0);
+    vn_knob4(VS_CX[1], "ON", VN_ON, VS_TCOL[1], h < NTRK, 0);
     vn_knob4(VS_CX[2], "LEVEL", lv, VS_TCOL[2], h < NTRK, 0);
     if (h < NTRK) {
         uint32_t l = (uint32_t)(h == TRK_DRUM ? song.g[G_DRLVL] : trk[h].p[P_LEVEL]);
@@ -199,13 +207,17 @@ static void vn_draw(void)
 {
     const lnp_acts_t *t = lnp_acts();
     char on[4];
-    const char *sub[6] = {0, on, 0, 0, 0, 0};
+    const char *sub[6] = {0, LNP_VIEW_SOUNDS ? 0 : on, 0, 0, 0, 0};   /* (QA VBF-SCR-8: no number under CHOOSE) */
     uint32_t h = lnp_snd_trk(lnp_snd_sel);
     v_ttag(on, h < NPART || h == TRK_DRUM ? h : song.sel % 3u);
     vs_brw_head2(0);
     vn_rows();
     vn_knobs();
+#if LNP_VIEW_SOUNDS
+    vn_keys_draw(VN_K, sub, vn_full() && lnp_snd_sel != lnp_place ? 0u : 2u);   /* (QA D4: CHOOSE on the chosen one does nothing) */
+#else
     vn_keys_draw(VN_K, sub, vn_full() ? 0u : 2u);
+#endif
     vn_msg();
 }
 static void vn_sel(uint32_t n)                     /* to sound n, as KNOB 1 turned there (heard as it is picked) */

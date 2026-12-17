@@ -103,6 +103,9 @@ static void vw_pick_touch(int x, int y)
 #define VW_LH 37
 #define VW_LROWS 4
 static uint8_t vw_lfirst;
+static int16_t vw_lscroll;                         /* (coordinator D6: A / B move the list in SHOW SETLIST; 0 again when
+                                                    * the list opens) */
+static uint8_t vw_lwas;
 static void vw_list_draw(void)
 {
     int32_t at = lnp_at(lnp_cur, lnp_spos), cq = lnp_cue != LNP_NONE ? lnp_at(lnp_cue, lnp_qpos) : -1, f, row;
@@ -114,7 +117,11 @@ static void vw_list_draw(void)
     fmt_int(b + str_len(b), (int32_t)lnp_set.n);
     vg_text(b, 468, 46, VG_SMALL, VS_MID, VG_RIGHT);
     vg_rect(0, 68, 480, 1, VS_SEP);
-    f = clamp(at - 1, 0, lnp_set.n > VW_LROWS ? (int32_t)lnp_set.n - VW_LROWS : 0);
+    if (!vw_lwas)
+        vw_lscroll = 0;
+    vw_lwas = 2;                                   /* (set back to 0 by the draw when the list is not on) */
+    f = clamp(at - 1 + vw_lscroll, 0, lnp_set.n > VW_LROWS ? (int32_t)lnp_set.n - VW_LROWS : 0);
+    vw_lscroll = (int16_t)(f - (at - 1));          /* (kept within the list) */
     vw_lfirst = (uint8_t)f;
     if (!lnp_set.n)
         vg_text("THE SET IS EMPTY", 240, 120, VG_BIG, VS_DIM, VG_CENTER);
