@@ -600,7 +600,8 @@ int main(void)
         CHECK(lnp_pon_on() && lnp_pon_row == 1u && lnp_pon_taken(1), "PUT ON: KNOB 1 on place 2, taken (%u)", lnp_pon_row);
         fe = fl_erases;
         press(B_SAVE);
-        CHECK(lnp_pon_on() && lnp_pon_cf && fl_erases == fe, "PUT ON on a taken place: SAVE once asks");
+        CHECK(lnp_pon_on() && ui.arm == 0xD6u && !strcmp(ui.msg, "SAVE AGAIN: REPLACE 2") && fl_erases == fe,
+              "PUT ON on a taken place: SAVE once asks, a question armed (QA VB-40: %s)", ui.msg);
         press(B_SAVE);
         lnp_snd_label(nm, lnp_cur, 1);
         CHECK(!lnp_pon_src && lnp_place == 1u && lnp_tsnd[song.sel] == 1u && lnp_song(lnp_cur)->snd[1].engine == e &&

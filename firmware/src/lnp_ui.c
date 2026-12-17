@@ -714,6 +714,8 @@ UI_SMALL static int lnp_on_tracks_knob(uint32_t *slot, int32_t steps)
 {
     if (LNP_SEQ_UI)
         return 0;
+    if (lnp_mix_knob(*slot, steps))
+        return 1;                                       /* (2.0: MIX, a row per sound + DRUMS; lnp_play.c) */
     if (*slot == 0u) {
         lnp_trk_snd(steps);
         return 1;

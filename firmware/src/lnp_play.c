@@ -10,6 +10,8 @@
  * screen's ▶) until STOP. The drums are not a place: every song has its own (kit, values, groove), muted or not.
  * MAIN side only. Included from lnp.c after lnp_stage.c; declared in lnp_ui.h (lnp_ui.c and the boards call them). */
 
+static uint8_t lnp_mix_dr;                              /* MIX: its cursor on the DRUMS row (lnp_mix_*; a sound chosen: off) */
+
 
 UI_SMALL static int lnp_place_ok(uint32_t n)      /* place n holds a synth sound (not the drums, not empty) */
 {
@@ -116,6 +118,7 @@ UI_SMALL static void lnp_play_place(uint32_t place)
     }
     track_select(t);
     lnp_place = (uint8_t)place;
+    lnp_mix_dr = 0;
     lnp_gen++;
     ui.force = 1;
 }
@@ -215,4 +218,154 @@ UI_SMALL static void lnp_drum_what(char *b)
         lnp_groove_name(gq, b);
     else
         str_cpy(b, lnp_scene < LNP_SCN && (lnp_scn[lnp_scene].drum & 1u) ? "KEYS" : "OFF", 8);
+}
+
+/* (2.0, UX Expert: MIX a row per sound + DRUMS) the song's level's MIX page (SLOOP's TRACKS, ui_studio.c): the song's
+ * sounds in order, then its drums. KNOB 1 walks the rows (a sound: chosen and heard, as SELECT on STAGE; DRUMS: their
+ * level and pan, the keys keep the sound), 2 LEVEL, 3 SWING, 4 PAN. No MUTE per sound (the Auditor's Q1: choosing a
+ * sound plays it; the drums' mute is their own, pad / SEQ in Show / pedal). The values the players' (lnp_capture
+ * keeps them with the song); a sound on no player shows the song's (its own: the defaults) */
+#define LNP_MX_ROWS 6u
+#define LNP_MX_H 24
+UI_SMALL static int lnp_mix_on_dr(void)          /* MIX's cursor on DRUMS (or no sound chosen) */
+{
+    return lnp_mix_dr || lnp_list_pos(lnp_place) == LNP_NONE;
+}
+UI_SMALL static uint32_t lnp_mix_val(uint32_t n, int32_t *pan)   /* place n's level and pan (LNP_PL_DRUM: the drums') */
+{
+    uint32_t t;
+    const lnp_snd_t *d;
+    if (n >= LNP_SNDS) {
+        *pan = TDRUM->p[P_PAN];
+        return (uint32_t)song.g[G_DRLVL] & 127u;
+    }
+    for (t = 0; t < NPART; t++)
+        if (lnp_tsnd[t] == n) {
+            *pan = trk[t].p[P_PAN];
+            return (uint32_t)trk[t].p[P_LEVEL] & 127u;
+        }
+    d = &lnp_song(lnp_cur)->snd[n];                    /* (the sound's own: the defaults, as lnp_sound_put gives them) */
+    *pan = LNP_SP(d, P_PAN) == LNP_PAN_OWN ? 0 : LNP_SP(d, P_PAN);
+    return LNP_SP(d, P_LEVEL) == LNP_LV5_OWN ? LNP_LV_DEF : (uint32_t)LNP_SP(d, P_LEVEL) & 127u;
+}
+UI_SMALL static void lnp_mix_pan(char *b, int32_t p)   /* "C", "L12", "R5" */
+{
+    b[0] = p < 0 ? 'L' : p > 0 ? 'R' : 'C';
+    b[1] = 0;
+    if (p)
+        fmt_int(b + 1, p < 0 ? -p : p);
+}
+UI_SMALL static void lnp_mix_walk(int32_t d)
+{
+    uint32_t n = lnp_nsounds(), i = lnp_list_pos(lnp_place);
+    if (lnp_mix_on_dr()) {
+        if (d < 0 && n)
+            lnp_play_place(lnp_place_of(n - 1u));        /* (lnp_play_place: the cursor back on the sounds) */
+        else
+            ui_message(n ? "THE DRUMS: LAST" : "NO SOUNDS YET");
+    } else if (d > 0 && i + 1u >= n) {
+        lnp_mix_dr = 1;
+    } else {
+        lnp_sound_step(d > 0 ? 1 : -1);
+    }
+    ui.force = 1;
+}
+/* MIX's knobs (lnp_on_tracks_knob): 1 the row, the drums' LEVEL and PAN here; 1: done, 0: SLOOP's (TSEL, swing) */
+UI_SMALL static int lnp_mix_knob(uint32_t slot, int32_t steps)
+{
+    int16_t *vp;
+    const param_desc_t *d;
+    if (lnp_cur == LNP_NONE)
+        return 0;
+    if (!slot) {
+        lnp_mix_walk(steps);
+        return 1;
+    }
+    if (slot == 2u || !lnp_mix_on_dr())
+        return 0;
+    vp = slot == 1u ? &song.g[G_DRLVL] : &TDRUM->p[P_PAN];
+    d = slot == 1u ? &GP[G_DRLVL] : &TP[P_PAN];
+    *vp = (int16_t)clamp(*vp + accel(EN_K1 + slot, steps, d->max - d->min), d->min, d->max);
+    return 1;
+}
+UI_SMALL static int lnp_on_tracks_draw(void)     /* 1: MIX drawn (a song loaded), not SLOOP's four tracks */
+{
+    static uint32_t head, rows, footer;
+    static char v[4][8];
+    static const char *const lab[4] = {"sound", "level", "swing", "pan"};
+    const char *val[4] = {v[0], v[1], v[2], v[3]};
+    int32_t ratio[4], pn;
+    uint32_t n, tot, cur, first, r, h, lv;
+    char nm[16], eng[10], pb[6];
+    if (LNP_SEQ_UI || lnp_cur == LNP_NONE)
+        return 0;
+    lnp_on_tracks_head(&head, -1);
+    n = lnp_nsounds();
+    tot = n + 1u;
+    cur = lnp_mix_on_dr() ? n : lnp_list_pos(lnp_place);
+    first = tot > LNP_MX_ROWS ? (uint32_t)clamp((int32_t)cur - 2, 0, (int32_t)(tot - LNP_MX_ROWS)) : 0u;
+    h = 2166136261u ^ cur << 8 ^ n << 16 ^ (uint32_t)lnp_gen << 20 ^ (uint32_t)lnp_drums_muted();
+    for (r = first; r < tot && r < first + LNP_MX_ROWS; r++) {
+        h = h * 16777619u ^ lnp_mix_val(r < n ? lnp_place_of(r) : LNP_PL_DRUM, &pn);
+        h = h * 16777619u ^ (uint32_t)(pn + 200);
+    }
+    if (ui.force || h != rows) {
+        rows = h;
+        for (r = first; r < first + LNP_MX_ROWS; r++) {  /* (a row a canvas: the canvas holds 120 rows at most) */
+            uint32_t p = r < n ? lnp_place_of(r) : LNP_PL_DRUM, on = r == cur;
+            int32_t x;
+            uint16_t tc = on ? C_BLACK : C_HI;
+            cv_begin(240, LNP_MX_H, C_BLACK);
+            if (r < tot) {
+                lv = lnp_mix_val(p, &pn);
+                if (on)
+                    cv_rect(0, 1, 234, LNP_MX_H - 2, C_AMB);
+                if (p < LNP_SNDS) {
+                    char num[4];
+                    lnp_lbl_n = 10;                      /* (the list's names: 10 letters, nm holds 16) */
+                    lnp_place_info(p, nm, eng);
+                    lnp_lbl_n = 8;
+                    lnp_fitn(nm, 10);
+                    fmt_int(num, (int32_t)p + 1);
+                    cv_text(6, 4, &FONT_S, num, on ? C_BLACK : C_DIM);
+                    cv_text(30, 4, &FONT_S, nm, tc);
+                } else {
+                    x = cv_text(30, 4, &FONT_S, "DRUMS", on ? C_BLACK : RGB(255, 60, 60));
+                    if (lnp_drums_muted())
+                        cv_text(x + 8, 4, &FONT_S, "MUTED", on ? C_BLACK : RGB(255, 60, 60));
+                }
+                cv_rect(132, 10, 52, 5, on ? C_BLACK : C_LINE);   /* the level, a bar */
+                if (lv)
+                    cv_rect(132, 10, (int32_t)lv * 52 / 127, 5, on ? C_WHITE : C_GRAY);
+                lnp_mix_pan(pb, pn);
+                cv_text(228 - text_w(&FONT_S, pb), 4, &FONT_S, pb, tc);
+            }
+            if (tot > LNP_MX_ROWS) {                     /* where the six are in the list, at the right */
+                int32_t H = (int32_t)(LNP_MX_ROWS * LNP_MX_H), bh = H * (int32_t)LNP_MX_ROWS / (int32_t)tot,
+                        y0 = (H - bh) * (int32_t)first / (int32_t)(tot - LNP_MX_ROWS), o = (int32_t)(r - first) * LNP_MX_H;
+                cv_rect(237, 0, 2, LNP_MX_H, C_LINE);
+                if (y0 + bh > o && y0 < o + LNP_MX_H)
+                    cv_rect(237, y0 - o, 2, bh, C_GRAY);
+            }
+            cv_blit(0, 40u + (r - first) * (uint32_t)LNP_MX_H);
+        }
+    }
+    lv = lnp_mix_val(cur < n ? lnp_place_of(cur) : LNP_PL_DRUM, &pn);
+    if (cur < n) {
+        lnp_lbl_n = 10;
+        lnp_place_info(lnp_place_of(cur), nm, eng);
+        lnp_lbl_n = 8;
+    } else
+        str_cpy(nm, "DRUMS", sizeof nm);
+    lnp_fitn(nm, 6);
+    str_cpy(v[0], nm, 8);
+    fmt_int(v[1], (int32_t)lv * 100 / 127);
+    fmt_int(v[2], clamp(song.g[G_SWING], 0, 100));
+    lnp_mix_pan(v[3], pn);
+    ratio[0] = tot > 1u ? (int32_t)(cur * 1000u / (tot - 1u)) : 500;
+    ratio[1] = (int32_t)lv * 1000 / 127;
+    ratio[2] = song.g[G_SWING] * 10;
+    ratio[3] = (clamp(pn, -64, 63) + 64) * 1000 / 127;
+    te_dials(184, lab, val, ratio, cur, &footer);
+    return 1;
 }

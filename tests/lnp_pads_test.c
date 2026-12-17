@@ -175,10 +175,13 @@ int main(void)
         int16_t sv;
         CHECK(lnp_cur != LNP_NONE, "QF-05: a song loaded (%u)", lnp_cur);
         song.sel = 0;
+        lnp_scene_apply(lnp_scene, 0);                   /* (2.0: the song as saved first: the fader's moves above were
+                                                          * rehearsal's edits, gone with Show; a sound's own level the
+                                                          * default now, not the one the player had) */
         lnp_show_enter();
         frames(2);
-        sv = trk[0].p[P_LEVEL] = 90;
-        lnp_fader_in(0, 90);
+        sv = trk[0].p[P_LEVEL];
+        lnp_fader_in(0, (uint32_t)sv);
         lnp_fader_in(0, 40);
         CHECK(trk[0].p[P_LEVEL] == 40, "QF-05: in SHOW, fader A1 moves T1's LEVEL (%d)", trk[0].p[P_LEVEL]);
         lnp_show_exit();
@@ -213,6 +216,32 @@ int main(void)
         lnp_set_read();
         CHECK(lnp_ped[LNP_PA_STOP] == 40u && lnp_setobj_xip->ext[7] == 40u, "pedal STOP > on CC 40: kept (%u)",
               lnp_ped[LNP_PA_STOP]);
+        /* the master MUTE, action 15 (its code ^ 0x80 in ext[5]: 0, a 1.x set's, OFF) */
+        CHECK(!strcmp(LNP_PAN[LNP_PA_MALL], "MUTE") && LNP_PA == 15u, "pedal: action 15 MUTE (%s)", LNP_PAN[LNP_PA_MALL]);
+        lnp_ped[LNP_PA_MALL] = 41u, lnp_ped_sync();
+        c = (uint32_t)lnp_drums_muted();
+        PED(41u);
+        CHECK(lnp_mute && (uint32_t)lnp_drums_muted() == c, "pedal MUTE: the master (%u), the drums as they were", lnp_mute);
+        PED(41u);
+        CHECK(!lnp_mute, "pedal MUTE again: sound on");
+        lnp_set_touch();
+        lnp_set_save();
+        lnp_ped[LNP_PA_MALL] = 0u;
+        lnp_set_read();
+        CHECK(lnp_ped[LNP_PA_MALL] == 41u && lnp_setobj_xip->ext[5] == (41u ^ 0x80u) && lnp_ped[LNP_PA_STOP] == 40u,
+              "pedal MUTE on CC 41: kept (%u, ext[5] %02X)", lnp_ped[LNP_PA_MALL], lnp_setobj_xip->ext[5]);
+        lnp_ped[LNP_PA_MALL] = 0xDBu;                    /* (NOTE 91: 0x5B, the parts' mark of 0.7..1.0) */
+        lnp_set_touch();
+        lnp_set_save();
+        lnp_set_read();
+        CHECK(lnp_ped[LNP_PA_MALL] == 0xDBu && !lnp_parts_on, "pedal MUTE on NOTE 91: kept, no parts (%02X)",
+              lnp_ped[LNP_PA_MALL]);
+        lnp_ped[LNP_PA_MALL] = LNP_PED_OFF;
+        lnp_set_touch();
+        lnp_set_save();
+        lnp_set_read();
+        CHECK(lnp_ped[LNP_PA_MALL] == LNP_PED_OFF && lnp_setobj_xip->ext[5] == 0u, "pedal MUTE OFF: ext[5] 0, as 1.x writes");
+        lnp_ped_sync();
         lnp_pedset = 0u, lnp_rmt_sync();
     }
     printf(fails ? "lnp_pads: FAILED\n" : "lnp_pads: ok\n");

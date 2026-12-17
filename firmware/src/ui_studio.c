@@ -239,6 +239,8 @@ UI_SMALL static void studio_tracks_draw(void)
     static uint32_t head, rows[NTRK], footer;
     uint32_t i, j;
     int32_t sect = song.playing && live_sec >= 0 ? live_sec : (int32_t)song.g[G_SLOT] - 1;   /* (2.7.2) the section playing */
+    if (lnp_on_tracks_draw())
+        return;                                         /* (LIVEnPERF 2.0: MIX, a row per sound + DRUMS; lnp_play.c) */
     lnp_on_tracks_head(&head, sect);                   /* (LIVEnPERF: the scene, in its colour; no sections) */
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];

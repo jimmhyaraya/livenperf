@@ -140,7 +140,7 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
 /* GLO's pages, what each is for, in the footer in place of the track's sound (Jim, UX Expert 2026-12-05): by the
  * page's place in GLO, 1..11 / 1..13 (the SMK; 2.0 a port with FADERS 1..12) (14 letters at most) */
 static const char *const LNP_GLO_TI[] = {"CLICK + SYNC", "LIVE TIMING", "KEY VELOCITY", "MIDI CHANNELS", "MIDI OPTIONS",
-                                         "TRACK CH MULTI", "PEDAL MAP", "REMOTE MAP",
+                                         "PLAYER CH", "PEDAL MAP", "REMOTE MAP",
 #if LNP_FADERS
                                          "FADERS",                       /* (the SMK-37's; 2.0 a port's, lnp_pads.c) */
 #endif
@@ -774,9 +774,9 @@ UI_SMALL static void lnp_graph_ped(void) /* 8: the pedal's map, every action */
     for (row = 0; row < (int)LNP_PA; row++) {            /* (the lists' rule: the picked one a bar) */
         char b[16];
         uint32_t m = lnp_ped[row];
-        int32_t x = row < 7 ? 14 : 124, y = 4 + (row % 7) * 17, sel = row == lnp_pact;
+        int32_t x = row < 8 ? 14 : 124, y = 3 + (row % 8) * 15, sel = row == lnp_pact;   /* (2.0: 15, 8 rows) */
         if (sel)
-            cv_rect(x - 12, y - 1, 116, 17, C_AMB);
+            cv_rect(x - 12, y - 1, 116, 15, C_AMB);
         str_cpy(b, LNP_PAN[row], sizeof b);
         cv_text(x, y, &FONT_S, b, sel ? C_BLACK : C_HI);
         lnp_code_lbl(b, m);
@@ -2838,7 +2838,7 @@ UI_SMALL static int lnp_pon_box(void)                    /* the rows, over the p
     uint32_t r, n = lnp_pon_rows(), h, f;
     const char *ask;
     lnp_up_name(nm);
-    ask = lnp_bw(lnp_pon_cf ? "SAVE AGAIN: REPLACE" : lnp_pon_row >= LNP_PON_NPL ? "SAVE: SEND TO  HOME: BACK"
+    ask = lnp_bw(lnp_pon_row >= LNP_PON_NPL ? "SAVE: SEND TO  HOME: BACK"
                  : lnp_pon_row == lnp_pon_same() ? "ALREADY HERE   HOME: BACK"
                  : lnp_pon_taken(lnp_pon_row) ? "SAVE: REPLACE  HOME: BACK" : "SAVE: PUT ON   HOME: BACK");
     str_cpy(hd, "PUT ", sizeof hd);
@@ -2885,9 +2885,12 @@ UI_SMALL static void lnp_pon_save(void)
         ui_message("ALREADY HERE");
         return;
     }
-    if (lnp_pon_taken(r) && !lnp_pon_cf) {
-        lnp_pon_cf = 1, ui.force = 1;
-        return;
+    if (lnp_pon_taken(r)) {                              /* (2.0, QA VB-40: a question armed, as the others: "AGAIN:
+                                                          * REPLACE 3" in the bar, a knob turned or HOME is a no) */
+        str_cpy(b, "REPLACE ", sizeof b);
+        str_cpy(b + 8, lnp_pon_tag(r), sizeof b - 8u);
+        if (!lnp_armed(0xD6u, b))
+            return;
     }
     if (t >= NPART || lnp_put_snd_to(lnp_cur, r, t, UP_SLOTS) != 0) {
         ui_message("STORE FAILED");

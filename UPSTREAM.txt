@@ -160,8 +160,9 @@ ui_draw.c     batt_level          LNP_BT_L1..3 (lnp_ui.h)       (1.0) the batter
 ui_menu.c     draw_menu           lnp_on_menu_draw(),           SETUP in the pages' frame (Jim N5); ABOUT's
                                   lnp_text_hugelton(),          umlaut in an ASCII font; the value at the right
                                   lnp_menu_value()
-ui_studio.c   studio_tracks_draw  lnp_on_tracks_head(),         TRACKS: the part's name and colour, the sounds,
-                                  lnp_trk_label(),              KNOB 1 sound / 3 swing
+ui_studio.c   studio_tracks_draw  lnp_on_tracks_draw(),         TRACKS: (2.0) MIX, a row per sound + DRUMS (a
+                                  lnp_on_tracks_head(),         song loaded); else the part's name and colour,
+                                  lnp_trk_label(),              the sounds, KNOB 1 sound / 3 swing
                                   lnp_on_tracks_vals()
 ui_studio.c   drum_screen_input   lnp_on_drum_input(),          HOME a level up; leaving goes to the track's
                                   lnp_drum_leave(),             sound; the kits skip USR4; SELECT stays in the
@@ -169,7 +170,8 @@ ui_studio.c   drum_screen_input   lnp_on_drum_input(),          HOME a level up;
 ui_layers.c   tap_tempo           lnp_on_tap_tempo()            an external clock rules the tempo (RF-07)
 ui_input.c    ui_leds             lnp_on_leds()                 Show lights only the stage buttons; PLAY with
                                                                 the clock (1.0.1, was lnp_show_leds)
-ui_input.c    tracks_edit         lnp_on_tracks_knob()          TRACKS: KNOB 1 the sound, 3 the swing
+ui_input.c    tracks_edit         lnp_on_tracks_knob()          TRACKS: KNOB 1 the sound, 3 the swing; (2.0) MIX:
+                                                                KNOB 1 the row, DRUMS' level and pan
 ui_input.c    edit_param          lnp_on_edit_param()           KNOB 4 ACTION; LIVEnPERF's pages' knobs
 ui_input.c    layer_tap           lnp_on_layer_tap(),           SEQ is the rhythm; the stage screen's taps; EDIT
                                   lnp_on_drum_open(),           on the drums opens KIT; SAVE twice goes a level

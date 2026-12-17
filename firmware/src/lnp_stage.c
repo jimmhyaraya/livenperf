@@ -11,7 +11,7 @@
 static uint32_t lnp_stage_sig;
 static uint8_t lnp_stage_bt = 0xFFu;                  /* (1.2.1) the beat the dots show */
 static uint8_t lnp_show_list;                           /* Show: HOME tapped, the setlist shown */
-#define lnp_pick 0u                                     /* (2.0: 1.x's Show STAGE layer gone; 0 for what reads it) */
+static uint8_t lnp_pick;                                /* (2.0: 1.x's Show STAGE layer gone; stays 0, read by the ports) */
 static uint32_t lnp_home_held(void);
 static void lnp_show_list_draw(void);
 
