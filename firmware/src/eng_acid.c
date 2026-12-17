@@ -31,14 +31,15 @@ static void acid_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     uint32_t i, sq = (uint32_t)p[P_E0] & 1u, ph = v->ph[0];
     uint32_t inc = pitch_inc((uint32_t)clamp(m->pitch16 + p[P_E7] * 16, 0, 2047));
     int32_t acc = v->s[6] ? p[P_E5] : 0, fe = v->s[5], pile = v->s[7], st[5], gk, k, cut, g;
-    int32_t kd = 120000 / (2 + p[P_E4]);                        /* Q30 a sample: tau 0.1 .. 2.5 s */
+    int32_t kd = 1280000 / (5 + p[P_E4]);                       /* Q30 a sample: tau 0.1 .. 2.5 s (2.0+, the
+                                                                 * coordinator: it was 120000 / (2 + DEC), 0.4 .. 26 s) */
     int32_t drv = 4096 + p[P_E6] * 96;
     if (m->fine)
         inc += (uint32_t)((int32_t)(inc >> 12) * m->fine);
     for (i = 0; i < 5u; i++)
         st[i] = v->s[i];
     fe -= (int32_t)(((int64_t)fe * kd * (int32_t)n) >> 30);
-    pile -= (int32_t)(((int64_t)pile * 600 * (int32_t)n) >> 30);   /* (the pile drains in ~0.5 s) */
+    pile -= (int32_t)(((int64_t)pile * 48700 * (int32_t)n) >> 30);   /* (the pile drains in ~0.5 s; was 600: 40 s) */
     cut = (p[P_E1] << 8) + m->cutoff + (int32_t)(((int64_t)(fe >> 15) * p[P_E3]) >> 8) +
           (int32_t)(((int64_t)(fe >> 15) * acc) >> 9) + (int32_t)(((int64_t)(pile >> 15) * acc) >> 9);
     gk = lad_gk(cut);
