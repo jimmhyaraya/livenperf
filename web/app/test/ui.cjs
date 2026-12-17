@@ -160,5 +160,6 @@ async function runEmu(browser, dir) {
   for (const dir of (process.env.EMU_DIRS || "emu-2.0").split(",")) await runEmu(browser, dir);
   await browser.close(); server.close();
   console.log(`app ui: ${n} passed, ${failed} failed (screenshots in ${OUT})`);
+  if (failed) process.exitCode = 1;   // (publish.sh stops: a failing run is never published)
   process.exit(failed ? 1 : 0);
 })();

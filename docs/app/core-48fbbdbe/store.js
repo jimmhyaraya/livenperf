@@ -188,7 +188,7 @@ export class Store {
   }
   toFile() {
     const b64 = (d) => btoa(String.fromCharCode(...d));
-    return { format: "livenperf-backup", version: 1, firmware: this.info ? this.info.version : null, date: new Date().toISOString(),
+    return { format: this.lay.v >= 5 ? "livenperf-backup-v5" : "livenperf-backup", version: 1, firmware: this.info ? this.info.version : null, date: new Date().toISOString(),
       songVer: this.lay.v, objects: this.ids.filter((id) => this.objectBytes(id)).map((id) => { const d = this.objectBytes(id); return { id, len: d.length, crc: crc32(d), data: b64(d) }; }) };
   }
   // keepMaps: the pedal map, the SHOW channel and the MIDI remote's map stay this FM-1's (a set from someone else)
@@ -196,7 +196,7 @@ export class Store {
     // (QA E13b: "this FM-1's maps" are the device's, as last read or sent, not the working copy's)
     const devSet = this.source === "device" && this.base.get(LNP.OBJ_SETLIST);
     const prev = devSet ? decodeSetobj(devSet) : this.setobj;
-    if (!f || f.format !== "livenperf-backup" || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
+    if (!f || (f.format !== "livenperf-backup" && f.format !== "livenperf-backup-v5") || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
     const objs = new Map();
     for (const o of f.objects) {
       if (!ANY_IDS.includes(o.id)) continue;               // (SLOOP's objects in a full backup: not this editor's)

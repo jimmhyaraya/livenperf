@@ -195,6 +195,15 @@ await test("2.0: a v5 song's places are named: USER from the backup's banks, fac
   await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
   nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
 });
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
+});
 console.log(`app: ${n} tests passed (total)`);
 await test("STATS status: playing / SHOW known; a firmware without STATS: unknown", async () => {
   const be = demoBackend({ latency: 0 }), c = new Connection(be, fast);
@@ -365,6 +374,15 @@ await test("2.0: a v5 song's places are named: USER from the backup's banks, fac
   await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
   nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
 });
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
+});
 console.log(`app: ${n} tests passed (total)`);
 
 const PF = await import("../js/perform.js");
@@ -419,6 +437,15 @@ await test("2.0: a v5 song's places are named: USER from the backup's banks, fac
   await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
   nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
 });
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
+});
 console.log(`app: ${n} tests passed (total)`);
 
 const UMP = await import("../js/midi/ump.js");
@@ -466,6 +493,15 @@ await test("2.0: a v5 song's places are named: USER from the backup's banks, fac
   await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
   nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
 });
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
+});
 console.log(`app: ${n} tests passed (total)`);
 await test("setlist object V5 (3,844 B, SMK-37 faders): PERFORM reads the same maps", async () => {
   const raw = new Uint8Array(LNP.SETOBJ.sizeFad);
@@ -488,6 +524,15 @@ await test("2.0: a v5 song's places are named: USER from the backup's banks, fac
   assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
   await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
   nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
 });
 console.log(`app: ${n} tests passed (total)`);
 
@@ -549,6 +594,15 @@ await test("2.0: a v5 song's places are named: USER from the backup's banks, fac
   await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
   nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
 });
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
+});
 console.log(`app: ${n} tests passed (total)`);
 
 const HL = await import("../js/help.js"), { annex } = await import("../tools/help-build.mjs");
@@ -589,6 +643,15 @@ await test("2.0: a v5 song's places are named: USER from the backup's banks, fac
   await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
   nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
 });
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
+});
 console.log(`app: ${n} tests passed (total)`);
 await test("1.0: the automatic backup keeps the USER banks 52.. (FM-1 52-57, SMK-37 52-61), 6/7 only empty, and restores them", async () => {
   for (const [board, last] of [[0, 57], [1, 61]]) {
@@ -618,5 +681,14 @@ await test("2.0: a v5 song's places are named: USER from the backup's banks, fac
   assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
   await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
   nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
+await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 2.0 annex's GRID / KIT / DRUM / STAGE", async () => {
+  const { locate } = await import("../js/help.js");
+  const en = ["STAGE", "GROOVE", "GRID", "KIT", "DRUM", "LAYER"].map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  assert.equal(locate(en, { screen: "DRUMS GRID" }).n, 3); assert.equal(locate(en, { screen: "DRUMS KIT" }).n, 4);
+  assert.equal(locate(en, { screen: "DRUMS SOUND" }).n, 5); assert.equal(locate(en, { screen: "STAGE LAYER" }).n, 1);
+  assert.equal(locate(en, { screen: "LAYER" }).n, 6);
+  const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
+  assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
 });
 console.log(`app: ${n} tests passed (total)`);

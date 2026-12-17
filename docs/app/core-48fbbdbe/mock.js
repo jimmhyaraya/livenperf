@@ -6,9 +6,12 @@
 import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js";
 import { UP3, encodeUpBank3 } from "./soundfile.js";
 import { encodeVel, decodeVel } from "./glo.js";
+import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js";
 import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js";
 
-const NENG = 12, PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
+const PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
+const DEMO_ENGS = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];   // (the demo's engines in INFO)
+let ENGS = DEMO_ENGS;                                         // (makeMockDevice({ engines: "all" }): the firmware's own 27 places, ?demo&engines=all)
 const NENGF = 26;                                            // (the firmware's NENGINES since 1.2.3: what the unit accepts)
 const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
   ["CONVERSION", 125, 11, 1], ["HUIR DE HORA", 125, 11, 1], ["PARABIEN", 123, 2, 1], ["MAMA MIRA", 118, 2, 1],
@@ -17,12 +20,12 @@ const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
   ["BELLEZA", 155, 7, 1], ["COMO SOY YO", 84, 0, 0], ["FUERA DE AQU", 147, 5, 0], ["SE TE HACE T", 126, 0, 1]];
 
 export function demoObjects(board = 0, u2 = false, s3 = false) {   // (s3: 1.4's songs, 7 banks of 4; 4: 1.4.1's, 2 banks of 14 references)
-  const songs = [];
+  const songs = [], EN3 = ENGS[1] === "-" ? [0, 2, 3] : [0, 1, 2];   // (the 2.0 table retires place 1: the demo's data use valid engines only)
   for (let k = 0; k < LNP.SONGS; k++) {
     const s = emptySong(k), d = DEMO[k];
     if (d) {
       Object.assign(s, { used: true, ver: LNP.VER, np: PCOUNT, name: d[0], bpm: d[1], root: d[2], scale: d[3] ? 2 : 1, sig: 0, swing: 0 });
-      s.snd = s.snd.map((x, i) => ({ kind: i < 3 ? 1 : i === 3 ? 2 : 0, engine: i < 3 ? i : 0, preset: i, user: 0,
+      s.snd = s.snd.map((x, i) => ({ kind: i < 3 ? 1 : i === 3 ? 2 : 0, engine: i < 3 ? EN3[i] : 0, preset: i, user: 0,
         name: ["BASS", "PAD", "LEAD", "DRUMS", "", "", ""][i], p: new Array(LNP.UP_PMAX).fill(0) }));
       s.ref = Array.from({ length: LNP.NREF }, (_, i) => (k === 0 && i === 0 ? { kind: LNP.REF_FAC, a: 5, b: 3 } : k === 0 && i === 1 ? { kind: LNP.REF_USR, a: 2, b: 0 } : { kind: 0, a: 0, b: 0 }));
     }
@@ -58,7 +61,7 @@ export function demoObjects(board = 0, u2 = false, s3 = false) {   // (s3: 1.4's
   if (u2 && s3) {                                              // (1.4: USER 336/504 in banks of 42 x 90 B; U01, U43 and the last)
     const nb = s3 >= 4 ? (board === 1 ? 17 : 13) : board === 1 ? 12 : 8, recs = new Array(nb * UP3.NSLOT).fill(null);   // (1.4.1: 546 / 714)
     const r = (name, engine, kind) => ({ engine, np: PCOUNT, name, kind, p: new Array(PCOUNT).fill(0) });
-    recs[0] = r("DEMO PAD", 0, 4); recs[42] = r("DEMO BASS", 1, 1); recs[recs.length - 1] = r("DEMO LAST", 2, 0);
+    recs[0] = r("DEMO PAD", 0, 4); recs[42] = r("DEMO BASS", EN3[1], 1); recs[recs.length - 1] = r("DEMO LAST", EN3[2], 0);
     for (let b = 0; b < nb; b++) objs.set(52 + b, encodeUpBank3(recs.slice(b * UP3.NSLOT, (b + 1) * UP3.NSLOT)));
     if (s3 >= 4) objs.set(96, Uint8Array.from([0x4E, 0, 0, 0]));   // (1.4.1: NAMES, SONGS / BANKS)
   } else if (u2) {                                             // (1.0: USER 144/240, Core 2684590; three sounds to see: U01, U33, the last)
@@ -226,12 +229,15 @@ const GDESC = { 2: [8, 0, 2, 0, "CLICK"], 3: [0, -50, 50, 0, "TUNE"], 12: [8, 0,
 const DESC0 = [[6,0,127,104,"LVL",""],[3,0,127,10,"ATK",""],[3,0,127,70,"DEC",""],[1,0,127,90,"SUS",""],[3,0,127,60,"REL",""],[2,-64,63,0,"FLT",""],[2,-64,63,0,"PIT",""],[2,-64,63,0,"SHP",""],[0,-64,63,0,"TRIM",""],[4,0,127,60,"RATE",""],[8,0,4,0,"WAVE","SIN/TRI/SAW/SQR/S&H"],[0,0,127,0,"PHS",""],[3,0,127,0,"FADE",""],[2,-64,63,0,"PIT",""],[2,-64,63,0,"FLT",""],[2,-64,63,0,"SHP",""],[1,0,127,0,"AMP",""],[8,0,15,0,"MODE",["OFF","UP","DN","UPDN","RND","ORD","REPEAT","DNUP","UP+8","CONV","DIVG","PINKY","THUMB","WALK","CHORD","PAT"]],[8,0,5,2,"RATE",["1/4","1/8","1/16","1/32","8T","16T"]],[0,1,4,1,"OCT",""],[1,1,127,64,"GATE",""],[14,0,100,0,"SWG",""],[1,0,127,127,"PROB",""],[8,0,2,0,"HOLD","OFF/ON/TGL"],[8,0,1,0,"ORD","NOTE/PLAY"],[10,0,11,0,"ROOT",""],[8,0,15,0,"SCL","CHR/MAJ/MIN/DOR/MIX/PEN"],[8,0,2,0,"QNT","OFF/SNAP/WHITE"],[7,-24,24,0,"TRN",""],[13,1,64,16,"LEN",""],[8,0,8,2,"DIV","1/4/1/8/1/16/1/32/8T/16T"],[14,0,100,0,"SWG",""],[1,1,127,64,"GATE",""],[1,0,127,0,"DST",""],[1,0,127,0,"CHO",""],[1,0,127,0,"DLY",""],[1,0,127,0,"REV",""],[8,0,3,0,"VCE","POLY/MONO/LEG/UNI"],[3,0,127,0,"GLD",""],[2,-64,63,0,"PAN",""],[8,0,1,0,"MUTE","OFF/ON"],[8,0,1,0,"GLMOD","RATE/TIME"],[8,0,2,0,"PRIO","LAST/LOW/HIGH"],[8,0,1,0,"ALLOC","ROT/REUSE"],[0,0,127,40,"DTUNE",""],[8,0,2,0,"SLCR","OFF/GATE/STUT"],[0,1,16,1,"PAT",""],[8,0,5,1,"RATE","1/8/1/16/1/32/8T/16T/32T"],[1,0,127,127,"DEPTH",""],[8,0,5,0,"CHORD","OFF/TRIAD/7TH/9TH/SUS4/POWER"],[15,-64,63,0,"FILT",""],[0,-60,60,0,"STRUM",""],[8,0,1,0,"VLEAD","OFF/ON"],[8,0,8,0,"INSRT","OFF/SOFT/HARD/FOLD/FUZZ/CRUSH"],[1,0,127,64,"INS","A"],[1,0,127,96,"INS","B"],[1,0,127,96,"INS","C"],[1,0,127,127,"MIX",""],[8,0,2,0,"TYPE","LP/BP/HP"],[8,0,1,0,"ESYNC","OFF/ON"],[8,0,10,0,"SYNC","OFF/4BAR/2BAR/1BAR/1/2/1/4"],[8,0,1,0,"TRIG","NOTE/FREE"],[8,0,1,0,"POL","BI/UNI"],[0,-8192,8191,2085,"AT",""]];
 // engine 4 SAMPLE: E1 SET (two factory sets, then USR1..USR4); engine 6 FM6: E8 PTCH (F1..F8, B1..B27); the kits: USR, SYN
 const enumD = (label, names) => ({ fmt: 8, min: 0, max: names.length - 1, def: 0, label, names });
+const ENG_LABELS = ["WAVE", "SHAPE", "DETUNE", "SUB", "CUTOFF", "RESO", "ENV AMT", "DRIVE"];
 const descOf = (t, id, eng) => {
-  if (eng === 4 && id === PE0) return enumD("SET", ["PIANO", "STRINGS", "USR1", "USR2", "USR3", "USR4"]);
-  if (eng === 6 && id === PE0 + 7) return enumD("PTCH", [...Array.from({ length: 8 }, (_, i) => "F" + (i + 1)), ...Array.from({ length: 27 }, (_, i) => "B" + (i + 1))]);
+  const en = t === 3 ? "" : ENGS[eng];                        // (the engine of the track, by name: its labels are its own)
+  if (en === "SAMPLE" && id === PE0) return enumD("SET", ["PIANO", "STRINGS", "USR1", "USR2", "USR3", "USR4"]);
+  if (en === "FM6" && id === PE0 + 7) return enumD("PTCH", [...Array.from({ length: 8 }, (_, i) => "F" + (i + 1)), ...Array.from({ length: 27 }, (_, i) => "B" + (i + 1))]);
   if (id < PE0) { const [fmt, min, max, def, label, n] = DESC0[id]; const names = Array.isArray(n) ? n.slice() : n ? n.split("/") : []; while (fmt === 8 && names.length < max - min + 1) names.push("V" + names.length); return { fmt, min, max, def, label, names }; }
   if (t === 3 && id === PE0) return enumD("KIT", [...Array.from({ length: 10 }, (_, i) => "KIT " + i), "USR1", "USR2", "USR3", "USR4", "USR3+4", "SYN1", "SYN2", "SYN3", "SYN4"]);
-  return { fmt: 1, min: 0, max: 127, def: 64, label: "E" + (id - PE0 + 1), names: [] };
+  const lb = (ENGINE_LABELS[en] || ENG_LABELS)[(id - PE0) % 8];   // (a real unit says its own: gr-labels.js; "-" = not used by this engine: no label)
+  return { fmt: 1, min: 0, max: 127, def: 64, label: lb === "-" ? "" : lb, names: [] };
 };
 const v14 = (v) => { const x = Math.max(0, Math.min(16383, v + 8192));   // (ed_v clamps)
   return [x & 127, x >> 7]; };
@@ -256,7 +262,7 @@ function soundSide(dev) {
         reply(31, [a[0], id, ...v14(x.p[id])]); return true;
       }
       case 8: {
-        const x = T[dev.sel]; if (a[0] >= 12 || dev.sel === 3) return true;
+        const x = T[dev.sel]; if (a[0] >= ENGS.length || ENGS[a[0]] === "-" || dev.sel === 3) return true;
         const keep = [0, 39, 40, 25, 26, 27, 28, 29, 30, 31, 32, 49, 50, 51, 52].map((i) => [i, x.p[i]]);
         x.engine = a[0]; x.preset = Math.min(a[1], 5);
         x.p = x.p.map((_, i) => (i >= PE0 ? (x.engine * 7 + x.preset * 11 + i) % 128 : descOf(dev.sel, i).def));
@@ -273,8 +279,9 @@ function soundSide(dev) {
 
 // -> {send(bytes), onmessage}: a MIDI port pair in one object
 export function makeMockDevice(opts = {}) {
+  ENGS = opts.engines === "all" ? ENGINE_NAMES.slice(0, NENGF) : DEMO_ENGS;   // (2.0: no REZO, the 2.1 prototype; LNP_CUERPO 0)
   const objs = opts.objects || demoObjects(opts.board, opts.u2, opts.s3);
-  if (opts.vel && !objs.has(97)) objs.set(97, encodeVel(Array.from({ length: (opts.nengines || 27) + 1 }, (_, i) => ({ curve: i % 5, min: 1 + i, max: 127 }))));   // (2.0: GLO > VELO)
+  if (opts.vel && !objs.has(97)) objs.set(97, encodeVel(Array.from({ length: (opts.nengines || (opts.engines === "all" ? NENGF : 27)) + 1 }, (_, i) => ({ curve: i % 5, min: 1 + i, max: 127 }))));   // (2.0: GLO > VELO)
   const dev = { objs, playing: false, writes: 0, onmessage: null, put: null, log: [], g: { 2: 0, 3: 0, 12: 0, 13: 0, 24: 10, 28: 0, 33: 1, 34: 2, 35: 3, 44: 2, 46: 0, 48: 0 } };
   const reply = (cmd, args) => setTimeout(() => dev.onmessage && dev.onmessage(Uint8Array.from(frame(cmd, args))), opts.latency ?? 2);
   const sound = soundSide(dev);
@@ -287,8 +294,7 @@ export function makeMockDevice(opts = {}) {
     switch (f.cmd) {
       case CMD.INFO: {
         const s = (t) => [...Array.from(t, (c) => c.charCodeAt(0)), 0];
-        const engines = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];
-        reply(CMD.INFO, [...s("FELUCCA SLOOP 2.8.5"), NENG, PCOUNT, 45, 64, PE0, ...engines.flatMap(s), 4, 12,
+        reply(CMD.INFO, [...s("FELUCCA SLOOP 2.8.5"), ENGS.length, PCOUNT, 45, 64, PE0, ...ENGS.flatMap(s), 4, 12,
           ...(opts.legacy ? [] : [opts.lnp ?? (opts.s3 >= 5 ? 2 : 1), opts.s3 >= 4 ? opts.s3 : opts.s3 ? 3 : LNP.VER, 3, ...(opts.board != null ? [opts.board] : [])])]);
         return;
       }
