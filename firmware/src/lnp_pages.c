@@ -64,10 +64,7 @@ UI_SMALL static int lnp_put_hdr(uint32_t k)
     s->swing = song.g[G_SWING];
     if (lnp_nm_for == k)
         lnp_nm_to(s);
-    lnp_lay_apply(s, k);                                 /* (2.0, E7: a LAYER made on the unit) */
     rc = lnp_wput(k);
-    if (!rc && lnp_lay_k == k + 1u)
-        lnp_lay_k = 0;
     if (!rc && same)
         lnp_load_crc = lnp_cap_crc();                    /* (the header saved: the rest as loaded) */
     return rc;

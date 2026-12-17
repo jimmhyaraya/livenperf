@@ -806,7 +806,6 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
     if (lnp_cap_nohdr) {                                 /* (2.0, E10: lnp_put_hdr's look) */
         s->root = o->root, s->scale = o->scale, s->sig = o->sig, s->bpm = o->bpm, s->swing = o->swing;
         memcpy(s->name, o->name, sizeof s->name);
-        memcpy(s->layer, o->layer, sizeof s->layer);     /* (E7: a LAYER made, saved with them) */
     }
     {   /* (1.4.1) as it would be stored: what a song keeps (2.0: v5, lnp_song5.h), not the sounds' own values */
         lnp_c5song_t *a = (lnp_c5song_t *)(s + 1), *b = a + 1;

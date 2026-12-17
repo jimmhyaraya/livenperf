@@ -405,8 +405,9 @@ UI_SMALL static int lnp_on_tracks_draw(void)     /* 1: MIX drawn (a song loaded)
 }
 
 /* (2.0, coordinator on QA QW-V20-E7: 1.x's LINK by track is the places' LAYER) SONG's LAYER page: KNOB 1 the sound
- * (as SELECT), KNOB 2 the one the keys play with it, OFF or a sound of the song; mutual (a pair it breaks undone both
- * ways), heard at once, saved by itself with SONG's values (lnp_lay_apply). Not in Show (it writes the flash) */
+ * (as SELECT), KNOB 2 the one the keys play with it, OFF or another sound of the song (not an empty place, not the
+ * drums); mutual, no chains (a pair it breaks undone both ways), heard at once, unsaved until SAVE (lnp_lay_apply).
+ * Not in Show */
 UI_SMALL static void lnp_layer_set(uint32_t place, uint32_t with)
 {
     uint32_t o;
@@ -424,7 +425,6 @@ UI_SMALL static void lnp_layer_set(uint32_t place, uint32_t with)
             lnp_lay_new[(o - 1u) % LNP_SNDS] = 0;
         lnp_lay_new[with] = (uint8_t)(place + 1u), lnp_lay_new[place] = (uint8_t)(with + 1u);
     }
-    lnp_hdr_touch();
     lnp_play_place(place);
 }
 UI_SMALL static void lnp_knob_layer(uint32_t slot, int32_t steps)
@@ -449,7 +449,7 @@ UI_SMALL static void lnp_knob_layer(uint32_t slot, int32_t steps)
     l = lnp_place_layer(lnp_place);
     list[c++] = LNP_NONE;
     for (i = 0; i < n; i++)
-        if (lnp_place_of(i) != lnp_place)
+        if (lnp_place_of(i) != lnp_place && !lnp_place_gone(lnp_place_of(i)))   /* (UX: no empty one) */
             list[c++] = (uint8_t)lnp_place_of(i);
     for (i = 0; i < c; i++)
         if (list[i] == l)
@@ -478,5 +478,14 @@ UI_SMALL static void lnp_graph_layer(void)
             cv_text(84, y, &FONT_S, r ? "OFF" : "--", C_DIM);
         }
     }
-    cv_text(8, 64, &FONT_S, l < LNP_SNDS ? "THE KEYS PLAY BOTH" : "A SOUND TO PLAY WITH IT", C_DIM);
+    if (l < LNP_SNDS && lnp_place < LNP_SNDS) {        /* (UX: what to do to hear both) */
+        char h[28];
+        str_cpy(h, "CHOOSE ", sizeof h);
+        fmt_int(h + 7, (int32_t)lnp_place + 1);
+        str_cpy(h + str_len(h), ": KEYS PLAY BOTH", sizeof h - str_len(h));
+        cv_text(8, 64, &FONT_S, h, C_DIM);
+    } else {
+        cv_text(8, 64, &FONT_S, lnp_bw("KNOB 2: ADD A SOUND"), C_DIM);
+        cv_text(8, 80, &FONT_S, "TO PLAY WITH IT", C_DIM);
+    }
 }

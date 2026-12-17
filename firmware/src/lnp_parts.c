@@ -970,6 +970,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
         lnp_hdr_t0 = 0;
     }
     lnp_latch_off();                                     /* (8: the pedal's LATCH let go with the song) */
+    lnp_lay_k = 0;                                       /* (2.0, E7: a LAYER not saved: gone, as the levels) */
     if (lnp_set_dirty && !lnp_show)
         lnp_set_save();                                  /* (the scenes edited of the song before: kept) */
     song.g[G_BPM] = (int16_t)clamp(s->bpm, GP[G_BPM].min, GP[G_BPM].max);

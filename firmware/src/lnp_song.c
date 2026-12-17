@@ -585,8 +585,8 @@ UI_SMALL static void lnp_w_sane(lnp_song_t *w)
     }
 }
 /* (2.0, coordinator on QA QW-V20-E7: 1.x's LINK is the places' LAYER) a LAYER made on the unit (SONG's LAYER page,
- * lnp_layer_set): the loaded song's partners, saved by themselves with SONG's values (lnp_put_hdr) or by a SAVE
- * (lnp_capture); mutual, both places sounds */
+ * lnp_layer_set): the loaded song's partners, unsaved (the red mark) until SAVE stores them (lnp_capture), as a sound's
+ * level and pan (UX, coordinator); another song loaded: gone. Mutual, both places sounds */
 static uint8_t lnp_lay_k, lnp_lay_new[LNP_SNDS];  /* song + 1 (0: none waiting), each place's partner (1 + place) */
 UI_SMALL static void lnp_lay_apply(lnp_song_t *s, uint32_t k)
 {
@@ -755,6 +755,8 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
         int rc = lnp_wput(k);
         if (k == lnp_cur)
             lnp_load_crc = 0;                            /* (stored as it is now) */
+        if (!rc && cap && lnp_lay_k == k + 1u)
+            lnp_lay_k = 0;                               /* (2.0, E7: the LAYER made, stored) */
         return rc;
     }
 }

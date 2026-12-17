@@ -558,10 +558,11 @@ int main(void)
             lnp_load_now(2);
             frames(3);
         }
-        {   /* (2.0, coordinator on QA QW-V20-E7) SONG's LAYER page: KNOB 2 a sound played with the chosen one, heard at
-             * once, saved by itself with SONG's values; OFF undoes both */
-            lnp_c5song_t *c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2, keep = *c5;
-            uint32_t p0, p1, l0, lk, u0, u1, s0, s1;
+        {   /* (2.0, coordinator on QA QW-V20-E7; UX's adjustments) SONG's LAYER page: KNOB 2 a sound played with the
+             * chosen one, heard at once, unsaved (SONG's own save does not store it) until SAVE; OFF undoes both */
+            lnp_c5song_t *c5;
+            lnp_c5song_t keep = *((lnp_c5song_t *)lnp_bank_xip[0] + 2);
+            uint32_t p0, p1, l0, lk, u0, h0, s0, u1, s1;
             lnp_sc_gone();
             lnp_load_now(2);
             frames(3);
@@ -571,17 +572,27 @@ int main(void)
             lnp_knob_layer(1, 1);
             l0 = lnp_place_layer(p0), lk = lnp_link;
             u0 = (uint32_t)lnp_unsaved();
-            s0 = lnp_put_hdr(2) == 0 && (c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2)->pl[p0].layer == p1 + 1u && c5->pl[p1].layer == p0 + 1u && !lnp_lay_k;
+            h0 = lnp_put_hdr(2) == 0 && !((lnp_c5song_t *)lnp_bank_xip[0] + 2)->pl[p0].layer && lnp_unsaved();
+            s0 = lnp_put(2, 1) == 0 && (c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2)->pl[p0].layer == p1 + 1u &&
+                 c5->pl[p1].layer == p0 + 1u && !lnp_lay_k;
+            ui_400ms();
             u1 = (uint32_t)lnp_unsaved();
             CHECK(p1 < LNP_SNDS && l0 == p1 && lnp_place == p0 && lk == (1u << lnp_place_trk(p0) | 1u << lnp_place_trk(p1)) &&
-                      u0 && s0 && !u1,
-                  "E7: LAYER %u with %u (%u), both on the keys (%u), unsaved %u, saved by itself %u, then %u", p0 + 1u,
-                  p1 + 1u, l0, lk, u0, s0, u1);
+                      u0 && h0 && s0 && !u1,
+                  "E7: LAYER %u with %u (%u), both on the keys (%u), unsaved %u, not by SONG's save %u, by SAVE %u, then %u",
+                  p0 + 1u, p1 + 1u, l0, lk, u0, h0, s0, u1);
             lnp_knob_layer(1, -1);
-            s1 = lnp_place_layer(p0) == LNP_NONE && !lnp_link && lnp_put_hdr(2) == 0 && !(c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2)->pl[p0].layer && !c5->pl[p1].layer;
-            CHECK(s1 && !lnp_unsaved(), "E7: LAYER OFF: undone both ways, saved (%u %u %u %u)", lnp_place_layer(p0), lnp_link, c5->pl[p0].layer, (uint32_t)lnp_unsaved());
+            s1 = lnp_place_layer(p0) == LNP_NONE && !lnp_link && lnp_unsaved() && lnp_put(2, 1) == 0 &&
+                 !(c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2)->pl[p0].layer && !c5->pl[p1].layer;
+            ui_400ms();
+            CHECK(s1 && !lnp_unsaved(), "E7: LAYER OFF: undone both ways, unsaved, then saved (%u %u %u)",
+                  lnp_place_layer(p0), lnp_link, c5->pl[p0].layer);
+            lnp_knob_layer(1, 1);
+            lnp_load_now(2);
+            frames(2);
+            CHECK(lnp_place_layer(lnp_place_of(0)) == LNP_NONE && !lnp_lay_k, "E7: a LAYER not saved, the song loaded again: gone");
             lnp_knob_layer(0, 1);
-            CHECK(lnp_place == p1, "E7: KNOB 1 chooses the sound (%u)", lnp_place);
+            CHECK(lnp_place == lnp_place_of(1), "E7: KNOB 1 chooses the sound (%u)", lnp_place);
             c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2;
             *c5 = keep;
             lnp_sc_gone();

@@ -412,7 +412,7 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         return 2;
     if (!set && !up_hi)                                  /* (1.4.1, Auditor M1: the songs not converted, a flash error) */
         return 4;
-    lnp_hdr_t0 = 0, lnp_lay_k = 0;                       /* (SONG / NAME / LAYER not saved yet: what was sent wins) */
+    lnp_hdr_t0 = 0, lnp_lay_k = 0;                       /* (SONG / NAME, a LAYER not saved yet: what was sent wins) */
     if (set && n == LNP_SETOBJ_V4)                       /* (an editor before 0.5: the unit's remote map kept) */
         lnp_rmt_put(((lnp_setobj_t *)(uintptr_t)raw)->rmt);
     if (set && n < sizeof(lnp_setobj_t)) {               /* (before 0.6: the unit's faders kept) */
