@@ -10,7 +10,7 @@ process of its own). The host runs the VIBE target (lnp_ctlh.c, the pads, the fa
                         "EDITOR" 24, "KBD2" 28 (hardware), "SOFT" 130 (software: must never be joined)
 
 Checked: what the SMK shows (texts, button lights, pad colours, screen lines) is what the host sent and did; each
-SysEx kind reaches only its own port; nothing keeps sounding once everything is let go (RMS of the WAV, on T2 WARM PAD,
+SysEx kind reaches only its own port; nothing keeps sounding once everything is let go (RMS of the WAV, on WARM PAD, the 4th sound,
 which sustains, so a lost note-off shows); no crash and no sanitizer report.
 
 Run:  VIBE_SDK=<vibe-fm-sdk checkout> sh targets/linux/tests/qa/run.sh [x86|a64|asan|tsan] [scenario|all]
