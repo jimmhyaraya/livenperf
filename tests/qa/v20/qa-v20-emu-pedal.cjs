@@ -1,4 +1,4 @@
-// QA (no product code): 2.0 emulator build 0ab5938, the pedal / remote MIDI map and GLO > PLAYER CH, in node on the
+// QA (no product code): 2.0 emulator build 0ab5938 (re-run on Core 4a96c59 = emu-2.0-91791f1 with EMU_WASM), the pedal / remote MIDI map and GLO > PLAYER CH, in node on the
 // firmware itself (docs/emu-v5/livenperf.wasm). Evidence: STATE (cmd 99, 28 bytes), STATS voices, the LCD (PNG).
 //   NODE_PATH=$(npm root -g) node tests/qa/v20/qa-v20-emu-pedal.cjs        (QA_SHOTS=dir for the screens)
 // Defaults on a fresh unit: PEDAL CH SAME (= PLAY ch 1); DRUMS (action 10) CC 29, LATCH CC 28, SND-/SND+ CC 26/27,
@@ -111,7 +111,9 @@ const voices = (u) => E.statsOf(u.stats()).voices;
     cc(u, STOP_CC);
     const s = S(u);
     check(s.ringPlaces.length === 0, "STOP: the latched place 0 let go", s.ringPlaces);
-    check(s.latch === 1, "QW-V20-E3 STOP lets go the ringing sound but leaves LATCH (the chosen sound's) as it was", `flags ${s.flags} latch ${s.latch}`);
+    check(s.latch === 0, "design (QW-V20-E3 kept): STOP lets go every ringing sound and turns LATCH off (STATE flags bit 3 = 0)", `flags ${s.flags} latch ${s.latch}`);
+    u.keyDown(9); u.run(300); u.keyUp(9); u.run(800);
+    check(voices(u) === 0, "design (E3): after STOP a key on the chosen sound is not latched (voices 0 after release)", voices(u));
     u.png(SH + "/v20e-stop-latch.png");
   }
   // ---------------------------------------------------------------- 4. automatic voice assignment (C2)
@@ -143,8 +145,11 @@ const voices = (u) => E.statsOf(u.stats()).voices;
     }
     const s = S(u);
     note("LATCH: " + JSON.stringify(tr) + " ring " + s.ringPlaces);
-    check(tr[1].voices >= 2 && tr[2].voices >= 3, "QW-V20-E2 C2 with LATCH: each new sound's notes stay latched (2nd sound: 2 voices, 3rd: 3)", JSON.stringify(tr));
-    check(s.ringPlaces.join() === "1,2,3", "QW-V20-E2 C2 with LATCH: 4 sounds latched in turn -> the 4th cuts the oldest, 1..3 ring", s.ringPlaces);
+    // design (QW-V20-E2 kept, coordinator): LATCH is tied to the player that had it: the first sound stays latched and
+    // rings; the sounds chosen after it are not latched (their notes stop on release)
+    check(tr.every((x) => x.voices === 1) || (tr[3].voices <= 2 && tr.slice(0, 3).every((x) => x.voices === 1)), "design (QW-V20-E2 kept): LATCH tied to the player: only the first sound's note stays latched (voices 1 after each release)", JSON.stringify(tr));
+    check(s.ringPlaces.join() === "0", "design (QW-V20-E2 kept): after 4 sounds in turn only the first (latched) rings", s.ringPlaces);
+    u.run(1500); check(voices(u) === 1, "design (E2): 1.5 s later one voice (the latched note of sound 1)", voices(u));
     u.png(SH + "/v20e-c2-latch.png");
   }
   // ---------------------------------------------------------------- 5. GLO > PLAYER CH (P1-P3, DR)
@@ -160,8 +165,8 @@ const voices = (u) => E.statsOf(u.stats()).voices;
     const probe = (ch) => { u.run(1500); u.ex.web_midi(0x90 | ch, 72, 100); u.run(60); const v = voices(u); u.ex.web_midi(0x80 | ch, 72, 0); u.run(300); return v; };
     const v2 = probe(1), v3 = probe(2), v1 = probe(0);
     note(`chosen place 1 on player ${t + 1}; voices: ch2 ${v2}, ch3 ${v3}, ch1 ${v1}`);
-    check(t === 1 && v2 >= 1, "MULTI ON: a note on P2's channel (2) plays the sound player 2 holds (the chosen one here)", { t, v2 });
-    check(v3 === 0, "MULTI ON: P3's channel (3) with nothing on player 3: silent", v3);
+    check(t === 1 && v2 >= 1, "design (QW-V20-E16 kept): MULTI ON by player: a note on P2's channel (2) plays the sound player 2 holds (the chosen one here)", { t, v2 });
+    check(v3 === 0, "design (QW-V20-E16 kept): MULTI ON: P3's channel (3) with nothing on player 3: silent", v3);
     check(v1 >= 1, "PLAY channel (1): the keys' channel plays the chosen sound", v1);
     // which sound a channel plays depends on where the core put it: choose place 2 with nothing held -> its player
     u.knob("PRESETS", 1); u.run(500);

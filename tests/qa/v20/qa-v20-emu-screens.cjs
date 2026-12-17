@@ -1,4 +1,4 @@
-// QA (no product code): the screens of the 2.0 emulator (build 0ab5938) next to 1.4.2 (docs/emu), the same steps on
+// QA (no product code): the screens of the 2.0 emulator (build 0ab5938; re-run on Core 4a96c59 = emu-2.0-91791f1 with EMU_WASM) next to 1.4.2 (docs/emu), the same steps on
 // both, wasm in node (deterministic): Jim's fixed regression (tree with SAVE / HOME, the pick indicator top left =
 // the mic's lit bars, one screen per level, level knob, autosave and unsaved mark, GLO, ARP, SEQ, SHOW, NOT SAVED)
 // and the 2.0 cases C1-C4 (STAGE list + separate drums, SELECT / ALGORITHM / the level knob, no T1/T2/T3 texts).
@@ -113,8 +113,14 @@ async function regression(tag, wasm) {
   check(!dirty, "QW-V20-E14 choosing another sound in rehearsal does not mark the song unsaved (it is not an edit; NOT SAVED would ask at every SHOW)");
   // ALGORITHM = the tempo (contract §3); the level knob = the tree
   u.knob("ALGORITHM", 1); check(S(u).bpm === 101 && S(u).place === 0, "C1 ALGORITHM: the tempo +1 (contract: ALGORITHM = lnp_tempo_step), the sound stays", S(u).bpm); u.knob("ALGORITHM", -1);
+  // E12 (Core b59bbde+): the STAGE hint reads "PRESETS: SOUND  ALGO: BPM" (the knobs as printed); check what they do
+  check(strings(E.WASM20).includes("PRESETS: SOUND  ALGO: BPM"), "QW-V20-E12 the STAGE hint is \"PRESETS: SOUND  ALGO: BPM\" (firmware string; see v20e-scr-2.0-stage.png)");
+  { const p0 = S(u).place, b0 = S(u).bpm; u.knob("PRESETS", 1); const a = S(u); u.knob("PRESETS", -1);
+    check(a.place === p0 + 1 && a.bpm === b0 && a.level === 0, "QW-V20-E12 the knob PRINTED PRESETS on STAGE: the next sound (as the hint says), tempo and STAGE stay", { place: a.place, bpm: a.bpm, level: a.level });
+    u.knob("ALGORITHM", 1); const c = S(u); u.knob("ALGORITHM", -1);
+    check(c.bpm === b0 + 1 && c.place === p0 && c.level === 0, "QW-V20-E12 the knob PRINTED ALGORITHM on STAGE: BPM +1 (as the hint says), the sound stays", { place: c.place, bpm: c.bpm }); }
   u.knob("SELECT", 1);
-  check(S(u).level === 0, "QW-V20-E12 the knob PRINTED SELECT on STAGE does what the STAGE hint says (\"SELECT: SOUND\")", `it drills down: level ${S(u).level}`);
+  check(S(u).level === 1, "design: the knob PRINTED SELECT on STAGE drills down the levels as in 1.4.2 (not named by the hint)", S(u).level);
   u.png(SH + "/v20e-scr-2.0-printed-select-on-stage.png");
   u.knob("SELECT", -1);
   // SHOW: the list too
@@ -132,19 +138,25 @@ async function regression(tag, wasm) {
   const v = await E.boot({ wasm: E.WASM14 });
   for (const x of [u, v]) { x.tap("SAVE"); x.tap("SAVE"); x.tap("SAVE"); }
   u.png(SH + "/v20e-scr-2.0-sounds-page-T1.png"); v.png(SH + "/v20e-scr-1.4.2-sounds-page.png");
-  check(u.hash([180, 77, 219, 94]) !== v.hash([180, 77, 219, 94]), "QW-V20-E6 SOUNDS page (level 3): no \"T1\" badge on the chosen row (2.0 draws 1.4.2's T1 badge pixel for pixel)");
-  check(u.hash([62, 16, 120, 32]) !== v.hash([62, 16, 120, 32]), "QW-V20-E6 SOUNDS page: the ON column does not say \"T1\" (2.0 = 1.4.2's \"ON T1\" pixel for pixel)");
+  // E6 (Core b59bbde+): the chosen row / ON column say KEYS (not 1.4.2's T1); another row: "NOT PLAYING: CHOOSE IT"
+  const tw = (x, r) => { const f = x.fb(); let a = 999, b = -1; for (let y = r[1]; y < r[3]; y++) for (let X = r[0]; X < r[2]; X++) { const q = f[y * 240 + X]; if (((q >> 11) & 31) > 24 && ((q >> 5) & 63) > 48) { a = Math.min(a, X); b = Math.max(b, X); } } return b < 0 ? 0 : b - a + 1; };
+  const on20 = tw(u, [62, 44, 124, 58]), on14 = tw(v, [62, 44, 124, 58]);
+  note(`SOUNDS page ON value width: 2.0 ${on20} px, 1.4.2 ("T1") ${on14} px`);
+  check(u.hash([62, 44, 124, 58]) !== v.hash([62, 44, 124, 58]) && on20 >= 2 * on14 - 2, "QW-V20-E6 SOUNDS page: the ON column says KEYS (4 letters, twice 1.4.2's \"T1\"; see v20e-scr-2.0-sounds-page-T1.png)", { on20, on14 });
+  check(u.hash([180, 77, 219, 94]) !== v.hash([180, 77, 219, 94]), "QW-V20-E6 SOUNDS page: no \"T1\" badge on the chosen row (2.0 shows KEY)");
   u.knob("K1", 1); u.knob("K3", -3); u.run(100);
   u.png(SH + "/v20e-scr-2.0-sounds-page-not-on-a-track.png");
   const msgBar = u.count([0, 220, 240, 240], (R, G, B) => R > 230 && G > 230 && B > 230) > 1500;
-  check(!msgBar, "QW-V20-E6 SOUNDS page, LEVEL (KNOB 3) on a sound not loaded: no track message (shows \"NOT ON A TRACK: TO\", cut, see PNG)");
+  const onDash = [tw(u, [62, 44, 124, 58]), u.count([62, 44, 124, 58], (R, G, B) => R + G + B > 120)];   // (no bright KEYS; the dim "--")
+  check(msgBar && onDash[0] === 0 && onDash[1] > 4 && onDash[1] < 60, "QW-V20-E6 SOUNDS page, LEVEL (KNOB 3) on a sound not chosen: the message bar \"NOT PLAYING: CHOOSE IT\" (white bar, read on the PNG) and ON \"--\"", { msgBar, onDash });
+  u.knob("K1", -1); u.run(2500);
   for (let i = 0; i < 3; i++) u.tap("HOME");
   // the 16th row: an empty place listed on SOUNDS (STAGE lists 15)
   u.tap("SAVE"); u.tap("SAVE"); u.tap("SAVE");
   u.knob("K1", -20, 400);
   const hs = new Set([u.hash([0, 14, 240, 210])]); for (let i = 0; i < 20; i++) { u.knob("K1", 1, 400); hs.add(u.hash([0, 14, 240, 210])); }
   u.png(SH + "/v20e-scr-2.0-sounds-page-16.png");
-  check(hs.size === 15, "QW-V20-E13 SOUNDS page: as many rows as STAGE's sounds (15; it lists 16, the 16th an empty place \"16 --\", header \"SOUND 16/16\")", hs.size);
+  check(hs.size === 16, "design (QW-V20-E13 kept): SOUNDS page lists the song's 16 places (the empty one \"16 --\", header \"SOUND n/16\"); STAGE lists the 15 sounds", hs.size);
   for (let i = 0; i < 3; i++) u.tap("HOME");
   // ------------------------------------------------------------------ texts in the firmware (C1, B1)
   const s20 = strings(E.WASM20), s14 = strings(E.WASM14);
