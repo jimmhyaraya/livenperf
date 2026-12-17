@@ -59,7 +59,7 @@ export async function capture(rq, info, progress = () => {}) {
         const d = it.len ? await bkRead(rq, it, (n) => progress((done += n) / total)) : new Uint8Array(0);
         objects.push({ id: it.id, len: d.length, crc: crc32(d), data: b64(d) });
       }
-      return { format: FORMAT, version: VERSION, kind: "full", firmware: info ? info.version : null,
+      return { format: info && info.songVer >= 5 ? FORMAT + "-v5" : FORMAT, version: VERSION, kind: "full", firmware: info ? info.version : null,
         songVer: info ? info.songVer : null, setVer: info ? info.setVer : null, date: new Date().toISOString(), objects };
     } catch (e) { if (e.key !== "stale" || pass) throw e; }
   }

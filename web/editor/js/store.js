@@ -188,7 +188,7 @@ export class Store {
   }
   toFile() {
     const b64 = (d) => btoa(String.fromCharCode(...d));
-    return { format: "livenperf-backup", version: 1, firmware: this.info ? this.info.version : null, date: new Date().toISOString(),
+    return { format: this.lay.v >= 5 ? "livenperf-backup-v5" : "livenperf-backup", version: 1, firmware: this.info ? this.info.version : null, date: new Date().toISOString(),
       songVer: this.lay.v, objects: this.ids.filter((id) => this.objectBytes(id)).map((id) => { const d = this.objectBytes(id); return { id, len: d.length, crc: crc32(d), data: b64(d) }; }) };
   }
   // keepMaps: the pedal map, the SHOW channel and the MIDI remote's map stay this FM-1's (a set from someone else)
