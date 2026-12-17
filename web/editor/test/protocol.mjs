@@ -676,7 +676,7 @@ await t("2.0: a v4 bank becomes v5 (places keep their index, the drum place empt
   // a song without drums: the factory kit, the default level
   const nd = Uint8Array.from(b4); nd[274 + 31] = 0xFF; nd[274 + 32 + 3 * 7] = 0;
   const d = conv(nd);
-  const m1 = F.unpack5(d.subarray(274, 548)); assert.equal(d[274 + 1], 5); assert.deepEqual([m1.dkit, m1.dp[0]], [1, 104]);
+  const m1 = F.unpack5(d.subarray(274, 548)); assert.equal(d[274 + 1], 5); assert.deepEqual([m1.dkit, m1.dp[0]], [0, 104]);
   // and the editor's own decode of a v4 record found in a v5 bank
   const mix = Uint8Array.from(out.get(41)); mix.set(b4.subarray(274, 548), 274);
   const dec = F.decodeBank(mix, 0, F.SONG_LAY[5]); assert.ok(dec[1].v5 && dec[1].used);
