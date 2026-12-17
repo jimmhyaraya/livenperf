@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- A check of the sound screen's pictures as UX laid it out (17-dic): EDIT 1 | EDIT 2 over ENV | LFO, at most two
+     pictures a panel above its cells, the readout in the header, hidden ones by their cell. ?e=ENGINE&x=EXAMPLE&touch=k -->
+<html><head><meta charset="utf-8"><title>LIVEnPERF sound screen check</title>
+<style>
+@font-face{font-family:LNP;src:url(/font/lnp.ttf)}@font-face{font-family:LNPBig;src:url(/font/lnpbig.ttf)}
+:root{--bg:#0c0a08;--panel:#14110d;--well:#0a0806;--line:#33291d;--dim:#8a6a3a;--label:#c9974a;--text:#ffe2b0;--amber:#ffb54a}
+body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:16px LNP,monospace;text-transform:uppercase;-webkit-font-smoothing:none;width:1256px}
+h1{font:400 32px LNPBig,monospace;margin:4px 4px 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.p{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
+.p header{display:flex;gap:10px;align-items:baseline;margin-bottom:8px;white-space:nowrap;overflow:hidden}.p h3{margin:0;font:400 16px LNP,monospace;color:var(--a)}
+.tab{color:var(--dim)}.tab.on{color:var(--text)}.ro{margin-left:auto;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+.gs{display:grid;gap:8px;margin-bottom:8px}.gs canvas{display:block;width:100%;border-radius:6px}
+.cs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.c{background:var(--well);border-radius:6px;padding:6px 8px 8px}.c .l{color:var(--a)}.c .v{font:400 32px/1.05 LNPBig,monospace}.c.t{outline:1px solid var(--a)}
+</style></head><body><h1 id="t"></h1><div class="grid" id="g"></div>
+<script type="module">
+import { draw, graphs, ENGINES, COLORS } from "../js/graphs.js";
+import { P, PE0 } from "../js/gr-core.js";
+const q = new URLSearchParams(location.search), name = q.get("e") || "ANALOG", eng = ENGINES[name];
+const ex = (eng.examples || []).find((x) => x.name === q.get("x")) || { name: "DEFAULTS", e: eng.defaults };
+const touch = q.get("touch") == null ? null : +q.get("touch");
+const labels = await (await fetch("graphs-labels.json")).json();
+await document.fonts.load("16px LNP").catch(() => {}); await document.fonts.load("32px LNPBig").catch(() => {});
+const p = new Array(PE0 + 8).fill(0);
+Object.assign(p, { [P.ATK]: 10, [P.DEC]: 70, [P.SUS]: 90, [P.REL]: 60, [P.LRATE]: 60 });
+ex.e.forEach((v, i) => (p[PE0 + i] = v)); for (const [id, v] of Object.entries(ex.p || {})) p[id] = v;
+document.getElementById("t").textContent = `${name} · ${ex.name}`;
+const later = [], gl = graphs(name), root = document.getElementById("g");
+const panels = [[1, (eng.pages || [])[0] || "EDIT 1", COLORS.osc], [2, (eng.pages || [])[1] || "EDIT 2", COLORS.filter], ["env", "ENV", COLORS.env], ["lfo", "LFO", COLORS.lfo]];
+for (const [home, title, col] of panels) {
+  const all = gl.filter((g) => g.home === home);
+  let shown = all.filter((g) => g.main);
+  const hidden = all.filter((g) => !g.main && touch != null && (g.trigger || []).includes(touch));
+  if (hidden.length) shown = [shown[0], hidden[0]];
+  const el = document.createElement("section"); el.className = "p"; el.style.setProperty("--a", (shown[0] && shown[0].color) || col);
+  const hd = document.createElement("header"); hd.innerHTML = `<h3>${title}</h3>` + all.map((g) => `<span class="tab ${shown.includes(g) ? "on" : ""}">${g.title}</span>`).join("") + `<span class="ro"></span>`;
+  el.append(hd);
+  const gs = document.createElement("div"); gs.className = "gs"; gs.style.gridTemplateColumns = shown.length > 1 ? "1fr 1fr" : "1fr"; el.append(gs);
+  const cvs = shown.map((g) => { const cv = document.createElement("canvas"); cv.style.height = "132px"; gs.append(cv); return [cv, g]; });
+  later.push(() => { const ro = []; for (const [cv, g] of cvs) { const r = draw(cv, name, p, g.id, { animate: false, color: g.color || col }); if (r && r.label) ro.push(r.label); } hd.querySelector(".ro").textContent = ro.join("  ·  "); });
+  if (home === 1 || home === 2) {
+    const cs = document.createElement("div"); cs.className = "cs";
+    for (let k = (home - 1) * 4; k < home * 4; k++) cs.innerHTML += `<div class="c ${k === touch ? "t" : ""}"><div class="l">${(labels[name] || [])[k] || "E" + (k + 1)}</div><div class="v">${ex.e[k]}</div></div>`;
+    el.append(cs);
+  }
+  root.append(el);
+}
+await new Promise((r) => requestAnimationFrame(r)); later.forEach((f) => f());
+document.body.dataset.done = "1";
+</script></body></html>
