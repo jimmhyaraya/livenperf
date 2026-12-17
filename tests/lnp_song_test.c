@@ -2945,6 +2945,13 @@ int main(void)
             lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SCN, 0u);
             frames(2);
             CHECK(lnp_scene == 0u, "pedals in Show (%d): PART# 1", tries);
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SCN, 1u), frames(2);
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SCN, 127u), frames(2);   /* (2.0.1, MAN-3: a momentary pedal) */
+            CHECK(lnp_scene == 1u, "pedals in Show (%d): PART# 127 (a pedal's press) not a place", tries);
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SCN, 0u), frames(2);
+            CHECK(lnp_scene == 1u, "pedals in Show (%d): PART# 0 after 127 (its release) not place 1", tries);
+            lnp_on_show_msg(0xB0u, 15u, 20u + LNP_PA_SCN, 0u), frames(2);
+            CHECK(lnp_scene == 0u, "pedals in Show (%d): PART# 0 again: place 1", tries);
             song.sel = 0;
             sc0 = lnp_place;                             /* (2.0: the song's sounds, lnp_sound_step) */
             PED(20 + LNP_PA_SNDU, 127);

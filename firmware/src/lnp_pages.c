@@ -195,7 +195,9 @@ UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
         return 0;                                        /* (1.0, Jim on the Pro: another sound on it, LIBRARY's or
                                                           * PRESETS': its own name, in the footer and into USER;
                                                           * 2.0, QA QW-V20-E19: a USER sound erased, "EMPTY" as its row) */
+    lnp_lbl_n = 12;                                      /* (2.0.1, QA BF-F-03: the footer's 12 letters, not 8) */
     lnp_snd_label(b, lnp_cur, n);
+    lnp_lbl_n = 8;
     if (n < LNP_SNDS) {                                  /* (the stored 8 letters of a factory sound: its whole name) */
         const lnp_snd_t *d = &lnp_song(lnp_cur)->snd[n];
         const engine_t *e = ENGINES[d->engine % NENGINES];
@@ -953,7 +955,9 @@ UI_SMALL static void lnp_graph_snd(void) /* the 16 sounds, 7 at a time, the trac
         uint32_t n = (uint32_t)(first + row), t, kd = lnp_snd_kind(lnp_song(lnp_cur), n);
         char hold[4] = {0, 0, 0, 0};
         fmt_int(tag, (int32_t)n + 1);
+        lnp_lbl_n = 11;                                  /* (2.0.1, QA BF-F-03: 11 letters, x 54..142, before ENTRY's "1") */
         lnp_snd_label(nm, lnp_cur, n);
+        lnp_lbl_n = 8;
         for (t = 0; t < 3u; t++)                         /* (2.0, QA QF-49: no T1-T3: KEY, the chosen one, else ON) */
             if (lnp_tsnd[t] == n && !trk[t].p[P_MUTE])
                 hold[0] = t == song.sel ? 'K' : 'O', hold[1] = t == song.sel ? 'E' : 'N', hold[2] = t == song.sel ? 'Y' : 0,
@@ -1310,7 +1314,8 @@ UI_SMALL static void lnp_cols_snd(void)
             str_cpy(u, "DR", sizeof u);
         else if (h >= NPART)
             str_cpy(u, "--", sizeof u);
-        draw_column(1, "ON", u, "", h < NTRK ? C_WHITE : C_DIM, -1, ICON_AUTO);
+        draw_column(1, "ON", u, "", h < NTRK ? C_WHITE : C_DIM, -1, ICON_NONE);   /* (2.0.1, QA BF-F-04: read only, KNOB 2
+                                                          * nothing: no knob's icon) */
     }
     {                                                /* LEVEL: the sound's, where a track plays it */
         uint32_t h = on ? lnp_snd_trk(lnp_snd_sel) : NTRK;

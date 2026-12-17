@@ -101,6 +101,35 @@ int main(void)
     blocks(400);
     CHECK(!lnp_latch && sounding(&trk[tb]) == 0u, "4: LATCH off, B silent (%u)", sounding(&trk[tb]));
 
+    /* 5 (2.0.1, QA VBF-SCR-3): B's ATK edited, not STOREd; another sound chosen, then B again: the edit there (B kept
+     * its player while another was free); every player holding an edit: the one taken says so */
+    {
+        uint32_t c = LNP_NONE, d = LNP_NONE, p, atk;
+        for (i = 0; i < n; i++)
+            if ((p = lnp_place_of(i)) != a && p != b && lnp_place_layer(p) == LNP_NONE && lnp_place_trk(p) == LNP_NONE)
+                c == LNP_NONE ? (c = p) : d == LNP_NONE ? (d = p) : 0;
+        if (c == LNP_NONE)
+            printf("lnp_ring: 5 skipped (no third sound off the players)\n");
+        else {
+            lnp_play_place(b), blocks(20);
+            tb = song.sel;
+            atk = (uint32_t)trk[tb].p[P_ATK];
+            trk[tb].p[P_ATK] = (int16_t)(atk < 100u ? atk + 10u : atk - 10u);
+            CHECK(lnp_snd_edited(tb), "5: B edited");
+            lnp_play_place(c), blocks(20);
+            CHECK(song.sel != tb, "5: C not on B's edited player (%u)", song.sel);
+            lnp_play_place(b), blocks(20);
+            CHECK(song.sel == tb && trk[tb].p[P_ATK] != (int16_t)atk, "5: back on B, its edit kept (%d, was %u)",
+                  trk[tb].p[P_ATK], atk);
+            for (i = 0; i < NPART; i++)
+                if (!is_drum(&trk[i]))
+                    trk[i].p[P_ATK] = (int16_t)(trk[i].p[P_ATK] < 100 ? trk[i].p[P_ATK] + 7 : trk[i].p[P_ATK] - 7);
+            ui.msg[0] = 0;
+            lnp_play_place(d != LNP_NONE ? d : c), blocks(2);
+            CHECK(str_eq(ui.msg, "LOST: SOUND NOT STORED"), "5: every player edited: the one taken said (%s)", ui.msg);
+        }
+    }
+
     if (fails)
         return 1;
     printf("lnp_ring: ok (LATCH on its player, STOP ▶ ends it with that player, not the chosen one's)\n");

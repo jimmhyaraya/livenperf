@@ -85,8 +85,8 @@ UI_SMALL static void lnp_set_go(uint32_t n)
     lnp_go(lnp_set.slot[n]);
 }
 
-#define LNP_HINT "ENV<PART>LFO  EDIT<SONG>GLO"
-#define LNP_HINT1 "ENV EDIT<SONG>GLO LFO"                /* (0.7: the parts hidden, ENV / LFO the songs too) */
+#define LNP_HINT1 (BOARD_SMK37 ? "BT<SONG>GLOBE" : "EDIT<SONG>GLO")   /* (2.0.1, QA BF-F-02: Show's way to the songs,
+                                                         * in turns with the sounds'; ENV / LFO and the pedal too) */
 /* the header's right end (UX Expert, Jim 2026-12-05): [a state] [unsaved] [USB] [battery], as in draw_head */
 #define LNP_HEAD_R 205u                                  /* (the text's room ends here on STAGE: the mark, the battery) */
 static int lnp_unsaved(void);
@@ -537,6 +537,11 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
             cv_text(bx + 15 - (int32_t)text_w(&FONT_S, LB[i]) / 2, by, &FONT_S, LB[i], (on >> i) & 1u ? C_BLACK : c);
         }
         x = 104;
+    } else if (lnp_latch) {                              /* (2.0.1, QA B_LATCH_REH: rehearsal's LATCH said, as Show's LAT
+                                                          * box; the hint or NEXT beside it, the hint when it fits) */
+        lnp_rrect(2, LNP_SY_FOOT + 2, 30, 16, C_AMB);
+        cv_text(17 - (int32_t)text_w(&FONT_S, "LAT") / 2, LNP_SY_FOOT + 2, &FONT_S, "LAT", C_BLACK);
+        x = 37;
     }
     nx = lnp_cue != LNP_NONE ? (int32_t)lnp_cue : -1;
     if (nx >= 0) {                                       /* a song cued: said on the last line */
@@ -547,7 +552,8 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         uint32_t turn = fm1_ms / 4000u % (song.playing ? 2u : 4u);   /* (in turns; 2.0: the sounds and the tempo) */
         const char *hn = BOARD_SMK37 ? "K3: SOUND  K4: BPM" : "PRESETS: SOUND  ALGO: BPM";   /* (QA
                                                           * QW-V20-E12: the knobs as printed; SELECT's role is printed PRESETS) */
-        const char *hh = lnp_show ? (BOARD_SMK37 ? "K3: SOUND" : "PRESETS: SOUND") :   /* (QA QF-63: as rehearsal's) */
+        const char *hh = lnp_show ? (turn & 1u ? LNP_HINT1 : BOARD_SMK37 ? "K3: SOUND" : "PRESETS: SOUND") :   /* (QA
+                                                          * QF-63: as rehearsal's) */
                          lnp_cur == LNP_NONE ? "SAVE: NEW SONG" :
                          !tip ? hn :                     /* (2.0, UX: the new gesture, fixed while no tip shows) */
                          turn == 3u ? "SEQ: THE DRUMS" : turn == 2u ? LNP_HINT_SND : turn ? hn :
@@ -556,7 +562,8 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
             hh = "SAVE:SETLIST  HOME 3S:SHOW";            /* (1.0, QA: not the tip above it twice; 1.2.3 nor its like) */
         if (!lnp_show)
             hh = lnp_bw(hh);
-        cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, hh)) / 2, LNP_SY_FOOT + 2, &FONT_S, hh, C_DIM);
+        if ((int32_t)text_w(&FONT_S, hh) <= 236 - (int32_t)x)
+            cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, hh)) / 2, LNP_SY_FOOT + 2, &FONT_S, hh, C_DIM);
     }
     lnp_foot_msg(LNP_SY_DOTS - 2);                       /* a message (SHOW LOCK, NEXT ..) over the beat or the tip (UX:
                                                           * one place in both modes; PCH DRP LAT, the hint always seen) */
@@ -1461,6 +1468,7 @@ UI_SMALL static void lnp_lvl_wheel(void)
         break;
     }
 }
+static void lnp_drums_open(uint32_t page);              /* (lnp_play.c) */
 /* SEQ tapped: GROOVES, and from there the drum track's GRID (and back) */
 UI_SMALL static void lnp_seq_tap(void)
 {
@@ -1471,8 +1479,8 @@ UI_SMALL static void lnp_seq_tap(void)
         studio_open(SC_DRUM);
         drum_page = 0;                                  /* (after studio_open, which opens the drums on KIT) */
     } else {
-        lnp_open_graph(GR_LGRV);
-    }
+        lnp_drums_open(0);                               /* (2.0.1, QA PUB-H-01 / BF-F-01: on the song's groove, as SONG's */
+    }                                                    /* PART DRUMS and SELECT GRID -> GROOVE) */
 }
 /* a STAGE-layer key (seq.c lnp_kb_pick): 1..8 a scene, 9..16 a sound into the selected track; the parts hidden (0.7):
  * 1..16 the song's sounds */

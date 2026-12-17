@@ -519,7 +519,7 @@ typedef struct {
     uint8_t x, y, tone, knob;
 } lnp_ghl_t;
 #define LNP_GH_BW 0x80u
-static const lnp_ghl_t LNP_GH_PLAY[] = {{"QUANT: A PART OR A SONG", 14, 4, 4, 0},
+static const lnp_ghl_t LNP_GH_PLAY[] = {{"QUANT: A SONG ASKED FOR", 14, 4, 4, 0},   /* (2.0.1, Web Dev: no parts since 1.1) */
                                         {"ASKED FOR COMES ON THE BAR", 14, 22, 4, 0},
                                         {"COUNT IN: A BAR OF CLICKS", 14, 44, 2, 1},
                                         {"BEFORE PLAY", 14, 62, 2, 1},

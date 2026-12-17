@@ -894,7 +894,7 @@ static void c_edit_btns(void)
             in_press(B_HOME), settle();
     }
 }
-/* --- MIX: the song level's last page (SAVE twice from STAGE, SELECT to its end: lnp_sv_screen "TRACKS"). 2.0 (UX,
+/* --- MIX: the song level's last page (SAVE twice from STAGE, SELECT to its end: lnp_sv_screen "MIX", 2.0.1 AP-4). 2.0 (UX,
  * core1-mix1/2.png, lnp_play.c lnp_on_tracks_draw / lnp_mix_knob): a row per sound in list order, then DRUMS; K1 the
  * row (a sound: chosen, as SELECT on STAGE; DRUMS: the keys keep the sound), K2 LEVEL, K3 SWING, K4 PAN (DRUMS:
  * the drums' level G_DRLVL and pan); no MUTE per sound; a sound loaded with its own level / pan: 104 / C --- */
@@ -920,15 +920,15 @@ static int go_mix(void)
     char k[112];
     for (i = 0; i < 2u; i++)
         in_press(B_SAVE), settle();
-    for (i = 0; i < 8u && strcmp(lnp_sv_screen(), "TRACKS"); i++)
+    for (i = 0; i < 8u && strcmp(lnp_sv_screen(), "MIX"); i++)
         in_enc(EN_SELECT, 1), settle();
-    if (!strcmp(lnp_sv_screen(), "TRACKS"))
+    if (!strcmp(lnp_sv_screen(), "MIX"))
         return 1;
     skey(k, sizeof k);
     viol("C_MIXGO", "MIX reach", "STAGE, SAVE x2, SELECT +1 x8: stops on %s, never MIX (TRACKS, \"the song level's last "
          "page\")", k);
     open_trk();
-    return !strcmp(lnp_sv_screen(), "TRACKS");
+    return !strcmp(lnp_sv_screen(), "MIX");
 }
 static int mix_on_dr(void) { return lnp_mix_on_dr(); }    /* (MIX's own cursor: on DRUMS) */
 static void mix_rows_check(const char *what)
@@ -994,7 +994,7 @@ static void c_mix(void)
     for (i = 0; i < N + 1u; i++) {
         uint32_t c0 = QA_CHOSEN();
         in_enc(EN_K1, 1), settle();
-        if (strcmp(lnp_sv_screen(), "TRACKS")) {
+        if (strcmp(lnp_sv_screen(), "MIX")) {
             viol("C_MIXK1", "MIX K1 page", "MIX: K1 +1 left the page (%s)", lnp_sv_screen());
             return;
         }
@@ -1080,7 +1080,7 @@ static void c_mix_own(void)
         uint32_t k2, c = 0;
         for (k2 = 0; k2 < ntx; k2++)
             c |= !strcmp(qtx[k2].s, "C");
-        if (!c && !strcmp(lnp_sv_screen(), "TRACKS"))
+        if (!c && !strcmp(lnp_sv_screen(), "MIX"))
             viol("C_MIXOWN", "MIX own C", "MIX: the chosen sound's own pan, no \"C\" drawn");
     }
 }
@@ -1175,18 +1175,18 @@ static void c_qf51(void)
     for (i = 0; i < 2u; i++)
         in_press(B_SAVE), settle();
     lv = lv_now();
-    for (i = 0; i < 10u && strcmp(lnp_sv_screen(), "TRACKS"); i++, steps++) {
+    for (i = 0; i < 10u && strcmp(lnp_sv_screen(), "MIX"); i++, steps++) {
         snprintf(pv, sizeof pv, "%s", lnp_sv_screen());
         redraw();
         pvc = px(7, 1);
         in_enc(EN_SELECT, 1), settle();
-        if (lnp_stage || (strcmp(lnp_sv_screen(), "TRACKS") && lv_now() != lv)) {
+        if (lnp_stage || (strcmp(lnp_sv_screen(), "MIX") && lv_now() != lv)) {
             skey(k, sizeof k);
             viol("QF51", "SONG walk", "SELECT +1 from %s left the song's level (%s, level %u -> %u)", pv, k, lv, lv_now());
             return;
         }
     }
-    if (strcmp(lnp_sv_screen(), "TRACKS")) {
+    if (strcmp(lnp_sv_screen(), "MIX")) {
         skey(k, sizeof k);
         viol("QF51", "MIX reach", "STAGE, SAVE x2, SELECT +1 x10: never MIX (%s)", k);
         return;
@@ -1213,13 +1213,13 @@ static void c_qf51(void)
     if (lv_now() != lv)
         viol("QF51", "MIX level", "MIX: the pick's level %u, the song's %u", lv_now(), lv);
     in_enc(EN_SELECT, 1), settle();
-    if (strcmp(lnp_sv_screen(), "TRACKS"))
+    if (strcmp(lnp_sv_screen(), "MIX"))
         viol("QF51", "MIX end", "MIX: SELECT +1 left it (%s): the level's last page stays", lnp_sv_screen());
     in_enc(EN_SELECT, -1), settle();
-    if (!strcmp(lnp_sv_screen(), "TRACKS") || strcmp(lnp_sv_screen(), prev) || lv_now() != lv)
+    if (!strcmp(lnp_sv_screen(), "MIX") || strcmp(lnp_sv_screen(), prev) || lv_now() != lv)
         viol("QF51", "MIX back", "MIX: SELECT -1 -> %s (level %u), want %s (level %u)", lnp_sv_screen(), lv_now(), prev, lv);
     in_enc(EN_SELECT, 1), settle();
-    if (strcmp(lnp_sv_screen(), "TRACKS"))
+    if (strcmp(lnp_sv_screen(), "MIX"))
         viol("QF51", "MIX again", "%s: SELECT +1 -> %s, not MIX again", prev, lnp_sv_screen());
     /* K1: the row = the sound chosen (the keys play it); K2 its level */
     {

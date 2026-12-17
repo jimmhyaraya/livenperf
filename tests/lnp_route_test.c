@@ -35,6 +35,15 @@ int main(void)
     CHECK(lnp_route_out(&r, note, 0, &to) == LNP_RT_ALL);
     /* a short or foreign SysEx is not ours */
     CHECK(lnp_route_out(&r, set, 4, &to) == LNP_RT_ALL);
+    /* (2.0.1, QA VBF-LNX-3) a HELLO the firmware refuses (a unit's, model 0; truncated) does not take the route */
+    {
+        static const uint8_t h0[] = { 0xF0, 0x7D, 0x4C, 0x50, 0x07, 0x01, 0x00, 0xF7 };
+        static const uint8_t hs[] = { 0xF0, 0x7D, 0x4C, 0x50, 0x07, 0xF7 }, h7[] = { 0xF0, 0x7D, 0x4C, 0x50, 0x07, 0x01, 0xF7 };
+        lnp_route_in(&r, h0, sizeof h0, 28, 0, 1000);
+        lnp_route_in(&r, hs, sizeof hs, 28, 0, 1000);
+        lnp_route_in(&r, h7, sizeof h7, 28, 0, 1000);
+        CHECK(lnp_route_out(&r, pads, sizeof pads, &to) == LNP_RT_ONE && to.c == 20 && to.p == 0);
+    }
     /* the controller moves to another port (unplugged, back on 28:0) */
     lnp_route_in(&r, hello, sizeof hello, 28, 0, 1000);
     CHECK(lnp_route_out(&r, pads, sizeof pads, &to) == LNP_RT_ONE && to.c == 28);

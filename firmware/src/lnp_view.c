@@ -37,6 +37,13 @@ UI_SMALL static void lnp_view_col(uint32_t c, const char *lb, const char *val, c
         int16_t *vp;
         const param_desc_t *d = ui.home ? home_param(c, &vp) : page_desc(cur_page(), c, &vp);
         uint8_t bp = (uint8_t)(d && d->label == lb && d->min < 0 && d->max > 0);
+        if (!ui.home && on_drum_page()) {               /* (2.0.1, QA VBF-SCR-13: the drums' pages, lnp_ui.c drum_std_cols:
+                                                         * KIT's PAN and SOUND's TUNE centred; a column that picks, GRID's
+                                                         * SOUND and STEP, KIT's KIT, SOUND's SOUND, no gauge, as STAGE's PUNCH) */
+            bp = (uint8_t)((drum_page == 1u && c == 3u) || (drum_page == 2u && c == 1u));
+            if (drum_page ? c == 0u : c < 2u)
+                ratio = -1;
+        }
         if (v->bipolar != bp)
             v->bipolar = bp, ch = 1;
     }
