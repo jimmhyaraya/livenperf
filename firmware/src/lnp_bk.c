@@ -23,7 +23,8 @@ _Static_assert(LNP_BK_UB0 + UP_NBANK == (BOARD_SMK37 ? 69u : 65u), "the user pre
                                                           * and the drums' (VEL2_MK, n, CURVE MIN MAX x n, a sum: 3n + 3 B) */
 #define LNP_BK_IDS 40, 41, 42, LNP_BK_FAV, LNP_BK_PATS LNP_BK_UBS, LNP_BK_NAMES, LNP_BK_VELO   /* (which its backup leaves
                                                           * out: QA RB-1) */
-#define LNP_PROTO 1u                                     /* INFO's LIVEnPERF bytes: this contract's version, */
+#define LNP_PROTO 2u                                     /* INFO's LIVEnPERF bytes: this contract's version (2.0: 2, the songs v5:
+                                                          * an older editor refuses the unit, never re-encodes a v5 bank), */
 #define LNP_SETVER 3u                                    /* the song's (LNP_VER), the setlist object's (with ext[]) */
 static void ed_b(uint32_t v);                            /* (editor.c, after this file) */
 
@@ -45,6 +46,42 @@ UI_SMALL static int lnp_bk_txt(const char *s, uint32_t n)   /* ASCII 32..126, th
 /* (1.4.1) a bank of songs as stored (lnp_song4.h): each empty or whole, its references in range. Values out of range
  * are clamped where they are used (lnp_sound_put). (2.0) A USER reference in any board's range: from a unit with more
  * USER slots (the SMK's 714 on an FM-1's 546), one past this unit's plays as a USER sound gone */
+/* (2.0) a v5 record (lnp_song5.h): the Auditor's I2. A layer both ways, between two sounds; an arp slot on a sound on
+ * MODE PAT, a place once; a factory engine unknown here: lnp_bk_gone_songs made it PHYS's INIT before */
+UI_SMALL static int lnp_bk_ok5(const lnp_c5song_t *s)
+{
+    uint32_t i, j, seen = 0;
+    if (s->used != LNP_USED || s->np != P_COUNT || !lnp_bk_txt(s->name, sizeof s->name))
+        return 0;
+    for (i = 0; i < LNP_SNDS; i++) {
+        const lnp_pl5_t *p = &s->pl[i];
+        uint32_t r = (uint32_t)p->rlo | (uint32_t)p->rhi << 8, kd = p->f & LNP_F5_KIND, m = p->layer;
+        if ((p->f & ~(LNP_F5_KIND | LNP_F5_PAT | LNP_F5_MUTE)) || kd > 1u)
+            return 0;
+        if (!kd) {
+            if (m)
+                return 0;
+            continue;
+        }
+        if ((r & LNP_R5_USER) ? !(r & 0x7FFFu) || (r & 0x7FFFu) > UP_SLOTS_ANY : ((r >> 8) & 0x7Fu) >= NENGINES)
+            return 0;
+        if ((p->level > 127u && p->level != LNP_LV_OWN) || (p->pan != LNP_PAN_OWN && (p->pan < -64 || p->pan > 63)) ||
+            p->pat > LNP_NPAT)
+            return 0;
+        if (m && (m > LNP_SNDS || m == i + 1u || (s->pl[m - 1u].f & LNP_F5_KIND) != 1u || s->pl[m - 1u].layer != i + 1u))
+            return 0;
+    }
+    for (j = 0; j < LNP_NARP5; j++) {
+        uint32_t pn = s->arp[j][0];
+        if (!pn)
+            continue;
+        if (pn > LNP_SNDS || ((seen >> pn) & 1u) || (s->pl[pn - 1u].f & LNP_F5_KIND) != 1u ||
+            (int8_t)s->arp[j][1] != LNP_AM_PAT)
+            return 0;
+        seen |= 1u << pn;
+    }
+    return 1;
+}
 UI_SMALL static int lnp_bk_bank_ok(const lnp_csong_t *s, uint32_t n)
 {
     uint32_t k, i;
@@ -53,6 +90,11 @@ UI_SMALL static int lnp_bk_bank_ok(const lnp_csong_t *s, uint32_t n)
     for (k = 0; k < LNP_PER_BANK; k++, s++) {
         if (!s->used)
             continue;                                    /* (an empty slot) */
+        if (s->ver == LNP_VER5) {                        /* (2.0: v4 or v5, by record; the Auditor's I3) */
+            if (!lnp_bk_ok5((const lnp_c5song_t *)s))
+                return 0;
+            continue;
+        }
         if (s->used != LNP_USED || s->ver != LNP_VER || s->np != P_COUNT || !lnp_bk_txt(s->name, sizeof s->name) ||
             (s->drum != 0xFFu && (s->drum >= LNP_SND || (s->plc[s->drum].kind & LNP_PL_KIND) != LNP_SND_DRUM)))
             return 0;
@@ -232,11 +274,21 @@ UI_SMALL static void lnp_bk_gone_songs(lnp_csong_t *s, uint32_t n)
 {
     uint32_t k, i;
     for (k = 0; n == LNP_BANK_LEN && k < LNP_PER_BANK; k++, s++)
-        for (i = 0; s->used == LNP_USED && i < LNP_SNDS; i++)
+        for (i = 0; s->used == LNP_USED && i < LNP_SNDS; i++) {
+            if (s->ver == LNP_VER5) {                    /* (2.0) a factory reference's engine: bits 8-14 */
+                lnp_pl5_t *p = &((lnp_c5song_t *)s)->pl[i];
+                uint8_t e = (uint8_t)(p->rhi & 0x7Fu);
+                if ((p->f & LNP_F5_KIND) == 1u && !(p->rhi & 0x80u) && e >= NENGINES) {
+                    lnp_bk_gone_eng(&e);
+                    p->rhi = e, p->rlo = (uint8_t)eng_init_pi(ENGI_PHYS);
+                }
+                continue;
+            }
             if ((s->plc[i].kind & LNP_PL_KIND) == LNP_SND_PART && s->plc[i].engine >= NENGINES) {
                 lnp_bk_gone_eng(&s->plc[i].engine);
                 s->plc[i].preset = (uint8_t)eng_init_pi(ENGI_PHYS);
             }
+        }
 }
 UI_SMALL static void lnp_bk_gone_user(up_bank_t *ub, uint32_t n)
 {
@@ -330,7 +382,7 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
             if (trk[t].user && (trk[t].user - 1u) / UP_PER_BANK == b && !up_used(trk[t].user - 1u))
                 trk[t].user = 0;
         if (lnp_cur != LNP_NONE && lnp_song(lnp_cur))    /* (1.1, W-5) the loaded song plays a sound of this bank: */
-            for (k = 0; k < LNP_SND; k++) {              /* loaded again, the sound as it is now (the editor may send */
+            for (k = 0; k <= LNP_PL_DRUM; k++) {         /* loaded again, the sound as it is now (the editor may send */
                 uint32_t u = lnp_su(&lnp_song(lnp_cur)->snd[k]);   /* the song first, then the USER sound it plays) */
                 if (u && u <= UP_SLOTS && (u - 1u) / UP_PER_BANK == b) {
                     lnp_bk_reload();
@@ -389,7 +441,8 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
 UI_SMALL static void lnp_on_ed_info(void)
 {
     ed_b(LNP_PROTO);
-    ed_b(lnp_bank_xip[0] && lnp_bank_xip[1] ? LNP_VER : LNP_VER3);   /* (1.4.1: 4 once both banks are 1.4.1's) */
+    ed_b(lnp_bank_xip[0] && lnp_bank_xip[1] ? LNP_VER5 : LNP_VER3);   /* (1.4.1: 4 once both banks are 1.4.1's; 2.0:
+                                                         * 5, the banks holding v4 and v5 records, by record) */
     ed_b(LNP_SETVER);
 #if defined(LNP_BOARD_ID)                               /* (2.0-A) a port's own: 2 the VIBE (targets/vibe) */
     ed_b(LNP_BOARD_ID);

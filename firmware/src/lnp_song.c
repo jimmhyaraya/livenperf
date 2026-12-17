@@ -62,8 +62,26 @@ typedef struct {
     uint8_t plen[LNP_SND];
     lnp_ref_t ref[LNP_NREF];                     /* (0.7) sounds 8..16: a factory or user sound as it is, by reference */
     uint8_t rsv2[2];
+} lnp_song3_t;
+_Static_assert(sizeof(lnp_song3_t) == 784u, "1.4's song record: 784 B (1,280 B before)");
+/* (2.0, Jim 2026-12-17: the song's sounds, no T1 / T2 / T3) the working record: 16 equal places, each a sound by
+ * reference with the song's own mix (level, pan, mute), PAT arp, bank pattern and LAYER partner, and the song's own
+ * drums apart, in snd[LNP_PL_DRUM] (kind LNP_SND_DRUM). Stored as v5 (lnp_song5.h); a v4 record read as 1.4.x plays it */
+#define LNP_VER5 5u
+#define LNP_PL_DRUM LNP_SNDS                     /* the drums' slot in snd[] (not a place of the list) */
+typedef struct {
+    uint8_t used, ver, np, root;                 /* LNP_USED, LNP_VER5, P_COUNT, key 0..11 */
+    uint8_t scale, sig, rsv0[2];                 /* P_SCALE, the time signature (LNP_SIG); rsv0: lnp_entm */
+    int16_t bpm, swing;                          /* G_BPM, G_SWING */
+    char name[12];                               /* ASCII 32..126, 0-padded */
+    uint8_t pref[LNP_SNDS];                      /* each place's bank pattern, 1 + its slot (0 none) */
+    uint8_t layer[LNP_SNDS];                     /* each place's LAYER partner, 1 + its place (0 none; mutual) */
+    uint8_t from4, rsv1[3];                      /* 1: read from a v4 record (its links not made layers yet) */
+    lnp_snd_t snd[LNP_SNDS + 1u];                /* places 0..15 (LNP_SND_EMPTY / PART), the drums (LNP_PL_DRUM) */
 } lnp_song_t;
-_Static_assert(sizeof(lnp_song_t) == 784u, "a song's record: 784 B (1.4; 1,280 B before)");
+_Static_assert(__builtin_offsetof(lnp_song_t, pref) == 24u && __builtin_offsetof(lnp_song3_t, pref) == 24u,
+               "the songs' header: 24 B, as stored");
+
 /* a song's value i (1.4) */
 #define LNP_SP(d, i) ((i) == P_AT ? (int32_t)(int16_t)(uint16_t)((uint32_t)(d)->athi << 8 | (uint8_t)(d)->p[P_AT]) \
                                   : (int32_t)(d)->p[i])
@@ -106,7 +124,7 @@ typedef struct {
     uint8_t rsv2[1];
 } lnp_song2_t;
 _Static_assert(sizeof(lnp_song2_t) == 1280u && __builtin_offsetof(lnp_song2_t, snd) == 32u &&
-               __builtin_offsetof(lnp_song_t, snd) == 32u, "the songs of 1.0..1.3: their header as today's");
+               __builtin_offsetof(lnp_song3_t, snd) == 32u, "the songs of 1.0..1.3: their header as 1.4's");
 /* (LIVEnPERF 1.4, Jim 2026-12-13: past 255 USER sounds) a sound's user slot + 1, 0 none. 1.0's byte, user, stays 1..255
  * (0 none); past it the rest in preset, which a user sound has not (0 before): slot + 1 = user + 255 preset. A reference's
  * slot: a, its high byte b (0 before) */
@@ -122,7 +140,7 @@ UI_SMALL static void lnp_su_set(lnp_snd_t *d, uint32_t u)
 _Static_assert(UP_SLOTS < 255u * 255u, "a song's sound: its user slot + 1");
 #include "lnp_song4.h"                           /* (1.4.1) a song as stored: lnp_csong_t, lnp_c_pack, lnp_c_unpack */
 #define LNP_BANK_LEN ((uint32_t)sizeof(lnp_csong_t) * LNP_PER_BANK)   /* 3,836 B */
-#define LNP_BANK3_LEN ((uint32_t)sizeof(lnp_song_t) * LNP_PER_BANK3)  /* 1.4's: 3,136 B */
+#define LNP_BANK3_LEN ((uint32_t)sizeof(lnp_song3_t) * LNP_PER_BANK3)  /* 1.4's: 3,136 B */
 typedef struct {
     uint32_t magic;
     uint8_t n, rsv[3];
@@ -329,7 +347,9 @@ static uint32_t lnp_setobj_len;                  /* its length: sizeof, or LNP_S
 static lnp_scn_t lnp_scn[LNP_SCN];               /* the loaded song's scenes (or the defaults: no song) */
 static uint8_t lnp_scene;                        /* the scene playing */
 static uint8_t lnp_tsnd[3] = {0, 1, 2};          /* the song's sound each part track holds, LNP_NONE: silent / none */
-static uint8_t lnp_drum_snd = 3;                 /* the song's sound the drum track holds */
+#define lnp_drum_snd LNP_PL_DRUM                 /* (2.0) the song's drums: its own, not a place (snd[LNP_PL_DRUM]) */
+static uint8_t lnp_drmute;                       /* (2.0) the loaded song's drums muted (rehearsal; saved with it), apart
+                                                 * from PART 1's drums OFF; SHOW mutes TDRUM alone (lnp_play.c) */
 /* a scene's arpeggiator / FX on a track over its sound: the track's own values kept (lnp_keep) and put back when a
  * scene without it comes, or written into the sound when it is saved (lnp_snd_from). Bit t + 3k: k 0 P_AMODE, 1 P_DLY,
  * 2 P_REV */
@@ -394,13 +414,13 @@ UI_SMALL static void lnp_bank_find(uint32_t b)
  * written would be made again at the next power-on, from banks the user presets may have taken since). In order: bank
  * b's songs (4b..4b + 3) come from the old banks 4b / 3.. only, b or after it, not converted yet; a power-off in the
  * middle, the next power-on goes on. OBJ_SONG0 + 7, + 8 are the user presets' banks 6, 7 afterwards (storage.c) */
-UI_SMALL static void lnp_song_pack(lnp_song_t *d, const lnp_song2_t *s)
+UI_SMALL static void lnp_song_pack(lnp_song3_t *d, const lnp_song2_t *s)
 {
     uint32_t n, i, nc = s->np - 8u;
     memset(d, 0, sizeof *d);
     if (s->used != LNP_USED || (s->ver != 1u && s->ver != 2u) || s->np < 8u || s->np > UP_PMAX || !s->name[0])
         return;
-    memcpy(d, s, __builtin_offsetof(lnp_song_t, snd));  /* (the header, as it was) */
+    memcpy(d, s, __builtin_offsetof(lnp_song3_t, snd));  /* (the header, as it was) */
     d->ver = LNP_VER3, d->np = P_COUNT;
     for (n = 0; n < LNP_SND; n++) {                     /* (by count, as lnp_song_np did: before 0.6, P_AT its default) */
         const lnp_snd2_t *o = &s->snd[n];
@@ -433,7 +453,7 @@ UI_SMALL static void lnp_song_conv(void)
 {
     uint32_t b, j, k, len;
     const void *p;
-    lnp_song_t *bk;
+    lnp_song3_t *bk;
     if (!flash_ok)
         return;
     for (b = 0; b < LNP_BANKS && !(st_xip(OBJ_SONG0 + b, &len) && len == LNP_BANK_LEN); b++)
@@ -446,7 +466,7 @@ UI_SMALL static void lnp_song_conv(void)
         p = st_xip(OBJ_SONG0 + b, &len);
         if (p && len == LNP_BANK3_LEN)
             continue;
-        bk = (lnp_song_t *)lnp_stage_buf();
+        bk = (lnp_song3_t *)lnp_stage_buf();
         for (j = 0; j < LNP_PER_BANK3; j++) {
             const void *o;
             k = b * LNP_PER_BANK3 + j;
@@ -481,7 +501,7 @@ UI_SMALL static void lnp_song_conv4(void)
             k = b * LNP_PER_BANK + j;
             o = k < LNP_SONGS ? st_xip(OBJ_SONG0 + k / LNP_PER_BANK3, &len) : 0;
             if (o && len == LNP_BANK3_LEN)
-                lnp_c_pack(&bk[j], (const lnp_song_t *)o + k % LNP_PER_BANK3, LNP_NONE);
+                lnp_c_pack(&bk[j], (const lnp_song3_t *)o + k % LNP_PER_BANK3, LNP_NONE);
             else
                 memset(&bk[j], 0, sizeof bk[j]);
         }
@@ -509,13 +529,14 @@ UI_SMALL static const lnp_patrec_t *lnp_patrec(uint32_t slot)   /* slot's patter
     const lnp_patrec_t *r = lnp_pbank_xip && slot < LNP_NPAT ? &lnp_pbank_xip->p[slot] : 0;
     return r && r->used == LNP_PAT_USED && r->len && r->len <= ARP_PATN ? r : 0;
 }
+#include "lnp_song5.h"                           /* (2.0) a song as stored, v5: lnp_c5song_t, lnp_cx_w, lnp_w_c5 */
 static lnp_song_t lnp_song_none;                   /* (zeros, in RAM: a const one took 1,280 B of the app's flash) */
 UI_SMALL static const lnp_csong_t *lnp_csong(uint32_t k)   /* song k as stored, 0: none */
 {
     const lnp_csong_t *bk = k < LNP_SONGS ? lnp_bank_xip[k / LNP_PER_BANK] : 0;
     return bk ? &bk[k % LNP_PER_BANK] : 0;
 }
-/* (1.4.1) song k as the working record (lnp_song4.h lnp_c_unpack), the last LNP_SC ones kept: a pointer stays good
+/* (1.4.1) song k as the working record (2.0: lnp_song5.h lnp_cx_w, a v4 or v5 record), the last LNP_SC ones kept: a pointer stays good
  * while fewer than LNP_SC other songs are asked for; a save (lnp_bank_find) unpacks them again */
 #define LNP_SC 4u
 static lnp_song_t lnp_sc[LNP_SC];
@@ -535,14 +556,15 @@ UI_SMALL static const lnp_song_t *lnp_song(uint32_t k)
         if (lnp_sck[o] && (!lnp_sck[i] || (uint8_t)(lnp_sct - lnp_scu[i]) > (uint8_t)(lnp_sct - lnp_scu[o])))
             o = i;                                       /* (an empty one, else the one used longest ago) */
     }
-    lnp_c_unpack(&lnp_sc[o], c);
+    lnp_cx_w(&lnp_sc[o], c);
     lnp_sck[o] = (uint8_t)(k + 1u), lnp_scu[o] = ++lnp_sct;
     return &lnp_sc[o];
 }
 UI_SMALL static int lnp_used(uint32_t k)
 {
     const lnp_csong_t *s = lnp_csong(k);
-    return s && s->used == LNP_USED && s->ver == LNP_VER && s->np == P_COUNT && s->name[0];   /* (older ones converted) */
+    return s && s->used == LNP_USED && (s->ver == LNP_VER || s->ver == LNP_VER5) && s->np == P_COUNT && s->name[0];
+                                                         /* (older ones converted; 2.0: v4 or v5, by record) */
 }
 /* (1.4.1) a save: song k's bank into the staging buffer, k as the working record (lnp_ws); lnp_wput packs it back */
 static lnp_song_t lnp_ws;
@@ -555,14 +577,14 @@ UI_SMALL static lnp_song_t *lnp_wget(uint32_t k)
         memcpy(lnp_wbk, bk, LNP_BANK_LEN);
     else
         memset(lnp_wbk, 0, LNP_BANK_LEN);
-    lnp_c_unpack(&lnp_ws, &lnp_wbk[k % LNP_PER_BANK]);
+    lnp_cx_w(&lnp_ws, &lnp_wbk[k % LNP_PER_BANK]);
     return &lnp_ws;
 }
-UI_SMALL static int lnp_wput(uint32_t k, uint32_t dsnd)  /* dsnd: the drum sound saved (lnp_c_pack). 0 ok, 2, 3 */
+UI_SMALL static int lnp_wput(uint32_t k)                 /* (2.0: written as v5, the bank's others as they are) 0 ok, 2, 3 */
 {
     uint32_t b = (k / LNP_PER_BANK) % LNP_BANKS;
     int rc = 3;
-    lnp_c_pack(&lnp_wbk[k % LNP_PER_BANK], &lnp_ws, dsnd);
+    lnp_w_c5((lnp_c5song_t *)&lnp_wbk[k % LNP_PER_BANK], &lnp_ws);
 #if FELUCCA_FLASH
     if (flash_ok)
         rc = lnp_st_save(OBJ_SONG0 + b, lnp_wbk, LNP_BANK_LEN) ? 2 : 0;
@@ -667,7 +689,7 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
         memset(s, 0, sizeof *s);
     }
     {
-        int rc = lnp_wput(k, lnp_drum_snd % LNP_SND);
+        int rc = lnp_wput(k);
         if (k == lnp_cur)
             lnp_load_crc = 0;                            /* (stored as it is now) */
         return rc;
@@ -888,7 +910,6 @@ UI_SMALL static void lnp_boot(void)
     lnp_scn_default(lnp_scn);
     lnp_scene = 0;
     lnp_tsnd[0] = 0, lnp_tsnd[1] = 1, lnp_tsnd[2] = 2;
-    lnp_drum_snd = 3;
     lnp_cur = lnp_cue = LNP_NONE;
     if ((lnp_set.rsv[0] & LNP_R0_SHOW) && lnp_set.n) {   /* switched off in Show: Show again, on the set's first song */
         lnp_show = 1;
