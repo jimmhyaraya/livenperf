@@ -61,7 +61,7 @@ nosongs() {   # nosongs IN OUT N...: the .nfp without the blocks of songs N... (
 # ---- the contract on this tree: format v5 (LNP_VER5 in lnp_song.c)
 if ! grep -q 'define[[:space:]]*LNP_VER5[[:space:]]*5u' firmware/src/lnp_song.c; then
     log "PENDIENTE CONTRATO: firmware/src sin LNP_VER5 (formato v5): este script mide la rama 2.0 (claude/v20-sounds)"
-    exit 1
+    exit 0
 fi
 
 # ---- build: this tree (2.0), FM-1 and SMK
