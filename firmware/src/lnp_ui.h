@@ -231,6 +231,7 @@ static void lnp_play_sync(void);
 static int lnp_on_edit_param(const page_t *pg, uint32_t slot, int32_t steps);
 static int lnp_on_layer_tap(uint32_t layer);
 static void lnp_on_drum_open(void);
+static void lnp_on_touch(uint32_t pressed, uint32_t notes);
 static int lnp_on_ui_input(uint32_t pressed, uint32_t home);
 static int lnp_on_menu_home(uint32_t home);
 static uint32_t lnp_on_rec_tap(uint32_t pressed);
