@@ -1,0 +1,31 @@
+# QA SMK-37 LIVEnPERF 2.0: failures found on base origin/livenperf 108f41a (17-dic-2026) and expected while Core has not
+# taken T1/T2/T3 off the screen (fase1-dependencias A4-A8, B). run_smk_v20.sh exits 0 when only these appear.
+# When Core takes one off, run_smk_v20.sh (full run) says "no longer fails" / "gone": take it out here, it is then
+# required. Two levels: the IDs (one per kind of text), and each text itself (T123|<ID>|<text>): a NEW text naming
+# T1-T3 fails even under a known ID.
+SMK20-TX-2      # GLO help / GLO pages: MIDI TRACKS rows T1 T2 T3 (lnp_rmt.c:384), "T1 = PLAY CH..." (lnp_rmt.c lnp_glo_help GR_LTCH)
+SMK20-TX-4      # K5-K8 columns: MIDI TRACKS "T1 1" .. (lnp_rmt.c)
+SMK20-TX-5      # STAGE: the SOUNDS pad's message "SELECT T1, T2 OR T3" (lnp_pads.c:319)
+SMK20-TX-6      # pages: the footer badge T1/T2/T3 (lnp_ui.c:282), "SELECT T1, T2 OR T3" on the drums (ui_draw.c:797 / lnp_pages.c:2746)
+SMK20-TX-7      # faders' names: LNP_FTN "T1".."T3" (lnp_pads.c:556), GLO > FADERS TRACK T1..T3
+SMK20-TX-8      # messages: "SELECT T1, T2 OR T3" (lnp_pads.c:319 lnp_smk_sound)
+T123|SMK20-TX-2|T1
+T123|SMK20-TX-2|T1 = PLAY CH: NO OWN INPUT
+T123|SMK20-TX-2|T2
+T123|SMK20-TX-2|T2 = CTRL CH: NO OWN INPUT
+T123|SMK20-TX-2|T3
+T123|SMK20-TX-4|T1 1
+T123|SMK20-TX-4|T2 2
+T123|SMK20-TX-4|T3 3
+T123|SMK20-TX-5|SELECT T1, T2 OR T3
+T123|SMK20-TX-6|SELECT T1, T2 OR T3
+T123|SMK20-TX-6|T1
+T123|SMK20-TX-6|T2
+T123|SMK20-TX-6|T3
+T123|SMK20-TX-7|T1
+T123|SMK20-TX-7|T2
+T123|SMK20-TX-7|T3
+T123|SMK20-TX-7|TRACK T1
+T123|SMK20-TX-7|TRACK T2
+T123|SMK20-TX-7|TRACK T3
+T123|SMK20-TX-8|SELECT T1, T2 OR T3
