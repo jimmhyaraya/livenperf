@@ -2838,7 +2838,7 @@ UI_SMALL static int lnp_pon_box(void)                    /* the rows, over the p
     uint32_t r, n = lnp_pon_rows(), h, f;
     const char *ask;
     lnp_up_name(nm);
-    ask = lnp_bw(lnp_pon_cf ? "SAVE AGAIN: REPLACE" : lnp_pon_row >= LNP_PON_NPL ? "SAVE: SEND TO  HOME: BACK"
+    ask = lnp_bw(lnp_pon_row >= LNP_PON_NPL ? "SAVE: SEND TO  HOME: BACK"
                  : lnp_pon_row == lnp_pon_same() ? "ALREADY HERE   HOME: BACK"
                  : lnp_pon_taken(lnp_pon_row) ? "SAVE: REPLACE  HOME: BACK" : "SAVE: PUT ON   HOME: BACK");
     str_cpy(hd, "PUT ", sizeof hd);
@@ -2885,9 +2885,12 @@ UI_SMALL static void lnp_pon_save(void)
         ui_message("ALREADY HERE");
         return;
     }
-    if (lnp_pon_taken(r) && !lnp_pon_cf) {
-        lnp_pon_cf = 1, ui.force = 1;
-        return;
+    if (lnp_pon_taken(r)) {                              /* (2.0, QA VB-40: a question armed, as the others: "AGAIN:
+                                                          * REPLACE 3" in the bar, a knob turned or HOME is a no) */
+        str_cpy(b, "REPLACE ", sizeof b);
+        str_cpy(b + 8, lnp_pon_tag(r), sizeof b - 8u);
+        if (!lnp_armed(0xD6u, b))
+            return;
     }
     if (t >= NPART || lnp_put_snd_to(lnp_cur, r, t, UP_SLOTS) != 0) {
         ui_message("STORE FAILED");

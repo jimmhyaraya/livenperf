@@ -212,6 +212,8 @@ static void lnp_sound_step(int32_t d);
 static uint32_t lnp_place_trk(uint32_t place);
 static int lnp_place_ringing(uint32_t place);
 static int lnp_trk_rings(uint32_t t);
+static int lnp_on_tracks_draw(void);                /* (2.0) MIX: a row per sound + DRUMS (lnp_play.c) */
+static int lnp_mix_knob(uint32_t slot, int32_t steps);
 static uint32_t lnp_place_layer(uint32_t place);
 static void lnp_ring_stop(void);
 static int lnp_drums_muted(void);

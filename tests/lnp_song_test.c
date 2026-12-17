@@ -1272,13 +1272,28 @@ int main(void)
                 press(B_SAVE);
                 CHECK(strcmp(ui.msg, "SELECT T1, T2 OR T3") == 0, "a synth sound, the drums selected: said (%s)", ui.msg);
             }
-            song.sel = 1;                                /* TRACKS KNOB 1: the scene's sound on the track */
-            open_page(GR_TRK);
-            o = lnp_scn[lnp_scene].snd[1];
-            encs[panel.enc[EN_K1]] += 2;
-            frames(3);
-            CHECK(lnp_scn[lnp_scene].snd[1] != o && lnp_tsnd[1] == lnp_scn[lnp_scene].snd[1],
-                  "TRACKS, KNOB 1: the scene's sound on track 2 (%u, was %u)", lnp_scn[lnp_scene].snd[1], o);
+            if (lnp_nsounds() >= 2u) {                   /* (2.0, UX) MIX: a row per sound + DRUMS; KNOB 1 the row */
+                int16_t dl;
+                lnp_play_place(lnp_place_of(0));
+                open_page(GR_TRK);
+                encs[panel.enc[EN_K1]] += 2;
+                frames(3);
+                CHECK(lnp_list_pos(lnp_place) == 1u && lnp_tsnd[song.sel] == lnp_place && !lnp_mix_dr,
+                      "MIX, KNOB 1: the song's next sound, chosen and on the keys (%u)", lnp_list_pos(lnp_place));
+                for (o = 0; o < LNP_SNDS; o++)
+                    lnp_mix_knob(0, 1);
+                CHECK(lnp_mix_dr && lnp_list_pos(lnp_place) + 1u == lnp_nsounds() && song.sel < NPART,
+                      "MIX, KNOB 1 past the last sound: DRUMS, the keys keep the sound (%u)", lnp_list_pos(lnp_place));
+                dl = song.g[G_DRLVL];
+                tracks_edit(1, -3);
+                CHECK(song.g[G_DRLVL] < dl && trk[song.sel].p[P_LEVEL] != song.g[G_DRLVL] - 1000,
+                      "MIX on DRUMS, KNOB 2: the drums' level (%d, was %d)", song.g[G_DRLVL], dl);
+                song.g[G_DRLVL] = dl;
+                lnp_mix_knob(0, -1);
+                CHECK(!lnp_mix_dr && lnp_list_pos(lnp_place) + 1u == lnp_nsounds(), "MIX, KNOB 1 back: the last sound");
+                lnp_play_place(lnp_place_of(1));
+                CHECK(!lnp_mix_dr, "a sound chosen elsewhere: MIX's cursor on it");
+            }
             open_page(GR_LSCN);                          /* SCENES KNOB 4: track 3 selected, heard */
             lnp_scn_sel = lnp_scene;
             scn_knob(GR_LSCN, 3, 1);

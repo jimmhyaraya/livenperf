@@ -123,6 +123,11 @@ static void lnp_urn_cols(void) {}
 static int lnp_foot_name(uint32_t t, char *b) { (void)t; (void)b; return 0; }
 static uint16_t lnp_trk_label(uint32_t i, char *b, char *e) { (void)i; (void)b; (void)e; return 0; }
 static void lnp_trk_snd(int32_t d) { (void)d; }
+static uint32_t lnp_nsounds(void) { return 0; }            /* (2.0: lnp_play.c; lnp_song_test runs the real ones) */
+static void lnp_sound_step(int32_t d) { (void)d; }
+static void lnp_tempo_step(int32_t d) { (void)d; }
+static int lnp_on_tracks_draw(void) { return 0; }
+static int lnp_mix_knob(uint32_t slot, int32_t steps) { (void)slot; (void)steps; return 0; }
 static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used, uint32_t *pressed) { (void)l; (void)d; (void)dt; (void)used; (void)pressed; }
 static void lnp_lib_col(void) {}                        /* (0.7: SEND TO's TO, its box) */
 static void lnp_ldst_knob(int32_t s) { (void)s; }

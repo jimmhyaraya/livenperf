@@ -175,10 +175,13 @@ int main(void)
         int16_t sv;
         CHECK(lnp_cur != LNP_NONE, "QF-05: a song loaded (%u)", lnp_cur);
         song.sel = 0;
+        lnp_scene_apply(lnp_scene, 0);                   /* (2.0: the song as saved first: the fader's moves above were
+                                                          * rehearsal's edits, gone with Show; a sound's own level the
+                                                          * default now, not the one the player had) */
         lnp_show_enter();
         frames(2);
-        sv = trk[0].p[P_LEVEL] = 90;
-        lnp_fader_in(0, 90);
+        sv = trk[0].p[P_LEVEL];
+        lnp_fader_in(0, (uint32_t)sv);
         lnp_fader_in(0, 40);
         CHECK(trk[0].p[P_LEVEL] == 40, "QF-05: in SHOW, fader A1 moves T1's LEVEL (%d)", trk[0].p[P_LEVEL]);
         lnp_show_exit();

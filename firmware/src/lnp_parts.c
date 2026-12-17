@@ -745,6 +745,10 @@ UI_SMALL static int lnp_sound_put(track_t *t, uint32_t np, const lnp_snd_t *d, i
             if ((lnp_song_prm(i) || lnp_song_arp(i, d)) && i < np - 8u &&
                 !(i == P_LEVEL && LNP_SP(d, i) == LNP_LV5_OWN) && !(i == P_PAN && LNP_SP(d, i) == LNP_PAN_OWN))
                 t->p[i] = (int16_t)clamp(LNP_SP(d, i), TP[i].min, TP[i].max);   /* (2.0: a level / pan the sound's own) */
+        if (LNP_SP(d, P_LEVEL) == LNP_LV5_OWN)          /* (2.0: the sound's own level and pan, the defaults: a player */
+            t->p[P_LEVEL] = LNP_LV_DEF;                 /* reused never keeps the sound before's, as MIX shows them) */
+        if (LNP_SP(d, P_PAN) == LNP_PAN_OWN)
+            t->p[P_PAN] = 0;
         fm1_irq_on();
         return 1;
     }
