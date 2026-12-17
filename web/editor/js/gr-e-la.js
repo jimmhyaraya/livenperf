@@ -152,7 +152,7 @@ function structure(e0, m) {
 const DEF = [2, 100, 127, 0, 0, 0, 100, 0];
 const ex = (name, e, a, fenv) => ({ name, e, p: { [P.ATK]: a[0], [P.DEC]: a[1], [P.SUS]: a[2], [P.REL]: a[3], ...(fenv ? { [P.ED_FLT]: fenv } : {}) } });
 export default {
-  pages: ["ATTACK", "SUSTAIN"],
+  pages: ["SOURCE", "SUSTAIN"],
   defaults: DEF,
   examples: [
     ex("DREAM BELL", [2, 110, 127, 0, 40, 60, 70, 10], [0, 90, 110, 80], 10),

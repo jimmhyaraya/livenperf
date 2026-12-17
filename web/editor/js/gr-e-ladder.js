@@ -151,7 +151,7 @@ function out(e, m, ctx) {
 }
 
 export default {
-  pages: ["OSC", "FLT"],
+  pages: ["OSC", "MIX+FLT"],
   defaults: [0, 0, 8, 100, 0, 70, 30, 20],
   // (eng_ladder.c LADDER_PRESETS: the 8 values, ENV > FLT, and TRN where it has one)
   examples: [
