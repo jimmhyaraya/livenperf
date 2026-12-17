@@ -1008,7 +1008,7 @@ function drumsCard5(s) {
     h("p", { class: "note" }, T("v5DrumsNote")),
     h("div", { class: "grid" },
       f(T("v5Kit"), names ? sel(names.map((n, i) => [i, n || `${T("v5Kit")} ${i + 1}`]), v.dkit, (x) => { ch5(s, () => { v.dkit = x; }); render(); })
-        : h("input", { type: "number", min: 1, max: 46, value: Math.min(46, v.dkit + 1), oninput: (e) => ch5(s, () => { v.dkit = Math.max(0, Math.min(45, Math.round(+e.target.value || 1) - 1)); }) })),
+        : h("input", { type: "number", min: 1, max: 46, value: Math.min(46, v.dkit + 1), oninput: (e) => ch5(s, () => { v.dkit = Math.max(0, Math.min(45, Math.round(+e.target.value || 1) - 1)); }), onchange: (e) => { e.target.value = Math.min(46, v.dkit + 1); } })),
       f(T("v5Level"), val(0, 0, 127, 104)),
       f(T("v5Pan"), pan),
       h("label", { class: "f row" }, h("input", { type: "checkbox", checked: !!v.dp[40], onchange: (e) => ch5(s, () => { v.dp[40] = e.target.checked ? 1 : 0; }) }), h("span", {}, T("v5Mute"))),

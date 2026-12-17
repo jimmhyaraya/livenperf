@@ -38,7 +38,7 @@ export const GROUPS = [
   { key: "gSongs", ids: [51, ...SONGS, LNP.OBJ_SETLIST], on: true },   // (51 before the songs whose pref[] names its patterns)
   { key: "gSounds", ids: [6, 7, ...Array.from({ length: UP2.MAXB }, (_, b) => UP2.OBJ0 + b), 8, 9, 50], on: true },   // (50: the LIBRARY favourites, after the presets they name)
   { key: "gSamples", ids: [32, 33, 34], on: true },
-  { key: "gGlobal", ids: [11, 10, 1, 96], on: false },   // (96: 1.4.1 NAMES, SONGS / BANKS)        // (the panel's calibration is this FM-1's: off by default)
+  { key: "gGlobal", ids: [11, 10, 1, 96, 97], on: false },   // (97: 2.0 VELO curves; 96: 1.4.1 NAMES, SONGS / BANKS)        // (the panel's calibration is this FM-1's: off by default)
 ];
 // (Jim 2026-12-10, for 1.0: SLOOP's projects A-D, objects 2-5, are neither backed up nor restored: 1.0 drops them and
 // may give their flash to more USER sounds. An older backup that has them still opens; 2-5 are left out, never written)
@@ -67,7 +67,8 @@ export async function capture(rq, info, progress = () => {}) {
 
 // a file -> Map id -> bytes (every object checked against its length and CRC; ids this editor does not know: left out)
 export function objectsOf(f) {
-  if (!f || f.format !== FORMAT || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
+  // (2.0: a VIBE backup holding 2.0 songs says "livenperf-backup-v5", so a VIBE 0.2 refuses all of it)
+  if (!f || (f.format !== FORMAT && f.format !== FORMAT + "-v5") || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
   const m = new Map();
   for (const o of f.objects) {
     if (!IDS.includes(o.id)) continue;
