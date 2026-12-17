@@ -84,7 +84,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await Q.shot(page, "inst-escribiendo-en.png");
     await page.click("#lang");
     const st = await text(page, "#status"), busy = await text(page, "#busy"), go = await text(page, "#go");
-    ok(/^Escribiendo… \d+%/.test(st) && /^Escribiendo el firmware/.test(busy) && /^Instalar LIVEnPERF 1\.4\.2 en el SMK-37 Pro/.test(go) && await page.isDisabled("#go"), `writing, language -> ES: status '${st}', banner and button in ES, Install still off`);
+    ok(/^Escribiendo… \d+%/.test(st) && /^Escribiendo el firmware/.test(busy) && go.startsWith(`Instalar LIVEnPERF ${base.version} en el SMK-37 Pro`) && await page.isDisabled("#go"), `writing, language -> ES: status '${st}', banner and button in ES, Install still off`);
     await Q.shot(page, "inst-escribiendo-es.png");
     const guard = await page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
     ok(guard, "writing: leaving the page is held back (beforeunload)");
@@ -182,13 +182,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       ok((await text(page, "h1")) === "Instalar LIVEnPERF" && (await page.getAttribute("html", "lang")) === "es", "?lang=es: Spanish, <html lang=es>");
       await connect(page); await page.check("input[value=pro]");
       const w = await text(page, "#warnT"), href = await page.getAttribute("#warnLink", "href"), go = await text(page, "#go");
-      ok(/apaga y enciende el teclado/.test(w) && /XIAO/.test(w) && /1\.4\.1 guarda las canciones/.test(w) && href === "../manual/es/#recovery" && go === "Instalar LIVEnPERF 1.4.2 en el SMK-37 Pro", `ES: warning, recovery link ${href}, button '${go}'`);
+      ok(/apaga y enciende el teclado/.test(w) && /XIAO/.test(w) && /1\.4\.1 guarda las canciones/.test(w) && href === "../manual/es/#recovery" && go === `Instalar LIVEnPERF ${base.version} en el SMK-37 Pro`, `ES: warning, recovery link ${href}, button '${go}'`);
       await Q.shot(page, "inst-390-es-pro-aviso.png");
       await page.click("#lang");
       ok((await page.getAttribute("#warnLink", "href")) === "../manual/#recovery" && /switch the keyboard off and on/.test(await text(page, "#warnT")), "switched to EN: recovery link ../manual/#recovery, warning in EN");
       await page.click("#lang");
       await page.click("#go"); await finish(page);
-      ok((await text(page, "#result")) === "Listo: el equipo tiene SMK-37 Pro_567142. Ya puedes desconectarlo.", `ES result: '${await text(page, "#result")}'`);
+      ok((await text(page, "#result")) === `Listo: el equipo tiene ${base.models.pro.product}. Ya puedes desconectarlo.`, `ES result: '${await text(page, "#result")}'`);
       await ctx.close();
     }
     {   /* remembered language */

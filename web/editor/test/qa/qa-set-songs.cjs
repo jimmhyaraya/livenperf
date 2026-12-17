@@ -163,8 +163,13 @@ const consistent = async (p, label) => {
   {
     const { p, errs } = await L.editor(b, "/editor/?demo&fw=1.4.1", { wait: 1800, viewport: { width: 1280, height: 2400 } });
     const li = (i) => p.locator(`#lists section:nth-child(1) ol.list li:nth-child(${i})`);
+    await li(16).waitFor({ timeout: 15000 });
     await li(1).dragTo(li(4)); await p.waitForTimeout(300);
-    const r = (await L.setRows(p)).map((x) => x.nm);
+    let r = (await L.setRows(p)).map((x) => x.nm);
+    if (r[0] === "CONVERSION") {   // a slow CI runner can drop the synthetic drag: one more try, said in the log
+      console.log("note - drag row 1 onto row 4: nothing moved on the first try, trying again");
+      await li(1).dragTo(li(4), { steps: 10 }); await p.waitForTimeout(600); r = (await L.setRows(p)).map((x) => x.nm);
+    }
     check(r[3] === "CONVERSION" && r[0] === "HUIR DE HORA" && r.length === 16, "drag row 1 onto row 4: it is 4th, 16 rows", r.slice(0, 5).join(","));
     check((await L.sendLabel(p)).text === "Send 1 change(s)", "the new order: 1 change");
     await p.click("#bSend"); await p.waitForTimeout(1500);

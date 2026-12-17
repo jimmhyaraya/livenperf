@@ -8,7 +8,8 @@ const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path");
 const Q = require("./qalib.cjs");
 const { base, clone, ok, text, connect, finish, units, unitFor } = Q;
-const V = base.version;
+const V = base.version, SUF = base.models.fm1.product.split("_")[1], EV = esc0(V);
+function esc0(x) { return x.replace(/\./g, "\\."); }
 const NAMES = { fm1: "FM-1", pro: "SMK-37 Pro", elite: "SMK-37 Elite" };
 const STOCK = { fm1: "FM-1_015", pro: "SMK-37 Pro_016", elite: "SMK-37 Elite_017" };
 const PREV = { fm1: "FM-1_567141", pro: "SMK-37 Pro_567141", elite: "SMK-37 Elite_567141" };
@@ -73,7 +74,7 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (k === "pro") {   // only one full write here (the others are in 1.)
       await page.click("#go"); await finish(page);
       const u = (await units(page))[0];
-      ok(u.bad === 0 && u.completed === 1 && (await text(page, "#result")).includes(base.models.pro.product), "pro 1.4.1 -> 1.4.2: written, 0 wrong bytes");
+      ok(u.bad === 0 && u.completed === 1 && (await text(page, "#result")).includes(base.models.pro.product), `pro 1.4.1 -> ${V}: written, 0 wrong bytes`);
     }
     await ctx.close();
   }
@@ -89,7 +90,7 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     await connect(page);
     const off = await page.isDisabled("#go"), w = await text(page, "#warnT");
     await page.check("#ack");
-    ok(off && /1\.5\.0, newer than this package \(1\.4\.2\)/.test(w) && !(await page.isDisabled("#go")), `${k} on ${NEWER[k]}: downgrade warned (1.5.0 vs 1.4.2), Install only after the tick`);
+    ok(off && new RegExp(`1\\.5\\.0, newer than this package \\(${EV}\\)`).test(w) && !(await page.isDisabled("#go")), `${k} on ${NEWER[k]}: downgrade warned (1.5.0 vs ${V}), Install only after the tick`);
     if (k === "elite") ok(/switch the keyboard off and on/.test(w), "elite downgrade: the resume warning kept under the downgrade warning");
     await ctx.close();
   }
@@ -105,7 +106,7 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     ok(before && !(await page.isDisabled("#go")) && /reports SMK-37 Pro\. I checked the label: it is an SMK-37 Elite/.test(ot), "Elite reporting Pro: label box, then Install (" + ot.slice(0, 60) + ")");
     await page.click("#go"); await finish(page);
     const u = (await units(page))[0];
-    ok(u.bad === 0 && u.completed === 1 && (await text(page, "#result")).includes("SMK-37 Elite_567142"), "Elite reporting Pro: the ELITE package written, 0 wrong bytes, back as SMK-37 Elite_567142");
+    ok(u.bad === 0 && u.completed === 1 && (await text(page, "#result")).includes(`SMK-37 Elite_${SUF}`), `Elite reporting Pro: the ELITE package written, 0 wrong bytes, back as SMK-37 Elite_${SUF}`);
     await ctx.close();
   }
   {   /* the label box: unticking it, or picking another model, resets it */
@@ -189,8 +190,8 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
 
   /* ---- 7. damaged packages: refused before anything is sent ---- */
-  for (const [k, re, what] of [["trunc", /size 300000, expected 610542/, "truncated (300000 B)"], ["flip", /SHA-256 does not match/, "one bit flipped"],
-    ["missing", /HTTP 404/, "missing on the server"], ["swap", /identity SMK-37 Pro_567142, expected FM-1_567142/, "Pro package pinned under the FM-1 (size+sha of the Pro)"]]) {
+  for (const [k, re, what] of [["trunc", new RegExp(`size 300000, expected ${fm1raw.length}`), "truncated (300000 B)"], ["flip", /SHA-256 does not match/, "one bit flipped"],
+    ["missing", /HTTP 404/, "missing on the server"], ["swap", new RegExp(`identity SMK-37 Pro_${SUF}, expected FM-1_${SUF}`), "Pro package pinned under the FM-1 (size+sha of the Pro)"]]) {
     const { page, ctx } = await open(k, [unitFor("fm1", STOCK.fm1)]);
     await connect(page); await page.check("input[value=fm1]");
     await page.click("#go"); await finish(page, 60000);
@@ -203,7 +204,7 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     await connect(page); await page.check("input[value=pro]");
     await page.click("#go"); await finish(page, 60000);
     const u = (await units(page))[0], r = await text(page, "#result");
-    ok(/identity SMK-37 Elite_567142, expected SMK-37 Pro_567142/.test(r) && u.upgrades === 0, `Elite bytes behind the Pro entry: refused ('${r.slice(0, 80)}')`);
+    ok(new RegExp(`identity SMK-37 Elite_${SUF}, expected SMK-37 Pro_${SUF}`).test(r) && u.upgrades === 0, `Elite bytes behind the Pro entry: refused ('${r.slice(0, 80)}')`);
     await ctx.close();
   }
 
