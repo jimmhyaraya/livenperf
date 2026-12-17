@@ -800,7 +800,8 @@ UI_SMALL static void lnp_graph_ped(void) /* 8: the pedal's map, every action */
         str_cpy(b, LNP_PAN[row], sizeof b);
         cv_text(x, y, &FONT_S, b, sel ? C_BLACK : C_HI);
         lnp_code_lbl(b, m);
-        cv_text(x + 58, y, &FONT_S, b, sel ? C_BLACK : m == LNP_PED_OFF ? C_DIM : C_HI);
+        cv_text(x + (row < 8 ? 58 : 68), y, &FONT_S, b, sel ? C_BLACK : m == LNP_PED_OFF ? C_DIM : C_HI);   /* (QF-57:
+                                                          * DR MUTE, ALL MUTE: the right list's codes a little further) */
     }
     return;
 }

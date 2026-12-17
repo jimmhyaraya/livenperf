@@ -194,8 +194,8 @@ int main(void)
         lnp_pedset = 6u, lnp_rmt_sync();                 /* (PEDAL CH 5, as GLO > MIDI CHANNELS sets it) */
 #define PED(cc) do { lnp_on_show_msg(0xB0u, 4u, (cc), 127u); fm1_ms += 400; frames(2); lnp_on_show_msg(0xB0u, 4u, (cc), 0u); \
                      fm1_ms += 400; frames(2); } while (0)
-        CHECK(lnp_ped[LNP_PA_STOP] == 80u && !strcmp(LNP_PAN[LNP_PA_STOP], "STOP") && !strcmp(LNP_PAN[LNP_PA_MUTE], "DRUMS"),
-              "pedal: STOP > on CC 80 by default (%u), MUTE named DRUMS", lnp_ped[LNP_PA_STOP]);
+        CHECK(lnp_ped[LNP_PA_STOP] == 80u && !strcmp(LNP_PAN[LNP_PA_STOP], "STOP") && !strcmp(LNP_PAN[LNP_PA_MUTE], "DR MUTE"),
+              "pedal: STOP > on CC 80 by default (%u), MUTE named DR MUTE (QA QF-57; was DRUMS)", lnp_ped[LNP_PA_STOP]);
         lnp_play_place(lnp_place_of(0));
         PED(lnp_ped[LNP_PA_SNDU]);
         CHECK(lnp_list_pos(lnp_place) == 1u, "pedal SND+: the second sound (%u)", lnp_list_pos(lnp_place));
@@ -217,7 +217,7 @@ int main(void)
         CHECK(lnp_ped[LNP_PA_STOP] == 40u && lnp_setobj_xip->ext[7] == 40u, "pedal STOP > on CC 40: kept (%u)",
               lnp_ped[LNP_PA_STOP]);
         /* the master MUTE, action 15 (its code ^ 0x80 in ext[5]: 0, a 1.x set's, OFF) */
-        CHECK(!strcmp(LNP_PAN[LNP_PA_MALL], "MUTE") && LNP_PA == 15u, "pedal: action 15 MUTE (%s)", LNP_PAN[LNP_PA_MALL]);
+        CHECK(!strcmp(LNP_PAN[LNP_PA_MALL], "ALL MUTE") && LNP_PA == 15u, "pedal: action 15 ALL MUTE (QA QF-57; was MUTE) (%s)", LNP_PAN[LNP_PA_MALL]);
         lnp_ped[LNP_PA_MALL] = 41u, lnp_ped_sync();
         c = (uint32_t)lnp_drums_muted();
         PED(41u);

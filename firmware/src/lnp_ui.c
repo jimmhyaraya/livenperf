@@ -899,20 +899,20 @@ UI_SMALL static int lnp_on_oct(uint32_t b)          /* recording PAT: OCT- a res
         ui_message("PAT FULL: UNDO / CLEAR");
     return 1;
 }
-/* (2.0, Jim 2026-12-17: no T1 / T2 / T3) ALGORITHM: on STAGE the tempo (SELECT the sounds, ui_input.c); elsewhere the
- * song's sounds, the page then on the one chosen; on the drums' pages nothing. 0: SLOOP's (the track), no song */
+/* (2.0, Jim 2026-12-17: no T1 / T2 / T3) ALGORITHM: on STAGE and the drums' four pages the tempo (SELECT the sounds,
+ * ui_input.c); elsewhere the song's sounds, the page then on the one chosen. 0: SLOOP's (the track), no song */
 UI_SMALL static int lnp_on_algo(int32_t s)
 {
     if (LNP_SEQ_UI)
         return 0;
-    if (lnp_stage) {
+    if (lnp_stage || on_drum_page() || (!ui.home && cur_page()->graph == GR_LGRV)) {   /* (QA QF-58, the coordinator:
+                                                         * the drums' pages, GROOVE too: the tempo, not the sound) */
         lnp_tempo_step(accel(EN_ALGO, s, 200));
         return 1;
     }
     if (!lnp_nsounds())
         return 0;
-    if (!on_drum_page())
-        lnp_sound_step(s > 0 ? 1 : -1);
+    lnp_sound_step(s > 0 ? 1 : -1);
     return 1;
 }
 UI_SMALL static int lnp_on_knob(uint32_t k, int32_t s)   /* on STAGE, the performance knobs (not the page under it) */
