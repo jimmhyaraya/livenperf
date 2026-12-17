@@ -23,11 +23,11 @@
 enum { VM_IDLE, VM_BACKUP, VM_RESTORE, VM_WAV, VM_DX7 };
 enum {
     VM_OK, VM_E_NOMEDIA, VM_E_NOWRITE, VM_E_GONE, VM_E_BADFILE, VM_E_PLAYING, VM_E_SHOW, VM_E_REFUSED, VM_E_FLASH,
-    VM_E_NOSLOT, VM_E_EMPTY, VM_E_CHANGED, VM_E_BUSY, VM_E_NODEVICE, VM_E_CANCEL
+    VM_E_NOSLOT, VM_E_EMPTY, VM_E_CHANGED, VM_E_BUSY, VM_E_NODEVICE, VM_E_CANCEL, VM_E_DAMAGED
 };
 static const char *const VM_ERR[] = { "OK", "NO MEDIA HERE", "NOWHERE TO WRITE", "FILE OR STICK GONE", "NOT A VALID FILE",
     "STOP THE SONG FIRST", "LEAVE SHOW FIRST", "REFUSED: OTHER VERSION", "FLASH ERROR", "NO SUCH SLOT", "NO AUDIO",
-    "CHANGED WHILE READING", "BUSY", "NOT READY", "CANCELLED" };
+    "CHANGED WHILE READING", "BUSY", "NOT READY", "CANCELLED", "BACKUP DAMAGED: NOTHING WRITTEN" };
 typedef struct {
     uint8_t job, busy, err, cut;           /* job: VM_*; busy 1 while it runs; err VM_E_* when it ended; cut: a WAV too long */
     uint16_t permille;                     /* how far, 0..1000 */
@@ -892,6 +892,147 @@ static void vm_rs_skip(uint32_t id, const char *why)
         vm_rs_conv++;
     vm_logn(why, id);
 }
+/* (QA VBF-FILES-2 / -5, coordinator 17-dic: "validate the whole file before writing; nothing written if anything fails")
+ * Pass 2, before the first write: every planned object read again, its CRC against the file's, and what the unit's own
+ * commit would refuse checked the same way (the core's own checks, called read-only on a copy): the song banks
+ * (lnp_bk_bank_ok, after lnp_bk_gone_songs as the commit does), the setlist, a USER bank, the FM6 bank, the SYN kits, a
+ * sample's header, zones and data CRC (ed_smp_end's). Objects bigger than the buffer: CRC only (and a sample's header) */
+#define VM_VBUF 16384u
+static uint8_t vm_vbuf[VM_VBUF];
+static uint32_t vm_vq, vm_vpos, vm_vcrc, vm_vdcrc, vm_checked;
+static uint32_t vm_song_bank_len(void)
+{
+    uint32_t bank = 0, k;
+    for (k = 41; k <= 49u; k++) {
+        const vm_obj_t *s = vm_listed(k);
+        if (s && s->len)
+            bank = s->len;
+    }
+    return bank;
+}
+static int vm_obj_ok(uint32_t id, uint32_t n)       /* 1: the unit would take it (vm_vbuf holds it whole, n <= VM_VBUF) */
+{
+    const vm_obj_t *u = vm_listed(id);
+    if (id >= 41u && id <= 49u) {
+        uint32_t bank = vm_song_bank_len();
+        int ok;
+        if (!u || (bank && n != bank) || n != LNP_BANK_LEN)
+            return 1;                              /* (skipped in the writing: another layout) */
+        lnp_bk_gone_songs((lnp_csong_t *)(void *)vm_vbuf, n);
+        ok = lnp_bk_bank_ok((const lnp_csong_t *)(const void *)vm_vbuf, n);
+        lnp_bk_gone = 0;
+        return ok;
+    }
+    if (id == 40u) {
+        memset(vm_vbuf + n, 0, VM_VBUF - n);
+        return lnp_bk_set_ok((const lnp_setobj_t *)(const void *)vm_vbuf, n);
+    }
+    if (id >= LNP_BK_UB0 && id < LNP_BK_UB0 + UP_NBANK) {
+        const up_bank_t *ub = (const up_bank_t *)(const void *)vm_vbuf;
+        const up_crec_t *r = ub->r;
+        uint32_t k;
+        if (!u || (u->len && u->len != n) || n != sizeof *ub)
+            return 1;
+        if (!up_bank_ok(ub, (int)n))
+            return 0;
+        lnp_bk_gone_user((up_bank_t *)(void *)vm_vbuf, n);
+        lnp_bk_gone = 0;
+        for (k = 0; k < UP_PER_BANK; k++, r++)
+            if (r->used && (!up_cvalid(r) || !lnp_bk_txt(r->name, sizeof r->name)))
+                return 0;
+        return 1;
+    }
+    if (id == 8u)                                  /* (editor.c ed_bk_commit: another length refused too) */
+        return n == sizeof(fm6_bank_t) && fm6_bank_valid((const fm6_bank_t *)(const void *)vm_vbuf);
+    if (id == 9u)
+        return n == sizeof(dsu_bank_t) && dsu_valid((const dsu_bank_t *)(const void *)vm_vbuf);
+    return 1;
+}
+static int vm_smp_hdr_ok(uint32_t k, const smp_user_hdr_t *h, uint32_t n)
+{
+    uint32_t i;
+    if (n < SMP_USER_DATA || h->magic != SMP_USER_MAGIC || h->version != 1 || !h->nz || h->nz > 16u ||
+        h->data_len > SMP_USER_LEN(k) - SMP_USER_DATA || h->data_len > n - SMP_USER_DATA)
+        return 0;
+    for (i = 0; i < h->nz; i++)
+        if (!smp_zone_ok(&h->zone[i], h->data_len))
+            return 0;
+    return 1;
+}
+static int vm_check_step(void)                     /* 1: done, all good; 0: more later; -1: ended (vm_end called) */
+{
+    int t;
+    for (t = 0; t < 16; t++) {
+        uint32_t id, want, at;
+        const vm_ix_t *x;
+        int n, smp;
+        uint8_t *dst;
+        if (vm_stop) {
+            vm_end(VM_E_CANCEL);
+            return -1;
+        }
+        if (vm_vq >= vm_nplan)
+            return 1;
+        id = vm_plan[vm_vq];
+        x = &vm_ix[id];
+        smp = id >= 32u && id <= 34u;
+        if (!x->len || !x->have || (smp && (id - 32u >= vm_slots || !vm_slot_room[id - 32u] || x->len > vm_slot_room[id - 32u]))) {
+            vm_vq++, vm_vpos = 0;                  /* (nothing to write, or skipped in the writing) */
+            continue;
+        }
+        if (!vm_vpos) {
+            vm_dpos = x->off;
+            vm_dacc = vm_dbits = 0;
+            vm_vcrc = vm_vdcrc = ~0u;
+        }
+        at = vm_vpos < VM_VBUF ? vm_vpos : VM_VBUF;   /* (past the buffer: read into its last 4 KB, CRC only) */
+        if (at > VM_VBUF - 4096u)
+            at = VM_VBUF - 4096u;
+        dst = vm_vbuf + (x->len <= VM_VBUF ? vm_vpos : (vm_vpos < VM_VBUF - 4096u ? vm_vpos : VM_VBUF - 4096u));
+        want = x->len - vm_vpos > 4096u ? 4096u : x->len - vm_vpos;
+        n = vm_b64_read(x->off + x->n64, dst, want);
+        if (n < 0) {
+            vm_end(vm_gone ? VM_E_GONE : VM_E_DAMAGED);
+            return -1;
+        }
+        if (!n)
+            return 0;                              /* (not here yet) */
+        vm_vcrc = vm_crc(vm_vcrc, dst, (uint32_t)n);
+        if (smp) {                                 /* the sample's data CRC (the header's), from +512 */
+            uint32_t a = vm_vpos, b = vm_vpos + (uint32_t)n;
+            if (b > SMP_USER_DATA) {
+                uint32_t s0 = a > SMP_USER_DATA ? a : SMP_USER_DATA;
+                const smp_user_hdr_t *h = (const smp_user_hdr_t *)(const void *)vm_vbuf;
+                uint32_t e = SMP_USER_DATA + h->data_len;
+                if (s0 < e)
+                    vm_vdcrc = vm_crc(vm_vdcrc, dst + (s0 - a), (b < e ? b : e) - s0);
+            }
+        }
+        vm_vpos += (uint32_t)n;
+        (void)at;
+        if (vm_vpos < x->len)
+            continue;
+        if (~vm_vcrc != x->crc) {
+            vm_logn("media: check: CRC ", id);
+            vm_end(VM_E_DAMAGED);
+            return -1;
+        }
+        if (smp) {
+            const smp_user_hdr_t *h = (const smp_user_hdr_t *)(const void *)vm_vbuf;
+            if (!vm_smp_hdr_ok(id - 32u, h, x->len) || ~vm_vdcrc != h->crc) {
+                vm_logn("media: check: sample ", id);
+                vm_end(VM_E_DAMAGED);
+                return -1;
+            }
+        } else if (x->len <= VM_VBUF && !vm_obj_ok(id, x->len)) {
+            vm_logn("media: check: refused ", id);
+            vm_end(VM_E_DAMAGED);
+            return -1;
+        }
+        vm_vq++, vm_vpos = 0;
+    }
+    return 0;
+}
 static void vm_restore_step(void)
 {
     uint32_t got, i;
@@ -979,6 +1120,8 @@ static void vm_restore_step(void)
             vm_plan_add(VM_G_SAMPLES, sizeof VM_G_SAMPLES);
         vm_rs_songs_failed = 0;
         vm_rs_conv = 0;
+        vm_checked = vm_vq = vm_vpos = 0;
+        vm_what("CHECKING", -1);
         vm_i = 0;
         vm_step = 3;
         vm_logn("media: restore objects ", vm_nplan);
@@ -1006,6 +1149,15 @@ static void vm_restore_step(void)
                         vm_end(VM_E_BADFILE);
                         return;
                     }
+                }
+                if (!vm_checked) {                 /* (QA VBF-FILES-2 / -5) the whole file checked first */
+                    int r = vm_check_step();
+                    if (r < 0)
+                        return;
+                    if (!r)
+                        return;                    /* (on at the next call; vm_i still 0) */
+                    vm_checked = 1;
+                    vm_what("WRITING", -1);
                 }
             }
             vm_st.permille = (uint16_t)(100u + vm_i * 900u / vm_nplan);
@@ -2305,7 +2457,7 @@ static const char *vx_err(uint32_t e)              /* (UX: the messages) */
          : e == VM_E_REFUSED ? (vx_task == VT_RESTORE ? "NEWER BACKUP: USE THE WEB EDITOR" : "REFUSED BY THE UNIT")
          : e == VM_E_BADFILE ? (vx_task == VT_SAMPLE ? "NOT A WAV OR AIFF FILE" : vx_task == VT_DX7 ? "NOT A DX7 FILE"
                                                                                    : "NOT A LIVENPERF BACKUP")
-         : e == VM_E_EMPTY ? "NO SOUND IN THIS FILE" : e == VM_E_CANCEL ? "STOPPED" : VM_ERR[e < 15u ? e : 0];
+         : e == VM_E_EMPTY ? "NO SOUND IN THIS FILE" : e == VM_E_CANCEL ? "STOPPED" : VM_ERR[e < 16u ? e : 0];
 }
 static int vx_open_ok(void) { return vg_on() && !lnp_show; }
 static int vm_files_here(void) { return vx_is_open && vx_open_ok(); }   /* FILES is GLO's page now */
