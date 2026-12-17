@@ -138,16 +138,15 @@ UI_SMALL static void lnp_view_sndx(uint32_t n, uint32_t trk)
         lnp_view_rowx("DRUM", 0, 0, trk, 0);
         return;
     }
-    if (n < LNP_SND) {
-        u = lnp_su(&s->snd[n]) != 0u;
-        e = u && lnp_su(&s->snd[n]) <= UP_SLOTS ? up_crec(lnp_su(&s->snd[n]) - 1u)->engine : s->snd[n].engine;
-    } else {
-        const lnp_ref_t *r = &s->ref[n - LNP_SND];
-        uint32_t pe = r->a, pp = r->b;
-        if (r->kind == LNP_REF_FAC)
-            lnp_fac_live(&pe, &pp), e = pe;
-        else
-            u = 1, e = up_crec(lnp_ru(r))->engine;
+    {                                                    /* (2.0: the 16 places alike, by reference) */
+        const lnp_snd_t *d = &s->snd[n % LNP_SNDS];
+        uint32_t su = lnp_su(d), pp = d->preset;
+        u = su != 0u;
+        e = d->engine;
+        if (su && su <= UP_SLOTS && up_used(su - 1u))
+            e = up_crec(su - 1u)->engine;
+        else if (!su)
+            lnp_fac_live(&e, &pp);
     }
     lnp_view_rowx(e < NENGINES ? N_ENGNAME[e] : "", 0, (int)u, trk, 0);
 }

@@ -3,10 +3,11 @@
  * the FM-1's host build, as a port sets them: the VIBE), through the API a port calls (lnp_pads.c):
  *   1. a unit as new: SOUNDS; the mode steps STAGE -> PLAY -> SOUNDS -> SONG+TRACKS and round
  *   2. away from STAGE in STAGE mode: a pad is the white key n (not taken, its release not taken either)
- *   3. STAGE: T1..DR select, PUNCH and DROP while held, LATCH toggles; the lights by pad number (the selected track full)
- *   4. SOUNDS: pad n the song's sound n into the selected track
- *   5. PLAY: a note on the selected track, its pressure, its release
- *   6. SONG+TRACKS: a track pad held 0.5 s mutes it, a tap selects
+ *   3. STAGE: (2.0 "sounds") SOUND- SOUND+ STOP > DRUMS, PUNCH and DROP while held, LATCH toggles; the lights by pad
+ *      number
+ *   4. SOUNDS: pad n chooses the song's place n (an empty one said, dark)
+ *   5. PLAY: a note on the chosen sound's player, its pressure, its release
+ *   6. SONG+TRACKS: SOUND+, DRUMS, LATCH
  *   7. the faders: pickup (no jump: the message says which way), caught, the dead band, a new context caught again
  * On the editor harness's RAM flash; the main loop's lnp_pads_poll after ui_leds, as main.c. */
 #define LNP_ATUN 1
@@ -48,15 +49,30 @@ int main(void)
     lnp_stage = 1;
     frames(2);
     CHECK(lnp_smk_stage == 1u && lnp_pad_pick == 0xFFFFu, "STAGE: every pad taken");
-    tap(1);
-    CHECK(song.sel == 1u, "STAGE: pad 1 (bottom row, second) selects T2 (%u)", song.sel);
-    tap(3);
-    CHECK(song.sel == 3u, "STAGE: pad 3 selects DR (%u)", song.sel);
-    tap(0);
-    CHECK(song.sel == 0u, "STAGE: pad 0 selects T1 (%u)", song.sel);
-    frames(1);
-    CHECK(rgb(0, 40, 124, 255) && rgb(1, 30 >> 2, 204 >> 2, 112 >> 2), "STAGE: T1 lit full, T2 dim (%u %u %u)", c[1][0],
-          c[1][1], c[1][2]);
+    {   /* (2.0 "sounds") the bottom row's first four: SOUND- SOUND+ STOP > DRUMS */
+        uint32_t n = lnp_nsounds(), at0;
+        CHECK(n >= 2u, "STAGE: the song has sounds (%u)", n);
+        lnp_play_place(lnp_place_of(0));
+        frames(1);
+        at0 = lnp_list_pos(lnp_place);
+        CHECK(at0 == 0u, "STAGE: the first sound chosen (%u)", at0);
+        frames(1);
+        CHECK(rgb(0, 0, 0, 0) && !rgb(1, 0, 0, 0), "STAGE: on the first, SOUND- dark, SOUND+ lit");
+        tap(1);
+        CHECK(lnp_list_pos(lnp_place) == 1u, "STAGE: pad 1, SOUND+: the second sound (%u)", lnp_list_pos(lnp_place));
+        tap(0);
+        CHECK(lnp_list_pos(lnp_place) == 0u, "STAGE: pad 0, SOUND-: the first again (%u)", lnp_list_pos(lnp_place));
+        tap(3);
+        CHECK(lnp_drums_muted() && !strcmp(ui.msg, "DRUMS MUTED"), "STAGE: pad 3, DRUMS: muted (%s)", ui.msg);
+        frames(1);
+        CHECK(rgb(3, 255 >> 5, 98 >> 5, 26 >> 5), "STAGE: DRUMS muted, barely lit (%u %u %u)", c[3][0], c[3][1], c[3][2]);
+        tap(3);
+        CHECK(!lnp_drums_muted() && !strcmp(ui.msg, "DRUMS ON"), "STAGE: pad 3 again, DRUMS on (%s)", ui.msg);
+        frames(1);
+        CHECK(rgb(2, 0, 0, 0), "STAGE: nothing else sounding, STOP > dark");
+        tap(2);                                          /* (STOP >: nothing to let go, nothing happens) */
+        CHECK(lnp_list_pos(lnp_place) == 0u && !lnp_drums_muted(), "STAGE: STOP > alone changes nothing");
+    }
     lnp_pad_in(4, 100);
     frames(1);
     CHECK(lnp_pon && punch.req == (int8_t)lnp_pfx, "STAGE: pad 4 held, PUNCH");
@@ -85,15 +101,20 @@ int main(void)
     lnp_smk_play = 2;
     frames(2);
     CHECK(lnp_smk_stage == 2u && lnp_pad_pick == 0xFFFFu, "SOUNDS: every pad taken");
-    if (lnp_cur != LNP_NONE) {
-        uint32_t want = 0;
-        while (want < 16u && lnp_snd_kind(lnp_song(lnp_cur), want) != LNP_SND_PART)
-            want++;
+    if (lnp_cur != LNP_NONE) {                           /* (2.0: pad n chooses place n, as SELECT) */
+        uint32_t want = lnp_place_of(lnp_nsounds() - 1u), e = 0;
         if (want < 16u) {
-            tap(want < 8u ? want + 8u : want - 8u);      /* (sound n: the top row first, as the hardware's slots) */
+            tap(want < 8u ? want + 8u : want - 8u);      /* (place n: the top row first, as the hardware's slots) */
             frames(2);
-            CHECK(lnp_tsnd[song.sel] == want, "SOUNDS: sound %u into T%u (%u; %s)", want + 1u, song.sel + 1u,
-                  lnp_tsnd[song.sel], ui.msg);
+            CHECK(lnp_place == want, "SOUNDS: place %u chosen (%u; %s)", want + 1u, lnp_place, ui.msg);
+        }
+        while (e < 16u && lnp_list_pos(e) != LNP_NONE)
+            e++;
+        if (e < 16u) {
+            tap(e < 8u ? e + 8u : e - 8u);
+            frames(1);
+            CHECK(lnp_place == want && !strcmp(ui.msg, "EMPTY PLACE"), "SOUNDS: an empty place, said (%s)", ui.msg);
+            CHECK(rgb(e < 8u ? e + 8u : e - 8u, 0, 0, 0), "SOUNDS: an empty place dark");
         }
     }
     /* 5 */
@@ -115,21 +136,17 @@ int main(void)
     lnp_stage = 1;
     frames(2);
     CHECK(lnp_smk_stage == 3u, "SONG+TRACKS (%u)", lnp_smk_stage);
-    lnp_pad_in(2, 100);
-    for (i = 0; i < 40u; i++)                            /* (0.6 s) */
-        frames(1);
-    CHECK(trk[2].p[P_MUTE] && !strcmp(ui.msg, "TRACK MUTED"), "SONG+TRACKS: pad 2 held, T3 muted (%s)", ui.msg);
-    lnp_pad_in(2, 0);
-    frames(2);
-    CHECK(song.sel == 0u, "SONG+TRACKS: the held one does not select (%u)", song.sel);
-    lnp_pad_in(2, 100);
-    for (i = 0; i < 40u; i++)
-        frames(1);
-    lnp_pad_in(2, 0);
-    frames(1);
-    CHECK(!trk[2].p[P_MUTE], "SONG+TRACKS: held again, T3 on");
+    lnp_play_place(lnp_place_of(0));
     tap(1);
-    CHECK(song.sel == 1u, "SONG+TRACKS: pad 1 tapped, T2 selected (%u)", song.sel);
+    CHECK(lnp_list_pos(lnp_place) == 1u, "SONG+TRACKS: pad 1, SOUND+ (%u)", lnp_list_pos(lnp_place));
+    tap(3);
+    CHECK(lnp_drums_muted(), "SONG+TRACKS: pad 3, DRUMS muted");
+    tap(3);
+    tap(4);
+    CHECK(lnp_latch, "SONG+TRACKS: pad 4, LATCH on");
+    tap(4);
+    CHECK(!lnp_latch, "SONG+TRACKS: pad 4 again, LATCH off");
+    (void)i;
     /* 7 */
     lnp_smk_play = 0;
     lnp_stage = 0;

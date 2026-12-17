@@ -10,9 +10,6 @@
  * screen's ▶) until STOP. The drums are not a place: every song has its own (kit, values, groove), muted or not.
  * MAIN side only. Included from lnp.c after lnp_stage.c; declared in lnp_ui.h (lnp_ui.c and the boards call them). */
 
-static uint8_t lnp_layer[LNP_SNDS];               /* each place's LAYER partner + 1 (0 none) */
-static uint32_t lnp_puse[NPART];                  /* each player's last choice (a count; 0 never) */
-static uint32_t lnp_pclk;
 
 UI_SMALL static int lnp_place_ok(uint32_t n)      /* place n holds a synth sound (not the drums, not empty) */
 {
@@ -62,7 +59,8 @@ UI_SMALL static int lnp_place_ringing(uint32_t place)
 }
 UI_SMALL static uint32_t lnp_place_layer(uint32_t place)
 {
-    return place < LNP_SNDS && lnp_layer[place] && lnp_place_ok(lnp_layer[place] - 1u) ? lnp_layer[place] - 1u : LNP_NONE;
+    uint32_t l = place < LNP_SNDS && lnp_cur != LNP_NONE ? lnp_song(lnp_cur)->layer[place] : 0u;   /* (the song's, mutual) */
+    return l && lnp_place_ok(l - 1u) ? l - 1u : LNP_NONE;
 }
 /* the player a sound goes on, keeping "keep" (the chosen one, when a layer is put beside it): the one holding it
  * already, else a free one, else the one chosen longest ago */
@@ -144,8 +142,14 @@ UI_SMALL static void lnp_ring_stop(void)         /* STOP ▶: every sound still 
 UI_SMALL static int lnp_drums_muted(void) { return TDRUM->p[P_MUTE] != 0; }
 UI_SMALL static void lnp_drums_mute(int on)      /* rehearsal: the song's (saved with it); Show: until the next song */
 {
-    TDRUM->p[P_MUTE] = (int16_t)(on != 0);              /* (the drums' record keeps it: a song's save; Show's, the
-                                                         * song's own back on the next one, lnp_load_now) */
+    if (!lnp_show) {
+        lnp_drmute = (uint8_t)(on != 0);                 /* (the song's drums record keeps it: lnp_capture) */
+        if (!on && lnp_cur != LNP_NONE && !(lnp_scn[0].drum & 1u)) {
+            lnp_scn[0].drum |= 1u;                       /* (PART 1's drums OFF: on, played on the keys, no groove) */
+            lnp_set_touch();
+        }
+    }
+    TDRUM->p[P_MUTE] = (int16_t)(on != 0);              /* (Show: the song's own back on the next one, lnp_load_now) */
     ui_message(on ? "DRUMS MUTED" : "DRUMS ON");
     lnp_gen++;
     ui.force = 1;
@@ -183,21 +187,23 @@ UI_SMALL static void lnp_play_sync(void)
 /* a place's sound for a port (lnp_view_sounds): kind 0 empty, 1 factory, 2 USER; its name and engine */
 UI_SMALL static uint32_t lnp_place_info(uint32_t place, char *nm, char *eng)
 {
-    const lnp_song_t *s;
-    uint32_t e = 0, u = 0;
+    const lnp_snd_t *d;
+    uint32_t e, su;
     nm[0] = eng[0] = 0;
     if (!lnp_place_ok(place))
         return 0;
-    s = lnp_song(lnp_cur);
+    d = &lnp_song(lnp_cur)->snd[place];
     lnp_snd_label(nm, lnp_cur, place);
-    if (place < LNP_SND)
-        e = s->snd[place].engine, u = lnp_su(&s->snd[place]) != 0u;
-    else if (s->ref[place - LNP_SND].kind == LNP_REF_USR)
-        u = 1, e = up_used(lnp_ru(&s->ref[place - LNP_SND])) ? up_crec(lnp_ru(&s->ref[place - LNP_SND]))->engine : 0u;
-    else
-        e = s->ref[place - LNP_SND].a;
+    su = lnp_su(d);
+    e = d->engine;
+    if (su && su <= UP_SLOTS && up_used(su - 1u))
+        e = up_crec(su - 1u)->engine;
+    else if (!su) {
+        uint32_t p = d->preset;
+        lnp_fac_live(&e, &p);                            /* (1.1: a retired engine's: the one it is now) */
+    }
     str_cpy(eng, ENGINES[e % NENGINES]->name, 10);
-    return u ? 2u : 1u;
+    return su ? 2u : 1u;
 }
 /* the song's drums now: its groove ("ROCK", "USER 3"), KEYS (played on the keys) or OFF; b holds 8 */
 UI_SMALL static void lnp_drum_what(char *b)

@@ -1357,7 +1357,9 @@ UI_SMALL static void ui_input(void)
         else if (total)
             preset_go((uint32_t)(((int32_t)cur + s % (int32_t)total + (int32_t)total) % (int32_t)total));
     }
-    if ((s = panel_enc(EN_ALGO)) != 0 && !FT_ON)     /* ALGORITHM: the selected track, on every page (not in a take) */
+    if ((s = panel_enc(EN_ALGO)) != 0 && !FT_ON && !lnp_on_algo(s))   /* ALGORITHM: the selected track, on every page (not
+                                                     * in a take). LIVEnPERF 2.0: the tempo on STAGE, the song's sounds
+                                                     * elsewhere (lnp_ui.c lnp_on_algo) */
         track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
     if (vis_shown() && !rec_wait && !FT_ON) {           /* the visualiser: SELECT its style; KNOB 1..4 (the TRACKS
                                                          * screen's, out of sight) do nothing */
@@ -1368,6 +1370,9 @@ UI_SMALL static void ui_input(void)
     }
     if ((s = panel_enc(EN_SELECT)) != 0 && !LNP_SEQ_UI && !lnp_stage) {
         page_walk(s);                                   /* (LIVEnPERF, Jim N1: the pages only; the tempo on STAGE) */
+    } else if (s && !LNP_SEQ_UI && lnp_stage) {
+        lnp_sound_step(s > 0 ? 1 : -1);                 /* (LIVEnPERF 2.0, Jim: on STAGE the song's sounds, one a
+                                                         * detent; the tempo on ALGORITHM, lnp_on_algo) */
     } else if (s && (!LNP_SEQ_UI || rec_wait || FT_ON || !page_walk(s))) {   /* SELECT: the pages of the
                                                      * family shown, else (and on the REC screen) the tempo */
         song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), GP[G_BPM].min, GP[G_BPM].max);

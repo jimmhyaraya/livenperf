@@ -725,10 +725,10 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
     lnp_capture(s, lnp_cur);
     if (lnp_cap_nobpm)
         s->bpm = o->bpm;                                 /* (1.4.4, the coordinator: a tempo tapped is not asked for) */
-    {   /* (1.4.1) as it would be stored: what a song keeps (lnp_song4.h), not the sounds' own values */
-        lnp_csong_t *a = (lnp_csong_t *)(s + 1), *b = a + 1;
-        lnp_c_pack(a, o, lnp_drum_snd % LNP_SND);
-        lnp_c_pack(b, s, lnp_drum_snd % LNP_SND);
+    {   /* (1.4.1) as it would be stored: what a song keeps (2.0: v5, lnp_song5.h), not the sounds' own values */
+        lnp_c5song_t *a = (lnp_c5song_t *)(s + 1), *b = a + 1;
+        lnp_w_c5(a, o);
+        lnp_w_c5(b, s);
         return last = memcmp(a, b, sizeof *a) ? st_crc32(b, sizeof *b) | 1u : 0u;
     }
 }
@@ -827,15 +827,12 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
         int32_t st = panel_enc(k);
         if (st && k >= EN_K1 && k <= EN_K4 && !lnp_show_list)
             lnp_stage_knob(k - EN_K1, st);
-        else if (st && k == EN_ALGO && !lnp_show_list && !lnp_pick) {   /* the track (UX Expert, Jim 2026-12-05) */
-            track_select((uint32_t)clamp((int32_t)song.sel + (st > 0 ? 1 : -1), 0, NTRK - 1));
-            ui.force = 1;
-        } else if (st && k == EN_PRESET && !lnp_show_list && !lnp_pick) {
-            lnp_snd_step(st > 0 ? 1 : -1);               /* the song's sounds on it; nothing saved */
-            ui.force = 1;
-        } else if (st && k == EN_SELECT) {                 /* the tempo (Jim F3); not saved: Show writes nothing */
-            song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, st, 200), GP[G_BPM].min, GP[G_BPM].max);
+        else if (st && k == EN_ALGO) {                   /* (2.0, Jim) the tempo; not saved: Show writes nothing */
+            lnp_tempo_step(accel(EN_ALGO, st, 200));
             lnp_gen++;
+        } else if (st && (k == EN_SELECT || k == EN_PRESET) && !lnp_show_list && !lnp_pick) {
+            lnp_sound_step(st > 0 ? 1 : -1);             /* (2.0, Jim) the song's sounds; nothing saved */
+            ui.force = 1;
         } else if (st)
             locked = 1;
     }
@@ -879,9 +876,9 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
             lnp_pick = 0;
             lnp_scene_step(b == B_LFO ? 1 : -1);
             break;
-        case B_SEQ:                                      /* the STAGE layer: open / closed */
-            lnp_pick ^= 1u;
-            ui.force = 1;
+        case B_SEQ:                                      /* (2.0, Jim) the drums muted / on, till the next song */
+            lnp_pick = 0;
+            lnp_drums_mute_toggle();
             break;
         case B_FX:                                       /* (UX Expert, Jim 2026-12-05) FX held: PUNCH, as the pedal */
             lnp_sbtn |= 1u;
@@ -1102,9 +1099,8 @@ UI_SMALL static void lnp_level_down(uint32_t g)
         lnp_scn_sel = lnp_scene;
         lnp_open_graph(GR_LSCN);
     } else if (g == GR_LSONG || g == GR_LNAME) {        /* (0.7: the parts hidden, SOUNDS, on the selected track's) */
-        t = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u];
-        if (t < LNP_SNDS)
-            lnp_snd_sel = (uint8_t)t;
+        if (lnp_place < LNP_SNDS)                        /* (2.0: on the chosen sound) */
+            lnp_snd_sel = lnp_place;
         lnp_open_graph(GR_LSND);
     } else if (g >= GR_LSCN && g <= GR_LSCNN && lnp_cur != LNP_NONE && lnp_scn_sel >= lnp_scn_count() && lnp_parts_on) {
         k = lnp_scn_sel;                                 /* "+ NEW (SAVE)": a part, from the one before, picked */
@@ -1129,62 +1125,19 @@ UI_SMALL static void lnp_level_down(uint32_t g)
                 lnp_snd_sel = (uint8_t)t;
         }
         lnp_open_graph(GR_LSND);
-    } else if (g == GR_LSND) {                           /* the sound on the cursor: the track that holds it, its EDIT pages */
-        const lnp_song_t *s = lnp_song(lnp_cur);
-        uint32_t n = lnp_snd_sel, kd;
-        char nm[16];
+    } else if (g == GR_LSND) {                           /* (2.0) the sound on the cursor: chosen (lnp_play_place), its EDIT
+                                                         * pages; no "SELECT T1, T2 OR T3", no copy into 1-7 */
+        uint32_t n = lnp_snd_sel;
         if (lnp_cur == LNP_NONE || n >= LNP_SNDS)
             return;
-        kd = lnp_snd_kind(s, n);
-        if (lnp_pv_osel)                                 /* (0.9, Jim: browsed with KNOB 1, the keys lent to the track */
-            lnp_pv_osel = 0;                             /* that can take it: that one, kept) */
-        for (t = 0; t < NPART && lnp_tsnd[t] != n; t++)
-            ;
-        if (t >= NPART)
-            t = lnp_drum_snd == n ? TRK_DRUM : NTRK;
-        lnp_pv_end(t < NTRK || lnp_pv.trk != song.sel);  /* (what was heard: given back before, or it came back over
-                                                         * the sound picked when SOUNDS was left: SUB BASS, Jim 0.8) */
-        if (t >= NTRK) {                                 /* on no track: onto the selected one, if it can take it */
-            if (kd == LNP_SND_EMPTY) {
-                ui_message("EMPTY SOUND");
-                return;
-            }
-            if ((kd == LNP_SND_DRUM) != (is_drum(TSEL) != 0)) {
-                ui_message(kd == LNP_SND_DRUM ? "DRUM SOUND: SELECT DR" : "SELECT T1, T2 OR T3");
-                return;
-            }
-            t = song.sel;
-            lnp_snd_to(TSEL, s, n, 1);
-            if (kd == LNP_SND_DRUM) {
-                lnp_drum_snd = (uint8_t)n;
-            } else {
-                lnp_tsnd[t] = (uint8_t)n;
-                TSEL->p[P_MUTE] = 0;
-                lnp_hush &= (uint8_t)~(1u << t);
-            }
-            lnp_snd_label(nm, lnp_cur, n);
-            str_cpy(nm + str_len(nm), kd == LNP_SND_DRUM ? " ON DR" : " ON T1", 8);
-            if (kd != LNP_SND_DRUM)
-                nm[str_len(nm) - 1u] = (char)('1' + t);
-            ui_message(nm);
+        if (lnp_snd_kind(lnp_song(lnp_cur), n) == LNP_SND_EMPTY) {
+            ui_message("EMPTY SOUND");
+            return;
         }
-        if (n >= LNP_SND && kd == LNP_SND_PART && t < NPART) {   /* (0.9, Jim: 9-16 keep no edits) a copy into the */
-            for (n = 0; n < LNP_SND && lnp_snd_kind(s, n) != LNP_SND_EMPTY; n++)   /* first free of 1-7, edited */
-                ;
-            if (n < LNP_SND && lnp_put_snd(n, t) == 0) {
-                lnp_snd_stored(n, t);
-                lnp_snd_sel = (uint8_t)n;
-                fmt_int(nm, (int32_t)n + 1);
-                ui_say("EDITING A COPY: SOUND ", nm);
-            } else {
-                ui_message("1-7 FULL: EDITS NOT KEPT");
-            }
-        }
-        track_select(t);
-        if (is_drum(TSEL))
-            studio_open(SC_DRUM);
-        else
-            open_family(FAM_EDIT);
+        lnp_pv_osel = 0;                                 /* (0.9: browsed with KNOB 1: the keys' sound is the one chosen) */
+        lnp_pv_end(lnp_place_trk(n) < NPART || lnp_pv.trk != song.sel);   /* (what was heard: given back before) */
+        lnp_play_place(n);
+        open_family(FAM_EDIT);
     } else if (g == GR_LGRV) {                           /* GROOVES: the drum track's GRID (as SEQ) */
         lnp_seq_tap();
     } else if (g == GR_BROWSE) {                         /* (1.4.1) BROWSE: its row's actions (lnp_brw_act); no row:

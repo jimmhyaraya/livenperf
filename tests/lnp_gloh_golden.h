@@ -1,7 +1,8 @@
 /* lnp_gloh_test.c's table: each GLO page's graph by state, as drawn at 57bde38 (before lnp_glo_help). Made by
  * lnp_gloh_test -g, built as the FM-1 ships (G) and with -DLNP_PADS=1 -DLNP_FADERS=1 (GF). SETUP since 1.4.3: its
  * KNOBS line "KNOBS: REMOTE ABS OR REL" (QA E5); FADERS since 1.4.3: bank B named FILTER SPACE DUST PUNCH as it
- * drives them (QA VB-06: 57bde38 named each code one off) */
+ * drives them (QA VB-06: 57bde38 named each code one off); since 2.0 "sounds": bank A LEVEL SND, LEVEL DR, REV SND,
+ * DLY SND, the track SND or DR */
 #if !LNP_FADERS
 static const uint32_t G[NG][NS] = {
     {0xB683AAE0u, 0xB683AAE0u, 0xB683AAE0u, 0xB683AAE0u, 0xB683AAE0u, 0xB683AAE0u},
@@ -24,7 +25,7 @@ static const uint32_t GF[NG][NS] = {
     {0x96FDECEAu, 0x96FDECEAu, 0x96FDECEAu, 0x848D178Eu, 0x734C3290u, 0xE18017E5u},
     {0x9BBF2C5Du, 0xBA38C907u, 0xBA38C907u, 0x9BBF2C5Du, 0x9BBF2C5Du, 0x9BBF2C5Du},
     {0xEE035F7Cu, 0xEE035F7Cu, 0xD9169695u, 0xEE035F7Cu, 0xEE035F7Cu, 0xEE035F7Cu},
-    {0x46F5C67Bu, 0x46F5C67Bu, 0x46F5C67Bu, 0x46F5C67Bu, 0x46F5C67Bu, 0x46F5C67Bu},
+    {0xD924DCC9u, 0xD924DCC9u, 0xD924DCC9u, 0xD924DCC9u, 0xD924DCC9u, 0xD924DCC9u},
     {0xF8D3ED47u, 0xF8D3ED47u, 0xF8D3ED47u, 0xF8D3ED47u, 0xF8D3ED47u, 0xF8D3ED47u},
     {0xF83202E8u, 0xF83202E8u, 0xF83202E8u, 0xF83202E8u, 0xF83202E8u, 0xF83202E8u},
     {0x6B69A415u, 0x6B69A415u, 0x6B69A415u, 0x6B69A415u, 0x6B69A415u, 0x6B69A415u},

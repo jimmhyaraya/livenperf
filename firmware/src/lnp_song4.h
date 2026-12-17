@@ -3,7 +3,7 @@
  * were since 1.1; the values 1.4 kept with each were read only when the sound was gone, INIT now); the drums, no
  * reference, keep their values once (one record: another drum place takes it with its own kit, level, pan).
  * Pure (no flash, no globals): the editor's tests compile it (Web Developer, web/editor/test/layout.mjs). It needs,
- * before it: lnp_song_t / lnp_snd_t / lnp_ref_t, LNP_SP, lnp_su, lnp_su_set, lnp_ru (lnp_song.c), the P_* ids (core.h),
+ * before it: lnp_song3_t (2.0: 1.4's record) / lnp_snd_t / lnp_ref_t, LNP_SP, lnp_su, lnp_su_set, lnp_ru (lnp_song.c), the P_* ids (core.h),
  * memset / memcpy. Format: /mnt/project-files/livenperf/v141/canciones-referencias-formato-v4.txt */
 #define LNP_PL_KIND 3u                           /* a place's kind: LNP_SND_EMPTY, LNP_SND_PART, LNP_SND_DRUM */
 #define LNP_PL_MUTE 0x80u
@@ -36,14 +36,14 @@ typedef struct {
 } lnp_csong_t;
 _Static_assert(sizeof(lnp_plc_t) == 7u && sizeof(lnp_csong_t) == 274u && __builtin_offsetof(lnp_csong_t, plc) == 32u &&
                    __builtin_offsetof(lnp_csong_t, arp) == 144u && __builtin_offsetof(lnp_csong_t, dkit) == 200u &&
-                   __builtin_offsetof(lnp_csong_t, pref) == __builtin_offsetof(lnp_song_t, pref),
-               "a song as stored (1.4.1): 274 B, its header as lnp_song_t's");
+                   __builtin_offsetof(lnp_csong_t, pref) == __builtin_offsetof(lnp_song3_t, pref),
+               "a song as stored (1.4.1): 274 B, its header as lnp_song3_t's");
 _Static_assert(P_AORDER - P_AMODE + 1 == LNP_NARP && P_AT == LNP_NDR - 1u && P_AT < P_E0 && P_LEVEL == 0,
                "lnp_csong_t: the arpeggiator's 8, the drums' P_LEVEL .. P_AT");
 
-/* s (lnp_song_t, as 1.4 kept it: LNP_VER3, or one lnp_c_unpack made) -> c. dsnd: the place whose drums c keeps (not a
+/* s (lnp_song3_t, as 1.4 kept it: LNP_VER3, or one lnp_c_unpack made) -> c. dsnd: the place whose drums c keeps (not a
  * drum place: the first one). A song not whole: c empty */
-static void lnp_c_pack(lnp_csong_t *c, const lnp_song_t *s, uint32_t dsnd)
+static void lnp_c_pack(lnp_csong_t *c, const lnp_song3_t *s, uint32_t dsnd)
 {
     uint32_t n, j, dk = 0xFFu;
     memset(c, 0, sizeof *c);
@@ -98,9 +98,9 @@ static void lnp_c_pack(lnp_csong_t *c, const lnp_song_t *s, uint32_t dsnd)
             p->engine = r->a, p->preset = r->b;
     }
 }
-/* c -> d, the working record (lnp_song_t, LNP_VER): the references, the mix, the PAT arpeggiators, the drums' values.
+/* c -> d, 1.4.x's working record (lnp_song3_t, LNP_VER; 2.0 reads v4 with lnp_song5.h lnp_c4_w): the references, the mix, the PAT arpeggiators, the drums' values.
  * Names and a sound's other values are not there (the sound's own, lnp_pages.c lnp_snd_label, lnp_parts.c) */
-static void lnp_c_unpack(lnp_song_t *d, const lnp_csong_t *c)
+static __attribute__((unused)) void lnp_c_unpack(lnp_song3_t *d, const lnp_csong_t *c)
 {
     uint32_t n, j;
     memset(d, 0, sizeof *d);

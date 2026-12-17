@@ -3,8 +3,9 @@
 /* LIVEnPERF on the M-Vave SMK-37 Pro (BOARD_SMK37): what its controls do beyond the FM-1's. The hardware layer is
  * Snoop37's (hal/smk_input.h); the keys, knobs and buttons behave as the FM-1's (panel.c). The PO's control map
  * (/smk37/mapa-controles-smk37-en-es.txt, Jim's decisions 2026-12-06):
- *   a  the button LEDs; away from STAGE the pads are the FM-1's 16 white keys F3..G5, lit in the track's colour
- *   b  on STAGE (REH and SHOW) the pads are the stage's: the top row the song's parts 1-8, the bottom row T1 T2 T3 DR,
+ *   a  the button LEDs; away from STAGE the pads are the FM-1's 16 white keys F3..G5, lit in the song's colour (2.0)
+ *   b  on STAGE (REH and SHOW) the pads are the stage's: the top row the song's parts 1-8, the bottom row (2.0)
+ *      SOUND- SOUND+ STOP > DRUMS,
  *      PUNCH and DROP while held, LATCH, END / the next song (SHOW); the pedal jack: NEXT PART, held 1 s in SHOW the
  *      next song
  *   c  the faders: 2 banks of 4, each assigned (GLO > FADERS), with pickup and a dead band
