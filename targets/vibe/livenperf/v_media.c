@@ -585,6 +585,7 @@ static void vm_backup_step(void)
         vm_putn(vm_songver);
         vm_puts(",\"setVer\":");
         vm_putn(vm_setver);
+        vm_puts(",\"livenperf\":\"" LNP_VERSION "\"");   /* (QA VBF-FILES-15: whose backup it is, FILES shows it) */
         vm_puts(",\"date\":null,\"from\":\"VIBE\",\"objects\":[");
         vm_i = 0;
         vm_j = 0;
@@ -675,7 +676,8 @@ static struct {
     char sv[40];                                   /* a short string being read (a key, "format") */
     uint32_t svn, num, innum, numlen;
     uint8_t fmt_ok, ver_ok, ver_new;               /* ver_new: a version above ours (QA VBF-FILES-17) */
-    char fw[24], from[8];                          /* the file's "firmware" and "from" (FILES shows them) */
+    char fw[24], from[8], lv[8];                   /* the file's "firmware", "from", "livenperf" (FILES shows them) */
+    uint32_t sver, five;                           /* "songVer"; the format says v5 (QA VBF-FILES-15) */
     int cur_id;
     uint32_t cur_len, cur_crc;
     uint64_t data_off;
@@ -689,6 +691,8 @@ static void vm_js_value_end(void)                  /* a scalar ended at the curr
         vm_js.ver_ok = vm_js.num >= 1u && vm_js.num <= 2u;   /* (QA VBF-FILES-15: a newer one is told, not guessed) */
     if (d == 1 && !strcmp(k, "version") && vm_js.innum)
         vm_js.ver_new = vm_js.num > 2u;
+    if (d == 1 && !strcmp(k, "songVer") && vm_js.innum)
+        vm_js.sver = vm_js.num;
     if (d == 3 && vm_js.objs_depth == 2 && vm_js.innum) {
         if (!strcmp(k, "id"))
             vm_js.cur_id = vm_js.num < 128u ? (int)vm_js.num : -1;
@@ -728,6 +732,10 @@ static int vm_js_feed(const uint8_t *p, uint32_t n)   /* 0 ok, -1 not this file 
                 const char *k = vm_js.key[d < 8 ? d : 7];
                 if (d == 1 && !strcmp(k, "format"))
                     vm_js.fmt_ok = !strcmp(vm_js.sv, "livenperf-backup") || !strcmp(vm_js.sv, "livenperf-backup-v5");
+                if (d == 1 && !strcmp(k, "format"))
+                    vm_js.five = !strcmp(vm_js.sv, "livenperf-backup-v5");
+                if (d == 1 && !strcmp(k, "livenperf"))
+                    vm_scpy(vm_js.lv, vm_js.sv, sizeof vm_js.lv);
                 if (d == 1 && !strcmp(k, "firmware"))
                     vm_scpy(vm_js.fw, vm_js.sv, sizeof vm_js.fw);
                 if (d == 1 && !strcmp(k, "from"))
@@ -899,6 +907,11 @@ static void vm_rs_skip(uint32_t id, const char *why)
  * sample's header, zones and data CRC (ed_smp_end's). Objects bigger than the buffer: CRC only (and a sample's header) */
 #define VM_VBUF 16384u
 static uint8_t vm_vbuf[VM_VBUF];
+/* (QA VBF-FILES-13) an object is read whole into RAM before its BEGIN: a drive pulled while it is read leaves the unit's
+ * object as it was; once it is begun nothing comes from the drive (a sample slot, the biggest: SMP_USER_SIZE) */
+#define VM_STG SMP_USER_SIZE
+static uint8_t vm_stg[VM_STG];
+static uint32_t vm_ld;
 static uint32_t vm_vq, vm_vpos, vm_vcrc, vm_vdcrc, vm_checked;
 static uint32_t vm_song_bank_len(void)
 {
@@ -1232,7 +1245,7 @@ static void vm_restore_step(void)
             }
             vm_dpos = x->off;
             vm_dacc = vm_dbits = 0;
-            vm_rs_pos = 0;
+            vm_rs_pos = vm_ld = 0;
             vm_what("WRITING", -1);
             vm_step = 4;
             if (((id >= 41u && id <= 49u) || (id >= 52u && id <= 61u)) && !x->len) {
@@ -1299,6 +1312,21 @@ static void vm_restore_step(void)
                 vm_end(VM_E_BADFILE);              /* (Auditor 2 B3) short data: refused before SMP_BEGIN empties the slot */
                 return;
             }
+            if (vm_rs_pos == 0u && x->len <= VM_STG && vm_ld < x->len) {   /* (QA VBF-FILES-13) read it all first */
+                int t;
+                for (t = 0; t < 16 && vm_ld < x->len; t++) {
+                    int n = vm_b64_read(x->off + x->n64, vm_stg + vm_ld, x->len - vm_ld > 4096u ? 4096u : x->len - vm_ld);
+                    if (n < 0) {
+                        vm_end(vm_gone ? VM_E_GONE : VM_E_BADFILE);   /* (nothing begun: the unit's stays) */
+                        return;
+                    }
+                    if (!n)
+                        return;                    /* (not here yet) */
+                    vm_ld += (uint32_t)n;
+                }
+                if (vm_ld < x->len)
+                    return;
+            }
             if (vm_rs_pos == 0u) {
                 rc = smp ? vm_smp(11u, id - 32u, 0, 0, 0) : vm_bk_put(0, id, x->len, x->crc, 0, 0);
                 if (rc) {
@@ -1317,7 +1345,10 @@ static void vm_restore_step(void)
                 int n;
                 if (smp && vm_rs_pos < 512u)
                     want = 512u - vm_rs_pos;       /* (a sample: its header first, kept for SMP_END) */
-                n = vm_b64_read(x->off + x->n64, vm_obj, want);
+                if (x->len <= VM_STG)               /* (staged: from RAM) */
+                    memcpy(vm_obj, vm_stg + vm_rs_pos, want), n = (int)want;
+                else
+                    n = vm_b64_read(x->off + x->n64, vm_obj, want);
                 if (n < 0) {
                     if (!smp)
                         vm_bk_put(3, id, 0, 0, 0, 0);
@@ -3147,6 +3178,15 @@ static void vx_draw_restore(void)
     uint32_t g;
     vx_head("RESTORE", 0);
     vm_scpy(t, vm_js.from[0] ? vm_js.from : "", sizeof t);   /* (UX: the model it came from and the file's date) */
+    {   /* (QA VBF-FILES-15) and the LIVEnPERF it came from: its own word, or what its songs say (v5: 2.0; v4: 1.4) */
+        const char *lv = vm_js.lv[0] ? vm_js.lv : vm_js.five || vm_js.sver >= 5u ? "2.0" : vm_js.sver == 4u ? "1.4" : 0;
+        if (lv) {
+            if (t[0])
+                vm_scat(t, " ", sizeof t);
+            vm_scat(t, "V", sizeof t);
+            vm_scat(t, lv, sizeof t);
+        }
+    }
     if (vx_file_mtime > 0) {
         char d[16];
         vx_date(d, vx_file_mtime);
@@ -3643,7 +3683,9 @@ static void vx_job_done(void)
         vx_scr = vx_after == VX_PROG ? VX_TASKS : vx_after;
         if (vm_st.job == VM_RESTORE && (e == VM_E_GONE || e == VM_E_CANCEL) && vm_i > 1u) {
             static const char *const G[4] = {"SONGS", "SOUNDS", "SAMPLES", "SETTINGS"};
-            vx_say(e == VM_E_GONE ? "DRIVE REMOVED: STOPPED AT " : "STOPPED AT ", G[vx_grp_of(vm_plan[vm_i - 1u])]);
+            vx_say(e == VM_E_GONE ? "DRIVE REMOVED AT " : "STOPPED AT ", G[vx_grp_of(vm_plan[vm_i - 1u])]);
+            if (e == VM_E_GONE)                    /* (QA VBF-FILES-13: the way back, the backup made just before) */
+                vm_scat(vx_bar, ": AUTO BACKUP KEPT", sizeof vx_bar);
         } else
             vx_say(vx_err(e), "");
         return;
