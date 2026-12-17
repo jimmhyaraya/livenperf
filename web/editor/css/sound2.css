@@ -321,7 +321,7 @@ body.editing .sed .vc, body.editing .sed fieldset.pg .ctls > label.f { min-heigh
 .sed .sedstrip .sgrp { min-width: 0; flex: 0 0 auto; }
 .sed .sedstrip .slab { font: 16px/1.1 LNP, ui-monospace, monospace; color: var(--sc, #ffb54a); border-bottom: 2px solid var(--sc, #ffb54a); margin: 0 0 3px; text-transform: uppercase; }
 .sed .sedstrip .scells { display: flex; gap: 3px; }
-.sed .sedstrip .scells > .vc, .sed .sedstrip .scells > label.f { flex: 0 0 auto; width: 76px; min-height: 40px; padding: 2px 6px; gap: 1px; border-radius: 6px; }
+.sed .sedstrip .scells > .vc, .sed .sedstrip .scells > label.f { flex: 0 0 auto; width: 88px; min-height: 40px; padding: 2px 6px; gap: 1px; border-radius: 6px; }
 .sed .sedstrip .scells > .vc.vc-sel { width: 84px; }
 .sed .sedstrip .vcval, .sed .sedstrip .scells > label.f select { font: 16px/1.1 LNP, ui-monospace, monospace; }
 .sed .sedstrip .vcbar { height: 3px; }
@@ -378,7 +378,7 @@ body.editing .sed .sedstrip { margin-bottom: 0; }
   body.editing .top .brand b { display: none; }
   body.editing .sed > .sedhead { margin: 0; padding: 0; gap: 4px 8px; align-items: center; z-index: 6; background: var(--bg); }
   body.editing .sed > .sedhead .sedid { flex: 1 1 auto; gap: 4px 8px; min-width: 0; }
-  body.editing .sed > .sedhead .sedid .crumb { flex: 0 0 auto; font-size: 0; margin: 0; }
+  body.editing .sed > .sedhead .sedid .crumb { flex: 0 1 auto; min-width: 0; font-size: 14px; margin: 0; }   /* RD-22: song and place visible */
   body.editing .sed > .sedhead .sedid .crumb .backbtn { font-size: 16px; }
   body.editing .sed > .sedhead input.sedname { flex: 0 0 auto; width: 13ch; min-width: 8ch; }
   body.editing .sed > .sedhead .chips { flex: 0 1 auto; min-width: 0; gap: 4px 6px; }
@@ -390,14 +390,16 @@ body.editing .sed .sedstrip { margin-bottom: 0; }
   /* the page does not scroll: the four panels keep their size and the strip below them is what scrolls (a second row of wells, ARP playing...) */
   body.editing .sed { display: flex; flex-direction: column; height: calc(100vh - var(--toph, 36px) - 14px); }
   body.editing .sed > .sedgrid { flex: 0 0 auto; }
-  body.editing .sed > .sedstrip { flex: 1 1 auto; min-height: 72px; overflow-y: auto; overflow-x: hidden; align-content: flex-start; }
+  body.editing .sed > .sedstrip { flex: 1 1 auto; min-height: 104px; overflow-y: auto; overflow-x: hidden; align-content: flex-start; }
   body.editing .sed > :not(.sedgrid):not(.sedstrip):not(.sedhead) { flex: 0 0 auto; }
 }
 @media (min-width: 1000px) and (max-width: 1699px) {
   body.editing .sed > .sedhead { position: sticky; top: var(--toph, 34px); flex: 0 0 auto; flex-wrap: wrap; padding: 3px 0; }
   body.editing .sed > .sedhead .sedid, body.editing .sed > .sedhead .chips { flex-wrap: wrap; }
   body.editing .sed > .sedhead .sedact { flex-wrap: wrap; }
-  body.editing .sed > .sedstrip { min-height: 40px; }
+  body.editing .sed > .sedstrip { min-height: 104px; }   /* RD-41: at least one whole row of cells (72 px + label) */
+  body.editing .sed > .sedgrid .grs canvas.grc { height: 88px; }
+  body.editing .sed > .sedgrid fieldset.pg.sc-env .grs canvas.grc, body.editing .sed > .sedgrid fieldset.pg.sc-lfo .grs canvas.grc { height: 72px; }
 }
 @media (min-width: 1700px) {
   body.editing .sed > .sedhead { position: fixed; top: 0; left: var(--sedl, 420px); right: var(--sedr, 60px); height: var(--toph, 44px); flex-wrap: nowrap; z-index: 6; background: transparent; }
@@ -426,3 +428,21 @@ body.editing[data-tab="set"] #sounds { margin: 0; padding-top: 0; padding-bottom
 .ic-star0, .ic-star1 { width: 13px; height: 13px; vertical-align: -2px; clip-path: polygon(50% 0, 62% 35%, 98% 36%, 69% 58%, 80% 93%, 50% 72%, 20% 93%, 31% 58%, 2% 36%, 38% 35%); }
 .ic-star0 { opacity: .4; }
 button.star .ic { width: 15px; height: 15px; }
+/* RD-42: the Set's sounds table from 1000 to 1439 px: tighter cells, actions in a block of two short lines (no sideways scroll, not 168 px rows) */
+@media (min-width: 1000px) and (max-width: 1439px) {
+  table.snd.s5 td, table.snd.s5 th { padding: 4px 3px; }
+  table.snd.s5 input[type=number] { width: 3.6em !important; }
+  table.snd.s5 select { max-width: 8.5ch; }
+  table.snd.s5 td:nth-child(2) { min-width: 10ch; }
+  table.snd.s5 td:nth-child(3) { white-space: normal; min-width: 0; }
+  table.snd.s5 td.r { width: 150px; min-width: 150px; display: table-cell; }
+  table.snd.s5 td.r button { padding: 2px 6px; margin: 1px 1px; }
+  table.snd.s5 td.uused { display: none; }
+}
+@media (min-width: 1000px) and (max-width: 1199px) {
+  table.snd.s5 th:nth-child(3), table.snd.s5 td:nth-child(3) { display: none; }
+  table.snd.s5 td:nth-child(2) { max-width: 11ch; overflow: hidden; text-overflow: ellipsis; }
+  table.snd.s5 td.r { width: 130px; min-width: 130px; }
+  table.snd.s5 input[type=number] { width: 3.2em !important; }
+  table.snd.s5 select { max-width: 6.5ch; }
+}

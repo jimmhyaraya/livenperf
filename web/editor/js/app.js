@@ -25,7 +25,7 @@ const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_T
 import { SoundEditor, groupsFor } from "./sound.js";
 import * as VZ from "./viz.js";
 import { libWrap } from "./libpanel.js";
-import { fullLabel, KCOL } from "./labels.js";
+import { fullLabel, tabLabel, KCOL } from "./labels.js";
 import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
@@ -95,6 +95,7 @@ function bankWords(s) {
 // (the unit's name first, then the values: a value naming a unit, "the FM-1" a move came from, stays as it is)
 // (2.0) a key's "$20" variant is what a unit with sounds in places shows (no tracks, no T1..T3): the 1.x wording stays for 1.x units
 const is20 = () => !!(typeof st !== "undefined" && st && st.lay && st.lay.v === 5);
+function sy(t) { return String(t).split(/([●▶◉→–])/).filter((x) => x !== "").map((x) => (/^[●▶◉→–]$/.test(x) ? h("span", { class: "nolnp" }, x) : x)); }   // (RD-9) ● ▶ ◉ → – are not in the LNP fonts: system font
 const T = (k, vars) => { const k20 = k + "$20"; if (is20() && (STR[lang][k20] ?? STR.en[k20]) != null) k = k20; let s = unitWords(STR[lang][k] ?? STR.en[k] ?? k); if (!/^(names|tipNames)/.test(k)) s = bankWords(s); if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
 // the connected unit's model: what it reports (USB), else its board (INFO: 0 the FM-1, 1 the SMK-37), with the version
 function unitOf(d, info) {
@@ -205,6 +206,7 @@ async function read(force, keep = false) {
 }
 async function send() {
   if (!dev || busy) return;
+  undo = null;                                           // (RD-40) what was sent cannot be undone from here
   busy = true; header(); sayK("sending"); progress(0);
   try {
     const n = st.changeCount();
@@ -247,6 +249,7 @@ function inSet(k) { return st.setobj.set.slot.includes(k); }
 // Undo next to where it was; a Read or a file opened drops it
 let undo = null;                                         // {where, text, fn}
 function undoBar(where) {
+  if (undo && undo.ok && !undo.ok()) undo = null;          // (RD-40) the song changed after the drop: nothing left to undo
   if (!undo || undo.where !== where) return null;
   return h("p", { class: "note undo" }, undo.text, " ", h("button", { class: "small", onclick: () => { const u = undo; undo = null; u.fn(); touched(); render(); } }, T("undoIt")));
 }
@@ -278,7 +281,7 @@ function libraryCard() {
   const items = st.songs.map((s, k) => h("li", { class: (k === cur ? "sel " : "") + (s.used ? "" : "empty"), onclick: () => { if (s.used) { cur = k; render(); showSong(); } },
     ...(s.used ? dropOn((d) => d && d.type === "snd" && d.slot !== k, (d) => dropSound(st.songs[d.slot], d.k, s, v5on(s) ? -1 : d.k)) : {}) },
     h("span", { class: "n" }, slotLabel(k)), h("span", { class: "nm", "data-k": s.bad ? null : k }, s.bad ? T("unreadable") : s.used ? s.name || slotLabel(k) : T("empty")),
-    s.used ? h("span", { class: "meta" }, inSet(k) ? "●" : "") : null,
+    s.used ? h("span", { class: "meta" }, inSet(k) ? sy("●") : "") : null,
     h("span", { class: "ctl" + (s.used ? " add" : "") }, s.used
       ? h("button", { title: T("add") + ": " + T("tipAddSet"), "aria-label": T("add"), disabled: st.setobj.set.slot.length >= LNP.SETMAX,   /* (the unit takes a song twice too: lnp_song.c; RD-30: a short "+" that keeps the name visible; the button no longer sits over the name) */ onclick: (e) => { e.stopPropagation(); st.setobj.set.slot.push(k); render(); } }, "+", h("span", { class: "vh" }, " " + T("add")))
       : s.bad ? null : h("button", { title: T("tipNewSong"), onclick: (e) => { e.stopPropagation(); newSong(k); } }, "+ " + T("newSong")))));
@@ -679,6 +682,7 @@ const browseBtns = (tag) => (dev && st.info ? h("span", { class: "brw" },
   h("button", { class: "small", title: T("tipBrwUp"), "aria-label": T("tipBrwUp"), onclick: () => browseStep(-1, tag) }, ic("up")),
   h("button", { class: "small", title: T("tipBrwDn"), "aria-label": T("tipBrwDn"), onclick: () => browseStep(1, tag) }, ic("dn"))) : null);
 window.addEventListener("keydown", (e) => {
+  if (undo && undo.ok && !undo.ok()) undo = null;
   if ((e.key === "z" || e.key === "Z") && (e.ctrlKey || e.metaKey) && !e.shiftKey && !sed && undo && undo.where === "drop") {   // (RD-25: Ctrl+Z undoes the last drop; a text field keeps its own)
     const tn = e.target && e.target.tagName;
     if (tn !== "INPUT" && tn !== "TEXTAREA" && tn !== "SELECT") { e.preventDefault(); const u = undo; undo = null; u.fn(); touched(); render(); return; }
@@ -839,7 +843,17 @@ function withUndo5(songs, fn) {
   const snap = songs.filter((x, i) => x && x.v5 && songs.indexOf(x) === i).map((x) => [x, JSON.stringify(x.v5), x.used]);
   const r = fn();
   const changed = snap.filter(([x, j]) => JSON.stringify(x.v5) !== j);
-  if (changed.length) undo = { where: "drop", text: T("dropDone"), fn: () => { for (const [x, j, u] of changed) { x.v5 = JSON.parse(j); x.used = u; proj5(x); } } };
+  if (changed.length) {
+    // (RD-40) only the places the drop touched go back (a level written later elsewhere stays); it stops being offered after any other change
+    const ent = changed.map(([x, j, u]) => {
+      const a = JSON.parse(j), b = x.v5, pls = [], keys = [];
+      for (const k of Object.keys(b)) if (k !== "pl" && JSON.stringify(a[k]) !== JSON.stringify(b[k])) keys.push(k);
+      for (let i = 0; i < b.pl.length; i++) if (JSON.stringify(a.pl[i]) !== JSON.stringify(b.pl[i])) pls.push(i);
+      return { x, a, u, pls, keys, after: JSON.stringify(b) };
+    });
+    undo = { where: "drop", text: T("dropDone"), ok: () => ent.every((e) => JSON.stringify(e.x.v5) === e.after),
+      fn: () => { for (const e of ent) { for (const i of e.pls) e.x.v5.pl[i] = e.a.pl[i]; for (const k of e.keys) e.x.v5[k] = e.a[k]; e.x.used = e.u; proj5(e.x); } } };
+  }
   if (changed.length) render();
   return r;
 }
@@ -1435,9 +1449,9 @@ function patGrid(c) {
   return [
     h("div", { class: "row patbar" },
       h("button", { class: "small" + (playing ? " primary" : ""), disabled: !pat.length, title: T("patPlayTip"),
-        onclick: () => { if (playing) patPrev.stop(); else { patPrev.key = c.key; patPrev.onStep = onStep; patPrev.start(c.get, c.opts); } render(); } }, playing ? "■ " + T("patStop") : "▶ " + T("patPlay")),
-      ps.rec ? null : h("button", { class: "small", title: T("patRecTip"), onclick: recStart }, "● " + T("patRec")),
-      ps.rec ? null : h("button", { class: "small", title: T("tipPatRt"), onclick: rtStart }, "◉ " + T("patRt")),
+        onclick: () => { if (playing) patPrev.stop(); else { patPrev.key = c.key; patPrev.onStep = onStep; patPrev.start(c.get, c.opts); } render(); } }, playing ? "■ " + T("patStop") : sy("▶ " + T("patPlay"))),
+      ps.rec ? null : h("button", { class: "small", title: T("patRecTip"), onclick: recStart }, sy("● " + T("patRec"))),
+      ps.rec ? null : h("button", { class: "small", title: T("tipPatRt"), onclick: rtStart }, sy("◉ " + T("patRt"))),
       h("label", { class: "f" }, h("span", {}, T("patLen")), sel(lens.map((v) => [v, String(v)]), view.len, (v) => { const g = empty ? view : PG.decode(pat); commit(PG.setLen(g, v)); }, { disabled: ps.rec })),
       h("label", { class: "f" }, h("span", {}, T("patStepLen")), sel([1, 2, 3, 4, 6, 8, 16].map((v) => [v, String(v)]), ps.step, (v) => { ps.step = v; })),
       h("span", { class: "f" }, h("span", {}, T("patOct")), h("span", { class: "row tight" },
@@ -1447,10 +1461,10 @@ function patGrid(c) {
       ps.rec ? null : h("label", { class: "btn small", title: T("midTip") }, h("span", {}, T("midImport")),
         h("input", { type: "file", accept: ".mid,.midi,audio/midi", hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) midOpen(f); } })),
       h("span", { class: "note" }, h("b", { class: pat.length >= maxEv ? "full" : "" }, T("patCount", { n: pat.length, m: maxEv, s: g0.len })), c.rate ? [" · ", T("patRate", { r: c.rate })] : null)),
-    ps.rec && ps.rt ? h("div", { class: "patrec" }, h("p", { class: "note" }, h("b", {}, "◉ " + (ps.msg || T("patRtOn")))),
+    ps.rec && ps.rt ? h("div", { class: "patrec" }, h("p", { class: "note" }, h("b", {}, sy("◉ " + (ps.msg || T("patRtOn"))))),
       h("div", { class: "row" }, h("button", { class: "small primary", onclick: () => recEnd(true) }, T("done")), h("button", { class: "small", onclick: () => recEnd(false) }, T("patCancel"))))
     : ps.rec ? h("div", { class: "patrec" },
-      h("p", { class: "note" }, h("b", {}, "● " + T("patRecOn", { n: ps.cur + 1 })), " ", T("patRecHelp")),
+      h("p", { class: "note" }, h("b", {}, sy("● " + T("patRecOn", { n: ps.cur + 1 }))), " ", T("patRecHelp")),
       h("div", { class: "row" },
         h("button", { class: "small", onclick: ps.rest }, T("patRest") + " (␣)"),
         h("button", { class: "small", disabled: !PG.noteAt(PG.decode(pat), ps.cur - 1), onclick: ps.tie }, T("patTie") + " (-)"),
@@ -1479,7 +1493,7 @@ function patGrid(c) {
     h("div", { class: "row tight" },
       h("button", { class: "small", disabled: ps.kbd <= 0, onclick: () => { ps.kbd = Math.max(0, ps.kbd - 12); render(); } }, ic("lf"), " " + nn(Math.max(0, ps.kbd - 12))),
       piano,
-      h("button", { class: "small", disabled: ps.kbd >= 96, onclick: () => { ps.kbd = Math.min(108, ps.kbd + 12); render(); } }, nn(Math.min(108, ps.kbd + 12)) + " ▶"))];
+      h("button", { class: "small", disabled: ps.kbd >= 96, onclick: () => { ps.kbd = Math.min(108, ps.kbd + 12); render(); } }, sy(nn(Math.min(108, ps.kbd + 12)) + " ▶")))];
 }
 const patOpts = (s, d) => () => { const q = sed && sed.desc[18]; return { bpm: s ? s.bpm : 120, rate: q && q.names.length && d ? q.names[d.p[18] - q.min] : "1/16", oct: d ? d.p[19] : 1, gate: d ? d.p[20] : 96 }; };
 const patSummary = (ev) => { const g = PG.decode(ev); return T("patSum", { n: ev.length, s: g.len }); };
@@ -1527,7 +1541,7 @@ function patternsTab() {
     const u = usesText(i);
     return h("tr", { class: i === i0 ? "sel" : "" },
       h("td", { class: "n" }, h("b", {}, pLabel(i))),
-      h("td", {}, p ? [patSummary(p), patNext(i) >= 0 ? " → " + pLabel(patNext(i)) : ""] : h("span", { class: "note" }, T("patEmptySlot"))),
+      h("td", {}, p ? [patSummary(p), patNext(i) >= 0 ? sy(" → " + pLabel(patNext(i))) : ""] : h("span", { class: "note" }, T("patEmptySlot"))),
       h("td", { class: "note" }, u.length ? u.join(", ") : "—"),
       h("td", { class: "r" },
         h("button", { class: "small" + (i === i0 ? " primary" : ""), onclick: () => { patTab.sel = i; render(); } }, T(p ? "patEditBtn" : "patNew")),
@@ -1648,8 +1662,8 @@ function soundEditor(s) {
     if (!shown.length) shown = main.map((g) => g.id);
     const ws = all.map((g) => ({ g, cv: h("canvas", { class: "grc", "data-kind": g.id, title: String(g.title || g.id).toUpperCase() + (g.why ? " · " + g.why : "") }) }));
     const grid = h("div", { class: "grs" }, ws.map((w) => w.cv)), ro = h("span", { class: "grro" });
-    const tabs = all.length > 1 ? all.map((g) => h("button", { class: "grtab", type: "button", "data-g": g.id, onclick: () => show(g.id) }, String(g.title).toUpperCase())) : [];
-    const one = all.length === 1 && String(all[0].title).toUpperCase() !== String(scc === "sc-env" ? "ENV" : scc === "sc-lfo" ? "LFO" : title).toUpperCase() ? [h("span", { class: "grtab on one" }, String(all[0].title).toUpperCase())] : [];
+    const tabs = all.length > 1 ? all.map((g) => h("button", { class: "grtab", type: "button", "data-g": g.id, onclick: () => show(g.id) }, tabLabel(g.title, lang))) : [];
+    const one = all.length === 1 && String(all[0].title).toUpperCase() !== String(scc === "sc-env" ? "ENV" : scc === "sc-lfo" ? "LFO" : title).toUpperCase() ? [h("span", { class: "grtab on one" }, tabLabel(all[0].title, lang))] : [];
     const head = h("div", { class: "grh", style: `--a:${col}` }, h("b", { class: "grt" }, cap), ...tabs, ...one, ro);
     const draw = () => {
       const rd = [];
@@ -1662,7 +1676,7 @@ function soundEditor(s) {
       });
       grid.style.gridTemplateColumns = shown.length > 1 ? "1fr 1fr" : "1fr";
       head.querySelectorAll(".grtab[data-g]").forEach((t) => t.classList.toggle("on", shown.includes(t.dataset.g)));
-      ro.textContent = rd.join("  ·  ");
+      ro.replaceChildren(...sy(rd.join("  ·  ")));
     };
     const show = (id) => {
       if (shown.includes(id)) return;
@@ -1767,7 +1781,7 @@ function soundEditor(s) {
   const arpCells = (ids) => {
     const q = sed.desc[17];
     if (!q || !q.names.length) return ids.flatMap((i) => ctl(i) || []);
-    const mode = selCell(q.label.trim(), q.names.map((n, i) => [q.min + i, n]), d.p[17], (x) => { d.p[17] = x; sedLive(17, x); if (x !== AM_PAT) patPrev.stop(); render(); });
+    const mode = selCell(fullLabel(q.label.trim(), "", lang), q.names.map((n, i) => [q.min + i, n]), d.p[17], (x) => { d.p[17] = x; sedLive(17, x); if (x !== AM_PAT) patPrev.stop(); render(); });
     mode.title = T("arpModeT");
     return [mode, ...(d.p[17] === 0 ? [] : ids.filter((i) => i > 17).flatMap((i) => ctl(i) || []))];
   };
@@ -2696,15 +2710,15 @@ function fUsers(e, p) {
   });
   return out;
 }
-const usedCell = (u) => (u.length ? h("span", { title: T("uUsedTip") }, "→ " + T("uUsedIn", { list: u.slice(0, 3).map((x) => x.label + (x.ref ? "" : " " + T("uCopy"))).join(", ") + (u.length > 3 ? ` +${u.length - 3}` : "") }))
+const usedCell = (u) => (u.length ? h("span", { title: T("uUsedTip") }, sy("→ " + T("uUsedIn", { list: u.slice(0, 3).map((x) => x.label + (x.ref ? "" : " " + T("uCopy"))).join(", ") + (u.length > 3 ? ` +${u.length - 3}` : "") })))
   : null);
 const uUsedCell = (i) => { const u = uUsers(i);
-  return u.length ? h("span", { title: T("uUsedTip") }, "→ " + T("uUsedIn", { list: u.slice(0, 3).map((x) => x.label + (x.ref ? "" : " " + T("uCopy"))).join(", ") + (u.length > 3 ? ` +${u.length - 3}` : "") }))
+  return u.length ? h("span", { title: T("uUsedTip") }, sy("→ " + T("uUsedIn", { list: u.slice(0, 3).map((x) => x.label + (x.ref ? "" : " " + T("uCopy"))).join(", ") + (u.length > 3 ? ` +${u.length - 3}` : "") })))
     : null; };
 // (0.17, Jim: "un gráfico que explique la relación") where a voice comes from and where it ends up
 const fm6Flow = () => h("div", { class: "flow", role: "img", "aria-label": T("flowAria") },
   ...[["flow1", "flow1b"], ["flow2", "flow2b"], ["flow3", "flow3b"], ["flow4", "flow4b"]].flatMap(([a, b], i) =>
-    [i ? h("span", { class: "arr" }, "→") : null, h("div", { class: "box" }, h("b", {}, T(a)), h("span", {}, T(b)))]));
+    [i ? h("span", { class: "arr nolnp" }, "→") : null, h("div", { class: "box" }, h("b", {}, T(a)), h("span", {}, T(b)))]));
 // (0.17, Jim) a USER sound on FM6: the voice it plays, " · voice B3 E.PIANO 1" (F1-F8: the built-in ones)
 function fm6VoiceOf(r) {
   if (!st.info || r.engine !== st.info.engines.indexOf("FM6")) return "";
@@ -3135,7 +3149,7 @@ function libraryTab() {
   const bDrop = (k) => dropOn((d) => !!d && d.type === "fmv" && !!fx && !busy, (d) => { const x = fx.rows[d.i]; if (x) fxWrite(false, { ...x, on: true, to: k }); });
   const fmRows = lib.fm6.slots.map((pk, k) => !pk ? (fx ? h("tr", { class: "empty", ...bDrop(k) }, h("td", { class: "n" }, "B" + (k + 1)), h("td", { class: "note" }, T("empty")), h("td", { class: "note" }, T("dndDropVoice")), h("td", {})) : null)
     : h("tr", { ...bDrop(k) }, h("td", { class: "n" }, "B" + (k + 1)), h("td", {}, h("b", {}, FM6.name(FM6.unpack(pk)) || "?")),
-    h("td", { class: "note" }, ((u) => (u.length ? "→ " + T("fm6PlayedBy", { list: u.slice(0, 4).join(", ") + (u.length > 4 ? ` +${u.length - 4}` : "") }) : T("fm6NoUse")))(bUsers(k))),
+    h("td", { class: "note" }, ((u) => (u.length ? sy("→ " + T("fm6PlayedBy", { list: u.slice(0, 4).join(", ") + (u.length > 4 ? ` +${u.length - 4}` : "") })) : T("fm6NoUse")))(bUsers(k))),
     h("td", { class: "r" },
       h("button", { class: "small", title: T("tipSyx"), onclick: () => download(FM6.singleSysex(FM6.unpack(pk)), `${fileSafe(FM6.name(FM6.unpack(pk)))}.syx`) }, ".syx"),
       h("button", { class: "small danger", disabled: busy, title: T("fm6Clear"), "aria-label": T("fm6Clear"),
@@ -3652,7 +3666,7 @@ $("bSave").onclick = saveFile;
 $("fOpen").onchange = (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ""; };
 $("sNames").onchange = (e) => { names = e.target.value === "banks" ? "banks" : "songs"; localStorage.setItem("lnp-ed-names", names); namesWrite(); if (said) said(); render(); };
 $("bLang").onclick = () => { lang = lang === "es" ? "en" : "es"; localStorage.setItem("lnp-ed-lang", lang); if (said) said(); render(); };
-$("tabs").onclick = (e) => { const t = e.target.dataset.tab; if (t) { tab = t; render(); } };
+$("tabs").onclick = (e) => { const t = e.target.dataset.tab; if (t) { if (undo && undo.where === "drop") undo = null; tab = t; render(); } };
 window.addEventListener("beforeunload", (e) => { if (dev && st.dirty) { e.preventDefault(); e.returnValue = T("unsaved"); } });
 if (new URLSearchParams(location.search).has("demo")) connect("demo");
 if (com.takeHash(location.hash)) { history.replaceState(null, "", location.pathname + location.search); tab = "community"; }   // (back from Google)
