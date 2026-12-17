@@ -19,7 +19,7 @@
 #define WEB_UI_EXTERN
 #endif
 #ifndef LNP_VERSION
-#define LNP_VERSION "0.2-dev"         /* (INFO, the splash: the VIBE port's own; a release passes -DLNP_VERSION) */
+#define LNP_VERSION "2.0"             /* (INFO, the splash: the VIBE port's own; a release passes -DLNP_VERSION) */
 #endif
 #define LNP_AT 1                  /* (2.0-A) a MIDI keyboard's pressure (channel or poly) plays the sound's AFTERTOUCH */
 #define LNP_PADS 1                /* (2.0) the pads' four modes (lnp_pads.c), the VIBE's 4 x 4 */
