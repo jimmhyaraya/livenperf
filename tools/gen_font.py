@@ -25,8 +25,10 @@ FONTS = Path(__file__).resolve().parents[1] / "assets" / "fonts"
 # anti-aliasing at their design size and enlarged by an integer factor
 # SLOOP 2.6: Terminus Bold (the same 8 x 16 cell and advances as the regular one: no layout moves), drawn in
 # capitals only (gfx.c glyph); the regular ter-u16n.bdf stays for the web editor's font (gen_webfont.py)
-SIZES = [("S", "ter-u16b.bdf", 16, 1, True, 32, 126),   # ASCII (LIVEnPERF: the screen has no accents; the U-umlaut of Hugelton drawn by hand, ui_menu.c)
-         ("L", "ter-u16b.bdf", 16, 2, True, 32, 95)]   # values / titles: digits, signs, capitals
+# LIVEnPERF 2.0 (image D, UX 2026-12-17): S = lnp-8x16.bdf, LIVEnPERF's own letter: Spleen 8x16 (BSD-2-Clause,
+# assets/fonts/Spleen-LICENSE.txt) with its 4 and Y redrawn; the same 8 x 16 cell and advances as Terminus: no layout moves
+SIZES = [("S", "lnp-8x16.bdf", 16, 1, True, 32, 126),   # ASCII (LIVEnPERF: the screen has no accents; the U-umlaut of Hugelton drawn by hand, ui_menu.c)
+         ("L", "lnp-8x16.bdf", 16, 2, True, 32, 95)]   # values / titles: digits, signs, capitals
 PAD = 2
 
 
