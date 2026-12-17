@@ -9,6 +9,7 @@ import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js
 import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js";   // (2.0: the v5 song)
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 import * as PT from "./transport.js";
+import { playPanel } from "./play.js";
 import * as PG from "./patgrid.js";
 import * as BK from "./backup.js";
 import { USER_KINDS } from "./soundfile.js";
@@ -1616,7 +1617,7 @@ function soundEditor(s) {
   sed.gOf = gOf;
   sed.live = live;
   const titles = sed.names ? sed.names.titles : [];
-  const groups = groupsFor(d.kind, st.info.pe0, AT_UI && st.info.board === 1).flatMap(([g, ids]) => (g === "gEngine" ? [[titles[0] || T("gEngine"), ids.slice(0, 4)], [titles[1] || T("gEngine"), ids.slice(4)]] : [[T(g), ids]]));
+  const groups = groupsFor(d.kind, st.info.pe0, AT_UI && st.info.board === 1).flatMap(([g, ids]) => (g === "gEngine" ? [[titles[0] || T("gEngine"), ids.slice(0, 4), "sc-osc"], [titles[1] || T("gEngine"), ids.slice(4), "sc-flt"]] : [[T(g), ids, { gEnv: "sc-env", gLfo: "sc-lfo", gFx: "sc-fx", gArp: "sc-arp" }[g] || ""]]));
   const reload = (f) => sq(async () => { sed.busy = true; render(); await f(); await soundMeta(); sed.busy = false; render(); });
   const pick = (engine, preset) => reload(async () => {
     const old = sed.names && sed.names.list[d.preset];
@@ -1664,14 +1665,15 @@ function soundEditor(s) {
       d.kind === 1 ? transCtl() : null,
       d.kind === 1 ? (st.lay.v === 5 ? null : h("label", { class: "f" }, h("span", {}, T("playsOn")), sel([0, 1, 2].map((t) => [t, T("track", { n: t + 1 })]), sed.t, (t) => { const k = sed.k; sq(async () => { await soundClose1(); }); soundOpen(s, k, false, t); }))) : null),
     h("div", { class: "sedgrid" },
-      groups.flatMap(([title, ids]) => {
+      groups.flatMap(([title, ids, scc]) => {
       if (d.kind === 1 && ids[0] === 17) return arpPanel(title, ids, ctl, d, s);
       const c = ids.filter((id) => !(d.kind === 1 && id === P_TRANS)).flatMap((id) => ctl(id) || []);   // (TRANS: at the top, transCtl)
       if (!c.length) return [];
       const vz = d.kind === 1 ? vizFor(ids) : [];
-      return [h("fieldset", { class: "pg" + (vz.length ? " vzp" : "") }, h("legend", {}, title),
+      return [h("fieldset", { class: "pg" + (vz.length ? " vzp" : "") + (scc ? " " + scc : "") }, h("legend", {}, title),
         vz.length ? h("div", { class: "viz" }, vz) : null, h("div", { class: "ctls" }, c))];
     })),
+    playBox(),
     h("div", { class: "row" },
       h("button", { class: "small", title: T("tipRevert"), onclick: () => reload(async () => { Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await se.load(d); }) }, T("revert")),
       s.slot === "U" ? h("button", { class: "small ghost", title: T("tipUEdDiscard"), onclick: () => sq(async () => { Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await soundClose1(); uSong = null; render(); }) }, T("uEdDiscard")) : null,
@@ -2859,6 +2861,9 @@ const starBtn = (k) => h("button", { class: "star" + (starOn(k) ? " on" : ""), "
 const kindClass = (k) => "k-" + String(k || "none").toUpperCase().replace(/[^A-Z0-9]/g, "");
 let sndCards = (() => { try { return localStorage.getItem(viewKey) === "cards"; } catch (_) { return false; } })();
 const sndViewBtn = () => h("button", { class: "small", title: T("tipCards"), "aria-pressed": sndCards ? "true" : "false", onclick: () => { sndCards = !sndCards; try { localStorage.setItem(viewKey, sndCards ? "cards" : "list"); } catch (_) {} render(); } }, sndCards ? T("viewList") : T("viewCards"));
+// (P2) play sounds without the unit: one piano panel, moved to where it is wanted (sound editor, Sounds tab)
+let playEl = null;
+const playBox = () => (playEl = playEl || playPanel({ h, T, send: (b) => PT.emuMidi(b) === true, channel: () => 0 }));
 function soundsTab() {
   const card = (title, ...body) => h("section", { class: "card" }, h("h2", {}, title), ...body);
   if (!dev || !st.info) return [card(T("sbTitle"), h("p", { class: "note" }, T("sbNeedsDevice")))];
@@ -2919,6 +2924,7 @@ function soundsTab() {
     uToPanel(),
     sed && sed.slot === "U" && uSong ? h("div", { class: "uEd" }, soundEditor(uSong)) : null,
     loading ? h("p", { class: "note" }, T("loadingNames")) : null,
+    playBox(),
     sb.orig === "com" ? null : h("div", { class: "tablewrap sbl" }, h("table", { class: "snd" + (sndCards ? " cards" : "") }, h("thead", {}, head), h("tbody", {}, rows.length ? rows : [h("tr", {}, h("td", { colspan: 7, class: "note" }, loading ? "" : T("noMatch")))]))),
     sb.orig === "com" ? null : h("p", { class: "note" }, T("sbCount", { n: list.length }) + (list.length > shown.length ? " " + T("sbMore", { n: shown.length }) : "")),
     cmBlock)];

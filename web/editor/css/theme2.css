@@ -1,0 +1,14 @@
+/* Editor 2.0 visual direction (UX Expert, image D): the unit's own font for labels, flat panels, 10/6 px radii */
+@font-face { font-family: LNP; src: url(../fonts/lnp.ttf) format("truetype"); font-display: swap; }
+@font-face { font-family: LNPBig; src: url(../fonts/lnpbig.ttf) format("truetype"); font-display: swap; }
+:root { --panel: #14110d; --well: #0a0806; }
+button, .tabs button, .sed h3, fieldset.pg legend, th, .vclab { font-family: LNP, ui-monospace, monospace; font-size: 16px; text-transform: uppercase; letter-spacing: 0; }
+button { border-radius: 6px; }
+h1, .card > h2 { font-family: LNPBig, ui-monospace, monospace; font-weight: 400; font-size: 32px; letter-spacing: 0; text-transform: uppercase; }
+.card { border-radius: 10px; }
+.sed fieldset.pg { border-radius: 10px; background: var(--panel); }
+.sed fieldset.pg legend { color: var(--sc, var(--label)); }
+.sed .sedgrid { gap: 12px; }
+.sed .sedgrid > fieldset.pg { margin: 0; }
+button.star { font-family: system-ui, sans-serif; }
+table.snd.cards tr { background: var(--panel); border-radius: 10px; }

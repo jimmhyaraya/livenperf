@@ -11,25 +11,23 @@ const f1 = (x) => Math.round(x * 10) / 10;
 const pts = (a) => a.map(([x, y], i) => (i ? "L" : "M") + f1(x) + " " + f1(y)).join(" ");
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-// a knob in place of a long slider: drag up/down (Shift: fine), the wheel, the arrow keys; double click = its default
+// the value cell (editor 2.0): label, big value, a bar; drag up/down (Shift: fine), the wheel, the arrow keys; double click = origin value
 export function knob(q, v, onChange) {
   const range = q.max - q.min, bip = q.min < 0;
   const el = document.createElement("div");
-  el.className = "kn"; el.tabIndex = 0; el.setAttribute("role", "slider");
+  el.className = "vc"; el.tabIndex = 0; el.setAttribute("role", "slider");
   el.setAttribute("aria-label", q.label); el.setAttribute("aria-valuemin", q.min); el.setAttribute("aria-valuemax", q.max);
-  const s = svg(48, 48, "knv"), val = document.createElement("div"), lab = document.createElement("div");
-  val.className = "kval"; lab.className = "klab"; lab.textContent = q.label;
-  el.append(s, val, lab);
-  const A0 = 135, SW = 270, R = 19, C = 24;
-  const at = (deg) => { const r = (deg * Math.PI) / 180; return [C + R * Math.cos(r), C + R * Math.sin(r)]; };
-  const arc = (a, b) => { if (Math.abs(b - a) < 0.5) return ""; const [x0, y0] = at(Math.min(a, b)), [x1, y1] = at(Math.max(a, b)); return `M${f1(x0)} ${f1(y0)} A${R} ${R} 0 ${Math.abs(b - a) > 180 ? 1 : 0} 1 ${f1(x1)} ${f1(y1)}`; };
+  const lab = document.createElement("div"), val = document.createElement("div"), bar = document.createElement("div"), fill = document.createElement("i");
+  lab.className = "vclab"; val.className = "vcval"; bar.className = "vcbar"; lab.textContent = q.label;
+  bar.append(fill); el.append(lab, val, bar);
   let cur = v;
+  const text = () => (q.names && q.names.length && q.names[cur - q.min] != null ? q.names[cur - q.min] : cur + (q.unit ? " " + q.unit : ""));
   const draw = () => {
-    const n = range ? (cur - q.min) / range : 0, a = A0 + SW * n, z = bip ? A0 + SW * ((0 - q.min) / range) : A0;
-    const [px, py] = at(a), [ix, iy] = [C + 8 * Math.cos((a * Math.PI) / 180), C + 8 * Math.sin((a * Math.PI) / 180)];
-    s.innerHTML = `<path class="kt" d="${arc(A0, A0 + SW)}"/><path class="ka" d="${arc(z, a)}"/><circle class="kb" cx="${C}" cy="${C}" r="13"/><path class="kp" d="M${f1(ix)} ${f1(iy)} L${f1(px)} ${f1(py)}"/>`;
-    val.textContent = cur + (q.unit ? " " + q.unit : "");
-    el.setAttribute("aria-valuenow", cur);
+    const n = range ? clamp((cur - q.min) / range, 0, 1) : 0;
+    if (bip) { const z = clamp((0 - q.min) / range, 0, 1); fill.style.left = Math.min(n, z) * 100 + "%"; fill.style.width = Math.abs(n - z) * 100 + "%"; }
+    else { fill.style.left = "0"; fill.style.width = n * 100 + "%"; }
+    val.textContent = text();
+    el.setAttribute("aria-valuenow", cur); el.setAttribute("aria-valuetext", text());
   };
   const set = (x) => { x = clamp(Math.round(x), q.min, q.max); if (x === cur) return; cur = x; draw(); onChange(x); };
   let drag = null;
@@ -49,14 +47,12 @@ export function knob(q, v, onChange) {
 
 // g(label) -> {v, n (0..1), b (-1..1 for a bipolar one, else n), name (a list's choice)} | null, from the panel's values
 const W = 260, H = 96;
-const frame = (s, inner, legend = "") => { s.innerHTML = `<rect class="vbg" x="0" y="0" width="${W}" height="${H}" rx="6"/>` + inner + legend; };
+const frame = (s, inner, legend = "") => { s.innerHTML = `<rect class="vbg" x="0" y="0" width="${W}" height="${H}" rx="10"/>` + inner + legend; };
 const txt = (x, y, t, cls = "vt", anchor = "start") => `<text class="${cls}" x="${x}" y="${y}" text-anchor="${anchor}">${t}</text>`;
 const grid = (n) => Array.from({ length: n - 1 }, (_, i) => `<path class="vg" d="M${f1(((i + 1) * W) / n)} 6 V${H - 6}"/>`).join("");
 
 // ---- pure helpers (unit-tested in test/viz.mjs) ------------------------------------------------------------------
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-let gid = 0;
-const grad = (id) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--amber)" stop-opacity=".42"/><stop offset="1" stop-color="var(--amber)" stop-opacity="0"/></linearGradient></defs>`;
 // the magnitude in dB of a 2-pole (12 dB/oct) filter at each of freqs (Hz): type "LP" | "HP" | "BP"; q the resonance (0.707 = flat)
 export function filterResponse(type, cutoffHz, q, freqs) {
   const t = /HP|HIGH/i.test(type || "") ? "HP" : /BP|BAND/i.test(type || "") ? "BP" : "LP", Q = Math.max(0.05, q);
@@ -103,8 +99,7 @@ export function envViz(g) {
     const marks = segs.map(([t0, t1, l, x]) => txt(X((t0 + t1) / 2), H - 3, l + (x ? " " + x.v : ""), "vt dim", "middle")).join("") +
       segs.slice(1).map(([t0]) => `<path class="vg" d="M${f1(X(t0))} ${top} V${bot}"/>`).join("") +
       `<circle class="vdot" cx="${f1(X(ta))}" cy="${top}" r="3"/><circle class="vdot" cx="${f1(X(ta + td + th))}" cy="${f1(Y(sus))}" r="3"/>`;
-    const gi = "vg" + ++gid;
-    frame(s, grad(gi) + grid(4) + `<path class="vf" style="fill:url(#${gi})" d="${fill}"/><path class="vl" d="${pts(p)}"/>` + alt, marks + leg);
+    frame(s, grid(4) + `<path class="vf" d="${fill}"/><path class="vl" d="${pts(p)}"/>` + alt, marks + leg);
   };
   return { el: s, draw };
 }
@@ -158,8 +153,8 @@ export function lfoViz(g) {
       return `<rect class="vbar0" x="${bx}" y="${top}" width="8" height="${bot - top}" rx="2"/>` +
         (v ? `<rect class="vbar" x="${bx}" y="${f1(Math.min(y0, y0 - hh))}" width="8" height="${f1(Math.abs(hh))}" rx="2"/>` : "") + txt(bx + 4, H - 3, lb[0], "vt dim", "middle");
     }).join("");
-    const gi = "vg" + ++gid, st = yAt(0);
-    frame(s, grad(gi) + `<path class="vg" d="M${x0} ${f1((top + bot) / 2)} H${x1}"/><path class="vf" style="fill:url(#${gi})" d="${pts(p)} L${f1(x1)} ${f1(mid)} L${x0} ${f1(mid)} Z"/><path class="vl" d="${pts(p)}"/>` + bars +
+    const st = yAt(0);
+    frame(s, `<path class="vg" d="M${x0} ${f1((top + bot) / 2)} H${x1}"/><path class="vf" d="${pts(p)} L${f1(x1)} ${f1(mid)} L${x0} ${f1(mid)} Z"/><path class="vl" d="${pts(p)}"/>` + bars +
       `<circle class="vdot" cx="${f1(st[0])}" cy="${f1(st[1])}" r="3.5"/>`,
       txt(x0 + 2, 12, `${(wv && wv.name) || ""} · ${f1(cyc)}×`, "vt dim"));
     dot = s.querySelector(".vdot");
@@ -181,10 +176,10 @@ export function filterViz(g) {
     const db2y = (db) => top + ((18 - clamp(db, -36, 18)) / 54) * (bot - top);
     const fr = Array.from({ length: N + 1 }, (_, i) => 20 * Math.pow(1000, i / N)), db = filterResponse(kind, fc, Q, fr);
     const p = db.map((d, i) => [8 + (i / N) * (W - 16), db2y(d)]);
-    const fx = 8 + cut.n * (W - 16), pk = Math.max(...db), gi = "vg" + ++gid;
+    const fx = 8 + cut.n * (W - 16), pk = Math.max(...db); 
     const fy = db2y(db[Math.round(cut.n * N)]);
-    frame(s, grad(gi) + [100, 1000, 10000].map((f) => { const x = 8 + (Math.log10(f / 20) / 3) * (W - 16); return `<path class="vg" d="M${f1(x)} 6 V${H - 14}"/>` + txt(x, H - 3, f >= 1000 ? f / 1000 + "k" : f, "vt dim", "middle"); }).join("") +
-      `<path class="vg" d="M8 ${f1(db2y(0))} H${W - 8}"/><path class="vf" style="fill:url(#${gi})" d="${pts(p)} L${W - 8} ${bot} L8 ${bot} Z"/><path class="vl" d="${pts(p)}"/><path class="va" d="M${f1(fx)} 6 V${bot}"/><circle class="vdot" cx="${f1(fx)}" cy="${f1(fy)}" r="3.5"/>`,
+    frame(s, [100, 1000, 10000].map((f) => { const x = 8 + (Math.log10(f / 20) / 3) * (W - 16); return `<path class="vg" d="M${f1(x)} 6 V${H - 14}"/>` + txt(x, H - 3, f >= 1000 ? f / 1000 + "k" : f, "vt dim", "middle"); }).join("") +
+      `<path class="vg" d="M8 ${f1(db2y(0))} H${W - 8}"/><path class="vf" d="${pts(p)} L${W - 8} ${bot} L8 ${bot} Z"/><path class="vl" d="${pts(p)}"/><path class="va" d="M${f1(fx)} 6 V${bot}"/><circle class="vdot" cx="${f1(fx)}" cy="${f1(fy)}" r="3.5"/>`,
       txt(W - 8, 14, `${kind} 12 dB · CUT ${cut.v}` + (res ? ` · RES ${res.v}` : "") + (pk > 1 ? ` · +${f1(pk)} dB` : ""), "vt dim", "end"));
   };
   return { el: s, draw };
@@ -206,8 +201,8 @@ export function oscViz(g) {
       const y = /SYNC/.test(name) ? waveAt("SAW", (u % 1) * 2.6) : /^SUB$/.test(name) ? 0.6 * waveAt("SAW", u) + 0.4 * waveAt("SQR", u / 2) : oscSample(name, u, pw ? 0.05 + pw.n * 0.9 : 0.5, morph && k === 1 ? wv.n : null);
       p.push([8 + (i / 240) * (W - 16), mid - y * amp * (n2 ? 0.92 : 1)]); } return pts(p); };
     const tb = g("TUNB"), k2 = tb ? Math.pow(2, tb.v / 12) : 1;
-    const gi = "vg" + ++gid, mainP = line(nm, 1);
-    frame(s, grad(gi) + `<path class="vg" d="M8 ${mid} H${W - 8}"/><path class="vf" style="fill:url(#${gi})" d="${mainP} L${W - 8} ${mid} L8 ${mid} Z"/>` + (n2 ? `<path class="va" d="${line(n2, k2)}"/>` : "") + `<path class="vl" d="${mainP}"/>`,
+    const mainP = line(nm, 1);
+    frame(s, `<path class="vg" d="M8 ${mid} H${W - 8}"/><path class="vf" d="${mainP} L${W - 8} ${mid} L8 ${mid} Z"/>` + (n2 ? `<path class="va" d="${line(n2, k2)}"/>` : "") + `<path class="vl" d="${mainP}"/>`,
       txt(W - 8, 12, nm + (n2 ? " + " + n2 : "") + (pw && /SQ|PUL|PLS|PWM/.test(nm) ? ` · PW ${pw.v}` : ""), "vt dim", "end"));
   };
   return { el: s, draw };
@@ -254,7 +249,7 @@ export function arpViz(g, modeName) {
       const list = n === "all" ? notes : n == null ? [] : [n];
       for (const m of list) cells += `<rect class="vbar" x="${f1(x + 2)}" y="${f1(yOf(m) - rh / 2 + 1.5)}" width="${f1(cw - 4)}" height="${f1(rh - 3)}" rx="2"/>`;
     }
-    s.innerHTML = `<rect class="vbg" x="0" y="0" width="${w}" height="70" rx="6"/>` + cells;
+    s.innerHTML = `<rect class="vbg" x="0" y="0" width="${w}" height="70" rx="10"/>` + cells;
   };
   return { el: s, draw };
 }
@@ -356,7 +351,7 @@ export function algViz(g, which) {
     s.style.display = "";
     const HH = H + 40;
     if (which === "FM6" && (a.v === 0 || /PAT/i.test(a.name))) {
-      s.innerHTML = `<rect class="vbg" x="0" y="0" width="${W}" height="${HH}" rx="6"/>` + txt(W / 2, HH / 2 - 4, "ALG PAT", "vt", "middle") + txt(W / 2, HH / 2 + 12, "the voice's own algorithm", "vt dim", "middle");
+      s.innerHTML = `<rect class="vbg" x="0" y="0" width="${W}" height="${HH}" rx="10"/>` + txt(W / 2, HH / 2 - 4, "ALG PAT", "vt", "middle") + txt(W / 2, HH / 2 + 12, "the voice's own algorithm", "vt dim", "middle");
       return;
     }
     const gr = which === "FM6" ? fm6Graph(a.v - 1) : ops4Graph(a.v);
@@ -379,7 +374,7 @@ export function algViz(g, which) {
       const p = L.pos[op], c = gr.car.includes(op);
       boxes += `<rect class="${c ? "vcar" : "vmod"}" x="${f1(cx(p) - bw / 2)}" y="${f1(cy(p) - bh / 2)}" width="${bw}" height="${bh}" rx="3"/>` + txt(cx(p), cy(p) + 4, op, c ? "vt vcart" : "vt", "middle");
     }
-    s.innerHTML = `<rect class="vbg" x="0" y="0" width="${W}" height="${HH}" rx="6"/>` + lines + boxes + txt(8, 12, `ALG ${a.name || a.v}`, "vt dim");
+    s.innerHTML = `<rect class="vbg" x="0" y="0" width="${W}" height="${HH}" rx="10"/>` + lines + boxes + txt(8, 12, `ALG ${a.name || a.v}`, "vt dim");
   };
   return { el: s, draw };
 }
