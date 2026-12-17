@@ -34,9 +34,9 @@ export const LIVE = [
   { id: 9, page: "rev", label: "DARK", min: 0, max: 127 },
   { id: 10, page: "rev", label: "SPEED", min: 0, max: 127 },
   { id: 11, page: "rev", label: "DEPTH", min: 0, max: 127 },
-  { id: G.CH1, page: "tch", label: "PLAYER 1", names: MCH },
-  { id: G.CH2, page: "tch", label: "PLAYER 2", names: MCH },
-  { id: G.CH3, page: "tch", label: "PLAYER 3", names: MCH },
+  { id: G.CH1, page: "tch", label: "T1", label20: "PLAYER 1", names: MCH },
+  { id: G.CH2, page: "tch", label: "T2", label20: "PLAYER 2", names: MCH },
+  { id: G.CH3, page: "tch", label: "T3", label20: "PLAYER 3", names: MCH },
   { id: G.DRCH, page: "tch", label: "DRUMS", names: MCH },
 ];
 const lo = (d) => (d.names ? 0 : d.min), hi = (d) => (d.names ? d.names.length - 1 : d.max);

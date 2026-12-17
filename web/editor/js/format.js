@@ -160,12 +160,17 @@ export const SONG_LAY = {
 };
 export const songIds = (L) => Array.from({ length: L.banks }, (_, b) => LNP.OBJ_SONG0 + b);
 export const isSongId = (id) => id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS;   // (either layout's)
+// a song bank of a length no layout has (a damaged or foreign file) is refused, never read as the oldest layout
+export function checkSongLens(objs) {
+  const ok = new Set([SONG_LAY[2].bank, SONG_LAY[3].bank, SONG_LAY[4].bank]);
+  for (const [id, d] of objs) if (isSongId(id) && d && d.length && !ok.has(d.length)) throw Object.assign(new Error("songBank"), { key: "badFile" });
+}
 // the layout of a Map id -> bytes (a file, a unit's objects): a bank of 3,136 B, or no bank 48 / 49 among 41..47 -> v3
 export function songLayOf(objs, hint = null) {
   // (2.0) a 3,836 B bank is v4 or v5: the version byte of its first song says which (an all-empty bank: the hint)
-  const v5 = (d) => { if (!d.subarray) return null; for (let i = 0; i < SONG_LAY[5].perBank; i++) { const r = d.subarray(i * SONG_LAY[5].size, (i + 1) * SONG_LAY[5].size); if (r[0] === LNP.USED) return r[1] === 5; } return null; };
+  const v5 = (d) => { if (!d.subarray) return null; let any = null; for (let i = 0; i < SONG_LAY[5].perBank; i++) { const r = d.subarray(i * SONG_LAY[5].size, (i + 1) * SONG_LAY[5].size); if (r[0] === LNP.USED) { if (r[1] === 5) return true; any = false; } } return any; };   // (a bank may mix v4 and v5 records: one v5 makes it v5)
   for (const [id, d] of objs) if (isSongId(id) && d && d.length) {
-    if (d.length === SONG_LAY[4].bank) { const is5 = v5(d); return is5 || (is5 === null && hint && hint.v === 5) ? SONG_LAY[5] : SONG_LAY[4]; }
+    if (d.length === SONG_LAY[4].bank) { const is5 = v5(d); return is5 || (hint && hint.v === 5) ? SONG_LAY[5] : SONG_LAY[4]; }   // (a 2.0 unit: v5 whatever its first songs are)
     return d.length === SONG_LAY[3].bank ? SONG_LAY[3] : SONG_LAY[2];
   }
   const ids = [...objs.keys()].filter(isSongId);
@@ -304,6 +309,8 @@ export function unpack5(c) {
 // the model -> into a v5 record (c: its bytes, kept where the editor knows nothing)
 export function pack5into(c, m) {
   const F = SONG5;
+  m.pl.forEach((x, n) => { if (x.on && x.layer) { const o = m.pl[x.layer - 1]; if (x.layer - 1 === n || !o || !o.on || o.layer !== n + 1) x.layer = 0; } });   // (LAYER: mutual, not itself, no chains: the unit refuses a bank otherwise)
+  { const seen = new Set(); m.arp.forEach((a, j) => { if (a && a[0] && (seen.has(a[0]) || !m.pl[a[0] - 1] || !m.pl[a[0] - 1].on)) m.arp[j] = []; else if (a && a[0]) seen.add(a[0]); }); }
   m.pl.forEach((x, n) => {
     const q = F.place + n * F.PL;
     c.fill(0, q, q + F.PL);
@@ -376,9 +383,10 @@ export function decodeBank(b, bank, L = SONG_LAY[2]) {
     const k = bank * L.perBank + i;
     if (k >= LNP.SONGS) break;                                   // (v3: the 28th place)
     let r = b && b.length === L.bank ? b.subarray(i * L.size, (i + 1) * L.size) : null;
-    if (r && L.v === 5 && r[0] === LNP.USED && r[1] === 4) r = song4to5(r);   // (a v4 record in a v5 bank: the unit converts it at once; so does the editor)
+    let was4 = null;
+    if (r && L.v === 5 && r[0] === LNP.USED && r[1] === 4) { was4 = Uint8Array.from(r); r = song4to5(r); }   // (a v4 record on a v5 unit stays v4 there until saved; the editor shows it as v5 and writes it back as it was unless it is changed)
     const sg = r ? decodeSong(fromUnit(r, L), k, L.v >= 4) : emptySong(k);
-    if (r && L.v === 5 && sg.used) { sg.v5 = unpack5(r); sg.rec5 = Uint8Array.from(r); }   // (2.0: the places and the drums are the model's; s.snd / s.ref a projection)
+    if (r && L.v === 5 && sg.used) { sg.v5 = unpack5(r); sg.rec5 = Uint8Array.from(r); if (was4) sg.was4 = was4; }   // (2.0: the places and the drums are the model's; s.snd / s.ref a projection)
     out.push(sg);
   }
   return out;
@@ -386,7 +394,11 @@ export function decodeBank(b, bank, L = SONG_LAY[2]) {
 export function encodeBank(songs, L = SONG_LAY[2]) {
   const b = new Uint8Array(L.bank);
   songs.slice(0, L.perBank).forEach((s, i) => {
-    if (L.v === 5 && s.used && s.v5) { b.set(encode5(s), i * L.size); return; }
+    if (L.v === 5 && s.used && s.v5) {
+      const c5 = encode5(s);
+      if (s.was4) { const o = s.base5 || song4to5(s.was4); if (o.length === c5.length && o.every((x, j) => x === c5[j])) { b.set(s.was4, i * L.size); return; } }   // (not changed: the v4 record as it was)
+      b.set(c5, i * L.size); return;
+    }
     const r = encodeSong(s); b.set(toUnit(r, L), i * L.size);
   });
   return b;
@@ -396,15 +408,7 @@ export function encodeBank(songs, L = SONG_LAY[2]) {
 export function convertSongs(objs, L) {
   const F = songLayOf(objs);
   if (F.v === L.v) return objs;
-  if (L.v === 5 && F.v === 4) {                                  // (2.0: v4 -> v5 on the bytes, as the unit does it: nothing is lost)
-    const out = new Map(objs);
-    for (const [id, d] of objs) if (isSongId(id) && d && d.length === SONG_LAY[4].bank) {
-      const b = new Uint8Array(d.length);
-      for (let i = 0; i < SONG_LAY[4].perBank; i++) { const c = d.subarray(i * 274, (i + 1) * 274); b.set(c[0] === LNP.USED && c[1] === 4 ? song4to5(c) : c, i * 274); }
-      out.set(id, b);
-    }
-    return out;
-  }
+  if (L.v === 5 && F.v === 4) return objs;                      // (2.0: a v4 bank stays v4; the unit takes it as it is (contract v2) and a song becomes v5 when saved)
   const songs = Array.from({ length: LNP.SONGS }, (_, k) => null);
   for (const [id, d] of objs) if (isSongId(id) && id - LNP.OBJ_SONG0 < F.banks) decodeBank(d && d.length ? d : null, id - LNP.OBJ_SONG0, F).forEach((s) => { songs[s.slot] = s; });
   const out = new Map([...objs].filter(([id]) => !isSongId(id)));

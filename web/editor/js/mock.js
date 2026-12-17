@@ -33,8 +33,8 @@ export function demoObjects(board = 0, u2 = false, s3 = false) {   // (s3: 1.4's
   for (let b = 0; b < SL.banks; b++) objs.set(LNP.OBJ_SONG0 + b, encodeBank(songs.slice(b * SL.perBank, (b + 1) * SL.perBank), SL));
   if (s3 === 5) {                                              // (2.0: the songs as v4 became v5; two songs show what only v5 has: places 8..16, a layer, the drums' own kit)
     const b0 = decodeBank(objs.get(LNP.OBJ_SONG0), 0, SL), s = b0[0].v5, f = b0[1].v5;
-    s.pl[7] = { ...s.pl[7], on: true, user: 0, e: 3, p: 2, level: 90, pan: -10, pat: 0, layer: 0 };   // (place 8: a sound beyond the old 7)
-    s.pl[8] = { ...s.pl[8], on: true, user: 2, e: 0, p: 0, level: null, pan: null, pat: 0, layer: 1 };    // (place 9: a user sound layered on place 1)
+    s.pl[7] = { ...s.pl[7], on: true, user: 0, e: 3, p: 2, level: 90, pan: -10, pat: 0, layer: 9 };   // (place 8: a sound beyond the old 7; layered with place 9, mutually)
+    s.pl[8] = { ...s.pl[8], on: true, user: 2, e: 0, p: 0, level: null, pan: null, pat: 0, layer: 8 };    // (place 9: a user sound layered on place 8)
     s.dkit = 1; s.dp[0] = 96;
     f.dkit = 2; f.dp[0] = 110;
     objs.set(LNP.OBJ_SONG0, encodeBank(b0, SL));
@@ -86,7 +86,20 @@ function check5(c) {
     if (c[q + 5] > 24) return "place pattern";
     if (c[q + 6] > 16) return "place layer";
   }
-  for (let j = 0; j < F.NARP; j++) if (c[F.arp + j * F.ARPL] > 16) return "arp place";
+  for (let n = 0; n < F.NPL; n++) {                           // (contract v2 section 6: LAYER mutual, not itself, no chains)
+    const q = F.place + n * F.PL, l = c[q + 6];
+    if (!(c[q] & 3) || !l) continue;
+    const m = l - 1, w = F.place + m * F.PL;
+    if (m === n || !(c[w] & 3) || c[w + 6] !== n + 1) return "place layer";
+  }
+  const seen = new Set();
+  for (let j = 0; j < F.NARP; j++) {                           // (the arp places: unique, each on a non-empty place)
+    const a = c[F.arp + j * F.ARPL];
+    if (a > 16) return "arp place";
+    if (!a) continue;
+    if (seen.has(a) || !(c[F.place + (a - 1) * F.PL] & 3)) return "arp place";
+    seen.add(a);
+  }
   return null;
 }
 const printable = (b, o, n) => { let i = 0; for (; i < n && b[o + i]; i++) if (b[o + i] < 32 || b[o + i] > 126) return false; for (; i < n; i++) if (b[o + i]) return false; return true; };
@@ -351,10 +364,7 @@ export function makeMockDevice(opts = {}) {
           const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf, opts.s3) || (opts.panel5 && id === 1 && p.buf.length >= 20 && p.buf[16] === 0x36 && p.buf[17] === 0x4E ? "1.4.1 FM-1: panel PAN6" : null);   // (Core 1.4.2: settings_restore of a 1.4.1 FM-1 wants PAN5)
           if (why) { dev.lastRefusal = why; ok(2); return; }
           let buf = p.buf;
-          if (opts.s3 === 5 && id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + 2) {   // (2.0: a v4 bank is converted at once, as at power-on: lnp_c_conv)
-            buf = new Uint8Array(buf.length);
-            for (let i = 0; i < SONG_LAY[5].perBank; i++) { const c = p.buf.subarray(i * 274, (i + 1) * 274); buf.set(c[0] === LNP.USED && c[1] === 4 ? song4to5(c) : c, i * 274); }
-          }
+          // (contract v2: the 2.0 unit converts nothing at power-on; a v4 bank sent stays v4, a song becomes v5 when saved on the unit)
           objs.set(id, buf); dev.writes++; ok(0); return;
         }
         dev.put = null; ok(0); return;

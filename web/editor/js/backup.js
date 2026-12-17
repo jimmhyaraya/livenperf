@@ -12,7 +12,7 @@
 //   1.4: 42 x 90 B (UP3, 3784 B): a file of either layout is written in the unit's, slot k as slot k
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs } from "./format.js";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js";
 import { readInfo, bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js";
 import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js";
 
@@ -101,6 +101,9 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
   // (1.4) the songs in this unit's layout (opt.songLay, else by its BK_LIST: 7 banks of 3,136 B, or 9 of 3,840)
   let SL = SONG_LAY[2];
   if (keys.includes("gSongs") && [...want.keys()].some(isSongId)) {
+    try { checkSongLens(want); } catch (e) {                 // (a bank of a length no layout has: not written, the rest goes on; never read as the oldest layout)
+      for (const id of [...want.keys()]) if (isSongId(id) || id === LNP.OBJ_SETLIST) { want.delete(id); newer.push({ id, why: "badSongs" }); }
+    }
     SL = opt.songLay || await unitSongLay(rq, opt.songVer);
     // (1.4.1, 2.0) songs as references (v4) or with their drums (v5) go to no older unit (their sounds are only named
     // there): the songs and the setlist that orders them are left out, the rest goes on ("songsNewer": update the unit

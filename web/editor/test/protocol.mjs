@@ -631,7 +631,7 @@ await t("2.0 songs: v5 (16 places, the drums with the song) read, edited, sent, 
   assert.deepEqual(st.changed(), []);
   const s0 = st.songs[0].v5;
   assert.equal(s0.pl.length, 16); assert.ok(s0.pl[7].on && s0.pl[7].level === 90 && s0.pl[7].pan === -10);
-  assert.ok(s0.pl[8].user === 2 && s0.pl[8].layer === 1); assert.equal(s0.dkit, 1); assert.equal(s0.dp[0], 96);
+  assert.ok(s0.pl[8].user === 2 && s0.pl[8].layer === 8); assert.equal(s0.dkit, 1); assert.equal(s0.dp[0], 96);
   assert.equal(st.songs[1].v5.dkit, 2);
   // the bank round trip is exact; an edit of the model goes to the unit and comes back
   assert.deepEqual(F.encodeBank(st.songs.slice(0, 14), F.SONG_LAY[5]), a.dev.objs.get(41));
@@ -661,7 +661,9 @@ function v4Bank() {
 }
 await t("2.0: a v4 bank becomes v5 (places keep their index, the drum place empty, patterns, PAT arps, the drums)", async () => {
   const F = await import("../js/format.js");
-  const b4 = v4Bank(), out = F.convertSongs(new Map([[41, b4], [40, new Uint8Array(0)]]), F.SONG_LAY[5]);
+  const b4 = v4Bank(), conv = (b) => { const o = new Uint8Array(b.length); for (let i = 0; i < 14; i++) { const r = b.subarray(i * 274, (i + 1) * 274); o.set(r[0] === 0xA6 && r[1] === 4 ? F.song4to5(r) : r, i * 274); } return o; };
+  assert.equal(F.convertSongs(new Map([[41, b4]]), F.SONG_LAY[5]).get(41), b4, "contract v2: a v4 bank is not converted by a restore");
+  const out = new Map([[41, conv(b4)], [40, new Uint8Array(0)]]);
   assert.equal(F.songLayOf(out).v, 5); assert.equal(out.get(41).length, 3836); assert.ok(out.has(40));
   const c = out.get(41).subarray(0, 274), m = F.unpack5(c);
   assert.equal(c[1], 5); assert.equal(m.pl.length, 16);
@@ -673,21 +675,23 @@ await t("2.0: a v4 bank becomes v5 (places keep their index, the drum place empt
   assert.equal(m.pl[5].level, 99); assert.equal(m.pl[5].pan, null);
   // a song without drums: the factory kit, the default level
   const nd = Uint8Array.from(b4); nd[274 + 31] = 0xFF; nd[274 + 32 + 3 * 7] = 0;
-  const d = F.convertSongs(new Map([[41, nd]]), F.SONG_LAY[5]).get(41);
+  const d = conv(nd);
   const m1 = F.unpack5(d.subarray(274, 548)); assert.equal(d[274 + 1], 5); assert.deepEqual([m1.dkit, m1.dp[0]], [1, 104]);
   // and the editor's own decode of a v4 record found in a v5 bank
   const mix = Uint8Array.from(out.get(41)); mix.set(b4.subarray(274, 548), 274);
   const dec = F.decodeBank(mix, 0, F.SONG_LAY[5]); assert.ok(dec[1].v5 && dec[1].used);
 });
-await t("2.0: a v4 bank by BK_PUT onto a v5 unit is converted; a v5 bank onto a 1.4.1 unit is refused", async () => {
+await t("2.0: a v4 bank by BK_PUT onto a v5 unit stays v4 (contract v2); a v5 bank onto a 1.4.1 unit is refused", async () => {
   const F = await import("../js/format.js"), P = await import("../js/proto.js");
   const a = connect({ s3: 5, u2: true }), b4 = v4Bank();
   await P.bkWrite(a.rq, 41, b4);
   const got = a.dev.objs.get(41);
-  assert.equal(got.length, 3836); assert.equal(got[1], 5); assert.equal(got[274 + 1], 5);
-  assert.deepEqual(got, F.convertSongs(new Map([[41, b4]]), F.SONG_LAY[5]).get(41));
+  assert.equal(got.length, 3836); assert.equal(got[1], 4); assert.equal(got[274 + 1], 4);
+  assert.deepEqual(got, b4);
+  const v5b = Uint8Array.from(got); v5b.set(F.song4to5(got.subarray(0, 274)), 0);                // (a mixed bank: song 1 v5, song 2 v4)
+  await P.bkWrite(a.rq, 41, v5b); assert.equal(a.dev.objs.get(41)[274 + 1], 4);
   const old = connect({ s3: 4, u2: true });
-  await assert.rejects(P.bkWrite(old.rq, 41, got));
+  await assert.rejects(P.bkWrite(old.rq, 41, v5b));
   await assert.rejects(P.bkWrite(a.rq, 41, (() => { const x = Uint8Array.from(got); x[0 * 274 + 24] = 1 | 0x80 | 0x04; x[24 + 5] = 25; return x; })()));   // (place kind 1 with a pattern 25)
 });
 await t("2.0: restore and move across layouts: v5 -> v5 byte-exact, v4 -> v5 converted, v5 -> 1.4.x refused (songsNewer)", async () => {
@@ -706,8 +710,8 @@ await t("2.0: restore and move across layouts: v5 -> v5 byte-exact, v4 -> v5 con
   // v4 backup onto the v5 unit: converted, the unit's own 1.4.1 file of 3,836 B taken as v4
   r = await B.restore(dst.rq, m4, ["gSongs"], () => {}, { songVer: 5 });
   assert.deepEqual(r.failed, []); assert.deepEqual(r.skipped, []);
-  assert.deepEqual(dst.dev.objs.get(41), F.convertSongs(new Map([[41, m4.get(41)]]), F.SONG_LAY[5]).get(41));
-  assert.equal(dst.dev.objs.get(42)[1], 5);
+  assert.deepEqual(dst.dev.objs.get(41), m4.get(41));                  // (contract v2: stays v4 on the unit)
+  assert.equal(dst.dev.objs.get(42)[1], m4.get(42)[1]);
   // v5 backup onto 1.4.1 and 1.4 units: the songs and the setlist left out, said; the unit's bytes untouched
   const before = Uint8Array.from(v4.dev.objs.get(41));
   r = await B.restore(v4.rq, m5, ["gSongs"]);
@@ -717,7 +721,7 @@ await t("2.0: restore and move across layouts: v5 -> v5 byte-exact, v4 -> v5 con
   const plan = B.moveObjects(m4, dst.dev.objs.get(40), {}); assert.ok(plan.keys.includes("gSongs"));
   const tgt = connect({ s3: 5, u2: true }); tgt.dev.objs.set(41, new Uint8Array(3836)); tgt.dev.objs.set(42, new Uint8Array(3836));
   r = await B.restore(tgt.rq, plan.m, plan.keys, () => {}, { slots: 3, songVer: 5 });
-  assert.deepEqual(r.failed, []); assert.equal(tgt.dev.objs.get(41)[1], 5); assert.equal(tgt.dev.objs.get(41)[0], 0xA6);
+  assert.deepEqual(r.failed, []); assert.equal(tgt.dev.objs.get(41)[1], 4); assert.equal(tgt.dev.objs.get(41)[0], 0xA6);
   const plan5 = B.moveObjects(m5, v4.dev.objs.get(40), {});
   r = await B.restore(v4.rq, plan5.m, plan5.keys, () => {}, { slots: 3 });
   assert.ok(r.skipped.some((x) => x.why === "songsNewer")); assert.deepEqual(v4.dev.objs.get(41), before);
@@ -733,8 +737,8 @@ await t("2.0: a file against a Store: v5 on v5 exact, v4 on v5 converted, v5 on 
   // with a 2.0 unit read: a v4 file is converted (its songs the unit's as v5), sent by the unit's layout
   const on5 = new Store(); await on5.read(v5.rq); on5.fromFile(f4);
   assert.equal(on5.lay.v, 5); assert.ok(on5.songs[0].v5); assert.equal(on5.songs[0].name, "CONVERSION");
-  assert.deepEqual(on5.objectBytes(41), F.convertSongs(new Map([[41, v4.dev.objs.get(41)]]), F.SONG_LAY[5]).get(41));
-  assert.ok(on5.changed().includes(41)); await on5.send(v5.rq); assert.equal(v5.dev.objs.get(41)[1], 5);
+  assert.deepEqual(on5.objectBytes(41), v4.dev.objs.get(41));      // (not edited: the v4 records as they were)
+  assert.ok(on5.changed().includes(41)); await on5.send(v5.rq); assert.equal(v5.dev.objs.get(41)[1], 4);
   // a v5 file onto a unit read as 1.4.1: refused, the working copy as it was
   const on4 = new Store(); await on4.read(v4.rq); const was = on4.objectBytes(41);
   assert.throws(() => on4.fromFile(f5), (e) => e.key === "fileSongsNewer"); assert.deepEqual(on4.objectBytes(41), was);

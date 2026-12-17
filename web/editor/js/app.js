@@ -3,6 +3,7 @@
 import { STR } from "./i18n.js";
 import { Store } from "./store.js";
 import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js";
+const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
 import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js";
 import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js";
 import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js";   // (2.0: the v5 song)
@@ -230,7 +231,7 @@ async function openFile(file) {
     undo = null;
     cur = st.setobj.set.slot[0] ?? null;
     sayK(f.kind === "full" ? "fileFull" : "fileOk", null, "ok");
-  } catch (e) { console.error(e); sayK(e.key === "fileSongsNewer" ? e.key : "badFile", null, "err"); }
+  } catch (e) { console.error(e); sayK(e.key === "fileSongsNewer" || e.key === "badFile" ? e.key : "badFile", { fw: e.fw || "1.4.1" }, "err"); }
   render();
 }
 
@@ -799,6 +800,12 @@ function setMpat5(s, n, on) {                                          // MODE P
   }
   x.mpat = true; return true;
 }
+// LAYER is a pair, both ways (contract v2): a place that takes a partner lets go of its old one, and so does the partner's old one
+function setLayer5(s, n, v) {
+  const pl = s.v5.pl, rel = (k) => { const m = pl[k].layer - 1; if (pl[k].layer && pl[m]) pl[m].layer = 0; pl[k].layer = 0; };
+  rel(n);
+  if (v) { rel(v - 1); pl[n].layer = v; pl[v - 1].layer = n + 1; }
+}
 function clearPlace5(s, n) {                                           // the place empties; layers that pointed to it let go
   s.v5.pl[n] = emptyPlace(); unArp5(s, n);
   s.v5.pl.forEach((x) => { if (x.layer === n + 1) x.layer = 0; });
@@ -929,7 +936,7 @@ function soundsCard5(s) {
       h("td", {}, num(() => x.pan, -64, 63, (v) => { x.pan = v; }, T("v5Own"))),
       h("td", { class: "c" }, h("input", { type: "checkbox", "aria-label": T("v5Mute"), checked: x.mute, onchange: (e) => ch5(s, () => { x.mute = e.target.checked; }) })),
       h("td", {}, sel([[0, "—"], ...Array.from({ length: 24 }, (_, j) => [j + 1, "P" + String(j + 1).padStart(2, "0")])], x.pat, (v) => { ch5(s, () => { x.pat = v; }); }, { "aria-label": T("v5Pat"), title: T("v5Pat") })),
-      h("td", {}, sel(layers, x.layer, (v) => { ch5(s, () => { x.layer = v; }); render(); }, { "aria-label": T("v5Layer"), title: T("tipV5Layer") })),
+      h("td", {}, sel(layers, x.layer, (v) => { ch5(s, () => { setLayer5(s, n, v); }); render(); }, { "aria-label": T("v5Layer"), title: T("tipV5Layer") })),
       h("td", { class: "c" }, h("input", { type: "checkbox", "aria-label": T("v5ModePat"), title: T("tipV5ModePat"), checked: x.mpat, onchange: (e) => { if (setMpat5(s, n, e.target.checked)) { proj5(s); touched(); } render(); } })),
       h("td", { class: "r" },
         h("button", { class: "small", disabled: i === 0, title: T("v5Up"), "aria-label": T("v5Up"), onclick: () => { swap5(s, n, ls[i - 1]); done5(s); } }, "▲"),
@@ -1742,9 +1749,9 @@ function fadersCard(so) {
     if (!l.some(([i]) => i === cur)) l.unshift([cur, "P " + cur]);
     return l;
   };
-  const tracks = [[0, T("fadSel")], [4, T("fadDrums")]];   // (2.0: no T1-T3; a stored 1-3 is the chosen sound too)
+  const tracks = is20() ? [[0, T("fadSel")], [4, T("fadDrums")]] : [[0, T("fadSel")], [1, "T1"], [2, "T2"], [3, "T3"], [4, T("fadDrums")]];   // (2.0: no T1-T3; a stored 1-3 is the chosen sound too)
   const rows = so.fad.map((f, i) => {
-    const edit = (ch) => { const n = { ...f, on: 1, ...ch }; if (n.track >= 1 && n.track <= 3) n.track = 0; so.fad[i] = n; render(); };
+    const edit = (ch) => { const n = { ...f, on: 1, ...ch }; if (is20() && n.track >= 1 && n.track <= 3) n.track = 0; so.fad[i] = n; render(); };
     const glob = FAD_GLOBAL.has(f.dest);
     const arg = f.dest === FAD_SOUND ? sel(params(f.arg), f.arg, (v) => edit({ arg: v }))
       : f.dest === FAD_CC ? h("input", { type: "number", min: 0, max: 127, value: f.arg, onchange: (e) => edit({ arg: Math.max(0, Math.min(127, +e.target.value || 0)) }) })
@@ -1772,8 +1779,9 @@ function pedalsTab() {
       kind === "off" ? null : h("input", { type: "number", min: kind === "cc" ? 0 : 1, max: 127, value: val, onchange: (e) => set(kind, +e.target.value) }));
   };
   const dup = new Set(so.ped.filter((c, i) => c !== LNP.PED_OFF && so.ped.indexOf(c) !== i));
-  const rows = PED_ACTION.map((a, i) => h("tr", { class: dup.has(so.ped[i]) ? "dup" : "" }, h("td", {}, h("b", {}, a)), h("td", {}, codeEditor(i)),
-    h("td", { class: "h" }, dup.has(so.ped[i]) ? h("span", { class: "dupw" }, "⚠ " + T("pedDup")) : T("pedHelp")[a] || "")));
+  const acts = PED_ACTION.map((a, i) => [a, i]).filter(([, i]) => is20() || i < 13);   // (a 1.x unit has 13 actions; 9 is its MUTE)
+  const rows = acts.map(([a0, i]) => { const a = !is20() && i === 9 ? "MUTE" : a0; return h("tr", { class: dup.has(so.ped[i]) ? "dup" : "" }, h("td", {}, h("b", {}, a)), h("td", {}, codeEditor(i)),
+    h("td", { class: "h" }, dup.has(so.ped[i]) ? h("span", { class: "dupw" }, "⚠ " + T("pedDup")) : T("pedHelp")[a] || "")); });
   return [
     h("section", { class: "card" }, h("h2", {}, T("pedals")),
       h("div", { class: "grid" },
@@ -1815,7 +1823,7 @@ function gloLiveSet(d, v) {
   const was = glo.live[d.id];
   glo.live[d.id] = GL.clampLive(d, v);
   sq(async () => {
-    try { glo.live[d.id] = await GL.writeLive(dev.rq, d, v); sayK("gloSaved", { what: d.label }, "ok"); }
+    try { glo.live[d.id] = await GL.writeLive(dev.rq, d, v); sayK("gloSaved", { what: (is20() && d.label20) || d.label }, "ok"); }
     catch (e) { glo.live[d.id] = was; sayErr(e); }                 // (QW-D8: not taken, the field shows what the unit keeps)
     render();
   });
@@ -1881,7 +1889,7 @@ function deviceTab() {
   const f = (label, input, tip) => h("label", { class: "f", title: tip || "" }, h("span", {}, label), input);
   const liveField = (d) => {
     const v = glo && glo.live ? glo.live[d.id] : null;
-    if (v == null) return f(d.label, h("span", { class: "note" }, glo && glo.loading ? "…" : "—"));
+    if (v == null) return f((is20() && d.label20) || d.label, h("span", { class: "note" }, glo && glo.loading ? "…" : "—"));
     const input = d.names ? sel(d.names.map((n, i) => [i, n]), v, (x) => gloLiveSet(d, x))
       : h("input", { type: "number", min: d.min, max: d.max, value: v, onchange: (e) => { if (e.target.value.trim() === "") { e.target.value = v; return; } gloLiveSet(d, +e.target.value); } });   // (QW-D11: emptied, nothing written)
     return f(d.label + (d.unit ? ` (${d.unit})` : ""), input);
@@ -1909,7 +1917,7 @@ function deviceTab() {
       h("h3", {}, "CLICK + SYNC"), h("div", { class: "grid" }, ...page("clock")),
       h("h3", {}, "LIVE TIMING"), h("div", { class: "grid" }, ...page("play")),
       h("h3", {}, "MIDI OPTIONS"), h("div", { class: "grid" }, ...page("midi")),
-      h("h3", {}, "PLAYER CH MULTI"), h("div", { class: "grid" }, ...page("tch")),
+      h("h3", {}, is20() ? "PLAYER CH MULTI" : "TRACK CH MULTI"), h("div", { class: "grid" }, ...page("tch")),
       h("h3", {}, "FX > DLY"), h("div", { class: "grid" }, ...page("dly")),
       h("h3", {}, "FX > REV / CHO"), h("div", { class: "grid" }, ...page("rev")),
       tchBad.length ? h("p", { class: "banner warn" }, "⚠ " + T("gloTchTaken", { t: tchBad.map((d) => d.label).join(", ") })) : null,
@@ -2984,7 +2992,7 @@ async function restoreNow() {
   const list = keys.map((k) => (k === "gSongs" && newer ? T("gSongsNotSongs") : T(k))).join("; ");
   let overQ = "";
   try { const ov = keys.includes("gSounds") ? await BK.userOver(dev.rq, rs.m) : []; if (ov.length) overQ = "\n\n" + T("userOverQ", { n: ov.length, first: ov[0], last: ov[ov.length - 1], to: unitName }); } catch (_) {}
-  if (!confirm(T("rsConfirm", { list }) + overQ + (newer ? "\n\n" + T("rsSongsNewerQ") : keys.includes("gSongs") && st.dirty ? "\n\n" + T("rsDirty") : ""))) return;
+  if (!confirm(T("rsConfirm", { list }) + overQ + (newer ? "\n\n" + T("rsSongsNewerQ", { fw: songFw(rs.m) }) : keys.includes("gSongs") && st.dirty ? "\n\n" + T("rsDirty") : ""))) return;
   busy = true; header(); sayK("rsRunning", null, "warn"); progress(0);
   const names = (a) => a.map((x) => objName(x.id ?? x)).join(", ");
   let text, kind;                                      // (a function: said again in the other language)
@@ -2998,7 +3006,8 @@ async function restoreNow() {
       if (ns.length) parts.push(T("rsNoSlot", { list: names(ns) }));
       if (r.failed.length) parts.push(T("rsFailed", { list: names(r.failed) }));
       if (r.skipped.some((x) => x.why === "songsFailed")) parts.push(T("rsSetSkipped"));
-      if (r.skipped.some((x) => x.why === "songsNewer")) parts.push(T("rsSongsNewer"));
+      if (r.skipped.some((x) => x.why === "songsNewer")) parts.push(T("rsSongsNewer", { fw: songFw(rs.m) }));
+      if (r.skipped.some((x) => x.why === "badSongs")) parts.push(T("rsBadSongs"));
       if (r.skipped.some((x) => x.why === "settingsNewer")) parts.push(T("rsSettingsNewer"));
       return parts.join(" ");
     };
@@ -3053,7 +3062,7 @@ async function moveSend() {
     text = () => [T("mvOk", { to: unitName, list: names(r.written) || T("rsNothing") }),
       r.skipped.some((x) => x.why === "notHere") ? T("rsSkipped", { list: names(r.skipped.filter((x) => x.why === "notHere")) }) : "",
       r.skipped.some((x) => x.why === "noSlot") ? T("rsNoSlot", { list: names(r.skipped.filter((x) => x.why === "noSlot")) }) : "",
-      r.failed.length ? T("rsFailed", { list: names(r.failed) }) : "", r.skipped.some((x) => x.why === "songsNewer") ? T("rsSongsNewer") : "", r.skipped.some((x) => x.why === "settingsNewer") ? T("rsSettingsNewer") : "", lost.length ? T("mvLostDone", { list: lost.join(", ") }) : ""].filter(Boolean).join(" ");
+      r.failed.length ? T("rsFailed", { list: names(r.failed) }) : "", r.skipped.some((x) => x.why === "songsNewer") ? T("rsSongsNewer", { fw: songFw(plan.m) }) : "", r.skipped.some((x) => x.why === "badSongs") ? T("rsBadSongs") : "", r.skipped.some((x) => x.why === "settingsNewer") ? T("rsSettingsNewer") : "", lost.length ? T("mvLostDone", { list: lost.join(", ") }) : ""].filter(Boolean).join(" ");
     kind = r.failed.length ? "err" : "ok";
   } catch (e) {
     console.error(e);
