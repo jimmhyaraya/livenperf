@@ -655,7 +655,7 @@ function v4Bank() {
   const c = bank.subarray(0, 274);
   c[S.pref + 0] = 5; c[S.pref + 2] = 9;                                   // (the bank patterns of places 1 and 3)
   c.set([15, 3, 1, 0, 0, 0, 0, 0], S.arp + 8 * 2);                         // (place 3: MODE PAT)
-  c[S.drum] = 3; c[S.plc + 3 * 7] = 2 | 0x80; c[S.dkit] = 2; c[S.dathi] = 1; c[S.dp] = 77; c[S.dp + 39] = 5;
+  c[S.drum] = 3; c[S.plc + 3 * 7] = 2 | 0x80; c[S.plc + 3 * 7 + 2] = 2; c[S.dkit] = 2; c[S.dathi] = 1; c[S.dp] = 77; c[S.dp + 39] = 5;
   c[S.plc + 5 * 7] = 1; c[S.plc + 5 * 7 + 3] = 44; c[S.plc + 5 * 7 + 4] = 1; c[S.plc + 5 * 7 + 5] = 99; c[S.plc + 5 * 7 + 6] = 0x80;   // (place 6: USER slot 300 as 44 + 256)
   return bank;
 }

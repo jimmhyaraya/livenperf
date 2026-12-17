@@ -350,7 +350,10 @@ export function song4to5(c4) {
   if (dr !== 0xFF) {                                              // (the drums' kit and values; their level, pan and mute come from their place, not from dp[])
     const q = G.plc + dr * G.PLC;
     c[F.dkit] = c4[G.dkit]; c[F.dathi] = c4[G.dathi]; c.set(c4.subarray(G.dp, G.dp + G.NDR), F.dp);
-    c[F.dp + P_LEVEL] = c4[q + 5] === F.LV_OWN ? G.LV_DEF : c4[q + 5] & 127; c[F.dp + P_PAN] = s8(c4[q + 6]) === F.PAN_OWN ? 0 : c4[q + 6]; c[F.dp + P_MUTE] = c4[q] & 0x80 ? 1 : 0;
+    if (!(c4[q + 3] | c4[q + 4])) c[F.dkit] = c4[q + 2];                          // (a factory kit on the place is the kit that plays)
+    if (c4[q + 5] !== F.LV_OWN) c[F.dp + P_LEVEL] = c4[q + 5] & 127;               // (own level / pan: the drums' own values stay)
+    if (s8(c4[q + 6]) !== F.PAN_OWN) c[F.dp + P_PAN] = c4[q + 6];
+    c[F.dp + P_MUTE] = c4[q] & 0x80 ? 1 : 0;
   }
   else { const d = defaultDrums(); c[F.dkit] = d.dkit; c[F.dathi] = d.dathi; c[F.dp] = d.dp[0]; c[F.dp + 63] = d.dp[63]; }
   return c;
