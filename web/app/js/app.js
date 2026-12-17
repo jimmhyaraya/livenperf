@@ -22,7 +22,7 @@ import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
 
-export const APP_VERSION = "0.5.2";
+export const APP_VERSION = "0.6.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-app-lang") || "en";      // (Jim: English by default, Spanish only when chosen)
 const T = (k, v) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split(`{${a}}`).join(b); return s; };
@@ -95,7 +95,12 @@ function pickBackend(m) {
   const nat = nativeBackend();
   if (m === "usb") return nat.available() ? nat : webMidiBackend();
   if (m === "emu") return emuBackend();
-  return demoBackend({ v2: /[?&]v2\b/.test(location.search) });   // (?v2: the demo as a 2.0 unit)
+  return demoBackend(demoUnit(location.search));
+}
+// the demo's unit (QA, ?unit=): fm1 (default, 9 x 3 songs), 141 (1.4.x: 2 x 14, v4), 20 (2.0: v5, lnp 2, sounds; ?v2 too)
+export function demoUnit(q) {
+  const u = (/[?&]unit=(\w+)/.exec(q) || [])[1] || (/[?&]v2\b/.test(q) ? "20" : "fm1");
+  return u === "20" ? { v2: true, mock: { s3: 5, u2: true } } : u === "141" ? { mock: { s3: 4, u2: true } } : {};
 }
 function connect(m, fromClick) {
   if (conn) { conn.stop(); conn = null; }

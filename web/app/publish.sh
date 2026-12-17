@@ -30,3 +30,6 @@ done
 node tools/help-build.mjs ../../docs/manual "$OUT"          # (package 5: the manual's "Every screen" annex, Marketing's)
 grep -q "core-$BUILD" "$OUT/index.html"
 echo "app: $OUT (build $BUILD)"
+# UI=1: the whole app in a real browser as published (test/ui.cjs: 3 demo units x 2 phones + Spanish; ~4 minutes)
+[ "${UI:-0}" = 1 ] && NODE_PATH=$(npm root -g) node app/test/ui.cjs "${UI_OUT:-/tmp/app-ui}"
+true
