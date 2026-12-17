@@ -380,16 +380,19 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         {                                                /* (2.0) the tempo, right in the header; the key and time and
                                                           * the sound's place, right under it; the name left */
             int32_t rw;
+            int top;
             fmt_int(b, song.g[G_BPM]);
             str_cpy(b + str_len(b), " BPM", 5);
-            if (!pt[0] && hr - text_w(&FONT_S, b) > (int32_t)x)
+            top = !pt[0] && hr - text_w(&FONT_S, b) > (int32_t)x;
+            if (top)
                 cv_text(hr - text_w(&FONT_S, b), 2, &FONT_S, b, C_AMB);
             str_cpy(b, N_NOTE[trk[0].p[P_ROOT] % 12], 4);
             str_cpy(b + str_len(b), " ", 2);
             str_cpy(b + str_len(b), N_SCALE[trk[0].p[P_SCALE] % NELEM(N_SCALE)], 6);
             str_cpy(b + str_len(b), " ", 2);
             str_cpy(b + str_len(b), LNP_SIG[lnp_sig_now % LNP_NSIG], 5);
-            if (pt[0]) {                                 /* (a part in the header: the tempo with the key) */
+            if (!top) {                                  /* (a part in the header, or no room there (the SMK's marks,
+                                                          * Show's, 3 digits; QA QF-54): the tempo with the key) */
                 char tb2[12];
                 fmt_int(tb2, song.g[G_BPM]);
                 str_cpy(b + str_len(b), " ", 2);

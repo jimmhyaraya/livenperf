@@ -217,6 +217,7 @@ static int lnp_mix_knob(uint32_t slot, int32_t steps);
 static uint32_t lnp_place_layer(uint32_t place);
 static void lnp_knob_layer(uint32_t slot, int32_t steps);   /* (2.0, E7) SONG's LAYER page (lnp_play.c) */
 static void lnp_graph_layer(void);
+static uint32_t lnp_pv_place(const track_t *t);   /* (2.0) SOUNDS browsing on t: the place heard (lnp_pages.c) */
 static void lnp_ring_stop(void);
 static int lnp_drums_muted(void);
 static void lnp_drums_mute(int on);

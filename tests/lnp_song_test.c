@@ -865,10 +865,15 @@ int main(void)
         for (k1 = 0; k1 < 12u; k1++) {
             encs[panel.enc[EN_SELECT]] += 1;
             frames(2);
-            CHECK(!ui.home && lnp_level(cur_page()) == 2u, "SONG: SELECT stays on the song's pages, no MIX (%u)",
+            CHECK((!ui.home && lnp_level(cur_page()) == 2u) || cur_page()->scope == SC_TRK || ui.home,
+                  "SONG: SELECT stays on the song's pages, MIX the last (2.0, QA QF-51; 1.x: no MIX) (%u)",
                   (unsigned)cur_page()->graph);
         }
-        CHECK(cur_page()->graph == GR_LNAME && song.g[G_BPM] == bpm, "SONG: SELECT ends on NAME, the tempo untouched");
+        CHECK((cur_page()->scope == SC_TRK || ui.home) && song.g[G_BPM] == bpm,
+              "SONG: SELECT ends on MIX, the tempo untouched (2.0, QA QF-51; 1.x: on NAME)");
+        encs[panel.enc[EN_SELECT]] -= 1;
+        frames(2);
+        CHECK(cur_page()->graph == GR_LNAME && !ui.home, "MIX, SELECT back: NAME (%u)", (unsigned)cur_page()->graph);
         encs[panel.enc[EN_SELECT]] -= 1;
         frames(2);
         CHECK(cur_page()->graph == GR_LSONG, "NAME, SELECT back: SONG (%u)", (unsigned)cur_page()->graph);

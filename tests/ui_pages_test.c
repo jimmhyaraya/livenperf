@@ -121,6 +121,7 @@ static void lnp_urn_knob(uint32_t slot, int32_t steps) { (void)slot; (void)steps
 static void lnp_urn_graph(void) {}
 static void lnp_urn_cols(void) {}
 static int lnp_foot_name(uint32_t t, char *b) { (void)t; (void)b; return 0; }
+static uint32_t lnp_pv_place(const track_t *t) { (void)t; return 0xFFu; }   /* (2.0: lnp_pages.c) */
 static uint16_t lnp_trk_label(uint32_t i, char *b, char *e) { (void)i; (void)b; (void)e; return 0; }
 static void lnp_trk_snd(int32_t d) { (void)d; }
 static uint32_t lnp_nsounds(void) { return 0; }            /* (2.0: lnp_play.c; lnp_song_test runs the real ones) */

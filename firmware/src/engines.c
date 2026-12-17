@@ -103,7 +103,8 @@ static int phys_render_draws(const track_t *t, int32_t model)   /* model: the MO
         return 0;
     if (eng_arena_own[p] != ENGI_PHYS + 1u || phys_lay[p] != big + 1u)
         return 1;
-    for (i = 0; i < phys_poly(t); i++)
+    for (i = 0; i < phys_poly(t) && (i + 1u) * sz <= sizeof eng_arena[0]; i++)   /* (LIVEnPERF 2.0, QA QF-59: the slots
+                                                         * the arena's layout holds, not MODEL's new voice count) */
         if (t->v[i].active && ((const phys_slot_t *)(a + i * sz))->model != md)
             return 1;
     return 0;

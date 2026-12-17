@@ -174,6 +174,10 @@ UI_SMALL static int lnp_snd_is(const track_t *t, const lnp_song_t *s, uint32_t n
     e = d->engine, p = d->preset;
     return u >= UP_SLOTS && t->eng_req == e && t->preset == p;
 }
+UI_SMALL static uint32_t lnp_pv_place(const track_t *t)
+{
+    return lnp_pv.on && t == &trk[lnp_pv.trk % NTRK] && lnp_pv.snd < LNP_SNDS ? lnp_pv.snd : LNP_NONE;
+}
 UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
 {
     uint32_t n = t == TRK_DRUM ? lnp_drum_snd : t < NPART ? lnp_tsnd[t] : LNP_NONE;

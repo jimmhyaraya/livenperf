@@ -152,7 +152,8 @@ UI_SMALL static int lnp_page_walk(int32_t s)
             cur = (int32_t)n;
         idx[n++] = (uint8_t)o;
     }
-    all = n + (trk ? 1u : 0u);                     /* (LIVEnPERF: MIX is gone, Jim 2026-12-04; from TRACKS, out) */
+    all = n + (trk || (fam == FAM_SAVE && lv == 2u) ? 1u : 0u);   /* (2.0, UX and the coordinator: MIX, a row per sound,
+                                                 * is the song's level's last page again; QA QF-51. 1.x: gone, Jim 12-04) */
     if (trk)
         cur = (int32_t)n;
     if (all < 2u || cur < 0)
@@ -316,6 +317,8 @@ UI_SMALL static int32_t lnp_foot_badge(const track_t *t, char *en)
 {
     int g = lnp_glo_page();                        /* (GLO: "GLO", no track: its pages are the unit's) */
     uint32_t p = lnp_place;                        /* (the chosen sound, the one the keys play) */
+    if (lnp_pv_place(t) < 16u)
+        p = lnp_pv_place(t);                       /* (QA QF-E08: SOUNDS browsing, the one heard: as its name) */
     if (g)
         str_cpy(en, "GLO", 4);
     else if (is_drum(t))
@@ -345,8 +348,10 @@ UI_SMALL static uint32_t lnp_pick_lv5(void)              /* the tree's level sho
         return 0;
     if (ui.home || pg->scope == SC_TRK)
         return 2;                                        /* (TRACKS: the song's level) */
-    if (on_drum_page() || pg->fam != FAM_SAVE)
-        return 5;                                        /* the sound's pages, the drums' KIT / SOUND, the GRID */
+    if (on_drum_page())
+        return 4;                                        /* (2.0, QA QF-60: GRID, KIT, DRUM, GROOVE's siblings, its level) */
+    if (pg->fam != FAM_SAVE)
+        return 5;                                        /* the sound's pages */
     return lnp_level(pg) == 5u ? 4u : lnp_level(pg) % 6u;   /* (GROOVES: beside SOUNDS) */
 }
 UI_SMALL static uint32_t lnp_pick_lv(void)               /* the level the pick shows, 0..5; the parts hidden (0.7): its
