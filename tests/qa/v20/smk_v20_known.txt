@@ -1,14 +1,16 @@
-# QA SMK-37 LIVEnPERF 2.0: failures found on base origin/livenperf 108f41a (17-dic-2026) and expected while Core has not
-# taken T1/T2/T3 off the screen (fase1-dependencias A4-A8, B). run_smk_v20.sh exits 0 when only these appear.
-# When Core takes one off, run_smk_v20.sh (full run) says "no longer fails" / "gone": take it out here, it is then
-# required. Two levels: the IDs (one per kind of text), and each text itself (T123|<ID>|<text>): a NEW text naming
-# T1-T3 fails even under a known ID.
-SMK20-TX-2      # GLO help / GLO pages: MIDI TRACKS rows T1 T2 T3 (lnp_rmt.c:384), "T1 = PLAY CH..." (lnp_rmt.c lnp_glo_help GR_LTCH)
-SMK20-TX-4      # K5-K8 columns: MIDI TRACKS "T1 1" .. (lnp_rmt.c)
-SMK20-TX-5      # STAGE: the SOUNDS pad's message "SELECT T1, T2 OR T3" (lnp_pads.c:319)
-SMK20-TX-6      # pages: the footer badge T1/T2/T3 (lnp_ui.c:282), "SELECT T1, T2 OR T3" on the drums (ui_draw.c:797 / lnp_pages.c:2746)
-SMK20-TX-7      # faders' names: LNP_FTN "T1".."T3" (lnp_pads.c:556), GLO > FADERS TRACK T1..T3
-SMK20-TX-8      # messages: "SELECT T1, T2 OR T3" (lnp_pads.c:319 lnp_smk_sound)
+# QA SMK-37 LIVEnPERF 2.0: failures expected on claude/v20-sounds 44b6ac3 (17-dic-2026, contract 2.0 v2). run_smk_v20.sh
+# exits 0 when only these appear. Two levels: the IDs, and each text naming T1-T3 (T123|<ID>|<text>): a NEW text fails
+# even under a known ID. When one is fixed the full run says "no longer fails" / "gone": take it out (then required).
+# Fixed by Core since 108f41a (taken out): TX-5 / TX-8 "SELECT T1, T2 OR T3" (STAGE, SOUNDS pad), TX-7 faders' names.
+# T1-T3 still in sight (Core, contract 0/3: "no T1/T2/T3 in sight"):
+SMK20-TX-2      # GLO > MIDI 3 rows T1 T2 T3 (lnp_rmt.c:384 LNP_TCH_L); GLO help "T1 = PLAY CH: NO OWN INPUT" (lnp_rmt.c:535)
+SMK20-TX-4      # GLO > MIDI 3, K5-K8 columns "T1 1" .. (lnp_rmt.c:397)
+SMK20-TX-6      # every sound page's footer badge T1/T2/T3 (lnp_ui.c:286-287 lnp_foot_badge: 'T', '1' + song.sel)
+# 2.0 contract failures found by this harness (reported as QA20-SMK-1..4, informe 17-dic-2026):
+SMK20-SN-13     # QA20-SMK-1: the chosen sound's LAYER partner shown ringing (>) while played with it (lnp_play.c:55 lnp_place_ringing, no lnp_link)
+SMK20-ST-12     # QA20-SMK-2: a released note's fading counts as ringing: > / STOP lit (lnp_play.c:50 lnp_trk_rings -> lnp_parts.c:1035 lnp_ringing)
+SMK20-LA-5      # QA20-SMK-3: quick sound changes cut the LATCHed sound and turn LATCH off (lnp_play.c:67 lnp_player_for, :84 lnp_player_cut)
+SMK20-LA-6      # QA20-SMK-4 (CRITERIO): LATCH stays on the player it was turned on with; another sound chosen does not latch (lnp_midi.c:19)
 T123|SMK20-TX-2|T1
 T123|SMK20-TX-2|T1 = PLAY CH: NO OWN INPUT
 T123|SMK20-TX-2|T2
@@ -17,15 +19,6 @@ T123|SMK20-TX-2|T3
 T123|SMK20-TX-4|T1 1
 T123|SMK20-TX-4|T2 2
 T123|SMK20-TX-4|T3 3
-T123|SMK20-TX-5|SELECT T1, T2 OR T3
-T123|SMK20-TX-6|SELECT T1, T2 OR T3
 T123|SMK20-TX-6|T1
 T123|SMK20-TX-6|T2
 T123|SMK20-TX-6|T3
-T123|SMK20-TX-7|T1
-T123|SMK20-TX-7|T2
-T123|SMK20-TX-7|T3
-T123|SMK20-TX-7|TRACK T1
-T123|SMK20-TX-7|TRACK T2
-T123|SMK20-TX-7|TRACK T3
-T123|SMK20-TX-8|SELECT T1, T2 OR T3

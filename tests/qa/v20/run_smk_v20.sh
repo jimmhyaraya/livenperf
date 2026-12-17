@@ -2,15 +2,12 @@
 # QA SMK-37, LIVEnPERF 2.0 "la pantalla principal muestra sonidos" (tests/qa/v20/smk_v20_test.c; README-smk.txt).
 # As tests/qa/run_smk.sh: a copy of the tree in $QA_SMK20_DIR (default /tmp/qa-smk20) with the two probes (gfx.c cv_text,
 # editor_host.c fm1_wdt_feed), -DBOARD_SMK37=1 -DLNP_VIEW=1. Core's contract (lnp_play_place AND lnp_place_of in
-# firmware/src) found: -DQA_V20_CONTRACT=1 and the cases SN ST SL LA FD-2 run; else they print "PENDIENTE CONTRATO".
+# firmware/src) found: -DQA_V20_CONTRACT=1 and the cases SN ST SL LA CT FD-2 run; else they print "PENDIENTE CONTRATO".
 # Exit 0 when every failure is in smk_v20_known.txt; a known one that no longer fails is said (take it out: it is
 # then required).
 #   tests/qa/v20/run_smk_v20.sh                  every screen of every track, K5-K8 turned on each page (~1-2 min)
 #   QUICK=1 tests/qa/v20/run_smk_v20.sh          a synth track and the drums, no K5-K8 turns (< 1 min)
-#   QA_V20_DEFS="-DQA_V20_CHOSEN()=..."          the contract's names if Core's differ (see the cases' head)
-#   QA_V20_FAKE_CONTRACT=1 ...                   the detector's own check: a stand-in contract put in the COPY
-#                                                (smk_v20_fake_contract.h, never in firmware/src); the contract's
-#                                                cases build and run; informative, its exit is not CI's
+#   QA_V20_DEFS="-DQA_V20_SP_SNDM=..."           other pads / names (see the cases' head)
 set -u
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 W=${QA_SMK20_DIR:-/tmp/qa-smk20}
@@ -32,11 +29,7 @@ grep -q 'qa_text(s)' "$T/firmware/src/gfx.c" || { echo "run_smk_v20: probe cv_te
 # the SMK harness reused as it is, its main renamed in the copy (smk_v20_test.c has its own)
 sed -i 's|^int main(int argc, char \*\*argv)$|int qa_smk_main(int argc, char **argv)|' "$T/tests/qa/smk_test.c"
 grep -q '^int qa_smk_main' "$T/tests/qa/smk_test.c" || { echo "run_smk_v20: smk_test.c's main not renamed"; exit 2; }
-if [ "${QA_V20_FAKE_CONTRACT:-0}" = 1 ]; then
-    cat "$ROOT/tests/qa/v20/smk_v20_fake_contract.h" >> "$T/firmware/src/lnp_pads.c"
-    echo "run_smk_v20: FAKE CONTRACT in the copy ($T/firmware/src/lnp_pads.c): informative run, not CI"
-fi
-# the contract detector: Core's names in the firmware's sources (the copy: the fake one too)
+# the contract detector: Core's names in the firmware's sources (contract 2.0 v2, lnp_ui.h / lnp_play.c)
 CONTRACT=0
 if grep -qs 'lnp_play_place' "$T"/firmware/src/*.c "$T"/firmware/src/*.h &&
    grep -qs 'lnp_place_of' "$T"/firmware/src/*.c "$T"/firmware/src/*.h; then
@@ -48,7 +41,7 @@ DEF="-DBOARD_SMK37=1 -DLNP_VIEW=1 -DQA_V20_CONTRACT=$CONTRACT ${QA_V20_DEFS:-}"
 if ! cc -O1 -g -w $DEF $INC -o "$W/smk_v20_test" "$T/tests/qa/v20/smk_v20_test.c" -lm 2> "$W/build.log"; then
     head -30 "$W/build.log"
     [ $CONTRACT = 1 ] && echo "run_smk_v20: the contract was found but the cases don't build against it: its names" \
-        "differ from the expected ones (QA_V20_PLACE_SLOT / QA_V20_PLAY_PLACE / QA_V20_CHOSEN, smk_v20_test_cases.h)"
+        "differ from the contract's (the adapter at the head of smk_v20_test_cases.h)"
     exit 2
 fi
 KNOWN=$(grep -v '^T123|' "$ROOT/tests/qa/v20/smk_v20_known.txt" 2>/dev/null | sed 's/#.*//' | tr -s ' \n' ' ')
@@ -79,6 +72,5 @@ comm -23 "$W/t123_ids.txt" "$W/t123_known.txt" | while IFS= read -r l; do [ -n "
 n=$(grep -c '^T123 ' "$W/cases.log")
 echo "run_smk_v20: $n texts naming T1-T3 ($W/t123.txt, the log $W/cases.log)"
 grep -h SUMMARY "$W/cases.log"
-[ "${QA_V20_FAKE_CONTRACT:-0}" = 1 ] && { echo "run_smk_v20: FAKE CONTRACT run (informative): exit $bad not meaningful"; }
 [ $bad = 0 ] && echo "run_smk_v20: ok (only known failures)"
 exit $bad

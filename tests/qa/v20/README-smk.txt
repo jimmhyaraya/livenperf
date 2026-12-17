@@ -1,65 +1,61 @@
 QA LIVEnPERF 2.0 "La pantalla principal muestra sonidos": parte SMK-37 Pro / Elite (BOARD_SMK37=1)
-Especificación: qa/v20/especificacion-regresion-2.0-es.txt; contrato de Core: v20-sonidos/fase1-dependencias-T1T3-es.txt
-(A1-A2, sección B = SMK).
+Contrato: v20-sonidos/contrato-2.0-sonidos.txt (v2, 17-dic-2026), secciones 0, 2, 3, 5. Rama base claude/v20-sounds.
 
 CÓMO CORRER
   tests/qa/v20/run_smk_v20.sh            corrida completa (cada pista, cada página, K5-K8 girados)
-  QUICK=1 tests/qa/v20/run_smk_v20.sh    rápida (una pista de sinte y la batería; < 1 min)
+  QUICK=1 tests/qa/v20/run_smk_v20.sh    rápida (una pista de sinte; < 1 min)
   Salida 0 = solo fallas de smk_v20_known.txt. Log: /tmp/qa-smk20/cases.log; textos T1-T3: /tmp/qa-smk20/t123.txt
-  (QA_SMK20_DIR cambia la carpeta). Requiere las cabeceras de build/gen (el script las genera si faltan).
-  Como run_smk.sh: copia del árbol con dos sondas (gfx.c cv_text, editor_host.c fm1_wdt_feed) y, solo en la copia,
-  el main de tests/qa/smk_test.c renombrado (el arnés SMK se reúsa tal cual). -DBOARD_SMK37=1 -DLNP_VIEW=1.
+  (QA_SMK20_DIR cambia la carpeta). Como run_smk.sh: copia del árbol con dos sondas (gfx.c cv_text, editor_host.c
+  fm1_wdt_feed), el main de tests/qa/smk_test.c renombrado solo en la copia. -DBOARD_SMK37=1 -DLNP_VIEW=1.
   Nada se escribe en hardware ni en firmware/src.
+  La regresión fija tests/qa/run_smk.sh detecta 2.0 (lnp_play_place) y pone -DQA_SMK_V20=1: sus casos de los pads
+  T1 T2 T3 DR y SOUNDS-en-T1 imprimen "SUPERSEDED 2.0 ... -> SMK20-.." y no corren; la fila A de fábrica de los faders
+  y K7 (SND / DR) se esperan como 2.0.
 
 ARCHIVOS
-  smk_v20_test.c              main; incluye ../smk_test.c (frame, press, knob, pad_tap, fader, key_on, go_show, capture)
-  smk_v20_test_cases.h        los casos
-  smk_v20_known.txt           fallas esperadas hoy: IDs y cada texto (T123|<ID>|<texto>)
-  smk_v20_fake_contract.h     contrato de mentira SOLO para comprobar el detector (ver abajo)
-  run_smk_v20.sh              construye, detecta el contrato, compara con known
+  smk_v20_test.c        main; incluye ../smk_test.c (frame, press, knob, pad_tap, fader, key_on, go_show, capture)
+  smk_v20_test_cases.h  el adaptador del contrato (al inicio, todos los nombres en un lugar) y los casos
+  smk_v20_known.txt     fallas esperadas: IDs y cada texto (T123|<ID>|<texto>)
+  run_smk_v20.sh        construye, detecta el contrato, compara con known
+
+DETECTOR
+  run_smk_v20.sh busca lnp_play_place Y lnp_place_of en firmware/src -> -DQA_V20_CONTRACT=1. Sin contrato: SN ST SL LA
+  CT FD-2 imprimen "PENDIENTE CONTRATO" y no fallan. Con contrato y nombres distintos: no compila -> salida 2.
+
+ADAPTADOR (contrato v2)
+  elegido = lnp_place (0..15, LNP_NONE); lista = lnp_nsounds / lnp_place_of(i) -> lugar / lnp_list_pos(lugar);
+  lnp_play_place(lugar); lnp_sound_step (se detiene en los extremos); lnp_place_ringing; lnp_place_layer; lnp_ring_stop;
+  lnp_drums_muted / lnp_drums_mute; lnp_view_sounds. Pads: SOUNDS pad n = lugar n (slot de hardware n, fila de arriba
+  lugares 1-8); STAGE y SONG+TRACKS slots 8..11 = SOUND-, SOUND+, STOP >, DRUMS. K3 = SELECT, K4 = ALGORITHM (tempo).
+  Canciones de prueba: 0 y 1 con 15 sonidos (lugares 1-15); 2 con huecos (lugares 2, 5, 6, 16 vacíos: 12 sonidos) y un
+  LAYER 7 + 8 (escrita con lnp_wget / lnp_wput en el flash de RAM del arnés).
 
 QUÉ PRUEBA (IDs SMK20-<área>-<n>)
- 1. HOY: textos con T1/T2/T3 (palabra suelta o "TRACK 1..3")                        corre siempre
-    TX-1 tips y guía (LNP_TIPS, LNP_GD_*, con lnp_smk_words)    TX-2 ayuda GLO (lnp_glo_help, 6 estados de canales) y
-    páginas GLO      TX-3 BUTTON MAP      TX-4 columnas K5-K8 (etiqueta + valor)      TX-5 STAGE / SHOW dibujados
-    TX-6 páginas (pie, títulos)      TX-7 nombres de faders (LNP_FTN, LNP_FDN, GLO > FADERS)      TX-8 mensajes tras
-    cada acción (pads, K1-K4)      TX-10 filas de listas (lnp_view.row)
-    Recorrido: STAGE con cada pista y cada modo de pads (tocando cada pad), K1-K4, tocando, tips; cada página de cada
-    familia (ARP, LFO, SEL, ENV, GLO, EDIT, FX, SAVE, SEQ) avanzando con K3; GLO > FADERS con cada pista; SHOW con
-    cada modo de pads, K2-K4 y los pads inferiores.
- 4. HOY: faders. FD-1: cada uno de los 8 de fábrica, su etiqueta leída de GLO > FADERS (DEST, TRACK) y barrido en
-    STAGE: se mueve exactamente lo que dice la etiqueta y nada más (QF-01, códigos 2..6). FD-3: barridos en SHOW no
-    quedan después ni dejan la canción "sin guardar" (QF-05). Con contrato además FD-2: un fader SEL/por sonido
-    mueve la pista donde suena el sonido elegido.
- 2. CONTRATO SN: pads SOUNDS = lista de la canción (SN-1 orden y sin batería; SN-2 pad sin sonido apagado; SN-3 con
-    sonido encendido; SN-4 el elegido el más brillante; SN-5 tocar pad elige; SN-6 las teclas lo tocan; SN-7 pad
-    vacío no cambia nada; SN-8 LATCH: el que sigue sonando se distingue de uno quieto; SN-9 en SHOW igual; SN-10
-    SHOW no escribe flash).
- 3. CONTRATO ST: pads de STAGE SOUND−, SOUND+ (ST-1, recorren igual que K4 en ambos sentidos), STOP ▶ (ST-3
-    transporte), DRUMS (ST-4 mute/unmute, ST-5 "MUTED" en pantalla, ST-6 LED más tenue y de vuelta), ST-7 ningún
-    otro efecto (elegido, transporte, mutes, LATCH, PUNCH, DROP, parte, canción), ST-8 todo en SHOW.
- 5. CONTRATO SL: K4 recorre la lista (SL-1 ensayo, SL-3 SHOW), K3/SELECT igual (SL-2, SL-4); LA: LATCH y 4 sonidos
-    con K4 + una tecla cada uno: LA-1 máximo 3 sonando, LA-2 cortado el más antiguo, LA-3 los otros 3 siguen,
-    LA-4 sin notas pegadas al soltar LATCH.
+ TX  ningún texto con T1/T2/T3 (o TRACK 1..3): TX-1 tips y guía, TX-2 GLO (ayuda, páginas), TX-3 BUTTON MAP, TX-4
+     columnas K5-K8, TX-5 STAGE / SHOW, TX-6 páginas (pie), TX-7 faders, TX-8 mensajes, TX-10 filas; TX-11 tips/guía
+     dicen K3 = sonido, K4 = tempo. Recorrido: STAGE con cada modo de pads (cada pad tocado), K1-K4, tips; cada página
+     de cada familia con K3 y K5-K8; las 4 páginas de batería (lnp_drums_open) y ARP desde ellas; GLO > FADERS; SHOW.
+ FD  FD-1 cada fader de fábrica mueve exactamente lo que dice su etiqueta en GLO > FADERS (QF-01); FD-2 "SND" mueve el
+     reproductor del sonido elegido (puesto en un reproductor distinto del primero); FD-3 SHOW no deja nada (QF-05).
+ SN  pads SOUNDS: SN-1 lista = lugares con sonido en orden (place_of / list_pos / lnp_view_sounds); SN-2 lugar vacío
+     apagado; SN-3 con sonido encendido; SN-4 el elegido el más brillante; SN-5 el pad elige; SN-6 las teclas lo tocan;
+     SN-7 lugar vacío no cambia nada y lo dice; SN-8 LATCH: el que sigue sonando parpadea; SN-9 SHOW igual; SN-10 SHOW
+     no escribe flash; SN-11 pareja LAYER a media luz; SN-12 el LAYER suena con él; SN-13 la pareja no se marca ">".
+ ST  pads STAGE y SONG+TRACKS (REH y SHOW): ST-1 SOUND-/SOUND+ = K3 en ambos sentidos; ST-2 se detienen en los extremos
+     y el pad del extremo se apaga; ST-3 STOP > suelta el sonido que sigue sonando (LATCH), no el elegido ni el
+     transporte; su pad encendido solo si algo suena solo; ST-4 DRUMS mute/unmute; ST-5 "MUTED" en pantalla; ST-6 LED
+     más tenue y de vuelta; ST-7 nada más cambia; ST-8 SHOW; ST-9 SHOW: mute momentáneo (la canción siguiente trae el
+     suyo, nada escrito, al salir de SHOW nada queda); ST-10 REH: el mute es de la canción (sin guardar); ST-11
+     SONG+TRACKS: pad 13 LATCH, 14 apagado; ST-12 una nota soltada (solo su release) no cuenta como ">".
+ SL  SL-1 K3 recorre la lista (con huecos) y se detiene en los extremos ("LAST SOUND"), las teclas tocan el elegido;
+     SL-2 K4 = tempo +-1, nada más cambia; SL-3 / SL-4 lo mismo en SHOW.
+ LA  LA-1..3 4 sonidos (el 1º con LATCH, 2º y 3º con tecla sostenida): máximo 3 sonando, el elegido hace más tiempo
+     cortado, los otros siguen; LA-4 sin notas pegadas; LA-5 cambios rápidos con notas cortas no cortan el sonido con
+     LATCH; LA-6 (CRITERIO) LATCH encendido y otro sonido elegido: sus teclas quedan enganchadas.
+ CT  CT-1 controlador (lnp_ctlh) TEXT 4 = "posición/total"; CT-2 su STATE byte 3 = lugar elegido (127 ninguno);
+     CT-3 STATE de la app: 28 bytes, byte 0 = 1, 13 = song.sel, 21 elegido, 22 sonidos, 23 batería muda, 24-26 lugares
+     sonando, 27 pareja LAYER + 1, todos de 7 bits.
 
-CONTRATO (supuestos, todo en un lugar al inicio de smk_v20_test_cases.h; se cambian con QA_V20_DEFS="-D...")
-  Detector: run_smk_v20.sh busca lnp_play_place Y lnp_place_of en firmware/src -> -DQA_V20_CONTRACT=1.
-  Sin contrato: SN, ST, SL, LA, FD-2 imprimen "PENDIENTE CONTRATO: <prueba>" y no fallan.
-  Con contrato y nombres distintos: no compila -> salida 2 con el aviso (no pasa en silencio).
-  QA_V20_PLACE_SLOT(n)  lnp_place_of(n): lugar n (1..15, 16 batería) -> casilla v4 0..15 (>= LNP_SNDS: ninguno)
-  QA_V20_PLAY_PLACE(n)  lnp_play_place(n): elegir el lugar n
-  QA_V20_CHOSEN()       sonido elegido 1..15 (0 ninguno): campo "place" de lnp_vhead_t (lnp_view.h, lnp_view_head)
-  QA_V20_SP_SNDM/SNDP/STOP/DRUMS  pads de STAGE (slots 8..11: donde hoy están T1 T2 T3 DR)
-  QA_V20_SND_PAD(n)     pad SOUNDS del lugar n (slot n-1, como hoy)
-  Pistas "sonando" = voces con gate (sounding) de la pista con lnp_tsnd == casilla del lugar.
-
-COMPROBAR EL DETECTOR
-  QA_V20_FAKE_CONTRACT=1 QUICK=1 tests/qa/v20/run_smk_v20.sh
-  Agrega smk_v20_fake_contract.h al final de lnp_pads.c DE LA COPIA (no de firmware/src): el detector dice FOUND,
-  los casos del contrato compilan y corren y fallan (el sustituto no implementa 2.0). Informativo, no es CI.
-
-KNOWN Y CUANDO CORE ARREGLE
-  Dos niveles: el ID (tipo de texto) y cada texto (T123|ID|texto). Un texto T1-T3 nuevo falla aunque su ID sea
-  conocido. En la corrida completa el script avisa "no longer fails" / "gone": sacarlo de smk_v20_known.txt para
-  que pase a ser obligatorio. Las fallas del contrato que aparezcan cuando Core lo entregue NO se agregan a known
-  sin reportarlas primero.
+KNOWN
+  Dos niveles: el ID y cada texto. En la corrida completa el script avisa "no longer fails" / "gone": sacarlo de
+  smk_v20_known.txt para que pase a ser obligatorio. Fallas nuevas del contrato no se agregan sin reportarlas.

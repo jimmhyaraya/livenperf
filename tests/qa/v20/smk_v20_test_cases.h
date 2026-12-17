@@ -1,27 +1,24 @@
 /* QA SMK-37, LIVEnPERF 2.0 "la pantalla principal muestra sonidos": the cases (included by smk_v20_test.c).
- * Ids SMK20-<area>-<n>: TX texts (T1-T3), FD faders, SN pads SOUNDS, ST pads STAGE, SL K4 / SELECT, LA 4 sounds + LATCH.
- * TX and FD (labels, SHOW) run today; SN, ST, SL, LA, FD-2 only with Core's contract (QA_V20_CONTRACT). */
+ * Ids SMK20-<area>-<n>: TX texts (T1-T3), FD faders, SN pads SOUNDS, ST pads STAGE / SONG+TRACKS, SL K3 (SELECT) and
+ * K4 (ALGORITHM), LA 4 sounds + LATCH, CT the controller host (lnp_ctlh TEXT 4, STATE) and the app's STATE (28 bytes).
+ * TX and FD-1/FD-3 run always; the rest with Core's contract (QA_V20_CONTRACT: lnp_play_place + lnp_place_of found). */
 #ifndef QA_V20_CONTRACT
 #define QA_V20_CONTRACT 0
 #endif
 #include <ctype.h>
 
 #if QA_V20_CONTRACT
-/* the contract (fase1-dependencias A1-A2, lnp_view.h): the names as Core gives them; each in one place here.
- *   QA_V20_PLACE_SLOT(n)  place n of the list (1..15; 16 the drums) -> the song's v4 slot 0..15, >= LNP_SNDS none
- *   QA_V20_PLAY_PLACE(n)  pick place n (the keys play it: a free track or the oldest)
- *   QA_V20_CHOSEN()       the chosen sound, its place 1..15 (0 none): lnp_view.h, lnp_view_head's "place" */
-#ifndef QA_V20_PLACE_SLOT
-#define QA_V20_PLACE_SLOT(n) ((uint32_t)lnp_place_of(n))
-#endif
-#ifndef QA_V20_PLAY_PLACE
-#define QA_V20_PLAY_PLACE(n) lnp_play_place(n)
-#endif
+/* THE CONTRACT (v20-sonidos/contrato-2.0-sonidos.txt v2, section 2, 3, 5): the names used, all here.
+ *   lnp_place                the chosen sound's place 0..15 (LNP_NONE none)        (QA_V20_CHOSEN)
+ *   lnp_nsounds()            the list's length; lnp_place_of(i) list position i -> place; lnp_list_pos(place)
+ *   lnp_play_place(place)    choose it; lnp_sound_step(d) SELECT (stops at the ends); lnp_place_ringing(place),
+ *   lnp_place_layer(place)   lnp_ring_stop() STOP >; lnp_drums_muted(); lnp_view_sounds(&v)
+ * Pads (section 3): SOUNDS: pad n = place n (hardware slot n: top row places 1-8, bottom 9-16), lit = chosen; STAGE
+ * and SONG+TRACKS: the bottom row's first four (the old T1 T2 T3 DR) SOUND-, SOUND+, STOP >, DRUMS. SMK: K3 = SELECT,
+ * K4 = ALGORITHM (the tempo). */
 #ifndef QA_V20_CHOSEN
-static uint32_t v20_head_place(void) { lnp_vhead_t h; lnp_view_head(&h); return h.place; }
-#define QA_V20_CHOSEN() v20_head_place()
+#define QA_V20_CHOSEN() ((uint32_t)lnp_place)
 #endif
-/* the STAGE pads of 2.0 (by hardware slot; the bottom row's T1 T2 T3 DR replaced) and SOUNDS' pad of place n */
 #ifndef QA_V20_SP_SNDM
 #define QA_V20_SP_SNDM 8u
 #define QA_V20_SP_SNDP 9u
@@ -29,27 +26,23 @@ static uint32_t v20_head_place(void) { lnp_vhead_t h; lnp_view_head(&h); return 
 #define QA_V20_SP_DRUMS 11u
 #endif
 #ifndef QA_V20_SND_PAD
-#define QA_V20_SND_PAD(n) ((n) - 1u)
+#define QA_V20_SND_PAD(place) (place)
 #endif
-static uint32_t v20_chosen(void) { return (uint32_t)QA_V20_CHOSEN(); }
-static uint32_t v20_slot(uint32_t n) { return n >= 1u && n <= 16u ? QA_V20_PLACE_SLOT(n) : LNP_NONE; }
-static uint32_t v20_nsnd(void)                           /* the list's length (1..15 with a sound) */
+#define QA_V20_K_SELECT 3u
+#define QA_V20_K_ALGO 4u
+static uint32_t v20_chosen(void) { return QA_V20_CHOSEN(); }
+static uint32_t v20_n(void) { return lnp_nsounds(); }
+static uint32_t v20_pl(uint32_t i) { return lnp_place_of(i); }    /* list position i -> its place */
+static uint32_t v20_trk_of_place(uint32_t p)             /* the synth player holding place p (NTRK none) */
 {
-    uint32_t n;
-    for (n = 1; n <= 15u && v20_slot(n) < LNP_SNDS; n++)
-        ;
-    return n - 1u;
-}
-static uint32_t v20_trk_of_place(uint32_t n)             /* the synth track playing place n (NTRK none) */
-{
-    uint32_t t, s = v20_slot(n);
-    for (t = 0; s < LNP_SNDS && t < NPART; t++)
-        if (lnp_tsnd[t] == s) return t;
+    uint32_t t;
+    for (t = 0; p < 16u && t < NPART; t++)
+        if (lnp_tsnd[t] == p) return t;
     return NTRK;
 }
-static int v20_place_sounds(uint32_t n)
+static int v20_place_sounds(uint32_t p)
 {
-    uint32_t t = v20_trk_of_place(n);
+    uint32_t t = v20_trk_of_place(p);
     return t < NPART && sounding(t);
 }
 static uint32_t v20_nsounding(void)
@@ -59,24 +52,70 @@ static uint32_t v20_nsounding(void)
     return c;
 }
 static void v20_keys(uint32_t k) { key_on(k, 100); frames(4); key_off(k); frames(4); }
-typedef struct { uint32_t chosen, playing, dmute, mutes, latch, pon, drop, scene, cur; } v20st_t;
+static int v20_active(uint32_t t)                        /* a voice of player t active (its release too) */
+{
+    uint32_t i;
+    for (i = 0; i < NVOICE; i++)
+        if (trk[t].v[i].active) return 1;
+    return 0;
+}
+static void v20_quiet(void)                              /* until no synth voice is active (its release ended), 20 s max */
+{
+    uint32_t i, t, a = 1;
+    for (i = 0; i < 1200u && a; i++) {
+        frames(1);
+        for (a = 0, t = 0; t < NPART; t++) a |= (uint32_t)v20_active(t);
+    }
+}
+static void v20_choose(uint32_t p) { lnp_play_place(p); frames(3); }
+typedef struct { uint32_t chosen, playing, dmute, mutes, latch, pon, drop, scene, cur, bpm; } v20st_t;
 static void v20_state(v20st_t *s)
 {
     uint32_t t;
     s->chosen = v20_chosen(), s->playing = song.playing, s->dmute = trk[TRK_DRUM].p[P_MUTE] != 0;
     for (s->mutes = 0, t = 0; t < NPART; t++) s->mutes |= (trk[t].p[P_MUTE] != 0) << t;
-    s->latch = lnp_latch, s->pon = lnp_pon, s->drop = lnp_drop, s->scene = lnp_scene, s->cur = lnp_cur;
+    s->latch = lnp_latch != 0, s->pon = lnp_pon, s->drop = lnp_drop, s->scene = lnp_scene, s->cur = lnp_cur;
+    s->bpm = (uint32_t)song.g[G_BPM];
 }
-/* what changed besides what the control may change ("chosen", "playing", "dmute") */
-static void v20_others(const char *what, const v20st_t *a, const char *may)
+/* what changed besides what the control may change ("chosen", "playing", "dmute", "bpm" ...) */
+static void v20_others(const char *id, const char *what, const v20st_t *a, const char *may)
 {
     v20st_t b;
     v20_state(&b);
-#define V20O(f) CHECK("SMK20-ST-7", strstr(may, #f) || a->f == b.f, "%s also changed " #f " (%u -> %u)", what, a->f, b.f)
+#define V20O(f) CHECK(id, strstr(may, #f) || a->f == b.f, "%s also changed " #f " (%u -> %u)", what, a->f, b.f)
     V20O(chosen); V20O(playing); V20O(dmute); V20O(mutes); V20O(latch); V20O(pon); V20O(drop); V20O(scene); V20O(cur);
+    V20O(bpm);
 #undef V20O
 }
-
+/* the test songs: 0 and 1 as songs_setup() leaves them (15 sounds, places 0..14); 2 with holes (places 1, 4, 5 and 15
+ * empty: 12 sounds, list 0 2 3 6 7 .. 14) and a LAYER, places 6 + 7 (mutual) */
+#define V20_SH 2u
+static void v20_songs(void)
+{
+    lnp_song_t *s = lnp_wget(V20_SH);
+    s->snd[1].kind = s->snd[4].kind = s->snd[5].kind = LNP_SND_EMPTY;
+    s->layer[6] = 8, s->layer[7] = 7;
+    if (lnp_wput(V20_SH)) FAIL("SMK20-SN-0", "the song with holes not written");
+}
+static void v20_go(uint32_t k)                           /* song k, by its place in the set (the full TX walk may reorder it) */
+{
+    uint32_t i, at = k;
+    for (i = 0; i < lnp_set.n; i++)
+        if (lnp_set.slot[i] == k) { at = i; break; }
+    if (lnp_cur != k) { lnp_set_go(at); frames(10); }
+    if (lnp_cur != k) { lnp_set_go(at); frames(10); }   /* (unsaved: asked, again goes) */
+    if (lnp_cur != k) FAIL("SMK20-SN-0", "setup: song %u not reached (cur %u, %s, at %u, cue %u, playing %u, set %u %u %u)", k, lnp_cur, scr(), at, lnp_cue, song.playing, lnp_set.slot[0], lnp_set.slot[1], lnp_set.slot[2]);
+}
+static void v20_song(uint32_t k)                         /* song k on STAGE, nothing unsaved, its first sound chosen */
+{
+    force_stage();
+    v20_go(k);
+    if (lnp_latch) lnp_latch_tgl();
+    if (lnp_drums_muted()) lnp_drums_mute(0);
+    release_all(); frames(30);
+    if (v20_n()) v20_choose(v20_pl(0));
+    frames(2);
+}
 #endif /* QA_V20_CONTRACT: the adapter */
 
 /* ================================================================ 1. T1 / T2 / T3 in what the player reads ===== */
@@ -174,6 +213,17 @@ static void case_v20_help(void)
         str_cpy(b, LNP_GD_SMALL[i], sizeof b); lnp_smk_words(b, sizeof b); t123_note("SMK20-TX-1", "GUIDE", b);
     }
     str_cpy(b, LNP_TIP_ALLS, sizeof b); lnp_smk_words(b, sizeof b); t123_note("SMK20-TX-1", "TIP ALLS", b);
+    {   /* (2.0, contract 3) the SMK's tips and guide say K3 = the sound, K4 = the tempo */
+        int k3 = 0, k4 = 0;
+        for (i = 0; i < sizeof LNP_TIPS / sizeof *LNP_TIPS + 2u * LNP_GD_N; i++) {
+            const char *t = i < sizeof LNP_TIPS / sizeof *LNP_TIPS ? LNP_TIPS[i] : (i - sizeof LNP_TIPS / sizeof *LNP_TIPS) % 2u
+                            ? LNP_GD_BIG[(i - sizeof LNP_TIPS / sizeof *LNP_TIPS) / 2u] : LNP_GD_SMALL[(i - sizeof LNP_TIPS / sizeof *LNP_TIPS) / 2u];
+            const char *q3 = strstr(t, "K3"), *q4 = strstr(t, "K4");
+            k3 |= q3 && strstr(q3, "SOUND") != 0;
+            k4 |= q4 && strstr(q4, "TEMPO") != 0;
+        }
+        CHECK("SMK20-TX-11", k3 && k4, "no tip / guide line says K3 = the sound (%d), K4 = the tempo (%d)", k3, k4);
+    }
     for (s = 0; s < 6u; s++) {
         v20_chans(s);
         for (g = 0; g < 256u; g++)
@@ -204,6 +254,7 @@ static void case_v20_screens(int quick)
     for (m = 0; m < 4u; m++) {
         pads_set_mode(m);
         for (sel = 0; sel < NTRK; sel++) {
+            if (QA_V20_CONTRACT && sel == TRK_DRUM) continue;   /* (2.0: the drums are never chosen on STAGE, contract 0) */
             song.sel = sel; frames(3);
             snprintf(w, sizeof w, "STAGE REH sel%u pads%u", sel, m);
             t123_look(w);
@@ -229,6 +280,7 @@ static void case_v20_screens(int quick)
     pads_set_mode(0);
     force_stage(); song.sel = 0; frames(2);
     for (k = 1; k <= 4u; k++) {                          /* K1-K4 on STAGE: their messages */
+        force_stage(); song.sel = 0; frames(2);
         ui.msg[0] = 0; knob(k, 1); frames(2);
         snprintf(w, sizeof w, "STAGE K%u", k); t123_msg(w); t123_look(w);
         knob(k, -1); frames(2);
@@ -238,6 +290,7 @@ static void case_v20_screens(int quick)
     for (f = 0; f < sizeof F; f++)
         for (sel = 0; sel < NTRK; sel++) {
             if (quick && sel != 0u && sel != TRK_DRUM) continue;
+            if (QA_V20_CONTRACT && sel == TRK_DRUM) continue;   /* (the drums' pages: lnp_drums_open, below) */
             force_stage(); song.sel = sel; frames(2);
             press(F[f]);
             for (k = 0; k < 16u && !lnp_stage; k++) {
@@ -252,6 +305,18 @@ static void case_v20_screens(int quick)
                 knob(3, 1);
             }
         }
+#if QA_V20_CONTRACT
+    for (p = 0; p < 4u; p++) {                           /* (2.0) the drums' four pages: GROOVE GRID KIT DRUM */
+        force_stage();
+        lnp_drums_open(p); frames(5);
+        snprintf(w, sizeof w, "DRUMS page %u", p);
+        t123_look(w);
+        for (k = 5; k <= 8u && !quick; k++) { ui.msg[0] = 0; knob(k, 1); t123_msg(w); t123_look(w); knob(k, -1); }
+        press(ARP); frames(5);                           /* (a sound page from a drums page: the chosen sound's again) */
+        snprintf(w, sizeof w, "ARP from DRUMS page %u", p);
+        t123_look(w);
+    }
+#endif
     /* GLO > FADERS: slot A1 a LEVEL of each track */
     if (open_glo_graph(GR_LFAD)) {
         uint8_t keep[12];
@@ -315,6 +380,13 @@ static void fd_snap(fdsnap_t *s)
     for (t = 0; t < NTRK; t++) s->lv[t] = trk[t].p[P_LEVEL], s->rv[t] = trk[t].p[P_REV], s->dl[t] = trk[t].p[P_DLY];
     s->filt = song.g[G_FILT], s->space = fx_space, s->dust = song.g[G_DUST], s->pdep = lnp_pdepth, s->mst = ed_master;
 }
+static void fd_back(const fdsnap_t *a)
+{
+    uint32_t t;
+    for (t = 0; t < NTRK; t++) trk[t].p[P_LEVEL] = a->lv[t], trk[t].p[P_REV] = a->rv[t], trk[t].p[P_DLY] = a->dl[t];
+    song.g[G_FILT] = (int16_t)a->filt, fx_space = (uint8_t)a->space, song.g[G_DUST] = (int16_t)a->dust,
+    lnp_pdepth = (uint8_t)a->pdep, ed_master = (uint8_t)a->mst;
+}
 /* what moved, as "LEVEL 2" (track index) or "FILTER" ...; "" nothing, "+" more than one */
 static void fd_diff(const fdsnap_t *a, const fdsnap_t *b, char *o, size_t n)
 {
@@ -338,22 +410,15 @@ static int fd_expect(const char *dest, const char *tr, char *o, size_t n)
 {
     int t = -1;
     if (!strcmp(dest, "LEVEL") || !strcmp(dest, "REV") || !strcmp(dest, "DLY")) {
-        if (tr[0] == 'T' && tr[1] >= '1' && tr[1] <= '3' && !tr[2]) t = tr[1] - '1';
+        if (tr[0] == 'T' && tr[1] >= '1' && tr[1] <= '3' && !tr[2]) t = tr[1] - '1';          /* (1.x) */
         else if (!strcmp(tr, "DR") || !strncmp(tr, "DRUM", 4)) t = TRK_DRUM;
-        else if (!strcmp(tr, "SEL") || !strcmp(tr, "SOUND")) {
+        else if (!strcmp(tr, "SEL") || !strcmp(tr, "SND") || !strcmp(tr, "SOUND")) {
 #if QA_V20_CONTRACT
             t = (int)v20_trk_of_place(v20_chosen());     /* (2.0: the chosen sound, wherever it plays) */
 #else
             t = (int)song.sel;
 #endif
         }
-#if QA_V20_CONTRACT
-        else {                                           /* (2.0: a sound by its place, "S3" / "3") */
-            const char *d = tr;
-            while (*d && !isdigit((unsigned char)*d)) d++;
-            if (*d) t = (int)v20_trk_of_place((uint32_t)atoi(d));
-        }
-#endif
         if (t < 0 || t >= (int)NTRK) return 0;
         snprintf(o, n, "%s %d", dest, t);
         return 1;
@@ -384,7 +449,7 @@ static void fd_sweep_stage(uint32_t slot)                /* on STAGE, its bank, 
 static void case_v20_faders(void)
 {
     uint32_t slot;
-    const char *id = "SMK20-FD-1";
+    const char *id;
     char dest[16], tr[16], want[24], got[24];
     fdsnap_t a, b;
     for (slot = 0; slot < 12u; slot++) lnp_fad[slot] = 0;   /* (the factory's) */
@@ -393,21 +458,27 @@ static void case_v20_faders(void)
         CASE("v20 fader %c%u = %s %s", slot < 4u ? 'A' : 'B', slot % 4u + 1u, dest, tr);
         if (!dest[0]) { FAIL("SMK20-FD-1", "GLO > FADERS: slot %u not shown (%s)", slot, scr()); continue; }
         force_stage();
-        song.sel = 0; frames(2);
+        id = "SMK20-FD-1";
 #if QA_V20_CONTRACT
-        QA_V20_PLAY_PLACE(2); frames(3);                 /* (SEL: the chosen sound, not the first) */
-        id = strcmp(tr, "T1") && strcmp(tr, "T2") && strcmp(tr, "T3") && strcmp(tr, "DR") && strcmp(dest, "LEVEL") == 0
-                 ? "SMK20-FD-2" : "SMK20-FD-1";
+        /* the chosen sound on a player other than the first: a key held on the first while K3 (SELECT) chooses the
+         * next one (the first player busy: another takes it) */
+        v20_song(0);
+        key_on(10, 100); frames(4);
+        knob(QA_V20_K_SELECT, 1); frames(3);
+        key_off(10); frames(40);
+        if (v20_trk_of_place(v20_chosen()) == 0u)
+            FAIL("SMK20-FD-0", "setup: the chosen sound (place %u) still on the first player", v20_chosen());
+        if (!strcmp(tr, "SND")) id = "SMK20-FD-2";
+#else
+        song.sel = 0; frames(2);
 #endif
-        if (!fd_expect(dest, tr, want, sizeof want)) { FAIL("SMK20-FD-1", "label '%s %s' names nothing known", dest, tr); continue; }
+        if (!fd_expect(dest, tr, want, sizeof want)) { FAIL(id, "label '%s %s' names nothing known", dest, tr); continue; }
         fd_snap(&a);
         fd_sweep_stage(slot);
         fd_snap(&b);
         fd_diff(&a, &b, got, sizeof got);
         CHECK(id, !strcmp(want, got), "the label says %s %s (%s) but the fader moved '%s'", dest, tr, want, got);
-        { uint32_t t; for (t = 0; t < NTRK; t++) trk[t].p[P_LEVEL] = a.lv[t]; }
-        song.g[G_FILT] = (int16_t)a.filt, fx_space = (uint8_t)a.space, song.g[G_DUST] = (int16_t)a.dust,
-        lnp_pdepth = (uint8_t)a.pdep, ed_master = (uint8_t)a.mst;
+        fd_back(&a);
     }
     force_stage();
     if (lnp_fbank) press(FBNK);
@@ -429,229 +500,467 @@ static void case_v20_faders(void)
             leave_show();
             frames(10);
             for (t = 0; t < NTRK; t++)
-                CHECK("SMK20-FD-3", trk[t].p[P_LEVEL] == l0[t], "QF-05: T%u's LEVEL moved in SHOW stays after it (%d, was %d)",
-                      t + 1u, trk[t].p[P_LEVEL], l0[t]);
+                CHECK("SMK20-FD-3", trk[t].p[P_LEVEL] == l0[t], "QF-05: player %u's LEVEL moved in SHOW stays after it (%d, was %d)",
+                      t, trk[t].p[P_LEVEL], l0[t]);
             CHECK("SMK20-FD-3", !lnp_unsaved(), "QF-05: after SHOW the song reads unsaved (the faders' moves kept)");
         } else FAIL("SMK20-FD-3", "SHOW not reached (%s)", scr());
     }
 }
 
-/* ================================================================ 2, 3, 5: Core's contract ==================== */
+/* ================================================================ 2, 3, 5, 6: Core's contract ================= */
 #if QA_V20_CONTRACT
-/* -------------------------------------------- 2. pads SOUNDS: the list's mirror */
+/* -------------------------------------------- 2. pads SOUNDS: place n, lit = chosen */
+static uint32_t sn_lum_max(uint32_t p, uint32_t nf, uint32_t *mn)   /* a pad's light over nf frames: max (and min) */
+{
+    uint32_t i, l, mx = 0;
+    *mn = ~0u;
+    for (i = 0; i < nf; i++) {
+        frames(1);
+        l = pad_lum(p);
+        if (l > mx) mx = l;
+        if (l < *mn) *mn = l;
+    }
+    return mx;
+}
 static void sn_lights(const char *where)
 {
-    uint32_t n, N = v20_nsnd(), c = v20_chosen();
+    uint32_t p, c = v20_chosen(), ly = c < 16u ? lnp_place_layer(c) : LNP_NONE, lc;
     frames(1);
-    for (n = 1; n <= 16u; n++) {
-        uint32_t p = QA_V20_SND_PAD(n), l = pad_lum(p);
-        if (n > N)
-            CHECK("SMK20-SN-2", l == 0u, "%s: pad %u (no sound %u in the list of %u) lit (%u)", where, p + 1u, n, N, l);
+    lc = c < 16u ? pad_lum(QA_V20_SND_PAD(c)) : 0u;
+    for (p = 0; p < 16u; p++) {
+        uint32_t l = pad_lum(QA_V20_SND_PAD(p));
+        if (lnp_list_pos(p) == LNP_NONE)
+            CHECK("SMK20-SN-2", l == 0u, "%s: pad %u (place %u empty) lit (%u)", where, QA_V20_SND_PAD(p) + 1u, p + 1u, l);
         else {
-            CHECK("SMK20-SN-3", l > 0u, "%s: pad %u (sound %u) dark", where, p + 1u, n);
-            if (n != c)
-                CHECK("SMK20-SN-4", pad_lum(QA_V20_SND_PAD(c)) > l, "%s: the chosen sound %u's pad not brighter than %u's", where,
-                      c, n);
+            CHECK("SMK20-SN-3", l > 0u, "%s: pad %u (place %u, a sound) dark", where, QA_V20_SND_PAD(p) + 1u, p + 1u);
+            if (c < 16u && p != c)
+                CHECK("SMK20-SN-4", lc > l, "%s: the chosen place %u's pad (%u) not brighter than place %u's (%u)", where, c + 1u,
+                      lc, p + 1u, l);
         }
+    }
+    if (ly < 16u) {
+        uint32_t o, li = 0;
+        for (o = 0; o < 16u; o++)
+            if (o != c && o != ly && lnp_list_pos(o) != LNP_NONE && !lnp_place_ringing(o)) { li = pad_lum(QA_V20_SND_PAD(o)); break; }
+        CHECK("SMK20-SN-11", pad_lum(QA_V20_SND_PAD(ly)) > li && pad_lum(QA_V20_SND_PAD(ly)) < lc, "%s: the LAYER partner "
+              "(place %u, %u) not apart from the chosen (%u) and an idle one (%u)", where, ly + 1u, pad_lum(QA_V20_SND_PAD(ly)), lc, li);
     }
 }
 static void case_v20_sounds(void)
 {
-    uint32_t n, N, i, s, prev = 0;
+    uint32_t i, p, n, prev = 0, c0;
     unsigned long fw;
-    force_stage();
-    CASE("v20 SN the list");
-    N = v20_nsnd();
-    CHECK("SMK20-SN-0", N >= 4u, "the test song has %u sounds in the list (4 at least for LATCH)", N);
-    /* the list = the song's sounds (kind PART) in their order, the drums out */
-    for (n = 1, i = 0; i < LNP_SNDS; i++) {
-        uint32_t k = lnp_snd_kind(lnp_song(lnp_cur), i);
-        if (k != LNP_SND_PART) continue;
-        CHECK("SMK20-SN-1", v20_slot(n) == i, "place %u: slot %u, the song's %u-th sound is slot %u", n, v20_slot(n), n, i);
+    lnp_vsounds_t v;
+    v20_song(V20_SH);
+    CASE("v20 SN the list (song with holes)");
+    CHECK("SMK20-SN-0", lnp_cur == V20_SH && v20_n() == 12u, "the song with holes: cur %u, %u sounds (12)", lnp_cur, v20_n());
+    /* the list = the places with a sound, in place order, the drums out; list_pos its inverse */
+    for (n = 0, p = 0; p < 16u; p++) {
+        if (lnp_snd_kind(lnp_song(lnp_cur), p) != LNP_SND_PART) {
+            CHECK("SMK20-SN-1", lnp_list_pos(p) == LNP_NONE, "empty place %u: list position %u", p + 1u, lnp_list_pos(p));
+            continue;
+        }
+        CHECK("SMK20-SN-1", v20_pl(n) == p && lnp_list_pos(p) == n, "list %u: place %u (place_of %u, list_pos %u)", n + 1u, p + 1u,
+              v20_pl(n), lnp_list_pos(p));
         n++;
     }
-    CHECK("SMK20-SN-1", n - 1u == N, "the list has %u, the song %u sounds", N, n - 1u);
-    for (n = 1; n <= N; n++) {
-        s = v20_slot(n);
-        CHECK("SMK20-SN-1", lnp_snd_kind(lnp_song(lnp_cur), s) != LNP_SND_DRUM, "place %u is the drums (slot %u)", n, s);
-        CHECK("SMK20-SN-1", s > prev || n == 1u, "place %u (slot %u) not after place %u (slot %u)", n, s, n - 1u, prev);
-        prev = s;
+    CHECK("SMK20-SN-1", n == v20_n() && v20_pl(n) == LNP_NONE, "the list has %u, the song %u sounds (place_of past the end %u)",
+          v20_n(), n, v20_pl(n));
+    for (i = 1; i < v20_n(); i++) {
+        CHECK("SMK20-SN-1", v20_pl(i) > prev, "list %u (place %u) not after list %u (place %u)", i + 1u, v20_pl(i), i, prev);
+        prev = v20_pl(i);
     }
+    lnp_view_sounds(&v);
+    CHECK("SMK20-SN-1", v.n == v20_n(), "lnp_view_sounds: n %u, the list %u", v.n, v20_n());
+    for (i = 0; i < v.n && i < 16u; i++)
+        CHECK("SMK20-SN-1", v.s[i].place == v20_pl(i), "lnp_view_sounds: row %u place %u, the list's %u", i, v.s[i].place, v20_pl(i));
+    CHECK("SMK20-SN-1", v.sel == lnp_list_pos(v20_chosen()), "lnp_view_sounds: sel %u, the chosen one's list position %u", v.sel,
+          lnp_list_pos(v20_chosen()));
     pads_set_mode(2);
     CASE("v20 SN pads SOUNDS (REH)");
     CHECK("SMK20-SN-0", lnp_smk_stage == 2u, "SOUNDS mode (%u)", lnp_smk_stage);
     sn_lights("REH");
-    for (n = 1; n <= 16u; n++) {
-        uint32_t c0 = v20_chosen();
-        pad_tap(QA_V20_SND_PAD(n)); frames(3);
-        if (n > N) {
-            CHECK("SMK20-SN-7", v20_chosen() == c0, "pad %u (no sound) changed the chosen %u -> %u", QA_V20_SND_PAD(n) + 1u,
-                  c0, v20_chosen());
+    for (p = 0; p < 16u; p++) {
+        c0 = v20_chosen();
+        ui.msg[0] = 0;
+        pad_tap(QA_V20_SND_PAD(p)); frames(3);
+        if (lnp_list_pos(p) == LNP_NONE) {
+            CHECK("SMK20-SN-7", v20_chosen() == c0, "pad %u (place %u empty) changed the chosen %u -> %u", QA_V20_SND_PAD(p) + 1u,
+                  p + 1u, c0, v20_chosen());
+            CHECK("SMK20-SN-7", ui.msg[0] && !t123_at(ui.msg), "pad %u (place %u empty): said '%s'", QA_V20_SND_PAD(p) + 1u, p + 1u,
+                  ui.msg);
             continue;
         }
-        CHECK("SMK20-SN-5", v20_chosen() == n, "pad %u: sound %u chosen (%u)", QA_V20_SND_PAD(n) + 1u, n, v20_chosen());
+        CHECK("SMK20-SN-5", v20_chosen() == p, "pad %u: place %u chosen (%u)", QA_V20_SND_PAD(p) + 1u, p + 1u, v20_chosen());
         key_on(12, 100); frames(4);
-        CHECK("SMK20-SN-6", v20_place_sounds(n), "pad %u then a key: sound %u (slot %u) not heard (track %u)",
-              QA_V20_SND_PAD(n) + 1u, n, v20_slot(n), v20_trk_of_place(n));
-        key_off(12); frames(30);
-        sn_lights("REH picked");
+        CHECK("SMK20-SN-6", v20_place_sounds(p) && song.sel == v20_trk_of_place(p), "pad %u then a key: place %u not heard "
+              "(player %u, the keys' %u)", QA_V20_SND_PAD(p) + 1u, p + 1u, v20_trk_of_place(p), song.sel);
+        if (lnp_place_layer(p) < 16u)
+            CHECK("SMK20-SN-12", v20_place_sounds(lnp_place_layer(p)), "place %u's LAYER (place %u) not heard with it", p + 1u,
+                  lnp_place_layer(p) + 1u);
+        if (lnp_place_layer(p) < 16u)                    /* (its LAYER played with it: "+ LAYER", not ">") */
+            CHECK("SMK20-SN-13", !lnp_place_ringing(lnp_place_layer(p)), "place %u held: its LAYER partner (place %u) shown "
+                  "ringing (>)", p + 1u, lnp_place_layer(p) + 1u);
+        key_off(12); v20_quiet();
+        sn_lights("REH chosen");
     }
-    /* LATCH: the sound left sounding shows apart from an idle one */
-    pad_tap(LNP_SP_LATCH);
-    pads_set_mode(2);
-    if (!lnp_latch) lnp_latch_tgl();
-    pad_tap(QA_V20_SND_PAD(1)); v20_keys(12);
+    /* LATCH: the sound left ringing shows apart from an idle one (it blinks). LATCH turned on with it chosen */
+    if (lnp_latch) lnp_latch_tgl();
+    pad_tap(QA_V20_SND_PAD(0)); frames(3);
+    lnp_latch_tgl();
+    v20_keys(12);
     pad_tap(QA_V20_SND_PAD(2)); frames(4);
-    if (N >= 3u && v20_place_sounds(1))
-        CHECK("SMK20-SN-8", pad_lum(QA_V20_SND_PAD(1)) > pad_lum(QA_V20_SND_PAD(3)), "LATCH: sound 1 sounding, its pad (%u) "
-              "not apart from an idle one's (%u)", pad_lum(QA_V20_SND_PAD(1)), pad_lum(QA_V20_SND_PAD(3)));
-    else
-        FAIL("SMK20-SN-8", "LATCH: sound 1 not left sounding after another was chosen");
+    if (lnp_place_ringing(0) && v20_place_sounds(0)) {
+        uint32_t mn, mx = sn_lum_max(QA_V20_SND_PAD(0), 48, &mn), mi, ix = sn_lum_max(QA_V20_SND_PAD(3), 48, &mi);
+        CHECK("SMK20-SN-8", mx != mn || mx != ix, "LATCH: place 1 ringing, its pad (%u..%u) as an idle one's (%u)", mn, mx, ix);
+    } else
+        FAIL("SMK20-SN-8", "LATCH: place 1 not left ringing after another was chosen (ringing %d, sounds %d)", lnp_place_ringing(0),
+             v20_place_sounds(0));
     sn_lights("REH LATCH");
-    lnp_latch_tgl(); frames(30);
+    if (lnp_latch) lnp_latch_tgl();
+    lnp_ring_stop(); v20_quiet();
     /* SHOW: the same; nothing written */
     go_show();
     if (lnp_show) {
         CASE("v20 SN pads SOUNDS (SHOW)");
+        v20_go(V20_SH); frames(10);
         pads_set_mode(2);
         fw = flash_writes();
         sn_lights("SHOW");
-        for (n = 1; n <= N && n <= 4u; n++) {
-            pad_tap(QA_V20_SND_PAD(n)); frames(3);
-            CHECK("SMK20-SN-9", v20_chosen() == n, "SHOW pad %u: sound %u chosen (%u)", QA_V20_SND_PAD(n) + 1u, n, v20_chosen());
+        for (i = 0; i < v20_n() && i < 5u; i++) {
+            p = v20_pl(i);
+            pad_tap(QA_V20_SND_PAD(p)); frames(3);
+            CHECK("SMK20-SN-9", v20_chosen() == p, "SHOW pad %u: place %u chosen (%u)", QA_V20_SND_PAD(p) + 1u, p + 1u, v20_chosen());
             key_on(12, 100); frames(4);
-            CHECK("SMK20-SN-9", v20_place_sounds(n), "SHOW pad then a key: sound %u not heard", n);
-            key_off(12); frames(30);
+            CHECK("SMK20-SN-9", v20_place_sounds(p), "SHOW pad then a key: place %u not heard", p + 1u);
+            key_off(12); v20_quiet();
+            sn_lights("SHOW chosen");
         }
+        c0 = v20_chosen();
+        pad_tap(QA_V20_SND_PAD(1)); frames(3);
+        CHECK("SMK20-SN-9", v20_chosen() == c0, "SHOW: pad of an empty place changed the chosen %u -> %u", c0, v20_chosen());
         CHECK("SMK20-SN-10", flash_writes() == fw, "SOUNDS in SHOW wrote the flash");
         leave_show();
     } else FAIL("SMK20-SN-9", "SHOW not reached");
     pads_set_mode(0);
+    v20_song(0);
 }
 
 /* -------------------------------------------- 3. STAGE pads SOUND-, SOUND+, STOP >, DRUMS */
-static void st_walk(uint32_t how, int32_t d, uint32_t *seq, uint32_t n)   /* how: 0 K4, 1 the pads, 2 K3 (SELECT) */
+static void st_walk(uint32_t how, int32_t d, uint32_t *seq, uint32_t n)   /* how: 0 K3 (SELECT), 1 the pads */
 {
     uint32_t i;
-    QA_V20_PLAY_PLACE(1); frames(3);
+    v20_choose(d > 0 ? v20_pl(0) : v20_pl(v20_n() - 1u));
     for (i = 0; i < n; i++) {
-        if (how == 0u) knob(4, d);
-        else if (how == 2u) knob(3, d);
+        if (how == 0u) knob(QA_V20_K_SELECT, d);
         else pad_tap(d > 0 ? QA_V20_SP_SNDP : QA_V20_SP_SNDM);
         frames(3);
         seq[i] = v20_chosen();
     }
 }
-static void case_v20_stage_pads(void)
+static void st_four(int show, uint32_t mode)             /* mode 0 STAGE, 3 SONG+TRACKS */
 {
-    uint32_t N, i, sk[20], sp[20], l0, l1;
+    uint32_t N, i, sk[20], sp[20], l0, l1, a0, b0;
     int32_t d;
     v20st_t a;
-    force_stage();
-    pads_set_mode(0);
-    N = v20_nsnd();
-    for (int show = 0; show < 2; show++) {
-        if (show) { go_show(); if (!lnp_show) { FAIL("SMK20-ST-8", "SHOW not reached"); break; } pads_set_mode(0); }
-        CASE("v20 ST STAGE pads (%s)", show ? "SHOW" : "REH");
-        CHECK("SMK20-ST-0", lnp_smk_stage == 1u, "the stage's pads (%u)", lnp_smk_stage);
-        /* SOUND- / SOUND+ walk as K4 (SELECT) does, both ways */
-        for (d = -1; d <= 1; d += 2) {
-            st_walk(0, d, sk, N + 1u);
-            st_walk(1, d, sp, N + 1u);
-            for (i = 0; i <= N; i++)
-                CHECK(show ? "SMK20-ST-8" : "SMK20-ST-1", sk[i] == sp[i], "SOUND%c step %u: %u, K4 gives %u", d > 0 ? '+' : '-',
-                      i + 1u, sp[i], sk[i]);
-        }
-        QA_V20_PLAY_PLACE(1); frames(3);
-        v20_state(&a);
-        pad_tap(QA_V20_SP_SNDP); frames(3);
-        CHECK(show ? "SMK20-ST-8" : "SMK20-ST-1", v20_chosen() == 2u, "SOUND+ from sound 1: %u", v20_chosen());
-        v20_others("SOUND+", &a, "chosen");
-        v20_state(&a);
-        pad_tap(QA_V20_SP_SNDM); frames(3);
-        CHECK(show ? "SMK20-ST-8" : "SMK20-ST-1", v20_chosen() == 1u, "SOUND- back: %u", v20_chosen());
-        v20_others("SOUND-", &a, "chosen");
-        /* STOP >: the transport */
-        v20_state(&a);
-        pad_tap(QA_V20_SP_STOP); frames(10);
-        CHECK(show ? "SMK20-ST-8" : "SMK20-ST-3", song.playing, "STOP > (stopped): plays");
-        CHECK("SMK20-ST-3", pad_lum(QA_V20_SP_STOP) > 0u, "STOP > playing: its pad dark");
-        v20_others("STOP > (play)", &a, "playing scene");
-        v20_state(&a);
-        pad_tap(QA_V20_SP_STOP); frames(10);
-        CHECK(show ? "SMK20-ST-8" : "SMK20-ST-3", !song.playing, "STOP > (playing): stops");
-        v20_others("STOP > (stop)", &a, "playing scene");
-        if (song.playing) { transport_req = 2; frames(5); }
-        /* DRUMS: the drums muted / back, said on the screen and by the pad */
-        trk[TRK_DRUM].p[P_MUTE] = 0; frames(3);
-        l0 = pad_lum(QA_V20_SP_DRUMS);
-        v20_state(&a);
-        pad_tap(QA_V20_SP_DRUMS); frames(3);
-        l1 = pad_lum(QA_V20_SP_DRUMS);
-        CHECK(show ? "SMK20-ST-8" : "SMK20-ST-4", trk[TRK_DRUM].p[P_MUTE], "DRUMS: the drums muted");
-        capture();
-        CHECK("SMK20-ST-5", drawn("MUTED"), "DRUMS muted: the screen does not say MUTED");
-        CHECK("SMK20-ST-6", l1 < l0, "DRUMS muted: its pad not dimmer (%u -> %u)", l0, l1);
-        v20_others("DRUMS", &a, "dmute");
-        pad_tap(QA_V20_SP_DRUMS); frames(3);
-        CHECK(show ? "SMK20-ST-8" : "SMK20-ST-4", !trk[TRK_DRUM].p[P_MUTE], "DRUMS again: the drums back");
-        capture();
-        CHECK("SMK20-ST-5", !drawn("MUTED"), "DRUMS back: the screen still says MUTED");
-        CHECK("SMK20-ST-6", pad_lum(QA_V20_SP_DRUMS) == l0, "DRUMS back: its pad as before (%u, %u)", pad_lum(QA_V20_SP_DRUMS), l0);
-        trk[TRK_DRUM].p[P_MUTE] = 0;
-        if (show) leave_show();
+    const char *i1 = show ? "SMK20-ST-8" : mode ? "SMK20-ST-11" : "SMK20-ST-1";
+    N = v20_n();
+    pads_set_mode(mode);
+    CHECK(i1, lnp_smk_stage == (mode ? 3u : 1u), "pads mode %u: taken (%u)", mode, lnp_smk_stage);
+    /* SOUND- / SOUND+ = SELECT (K3), both ways, stopping at the ends */
+    for (d = -1; d <= 1; d += 2) {
+        st_walk(0, d, sk, N + 1u);
+        st_walk(1, d, sp, N + 1u);
+        for (i = 0; i <= N; i++)
+            CHECK(i1, sk[i] == sp[i], "SOUND%c step %u: place %u, K3 (SELECT) gives %u", d > 0 ? '+' : '-', i + 1u, sp[i], sk[i]);
+        CHECK("SMK20-ST-2", sp[N] == (d > 0 ? v20_pl(N - 1u) : v20_pl(0)), "SOUND%c past the end: place %u (stops at %u)",
+              d > 0 ? '+' : '-', sp[N], d > 0 ? v20_pl(N - 1u) : v20_pl(0));
     }
-    force_stage();
+    v20_choose(v20_pl(0)); frames(1);
+    CHECK("SMK20-ST-2", pad_lum(QA_V20_SP_SNDM) == 0u && pad_lum(QA_V20_SP_SNDP) > 0u, "the first sound: SOUND- dark (%u), "
+          "SOUND+ lit (%u)", pad_lum(QA_V20_SP_SNDM), pad_lum(QA_V20_SP_SNDP));
+    v20_choose(v20_pl(N - 1u)); frames(1);
+    CHECK("SMK20-ST-2", pad_lum(QA_V20_SP_SNDP) == 0u && pad_lum(QA_V20_SP_SNDM) > 0u, "the last sound: SOUND+ dark (%u), "
+          "SOUND- lit (%u)", pad_lum(QA_V20_SP_SNDP), pad_lum(QA_V20_SP_SNDM));
+    v20_choose(v20_pl(0));
+    v20_state(&a);
+    pad_tap(QA_V20_SP_SNDP); frames(3);
+    CHECK(i1, v20_chosen() == v20_pl(1), "SOUND+ from the first: place %u (%u)", v20_pl(1), v20_chosen());
+    v20_others("SMK20-ST-7", "SOUND+", &a, "chosen");
+    v20_state(&a);
+    pad_tap(QA_V20_SP_SNDM); frames(3);
+    CHECK(i1, v20_chosen() == v20_pl(0), "SOUND- back: %u", v20_chosen());
+    v20_others("SMK20-ST-7", "SOUND-", &a, "chosen");
+    /* STOP >: lets go the sounds still ringing (LATCH), not the chosen one; not the transport */
+    v20_state(&a);
+    ui.msg[0] = 0;
+    pad_tap(QA_V20_SP_STOP); frames(3);
+    v20_others("SMK20-ST-7", "STOP > (nothing ringing)", &a, "");
+    CHECK("SMK20-ST-3", pad_lum(QA_V20_SP_STOP) == 0u, "nothing ringing: STOP > lit (%u)", pad_lum(QA_V20_SP_STOP));
+    /* a sound latched (LATCH on with it chosen), another chosen and played: STOP > lets the first go, not the chosen */
+    if (lnp_latch) lnp_latch_tgl();
+    v20_choose(v20_pl(0));
+    lnp_latch_tgl();
+    v20_keys(10);
+    a0 = v20_pl(0), b0 = v20_pl(1);
+    pad_tap(QA_V20_SP_SNDP); frames(3);
+    key_on(15, 100); frames(4);                          /* (the chosen one sounding too: STOP > leaves it) */
+    CHECK("SMK20-ST-3", lnp_place_ringing(a0) && v20_place_sounds(a0), "setup: place %u latched, another chosen: not ringing "
+          "(%d, sounds %d)", a0 + 1u, lnp_place_ringing(a0), v20_place_sounds(a0));
+    CHECK("SMK20-ST-3", pad_lum(QA_V20_SP_STOP) > 0u, "place %u ringing: STOP > dark", a0 + 1u);
+    v20_state(&a);
+    pad_tap(QA_V20_SP_STOP); frames(3);
+    CHECK(show ? "SMK20-ST-8" : "SMK20-ST-3", !v20_place_sounds(a0), "STOP >: place %u still sounds", a0 + 1u);
+    CHECK(show ? "SMK20-ST-8" : "SMK20-ST-3", v20_chosen() == b0 && v20_place_sounds(b0), "STOP >: the chosen one (place %u, "
+          "chosen %u) cut too (sounds %d)", b0 + 1u, v20_chosen(), v20_place_sounds(b0));
+    v20_others("SMK20-ST-7", "STOP >", &a, "latch");     /* (LATCH: it was the stopped sound's) */
+    key_off(15);
+    v20_quiet();
+    CHECK("SMK20-ST-3", !lnp_place_ringing(a0) && pad_lum(QA_V20_SP_STOP) == 0u, "STOP > done, quiet: place %u ringing %d, "
+          "STOP > lit %u", a0 + 1u, lnp_place_ringing(a0), pad_lum(QA_V20_SP_STOP));
+    if (lnp_latch) lnp_latch_tgl();
+    /* a note played and let go (no LATCH, no key held, no arp), another sound chosen: the first does not ring (>) */
+    v20_choose(v20_pl(2)); v20_keys(10);
+    pad_tap(QA_V20_SP_SNDP); frames(3);
+    CHECK("SMK20-ST-12", !lnp_place_ringing(v20_pl(2)) && pad_lum(QA_V20_SP_STOP) == 0u, "a note let go on place %u, another "
+          "chosen: shown ringing %d (only its release fading), STOP > lit %u", v20_pl(2) + 1u, lnp_place_ringing(v20_pl(2)),
+          pad_lum(QA_V20_SP_STOP));
+    v20_quiet();
+    /* STOP > with the transport playing: it keeps playing (REH: SHOW's PLAY / END are another area's) */
+    if (!show) { press(SPLAY); frames(10); }
+    if (song.playing) {
+        pad_tap(QA_V20_SP_STOP); frames(10);
+        CHECK("SMK20-ST-3", song.playing, "STOP > (the transport playing): it stopped the transport");
+        press(SPLAY); frames(10);
+    }
+    if (song.playing) { transport_req = 2; frames(5); }
+    /* DRUMS: the drums muted / back, said on the screen and by the pad */
+    if (lnp_drums_muted()) lnp_drums_mute(0);
+    frames(3);
+    l0 = pad_lum(QA_V20_SP_DRUMS);
+    v20_state(&a);
+    pad_tap(QA_V20_SP_DRUMS); frames(3);
+    l1 = pad_lum(QA_V20_SP_DRUMS);
+    CHECK(show ? "SMK20-ST-8" : "SMK20-ST-4", lnp_drums_muted() && trk[TRK_DRUM].p[P_MUTE], "DRUMS: the drums muted (%d, %d)",
+          lnp_drums_muted(), trk[TRK_DRUM].p[P_MUTE]);
+    capture();
+    CHECK("SMK20-ST-5", drawn("MUTED"), "DRUMS muted: the screen does not say MUTED");
+    CHECK("SMK20-ST-6", l1 < l0 && l1 > 0u, "DRUMS muted: its pad not dimmer (%u -> %u)", l0, l1);
+    v20_others("SMK20-ST-7", "DRUMS", &a, "dmute");
+    if (!show && !mode)
+        CHECK("SMK20-ST-10", lnp_unsaved(), "REH: the drums muted (saved with the song) not an unsaved change");
+    pad_tap(QA_V20_SP_DRUMS); frames(3);
+    CHECK(show ? "SMK20-ST-8" : "SMK20-ST-4", !lnp_drums_muted() && !trk[TRK_DRUM].p[P_MUTE], "DRUMS again: the drums back");
+    capture();
+    CHECK("SMK20-ST-5", !drawn("DRUMS MUTED"), "DRUMS back: the screen still says DRUMS MUTED");
+    CHECK("SMK20-ST-6", pad_lum(QA_V20_SP_DRUMS) == l0, "DRUMS back: its pad as before (%u, %u)", pad_lum(QA_V20_SP_DRUMS), l0);
+    if (mode) {                                          /* SONG+TRACKS: 13 LATCH, 14 dark */
+        uint32_t la = lnp_latch != 0;
+        pad_tap(12); frames(3);
+        CHECK("SMK20-ST-11", (lnp_latch != 0) != la, "SONG+TRACKS pad 13: LATCH (%u -> %u)", la, lnp_latch != 0);
+        pad_tap(12); frames(3);
+        v20_state(&a);
+        pad_tap(13); frames(3);
+        CHECK("SMK20-ST-11", pad_lum(13) == 0u, "SONG+TRACKS pad 14 lit (%u)", pad_lum(13));
+        v20_others("SMK20-ST-11", "SONG+TRACKS pad 14", &a, "");
+    }
+    pads_set_mode(0);
+}
+static void case_v20_stage_pads(void)
+{
+    int show;
+    unsigned long fw;
+    for (show = 0; show < 2; show++) {
+        v20_song(0);
+        if (show) { go_show(); if (!lnp_show) { FAIL("SMK20-ST-8", "SHOW not reached"); break; } }
+        fw = flash_writes();
+        CASE("v20 ST STAGE pads (%s)", show ? "SHOW" : "REH");
+        st_four(show, 0);
+        CASE("v20 ST SONG+TRACKS pads (%s)", show ? "SHOW" : "REH");
+        st_four(show, 3);
+        if (show) {
+            /* SHOW: the drums' mute is momentary: the next song brings its own state back; nothing written */
+            CASE("v20 ST DRUMS in SHOW, the next song");
+            pads_set_mode(0);
+            if (lnp_drums_muted()) lnp_drums_mute(0);
+            pad_tap(QA_V20_SP_DRUMS); frames(3);
+            v20_go(1); frames(10);
+            CHECK("SMK20-ST-9", lnp_cur == 1u && !lnp_drums_muted(), "SHOW: drums muted, the next song (cur %u): still muted (%d)",
+                  lnp_cur, lnp_drums_muted());
+            v20_go(0); frames(10);
+            CHECK("SMK20-ST-9", !lnp_drums_muted(), "SHOW: back on the song: its drums muted (%d)", lnp_drums_muted());
+            CHECK("SMK20-ST-9", flash_writes() == fw, "SHOW: the four pads wrote the flash (%lu)", flash_writes() - fw);
+            leave_show();
+            CHECK("SMK20-ST-9", !lnp_drums_muted() && !lnp_unsaved(), "after SHOW: drums muted %d, unsaved %d", lnp_drums_muted(),
+                  lnp_unsaved());
+        }
+    }
+    v20_song(0);
 }
 
-/* -------------------------------------------- 5. K4 / SELECT walk the sounds; 4 sounds with LATCH */
+/* -------------------------------------------- 5. K3 = SELECT (the sounds), K4 = ALGORITHM (the tempo); LATCH */
 static void case_v20_select(void)
 {
     uint32_t N, i, seq[20];
     int show;
-    force_stage();
-    N = v20_nsnd();
+    v20st_t a;
     for (show = 0; show < 2; show++) {
+        v20_song(show ? 0u : V20_SH);                    /* (REH: the song with holes; SHOW: song 0) */
         if (show) { go_show(); if (!lnp_show) { FAIL("SMK20-SL-3", "SHOW not reached"); break; } }
-        CASE("v20 SL K4 / SELECT (%s)", show ? "SHOW" : "REH");
-        st_walk(0, 1, seq, N - 1u);
+        N = v20_n();
+        CASE("v20 SL K3 / K4 (%s)", show ? "SHOW" : "REH");
+        st_walk(0, 1, seq, N);
         for (i = 0; i + 1u < N; i++)
-            CHECK(show ? "SMK20-SL-3" : "SMK20-SL-1", seq[i] == i + 2u, "K4 +%u from sound 1: %u, the list's %u", i + 1u, seq[i],
-                  i + 2u);
-        st_walk(0, -1, seq, 1);
-        CHECK(show ? "SMK20-SL-3" : "SMK20-SL-1", seq[0] == 1u || seq[0] == N, "K4 -1 from sound 1: %u (1 or %u)", seq[0], N);
-        st_walk(2, 1, seq, N - 1u);
+            CHECK(show ? "SMK20-SL-3" : "SMK20-SL-1", seq[i] == v20_pl(i + 1u), "K3 +%u from the first: place %u, the list's %u",
+                  i + 1u, seq[i], v20_pl(i + 1u));
+        CHECK(show ? "SMK20-SL-3" : "SMK20-SL-1", seq[N - 1u] == v20_pl(N - 1u) && strstr(ui.msg, "LAST"), "K3 past the last: "
+              "place %u (stops at %u), said '%s'", seq[N - 1u], v20_pl(N - 1u), ui.msg);
+        st_walk(0, -1, seq, N);
         for (i = 0; i + 1u < N; i++)
-            CHECK(show ? "SMK20-SL-4" : "SMK20-SL-2", seq[i] == i + 2u, "K3 (SELECT) +%u from sound 1: %u, the list's %u", i + 1u,
-                  seq[i], i + 2u);
-        QA_V20_PLAY_PLACE(1); frames(3);
+            CHECK(show ? "SMK20-SL-3" : "SMK20-SL-1", seq[i] == v20_pl(N - 2u - i), "K3 -%u from the last: place %u, the list's %u",
+                  i + 1u, seq[i], v20_pl(N - 2u - i));
+        CHECK(show ? "SMK20-SL-3" : "SMK20-SL-1", seq[N - 1u] == v20_pl(0), "K3 before the first: place %u (stops at %u)",
+              seq[N - 1u], v20_pl(0));
+        v20_choose(v20_pl(1));
         key_on(14, 100); frames(4);
-        CHECK(show ? "SMK20-SL-3" : "SMK20-SL-1", v20_place_sounds(1), "sound 1 chosen: the keys play it");
+        CHECK(show ? "SMK20-SL-3" : "SMK20-SL-1", v20_place_sounds(v20_pl(1)) && song.sel == v20_trk_of_place(v20_pl(1)),
+              "place %u chosen: the keys don't play it", v20_pl(1) + 1u);
         key_off(14); frames(30);
+        /* K4: the tempo, the chosen sound stays */
+        v20_state(&a);
+        knob(QA_V20_K_ALGO, 1); frames(3);
+        CHECK(show ? "SMK20-SL-4" : "SMK20-SL-2", (uint32_t)song.g[G_BPM] == a.bpm + 1u, "K4 +1: BPM %u -> %d", a.bpm, song.g[G_BPM]);
+        v20_others(show ? "SMK20-SL-4" : "SMK20-SL-2", "K4 +1", &a, "bpm");
+        knob(QA_V20_K_ALGO, -1); frames(3);
+        CHECK(show ? "SMK20-SL-4" : "SMK20-SL-2", (uint32_t)song.g[G_BPM] == a.bpm, "K4 -1: BPM back %u (%d)", a.bpm, song.g[G_BPM]);
         if (show) leave_show();
     }
-    /* LATCH, 4 sounds one after another (K4), a key each */
-    force_stage();
+    /* 4 sounds one after another (K3), each left sounding on its own (the first LATCHed, the next two a key held): 3
+     * players, so the 4th cuts the one chosen longest ago (contract 2, the player choice) */
+    v20_song(0);
     CASE("v20 LA 4 sounds + LATCH");
+    N = v20_n();
     if (N < 4u) { FAIL("SMK20-LA-0", "the song has %u sounds: 4 needed", N); return; }
-    if (!lnp_latch) lnp_latch_tgl();
-    QA_V20_PLAY_PLACE(1); frames(3);
+    v20_choose(v20_pl(0));
+    lnp_latch_tgl();
     v20_keys(10);
-    for (i = 2; i <= 4u; i++) {
-        knob(4, 1); frames(3);
-        CHECK("SMK20-LA-0", v20_chosen() == i, "K4: sound %u (%u)", i, v20_chosen());
-        v20_keys(10 + i);
-        CHECK("SMK20-LA-1", v20_nsounding() <= 3u, "sound %u latched: %u tracks sounding", i, v20_nsounding());
+    for (i = 1; i < 4u; i++) {
+        knob(QA_V20_K_SELECT, 1); frames(3);
+        CHECK("SMK20-LA-0", v20_chosen() == v20_pl(i), "K3: place %u (%u)", v20_pl(i), v20_chosen());
+        key_on(10 + i, 100); frames(4);                  /* (held) */
+        CHECK("SMK20-LA-1", v20_nsounding() <= 3u, "sound %u: %u players sounding", i + 1u, v20_nsounding());
     }
-    CHECK("SMK20-LA-2", !v20_place_sounds(1), "the 4th sound latched: the oldest (1) still sounds");
-    for (i = 2; i <= 4u; i++)
-        CHECK("SMK20-LA-3", v20_place_sounds(i), "the 4th sound latched: sound %u (not the oldest) cut", i);
-    lnp_latch_tgl(); frames(40);
+    CHECK("SMK20-LA-2", !v20_place_sounds(v20_pl(0)), "the 4th sound: the oldest (place %u, LATCHed) still sounds", v20_pl(0) + 1u);
+    for (i = 1; i < 4u; i++)
+        CHECK("SMK20-LA-3", v20_place_sounds(v20_pl(i)), "the 4th sound: place %u (not the oldest) cut", v20_pl(i) + 1u);
+    for (i = 1; i < 3u; i++)
+        CHECK("SMK20-LA-3", lnp_place_ringing(v20_pl(i)), "place %u held, another chosen: not ringing (>)", v20_pl(i) + 1u);
+    for (i = 1; i < 4u; i++) key_off(10 + i);
+    frames(4);
+    if (lnp_latch) lnp_latch_tgl();
+    lnp_ring_stop(); v20_quiet();
     {
         char why[96];
-        CHECK("SMK20-LA-4", notes_quiet(why, sizeof why), "LATCH off after 4 sounds: %s", why);
+        CHECK("SMK20-LA-4", notes_quiet(why, sizeof why), "4 sounds, LATCH off + STOP >: %s", why);
     }
     release_all();
+    /* the LATCHed sound kept while a player is only fading out: LATCH on place 1, then 3 sounds chosen one after another,
+     * a short note each (let go): the 4th takes a player whose note was let go, not the LATCHed one */
+    v20_song(0);
+    CASE("v20 LA LATCH kept, short notes");
+    v20_choose(v20_pl(0));
+    lnp_latch_tgl();
+    v20_keys(10);
+    for (i = 1; i < 4u; i++) {
+        knob(QA_V20_K_SELECT, 1); frames(3);
+        v20_keys(10 + i);                                /* (key down 64 ms, up 64 ms: the next one at once) */
+    }
+    CHECK("SMK20-LA-5", v20_place_sounds(v20_pl(0)) && lnp_latch, "LATCH on place %u, 3 more sounds played short: the LATCHed one "
+          "cut (sounds %d) and LATCH %s (players: %u %u %u)", v20_pl(0) + 1u, v20_place_sounds(v20_pl(0)), lnp_latch ? "on" : "OFF",
+          lnp_tsnd[0], lnp_tsnd[1], lnp_tsnd[2]);
+    if (lnp_latch) lnp_latch_tgl();
+    lnp_ring_stop(); v20_quiet(); release_all();
+    /* LATCH on, then another sound chosen: its keys latch (the screen and the pad say LATCH ON) [CRITERIO, contract silent] */
+    v20_song(0);
+    CASE("v20 LA LATCH, another sound");
+    lnp_latch_tgl();
+    knob(QA_V20_K_SELECT, 1); frames(3);
+    v20_keys(12); frames(10);
+    CHECK("SMK20-LA-6", v20_place_sounds(v20_chosen()), "LATCH on (LED lit), then place %u chosen: its key let go stops (LATCH "
+          "stays on the player of place %u)", v20_chosen() + 1u, v20_pl(0) + 1u);
+    if (lnp_latch) lnp_latch_tgl();
+    lnp_ring_stop(); v20_quiet(); release_all();
+}
+
+/* -------------------------------------------- 6. the controller host (lnp_ctlh) and the app's STATE */
+static int ct_state(uint8_t *a)                          /* lnp_ctlh's STATE (06), as sent: its 8 bytes */
+{
+    uint8_t cur[80];
+    uint32_t nc = 0, got = 0, k;
+    so_r = so_w;
+    lnp_ctlh_due |= 4u;
+    if (!lnp_ctlh_one(2))
+        return 0;
+    while (so_r != so_w) {
+        uint32_t pkt = sx_out_q[so_r % SXQ], cin = pkt & 15u, nb = cin == 4u || cin == 7u ? 3u : cin == 6u ? 2u : 1u;
+        so_r++;
+        for (k = 0; k < nb; k++) {
+            uint8_t b = (uint8_t)(pkt >> (8u * (k + 1u)));
+            if (b == 0xF0u) nc = 0;
+            if (nc < sizeof cur) cur[nc++] = b;
+            if (b == 0xF7u && nc >= 14u && cur[4] == 6u) memcpy(a, cur + 5, 8), got = 1;
+        }
+    }
+    return (int)got;
+}
+static void ct_check(const char *where)
+{
+    char b[24], w[24];
+    uint8_t s[LNP_SV_N], a[8];
+    uint32_t p, c = v20_chosen(), ly = c < 16u ? lnp_place_layer(c) : LNP_NONE, ring[3] = {0, 0, 0};
+    lnp_ctlh_text(4, b);
+    if (c < 16u && lnp_list_pos(c) != LNP_NONE) snprintf(w, sizeof w, "%u/%u", lnp_list_pos(c) + 1u, v20_n());
+    else w[0] = 0;
+    CHECK("SMK20-CT-1", !strcmp(b, w), "%s: controller TEXT 4 '%s', the sound in the list '%s'", where, b, w);
+    CHECK("SMK20-CT-1", !t123_at(b), "%s: controller TEXT 4 names T1-T3 '%s'", where, b);
+    if (ct_state(a))
+        CHECK("SMK20-CT-2", a[3] == (c < 16u ? c : 127u), "%s: controller STATE byte 3 %u, the chosen place %u", where, a[3],
+              c < 16u ? c : 127u);
+    else FAIL("SMK20-CT-2", "%s: controller STATE not sent", where);
+    CHECK("SMK20-CT-3", LNP_SV_N == 28u, "the app's STATE: %u bytes (28)", (unsigned)LNP_SV_N);
+    lnp_sv_fill(s);
+    for (p = 0; p < 16u; p++)
+        if (p != c && lnp_place_ringing(p)) ring[p / 7u] |= 1u << (p % 7u);
+    CHECK("SMK20-CT-3", s[0] == 1u && s[13] == (song.sel & 127u), "%s: STATE byte 0 %u (1), 13 %u (song.sel %u)", where, s[0], s[13],
+          song.sel);
+    CHECK("SMK20-CT-3", s[21] == (c < 16u ? c : 127u) && s[22] == v20_n() && s[23] == (lnp_drums_muted() != 0),
+          "%s: STATE 21-23 %u %u %u: the chosen %u, %u sounds, drums muted %d", where, s[21], s[22], s[23], c, v20_n(),
+          lnp_drums_muted());
+    CHECK("SMK20-CT-3", s[24] == ring[0] && s[25] == ring[1] && s[26] == ring[2], "%s: STATE 24-26 (ringing) %02x %02x %02x, "
+          "%02x %02x %02x", where, s[24], s[25], s[26], ring[0], ring[1], ring[2]);
+    CHECK("SMK20-CT-3", s[27] == (ly < 16u ? ly + 1u : 0u), "%s: STATE 27 %u, the LAYER partner + 1 %u", where, s[27],
+          ly < 16u ? ly + 1u : 0u);
+    for (p = 0; p < LNP_SV_N; p++)
+        CHECK("SMK20-CT-3", s[p] < 128u, "%s: STATE byte %u = %u (not 7-bit)", where, p, s[p]);
+}
+static void case_v20_ctl(void)
+{
+    CASE("v20 CT controller + STATE");
+    v20_song(0);
+    ct_check("song 0, the first");
+    knob(QA_V20_K_SELECT, 1); knob(QA_V20_K_SELECT, 1); frames(3);
+    ct_check("song 0, K3 twice");
+    v20_song(V20_SH);
+    v20_choose(6);                                       /* (the LAYER 6 + 7) */
+    ct_check("song with holes, a LAYER");
+    if (lnp_latch) lnp_latch_tgl();
+    v20_choose(0); lnp_latch_tgl(); v20_keys(10);
+    v20_choose(9); frames(3);
+    lnp_drums_mute(1); frames(3);
+    ct_check("place 1 ringing, the drums muted");
+    if (lnp_latch) lnp_latch_tgl();
+    lnp_ring_stop(); lnp_drums_mute(0); v20_quiet();
+    v20_song(0);
 }
 #endif /* QA_V20_CONTRACT */
 
@@ -659,22 +968,26 @@ static void v20_all(int quick)
 {
     boot();
     songs_setup();
+#if QA_V20_CONTRACT
+    v20_songs();
+#endif
     case_v20_help();
     case_v20_screens(quick);
     v20_texts_report();
     case_v20_faders();
 #if QA_V20_CONTRACT
-    printf("CONTRATO: lnp_play_place / lnp_place_of found: %u sounds in the list\n", v20_nsnd());
+    v20_song(0);
+    printf("CONTRATO 2.0 (v2): lnp_place / lnp_nsounds / lnp_place_of found: song 0 %u sounds\n", v20_n());
     case_v20_sounds();
     case_v20_stage_pads();
     case_v20_select();
+    case_v20_ctl();
 #else
-    printf("PENDIENTE CONTRATO: SMK20-SN pads SOUNDS = the song's list (order, colours chosen/sounding/LATCH, drums out), "
-           "a pad picks, the keys play it, in SHOW too\n");
-    printf("PENDIENTE CONTRATO: SMK20-ST STAGE pads SOUND- SOUND+ (as SELECT), STOP > (transport), DRUMS (mute, MUTED, LED), "
-           "nothing else moved, in SHOW too\n");
-    printf("PENDIENTE CONTRATO: SMK20-FD-2 a fader labelled by sound (SEL / place) drives that sound's track\n");
-    printf("PENDIENTE CONTRATO: SMK20-SL K4 / K3 (SELECT) walk the sounds, REH and SHOW\n");
+    printf("PENDIENTE CONTRATO: SMK20-SN pads SOUNDS = places 1-16, lit = chosen, a pad chooses, in SHOW too\n");
+    printf("PENDIENTE CONTRATO: SMK20-ST STAGE / SONG+TRACKS pads SOUND- SOUND+ (= SELECT), STOP > (ringing), DRUMS (mute)\n");
+    printf("PENDIENTE CONTRATO: SMK20-FD-2 a fader on SND drives the chosen sound's player\n");
+    printf("PENDIENTE CONTRATO: SMK20-SL K3 = SELECT (the sounds), K4 = ALGORITHM (tempo), REH and SHOW\n");
     printf("PENDIENTE CONTRATO: SMK20-LA 4 sounds with LATCH: 3 at most sounding, the oldest cut, no hung notes\n");
+    printf("PENDIENTE CONTRATO: SMK20-CT controller TEXT 4 / STATE byte 3, the app's STATE of 28 bytes\n");
 #endif
 }

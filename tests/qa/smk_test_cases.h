@@ -1,4 +1,15 @@
 /* QA SMK-37: the cases (included by smk_test.c). Ids: SMK-<area>-<n> */
+/* (LIVEnPERF 2.0 "sounds", contract v20-sonidos/contrato-2.0-sonidos.txt) run_smk.sh sets QA_SMK_V20=1 when the firmware
+ * has it (lnp_play_place): the cases of 1.x's T1 T2 T3 DR pads / SOUNDS into T1 are superseded by tests/qa/v20 (SMK20-ST,
+ * SMK20-SN; said "SUPERSEDED 2.0"), the faders' factory A row and K7's tracks are 2.0's (SND / DR) */
+#ifndef QA_SMK_V20
+#define QA_SMK_V20 0
+#endif
+#ifdef lnp_pick                                          /* (2.0: Show's STAGE layer gone, lnp_pick a constant 0) */
+#define QA_PICK0 0
+#else
+#define QA_PICK0 (lnp_pick = 0)
+#endif
 static void knob_n(uint32_t k, int32_t n)              /* n detents, one a frame */
 {
     int32_t i, d = n > 0 ? 1 : -1;
@@ -25,10 +36,10 @@ static void force_stage(void)
 {
     release_all();
     if (song.playing) { transport_req = 2; frames(4); }
-    ui.menu = 0, vis_on = 0, lnp_ask = 0, lnp_pick = 0, lnp_show_list = 0;
+    ui.menu = 0, vis_on = 0, lnp_ask = 0, QA_PICK0, lnp_show_list = 0;
     if (!lnp_stage) to_stage();
     if (!lnp_stage) { lnp_stage = 1; ui.home = 0; ui.force = 1; }
-    lnp_show_list = 0, lnp_pick = 0;
+    lnp_show_list = 0, QA_PICK0;
     frames(3);
 }
 /* three songs, two parts each, the set of three (as tools/navmap/nav.c) */
@@ -104,7 +115,7 @@ static void explore(void)
         printf("SHOW + %-12s -> %-28s msg='%s' play=%u fb=%u oct=%d sel=%u cur=%u cue=%u scene=%u latch=%u\n", PRN[id],
                scr(), ui.msg, song.playing, lnp_fbank, song.octave, song.sel, lnp_cur, lnp_cue, lnp_scene, lnp_latch);
         if (song.playing) { press(SPLAY); frames(10); }
-        lnp_show_list = 0, lnp_pick = 0;
+        lnp_show_list = 0, QA_PICK0;
     }
     leave_show();
     printf("after show: %s\n", scr());
@@ -383,7 +394,7 @@ static void stage_lights_check(const char *where)
     uint32_t p, sel = song.sel % NTRK;
     (void)where;
     frames(1);
-    for (p = 0; p < NTRK; p++) {
+    for (p = 0; p < NTRK && !QA_SMK_V20; p++) {         /* (2.0: SOUND- SOUND+ STOP DRUMS, SMK20-ST) */
         uint32_t l = pad_lum(8u + p);
         if (p == sel && !trk[p].p[P_MUTE])
             CHECK("SMK-PL-1", l >= pad_lum(8u + (p + 1u) % 4u) && l > 0u, "%s: T%u selected, its pad not the brightest", where,
@@ -417,13 +428,14 @@ static void case_pads_stage(void)
     CASE("pads STAGE (REH)");
     CHECK("SMK-PD-0", lnp_smk_stage == 1u, "STAGE mode on STAGE: the stage's pads (%u)", lnp_smk_stage);
     stage_lights_check("REH");
-    for (i = 0; i < NTRK; i++) {
+    if (QA_SMK_V20) printf("SUPERSEDED 2.0: SMK-PD-1 SMK-PD-2 SMK-PD-10 SMK-PD-12 SMK-PL-1 SMK-PL-2 (T1-T3 DR pads) -> SMK20-ST\n");
+    for (i = 0; i < NTRK && !QA_SMK_V20; i++) {
         pad_tap(8u + i);
         CHECK("SMK-PD-1", song.sel == i, "bottom pad %u selects T%u (sel %u)", i + 1u, i + 1u, song.sel);
         stage_lights_check("REH track");
     }
     /* REH: hold one track + tap another: select (no mute outside SHOW) */
-    pad_on(8, 100); frames(2); pad_tap(9); pad_off(8); frames(2);
+    if (!QA_SMK_V20) { pad_on(8, 100); frames(2); pad_tap(9); pad_off(8); frames(2); }
     CHECK("SMK-PD-2", !trk[1].p[P_MUTE] && !trk[0].p[P_MUTE], "REH: a track held + another: no mute");
     pad_on(LNP_SP_PUNCH, 100); frames(3);
     CHECK("SMK-PD-3", lnp_pon, "PUNCH pad held: PUNCH");
@@ -475,6 +487,7 @@ static void case_pads_stage(void)
         CASE("pads STAGE (SHOW)");
         stage_lights_check("SHOW");
         CHECK("SMK-PL-6", pad_lum(LNP_SP_END) > 0u, "SHOW: the END pad lit (stopped: green)");
+        if (!QA_SMK_V20) {
         pad_on(8, 100); frames(2); pad_tap(10); pad_off(8); frames(3);
         CHECK("SMK-PD-10", trk[2].p[P_MUTE] && song.sel == 0u, "SHOW: T1 held + T3 tapped: T3 muted (mute %u, sel %u)",
               trk[2].p[P_MUTE], song.sel);
@@ -482,6 +495,7 @@ static void case_pads_stage(void)
         pad_on(8, 100); frames(2); pad_tap(10); pad_off(8); frames(3);
         CHECK("SMK-PD-10", !trk[2].p[P_MUTE], "SHOW: again: T3 back");
         pad_on(8, 100); frames(2); pad_tap(10); pad_off(8); frames(3);
+        }
         press(SPLAY); frames(10);
         CHECK("SMK-PL-6", host_padled[LNP_SP_END][0] > host_padled[LNP_SP_END][1], "SHOW playing: the END pad red");
         pad_tap(LNP_SP_END); frames(4);
@@ -603,7 +617,8 @@ static void case_pads_sounds(void)
     CASE("pads SOUNDS");
     CHECK("SMK-PD-50", lnp_smk_stage == 2u, "SOUNDS: the pads taken (%u)", lnp_smk_stage);
     song.sel = 0; frames(2);
-    for (want = 0; want < 16u; want++) {
+    if (QA_SMK_V20) printf("SUPERSEDED 2.0: SMK-PD-51 SMK-PD-52 SMK-PL-20 SMK-PL-21 (SOUNDS into T1) -> SMK20-SN\n");
+    for (want = 0; want < 16u && !QA_SMK_V20; want++) {
         k = lnp_snd_kind(lnp_song(lnp_cur), want);
         p = want < 8u ? want : want + 0u;               /* (top row 1-8 = slots 0..7, bottom 9-16 = slots 8..15) */
         pad_tap(p); frames(3);
@@ -647,16 +662,19 @@ static void case_pads_songtracks(void)
     pad_tap(1); frames(10);
     CHECK("SMK-PD-61", lnp_cur == 1u, "top pad 2: the set's 2nd song (cur %u)", lnp_cur);
     pad_tap(0); frames(10);
-    for (i = 0; i < NTRK; i++) {
+    if (QA_SMK_V20) printf("SUPERSEDED 2.0: SMK-PD-62 SMK-PD-63 SMK-PL-30 SMK-PD-65 SMK-PD-66 (SONG+TRACKS' T1-T3 DR) -> SMK20-ST-11\n");
+    for (i = 0; i < NTRK && !QA_SMK_V20; i++) {
         pad_tap(8u + i); frames(2);
         CHECK("SMK-PD-62", song.sel == i && !trk[i].p[P_MUTE], "pad %u tap: T%u selected (sel %u)", 9u + i, i + 1u, song.sel);
     }
+    if (!QA_SMK_V20) {
     pad_on(9, 100); frames(40); pad_off(9); frames(2);
     CHECK("SMK-PD-63", trk[1].p[P_MUTE], "pad 10 held 0.6 s: T2 muted");
     frames(1);
     CHECK("SMK-PL-30", pad_lum(9) < 40u, "T2 muted: its pad barely lit (%u)", pad_lum(9));
     pad_on(9, 100); frames(40); pad_off(9); frames(2);
     CHECK("SMK-PD-63", !trk[1].p[P_MUTE], "pad 10 held again: T2 back");
+    }
     pad_tap(15); frames(10);
     CHECK("SMK-PD-64", lnp_cur == 1u, "pad 16: the next song (cur %u)", lnp_cur);
     pad_tap(14); frames(10);
@@ -668,8 +686,8 @@ static void case_pads_songtracks(void)
     CHECK("SMK-PL-31", pad_lum(15) == 0u, "last song: pad 16 off");
     lnp_set_go(0); frames(10);
     /* SHOW: a muted track given back after? (SONG+TRACKS' mute in SHOW) */
-    go_show();
-    if (lnp_show) {
+    if (!QA_SMK_V20) go_show();
+    if (lnp_show && !QA_SMK_V20) {
         CASE("pads SONG+TRACKS (SHOW)");
         pad_on(10, 100); frames(40); pad_off(10); frames(2);
         CHECK("SMK-PD-65", trk[2].p[P_MUTE], "SHOW: pad 11 held: T3 muted");
@@ -798,10 +816,18 @@ static void case_faders(void)
     CASE("faders: factory");
     force_stage();
     if (lnp_fbank) press(FBNK);
-    for (f = 0; f < 4u; f++) {
+    for (f = 0; f < 4u && !QA_SMK_V20; f++) {
         CHECK("SMK-FD-1", lnp_fd_dest(f) == LNP_FD_LEVEL && lnp_fd_trk(f) == f + 1u, "A%u: LEVEL T%u (dest %u trk %u)",
               f + 1u, f + 1u, lnp_fd_dest(f), lnp_fd_trk(f));
     }
+#if QA_SMK_V20
+    {   /* (2.0, lnp_pads.c lnp_fd_code) A: LEVEL SND, LEVEL DR, REV SND, DLY SND (trk 0 the chosen sound, NTRK the drums) */
+        static const uint8_t AD[4] = {LNP_FD_LEVEL, LNP_FD_LEVEL, LNP_FD_REV, LNP_FD_DLY}, AT[4] = {0, NTRK, 0, 0};
+        for (f = 0; f < 4u; f++)
+            CHECK("SMK-FD-1", lnp_fd_dest(f) == AD[f] && lnp_fd_trk(f) == AT[f], "A%u: 2.0 factory %s %s (dest %u trk %u)", f + 1u,
+                  LNP_FDN[AD[f]], LNP_FTN[AT[f]], lnp_fd_dest(f), lnp_fd_trk(f));
+    }
+#endif
     {
         static const uint8_t B[4] = {LNP_FD_FILTER, LNP_FD_SPACE, LNP_FD_DUST, LNP_FD_PUNCH};
         for (f = 0; f < 4u; f++)
@@ -899,8 +925,9 @@ static void case_faders(void)
                     for (t = 0; t <= NTRK; t++) {
                         knob_n(7, -10); knob_n(7, (int32_t)t);
                         capture();
-                        CHECK("SMK-FD-15", lnp_fd_trk(slot) == t && !strcmp(lnp_view.col[2].val, LNP_FTN[t]),
-                              "K7: track %s (%u, screen %s)", LNP_FTN[t], lnp_fd_trk(slot), lnp_view.col[2].val);
+                        uint32_t tw = QA_SMK_V20 ? (t ? NTRK : 0u) : t;   /* (2.0: K7 SND / DR) */
+                        CHECK("SMK-FD-15", lnp_fd_trk(slot) == tw && !strcmp(lnp_view.col[2].val, LNP_FTN[tw]),
+                              "K7: track %s (%u, screen %s)", LNP_FTN[tw], lnp_fd_trk(slot), lnp_view.col[2].val);
                     }
                 }
             }

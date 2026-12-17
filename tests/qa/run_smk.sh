@@ -21,7 +21,9 @@ sed -i 's|^    s = lnp_names(s);                                  /\* (LIVEnPERF
 grep -q 'qa_wdt()' "$T/tests/editor_host.c" || { echo "run_smk: probe fm1_wdt_feed not placed"; exit 2; }
 grep -q 'qa_text(s)' "$T/firmware/src/gfx.c" || { echo "run_smk: probe cv_text not placed"; exit 2; }
 INC="-I$ROOT/build/gen -I$T/firmware/src -I$T/firmware/hal -I$T/tests"
-DEF="-DBOARD_SMK37=1 -DLNP_VIEW=1"
+V20=0                                                  # (2.0 "sounds": 1.x's T1-T3 pad cases superseded by tests/qa/v20)
+grep -qs 'lnp_play_place' "$T"/firmware/src/*.h && V20=1
+DEF="-DBOARD_SMK37=1 -DLNP_VIEW=1 -DQA_SMK_V20=$V20"
 cc -O1 -g -w $DEF $INC -o "$W/smk_test" "$T/tests/qa/smk_test.c" -lm || exit 2
 # known failures (confirmed and reported in /tmp/qa-smk/informe.txt): ids
 KNOWN=$(cat "$ROOT/tests/qa/smk_known.txt" 2>/dev/null | sed 's/#.*//' | tr -s ' \n' ' ')

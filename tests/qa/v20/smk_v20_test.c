@@ -4,10 +4,11 @@
  *   1. TX  no text drawn, no tip, no GLO help, no BUTTON MAP, no K5-K8 column, no message and no fader / pad name
  *          says T1 / T2 / T3 (or TRACK 1..3)                                         (measurable today)
  *   2. SN  pads SOUNDS = the song's list of sounds (order, colours, the drums out); a pad picks, the keys play it
- *   3. ST  STAGE pads SOUND-, SOUND+, STOP >, DRUMS; nothing else moves
- *   4. FD  each fader drives what its label says (QF-01), SHOW keeps nothing (QF-05)  (labels: today; sound: contract)
- *   5. SL  K4 / SELECT walk the sounds; LA: 4 sounds with LATCH: 3 at most, the oldest cut
- * 2..5 need Core's contract (lnp_play_place, lnp_place_of, the chosen sound in lnp_view.h): built only with
+ *   3. ST  STAGE / SONG+TRACKS pads SOUND-, SOUND+, STOP >, DRUMS; nothing else moves
+ *   4. FD  each fader drives what its label says (QF-01), SHOW keeps nothing (QF-05), SND = the chosen sound's player
+ *   5. SL  K3 = SELECT walks the sounds, K4 = ALGORITHM the tempo; LA: 4 sounds, 3 players, the oldest cut; LATCH
+ *   6. CT  the controller host (lnp_ctlh TEXT 4, STATE byte 3), the app's STATE of 28 bytes
+ * 2..6 need Core's contract 2.0 v2 (lnp_place, lnp_play_place, lnp_place_of ...: lnp_ui.h / lnp_play.c): built only with
  * -DQA_V20_CONTRACT=1 (run_smk_v20.sh finds it in firmware/src); without it each prints "PENDIENTE CONTRATO: <case>".
  * Built by tests/qa/v20/run_smk_v20.sh on a copy of the tree: -DBOARD_SMK37=1 -DLNP_VIEW=1 [-DQA_V20_CONTRACT=1].
  * Usage: smk_v20_test [all|quick] ; "FAIL <ID> ...", "T123 ..." (each T1-T3 text found), "SUMMARY ..." */
