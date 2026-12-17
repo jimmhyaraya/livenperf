@@ -70,6 +70,15 @@ static const char *vn_eng(uint32_t n, char *b)     /* sound n's engine, as store
     const lnp_csong_t *c = lnp_csong(lnp_cur);
     const lnp_plc_t *p;
     uint32_t u, h = vn_trk(n);
+#if LNP_VIEW_SOUNDS                                /* (2.0, QA VB-41: the v5 place, read by the core) */
+    {
+        char nm[16];
+        (void)c, (void)p, (void)u, (void)h;
+        if (n >= 16u || !lnp_place_info(n, nm, b))
+            return "";
+        return b;
+    }
+#endif
     if (!c)                                        /* (not stored yet: as its track plays it) */
         return h < NPART ? N_ENGNAME[trk[h].eng_req % NENGINES] : "";   /* (stored: a track may be lending it to the
                                                     * sound heard while KNOB 1 picks, lnp_pv_hear) */
@@ -113,6 +122,13 @@ static void vn_rows(void)
         if (kd != LNP_SND_EMPTY && LNP_ENTRY(n))
             vg_text("ON 1", 250, y + 4, VG_SMALL, c2, VG_LEFT);   /* (ENTRY BAR: its arp waits for the 1) */
         if (kd != LNP_SND_EMPTY) {                 /* its level: the track's, or the one kept with it */
+#if LNP_VIEW_SOUNDS
+            int32_t pn;
+            lv = lnp_mix_val(n, &pn);              /* (2.0: the core's, v5 place or its player) */
+            if (1)
+                ;
+            else
+#endif
             if (h == TRK_DRUM)
                 lv = (uint32_t)song.g[G_DRLVL];
             else if (h < NTRK)
