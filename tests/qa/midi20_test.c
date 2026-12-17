@@ -192,6 +192,8 @@ static uint32_t act_all(void)
             n += trk[t].v[i].active;
     return n;
 }
+/* the drums' hits since drums.hits was cleared (drums.c drum_on: the drums are not in trk[].v) */
+static uint32_t dr_hits(void) { uint32_t i, n = drums.hits; for (i = 0; i < NDRUM; i++) n += drums.v[i].active; return n; }
 static void all_notes_off(void)
 {
     uint32_t c, n;
@@ -318,10 +320,12 @@ static void sec_B(void)
     non(16, 62, 100);
     EXPECT("otros", gate_all() == 0u, "canales 2, 5, 16 ignorados con MULTI OFF (voces %u)", gate_all());
     noff(2, 60), noff(5, 61), noff(16, 62);
+    drums.hits = 0;
     non(10, 36, 100);
     audio_blocks(4);
-    EXPECT("pads10", act_all() == 0u,
-           "canal 10 (pads de bateria de casi todo controlador) ignorado con MULTI OFF: los pads no suenan (voces %u)", act_all());
+    EXPECT("pads10", dr_hits() != 0u,
+           "canal 10 (pads de bateria de casi todo controlador) toca la bateria tambien con MULTI OFF (decision coordinador M5; golpes 0x%x)",
+           dr_hits());
     noff(10, 36);
     /* a sound changed with a key held: its note-off still ends it */
     place0 = lnp_place;
@@ -444,9 +448,10 @@ static void sec_C(void)
          pl[4]);
     EXPECT("p2-fijo", pl[0] == pl[4], "un secuenciador en canal 2 toca siempre el mismo sonido (lugar %u al inicio, %u al final)",
            pl[0], pl[4]);
+    drums.hits = 0;
     non(10, 36, 100);
     audio_blocks(4);
-    EXPECT("dr", act_all() > 0u, "MULTI ON: canal 10 toca la bateria");
+    EXPECT("dr", dr_hits() != 0u, "MULTI ON: canal 10 toca la bateria");
     noff(10, 36);
     lnp_multi = 0;
     lnp_rmt_sync();
@@ -713,11 +718,12 @@ static void sec_F(int show)
     {
         uint32_t n, hit = 0;
         for (n = 36; n < 52u; n++) {
+            drums.hits = 0;
             msg(0x99u, n, 100), audio_blocks(2);
-            hit += act_all() > 0u;
+            hit += dr_hits() != 0u;
             msg(0x89u, n, 0), audio_blocks(2);
         }
-        info("pads en canal 10 (notas 36-51), MULTI OFF: %u de 16 suenan", hit);
+        info("pads en canal 10 (notas 36-51), MULTI OFF: %u de 16 tocan la bateria", hit);
     }
     if (show) {
         EXPECT("flash", flash_w() == show_flash0, "SHOW: ninguna escritura a flash con perillas genericas (%u)", flash_w() - show_flash0);
@@ -727,6 +733,13 @@ static void sec_F(int show)
 }
 
 /* ------------------------------------------------------------------ G: aftertouch */
+/* a board with pads: perf_at is the harder of the pads' and the MIDI keyboard's (lnp_at_ext), made in the UI's pads poll
+ * (lnp_pads.c lnp_smk_pressure), which this harness's frames() does not run */
+#if LNP_PADS && LNP_AT
+#define AT_POLL() lnp_smk_pressure()
+#else
+#define AT_POLL() ((void)0)
+#endif
 static void sec_G(void)
 {
     uint32_t t;
@@ -738,9 +751,11 @@ static void sec_G(void)
     perf_at[t] = 0;
     msg(0xD0u, 100, 0);
     frames(2);
+    AT_POLL();
     EXPECT("canal", perf_at[t] == 100u, "aftertouch de canal (D0) de un teclado externo llega al sonido (perf_at %u)", perf_at[t]);
     msg(0xA0u, 60, 90);
     frames(2);
+    AT_POLL();
     EXPECT("poly", perf_at[t] == 90u, "aftertouch polifonico (A0) llega (perf_at %u)", perf_at[t]);
 #else
     find("aftertouch", "aftertouch de un teclado externo (D0 / A0) se ignora en el FM-1 (LNP_AT 0): la presion no hace nada");
@@ -1024,8 +1039,8 @@ static void sec_K(void)
         uint32_t g = gate_all();
         noff(1, 72);
         wait_ms(200);
-        info("despues: esa tecla cambia de sonido (%u -> %u) y deja de sonar (%u voces): sin aviso PLAYS:SAVE como el remoto", p0,
-             lnp_place, g);
+        info("despues: esa tecla cambia de sonido (%u -> %u) y deja de sonar (%u voces); mensaje '%s'", p0,
+             lnp_place, g, msg_now());
     }
     lnp_ped[LNP_PA_SNDU] = 27;
     lnp_ped_sync();
