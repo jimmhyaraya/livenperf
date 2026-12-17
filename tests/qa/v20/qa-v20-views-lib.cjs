@@ -27,6 +27,8 @@ async function open(fw = "2.0", { lang = "en", width = 1400, height = 1000, boar
   const ctx = await b.newContext({ viewport: { width, height }, acceptDownloads: true });
   await ctx.route(/supabase\.co/, (r) => r.abort());
   await ctx.addInitScript((l) => { try { localStorage.setItem("lnp-ed-lang", l); } catch (_) {} }, lang);
+  // (editor redesign 2.0 it. 5: cards by default in the Sounds tab; these scripts read its table, the list view, kept per browser)
+  await ctx.addInitScript(() => { try { if (localStorage.getItem("lnp.editor.sndview") == null) localStorage.setItem("lnp.editor.sndview", "list"); } catch (_) {} });
   const p = await ctx.newPage();
   p.errs = []; p.dialogs = []; p.answers = [];
   p.on("pageerror", (e) => p.errs.push("pageerror: " + e.message));

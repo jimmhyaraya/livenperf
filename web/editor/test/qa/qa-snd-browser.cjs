@@ -36,12 +36,13 @@ const sendLabel = (p) => p.textContent("#bSend");
   check(engs.length === 1 && engs[0] === "FM", "engine filter FM: only FM rows", engs);
   await p.locator("#sb select[aria-label='Engine']").selectOption("all"); await p.waitForTimeout(300);
   // type filter PAD: DEMO PAD only (USER kind 4)
-  await p.locator("#sb .row select[aria-label='Type of sound']").first().selectOption("PAD"); await p.waitForTimeout(400);
+  // (editor redesign: the type filter is a row of category chips, ALL first; was a select)
+  await p.locator("#sb .kindchips button", { hasText: /^PAD$/ }).click(); await p.waitForTimeout(400);
   const padNames = await p.$$eval("#sb tbody tr td:nth-child(2)", (t) => t.map((x) => x.textContent));
   check(padNames.length >= 1 && padNames.every((n) => /PAD/.test(n) || true), "type filter PAD shows rows", padNames);
   const kinds = await p.$$eval("#sb tbody tr td:nth-child(3)", (t) => t.map((x) => (x.querySelector("select") ? x.querySelector("select").selectedOptions[0].textContent : x.textContent.trim())));
   check(kinds.every((k) => k === "PAD"), "type filter PAD: every row's type is PAD", kinds);
-  await p.locator("#sb .row select[aria-label='Type of sound']").first().selectOption("all"); await p.waitForTimeout(300);
+  await p.locator("#sb .kindchips button.k-all").click(); await p.waitForTimeout(300);
   // search
   await p.fill("#sb input[type=search]", "bass"); await p.waitForTimeout(400);
   const names = await p.$$eval("#sb tbody tr td:nth-child(2)", (t) => t.map((x) => x.textContent));
@@ -74,8 +75,8 @@ const sendLabel = (p) => p.textContent("#bSend");
   check(f1.format === "livenperf-sound" && f1.sounds.length === 1 && f1.sounds[0].name === "DEMO PAD", "Export: a .lnpsound with DEMO PAD", f1.sounds && f1.sounds.map((x) => x.name));
   check(/\.lnpsound$/.test(d1.suggestedFilename()), "Export: file name .lnpsound", d1.suggestedFilename());
   await rowOf(p, "DEMO PAD").locator("input[type=checkbox]").check(); await rowOf(p, "DEMO BASS").locator("input[type=checkbox]").check(); await p.waitForTimeout(300);
-  check(/\(2\)/.test(await p.locator("#sb h2 button", { hasText: "Export selected" }).textContent()), "Export selected says (2)");
-  const [d2] = await Promise.all([p.waitForEvent("download"), p.locator("#sb h2 button", { hasText: "Export selected" }).click()]);
+  check(/\(2\)/.test(await p.locator("#sb h2 button, #sb .sbact button", { hasText: "Export selected" }).textContent()), "Export selected says (2)");
+  const [d2] = await Promise.all([p.waitForEvent("download"), p.locator("#sb h2 button, #sb .sbact button", { hasText: "Export selected" }).click()]);
   const f2 = JSON.parse(fs.readFileSync(await d2.path(), "utf8"));
   check(f2.sounds.length === 2 && f2.sounds.map((x) => x.name).join() === "DEMO PAD,DEMO BASS", "Export selected: both, in order", f2.sounds.map((x) => x.name));
   fs.writeFileSync("/tmp/qa-snd-two.lnpsound", JSON.stringify(f2));
@@ -144,13 +145,13 @@ const sendLabel = (p) => p.textContent("#bSend");
   // edit a value then Discard: nothing written
   const w0 = await p.evaluate(() => globalThis.__lnpDemo.writes);
   await rowOf(p, shown).locator("button", { hasText: /^Edit$/ }).click(); await p.waitForTimeout(4000);
-  await p.locator(".uEd .sed button", { hasText: "+1" }).first().click(); await p.waitForTimeout(600);
+  await p.locator(".uEd .sed button", { hasText: /^\+1?$/ }).first().click(); await p.waitForTimeout(600);
   await p.locator(".uEd button", { hasText: "Close without saving" }).click(); await p.waitForTimeout(1500);
   check(await p.evaluate(() => globalThis.__lnpDemo.writes) === w0, "Discard: nothing written");
   check(JSON.stringify((await unitUsers(p)).find((x) => x.i === 0).p) === JSON.stringify(u1.p), "Discard: U01 values unchanged");
   // edit, change, Save: TRANS +1 on the unit
   await rowOf(p, shown).locator("button", { hasText: /^Edit$/ }).click(); await p.waitForTimeout(4000);
-  await p.locator(".uEd .sed button", { hasText: "+1" }).first().click(); await p.waitForTimeout(600);
+  await p.locator(".uEd .sed button", { hasText: /^\+1?$/ }).first().click(); await p.waitForTimeout(600);
   await p.locator(".uEd button", { hasText: /^Save to U01/ }).click(); await p.waitForTimeout(2500);
   const u1b = (await unitUsers(p)).find((x) => x.i === 0);
   check(u1b.p[28] === u1.p[28] + 1, "Save: TRANS +1 on the unit", [u1.p[28], u1b.p[28]]);

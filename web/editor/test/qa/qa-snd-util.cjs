@@ -15,6 +15,9 @@ async function open(query = "?demo&fw=1.4.1", { width = 1400, height = 1100, lan
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width, height }, acceptDownloads: true });
   await ctx.addInitScript((l) => { try { localStorage.setItem("lnp-ed-lang", l); } catch (_) {} }, lang);
+  // (editor redesign 2.0 it. 5: the Sounds tab shows cards by default; these scripts read its table: the list view, a choice
+  // the editor keeps per browser. The cards are checked by tests/qa/redesign/qa-rd3-cards.cjs)
+  await ctx.addInitScript(() => { try { if (localStorage.getItem("lnp.editor.sndview") == null) localStorage.setItem("lnp.editor.sndview", "list"); } catch (_) {} });
   await ctx.route(/supabase\.co/, (r) => r.abort());   // (Community offline: the QA never touches the real catalog; CI the same as here)
   const p = await ctx.newPage();
   const errs = [], dialogs = [], answers = [];

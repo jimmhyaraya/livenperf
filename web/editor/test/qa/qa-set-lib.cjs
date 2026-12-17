@@ -24,6 +24,8 @@ function done(label) {
 async function editor(browser, url = "/editor/?demo", opt = {}) {
   const ctx = opt.ctx || await browser.newContext({ acceptDownloads: true, viewport: opt.viewport || { width: 1280, height: 900 }, locale: opt.locale || "en-US" });
   if (opt.lang) await ctx.addInitScript((l) => { if (!localStorage.getItem("lnp-ed-lang")) localStorage.setItem("lnp-ed-lang", l); }, opt.lang);
+  // (editor redesign 2.0 it. 5: cards by default in the Sounds tab; these scripts read its table, the list view, kept per browser)
+  if (!opt.ctx && !opt.cards) await ctx.addInitScript(() => { try { if (localStorage.getItem("lnp.editor.sndview") == null) localStorage.setItem("lnp.editor.sndview", "list"); } catch (_) {} });
   await ctx.route(/supabase\.co/, (r) => r.abort());   // (Community offline: the QA never touches the real catalog; CI the same as here)
   const p = await ctx.newPage();
   const errs = [], dialogs = [];

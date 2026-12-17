@@ -266,7 +266,9 @@ const UNIT_DB = { 104: "-4.0DB", 0: "OFF", 127: "7.5DB", 64: "-24DB", 90: "-11DB
     const u1 = await userCount();
     await V.tab(p, "sounds", 2000);
     const orphan = ((await p.locator("#sb tr", { hasText: "QA EMU A" }).first().textContent().catch(() => "")) || "").replace(/\s+/g, " ");
-    check(!(u1 === u0 + 2 && /not in any song/.test(orphan)), "Import into a song, then Read without Send (2.0 emulator): the imported USER sounds are not left on the unit used by no song", "QW-V20-V10", `USER on the unit ${u0} -> ${u1}; ${orphan.slice(0, 80)}`);
+    note(`USER on the unit ${u0} -> ${u1}; row of QA EMU A: "${orphan.slice(0, 120)}"`);
+    check(!(u1 === u0 + 2 && !/\bin S\d\d|\bIN \d+ SONG/i.test(orphan)),   // (redesign: the row no longer says "not in any song"; unused = no song named)
+      "Import into a song, then Read without Send (2.0 emulator): the imported USER sounds are not left on the unit used by no song", "QW-V20-V10", `USER on the unit ${u0} -> ${u1}; ${orphan.slice(0, 80)}`);
   }
 
   check(!errs.filter((e) => !/Failed to (load resource|fetch)|community|supabase/i.test(e)).length && !eerrs.length, "no page errors (editor, emulator)", "", errs.concat(eerrs).join(" | "));

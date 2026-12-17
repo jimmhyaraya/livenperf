@@ -145,7 +145,8 @@ const { check, info } = L;
     check(opened === 1, "Edit on a USER place opens the sound editor under it");
     const hearOther = L.rows(p).nth(ui === 0 ? 1 : 0).locator("button.hear");
     if (await hearOther.count()) { await hearOther.click(); await p.waitForTimeout(500); info("Hear another sound while editing: " + await L.msg(p)); }
-    const dn = p.locator("#sounds tr.under button", { hasText: /^(Done|Listo)$/ }).first();
+    // (editor redesign: no Done under the place; the sound's header has ◀ (back = Save to Uxx) and the tabs are hidden until it closes)
+    const dn = p.locator("#sounds tr.under button:text-matches('^(Done|Listo)$'), #sounds .sedhead .backbtn").first();
     if (await dn.count()) { await dn.click(); await p.waitForTimeout(1500); }
     await zero("Edit a USER sound + Done without touching it");
     check((await L.unitSongs(p)).writes === wA, "Edit + Done unchanged: nothing written to the unit", "QW-V20-V14", `${wA} -> ${(await L.unitSongs(p)).writes}`);

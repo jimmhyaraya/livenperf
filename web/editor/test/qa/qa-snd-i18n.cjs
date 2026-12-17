@@ -10,6 +10,9 @@ const { check } = U;
     const STR = await p.evaluate(async () => (await import("./js/i18n.js")).STR);
     // English strings (buttons, labels) that have a different Spanish one: seen in Spanish = a leftover
     const enOnly = new Set(Object.entries(STR.en).filter(([k, v]) => typeof v === "string" && v.length > 2 && v.length < 40 && !/[{]/.test(v) && STR.es[k] && STR.es[k] !== v).map(([, v]) => v));
+    // (editor redesign: "Play" = playTitle and "LEVEL" = sgMix are also the unit's own words, PLAY menu and fader LEVEL,
+    // the same in both languages there: not leftovers)
+    enOnly.delete("Play"); enOnly.delete("LEVEL");
     for (const t of ["set", "sounds", "users", "patterns", "pedals", "community"]) {
       await U.tab(p, t, t === "sounds" || t === "users" ? 5000 : 2000);
       const texts = await p.$$eval("main button, main label > span, main th, main h2, main option, main legend", (els) => els.filter((e) => e.offsetParent !== null || e.tagName === "OPTION").map((e) => e.childNodes.length ? [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join(" ").trim() : e.textContent.trim()).filter(Boolean));

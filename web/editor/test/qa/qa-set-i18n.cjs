@@ -41,7 +41,7 @@ const otherLang = (lines, lang) => lines.filter((t) => !UNIT_WORDS.test(t.replac
     await p.reload(); await p.waitForTimeout(1800);
     check(await p.textContent("#bLang") === "EN", "the choice survives a reload");
     // the questions in Spanish
-    await p.click(`#lists section:nth-child(2) ul.list li:nth-child(1)`);
+    await p.click(`#lists section:nth-child(2) ul.list li:nth-child(1) .nm`);   // (redesign: the selected row's "+ Add to set" button sits in its middle in ES: take the row by its name)
     dlg.next = false; await p.click("#song h2 button.danger"); await p.waitForTimeout(200);
     const q = (dlg.log.at(-1) || {}).msg || "";
     check(/^¿Borrar/.test(q) && /CONVERSION/.test(q), "Erase's question in Spanish, with the song's name", q);

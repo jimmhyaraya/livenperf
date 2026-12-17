@@ -105,12 +105,12 @@ const names = async (p) => (await L.table(p)).map((x) => x.name);
   check(/^U\d\d/.test(tE[f0].name) || /USER/.test(await L.rows(p).nth(f0).textContent()), "Edit + OK: the place now plays a new USER sound: " + tE[f0].name);
   const sed = await p.locator("#sounds .sed, #sounds tr.under").count();
   check(sed >= 1, "the sound editor opens under the place");
+  // Done without touching anything (editor redesign: the tabs are hidden while a sound is open: close it first, then count)
+  const done = p.locator("#sounds button", { hasText: /^(Done|Listo)$/ }).first(), back = p.locator("#sounds .sedhead .backbtn").first();
+  if (await done.count()) { await done.click(); await p.waitForTimeout(1500); } else if (await back.count()) { await back.click(); await p.waitForTimeout(2500); }
   const uB = await userUsed(p);
   check(uB === uA + 1, `USER used counter: ${uA} -> ${uB} (one new USER sound)`, "", { uA, uB });
-  // Done without touching anything
   await L.tab(p, "set");
-  const done = p.locator("#sounds button", { hasText: /^(Done|Listo)$/ }).first();
-  if (await done.count()) { await done.click(); await p.waitForTimeout(1500); }
   info("after Done: " + (await L.sendState(p)).text + " / msg: " + await L.msg(p));
   check(await L.changes(p) === 1, "after Edit (factory -> USER) + Done: 1 change (the place's reference)", "", (await L.sendState(p)).text);
 

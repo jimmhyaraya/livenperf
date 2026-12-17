@@ -30,6 +30,8 @@ async function open(b, url, { lang = "en", width = 1400, height = 1100, wait = 2
   const ctx = await b.newContext({ viewport: { width, height }, acceptDownloads: true });
   await ctx.route(/supabase\.co/, (r) => r.abort());
   await ctx.addInitScript((l) => { try { localStorage.setItem("lnp-ed-lang", l); } catch (_) {} }, lang);
+  // (editor redesign 2.0 it. 5: cards by default in the Sounds tab; these scripts read its table, the list view, kept per browser)
+  await ctx.addInitScript(() => { try { if (localStorage.getItem("lnp.editor.sndview") == null) localStorage.setItem("lnp.editor.sndview", "list"); } catch (_) {} });
   const p = await ctx.newPage();
   p.ctx = ctx; p.errs = []; p.net = []; p.dialogs = []; p.answers = []; p.choosers = 0;
   p.on("pageerror", (e) => p.errs.push("pageerror: " + e.message));
@@ -303,7 +305,7 @@ async function flow(p, tag, opt = {}) {
     const boxes = p.locator("#sb tbody input[type=checkbox]");
     if (await boxes.count() >= 2) {
       await boxes.nth(0).check(); await boxes.nth(1).check(); await p.waitForTimeout(300);
-      const e2 = await download(p, () => p.locator("#sb h2 button", { hasText: /\((2)\)/ }).nth(1).click(), 15000);
+      const e2 = await download(p, () => p.locator("#sb h2 button, #sb .sbact button", { hasText: /Export.*\((2)\)|Exportar.*\((2)\)/ }).first().click(), 15000);
       const j2 = e2 && parseJson(e2.buf);
       check(j2 && j2.sounds && j2.sounds.length === 2, T(`Sounds: Export selected (2) -> ${e2 && e2.name} with 2 sounds`), "QW-V20-F25");
       await boxes.nth(0).uncheck(); await boxes.nth(1).uncheck();
