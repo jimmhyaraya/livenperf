@@ -33,7 +33,7 @@ import * as GL from "./glo.js";
 import { DEV_STR } from "./i18n-device.js";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
 
-export const EDITOR_VERSION = "0.25.0";
+export const EDITOR_VERSION = "0.30.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
