@@ -66,7 +66,7 @@ export const SCOLN = ["BLUE", "GREEN", "YELLW", "ORANG", "RED", "PINK", "CYAN", 
 export const DRUM_LANE = ["KICK", "KICK 2", "SNARE", "CLAP", "HAT", "OPEN HAT", "PEDAL", "RIM",
   "SNARE 2", "LOW TOM", "HI TOM", "CRASH", "RIDE", "SHAKER", "CONGA", "COWBELL"];
 export const PED_ACTION = ["SONG-", "SONG+", "PART-", "PART+", "TAP", "PART#", "SND-", "SND+", "LATCH", "DRUMS", "PUNCH", "END", "DROP", "STOP", "MUTE"];   // (2.0: SND-/SND+ step the sound, MUTE mutes the drums, STOP lets the ringing sounds go; STOP is kept in ext[5])
-export const PED_STOP_DEFAULT = 86;   // (2.0: STOP's CC lives in ext[7]: < 0x80 the CC, else (1.x's VEL mark) the default)
+export const PED_STOP_DEFAULT = 80;   // (2.0: STOP's CC lives in ext[7]: < 0x80 the CC, else (1.x's VEL mark) the default)
 export const QUANT = ["NOW", "1 BAR", "2 BARS", "4 BARS"];
 
 const rdStr = (b, o, n) => { let s = ""; for (let i = 0; i < n && b[o + i] >= 32 && b[o + i] < 127; i++) s += String.fromCharCode(b[o + i]); return s; };
@@ -535,7 +535,7 @@ export function encodeSetobj(d) {
   for (let i = 0; i < LNP.PA0; i++) o[S.ped + i] = d.ped[i];
   o[S.ped + LNP.PA0] = LNP.PED_OK;
   o[S.ext] = LNP.EXT_OK; o[S.ext + 1] = d.quant & 3; o[S.ext + 2] = d.countIn & 1; o[S.ext + 3] = d.ped[11]; o[S.ext + 4] = d.ped[12];
-  // (ext[7] STOP: its CC, 0x80 OFF, the default 86 leaves a byte of 0 or >= 0xC0 as it came; ext[5] master MUTE = code ^ 0x80, 0 OFF)
+  // (ext[7] STOP: its CC, 0x80 OFF, the default 80 leaves a byte of 0 or >= 0xC0 as it came; ext[5] master MUTE = code ^ 0x80, 0 OFF)
   if (d.ped[13] !== undefined) {
     const v = d.ped[13], b7 = o[S.ext + 7];
     if (v === 0) o[S.ext + 7] = 0x80;
