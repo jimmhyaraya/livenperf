@@ -20,12 +20,12 @@ const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
   ["BELLEZA", 155, 7, 1], ["COMO SOY YO", 84, 0, 0], ["FUERA DE AQU", 147, 5, 0], ["SE TE HACE T", 126, 0, 1]];
 
 export function demoObjects(board = 0, u2 = false, s3 = false) {   // (s3: 1.4's songs, 7 banks of 4; 4: 1.4.1's, 2 banks of 14 references)
-  const songs = [];
+  const songs = [], EN3 = ENGS[1] === "-" ? [0, 2, 3] : [0, 1, 2];   // (the 2.0 table retires place 1: the demo's data use valid engines only)
   for (let k = 0; k < LNP.SONGS; k++) {
     const s = emptySong(k), d = DEMO[k];
     if (d) {
       Object.assign(s, { used: true, ver: LNP.VER, np: PCOUNT, name: d[0], bpm: d[1], root: d[2], scale: d[3] ? 2 : 1, sig: 0, swing: 0 });
-      s.snd = s.snd.map((x, i) => ({ kind: i < 3 ? 1 : i === 3 ? 2 : 0, engine: i < 3 ? i : 0, preset: i, user: 0,
+      s.snd = s.snd.map((x, i) => ({ kind: i < 3 ? 1 : i === 3 ? 2 : 0, engine: i < 3 ? EN3[i] : 0, preset: i, user: 0,
         name: ["BASS", "PAD", "LEAD", "DRUMS", "", "", ""][i], p: new Array(LNP.UP_PMAX).fill(0) }));
       s.ref = Array.from({ length: LNP.NREF }, (_, i) => (k === 0 && i === 0 ? { kind: LNP.REF_FAC, a: 5, b: 3 } : k === 0 && i === 1 ? { kind: LNP.REF_USR, a: 2, b: 0 } : { kind: 0, a: 0, b: 0 }));
     }
@@ -61,7 +61,7 @@ export function demoObjects(board = 0, u2 = false, s3 = false) {   // (s3: 1.4's
   if (u2 && s3) {                                              // (1.4: USER 336/504 in banks of 42 x 90 B; U01, U43 and the last)
     const nb = s3 >= 4 ? (board === 1 ? 17 : 13) : board === 1 ? 12 : 8, recs = new Array(nb * UP3.NSLOT).fill(null);   // (1.4.1: 546 / 714)
     const r = (name, engine, kind) => ({ engine, np: PCOUNT, name, kind, p: new Array(PCOUNT).fill(0) });
-    recs[0] = r("DEMO PAD", 0, 4); recs[42] = r("DEMO BASS", 1, 1); recs[recs.length - 1] = r("DEMO LAST", 2, 0);
+    recs[0] = r("DEMO PAD", 0, 4); recs[42] = r("DEMO BASS", EN3[1], 1); recs[recs.length - 1] = r("DEMO LAST", EN3[2], 0);
     for (let b = 0; b < nb; b++) objs.set(52 + b, encodeUpBank3(recs.slice(b * UP3.NSLOT, (b + 1) * UP3.NSLOT)));
     if (s3 >= 4) objs.set(96, Uint8Array.from([0x4E, 0, 0, 0]));   // (1.4.1: NAMES, SONGS / BANKS)
   } else if (u2) {                                             // (1.0: USER 144/240, Core 2684590; three sounds to see: U01, U33, the last)
@@ -279,9 +279,9 @@ function soundSide(dev) {
 
 // -> {send(bytes), onmessage}: a MIDI port pair in one object
 export function makeMockDevice(opts = {}) {
-  ENGS = opts.engines === "all" ? ENGINE_NAMES : DEMO_ENGS;
+  ENGS = opts.engines === "all" ? ENGINE_NAMES.slice(0, NENGF) : DEMO_ENGS;   // (2.0: no REZO, the 2.1 prototype; LNP_CUERPO 0)
   const objs = opts.objects || demoObjects(opts.board, opts.u2, opts.s3);
-  if (opts.vel && !objs.has(97)) objs.set(97, encodeVel(Array.from({ length: (opts.nengines || 27) + 1 }, (_, i) => ({ curve: i % 5, min: 1 + i, max: 127 }))));   // (2.0: GLO > VELO)
+  if (opts.vel && !objs.has(97)) objs.set(97, encodeVel(Array.from({ length: (opts.nengines || (opts.engines === "all" ? NENGF : 27)) + 1 }, (_, i) => ({ curve: i % 5, min: 1 + i, max: 127 }))));   // (2.0: GLO > VELO)
   const dev = { objs, playing: false, writes: 0, onmessage: null, put: null, log: [], g: { 2: 0, 3: 0, 12: 0, 13: 0, 24: 10, 28: 0, 33: 1, 34: 2, 35: 3, 44: 2, 46: 0, 48: 0 } };
   const reply = (cmd, args) => setTimeout(() => dev.onmessage && dev.onmessage(Uint8Array.from(frame(cmd, args))), opts.latency ?? 2);
   const sound = soundSide(dev);

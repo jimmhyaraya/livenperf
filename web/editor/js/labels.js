@@ -13,8 +13,23 @@ const FULL = {
   DRIVE: "DRIVE", OSC: "OSCILLATOR", ALG: "ALGORITHM", FREQ: "FREQUENCY", FB: "FEEDBACK", MOD: "MODULATION", SPD: "SPEED", DET: "DETUNE", WID: "WIDTH",
   MLVL: "MOD LEVEL", MRAT: "MOD RATIO", MEG: "MOD SPEED", VMOD: "VELOCITY MOD", DTUN: "DETUNE", PTCH: "PATCH",
 };
+// (RD-27) the same words in Spanish (the English word is the key); what is not here stays as it is (the unit's own short labels)
+const ES = {
+  LEVEL: "NIVEL", ATTACK: "ATAQUE", DECAY: "CAÍDA", SUSTAIN: "SOSTÉN", RELEASE: "SUELTA", "TO PITCH": "A TONO", "TO SHAPE": "A FORMA", "TO AMP": "A AMP",
+  "TO FILTER": "A FILTRO", RATE: "VELOC", WAVE: "ONDA", "WAVE A": "ONDA A", PHASE: "FASE", "FADE IN": "ENTRADA", MODE: "MODO", OCTAVES: "OCTAVAS",
+  SWING: "SWING", ORDER: "ORDEN", SCALE: "ESCALA", QUANTIZE: "CUANTIZ", TRANSPOSE: "TRANSP", LENGTH: "LARGO", DIVISION: "DIVISIÓN", DISTORT: "DISTORSIÓN",
+  CHORUS: "CORO", DELAY: "ECO", REVERB: "REVERB", VOICE: "VOZ", GLIDE: "GLIDE", "GL MODE": "MODO GL", PRIORITY: "PRIORIDAD", DETUNE: "DESAFINE",
+  SLICER: "SLICER", PATTERN: "PATRÓN", DEPTH: "PROFUNDIDAD", CHORD: "ACORDE", FILTER: "FILTRO", INSERT: "INSERTO", TYPE: "TIPO", "ENV SYNC": "SYNC ENV",
+  TRIGGER: "DISPARO", POLARITY: "POLARIDAD", AFTERTOUCH: "AFTERTOUCH", SHAPE: "FORMA", CUTOFF: "CORTE", RESONANCE: "RESONANCIA", "ENV AMOUNT": "CANT ENV",
+  OSCILLATOR: "OSCILADOR", ALGORITHM: "ALGORITMO", FREQUENCY: "FRECUENCIA", FEEDBACK: "REALIM", MODULATION: "MODULACIÓN", SPEED: "VELOCIDAD", WIDTH: "ANCHO",
+  "MOD LEVEL": "NIVEL MOD", "MOD RATIO": "RATIO MOD", "MOD SPEED": "VELOC MOD", "VELOCITY MOD": "MOD VELOC", PATCH: "PARCHE", HOLD: "SOSTENER", MUTE: "MUTE",
+};
 // group: the picture class of the group ("sc-env", "sc-lfo": there FLT is the amount sent to the filter); elsewhere FLT is the filter itself
-export function fullLabel(short, group) {
+export function fullLabel(short, group, lang) {
+  const w = fullLabel0(short, group);
+  return lang === "es" && ES[w] ? ES[w] : w;
+}
+function fullLabel0(short, group) {
   const k = String(short == null ? "" : short).trim().toUpperCase();
   if (k === "FLT") return group === "sc-env" || group === "sc-lfo" ? "TO FILTER" : "FILTER";
   return FULL[k] || String(short == null ? "" : short);

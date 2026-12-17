@@ -11,7 +11,7 @@ const f1 = (x) => Math.round(x * 10) / 10;
 const pts = (a) => a.map(([x, y], i) => (i ? "L" : "M") + f1(x) + " " + f1(y)).join(" ");
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-// the value cell (editor 2.0): label, big value, a bar; drag up/down (Shift: fine), the wheel, the arrow keys; double click = origin value
+// the value cell (editor 2.0): label, big value, a bar; drag up/down (Shift: fine), the wheel, the arrow keys; double click = back to the value the sound had when it was opened (q.orig; else the unit's default)
 export function knob(q, v, onChange) {
   const range = q.max - q.min, bip = q.min < 0;
   const el = document.createElement("div");
@@ -37,10 +37,11 @@ export function knob(q, v, onChange) {
   el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
   el.addEventListener("wheel", (e) => { if (document.activeElement !== el && !e.ctrlKey) return; e.preventDefault(); set(cur + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 1 : Math.max(1, Math.round(range / 64)))); }, { passive: false });
   el.addEventListener("keydown", (e) => {
+    if (el.getAttribute("aria-disabled") === "true") return;   // (a cell the engine does not use: no change by keyboard)
     const st = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: Math.max(1, range / 10), PageDown: -Math.max(1, range / 10) }[e.key];
     if (st) { e.preventDefault(); set(cur + st); } else if (e.key === "Home") set(q.min); else if (e.key === "End") set(q.max);
   });
-  el.addEventListener("dblclick", () => set(q.def != null ? q.def : bip ? 0 : q.min));
+  el.addEventListener("dblclick", () => { if (el.getAttribute("aria-disabled") === "true") return; set(q.orig != null ? q.orig : q.def != null ? q.def : bip ? 0 : q.min); });
   draw();
   return el;
 }

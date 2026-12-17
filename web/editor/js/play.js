@@ -67,7 +67,7 @@ export function attachKeyboard(sendFn, active) {   // active(): optional, the ke
 const panels = new Set();                                 // (setters of the panels, for the exported setCollapsed)
 export function setCollapsed(b) { panels.forEach((f) => f(!!b)); }
 // opts.collapsed (optional): true/false adds a "KEYBOARD" toggle; true starts as a single-line bar. Absent: always open.
-export function playPanel({ h, T, send, channel, onOpen, collapsed }) {
+export function playPanel({ h, T, send, channel, onOpen, collapsed, demo }) {
   core.chFn = channel || (() => 0);
   let frame = null, ok = false, connected = null;
   const route = (m) => {                                  // (the editor's own bridge first, then the frame of this page)
@@ -107,7 +107,7 @@ export function playPanel({ h, T, send, channel, onOpen, collapsed }) {
   function show() {
     const live = ok || connected === true || frameOn;
     hint.hidden = live && !(frame && !frameOn);
-    helpTxt.textContent = T("playKeysHelp") + (hint.hidden ? "" : " · " + (frame && !frameOn ? T("playFramePower") : T("playNoBridge")));
+    helpTxt.textContent = T("playKeysHelp") + (demo && demo() ? " · " + T("playDemoMute") : hint.hidden ? "" : " · " + (frame && !frameOn ? T("playFramePower") : T("playNoBridge")));   // (RD-37: the Demo plays no sound, and says so)
     openBtn.hidden = !!frame && !frameOn; frameBtn.hidden = !!frame;
     fbox.hidden = !frame;
     frame && (frame.style.height = frameOn ? "0" : "");

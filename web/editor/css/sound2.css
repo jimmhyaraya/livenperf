@@ -154,7 +154,8 @@ svg.vz .vbg { rx: 0; ry: 0; stroke: none; }
 .top button, .top .btn, .top select { padding: 4px 8px; white-space: nowrap; }
 .top .pill { padding: 4px 10px; white-space: nowrap; }
 .top .brand .ver { display: none; }
-@media (min-width: 1000px) { .top { flex-wrap: nowrap; } .top .conn, .top .acts { flex-wrap: nowrap; } .top .acts { margin-left: auto; } }
+@media (min-width: 1280px) { .top { flex-wrap: nowrap; } .top .conn, .top .acts { flex-wrap: nowrap; } .top .acts { margin-left: auto; } }
+@media (min-width: 1000px) and (max-width: 1279px) { .top .acts { margin-left: auto; justify-content: flex-end; } }
 @media (min-width: 1700px) { .top .brand .ver { display: inline; } }
 .headHelp { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; text-transform: none; }
 
@@ -370,21 +371,20 @@ body.editing .sed .sedstrip { margin-bottom: 0; }
 .sed fieldset.pg .ctls.noenv > :not(.pgn) { opacity: .35; pointer-events: none; }
 .sed .noenvnote { color: #8a6a3a; font: 16px/1.1 LNP, ui-monospace, monospace; text-transform: uppercase; text-align: center; margin: -2px 0 0; }
 .sed fieldset.pg.sc-env .grs canvas.grc, .sed fieldset.pg.sc-lfo .grs canvas.grc, body.editing .sed fieldset.pg.sc-env .grs canvas.grc, body.editing .sed fieldset.pg.sc-lfo .grs canvas.grc { height: 104px; }
-/* editing (1000 px and up): the top bar keeps the brand and the connection; the sound's header (back ... save) takes the rest of the same line (app.js sedBar) */
+/* editing (1000 px and up). RD-31/38: from 1700 px the sound's header (back ... save) takes the top bar's own line (app.js sedBar; fixed, so it stays in sight
+   even when the Set page scrolls); from 1000 to 1699 px it is its own sticky row under the top bar and wraps, so nothing is cut or overlaps */
 @media (min-width: 1000px) {
   body.editing .top .acts > :not(#bLang) { display: none; }
   body.editing .top .brand b { display: none; }
-  body.editing .sed > .sedhead { position: absolute; top: 0; left: var(--sedl, 420px); right: var(--sedr, 60px); height: var(--toph, 44px); margin: 0; padding: 0; flex-wrap: nowrap; gap: 8px; align-items: center; z-index: 6; }
-  body.editing .sed > .sedhead .sedid { flex: 1 1 auto; flex-wrap: nowrap; gap: 8px; min-width: 0; }
+  body.editing .sed > .sedhead { margin: 0; padding: 0; gap: 4px 8px; align-items: center; z-index: 6; background: var(--bg); }
+  body.editing .sed > .sedhead .sedid { flex: 1 1 auto; gap: 4px 8px; min-width: 0; }
   body.editing .sed > .sedhead .sedid .crumb { flex: 0 0 auto; font-size: 0; margin: 0; }
   body.editing .sed > .sedhead .sedid .crumb .backbtn { font-size: 16px; }
-  body.editing .sed > .sedhead input.sedname { flex: 0 1 auto; width: 13ch; }
-  body.editing .sed > .sedhead .chips { flex-wrap: nowrap; flex: 0 1 auto; min-width: 0; }
-  body.editing .sed > .sedhead .chips select.chipsel { max-width: 130px; }
-  body.editing .sed > .sedhead .chips select.chipsel.pre { max-width: none; }
-  body.editing .sed > .sedhead .chips select.chipsel.eng { max-width: 160px; }
+  body.editing .sed > .sedhead input.sedname { flex: 0 0 auto; width: 13ch; min-width: 8ch; }
+  body.editing .sed > .sedhead .chips { flex: 0 1 auto; min-width: 0; gap: 4px 6px; }
+  body.editing .sed > .sedhead .chips select.chipsel, body.editing .sed > .sedhead .chips select.chipsel.pre, body.editing .sed > .sedhead .chips select.chipsel.eng { flex: 0 0 auto; width: auto; min-width: 0; max-width: 200px; }
   body.editing .sed > .sedhead .chip.cat { display: none; }
-  body.editing .sed > .sedhead .sedact { flex-wrap: nowrap; flex: 0 0 auto; margin-left: auto; }
+  body.editing .sed > .sedhead .sedact { flex: 0 0 auto; margin-left: auto; gap: 6px; }
   body.editing .sed > .sedhead button { white-space: nowrap; }
   body.editing .top .conn { flex: 0 1 auto; min-width: 0; }
   /* the page does not scroll: the four panels keep their size and the strip below them is what scrolls (a second row of wells, ARP playing...) */
@@ -393,3 +393,36 @@ body.editing .sed .sedstrip { margin-bottom: 0; }
   body.editing .sed > .sedstrip { flex: 1 1 auto; min-height: 72px; overflow-y: auto; overflow-x: hidden; align-content: flex-start; }
   body.editing .sed > :not(.sedgrid):not(.sedstrip):not(.sedhead) { flex: 0 0 auto; }
 }
+@media (min-width: 1000px) and (max-width: 1699px) {
+  body.editing .sed > .sedhead { position: sticky; top: var(--toph, 34px); flex: 0 0 auto; flex-wrap: wrap; padding: 3px 0; }
+  body.editing .sed > .sedhead .sedid, body.editing .sed > .sedhead .chips { flex-wrap: wrap; }
+  body.editing .sed > .sedhead .sedact { flex-wrap: wrap; }
+  body.editing .sed > .sedstrip { min-height: 40px; }
+}
+@media (min-width: 1700px) {
+  body.editing .sed > .sedhead { position: fixed; top: 0; left: var(--sedl, 420px); right: var(--sedr, 60px); height: var(--toph, 44px); flex-wrap: nowrap; z-index: 6; background: transparent; }
+  body.editing .sed > .sedhead .sedid, body.editing .sed > .sedhead .chips, body.editing .sed > .sedhead .sedact { flex-wrap: nowrap; }
+}
+/* Set > Edit: the editor is the whole view (no lists beside it, no song rows above it) so its header and panels fit from 1000 px */
+body.editing[data-tab="set"] #lists { display: none; }
+body.editing[data-tab="set"] .cols { grid-template-columns: minmax(0, 1fr); }
+body.editing[data-tab="set"] #song section.card:not(#sounds):not(:has(.sed)) { display: none; }
+body.editing[data-tab="set"] #sounds > h2, body.editing[data-tab="set"] #sounds > p, body.editing[data-tab="set"] #sounds table.snd > thead, body.editing[data-tab="set"] #sounds table.snd > tbody > tr:not(.under) { display: none; }
+/* RD-28: cells at least 72 px high (88 on touch screens); the panels keep their size, the strip below scrolls */
+body.editing .sed .vc, body.editing .sed fieldset.pg .ctls > label.f, .sed .sedstrip .scells > .vc, .sed .sedstrip .scells > label.f { min-height: 72px; }
+@media (pointer: coarse) { body.editing .sed .vc, body.editing .sed fieldset.pg .ctls > label.f, .sed .sedstrip .scells > .vc, .sed .sedstrip .scells > label.f { min-height: 88px; } }
+body.editing[data-tab="set"] #sounds { margin: 0; padding-top: 0; padding-bottom: 0; }
+/* RD-34: the graph tabs are real buttons (Tab, Enter / Space) */
+.sed .grh button.grtab { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 0 0 2px; margin: 0; font: inherit; text-transform: uppercase; letter-spacing: 0; line-height: inherit; color: #8a6a3a; }
+.sed .grh button.grtab.on { color: #ffe2b0; border-bottom-color: var(--a); }
+.sed .grh button.grtab:hover:not(.on) { color: #c9974a; }
+.sed .grh button.grtab:focus-visible { outline: 2px solid #ffb54a; outline-offset: 2px; }
+/* RD-9: arrows and stars drawn in CSS (the LNP font has no such glyphs) */
+.ic { display: inline-block; width: 10px; height: 10px; vertical-align: -1px; background: currentColor; }
+.ic-up { clip-path: polygon(50% 12%, 100% 88%, 0 88%); }
+.ic-dn { clip-path: polygon(0 12%, 100% 12%, 50% 88%); }
+.ic-lf { clip-path: polygon(88% 0, 88% 100%, 12% 50%); }
+.ic-rt { clip-path: polygon(12% 0, 12% 100%, 88% 50%); }
+.ic-star0, .ic-star1 { width: 13px; height: 13px; vertical-align: -2px; clip-path: polygon(50% 0, 62% 35%, 98% 36%, 69% 58%, 80% 93%, 50% 72%, 20% 93%, 31% 58%, 2% 36%, 38% 35%); }
+.ic-star0 { opacity: .4; }
+button.star .ic { width: 15px; height: 15px; }

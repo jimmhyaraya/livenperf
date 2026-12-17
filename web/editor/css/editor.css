@@ -54,6 +54,9 @@ main { padding: 16px; }
 .list .empty .nm { color: var(--dim); font-family: inherit; }
 .list .ctl { display: none; gap: 2px; }
 .list li.sel .ctl, .list li:hover .ctl { display: flex; }
+.list .ctl.add { display: flex; visibility: hidden; }   /* (RD-30: its room is kept: the name is never covered) */
+.list .ctl.add .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.list li.sel .ctl.add, .list li:hover .ctl.add, .list li:focus-within .ctl.add { visibility: visible; }
 .list .ctl button { padding: 1px 6px; font-size: 12px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
 .f { display: flex; flex-direction: column; gap: 3px; }

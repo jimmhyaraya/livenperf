@@ -33,6 +33,7 @@ export function libPanel(c) {
     ss.map((x) => h("option", { value: x.slot, selected: x.slot === s.slot }, slotName(x))));
   return h("aside", { class: "libpanel", id: "libpanel", "aria-label": T("lpTitle") },
     sel,
+    c.undoBar ? c.undoBar("drop") : null,
     h("p", { class: "note" }, T("lpHint", { n: c.list5(s).length })),
     h("ol", {}, rows),
     h("div", { class: "lpdrums", title: T("lpDrumsT") }, h("b", {}, T("drums")), h("span", {}, kit)));
