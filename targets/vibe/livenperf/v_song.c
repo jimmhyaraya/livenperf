@@ -248,6 +248,43 @@ static void vl_song_draw(void)
     }
     vg_text(LNP_SIG[lnp_sig_now % LNP_NSIG], 470, 100, VG_SMALL, VS_MID, VG_RIGHT);
     vg_rect(0, 128, 480, 1, VS_SEP);
+#if LNP_VIEW_SOUNDS
+    {                                              /* (2.0) 3 of the song's sounds around the chosen one + DRUMS */
+        static lnp_vsounds_t sv;
+        uint32_t f, k;
+        int32_t pn;
+        char pb[8];
+        lnp_view_sounds(&sv);
+        f = sv.sel != 0xFFu && sv.n > 3u ? (uint32_t)clamp((int32_t)sv.sel - 1, 0, (int32_t)sv.n - 3) : 0u;
+        for (k = 0; k < 4u; k++) {
+            int y = 134 + (int)k * 21, dr = k == 3u;
+            uint32_t r = f + k, lv, p, c, sel;
+            if (!dr && r >= sv.n)
+                continue;
+            p = dr ? LNP_PL_DRUM : sv.s[r].place;
+            sel = !dr && r == sv.sel;
+            lv = lnp_mix_val(p, &pn);
+            c = dr ? (sv.muted ? VS_SEP : VS_RE) : sel ? VS_AM : VS_MID;
+            if (dr)
+                str_cpy(b, "DR", sizeof b);
+            else
+                fmt_int(b, (int32_t)p + 1);
+            vg_rect(8, y + 1, 22, 17, c);
+            vg_text(b, 19, y + 1, VG_BOLD, 0x000000, VG_CENTER);
+            vg_text(dr ? "DRUMS" : sv.s[r].nm, 38, y + 1, VG_MED, sel ? VS_AM : dr && sv.muted ? VS_DIM : VS_HI, VG_LEFT);
+            vg_text(dr ? sv.kitnm : sv.s[r].kind == 2u ? "USER" : sv.s[r].eng, 176, y + 2, VG_SMALL, VS_DIM, VG_LEFT);
+            vg_rect(290, y + 8, 120, 3, VS_SEP);
+            vg_rect(290, y + 8, (int)(lv * 120u / 127u), 3, c);
+            if (dr && sv.muted)
+                str_cpy(pb, "MUTED", sizeof pb);
+            else
+                pb[0] = pn < 0 ? 'L' : pn > 0 ? 'R' : 'C', pb[1] = 0, pn ? fmt_int(pb + 1, pn < 0 ? -pn : pn) : (void)0;
+            vg_text(pb, 470, y + 2, VG_SMALL, dr && sv.muted ? VS_RE : VS_MID, VG_RIGHT);
+        }
+        (void)i;
+    }
+    if (0)
+#endif
     for (i = 0; i < NTRK && i < 4u; i++) {         /* the four tracks: badge, sound, engine, level */
         const track_t *t = &trk[i];
         int y = 134 + (int)i * 21, mute = t->p[P_MUTE] != 0;

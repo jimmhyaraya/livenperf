@@ -264,7 +264,11 @@ static void vo_draw(void)
         vg_text(lnp_pon_tag(r), x + 8, y + 6, VG_BOLD, on ? 0x000000 : VS_HI, VG_LEFT);
         if (taken || same) {
             char eg[10];
-            if (!lnp_place_info(r, b, eg))         /* (the full name, not the 8-letter label) */
+            uint32_t kd;
+            lnp_lbl_n = 10;                        /* (the full name, 10 letters, as the core's lists) */
+            kd = lnp_place_info(r, b, eg);
+            lnp_lbl_n = 8;
+            if (!kd)
                 lnp_pon_label(b, r);
             while (str_len(b) > 1u && vg_text_width(b, VG_SMALL) > VO_GW - 16)
                 b[str_len(b) - 1u] = 0;
@@ -272,11 +276,14 @@ static void vo_draw(void)
         } else
             vg_text("FREE", x + 8, y + 28, VG_BOLD, on ? 0x000000 : VS_HI, VG_LEFT);
     }
-    ask = lnp_pon_cf ? "SAVE AGAIN: REPLACE" : lnp_pon_row >= LNP_PON_NPL ? "SAVE: SEND TO"
+    ask = ui.msg_t && ui.arm && ui.arm_t ? ui.msg : lnp_pon_row >= LNP_PON_NPL ? "SAVE: SEND TO"
           : vo_same(lnp_pon_row) ? "ALREADY HERE"
           : lnp_pon_taken(lnp_pon_row) ? "SAVE: REPLACE WHAT IT HOLDS" : "SAVE: PUT IT HERE";
-    vg_rect(0, 263, 480, 17, lnp_pon_cf ? 0xFFFFFF : 0x000000);
-    vg_text(ask, 240, 263, VG_BOLD, lnp_pon_cf ? 0x000000 : VS_AM, VG_CENTER);
+    {                                              /* (QA VB-40: the core's armed question, REPLACE n, in the bar) */
+        int q = ui.msg_t && ui.arm && ui.arm_t;
+        vg_rect(0, 263, 480, 17, q ? 0xFFFFFF : 0x000000);
+        vg_text(ask, 240, 263, VG_BOLD, q ? 0x000000 : VS_AM, VG_CENTER);
+    }
     vn_keys_draw(VO_K, (const char *const[6]){0, 0, 0, 0, 0, 0}, 0u);
 }
 static void vo_key(int i)                          /* (the control flow) */
