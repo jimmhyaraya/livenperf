@@ -121,7 +121,10 @@ static void vw_list_draw(void)
         vw_lscroll = 0;
     vw_lwas = 2;                                   /* (set back to 0 by the draw when the list is not on) */
     f = clamp(at - 1 + vw_lscroll, 0, lnp_set.n > VW_LROWS ? (int32_t)lnp_set.n - VW_LROWS : 0);
-    vw_lscroll = (int16_t)(f - (at - 1));          /* (kept within the list) */
+    if (vw_lscroll > 0 && f - (at - 1) < vw_lscroll)   /* (kept within the list; QA VBF-SCR-12: only what was moved, */
+        vw_lscroll = (int16_t)(f - (at - 1) > 0 ? f - (at - 1) : 0);   /* never the edge's own trim) */
+    else if (vw_lscroll < 0 && f - (at - 1) > vw_lscroll)
+        vw_lscroll = (int16_t)(f - (at - 1) < 0 ? f - (at - 1) : 0);
     vw_lfirst = (uint8_t)f;
     if (!lnp_set.n)
         vg_text("THE SET IS EMPTY", 240, 120, VG_BIG, VS_DIM, VG_CENTER);

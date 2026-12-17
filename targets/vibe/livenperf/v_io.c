@@ -228,7 +228,7 @@ static void vio_rings(void)
             d = page_desc(cur_page(), c, &vp);
         if (d && vp && d->label && d->label[0] != '-')
             vio_ring(VE_1 + (int)c, d, *vp);
-        else if (LNP_PAGE(cur_page()) && lnp_view_cols_now() && lnp_view.col[c].ratio >= 0 && lnp_view.col[c].vc != C_DIM)
+        else if (lnp_view_cols_now() && lnp_view.col[c].ratio >= 0 && lnp_view.col[c].vc != C_DIM)
             vibe_led_ring(VE_1 + (int)c, (float)(lnp_view.col[c].ratio > 1000 ? 1000 : lnp_view.col[c].ratio) / 1000.0f,
                           lnp_view.col[c].bipolar);   /* (QA VBF-SCR-10: the core's own pages, the drums', by the model) */
     }

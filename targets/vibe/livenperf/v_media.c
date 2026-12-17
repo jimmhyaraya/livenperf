@@ -674,7 +674,7 @@ static struct {
     char key[8][12];
     char sv[40];                                   /* a short string being read (a key, "format") */
     uint32_t svn, num, innum, numlen;
-    uint8_t fmt_ok, ver_ok;
+    uint8_t fmt_ok, ver_ok, ver_new;               /* ver_new: a version above ours (QA VBF-FILES-17) */
     char fw[24], from[8];                          /* the file's "firmware" and "from" (FILES shows them) */
     int cur_id;
     uint32_t cur_len, cur_crc;
@@ -687,6 +687,8 @@ static void vm_js_value_end(void)                  /* a scalar ended at the curr
     const char *k = vm_js.key[d < 8 ? d : 7];
     if (d == 1 && !strcmp(k, "version") && vm_js.innum)
         vm_js.ver_ok = vm_js.num >= 1u && vm_js.num <= 2u;   /* (QA VBF-FILES-15: a newer one is told, not guessed) */
+    if (d == 1 && !strcmp(k, "version") && vm_js.innum)
+        vm_js.ver_new = vm_js.num > 2u;
     if (d == 3 && vm_js.objs_depth == 2 && vm_js.innum) {
         if (!strcmp(k, "id"))
             vm_js.cur_id = vm_js.num < 128u ? (int)vm_js.num : -1;
@@ -912,7 +914,7 @@ static void vm_restore_step(void)
         for (k = 0; k < 16; k++) {
             if (vm_js.pos >= vm_size) {
                 if (!vm_js.fmt_ok || !vm_js.ver_ok || vm_js.depth) {
-                    vm_end(vm_js.fmt_ok && !vm_js.depth ? VM_E_REFUSED : VM_E_BADFILE);   /* (a newer version: told) */
+                    vm_end(vm_js.fmt_ok && vm_js.ver_new && !vm_js.depth ? VM_E_REFUSED : VM_E_BADFILE);   /* (a newer version: told; none or 0: not one, QA VBF-FILES-17) */
                     return;
                 }
                 vm_step = vm_rs_prep ? 20u : 2u;
@@ -1100,12 +1102,23 @@ static void vm_restore_step(void)
                 const vm_obj_t *s = vm_listed(id);
                 bank = s ? s->len : 0u;
             }
-            memset(vm_obj, 0, 256);
-            for (k = 0; k < bank; k += 256u)
-                crc = vm_crc(crc, vm_obj, bank - k > 256u ? 256u : bank - k);
-            rc = vm_bk_put(0, id, bank, ~crc, 0, 0);
-            for (k = 0; !rc && k < bank; k += 256u)
-                rc = vm_bk_put(1, id, k, 0, vm_obj, bank - k > 256u ? 256u : bank - k);
+            {   /* (QA VBF-FILES-6 re-test) a 1.4 USER bank (UPB3, 4 + 42 x 90 B) is its magic and 42 empty records,
+                 * as the editor's encodeUpBank3([]); zeros alone are refused */
+                int up3 = id >= 52u && bank == 4u + 42u * 90u;
+                for (k = 0; k < bank; k += 256u) {
+                    memset(vm_obj, 0, 256);
+                    if (!k && up3)
+                        vm_obj[0] = 0x55, vm_obj[1] = 0x50, vm_obj[2] = 0x42, vm_obj[3] = 0x33;
+                    crc = vm_crc(crc, vm_obj, bank - k > 256u ? 256u : bank - k);
+                }
+                rc = vm_bk_put(0, id, bank, ~crc, 0, 0);
+                for (k = 0; !rc && k < bank; k += 256u) {
+                    memset(vm_obj, 0, 256);
+                    if (!k && up3)
+                        vm_obj[0] = 0x55, vm_obj[1] = 0x50, vm_obj[2] = 0x42, vm_obj[3] = 0x33;
+                    rc = vm_bk_put(1, id, k, 0, vm_obj, bank - k > 256u ? 256u : bank - k);
+                }
+            }
             if (!rc)
                 rc = vm_bk_put(2, id, 0, 0, 0, 0);
             if (rc == 3u || rc == 6u || rc == 99u) {
@@ -3501,7 +3514,7 @@ static void vx_job_done(void)
             vx_grp = 0;
             vx_take[0] = vx_take[1] = vx_take[2] = 1, vx_take[3] = 0;
             if (!vm_js.ver_ok)
-                vx_say("NEWER BACKUP: USE THE WEB EDITOR", "");
+                vx_say(vm_js.ver_new ? "NEWER BACKUP: USE THE WEB EDITOR" : "NOT A LIVENPERF BACKUP", "");
         }
         vx_arm = 0;
         return;
