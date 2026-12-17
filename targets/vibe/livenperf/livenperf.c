@@ -487,11 +487,7 @@ static void v_event(const vibe_event *e)
          * is the tempo, nor MENU in SHOW, where GLO is the next song) */
         if (e->down && e->id == VB_MENU && !lnp_show && !lnp_ask)   /* (QA VB-03: NOT SAVED takes GLO as SAVE) */
             vq_put(VQ_TAP, B_GLO, 80, 0);
-#if LNP_VIEW_SOUNDS
         else if (e->down && e->id != VB_MENU)       /* (2.0) on STAGE too: SELECT walks the song's sounds there */
-#else
-        else if (e->down && e->id != VB_MENU && !lnp_stage)
-#endif
             vq_put(VQ_ENC, EN_SELECT, (int16_t)(e->id == VB_RIGHT ? 256 : -256), 0);
     } else if (e->type == VIBE_EV_BUTTON && e->id == VB_STOP) {   /* STOP stops; it never starts (PLAY toggles, as the unit) */
         if (e->down && song.playing)

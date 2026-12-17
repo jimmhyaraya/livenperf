@@ -191,6 +191,13 @@ static void vs_labels(void)                        /* the keys' captions for the
     for (i = 0; i < 6; i++)
         vibe_label(VB_F1 + i, K && K[i].cap ? K[i].cap : "");
 }
+#if LNP_VIEW_SOUNDS
+#define VS_SY 114                                  /* the cards: y 114-182 */
+#define VS_SH 68
+#define VS_DY 186                                  /* the drums' strip: y 186-218 (32 px: a finger on a phone panel) */
+#define VS_DH 32
+static void vs_snd_touch(int x, int y);
+#endif
 static int vs_touch(const vibe_event *e)           /* 1: taken by the native stage */
 {
     int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e), i;
@@ -380,16 +387,26 @@ static void vs_tracks(void)
  * of 4 cards (number, engine, name, "▶" still ringing, "+ LAYER"), the chosen one lit; the drums apart, a strip of their
  * own (groove, kit, MUTED). SELECT (B, ◀ ▶) walks the list, DATA the tempo (the core's roles); a card's touch plays that
  * sound, the chosen one's opens its pages (rehearsal); the strip's opens the drums (rehearsal), mutes them (SHOW) ---- */
-#define VS_SY 114                                  /* the cards: y 114-182 */
-#define VS_SH 68
-#define VS_DY 186                                  /* the drums' strip: y 186-218 (32 px: a finger on a phone panel) */
-#define VS_DH 32
 static lnp_vsounds_t vs_v;                         /* (read in the draw and in a touch: both under the core's lock) */
+static uint8_t vs_first;                           /* the row's first card: it moves only when the chosen one leaves
+                                                    * the 4 in view, so a touch never slides the row under the finger
+                                                    * (the core's first keeps the choice on the 2nd card: not here) */
+static void vs_read(void)
+{
+    lnp_view_sounds(&vs_v);
+    if (vs_v.sel != 0xFFu && vs_v.sel < vs_first)
+        vs_first = vs_v.sel;
+    else if (vs_v.sel != 0xFFu && vs_v.sel >= vs_first + 4u)
+        vs_first = (uint8_t)(vs_v.sel - 3u);
+    if (vs_first + 4u > vs_v.n)
+        vs_first = (uint8_t)(vs_v.n > 4u ? vs_v.n - 4u : 0u);
+    vs_v.first = vs_first;
+}
 static void vs_sounds(void)
 {
     char b[24];
     uint32_t i, k;
-    lnp_view_sounds(&vs_v);
+    vs_read();
     if (!vs_v.n) {
         vg_frame(10, VS_SY, 460, VS_SH, 1, VS_SEP);
         vg_text(lnp_cur == LNP_NONE ? "NO SONG" : "NO SOUNDS IN THIS SONG: SOUNDS (F2) ADDS ONE", 240, VS_SY + 26,
@@ -423,14 +440,14 @@ static void vs_sounds(void)
     fmt_int(b, (int32_t)i);
     str_cpy(b + str_len(b), "/", sizeof b - str_len(b));
     fmt_int(b + str_len(b), (int32_t)vs_v.n);
-    vg_text("SOUND", 380, VS_SY - 16, VG_SMALL, VS_DIM, VG_RIGHT);
-    vg_text(b, 470, VS_SY - 16, VG_SMALL, VS_HI, VG_RIGHT);
+    vg_text("SOUND", 470 - vg_text_width(b, VG_BIG) - 6, 82, VG_SMALL, VS_DIM, VG_RIGHT);
+    vg_text(b, 470, 72, VG_BIG, VS_HI, VG_RIGHT);
     {                                              /* the drums: their own strip, never a sound of the list */
         uint32_t dc = vs_v.muted ? VS_DIM : VS_RE;
         vg_rect(10, VS_DY, 460, VS_DH, vg_mix(0x000000, dc, vs_v.muted ? 0.06f : 0.16f));
         vg_frame(10, VS_DY, 460, VS_DH, 1, dc);
         vg_text("DRUMS", 18, VS_DY + 8, VG_BOLD, dc, VG_LEFT);
-        str_cpy(b, vs_v.groove[0] ? vs_v.groove : "NO GROOVE", sizeof b);
+        str_cpy(b, !vs_v.groove[0] || str_eq(vs_v.groove, "OFF") ? "NO GROOVE" : vs_v.groove, sizeof b);
         vg_text(b, 90, VS_DY + 8, VG_BOLD, vs_v.muted ? VS_DIM : VS_HI, VG_LEFT);
         vg_text(vs_v.kitnm, 250, VS_DY + 9, VG_SMALL, VS_MID, VG_LEFT);
         if (vs_v.muted)
@@ -453,7 +470,7 @@ static void vs_snd_touch(int x, int y)             /* a DOWN in the cards or the
     }
     if (y < VS_SY || y >= VS_SY + VS_SH)
         return;
-    lnp_view_sounds(&vs_v);
+    vs_read();
     for (k = 0; k < 4u && vs_v.first + k < vs_v.n; k++)
         if (x >= VS_CX[k] && x < VS_CX[k] + 111) {
             if (vs_v.first + k == vs_v.sel && !lnp_show)
@@ -567,10 +584,16 @@ static void vs_draw(void)
         lnp_name(lnp_cur, nm);
     else
         str_cpy(nm, "NO SONG", sizeof nm);
-    vs_name(nm);
 #if LNP_VIEW_SOUNDS
+    {                                              /* (2.0) the song's name smaller, left: SOUND k/n at its right */
+        uint32_t n = str_len(nm);
+        while (n > 1u && vg_text_width(nm, VG_BIG) > 340)
+            nm[--n] = 0;
+        vg_text(nm, 10, 72, VG_BIG, lnp_cur != LNP_NONE ? VS_HI : VS_DIM, VG_LEFT);
+    }
     vs_sounds();
 #else
+    vs_name(nm);
     vs_tracks();
 #endif
     vs_knobs();
