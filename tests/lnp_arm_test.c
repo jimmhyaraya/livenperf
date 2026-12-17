@@ -185,12 +185,27 @@ int main(void)
          press(B_SAVE); CHECK(!memcmp(lnp_nm, "CDEF", 4), "NAME: DEL twice, \"%.12s\"", lnp_nm));
     printf("NV-07: NAME's DEL stays on KNOB 4, letter after letter\n");
 
+    /* NV-16: Show entered with a sound edited, not STOREd: said, as SAVE held says it; not edited: "SHOW" */
+    FORK(stage(); lnp_show_enter(); CHECK(!strcmp(msg(), "SHOW"), "NV-16: nothing edited, \"%s\"", msg()));
+    FORK(stage(); trk[song.sel].p[P_REL] = (int16_t)(trk[song.sel].p[P_REL] + 9); lnp_show_enter();
+         CHECK(!strcmp(msg(), "SHOW: SOUND NOT STORED"), "NV-16: a sound edited, \"%s\"", msg()));
+    printf("NV-16: Show entered with a sound not stored says so\n");
+
 #if LNP_PADS
     /* 11. the pads a mode takes (SOUNDS) on a page: a no to a question armed */
     FORK(s_setlist(); lnp_smk_play = 2; frames(2); press(B_SAVE); CHECK(ui.arm, "pads: armed");
          lnp_pad_in(5, 100); frames(2); lnp_pad_in(5, 0); frames(2);
          CHECK(!ui.arm, "pads SOUNDS: a pad, still armed"));
     printf("the pads (SOUNDS): a pad is a no\n");
+    /* 12. NV-15: the pads played in PLAY (the audio side's), a fader: a no too; SAVE after it removes nothing */
+    FORK(s_setlist(); lnp_smk_play = 1; frames(2); press(B_SAVE); CHECK(ui.arm, "PLAY pads: armed");
+         uint32_t s0 = snap(); lnp_pad_in(5, 100); frames(2); lnp_pad_in(5, 0); frames(2);
+         CHECK(!ui.arm, "NV-15: a pad played in PLAY, still armed"); press(B_SAVE);
+         CHECK(snap() == s0, "NV-15: the SAVE after the pad did it"));
+    FORK(s_setlist(); frames(2); press(B_SAVE); CHECK(ui.arm, "fader: armed");
+         { uint32_t v; for (v = 10; v <= 120; v += 10) { lnp_fader_in(0, v); frames(1); } }
+         CHECK(!ui.arm, "NV-15: a fader moved, still armed"));
+    printf("NV-15: a pad played in PLAY, a fader: a no\n");
 #endif
 
     if (fails) {

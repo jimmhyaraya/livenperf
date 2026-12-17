@@ -175,6 +175,8 @@ static volatile uint32_t smk_t_pstart[16];     /* (the same build: when a pad's 
 #define SMK_EXTQ 32u
 static volatile uint16_t smk_extq[SMK_EXTQ];
 static volatile uint8_t smk_extq_w, smk_extq_r;
+static volatile uint8_t smk_ext_touch;   /* (LIVEnPERF 2.0, QA NV-15) an ext key, a DAW / DRUM KIT / STEPS pad hit: the main
+                                         * loop's no to a question armed (lnp_pads_poll) */
 
 static uint8_t fm1_led[SMK_NLED];     /* 1 = lit (button LED i = button i); (LIVEnPERF 1.0.1) 2 = a glow; (1.2.3) 3 = mid */
 static volatile uint32_t smk_ledw[2]; /* per LED group: 0xFFFF0000 | low half (LED lines active low) */
@@ -335,6 +337,8 @@ static void smk__extq(uint32_t k, uint32_t vel)
     if ((uint8_t)(w + 1u) % SMK_EXTQ == smk_extq_r)
         return;
     smk_extq[w] = (uint16_t)(k << 8 | vel);
+    if (vel)
+        smk_ext_touch = 1;
     smk_extq_w = (uint8_t)((w + 1u) % SMK_EXTQ);
 }
 

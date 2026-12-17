@@ -398,6 +398,8 @@ UI_SMALL static void lnp_smk_pwet(void)
     lnp_pwet = (uint8_t)w;
 }
 
+static volatile uint8_t lnp_pad_touch;               /* (2.0, QA NV-15) a pad played in PLAY (the audio side): seen by */
+                                                     /* lnp_pads_poll, a no to a question armed as a key */
 /* (2.0) a board's pads (not the SMK's own: its HAL routes those, smk_input.h smk__padq) */
 static int lnp_pad_in(uint32_t n, uint32_t v)
 {
@@ -423,6 +425,7 @@ static int lnp_pad_in(uint32_t n, uint32_t v)
         return 1;
     }
     if (lnp_pad_play) {
+        lnp_pad_touch = 1;                               /* (QA NV-15: a no to a question armed, lnp_pads_poll) */
         lnp_on_ext_pad(SMK_EXT_DAW + s, v > 127u ? 127u : v);
         return 1;
     }
@@ -501,6 +504,12 @@ UI_SMALL static void lnp_pads_poll(void)
                                                           * pads, as before) */
     lnp_smk_pwet();
     lnp_smk_pressure();
+#if BOARD_SMK37
+    if (smk_ext_touch)                                   /* (2.0, QA NV-15: PLAY's, DRUM KIT's, STEPS' pads, the keys past */
+        smk_ext_touch = 0, lnp_on_touch(0, 1);           /* the 27th: a no to a question armed, as a key) */
+#endif
+    if (lnp_pad_touch)
+        lnp_pad_touch = 0, lnp_on_touch(0, 1);
     if (st != lnp_smk_stage) {
         for (p = 0; lnp_smk_stage == 1u && p < LNP_NPAD; p++)   /* (what was held lets go) */
             if ((lnp_smk_held >> p) & 1u)
@@ -789,6 +798,7 @@ UI_SMALL static void lnp_fader_in(uint32_t i, uint32_t v)
                 str_cpy(m + str_len(m), "%", 2);
                 ui_message(m);
                 lnp_fmsg = fm1_ms;
+                lnp_on_touch(0, 1);                      /* (QA NV-15: a fader moved, a no to a question armed) */
             }
             return;
         }
@@ -798,6 +808,7 @@ UI_SMALL static void lnp_fader_in(uint32_t i, uint32_t v)
     if (v != 0u && v != 127u && clamp((int32_t)v - lnp_flast[i], -(LNP_FD_DB - 1), LNP_FD_DB - 1) ==
                                     (int32_t)v - lnp_flast[i])
         return;                                          /* (the dead band) */
+    lnp_on_touch(0, 1);                                  /* (QA NV-15: a fader that acts, a no to a question armed) */
     lnp_flast[i] = (uint8_t)v;
     lnp_fd_set(i, v);
 }

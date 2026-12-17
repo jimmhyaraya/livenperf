@@ -698,7 +698,8 @@ UI_SMALL static void lnp_show_enter(void)
     if (lnp_cur == LNP_NONE && lnp_set.n)
         lnp_go(lnp_set.slot[0]);
     ui.force = 1;
-    ui_message("SHOW");
+    ui_message(str_eq(lnp_saved_msg(), "SONG SAVED") ? "SHOW" : "SHOW: SOUND NOT STORED");   /* (2.0, QA NV-16, the
+                                                         * coordinator: a sound edited, not STOREd, said as SAVE held says it) */
 }
 #if LNP_FADERS
 static void lnp_fsv_back(void);                         /* (lnp_pads.c) */
