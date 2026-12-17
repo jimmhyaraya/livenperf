@@ -16,7 +16,9 @@
  *   9. (2.0, QA QF-62) every page shown, a song loaded, the parts hidden: frames with nothing changed leave ver as it
  *      was (LAYER drew its column 0 twice a frame, "" then SOUND: ver +2 a frame, the FM-1's column drawn again)
  *  10. (2.0, QA QF-63) the FM-1's STAGE hint in Show names the knob as printed, as rehearsal does: PRESETS, not SELECT
- *      (the pixels of the hint's band against the text drawn alone) */
+ *      (the pixels of the hint's band against the text drawn alone)
+ *  11. (2.0, QA QF-61) MIX, the song's level's last page, in the pages' frame as its siblings: the pick top left, the
+ *      four columns (SOUND LEVEL SWING PAN), the footer "MIX n/n" after "LAYER n-1/n"; still with nothing changed */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #include <stdint.h>
@@ -250,6 +252,42 @@ static void show_hint(void)
     ui_frame();
 }
 
+static void mix_frame(void)
+{
+    uint32_t i, mix = 0xFFu, pick = 0, x, y, k = 0, v;
+    if (lnp_cur == LNP_NONE)
+        lnp_put(1, 1), lnp_set_save();
+    lnp_parts_on = 0, lnp_show = 0;
+    for (i = 0; i < NPAGES; i++)
+        if (PAGES[i].scope == SC_TRK)
+            mix = i;
+    CHECK(mix != 0xFFu, "no MIX (TRACKS) page");
+    go(page_of(GR_LSCNL, 0));
+    k = lnp_view.k;
+    CHECK(!strcmp(lnp_view.title, "LAYER") && lnp_view.n >= 2u, "LAYER: %s %u/%u", lnp_view.title, k, lnp_view.n);
+    go(mix);
+    ui.msg_t = 0, ui.force = 1;
+    ui_frame(), ui_frame();
+    CHECK(lnp_view_cols_now() && !strcmp(lnp_view.col[0].lb, "SOUND") && !strcmp(lnp_view.col[1].lb, "LEVEL") &&
+          !strcmp(lnp_view.col[2].lb, "SWING") && !strcmp(lnp_view.col[3].lb, "PAN"), "MIX: the four columns (%s %s %s %s)",
+          lnp_view.col[0].lb, lnp_view.col[1].lb, lnp_view.col[2].lb, lnp_view.col[3].lb);
+    CHECK(lnp_view_foot_now() && !strcmp(lnp_view.title, "MIX") && lnp_view.k == k + 1u && lnp_view.k == lnp_view.n,
+          "MIX's footer: %s %u/%u (LAYER %u)", lnp_view.title, lnp_view.k, lnp_view.n, k);
+    cv_begin(240, 20, C_BLACK);                          /* the pick: lnp_pick_draw's bars, as the header draws them */
+    lnp_pick_draw(lnp_pick_lv());
+    for (y = 0; y < 18u; y++)
+        for (x = 0; x < 16u; x++) {
+            uint16_t a = cv_px[y * 240u + x], b = screen[y * 240u + x];
+            pick += a != C_BLACK && (a == b || a == swap16(b));
+            pick -= a != b && a != swap16(b) ? 1000u : 0u;
+        }
+    CHECK(pick > 20u && pick < 1000u, "MIX: the pick top left (%u px)", pick);
+    v = lnp_view.ver;
+    ui_frame(), ui_frame(), ui_frame();
+    CHECK(lnp_view.ver == v, "MIX drawn again with nothing changed");
+    go(page_of(GR_LSET, 0));
+}
+
 int main(void)
 {
     harness_init();
@@ -263,8 +301,9 @@ int main(void)
     sounds();
     still();
     show_hint();
+    mix_frame();
     if (fails)
         return 1;
-    printf("lnp_view: ok (columns, bipolar, title k/n, footer, rows, SOUNDS / BROWSE, head, the song's sounds, pages still, Show's hint)\n");
+    printf("lnp_view: ok (columns, bipolar, title k/n, footer, rows, SOUNDS / BROWSE, head, the song's sounds, pages still, Show's hint, MIX's frame)\n");
     return 0;
 }

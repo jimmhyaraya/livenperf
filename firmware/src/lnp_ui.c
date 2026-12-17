@@ -305,7 +305,7 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
                 str_cpy(ti, PGN[i][1], 10);
     }
     if (ui.home || pg->scope == SC_TRK)
-        str_cpy(ti, "SONG", 10), *k = lnp_mix_pos(n);   /* (TRACKS: the song's last page) */
+        str_cpy(ti, "MIX", 10), *k = lnp_mix_pos(n);    /* (TRACKS: the song's last page; QA QF-61: named, as LAYER) */
     if (on_drum_page() || (!ui.home && pg->graph == GR_LGRV)) {   /* (2.0, UX: the drums' four pages, siblings) */
         i = lnp_drum_sib_at();
         str_cpy(ti, LNP_DRUM_SIB[i], 10), *k = i + (LNP_DGRID || !i ? 1u : 0u), *n = LNP_DGRID ? 4u : 3u;
