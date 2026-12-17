@@ -480,7 +480,9 @@ UI_SMALL static void lnp_pat_from(lnp_song_t *s, uint32_t n, uint32_t t)
 {
     if (n >= LNP_SNDS)
         return;
-    s->pref[n] = t < NPART && arp_plen[t] && arp_pref[t] <= LNP_NPAT ? arp_pref[t] : 0u;
+    s->pref[n] = t < NPART && arp_pref[t] <= LNP_NPAT && (arp_plen[t] || (arp_pref[t] && !lnp_patrec(arp_pref[t] - 1u))) ?
+                 arp_pref[t] : 0u;                       /* (2.0, QA QW-V20-E5: a bank pattern not there, as BK_PUT may
+                                                          * bring it after the song: its reference kept, not lost) */
 }
 UI_SMALL static void lnp_pat_load(uint32_t t, const uint8_t *ev, uint32_t len, uint32_t pref)
 {
@@ -492,7 +494,8 @@ UI_SMALL static void lnp_pat_load(uint32_t t, const uint8_t *ev, uint32_t len, u
     if (len)
         memcpy(arp_pat[t], ev, len);
     arp_plen[t] = (uint8_t)len;
-    arp_pref[t] = (uint8_t)(len ? pref : 0u);
+    arp_pref[t] = (uint8_t)(len || (pref && pref <= LNP_NPAT && !lnp_patrec(pref - 1u)) ? pref : 0u);   /* (2.0, E5: a
+                                                          * pattern not in the bank: its reference, no notes) */
     arp_pgen++;
 }
 UI_SMALL static void lnp_pat_to(uint32_t t, const lnp_song_t *s, uint32_t n)
@@ -501,8 +504,8 @@ UI_SMALL static void lnp_pat_to(uint32_t t, const lnp_song_t *s, uint32_t n)
                             lnp_patrec(s->pref[n] - 1u) : 0;
     if (r)
         lnp_pat_load(t, r->ev, r->len, s->pref[n]);     /* (the bank's; deleted, or none: no pattern) */
-    else
-        lnp_pat_load(t, 0, 0u, 0u);
+    else                                                 /* (2.0, E5: not in the bank: its reference, no notes) */
+        lnp_pat_load(t, 0, 0u, n < LNP_SNDS && s->pref[n] <= LNP_NPAT ? s->pref[n] : 0u);
 }
 /* (0.9) the songs' sounds that play bank slot (but song k's sound n), and the tracks now (but track t) */
 UI_SMALL static uint32_t lnp_pat_refs(uint32_t slot, uint32_t k, uint32_t n, uint32_t t)
@@ -580,7 +583,8 @@ UI_SMALL static void lnp_pat_commit(uint32_t t, uint32_t k, uint32_t n)
     p = arp_pref[t] <= LNP_NPAT ? arp_pref[t] : 0u;
     r = p ? lnp_patrec(p - 1u) : 0;
     if (!len) {
-        arp_pref[t] = 0;
+        if (!p || r)                                     /* (2.0, E5: a reference to a pattern not in the bank kept) */
+            arp_pref[t] = 0;
         return;
     }
     if (r && r->len == len && !memcmp(r->ev, arp_pat[t], len))

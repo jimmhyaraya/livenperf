@@ -533,7 +533,8 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, b)) / 2, LNP_SY_FOOT + 2, &FONT_S, b, C_HI);
     } else {
         uint32_t turn = fm1_ms / 4000u % (song.playing ? 2u : 4u);   /* (in turns; 2.0: the sounds and the tempo) */
-        const char *hn = BOARD_SMK37 ? "K3: SOUND  K4: BPM" : "SELECT: SOUND  ALGO: BPM";
+        const char *hn = BOARD_SMK37 ? "K3: SOUND  K4: BPM" : "PRESETS: SOUND  ALGO: BPM";   /* (QA
+                                                          * QW-V20-E12: the knobs as printed; SELECT's role is printed PRESETS) */
         const char *hh = lnp_show ? (BOARD_SMK37 ? "K3: SOUND" : "SELECT: SOUND") : lnp_cur == LNP_NONE ? "SAVE: NEW SONG" :
                          !tip ? hn :                     /* (2.0, UX: the new gesture, fixed while no tip shows) */
                          turn == 3u ? "SEQ: THE DRUMS" : turn == 2u ? LNP_HINT_SND : turn ? hn :
@@ -802,6 +803,10 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
     lnp_capture(s, lnp_cur);
     if (lnp_cap_nobpm)
         s->bpm = o->bpm;                                 /* (1.4.4, the coordinator: a tempo tapped is not asked for) */
+    if (lnp_cap_nohdr) {                                 /* (2.0, E10: lnp_put_hdr's look) */
+        s->root = o->root, s->scale = o->scale, s->sig = o->sig, s->bpm = o->bpm, s->swing = o->swing;
+        memcpy(s->name, o->name, sizeof s->name);
+    }
     {   /* (1.4.1) as it would be stored: what a song keeps (2.0: v5, lnp_song5.h), not the sounds' own values */
         lnp_c5song_t *a = (lnp_c5song_t *)(s + 1), *b = a + 1;
         lnp_w_c5(a, o);

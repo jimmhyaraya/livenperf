@@ -47,9 +47,15 @@ UI_SMALL static void lnp_hdr_touch(void) { lnp_hdr_t0 = fm1_ms | 1u; }
 UI_SMALL static int lnp_put_hdr(uint32_t k)
 {
     lnp_song_t *s;
+    int rc, same = 0;
     lnp_hdr_t0 = 0;
     if (k >= LNP_SONGS || !lnp_used(k))
         return 1;
+    if (k == lnp_cur && lnp_load_crc != LNP_CRC_LATER && !LNP_ED_STAGING()) {   /* (2.0, QA QW-V20-E10: a song loaded */
+        lnp_cap_nohdr = 1;                               /* not as it stores (from 1.4.x, the editor's): but for its */
+        same = lnp_cap_crc() == lnp_load_crc;            /* header as loaded, after this save nothing is unsaved) */
+        lnp_cap_nohdr = 0;
+    }
     s = lnp_wget(k);
     s->root = (uint8_t)trk[0].p[P_ROOT];
     s->scale = (uint8_t)trk[0].p[P_SCALE];
@@ -58,7 +64,10 @@ UI_SMALL static int lnp_put_hdr(uint32_t k)
     s->swing = song.g[G_SWING];
     if (lnp_nm_for == k)
         lnp_nm_to(s);
-    return lnp_wput(k);
+    rc = lnp_wput(k);
+    if (!rc && same)
+        lnp_load_crc = lnp_cap_crc();                    /* (the header saved: the rest as loaded) */
+    return rc;
 }
 
 /* (1.1) user slot u -> a song's sound: its values, named as it, the slot kept as where it came from */
@@ -1968,7 +1977,7 @@ UI_SMALL static void lnp_brw_new(void)                   /* NEW: in the first fr
 {
     uint32_t k = lnp_ufree();
     if (is_drum(TSEL)) {
-        ui_message("DRUM TRACK: NO SOUND");
+        ui_message("DRUMS: NO SOUND");
     } else if (k >= UP_SLOTS) {
         ui_message("USER FULL");
     } else {
@@ -2017,7 +2026,7 @@ UI_SMALL static void lnp_brw_act(uint32_t a)             /* SAVE on BROWSE: KNOB
         return;
     } else if (a == LA_EDIT) {                           /* (0.9.2, Jim) the sound's EDIT pages; HOME back here, on SAVE */
         if (is_drum(TSEL))
-            ui_message("DRUM TRACK: NO SOUND");
+            ui_message("DRUMS: NO SOUND");
         else if (user_of(TSEL) == k || !up_load(k))
             lnp_uedit = (uint16_t)(k + 1u), open_family(FAM_EDIT);
     } else if (a == LA_NAME) {
@@ -2931,7 +2940,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
     } else if (slot == 2u) {                         /* LEVEL: the sound's, on the track that plays it (MIX gone) */
         uint32_t h = lnp_snd_trk(n);
         if (h >= NTRK) {
-            ui_message("NOT ON A TRACK: TO");
+            ui_message("NOT PLAYING: CHOOSE IT");   /* (2.0, QA QW-V20-E6) */
         } else {
             int16_t v;
             if (h == TRK_DRUM)
@@ -2993,7 +3002,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
         uint32_t i, j;
         lnp_pv_end(1);
         if (lnp_tsnd[0] == n || lnp_tsnd[1] == n || lnp_tsnd[2] == n || lnp_drum_snd == n) {
-            ui_message("IN USE ON A TRACK");
+            ui_message("IN USE: PLAYING NOW");   /* (2.0, QA QW-V20-E11) */
         } else if (lnp_put_snd(n, LNP_NONE) == 0) {
             for (i = 0; i < LNP_SCN; i++)            /* (the scenes playing it: that track silent) */
                 for (j = 0; j < 3u; j++)

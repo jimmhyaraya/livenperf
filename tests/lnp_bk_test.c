@@ -489,6 +489,45 @@ int main(void)
             *c5 = keep;
             lnp_sc_gone();
         }
+        {   /* (2.0, QA QW-V20-E5) a place's bank pattern not in the bank (a backup's songs before its patterns): its
+             * reference kept by a save with the place on a player, as the places not played */
+            lnp_c5song_t *c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2, keep = *c5;
+            uint32_t e = LNP_NPAT, pl;
+            while (e-- && lnp_patrec(e))
+                ;
+            lnp_load_now(2);
+            frames(3);
+            pl = lnp_place < LNP_SNDS ? lnp_place : 0u;
+            c5->pl[pl].pat = (uint8_t)(e + 1u);
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+            CHECK(e < LNP_NPAT && lnp_put(2, 1) == 0 && c5->pl[pl].pat == e + 1u,
+                  "E5: the chosen place's pattern P%u, not in the bank: kept by SAVE (%u)", e + 1u, c5->pl[pl].pat);
+            *c5 = keep;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+        }
+        {   /* (2.0, QA QW-V20-E10) a song loaded not as it stores (a value the load clamps: the drums' kit): SONG's BPM
+             * saved by itself, nothing unsaved after */
+            lnp_c5song_t *c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2, keep = *c5;
+            int u0, u1, u2;
+            c5->dkit = 200u;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+            ui_400ms();
+            u0 = lnp_unsaved();
+            song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 3);
+            u1 = lnp_unsaved();
+            u2 = lnp_put_hdr(2) == 0 ? lnp_unsaved() : 9;
+            CHECK(!u0 && u1 && !u2, "E10: loaded, unsaved %d; BPM +3, %d; the header saved by itself, %d", u0, u1, u2);
+            *c5 = keep;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+        }
     }
 
     /* STATS (96) and STATS_CLR (97, lnp_stats.c): version 1, LNP_ST_N values of 5 x 7 bits; read only */

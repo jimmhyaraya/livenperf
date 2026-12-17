@@ -183,7 +183,8 @@ UI_SMALL static void midi_chan_fix(void)
             char b[8];
             str_cpy(b, "CH ", sizeof b);
             fmt_int(b + 3, song.g[ID[k]]);
-            ui_say(b, owner == 3 ? " = DRUMS" : owner == 0 ? " = TRACK 1" : owner == 1 ? " = TRACK 2" : " = TRACK 3");
+            ui_say(b, owner == 3 ? " = DRUMS" : owner == 0 ? (LNP_SEQ_UI ? " = TRACK 1" : " = P1") : owner == 1 ? (LNP_SEQ_UI ? " = TRACK 2" : " = P2") : (LNP_SEQ_UI ? " = TRACK 3" : " = P3"));
+            /* (LIVEnPERF 2.0, QA QW-V20-E11: GLO's players, not tracks; SLOOP's own UI keeps TRACK n) */
             song.g[ID[k]] = (int16_t)v;
         }
         was[k] = (int16_t)v;

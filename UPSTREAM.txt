@@ -189,6 +189,7 @@ ui_input.c    ui_input            lnp_kit_step()                the kits skip US
 ui_input.c    ui_input            lnp_on_knob()                 STAGE's performance knobs
 ui_input.c    (end)               #include "lnp_ui.c"           the interface's hooks
 ui.c          midi_learn_ui       (letter)                      (2.0) MIDI LEARN says P1-P3 (GLO's players), not T1-T3
+ui.c          midi_chan_fix       (text)                        (2.0, QA QW-V20-E11) a channel taken says " = P1".."P3"
 ui_input.c    accel               LNP_ENC_RAW(role)             (2.0, QA MIDI M3) a MIDI knob's steps one value a step
 seq.c         events_block        LNP_DR_IN(), LNP_MIN_REC()    (2.0, QA MIDI M5, 7) channel 10 the drums, MULTI or not; LAST IN
 seq.c         chord_revoice, key_down, key_up  LNP_KEY_CH()     (2.0, QA MIDI 6) the keys' MIDI OUT on PLAY's channel

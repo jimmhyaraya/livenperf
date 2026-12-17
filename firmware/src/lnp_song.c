@@ -664,6 +664,9 @@ static uint32_t lnp_load_crc;                     /* (lnp_unsaved) the song as l
 static uint32_t lnp_hdr_t0;                      /* SONG / NAME: (fm1_ms | 1) of the last change not saved yet, 0: none */
 static void lnp_nm_to(lnp_song_t *s);
 static int lnp_put_hdr(uint32_t k);
+static uint8_t lnp_cap_nohdr;                    /* (2.0, QA QW-V20-E10) lnp_cap_crc: the header as stored (BPM, swing,
+                                                  * key, scale, time, name): what SONG / NAME save by themselves aside */
+static uint32_t lnp_cap_crc(void);
 static void lnp_pv_end(int give_back);
 static void lnp_pv_keys(uint32_t kind);
 static uint8_t lnp_act, lnp_act_run, lnp_act_pg = 0xFFu, lnp_addk = 0xFFu;

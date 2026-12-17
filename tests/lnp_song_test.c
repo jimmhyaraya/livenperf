@@ -313,6 +313,7 @@ int main(void)
         frames(1);
         CHECK(lnp_song(lnp_cur)->bpm == song.g[G_BPM] && song.g[G_BPM] != bpm0, "SONG: the BPM saved by itself (%d)",
               lnp_song(lnp_cur)->bpm);
+        CHECK(!lnp_unsaved(), "SONG: saved by itself, nothing unsaved (QA QW-V20-E10)");
         lnp_knob(GR_LSONG, 0, -3);
         fm1_ms += 1600;
         frames(1);
