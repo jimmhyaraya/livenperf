@@ -34,20 +34,31 @@ function graphOf(a) {
   });
   return { mods, car, fb };
 }
-// carriers on the bottom row, each modulator above what it modulates (a shared one above the first)
+// carriers on the bottom row, each modulator above what it modulates, as the unit draws it (lnp_pages.c lnp_alg_draw, the
+// DX7 diagrams' rule): the parent of an operator is the lowest-numbered one it feeds, the row the longest way down to a
+// carrier, the children left to right from the lowest number, a parent over the middle of its children
 function layout(gr) {
-  const pos = {}, seen = new Set();
-  let col = 0;
-  const place = (op, depth) => {
-    seen.add(op);
-    const ms = (gr.mods[op] || []).filter((m) => !seen.has(m));
-    ms.forEach((m) => place(m, depth + 1));
-    const xs = ms.map((m) => pos[m].x);
-    pos[op] = { x: xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : col++, y: depth };
-  };
-  gr.car.slice().sort((a, b) => a - b).forEach((c) => place(c, 0));
-  for (let op = 1; op <= 6; op++) if (!pos[op]) pos[op] = { x: col++, y: 0 };
-  return { pos, cols: Math.max(1, col), rows: Math.max(...Object.values(pos).map((p) => p.y)) + 1 };
+  const ops = [1, 2, 3, 4, 5, 6], tg = {}, dep = {}, par = {}, cx = {}, ord = [], st = [];
+  let nl = 0;
+  for (const o of ops) tg[o] = ops.filter((t) => (gr.mods[t] || []).includes(o));        // whom o modulates
+  for (const o of ops) {                                   // (a target always has a lower number: done before)
+    dep[o] = tg[o].reduce((d, t) => Math.max(d, dep[t] + 1), 0);
+    par[o] = tg[o].length ? Math.min(...tg[o]) : 0;
+  }
+  for (let o = 6; o >= 1; o--) if (!par[o]) st.push(o);
+  while (st.length) {
+    const o = st.pop();
+    ord.push(o);
+    for (let c = 6; c >= 1; c--) if (par[c] === o) st.push(c);
+  }
+  for (const o of ord) if (!ops.some((c) => par[c] === o)) cx[o] = nl++ * 2;
+  for (let i = ord.length - 1; i >= 0; i--) {
+    const o = ord[i], ch = ops.filter((c) => par[c] === o).map((c) => cx[c]);
+    if (ch.length) cx[o] = Math.floor((Math.min(...ch) + Math.max(...ch)) / 2);   // (half columns, as the unit)
+  }
+  const pos = {};
+  for (const o of ops) pos[o] = { x: cx[o] / 2, y: dep[o] };
+  return { pos, cols: Math.max(1, nl), rows: Math.max(...ops.map((o) => dep[o])) + 1 };
 }
 
 // ---- the patch through the macros (eng_fm6.c fm6_slot_get + fm6_sync) ----------------------------------------------
@@ -235,11 +246,11 @@ function drawAlg(e, m, ctx) {
     const b = at(op), k = 6 - op;
     boxes.push({ x0: b.cx - bw / 2, x1: b.cx + bw / 2, y0: b.y0, y1: b.y1, fill: !!eff.car[k], text: String(op), ghost: pkG[k] < 0.004 });
   }
-  if (gr.fb && a.fb) {
+  if (gr.fb) {                                                  // (the unit draws it always, FB 0 too)
     const b = at(gr.fb), r = b.cx + bw / 2, d = Math.min(cw * 0.3, 0.035);
     lines.push({ pts: [[r, b.y0 + bh * 0.3], [r + d, b.y0 + bh * 0.3], [r + d, b.y1 + 0.04], [b.cx, b.y1 + 0.04], [b.cx, b.y1]] });
   }
-  return { lines, boxes, label: `ALG ${eff.alg + 1}${e[0] >= 1 && e[0] <= 32 ? "" : " PAT"} · FB ${a.fb}`, grid: { cols: 0, rows: 0 } };
+  return { lines, boxes, label: `${e[0] >= 1 && e[0] <= 32 ? "ALG" : "PAT"} ${eff.alg + 1} · FB ${a.fb}`, grid: { cols: 0, rows: 0 } };
 }
 // WAVE: two cycles of the note at its loudest moment, played hard; faint: played softly (VMOD's work)
 function drawWave(e, m, ctx) {
