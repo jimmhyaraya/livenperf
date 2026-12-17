@@ -25,6 +25,7 @@ const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_T
 import { SoundEditor, groupsFor } from "./sound.js";
 import * as VZ from "./viz.js";
 import { libWrap } from "./libpanel.js";
+import { fullLabel, KCOL } from "./labels.js";
 import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
@@ -636,6 +637,7 @@ function pickHear(s, x) {
 // (0.21.8, Jim: "the USER sounds screen, I can't hear them") a USER sound of the Library or a Community sound heard on
 // track 1, as Hear elsewhere: nothing is written, Stop / leaving the tab puts the track back
 function libHear(tag, key, get) {
+  if (tab === "sounds" && !kbOpen) { kbOpen = true; render(); }
   if (sed) { sayK("closeSoundFirst", null, "warn"); return; }
   if (!dev) { sayK("soundNeedsDevice", null, "warn"); return; }
   sq(async () => {
@@ -1566,7 +1568,7 @@ function soundEditor(s) {
       if (sed === x && ids.some((i) => JSON.stringify(nd[i]) !== JSON.stringify(x.desc[i]))) { Object.assign(x.desc, nd); render(); }
     });
   };
-  const ctl = (id) => {
+  const ctl = (id, scc) => {
     if (id === P_AT && st.info.pe0 > P_AT) {               // AFTERTOUCH: one packed value, three fields
       const a = atUnpack(d.p[id]), put = (ch) => { const v = atPack({ ...atUnpack(d.p[id]), ...ch }); d.p[id] = v; live(id, v); };
       return [selCell(T("atSens"), [[0, T("off")], ...Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)])], a.sens, (v) => { put({ sens: v }); }),
@@ -1576,21 +1578,18 @@ function soundEditor(s) {
     }
     const q = sed.desc[id];
     if (!q || !q.label || q.max <= q.min) return null;
-    const v = d.p[id];
-    if (q.fmt === 8 && q.names.length) return selCell(q.label, q.names.map((n, i) => [q.min + i, n]), v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); });
-    return VZ.knob(q, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); });   // (0.19: knobs, the pictures follow them)
+    const v = d.p[id], full = fullLabel(q.label, scc), tip = (el) => { el.title = q.label.trim(); return el; };   // (2.0: plain words; the unit's short label on hover)
+    if (q.fmt === 8 && q.names.length) return tip(selCell(full, q.names.map((n, i) => [q.min + i, n]), v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));
+    return tip(VZ.knob({ ...q, label: full, short: q.label }, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));   // (0.19: knobs, the pictures follow them)
   };
   // (0.21.4, Jim: "where do I set how high or low it plays") TRANSPOSE / OCTAVE at the top of every engine's sound:
   // the sound's TRANS (28, semitones), with octave and semitone steps
   const transCtl = () => {
     const q = sed.desc[P_TRANS] || { min: -24, max: 24 }, v = d.p[P_TRANS] | 0;
     const set = (x) => { x = Math.max(q.min, Math.min(q.max, x)); if (x === d.p[P_TRANS]) return; d.p[P_TRANS] = x; live(P_TRANS, x); render(); };
-    const oct = Math.trunc(v / 12), st0 = v - 12 * oct;
-    const txt = (v > 0 ? "+" : "") + v + " " + T("semis") + (v && !st0 ? ` (${oct > 0 ? "+" : ""}${oct} ${T("octS")})` : "");
-    const b = (label, dv, tip) => h("button", { class: "small", title: tip, disabled: v + dv < q.min || v + dv > q.max, onclick: () => set(v + dv) }, label);
-    return h("div", { class: "f trans", title: T("tipTrans") }, h("span", {}, T("transL")),
-      h("div", { class: "row" }, b("−8va", -12, T("tipOctDn")), b("−1", -1, T("tipSemiDn")), h("output", { class: "tval" }, txt), b("+1", 1, T("tipSemiUp")), b("+8va", 12, T("tipOctUp")),
-        v ? h("button", { class: "small ghost", title: T("tipTrans0"), onclick: () => set(0) }, "0") : null));
+    const b = (label, dv, tip) => h("button", { class: "small tbtn", title: tip, "aria-label": tip, disabled: v + dv < q.min || v + dv > q.max, onclick: () => set(v + dv) }, label);
+    return h("span", { class: "chip trans", title: T("tipTrans") + (v ? " (" + v + " " + T("semis") + ")" : "") }, b("−", -1, T("tipSemiDn")),
+      h("output", { class: "tval", title: T("tipTrans0"), onclick: () => set(0) }, (v > 0 ? "+" : "") + v + " ST"), b("+", 1, T("tipSemiUp")));
   };
   // a group's values by the label the unit gives them (DESC), for the pictures
   const gOf = (ids) => (lb) => {
@@ -1675,8 +1674,13 @@ function soundEditor(s) {
     const crumb = isU ? T("crumbUser", { u: uLabel(s.ui) }) : T("crumbSnd", { song: (s.name || "").trim() || slotLabel(s.slot), n: String(sed.k + 1), m: String(v5on(s) ? 16 : LNP.SND) });
     const nameIn = h("input", { type: "text", class: "sedname", title: T("sndNameT"), "aria-label": T("name"), maxLength: isU ? 12 : 8, value: d.name,
       oninput: (e) => { d.name = isU ? upName(e.target.value) : cleanName(e.target.value, 8); if (!isU) touched(); }, onchange: (e) => { e.target.value = d.name; if (!isU) renderLists(); } });
-    return h("header", { class: "sedhead" }, h("div", { class: "sedid" }, h("h3", { class: "crumb" }, crumb), nameIn,
-      h("div", { class: "chips" }, h("span", { class: "chip eng" }, engName(d)), cat ? h("span", { class: "chip cat" }, cat) : null)),
+    return h("header", { class: "sedhead", title: help }, h("div", { class: "sedid" }, h("h3", { class: "crumb" }, crumb), nameIn,
+      h("div", { class: "chips" },
+        d.kind === 1 ? h("select", { class: "chipsel eng", "aria-label": T("engine"), title: T("engine"), onchange: (e) => pick(+e.target.value, 0) }, engineChoices(st.info, d.engine).map(([v, n]) => opt(v, n, d.engine))) : h("span", { class: "chip eng" }, engName(d)),
+        d.kind === 1 ? h("select", { class: "chipsel pre", "aria-label": T("preset"), title: T("preset"), onchange: (e) => pick(d.engine, +e.target.value) }, sed.names.list.map((n, i) => opt(i, n, d.preset))) : null,
+        d.kind === 1 ? transCtl() : null,
+        d.kind === 1 && st.lay.v !== 5 ? h("select", { class: "chipsel on", "aria-label": T("playsOn"), title: T("playsOn"), onchange: (e) => { const t = +e.target.value, k = sed.k; sq(async () => { await soundClose1(); }); soundOpen(s, k, false, t); } }, [0, 1, 2].map((t) => opt(t, T("track", { n: t + 1 }), sed.t))) : null,
+        cat ? h("span", { class: "chip cat", style: KCOL[cat] ? "border-color:" + KCOL[cat] + ";color:" + KCOL[cat] : "" }, cat) : null)),
       h("div", { class: "sedact" },
         h("button", { class: "small", title: T("tipRevert"), onclick: revert }, T("revert")),
         isU ? h("button", { class: "small ghost", title: T("tipUEdDiscard"), onclick: () => sq(async () => { Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await soundClose1(); uSong = null; render(); }) }, T("uEdDiscard")) : null,
@@ -1687,22 +1691,18 @@ function soundEditor(s) {
     d.kind === 1 && mixOnly() && !isU ? T(d.user ? "mixOnlyUser" : "mixOnlyNote", { u: d.user ? uLabel(d.user - 1) : "" }) : ""].filter(Boolean).join(" ");
   const parts = groups.flatMap(([title, ids, scc]) => {
     if (d.kind === 1 && ids[0] === 17) return [[scc, arpPanel(title, ids, ctl, d, s)]];
-    const c = ids.filter((id) => !(d.kind === 1 && id === P_TRANS)).flatMap((id) => ctl(id) || []);   // (TRANS: at the top, transCtl)
+    const c = ids.filter((id) => !(d.kind === 1 && id === P_TRANS)).flatMap((id) => ctl(id, scc) || []);   // (TRANS: at the top, transCtl)
     if (!c.length) return [];
     const vz = d.kind === 1 ? vizFor(ids, scc) : [];
     const np = Math.ceil(c.length / 4), pages = Array.from({ length: np }, (_, i) => c.slice(i * 4, i * 4 + 4));   // (2.0) a row of 4 = a page of the unit
-    const cells = pages.flatMap((pg, i) => [h("div", { class: "pagecap" }, T("pageCap", { t: title, i: String(i + 1), n: String(np), k: String(pg.length) })), ...pg]);
+    // (2.0) the page caption: visible on the panel's first row (class pc1), on the others only as the cells' tooltip
+    const cells = pages.flatMap((pg, i) => { const cap = T("pageCap", { t: title, i: String(i + 1), n: String(np), k: String(pg.length) }); pg.forEach((el) => { if (el.title !== undefined) el.title = (el.title ? el.title + " · " : "") + cap; });
+      return i ? pg : [h("div", { class: "pagecap pc1" }, cap), ...pg]; });
     return [[scc, h("fieldset", { class: "pg" + (vz.length ? " vzp" : "") + (scc ? " " + scc : "") }, h("legend", {}, title),
       vz.length ? h("div", { class: "viz" }, vz) : null, h("div", { class: "ctls" }, cells))]];
   }).map(([scc, el]) => [scc, [].concat(el)]);
   const MAIN = ["sc-osc", "sc-flt", "sc-env", "sc-lfo"];
   return h("div", { class: "sed" }, sndHead(),
-    h("p", { class: "note help" }, help),
-    h("div", { class: "row sedtools" },
-      d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("engine")), sel(engineChoices(st.info, d.engine), d.engine, (e) => pick(e, 0))) : null,
-      d.kind === 1 ? h("label", { class: "f" }, h("span", {}, T("preset")), sel(sed.names.list.map((n, i) => [i, n]), d.preset, (p) => pick(d.engine, p))) : null,
-      d.kind === 1 ? transCtl() : null,
-      d.kind === 1 ? (st.lay.v === 5 ? null : h("label", { class: "f" }, h("span", {}, T("playsOn")), sel([0, 1, 2].map((t) => [t, T("track", { n: t + 1 })]), sed.t, (t) => { const k = sed.k; sq(async () => { await soundClose1(); }); soundOpen(s, k, false, t); }))) : null),
     h("div", { class: "sedgrid" }, parts.filter(([c]) => MAIN.includes(c)).flatMap(([, el]) => el)),
     h("div", { class: "sedstrip" }, parts.filter(([c]) => !MAIN.includes(c)).flatMap(([, el]) => el)),
     playBox());
@@ -2887,11 +2887,21 @@ const starOn = (k) => starsLoad().has(String(k));
 const starToggle = (k) => { const S = starsLoad(); S.has(String(k)) ? S.delete(String(k)) : S.add(String(k)); try { localStorage.setItem(starsKey, JSON.stringify([...S])); } catch (_) {} render(); };
 const starBtn = (k) => h("button", { class: "star" + (starOn(k) ? " on" : ""), "aria-pressed": starOn(k) ? "true" : "false", title: T("tipStar"), "aria-label": T("tipStar"), onclick: (e) => { e.stopPropagation(); starToggle(k); } }, starOn(k) ? "★" : "☆");
 const kindClass = (k) => "k-" + String(k || "none").toUpperCase().replace(/[^A-Z0-9]/g, "");
-let sndCards = (() => { try { return localStorage.getItem(viewKey) === "cards"; } catch (_) { return false; } })();
+let sndCards = (() => { try { const v = localStorage.getItem(viewKey); return v == null ? true : v === "cards"; } catch (_) { return true; } })();   // (2.0: cards by default)
 const sndViewBtn = () => h("button", { class: "small", title: T("tipCards"), "aria-pressed": sndCards ? "true" : "false", onclick: () => { sndCards = !sndCards; try { localStorage.setItem(viewKey, sndCards ? "cards" : "list"); } catch (_) {} render(); } }, sndCards ? T("viewList") : T("viewCards"));
 // (P2) play sounds without the unit: one piano panel, moved to where it is wanted (sound editor, Sounds tab)
 let playEl = null;
 const playBox = () => (playEl = playEl || playPanel({ h, T, send: (b) => PT.emuMidi(b) === true, channel: () => 0 }));
+// (2.0) the Sounds tab: the keyboard folded into one line until it is asked for (or a sound is heard)
+let kbOpen = false;
+const kbBox = () => h("div", { class: "kbfold" + (kbOpen ? " open" : "") }, h("button", { class: "small kbtn", "aria-expanded": kbOpen ? "true" : "false", title: T("tipKb"), onclick: () => { kbOpen = !kbOpen; render(); } }, (kbOpen ? "▾ " : "▸ ") + T("kbBtn")), kbOpen ? playBox() : null);
+// (2.0) the type filter as pills coloured by category (BASS, KEYS...), ALL first; again on the lit one = all
+const kindChips = (f) => h("div", { class: "kindchips", role: "group", "aria-label": T("kindF") },
+  [["all", T("kindAll")], ...KINDS.map((k) => [k, k])].map(([v, n]) => { const on = (f.kind || "all") === v;
+    return h("button", { class: "kchip " + (v === "all" ? "k-all" : kindClass(v)) + (on ? " on" : ""), "aria-pressed": on ? "true" : "false", title: T("tipKindChip"), style: v !== "all" ? "--kc:" + KCOL[v] : "",
+      onclick: () => { f.kind = on || v === "all" ? "all" : v; sbCm(); render(); } }, n); }));
+// the category of a song's place (v5: x.user = USER n+1, or the factory x.e / x.p)
+const kindOfPlace = (x) => (x.user ? ((r) => (r && r.kind ? USER_KINDS[r.kind - 1] : ""))(users && users.recs && users.recs[x.user - 1]) : kindOfPreset(x.e, facName(x.e, x.p) || "") || "");
 function soundsTab() {
   const card = (title, ...body) => h("section", { class: "card" }, h("h2", {}, title), ...body);
   if (!dev || !st.info) return [card(T("sbTitle"), h("p", { class: "note" }, T("sbNeedsDevice")))];
@@ -2948,12 +2958,13 @@ function soundsTab() {
       soundFilePicker(T("importSound"), importToUsers, busy || used >= users.lay.slots, T("tipImportUser")),
       h("button", { class: "small ghost", title: T("tipReloadUsers"), disabled: busy, onclick: readUsers }, T("reload"))),
     h("p", { class: "note" }, T("sbNote", { u: used, n: users.lay.slots })),
-    h("div", { class: "row" }, kindSel, engSel, origSel, qIn, browseBtns("snd")),
+    h("div", { class: "row sbbar" }, qIn, engSel, origSel, browseBtns("snd")),
+    kindChips(sb),
     h("p", { class: "note" }, T("sbKeys")),
     uToPanel(),
     sed && sed.slot === "U" && uSong ? h("div", { class: "uEd" }, soundEditor(uSong)) : null,
     loading ? h("p", { class: "note" }, T("loadingNames")) : null,
-    playBox(),
+    kbBox(),
     sb.orig === "com" ? null : h("div", { class: "tablewrap sbl" }, h("table", { class: "snd" + (sndCards ? " cards" : "") }, h("thead", {}, head), h("tbody", {}, rows.length ? rows : [h("tr", {}, h("td", { colspan: 7, class: "note" }, loading ? "" : T("noMatch")))]))),
     sb.orig === "com" ? null : h("p", { class: "note" }, T("sbCount", { n: list.length }) + (list.length > shown.length ? " " + T("sbMore", { n: shown.length }) : "")),
     cmBlock)];
@@ -3450,6 +3461,7 @@ function render() {
   if (jx && jx.se && tab !== "users") sq(junoStop);
   if (hs && hs.se && (hs.slot === "lib" ? tab !== "users" : hs.slot === "cm" ? tab !== "community" : hs.slot === "snd" || hs.slot === "sbc" ? tab !== "sounds" : (tab !== "set" || (hs.slot === "pick" ? !pick : cur !== hs.slot)))) sq(placeStop);   // (a song's sound heard: the track back)            // (a Juno patch heard: the same)              // (a DX7 voice heard: the track back when leaving Library)
   header();
+  document.body.classList.toggle("editing", !!sed);       // (the sound editor is its own view: the page's explanations step aside)
   const m = $("main");
   const y = window.scrollY;
   // (0.18, Jim: Hear on a patch far down sent the list back to its top) the lists that scroll inside a card keep their place
@@ -3463,7 +3475,7 @@ function render() {
   else if (tab === "patterns") m.append(...patternsTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "backup") m.append(...backupTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "sounds" && sed && sed.slot === "U") m.append(...soundsTab().flat().filter((x) => x != null && x !== false));   // (2.0) editing: no library panel
-  else if (tab === "sounds") m.append(...libWrap({ h, T, st, render, v5on, cur: () => cur, slotLabel, info5, list5, wantNames, dropOn, dragSrc, pickTake5, dropSound5, cards: () => sndCards, kitNames: () => kitNm && kitNm.names }, soundsTab().flat().filter((x) => x != null && x !== false)));
+  else if (tab === "sounds") m.append(...libWrap({ h, T, st, render, v5on, cur: () => cur, slotLabel, info5, list5, kindOfPlace, wantNames, dropOn, dragSrc, pickTake5, dropSound5, cards: () => sndCards, kitNames: () => kitNm && kitNm.names }, soundsTab().flat().filter((x) => x != null && x !== false)));
   else if (tab === "users") m.append(...libraryTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "community") m.append(...communityTab().flat().filter((x) => x != null && x !== false));
   else m.append(helpTab());

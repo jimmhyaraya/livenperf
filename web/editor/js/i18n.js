@@ -858,3 +858,5 @@ Object.assign(STR.es, {
 });
 Object.assign(STR.en, { crumbSnd: "{song} · SOUND {n} OF {m}", crumbUser: "USER {u}", sndNameT: "Click to rename the sound.", saveTo: "Save to {u}", closeSnd: "Close" });
 Object.assign(STR.es, { crumbSnd: "{song} · SONIDO {n} DE {m}", crumbUser: "USER {u}", sndNameT: "Clic para renombrar el sonido.", saveTo: "Guardar en {u}", closeSnd: "Cerrar" });
+Object.assign(STR.en, { kbBtn: "KEYBOARD", tipKb: "Show or hide the piano keyboard to play the sounds.", kindAll: "ALL", tipKindChip: "Show only this type of sound (again: all).", lpPlace: "Place {n}" });
+Object.assign(STR.es, { kbBtn: "TECLADO", tipKb: "Mostrar u ocultar el teclado de piano para tocar los sonidos.", kindAll: "TODOS", tipKindChip: "Mostrar solo este tipo de sonido (otra vez: todos).", lpPlace: "Lugar {n}" });

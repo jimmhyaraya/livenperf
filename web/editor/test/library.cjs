@@ -39,7 +39,7 @@ function wav() {
   // a song's sound on SAMPLE playing USR2: Export takes the sample along
   await p.click('button[data-tab="set"]'); await p.waitForTimeout(500);
   await p.locator('#sounds button:has-text("Edit")').first().click(); await p.waitForTimeout(1500);
-  await p.locator(".sed label:has(> span:text-is(\"Engine\")) select").selectOption({ label: "SAMPLE" }); await p.waitForTimeout(1500);
+  await p.locator(".sed select[aria-label=\"Engine\"]").selectOption({ label: "SAMPLE" }); await p.waitForTimeout(1500);
   await p.locator(".sed label:has(> span:text-is(\"SET\")) select").selectOption({ label: "USR2" }); await p.waitForTimeout(800);
   const [dl] = await Promise.all([p.waitForEvent("download"), p.locator('#sounds tr.sel button:has-text("Export")').click()]);
   await dl.saveAs("/tmp/lnp-with-sample.lnpsound");

@@ -12,7 +12,7 @@ const assert = require("node:assert/strict");
   assert.equal(await p.locator(".uEd .sed").count(), 1, "editor open");
   console.log((await p.textContent(".uEd .sed h3")), "|", await p.textContent(".uEd .sed p.note"));
   await p.fill(".uEd .sed input[type=text]", "PAD JIM"); 
-  await p.locator(".uEd .sed button", { hasText: "+1" }).first().click(); await p.waitForTimeout(800);
+  await p.locator(".uEd .sed .trans .tbtn").nth(1).click(); await p.waitForTimeout(800);
   await p.screenshot({ path: "/tmp/smk/ued.png" });
   await p.locator(".uEd button", { hasText: "Save to U01" }).click(); await p.waitForTimeout(2500);
   console.log(dl); console.log(await p.textContent("#msg"));

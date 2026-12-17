@@ -63,7 +63,10 @@ export function attachKeyboard(sendFn) {
   return core.off;
 }
 
-export function playPanel({ h, T, send, channel, onOpen }) {
+const panels = new Set();                                 // (setters of the panels, for the exported setCollapsed)
+export function setCollapsed(b) { panels.forEach((f) => f(!!b)); }
+// opts.collapsed (optional): true/false adds a "KEYBOARD" toggle; true starts as a single-line bar. Absent: always open.
+export function playPanel({ h, T, send, channel, onOpen, collapsed }) {
   core.chFn = channel || (() => 0);
   let frame = null, ok = false, connected = null;
   const route = (m) => {                                  // (the editor's own bridge first, then the frame of this page)
@@ -95,15 +98,15 @@ export function playPanel({ h, T, send, channel, onOpen }) {
   const octLbl = h("span", { class: "poct" });
   const velIn = h("input", { type: "range", min: 1, max: 127, value: core.vel, "aria-label": T("playVel"), oninput: () => { core.vel = +velIn.value; velLbl.textContent = core.vel; } });
   const velLbl = h("span", { class: "pvel" }, core.vel);
-  const status = h("p", { class: "pstat" });
+  const helpTxt = h("span", {});
   const openBtn = h("button", { type: "button", onclick: () => { if (onOpen) onOpen(); else window.open(new URL("../emu/?editor=1", location.href).href, "livenperf-emu"); } }, T("playOpen"));
   const frameBtn = h("button", { type: "button", onclick: () => startFrame() }, T("playHere"));
   const fbox = h("div", { class: "pframe", hidden: true });
-  const hint = h("div", { class: "phint" }, status, openBtn, frameBtn);
+  const hint = h("div", { class: "phint" }, openBtn, frameBtn);
   function show() {
     const live = ok || connected === true || frameOn;
     hint.hidden = live && !(frame && !frameOn);
-    status.textContent = frame && !frameOn ? T("playFramePower") : T("playNoBridge");
+    helpTxt.textContent = T("playKeysHelp") + (hint.hidden ? "" : " · " + (frame && !frameOn ? T("playFramePower") : T("playNoBridge")));
     openBtn.hidden = !!frame && !frameOn; frameBtn.hidden = !!frame;
     fbox.hidden = !frame;
     frame && (frame.style.height = frameOn ? "0" : "");
@@ -130,18 +133,26 @@ export function playPanel({ h, T, send, channel, onOpen }) {
   const rel = (e) => { if (ptr.has(e.pointerId)) { noteOff(ptr.get(e.pointerId)); ptr.delete(e.pointerId); } };
   keys.addEventListener("pointerup", rel); keys.addEventListener("pointercancel", rel);
 
-  const el = h("section", { class: "card play" },
+  const hasToggle = collapsed != null;
+  const el = h("section", { class: "card play playbox" },
     h("div", { class: "prow" },
-      h("button", { type: "button", "aria-label": T("playOctDn"), onclick: () => setOctave(core.oct - 1) }, "-"),
-      octLbl,
-      h("button", { type: "button", "aria-label": T("playOctUp"), onclick: () => setOctave(core.oct + 1) }, "+"),
-      h("label", { class: "pv" }, T("playVel"), velIn, velLbl)),
-    keys, h("p", { class: "muted pkh" }, T("playKeysHelp")), hint, fbox);
+      hasToggle ? h("button", { type: "button", class: "pkb", "aria-expanded": "true", onclick: () => setCol(!el.classList.contains("collapsed")) }, "KEYBOARD") : null,
+      h("div", { class: "poctg" },
+        h("button", { type: "button", "aria-label": T("playOctDn"), onclick: () => setOctave(core.oct - 1) }, "-"),
+        octLbl,
+        h("button", { type: "button", "aria-label": T("playOctUp"), onclick: () => setOctave(core.oct + 1) }, "+")),
+      h("label", { class: "pv vc" }, h("span", { class: "vclab" }, T("playVel")), velIn, velLbl),
+      h("div", { class: "pact" }, hint)),
+    keys, h("p", { class: "muted pkh" }, helpTxt), fbox);
+  function setCol(b) { el.classList.toggle("collapsed", !!b); const t = el.querySelector(".pkb"); if (t) t.setAttribute("aria-expanded", b ? "false" : "true"); if (b) allOff(); }
+  el.setCollapsed = setCol;
+  panels.add(setCol);
+  if (collapsed) setCol(true);
   core.ui.add(sync);
   attachKeyboard(route);
   core.sendFn = route;
   sync(); show();
   el.setConnected = (b) => { connected = !!b; show(); };
-  el.detach = () => { core.ui.delete(sync); window.removeEventListener("message", onMsg); clearInterval(hello); if (core.off) core.off(); el.remove(); };
+  el.detach = () => { core.ui.delete(sync); panels.delete(setCol); window.removeEventListener("message", onMsg); clearInterval(hello); if (core.off) core.off(); el.remove(); };
   return el;
 }

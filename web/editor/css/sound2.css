@@ -96,6 +96,7 @@ button.star { font-size: 16px; }
 .sed .sedgrid > fieldset.pg .ctls { flex: 1 1 auto; align-content: start; }
 .sed fieldset.pg .ctls { gap: 4px; }
 .sed fieldset.pg .ctls > .pagecap { display: none; }
+.sed fieldset.pg .ctls > .pagecap.pc1 { display: block; }
 .sed .vc, .sed fieldset.pg .ctls > label.f { min-height: 64px; padding: 4px 10px; gap: 2px; border-radius: 8px; }
 .vc-sel { position: relative; cursor: pointer; }
 .vc-sel select.vcsel { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; padding: 0; border: 0; }
@@ -135,3 +136,166 @@ button.star { font-size: 16px; }
 
 /* graphs.js canvases (the engine's own pictures) */
 canvas.grc { display: block; width: 100%; height: 132px; background: #0a0806; border-radius: 6px; }
+
+/* ===== 2.0 iteration 3 (UX feedback) ===== */
+/* (1) pictures: full width of their well, no inner frame */
+.sed fieldset.pg.vzp .viz, .sed fieldset.pg .viz { width: auto; align-self: stretch; margin: 0 -8px; background: #0a0806; border-radius: 0; border: 0; overflow: hidden; }
+.sed .viz svg.vz, .sed .viz svg.vz.wide, .sed .viz svg.vz.alg, .sed .viz canvas.grc { width: 100%; max-width: none; margin: 0; display: block; }
+.sed .viz canvas.grc, canvas.grc { width: 100%; border-radius: 0; background: #0a0806; }
+svg.vz .vbg { rx: 0; ry: 0; stroke: none; }
+.sed .viz.arpv { margin: 0 -8px; }
+
+/* (4) top bar: one row on wide screens, LNP 16 uppercase everywhere */
+.top, .top *, .headHelp + * { text-transform: uppercase; }
+.top, .top button, .top .btn, .top select, .top option, .top .pill, .top .brand, .top .brand b, .top .ver, .top label { font-family: LNP, ui-monospace, monospace; font-size: 16px; line-height: 1.2; letter-spacing: 0; font-weight: 400; }
+.top { gap: 8px 12px; padding: 8px 12px; }
+.top .conn, .top .acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.top .brand { flex: 0 0 auto; white-space: nowrap; }
+.top button, .top .btn, .top select { padding: 4px 8px; white-space: nowrap; }
+.top .pill { padding: 4px 10px; white-space: nowrap; }
+.top .brand .ver { display: none; }
+@media (min-width: 1000px) { .top { flex-wrap: nowrap; } .top .conn, .top .acts { flex-wrap: nowrap; } .top .acts { margin-left: auto; } }
+@media (min-width: 1700px) { .top .brand .ver { display: inline; } }
+.headHelp { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; text-transform: none; }
+
+/* (6) keyboard: one compact panel (editor and Sounds tab) */
+.playbox.card { padding: 8px 12px; margin: 0 0 8px; background: #14110d; }
+.playbox .prow { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 8px; margin: 0 0 6px; }
+.playbox .poctg { display: flex; align-items: center; gap: 4px; }
+.playbox .poctg button { min-width: 36px; padding: 4px 8px; }
+.playbox .pv.vc { flex-direction: row; align-items: center; gap: 8px; min-height: 0; padding: 4px 12px; margin: 0; cursor: default; }
+.playbox .pv.vc input { width: 120px; }
+.playbox .pvel { font-family: LNP, ui-monospace, monospace; font-size: 16px; min-width: 3ch; text-align: right; color: #ffe2b0; }
+.playbox .pact { margin-left: auto; display: flex; align-items: center; }
+.playbox .phint { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.playbox .phint[hidden] { display: none; }
+.playbox .pkeys { height: 48px; }
+.playbox .pkh { margin: 6px 0 0; color: #8a6a3a; }
+.playbox .pstat { display: none; }
+.playbox .pkb { margin-right: 4px; }
+.playbox.collapsed { padding: 6px 12px; }
+.playbox.collapsed .prow { margin: 0; }
+.playbox.collapsed .poctg, .playbox.collapsed .pv, .playbox.collapsed .pact, .playbox.collapsed .pkeys, .playbox.collapsed .pkh, .playbox.collapsed .pframe { display: none; }
+@media (max-width: 700px) { .playbox .prow { flex-wrap: wrap; } .playbox .pact { margin-left: 0; width: 100%; } .playbox .phint { justify-content: flex-start; } .playbox .pv.vc { flex: 1 1 auto; } .playbox .pv.vc input { flex: 1; width: auto; } }
+
+/* (7) mobile: two columns of cells, pictures full width */
+@media (max-width: 700px) {
+  .sed fieldset.pg .ctls, .sed .sedstrip fieldset.pg .ctls, .sed .sedstrip > fieldset:nth-child(2) .ctls, .sed .sedstrip > fieldset:nth-child(4) .ctls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sed .viz, .sed .viz svg.vz, .sed .viz canvas.grc { width: 100%; }
+}
+
+/* (8-10) Sounds tab: LNP 16 everywhere but help paragraphs */
+.libwrap, .libwrap table, .libwrap th, .libwrap td, .libwrap td b, .libwrap button, .libwrap select, .libwrap input, .libwrap .lpbtn, .libpanel, .libpanel li, .libpanel li .tag, .libpanel select, .libpanel .lpdrums, .libpanel .lpdrums b, .libpanel .lpdrums span, .libwrap .kindc, .libwrap .pill { font-family: LNP, ui-monospace, monospace; font-size: 16px; letter-spacing: 0; line-height: 1.2; }
+.libwrap p, .libwrap .note:not(td), .libpanel p.note { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; text-transform: none; }
+.libwrap td.note { font-family: LNP, ui-monospace, monospace; font-size: 16px; text-transform: none; }
+.libwrap { grid-template-columns: minmax(0, 1fr) 320px; }
+/* list view: no wrapping of names / engine, more width for the name */
+table.snd:not(.cards) td, table.snd:not(.cards) th { white-space: nowrap; }
+table.snd:not(.cards) td:nth-child(2), table.snd:not(.cards) th:nth-child(2) { min-width: 16ch; }
+table.snd:not(.cards) td.uused { white-space: normal; min-width: 14ch; }
+table.snd:not(.cards) td.r { white-space: normal; }
+table.snd:not(.cards) td.r button { margin: 1px 0; }
+.sbl thead th { vertical-align: bottom; }
+/* category colours */
+tr.k-BASS, button[data-kind=BASS], .kchips button.k-BASS { --kc: #E0664A; } tr.k-KEYS, button[data-kind=KEYS], .kchips button.k-KEYS { --kc: #E3CF5C; } tr.k-ORGN, button[data-kind=ORGN], .kchips button.k-ORGN { --kc: #D05470; } tr.k-PAD, button[data-kind=PAD], .kchips button.k-PAD { --kc: #6E9BE0; }
+tr.k-LEAD, button[data-kind=LEAD], .kchips button.k-LEAD { --kc: #6CBE8C; } tr.k-PLCK, button[data-kind=PLCK], .kchips button.k-PLCK { --kc: #6FC2C9; } tr.k-STAB, button[data-kind=STAB], .kchips button.k-STAB { --kc: #B77FC4; } tr.k-FX, button[data-kind=FX], .kchips button.k-FX { --kc: #D8D0C4; }
+/* category chips */
+.kchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.kchips button { border-radius: 999px; padding: 4px 12px; background: transparent; color: var(--kc, #ffe2b0); border: 1px solid var(--kc, #33291d); }
+.kchips button.on { background: var(--kc, #ffb54a); color: #14110d; }
+/* cards view */
+table.snd.cards tbody { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+table.snd.cards tr { background: #14110d; border: 1px solid #2a2218; border-left: 4px solid var(--kc, #33291d); border-radius: 10px; padding: 8px 10px; }
+table.snd.cards tr.hearing { border-color: #ffb54a; border-left-color: var(--kc, #ffb54a); }
+table.snd.cards td:nth-child(2) { font: 16px/1.2 LNP, ui-monospace, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table.snd.cards td:nth-child(2) b { font-weight: 400; color: #ffe2b0; }
+table.snd.cards td.r { display: flex; flex-wrap: wrap; gap: 4px; }
+table.snd.cards td.r > button:first-child { background: var(--kc, #ffb54a); color: #14110d; border-color: var(--kc, #ffb54a); }
+/* song panel */
+.libpanel h3, .libpanel .lpname { font-family: LNPBig, LNP, monospace; font-size: 32px; line-height: 1.1; color: #ffe2b0; margin: 0 0 8px; }
+.libpanel li { padding: 6px 8px; }
+.libpanel li .nm { white-space: nowrap; }
+.libpanel li.free { border: 1px dashed #4a3e32; background: transparent; opacity: .7; }
+.libpanel li .tag { opacity: .7; font-size: 16px; }
+.libpanel .lpdrums { border: 1px solid #E0664A; background: #14110d; border-radius: 8px; color: #E0664A; margin-top: 8px; }
+.libpanel .lpdrums span { color: #ffe2b0; }
+.libwrap button, .libwrap th, .libwrap select, .libwrap .pill, .libwrap td b, .libwrap .kindc, .libpanel li, .libpanel select, .libpanel .lpdrums, .libpanel h3, .libpanel .lpname { text-transform: uppercase; }
+table.snd:not(.cards) td.r { white-space: nowrap; }
+.libwrap { grid-template-columns: minmax(0, 1fr) 280px; }
+
+/* ===== 2.0 iteration 4: header chips, page captions, compact top bar, Sounds tab filters ===== */
+.sedhead .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.sedid { flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.sedhead .chips select.chipsel, .chips select.chipsel { font: 16px/1.1 LNP, ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0; height: 28px; padding: 0 22px 0 12px; border-radius: 999px; border: 1px solid #ffb54a; background-color: #0a0806; color: #ffb54a; color-scheme: dark; max-width: 190px; cursor: pointer; }
+.chips select.chipsel.pre { border-color: #33291d; color: #ffe2b0; }
+.chips select.chipsel.on { border-color: #6FC2C9; color: #6FC2C9; }
+.chips select.chipsel:focus-visible { outline: 2px solid #ffb54a; outline-offset: 2px; }
+.sedhead .chip.trans { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; height: 28px; border-color: #33291d; color: #ffe2b0; }
+.chip.trans .tbtn { min-width: 20px; height: 20px; padding: 0; line-height: 18px; border-radius: 999px; background: transparent; border: 1px solid #33291d; color: #ffb54a; cursor: pointer; text-align: center; }
+.chip.trans .tbtn:hover { border-color: #ffb54a; }
+.chip.trans output.tval { font: 16px/1 LNP, ui-monospace, monospace; min-width: 4ch; text-align: center; color: #ffe2b0; }
+.sedhead .chip.cat { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; }
+.sedhead input.sedname { flex: 0 1 auto; }
+.sed fieldset.pg .ctls > .pagecap.pc1 { margin: 0; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+.sed .sedstrip fieldset.pg .ctls > .pagecap.pc1 { display: none; }
+body.editing .headHelp { display: none; }
+body.editing .top { padding: 4px 12px; gap: 4px 8px; flex-wrap: nowrap; }
+body.editing .top .conn, body.editing .top .acts { flex-wrap: nowrap; }
+body.editing .top .acts { margin-left: auto; }
+body.editing .top button, body.editing .top select, body.editing .top .pill { padding: 2px 8px; }
+body.editing .tabs { margin: 0; }
+body.editing .tabs button { padding: 8px 12px; }
+body.editing .sedview { padding-top: 8px; padding-bottom: 8px; }
+body.editing .sed { margin-top: 0; padding-top: 0; }
+body.editing .sedid .crumb { margin: 0; }
+body.editing .sed .sedgrid, body.editing .sed .sedstrip { gap: 6px; margin-bottom: 6px; }
+body.editing .sed fieldset.pg.vzp .viz, body.editing .sed fieldset.pg .viz { flex: 1 1 100px; min-height: 100px; }
+body.editing .sed .vc, body.editing .sed fieldset.pg .ctls > label.f { min-height: 56px; padding: 4px 10px; gap: 2px; }
+body.editing .sed .vcval, body.editing .sed fieldset.pg .ctls > label.f select { line-height: 1; }
+@media (max-width: 999px) { body.editing .top { flex-wrap: wrap; } body.editing .top .conn, body.editing .top .acts { flex-wrap: wrap; } }
+@media (max-width: 700px) { .sedhead .chips select.chipsel { max-width: 100%; } .sed fieldset.pg .ctls > .pagecap.pc1 { white-space: normal; } }
+
+/* Sounds tab: type chips */
+.kindchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; align-items: center; }
+.kindchips > button.kchip { font: 16px/1 LNP, ui-monospace, monospace; text-transform: uppercase; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--kc, #ffb54a); background: transparent; color: var(--kc, #ffb54a); cursor: pointer; }
+.kindchips > button.kchip.k-all { --kc: #ffb54a; }
+.kindchips > button.kchip.on { background: var(--kc, #ffb54a); color: #14110d; }
+.kindchips > button.kchip:hover:not(.on) { background: #14110d; }
+.sbbar { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; margin: 0 0 8px; }
+.sbbar > * { margin: 0; }
+.sbbar select { font: 16px/1.1 LNP, ui-monospace, monospace; text-transform: uppercase; height: 28px; padding: 0 8px; max-width: 14ch; }
+.sbbar input[type=text], .sbbar input[type=search] { font: 16px/1.1 LNP, ui-monospace, monospace; height: 28px; padding: 0 10px; flex: 1 1 160px; min-width: 120px; max-width: 280px; }
+.sbbar button { padding: 2px 8px; }
+.kbfold { margin: 0 0 8px; }
+.kbfold > button.kbtn { display: block; width: 100%; text-align: left; font: 16px/1.2 LNP, ui-monospace, monospace; text-transform: uppercase; padding: 4px 12px; background: #14110d; border: 1px solid #2a2218; border-radius: 8px; color: #c9974a; cursor: pointer; }
+.kbfold.open > button.kbtn { color: #ffb54a; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.kbfold.open .playbox.card { margin: 0; border-top: 0; border-radius: 0 0 8px 8px; }
+.libpanel .lpname { font: 32px/1.1 LNPBig, LNP, monospace; margin: 0 0 8px; overflow-wrap: anywhere; }
+.libpanel li { border-left-width: 4px; }
+.libpanel li.free { border-left-width: 1px; border-style: dashed; }
+/* the list view never wraps names or engines */
+table.snd:not(.cards) td:nth-child(2), table.snd:not(.cards) td:nth-child(4), table.snd:not(.cards) td:nth-child(5) { white-space: nowrap; }
+table.snd:not(.cards) td:nth-child(2) b { white-space: nowrap; }
+/* iteration 4b: caption on the legend line (no extra row), tighter */
+.sed fieldset.pg { position: relative; }
+.sed fieldset.pg .ctls > .pagecap.pc1 { position: absolute; top: -9px; right: 12px; margin: 0; padding: 0 6px; background: var(--panel, #14110d); max-width: calc(100% - 140px); font-size: 16px; line-height: 16px; z-index: 1; }
+body.editing .sed fieldset.pg.vzp .viz, body.editing .sed fieldset.pg .viz { flex: 1 1 92px; min-height: 92px; }
+body.editing .sed fieldset.pg { gap: 6px; }
+body.editing .sed .sedhead { margin-bottom: 6px; }
+.sbbar select { max-width: none; }
+@media (max-width: 700px) { .sed fieldset.pg .ctls > .pagecap.pc1 { position: static; max-width: none; padding: 0; background: none; grid-column: 1 / -1; white-space: nowrap; } }
+/* iteration 4c */
+table.snd:not(.cards) td.r, table.snd:not(.cards) td.r * { white-space: normal; }
+table.snd:not(.cards) td.r { min-width: 0; }
+table.snd:not(.cards) td.r button { white-space: nowrap; }
+table.snd:not(.cards) td.uused { max-width: 22ch; min-width: 0; }
+table.snd:not(.cards) td:nth-child(2) { min-width: 12ch; }
+table.snd:not(.cards) { width: 100%; table-layout: auto; }
+body.editing .sed fieldset.pg.vzp .viz, body.editing .sed fieldset.pg .viz { flex: 1 1 80px; min-height: 80px; }
+body.editing .sed .vc, body.editing .sed fieldset.pg .ctls > label.f { min-height: 52px; }
+body.editing main, body.editing .wrap { padding-bottom: 8px; }
+
+/* canvases fit their well (the well is the size; the picture is drawn at it) */
+body.editing .sed fieldset.pg.vzp .viz, body.editing .sed fieldset.pg .viz { flex: 0 0 104px; height: 104px; min-height: 104px; position: relative; }
+body.editing .sed .viz canvas.grc { position: absolute; inset: 0; width: 100%; height: 100%; }
+body.editing .sed fieldset.pg.sc-env .viz { flex-basis: 140px; height: 140px; min-height: 140px; }
