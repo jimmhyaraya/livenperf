@@ -318,3 +318,22 @@ td.uused .dim { opacity: .55; } td.uused { max-width: 28em; }
 .sbcomchk { display: inline-flex; align-items: center; gap: .3em; white-space: nowrap; }
 .o.fac { color: #ffb64a; border-color: #ffb64a80; }
 #cmPacks select { max-width: 100%; min-width: 0; }
+
+/* P1 redesign: sound editor in two columns on wide screens; the sound lists as cards with a colour by kind and stars */
+.sed .sedgrid { display: grid; grid-template-columns: 1fr; gap: 0 14px; }
+@media (min-width: 1000px) { .sed .sedgrid { grid-template-columns: 1fr 1fr; } .sed .sedgrid > fieldset.pg.arp, .sed .sedgrid > fieldset.pg.pat, .sed .sedgrid > fieldset.pg.vzp:only-child { grid-column: 1 / -1; } }
+.sed .sedgrid > fieldset.pg { min-width: 0; align-self: start; }
+tr[class*="k-"] { --kc: #6b7280; }
+tr.k-BASS { --kc: #e5484d; } tr.k-KEYS { --kc: #3e63dd; } tr.k-ORGN { --kc: #f76b15; } tr.k-PAD { --kc: #8e4ec6; }
+tr.k-LEAD { --kc: #ffb000; } tr.k-PLCK { --kc: #30a46c; } tr.k-STAB { --kc: #12a594; } tr.k-FX { --kc: #ad7f58; }
+table.snd tr[class*="k-"] td.kindc { color: var(--kc); font-weight: 600; }
+button.star { background: none; border: 0; padding: 0 6px 0 0; font-size: 16px; line-height: 1; cursor: pointer; color: var(--label); }
+button.star.on { color: var(--amber); }
+table.snd.cards thead { display: none; }
+table.snd.cards tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+table.snd.cards tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; border: 1px solid var(--line); border-left: 5px solid var(--kc, var(--line)); border-radius: 8px; padding: 8px 10px; }
+table.snd.cards tr.hearing { border-color: var(--amber); }
+table.snd.cards td { border: 0; padding: 1px 0; }
+table.snd.cards td:nth-child(2) { flex: 1 1 100%; font-size: 15px; }
+table.snd.cards td.c { order: 5; }
+table.snd.cards td.r { flex: 1 1 100%; text-align: left; white-space: normal; }
