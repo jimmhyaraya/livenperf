@@ -1,0 +1,9 @@
+# QA 2.0 DATOS: fallas conocidas (run_datos.sh no falla por ellas). Un ID por línea, al inicio; el resto es comentario.
+# Todas medidas el 17-dic-2026 sobre origin/livenperf 108f41a y también sobre v1.4.4 (vienen de 1.4.x, no de 2.0).
+DR_HISTORY_STAGE        canción SIN batería: el carril DR queda con kit, nivel, pan, REV, DLY de la canción anterior
+DR_HISTORY_STAGE_PLAY   (lo mismo con CUE al STOP)
+DR_HISTORY_SHOW         (lo mismo en SHOW con lnp_go)
+DR_HISTORY_SHOW_PC      (lo mismo en SHOW con Program Change)
+DR_NONE_LEFTOVER        canción SIN batería después de una con batería sin groove y pasos dibujados: suenan esos pasos
+DR_MUTE_SAVED           batería silenciada (P_MUTE de DR) y SAVE: vuelve sonando; el mute por canción es "drums on" de la PARTE 1
+DR_STEPS_SAVED          pasos dibujados en el GRID de batería y SAVE: se pierden; la canción guarda el número de groove, no los pasos
