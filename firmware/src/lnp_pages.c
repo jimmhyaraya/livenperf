@@ -1204,7 +1204,9 @@ UI_SMALL static void lnp_cols_scn(uint32_t g)
         fmt_int(lb + 5, (int32_t)lnp_scn_sel + 1);
         if (!nmd)
             fmt_int(val, (int32_t)lnp_scn_sel + 1);
-        if (!lnp_parts_on)                           /* (0.7: the parts hidden, the song's: no part to pick) */
+        if (!lnp_parts_on && g == GR_LSCNL)
+            ;                                        /* (QA QF-62: LAYER's column 0 its SOUND, drawn once, below) */
+        else if (!lnp_parts_on)                      /* (0.7: the parts hidden, the song's: no part to pick) */
             draw_column(0, "", "", "", C_DIM, -1, ICON_AUTO);
         else
             draw_column(0, nmd ? lb : "PART", !on ? "--" : ex ? val : "NEW", "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
