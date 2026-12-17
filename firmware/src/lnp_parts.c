@@ -1377,6 +1377,9 @@ static void lnp_snd_label(char *b, uint32_t k, uint32_t n);
 static const char *const LNP_ATUN_SND[LNP_SNDS] = {"TINE EP", "STAGE EP",   /* (1.1: no sample in the template) */ "SOUL ORGAN", "WARM PAD", "SUB BASS",
     "SYNC LEAD", "BRASS SECT", "PD STRING", "MINI BASS", "ACID SAW", "CHOIR AAH", "80S POLY", "BIG STRING", "NYLON GTR",
     "8BIT ARP", 0};                                      /* (2.0: 15 in a row, place 16 free; the drums the song's own) */
+#define LNP_ATUN_GRV 1u                                  /* (2.0, Jim 2026-12-17) the factory song's groove: ROCK */
+#define LNP_ATUN_KIT 0                                   /* ... and its kit: ACOUSTIC (drums.c DRUM_KIT_NAMES) */
+_Static_assert(LNP_ATUN_GRV <= LNP_NGROOVE, "ROCK: a factory groove");
 UI_SMALL static void lnp_atun(void)
 {
     lnp_song_t *s = lnp_wget(0);
@@ -1399,6 +1402,9 @@ UI_SMALL static void lnp_atun(void)
         s->snd[i].p[P_LEVEL] = LNP_LV5_OWN, s->snd[i].p[P_PAN] = LNP_PAN_OWN;
     }
     lnp_snd_from(&s->snd[LNP_PL_DRUM], TRK_DRUM);        /* (the factory kit) */
+    lnp_sp_set(&s->snd[LNP_PL_DRUM], P_E0, LNP_ATUN_KIT);   /* (2.0, Jim: a kit loaded, ACOUSTIC: no ROCK kit, the one
+                                                          * for rock; whatever the drum track held at power-on) */
+    lnp_sp_set(&s->snd[LNP_PL_DRUM], P_MUTE, 0);
     s->used = LNP_USED, s->ver = LNP_VER5, s->np = P_COUNT;
     s->root = 0, s->scale = 1, s->sig = 0;               /* C MAJ, 4/4 */
     s->bpm = 100;
@@ -1406,9 +1412,10 @@ UI_SMALL static void lnp_atun(void)
     if (lnp_wput(0))
         return;
     lnp_set.n = 1, lnp_set.slot[0] = 0;
-    lnp_scn_default(lnp_scn);                            /* PART A: TINE EP, WARM PAD, SUB BASS, the drums on, POP */
+    lnp_scn_default(lnp_scn);                            /* PART A: TINE EP, WARM PAD, SUB BASS, the drums on, ROCK */
     lnp_scn[0].snd[1] = 3, lnp_scn[0].snd[2] = 4;
-    lnp_scn[0].drum = (uint8_t)(1u | 3u << 1);           /* (1.4.5, Jim: PLAY plays the drums) the groove POP */
+    lnp_scn[0].drum = (uint8_t)(1u | LNP_ATUN_GRV << 1);   /* (1.4.5, Jim: PLAY plays the drums; 2.0, Jim 2026-12-17:
+                                                          * the groove ROCK, it was POP) */
     memcpy(lnp_scn[0].name, "PART A", 6);
     lnp_set.rsv[2] |= LNP_R2_ALLS;                       /* (1.2.3, Jim) STAGE says the way to every sound till it is taken */
     lnp_cur = 0;
