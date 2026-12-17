@@ -482,11 +482,34 @@ static int sound_nn(uint32_t *n, uint32_t *N)              /* the last "SOUND n/
     }
     return 0;
 }
-static int name_drawn(const char *nm)                      /* a sound's name drawn (its first 4 letters: fitted) */
+/* a sound's name drawn: its first 4 letters, spaces left out on both sides. (lnp_view_sounds' nm is fitted to 8
+ * letters, lnp_fitn squeezing its spaces: "PD STRING" -> "PDSTRING"; STAGE draws 12: "PD STRING". 44b6ac3..51d61cb's
+ * C_LIST4 / C_SNDNAME "failures" were this test comparing "PDST" with "PD STRING", not the firmware) */
+static void nosp(const char *s, char *o, size_t n)
 {
-    char b[8];
-    snprintf(b, sizeof b, "%.4s", nm);
-    return b[0] && tx_has(b);
+    size_t j = 0;
+    for (; *s && j + 1u < n; s++)
+        if (*s != ' ')
+            o[j++] = *s;
+    o[j] = 0;
+}
+static int tx_has_nosp(const char *sub)
+{
+    uint32_t i;
+    char b[64];
+    for (i = 0; i < ntx; i++) {
+        nosp(qtx[i].s, b, sizeof b);
+        if (strstr(b, sub))
+            return 1;
+    }
+    return 0;
+}
+static int name_drawn(const char *nm)
+{
+    char a[20], b[8];
+    nosp(nm, a, sizeof a);
+    snprintf(b, sizeof b, "%.4s", a);
+    return b[0] && tx_has_nosp(b);
 }
 static void screen_check(void)
 {
@@ -618,8 +641,11 @@ static void strip_check(const char *what)
         frames(1);
     QA_VSOUNDS(&v);
     redraw();
-    for (i = 0; i < ntx; i++)                              /* the strip: DRUM(S) drawn, not in the hint line ("SEQ: ...") */
-        if (strstr(qtx[i].s, "DRUM") && !strstr(qtx[i].s, ":"))
+    for (i = 0; i < ntx; i++)                              /* the strip: DRUM(S) drawn, not in the hint line ("SEQ: ...");
+                                                         * muted, its box reads MUTED (the design, core1-st_show.png:
+                                                         * lnp_stage.c lnp_stage_drums; 44b6ac3..51d61cb's "no strip
+                                                         * (muted)" was this test wanting DRUMS there too) */
+        if ((strstr(qtx[i].s, "DRUM") && !strstr(qtx[i].s, ":")) || (QA_DRUM_MUTED() && !strcmp(qtx[i].s, "MUTED")))
             strip = 1;
     snprintf(gk, sizeof gk, "%.7s|%.9s", v.groove, v.kitnm);
     sg_(sg, sizeof sg, "strip");
@@ -858,6 +884,258 @@ static void c_edit_btns(void)
             in_press(B_HOME), settle();
     }
 }
+/* --- MIX: the song level's last page (SAVE twice from STAGE, SELECT to its end: lnp_sv_screen "TRACKS"). 2.0 (UX,
+ * core1-mix1/2.png, lnp_play.c lnp_on_tracks_draw / lnp_mix_knob): a row per sound in list order, then DRUMS; K1 the
+ * row (a sound: chosen, as SELECT on STAGE; DRUMS: the keys keep the sound), K2 LEVEL, K3 SWING, K4 PAN (DRUMS:
+ * the drums' level G_DRLVL and pan); no MUTE per sound; a sound loaded with its own level / pan: 104 / C --- */
+static void open_trk(void)                                 /* TRACKS opened directly (tests/lnp_song_test.c open_page) */
+{
+    uint32_t i;
+    lnp_stage = 0;
+    for (i = 0; i < NPAGES; i++)
+        if (PAGES[i].graph == GR_TRK) {
+            open_family(PAGES[i].fam);
+            ui.page = (uint8_t)i;
+            ui.fam_last[PAGES[i].fam] = (uint8_t)i;
+            page_entered();
+            ui.force = 1;
+        }
+    settle();
+}
+/* the user's way: SAVE twice (SETLIST, SONG), SELECT +1 to the song level's end. Not there (51d61cb: SELECT stops on
+ * PART LINK 4/4, MIX says 5/5): C_MIXGO, then MIX opened directly so its own checks still run */
+static int go_mix(void)
+{
+    uint32_t i;
+    char k[112];
+    for (i = 0; i < 2u; i++)
+        in_press(B_SAVE), settle();
+    for (i = 0; i < 8u && strcmp(lnp_sv_screen(), "TRACKS"); i++)
+        in_enc(EN_SELECT, 1), settle();
+    if (!strcmp(lnp_sv_screen(), "TRACKS"))
+        return 1;
+    skey(k, sizeof k);
+    viol("C_MIXGO", "MIX reach", "STAGE, SAVE x2, SELECT +1 x8: stops on %s, never MIX (TRACKS, \"the song level's last "
+         "page\")", k);
+    open_trk();
+    return !strcmp(lnp_sv_screen(), "TRACKS");
+}
+static int mix_on_dr(void) { return lnp_mix_on_dr(); }    /* (MIX's own cursor: on DRUMS) */
+static void mix_rows_check(const char *what)
+{
+    uint32_t N = QA_N(), cur, first, i, tot = N + 1u;
+    qa_vs_t v;
+    char sg[60];
+    QA_VSOUNDS(&v);
+    redraw();
+    cur = mix_on_dr() ? N : pos_now() - 1u;
+    first = tot > 6u ? (uint32_t)(cur < 2u ? 0u : cur - 2u > tot - 6u ? tot - 6u : cur - 2u) : 0u;
+    for (i = first; i < first + 6u && i < tot; i++) {
+        snprintf(sg, sizeof sg, "MIX rows");
+        if (i < N && !name_drawn(v.s[i].nm))
+            viol("C_MIXROWS", sg, "MIX %s: row %u \"%s\" (place %u, rows %u..%u of %u + DRUMS) not drawn", what, i + 1u,
+                 v.s[i].nm, v.s[i].place, first + 1u, first + 6u, N);
+        if (i == N && !tx_has("DRUMS"))
+            viol("C_MIXROWS", sg, "MIX %s: the DRUMS row (row %u of %u) not drawn", what, i + 1u, tot);
+    }
+    if (!QA_DRUM_MUTED() && tx_has("MUTE"))                /* (no MUTE per sound: MUTED only beside DRUMS, muted) */
+        viol("C_MIXMUTE", "MIX MUTE drawn", "MIX %s: drums not muted, a MUTE text drawn", what);
+}
+static void c_mix(void)
+{
+    uint32_t N = QA_N(), i, t, last;
+    int16_t l0, p0, s0, d0, dp0, mu[NPART];
+    char sg[60];
+    tx_on = 1;
+    choose_first();
+    if (!go_mix()) {
+        viol("C_MIXGO", "MIX", "SAVE x2 + SELECT x16 from STAGE: no TRACKS / MIX page (%s)", lnp_sv_screen());
+        return;
+    }
+    mix_rows_check("first sound");
+    if (pos_now() != 1u || mix_on_dr())
+        viol("C_MIXK1", "MIX K1 start", "MIX opened: chosen position %u (want 1), on DRUMS %d", pos_now(), mix_on_dr());
+    /* K2 / K3 / K4 on a sound: its player's LEVEL / the song's SWING / its player's PAN */
+    t = song.sel;
+    l0 = trk[t].p[P_LEVEL], p0 = trk[t].p[P_PAN], s0 = song.g[G_SWING], d0 = song.g[G_DRLVL], dp0 = TDRUM->p[P_PAN];
+    for (i = 0; i < NPART; i++)
+        mu[i] = trk[i].p[P_MUTE];
+    in_enc(EN_K2, -5), settle();
+    in_enc(EN_K3, 5), settle();
+    in_enc(EN_K4, 5), settle();
+    if (trk[t].p[P_LEVEL] >= l0 || song.g[G_DRLVL] != d0)
+        viol("C_MIXK2", "MIX K2 sound", "MIX sound 1 (player %u): K2 -5: level %d -> %d, drums %d -> %d", t, l0,
+             trk[t].p[P_LEVEL], d0, song.g[G_DRLVL]);
+    if (song.g[G_SWING] <= s0)
+        viol("C_MIXK3", "MIX K3 sound", "MIX sound 1: K3 +5: swing %d -> %d", s0, song.g[G_SWING]);
+    if (trk[t].p[P_PAN] <= p0 || TDRUM->p[P_PAN] != dp0)
+        viol("C_MIXK4", "MIX K4 sound", "MIX sound 1 (player %u): K4 +5: pan %d -> %d, drums' %d -> %d", t, p0,
+             trk[t].p[P_PAN], dp0, TDRUM->p[P_PAN]);
+    for (i = 0; i < NPART; i++)                            /* no mute per sound: no knob mutes / unmutes a player */
+        if (trk[i].p[P_MUTE] != mu[i])
+            viol("C_MIXMUTE", "MIX knobs mute", "MIX: K2..K4 on sound 1: player %u mute %d -> %d", i, mu[i],
+                 trk[i].p[P_MUTE]);
+    redraw();
+    if (lnp_mix_val(QA_CHOSEN(), &(int32_t){0}) != ((uint32_t)trk[t].p[P_LEVEL] & 127u))
+        viol("C_MIXK2", "MIX K2 shown", "MIX: the row's level %u, the player's %d", lnp_mix_val(QA_CHOSEN(), &(int32_t){0}),
+             trk[t].p[P_LEVEL]);
+    /* K1: every sound in list order, chosen (the keys'), then DRUMS, then stays */
+    last = pos_now();
+    for (i = 0; i < N + 1u; i++) {
+        uint32_t c0 = QA_CHOSEN();
+        in_enc(EN_K1, 1), settle();
+        if (strcmp(lnp_sv_screen(), "TRACKS")) {
+            viol("C_MIXK1", "MIX K1 page", "MIX: K1 +1 left the page (%s)", lnp_sv_screen());
+            return;
+        }
+        if (last < N && !mix_on_dr() && pos_now() != last + 1u)
+            viol("C_MIXK1", "MIX K1 +1", "MIX: K1 +1 from row %u: chosen %u (N %u)", last, pos_now(), N);
+        if (last < N && !mix_on_dr() && song.sel != QA_PLACE_TRK(QA_CHOSEN()))
+            viol("C_MIXK1", "MIX K1 keys", "MIX: K1 to row %u: song.sel %u, its player %u", pos_now(), song.sel,
+                 QA_PLACE_TRK(QA_CHOSEN()));
+        if (last == N && !mix_on_dr())
+            viol("C_MIXK1", "MIX K1 DRUMS", "MIX: K1 +1 from the last sound (%u): not on DRUMS (chosen %u)", N, pos_now());
+        if (last > N && (!mix_on_dr() || QA_CHOSEN() != c0))
+            viol("C_MIXK1", "MIX K1 end", "MIX: K1 +1 on DRUMS: moved (on DRUMS %d, place %u -> %u)", mix_on_dr(), c0,
+                 QA_CHOSEN());
+        if (mix_on_dr() && QA_CHOSEN() != c0)
+            viol("C_MIXK1", "MIX K1 DRUMS keys", "MIX: K1 onto DRUMS changed the sound (place %u -> %u)", c0, QA_CHOSEN());
+        if (i == N / 2u || mix_on_dr())
+            mix_rows_check(mix_on_dr() ? "DRUMS" : "middle");
+        last = mix_on_dr() ? N + 1u : pos_now();
+    }
+    if (!mix_on_dr())
+        return;
+    /* on DRUMS: K2 / K4 the drums' level and pan, the chosen sound's player untouched; K3 the swing */
+    t = song.sel;
+    l0 = trk[t].p[P_LEVEL], p0 = trk[t].p[P_PAN], s0 = song.g[G_SWING], d0 = song.g[G_DRLVL], dp0 = TDRUM->p[P_PAN];
+    in_enc(EN_K2, -5), settle();
+    in_enc(EN_K3, -5), settle();
+    in_enc(EN_K4, 5), settle();
+    snprintf(sg, sizeof sg, "MIX K2 DRUMS");
+    if (song.g[G_DRLVL] >= d0 || trk[t].p[P_LEVEL] != l0)
+        viol("C_MIXK2", sg, "MIX DRUMS: K2 -5: drums level %d -> %d, the sound's player %u %d -> %d", d0,
+             song.g[G_DRLVL], t, l0, trk[t].p[P_LEVEL]);
+    if (song.g[G_SWING] >= s0 && s0 > 0)
+        viol("C_MIXK3", "MIX K3 DRUMS", "MIX DRUMS: K3 -5: swing %d -> %d", s0, song.g[G_SWING]);
+    if (TDRUM->p[P_PAN] <= dp0 || trk[t].p[P_PAN] != p0)
+        viol("C_MIXK4", "MIX K4 DRUMS", "MIX DRUMS: K4 +5: drums' pan %d -> %d, the sound's player %u %d -> %d", dp0,
+             TDRUM->p[P_PAN], t, p0, trk[t].p[P_PAN]);
+    if (TDRUM->p[P_MUTE] != (QA_DRUM_MUTED() != 0))
+        viol("C_MIXMUTE", "MIX knobs drums mute", "MIX DRUMS: K2..K4 changed the drums' mute");
+    in_enc(EN_K1, -1), settle();                           /* K1 -1 from DRUMS: the last sound */
+    if (mix_on_dr() || pos_now() != N)
+        viol("C_MIXK1", "MIX K1 -1 DRUMS", "MIX: K1 -1 on DRUMS: on DRUMS %d, chosen %u (N %u)", mix_on_dr(), pos_now(), N);
+}
+/* a sound loaded with its own level / pan (the record's 0xFF / -128): its player gets 104 / C, whatever the player held
+ * before (lnp_parts.c lnp_sound_put, 2.0); MIX shows them */
+static void c_mix_own(void)
+{
+    uint32_t N = QA_N(), i, t, k, nown = 0, nchk = 0;
+    const lnp_song_t *sg = lnp_song(lnp_cur);
+    char sig[60];
+    tx_on = 1;
+    for (i = 0; i < N; i++) {
+        uint32_t p = QA_PLACE_OF(i);
+        const lnp_snd_t *d = &sg->snd[p];
+        int32_t pn = 99;
+        if (LNP_SP(d, P_LEVEL) != LNP_LV5_OWN || LNP_SP(d, P_PAN) != LNP_PAN_OWN)
+            continue;
+        nown++;
+        if (QA_PLACE_TRK(p) != QA_NONE)                    /* (on a player already: kept as it is) */
+            continue;
+        for (t = 0; t < NPART; t++)                        /* every player off the defaults */
+            trk[t].p[P_LEVEL] = 50, trk[t].p[P_PAN] = -20;
+        QA_PLAY_PLACE(p);
+        settle();
+        k = QA_PLACE_TRK(p);
+        nchk++;
+        snprintf(sig, sizeof sig, "MIX own");
+        if (k >= NPART)
+            viol("C_MIXOWN", sig, "place %u (own level / pan) chosen: on no player", p);
+        else if (trk[k].p[P_LEVEL] != LNP_LV_DEF || trk[k].p[P_PAN] != 0)
+            viol("C_MIXOWN", sig, "place %u (own level / pan) loaded on player %u (it held 50 / L20): level %d pan %d, "
+                 "want %d / C", p, k, trk[k].p[P_LEVEL], trk[k].p[P_PAN], LNP_LV_DEF);
+        if (lnp_mix_val(p, &pn) != LNP_LV_DEF || pn != 0)
+            viol("C_MIXOWN", "MIX own shown", "place %u (own): MIX's level %u pan %d, want %d / 0", p,
+                 lnp_mix_val(p, &pn), pn, LNP_LV_DEF);
+        if (nchk >= 6u)
+            break;
+    }
+    printf("    MIX own level/pan: %u places own, %u loaded and checked\n", nown, nchk);
+    if (!nchk)
+        printf("    MIX own level/pan: no place own and off the players on the set-up's song: not measured\n");
+    if (nchk && go_mix()) {                                /* MIX: the chosen one's row, pan C drawn */
+        redraw();
+        uint32_t k2, c = 0;
+        for (k2 = 0; k2 < ntx; k2++)
+            c |= !strcmp(qtx[k2].s, "C");
+        if (!c && !strcmp(lnp_sv_screen(), "TRACKS"))
+            viol("C_MIXOWN", "MIX own C", "MIX: the chosen sound's own pan, no \"C\" drawn");
+    }
+}
+/* the footer (a sound's page): the place's number (1..16, 2.0: not T1-T3) in an amber badge; a drum page: "DR" */
+static uint32_t foot_badge_px(void) { return px(3, Y_FOOT + 19u); }   /* (lnp_ui.c lnp_foot_badge: cv_rect(2, 19)) */
+static void foot_t123(const char *where)
+{
+    uint32_t i;
+    char w[12], sg[60];
+    for (i = 0; i < ntx; i++)
+        if (t_named(qtx[i].s, w)) {
+            snprintf(sg, sizeof sg, "%s T1-T3", where);
+            viol("C_FOOTT", sg, "%s: \"%s\" drawn (names %s)", where, qtx[i].s, w);
+            return;
+        }
+}
+static void c_footer(void)
+{
+    uint32_t N = QA_N(), i, pl;
+    char num[8], sg[60];
+    tx_on = 1;
+    for (i = 0; i < N && i < 16u; i += (N > 4u ? N / 3u : 1u)) {   /* a few places, the 1st, middle, last-ish */
+        pl = QA_PLACE_OF(i);
+        QA_PLAY_PLACE(pl);
+        settle();
+        in_press(B_EDIT);
+        settle();
+        if (lnp_stage)
+            continue;
+        redraw();
+        snprintf(num, sizeof num, "%u", pl + 1u);
+        snprintf(sg, sizeof sg, "EDIT place");
+        {
+            uint32_t k, has = 0;
+            for (k = 0; k < ntx; k++)
+                has |= !strcmp(qtx[k].s, num);
+            if (!has)
+                viol("C_FOOTNUM", sg, "EDIT, sound %u (place %u): its place's number \"%s\" not drawn (%s)", i + 1u, pl,
+                     num, lnp_sv_screen());
+        }
+        if (foot_badge_px() != C_AMB)
+            viol("C_FOOTAMB", "EDIT badge", "EDIT, place %u: the footer's badge 0x%04x, not amber 0x%04x", pl,
+                 foot_badge_px(), C_AMB);
+        foot_t123("EDIT");
+        while (!lnp_stage)
+            in_press(B_HOME), settle();
+    }
+    /* the drums' pages: GRID, KIT, DRUM (lnp_drums_open 1..3): "DR" */
+    for (i = 1; i < 4u; i++) {
+        lnp_drums_open(i);
+        settle();
+        redraw();
+        snprintf(sg, sizeof sg, "%s DR", lnp_sv_screen());
+        {
+            uint32_t k, has = 0;
+            for (k = 0; k < ntx; k++)
+                has |= !strcmp(qtx[k].s, "DR");
+            if (!has)
+                viol("C_FOOTDR", sg, "%s (drums page %u): no \"DR\" in the footer", lnp_sv_screen(), i);
+        }
+        foot_t123(lnp_sv_screen());
+        while (!lnp_stage)
+            in_press(B_HOME), settle();
+    }
+}
 #endif
 
 static void stage_tests(void)
@@ -877,6 +1155,9 @@ static void stage_tests(void)
     run_case("REH: drums mute saved", c_reh_mute);
 #if !BOARD_SMK37
     run_case("REH: EDIT..ARP on chosen", c_edit_btns);    /* (the SMK's own buttons: BUTTON MAP, smk_test's) */
+    run_case("MIX: rows, K1..K4", c_mix);                 /* (FM-1: SAVE / SELECT to the song's last page) */
+    run_case("MIX: own level/pan", c_mix_own);
+    run_case("footer: place, DR", c_footer);
 #endif
 #else
     pend("SELECT recorre sonidos 1..N sin la bateria, se detiene en los extremos (STAGE y SHOW)");

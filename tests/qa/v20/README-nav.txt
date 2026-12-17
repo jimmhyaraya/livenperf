@@ -29,6 +29,20 @@ run_nav_stage.sh  (QA navegación, 2026-12-17) the FM-1 on the host (the real fi
               C_EDITBTN/C_ALGOPAGE  (FM-1) EDIT ENV LFO FX SEL ARP from STAGE: the chosen sound's page (song.sel its
                                 player, no "SELECT T1, T2 OR T3"); ALGORITHM there: the next sound, the page kept
               SHOWFLASH         SHOW's sound walk, tempo, mute write nothing
+              (51d61cb) the names compared without spaces (lnp_view_sounds fits them to 8 letters, STAGE draws 12);
+                                the strip's box reads MUTED when muted (core1-st_show.png)
+              C_MIXGO           (FM-1) MIX reached the user's way: STAGE, SAVE x2 (SONG), SELECT +1 to the level's end
+                                ("TRACKS"); if not, the failure and MIX opened directly for the rest
+              C_MIXROWS/C_MIXMUTE  MIX: a row per sound in list order (6 visible), then DRUMS; no MUTE drawn (but
+                                MUTED beside DRUMS, muted), no knob mutes a player
+              C_MIXK1..C_MIXK4  K1 the row: each sound chosen in order (song.sel its player), then DRUMS (the sound
+                                kept), then stays; K1 -1 on DRUMS: the last sound. K2 LEVEL (sound: its player's; DRUMS:
+                                G_DRLVL, the sound's untouched), K3 SWING, K4 PAN (DRUMS: the drum track's)
+              C_MIXOWN          a place with its own level / pan, loaded on a player that held 50 / L20: 104 / C, and
+                                MIX shows them (lnp_mix_val, "C" drawn)
+              C_FOOTNUM/C_FOOTAMB/C_FOOTDR/C_FOOTT  (FM-1) a sound's page (EDIT): the footer's badge the place's
+                                number (1..16), amber (lnp_ui.c lnp_foot_badge, px at (3, Y_FOOT + 19)); the drums' pages
+                                GRID / KIT / DRUM: "DR"; no T1-T3 text on those screens
             Without it each prints "PENDIENTE CONTRATO: ..." and passes. The contract's names are only in
             nav_stage_test.c's "contract adapter" block.
   QUICK=1 (~2 min: hidden depth 3, shown depth 2, the stage checks) for CI; default DEPTH=10 PDEPTH=8 NODES=1200 (~26 min:

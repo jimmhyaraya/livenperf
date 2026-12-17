@@ -70,6 +70,9 @@ static const char *const KNOWN[] = {
     "A_PERSIST_PFX", "A_PERSIST_PADS", "X_ENVLFO_TWICE", "B_PICK_OCT", "B_ASK_TOGGLES", "B_LIST_CUE_NAME",
     "F_EXIT_SCREEN_HELD", "Y_REH_PEDAL_DISCARDS", "Y_SHOW_OCT_STAYS", "X_PARTNUM_RELEASE", "X_FX_ENDS_PEDAL_PUNCH",
     "X_SEL_ENDS_PEDAL_DROP", "F_EXIT_DRUMPAGE", "F_STAGE_OVER_DRUMS",
+    /* (2.0, 51d61cb) STAGE's tempo left out when "REH|SHOW SONG n/N" + "nnn BPM" do not fit the header (lnp_stage.c:385,
+     * no fallback): SHOW at >= 100 BPM (core1-st_show.png has none), the SMK's REH with its PADS/SNDS mark at any BPM */
+    "C_BPM_ROOM",
 };
 static int qa_known(const char *id)
 {
@@ -401,11 +404,38 @@ static void inv_screen(void)
     }
     if (pick || ask)
         return;
-    {   /* BPM: "100 BPM  C MAJ 4/4" */
-        char b[16];
+    {   /* BPM: 1.x "100 BPM  C MAJ 4/4"; 2.0 (lnp_stage.c lnp_stage_half) "100 BPM" alone, right in the header */
+        char b[16], b2[16];
         snprintf(b, sizeof b, "%d BPM ", song.g[G_BPM]);
-        if (!tx_pre(b, 0))
-            viol("C_BPM", "BPM %d not on screen", song.g[G_BPM]);
+        snprintf(b2, sizeof b2, "%d BPM", song.g[G_BPM]);
+        int ok = tx_pre(b, 0) || tx_has(b2, -1);
+        uint32_t i;
+        for (i = 0; !ok && lnp_parts_on && i < qa_ntx; i++) {   /* (a part in the header: "C MAJ 4/4 90") */
+            size_t n = strlen(qa_tx[i].s), m;
+            snprintf(b, sizeof b, " %d", song.g[G_BPM]);
+            m = strlen(b);
+            ok = n > m && strchr(qa_tx[i].s, '/') && !strcmp(qa_tx[i].s + n - m, b);
+        }
+        if (!ok) {
+            /* 2.0 (lnp_stage.c lnp_stage_half, "the tempo, right in the header"): drawn only if it fits between
+             * "REH|SHOW|MUTE|DROP SONG n/N" and the marks (battery, SMK's PADS/SNDS/TRKS: lnp_head_marks); else left
+             * out, no fallback. Measured here as the firmware does: C_BPM_ROOM (known: the tempo gone for lack of
+             * room), C_BPM any other absence */
+            int32_t x = 44 + (int32_t)text_w(&FONT_S, lnp_mute ? "MUTE" : lnp_drop ? "DROP" : lnp_show ? "SHOW" : "REH") + 7,
+                    hr = 236 - 19 - 9 - (LNP_SMK_PLAY ? 38 : 0) - 5;
+            char sb[16];
+            if (at >= 0)
+                snprintf(sb, sizeof sb, "SONG %d/%u", at + 1, lnp_set.n);
+            else
+                snprintf(sb, sizeof sb, "SONG --");
+            x += (int32_t)text_w(&FONT_S, sb) + 7;
+            if (!lnp_parts_on && hr - (int32_t)text_w(&FONT_S, b2) <= x)
+                viol("C_BPM_ROOM", "BPM %d not on screen: \"%s\" + \"%s\" leave no room (x %d, right %d)%s",
+                     song.g[G_BPM], lnp_mute ? "MUTE" : lnp_drop ? "DROP" : lnp_show ? "SHOW" : "REH", sb, x, hr,
+                     LNP_SMK_PLAY ? " (SMK's PADS/SNDS mark)" : "");
+            else
+                viol("C_BPM", "BPM %d not on screen", song.g[G_BPM]);
+        }
     }
     {   /* the place: "SONG 2/3" (or "2/3", "SONG --") */
         char a[24], b[24];

@@ -3,6 +3,16 @@
 #   NAV-n a confirmed failure; CRIT-n behaviour to decide (criterio); OK-GRID documented (the GRID gives the track back);
 #   HARNESS-1 the host harness only (CALIB waits for the panel with the clock stopped: not a firmware failure).
 # A line goes when its failure is fixed; a new failure is not added here without its report.
+# (2.0, 51d61cb; QUICK=1, contract present: SELECT on STAGE = the sound, ALGORITHM = the tempo, no SELSND / ALGOBPM
+#  failure; the false SONGW "GLO @ STAGE" (GLO on NOT SAVED = SAVE + SHOW) no longer reported)
+#   V20-NAV-3  the drums' four sibling pages (0ab5938: GROOVE|GRID|KIT|DRUM, one level, SELECT between them) are shown at
+#              two levels by the mic: lnp_ui.c:346-348 lnp_pick_lv5 gives GRID/KIT/DRUM 5 (on_drum_page) and GROOVE 4
+#              (lnp_level 5 -> 4); hidden parts: 4 and 3. So SELECT GROOVE <-> GRID changes the level (SELLV), HOME from
+#              GRID/KIT/DRUM to PART DRUMS (2) skips one (HOMELV), PRESETS -1 there 4 -> 2 (PRESLV), and PRESETS +1 on
+#              GROOVE does nothing (lnp_stage.c:1357, siblings, nothing below) while the mic says a level is below
+#              (PRESLV). Steps: STAGE > SEQ (GROOVE 1/4, mic 3 bars of 4) > SELECT +1 (GRID 2/4, 4 bars).
+#   NAV-3      (1.x, still) PRESETS -1 = SONG, HOME = PART DRUMS (lnp_stage.c:1368 to 3 -> 2 GR_LSONG; :1310 GR_LSCN2),
+#              now on the four siblings (their k/4 counters are new signatures).
 NAV-5	ARMMOVE	SAVE,ALGORITHM+1,SAVE @ DEVICE SETUP|
 NAV-5	ARMMOVE	SAVE,ALGORITHM+1,SAVE @ SETLIST|SETLIST
 NAV-5	ARMMOVE	SAVE,ALGORITHM+1,SAVE @ SONGS|ALL SONGS
@@ -154,3 +164,27 @@ CRIT-7	PRESHOME	VOICE|VOICE|3/4|T NOSONG
 CRIT-7	PRESHOME	VOICE|VOICE|3/4|T PLAY NOSONG
 CRIT-7	PRESHOME	VOICE|VOICE|4/5|T NOSONG
 CRIT-7	PRESHOME	VOICE|VOICE|4/5|T PLAY NOSONG
+V20-NAV-3	HOMELV	HOME @ DRUMS GRID|GRID|DR
+V20-NAV-3	HOMELV	HOME @ DRUMS KIT|KIT|DR
+V20-NAV-3	HOMELV	HOME @ DRUMS SOUND|DRUM|DR
+NAV-3	PRESHOME	DRUMS GRID|GRID|2/4|DR
+NAV-3	PRESHOME	DRUMS GRID|GRID|2/4|DR DREC
+NAV-3	PRESHOME	DRUMS GRID|GRID|2/4|DR PLAY
+NAV-3	PRESHOME	DRUMS GRID|GRID|2/4|DR PLAY DREC
+NAV-3	PRESHOME	DRUMS KIT|KIT|3/4|DR
+NAV-3	PRESHOME	DRUMS KIT|KIT|3/4|DR PLAY
+NAV-3	PRESHOME	DRUMS SOUND|DRUM|4/4|DR
+NAV-3	PRESHOME	GROOVES|GROOVE|1/4|T
+NAV-3	PRESHOME	GROOVES|GROOVE|1/4|T PLAY
+V20-NAV-3	PRESLV	PRESETS +1 @ GROOVES|GROOVE
+V20-NAV-3	PRESLV	PRESETS +10 @ GROOVES|GROOVE
+V20-NAV-3	PRESLV	PRESETS -1 @ DRUMS GRID|GRID|DR
+V20-NAV-3	PRESLV	PRESETS -1 @ DRUMS KIT|KIT|DR
+V20-NAV-3	PRESLV	PRESETS -1 @ DRUMS SOUND|DRUM|DR
+V20-NAV-3	PRESLV	PRESETS -10 @ DRUMS GRID|GRID|DR
+V20-NAV-3	PRESLV	PRESETS -10 @ DRUMS KIT|KIT|DR
+V20-NAV-3	PRESLV	PRESETS -10 @ DRUMS SOUND|DRUM|DR
+V20-NAV-3	SELLV	SELECT +1 @ GROOVES|GROOVE
+V20-NAV-3	SELLV	SELECT +10 @ GROOVES|GROOVE
+V20-NAV-3	SELLV	SELECT -1 @ DRUMS GRID|GRID|DR
+V20-NAV-3	SELLV	SELECT -10 @ DRUMS GRID|GRID|DR
