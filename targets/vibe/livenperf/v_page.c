@@ -102,8 +102,8 @@ static void vp_head(void)
     w = (uint32_t)vg_text(lnp_show ? "SHOW" : "REH", 64, 10, VG_BOLD, lnp_show ? VS_RE : VS_AM, VG_LEFT);
     trk_short_name(song.sel, nm);
     w = 64 + w + 12 + (uint32_t)vg_text(nm, 64 + (int)w + 12, 10, VG_SMALL, VS_MID, VG_LEFT) + 12;
-    b[0] = 'T', b[1] = (char)('1' + song.sel % 3u), b[2] = 0;
-    vg_text(b, (int)w, 10, VG_BOLD, VS_TCOL[song.sel & 3u], VG_LEFT);
+    v_tname(b, song.sel);
+    vg_text(b, (int)w, 10, VG_BOLD, v_tcol(song.sel), VG_LEFT);
     fmt_int(b, (int32_t)bpm_div());
     w = (uint32_t)vg_text(b, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
     vg_text("BPM", 474 - (int)w - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
@@ -253,8 +253,8 @@ static void vp_pat(void)
         return;
     n = arp_plen[ti] <= ARP_PATN ? arp_plen[ti] : ARP_PATN;
     tot = arp_psteps(ti);
-    b[0] = 'T', b[1] = (char)('1' + ti), b[2] = 0;
-    vg_text(b, 10, 72, VG_BOLD, VS_TCOL[ti & 3u], VG_LEFT);
+    v_ttag(b, ti);
+    vg_text(b, 10, 72, VG_BOLD, v_tcol(ti), VG_LEFT);
     if (arp_prec)
         str_cpy(b, "REC", sizeof b);
     else

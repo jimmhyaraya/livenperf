@@ -17,6 +17,47 @@
 #define VS_BG2 0x140E06
 static const uint32_t VS_TCOL[4] = {VS_BL, VS_GR, VS_YE, VS_RE};
 static const int16_t VS_CX[4] = {10, 125, 240, 355};
+/* (2.0, no T1 / T2 / T3) a player's badge: the number of the song's sound it holds ("3"), "DR" the drums, "--" none;
+ * its colour: amber a sound, red the drums. Before 2.0: T1 T2 T3 DR in the track's colour */
+static void v_ttag(char *b, uint32_t t)            /* b: 4 bytes at least */
+{
+#if LNP_VIEW_SOUNDS
+    uint32_t p;
+    if (t == TRK_DRUM) {
+        str_cpy(b, "DR", 4);
+        return;
+    }
+    for (p = 0; p < 16u && lnp_place_trk(p) != t; p++)
+        ;
+    if (p < 16u)
+        fmt_int(b, (int32_t)p + 1);
+    else
+        str_cpy(b, "--", 4);
+#else
+    b[0] = t == TRK_DRUM ? 'D' : 'T', b[1] = t == TRK_DRUM ? 'R' : (char)('1' + t % 3u), b[2] = 0;
+#endif
+}
+static uint32_t v_tcol(uint32_t t)
+{
+#if LNP_VIEW_SOUNDS
+    return t == TRK_DRUM ? VS_RE : VS_AM;
+#else
+    return VS_TCOL[t & 3u];
+#endif
+}
+static void v_tname(char *b, uint32_t t)           /* in a header: "SOUND 3", "DRUMS" (2.0); T1..DR before */
+{
+#if LNP_VIEW_SOUNDS
+    if (t == TRK_DRUM) {
+        str_cpy(b, "DRUMS", 8);
+        return;
+    }
+    str_cpy(b, "SOUND ", 12);
+    v_ttag(b + 6, t);
+#else
+    v_ttag(b, t);
+#endif
+}
 
 static uint32_t vs_565(uint16_t c)                 /* the core's RGB565 (gfx.c RGB) to 0xRRGGBB */
 {
@@ -680,8 +721,9 @@ static void vs_brw_rows(void)
             vg_text("FAV", 344, y + 4, VG_SMALL, c2, VG_LEFT);
         for (i = 3u; i-- > 0u;)                    /* the tracks that play it: T3 T2 T1 from the right */
             if (ts[i] == s) {
-                char tn[3] = {'T', (char)('1' + i), 0};
-                vg_rect((int)x, y + 3, 22, 17, sel ? 0x000000 : VS_TCOL[i]);
+                char tn[4];
+                v_ttag(tn, i);
+                vg_rect((int)x, y + 3, 22, 17, sel ? 0x000000 : v_tcol(i));
                 vg_text(tn, (int)x + 11, y + 4, VG_BOLD, sel ? VS_AM : 0x000000, VG_CENTER);
                 x -= 26;
             }
@@ -704,8 +746,8 @@ static void vs_brw_head2(int tab)                  /* tab: 0 SOUNDS, 1 BROWSE li
     else
         str_cpy(nm, "NO SONG", sizeof nm);
     w = 64 + w + 12 + (uint32_t)vg_text(nm, 64 + (int)w + 12, 10, VG_SMALL, VS_MID, VG_LEFT) + 12;
-    b[0] = 'T', b[1] = (char)('1' + song.sel % 3u), b[2] = 0;
-    vg_text(song.sel == TRK_DRUM ? "DR" : b, (int)w, 10, VG_BOLD, VS_TCOL[song.sel & 3u], VG_LEFT);
+    v_tname(b, song.sel);
+    vg_text(b, (int)w, 10, VG_BOLD, v_tcol(song.sel), VG_LEFT);
     fmt_int(b, (int32_t)bpm_div());
     w = (uint32_t)vg_text(b, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
     vg_text("BPM", 474 - (int)w - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
@@ -785,10 +827,9 @@ static void vs_brw_key(int i)                      /* (the control flow) */
 static void vs_brw_keys(void)
 {
     const lnp_acts_t *t = lnp_acts();
-    char tn[4] = {'T', (char)('1' + song.sel % 3u), 0, 0};
+    char tn[4];
     int i;
-    if (is_drum(TSEL))                             /* (QA VB-14, Core) the DRUM track: SEND / DR, to the drums' places */
-        tn[0] = 'D', tn[1] = 'R';
+    v_ttag(tn, is_drum(TSEL) ? TRK_DRUM : song.sel);  /* (QA VB-14, Core) the DRUM track: SEND / DR */
     vg_rect(0, 280, 480, 1, VS_SEP);
     for (i = 0; i < 6; i++) {
         uint32_t ac = VS_BRW_K[i].act;

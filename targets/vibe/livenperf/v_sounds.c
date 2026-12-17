@@ -119,16 +119,20 @@ static void vn_rows(void)
             vg_rect(290, y + 10, 90, 3, on ? 0x5A3A10 : VS_SEP);
             vg_rect(290, y + 10, (int)(lv * 90u / 127u), 3, on ? 0x000000 : h < NTRK ? VS_AM : VS_DIM);
         }
+#if LNP_VIEW_SOUNDS                                /* (2.0) the row is the place: no badge, "▶" still ringing */
+        if (n < 16u && lnp_place_ringing(n))
+            vg_text("\xE2\x96\xB6", 460, y + 4, VG_BOLD, on ? 0x000000 : VS_GR, VG_CENTER);
+        if (0)
+#endif
         {                                          /* the tracks that play it, their colours, from the right */
             int x = 448;
             uint32_t t;
             for (t = NTRK; t-- > 0u;) {
-                char tn[3] = {'T', (char)('1' + t), 0};
+                char tn[4];
                 if (t == TRK_DRUM ? !(h == TRK_DRUM) : !(t < NPART && lnp_tsnd[t] == n))
                     continue;
-                if (t == TRK_DRUM)
-                    tn[0] = 'D', tn[1] = 'R';
-                vg_rect(x, y + 3, 22, 17, on ? 0x000000 : VS_TCOL[t & 3u]);
+                v_ttag(tn, t);
+                vg_rect(x, y + 3, 22, 17, on ? 0x000000 : v_tcol(t));
                 vg_text(tn, x + 11, y + 4, VG_BOLD, on ? VS_AM : 0x000000, VG_CENTER);
                 x -= 26;
             }
@@ -143,10 +147,9 @@ static void vn_knobs(void)                         /* as lnp_cols_snd: SOUND n/1
     const char *un = "";
     fmt_int(v, (int32_t)lnp_snd_sel + 1);
     str_cpy(v + str_len(v), "/16", 4);
-    on[0] = 'T', on[1] = (char)('1' + h), on[2] = 0;
-    if (h == TRK_DRUM)
-        str_cpy(on, "DR", sizeof on);
-    else if (h >= NPART)
+    if (h == TRK_DRUM || h < NPART)
+        v_ttag(on, h);
+    else
         str_cpy(on, "--", sizeof on);
     if (h == TRK_DRUM)
         param_format(&GP[G_DRLVL], song.g[G_DRLVL], lv, &un);
@@ -176,13 +179,10 @@ static int vn_full(void)
 static void vn_draw(void)
 {
     const lnp_acts_t *t = lnp_acts();
-    char on[4] = {'T', (char)('1' + song.sel % 3u), 0, 0};
+    char on[4];
     const char *sub[6] = {0, on, 0, 0, 0, 0};
     uint32_t h = lnp_snd_trk(lnp_snd_sel);
-    if (h < NPART)
-        on[1] = (char)('1' + h);
-    else if (h == TRK_DRUM)
-        on[0] = 'D', on[1] = 'R';
+    v_ttag(on, h < NPART || h == TRK_DRUM ? h : song.sel % 3u);
     vs_brw_head2(0);
     vn_rows();
     vn_knobs();

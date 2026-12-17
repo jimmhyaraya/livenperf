@@ -252,9 +252,11 @@ static void vl_song_draw(void)
         const track_t *t = &trk[i];
         int y = 134 + (int)i * 21, mute = t->p[P_MUTE] != 0;
         int32_t lv = *v_lvl(i);
-        uint32_t c = mute ? VS_SEP : VS_TCOL[i];
+        uint32_t c = mute ? VS_SEP : v_tcol(i);
+        char tg[4];
+        v_ttag(tg, i);
         vg_rect(8, y + 1, 20, 17, c);
-        vg_text(i == TRK_DRUM ? "DR" : i == 0 ? "T1" : i == 1 ? "T2" : "T3", 18, y + 1, VG_BOLD, 0x000000, VG_CENTER);
+        vg_text(tg, 18, y + 1, VG_BOLD, 0x000000, VG_CENTER);
         if (i == TRK_DRUM)
             str_cpy(nm, DRUM_KIT_NAMES[clamp(t->p[P_E0], 0, DRUM_KITS - 1)], 14);
         else
