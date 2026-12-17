@@ -848,6 +848,28 @@ Object.assign(STR.es, {
   "helpText$20": ["Conecta: un equipo por USB (Chrome o Edge), el emulador en otra pestaña, o la demo.", "Leer: el editor lee el set, las canciones, los grooves y la pedalera.", "Edita aquí. Nada cambia en el equipo hasta que presiones Enviar.", "Enviar: se escribe solo lo que cambió, con la música detenida. Primero las canciones, después el set.", "Guardar set en archivo deja el set y las canciones en tu computador, para editarlos sin conexión o cargarlos en otro equipo.", "Sonidos (en cada canción): la canción toca una lista de hasta 16 sonidos, en orden; el equipo muestra los primeros y SELECT va al sonido anterior o siguiente (ALGORITHM cambia el tempo). Cada sonido guarda su nivel, paneo, mute, patrón y pareja LAYER propios para esta canción. Edita un sonido mientras lo escuchas en el equipo; Listo deja el equipo como estaba.", "Batería (en cada canción): cada canción tiene su propia batería: kit, nivel, paneo, mute y groove. No es uno de los sonidos.", "Agrega un sonido con el botón Agregar, arrástralo desde la pestaña Sonidos, o suelta un archivo .lnpsound sobre la lista. Los sonidos USER se editan una vez y todas las canciones que los tocan lo siguen.", "Respaldo (pestaña): todo lo del equipo en un archivo (también sonidos, samples y ajustes), para restaurarlo después en este u otro equipo."],
 });
 
+// (2.0, 0.30.1) more "$20" variants: no parts, no sounds 1-7 / 8-16, no tracks (text only: the 1.x wording is untouched)
+Object.assign(STR.en, {
+  "tipRead$20": "Bring the songs and setlist from the unit into the editor. Changes not sent yet are replaced.",
+  "tipSend$20": "Write your changes (songs, setlist, pedals) to the unit. Only what changed is sent.",
+  "tipSave$20": "Save the songs and setlist you see here in a .json file on this computer, to keep working later or to share them. Sounds, samples and settings are not in it: for everything, use Backup.",
+  "tipTabSet$20": "Your songs, the order you play them in (setlist), and each song's sounds and drums.",
+  "mvHave$20": "From the {from}, {at}: {n} songs, the setlist, grooves, pattern bank, sounds; samples: {smp}.",
+  "mvConfirm$20": "Replace the songs, setlist, grooves, pattern bank and sounds of this {to} with the {from}'s?",
+  "bkText$20": "Saves everything on the unit in one file on this computer: songs, setlist, grooves, pedals and the remote's map, your sound presets and favourites, the FM6 bank, the SYN kits, the samples USR1-USR3 and the settings.",
+  "patRefSound$20": "Any of the 16 places can play a pattern: choose it in the song's list (PATTERN column; MODE PAT for at most 7 sounds).",
+});
+Object.assign(STR.es, {
+  "tipRead$20": "Trae al editor las canciones y el setlist del equipo. Los cambios aún no enviados se reemplazan.",
+  "tipSend$20": "Escribe tus cambios (canciones, setlist, pedalera) en el equipo. Solo se envía lo que cambió.",
+  "tipSave$20": "Guarda las canciones y el setlist que ves aquí en un archivo .json en este computador, para seguir después o compartirlos. No lleva sonidos, samples ni ajustes: para todo, usa Respaldo.",
+  "tipTabSet$20": "Tus canciones, el orden en que las tocas (setlist) y los sonidos y la batería de cada una.",
+  "mvHave$20": "Del {from}, {at}: {n} canciones, setlist, grooves, banco de patrones, sonidos; samples: {smp}.",
+  "mvConfirm$20": "¿Reemplazar las canciones, setlist, grooves, banco de patrones y sonidos de este {to} con los del {from}?",
+  "bkText$20": "Guarda todo lo del equipo en un archivo en este computador: canciones, setlist, grooves, pedalera y mapa del remoto, tus presets de sonido y favoritos, el banco FM6, los kits SYN, los samples USR1-USR3 y los ajustes.",
+  "patRefSound$20": "Cualquiera de los 16 lugares puede tocar un patrón: elígelo en la lista de la canción (columna PATRÓN; MODE PAT en 7 sonidos como máximo).",
+});
+
 Object.assign(STR.en, { pageCap: "{t} {i}/{n} · K1 TO K{k}" });
 Object.assign(STR.en, { sgArp: "ARP", sgVoice: "VOICE", sgSlicer: "SLICER", sgFx: "EFFECTS", sgMix: "LEVEL", sgAt: "TOUCH", backTo: "◀ {w}", backSong: "SONG", dropDone: "Sound dropped.", backSet: "SET", arpModeT: "Arpeggiator mode: click to choose" });
 Object.assign(STR.en, { noEnv: "{e} USES ITS OPERATOR ENVELOPES" });
