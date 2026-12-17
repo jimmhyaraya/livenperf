@@ -65,14 +65,16 @@ static const char *qa_ln(const char *s)
 /* ------------------------------------------------------------------ violations */
 static const char *const KNOWN[] = {
     /* filled with the findings confirmed by reading the code (see /tmp/qa-show/informe.txt) */
-    "B_LATCH_REH", "B_LIST_MUTE", "B_LIST_LATCH", "B_LIST_PUNCH", "B_LIST_DROP", "B_LIST_PFX", "B_LIST_END",
-    "B_PICK_LATCH", "B_PICK_CUE", "B_DROP_UNDER_MUTE", "B_COUNT_TEXT", "C_BAND_CUE", "A_FLASH_MODEPEND",
-    "A_PERSIST_PFX", "A_PERSIST_PADS", "X_ENVLFO_TWICE", "B_PICK_OCT", "B_ASK_TOGGLES", "B_LIST_CUE_NAME",
+    "B_LATCH_REH", "B_LIST_LATCH", "B_LIST_PUNCH", "B_LIST_DROP", "B_LIST_PFX", "B_LIST_END",
+    "B_COUNT_TEXT", "C_BAND_CUE",
+    "A_PERSIST_PFX", "X_ENVLFO_TWICE", "B_ASK_TOGGLES",
     "F_EXIT_SCREEN_HELD", "Y_REH_PEDAL_DISCARDS", "Y_SHOW_OCT_STAYS", "X_PARTNUM_RELEASE", "X_FX_ENDS_PEDAL_PUNCH",
-    "X_SEL_ENDS_PEDAL_DROP", "F_EXIT_DRUMPAGE", "F_STAGE_OVER_DRUMS",
-    /* (2.0, 51d61cb) STAGE's tempo left out when "REH|SHOW SONG n/N" + "nnn BPM" do not fit the header (lnp_stage.c:385,
-     * no fallback): SHOW at >= 100 BPM (core1-st_show.png has none), the SMK's REH with its PADS/SNDS mark at any BPM */
-    "C_BPM_ROOM",
+    "X_SEL_ENDS_PEDAL_DROP", "F_STAGE_OVER_DRUMS",
+    /* Taken out on 2738866 (firmware 629ff74; run_show MATRIX=1 SEEDS=40 STEPS=2000, both boards: directed, matrix,
+     * fuzz SHOW and REH), never seen: B_LIST_MUTE, B_PICK_LATCH, B_PICK_CUE, B_DROP_UNDER_MUTE, A_FLASH_MODEPEND,
+     * A_PERSIST_PADS, B_PICK_OCT, B_LIST_CUE_NAME, F_EXIT_DRUMPAGE. C_BPM_ROOM (51d61cb: the tempo left out of a full
+     * header): since c240e06 / 629ff74 the header drops "SONG " and, still short of room, the tempo goes with the key
+     * ("C MAJ 4/4 106"), parts shown or not; the check below now takes that line, as it did with a part shown */
 };
 static int qa_known(const char *id)
 {
@@ -410,7 +412,8 @@ static void inv_screen(void)
         snprintf(b2, sizeof b2, "%d BPM", song.g[G_BPM]);
         int ok = tx_pre(b, 0) || tx_has(b2, -1);
         uint32_t i;
-        for (i = 0; !ok && lnp_parts_on && i < qa_ntx; i++) {   /* (a part in the header: "C MAJ 4/4 90") */
+        for (i = 0; !ok && i < qa_ntx; i++) {   /* (a part in the header, or no room there even without "SONG ": the
+                                                 * tempo with the key, "C MAJ 4/4 90": lnp_stage.c lnp_stage_half, 629ff74) */
             size_t n = strlen(qa_tx[i].s), m;
             snprintf(b, sizeof b, " %d", song.g[G_BPM]);
             m = strlen(b);
@@ -419,7 +422,7 @@ static void inv_screen(void)
         if (!ok) {
             /* 2.0 (lnp_stage.c lnp_stage_half, "the tempo, right in the header"): drawn only if it fits between
              * "REH|SHOW|MUTE|DROP SONG n/N" and the marks (battery, SMK's PADS/SNDS/TRKS: lnp_head_marks); else left
-             * out, no fallback. Measured here as the firmware does: C_BPM_ROOM (known: the tempo gone for lack of
+             * out, no fallback. Measured here as the firmware does: C_BPM_ROOM (no longer known, 2738866: the tempo gone for lack of
              * room), C_BPM any other absence */
             int32_t x = 44 + (int32_t)text_w(&FONT_S, lnp_mute ? "MUTE" : lnp_drop ? "DROP" : lnp_show ? "SHOW" : "REH") + 7,
                     hr = 236 - 19 - 9 - (LNP_SMK_PLAY ? 38 : 0) - 5;
