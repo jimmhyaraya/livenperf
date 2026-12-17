@@ -92,13 +92,9 @@ static uint32_t lnp_dmask(void);                   /* the drum lanes the steps m
 static volatile uint8_t lnp_mch, lnp_mpc_off;      /* the channel + 1 (0 OFF); 1: Program Change not taken */
 static volatile uint32_t lnp_mq[LNP_MQ];         /* (bit 16: it came by TRS, lnp_msrc) */
 /* (2.0, coordinator, QA MIDI 7) GLO 4's LAST IN: the last message that came, what it did (lnp_rmt.c lnp_min_what); on
- * the SMK-37, the VIBE and the emulator; the FM-1 only if its flash has room (LNP_MLAST=1) */
+ * every board (the FM-1 since the Auditor measured it: ~590 B) */
 #ifndef LNP_MLAST
-#if BOARD_SMK37 || (defined(LNP_VIEW) && LNP_VIEW) || defined(__EMSCRIPTEN__)
-#define LNP_MLAST 1
-#else
-#define LNP_MLAST 0
-#endif
+#define LNP_MLAST 1                     /* (coordinator on the Auditor: the FM-1 too, ~590 B) */
 #endif
 #if LNP_MLAST
 static volatile uint32_t lnp_min;                       /* 1 << 31 | the status' high nibble << 24 | ch << 16 | d1 << 8 | d2 */

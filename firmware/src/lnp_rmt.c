@@ -431,7 +431,7 @@ UI_SMALL static void lnp_graph_mch(void)
     lnp_glo_draw(GR_LMCH);                               /* (what PLAY, MULTI come to: lnp_glo_help) */
 #if LNP_MLAST
     {
-        char w[28];
+        char w[32];                                      /* (the longest fills 28: Auditor, a margin) */
         str_cpy(w, "LAST IN: ", sizeof w);
         lnp_min_what(w + 9);
         cv_text(14, 98, &FONT_S, w, C_GRAY);
