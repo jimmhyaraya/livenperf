@@ -11,7 +11,7 @@
 <meta name="description" content="LIVEnPERF, live-performance firmware for the FM-1, running in the browser: the same code that runs on the instrument.">
 <style>
 /* DotGothic16 (SIL OFL 1.1, fonts/OFL.txt), cut to printable ASCII, for the knob labels */
-@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-subset.woff?v=30f97c37") format("woff"); font-display: swap; }
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-subset.woff?v=9c284e31") format("woff"); font-display: swap; }
 :root { --bg: #8e8e93; --fg: #111; --dim: #2c2c2e; --rule: #5a5a5e;
         --body: #1d1d1f; --tray: #141415; --part: #2a2a2d; --edge: #3a3a3e; --label: #d6d6d8;
         --lit: #fff4d6; --green: #5fe08a; color-scheme: light; }
@@ -113,7 +113,7 @@ kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--rul
 <button class="info" id="info" type="button" aria-label="About this page" aria-haspopup="dialog">i</button>
 <dialog id="about" aria-labelledby="about-h">
   <form method="dialog"><button class="close" aria-label="Close">×</button></form>
-  <h2 id="about-h">LIVEnPERF <small>v2.0-dev · build 30f97c37</small></h2>
+  <h2 id="about-h">LIVEnPERF <small>v2.0-dev · build 9c284e31</small></h2>
   <p>The LIVEnPERF firmware for the FM-1 running in the browser, built from the same source code that goes on the instrument. No FM-1 needed. What you save stays in this browser.</p>
   <h3>Computer keyboard</h3>
   <p class="kb">
@@ -145,7 +145,7 @@ kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--rul
   }
 </script>
 <script type="module">
-import { midiKnob, KNOB_MODES } from "./worklet.js?v=30f97c37";   // (?v=: each publish its own URL, no stale cache)
+import { midiKnob, KNOB_MODES } from "./worklet.js?v=9c284e31";   // (?v=: each publish its own URL, no stale cache)
 const NS = "http://www.w3.org/2000/svg";
 // panel.c's labels (bit = label) and encoder roles, by the knob printed: (1.4.2, Jim) the knob printed SELECT has the
 // role PRESETS (the levels) and the one printed PRESETS the role SELECT (the pages), as the FM-1 now (panel.c)
@@ -517,7 +517,7 @@ document.getElementById("midiknobs").hidden = !navigator.requestMIDIAccess;
 // (LIVEnPERF 2.0) an SMK-37 in CONTROL (GLO > BUTTON MAP > MODE) plugged in: its HELLO and channel 16 go to the
 // firmware's receiver (lnp_ctlh.c) as from the FM-1's USB, and what the receiver sends back (F0 7D 4C 50 ..., the pads'
 // colours, the lights, the text) goes to the SMK's MIDI output, the one named as the input its HELLO came from
-let midiAccess = null, ctlOut = null, ctlSeen = 0;
+let midiAccess = null, ctlOut = null, ctlIn = null, ctlSeen = 0;
 const isCtl = (b) => b.length >= 5 && b[0] === 0xF0 && b[1] === 0x7D && b[2] === 0x4C && b[3] === 0x50;
 function ctlFrames(bytes) {                                       // the frames of a reply: the controller's to the SMK,
   const rest = [];                                                // the others (the editor's) returned
@@ -533,14 +533,21 @@ function ctlFrames(bytes) {                                       // the frames 
 }
 function ctlBind(input) {
   if (!midiAccess) return;
-  ctlOut = null;
-  for (const o of midiAccess.outputs.values()) if (o.name === input.name && o.state === "connected") ctlOut = o;
+  ctlOut = null, ctlIn = input;
+  const outs = [...midiAccess.outputs.values()].filter((o) => o.state === "connected"), nm = input.name || "";
+  // (QA Web: on Windows the two names differ, "MIDIOUT2 (X)" and "X"): the same name, else one that holds the other, else the only SMK-named output
+  ctlOut = outs.find((o) => o.name === nm) || outs.find((o) => nm && o.name && (o.name.includes(nm) || nm.includes(o.name)))
+    || (outs.filter((o) => SMK_PORT.test(o.name || "")).length === 1 ? outs.find((o) => SMK_PORT.test(o.name || "")) : null);
 }
+const SMK_PORT = /smk|felucca|livenperf/i;
 async function midiOn() {
   if (!navigator.requestMIDIAccess) return;
   try {
-    const access = midiAccess = await navigator.requestMIDIAccess({ sysex: true })
-      .catch(() => navigator.requestMIDIAccess());                // (no SysEx allowed: the notes and CCs only, as before)
+    // (QA Web: the SysEx permission is asked only when an input that looks like an SMK-37 is there: a keyboard alone
+    // needs no more than notes and CCs)
+    let access = midiAccess = await navigator.requestMIDIAccess();
+    if ([...access.inputs.values()].some((i) => SMK_PORT.test(i.name || "")))
+      access = midiAccess = await navigator.requestMIDIAccess({ sysex: true }).catch(() => access);   // (no SysEx allowed: notes and CCs only)
     const bind = () => {
       if (ctlOut && ctlOut.state !== "connected") ctlOut = null;
       for (const input of access.inputs.values()) {
@@ -555,9 +562,11 @@ async function midiOn() {
             return;
           }
           if (d.length < 2 || d[0] < 0x80 || d[0] > 0xEF) return;
-          const smk = d[0] === 0xBF && performance.now() - ctlSeen < 5000;   // (its channel 16: the receiver's, not a knob)
+          const hosted = ctlIn && performance.now() - ctlSeen < 5000, c16 = (d[0] & 0x0F) === 15 && hosted;
+          const smk = c16 && input === ctlIn;                     // (channel 16 while an SMK is hosted: the receiver's
           const k = knobsOn && !smk && (d[0] & 0xF0) === 0xB0 ? midiKnob(knobCC, d[1], d[2] || 0, knobMode) : null;
-          if (!k) send({ type: "midi", data: [d[0], d[1], d[2] || 0] });
+          if (!k) { if (!c16 || smk) send({ type: "midi", data: [d[0], d[1], d[2] || 0] }); }   // from its own input
+          // only; another input's: a knob of the panel, or nothing, never the SMK's buttons)
           else if (k.master !== undefined) { setMaster(k.master); drawKnob(knobs.find((x) => x.role === "master")); }
           else turn(knobs.find((x) => x.role === k.role), k.n);
         };
@@ -578,9 +587,9 @@ async function switchOn() {
   try {
     const ac = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
     const [wasm] = await Promise.all([
-      fetch("livenperf.wasm?v=30f97c37").then((r) => { if (!r.ok) throw new Error(`livenperf.wasm: ${r.status}`); return r.arrayBuffer(); }),
-      ac.audioWorklet.addModule("worklet.js?v=30f97c37")]);
-    const example = await fetch("../samples/examples/piano.bin?v=30f97c37")   // (LIVEnPERF 1.1) the example set PIANO
+      fetch("livenperf.wasm?v=9c284e31").then((r) => { if (!r.ok) throw new Error(`livenperf.wasm: ${r.status}`); return r.arrayBuffer(); }),
+      ac.audioWorklet.addModule("worklet.js?v=9c284e31")]);
+    const example = await fetch("../samples/examples/piano.bin?v=9c284e31")   // (LIVEnPERF 1.1) the example set PIANO
       .then((r) => (r.ok ? r.arrayBuffer() : null), () => null);
     node = new AudioWorkletNode(ac, "livenperf", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
     node.connect(ac.destination);

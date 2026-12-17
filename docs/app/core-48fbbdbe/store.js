@@ -2,7 +2,7 @@
 // Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf } from "./format.js";
+import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf, convertSongs, checkSongLens, encode5 } from "./format.js";
 import { userLayout } from "./soundfile.js";
 import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js";
 
@@ -13,10 +13,32 @@ const ANY_IDS = idsOf(SONG_LAY[2]);     // (every id either layout may have)
 const eq = (a, b) => a && b && a.length === b.length && a.every((x, i) => x === b[i]);
 
 // what the editor shows of an object (its decoded fields), to tell a change the person could see from one they could not
+// bit by bit: where mine differs from old (the person's change) mine, else theirs (the device's now); no old: theirs
+function merge3(old, mine, theirs) {
+  if (!theirs) return mine;
+  if (!old || !mine || old.length !== theirs.length || mine.length !== theirs.length) return theirs;
+  const out = Uint8Array.from(theirs);
+  for (let i = 0; i < out.length; i++) { const m = old[i] ^ mine[i]; if (m) out[i] = (theirs[i] & ~m) | (mine[i] & m); }
+  return out;
+}
 function shown(id, d, L) {
   const strip = (o) => JSON.stringify(o, (k, v) => (k === "raw" || k === "len" || k === "rsv" ? undefined : v));
   if (id === PATS) return d ? d.join(",") : "";
   return id === LNP.OBJ_SETLIST ? strip(decodeSetobj(d)) : strip(decodeBank(d, id - LNP.OBJ_SONG0, L));
+}
+// a v4 song shown as v5: its part 1's LINKed tracks (dry bits 3..5) are LAYER partners (the first two, a pair; contract v2 HOW).
+// What the editor then writes back is compared with this, so a song nobody changed goes back as the v4 record it was
+function link4to5(songs, so) {
+  songs.forEach((s) => {
+    if (!s || !s.was4 || !s.v5 || s.base5) return;
+    const sc = so.scn && so.scn[s.slot] && so.scn[s.slot][0];
+    if (sc && sc.used !== false) {
+      const ps = [];
+      for (let t = 0; t < 3; t++) if (sc.dry & (8 << t) && sc.snd[t] < 16 && s.v5.pl[sc.snd[t]].on && !ps.includes(sc.snd[t])) ps.push(sc.snd[t]);
+      if (ps.length >= 2 && !s.v5.pl[ps[0]].layer && !s.v5.pl[ps[1]].layer) { s.v5.pl[ps[0]].layer = ps[1] + 1; s.v5.pl[ps[1]].layer = ps[0] + 1; }
+    }
+    s.base5 = encode5(s);
+  });
 }
 export class Store {
   constructor() { this.clear(); }
@@ -76,6 +98,7 @@ export class Store {
     }
     const so = objs.get(LNP.OBJ_SETLIST);
     this.setobj = decodeSetobj(so && so.length ? so : null);
+    link4to5(this.songs, this.setobj);
     const pb = objs.get(PATS);
     this.pbank = pb && pb.length === PBANK.SIZE ? Uint8Array.from(pb) : null;
     this.base = new Map(idsOf(L).map((id) => [id, objs.get(id) && objs.get(id).length ? objs.get(id) : null]));
@@ -86,8 +109,10 @@ export class Store {
     const all = await bkList(rq), items = all.filter((it) => ANY_IDS.includes(it.id));
     USER_SLOTS.max = userLayout(all).slots;                    // (1.4: a song's USER slot past it reads as before 1.4)
     // (1.4: 7 banks of 3,136 B; INFO's song version 3)
-    const L = songLayOf(new Map(items.map((it) => [it.id, { length: it.len }])), info && info.songVer >= 4 ? SONG_LAY[4] : info && info.songVer >= 3 ? SONG_LAY[3] : null);
+    const L = songLayOf(new Map(items.map((it) => [it.id, { length: it.len }])), info && info.songVer >= 5 ? SONG_LAY[5] : info && info.songVer >= 4 ? SONG_LAY[4] : info && info.songVer >= 3 ? SONG_LAY[3] : null);
     const bad = new Set(items.filter((it) => !Store.knownLength(it.id, it.len, L)).map((it) => it.id));
+    // (2.0) the working copy of a 2.0 file (songs with their drums) does not go onto a 1.4.x unit: said, nothing changes
+    if (keep && L.v < 5 && this.songs.some((s) => s && s.v5)) throw Object.assign(new Error("songsNewer"), { key: "fileSongsNewer", fw: "2.0" });
     const total = items.reduce((s, it) => s + it.len, 0) || 1;
     let done = 0;
     const objs = new Map();
@@ -130,8 +155,17 @@ export class Store {
         catch (e) { if (e.key === "stale") e.key = "staleSend"; throw e; }   // (QA: it changed while sending, not reading)
         if (shown(id, d, this.lay) !== shown(id, this.devRaw.get(id) || null, this.lay)) continue;
         if (id === PATS) { this.devRaw.set(id, d); this.devCrc.set(id, it.crc); quiet.push(id); continue; }   // (the same bytes)
-        if (id === LNP.OBJ_SETLIST) { const so = decodeSetobj(d); this.setobj.raw = so.raw; this.setobj.set.rsv = so.set.rsv; }
-        else decodeBank(d, id - LNP.OBJ_SONG0, this.lay).forEach((x) => { this.songs[x.slot].raw = x.raw; });
+        // (QA Web QW-D1) a 3-way merge, bit by bit: what the person changed since the read (mine vs. as read) stays theirs,
+        // the rest is the device's now. Before, the device's raw replaced it all, and what lives only in raw (the Device
+        // tab's TAP, PUNCH, TIPS, KNOBS, < >, MODE, PADS, the remote's map) was lost, "Sent" all the same
+        const was = this.devRaw.get(id) || null;
+        if (id === LNP.OBJ_SETLIST) {
+          const so = decodeSetobj(d), old = was ? decodeSetobj(was).raw : null;
+          this.setobj.raw = merge3(old, this.setobj.raw, so.raw); this.setobj.set.rsv = so.set.rsv;
+        } else {
+          const olds = was ? decodeBank(was, id - LNP.OBJ_SONG0, this.lay) : [];
+          decodeBank(d, id - LNP.OBJ_SONG0, this.lay).forEach((x, j) => { const s = this.songs[x.slot]; s.raw = merge3(olds[j] && olds[j].raw, s.raw, x.raw); });
+        }
         this.devRaw.set(id, d); this.devCrc.set(id, it.crc); quiet.push(id);
         // (QA: the base follows the device, or its marks would count as a change of the person's)
         this.base.set(id, id === LNP.OBJ_SETLIST ? encodeSetobj(decodeSetobj(d)) : encodeBank(decodeBank(d, id - LNP.OBJ_SONG0, this.lay), this.lay));
@@ -154,7 +188,7 @@ export class Store {
   }
   toFile() {
     const b64 = (d) => btoa(String.fromCharCode(...d));
-    return { format: "livenperf-backup", version: 1, firmware: this.info ? this.info.version : null, date: new Date().toISOString(),
+    return { format: this.lay.v >= 5 ? "livenperf-backup-v5" : "livenperf-backup", version: 1, firmware: this.info ? this.info.version : null, date: new Date().toISOString(),
       songVer: this.lay.v, objects: this.ids.filter((id) => this.objectBytes(id)).map((id) => { const d = this.objectBytes(id); return { id, len: d.length, crc: crc32(d), data: b64(d) }; }) };
   }
   // keepMaps: the pedal map, the SHOW channel and the MIDI remote's map stay this FM-1's (a set from someone else)
@@ -162,7 +196,7 @@ export class Store {
     // (QA E13b: "this FM-1's maps" are the device's, as last read or sent, not the working copy's)
     const devSet = this.source === "device" && this.base.get(LNP.OBJ_SETLIST);
     const prev = devSet ? decodeSetobj(devSet) : this.setobj;
-    if (!f || f.format !== "livenperf-backup" || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
+    if (!f || (f.format !== "livenperf-backup" && f.format !== "livenperf-backup-v5") || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
     const objs = new Map();
     for (const o of f.objects) {
       if (!ANY_IDS.includes(o.id)) continue;               // (SLOOP's objects in a full backup: not this editor's)
@@ -174,11 +208,14 @@ export class Store {
     const base = this.base;
     if (!objs.has(PATS) && this.pbank) objs.set(PATS, this.pbank);   // (a file without the bank: the unit's stays)
     // (1.4) a file's songs in either layout; a file opened with no unit takes its own
+    checkSongLens(objs);
     const F = songLayOf(objs, this.lay);
     // (1.4.1) songs as references go to no older unit (their sounds are only named there): update the unit first
-    if (this.source === "device" && F.v === 4 && this.lay.v !== 4) throw Object.assign(new Error("songsNewer"), { key: "fileSongsNewer" });
+    // (2.0) likewise v5 (the drums with the song) to a unit with v4 or older; a v4 file onto a v5 unit is converted (v4 -> v5)
+    if (this.source === "device" && F.v >= 4 && this.lay.v < F.v) throw Object.assign(new Error("songsNewer"), { key: "fileSongsNewer", fw: F.v >= 5 ? "2.0" : "1.4.1" });
+    const conv = this.source === "device" && F.v !== this.lay.v && this.lay.v === 5 ? convertSongs(objs, this.lay) : objs;
     if (this.source !== "device") this.lay = F;
-    this.setObjects(objs, F);
+    this.setObjects(conv, this.source === "device" && conv !== objs ? this.lay : F);
     if (this.source === "device") this.base = base;
     else this.source = "file";
     // a file without the faders (or older) on a unit that has them: the unit's stay (a file never resets what it lacks)
