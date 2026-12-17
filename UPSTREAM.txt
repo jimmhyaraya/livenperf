@@ -620,7 +620,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - editor.c ed_send / ed_service (LIVEnPERF's fix, 1.4.5; DevOps on the Pro, 2026-12-16): a host that sends the port's
   own output back into it (REAPER with the port as input and output) made each reply a request again: answered, echoed,
   ~45 frames a second without end, and a backup read took those for its answers. A frame equal to one of the last 4
-  replies, within 250 ms, is not answered (2.0, QA VBF-SX-4: the last 8, within 2 s: a slower loop looped). tests/lnp_bk_test.c. Not reported upstream yet (SLOOP / Felucca answer the
+  replies, within 250 ms, is not answered (2.0, QA VBF-SX-4: the last 8, within 2 s: a slower loop looped; QA QW-V20-E32: a
+  reply the same as its request, PRESET's, within 250 ms, or within 2 s while no other request came since). tests/lnp_bk_test.c. Not reported upstream yet (SLOOP / Felucca answer the
   same way).
 - Felucca #321 (TRIO retriggered in its release) and Felucca-Engines #4 (LOFI's tone multiply): already fixed in
   SLOOP 2.8.5 its own way; tests/lnp_upstream_test.c keeps them. (01bc1c0)

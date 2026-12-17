@@ -74,19 +74,28 @@ UI_SMALL static void ed_str(const char *s, uint32_t max)   /* ASCII, 0-terminate
  * replies of the last 250 ms is an echo, not a request. Answered, its answer echoed again, ~45 a second without end */
 #define ED_ECHO_N 8u                                /* (LIVEnPERF 2.0, QA VBF-SX-4: a slower loop, a DAW's big buffer */
 #define ED_ECHO_MS 2000u                            /* through MIDI thru: 2 s, the last 8 replies; it looped at 260 ms) */
-static uint32_t ed_echo_crc[ED_ECHO_N], ed_echo_ms[ED_ECHO_N];
-static uint8_t ed_echo_i;
+/* (2.0, QA QW-V20-E32: PRESET's reply is its request, engine and preset: the editor hearing the sounds in turn asked
+ * one again within 2 s and got no answer) a reply the same as its request is an echo within 250 ms, or within 2 s
+ * while no other request came since (a loop sends that one alone) */
+#define ED_ECHO_SAME_MS 250u
+static uint32_t ed_echo_crc[ED_ECHO_N], ed_echo_ms[ED_ECHO_N], ed_rq_crc;
+static uint8_t ed_echo_i, ed_echo_same[ED_ECHO_N], ed_rq_on;
 UI_SMALL static int ed_echo(const uint8_t *f, uint32_t n)  /* f: the bytes between F0 and F7 */
 {
-    uint32_t c = st_crc32(f, n), i;
-    for (i = 0; i < ED_ECHO_N; i++)
-        if (ed_echo_ms[i] && fm1_ms - (ed_echo_ms[i] & ~1u) < ED_ECHO_MS && ed_echo_crc[i] == c)
+    uint32_t c = st_crc32(f, n), i, dt;
+    for (i = 0; i < ED_ECHO_N; i++) {
+        dt = fm1_ms - (ed_echo_ms[i] & ~1u);
+        if (ed_echo_ms[i] && dt < ED_ECHO_MS && ed_echo_crc[i] == c &&
+            (!ed_echo_same[i] || dt < ED_ECHO_SAME_MS || c == ed_rq_crc))
             return 1;
+    }
     return 0;
 }
 UI_SMALL static void ed_send(void)
 {
-    ed_echo_crc[ed_echo_i % ED_ECHO_N] = st_crc32(ed_out + 1, ed_n - 1u);   /* (LIVEnPERF 1.4.5: its echo known) */
+    uint32_t c = st_crc32(ed_out + 1, ed_n - 1u);
+    ed_echo_same[ed_echo_i % ED_ECHO_N] = (uint8_t)(ed_rq_on && c == ed_rq_crc);   /* (2.0: the same as its request) */
+    ed_echo_crc[ed_echo_i % ED_ECHO_N] = c;                /* (LIVEnPERF 1.4.5: its echo known) */
     ed_echo_ms[ed_echo_i++ % ED_ECHO_N] = fm1_ms | 1u;
     ed_out[ed_n++] = 0xF7;
     if (ota_wire_send(ed_out, ed_n) < 0)
@@ -1295,9 +1304,11 @@ UI_SMALL static int ed_service(void)
         return 0;
     }
     ed_w.last_ms = fm1_ms;                                 /* any request keeps WATCH alive */
+    ed_rq_crc = st_crc32(p, n), ed_rq_on = 1;              /* (2.0, QA QW-V20-E32: its reply the same, ed_send) */
     if (p[3] >= ED_SMP_BEGIN) {                            /* large frames: handled in place, then freed */
         ed_handle(p, n);
         ota_frame_done();
+        ed_rq_on = 0;
         return 0;
     }
     {
@@ -1308,5 +1319,6 @@ UI_SMALL static int ed_service(void)
         ota_frame_done();                                  /* free the frame buffer before replying */
         ed_handle(f, k);
     }
+    ed_rq_on = 0;
     return 0;
 }

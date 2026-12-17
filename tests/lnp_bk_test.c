@@ -826,6 +826,23 @@ int main(void)
                 CHECK(rx_n > 0u, "echo %u: the same frame 2.1 s after the reply: a request again, answered", q);
                 fm1_ms += 2100u;
             }
+            {   /* (2.0, QA QW-V20-E32) PRESET's reply is its request (engine, preset): the same preset asked again
+                 * 400 ms later (the editor's sounds heard in turn) is answered; at once, within 250 ms, an echo still */
+                uint8_t pr[] = {ED_HDR0, ED_HDR1, ED_HDR2, ED_PRESET, 0, 0};
+                pr[4] = (uint8_t)ed_eng(TSEL);
+                for (q = 0; q < 20u; q++) {
+                    pr[5] = (uint8_t)(q % 8u);
+                    ed_inject(pr, sizeof pr);
+                    CHECK(rx_n > 6u && rx_last[4] == ED_PRESET, "PRESET %u, 50 ms apart: answered (%u B)", q, (unsigned)rx_n);
+                    m = rx_n - 2u;
+                    memcpy(e, rx_last + 1, m);
+                    fm1_ms += 50u;
+                }
+                fm1_ms += 100u;
+                ed_inject(e, m);
+                CHECK(rx_n == 0u, "PRESET: its reply coming back within 250 ms: not answered (%u B)", (unsigned)rx_n);
+                fm1_ms += 2100u;
+            }
         }
         {   /* a flash part fm1_flash_id.h does not know (DevOps P2): said at power-on and on a save of the set */
             uint8_t ok0 = flash_ok, sh = lnp_show;
