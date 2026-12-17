@@ -1892,7 +1892,7 @@ function deviceTab() {
     if (v == null) return f((is20() && d.label20) || d.label, h("span", { class: "note" }, glo && glo.loading ? "…" : "—"));
     const input = d.names ? sel(d.names.map((n, i) => [i, n]), v, (x) => gloLiveSet(d, x))
       : h("input", { type: "number", min: d.min, max: d.max, value: v, onchange: (e) => { if (e.target.value.trim() === "") { e.target.value = v; return; } gloLiveSet(d, +e.target.value); } });   // (QW-D11: emptied, nothing written)
-    return f(d.label + (d.unit ? ` (${d.unit})` : ""), input);
+    return f(((is20() && d.label20) || d.label) + (d.unit ? ` (${d.unit})` : ""), input);
   };
   const page = (p) => GL.LIVE.filter((d) => d.page === p).map(liveField);
   const taken = GL.takenChannels(so && so.midi), tchBad = glo && glo.live ? GL.LIVE.filter((d) => d.page === "tch" && taken.has(glo.live[d.id])) : [];
@@ -1920,7 +1920,7 @@ function deviceTab() {
       h("h3", {}, is20() ? "PLAYER CH MULTI" : "TRACK CH MULTI"), h("div", { class: "grid" }, ...page("tch")),
       h("h3", {}, "FX > DLY"), h("div", { class: "grid" }, ...page("dly")),
       h("h3", {}, "FX > REV / CHO"), h("div", { class: "grid" }, ...page("rev")),
-      tchBad.length ? h("p", { class: "banner warn" }, "⚠ " + T("gloTchTaken", { t: tchBad.map((d) => d.label).join(", ") })) : null,
+      tchBad.length ? h("p", { class: "banner warn" }, "⚠ " + T("gloTchTaken", { t: tchBad.map((d) => (is20() && d.label20) || d.label).join(", ") })) : null,
       h("p", {}, h("button", { class: "small", title: T("tipGloReread"), onclick: () => gloLoad(true) }, T("gloReread")))),
     h("section", { class: "card" }, h("h2", {}, T("gloLights")), h("p", { class: "note" }, T("gloLightsNote")),
       s1 ? h("div", { class: "grid" },
