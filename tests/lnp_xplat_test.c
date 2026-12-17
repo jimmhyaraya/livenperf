@@ -110,7 +110,7 @@ static void name_song(uint32_t k, const char *nm)
     lnp_song_t *s = lnp_wget(k);
     memset(s->name, ' ', sizeof s->name);
     memcpy(s->name, nm, strlen(nm));
-    CHECK(lnp_wput(k, lnp_drum_snd % LNP_SND) == 0, "song %u named", k + 1);
+    CHECK(lnp_wput(k) == 0, "song %u named", k + 1);
 }
 
 /* the content: three songs in two banks, a USER sound one of them plays, the setlist, two favourites */

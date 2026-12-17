@@ -798,10 +798,29 @@ int main(void)
         usb.config = 1;
         a1[0] = 0;
         ed(99, a1, 1);
-        CHECK(rx_n == 5 + 2 + 21 + 1 && rx_last[4] == 99 && rx_last[5] == 0 && rx_last[6] == 0 && rx_last[7] == 1 &&
+        CHECK(rx_n == 5 + 2 + 28 + 1 && rx_last[4] == 99 && rx_last[5] == 0 && rx_last[6] == 0 && rx_last[7] == 1 &&
                   rx_last[7 + 4] == (lnp_cur == LNP_NONE ? 127 : lnp_cur) && rx_last[7 + 14] == song.g[G_FILT] + 64 &&
                   rx_last[7 + 11] == (song.g[G_BPM] & 127) && rx_last[7 + 12] == (song.g[G_BPM] >> 7),
-              "STATE GET: sub 0, rc 0, 21 bytes (%u)", (unsigned)rx_n);
+              "STATE GET: sub 0, rc 0, 28 bytes (%u)", (unsigned)rx_n);
+        CHECK(rx_last[7 + 21] == (lnp_place < 16u ? lnp_place : 127u) && rx_last[7 + 22] == (lnp_cur == LNP_NONE ? 0u :
+              lnp_nsounds()) && rx_last[7 + 23] == (uint8_t)(lnp_drums_muted() != 0),
+              "STATE GET (2.0): the chosen place %u, %u sounds, the drums", rx_last[7 + 21], rx_last[7 + 22]);
+        if (lnp_cur != LNP_NONE && lnp_nsounds() >= 2u) {   /* (2.0: another chosen, the drums muted: pushed) */
+            uint32_t p1 = lnp_place_of(1), dm = (uint32_t)lnp_drums_muted();
+            a1[0] = 1;
+            ed(99, a1, 1);
+            rx_n = 0;
+            lnp_play_place(p1);
+            lnp_drums_mute(!dm);
+            fm1_ms += 50; ed_service(); rx_take();
+            CHECK(rx_n == 5 + 28 + 1 && rx_last[4] == 100 && rx_last[5 + 21] == p1 && rx_last[5 + 23] == !dm,
+                  "STATE (2.0): a sound chosen, the drums muted: pushed (%u, %u)", rx_last[5 + 21], rx_last[5 + 23]);
+            lnp_drums_mute((int)dm);
+            lnp_play_place(lnp_place_of(0));
+            a1[0] = 2;
+            ed(99, a1, 1);
+            a1[0] = 0;
+        }
         a1[0] = 1;
         ed(99, a1, 1);
         CHECK(rx_last[4] == 99 && rx_last[5] == 1 && rx_last[6] == 0 && lnp_sv_on, "STATE WATCH: on, the state now");
@@ -810,7 +829,7 @@ int main(void)
         CHECK(rx_n == 0, "STATE WATCH: nothing changed, nothing pushed");
         song.g[G_FILT] = 30 - 64;
         fm1_ms += 50; ed_service(); rx_take();
-        CHECK(rx_n == 5 + 21 + 1 && rx_last[4] == 100 && rx_last[5 + 14] == 30, "STATE: FILTER moved, pushed (cmd 100)");
+        CHECK(rx_n == 5 + 28 + 1 && rx_last[4] == 100 && rx_last[5 + 14] == 30, "STATE: FILTER moved, pushed (cmd 100)");
         rx_n = 0;
         song.g[G_FILT] = 31 - 64;
         fm1_ms += 10; ed_service(); rx_take();

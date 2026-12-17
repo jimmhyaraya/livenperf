@@ -186,6 +186,35 @@ int main(void)
         CHECK(trk[0].p[P_LEVEL] == sv && !lnp_unsaved(), "QF-05: Show left, T1's LEVEL as before (%d), not unsaved",
               trk[0].p[P_LEVEL]);
     }
+    {   /* (2.0 "sounds") the pedal's SND- / SND+ the song's list, DRUMS the drums' mute, STOP > CC 86 by default */
+        uint32_t c;
+        lnp_pedset = 6u, lnp_rmt_sync();                 /* (PEDAL CH 5, as GLO > MIDI CHANNELS sets it) */
+#define PED(cc) do { lnp_on_show_msg(0xB0u, 4u, (cc), 127u); fm1_ms += 400; frames(2); lnp_on_show_msg(0xB0u, 4u, (cc), 0u); \
+                     fm1_ms += 400; frames(2); } while (0)
+        CHECK(lnp_ped[LNP_PA_STOP] == 86u && !strcmp(LNP_PAN[LNP_PA_STOP], "STOP") && !strcmp(LNP_PAN[LNP_PA_MUTE], "DRUMS"),
+              "pedal: STOP > on CC 86 by default (%u), MUTE named DRUMS", lnp_ped[LNP_PA_STOP]);
+        lnp_play_place(lnp_place_of(0));
+        PED(lnp_ped[LNP_PA_SNDU]);
+        CHECK(lnp_list_pos(lnp_place) == 1u, "pedal SND+: the second sound (%u)", lnp_list_pos(lnp_place));
+        PED(lnp_ped[LNP_PA_SNDD]);
+        CHECK(lnp_list_pos(lnp_place) == 0u, "pedal SND-: the first again (%u)", lnp_list_pos(lnp_place));
+        c = (uint32_t)lnp_drums_muted();
+        PED(lnp_ped[LNP_PA_MUTE]);
+        CHECK((uint32_t)lnp_drums_muted() == !c && !lnp_mute, "pedal DRUMS: the drums' mute (%d), not the master",
+              lnp_drums_muted());
+        PED(lnp_ped[LNP_PA_MUTE]);
+        CHECK((uint32_t)lnp_drums_muted() == c, "pedal DRUMS again: back");
+        PED(lnp_ped[LNP_PA_STOP]);
+        CHECK(lnp_list_pos(lnp_place) == 0u, "pedal STOP >: nothing ringing, nothing else changes");
+        lnp_ped[LNP_PA_STOP] = 40u;                      /* (kept in the setlist object's ext[7]) */
+        lnp_set_touch();
+        lnp_set_save();
+        lnp_ped[LNP_PA_STOP] = 0u;
+        lnp_set_read();
+        CHECK(lnp_ped[LNP_PA_STOP] == 40u && lnp_setobj_xip->ext[7] == 40u, "pedal STOP > on CC 40: kept (%u)",
+              lnp_ped[LNP_PA_STOP]);
+        lnp_pedset = 0u, lnp_rmt_sync();
+    }
     printf(fails ? "lnp_pads: FAILED\n" : "lnp_pads: ok\n");
     return fails ? 1 : 0;
 }

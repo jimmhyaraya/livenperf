@@ -5,10 +5,13 @@
  * field changes, 33 ms apart at least), 2 UNWATCH. Replies: sub, rc, then the state (GET, WATCH). Read only, nothing
  * written; off until an app asks; the watch ends 10 s after the last request (PING, STATS, STATE...), on a USB reset
  * or with USB gone. sub 3 SCREEN (0.6, the app's help, package 5): the screen shown, by the name the manual's "Every
- * screen" annex gives it (ASCII, 0-terminated, 20 at most); read only, safe playing and in SHOW */
+ * screen" annex gives it (ASCII, 0-terminated, 20 at most); read only, safe playing and in SHOW. (2.0 "sounds",
+ * contract 5) 28 bytes, byte 0 still 1 (an app reading 21 reads on): 21 the chosen place 0..15 (127 none), 22 the
+ * sounds in the list, 23 the drums muted, 24..26 the places still ringing, bit p (24 places 0..6, 25 7..13, 26 14..15),
+ * 27 the chosen one's LAYER partner + 1 (0 none) */
 #define LNP_ED_STATE 99u
 #define LNP_ED_STATE_PUSH 100u
-#define LNP_SV_N 21u
+#define LNP_SV_N 28u
 static void ed_begin(uint32_t cmd);                      /* (editor.c, after this file) */
 static void ed_send(void);
 static int ed_room(void);
@@ -48,6 +51,14 @@ UI_SMALL static void lnp_sv_fill(uint8_t *s)
     s[18] = lnp_stage || ui.home ? 0u : (uint8_t)(lnp_level(pg) & 127u);
     s[19] = lnp_stage || ui.home ? 127u : ui.page & 127u;
     s[20] = (uint8_t)lnp_sv_slot(lnp_cue);
+    s[21] = lnp_place < 16u ? lnp_place : 127u;          /* (2.0: the chosen sound, the list, the drums, what rings) */
+    s[22] = (uint8_t)(lnp_cur != LNP_NONE ? lnp_nsounds() & 127u : 0u);
+    s[23] = (uint8_t)(lnp_drums_muted() != 0);
+    for (b = 0; b < 16u; b++)
+        if (b != lnp_place && lnp_place_ringing(b))
+            s[24u + b / 7u] |= (uint8_t)(1u << (b % 7u));
+    b = lnp_place < 16u ? lnp_place_layer(lnp_place) : LNP_NONE;
+    s[27] = (uint8_t)(b < 16u ? b + 1u : 0u);
 }
 /* the screen's name, as the manual's annex: the stage and SHOW's, the menu, the drums', a page's title (FILTER: whose;
  * GLO's: LNP_GLO_TI) */

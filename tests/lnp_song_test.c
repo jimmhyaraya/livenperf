@@ -2715,7 +2715,7 @@ int main(void)
         {                                                /* phase 8: the pedal (GLO > MIDI 5) */
             uint32_t a0, s0;
             for (a0 = 0; a0 < LNP_PA; a0++)
-                CHECK(lnp_ped[a0] == (a0 == LNP_PA_DROP ? 85u : 20u + a0), "MIDI 5: action %u on CC %u by default (DROP 85, 0.5)", (unsigned)a0, (unsigned)lnp_ped[a0]);
+                CHECK(lnp_ped[a0] == (a0 == LNP_PA_DROP ? 85u : a0 == LNP_PA_STOP ? 86u : 20u + a0), "MIDI 5: action %u on CC %u by default (DROP 85, 0.5; STOP 86, 2.0)", (unsigned)a0, (unsigned)lnp_ped[a0]);
             lnp_knob(GR_LMCH, 2, 6);   /* (PEDAL 5: from OFF, 0.5) */
             song.playing = 0;
             song.sel = 0;

@@ -3112,7 +3112,7 @@ UI_SMALL static void lnp_knob_ped(uint32_t slot, int32_t steps) /* 8: ACTION, TY
     if (slot != 1u)
         return;
     if (lnp_ped[lnp_pact] == LNP_PED_OFF && steps > 0)   /* (from OFF: its factory CC first, 20.., DROP 85) */
-        lnp_ped[lnp_pact] = (uint8_t)(lnp_pact == LNP_PA_DROP ? 85u : 20u + lnp_pact);
+        lnp_ped[lnp_pact] = (uint8_t)(lnp_pact == LNP_PA_DROP ? 85u : lnp_pact == LNP_PA_STOP ? 86u : 20u + lnp_pact);
     else
         lnp_ped[lnp_pact] = (uint8_t)lnp_code_walk(lnp_ped[lnp_pact], accel(EN_K1 + 1u, steps, 255), lnp_ped_busy);
     lnp_ped_sync();

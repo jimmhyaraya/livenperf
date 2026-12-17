@@ -152,13 +152,17 @@ UI_SMALL static void lnp_midi_poll(void)
             else if (a == LNP_PA_TAP)
                 lnp_tap(lnp_tq_ms);                      /* (its press's ms: the burst filter held it) */
             else if (a <= LNP_PA_SNDU)
-                lnp_snd_step(a == LNP_PA_SNDU ? 1 : -1);
+                lnp_sound_step(a == LNP_PA_SNDU ? 1 : -1);   /* (2.0 "sounds": the song's list, as SELECT) */
             else if (a == LNP_PA_LATCH)
                 lnp_latch_tgl();
             else if (a == LNP_PA_END)
                 lnp_end_tgl();
-            else
-                lnp_mute_tgl();
+            else if (a == LNP_PA_STOP)
+                lnp_ring_stop();                         /* (2.0: STOP >) */
+            else {
+                lnp_drums_mute_toggle();                 /* (2.0: MUTE, the drums') */
+                ui_message(lnp_drums_muted() ? "DRUMS MUTED" : "DRUMS ON");
+            }
         }
     }
 }
