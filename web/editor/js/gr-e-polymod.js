@@ -157,7 +157,7 @@ function filter(e, m) {
 // the factory sounds (POLYMOD_PRESETS): their 8 values, ADSR and ENV > FILTER
 const ex = (name, e, [a, d, s, r], fenv) => ({ name, e, p: { [P.ATK]: a, [P.DEC]: d, [P.SUS]: s, [P.REL]: r, [P.ED_FLT]: fenv } });
 export default {
-  pages: ["OSC", "FLT"],
+  pages: ["OSC", "MOD+FLT"],
   defaults: [0, 0, 7, 60, 0, 0, 70, 20],
   examples: [
     ex("SYNC SWEEP", [2, 0, 7, 0, 90, 0, 84, 30], [0, 90, 90, 30], 20), ex("BELL MOD", [1, 1, 19, 60, 70, 3, 80, 20], [0, 70, 56, 60], 10),

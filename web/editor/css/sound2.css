@@ -352,3 +352,14 @@ body.editing .playbox.card { margin: 0 0 4px; }
 body.editing main { padding: 2px 8px 2px; }
 body.editing section.sedview { padding: 2px 8px; }
 body.editing .sed .sedstrip { margin-bottom: 0; }
+
+/* graphs (2.0 UX 17-dic): header = page name in its colour + graph tabs + the reading (right, dim); pictures above the cells */
+.sed fieldset.pg.grp { padding-top: 8px; }
+.sed .grh { display: flex; gap: 10px; align-items: baseline; white-space: nowrap; overflow: hidden; margin: 0; }
+.sed .grh .grt { font: 400 16px LNP, ui-monospace, monospace; color: var(--a); }
+.sed .grtab { color: #8a6a3a; cursor: pointer; padding-bottom: 2px; border-bottom: 2px solid transparent; }
+.sed .grtab.on { color: #ffe2b0; border-bottom-color: var(--a); }
+.sed .grtab.one { cursor: default; border-bottom-color: transparent; }
+.sed .grro { margin-left: auto; color: #8a6a3a; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sed .grs { display: grid; gap: 8px; grid-template-columns: 1fr; flex: 0 0 auto; }
+.sed .grs canvas.grc { height: 132px; }

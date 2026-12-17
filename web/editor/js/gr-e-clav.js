@@ -103,7 +103,7 @@ const H_REF = harm(0, 1), NH = 12;
 const pct = (v) => Math.round((v * 100) / 127) + "%";
 
 const CLAV = {
-  pages: ["STRING", "TONE"],
+  pages: ["TONE", "STRIKE"],
   defaults: [0, 1, 90, 50, 60, 20, 40, 0],
   examples: [
     { name: "FUNK CLAV", e: [0, 1, 90, 50, 60, 20, 40, 0], p: { [P.ATK]: 0, [P.DEC]: 86, [P.SUS]: 40, [P.REL]: 14 } },

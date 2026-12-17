@@ -1607,19 +1607,61 @@ function soundEditor(s) {
   // page 2 under FILTER, the sound's own (page 0) and ENV / LFO in their row. A picture's reading goes to the panel's caption line
   const en = d.kind === 1 && GR ? (GR.engineOf(st.info.engines[d.engine]) ? st.info.engines[d.engine] : GR.engineOf(d.engine) ? d.engine : null) : null;   // (its name; the protocol number where the unit names it otherwise)
   const gdata = () => ({ fm6Bank: lib && lib.fm6 ? lib.fm6.slots : undefined });
-  const grFor = (scc) => {
+  // (2.0) ONE table of the EDIT page titles (the team's): the arrays `pages` of the engines' gr-e-*.js, with the two that differ
+  // (REZO: BODY | EXCT; CHIP in SID mode: page 2 = FILT)
+  const pageTitle = (i) => {
+    if (!en || !GR.ENGINES[en]) return "";
+    if (en === "REZO") return ["BODY", "EXCT"][i];
+    if (en === "CHIP" && i === 1 && (d.p[st.info.pe0] | 0) >= 5) return "FILT";
+    return (GR.ENGINES[en].pages || [])[i] || "";
+  };
+  const PGCOL = { "sc-osc": "#6E9BE0", "sc-flt": "#6CBE8C", "sc-env": "#E3CF5C", "sc-lfo": "#E0664A" };
+  const HOME = { "sc-osc": 1, "sc-flt": 2, "sc-env": "env", "sc-lfo": "lfo" };
+  sed.gshow = sed.gshow || {};                                  // (the panel's pictures shown, by home: kept when the screen is redrawn)
+  // a panel's pictures: the main ones (2 at most) always, the others as tabs in its header that take the second place (by a tap, or by touching
+  // one of their cells: they stay when it is let go); one picture = full width, two = half and half; the reading goes in the header, right
+  const grFor = (scc, title) => {
     if (!en) return null;
-    const gs = GR.graphs(en).filter((g) => scc === "sc-osc" ? g.page === 1 : scc === "sc-flt" ? g.page === 2 : scc === "sc-env" ? g.page === 0 && g.id !== "lfo" : scc === "sc-lfo" ? g.id === "lfo" : false);
-    if (!gs.length) return null;
-    const o = () => ({ data: gdata(), nolabel: true });
-    const ws = gs.map((g) => { const cv = h("canvas", { class: "grc vz2", "data-kind": g.id, title: String(g.title || g.id).toUpperCase() + (g.why ? " · " + g.why : "") });
-      return { g, cv, draw: () => GR.draw(cv, en, d.p, g.id, o()), read: () => { const pc = GR.picture(g.id, en, d.p, o()); return pc && pc.label ? String(pc.label).toUpperCase() : ""; } }; });
-    const nn = ws.filter((w) => !w.g.wide).length, per = Math.max(1, nn <= 3 ? nn : 2);          // (up to 3 side by side, a wide one on its own row)
-    const el = h("div", { class: "grs" }, ws.map((w) => h("div", { class: "gw" + (w.g.wide ? " wide" : ""), "data-kind": w.g.id, style: w.g.wide ? "" : `flex-basis:calc(${(100 / per).toFixed(3)}% - 4px)` }, w.cv)));
-    const draw = () => { for (const w of ws) w.draw(); };
-    const reading = () => ws.flatMap((w) => { const r = w.read(); return r ? [ws.length > 1 && w.g.title && !/^(OSC|FLT|ENV|LFO)$/i.test(w.g.title) ? String(w.g.title).toUpperCase() + " " + r : r] : []; });
+    const home = HOME[scc], all = GR.graphs(en).filter((g) => g.home === home);
+    if (!all.length) return null;
+    const col = PGCOL[scc], main = all.filter((g) => g.main).slice(0, 2);
+    let shown = (sed.gshow[home] || []).filter((id) => all.some((g) => g.id === id));
+    if (!shown.length) shown = main.map((g) => g.id);
+    const ws = all.map((g) => ({ g, cv: h("canvas", { class: "grc", "data-kind": g.id, title: String(g.title || g.id).toUpperCase() + (g.why ? " · " + g.why : "") }) }));
+    const grid = h("div", { class: "grs" }, ws.map((w) => w.cv)), ro = h("span", { class: "grro" });
+    const tabs = all.length > 1 ? all.map((g) => h("span", { class: "grtab", "data-g": g.id, role: "button", onclick: () => show(g.id) }, String(g.title).toUpperCase())) : [];
+    const one = all.length === 1 && String(all[0].title).toUpperCase() !== String(scc === "sc-env" ? "ENV" : scc === "sc-lfo" ? "LFO" : title).toUpperCase() ? [h("span", { class: "grtab on one" }, String(all[0].title).toUpperCase())] : [];
+    const head = h("div", { class: "grh", style: `--a:${col}` }, h("b", { class: "grt" }, scc === "sc-env" ? "ENV" : scc === "sc-lfo" ? "LFO" : title), ...tabs, ...one, ro);
+    const draw = () => {
+      const rd = [];
+      ws.forEach((w) => {
+        const on = shown.includes(w.g.id);
+        w.cv.style.display = on ? "" : "none";
+        if (!on) return;
+        const r = GR.draw(w.cv, en, d.p, w.g.id, { data: gdata(), color: col });
+        if (r && r.label) rd.push(String(r.label).toUpperCase());
+      });
+      grid.style.gridTemplateColumns = shown.length > 1 ? "1fr 1fr" : "1fr";
+      head.querySelectorAll(".grtab[data-g]").forEach((t) => t.classList.toggle("on", shown.includes(t.dataset.g)));
+      ro.textContent = rd.join("  ·  ");
+    };
+    const show = (id) => {
+      if (shown.includes(id)) return;
+      const first = shown.length ? shown[0] : main.length ? main[0].id : null;
+      shown = first && first !== id ? [first, id] : [id]; sed.gshow[home] = shown; draw();
+    };
+    // touching a cell (k = the engine's value 0..7) brings the picture that waits for it
+    const hook = (ctls, ks) => {
+      const hit = (ev) => {
+        const cell = [...ctls.children].find((c) => c.contains(ev.target)), k = ks.get(cell);
+        if (k == null) return;
+        const g = all.find((x) => !x.main && (x.trigger || []).includes(k));
+        if (g) show(g.id);
+      };
+      ctls.addEventListener("pointerdown", hit, true); ctls.addEventListener("focusin", hit);
+    };
     draw(); sed.redraw.push(draw); setTimeout(draw, 0);
-    return { el, draw, reading };
+    return { head, el: grid, hook };
   };
   const vizFor = (ids, scc) => {
     const eng = ids.filter((i) => i >= st.info.pe0 && i < st.info.pe0 + 8).length ? Array.from({ length: 8 }, (_, i) => st.info.pe0 + i) : null;
@@ -1642,7 +1684,7 @@ function soundEditor(s) {
   sed.gOf = gOf;
   sed.live = live;
   const titles = sed.names ? sed.names.titles : [];
-  const groups = groupsFor(d.kind, st.info.pe0, AT_UI && st.info.board === 1).flatMap(([g, ids]) => (g === "gEngine" ? [[titles[0] || T("gEngine"), ids.slice(0, 4), "sc-osc", g], [titles[1] || T("gEngine"), ids.slice(4), "sc-flt", g]] : [[T(g), ids, { gEnv: "sc-env", gLfo: "sc-lfo", gFx: "sc-fx", gArp: "sc-arp", gVoice: "sc-voice", gSlicer: "sc-slc", gMix: "sc-mix", gAt: "sc-at" }[g] || "", g]]));
+  const groups = groupsFor(d.kind, st.info.pe0, AT_UI && st.info.board === 1).flatMap(([g, ids]) => (g === "gEngine" ? [[pageTitle(0) || titles[0] || T("gEngine"), ids.slice(0, 4), "sc-osc", g], [pageTitle(1) || titles[1] || T("gEngine"), ids.slice(4), "sc-flt", g]] : [[T(g), ids, { gEnv: "sc-env", gLfo: "sc-lfo", gFx: "sc-fx", gArp: "sc-arp", gVoice: "sc-voice", gSlicer: "sc-slc", gMix: "sc-mix", gAt: "sc-at" }[g] || "", g]]));
   const reload = (f) => sq(async () => { sed.busy = true; render(); await f(); await soundMeta(); sed.busy = false; render(); });
   const pick = (engine, preset) => reload(async () => {
     const old = sed.names && sed.names.list[d.preset];
@@ -1711,34 +1753,28 @@ function soundEditor(s) {
   const SFIRST = new Set(["sc-osc", "sc-flt"]);                 // (cells first, the pictures under them; ENV / LFO: the pictures above)
   const parts = groups.flatMap(([title, ids, scc, gk]) => {
     const isArp = d.kind === 1 && ids[0] === 17;
-    const c = isArp ? arpCells(ids) : ids.filter((id) => !(d.kind === 1 && id === P_TRANS)).flatMap((id) => ctl(id, scc) || []);   // (TRANS: at the top, transCtl)
+    const cellOf = new Map();                                   // (a cell -> the engine's value 0..7 it sets, for the pictures that wait for it)
+    const c = isArp ? arpCells(ids) : ids.filter((id) => !(d.kind === 1 && id === P_TRANS)).flatMap((id) => { const e = ctl(id, scc) || []; if (id >= st.info.pe0 && id < st.info.pe0 + 8) [].concat(e).forEach((x) => cellOf.set(x, id - st.info.pe0)); return e; });   // (TRANS: at the top, transCtl)
     if (!c.length) return [];
     if (!MAIN.includes(scc)) {                                  // the strip: one row of cells, a coloured label over each group
       const lk = "sg" + String(gk || "").slice(1), lt = T(lk);
       const grp = h("div", { class: "sgrp " + (scc || "sc-mix") }, h("div", { class: "slab" }, lt !== lk ? lt : title), h("div", { class: "scells" }, c));
       return isArp ? [[scc, grp], ["arppat", patEditor(s, sed.k, d)]] : [[scc, grp]];
     }
-    const gr = d.kind === 1 ? grFor(scc) : null;
-    const vz = gr ? [] : d.kind === 1 ? vizFor(ids, scc) : [];
+    const gr = d.kind === 1 ? grFor(scc, title) : null;
+    const vz = gr || (d.kind === 1 && en) ? [] : d.kind === 1 ? vizFor(ids, scc) : [];
     const np = Math.ceil(c.length / 4), pages = Array.from({ length: np }, (_, i) => c.slice(i * 4, i * 4 + 4));   // (2.0) a row of 4 = a page of the unit
     // the page caption on the legend line (the panel's first row; the others only as the cells' tooltip); the picture's reading beside it
-    const cap0 = (i) => T("pageCap", { t: title, i: String(i + 1), n: String(np), k: String(pages[i].length) });
+    const ep = en && (scc === "sc-osc" || scc === "sc-flt");   // (an engine's EDIT page 1/2 or 2/2; the others by the rows of 4)
+    const cap0 = (i) => T("pageCap", { t: title, i: String(ep ? (scc === "sc-osc" ? 1 : 2) : i + 1), n: String(ep ? 2 : np), k: String(pages[i].length) });
     pages.forEach((pg, i) => pg.forEach((el) => { if (el.title !== undefined) el.title = (el.title ? el.title + " · " : "") + cap0(i); }));
     const capEl = h("div", { class: "pagecap pc1" }, cap0(0));
-    const setCap = () => {
-      if (!gr) return;
-      const full = cap0(0), short = full.replace(/ · K1 \S+ K\d+$/, ""), parts = gr.reading().join(" · ").split(" · ").filter(Boolean), room = 48;
-      let head = full, tail = parts.slice();
-      if (head.length + (tail.length ? 3 : 0) + tail.join(" · ").length > room) head = short;
-      while (tail.length && head.length + 3 + tail.join(" · ").length > room) tail.pop();
-      capEl.textContent = head + (tail.length ? " · " + tail.join(" · ") : "");
-    };
-    if (gr) { setCap(); sed.redraw.push(setCap); }
     const cells = pages.flatMap((pg, i) => (i ? pg : [capEl, ...pg]));
     const ctls = h("div", { class: "ctls" }, cells);
+    if (gr) gr.hook(ctls, cellOf);
     const wells = gr ? gr.el : vz.length ? h("div", { class: "viz" }, vz) : null;
-    return [[scc, h("fieldset", { class: "pg" + (wells ? " vzp" : "") + (scc ? " " + scc : "") }, h("legend", {}, title),
-      ...(SFIRST.has(scc) ? [ctls, wells] : [wells, ctls]))]];
+    return [[scc, h("fieldset", { class: "pg" + (wells ? " vzp" : "") + (gr ? " grp" : "") + (scc ? " " + scc : "") }, gr ? gr.head : h("legend", {}, title),
+      ...(SFIRST.has(scc) && !gr ? [ctls, wells] : [wells, ctls]))]];
   }).map(([scc, el]) => [scc, [].concat(el).filter(Boolean)]);
   return h("div", { class: "sed" }, sndHead(),
     h("div", { class: "sedgrid" }, parts.filter(([c]) => MAIN.includes(c)).flatMap(([, el]) => el)),

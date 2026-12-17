@@ -11,11 +11,16 @@
 //   panels(engine)                        the kinds it shows: ["osc", "filter", "env", "lfo"] less the ones it has not
 //   graphs(engine)                        (2.0, Jim: "cada motor sus propios gráficos") the engine's own list of pictures:
 //                                         [{ id, title, page: 1 | 2 (the EDIT page whose values it shows) | 0 (the sound),
-//                                         why, h (a height in px that suits it) }], ENV and LFO last unless the engine
-//                                         draws its own; draw / picture take an id of it as kind
+//                                         why, h (a height in px that suits it), home (its panel on the 2 x 2 screen: 1, 2,
+//                                         "env", "lfo"), main (shown by default: 2 a panel at most), cells (the EDIT values
+//                                         0..7 that move it), trigger (a hidden one's: touching these cells shows it in the
+//                                         panel's second place) }] (gr-layout.js); ENV and LFO last unless the engine
+//                                         draws its own; draw / picture take an id of it as kind; draw returns { label }
+//                                         (the readout, for the panel's header: UX) or false
 // opts: { bpm (ENV / LFO SYNC, 120), color (the panel's), bg, animate (true: 120 ms between two pictures),
 //   data: what the editor knows beyond the sound: { fm6Bank: [27 packed FM6 patches or null] (B1..B27, as read from
 //   the unit), samples: { [set index]: { env: [0..1 ...], loop: [a, b] } } (USR slots the editor has the audio of) } }
+import { LAYOUT } from "./gr-layout.js";
 import { P, PE0, modsOf, sameLines, envPicture, lfoPicture, clamp } from "./gr-core.js";
 import ANALOG from "./gr-e-analog.js";
 import LADDER from "./gr-e-ladder.js";
@@ -62,8 +67,9 @@ export function graphs(engine) {
   if (!e) return COMMON.slice();
   const own = e.graphs ? e.graphs.map((g) => ({ h: 132, page: 0, ...g })) :
     [...(e.osc ? [{ id: "osc", title: (e.pages || [])[0] || "OSC", page: 1, h: 132 }] : []), ...(e.filter ? [{ id: "filter", title: (e.pages || [])[1] || "FLT", page: 2, h: 132 }] : [])];
-  const ids = new Set(own.map((g) => g.id));
-  return [...own, ...COMMON.filter((g) => !ids.has(g.id) && !(e.hide || []).includes(g.id))];
+  const ids = new Set(own.map((g) => g.id)), lay = LAYOUT[n] || {};
+  return [...own, ...COMMON.filter((g) => !ids.has(g.id) && !(e.hide || []).includes(g.id))].map((g) =>
+    g.id === "env" || g.id === "lfo" ? { ...g, home: g.id, main: true, cells: [] } : { ...g, main: true, home: g.page || 1, cells: [], ...(lay[g.id] || {}) });
 }
 // (1.0 of this module) the four fixed panels: "osc" = the first picture of EDIT page 1, "filter" of page 2
 export function panels(engine) {
@@ -115,11 +121,11 @@ export function draw(canvas, engine, p, kind, opts = {}) {
   const st = last.get(canvas) || {};
   if (st.raf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(st.raf);
   st.raf = 0;
-  const style = { color: opts.color || COLORS[kind] || colorOf(engine, kind), bg: opts.bg === undefined ? UI.well : opts.bg, nolabel: !!opts.nolabel };
+  const style = { color: opts.color || COLORS[kind] || colorOf(engine, kind), bg: opts.bg === undefined ? UI.well : opts.bg };
   if (!pic) { paint(canvas, null, style); last.set(canvas, { pic: null }); return false; }
   const from = st.pic;
   const tween = opts.animate !== false && from && sameShape(from, pic) && !reduced() && typeof requestAnimationFrame === "function";
-  if (!tween) { paint(canvas, pic, style); last.set(canvas, { pic }); return true; }
+  if (!tween) { paint(canvas, pic, style); last.set(canvas, { pic }); return { label: pic.label || "" }; }
   const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
   const step = (t) => {
     const k = clamp((t - t0) / ANIM_MS, 0, 1), e = 1 - Math.pow(1 - k, 3);
@@ -129,7 +135,7 @@ export function draw(canvas, engine, p, kind, opts = {}) {
     else if (s) s.raf = 0;
   };
   last.set(canvas, { pic, raf: requestAnimationFrame(step) });
-  return true;
+  return { label: pic.label || "" };
 }
 // a picture's colour by the EDIT page it shows: page 1 as OSC, page 2 as FILTER (the UX direction's sections)
 const colorOf = (engine, id) => { const g = graphs(engine).find((x) => x.id === id); return g && g.color ? g.color : g && g.page === 2 ? COLORS.filter : COLORS.osc; };
@@ -157,11 +163,15 @@ export function paint(target, pic, style = {}) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     W = cw; H = ch;
   } else { ctx = target.ctx; W = target.width; H = target.height; }
-  const color = style.color || COLORS.osc, pad = 8, top = pic && pic.label && !style.nolabel ? 28 : pad;   // (room for the summary above)
+  // (UX 17-dic) the readout (pic.label) goes in the panel's header, out of the well: drawn here only with readout "inside".
+  // Axis words and labels under the picture get a 16 px strip of their own below the trace
+  const inside = style.readout === "inside", pad = 8, color = style.color || COLORS.osc;
+  const top = pic && pic.label && inside ? 28 : pad;
+  const strip = pic && ((pic.grid && pic.grid.logX) || (pic.labels || []).some((t) => !t.valign && t.y < 0.5)) ? 18 : 0;
   ctx.clearRect(0, 0, W, H);
   if (style.bg) { ctx.fillStyle = style.bg; ctx.fillRect(0, 0, W, H); }
   if (!pic) return;
-  const X = (x) => x * W, Y = (y) => H - pad - y * (H - pad - top);
+  const X = (x) => x * W, Y = (y) => H - pad - strip - y * (H - pad - strip - top);
   // guides
   const g = pic.grid || { cols: 8, rows: 4 };
   ctx.save();
@@ -186,8 +196,8 @@ export function paint(target, pic, style = {}) {
   for (const l of pic.lines.filter((l) => l.ghost)) { path(l.pts); ctx.strokeStyle = color; ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.stroke(); }
   ctx.globalAlpha = 1;
   for (const l of pic.lines.filter((l) => !l.ghost)) {
-    if (l.fill && l.pts.length) {
-      const base = l.fill === "mid" ? Y(0.5) : Y(0) + pad;
+    if (l.fill === "bottom" && l.pts.length) {                     // (UX: a fill only under responses and envelopes, not waves)
+      const base = Y(0) + (strip ? 0 : pad);
       path(l.pts);
       ctx.lineTo(X(l.pts[l.pts.length - 1][0]), base); ctx.lineTo(X(l.pts[0][0]), base); ctx.closePath();
       ctx.fillStyle = color; ctx.globalAlpha = 0.14; ctx.fill(); ctx.globalAlpha = 1;
@@ -211,7 +221,8 @@ export function paint(target, pic, style = {}) {
   ctx.globalAlpha = 1;
   // words: the summary top right, the labels where they say; the device's own letters
   ctx.font = "16px LNP, monospace"; ctx.textBaseline = "top"; ctx.fillStyle = UI.dim;
-  if (pic.label && !style.nolabel) { ctx.textAlign = "right"; ctx.fillText(String(pic.label).toUpperCase(), W - 8, 6); }
+  if (strip) { ctx.fillStyle = style.bg || UI.well; ctx.fillRect(0, H - strip, W, strip); ctx.fillStyle = UI.dim; }
+  if (pic.label && inside) { ctx.textAlign = "right"; ctx.fillText(String(pic.label).toUpperCase(), W - 8, 6); }
   for (const t of pic.labels || []) {
     ctx.textAlign = t.align === "center" ? "center" : t.align === "right" ? "right" : "left";
     ctx.fillStyle = t.color === "text" ? UI.text : t.color === "line" ? color : UI.dim;

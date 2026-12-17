@@ -145,7 +145,7 @@ function runPic(e, m, ctx) {
 }
 
 export default {
-  pages: ["OSC", "FLT"],
+  pages: ["FILTER", "ACCENT"],
   defaults: [0, 40, 90, 70, 40, 80, 30, 0],
   examples: [
     { name: "ACID LINE", e: [0, 30, 100, 80, 30, 90, 30, 0], p: { [P.TRANS]: -12, [P.GLIDE]: 16, [P.VOICE]: 1 } },

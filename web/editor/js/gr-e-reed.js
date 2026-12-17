@@ -157,7 +157,7 @@ function bellows(e, m) {
 // the presets of eng_reed.c (ADSR as their p)
 const ex = (name, e, [a, d, s, r]) => ({ name, e, p: { [P.ATK]: a, [P.DEC]: d, [P.SUS]: s, [P.REL]: r } });
 export default {
-  pages: ["REEDS", "AIR"],
+  pages: ["REEDS", "BELLOWS"],
   defaults: [0, 40, 64, 0, 0, 0, 100, 0],
   examples: [
     ex("CUMBIA ACC", [3, 50, 80, 10, 30, 0, 100, 0], [4, 64, 127, 14]), ex("MASTER ACC", [4, 40, 80, 8, 30, 0, 104, 0], [4, 64, 127, 14]),

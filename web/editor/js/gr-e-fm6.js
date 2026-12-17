@@ -291,9 +291,8 @@ function drawNote(e, m, ctx) {
   const Y = (v) => 0.14 + clamp(v, 0, 1) * 0.72;
   return { lines: [{ pts: Bs.map((v, i) => [X(i), Y(v)]), ghost: true }, { pts: a.A.map((v, i) => [X(i), Y(v / a.pk)]), fill: "bottom" },
     { pts: Bh.map((v, i) => [X(i), Y(v)]) }],
-    marks: [off], labels: off < 0.8 ? [{ text: "OFF", x: off + 0.008, y: 0.02 }, { text: msTxt(a.total * 1000), x: 0.99, y: 0.02, align: "right" }]
-      : [{ text: "OFF · " + msTxt(a.total * 1000), x: off - 0.008, y: 0.02, align: "right" }],
-    label: "AREA LOUD · LINE BRIGHT", grid: { cols: 8, rows: 4 } };
+    marks: [off], label: "OFF " + msTxt(off * a.total * 1000) + " · END " + msTxt(a.total * 1000) + " · AREA LOUD · LINE BRIGHT",
+    grid: { cols: 8, rows: 4 } };
 }
 
 const ADSR_OFF = { [P.ATK]: 0, [P.DEC]: 0, [P.SUS]: 127, [P.REL]: 0 };

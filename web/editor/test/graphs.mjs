@@ -74,6 +74,14 @@ for (const name of names) {
     finitePic(picture(g.id, name, p, { data: { fm6Bank: [], samples: {} } }), `${name} ${g.id} (empty data)`);
   }
 }
+for (const name of names) {                                                  // (UX: a 2 x 2 screen, 2 a panel shown)
+  const gl = graphs(name);
+  for (const h of [1, 2, "env", "lfo"]) {
+    const on = gl.filter((g) => g.home === h && g.main).length;
+    ok(on >= 1 && on <= 2, `${name}: panel ${h} shows 1 or 2 (${on})`);
+  }
+  for (const g of gl.filter((x) => !x.main)) ok(g.trigger && g.trigger.length, `${name} ${g.id}: a hidden one has cells that bring it`);
+}
 ok(engineOf(0) === "ANALOG" && engineOf("analog") === "ANALOG" && engineOf(1) === null, "engine by number or name");
 {
   const p = base(); p[PE0 + 4] = 40; const a = picture("filter", "ANALOG", p); p[PE0 + 4] = 100; const b = picture("filter", "ANALOG", p);
