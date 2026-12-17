@@ -10,6 +10,10 @@
  *   - the keys of another keyboard pick parts while the STAGE layer picks (lk_q, as the FM-1's keys, from C: C4 part 1)
  *   - kept with the setlist object (power cycle); an object of before (3,772 B) sent by the editor keeps the map
  *   - DROP's factory pedal is CC 85 */
+#include <stdint.h>
+static uint32_t mo_cap[64], mo_capn;                    /* (2.0) MIDI OUT as sent (usb.c LNP_MIDI_OUT_HOOK) */
+#define LNP_MIDI_OUT_HOOK(p) (mo_cap[mo_capn++ % 64u] = (p))
+#define LNP_MLAST 1                                     /* (2.0: GLO 4's LAST IN, the FM-1's build too, here) */
 #include "editor_host.c"
 
 static int fails;
@@ -32,6 +36,19 @@ static void ed(uint32_t cmd, const uint8_t *a, uint32_t na)
     if (na)
         memcpy(f + 4, a, na);
     usb_sysex(f, 4 + na);
+}
+static void open_page(uint8_t graph)                    /* (lnp_song_test.c's) */
+{
+    uint32_t i;
+    for (i = 0; i < NPAGES; i++)
+        if (PAGES[i].graph == graph) {
+            open_family(PAGES[i].fam);
+            ui.page = (uint8_t)i;
+            ui.fam_last[PAGES[i].fam] = (uint8_t)i;
+            page_entered();
+            ui.force = 1;
+        }
+    frames(2);
 }
 static void midi(uint32_t st, uint32_t d1, uint32_t d2)
 {
@@ -508,6 +525,116 @@ int main(void)
         CHECK(rx_n >= 9 && rx_last[7] == 0u && lnp_setobj_len == sizeof(lnp_setobj_t) && lnp_rc[10] == 128u + 36u &&
                   lnp_rch[10] == 10u,
               "PUT 40 of 3,772 B (an editor of before): taken, the remote's map kept (rc %u)", rx_last[7]);
+    }
+
+    {   /* 2.0, the coordinator 2026-12-17 on QA's MIDI 2.0 test: a generic controller plugged in as it comes */
+        uint32_t a, k, v, n, n0, b0, c0;
+        char w[28];
+        lnp_rmt_get(0);
+        for (a = 0; a < LNP_PA; a++)
+            lnp_ped[a] = (uint8_t)(20u + a);
+        lnp_ped[LNP_PA_DROP] = 85u, lnp_ped[LNP_PA_STOP] = LNP_PED_STOP0, lnp_ped[LNP_PA_MALL] = LNP_PED_OFF;
+        lnp_ped_sync();
+        lnp_rmt_sync();
+        for (a = 0, n = 0; a < LNP_PA; a++)              /* M2 */
+            for (k = 0; k < LNP_RC; k++)
+                n += lnp_ped[a] != LNP_PED_OFF && lnp_ped[a] == lnp_rc[k] && lnp_mch == lnp_rc_ch(k);
+        CHECK(!n && lnp_ped[LNP_PA_STOP] == 80u && lnp_mch == lnp_cch,
+              "M2: the factory's pedal and remote share no code on their channel (%u), STOP > on CC 80", n);
+        lnp_stage = 1;
+        lnp_show = 0;
+        frames(2);
+        b0 = (uint32_t)song.g[G_BPM];
+        fm1_ms += 3000;
+        for (k = 0; k < 3u; k++)                         /* M1: a knob on TAP's CC 24 up and down, three times; */
+            for (v = 0; v < 256u; v += 8u)               /* on PLAY's CC 112, quick */
+                fm1_ms += 20, midi(0xB0u, 24u, v < 128u ? v : 255u - v);
+        for (v = 0; v < 128u; v += 8u)
+            fm1_ms += 10, midi(0xB0u, 112u, v);
+        fm1_ms += 30, midi(0xB0u, 112u, 0u);
+        frames(3);
+        CHECK(song.g[G_BPM] == (int16_t)b0 && !song.playing && !transport_req,
+              "M1: a knob turned on TAP's and on PLAY's CC: no tempo, no PLAY (%d, was %u; %u)", song.g[G_BPM], b0,
+              song.playing);
+        fm1_ms += 2500;
+        for (k = 0; k < 4u; k++) {                       /* (a pedal there still: 127 / 0) */
+            midi(0xB0u, 24u, 127u);
+            fm1_ms += 20;
+            midi(0xB0u, 24u, 0u);
+            fm1_ms += 480;
+        }
+        frames(3);
+        CHECK(song.g[G_BPM] >= 95 && song.g[G_BPM] <= 130 && song.g[G_BPM] != (int16_t)b0,
+              "M1: a pedal on TAP every ~550 ms (the frames' time too): ~110 BPM (%d)", song.g[G_BPM]);
+        song.g[G_BPM] = 100;
+        fm1_ms += 2000;
+        midi(0xB0u, 88u, 64u);                           /* M3: ALGORITHM over MIDI on STAGE, the tempo: first touch */
+        for (k = 1; k <= 4u; k++)
+            fm1_ms += 30, midi(0xB0u, 88u, 64u + 4u * k);
+        frames(3);
+        CHECK(song.g[G_BPM] == 116, "M3: a MIDI knob 16 values in 120 ms: 16 BPM, one a value (%d)", song.g[G_BPM]);
+        lnp_drums_mute(0);
+        audio_blocks(40);
+        memset(pad_lit, 0, sizeof pad_lit);
+        midi(0x99u, 38u, 110u);                          /* M5: MULTI OFF, channel 10: the drums */
+        n = pad_lit[lane_of_note(38u)];
+        CHECK(!lnp_multi && n, "M5: MULTI OFF, NOTE 38 on channel 10: the drums play (lanes %x)", n);
+        n0 = 0;
+        midi(0x89u, 38u, 0u);
+#if LNP_AT
+        c0 = song.sel % NTRK;
+        perf_at[c0] = 0;
+        midi(0xD0u, 100u, 0u);                           /* M6: a keyboard's pressure on PLAY's channel */
+        CHECK(perf_at[c0] == 100u, "M6: channel pressure on PLAY's channel: the sound's (%u)", perf_at[c0]);
+        midi(0xD0u, 0u, 0u);
+#endif
+        mo_capn = 0;                                     /* 6: the keys' MIDI OUT on PLAY's channel, any player */
+        usb.config = 1;
+        track_select(1);                                 /* (the chosen sound on player 2: its channel 2) */
+        c0 = song.sel;
+        CHECK(c0 == 1u && trk_midi_ch(c0) == 1u, "6: the keys on player 2, its channel 2 (%u, %u)", c0, trk_midi_ch(c0));
+        key_down(5);
+        audio_blocks(2);
+        key_up(5);
+        audio_blocks(2);
+        for (k = 0, n = 0, v = 0; k < mo_capn && k < 64u; k++)
+            if (((mo_cap[k] >> 8) & 0xE0u) == 0x80u)
+                n++, v |= 1u << ((mo_cap[k] >> 8) & 15u);
+        CHECK(n >= 2u && v == 1u, "6: the keys' notes on / off to MIDI OUT on PLAY's channel only (%u, channels %x)", n, v);
+        fm1_ms += 2500;                                  /* 7: GLO 4's LAST IN */
+        midi(0xB0u, 21u, 127u);
+        midi(0xB0u, 21u, 0u);
+        lnp_min_what(w);
+        CHECK(!strcmp(w, "C21/1 > SONG+"), "7: LAST IN: %s", w);
+        midi(0x99u, 40u, 90u);
+        lnp_min_what(w);
+        CHECK(!strcmp(w, "N40/10 > DRUMS"), "7: LAST IN: %s", w);
+        midi(0x89u, 40u, 0u);
+        lnp_stage = 0;
+        open_page(GR_LPED);                              /* M7: the pedal's LEARN, the remote's rules */
+        lnp_pact = LNP_PA_SONGU;
+        lnp_plearn = 1;
+        midi(0xB0u, 64u, 127u);
+        CHECK(lnp_ped[LNP_PA_SONGU] == 21u && !strcmp(ui.msg, "RESERVED: NOT ALLOWED"), "M7: CC 64 refused (%u, %s)",
+              lnp_ped[LNP_PA_SONGU], ui.msg);
+        midi(0xB0u, 64u, 0u);
+        lnp_plearn = 1;
+        midi(0x90u, 72u, 100u);
+        CHECK(lnp_ped[LNP_PA_SONGU] == 21u && lnp_ppend && strstr(ui.msg, "PLAYS:SAVE"),
+              "M7: a note the keys play asks SAVE again (%s)", ui.msg);
+        midi(0x80u, 72u, 0u);
+        lnp_act_run = 1;
+        lnp_knob(GR_LPED, 3, 1);
+        lnp_act_run = 0;
+        CHECK(lnp_ped[LNP_PA_SONGU] == 128u + 72u && !lnp_ppend, "M7: SAVE again: N72 taken (%u)", lnp_ped[LNP_PA_SONGU]);
+        lnp_plearn = 1;
+        midi(0xB0u, 112u, 127u);
+        CHECK(lnp_ped[LNP_PA_SONGU] == 128u + 72u && !strcmp(ui.msg, "USED BY PLAY"), "M7: the remote's PLAY: (%s)",
+              ui.msg);
+        midi(0xB0u, 112u, 0u);
+        lnp_plearn = 0;
+        lnp_ped[LNP_PA_SONGU] = 21u;
+        lnp_ped_sync();
     }
 
     printf("lnp_rmt: %s\n", fails ? "FAILED" : "ok");

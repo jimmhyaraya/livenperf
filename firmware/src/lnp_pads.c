@@ -186,7 +186,7 @@ static void lnp_on_ext_pad(uint32_t k, uint32_t v)
             midi_out_note(trk_midi_ch(TRK_DRUM), (uint32_t)LANE_NOTE[n & 15u], 0);
         } else {
             input_off(&trk[lnp_pp_trk[p] % NTRK], n);
-            midi_out_note(trk_midi_ch(lnp_pp_trk[p] % NTRK), n, 0);
+            midi_out_note(LNP_KEY_CH(lnp_pp_trk[p] % NTRK), n, 0);   /* (2.0: PLAY's channel, QA MIDI 6) */
         }
         lnp_pp_note[p] = 0, lnp_pp_drum &= (uint16_t)~(1u << p);
         return;
@@ -208,7 +208,7 @@ static void lnp_on_ext_pad(uint32_t k, uint32_t v)
         return;
     lnp_pp_note[p] = (uint8_t)(n + 1u), lnp_pp_trk[p] = (uint8_t)sel;
     input_on(t, n, v);
-    midi_out_note(trk_midi_ch(sel), n, v);
+    midi_out_note(LNP_KEY_CH(sel), n, v);
 }
 /* PLAY's pressure: each track's, the hardest of its pads held, for its sound's AFTERTOUCH (P_AT, voice.c); the hardest
  * of all as channel aftertouch on its MIDI channel (on a change, at most every 10 ms; 0 when let go) */
@@ -229,11 +229,11 @@ UI_SMALL static void lnp_smk_pressure(void)
             if (lnp_pp_v[p] > at[t])
                 at[t] = lnp_pp_v[p];
             if (lnp_pp_v[p] > a)
-                a = lnp_pp_v[p], ch = trk_midi_ch(t);
+                a = lnp_pp_v[p], ch = LNP_KEY_CH(t);   /* (2.0: PLAY's channel) */
         }
 #if LNP_AT
     for (t = 0; t < NTRK; t++)
-        perf_at[t] = at[t];
+        perf_at[t] = at[t] > lnp_at_ext[t] ? at[t] : lnp_at_ext[t];   /* (2.0: a MIDI keyboard's too, QA MIDI M6) */
 #endif
     if (a == lnp_pp_at || (a && fm1_ms - lnp_pp_at_t < 10u))
         return;

@@ -480,7 +480,9 @@ UI_SMALL static void lnp_pat_from(lnp_song_t *s, uint32_t n, uint32_t t)
 {
     if (n >= LNP_SNDS)
         return;
-    s->pref[n] = t < NPART && arp_plen[t] && arp_pref[t] <= LNP_NPAT ? arp_pref[t] : 0u;
+    s->pref[n] = t < NPART && arp_pref[t] <= LNP_NPAT && (arp_plen[t] || (arp_pref[t] && !lnp_patrec(arp_pref[t] - 1u))) ?
+                 arp_pref[t] : 0u;                       /* (2.0, QA QW-V20-E5: a bank pattern not there, as BK_PUT may
+                                                          * bring it after the song: its reference kept, not lost) */
 }
 UI_SMALL static void lnp_pat_load(uint32_t t, const uint8_t *ev, uint32_t len, uint32_t pref)
 {
@@ -492,7 +494,8 @@ UI_SMALL static void lnp_pat_load(uint32_t t, const uint8_t *ev, uint32_t len, u
     if (len)
         memcpy(arp_pat[t], ev, len);
     arp_plen[t] = (uint8_t)len;
-    arp_pref[t] = (uint8_t)(len ? pref : 0u);
+    arp_pref[t] = (uint8_t)(len || (pref && pref <= LNP_NPAT && !lnp_patrec(pref - 1u)) ? pref : 0u);   /* (2.0, E5: a
+                                                          * pattern not in the bank: its reference, no notes) */
     arp_pgen++;
 }
 UI_SMALL static void lnp_pat_to(uint32_t t, const lnp_song_t *s, uint32_t n)
@@ -501,8 +504,8 @@ UI_SMALL static void lnp_pat_to(uint32_t t, const lnp_song_t *s, uint32_t n)
                             lnp_patrec(s->pref[n] - 1u) : 0;
     if (r)
         lnp_pat_load(t, r->ev, r->len, s->pref[n]);     /* (the bank's; deleted, or none: no pattern) */
-    else
-        lnp_pat_load(t, 0, 0u, 0u);
+    else                                                 /* (2.0, E5: not in the bank: its reference, no notes) */
+        lnp_pat_load(t, 0, 0u, n < LNP_SNDS && s->pref[n] <= LNP_NPAT ? s->pref[n] : 0u);
 }
 /* (0.9) the songs' sounds that play bank slot (but song k's sound n), and the tracks now (but track t) */
 UI_SMALL static uint32_t lnp_pat_refs(uint32_t slot, uint32_t k, uint32_t n, uint32_t t)
@@ -580,7 +583,8 @@ UI_SMALL static void lnp_pat_commit(uint32_t t, uint32_t k, uint32_t n)
     p = arp_pref[t] <= LNP_NPAT ? arp_pref[t] : 0u;
     r = p ? lnp_patrec(p - 1u) : 0;
     if (!len) {
-        arp_pref[t] = 0;
+        if (!p || r)                                     /* (2.0, E5: a reference to a pattern not in the bank kept) */
+            arp_pref[t] = 0;
         return;
     }
     if (r && r->len == len && !memcmp(r->ev, arp_pat[t], len))
@@ -658,9 +662,18 @@ UI_SMALL static void lnp_pv_end(int give_back)
 }
 UI_SMALL static void lnp_pv_keep(void)                   /* (1.2) the sound heard stays: that track's sound now */
 {
-    if (lnp_pv.on && lnp_cur == lnp_pv.cur && lnp_scene == lnp_pv.scn) {
-        if (lnp_pv.trk < NPART)
-            lnp_tsnd[lnp_pv.trk] = lnp_pv.snd;
+    if (lnp_pv.on && lnp_cur == lnp_pv.cur && lnp_scene == lnp_pv.scn && lnp_pv.trk < NPART) {
+        uint32_t t, n = lnp_pv.snd, dup = 0;
+        for (t = 0; n < LNP_SNDS && t < NPART; t++)
+            dup |= t != lnp_pv.trk && lnp_tsnd[t] == n && !trk[t].p[P_MUTE];
+        if (dup) {                                       /* (2.0, QA QF-37: a sound on one player only: the one that */
+            lnp_pv_end(1);                               /* holds it already, chosen there; the heard one given back) */
+            lnp_play_place(n);
+            return;
+        }
+        lnp_tsnd[lnp_pv.trk] = (uint8_t)n;
+        if (lnp_pv.trk == song.sel && n < LNP_SNDS)
+            lnp_place = (uint8_t)n;                      /* (the chosen sound: the one the keys play) */
     }
     lnp_pv_end(0);
 }
@@ -672,7 +685,6 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
         memset(s->name, 0, sizeof s->name);
         s->name[0] = ' ';
     }
-    (void)k;
     s->used = LNP_USED;
     s->ver = LNP_VER5;
     s->np = P_COUNT;
@@ -682,11 +694,18 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
     s->rsv0[0] = (uint8_t)lnp_entm, s->rsv0[1] = (uint8_t)(lnp_entm >> 8);   /* (1.1: ENTRY) */
     s->bpm = song.g[G_BPM];
     s->swing = song.g[G_SWING];
+    lnp_lay_apply(s, k);                                 /* (2.0, E7: a LAYER made on the unit) */
     lnp_smp_cap = 1;
     for (i = 0; i < NPART; i++)                          /* each track into the sound it came from (phase 3: the */
         if (lnp_tsnd[i] < LNP_SNDS) {                    /* others, and the silent tracks, stay as stored) */
-            lnp_snd_from(&s->snd[lnp_tsnd[i]], i);
+            lnp_snd_t *d = &s->snd[lnp_tsnd[i]];
+            int32_t ol = LNP_SP(d, P_LEVEL), op = LNP_SP(d, P_PAN);
+            lnp_snd_from(d, i);
             lnp_pat_from(s, lnp_tsnd[i], i);
+            if (ol == LNP_LV5_OWN && LNP_SP(d, P_LEVEL) == LNP_LV_DEF)
+                lnp_sp_set(d, P_LEVEL, LNP_LV5_OWN);     /* (2.0: its own level and pan, as lnp_sound_put gave them: */
+            if (op == LNP_PAN_OWN && !LNP_SP(d, P_PAN))  /* still its own; choosing a sound is not an edit) */
+                lnp_sp_set(d, P_PAN, LNP_PAN_OWN);
         }
     lnp_smp_cap = 0;
     lnp_snd_from(&s->snd[LNP_PL_DRUM], TRK_DRUM);       /* (2.0: the song's own drums; their mute, rehearsal's) */
@@ -946,7 +965,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     lnp_entm = (uint16_t)(s->rsv0[0] | s->rsv0[1] << 8);
     if (lnp_hdr_t0) {                                    /* (SONG / NAME changed less than 1.5 s ago: kept first; the same
                                                          * song too, at another place of the set: Auditor P1) */
-        if (!song.playing)
+        if (!song.playing && !lnp_show)                  /* (QA QF-44: Show never writes the flash) */
             lnp_put_hdr(lnp_cur);
         lnp_hdr_t0 = 0;
     }
@@ -957,7 +976,16 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     song.g[G_SWING] = (int16_t)clamp(s->swing, GP[G_SWING].min, GP[G_SWING].max);
     song.g[G_FILT] = 0, song.g[G_DUST] = 0, fx_space = 0;   /* (the STAGE knobs: each song starts clean) */
     lnp_scn_read(k, lnp_scn);
-    lnp_sound_to(TDRUM, s, &s->snd[LNP_PL_DRUM], 1);    /* (2.0: the song's own drums; none: the kit the track has) */
+    if (s->snd[LNP_PL_DRUM].kind == LNP_SND_DRUM) {
+        lnp_sound_to(TDRUM, s, &s->snd[LNP_PL_DRUM], 1);   /* (2.0: the song's own drums) */
+    } else {                                             /* (QA QF-45, the contract's 6: none of its own, a v4 song: */
+        static lnp_snd_t dd;                             /* the factory kit, default values, as its save writes them) */
+        memset(&dd, 0, sizeof dd);
+        dd.kind = LNP_SND_DRUM;
+        for (i = 0; i < P_E0; i++)
+            lnp_sp_set(&dd, i, TP[i].def);
+        lnp_sound_put(TDRUM, s->np, &dd, 1);
+    }
     lnp_drmute = (uint8_t)(s->snd[LNP_PL_DRUM].kind == LNP_SND_DRUM && LNP_SP(&s->snd[LNP_PL_DRUM], P_MUTE));
     lnp_cur = (uint8_t)k;
     lnp_tsnd[0] = lnp_tsnd[1] = lnp_tsnd[2] = LNP_NONE;
@@ -1090,8 +1118,8 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
             lnp_play_place(pl);
         }
         TDRUM->p[P_MUTE] = (int16_t)(!(sc->drum & 1u) || lnp_drmute);   /* (the song's drums muted, apart) */
-        if (lnp_scn_groove(sc) != lnp_groove_now && (lnp_scn_groove(sc) || lnp_groove_now))
-            lnp_groove_put(lnp_scn_groove(sc));
+        if ((lnp_scn_groove(sc) != lnp_groove_now && (lnp_scn_groove(sc) || lnp_groove_now)) || (cut && !lnp_scn_groove(sc)))
+            lnp_groove_put(lnp_scn_groove(sc));         /* (QA QF-46: a song with no groove: no steps of the one before) */
         LNP_T_MARK(3u, n);
         lnp_gen++;
         ui.force = 1;
@@ -1371,7 +1399,10 @@ UI_SMALL static int lnp_snd_pick(uint32_t n)
     if (lnp_snd_kind(s, n) == LNP_SND_EMPTY || drum != (lnp_snd_kind(s, n) == LNP_SND_DRUM))
         return 0;
     lnp_snd_label(nm, lnp_cur, n);
-    lnp_snd_on(song.sel, n);
+    if (drum)
+        lnp_snd_on(song.sel, n);
+    else
+        lnp_play_place(n);                               /* (2.0, QA QF-38: the players' rules, as every sound chosen) */
     if (lnp_smp_out(&trk[song.sel % NTRK]))
         lnp_smp_fb();                                    /* (1.2: its set not installed: the warning at once, not */
     else                                                 /* the name and then the warning, Jim) */

@@ -469,6 +469,125 @@ int main(void)
               ((const lnp_c5song_t *)lnp_bank_xip[0])[2].pl[0].level, trk[0].p[P_LEVEL]);
         ui_400ms();
         CHECK(!lnp_unsaved(), "D2: saved: nothing unsaved");
+        {   /* (2.0, QA QF-47, QF-48) read from the flash: a factory place of an engine this build lacks plays PHYS's
+             * INIT; a USER reference past any unit's slots is no sound, and SAVE does not write it back */
+            lnp_c5song_t *c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2, keep = *c5;
+            const lnp_song_t *sg;
+            c5->pl[14].f = 1u, c5->pl[14].rhi = (uint8_t)NENGINES, c5->pl[14].rlo = 0;
+            c5->pl[15].f = 1u, c5->pl[15].rhi = (uint8_t)((LNP_R5_USER | (UP_SLOTS_ANY + 1u)) >> 8),
+            c5->pl[15].rlo = (uint8_t)(UP_SLOTS_ANY + 1u);
+            c5->pl[14].level = c5->pl[15].level = 0xFFu, c5->pl[14].pan = c5->pl[15].pan = LNP_PAN_OWN;
+            lnp_sc_gone();
+            sg = lnp_song(2);
+            CHECK(sg->snd[14].kind == LNP_SND_PART && sg->snd[14].engine == ENGI_PHYS &&
+                      sg->snd[14].preset == eng_init_pi(ENGI_PHYS) && sg->snd[15].kind != LNP_SND_PART,
+                  "QF-47/48: a gone engine read as PHYS's INIT, a bad USER reference as no sound (%u %u, %u)",
+                  sg->snd[14].engine, sg->snd[14].preset, sg->snd[15].kind);
+            CHECK(lnp_put(2, 1) == 0 && c5->ver == LNP_VER5 && c5->pl[14].f == 1u && (c5->pl[14].rhi & 0x7Fu) == ENGI_PHYS &&
+                      !(c5->pl[15].f & 3u),
+                  "QF-48: SAVE writes them sane (%u %u, %u)", c5->pl[14].f, c5->pl[14].rhi, c5->pl[15].f);
+            *c5 = keep;
+            lnp_sc_gone();
+        }
+        {   /* (2.0, QA QW-V20-E5) a place's bank pattern not in the bank (a backup's songs before its patterns): its
+             * reference kept by a save with the place on a player, as the places not played */
+            lnp_c5song_t *c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2, keep = *c5;
+            uint32_t e = LNP_NPAT, pl;
+            while (e-- && lnp_patrec(e))
+                ;
+            lnp_load_now(2);
+            frames(3);
+            pl = lnp_place < LNP_SNDS ? lnp_place : 0u;
+            c5->pl[pl].pat = (uint8_t)(e + 1u);
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+            CHECK(e < LNP_NPAT && lnp_put(2, 1) == 0 && c5->pl[pl].pat == e + 1u,
+                  "E5: the chosen place's pattern P%u, not in the bank: kept by SAVE (%u)", e + 1u, c5->pl[pl].pat);
+            *c5 = keep;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+        }
+        {   /* (2.0, QA QW-V20-E10) a song loaded not as it stores (a value the load clamps: the drums' kit): SONG's BPM
+             * saved by itself, nothing unsaved after */
+            lnp_c5song_t *c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2, keep = *c5;
+            int u0, u1, u2;
+            c5->dkit = 200u;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+            ui_400ms();
+            u0 = lnp_unsaved();
+            song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 3);
+            u1 = lnp_unsaved();
+            u2 = lnp_put_hdr(2) == 0 ? lnp_unsaved() : 9;
+            CHECK(!u0 && u1 && !u2, "E10: loaded, unsaved %d; BPM +3, %d; the header saved by itself, %d", u0, u1, u2);
+            *c5 = keep;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+        }
+        {   /* (2.0, coordinator on QA QW-V20-E9) a place whose USER sound is erased stays in the list as EMPTY; chosen,
+             * it plays its engine's INIT */
+            lnp_c5song_t *c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2, keep = *c5;
+            uint32_t u = UP_SLOTS, n0, n1, i0, k1;
+            char nm[16], eng[12];
+            while (u-- && up_used(u))
+                ;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+            n0 = lnp_nsounds();
+            c5->pl[15].f = 1u, c5->pl[15].rhi = (uint8_t)((LNP_R5_USER | (u + 1u)) >> 8), c5->pl[15].rlo = (uint8_t)(u + 1u);
+            c5->pl[15].level = 0xFFu, c5->pl[15].pan = LNP_PAN_OWN;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+            n1 = lnp_nsounds();
+            i0 = lnp_list_pos(15);
+            k1 = lnp_place_info(15, nm, eng);
+            lnp_play_place(15);
+            frames(2);
+            CHECK(u < UP_SLOTS && n1 == n0 + 1u && i0 == n1 - 1u && k1 == 2u && str_eq(nm, "EMPTY") && lnp_place == 15u &&
+                      song.sel < NPART && lnp_tsnd[song.sel] == 15u,
+                  "E9: an erased USER sound listed as EMPTY (%u -> %u sounds, at %u, kind %u, %s), chosen (%u)", n0, n1, i0,
+                  k1, nm, lnp_place);
+            *c5 = keep;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+        }
+        {   /* (2.0, coordinator on QA QW-V20-E7) SONG's LAYER page: KNOB 2 a sound played with the chosen one, heard at
+             * once, saved by itself with SONG's values; OFF undoes both */
+            lnp_c5song_t *c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2, keep = *c5;
+            uint32_t p0, p1, l0, lk, u0, u1, s0, s1;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+            ui_400ms();
+            p0 = lnp_place_of(0), p1 = lnp_place_of(1);
+            lnp_play_place(p0);
+            lnp_knob_layer(1, 1);
+            l0 = lnp_place_layer(p0), lk = lnp_link;
+            u0 = (uint32_t)lnp_unsaved();
+            s0 = lnp_put_hdr(2) == 0 && (c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2)->pl[p0].layer == p1 + 1u && c5->pl[p1].layer == p0 + 1u && !lnp_lay_k;
+            u1 = (uint32_t)lnp_unsaved();
+            CHECK(p1 < LNP_SNDS && l0 == p1 && lnp_place == p0 && lk == (1u << lnp_place_trk(p0) | 1u << lnp_place_trk(p1)) &&
+                      u0 && s0 && !u1,
+                  "E7: LAYER %u with %u (%u), both on the keys (%u), unsaved %u, saved by itself %u, then %u", p0 + 1u,
+                  p1 + 1u, l0, lk, u0, s0, u1);
+            lnp_knob_layer(1, -1);
+            s1 = lnp_place_layer(p0) == LNP_NONE && !lnp_link && lnp_put_hdr(2) == 0 && !(c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2)->pl[p0].layer && !c5->pl[p1].layer;
+            CHECK(s1 && !lnp_unsaved(), "E7: LAYER OFF: undone both ways, saved (%u %u %u %u)", lnp_place_layer(p0), lnp_link, c5->pl[p0].layer, (uint32_t)lnp_unsaved());
+            lnp_knob_layer(0, 1);
+            CHECK(lnp_place == p1, "E7: KNOB 1 chooses the sound (%u)", lnp_place);
+            c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2;
+            *c5 = keep;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+        }
     }
 
     /* STATS (96) and STATS_CLR (97, lnp_stats.c): version 1, LNP_ST_N values of 5 x 7 bits; read only */

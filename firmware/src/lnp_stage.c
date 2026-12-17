@@ -315,17 +315,13 @@ UI_SMALL static void lnp_stage_drums(void)               /* DRUMS (red, muted), 
     char g[10], k[16];
     int m = lnp_drums_muted();
     int32_t x;
-    uint16_t rc = RGB(255, 60, 60);
+    uint16_t rc = m ? C_GRAY : RGB(255, 60, 60);         /* (UX: muted, a box in a middle tone, never filled red: that
+                                                          * reads as on, recording, and competes with SHOW) */
     if (lnp_cur == LNP_NONE)
         return;
-    if (m) {
-        cv_rect(2, LNP_SY_DRUM, 58, 19, rc);
-    } else {
-        cv_rect(2, LNP_SY_DRUM, 58, 1, rc), cv_rect(2, LNP_SY_DRUM + 18, 58, 1, rc);
-        cv_rect(2, LNP_SY_DRUM, 1, 19, rc), cv_rect(59, LNP_SY_DRUM, 1, 19, rc);
-    }
-    cv_text(31 - text_w(&FONT_S, m ? "MUTED" : "DRUMS") / 2, LNP_SY_DRUM + 2, &FONT_S, m ? "MUTED" : "DRUMS",
-            m ? C_BLACK : rc);
+    cv_rect(2, LNP_SY_DRUM, 58, 1, rc), cv_rect(2, LNP_SY_DRUM + 18, 58, 1, rc);
+    cv_rect(2, LNP_SY_DRUM, 1, 19, rc), cv_rect(59, LNP_SY_DRUM, 1, 19, rc);
+    cv_text(31 - text_w(&FONT_S, m ? "MUTED" : "DRUMS") / 2, LNP_SY_DRUM + 2, &FONT_S, m ? "MUTED" : "DRUMS", rc);
     lnp_drum_what(g);
     g[7] = 0;
     x = cv_text(68, LNP_SY_DRUM + 2, &FONT_S, g, m ? C_DIM : C_HI) + 10;
@@ -336,7 +332,7 @@ UI_SMALL static void lnp_stage_drums(void)               /* DRUMS (red, muted), 
     if (song.playing && !m && (lnp_scn[lnp_scene % LNP_SCN].drum & 1u))
         lnp_stage_play_tri(226, LNP_SY_DRUM + 4, RGB(60, 220, 120));
     else
-        cv_rect(226, LNP_SY_DRUM + 5, 8, 8, m ? rc : C_AMB);
+        cv_rect(226, LNP_SY_DRUM + 5, 8, 8, C_AMB);
 }
 /* one half of STAGE: h 0 the top (cv_oy 0), 1 the bottom (cv_oy -120); what crosses the line, drawn in both */
 UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, char *tb, int32_t mo, uint32_t ring)
@@ -537,8 +533,10 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, b)) / 2, LNP_SY_FOOT + 2, &FONT_S, b, C_HI);
     } else {
         uint32_t turn = fm1_ms / 4000u % (song.playing ? 2u : 4u);   /* (in turns; 2.0: the sounds and the tempo) */
-        const char *hn = BOARD_SMK37 ? "K3: SOUND  K4: BPM" : "SELECT: SOUND  ALGO: BPM";
+        const char *hn = BOARD_SMK37 ? "K3: SOUND  K4: BPM" : "PRESETS: SOUND  ALGO: BPM";   /* (QA
+                                                          * QW-V20-E12: the knobs as printed; SELECT's role is printed PRESETS) */
         const char *hh = lnp_show ? (BOARD_SMK37 ? "K3: SOUND" : "SELECT: SOUND") : lnp_cur == LNP_NONE ? "SAVE: NEW SONG" :
+                         !tip ? hn :                     /* (2.0, UX: the new gesture, fixed while no tip shows) */
                          turn == 3u ? "SEQ: THE DRUMS" : turn == 2u ? LNP_HINT_SND : turn ? hn :
                          "SAVE:SETLIST  HOME 3S:SHOW";
         if (tip && (str_eq(hh, tip) || (lnp_tip_on == 2u && str_eq(hh, LNP_HINT_SND))))
@@ -547,16 +545,17 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
             hh = lnp_bw(hh);
         cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, hh)) / 2, LNP_SY_FOOT + 2, &FONT_S, hh, C_DIM);
     }
-    lnp_foot_msg(LNP_SY_FOOT);                           /* a message (SHOW LOCK, NEXT ..) over the last line */
+    lnp_foot_msg(LNP_SY_DOTS - 2);                       /* a message (SHOW LOCK, NEXT ..) over the beat or the tip (UX:
+                                                          * one place in both modes; PCH DRP LAT, the hint always seen) */
     if (ring) {                                          /* HOME held: the 3 s to the other mode, a bar */
-        cv_rect(0, LNP_SY_FOOT - 4, 240, 4, C_DIM);
-        cv_rect(0, LNP_SY_FOOT - 4, (int32_t)(ring * 240u / 1000u), 4, lnp_show ? C_AMB : RGB(255, 60, 60));
+        cv_rect(0, LNP_SY_KNOB - 3, 240, 3, C_DIM);   /* (Auditor M2: between the beat and the knobs, not on their bars) */
+        cv_rect(0, LNP_SY_KNOB - 3, (int32_t)(ring * 240u / 1000u), 3, lnp_show ? C_AMB : RGB(255, 60, 60));
     }
 }
 UI_SMALL static void lnp_stage_draw(void)
 {
     const char *tip = lnp_tip();                         /* (1.0) */
-    char b[24], nm[13], pt[24], tb[40];
+    char tb[40];
     int32_t mo = 0;
     if (tip) {   /* (1.0, Jim 2026-12-09) on a band of its own; one wider moves left after 1.5 s, a pixel in 100 ms */
         str_cpy(tb, lnp_bw(tip), sizeof tb);
@@ -568,7 +567,7 @@ UI_SMALL static void lnp_stage_draw(void)
             mo = 0;
         }
     }
-    uint32_t ring = lnp_home_held(), msg = ui.msg_t ? str_hash(2166136261u, ui.msg) : 0u, i, x, w;
+    uint32_t ring = lnp_home_held(), msg = ui.msg_t ? str_hash(2166136261u, ui.msg) : 0u, x;
     uint32_t sig = lnp_sig() ^ (uint32_t)song.playing * 0x9E3779B9u ^ (ring / 50u) * 40503u ^ msg ^ lnp_show * 7u ^
                    lnp_show_list * 11u ^ lnp_ask * 0x51ED27u ^
                    (uint32_t)lnp_scene * 0x9E37u ^ (uint32_t)(trk[0].p[P_MUTE] | trk[1].p[P_MUTE] << 1 | trk[2].p[P_MUTE] << 2) ^ (uint32_t)song.octave * 97u ^ (lnp_cue != LNP_NONE ? (ui.frame / 8u) & 1u : 0u) ^
@@ -585,10 +584,11 @@ UI_SMALL static void lnp_stage_draw(void)
                    (uint32_t)(lnp_trk_rings(0) | lnp_trk_rings(1) << 1 | lnp_trk_rings(2) << 2) * 0x1A2B3u ^
                    (uint32_t)song.g[G_BPM] * 0x9F3Bu;    /* (2.0: the sounds, the drums, the tempo in the right column) */
     uint32_t bt = lnp_beat_now(&x);                      /* (1.2: the beat) */
-    int32_t at = lnp_at(lnp_cur, lnp_spos), nx;
+    int32_t at = lnp_at(lnp_cur, lnp_spos);
     if (!ui.force && sig == lnp_stage_sig) {             /* (1.2.1, Jim: the dots after PLAY's light, by a whole screen's
                                                          * transfer) only the beat moved: its strip alone, at once */
-        if (bt != lnp_stage_bt && !tip && !lnp_ask) {
+        if (bt != lnp_stage_bt && !tip && !lnp_ask && !ui.msg_t && !(lnp_show && lnp_show_list)) {   /* (Auditor M1: not over the
+                                                          * Show list's rows) */
             cv_begin(240, 16, C_BLACK);
             lnp_stage_dots(0);
             cv_blit(0, LNP_SY_DOTS);
@@ -803,6 +803,11 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
     lnp_capture(s, lnp_cur);
     if (lnp_cap_nobpm)
         s->bpm = o->bpm;                                 /* (1.4.4, the coordinator: a tempo tapped is not asked for) */
+    if (lnp_cap_nohdr) {                                 /* (2.0, E10: lnp_put_hdr's look) */
+        s->root = o->root, s->scale = o->scale, s->sig = o->sig, s->bpm = o->bpm, s->swing = o->swing;
+        memcpy(s->name, o->name, sizeof s->name);
+        memcpy(s->layer, o->layer, sizeof s->layer);     /* (E7: a LAYER made, saved with them) */
+    }
     {   /* (1.4.1) as it would be stored: what a song keeps (2.0: v5, lnp_song5.h), not the sounds' own values */
         lnp_c5song_t *a = (lnp_c5song_t *)(s + 1), *b = a + 1;
         lnp_w_c5(a, o);
@@ -816,7 +821,7 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
 UI_SMALL static int lnp_unsaved(void)
 {
     uint32_t c = lnp_cap_crc();
-    if (lnp_tsnd_moved() || lnp_pats_unsaved())
+    if (lnp_pats_unsaved())                              /* (2.0, the coordinator: another sound chosen is not an edit) */
         return 1;                                        /* (0.9: a long PAT, the bank's, edited) */                                        /* (0.7: the parts hidden, a track on another of its sounds) */
     if (lnp_load_crc == LNP_CRC_LATER && !LNP_ED_STAGING())
         lnp_load_crc = c;
@@ -1306,8 +1311,8 @@ UI_SMALL static void lnp_home_tap(void)
             lnp_open_graph(GR_LSND);
         lnp_stage = 1;                                  /* (a sound's page opened from STAGE: back there at once; Jim O4,
                                                          * the one exception to the fixed tree) */
-    } else if (lv == 3u || lv == 5u) {                 /* the part's level: its song; GROOVES: the parts (hidden: the
-                                                         * song's DRUMS, where it was opened from) */
+    } else if (lv == 3u || lv == 5u || on_drum_page()) {   /* the part's level: its song; GROOVES and (2.0) its siblings
+                                                         * GRID, KIT, DRUM: the parts (hidden: the song's DRUMS) */
         lnp_open_graph(lv == 3u ? GR_LSONG : lnp_parts_on ? GR_LSCN : GR_LSCN2);
     } else if (lv == 1u || cur_fam() == FAM_GLO) {      /* the setlist's level, GLO: the top */
         lnp_stage = 1;
@@ -1316,8 +1321,6 @@ UI_SMALL static void lnp_home_tap(void)
     } else if (lv == 4u) {                              /* SOUNDS: the parts (hidden, 0.7: the song) */
         lnp_scn_sel = lnp_scene;
         lnp_open_graph(lnp_parts_on ? GR_LSCN : GR_LSONG);
-    } else if (on_drum_page() && !drum_page) {          /* the GRID: GROOVES */
-        lnp_open_graph(GR_LGRV);
     } else if (lnp_cur == LNP_NONE) {                   /* a sound's page, no song loaded: the SETLIST */
         lnp_open_graph(GR_LSET);
     } else {                                            /* a sound's page: SOUNDS, on the selected track's sound */
@@ -1357,22 +1360,15 @@ UI_SMALL static void lnp_lvl_wheel(void)
     t0 = fm1_ms;
     if (lnp_stage)
         lv = 0;
-    else if (on_drum_page() && !drum_page) {             /* the GRID: up to GROOVES, nothing below */
-        if (d < 0)
-            lnp_open_graph(GR_LGRV);
-        return;
+    else if (on_drum_page() || (!ui.home && pg->graph == GR_LGRV)) {   /* (2.0) GROOVE, GRID, KIT, DRUM: one level, */
+        if (d > 0)                                       /* siblings (SELECT); up to PARTS (hidden: the song), nothing */
+            return;                                      /* below */
+        lv = 4;
     } else if (ui.home || pg->scope == SC_TRK)
         lv = 2;
-    else if (on_drum_page() || pg->fam != FAM_SAVE)
+    else if (pg->fam != FAM_SAVE)
         lv = 5;
-    else if (pg->graph == GR_LGRV) {                    /* GROOVES: down to its GRID (as SAVE), up to PARTS */
-        if (d > 0) {
-            ui.force = 1;
-            lnp_level_down(GR_LGRV);
-            return;
-        }
-        lv = 4;
-    } else
+    else
         lv = (int32_t)lnp_level(pg);
     to = clamp(lv + d, 0, lnp_cur == LNP_NONE ? 1 : 5);
     if (to == 3 && !lnp_parts_on)

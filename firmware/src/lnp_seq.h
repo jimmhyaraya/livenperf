@@ -91,6 +91,19 @@ static uint32_t lnp_six(void);
 static uint32_t lnp_dmask(void);                   /* the drum lanes the steps may play now */
 static volatile uint8_t lnp_mch, lnp_mpc_off;      /* the channel + 1 (0 OFF); 1: Program Change not taken */
 static volatile uint32_t lnp_mq[LNP_MQ];         /* (bit 16: it came by TRS, lnp_msrc) */
+/* (2.0, coordinator, QA MIDI 7) GLO 4's LAST IN: the last message that came, what it did (lnp_rmt.c lnp_min_what); on
+ * every board (the FM-1 since the Auditor measured it: ~590 B) */
+#ifndef LNP_MLAST
+#define LNP_MLAST 1                     /* (coordinator on the Auditor: the FM-1 too, ~590 B) */
+#endif
+#if LNP_MLAST
+static volatile uint32_t lnp_min;                       /* 1 << 31 | the status' high nibble << 24 | ch << 16 | d1 << 8 | d2 */
+#define LNP_MIN_REC(st, ch, d1, d2) \
+    ((st) != 0x80u && !((st) == 0x90u && !(d2)) ? (void)(lnp_min = 1u << 31 | (st) >> 4 << 24 | (ch) << 16 | (d1) << 8 | (d2)) \
+                                                : (void)0)
+#else
+#define LNP_MIN_REC(st, ch, d1, d2) ((void)0)
+#endif
 static volatile uint8_t lnp_msrc;                 /* the message under way came by TRS (seq.c events_block): USB gone, what
                                                  * TRS holds stays held (Auditor P2) */
 static volatile uint8_t lnp_mq_w, lnp_mq_r;
@@ -114,7 +127,10 @@ static volatile uint16_t lnp_ptap = 0xFFFFu, lnp_lreq;
  * played. lnp_lat_p the track (0: none, the main loop's), lnp_lat_rel its notes let go at LATCH off (track + 1) */
 static track_t *volatile lnp_lat_p;
 static volatile uint8_t lnp_lat_rel;
-#define LNP_AHOLD(t) ((t) == lnp_lat_p ? 2 : (t)->p[P_AHOLD])
+/* (2.0, QA QF-42) LATCH on a sound with a LAYER: its partner's player held too (lnp_lat_lnk, a bit a player, set when
+ * LATCH goes on); LATCH off lets both go (lnp_lat_relm) */
+static volatile uint8_t lnp_lat_lnk, lnp_lat_relm;
+#define LNP_AHOLD(t) ((t) == lnp_lat_p || (lnp_lat_p && ((lnp_lat_lnk >> (uint32_t)((t) - trk)) & 1u)) ? 2 : (t)->p[P_AHOLD])
 /* (1.0.1, Jim 2026-12-10) TAP and the background clock (lnp_seq.c, lnp_ui.c lnp_tap): lnp_bg the clock runs stopped
  * too; lnp_w1 PLAY waits for the next 1; the song's bar in eighths and the tap's figure in sixteenths (lnp_poll); the
  * UI's ask (lnp_tpq: 1 the pulse onto the nearest tap, 2 the bar onto lnp_tph units into it, 3 the same, the clock
@@ -143,6 +159,10 @@ enum { LNP_RC_K1 = 14, LNP_RC_SEL = 18, LNP_RC_PRE, LNP_RC_ALG, LNP_RC_FLT, LNP_
 static volatile uint8_t lnp_rc[LNP_RC], lnp_rch[LNP_RC], lnp_rctl = 1, lnp_rmode, lnp_ron = 1, lnp_rshare = 1;
 static volatile uint32_t lnp_rmap[8];                   /* the codes a control has (lnp_rmt_sync) */
 static volatile int16_t lnp_rsteps[7];                  /* the knobs' steps, by panel.c's role (lnp_on_enc) */
+static volatile uint8_t lnp_rraw;                       /* (2.0, coordinator, QA MIDI M3) the roles a MIDI knob's steps */
+static uint8_t lnp_enc_raw;                             /* wait for (not an SMK controller's); the roles read so: */
+                                                         /* one value a step, never accel()'s sweep (ui_input.c) */
+#define LNP_ENC_RAW(role) (((uint32_t)lnp_enc_raw >> (role)) & 1u)
 static volatile uint8_t lnp_rlast[7], lnp_rdv[4];       /* ABS: the last value; the direct ones: value + 0x80 when new */
 static volatile uint32_t lnp_rlast_t[7], lnp_rbt[14];   /* ABS: its time; when each button went down */
 static volatile uint32_t lnp_rhup;                       /* HOME let go over MIDI: when (fm1_ms | 1, the ISR; 0: down) */
@@ -157,6 +177,15 @@ static volatile uint16_t lnp_rlrn;
  * lnp_cch, lnp_mch; seq.c's routing by SLOOP's IN (CH n, or NOTES with MULTI) and OTHER = OFF, and these two: */
 static uint8_t lnp_play = 2u, lnp_pedset = 1u, lnp_multi;
 static volatile uint8_t lnp_pch = 1u, lnp_cch = 1u;
+#define LNP_KNOB_MS 2000u   /* (2.0, coordinator, QA MIDI M1) a CC's values between 0 and 127, two unlike within it: a knob,
+                             * not a pedal's or a button's press (lnp_midi_poll, lnp_rmt_msg0) */
+/* (2.0, coordinator, QA MIDI M5) a note on the drums' channel (GLO > DRUMS CH, 10): the drums always, MULTI or not
+ * (with MULTI OFF IN = CH n, PLAY's only, took it); not PLAY's, CONTROL's or PEDAL's channel */
+#define LNP_DR_IN(st, ch) (!LNP_SEQ_UI && song.g[G_ROUTE] >= 2 && ((st) == 0x90u || (st) == 0x80u) && song.g[G_DRCH] && \
+                           (ch) + 1u == (uint32_t)song.g[G_DRCH] && !LNP_CH_FREE(ch))
+/* (2.0, coordinator, QA MIDI 6) the keys' notes to MIDI OUT on PLAY's channel, whatever player the sound is on (the
+ * players are not seen in 2.0; P1-P3 are the sequencer's); PLAY OFF: the player's, as before */
+#define LNP_KEY_CH(i) (!LNP_SEQ_UI && lnp_pch && (i) < NPART ? lnp_pch - 1u : trk_midi_ch(i))
 #define LNP_CH_FREE(ch) (!LNP_SEQ_UI && ((ch) + 1u == lnp_pch || (ch) + 1u == lnp_cch || (ch) + 1u == lnp_mch))
 #define LNP_CHOTH(ch) (song.g[G_CHOTH] && (LNP_SEQ_UI || (ch) + 1u != lnp_pch))   /* (PLAY: the selected track) */
 static void remote_cc(uint32_t k, uint32_t value);
@@ -214,7 +243,7 @@ static void lnp_on_mel_tick(track_t *t);
 static void lnp_grid_block(void);
 static void lnp_count_in(uint32_t n);
 static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
-#if LNP_AT && !BOARD_SMK37
+#if LNP_AT
 static int lnp_on_at_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);   /* (2.0-A) a keyboard's pressure */
 #endif
 static void lnp_on_ui_req(void);

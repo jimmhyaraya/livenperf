@@ -13,9 +13,16 @@
 static uint8_t lnp_mix_dr;                              /* MIX: its cursor on the DRUMS row (lnp_mix_*; a sound chosen: off) */
 
 
-UI_SMALL static int lnp_place_ok(uint32_t n)      /* place n holds a synth sound (not the drums, not empty) */
+/* place n holds a synth sound (not the drums, not empty). (2.0, coordinator on QA QW-V20-E9) a reference whose USER
+ * sound was erased, or whose preset is gone, stays in the list as "EMPTY": a place that vanished confuses; chosen,
+ * it plays its engine's INIT (lnp_sound_put, as 1.4) */
+UI_SMALL static int lnp_place_ok(uint32_t n)
 {
-    return lnp_cur != LNP_NONE && n < LNP_SNDS && lnp_snd_kind(lnp_song(lnp_cur), n) == LNP_SND_PART;
+    return lnp_cur != LNP_NONE && n < LNP_SNDS && lnp_song(lnp_cur)->snd[n].kind == LNP_SND_PART;
+}
+UI_SMALL static int lnp_place_gone(uint32_t n)    /* listed, its sound gone (lnp_snd_kind: empty) */
+{
+    return lnp_place_ok(n) && lnp_snd_kind(lnp_song(lnp_cur), n) != LNP_SND_PART;
 }
 UI_SMALL static uint32_t lnp_nsounds(void)
 {
@@ -49,19 +56,31 @@ UI_SMALL static uint32_t lnp_place_trk(uint32_t place)
             return t;
     return LNP_NONE;
 }
-UI_SMALL static int lnp_trk_rings(uint32_t t)    /* player t sounds on its own: LATCH on it, a voice, its arp running */
+UI_SMALL static int lnp_trk_held(uint32_t t)     /* a voice of player t held (attack, decay, sustain), not let go */
+{
+    uint32_t i;
+    for (i = 0; i < NVOICE; i++)
+        if (trk[t].v[i].active && trk[t].v[i].stage && trk[t].v[i].stage < 3u)
+            return 1;
+    return 0;
+}
+/* player t sounds on its own: LATCH on it, a note held, its arp running; a note let go, in its release, is not
+ * (QA QF-39, QF-40: the contract's "rings", and a player free for the next sound) */
+UI_SMALL static int lnp_trk_rings(uint32_t t)
 {
     track_t *p = &trk[t % NTRK];
-    return (lnp_latch && ((lnp_latch >> 8) & 3u) == t) || lnp_ringing(t) || (p->p[P_AMODE] && p->nheld);
+    return (lnp_latch && (((lnp_latch >> 8) & 3u) == t || ((lnp_lat_lnk >> t) & 1u))) || lnp_trk_held(t % NTRK) ||
+           (p->p[P_AMODE] && p->nheld);
 }
-UI_SMALL static int lnp_place_ringing(uint32_t place)
+UI_SMALL static int lnp_place_ringing(uint32_t place)   /* (QA QF-41: not the chosen one's LAYER partner, played with it) */
 {
     uint32_t t = lnp_place_trk(place);
-    return t != LNP_NONE && t != song.sel && lnp_trk_rings(t);
+    return t != LNP_NONE && t != song.sel && !((lnp_link >> t) & 1u) && lnp_trk_rings(t);
 }
 UI_SMALL static uint32_t lnp_place_layer(uint32_t place)
 {
-    uint32_t l = place < LNP_SNDS && lnp_cur != LNP_NONE ? lnp_song(lnp_cur)->layer[place] : 0u;   /* (the song's, mutual) */
+    uint32_t l = place < LNP_SNDS && lnp_cur != LNP_NONE ? lnp_lay_k == lnp_cur + 1u ? lnp_lay_new[place]   /* (E7: made, */
+                                                          : lnp_song(lnp_cur)->layer[place] : 0u;   /* not saved yet; the song's, mutual) */
     return l && lnp_place_ok(l - 1u) ? l - 1u : LNP_NONE;
 }
 /* the player a sound goes on, keeping "keep" (the chosen one, when a layer is put beside it): the one holding it
@@ -182,6 +201,17 @@ UI_SMALL static void lnp_drums_open(uint32_t page)
     drum_page = (uint8_t)(page == 1u ? 0u : page == 2u ? 1u : 2u);
     ui.force = 1;
 }
+/* off the drums' pages to a sound's (EDIT, ENV, LFO there): the keys back on the chosen sound's player */
+UI_SMALL static void lnp_drums_back(void)
+{
+    uint32_t t = lnp_grid_sel ? lnp_grid_sel - 1u : lnp_place_trk(lnp_place);
+    lnp_grid_sel = 0;
+    if (t >= NPART && lnp_place_ok(lnp_place)) {         /* (on no player: put on one, as choosing it does) */
+        lnp_play_place(lnp_place);
+        t = lnp_place_trk(lnp_place);
+    }
+    track_select(t < NPART ? t : 0u);
+}
 /* the chosen sound, from the players (a song loaded, a part, the editor): the player the keys play */
 UI_SMALL static void lnp_play_sync(void)
 {
@@ -198,8 +228,12 @@ UI_SMALL static uint32_t lnp_place_info(uint32_t place, char *nm, char *eng)
     if (!lnp_place_ok(place))
         return 0;
     d = &lnp_song(lnp_cur)->snd[place];
-    lnp_snd_label(nm, lnp_cur, place);
     su = lnp_su(d);
+    if (lnp_place_gone(place)) {
+        str_cpy(nm, "EMPTY", 6);
+        return su ? 2u : 1u;
+    }
+    lnp_snd_label(nm, lnp_cur, place);
     e = d->engine;
     if (su && su <= UP_SLOTS && up_used(su - 1u))
         e = up_crec(su - 1u)->engine;
@@ -368,4 +402,81 @@ UI_SMALL static int lnp_on_tracks_draw(void)     /* 1: MIX drawn (a song loaded)
     ratio[3] = (clamp(pn, -64, 63) + 64) * 1000 / 127;
     te_dials(184, lab, val, ratio, cur, &footer);
     return 1;
+}
+
+/* (2.0, coordinator on QA QW-V20-E7: 1.x's LINK by track is the places' LAYER) SONG's LAYER page: KNOB 1 the sound
+ * (as SELECT), KNOB 2 the one the keys play with it, OFF or a sound of the song; mutual (a pair it breaks undone both
+ * ways), heard at once, saved by itself with SONG's values (lnp_lay_apply). Not in Show (it writes the flash) */
+UI_SMALL static void lnp_layer_set(uint32_t place, uint32_t with)
+{
+    uint32_t o;
+    if (lnp_show || !lnp_place_ok(place) || (with != LNP_NONE && (with == place || !lnp_place_ok(with))))
+        return;
+    if (lnp_lay_k != lnp_cur + 1u) {
+        memcpy(lnp_lay_new, lnp_song(lnp_cur)->layer, sizeof lnp_lay_new);
+        lnp_lay_k = (uint8_t)(lnp_cur + 1u);
+    }
+    if ((o = lnp_lay_new[place]) != 0u)
+        lnp_lay_new[(o - 1u) % LNP_SNDS] = 0;
+    lnp_lay_new[place] = 0;
+    if (with != LNP_NONE) {
+        if ((o = lnp_lay_new[with]) != 0u)
+            lnp_lay_new[(o - 1u) % LNP_SNDS] = 0;
+        lnp_lay_new[with] = (uint8_t)(place + 1u), lnp_lay_new[place] = (uint8_t)(with + 1u);
+    }
+    lnp_hdr_touch();
+    lnp_play_place(place);
+}
+UI_SMALL static void lnp_knob_layer(uint32_t slot, int32_t steps)
+{
+    uint32_t n = lnp_nsounds(), i, c = 0, at = 0, l;
+    uint8_t list[LNP_SNDS + 1u];
+    if (lnp_place >= LNP_SNDS || !n) {
+        ui_message("CHOOSE A SOUND");
+        return;
+    }
+    if (slot == 0u) {
+        i = lnp_list_pos(lnp_place);
+        lnp_play_place(lnp_place_of((uint32_t)clamp((int32_t)(i < n ? i : 0u) + steps, 0, (int32_t)n - 1)));
+        return;
+    }
+    if (slot != 1u)
+        return;
+    if (lnp_show) {
+        ui_message("NOT IN SHOW");
+        return;
+    }
+    l = lnp_place_layer(lnp_place);
+    list[c++] = LNP_NONE;
+    for (i = 0; i < n; i++)
+        if (lnp_place_of(i) != lnp_place)
+            list[c++] = (uint8_t)lnp_place_of(i);
+    for (i = 0; i < c; i++)
+        if (list[i] == l)
+            at = i;
+    i = (uint32_t)clamp((int32_t)at + steps, 0, (int32_t)c - 1);
+    if (i != at)
+        lnp_layer_set(lnp_place, list[i]);
+}
+UI_SMALL static void lnp_graph_layer(void)
+{
+    char nm[16], eng[12], num[4];
+    uint32_t l = lnp_place_layer(lnp_place), r;
+    for (r = 0; r < 2u; r++) {
+        uint32_t p = r ? l : lnp_place;
+        int32_t y = 8 + (int32_t)r * 24;
+        cv_text(8, y, &FONT_S, r ? "+ LAYER" : "SOUND", r ? RGB(190, 120, 255) : C_AMB);
+        if (p < LNP_SNDS) {
+            fmt_int(num, (int32_t)p + 1);
+            cv_text(84, y, &FONT_S, num, C_DIM);
+            lnp_lbl_n = 12;
+            lnp_place_info(p, nm, eng);
+            lnp_lbl_n = 8;
+            lnp_fitn(nm, 12);
+            cv_text(108, y, &FONT_S, nm, C_HI);
+        } else {
+            cv_text(84, y, &FONT_S, r ? "OFF" : "--", C_DIM);
+        }
+    }
+    cv_text(8, 64, &FONT_S, l < LNP_SNDS ? "THE KEYS PLAY BOTH" : "A SOUND TO PLAY WITH IT", C_DIM);
 }

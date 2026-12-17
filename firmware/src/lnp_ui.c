@@ -101,6 +101,33 @@ UI_SMALL static uint32_t lnp_pg_ord(uint32_t i)
         }
     return !lnp_banks || LNP_SEQ_UI ? i : i == a ? b : i == b ? a : i;
 }
+/* (2.0, UX Expert) the drums' four pages, siblings: GROOVE (the song's groove, GROOVES), GRID, KIT, DRUM (its sounds'
+ * TUNE, DECAY); SELECT walks them, HOME goes a level up from any. Where: 0..3 */
+static const char *const LNP_DRUM_SIB[4] = {"GROOVE", "GRID", "KIT", "DRUM"};
+UI_SMALL static uint32_t lnp_drum_sib_at(void)
+{
+    return on_drum_page() ? (uint32_t)drum_page % 3u + 1u : 0u;
+}
+UI_SMALL static int lnp_drum_sib(int32_t s)      /* SELECT on GROOVES or a drums' page: 1, done here */
+{
+    uint32_t i = lnp_drum_sib_at();
+    int32_t j = (int32_t)i + (s > 0 ? 1 : -1);
+    if (LNP_SEQ_UI || !s || (!on_drum_page() && (ui.home || ui.menu || lnp_stage || cur_page()->graph != GR_LGRV)))
+        return 0;
+    if (!LNP_DGRID && j == 1)                            /* (no GRID: GROOVE <-> KIT) */
+        j += s > 0 ? 1 : -1;
+    if (j < 0 || j > 3)
+        return 1;
+    if (!j)
+        lnp_drums_open(0);                               /* (the keys back on the sound: lnp_grid_sel, lnp_midi.c) */
+    else if (!i)
+        lnp_drums_open((uint32_t)j);
+    else
+        drum_page = (uint8_t)(j - 1);
+    ui.msg_t = 0;
+    ui.force = 1;
+    return 1;
+}
 /* page_walk (LIVEnPERF; on STAGE too): SELECT within a level of the SAVE pages; TRACKS is MIX, the song's level's
  * last page, after NAME */
 UI_SMALL static int lnp_page_walk(int32_t s)
@@ -111,6 +138,8 @@ UI_SMALL static int lnp_page_walk(int32_t s)
     uint8_t idx[16];                               /* (2.7: GLO has 9 pages with MIDI 3) */
     if (lnp_stage || (!trk && (ui.home || pg->scope == SC_SONG || pg->scope == SC_DRUM)))
         return 0;                                  /* (LIVEnPERF: on STAGE, SELECT is the tempo) */
+    if (!trk && pg->graph == GR_LGRV)
+        return lnp_drum_sib(s);                    /* (2.0: GROOVE, GRID, KIT, DRUM siblings) */
     if (trk)                                       /* LIVEnPERF: TRACKS is MIX, a page of the song's level, after NAME */
         fam = FAM_SAVE;
     lv = trk ? 2u : lnp_level(pg);
@@ -272,22 +301,28 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
     }
     if (ui.home || pg->scope == SC_TRK)
         str_cpy(ti, "SONG", 10), *k = lnp_mix_pos(n);   /* (TRACKS: the song's last page) */
-    if (on_drum_page() && drum_page)
-        str_cpy(ti, "DRUM KIT", 10), *k = drum_page, *n = 2;   /* (the drums' KIT, SOUND: the sound's pages) */
-    else if (on_drum_page())
-        str_cpy(ti, "GRID", 10), *k = 1, *n = 1;   /* (the GRID: its own level under GROOVES, Jim N3) */
+    if (on_drum_page() || (!ui.home && pg->graph == GR_LGRV)) {   /* (2.0, UX: the drums' four pages, siblings) */
+        i = lnp_drum_sib_at();
+        str_cpy(ti, LNP_DRUM_SIB[i], 10), *k = i + (LNP_DGRID || !i ? 1u : 0u), *n = LNP_DGRID ? 4u : 3u;
+    }
     if (lnp_glo_page())
         ti[0] = 0;                                 /* (GLO: its name in the badge, its title left; here "k/9") */
 }
-/* the footer's row 2: "T3" in the track's colour (a filled badge), then the sound and the page; x after it */
+/* the footer's row 2: the sound's place ("3", 2.0: no T1-T3 in sight; the drums "DR") in amber (a filled badge), then
+ * the sound and the page; x after it */
 UI_SMALL static int32_t lnp_foot_badge(const track_t *t, char *en)
 {
     int g = lnp_glo_page();                        /* (GLO: "GLO", no track: its pages are the unit's) */
-    en[0] = g ? 'G' : is_drum(t) ? 'D' : 'T';
-    en[1] = g ? 'L' : is_drum(t) ? 'R' : (char)('1' + song.sel);
-    en[2] = g ? 'O' : 0;
-    en[3] = 0;
-    cv_rect(2, 19, text_w(&FONT_S, en) + 5, 18, g ? C_GRAY : TE_COL[song.sel & 3u]);
+    uint32_t p = lnp_place;                        /* (the chosen sound, the one the keys play) */
+    if (g)
+        str_cpy(en, "GLO", 4);
+    else if (is_drum(t))
+        str_cpy(en, "DR", 4);
+    else if (p < 16u)
+        fmt_int(en, (int32_t)p + 1);
+    else
+        str_cpy(en, "--", 4);
+    cv_rect(2, 19, text_w(&FONT_S, en) + 5, 18, g ? C_GRAY : is_drum(t) ? TE_COL[TRK_DRUM] : C_AMB);
     return cv_text(4, 20, &FONT_S, en, C_BLACK) + 2;
 }
 /* the pick (Jim, UX Expert 2026-12-05): the navigation's mark, top left on every screen at (2, 1), 11 x 14: five bars,
@@ -743,6 +778,12 @@ UI_SMALL static int lnp_on_layer_tap(uint32_t layer)
         ui.force = 1;
         return 1;
     }
+    if (!LNP_SEQ_UI && layer == LY_ERASE && on_drum_page()) {   /* (2.0, the contract's 3, QA QF-50: EDIT on the
+                                                         * drums' pages, the chosen sound's; the drums' KIT, DRUM by SELECT) */
+        lnp_drums_back();
+        open_family(FAM_EDIT);
+        return 1;
+    }
     return lnp_stage && lnp_stage_tap(layer);
 }
 UI_SMALL static void lnp_on_drum_open(void)        /* EDIT on the drums: their KIT (review R2-1: from STAGE too) */
@@ -785,9 +826,13 @@ UI_SMALL static int lnp_on_ui_input(uint32_t pressed, uint32_t home)
         return 1;
     }
     lnp_lvl_wheel();                                     /* rehearsal: PRESETS walks the tree's levels (lnp_stage.c) */
-    if (!LNP_SEQ_UI && on_drum_page() && (pressed & (1u << panel.btn[B_ENV] | 1u << panel.btn[B_LFO])))
-        ui_message(pressed & 1u << panel.btn[B_ENV] ? "DRUMS: NO ENV" : "DRUMS: NO LFO");   /* (GRID, KIT, SOUND: the
-                                                         * drums have neither; said, not silent: Jim J3) */
+    if (!LNP_SEQ_UI && on_drum_page() &&
+        (pressed & (1u << panel.btn[B_ENV] | 1u << panel.btn[B_LFO]))) {
+        lnp_drums_back();                                /* (2.0, the contract's 3, QA QF-50: ENV, LFO always the chosen */
+        open_family(pressed & 1u << panel.btn[B_ENV] ? FAM_ENV : FAM_LFO);   /* sound's, from the drums' pages too;
+                                                         * EDIT: lnp_on_layer_tap) */
+        return 1;
+    }
     return 0;
 }
 UI_SMALL static int lnp_on_menu_home(uint32_t home) /* the menu: HOME a level up, ABOUT -> the menu -> SETUP */

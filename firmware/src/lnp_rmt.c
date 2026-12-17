@@ -46,6 +46,10 @@ UI_SMALL static uint32_t lnp_rmt_sig(void)
     uint32_t h = (uint32_t)lnp_rsel * 0x9E37u ^ (uint32_t)lnp_rctl * 0x3F1u ^ (uint32_t)(lnp_rlrn != 0u) * 0x1B3u ^
                  (uint32_t)lnp_mch * 0x7F07u ^ (uint32_t)lnp_play * 65539u ^ (uint32_t)lnp_pedset * 0x2F0001u ^
                  (uint32_t)lnp_multi * 0x5000001u ^ (uint32_t)lnp_mpc_off * 0x777u, i;
+#if LNP_MLAST
+    if (!ui.home && cur_page()->graph == GR_LMCH)        /* (2.0: LAST IN, drawn again as it changes; that page only) */
+        h ^= lnp_min * 0x2545F491u;
+#endif
     for (i = 0; i < 4u; i++)                             /* (the tracks' channels: MIDI 3/8, TRACK CH) */
         h = (h ^ (uint32_t)song.g[i < 3u ? G_CH1 + i : G_DRCH]) * 16777619u;
     for (i = 0; i < LNP_RC; i++)
@@ -168,6 +172,44 @@ UI_SMALL static void lnp_rmt_take(uint32_t e, int sure)  /* LEARN: e = 0x8000 | 
     lnp_rmt_sync();
     lnp_set_touch();
     ui_message("LEARNED");
+}
+/* (2.0, QA MIDI M7) the pedal's LEARN (lnp_midi_poll), the remote's rules: what the standard reserves never (CC 0, 32,
+ * 64 the sustain, 120..127), a remote control's code on the PEDAL channel not, a standard CC (1, 7, 11..) or a note
+ * the keys play (PEDAL on PLAY's channel) only when SAVE says so again; c a pedal code (CC, 0x81.. NOTE) */
+UI_SMALL static void lnp_ped_take(uint32_t c, int sure)
+{
+    uint32_t a, sd = lnp_rmt_std(c);
+    char b[24];
+    for (a = 0; a < LNP_RC; a++)
+        if (lnp_rc[a] == c && lnp_rc_ch(a) == lnp_mch) {
+            str_cpy(b, "USED BY ", sizeof b);
+            str_cpy(b + 8, LNP_RCN[a], sizeof b - 8);
+            ui_message(b);
+            return;
+        }
+    if (sd == 2u) {
+        ui_message("RESERVED: NOT ALLOWED");
+        return;
+    }
+    if (c >= 128u && lnp_mch != lnp_pch)
+        sd = 0;                                          /* (a note not on PLAY's channel plays nothing) */
+    if (sd && !sure) {
+        lnp_ppend = (uint16_t)(0x100u | c);
+        lnp_plearn = 0;
+        lnp_rmt_code(b, c, 0);
+        str_cpy(b + str_len(b), c < 128u ? " STANDARD:SAVE" : " PLAYS:SAVE", 15);
+        ui_message(b);
+        return;
+    }
+    for (a = 0; a < LNP_PA; a++)
+        if (lnp_ped[a] == c)
+            lnp_ped[a] = LNP_PED_OFF;                    /* (one action a pedal: the one it had is let go) */
+    lnp_ped[lnp_pact] = (uint8_t)c;
+    lnp_plearn = 0, lnp_ppend = 0;
+    lnp_ped_sync();
+    lnp_set_touch();
+    ui_message("LEARNED");
+    ui.force = 1;
 }
 
 /* the main loop's tick (lnp_poll): the direct values, a button that never let go,
@@ -337,6 +379,46 @@ UI_SMALL static void lnp_ch_lbl(char *b, uint32_t c)     /* "CH 5", "OFF" */
     str_cpy(b, "CH ", 4);
     fmt_int(b + 3, (int32_t)c);
 }
+#if LNP_MLAST
+/* (2.0, coordinator, QA MIDI 7) the last message in and what it came to, by the maps as they are now: "C21/1 > SONG+",
+ * "N36/10 > DRUMS", "C74/1 > SOUND", "C21/5 > IGNORED"; none yet: "--" */
+UI_SMALL static void lnp_min_what(char *b)
+{
+    uint32_t m = lnp_min, s = (m >> 24) & 15u, ch = ((m >> 16) & 15u) + 1u, d1 = (m >> 8) & 0x7Fu, code, i;
+    const char *w = "IGNORED";
+    if (!(m >> 31)) {
+        str_cpy(b, "--", 3);
+        return;
+    }
+    code = s == 9u ? 128u + d1 : s == 11u ? d1 : 0x200u;
+    if (code < 256u) {
+        lnp_rmt_code(b, code, ch);
+    } else {
+        str_cpy(b, s == 12u ? "PC" : s == 14u ? "BEND" : "AT", 5);
+        if (s == 12u)
+            fmt_int(b + 2, (int32_t)d1 + 1);
+        str_cpy(b + str_len(b), "/", 2), fmt_int(b + str_len(b), (int32_t)ch);
+    }
+    for (i = 0; ch == lnp_mch && code < 256u && i < LNP_PA; i++)
+        if (lnp_ped[i] == code)
+            w = LNP_PAN[i];
+    if (ch == lnp_mch && s == 12u && !lnp_mpc_off)
+        w = "SONG";
+    for (i = 0; w[0] == 'I' && code < 256u && i < LNP_RC; i++)
+        if (lnp_rc[i] == code && lnp_rc_ch(i) == ch)
+            w = LNP_RCN[i];
+    if (w[0] == 'I') {
+        if (ch == lnp_pch)
+            w = s == 9u ? "KEYS" : "SOUND";
+        else if (s == 9u && song.g[G_DRCH] && ch == (uint32_t)song.g[G_DRCH])
+            w = "DRUMS";
+        else if (lnp_multi && midi_own(ch - 1u))
+            w = "PLAYER";
+    }
+    str_cpy(b + str_len(b), " > ", 4);
+    str_cpy(b + str_len(b), w, 9);
+}
+#endif
 UI_SMALL static void lnp_graph_mch(void)
 {
     char b[12];
@@ -347,6 +429,14 @@ UI_SMALL static void lnp_graph_mch(void)
         cv_text(130, 4 + (int32_t)i * 17, &FONT_S, b, e[i] ? C_HI : C_DIM);
     }
     lnp_glo_draw(GR_LMCH);                               /* (what PLAY, MULTI come to: lnp_glo_help) */
+#if LNP_MLAST
+    {
+        char w[32];                                      /* (the longest fills 28: Auditor, a margin) */
+        str_cpy(w, "LAST IN: ", sizeof w);
+        lnp_min_what(w + 9);
+        cv_text(14, 98, &FONT_S, w, C_GRAY);
+    }
+#endif
 }
 UI_SMALL static void lnp_cols_mch(void)
 {

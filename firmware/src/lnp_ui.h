@@ -215,12 +215,16 @@ static int lnp_trk_rings(uint32_t t);
 static int lnp_on_tracks_draw(void);                /* (2.0) MIX: a row per sound + DRUMS (lnp_play.c) */
 static int lnp_mix_knob(uint32_t slot, int32_t steps);
 static uint32_t lnp_place_layer(uint32_t place);
+static void lnp_knob_layer(uint32_t slot, int32_t steps);   /* (2.0, E7) SONG's LAYER page (lnp_play.c) */
+static void lnp_graph_layer(void);
 static void lnp_ring_stop(void);
 static int lnp_drums_muted(void);
 static void lnp_drums_mute(int on);
 static void lnp_drums_mute_toggle(void);
 static void lnp_tempo_step(int32_t d);
 static void lnp_drums_open(uint32_t page);
+static int lnp_drum_sib(int32_t s);                 /* (2.0) SELECT on the drums' four pages (lnp_ui.c) */
+static void lnp_drums_back(void);                   /* (2.0) off the drums: the chosen sound's player (lnp_play.c) */
 static uint32_t lnp_place_info(uint32_t place, char *nm, char *eng);
 static void lnp_drum_what(char *b);
 static void lnp_play_sync(void);

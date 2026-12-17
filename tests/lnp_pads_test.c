@@ -189,13 +189,13 @@ int main(void)
         CHECK(trk[0].p[P_LEVEL] == sv && !lnp_unsaved(), "QF-05: Show left, T1's LEVEL as before (%d), not unsaved",
               trk[0].p[P_LEVEL]);
     }
-    {   /* (2.0 "sounds") the pedal's SND- / SND+ the song's list, DRUMS the drums' mute, STOP > CC 86 by default */
+    {   /* (2.0 "sounds") the pedal's SND- / SND+ the song's list, DRUMS the drums' mute, STOP > CC 80 by default (QA MIDI M2) */
         uint32_t c;
         lnp_pedset = 6u, lnp_rmt_sync();                 /* (PEDAL CH 5, as GLO > MIDI CHANNELS sets it) */
 #define PED(cc) do { lnp_on_show_msg(0xB0u, 4u, (cc), 127u); fm1_ms += 400; frames(2); lnp_on_show_msg(0xB0u, 4u, (cc), 0u); \
                      fm1_ms += 400; frames(2); } while (0)
-        CHECK(lnp_ped[LNP_PA_STOP] == 86u && !strcmp(LNP_PAN[LNP_PA_STOP], "STOP") && !strcmp(LNP_PAN[LNP_PA_MUTE], "DRUMS"),
-              "pedal: STOP > on CC 86 by default (%u), MUTE named DRUMS", lnp_ped[LNP_PA_STOP]);
+        CHECK(lnp_ped[LNP_PA_STOP] == 80u && !strcmp(LNP_PAN[LNP_PA_STOP], "STOP") && !strcmp(LNP_PAN[LNP_PA_MUTE], "DRUMS"),
+              "pedal: STOP > on CC 80 by default (%u), MUTE named DRUMS", lnp_ped[LNP_PA_STOP]);
         lnp_play_place(lnp_place_of(0));
         PED(lnp_ped[LNP_PA_SNDU]);
         CHECK(lnp_list_pos(lnp_place) == 1u, "pedal SND+: the second sound (%u)", lnp_list_pos(lnp_place));

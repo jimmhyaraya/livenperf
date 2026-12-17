@@ -211,7 +211,7 @@ _Static_assert(P_COUNT <= 128u, "a fader's SOUND PARAM: a 7-bit argument");
 #define LNP_PA0 11u                               /* (PUNCH, the 11th: an object with 10, its OK at [10], read) */
 #define LNP_PA 15u                                /* (v0.3: END and DROP, kept in ext[3], ext[4]; 2.0 STOP > in ext[7]:
                                                   * 1..0x7F its CC, 0x80 OFF, 0x81..0xBF NOTE 1..63; 0 (1.x, never
-                                                  * set) or 0xC0.. (0.9's SMK KEY VELOCITY mark): CC 86; 2.0 MUTE, the
+                                                  * set) or 0xC0.. (0.9's SMK KEY VELOCITY mark): CC 80; 2.0 MUTE, the
                                                   * master, in ext[5] as its code ^ 0x80 (0: OFF, a 1.x set's) */
 #define LNP_PED_OFF 0x80u
 #define LNP_PED_OK 0xA5u
@@ -227,6 +227,8 @@ static uint16_t lnp_ped_hi;                      /* DROP / PUNCH on by their ped
 static uint16_t lnp_ped_trs;                     /* of those, the ones a TRS pedal holds (USB gone: still held, P2) */
 static uint32_t lnp_ped_t[LNP_PA];               /* each action's last press (ms) */
 #define LNP_PED_DEB 150u                         /* (a second press within it: a bounce, ignored) */
+#define LNP_PED_STOP0 80u                        /* (2.0, coordinator, QA MIDI M2) STOP >'s factory CC: 80, a general
+                                                  * purpose button's; on 86 it took the remote's PAGES (SELECT) away */
 static uint8_t lnp_pfx = PX_STUT, lnp_pon;       /* STAGE KNOB 4: the punch-in effect the pedal's PUNCH holds; held */
 static uint16_t lnp_latch;                       /* the latched key, as seq.c lnp_lreq has it (0: none) */
 static void lnp_ped_sync(void);
@@ -564,6 +566,41 @@ UI_SMALL static void lnp_w_links(lnp_song_t *w, uint32_t k)
     if (b != LNP_NONE && !w->layer[a] && !w->layer[b])
         w->layer[a] = (uint8_t)(b + 1u), w->layer[b] = (uint8_t)(a + 1u);
 }
+/* (2.0, QA QF-47, QF-48) a record as read, made sane as BK_PUT takes it: a factory sound of an engine this build lacks
+ * (REZO): PHYS's INIT (lnp_bk_gone_songs); a USER reference past any unit's slots: no sound (else SAVE wrote it back
+ * as it was and BK_PUT turned the backup's bank down) */
+UI_SMALL static void lnp_w_sane(lnp_song_t *w)
+{
+    uint32_t n, su;
+    for (n = 0; n < LNP_SNDS; n++) {
+        lnp_snd_t *d = &w->snd[n];
+        if (d->kind != LNP_SND_PART)
+            continue;
+        if ((su = lnp_su(d)) > UP_SLOTS_ANY) {
+            d->kind = LNP_SND_EMPTY;
+            w->pref[n] = 0, w->layer[n] = 0;
+        } else if (!su && d->engine >= NENGINES) {
+            d->engine = (uint8_t)ENGI_PHYS, d->preset = (uint8_t)eng_init_pi(ENGI_PHYS);
+        }
+    }
+}
+/* (2.0, coordinator on QA QW-V20-E7: 1.x's LINK is the places' LAYER) a LAYER made on the unit (SONG's LAYER page,
+ * lnp_layer_set): the loaded song's partners, saved by themselves with SONG's values (lnp_put_hdr) or by a SAVE
+ * (lnp_capture); mutual, both places sounds */
+static uint8_t lnp_lay_k, lnp_lay_new[LNP_SNDS];  /* song + 1 (0: none waiting), each place's partner (1 + place) */
+UI_SMALL static void lnp_lay_apply(lnp_song_t *s, uint32_t k)
+{
+    uint32_t n, l;
+    if (lnp_lay_k != k + 1u)
+        return;
+    for (n = 0; n < LNP_SNDS; n++) {
+        l = lnp_lay_new[n];
+        s->layer[n] = (uint8_t)(l && l - 1u < LNP_SNDS && l - 1u != n && lnp_lay_new[l - 1u] == n + 1u &&
+                                        s->snd[n].kind == LNP_SND_PART && s->snd[l - 1u].kind == LNP_SND_PART
+                                    ? l
+                                    : 0u);
+    }
+}
 static uint8_t lnp_sck[LNP_SC], lnp_scu[LNP_SC], lnp_sct;   /* song + 1 (0: none), its last use */
 UI_SMALL static void lnp_sc_gone(void) { memset(lnp_sck, 0, sizeof lnp_sck); }
 UI_SMALL static const lnp_song_t *lnp_song(uint32_t k)
@@ -581,6 +618,7 @@ UI_SMALL static const lnp_song_t *lnp_song(uint32_t k)
             o = i;                                       /* (an empty one, else the one used longest ago) */
     }
     lnp_cx_w(&lnp_sc[o], c);
+    lnp_w_sane(&lnp_sc[o]);
     lnp_w_links(&lnp_sc[o], k);
     lnp_sck[o] = (uint8_t)(k + 1u), lnp_scu[o] = ++lnp_sct;
     return &lnp_sc[o];
@@ -603,6 +641,7 @@ UI_SMALL static lnp_song_t *lnp_wget(uint32_t k)
     else
         memset(lnp_wbk, 0, LNP_BANK_LEN);
     lnp_cx_w(&lnp_ws, &lnp_wbk[k % LNP_PER_BANK]);
+    lnp_w_sane(&lnp_ws);
     lnp_w_links(&lnp_ws, k);
     return &lnp_ws;
 }
@@ -642,6 +681,9 @@ static uint32_t lnp_load_crc;                     /* (lnp_unsaved) the song as l
 static uint32_t lnp_hdr_t0;                      /* SONG / NAME: (fm1_ms | 1) of the last change not saved yet, 0: none */
 static void lnp_nm_to(lnp_song_t *s);
 static int lnp_put_hdr(uint32_t k);
+static uint8_t lnp_cap_nohdr;                    /* (2.0, QA QW-V20-E10) lnp_cap_crc: the header as stored (BPM, swing,
+                                                  * key, scale, time, name): what SONG / NAME save by themselves aside */
+static uint32_t lnp_cap_crc(void);
 static void lnp_pv_end(int give_back);
 static void lnp_pv_keys(uint32_t kind);
 static uint8_t lnp_act, lnp_act_run, lnp_act_pg = 0xFFu, lnp_addk = 0xFFu;
@@ -749,9 +791,9 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
 #if LNP_PADS
     o->ext[6] = (uint8_t)(LNP_PADS_MK | lnp_smk_play);   /* (0.7: the SMK's pads mode, remembered) */
 #endif
-    if (lnp_ped[LNP_PA_STOP] != 86u || (o->ext[7] && o->ext[7] < 0xC0u))   /* (2.0: STOP >; at its CC 86 a 1.x byte
-                                                          * that reads as it (0, the SMK's KEY VELOCITY mark 0xC0..) is
-                                                          * kept as it was; CC 0 reads back as 86) */
+    if (lnp_ped[LNP_PA_STOP] != LNP_PED_STOP0 || (o->ext[7] && o->ext[7] < 0xC0u))   /* (2.0: STOP >; at its CC 80
+                                                          * a 1.x byte that reads as it (0, the SMK's KEY VELOCITY mark
+                                                          * 0xC0..) is kept as it was; CC 0 reads back as 80) */
         o->ext[7] = lnp_ped[LNP_PA_STOP] < 0xC0u ? lnp_ped[LNP_PA_STOP] : LNP_PED_OFF;
                                                          /* (1.0, DevOps: the FM-1 keeps ext[6] as read: an SMK's set
                                                           * through an FM-1 and back keeps its pads) */
@@ -860,7 +902,7 @@ UI_SMALL static void lnp_set_read(void)
     for (b = 0; b < LNP_PA; b++)
         lnp_ped[b] = (uint8_t)(20u + b);                 /* (by default CC 20..31, phase 4's 20..25 as they were; */
     lnp_ped[LNP_PA_DROP] = 85u;                          /* DROP CC 85: 32 is the bank select's LSB, Jim 2026-12-05) */
-    lnp_ped[LNP_PA_STOP] = 86u;                          /* (2.0: STOP > CC 86, beside DROP) */
+    lnp_ped[LNP_PA_STOP] = LNP_PED_STOP0;                /* (2.0: STOP > CC 80; QA MIDI M2) */
     lnp_ped[LNP_PA_MALL] = LNP_PED_OFF;                  /* (2.0: the master MUTE OFF, a pedal of 1.x unchanged) */
     if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V3 && lnp_setobj_xip->ped[LNP_PA0] == LNP_PED_OK)
         memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA0);
@@ -874,7 +916,7 @@ UI_SMALL static void lnp_set_read(void)
         lnp_quant = lnp_setobj_xip->ext[1] & 3u, lnp_cin = lnp_setobj_xip->ext[2] & 1u;   /* (v0.3; before: NOW, OFF, */
         lnp_ped[LNP_PA_END] = lnp_setobj_xip->ext[3], lnp_ped[LNP_PA_DROP] = lnp_setobj_xip->ext[4];   /* CC 31, 32) */
         if (lnp_setobj_xip->ext[7] && lnp_setobj_xip->ext[7] < 0xC0u)   /* (2.0: STOP >; 0: a 1.x set, 0xC0..: 0.9's
-                                                          * KEY VELOCITY mark: CC 86) */
+                                                          * KEY VELOCITY mark: CC 80) */
             lnp_ped[LNP_PA_STOP] = lnp_setobj_xip->ext[7];
         lnp_parts_on = LNP_PARTS_KEEP && lnp_setobj_xip->ext[5] == LNP_PARTS_MK;
         if (!lnp_parts_on)                               /* (2.0: the master MUTE; 0, a 1.x set's: OFF) */
