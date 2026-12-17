@@ -12,9 +12,23 @@
 //   1.4: 42 x 90 B (UP3, 3784 B): a file of either layout is written in the unit's, slot k as slot k
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs } from "./format.js";
-import { bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js";
+import { readInfo, bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js";
 import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js";
+
+// does the file's (or move's) songs need a newer unit than songVer? (v4: 1.4.1's, v5: 2.0's; older songs go to any)
+export const songsNewer = (m, songVer) => { const F = songLayOf(m); return F.v >= 4 && (songVer || 0) < F.v; };
+// this unit's song layout: from its BK_LIST (3,836 B is v4 or v5: INFO's song_ver when the caller has it, else the first
+// song there says; a unit whose songs are all empty is taken for the newest the editor knows of v4 / v5 by songVer)
+export async function unitSongLay(rq, songVer) {
+  if (songVer == null) { try { songVer = ((await readInfo(rq)) || {}).songVer || 0; } catch (e) { songVer = 0; } }   // (INFO says; a unit that does not answer: by its songs)
+  const items = (await bkList(rq)).filter((it) => isSongId(it.id));
+  const objs = new Map(items.map((it) => [it.id, { length: it.len }]));
+  if (songVer >= 4) return songLayOf(objs, SONG_LAY[songVer >= 5 ? 5 : 4]);
+  const big = items.find((it) => it.len === SONG_LAY[4].bank);
+  if (big) { const d = await bkRead(rq, big); return songLayOf(new Map([[big.id, d]])); }
+  return songLayOf(objs);
+}
 
 export const FORMAT = "livenperf-backup", VERSION = 2;
 const SONGS = Array.from({ length: LNP.BANKS }, (_, b) => LNP.OBJ_SONG0 + b);   // (41..49: S01-S27; App Developer)
@@ -24,7 +38,7 @@ export const GROUPS = [
   { key: "gSongs", ids: [51, ...SONGS, LNP.OBJ_SETLIST], on: true },   // (51 before the songs whose pref[] names its patterns)
   { key: "gSounds", ids: [6, 7, ...Array.from({ length: UP2.MAXB }, (_, b) => UP2.OBJ0 + b), 8, 9, 50], on: true },   // (50: the LIBRARY favourites, after the presets they name)
   { key: "gSamples", ids: [32, 33, 34], on: true },
-  { key: "gGlobal", ids: [11, 10, 1, 96], on: false },   // (96: 1.4.1 NAMES, SONGS / BANKS)        // (the panel's calibration is this FM-1's: off by default)
+  { key: "gGlobal", ids: [11, 10, 1, 96, 97], on: false },   // (97: 2.0 VELO curves; 96: 1.4.1 NAMES, SONGS / BANKS)        // (the panel's calibration is this FM-1's: off by default)
 ];
 // (Jim 2026-12-10, for 1.0: SLOOP's projects A-D, objects 2-5, are neither backed up nor restored: 1.0 drops them and
 // may give their flash to more USER sounds. An older backup that has them still opens; 2-5 are left out, never written)
@@ -45,7 +59,7 @@ export async function capture(rq, info, progress = () => {}) {
         const d = it.len ? await bkRead(rq, it, (n) => progress((done += n) / total)) : new Uint8Array(0);
         objects.push({ id: it.id, len: d.length, crc: crc32(d), data: b64(d) });
       }
-      return { format: FORMAT, version: VERSION, kind: "full", firmware: info ? info.version : null,
+      return { format: info && info.songVer >= 5 ? FORMAT + "-v5" : FORMAT, version: VERSION, kind: "full", firmware: info ? info.version : null,
         songVer: info ? info.songVer : null, setVer: info ? info.setVer : null, date: new Date().toISOString(), objects };
     } catch (e) { if (e.key !== "stale" || pass) throw e; }
   }
@@ -53,7 +67,8 @@ export async function capture(rq, info, progress = () => {}) {
 
 // a file -> Map id -> bytes (every object checked against its length and CRC; ids this editor does not know: left out)
 export function objectsOf(f) {
-  if (!f || f.format !== FORMAT || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
+  // (2.0: a VIBE backup holding 2.0 songs says "livenperf-backup-v5", so a VIBE 0.2 refuses all of it)
+  if (!f || (f.format !== FORMAT && f.format !== FORMAT + "-v5") || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
   const m = new Map();
   for (const o of f.objects) {
     if (!IDS.includes(o.id)) continue;
@@ -87,10 +102,14 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
   // (1.4) the songs in this unit's layout (opt.songLay, else by its BK_LIST: 7 banks of 3,136 B, or 9 of 3,840)
   let SL = SONG_LAY[2];
   if (keys.includes("gSongs") && [...want.keys()].some(isSongId)) {
-    SL = opt.songLay || songLayOf(new Map((await bkList(rq)).filter((it) => isSongId(it.id)).map((it) => [it.id, { length: it.len }])));
-    // (1.4.1) songs as references go to no older unit (their sounds are only named there): the songs and the setlist
-    // that orders them are left out, the rest goes on ("songsNewer": update the unit first)
-    if (songLayOf(want).v === 4 && SL.v !== 4) {
+    try { checkSongLens(want); } catch (e) {                 // (a bank of a length no layout has: not written, the rest goes on; never read as the oldest layout)
+      for (const id of [...want.keys()]) if (isSongId(id) || id === LNP.OBJ_SETLIST) { want.delete(id); newer.push({ id, why: "badSongs" }); }
+    }
+    SL = opt.songLay || await unitSongLay(rq, opt.songVer);
+    // (1.4.1, 2.0) songs as references (v4) or with their drums (v5) go to no older unit (their sounds are only named
+    // there): the songs and the setlist that orders them are left out, the rest goes on ("songsNewer": update the unit
+    // first). A v4 file onto a v5 unit is converted (below); a v5 file onto a 1.4.x unit is refused here
+    if (songsNewer(want, SL.v)) {
       for (const id of [...want.keys()]) if (isSongId(id) || id === LNP.OBJ_SETLIST) { want.delete(id); newer.push({ id, why: "songsNewer" }); }
     }
     want = convertSongs(want, SL);

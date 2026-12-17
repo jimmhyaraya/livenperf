@@ -6,7 +6,7 @@
 // FM-1 took it, so the song gets exactly what the FM-1 would have stored. Closing puts back what that track had.
 // Commands (web/EDITOR_PROTOCOL.md): INFO, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, PRESET 8, DESC 5, NAMES 10,
 // STATS 96 (LIVEnPERF, read only: index 31 SHOW, 34 playing).
-import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=15365c97";
+import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=b8c922dd";
 
 const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, FM6_PUT: 69, STATS: 96, TRACK_PUT: 101 };
 export const DRUM_TRACK = 3;
@@ -41,6 +41,7 @@ const parseDump = (a) => { const r = new Reader(a); const t = r.b(), engine = r.
 
 export class SoundEditor {
   constructor(rq, info) { this.rq = rq; this.info = info; this.descs = new Map(); this.names = new Map(); this.t = null; }
+  seq() { this._seq = ((this._seq | 0) + 1) & 127; return this._seq; }   // 3rd PRESET byte: a rotating sequence so the reply never equals the request (fw takes it for an echo otherwise)
   ask(cmd, args = [], timeout = 800) { return this.rq([cmd, args], { timeout, retries: 1 }); }
   // {show, playing} or null (a firmware without STATS)
   async state() {
@@ -103,7 +104,7 @@ export class SoundEditor {
   // a DX7 / FM6 voice (128-byte packed record) on the borrowed track: FM6 (factory F1) first, then the voice (FM6_PUT
   // to the track: it plays at once, until the track loads another sound)
   async audition(packed, fm6Engine, first) {
-    if (first) await this.ask(C.PRESET, [fm6Engine, 0], 1500);
+    if (first) await this.ask(C.PRESET, [fm6Engine, 0, this.seq()], 1500);
     const a = await this.ask(C.FM6_PUT, [0, this.t, ...packed], 1500);
     if (a[2]) throw new DeviceError("write", `FM6_PUT rc ${a[2]}`);
   }
@@ -111,7 +112,7 @@ export class SoundEditor {
   // after the preset, or the last sound heard), not one request per parameter
   async hear(d, base, fresh) {
     if (await this.put(d)) return 0;                           // (1.4: the whole sound in one message)
-    if (fresh || !base) { await this.ask(C.PRESET, [d.engine, d.preset], 1500); base = (await this.dump(this.t)).p; }
+    if (fresh || !base) { await this.ask(C.PRESET, [d.engine, d.preset, this.seq()], 1500); base = (await this.dump(this.t)).p; }
     let n = 0;
     for (const id of soundIds(1, d.np || this.info.pcount, this.info.pe0)) if (d.p[id] !== base[id]) { await this.param(id, d.p[id]); n++; }
     return n;
@@ -130,7 +131,7 @@ export class SoundEditor {
   }
   async load(d) {
     const np = d.np || this.info.pcount;
-    if (this.kind === 1) await this.ask(C.PRESET, [d.engine, d.preset], 1500);
+    if (this.kind === 1) await this.ask(C.PRESET, [d.engine, d.preset, this.seq()], 1500);
     for (const id of soundIds(this.kind, np, this.info.pe0)) d.p[id] = await this.param(id, d.p[id]);
     const now = await this.dump(this.t);
     if (this.kind === 1) { d.engine = now.engine; d.preset = now.preset; }
@@ -139,7 +140,7 @@ export class SoundEditor {
   // a factory preset (and its engine): the sound becomes it; its level and pan stay the song's
   async preset(d, engine, preset) {
     const keep = MIX.map((id) => d.p[id]);
-    await this.ask(C.PRESET, [engine, preset], 1500);
+    await this.ask(C.PRESET, [engine, preset, this.seq()], 1500);
     const now = await this.dump(this.t);
     d.engine = now.engine; d.preset = now.preset;
     for (const id of soundIds(1, d.np || this.info.pcount, this.info.pe0)) d.p[id] = now.p[id];
@@ -154,7 +155,7 @@ export class SoundEditor {
     this.t = null;
     try {
       await this.select(t);
-      if (b.engine < this.info.nengines) await this.ask(C.PRESET, [b.engine, b.preset], 1500);
+      if (b.engine < this.info.nengines) await this.ask(C.PRESET, [b.engine, b.preset, this.seq()], 1500);
       this.t = t;
       for (const id of soundIds(b.engine < this.info.nengines ? 1 : 2, b.p.length, this.info.pe0)) await this.param(id, b.p[id]);
       if (b.p[40] != null) await this.param(40, b.p[40]);    // (MUTE: a silent part's track stays silent; a TRACK_PUT may have set it)

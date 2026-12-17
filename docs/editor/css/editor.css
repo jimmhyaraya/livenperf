@@ -54,6 +54,9 @@ main { padding: 16px; }
 .list .empty .nm { color: var(--dim); font-family: inherit; }
 .list .ctl { display: none; gap: 2px; }
 .list li.sel .ctl, .list li:hover .ctl { display: flex; }
+.list .ctl.add { display: flex; visibility: hidden; }   /* (RD-30: its room is kept: the name is never covered) */
+.list .ctl.add .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.list li.sel .ctl.add, .list li:hover .ctl.add, .list li:focus-within .ctl.add { visibility: visible; }
 .list .ctl button { padding: 1px 6px; font-size: 12px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
 .f { display: flex; flex-direction: column; gap: 3px; }
@@ -318,3 +321,42 @@ td.uused .dim { opacity: .55; } td.uused { max-width: 28em; }
 .sbcomchk { display: inline-flex; align-items: center; gap: .3em; white-space: nowrap; }
 .o.fac { color: #ffb64a; border-color: #ffb64a80; }
 #cmPacks select { max-width: 100%; min-width: 0; }
+
+/* P1 redesign: sound editor in two columns on wide screens; the sound lists as cards with a colour by kind and stars */
+.sed .sedgrid { display: grid; grid-template-columns: 1fr; gap: 0 14px; }
+@media (min-width: 1000px) { .sed .sedgrid { grid-template-columns: 1fr 1fr; } .sed .sedgrid > fieldset.pg.arp, .sed .sedgrid > fieldset.pg.pat, .sed .sedgrid > fieldset.pg.vzp:only-child { grid-column: 1 / -1; } }
+.sed .sedgrid > fieldset.pg { min-width: 0; align-self: start; }
+tr[class*="k-"] { --kc: #8a6a3a; }
+tr.k-BASS { --kc: #E0664A; } tr.k-KEYS { --kc: #E3CF5C; } tr.k-ORGN { --kc: #D05470; } tr.k-PAD { --kc: #6E9BE0; }
+tr.k-LEAD { --kc: #6CBE8C; } tr.k-PLCK { --kc: #6FC2C9; } tr.k-STAB { --kc: #B77FC4; } tr.k-FX { --kc: #D8D0C4; }
+table.snd tr[class*="k-"] td.kindc { color: var(--kc); font-weight: 600; }
+button.star { background: none; border: 0; padding: 0 6px 0 0; font-size: 16px; line-height: 1; cursor: pointer; color: var(--label); }
+button.star.on { color: var(--amber); }
+table.snd.cards thead { display: none; }
+table.snd.cards tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+table.snd.cards tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; border: 1px solid var(--line); border-left: 5px solid var(--kc, var(--line)); border-radius: 8px; padding: 8px 10px; }
+table.snd.cards tr.hearing { border-color: var(--amber); }
+table.snd.cards td { border: 0; padding: 1px 0; }
+table.snd.cards td:nth-child(2) { flex: 1 1 100%; font-size: 15px; }
+table.snd.cards td.c { order: 5; }
+table.snd.cards td.r { flex: 1 1 100%; text-align: left; white-space: normal; }
+
+/* viz (P2) */
+svg.vz .vdot { fill: var(--amber); stroke: #0a0907; stroke-width: 1.5; filter: drop-shadow(0 0 3px var(--amber)); }
+svg.vz .vf { fill: rgba(255, 181, 74, .14); }
+@media (prefers-reduced-motion: reduce) { svg.vz .vdot { filter: none; } }
+
+/* play (P2) */
+.play .prow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.play .poct { min-width: 90px; text-align: center; font-variant-numeric: tabular-nums; }
+.play .pv { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.play .pvel { min-width: 3ch; text-align: right; }
+.play .pkeys { position: relative; display: flex; height: 120px; user-select: none; -webkit-user-select: none; touch-action: none; }
+.play .pkey { flex: 1 1 0; background: #f4f1e8; border: 1px solid #555; border-radius: 0 0 4px 4px; cursor: pointer; box-sizing: border-box; }
+.play .pkey.blk { position: absolute; top: 0; width: 4.4%; height: 62%; flex: none; background: #1b1b1d; z-index: 1; }
+.play .pkey.on { background: var(--amber, #e0a030); }
+.play .pkh { margin: 6px 0; font-size: 12px; }
+.play .phint { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.play .pstat { margin: 0; flex: 1 1 100%; font-size: 13px; }
+.play .pframe iframe { width: 100%; height: 160px; border: 1px solid #555; border-radius: 6px; }
+.play .pframe.on iframe { height: 0; border: 0; }
