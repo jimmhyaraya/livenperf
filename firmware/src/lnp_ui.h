@@ -200,6 +200,25 @@ static void lnp_grid_len(void);                                 /* (0.9) GRID: O
 static void lnp_knob_pat(uint32_t slot, int32_t steps);         /* (0.9) ARP PAT: REC arms it too (lnp_pages.c) */
 static int lnp_on_tap_tempo(void);                              /* ui_layers.c */
 static int lnp_on_tracks_knob(uint32_t *slot, int32_t steps);   /* ui_input.c */
+/* (2.0) the song's sounds, no T1 / T2 / T3 (lnp_play.c; the contract: v20-sonidos/contrato-2.0-sonidos.txt) */
+static uint8_t lnp_place = 0xFFu;                               /* the chosen sound's place 0..15, 0xFF none */
+static uint32_t lnp_nsounds(void);
+static uint32_t lnp_place_of(uint32_t i);
+static uint32_t lnp_list_pos(uint32_t place);
+static void lnp_play_place(uint32_t place);
+static void lnp_sound_step(int32_t d);
+static uint32_t lnp_place_trk(uint32_t place);
+static int lnp_place_ringing(uint32_t place);
+static uint32_t lnp_place_layer(uint32_t place);
+static void lnp_ring_stop(void);
+static int lnp_drums_muted(void);
+static void lnp_drums_mute(int on);
+static void lnp_drums_mute_toggle(void);
+static void lnp_tempo_step(int32_t d);
+static void lnp_drums_open(uint32_t page);
+static uint32_t lnp_place_info(uint32_t place, char *nm, char *eng);
+static void lnp_drum_what(char *b);
+static void lnp_play_sync(void);
 static int lnp_on_edit_param(const page_t *pg, uint32_t slot, int32_t steps);
 static int lnp_on_layer_tap(uint32_t layer);
 static void lnp_on_drum_open(void);

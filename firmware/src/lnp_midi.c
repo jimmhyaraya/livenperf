@@ -260,6 +260,7 @@ UI_SMALL static void lnp_poll(void)
     if (!LNP_SEQ_UI)
         lnp_brw_poll();                                  /* (1.4.1: BROWSE entered, its row) */
     lnp_arm_poll();                                      /* (1.4.3: a question armed and left behind: gone) */
+    lnp_play_sync();                                     /* (2.0: the chosen sound, from the player the keys play) */
     lnp_vel_poll();                                      /* (1.2: VELO opens on the track's engine) */
     lnp_retired();                                       /* (1.1: DIGITAL, TRIO, GRAIN retired) */
     lnp_smp_fb();                                        /* (1.1: a SAMPLE sound without its set: FM6) */
