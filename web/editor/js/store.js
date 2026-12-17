@@ -179,7 +179,7 @@ export class Store {
     // (QA E13b: "this FM-1's maps" are the device's, as last read or sent, not the working copy's)
     const devSet = this.source === "device" && this.base.get(LNP.OBJ_SETLIST);
     const prev = devSet ? decodeSetobj(devSet) : this.setobj;
-    if (!f || f.format !== "livenperf-backup" || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
+    if (!f || (f.format !== "livenperf-backup" && f.format !== "livenperf-backup-v5") || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
     const objs = new Map();
     for (const o of f.objects) {
       if (!ANY_IDS.includes(o.id)) continue;               // (SLOOP's objects in a full backup: not this editor's)

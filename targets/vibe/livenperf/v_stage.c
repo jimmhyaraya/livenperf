@@ -257,7 +257,7 @@ static int vs_touch(const vibe_event *e)           /* 1: taken by the native sta
             vq_put(VQ_TAP, B_HOME, 80, 0);
             return 1;
         }
-        if (!vp_on() && !vd_on() && !(vg_index && vg_on()) && x >= VS_CX[3] && y >= 220 && y < 280) {   /* (the value that says what SAVE does: SAVE) */
+        if (!vp_on() && !vd_on() && !vo_on() && !(vl_on() && cur_page()->graph == GR_LSONG) && !(vg_index && vg_on()) && x >= VS_CX[3] && y >= 220 && y < 280) {   /* (the value that says what SAVE does: SAVE) */
             vs_act(VA_SAVE);
             return 1;
         }
@@ -477,10 +477,10 @@ static void vs_sounds(void)
         vg_text("\xE2\x97\x80", 2, VS_SY + 26, VG_BOLD, VS_AM, VG_LEFT);
     if (vs_v.first + 4u < vs_v.n)
         vg_text("\xE2\x96\xB6", 478, VS_SY + 26, VG_BOLD, VS_AM, VG_RIGHT);
-    i = vs_v.sel != 0xFFu ? vs_v.sel + 1u : 0u;    /* the chosen one's place in the list: SOUND k/n, by the cards */
+    i = vs_v.sel != 0xFFu ? vs_v.s[vs_v.sel].place + 1u : 0u;   /* (coordinator D2: always the place's number, as the
+                                                    * cards and SOUNDS: SOUND 4/16) */
     fmt_int(b, (int32_t)i);
-    str_cpy(b + str_len(b), "/", sizeof b - str_len(b));
-    fmt_int(b + str_len(b), (int32_t)vs_v.n);
+    str_cpy(b + str_len(b), "/16", sizeof b - str_len(b));
     vg_text("SOUND", 470 - vg_text_width(b, VG_BIG) - 6, 82, VG_SMALL, VS_DIM, VG_RIGHT);
     vg_text(b, 470, 72, VG_BIG, VS_HI, VG_RIGHT);
     {                                              /* the drums: their own strip, never a sound of the list */

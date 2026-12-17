@@ -62,7 +62,10 @@ void abort(void) { __builtin_trap(); }   /* (the harness's assert paths: never t
 
 /* ---- the event queue: event flow -> audio flow (one writer, one reader) ---- */
 typedef struct { uint8_t kind, id; int16_t v; uint8_t m[3]; } vq_ev;
-enum { VQ_BTN, VQ_ENC, VQ_KEY, VQ_MIDI, VQ_TAP, VQ_PARAM, VQ_PAD };   /* VQ_TAP: press, released v ms later */
+enum { VQ_BTN, VQ_ENC, VQ_KEY, VQ_MIDI, VQ_TAP, VQ_PARAM, VQ_PAD };
+static int vo_on(void);                            /* (v_sounds.c: PUT ON) */
+static int vw_list_on(void);                       /* (v_show.c: SHOW's SETLIST) */
+static int16_t vw_lscroll;   /* VQ_TAP: press, released v ms later */
 #define VQ_N 4096u                                 /* (QA L1) a DAW's panic sends up to 2048 note-offs at once */
 static vq_ev vq[VQ_N];
 static volatile uint32_t vq_w, vq_r;
@@ -256,7 +259,7 @@ static void v_sx_send(uint32_t n)
              * F0 h0 h1 h2 <the bytes> F7 (web/editor/PROTOCOL.txt, "VIBE: long replies in pieces") */
             uint32_t a = i + 4u, len = j - a, np = (len + V_SX_PIECE - 1u) / V_SX_PIECE, k;
             if (v_sx_qn + len + np * 8u > sizeof v_sx_q || np > 127u) {
-                v_sx_dropped++;
+                v_sx_dropped++, lnp_sx_drops++;   /* (QA VBF-SX-3: in STATS too) */
             } else {
                 for (k = 0; k < np; k++) {
                     uint32_t c = len - k * V_SX_PIECE < V_SX_PIECE ? len - k * V_SX_PIECE : V_SX_PIECE;
@@ -269,7 +272,7 @@ static void v_sx_send(uint32_t n)
                 }
             }
         } else {
-            v_sx_dropped++;
+            v_sx_dropped++, lnp_sx_drops++;   /* (QA VBF-SX-3: in STATS too) */
         }
         i = j + 1u;
     }
@@ -511,6 +514,16 @@ static void v_event(const vibe_event *e)
             vq_put(VQ_BTN, (uint8_t)b, (int16_t)(e->down ? 1 : 0), 0);
     } else if (e->type == VIBE_EV_ENCODER) {
         int8_t r = ve_role((uint32_t)e->id);
+        if ((r == EN_PRESET || r == EN_SELECT) && vw_list_on()) {   /* (coordinator D6: they move SHOW's SETLIST) */
+            vw_lscroll = (int16_t)(vw_lscroll + (e->value > 0 ? 1 : e->value < 0 ? -1 : 0));
+            ui.force = 1;
+            return;
+        }
+        if ((r == EN_PRESET || r == EN_SELECT) && vo_on()) {   /* (coordinator D5: A / B leave PUT ON as Back does,
+                                                    * saying NOT PUT ON, never in silence) */
+            vq_put(VQ_TAP, B_HOME, 80, 0);
+            return;
+        }
         if (r >= 0) {
             float v = e->value * 256.0f;
             vq_put(VQ_ENC, (uint8_t)r, (int16_t)(v > 32767.0f ? 32767 : v < -32767.0f ? -32767 : v), 0);
@@ -887,6 +900,7 @@ void vibe_on_draw(uint16_t *fb)
     }
     vg_clear(V_BG);
     if (v_help) {
+        v_media_poll();                           /* (QA VBF-FILES-14: a job goes on under the guide) */
         if (v_help == 2)
             vg_controls("LIVEnPERF QUICK START", V_QUICK, (int)(sizeof V_QUICK / sizeof V_QUICK[0] / 2));
         else
@@ -894,6 +908,8 @@ void vibe_on_draw(uint16_t *fb)
         return;
     }
     V_MT_ENTER();
+    if (!vw_list_on())
+        vw_lwas = 0;                              /* (SHOW's SETLIST opens at its song again: D6) */
     v_snap();                                     /* (QA L3) */
     v_held_rel();
     {   /* (QA VB-12) a question armed (SAVE AGAIN: ...) is dropped when the screen changes: its second SAVE would do

@@ -380,9 +380,11 @@ static const vs_key VP_K[6] = {{"GLO", 0, VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE>
 static void vp_keys(void)
 {
     int i, dirty = lnp_dirty();
+    vp_pages();
     vg_rect(0, 280, 480, 1, VS_SEP);
     for (i = 0; i < 6; i++) {
         int a = i * 80, on = vs_down == i, red = VP_K[i].act == VA_STORE && dirty;
+        int dd = (VP_K[i].act == VA_PGP && !vp_cur) || (VP_K[i].act == VA_PGN && vp_cur + 1u >= vp_n);   /* (QA D4) */
         if (!VP_K[i].cap || (VP_K[i].act == VA_STORE && !vp_store()))
             continue;                              /* (a place without an action: nothing drawn, UX Expert) */
         vg_rect(a + 2, 284, 76, 34, on ? (red ? VS_RE : VS_AM) : VS_BG2);
@@ -392,7 +394,7 @@ static void vp_keys(void)
             vg_text(VP_K[i].cap, a + 40, 285, VG_BOLD, on ? 0x000000 : red ? VS_RE : VS_HI, VG_CENTER);
             vg_text(VP_K[i].sub, a + 40, 301, VG_SMALL, on ? 0x000000 : VS_DIM, VG_CENTER);
         } else {
-            vg_text(VP_K[i].cap, a + 40, 293, VG_BOLD, on ? 0x000000 : VS_HI, VG_CENTER);
+            vg_text(VP_K[i].cap, a + 40, 293, VG_BOLD, on ? 0x000000 : dd ? VS_DIM : VS_HI, VG_CENTER);
         }
     }
 }

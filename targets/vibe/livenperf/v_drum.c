@@ -270,7 +270,7 @@ static void vd_draw(void)
         }
     }
     vg_knobs();
-    vn_keys_draw(vd_keys(), sub, 0u);
+    vn_keys_draw(vd_keys(), sub, !vr_on() && !drum_page && vd_len() <= 16u ? 6u : 0u);   /* (QA D4: one bar, <BAR BAR> do nothing) */
     vn_msg();
 }
 static void vd_key(int i)                          /* (the control flow) */

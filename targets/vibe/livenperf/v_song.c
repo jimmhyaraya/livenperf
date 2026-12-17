@@ -281,6 +281,17 @@ static void vl_song_draw(void)
                 pb[0] = pn < 0 ? 'L' : pn > 0 ? 'R' : 'C', pb[1] = 0, pn ? fmt_int(pb + 1, pn < 0 ? -pn : pn) : (void)0;
             vg_text(pb, 470, y + 2, VG_SMALL, dr && sv.muted ? VS_RE : VS_MID, VG_RIGHT);
         }
+        if (sv.n > 3u) {                           /* (coordinator D7: which of how many, and more above / below) */
+            char t[40];
+            fmt_int(t, (int32_t)f + 1);
+            str_cpy(t + str_len(t), "-", sizeof t - str_len(t));
+            fmt_int(t + str_len(t), (int32_t)(f + 3u < sv.n ? f + 3u : sv.n));
+            str_cpy(t + str_len(t), " OF ", sizeof t - str_len(t));
+            fmt_int(t + str_len(t), (int32_t)sv.n);
+            str_cpy(t + str_len(t), f && f + 3u < sv.n ? ": MORE UP, DOWN" : f ? ": MORE UP" : ": MORE DOWN",
+                    sizeof t - str_len(t));
+            vg_text(t, 290, 112, VG_SMALL, VS_MID, VG_LEFT);
+        }
         (void)i;
     }
     if (0)

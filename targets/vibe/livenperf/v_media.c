@@ -571,7 +571,10 @@ static void vm_backup_step(void)
             return;
         }
         vm_log("media: create ", vm_st.path);
-        vm_puts("{\"format\":\"livenperf-backup\",\"version\":2,\"kind\":\"full\",\"firmware\":\"");
+        /* (2.0, QA VBF-FILES-1, coordinator: a backup with 2.0 songs says so in its format, so a VIBE 0.2 / 1.4.x
+         * refuses the whole file, "NOT A VALID FILE", instead of writing part of it over its own songs) */
+        vm_puts(vm_songver >= 5u ? "{\"format\":\"livenperf-backup-v5\"" : "{\"format\":\"livenperf-backup\"");
+        vm_puts(",\"version\":2,\"kind\":\"full\",\"firmware\":\"");
         {
             uint32_t i;                            /* (the version string: printable ASCII, quotes and \ left out) */
             for (i = 0; vm_fwver[i]; i++)
@@ -683,7 +686,7 @@ static void vm_js_value_end(void)                  /* a scalar ended at the curr
     int d = vm_js.depth;
     const char *k = vm_js.key[d < 8 ? d : 7];
     if (d == 1 && !strcmp(k, "version") && vm_js.innum)
-        vm_js.ver_ok = vm_js.num >= 1u;
+        vm_js.ver_ok = vm_js.num >= 1u && vm_js.num <= 2u;   /* (QA VBF-FILES-15: a newer one is told, not guessed) */
     if (d == 3 && vm_js.objs_depth == 2 && vm_js.innum) {
         if (!strcmp(k, "id"))
             vm_js.cur_id = vm_js.num < 128u ? (int)vm_js.num : -1;
@@ -722,7 +725,7 @@ static int vm_js_feed(const uint8_t *p, uint32_t n)   /* 0 ok, -1 not this file 
             } else {
                 const char *k = vm_js.key[d < 8 ? d : 7];
                 if (d == 1 && !strcmp(k, "format"))
-                    vm_js.fmt_ok = !strcmp(vm_js.sv, "livenperf-backup");
+                    vm_js.fmt_ok = !strcmp(vm_js.sv, "livenperf-backup") || !strcmp(vm_js.sv, "livenperf-backup-v5");
                 if (d == 1 && !strcmp(k, "firmware"))
                     vm_scpy(vm_js.fw, vm_js.sv, sizeof vm_js.fw);
                 if (d == 1 && !strcmp(k, "from"))
@@ -909,7 +912,7 @@ static void vm_restore_step(void)
         for (k = 0; k < 16; k++) {
             if (vm_js.pos >= vm_size) {
                 if (!vm_js.fmt_ok || !vm_js.ver_ok || vm_js.depth) {
-                    vm_end(VM_E_BADFILE);
+                    vm_end(vm_js.fmt_ok && !vm_js.depth ? VM_E_REFUSED : VM_E_BADFILE);   /* (a newer version: told) */
                     return;
                 }
                 vm_step = vm_rs_prep ? 20u : 2u;
@@ -992,6 +995,17 @@ static void vm_restore_step(void)
                 vm_end(VM_OK);
                 return;
             }
+            if (!vm_i) {                           /* (QA VBF-FILES-4: any object short of its data, the whole file
+                                                    * refused before anything is written) */
+                uint32_t q;
+                for (q = 0; q < vm_nplan; q++) {
+                    const vm_ix_t *z = &vm_ix[vm_plan[q]];
+                    if (z->len && z->n64 < (uint64_t)(z->len / 3u) * 4u + (z->len % 3u ? z->len % 3u + 1u : 0u)) {
+                        vm_end(VM_E_BADFILE);
+                        return;
+                    }
+                }
+            }
             vm_st.permille = (uint16_t)(100u + vm_i * 900u / vm_nplan);
             id = vm_rs_id = vm_plan[vm_i++];
             x = &vm_ix[id];
@@ -1011,8 +1025,8 @@ static void vm_restore_step(void)
                     vm_rs_skip(id, "media: skip (other layout: the web editor converts it) ");
                     continue;
                 }
-                if (!x->len)
-                    continue;
+                if (!x->len && (!vm_ix[id].have || !u->len))
+                    continue;                      /* (not in the file, or empty on both sides) */
             }
             if (id >= 41u && id <= 49u) {          /* the song banks: this unit's layout; an empty one as zeros */
                 uint32_t bank = 0, k;
@@ -1067,18 +1081,24 @@ static void vm_restore_step(void)
             vm_rs_pos = 0;
             vm_what("WRITING", -1);
             vm_step = 4;
-            if (id >= 41u && id <= 49u && !x->len) {   /* an empty bank: the unit's length of zeros */
+            if (((id >= 41u && id <= 49u) || (id >= 52u && id <= 61u)) && !x->len) {
+                /* an empty bank: the unit's length of zeros (QA VBF-FILES-6: a USER bank the file lists empty empties
+                 * the unit's, as the editor's backup.js does) */
                 vm_step = 5;
             }
         }
         id = vm_rs_id;
         x = &vm_ix[id];
-        if (vm_step == 5) {                        /* an empty song bank: written as zeros */
+        if (vm_step == 5) {                        /* an empty song / USER bank: written as zeros */
             uint32_t bank = 0, k, crc = ~0u;
             for (k = 41; k <= 49u; k++) {
                 const vm_obj_t *s = vm_listed(k);
                 if (s && s->len)
                     bank = s->len;
+            }
+            if (id >= 52u) {
+                const vm_obj_t *s = vm_listed(id);
+                bank = s ? s->len : 0u;
             }
             memset(vm_obj, 0, 256);
             for (k = 0; k < bank; k += 256u)
@@ -1094,7 +1114,8 @@ static void vm_restore_step(void)
             }
             if (rc) {
                 vm_st.failed++;
-                vm_rs_songs_failed = 1;
+                if (id <= 49u)
+                    vm_rs_songs_failed = 1;
                 vm_logn("media: refused ", id);
             } else
                 vm_st.written++;
@@ -1173,7 +1194,8 @@ static void vm_restore_step(void)
             if (vm_rs_pos < x->len)
                 return;                            /* (on at the next call) */
             rc = smp ? vm_smp(13u, id - 32u, 0, vm_hdr, 480u) : vm_bk_put(2, id, 0, 0, 0, 0);
-            if (rc == 3u || rc == 6u || rc == 99u) {
+            if (rc == 99u || (!smp && (rc == 3u || rc == 6u))) {   /* (QA VBF-FILES-5: SMP_END's 3 is its CRC, a
+                                                    * refused object, not "playing") */
                 vm_end(rc == 99u ? VM_E_NODEVICE : vm_rc_err(rc));
                 return;
             }
@@ -1398,7 +1420,7 @@ static int vm_wav_header(void)
         return 0;                                  /* (more chunks: on at the next call) */
     if (!vm_w.ch || vm_w.sr < 1000u || vm_w.sr > 384000u || !vm_w.data || !vm_w.bits)   /* (Auditor 2 M3: 1 kHz..384 kHz) */
         return -1;
-    vm_w.bps = vm_w.aiff ? (vm_w.bits + 7u) >> 3 : vm_w.bits >> 3;
+    vm_w.bps = (vm_w.bits + 7u) >> 3;              /* (QA VBF-FILES-8: 12 / 20 bit WAV in 16 / 24 bit words) */
     if (!(vm_w.fmt == 1u || vm_w.fmt == 3u) || !vm_w.bps || vm_w.bps > 4u || (vm_w.fmt == 3u && vm_w.bps != 4u))
         return -1;                                 /* (64-bit float WAV: left out) */
     if (vm_w.aiff) {                               /* frames: COMM's, as many as the file holds */
@@ -1578,55 +1600,84 @@ static void vm_wav_fit(void)                       /* the trimmed sound into thi
  * it (vh_len, vh_F, vh_loop, then vh_on), the audio side only reads vm_y and adds it to the output (v_media_audio,
  * called by livenperf.c's vibe_on_audio). vm_y is not written while it plays: a new file is only analysed after the
  * sample screen is left, which stops it. ---- */
-static volatile uint32_t vh_on, vh_len, vh_F, vh_loop, vh_gen;   /* vh_gen: the control's, a new start each */
+static volatile uint32_t vh_on, vh_len, vh_F, vh_loop, vh_gen, vh_out;   /* vh_gen: the control's, a new start each;
+                                                    * vh_out: the control asks it to stop (faded by the audio side) */
 static double vh_pos;                              /* (the audio side's) */
+static volatile float vh_norm = 1.0f;              /* (QA VBF-FILES-11: HEAR at the level SAVE loads, its peak to
+                                                    * 30000 / 32768 as vm_build_slot normalises it) */
+static float vh_peak_norm(uint32_t len)
+{
+    double pk = 1e-9;
+    uint32_t i;
+    for (i = 0; i < len; i++) {
+        double a = vm_y[i] < 0 ? -(double)vm_y[i] : (double)vm_y[i];
+        if (a > pk)
+            pk = a;
+    }
+    return (float)(30000.0 / 32768.0 / pk);
+}
+static float vh_amp;                               /* (the audio side's: 3 ms in / out, QA VBF-FILES-10: no click on a
+                                                    * stop, a new start or a slot turned while it plays) */
 static void v_media_audio(float *l, float *r, int n)   /* (livenperf.c vibe_on_audio, after the host rate) */
 {
+    static uint32_t seen;                          /* (only the audio side writes it) */
     double step;
-    uint32_t len, F;
-    float sr = v_sr;                               /* (livenperf.c: the host's rate) */
+    uint32_t len, F, g;
+    float sr = v_sr, da;                           /* (livenperf.c: the host's rate) */
     int i;
-    if (!__atomic_load_n(&vh_on, __ATOMIC_ACQUIRE) || sr <= 0.0f)
+    if (!__atomic_load_n(&vh_on, __ATOMIC_ACQUIRE) || sr <= 0.0f) {
+        vh_amp = 0.0f;
         return;
-    {
-        static uint32_t seen;                      /* (only the audio side writes it) */
-        uint32_t g = __atomic_load_n(&vh_gen, __ATOMIC_ACQUIRE);
-        if (g != seen)
-            vh_pos = 0.0, seen = g;
     }
+    g = __atomic_load_n(&vh_gen, __ATOMIC_ACQUIRE);
+    if (g != seen && vh_amp <= 0.0f)
+        vh_pos = 0.0, seen = g;
     len = vh_len, F = vh_F;
     step = (double)VM_RATE / sr;
+    da = 1.0f / (0.003f * sr);
     for (i = 0; i < n; i++) {
         uint32_t k = (uint32_t)vh_pos;
-        double f = vh_pos - k, y0, y1, g = 1.0;
+        double f = vh_pos - k, y0, y1, gn = 1.0;
+        int down = __atomic_load_n(&vh_out, __ATOMIC_ACQUIRE) || g != seen;
+        vh_amp = down ? (vh_amp - da > 0.0f ? vh_amp - da : 0.0f) : (vh_amp + da < 1.0f ? vh_amp + da : 1.0f);
+        if (down && vh_amp <= 0.0f) {
+            if (g != seen && !__atomic_load_n(&vh_out, __ATOMIC_ACQUIRE)) {
+                vh_pos = 0.0, seen = g;            /* (the old one faded out: the new one starts, fading in) */
+                continue;
+            }
+            __atomic_store_n(&vh_on, 0u, __ATOMIC_RELEASE);
+            return;
+        }
         if (k + 1u >= len) {
             if (!vh_loop || len < 2u) {
                 __atomic_store_n(&vh_on, 0u, __ATOMIC_RELEASE);
+                vh_amp = 0.0f;
                 return;
             }
             vh_pos -= (double)(len - 1u), k = (uint32_t)vh_pos, f = vh_pos - k;
         }
         y0 = vm_y[k], y1 = vm_y[k + 1u];
         if (F && k + F >= len)                     /* (the fade at a cut end, as it will be loaded) */
-            g = (double)(len - 1u - k) / F;
+            gn = (double)(len - 1u - k) / F;
         if (!vh_loop && k + 66u >= len)            /* (ONCE: 3 ms out at the end, no click; the slot keeps its own) */
-            g *= (double)(len - 1u - k) / 66.0;
-        y0 = (y0 + (y1 - y0) * f) * g * 0.5;
+            gn *= (double)(len - 1u - k) / 66.0;
+        y0 = (y0 + (y1 - y0) * f) * gn * vh_amp * vh_norm * 0.5;
         l[i] += (float)y0, r[i] += (float)y0;
         vh_pos += step;
     }
 }
-static void vh_stop(void) { __atomic_store_n(&vh_on, 0u, __ATOMIC_RELEASE); }
+static void vh_stop(void) { __atomic_store_n(&vh_out, 1u, __ATOMIC_RELEASE); }   /* (faded out by the audio side) */
 static void vh_start(uint32_t room, uint32_t loop)
 {
     uint32_t max = room < VM_MAXS ? room : VM_MAXS;
     uint64_t len = vm_w.tlen < VM_MAXS ? vm_w.tlen : VM_MAXS;
-    vh_stop();
     vh_F = 0;
     if (len > max)
         len = max, vh_F = max < 441u ? max : 441u;
     vh_len = (uint32_t)len, vh_loop = loop;
+    vh_norm = vh_peak_norm((uint32_t)len);
     __atomic_add_fetch(&vh_gen, 1u, __ATOMIC_RELEASE);
+    __atomic_store_n(&vh_out, 0u, __ATOMIC_RELEASE);
     if (len >= 2u)
         __atomic_store_n(&vh_on, 1u, __ATOMIC_RELEASE);
 }
@@ -2237,7 +2288,8 @@ static const char *vx_err(uint32_t e)              /* (UX: the messages) */
 {
     return e == VM_E_PLAYING ? "STOP THE MUSIC FIRST" : e == VM_E_SHOW ? "LEAVE SHOW FIRST"
          : e == VM_E_NOMEDIA ? "NO CARD OR DRIVE FOUND" : e == VM_E_NOWRITE ? "NO ROOM ON THE CARD"
-         : e == VM_E_GONE ? "DRIVE REMOVED: NOTHING CHANGED" : e == VM_E_REFUSED ? "NEWER BACKUP: USE THE WEB EDITOR"
+         : e == VM_E_GONE ? (vx_task == VT_BACKUP ? "WRITE FAILED: CARD FULL OR GONE" : "DRIVE REMOVED: NOTHING CHANGED")
+         : e == VM_E_REFUSED ? (vx_task == VT_RESTORE ? "NEWER BACKUP: USE THE WEB EDITOR" : "REFUSED BY THE UNIT")
          : e == VM_E_BADFILE ? (vx_task == VT_SAMPLE ? "NOT A WAV OR AIFF FILE" : vx_task == VT_DX7 ? "NOT A DX7 FILE"
                                                                                    : "NOT A LIVENPERF BACKUP")
          : e == VM_E_EMPTY ? "NO SOUND IN THIS FILE" : e == VM_E_CANCEL ? "STOPPED" : VM_ERR[e < 15u ? e : 0];
@@ -2445,7 +2497,7 @@ static int16_t vx_d10(const uint8_t *p, int n)
             ch = vm_le16(p + i + 10), sr = vm_le32(p + i + 12), bits = vm_le16(p + i + 22);
         } else if (!aiff && vm_id4(p + i, "data")) {
             if (ch && bits >= 8u)
-                frames = m / (ch * (bits >> 3));
+                frames = m / (ch * ((bits + 7u) >> 3));
             break;
         } else if (aiff && vm_id4(p + i, "COMM") && i + 26u <= (uint32_t)n) {
             uint32_t e = vm_be16(p + i + 16) & 0x7FFFu;
@@ -3474,6 +3526,13 @@ static void vx_job_done(void)
         } else {
             fmt_int(m, (int32_t)vm_st.written);
             vm_scat(m, " VOICES LOADED", sizeof m);
+            if (vm_x.mkuser && vm_x.users < vm_st.written) {   /* (QA VBF-FILES-12: USER full, fewer made: said) */
+                char t[8];
+                vm_scat(m, ", ", sizeof m);
+                fmt_int(t, (int32_t)vm_x.users);
+                vm_scat(m, t, sizeof m);
+                vm_scat(m, " USER", sizeof m);
+            }
             vx_say(m, "");
         }
         vx_used_n = -1;
@@ -3498,6 +3557,11 @@ static void vx_job_done(void)
             } else if (vm_st.skipped) {
                 vm_scat(m, ", SKIPPED ", sizeof m);
                 fmt_int(t, (int32_t)vm_st.skipped);
+                vm_scat(m, t, sizeof m);
+            }
+            if (vm_st.failed) {                    /* (QA VBF-FILES-3: what the unit refused, said) */
+                vm_scat(m, ", REFUSED ", sizeof m);
+                fmt_int(t, (int32_t)vm_st.failed);
                 vm_scat(m, t, sizeof m);
             }
             vx_say(m, "");

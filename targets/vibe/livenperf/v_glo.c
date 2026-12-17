@@ -370,7 +370,8 @@ static void vg_draw(void)
             vg_info();
         vg_knobs();
     }
-    vn_keys_draw(vg_keys(), sub, 0u);
+    vg_pages();
+    vn_keys_draw(vg_keys(), sub, (vg_cp ? 0u : 2u) | (vg_cp + 1u < vg_np ? 0u : 4u));   /* (QA D4: <PAGE PAGE> dim at the ends) */
     }
     if (vs_down != 0) {                            /* GLO lit: the state it names is on (UX Expert, as LATCH ON) */
         vg_rect(2, 284, 76, 34, VS_AM);

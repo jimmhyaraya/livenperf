@@ -53,7 +53,8 @@ export async function capture(rq, info, progress = () => {}) {
 
 // a file -> Map id -> bytes (every object checked against its length and CRC; ids this editor does not know: left out)
 export function objectsOf(f) {
-  if (!f || f.format !== FORMAT || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
+  // (2.0: a VIBE backup holding 2.0 songs says "livenperf-backup-v5", so a VIBE 0.2 refuses all of it, QA VBF-FILES-1)
+  if (!f || (f.format !== FORMAT && f.format !== FORMAT + "-v5") || !(f.version >= 1) || !Array.isArray(f.objects)) throw new Error("badFile");
   const m = new Map();
   for (const o of f.objects) {
     if (!IDS.includes(o.id)) continue;
