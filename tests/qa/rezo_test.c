@@ -405,9 +405,8 @@ static void knob_case(uint32_t pi, uint32_t k)
                 if (k == 6u && CS_HELD(src) && ends[e] == hi)
                     KNOWN("REZO-2", "knob TOUCH = 127 in %s: silent (peak %d, at the preset's %d: %d) [no pressure: the FM-1, the SMK's keys]",
                           pname(pi), pk, pr->e[k], ref);
-                else if (k == 5u && CS_HELD(src) && body == CR_STRING && ends[e] == lo)
-                    KNOWN("REZO-3", "knob POS = 0 in %s: %.0f dB under the preset's POS %d (peak %d / %d)", pname(pi),
-                          db(pk) - db(ref), pr->e[k], pk, ref);
+                /* (REZO-3, knob POS = 0 on a held string: taken out on 2738866 / 629ff74, full run: never seen; a
+                 * failure from now on) */
                 else
                     knob_bad++, FAIL("knob %s = %d (%s) in %s: %.0f dB under the preset's value %d (peak %d / %d)", d->label,
                                      ends[e], d->names ? d->names[ends[e]] : "", pname(pi), db(pk) - db(ref), pr->e[k], pk, ref);
