@@ -78,6 +78,9 @@ export function summary(m) {
 // (a set that points to songs not written).
 // opt.slots: the sample slots this unit has (the SMK-37: 1; Jim 2026-12-10, an FM-1 backup on an Elite stopped at USR2):
 // a slot it lacks is skipped ("noSlot"), never sent. A sample the unit does not answer for is reported and the rest goes on.
+// (Core, 1.4.2) the settings of an FM-1 on 1.4.2 or later: its panel says "PAN6" (SELECT / PRESETS swapped), which a 1.4.1
+// FM-1 refuses whole (rc 2); not a failure: "settingsNewer" (update the unit first). The other way round the unit converts it
+const panelNewer = (d) => d && d.length >= 20 && (d[16] | (d[17] << 8) | (d[18] << 16) | (d[19] << 24)) >>> 0 === 0x50414e36;
 export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
   let want = new Map(m);
   const newer = [];
@@ -122,6 +125,7 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
       if (isSample(id) && !(e instanceof DeviceError) && /no answer/.test(e.message)) { out.failed.push({ id, why: "noAnswer" }); continue; }
       if (e.key === "playing" || e.key === "showMode" || e.key === "busyNow" || !(e instanceof DeviceError)) { e.result = out; e.at = id; throw e; }
       if (e.key === "firmwareOld") out.skipped.push({ id, why: "notHere" });
+      else if (e.key === "invalid" && id === 1 && panelNewer(d)) out.skipped.push({ id, why: "settingsNewer" });
       else out.failed.push({ id, why: e.key === "invalid" ? "refused" : "write" });
     }
   }
@@ -182,6 +186,16 @@ function fileUsers(want, ids, full = false) {
 }
 // (1.4) this unit's USER layout; when every bank is empty (lengths say nothing) an empty 1.4 bank is written to the first:
 // taken, it is 1.4's; refused (rc 2), 1.0..1.3's. Only before a write (the bank was empty: nothing lost)
+// USER slots a file or move would bring that this unit has no room for (1-based, as "U601"): so the question can list them BEFORE writing
+export async function userOver(rq, m) {
+  const ids = [...m.keys()].filter(isUserBank2).sort((a, b) => a - b);
+  if (!ids.length) return [];
+  const lay = userLayout(await bkList(rq));
+  if (lay.v === 1 || lay.unsure || !lay.slots) return [];
+  const out = [];
+  fileUsers(m, ids, true).forEach((r, k) => { if (r && k >= lay.slots) out.push(k + 1); });
+  return out;
+}
 export async function userLayoutOf(rq, items) {
   const lay = userLayout(items);
   if (!lay.unsure) return lay;

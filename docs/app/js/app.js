@@ -2,22 +2,22 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=92fd992b";
-import { Connection } from "./conn.js?v=92fd992b";
-import { webMidiBackend } from "./midi/webmidi.js?v=92fd992b";
-import { nativeBackend } from "./midi/native.js?v=92fd992b";
-import * as RC from "./rec.js?v=92fd992b";
-import * as PT from "./pitch.js?v=92fd992b";
-import * as HL from "./help.js?v=92fd992b";
-import { readScreen } from "./state.js?v=92fd992b";
-import { emuBackend } from "./midi/emu.js?v=92fd992b";
-import { demoBackend } from "./midi/demo.js?v=92fd992b";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=92fd992b";
-import { History, KEEP } from "./history.js?v=92fd992b";
-import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=92fd992b";
-import { LiveState } from "./state.js?v=92fd992b";
-import * as NT from "./notes.js?v=92fd992b";
-import * as PF from "./perform.js?v=92fd992b";
+import { STR } from "./i18n.js?v=64acef79";
+import { Connection } from "./conn.js?v=64acef79";
+import { webMidiBackend } from "./midi/webmidi.js?v=64acef79";
+import { nativeBackend } from "./midi/native.js?v=64acef79";
+import * as RC from "./rec.js?v=64acef79";
+import * as PT from "./pitch.js?v=64acef79";
+import * as HL from "./help.js?v=64acef79";
+import { readScreen } from "./state.js?v=64acef79";
+import { emuBackend } from "./midi/emu.js?v=64acef79";
+import { demoBackend } from "./midi/demo.js?v=64acef79";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=64acef79";
+import { History, KEEP } from "./history.js?v=64acef79";
+import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=64acef79";
+import { LiveState } from "./state.js?v=64acef79";
+import * as NT from "./notes.js?v=64acef79";
+import * as PF from "./perform.js?v=64acef79";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
@@ -95,7 +95,7 @@ function pickBackend(m) {
   const nat = nativeBackend();
   if (m === "usb") return nat.available() ? nat : webMidiBackend();
   if (m === "emu") return emuBackend();
-  return demoBackend();
+  return demoBackend({ v2: /[?&]v2\b/.test(location.search) });   // (?v2: the demo as a 2.0 unit)
 }
 function connect(m, fromClick) {
   if (conn) { conn.stop(); conn = null; }
@@ -324,7 +324,9 @@ function viewStage() {
     h("div", { class: "acts" },
       h("button", { class: "small", onclick: () => (L.playing ? backend.sim.stop() : backend.sim.play()) }, L.playing ? "STOP" : "PLAY"),
       h("button", { class: "small", onclick: () => backend.sim.nextSong() }, "SONG +"),
-      h("button", { class: "small", onclick: () => backend.sim.toggleShow() }, L.show ? "REH" : "SHOW"))) : null;
+      h("button", { class: "small", onclick: () => backend.sim.toggleShow() }, L.show ? "REH" : "SHOW"),
+      L.sound !== undefined ? [h("button", { class: "small", onclick: () => backend.sim.soundStep(1) }, "SOUND +"),
+        h("button", { class: "small", onclick: () => backend.sim.drums() }, "DRUMS")] : null)) : null;
   const view = [
     dots,
     h("h1", { class: "big" }, sg ? sg.name || "S" + String(L.song + 1).padStart(2, "0") : "—"),
@@ -332,12 +334,27 @@ function viewStage() {
     h("div", { class: "card lyrics" }, secs.length ? secs.map((x) => h("div", { class: "sec" + (x.part === L.part ? " on" : ""), "data-part": x.part ?? "" },
       x.title ? h("div", { class: "st" }, x.title) : null, x.lines.map((l) => h("div", { class: isChordLine(l) ? "ch" : "ly" }, l || "\u00a0"))))
       : h("p", { class: "muted" }, L.song == null ? T("noSongOn") : nr.state === "orphan" || nr.state === "ambiguous" ? T("lyrHeld") : T("noLyrics"))),
+    L.sound !== undefined ? soundCard(L, sg) : null,
     L.next != null ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextPart")), h("b", {}, partName(L.song, L.next) + (L.barsLeft != null ? " · " + T(L.barsLeft === 1 ? "inBar1" : "inBars", { n: L.barsLeft }) : ""))) : null,
     ns ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextSong")), h("b", {}, `${L.setPos != null && L.cue == null ? L.setPos + 2 + "/" + L.setN + "  " : ""}${ns.name}`), h("span", { class: "b" }, ns.bpm)) : null,
     demo,
   ];
   if (L.part !== lastPart) { lastPart = L.part; setTimeout(() => { const e = document.querySelector(".sec.on"); if (e) e.scrollIntoView({ behavior: "smooth", block: "center" }); }, 30); }
   return view;
+}
+// 2.0: the chosen sound (its place, of how many), the ones still sounding (▶), its layer (+), the drums' mute
+function placeName(sg, p) {
+  const d = sg && sg.snd && sg.snd[p];
+  return (d && d.kind && d.name && d.name.trim()) || "";
+}
+function soundCard(L, sg) {
+  const tag = (p) => String(p + 1).padStart(2, "0") + (placeName(sg, p) ? " " + placeName(sg, p) : "");
+  return h("div", { class: "card nx snd" },
+    h("span", { class: "m" }, T("sound")),
+    h("b", {}, L.sound == null ? "—" : tag(L.sound) + (L.layer != null ? " + " + tag(L.layer) : "")),
+    h("span", { class: "b" }, L.sound == null ? "" : T("ofN", { n: L.nSounds })),
+    L.ringing.length ? h("div", { class: "ring" }, L.ringing.map((p) => "▶ " + tag(p)).join("   ")) : null,
+    h("div", { class: "drums" + (L.drumsMuted ? " muted" : "") }, L.drumsMuted ? T("drumsMuted") : T("drumsOn")));
 }
 async function keepAwake(on) {
   const N = globalThis.Capacitor && globalThis.Capacitor.Plugins && globalThis.Capacitor.Plugins.LnpMidi;
@@ -415,7 +432,8 @@ function viewPerform() {
   };
   const tap = (k, label, lit) => h("button", { class: "tap " + (lit ? "lit" : ""), disabled: !PF.usable(M[k]),
     onclick: () => { pfPedal(M[k], 127); pfPedal(M[k], 0); } }, label);
-  const missing = ["filter", "space", "dust", "punch", "drop", "latch"].filter((k) => !PF.usable(M[k]));
+  const v2 = !!(L && L.sound !== undefined);                  // (2.0: sounds, no tracks; the drums apart)
+  const missing = ["filter", "space", "dust", "punch", "drop", "latch", ...(v2 ? ["sndm", "sndp", "stop"] : [])].filter((k) => !PF.usable(M[k]));
   setTimeout(place, 0);
   return [
     h("div", { class: "pfhd" }, h("h1", {}, "PERFORM"), h("label", { class: "snap" }, h("input", { type: "checkbox", checked: pf.snap, onchange: (e) => { pf.snap = e.target.checked; } }), " SNAP BACK")),
@@ -423,8 +441,10 @@ function viewPerform() {
     h("label", { class: "f" }, h("span", {}, "DUST"), dust),
     h("div", { class: "pfb" }, hold("punch", "PUNCH", L && L.punch), hold("drop", "DROP", L && L.drop)),
     h("p", { class: "hint" }, L ? "PUNCH: " + (PF.PUNCH_NAME[L.punchFx] || "?") : ""),
-    h("div", { class: "pfb" }, tap("latch", "LATCH", L && L.latch), tap("mute", "MUTE", L && L.mute), tap("end", "END", false)),
-    missing.length ? h("p", { class: "hint" }, T("pfMissing", { list: missing.map((k) => k.toUpperCase()).join(", ") })) : null,
+    h("div", { class: "pfb" }, tap("latch", "LATCH", L && L.latch), v2 ? null : tap("mute", "MUTE", L && L.mute), tap("end", "END", false)),
+    v2 ? h("div", { class: "pfb" }, tap("sndm", "SOUND −", false), tap("sndp", "SOUND +", false)) : null,
+    v2 ? h("div", { class: "pfb" }, tap("stop", "STOP ▶", L.ringing.length > 0), tap("mute", "DRUMS", L.drumsMuted)) : null,
+    missing.length ? h("p", { class: "hint" }, T("pfMissing", { list: missing.map((k) => ({ sndm: "SOUND −", sndp: "SOUND +", stop: "STOP ▶" })[k] || k.toUpperCase()).join(", ") })) : null,
     h("p", { class: "hint" }, T("pfNote")),
   ];
 }
@@ -473,7 +493,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 92fd992b" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 64acef79" })),
     h("div", { class: "conn" },
       conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
         h("button", { onclick: disconnect }, T("disconnect"))] : [
@@ -741,7 +761,7 @@ const NATIVE = !!nativeBackend().available();
 const WEB_BASE = "https://jimmhyaraya.github.io/livenperf/";
 const manualUrl = () => (NATIVE ? WEB_BASE : "../") + (lang === "es" ? "manual/es/" : "manual/");
 async function helpData() {
-  if (!hp.data) { try { hp.data = await (await fetch("help.json?v=92fd992b")).json(); } catch { hp.data = { en: [], es: [] }; } }
+  if (!hp.data) { try { hp.data = await (await fetch("help.json?v=64acef79")).json(); } catch { hp.data = { en: [], es: [] }; } }
   return hp.data;
 }
 function helpWhere() {

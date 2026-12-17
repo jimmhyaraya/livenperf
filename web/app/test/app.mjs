@@ -207,6 +207,30 @@ await test("STATE layout: encode / parse round trip", async () => {
   for (const k of Object.keys(s)) assert.deepEqual(p[k], s[k], k);
   assert.equal(parseState([2, ...encodeState(s).slice(1)]), null, "another version: not read");
 });
+await test("2.0 STATE (28 bytes): the chosen sound, the list, the drums' mute, the ones still sounding, the layer", async () => {
+  const s = { playing: true, song: 3, bpm: 120, sound: 9, nSounds: 12, drumsMuted: true, ringing: [0, 6, 7, 13, 15], layer: 10 };
+  const b = encodeState(s); assert.equal(b.length, 28); assert.ok(b.every((x) => x >= 0 && x <= 127), "7-bit");
+  const p = parseState(b);
+  for (const k of ["sound", "nSounds", "drumsMuted", "ringing", "layer"]) assert.deepEqual(p[k], s[k], k);
+  assert.deepEqual(b.slice(24, 27), [0b1000001, 0b1000001, 0b10], "bit p of 24..26 (contract 5)");
+  const none = parseState(encodeState({ ...s, sound: null, layer: null, ringing: [] }));
+  assert.equal(none.sound, null); assert.equal(none.layer, null); assert.deepEqual(none.ringing, []);
+  const old = parseState(encodeState({ song: 3 })); assert.equal(old.sound, undefined, "a 1.x firmware (21 bytes): no sounds view");
+  // the demo as a 2.0 unit
+  const be = demoBackend({ latency: 0, v2: true }), c = new Connection(be, fast), ls = new LiveState(c);
+  c.start(); await until(() => ls.supported === true, 2000, "watch");
+  assert.equal(ls.s.sound, 0); assert.equal(ls.s.nSounds, 9); assert.equal(ls.s.drumsMuted, false);
+  be.sim.soundStep(1); be.sim.drums(); await until(() => ls.s.sound === 1 && ls.s.drumsMuted, 2000, "pushed");
+  c.stop();
+});
+await test("2.0 PERFORM: SOUND -/+ and STOP from the pedal map; STOP absent before 2.0", async () => {
+  const FMT = await import("#core/format.js"), PF = await import("../js/perform.js");
+  const so = FMT.decodeSetobj(null); so.ped[6] = 26; so.ped[7] = 27; so.ped[9] = 29;
+  let m = PF.mapFrom(so);
+  assert.deepEqual([m.sndm.code, m.sndp.code, m.mute.code], [26, 27, 29]);
+  assert.ok(!PF.usable(m.stop), "no STOP code: the button stays off");
+  so.ped[13] = 33; m = PF.mapFrom(so); assert.equal(m.stop.code, 33);
+});
 await test("live state: WATCH, pushes while playing, part changes, stop", async () => {
   const be = demoBackend({ latency: 0 }), c = new Connection(be, fast), ls = new LiveState(c);
   let n = 0; ls.on(() => n++);
