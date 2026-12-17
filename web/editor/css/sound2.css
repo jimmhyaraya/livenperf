@@ -1,0 +1,15 @@
+/* editor 2.0: the sound editor. A row of 4 value cells = a page of the unit; caption above says which knobs */
+.sedhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.sedname{font:32px/1.1 LNPBIG,LNP,system-ui,sans-serif;color:#ffe2b0;margin:0;text-transform:uppercase;overflow-wrap:anywhere}
+.sedid{min-width:0}
+.sedhead .chips{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.sedhead .chip{font:13px/1 LNP,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;padding:5px 10px;border-radius:999px;border:1px solid #33291d;background:#0a0806;color:#c9974a}
+.sedhead .chip.eng{color:#ffb54a;border-color:#ffb54a}
+.sed fieldset.pg .ctls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:stretch}
+.sed fieldset.pg .ctls>.pagecap{grid-column:1/-1;font:13px/1.2 LNP,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--sc,#c9974a);margin-top:4px}
+.sed fieldset.pg .ctls>.pagecap:first-child{margin-top:0}
+.sed fieldset.pg .ctls>label.f{order:0;grid-column:auto;display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:72px;padding:8px 12px;border-radius:10px;background:#0a0806;border:1px solid #33291d;text-transform:uppercase}
+.sed fieldset.pg .ctls>label.f>span{font:16px/1.1 LNP,system-ui,sans-serif;color:var(--sc,#ffb54a)}
+.sed fieldset.pg .ctls>label.f select{font:20px/1.1 LNPBIG,LNP,system-ui,sans-serif;background:transparent;color:#ffe2b0;border:0;padding:0;min-width:0;max-width:100%}
+@media (pointer:coarse){.sed fieldset.pg .ctls>label.f{min-height:88px}}
+@media (max-width:700px){.sed fieldset.pg .ctls{grid-template-columns:repeat(2,minmax(0,1fr))}.sedname{font-size:26px}}

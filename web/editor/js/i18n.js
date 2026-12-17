@@ -847,3 +847,12 @@ Object.assign(STR.es, {
   v5ImportDrums: "La batería es propia de la canción: no se tomó la batería del archivo.",
   "helpText$20": ["Conecta: un equipo por USB (Chrome o Edge), el emulador en otra pestaña, o la demo.", "Leer: el editor lee el set, las canciones, los grooves y la pedalera.", "Edita aquí. Nada cambia en el equipo hasta que presiones Enviar.", "Enviar: se escribe solo lo que cambió, con la música detenida. Primero las canciones, después el set.", "Guardar set en archivo deja el set y las canciones en tu computador, para editarlos sin conexión o cargarlos en otro equipo.", "Sonidos (en cada canción): la canción toca una lista de hasta 16 sonidos, en orden; el equipo muestra los primeros y SELECT va al sonido anterior o siguiente (ALGORITHM cambia el tempo). Cada sonido guarda su nivel, paneo, mute, patrón y pareja LAYER propios para esta canción. Edita un sonido mientras lo escuchas en el equipo; Listo deja el equipo como estaba.", "Batería (en cada canción): cada canción tiene su propia batería: kit, nivel, paneo, mute y groove. No es uno de los sonidos.", "Agrega un sonido con el botón Agregar, arrástralo desde la pestaña Sonidos, o suelta un archivo .lnpsound sobre la lista. Los sonidos USER se editan una vez y todas las canciones que los tocan lo siguen.", "Respaldo (pestaña): todo lo del equipo en un archivo (también sonidos, samples y ajustes), para restaurarlo después en este u otro equipo."],
 });
+
+Object.assign(STR.en, { pageCap: "{t} {i}/{n} · K1 TO K{k}" });
+Object.assign(STR.es, { pageCap: "{t} {i}/{n} · K1 A K{k}" });
+Object.assign(STR.en, {
+  lpTitle: "The song", lpSong: "Song", lpFree: "free", lpHint: "Drag a sound to a place ({n}/16).", lpDrumsT: "The drums are the song's own: set them in the song's Drums card.",
+});
+Object.assign(STR.es, {
+  lpTitle: "La canción", lpSong: "Canción", lpFree: "libre", lpHint: "Arrastra un sonido a un lugar ({n}/16).", lpDrumsT: "La batería es propia de la canción: se ajusta en la tarjeta Batería de la canción.",
+});

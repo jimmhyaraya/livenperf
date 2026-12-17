@@ -12,3 +12,21 @@ h1, .card > h2 { font-family: LNPBig, ui-monospace, monospace; font-weight: 400;
 .sed .sedgrid > fieldset.pg { margin: 0; }
 button.star { font-family: system-ui, sans-serif; }
 table.snd.cards tr { background: var(--panel); border-radius: 10px; }
+
+/* library panel */
+.libwrap { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; align-items: start; }
+.libmain { min-width: 0; }
+.libpanel { position: sticky; top: 8px; background: var(--panel); border: 1px solid #2a2218; border-radius: 12px; padding: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+.libpanel h3 { margin: 0 0 8px; }
+.libpanel select { width: 100%; margin-bottom: 6px; }
+.libpanel ol { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.libpanel li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; border: 1px solid #2a2218; background: var(--well); }
+.libpanel li.free { opacity: .55; border-style: dashed; }
+.libpanel li.free.next { opacity: .9; }
+.libpanel li .n { width: 1.6em; text-align: right; opacity: .7; }
+.libpanel li .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.libpanel li .tag { font-size: .8em; opacity: .7; }
+.libpanel li.mute .nm { text-decoration: line-through; opacity: .6; }
+.libpanel li.dropok { outline: 2px solid #ffb347; background: #2a2010; }
+.libpanel .lpdrums { display: flex; gap: 8px; align-items: center; padding: 8px; border: 1px solid #8a3a2a; border-radius: 8px; }
+@media (max-width: 1099px) { .libwrap { grid-template-columns: 1fr; } .libpanel { position: static; max-height: none; } }

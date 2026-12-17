@@ -23,6 +23,7 @@ const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
 import { SoundEditor, groupsFor } from "./sound.js";
 import * as VZ from "./viz.js";
+import { libWrap } from "./libpanel.js";
 import { KINDS, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
@@ -1652,7 +1653,12 @@ function soundEditor(s) {
         h("button", { class: "small", title: T("tipRevert"), onclick: () => reload(async () => { Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await se.load(d); }) }, T("revert")),
         h("button", { class: "small primary", title: T("tipDone"), onclick: soundClose }, T("done"))));
   }
-  return h("div", { class: "sed" },
+  const sndHead = () => {                                // (2.0) the sound's header: big name, engine and category chips
+    const ur = s.slot === "U" && users && users.recs ? users.recs[s.ui] : null, cat = s.slot === "U" ? (ur && ur.kind ? USER_KINDS[ur.kind - 1] : "") : catOfSongSound(d);
+    return h("header", { class: "sedhead" }, h("div", { class: "sedid" }, h("h2", { class: "sedname" }, d.name || "—"),
+      h("div", { class: "chips" }, h("span", { class: "chip eng" }, engName(d)), cat ? h("span", { class: "chip cat" }, cat) : null)));
+  };
+  return h("div", { class: "sed" }, sndHead(),
     s.slot === "U" ? h("h3", {}, T("uEdTitle", { u: uLabel(s.ui) }), " ", h("span", { class: "o usr" }, T("origUserT2", { u: uLabel(s.ui) }))) : h("h3", {}, T("soundN", { n: sed.k + 1 }), " ", origBadge(d)),
     s.slot === "U" ? h("p", { class: "note" }, uEdUses(s.ui)) : d.kind === 1 ? h("p", { class: "note" }, T(d.user ? "origUserEd" : mixOnly() ? "origFacEd" : "origOwnEd", { u: d.user ? uLabel(d.user - 1) : "", name: facName(d.engine, d.preset) || "" })) : null,
     h("p", { class: "note live" }, st.lay.v === 5 ? T("v5Live") : T("soundLive", { t: sed.t === 3 ? T("drums") : sed.t + 1 })),
@@ -1670,8 +1676,10 @@ function soundEditor(s) {
       const c = ids.filter((id) => !(d.kind === 1 && id === P_TRANS)).flatMap((id) => ctl(id) || []);   // (TRANS: at the top, transCtl)
       if (!c.length) return [];
       const vz = d.kind === 1 ? vizFor(ids) : [];
+      const np = Math.ceil(c.length / 4), pages = Array.from({ length: np }, (_, i) => c.slice(i * 4, i * 4 + 4));   // (2.0) a row of 4 = a page of the unit
+      const cells = pages.flatMap((pg, i) => [h("div", { class: "pagecap" }, T("pageCap", { t: title, i: String(i + 1), n: String(np), k: String(pg.length) })), ...pg]);
       return [h("fieldset", { class: "pg" + (vz.length ? " vzp" : "") + (scc ? " " + scc : "") }, h("legend", {}, title),
-        vz.length ? h("div", { class: "viz" }, vz) : null, h("div", { class: "ctls" }, c))];
+        vz.length ? h("div", { class: "viz" }, vz) : null, h("div", { class: "ctls" }, cells))];
     })),
     playBox(),
     h("div", { class: "row" },
@@ -2879,7 +2887,7 @@ function soundsTab() {
     (k) => { const x = shown.find((y) => key(y) === k); if (x) uToOpen([x.user != null ? x.user : { e: x.e, p: x.p, name: x.name }]); });
   const [kindSel, engSel, origSel, qIn] = sbFilters(sb, choices, "#sb input[type=search]", () => sbCm(), com.ready);
   const rows = shown.map((x) => { const u = x.user != null ? users.recs[x.user] : null;
-    return h("tr", { class: (hearingTag("snd") === key(x) ? "hearing " : "") + kindClass(x.kind), "data-hk": "snd:" + key(x) },
+    return h("tr", { class: (hearingTag("snd") === key(x) ? "hearing " : "") + kindClass(x.kind), "data-hk": "snd:" + key(x), ...dragSrc({ type: "pick", x }), title: T("dndTipPick") },
       h("td", { class: "c" }, u ? h("input", { type: "checkbox", "aria-label": T("sbSelect"), checked: sel.has(x.user), onchange: (e) => { e.target.checked ? sel.add(x.user) : sel.delete(x.user); render(); } }) : null),
       h("td", {}, starBtn("s:" + key(x)), h("b", {}, x.name)),
       h("td", { class: "note kindc" }, u ? uKindCell(u, x.user) : x.kind || "----"),
@@ -3433,7 +3441,7 @@ function render() {
   else if (tab === "grooves") m.append(...groovesTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "patterns") m.append(...patternsTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "backup") m.append(...backupTab().flat().filter((x) => x != null && x !== false));
-  else if (tab === "sounds") m.append(...soundsTab().flat().filter((x) => x != null && x !== false));
+  else if (tab === "sounds") m.append(...libWrap({ h, T, st, render, v5on, cur: () => cur, slotLabel, info5, list5, wantNames, dropOn, dragSrc, pickTake5, dropSound5, cards: () => sndCards, kitNames: () => kitNm && kitNm.names }, soundsTab().flat().filter((x) => x != null && x !== false)));
   else if (tab === "users") m.append(...libraryTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "community") m.append(...communityTab().flat().filter((x) => x != null && x !== false));
   else m.append(helpTab());
