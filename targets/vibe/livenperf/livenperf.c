@@ -411,17 +411,17 @@ void vibe_on_init(float sample_rate)
 #define V_HSW_SET(i) (v_help_sw[((unsigned)(i) >> 5) & 3u] |= 1u << ((unsigned)(i) & 31u))
 static uint32_t v_help_sw[4];                       /* (VB-08) the buttons whose release the help swallows */
 static const char *const V_HELP[] = {
-    "ENCODERS 1-4", "KNOB 1-4", "A", "LEVELS: STAGE, SETLIST, SONG, SOUNDS",
-    "B", "STAGE: THE SOUND; ELSEWHERE: PAGES", "DATA", "STAGE: TEMPO; ELSEWHERE: THE SOUND",
-    "K1-K6", "SEL ENV LFO ARP FX SEQ", "RETURN", "UP A LEVEL (held 3 s: SHOW / REH)",
-    "DATA PUSH / ENTER", "SAVE: go in (DATA held: store the song)", "ENTER held", "FOCUS: DATA walks, ENTER presses",
-    "PLAY  STOP  REC  OCT", "PLAY  STOP  REC(TAP)  OCT", "F1-F6", "the row on screen",
+    "ENCODERS 1-4", "the page's knobs 1-4", "A", "levels: STAGE, SETLIST, SONG, SOUNDS",
+    "B", "STAGE: the sound; elsewhere: pages", "DATA", "STAGE: tempo; elsewhere: the sound",
+    "K1-K6", "SEL ENV LFO ARP FX: sound; SEQ: drums", "RETURN", "up a level (held 3 s: SHOW / REH)",
+    "DATA PUSH / ENTER", "SAVE: one level down (DATA held: store)", "ENTER held", "FOCUS: DATA walks, ENTER presses",
+    "PLAY  STOP  REC  OCT", "transport; REC: TAP; OCT: octave", "F1-F6", "the row on screen",
     "TOUCH", "rows, tabs, tracks; pick: up; SAVE value: SAVE"};   /* (QA TRANSVERSAL-13: fits its row; Marketing's
                                                     * 2.0 audit: DATA and B as the core has them, RETURN by its name) */
 /* (Jim 2026-12-16, in REAPER: "which one is ENTER?") the first start's one screen: the way down, up and around. Any
  * control closes it (that press does nothing else); the HOME help above has it all again */
 static const char *const V_QUICK[] = {
-    "DATA PUSH / ENTER", "SAVE: one level down (held: store)", "RETURN", "up a level (held 3 s: SHOW / REH)",
+    "DATA PUSH / ENTER", "SAVE: one level down (DATA held: store)", "RETURN", "up a level (held 3 s: SHOW / REH)",
     "A", "levels: STAGE, SETLIST, SONG, SOUNDS", "B", "STAGE: the sound; elsewhere: pages",
     "DATA", "STAGE: tempo; elsewhere: the sound", "K1-K6", "SEL ENV LFO ARP FX: sound; SEQ: drums",
     "PLAY", "the song plays", "F1-F6 / TOUCH", "the row on screen, rows and tabs",
