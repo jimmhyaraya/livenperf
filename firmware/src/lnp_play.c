@@ -191,6 +191,9 @@ UI_SMALL static void lnp_tempo_step(int32_t d)
 UI_SMALL static void lnp_drums_open(uint32_t page)
 {
     if (!page) {
+        uint32_t g = lnp_cur != LNP_NONE ? lnp_scn_groove(&lnp_scn[lnp_parts_on ? lnp_scene % LNP_SCN : 0u]) : 0u;
+        if (g)                                           /* (QA BF-F-01: on the song's groove, as SONG's PART DRUMS) */
+            lnp_grv_sel = (uint8_t)g;
         lnp_open_graph(GR_LGRV);
         return;
     }

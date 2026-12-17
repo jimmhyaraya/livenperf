@@ -77,6 +77,25 @@ int main(void)
     /* 5. ALGORITHM and another edit: that one still asks */
     FORK(knob(EN_ALGO, 3); go(page_of(GR_LSONG)); knob(EN_K2, 3);
          CHECK(lnp_unsaved(), "ALGORITHM and SWING: SWING unsaved"));
+    /* 6. (QA BF-H-01) the drums' GRID, KIT, DRUM: ALGORITHM the tempo both ways, the drums kept (not a player's EDIT) */
+    FORK(uint32_t pg; for (pg = 1; pg <= 3u; pg++) {
+             int16_t b = song.g[G_BPM];
+             lnp_drums_open(pg); frames(2);
+             knob(EN_ALGO, 2);
+             CHECK(song.g[G_BPM] > b && song.sel == TRK_DRUM && on_drum_page(), "drums %u, ALGORITHM +2: tempo %d, sel %u",
+                   pg, song.g[G_BPM], song.sel);
+             knob(EN_ALGO, -3);
+             CHECK(song.g[G_BPM] < b && song.sel == TRK_DRUM && on_drum_page(), "drums %u, ALGORITHM -3: tempo %d, sel %u",
+                   pg, song.g[G_BPM], song.sel);
+         });
+    /* 7. (QA BF-F-01) STAGE > SEQ: GROOVE on the song's groove, not the last one looked at */
+    FORK(lnp_scn[0].drum = (uint8_t)(5u << 1 | 1u); lnp_grv_sel = 1; lnp_drums_open(0); frames(2);
+         CHECK(cur_page()->graph == GR_LGRV && lnp_grv_sel == 5u, "SEQ: GROOVE on the song's (%u)", lnp_grv_sel));
+    /* 8. (QA BF-F-06) SETLIST's picker, then another page (FX, GLO): its footer not "ADD TO SET" */
+    FORK(go(page_of(GR_LSET)); lnp_pick_open(0); frames(2);
+         CHECK(lnp_spk, "SETLIST > ADD SONG > SAVE: the picker");
+         go(page_of(GR_LSONG)); frames(2);
+         CHECK(!lnp_spk, "another page: the picker left"));
     if (fails) {
         printf("lnp_tempo_test: %d FAILED\n", fails);
         return 1;

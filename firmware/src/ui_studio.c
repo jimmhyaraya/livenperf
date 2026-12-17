@@ -703,7 +703,7 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
                 ui.force = 1;
             }
     }
-    if ((s = panel_enc(EN_ALGO)) && !FT_ON) {
+    if ((s = panel_enc(EN_ALGO)) && !FT_ON && !lnp_on_algo(s)) {   /* (LIVEnPERF 2.0, QA BF-H-01: the tempo, lnp_ui.c) */
         track_select((uint32_t)clamp((int32_t)song.sel + s, 0, 3));
         if (song.sel != TRK_DRUM) {
             lnp_drum_leave();                           /* (LIVEnPERF: MIX is gone: that track's sound) */
