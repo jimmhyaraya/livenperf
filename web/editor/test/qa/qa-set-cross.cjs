@@ -7,7 +7,7 @@
 const L = require("./qa-set-lib.cjs");
 const { check, fs } = L;
 const OUT = fs.mkdtempSync("/tmp/qa-set-cross-");
-const nameInput = (p) => p.locator("#song .grid label.f:nth-child(1) input");
+const nameInput = (p) => p.locator("#song .grid").first().locator("label.f:nth-child(1) input");
 const sec = (n) => `main section:nth-of-type(${n})`;
 async function waitIdle(p, ms = 120000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (!(await p.$eval("#bRead", (x) => x.disabled))) return true; await p.waitForTimeout(250); } return false; }
 async function waitMsg(p, re, ms = 120000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (re.test(await L.msg(p))) return true; await p.waitForTimeout(250); } return false; }
@@ -55,7 +55,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   check(/^Sent:/.test(await L.msg(A.p)), "1.4.2: sent", await L.msg(A.p));
   const sA = await screen(A.p);
   const fA = OUT + "/from-142.json", jA = await backup(A.p, fA);
-  check(jA.kind === "full" && jA.songVer === 4, "1.4.2 backup: full, songVer 4", `${jA.kind} ${jA.songVer} ${jA.firmware}`);
+  // (/emu/ is the published firmware: 1.4.2 until 2026-12-17, 2.0 since; its songs are v5 there)
+  const EMU20 = /^2\./.test(String(jA.firmware || "")) || jA.songVer === 5;
+  check(jA.kind === "full" && jA.songVer === (EMU20 ? 5 : 4), `emulator backup: full, songVer ${EMU20 ? 5 : 4}`, `${jA.kind} ${jA.songVer} ${jA.firmware}`);
   await A.ctx.close();
 
   // 2. 2.0 fresh: restore the 1.4.2 backup (settings ticked too)
@@ -104,7 +106,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   // 5. "Move to another unit" in one page: the 1.4.2 emulator (FM-1) <-> the demo SMK-37, both ways, maps not ticked
   {
-    const E = await L.editor(b, "/editor/?fw=1.4.1&board=1", { wait: 500 });
+    const E = await L.editor(b, `/editor/?fw=${EMU20 ? "2.0" : "1.4.1"}&board=1`, { wait: 500 });   // (the demo SMK-37 on the emulator's firmware)
     const { emu } = await L.withEmu(E.p, E.ctx, { wait: 7000 });
     await E.p.click("#bNew"); await E.p.waitForTimeout(600); await nameInput(E.p).fill("VIAJA AL SMK"); await nameInput(E.p).press("Tab");
     await E.p.click("#bSend"); await waitIdle(E.p);

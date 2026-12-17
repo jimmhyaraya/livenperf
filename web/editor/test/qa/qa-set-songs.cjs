@@ -10,8 +10,8 @@ async function libLi(p, k) { return p.locator(`#lists section:nth-child(2) ul.li
 async function setLi(p, i) { return p.locator(`#lists section:nth-child(1) ol.list li:nth-child(${i + 1})`); }
 async function setCtl(p, i, label) { const li = await setLi(p, i); await li.hover(); await li.locator(`button[aria-label="${label}"]`).click(); await p.waitForTimeout(100); }
 async function libAdd(p, k) { const li = await libLi(p, k); await li.hover(); await li.locator("button").click(); await p.waitForTimeout(100); }
-const nameInput = (p) => p.locator("#song .grid label.f:nth-child(1) input");
-const bpmInput = (p) => p.locator("#song .grid label.f:nth-child(2) input");
+const nameInput = (p) => p.locator("#song .grid").first().locator("label.f:nth-child(1) input");
+const bpmInput = (p) => p.locator("#song .grid").first().locator("label.f:nth-child(2) input");
 const consistent = async (p, label) => {
   const rows = await L.setRows(p), lib = await L.libRows(p), cnt = await L.setCount(p);
   const dots = lib.filter((x) => x.inSet).length;
@@ -49,8 +49,8 @@ const consistent = async (p, label) => {
     await bpmInput(p).fill("5"); await bpmInput(p).press("Tab"); await p.waitForTimeout(100);
     check(await bpmInput(p).inputValue() === "40", `${tag} BPM 5 -> 40`);
     await bpmInput(p).fill("97"); await bpmInput(p).press("Tab");
-    await p.selectOption("#song .grid label.f:nth-child(3) select", "9");   // A
-    await p.selectOption("#song .grid label.f:nth-child(4) select", "2");   // MIN
+    await p.locator("#song .grid").first().locator("label.f:nth-child(3) select").selectOption("9");   // A
+    await p.locator("#song .grid").first().locator("label.f:nth-child(4) select").selectOption("2");   // MIN
     // add it to the set
     await libAdd(p, 16);
     let c = await consistent(p, tag + " after Add");

@@ -25,7 +25,7 @@ const fake = (allowSysex) => {
 };
 const HELLO = [0xF0, 0x7D, 0x4C, 0x50, 0x07, 0x01, 0x01, 0xF7];
 const txt = (f) => String.fromCharCode(...f.slice(6, -1).filter((x) => x >= 32 && x < 127));
-const BODY = [0, 14, 240, 175], MSG = [0, 220, 240, 240];
+const BODY = [0, 14, 240, 175], MSG = [0, 165, 240, 240];   // (2.0 image D: the message bar over the knobs' line, ~y 175-195)
 
 (async () => {
   const b = await chromium.launch();
@@ -36,7 +36,7 @@ const BODY = [0, 14, 240, 175], MSG = [0, 220, 240, 240];
   const clear = () => e.p.evaluate(() => { window.__smk.out.sent.length = 0; });
   const cc = async (n, ms = 150) => { await push([0xBF, n, 127]); await e.wait(ms); await push([0xBF, n, 0]); await e.wait(700); };
   const stage = await e.hash(BODY);
-  check((await e.p.evaluate(() => window.__smk.asked))[0]?.sysex === true, "[emu-2.0] the page asks Web MIDI with SysEx");
+  check((await e.p.evaluate(() => window.__smk.asked)).some((o) => o && o.sysex === true), "[emu-2.0] the page asks Web MIDI with SysEx (2.0 final: first without, then with SysEx once an SMK-37 input is there)");
   // 1. HELLO
   await push(HELLO); await e.wait(1500);
   let f = (await sent()).filter((x) => x[0] === 0xF0);
@@ -45,7 +45,7 @@ const BODY = [0, 14, 240, 175], MSG = [0, 220, 240, 240];
   check(f.every((x) => x[1] === 0x7D && x[2] === 0x4C && x[3] === 0x50 && x[x.length - 1] === 0xF7), "[emu-2.0] each frame whole: F0 7D 4C 50 ... F7");
   check(cmds.filter((c) => c === 7).length === 1, "[emu-2.0] the receiver's HELLO once");
   const texts = Object.fromEntries(f.filter((x) => x[4] === 5).map((x) => [x[5], txt(x)]));
-  check(texts[0] === "MY ATUN" && texts[1] === "TINE EP" && texts[2] === "STAGE" && texts[4] === "T1", "[emu-2.0] TEXT: song, sound, screen, track", JSON.stringify(texts));
+  check(texts[0] === "MY ATUN" && texts[1] === "TINE EP" && texts[2] === "STAGE" && /^(T1|1\/15)$/.test(texts[4]), "[emu-2.0] TEXT: song, sound, screen, track (2.0 final: the sound's place, 1/15)", JSON.stringify(texts));
   const st = f.filter((x) => x[4] === 6).pop();
   check(st && st[6] === 100 && !(st[10] & 1), "[emu-2.0] STATE: 100 BPM, stopped", st && st.join(","));
   check(await e.p.evaluate(() => window.__smk.other.sent.length) === 0, "[emu-2.0] nothing to the other device");
@@ -106,7 +106,7 @@ const BODY = [0, 14, 240, 175], MSG = [0, 220, 240, 240];
     const e2 = await L.boot(b, "emu-2.0", { init: fake, initArg: false });
     await e2.wait(3000);
     const asked = await e2.p.evaluate(() => window.__smk.asked.map((o) => !!(o && o.sysex)));
-    check(asked.join() === "true,false", "[emu-2.0] SysEx refused: asked again without it", asked.join());
+    check(asked.join() === "true,false" || asked.join() === "false,true", "[emu-2.0] SysEx refused: the access without SysEx kept (final: asked without first)", asked.join());
     await e2.p.evaluate((h) => { window.__smk.push([0x90, 60, 100]); window.__smk.push(h); window.__smk.push([0x80, 60, 0]); }, HELLO);
     await e2.wait(800);
     check((await e2.p.evaluate(() => window.__smk.out.sent.length)) === 0, "[emu-2.0] SysEx refused: nothing reaches the SMK (the browser refuses, the page catches it)");
@@ -119,14 +119,22 @@ const BODY = [0, 14, 240, 175], MSG = [0, 220, 240, 240];
     await e3.wait(3000);
     await e3.p.evaluate((h) => window.__smk.push(h), HELLO); await e3.wait(1200);
     const asked = await e3.p.evaluate(() => window.__smk.asked.map((o) => !!(o && o.sysex)));
-    check(asked.join() === "false", "[emu] 1.4.2 asks Web MIDI without SysEx", asked.join());
-    check((await e3.p.evaluate(() => window.__smk.out.sent.length)) === 0, "[emu] 1.4.2: an SMK HELLO gets nothing (no receiver: intended)");
+    // (2026-12-17: /emu/ is the published 2.0, the SMK's receiver included: it asks with SysEx and answers the HELLO)
+    const is20 = /\bv2\.0\b|"2\.0", midi: true/.test(await e3.p.evaluate(() => document.documentElement.innerHTML));
+    if (is20) {
+      check(asked.includes(true), "[emu] (2.0) asks Web MIDI with SysEx (once an SMK-37 input is there)", asked.join());
+      check((await e3.p.evaluate(() => window.__smk.out.sent.length)) > 0, "[emu] (2.0) an SMK HELLO is answered (the receiver)");
+    } else {
+      check(asked.join() === "false", "[emu] 1.4.2 asks Web MIDI without SysEx", asked.join());
+      check((await e3.p.evaluate(() => window.__smk.out.sent.length)) === 0, "[emu] 1.4.2: an SMK HELLO gets nothing (no receiver: intended)");
+    }
     check(e3.errs.length === 0, "[emu] no page error", e3.errs.join(" | "));
     await e3.close();
   }
   // 10. the repo's tests/emu_smk_ctl.cjs points to /emu/: the SMK path exists only in /emu-2.0/
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../emu_smk_ctl.cjs"), "utf8");
-  check(/8766\/emu-2\.0\//.test(src), "QW-E8 tests/emu_smk_ctl.cjs targets /emu-2.0/ (it targets /emu/, where it fails)");
+  const emu20 = /\bv2\.0\b|"2\.0", midi: true/.test(require("node:fs").readFileSync(require("node:path").join(__dirname, "../../docs/emu/index.html"), "utf8"));
+  check(/8766\/emu-2\.0\//.test(src) || (emu20 && /8766\/emu\//.test(src)), "QW-E8 tests/emu_smk_ctl.cjs targets an emulator with the SMK receiver (/emu-2.0/, or /emu/ since it is 2.0)");
   await b.close();
   L.done("qa-emu-smk");
 })().catch((err) => { console.error("qa-emu-smk: FAIL", err); process.exit(1); });

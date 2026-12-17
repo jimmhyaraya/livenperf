@@ -13,7 +13,7 @@ function esc0(x) { return x.replace(/\./g, "\\."); }
 const NAMES = { fm1: "FM-1", pro: "SMK-37 Pro", elite: "SMK-37 Elite" };
 const STOCK = { fm1: "FM-1_015", pro: "SMK-37 Pro_016", elite: "SMK-37 Elite_017" };
 const PREV = { fm1: "FM-1_567141", pro: "SMK-37 Pro_567141", elite: "SMK-37 Elite_567141" };
-const NEWER = { fm1: "FM-1_567150", pro: "SMK-37 Pro_567150", elite: "SMK-37 Elite_567150" };
+const NEWER = { fm1: "FM-1_567990", pro: "SMK-37 Pro_567990", elite: "SMK-37 Elite_567990" };
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 (async () => {
@@ -90,7 +90,7 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     await connect(page);
     const off = await page.isDisabled("#go"), w = await text(page, "#warnT");
     await page.check("#ack");
-    ok(off && new RegExp(`1\\.5\\.0, newer than this package \\(${EV}\\)`).test(w) && !(await page.isDisabled("#go")), `${k} on ${NEWER[k]}: downgrade warned (1.5.0 vs ${V}), Install only after the tick`);
+    ok(off && new RegExp(`9\\.9\\.0, newer than this package \\(${EV}(\\.0)?\\)`).test(w) && !(await page.isDisabled("#go")), `${k} on ${NEWER[k]}: downgrade warned (9.9.0 vs ${V}), Install only after the tick`);
     if (k === "elite") ok(/switch the keyboard off and on/.test(w), "elite downgrade: the resume warning kept under the downgrade warning");
     await ctx.close();
   }

@@ -21,7 +21,7 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
   const rel = path.join(PKG, `packages-installer-${man.version}.json`);
   if (fs.existsSync(rel)) ok(JSON.stringify(JSON.parse(fs.readFileSync(rel))) === JSON.stringify(man), `PKG_DIR ${path.basename(rel)} = packages.json`);
   const sums = fs.existsSync(path.join(PKG, "SHA256SUMS.txt")) ? Object.fromEntries(fs.readFileSync(path.join(PKG, "SHA256SUMS.txt"), "utf8").trim().split("\n").map((l) => l.trim().split(/\s+\*?/)).map(([h, f]) => [f, h])) : {};
-  const [X, Y, Z] = man.version.split(".");
+  const [X, Y, Z = "0"] = man.version.split(".");   // ("2.0": the identity says _567200)
   const NAME = { fm1: "FM-1", pro: "SMK-37 Pro", elite: "SMK-37 Elite" }, BOARD = { fm1: "fm1", pro: "smk", elite: "smk" };
   const raws = {};
   for (const [k, m] of Object.entries(man.models)) {

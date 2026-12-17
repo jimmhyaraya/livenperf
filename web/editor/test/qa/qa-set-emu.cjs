@@ -10,8 +10,8 @@ const { check, fs } = L;
 const EMU = process.env.QA_EMU || null;
 const T = EMU ? `[emu ${EMU}]` : "[emu 1.4.2]";
 const OUT = fs.mkdtempSync("/tmp/qa-set-emu-");
-const nameInput = (p) => p.locator("#song .grid label.f:nth-child(1) input");
-const bpmInput = (p) => p.locator("#song .grid label.f:nth-child(2) input");
+const nameInput = (p) => p.locator("#song .grid").first().locator("label.f:nth-child(1) input");
+const bpmInput = (p) => p.locator("#song .grid").first().locator("label.f:nth-child(2) input");
 async function libAdd(p, k) { const li = p.locator(`#lists section:nth-child(2) ul.list li:nth-child(${k + 1})`); await li.hover(); await li.locator("button").click(); await p.waitForTimeout(100); }
 async function setCtl(p, i, label) { const li = p.locator(`#lists section:nth-child(1) ol.list li:nth-child(${i + 1})`); await li.hover(); await li.locator(`button[aria-label="${label}"]`).click(); await p.waitForTimeout(100); }
 const pedView = (p) => p.$$eval("main section:first-of-type table.ped tbody tr", (rs) => rs.map((r) => r.querySelector("select").value + (r.querySelector("input") ? ":" + r.querySelector("input").value : "")).join(" "));

@@ -8,7 +8,7 @@ const L = require("./qa-set-lib.cjs");
 const { check, fs } = L;
 const OUT = fs.mkdtempSync("/tmp/qa-set-bk-");
 const sec = (n) => `main section:nth-of-type(${n})`;      // 1 move, 2 backup, 3 restore
-const nameInput = (p) => p.locator("#song .grid label.f:nth-child(1) input");
+const nameInput = (p) => p.locator("#song .grid").first().locator("label.f:nth-child(1) input");
 
 async function backup(p, file) {
   await L.tab(p, "backup");

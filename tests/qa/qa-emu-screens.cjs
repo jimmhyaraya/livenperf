@@ -10,7 +10,7 @@
 const { chromium } = require("playwright");
 const L = require("./qa-emu-lib.cjs");
 const { check } = L;
-const PATHS = (process.env.EMU_PATHS || "emu,emu-2.0").split(",");
+const PATHS = (process.env.EMU_PATHS || "emu").split(",");   // (2026-12-17: /emu/ is the published 2.0; /emu-2.0/ is the older preview, e08990a)
 const BODY = [0, 14, 240, 175];        // the screen without the header's right end, the tips band, hints and messages
 const UNSAVED = [196, 0, 220, 14];     // the red square left of the battery
 const MSG = [0, 220, 240, 240];        // the white message bar over the bottom line
@@ -68,10 +68,13 @@ async function fresh(b, path) {
     // ---- 3. pages of a level: SONG has 4 (SONG NAME DRUMS LINK); the page knob stops at the ends; values kept
     await e.tap("SAVE"); await e.tap("SAVE");
     const song1 = await e.hash(BODY), pages = [song1];
-    for (let i = 0; i < 4; i++) { await e.knob(PAGE, 1); pages.push(await e.hash(BODY)); }
-    check(new Set(pages.slice(0, 4)).size === 4 && pages[4] === pages[3], `${tag} SONG level: 4 pages, the page knob stops on the last`);
+    for (let i = 0; i < 5; i++) { await e.knob(PAGE, 1); pages.push(await e.hash(BODY)); }
+    // (2.0 final, QF-61: MIX joined SONG's pages: 5; the 2.0 preview and 1.4.2: 4)
+    const NSONG = new Set(pages).size;
+    check((NSONG === 4 || NSONG === 5) && pages[5] === pages[4] && pages[NSONG] === pages[NSONG - 1], `${tag} SONG level: ${NSONG} pages, the page knob stops on the last`, NSONG);
+    const FINAL20 = NSONG === 5;   // (the published 2.0: ALGORITHM's / the page knob's tempo on STAGE is momentary, E28)
     check(await e.micLevel() === 2, `${tag} SONG level pages: the mic stays on 2`);
-    await e.knob(PAGE, -3);
+    await e.knob(PAGE, -(NSONG - 1));
     check(await e.hash(BODY) === song1, `${tag} page knob back: SONG again, the same`);
     // a value, away and back: SONG's BPM +3, then STAGE and SAVE SAVE again
     await e.knob("KNOB 1", 3); await e.wait(300);
@@ -81,7 +84,7 @@ async function fresh(b, path) {
     check(!(await unsaved(e)), `${tag} SONG: saved by itself after 1.5 s (no unsaved mark)`);
     await e.tap("HOME"); await e.tap("HOME"); await e.wait(300);
     const stage2 = await e.hash(BODY);
-    check(stage2 !== stage, `${tag} STAGE shows the new BPM (its line changed)`);
+    if (!FINAL20) check(stage2 !== stage, `${tag} STAGE shows the new BPM (its line changed)`);   // (2.0 final: the BPM is in the header, outside BODY)
     await e.tap("SAVE"); await e.tap("SAVE"); await e.wait(300);
     check(await e.hash(BODY) === bpm, `${tag} SONG after leaving and coming back: the same values`);
     await e.knob("KNOB 1", -3); await e.wait(2500);
@@ -119,6 +122,8 @@ async function fresh(b, path) {
     await e.tap("HOME"); await e.tap("HOME"); await e.tap("HOME"); await e.tap("HOME"); await e.wait(200);
     check(await e.hash(BODY) === stage && !(await unsaved(e)), `${tag} ARP pages visited: back on STAGE, nothing unsaved`);
     // ---- 7. the drum track: ALGORITHM to DR, EDIT KIT <-> SOUND
+    // (2.0 final: no tracks; ALGORITHM is the tempo, the drums are DRUMS: tests/qa/v20/qa-v20-emu-*.cjs cover them)
+    if (!FINAL20) {
     await e.knob("ALGORITHM", 3); await e.wait(300);
     const stageDR = await e.hash(BODY);
     check(stageDR !== stage, `${tag} ALGORITHM +3: the drum track selected (STAGE underlines DR)`);
@@ -135,12 +140,15 @@ async function fresh(b, path) {
     await e.tap("HOME"); check(await e.micLevel() === 2, `${tag} HOME from GROOVES: the song's DRUMS page`);
     await e.tap("HOME"); await e.tap("HOME"); await e.wait(200);
     check(await e.hash(BODY) === stage && !(await unsaved(e)), `${tag} back on STAGE after the grooves: T1 selected again, nothing unsaved`);
+    }
     // ---- 9. SHOW: HOME held 3 s; SAVE locked; HOME held 3 s back
     await e.hold("HOME", 3600); await e.wait(400);
     const show = await e.hash(BODY);
     check(show !== stage && await e.micLevel() === 0, `${tag} HOME held 3 s: SHOW`);
     await e.tap("SAVE"); await e.wait(200);
-    check(await e.hash(BODY) === show && await whiteBar(e) > 200, `${tag} SHOW: SAVE does nothing but say SHOW LOCK`);
+    const lockBar = FINAL20 ? await e.p.evaluate(() => { const d = document.getElementById("screen").getContext("2d").getImageData(0, 170, 240, 30).data;
+      let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 230 && d[i + 1] > 230 && d[i + 2] > 230) n++; return n; }) : await whiteBar(e);   // (2.0 image D: the bar over the knobs' line)
+    check(await e.micLevel() === 0 && lockBar > 200, `${tag} SHOW: SAVE does nothing but say SHOW LOCK`, lockBar);
     await e.tap("EDIT"); await e.wait(200);
     check(await e.hash(BODY) === show, `${tag} SHOW, one song: EDIT stays on it (FIRST SONG)`);
     await e.knob(LEVEL, 1); await e.wait(300);
@@ -148,6 +156,13 @@ async function fresh(b, path) {
     await e.hold("HOME", 3600); await e.wait(600);
     check(await e.hash(BODY) === stage && !(await unsaved(e)), `${tag} HOME held 3 s again: REH, the song's own sound back, nothing unsaved`);
     // ---- 10. NOT SAVED: a tempo change, then HOME held: HOME cancels, EDIT discards
+    // (2.0 final: the tempo on STAGE is momentary (E28) and the song's pages save themselves: nothing on STAGE marks a song,
+    // so NOT SAVED is not reached this way; checked: the tempo turned leaves no mark)
+    if (FINAL20) {
+      await e.knob(PAGE, 2); await e.wait(300);
+      check(!(await unsaved(e)), `${tag} 2.0: the page knob on STAGE turns the tempo for the moment, no unsaved mark (E28)`);
+      await e.knob(PAGE, -2); await e.wait(300);
+    } else {
     await e.knob(PAGE, 2); await e.wait(300);
     check(await unsaved(e), `${tag} the page knob on STAGE: the tempo, unsaved mark on`);
     await e.hold("HOME", 3600); await e.wait(300);
@@ -158,6 +173,7 @@ async function fresh(b, path) {
     check(await e.hash(BODY) === show, `${tag} NOT SAVED, EDIT: discarded and SHOW (100 BPM again)`);
     await e.hold("HOME", 3600); await e.wait(600);
     check(await e.hash(BODY) === stage && !(await unsaved(e)), `${tag} back in REH: the song as saved`);
+    }
     await e.close();
 
     // ---- 11. SETLIST REMOVE: SAVE twice; armed, left with HOME and opened again: one SAVE must not remove

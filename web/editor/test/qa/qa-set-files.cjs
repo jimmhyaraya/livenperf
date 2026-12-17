@@ -8,7 +8,7 @@
 const L = require("./qa-set-lib.cjs");
 const { check, fs } = L;
 const OUT = fs.mkdtempSync("/tmp/qa-set-files-");
-const nameInput = (p) => p.locator("#song .grid label.f:nth-child(1) input");
+const nameInput = (p) => p.locator("#song .grid").first().locator("label.f:nth-child(1) input");
 
 (async () => {
   const b = await L.launch();
