@@ -2744,7 +2744,7 @@ int main(void)
         CHECK(lnp_cur == lnp_set.slot[1], "PC OFF: the set does not move");
         lnp_knob(GR_LMIDI, 0, 1);
         song.playing = 1;
-        CHECK(lnp_unsaved(), "the tempo tapped: unsaved");
+        CHECK(!lnp_unsaved(), "the tempo tapped: momentary until SAVE, not unsaved (2.0, QA QW-V20-E28, the coordinator)");
         LNP_MIN(0xC4u, 0, 0);                            /* (1.4.4, the coordinator: a tapped tempo alone does not ask) */
         CHECK(lnp_cur == lnp_set.slot[1] && lnp_cue == lnp_set.slot[0], "PC while playing, the tempo tapped: CUE at once");
         song.playing = 0;

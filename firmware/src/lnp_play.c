@@ -182,6 +182,7 @@ UI_SMALL static void lnp_drums_mute_toggle(void) { lnp_drums_mute(!lnp_drums_mut
 UI_SMALL static void lnp_tempo_step(int32_t d)
 {
     song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + d, GP[G_BPM].min, GP[G_BPM].max);
+    lnp_bpm_mom = song.g[G_BPM];                        /* (E28: momentary, as a tempo tapped) */
     ui.bpm_t = 40;
     ui.force = 1;
 }
@@ -258,8 +259,10 @@ UI_SMALL static void lnp_drum_what(char *b)
  * sounds in order, then its drums. KNOB 1 walks the rows (a sound: chosen and heard, as SELECT on STAGE; DRUMS: their
  * level and pan, the keys keep the sound), 2 LEVEL, 3 SWING, 4 PAN. No MUTE per sound (the Auditor's Q1: choosing a
  * sound plays it; the drums' mute is their own, pad / SEQ in Show / pedal). The values the players' (lnp_capture
- * keeps them with the song); a sound on no player shows the song's (its own: the defaults) */
-#define LNP_MX_ROWS 6u
+ * keeps them with the song); a sound on no player shows the song's (its own: the defaults). (QA QF-61) In the pages'
+ * frame, as its siblings SONG .. LAYER: the header with the pick, the four columns, five rows in the graph, the
+ * footer "MIX 5/5" with the chosen sound */
+#define LNP_MX_ROWS 5u
 #define LNP_MX_H 24
 UI_SMALL static int lnp_mix_on_dr(void)          /* MIX's cursor on DRUMS (or no sound chosen) */
 {
@@ -328,16 +331,19 @@ UI_SMALL static int lnp_mix_knob(uint32_t slot, int32_t steps)
 }
 UI_SMALL static int lnp_on_tracks_draw(void)     /* 1: MIX drawn (a song loaded), not SLOOP's four tracks */
 {
-    static uint32_t head, rows, footer;
+    static uint32_t rows;
     static char v[4][8];
-    static const char *const lab[4] = {"sound", "level", "swing", "pan"};
-    const char *val[4] = {v[0], v[1], v[2], v[3]};
+    static const char *const lab[4] = {"SOUND", "LEVEL", "SWING", "PAN"};
     int32_t ratio[4], pn;
     uint32_t n, tot, cur, first, r, h, lv;
     char nm[16], eng[10], pb[6];
     if (LNP_SEQ_UI || lnp_cur == LNP_NONE)
         return 0;
-    lnp_on_tracks_head(&head, -1);
+    if (ui.force) {
+        draw_frame();
+        lcd_fill(0, Y_GRAPH + LNP_MX_ROWS * LNP_MX_H, 240, H_GRAPH - LNP_MX_ROWS * LNP_MX_H, C_BLACK);
+    }
+    draw_head();
     n = lnp_nsounds();
     tot = n + 1u;
     cur = lnp_mix_on_dr() ? n : lnp_list_pos(lnp_place);
@@ -385,7 +391,7 @@ UI_SMALL static int lnp_on_tracks_draw(void)     /* 1: MIX drawn (a song loaded)
                 if (y0 + bh > o && y0 < o + LNP_MX_H)
                     cv_rect(237, y0 - o, 2, bh, C_GRAY);
             }
-            cv_blit(0, 40u + (r - first) * (uint32_t)LNP_MX_H);
+            cv_blit(0, Y_GRAPH + (r - first) * (uint32_t)LNP_MX_H);
         }
     }
     lv = lnp_mix_val(cur < n ? lnp_place_of(cur) : LNP_PL_DRUM, &pn);
@@ -411,7 +417,9 @@ UI_SMALL static int lnp_on_tracks_draw(void)     /* 1: MIX drawn (a song loaded)
     ratio[1] = (int32_t)lv * 1000 / 127;
     ratio[2] = song.g[G_SWING] * 10;
     ratio[3] = (clamp(pn, -64, 63) + 64) * 1000 / 127;
-    te_dials(184, lab, val, ratio, cur, &footer);
+    for (r = 0; r < 4u; r++)
+        draw_column(r, lab[r], v[r], "", VAL(r), ratio[r], ICON_AUTO);
+    draw_foot();
     return 1;
 }
 

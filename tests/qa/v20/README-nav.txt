@@ -33,7 +33,7 @@ run_nav_stage.sh  (QA navegación, 2026-12-17) the FM-1 on the host (the real fi
                                 the strip's box reads MUTED when muted (core1-st_show.png)
               C_MIXGO           (FM-1) MIX reached the user's way: STAGE, SAVE x2 (SONG), SELECT +1 to the level's end
                                 ("TRACKS"); if not, the failure and MIX opened directly for the rest
-              C_MIXROWS/C_MIXMUTE  MIX: a row per sound in list order (6 visible), then DRUMS; no MUTE drawn (but
+              C_MIXROWS/C_MIXMUTE  MIX: a row per sound in list order (5 visible, LNP_MX_ROWS), then DRUMS; no MUTE drawn (but
                                 MUTED beside DRUMS, muted), no knob mutes a player
               C_MIXK1..C_MIXK4  K1 the row: each sound chosen in order (song.sel its player), then DRUMS (the sound
                                 kept), then stays; K1 -1 on DRUMS: the last sound. K2 LEVEL (sound: its player's; DRUMS:

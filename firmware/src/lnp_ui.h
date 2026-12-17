@@ -15,6 +15,9 @@ static uint8_t lnp_from_stg;                                    /* a sound's pag
 static uint8_t lnp_newnm;                                       /* (1.2.3, Jim) NAME opened for a song just made: ENTER saves, back on the set */
 static uint8_t lnp_fx_back;                                     /* (1.2.2, Jim) FX opened from a sound's page: 1 + that page, HOME goes back there */
 static uint8_t lnp_show;                                        /* LIVEnPERF: Show mode (lnp_song.c): no edits, no writes */
+static int16_t lnp_bpm_mom = -1;                                /* (2.0, E28, the coordinator) the tempo ALGORITHM or TAP
+                                                                 * left: momentary, not "unsaved" while it stands (lnp_cap_crc);
+                                                                 * SAVE keeps it. -1: none (a song loaded) */
 static int lnp_home_poll(void);
 static uint32_t lnp_new_eng(void);                             /* (1.1) USER's NEW SOUND: its engine (lnp_ui.c) */
 static uint8_t lnp_new_e;

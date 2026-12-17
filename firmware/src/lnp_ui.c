@@ -305,7 +305,7 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
                 str_cpy(ti, PGN[i][1], 10);
     }
     if (ui.home || pg->scope == SC_TRK)
-        str_cpy(ti, "SONG", 10), *k = lnp_mix_pos(n);   /* (TRACKS: the song's last page) */
+        str_cpy(ti, "MIX", 10), *k = lnp_mix_pos(n);    /* (TRACKS: the song's last page; QA QF-61: named, as LAYER) */
     if (on_drum_page() || (!ui.home && pg->graph == GR_LGRV)) {   /* (2.0, UX: the drums' four pages, siblings) */
         i = lnp_drum_sib_at();
         str_cpy(ti, LNP_DRUM_SIB[i], 10), *k = i + (LNP_DGRID || !i ? 1u : 0u), *n = LNP_DGRID ? 4u : 3u;
@@ -746,6 +746,7 @@ UI_SMALL static void lnp_tap(uint32_t now)
         return;
     a16 = ((int32_t)sy * 16 - b16 * (int32_t)sx) / (int32_t)n;   /* (the line at the series' first tap) */
     song.g[G_BPM] = (int16_t)clamp((int32_t)((240000u * u + (uint32_t)b16 / 2u) / (uint32_t)b16), 40, 240);
+    lnp_bpm_mom = song.g[G_BPM];                        /* (2.0, E28: momentary until SAVE) */
     ui.bpm_t = 40;
     d = (int32_t)(now - t0) * 16 - a16;
     p = (j + 1u - n) * 1024u + (uint32_t)(d > 0 ? d : 0) * 1024u / (uint32_t)b16;   /* (figures since the 1, x 1024) */

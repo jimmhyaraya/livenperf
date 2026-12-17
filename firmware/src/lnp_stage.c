@@ -721,6 +721,7 @@ UI_SMALL static void lnp_show_exit(void)
                                                          * part as designed (only the tracks changed reload) */
         const lnp_song_t *sv = lnp_song(lnp_cur);
         song.g[G_BPM] = (int16_t)clamp(sv->bpm, GP[G_BPM].min, GP[G_BPM].max);
+        lnp_bpm_mom = -1;
         song.g[G_SWING] = (int16_t)clamp(sv->swing, GP[G_SWING].min, GP[G_SWING].max);
         song.g[G_FILT] = 0, song.g[G_DUST] = 0, fx_space = 0;
         lnp_gen++;
@@ -813,8 +814,10 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
     s = (lnp_song_t *)lnp_stage_buf();                    /* (the editor's snapshot, if any, is gone) */
     memcpy(s, o, sizeof *s);
     lnp_capture(s, lnp_cur);
-    if (lnp_cap_nobpm)
-        s->bpm = o->bpm;                                 /* (1.4.4, the coordinator: a tempo tapped is not asked for) */
+    if (lnp_cap_nobpm || (lnp_bpm_mom >= 0 && song.g[G_BPM] == lnp_bpm_mom))
+        s->bpm = o->bpm;                                 /* (1.4.4, the coordinator: a tempo tapped is not asked for;
+                                                          * 2.0, E28: ALGORITHM's or TAP's, while it stands, is not
+                                                          * unsaved at all: no red mark, no NOT SAVED; SAVE writes it) */
     if (lnp_cap_nohdr) {                                 /* (2.0, E10: lnp_put_hdr's look) */
         s->root = o->root, s->scale = o->scale, s->sig = o->sig, s->bpm = o->bpm, s->swing = o->swing;
         memcpy(s->name, o->name, sizeof s->name);

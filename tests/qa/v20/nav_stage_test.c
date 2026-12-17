@@ -939,12 +939,12 @@ static void mix_rows_check(const char *what)
     QA_VSOUNDS(&v);
     redraw();
     cur = mix_on_dr() ? N : pos_now() - 1u;
-    first = tot > 6u ? (uint32_t)(cur < 2u ? 0u : cur - 2u > tot - 6u ? tot - 6u : cur - 2u) : 0u;
-    for (i = first; i < first + 6u && i < tot; i++) {
+    first = tot > LNP_MX_ROWS ? (uint32_t)(cur < 2u ? 0u : cur - 2u > tot - LNP_MX_ROWS ? tot - LNP_MX_ROWS : cur - 2u) : 0u;
+    for (i = first; i < first + LNP_MX_ROWS && i < tot; i++) {   /* (QF-61: 5 in the pages' frame, 6 before) */
         snprintf(sg, sizeof sg, "MIX rows");
         if (i < N && !name_drawn(v.s[i].nm))
             viol("C_MIXROWS", sg, "MIX %s: row %u \"%s\" (place %u, rows %u..%u of %u + DRUMS) not drawn", what, i + 1u,
-                 v.s[i].nm, v.s[i].place, first + 1u, first + 6u, N);
+                 v.s[i].nm, v.s[i].place, first + 1u, first + LNP_MX_ROWS, N);
         if (i == N && !tx_has("DRUMS"))
             viol("C_MIXROWS", sg, "MIX %s: the DRUMS row (row %u of %u) not drawn", what, i + 1u, tot);
     }
