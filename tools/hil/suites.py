@@ -91,8 +91,8 @@ def t_identity(c):
         return FAIL("no answer to INFO: is this an FM-1 with LIVEnPERF?")
     s = c.t.stats()
     c.info = i
-    if i["lnp_proto"] != 1:
-        return FAIL("INFO without LIVEnPERF's contract 1 (%r)" % i["lnp_proto"], text=i["text"])
+    if i["lnp_proto"] not in (1, 2):                    # (2.0: contract 2, the songs v5; lnp_bk.c LNP_PROTO)
+        return FAIL("INFO without LIVEnPERF's contract 1 or 2 (%r)" % i["lnp_proto"], text=i["text"])
     if not s or s["ver"] != 1:
         return FAIL("no STATS (firmware before 0.5?)", text=i["text"])
     return PASS("%s, songs v%d, setlist v%d%s" % (i["text"][:40], i["song_ver"], i["set_ver"],
@@ -487,7 +487,7 @@ def t_screens(c):
     with open(os.path.join(c.out, "screens.json"), "w") as f:
         json.dump(mine, f, indent=1)
     full = [a["buttons"] for a in mine if a["full"]]
-    if c.t.kind != "FM-1":
+    if c.t.kind != "FM-1" or getattr(c, "smk", False):   # (an SMK-37: no emulator of its screens; walked twice)
         again = screen_walk(c, c.t)
         moved = [a["buttons"] for a, b in zip(mine, again) if a["crc"] != b["crc"] and a["buttons"] not in MOVING]
         return (PASS if not moved else WARN)("%d screens hashed; %s (screens.json)" % (
@@ -497,8 +497,9 @@ def t_screens(c):
         return WARN("%d screens hashed (screens.json); no emulator to compare with (--ref-wasm)" % len(mine))
     if not c.ref.draw_crc:
         return SKIP("the emulator has no draw hash yet (web_draw_crc): the unit's hashes saved in screens.json")
-    for oid, crc in sorted(c.backup.items()):            # (the emulator given the unit's objects)
-        if oid in (1,) or 40 <= oid <= 49:
+    for oid, crc in sorted(c.backup.items()):            # (the emulator given the unit's objects; 2.0: a song v5 holds
+        if oid in (1,) or oid >= 40:                    # references, so also the favourites, patterns, user presets,
+                                                        # NAMES and VELO: 50.., 96, 97 (lnp_bk.c LNP_BK_IDS))
             with open(os.path.join(c.out, "backup", "obj%03d.bin" % oid), "rb") as f:
                 d = f.read()
             if d:                                       # (an empty bank: empty in a new emulator already)
@@ -668,7 +669,8 @@ def _smk_play(c, on):
 
 @test("smk_pads", needs=("test", "smk"))
 def t_smk_pads(c):
-    """the stage pads: a part pad cues / plays its part, a track pad selects it, PUNCH's pressure sets its depth"""
+    """the stage pads: a part pad cues / plays its part, DRUMS mutes the drums and back (2.0: the bottom row SOUND-
+    SOUND+ STOP DRUMS, no track pads), PUNCH's pressure sets its depth"""
     st = _smk(c)
     if st is None:
         return SKIP("not an SMK-37 Pro")
@@ -685,10 +687,13 @@ def t_smk_pads(c):
     elif st["song"] == song0:
         bad.append("part pad 2: part %d, cued %d" % (st["part"], st["smk"]["cued"]))
     _pads(c, 1 << 0); _pads(c, 0, wait=400)                     # (back to part 1)
-    _pads(c, 1 << 9); _pads(c, 0, wait=200)                     # (bottom row, 2nd pad: T2)
-    if _state(c)["smk"]["sel"] != 1:
-        bad.append("track pad T2: sel %d" % _state(c)["smk"]["sel"])
-    _pads(c, 1 << 8); _pads(c, 0, wait=200)
+    dr0 = _state(c)["smk"]["mutedr"]
+    _pads(c, 1 << 11); _pads(c, 0, wait=300)                    # (bottom row, 4th pad: DRUMS, the drums' mute)
+    dr1 = _state(c)["smk"]["mutedr"]
+    _pads(c, 1 << 11); _pads(c, 0, wait=300)                    # (and back: the song as it was)
+    dr2 = _state(c)["smk"]["mutedr"]
+    if dr1 == dr0 or dr2 != dr0:
+        bad.append("DRUMS pad: mute %d -> %d -> %d" % (dr0, dr1, dr2))
     _pads(c, 1 << 12, press=0, wait=200)                        # (PUNCH held, touched)
     lo = _state(c)["smk"]["pwet"]
     _pads(c, 1 << 12, press=127, wait=200)                      # (pressed hard)
@@ -698,7 +703,7 @@ def t_smk_pads(c):
     if not (lo < hi and hi == rel["pdepth"] and rel["pwet"] == rel["pdepth"]):
         bad.append("PUNCH pressure: touched %d, hard %d, let go %d (depth %d)" % (lo, hi, rel["pwet"], rel["pdepth"]))
     c.t.test(1)
-    return FAIL("; ".join(bad)) if bad else PASS("part, track, PUNCH %d..%d of %d%s" % (lo, hi, rel["pdepth"], note),
+    return FAIL("; ".join(bad)) if bad else PASS("part, DRUMS, PUNCH %d..%d of %d%s" % (lo, hi, rel["pdepth"], note),
                                                   part_from=part0)
 
 

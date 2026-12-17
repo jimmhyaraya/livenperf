@@ -76,7 +76,7 @@ static const preset_t ACID_PRESETS[] = {
 };
 
 static const engine_t ENG_ACID = {
-    "ACID", {"OSC", "FLT"},
+    "ACID", {"FILTER", "ACCENT"},
     {
         {"WAVE", F_ENUM, 0, 1, 0, N_ACID_W, 0},
         {"CUT", F_CUTOFF, 0, 127, 40, 0, 0},

@@ -35,7 +35,7 @@ static void setup(uint32_t pi, int src, int body, int dry)
     song.g[G_BPM] = 100;
     host_preset(&trk[0], ENGI_CUERPO, pi);
     if (src >= 0)
-        trk[0].p[P_E0] = (int16_t)src, trk[0].p[P_E1] = (int16_t)body;
+        trk[0].p[P_E4] = (int16_t)src, trk[0].p[P_E0] = (int16_t)body;   /* (2.0: BODY E0, SRC E4) */
     if (dry)
         for (int i = 0; i < 4; i++)
             trk[0].p[P_DIST + i] = 0;
@@ -198,7 +198,7 @@ int main(int argc, char **argv)
             }
             setup(pre, (int)s, (int)b, 0);
             if (b == CR_PLATE)
-                trk[0].p[P_E2] = 64;                    /* (a metal plate: INIT's SIZE 0 is wood) */
+                trk[0].p[P_E1] = 64;                    /* (a metal plate: INIT's SIZE 0 is wood) */
             nbuf = 0;
             phrase(CS_HELD(s), w);
             pk = peak();
@@ -242,7 +242,7 @@ int main(int argc, char **argv)
         for (uint32_t k = 0; k < 3u; k++) {
             double f, want = 440.0 * pow(2, (NN[k] - 69) / 12.0), cents;
             setup(ENGINES[ENGI_CUERPO]->npresets - 1u, (int)s, pb ? CR_TUBE : CR_STRING, 1);
-            trk[0].p[P_E2] = 0;
+            trk[0].p[P_E1] = 0;                         /* (SIZE) */
             nbuf = 0;
             trk_note_on(&trk[0], NN[k], 100);
             run(FS * 6 / 10, 0);
@@ -258,7 +258,7 @@ int main(int argc, char **argv)
         for (b = 0; b < CR_COUNT; b++) {
             double a, z;
             setup(ENGINES[ENGI_CUERPO]->npresets - 1u, (int)s, (int)b, 1);
-            trk[0].p[P_E3] = 60;
+            trk[0].p[P_E2] = 60;                        /* (DAMP) */
             nbuf = 0;
             trk_note_on(&trk[0], 57, 100);
             run(FS * 2, 0);
@@ -275,7 +275,7 @@ int main(int argc, char **argv)
     for (int at = 0; at < 2; at++) {
         double a, z;
         setup(ENGINES[ENGI_CUERPO]->npresets - 1u, CS_BOW, CR_STRING, 1);
-        trk[0].p[P_E3] = 60, trk[0].p[P_E6] = 127;
+        trk[0].p[P_E2] = 60, trk[0].p[P_E6] = 127;
         perf_at[0] = at ? 100 : 0;
         nbuf = 0;
         trk_note_on(&trk[0], 57, 100);
@@ -306,7 +306,7 @@ int main(int argc, char **argv)
         }
         setup(pi, -1, 0, 0);
         nbuf = 0;
-        phrase(CS_HELD(pr->e[0]), w);
+        phrase(CS_HELD(pr->e[4]), w);
         pk = peak();
         for (int rep = 0; rep < 2; rep++) {             /* each in a child, from the state at start (as regress.c) */
             int fd[2];
@@ -318,7 +318,7 @@ int main(int argc, char **argv)
             if (!c) {
                 setup(pi, -1, 0, 1);
                 nbuf = 0;
-                phrase(CS_HELD(pr->e[0]), 0);
+                phrase(CS_HELD(pr->e[4]), 0);
                 for (uint32_t i = 0; i < nbuf; i++)
                     h = (h ^ (uint32_t)buf[i]) * 1099511628211ull;
                 if (write(fd[1], &h, 8) != 8)

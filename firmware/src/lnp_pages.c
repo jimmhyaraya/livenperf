@@ -366,7 +366,7 @@ UI_SMALL static void lnp_row(int32_t y, const char *tag, const char *nm, int sel
 {
     LNP_VIEW_ROW(tag, nm, sel, c, cur, cue);             /* (2.0-A: the list's rows for a port, lnp_view.h) */
     if (sel)                                         /* (identity: the selected row filled, black on amber) */
-        cv_rect(0, y - 1, 240, 17, C_AMB);
+        lnp_rrect(0, y - 1, 240, 17, C_AMB);
     cv_text(14, y, &FONT_S, tag, sel ? C_BLACK : C_GRAY);
     cv_text(54, y, &FONT_S, nm, sel ? C_BLACK : c);
     if (cur)
@@ -628,6 +628,134 @@ UI_SMALL static int32_t lnp_wave_y(uint32_t k, uint32_t p)
     }
     return 0;
 }
+/* (2.0, Jim 2026-12-17) FM6's algorithm drawn, as the web editor draws it: the carriers filled on the bottom row, each
+ * modulator over what it modulates, a line to each, the feedback a bracket; the operators numbered (a 3x5 digit).
+ * From fm6_core.c's FM6_ALG (bus in / out / add / feedback per operator, the sixth first): an operator reading a bus
+ * modulates the operators that wrote it before. ALG = PAT: the patch's own (fm6_patch, the part's). */
+static const uint16_t LNP_DIG35[6] = {0x749Au, 0x73E7u, 0x79E7u, 0x49EDu, 0x79CFu, 0x7BCFu};   /* 1..6, 3x5: bit row * 3 + column, top left first */
+UI_SMALL static int lnp_alg_on(void)                     /* FM6's page 1 (ALG FB MLVL MRAT) on a synth sound */
+{
+    const page_t *pg = cur_page();
+    return !LNP_SEQ_UI && !ui.home && !is_drum(TSEL) && TSEL->eng_req % NENGINES == ENGI_FM6 && pg->scope == SC_ENGINE &&
+           pg->id[0] == P_E0 && (uint32_t)(TSEL - trk) < NPART;
+}
+UI_SMALL static uint32_t lnp_alg_now(uint32_t *pat)       /* the algorithm drawn, 0..31; *pat: ALG = PAT */
+{
+    int32_t e = TSEL->p[P_E0];
+    *pat = !(e >= 1 && e <= 32);
+    return *pat ? fm6_patch[TSEL - trk][FP_ALG] & 31u : (uint32_t)e - 1u;
+}
+#ifdef LNP_ALG_TEST
+static uint8_t lnp_alg_t_cx[6], lnp_alg_t_dep[6], lnp_alg_t_tg[6];   /* (tests/lnp_alg_test.c: the last layout) */
+static int32_t lnp_alg_t_px;
+#endif
+UI_SMALL static void lnp_alg_draw(uint32_t a, int32_t x0, int32_t y0, int32_t w, int32_t h, uint16_t col)
+{
+    const uint8_t *al = FM6_ALG[a & 31u];
+    uint8_t tg[6], bus[3] = {0, 0, 0}, dep[6], par[6], cx[6], ord[6], st[6], k, j, nd = 0, nl = 0, no = 0, ns = 0, fb = 0;
+    int32_t bw, bh, px, py, x = 999, r = -1, i, sc;
+    for (k = 0; k < 6u; k++) {                           /* tg[k]: whom operator k modulates (bits, 0 the sixth) */
+        uint32_t f = al[k], ib = (f >> 4) & 3u, ob = f & 3u;
+        tg[k] = 0;
+        if (ib)                                          /* (those that wrote the bus it reads modulate it) */
+            for (j = 0; j < k; j++)
+                if ((bus[ib] >> j) & 1u)
+                    tg[j] |= (uint8_t)(1u << k);
+        if (ob)
+            bus[ob] = (uint8_t)((f & 4u ? bus[ob] : 0u) | 1u << k);
+    }
+    for (k = 6; k-- > 0;) {                              /* its row (0: a carrier) and its parent, the lowest it feeds */
+        dep[k] = 0, par[k] = 0xFF;
+        for (j = 5; j > k; j--)
+            if ((tg[k] >> j) & 1u) {
+                if (par[k] == 0xFF)
+                    par[k] = j;
+                if (dep[j] + 1u > dep[k])
+                    dep[k] = (uint8_t)(dep[j] + 1u);
+            }
+        nd = dep[k] > nd ? dep[k] : nd;
+    }
+    for (k = 0; k < 6u; k++)                             /* the trees depth first, operator 1's on the left */
+        if (par[k] == 0xFF)
+            st[ns++] = k;                                /* (pushed 6 first: 1 comes out first) */
+    while (ns) {
+        k = st[--ns];
+        ord[no++] = k;
+        for (j = 0; j < 6u; j++)                         /* its children, the lowest number out first */
+            if (par[j] == k)
+                st[ns++] = j;
+    }
+    for (i = 0; i < no; i++) {                           /* a leaf: the next column (half steps: x2) */
+        k = ord[i], cx[k] = 0xFF;
+        for (j = 0; j < 6u && par[j] != k; j++)
+            ;
+        if (j == 6u)
+            cx[k] = (uint8_t)(nl++ * 2u);
+    }
+    for (i = no; i-- > 0;) {                             /* a parent: over the middle of its children */
+        uint32_t lo = 99, hi = 0;
+        k = ord[i];
+        for (j = 0; j < 6u; j++)
+            if (par[j] == k)
+                lo = cx[j] < lo ? cx[j] : lo, hi = cx[j] > hi ? cx[j] : hi;
+        if (lo != 99)
+            cx[k] = (uint8_t)((lo + hi) / 2u);
+    }
+    sc = h > 60 ? 2 : 1;                                 /* (the knob's large view: all twice the size) */
+    px = w / nl > 26 * sc ? 26 * sc : w / nl;            /* a column's pitch, a row's; the boxes */
+    py = (h - 3) / (nd + 1) > 14 * sc ? 14 * sc : (h - 3) / (nd + 1);
+    bw = px - 5 < 15 * sc ? px - 5 : 15 * sc;
+    bh = py - 3 < 11 * sc ? py - 3 : 11 * sc;
+    x0 += (w - px * nl) / 2 + px / 2;
+#define LNP_AX(k) (x0 + cx[k] * px / 2)
+#define LNP_AY(k) (y0 + h - 3 - (dep[k] + 1) * py + 3)
+    for (k = 0; k < 6u; k++)                             /* the lines first, under the boxes */
+        for (j = 0; j < 6u; j++)
+            if ((tg[k] >> j) & 1u)
+                cv_line(LNP_AX(k), LNP_AY(k) + bh, LNP_AX(j), LNP_AY(j), col);
+    for (k = 0; k < 6u; k++)                             /* the output: a line under the carriers */
+        if (!dep[k]) {
+            i = LNP_AX(k);
+            x = i < x ? i : x, r = i > r ? i : r;
+            cv_rect(i, y0 + h - 3, 1, 3, col);
+        }
+    cv_rect(x, y0 + h - 1, r - x + 1, 1, col);
+    for (k = 0; k < 6u; k++) {
+        int32_t bx = LNP_AX(k) - bw / 2, by = LNP_AY(k), car = !dep[k];
+        uint32_t d = LNP_DIG35[5u - k], b;
+        cv_rect(bx, by, bw, bh, col);
+        if (!car)
+            cv_rect(bx + 1, by + 1, bw - 2, bh - 2, C_BLACK);
+        for (b = 0; b < 15u; b++)                        /* its number (the table's last is operator 1) */
+            if ((d >> b) & 1u)
+                cv_rect(bx + bw / 2 - (3 * sc) / 2 + (int32_t)(b % 3u) * sc, by + bh / 2 - (5 * sc) / 2 + (int32_t)(b / 3u) * sc,
+                        sc, sc, car ? C_BLACK : col);
+        if ((al[k] & 0x40u) && !fb++) {                  /* the feedback (FM6_FBIN): a bracket over its right side */
+            cv_rect(bx + bw, by + bh / 2, 3, 1, col);
+            cv_rect(bx + bw + 2, by - 2, 1, bh / 2 + 3, col);
+            cv_rect(bx + bw / 2, by - 2, bw / 2 + 3, 1, col);
+        }
+    }
+#undef LNP_AX
+#undef LNP_AY
+#ifdef LNP_ALG_TEST
+    memcpy(lnp_alg_t_cx, cx, 6), memcpy(lnp_alg_t_dep, dep, 6), memcpy(lnp_alg_t_tg, tg, 6), lnp_alg_t_px = px;
+#endif
+}
+/* the ALG cell of FM6's page 1: its name and the algorithm ("PAT 5": the patch's), the drawing under (graph_big) */
+UI_SMALL static int lnp_alg_cell(uint32_t c, int32_t x0, int32_t y0)
+{
+    char b[12];
+    uint32_t pat, a;
+    if (c || !lnp_alg_on())
+        return 0;
+    a = lnp_alg_now(&pat);
+    str_cpy(b, pat ? "PAT " : "", sizeof b);
+    fmt_int(b + str_len(b), (int32_t)a + 1);
+    cv_text(x0 + 112 - (int32_t)text_w(&FONT_S, b), y0 + 2, &FONT_S, b, ui.big_c[0] == C_DIM ? C_DIM : C_HI);
+    lnp_alg_draw(a, x0, y0 + 15, 110, 46, TE_COL[0]);
+    return 1;
+}
 UI_SMALL static int lnp_focus_draw(void)
 {
     uint32_t c = lnp_fk, k, x;
@@ -639,7 +767,16 @@ UI_SMALL static int lnp_focus_draw(void)
     vc = ui.big_c[c] == C_DIM ? C_DIM : ui.big_c[c] == C_WHITE ? C_WHITE : C_HI;
     cv_text(8, 4, &FONT_S, ui.big_l[c], col);
     k = lnp_wave_k(ui.big_v[c]);
-    if (k) {                                             /* a wave: its name, two cycles of it */
+    if (!c && lnp_alg_on()) {                            /* (2.0, Jim) FM6's ALG turned: the algorithm drawn, large */
+        uint32_t pat, a = lnp_alg_now(&pat);
+        char b[12];
+        str_cpy(b, pat ? "ALG " : "", sizeof b);
+        fmt_int(b + str_len(b), (int32_t)a + 1);
+        cv_text(8, 30, &FONT_L, pat ? "PAT" : b, vc);
+        if (pat)
+            cv_text(8, 70, &FONT_S, b, C_GRAY);
+        lnp_alg_draw(a, 100, 10, 132, 84, col);
+    } else if (k) {                                             /* a wave: its name, two cycles of it */
         cv_text(8, 30, &FONT_L, ui.big_v[c], vc);
         cv_rect(112, 52, 120, 1, C_LINE);
         for (x = 0; x < 120u; x++) {
@@ -791,7 +928,7 @@ UI_SMALL static void lnp_graph_ped(void) /* 8: the pedal's map, every action */
         uint32_t m = lnp_ped[row];
         int32_t x = row < 8 ? 14 : 124, y = 3 + (row % 8) * 15, sel = row == lnp_pact;   /* (2.0: 15, 8 rows) */
         if (sel)
-            cv_rect(x - 12, y - 1, 116, 15, C_AMB);
+            lnp_rrect(x - 12, y - 1, 116, 15, C_AMB);
         str_cpy(b, LNP_PAN[row], sizeof b);
         cv_text(x, y, &FONT_S, b, sel ? C_BLACK : C_HI);
         lnp_code_lbl(b, m);
@@ -834,7 +971,7 @@ UI_SMALL static void lnp_graph_snd(void) /* the 16 sounds, 7 at a time, the trac
             uint32_t lv = (uint32_t)((hold[3] & 3) == TRK_DRUM ? song.g[G_DRLVL] : trk[hold[3] & 3].p[P_LEVEL]);
             uint16_t hc = (hold[3] & 3) == TRK_DRUM ? TE_COL[TRK_DRUM] : hold[0] == 'K' ? C_AMB : C_GRAY;
             char hs[4] = {hold[0], hold[1], hold[2], 0};
-            cv_rect(198, 3 + row * 17, (int32_t)text_w(&FONT_S, hs) + 5, 17, hc);
+            lnp_rrect(198, 3 + row * 17, (int32_t)text_w(&FONT_S, hs) + 5, 17, hc);
             cv_text(200, 4 + row * 17, &FONT_S, hs, C_BLACK);   /* (its badge: KEY, ON, DR) */
             cv_rect(160, 4 + row * 17 + 12, 30, 2, n == lnp_snd_sel ? C_BLACK : C_DIM);   /* (its LEVEL, KNOB 3) */
             cv_rect(160, 4 + row * 17 + 12, (int32_t)(30u * lv / 127u), 2, hc);
@@ -1158,6 +1295,7 @@ UI_SMALL static void lnp_cols_name(void)
     lnp_act_cols(3);
     return;
 }
+static uint32_t lnp_mix_val(uint32_t n, int32_t *pan);   /* (lnp_play.c) */
 UI_SMALL static void lnp_cols_snd(void)
 {
     char val[16], u[8];
@@ -1181,7 +1319,11 @@ UI_SMALL static void lnp_cols_snd(void)
             param_format(&GP[G_DRLVL], song.g[G_DRLVL], val, &un);   /* (the drums': GLO > DRUMS LVL) */
         else if (h < NTRK)
             param_format(&TP[P_LEVEL], trk[h].p[P_LEVEL], val, &un);
-        else
+        else if (full && lnp_snd_sel < LNP_SNDS && lnp_snd_kind(lnp_song(lnp_cur), lnp_snd_sel) == LNP_SND_PART) {
+            int32_t pn;                              /* (2.0, QA VIBE D9: on no player, its level all the same: KNOB 3) */
+            param_format(&TP[P_LEVEL], (int32_t)lnp_mix_val(lnp_snd_sel, &pn), val, &un);
+            h = 0;
+        } else
             str_cpy(val, "--", sizeof val);
         draw_column(2, "LEVEL", val, un, h < NTRK ? VAL(2u) : C_DIM, -1, ICON_AUTO);
     }
@@ -2163,7 +2305,7 @@ static void lnp_graph_browse(void)                       /* the rows: the kind (
         if (!v) {
             const char *t = lnp_bnew ? "+ NEW SOUND, EDITED" : "+ NEW SOUND";
             if (sel)
-                cv_rect(0, y - 1, 240, 17, C_AMB);
+                lnp_rrect(0, y - 1, 240, 17, C_AMB);
             cv_text(120 - (int32_t)text_w(&FONT_S, t) / 2, y, &FONT_S, t, sel ? C_BLACK : C_HI);
             LNP_VIEW_ROW("+", t, (int)sel, C_HI, 0, 0);
             continue;
@@ -2260,7 +2402,8 @@ UI_SMALL static int lnp_act_knob(uint32_t slot, int32_t steps)
     if (!t)
         return 0;
     if (slot == 3u) {
-        lnp_act = (uint8_t)clamp((int32_t)lnp_act + steps, 0, (int32_t)t->n - 1);
+        lnp_act = (uint8_t)((((int32_t)lnp_act + steps) % (int32_t)t->n + (int32_t)t->n) % (int32_t)t->n);   /* (2.0, QA
+                                                          * VIBE D12, the coordinator: the list goes round) */
         ui.arm = 0;
         lnp_lconf = 0;                                   /* (1.1: USER's TO asked, another action: not asked) */
         lnp_gen++;
@@ -2621,6 +2764,10 @@ UI_SMALL static void lnp_pv_hear(uint32_t n)
             lnp_pv.p[i] = t->p[i];
         lnp_pv.eng = t->eng_req, lnp_pv.preset = t->preset, lnp_pv.user = t->user;
         lnp_pv.tsnd = ti == TRK_DRUM ? lnp_drum_snd : lnp_tsnd[ti];
+        if (ti < NPART && lnp_pv.tsnd < LNP_SNDS)        /* (2.0, QA VIBE: the sound the player held keeps its level and
+                                                          * pan while another is heard there, as MIX's rows: K3 then K1
+                                                          * lost it) */
+            lnp_mix_put(lnp_pv.tsnd, t->p[P_LEVEL], t->p[P_PAN]);
         if (ti < NPART) {
             memcpy(lnp_pv.pat, arp_pat[ti], ARP_PATN);
             lnp_pv.plen = arp_plen[ti];
@@ -2629,6 +2776,8 @@ UI_SMALL static void lnp_pv_hear(uint32_t n)
         }
     }
     lnp_snd_to(t, s, n, 0);
+    if (ti < NPART && n < LNP_SNDS && lnp_mix_k == lnp_cur + 1u && ((lnp_mix_has >> n) & 1u))
+        t->p[P_LEVEL] = lnp_mix_lv[n], t->p[P_PAN] = lnp_mix_pn[n];   /* (heard as it was left: E30) */
     lnp_pv.snd = (uint8_t)n;
     if (ti < NPART) {
         t->p[P_MUTE] = 0;
@@ -2978,9 +3127,17 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
         lnp_pv_hear(lnp_snd_sel);                    /* (heard as it is picked, given back on leaving) */
     } else if (slot == 2u) {                         /* LEVEL: the sound's, on the track that plays it (MIX gone) */
         uint32_t h = lnp_snd_trk(n);
-        if (h >= NTRK) {
-            ui_message(lnp_pv.on && lnp_pv.snd == n ? "HOME CHOOSES IT FIRST"   /* (QA QW-V20-E22: heard, */
-                                                    : "NOT PLAYING: CHOOSE IT");   /* not chosen yet; E6) */
+        if (h >= NTRK) {                             /* (2.0, QA VIBE D9, the coordinator: a sound on no player, its
+                                                      * level all the same, kept as MIX's rows: until SAVE, E30) */
+            if (n >= LNP_SNDS || lnp_snd_kind(s, n) != LNP_SND_PART) {
+                ui_message("EMPTY SOUND");
+            } else {
+                int32_t pn;
+                int16_t v = (int16_t)clamp((int32_t)lnp_mix_val(n, &pn) + steps, TP[P_LEVEL].min, TP[P_LEVEL].max);
+                lnp_mix_put(n, v, pn);
+                if (lnp_pv.on && lnp_pv.snd == n && lnp_pv.trk < NPART)
+                    trk[lnp_pv.trk].p[P_LEVEL] = v;      /* (heard: at that level) */
+            }
         } else {
             int16_t v;
             if (h == TRK_DRUM)

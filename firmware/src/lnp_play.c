@@ -151,8 +151,9 @@ UI_SMALL static void lnp_sound_step(int32_t d)
     else if ((d < 0 && !i) || (d > 0 && i + 1u >= n)) {
         ui_message(d < 0 ? "FIRST SOUND" : "LAST SOUND");
         return;
-    } else
-        i = (uint32_t)((int32_t)i + (d < 0 ? -1 : 1));
+    } else                                               /* (2.0, QA VIBE D3, the coordinator: a turn's detents all
+                                                          * counted, up to the list's ends) */
+        i = (uint32_t)clamp((int32_t)i + d, 0, (int32_t)n - 1);
     lnp_play_place(lnp_place_of(i));
 }
 UI_SMALL static void lnp_ring_stop(void)         /* STOP ▶: every sound still ringing, not the chosen one, not the drums */
@@ -191,6 +192,9 @@ UI_SMALL static void lnp_tempo_step(int32_t d)
 UI_SMALL static void lnp_drums_open(uint32_t page)
 {
     if (!page) {
+        uint32_t g = lnp_cur != LNP_NONE ? lnp_scn_groove(&lnp_scn[lnp_parts_on ? lnp_scene % LNP_SCN : 0u]) : 0u;
+        if (g)                                           /* (QA BF-F-01: on the song's groove, as SONG's PART DRUMS) */
+            lnp_grv_sel = (uint8_t)g;
         lnp_open_graph(GR_LGRV);
         return;
     }
@@ -277,7 +281,8 @@ UI_SMALL static uint32_t lnp_mix_val(uint32_t n, int32_t *pan)   /* place n's le
         return (uint32_t)song.g[G_DRLVL] & 127u;
     }
     for (t = 0; t < NPART; t++)
-        if (lnp_tsnd[t] == n) {
+        if (lnp_tsnd[t] == n && !(lnp_pv.on && lnp_pv.trk == t)) {   /* (a player lent to SOUNDS' browsing: its own
+                                                         * sound's level kept apart, lnp_pv_hear) */
             *pan = trk[t].p[P_PAN];
             return (uint32_t)trk[t].p[P_LEVEL] & 127u;
         }
@@ -363,7 +368,7 @@ UI_SMALL static int lnp_on_tracks_draw(void)     /* 1: MIX drawn (a song loaded)
             if (r < tot) {
                 lv = lnp_mix_val(p, &pn);
                 if (on)
-                    cv_rect(0, 1, 234, LNP_MX_H - 2, C_AMB);
+                    lnp_rrect(0, 1, 234, LNP_MX_H - 2, C_AMB);
                 if (p < LNP_SNDS) {
                     char num[4];
                     lnp_lbl_n = 10;                      /* (the list's names: 10 letters, nm holds 16) */

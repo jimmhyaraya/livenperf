@@ -229,7 +229,7 @@ run "soak: ${SOAK_MIN:-10} minutes of random live use (bounded, no hanging voice
 $CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -o "$OUT/soak_seq" tests/soak_test.c -lm
 run "soak with SLOOP's interface (LNP_SEQ_UI=1): 3 minutes, recording and free takes too" "$OUT/soak_seq" 3
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/stress_test" tests/stress_test.c -lm
-run "stress (2.4): FONT_L = FONT_S at 2x, hard random use of every 2.4 addition, clean stop" "$OUT/stress_test" "${STRESS_FRAMES:-40000}"
+run "stress (2.4): FONT_L (2.0: its own 16x32, S's cell at 2x), hard random use of every 2.4 addition, clean stop" "$OUT/stress_test" "${STRESS_FRAMES:-40000}"
 # the same under AddressSanitizer + UBSan: any read or write out of bounds stops it (left shifts of negative values
 # are left out: the DSP's two's complement idiom, as every compiler builds it; signed overflow is checked since #265)
 ASAN="${CC_UB:-cc} -O1 -g -w -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -Ibuild/gen -Ifirmware/src -Ifirmware/hal"
@@ -370,6 +370,16 @@ fi
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_view_test" tests/lnp_view_test.c -lm
 run "LIVEnPERF 2.0-A: the page's model for a port (lnp_view: columns, title k/n, footer, rows, header)" "$OUT/lnp_view_test"
+# LIVEnPERF 2.0 (Jim 2026-12-17): FM6's algorithm drawn on the unit (the ALG cell, the knob's large view), ASan + UBSan
+$CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
+    -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_alg_test" tests/lnp_alg_test.c -lm
+run "LIVEnPERF 2.0: FM6's algorithm drawn (32 layouts, carriers below, modulators above, its box; the EDIT 1 cell)" "$OUT/lnp_alg_test"
+# LIVEnPERF 2.0 (DevOps, Elite: SysEx lost at rest on STAGE): the battery, the hint, a tip moving send only their strips
+for v in "" "-DBOARD_SMK37=1" "-DBOARD_SMK37=1 -DLNP_TEST=1"; do
+    $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w $v \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_stage_strip_test" tests/lnp_stage_strip_test.c -lm
+    run "LIVEnPERF 2.0: STAGE at rest, strips only, never the whole screen ($v)" "$OUT/lnp_stage_strip_test"
+done
 # LIVEnPERF 2.0 (QA navigation NV-03, NV-09..NV-14): a question armed is a no to any other button, key or knob, its text
 # gone with it; PAT BANK's DELETE one of them; the level wheel from the drums where HOME goes. ASan + UBSan
 for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do

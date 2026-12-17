@@ -31,7 +31,10 @@ static void ed_b(uint32_t v);                            /* (editor.c, after thi
 /* the editor writes the flash (a sector erase: the audio and MIDI stopped ~50 ms) only stopped and out of Show (Auditor
  * B0, B1: editor.c ed_flash_busy, the samples' upload) */
 /* why the editor may not write the flash now: 6 SHOW (nothing saved there, Jim 2026-12-05), 3 playing, 0 free */
-UI_SMALL static uint32_t lnp_flash_rc(void) { return lnp_show ? 6u : song.playing || transport_req ? 3u : 0u; }
+UI_SMALL static uint32_t lnp_flash_rc(void)            /* (2.0, QA VBF-SX-6: PLAY's wait, the count-in or WAIT 1, is */
+{                                                        /* playing too: rc 3) */
+    return lnp_show ? 6u : song.playing || transport_req || ci_on || lnp_w1 ? 3u : 0u;
+}
 UI_SMALL static uint32_t lnp_flash_busy(void) { return lnp_flash_rc() != 0u; }
 UI_SMALL static int lnp_bk_txt(const char *s, uint32_t n)   /* ASCII 32..126, then only 0s */
 {

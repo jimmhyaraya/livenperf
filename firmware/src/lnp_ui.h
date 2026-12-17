@@ -4,6 +4,7 @@
  * or the host tests' doubles) and of its hooks (lnp_ui.c, included at the end of ui_input.c). Included once, by ui.c.
  * Moved here from ui.c, ui_draw.c and drums.c 2026-12-05, no change (UPSTREAM.txt). */
 
+#include "lnp_gfx.h"                                           /* (2.0 image D) rounded shapes, dotted guides */
 #include "lnp_view.h"                                          /* (2.0-A) the page's model for a port: its hooks, empty unless LNP_VIEW */
 static uint32_t lnp_sig(void);                                  /* LIVEnPERF: lnp_song.c, the SETLIST / SONG / SONGS pages */
 static void lnp_graph(uint32_t g);
@@ -92,7 +93,7 @@ static void lnp_knob_map(uint32_t slot);
 #endif
 static uint8_t lnp_spk;                                        /* (1.2.1, Jim: SETLIST > ADD SONG, the songs to pick from: lnp_pages.c) */
 static int16_t lnp_big_r[4];                                    /* (Jim 2026-12-12) the columns' gauges, for the knob's view */
-static int lnp_focus_draw(void); static void lnp_fx_tag(void);                                /* a page without a graph: the knob turned, large (lnp_pages.c) */
+static int lnp_focus_draw(void); static int lnp_alg_cell(uint32_t c, int32_t x0, int32_t y0); static void lnp_fx_tag(void);                                /* a page without a graph: the knob turned, large (lnp_pages.c) */
 static uint32_t lnp_focus_sig(void);
 static char lnp_menu_ti[12];                                    /* (the setup menu's footer title, "SETUP 2/5": ui_menu.c, Jim N5) */
 static void drum_std_cols(void);                               /* the drums' pages in the pages' frame (lnp_ui.c) */

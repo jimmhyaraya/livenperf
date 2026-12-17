@@ -655,15 +655,31 @@ UI_SMALL static void lnp_pv_end(int give_back)
         arp_pref[ti] = lnp_pv.pref;
         arp_pgen++;
         lnp_tsnd[ti] = lnp_pv.tsnd;
+        if (lnp_pv.tsnd < LNP_SNDS && lnp_mix_k == lnp_cur + 1u && ((lnp_mix_has >> lnp_pv.tsnd) & 1u))
+            t->p[P_LEVEL] = lnp_mix_lv[lnp_pv.tsnd], t->p[P_PAN] = lnp_mix_pn[lnp_pv.tsnd];   /* (2.0: its level as
+                                                          * kept while lent: SOUNDS' KNOB 3 on it meanwhile) */
         lnp_hush = (uint8_t)((lnp_hush & ~bit) | (lnp_pv.hush & bit));
     }
     if (t == TSEL)
         sync_reload = 1;
 }
+static void lnp_ccm_off(uint32_t t);
+/* (2.0, QA VIBE D9) place n, on no player: its level and pan kept as MIX's rows (E30), until SAVE */
+UI_SMALL static void lnp_mix_put(uint32_t n, int32_t lv, int32_t pn)
+{
+    if (n >= LNP_SNDS || lnp_cur == LNP_NONE)
+        return;
+    if (lnp_mix_k != lnp_cur + 1u)
+        lnp_mix_k = (uint8_t)(lnp_cur + 1u), lnp_mix_has = 0, lnp_mix_mom = 0;
+    lnp_mix_lv[n] = (int8_t)(lv & 127);
+    lnp_mix_pn[n] = (int8_t)clamp(pn, -64, 63);
+    lnp_mix_has |= (uint16_t)(1u << n);
+    lnp_mix_mom &= ~(3u << (2u * n));
+}
 UI_SMALL static void lnp_pv_keep(void)                   /* (1.2) the sound heard stays: that track's sound now */
 {
     if (lnp_pv.on && lnp_cur == lnp_pv.cur && lnp_scene == lnp_pv.scn && lnp_pv.trk < NPART) {
-        uint32_t t, n = lnp_pv.snd, dup = 0;
+        uint32_t t, n = lnp_pv.snd, dup = 0, o;
         for (t = 0; n < LNP_SNDS && t < NPART; t++)
             dup |= t != lnp_pv.trk && lnp_tsnd[t] == n && !trk[t].p[P_MUTE];
         if (dup) {                                       /* (2.0, QA QF-37: a sound on one player only: the one that */
@@ -671,6 +687,19 @@ UI_SMALL static void lnp_pv_keep(void)                   /* (1.2) the sound hear
             lnp_play_place(n);
             return;
         }
+        o = lnp_pv.tsnd;
+        if (o < LNP_SNDS && o != n) {                    /* (2.0, QA VBF-SCR-2: the sound it leaves keeps its level and
+                                                          * pan until SAVE, as SELECT's way does it: lnp_snd_on, E30) */
+            if (lnp_mix_k != lnp_cur + 1u)
+                lnp_mix_k = (uint8_t)(lnp_cur + 1u), lnp_mix_has = 0, lnp_mix_mom = 0;
+            lnp_mix_lv[o] = (int8_t)(lnp_pv.p[P_LEVEL] & 127);
+            lnp_mix_pn[o] = (int8_t)clamp(lnp_pv.p[P_PAN], -64, 63);
+            lnp_mix_has |= (uint16_t)(1u << o);
+            lnp_mix_mom &= ~(3u << (2u * o));
+        }
+        if (n < LNP_SNDS && lnp_mix_k == lnp_cur + 1u && ((lnp_mix_has >> n) & 1u))   /* (... and the one it takes */
+            trk[lnp_pv.trk].p[P_LEVEL] = lnp_mix_lv[n], trk[lnp_pv.trk].p[P_PAN] = lnp_mix_pn[n];   /* as it was left) */
+        lnp_ccm_off(lnp_pv.trk);
         lnp_tsnd[lnp_pv.trk] = (uint8_t)n;
         if (lnp_pv.trk == song.sel && n < LNP_SNDS)
             lnp_place = (uint8_t)n;                      /* (the chosen sound: the one the keys play) */
@@ -1377,6 +1406,11 @@ static void lnp_snd_label(char *b, uint32_t k, uint32_t n);
 static const char *const LNP_ATUN_SND[LNP_SNDS] = {"TINE EP", "STAGE EP",   /* (1.1: no sample in the template) */ "SOUL ORGAN", "WARM PAD", "SUB BASS",
     "SYNC LEAD", "BRASS SECT", "PD STRING", "MINI BASS", "ACID SAW", "CHOIR AAH", "80S POLY", "BIG STRING", "NYLON GTR",
     "8BIT ARP", 0};                                      /* (2.0: 15 in a row, place 16 free; the drums the song's own) */
+#define LNP_ATUN_GRV 1u                                  /* (2.0, Jim 2026-12-17) the factory song's groove: ROCK */
+#define LNP_ATUN_KIT (DRUM_SAMPLED + 3u)                 /* ... and its kit: 80S ("80S POP", drums.c): no ROCK kit; the
+                                                          * punchiest kick and snare of the sampled kits (ACOUSTIC and the
+                                                          * other GM kits are out since 1.1: LNP_KIT_OFF, ACOUSTIC plays JAZZ) */
+_Static_assert(LNP_ATUN_GRV <= LNP_NGROOVE, "ROCK: a factory groove");
 UI_SMALL static void lnp_atun(void)
 {
     lnp_song_t *s = lnp_wget(0);
@@ -1399,6 +1433,9 @@ UI_SMALL static void lnp_atun(void)
         s->snd[i].p[P_LEVEL] = LNP_LV5_OWN, s->snd[i].p[P_PAN] = LNP_PAN_OWN;
     }
     lnp_snd_from(&s->snd[LNP_PL_DRUM], TRK_DRUM);        /* (the factory kit) */
+    lnp_sp_set(&s->snd[LNP_PL_DRUM], P_E0, LNP_ATUN_KIT);   /* (2.0, Jim: a kit loaded, the one for rock; it took
+                                                          * whatever the drum track held at power-on) */
+    lnp_sp_set(&s->snd[LNP_PL_DRUM], P_MUTE, 0);
     s->used = LNP_USED, s->ver = LNP_VER5, s->np = P_COUNT;
     s->root = 0, s->scale = 1, s->sig = 0;               /* C MAJ, 4/4 */
     s->bpm = 100;
@@ -1406,9 +1443,10 @@ UI_SMALL static void lnp_atun(void)
     if (lnp_wput(0))
         return;
     lnp_set.n = 1, lnp_set.slot[0] = 0;
-    lnp_scn_default(lnp_scn);                            /* PART A: TINE EP, WARM PAD, SUB BASS, the drums on, POP */
+    lnp_scn_default(lnp_scn);                            /* PART A: TINE EP, WARM PAD, SUB BASS, the drums on, ROCK */
     lnp_scn[0].snd[1] = 3, lnp_scn[0].snd[2] = 4;
-    lnp_scn[0].drum = (uint8_t)(1u | 3u << 1);           /* (1.4.5, Jim: PLAY plays the drums) the groove POP */
+    lnp_scn[0].drum = (uint8_t)(1u | LNP_ATUN_GRV << 1);   /* (1.4.5, Jim: PLAY plays the drums; 2.0, Jim 2026-12-17:
+                                                          * the groove ROCK, it was POP) */
     memcpy(lnp_scn[0].name, "PART A", 6);
     lnp_set.rsv[2] |= LNP_R2_ALLS;                       /* (1.2.3, Jim) STAGE says the way to every sound till it is taken */
     lnp_cur = 0;

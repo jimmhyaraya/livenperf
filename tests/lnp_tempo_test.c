@@ -77,6 +77,77 @@ int main(void)
     /* 5. ALGORITHM and another edit: that one still asks */
     FORK(knob(EN_ALGO, 3); go(page_of(GR_LSONG)); knob(EN_K2, 3);
          CHECK(lnp_unsaved(), "ALGORITHM and SWING: SWING unsaved"));
+    /* 6. (QA BF-H-01) the drums' GRID, KIT, DRUM: ALGORITHM the tempo both ways, the drums kept (not a player's EDIT) */
+    FORK(uint32_t pg; for (pg = 1; pg <= 3u; pg++) {
+             int16_t b = song.g[G_BPM];
+             lnp_drums_open(pg); frames(2);
+             knob(EN_ALGO, 2);
+             CHECK(song.g[G_BPM] > b && song.sel == TRK_DRUM && on_drum_page(), "drums %u, ALGORITHM +2: tempo %d, sel %u",
+                   pg, song.g[G_BPM], song.sel);
+             knob(EN_ALGO, -3);
+             CHECK(song.g[G_BPM] < b && song.sel == TRK_DRUM && on_drum_page(), "drums %u, ALGORITHM -3: tempo %d, sel %u",
+                   pg, song.g[G_BPM], song.sel);
+         });
+    /* 7. (QA BF-F-01) STAGE > SEQ: GROOVE on the song's groove, not the last one looked at */
+    FORK(lnp_scn[0].drum = (uint8_t)(5u << 1 | 1u); lnp_grv_sel = 1; lnp_drums_open(0); frames(2);
+         CHECK(cur_page()->graph == GR_LGRV && lnp_grv_sel == 5u, "SEQ: GROOVE on the song's (%u)", lnp_grv_sel));
+    /* 8. (QA BF-F-06) SETLIST's picker, then another page (FX, GLO): its footer not "ADD TO SET" */
+    FORK(go(page_of(GR_LSET)); lnp_pick_open(0); frames(2);
+         CHECK(lnp_spk, "SETLIST > ADD SONG > SAVE: the picker");
+         go(page_of(GR_LSONG)); frames(2);
+         CHECK(!lnp_spk, "another page: the picker left"));
+    /* 9. (QA VIBE D3) SELECT on STAGE: a turn of 3 detents, 3 sounds on; ALGORITHM off STAGE too */
+    FORK(uint32_t p0; lnp_play_place(lnp_place_of(0)); frames(2); p0 = lnp_list_pos(lnp_place);
+         knob(EN_SELECT, 3);
+         CHECK(lnp_nsounds() > 3u && lnp_list_pos(lnp_place) == p0 + 3u, "SELECT +3: 3 sounds on (%u -> %u)", p0,
+               lnp_list_pos(lnp_place));
+         knob(EN_SELECT, -2);
+         CHECK(lnp_list_pos(lnp_place) == p0 + 1u, "SELECT -2: back 2 (%u)", lnp_list_pos(lnp_place)));
+    /* 10. (QA VIBE D9) SOUNDS: KNOB 3 LEVEL on a sound no player holds: its level, kept until SAVE, unsaved */
+    FORK(uint32_t n, t, k; int32_t pn; uint32_t l0;
+         for (n = 0, k = LNP_NONE; n < lnp_nsounds() && k == LNP_NONE; n++) {
+             k = lnp_place_of(n);
+             for (t = 0; t < NPART; t++)
+                 if (lnp_tsnd[t] == k) k = LNP_NONE;
+         }
+         CHECK(k != LNP_NONE, "a sound on no player");
+         go(page_of(GR_LSND)); lnp_snd_sel = (uint8_t)k; lnp_pv_end(1); frames(2);
+         l0 = lnp_mix_val(k, &pn);
+         lnp_knob_snd(2, -6); frames(2);
+         CHECK(lnp_mix_val(k, &pn) == l0 - 6u && lnp_snd_trk(k) >= NTRK, "LEVEL on it: %u -> %u, not chosen", l0,
+               lnp_mix_val(k, &pn));
+         CHECK(lnp_unsaved() && dirty(), "LEVEL on it: unsaved");
+         CHECK(lnp_put(lnp_cur, 1) == 0, "SAVE");
+         lnp_load_now(lnp_cur); frames(3);
+         CHECK(lnp_mix_val(k, &pn) == l0 - 6u, "saved, loaded again: %u", lnp_mix_val(k, &pn)));
+    /* 10b. (QA VIBE, Port 2026-12-17) SOUNDS: KNOB 3 on the chosen sound, KNOB 1 to the next row and back: the level kept
+     *      (shown, unsaved), not the stored one; HOME: still it */
+    FORK(int32_t pn; uint32_t a = lnp_place_of(0), l0, l1;
+         lnp_play_place(a); frames(2);
+         go(page_of(GR_LSND)); lnp_snd_sel = (uint8_t)a; frames(2);
+         l0 = lnp_mix_val(a, &pn);
+         lnp_knob_snd(2, 3); frames(2);
+         l1 = lnp_mix_val(a, &pn);
+         CHECK(l1 == l0 + 3u && dirty(), "KNOB 3: %u -> %u, unsaved", l0, l1);
+         lnp_knob_snd(0, 1); frames(2);
+         CHECK(lnp_mix_val(a, &pn) == l1 && dirty(), "KNOB 1 to the next: the level kept (%u), unsaved (%d)",
+               lnp_mix_val(a, &pn), dirty());
+         lnp_knob_snd(0, -1); frames(2);
+         CHECK(lnp_mix_val(a, &pn) == l1 && dirty(), "KNOB 1 back: still %u (%u)", l1, lnp_mix_val(a, &pn));
+         stage(); frames(2);
+         CHECK(lnp_mix_val(a, &pn) == l1 && dirty(), "left: still %u (%u)", l1, lnp_mix_val(a, &pn)));
+    /* 11. (QA VBF-SCR-6) Show: OCT- / OCT+ lit while the keys are shifted */
+    FORK(uint8_t nl[LED_BUF], dl[LED_BUF], ref[LED_BUF]; uint32_t i, hit = 0;
+         lnp_home_mode(); frames(2); CHECK(lnp_show, "Show");
+         song.octave = -1;
+         memset(nl, 0, sizeof nl), memset(dl, 0, sizeof dl), memset(ref, 0, sizeof ref);
+         lnp_show_leds(nl, dl);
+         led_put(ref, panel.btn[B_OCTDN], 1);
+         for (i = 0; i < LED_BUF; i++) hit |= nl[i] & ref[i];
+         CHECK(hit, "Show, octave -1: OCT- lit"));
+    /* 12. (QA VIBE D11) KIT and a sound's LEVEL: unsaved at once on their pages (300 ms), not only on STAGE */
+    FORK(lnp_drums_open(2); frames(2); knob(EN_K1, 1);
+         CHECK(dirty(), "KIT changed: unsaved on KIT"));
     if (fails) {
         printf("lnp_tempo_test: %d FAILED\n", fails);
         return 1;

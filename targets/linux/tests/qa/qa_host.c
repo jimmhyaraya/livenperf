@@ -932,11 +932,24 @@ static void fs_tick(void)
     nsmk_out = 0;
     if (ms - peer_ms < 15.9)
         return;                                         /* (real time: the control flow passes more often than 16 ms) */
-    peer_ms = ms;
-    if (!step_t0 || scen != sc_silent)
-        peer_step();
-    else
-        nsmk_out = 0;
+    {   /* (2.0: the SMK's clock follows the real one; under TSan this flow stalls up to ~200 ms, and one frame a pass
+         * left the SMK's 2 s holds short of 2 s in 2.6 s: HOME + SAVE flaky) */
+        unsigned n = peer_ms < 0 ? 1u : (unsigned)((ms - peer_ms + 0.1) / 16.0);
+        if (n > 16u)
+            n = 16u, peer_ms = ms;
+        else
+            peer_ms = peer_ms < 0 ? ms : peer_ms + n * 16.0;
+        while (n--) {
+            if (!step_t0 || scen != sc_silent)
+                peer_step();
+            else
+                nsmk_out = 0;
+            if (n && nsmk_out && SMK && SMK->used)       /* (each frame's bytes sent before the next) */
+                fs_send(SMK, smk_out, nsmk_out);
+            if (n)
+                nsmk_out = 0;
+        }
+    }
     if (!pre_done && ms >= 300) {                      /* T2 (WARM PAD, it sustains): a note lost keeps sounding */
         pre_done = 1;
         if (!getenv("QA_T1") && scen != sc_latency) {

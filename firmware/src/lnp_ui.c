@@ -111,12 +111,12 @@ UI_SMALL static uint32_t lnp_drum_sib_at(void)
 UI_SMALL static int lnp_drum_sib(int32_t s)      /* SELECT on GROOVES or a drums' page: 1, done here */
 {
     uint32_t i = lnp_drum_sib_at();
-    int32_t j = (int32_t)i + (s > 0 ? 1 : -1);
+    int32_t j = clamp((int32_t)i + s, 0, 3);             /* (QA VIBE D3: a turn's detents all counted) */
     if (LNP_SEQ_UI || !s || (!on_drum_page() && (ui.home || ui.menu || lnp_stage || cur_page()->graph != GR_LGRV)))
         return 0;
     if (!LNP_DGRID && j == 1)                            /* (no GRID: GROOVE <-> KIT) */
         j += s > 0 ? 1 : -1;
-    if (j < 0 || j > 3)
+    if (j == (int32_t)i)
         return 1;
     if (!j)
         lnp_drums_open(0);                               /* (the keys back on the sound: lnp_grid_sel, lnp_midi.c) */
@@ -299,6 +299,8 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
         str_cpy(ti, "GLO", 10);
     } else if (pg->fam == FAM_FX && str_eq(pg->title, "FILTER")) {
         str_cpy(ti, "FX TONE", 10);                  /* (the DJ filter; EDIT's FILTER is the engine's) */
+    } else if (pg->scope == SC_ENGINE && str_eq(ti, "MOTN") && TSEL->p[P_E0] >= CHIP_SID) {
+        str_cpy(ti, "FILT", 10);                     /* (2.0, UX: CHIP's SID page 2 is DTN CUT RES PW, a filter) */
     } else {
         for (i = 0; i < NELEM(PGN); i++)
             if (str_eq(ti, PGN[i][0]) && str_eq(pg->title, PGN[i][0]))
@@ -329,7 +331,7 @@ UI_SMALL static int32_t lnp_foot_badge(const track_t *t, char *en)
         fmt_int(en, (int32_t)p + 1);
     else
         str_cpy(en, "--", 4);
-    cv_rect(2, 19, text_w(&FONT_S, en) + 5, 18, g ? C_GRAY : is_drum(t) ? TE_COL[TRK_DRUM] : C_AMB);
+    lnp_rrect(2, 19, text_w(&FONT_S, en) + 5, 18, g ? C_GRAY : is_drum(t) ? TE_COL[TRK_DRUM] : C_AMB);
     return cv_text(4, 20, &FONT_S, en, C_BLACK) + 2;
 }
 /* the pick (Jim, UX Expert 2026-12-05): the navigation's mark, top left on every screen at (2, 1), 11 x 14: five bars,
@@ -393,7 +395,7 @@ UI_SMALL static void lnp_foot_msg(int32_t y)
 {
     if (LNP_SEQ_UI || !ui.msg_t)
         return;
-    cv_rect(0, y, 240, 20, C_WHITE);
+    lnp_rrect(0, y, 240, 20, C_WHITE);
     cv_text(120 - text_w(&FONT_S, ui.msg) / 2, y + 2, &FONT_S, ui.msg, C_BLACK);
 }
 /* ui_draw.c draw_head: the room before the transport (Jim: its square apart from the pick, not read as part of it) */
@@ -937,7 +939,7 @@ UI_SMALL static int lnp_on_algo(int32_t s)
     }
     if (!lnp_nsounds())
         return 0;
-    lnp_sound_step(s > 0 ? 1 : -1);
+    lnp_sound_step(s);                                   /* (QA VIBE D3: every detent) */
     return 1;
 }
 UI_SMALL static int lnp_on_knob(uint32_t k, int32_t s)   /* on STAGE, the performance knobs (not the page under it) */

@@ -43,7 +43,14 @@ static void go(uint32_t page)
     ui.msg_t = 0;
 }
 static void stage(void) { lnp_stage = 1; ui.force = 1; frames(4); ui.msg_t = 0; }
-static void k4_to(uint32_t idx) { knob(EN_K4, -10); if (idx) knob(EN_K4, (int32_t)idx); }
+static void k4_to(uint32_t idx)                         /* (2.0, QA VIBE D12: KNOB 4's list goes round: from the first) */
+{
+    uint32_t i;
+    for (i = 0; i < 12u && lnp_act; i++)
+        knob(EN_K4, -1);
+    if (idx)
+        knob(EN_K4, (int32_t)idx);
+}
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); \
     fflush(stdout); _exit(1); } } while (0)
@@ -207,6 +214,13 @@ int main(void)
          CHECK(!ui.arm, "NV-15: a fader moved, still armed"));
     printf("NV-15: a pad played in PLAY, a fader: a no\n");
 #endif
+    /* 13. (QA VIBE D12, the coordinator) KNOB 4's actions go round: past the last, the first; before the first, the last */
+    FORK(go(page_of(GR_LLIB)); knob(EN_K1, 1); k4_to(3);
+         CHECK(lnp_act == 3u, "SONGS: KNOB 4 on the last (%u)", lnp_act);
+         knob(EN_K4, 1);
+         CHECK(lnp_act == 0u, "past the last: the first (%u)", lnp_act);
+         knob(EN_K4, -1);
+         CHECK(lnp_act == 3u, "before the first: the last (%u)", lnp_act));
 
     if (fails) {
         printf("lnp_arm_test: %d FAILED\n", fails);

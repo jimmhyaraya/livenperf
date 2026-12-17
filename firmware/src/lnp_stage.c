@@ -10,6 +10,8 @@
  * GLO: the previous / next song of the set (cued while the music plays). Drawn only when something on it changed. */
 static uint32_t lnp_stage_sig;
 static uint8_t lnp_stage_bt = 0xFFu;                  /* (1.2.1) the beat the dots show */
+static uint8_t lnp_stage_sb, lnp_stage_sh;               /* (2.0) the battery's bars, the hint's turn shown */
+static int16_t lnp_stage_mo;                             /* (2.0) the tip's offset shown */
 static uint8_t lnp_show_list;                           /* Show: HOME tapped, the setlist shown */
 static uint8_t lnp_pick;                                /* (2.0: 1.x's Show STAGE layer gone; stays 0, read by the ports) */
 static uint32_t lnp_home_held(void);
@@ -292,7 +294,7 @@ UI_SMALL static void lnp_stage_sounds(void)              /* four of the song's s
         if (!ok)
             continue;
         if (on)
-            cv_rect(0, y, 234, 21, C_AMB);
+            lnp_rrect(0, y, 234, 21, C_AMB);   /* (2.0 image D: rounded, lnp_gfx.h) */
         fmt_int(num, (int32_t)p + 1);
         cv_text(6, y + 3, &FONT_S, num, on ? C_BLACK : C_DIM);
         lnp_fitn(nm, 12);
@@ -319,8 +321,7 @@ UI_SMALL static void lnp_stage_drums(void)               /* DRUMS (red, muted), 
                                                           * reads as on, recording, and competes with SHOW) */
     if (lnp_cur == LNP_NONE)
         return;
-    cv_rect(2, LNP_SY_DRUM, 58, 1, rc), cv_rect(2, LNP_SY_DRUM + 18, 58, 1, rc);
-    cv_rect(2, LNP_SY_DRUM, 1, 19, rc), cv_rect(59, LNP_SY_DRUM, 1, 19, rc);
+    lnp_rframe(2, LNP_SY_DRUM, 58, 19, rc);
     cv_text(31 - text_w(&FONT_S, m ? "MUTED" : "DRUMS") / 2, LNP_SY_DRUM + 2, &FONT_S, m ? "MUTED" : "DRUMS", rc);
     lnp_drum_what(g);
     g[7] = 0;
@@ -448,7 +449,7 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
             str_cpy(nm, "PART ", sizeof nm);
             fmt_int(nm + 5, (int32_t)lnp_scene + 1);
         }
-        cv_rect(0, LNP_SY_BAND, 240, 18, LNP_SCOL[lnp_scn_col(lnp_scene)]);
+        lnp_rrect(0, LNP_SY_BAND, 240, 18, LNP_SCOL[lnp_scn_col(lnp_scene)]);
         if (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE) {   /* (v0.3) what waits for the bar: the right half */
             char wn[13];
             int e = lnp_end_s != LNP_S_NONE;
@@ -461,10 +462,10 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
             else if (str_cpy(wn, "> ", sizeof wn), !lnp_scn_name(lnp_qscn, wn + 2))
                 str_cpy(wn + 2, "PART ", 6), fmt_int(wn + 7, (int32_t)lnp_qscn + 1);
             if ((ui.frame / 8u) & 1u) {
-                cv_rect(120, LNP_SY_BAND, 120, 18, e ? RGB(255, 60, 60) : LNP_SCOL[lnp_scn_col(lnp_qscn)]);
+                lnp_rrect(120, LNP_SY_BAND, 120, 18, e ? RGB(255, 60, 60) : LNP_SCOL[lnp_scn_col(lnp_qscn)]);
                 cv_text(180 - (int32_t)text_w(&FONT_S, wn) / 2, LNP_SY_BAND + 1, &FONT_S, wn, C_BLACK);
             } else {
-                cv_rect(120, LNP_SY_BAND, 120, 18, C_BLACK);
+                cv_rect(120, LNP_SY_BAND, 120, 18, C_BLACK), lnp_rrect(110, LNP_SY_BAND, 10, 18, LNP_SCOL[lnp_scn_col(lnp_scene)]);
                 cv_text(180 - (int32_t)text_w(&FONT_S, wn) / 2, LNP_SY_BAND + 1, &FONT_S, wn, C_HI);
             }
         } else {
@@ -483,10 +484,11 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         uint32_t k = (uint32_t)mo >> 3, m = (uint32_t)mo & 7u, n = 28u;
         int32_t y = LNP_SY_DOTS - 2;
         tb[k + n] = 0;
-        cv_rect(0, y, 240, 18, RGB(58, 46, 10));
+        lnp_rrect(0, y, 240, 18, RGB(58, 46, 10));
         cv_text(16 - (int32_t)m, y + 1, &FONT_S, tb + k, RGB(255, 226, 120));
-        cv_rect(0, y, 15, 18, RGB(58, 46, 10));
-        cv_rect(0, y, 240, 1, RGB(150, 118, 34));
+        cv_rect(234, y, 6, 18, C_BLACK), lnp_rrect(226, y, 14, 18, RGB(58, 46, 10));   /* (the text's tail inside) */
+        lnp_rrect(0, y, 15, 18, RGB(58, 46, 10)), cv_rect(5, y, 10, 18, RGB(58, 46, 10));
+        cv_rect(3, y, 234, 1, RGB(150, 118, 34));
         for (n = 0; n < 7u; n++)
             cv_rect(BULB[n][0], y + BULB[n][1], BULB[n][2], BULB[n][3], RGB(255, 226, 120));
     } else {
@@ -498,7 +500,7 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         v[0] = song.g[G_FILT] * 26 / 64, v[1] = fx_space * 52 / 127, v[2] = song.g[G_DUST] * 52 / 127, v[3] = lnp_pon ? 52 : 0;
         for (c = 0; c < 4; c++) {
             int32_t xc = c * 60 + 4;
-            cv_rect(xc, yb + 2, 52, 1, C_LINE);
+            lnp_dots(xc, yb + 2, 52, C_DIM);
             if (c == 0) {
                 cv_rect(xc + 26 + (v[0] < 0 ? v[0] : 0), yb, v[0] < 0 ? -v[0] : v[0], 4, TE_COL[0]);
                 cv_rect(xc + 26, yb - 1, 1, 6, C_DIM);
@@ -528,10 +530,9 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
             int32_t bx = 2 + 33 * (int32_t)i;
             uint16_t c = (on >> i) & 1u ? (i < 2u ? RGB(255, 60, 60) : C_AMB) : C_DIM;
             if ((on >> i) & 1u) {
-                cv_rect(bx, by, 30, 16, c);
+                lnp_rrect(bx, by, 30, 16, c);
             } else {
-                cv_rect(bx, by, 30, 1, c), cv_rect(bx, by + 15, 30, 1, c);
-                cv_rect(bx, by, 1, 16, c), cv_rect(bx + 29, by, 1, 16, c);
+                lnp_rframe(bx, by, 30, 16, c);
             }
             cv_text(bx + 15 - (int32_t)text_w(&FONT_S, LB[i]) / 2, by, &FONT_S, LB[i], (on >> i) & 1u ? C_BLACK : c);
         }
@@ -564,6 +565,16 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         cv_rect(0, LNP_SY_KNOB - 3, (int32_t)(ring * 240u / 1000u), 3, lnp_show ? C_AMB : RGB(255, 60, 60));
     }
 }
+/* (2.0) rows y .. y + n of the stage alone: its half drawn into a strip (the rest clipped), one small transfer */
+UI_SMALL static void lnp_stage_strip(uint32_t h, int32_t at, const char *tip, char *tb, int32_t mo, uint32_t ring,
+                                     int32_t y, int32_t n)
+{
+    cv_begin(240, (uint32_t)n, C_BLACK);
+    cv_oy = -y;
+    lnp_stage_half(h, at, tip, tb, mo, ring);
+    cv_oy = 0;
+    cv_blit(0, (uint32_t)y);
+}
 UI_SMALL static void lnp_stage_draw(void)
 {
     const char *tip = lnp_tip();                         /* (1.0) */
@@ -571,7 +582,7 @@ UI_SMALL static void lnp_stage_draw(void)
     int32_t mo = 0;
     if (tip) {   /* (1.0, Jim 2026-12-09) on a band of its own; one wider moves left after 1.5 s, a pixel in 100 ms */
         str_cpy(tb, lnp_bw(tip), sizeof tb);
-        mo = (int32_t)text_w(&FONT_S, tb) - 224;
+        mo = (int32_t)text_w(&FONT_S, tb) - 208;   /* (2.0, QA BF2-01: x 16 .. 224, the band's rounded end from 226) */
         if (mo > 0) {
             int32_t e = (int32_t)((fm1_ms - lnp_tip_t) / 100u) - 15;
             mo = e < 0 ? 0 : e < mo ? e : mo;
@@ -589,16 +600,27 @@ UI_SMALL static void lnp_stage_draw(void)
                    (uint32_t)lnp_drop * 0x1B873u ^ (uint32_t)(ci_on | lnp_w1 << 1) * 0x3C6EFu ^ (uint32_t)lnp_pfx * 0x6F4F2u ^
                    (uint32_t)(lnp_latch != 0) * 0x2D51u ^
                    (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE ? (ui.frame / 8u) & 1u : 0u) * 0x5BD1u ^
-                   (fm1_ms / 4000u % 6u) * 0x2B5Fu ^ (uint32_t)batt_shown() * 0x7F4Au ^ LNP_BT_SIG * 0x45D9u ^   /* (the rehearsal's hint, in */
-                   (uint32_t)lnp_dirty() * 0x1F3Du ^   /* turns; the header's battery and mark) */
-                   (uint32_t)lnp_tip_on * 0x3A7u ^ (uint32_t)lnp_tip_i * 0x9Du ^ (uint32_t)mo * 0x1F1Fu ^   /* (1.0: the tips) */
+                   LNP_BT_SIG * 0x45D9u ^ (uint32_t)lnp_dirty() * 0x1F3Du ^   /* (the header's mark) */
+                   (uint32_t)lnp_tip_on * 0x3A7u ^ (uint32_t)lnp_tip_i * 0x9Du ^ (mo > 0) * 0x1F1Fu ^   /* (1.0: the tips) */
                    (uint32_t)lnp_place * 0x2F1D3u ^ (uint32_t)lnp_drums_muted() * 0x6A09Eu ^ lnp_nsounds() * 0x3C6Fu ^
                    (uint32_t)(lnp_trk_rings(0) | lnp_trk_rings(1) << 1 | lnp_trk_rings(2) << 2) * 0x1A2B3u ^
                    (uint32_t)song.g[G_BPM] * 0x9F3Bu;    /* (2.0: the sounds, the drums, the tempo in the right column) */
     uint32_t bt = lnp_beat_now(&x);                      /* (1.2: the beat) */
     int32_t at = lnp_at(lnp_cur, lnp_spos);
+    uint32_t sb = (uint32_t)batt_shown(), sh = fm1_ms / 4000u % 6u;   /* (the battery, the hint's turn, the tip moving:) */
+    if (lnp_show && lnp_show_list && sb != lnp_stage_sb)
+        sig ^= 0x7F4Au;                                  /* (Show's list: drawn whole, its header's battery with it) */
     if (!ui.force && sig == lnp_stage_sig) {             /* (1.2.1, Jim: the dots after PLAY's light, by a whole screen's
                                                          * transfer) only the beat moved: its strip alone, at once */
+        /* (2.0, DevOps on the Elite: a whole screen every 0.6 s for the battery's bars, 2 x 57,600 B, held the main loop
+         * past two SysEx frames) only their strips: the header's 20 rows, the hint's, the tip's band */
+        if (sb != lnp_stage_sb && !(lnp_show && lnp_show_list))
+            lnp_stage_strip(0, at, tip, tb, mo, ring, 0, 20);
+        if (sh != lnp_stage_sh && !lnp_ask && !ui.msg_t && !(lnp_show && lnp_show_list))
+            lnp_stage_strip(1, at, tip, tb, mo, ring, LNP_SY_FOOT, 20);
+        if (mo != lnp_stage_mo && tip && !lnp_ask && !ui.msg_t && !(lnp_show && lnp_show_list))
+            lnp_stage_strip(1, at, tip, tb, mo, ring, LNP_SY_DOTS - 2, 18);
+        lnp_stage_sb = (uint8_t)sb, lnp_stage_sh = (uint8_t)sh, lnp_stage_mo = (int16_t)mo;
         if (bt != lnp_stage_bt && !tip && !lnp_ask && !ui.msg_t && !(lnp_show && lnp_show_list)) {   /* (Auditor M1: not over the
                                                           * Show list's rows) */
             cv_begin(240, 16, C_BLACK);
@@ -610,6 +632,7 @@ UI_SMALL static void lnp_stage_draw(void)
     }
     lnp_stage_sig = sig;
     lnp_stage_bt = (uint8_t)bt;
+    lnp_stage_sb = (uint8_t)sb, lnp_stage_sh = (uint8_t)sh, lnp_stage_mo = (int16_t)mo;
     if (lnp_show && lnp_show_list) {
         lnp_show_list_draw();
         return;
@@ -930,7 +953,7 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
             lnp_tempo_step(accel(EN_ALGO, st, 200));
             lnp_gen++;
         } else if (st && (k == EN_SELECT || k == EN_PRESET) && !lnp_show_list) {
-            lnp_sound_step(st > 0 ? 1 : -1);             /* (2.0, Jim) the song's sounds; nothing saved */
+            lnp_sound_step(st);                          /* (2.0, Jim) the song's sounds; nothing saved (D3: every detent) */
             ui.force = 1;
         } else if (st)
             locked = 1;
@@ -1565,6 +1588,8 @@ UI_SMALL static void lnp_show_leds(uint8_t *nl, uint8_t *dl)
     led_put(nl, panel.btn[B_SCL], lnp_drop);             /* DROP, LATCH; REC a flash at each TAP */
     led_put(nl, panel.btn[B_ARP], lnp_latch != 0u);
     led_put(nl, panel.btn[B_REC], fm1_ms - lnp_tap_t < 120u);
+    led_put(nl, panel.btn[B_OCTDN], song.octave < 0);    /* (2.0, QA VBF-SCR-6: the octave, as in rehearsal: full while */
+    led_put(nl, panel.btn[B_OCTUP], song.octave > 0);    /* the keys are shifted) */
 }
 /* (1.0.1) the lights: Show's; (1.2.3) PLAY's as the clock's side has it (lnp_seq.c lnp_pled_blk), its three levels
  * as the layers: full lit, mid (the SMK: fm1_led 3, lnp_smk.c; the FM-1: the glow), low (the backlight, bl) */

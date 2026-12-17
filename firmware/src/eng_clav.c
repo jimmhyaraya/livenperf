@@ -83,7 +83,7 @@ static const preset_t CLAV_PRESETS[] = {
 };
 
 static const engine_t ENG_CLAV = {
-    "CLAV", {"STRING", "TONE"},
+    "CLAV", {"TONE", "STRIKE"},
     {
         {"PICK", F_ENUM, 0, 3, 0, N_CLAV_PK, 0},
         {"FILT", F_ENUM, 0, 3, 1, N_CLAV_F, 0},

@@ -304,7 +304,7 @@ UI_SMALL static void lnp_graph_rmt(void)
         int32_t y = 4 + (int32_t)(i - top) * 17;
         int sel = i == lnp_rsel;
         if (sel)
-            cv_rect(0, y - 1, 240, 17, C_AMB);
+            lnp_rrect(0, y - 1, 240, 17, C_AMB);
         cv_text(14, y, &FONT_S, LNP_RCN[i], sel ? C_BLACK : C_HI);
         lnp_rmt_code(b, lnp_rc[i], 0);
         cv_text(100, y, &FONT_S, b, sel ? C_BLACK : lnp_rc[i] == LNP_PED_OFF ? C_DIM : C_HI);
