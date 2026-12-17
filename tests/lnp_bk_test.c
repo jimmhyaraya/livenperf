@@ -469,6 +469,26 @@ int main(void)
               ((const lnp_c5song_t *)lnp_bank_xip[0])[2].pl[0].level, trk[0].p[P_LEVEL]);
         ui_400ms();
         CHECK(!lnp_unsaved(), "D2: saved: nothing unsaved");
+        {   /* (2.0, QA QF-47, QF-48) read from the flash: a factory place of an engine this build lacks plays PHYS's
+             * INIT; a USER reference past any unit's slots is no sound, and SAVE does not write it back */
+            lnp_c5song_t *c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2, keep = *c5;
+            const lnp_song_t *sg;
+            c5->pl[14].f = 1u, c5->pl[14].rhi = (uint8_t)NENGINES, c5->pl[14].rlo = 0;
+            c5->pl[15].f = 1u, c5->pl[15].rhi = (uint8_t)((LNP_R5_USER | (UP_SLOTS_ANY + 1u)) >> 8),
+            c5->pl[15].rlo = (uint8_t)(UP_SLOTS_ANY + 1u);
+            c5->pl[14].level = c5->pl[15].level = 0xFFu, c5->pl[14].pan = c5->pl[15].pan = LNP_PAN_OWN;
+            lnp_sc_gone();
+            sg = lnp_song(2);
+            CHECK(sg->snd[14].kind == LNP_SND_PART && sg->snd[14].engine == ENGI_PHYS &&
+                      sg->snd[14].preset == eng_init_pi(ENGI_PHYS) && sg->snd[15].kind != LNP_SND_PART,
+                  "QF-47/48: a gone engine read as PHYS's INIT, a bad USER reference as no sound (%u %u, %u)",
+                  sg->snd[14].engine, sg->snd[14].preset, sg->snd[15].kind);
+            CHECK(lnp_put(2, 1) == 0 && c5->ver == LNP_VER5 && c5->pl[14].f == 1u && (c5->pl[14].rhi & 0x7Fu) == ENGI_PHYS &&
+                      !(c5->pl[15].f & 3u),
+                  "QF-48: SAVE writes them sane (%u %u, %u)", c5->pl[14].f, c5->pl[14].rhi, c5->pl[15].f);
+            *c5 = keep;
+            lnp_sc_gone();
+        }
     }
 
     /* STATS (96) and STATS_CLR (97, lnp_stats.c): version 1, LNP_ST_N values of 5 x 7 bits; read only */

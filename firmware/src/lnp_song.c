@@ -564,6 +564,24 @@ UI_SMALL static void lnp_w_links(lnp_song_t *w, uint32_t k)
     if (b != LNP_NONE && !w->layer[a] && !w->layer[b])
         w->layer[a] = (uint8_t)(b + 1u), w->layer[b] = (uint8_t)(a + 1u);
 }
+/* (2.0, QA QF-47, QF-48) a record as read, made sane as BK_PUT takes it: a factory sound of an engine this build lacks
+ * (REZO): PHYS's INIT (lnp_bk_gone_songs); a USER reference past any unit's slots: no sound (else SAVE wrote it back
+ * as it was and BK_PUT turned the backup's bank down) */
+UI_SMALL static void lnp_w_sane(lnp_song_t *w)
+{
+    uint32_t n, su;
+    for (n = 0; n < LNP_SNDS; n++) {
+        lnp_snd_t *d = &w->snd[n];
+        if (d->kind != LNP_SND_PART)
+            continue;
+        if ((su = lnp_su(d)) > UP_SLOTS_ANY) {
+            d->kind = LNP_SND_EMPTY;
+            w->pref[n] = 0, w->layer[n] = 0;
+        } else if (!su && d->engine >= NENGINES) {
+            d->engine = (uint8_t)ENGI_PHYS, d->preset = (uint8_t)eng_init_pi(ENGI_PHYS);
+        }
+    }
+}
 static uint8_t lnp_sck[LNP_SC], lnp_scu[LNP_SC], lnp_sct;   /* song + 1 (0: none), its last use */
 UI_SMALL static void lnp_sc_gone(void) { memset(lnp_sck, 0, sizeof lnp_sck); }
 UI_SMALL static const lnp_song_t *lnp_song(uint32_t k)
@@ -581,6 +599,7 @@ UI_SMALL static const lnp_song_t *lnp_song(uint32_t k)
             o = i;                                       /* (an empty one, else the one used longest ago) */
     }
     lnp_cx_w(&lnp_sc[o], c);
+    lnp_w_sane(&lnp_sc[o]);
     lnp_w_links(&lnp_sc[o], k);
     lnp_sck[o] = (uint8_t)(k + 1u), lnp_scu[o] = ++lnp_sct;
     return &lnp_sc[o];
@@ -603,6 +622,7 @@ UI_SMALL static lnp_song_t *lnp_wget(uint32_t k)
     else
         memset(lnp_wbk, 0, LNP_BANK_LEN);
     lnp_cx_w(&lnp_ws, &lnp_wbk[k % LNP_PER_BANK]);
+    lnp_w_sane(&lnp_ws);
     lnp_w_links(&lnp_ws, k);
     return &lnp_ws;
 }
