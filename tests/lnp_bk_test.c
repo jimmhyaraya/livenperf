@@ -773,20 +773,20 @@ int main(void)
             CHECK(lnp_loop_max == 1500u && lnp_loop_slow == s0 + 1u && lnp_loop_slow_at == fm1_ms,
                   "STATS: a turn of 1.5 s, counted once (%u)", (unsigned)lnp_loop_max);
         }
-        {   /* (1.4.3) three requests before the main loop takes the first: two wait in order, the third lost and
+        {   /* (1.4.3) requests before the main loop takes the first: SXF (2.0: four) wait in order, the next lost and
              * counted (DevOps: INFO unanswered now and then on the SMK) */
             static const uint8_t F[] = {0xF0, ED_HDR0, ED_HDR1, ED_HDR2, LNP_ED_STATS, 0xF7, 0};
             uint32_t in0 = lnp_sx_in, lost0 = lnp_sx_lost, out0 = lnp_sx_out, k, j;
-            for (k = 0; k < 3u; k++)
+            for (k = 0; k < SXF + 1u; k++)
                 for (j = 0; j < 6u; j += 3u)
                     midi_in_event(4u | (j ? 3u : 0u) | (uint32_t)F[j] << 8 | (uint32_t)F[j + 1] << 16 |
                                   (uint32_t)F[j + 2] << 24);
-            ed_service();
-            rx_take();
-            ed_service();
-            rx_take();
-            CHECK(lnp_sx_in == in0 + 2u && lnp_sx_lost == lost0 + 1u && lnp_sx_out == out0 + 2u && sx_fw == sx_fr,
-                  "STATS: three requests at once, two answered, the third lost and counted (in %u lost %u out %u)",
+            for (k = 0; k < SXF; k++) {
+                ed_service();
+                rx_take();
+            }
+            CHECK(lnp_sx_in == in0 + SXF && lnp_sx_lost == lost0 + 1u && lnp_sx_out == out0 + SXF && sx_fw == sx_fr,
+                  "STATS: five requests at once, four answered, the fifth lost and counted (in %u lost %u out %u)",
                   (unsigned)(lnp_sx_in - in0), (unsigned)(lnp_sx_lost - lost0), (unsigned)(lnp_sx_out - out0));
             /* (1.4.3) the main loop calls ota_service only when ed_service says it left a frame that is not the
              * editor's: a request completing after ed_service looked is its own next turn's, never ota_take's (which

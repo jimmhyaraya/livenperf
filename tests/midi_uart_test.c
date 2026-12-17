@@ -70,15 +70,19 @@ static int test_usb_sysex(void)
     bad += check("usb: ota_wire_send packets (CIN 4.. then 5/6/7)", enc_ok);
     bad += check("usb: received frame == the bytes between F0 and F7", rt_ok);
 
-    feed((const uint8_t *)"\xF0\x01\x02\xF7", 4);
-    feed((const uint8_t *)"\xF0\x03\x04\x05\xF7", 5);
-    feed((const uint8_t *)"\xF0\x06\xF7", 3);
-    {   /* (LIVEnPERF 1.4.3) two frames wait, in order; a third while both wait is dropped */
-        int q = ota_frame_get(&fp, &fn) && fn == 2u && fp[0] == 1 && fp[1] == 2;
-        ota_frame_done();
-        q = q && ota_frame_get(&fp, &fn) && fn == 3u && fp[0] == 3 && fp[2] == 5;
-        ota_frame_done();
-        bad += check("usb: two frames queue in order, a third while both wait is dropped",
+    {   /* (LIVEnPERF 1.4.3; 2.0: SXF, four) SXF frames wait, in order; one more while they all wait is dropped */
+        uint8_t f[4];
+        uint32_t i;
+        int q = 1;
+        for (i = 0; i <= SXF; i++) {
+            f[0] = 0xF0, f[1] = (uint8_t)(1u + i), f[2] = (uint8_t)(0x40u + i), f[3] = 0xF7;
+            feed(f, 4);
+        }
+        for (i = 0; i < SXF; i++) {
+            q = q && ota_frame_get(&fp, &fn) && fn == 2u && fp[0] == 1u + i && fp[1] == 0x40u + i;
+            ota_frame_done();
+        }
+        bad += check("usb: four frames queue in order, a fifth while all wait is dropped",
                      q && !ota_frame_get(&fp, &fn));
         feed((const uint8_t *)"\xF0\x07\xF7", 3);       /* a slot freed: the next one is taken */
         q = ota_frame_get(&fp, &fn) && fn == 1u && fp[0] == 7;

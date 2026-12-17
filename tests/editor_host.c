@@ -166,8 +166,8 @@ static void ed_inject(const uint8_t *f, uint32_t n)
 {
     sx_fr = sx_fw;
     if (n > sizeof sx_frames[0]) n = sizeof sx_frames[0];
-    memcpy(sx_frames[sx_fw & 1u], f, n);
-    sx_frame_len[sx_fw & 1u] = n;
+    memcpy(sx_frames[sx_fw & (SXF - 1u)], f, n);
+    sx_frame_len[sx_fw & (SXF - 1u)] = n;
     sx_fw++;
     rx_n = 0;
     ed_service();

@@ -603,6 +603,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   main loop calls ota_service only then (only the main loop takes frames, so it is the same one); recovery's
   ota_service is unchanged. tests/midi_uart_test.c, tests/lnp_bk_test.c. Not reported
   upstream yet (SLOOP / Felucca have the same one-frame buffer and the same order).
+  (2.0, DevOps on the Elite: ~4 % lost at 20/s sent without waiting, the 2.0 main loop slower) the queue is four
+  deep (SXF, +1,280 B of RAM) and the main loop takes every frame waiting in a pass (up to four), not one.
 - seq.c arp_remove, the sound change, midi_route and the SEL channel's notes (LIVEnPERF's fix, 1.4.3; QA firmware
   QF-07/08/09): three ways a note kept sounding. (a) LATCH off with a key still held: the latched list stayed under
   it, the arpeggio went on after the last key up (even STOP). Off LATCH and on the keys, a key up leaves only the keys

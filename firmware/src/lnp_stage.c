@@ -582,7 +582,7 @@ UI_SMALL static void lnp_stage_draw(void)
     int32_t mo = 0;
     if (tip) {   /* (1.0, Jim 2026-12-09) on a band of its own; one wider moves left after 1.5 s, a pixel in 100 ms */
         str_cpy(tb, lnp_bw(tip), sizeof tb);
-        mo = (int32_t)text_w(&FONT_S, tb) - 224;
+        mo = (int32_t)text_w(&FONT_S, tb) - 208;   /* (2.0, QA BF2-01: x 16 .. 224, the band's rounded end from 226) */
         if (mo > 0) {
             int32_t e = (int32_t)((fm1_ms - lnp_tip_t) / 100u) - 15;
             mo = e < 0 ? 0 : e < mo ? e : mo;

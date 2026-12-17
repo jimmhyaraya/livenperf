@@ -66,6 +66,7 @@ int main(void)
     same_as_whole("right after a battery step");
 #if !LNP_TIPS_OFF
     lnp_tips = 1;                                        /* 2. the tips on: one comes after the time at rest, wide ones move */
+    lnp_set.rsv[2] &= (uint8_t)~LNP_R2_ALLS;             /* (not a unit as new: its one tip held, LNP_TIP_ALLS, the turns) */
     lnp_tip_t = fm1_ms;
     ui.force = 1;
     frames(2);
@@ -73,6 +74,30 @@ int main(void)
     printf("lnp_stage_strip_test: 2. 120 s with tips: %u whole screens, %u strips, at most %u px a frame\n", wh, st, mx);
     CHECK(wh <= 40u, "%u whole screens in 120 s with tips (a tip moving: its band only)", wh);
     same_as_whole("with a tip");
+    {   /* (QA BF2-01) every tip, at rest and moved to its end: its text inside the band (x 16 .. 224), never under the
+         * rounded end from 226; a moved one ends near it (its last letter seen) */
+        uint32_t i, x, y, r, nt = sizeof LNP_TIPS / sizeof LNP_TIPS[0];
+        uint16_t col = RGB(255, 226, 120);
+        for (i = 0; i < nt; i++) {
+            uint32_t ph;
+            for (ph = 0; ph < 2u; ph++) {
+                lnp_tip_on = 1, lnp_tip_i = (uint8_t)i, lnp_tip_t = fm1_ms - (ph ? 7000u : 0u);
+                ui.force = 1;
+                ui_draw();
+                CHECK(lnp_tip_i == i, "tip %u: another one shown", i);
+                for (r = 0, y = LNP_SY_DOTS - 2; y < LNP_SY_DOTS + 16u; y++)
+                    for (x = 16; x < 240u; x++)
+                        if ((screen[y * 240u + x] == col || screen[y * 240u + x] == swap16(col)) && x > r)
+                            r = x;
+                if (ph || text_w(&FONT_S, lnp_bw(LNP_TIPS[i])) <= 208u)   /* (a wider one starts cut, then moves) */
+                    CHECK(r < 224u, "tip %u \"%s\"%s: its text reaches x %u (the band's end from 226)", i, lnp_bw(LNP_TIPS[i]),
+                          ph ? " moved" : "", r);
+                if (ph && text_w(&FONT_S, lnp_bw(LNP_TIPS[i])) > 208u)
+                    CHECK(r >= 212u, "tip %u moved: its end not seen (rightmost x %u)", i, r);
+            }
+        }
+    }
+    lnp_tips = 0;
 #endif
     usb.config = 0;                                      /* 3. on the battery: the bars stand still */
     ui.force = 1;
