@@ -8,6 +8,7 @@ set -e
 cd "$(dirname "$0")"
 node --import ./test/register.mjs test/app.mjs
 node --import ./test/register.mjs test/emu-perform.mjs   # (PERFORM against the firmware: docs/emu/livenperf.wasm)
+[ -f ../../docs/emu-2.0/livenperf.wasm ] && EMU=docs/emu-2.0 node --import ./test/register.mjs test/emu-perform.mjs   # (and the 2.0 preview, when there is one)
 CORE="format.js proto.js store.js backup.js mock.js i18n.js soundfile.js glo.js"
 OUT=${OUT:-../../docs/app}
 BUILD=$(cat index.html manifest.webmanifest css/*.css js/*.js js/midi/*.js pick.svg ../../docs/manual/index.html ../../docs/manual/es/index.html $(for f in $CORE; do echo ../editor/js/$f; done) | sha256sum | cut -c1-8)
@@ -31,5 +32,5 @@ node tools/help-build.mjs ../../docs/manual "$OUT"          # (package 5: the ma
 grep -q "core-$BUILD" "$OUT/index.html"
 echo "app: $OUT (build $BUILD)"
 # UI=1: the whole app in a real browser as published (test/ui.cjs: 3 demo units x 2 phones + Spanish; ~4 minutes)
-[ "${UI:-0}" = 1 ] && NODE_PATH=$(npm root -g) node app/test/ui.cjs "${UI_OUT:-/tmp/app-ui}"
+[ "${UI:-0}" = 1 ] && NODE_PATH=$(npm root -g) node test/ui.cjs "${UI_OUT:-/tmp/app-ui}"
 true

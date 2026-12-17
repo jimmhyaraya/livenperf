@@ -102,12 +102,62 @@ async function run(browser, unit, dev, lang) {
   await ctx.close();
 }
 
+// the app on the real 2.0 emulator (docs/emu-2.0, its tab opened by the app's Emulator button): STAGE follows it,
+// PERFORM's SOUND + / DRUMS reach it, SET reads its v5 songs and sends an edit
+async function runEmu(browser, dir) {
+  const name = "emu-" + dir, ctx = await browser.newContext({ ...devices["Pixel 7"] }), p = await ctx.newPage(), bad = [];
+  p.on("pageerror", (e) => bad.push("page error: " + e.message));
+  p.on("console", (m) => { if (m.type() === "error") bad.push("console: " + m.text()); });
+  const shot = (s) => p.screenshot({ path: path.join(OUT, `${name}-${s}.png`) });
+  const tab = async (t) => { await p.click(`#tabs [data-tab="${t}"]`); await p.waitForTimeout(600); };
+  const step = async (what, f) => { try { await f(); n++; console.log(`ok - ${name}: ${what}`); } catch (e) { failed++; console.log(`not ok - ${name}: ${what}: ${e.message.split("\n")[0]}`); await shot("FAIL-" + what.replace(/\W+/g, "_")).catch(() => {}); } };
+  if (!fs.existsSync(path.join(ROOT, dir, "livenperf.wasm"))) { console.log(`# ${dir}: no emulator build here, skipped`); await ctx.close(); return; }
+  let emu;
+  await step("Emulator button opens it; powered on, the app connects (lnp 2 accepted)", async () => {
+    await p.goto(`http://localhost:${server.address().port}/app/?emu=${dir}`); await p.waitForTimeout(500);
+    await p.click("text=Skip").catch(() => {});
+    [emu] = await Promise.all([ctx.waitForEvent("page"), p.click("text=Emulator")]);
+    emu.on("pageerror", (e) => bad.push("emulator page error: " + e.message));
+    await emu.waitForLoadState(); await emu.click("#go"); await emu.waitForTimeout(4000);
+    await p.bringToFront();
+    await p.waitForFunction(() => /\bBPM\b/.test(document.body.innerText), null, { timeout: 20000 });
+    ok(!/editorOld|firmwareOld|newer version|older version/i.test(await p.innerText("body")), "no version refusal");
+  });
+  await step("STAGE follows the emulator: the sound card, named; no parts", async () => {
+    await tab("stage"); await p.waitForSelector(".card.snd", { timeout: 8000 });
+    await p.waitForFunction(() => /^01 \S/.test((document.querySelector(".snd b") || {}).innerText || ""), null, { timeout: 10000 }).catch(() => {});
+    ok(/^01 \S/.test(await p.innerText(".snd b")), "sound 01 with its name (AP-1): " + (await p.innerText(".snd b")));
+    ok(!/PART [A-Z1-9]/.test(await p.innerText("#where")) && !/PART/.test(await p.innerText("main")), "no parts on a 2.0 unit (AP-2)"); await shot("stage");
+  });
+  await step("PERFORM SOUND + and DRUMS reach the emulator; STAGE shows it", async () => {
+    await tab("perform"); await p.click("button:text-is('SOUND +')"); await p.waitForTimeout(600);
+    await p.click("button:text-is('DRUMS')"); await p.waitForTimeout(600);
+    await tab("stage"); await p.waitForTimeout(800);
+    ok(/^02/.test(await p.innerText(".snd b")), "sound 02: " + (await p.innerText(".snd b")));
+    ok(await p.$(".snd .drums.muted"), "drums muted"); await shot("stage-after");
+    await tab("perform"); await p.click("button:text-is('DRUMS')"); await p.waitForTimeout(400);
+  });
+  await step("SET reads the emulator's songs (v5) and a BPM edit is sent", async () => {
+    await tab("set"); await p.waitForTimeout(1500);
+    if (await p.$("text=READ FM-1")) { await p.click("text=READ FM-1"); await p.waitForTimeout(3000); }
+    const rows = await p.$$(".row"); ok(rows.length >= 1, "rows " + rows.length);
+    await rows[0].click(); await p.waitForTimeout(400);
+    const bpm = await p.$("#sheet input[type=number]"); await bpm.fill("97"); await bpm.dispatchEvent("change");
+    await p.click("#sheet button.small"); await p.waitForTimeout(300);
+    await p.click("button:has-text('SEND TO FM-1')"); await p.waitForFunction(() => /Sent to the FM-1/.test(document.body.innerText), null, { timeout: 15000 });
+    await shot("set");
+  });
+  await step("no page or console error (app and emulator)", async () => { ok(!bad.length, bad.join(" | ")); });
+  await ctx.close();
+}
+
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   await new Promise((r) => server.listen(0, r));
   const browser = await chromium.launch();
-  for (const unit of ["fm1", "141", "20"]) for (const dev of ["iPhone 13", "Pixel 7"]) await run(browser, unit, dev, "en");
-  await run(browser, "20", "iPhone 13", "es");
+  if (!process.env.ONLY_EMU) for (const unit of ["fm1", "141", "20"]) for (const dev of ["iPhone 13", "Pixel 7"]) await run(browser, unit, dev, "en");
+  if (!process.env.ONLY_EMU) await run(browser, "20", "iPhone 13", "es");
+  for (const dir of (process.env.EMU_DIRS || "emu-2.0").split(",")) await runEmu(browser, dir);
   await browser.close(); server.close();
   console.log(`app ui: ${n} passed, ${failed} failed (screenshots in ${OUT})`);
   process.exit(failed ? 1 : 0);

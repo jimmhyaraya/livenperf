@@ -8,6 +8,7 @@ import { memoryKv } from "../js/kv.js";
 import { Store } from "#core/store.js";
 import { objectsOf, restore } from "#core/backup.js";
 import { LNP } from "#core/format.js";
+import { Names } from "../js/names.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(f, ms = 3000, what = "condition") {
@@ -180,6 +181,20 @@ await test("the emulator's port (any name) is tried; a USB port with a stranger'
   const be = demoBackend({ latency: 0 }); be.kind = "emu"; const list = be.list; be.list = async () => (await list()).map((p) => ({ ...p, name: "Emulator 0.5" }));
   const c = new Connection(be, fast); c.start(); await until(() => c.ready); c.stop();
 });
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
 console.log(`app: ${n} tests passed (total)`);
 await test("STATS status: playing / SHOW known; a firmware without STATS: unknown", async () => {
   const be = demoBackend({ latency: 0 }), c = new Connection(be, fast);
@@ -336,6 +351,20 @@ await test("lyrics follow the song, never the slot", async () => {
   const n2 = { 5: { name: "ECO", text: "x" } }, s2 = [song("ECO"), song("ECO")];
   assert.equal(NT.noteFor(n2, s2, 0).state, "ambiguous");
 });
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
 console.log(`app: ${n} tests passed (total)`);
 
 const PF = await import("../js/perform.js");
@@ -376,6 +405,20 @@ await test("PERFORM: two pedal codes never reach the FM-1 together (burst filter
   p.cut();                                                                 // the app goes away: presses dropped, releases sent
   assert.deepEqual(sent.slice(3).map((s) => s[1] + ":" + s[2]), ["85:0"]);
 });
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
 console.log(`app: ${n} tests passed (total)`);
 
 const UMP = await import("../js/midi/ump.js");
@@ -409,6 +452,20 @@ await test("iOS module (fake CoreMIDI): the app talks UMP to it, gets whole SysE
   assert.deepEqual(rx, [reply]);
   ls.state({ id: "77", state: "disconnected" }); assert.equal(closed, 1);
 });
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
 console.log(`app: ${n} tests passed (total)`);
 await test("setlist object V5 (3,844 B, SMK-37 faders): PERFORM reads the same maps", async () => {
   const raw = new Uint8Array(LNP.SETOBJ.sizeFad);
@@ -417,6 +474,20 @@ await test("setlist object V5 (3,844 B, SMK-37 faders): PERFORM reads the same m
   raw[LNP.SETOBJ.ext + 5] = 77; raw[LNP.SETOBJ.ext + 6] = 88; raw[3839] = 99;          // (pads' pressure, faders)
   const back = FMT.encodeSetobj(FMT.decodeSetobj(raw));
   assert.equal(back.length, 3840); assert.deepEqual([back[LNP.SETOBJ.ext + 5], back[LNP.SETOBJ.ext + 6], back[3839]], [77, 88, 99]);
+});
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
 });
 console.log(`app: ${n} tests passed (total)`);
 
@@ -464,6 +535,20 @@ await test("tuner: guitar strings found within 2 cents; silence and noise give n
   assert.deepEqual(PT.noteOf(442, 440), { midi: 69, name: "A", octave: 4, cents: 8 });
   assert.equal(PT.noteOf(432, 432).cents, 0);
 });
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
 console.log(`app: ${n} tests passed (total)`);
 
 const HL = await import("../js/help.js"), { annex } = await import("../tools/help-build.mjs");
@@ -490,6 +575,20 @@ await test("DISCOVER: the manual's screens, found by the unit's screen title, or
   const be2 = demoBackend({ latency: 0, noScreen: true }), c2 = new Connection(be2, fast);
   c2.start(); await until(() => c2.ready); assert.equal(await readScreen(c2), null); c2.stop();
 });
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
+});
 console.log(`app: ${n} tests passed (total)`);
 await test("1.0: the automatic backup keeps the USER banks 52.. (FM-1 52-57, SMK-37 52-61), 6/7 only empty, and restores them", async () => {
   for (const [board, last] of [[0, 57], [1, 61]]) {
@@ -505,5 +604,19 @@ await test("1.0: the automatic backup keeps the USER banks 52.. (FM-1 52-57, SMK
     assert.equal(out.failed.length, 0); assert.ok(out.written.includes(52));
     c.stop();
   }
+});
+await test("2.0: a v5 song's places are named: USER from the backup's banks, factory by NAMES (once per engine, only quiet)", async () => {
+  const nm = new Names(), asked = [];
+  const sg = { used: true, v5: { pl: [{ on: true, user: 0, e: 2, p: 1 }, { on: true, user: 3, e: 0, p: 0 }, { on: false }, { on: true, user: 0, e: 5, p: 0 }, { on: true, user: 0, e: 1, p: 4 }] } };
+  const info = { engines: ["ANALOG", "FM6", "PHASE", "OLD", "X", "-"] };
+  const z = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+  const rq = async ([cmd, a]) => { asked.push(a[0]); assert.equal(cmd, 10); if (a[0] === 1) throw new Error("no answer"); return Uint8Array.from([a[0], 2, ...z("SOFT PAD"), ...z("GLASS PAD")]); };
+  nm.users = [null, null, { name: "MY BASS     " }];
+  assert.equal(await nm.fetch(rq, info, [sg]), true);
+  assert.deepEqual(asked.sort(), [1, 2], "engines 1 and 2 only (5 is retired, place 1 is USER)");
+  assert.equal(nm.place(sg, 0), "GLASS PAD"); assert.equal(nm.place(sg, 1), "MY BASS"); assert.equal(nm.place(sg, 2), "");
+  assert.equal(nm.place(sg, 3), "", "a retired engine: only the number"); assert.equal(nm.place(sg, 4), "FM6 #5", "no NAMES answer: engine and number");
+  await nm.fetch(rq, info, [sg]); assert.equal(asked.length, 2, "asked once");
+  nm.forget(); assert.equal(await nm.fetch(rq, info, [sg], async () => false), false, "not while it plays");
 });
 console.log(`app: ${n} tests passed (total)`);
