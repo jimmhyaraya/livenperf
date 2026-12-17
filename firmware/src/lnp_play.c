@@ -182,6 +182,7 @@ UI_SMALL static void lnp_drums_mute_toggle(void) { lnp_drums_mute(!lnp_drums_mut
 UI_SMALL static void lnp_tempo_step(int32_t d)
 {
     song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + d, GP[G_BPM].min, GP[G_BPM].max);
+    lnp_bpm_mom = song.g[G_BPM];                        /* (E28: momentary, as a tempo tapped) */
     ui.bpm_t = 40;
     ui.force = 1;
 }

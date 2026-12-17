@@ -987,6 +987,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     if (lnp_set_dirty && !lnp_show)
         lnp_set_save();                                  /* (the scenes edited of the song before: kept) */
     song.g[G_BPM] = (int16_t)clamp(s->bpm, GP[G_BPM].min, GP[G_BPM].max);
+    lnp_bpm_mom = -1;                                    /* (E28: the song's own tempo) */
     song.g[G_SWING] = (int16_t)clamp(s->swing, GP[G_SWING].min, GP[G_SWING].max);
     song.g[G_FILT] = 0, song.g[G_DUST] = 0, fx_space = 0;   /* (the STAGE knobs: each song starts clean) */
     lnp_scn_read(k, lnp_scn);

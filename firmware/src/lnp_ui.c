@@ -746,6 +746,7 @@ UI_SMALL static void lnp_tap(uint32_t now)
         return;
     a16 = ((int32_t)sy * 16 - b16 * (int32_t)sx) / (int32_t)n;   /* (the line at the series' first tap) */
     song.g[G_BPM] = (int16_t)clamp((int32_t)((240000u * u + (uint32_t)b16 / 2u) / (uint32_t)b16), 40, 240);
+    lnp_bpm_mom = song.g[G_BPM];                        /* (2.0, E28: momentary until SAVE) */
     ui.bpm_t = 40;
     d = (int32_t)(now - t0) * 16 - a16;
     p = (j + 1u - n) * 1024u + (uint32_t)(d > 0 ? d : 0) * 1024u / (uint32_t)b16;   /* (figures since the 1, x 1024) */

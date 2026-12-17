@@ -376,6 +376,12 @@ if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -f
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_arm_test" tests/lnp_arm_test.c -lm; then
     run "LIVEnPERF 2.0: questions armed (SAVE AGAIN) cancelled by any other control; drums' HOME and level wheel" "$OUT/lnp_arm_test"
 fi
+# LIVEnPERF 2.0 (QA QW-V20-E28, the coordinator): ALGORITHM's or TAP's tempo momentary until SAVE (no red mark, no NOT
+# SAVED); SONG > BPM an edit. ASan + UBSan
+if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
+    -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_tempo_test" tests/lnp_tempo_test.c -lm; then
+    run "LIVEnPERF 2.0: a tempo moved by ALGORITHM or tapped is momentary until SAVE (no NOT SAVED); SONG > BPM is an edit" "$OUT/lnp_tempo_test"
+fi
 # LIVEnPERF 2.0: lnp-host (targets/linux) sends the controller's SysEx only to its HELLO's port, the editor's only to
 # its request's (lnp_route.h)
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra -Werror -o "$OUT/lnp_route_test" \
