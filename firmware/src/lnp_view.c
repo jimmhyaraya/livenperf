@@ -172,3 +172,32 @@ UI_SMALL static void lnp_view_head(lnp_vhead_t *h)
     str_cpy(h->msg, ui.msg_t ? ui.msg : "", sizeof h->msg);
     h->msg_kind = !ui.msg_t ? 0u : ui.arm && ui.arm_t ? 2u : 1u;
 }
+
+/* (2.0 "sounds") the song's sound list and its drums, read now (contract §4) */
+UI_SMALL static void lnp_view_sounds(lnp_vsounds_t *v)
+{
+    uint32_t i, n = lnp_nsounds(), p, t;
+    memset(v, 0, sizeof *v);
+    v->sel = 0xFFu;
+    n = n < 16u ? n : 16u;
+    for (i = 0; i < n; i++) {
+        lnp_vsnd_t *d = &v->s[v->n];
+        if ((p = lnp_place_of(i)) >= 16u || !(d->kind = (uint8_t)lnp_place_info(p, d->nm, d->eng)))
+            continue;
+        d->place = (uint8_t)p;
+        d->ring = (uint8_t)(lnp_place_ringing(p) != 0);
+        d->layer = (uint8_t)((t = lnp_place_layer(p)) < 16u ? t : 0xFFu);
+        d->trk = (uint8_t)((t = lnp_place_trk(p)) < NTRK ? t : 0xFFu);
+        if (p == lnp_place)
+            v->sel = v->n;
+        v->n++;
+    }
+    if (v->sel != 0xFFu && v->n > 4u)
+        v->first = (uint8_t)clamp((int32_t)v->sel - 1, 0, (int32_t)v->n - 4);
+    lnp_drum_what(v->groove);
+    v->groove[sizeof v->groove - 1] = 0;
+    v->kit = (uint8_t)clamp(TDRUM->p[P_E0], 0, DRUM_KITS - 1);
+    str_cpy(v->kitnm, DRUM_KIT_NAMES[drum_kit()], sizeof v->kitnm);
+    v->muted = (uint8_t)(lnp_drums_muted() != 0);
+    v->level = (uint8_t)clamp(TDRUM->p[P_LEVEL], 0, 127);
+}

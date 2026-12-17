@@ -79,6 +79,24 @@ static int lnp_view_cols_now(void);
 static int lnp_view_foot_now(void);
 static int lnp_view_rows_now(void);
 static void lnp_view_head(lnp_vhead_t *h);
+/* (2.0 "sounds", contract v20-sonidos/contrato-2.0-sonidos.txt §4) the song's sound list and its drums, read now
+ * (not a draw capture: any time, MAIN side). first: the list's first visible row of 4, the chosen one kept on the
+ * second row (clamp(sel - 1, 0, n - 4)); 0 with no choice. */
+#define LNP_VIEW_SOUNDS 1
+typedef struct {
+    uint8_t place, kind;                                /* place 0..15; kind 1 factory, 2 USER (the list holds no empty) */
+    uint8_t ring, layer, trk;                           /* ring: still sounds while another is chosen ("▶"); layer: the
+                                                         * LAYER partner's place, 0xFF; trk: its player 0..2, 0xFF */
+    char nm[16], eng[10];
+} lnp_vsnd_t;
+typedef struct {
+    uint8_t n, sel, first;                              /* sel: list position of the chosen one, 0xFF none */
+    lnp_vsnd_t s[16];
+    char groove[8];                                     /* the groove's name, "KEYS" or "OFF" (lnp_drum_what) */
+    uint8_t kit, muted, level;                          /* kit: GROOVE KIT's number; level: the drum track's LEVEL */
+    char kitnm[10];
+} lnp_vsounds_t;
+static void lnp_view_sounds(lnp_vsounds_t *v);
 #define LNP_VIEW_COL(c, lb, val, un, vc, r) lnp_view_col((c), (lb), (val), (un), (vc), (r))
 #define LNP_VIEW_FOOT(ti, snd, eng) lnp_view_foot((ti), (snd), (eng))
 #define LNP_VIEW_ROW(tag, nm, sel, c, cur, cue) lnp_view_row((tag), (nm), (sel), (c), (cur), (cue))
