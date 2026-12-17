@@ -108,7 +108,8 @@ static void vn_rows(void)
         c2 = on ? 0x000000 : VS_DIM;
         vg_text(tag, 12, y + 4, VG_BOLD, c2, VG_LEFT);
         vg_text(nm, 40, y + 4, VG_MED, cl, VG_LEFT);
-        vg_text(vn_eng(n, eb), 176, y + 4, VG_SMALL, c2, VG_LEFT);
+        if (kd != LNP_SND_EMPTY)                   /* (QA VB-39: no empty text on an empty place) */
+            vg_text(vn_eng(n, eb), 176, y + 4, VG_SMALL, c2, VG_LEFT);
         if (kd != LNP_SND_EMPTY && LNP_ENTRY(n))
             vg_text("ON 1", 250, y + 4, VG_SMALL, c2, VG_LEFT);   /* (ENTRY BAR: its arp waits for the 1) */
         if (kd != LNP_SND_EMPTY) {                 /* its level: the track's, or the one kept with it */
@@ -243,12 +244,17 @@ static void vo_draw(void)
         lnp_up_name(nm);
     else
         lnp_snd_label(nm, lnp_cur, src - 1u);
-    vs_brw_head2(-1);
-    vg_rect(60, 0, 340, 37, 0x000000);             /* the title over the header's middle */
+    vs_pick(6, 4, 4, 2);                           /* (QA VB-38) its own header: the pick, the title, the tempo */
+    vg_rect(0, 37, 480, 1, VS_SEP);
     str_cpy(hd, "PUT ", sizeof hd);
     str_cpy(hd + 4, nm, 14);
     str_cpy(hd + str_len(hd), " IN SONG", sizeof hd - str_len(hd));
-    vg_text(hd, 230, 10, VG_BOLD, VS_HI, VG_CENTER);
+    vg_text(hd, 40, 10, VG_BOLD, VS_HI, VG_LEFT);
+    fmt_int(b, (int32_t)bpm_div());
+    {
+        uint32_t w = (uint32_t)vg_text(b, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
+        vg_text("BPM", 474 - (int)w - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
+    }
     for (r = 0; r < LNP_PON_NPL && r < 16u; r++) {
         int x = (int)(r % 4u) * VO_GW, y = VO_GY + (int)(r / 4u) * VO_GH, on = r == lnp_pon_row;
         int taken = lnp_pon_taken(r), same = !taken && lnp_snd_kind(lnp_song(lnp_cur), r) != LNP_SND_EMPTY;
