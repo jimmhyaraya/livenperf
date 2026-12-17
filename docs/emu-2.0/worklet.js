@@ -113,6 +113,13 @@ if (typeof registerProcessor === "function") {
       new Uint8Array(ex.memory.buffer, ex.web_sysex_buf(), n).set(m.bytes.slice(0, n));
       const len = ex.web_sysex(n);
       const out = len ? Array.from(new Uint8Array(ex.memory.buffer, ex.web_sysex_out(), len)) : [];
+      // (QA Web, "Sent: 6" then nothing after a reopen) a BK_PUT commit writes the flash before it answers, as the unit
+      // does: the page keeps those sectors before the editor hears the answer (one port: they arrive in this order)
+      const writes = ex.web_flash_writes_count();
+      if (writes !== this.sentWrites) {
+        this.sentWrites = writes;
+        this.port.postMessage({ type: "frame", sectors: storeSectors(new Uint8Array(ex.memory.buffer, ex.web_nor(), ex.web_nor_size())) });
+      }
       this.port.postMessage({ type: "sysex-reply", id: m.id, bytes: out });
     }
 

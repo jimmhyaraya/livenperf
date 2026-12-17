@@ -35,10 +35,29 @@ jobs:
       - name: Build for the simulator, unsigned
         if: ${{ !inputs.testflight }}
         run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -derivedDataPath build/dd \
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { tail -80 build.log; exit 1; }
           grep -E "warning:.*LnpMidi" build.log || true
           tail -3 build.log
+      # the app on an iPhone simulator: installs, opens, is still running 20 s later (no crash at start), and its screen
+      # is kept as an artifact for QA. (CoreMIDI has no FM-1 here: the USB path is tested in JS with a fake module.)
+      - name: Launch on the iPhone simulator (smoke test)
+        if: ${{ !inputs.testflight }}
+        run: |
+          APP=$(find build/dd/Build/Products -name 'App.app' -maxdepth 3 | head -1); test -n "$APP"
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" "$APP"
+          xcrun simctl launch "$DEV" cl.aramar.livenperf.companion
+          sleep 20
+          xcrun simctl spawn "$DEV" launchctl list | grep -q 'cl.aramar.livenperf.companion' || { echo "::error::the app is not running 20 s after launch"; exit 1; }
+          mkdir -p shots; xcrun simctl io "$DEV" screenshot shots/ios-start.png
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
+        if: ${{ !inputs.testflight && always() }}
+        with:
+          name: ios-simulator-screens
+          path: web/app/native/shots
+          if-no-files-found: ignore
       - name: Archive, sign and upload to TestFlight
         if: ${{ inputs.testflight }}
         env:

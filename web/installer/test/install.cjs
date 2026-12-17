@@ -19,7 +19,7 @@ function site(manifest, examples, fm6) {
   fs.writeFileSync(path.join(dir, "index.html"), fs.readFileSync(path.join(HERE, "index.html"), "utf8").replace(/@BUILD@/g, "t"));
   for (const f of ["installer.js", "pkg.js"]) fs.copyFileSync(path.join(HERE, "js", f), path.join(dir, "js", f));
   fs.copyFileSync(path.join(HERE, "..", "fm1ota.js"), path.join(dir, "js", "fm1ota.js"));
-  for (const f of ["examples.js", "proto.js", "mock.js", "format.js", "fm6.js", "soundfile.js", "glo.js"]) fs.copyFileSync(path.join(HERE, "..", "editor", "js", f), path.join(dir, "js", f));
+  for (const f of ["examples.js", "proto.js", "mock.js", "format.js", "fm6.js", "soundfile.js", "glo.js", "gr-labels.js"]) fs.copyFileSync(path.join(HERE, "..", "editor", "js", f), path.join(dir, "js", f));
   if (examples) {
     const ex = path.join(dir, "samples", "examples"); fs.mkdirSync(ex, { recursive: true });
     fs.writeFileSync(path.join(ex, "index.json"), JSON.stringify(examples.index));

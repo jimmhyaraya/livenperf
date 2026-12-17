@@ -10,7 +10,7 @@ import { LNP } from "#core/format.js";
 const OFF = 0x80;
 const RC = { FILTER: 21, SPACE: 22, DUST: 23 };                       // lnp_rmt.c LNP_RCN order
 const RC_DEF = { 21: 3, 22: 9, 23: 14 };
-const PA = { LATCH: 8, MUTE: 9, PUNCH: 10, END: 11, DROP: 12 };       // format.js PED_ACTION order (lnp_song.c)
+const PA = { SNDM: 6, SNDP: 7, LATCH: 8, MUTE: 9, PUNCH: 10, END: 11, DROP: 12, STOP: 13 };   // format.js PED_ACTION order (lnp_song.c); 2.0: MUTE = the drums, STOP = STOP ▶
 
 // the channels as lnp_rmt_get / lnp_rmt_sync make them (1..16; 0 none)
 export function mapFrom(setobj) {
@@ -28,6 +28,7 @@ export function mapFrom(setobj) {
   return {
     filter: ctl(RC.FILTER), space: ctl(RC.SPACE), dust: ctl(RC.DUST),
     punch: ped(PA.PUNCH), drop: ped(PA.DROP), latch: ped(PA.LATCH), mute: ped(PA.MUTE), end: ped(PA.END),
+    sndm: ped(PA.SNDM), sndp: ped(PA.SNDP), stop: ped(PA.STOP),                     // (stop: null before 2.0)
     ctrl, pedal, factory: !ok,
   };
 }
