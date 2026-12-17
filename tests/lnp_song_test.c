@@ -810,7 +810,8 @@ int main(void)
         CHECK(!ui.home && cur_page()->graph == GR_LGRV, "GRID, SEQ again: GROOVES");
         press(B_SEQ);
         press(B_HOME);
-        CHECK(!ui.home && cur_page()->graph == GR_LGRV, "GRID, HOME: up to GROOVES");
+        CHECK(!lnp_stage && cur_page()->graph == GR_LSCN, "GRID, HOME: up to PARTS, as from GROOVE (2.0: siblings)");
+        press(B_SEQ);
         press(B_HOME);
         CHECK(!lnp_stage && cur_page()->graph == GR_LSCN, "GROOVES, HOME: up to PARTS, wherever SEQ came from");
         go_home();
@@ -1270,7 +1271,7 @@ int main(void)
             if (n < LNP_SND && o >= 3u) {
                 lnp_snd_sel = (uint8_t)n;
                 press(B_SAVE);
-                CHECK(strcmp(ui.msg, "SELECT T1, T2 OR T3") == 0, "a synth sound, the drums selected: said (%s)", ui.msg);
+                CHECK(!strstr(ui.msg, "T1"), "a synth sound, the drums selected: no T1-T3 said (%s)", ui.msg);
             }
             if (lnp_nsounds() >= 2u) {                   /* (2.0, UX) MIX: a row per sound + DRUMS; KNOB 1 the row */
                 int16_t dl;
@@ -1464,11 +1465,12 @@ int main(void)
             CHECK(cur_page()->graph == GR_LSCN, "wheel: GROOVES, up: PARTS");
             open_page(GR_LGRV);
             wheel(1);
-            CHECK(on_drum_page() && !drum_page, "wheel: GROOVES, down: its GRID (UX Expert)");
+            CHECK(cur_page()->graph == GR_LGRV && !on_drum_page(), "wheel: GROOVE, down: nothing (2.0: GRID its sibling)");
+            lnp_drums_open(1);
             wheel(1);
             CHECK(on_drum_page() && !drum_page, "wheel: the GRID, down: nothing");
             wheel(-1);
-            CHECK(cur_page()->graph == GR_LGRV, "wheel: the GRID, up: GROOVES (graph %u)", (unsigned)cur_page()->graph);
+            CHECK(cur_page()->graph == GR_LSCN, "wheel: the GRID, up: as GROOVE, PARTS (graph %u)", (unsigned)cur_page()->graph);
             open_family(FAM_GLO);
             k = ui.page;
             wheel(1);
@@ -1540,11 +1542,26 @@ int main(void)
             encs[panel.enc[EN_SELECT]] -= 1;
             frames(2);
         }
-        CHECK(drum_page == 1u, "SELECT back: KIT, not the GRID (a level of its own, GRID 1/1: QA C11-1)");
-        drum_page = 0;
-        encs[panel.enc[EN_SELECT]] += 3;
-        frames(2);
-        CHECK(drum_page == 0u, "GRID: SELECT stays there (QA C11-1)");
+        CHECK(!on_drum_page() && cur_page()->graph == GR_LGRV, "SELECT back from KIT: GRID, then GROOVE (2.0: siblings)");
+        {
+            char ti[12];
+            uint32_t kk, nn;
+            lnp_foot_title(cur_page(), ti, &kk, &nn);
+            CHECK(!strcmp(ti, "GROOVE") && kk == 1u && nn == 4u, "GROOVE 1/4 (%s %u/%u)", ti, kk, nn);
+            encs[panel.enc[EN_SELECT]] += 1;
+            frames(2);
+            lnp_foot_title(cur_page(), ti, &kk, &nn);
+            CHECK(on_drum_page() && !drum_page && !strcmp(ti, "GRID") && kk == 2u, "GROOVE, SELECT: GRID 2/4 (%s %u)", ti, kk);
+            encs[panel.enc[EN_SELECT]] += 1;
+            frames(2);
+            encs[panel.enc[EN_SELECT]] += 1;
+            frames(2);
+            lnp_foot_title(cur_page(), ti, &kk, &nn);
+            CHECK(on_drum_page() && drum_page == 2u && !strcmp(ti, "DRUM") && kk == 4u, "then KIT, DRUM 4/4 (%s %u)", ti, kk);
+            encs[panel.enc[EN_SELECT]] += 1;
+            frames(2);
+            CHECK(drum_page == 2u, "DRUM, SELECT on: nothing after it");
+        }
         drum_page = 1;
         go_home();                                       /* (review R2-1) EDIT on DR from STAGE in rehearsal: KIT */
         lnp_stage = 1;

@@ -127,6 +127,7 @@ static uint32_t lnp_nsounds(void) { return 0; }            /* (2.0: lnp_play.c; 
 static void lnp_sound_step(int32_t d) { (void)d; }
 static void lnp_tempo_step(int32_t d) { (void)d; }
 static int lnp_on_tracks_draw(void) { return 0; }
+static void lnp_drums_open(uint32_t page) { (void)page; }
 static int lnp_mix_knob(uint32_t slot, int32_t steps) { (void)slot; (void)steps; return 0; }
 static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used, uint32_t *pressed) { (void)l; (void)d; (void)dt; (void)used; (void)pressed; }
 static void lnp_lib_col(void) {}                        /* (0.7: SEND TO's TO, its box) */

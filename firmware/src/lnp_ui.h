@@ -221,6 +221,7 @@ static void lnp_drums_mute(int on);
 static void lnp_drums_mute_toggle(void);
 static void lnp_tempo_step(int32_t d);
 static void lnp_drums_open(uint32_t page);
+static int lnp_drum_sib(int32_t s);                 /* (2.0) SELECT on the drums' four pages (lnp_ui.c) */
 static uint32_t lnp_place_info(uint32_t place, char *nm, char *eng);
 static void lnp_drum_what(char *b);
 static void lnp_play_sync(void);
