@@ -300,6 +300,19 @@ static void v_touch(const vibe_event *e);
 static int vn_on(void), vr_on(void);              /* (v_sounds.c, v_drum.c) */
 static uint8_t v_rs_g, v_rs_dn;                    /* (QA D-1) the page STAGE opened (its graph), RETURN held */
 static uint32_t v_rs_t;
+static uint8_t v_prt;                              /* (QA VB-20/35) RETURN pressed in SHOW's PICK: PICK closed at once, the
+                                                    * core never sees it (its tap would open the SETLIST); 3 s = the mode */
+static uint32_t v_prt_t;
+static uint32_t v_home_held(void)                  /* the 3 s bar: the core's HOME, or that RETURN */
+{
+    uint32_t r = lnp_home_held(), t;
+    if (v_prt == 1u) {
+        t = (fm1_ms - v_prt_t) / 3u;
+        if (t > r)
+            r = t > 1000u ? 1000u : t;
+    }
+    return r;
+}
 static uint8_t v_saved[sizeof nor];               /* the image as last written to the store (the draw flow's) */
 static void v_save_now(void)                       /* (only the control flow writes nor: read out of the lock is safe) */
 {
@@ -406,7 +419,7 @@ static const char *const V_QUICK[] = {
     "A", "levels: STAGE, SETLIST, SONG, SOUNDS", "B", "pages of this level",
     "DATA", "track (held: store the song)", "K1-K6", "SEL ENV LFO ARP FX SEQ: the sound's pages",
     "PLAY", "the song plays", "F1-F6 / TOUCH", "the row on screen, rows and tabs",
-    "HOME", "every control, any time", "", "ANY CONTROL: START"};
+    "HOME", "every control, any time", "", "ANY BUTTON OR KNOB: START"};
 static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
 static int vu_event(const vibe_event *e);          /* (Port A, v_user.c) */
 static void v_event(const vibe_event *e)
@@ -739,6 +752,8 @@ static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts t
 }
 static void v_held_rel(void)                      /* back in rehearsal: PUNCH / DROP let go */
 {
+    if (v_prt == 1u && fm1_ms - v_prt_t >= 3000u)     /* (QA VB-35) RETURN held 3 s from PICK: back to REH */
+        v_prt = 2, lnp_home_mode();
     if (v_rs_dn == 1u && fm1_ms - v_rs_t >= 3000u) {   /* (QA VB-33) RETURN held 3 s there: the other mode at 3 s */
         v_rs_dn = 2, v_rs_g = 0;
         lnp_home_mode();

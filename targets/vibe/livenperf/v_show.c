@@ -48,7 +48,7 @@ static void vw_tag(int x, int y, uint32_t t, int dim)   /* a track's badge: T1 T
 }
 static void vw_ring(void)                          /* (QA STAGE-11) RETURN held: the 3 s to the other mode, as STAGE */
 {
-    uint32_t ring = lnp_home_held();
+    uint32_t ring = v_home_held();
     if (ring)
         vg_rect(0, 278, (int)(ring * 480u / 1000u), 3, lnp_show ? VS_AM : VS_RE);
 }

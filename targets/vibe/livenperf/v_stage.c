@@ -466,7 +466,7 @@ static int vs_msg_ok(void)                         /* (UX Expert c) no FM-1 hint
 static void vs_draw(void)
 {
     char nm[24];
-    uint32_t ring = lnp_home_held();
+    uint32_t ring = v_home_held();
     vs_header();
     vs_band();
     if (lnp_cur != LNP_NONE)
