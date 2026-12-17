@@ -39,3 +39,10 @@ ARCHIVOS
                  pareja LAYER del elegido), ASIG-4 (SOUNDS duplica un sonido), ASIG-5 (SEQ+tecla salta las
                  reglas de jugador); SMK-X1 (de otra área).
   run_asig.sh    compila y corre todo.
+
+phys_qf59_test.c (17-dic-2026, QA QF-59; run_asig.sh lo construye con ASan + UBSan y lo corre como paso "phys_qf59"):
+  PHYS STRING con 3 notas sostenidas en el último jugador (trk[2], el final del arreglo eng_arena) -> MODEL a SYMP ->
+  otro sonido cargado mientras suenan (otro PHYS STRING, PHYS MODAL, TINE) o MODEL de vuelta a STRING. Antes de e6db836
+  (ce4a24c) engines.c:107 phys_render_draws (desde fx.c:990 units_split) leía la ranura 3 de 2 grandes: ASan
+  global-buffer-overflow "0 bytes after eng_arena" (UBSan: "insufficient space"); en los jugadores 0 y 1 leía en
+  silencio la arena del siguiente. En 6bcb7b6: 4 de 4 limpias.

@@ -43,6 +43,23 @@ run_nav_stage.sh  (QA navegación, 2026-12-17) the FM-1 on the host (the real fi
               C_FOOTNUM/C_FOOTAMB/C_FOOTDR/C_FOOTT  (FM-1) a sound's page (EDIT): the footer's badge the place's
                                 number (1..16), amber (lnp_ui.c lnp_foot_badge, px at (3, Y_FOOT + 19)); the drums' pages
                                 GRID / KIT / DRUM: "DR"; no T1-T3 text on those screens
+              (e6db836, FM-1, the user's way: buttons and knobs only)
+              QF51              MIX by SELECT: SAVE x2, SELECT +1 to "MIX n/n" (TRACKS), on the song's level; +1 there
+                                stays, -1 back to the LAYER page, +1 MIX again; K1 the row = the sound chosen (its
+                                player the keys'), K2 its level; HOME a level up. QE6-01: the pick drawn there
+              QF53              LAYER made on the panel: SONG's LAYER page (parts hidden), K2 +1: the pair mutual,
+                                "+ LAYER" drawn on the page and on STAGE's partner row; a key: both places sound on 2
+                                players, neither marked ringing (QF-41); key up: no gate left; STOP > (lnp_ring_stop):
+                                nothing ringing, both kept on their players; SAVE held + song reloaded: kept
+              QF54              the tempo drawn (a text holding the BPM as a word) at 92, 106, 140 BPM, STAGE and SHOW
+                                (ALGORITHM a detent at a time; entering SHOW with the tempo changed: EDIT discards)
+              QF56              SOUNDS, K1 +1 x3: the footer's badge (the last black number drawn) = the place heard
+              QF57/QF55         GLO > PEDAL MAP (a pedal channel set): "DR MUTE" and "ALL MUTE" drawn, no bare
+                                "MUTE" / "DRUMS" action (decided, 17-dic; not in the firmware yet: known QF-57);
+                                GLO > PLAYER CH, K1..K4 -1 / +1: no "TRACK" in its message or texts
+              QF60              GROOVE, GRID, KIT, DRUM (SEQ, SELECT +1..3): each drawn, the pick's level the same, SELECT
+                                +1 on DRUM stays, -1 x4 back on GROOVE; HOME from each: the same screen
+            QA_CASES=substring runs only the cases whose name holds it (e.g. QA_CASES=QF).
             Without it each prints "PENDIENTE CONTRATO: ..." and passes. The contract's names are only in
             nav_stage_test.c's "contract adapter" block.
   QUICK=1 (~2 min: hidden depth 3, shown depth 2, the stage checks) for CI; default DEPTH=10 PDEPTH=8 NODES=1200 (~26 min:

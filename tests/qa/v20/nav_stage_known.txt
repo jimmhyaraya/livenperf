@@ -1,29 +1,18 @@
-# tests/qa/v20/nav_stage_known.txt: what nav_stage_test finds on Core's 2.0 (QA navegacion, 2026-12-17, 44b6ac3 then 51d61cb, contract
-# v2), FM-1 and SMK-37 (one list: the same signatures). One per line: ID<TAB>CHECK<TAB>signature (violations.txt's).
-# Only failures checked by hand against the firmware's code; a line goes when Core fixes it (it then becomes required).
-#   V20-T123     a text naming T1 / T2 / T3 / TRACK n on a screen (2.0: none may). 51d61cb, full walk DEPTH=10 PDEPTH=8
-#                NODES=1200, 8 left (the footer's badge is gone: 0ab5938 names the place / DR): SOUNDS' rows tag the
-#                player holding a place "T1".."T3" (lnp_pages.c:806) and its ON column (lnp_pages.c:1147), SOUNDS' "SAVE
-#                AGAIN: INIT T1", ARP PAT's tag (lnp_pages.c:422), GLO > PLAYER CH (was TRACK CH MULTI) "CH n = TRACK n"
-#                (ui.c:186). The other 1.4.x / 44b6ac3 lines, not seen any more, were taken out.
-#   V20-MIX-1    (51d61cb) MIX (TRACKS) cannot be reached on the FM-1: it says "MIX 5/5" (lnp_ui.c:50 lnp_mix_pos, the
-#                song level's last page; core1-mix1.png), but the song's pages count 4 (SONG, NAME, PART DRUMS, PART
-#                LINK 4/4) and SELECT +1 on PART LINK stays: lnp_ui.c:155 lnp_page_walk adds MIX to the walk only when
-#                already on it (all = n + (trk ? 1 : 0), 1.x's "MIX is gone"). From MIX, SELECT -1 goes to PART LINK: a
-#                one-way door. Steps: STAGE > SAVE (SETLIST) > SAVE (SONG 1/4) > SELECT +1 x3 (PART LINK 4/4) > SELECT
-#                +1: still PART LINK. The full walk (1200 screens) never reaches "TRACKS". tests/lnp_song_test.c:865
-#                still requires "no MIX" from SONG (1.x). nav_stage's MIX checks then open TRACKS directly.
-#   (V20-NAV-1 / V20-NAV-2 of 44b6ac3, gone at 51d61cb: the list, SOUND n/N and the drums' strip are drawn; the last
-#    "failures" were this test's: lnp_view_sounds' names fitted to 8 letters ("PDSTRING") against STAGE's 12 ("PD
-#    STRING"), and the strip wanted DRUMS where the muted box reads MUTED, as designed. Required now.)
+# tests/qa/v20/nav_stage_known.txt: what nav_stage_test finds on Core's 2.0 (QA navegacion, 2026-12-17: 44b6ac3, 51d61cb,
+# then 6bcb7b6 = e6db836 + its emulator; contract v2), FM-1 and SMK-37 (one list: the same signatures). One per line:
+# ID<TAB>CHECK<TAB>signature (violations.txt's). Only failures checked by hand against the firmware's code; a line goes
+# when Core fixes it (it then becomes required).
+# Taken out on 6bcb7b6 (full run DEPTH=10 PDEPTH=8 NODES=1200: 1200 + 985 screens, 0 T1-T3 texts; C_MIXGO clean):
+#   V20-T123 (SOUNDS T1-T3 rows / ON column / "SAVE AGAIN: INIT T1", ARP PAT's tag, GLO > PLAYER CH "CH n = TRACK n":
+#            none drawn any more) and V20-MIX-1 (MIX reached by SELECT: QA QF-51, e6db836 lnp_ui.c:155).
 #   B_LATCH_REH  show_test.c's known B_LATCH_REH: LATCH on in rehearsal, not shown on STAGE.
+#   QF-57    decided 17-dic (coordinator): GLO > PEDAL MAP names the drums' mute "DR MUTE" and the master's "ALL MUTE".
+#            6bcb7b6 still draws "DRUMS" and "MUTE" (lnp_song.c:220-221 LNP_PAN; lnp_pages.c:800 the list, :1344 ACT).
+#   QE6-01   (new, 6bcb7b6) MIX has no pick at the top left: its header is te_header's (lnp_ui.c:620-625
+#            lnp_on_tracks_head, from lnp_play.c:336 lnp_on_tracks_draw), not ui_draw.c:56 lnp_head_pick; every other
+#            page of the song's level draws it (Jim's fixed regression "the pick, top left, on every screen").
 B_LATCH_REH	STGLATCHTX	STAGE
-V20-MIX-1	C_MIXGO	MIX reach
-V20-T123	T123	ARP PAT|T1
-V20-T123	T123	ARP PAT|T2
-V20-T123	T123	SOUNDS|SAVE AGAIN: INIT T1
-V20-T123	T123	SOUNDS|T1
-V20-T123	T123	SOUNDS|T2
-V20-T123	T123	SOUNDS|T3
-V20-T123	T123	PLAYER CH|CH 2 = TRACK 2
-V20-T123	T123	PLAYER CH|CH 3 = TRACK 3
+QF-57	QF57	PEDAL list DR MUTE
+QF-57	QF57	PEDAL list ALL MUTE
+QF-57	QF57	PEDAL list old
+QE6-01	QE6-01	MIX pick

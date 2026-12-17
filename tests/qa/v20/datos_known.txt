@@ -1,10 +1,8 @@
 # QA 2.0 DATOS: fallas conocidas (run_datos.sh no falla por ellas). Un ID por línea, al inicio; el resto es comentario.
 # Medidas el 17-dic-2026 sobre claude/v20-sounds 44b6ac3 (2.0) y sobre v1.4.4 (base). Ver README-datos.txt.
 # -- 2.0 (firmware de esta rama)
-V5_SAVE_NODRUMS_DEFAULT     MEDIA canción v4 sin batería + SAVE en 2.0: guarda el kit/nivel/pan/sends de la canción tocada antes, no "kit 1 de fábrica y valores por defecto" (contrato 6 HOW; lnp_song5.h lnp_c4_w deja snd[LNP_PL_DRUM] vacío, lnp_parts.c lnp_load_now:956 no toca TDRUM y lnp_capture:692 lo captura)
-V5_DR_NONE_LEFTOVER         LEVE canción con batería encendida sin groove tras otra sin groove con pasos dibujados: suenan esos pasos (lnp_parts.c lnp_scene_apply:1089-1090, "none asked, none written"); viene de 1.4.x
-CK_FLASH_ENGINE_GONE_PLAYS  LEVE registro v5 en flash con motor de fábrica >= NENGINES: el lugar desaparece de la lista (no suena INIT como dice el contrato 6); lnp_parts.c lnp_snd_kind:854 / lnp_sound_put:723
-CK_FLASH_BAD_SAVED_RESTORES LEVE registro v5 en flash con referencia USER > UP_SLOTS_ANY: SAVE la vuelve a escribir tal cual (lnp_song5.h lnp_c5_w:129 / lnp_w_c5:174) y el respaldo de ese banco es rechazado por BK_PUT (lnp_bk.c lnp_bk_ok5:66): 14 canciones sin poder restaurarse
+# (ninguna) 17-dic-2026 sobre 6bcb7b6: V5_SAVE_NODRUMS_DEFAULT (QF-45), V5_DR_NONE_LEFTOVER (QF-46),
+#   CK_FLASH_ENGINE_GONE_PLAYS (QF-47) y CK_FLASH_BAD_SAVED_RESTORES (QF-48) ya dan OK (d957585, 74784b0): quitadas, obligatorias.
 # -- solo la base 1.4.4 (today_144: así era 1.4.x; en 2.0 con canciones v5 ya no ocurre)
 DR_HISTORY_STAGE        1.4.4: canción SIN batería: el carril DR queda con kit, nivel, pan, REV, DLY de la canción anterior
 DR_HISTORY_STAGE_PLAY   1.4.4: (lo mismo con CUE al STOP)

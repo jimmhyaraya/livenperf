@@ -880,16 +880,75 @@ static void case_v20_select(void)
           lnp_tsnd[0], lnp_tsnd[1], lnp_tsnd[2]);
     if (lnp_latch) lnp_latch_tgl();
     lnp_ring_stop(); v20_quiet(); release_all();
-    /* LATCH on, then another sound chosen: its keys latch (the screen and the pad say LATCH ON) [CRITERIO, contract silent] */
+    /* LATCH on, then another sound chosen. QF-43 decided (coordinator / UX, 17-dic-2026): LATCH stays on the player it
+     * was turned on with: the other sound's key let go stops, LATCH still on (its LED); back on the first sound its key
+     * latches. (Inverted: until then this case wanted the other sound latched, SMK20-LA-6 "CRITERIO".) */
     v20_song(0);
     CASE("v20 LA LATCH, another sound");
-    lnp_latch_tgl();
-    knob(QA_V20_K_SELECT, 1); frames(3);
-    v20_keys(12); frames(10);
-    CHECK("SMK20-LA-6", v20_place_sounds(v20_chosen()), "LATCH on (LED lit), then place %u chosen: its key let go stops (LATCH "
-          "stays on the player of place %u)", v20_chosen() + 1u, v20_pl(0) + 1u);
+    {
+        uint32_t p0 = v20_chosen();
+        lnp_latch_tgl();
+        knob(QA_V20_K_SELECT, 1); frames(3);
+        v20_keys(12); frames(10);
+        CHECK("SMK20-LA-6", !v20_place_sounds(v20_chosen()) && lnp_latch, "QF-43: LATCH on with place %u, then place %u "
+              "chosen: its key let go %s (want: stops), LATCH %s (want: on, on the first player)", p0 + 1u,
+              v20_chosen() + 1u, v20_place_sounds(v20_chosen()) ? "still sounds" : "stops", lnp_latch ? "on" : "OFF");
+        knob(QA_V20_K_SELECT, -1); frames(3);
+        v20_keys(12); frames(10);
+        CHECK("SMK20-LA-6", v20_chosen() != p0 || v20_place_sounds(p0), "QF-43: back on place %u (LATCH's): its key let "
+              "go does not latch (chosen %u)", p0 + 1u, v20_chosen() + 1u);
+    }
     if (lnp_latch) lnp_latch_tgl();
     lnp_ring_stop(); v20_quiet(); release_all();
+}
+
+/* QF-54 (e6db836): the tempo always in sight on STAGE, REH and SHOW (the SMK's header has its marks: no room there,
+ * the tempo goes on the key line "C MAJ 4/4 106"). 2 and 3 digits: a text drawn holding the BPM as a word */
+static int v20_word_in(const char *s, const char *w)
+{
+    const char *q = s;
+    size_t n = strlen(w);
+    while ((q = strstr(q, w)) != NULL) {
+        int a = q == s || q[-1] == ' ', b = q[n] == 0 || q[n] == ' ';
+        if (a && b) return 1;
+        q++;
+    }
+    return 0;
+}
+static void v20_bpm_to(int16_t b)                       /* K4 one detent at a time (no acceleration) */
+{
+    uint32_t g;
+    for (g = 0; g < 300u && song.g[G_BPM] != b; g++) {
+        knob(QA_V20_K_ALGO, song.g[G_BPM] < b ? 1 : -1);
+        frames(12);
+    }
+}
+static void case_v20_bpm(void)
+{
+    static const int16_t bp[] = {92, 106, 140};
+    uint32_t i, k, has;
+    int show;
+    char w[8], where[40];
+    int16_t b0;
+    for (show = 0; show < 2; show++) {
+        v20_song(0);
+        if (show) { go_show(); if (!lnp_show) { FAIL("SMK20-BPM-1", "SHOW not reached"); break; } }
+        CASE("v20 BPM in sight (%s), QF-54", show ? "SHOW" : "REH");
+        b0 = song.g[G_BPM];
+        for (k = 0; k < sizeof bp / sizeof bp[0]; k++) {
+            v20_bpm_to(bp[k]);
+            capture();
+            snprintf(w, sizeof w, "%d", song.g[G_BPM]);
+            for (i = 0, has = 0; i < qa_txt_n; i++)
+                has |= (unsigned)v20_word_in(qa_txt_log[i], w);
+            snprintf(where, sizeof where, "%s %s", show ? "SHOW" : "STAGE", scr());
+            CHECK("SMK20-BPM-1", song.g[G_BPM] == bp[k] && has, "%s: BPM %d (asked %d): \"%s\" not drawn on STAGE", where,
+                  song.g[G_BPM], bp[k], w);
+        }
+        v20_bpm_to(b0);
+        if (show) leave_show();
+    }
+    v20_song(0);
 }
 
 /* -------------------------------------------- 6. the controller host (lnp_ctlh) and the app's STATE */
@@ -981,6 +1040,7 @@ static void v20_all(int quick)
     case_v20_sounds();
     case_v20_stage_pads();
     case_v20_select();
+    case_v20_bpm();
     case_v20_ctl();
 #else
     printf("PENDIENTE CONTRATO: SMK20-SN pads SOUNDS = places 1-16, lit = chosen, a pad chooses, in SHOW too\n");

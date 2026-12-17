@@ -90,11 +90,18 @@ static void qa_inkey(int on) { if (on) fm1_in.notes |= 1u << 4; else fm1_in.note
 /* ------------------------------------------------------------------ texts --- */
 #define NTX 600u
 static struct { char s[48], scr[20]; } qtx[NTX];           /* the texts drawn since tx_clear (this process) */
-static uint32_t ntx, tx_arm, tx_on, t_on;           /* t_on: the T1-T3 check (the walk) */
+static uint32_t ntx, tx_arm, tx_on, t_on;
+#if QA_V20_CONTRACT
+static uint32_t qcol[NTX];                                 /* each text's colour (QF-56: the footer's badge, black) */
+#define QA_QCOL(i) (qcol[i] = qa_lastc)
+#else
+#define QA_QCOL(i) ((void)0)
+#endif           /* t_on: the T1-T3 check (the walk) */
+static uint32_t qa_lastc;
 static uint16_t qa_ro(uint32_t c, uint32_t a, uint32_t n)
 {
     if (n == 15u && a == 15u)
-        tx_arm = 1;
+        tx_arm = 1, qa_lastc = c;
     return rgb565_over_real(c, a, n);
 }
 static int alnum_(char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'); }
@@ -151,6 +158,7 @@ static const char *qa_ln(const char *s)
             if (ntx < NTX) {
                 snprintf(qtx[ntx].s, sizeof qtx[0].s, "%s", r);
                 snprintf(qtx[ntx].scr, sizeof qtx[0].scr, "%s", scr);
+                QA_QCOL(ntx);
                 ntx++;
             }
             t_check(scr, r);
@@ -266,6 +274,8 @@ static void run_case(const char *name, tcase_f f)
     pid_t p;
     int st = 0;
     uint32_t nv0 = S->nv;
+    if (getenv("QA_CASES") && !strstr(name, getenv("QA_CASES")))
+        return;                                            /* (QA_CASES=substring: only those cases) */
     fflush(stdout);
     p = fork();
     if (p == 0) {
@@ -1136,6 +1146,370 @@ static void c_footer(void)
             in_press(B_HOME), settle();
     }
 }
+
+/* ---- e6db836 (QA QF-51, 53, 54, 56, 57, 60): directed cases, the user's way (buttons and knobs only) ---- */
+static void to_stage(void)
+{
+    uint32_t h;
+    for (h = 0; h < 10u && !lnp_stage && !lnp_show; h++)
+        in_press(B_HOME), settle();
+}
+static uint32_t voices_on(uint32_t t)                      /* a player's voices active */
+{
+    uint32_t i, a = 0;
+    for (i = 0; i < NVOICE; i++)
+        a += trk[t].v[i].active != 0;
+    return a;
+}
+/* QF-51: MIX is the song level's last page: STAGE, SAVE x2 (SONG 1/n), SELECT +1 to the end = TRACKS ("SONG n/n");
+ * SELECT +1 there: stays; -1: back on the song's previous page (the LAYER page), +1 again: MIX. K1..K4 work there
+ * (C_MIX* run the same on the user's way: c_mix) */
+static void c_qf51(void)
+{
+    uint32_t i, steps = 0, lv, pvc = 0;
+    const char *prev;
+    char k[112], pv[32];
+    tx_on = 1;
+    choose_first();
+    to_stage();
+    for (i = 0; i < 2u; i++)
+        in_press(B_SAVE), settle();
+    lv = lv_now();
+    for (i = 0; i < 10u && strcmp(lnp_sv_screen(), "TRACKS"); i++, steps++) {
+        snprintf(pv, sizeof pv, "%s", lnp_sv_screen());
+        redraw();
+        pvc = px(7, 1);
+        in_enc(EN_SELECT, 1), settle();
+        if (lnp_stage || (strcmp(lnp_sv_screen(), "TRACKS") && lv_now() != lv)) {
+            skey(k, sizeof k);
+            viol("QF51", "SONG walk", "SELECT +1 from %s left the song's level (%s, level %u -> %u)", pv, k, lv, lv_now());
+            return;
+        }
+    }
+    if (strcmp(lnp_sv_screen(), "TRACKS")) {
+        skey(k, sizeof k);
+        viol("QF51", "MIX reach", "STAGE, SAVE x2, SELECT +1 x10: never MIX (%s)", k);
+        return;
+    }
+    prev = pv;
+    printf("    QF-51: SAVE x2, SELECT +%u -> MIX (after %s), level %u\n", steps, prev, lv_now());
+    redraw();
+    {                                                      /* (the pick, top left, on every screen: Jim's fixed
+                                                            * regression; its first bar lit on the song's level) */
+        uint32_t c = px(7, 1);
+        if ((c == C_LINE || c == C_BLACK) && pvc != C_LINE && pvc != C_BLACK)
+            viol("QE6-01", "MIX pick", "MIX (the song's level %u): no pick at the top left (px(7,1) 0x%04x; on %s, the "
+                 "page before, 0x%04x)", lv, c, prev, pvc);
+    }
+    {
+        uint32_t ti, ok = 0;
+        for (ti = 0; ti < ntx; ti++) {
+            unsigned a1, b1;
+            ok |= sscanf(qtx[ti].s, "MIX %u/%u", &a1, &b1) == 2 && a1 == b1;
+        }
+        if (!ok)
+            viol("QF51", "MIX title", "MIX: the footer's \"MIX n/n\" (the level's last page) not drawn");
+    }
+    if (lv_now() != lv)
+        viol("QF51", "MIX level", "MIX: the pick's level %u, the song's %u", lv_now(), lv);
+    in_enc(EN_SELECT, 1), settle();
+    if (strcmp(lnp_sv_screen(), "TRACKS"))
+        viol("QF51", "MIX end", "MIX: SELECT +1 left it (%s): the level's last page stays", lnp_sv_screen());
+    in_enc(EN_SELECT, -1), settle();
+    if (!strcmp(lnp_sv_screen(), "TRACKS") || strcmp(lnp_sv_screen(), prev) || lv_now() != lv)
+        viol("QF51", "MIX back", "MIX: SELECT -1 -> %s (level %u), want %s (level %u)", lnp_sv_screen(), lv_now(), prev, lv);
+    in_enc(EN_SELECT, 1), settle();
+    if (strcmp(lnp_sv_screen(), "TRACKS"))
+        viol("QF51", "MIX again", "%s: SELECT +1 -> %s, not MIX again", prev, lnp_sv_screen());
+    /* K1: the row = the sound chosen (the keys play it); K2 its level */
+    {
+        uint32_t p0 = QA_CHOSEN();
+        int16_t l0;
+        in_enc(EN_K1, 1), settle();
+        if (QA_N() > 1u && (QA_CHOSEN() == p0 || QA_PLACE_TRK(QA_CHOSEN()) != song.sel))
+            viol("QF51", "MIX K1", "MIX (by SELECT): K1 +1: place %u -> %u, its player %u, the keys' %u", p0, QA_CHOSEN(),
+                 QA_PLACE_TRK(QA_CHOSEN()), song.sel);
+        l0 = trk[song.sel].p[P_LEVEL];
+        in_enc(EN_K2, -3), settle();
+        if (trk[song.sel].p[P_LEVEL] >= l0)
+            viol("QF51", "MIX K2", "MIX (by SELECT): K2 -3: level %d -> %d", l0, trk[song.sel].p[P_LEVEL]);
+    }
+    in_press(B_HOME), settle();
+    if (lv_now() + 1u != lv && !(lv == 1u && lnp_stage))
+        viol("QF51", "MIX HOME", "MIX: HOME -> %s, level %u (want %u)", lnp_sv_screen(), lv_now(), lv - 1u);
+}
+/* QF-53: a LAYER made on the panel: SONG's LAYER page (SAVE x2, SELECT to it), K2 +1 = the next sound of the list;
+ * STAGE: "+ LAYER" on the partner's row; a key plays both, on 2 players; the partner not shown ringing (QF-41); key up:
+ * both stop (note-off); STOP > (lnp_ring_stop): nothing left ringing; SAVE held, song reloaded: kept; LAYER OFF again */
+static void c_qf53(void)
+{
+    uint32_t i, a, b, ta, tb;
+    char k[112];
+    tx_on = 1;
+    if (parts) {                                           /* (the parts shown: SONG's 4th page is LINK 1..3, by
+                                                            * design; LAYER is the parts-hidden page) */
+        printf("    QF-53: parts shown: no LAYER page (LINK), not checked\n");
+        return;
+    }
+    if (QA_N() < 2u) {
+        viol("QF53", "songs", "the song has %u sounds", QA_N());
+        return;
+    }
+    choose_first();
+    to_stage();
+    a = QA_CHOSEN();
+    for (i = 0; i < 2u; i++)
+        in_press(B_SAVE), settle();
+    for (i = 0; i < 8u && !(cur_page()->graph == GR_LSCNL && !ui.home && cur_page()->scope != SC_TRK); i++)
+        in_enc(EN_SELECT, 1), settle();
+    if (cur_page()->graph != GR_LSCNL || ui.home) {
+        skey(k, sizeof k);
+        viol("QF53", "LAYER page", "SAVE x2, SELECT +1 x8: no LAYER page (%s)", k);
+        return;
+    }
+    redraw();
+    if (!tx_has("LAYER"))
+        viol("QF53", "LAYER title", "the LAYER page: no \"LAYER\" drawn");
+    in_enc(EN_K2, 1), settle();
+    b = lnp_place_layer(a);
+    if (b >= 16u || lnp_place_layer(b) != a) {
+        viol("QF53", "LAYER K2", "LAYER page, sound place %u: K2 +1: its layer %u (mutual %u)", a, b,
+             b < 16u ? lnp_place_layer(b) : 255u);
+        return;
+    }
+    redraw();
+    if (!tx_has("+ LAYER"))
+        viol("QF53", "LAYER page + LAYER", "LAYER page: place %u + place %u: no \"+ LAYER\" drawn", a, b);
+    printf("    QF-53: LAYER page: place %u + LAYER place %u\n", a + 1u, b + 1u);
+    to_stage();
+    if (!lnp_stage)
+        return;
+    QA_PLAY_PLACE(a), settle();
+    redraw();
+    if (QA_LIST_POS(b) != QA_NONE && QA_LIST_POS(b) < 4u && !tx_has("+ LAYER"))
+        viol("QF53", "STAGE + LAYER", "STAGE: place %u chosen, its layer place %u (row %u): no \"+ LAYER\" drawn", a, b,
+             QA_LIST_POS(b) + 1u);
+    qa_inkey(1);
+    frames(8);
+    ta = QA_PLACE_TRK(a), tb = QA_PLACE_TRK(b);
+    if (ta >= NPART || tb >= NPART || ta == tb || !voices_on(ta) || !voices_on(tb))
+        viol("QF53", "STAGE both", "a key with place %u (+ LAYER %u): players %u / %u, voices %u / %u (both must sound)",
+             a, b, ta, tb, ta < NPART ? voices_on(ta) : 0u, tb < NPART ? voices_on(tb) : 0u);
+    if (lnp_place_ringing(b) || lnp_place_ringing(a))
+        viol("QF53", "STAGE ring", "key held: the chosen %u ring %d, its layer %u ring %d (no > for them, QF-41)", a,
+             lnp_place_ringing(a), b, lnp_place_ringing(b));
+    qa_inkey(0);
+    frames(6);
+    if (ta < NPART && tb < NPART) {
+        uint32_t g = 0;
+        for (i = 0; i < NVOICE; i++)
+            g += (trk[ta].v[i].active && trk[ta].v[i].gate) + (trk[tb].v[i].active && trk[tb].v[i].gate);
+        if (g)
+            viol("QF53", "STAGE key up", "key up: %u voices still gated on players %u / %u", g, ta, tb);
+    }
+    lnp_ring_stop();
+    settle();
+    if (lnp_place_ringing(a) || lnp_place_ringing(b))
+        viol("QF53", "STOP", "STOP >: place %u ring %d, layer %u ring %d", a, lnp_place_ringing(a), b,
+             lnp_place_ringing(b));
+    if (QA_PLACE_TRK(a) >= NPART || QA_PLACE_TRK(b) >= NPART)
+        viol("QF53", "STOP keeps", "STOP >: the chosen one / its layer taken off their players (%u %u)", QA_PLACE_TRK(a),
+             QA_PLACE_TRK(b));
+    /* saved: SAVE held on STAGE, another song and back */
+    {
+        uint32_t s0 = lnp_cur;
+        in_hold(B_SAVE, 1300);
+        settle();
+        lnp_load_now((s0 + 1u) % 3u);
+        settle();
+        lnp_load_now(s0);
+        settle();
+        if (lnp_place_layer(a) != b)
+            viol("QF53", "saved", "SAVE held, song reloaded: place %u's layer %u (was %u)", a, lnp_place_layer(a), b);
+    }
+}
+/* QF-54: the tempo in sight on STAGE, rehearsal and SHOW (FM-1: SHOW with 3 digits had no room in the header): a text
+ * drawn holding the BPM as a word ("106 BPM" or the key line "C MAJ 4/4 106") */
+static int word_in(const char *s, const char *w)
+{
+    const char *q = s;
+    size_t n = strlen(w);
+    while ((q = strstr(q, w)) != NULL) {
+        if ((q == s || q[-1] == ' ') && (q[n] == 0 || q[n] == ' '))
+            return 1;
+        q++;
+    }
+    return 0;
+}
+static void bpm_to(int16_t b)                              /* ALGORITHM a detent at a time (no acceleration) */
+{
+    uint32_t g;
+    for (g = 0; g < 300u && song.g[G_BPM] != b; g++) {
+        in_enc(EN_ALGO, song.g[G_BPM] < b ? 1 : -1);
+        frames(10);
+    }
+}
+static void c_qf54(void)
+{
+    static const int16_t bp[] = {92, 106, 140};
+    uint32_t i, k, has, show;
+    char w[8], sg[60];
+    tx_on = 1;
+    for (show = 0; show < 2u; show++) {
+        if (show && !enter_show()) {
+            if (lnp_ask)
+                in_press(B_EDIT), settle();                /* (the tempo changed: "not saved", EDIT: discard) */
+            if (!lnp_show) {
+                viol("QF54", "SHOW", "HOME 3.3 s: not in SHOW");
+                return;
+            }
+        }
+        for (k = 0; k < 3u; k++) {
+            bpm_to(bp[k]);
+            settle();
+            redraw();
+            snprintf(w, sizeof w, "%d", song.g[G_BPM]);
+            for (i = 0, has = 0; i < ntx; i++)
+                has |= (uint32_t)word_in(qtx[i].s, w);
+            snprintf(sg, sizeof sg, "%s BPM %u digits", where_(), (unsigned)strlen(w));
+            if (song.g[G_BPM] != bp[k] || !has)
+                viol("QF54", sg, "%s: BPM %d (asked %d): \"%s\" not drawn", where_(), song.g[G_BPM], bp[k], w);
+            else
+                printf("    QF-54: %s %s BPM drawn\n", where_(), w);
+        }
+    }
+}
+/* QF-56: SOUNDS browsing (K1 moves the cursor and the sound is heard): the footer's number = the sound heard, as its
+ * name. The footer's badge: the last text drawn black (cv_text C_BLACK on the amber badge) that is a number */
+static void c_qf56(void)
+{
+    uint32_t i, n, heard;
+    char want[8], got[8], k[112];
+    tx_on = 1;
+    choose_first();
+    to_stage();
+    for (i = 0; i < 6u && strcmp(lnp_sv_screen(), "SOUNDS"); i++)
+        in_press(B_SAVE), settle();
+    if (strcmp(lnp_sv_screen(), "SOUNDS")) {
+        skey(k, sizeof k);
+        viol("QF56", "SOUNDS", "SAVE from STAGE: no SOUNDS (%s)", k);
+        return;
+    }
+    for (n = 0; n < 3u; n++) {
+        in_enc(EN_K1, 1), frames(20);
+        heard = lnp_pv.on && lnp_pv.snd < 16u ? lnp_pv.snd : QA_CHOSEN();
+        redraw();
+        got[0] = 0;
+        for (i = 0; i < ntx; i++)
+            if (qcol[i] == C_BLACK && qtx[i].s[0] >= '0' && qtx[i].s[0] <= '9' && strlen(qtx[i].s) <= 2u)
+                snprintf(got, sizeof got, "%s", qtx[i].s);
+        snprintf(want, sizeof want, "%u", heard + 1u);
+        if (strcmp(got, want))
+            viol("QF56", "SOUNDS footer", "SOUNDS, K1 +%u: heard place %u (pv %d), the chosen %u: the footer's number \"%s\""
+                 " (want \"%s\")", n + 1u, heard, lnp_pv.on, QA_CHOSEN(), got, want);
+        else
+            printf("    QF-56: SOUNDS K1 +%u: footer \"%s\" = heard place\n", n + 1u, got);
+    }
+}
+/* QF-57 (decided): GLO > PEDAL MAP names the drums' mute "DR MUTE" and the master's "ALL MUTE" (list and K1's
+ * column); QF-55: GLO > PLAYER CH says P1..P3, never TRACK. The user's way: GLO, SELECT to the page */
+static int glo_to(const char *page)
+{
+    uint32_t i;
+    to_stage();
+    in_press(B_GLO), settle();
+    for (i = 0; i < 14u && strcmp(lnp_sv_screen(), page); i++)
+        in_enc(EN_SELECT, 1), settle();
+    return !strcmp(lnp_sv_screen(), page);
+}
+static void c_qf57(void)
+{
+    uint32_t i, a;
+    char k[112];
+    tx_on = 1;
+    lnp_mch = 16;                                          /* (a Show / pedal channel: the list drawn, not its help) */
+    if (!glo_to("PEDAL MAP")) {
+        skey(k, sizeof k);
+        viol("QF57", "PEDAL MAP", "GLO, SELECT: no PEDAL MAP (%s)", k);
+        return;
+    }
+    redraw();
+    if (!tx_has("DR MUTE"))
+        viol("QF57", "PEDAL list DR MUTE", "PEDAL MAP: no \"DR MUTE\" in the list (the drums' mute)");
+    if (!tx_has("ALL MUTE"))
+        viol("QF57", "PEDAL list ALL MUTE", "PEDAL MAP: no \"ALL MUTE\" in the list (the master's mute)");
+    for (i = 0; i < ntx; i++)
+        if (!strcmp(qtx[i].s, "MUTE") || !strcmp(qtx[i].s, "DRUMS"))
+            viol("QF57", "PEDAL list old", "PEDAL MAP: an action drawn \"%s\" (want DR MUTE / ALL MUTE)", qtx[i].s);
+    for (a = 0; a < 16u; a++) {                            /* K1: every action, its ACT column */
+        in_enc(EN_K1, 1), frames(6);
+        redraw();
+    }
+    printf("    QF-57: PEDAL MAP drawn\n");
+    /* QF-55 */
+    if (!glo_to("PLAYER CH")) {
+        skey(k, sizeof k);
+        viol("QF55", "PLAYER CH", "GLO, SELECT: no PLAYER CH (%s)", k);
+        return;
+    }
+    tx_clear();
+    for (a = 0; a < 4u; a++) {
+        uint32_t d;
+        for (d = 0; d < 2u; d++) {
+            in_enc(a == 0u ? EN_K1 : a == 1u ? EN_K2 : a == 2u ? EN_K3 : EN_K4, d ? 1 : -1), frames(4);
+            ui.force = 1, frames(4);
+            if (strstr(ui.msg, "TRACK"))
+                viol("QF55", "PLAYER CH msg", "PLAYER CH, K%u %+d: message \"%s\"", a + 1u, d ? 1 : -1, ui.msg);
+        }
+    }
+    for (i = 0; i < ntx; i++)
+        if (strstr(qtx[i].s, "TRACK"))
+            viol("QF55", "PLAYER CH text", "PLAYER CH: \"%s\" drawn", qtx[i].s);
+}
+/* QF-60: GROOVE, GRID, KIT, DRUM siblings on one level: the pick the same, SELECT walks them (+1 to DRUM, stops; -1
+ * back to GROOVE, stops), HOME from each the same screen a level up */
+static void c_qf60(void)
+{
+    uint32_t i, lv[4], j;
+    char home[4][40], k[112];
+    const char *want[4] = {"GROOVE", "GRID", "KIT", "DRUM"};
+    tx_on = 1;
+    for (i = 0; i < 4u; i++) {
+        to_stage();
+        in_press(B_SEQ), settle();                          /* (rehearsal: GROOVE) */
+        for (j = 0; j < i; j++)
+            in_enc(EN_SELECT, 1), settle();
+        redraw();
+        lv[i] = lv_now();
+        if (!tx_has(want[i])) {
+            skey(k, sizeof k);
+            viol("QF60", "sibling", "SEQ, SELECT +%u: \"%s\" not drawn (%s)", i, want[i], k);
+        }
+        if (i == 3u) {
+            in_enc(EN_SELECT, 1), settle(), redraw();
+            if (!tx_has("DRUM") || lv_now() != lv[3])
+                viol("QF60", "DRUM end", "DRUM: SELECT +1 left it (%s)", lnp_sv_screen());
+            for (j = 0; j < 4u; j++)
+                in_enc(EN_SELECT, -1), settle();
+            redraw();
+            if (!tx_has("GROOVE") || on_drum_page())
+                viol("QF60", "back", "DRUM: SELECT -1 x4: not on GROOVE (%s)", lnp_sv_screen());
+            for (j = 0; j < 3u; j++)
+                in_enc(EN_SELECT, 1), settle();
+        }
+        in_press(B_HOME), settle();
+        skey(home[i], sizeof home[i]);
+        if (lnp_stage)
+            snprintf(home[i], sizeof home[i], "STAGE");
+    }
+    for (i = 1; i < 4u; i++) {
+        if (lv[i] != lv[0])
+            viol("QF60", "level", "%s: the pick's level %u, GROOVE's %u", want[i], lv[i], lv[0]);
+        if (strcmp(home[i], home[0]))
+            viol("QF60", "HOME", "HOME from %s -> %s, from GROOVE -> %s", want[i], home[i], home[0]);
+    }
+    printf("    QF-60: levels %u %u %u %u; HOME -> %s\n", lv[0], lv[1], lv[2], lv[3], home[0]);
+}
 #endif
 
 static void stage_tests(void)
@@ -1158,6 +1532,12 @@ static void stage_tests(void)
     run_case("MIX: rows, K1..K4", c_mix);                 /* (FM-1: SAVE / SELECT to the song's last page) */
     run_case("MIX: own level/pan", c_mix_own);
     run_case("footer: place, DR", c_footer);
+    run_case("QF-51 MIX by SELECT", c_qf51);
+    run_case("QF-53 LAYER on the panel", c_qf53);
+    run_case("QF-54 BPM in sight", c_qf54);
+    run_case("QF-56 SOUNDS footer", c_qf56);
+    run_case("QF-57/55 GLO pedal, CH", c_qf57);
+    run_case("QF-60 drums' level", c_qf60);
 #endif
 #else
     pend("SELECT recorre sonidos 1..N sin la bateria, se detiene en los extremos (STAGE y SHOW)");

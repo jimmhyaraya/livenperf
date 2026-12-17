@@ -51,7 +51,9 @@ QUÉ PRUEBA (IDs SMK20-<área>-<n>)
      SL-2 K4 = tempo +-1, nada más cambia; SL-3 / SL-4 lo mismo en SHOW.
  LA  LA-1..3 4 sonidos (el 1º con LATCH, 2º y 3º con tecla sostenida): máximo 3 sonando, el elegido hace más tiempo
      cortado, los otros siguen; LA-4 sin notas pegadas; LA-5 cambios rápidos con notas cortas no cortan el sonido con
-     LATCH; LA-6 (CRITERIO) LATCH encendido y otro sonido elegido: sus teclas quedan enganchadas.
+     LATCH; LA-6 (QF-43 decidido: LATCH queda en el jugador donde se encendió) LATCH encendido y otro sonido elegido: su nota se corta al soltar y LATCH sigue encendido; de vuelta al primero, engancha.
+ BPM SMK20-BPM-1 (QF-54) el tempo a la vista en STAGE, ensayo y SHOW, a 92, 106 y 140 BPM (K4 de a un paso): un
+     texto dibujado con el BPM como palabra (el SMK no tiene lugar en el encabezado: va en la línea del tono).
  CT  CT-1 controlador (lnp_ctlh) TEXT 4 = "posición/total"; CT-2 su STATE byte 3 = lugar elegido (127 ninguno);
      CT-3 STATE de la app: 28 bytes, byte 0 = 1, 13 = song.sel, 21 elegido, 22 sonidos, 23 batería muda, 24-26 lugares
      sonando, 27 pareja LAYER + 1, todos de 7 bits.

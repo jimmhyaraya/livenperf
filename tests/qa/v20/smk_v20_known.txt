@@ -1,24 +1,9 @@
-# QA SMK-37 LIVEnPERF 2.0: failures expected on claude/v20-sounds 44b6ac3 (17-dic-2026, contract 2.0 v2). run_smk_v20.sh
-# exits 0 when only these appear. Two levels: the IDs, and each text naming T1-T3 (T123|<ID>|<text>): a NEW text fails
-# even under a known ID. When one is fixed the full run says "no longer fails" / "gone": take it out (then required).
+# QA SMK-37 LIVEnPERF 2.0: failures expected on claude/v20-sounds (contract 2.0 v2). run_smk_v20.sh exits 0 when only
+# these appear. Two levels: the IDs, and each text naming T1-T3 (T123|<ID>|<text>): a NEW text fails even under a known
+# ID. When one is fixed the full run says "no longer fails" / "gone": take it out (then required).
 # Fixed by Core since 108f41a (taken out): TX-5 / TX-8 "SELECT T1, T2 OR T3" (STAGE, SOUNDS pad), TX-7 faders' names.
-# T1-T3 still in sight (Core, contract 0/3: "no T1/T2/T3 in sight"):
-SMK20-TX-2      # GLO > MIDI 3 rows T1 T2 T3 (lnp_rmt.c:384 LNP_TCH_L); GLO help "T1 = PLAY CH: NO OWN INPUT" (lnp_rmt.c:535)
-SMK20-TX-4      # GLO > MIDI 3, K5-K8 columns "T1 1" .. (lnp_rmt.c:397)
-SMK20-TX-6      # every sound page's footer badge T1/T2/T3 (lnp_ui.c:286-287 lnp_foot_badge: 'T', '1' + song.sel)
-# 2.0 contract failures found by this harness (reported as QA20-SMK-1..4, informe 17-dic-2026):
-SMK20-SN-13     # QA20-SMK-1: the chosen sound's LAYER partner shown ringing (>) while played with it (lnp_play.c:55 lnp_place_ringing, no lnp_link)
-SMK20-ST-12     # QA20-SMK-2: a released note's fading counts as ringing: > / STOP lit (lnp_play.c:50 lnp_trk_rings -> lnp_parts.c:1035 lnp_ringing)
-SMK20-LA-5      # QA20-SMK-3: quick sound changes cut the LATCHed sound and turn LATCH off (lnp_play.c:67 lnp_player_for, :84 lnp_player_cut)
-SMK20-LA-6      # QA20-SMK-4 (CRITERIO): LATCH stays on the player it was turned on with; another sound chosen does not latch (lnp_midi.c:19)
-T123|SMK20-TX-2|T1
-T123|SMK20-TX-2|T1 = PLAY CH: NO OWN INPUT
-T123|SMK20-TX-2|T2
-T123|SMK20-TX-2|T2 = CTRL CH: NO OWN INPUT
-T123|SMK20-TX-2|T3
-T123|SMK20-TX-4|T1 1
-T123|SMK20-TX-4|T2 2
-T123|SMK20-TX-4|T3 3
-T123|SMK20-TX-6|T1
-T123|SMK20-TX-6|T2
-T123|SMK20-TX-6|T3
+# Taken out on 6bcb7b6 (17-dic-2026, full run: none fails any more): TX-2 (GLO > MIDI 3 T1-T3 rows / help), TX-4
+#   (K5-K8 "T1 1".."), TX-6 (footer badge T1-T3), SN-13 (QF-41), ST-12 (QF-40), LA-5 (QF-39).
+# SMK20-LA-6 (QF-43): decided "LATCH stays on the player it was turned on with": the case was inverted (now it wants
+#   that), not a known failure any more.
+# (empty: every check required)

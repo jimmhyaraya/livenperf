@@ -1,40 +1,8 @@
-# QA 2.0 asig: known findings (confirmed on claude/v20-sounds 44b6ac3, open). One per line: ID, then a grep -E pattern
-# that matches the FAIL line of asig_test.c that it explains (run_asig.sh: a step whose every FAIL matches a pattern
-# here is "known", not a failure). asig_fuzz.c counts ASIG-1, ASIG-4 and
-# ASIG-5 apart ("ASIG-1 n", "ASIG-4 n", "ASIG-5 n" in each seed's line).
-# When Core fixes one: re-test, then take its line out, so the check becomes required again.
-#
-# ASIG-1 (2026-12-17; still on 44b6ac3, FM-1 and SMK-37): SHOW writes the flash. A SONG header change (BPM, swing,
-#   key, NAME: lnp_hdr_touch) pending when SHOW is entered (playing: its save waits; in SHOW it never comes:
-#   lnp_midi.c:371 !lnp_show), then a song loaded in SHOW (stopped): lnp_parts.c:945 lnp_load_now -> lnp_put_hdr
-#   (no !lnp_show there) -> 17 erases + programs in SHOW. Directed: asig_test.c B8.
-ASIG-1  ASIG-1: the song change in SHOW wrote the pending header
-#
-# ASIG-2 (44b6ac3, FM-1 and SMK-37): LATCH on a LAYER sound holds only the half on the keys' player. LATCH is one
-#   player's (lnp_latch / lnp_lat_p, LNP_AHOLD lnp_seq.h:117); the keys reach the partner by lnp_link
-#   (lnp_seq.c:366) but its notes are not held: key up, the partner stops. Directed: asig_test.c C12.
-ASIG-2  LAYER \+ LATCH: both halves held
-#
-# ASIG-3 (44b6ac3, FM-1 and SMK-37): the chosen sound's LAYER partner gets the ▶ mark while the keys play it
-#   (lnp_play.c:55 lnp_place_ringing: t != song.sel, no lnp_link exclusion), so the screen / lnp_view_sounds .ring /
-#   STATE bytes 24-26 / the SMK's STOP ▶ pad light it, while lnp_ring_stop (lnp_play.c:140) rightly leaves it.
-#   Directed: asig_test.c C12.
-ASIG-3  the chosen one and its layer: no ▶
-#
-# ASIG-4 (44b6ac3, FM-1 and SMK-37): SOUNDS doubles a sound. A sound held ringing on one player (key down / LATCH),
-#   another chosen; SOUNDS, KNOB 1 onto the first one (heard on the chosen player: lnp_pages.c:2548 lnp_pv_hear), then
-#   the page left (ENV / HOME...): lnp_midi.c:352 -> lnp_parts.c:659 lnp_pv_keep sets lnp_tsnd[sel] = that place
-#   without lnp_play_place's "the player already holding it" -> the same place on 2 players, lnp_place_trk names the
-#   other one, the chosen sound shows ▶ itself, its edits go to one copy. Directed: asig_test.c C17. Fuzz FM-1 seeds
-#   1027, 1032 (counted apart, "ASIG-4 n").
-ASIG-4  C17 SOUNDS: a sound heard with KNOB 1
-#
-# ASIG-5 (44b6ac3, FM-1 and SMK-37): SEQ held + a key (the STAGE layer, "1..16 the song's sounds") skips the player
-#   rules: lnp_stage.c:1353 lnp_pick_key -> lnp_parts.c:1370 lnp_snd_pick -> lnp_snd_on(song.sel, n), not
-#   lnp_play_place: (a) the chosen player's held / ringing sound is cut though a player is free; (b) a sound already on
-#   another player (latched) is loaded again on the chosen one: doubled. Directed: asig_test.c C18. Fuzz SMK-37 seed
-#   1098 (counted apart, "ASIG-5 n").
-ASIG-5  C18 SEQ held \+ a key
+# QA 2.0 asig: known findings (open). One per line: ID, then a grep -E pattern that matches the FAIL line of
+# asig_test.c that it explains (run_asig.sh: a step whose every FAIL matches a pattern here is "known", not a
+# failure). asig_fuzz.c still counts ASIG-1, ASIG-4 and ASIG-5 apart ("ASIG-n n" in each seed's line).
+# ASIG-1..5 (QF-44, QF-42, QF-41, QF-37, QF-38): taken out on 6bcb7b6 (17-dic-2026): asig_test 141/141 on both
+#   boards, fuzz 60 seeds x 1500 each board: none appears (fixed in d957585). Required from now on.
 #
 # Already reported elsewhere, seen here before (not new):
 # SMK-X1 (smk_known.txt SMK-UB-ENG_LOFI_C_145): eng_lofi.c:145 ARPS[-n] read after a sound change while sounding.

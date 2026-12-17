@@ -4,6 +4,7 @@
 # firmware (host, no hardware). Builds (ASan + UBSan) and runs, for the FM-1 and the SMK-37:
 #   1. asig_test.c  directed cases: BASE B1-B8 (1.4 primitives) always; C0-C18 the contract when firmware/src has
 #                   lnp_play_place (-DQA_V20_CONTRACT=1), else "PENDIENTE CONTRATO" (not a failure).
+#   1b. phys_qf59_test.c  QF-59: PHYS's slot check after MODEL to SYMP under held notes and a sound change (ASan)
 #   2. asig_fuzz.c  seeded fuzz (tests/qa/fuzz_test.c + the 2.0 actions: PLACE, SND-/+, STOP ▶, DRUMS mute, LATCH,
 #                   SELECT, set songs, SHOW, pads; and the 2.0 invariants).
 # Exit 0 when nothing fails but the known findings (asig_known.txt; fuzz_test.c's FUZZ-1..4 counted apart).
@@ -92,11 +93,14 @@ for b in fm1 smk; do
     build asig_fuzz_$b $SAN $def $CON "$F"
     ALL="$ALL asig_$b asig_fuzz_$b"
 done
+build phys_qf59 $SAN -DARENA_STATS "$D/phys_qf59_test.c"   # (QF-59: PHYS STRING held, MODEL to SYMP, another sound)
+ALL="$ALL phys_qf59"
 wait_builds $ALL
 # 2. the directed cases
 for b in fm1 smk; do
     step asig_$b "$W/asig_$b"
 done
+step phys_qf59 "$W/phys_qf59"
 # 3. the fuzz, both boards at once
 ( "$W/asig_fuzz_smk" seeds "$FR" "$FN" "$FA" > "$W/asig_fuzz_smk.log" 2>&1; echo $? > "$W/asig_fuzz_smk.rc" ) &
 "$W/asig_fuzz_fm1" seeds "$FR" "$FN" "$FA" > "$W/asig_fuzz_fm1.log" 2>&1; echo $? > "$W/asig_fuzz_fm1.rc"
