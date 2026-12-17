@@ -1527,7 +1527,7 @@ UI_SMALL static void lnp_on_arm_out(uint32_t id)         /* (ui_draw.c ui_timers
  * overwrites asks for SAVE twice (lnp_armed). Each action: its name << 3 | the knob code that does it (0: ENTER) */
 enum { LA_ENTER, LA_GO, LA_REMOVE, LA_LOAD, LA_SAVE, LA_ERASE, LA_TO, LA_STORE, LA_CLEAR, LA_UNDO, LA_LEARN, LA_INIT,
        LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_CALIB, LA_FACTORY, LA_GUIDE, LA_EDIT, LA_NAME, LA_ENTRY, LA_SEND, LA_USE, LA_FAV, LA_PUT };
-static const char *const LNP_AN[] = {"ENTER", "GO", "REMOVE", "LOAD", "SAVE", "ERASE", "TO", "STORE", "CLEAR", "UNDO",
+static const char *const LNP_AN[] = {"ENTER", "GO", "REMOVE", "LOAD", "STORE", "ERASE", "TO", "STORE", "CLEAR", "UNDO",
                                      "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE", "CALIB", "RESET", "GUIDE", "EDIT",
                                      "NAME", "ENTRY", "SEND", "USE", "FAV", "PUT"};
 #define LA(n, s) ((uint8_t)((n) << 3 | (s)))
@@ -2063,7 +2063,7 @@ UI_SMALL static void lnp_brw_act(uint32_t a)             /* SAVE on BROWSE: KNOB
         lnp_urn_start(k);
     } else {                                             /* SAVE (the track's sound over it), ERASE: SAVE twice */
         uint32_t n = a == LA_ERASE ? lnp_user_songs(k) : 0u;
-        str_cpy(b, a == LA_SAVE ? "SAVE " : "ERASE ", sizeof b);
+        str_cpy(b, a == LA_SAVE ? "STORE " : "ERASE ", sizeof b);   /* (QA NV-05) */
         up_slot_label(b + str_len(b), k);
         if (lnp_armed(a == LA_SAVE ? 0xDDu : 0xD5u, b)) {
             up_ui(a == LA_SAVE ? 2u : 1u, k);
@@ -2274,7 +2274,8 @@ UI_SMALL static void lnp_act_cols(uint32_t from)        /* KNOB 4: ACTION; the k
         if ((t->dead >> c) & 1u)
             draw_column(c, "", "", "", C_DIM, -1, ICON_AUTO);
     draw_column(3, "SAVE", LNP_SEQ_UI ? "" : t->g == GR_LPED && lnp_plearn ? "PRESS"
-                : LNP_AN[t->a[lnp_act % t->n] >> 3],
+                : t->g == GR_UNAME && (t->a[lnp_act % t->n] >> 3) == LA_SAVE ? "DONE"   /* (QA NV-05: no action is */
+                : LNP_AN[t->a[lnp_act % t->n] >> 3],     /* called SAVE; LA_SAVE reads STORE, the name's DONE) */
                 "", VAL(3u), -1, ICON_AUTO);
 }
 /* GLO > INFO (Jim 2026-12-08): the version, the model, who made it, what it stands on; a line kept for the testers */
@@ -2395,8 +2396,8 @@ UI_SMALL static int lnp_act_do(void)
     else
         edit_param(k, 1);                                /* (SLOOP's USER, TOOLS: their GO knobs) */
     lnp_act_run = 0;
-    if (!ui.arm)                                         /* (done, not waiting for the second SAVE) */
-        lnp_act = 0;
+    if (!ui.arm && t->g != GR_LNAME)                     /* (done, not waiting for the second SAVE; NAME's DEL stays, */
+        lnp_act = 0;                                     /* letter after letter, as USER's NAME: QA NV-07) */
     ui.force = 1;
     return 1;
 }
@@ -2454,8 +2455,8 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* GROOVE, LOAD 
         }
     } else if (slot == 2u) {                         /* SAVE: the drum steps into this user groove */
         if (!user) {
-            ui_message("SAVE INTO USER 1-8");
-        } else if (lnp_armed(0xDAu, "SAVE GROOVE")) {
+            ui_message("STORE INTO USER 1-8");
+        } else if (lnp_armed(0xDAu, "STORE GROOVE")) {
             lnp_gpv_end(1);                          /* (the steps as they were, not the one heard) */
             rc = lnp_ugr_save(us, 0);
             ui_message(rc == 1 ? "NO DRUM HITS" : rc == 4 ? "GROOVES FULL: CLEAR ONE" : rc ? "SAVE FAILED" : "GROOVE SAVED");
@@ -3244,7 +3245,7 @@ UI_SMALL static void lnp_knob_lib(uint32_t slot, int32_t steps)
         } else {
             ui_message("ERASE FAILED");
         }
-    } else if (slot == 3u && lnp_armed(0xD3u, "SAVE")) {
+    } else if (slot == 3u && lnp_armed(0xD3u, "STORE")) {
         if (lnp_put(lnp_slot, 1) == 0) {
             lnp_cur = lnp_slot;
             lnp_set_add(lnp_slot);
