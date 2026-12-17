@@ -142,7 +142,7 @@ function smf(ppq, notes) {                                   // one track: [tick
   await p.close();
   p = await page("demo&fw=1.4.1");
   await p.click('#tabs button[data-tab="set"]'); await p.waitForTimeout(1500);
-  await p.locator("#sounds button", { hasText: "Save as USER…" }).first().click(); await p.waitForTimeout(800);
+  await p.locator("#sounds button", { hasText: "Save as USER..." }).first().click(); await p.waitForTimeout(800);
   await p.locator(".ubox.free").first().click(); await p.waitForTimeout(2500);
   const rec = await p.evaluate(() => { const D = globalThis.__lnpDemo; for (let id = 52; id < 70; id++) { const o = D.objs.get(id); if (!o || !o.length) continue; for (let r = 0; r < 42; r++) { const q = 4 + r * 90; if (o[q] === 0xA5 && String.fromCharCode(...o.subarray(q + 4, q + 16)).startsWith("COPY")) return Array.from(o.subarray(q + 18, q + 90)); } } return null; });
   t(rec && rec.filter((x) => x !== 0).length > 20, "Save as USER on a 1.4.1 song: the sound's values, not zeros (" + (rec ? rec.filter((x) => x !== 0).length : "none") + " non-zero)");
