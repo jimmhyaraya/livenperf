@@ -371,6 +371,14 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
                 LNP_CUTN(pt, str_len(pt) - 1u);
             str_cpy(pt + str_len(pt), kn, sizeof pt - str_len(pt));
         }
+        if (!pt[0] && !i) {                              /* (QA QW-V20-E29: no room for the tempo, Show's longer word:
+                                                          * "SONG " goes, as for a part, not the name's letters) */
+            char tb3[12];
+            fmt_int(tb3, song.g[G_BPM]);
+            str_cpy(tb3 + str_len(tb3), " BPM", 5);
+            if (hr - text_w(&FONT_S, tb3) <= (int32_t)(x + text_w(&FONT_S, b) + 7u))
+                i = 5;
+        }
         x = (uint32_t)cv_text((int32_t)x, 2, &FONT_S, b + i, C_GRAY) + 7u;
         if (pt[0]) {
             int32_t xs = (int32_t)LNP_HEAD_R - (int32_t)text_w(&FONT_S, pt);
@@ -391,30 +399,23 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
             str_cpy(b + str_len(b), N_SCALE[trk[0].p[P_SCALE] % NELEM(N_SCALE)], 6);
             str_cpy(b + str_len(b), " ", 2);
             str_cpy(b + str_len(b), LNP_SIG[lnp_sig_now % LNP_NSIG], 5);
+            if (!top) {                                  /* (a part in the header, or no room there even without
+                                                          * "SONG " (QA QF-54, E29): the tempo with the key) */
+                char tb2[12];
+                fmt_int(tb2, song.g[G_BPM]);
+                str_cpy(b + str_len(b), " ", 2);
+                str_cpy(b + str_len(b), tb2, 5);
+            }
             rw = text_w(&FONT_S, b);
             cv_text(236 - rw, 17, &FONT_S, b, C_GRAY);
-            {                                            /* (a part in the header, or no room there (the SMK's marks,
-                                                          * Show's, 3 digits; QA QF-54): the tempo on the sound's line,
-                                                          * "100 BPM 2/15", not the key's: the name keeps its room, QA
-                                                          * QW-V20-E29) */
-                char sn[16], tp[12];
-                int32_t sw = 0;
-                sn[0] = 0, tp[0] = 0;
-                if (lnp_cur != LNP_NONE && lnp_nsounds() && lnp_list_pos(lnp_place) < lnp_nsounds()) {
-                    str_cpy(sn, top ? "SOUND " : "", 7);
-                    fmt_int(sn + str_len(sn), (int32_t)lnp_list_pos(lnp_place) + 1);
-                    str_cpy(sn + str_len(sn), "/", 2);
-                    fmt_int(sn + str_len(sn), (int32_t)lnp_nsounds());
-                    sw = text_w(&FONT_S, sn);
-                    cv_text(236 - sw, 31, &FONT_S, sn, C_GRAY);
-                }
-                if (!top) {
-                    fmt_int(tp, song.g[G_BPM]);
-                    str_cpy(tp + str_len(tp), " BPM", 5);
-                    sw += (sw ? 6 : 0) + text_w(&FONT_S, tp);
-                    cv_text(236 - sw, 31, &FONT_S, tp, C_AMB);
-                }
-                rw = rw > sw ? rw : sw;
+            if (lnp_cur != LNP_NONE && lnp_nsounds() && lnp_list_pos(lnp_place) < lnp_nsounds()) {
+                char sn[16];
+                str_cpy(sn, "SOUND ", sizeof sn);
+                fmt_int(sn + 6, (int32_t)lnp_list_pos(lnp_place) + 1);
+                str_cpy(sn + str_len(sn), "/", 2);
+                fmt_int(sn + str_len(sn), (int32_t)lnp_nsounds());
+                cv_text(236 - text_w(&FONT_S, sn), 31, &FONT_S, sn, C_GRAY);
+                rw = rw > text_w(&FONT_S, sn) ? rw : text_w(&FONT_S, sn);
             }
             if (lnp_cur != LNP_NONE)                     /* the song's name, large, left of them */
                 lnp_name(lnp_cur, nm);
