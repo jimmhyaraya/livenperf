@@ -235,6 +235,12 @@ export class Updater {
     step("loader");
     await sleep(3000);
     const ota = await this.waitFor(IS_OTA, opts.loaderMs || 60000, true);
+    // (Auditor 3 M1) only our loader, and the one of the model of this package: a factory loader, or another model's, in
+    // update mode at the same time is never written
+    if (ota && (!OUR_LOADER(ota.id) || ota.id.text.replace(/^ota-/i, "").split("_")[0].toLowerCase() !== model.toLowerCase())) {
+      ota.link.close();
+      throw fail("foreign", `an update loader that is not this package's appeared (${ota.id.text}): nothing was written to it`, ota.id.text);
+    }
     if (!ota) throw fail("noloader", "the update loader did not appear. Replug the USB cable and press Install again: the device stays in update mode until it is finished.", this.seen());
     const s2 = await this.write(ota, image, step);
     if (!s2.finished) throw fail(s2.lost ? "lost" : "stopped", `the loader ${s2.lost ? "was disconnected" : "stopped"} after ${s2.served} requests. Replug and press Install again to resume.`);
@@ -265,6 +271,11 @@ export class Updater {
   async resume(image, onStep, opts = {}) {
     const ota = await this.find(IS_OTA, true);
     if (!ota) return false;
+    // (Auditor 3 M2) opts.model: the model of this package; the loader of another one is not written (OUR_LOADER takes the SMK-37's too)
+    if (!opts.product && opts.model && ota.id.text.replace(/^ota-/i, "").split("_")[0].toLowerCase() !== opts.model.toLowerCase()) {
+      ota.link.close();
+      throw fail("foreign", `the update loader is another model's (${ota.id.text}): nothing was written to it`, ota.id.text);
+    }
     if (!OUR_LOADER(ota.id) && !opts.product) {
       ota.link.close();
       throw fail("foreign", `the FM-1 is in the update mode of another firmware (${ota.id.text}): finish that update with its own updater`, ota.id.text);
