@@ -17,6 +17,47 @@
 #define VS_BG2 0x140E06
 static const uint32_t VS_TCOL[4] = {VS_BL, VS_GR, VS_YE, VS_RE};
 static const int16_t VS_CX[4] = {10, 125, 240, 355};
+/* (2.0, no T1 / T2 / T3) a player's badge: the number of the song's sound it holds ("3"), "DR" the drums, "--" none;
+ * its colour: amber a sound, red the drums. Before 2.0: T1 T2 T3 DR in the track's colour */
+static void v_ttag(char *b, uint32_t t)            /* b: 4 bytes at least */
+{
+#if LNP_VIEW_SOUNDS
+    uint32_t p;
+    if (t == TRK_DRUM) {
+        str_cpy(b, "DR", 4);
+        return;
+    }
+    for (p = 0; p < 16u && lnp_place_trk(p) != t; p++)
+        ;
+    if (p < 16u)
+        fmt_int(b, (int32_t)p + 1);
+    else
+        str_cpy(b, "--", 4);
+#else
+    b[0] = t == TRK_DRUM ? 'D' : 'T', b[1] = t == TRK_DRUM ? 'R' : (char)('1' + t % 3u), b[2] = 0;
+#endif
+}
+static uint32_t v_tcol(uint32_t t)
+{
+#if LNP_VIEW_SOUNDS
+    return t == TRK_DRUM ? VS_RE : VS_AM;
+#else
+    return VS_TCOL[t & 3u];
+#endif
+}
+static void v_tname(char *b, uint32_t t)           /* in a header: "SOUND 3", "DRUMS" (2.0); T1..DR before */
+{
+#if LNP_VIEW_SOUNDS
+    if (t == TRK_DRUM) {
+        str_cpy(b, "DRUMS", 8);
+        return;
+    }
+    str_cpy(b, "SOUND ", 12);
+    v_ttag(b + 6, t);
+#else
+    v_ttag(b, t);
+#endif
+}
 
 static uint32_t vs_565(uint16_t c)                 /* the core's RGB565 (gfx.c RGB) to 0xRRGGBB */
 {
@@ -191,6 +232,13 @@ static void vs_labels(void)                        /* the keys' captions for the
     for (i = 0; i < 6; i++)
         vibe_label(VB_F1 + i, K && K[i].cap ? K[i].cap : "");
 }
+#if LNP_VIEW_SOUNDS
+#define VS_SY 114                                  /* the cards: y 114-182 */
+#define VS_SH 68
+#define VS_DY 186                                  /* the drums' strip: y 186-218 (32 px: a finger on a phone panel) */
+#define VS_DH 32
+static void vs_snd_touch(int x, int y);
+#endif
 static int vs_touch(const vibe_event *e)           /* 1: taken by the native stage */
 {
     int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e), i;
@@ -242,6 +290,10 @@ static int vs_touch(const vibe_event *e)           /* 1: taken by the native sta
             vs_down = (int8_t)i;
             vs_act(k[i].act);
         }
+#if LNP_VIEW_SOUNDS
+    } else if (y >= VS_SY && y < VS_DY + VS_DH) {
+        vs_snd_touch(x, y);
+#else
     } else if (y >= 126 && y < 216) {              /* a track's card: the track the keys play (ALGORITHM's) */
         for (i = 0; i < 4; i++)
             if (x >= VS_CX[i] && x < VS_CX[i] + 111) {   /* (QA VB-21: DR too, as DATA picks it) */
@@ -250,6 +302,7 @@ static int vs_touch(const vibe_event *e)           /* 1: taken by the native sta
                 else
                     track_select((uint32_t)i);
             }
+#endif
     }
     return 1;
 }
@@ -370,6 +423,105 @@ static void vs_tracks(void)
     }
 }
 
+#if LNP_VIEW_SOUNDS
+/* ---- (2.0, Jim 2026-12-17: no T1 / T2 / T3; design SEB3rtFZFG35iDq4H9ZyFL, VIBE alternative A) the song's sounds: a row
+ * of 4 cards (number, engine, name, "▶" still ringing, "+ LAYER"), the chosen one lit; the drums apart, a strip of their
+ * own (groove, kit, MUTED). SELECT (B, ◀ ▶) walks the list, DATA the tempo (the core's roles); a card's touch plays that
+ * sound, the chosen one's opens its pages (rehearsal); the strip's opens the drums (rehearsal), mutes them (SHOW) ---- */
+static lnp_vsounds_t vs_v;                         /* (read in the draw and in a touch: both under the core's lock) */
+static uint8_t vs_first;                           /* the row's first card: it moves only when the chosen one leaves
+                                                    * the 4 in view, so a touch never slides the row under the finger
+                                                    * (the core's first keeps the choice on the 2nd card: not here) */
+static void vs_read(void)
+{
+    lnp_view_sounds(&vs_v);
+    if (vs_v.sel != 0xFFu && vs_v.sel < vs_first)
+        vs_first = vs_v.sel;
+    else if (vs_v.sel != 0xFFu && vs_v.sel >= vs_first + 4u)
+        vs_first = (uint8_t)(vs_v.sel - 3u);
+    if (vs_first + 4u > vs_v.n)
+        vs_first = (uint8_t)(vs_v.n > 4u ? vs_v.n - 4u : 0u);
+    vs_v.first = vs_first;
+}
+static void vs_sounds(void)
+{
+    char b[24];
+    uint32_t i, k;
+    vs_read();
+    if (!vs_v.n) {
+        vg_frame(10, VS_SY, 460, VS_SH, 1, VS_SEP);
+        vg_text(lnp_cur == LNP_NONE ? "NO SONG" : "NO SOUNDS IN THIS SONG: SOUNDS (F2) ADDS ONE", 240, VS_SY + 26,
+                VG_BOLD, VS_DIM, VG_CENTER);
+    }
+    for (k = 0; k < 4u && vs_v.first + k < vs_v.n; k++) {
+        const lnp_vsnd_t *s = &vs_v.s[vs_v.first + k];
+        int x = VS_CX[k], sel = vs_v.first + k == vs_v.sel;
+        uint32_t c = sel ? VS_AM : VS_MID;
+        if (sel)
+            vg_rect(x, VS_SY, 111, VS_SH, vg_mix(0x000000, VS_AM, 0.18f));
+        vg_frame(x, VS_SY, 111, VS_SH, sel ? 2 : 1, c);
+        fmt_int(b, (int32_t)s->place + 1);
+        vg_rect(x + 5, VS_SY + 5, 22, 17, sel ? VS_AM : VS_SEP);
+        vg_text(b, x + 16, VS_SY + 6, VG_BOLD, sel ? 0x000000 : VS_HI, VG_CENTER);
+        vg_text(s->kind == 2 ? "USER" : s->eng, x + 32, VS_SY + 7, VG_SMALL, VS_DIM, VG_LEFT);
+        str_cpy(b, s->nm, sizeof b);
+        while (str_len(b) > 1u && vg_text_width(b, VG_MED) > 101)
+            b[str_len(b) - 1u] = 0;
+        vg_text(b, x + 5, VS_SY + 26, VG_MED, sel ? VS_HI : VS_AM, VG_LEFT);
+        if (s->ring)                               /* still ringing on its own (LATCH, held, its arp) */
+            vg_text("\xE2\x96\xB6 RINGING", x + 5, VS_SY + 50, VG_SMALL, VS_GR, VG_LEFT);
+        else if (s->layer != 0xFFu)
+            vg_text("+ LAYER", x + 5, VS_SY + 50, VG_SMALL, 0xAA78DC, VG_LEFT);
+    }
+    if (vs_v.first)                                /* more to the left / right: ◀ ▶ (B) scroll */
+        vg_text("\xE2\x97\x80", 2, VS_SY + 26, VG_BOLD, VS_AM, VG_LEFT);
+    if (vs_v.first + 4u < vs_v.n)
+        vg_text("\xE2\x96\xB6", 478, VS_SY + 26, VG_BOLD, VS_AM, VG_RIGHT);
+    i = vs_v.sel != 0xFFu ? vs_v.sel + 1u : 0u;    /* the chosen one's place in the list: SOUND k/n, by the cards */
+    fmt_int(b, (int32_t)i);
+    str_cpy(b + str_len(b), "/", sizeof b - str_len(b));
+    fmt_int(b + str_len(b), (int32_t)vs_v.n);
+    vg_text("SOUND", 470 - vg_text_width(b, VG_BIG) - 6, 82, VG_SMALL, VS_DIM, VG_RIGHT);
+    vg_text(b, 470, 72, VG_BIG, VS_HI, VG_RIGHT);
+    {                                              /* the drums: their own strip, never a sound of the list */
+        uint32_t dc = vs_v.muted ? VS_DIM : VS_RE;
+        vg_rect(10, VS_DY, 460, VS_DH, vg_mix(0x000000, dc, vs_v.muted ? 0.06f : 0.16f));
+        vg_frame(10, VS_DY, 460, VS_DH, 1, dc);
+        vg_text("DRUMS", 18, VS_DY + 8, VG_BOLD, dc, VG_LEFT);
+        str_cpy(b, !vs_v.groove[0] || str_eq(vs_v.groove, "OFF") ? "NO GROOVE" : vs_v.groove, sizeof b);
+        vg_text(b, 90, VS_DY + 8, VG_BOLD, vs_v.muted ? VS_DIM : VS_HI, VG_LEFT);
+        vg_text(vs_v.kitnm, 250, VS_DY + 9, VG_SMALL, VS_MID, VG_LEFT);
+        if (vs_v.muted)
+            vg_text("MUTED", 462, VS_DY + 8, VG_BOLD, VS_RE, VG_RIGHT);
+        else {
+            vg_rect(392, VS_DY + 13, 70, 6, VS_SEP);
+            vg_rect(392, VS_DY + 13, (int)((uint32_t)vs_v.level * 70u / 127u), 6, VS_RE);
+        }
+    }
+}
+static void vs_snd_touch(int x, int y)             /* a DOWN in the cards or the strip (rehearsal and SHOW) */
+{
+    uint32_t k;
+    if (y >= VS_DY && y < VS_DY + VS_DH) {
+        if (lnp_show)
+            lnp_drums_mute_toggle();
+        else
+            lnp_drums_open(0);
+        return;
+    }
+    if (y < VS_SY || y >= VS_SY + VS_SH)
+        return;
+    vs_read();
+    for (k = 0; k < 4u && vs_v.first + k < vs_v.n; k++)
+        if (x >= VS_CX[k] && x < VS_CX[k] + 111) {
+            if (vs_v.first + k == vs_v.sel && !lnp_show)
+                vq_put(VQ_TAP, B_EDIT, 80, 0);      /* the chosen one again: its sound's pages, as before */
+            else
+                lnp_play_place(vs_v.s[vs_v.first + k].place);
+        }
+}
+#endif
+
 static void vs_knobs(void)                         /* the STAGE knobs: FILTER from the middle, SPACE, DUST, PUNCH */
 {
     static const char *const KN[4] = {"FILTER", "SPACE", "DUST", "PUNCH"};
@@ -473,8 +625,18 @@ static void vs_draw(void)
         lnp_name(lnp_cur, nm);
     else
         str_cpy(nm, "NO SONG", sizeof nm);
+#if LNP_VIEW_SOUNDS
+    {                                              /* (2.0) the song's name smaller, left: SOUND k/n at its right */
+        uint32_t n = str_len(nm);
+        while (n > 1u && vg_text_width(nm, VG_BIG) > 340)
+            nm[--n] = 0;
+        vg_text(nm, 10, 72, VG_BIG, lnp_cur != LNP_NONE ? VS_HI : VS_DIM, VG_LEFT);
+    }
+    vs_sounds();
+#else
     vs_name(nm);
     vs_tracks();
+#endif
     vs_knobs();
     vs_keys();
     if (ui.msg_t && vs_msg_ok()) {                 /* a message: the white bar (zones: the momentary's place) */
@@ -559,8 +721,9 @@ static void vs_brw_rows(void)
             vg_text("FAV", 344, y + 4, VG_SMALL, c2, VG_LEFT);
         for (i = 3u; i-- > 0u;)                    /* the tracks that play it: T3 T2 T1 from the right */
             if (ts[i] == s) {
-                char tn[3] = {'T', (char)('1' + i), 0};
-                vg_rect((int)x, y + 3, 22, 17, sel ? 0x000000 : VS_TCOL[i]);
+                char tn[4];
+                v_ttag(tn, i);
+                vg_rect((int)x, y + 3, 22, 17, sel ? 0x000000 : v_tcol(i));
                 vg_text(tn, (int)x + 11, y + 4, VG_BOLD, sel ? VS_AM : 0x000000, VG_CENTER);
                 x -= 26;
             }
@@ -583,8 +746,8 @@ static void vs_brw_head2(int tab)                  /* tab: 0 SOUNDS, 1 BROWSE li
     else
         str_cpy(nm, "NO SONG", sizeof nm);
     w = 64 + w + 12 + (uint32_t)vg_text(nm, 64 + (int)w + 12, 10, VG_SMALL, VS_MID, VG_LEFT) + 12;
-    b[0] = 'T', b[1] = (char)('1' + song.sel % 3u), b[2] = 0;
-    vg_text(song.sel == TRK_DRUM ? "DR" : b, (int)w, 10, VG_BOLD, VS_TCOL[song.sel & 3u], VG_LEFT);
+    v_tname(b, song.sel);
+    vg_text(b, (int)w, 10, VG_BOLD, v_tcol(song.sel), VG_LEFT);
     fmt_int(b, (int32_t)bpm_div());
     w = (uint32_t)vg_text(b, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
     vg_text("BPM", 474 - (int)w - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
@@ -664,10 +827,9 @@ static void vs_brw_key(int i)                      /* (the control flow) */
 static void vs_brw_keys(void)
 {
     const lnp_acts_t *t = lnp_acts();
-    char tn[4] = {'T', (char)('1' + song.sel % 3u), 0, 0};
+    char tn[4];
     int i;
-    if (is_drum(TSEL))                             /* (QA VB-14, Core) the DRUM track: SEND / DR, to the drums' places */
-        tn[0] = 'D', tn[1] = 'R';
+    v_ttag(tn, is_drum(TSEL) ? TRK_DRUM : song.sel);  /* (QA VB-14, Core) the DRUM track: SEND / DR */
     vg_rect(0, 280, 480, 1, VS_SEP);
     for (i = 0; i < 6; i++) {
         uint32_t ac = VS_BRW_K[i].act;

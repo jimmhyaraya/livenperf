@@ -375,7 +375,10 @@ static int vu_event(const vibe_event *e)           /* SEND TO's KNOB 2 (WHERE), 
     if (e->type == VIBE_EV_BUTTON && e->id == VB_RETURN) {
         if (e->down && vw_pick_on()) {             /* (QA VB-20) RETURN closes PICK (the core would open the SETLIST under
                                                     * it); (QA VB-35) held 3 s: back to REH (v_prt, v_held_rel) */
-            lnp_pick = 0, ui.force = 1, v_prt = 1, v_prt_t = fm1_ms;
+#ifndef lnp_pick
+            lnp_pick = 0;
+#endif
+            ui.force = 1, v_prt = 1, v_prt_t = fm1_ms;
             return 1;
         }
         if (!e->down && v_prt)

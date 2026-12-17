@@ -16,10 +16,12 @@ static int vo_on(void)                             /* PUT ON, from SOUNDS or BRO
 }
 
 /* the rows (positions are tables: UX Expert / Jim may move them) */
+#if LNP_VIEW_SOUNDS                                /* (2.0: TO chooses the sound, PUT ON is BROWSE's) */
+static const vs_key VN_K[6] = {{"GLO", 0, VA_GLO}, {"CHOOSE", 0, VA_PUTON}, {0, 0, VA_NONE},
+#else
 static const vs_key VN_K[6] = {{"GLO", 0, VA_GLO}, {"PUT ON", 0, VA_PUTON}, {0, 0, VA_NONE},
+#endif
                                {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
-static const vs_key VO_K[6] = {{0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE},
-                               {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (Back: back; DATA: SAVE) */
 
 static void vn_keys_draw(const vs_key *K, const char *const sub[6], uint32_t dead)
 {
@@ -68,6 +70,15 @@ static const char *vn_eng(uint32_t n, char *b)     /* sound n's engine, as store
     const lnp_csong_t *c = lnp_csong(lnp_cur);
     const lnp_plc_t *p;
     uint32_t u, h = vn_trk(n);
+#if LNP_VIEW_SOUNDS                                /* (2.0, QA VB-41: the v5 place, read by the core) */
+    {
+        char nm[16];
+        (void)c, (void)p, (void)u, (void)h;
+        if (n >= 16u || !lnp_place_info(n, nm, b))
+            return "";
+        return b;
+    }
+#endif
     if (!c)                                        /* (not stored yet: as its track plays it) */
         return h < NPART ? N_ENGNAME[trk[h].eng_req % NENGINES] : "";   /* (stored: a track may be lending it to the
                                                     * sound heard while KNOB 1 picks, lnp_pv_hear) */
@@ -106,10 +117,18 @@ static void vn_rows(void)
         c2 = on ? 0x000000 : VS_DIM;
         vg_text(tag, 12, y + 4, VG_BOLD, c2, VG_LEFT);
         vg_text(nm, 40, y + 4, VG_MED, cl, VG_LEFT);
-        vg_text(vn_eng(n, eb), 176, y + 4, VG_SMALL, c2, VG_LEFT);
+        if (kd != LNP_SND_EMPTY)                   /* (QA VB-39: no empty text on an empty place) */
+            vg_text(vn_eng(n, eb), 176, y + 4, VG_SMALL, c2, VG_LEFT);
         if (kd != LNP_SND_EMPTY && LNP_ENTRY(n))
             vg_text("ON 1", 250, y + 4, VG_SMALL, c2, VG_LEFT);   /* (ENTRY BAR: its arp waits for the 1) */
         if (kd != LNP_SND_EMPTY) {                 /* its level: the track's, or the one kept with it */
+#if LNP_VIEW_SOUNDS
+            int32_t pn;
+            lv = lnp_mix_val(n, &pn);              /* (2.0: the core's, v5 place or its player) */
+            if (1)
+                ;
+            else
+#endif
             if (h == TRK_DRUM)
                 lv = (uint32_t)song.g[G_DRLVL];
             else if (h < NTRK)
@@ -119,16 +138,20 @@ static void vn_rows(void)
             vg_rect(290, y + 10, 90, 3, on ? 0x5A3A10 : VS_SEP);
             vg_rect(290, y + 10, (int)(lv * 90u / 127u), 3, on ? 0x000000 : h < NTRK ? VS_AM : VS_DIM);
         }
+#if LNP_VIEW_SOUNDS                                /* (2.0) the row is the place: no badge, "▶" still ringing */
+        if (n < 16u && lnp_place_ringing(n))
+            vg_text("\xE2\x96\xB6", 460, y + 4, VG_BOLD, on ? 0x000000 : VS_GR, VG_CENTER);
+        if (0)
+#endif
         {                                          /* the tracks that play it, their colours, from the right */
             int x = 448;
             uint32_t t;
             for (t = NTRK; t-- > 0u;) {
-                char tn[3] = {'T', (char)('1' + t), 0};
+                char tn[4];
                 if (t == TRK_DRUM ? !(h == TRK_DRUM) : !(t < NPART && lnp_tsnd[t] == n))
                     continue;
-                if (t == TRK_DRUM)
-                    tn[0] = 'D', tn[1] = 'R';
-                vg_rect(x, y + 3, 22, 17, on ? 0x000000 : VS_TCOL[t & 3u]);
+                v_ttag(tn, t);
+                vg_rect(x, y + 3, 22, 17, on ? 0x000000 : v_tcol(t));
                 vg_text(tn, x + 11, y + 4, VG_BOLD, on ? VS_AM : 0x000000, VG_CENTER);
                 x -= 26;
             }
@@ -143,10 +166,9 @@ static void vn_knobs(void)                         /* as lnp_cols_snd: SOUND n/1
     const char *un = "";
     fmt_int(v, (int32_t)lnp_snd_sel + 1);
     str_cpy(v + str_len(v), "/16", 4);
-    on[0] = 'T', on[1] = (char)('1' + h), on[2] = 0;
-    if (h == TRK_DRUM)
-        str_cpy(on, "DR", sizeof on);
-    else if (h >= NPART)
+    if (h == TRK_DRUM || h < NPART)
+        v_ttag(on, h);
+    else
         str_cpy(on, "--", sizeof on);
     if (h == TRK_DRUM)
         param_format(&GP[G_DRLVL], song.g[G_DRLVL], lv, &un);
@@ -176,13 +198,10 @@ static int vn_full(void)
 static void vn_draw(void)
 {
     const lnp_acts_t *t = lnp_acts();
-    char on[4] = {'T', (char)('1' + song.sel % 3u), 0, 0};
+    char on[4];
     const char *sub[6] = {0, on, 0, 0, 0, 0};
     uint32_t h = lnp_snd_trk(lnp_snd_sel);
-    if (h < NPART)
-        on[1] = (char)('1' + h);
-    else if (h == TRK_DRUM)
-        on[0] = 'D', on[1] = 'R';
+    v_ttag(on, h < NPART || h == TRK_DRUM ? h : song.sel % 3u);
     vs_brw_head2(0);
     vn_rows();
     vn_knobs();
@@ -220,57 +239,68 @@ static void vn_touch(int x, int y)                 /* a DOWN on SOUNDS */
     }
 }
 
-/* ---- PUT ON ---- */
+/* ---- PUT ON (2.0, coordinator via UX: "put this sound in the song") the song's places 1-16 as a 4x4 grid of touch
+ * cells (118 x 54: a finger), the one picked lit, a taken place showing what it holds; OTHER SONG... and USER...
+ * (SEND TO) on F3 / F4; the replace question in the white bar (y 263). KNOB A walks the places, SAVE / DATA puts it ---- */
+#define VO_GY 40
+#define VO_GH 55
+#define VO_GW 120
+static const vs_key VO_K[6] = {{0, 0, VA_NONE}, {0, 0, VA_NONE}, {"SONG...", "OTHER", VA_NONE},
+                               {"USER...", "SEND TO", VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (Back: back; DATA: SAVE) */
+static int vo_same(uint32_t r)                     /* place r already holds this very sound */
+{
+    return r < LNP_PON_NPL && !lnp_pon_taken(r) && lnp_snd_kind(lnp_song(lnp_cur), r) != LNP_SND_EMPTY;
+}
 static void vo_draw(void)
 {
-    char nm[16], b[16], hd[28];
-    uint32_t r, n = lnp_pon_rows(), how = 0;
+    char nm[16], b[16], hd[32];
+    uint32_t r, src = lnp_pon_on();
     const char *ask;
-    const char *sub[6] = {0, 0, 0, 0, 0, 0};
-    uint32_t src = lnp_pon_on();                   /* (its state through the function: Core renames it, de510cd) */
     if (src == LNP_PON_BRW)
         lnp_up_name(nm);
     else
         lnp_snd_label(nm, lnp_cur, src - 1u);
-    if (src == LNP_PON_BRW && lnp_pon_row < NPART)
-        lnp_pon_place(lnp_pon_row, &how);
-    ask = lnp_pon_cf ? "SAVE AGAIN: REPLACE" : how == 1u ? "SAVE REPLACES WHAT IT PLAYS"
-          : how == 3u ? "THE SONG IS FULL" : "";
-    vs_brw_head2(-1);
+    vs_pick(6, 4, 4, 2);                           /* (QA VB-38) its own header: the pick, the title, the tempo */
+    vg_rect(0, 37, 480, 1, VS_SEP);
     str_cpy(hd, "PUT ", sizeof hd);
     str_cpy(hd + 4, nm, 14);
-    str_cpy(hd + str_len(hd), " ON", sizeof hd - str_len(hd));
-    vg_text(hd, 240, 44, VG_BOLD, VS_HI, VG_CENTER);
-    vg_rect(0, 68, 480, 1, VS_SEP);
-    for (r = 0; r < n; r++) {
-        int y = 72 + (int)r * 24, on = r == lnp_pon_row, place = r < NPART || n == 1u;
-        const char *tg = lnp_pon_tag(r);
-        if (on)
-            vg_rect(0, y, 480, 23, VS_AM);
-        if (place) {
-            uint32_t ti = n == 1u ? TRK_DRUM : r;
-            vg_rect(140, y + 3, 22, 17, on ? 0x000000 : VS_TCOL[ti & 3u]);
-            vg_text(tg, 151, y + 4, VG_BOLD, on ? VS_AM : 0x000000, VG_CENTER);
-            lnp_pon_label(b, r);
-            vg_text(b, 172, y + 4, VG_MED, on ? 0x000000 : VS_HI, VG_LEFT);
-            vg_text("NOW", 340, y + 4, VG_SMALL, on ? 0x000000 : VS_DIM, VG_LEFT);
-        } else {
-            vg_text(tg, 172, y + 4, VG_MED, on ? 0x000000 : VS_MID, VG_LEFT);
-        }
+    str_cpy(hd + str_len(hd), " IN SONG", sizeof hd - str_len(hd));
+    vg_text(hd, 40, 10, VG_BOLD, VS_HI, VG_LEFT);
+    fmt_int(b, (int32_t)bpm_div());
+    {
+        uint32_t w = (uint32_t)vg_text(b, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
+        vg_text("BPM", 474 - (int)w - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
     }
-    if (*ask && !lnp_pon_cf)
-        vg_text(ask, 240, 198, VG_BOLD, VS_AM, VG_CENTER);
-    vg_rect(0, 220, 480, 1, VS_SEP);
-    vn_knob4(VS_CX[0], "PUT ON", lnp_pon_row < NPART || n == 1u ? lnp_pon_tag(lnp_pon_row)
-                                 : lnp_pon_row == 3u ? "PLACE" : "USER", VS_TCOL[0], 1, 0);
-    vn_knob4(VS_CX[1], "", "", VS_TCOL[1], 0, 0);
-    vn_knob4(VS_CX[2], "", "", VS_TCOL[2], 0, 0);
-    vn_knob4(VS_CX[3], "SAVE", "PUT ON", VS_TCOL[3], how != 3u, 1);
-    vn_keys_draw(VO_K, sub, 0u);                   /* (no message bar: BROWSE's, ENGINE ..., are not this screen's) */
-    if (lnp_pon_cf) {                              /* (QA VB-28) the question in the one place of questions: the bar */
-        vg_rect(0, 263, 480, 17, 0xFFFFFF);
-        vg_text(ask, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
+    for (r = 0; r < LNP_PON_NPL && r < 16u; r++) {
+        int x = (int)(r % 4u) * VO_GW, y = VO_GY + (int)(r / 4u) * VO_GH, on = r == lnp_pon_row;
+        int taken = lnp_pon_taken(r), same = !taken && lnp_snd_kind(lnp_song(lnp_cur), r) != LNP_SND_EMPTY;
+        uint32_t c = on ? VS_AM : taken ? VS_SEP : VS_MID;   /* (UX: the free ones bright, the taken ones dim) */
+        vg_rect(x + 2, y + 2, VO_GW - 4, VO_GH - 4, on ? VS_AM : VS_BG2);
+        vg_frame(x + 2, y + 2, VO_GW - 4, VO_GH - 4, 1, c);
+        vg_text(lnp_pon_tag(r), x + 8, y + 6, VG_BOLD, on ? 0x000000 : VS_HI, VG_LEFT);
+        if (taken || same) {
+            char eg[10];
+            uint32_t kd;
+            lnp_lbl_n = 10;                        /* (the full name, 10 letters, as the core's lists) */
+            kd = lnp_place_info(r, b, eg);
+            lnp_lbl_n = 8;
+            if (!kd)
+                lnp_pon_label(b, r);
+            while (str_len(b) > 1u && vg_text_width(b, VG_SMALL) > VO_GW - 16)
+                b[str_len(b) - 1u] = 0;
+            vg_text(b, x + 8, y + 28, VG_SMALL, on ? 0x000000 : same ? VS_GR : VS_DIM, VG_LEFT);
+        } else
+            vg_text("FREE", x + 8, y + 28, VG_BOLD, on ? 0x000000 : VS_HI, VG_LEFT);
     }
+    ask = ui.msg_t && ui.arm && ui.arm_t ? ui.msg : lnp_pon_row >= LNP_PON_NPL ? "SAVE: SEND TO"
+          : vo_same(lnp_pon_row) ? "ALREADY HERE"
+          : lnp_pon_taken(lnp_pon_row) ? "SAVE: REPLACE WHAT IT HOLDS" : "SAVE: PUT IT HERE";
+    {                                              /* (QA VB-40: the core's armed question, REPLACE n, in the bar) */
+        int q = ui.msg_t && ui.arm && ui.arm_t;
+        vg_rect(0, 263, 480, 17, q ? 0xFFFFFF : 0x000000);
+        vg_text(ask, 240, 263, VG_BOLD, q ? 0x000000 : VS_AM, VG_CENTER);
+    }
+    vn_keys_draw(VO_K, (const char *const[6]){0, 0, 0, 0, 0, 0}, 0u);
 }
 static void vo_key(int i)                          /* (the control flow) */
 {
@@ -279,14 +309,21 @@ static void vo_key(int i)                          /* (the control flow) */
         vq_put(VQ_TAP, B_HOME, 80, 0);
     else if (a == VA_SAVE)
         vs_act(a);
+    else if (i == 2 || i == 3) {                   /* OTHER SONG... / USER...: there, then SAVE (SEND TO) */
+        lnp_pon_knob((int32_t)(LNP_PON_NPL + (uint32_t)(i - 2)) - (int32_t)lnp_pon_row);
+        vs_act(VA_SAVE);
+    }
 }
-static void vo_touch(int x, int y)                 /* a DOWN on PUT ON: a row picks it; the row picked, SAVE */
+static void vo_touch(int x, int y)                 /* a DOWN on PUT ON: a cell picks it; the cell picked, SAVE */
 {
-    if (y >= 72 && y < 72 + (int)lnp_pon_rows() * 24) {
-        uint32_t r = (uint32_t)(y - 72) / 24u;
-        if (r == lnp_pon_row)
-            vs_act(VA_SAVE);
-        else
+    if (y >= VO_GY && y < VO_GY + 4 * VO_GH) {
+        uint32_t r = (uint32_t)((y - VO_GY) / VO_GH) * 4u + (uint32_t)(x / VO_GW);
+        if (r >= LNP_PON_NPL)
+            return;
+        if (r == lnp_pon_row) {
+            if (!vo_same(r))                       /* (UX: ALREADY HERE, SAVE does nothing) */
+                vs_act(VA_SAVE);
+        } else
             lnp_pon_knob((int32_t)r - (int32_t)lnp_pon_row);
     } else if (y >= 282) {
         vo_key(x / 80);

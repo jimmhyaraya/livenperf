@@ -40,10 +40,9 @@ static const vs_key *vw_keys(void)
 #define VW_PSY 52
 static void vw_tag(int x, int y, uint32_t t, int dim)   /* a track's badge: T1 T2 T3 DR in its colour */
 {
-    char tn[3] = {'T', (char)('1' + t), 0};
-    if (t == TRK_DRUM)
-        tn[0] = 'D', tn[1] = 'R';
-    vg_rect(x, y, 22, 17, dim ? VS_DIM : VS_TCOL[t & 3u]);
+    char tn[4];
+    v_ttag(tn, t);
+    vg_rect(x, y, 22, 17, dim ? VS_DIM : v_tcol(t));
     vg_text(tn, x + 11, y + 1, VG_BOLD, 0x000000, VG_CENTER);
 }
 static void vw_ring(void)                          /* (QA STAGE-11) RETURN held: the 3 s to the other mode, as STAGE */
@@ -91,7 +90,9 @@ static void vw_pick_touch(int x, int y)
     int c = (x - VW_PX) / VW_PSX, r = (y - VW_PY) / VW_PSY;
     if (x < VW_PX || y < VW_PY || c > 3 || r > 3 || (x - VW_PX) % VW_PSX >= VW_PW || (y - VW_PY) % VW_PSY >= VW_PH)
         return;
+#ifndef lnp_pick                                   /* (2.0: no PICK, the core's lnp_pick is a constant 0) */
     lnp_pick = 0;                                  /* (as a white key, lnp_pick_key: picked, PICK closed) */
+#endif
     ui.force = 1;
     if (!lnp_snd_pick((uint32_t)(r * 4 + c)))
         ui_message("NO SUCH SOUND");
