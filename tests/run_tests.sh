@@ -370,6 +370,10 @@ fi
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_view_test" tests/lnp_view_test.c -lm
 run "LIVEnPERF 2.0-A: the page's model for a port (lnp_view: columns, title k/n, footer, rows, header)" "$OUT/lnp_view_test"
+# LIVEnPERF 2.0 (Jim 2026-12-17): FM6's algorithm drawn on the unit (the ALG cell, the knob's large view), ASan + UBSan
+$CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
+    -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_alg_test" tests/lnp_alg_test.c -lm
+run "LIVEnPERF 2.0: FM6's algorithm drawn (32 layouts, carriers below, modulators above, its box; the EDIT 1 cell)" "$OUT/lnp_alg_test"
 # LIVEnPERF 2.0 (QA navigation NV-03, NV-09..NV-14): a question armed is a no to any other button, key or knob, its text
 # gone with it; PAT BANK's DELETE one of them; the level wheel from the drums where HOME goes. ASan + UBSan
 for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do

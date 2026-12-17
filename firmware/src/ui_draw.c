@@ -765,6 +765,8 @@ UI_SMALL static void graph_big(void)
             y0 = 30;
         }
         cv_text(x0, y0 + 2, &FONT_S, ui.big_l[c], TE_COL[c & 3u]);
+        if (n > 1u && lnp_alg_cell(c, x0, y0))         /* LIVEnPERF 2.0: FM6's ALG, the algorithm drawn (lnp_pages.c) */
+            continue;
         x = cv_text(x0, y0 + 20, &FONT_L, ui.big_v[c], ui.big_c[c] == C_DIM ? C_DIM : ui.big_c[c] == C_WHITE ? C_WHITE : C_HI);
         if (ui.big_u[c][0])
             cv_text(x + 4, y0 + 34, &FONT_S, ui.big_u[c], C_GRAY);
