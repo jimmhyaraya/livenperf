@@ -94,7 +94,7 @@ export class Store {
     const all = await bkList(rq), items = all.filter((it) => ANY_IDS.includes(it.id));
     USER_SLOTS.max = userLayout(all).slots;                    // (1.4: a song's USER slot past it reads as before 1.4)
     // (1.4: 7 banks of 3,136 B; INFO's song version 3)
-    const L = songLayOf(new Map(items.map((it) => [it.id, { length: it.len }])), info && info.songVer >= 4 ? SONG_LAY[4] : info && info.songVer >= 3 ? SONG_LAY[3] : null);
+    const L = songLayOf(new Map(items.map((it) => [it.id, { length: it.len }])), info && info.songVer >= 5 ? SONG_LAY[5] : info && info.songVer >= 4 ? SONG_LAY[4] : info && info.songVer >= 3 ? SONG_LAY[3] : null);
     const bad = new Set(items.filter((it) => !Store.knownLength(it.id, it.len, L)).map((it) => it.id));
     const total = items.reduce((s, it) => s + it.len, 0) || 1;
     let done = 0;

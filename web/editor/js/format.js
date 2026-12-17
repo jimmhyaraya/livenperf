@@ -154,14 +154,20 @@ export const SONG_LAY = {
   2: { v: 2, perBank: 3, banks: 9, size: 1280, bank: 3840 },
   3: { v: 3, perBank: 4, banks: 7, size: 784, bank: 3136 },
   4: { v: 4, perBank: 14, banks: 2, size: 274, bank: 3836 },     // (1.4.1: songs as references, 41..42; the 28th place ignored)
+  5: { v: 5, perBank: 14, banks: 2, size: 274, bank: 3836 },     // (2.0: 16 equal sound places and the song's own drums; the same banks and size as v4)
 };
 export const songIds = (L) => Array.from({ length: L.banks }, (_, b) => LNP.OBJ_SONG0 + b);
 export const isSongId = (id) => id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS;   // (either layout's)
 // the layout of a Map id -> bytes (a file, a unit's objects): a bank of 3,136 B, or no bank 48 / 49 among 41..47 -> v3
 export function songLayOf(objs, hint = null) {
-  for (const [id, d] of objs) if (isSongId(id) && d && d.length) return d.length === SONG_LAY[4].bank ? SONG_LAY[4] : d.length === SONG_LAY[3].bank ? SONG_LAY[3] : SONG_LAY[2];
+  // (2.0) a 3,836 B bank is v4 or v5: the version byte of its first song says which (an all-empty bank: the hint)
+  const v5 = (d) => { if (!d.subarray) return null; for (let i = 0; i < SONG_LAY[5].perBank; i++) { const r = d.subarray(i * SONG_LAY[5].size, (i + 1) * SONG_LAY[5].size); if (r[0] === LNP.USED) return r[1] === 5; } return null; };
+  for (const [id, d] of objs) if (isSongId(id) && d && d.length) {
+    if (d.length === SONG_LAY[4].bank) { const is5 = v5(d); return is5 || (is5 === null && hint && hint.v === 5) ? SONG_LAY[5] : SONG_LAY[4]; }
+    return d.length === SONG_LAY[3].bank ? SONG_LAY[3] : SONG_LAY[2];
+  }
   const ids = [...objs.keys()].filter(isSongId);
-  if (ids.length && hint && hint.v === 4 && ids.every((id) => id < LNP.OBJ_SONG0 + 2)) return SONG_LAY[4];
+  if (ids.length && hint && hint.v >= 4 && ids.every((id) => id < LNP.OBJ_SONG0 + 2)) return hint;
   if (ids.length) return ids.some((id) => id >= LNP.OBJ_SONG0 + 7) ? SONG_LAY[2] : SONG_LAY[3];
   return hint || SONG_LAY[2];
 }
@@ -275,22 +281,111 @@ export function songUnpack4(c) {
   }
   return s;
 }
+
+// ------------------------------------------------------------- 2.0: the v5 record (contract 2.0, Core 17-Dec-2026) ---
+// 16 equal sound places (a sound by reference with its own level, pan, mute, pattern and LAYER partner), the arp of the
+// places on MODE PAT, and the song's own drums (kit + values). The editor's model of it: s.v5 = {pl[16], arp[8], dkit, dathi, dp[64]}
+export const SONG5 = { place: 24, PL: 7, NPL: 16, arp: 136, ARPL: 9, NARP: 8, dkit: 208, dathi: 209, dp: 210, NDR: 64, LV_OWN: 0xFF, PAN_OWN: -128 };
+export const emptyPlace = () => ({ on: false, user: 0, e: 0, p: 0, mpat: false, mute: false, level: null, pan: null, pat: 0, layer: 0 });
+export const defaultDrums = () => { const dp = new Array(SONG5.NDR).fill(0); dp[P_LEVEL] = SONG4.LV_DEF; return { dkit: 0, dathi: 0, dp }; };
+// the places a v5 record holds, from its bytes
+export function unpack5(c) {
+  const F = SONG5, pl = [], arp = [];
+  for (let n = 0; n < F.NPL; n++) {
+    const q = F.place + n * F.PL, f = c[q], on = (f & 3) === 1, r = c[q + 1] | (c[q + 2] << 8), user = on && r & 0x8000 ? (r & 0x7FFF) : 0;
+    pl.push(!on ? emptyPlace() : { on, user, e: user ? 0 : (r >> 8) & 127, p: user ? 0 : r & 255, mpat: !!(f & 64), mute: !!(f & 128),
+      level: c[q + 3] === F.LV_OWN ? null : c[q + 3] & 127, pan: s8(c[q + 4]) === F.PAN_OWN ? null : s8(c[q + 4]), pat: c[q + 5], layer: c[q + 6] });
+  }
+  for (let j = 0; j < F.NARP; j++) arp.push(Array.from(c.subarray(F.arp + j * F.ARPL, F.arp + (j + 1) * F.ARPL)));
+  return { pl, arp, dkit: c[F.dkit], dathi: c[F.dathi], dp: Array.from(c.subarray(F.dp, F.dp + F.NDR)) };
+}
+// the model -> into a v5 record (c: its bytes, kept where the editor knows nothing)
+export function pack5into(c, m) {
+  const F = SONG5;
+  m.pl.forEach((x, n) => {
+    const q = F.place + n * F.PL;
+    c.fill(0, q, q + F.PL);
+    if (!x.on) return;
+    c[q] = 1 | (x.mpat ? 64 : 0) | (x.mute ? 128 : 0);
+    const r = x.user ? 0x8000 | (x.user & 0x7FFF) : ((x.e & 127) << 8) | (x.p & 255);
+    c[q + 1] = r & 255; c[q + 2] = r >> 8;
+    c[q + 3] = x.level == null ? F.LV_OWN : clamp(x.level, 0, 127); c[q + 4] = (x.pan == null ? F.PAN_OWN : clamp(x.pan, -64, 63)) & 255;
+    c[q + 5] = clamp(x.pat, 0, 24); c[q + 6] = clamp(x.layer, 0, 16);
+  });
+  for (let j = 0; j < F.NARP; j++) { const a = m.arp[j] || []; for (let i = 0; i < F.ARPL; i++) c[F.arp + j * F.ARPL + i] = a[i] || 0; }
+  c[F.dkit] = m.dkit; c[F.dathi] = m.dathi;
+  for (let i = 0; i < F.NDR; i++) c[F.dp + i] = (m.dp[i] || 0) & 255;
+  return c;
+}
+// v4 record -> v5 (what the unit does at power-on, lnp_c_conv; the editor needs it to put a v4 song on a v5 store): places keep
+// their index; the drum place becomes empty; the bank patterns of places 1..7 -> place.pattern; the PAT arps of places 1..7 ->
+// arp slots; the drums' record -> dkit / dathi / dp (no drums: the factory kit, default values)
+export function song4to5(c4) {
+  const c = new Uint8Array(SONG_LAY[5].size), O = OFF.song, G = SONG4, F = SONG5;
+  if (c4[O.used] !== LNP.USED || c4[O.ver] !== 4) return c;
+  c.set(c4.subarray(0, G.pref)); c[O.ver] = 5;
+  const dr = c4[G.drum] < LNP.SND ? c4[G.drum] : 0xFF, ar = [];
+  for (let n = 0; n < F.NPL; n++) {
+    const q = G.plc + n * G.PLC, o = F.place + n * F.PL, k = c4[q] & 3;
+    if (k !== 1 || n === dr) continue;                                  // (kind 2: the drums leave the list)
+    c[o] = 1 | (c4[q] & 0x80) | (c4[F.arp + 0] === 0 ? 0 : 0);
+    const su = c4[q + 3] | (c4[q + 4] << 8);
+    const r = su ? 0x8000 | su : ((c4[q + 1] & 127) << 8) | c4[q + 2];
+    c[o + 1] = r & 255; c[o + 2] = r >> 8;
+    c[o + 3] = c4[q + 5]; c[o + 4] = c4[q + 6];
+    if (n < LNP.SND) c[o + 5] = c4[G.pref + n];
+    if (n < LNP.SND && c4[G.arp + n * G.NARP] === G.AM_PAT && ar.length < F.NARP) { c[o] |= 64; ar.push([1 + n, ...c4.subarray(G.arp + n * G.NARP, G.arp + (n + 1) * G.NARP)]); }
+  }
+  ar.forEach((a, j) => c.set(a, F.arp + j * F.ARPL));
+  if (dr !== 0xFF) { c[F.dkit] = c4[G.dkit]; c[F.dathi] = c4[G.dathi]; c.set(c4.subarray(G.dp, G.dp + G.NDR), F.dp); }
+  else { const d = defaultDrums(); c[F.dkit] = d.dkit; c[F.dathi] = d.dathi; c[F.dp] = d.dp[0]; }
+  return c;
+}
+// v5 -> the editor's legacy v4 projection (for the views that still read s.snd / s.ref): places keep their index, no drum place
+export function song5to4(c5) {
+  const c = new Uint8Array(SONG_LAY[4].size), O = OFF.song, G = SONG4, F = SONG5;
+  if (c5[O.used] !== LNP.USED || c5[O.ver] !== 5) return c;
+  c.set(c5.subarray(0, G.pref)); c[O.ver] = 4; c[G.drum] = 0xFF;
+  for (let n = 0; n < F.NPL; n++) {
+    const q = F.place + n * F.PL, o = G.plc + n * G.PLC;
+    if ((c5[q] & 3) !== 1) continue;
+    const r = c5[q + 1] | (c5[q + 2] << 8);
+    c[o] = 1 | (c5[q] & 0x80);
+    if (r & 0x8000) { c[o + 3] = r & 255; c[o + 4] = (r >> 8) & 127; } else { c[o + 1] = (r >> 8) & 127; c[o + 2] = r & 255; }
+    c[o + 5] = c5[q + 3]; c[o + 6] = c5[q + 4];
+    if (n < LNP.SND) c[G.pref + n] = c5[q + 5];
+  }
+  return c;
+}
+// a v5 song's record: the header from the song's fields, the rest from its model; what the editor does not know stays
+export function encode5(s) {
+  const c = Uint8Array.from(s.rec5 || new Uint8Array(SONG_LAY[5].size)), v = new DataView(c.buffer), O = OFF.song;
+  c[O.used] = LNP.USED; c[O.ver] = 5; c[O.np] = s.np; c[O.root] = s.root % 12; c[O.scale] = s.scale; c[O.sig] = s.sig;
+  v.setInt16(O.bpm, clamp(s.bpm, 40, 240), true); v.setInt16(O.swing, clamp(s.swing, 0, 100), true);
+  wrStr(c, O.name, 12, s.name || " ");
+  return pack5into(c, s.v5);
+}
 // a unit's record (layout L) <-> the editor's (v2, 1,280 B)
-const fromUnit = (r, L) => (L.v === 4 ? songUnpack(songUnpack4(r)) : L.v === 3 ? songUnpack(r) : r);
-const toUnit = (r, L) => (L.v === 4 ? songPack4(songPack(r)) : L.v === 3 ? songPack(r) : r);
+const fromUnit = (r, L) => (L.v === 5 ? songUnpack(songUnpack4(song5to4(r))) : L.v === 4 ? songUnpack(songUnpack4(r)) : L.v === 3 ? songUnpack(r) : r);
+const toUnit = (r, L) => (L.v === 5 ? song4to5(songPack4(songPack(r))) : L.v === 4 ? songPack4(songPack(r)) : L.v === 3 ? songPack(r) : r);
 export function decodeBank(b, bank, L = SONG_LAY[2]) {
   const out = [];
   for (let i = 0; i < L.perBank; i++) {
     const k = bank * L.perBank + i;
     if (k >= LNP.SONGS) break;                                   // (v3: the 28th place)
     const r = b && b.length === L.bank ? b.subarray(i * L.size, (i + 1) * L.size) : null;
-    out.push(r ? decodeSong(fromUnit(r, L), k, L.v === 4) : emptySong(k));
+    const sg = r ? decodeSong(fromUnit(r, L), k, L.v >= 4) : emptySong(k);
+    if (r && L.v === 5 && sg.used) { sg.v5 = unpack5(r); sg.rec5 = Uint8Array.from(r); }   // (2.0: the places and the drums are the model's; s.snd / s.ref a projection)
+    out.push(sg);
   }
   return out;
 }
 export function encodeBank(songs, L = SONG_LAY[2]) {
   const b = new Uint8Array(L.bank);
-  songs.slice(0, L.perBank).forEach((s, i) => { const r = encodeSong(s); b.set(toUnit(r, L), i * L.size); });
+  songs.slice(0, L.perBank).forEach((s, i) => {
+    if (L.v === 5 && s.used && s.v5) { b.set(encode5(s), i * L.size); return; }
+    const r = encodeSong(s); b.set(toUnit(r, L), i * L.size);
+  });
   return b;
 }
 // a Map's song banks (either layout) -> the same songs in layout L (the rest of the Map as it is). A bank absent from the
