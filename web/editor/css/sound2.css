@@ -13,3 +13,122 @@
 .sed fieldset.pg .ctls>label.f select{font:20px/1.1 LNPBIG,LNP,system-ui,sans-serif;background:transparent;color:#ffe2b0;border:0;padding:0;min-width:0;max-width:100%}
 @media (pointer:coarse){.sed fieldset.pg .ctls>label.f{min-height:88px}}
 @media (max-width:700px){.sed fieldset.pg .ctls{grid-template-columns:repeat(2,minmax(0,1fr))}.sedname{font-size:26px}}
+/* editor 2.0 (UX feedback): LNP only at 16px, LNPBig only at 32px, system-ui 14px only for help paragraphs */
+:root { font-size: 16px; }
+body, button, .btn, select, input, textarea, th, td, legend, label, .tabs button, .pill, .chk, .chip, .brand, .brand .ver, .list .meta, .orig, .o, .comlic, .src, .kn .kval, .kn .klab, .ubox, .ubox b, .sed .seg button, button.small, .btn.small, .sed .pgrid .pn, .sed .pgrid .pl, .libpanel li .tag, .spick td.kindc, .sbl thead th, .cmgrp > b, .flow .box b, .flow .box span, .part td, table.ped th, table.ped td.h, .list .ctl button, .sed .trans .tval, .sedhead .chip, .sed .ctls > .pagecap, .play .pvel, .play .poct, .sed .ctls > label.f > span { font-family: LNP, ui-monospace, monospace; font-size: 16px; letter-spacing: 0; font-weight: 400; line-height: 1.2; }
+body { line-height: 1.3; }
+.note, p, small, .muted, .headHelp, .foot, .banner, .patmsg, .sed .row > .live, .cmNotes, .empty-state, .play .pkh, .play .pstat, ol.help, .cmHow { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; line-height: 1.4; letter-spacing: 0; text-transform: none; }
+button.primary { font-weight: 400; }
+input[type=text], .cmName, .cmSound { font-family: LNP, ui-monospace, monospace; font-size: 16px; letter-spacing: 0; }
+input[type=range] { accent-color: #ffb54a; }
+h1, h2, .card > h2, .sedname, .vcval, .sed .ctls > label.f select { font-family: LNPBig, LNP, monospace; font-size: 32px; line-height: 1.1; letter-spacing: 0; font-weight: 400; }
+.card h2 { color: var(--label); }
+button.small, .btn.small, .sed .seg button { font-size: 16px; }
+.sed h3 { font-size: 16px; letter-spacing: 0; }
+svg.vz .vt { font-family: LNP, monospace; font-size: 10px; }
+
+/* panel = graphic on top (full width) + 4 cells below */
+.sed .sedgrid { align-items: stretch; }
+.sed .sedgrid > fieldset.pg { align-self: stretch; }
+.sed fieldset.pg { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; padding: 10px 12px 12px; }
+.sed fieldset.pg.arp, .sed fieldset.pg.pat { display: flex; }
+.sed fieldset.pg.vzp .viz, .sed fieldset.pg .viz { flex: 1 1 132px; width: 100%; min-height: 132px; display: flex; flex-direction: column; gap: 8px; background: #0a0806; border-radius: 10px; }
+.sed .viz svg.vz, .sed .viz svg.vz.wide, .sed .viz svg.vz.alg { width: 100%; height: 100%; min-height: 132px; flex: 1 1 auto; display: block; }
+.sed .viz.arpv { margin: 0; }
+.sed fieldset.pg .ctls { flex: 0 0 auto; width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.sed .vc, .sed fieldset.pg .ctls > label.f { min-height: 72px; min-width: 0; }
+.sed fieldset.pg .ctls > label.f > span, .vclab { font-size: 16px; }
+.sed fieldset.pg .ctls > label.f select { width: 100%; }
+@media (max-width: 700px) { .sed fieldset.pg .ctls { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sedname { font-size: 32px; } .sed .sedgrid { grid-template-columns: 1fr; } }
+
+/* piano strip */
+.play.card { padding: 10px 12px; }
+.play .prow { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; margin: 0 0 8px; }
+.play .prow > button { min-width: 36px; }
+.play .poct { min-width: 0; padding: 0 10px; text-align: center; }
+.play .pv { display: flex; align-items: center; gap: 8px; margin-left: auto; padding: 4px 12px; background: #0a0806; border: 1px solid #33291d; border-radius: 10px; color: #ffb54a; }
+.play .pv input { width: 140px; accent-color: #ffb54a; }
+.play .pvel { font-family: LNPBig, LNP, monospace; font-size: 32px; min-width: 3ch; text-align: right; color: #ffe2b0; line-height: 1; }
+.play .pkeys { height: 52px; gap: 1px; }
+.play .pkey { background: #e9d3a8; border: 0; border-radius: 0 0 4px 4px; }
+.play .pkey.blk { background: #2a2118; height: 62%; border-radius: 0 0 3px 3px; }
+.play .pkey.on { background: #ffb54a; }
+@media (max-width: 520px) { .play .prow { flex-wrap: wrap; } .play .pv { margin-left: 0; width: 100%; } .play .pv input { flex: 1; } }
+/* specificity fixes */
+.card h2.sedname, .sedhead h2.sedname { font-family: LNPBig, LNP, monospace; font-size: 32px; color: #ffe2b0; letter-spacing: 0; text-transform: uppercase; }
+.sed fieldset.pg legend, .sed .seg-f > span, .sed .f > span, .f > span, .sed .trans > span, .section.card .src, section.card .src, .sed .row .f > span { font-family: LNP, ui-monospace, monospace; font-size: 16px; letter-spacing: 0; font-weight: 400; }
+.sed fieldset.pg .ctls > .pagecap { font-family: LNP, ui-monospace, monospace; font-size: 16px; letter-spacing: 0; }
+.sed fieldset.pg .ctls > label.f select option, select option { font-family: LNP, ui-monospace, monospace; font-size: 16px; background: #14110d; color: #ffe2b0; }
+h3, .sed h3, .libpanel h3 { font-family: LNP, ui-monospace, monospace; font-size: 16px; letter-spacing: 0; font-weight: 400; }
+button.star { font-size: 16px; }
+/* select cells: the native <select> is a transparent overlay over the value text */
+.vc-sel { position: relative; cursor: pointer; }
+.vc-sel select.vcsel { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; padding: 0; border: 0; font-size: 16px; }
+
+/* ===== sound editor 2.0 layout (compact, 4px grid; fits ~1280x800, page scrolls a little) ===== */
+.sed { margin-top: 8px; padding-top: 8px; border-top: 0; }
+.sedhead { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin: 0 0 4px; }
+.sedid { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; min-width: 0; flex: 1 1 320px; }
+.sedid .crumb { flex: 0 0 100%; margin: 0; color: #8a6a3a; line-height: 1.1; }
+.sedhead input.sedname { flex: 0 1 auto; width: 12.5ch; max-width: 100%; min-width: 0; height: 36px; padding: 0 4px; margin: 0 0 0 -4px; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; outline: none; color: #ffe2b0; font-family: LNPBig, LNP, monospace; font-size: 32px; line-height: 36px; text-transform: uppercase; }
+.sedhead input.sedname:hover { border-bottom-color: #33291d; }
+.sedhead input.sedname:focus { border-bottom-color: #ffb54a; background: #0a0806; }
+.sedhead .chips { margin: 0; gap: 4px; display: flex; flex-wrap: wrap; }
+.sedhead .chip { padding: 4px 12px; border-radius: 999px; line-height: 1.1; }
+.sedhead .chip.cat { color: #8fb4ee; border-color: #3a4a66; }
+.sedact { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: flex-end; }
+.sedact button { padding: 4px 12px; }
+.sedact button.primary { background: #ffb54a; color: #1a1206; border-color: #ffb54a; }
+.sed > p.note.help { margin: 0 0 8px; color: #8a6a3a; }
+.sed .sedtools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 16px; margin: 0 0 8px; }
+.sed .sedtools .f { margin: 0; }
+.sed .sedtools .f > span { display: block; margin-bottom: 2px; color: #8a6a3a; }
+.sed .sedtools .trans .row { margin: 0; gap: 4px; align-items: center; flex-wrap: nowrap; }
+.sed .sedtools .trans .tval { min-width: 5ch; text-align: center; }
+.sed .sedtools select { padding: 2px 8px; }
+
+.sed .sedgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 8px; }
+.sed .sedgrid > fieldset.pg { margin: 0; min-width: 0; align-self: stretch; }
+.sed fieldset.pg { padding: 4px 8px 8px; gap: 8px; margin: 0; }
+.sed fieldset.pg legend { padding: 0 4px; line-height: 1.1; }
+.sed fieldset.pg.vzp .viz, .sed fieldset.pg .viz { flex: 0 0 auto; min-height: 0; height: 120px; overflow: hidden; }
+.sed .viz svg.vz, .sed .viz svg.vz.wide, .sed .viz svg.vz.alg { min-height: 0; height: 100%; width: 100%; }
+.sed .sedgrid > fieldset.pg .ctls { flex: 1 1 auto; align-content: start; }
+.sed fieldset.pg .ctls { gap: 4px; }
+.sed fieldset.pg .ctls > .pagecap { display: none; }
+.sed .vc, .sed fieldset.pg .ctls > label.f { min-height: 64px; padding: 4px 10px; gap: 2px; border-radius: 8px; }
+.vc-sel { position: relative; cursor: pointer; }
+.vc-sel select.vcsel { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; padding: 0; border: 0; }
+
+/* strip: arp, voice, slicer, FX, level in one row of columns, wrapping */
+.sed .sedstrip { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; align-items: stretch; margin: 0 0 8px; }
+.sed .sedstrip > fieldset.pg { min-width: 0; }
+.sed .sedstrip fieldset.pg .ctls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sed .sedstrip fieldset.pg.arp .seg { gap: 4px; }
+.sed .sedstrip fieldset.pg.arp .seg button { padding: 2px 8px; }
+.sed .sedstrip fieldset.pg.arp .f.seg-f { margin: 0 0 4px; }
+.sed .sedstrip fieldset.pg.arp .f.seg-f > span { display: none; }
+.sed .sedstrip fieldset.pg.arp p.note { margin: 0; }
+
+.play.card { padding: 8px; margin: 0 0 8px; }
+.play .prow { margin: 0 0 4px; }
+.play .pkeys { height: 48px; }
+.play .pkh, .play .pstat { margin: 4px 0 0; }
+
+@media (max-width: 700px) {
+  .sed .sedgrid { grid-template-columns: minmax(0, 1fr); }
+  .sed fieldset.pg .ctls, .sed .sedstrip fieldset.pg .ctls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sed .sedstrip { grid-template-columns: minmax(0, 1fr); }
+  .sedact { justify-content: flex-start; }
+  .sedhead input.sedname { width: 100%; }
+  .sed .sedtools { flex-direction: column; align-items: stretch; }
+  .sed .sedtools .trans .row { flex-wrap: wrap; }
+}
+/* iteration 2: fill the panels, tighter strip */
+.sed fieldset.pg.vzp .viz, .sed fieldset.pg .viz { flex: 1 1 120px; height: auto; min-height: 120px; }
+.sed .sedgrid > fieldset.pg .ctls { flex: 0 0 auto; }
+@media (min-width: 1000px) {
+  .sed .sedstrip { grid-template-columns: 1.25fr 1.5fr 1fr 1.5fr .75fr; }
+  .sed .sedstrip > fieldset:nth-child(2) .ctls, .sed .sedstrip > fieldset:nth-child(4) .ctls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sed .sedstrip .vc, .sed .sedstrip fieldset.pg .ctls > label.f { padding: 4px 8px; }
+}

@@ -9,7 +9,7 @@ const assert = require("node:assert/strict");
   await p.screenshot({ path: "/tmp/smk/sb.png" });
   await p.selectOption("#sb select.origsel", "user"); await p.waitForTimeout(400);
   console.log("user rows", await p.locator("#sb tbody tr").count());
-  await p.click("#sb h2"); await p.keyboard.press("ArrowDown"); await p.waitForTimeout(2500); console.log(await p.textContent("#msg"));
+  await p.click("#sb h2", { position: { x: 6, y: 6 } }); await p.keyboard.press("ArrowDown"); await p.waitForTimeout(2500); console.log(await p.textContent("#msg"));
   await p.keyboard.press("Enter"); await p.waitForTimeout(300); assert.equal(await p.locator(".uto").count(), 1, "Enter opens To song");
   await p.selectOption("#sb select.origsel", "fac"); await p.waitForTimeout(400);
   await p.fill("#sb input[type=search]", "preset 2"); await p.waitForTimeout(300);

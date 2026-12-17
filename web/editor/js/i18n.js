@@ -856,3 +856,5 @@ Object.assign(STR.en, {
 Object.assign(STR.es, {
   lpTitle: "La canción", lpSong: "Canción", lpFree: "libre", lpHint: "Arrastra un sonido a un lugar ({n}/16).", lpDrumsT: "La batería es propia de la canción: se ajusta en la tarjeta Batería de la canción.",
 });
+Object.assign(STR.en, { crumbSnd: "{song} · SOUND {n} OF {m}", crumbUser: "USER {u}", sndNameT: "Click to rename the sound.", saveTo: "Save to {u}", closeSnd: "Close" });
+Object.assign(STR.es, { crumbSnd: "{song} · SONIDO {n} DE {m}", crumbUser: "USER {u}", sndNameT: "Clic para renombrar el sonido.", saveTo: "Guardar en {u}", closeSnd: "Cerrar" });
