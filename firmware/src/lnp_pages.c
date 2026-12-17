@@ -1211,7 +1211,7 @@ UI_SMALL static void lnp_cols_scn(uint32_t g)
         if (!lnp_parts_on) {                         /* (0.7: the parts hidden, the sends the sound's; no part to erase) */
             draw_column(2, "COLOR", ex ? LNP_SCOLN[lnp_scn_col(0)] : "--", "", ex ? LNP_SCOL[lnp_scn_col(0)] : C_DIM, -1,
                         ICON_AUTO);                  /* (1.1, Jim: the song's colour, STAGE's band; PART 1's kept) */
-            draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
+            lnp_act_cols(3);                             /* (QA NV-03: KNOB 4 ENTER shown, as on the other pages) */
             return;
         }
         draw_column(2, "FX", !ex ? "--" : (lnp_scn[lnp_scn_sel].dry & 7u) ? "DRY" : "SND", "", ex ? VAL(2u) : C_DIM, -1,
@@ -2234,6 +2234,10 @@ UI_SMALL static const lnp_acts_t *lnp_acts(void)          /* the page's actions 
         return 0;
     if (lnp_act_pg != ui.page)                           /* (another page: its first action) */
         lnp_act_pg = ui.page, lnp_act = 0;
+    if (g == GR_LSCN2 && !lnp_parts_on) {                /* (QA NV-03: the parts hidden, no part to erase: ENTER alone, */
+        static const lnp_acts_t DR = {GR_LSCN2, 0, 1, {LA(LA_ENTER, 0)}};   /* in its column) */
+        return &DR;
+    }
     for (i = 0; i < NELEM(LNP_ACTS); i++)
         if (LNP_ACTS[i].g == g)
             return &LNP_ACTS[i];

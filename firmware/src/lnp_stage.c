@@ -1363,6 +1363,11 @@ UI_SMALL static void lnp_lvl_wheel(void)
     else if (on_drum_page() || (!ui.home && pg->graph == GR_LGRV)) {   /* (2.0) GROOVE, GRID, KIT, DRUM: one level, */
         if (d > 0)                                       /* siblings (SELECT); up to PARTS (hidden: the song), nothing */
             return;                                      /* below */
+        if (!lnp_parts_on) {                             /* (QA NV-14: where HOME goes, the song's DRUMS page) */
+            ui.force = 1;
+            lnp_open_graph(GR_LSCN2);
+            return;
+        }
         lv = 4;
     } else if (ui.home || pg->scope == SC_TRK)
         lv = 2;
