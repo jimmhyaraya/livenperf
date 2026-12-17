@@ -278,6 +278,10 @@ UI_SMALL static uint32_t lnp_mix_val(uint32_t n, int32_t *pan)   /* place n's le
             *pan = trk[t].p[P_PAN];
             return (uint32_t)trk[t].p[P_LEVEL] & 127u;
         }
+    if (lnp_mix_k == lnp_cur + 1u && ((lnp_mix_has >> n) & 1u)) {   /* (E30: changed, not saved yet) */
+        *pan = lnp_mix_pn[n];
+        return (uint32_t)lnp_mix_lv[n] & 127u;
+    }
     d = &lnp_song(lnp_cur)->snd[n];                    /* (the sound's own: the defaults, as lnp_sound_put gives them) */
     *pan = LNP_SP(d, P_PAN) == LNP_PAN_OWN ? 0 : LNP_SP(d, P_PAN);
     return LNP_SP(d, P_LEVEL) == LNP_LV5_OWN ? LNP_LV_DEF : (uint32_t)LNP_SP(d, P_LEVEL) & 127u;
@@ -393,7 +397,14 @@ UI_SMALL static int lnp_on_tracks_draw(void)     /* 1: MIX drawn (a song loaded)
         str_cpy(nm, "DRUMS", sizeof nm);
     lnp_fitn(nm, 6);
     str_cpy(v[0], nm, 8);
-    fmt_int(v[1], (int32_t)lv * 100 / 127);
+    {                                                    /* (2.0, QA QW-V20-E31: in dB, as SOUNDS and EDIT show it) */
+        const char *un = "";
+        char lb[12];
+        param_format(cur < n ? &TP[P_LEVEL] : &GP[G_DRLVL], (int32_t)lv, lb, &un);
+        if (str_len(lb) + str_len(un) < sizeof v[1])
+            str_cpy(lb + str_len(lb), un, sizeof lb - str_len(lb));
+        str_cpy(v[1], lb, sizeof v[1]);
+    }
     fmt_int(v[2], clamp(song.g[G_SWING], 0, 100));
     lnp_mix_pan(v[3], pn);
     ratio[0] = tot > 1u ? (int32_t)(cur * 1000u / (tot - 1u)) : 500;

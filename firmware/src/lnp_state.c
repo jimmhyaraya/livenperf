@@ -48,7 +48,7 @@ UI_SMALL static void lnp_sv_fill(uint8_t *s)
     s[15] = fx_space & 127u;
     s[16] = (uint8_t)clamp(song.g[G_DUST], 0, 127);
     s[17] = lnp_pfx & 127u;
-    s[18] = lnp_stage || ui.home ? 0u : (uint8_t)(lnp_level(pg) & 127u);
+    s[18] = lnp_stage ? 0u : ui.home ? 2u : (uint8_t)(lnp_level(pg) & 127u);   /* (2.0, QA QW-V20-E26: MIX, SONG's 5th page, 2) */
     s[19] = lnp_stage || ui.home ? 127u : ui.page & 127u;
     s[20] = (uint8_t)lnp_sv_slot(lnp_cue);
     s[21] = lnp_place < 16u ? lnp_place : 127u;          /* (2.0: the chosen sound, the list, the drums, what rings) */

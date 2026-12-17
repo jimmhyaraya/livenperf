@@ -619,11 +619,13 @@ UI_SMALL static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m)
         tone = 1u;
     if (g == GR_LMCH && k == 1u && !t->s) {
         s = lnp_multi ? "MULTI: PLAYER CH, GLO 6" LNP_GLO_OF : "ALL OTHER CHANNELS: IGNORED";
-        if (!lnp_multi && song.g[G_DRCH] > 0) {          /* (2.0, QA QW-V20-E20: the drums' channel plays them, MULTI */
+        if (!lnp_multi && song.g[G_DRCH] > 0 && !LNP_CH_FREE((uint32_t)song.g[G_DRCH] - 1u)) {   /* (2.0, QA QW-V20-E20:
+                                                          * the drums' channel plays them, MULTI */
             str_cpy(b, "CH ", sizeof b);                 /* or not: QA MIDI M5) */
             fmt_int(b + 3, song.g[G_DRCH]);
             str_cpy(b + str_len(b), " DRUMS, OTHERS IGNORED", sizeof b - str_len(b));
-            s = b;
+            s = b;                                       /* (QA QW-V20-E24: not on PLAY's, CONTROL's or PEDAL's channel,
+                                                          * GLO 6's "NO OWN INPUT") */
         }
     }
     if (g == GR_LTCH && k == 0u)

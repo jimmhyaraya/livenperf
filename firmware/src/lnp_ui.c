@@ -291,6 +291,8 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
             str_cpy(ti, LVN[lnp_level(pg) % 6u], 10);
         if (pg->graph == GR_LSCNL && !lnp_parts_on)
             str_cpy(ti, "LAYER", 10);                /* (2.0, UX: SONG 4/4 named for what it sets) */
+        if (lnp_level(pg) == 2u)
+            (void)lnp_mix_pos(n);                    /* (2.0, QA QW-V20-E25: k/5, MIX the song's 5th page) */
         if (pg->graph == GR_LLIB || (pg->graph == GR_LSET && lnp_banks))   /* (1.2.3, Jim 2026-12-12: the setlist's level's */
             str_cpy(ti, pg->graph == GR_LLIB ? "ALL SONGS" : "SET ORDER", 10);   /* two pages told apart; BANKS: ALL BANKS) */
     } else if (pg->fam == FAM_GLO) {
@@ -617,11 +619,22 @@ UI_SMALL static int32_t lnp_menu_value(int32_t y, int32_t xv, const char *v, uin
 
 /* ------------------------------------------------------------- ui_studio.c --- */
 /* TRACKS' header: the scene, in its colour; no sections */
+static int lnp_dirty(void);
 UI_SMALL static void lnp_on_tracks_head(uint32_t *head, int32_t sect)
 {
+    static uint8_t dw;
     char tb[12];
     uint16_t tc = LNP_SEQ_UI ? 0u : lnp_trk_label(NTRK, tb, 0);
+    uint32_t h0;
+    int d = !LNP_SEQ_UI && tc && lnp_dirty();
+    if (d != dw)
+        dw = (uint8_t)d, *head = 0;                      /* (the mark on or off: the header drawn again) */
+    h0 = *head;
     te_header(tc ? tb : "tracks", tc ? tc : TE_G3, head, LNP_SEQ_UI ? sect : -1);
+    if (d && (ui.force || *head != h0)) {                /* (2.0, QA QW-V20-E27: MIX's unsaved mark, red, left of its */
+        cv_begin(5, 5, RGB(255, 60, 60));                /* title, as the other pages' beside the battery) */
+        cv_blit(240 - text_w(&FONT_S, tb) - 15, 7);
+    }
 }
 /* TRACKS' knobs: KNOB 1 the scene's sound, 3 the swing */
 UI_SMALL static void lnp_on_tracks_vals(const track_t *t, char (*v)[8], int32_t *ratio)

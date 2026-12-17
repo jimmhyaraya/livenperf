@@ -590,6 +590,25 @@ UI_SMALL static void lnp_w_sane(lnp_song_t *w)
  * level and pan (UX, coordinator); another song loaded: gone. Mutual, both places sounds */
 static uint8_t lnp_lay_k, lnp_lay_new[LNP_SNDS];  /* song + 1 (0: none waiting), each place's partner (1 + place) */
 static uint8_t lnp_lay_cp = 0xFFu, lnp_lay_snap[LNP_SNDS];   /* (QA E21) KNOB 2's walk: its place (0xFF none), the pairs before */
+/* (2.0, QA QW-V20-E30) a place's level and pan, its player taken by another sound before SAVE: kept here (the red
+ * mark, NOT SAVED) until SAVE stores them (lnp_capture) or the song is left, and given back when it plays again */
+static uint8_t lnp_mix_k;                        /* song + 1 (0: none kept) */
+static uint16_t lnp_mix_has;                     /* the places kept */
+static int8_t lnp_mix_lv[LNP_SNDS], lnp_mix_pn[LNP_SNDS];
+UI_SMALL static void lnp_mix_apply(lnp_song_t *s, uint32_t k)
+{
+    uint32_t n;
+    lnp_snd_t *d;
+    if (lnp_mix_k != k + 1u)
+        return;
+    for (n = 0; n < LNP_SNDS; n++)
+        if (((lnp_mix_has >> n) & 1u) && (d = &s->snd[n])->kind == LNP_SND_PART) {
+            if (!(LNP_SP(d, P_LEVEL) == LNP_LV5_OWN && lnp_mix_lv[n] == LNP_LV_DEF))   /* (its own: still its own) */
+                lnp_sp_set(d, P_LEVEL, lnp_mix_lv[n]);
+            if (!(LNP_SP(d, P_PAN) == LNP_PAN_OWN && !lnp_mix_pn[n]))
+                lnp_sp_set(d, P_PAN, lnp_mix_pn[n]);
+        }
+}
 UI_SMALL static void lnp_lay_apply(lnp_song_t *s, uint32_t k)
 {
     uint32_t n, l;
@@ -759,6 +778,8 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
             lnp_load_crc = 0;                            /* (stored as it is now) */
         if (!rc && cap && lnp_lay_k == k + 1u)
             lnp_lay_k = 0;                               /* (2.0, E7: the LAYER made, stored) */
+        if (!rc && cap && lnp_mix_k == k + 1u)
+            lnp_mix_k = 0;                               /* (2.0, E30: the levels kept, stored) */
         return rc;
     }
 }

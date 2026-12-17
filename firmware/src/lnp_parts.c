@@ -696,6 +696,7 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
     s->bpm = song.g[G_BPM];
     s->swing = song.g[G_SWING];
     lnp_lay_apply(s, k);                                 /* (2.0, E7: a LAYER made on the unit) */
+    lnp_mix_apply(s, k);                                 /* (2.0, E30: the levels of the sounds off the players) */
     lnp_smp_cap = 1;
     for (i = 0; i < NPART; i++)                          /* each track into the sound it came from (phase 3: the */
         if (lnp_tsnd[i] < LNP_SNDS && !(lnp_pv.on && lnp_pv.trk == i)) {   /* others, and the silent tracks, stay as
@@ -982,6 +983,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     }
     lnp_latch_off();                                     /* (8: the pedal's LATCH let go with the song) */
     lnp_lay_k = 0, lnp_lay_cp = LNP_NONE;               /* (2.0, E7: a LAYER not saved: gone, as the levels) */
+    lnp_mix_k = 0;                                       /* (2.0, E30: the levels kept, gone with the song) */
     if (lnp_set_dirty && !lnp_show)
         lnp_set_save();                                  /* (the scenes edited of the song before: kept) */
     song.g[G_BPM] = (int16_t)clamp(s->bpm, GP[G_BPM].min, GP[G_BPM].max);
@@ -1370,7 +1372,17 @@ UI_SMALL static void lnp_snd_on(uint32_t ti, uint32_t n)
 {
     const lnp_song_t *s = lnp_song(lnp_cur);
     track_t *t = &trk[ti % NTRK];
+    uint32_t o = lnp_tsnd[ti % NTRK < NPART ? ti % NTRK : 0u];
+    if (!is_drum(t) && o < LNP_SNDS && o != n && lnp_cur != LNP_NONE && !(lnp_pv.on && lnp_pv.trk == ti)) {
+        if (lnp_mix_k != lnp_cur + 1u)                   /* (2.0, QA QW-V20-E30: the sound it leaves keeps its level */
+            lnp_mix_k = (uint8_t)(lnp_cur + 1u), lnp_mix_has = 0;   /* and pan until SAVE, MIX's rows one by one) */
+        lnp_mix_lv[o] = (int8_t)(t->p[P_LEVEL] & 127);
+        lnp_mix_pn[o] = (int8_t)clamp(t->p[P_PAN], -64, 63);
+        lnp_mix_has |= (uint16_t)(1u << o);
+    }
     lnp_snd_to(t, s, n, 0);
+    if (!is_drum(t) && n < LNP_SNDS && lnp_mix_k == lnp_cur + 1u && ((lnp_mix_has >> n) & 1u))
+        t->p[P_LEVEL] = lnp_mix_lv[n], t->p[P_PAN] = lnp_mix_pn[n];   /* (E30: back as it was left) */
     if (!is_drum(t)) {
         lnp_tsnd[ti] = (uint8_t)n;
         t->p[P_MUTE] = 0;

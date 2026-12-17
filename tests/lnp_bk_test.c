@@ -630,6 +630,39 @@ int main(void)
             }
             lnp_knob_layer(0, 1);
             CHECK(lnp_place == lnp_place_of(1), "E7: KNOB 1 chooses the sound (%u)", lnp_place);
+            {   /* (QA QW-V20-E30) MIX row by row: a sound's level and pan, its player taken by the next sound, kept
+                 * (unsaved, shown, given back) until SAVE stores every row; the song loaded again: gone */
+                uint32_t a = lnp_place_of(0), b = lnp_place_of(3), u0, g0, s0, la;   /* (4 sounds, 3 players) */
+                int32_t pn = 0;
+                lnp_load_now(2);
+                frames(3);
+                ui_400ms();
+                lnp_play_place(a);
+                la = (uint32_t)trk[song.sel].p[P_LEVEL] & 127u;
+                trk[song.sel].p[P_PAN] = 5;
+                lnp_play_place(b);                           /* (a's player, silent: b on it) */
+                trk[song.sel].p[P_PAN] = -3, trk[song.sel].p[P_LEVEL] = 50;
+                u0 = (uint32_t)lnp_unsaved();
+                g0 = lnp_mix_val(a, &pn) == la && pn == 5;
+                lnp_play_place(a);
+                CHECK(u0 && g0 && trk[song.sel].p[P_PAN] == 5, "E30: row 1 kept (unsaved %u, shown %u, back %d)", u0, g0,
+                      trk[song.sel].p[P_PAN]);
+                lnp_play_place(b);                           /* (b back as left; a off the players for the SAVE) */
+                CHECK(trk[song.sel].p[P_PAN] == -3 && trk[song.sel].p[P_LEVEL] == 50 && lnp_place_trk(a) == LNP_NONE,
+                      "E30: row 2 back (%d %d), row 1 on no player (%u)", trk[song.sel].p[P_PAN], trk[song.sel].p[P_LEVEL],
+                      lnp_place_trk(a));
+                s0 = lnp_put(2, 1) == 0 && (c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2)->pl[a].pan == 5 &&
+                     c5->pl[b].pan == -3 && c5->pl[b].level == 50u && !lnp_mix_k;
+                ui_400ms();
+                CHECK(s0 && !lnp_unsaved(), "E30: SAVE stores both rows (pan %d / %d, level %u)", c5->pl[a].pan,
+                      c5->pl[b].pan, c5->pl[b].level);
+                trk[song.sel].p[P_PAN] = 9;
+                lnp_play_place(b);
+                lnp_load_now(2);
+                frames(2);
+                CHECK(!lnp_mix_k && lnp_mix_val(a, &pn) == la && pn == 5, "E30: not saved (9), loaded again: gone (%d)",
+                      pn);
+            }
             c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2;
             *c5 = keep;
             lnp_sc_gone();

@@ -178,6 +178,7 @@ UI_SMALL static uint32_t lnp_pv_place(const track_t *t)
 {
     return lnp_pv.on && t == &trk[lnp_pv.trk % NTRK] && lnp_pv.snd < LNP_SNDS ? lnp_pv.snd : LNP_NONE;
 }
+static int lnp_place_gone(uint32_t n);
 UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
 {
     uint32_t n = t == TRK_DRUM ? lnp_drum_snd : t < NPART ? lnp_tsnd[t] : LNP_NONE;
@@ -190,9 +191,10 @@ UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
         n = lnp_snd_sel;
     if (lnp_cur == LNP_NONE || n > LNP_PL_DRUM)
         return 0;
-    if (t < NPART && !lnp_snd_is(&trk[t], lnp_song(lnp_cur), n))
+    if (t < NPART && !lnp_snd_is(&trk[t], lnp_song(lnp_cur), n) && !(n < LNP_SNDS && lnp_place_gone(n)))
         return 0;                                        /* (1.0, Jim on the Pro: another sound on it, LIBRARY's or
-                                                          * PRESETS': its own name, in the footer and into USER) */
+                                                          * PRESETS': its own name, in the footer and into USER;
+                                                          * 2.0, QA QW-V20-E19: a USER sound erased, "EMPTY" as its row) */
     lnp_snd_label(b, lnp_cur, n);
     if (n < LNP_SNDS) {                                  /* (the stored 8 letters of a factory sound: its whole name) */
         const lnp_snd_t *d = &lnp_song(lnp_cur)->snd[n];
