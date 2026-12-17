@@ -14,7 +14,11 @@
 #include <sys/wait.h>
 #include "editor_host.c"
 
+#if LNP_PADS
+static void frames(uint32_t n) { while (n--) { ui_frame(); lnp_pads_poll(); lnp_poll(); } }   /* (as main.c) */
+#else
 static void frames(uint32_t n) { while (n--) { ui_frame(); lnp_poll(); } }
+#endif
 static void down(uint32_t b) { fm1_in.buttons |= 1u << panel.btn[b]; edges_btn |= 1u << panel.btn[b]; }
 static void up(uint32_t b) { fm1_in.buttons &= ~(1u << panel.btn[b]); }
 static void press(uint32_t b) { down(b); frames(3); up(b); frames(3); }
@@ -155,6 +159,39 @@ int main(void)
     FORK(go(page_of(GR_BROWSE)); knob(EN_K1, 40); press(B_SAVE); press(B_SAVE); uint32_t n0 = lnp_nsounds();
          (void)n0; lnp_lconf = 1; key(5); CHECK(!lnp_lconf, "SEND TO's question: a key, still asked"));
     printf("SEND TO's question: a key is a no\n");
+
+    /* 8. NV-05: no KNOB 4 action is called SAVE (SONGS, GROOVES: STORE); the question says STORE */
+    {
+        static const uint32_t G[2] = {GR_LLIB, GR_LGRV};
+        for (c = 0; c < 2; c++)
+            FORK(go(page_of(G[c])); for (i = 0; i < 6; i++) { knob(EN_K4, 1);
+                 CHECK(lnp_view_cols_now() && strcmp(lnp_view.col[3].val, "SAVE"), "%s: KNOB 4 on SAVE",
+                       PAGES[ui.page].title); });
+    }
+    FORK(s_songs(); k4_to(2); CHECK(!strcmp(lnp_view.col[3].val, "STORE"), "SONGS: KNOB 4 \"%s\"", lnp_view.col[3].val);
+         press(B_SAVE); CHECK(ui.arm && strstr(msg(), "STORE"), "SONGS STORE: \"%s\"", msg()));
+    printf("NV-05: no action called SAVE on KNOB 4 (STORE)\n");
+
+    /* 9. NV-06: NOT SAVED takes SAVE: saved, then SHOW */
+    FORK(stage(); lnp_ask = 1; ui.force = 1; frames(2); press(B_SAVE);
+         CHECK(!lnp_ask && lnp_show && !strcmp(msg(), "SAVED - SHOW"), "NOT SAVED, SAVE: ask %u show %u \"%s\"", lnp_ask,
+               lnp_show, msg()));
+    printf("NV-06: NOT SAVED, SAVE saves and goes to SHOW\n");
+
+    /* 10. NV-07: NAME, KNOB 4 on DEL: SAVE, SAVE takes two letters out, KNOB 4 stays on DEL */
+    FORK(go(page_of(GR_LNAME)); lnp_nm_sync(); memcpy(lnp_nm, "ABCDEF      ", 12); lnp_nm_pos = 0; k4_to(1);
+         CHECK(!strcmp(lnp_view.col[3].val, "DEL"), "NAME: KNOB 4 \"%s\"", lnp_view.col[3].val);
+         press(B_SAVE); CHECK(!strcmp(lnp_view.col[3].val, "DEL"), "NAME: after DEL, KNOB 4 \"%s\"", lnp_view.col[3].val);
+         press(B_SAVE); CHECK(!memcmp(lnp_nm, "CDEF", 4), "NAME: DEL twice, \"%.12s\"", lnp_nm));
+    printf("NV-07: NAME's DEL stays on KNOB 4, letter after letter\n");
+
+#if LNP_PADS
+    /* 11. the pads a mode takes (SOUNDS) on a page: a no to a question armed */
+    FORK(s_setlist(); lnp_smk_play = 2; frames(2); press(B_SAVE); CHECK(ui.arm, "pads: armed");
+         lnp_pad_in(5, 100); frames(2); lnp_pad_in(5, 0); frames(2);
+         CHECK(!ui.arm, "pads SOUNDS: a pad, still armed"));
+    printf("the pads (SOUNDS): a pad is a no\n");
+#endif
 
     if (fails) {
         printf("lnp_arm_test: %d FAILED\n", fails);

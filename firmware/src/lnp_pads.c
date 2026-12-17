@@ -528,6 +528,8 @@ UI_SMALL static void lnp_pads_poll(void)
 #endif
     lnp_pad_xhit = 0;
     irq_restore(f);
+    if (hits)                                            /* (QA NV-09: a pad taken by its mode, SOUNDS, SONG + TRACKS on */
+        lnp_on_touch(0, hits);                           /* any page: a no to a question armed, as a key) */
     if (st == 3u) {
         lnp_smk_st_poll(hits);
         return;
