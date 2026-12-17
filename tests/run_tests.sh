@@ -62,6 +62,10 @@ if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -f
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_pads_test" tests/lnp_pads_test.c -lm; then
     run "LIVEnPERF 2.0: the pads' four modes and the faders on a port (STAGE, SOUNDS, PLAY, SONG+TRACKS, pickup), ASan + UBSan" "$OUT/lnp_pads_test"
 fi
+if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
+    -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ring_test" tests/lnp_ring_test.c -lm; then
+    run "LIVEnPERF 2.0 (QA QF-43): LATCH stays on its player, STOP > ends it with that player, not the chosen one's, ASan + UBSan" "$OUT/lnp_ring_test"
+fi
 for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do
     if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w $v \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ctlh_test" tests/lnp_ctlh_test.c -lm; then
