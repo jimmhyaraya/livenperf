@@ -9,14 +9,11 @@
  * against the BDF; the hashes below are of that font (the glyphs 32..126 the same pixels and widths as before).
  * LIVEnPERF 2.0 (image D, UX 2026-12-17): S = the LNP letter 8x16 (assets/fonts/lnp-8x16.bdf, Spleen with the 4 and
  * Y redrawn), L its own 16 x 32 letter (lnp-16x32b.bdf; no longer S at 2x): both checked pixel for pixel against
- * their BDF; the advances are still 2.5's (8 and 16: no layout moves). LNP_FONT_L=lnp-16x32.bdf builds (the
- * comparison emulator) pass -DFONT_L_BDF and -DFONT_L_ANY (no fixed hash). */
+ * their BDF; the advances are still 2.5's (8 and 16: no layout moves). */
 #include <stdint.h>
 #define FONT_S_HASH 0x91658aecu         /* the LNP letter 8x16, capitals, ASCII */
 #define FONT_L_HASH 0x8168d596u         /* the LNP letter 16x32 (3 px strokes) */
-#ifndef FONT_L_BDF
 #define FONT_L_BDF "assets/fonts/lnp-16x32b.bdf"
-#endif
 #define NG ((uint32_t)FONT_S.last - FONT_S.first + 1u)   /* FONT_S's glyphs */
 #include <stdio.h>
 #include <string.h>
@@ -120,9 +117,7 @@ int main(int argc, char **argv)
         check(x == hash_cv(1u) && text_w(&FONT_S, "kick") == text_w(&FONT_S, "KICK"), "lower case shows as capitals, in the same place");
     }
     check(hs == FONT_S_HASH, "FONT_S: every glyph, 4 colours, 6 places (clipped)");
-#ifndef FONT_L_ANY
     check(hl == FONT_L_HASH, "FONT_L: every glyph, 4 colours, 6 places (clipped)");
-#endif
     for (c = 0; c < NG; c++) adv &= FONT_S.adv[c] == 8u;
     for (c = 0; c < 64u; c++) adv &= FONT_L.adv[c] == 16u;
     check(adv && FONT_S.h == 16u && FONT_L.h == 32u, "advances 8 and 16, heights 16 and 32: the layout of 2.5 (nothing moves)");

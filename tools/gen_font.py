@@ -15,7 +15,6 @@ instead of 21504), the glyph's rows one after the other, high bit first, each
 glyph from a whole byte, and marked bits = 1; an anti-aliased one (TTF) stays at
 2 pixels per byte (high nibble first), alpha 0..15, bits = 0 (gfx.c cv_text).
 """
-import os
 import sys
 from pathlib import Path
 
@@ -29,10 +28,9 @@ FONTS = Path(__file__).resolve().parents[1] / "assets" / "fonts"
 # LIVEnPERF 2.0 (image D, UX 2026-12-17): S = lnp-8x16.bdf, LIVEnPERF's own letter: Spleen 8x16 (BSD-2-Clause,
 # assets/fonts/Spleen-LICENSE.txt) with its 4 and Y redrawn; the same 8 x 16 cell and advances as Terminus: no layout moves
 SIZES = [("S", "lnp-8x16.bdf", 16, 1, True, 32, 126),   # ASCII (LIVEnPERF: the screen has no accents; the U-umlaut of Hugelton drawn by hand, ui_menu.c)
-         # 2.0 image D: L is its own 16 x 32 letter (Spleen 16x32, the 4 and Y redrawn, strokes thickened to 3 px), the
-         # same cell as S at 2x: no line moves; ~5 KB more flash. LNP_FONT_L=lnp-16x32.bdf (the 2 px stroke) only for
-         # the comparison emulator (UX 2026-12-17)
-         ("L", os.environ.get("LNP_FONT_L", "lnp-16x32b.bdf"), 32, 1, True, 32, 95)]   # values / titles: digits, signs, capitals
+         # 2.0 image D: L is its own 16 x 32 letter (Spleen 16x32, the 4 and Y redrawn, strokes thickened to 3 px; Jim
+         # chose it over the 2 px stroke, 2026-12-17), the same cell as S at 2x: no line moves; 5,248 B more flash
+         ("L", "lnp-16x32b.bdf", 32, 1, True, 32, 95)]   # values / titles: digits, signs, capitals
 PAD = 2
 
 
