@@ -69,6 +69,8 @@ UI_SMALL static uint32_t lnp_player_for(uint32_t place, uint32_t keep)
     uint32_t t, best = LNP_NONE;
     if ((t = lnp_place_trk(place)) != LNP_NONE)
         return t;
+    if (song.sel < NPART && song.sel != keep && !lnp_trk_rings(song.sel))
+        return song.sel;                                 /* (the chosen sound's player, silent: it changes sound) */
     for (t = 0; t < NPART; t++)
         if (t != keep && !lnp_trk_rings(t) && (best == LNP_NONE || lnp_puse[t] < lnp_puse[best]))
             best = t;

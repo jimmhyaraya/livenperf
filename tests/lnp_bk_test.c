@@ -129,9 +129,9 @@ int main(void)
 
     /* INFO */
     ed(ED_INFO, 0, 0);
-    CHECK(rx_n > 8 && rx_last[rx_n - 1] == 0xF7 && rx_last[rx_n - 5] == 1u && rx_last[rx_n - 4] == LNP_VER &&
+    CHECK(rx_n > 8 && rx_last[rx_n - 1] == 0xF7 && rx_last[rx_n - 5] == 2u && rx_last[rx_n - 4] == LNP_VER5 &&
               rx_last[rx_n - 3] == 3u && rx_last[rx_n - 2] == 0u && rx_last[rx_n - 6] == ED_PROTO,
-          "INFO: SLOOP's protocol byte, then 1, LNP_VER, 3, the board (0: the FM-1)");
+          "INFO: SLOOP's protocol byte, then 2 (2.0), LNP_VER5, 3, the board (0: the FM-1)");
 
     /* LIST in Show: nothing saved (the set waits) */
     lnp_show = 1;
@@ -218,27 +218,39 @@ int main(void)
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: used 0x55, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].np = 200;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: np 200, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind = 3;
+    /* (2.0) the unit's songs are v5 records (lnp_song5.h): the Auditor's I2 checks on song 1. A v4 record's checks
+     * (an editor of 1.4) are 1.4.x's, unchanged (lnp_bk_bank_ok) */
+#define B5 ((lnp_c5song_t *)bank)
+    CHECK(((const lnp_c5song_t *)bank2)[0].ver == LNP_VER5 && (((const lnp_c5song_t *)bank2)[0].pl[0].f & 3u) == 1u,
+          "2.0: song 1 as the unit keeps it: v5, sound 1 there");
+    memcpy(bank, bank2, sizeof bank); B5[0].pl[0].f = 3;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a sound of kind 3, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind |= 0x10u;
+    memcpy(bank, bank2, sizeof bank); B5[0].pl[0].f |= 0x10u;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a place's kind with a spare bit, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].plc[LNP_SND].kind = LNP_SND_DRUM;
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: drums in place 8, rc 2");
-    /* (an engine there is not: taken as PHYS since 2.0, below: REZO) */
-    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind = LNP_SND_PART, bank[0].plc[0].engine = 0;
-    bank[0].plc[0].ulo = (uint8_t)(UP_SLOTS_ANY + 1u), bank[0].plc[0].uhi = (uint8_t)((UP_SLOTS_ANY + 1u) >> 8);
+    memcpy(bank, bank2, sizeof bank); B5[0].pl[0].layer = 1;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "2.0 bank: a sound layered on itself, rc 2");
+    memcpy(bank, bank2, sizeof bank); B5[0].pl[0].layer = 16, B5[0].pl[15].f = 0, B5[0].pl[15].layer = 0;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "2.0 bank: a layer on an empty place, rc 2");
+    memcpy(bank, bank2, sizeof bank); B5[0].pl[0].f = 1, B5[0].pl[0].rlo = (uint8_t)(UP_SLOTS_ANY + 1u),
+        B5[0].pl[0].rhi = (uint8_t)(0x80u | (UP_SLOTS_ANY + 1u) >> 8);
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a USER slot past any board's last, rc 2");
+    memcpy(bank, bank2, sizeof bank); B5[0].pl[0].rlo = 0, B5[0].pl[0].rhi = 0x80u;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "2.0 bank: a USER reference to slot 0, rc 2");
     /* (2.0) one past this unit's, in another board's (the SMK's 714 on the FM-1): taken, played as a USER sound
      * gone (tests/lnp_xplat_test.c) */
-    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].level = 128;
+    memcpy(bank, bank2, sizeof bank); B5[0].pl[0].level = 128;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: level 128, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].pan = 64;
+    memcpy(bank, bank2, sizeof bank); B5[0].pl[0].pan = 64;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: pan 64, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].drum = 3, bank[0].plc[3].kind = LNP_SND_PART;
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: the drums' record on a synth place, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].name[2] = 7;
+    memcpy(bank, bank2, sizeof bank); B5[0].pl[15].f = 0, B5[0].pl[15].layer = 0, B5[0].arp[0][0] = 16,
+        B5[0].arp[0][1] = (uint8_t)LNP_AM_PAT;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "2.0 bank: a PAT arpeggiator on an empty place, rc 2");
+    memcpy(bank, bank2, sizeof bank); B5[0].arp[0][0] = 1, B5[0].arp[0][1] = (uint8_t)LNP_AM_PAT, B5[0].arp[1][0] = 1,
+        B5[0].arp[1][1] = (uint8_t)LNP_AM_PAT;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "2.0 bank: two arpeggiators for one place, rc 2");
+    memcpy(bank, bank2, sizeof bank); B5[0].name[2] = 7;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a name with a control byte, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].pref[0] = LNP_NPAT + 1u;
+    memcpy(bank, bank2, sizeof bank); B5[0].pl[0].pat = LNP_NPAT + 1u;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a pattern past the bank's, rc 2");
     CHECK(fl_erases + fl_progs == w && memcmp(lnp_setobj_xip, &so2, sizeof so2) == 0 &&
               memcmp(lnp_bank_xip[0], bank2, sizeof bank2) == 0,
@@ -265,9 +277,10 @@ int main(void)
         w = fl_erases + fl_progs;
     }
     memcpy(bank, bank2, sizeof bank);                    /* (1.4.1: the arpeggiator on PAT, a song's own) */
-    bank[0].plc[0].kind = LNP_SND_PART, bank[0].arp[0][0] = LNP_AM_PAT, bank[0].arp[0][7] = 2;
+    B5[0].pl[0].f = 1u | LNP_F5_PAT, B5[0].arp[0][0] = 1, B5[0].arp[0][1] = (uint8_t)LNP_AM_PAT,
+        B5[0].arp[0][1u + P_AORDER - P_AMODE] = 2;
     w = bk_put(41, (const uint8_t *)bank, sizeof bank);
-    CHECK(w == 0 && lnp_bank_xip[0][0].arp[0][7] == 2 && LNP_SP(&lnp_song(0)->snd[0], P_AORDER) == 2 &&
+    CHECK(w == 0 && ((const lnp_c5song_t *)lnp_bank_xip[0])[0].arp[0][1u + P_AORDER - P_AMODE] == 2 && LNP_SP(&lnp_song(0)->snd[0], P_AORDER) == 2 &&
               LNP_SP(&lnp_song(0)->snd[0], P_AMODE) == LNP_AM_PAT, "bank: MODE PAT's arpeggiator, taken");
     CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 0, "bank: back as it was");
     w = fl_erases + fl_progs;
@@ -421,9 +434,8 @@ int main(void)
         bank[2] = bank[0];
         memset(bank[2].name, 0, sizeof bank[2].name);
         memcpy(bank[2].name, "NEW", 3);
-        for (i = 0; i < LNP_SND; i++)
-            if ((bank[2].plc[i].kind & LNP_PL_KIND) == LNP_SND_PART)
-                memset(&bank[2].plc[i], 0, sizeof bank[2].plc[i]);
+        memset(B5[2].pl, 0, sizeof B5[2].pl);           /* (2.0: v5, its 16 places empty, no arpeggiator kept) */
+        memset(B5[2].arp, 0, sizeof B5[2].arp);
         memcpy(&so, lnp_setobj_xip, sizeof so);
         so.scn[2][0] = so.scn[0][0];
         so.scn[2][0].snd[0] = 0, so.scn[2][0].snd[1] = 1, so.scn[2][0].snd[2] = LNP_NONE;
@@ -447,10 +459,14 @@ int main(void)
         trk[0].p[P_LEVEL] = (int16_t)(lv > 60 ? 40 : 90);
         ui_400ms();
         CHECK(lnp_unsaved(), "D2: T1's level changed: unsaved");
-        CHECK(lnp_put(2, 1) == 0 && lnp_bank_xip[0][2].plc[0].kind == LNP_SND_PART &&
-                  lnp_bank_xip[0][2].plc[0].level == trk[0].p[P_LEVEL] && lnp_bank_xip[0][2].plc[1].kind == LNP_SND_PART &&
-                  lnp_bank_xip[0][2].plc[2].kind == LNP_SND_EMPTY,
-              "D2: saved: sounds 1 and 2 are T1's and T2's, 3 still empty");
+        CHECK(lnp_put(2, 1) == 0 && ((const lnp_c5song_t *)lnp_bank_xip[0])[2].ver == LNP_VER5 &&
+                  ((const lnp_c5song_t *)lnp_bank_xip[0])[2].pl[0].f == 1u &&
+                  ((const lnp_c5song_t *)lnp_bank_xip[0])[2].pl[0].level == trk[0].p[P_LEVEL] &&
+                  ((const lnp_c5song_t *)lnp_bank_xip[0])[2].pl[1].f == 1u && !((const lnp_c5song_t *)lnp_bank_xip[0])[2].pl[2].f,
+              "D2: saved: sounds 1 and 2 are T1's and T2's, 3 still empty (ver %u, f %u %u %u, level %u / %d)",
+              ((const lnp_c5song_t *)lnp_bank_xip[0])[2].ver, ((const lnp_c5song_t *)lnp_bank_xip[0])[2].pl[0].f,
+              ((const lnp_c5song_t *)lnp_bank_xip[0])[2].pl[1].f, ((const lnp_c5song_t *)lnp_bank_xip[0])[2].pl[2].f,
+              ((const lnp_c5song_t *)lnp_bank_xip[0])[2].pl[0].level, trk[0].p[P_LEVEL]);
         ui_400ms();
         CHECK(!lnp_unsaved(), "D2: saved: nothing unsaved");
     }
@@ -672,12 +688,14 @@ int main(void)
         n = lnp_tsnd[t];
         bk_list();
         CHECK(n < LNP_SND && bk_get(LNP_BK_SET + 1u + b, (uint8_t *)sb, sizeof sb) == sizeof sb, "W-5: its bank read");
-        sb[k % LNP_PER_BANK].plc[n].ulo = 51u, sb[k % LNP_PER_BANK].plc[n].uhi = 0;   /* (U51, stored above) */
+        CHECK(sb[k % LNP_PER_BANK].ver == LNP_VER5, "W-5: the song as 2.0 keeps it (v5)");
+        ((lnp_c5song_t *)sb)[k % LNP_PER_BANK].pl[n].rlo = 51u;   /* (U51, stored above: 2.0's USER reference) */
+        ((lnp_c5song_t *)sb)[k % LNP_PER_BANK].pl[n].rhi = 0x80u;
         CHECK(bk_put(LNP_BK_SET + 1u + b, (const uint8_t *)sb, sizeof sb) == 0u, "W-5: PUT the bank");
-        CHECK(lnp_cur == k && trk[t].user == 51u && lnp_song(k)->snd[n].user == 51u,
-              "W-5: the song plays U51 (track user %u, stored %u)", trk[t].user, lnp_song(k)->snd[n].user);
-        CHECK(lnp_put(k, 1) != 2 && lnp_song(k)->snd[n].user == 51u, "W-5: saved again: still U51 (%u)",
-              lnp_song(k)->snd[n].user);
+        CHECK(lnp_cur == k && trk[t].user == 51u && lnp_su(&lnp_song(k)->snd[n]) == 51u,
+              "W-5: the song plays U51 (track user %u, stored %u)", trk[t].user, lnp_su(&lnp_song(k)->snd[n]));
+        CHECK(lnp_put(k, 1) != 2 && lnp_su(&lnp_song(k)->snd[n]) == 51u, "W-5: saved again: still U51 (%u)",
+              lnp_su(&lnp_song(k)->snd[n]));
         lnp_load_now(k);
         CHECK(trk[t].user == 51u, "W-5: loaded again: U51 (%u)", trk[t].user);
         {   /* the other order: the song first (its USER sound not there yet), then the USER bank */
@@ -712,26 +730,33 @@ int main(void)
             bk_list();
             if (bk_get(LNP_BK_SET + 1u + k, (uint8_t *)sb, sizeof sb) != sizeof sb)
                 continue;
-            for (i = 0; i < LNP_PER_BANK * LNP_SNDS && !found; i++) {
-                const lnp_plc_t *q = &sb[i / LNP_SNDS].plc[i % LNP_SNDS];
-                if (sb[i / LNP_SNDS].used == LNP_USED && (q->kind & LNP_PL_KIND) == LNP_SND_PART && !q->ulo && !q->uhi)
+            for (i = 0; i < LNP_PER_BANK * LNP_SNDS && !found; i++) {   /* (2.0: v5 records; the next place empty) */
+                const lnp_c5song_t *c = &((const lnp_c5song_t *)sb)[i / LNP_SNDS];
+                const lnp_pl5_t *q = &c->pl[i % LNP_SNDS];
+                if (c->used == LNP_USED && c->ver == LNP_VER5 && (q->f & 3u) == 1u && !(q->rhi & 0x80u) &&
+                    i % LNP_SNDS + 1u < LNP_SNDS && !c->pl[i % LNP_SNDS + 1u].f)
                     found = 1, sid = k, si = i;
             }
         }
         CHECK(found, "REZO: a song with a factory sound");
         memcpy(sv, sb, sizeof sv);
-        sb[si / LNP_SNDS].plc[si % LNP_SNDS].engine = ENGI_CUERPO, sb[si / LNP_SNDS].plc[si % LNP_SNDS].preset = 3;
-        sb[si / LNP_SNDS].plc[(si + 1u) % LNP_SNDS].kind = LNP_SND_PART;   /* (two: counted) */
-        sb[si / LNP_SNDS].plc[(si + 1u) % LNP_SNDS].engine = 40, sb[si / LNP_SNDS].plc[(si + 1u) % LNP_SNDS].ulo = 0;
-        sb[si / LNP_SNDS].plc[(si + 1u) % LNP_SNDS].uhi = 0;
+        {
+            lnp_c5song_t *c = &((lnp_c5song_t *)sb)[si / LNP_SNDS];
+            uint32_t n = si % LNP_SNDS;
+            c->pl[n].rhi = (uint8_t)ENGI_CUERPO, c->pl[n].rlo = 3;
+            c->pl[n + 1u].f = 1u, c->pl[n + 1u].rhi = 40, c->pl[n + 1u].rlo = 0;   /* (two: counted) */
+            c->pl[n + 1u].level = 0xFFu, c->pl[n + 1u].pan = LNP_PAN_OWN, c->pl[n + 1u].layer = 0;
+        }
         ui.msg[0] = 0;
         CHECK(bk_put(LNP_BK_SET + 1u + sid, (const uint8_t *)sb, sizeof sb) == 0u, "REZO: a song bank with REZO taken (rc 0)");
         bk_list();
-        CHECK(bk_get(LNP_BK_SET + 1u + sid, (uint8_t *)sb, sizeof sb) == sizeof sb &&
-                  sb[si / LNP_SNDS].plc[si % LNP_SNDS].engine == ENGI_PHYS &&
-                  sb[si / LNP_SNDS].plc[si % LNP_SNDS].preset == eng_init_pi(ENGI_PHYS) &&
-                  sb[si / LNP_SNDS].plc[(si + 1u) % LNP_SNDS].engine == ENGI_PHYS,
-              "REZO: its sound stored as PHYS's INIT, an engine 40 too");
+        {
+            const lnp_c5song_t *c = &((const lnp_c5song_t *)sb)[si / LNP_SNDS];
+            uint32_t n = si % LNP_SNDS;
+            CHECK(bk_get(LNP_BK_SET + 1u + sid, (uint8_t *)sb, sizeof sb) == sizeof sb && c->pl[n].rhi == ENGI_PHYS &&
+                      c->pl[n].rlo == eng_init_pi(ENGI_PHYS) && c->pl[n + 1u].rhi == ENGI_PHYS,
+                  "REZO: its sound stored as PHYS's INIT, an engine 40 too");
+        }
         CHECK(!strcmp(ui.msg, "NEW ENGINE -> PHYS: 2") || !strcmp(ui.msg, "REZO -> PHYS: 2"), "REZO: said, 2 (%s)", ui.msg);
         CHECK(bk_put(LNP_BK_SET + 1u + sid, (const uint8_t *)sv, sizeof sv) == 0u, "REZO: the song bank put back");
     }
@@ -773,10 +798,29 @@ int main(void)
         usb.config = 1;
         a1[0] = 0;
         ed(99, a1, 1);
-        CHECK(rx_n == 5 + 2 + 21 + 1 && rx_last[4] == 99 && rx_last[5] == 0 && rx_last[6] == 0 && rx_last[7] == 1 &&
+        CHECK(rx_n == 5 + 2 + 28 + 1 && rx_last[4] == 99 && rx_last[5] == 0 && rx_last[6] == 0 && rx_last[7] == 1 &&
                   rx_last[7 + 4] == (lnp_cur == LNP_NONE ? 127 : lnp_cur) && rx_last[7 + 14] == song.g[G_FILT] + 64 &&
                   rx_last[7 + 11] == (song.g[G_BPM] & 127) && rx_last[7 + 12] == (song.g[G_BPM] >> 7),
-              "STATE GET: sub 0, rc 0, 21 bytes (%u)", (unsigned)rx_n);
+              "STATE GET: sub 0, rc 0, 28 bytes (%u)", (unsigned)rx_n);
+        CHECK(rx_last[7 + 21] == (lnp_place < 16u ? lnp_place : 127u) && rx_last[7 + 22] == (lnp_cur == LNP_NONE ? 0u :
+              lnp_nsounds()) && rx_last[7 + 23] == (uint8_t)(lnp_drums_muted() != 0),
+              "STATE GET (2.0): the chosen place %u, %u sounds, the drums", rx_last[7 + 21], rx_last[7 + 22]);
+        if (lnp_cur != LNP_NONE && lnp_nsounds() >= 2u) {   /* (2.0: another chosen, the drums muted: pushed) */
+            uint32_t p1 = lnp_place_of(1), dm = (uint32_t)lnp_drums_muted();
+            a1[0] = 1;
+            ed(99, a1, 1);
+            rx_n = 0;
+            lnp_play_place(p1);
+            lnp_drums_mute(!dm);
+            fm1_ms += 50; ed_service(); rx_take();
+            CHECK(rx_n == 5 + 28 + 1 && rx_last[4] == 100 && rx_last[5 + 21] == p1 && rx_last[5 + 23] == !dm,
+                  "STATE (2.0): a sound chosen, the drums muted: pushed (%u, %u)", rx_last[5 + 21], rx_last[5 + 23]);
+            lnp_drums_mute((int)dm);
+            lnp_play_place(lnp_place_of(0));
+            a1[0] = 2;
+            ed(99, a1, 1);
+            a1[0] = 0;
+        }
         a1[0] = 1;
         ed(99, a1, 1);
         CHECK(rx_last[4] == 99 && rx_last[5] == 1 && rx_last[6] == 0 && lnp_sv_on, "STATE WATCH: on, the state now");
@@ -785,7 +829,7 @@ int main(void)
         CHECK(rx_n == 0, "STATE WATCH: nothing changed, nothing pushed");
         song.g[G_FILT] = 30 - 64;
         fm1_ms += 50; ed_service(); rx_take();
-        CHECK(rx_n == 5 + 21 + 1 && rx_last[4] == 100 && rx_last[5 + 14] == 30, "STATE: FILTER moved, pushed (cmd 100)");
+        CHECK(rx_n == 5 + 28 + 1 && rx_last[4] == 100 && rx_last[5 + 14] == 30, "STATE: FILTER moved, pushed (cmd 100)");
         rx_n = 0;
         song.g[G_FILT] = 31 - 64;
         fm1_ms += 10; ed_service(); rx_take();

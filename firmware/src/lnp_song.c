@@ -209,13 +209,16 @@ _Static_assert(P_COUNT <= 128u, "a fader's SOUND PARAM: a 7-bit argument");
 /* phase 8: what each CC or NOTE of the Show channel does (GLO > MIDI 5). A byte an action: 0..127 that CC, 0x81..0xFF
  * NOTE 1..127 (the same code seq.c lnp_pmap uses), 0x80 OFF. SCN 1-8: a CC by its value (0..7), a NOTE n by n..n + 7 */
 #define LNP_PA0 11u                               /* (PUNCH, the 11th: an object with 10, its OK at [10], read) */
-#define LNP_PA 13u                                /* (v0.3: END and DROP, kept in ext[3], ext[4]) */
+#define LNP_PA 14u                                /* (v0.3: END and DROP, kept in ext[3], ext[4]; 2.0 STOP > in ext[7]:
+                                                  * 1..0x7F its CC, 0x80 OFF, 0x81..0xBF NOTE 1..63; 0 (1.x, never
+                                                  * set) or 0xC0.. (0.9's SMK KEY VELOCITY mark): CC 86) */
 #define LNP_PED_OFF 0x80u
 #define LNP_PED_OK 0xA5u
 enum { LNP_PA_SONGD, LNP_PA_SONGU, LNP_PA_SCND, LNP_PA_SCNU, LNP_PA_TAP, LNP_PA_SCN, LNP_PA_SNDD, LNP_PA_SNDU,
-       LNP_PA_LATCH, LNP_PA_MUTE, LNP_PA_PUNCH, LNP_PA_END, LNP_PA_DROP };
+       LNP_PA_LATCH, LNP_PA_MUTE, LNP_PA_PUNCH, LNP_PA_END, LNP_PA_DROP, LNP_PA_STOP };
 static const char *const LNP_PAN[LNP_PA] = {"SONG-", "SONG+", "PART-", "PART+", "TAP", "PART#", "SND-", "SND+",
-                                            "LATCH", "MUTE", "PUNCH", "END", "DROP"};
+                                            "LATCH", "DRUMS", "PUNCH", "END", "DROP", "STOP"};   /* (2.0 "sounds":
+                                                          * SND- + the list, DRUMS (was MUTE) the drums' mute, STOP > what still sounds) */
 static uint8_t lnp_ped[LNP_PA], lnp_pact;
 static uint8_t lnp_home_rm;                       /* HOME held over MIDI (lnp_stage.c lnp_home_poll) */
 static uint16_t lnp_ped_hi;                      /* DROP / PUNCH on by their pedal (lnp_midi_poll) */
@@ -741,13 +744,11 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
 #if LNP_PADS
     o->ext[6] = (uint8_t)(LNP_PADS_MK | lnp_smk_play);   /* (0.7: the SMK's pads mode, remembered) */
 #endif
-#if BOARD_SMK37
-    o->ext[7] = (uint8_t)(LNP_VEL_MK | (vel_curve == VC_FIXED ? (vel_min >= 120u ? VEL_FIX127 : vel_min >= 82u ? VEL_FIX100
-                : VEL_FIX64) : vel_curve == VC_SOFT ? VEL_SOFT : vel_curve == VC_HARD ? VEL_HARD : VEL_DYNAMIC));
-                                                         /* (0.9: KEY VELOCITY; 1.1: GLO > VELO, in the settings' side
-                                                          * record, its nearest here for an older build) */
-#endif                                                   /* (1.0, DevOps: the FM-1 keeps them as read: an SMK's set
-                                                         * through an FM-1 and back keeps its pads and KEY VELOCITY) */
+    o->ext[7] = lnp_ped[LNP_PA_STOP] < 0xC0u ? lnp_ped[LNP_PA_STOP] : LNP_PED_OFF;   /* (2.0: STOP >; the SMK's KEY
+                                                          * VELOCITY mark, unread since 1.2, no longer written; CC 0
+                                                          * reads back as 86) */
+                                                         /* (1.0, DevOps: the FM-1 keeps ext[6] as read: an SMK's set
+                                                          * through an FM-1 and back keeps its pads) */
     lnp_rmt_put(o->rmt);
     memcpy(o->fad, lnp_fad, sizeof lnp_fad);
     return o;
@@ -853,6 +854,7 @@ UI_SMALL static void lnp_set_read(void)
     for (b = 0; b < LNP_PA; b++)
         lnp_ped[b] = (uint8_t)(20u + b);                 /* (by default CC 20..31, phase 4's 20..25 as they were; */
     lnp_ped[LNP_PA_DROP] = 85u;                          /* DROP CC 85: 32 is the bank select's LSB, Jim 2026-12-05) */
+    lnp_ped[LNP_PA_STOP] = 86u;                          /* (2.0: STOP > CC 86, beside DROP) */
     if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V3 && lnp_setobj_xip->ped[LNP_PA0] == LNP_PED_OK)
         memcpy(lnp_ped, lnp_setobj_xip->ped, LNP_PA0);
     else if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V3 && lnp_setobj_xip->ped[LNP_PA0 - 1u] == LNP_PED_OK)
@@ -864,6 +866,9 @@ UI_SMALL static void lnp_set_read(void)
     if (lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V4 && lnp_setobj_xip->ext[0] == LNP_EXT_OK) {
         lnp_quant = lnp_setobj_xip->ext[1] & 3u, lnp_cin = lnp_setobj_xip->ext[2] & 1u;   /* (v0.3; before: NOW, OFF, */
         lnp_ped[LNP_PA_END] = lnp_setobj_xip->ext[3], lnp_ped[LNP_PA_DROP] = lnp_setobj_xip->ext[4];   /* CC 31, 32) */
+        if (lnp_setobj_xip->ext[7] && lnp_setobj_xip->ext[7] < 0xC0u)   /* (2.0: STOP >; 0: a 1.x set, 0xC0..: 0.9's
+                                                          * KEY VELOCITY mark: CC 86) */
+            lnp_ped[LNP_PA_STOP] = lnp_setobj_xip->ext[7];
         lnp_parts_on = LNP_PARTS_KEEP && lnp_setobj_xip->ext[5] == LNP_PARTS_MK;   /* (1.1, Jim 2026-12-11: no parts;
                                                           * the host tests of their code keep them) */
 #if LNP_PADS

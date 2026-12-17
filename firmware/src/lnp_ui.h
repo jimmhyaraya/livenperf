@@ -162,6 +162,7 @@ static uint8_t lnp_usub, lnp_usub_pg, lnp_urn_k;
 static uint32_t lnp_usub_on(void);
 static uint8_t lnp_pon_src, lnp_pon_pg, lnp_pon_row, lnp_pon_cf;   /* (1.4.1) PUT ON (lnp_pages.c lnp_pon_*; 1.4.2:
                                                           * its own, not PUNCH's lnp_pon, Port Developer) */
+#define LNP_PON_NPL 16u                                         /* (2.0) PUT ON's rows 0..15: the places */
 #define LNP_PON_BRW 0xFFu                                       /*         BROWSE's (else the song's sound + 1) */
 static uint32_t lnp_pon_on(void);
 static int lnp_pon_box(void);

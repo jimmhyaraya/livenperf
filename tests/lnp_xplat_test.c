@@ -110,7 +110,7 @@ static void name_song(uint32_t k, const char *nm)
     lnp_song_t *s = lnp_wget(k);
     memset(s->name, ' ', sizeof s->name);
     memcpy(s->name, nm, strlen(nm));
-    CHECK(lnp_wput(k, lnp_drum_snd % LNP_SND) == 0, "song %u named", k + 1);
+    CHECK(lnp_wput(k) == 0, "song %u named", k + 1);
 }
 
 /* the content: three songs in two banks, a USER sound one of them plays, the setlist, two favourites */
@@ -248,6 +248,10 @@ static void fingerprint(const char *path)
         s = lnp_song(k);
         fprintf(f, "song %u '%.12s' bpm %d swing %d\n", k + 1, s->name, song.g[G_BPM], song.g[G_SWING]);
         for (t = 0; t < NTRK; t++) {
+            if (t < NPART && lnp_tsnd[t] >= LNP_SNDS) {  /* (2.0: a player on no sound of the song is no part of it: */
+                fprintf(f, " t%u idle\n", t);           /* what it held before, unit by unit) */
+                continue;
+            }
             fprintf(f, " t%u e%u p%u u%u:", t, trk[t].eng_req, trk[t].preset, trk[t].user);
             for (q = 0; q < P_COUNT; q++)
                 fprintf(f, " %d", trk[t].p[q]);
