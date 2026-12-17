@@ -801,6 +801,17 @@ UI_SMALL static void lnp_on_drum_open(void)        /* EDIT on the drums: their K
     lnp_from_stg |= lnp_stage;
     lnp_stage = 0;
 }
+/* (ui_input) a button or a key pressed (2.0, QA NV-09, the manual: "anything else cancels it"): a question armed is
+ * not asked any more (lnp_arm_poll), as a knob turned (panel_enc); SAVE, its answer, not. LIBRARY's (SEND TO's)
+ * question too */
+UI_SMALL static void lnp_on_touch(uint32_t pressed, uint32_t notes)
+{
+    if (!(pressed & ~(1u << panel.btn[B_SAVE])) && !notes)
+        return;
+    lnp_turned = 1;
+    if (lnp_lconf)
+        lnp_lconf = 0, ui.force = 1;
+}
 /* ui_input, first: HOME held 3 s (rehearsal <-> Show), RF-11's question (unsaved changes before Show), Show's controls */
 UI_SMALL static int lnp_on_ui_input(uint32_t pressed, uint32_t home)
 {

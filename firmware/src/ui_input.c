@@ -1178,7 +1178,7 @@ UI_SMALL static void ui_input(void)
     int layered;
     enc_hold = 0;                                       /* (panel.c: every knob readable again this pass) */
     if (pressed || notes)
-        ui_input_ms = fm1_ms;
+        ui_input_ms = fm1_ms, lnp_on_touch(pressed, notes);   /* (LIVEnPERF 2.0, QA NV-09: a question armed, no) */
     remote_poll();                                      /* (2.7) the buttons over MIDI */
     pc_poll();                                          /* MIDI Program Change: a sound (2.6, ui.c) */
     midi_chan_fix();                                    /* GLO > MIDI: no channel on two tracks (2.6, ui.c) */

@@ -551,6 +551,7 @@ UI_SMALL static void lnp_cols_pbk(void)
     draw_column(2, "USED", r ? u : "--", "", r ? VAL(2u) : C_DIM, -1, ICON_NONE);
     lnp_act_cols(3);
 }
+static int lnp_armed(uint32_t id, const char *what);
 UI_SMALL static void lnp_knob_pbk(uint32_t slot, int32_t steps)
 {
     uint32_t t, n;
@@ -567,17 +568,9 @@ UI_SMALL static void lnp_knob_pbk(uint32_t slot, int32_t steps)
             ui_message("STOP TO SAVE");
             return;
         }
-        n = lnp_pbk_used(lnp_pbk_sel);
-        if (ui.arm != 0xE2u) {
-            ui.arm = 0xE2u;
-            ui.arm_t = UI_ARM_T;
-            str_cpy(b, "USED BY ", sizeof b);
-            fmt_int(b + 8, (int32_t)n);
-            str_cpy(b + str_len(b), ": AGAIN", 8);
-            ui_message(n ? b : "SAVE AGAIN: DELETE");
+        n = lnp_pbk_used(lnp_pbk_sel);                   /* (2.0, QA NV-10: a question as the others, lnp_armed: any */
+        if (!lnp_armed(0xD8u, n ? "DEL" : "DELETE"))     /* other control a no, the pattern named, "USED n" kept) */
             return;
-        }
-        ui.arm = 0;
         if (lnp_pat_put(lnp_pbk_sel, 0, 0, LNP_NPAT)) {
             ui_message("DELETE FAILED");
             return;
@@ -1224,7 +1217,7 @@ UI_SMALL static void lnp_cols_scn(uint32_t g)
         if (!lnp_parts_on) {                         /* (0.7: the parts hidden, the sends the sound's; no part to erase) */
             draw_column(2, "COLOR", ex ? LNP_SCOLN[lnp_scn_col(0)] : "--", "", ex ? LNP_SCOL[lnp_scn_col(0)] : C_DIM, -1,
                         ICON_AUTO);                  /* (1.1, Jim: the song's colour, STAGE's band; PART 1's kept) */
-            draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
+            lnp_act_cols(3);                             /* (QA NV-03: KNOB 4 ENTER shown, as on the other pages) */
             return;
         }
         draw_column(2, "FX", !ex ? "--" : (lnp_scn[lnp_scn_sel].dry & 7u) ? "DRY" : "SND", "", ex ? VAL(2u) : C_DIM, -1,
@@ -1920,6 +1913,10 @@ static void lnp_arm_obj(char *b)                         /* what the question on
             fmt_int(b + 6, (int32_t)lnp_tsnd[song.sel % NPART] + 1);
         else if (!is_drum(TSEL))
             b[5] = 0;
+    } else if (g == GR_LPBK) {
+        lnp_pat_label(b, lnp_pbk_sel);                   /* (2.0, QA NV-10: "SAVE AGAIN: DELETE P01", "AGAIN: DEL P01 */
+        if (lnp_pbk_used(lnp_pbk_sel))                   /* USED 3") */
+            str_cpy(b + 3, " USED ", 7), fmt_int(b + 9, (int32_t)lnp_pbk_used(lnp_pbk_sel));
     } else if (g == GR_LGRV) {
         b[0] = 'G';
         fmt_int(b + 1, (int32_t)lnp_grv_sel);
@@ -1930,8 +1927,16 @@ static void lnp_arm_obj(char *b)                         /* what the question on
 }
 UI_SMALL static void lnp_arm_poll(void)                  /* (lnp_poll) a question armed: still where it was asked? */
 {
+    static uint32_t asked;                               /* (2.0, QA NV-11) the question's text while it is armed */
     uint32_t turned = lnp_turned;
     lnp_turned = 0;
+    if (!ui.arm) {                                       /* (not armed now, no answer said: a knob, a button made it a */
+        if (asked && ui.msg_t && str_hash(2166136261u, ui.msg) == asked)   /* no; "SAVE AGAIN: ..." off the screen) */
+            ui.msg_t = 0, ui.force = 1;
+        asked = 0;
+        return;
+    }
+    asked = ui.msg_t ? str_hash(2166136261u, ui.msg) : 0u;
     if ((ui.arm & 0xF0u) != 0xD0u)
         return;
     if (turned) {                                        /* (QA QF-03, the coordinator: any knob turned is a no; */
@@ -2235,6 +2240,10 @@ UI_SMALL static const lnp_acts_t *lnp_acts(void)          /* the page's actions 
         return 0;
     if (lnp_act_pg != ui.page)                           /* (another page: its first action) */
         lnp_act_pg = ui.page, lnp_act = 0;
+    if (g == GR_LSCN2 && !lnp_parts_on) {                /* (QA NV-03: the parts hidden, no part to erase: ENTER alone, */
+        static const lnp_acts_t DR = {GR_LSCN2, 0, 1, {LA(LA_ENTER, 0)}};   /* in its column) */
+        return &DR;
+    }
     for (i = 0; i < NELEM(LNP_ACTS); i++)
         if (LNP_ACTS[i].g == g)
             return &LNP_ACTS[i];
@@ -2998,6 +3007,13 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
             else
                 lnp_pv_end(1);
             lnp_play_place(n);
+            {                                        /* (QA NV-13: said, as PUT ON says it, "3: HOUSEORG") */
+                char m[24];
+                fmt_int(m, (int32_t)n + 1);
+                str_cpy(m + str_len(m), ": ", sizeof m - str_len(m));
+                lnp_snd_label(m + str_len(m), lnp_cur, n);
+                ui_message(m);
+            }
         }
     } else if (slot == 4u && lnp_act_run) {          /* ENTRY (1.1, Jim 2026-12-11): NOW, or BAR (on the 1) */
         if (lnp_snd_kind(s, n) == LNP_SND_EMPTY) {

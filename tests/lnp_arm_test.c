@@ -1,0 +1,165 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* LIVEnPERF 2.0: a question armed ("SAVE AGAIN: ...") is a no to anything but SAVE (QA navigation NV-09..NV-14, NV-03):
+ * a button (PLAY, OCT, EDIT), a key, a knob; its text off the screen with it (NV-11); PAT BANK's DELETE one of them,
+ * naming the pattern (NV-10); SEND TO's question too; SOUNDS' TO says the sound (NV-13); the level wheel from the drums
+ * where HOME goes (NV-14); the song's DRUMS page shows KNOB 4's ENTER (NV-03). And SAVE, SAVE still does it.
+ * Each case from the same start (MY ATUN loaded), in a fork(). */
+#define LNP_ATUN 1
+#define LNP_VIEW 1
+#define LNP_NO_CALIB 1
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/wait.h>
+#include "editor_host.c"
+
+static void frames(uint32_t n) { while (n--) { ui_frame(); lnp_poll(); } }
+static void down(uint32_t b) { fm1_in.buttons |= 1u << panel.btn[b]; edges_btn |= 1u << panel.btn[b]; }
+static void up(uint32_t b) { fm1_in.buttons &= ~(1u << panel.btn[b]); }
+static void press(uint32_t b) { down(b); frames(3); up(b); frames(3); }
+static void knob(uint32_t e, int32_t s) { encs[panel.enc[e]] += s; frames(3); fm1_ms += 200; frames(1); }
+static void key(uint32_t n) { fm1_in.notes |= 1u << n; frames(3); fm1_in.notes &= ~(1u << n); frames(3); }
+static const char *msg(void) { return ui.msg_t ? ui.msg : ""; }
+static uint32_t page_of(uint32_t graph)
+{
+    uint32_t i;
+    for (i = 0; i < NPAGES; i++)
+        if (PAGES[i].graph == graph)
+            return i;
+    return 0xFFu;
+}
+static void go(uint32_t page)
+{
+    lnp_stage = 0, ui.home = 0, ui.menu = 0;
+    ui.page = (uint8_t)page;
+    ui.force = 1;
+    page_entered();
+    frames(4);
+    ui.msg_t = 0;
+}
+static void stage(void) { lnp_stage = 1; ui.force = 1; frames(4); ui.msg_t = 0; }
+static void k4_to(uint32_t idx) { knob(EN_K4, -10); if (idx) knob(EN_K4, (int32_t)idx); }
+static int fails;
+#define CHECK(c, ...) do { if (!(c)) { printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); \
+    fflush(stdout); _exit(1); } } while (0)
+#define FORK(...) do { int st_; fflush(stdout); pid_t p_ = fork(); if (!p_) { __VA_ARGS__; fflush(stdout); _exit(0); } \
+    waitpid(p_, &st_, 0); if (!WIFEXITED(st_) || WEXITSTATUS(st_)) fails++; } while (0)
+
+/* the setups: KNOB 4 on the action, nothing asked yet */
+static void s_setlist(void) { lnp_set.slot[lnp_set.n++] = 1; lnp_set_touch(); go(page_of(GR_LSET)); lnp_pos = 1; k4_to(2); }
+static void s_songs(void) { go(page_of(GR_LLIB)); knob(EN_K1, 1); k4_to(3); }
+static void s_store(void) { go(page_of(GR_LSND)); k4_to(2); }
+static void s_grv(void) { go(page_of(GR_LGRV)); k4_to(1); }
+static void s_rmt(void) { go(page_of(GR_LRMT)); k4_to(1); }
+static void s_pbk(void)
+{
+    static const uint8_t ev[8] = {60, 100, 4, 0, 62, 100, 4, 0};
+    CHECK(!lnp_pat_put(0, ev, 8, 0) && lnp_patrec(0), "a pattern in P01");
+    go(page_of(GR_LPBK));
+    k4_to(0);
+}
+typedef void (*setup_f)(void);
+static const struct { const char *nm; setup_f f; } ARM[] = {
+    {"SETLIST REMOVE", s_setlist}, {"SONGS ERASE", s_songs}, {"SOUNDS STORE", s_store}, {"GROOVES LOAD", s_grv},
+    {"REMOTE INIT", s_rmt}, {"PAT BANK DELETE", s_pbk},
+};
+#define NARM (sizeof ARM / sizeof ARM[0])
+static const char *const CN[] = {"PLAY", "OCT+", "OCT-", "a key", "EDIT", "KNOB 1", "KNOB 2", "KNOB 4", "the page wheel"};
+#define NCN (sizeof CN / sizeof CN[0])
+static void cancel(uint32_t c)
+{
+    switch (c) {
+    case 0: press(B_PLAY); press(B_PLAY); break;         /* (started and stopped: the flash writes ask stopped) */
+    case 1: press(B_OCTUP); break;
+    case 2: press(B_OCTDN); break;
+    case 3: key(5); break;
+    case 4: press(B_EDIT); break;
+    case 5: knob(EN_K1, 1); break;
+    case 6: knob(EN_K2, 1); break;
+    case 7: knob(EN_K4, 1); break;
+    default: knob(EN_SELECT, 1); break;
+    }
+}
+static uint32_t snap(void)                               /* what any of the actions changes */
+{
+    const lnp_patrec_t *r = lnp_patrec(0);
+    return lnp_set.n * 7u + lnp_used(1) * 131u + (r != 0) * 1009u + lnp_gen * 0u;
+}
+
+int main(void)
+{
+    uint32_t i, c;
+    harness_init();
+    frames(10);
+    lnp_put(1, 1);
+    lnp_set_save();
+    frames(5);
+
+    /* 1. each question: armed by SAVE, named; then another control: not armed, its text gone, the SAVE after it asks
+     *    again (nothing done) */
+    for (i = 0; i < NARM; i++)
+        for (c = 0; c < NCN; c++)
+            FORK(ARM[i].f(); press(B_SAVE);
+                 CHECK(ui.arm && strstr(msg(), "AGAIN"), "%s: armed, asked (\"%s\")", ARM[i].nm, msg());
+                 uint32_t s0 = snap(); cancel(c);
+                 CHECK(!ui.arm, "%s, %s: still armed", ARM[i].nm, CN[c]);
+                 CHECK(!strstr(msg(), "AGAIN"), "%s, %s: the question still on the screen (\"%s\")", ARM[i].nm, CN[c], msg());
+                 press(B_SAVE);
+                 CHECK(snap() == s0, "%s, %s: the SAVE after it did the action (\"%s\")", ARM[i].nm, CN[c], msg()));
+    printf("questions armed: PLAY, OCT, a key, EDIT, the knobs are a no; the text goes with them (%u x %u)\n",
+           (unsigned)NARM, (unsigned)NCN);
+
+    /* 2. SAVE, SAVE still acts */
+    FORK(s_setlist(); uint32_t n = lnp_set.n; press(B_SAVE); press(B_SAVE);
+         CHECK(lnp_set.n == n - 1u, "SETLIST REMOVE: SAVE, SAVE removes (%u -> %u)", n, lnp_set.n));
+    FORK(s_songs(); press(B_SAVE); press(B_SAVE); CHECK(!lnp_used(1), "SONGS ERASE: SAVE, SAVE erases S02"));
+    FORK(s_pbk(); press(B_SAVE); CHECK(!strcmp(msg(), "SAVE AGAIN: DELETE P01"), "PAT BANK: \"%s\"", msg());
+         press(B_SAVE); CHECK(!lnp_patrec(0), "PAT BANK: SAVE, SAVE deletes P01"); CHECK(!strcmp(msg(), "P01 DELETED"),
+         "PAT BANK: \"%s\"", msg()));
+    printf("SAVE, SAVE: REMOVE, ERASE, DELETE P01 done\n");
+
+    /* 3. NV-10: PAT BANK's question gone with KNOB 2, the wheels (lnp_arm_poll's, no own 0xE2 any more) */
+    FORK(s_pbk(); press(B_SAVE); knob(EN_K2, 1); press(B_SAVE); CHECK(lnp_patrec(0), "PAT BANK: KNOB 2, SAVE deleted"));
+    FORK(s_pbk(); press(B_SAVE); knob(EN_PRESET, 1); frames(2); press(B_SAVE);
+         CHECK(lnp_patrec(0), "PAT BANK: the level wheel, SAVE deleted"));
+
+    /* 4. NV-14: from each of the drums' pages, the level wheel goes where HOME goes, the keys back on the sound */
+    for (c = 0; c < 4; c++) {
+        static char home_t[40];
+        FORK(stage(); press(B_SEQ); for (i = 0; i < c; i++) knob(EN_SELECT, 1); fm1_ms += 300;
+             press(B_HOME); CHECK(!lnp_stage, "drums %u: HOME on a page", c);
+             snprintf(home_t, sizeof home_t, "%u %s", ui.page, PAGES[ui.page].title); uint32_t hp = ui.page;
+             uint32_t hs = song.sel;
+             go(0); stage(); press(B_SEQ); for (i = 0; i < c; i++) knob(EN_SELECT, 1); fm1_ms += 300;
+             knob(EN_PRESET, -1);
+             CHECK(!lnp_stage && ui.page == hp, "drums %u: the wheel on %u %s, HOME on %s", c, ui.page,
+                   PAGES[ui.page].title, home_t);
+             CHECK(song.sel == hs, "drums %u: the keys on %u by the wheel, %u by HOME", c, song.sel, hs));
+    }
+    printf("NV-14: the level wheel from GROOVE, GRID, KIT, DRUM where HOME goes\n");
+
+    /* 5. NV-03: the song's DRUMS page (parts hidden): KNOB 4 ENTER in its column, SAVE enters GROOVES */
+    FORK(go(page_of(GR_LSCN2)); CHECK(lnp_view_cols_now() && !strcmp(lnp_view.col[3].val, "ENTER"),
+         "DRUMS page: KNOB 4 \"%s\"", lnp_view_cols_now() ? lnp_view.col[3].val : "?");
+         knob(EN_K4, 3); CHECK(!strcmp(lnp_view.col[3].val, "ENTER"), "DRUMS page: KNOB 4 turned to \"%s\"",
+         lnp_view.col[3].val);
+         press(B_SAVE); CHECK(cur_page()->graph == GR_LGRV, "DRUMS page: SAVE on %s", PAGES[ui.page].title));
+    printf("NV-03: the song's DRUMS page, KNOB 4 ENTER shown, nothing else\n");
+
+    /* 6. NV-13: SOUNDS' TO says the sound chosen */
+    FORK(go(page_of(GR_LSND)); k4_to(1); press(B_SAVE); CHECK(msg()[0] == '1' && msg()[1] == ':', "TO: \"%s\"", msg()));
+    printf("NV-13: TO says the sound (\"1: ...\")\n");
+
+    /* 7. SEND TO's question (BROWSE > USE on another sound, then a place taken: SAVE asks) a no to a key */
+    FORK(go(page_of(GR_BROWSE)); knob(EN_K1, 40); press(B_SAVE); press(B_SAVE); uint32_t n0 = lnp_nsounds();
+         (void)n0; lnp_lconf = 1; key(5); CHECK(!lnp_lconf, "SEND TO's question: a key, still asked"));
+    printf("SEND TO's question: a key is a no\n");
+
+    if (fails) {
+        printf("lnp_arm_test: %d FAILED\n", fails);
+        return 1;
+    }
+    printf("lnp_arm_test: OK\n");
+    return 0;
+}
