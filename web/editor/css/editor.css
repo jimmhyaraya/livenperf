@@ -337,3 +337,23 @@ table.snd.cards td { border: 0; padding: 1px 0; }
 table.snd.cards td:nth-child(2) { flex: 1 1 100%; font-size: 15px; }
 table.snd.cards td.c { order: 5; }
 table.snd.cards td.r { flex: 1 1 100%; text-align: left; white-space: normal; }
+
+/* viz (P2) */
+svg.vz .vdot { fill: var(--amber); stroke: #0a0907; stroke-width: 1.5; filter: drop-shadow(0 0 3px var(--amber)); }
+svg.vz .vf { fill: rgba(255, 181, 74, .14); }
+@media (prefers-reduced-motion: reduce) { svg.vz .vdot { filter: none; } }
+
+/* play (P2) */
+.play .prow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.play .poct { min-width: 90px; text-align: center; font-variant-numeric: tabular-nums; }
+.play .pv { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.play .pvel { min-width: 3ch; text-align: right; }
+.play .pkeys { position: relative; display: flex; height: 120px; user-select: none; -webkit-user-select: none; touch-action: none; }
+.play .pkey { flex: 1 1 0; background: #f4f1e8; border: 1px solid #555; border-radius: 0 0 4px 4px; cursor: pointer; box-sizing: border-box; }
+.play .pkey.blk { position: absolute; top: 0; width: 4.4%; height: 62%; flex: none; background: #1b1b1d; z-index: 1; }
+.play .pkey.on { background: var(--amber, #e0a030); }
+.play .pkh { margin: 6px 0; font-size: 12px; }
+.play .phint { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.play .pstat { margin: 0; flex: 1 1 100%; font-size: 13px; }
+.play .pframe iframe { width: 100%; height: 160px; border: 1px solid #555; border-radius: 6px; }
+.play .pframe.on iframe { height: 0; border: 0; }

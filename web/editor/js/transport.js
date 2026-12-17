@@ -119,6 +119,13 @@ export function openEmu({ onPush, onWaiting, onRestart } = {}) {
   });
 }
 
+// (2026-12-17, the play panel) one MIDI channel message to the emulator tab; false when there is none open
+export function emuMidi(bytes) {
+  if (!emuWin || emuWin.closed) return false;
+  emuWin.postMessage({ lnp: "midi", bytes: Array.from(bytes) }, location.origin);
+  return true;
+}
+
 export function openDemo({ onPush, board = 0, u2 = false, s3 = false, vel = false } = {}) {
   const dev = makeMockDevice({ latency: 3, board, u2, s3, vel });
   const { link, rq } = linked((d) => dev.send(d), onPush);

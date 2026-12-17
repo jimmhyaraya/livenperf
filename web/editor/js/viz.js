@@ -53,6 +53,26 @@ const frame = (s, inner, legend = "") => { s.innerHTML = `<rect class="vbg" x="0
 const txt = (x, y, t, cls = "vt", anchor = "start") => `<text class="${cls}" x="${x}" y="${y}" text-anchor="${anchor}">${t}</text>`;
 const grid = (n) => Array.from({ length: n - 1 }, (_, i) => `<path class="vg" d="M${f1(((i + 1) * W) / n)} 6 V${H - 6}"/>`).join("");
 
+// ---- pure helpers (unit-tested in test/viz.mjs) ------------------------------------------------------------------
+const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+let gid = 0;
+const grad = (id) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--amber)" stop-opacity=".42"/><stop offset="1" stop-color="var(--amber)" stop-opacity="0"/></linearGradient></defs>`;
+// the magnitude in dB of a 2-pole (12 dB/oct) filter at each of freqs (Hz): type "LP" | "HP" | "BP"; q the resonance (0.707 = flat)
+export function filterResponse(type, cutoffHz, q, freqs) {
+  const t = /HP|HIGH/i.test(type || "") ? "HP" : /BP|BAND/i.test(type || "") ? "BP" : "LP", Q = Math.max(0.05, q);
+  return freqs.map((f) => {
+    const x = f / cutoffHz, den = Math.sqrt((1 - x * x) ** 2 + (x / Q) ** 2);
+    const m = t === "HP" ? (x * x) / den : t === "BP" ? (x / Q) / den : 1 / den;
+    return 20 * Math.log10(Math.max(m, 1e-5));
+  });
+}
+// one sample of an oscillator picture: a named wave, or a SHAPE knob's 0..1 morph sine -> triangle -> saw -> square
+export function oscSample(name, u, pw = 0.5, shape = null) {
+  if (shape == null) return waveAt(name, u, pw, 3);
+  const n = clamp(shape, 0, 1) * 3, i = Math.min(2, Math.floor(n)), k = n - i, A = ["SIN", "TRI", "SAW", "SQR"];
+  return waveAt(A[i], u, pw, 3) * (1 - k) + waveAt(A[i + 1], u, pw, 3) * k;
+}
+
 // the amp envelope: attack, decay to sustain, held, release; SHP bends the curves; FLT and PIT drawn as what they send
 export function envViz(g) {
   const s = svg(W, H);
@@ -79,8 +99,12 @@ export function envViz(g) {
       alt += `<path class="${cls}" d="${pts(p.map(([px, py]) => [px, mid - ((bot - py) / (bot - top)) * amp]))}"/>`;
       leg += txt(W - 8, ly, `${name} ${x.v > 0 ? "+" : ""}${x.v}`, "vt " + cls + "t", "end"); ly += 12;
     }
-    const marks = [[ta, "A"], [ta + td, "D"], [ta + td + th, "S"], [tot, "R"]].map(([t, l]) => txt(X(t) - 3, H - 3, l, "vt dim", "end")).join("");
-    frame(s, grid(4) + `<path class="vf" d="${fill}"/><path class="vl" d="${pts(p)}"/>` + alt, marks + leg);
+    const segs = [[0, ta, "A", A], [ta, ta + td, "D", D], [ta + td, ta + td + th, "S", S], [ta + td + th, tot, "R", R]];
+    const marks = segs.map(([t0, t1, l, x]) => txt(X((t0 + t1) / 2), H - 3, l + (x ? " " + x.v : ""), "vt dim", "middle")).join("") +
+      segs.slice(1).map(([t0]) => `<path class="vg" d="M${f1(X(t0))} ${top} V${bot}"/>`).join("") +
+      `<circle class="vdot" cx="${f1(X(ta))}" cy="${top}" r="3"/><circle class="vdot" cx="${f1(X(ta + td + th))}" cy="${f1(Y(sus))}" r="3"/>`;
+    const gi = "vg" + ++gid;
+    frame(s, grad(gi) + grid(4) + `<path class="vf" style="fill:url(#${gi})" d="${fill}"/><path class="vl" d="${pts(p)}"/>` + alt, marks + leg);
   };
   return { el: s, draw };
 }
@@ -101,20 +125,32 @@ const waveAt = (name, x, pw = 0.5, seed = 1) => {          // x in cycles -> -1.
 };
 export function lfoViz(g) {
   const s = svg(W, H);
+  let wave = null, dot = null, raf = 0, seen = false, waited = 0, t0 = 0;
+  const stop = () => { if (raf) cancelAnimationFrame(raf); raf = 0; };
+  const tick = (t) => {                                    // (the playhead rides the wave; stops for good once the picture left the page)
+    raf = 0;
+    if (s.isConnected) seen = true; else if (seen || ++waited > 600) return;
+    if (wave && dot && s.isConnected && s.style.display !== "none") {
+      if (!t0) t0 = t;
+      const u = (((t - t0) / 1000) * wave.hz / wave.cyc) % 1, y = wave.at(u);
+      dot.setAttribute("cx", f1(y[0])); dot.setAttribute("cy", f1(y[1]));
+    }
+    raf = requestAnimationFrame(tick);
+  };
   const draw = () => {
     const rate = g("RATE"), wv = g("WAVE");
-    if (!rate) { s.style.display = "none"; return; }
+    if (!rate) { s.style.display = "none"; stop(); return; }
     s.style.display = "";
     const cyc = 0.75 + rate.n * 7.25, phs = g("PHS"), fade = g("FADE"), pol = g("POL"), uni = pol && /UNI/i.test(pol.name || "");
     const x0 = 8, x1 = W - 58, top = 10, bot = H - 14, mid = uni ? bot : (top + bot) / 2, amp = uni ? bot - top : (bot - top) / 2;
-    const p = [];
-    const N = 160;
-    for (let i = 0; i <= N; i++) {
-      const u = i / N, fd = fade ? clamp(u / Math.max(0.02, fade.n * 0.9), 0, 1) : 1;
+    const yAt = (u) => {
+      const fd = fade ? clamp(u / Math.max(0.02, fade.n * 0.9), 0, 1) : 1;
       let y = waveAt(wv && wv.name, u * cyc + (phs ? phs.n : 0));
       if (uni) y = (y + 1) / 2;
-      p.push([x0 + u * (x1 - x0), mid - y * amp * (fade && fade.n ? fd : 1)]);
-    }
+      return [x0 + u * (x1 - x0), mid - y * amp * (fade && fade.n ? fd : 1)];
+    };
+    const p = [], N = 160;
+    for (let i = 0; i <= N; i++) p.push(yAt(i / N));
     const bars = ["PIT", "FLT", "SHP", "AMP"].map((lb, i) => {
       const x = g(lb), bx = x1 + 10 + i * 12, c = (top + bot) / 2;
       if (!x) return "";
@@ -122,8 +158,13 @@ export function lfoViz(g) {
       return `<rect class="vbar0" x="${bx}" y="${top}" width="8" height="${bot - top}" rx="2"/>` +
         (v ? `<rect class="vbar" x="${bx}" y="${f1(Math.min(y0, y0 - hh))}" width="8" height="${f1(Math.abs(hh))}" rx="2"/>` : "") + txt(bx + 4, H - 3, lb[0], "vt dim", "middle");
     }).join("");
-    frame(s, `<path class="vg" d="M${x0} ${f1((top + bot) / 2)} H${x1}"/><path class="vl" d="${pts(p)}"/>` + bars,
+    const gi = "vg" + ++gid, st = yAt(0);
+    frame(s, grad(gi) + `<path class="vg" d="M${x0} ${f1((top + bot) / 2)} H${x1}"/><path class="vf" style="fill:url(#${gi})" d="${pts(p)} L${f1(x1)} ${f1(mid)} L${x0} ${f1(mid)} Z"/><path class="vl" d="${pts(p)}"/>` + bars +
+      `<circle class="vdot" cx="${f1(st[0])}" cy="${f1(st[1])}" r="3.5"/>`,
       txt(x0 + 2, 12, `${(wv && wv.name) || ""} · ${f1(cyc)}×`, "vt dim"));
+    dot = s.querySelector(".vdot");
+    wave = { cyc, hz: 0.5 + rate.n * 2.5, at: yAt };       // (an easy-to-see sweep, not the real rate in Hz)
+    if (!raf && !reduced() && typeof requestAnimationFrame === "function") raf = requestAnimationFrame(tick);
   };
   return { el: s, draw };
 }
@@ -135,19 +176,16 @@ export function filterViz(g) {
     const cut = g("CUT") || g("CUTOFF") || g("FREQ"), res = g("RES") || g("RESO") || g("EMPH") || g("Q");
     if (!cut) { s.style.display = "none"; return; }
     s.style.display = "";
-    const type = (g("TYPE") || g("FTYP") || g("MODE") || {}).name || "", hp = /HP|HIGH/i.test(type), bp = /BP|BAND/i.test(type);
-    const fc = 20 * Math.pow(1000, cut.n), Q = 0.6 + (res ? res.n : 0) * 9, top = 8, bot = H - 14;
+    const type = (g("TYPE") || g("FILTER") || g("FTYP") || g("MODE") || {}).name || "", kind = /HP|HIGH/i.test(type) ? "HP" : /BP|BAND/i.test(type) ? "BP" : "LP";
+    const fc = 20 * Math.pow(1000, cut.n), Q = 0.707 + (res ? res.n : 0) * 9, top = 8, bot = H - 14, N = 120;
     const db2y = (db) => top + ((18 - clamp(db, -36, 18)) / 54) * (bot - top);
-    const p = [];
-    for (let i = 0; i <= 120; i++) {
-      const f = 20 * Math.pow(1000, i / 120), x = f / fc, den = Math.sqrt((1 - x * x) ** 2 + (x / Q) ** 2);
-      const m = hp ? (x * x) / den : bp ? (x / Q) / den : 1 / den;
-      p.push([8 + (i / 120) * (W - 16), db2y(20 * Math.log10(Math.max(m, 1e-4)))]);
-    }
-    const fx = 8 + cut.n * (W - 16);
-    frame(s, [100, 1000, 10000].map((f) => { const x = 8 + (Math.log10(f / 20) / 3) * (W - 16); return `<path class="vg" d="M${f1(x)} 6 V${H - 14}"/>` + txt(x, H - 3, f >= 1000 ? f / 1000 + "k" : f, "vt dim", "middle"); }).join("") +
-      `<path class="vg" d="M8 ${f1(db2y(0))} H${W - 8}"/><path class="vf" d="${pts(p)} L${W - 8} ${bot} L8 ${bot} Z"/><path class="vl" d="${pts(p)}"/><path class="va" d="M${f1(fx)} 6 V${bot}"/>`,
-      txt(W - 8, 14, (hp ? "HP" : bp ? "BP" : "LP") + ` · CUT ${cut.v}` + (res ? ` · RES ${res.v}` : ""), "vt dim", "end"));
+    const fr = Array.from({ length: N + 1 }, (_, i) => 20 * Math.pow(1000, i / N)), db = filterResponse(kind, fc, Q, fr);
+    const p = db.map((d, i) => [8 + (i / N) * (W - 16), db2y(d)]);
+    const fx = 8 + cut.n * (W - 16), pk = Math.max(...db), gi = "vg" + ++gid;
+    const fy = db2y(db[Math.round(cut.n * N)]);
+    frame(s, grad(gi) + [100, 1000, 10000].map((f) => { const x = 8 + (Math.log10(f / 20) / 3) * (W - 16); return `<path class="vg" d="M${f1(x)} 6 V${H - 14}"/>` + txt(x, H - 3, f >= 1000 ? f / 1000 + "k" : f, "vt dim", "middle"); }).join("") +
+      `<path class="vg" d="M8 ${f1(db2y(0))} H${W - 8}"/><path class="vf" style="fill:url(#${gi})" d="${pts(p)} L${W - 8} ${bot} L8 ${bot} Z"/><path class="vl" d="${pts(p)}"/><path class="va" d="M${f1(fx)} 6 V${bot}"/><circle class="vdot" cx="${f1(fx)}" cy="${f1(fy)}" r="3.5"/>`,
+      txt(W - 8, 14, `${kind} 12 dB · CUT ${cut.v}` + (res ? ` · RES ${res.v}` : "") + (pk > 1 ? ` · +${f1(pk)} dB` : ""), "vt dim", "end"));
   };
   return { el: s, draw };
 }
@@ -158,16 +196,18 @@ export function oscViz(g) {
   const s = svg(W, H);
   const draw = () => {
     const wv = g("WAVE") || g("WAV") || g("WAVA") || g("OSC") || g("SHAPE");
-    if (!wv || !OSC.test(wv.name || "")) { s.style.display = "none"; return; }
+    const morph = wv && !OSC.test(wv.name || "") && /SHAPE/i.test(wv.label || "");   // (a SHAPE knob without a wave's name: sine -> tri -> saw -> square)
+    if (!wv || (!morph && !OSC.test(wv.name || ""))) { s.style.display = "none"; return; }
     s.style.display = "";
     const w2 = g("WAVE2") || g("WAV2") || g("WAVB"), n2 = w2 && w2.name && OSC.test(w2.name) ? w2.name.toUpperCase() : null;
-    const pw = g("PW") || g("DUTY") || g("PWM") || g("PLS"), nm = wv.name.toUpperCase(), top = 12, bot = H - 12, mid = (top + bot) / 2, amp = (bot - top) / 2;
+    const pw = g("PW") || g("DUTY") || g("PWM") || g("PLS"), nm = morph ? "SHAPE" : wv.name.toUpperCase(), top = 12, bot = H - 12, mid = (top + bot) / 2, amp = (bot - top) / 2;
     const line = (name, k) => { const p = []; for (let i = 0; i <= 240; i++) {
       const u = (i / 240) * 2 * k;
-      const y = /SYNC/.test(name) ? waveAt("SAW", (u % 1) * 2.6) : /^SUB$/.test(name) ? 0.6 * waveAt("SAW", u) + 0.4 * waveAt("SQR", u / 2) : waveAt(name, u, pw ? 0.05 + pw.n * 0.9 : 0.5, 3);
+      const y = /SYNC/.test(name) ? waveAt("SAW", (u % 1) * 2.6) : /^SUB$/.test(name) ? 0.6 * waveAt("SAW", u) + 0.4 * waveAt("SQR", u / 2) : oscSample(name, u, pw ? 0.05 + pw.n * 0.9 : 0.5, morph && k === 1 ? wv.n : null);
       p.push([8 + (i / 240) * (W - 16), mid - y * amp * (n2 ? 0.92 : 1)]); } return pts(p); };
     const tb = g("TUNB"), k2 = tb ? Math.pow(2, tb.v / 12) : 1;
-    frame(s, `<path class="vg" d="M8 ${mid} H${W - 8}"/>` + (n2 ? `<path class="va" d="${line(n2, k2)}"/>` : "") + `<path class="vl" d="${line(nm, 1)}"/>`,
+    const gi = "vg" + ++gid, mainP = line(nm, 1);
+    frame(s, grad(gi) + `<path class="vg" d="M8 ${mid} H${W - 8}"/><path class="vf" style="fill:url(#${gi})" d="${mainP} L${W - 8} ${mid} L8 ${mid} Z"/>` + (n2 ? `<path class="va" d="${line(n2, k2)}"/>` : "") + `<path class="vl" d="${mainP}"/>`,
       txt(W - 8, 12, nm + (n2 ? " + " + n2 : "") + (pw && /SQ|PUL|PLS|PWM/.test(nm) ? ` · PW ${pw.v}` : ""), "vt dim", "end"));
   };
   return { el: s, draw };
