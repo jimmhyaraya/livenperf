@@ -31,9 +31,20 @@ const ctrlZ = async (p) => { await p.evaluate(() => document.activeElement && do
   const bpm1 = await p.locator("#song input[type=number]").first().inputValue();
   const names = await p.$$eval("#sounds table.s5 tbody tr:not(.under)", (rs) => rs.map((r) => r.querySelector("td:nth-child(2) b").textContent.trim()));
   info(`after Ctrl+Z: level place 1 = ${lv1}, BPM ${bpm1}, sounds ${JSON.stringify(names)}`);
-  check(!names.includes("DEMO BASS"), "1. Ctrl+Z took the drop back");
+  // (47be189, RD-40: the drop's undo goes off on a change of tab, by design: the drop stays)
+  check(names.includes("DEMO BASS"), "1. after a trip to the Set tab, Ctrl+Z no longer takes the drop back (RD-40 by design)", "RD-40", names);
   check(lv1 === "77", "1. Ctrl+Z of the drop keeps the level typed after it (77)", "RD-40", lv1);
   check(bpm1 === "99", "1. Ctrl+Z of the drop keeps the BPM typed after it (99)", "RD-40", bpm1);
+  // 1b. drop, then Ctrl+Z on the same tab: the drop goes, the rest of the song stays
+  await R.tab(p, "sounds", 1500);
+  const nb = await panelNames(p), freeB = nb.findIndex((x) => /^(free|libre)$/i.test(x));
+  const before1b = await p.evaluate(() => (document.querySelector("#song input[type=number]") || {}).value);
+  await p.locator("#sb .scard", { hasText: "DEMO PAD" }).first().dragTo(p.locator(`#libpanel ol li[data-place="${freeB}"]`)); await p.waitForTimeout(800);
+  const mid1b = await panelNames(p);
+  await ctrlZ(p);
+  const after1b = await panelNames(p);
+  info(`1b. place ${freeB + 1}: "${nb[freeB]}" -> "${mid1b[freeB]}" -> Ctrl+Z "${after1b[freeB]}"`);
+  check(mid1b[freeB] === "DEMO PAD" && /^(free|libre)$/i.test(after1b[freeB]) && after1b.filter((x, i) => i !== freeB).join() === nb.filter((x, i) => i !== freeB).join(), "1b. Ctrl+Z on the same tab takes back only the dropped place", "RD-40", { mid: mid1b[freeB], after: after1b[freeB] });
   // 2. drop, Send, Ctrl+Z
   await p.click("#bSend"); await p.waitForTimeout(3500);
   await R.tab(p, "sounds", 2000);
