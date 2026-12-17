@@ -391,7 +391,7 @@ static int vu_event(const vibe_event *e)           /* SEND TO's KNOB 2 (WHERE), 
                                         e->id == VB_RIGHT)) ||
          (e->type == VIBE_EV_ENCODER && (e->id == VE_A || e->id == VE_B)))) {
         if (e->type == VIBE_EV_BUTTON && e->down)  /* (QA VB-17) a USER name open: nothing else closes it unsaid */
-            ui_message("BACK: LEAVE  DATA: SAVE");
+            ui_message("RETURN: OUT  DATA: SAVE");
         return 1;
     }
     if (e->type == VIBE_EV_ENCODER && e->id == VE_DATA && (vu_send_on() || vo_on()))

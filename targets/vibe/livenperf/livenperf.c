@@ -411,16 +411,19 @@ void vibe_on_init(float sample_rate)
 #define V_HSW_SET(i) (v_help_sw[((unsigned)(i) >> 5) & 3u] |= 1u << ((unsigned)(i) & 31u))
 static uint32_t v_help_sw[4];                       /* (VB-08) the buttons whose release the help swallows */
 static const char *const V_HELP[] = {
-    "ENCODERS 1-4", "KNOB 1-4", "A / B / DATA", "LEVELS / PAGES / TRACK",
-    "K1-K6", "SEL ENV LFO ARP FX SEQ", "BACK", "HOME (held 3 s: SHOW / REH)",
-    "ENTER / DATA PUSH", "SAVE: go in (DATA held: store the song)", "ENTER held", "FOCUS: DATA walks, ENTER presses", "PLAY  STOP  REC  OCT", "PLAY  STOP  REC(TAP)  OCT", "F1-F6", "the row on screen",
-    "TOUCH", "rows, tabs, tracks; pick: up; SAVE value: SAVE"};   /* (QA TRANSVERSAL-13: fits its row) */
+    "ENCODERS 1-4", "KNOB 1-4", "A", "LEVELS: STAGE, SETLIST, SONG, SOUNDS",
+    "B", "STAGE: THE SOUND; ELSEWHERE: PAGES", "DATA", "STAGE: TEMPO; ELSEWHERE: THE SOUND",
+    "K1-K6", "SEL ENV LFO ARP FX SEQ", "RETURN", "UP A LEVEL (held 3 s: SHOW / REH)",
+    "DATA PUSH / ENTER", "SAVE: go in (DATA held: store the song)", "ENTER held", "FOCUS: DATA walks, ENTER presses",
+    "PLAY  STOP  REC  OCT", "PLAY  STOP  REC(TAP)  OCT", "F1-F6", "the row on screen",
+    "TOUCH", "rows, tabs, tracks; pick: up; SAVE value: SAVE"};   /* (QA TRANSVERSAL-13: fits its row; Marketing's
+                                                    * 2.0 audit: DATA and B as the core has them, RETURN by its name) */
 /* (Jim 2026-12-16, in REAPER: "which one is ENTER?") the first start's one screen: the way down, up and around. Any
  * control closes it (that press does nothing else); the HOME help above has it all again */
 static const char *const V_QUICK[] = {
-    "ENTER (SAVE)", "go in, one level down", "BACK", "go up (held 3 s: SHOW / REH)",
-    "A", "levels: STAGE, SETLIST, SONG, SOUNDS", "B", "pages of this level",
-    "DATA", "track (held: store the song)", "K1-K6", "SEL ENV LFO ARP FX SEQ: the sound's pages",
+    "DATA PUSH / ENTER", "SAVE: one level down (held: store)", "RETURN", "up a level (held 3 s: SHOW / REH)",
+    "A", "levels: STAGE, SETLIST, SONG, SOUNDS", "B", "STAGE: the sound; elsewhere: pages",
+    "DATA", "STAGE: tempo; elsewhere: the sound", "K1-K6", "SEL ENV LFO ARP FX: sound; SEQ: drums",
     "PLAY", "the song plays", "F1-F6 / TOUCH", "the row on screen, rows and tabs",
     "HOME", "every control, any time", "", "ANY BUTTON OR KNOB: START"};
 static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
@@ -963,7 +966,7 @@ void vibe_on_draw(uint16_t *fb)
     if (ui.msg_t) {                               /* (QA VB-23) the core's words for the FM-1's keys, the VIBE's */
         static const char *const FROM[] = {"HOLD 3 S: SHOW", "HOLD SAVE TO SAVE", "DRUM SOUND: SELECT DR",
                                            "SELECT T1, T2 OR T3"};
-        static const char *const TO[] = {"HOLD BACK 3 S: SHOW", "HOLD DATA TO SAVE", "DRUM SOUND: DATA TO DR",
+        static const char *const TO[] = {"HOLD RETURN 3 S: SHOW", "HOLD DATA PUSH: SAVE", "DRUM SOUND: DATA TO DR",
                                          "DATA: T1, T2 OR T3"};
         uint32_t i, n = str_len(ui.msg);
         if (n > 13u && !memcmp(ui.msg, "BATT ", 5) && str_eq(ui.msg + n - 13u, " HOLD 3S:SHOW"))
