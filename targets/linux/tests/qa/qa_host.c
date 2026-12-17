@@ -331,27 +331,37 @@ static void sc_keys(void)
     static double t;
     switch (step) {
     AT(0) peer_cmd("m 1"); WAIT(1500);
-    AT(1) peer_cmd("e 2 1"); WAIT(300);                         /* (2.0: K3 = SOUND, a sound a detent: from STAGE EP 2/15 */
-    AT(2) peer_cmd("e 2 1"); WAIT(300);                         /* to WARM PAD 4/15, one that sustains; 1.x had T2 on it) */
-    AT(3) t = qa_ms(); audio_expect("silence before any key", t - 400, t, 0);
-          CHECK(!strcmp(H.txt[1], "WARM PAD") && !strncmp(H.txt[4], "4/", 2), "sound 4 WARM PAD selected for the test ('%s' '%s')",
-                H.txt[1], H.txt[4]);
+    AT(1) {                                              /* (2.0: no T1-T3; TEXT 4 is the sound's place in the list, "2/15":
+                                                          * K3, SELECT on STAGE, a detent at a time to the 4th, WARM PAD,
+                                                          * which sustains) */
+              static int tries;
+              int at = atoi(H.txt[4]);
+              if (at != 4 && at > 0 && tries++ < 16) {
+                  peer_cmd("e 2 %d", at < 4 ? 1 : -1);
+                  wait_to = qa_ms() + 400;               /* (this step again) */
+                  return;
+              }
+              CHECK(at > 0 && strchr(H.txt[4], '/'), "the sound's place in the list sent ('%s')", H.txt[4]);
+              WAIT(300);
+          }
+    AT(2) t = qa_ms(); audio_expect("silence before any key", t - 400, t, 0);
+          CHECK(!strcmp(H.txt[1], "WARM PAD") && !strncmp(H.txt[4], "4/", 2), "WARM PAD (4th sound) chosen for the test ('%s' '%s')", H.txt[1], H.txt[4]);
           peer_cmd("v 5 100"); peer_cmd("k 1"); WAIT(3000);
-    AT(4) audio_expect("the SMK's key F3 sounds on the host", t + 100, t + 500, 1);
+    AT(3) audio_expect("the SMK's key F3 sounds on the host", t + 100, t + 500, 1);
           audio_expect("held 3 s it still sounds (the sound sustains: a lost note-off would show)", t + 2500, t + 2950, 1);
           peer_cmd("k 0"); WAIT(2500);
-    AT(5) t = qa_ms(); audio_expect("silence after the key is let go", t - 800, t, 0);
+    AT(4) t = qa_ms(); audio_expect("silence after the key is let go", t - 800, t, 0);
           peer_cmd("b %x", HW(13 - 6) * 0 + (1u << 5)); WAIT(100);   /* OCT+ (hardware 5) */
-    AT(6) peer_cmd("b 0"); WAIT(100);
-    AT(7) peer_q(); CHECK(P.oct == 1, "OCT+: the SMK's keys an octave up (%d)", P.oct);
+    AT(5) peer_cmd("b 0"); WAIT(100);
+    AT(6) peer_q(); CHECK(P.oct == 1, "OCT+: the SMK's keys an octave up (%d)", P.oct);
           peer_cmd("k 1"); WAIT(500);
-    AT(8) peer_cmd("k 0"); peer_cmd("b 10"); WAIT(100);                   /* OCT- */
-    AT(9) peer_cmd("b 0"); WAIT(100);
-    AT(10) peer_q(); CHECK(P.oct == 0, "OCT- back (%d)", P.oct);
+    AT(7) peer_cmd("k 0"); peer_cmd("b 10"); WAIT(100);                   /* OCT- */
+    AT(8) peer_cmd("b 0"); WAIT(100);
+    AT(9) peer_q(); CHECK(P.oct == 0, "OCT- back (%d)", P.oct);
           /* every key at once, then all let go */
           peer_cmd("k 7ffffff"); WAIT(800);
-    AT(11) peer_cmd("k 0"); WAIT(3000);
-    AT(12) t = qa_ms(); audio_expect("27 keys at once, let go: silence", t - 800, t, 0); DONE();
+    AT(10) peer_cmd("k 0"); WAIT(3000);
+    AT(11) t = qa_ms(); audio_expect("27 keys at once, let go: silence", t - 800, t, 0); DONE();
     }
 }
 

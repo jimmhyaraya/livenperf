@@ -372,10 +372,12 @@ $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-r
 run "LIVEnPERF 2.0-A: the page's model for a port (lnp_view: columns, title k/n, footer, rows, header)" "$OUT/lnp_view_test"
 # LIVEnPERF 2.0 (QA navigation NV-03, NV-09..NV-14): a question armed is a no to any other button, key or knob, its text
 # gone with it; PAT BANK's DELETE one of them; the level wheel from the drums where HOME goes. ASan + UBSan
-if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
-    -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_arm_test" tests/lnp_arm_test.c -lm; then
-    run "LIVEnPERF 2.0: questions armed (SAVE AGAIN) cancelled by any other control; drums' HOME and level wheel" "$OUT/lnp_arm_test"
-fi
+for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w $v \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_arm_test" tests/lnp_arm_test.c -lm; then
+        run "LIVEnPERF 2.0: questions armed (SAVE AGAIN) cancelled by any other control; drums' HOME and level wheel; no action called SAVE; NAME's DEL $v" "$OUT/lnp_arm_test"
+    fi
+done
 # LIVEnPERF 2.0 (QA QW-V20-E28, the coordinator): ALGORITHM's or TAP's tempo momentary until SAVE (no red mark, no NOT
 # SAVED); SONG > BPM an edit. ASan + UBSan
 if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
