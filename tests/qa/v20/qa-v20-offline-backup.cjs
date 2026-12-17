@@ -16,7 +16,7 @@ const O = require("./qa-v20-offline-lib.cjs");
 const E = require("./qa-v20-emu-lib.cjs");
 const { check, info, Q, C } = O;
 const ONLY = (process.argv[2] || "fm1,smk,emu").split(",");
-const ED = "/home/user/wt20/web/editor/js";
+const ED = process.env.ED_JS || "/home/user/wt20/web/editor/js";
 const GROUPS = { gSongs: [51, 41, 42, 43, 44, 45, 46, 47, 48, 49, 40], gSounds: [6, 7, ...Array.from({ length: 17 }, (_, i) => 52 + i), 8, 9, 50], gSamples: [32, 33, 34], gGlobal: [11, 10, 1, 96, 97] };
 // the promise -> the objects that hold it
 const ITEMS = [
@@ -236,7 +236,7 @@ async function perGroup(p, tag, Afile, A) {
     const want = await fill(p, tag, { emu, smk, seed: seedFile });
     const A0 = await O.backup(p);
     let unitList;
-    if (emu) { const u = await E.boot({ wasm: "/home/user/wt20/docs/emu-v5e/livenperf.wasm" }); const api = await E.editorApi(u); unitList = await api.bkList(); info(`${tag} (BK_LIST of the same firmware booted fresh in node; the page's emulator holds the same ids)`); }
+    if (emu) { const u = await E.boot({ wasm: process.env.EMU_WASM || "/home/user/wt20/docs/emu-v5e/livenperf.wasm" }); const api = await E.editorApi(u); unitList = await api.bkList(); info(`${tag} (BK_LIST of the same firmware booted fresh in node; the page's emulator holds the same ids)`); }
     else unitList = await p.evaluate(() => [...globalThis.__lnpDemo.objs.entries()].map(([id, d]) => ({ id, len: d.length })).sort((a, z) => a.id - z.id));
     await coverage(tag, A0.f, unitList, want, prom, { smk });
     await p.ctx.close();

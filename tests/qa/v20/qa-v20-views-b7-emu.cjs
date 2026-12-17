@@ -15,7 +15,7 @@ const C = require("./songcodec.cjs");
 const E = require("./qa-v20-emu-lib.cjs");
 const fs = require("node:fs");
 const SH = process.env.QA_SHOTS || "/mnt/project-files/livenperf/qa/editor-web/capturas/";
-const ED = "/home/user/wt20/web/editor/js";
+const ED = process.env.ED_JS || "/home/user/wt20/web/editor/js";
 const EXT = 3764;   // setlist object 40: ext[] (ext[5] ALL MUTE = code ^ 0x80, ext[7] STOP's CC)
 let ok = 0, bad = 0;
 const check = (c, name, id = "", d) => { if (c) { ok++; console.log("ok   - " + name); } else { bad++; console.log("FAIL - " + (id ? id + " " : "") + name + (d !== undefined ? "  [" + (typeof d === "string" ? d : JSON.stringify(d)) + "]" : "")); } return !!c; };

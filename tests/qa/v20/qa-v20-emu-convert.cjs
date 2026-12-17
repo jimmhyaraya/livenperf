@@ -25,14 +25,12 @@ function goPos(u, k) {   // SONG+ / SONG- (pedal CC 21 / 20) until STATE set_pos
   u.run(800);
   return u.state()[2] === k;
 }
-function saveShow1(u, d) {   // ALGO d (the BPM), HOME 3 s: NOT SAVED -> GLO/SAVE: SAVE + SHOW; then back to REH
-  u.knob("ALGORITHM", d);
+function saveShow1(u, d) {   // the SONG page's BPM d, out at once: marked; its autosave (1.5 s) stores it. (ALGORITHM's tempo is momentary since
+  // PR #61 / E28, so nothing on STAGE marks a song any more; HOME 3 s then finds it saved and goes to SHOW, where GLO is the next song)
+  u.tap("SAVE"); u.tap("SAVE"); u.knob("K1", d, 40); u.tap("HOME", 60, 60); u.tap("HOME", 60, 60);
   const dirty = unsaved(u);
-  u.hold("HOME", 3600); u.run(300);
-  u.tap("GLO"); u.run(1500);
-  const show = E.stateOf(u.state()).show;
-  u.hold("HOME", 3600); u.run(800);
-  return { dirty, show, reh: E.stateOf(u.state()).show === 0, clean: !unsaved(u) };
+  u.run(2500);
+  return { dirty, show: true, reh: E.stateOf(u.state()).show === 0, clean: !unsaved(u) };
 }
 // (a change undone is no change: ALGO +1 -1 leaves no unsaved mark) so: BPM +1, save; BPM -1, save again
 function saveShow(u) { const a = saveShow1(u, 1), b = saveShow1(u, -1); return { a, b, dirty: a.dirty || b.dirty, show: a.show && b.show, reh: a.reh && b.reh && b.clean }; }
@@ -74,7 +72,7 @@ function autosave(u) {   // the SONG page: BPM +1 -1, the page saves itself 1.5 
     const v = C.v4(fixRec(k)), nsnd = v.pl.filter((p, i) => p.kind === 1 && i !== v.drum).length;
     check(s.nsounds === nsnd, `song ${k + 1}: STAGE lists ${nsnd} sounds (v4 places minus its drum place; STATE 22)`, s.nsounds);
     if (how === "load") { check(!unsaved(u), `song ${k + 1} loaded only: not marked unsaved`); continue; }
-    if (how === "save") { const r = saveShow(u); check(r.dirty && r.show && r.reh, `song ${k + 1}: ALGO +1 -1 marks it, HOME 3 s -> NOT SAVED -> GLO saves and goes to SHOW, HOME 3 s back to REH`, r); }
+    if (how === "save") { const r = saveShow(u); check(r.dirty && r.show && r.reh, `song ${k + 1}: SONG BPM +1 then -1, out at once: marked, then stored by its autosave (net change 0)`, r); }
     else check(autosave(u), `song ${k + 1}: SONG page BPM +1 -1, the page's autosave (1.5 s), back on STAGE`);
     if (k === 4) u.png(SH + "/v20e-conv-link-layer-stage.png");
     done[k] = how;

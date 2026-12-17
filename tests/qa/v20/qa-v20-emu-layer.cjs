@@ -572,7 +572,7 @@ async function editor() {
   note("---- E7 and MIX in the editor 2.0 (Read through the bridge, emulator " + (process.env.QA_EMU || "/emu-v5d/") + ")");
   const L = require("../../../web/editor/test/qa/qa-set-lib.cjs");
   const V = require("./qa-v20-views-lib.cjs");
-  const P = await import("/home/user/wt20/web/editor/js/proto.js");
+  const P = await import((process.env.ED_JS || "/home/user/wt20/web/editor/js") + "/proto.js");
   const b = await L.launch();
   try {
     const { p, ctx, errs } = await L.editor(b, "/editor/", { wait: 800 });

@@ -9,7 +9,7 @@ const V = require("./qa-v20-views-lib.cjs");
 const C = require("./songcodec.cjs");
 const fs = require("node:fs");
 const SH = process.env.QA_SHOTS || "/mnt/project-files/livenperf/qa/editor-web/capturas";
-const ED = "/home/user/wt20/web/editor/js";
+const ED = process.env.ED_JS || "/home/user/wt20/web/editor/js";
 const sec = (n) => `main section:nth-of-type(${n})`;
 let ok = 0, bad = 0;
 const check = (c, name, d) => { if (c) { ok++; console.log("ok   - " + name); } else { bad++; console.log("FAIL - " + name + (d !== undefined ? "  [" + (typeof d === "string" ? d : JSON.stringify(d)) + "]" : "")); } return !!c; };
