@@ -245,11 +245,16 @@ static void vo_draw(void)
     for (r = 0; r < n; r++) {
         int y = 72 + (int)r * 24, on = r == lnp_pon_row, place = r < NPART || n == 1u;
         const char *tg = lnp_pon_tag(r);
+        char tt[4];
+#if LNP_VIEW_SOUNDS                                /* (2.0) a player's row: the song's sound it holds, not T1..T3 */
+        if (r < NPART && n != 1u)
+            v_ttag(tt, r), tg = tt;
+#endif
         if (on)
             vg_rect(0, y, 480, 23, VS_AM);
         if (place) {
             uint32_t ti = n == 1u ? TRK_DRUM : r;
-            vg_rect(140, y + 3, 22, 17, on ? 0x000000 : VS_TCOL[ti & 3u]);
+            vg_rect(140, y + 3, 22, 17, on ? 0x000000 : v_tcol(ti));
             vg_text(tg, 151, y + 4, VG_BOLD, on ? VS_AM : 0x000000, VG_CENTER);
             lnp_pon_label(b, r);
             vg_text(b, 172, y + 4, VG_MED, on ? 0x000000 : VS_HI, VG_LEFT);
@@ -261,8 +266,18 @@ static void vo_draw(void)
     if (*ask && !lnp_pon_cf)
         vg_text(ask, 240, 198, VG_BOLD, VS_AM, VG_CENTER);
     vg_rect(0, 220, 480, 1, VS_SEP);
-    vn_knob4(VS_CX[0], "PUT ON", lnp_pon_row < NPART || n == 1u ? lnp_pon_tag(lnp_pon_row)
+    {
+        char tk[4];
+        const char *kv = lnp_pon_tag(lnp_pon_row);
+#if LNP_VIEW_SOUNDS
+        if (lnp_pon_row < NPART && n != 1u)
+            v_ttag(tk, lnp_pon_row), kv = tk;
+#else
+        (void)tk;
+#endif
+    vn_knob4(VS_CX[0], "PUT ON", lnp_pon_row < NPART || n == 1u ? kv
                                  : lnp_pon_row == 3u ? "PLACE" : "USER", VS_TCOL[0], 1, 0);
+    }
     vn_knob4(VS_CX[1], "", "", VS_TCOL[1], 0, 0);
     vn_knob4(VS_CX[2], "", "", VS_TCOL[2], 0, 0);
     vn_knob4(VS_CX[3], "SAVE", "PUT ON", VS_TCOL[3], how != 3u, 1);
