@@ -142,7 +142,7 @@ static const preset_t LA_PRESETS[] = {
 };
 
 static const engine_t ENG_LA = {
-    "LA", {"ATTACK", "SUSTAIN"},
+    "LA", {"SOURCE", "SUSTAIN"},
     {
         {"ATK", F_ENUM, 0, LA_N - 1, 2, N_LA_ATK, 0},
         {"ALVL", F_PCT, 0, 127, 100, 0, 0},

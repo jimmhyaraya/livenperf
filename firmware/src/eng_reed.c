@@ -140,7 +140,7 @@ static const preset_t REED_PRESETS[] = {
 };
 
 static const engine_t ENG_REED = {
-    "REED", {"REEDS", "AIR"},
+    "REED", {"REEDS", "BELLOWS"},
     {
         {"REG", F_ENUM, 0, 6, 0, N_REED_REG, 0},
         {"DTUN", F_PCT, 0, 127, 40, 0, 0},

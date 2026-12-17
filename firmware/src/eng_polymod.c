@@ -99,7 +99,7 @@ static void polymod_spread(track_t *t, voice_t *v, uint32_t r)
 }
 
 static const engine_t ENG_POLYMOD = {
-    "POLYMOD", {"OSC", "FLT"},
+    "POLYMOD", {"OSC", "MOD+FLT"},
     {
         {"WAVA", F_ENUM, 0, 3, 0, N_PM_WA, 0},
         {"WAVB", F_ENUM, 0, 3, 0, N_PM_WB, 0},

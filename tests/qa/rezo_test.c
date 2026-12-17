@@ -250,7 +250,7 @@ static void t_presets(void)
     uint32_t pi, ni, vi, bad = 0, n = 0;
     for (pi = 0; pi < NPRE; pi++) {
         const preset_t *pr = &ENGINES[ENGI_CUERPO]->presets[pi];
-        int held = CS_HELD(pr->e[0]);
+        int held = CS_HELD(pr->e[4]);
         for (ni = 0; ni < 3u; ni++)
             for (vi = 0; vi < 3u; vi++) {
                 int32_t fr, tail_peak;
@@ -295,7 +295,7 @@ static void t_presets(void)
             m_reset();
             for (k = 0; k < 4u; k++) {
                 trk_note_on(&trk[0], PH[k], 100);
-                run_ms(CS_HELD(pr->e[0]) ? 900u : 500u);
+                run_ms(CS_HELD(pr->e[4]) ? 900u : 500u);
                 trk_note_off(&trk[0], PH[k]);
                 run_ms(100u);
             }
@@ -350,15 +350,15 @@ static void t_presets(void)
                     printf("  velocity %-10s n%u (mean/peak dBFS):%s%s\n", pname(pi), NN[ni], line, inv ? "  <-- softer with more velocity" : "");
                 if (inv) {
                     const preset_t *pr = &ENGINES[ENGI_CUERPO]->presets[pi];
-                    if (pr->e[0] == CS_STRIKE && pr->e[6] > 0)   /* REZO-1: STRKE's impulse falls with the brightness,
+                    if (pr->e[4] == CS_STRIKE && pr->e[6] > 0)   /* REZO-1: STRKE's impulse falls with the brightness,
                                                                   * and TOUCH brightens a hard note */
                         KNOWN("REZO-1", "velocity: %s note %u gets over 3 dB softer at a higher velocity", pname(pi), NN[ni]);
-                    else if (pr->e[0] == CS_PLUCK)                /* REZO-4: the burst's noise seeded by the velocity */
+                    else if (pr->e[4] == CS_PLUCK)                /* REZO-4: the burst's noise seeded by the velocity */
                         KNOWN("REZO-4", "velocity: %s note %u gets over 3 dB softer at a higher velocity", pname(pi), NN[ni]);
                     else
                         FAIL("velocity: %s note %u gets over 3 dB softer at a higher velocity", pname(pi), NN[ni]);
                 }
-                if (r[6] - r[0] < 6.0 && !(ENGINES[ENGI_CUERPO]->presets[pi].e[0] == CS_STRIKE))
+                if (r[6] - r[0] < 6.0 && !(ENGINES[ENGI_CUERPO]->presets[pi].e[4] == CS_STRIKE))
                     WARN("velocity: %s note %u: vel 10 -> 127 only %.1f dB", pname(pi), NN[ni], r[6] - r[0]);
             }
     }
@@ -375,7 +375,7 @@ static void knob_case(uint32_t pi, uint32_t k)
     int16_t *pv = &trk[0].p[P_E0 + k];
     int32_t v, lo = d->min, hi = d->max, ends[3] = {lo, hi, (lo + hi) / 2}, e, clickref, fr;
     uint32_t i, sat = 0, near = 0, over = 0;
-    int held = CS_HELD(pr->e[0]);
+    int held = CS_HELD(pr->e[4]);
     char what[64];
     /* (a) a note started at each end (and the middle): it sounds, not 40 dB under the preset's own value (dry: no
      * FX tail of the note before) */
@@ -401,11 +401,11 @@ static void knob_case(uint32_t pi, uint32_t k)
                 continue;
             }
             if (pk * 100 < ref || pk < 8) {
-                uint32_t src = (uint32_t)trk[0].p[P_E0] % CS_COUNT, body = (uint32_t)trk[0].p[P_E1] % CR_COUNT;
+                uint32_t src = (uint32_t)trk[0].p[P_E4] % CS_COUNT, body = (uint32_t)trk[0].p[P_E0] % CR_COUNT;
                 if (k == 6u && CS_HELD(src) && ends[e] == hi)
                     KNOWN("REZO-2", "knob TOUCH = 127 in %s: silent (peak %d, at the preset's %d: %d) [no pressure: the FM-1, the SMK's keys]",
                           pname(pi), pk, pr->e[k], ref);
-                else if (k == 5u && CS_HELD(src) && body == CR_STRING && ends[e] == lo)
+                else if (k == 3u && CS_HELD(src) && body == CR_STRING && ends[e] == lo)
                     KNOWN("REZO-3", "knob POS = 0 in %s: %.0f dB under the preset's POS %d (peak %d / %d)", pname(pi),
                           db(pk) - db(ref), pr->e[k], pk, ref);
                 else
@@ -473,7 +473,7 @@ static void t_touch(void)
         const preset_t *pr = &ENGINES[ENGI_CUERPO]->presets[pi];
         double r[3];
         int32_t tv[3] = {0, 64, 127}, i;
-        if (!CS_HELD(pr->e[0]))
+        if (!CS_HELD(pr->e[4]))
             continue;
         for (i = 0; i < 3; i++) {
             fresh(pi);
@@ -572,7 +572,7 @@ static void knob_turn(uint32_t role, int32_t d)          /* a knob's detents, as
 }
 static void t_pages(void)
 {
-    static const char *const LB[8] = {"SRC", "BODY", "SIZE", "DAMP", "BRIT", "POS", "TOUCH", "AIR"};
+    static const char *const LB[8] = {"BODY", "SIZE", "DAMP", "POS", "SRC", "BRIT", "TOUCH", "AIR"};
     uint32_t pg[2] = {page_titled("EDIT 1"), page_titled("EDIT 2")}, pi, h, c, n = 0, bad = 0;
     char why[200];
     if (pg[0] == 0xFFu || pg[1] == 0xFFu) {
@@ -646,18 +646,18 @@ static void t_pages(void)
             /* the column's other kinds: each enum name shown */
         }
     }
-    /* enum names: every SRC and BODY value's name on screen */
+    /* enum names: every BODY and SRC value's name on screen (2.0: BODY page 1's first column, SRC page 2's) */
     ui_load(0, NPRE - 1u);
-    go(pg[0]);
-    for (c = 0; c < 2u; c++) {
+    for (c = 0; c < 8u; c += 4u) {
         const param_desc_t *d = &ENGINES[ENGI_CUERPO]->edit[c];
         int32_t v;
+        go(pg[c / 4u]);
         for (v = d->min; v <= d->max; v++) {
             trk[0].p[P_E0 + c] = (int16_t)v;
             ui.force = 1;
             ui_frame();
-            if (strcmp(lnp_view.col[c].val, d->names[v]))
-                bad++, FAIL("%s = %d shows \"%s\", expected \"%s\"", d->label, v, lnp_view.col[c].val, d->names[v]);
+            if (strcmp(lnp_view.col[c % 4u].val, d->names[v]))
+                bad++, FAIL("%s = %d shows \"%s\", expected \"%s\"", d->label, v, lnp_view.col[c % 4u].val, d->names[v]);
         }
     }
     printf("rezo_test: 3. %u EDIT pages checked (columns, knobs to both ends: %u detents), %u bad\n", n, knob_frames, bad);
@@ -747,7 +747,7 @@ static void t_voices(void)
         m_reset();
         for (s = 0; s < 20u; s++)
             for (b = 0; b < 4u; b++) {
-                trk[0].p[P_E0] = (int16_t)(s % CS_COUNT), trk[0].p[P_E1] = (int16_t)b;
+                trk[0].p[P_E4] = (int16_t)(s % CS_COUNT), trk[0].p[P_E0] = (int16_t)b;
                 run_ms(30u);
             }
         trk_note_off(&trk[0], 57), trk_note_off(&trk[0], 64);
@@ -846,7 +846,7 @@ static void t_song(void)
         ui_load(0, (n * 5u + 2u) % NPRE);
         if (n == 7u) {                                   /* an edited REZO sound, a USER sound */
             ui_load(0, 9);                               /* (BELL) */
-            trk[0].p[P_E0] = CS_BOW, trk[0].p[P_E2] = 17, trk[0].p[P_E5] = 99, trk[0].p[P_E6] = 33, trk[0].p[P_E7] = 127;
+            trk[0].p[P_E4] = CS_BOW, trk[0].p[P_E1] = 17, trk[0].p[P_E3] = 99, trk[0].p[P_E6] = 33, trk[0].p[P_E7] = 127;
             if (up_store(u, "QA REZO") || up_load_to(&trk[0], u)) {
                 FAIL("USER sound: up_store / up_load_to failed");
                 continue;
@@ -912,7 +912,7 @@ static void t_song(void)
         uint32_t u = 3;
         song.sel = 0;
         ui_load(0, 9);                                    /* BELL, edited */
-        trk[0].p[P_E0] = CS_BOW, trk[0].p[P_E2] = 17, trk[0].p[P_E5] = 99, trk[0].p[P_E6] = 33, trk[0].p[P_E7] = 127;
+        trk[0].p[P_E4] = CS_BOW, trk[0].p[P_E1] = 17, trk[0].p[P_E3] = 99, trk[0].p[P_E6] = 33, trk[0].p[P_E7] = 127;
         if (up_store(u, "QA REZO"))
             FAIL("USER sound: up_store failed");
         else if (up_load_to(&trk[0], u))

@@ -221,10 +221,10 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
 {
     const int16_t *p = t->p;
     cb_vc_t *V = cb_of(t, v);
-    uint32_t src = (uint32_t)p[P_E0] % CS_COUNT, body = (uint32_t)p[P_E1] % CR_COUNT, i, k, nm = 0, f0 = m->inc, cut;
+    uint32_t src = (uint32_t)p[P_E4] % CS_COUNT, body = (uint32_t)p[P_E0] % CR_COUNT, i, k, nm = 0, f0 = m->inc, cut;
     uint32_t held = CS_HELD(src), kar = body == CR_STRING && !held, q1 = 256u, rs, ph, pw = 0x80000000u;
     int32_t x[32], y[32], d[32];
-    int32_t brit = clamp(p[P_E4] * 516 + m->cutoff * 2, 0, 65536), damp = p[P_E3] * 516, touch = p[P_E6];
+    int32_t brit = clamp(p[P_E5] * 516 + m->cutoff * 2, 0, 65536), damp = p[P_E2] * 516, touch = p[P_E6];
     int32_t air = p[P_E7] * 258, g = CB_GAIN[src][body], oct, drive = 0, bowl = 0, tone = 32767, e1, e2;
     int64_t imp = 0;
     px_svf_t ex;
@@ -252,14 +252,14 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     {                                                   /* the coefficients: again only when what makes them moves */
         uint32_t qc = !kar && held && V->pr > 600 ? CB_QHELD[body] : 0u;
         uint32_t k0 = f0 | 1u, k1 = (uint32_t)brit, k2 = (uint32_t)damp,
-                 k3 = src | body << 3 | (uint32_t)p[P_E2] << 5 | (uint32_t)p[P_E5] << 12 | (qc >> 8) << 19;
+                 k3 = src | body << 3 | (uint32_t)p[P_E1] << 5 | (uint32_t)p[P_E3] << 12 | (qc >> 8) << 19;
         if (V->key[0] != k0 || V->key[1] != k1 || V->key[2] != k2 || V->key[3] != k3) {
             V->key[0] = k0;
             V->key[1] = k1;
             V->key[2] = k2;
             V->key[3] = k3;
             if (!kar)
-                V->u.m.nm = cuerpo_modes(V->u.m.c, V->u.m.s, f0, body, p[P_E2], brit, damp, p[P_E5], qc, &V->u.m.q1);
+                V->u.m.nm = cuerpo_modes(V->u.m.c, V->u.m.s, f0, body, p[P_E1], brit, damp, p[P_E3], qc, &V->u.m.q1);
             /* the exciter's low-pass: f0 2^(-1 .. +6 octaves) by the brightness (held: +1 .. +6) */
             oct = held ? 65536 + px_m(brit, 327680, 16) : -65536 + px_m(brit, 458752, 16);
             {
@@ -302,9 +302,9 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             }
         } else if (src == CS_STRIKE) {                  /* an impulse, its area kept as the low-pass narrows */
             imp = (int64_t)(172938225691027040ull / cut);   /* 2.4 / cut, Q24 (PHYS's strike x 16) */
-            if (kar && p[P_E5]) {                       /* the string: minus itself POS / 2 periods later (a comb) */
+            if (kar && p[P_E3]) {                       /* the string: minus itself POS / 2 periods later (a comb) */
                 uint32_t per = f0 ? (uint32_t)(0xFFFFFFFFu / f0) : 512u;
-                V->sk = (int32_t)((per * (uint32_t)p[P_E5]) >> 8);
+                V->sk = (int32_t)((per * (uint32_t)p[P_E3]) >> 8);
                 V->imp2 = -imp;
             }
         }
@@ -370,7 +370,7 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     if (kar) {                                          /* PHYS's string: STRC from SIZE (0.25 harmonic .. 1 stiff) */
         px_string_blk_t B;
         int32_t acc = clamp(touch * v->vel * 4, 0, 65536);
-        px_string_block(&B, &V->u.s, f0, 16384 + p[P_E2] * 387, brit, damp, acc, 0, src == CS_PLUCK ? p[P_E5] * 516 : 0);
+        px_string_block(&B, &V->u.s, f0, 16384 + p[P_E1] * 387, brit, damp, acc, 0, src == CS_PLUCK ? p[P_E3] * 516 : 0);
         if (src == CS_PLUCK) {
             px_string_excite(&B, &V->u.s, y, n);
             for (i = 0; i < n; i++)
@@ -409,36 +409,37 @@ static void cuerpo_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
 }
 
 static const preset_t CUERPO_PRESETS[] = {
-    /* name, {SRC, BODY, SIZE, DAMP, BRIT, POS, TOUCH, AIR}, {A D S R}, fenv, mono. The held sources (BOW, BLOW, BUZZ)
+    /* name, {BODY, SIZE, DAMP, POS, SRC, BRIT, TOUCH, AIR} (2.0, UX: the pages BODY | EXCT, the resonator and the
+     * exciter as PHYS's; was SRC BODY SIZE DAMP BRIT POS), {A D S R}, fenv, mono. The held sources (BOW, BLOW, BUZZ)
      * keep TOUCH low: on the FM-1 the velocity alone holds them */
-    {"SHORT HARP", {CS_PLUCK, CR_STRING, 8, 88, 70, 30, 60, 10}, {0, 100, 127, 60}, 0, 0, FX(0, 15, 20, 45)},
-    {"PSALTERY", {CS_STRIKE, CR_STRING, 30, 100, 80, 20, 60, 20}, {0, 100, 127, 70}, 0, 0, FX(0, 15, 20, 50)},
-    {"BOWED STR", {CS_BOW, CR_STRING, 4, 110, 60, 18, 0, 30}, {30, 90, 127, 50}, 0, 0, FX(0, 20, 10, 55)},
-    {"AEOLIAN", {CS_BLOW, CR_STRING, 10, 112, 70, 30, 0, 50}, {50, 90, 127, 80}, 0, 0, FX(0, 20, 20, 70)},
-    {"MARIMBA LO", {CS_STRIKE, CR_TUBE, 127, 90, 40, 10, 60, 10}, {0, 100, 127, 60}, 0, 0, FX(0, 0, 15, 35), XP(P_TRANS + 1, -12)},
-    {"QUENA", {CS_BLOW, CR_TUBE, 120, 100, 50, 10, 0, 40}, {20, 90, 127, 30}, 0, 1, FX(0, 0, 20, 50)},
-    {"REED PIPE", {CS_BUZZ, CR_TUBE, 0, 100, 50, 8, 0, 10}, {10, 90, 127, 24}, 0, 0, FX(0, 10, 10, 40)},
-    {"HARP BELL", {CS_PLUCK, CR_PLATE, 100, 110, 80, 14, 60, 6}, {0, 100, 127, 90}, 0, 0, FX(0, 15, 25, 60)},
-    {"VIBES", {CS_STRIKE, CR_PLATE, 64, 104, 60, 20, 70, 0}, {0, 100, 127, 80}, 0, 0, FX(0, 20, 15, 45)},
-    {"BELL", {CS_STRIKE, CR_PLATE, 127, 118, 90, 10, 70, 10}, {0, 100, 127, 110}, 0, 0, FX(0, 10, 20, 65)},
-    {"WOOD BAR", {CS_STRIKE, CR_PLATE, 0, 80, 50, 24, 70, 30}, {0, 100, 127, 40}, 0, 0, FX(0, 0, 15, 30)},
-    {"SAW BLADE", {CS_BOW, CR_PLATE, 72, 116, 40, 6, 0, 20}, {40, 90, 127, 70}, 0, 0, FX(0, 20, 20, 70)},
-    {"GLASS HARM", {CS_BUZZ, CR_PLATE, 110, 110, 20, 4, 0, 0}, {40, 90, 127, 70}, 0, 0, FX(0, 20, 20, 70)},
-    {"SLIT DRUM", {CS_STRIKE, CR_BOX, 50, 100, 50, 20, 70, 20}, {0, 100, 127, 40}, 0, 0, FX(0, 0, 15, 30)},
-    {"BOX BASS", {CS_BUZZ, CR_BOX, 100, 100, 60, 10, 0, 10}, {4, 90, 127, 20}, 0, 1, FX(0, 0, 0, 10), XP(P_TRANS + 1, -12)},
-    {"INIT", {CS_PLUCK, CR_STRING, 0, 80, 70, 30, 40, 0}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 0)},
+    {"SHORT HARP", {CR_STRING, 8, 88, 30, CS_PLUCK, 70, 60, 10}, {0, 100, 127, 60}, 0, 0, FX(0, 15, 20, 45)},
+    {"PSALTERY", {CR_STRING, 30, 100, 20, CS_STRIKE, 80, 60, 20}, {0, 100, 127, 70}, 0, 0, FX(0, 15, 20, 50)},
+    {"BOWED STR", {CR_STRING, 4, 110, 18, CS_BOW, 60, 0, 30}, {30, 90, 127, 50}, 0, 0, FX(0, 20, 10, 55)},
+    {"AEOLIAN", {CR_STRING, 10, 112, 30, CS_BLOW, 70, 0, 50}, {50, 90, 127, 80}, 0, 0, FX(0, 20, 20, 70)},
+    {"MARIMBA LO", {CR_TUBE, 127, 90, 10, CS_STRIKE, 40, 60, 10}, {0, 100, 127, 60}, 0, 0, FX(0, 0, 15, 35), XP(P_TRANS + 1, -12)},
+    {"QUENA", {CR_TUBE, 120, 100, 10, CS_BLOW, 50, 0, 40}, {20, 90, 127, 30}, 0, 1, FX(0, 0, 20, 50)},
+    {"REED PIPE", {CR_TUBE, 0, 100, 8, CS_BUZZ, 50, 0, 10}, {10, 90, 127, 24}, 0, 0, FX(0, 10, 10, 40)},
+    {"HARP BELL", {CR_PLATE, 100, 110, 14, CS_PLUCK, 80, 60, 6}, {0, 100, 127, 90}, 0, 0, FX(0, 15, 25, 60)},
+    {"VIBES", {CR_PLATE, 64, 104, 20, CS_STRIKE, 60, 70, 0}, {0, 100, 127, 80}, 0, 0, FX(0, 20, 15, 45)},
+    {"BELL", {CR_PLATE, 127, 118, 10, CS_STRIKE, 90, 70, 10}, {0, 100, 127, 110}, 0, 0, FX(0, 10, 20, 65)},
+    {"WOOD BAR", {CR_PLATE, 0, 80, 24, CS_STRIKE, 50, 70, 30}, {0, 100, 127, 40}, 0, 0, FX(0, 0, 15, 30)},
+    {"SAW BLADE", {CR_PLATE, 72, 116, 6, CS_BOW, 40, 0, 20}, {40, 90, 127, 70}, 0, 0, FX(0, 20, 20, 70)},
+    {"GLASS HARM", {CR_PLATE, 110, 110, 4, CS_BUZZ, 20, 0, 0}, {40, 90, 127, 70}, 0, 0, FX(0, 20, 20, 70)},
+    {"SLIT DRUM", {CR_BOX, 50, 100, 20, CS_STRIKE, 50, 70, 20}, {0, 100, 127, 40}, 0, 0, FX(0, 0, 15, 30)},
+    {"BOX BASS", {CR_BOX, 100, 100, 10, CS_BUZZ, 60, 0, 10}, {4, 90, 127, 20}, 0, 1, FX(0, 0, 0, 10), XP(P_TRANS + 1, -12)},
+    {"INIT", {CR_STRING, 0, 80, 30, CS_PLUCK, 70, 40, 0}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 0)},
 };
 
 static const engine_t ENG_CUERPO = {
     .name = "REZO",
-    .page_title = {"BODY", "TOUCH"},
+    .page_title = {"BODY", "EXCT"},
     .edit = {
-        {"SRC", F_ENUM, 0, CS_COUNT - 1, 0, (const char *const[]){"PLUCK", "STRKE", "BOW", "BLOW", "BUZZ"}, 0},
         {"BODY", F_ENUM, 0, CR_COUNT - 1, 0, (const char *const[]){"STRNG", "PLATE", "TUBE", "BOX"}, 0},
         {"SIZE", F_PCT, 0, 127, 0, 0, 0},
         {"DAMP", F_PCT, 0, 127, 80, 0, 0},
-        {"BRIT", F_PCT, 0, 127, 70, 0, 0},
         {"POS", F_PCT, 0, 127, 30, 0, 0},
+        {"SRC", F_ENUM, 0, CS_COUNT - 1, 0, (const char *const[]){"PLUCK", "STRKE", "BOW", "BLOW", "BUZZ"}, 0},
+        {"BRIT", F_PCT, 0, 127, 70, 0, 0},
         {"TOUCH", F_PCT, 0, 127, 40, 0, 0},
         {"AIR", F_PCT, 0, 127, 0, 0, 0},
     },
@@ -448,6 +449,6 @@ static const engine_t ENG_CUERPO = {
     .render = cuerpo_render,
     .fil_page = -1,
     .color = 0xC4A0,
-    .macro = {P_E2, P_E3, P_E4, P_E5},
+    .macro = {P_E1, P_E2, P_E5, P_E3},          /* SIZE DAMP BRIT POS */
     .poly = CB_POLY,
 };
