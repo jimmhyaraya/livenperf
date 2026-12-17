@@ -703,6 +703,33 @@ static int v_btn_at(int x, int y)
     }
     return -1;
 }
+/* the start screen's version, drawn over the picture's (made for 1.4.1) in the firmware's own font, 1:1 as the
+ * picture has it: "V" LNP_VERSION right-aligned on the bottom line (x 425.., y 298), amber */
+static void v_splash_ver(uint16_t *fb)
+{
+    char b[12] = "V";
+    uint32_t n, i, r, c, x0;
+    str_cpy(b + 1, LNP_VERSION, sizeof b - 1);
+    n = (uint32_t)str_len(b);
+    for (r = 298; r < 314; r++)
+        for (c = 420; c < 480; c++)
+            fb[r * 480u + c] = 0;
+    x0 = 465u - 8u * (n - 1u);
+    for (i = 0; i < n; i++) {
+        uint32_t o = ((uint32_t)(uint8_t)b[i] - 32u) * 24u;
+        if ((uint8_t)b[i] < 32u || (uint8_t)b[i] > 126u)
+            continue;
+        for (r = 0; r < 16; r++)
+            for (c = 0; c < 12; c++) {
+                uint32_t bit = r * 12u + c;
+                if (FONT_S_DATA[o + bit / 8u] >> (7u - bit % 8u) & 1u) {
+                    uint32_t x = x0 + 8u * i + c, y = 298u + r;
+                    if (x < 480u && y < 320u)
+                        fb[y * 480u + x] = 0xB384;   /* (176, 112, 32) */
+                }
+            }
+    }
+}
 static uint32_t v_held;                           /* PUNCH / DROP latched by a tap (the event flow's) */
 /* (QA L3) what the native pages read of the audio flow's state, copied under the lock each frame (lnp_mt.h's rule):
  * they draw outside it. lnp_dirty() compares the song with its record, lnp_beat_now() reads the clock (events_block) */
@@ -896,6 +923,7 @@ void vibe_on_draw(uint16_t *fb)
     }
     if (!web_booted || web_boot_ms) {             /* the firmware's own logo time (930 ms): the VIBE start screen */
         memcpy(fb, V_SPLASH, sizeof V_SPLASH);
+        v_splash_ver(fb);
         return;
     }
     vg_clear(V_BG);
