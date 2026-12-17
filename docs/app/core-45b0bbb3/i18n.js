@@ -788,7 +788,7 @@ Object.assign(STR.es, {
 
 // (2.0) sounds in places: the words of the 2.0 song view and its flows (a "$20" key replaces its 1.x namesake on a 2.0 unit: no tracks)
 Object.assign(STR.en, {
-  "pedHelp$20": { "SONG-": "previous song", "SONG+": "next song", "PART-": "previous part", "PART+": "next part", TAP: "tap tempo", "PART#": "part by value (CC 0-7) or by note (n..n+7)", "SND-": "previous sound of the list", "SND+": "next sound of the list", LATCH: "hold the notes", "DR MUTE": "mute / unmute the drums", "ALL MUTE": "master mute: everything (0 = off)", PUNCH: "punch-in effect while held", END: "end the song on the bar", DROP: "drop the drums while held", STOP: "let go every sound still ringing (not the chosen one)" },
+  "pedHelp$20": { "SONG-": "previous song", "SONG+": "next song", "PART-": "previous song (= SONG-; no parts since 1.1)", "PART+": "next song (= SONG+)", TAP: "tap tempo", "PART#": "set place (CC value 0 = 1st; NOTE n..n+7 = places 1-8)", "SND-": "previous sound of the list", "SND+": "next sound of the list", LATCH: "hold the notes", "DR MUTE": "mute / unmute the drums", "ALL MUTE": "master mute: everything (0 = off)", PUNCH: "punch-in effect while held", END: "end the song on the bar", DROP: "drop the drums while held", STOP: "let go every sound still ringing (not the chosen one)" },
   "soundsNote$20": "A song has up to 16 sounds, in the order it plays them. Edit a sound and you hear it on the unit while you change it; Done puts the unit back as it was. Send writes the song with its sounds.",
   "soundsNoteOff$20": "A song has up to 16 sounds, in the order it plays them. To make or edit a sound, connect the unit or the emulator: you hear the sound on it while you edit.",
   "deleteSoundQ$20": "Remove sound {n} from the song? {uses}. Its place stays empty.",
@@ -818,7 +818,7 @@ Object.assign(STR.en, {
   "helpText$20": ["Connect: a unit by USB (Chrome or Edge), the emulator in another tab, or the demo.", "Read: the editor reads the set, the songs, the grooves and the pedal map.", "Edit here. Nothing changes on the unit until you press Send.", "Send: only what changed is written, with the music stopped. Songs first, then the set.", "Save set file keeps the set and the songs on your computer, to edit them offline or load them on another unit.", "Sounds (in each song): the song plays a list of up to 16 sounds, in order; the unit shows the first ones and SELECT goes to the previous or next one (ALGORITHM changes the tempo). Each sound keeps its own level, pan, mute, pattern and LAYER partner for this song. Edit a sound while you hear it on the unit; Done leaves the unit as it was.", "Drums (in each song): every song has its own drums: kit, level, pan, mute and groove. They are not one of the sounds.", "Add a sound from the Add button, drag it from the Sounds tab, or drop a .lnpsound file on the list. USER sounds are edited once and every song that plays them follows.", "Backup (tab): everything on the unit in one file (sounds, samples and settings too), and restore it later to this or another unit."],
 });
 Object.assign(STR.es, {
-  "pedHelp$20": { "SONG-": "canción anterior", "SONG+": "canción siguiente", "PART-": "parte anterior", "PART+": "parte siguiente", TAP: "tap tempo", "PART#": "parte por valor (CC 0-7) o por nota (n..n+7)", "SND-": "sonido anterior de la lista", "SND+": "sonido siguiente de la lista", LATCH: "mantener las notas", "DR MUTE": "silenciar / activar la batería", "ALL MUTE": "silencio general: todo (0 = apagado)", PUNCH: "efecto punch-in mientras se pisa", END: "terminar la canción en el compás", DROP: "sacar la batería mientras se pisa", STOP: "soltar todos los sonidos que siguen sonando (menos el elegido)" },
+  "pedHelp$20": { "SONG-": "canción anterior", "SONG+": "canción siguiente", "PART-": "canción anterior (= SONG-; sin partes desde 1.1)", "PART+": "canción siguiente (= SONG+)", TAP: "tap tempo", "PART#": "lugar del set (CC valor 0 = el 1º; NOTE n..n+7 = lugares 1-8)", "SND-": "sonido anterior de la lista", "SND+": "sonido siguiente de la lista", LATCH: "mantener las notas", "DR MUTE": "silenciar / activar la batería", "ALL MUTE": "silencio general: todo (0 = apagado)", PUNCH: "efecto punch-in mientras se pisa", END: "terminar la canción en el compás", DROP: "sacar la batería mientras se pisa", STOP: "soltar todos los sonidos que siguen sonando (menos el elegido)" },
   "soundsNote$20": "Una canción tiene hasta 16 sonidos, en el orden en que los toca. Al editar un sonido lo escuchas en el equipo mientras lo cambias; Listo deja el equipo como estaba. Enviar guarda la canción con sus sonidos.",
   "soundsNoteOff$20": "Una canción tiene hasta 16 sonidos, en el orden en que los toca. Para crear o editar un sonido, conecta el equipo o el emulador: lo escuchas ahí mientras lo editas.",
   "deleteSoundQ$20": "¿Quitar el sonido {n} de la canción? {uses}. Su lugar queda vacío.",
@@ -848,6 +848,28 @@ Object.assign(STR.es, {
   "helpText$20": ["Conecta: un equipo por USB (Chrome o Edge), el emulador en otra pestaña, o la demo.", "Leer: el editor lee el set, las canciones, los grooves y la pedalera.", "Edita aquí. Nada cambia en el equipo hasta que presiones Enviar.", "Enviar: se escribe solo lo que cambió, con la música detenida. Primero las canciones, después el set.", "Guardar set en archivo deja el set y las canciones en tu computador, para editarlos sin conexión o cargarlos en otro equipo.", "Sonidos (en cada canción): la canción toca una lista de hasta 16 sonidos, en orden; el equipo muestra los primeros y SELECT va al sonido anterior o siguiente (ALGORITHM cambia el tempo). Cada sonido guarda su nivel, paneo, mute, patrón y pareja LAYER propios para esta canción. Edita un sonido mientras lo escuchas en el equipo; Listo deja el equipo como estaba.", "Batería (en cada canción): cada canción tiene su propia batería: kit, nivel, paneo, mute y groove. No es uno de los sonidos.", "Agrega un sonido con el botón Agregar, arrástralo desde la pestaña Sonidos, o suelta un archivo .lnpsound sobre la lista. Los sonidos USER se editan una vez y todas las canciones que los tocan lo siguen.", "Respaldo (pestaña): todo lo del equipo en un archivo (también sonidos, samples y ajustes), para restaurarlo después en este u otro equipo."],
 });
 
+// (2.0, 0.30.1) more "$20" variants: no parts, no sounds 1-7 / 8-16, no tracks (text only: the 1.x wording is untouched)
+Object.assign(STR.en, {
+  "tipRead$20": "Bring the songs and setlist from the unit into the editor. Changes not sent yet are replaced.",
+  "tipSend$20": "Write your changes (songs, setlist, pedals) to the unit. Only what changed is sent.",
+  "tipSave$20": "Save the songs and setlist you see here in a .json file on this computer, to keep working later or to share them. Sounds, samples and settings are not in it: for everything, use Backup.",
+  "tipTabSet$20": "Your songs, the order you play them in (setlist), and each song's sounds and drums.",
+  "mvHave$20": "From the {from}, {at}: {n} songs, the setlist, grooves, pattern bank, sounds; samples: {smp}.",
+  "mvConfirm$20": "Replace the songs, setlist, grooves, pattern bank and sounds of this {to} with the {from}'s?",
+  "bkText$20": "Saves everything on the unit in one file on this computer: songs, setlist, grooves, pedals and the remote's map, your sound presets and favourites, the FM6 bank, the SYN kits, the samples USR1-USR3 and the settings.",
+  "patRefSound$20": "Any of the 16 places can play a pattern: choose it in the song's list (PATTERN column; MODE PAT for at most 7 sounds).",
+});
+Object.assign(STR.es, {
+  "tipRead$20": "Trae al editor las canciones y el setlist del equipo. Los cambios aún no enviados se reemplazan.",
+  "tipSend$20": "Escribe tus cambios (canciones, setlist, pedalera) en el equipo. Solo se envía lo que cambió.",
+  "tipSave$20": "Guarda las canciones y el setlist que ves aquí en un archivo .json en este computador, para seguir después o compartirlos. No lleva sonidos, samples ni ajustes: para todo, usa Respaldo.",
+  "tipTabSet$20": "Tus canciones, el orden en que las tocas (setlist) y los sonidos y la batería de cada una.",
+  "mvHave$20": "Del {from}, {at}: {n} canciones, setlist, grooves, banco de patrones, sonidos; samples: {smp}.",
+  "mvConfirm$20": "¿Reemplazar las canciones, setlist, grooves, banco de patrones y sonidos de este {to} con los del {from}?",
+  "bkText$20": "Guarda todo lo del equipo en un archivo en este computador: canciones, setlist, grooves, pedalera y mapa del remoto, tus presets de sonido y favoritos, el banco FM6, los kits SYN, los samples USR1-USR3 y los ajustes.",
+  "patRefSound$20": "Cualquiera de los 16 lugares puede tocar un patrón: elígelo en la lista de la canción (columna PATRÓN; MODE PAT en 7 sonidos como máximo).",
+});
+
 Object.assign(STR.en, { pageCap: "{t} {i}/{n} · K1 TO K{k}" });
 Object.assign(STR.en, { sgArp: "ARP", sgVoice: "VOICE", sgSlicer: "SLICER", sgFx: "EFFECTS", sgMix: "LEVEL", sgAt: "TOUCH", backTo: "◀ {w}", backSong: "SONG", dropDone: "Sound dropped.", backSet: "SET", arpModeT: "Arpeggiator mode: click to choose" });
 Object.assign(STR.en, { noEnv: "{e} USES ITS OPERATOR ENVELOPES" });
@@ -870,3 +892,6 @@ Object.assign(STR.en, { kindAdd: "+ TYPE", cardHear: "Hear", cardStop: "Playing"
   sbCardKeys: "Click selects (Ctrl or Shift: several) · double click edits.", tipKindFixed: "A factory preset: its category is fixed." });
 Object.assign(STR.es, { kindAdd: "+ TIPO", cardHear: "Escuchar", cardStop: "Sonando", inSong1: "EN 1 CANCIÓN", inSongN: "EN {n} CANCIONES", sbDelete: "Borrar", sbActs: "Acciones sobre los sonidos elegidos",
   sbCardKeys: "Clic elige (Ctrl o Mayús: varios) · doble clic edita.", tipKindFixed: "Un preset de fábrica: su categoría es fija." });
+
+Object.assign(STR.en, { "quant$20": "QUANT (a song asked for while playing comes on the bar)" });
+Object.assign(STR.es, { "quant$20": "QUANT (la canción pedida mientras suena entra en el compás)" });
