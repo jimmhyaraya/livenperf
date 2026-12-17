@@ -91,8 +91,8 @@ def t_identity(c):
         return FAIL("no answer to INFO: is this an FM-1 with LIVEnPERF?")
     s = c.t.stats()
     c.info = i
-    if i["lnp_proto"] != 1:
-        return FAIL("INFO without LIVEnPERF's contract 1 (%r)" % i["lnp_proto"], text=i["text"])
+    if i["lnp_proto"] not in (1, 2):                    # (2.0: contract 2, the songs v5; lnp_bk.c LNP_PROTO)
+        return FAIL("INFO without LIVEnPERF's contract 1 or 2 (%r)" % i["lnp_proto"], text=i["text"])
     if not s or s["ver"] != 1:
         return FAIL("no STATS (firmware before 0.5?)", text=i["text"])
     return PASS("%s, songs v%d, setlist v%d%s" % (i["text"][:40], i["song_ver"], i["set_ver"],
@@ -497,8 +497,9 @@ def t_screens(c):
         return WARN("%d screens hashed (screens.json); no emulator to compare with (--ref-wasm)" % len(mine))
     if not c.ref.draw_crc:
         return SKIP("the emulator has no draw hash yet (web_draw_crc): the unit's hashes saved in screens.json")
-    for oid, crc in sorted(c.backup.items()):            # (the emulator given the unit's objects)
-        if oid in (1,) or 40 <= oid <= 49:
+    for oid, crc in sorted(c.backup.items()):            # (the emulator given the unit's objects; 2.0: a song v5 holds
+        if oid in (1,) or oid >= 40:                    # references, so also the favourites, patterns, user presets,
+                                                        # NAMES and VELO: 50.., 96, 97 (lnp_bk.c LNP_BK_IDS))
             with open(os.path.join(c.out, "backup", "obj%03d.bin" % oid), "rb") as f:
                 d = f.read()
             if d:                                       # (an empty bank: empty in a new emulator already)
