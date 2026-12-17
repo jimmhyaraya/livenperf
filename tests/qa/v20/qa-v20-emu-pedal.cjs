@@ -10,6 +10,7 @@ const cc = (u, c, ms = 700) => { u.midi(0xB0, c, 127, 60); u.midi(0xB0, c, 0, ms
 const S = (u) => E.stateOf(u.state());
 // the "▶" ringing mark in the 4 visible list rows (x 218-228, rows of 22 px from y 68)
 const ringMarks = (u) => [0, 1, 2, 3].filter((r) => u.count([218, 70 + r * 22, 228, 86 + r * 22], (R, G, B) => G > 160 && R < 120) > 12);
+const STOP_CC = +(process.env.STOP_CC || 80);   // b59bbde: STOP moved from CC 86 to 80 (E1)
 const unsaved = (u) => u.red([196, 0, 220, 14]) > 4;   // (the red square left of the battery)
 const voices = (u) => E.statsOf(u.stats()).voices;
 
@@ -70,9 +71,9 @@ const voices = (u) => E.statsOf(u.stats()).voices;
     check(s.place === 1 && s.ringPlaces.join() === "0", "a held note, the next sound chosen: place 1 chosen, place 0 ringing (STATE 24)", s);
     check(ringMarks(u).join() === "0", "STAGE: the ▶ mark on the ringing sound's row (row 1)", ringMarks(u));
     u.png(SH + "/v20e-stop-ringing.png");
-    cc(u, 86);
+    cc(u, STOP_CC);
     s = S(u);
-    check(s.ringPlaces.length === 0, "pedal STOP (CC 86): nothing ringing in STATE", s.ringPlaces);
+    check(s.ringPlaces.length === 0, `pedal STOP (CC ${STOP_CC})`+": nothing ringing in STATE", s.ringPlaces);
     check(ringMarks(u).length === 0, "pedal STOP: the ▶ mark gone", ringMarks(u));
     u.png(SH + "/v20e-stop-stopped.png");
     check(s.place === 1, "pedal STOP: the chosen sound stays chosen", s.place);
@@ -81,7 +82,7 @@ const voices = (u) => E.statsOf(u.stats()).voices;
     cc(u, 28);
     check(S(u).latch === 1, "pedal LATCH (CC 28): STATE flags LATCH on", S(u).flags);
     u.keyDown(9); u.run(200); u.keyUp(9); u.run(200);
-    cc(u, 86);
+    cc(u, STOP_CC);
     check(S(u).latch === 1, "STOP lets go the OTHER sounds only: the chosen sound's LATCH stays on (contract 2: not the chosen one)", `latch ${S(u).latch}`);
     // SND- / SND+ (CC 26 / 27): the list, stops at the ends
     const p0 = S(u).place;
@@ -107,7 +108,7 @@ const voices = (u) => E.statsOf(u.stats()).voices;
     const u = await E.boot();
     cc(u, 28); u.keyDown(7); u.run(300); u.keyUp(7); u.run(300); u.knob("PRESETS", 1);
     check(S(u).ringPlaces.join() === "0" && S(u).latch === 1, "LATCH on, place 0 latched, place 1 chosen: place 0 rings", S(u));
-    cc(u, 86);
+    cc(u, STOP_CC);
     const s = S(u);
     check(s.ringPlaces.length === 0, "STOP: the latched place 0 let go", s.ringPlaces);
     check(s.latch === 1, "QW-V20-E3 STOP lets go the ringing sound but leaves LATCH (the chosen sound's) as it was", `flags ${s.flags} latch ${s.latch}`);

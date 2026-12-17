@@ -21,7 +21,7 @@ const note = (s) => console.log("#    " + s);
   const P = await import(ED + "/proto.js");
   const b = await L.launch();
   const { p, ctx, errs, dlg } = await L.editor(b, "/editor/", { wait: 800 });
-  const { emu, eerrs } = await L.withEmu(p, ctx, { emuPath: "/emu-v5/", wait: 7000 });
+  const { emu, eerrs } = await L.withEmu(p, ctx, { emuPath: process.env.QA_EMU || "/emu-v5/", wait: 7000 });
   await L.emuTap(emu, "SAVE");                                  // (the welcome)
   // the bridge from here: one SysEx frame in, the reply out (as the editor does)
   let nid = 0;
