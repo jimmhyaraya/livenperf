@@ -618,7 +618,8 @@ await test("DISCOVER: the manual's screens, found by the unit's screen title, or
   assert.equal(at({ screen: "REMOTE MAP" }), "REMOTE MAP");
   assert.equal(at({ screen: "BROWSE" }), "BROWSE"); assert.equal(at({ screen: "PUT ON" }), "PUT ON");
   assert.equal(at({ screen: "FILTER (FX)" }), "FILTER (FX)");
-  assert.equal(at({ screen: "DRUMS GRID" }), "DRUMS GRID");
+  assert.equal(at({ screen: "DRUMS GRID" }), "GRID");   // (2.0 annex: the unit still says DRUMS GRID, AP-4)
+  assert.equal(at({ screen: "LAYER" }), "LAYER"); assert.equal(at({ screen: "GROOVE" }), "GROOVE");
   assert.equal(at({ stage: true, show: true }), "SHOW STAGE");
   assert.match(at({ level: 3 }), /^Level 3/);
   assert.equal(HL.locate(en, { level: 0 }), null);
