@@ -12,7 +12,11 @@
  *   7. SOUNDS: each row's engine, USER and track, the list's 16 and the selected place; BROWSE: engine, favourite,
  *      USER, the list's length
  *   8. (2.0) lnp_view_sounds: the song's list as lnp_nsounds / lnp_place_of / lnp_place_info give it, the chosen
- *      one's position, first (the chosen one on the second of 4 rows), each one's player, the drums */
+ *      one's position, first (the chosen one on the second of 4 rows), each one's player, the drums
+ *   9. (2.0, QA QF-62) every page shown, a song loaded, the parts hidden: frames with nothing changed leave ver as it
+ *      was (LAYER drew its column 0 twice a frame, "" then SOUND: ver +2 a frame, the FM-1's column drawn again)
+ *  10. (2.0, QA QF-63) the FM-1's STAGE hint in Show names the knob as printed, as rehearsal does: PRESETS, not SELECT
+ *      (the pixels of the hint's band against the text drawn alone) */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #include <stdint.h>
@@ -201,6 +205,51 @@ static void sounds(void)
     CHECK(v.sel == 0xFFu && v.first == 0u, "sounds: no choice (sel %u first %u)", v.sel, v.first);
 }
 
+static void still(void)
+{
+    uint32_t i, v, n = 0;
+    if (lnp_cur == LNP_NONE)
+        lnp_put(1, 1), lnp_set_save();
+    lnp_parts_on = 0;
+    for (i = 0; i < NPAGES; i++) {
+        if (!page_shown(&PAGES[i]))
+            continue;
+        go(i);
+        ui_frame(), ui_frame(), ui_frame();
+        v = lnp_view.ver;
+        ui_frame(), ui_frame(), ui_frame(), ui_frame();
+        CHECK(lnp_view.ver == v, "page %u (%s, graph %u): drawn again with nothing changed (ver +%u in 4 frames)", i,
+              PAGES[i].title, PAGES[i].graph, lnp_view.ver - v);
+        n++;
+    }
+    CHECK(n > 20u, "pages shown: %u", n);
+}
+
+static int hint_is(const char *s, int32_t x0)   /* STAGE's last line, x0..236: this text, centred, and nothing else */
+{
+    int32_t x, y, ok = 1, ink = 0;
+    cv_begin(240, 18, C_BLACK);
+    cv_text(x0 + ((236 - x0) - text_w(&FONT_S, s)) / 2, 0, &FONT_S, s, C_DIM);
+    for (y = 0; y < 18; y++)
+        for (x = x0; x < 236; x++) {
+            uint16_t a = cv_px[y * 240 + x], b = screen[(LNP_SY_FOOT + 2 + y) * 240 + x];
+            ink += a != C_BLACK;
+            ok &= a == b || a == swap16(b);
+        }
+    return ok && ink > 20;
+}
+static void show_hint(void)
+{
+    if (lnp_cur == LNP_NONE)
+        lnp_put(1, 1), lnp_set_save();
+    lnp_cue = LNP_NONE, ui.msg_t = 0;
+    lnp_stage = 1, lnp_show = 1, ui.home = 0, ui.menu = 0, ui.force = 1;
+    ui_frame(), ui_frame(), ui_frame();
+    CHECK(hint_is("PRESETS: SOUND", 104) && !hint_is("SELECT: SOUND", 104), "Show's hint: PRESETS: SOUND");
+    lnp_show = 0, lnp_stage = 0, ui.force = 1;
+    ui_frame();
+}
+
 int main(void)
 {
     harness_init();
@@ -212,8 +261,10 @@ int main(void)
     lists();
     head();
     sounds();
+    still();
+    show_hint();
     if (fails)
         return 1;
-    printf("lnp_view: ok (columns, bipolar, title k/n, footer, rows, SOUNDS / BROWSE, head, the song's sounds)\n");
+    printf("lnp_view: ok (columns, bipolar, title k/n, footer, rows, SOUNDS / BROWSE, head, the song's sounds, pages still, Show's hint)\n");
     return 0;
 }
