@@ -6,17 +6,32 @@ run_nav_stage.sh  (QA navegación, 2026-12-17) the FM-1 on the host (the real fi
             text written *). The inventory: $OUT/{hidden,parts}/t123.txt (times drawn, screen|text, the way there).
             Today's are in nav_stage_known.txt with id V20-T123: take a line out when Core drops that text (A4-A8),
             so it becomes required.
-  2. stage  STAGE (rehearsal) and SHOW. Always: the pick at the top left (STAGE, SHOW), SAVE a level down x4 and
-            HOME a level up back to STAGE, SHOW writes nothing to flash (34 SHOW actions; the settings' autosave
-            allowed), LATCH shown while on (the header's latch and a LAT / LATCH text). With the contract
-            (lnp_play_place, lnp_place_of defined in firmware/src: -DQA_V20_CONTRACT=1, detected by the script):
-            SELECT walks 1..N (no drums, a coherent end, -1 mirrored), "SOUND n/N" = the sound chosen, ALGORITHM
-            changes BPM and not the sound, the drums' strip drawn and no list row is the drums, MUTED = the drums'
-            mute, a key plays the chosen sound (lnp_tsnd of the track it starts = lnp_place_of(n-1)), SHOW's walk
-            writes nothing. Without it each prints "PENDIENTE CONTRATO: ..." and passes.
-            The contract's names are only in nav_stage_test.c's "contract adapter" block (QA_PLACE_OF, QA_PLAY_PLACE,
-            QA_CHOSEN = lnp_vhead_t.place assumed, QA_DRUM_*): adjust there when Core lands it.
+  2. stage  STAGE (rehearsal) and SHOW, FM-1 and SMK-37 (the SMK: its HAL's inputs fm1_in.pressed / released /
+            enc_steps through panel.btn / panel.enc, K3 SELECT, K4 ALGORITHM; its first power-on guide closed first).
+            Always: the pick at the top left (STAGE, SHOW), SAVE a level down x4 and HOME a level up back to STAGE,
+            SHOW writes nothing to flash (34 SHOW actions, FM-1; the settings' autosave allowed), LATCH shown while on.
+            With the contract (firmware/src defines lnp_play_place and lnp_place_of: -DQA_V20_CONTRACT=1, detected by
+            the script; contract v2, Core 44b6ac3: lnp_place is a PLACE 0..15, lnp_play_place takes a place):
+              C_LIST/C_VSOUNDS  lnp_nsounds / lnp_place_of / lnp_list_pos coherent, never the drums; lnp_view_sounds the
+                                same list, sel, first = clamp(sel - 1, 0, n - 4), muted
+              C_SELECT/C_SELEND SELECT +1 walks 1..N and stops on N, -1 mirrored stops on 1; STAGE kept
+              C_PLAYER          the chosen place's player (lnp_place_trk) = song.sel, lnp_tsnd = the place
+              C_SOUNDNN/C_SNDNAME/C_LIST4  STAGE draws "SOUND n/N" (n = list position + 1), the chosen one's name, the 4
+                                visible rows (design A)
+              C_ALGOBPM/C_ALGOSND  ALGORITHM +-1 = the tempo, the sound and STAGE kept
+              C_DRUMSTRIP/C_DRUMMUTE/C_DRUMREAL  the drums' strip (DRUM + groove or kit, not a hint), MUTED drawn iff
+                                lnp_drums_muted (messages gone), = the drum track's P_MUTE, and playing a groove muted no
+                                drum voice sounds (unmuted they do); SHOW: by SEQ, rehearsal: lnp_drums_mute_toggle
+              C_KEY             a key plays the chosen sound's place (4 first sounds)
+              C_SEQREH          rehearsal SEQ opens GROOVE(S), the mute untouched
+              C_SHOWMUTE        SHOW: SEQ mutes, the next song: back to its saved state (momentary)
+              C_REHMUTE         rehearsal: the mute saved with the song (SAVE held, song reloaded)
+              C_EDITBTN/C_ALGOPAGE  (FM-1) EDIT ENV LFO FX SEL ARP from STAGE: the chosen sound's page (song.sel its
+                                player, no "SELECT T1, T2 OR T3"); ALGORITHM there: the next sound, the page kept
+              SHOWFLASH         SHOW's sound walk, tempo, mute write nothing
+            Without it each prints "PENDIENTE CONTRATO: ..." and passes. The contract's names are only in
+            nav_stage_test.c's "contract adapter" block.
   QUICK=1 (~2 min: hidden depth 3, shown depth 2, the stage checks) for CI; default DEPTH=10 PDEPTH=8 NODES=1200 (~26 min:
   1200 + 1082 screens). CONTRACT=0|1 forces the detection. Exit 0 when every failure is in nav_stage_known.txt.
-  FM-1 only: built with -DBOARD_SMK37=1 it compiles, but nav_fm1_test's inputs (edges_btn, encs) do not reach the SMK
-  (SHOW is never entered), so it is not run there.
+  The walk (1) is FM-1 only (nav_fm1_test's inputs). SMK=0: the SMK's stage checks not run. Known: one list for both
+  boards (same signatures).

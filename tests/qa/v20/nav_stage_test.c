@@ -20,8 +20,9 @@
  *          "PENDIENTE CONTRATO: <check>" and passes. The checks that do not need the contract run always.
  * Exit 0 when every failure found is in KNOWN (tests/qa/v20/nav_stage_known.txt, "ID<TAB>CHECK<TAB>signature").
  *
- * THE CONTRACT'S NAMES (fase1-dependencias-T1T3-es.txt A1, A2; "sonido elegido" in lnp_view.h): only the block
- * "contract adapter" below names them; when Core lands it, adjust there. */
+ * THE CONTRACT'S NAMES (v20-sonidos/contrato-2.0-sonidos.txt v2, Core 44b6ac3): only the block "contract adapter"
+ * below names them. Built with -DBOARD_SMK37=1 the stage checks run on the SMK-37 too (its HAL's inputs: in_press,
+ * in_hold, in_enc below); the walk stays the FM-1's. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -41,31 +42,49 @@ static uint16_t qa_ro(uint32_t c, uint32_t a, uint32_t n);
 #undef lnp_names
 
 /* ------------------------------------------------------------- contract adapter --- */
+/* The 2.0 contract (v20-sonidos/contrato-2.0-sonidos.txt v2, §2 and §4), as Core landed it (44b6ac3, lnp_play.c):
+ *   lnp_place            the chosen sound's PLACE 0..15 (LNP_NONE 0xFF none); never a list position
+ *   lnp_nsounds()        N, the list's length; lnp_place_of(i) the i-th (0..N-1) -> its place; LNP_NONE past the end
+ *   lnp_list_pos(p)      a place -> its list position 0..N-1 (LNP_NONE: empty)
+ *   lnp_play_place(p)    choose the sound at PLACE p; lnp_sound_step(d): the list's previous / next, stops at the ends
+ *   lnp_place_trk(p)     its player 0..2; lnp_drums_muted / lnp_drums_mute_toggle; lnp_tempo_step; lnp_view_sounds
+ * Only this block names them. */
 #ifndef QA_V20_CONTRACT
 #define QA_V20_CONTRACT 0
 #endif
-#if QA_V20_CONTRACT                                       /* (each #ifndef: a stub build may name its own) */
-#ifndef QA_PLACE_NONE
-#define QA_PLACE_NONE 0xFFu                               /* lnp_place_of(i): no place i (past the list's end) */
+#if QA_V20_CONTRACT
+#define QA_NONE ((uint32_t)LNP_NONE)
+#define QA_N() ((uint32_t)lnp_nsounds())
+#define QA_PLACE_OF(i) ((uint32_t)lnp_place_of(i))
+#define QA_LIST_POS(p) ((uint32_t)lnp_list_pos(p))
+#define QA_PLAY_PLACE(p) lnp_play_place(p)
+#define QA_CHOSEN() ((uint32_t)lnp_place)                 /* a place, QA_NONE none */
+#define QA_PLACE_TRK(p) ((uint32_t)lnp_place_trk(p))
+#define QA_DRUM_MUTED() (lnp_drums_muted() != 0)
+#define QA_DRUM_REAL() (TDRUM->p[P_MUTE] != 0)            /* the engine's own mute of the drum track */
+#define QA_DRUM_MUTE_TGL() lnp_drums_mute_toggle()
+#define QA_VSOUNDS(v) lnp_view_sounds(v)
+typedef lnp_vsounds_t qa_vs_t;
 #endif
-#ifndef QA_PLACE_OF
-#define QA_PLACE_OF(i) ((uint32_t)lnp_place_of(i))        /* the list's i-th sound (0..14) -> its place in the song */
-#endif
-#ifndef QA_PLAY_PLACE
-#define QA_PLAY_PLACE(n) lnp_play_place(n)                /* choose the list's n-th sound (1..N) */
-#endif
-#ifndef QA_CHOSEN
-#define QA_CHOSEN(h) ((uint32_t)(h)->place)               /* lnp_vhead_t: the sound chosen, 1..N (0: none) */
-#endif
-#ifndef QA_DRUM_PLACE
-#define QA_DRUM_PLACE ((uint32_t)lnp_drum_snd)            /* the drums' place in the song (v4: one of 1-7) */
-#endif
-#ifndef QA_DRUM_MUTED
-#define QA_DRUM_MUTED() (trk[NTRK - 1u].p[P_MUTE] != 0)   /* the drums' real mute */
-#endif
-#ifndef QA_DRUM_MUTE_TGL
-#define QA_DRUM_MUTE_TGL() (trk[NTRK - 1u].p[P_MUTE] = (int16_t)!trk[NTRK - 1u].p[P_MUTE], ui.force = 1)
-#endif
+
+/* ---- input: the FM-1's (nav_fm1_test.c: edges_btn, encs) or the SMK-37's (its HAL, as tests/qa/smk_test.c:
+ * fm1_in.buttons / pressed / released, fm1_in.enc_steps; K3 = SELECT, K4 = ALGORITHM through panel.enc) */
+#if BOARD_SMK37
+static void in_down(uint32_t b) { fm1_in.buttons |= 1u << panel.btn[b]; fm1_in.pressed |= 1u << panel.btn[b]; fm1_press_ms = fm1_ms; }
+static void in_up(uint32_t b) { fm1_in.buttons &= ~(1u << panel.btn[b]); fm1_in.released |= 1u << panel.btn[b]; }
+static void in_press(uint32_t b) { in_down(b); frames(2); in_up(b); frames(3); }
+static void in_hold(uint32_t b, uint32_t ms) { uint32_t t0 = fm1_ms; in_down(b); while (fm1_ms - t0 < ms) frames(1); in_up(b); frames(3); }
+static void in_enc(uint32_t e, int32_t d)
+{
+    fm1_in.enc_steps[panel.enc[e]] = (int16_t)(fm1_in.enc_steps[panel.enc[e]] + d * panel.dir[e]);
+    frames(3);
+}
+static void qa_inkey(int on) { smk__key_event(24u, on ? 100u : 0u); }
+#else
+static void in_press(uint32_t b) { press(b); }
+static void in_hold(uint32_t b, uint32_t ms) { hold(b, ms); }
+static void in_enc(uint32_t e, int32_t d) { enc(e, d); }
+static void qa_inkey(int on) { if (on) fm1_in.notes |= 1u << 4; else fm1_in.notes &= ~(1u << 4); }
 #endif
 
 /* ------------------------------------------------------------------ texts --- */
@@ -227,7 +246,7 @@ static void pend(const char *what) { printf("PENDIENTE CONTRATO: %s\n", what); n
 static uint32_t fl_now(void) { return fl_erases + fl_progs; }
 static int enter_show(void)
 {
-    hold(B_HOME, 3300);
+    in_hold(B_HOME, 3300);
     settle();
     return lnp_show != 0;
 }
@@ -288,7 +307,7 @@ static void c_levels(void)
     for (i = 0; i < 4u; i++) {
         uint32_t l0 = lv_now();
         int stg0 = lnp_stage;
-        press(B_SAVE);
+        in_press(B_SAVE);
         settle();
         if (lnp_stage && stg0) {
             viol("STGSAVE", "STAGE", "SAVE on STAGE: still STAGE");
@@ -302,7 +321,7 @@ static void c_levels(void)
     }
     for (i = 0; i < 8u && !lnp_stage; i++) {
         uint32_t l0 = lv_now();
-        press(B_HOME);
+        in_press(B_HOME);
         settle();
         if (!lnp_stage && lv_now() + 1u != l0) {
             skey(k, sizeof k);
@@ -394,21 +413,65 @@ static void c_latch(void)
     if (!enter_show())
         return;
     tx_clear();
-    press(B_ARP);                                          /* SHOW: ARP tapped */
+    in_press(B_ARP);                                          /* SHOW: ARP tapped */
     settle();
     latch_check("SHOW STAGE");
 }
 
 #if QA_V20_CONTRACT
 /* --- the 2.0 contract --- */
-static uint32_t nplaces(void)                              /* N: the list's length (the drums left out) */
+static uint32_t pos_now(void)                              /* the chosen one's list position 1..N, 0 none */
 {
-    uint32_t i;
-    for (i = 0; i < 15u && QA_PLACE_OF(i) != QA_PLACE_NONE; i++)
-        ;
-    return i;
+    uint32_t p = QA_CHOSEN();
+    return p == QA_NONE || QA_LIST_POS(p) == QA_NONE ? 0u : QA_LIST_POS(p) + 1u;
 }
-static uint32_t chosen(void) { lnp_vhead_t h; lnp_view_head(&h); return QA_CHOSEN(&h); }
+static const char *where_(void) { return lnp_show ? "SHOW STAGE" : "STAGE"; }
+static void sg_(char *sg, size_t n, const char *what) { snprintf(sg, n, "%s %s", where_(), what); }
+/* the list: N places in order, each a sound (never the drums: they are not a place), list_pos its inverse, the
+ * port's view (lnp_view_sounds) the same list, the same chosen one, the same drums' mute */
+static void list_check(void)
+{
+    uint32_t N = QA_N(), i, last = 0, p;
+    qa_vs_t v;
+    char sg[60];
+    sg_(sg, sizeof sg, "list");
+    if (N > 16u)
+        viol("C_LIST", sg, "%s: lnp_nsounds %u > 16", where_(), N);
+    for (i = 0; i < N && i < 16u; i++) {
+        p = QA_PLACE_OF(i);
+        if (p >= 16u || (i && p <= last) || QA_LIST_POS(p) != i)
+            viol("C_LIST", sg, "%s: list %u -> place %u (before %u), back %u", where_(), i, p, last, QA_LIST_POS(p));
+        else if (lnp_snd_kind(lnp_song(lnp_cur), p) != LNP_SND_PART)
+            viol("C_LIST", sg, "%s: list %u -> place %u, kind %u (not a sound)", where_(), i, p,
+                 lnp_snd_kind(lnp_song(lnp_cur), p));
+        last = p;
+    }
+    if (QA_PLACE_OF(N) != QA_NONE)
+        viol("C_LIST", sg, "%s: lnp_place_of(N %u) = %u, not LNP_NONE", where_(), N, QA_PLACE_OF(N));
+    memset(&v, 0x5A, sizeof v);
+    QA_VSOUNDS(&v);
+    sg_(sg, sizeof sg, "view");
+    if (v.n != N)
+        viol("C_VSOUNDS", sg, "%s: lnp_view_sounds n %u, lnp_nsounds %u", where_(), v.n, N);
+    for (i = 0; i < v.n && i < N && i < 16u; i++)
+        if (v.s[i].place != QA_PLACE_OF(i) || !v.s[i].kind || !v.s[i].nm[0])
+            viol("C_VSOUNDS", sg, "%s: view s[%u] place %u kind %u nm \"%.15s\", list %u", where_(), i, v.s[i].place,
+                 v.s[i].kind, v.s[i].nm, QA_PLACE_OF(i));
+    if ((pos_now() ? v.sel != pos_now() - 1u : v.sel != 0xFFu))
+        viol("C_VSOUNDS", sg, "%s: view sel %u, chosen position %u", where_(), v.sel, pos_now());
+    if (pos_now()) {
+        uint32_t f = pos_now() >= 2u ? pos_now() - 2u : 0u;
+        if (N >= 4u && f > N - 4u)
+            f = N - 4u;
+        if (N < 4u)
+            f = 0;
+        if (v.first != f)
+            viol("C_VSOUNDS", sg, "%s: view first %u, the contract's clamp(sel - 1, 0, n - 4) %u", where_(), v.first, f);
+    }
+    if ((v.muted != 0) != QA_DRUM_MUTED())
+        viol("C_VSOUNDS", sg, "%s: view muted %u, lnp_drums_muted %d", where_(), v.muted, QA_DRUM_MUTED());
+}
+/* what STAGE shows of the list (design A: "SOUND n/N", four rows, the chosen one marked) */
 static int sound_nn(uint32_t *n, uint32_t *N)              /* the last "SOUND n/N" drawn since tx_clear */
 {
     int32_t i;
@@ -419,131 +482,253 @@ static int sound_nn(uint32_t *n, uint32_t *N)              /* the last "SOUND n/
     }
     return 0;
 }
-static void sel_walk(const char *where)
+static int name_drawn(const char *nm)                      /* a sound's name drawn (its first 4 letters: fitted) */
 {
-    uint32_t N = nplaces(), i, n, nn = 0, NN = 0, last;
+    char b[8];
+    snprintf(b, sizeof b, "%.4s", nm);
+    return b[0] && tx_has(b);
+}
+static void screen_check(void)
+{
+    uint32_t n = 0, NN = 0, i;
+    qa_vs_t v;
     char sg[60];
-    if (!N) {
-        snprintf(sg, sizeof sg, "%s N", where);
-        viol("C_SELECT", sg, "%s: the song's list is empty", where);
+    QA_VSOUNDS(&v);
+    sg_(sg, sizeof sg, "SOUND n/N");
+    if (!sound_nn(&n, &NN))
+        viol("C_SOUNDNN", sg, "%s: chosen %u of %u, no \"SOUND n/N\" drawn", where_(), pos_now(), QA_N());
+    else if (n != pos_now() || NN != QA_N())
+        viol("C_SOUNDNN", sg, "%s: chosen %u of %u, drawn SOUND %u/%u", where_(), pos_now(), QA_N(), n, NN);
+    sg_(sg, sizeof sg, "name");
+    if (pos_now() && !name_drawn(v.s[pos_now() - 1u].nm))
+        viol("C_SNDNAME", sg, "%s: the chosen sound \"%s\" (place %u) not drawn", where_(), v.s[pos_now() - 1u].nm,
+             QA_CHOSEN());
+    sg_(sg, sizeof sg, "rows");
+    for (i = v.first; i < v.first + 4u && i < v.n; i++)
+        if (!name_drawn(v.s[i].nm))
+            viol("C_LIST4", sg, "%s: list row %u \"%s\" (rows %u..%u of %u) not drawn", where_(), i + 1u, v.s[i].nm,
+                 v.first + 1u, v.first + 4u, v.n);
+}
+static void choose_first(void)
+{
+    QA_PLAY_PLACE(QA_PLACE_OF(0));
+    ui.force = 1;
+    settle();
+}
+static void sel_walk(void)
+{
+    uint32_t N = QA_N(), i, n, last;
+    char sg[60];
+    if (N < 2u) {
+        sg_(sg, sizeof sg, "N");
+        viol("C_SELECT", sg, "%s: the song's list has %u sounds (the set-up loads more)", where_(), N);
         return;
     }
-    for (i = 0; i < N; i++)
-        if (QA_PLACE_OF(i) == QA_DRUM_PLACE) {
-            snprintf(sg, sizeof sg, "%s drums", where);
-            viol("C_SELECT", sg, "%s: the drums' place %u in the list (i %u)", where, QA_DRUM_PLACE, i);
-        }
-    QA_PLAY_PLACE(1);
-    ui.force = 1;
-    settle();
-    last = chosen();
-    for (i = 0; i < N + 2u; i++) {                         /* +1 a click: 1..N, then its end (stays N, or round to 1) */
+    choose_first();
+    last = pos_now();
+    if (last != 1u) {
+        sg_(sg, sizeof sg, "play_place");
+        viol("C_SELECT", sg, "%s: lnp_play_place(place_of(0) %u): chosen position %u", where_(), QA_PLACE_OF(0), last);
+    }
+    for (i = 0; i < N + 1u; i++) {                         /* 1..N, then one past: stays N (the contract: stops) */
         tx_clear();
         ui.force = 1;
-        enc(EN_SELECT, 1);
+        in_enc(EN_SELECT, 1);
         settle();
-        n = chosen();
+        n = pos_now();
         if (last < N && n != last + 1u) {
-            snprintf(sg, sizeof sg, "%s +1", where);
-            viol("C_SELECT", sg, "%s: SELECT +1 from %u: %u (N %u)", where, last, n, N);
+            sg_(sg, sizeof sg, "+1");
+            viol("C_SELECT", sg, "%s: SELECT +1 from %u: %u (N %u)", where_(), last, n, N);
         }
-        if (last == N && n != N && n != 1u) {
-            snprintf(sg, sizeof sg, "%s end", where);
-            viol("C_SELEND", sg, "%s: SELECT +1 past N %u: %u (neither stays nor 1)", where, N, n);
+        if (last == N && n != N) {
+            sg_(sg, sizeof sg, "end");
+            viol("C_SELEND", sg, "%s: SELECT +1 on the last (%u): %u, not stopped", where_(), N, n);
         }
-        if (!sound_nn(&nn, &NN) || nn != n || NN != N) {
-            snprintf(sg, sizeof sg, "%s SOUND n/N", where);
-            viol("C_SOUNDNN", sg, "%s: chosen %u of %u, drawn SOUND %u/%u", where, n, N, nn, NN);
+        if (!lnp_stage) {
+            sg_(sg, sizeof sg, "page");
+            viol("C_SELECT", sg, "%s: SELECT +1 left STAGE", where_());
+            return;
         }
+        screen_check();
+        list_check();
         last = n;
     }
-    for (i = 0; i < N + 2u; i++) {                         /* -1: the same end, mirrored */
-        enc(EN_SELECT, -1);
-        settle();
-        n = chosen();
-        if (last > 1u && n + 1u != last) {
-            snprintf(sg, sizeof sg, "%s -1", where);
-            viol("C_SELECT", sg, "%s: SELECT -1 from %u: %u", where, last, n);
-        }
-        last = n;
-    }
-}
-static void algo_tempo(const char *where)
-{
-    lnp_vhead_t h0, h1;
-    uint32_t c0;
-    char sg[60];
-    lnp_view_head(&h0);
-    c0 = chosen();
-    enc(EN_ALGO, 1);
-    settle();
-    lnp_view_head(&h1);
-    snprintf(sg, sizeof sg, "%s", where);
-    if (h1.bpm <= h0.bpm)
-        viol("C_ALGOBPM", sg, "%s: ALGORITHM +1, BPM %u -> %u", where, h0.bpm, h1.bpm);
-    if (chosen() != c0)
-        viol("C_ALGOSND", sg, "%s: ALGORITHM +1 changed the sound %u -> %u", where, c0, chosen());
-    enc(EN_ALGO, -1);
-    settle();
-    lnp_view_head(&h0);
-    if (h0.bpm >= h1.bpm)
-        viol("C_ALGOBPM", sg, "%s: ALGORITHM -1, BPM %u -> %u", where, h1.bpm, h0.bpm);
-}
-static void drum_strip(const char *where)
-{
-    uint32_t i;
-    int m;
-    char sg[60];
-    snprintf(sg, sizeof sg, "%s", where);
-    tx_clear();
-    ui.force = 1;
-    settle();
-    if (lnp_view_rows_now())                               /* the list: no row is the drums */
-        for (i = 0; i < lnp_view.nrows; i++)
-            if (!strcmp(lnp_view.row[i].eng, "DRUM") || lnp_view.row[i].trk == NTRK - 1u)
-                viol("C_DRUMLIST", sg, "%s: row %u (%s) is the drums", where, i, lnp_view.row[i].nm);
-    if (!tx_has("DRUM") && !tx_has(lnp_song(lnp_cur)->snd[QA_DRUM_PLACE].name))
-        viol("C_DRUMSTRIP", sg, "%s: no drums' strip drawn (no DRUM, no kit name)", where);
-    for (m = 0; m < 2; m++) {
-        QA_DRUM_MUTE_TGL();
+    for (i = 0; i < N + 1u; i++) {                         /* -1: the same, mirrored: stays 1 */
         tx_clear();
+        in_enc(EN_SELECT, -1);
         settle();
-        if (QA_DRUM_MUTED() != tx_has("MUTED"))
-            viol("C_DRUMMUTE", sg, "%s: drums muted %d, MUTED drawn %d", where, QA_DRUM_MUTED(), tx_has("MUTED"));
+        n = pos_now();
+        if (last > 1u && n + 1u != last) {
+            sg_(sg, sizeof sg, "-1");
+            viol("C_SELECT", sg, "%s: SELECT -1 from %u: %u", where_(), last, n);
+        }
+        if (last == 1u && n != 1u) {
+            sg_(sg, sizeof sg, "start");
+            viol("C_SELEND", sg, "%s: SELECT -1 on the first: %u, not stopped", where_(), n);
+        }
+        last = n;
+    }
+    {   /* the player the chosen sound is on: the keys' (song.sel), holding that place */
+        uint32_t t = QA_PLACE_TRK(QA_CHOSEN());
+        sg_(sg, sizeof sg, "player");
+        if (t == QA_NONE || t != song.sel || lnp_tsnd[t] != QA_CHOSEN())
+            viol("C_PLAYER", sg, "%s: chosen place %u: lnp_place_trk %u, song.sel %u, lnp_tsnd %u", where_(), QA_CHOSEN(),
+                 t, song.sel, t < NPART ? lnp_tsnd[t] : 0xFFu);
     }
 }
-static void key_plays(const char *where)
+static void algo_tempo(void)
 {
-    uint32_t N = nplaces(), n, t, i;
+    int32_t b0 = song.g[G_BPM], b1;
+    uint32_t c0 = QA_CHOSEN();
     char sg[60];
-    snprintf(sg, sizeof sg, "%s", where);
-    for (n = 1u; n <= N && n <= 4u; n++) {
-        uint32_t on = 0xFFu, before[NPART], best = 0;
-        QA_PLAY_PLACE(n);
+    sg_(sg, sizeof sg, "ALGORITHM");
+    in_enc(EN_ALGO, 1);
+    settle();
+    b1 = song.g[G_BPM];
+    if (b1 <= b0)
+        viol("C_ALGOBPM", sg, "%s: ALGORITHM +1, BPM %d -> %d", where_(), b0, b1);
+    if (QA_CHOSEN() != c0)
+        viol("C_ALGOSND", sg, "%s: ALGORITHM +1 changed the sound (place %u -> %u)", where_(), c0, QA_CHOSEN());
+    if (!lnp_stage)
+        viol("C_ALGOSND", sg, "%s: ALGORITHM +1 left STAGE", where_());
+    in_enc(EN_ALGO, -1);
+    settle();
+    if (song.g[G_BPM] >= b1)
+        viol("C_ALGOBPM", sg, "%s: ALGORITHM -1, BPM %d -> %d", where_(), b1, song.g[G_BPM]);
+    if (QA_CHOSEN() != c0)
+        viol("C_ALGOSND", sg, "%s: ALGORITHM -1 changed the sound (place %u -> %u)", where_(), c0, QA_CHOSEN());
+}
+/* the drums' voices sounding while the song plays (a groove): its mute is real when they stop */
+static uint32_t drum_voices(uint32_t nfr)
+{
+    uint32_t i, k, a = 0;
+    for (k = 0; k < nfr; k++) {
+        frames(1);
+        for (i = 0; i < NDRUM; i++)                        /* (drums.c: the drums' own voices) */
+            a += drums.v[i].active != 0;
+    }
+    return a;
+}
+static void strip_check(const char *what)
+{
+    char sg[60], gk[40];
+    qa_vs_t v;
+    uint32_t i, strip = 0;
+    for (i = 0; i < 400u && ui.msg_t; i++)                 /* (the message gone: "DRUMS MUTED" / "DRUMS ON" is no strip) */
+        frames(1);
+    QA_VSOUNDS(&v);
+    redraw();
+    for (i = 0; i < ntx; i++)                              /* the strip: DRUM(S) drawn, not in the hint line ("SEQ: ...") */
+        if (strstr(qtx[i].s, "DRUM") && !strstr(qtx[i].s, ":"))
+            strip = 1;
+    snprintf(gk, sizeof gk, "%.7s|%.9s", v.groove, v.kitnm);
+    sg_(sg, sizeof sg, "strip");
+    if (!strip)
+        viol("C_DRUMSTRIP", sg, "%s: no drums' strip (no DRUMS drawn outside a hint) %s", where_(), what);
+    else if (!(v.groove[0] && tx_has(v.groove)) && !(v.kitnm[0] && tx_has(v.kitnm)))
+        viol("C_DRUMSTRIP", sg, "%s: the drums' strip shows neither its groove nor its kit (%s) %s", where_(), gk, what);
+    sg_(sg, sizeof sg, "MUTED");
+    if (QA_DRUM_MUTED() != tx_has("MUTED"))
+        viol("C_DRUMMUTE", sg, "%s: drums muted %d, MUTED drawn %d (no message on screen) %s", where_(), QA_DRUM_MUTED(),
+             tx_has("MUTED"), what);
+    sg_(sg, sizeof sg, "real");
+    if (QA_DRUM_MUTED() != QA_DRUM_REAL())
+        viol("C_DRUMREAL", sg, "%s: lnp_drums_muted %d, the drum track's P_MUTE %d %s", where_(), QA_DRUM_MUTED(),
+             QA_DRUM_REAL(), what);
+}
+/* the drums' mute, by its control here (SHOW: SEQ; rehearsal: the API, the pedal's MUTE) */
+static void mute_ctl(void)
+{
+    if (lnp_show)
+        in_press(B_SEQ);
+    else
+        QA_DRUM_MUTE_TGL();
+    settle();
+}
+static void drum_strip(void)
+{
+    int m0 = QA_DRUM_MUTED(), m;
+    uint32_t i, a_on, a_off;
+    char sg[60];
+    strip_check("(as loaded)");
+    for (i = 0; i < 2u; i++) {
+        mute_ctl();
+        m = QA_DRUM_MUTED();
+        sg_(sg, sizeof sg, lnp_show ? "SEQ" : "mute");
+        if (m == (i ? !m0 : m0))
+            viol("C_DRUMMUTE", sg, "%s: %s: drums muted %d -> %d", where_(), lnp_show ? "SEQ" : "lnp_drums_mute_toggle",
+                 i ? !m0 : m0, m);
+        if (!lnp_stage)
+            viol("C_DRUMMUTE", sg, "%s: the drums' mute left STAGE", where_());
+        strip_check(m ? "(muted)" : "(on)");
+    }
+    /* real: playing, the drums sound unmuted and are silent muted (measured only when they sound at all) */
+    if (QA_DRUM_MUTED())
+        mute_ctl();
+    if (!lnp_scn_groove(&lnp_scn[lnp_scene])) {            /* (the set-up's songs: no groove: part 1 given groove 1) */
+        lnp_scn[lnp_scene].drum = (uint8_t)(1u | 1u << 1);
+        lnp_scene_apply(lnp_scene, 1);
         settle();
-        for (t = 0; t < NPART; t++)                        /* (a tail still sounding: counted before the key) */
+    }
+    transport_req = 1;
+    frames(30);
+    a_on = drum_voices(120);
+    mute_ctl();
+    frames(60);                                            /* (the tails die) */
+    a_off = drum_voices(120);
+    transport_req = 2;
+    settle();
+    sg_(sg, sizeof sg, "real");
+    if (!a_on)
+        printf("    %s: playing, no drum voice even unmuted (no groove on the set-up's song): real mute not measured\n",
+               where_());
+    else
+        printf("    %s: playing, drum voices unmuted %u, muted %u\n", where_(), a_on, a_off);
+    if (a_on && a_off)
+        viol("C_DRUMREAL", sg, "%s: drums muted (%d), playing: %u drum voices active (unmuted %u)", where_(),
+             QA_DRUM_MUTED(), a_off, a_on);
+    if (QA_DRUM_MUTED() != m0)
+        mute_ctl();
+}
+static void key_plays(void)
+{
+    uint32_t N = QA_N(), k, t, i;
+    char sg[60];
+    sg_(sg, sizeof sg, "key");
+    for (k = 0; k < N && k < 4u; k++) {
+        uint32_t on = 0xFFu, before[NPART], best = 0, pl = QA_PLACE_OF(k);
+        QA_PLAY_PLACE(pl);
+        settle();
+        for (t = 0; t < NPART; t++)
             for (before[t] = 0, i = 0; i < NVOICE; i++)
                 before[t] += trk[t].v[i].active != 0;
-        fm1_in.notes |= 1u << 4;
+        qa_inkey(1);
         frames(6);
-        for (t = 0; t < NPART; t++) {                      /* the track whose voices the key started */
+        for (t = 0; t < NPART; t++) {
             uint32_t a = 0;
             for (i = 0; i < NVOICE; i++)
                 a += trk[t].v[i].active != 0;
             if (a > before[t] && a - before[t] > best)
                 best = a - before[t], on = t;
         }
-        fm1_in.notes &= ~(1u << 4);
+        qa_inkey(0);
         frames(6);
         if (on == 0xFFu)
-            viol("C_KEY", sg, "%s: sound %u chosen, a key: no track sounding", where, n);
-        else if (lnp_tsnd[on] != QA_PLACE_OF(n - 1u))
-            viol("C_KEY", sg, "%s: sound %u (place %u) chosen, the key plays place %u", where, n, QA_PLACE_OF(n - 1u),
-                 lnp_tsnd[on]);
+            viol("C_KEY", sg, "%s: sound %u (place %u) chosen, a key: no player sounding", where_(), k + 1u, pl);
+        else if (lnp_tsnd[on] != pl)
+            viol("C_KEY", sg, "%s: sound %u (place %u) chosen, the key plays place %u", where_(), k + 1u, pl, lnp_tsnd[on]);
         settle();
     }
 }
-static void c_reh(void) { tx_on = 1; sel_walk("STAGE"); algo_tempo("STAGE"); drum_strip("STAGE"); key_plays("STAGE"); }
+static void c_reh(void)
+{
+    tx_on = 1;
+    list_check();
+    sel_walk();
+    algo_tempo();
+    drum_strip();
+    key_plays();
+}
 static void c_show(void)
 {
     uint32_t f0;
@@ -551,14 +736,126 @@ static void c_show(void)
     if (!enter_show())
         return;
     f0 = fl_now();
-    sel_walk("SHOW STAGE");
-    algo_tempo("SHOW STAGE");
-    drum_strip("SHOW STAGE");
-    key_plays("SHOW STAGE");
+    list_check();
+    sel_walk();
+    algo_tempo();
+    drum_strip();
+    key_plays();
     if (fl_now() != f0) {
         char who[120];
         flash_who(who, sizeof who);
-        viol("SHOWFLASH", "SHOW sounds", "SHOW: walking the sounds wrote %u times to flash [%s]", fl_now() - f0, who);
+        viol("SHOWFLASH", "SHOW sounds", "SHOW: the sounds, the tempo, the drums' mute wrote %u times to flash [%s]",
+             fl_now() - f0, who);
+    }
+}
+/* SEQ: rehearsal opens the drums (GROOVE, the drums' first page) and mutes nothing */
+static void c_seq_reh(void)
+{
+    int m0 = QA_DRUM_MUTED();
+    const char *s;
+    in_press(B_SEQ);
+    settle();
+    s = lnp_sv_screen();
+    if (lnp_stage || !strstr(s, "GROOVE"))
+        viol("C_SEQREH", "STAGE SEQ", "STAGE (rehearsal): SEQ: %s (stage %u), not GROOVE(S)", s, lnp_stage);
+    if (QA_DRUM_MUTED() != m0)
+        viol("C_SEQREH", "STAGE SEQ mute", "STAGE (rehearsal): SEQ changed the drums' mute %d -> %d", m0, QA_DRUM_MUTED());
+    printf("    REH SEQ -> %s\n", s);
+}
+/* SHOW: the drums' mute is momentary: back to the song's saved state on a song change (and in rehearsal after SHOW) */
+static void c_show_mute(void)
+{
+    int m0, m1;
+    uint32_t s0;
+    if (!enter_show())
+        return;
+    m0 = QA_DRUM_MUTED();
+    s0 = lnp_cur;
+    in_press(B_SEQ);
+    settle();
+    if (QA_DRUM_MUTED() == m0) {
+        viol("C_SHOWMUTE", "SHOW SEQ", "SHOW: SEQ did not change the drums' mute (%d)", m0);
+        return;
+    }
+    in_press(BOARD_SMK37 ? B_EDIT : B_GLO);                /* the next song (FM-1: GLO; SMK: EDIT, lnp_show_input) */
+    settle();
+    if (lnp_cur == s0) {                                   /* (playing: it waits; the same side again: at once) */
+        in_press(BOARD_SMK37 ? B_EDIT : B_GLO);
+        settle();
+    }
+    m1 = QA_DRUM_MUTED();
+    if (lnp_cur == s0)
+        viol("C_SHOWMUTE", "SHOW song", "SHOW: the next song pressed twice, still song %u", s0);
+    else if (m1 != m0)                                     /* (the set-up's songs: all saved with the same drums) */
+        viol("C_SHOWMUTE", "SHOW song", "SHOW: drums muted by SEQ, then song %u -> %u: muted %d (saved %d)", s0,
+             lnp_cur, m1, m0);
+    printf("    SHOW mute: song %u muted %d -> SEQ -> song %u muted %d\n", s0, m0, lnp_cur, m1);
+}
+/* rehearsal: the drums' mute is the song's: saved with it (SAVE held), back after loading another song and it */
+static void c_reh_mute(void)
+{
+    uint32_t s0 = lnp_cur;
+    int m0 = QA_DRUM_MUTED();
+    QA_DRUM_MUTE_TGL();
+    settle();
+    in_hold(B_SAVE, 1300);
+    settle();
+    lnp_load_now((s0 + 1u) % 3u);
+    settle();
+    lnp_load_now(s0);
+    settle();
+    if (QA_DRUM_MUTED() == m0)
+        viol("C_REHMUTE", "STAGE saved", "STAGE (rehearsal): drums mute %d -> %d, SAVE held, song reloaded: %d", m0, !m0,
+             QA_DRUM_MUTED());
+}
+/* EDIT / ENV / LFO / FX / SEL / ARP from STAGE (rehearsal): the chosen sound's page, its player the keys'; never a
+ * "SELECT T1, T2 OR T3"; ALGORITHM there: the next sound, the page kept */
+static void c_edit_btns(void)
+{
+    static const uint32_t BT[6] = {B_EDIT, B_ENV, B_LFO, B_FX, B_SCL, B_ARP};
+    static const char *const BN[6] = {"EDIT", "ENV", "LFO", "FX", "SEL", "ARP"};
+    uint32_t b, N = QA_N(), pl;
+    char sg[60], k0[112];
+    if (N < 3u)
+        return;
+    for (b = 0; b < 6u; b++) {
+        uint32_t c, h;
+        lnp_vhead_t hd;
+        pl = QA_PLACE_OF(1);
+        QA_PLAY_PLACE(pl);
+        settle();
+        tx_clear();
+        msg_log[0] = 0;
+        in_press(BT[b]);
+        settle();
+        snprintf(sg, sizeof sg, "STAGE %s", BN[b]);
+        lnp_view_head(&hd);
+        if (lnp_stage)
+            viol("C_EDITBTN", sg, "STAGE (rehearsal): %s: still STAGE (%s)", BN[b], hd.msg);
+        else if (song.sel != QA_PLACE_TRK(pl) || QA_CHOSEN() != pl)
+            viol("C_EDITBTN", sg, "STAGE: sound 2 (place %u, player %u) chosen, %s: song.sel %u, chosen place %u (%s)",
+                 pl, QA_PLACE_TRK(pl), BN[b], song.sel, QA_CHOSEN(), lnp_sv_screen());
+        if (tx_has("SELECT T") || strstr(msg_log, "SELECT T") || tx_has("DRUM SOUND"))
+            viol("C_EDITBTN", sg, "STAGE: %s: \"SELECT T1, T2 OR T3\" / \"DRUM SOUND\" (msgs %s)", BN[b], msg_log);
+        if (!lnp_stage) {                                  /* ALGORITHM on the page: the next sound, the same page */
+            skey(k0, sizeof k0);
+            printf("    REH %s -> %s (player %u, place %u)", BN[b], lnp_sv_screen(), song.sel, QA_CHOSEN());
+            c = cur_page()->fam;
+            in_enc(EN_ALGO, 1);
+            settle();
+            snprintf(sg, sizeof sg, "%s ALGORITHM", BN[b]);
+            if (QA_CHOSEN() != QA_PLACE_OF(2))
+                viol("C_ALGOPAGE", sg, "%s (%s): ALGORITHM +1: chosen place %u, the list's 3rd %u", BN[b], k0,
+                     QA_CHOSEN(), QA_PLACE_OF(2));
+            if (lnp_stage || cur_page()->fam != c)
+                viol("C_ALGOPAGE", sg, "%s: ALGORITHM +1 left the page (%s -> %s)", BN[b], k0, lnp_sv_screen());
+            else if (song.sel != QA_PLACE_TRK(QA_CHOSEN()))
+                viol("C_ALGOPAGE", sg, "%s: ALGORITHM +1: song.sel %u, the chosen sound's player %u", BN[b], song.sel,
+                     QA_PLACE_TRK(QA_CHOSEN()));
+            printf("; ALGORITHM +1 -> %s (place %u)\n", lnp_sv_screen(), QA_CHOSEN());
+        }
+        for (h = 0; h < 8u && !lnp_stage; h++)
+            in_press(B_HOME), settle();
     }
 }
 #endif
@@ -568,18 +865,27 @@ static void stage_tests(void)
     tx_on = 0;
     run_case("pick (STAGE, SHOW)", c_pick);
     run_case("HOME / SAVE levels", c_levels);
-    run_case("SHOW: no flash", c_show_flash);
+#if !BOARD_SMK37
+    run_case("SHOW: no flash", c_show_flash);             /* (nav_fm1_test's actions: the FM-1's inputs) */
+#endif
     run_case("LATCH shown", c_latch);
 #if QA_V20_CONTRACT
     run_case("REH: sounds", c_reh);
     run_case("SHOW: sounds", c_show);
+    run_case("REH: SEQ opens GROOVE", c_seq_reh);
+    run_case("SHOW: drums mute momentary", c_show_mute);
+    run_case("REH: drums mute saved", c_reh_mute);
+#if !BOARD_SMK37
+    run_case("REH: EDIT..ARP on chosen", c_edit_btns);    /* (the SMK's own buttons: BUTTON MAP, smk_test's) */
+#endif
 #else
-    pend("SELECT recorre sonidos 1..N sin la bateria, vuelta/tope coherente (STAGE y SHOW)");
+    pend("SELECT recorre sonidos 1..N sin la bateria, se detiene en los extremos (STAGE y SHOW)");
     pend("\"SOUND n/N\" = sonido elegido (STAGE y SHOW)");
-    pend("ALGORITHM cambia el tempo (lnp_view_head bpm) y no el sonido (STAGE y SHOW)");
-    pend("franja de bateria visible y fuera de la lista (STAGE y SHOW)");
-    pend("MUTED de bateria = mute real (STAGE y SHOW)");
+    pend("ALGORITHM cambia el tempo y no el sonido (STAGE y SHOW)");
+    pend("franja de bateria visible y fuera de la lista; MUTED = mute real (STAGE y SHOW)");
     pend("una tecla suena con el sonido elegido (STAGE y SHOW)");
+    pend("SEQ: ensayo abre GROOVE, SHOW alterna mute (momentaneo)");
+    pend("EDIT/ENV/LFO/FX/SEL/ARP sobre el sonido elegido; ALGORITHM en la pagina = el siguiente");
     pend("SHOW: recorrer los sonidos no escribe flash");
 #endif
 }
@@ -658,6 +964,21 @@ int main(int argc, char **argv)
     S = mmap(0, sizeof *S, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     if (S == MAP_FAILED) { perror("mmap"); return 2; }
     setup();                                               /* (t_on 0: set-up's texts are no screen walked) */
+#if BOARD_SMK37
+    if (lnp_gd) {                                          /* the SMK's first power-on guide: PATCH + PARA close it (ids 12,
+                                                         * 13, as tests/qa/smk_test.c boot) */
+        fm1_in.buttons |= 1u << 12, fm1_in.pressed |= 1u << 12;
+        frames(1);
+        fm1_in.buttons |= 1u << 13, fm1_in.pressed |= 1u << 13;
+        frames(2);
+        fm1_in.buttons &= ~(3u << 12), fm1_in.released |= 3u << 12;
+        frames(4);
+    }
+    ui.home = 0; lnp_stage = 1; song.sel = 0;
+    settle();
+    if (lnp_gd)
+        fprintf(stderr, "nav_stage: the SMK's guide still open (%u)\n", lnp_gd);
+#endif
     if (!strcmp(mode, "stage")) {
         stage_tests();
         printf("nav_stage stage: %u checks run, %u clean, %u PENDIENTE CONTRATO\n", nrun, npass, npend);

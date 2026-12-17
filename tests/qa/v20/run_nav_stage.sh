@@ -12,8 +12,8 @@
 #   CONTRACT=0|1  force the contract's checks off / on (default: detected)
 #   ASAN=1     -fsanitize=address,undefined (slower)
 #   OUT=dir    reports (default /tmp/qa-nav-stage): {stage,stagep,hidden,parts}/violations.txt, t123.txt, nodes.txt
-# Only the FM-1: the walk's inputs are tests/qa/nav_fm1_test.c's (FM-1 edges and encoders); built for the SMK-37
-# (-DBOARD_SMK37=1) it compiles but no input reaches the SMK (SHOW never entered), so it is not run there.
+# The walk: the FM-1 only (tests/qa/nav_fm1_test.c's FM-1 edges and encoders). The stage checks: the FM-1 and the
+# SMK-37 (-DBOARD_SMK37=1, its HAL's inputs: fm1_in.pressed / released / enc_steps, the guide closed first; SMK=0: not).
 # (needs build/gen: python3 -c "import sys; sys.path.insert(0,'tools'); import build; build.generate()")
 set -e
 cd "$(dirname "$0")/../../.."
@@ -26,8 +26,8 @@ if [ -n "$QUICK" ] && [ "$QUICK" != 0 ]; then DEPTH=3; PDEPTH=2; fi
 # the contract: defined (not only named in a comment) in firmware/src
 if [ -z "$CONTRACT" ]; then
     CONTRACT=0
-    if grep -Eq '^[A-Za-z_ ]*[ *](lnp_play_place)[ ]*\(' firmware/src/*.c firmware/src/*.h 2>/dev/null &&
-       grep -Eq '^[A-Za-z_ ]*[ *](lnp_place_of)[ ]*\(' firmware/src/*.c firmware/src/*.h 2>/dev/null; then
+    if grep -Eq '^[A-Za-z_][A-Za-z0-9_ ]*[ *]lnp_play_place *\(' firmware/src/*.c firmware/src/*.h 2>/dev/null &&
+       grep -Eq '^[A-Za-z_][A-Za-z0-9_ ]*[ *]lnp_place_of *\(' firmware/src/*.c firmware/src/*.h 2>/dev/null; then
         CONTRACT=1
     fi
 fi
@@ -44,9 +44,19 @@ export ASAN_OPTIONS=${ASAN_OPTIONS:-detect_leaks=0}
 rc=0
 "$BIN" stage -o "$OUT/stage" -k "$KNOWN" | grep -v "^CUT " || true
 "$BIN" stage -p -o "$OUT/stagep" -k "$KNOWN" | grep -v "^CUT \|^PENDIENTE" || true
+# the SMK-37: the stage checks only (its HAL's inputs: fm1_in.pressed / enc_steps, K3 SELECT, K4 ALGORITHM)
+if [ "${SMK:-1}" != 0 ]; then
+    # shellcheck disable=SC2086
+    cc $CF -DBOARD_SMK37=1 -DQA_V20_CONTRACT=$CONTRACT -I build/gen -I firmware/src -I firmware/hal -I tests \
+        -o "$BIN.smk" tests/qa/v20/nav_stage_test.c -lm
+    echo "== SMK-37"
+    "$BIN.smk" stage -o "$OUT/stage_smk" -k "$KNOWN" | grep -v "^CUT \|^PENDIENTE" || true
+fi
 "$BIN" walk -d "$DEPTH" -n "$NODES" -o "$OUT/hidden" -k "$KNOWN" | grep -v "^CUT " | grep -v "^NEW T123" | grep -v "^    " || true
 "$BIN" walk -p -d "$PDEPTH" -n "$NODES" -o "$OUT/parts" -k "$KNOWN" | grep -v "^CUT " | grep -v "^NEW T123" | grep -v "^    " || true
-for d in stage stagep hidden parts; do
+DIRS="stage stagep hidden parts"
+[ "${SMK:-1}" != 0 ] && DIRS="$DIRS stage_smk"
+for d in $DIRS; do
     [ -f "$OUT/$d/violations.txt" ] || { echo "nav_stage: $d did not finish"; rc=1; continue; }
     if grep -q '^NEW' "$OUT/$d/violations.txt"; then rc=1; grep -A2 '^NEW' "$OUT/$d/violations.txt" | head -60; fi
 done
