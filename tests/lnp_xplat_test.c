@@ -248,6 +248,10 @@ static void fingerprint(const char *path)
         s = lnp_song(k);
         fprintf(f, "song %u '%.12s' bpm %d swing %d\n", k + 1, s->name, song.g[G_BPM], song.g[G_SWING]);
         for (t = 0; t < NTRK; t++) {
+            if (t < NPART && lnp_tsnd[t] >= LNP_SNDS) {  /* (2.0: a player on no sound of the song is no part of it: */
+                fprintf(f, " t%u idle\n", t);           /* what it held before, unit by unit) */
+                continue;
+            }
             fprintf(f, " t%u e%u p%u u%u:", t, trk[t].eng_req, trk[t].preset, trk[t].user);
             for (q = 0; q < P_COUNT; q++)
                 fprintf(f, " %d", trk[t].p[q]);
