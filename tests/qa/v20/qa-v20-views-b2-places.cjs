@@ -132,6 +132,8 @@ const diff = (a, b) => { const o = []; a.forEach((r, i) => { for (const k of Obj
   info("MODE PAT tip: " + tip + " | refusal: " + mFirst);
   check(t.length >= 8 && nOn === 7, `MODE PAT on ${t.length} sounds: 7 kept (contract 6: arp[7]), the rest refused (${mFirst || "no message"})`, "QW-V20-V3", `on=${nOn}`);
   check(!/at most 8|máximo 8|hasta 8/i.test(tip), "MODE PAT tip states the contract's limit (7 places), not 8", "QW-V20-V3", tip);
+  // (b95e001: the tip says 7; the refusal shown on the 8th must say the same limit)
+  check(/\b7\b/.test(mFirst.replace(/^#\d+: /, "")) && !/\b8\b/.test(mFirst.replace(/^#\d+: /, "")), "MODE PAT refusal message on the 8th states the limit 7 (as the tip), not 8", "QW-V20-V3", mFirst);
   await p.click("#bSend"); await p.waitForTimeout(4000);
   u = await L.unitSongs(p);
   check(u.songs[0].v5.pl.filter((x) => x.on && x.mpat).length === nOn && u.songs[0].v5.narp === nOn, "Send: the unit has the same MODE PAT places and arp slots as the screen", "QW-V20-V2", { screen: nOn, unit: u.songs[0].v5.narp });

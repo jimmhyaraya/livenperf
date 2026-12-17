@@ -18,6 +18,7 @@ const grooveView = (p, g) => p.$$eval(`main section:nth-of-type(${g + 1}) .gr bu
     const tag = url.includes("board=1") ? "[SMK demo]" : url.includes("fw") ? "[FM-1 1.4.1 demo]" : "[FM-1 demo]";
     const { p, errs } = await L.editor(b, url, { wait: 1800 });
     await L.tab(p, "pedals");
+    const ped0 = (await L.demoState(p)).ped;   // (b95e001: the decoded map has 15 entries, 14 STOP ext[7] and 15 MUTE ext[5] are 2.0's; a 1.4.x screen shows 13)
     let v = await pedView(p);
     check(v.length === 13, `${tag} 13 pedal actions`, v.length);
     // SONG- to NOTE (60), SONG+ off, PART- CC 200 -> 127, PART+ = TAP's code (dup)
@@ -55,7 +56,8 @@ const grooveView = (p, g) => p.$$eval(`main section:nth-of-type(${g + 1}) .gr bu
     check(/^Sent: 1 change/.test(await L.msg(p)), `${tag} sent`, await L.msg(p));
     let st = await L.demoState(p);
     const want = (await pedView(p)).map(codeOf);
-    check(JSON.stringify(st.ped) === JSON.stringify(want), `${tag} the unit's pedal map = the screen`, JSON.stringify(st.ped) + " vs " + JSON.stringify(want));
+    check(JSON.stringify(st.ped.slice(0, want.length)) === JSON.stringify(want), `${tag} the unit's pedal map = the screen (the 13 1.4.x actions)`, JSON.stringify(st.ped) + " vs " + JSON.stringify(want));
+    check(JSON.stringify(st.ped.slice(want.length)) === JSON.stringify(ped0.slice(want.length)), `${tag} the 2.0-only entries (STOP ext[7], MUTE ext[5]) not changed by a 1.4.x Send`, JSON.stringify(ped0.slice(want.length)) + " -> " + JSON.stringify(st.ped.slice(want.length)));
     check(st.quant === 2 && st.countIn === 1 && st.mono === 1, `${tag} the unit's quantize / count-in / output`, `${st.quant} ${st.countIn} ${st.mono}`);
     if (fadBefore) {
       const fu = await p.evaluate(async () => { const F = await import("./js/format.js"); return F.decodeSetobj(globalThis.__lnpDemo.objs.get(40)).fad.map((f) => f.dest); });

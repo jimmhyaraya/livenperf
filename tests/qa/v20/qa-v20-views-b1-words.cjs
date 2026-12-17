@@ -51,7 +51,7 @@ async function sweep(p, label) {
     all[k] = hits;
     if (fw === "2.0") {
       const list = [...hits].map(([s, w]) => `[${w}] ${s}`);
-      check(list.length === 0, `B1 ${k}: no T1/T2/T3/DR/track wording in any tab or 2.0 panel`, "QW-V20-V5", list.slice(0, 8).join(" || ") + (list.length > 8 ? ` (+${list.length - 8})` : ""));
+      check(list.length === 0, `B1 ${k}: no T1/T2/T3/DR/track wording in any tab or 2.0 panel`, "QW-V20-V17", list.slice(0, 8).join(" || ") + (list.length > 8 ? ` (+${list.length - 8})` : ""));
       list.forEach((x) => info(x));
       if (!board && lang === "en") { await L.tab(p, "device", 1500); await L.shot(p, "v20-b1-device-glo-midi.png"); }
     } else {
@@ -61,26 +61,33 @@ async function sweep(p, label) {
     await p.context().close();
   }
 
-  // ---- GLO > MIDI: the editor's labels vs the unit's own page (the emulator's firmware strings)
+  // ---- GLO > MIDI: the editor's labels vs the unit's own page (the emulators' firmware strings). Unit facts (real 2.0
+  // emulator /emu-v5/, build 0ab5938): its page is "PLAYER CH" with P1-P3 and DR (so "PLAYER CH" / players on 2.0 is
+  // right); the 1.4 emulator's is "TRACK CH MULTI" with T1-T3 / DR.
   const wasm = (f) => { try { return fs.readFileSync(f).toString("latin1"); } catch { return ""; } };
-  const w20 = wasm("/home/user/wt20/docs/emu-2.0/livenperf.wasm"), w14 = wasm("/home/user/wt20/docs/emu/livenperf.wasm");
-  info(`emulator 2.0 firmware: TRACK CH MULTI ${w20.includes("TRACK CH MULTI")}, PLAYER CH MULTI ${w20.includes("PLAYER CH MULTI")}; emulator 1.4: TRACK CH MULTI ${w14.includes("TRACK CH MULTI")}`);
+  const w20 = wasm("/home/user/wt20/docs/emu-v5/livenperf.wasm"), w14 = wasm("/home/user/wt20/docs/emu/livenperf.wasm");
+  info(`emulator 2.0 (emu-v5) firmware: PLAYER CH ${w20.includes("PLAYER CH")}, TRACK CH MULTI ${w20.includes("TRACK CH MULTI")}, PART- ${w20.includes("PART-")}; emulator 1.4: TRACK CH MULTI ${w14.includes("TRACK CH MULTI")}`);
   for (const fw of ["2.0", "1.4.1"]) {
     const p = await L.open(fw);
     await L.tab(p, "device", 2000);
     const txt = (await L.pageText(p, "main")).join("\n");
-    const ed = /PLAYER CH MULTI/.test(txt) ? "PLAYER CH MULTI / PLAYER 1-3 / DRUMS" : /TRACK CH MULTI/.test(txt) ? "TRACK CH MULTI / T1-T3 / DR" : "?";
-    const unit = (fw === "2.0" ? w20 : w14).includes("PLAYER CH MULTI") ? "PLAYER CH MULTI" : "TRACK CH MULTI";
+    const ed = /PLAYER CH/.test(txt) ? "PLAYER CH" : /TRACK CH MULTI/.test(txt) ? "TRACK CH MULTI" : "?";
+    const fields = await p.evaluate(() => [...document.querySelectorAll("main label.f > span:first-child")].map((x) => x.textContent.trim()).filter((t) => /^(T[123]|DR|DRUMS|P[123]|PLAYER [123])$/.test(t)));
     if (fw === "2.0") {
-      check(!/PLAYER\s*[123]/.test(txt), "B1/B4 2.0 Device > GLO MIDI: no per-player channels named as numbered players (the old T1-T3 under another name)", "QW-V20-V5", ed);
-      check(ed.startsWith(unit), `B4 2.0 Device: the page title matches the unit's own (${unit})`, "QW-V20-V5", `editor: ${ed}`);
+      check(ed === "PLAYER CH" && w20.includes("PLAYER CH"), "B4 2.0 Device: the channels page is named as the unit's (PLAYER CH, emu-v5 0ab5938)", "QW-V20-V5", `editor: ${ed}`);
+      check(fields.length >= 4 && !fields.some((t) => /^T[123]$/.test(t)), "B1/B4 2.0 Device: the player channel fields are the unit's players (P1-P3 / PLAYER 1-3, DR / DRUMS), not T1/T2/T3", "QW-V20-V17", fields.join(","));
+      const warnT = txt.split("\n").filter((x) => x.trim().length > 3 && /\bT[123]\b/.test(x));
+      check(warnT.length === 0, "2.0 Device: no warning / note names T1/T2/T3", "QW-V20-V17", warnT.slice(0, 3).join(" || "));
     } else {
-      check(ed.startsWith(unit), `1.4.1 Device: the editor names GLO > MIDI as the 1.4.1 unit does (${unit}, T1/T2/T3/DR)`, "QW-V20-V5", `editor: ${ed}`);
+      check(ed === "TRACK CH MULTI", `1.4.1 Device: the editor names GLO > MIDI as the 1.4.1 unit does (TRACK CH MULTI, T1/T2/T3/DR)`, "QW-V20-V5", `editor: ${ed}`);
+      check(fields.some((t) => t === "T1") && !fields.some((t) => /PLAYER/.test(t)), "1.4.1 Device: channel fields T1-T3 (the 1.4.x unit's tracks)", "QW-V20-V5", fields.join(","));
     }
     await p.context().close();
   }
 
-  // ---- Pedals: 2.0 STOP and MUTE = DRUMS MUTE (contract 3); 1.4.1 keeps its own actions
+  // ---- Pedals. Unit facts (emu-v5 0ab5938, GLO > PEDAL MAP): 15 actions, action 10 = DRUMS (drums mute), 15 = MUTE
+  // (the master mute), STOP present (contract 3's "DRUMS MUTE" name is outdated: the unit says DRUMS). 1.4.x: 13 actions,
+  // no STOP / DRUMS, MUTE and SND-/+ with their 1.4 meaning.
   for (const fw of ["2.0", "1.4.1"]) {
     const p = await L.open(fw);
     await L.tab(p, "pedals", 1500);
@@ -88,10 +95,12 @@ async function sweep(p, label) {
     const txt = (await L.pageText(p, "main")).join("\n");
     if (fw === "2.0") {
       check(names.includes("STOP"), "2.0 pedals: STOP (let go the ringing sounds) is offered");
-      check(names.includes("DRUMS MUTE") || /DRUMS MUTE/.test(txt), "2.0 pedals: MUTE is named DRUMS MUTE (contract 3: 'the editor name MUTE \"DRUMS MUTE\"')", "QW-V20-V6", names.join(","));
+      check(names.length === 15 && names[9] === "DRUMS" && names[14] === "MUTE", "QW-V20-E15/V6 2.0 pedals: 15 actions as the unit's PEDAL MAP: 10 = DRUMS, 15 = MUTE", "QW-V20-V6", names.join(","));
+      check(/master|whole|all sound|todo/i.test(txt) && /drums|batería/i.test(txt), "2.0 pedals: MUTE described as the master mute, DRUMS as the drums' mute", "QW-V20-V6", "");
     } else {
-      check(!names.includes("STOP"), "1.4.1 pedals: no STOP action (1.4.x does not read ext[7]: a STOP pedal there does nothing)", "QW-V20-V6", names.join(","));
-      check(!/mute \/ unmute the drums|previous sound of the list/.test(txt), "1.4.1 pedals: MUTE / SND-/+ described as the 1.4.1 unit does them (track mute, the track's sound), not the 2.0 meaning", "QW-V20-V6", (txt.match(/(mute \/ unmute the drums|previous sound of the list)/g) || []).join(", "));
+      check(!names.includes("STOP") && !names.includes("DRUMS"), "1.4.1 pedals: no STOP / DRUMS action (1.4.x has neither)", "QW-V20-V6", names.join(","));
+      check(names.length === 13 && names.includes("MUTE"), "1.4.1 pedals: the 13 actions of 1.4.x, MUTE among them", "QW-V20-V6", `${names.length}: ${names.join(",")}`);
+      check(!/mute \/ unmute the drums|previous sound of the list|master mute/.test(txt), "1.4.1 pedals: MUTE / SND-/+ described as the 1.4.1 unit does them, not the 2.0 meaning", "QW-V20-V6", (txt.match(/(mute \/ unmute the drums|previous sound of the list|master mute)/g) || []).join(", "));
       await L.shot(p, "v20-b1-pedales-141.png");
     }
     await p.context().close();
@@ -105,7 +114,8 @@ async function sweep(p, label) {
     check(hit.length === 0, "2.0: Read / Send / Save set / Set tab tips do not promise 'parts' (no parts on 2.0, contract 6b)", "QW-V20-V7", hit.slice(0, 3).join(" || "));
     await L.tab(p, "pedals", 1200);
     const ped = await p.$$eval("main table tr td:first-child b", (bs) => bs.map((b) => b.textContent.trim()).filter((x) => /PART/.test(x)));
-    check(ped.length === 0, "2.0 pedals: no PART-/PART+/PART# actions for parts the unit no longer has", "QW-V20-V7", ped.join(","));
+    // (the 2.0 unit's own PEDAL MAP still lists PART-/PART+/PART# (emu-v5 0ab5938): the editor must show what the unit has)
+    check((ped.length === 3) === w20.includes("PART-"), "2.0 pedals: PART-/PART+/PART# offered exactly when the 2.0 unit's PEDAL MAP has them (emu-v5: yes)", "QW-V20-V7", ped.join(","));
     await p.context().close();
   }
   await L.close();

@@ -9,7 +9,6 @@
 const Q = require("./qa-v20-format-lib.cjs");
 const { L, C } = Q;
 const P = (n) => 32 + n * 7;
-const P_AT_DEF = 2085;
 
 // the crafted v4 file (from the 27-song fixture): the songs of bank 41 changed, part 1 of two songs linked
 function crafted() {
@@ -79,77 +78,105 @@ async function restoreAndRead(b, file, label) {
   }
 
   // ---------------------------------------------------------------- A2 + the contract v2 rules on a crafted file
+  // (contract v2 / b95e001: a v4 bank received by BK_PUT stays v4 on the unit; the v4 -> v5 conversion happens only
+  // (a) on the editor's screen for a v4 song and (b) in the record the editor sends after a v4 song is edited. So:
+  // 1) after the restore every crafted record is still the v4 record of the file, byte for byte; 2) the screen of
+  // songs 1-10 = conv4() (lib: the contract's rules, independent of format.js); 3) viewing them marks nothing;
+  // 4) BPM + 1 on songs 1-10, Send: each of those is now a v5 record = conv4() + the new BPM, passing the checks;
+  // songs 11-14 and bank 42, not edited, still the v4 bytes of the file.)
   const cf = crafted(), cfile = Q.writeTmp("v4-crafted.json", cf);
   const { p, errs, back } = await restoreAndRead(b, cfile, "crafted");
-  const A = C.songsOf(Q.objOf(cf, 41)), Z = C.songsOf(Q.objOf(back, 41));
-  const v = (i) => (Z[i][1] === 5 ? C.v5(Z[i]) : null);
-  // 0 DRUM OVR
-  let x = v(0);
-  L.check(x && !x.pl[0].kind, "A2 drums on place 1: the place leaves the list (empty in v5)", x && JSON.stringify(x.pl[0]));
-  L.check(x && x.dp[0] === 60 && x.dp[39] === -20 && x.dp[40] === 1, "QW-V20-F2 DRUM OVR: drums converted as 1.4.x plays them (level 60, pan -20, muted from the drum place, contract v2 I1)", x && `dp level ${x.dp[0]} pan ${x.dp[39]} mute ${x.dp[40]} (dp[] copied raw: 100 / 0 / 0)`);
-  // 1 DRUM OWN
-  x = v(1);
-  L.check(x && x.dp[0] === 100 && x.dp[39] === 0, "DRUM OWN: place level/pan 'own' -> dp's values kept", x && `${x.dp[0]} / ${x.dp[39]}`);
-  // 2 KIT DIFF
-  x = v(2);
-  L.check(x && x.dkit === 9, "QW-V20-F3 KIT DIFF: the kit 1.4.x plays (the drum place's kit 9, lnp_c_unpack) is the v5 kit", x && `dkit ${x.dkit} (record dkit 5)`);
-  // 3 TWO DRUMS
-  x = v(3);
-  L.check(x && !x.pl[3].kind && !x.pl[5].kind && x.dkit === 5, "A2 two v4 drum places: both empty in v5, the record's kit", x && `p4 ${x.pl[3].kind} p6 ${x.pl[5].kind} kit ${x.dkit}`);
-  // 4 / 5 LINK
-  x = v(4);
-  L.check(x && x.pl[0].layer === 1 && x.pl[1].layer === 0, "QW-V20-F4 LINK 2: part 1's T1+T2 LINK -> places 1 and 2 mutual LAYER (contract v2)", x && `layers ${x.pl.map((q) => (q.layer == null ? "-" : q.layer + 1)).join(",")}`);
-  x = v(5);
-  const nl = x ? x.pl.filter((q) => q.layer != null).length : -1;
-  L.check(x && nl === 2 && Q.check5(Z[5]).length === 0, "QW-V20-F4 LINK 3: T1+T2+T3 LINKed -> exactly 2 places layered, mutual", x && `${nl} places layered`);
-  // 7 NO DRUMS
-  x = v(7);
-  const at = x ? (x.dathi << 8) | (x.dp[63] & 255) : -1;
-  console.log(`   (NO DRUMS: dkit ${x && x.dkit}, level ${x && x.dp[0]}, P_AT ${at})`);
-  L.check(x && x.dp[0] === 104, "A2 no drums: the drums' level is the default 104", x && x.dp[0]);
-  L.check(at === P_AT_DEF, "QW-V20-F5 no drums: P_AT is its default (2085, as format.js P_AT_DEF / the unit's songPack), not 0", `P_AT ${at}`);
-  // 8 EMPTY SONG
-  x = v(8);
-  L.check(x && x.name === "EMPTY SONG" && x.pl.every((q) => !q.kind), "A2 an empty song (no places, no drums) stays a song with no sounds", x && x.name);
-  // 9 USER 700
-  x = v(9);
-  L.check(x && x.pl[12].kind === 1 && x.pl[12].user === 700 && x.pl[12].level === 255 && x.pl[12].pan === -128, "USER slot 700 on place 13 kept (own level / pan)", x && JSON.stringify(x.pl[12]));
-  // the rest of the crafted bank: what sameV4V5 says, minus the rules tested above
-  const rest = [];
-  for (const i of [6, 10, 11, 12, 13]) rest.push(...C.sameV4V5(A[i], Z[i]));
-  L.check(rest.length === 0, "the untouched songs of the crafted bank kept", rest.slice(0, 6).join(" | "));
+  const A = C.songsOf(Q.objOf(cf, 41)), Z = C.songsOf(Q.objOf(back, 41)), so = Q.objOf(cf, 40);
+  const E = A.map((r, k) => (C.isSong(r) ? Q.conv4(r, Q.part1(so, k)) : null));
+  const kept4 = [];
+  for (const id of [41, 42]) C.songsOf(Q.objOf(cf, id)).forEach((r, i) => { const z = C.songsOf(Q.objOf(back, id))[i]; if (!r.equals(z)) kept4.push(`${id}/${i + 1} ${C.isSong(r) ? C.v4(r).name : "empty"}: ver ${r[1]} -> ${z[1]}${z[1] === r[1] ? " (bytes changed)" : ""}`); });
+  L.check(kept4.length === 0, "crafted: QW-V20-F1 every record kept as the file's v4 record, byte for byte (BK_PUT of a v4 bank: stays v4)", kept4.slice(0, 6).join(" | "));
+  L.check(Q.objOf(cf, 40).equals(Q.objOf(back, 40)), "crafted: the setlist (part 1 LINK bits included) kept byte for byte");
 
-  // ---------------------------------------------------------------- the screen against the data (Songs tab)
+  // ---------------------------------------------------------------- (a) the screen of a v4 song = the contract's conversion
   await L.tab(p, "set");
   const lib = await L.libRows(p);
   const openSong = async (k) => { await p.locator("#lists section:nth-child(2) ul.list li").nth(k).click(); await p.waitForTimeout(500); };
   const shown = async () => p.evaluate(() => {
     const rows = [...document.querySelectorAll("#sounds table.s5 tbody tr:not(.under)")];
     const d = document.querySelector("#drums5"); const inp = d ? [...d.querySelectorAll("input,select")] : [];
-    return { h2: (document.querySelector("#sounds h2") || {}).textContent || "", n: rows.length,
-      rows: rows.map((r) => ({ name: r.querySelector("td:nth-child(2) b").textContent, lv: r.querySelector("td:nth-child(4) input").value, pan: r.querySelector("td:nth-child(5) input").value, mute: r.querySelector("td:nth-child(6) input").checked, pat: r.querySelector("td:nth-child(7) select").value, layer: r.querySelector("td:nth-child(8) select").value, mpat: r.querySelector("td:nth-child(9) input").checked })),
-      drums: inp.map((e) => (e.type === "checkbox" ? e.checked : e.tagName === "SELECT" ? e.options[e.selectedIndex] && e.options[e.selectedIndex].text : e.value)) };
+    const ks = d && d.querySelector("select");
+    return { n: rows.length, rows: rows.map((r) => ({ place: +r.dataset.place, name: r.querySelector("td:nth-child(2) b").textContent, lv: r.querySelector("td:nth-child(4) input").value, pan: r.querySelector("td:nth-child(5) input").value, mute: r.querySelector("td:nth-child(6) input").checked, pat: r.querySelector("td:nth-child(7) select").value, layer: r.querySelector("td:nth-child(8) select").value, mpat: r.querySelector("td:nth-child(9) input").checked })),
+      kitVal: ks ? ks.value : null, drums: inp.map((e) => (e.type === "checkbox" ? e.checked : e.tagName === "SELECT" ? e.options[e.selectedIndex] && e.options[e.selectedIndex].text : e.value)) };
   });
-  const scr = [];
+  const scr = {}, fail = (k, w) => (scr[k] = scr[k] || []).push(w);
   for (let k = 0; k < 10; k++) {
-    if (!lib[k] || lib[k].empty) { scr.push(`song ${k + 1} missing in the list`); continue; }
+    if (!lib[k] || lib[k].empty) { fail(k, "missing in the list"); continue; }
     await openSong(k);
-    const s = await shown(), d = C.v5(Z[k]);
-    const on = d.pl.map((q, n) => [q, n]).filter(([q]) => q.kind);
-    if (s.n !== on.length) scr.push(`${d.name}: ${s.n} rows, data ${on.length}`);
+    const s = await shown(), e = E[k];
+    const on = e.pl.map((q, n) => [q, n]).filter(([q]) => q.kind);
+    if (s.n !== on.length) fail(k, `${s.n} rows, conversion ${on.length}`);
     on.forEach(([q, n], i) => {
       const r = s.rows[i]; if (!r) return;
-      const lv = q.level === 255 ? "" : String(q.level), pn = q.pan === -128 ? "" : String(q.pan);
-      if (r.lv !== lv || r.pan !== pn || r.mute !== q.mute || +r.pat !== q.pattern || +r.layer !== (q.layer == null ? 0 : q.layer + 1) || r.mpat !== q.pat) scr.push(`${d.name} place ${n + 1}: screen ${JSON.stringify(r)} data lv ${lv} pan ${pn} mute ${q.mute} pat ${q.pattern} layer ${q.layer} mpat ${q.pat}`);
+      const want = { place: n, lv: q.level === 255 ? "" : String(q.level), pan: q.pan === -128 ? "" : String(q.pan), mute: q.mute, pat: String(q.pattern), layer: String(q.layer == null ? 0 : q.layer + 1), mpat: q.pat };
+      const got = { place: r.place, lv: r.lv, pan: r.pan, mute: r.mute, pat: r.pat, layer: r.layer, mpat: r.mpat };
+      if (JSON.stringify(want) !== JSON.stringify(got)) fail(k, `place ${n + 1}: screen ${JSON.stringify(got)} want ${JSON.stringify(want)}`);
     });
+    const D = e.drums;
+    if (+s.drums[1] !== D.level || +s.drums[2] !== D.pan || s.drums[3] !== !!D.mute) fail(k, `drums card level/pan/mute ${s.drums.slice(1, 4)} want ${D.level}/${D.pan}/${!!D.mute}`);
+    if (s.kitVal != null && +s.kitVal !== D.dkit) fail(k, `drums kit ${s.kitVal} ("${s.drums[0]}") want ${D.dkit}`);
+    scr[k] = scr[k] || [];
     if (k === 0) console.log(`   (DRUM OVR drums card: ${JSON.stringify(s.drums)})`);
-    if (k === 7) {
-      console.log(`   (NO DRUMS drums card: ${JSON.stringify(s.drums)})`);
-      L.check(/\b1\b/.test(String(s.drums[0])) && !/\b2\b/.test(String(s.drums[0])), "QW-V20-F6 no drums: the drums card shows the factory kit 1 (contract: 'no drums: factory kit 1')", `kit shown "${s.drums[0]}", record dkit ${d.dkit} (the card shows dkit + 1)`);
-    }
-    if (+s.drums[1] !== d.dp[0] || +s.drums[2] !== d.dp[39] || s.drums[3] !== !!d.dp[40]) scr.push(`${d.name}: drums card level/pan/mute ${s.drums.slice(1, 4)} data ${d.dp[0]}/${d.dp[39]}/${d.dp[40]}`);
+    if (k === 7) console.log(`   (NO DRUMS drums card: ${JSON.stringify(s.drums)} kit value ${s.kitVal})`);
   }
-  L.check(scr.length === 0, "screen = data: every place's level/pan/mute/pattern/layer/MODE PAT and the drums card, songs 1-10", scr.slice(0, 6).join(" | "));
+  const ok = (k) => scr[k] && !scr[k].length, why = (k) => (scr[k] || []).slice(0, 4).join(" | ");
+  L.check(ok(0), "screen of a v4 song: A2 drums on place 1 leave the list; QW-V20-F2 DRUM OVR drums as 1.4.x plays them (level 60, pan -20, muted from the drum place, contract v2 I1)", why(0));
+  L.check(ok(1), "screen: DRUM OWN (place level/pan 'own') -> dp's level/pan kept", why(1));
+  L.check(ok(2), "screen: QW-V20-F3 KIT DIFF: the kit 1.4.x plays (the drum place's kit 9, lnp_c_unpack), not dkit 5", why(2));
+  L.check(ok(3), "screen: A2 two v4 drum places: both out of the list, the drum place's kit", why(3));
+  L.check(ok(4), "screen: QW-V20-F4 LINK 2: part 1's T1+T2 LINK -> places 1 and 2 shown as mutual LAYER", why(4));
+  L.check(ok(5), "screen: QW-V20-F4 LINK 3: T1+T2+T3 LINKed -> places 1 and 2 layered (2 at most), mutual", why(5));
+  L.check(ok(6), "screen: V4 07 D7 (plain fixture song) = its conversion", why(6));
+  L.check(ok(7), "screen: QW-V20-F6 NO DRUMS: factory kit 1 (dkit 0, the card shows dkit + 1), level 104, pan 0, not muted", why(7));
+  L.check(ok(8), "screen: A2 an empty song shows no sounds; QW-V20-F6 default drums (factory kit 1)", why(8));
+  L.check(ok(9), "screen: USER 700 on place 13 (own level / pan) shown", why(9));
+  const sl0 = await L.sendLabel(p);
+  L.check(sl0.disabled, "showing v4 songs (converted on screen) marks nothing changed", sl0.text);
+
+  // ---------------------------------------------------------------- (b) the record sent after editing a v4 song
+  const bpmIn = () => p.locator("label", { hasText: /^BPM/ }).locator("input[type=number]").first();
+  const bpm1 = {};
+  for (let k = 0; k < 10; k++) {
+    if (!lib[k] || lib[k].empty) continue;
+    await openSong(k);
+    const v0 = +(await bpmIn().inputValue()); bpm1[k] = v0 + 1;
+    await bpmIn().fill(String(v0 + 1)); await bpmIn().press("Tab"); await p.waitForTimeout(150);
+  }
+  const sl1 = await L.sendLabel(p);
+  console.log(`   (after BPM + 1 on songs 1-10: ${sl1.text.trim()})`);
+  await p.locator("#bSend").click(); await L.waitWork(p, 60000); await p.waitForTimeout(500);
+  const sm = await L.msg(p);
+  L.check(/sent/i.test(sm) && !/refus/i.test(sm), "Send of the 10 edited v4 songs accepted by the 2.0 unit", sm);
+  const { f: back2 } = await Q.backup(p, "after-edit.json");
+  const Z2 = C.songsOf(Q.objOf(back2, 41));
+  const sent = {}, sentChk = [];
+  for (let k = 0; k < 10; k++) {
+    const z = Z2[k];
+    if (z[1] !== 5) { sent[k] = [`ver ${z[1]} (not written as v5)`]; continue; }
+    sent[k] = Q.diff5(E[k], C.v5(z), { bpm: bpm1[k] });
+    sentChk.push(...Q.check5(z).map((w) => `${E[k].name}: ${w}`));
+  }
+  const sok = (k) => sent[k] && !sent[k].length, swhy = (k) => (sent[k] || ["not checked"]).slice(0, 5).join(" | ");
+  L.check(sok(0), "sent after edit: DRUM OVR is v5, drum place out of the list; QW-V20-F2 drums as 1.4.x plays them (60 / -20 / muted)", swhy(0));
+  L.check(sok(1), "sent after edit: DRUM OWN = its conversion (dp's level/pan kept)", swhy(1));
+  L.check(sok(2), "sent after edit: QW-V20-F3 KIT DIFF: dkit = the drum place's kit 9", swhy(2));
+  L.check(sok(3), "sent after edit: TWO DRUMS: both v4 drum places empty, the drum place's kit", swhy(3));
+  L.check(sok(4), "sent after edit: QW-V20-F4 LINK 2 -> places 1 <-> 2 LAYER in the v5 record", swhy(4));
+  L.check(sok(5), "sent after edit: QW-V20-F4 LINK 3 -> exactly places 1 <-> 2 LAYER", swhy(5));
+  L.check(sok(6), "sent after edit: V4 07 D7 = its conversion (every place, MODE PAT arp, drums 64 values)", swhy(6));
+  L.check(sok(7), "sent after edit: NO DRUMS: QW-V20-F6 dkit 0 (factory kit 1), level 104; QW-V20-F5 P_AT 2085 (not 0)", swhy(7));
+  L.check(sok(8), "sent after edit: EMPTY SONG stays a song with no sounds; QW-V20-F5/F6 default drums (dkit 0, P_AT 2085)", swhy(8));
+  L.check(sok(9), "sent after edit: USER 700 on place 13 kept (own level / pan)", swhy(9));
+  L.check(sentChk.length === 0, "sent after edit: every v5 record passes the contract's checks (lnp_bk_bank_ok)", sentChk.slice(0, 6).join(" | "));
+  const still4 = [];
+  for (let k = 10; k < 14; k++) if (!A[k].equals(Z2[k])) still4.push(`${C.isSong(A[k]) ? C.v4(A[k]).name : k + 1}: ver ${Z2[k][1]}`);
+  C.songsOf(Q.objOf(cf, 42)).forEach((r, i) => { if (!r.equals(C.songsOf(Q.objOf(back2, 42))[i])) still4.push(`42/${i + 1}: ver ${C.songsOf(Q.objOf(back2, 42))[i][1]}`); });
+  L.check(still4.length === 0, "sent after edit: the songs not edited (11-14, bank 42) still the file's v4 records, byte for byte", still4.slice(0, 6).join(" | "));
   await L.shot(p, "qa-v20-format-restore-crafted.png");
   L.check(errs.length === 0, "crafted: no page errors", errs.join(" | "));
   await b.close(); L.done("qa-v20-format-restore");

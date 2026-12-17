@@ -26,8 +26,13 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     [...mk("record-ver6", (f) => { const s = S(); s[0][1] = 6; Q.setObj(f, 41, Buffer.concat(s)); }), "refuse", "QW-V20-F15"],
     [...mk("file-version-99", (f) => { f.version = 99; }), "badFile", "QW-V20-F15"],
     [...mk("v5-pattern-25", (f) => { const s = S(); s[1][24 + 5] = 25; Q.setObj(f, 41, Buffer.concat(s)); }), "refuse", "QW-V20-F15"],
-    [...mk("v5-layer-not-mutual", (f) => { const s = S(); s[2][24 + 6] = 2; Q.setObj(f, 41, Buffer.concat(s)); }), "refuse", "QW-V20-F8"],
-    [...mk("v5-arp-twice", (f) => { const s = S(); s[3].set([1, 15, 0, 0, 0, 0, 0, 0, 0], 136); s[3].set([1, 15, 0, 0, 0, 0, 0, 0, 0], 145); s[3][24] |= 64; Q.setObj(f, 41, Buffer.concat(s)); }), "refuse", "QW-V20-F8"],
+    [...mk("v5-layer-not-mutual", (f) => { const s = S(); s[2][24 + 6] = 2; Q.setObj(f, 41, Buffer.concat(s)); }), "refuse", "QW-V20-F15"],
+    [...mk("v5-arp-twice", (f) => { const s = S(); s[3].set([1, 15, 0, 0, 0, 0, 0, 0, 0], 136); s[3].set([1, 15, 0, 0, 0, 0, 0, 0, 0], 145); s[3][24] |= 64; Q.setObj(f, 41, Buffer.concat(s)); }), "refuse", "QW-V20-F15"],
+    // (contract v2 section 6 CHECKS the demo unit must apply like a 2.0 does: refused, nothing of bank 41 written)
+    [...mk("v5-f-bit2", (f) => { const s = S(); s[5][24] |= 4; Q.setObj(f, 41, Buffer.concat(s)); }), "unitRefuse", "QW-V20-F16"],
+    [...mk("v5-layer-self", (f) => { const s = S(); s[6][24 + 6] = 1; Q.setObj(f, 41, Buffer.concat(s)); }), "unitRefuse", "QW-V20-F16"],
+    [...mk("v5-arp-on-empty", (f) => { const s = S(); let e = 15; while (e > 0 && (s[7][24 + e * 7] & 3)) e--; s[7].set([e + 1, 15, 0, 0, 0, 0, 0, 0, 0], 136 + 6 * 9); Q.setObj(f, 41, Buffer.concat(s)); }), "unitRefuse", "QW-V20-F16"],
+    [...mk("v5-user-beyond", (f) => { const s = S(); const o = 24; s[8][o] = 1; s[8][o + 1] = 900 & 255; s[8][o + 2] = 0x80 | (900 >> 8); Q.setObj(f, 41, Buffer.concat(s)); }), "unitRefuse", "QW-V20-F16"],
     [...mk("v5-engine-beyond", (f) => { const s = S(); s[4][24 + 1] = 3; s[4][24 + 2] = 40; Q.setObj(f, 41, Buffer.concat(s)); }), "accept", "QW-V20-F16"],
     [...mk("mixed-banks-41v4-42v5", (f) => { const fx = Q.loadJson(Q.FIX27); Q.setObj(f, 41, Q.objOf(fx, 41)); }), "accept", ""],
   ];
@@ -45,16 +50,18 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       if (name === "truncated-consistent" && lang === "es") { await L.tab(p, "set"); await L.shot(p, "qa-v20-format-truncado-borra-S01-S14.png"); }
       const kept = same(r0.objs, r1.objs);
       const tag = `${T} ${name}${fid ? " " + fid : ""}`;
-      console.log(`   ${T} ${name}: ${btn ? "restored -> " : "chosen -> "}${msg.slice(0, 260)}${r1.refusal && r1.refusal !== r0.refusal ? "  (unit refused: " + r1.refusal + ")" : ""}`);
+      console.log(`   ${T} ${name}: ${btn ? "restored -> " : "chosen -> "}${msg.replace(/^(Restored|Restaurado): .*?(S01-S14|USR1)/, "$1: …$2")}${r1.refusal && r1.refusal !== r0.refusal ? "  (unit refused: " + r1.refusal + ")" : ""}`);
       if (expect === "badFile") {
-        L.check(!btn && (lang === "es" ? /No es un respaldo|dañado/ : /not a LIVEnPERF backup|damaged/).test(msg), `${tag}: refused when chosen, with a clear text`, msg);
+        L.check(!btn && (lang === "es" ? /No es un respaldo|dañado/ : /not a LIVEnPERF backup|damaged/).test(msg), `${tag}: refused when chosen, with a clear text`, msg.slice(-170));
         L.check(r1.writes === r0.writes, `${tag}: nothing written`);
       } else if (expect === "refuse") {
         L.check(kept, `${tag}: the unit's songs and setlist untouched`, kept ? "" : `writes ${r0.writes}->${r1.writes}`);
         const clear = lang === "es" ? /(versi|dañad|inválid|no es v[45]|2\.0)/i : /(version|damaged|invalid|truncat|2\.0)/i;
-        L.check(clear.test(msg) || !btn, `${tag}: the message says why (damaged / unknown version / invalid), not only "Refused by the FM-1"`, msg.slice(0, 200));
+        L.check(clear.test(msg) || !btn, `${tag}: the message says why (damaged / unknown version / invalid), not only "Refused by the FM-1"`, msg.slice(-170));
+      } else if (expect === "unitRefuse") {
+        L.check(JSON.stringify(r0.objs[41]) === JSON.stringify(r1.objs[41]), `${tag}: the unit refuses the record (contract v2 CHECKS), bank 41 untouched`, r1.refusal ? "" : "accepted by the demo unit (mock.js check5 does not apply this check)");
       } else {
-        L.check(/^(Restored|Restaurado):/.test(msg) && !/Refused|Rechaz/i.test(msg), `${tag}: accepted (contract: allowed)`, msg.slice(0, 200));
+        L.check(/^(Restored|Restaurado):/.test(msg) && !/Refused|Rechaz/i.test(msg), `${tag}: accepted (contract: allowed)`, msg.slice(-170) + (r1.refusal ? " (unit refused: " + r1.refusal + ")" : ""));
         if (name.startsWith("mixed")) {
           const { f: A } = await Q.backup(p, "a.json"), fx = Q.loadJson(Q.FIX27);
           const d = []; C.songsOf(Q.objOf(fx, 41)).forEach((r, i) => { const z = C.songsOf(Q.objOf(A, 41))[i]; if (C.isSong(r)) d.push(...(z[1] === 4 ? (z.equals(r) ? [] : ["v4 changed"]) : C.sameV4V5(r, z))); });

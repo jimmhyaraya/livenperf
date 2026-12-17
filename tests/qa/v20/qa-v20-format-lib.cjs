@@ -60,6 +60,47 @@ function check5(r, upSlots = 714) {
   return why;
 }
 
+// contract v2 section 6 HOW, on its own (NOT format.js): what a v4 record + its part 1 must become when 2.0 shows or
+// saves it. Places keep their index; v4 drum places (kind 2) empty; pref[0..6] -> pattern; MODE PAT (P_AMODE 15) arps of
+// places 1..7 -> arp slots (7 at most); the drums as 1.4.x plays them (lnp_c_unpack, I1: the drum place's preset is
+// the kit, its level / pan / mute over dp[]); no drums -> factory kit 1 (dkit 0, the editor's card shows dkit + 1),
+// level 104, pan 0, not muted, P_AT 2085; part 1's LINKed tracks (dry bits 3..5) -> the first two places LAYER, mutual.
+const AM_PAT = 15, P_AT_DEF = 2085;
+function conv4(r4, p1) {
+  const A = C.v4(r4), dr = A.drum < 16 && A.pl[A.drum] && A.pl[A.drum].kind === 2 ? A.drum : null;
+  const pl = A.pl.map((q, n) => (q.kind !== 1 || n === A.drum ? { kind: 0 } : { kind: 1, mute: q.mute, user: q.user, engine: q.user ? null : q.engine & 127, preset: q.user ? null : q.preset, level: q.level, pan: q.pan, pattern: n < 7 ? q.pattern : 0, layer: null, pat: false }));
+  const arp = [];
+  A.pl.forEach((q, n) => { if (pl[n].kind && n < 7 && q.arp && q.arp[0] === AM_PAT && arp.length < 7) { pl[n].pat = true; arp.push({ place: n, v: q.arp }); } });
+  if (p1 && p1.dry & 0x38) {
+    const ps = [];
+    for (let t = 0; t < 3; t++) { const q = p1.snd[t]; if (p1.dry & (8 << t) && q < 16 && pl[q].kind && !ps.includes(q)) ps.push(q); }
+    if (ps.length >= 2) { pl[ps[0]].layer = ps[1]; pl[ps[1]].layer = ps[0]; }
+  }
+  let drums;
+  if (dr != null) {
+    const q = A.pl[dr], dp = A.dp.slice();
+    if (q.level !== 255) dp[0] = q.level; if (q.pan !== -128) dp[39] = q.pan; dp[40] = q.mute ? 1 : 0;
+    drums = { dkit: q.preset, at: (A.dathi << 8) | (A.dp[63] & 255), level: dp[0], pan: dp[39], mute: dp[40], dp };
+  } else drums = { dkit: 0, at: P_AT_DEF, level: 104, pan: 0, mute: 0, dp: null };
+  return { name: A.name, bpm: A.bpm, swing: A.swing, root: A.root, scale: A.scale, sig: A.sig, pl, arp, drums };
+}
+// a decoded v5 record (C.v5) against conv4's expectation -> [] or the differences ("what" -> "got")
+function diff5(e, z, { bpm = e.bpm } = {}) {
+  const d = [], eq = (a, b, w) => { if (JSON.stringify(a) !== JSON.stringify(b)) d.push(`${w} want ${JSON.stringify(a)} got ${JSON.stringify(b)}`); };
+  eq(5, z.ver, "ver"); for (const k of ["name", "swing", "root", "scale", "sig"]) eq(e[k], z[k], k); eq(bpm, z.bpm, "bpm");
+  e.pl.forEach((q, n) => {
+    const g = z.pl[n], P = `place ${n + 1}`;
+    if (!q.kind) { eq(0, g.kind, `${P} kind`); return; }
+    eq(1, g.kind, `${P} kind`); if (!g.kind) return;
+    for (const k of ["mute", "user", "engine", "preset", "level", "pan", "pattern", "layer", "pat"]) eq(q[k], g[k], `${P} ${k}`);
+  });
+  eq(e.arp.map((a) => [a.place, a.v]), z.arp.map((a) => [a.place, a.v]), "arp slots");
+  const D = e.drums, at = (z.dathi << 8) | (z.dp[63] & 255);
+  eq(D.dkit, z.dkit, "drums kit"); eq(D.level, z.dp[0], "drums level"); eq(D.pan, z.dp[39], "drums pan"); eq(D.mute, z.dp[40], "drums mute"); eq(D.at, at, "drums P_AT");
+  if (D.dp) { const o = D.dp.map((x, i) => (i === 63 ? 0 : x)), g = z.dp.map((x, i) => (i === 63 ? 0 : x)); eq(o, g, "drums 64 values"); }
+  return d;
+}
+
 // open the editor (demo unit or other URL), English or Spanish
 async function open(b, url, opt = {}) {
   const r = await L.editor(b, url, { wait: 1500, ...opt });
@@ -90,4 +131,4 @@ async function restore(p, dlg, file, accept = true) {
 // the demo unit's writes counter and its song banks / setlist (raw), as the unit holds them
 const demoRaw = (p) => p.evaluate(() => { const d = globalThis.__lnpDemo; if (!d) return null; const o = {}; for (const id of [40, 41, 42]) { const x = d.objs.get(id); o[id] = x ? Array.from(x) : null; } return { writes: d.writes, objs: o, refusal: d.lastRefusal || null }; });
 
-module.exports = { L, C, fs, path, crc32, FIX27, REF, sec, objOf, setObj, clone, loadJson, writeTmp, SET, part1, check5, open, backup, chooseRestore, restore, demoRaw };
+module.exports = { conv4, diff5, P_AT_DEF, L, C, fs, path, crc32, FIX27, REF, sec, objOf, setObj, clone, loadJson, writeTmp, SET, part1, check5, open, backup, chooseRestore, restore, demoRaw };

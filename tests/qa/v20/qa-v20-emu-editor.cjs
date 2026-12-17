@@ -67,7 +67,7 @@ const note = (s) => console.log("#    " + s);
   const dev = await V.pageText(p, "main");
   const hasPlayerHdr = dev.some((s) => /PLAYER CH/.test(s));
   check(hasPlayerHdr, "Device page: a PLAYER CH section (unit: GLO 6/11 PLAYER CH)", dev.filter((s) => /PLAYER|TRACK/.test(s)).join(" | "));
-  check(!dev.some((s) => /\bT[123]\b|TRACK CH/.test(s)), "Device page: no T1/T2/T3 / TRACK CH texts", dev.filter((s) => /\bT[123]\b|TRACK/.test(s)).join(" | "));
+  check(!dev.some((s) => /\bT[123]\b|TRACK CH/.test(s)), "QW-V20-V17 Device page: no T1/T2/T3 / TRACK CH texts", dev.filter((s) => /\bT[123]\b|TRACK/.test(s)).join(" | "));
   const tch = await p.evaluate(() => { const out = {}; document.querySelectorAll("main select").forEach((x) => { const box = x.closest("label") || x.parentElement; const t = (box.textContent || "").replace(x.textContent, "").trim(); if (/^(PLAYER [123]|DRUMS)$/.test(t)) out[t] = x.selectedOptions[0].textContent.trim(); }); return out; });
   note("Device page PLAYER fields: " + JSON.stringify(tch));
   const warn = dev.filter((s) => /⚠/.test(s)).join(" | ");
@@ -77,8 +77,8 @@ const note = (s) => console.log("#    " + s);
   await emu.keyboard.press("Digit6"); await emu.waitForTimeout(400);
   for (let i = 0; i < 5; i++) { await emu.mouse.move(0, 0); const h = emu.locator('.hit.knob[aria-label="PRESETS"]'); const bb = await h.boundingBox(); await emu.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await emu.mouse.wheel(0, -100); await emu.waitForTimeout(300); }
   await lcd("v20e-ed-unit-player-ch.png");
-  check(tch["PLAYER 1"] === "1" && tch["PLAYER 2"] === "2" && tch["PLAYER 3"] === "3" && tch["DRUMS"] === "10", "Device page: PLAYER 1-3 / DRUMS channels 1 2 3 10 = the unit's GLO > PLAYER CH (P1 1, P2 2, P3 3, DR 10)", tch);
-  check(/PLAYER 1/.test(warn), "Device page warns that PLAYER 1 is on PLAY's channel, as the unit (\"P1 = PLAY CH: NO OWN INPUT\")", warn);
+  check(tch["PLAYER 1"] === "1" && tch["PLAYER 2"] === "2" && tch["PLAYER 3"] === "3" && tch["DRUMS"] === "10", "QW-V20-V17 Device page: PLAYER 1-3 / DRUMS channels 1 2 3 10 = the unit's GLO > PLAYER CH (P1 1, P2 2, P3 3, DR 10)", tch);
+  check(/PLAYER 1/.test(warn), "QW-V20-V17 Device page warns that PLAYER 1 is on PLAY's channel, as the unit (\"P1 = PLAY CH: NO OWN INPUT\")", warn);
   // ---- pedals: names and the remote's PAGES
   await V.tab(p, "pedals"); await p.waitForTimeout(1500);
   const ped = await V.pageText(p, "main");

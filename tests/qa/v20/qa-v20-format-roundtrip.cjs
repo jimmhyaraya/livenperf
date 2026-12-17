@@ -75,9 +75,9 @@ const recs = (f) => banks(f).flatMap((x) => C.songsOf(x));
   L.check(sl2.disabled, "opening songs and tabs without editing marks nothing changed", sl2.text);
   const scr = { lv: await cell(1, 3).locator("input").inputValue(), pan: await cell(1, 4).locator("input").inputValue(), mute: await cell(1, 5).locator("input").isChecked(), pat: await cell(1, 6).locator("select").inputValue(), mp: await cell(2, 8).locator("input").isChecked() };
   L.check(scr.lv === "77" && scr.pan === "-20" && scr.mute && scr.pat === "5" && scr.mp, "after Read the screen shows the record's values", JSON.stringify(scr));
-  // ---- a mixed v4 / v5 bank (contract v2: a bank may mix). The demo unit converts every v4 record it gets (mock.js BK_PUT,
-  // unlike contract v2), so what the EDITOR sends is checked with its own code in the page (format.js convertSongs, the
-  // conversion BK.restore runs; decodeBank + encodeBank, what Send writes)
+  // ---- a mixed v4 / v5 bank (contract v2: a bank may mix). What the EDITOR would send is checked with its own code in
+  // the page (format.js convertSongs, what BK.restore runs; decodeBank + encodeBank, what Send writes), then on the demo
+  // unit (b95e001: mock.js BK_PUT no longer converts, as contract v2)
   const fix = Q.loadJson(Q.FIX27), v4s = C.songsOf(Q.objOf(fix, 41));
   const mk = (first5) => { const S = C.songsOf(Buffer.from(Q.objOf(B2, 41))); for (let i = 0; i < 14; i++) if (first5 ? i >= 5 : i < 5) v4s[i].copy(S[i]); return Buffer.concat(S); };
   const m5 = mk(true), m4 = mk(false);
@@ -96,8 +96,9 @@ const recs = (f) => banks(f).flatMap((x) => C.songsOf(x));
   L.check(/^Restored:/.test(r.msg), "a mixed bank (v4 first, then v5) restores on 2.0", r.msg);
   const { f: B4 } = await Q.backup(p, "b4.json");
   const Z4 = C.songsOf(Q.objOf(B4, 41)), M4 = C.songsOf(m4);
-  const lost = Z4.map((x, i) => (M4[i][1] === 5 ? (x.equals(M4[i]) ? null : C.v5(M4[i]).name) : C.sameV4V5(M4[i], x).length ? C.v4(M4[i]).name : null)).filter(Boolean);
-  L.check(lost.length === 0, "mixed bank (v4 first): every song kept on the unit", lost.join(", "));
+  // (contract v2 / b95e001: BK_PUT keeps every record as sent: the v4 ones stay v4, byte for byte; the v5 ones too)
+  const lost = Z4.map((x, i) => (x.equals(M4[i]) ? null : `${C.isSong(M4[i]) ? (M4[i][1] === 5 ? C.v5(M4[i]).name : C.v4(M4[i]).name) : "slot " + (i + 1)} (ver ${M4[i][1]} -> ${x[1]})`)).filter(Boolean);
+  L.check(lost.length === 0, "QW-V20-F1/F9 mixed bank (v4 first): every record kept on the unit byte for byte (v4 stays v4, v5 stays v5)", lost.join(", "));
   // ---- MODE PAT on more than 7 places: the 8th refused with a message (contract: 7 slots); song 1 (V4 01) has 15 sounds
   await L.tab(p, "set");
   await p.locator("#lists section:nth-child(2) ul.list li").nth(0).click(); await p.waitForTimeout(400); await p.evaluate(() => { const m = document.getElementById("msg"); m.hidden = true; m.textContent = ""; });
