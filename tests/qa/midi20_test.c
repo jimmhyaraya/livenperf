@@ -1035,6 +1035,160 @@ static void sec_K(void)
     all_notes_off();
 }
 
+/* ------------------------------------------------------------------ P: M-VAVE Chocolate Plus (Jim's foot controller)
+ * Public data (not measured on the unit): 4 switches A-D, combos A+B and C+D; USB-C, BLE, USB-A host, a TRS jack (expression
+ * or TRS MIDI out). Modes (CubeSuite): PC A (factory, reported): PC 0..3 per group of 4 on channel 1, press only; A+B / C+D
+ * CC 2 / CC 3 value 5 (group down / up). PC B: CC 0..3 value 0, press only. MANUFACTURER CONTROL: CC 20..23 127 on press,
+ * 0 on release; combos CC 24 / 25. CUSTOM: a channel and a CC per switch, 127 / 0 */
+static void choc_cc(int trs, uint32_t ch, uint32_t c, uint32_t v)
+{
+    if (trs)
+        msg_trs(0xB0u | (ch - 1u), c, v), frames(2);
+    else
+        cc(ch, c, v);
+}
+static void choc_press(int trs, uint32_t ch, uint32_t c) { choc_cc(trs, ch, c, 127); wait_ms(120); choc_cc(trs, ch, c, 0); wait_ms(250); }
+static void choc_state(char *b, size_t n)
+{
+    snprintf(b, n, "cancion %u lugar %u BPM %d FILTER %d latch %u drums %u msg '%s'", lnp_cur, lnp_place, song.g[G_BPM],
+             song.g[G_FILT], lnp_latch != 0, lnp_drums_muted(), msg_now());
+}
+static void choc_reset(void)
+{
+    stop_play();
+    if (lnp_latch)
+        lnp_latch_off();
+    if (lnp_drums_muted())
+        lnp_drums_mute(0);
+    song.g[G_FILT] = 0;
+    lnp_cue = LNP_NONE;
+    lnp_load_now(0);
+    frames(10);
+    lnp_play_place(0);
+    frames(4);
+}
+static void sec_P(int show, int trs)
+{
+    char b[160];
+    uint32_t k, f0;
+    snprintf(sec, sizeof sec, "P%s%s", show ? "S" : "R", trs ? "T" : "U");
+    to_stage();
+    choc_reset();
+    if (show)
+        enter_show();
+    f0 = flash_w();
+    /* 1. factory: PC A */
+    for (k = 0; k < 4u; k++) {
+        if (trs) msg_trs(0xC0u, k, 0); else msg(0xC0u, k, 0);
+        wait_ms(300);
+        choc_state(b, sizeof b);
+        info("fabrica PC A, pedal %c (PC %u), PC OFF de fabrica: %s", 'A' + (int)k, k, b);
+    }
+    EXPECT("pc-off", lnp_cur == 0u, "modo de fabrica (PC) con PC OFF: no cambia nada");
+    choc_cc(trs, 1, 3, 5);                               /* C+D: next group */
+    wait_ms(300);
+    choc_state(b, sizeof b);
+    info("fabrica, C+D (CC 3 valor 5): %s", b);
+    EXPECT("cd-filtro", song.g[G_FILT] == 0, "C+D del modo de fabrica no toca el sonido (FILTER %d)", song.g[G_FILT]);
+    choc_cc(trs, 1, 2, 5);
+    wait_ms(300);
+    choc_reset();
+    lnp_mpc_off = 0;                                     /* GLO 5: PC ON */
+    for (k = 0; k < 3u; k++) {
+        if (trs) msg_trs(0xC0u, k, 0); else msg(0xC0u, k, 0);
+        wait_ms(300);
+        info("fabrica PC A con PC ON, pedal %c: cancion %u cue %u '%s'", 'A' + (int)k, lnp_cur, lnp_cue, msg_now());
+        EXPECT("pc-on", lnp_cur == lnp_set.slot[k] || lnp_cue == lnp_set.slot[k], "PC ON: pedal %c va a la cancion %u del set",
+               'A' + (int)k, k + 1u);
+        lnp_cue = LNP_NONE;
+    }
+    if (trs) msg_trs(0xC0u, 3, 0); else msg(0xC0u, 3, 0);
+    wait_ms(300);
+    info("pedal D (PC 3) con un set de 3 canciones: '%s'", msg_now());
+    lnp_mpc_off = 1;
+    choc_reset();
+    /* 2. PC B: CC 0..3 value 0 */
+    for (k = 0; k < 4u; k++) {
+        choc_cc(trs, 1, k, 0);
+        wait_ms(200);
+    }
+    choc_state(b, sizeof b);
+    info("modo PC B (CC 0-3 valor 0): %s", b);
+    EXPECT("pcb", song.g[G_FILT] == 0, "modo PC B no cambia el sonido (FILTER %d)", song.g[G_FILT]);
+    choc_reset();
+    /* 3. MANUFACTURER CONTROL: CC 20..23, combos 24 / 25, channel 1 */
+    {
+        static const char *const SW[6] = {"A (CC 20)", "B (CC 21)", "C (CC 22)", "D (CC 23)", "A+B (CC 24)", "C+D (CC 25)"};
+        for (k = 0; k < 6u; k++) {
+            choc_reset();
+            if (show)
+                show_flash0 = flash_w();
+            choc_press(trs, 1, 20u + k);
+            choc_state(b, sizeof b);
+            info("MANUFACTURER %s: %s", SW[k], b);
+        }
+        choc_reset();
+        choc_press(trs, 1, 21);
+        EXPECT("mfr-b", lnp_cur == 1u, "MANUFACTURER: B = SONG+ (cancion %u)", lnp_cur);
+        choc_press(trs, 1, 20);
+        EXPECT("mfr-a", lnp_cur == 0u, "MANUFACTURER: A = SONG- (cancion %u)", lnp_cur);
+        /* a combo that also sends its first switch (not known: the worst case) */
+        choc_reset();
+        choc_cc(trs, 1, 20, 127);
+        choc_cc(trs, 1, 24, 127);
+        wait_ms(100);
+        choc_cc(trs, 1, 24, 0);
+        choc_cc(trs, 1, 20, 0);
+        wait_ms(300);
+        choc_state(b, sizeof b);
+        info("A+B si el pedal manda A antes del combo (peor caso, no verificado): %s", b);
+    }
+    choc_reset();
+    /* 4. recommended: CUSTOM on channel 15, CC 20..23 momentary; GLO 4 PEDAL = 15; C = SND-, D = SND+ by LEARN-like map */
+    lnp_pedset = 16;                                     /* (2..17: channel 1..16) */
+    lnp_ped[LNP_PA_SCND] = LNP_PED_OFF, lnp_ped[LNP_PA_SCNU] = LNP_PED_OFF;
+    lnp_ped[LNP_PA_SNDD] = 22, lnp_ped[LNP_PA_SNDU] = 23;
+    lnp_ped[LNP_PA_TAP] = 24, lnp_ped[LNP_PA_LATCH] = 25;
+    lnp_ped[LNP_PA_SCN] = LNP_PED_OFF;
+    lnp_ped[LNP_PA_DROP] = LNP_PED_OFF;                  /* (CC 25 was LATCH's; keep the rest as factory) */
+    lnp_ped_sync();
+    lnp_rmt_sync();
+    frames(4);
+    choc_press(trs, 15, 21);
+    EXPECT("rec-b", lnp_cur == 1u, "recomendado (canal 15): B = SONG+ (cancion %u)", lnp_cur);
+    choc_press(trs, 15, 20);
+    choc_press(trs, 15, 23);
+    EXPECT("rec-d", lnp_place != 0u, "recomendado: D = SND+ (lugar %u)", lnp_place);
+    choc_press(trs, 15, 22);
+    EXPECT("rec-c", lnp_place == 0u, "recomendado: C = SND- (lugar %u)", lnp_place);
+    choc_press(trs, 15, 25);
+    EXPECT("rec-cd", lnp_latch != 0u, "recomendado: C+D = LATCH");
+    choc_press(trs, 15, 25);
+    /* a keyboard on channel 1 with knobs on CC 20..28: the pedal no longer listens there */
+    {
+        uint32_t c0 = lnp_cur, v;
+        for (v = 0; v <= 127u; v += 4u)
+            msg(0xB0u, 21, v), wait_ms(30);
+        wait_ms(300);
+        EXPECT("rec-perilla", lnp_cur == c0, "recomendado: una perilla del teclado en CC 21 canal 1 ya no cambia de cancion (%u)", lnp_cur);
+    }
+    for (k = 0; k < 4u; k++)
+        choc_press(trs, 15, 20u + (k & 1u));
+    if (show)
+        EXPECT("flash", flash_w() == f0, "SHOW: el Chocolate no escribe flash (%u)", flash_w() - f0);
+    /* back to the factory pedal map */
+    lnp_pedset = 1;
+    for (k = 0; k < LNP_PA; k++)
+        lnp_ped[k] = (uint8_t)(20u + k);
+    lnp_ped[LNP_PA_DROP] = 85, lnp_ped[LNP_PA_STOP] = 86, lnp_ped[LNP_PA_MALL] = LNP_PED_OFF;
+    lnp_ped_sync();
+    lnp_rmt_sync();
+    if (show)
+        exit_show();
+    choc_reset();
+    all_notes_off();
+}
+
 /* ------------------------------------------------------------------ Z: fuzz */
 static uint32_t rs;
 static uint32_t rnd(void) { rs = rs * 1103515245u + 12345u; return rs >> 8; }
@@ -1146,6 +1300,11 @@ int main(int argc, char **argv)
             fuzz(0, s, n);
             fuzz(1, s, n);
         }
+    } else if (argc >= 2 && !strcmp(argv[1], "choc")) {
+        sec_P(0, 0);
+        sec_P(1, 0);
+        sec_P(0, 1);
+        sec_P(1, 1);
     } else {
         sec_A();
         sec_B();
@@ -1160,6 +1319,10 @@ int main(int argc, char **argv)
         sec_I();
         sec_J();
         sec_K();
+        sec_P(0, 0);
+        sec_P(1, 0);
+        sec_P(0, 1);
+        sec_P(1, 1);
     }
     printf("RESUMEN %s: %d OK, %d HALLAZGOS\n", BRD, nok, nfind);
     return 0;
