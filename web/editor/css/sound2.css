@@ -132,3 +132,6 @@ button.star { font-size: 16px; }
   .sed .sedstrip > fieldset:nth-child(2) .ctls, .sed .sedstrip > fieldset:nth-child(4) .ctls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sed .sedstrip .vc, .sed .sedstrip fieldset.pg .ctls > label.f { padding: 4px 8px; }
 }
+
+/* graphs.js canvases (the engine's own pictures) */
+canvas.grc { display: block; width: 100%; height: 132px; background: #0a0806; border-radius: 6px; }

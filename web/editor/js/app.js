@@ -10,6 +10,7 @@ import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, def
 import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js";
 import * as PT from "./transport.js";
 import { playPanel } from "./play.js";
+import * as GR from "./graphs.js";
 import * as PG from "./patgrid.js";
 import * as BK from "./backup.js";
 import { USER_KINDS } from "./soundfile.js";
@@ -1602,7 +1603,16 @@ function soundEditor(s) {
     return null;
   };
   sed.redraw = [];
-  const vizFor = (ids) => {
+  // (P2) the pictures drawn from the engine's own parameters (graphs.js): OSC, FILTER, ENV, LFO; the old pictures stay where it has none
+  const grFor = (kind) => {
+    const en = st.info.engines[d.engine], cv = h("canvas", { class: "grc vz2", "data-kind": kind });
+    const draw = () => { GR.draw(cv, en, d.p, kind); };
+    cv.draw = draw;
+    return { el: cv, draw, ok: d.kind === 1 && GR.panels(en).includes(kind) };
+  };
+  const vizFor = (ids, scc) => {
+    const gk = { "sc-osc": "osc", "sc-flt": "filter", "sc-env": "env", "sc-lfo": "lfo" }[scc];
+    if (gk) { const g = grFor(gk); if (g.ok) { g.draw(); sed.redraw.push(g.draw); setTimeout(g.draw, 0); return [g.el]; } }
     const eng = ids.filter((i) => i >= st.info.pe0 && i < st.info.pe0 + 8).length ? Array.from({ length: 8 }, (_, i) => st.info.pe0 + i) : null;
     const has = (lb) => ids.some((i) => sed.desc[i] && (sed.desc[i].label || "").trim().toUpperCase() === lb);
     const out = [];
@@ -1679,7 +1689,7 @@ function soundEditor(s) {
     if (d.kind === 1 && ids[0] === 17) return [[scc, arpPanel(title, ids, ctl, d, s)]];
     const c = ids.filter((id) => !(d.kind === 1 && id === P_TRANS)).flatMap((id) => ctl(id) || []);   // (TRANS: at the top, transCtl)
     if (!c.length) return [];
-    const vz = d.kind === 1 ? vizFor(ids) : [];
+    const vz = d.kind === 1 ? vizFor(ids, scc) : [];
     const np = Math.ceil(c.length / 4), pages = Array.from({ length: np }, (_, i) => c.slice(i * 4, i * 4 + 4));   // (2.0) a row of 4 = a page of the unit
     const cells = pages.flatMap((pg, i) => [h("div", { class: "pagecap" }, T("pageCap", { t: title, i: String(i + 1), n: String(np), k: String(pg.length) })), ...pg]);
     return [[scc, h("fieldset", { class: "pg" + (vz.length ? " vzp" : "") + (scc ? " " + scc : "") }, h("legend", {}, title),
