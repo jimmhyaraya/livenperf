@@ -25,8 +25,9 @@ static uint8_t nor[0x100000] __attribute__((aligned(4096)));
 static uint16_t screen[240*240];
 static void lcd_sync(void) {}
 #include "../firmware/src/lnp_dhash.h"        /* (LIVEnPERF: the screen's hash, as the FM-1's TEST build and the emulator) */
+static uint32_t host_blit_px;                          /* (2.0: pixels sent to the LCD, tests/lnp_stage_strip_test.c) */
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
-{ uint32_t i,j; lnp_dh_prim(1u,x,y,w,h,p,0); assert(x+w<=240 && y+h<=240); for(j=0;j<h;j++) for(i=0;i<w;i++) screen[(y+j)*240+x+i]=p[j*w+i]; }
+{ uint32_t i,j; host_blit_px += w * h; lnp_dh_prim(1u,x,y,w,h,p,0); assert(x+w<=240 && y+h<=240); for(j=0;j<h;j++) for(i=0;i<w;i++) screen[(y+j)*240+x+i]=p[j*w+i]; }
 #include "../firmware/src/gfx.c"
 static void lcd_fill(uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint16_t c)
 { uint32_t i,j; lnp_dh_prim(2u,x,y,w,h,0,c); assert(x+w<=240&&y+h<=240); for(j=0;j<h;j++)for(i=0;i<w;i++)screen[(y+j)*240+x+i]=swap16(c); }

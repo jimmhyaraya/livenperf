@@ -374,6 +374,12 @@ run "LIVEnPERF 2.0-A: the page's model for a port (lnp_view: columns, title k/n,
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_alg_test" tests/lnp_alg_test.c -lm
 run "LIVEnPERF 2.0: FM6's algorithm drawn (32 layouts, carriers below, modulators above, its box; the EDIT 1 cell)" "$OUT/lnp_alg_test"
+# LIVEnPERF 2.0 (DevOps, Elite: SysEx lost at rest on STAGE): the battery, the hint, a tip moving send only their strips
+for v in "" "-DBOARD_SMK37=1" "-DBOARD_SMK37=1 -DLNP_TEST=1"; do
+    $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w $v \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_stage_strip_test" tests/lnp_stage_strip_test.c -lm
+    run "LIVEnPERF 2.0: STAGE at rest, strips only, never the whole screen ($v)" "$OUT/lnp_stage_strip_test"
+done
 # LIVEnPERF 2.0 (QA navigation NV-03, NV-09..NV-14): a question armed is a no to any other button, key or knob, its text
 # gone with it; PAT BANK's DELETE one of them; the level wheel from the drums where HOME goes. ASan + UBSan
 for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do

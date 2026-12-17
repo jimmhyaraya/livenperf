@@ -10,6 +10,8 @@
  * GLO: the previous / next song of the set (cued while the music plays). Drawn only when something on it changed. */
 static uint32_t lnp_stage_sig;
 static uint8_t lnp_stage_bt = 0xFFu;                  /* (1.2.1) the beat the dots show */
+static uint8_t lnp_stage_sb, lnp_stage_sh;               /* (2.0) the battery's bars, the hint's turn shown */
+static int16_t lnp_stage_mo;                             /* (2.0) the tip's offset shown */
 static uint8_t lnp_show_list;                           /* Show: HOME tapped, the setlist shown */
 static uint8_t lnp_pick;                                /* (2.0: 1.x's Show STAGE layer gone; stays 0, read by the ports) */
 static uint32_t lnp_home_held(void);
@@ -563,6 +565,16 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         cv_rect(0, LNP_SY_KNOB - 3, (int32_t)(ring * 240u / 1000u), 3, lnp_show ? C_AMB : RGB(255, 60, 60));
     }
 }
+/* (2.0) rows y .. y + n of the stage alone: its half drawn into a strip (the rest clipped), one small transfer */
+UI_SMALL static void lnp_stage_strip(uint32_t h, int32_t at, const char *tip, char *tb, int32_t mo, uint32_t ring,
+                                     int32_t y, int32_t n)
+{
+    cv_begin(240, (uint32_t)n, C_BLACK);
+    cv_oy = -y;
+    lnp_stage_half(h, at, tip, tb, mo, ring);
+    cv_oy = 0;
+    cv_blit(0, (uint32_t)y);
+}
 UI_SMALL static void lnp_stage_draw(void)
 {
     const char *tip = lnp_tip();                         /* (1.0) */
@@ -588,16 +600,27 @@ UI_SMALL static void lnp_stage_draw(void)
                    (uint32_t)lnp_drop * 0x1B873u ^ (uint32_t)(ci_on | lnp_w1 << 1) * 0x3C6EFu ^ (uint32_t)lnp_pfx * 0x6F4F2u ^
                    (uint32_t)(lnp_latch != 0) * 0x2D51u ^
                    (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE ? (ui.frame / 8u) & 1u : 0u) * 0x5BD1u ^
-                   (fm1_ms / 4000u % 6u) * 0x2B5Fu ^ (uint32_t)batt_shown() * 0x7F4Au ^ LNP_BT_SIG * 0x45D9u ^   /* (the rehearsal's hint, in */
-                   (uint32_t)lnp_dirty() * 0x1F3Du ^   /* turns; the header's battery and mark) */
-                   (uint32_t)lnp_tip_on * 0x3A7u ^ (uint32_t)lnp_tip_i * 0x9Du ^ (uint32_t)mo * 0x1F1Fu ^   /* (1.0: the tips) */
+                   LNP_BT_SIG * 0x45D9u ^ (uint32_t)lnp_dirty() * 0x1F3Du ^   /* (the header's mark) */
+                   (uint32_t)lnp_tip_on * 0x3A7u ^ (uint32_t)lnp_tip_i * 0x9Du ^ (mo > 0) * 0x1F1Fu ^   /* (1.0: the tips) */
                    (uint32_t)lnp_place * 0x2F1D3u ^ (uint32_t)lnp_drums_muted() * 0x6A09Eu ^ lnp_nsounds() * 0x3C6Fu ^
                    (uint32_t)(lnp_trk_rings(0) | lnp_trk_rings(1) << 1 | lnp_trk_rings(2) << 2) * 0x1A2B3u ^
                    (uint32_t)song.g[G_BPM] * 0x9F3Bu;    /* (2.0: the sounds, the drums, the tempo in the right column) */
     uint32_t bt = lnp_beat_now(&x);                      /* (1.2: the beat) */
     int32_t at = lnp_at(lnp_cur, lnp_spos);
+    uint32_t sb = (uint32_t)batt_shown(), sh = fm1_ms / 4000u % 6u;   /* (the battery, the hint's turn, the tip moving:) */
+    if (lnp_show && lnp_show_list && sb != lnp_stage_sb)
+        sig ^= 0x7F4Au;                                  /* (Show's list: drawn whole, its header's battery with it) */
     if (!ui.force && sig == lnp_stage_sig) {             /* (1.2.1, Jim: the dots after PLAY's light, by a whole screen's
                                                          * transfer) only the beat moved: its strip alone, at once */
+        /* (2.0, DevOps on the Elite: a whole screen every 0.6 s for the battery's bars, 2 x 57,600 B, held the main loop
+         * past two SysEx frames) only their strips: the header's 20 rows, the hint's, the tip's band */
+        if (sb != lnp_stage_sb && !(lnp_show && lnp_show_list))
+            lnp_stage_strip(0, at, tip, tb, mo, ring, 0, 20);
+        if (sh != lnp_stage_sh && !lnp_ask && !ui.msg_t && !(lnp_show && lnp_show_list))
+            lnp_stage_strip(1, at, tip, tb, mo, ring, LNP_SY_FOOT, 20);
+        if (mo != lnp_stage_mo && tip && !lnp_ask && !ui.msg_t && !(lnp_show && lnp_show_list))
+            lnp_stage_strip(1, at, tip, tb, mo, ring, LNP_SY_DOTS - 2, 18);
+        lnp_stage_sb = (uint8_t)sb, lnp_stage_sh = (uint8_t)sh, lnp_stage_mo = (int16_t)mo;
         if (bt != lnp_stage_bt && !tip && !lnp_ask && !ui.msg_t && !(lnp_show && lnp_show_list)) {   /* (Auditor M1: not over the
                                                           * Show list's rows) */
             cv_begin(240, 16, C_BLACK);
@@ -609,6 +632,7 @@ UI_SMALL static void lnp_stage_draw(void)
     }
     lnp_stage_sig = sig;
     lnp_stage_bt = (uint8_t)bt;
+    lnp_stage_sb = (uint8_t)sb, lnp_stage_sh = (uint8_t)sh, lnp_stage_mo = (int16_t)mo;
     if (lnp_show && lnp_show_list) {
         lnp_show_list_draw();
         return;
