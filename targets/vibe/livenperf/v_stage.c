@@ -257,7 +257,7 @@ static int vs_touch(const vibe_event *e)           /* 1: taken by the native sta
             vq_put(VQ_TAP, B_HOME, 80, 0);
             return 1;
         }
-        if (!vp_on() && !vd_on() && !vo_on() && !(vl_on() && cur_page()->graph == GR_LSONG) && !(vg_index && vg_on()) && x >= VS_CX[3] && y >= 220 && y < 280) {   /* (the value that says what SAVE does: SAVE) */
+        if (!vp_on() && !vd_on() && !vo_on() && !(vl_on() && (cur_page()->graph == GR_LSONG || cur_page()->graph == GR_TRK)) && !(vg_index && vg_on()) && x >= VS_CX[3] && y >= 220 && y < 280) {   /* (the value that says what SAVE does: SAVE) */
             vs_act(VA_SAVE);
             return 1;
         }

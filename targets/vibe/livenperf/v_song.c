@@ -5,18 +5,23 @@
  * lnp_in_set, lnp_at); nothing of it changed. */
 
 static void vg_rows(void), vg_knobs(void);
+/* (QA SCR-4) the song's MIX page (SLOOP's TRACKS, the level's 5th): drawn as the core has it (lnp_on_tracks_draw) */
+static int vl_mix(void) { return !LNP_SEQ_UI && lnp_cur != LNP_NONE && cur_page()->graph == GR_TRK && vg_col[0].ok; }
+static const char *vl_title(uint32_t o) { return PAGES[o].graph == GR_TRK ? "MIX" : PAGES[o].title; }   /* (the core's name) */
+static uint32_t vl_lv(const page_t *p) { return p->graph == GR_TRK && p->fam == FAM_TRK ? 2u : lnp_level(p); }
 static int vl_on(void)
 {
     const page_t *pg = cur_page();
     return !lnp_stage && !(lnp_gd && !lnp_show) && !ui.home && !ui.menu && pg->fam == FAM_SAVE &&
            (pg->graph == GR_LSET || pg->graph == GR_LLIB || pg->graph == GR_LSONG ||
-            ((pg->graph == GR_LSCN2 || pg->graph == GR_LSCNL) && vg_col[0].ok));   /* (PART DRUMS, PART LINK: rows) */
+            ((pg->graph == GR_LSCN2 || pg->graph == GR_LSCNL) && vg_col[0].ok)) ||
+           (!lnp_stage && !(lnp_gd && !lnp_show) && !ui.home && !ui.menu && vl_mix());   /* (QA SCR-4) MIX */
 }
 static const vs_key VL_K[6] = {{"GLO", 0, VA_GLO}, {0, 0, VA_NONE}, {0, 0, VA_NONE},
                                {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static const vs_key VL_SONG_K[6] = {{"GLO", 0, VA_GLO}, {"TAP", 0, VA_TAP}, {0, 0, VA_NONE},
                                     {0, 0, VA_NONE}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
-static const vs_key *vl_keys(void) { return cur_page()->graph == GR_LSONG ? VL_SONG_K : VL_K; }
+static const vs_key *vl_keys(void) { return cur_page()->graph == GR_LSONG || cur_page()->graph == GR_TRK ? VL_SONG_K : VL_K; }
 
 #define VL_MAXT 6u
 static uint8_t vl_tab[VL_MAXT];
@@ -24,12 +29,12 @@ static uint32_t vl_nt, vl_ct;
 static void vl_tabs(void)                          /* the level's pages, as SELECT walks them (lnp_page_walk) */
 {
     const page_t *pg = cur_page();
-    uint32_t i, lv = lnp_level(pg);
+    uint32_t i, lv = vl_lv(pg);
     vl_nt = vl_ct = 0;
     for (i = 0; i < NPAGES && vl_nt < VL_MAXT; i++) {
-        uint32_t o = lnp_pg_ord(i);
-        if (PAGES[o].fam != FAM_SAVE || PAGES[o].scope == SC_SONG || PAGES[o].scope == SC_DRUM ||
-            !page_shown(&PAGES[o]) || lnp_level(&PAGES[o]) != lv)
+        uint32_t o = lnp_pg_ord(i), mx = PAGES[o].fam == FAM_TRK && PAGES[o].graph == GR_TRK && !LNP_SEQ_UI;
+        if ((PAGES[o].fam != FAM_SAVE && !mx) || (PAGES[o].scope == SC_SONG && !mx) || PAGES[o].scope == SC_DRUM ||
+            (o != ui.page && !page_shown(&PAGES[o])) || vl_lv(&PAGES[o]) != lv)
             continue;
         if (o == ui.page)
             vl_ct = vl_nt;
@@ -42,13 +47,13 @@ static void vl_head(void)
     const page_t *pg = cur_page();
     uint32_t i, x = 10;
     int at = lnp_at(lnp_cur, lnp_spos), w;
-    vs_pick(6, 4, lnp_level(pg), 2);
+    vs_pick(6, 4, vl_lv(pg), 2);
     if (song.playing)
         vg_tri(40, 10, 40, 26, 54, 18, VS_GR);
     else
         vg_rect(40, 11, 14, 14, VS_HI);
     w = vg_text(lnp_show ? "SHOW" : "REH", 64, 10, VG_BOLD, lnp_show ? VS_RE : VS_AM, VG_LEFT);
-    if (pg->graph == GR_LSONG || pg->graph == GR_LSCN2 || pg->graph == GR_LSCNL) {
+    if (pg->graph == GR_LSONG || pg->graph == GR_LSCN2 || pg->graph == GR_LSCNL || pg->graph == GR_TRK) {
         str_cpy(b, "SONG ", sizeof b);
         if (at >= 0) {
             fmt_int(b + 5, at + 1);
@@ -70,7 +75,7 @@ static void vl_head(void)
     vg_rect(0, 37, 480, 1, VS_SEP);
     vl_tabs();
     for (i = 0; i < vl_nt; i++) {                  /* the tabs: the pages' own names */
-        const char *t = PAGES[vl_tab[i]].title;
+        const char *t = vl_title(vl_tab[i]);
         int tw = vg_text_width(t, VG_BOLD) + 24;
         if (i == vl_ct)
             vg_rect((int)x, 42, tw, 25, VS_AM);
@@ -86,7 +91,7 @@ static int vl_tab_at(int x)                        /* the tab under x, -1 none (
     uint32_t i;
     int x0 = 10;
     for (i = 0; i < vl_nt; i++) {
-        int tw = vg_text_width(PAGES[vl_tab[i]].title, VG_BOLD) + 24;
+        int tw = vg_text_width(vl_title(vl_tab[i]), VG_BOLD) + 24;
         if (x >= x0 && x < x0 + tw)
             return (int)i;
         x0 += tw + 6;
@@ -329,6 +334,54 @@ static void vl_song_draw(void)
     vn_knob4(VS_CX[3], "SCALE", N_SCALE[trk[0].p[P_SCALE] % NELEM(N_SCALE)], VS_TCOL[3], 1, 1);
 }
 
+/* ---- MIX: the song's sounds and its drums, a row each (lnp_mix_*: KNOB 1 the row, 2 LEVEL, 3 SWING, 4 PAN) ---- */
+#define VL_MX_ROWS 6u
+static void vl_mix_rows(uint32_t *n, uint32_t *cur, uint32_t *first)
+{
+    uint32_t tot;
+    *n = lnp_nsounds();
+    tot = *n + 1u;
+    *cur = lnp_mix_on_dr() ? *n : lnp_list_pos(lnp_place);
+    *first = tot > VL_MX_ROWS ? (uint32_t)clamp((int32_t)*cur - 2, 0, (int32_t)(tot - VL_MX_ROWS)) : 0u;
+}
+static void vl_mix_draw(void)
+{
+    uint32_t n, cur, first, r;
+    char nm[16], eng[10], b[8];
+    int32_t pn;
+    vl_mix_rows(&n, &cur, &first);
+    for (r = first; r <= n && r < first + VL_MX_ROWS; r++) {
+        int y = 72 + (int)(r - first) * 24, dr = r == n, on = r == cur;
+        uint32_t p = dr ? LNP_PL_DRUM : lnp_place_of(r), lv = lnp_mix_val(p, &pn), c;
+        if (dr)
+            str_cpy(nm, "DRUMS", sizeof nm), str_cpy(b, "DR", sizeof b), eng[0] = 0;
+        else {
+            lnp_lbl_n = 10;
+            lnp_place_info(p, nm, eng);
+            lnp_lbl_n = 8;
+            fmt_int(b, (int32_t)p + 1);
+        }
+        c = dr ? (lnp_drums_muted() ? VS_SEP : VS_RE) : on ? VS_AM : VS_MID;
+        if (on)
+            vg_frame(4, y, 472, 23, 1, VS_AM);
+        vg_rect(10, y + 3, 24, 17, c);
+        vg_text(b, 22, y + 3, VG_BOLD, 0x000000, VG_CENTER);
+        vg_text(nm, 42, y + 3, VG_MED, on ? VS_AM : dr && lnp_drums_muted() ? VS_DIM : VS_HI, VG_LEFT);
+        if (dr && lnp_drums_muted())
+            str_cpy(eng, "MUTED", sizeof eng);
+        vg_text(eng, 196, y + 4, VG_SMALL, dr ? VS_RE : VS_DIM, VG_LEFT);
+        vg_rect(290, y + 10, 130, 3, VS_SEP);
+        vg_rect(290, y + 10, (int)(lv * 130u / 127u), 3, c);
+        lnp_mix_pan(b, pn);
+        vg_text(b, 466, y + 4, VG_SMALL, VS_MID, VG_RIGHT);
+    }
+    if (n + 1u > VL_MX_ROWS) {                     /* where the six are in the list, at the right */
+        int H = (int)VL_MX_ROWS * 24, bh = H * (int)VL_MX_ROWS / (int)(n + 1u),
+            y0 = (H - bh) * (int)first / (int)(n + 1u - VL_MX_ROWS);
+        vg_rect(477, 72, 2, H, VS_SEP);
+        vg_rect(477, 72 + y0, 2, bh, VS_MID);
+    }
+}
 static void vl_draw(void)
 {
     const char *sub[6] = {0, 0, 0, 0, 0, 0};
@@ -342,6 +395,8 @@ static void vl_draw(void)
         vl_lib_draw();
     else if (g == GR_LSONG)
         vl_song_draw();
+    else if (g == GR_TRK)
+        vl_mix_draw(), vg_knobs();
     else
         vg_rows(), vg_knobs();                     /* PART DRUMS, PART LINK: a row a knob, the core's values */
     vn_keys_draw(vl_keys(), sub, 0u);
@@ -373,6 +428,13 @@ static void vl_touch(int x, int y)
         uint32_t i = vl_first + (uint32_t)(y - 72) / 36u;
         if (i <= lnp_set.n && i != lnp_pos)
             lnp_knob_set(0, (int32_t)i - (int32_t)lnp_pos), ui.force = 1;
+    } else if (g == GR_TRK && y >= 72 && y < 72 + (int)VL_MX_ROWS * 24) {   /* (SCR-4) a row: KNOB 1 to it */
+        uint32_t n, cur, first, i, k;
+        vl_mix_rows(&n, &cur, &first);
+        i = first + (uint32_t)(y - 72) / 24u;
+        for (k = 0; k < 2u * LNP_SNDS && i <= n && cur != i; k++)
+            lnp_mix_walk(i > cur ? 1 : -1), vl_mix_rows(&n, &cur, &first);
+        ui.force = 1;
     } else if (g == GR_LLIB && y >= 72 && y < 72 + 6 * 24) {
         uint32_t k = vl_first + (uint32_t)(y - 72) / 24u;
         if (k < LNP_SONGS && k != lnp_slot)
