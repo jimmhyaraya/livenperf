@@ -2627,6 +2627,10 @@ UI_SMALL static void lnp_pv_hear(uint32_t n)
             lnp_pv.p[i] = t->p[i];
         lnp_pv.eng = t->eng_req, lnp_pv.preset = t->preset, lnp_pv.user = t->user;
         lnp_pv.tsnd = ti == TRK_DRUM ? lnp_drum_snd : lnp_tsnd[ti];
+        if (ti < NPART && lnp_pv.tsnd < LNP_SNDS)        /* (2.0, QA VIBE: the sound the player held keeps its level and
+                                                          * pan while another is heard there, as MIX's rows: K3 then K1
+                                                          * lost it) */
+            lnp_mix_put(lnp_pv.tsnd, t->p[P_LEVEL], t->p[P_PAN]);
         if (ti < NPART) {
             memcpy(lnp_pv.pat, arp_pat[ti], ARP_PATN);
             lnp_pv.plen = arp_plen[ti];
@@ -2635,6 +2639,8 @@ UI_SMALL static void lnp_pv_hear(uint32_t n)
         }
     }
     lnp_snd_to(t, s, n, 0);
+    if (ti < NPART && n < LNP_SNDS && lnp_mix_k == lnp_cur + 1u && ((lnp_mix_has >> n) & 1u))
+        t->p[P_LEVEL] = lnp_mix_lv[n], t->p[P_PAN] = lnp_mix_pn[n];   /* (heard as it was left: E30) */
     lnp_pv.snd = (uint8_t)n;
     if (ti < NPART) {
         t->p[P_MUTE] = 0;

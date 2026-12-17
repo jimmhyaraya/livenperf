@@ -655,6 +655,9 @@ UI_SMALL static void lnp_pv_end(int give_back)
         arp_pref[ti] = lnp_pv.pref;
         arp_pgen++;
         lnp_tsnd[ti] = lnp_pv.tsnd;
+        if (lnp_pv.tsnd < LNP_SNDS && lnp_mix_k == lnp_cur + 1u && ((lnp_mix_has >> lnp_pv.tsnd) & 1u))
+            t->p[P_LEVEL] = lnp_mix_lv[lnp_pv.tsnd], t->p[P_PAN] = lnp_mix_pn[lnp_pv.tsnd];   /* (2.0: its level as
+                                                          * kept while lent: SOUNDS' KNOB 3 on it meanwhile) */
         lnp_hush = (uint8_t)((lnp_hush & ~bit) | (lnp_pv.hush & bit));
     }
     if (t == TSEL)

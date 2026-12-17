@@ -281,7 +281,8 @@ UI_SMALL static uint32_t lnp_mix_val(uint32_t n, int32_t *pan)   /* place n's le
         return (uint32_t)song.g[G_DRLVL] & 127u;
     }
     for (t = 0; t < NPART; t++)
-        if (lnp_tsnd[t] == n) {
+        if (lnp_tsnd[t] == n && !(lnp_pv.on && lnp_pv.trk == t)) {   /* (a player lent to SOUNDS' browsing: its own
+                                                         * sound's level kept apart, lnp_pv_hear) */
             *pan = trk[t].p[P_PAN];
             return (uint32_t)trk[t].p[P_LEVEL] & 127u;
         }

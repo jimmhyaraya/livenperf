@@ -120,6 +120,22 @@ int main(void)
          CHECK(lnp_put(lnp_cur, 1) == 0, "SAVE");
          lnp_load_now(lnp_cur); frames(3);
          CHECK(lnp_mix_val(k, &pn) == l0 - 6u, "saved, loaded again: %u", lnp_mix_val(k, &pn)));
+    /* 10b. (QA VIBE, Port 2026-12-17) SOUNDS: KNOB 3 on the chosen sound, KNOB 1 to the next row and back: the level kept
+     *      (shown, unsaved), not the stored one; HOME: still it */
+    FORK(int32_t pn; uint32_t a = lnp_place_of(0), l0, l1;
+         lnp_play_place(a); frames(2);
+         go(page_of(GR_LSND)); lnp_snd_sel = (uint8_t)a; frames(2);
+         l0 = lnp_mix_val(a, &pn);
+         lnp_knob_snd(2, 3); frames(2);
+         l1 = lnp_mix_val(a, &pn);
+         CHECK(l1 == l0 + 3u && dirty(), "KNOB 3: %u -> %u, unsaved", l0, l1);
+         lnp_knob_snd(0, 1); frames(2);
+         CHECK(lnp_mix_val(a, &pn) == l1 && dirty(), "KNOB 1 to the next: the level kept (%u), unsaved (%d)",
+               lnp_mix_val(a, &pn), dirty());
+         lnp_knob_snd(0, -1); frames(2);
+         CHECK(lnp_mix_val(a, &pn) == l1 && dirty(), "KNOB 1 back: still %u (%u)", l1, lnp_mix_val(a, &pn));
+         stage(); frames(2);
+         CHECK(lnp_mix_val(a, &pn) == l1 && dirty(), "left: still %u (%u)", l1, lnp_mix_val(a, &pn)));
     /* 11. (QA VBF-SCR-6) Show: OCT- / OCT+ lit while the keys are shifted */
     FORK(uint8_t nl[LED_BUF], dl[LED_BUF], ref[LED_BUF]; uint32_t i, hit = 0;
          lnp_home_mode(); frames(2); CHECK(lnp_show, "Show");
