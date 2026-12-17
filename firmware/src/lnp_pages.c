@@ -105,6 +105,7 @@ UI_SMALL static int lnp_put_snd_to(uint32_t k, uint32_t n, uint32_t t, uint32_t 
 }
 UI_SMALL static int lnp_put_snd(uint32_t n, uint32_t t) { return lnp_put_snd_to(lnp_cur, n, t, UP_SLOTS); }
 static uint8_t lnp_snd_sel, lnp_scn_sel;               /* SOUNDS: the sound under the cursor; SCENES: the scene */
+static uint8_t lnp_lbl_n = 8;                            /* (2.0) the letters lnp_snd_label keeps (STAGE's list: 12) */
 UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k's sound n: its name, "EMPTY" */
 {
     const lnp_snd_t *d = &lnp_song(k)->snd[n % (LNP_PL_DRUM + 1u)];   /* (2.0: 16 alike, the drums' after) */
@@ -132,8 +133,8 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
             str_cpy(nm, ENGINES[e]->presets[p].name, sizeof nm);
         else
             str_cpy(nm, "INIT", sizeof nm);
-        lnp_fitn(nm, 8);
-        str_cpy(b, nm, 9);
+        lnp_fitn(nm, lnp_lbl_n);
+        str_cpy(b, nm, lnp_lbl_n + 1u);
     }
 }
 /* GLO's pages, what each is for, in the footer in place of the track's sound (Jim, UX Expert 2026-12-05): by the
@@ -2769,8 +2770,8 @@ UI_SMALL static int lnp_lib_store(void)                  /* 1: stored (1.4) */
     return 1;
 }
 /* (2.0, coordinator and UX 2026-12-17) PUT ON: BROWSE's USE puts the sound heard into the song: a place 1-16 (the one
- * that holds it already, else the first free, else the chosen sound's), no player to pick. A place taken by another
- * sound: SAVE asks once (SAVE AGAIN: REPLACE). Then that place is the chosen sound. Rows past the 16: OTHER SONG...,
+ * that holds it already: ALREADY HERE, SAVE does nothing there; else the first free, else the chosen sound's), no player
+ * to pick. A place taken by another sound: SAVE asks once (SAVE AGAIN: REPLACE). Then that place is the chosen sound. Rows past the 16: OTHER SONG...,
  * USER... (SEND TO, on it). (1.4.1's rows T1 T2 T3: gone, as the tracks) */
 UI_SMALL static uint32_t lnp_pon_on(void)                /* 0 off; LNP_PON_BRW */
 {
@@ -2838,6 +2839,7 @@ UI_SMALL static int lnp_pon_box(void)                    /* the rows, over the p
     const char *ask;
     lnp_up_name(nm);
     ask = lnp_bw(lnp_pon_cf ? "SAVE AGAIN: REPLACE" : lnp_pon_row >= LNP_PON_NPL ? "SAVE: SEND TO  HOME: BACK"
+                 : lnp_pon_row == lnp_pon_same() ? "ALREADY HERE   HOME: BACK"
                  : lnp_pon_taken(lnp_pon_row) ? "SAVE: REPLACE  HOME: BACK" : "SAVE: PUT ON   HOME: BACK");
     str_cpy(hd, "PUT ", sizeof hd);
     str_cpy(hd + 4, nm, 13);
@@ -2879,11 +2881,15 @@ UI_SMALL static void lnp_pon_save(void)
         ui_message("STOP TO SAVE");
         return;
     }
+    if (r == lnp_pon_same()) {                           /* (UX: no copy by accident; the VIBE's ALREADY HERE) */
+        ui_message("ALREADY HERE");
+        return;
+    }
     if (lnp_pon_taken(r) && !lnp_pon_cf) {
         lnp_pon_cf = 1, ui.force = 1;
         return;
     }
-    if (t >= NPART || (r != lnp_pon_same() && lnp_put_snd_to(lnp_cur, r, t, UP_SLOTS) != 0)) {
+    if (t >= NPART || lnp_put_snd_to(lnp_cur, r, t, UP_SLOTS) != 0) {
         ui_message("STORE FAILED");
         return;
     }

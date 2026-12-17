@@ -3438,7 +3438,8 @@ int main(void)
             lnp_stage_draw();
             memcpy(a, screen, sizeof a);
             CHECK(lnp_beat_now(&n) != b0 && memcmp(a, c, sizeof a) &&
-                      !memcmp(a, c, 240u * 184u * 2u) && !memcmp(a + 240 * 194, c + 240 * 194, 240u * 46u * 2u),
+                      !memcmp(a, c, 240u * LNP_SY_DOTS * 2u) &&   /* (2.0: the strip at LNP_SY_DOTS, 16 rows) */
+                      !memcmp(a + 240 * (LNP_SY_DOTS + 16), c + 240 * (LNP_SY_DOTS + 16), 240u * (224u - LNP_SY_DOTS) * 2u),
                   "1.2.1 beat dots: the beat moved, only their strip drawn (%u -> %u)", (unsigned)b0, (unsigned)lnp_beat_now(&n));
             ui.force = 1;
             lnp_stage_draw();
