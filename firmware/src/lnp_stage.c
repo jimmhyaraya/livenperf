@@ -11,7 +11,7 @@
 static uint32_t lnp_stage_sig;
 static uint8_t lnp_stage_bt = 0xFFu;                  /* (1.2.1) the beat the dots show */
 static uint8_t lnp_show_list;                           /* Show: HOME tapped, the setlist shown */
-static uint8_t lnp_pick;                                /* Show: SEQ tapped, the STAGE layer: the next white key picks */
+#define lnp_pick 0u                                     /* (2.0: 1.x's Show STAGE layer gone; 0 for what reads it) */
 static uint32_t lnp_home_held(void);
 static void lnp_show_list_draw(void);
 
@@ -262,7 +262,7 @@ UI_SMALL static void lnp_stage_draw(void)
     }
     uint32_t ring = lnp_home_held(), msg = ui.msg_t ? str_hash(2166136261u, ui.msg) : 0u, i, x, w;
     uint32_t sig = lnp_sig() ^ (uint32_t)song.playing * 0x9E3779B9u ^ (ring / 50u) * 40503u ^ msg ^ lnp_show * 7u ^
-                   lnp_show_list * 11u ^ lnp_ask * 0x51ED27u ^ lnp_pick * 0x2545F491u ^
+                   lnp_show_list * 11u ^ lnp_ask * 0x51ED27u ^
                    (uint32_t)lnp_scene * 0x9E37u ^ (uint32_t)(trk[0].p[P_MUTE] | trk[1].p[P_MUTE] << 1 | trk[2].p[P_MUTE] << 2) ^ (uint32_t)song.octave * 97u ^ (lnp_cue != LNP_NONE ? (ui.frame / 8u) & 1u : 0u) ^
                    (uint32_t)(song.g[G_FILT] + 64) * 65599u ^ (uint32_t)fx_space * 0x3B9ACA07u ^
                    (uint32_t)song.g[G_DUST] * 0x27D4EB2Du ^ (uint32_t)lnp_pon * 0x165667B1u ^
@@ -277,7 +277,7 @@ UI_SMALL static void lnp_stage_draw(void)
     int32_t at = lnp_at(lnp_cur, lnp_spos), nx;
     if (!ui.force && sig == lnp_stage_sig) {             /* (1.2.1, Jim: the dots after PLAY's light, by a whole screen's
                                                          * transfer) only the beat moved: its strip alone, at once */
-        if (bt != lnp_stage_bt && !tip && !lnp_pick && !lnp_ask) {
+        if (bt != lnp_stage_bt && !tip && !lnp_ask) {
             cv_begin(240, 10, C_BLACK);
             lnp_beat_dots(0);
             cv_blit(0, 120 + 64);
@@ -421,19 +421,6 @@ UI_SMALL static void lnp_stage_draw(void)
     lnp_knob_names(116);                                 /* (the names straddle the two canvases: drawn in both) */
     cv_blit(0, 0);
     cv_begin(240, 120, C_BLACK);                         /* the bottom: BPM, key and time, the next song */
-    if (lnp_pick) {                                      /* STAGE (SEQ in Show): a key picks */
-        lnp_big(4, "PICK", C_HI, 1, 1);
-        if (lnp_parts_on) {
-            cv_text(8, 46, &FONT_S, "WHITE KEYS 1-8   PART", C_AMB);
-            cv_text(8, 64, &FONT_S, "WHITE KEYS 9-15  SOUND", C_AMB);
-        } else {                                         /* (1.1, Jim: no parts) */
-            cv_text(8, 46, &FONT_S, "WHITE KEYS 1-15  SOUND", C_AMB);
-            cv_text(8, 64, &FONT_S, "OF THE SONG, ON THE TRACK", C_GRAY);
-        }
-        cv_text(8, 82, &FONT_S, "SEQ  CLOSE", C_GRAY);
-        cv_blit(0, 120);
-        return;
-    }
     if (lnp_ask) {                                       /* RF-11: the question instead */
         lnp_big(4, "NOT SAVED", RGB(255, 60, 60), 1, 1);
         cv_text(cv_text(cv_text(cv_text(8, 46, &FONT_S, lnp_bname(B_GLO), C_AMB), 46, &FONT_S, "/", C_AMB), 46, &FONT_S,
@@ -617,7 +604,6 @@ UI_SMALL static void lnp_show_exit(void)
     lnp_show = 0;
     lnp_show_btn_off();                                  /* (FX / SEL's hold, ARP's LATCH: Show's, let go) */
     lnp_latch_off();
-    lnp_pick = 0;
     lnp_kb_pick = 0;
     lnp_ly_off = LNP_LY_REH;
     lnp_show_list = 0;
@@ -830,7 +816,7 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
         else if (st && k == EN_ALGO) {                   /* (2.0, Jim) the tempo; not saved: Show writes nothing */
             lnp_tempo_step(accel(EN_ALGO, st, 200));
             lnp_gen++;
-        } else if (st && (k == EN_SELECT || k == EN_PRESET) && !lnp_show_list && !lnp_pick) {
+        } else if (st && (k == EN_SELECT || k == EN_PRESET) && !lnp_show_list) {
             lnp_sound_step(st > 0 ? 1 : -1);             /* (2.0, Jim) the song's sounds; nothing saved */
             ui.force = 1;
         } else if (st)
@@ -873,11 +859,10 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
             break;
         case B_ENV:                                      /* the previous / next scene, at once */
         case B_LFO:
-            lnp_pick = 0;
             lnp_scene_step(b == B_LFO ? 1 : -1);
             break;
-        case B_SEQ:                                      /* (2.0, Jim) the drums muted / on, till the next song */
-            lnp_pick = 0;
+        case B_SEQ:                                      /* (2.0, Jim) the drums muted / on, till the next song (1.x's
+                                                         * STAGE layer gone: SELECT walks the sounds; coordinator) */
             lnp_drums_mute_toggle();
             break;
         case B_FX:                                       /* (UX Expert, Jim 2026-12-05) FX held: PUNCH, as the pedal */
@@ -902,15 +887,8 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
             break;
         }
     }
-    while (lk_r != lk_w) {                               /* the keys the STAGE layer took (seq.c lnp_kb_pick) */
-        uint32_t e = lk_q[lk_r % LKQ];
-        lk_r++;
-        if ((e >> 8) != KB_GRID || !((e >> 7) & 1u) || !lnp_pick)
-            continue;
-        lnp_pick = 0;
-        lnp_pick_key(e & 31u);
-    }
-    lnp_kb_pick = lnp_pick;
+    lk_r = lk_w;                                         /* (the layers' keys: none in Show) */
+    lnp_kb_pick = 0;
     if (lnp_cue == LNP_NONE)
         lnp_last_dir = 0;
     if (locked)

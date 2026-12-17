@@ -2387,9 +2387,18 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* GROOVE, LOAD 
         } else if (lnp_armed(0xD9u, "LOAD GROOVE")) {
             lnp_gpv_end(0);                          /* (what is heard: kept) */
             lnp_groove_put(lnp_grv_sel);
-            lnp_groove_now = 0xFEu;                  /* (a scene writes its own again) */
             lnp_grv_ld = lnp_grv_sel;
-            ui_message("LOADED: EDIT IN GRID");   /* (review C2-1: it fits, the page's name) */
+            if (lnp_cur != LNP_NONE) {               /* (2.0, coordinator: the song's groove, as PART DRUMS; the STAGE
+                                                      * strip and what plays agree, kept with the song's parts) */
+                uint32_t sc = lnp_parts_on ? lnp_scene % LNP_SCN : 0u;
+                lnp_scn[sc].drum = (uint8_t)((uint32_t)lnp_grv_sel << 1 | 1u);
+                lnp_groove_now = (uint8_t)lnp_grv_sel;
+                lnp_set_touch();
+                ui_message("THE SONG'S GROOVE");
+            } else {
+                lnp_groove_now = 0xFEu;              /* (no song: a scene writes its own again) */
+                ui_message("LOADED: EDIT IN GRID");   /* (review C2-1: it fits, the page's name) */
+            }
         }
     } else if (slot == 2u) {                         /* SAVE: the drum steps into this user groove */
         if (!user) {
