@@ -19,7 +19,7 @@
  * and takes F0 7D 4C 50 <cmd> ... F7 (editor.c ed_service): 01 PAD, 02 PADS (pad 0 bottom left, r g b 0..127), 03
  * BUTTON, 04 BUTTONS (15 lights: the FM-1's buttons in the remote's order, as BUTTON MAP puts them here, then PLAY's
  * red; 0 off, 1 glow, 2 mid, 3 lit, 4 blink), 05
- * TEXT (field 0 song, 1 sound, 2 level/page, 3 message, 4 track, 5 the control touched), 06 STATE, 07 HELLO. Every other
+ * TEXT (field 0 song, 1 sound, 2 level/page, 3 message, 4 the sound in the list, 5 the control touched), 06 STATE, 07 HELLO. Every other
  * MIDI message is ignored. Without the receiver (nothing from it in 5 s): NO HOST, the pads a dim fixed palette; a pad or
  * a button down is lit whatever. HOME + SAVE (PATCH + PARA) held 2 s: back to SYNTH */
 #define LNP_CTL_CH 15u

@@ -3,10 +3,11 @@
 /* (2.0) LIVEnPERF's pads and faders on any board that has them (LNP_PADS, LNP_FADERS: lnp_ui.h; the SMK-37's by
  * default, a port's when it sets them, the VIBE's), taken out of lnp_smk.c as they were (Jim 2026-12-16: the pads keep
  * their four modes, STAGE, PLAY, SOUNDS, SONG+TRACKS, wherever LIVEnPERF runs). The pads, lit and read every UI frame:
- *   STAGE        the top row the song's parts (or the set's songs), the bottom T1 T2 T3 DR, PUNCH, DROP, LATCH, END
- *   PLAY         an instrument for the selected track (its scale, or the drums' 16 sounds), with pressure
- *   SOUNDS       pad n the song's sound n into the selected track
- *   SONG+TRACKS  the set's songs; the tracks (a tap selects, held mutes); the sound - +; the song before / after
+ *   STAGE        the top row the song's parts (or the set's songs), the bottom SOUND- SOUND+ STOP > DRUMS, PUNCH,
+ *                DROP, LATCH, END
+ *   PLAY         an instrument for the chosen sound (its scale), with pressure
+ *   SOUNDS       pad n the song's place n: chosen (2.0, lnp_play_place)
+ *   SONG+TRACKS  the set's songs; SOUND- SOUND+ STOP > DRUMS; LATCH; the song before / after
  * A pad's NUMBER (what a port and the MIDI speak) is 0..15 from the bottom left, the bottom row 0-7, as the SMK's white
  * keys; inside, its SLOT is the SMK's hardware pad, the top row 0-7: LNP_PP_DEG turns either into the other.
  * The board gives the pads down, their pressure and the hits of the pads the main loop takes (the SMK: its HAL, Snoop37's
@@ -56,10 +57,11 @@ static void lnp_pad_led(uint32_t s, uint8_t r, uint8_t g, uint8_t b)
 /* the screen's track colours (TE_COL), for the pads */
 static const uint8_t LNP_SMK_PAL[NTRK][3] = {{40, 124, 255}, {30, 204, 112}, {255, 198, 24}, {255, 98, 26}};
 #define LNP_SMK_TOP(p) ((p) < 8u)                        /* hardware pads 0..7: the top row, 8..15 the bottom */
-enum { LNP_SP_PUNCH = 12, LNP_SP_DROP, LNP_SP_LATCH, LNP_SP_END };   /* the bottom row after T1 T2 T3 DR */
+/* (2.0 "sounds", Jim 2026-12-17) the bottom row: SOUND- SOUND+ STOP > DRUMS (were T1 T2 T3 DR), then the stage's */
+enum { LNP_SP_SDN = 8, LNP_SP_SUP, LNP_SP_STOP, LNP_SP_DRUMS, LNP_SP_PUNCH, LNP_SP_DROP, LNP_SP_LATCH, LNP_SP_END };
 static uint8_t lnp_smk_stage;                            /* the pads now: 1 the stage's, 2 SOUNDS', 0 the UI's */
 static uint16_t lnp_smk_held;                            /* stage pads held (hardware pad bits) */
-static uint8_t lnp_smk_muted;                            /* tracks the pads muted in SHOW (given back after it) */
+static uint8_t lnp_smk_muted;                            /* (2.0: none; the drums' mute in SHOW is the core's) */
 
 static void lnp_smk_dim(uint32_t p, const uint8_t *c, uint32_t sh)
 {
@@ -68,6 +70,50 @@ static void lnp_smk_dim(uint32_t p, const uint8_t *c, uint32_t sh)
 static void lnp_smk_565(uint16_t v, uint8_t *c)          /* the screen's RGB565 -> the pads' RGB */
 {
     c[0] = (uint8_t)((v >> 11) << 3), c[1] = (uint8_t)(((v >> 5) & 63u) << 2), c[2] = (uint8_t)((v & 31u) << 3);
+}
+static void lnp_smk_scol(uint8_t *c)                     /* (2.0) the sounds' colour: the song's */
+{
+    lnp_smk_565(LNP_SCOL[lnp_cur != LNP_NONE ? lnp_song_col(lnp_cur) : 0u], c);
+}
+/* (2.0) SOUND- SOUND+ STOP > DRUMS (STAGE, SONG+TRACKS): - + the song's colour, dark at the list's end; STOP > white
+ * while a sound other than the chosen one still sounds; DRUMS its colour, barely when muted. Held: full */
+UI_SMALL static void lnp_smk_four_leds(void)
+{
+    static const uint8_t WHITE[3] = {200, 200, 200};
+    uint32_t n = lnp_nsounds(), at = lnp_place != LNP_NONE ? lnp_list_pos(lnp_place) : LNP_NONE, p, ring = 0;
+    uint8_t c[3];
+    lnp_smk_scol(c);
+    for (p = 0; p < 16u; p++)
+        if (p != lnp_place && lnp_place_ringing(p))
+            ring = 1;
+    if (!n || (at != LNP_NONE && at == 0u))
+        lnp_pad_led(LNP_SP_SDN, 0, 0, 0);
+    else
+        lnp_smk_dim(LNP_SP_SDN, c, LNP_PAD_DN(LNP_SP_SDN) ? 0u : 3u);
+    if (!n || (at != LNP_NONE && at + 1u >= n))
+        lnp_pad_led(LNP_SP_SUP, 0, 0, 0);
+    else
+        lnp_smk_dim(LNP_SP_SUP, c, LNP_PAD_DN(LNP_SP_SUP) ? 0u : 3u);
+    if (ring)
+        lnp_smk_dim(LNP_SP_STOP, WHITE, LNP_PAD_DN(LNP_SP_STOP) ? 0u : 1u);
+    else
+        lnp_pad_led(LNP_SP_STOP, 0, 0, 0);
+    lnp_smk_dim(LNP_SP_DRUMS, LNP_SMK_PAL[TRK_DRUM], lnp_drums_muted() ? 5u : LNP_PAD_DN(LNP_SP_DRUMS) ? 0u : 2u);
+}
+UI_SMALL static void lnp_smk_four(uint32_t p)            /* (2.0) one of them hit */
+{
+    if (p == LNP_SP_SDN || p == LNP_SP_SUP) {
+        if (lnp_cur == LNP_NONE)
+            ui_message("NO SONG LOADED");
+        else
+            lnp_sound_step(p == LNP_SP_SDN ? -1 : 1);
+    } else if (p == LNP_SP_STOP) {
+        lnp_ring_stop();
+    } else {
+        lnp_drums_mute_toggle();
+        ui_message(lnp_drums_muted() ? "DRUMS MUTED" : "DRUMS ON");
+    }
+    ui.force = 1;
 }
 
 /* the stage pads' lights (lnp_smk_leds, every UI frame) */
@@ -103,8 +149,7 @@ UI_SMALL static void lnp_smk_stage_leds(void)
         else
             lnp_smk_dim(p, c, p == lnp_scene ? 0u : 3u);
     }
-    for (p = 0; p < NTRK; p++)                           /* the tracks: selected full, muted barely */
-        lnp_smk_dim(8u + p, LNP_SMK_PAL[p], trk[p].p[P_MUTE] ? 5u : p == song.sel ? 0u : 2u);
+    lnp_smk_four_leds();
     lnp_smk_dim(LNP_SP_PUNCH, PUNCH, lnp_pon ? 0u : 3u);
     lnp_smk_dim(LNP_SP_DROP, DROP, lnp_drop ? 0u : 3u);
     lnp_smk_dim(LNP_SP_LATCH, WHITE, lnp_latch ? 0u : 4u);
@@ -198,11 +243,12 @@ UI_SMALL static void lnp_smk_pressure(void)
     if (ch <= 15u)
         lnp_ui_midi(0x0Du | (0xD0u | ch) << 8 | a << 16);
 }
-UI_SMALL static void lnp_smk_play_leds(void)         /* the track's colour: the roots full, the rest dim; held white */
+UI_SMALL static void lnp_smk_play_leds(void)         /* the song's colour (2.0): the roots full, the rest dim; held white */
 {
     const track_t *t = &trk[song.sel % NTRK];
-    const uint8_t *col = LNP_SMK_PAL[song.sel % NTRK];
+    uint8_t col[3];
     uint32_t p, r = lnp_pp_root(t) % 12u;
+    lnp_smk_scol(col);
     for (p = 0; p < LNP_NPAD; p++) {
         if (LNP_PAD_DN(p))
             lnp_pad_led(p, 200, 200, 200);
@@ -213,30 +259,29 @@ UI_SMALL static void lnp_smk_play_leds(void)         /* the track's colour: the 
     }
 }
 
-/* SOUNDS (KNOB BANK + FADER BANK, after PLAY; Jim 2026-12-08): pad n the song's sound n (top row 1-8, bottom 9-16) into
- * the selected track, as the STAGE layer's keys (lnp_snd_pick: heard at once; Show left or another part or song: the
- * part's own again). Lit: a sound the track can take dim in its colour, the one it plays full, the rest off */
+/* SOUNDS (KNOB BANK + FADER BANK, after PLAY; Jim 2026-12-08): pad n the song's place n (top row 1-8, bottom 9-16).
+ * (2.0 "sounds", Jim 2026-12-17) the screen's mirror: a pad chooses its sound (lnp_play_place), as SELECT. Lit in the
+ * song's colour: the chosen one full, its LAYER half, one still sounding (LATCH: the screen's ">") blinks with the
+ * beat, the rest dim; an empty place off */
 UI_SMALL static void lnp_smk_snd_leds(void)
 {
-    const lnp_song_t *s = lnp_cur != LNP_NONE ? lnp_song(lnp_cur) : 0;
     uint8_t col[3];
-    uint32_t p, dr = is_drum(TSEL) != 0, cur = dr ? lnp_drum_snd : lnp_tsnd[song.sel % NPART], k;
-    lnp_smk_565(LNP_SCOL[lnp_cur != LNP_NONE ? lnp_song_col(lnp_cur) : 0u], col);   /* (1.1, Jim: the song's colour) */
+    uint32_t p, beat = (lnp_six() & 3u) < 2u, ly = lnp_place != LNP_NONE ? lnp_place_layer(lnp_place) : LNP_NONE;
+    lnp_smk_scol(col);
     for (p = 0; p < LNP_NPAD; p++) {
-        k = s ? lnp_snd_kind(s, p) : LNP_SND_EMPTY;
-        if (k == LNP_SND_EMPTY || dr != (k == LNP_SND_DRUM))
+        if (lnp_cur == LNP_NONE || lnp_list_pos(p) == LNP_NONE)
             lnp_pad_led(p, 0, 0, 0);
+        else if (p == lnp_place)
+            lnp_smk_dim(p, col, 0u);
+        else if (lnp_place_ringing(p))
+            lnp_smk_dim(p, col, beat ? 1u : 4u);
         else
-            lnp_smk_dim(p, col, p == cur ? 0u : 3u);
+            lnp_smk_dim(p, col, p == ly ? 1u : 3u);
     }
 }
-/* (1.1, Jim 2026-12-11) SONG + TRACKS: the top row the set's songs in their colours (as STAGE without parts), the
- * bottom the tracks T1 T2 T3 DR (a tap selects, held LNP_SMK_HOLD ms mutes or unmutes) and the selected track's sound
- * - and + (lnp_snd_step: ENTRY BAR waits for the 1); 15 and 16 the song before and after in the set (lnp_step, Jim
- * 2026-12-12) */
-#define LNP_SMK_HOLD 500u
-static uint32_t lnp_smk_t0[NTRK];
-static uint8_t lnp_smk_hm;                               /* (a track pad held long: its mute done) */
+/* (1.1, Jim 2026-12-11) SONG + TRACKS: the top row the set's songs in their colours (as STAGE without parts); the
+ * bottom (2.0 "sounds") SOUND- SOUND+ STOP > DRUMS, LATCH, 14 dark, 15 and 16 the song before and after in the set
+ * (lnp_step, Jim 2026-12-12) */
 UI_SMALL static void lnp_smk_st_leds(void)
 {
     int32_t at = lnp_at(lnp_cur, lnp_spos), q = lnp_cue != LNP_NONE ? lnp_at(lnp_cue, lnp_qpos) : -1;
@@ -251,14 +296,12 @@ UI_SMALL static void lnp_smk_st_leds(void)
         lnp_smk_565(LNP_SCOL[lnp_song_col(lnp_set.slot[i])], c);
         lnp_smk_dim(p, c, (int32_t)i == q ? (beat ? 0u : 4u) : (int32_t)i == at ? 0u : 3u);
     }
-    for (p = 0; p < NTRK; p++)                           /* the tracks: selected full, muted barely */
-        lnp_smk_dim(8u + p, LNP_SMK_PAL[p], trk[p].p[P_MUTE] ? 5u : p == song.sel ? 0u : 2u);
-    lnp_smk_565(LNP_SCOL[lnp_cur != LNP_NONE ? lnp_song_col(lnp_cur) : 0u], c);
-    for (p = 12u; p < 14u; p++)                          /* (1.2: off when the track has no other sound) */
-        if (lnp_snd_other())
-            lnp_smk_dim(p, c, LNP_PAD_DN(p) ? 0u : 3u);
-        else
-            lnp_pad_led(p, 0, 0, 0);
+    {
+        static const uint8_t WHITE[3] = {200, 200, 200};
+        lnp_smk_four_leds();
+        lnp_smk_dim(12u, WHITE, lnp_latch ? 0u : 4u);    /* (LATCH, as STAGE's) */
+        lnp_pad_led(13u, 0, 0, 0);
+    }
     for (p = 14u; p < 16u; p++) {                        /* (the song before / after: its colour, none at the end) */
         int32_t j = at + (p == 14u ? -1 : 1);
         if (at < 0 || j < 0 || j >= (int32_t)lnp_set.n)
@@ -272,7 +315,7 @@ UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
 {
     uint32_t p;
     for (p = 0; p < LNP_NPAD; p++) {
-        uint32_t i = p - 8u, dn = (LNP_PAD_DN(p)) != 0;
+        uint32_t i = p - 8u;
         if (LNP_SMK_TOP(p)) {
             if ((hits >> p) & 1u) {
                 int32_t at = lnp_at(lnp_cur, lnp_spos);
@@ -283,46 +326,30 @@ UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
             }
             continue;
         }
-        if (i >= NTRK) {
-            if ((hits >> p) & 1u)
-                p < 14u ? lnp_snd_step(p == 12u ? -1 : 1) : lnp_song_dir(p == 14u ? -1 : 1);   /* (1.1.2: as EDIT / GLO) */
-            continue;
-        }
         if ((hits >> p) & 1u) {
-            lnp_smk_held |= (uint16_t)(1u << p);
-            lnp_smk_t0[i] = fm1_ms;
-            lnp_smk_hm &= (uint8_t)~(1u << i);
-        }
-        if (!((lnp_smk_held >> p) & 1u))
-            continue;
-        if (dn && !((lnp_smk_hm >> i) & 1u) && fm1_ms - lnp_smk_t0[i] >= LNP_SMK_HOLD) {
-            trk[i].p[P_MUTE] = (int16_t)!trk[i].p[P_MUTE];   /* (held: its mute) */
-            lnp_smk_hm |= (uint8_t)(1u << i);
-            ui_message(trk[i].p[P_MUTE] ? "TRACK MUTED" : "TRACK ON");
-            ui.force = 1;
-        }
-        if (!dn) {
-            lnp_smk_held &= (uint16_t)~(1u << p);
-            if (!((lnp_smk_hm >> i) & 1u))
-                track_select(i);                         /* (a tap: selected) */
-            ui.force = 1;
+            if (i < 4u)
+                lnp_smk_four(p);
+            else if (p == 12u)
+                lnp_latch_tgl();
+            else if (p >= 14u)
+                lnp_song_dir(p == 14u ? -1 : 1);         /* (1.1.2: as EDIT / GLO) */
         }
     }
 }
 UI_SMALL static void lnp_smk_sound(uint32_t p)
 {
-    uint32_t k;
-    if (lnp_snd_pick(p))
-        return;
-    k = lnp_cur == LNP_NONE ? LNP_SND_EMPTY : lnp_snd_kind(lnp_song(lnp_cur), p);   /* (0.9, Jim: what to do, said) */
-    ui_message(lnp_cur == LNP_NONE ? "NO SONG LOADED" : k == LNP_SND_EMPTY ? "EMPTY SLOT" :
-               k == LNP_SND_DRUM ? "DRUM SOUND: SELECT DR" : "SELECT T1, T2 OR T3");
+    if (lnp_cur == LNP_NONE)                             /* (0.9, Jim: what to do, said) */
+        ui_message("NO SONG LOADED");
+    else if (lnp_list_pos(p) == LNP_NONE)
+        ui_message("EMPTY PLACE");
+    else
+        lnp_play_place(p);                               /* (2.0: the sound chosen, as SELECT) */
+    ui.force = 1;
 }
 
 /* a stage pad down / up (lnp_smk_poll) */
 UI_SMALL static void lnp_smk_press(uint32_t p)
 {
-    uint32_t i, other;
     if (LNP_SMK_TOP(p) && !lnp_parts_on) {               /* (0.7: the parts hidden) the set's place, 8 a row */
         int32_t at = lnp_at(lnp_cur, lnp_spos);
         lnp_set_go((at > 0 ? (uint32_t)at / 8u * 8u : 0u) + p);
@@ -337,17 +364,8 @@ UI_SMALL static void lnp_smk_press(uint32_t p)
             ui_message("NO SUCH PART");
         return;
     }
-    i = p - 8u;
-    if (i < NTRK) {
-        other = lnp_smk_held & 0x0F00u & ~(1u << p);
-        if (lnp_show && other) {                         /* SHOW: a track held + this one: its mute */
-            trk[i].p[P_MUTE] = (int16_t)!trk[i].p[P_MUTE];
-            lnp_smk_muted = (uint8_t)(trk[i].p[P_MUTE] ? lnp_smk_muted | 1u << i : lnp_smk_muted & ~(1u << i));
-            ui_message(trk[i].p[P_MUTE] ? "TRACK MUTED" : "TRACK ON");
-        } else {
-            track_select(i);
-        }
-        ui.force = 1;
+    if (p >= LNP_SP_SDN && p <= LNP_SP_DRUMS) {          /* (2.0: SOUND- SOUND+ STOP > DRUMS) */
+        lnp_smk_four(p);
     } else if (p == LNP_SP_PUNCH) {
         lnp_punch_hold(1);
     } else if (p == LNP_SP_DROP) {
@@ -440,8 +458,9 @@ UI_SMALL static void lnp_pads_mode_next(void)            /* STAGE -> PLAY -> SOU
  * glowing / backlit as the FM-1's in the track's colour */
 UI_SMALL static void lnp_pads_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl)
 {
-    const uint8_t *col = LNP_SMK_PAL[song.sel % NTRK];
+    uint8_t col[3];
     uint32_t w;
+    lnp_smk_scol(col);
     lnp_pad_play = lnp_smk_play == 1u && layer_now() == LY_PLAY && !ui.menu;   /* (a layer held: its pads, as before) */
     if (lnp_pad_play) {
         lnp_smk_play_leds();
@@ -482,12 +501,6 @@ UI_SMALL static void lnp_pads_poll(void)
                                                           * pads, as before) */
     lnp_smk_pwet();
     lnp_smk_pressure();
-    if (!lnp_show && lnp_smk_muted) {                    /* SHOW over: the tracks it muted, back */
-        for (p = 0; p < NTRK; p++)
-            if ((lnp_smk_muted >> p) & 1u)
-                trk[p].p[P_MUTE] = 0;
-        lnp_smk_muted = 0;
-    }
     if (st != lnp_smk_stage) {
         for (p = 0; lnp_smk_stage == 1u && p < LNP_NPAD; p++)   /* (what was held lets go) */
             if ((lnp_smk_held >> p) & 1u)
@@ -543,7 +556,7 @@ UI_SMALL static void lnp_pads_poll(void)
  * in the setlist object's last 12 bytes (lnp_fad[], fad[]): per slot a code 1..31 (0: the factory's) in bits 0-4 and
  * a 7-bit argument (the CC, the P_* parameter), its bits 0-2 in bits 5-7 and bits 3-6 in fad[8 + slot / 2] (low
  * nibble: the even slot). Codes: 1 OFF, 2..6 FILTER SPACE DUST PUNCH MASTER, 7..10 KNOB 1-4, 11 CC, then per track
- * (SEL T1 T2 T3 DR) 12 LEVEL, 17 REV, 22 DLY, 27 SOUND PARAM. PICKUP: after a song, part, track, page or bank change a
+ * (SND, then 2.0's SND for 1.x's T1 T2 T3, DR) 12 LEVEL, 17 REV, 22 DLY, 27 SOUND PARAM. PICKUP: after a song, part, track, page or bank change a
  * fader does nothing until it reaches the value it drives (the message says which way); a dead band of 3 / 127 (the
  * ends always reachable) */
 enum { LNP_FD_OFF, LNP_FD_LEVEL, LNP_FD_FILTER, LNP_FD_SPACE, LNP_FD_DUST, LNP_FD_PUNCH, LNP_FD_MASTER, LNP_FD_REV,
@@ -553,7 +566,8 @@ _Static_assert(LNP_FD_DEST(2u) == LNP_FD_FILTER && LNP_FD_DEST(6u) == LNP_FD_MAS
                LNP_FD_DEST(17u) == LNP_FD_REV && LNP_FD_DEST(22u) == LNP_FD_DLY && LNP_FD_DEST(27u) == LNP_FD_PARAM, "lnp_song.c LNP_FD_DEST");
 static const char *const LNP_FDN[LNP_FD_N] = {"OFF", "LEVEL", "FILTER", "SPACE", "DUST", "PUNCH", "MASTER", "REV",
                                               "DLY", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4", "PARAM", "CC"};
-static const char *const LNP_FTN[NTRK + 1u] = {"SEL", "T1", "T2", "T3", "DR"};
+/* (2.0 "sounds") a fader on the chosen sound or the drums: the codes of T1-T3 (1.x) read as SND */
+static const char *const LNP_FTN[NTRK + 1u] = {"SND", "SND", "SND", "SND", "DR"};
 #define LNP_FD_TRK(d) ((d) == LNP_FD_LEVEL || (d) == LNP_FD_REV || (d) == LNP_FD_DLY || (d) == LNP_FD_PARAM)
 #define LNP_FD_DB 3                                      /* the dead band, and how near counts as caught */
 _Static_assert(NTRK + 1u == 5u && LNP_FD_CPRM == 27u, "lnp_song.c: the codes' tracks");
@@ -564,7 +578,8 @@ static uint32_t lnp_fsig, lnp_fmsg;
 
 static uint32_t lnp_fd_code(uint32_t i)
 {
-    static const uint8_t F[8] = {13, 14, 15, 16, 2, 3, 4, 5};   /* A: LEVEL T1-T3 DR; B: FILTER SPACE DUST PUNCH */
+    static const uint8_t F[8] = {12, 16, 17, 22, 2, 3, 4, 5};   /* (2.0) A: LEVEL SND, LEVEL DR, REV SND, DLY SND;
+                                                          * B: FILTER SPACE DUST PUNCH */
     uint32_t c = LNP_FD_CODE(lnp_fad, i);
     return c ? c : F[i & 7u];
 }
@@ -573,10 +588,10 @@ static uint32_t lnp_fd_dest(uint32_t i)
     uint32_t c = lnp_fd_code(i);
     return LNP_FD_DEST(c);                               /* (1.4.3, QA VB-06: 2..6 are FILTER..MASTER as stored, not one off) */
 }
-static uint32_t lnp_fd_trk(uint32_t i)                   /* 0 SEL, 1..4 T1 T2 T3 DR */
+static uint32_t lnp_fd_trk(uint32_t i)                   /* 0 the chosen sound, 4 DR (2.0: 1..3, T1-T3, as 0) */
 {
     uint32_t c = lnp_fd_code(i);
-    return c >= 12u ? (c - 12u) % 5u : 0u;
+    return c >= 12u && (c - 12u) % 5u == NTRK ? NTRK : 0u;
 }
 static uint32_t lnp_fd_arg(uint32_t i) { return LNP_FD_ARG(lnp_fad, i); }
 /* SOUND PARAM: what a fader may drive. Not a list of names (a mode, a wave), not a short range, not the steps' LEN
@@ -741,7 +756,7 @@ static void lnp_fd_set(uint32_t i, uint32_t v)
  * change): every slot caught again, its first value after only seen */
 UI_SMALL static void lnp_fader_in(uint32_t i, uint32_t v)
 {
-    uint32_t sig = lnp_cur ^ (uint32_t)lnp_scene << 8 ^ (uint32_t)song.sel << 12 ^ (uint32_t)lnp_fbank << 15 ^
+    uint32_t sig = lnp_cur ^ (uint32_t)lnp_scene << 8 ^ (uint32_t)song.sel << 12 ^ (uint32_t)lnp_place << 24 ^ (uint32_t)lnp_fbank << 15 ^
                    (uint32_t)lnp_show << 16 ^ (uint32_t)lnp_stage << 17 ^ (uint32_t)ui.home << 18 ^ (uint32_t)ui.page << 20,
              prev, b = 1u << (i & 7u);
     int32_t cur;
@@ -837,7 +852,7 @@ UI_SMALL static void lnp_knob_fad(uint32_t slot, int32_t steps)
     } else if (slot == 2u && d == LNP_FD_CC) {
         a = (uint32_t)clamp((int32_t)a + accel(EN_K1 + 2u, steps, 127), 0, 127);
     } else if (slot == 2u && LNP_FD_TRK(d)) {
-        t = (uint32_t)clamp((int32_t)t + (steps > 0 ? 1 : -1), 0, NTRK);
+        t = steps > 0 ? NTRK : 0u;                       /* (2.0: SND or DR) */
     } else if (slot == 3u && d == LNP_FD_PARAM) {
         int32_t n = (int32_t)a, s1 = steps > 0 ? 1 : -1;
         do

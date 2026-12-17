@@ -9,7 +9,7 @@ static const char *const LNP_TIPS[] = {
 #if BOARD_SMK37
     "KNOB BNK+FADR BNK: PADS MODE", "PADS: TAP A SOUND OF THE SONG", "PAD PRESSURE SHAPES THE SOUND",
     "GLO > FADERS: ASSIGN FADERS", "FADERS PICK UP, NO JUMPS", "PEDAL JACK: NEXT SONG OR PART", "K1 MASTER, K2 DRILL",
-    "K3 TURNS THE PAGES", "K5-K8 EDIT THE SCREEN", "GLO > INFO: VERSION, CREDITS",
+    "STAGE: K3 SOUND, K4 TEMPO", "K5-K8 EDIT THE SCREEN", "PADS: SOUND- SOUND+ STOP DRUMS", "GLO > INFO: VERSION, CREDITS",
 #endif
 };
 /* (1.0) the first-power-on GUIDE (lnp_stage.c lnp_gd_draw): big lines of 15 letters, small ones of 30. (1.2.3, Jim)
@@ -20,7 +20,7 @@ static const char *const LNP_GD_BIG[LNP_GD_N] = {"WELCOME TO\nLIVENPERF", "HOLD 
                                                  "HOME = BACK\nSAVE = ENTER", "K1 VOLUME\nK2 DRILL", "FADERS",
                                                  "HOLD HOME 3S:\nSHOW MODE", "PRESS SAVE\nTO PLAY"};
 static const char *const LNP_GD_SMALL[LNP_GD_N] = {"PLAY FIRST, LEARN LATER", "TAP A PAD: A SOUND OF THE SONG",
-                                                   "FILTER SPACE DUST PUNCH", "", "K3 TURNS THE PAGES",
+                                                   "FILTER SPACE DUST PUNCH", "", "K3 SOUND OR PAGE, K4 TEMPO",
                                                    "MIX AND EFFECTS\nGLO > FADERS", "SAFE ON STAGE", ""};
 /* what each screen lights: 0 the screen, 1 HOME + SAVE, 2 K1-K3, 3 K5-K8, 5 the faders, 6 HOME, 7 SAVE, 8 EDIT + the pads */
 static const uint8_t LNP_GD_HL[LNP_GD_N] = {0, 8, 3, 1, 2, 5, 6, 7};

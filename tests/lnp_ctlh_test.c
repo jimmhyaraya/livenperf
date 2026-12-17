@@ -115,7 +115,7 @@ int main(void)
     CHECK((f = last(4u)) >= 0 && frn[f] == 6u + NB + 1u, "BUTTONS: 15 lights back");
     CHECK((f = last(6u)) >= 0 && frn[f] == 14u && ((uint32_t)fr[f][5] << 7 | fr[f][6]) == (uint32_t)song.g[G_BPM],
           "STATE: the BPM (%d)", song.g[G_BPM]);
-    CHECK(text(2u, 0) && text(4u, "T1") && text(1u, 0), "TEXT: the screen, the track, the sound");
+    CHECK(text(2u, 0) && text(4u, 0) && text(1u, 0), "TEXT: the screen, the sound in the list (2.0), the sound");
     CHECK(!text(5u, 0), "TEXT 5: not before a control moves");
     for (i = 0; i < nfr; i++)
         CHECK(frn[i] <= 64u && fr[i][frn[i] - 1u] == 0xF7u, "a frame whole (%u bytes)", frn[i]);

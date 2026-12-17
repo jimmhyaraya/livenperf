@@ -17,7 +17,8 @@
  * Channel 1 (the keys, the wheels) is the PLAY channel's as any keyboard's. Back to the SMK (USB only, ed_service's
  * time, as STATE's pushes: lnp_ctlh_out), changes only, at most 30 messages a second, all again at its HELLO and every
  * 2 s: 02 PADS (the colours, 0..127), 04 BUTTONS (15 levels: the B_* order, then PLAY's red), 06 STATE, 05 TEXT (0 song,
- * 1 sound, 2 the screen, 3 the message, 4 the track, 5 the control touched); 07 HELLO once, when it is first heard */
+ * 1 sound, 2 the screen, 3 the message, 4 the sound's place in the list "3/9" (2.0; was the track), 5 the control
+ * touched); 07 HELLO once, when it is first heard */
 #define LNP_CH_HOST 5000u
 #define LNP_CH_NL (NB + 1u)
 static const uint8_t LNP_CH_PAL[NTRK][3] = {{40, 124, 255}, {30, 204, 112}, {255, 198, 24}, {255, 98, 26}};
@@ -190,7 +191,7 @@ UI_SMALL static void lnp_ctlh_leds(const uint8_t *nl, const uint8_t *dl, const u
     lnp_ctlh_lvl[NB] = (uint8_t)(song.playing && SONG_REC ? 3u : 0u);   /* (PLAY's red: recording) */
 #if !LNP_PADS
     {
-        const uint8_t *c = LNP_CH_PAL[song.sel % NTRK];
+        const uint8_t *c = LNP_CH_PAL[0];                /* (2.0 "sounds": one colour, no tracks) */
         for (k = 0; k < 16u; k++) {
             uint32_t sh = 0;
             id = LED_KEY(LNP_CH_WHITE[k]);
@@ -211,7 +212,7 @@ UI_SMALL static void lnp_ctlh_leds(const uint8_t *nl, const uint8_t *dl, const u
 /* editor.c ed_service, after STATE's pushes: one message at a time, 33 ms apart, while USB is up and has room */
 static void lnp_ctlh_text(uint32_t f, char *b)           /* TEXT field f now, b holds 21 */
 {
-    static const char *const TN[NTRK] = {"T1", "T2", "T3", "DR"};
+    uint32_t at;
     b[0] = 0;
     switch (f) {
     case 0:
@@ -224,7 +225,14 @@ static void lnp_ctlh_text(uint32_t f, char *b)           /* TEXT field f now, b 
         if (ui.msg_t)
             str_cpy(b, ui.msg, 21);
         break;
-    case 4: str_cpy(b, TN[song.sel % NTRK], 21); break;
+    case 4:                                              /* (2.0) the chosen sound in the list: "3/9" */
+        at = lnp_place != LNP_NONE ? lnp_list_pos(lnp_place) : LNP_NONE;
+        if (lnp_cur < LNP_SONGS && at != LNP_NONE) {
+            fmt_int(b, (int32_t)at + 1);
+            str_cpy(b + str_len(b), "/", 2);
+            fmt_int(b + str_len(b), (int32_t)lnp_nsounds());
+        }
+        break;
     default: str_cpy(b, lnp_ctlh_msg5, 21); break;
     }
 }
@@ -308,7 +316,7 @@ UI_SMALL static int lnp_ctlh_one(uint32_t w)
     } else if (w == 2u) {
         lnp_sv_fill(s);
         a[0] = (uint8_t)((uint32_t)song.g[G_BPM] >> 7), a[1] = (uint8_t)((uint32_t)song.g[G_BPM] & 127u);
-        a[2] = (uint8_t)(lnp_show != 0), a[3] = (uint8_t)(song.sel % NTRK), a[4] = s[18];
+        a[2] = (uint8_t)(lnp_show != 0), a[3] = (uint8_t)(lnp_place < 16u ? lnp_place : 127u), a[4] = s[18];
         a[5] = (uint8_t)((song.playing != 0) | (SONG_REC != 0u) << 1 | (lnp_pon != 0) << 2 | (lnp_drop != 0) << 3 |
                          (lnp_latch != 0) << 4);
         a[6] = s[8], a[7] = (uint8_t)(song.playing ? s[10] / 4u : 0u);   /* (the bar, the beat in it) */
