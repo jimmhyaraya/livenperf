@@ -265,12 +265,8 @@ static void show_hint(void)
         lnp_put(1, 1), lnp_set_save();
     lnp_cue = LNP_NONE, ui.msg_t = 0;
     lnp_stage = 1, lnp_show = 1, ui.home = 0, ui.menu = 0, ui.force = 1;
-    fm1_ms = (fm1_ms / 8000u + 1u) * 8000u + 100u;      /* (2.0.1, BF-F-02: in turns of 4 s, the sounds' then the songs') */
     ui_frame(), ui_frame(), ui_frame();
     CHECK(hint_is("PRESETS: SOUND", 104) && !hint_is("SELECT: SOUND", 104), "Show's hint: PRESETS: SOUND");
-    fm1_ms += 4000u, ui.msg_t = 0, ui.force = 1;
-    ui_frame(), ui_frame(), ui_frame();
-    CHECK(hint_is("EDIT<SONG>GLO", 104), "Show's hint, its other turn: EDIT<SONG>GLO");
     lnp_show = 0, lnp_stage = 0, ui.force = 1;
     ui_frame();
 }

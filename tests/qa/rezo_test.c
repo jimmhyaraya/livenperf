@@ -854,6 +854,8 @@ static void t_song(void)
         }
         trk[0].p[P_LEVEL] = (int16_t)(40 + n * 5u);
         trk[0].p[P_PAN] = (int16_t)(-60 + (int32_t)n * 8);
+        trk[0].p[P_MUTE] = 0;                            /* (2.0.1, SCR-3: an edited sound keeps its player, so player 1
+                                                          * may be a muted one here; chosen, a place plays unmuted) */
         frames_n(5);
         memcpy(keep[n], trk[0].p, sizeof keep[n]), eng[n] = trk[0].eng_req, pre[n] = trk[0].preset;
         if (lnp_put_snd(n, 0))
