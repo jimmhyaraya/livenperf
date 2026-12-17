@@ -10,8 +10,7 @@
    "src": "felucca-2.0.fwsc",
    "size": 610607,
    "sha256": "74ddcd1293c2ff49b763bd4888425d1af9768eb26c2a0866560cdb55b7647574",
-   "enabled": true,
-   "note": "v141Note"
+   "enabled": true
   },
   "pro": {
    "name": "SMK-37 Pro",
@@ -22,8 +21,7 @@
    "size": 651972,
    "sha256": "30c1f892e135d4b906177f740d2ceb0fb157435ce7648368105c0c7d04e8b500",
    "enabled": true,
-   "warn": "resume",
-   "note": "v141Note"
+   "warn": "resume"
   },
   "elite": {
    "name": "SMK-37 Elite",
@@ -34,11 +32,10 @@
    "size": 651972,
    "sha256": "84f3386cb86bb0612d2a4d0e22afc810a802c0fae46fc9cb5d8d2bbd2989c48f",
    "enabled": true,
-   "warn": "resume",
-   "note": "v141Note"
+   "warn": "resume"
   }
  },
- "beta": false,
+ "beta": true,
  "recovery": {
   "en": "../manual/#recovery",
   "es": "../manual/es/#recovery"

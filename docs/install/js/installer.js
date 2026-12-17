@@ -5,11 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=f43429da";
-import { checkPackage, modelOf } from "./pkg.js?v=f43429da";
-import * as EX from "./examples.js?v=f43429da";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=f43429da";
-import { FM6 } from "./fm6.js?v=f43429da";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=c651edd6";
+import { checkPackage, modelOf } from "./pkg.js?v=c651edd6";
+import * as EX from "./examples.js?v=c651edd6";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=c651edd6";
+import { FM6 } from "./fm6.js?v=c651edd6";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -107,7 +107,7 @@ const T = {
     error: "Error: ",
     editor: "Editor", manual: "Manual",
     beta: "LIVEnPERF is a community firmware, not made or supported by M-VAVE. Use it at your own risk.",
-    credits: "Based on SLOOP and Felucca by Leo Kuroshita (@kurogedelic), Hügelton Instruments. GPL-3.0, no warranty. M-VAVE, FM-1 and SMK-37 are trademarks of their owners.",
+    credits: "Based on SLOOP by isod89 and Felucca by Leo Kuroshita (@kurogedelic), Hügelton Instruments. GPL-3.0, no warranty. M-VAVE, FM-1 and SMK-37 are trademarks of their owners.",
   },
   es: {
     other: "English", title: "Instalar LIVEnPERF", lead: "Instala o actualiza LIVEnPERF en un M-VAVE FM-1, SMK-37 Pro o SMK-37 Elite desde esta página. El paquete se revisa byte por byte antes de enviar nada.",
@@ -193,7 +193,7 @@ const T = {
     error: "Error: ",
     editor: "Editor", manual: "Manual",
     beta: "LIVEnPERF es un firmware comunitario, no hecho ni soportado por M-VAVE. Úsalo bajo tu propio riesgo.",
-    credits: "Basado en SLOOP y Felucca de Leo Kuroshita (@kurogedelic), Hügelton Instruments. GPL-3.0, sin garantía. M-VAVE, FM-1 y SMK-37 son marcas de sus dueños.",
+    credits: "Basado en SLOOP de isod89 y Felucca de Leo Kuroshita (@kurogedelic), Hügelton Instruments. GPL-3.0, sin garantía. M-VAVE, FM-1 y SMK-37 son marcas de sus dueños.",
   },
 };
 

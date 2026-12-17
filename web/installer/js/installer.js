@@ -107,7 +107,7 @@ const T = {
     error: "Error: ",
     editor: "Editor", manual: "Manual",
     beta: "LIVEnPERF is a community firmware, not made or supported by M-VAVE. Use it at your own risk.",
-    credits: "Based on SLOOP and Felucca by Leo Kuroshita (@kurogedelic), Hügelton Instruments. GPL-3.0, no warranty. M-VAVE, FM-1 and SMK-37 are trademarks of their owners.",
+    credits: "Based on SLOOP by isod89 and Felucca by Leo Kuroshita (@kurogedelic), Hügelton Instruments. GPL-3.0, no warranty. M-VAVE, FM-1 and SMK-37 are trademarks of their owners.",
   },
   es: {
     other: "English", title: "Instalar LIVEnPERF", lead: "Instala o actualiza LIVEnPERF en un M-VAVE FM-1, SMK-37 Pro o SMK-37 Elite desde esta página. El paquete se revisa byte por byte antes de enviar nada.",
@@ -193,7 +193,7 @@ const T = {
     error: "Error: ",
     editor: "Editor", manual: "Manual",
     beta: "LIVEnPERF es un firmware comunitario, no hecho ni soportado por M-VAVE. Úsalo bajo tu propio riesgo.",
-    credits: "Basado en SLOOP y Felucca de Leo Kuroshita (@kurogedelic), Hügelton Instruments. GPL-3.0, sin garantía. M-VAVE, FM-1 y SMK-37 son marcas de sus dueños.",
+    credits: "Basado en SLOOP de isod89 y Felucca de Leo Kuroshita (@kurogedelic), Hügelton Instruments. GPL-3.0, sin garantía. M-VAVE, FM-1 y SMK-37 son marcas de sus dueños.",
   },
 };
 
