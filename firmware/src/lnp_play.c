@@ -10,8 +10,6 @@
  * screen's ▶) until STOP. The drums are not a place: every song has its own (kit, values, groove), muted or not.
  * MAIN side only. Included from lnp.c after lnp_stage.c; declared in lnp_ui.h (lnp_ui.c and the boards call them). */
 
-static uint32_t lnp_puse[NPART];                  /* each player's last choice (a count; 0 never) */
-static uint32_t lnp_pclk;
 
 UI_SMALL static int lnp_place_ok(uint32_t n)      /* place n holds a synth sound (not the drums, not empty) */
 {

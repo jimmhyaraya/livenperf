@@ -202,6 +202,7 @@ static int lnp_on_tap_tempo(void);                              /* ui_layers.c *
 static int lnp_on_tracks_knob(uint32_t *slot, int32_t steps);   /* ui_input.c */
 /* (2.0) the song's sounds, no T1 / T2 / T3 (lnp_play.c; the contract: v20-sonidos/contrato-2.0-sonidos.txt) */
 static uint8_t lnp_place = 0xFFu;                               /* the chosen sound's place 0..15, 0xFF none */
+static uint32_t lnp_puse[3], lnp_pclk;                          /* each player's last choice (a count; 0 never) */
 static uint32_t lnp_nsounds(void);
 static uint32_t lnp_place_of(uint32_t i);
 static uint32_t lnp_list_pos(uint32_t place);
@@ -229,6 +230,7 @@ static int lnp_on_home_tap(void);
 static int lnp_on_oct(uint32_t b);
 static void lnp_lvl_wheel(void);
 static int lnp_on_knob(uint32_t k, int32_t s);
+static int lnp_on_algo(int32_t s);                             /* (2.0) ALGORITHM: tempo on STAGE, else the sounds */
 static uint8_t lnp_tips = 1, lnp_gd;                            /* (1.0) TIPS on STAGE (GLO > SETUP); the SMK-37's GUIDE:
                                                                  * its screen + 1 (0: off; lnp_stage.c) */
 static void lnp_gd_draw(void);                                  /* (1.2.3: the FM-1 too, one screen) */

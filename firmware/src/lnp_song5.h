@@ -196,6 +196,9 @@ static void lnp_w_c5(lnp_c5song_t *c, const lnp_song_t *w)
             c->dkit = 0;                                 /* (no drums of its own: the factory kit, default values) */
             for (j = 0; j < LNP_NDR; j++)
                 c->dp[j] = (int8_t)(j < P_E0 ? TP[j].def : 0);
+            c->dp[P_AT] = (int8_t)(uint8_t)TP[P_AT].def;   /* (P_AT: its low byte here, its high byte in dathi; the
+                                                          * Auditor's B1) */
+            c->dathi = (uint8_t)((uint32_t)(int32_t)TP[P_AT].def >> 8);
         }
     }
 }

@@ -530,7 +530,7 @@ UI_SMALL static const lnp_patrec_t *lnp_patrec(uint32_t slot)   /* slot's patter
     return r && r->used == LNP_PAT_USED && r->len && r->len <= ARP_PATN ? r : 0;
 }
 #include "lnp_song5.h"                           /* (2.0) a song as stored, v5: lnp_c5song_t, lnp_cx_w, lnp_w_c5 */
-static lnp_song_t lnp_song_none;                   /* (zeros, in RAM: a const one took 1,280 B of the app's flash) */
+static const lnp_song_t lnp_song_none;             /* (zeros; 2.0: const, in flash: 1,502 B of RAM back, the Auditor's R1) */
 UI_SMALL static const lnp_csong_t *lnp_csong(uint32_t k)   /* song k as stored, 0: none */
 {
     const lnp_csong_t *bk = k < LNP_SONGS ? lnp_bank_xip[k / LNP_PER_BANK] : 0;
@@ -540,6 +540,25 @@ UI_SMALL static const lnp_csong_t *lnp_csong(uint32_t k)   /* song k as stored, 
  * while fewer than LNP_SC other songs are asked for; a save (lnp_bank_find) unpacks them again */
 #define LNP_SC 4u
 static lnp_song_t lnp_sc[LNP_SC];
+/* (2.0) a v4 song's LINK (PART 1's dry bits 3-5: tracks played together) -> its places' LAYER, the first two linked
+ * tracks' places, both ways (as 1.4.x plays it; a save keeps it as v5) */
+UI_SMALL static void lnp_w_links(lnp_song_t *w, uint32_t k)
+{
+    const lnp_scn_t *sc = lnp_setobj_xip && k < LNP_SONGS && lnp_setobj_xip->scn[k][0].used == LNP_SCN_USED ?
+                          &lnp_setobj_xip->scn[k][0] : 0;
+    uint32_t t, a = LNP_NONE, b = LNP_NONE;
+    if (!w->from4 || !sc)
+        return;
+    for (t = 0; t < NPART; t++)
+        if (((sc->dry >> (3u + t)) & 1u) && sc->snd[t] < LNP_SNDS && w->snd[sc->snd[t]].kind == LNP_SND_PART) {
+            if (a == LNP_NONE)
+                a = sc->snd[t];
+            else if (b == LNP_NONE && sc->snd[t] != a)
+                b = sc->snd[t];
+        }
+    if (b != LNP_NONE && !w->layer[a] && !w->layer[b])
+        w->layer[a] = (uint8_t)(b + 1u), w->layer[b] = (uint8_t)(a + 1u);
+}
 static uint8_t lnp_sck[LNP_SC], lnp_scu[LNP_SC], lnp_sct;   /* song + 1 (0: none), its last use */
 UI_SMALL static void lnp_sc_gone(void) { memset(lnp_sck, 0, sizeof lnp_sck); }
 UI_SMALL static const lnp_song_t *lnp_song(uint32_t k)
@@ -557,6 +576,7 @@ UI_SMALL static const lnp_song_t *lnp_song(uint32_t k)
             o = i;                                       /* (an empty one, else the one used longest ago) */
     }
     lnp_cx_w(&lnp_sc[o], c);
+    lnp_w_links(&lnp_sc[o], k);
     lnp_sck[o] = (uint8_t)(k + 1u), lnp_scu[o] = ++lnp_sct;
     return &lnp_sc[o];
 }
@@ -578,6 +598,7 @@ UI_SMALL static lnp_song_t *lnp_wget(uint32_t k)
     else
         memset(lnp_wbk, 0, LNP_BANK_LEN);
     lnp_cx_w(&lnp_ws, &lnp_wbk[k % LNP_PER_BANK]);
+    lnp_w_links(&lnp_ws, k);
     return &lnp_ws;
 }
 UI_SMALL static int lnp_wput(uint32_t k)                 /* (2.0: written as v5, the bank's others as they are) 0 ok, 2, 3 */
@@ -648,12 +669,9 @@ UI_SMALL static int lnp_tsnd_moved(void)
     if (lnp_parts_on || lnp_cur == LNP_NONE || lnp_scene)
         return 0;
     s = lnp_song(lnp_cur);
-    for (t = 0; t < NPART; t++) {
-        w = lnp_scn[0].snd[t];
-        if ((w < LNP_SNDS && lnp_snd_kind(s, w) != LNP_SND_DRUM ? w : LNP_NONE) != lnp_tsnd[t])
-            return 1;
-    }
-    return 0;
+    (void)t;
+    w = lnp_scn[0].snd[0];                               /* (2.0: PART 1's first = the sound chosen when it loads) */
+    return lnp_place < LNP_SNDS && lnp_snd_kind(s, lnp_place) == LNP_SND_PART && w != lnp_place;
 }
 UI_SMALL static int lnp_put(uint32_t k, int cap)
 {
@@ -675,9 +693,7 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
         }
         if (lnp_tsnd_moved()) {                         /* (0.7: the parts hidden, PART 1 plays what the tracks
                                                          * play when the song is saved: SOUNDS' TO, the keys, the pads) */
-            uint32_t t;
-            for (t = 0; t < NPART; t++)
-                lnp_scn[0].snd[t] = lnp_tsnd[t];
+            lnp_scn[0].snd[0] = lnp_place;               /* (2.0: the chosen sound; 1.4.x plays it on T1) */
             lnp_set_touch();
         }
         lnp_capture(s, k);

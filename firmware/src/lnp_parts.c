@@ -843,7 +843,15 @@ UI_SMALL static void lnp_retired(void)
 /* (0.7) song s's sound n, 0..15: its kind (a reference: a synth sound while its preset or user slot is there) */
 UI_SMALL static uint32_t lnp_snd_kind(const lnp_song_t *s, uint32_t n)   /* (2.0: 16 equal places; LNP_PL_DRUM the drums) */
 {
-    return n <= LNP_PL_DRUM ? s->snd[n].kind : LNP_SND_EMPTY;
+    const lnp_snd_t *d = n <= LNP_PL_DRUM ? &s->snd[n] : 0;
+    uint32_t su, e, p;
+    if (!d || d->kind != LNP_SND_PART || n == LNP_PL_DRUM)
+        return d ? d->kind : LNP_SND_EMPTY;
+    if ((su = lnp_su(d)) != 0u)                          /* (by reference, as 1.4's 8..16: a USER sound erased, a */
+        return su <= UP_SLOTS && up_used(su - 1u) ? LNP_SND_PART : LNP_SND_EMPTY;   /* preset gone: empty) */
+    e = d->engine, p = d->preset;
+    lnp_fac_live(&e, &p);                                /* (1.1: a retired engine's: the sound it is now) */
+    return e < NENGINES && p < ENGINES[e]->npresets ? LNP_SND_PART : LNP_SND_EMPTY;
 }
 /* song s's sound n into track t (a reference: its preset or user sound, as PRESETS loads it) */
 /* (1.1, Jim 2026-12-11) a SAMPLE sound whose set is not installed (its example not in a user slot, eng_sample.c
@@ -1032,15 +1040,59 @@ UI_SMALL static int lnp_ringing(uint32_t t)               /* a voice of track t 
             return 1;
     return 0;
 }
+/* (2.0) the sound chosen when song s loads: PART 1's first, else its first sound (LNP_NONE: none) */
+UI_SMALL static uint32_t lnp_load_place(const lnp_song_t *s, const lnp_scn_t *sc)
+{
+    uint32_t n = sc->snd[0];
+    if (n < LNP_SNDS && s->snd[n].kind == LNP_SND_PART)
+        return n;
+    for (n = 0; n < LNP_SNDS && s->snd[n].kind != LNP_SND_PART; n++)
+        ;
+    return n < LNP_SNDS ? n : LNP_NONE;
+}
 UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
 {
     const lnp_song_t *s;
     const lnp_scn_t *sc;
-    uint32_t t, adopt = 0;
+    uint32_t t, adopt = 0, pl = LNP_NONE;
     if (lnp_cur == LNP_NONE || n >= LNP_SCN || lnp_scn[n].used != LNP_SCN_USED)
         return;
     s = lnp_song(lnp_cur);
     sc = &lnp_scn[n];
+    if (!lnp_parts_on) {                                 /* (2.0, no T1 / T2 / T3: one sound chosen, on player 1; its
+                                                         * LAYER beside it, lnp_play_place) */
+        lnp_scene = (uint8_t)n;
+        pl = lnp_load_place(s, sc);
+        for (t = 0; t < NPART; t++) {
+            if (!cut && !trk[t].p[P_MUTE] && lnp_ringing(t) && lnp_tsnd[t] != pl) {
+                lnp_hush |= (uint8_t)(1u << t);          /* (a part change: its notes ring out) */
+                kh_release(&trk[t]);
+                fm1_irq_off();
+                trk_all_off(&trk[t]);
+                fm1_irq_on();
+            } else if (lnp_tsnd[t] != pl) {
+                lnp_hush &= (uint8_t)~(1u << t);
+                trk[t].p[P_MUTE] = 1;
+            }
+            if (lnp_tsnd[t] != pl)
+                lnp_tsnd[t] = LNP_NONE;
+            lnp_ovr_one(t, 0, -1), lnp_ovr_one(t, 1, -1), lnp_ovr_one(t, 2, -1);
+        }
+        lnp_link = 0;
+        lnp_place = LNP_NONE;
+        if (pl != LNP_NONE) {
+            if (cut && lnp_tsnd[0] == LNP_NONE)
+                lnp_puse[1] = lnp_puse[2] = 0, lnp_puse[0] = 0;   /* (a song: player 1 first) */
+            lnp_play_place(pl);
+        }
+        TDRUM->p[P_MUTE] = (int16_t)(!(sc->drum & 1u) || lnp_drmute);   /* (the song's drums muted, apart) */
+        if (lnp_scn_groove(sc) != lnp_groove_now && (lnp_scn_groove(sc) || lnp_groove_now))
+            lnp_groove_put(lnp_scn_groove(sc));
+        LNP_T_MARK(3u, n);
+        lnp_gen++;
+        ui.force = 1;
+        return;
+    }
     for (t = 0; !lnp_show && t < NPART; t++)             /* (QA C11-2: a sound new on a track, a save would write it as
                                                          * the track has it: an empty one, a value the song's (the
                                                          * scale) where the web editor wrote another. Not an edit: a
