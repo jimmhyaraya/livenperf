@@ -75,12 +75,22 @@ UI_SMALL static int lnp_on_open_family(uint32_t fam)   /* 1: opened from the sta
     return st;
 }
 /* open_family, last (review C1-5): the drums open a family on its first page they use (FX: FILTER), not on a
- * "DRUM TRACK" one */
+ * "DRUM TRACK" one. (1.4.5, UX Expert's drum batch) none: ENV the drums' sound page (DRUM KIT 2/2), LFO their KIT
+ * (1/2), ARP and SEL the GROOVES; the selected track stays (DR) */
 UI_SMALL static void lnp_on_family_opened(uint32_t fam)
 {
     uint32_t i;
     if (LNP_SEQ_UI || !is_drum(TSEL) || page_for_drum(&PAGES[ui.page]))
         return;
+    if (fam == FAM_ENV || fam == FAM_LFO) {
+        studio_open(SC_DRUM);
+        drum_page = (uint8_t)(fam == FAM_ENV ? 2u : 1u);
+        return;
+    }
+    if (fam == FAM_ARP || fam == FAM_SCL) {
+        lnp_open_graph(GR_LGRV);
+        return;
+    }
     for (i = page_first(fam); i < NPAGES && PAGES[i].fam == fam && !page_for_drum(&PAGES[i]); i++)
         ;
     if (i < NPAGES && PAGES[i].fam == fam)
@@ -366,7 +376,7 @@ UI_SMALL static void drum_std_cols(void)
     if (!drum_page) {                                   /* GRID (Jim F1): the lane, the step, its hit and level */
         const dstep_t *s = &TDRUM->dstep[drum_cursor];
         uint32_t len = (uint32_t)clamp(TDRUM->p[P_SLEN], 1, 64), on = dstep_has(s, drum_lane);
-        draw_column(0, "SOUND", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
+        draw_column(0, "DRUM", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
         fmt_int(v, drum_cursor + 1);
         draw_column(1, "STEP", v, "", VAL(1u), (int32_t)drum_cursor * 1000 / (int32_t)(len > 1u ? len - 1u : 1u), ICON_AUTO);
         draw_column(2, "HIT", on ? "ON" : "--", "", VAL(2u), on ? 1000 : 0, ICON_AUTO);
@@ -377,7 +387,7 @@ UI_SMALL static void drum_std_cols(void)
         return;
     }
     if (drum_page == 2u) {
-        draw_column(0, "SOUND", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
+        draw_column(0, "DRUM", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
         fmt_int(v, drum_tune[drum_lane]);
         if (drum_tune[drum_lane] > 0) { v[0] = '+'; fmt_int(v + 1, drum_tune[drum_lane]); }
         draw_column(1, "TUNE", v, "", VAL(1u), (drum_tune[drum_lane] - DRUM_TUNE_MIN) * 1000 / (DRUM_TUNE_MAX - DRUM_TUNE_MIN),
@@ -770,8 +780,9 @@ UI_SMALL static int lnp_on_ui_input(uint32_t pressed, uint32_t home)
     }
     lnp_lvl_wheel();                                     /* rehearsal: PRESETS walks the tree's levels (lnp_stage.c) */
     if (!LNP_SEQ_UI && on_drum_page() && (pressed & (1u << panel.btn[B_ENV] | 1u << panel.btn[B_LFO])))
-        ui_message(pressed & 1u << panel.btn[B_ENV] ? "DRUMS: NO ENV" : "DRUMS: NO LFO");   /* (GRID, KIT, SOUND: the
-                                                         * drums have neither; said, not silent: Jim J3) */
+        drum_page = (uint8_t)(pressed & 1u << panel.btn[B_ENV] ? 2u : 1u), ui.force = 1;   /* (1.4.5, UX Expert: on the
+                                                         * drums' pages too, ENV their sound page, LFO the KIT, in place of
+                                                         * Jim J3's "DRUMS: NO ENV"; elsewhere lnp_on_family_opened) */
     return 0;
 }
 UI_SMALL static int lnp_on_menu_home(uint32_t home) /* the menu: HOME a level up, ABOUT -> the menu -> SETUP */

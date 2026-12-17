@@ -1245,7 +1245,7 @@ UI_SMALL static void lnp_cols_scn(uint32_t g)
         uint32_t gq = ex ? lnp_scn_groove(&lnp_scn[lnp_scn_sel]) : 0u;
         if (gq)
             lnp_groove_name(gq, val);
-        draw_column(1, "DRUMS", !ex ? "--" : gq ? val : (lnp_scn[lnp_scn_sel].drum & 1u) ? "KEYS" : "OFF", "",
+        draw_column(1, "GROOVE", !ex ? "--" : gq ? val : (lnp_scn[lnp_scn_sel].drum & 1u) ? "KEYS" : "OFF", "",
                     ex ? VAL(1u) : C_DIM, -1,
                     ICON_AUTO);
         if (!lnp_parts_on) {                         /* (0.7: the parts hidden, the sends the sound's; no part to erase) */

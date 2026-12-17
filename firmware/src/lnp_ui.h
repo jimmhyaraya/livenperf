@@ -51,6 +51,7 @@ static int lnp_stage_tap(uint32_t layer);
 static void lnp_stage_knob(uint32_t k, int32_t st);
 static int lnp_save_tap(void);
 static void lnp_home_tap(void);
+static void lnp_open_graph(uint32_t g);                                 /* (1.4.5: the drums' ARP / SEL, GROOVES) */
 static void lnp_snd_step(int32_t d);
 static void lnp_seq_tap(void);
 static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used, uint32_t *pressed);

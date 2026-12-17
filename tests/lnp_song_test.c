@@ -3118,12 +3118,45 @@ int main(void)
         song.sel = TRK_DRUM;
         studio_open(SC_DRUM);
         drum_page = 0;
-        ui.msg[0] = 0;
-        press(B_ENV);
-        CHECK(on_drum_page() && strcmp(ui.msg, "DRUMS: NO ENV") == 0, "J3: GRID, ENV said (%s)", ui.msg);
-        drum_page = 1;
-        press(B_LFO);
-        CHECK(on_drum_page() && strcmp(ui.msg, "DRUMS: NO LFO") == 0, "J3: KIT, LFO said (%s)", ui.msg);
+        press(B_ENV);                                    /* (1.4.5, UX Expert's drum batch: J3's "DRUMS: NO ENV" gone, */
+        CHECK(on_drum_page() && drum_page == 2u, "J3: GRID, ENV: the drums' sound page (DRUM KIT 2/2: %u)", drum_page);
+        press(B_LFO);                                    /* no dead end: ENV, LFO the KIT's pages, ARP, SEL GROOVES) */
+        CHECK(on_drum_page() && drum_page == 1u, "J3: LFO: the KIT (DRUM KIT 1/2: %u)", drum_page);
+        {
+            static const uint8_t BT[4] = {B_ENV, B_LFO, B_ARP, B_SCL};
+            uint32_t j;
+            for (j = 0; j < 4u; j++) {                   /* from a sound's page, from STAGE: never a "DRUM TRACK" page */
+                go_home();
+                lnp_stage = j & 1u;
+                press(BT[j]);
+                CHECK(song.sel == TRK_DRUM && !lnp_stage && !ui.home &&
+                          (j < 2u ? on_drum_page() && drum_page == 2u - j : cur_page()->graph == GR_LGRV),
+                      "drums: button %u opens %s (page %s, %u; DR still selected: %u)", j, j < 2u ? "the KIT" : "GROOVES",
+                      cur_page()->title, drum_page, song.sel);
+                CHECK(page_for_drum(cur_page()), "drums: button %u, a page they use (%s)", j, cur_page()->title);
+            }
+            go_home();
+            press(B_FX);
+            CHECK(cur_page()->id[0] == P_TFLT, "drums: FX opens FILTER (%s)", cur_page()->title);
+            lnp_stage = 1;                               /* ENV from STAGE, HOME: STAGE again (as EDIT's KIT) */
+            press(B_ENV);
+            CHECK(on_drum_page() && !lnp_stage, "drums: ENV from STAGE, the KIT's sound page");
+            lnp_home_tap();
+            CHECK(lnp_stage, "drums: ENV from STAGE, HOME back on STAGE");
+            if (lnp_cur != LNP_NONE) {                   /* STAGE's DR: what the drums play, not "DRUM" */
+                uint8_t d0 = lnp_scn[lnp_scene].drum;
+                char w[3][8];
+                lnp_scn[lnp_scene].drum = (uint8_t)(1u | 3u << 1);
+                lnp_drum_what(w[0]);
+                lnp_scn[lnp_scene].drum = 1u;
+                lnp_drum_what(w[1]);
+                lnp_scn[lnp_scene].drum = 0u;
+                lnp_drum_what(w[2]);
+                lnp_scn[lnp_scene].drum = d0;
+                CHECK(strcmp(w[0], "POP") == 0 && strcmp(w[1], "KEYS") == 0 && strcmp(w[2], "OFF") == 0,
+                      "STAGE's DR: the groove, KEYS, OFF (%s %s %s)", w[0], w[1], w[2]);
+            }
+        }
         song.sel = 0;
         go_home();
         arp_plen[0] = 0;

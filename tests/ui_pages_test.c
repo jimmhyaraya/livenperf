@@ -108,6 +108,14 @@ static void lnp_stage_knob(uint32_t k, int32_t st) { (void)k; (void)st; }
 static void lnp_grid_title(char *b) { b[0] = 0; }
 static int lnp_save_tap(void) { return 0; }
 static void lnp_home_tap(void) {}
+static void lnp_open_graph(uint32_t g)                           /* (1.4.5: the drums' ARP / SEL, GROOVES) */
+{
+    uint32_t i;
+    for (i = 0; i < NPAGES && PAGES[i].graph != g; i++)
+        ;
+    if (i < NPAGES)
+        ui.page = (uint8_t)i, ui.home = 0;
+}
 static void lnp_snd_step(int32_t d) { (void)d; }
 static void lnp_lvl_wheel(void) {}
 static void lnp_head_state(void) {}

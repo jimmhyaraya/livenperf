@@ -241,6 +241,15 @@ UI_SMALL static void lnp_beat_dots(int32_t y)            /* centred; the 1 wider
         x += ww + g;
     }
 }
+/* the song's drums now (the part playing): its groove ("ROCK", "USER 3"), KEYS (played on the keys) or OFF; b holds 8 */
+UI_SMALL static void lnp_drum_what(char *b)
+{
+    uint32_t gq = lnp_scn_groove(&lnp_scn[lnp_scene]);
+    if (gq)
+        lnp_groove_name(gq, b);
+    else
+        str_cpy(b, (lnp_scn[lnp_scene].drum & 1u) ? "KEYS" : "OFF", 8);
+}
 UI_SMALL static void lnp_stage_draw(void)
 {
     const char *tip = lnp_tip();                         /* (1.0) */
@@ -381,7 +390,10 @@ UI_SMALL static void lnp_stage_draw(void)
     for (i = 0, x = 4; i < NTRK; i++) {                  /* the sounds playing, in their tracks' colours (silent: */
         if (trk[i].p[P_MUTE])                            /* left out) */
             continue;
-        trk_short_name(i, nm);
+        if (i == TRK_DRUM && lnp_cur != LNP_NONE)       /* (1.4.5, UX Expert: the drums, what they play: ROCK, KEYS) */
+            lnp_drum_what(nm);
+        else
+            trk_short_name(i, nm);
         lnp_fitn(nm, w);
         if (x + text_w(&FONT_S, nm) > 236u) {
             LNP_CUT("omit", nm, (int32_t)x, 236);
@@ -947,7 +959,7 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
  * LINK; i = NTRK: the title, the scene. 0: no song (SLOOP's names) */
 UI_SMALL static uint16_t lnp_trk_label(uint32_t i, char *b, char *e)
 {
-    uint32_t gq, n;
+    uint32_t n;
     if (i >= NTRK) {                                     /* the title: where (the song's MIX page) and of how many */
         str_cpy(b, "MIX ", 12);
         fmt_int(b + 4, (int32_t)lnp_mix_pos(&n));
@@ -958,10 +970,7 @@ UI_SMALL static uint16_t lnp_trk_label(uint32_t i, char *b, char *e)
     if (lnp_cur == LNP_NONE)
         return 0;
     if (i == TRK_DRUM) {
-        if ((gq = lnp_scn_groove(&lnp_scn[lnp_scene])) != 0)
-            lnp_groove_name(gq, e);
-        else
-            str_cpy(e, (lnp_scn[lnp_scene].drum & 1u) ? "keys" : "off", 16);
+        lnp_drum_what(e);
         te_lower(e, e, 16);
     } else {
         if (lnp_tsnd[i] < LNP_SNDS)
