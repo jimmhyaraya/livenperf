@@ -37,9 +37,9 @@ const selected = (p) => p.$$eval("#sb .scard.sel .scn", (xs) => xs.map((x) => x.
   // a click on the card's Hear does not change the selection, and plays
   const sel0 = await selected(p);
   await card(p, "E0 PRESET 2").locator("button.hear").click(); await p.waitForTimeout(1500);
-  const heard = await card(p, "E0 PRESET 2").locator("button.hear").textContent();
+  const heard = await card(p, "E0 PRESET 2").locator("button.hear").evaluate((b) => b.textContent + " " + (b.getAttribute("aria-label") || ""));   // (f98e4e7: a round ▶ / ■ button, its words in aria-label)
   check(JSON.stringify(await selected(p)) === JSON.stringify(sel0), "▶ Hear on another card does not change the selection", "", await selected(p));
-  check(/Playing|Sonando/.test(heard), "▶ Hear turns into ■ Playing", "", heard);
+  check(/■/.test(heard) && /Playing|Sonando/.test(heard), "▶ Hear turns into ■ (aria-label Playing)", "", heard);
   await card(p, "E0 PRESET 2").locator("button.hear").click(); await p.waitForTimeout(800);
   // stars
   const st = card(p, "E1 PRESET 3").locator("button.star");

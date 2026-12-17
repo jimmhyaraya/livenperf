@@ -91,7 +91,7 @@ const val = async (l) => +(await l.getAttribute("aria-valuenow"));
   check(q.length === 1 && await inView(p) > 0, "◀ SOUNDS with a change asks; Cancel stays in the view", "", { q, inView: await inView(p) });
   check(q.length === 1 && /save|guardar/i.test(q[0]), "the question on ◀ SOUNDS is about saving (the back arrow saves when OK)", "", q[0]);
   p.dlg.next = true;
-  await p.locator(".sedhead .sedact button", { hasText: /Close without saving|Cerrar sin guardar/i }).click(); await p.waitForTimeout(1500);
+  await p.locator(".sedhead .sedact button", { hasText: /Close without saving|Cerrar sin guardar|^Discard$|^Descartar$/i   /* (stage 6: "Discard") */ }).click(); await p.waitForTimeout(1500);
   check(await inView(p) === 0, "Close without saving: back to the cards");
   { const rc = (await userRec(p, 0)).p, df = rc.map((x, i) => (x !== recB.p[i] ? i + ":" + recB.p[i] + "->" + x : null)).filter(Boolean);
     check(df.length === 0, "Close without saving: U01's bytes unchanged", "", df.slice(0, 12)); }
@@ -124,9 +124,17 @@ const val = async (l) => +(await l.getAttribute("aria-valuenow"));
   await dec.focus(); await p.keyboard.press("Home"); for (let i = 0; i < 6; i++) await p.keyboard.press("PageUp");
   await p.evaluate(() => scrollTo(0, 0)); await dec.scrollIntoViewIfNeeded();
   const d0 = await val(dec), y0 = await p.evaluate(() => scrollY);
+  // (fc49ce6: the wheel acts only on the focused cell or with Ctrl) an unfocused cell under the pointer must not change
+  await p.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
   await dec.hover(); await p.mouse.wheel(0, 300); await p.waitForTimeout(400);
   const d1 = await val(dec), y1 = await p.evaluate(() => scrollY);
-  check(d1 === d0, "RD-7: the wheel over a value cell scrolls the page and does not change the value", "RD-7", { d0, d1, scrollY: [y0, y1] });
+  check(d1 === d0, "RD-7: the wheel over an unfocused value cell does not change the value", "RD-7", { d0, d1, scrollY: [y0, y1] });
+  await dec.focus(); await p.mouse.wheel(0, -100); await p.waitForTimeout(300);
+  const d2 = await val(dec);
+  await p.evaluate(() => document.activeElement.blur()); await p.keyboard.down("Control"); await dec.hover(); await p.mouse.wheel(0, -100); await p.keyboard.up("Control"); await p.waitForTimeout(300);
+  const d3 = await val(dec);
+  info(`wheel: unfocused ${d0} -> ${d1}; focused, up ${d1} -> ${d2}; Ctrl + wheel up, unfocused ${d2} -> ${d3}`);
+  check(d2 > d1 && d3 > d2, "wheel on the focused cell, or with Ctrl, changes the value (the new rule)", "", { d1, d2, d3 });
   // double click
   const dbOrig = rec0.p[2];
   await p.locator(".sedhead .sedact button", { hasText: /^Undo changes$/i }).click(); await p.waitForTimeout(1200);

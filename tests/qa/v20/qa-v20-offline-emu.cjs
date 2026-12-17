@@ -11,6 +11,7 @@
 const O = require("./qa-v20-offline-lib.cjs");
 const { check, info } = O;
 const ONLY = (process.argv[2] || "M1,M2,M3,M4").split(",");
+const DEMO2 = process.env.QA_DEMO2 || "/editor/?demo&fw=2.0";
 const TABS = ["set", "sounds", "pedals", "device", "grooves", "patterns", "users", "backup", "community", "help"];
 const BOUNDARY = { set: /^[▲▼]$/, grooves: /^(Clear|Borrar|Limpiar)$/, patterns: /^(New pattern|Patrón nuevo)$/ };
 
@@ -72,7 +73,8 @@ async function shows(p) {
   }
   if (ONLY.includes("M3")) {
     const e = await O.openEmu(b); const real = await shows(e); await e.ctx.close();
-    const d = await O.open(b, "/editor/?demo&fw=2.0"); const demo = await shows(d); await d.ctx.close();
+    const d = await O.open(b, DEMO2); const demo = await shows(d); await d.ctx.close();   // (QA_DEMO2: e.g. "/editor/?demo&fw=2.0&engines=all", f98e4e7)
+    info(`demo url: ${DEMO2}`);
     info(`real 2.0: ${JSON.stringify(real)}`);
     info(`demo 2.0: ${JSON.stringify(demo)}`);
     const miss = real.engines.filter((x) => !demo.engines.includes(x)), extra = demo.engines.filter((x) => !real.engines.includes(x));

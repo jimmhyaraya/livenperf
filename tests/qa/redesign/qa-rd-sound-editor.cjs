@@ -15,7 +15,7 @@ const rgb = (h) => { const n = parseInt(h.slice(1), 16); return `rgb(${n >> 16},
     const r = await p.evaluate(() => {
       const sed = document.querySelector(".sed"), tw = sed.closest(".tablewrap") || sed.parentElement, tr = tw.getBoundingClientRect();
       const cut = [...sed.querySelectorAll(".vc, fieldset.pg, .play")].filter((e) => e.getBoundingClientRect().right > tr.right + 1)
-        .map((e) => (e.tagName === "FIELDSET" ? "[" + e.querySelector("legend").textContent + "]" : e.classList.contains("play") ? "[piano]" : e.getAttribute("aria-label")));
+        .map((e) => (e.tagName === "FIELDSET" ? "[" + e.querySelector("legend, .grh .grt").textContent + "]" : e.classList.contains("play") ? "[piano]" : e.getAttribute("aria-label")));
       const fs = [...sed.querySelectorAll("fieldset.pg")], top = fs[0].getBoundingClientRect().top, bot = fs[fs.length - 1].getBoundingClientRect().bottom;
       const trunc = [...sed.querySelectorAll(".vclab")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent);
       return { cols: getComputedStyle(sed.querySelector(".sedgrid")).gridTemplateColumns.split(" ").length, cut, h: Math.round(bot - top), trunc };
@@ -28,10 +28,12 @@ const rgb = (h) => { const n = parseInt(h.slice(1), 16); return `rgb(${n >> 16},
       check(r.h <= 900, "1280 px: the editing panels fit in one 900 px screen (brief: 'cabe sin desplazarse')", "RD-6", r.h + " px");
       await p.locator(".sed").scrollIntoViewIfNeeded(); await R.shot(p, "rd-sed-1280.png", { full: true });
       // section colours
-      const leg = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll(".sed fieldset.pg")].map((f) => [f.querySelector("legend").textContent.trim(), getComputedStyle(f.querySelector("legend")).color])));
+      const leg = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll(".sed fieldset.pg")].map((f) => [f.querySelector("legend, .grh .grt").textContent.trim(), getComputedStyle(f.querySelector("legend, .grh .grt")).color]   /* (stage 5: the panel header .grh replaces the legend) */)));
       info("legend colours " + JSON.stringify(leg));
       const want = { OSC: "#6E9BE0", FLT: "#6CBE8C", Envelope: "#E3CF5C", LFO: "#E0664A", Effects: "#B77FC4", Arpeggiator: "#6FC2C9" };
-      for (const [k, c] of Object.entries(want)) check(leg[k] === rgb(c), `section colour ${k} = ${c}`, "RD-11", leg[k]);
+      // (stage 5: headers "OSC 1/2", "FLT 2/2", "ENV", "LFO"; EFFECTS / ARP are strip labels, checked in qa-rd3-layout)
+      const alias = { OSC: /^OSC\b/, FLT: /^(FLT|FILTER)\b/, Envelope: /^(Envelope|ENV)\b/i, LFO: /^LFO\b/ };
+      for (const [k, c] of Object.entries(want)) { if (!alias[k]) continue; const key = Object.keys(leg).find((x) => alias[k].test(x)); check(leg[key] === rgb(c), `section colour ${k} (${key}) = ${c}`, "RD-11", leg[key]); }
       // value cell anatomy
       const a = await p.evaluate(() => { const e = document.querySelector(".sed .vc"), cs = (s) => getComputedStyle(e.querySelector(s));
         return { h: e.getBoundingClientRect().height, lab: cs(".vclab").fontSize, val: cs(".vcval").fontSize, bar: e.querySelector(".vcbar").getBoundingClientRect().height, role: e.getAttribute("role"), tab: e.tabIndex,
@@ -41,7 +43,7 @@ const rgb = (h) => { const n = parseInt(h.slice(1), 16); return `rgb(${n >> 16},
       const vt = await p.evaluate(() => { const t = document.querySelector(".sed svg.vz text"); return t ? getComputedStyle(t).fontSize : null; });
       check(!vt || vt === "16px", "graphic labels in the LNP letter only at 16 / 32 px (brief)", "RD-12", vt);
       // OSC picture (WAVE / SHAPE cells in the demo)
-      const osc = await p.evaluate(() => { const s = document.querySelector(".sed fieldset.sc-osc svg.vz"); return s ? s.style.display || "shown" : "absent"; });
+      const osc = await p.evaluate(() => { const s = document.querySelector(".sed fieldset.sc-osc svg.vz, .sed fieldset.sc-osc canvas.grc"); return s ? (s.style.display === "none" ? "none" : "shown") : "absent"; });   // (stage 4/5: graphs.js canvas)
       check(osc === "shown", "OSC panel shows its waveform picture (WAVE / SHAPE cells)", "RD-17", osc);
       // the wheel over a cell scrolls the page and does not change the value
       const cell = p.locator(".sed fieldset.sc-env .vc").first(); await cell.scrollIntoViewIfNeeded();
@@ -66,11 +68,11 @@ const rgb = (h) => { const n = parseInt(h.slice(1), 16); return `rgb(${n >> 16},
   }
   // double click = the sound's own value (brief: "doble clic vuelve al valor de origen"): DEMO PAD U01 has ATK 0 (DESC default 10)
   {
-    const p = await R.open({ width: 1440, height: 1000 });
+    const p = await R.open({ width: 1440, height: 1000, ls: { "lnp.editor.sndview": "list" } });   // (7ba2738: cards by default; this block reads the list)
     await R.tab(p, "sounds", 2500);
     await p.locator("#sb table.snd tbody tr", { hasText: "DEMO PAD" }).locator("button", { hasText: /^Edit$/ }).click();
     await p.waitForSelector(".sed .vc", { timeout: 15000 }); await p.waitForTimeout(1000);
-    const atk = p.locator('.sed fieldset.sc-env .vc[aria-label="ATK"]').first();
+    const atk = p.locator('.sed fieldset.sc-env .vc[aria-label="ATK"], .sed fieldset.sc-env .vc[aria-label="ATTACK"]').first();
     const orig = +(await atk.getAttribute("aria-valuenow"));
     await atk.focus(); for (let i = 0; i < 5; i++) await p.keyboard.press("ArrowUp");
     await atk.dblclick(); await p.waitForTimeout(300);

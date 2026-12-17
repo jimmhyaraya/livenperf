@@ -37,7 +37,7 @@ const otherLang = (lines, lang) => lines.filter((t) => !UNIT_WORDS.test(t.replac
     check(await p.textContent("#bLang") === "EN" && await p.getAttribute("html", "lang") === "es", "click: Spanish, html lang es");
     const m2 = await L.msg(p);
     check(m1 !== m2 && /^Leído: 16 canciones, 16 en el set/.test(m2), "the last message said again in Spanish", m2);
-    check(await p.textContent("#bSend") === "Enviar al FM-1" && /Escribe|escribe|Enviar|cambios/.test(await p.getAttribute("#bSend", "title")), "header button and its tip in Spanish", await p.getAttribute("#bSend", "title"));
+    check(/^Enviar( al FM-1)?$/.test(await p.textContent("#bSend")) && /* (f98e4e7: shorter ES header labels, "Enviar") */ /Escribe|escribe|Enviar|cambios/.test(await p.getAttribute("#bSend", "title")), "header button and its tip in Spanish", await p.getAttribute("#bSend", "title"));
     await p.reload(); await p.waitForTimeout(1800);
     check(await p.textContent("#bLang") === "EN", "the choice survives a reload");
     // the questions in Spanish

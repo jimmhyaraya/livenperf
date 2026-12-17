@@ -89,7 +89,7 @@ const { check, info } = L;
   check(und2 >= 1, `Erase ${nm16}: an Undo appears`, "QW-V20-V15", "only a confirm; the song can be brought back only by Read");
   // the setlist ✕ has Undo (control)
   await L.songPick(p, 0);
-  await p.locator("#lists ol li").first().locator("button", { hasText: "✕" }).click(); await p.waitForTimeout(300);
+  await p.locator("#lists ol li").first().locator("button", { hasText: /^(✕|X)$/ } /* (fc49ce6: ✕ -> X, RD-9) */).click(); await p.waitForTimeout(300);
   check(await p.locator("#lists .undo button").count() === 1, "setlist ✕: Undo shown (control, 1.x behaviour kept)");
 
   // ---- counters vs data

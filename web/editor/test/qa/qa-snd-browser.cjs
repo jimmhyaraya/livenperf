@@ -146,7 +146,7 @@ const sendLabel = (p) => p.textContent("#bSend");
   const w0 = await p.evaluate(() => globalThis.__lnpDemo.writes);
   await rowOf(p, shown).locator("button", { hasText: /^Edit$/ }).click(); await p.waitForTimeout(4000);
   await p.locator(".uEd .sed button", { hasText: /^\+1?$/ }).first().click(); await p.waitForTimeout(600);
-  await p.locator(".uEd button", { hasText: "Close without saving" }).click(); await p.waitForTimeout(1500);
+  await p.locator(".uEd button", { hasText: /^(Close without saving|Discard)$/ } /* (stage 6: "Discard") */).click(); await p.waitForTimeout(1500);
   check(await p.evaluate(() => globalThis.__lnpDemo.writes) === w0, "Discard: nothing written");
   check(JSON.stringify((await unitUsers(p)).find((x) => x.i === 0).p) === JSON.stringify(u1.p), "Discard: U01 values unchanged");
   // edit, change, Save: TRANS +1 on the unit

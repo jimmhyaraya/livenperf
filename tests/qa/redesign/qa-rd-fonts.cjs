@@ -30,7 +30,7 @@ const { check, info } = R;
         if (e.closest("[hidden]") || !e.offsetParent) return;
         if (!/LNP/i.test(getComputedStyle(e).fontFamily.split(",")[0])) return;
         const t = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
-        const bad = [...t].filter((c) => c.charCodeAt(0) > 126);
+        const bad = [...t].filter((c) => { const n = c.charCodeAt(0); return n > 126 && (n < 0xa0 || n > 0xff); });   // (f98e4e7: the LNP fonts hold Latin-1, 0x20-0xff)
         if (bad.length) out.add(t.slice(0, 28) + " [" + [...new Set(bad)].join("") + "]");
       });
       return [...out];

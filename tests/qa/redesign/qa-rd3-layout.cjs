@@ -6,7 +6,8 @@
 const R = require("./qa-rd-lib.cjs");
 const { check, info } = R;
 const rgb = (h) => { const n = parseInt(h.slice(1), 16); return `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`; };
-const GLYPHS = new Set([..." !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"]);
+const GLYPHS = new Set([..." !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+  ...Array.from({ length: 96 }, (_, i) => String.fromCharCode(0xa0 + i))]);   // (f98e4e7: lnp.ttf / lnpbig.ttf hold Latin-1, 0x20-0x7e and 0xa0-0xff)
 (async () => {
   for (const lang of ["en", "es"]) for (const W of [390, 1000, 1280, 1440]) {
     const p = await R.open({ width: W, height: W === 390 ? 844 : 900, lang });
@@ -32,7 +33,7 @@ const GLYPHS = new Set([..." !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQR
     check(r.trunc.length === 0, `${lang} ${W} px: no label cut with an ellipsis`, "RD-12", r.trunc);
     check(miss.length === 0, `${lang} ${W} px: the LNP letter has every character of the view's texts`, "RD-9", miss);
     if (lang === "es") {
-      const eng = (r.text.match(/\b(Undo changes|Close without saving|Save to|SOUNDS|ATTACK|DECAY|RELEASE|SUSTAIN|LEVEL|EFFECTS|KEYBOARD|TO FILTER|TO PITCH|FADE IN)\b/g) || []);
+      const eng = (r.text.match(/\b(Undo changes|Close without saving|Discard|Save to|SOUNDS|ATTACK|DECAY|RELEASE|SUSTAIN|LEVEL|EFFECTS|KEYBOARD|TO FILTER|TO PITCH|FADE IN)\b/g) || []);
       check(eng.length === 0, `es ${W} px: no English in the sound view`, "RD-27", [...new Set(eng)]);
     }
     if (W === 1440 && lang === "en") {

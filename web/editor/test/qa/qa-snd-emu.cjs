@@ -51,7 +51,7 @@ const urow = (p, n) => p.locator("#sb tbody tr", { hasText: n }).first();
   check(await p.locator(".uEd .sed").count() === 1, "Edit open");
   await p.locator(".uEd button", { hasText: /^Save to/ }).click(); await p.waitForTimeout(4000);
   check(dialogs.length === nd, "QW-N1 (emulator) Edit + Save untouched: no question", dialogs.slice(nd).map((d) => d.msg));
-  if (await p.locator(".uEd").count()) { await p.locator(".uEd button", { hasText: "Close without saving" }).click(); await p.waitForTimeout(3000); }
+  if (await p.locator(".uEd").count()) { await p.locator(".uEd button", { hasText: /^(Close without saving|Discard)$/ } /* (stage 6: "Discard") */).click(); await p.waitForTimeout(3000); }
   // rename with accents, 13 chars
   await urow(p, "TEST BRASS").locator("button", { hasText: /^Edit$/ }).click(); await p.waitForTimeout(8000);
   await p.fill(".uEd .sed input[type=text]", "Árbol Ñandú X");
@@ -79,14 +79,14 @@ const urow = (p, n) => p.locator("#sb tbody tr", { hasText: n }).first();
     const tv = await p.textContent(".uEd output.tval").catch(() => "?");
     console.log("     (TRANS 300 in the file -> the editor shows: " + tv + "; import said: " + said + ")");
     check(/\+24|24 semi/.test(tv) || /range|out of|fuera/i.test(said), "QW-N5 TRANS 300: clamped to +24 or the file refused/said", [tv, said]);
-    await p.locator(".uEd button", { hasText: "Close without saving" }).click(); await p.waitForTimeout(3000);
+    await p.locator(".uEd button", { hasText: /^(Close without saving|Discard)$/ } /* (stage 6: "Discard") */).click(); await p.waitForTimeout(3000);
   }
   // (QW-N1 again, on the unit itself) that record holds values the unit clamps: Save untouched asks to save changes
   nd = dialogs.length;
   await urow(p, "OUT OF RANGE").locator("button", { hasText: /^Edit$/ }).click(); await p.waitForTimeout(8000);
   await p.locator(".uEd button", { hasText: /^Save to/ }).click(); await p.waitForTimeout(4000);
   console.log("     (OUT OF RANGE, Edit + Save untouched: " + JSON.stringify(dialogs.slice(nd).map((d) => d.msg)) + ")");
-  if (await p.locator(".uEd").count()) { await p.locator(".uEd button", { hasText: "Close without saving" }).click(); await p.waitForTimeout(3000); }
+  if (await p.locator(".uEd").count()) { await p.locator(".uEd button", { hasText: /^(Close without saving|Discard)$/ } /* (stage 6: "Discard") */).click(); await p.waitForTimeout(3000); }
   // Delete exactly one
   const nBefore = await p.locator("#sb tbody tr").count();
   await urow(p, "OUT OF RANGE").locator("button.danger").click(); await p.waitForTimeout(6000);
