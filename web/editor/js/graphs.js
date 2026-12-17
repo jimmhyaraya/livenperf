@@ -9,18 +9,43 @@
 //                                         "filter" (EDIT page 2), "env", "lfo". false when it has nothing to show.
 //   picture(kind, engine, p, opts)        the same as data (gr-core.js: lines, dots, marks, bars, labels), for tests
 //   panels(engine)                        the kinds it shows: ["osc", "filter", "env", "lfo"] less the ones it has not
-// opts: { bpm (ENV / LFO SYNC, 120), color (the panel's), bg, animate (true: 120 ms between two pictures) }
+//   graphs(engine)                        (2.0, Jim: "cada motor sus propios gráficos") the engine's own list of pictures:
+//                                         [{ id, title, page: 1 | 2 (the EDIT page whose values it shows) | 0 (the sound),
+//                                         why, h (a height in px that suits it) }], ENV and LFO last unless the engine
+//                                         draws its own; draw / picture take an id of it as kind
+// opts: { bpm (ENV / LFO SYNC, 120), color (the panel's), bg, animate (true: 120 ms between two pictures),
+//   data: what the editor knows beyond the sound: { fm6Bank: [27 packed FM6 patches or null] (B1..B27, as read from
+//   the unit), samples: { [set index]: { env: [0..1 ...], loop: [a, b] } } (USR slots the editor has the audio of) } }
 import { P, PE0, modsOf, sameLines, envPicture, lfoPicture, clamp } from "./gr-core.js";
-import { CLASSIC } from "./gr-classic.js";
-import { DIGITAL } from "./gr-digital.js";
-import { FMKEYS } from "./gr-fmkeys.js";
-import { ORGANIC } from "./gr-organic.js";
-import { PHYSICAL } from "./gr-physical.js";
+import ANALOG from "./gr-e-analog.js";
+import LADDER from "./gr-e-ladder.js";
+import ACID from "./gr-e-acid.js";
+import DCO from "./gr-e-dco.js";
+import POLYMOD from "./gr-e-polymod.js";
+import SUPERSAW from "./gr-e-supersaw.js";
+import PHASE from "./gr-e-phase.js";
+import WAVE from "./gr-e-wave.js";
+import CHIP from "./gr-e-chip.js";
+import LA from "./gr-e-la.js";
+import BLADE from "./gr-e-blade.js";
+import FM6 from "./gr-e-fm6.js";
+import OPS4 from "./gr-e-ops4.js";
+import TINE from "./gr-e-tine.js";
+import CLAV from "./gr-e-clav.js";
+import WHEEL from "./gr-e-wheel.js";
+import STRINGS from "./gr-e-strings.js";
+import REED from "./gr-e-reed.js";
+import VOICE from "./gr-e-voice.js";
+import PHYS from "./gr-e-phys.js";
+import NOISE from "./gr-e-noise.js";
+import SAMPLE from "./gr-e-sample.js";
+import SLICE from "./gr-e-slice.js";
+import REZO from "./gr-e-rezo.js";
 
 // the engine numbers of the editor protocol (params.c N_ENGNAME; "-" a retired place)
 export const ENGINE_NAMES = ["ANALOG", "-", "PHASE", "CHIP", "SAMPLE", "VOICE", "-", "WHEEL", "-", "FM6", "PHYS", "NOISE",
   "LADDER", "POLYMOD", "DCO", "ACID", "STRINGS", "TINE", "CLAV", "OPS4", "SLICE", "WAVE", "SUPERSAW", "LA", "REED", "BLADE", "REZO"];
-export const ENGINES = { ...CLASSIC, ...DIGITAL, ...FMKEYS, ...ORGANIC, ...PHYSICAL };
+export const ENGINES = { ANALOG, LADDER, ACID, DCO, POLYMOD, SUPERSAW, PHASE, WAVE, CHIP, LA, BLADE, FM6, OPS4, TINE, CLAV, WHEEL, STRINGS, REED, VOICE, PHYS, NOISE, SAMPLE, SLICE, REZO };   // (one file each: gr-e-<name>.js)
 export const COLORS = { osc: "#6E9BE0", filter: "#6CBE8C", env: "#E3CF5C", lfo: "#E0664A", fx: "#B77FC4", arp: "#6FC2C9" };
 const UI = { well: "#0a0806", line: "#33291d", dim: "#8a6a3a", text: "#ffe2b0" };
 
@@ -30,26 +55,46 @@ export const engineOf = (engine) => {
 };
 const valuesOf = (p) => (Array.isArray(p) || ArrayBuffer.isView(p) ? p : p && p.p ? p.p : []);
 
-export function panels(engine) {
-  const n = engineOf(engine), e = n && ENGINES[n], out = [];
-  if (e && e.osc) out.push("osc");
-  if (e && e.filter) out.push("filter");
-  out.push("env", "lfo");
-  return out;
+const COMMON = [{ id: "env", title: "ENV", page: 0, h: 132, why: "the amplitude envelope (voice.c env_tick)" },
+  { id: "lfo", title: "LFO", page: 0, h: 132, why: "the sound's LFO over time" }];
+export function graphs(engine) {
+  const n = engineOf(engine), e = n && ENGINES[n];
+  if (!e) return COMMON.slice();
+  const own = e.graphs ? e.graphs.map((g) => ({ h: 132, page: 0, ...g })) :
+    [...(e.osc ? [{ id: "osc", title: (e.pages || [])[0] || "OSC", page: 1, h: 132 }] : []), ...(e.filter ? [{ id: "filter", title: (e.pages || [])[1] || "FLT", page: 2, h: 132 }] : [])];
+  const ids = new Set(own.map((g) => g.id));
+  return [...own, ...COMMON.filter((g) => !ids.has(g.id) && !(e.hide || []).includes(g.id))];
 }
+// (1.0 of this module) the four fixed panels: "osc" = the first picture of EDIT page 1, "filter" of page 2
+export function panels(engine) {
+  const gs = graphs(engine), out = [];
+  if (gs.some((g) => g.page === 1)) out.push("osc");
+  if (gs.some((g) => g.page === 2)) out.push("filter");
+  return [...out, ...gs.filter((g) => g.id === "env" || g.id === "lfo").map((g) => g.id)];
+}
+const fnOf = (eng, kind) => {
+  if (eng.draw && eng.draw[kind]) return eng.draw[kind];
+  if (eng[kind] && typeof eng[kind] === "function" && kind !== "env" && kind !== "lfo") return eng[kind];
+  if ((kind === "osc" || kind === "filter") && eng.graphs) {            // the alias: that page's first picture
+    const g = eng.graphs.find((x) => x.page === (kind === "osc" ? 1 : 2));
+    return g && eng.draw && eng.draw[g.id];
+  }
+  return null;
+};
 
 // the picture of one panel, or null
 export function picture(kind, engine, p0, opts = {}) {
-  const p = valuesOf(p0), n = engineOf(engine), eng = n ? ENGINES[n] : null, ctx = { p, bpm: opts.bpm || 120, name: n };
+  const p = valuesOf(p0), n = engineOf(engine), eng = n ? ENGINES[n] : null, ctx = { p, bpm: opts.bpm || 120, name: n, data: opts.data || {} };
   try {
-    if (kind === "env") return (eng && eng.env && eng.env(p, ctx)) || envPicture(p, ctx);
-    if (kind === "lfo") return (eng && eng.lfo && eng.lfo(p, ctx)) || lfoPicture(p, ctx);
-    if (!eng || !eng[kind]) return null;
     const e = Array.from({ length: 8 }, (_, i) => p[PE0 + i] | 0), m = modsOf(p);
-    const pic = eng[kind](e, m.rest, ctx);
+    const own = eng && fnOf(eng, kind);
+    if (kind === "env" && !own) return (eng && eng.env && eng.env(p, ctx)) || envPicture(p, ctx);
+    if (kind === "lfo" && !own) return (eng && eng.lfo && eng.lfo(p, ctx)) || lfoPicture(p, ctx);
+    if (!own) return null;
+    const pic = own(e, m.rest, ctx);
     if (!pic) return null;
     if (eng.ghost !== false && (p[P.ED_FLT] || p[P.ED_SHP])) {           // where the ENV takes it: a ghost of the same
-      const pk = eng[kind](e, m.peak, ctx);
+      const pk = own(e, m.peak, ctx);
       const main = pic.lines.filter((l) => !l.ghost), pm = pk ? pk.lines.filter((l) => !l.ghost) : [];
       if (pk && !sameLines(main, pm)) pic.lines = [...pm.map((l) => ({ pts: l.pts, ghost: true })), ...pic.lines];
     }
@@ -70,7 +115,7 @@ export function draw(canvas, engine, p, kind, opts = {}) {
   const st = last.get(canvas) || {};
   if (st.raf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(st.raf);
   st.raf = 0;
-  const style = { color: opts.color || COLORS[kind] || COLORS.osc, bg: opts.bg === undefined ? UI.well : opts.bg };
+  const style = { color: opts.color || COLORS[kind] || colorOf(engine, kind), bg: opts.bg === undefined ? UI.well : opts.bg };
   if (!pic) { paint(canvas, null, style); last.set(canvas, { pic: null }); return false; }
   const from = st.pic;
   const tween = opts.animate !== false && from && sameShape(from, pic) && !reduced() && typeof requestAnimationFrame === "function";
@@ -86,12 +131,15 @@ export function draw(canvas, engine, p, kind, opts = {}) {
   last.set(canvas, { pic, raf: requestAnimationFrame(step) });
   return true;
 }
+// a picture's colour by the EDIT page it shows: page 1 as OSC, page 2 as FILTER (the UX direction's sections)
+const colorOf = (engine, id) => { const g = graphs(engine).find((x) => x.id === id); return g && g.color ? g.color : g && g.page === 2 ? COLORS.filter : COLORS.osc; };
 const sameShape = (a, b) => a.lines.length === b.lines.length && a.lines.every((l, i) => l.pts.length === b.lines[i].pts.length && !!l.ghost === !!b.lines[i].ghost) &&
-  (a.dots || []).length === (b.dots || []).length && (a.bars || []).length === (b.bars || []).length && (a.marks || []).length === (b.marks || []).length;
+  (a.dots || []).length === (b.dots || []).length && (a.bars || []).length === (b.bars || []).length && (a.marks || []).length === (b.marks || []).length && (a.boxes || []).length === (b.boxes || []).length;
 function mix(a, b, k) {
   const L = (x, y) => x + (y - x) * k;
   return { ...b,
     lines: b.lines.map((l, i) => ({ ...l, pts: l.pts.map((q, j) => [q[0], L(a.lines[i].pts[j][1], q[1])]) })),
+    boxes: (b.boxes || []).map((r, i) => ({ ...r, x0: L(a.boxes[i].x0, r.x0), x1: L(a.boxes[i].x1, r.x1), y0: L(a.boxes[i].y0, r.y0), y1: L(a.boxes[i].y1, r.y1) })),
     dots: (b.dots || []).map((q, i) => [L(a.dots[i][0], q[0]), L(a.dots[i][1], q[1])]),
     marks: (b.marks || []).map((x, i) => L(a.marks[i], x)),
     bars: (b.bars || []).map((r, i) => ({ ...r, y0: L(a.bars[i].y0, r.y0), y1: L(a.bars[i].y1, r.y1) })) };
@@ -151,12 +199,24 @@ export function paint(target, pic, style = {}) {
   for (const x of pic.marks || []) { const xx = Math.round(X(x)) + 0.5; ctx.beginPath(); ctx.moveTo(xx, 0); ctx.lineTo(xx, H); ctx.stroke(); }
   ctx.setLineDash([]); ctx.globalAlpha = 1;
   for (const [x, y] of pic.dots || []) { ctx.beginPath(); ctx.arc(X(x), Y(y), 5, 0, 2 * Math.PI); ctx.fillStyle = UI.well; ctx.fill(); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke(); }
+  // boxes: an outline (a modulator, a slice) or filled (a carrier, the chosen one), their words inside
+  ctx.font = "16px LNP, monospace";
+  for (const b of pic.boxes || []) {
+    const x0 = Math.round(X(b.x0)) + 0.5, x1 = Math.round(X(b.x1)) - 0.5, y0 = Math.round(Y(b.y1)) + 0.5, y1 = Math.round(Y(b.y0)) - 0.5;
+    ctx.globalAlpha = b.ghost ? 0.35 : 1;
+    if (b.fill) { ctx.fillStyle = color; ctx.fillRect(x0 - 0.5, y0 - 0.5, x1 - x0 + 1, y1 - y0 + 1); }
+    else { ctx.fillStyle = UI.well; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); }
+    if (b.text != null) { ctx.fillStyle = b.fill ? UI.well : UI.text; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(b.text).toUpperCase(), (x0 + x1) / 2, (y0 + y1) / 2 + 1); }
+  }
+  ctx.globalAlpha = 1;
   // words: the summary top right, the labels where they say; the device's own letters
   ctx.font = "16px LNP, monospace"; ctx.textBaseline = "top"; ctx.fillStyle = UI.dim;
   if (pic.label) { ctx.textAlign = "right"; ctx.fillText(String(pic.label).toUpperCase(), W - 8, 6); }
   for (const t of pic.labels || []) {
     ctx.textAlign = t.align === "center" ? "center" : t.align === "right" ? "right" : "left";
-    ctx.textBaseline = t.y < 0.5 ? "bottom" : "top";
+    ctx.fillStyle = t.color === "text" ? UI.text : t.color === "line" ? color : UI.dim;
+    if (t.valign) { ctx.textBaseline = t.valign === "middle" ? "middle" : t.valign; ctx.fillText(String(t.text).toUpperCase(), X(t.x), Y(t.y)); continue; }
+    ctx.textBaseline = t.y < 0.5 ? "bottom" : "top";               // (no valign: under the picture, or from y down)
     ctx.fillText(String(t.text).toUpperCase(), X(t.x), t.y < 0.5 ? H - 4 : Y(t.y));
   }
   if (g.logX) { ctx.textAlign = "center"; ctx.textBaseline = "bottom"; for (const [f, s] of [[100, "100"], [1000, "1K"], [10000, "10K"]]) ctx.fillText(s, X(Math.log(f / 20) / Math.log(1000)), H - 2); }

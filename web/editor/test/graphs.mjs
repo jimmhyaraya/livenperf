@@ -3,7 +3,7 @@
 // 8 values give well-formed pictures; the shared curves behave as the firmware's; a mock canvas takes every picture.
 //   node test/graphs.mjs
 import assert from "node:assert/strict";
-import { picture, panels, paint, ENGINES, ENGINE_NAMES, engineOf } from "../js/graphs.js";
+import { picture, panels, graphs, paint, ENGINES, ENGINE_NAMES, engineOf } from "../js/graphs.js";
 import { svf, cutoffHz, timeMs, lfoHz, FREQS, P, PE0, esyncMs, ladder } from "../js/gr-core.js";
 
 let n = 0;
@@ -45,7 +45,8 @@ for (const name of names) {
   const eng = ENGINES[name];
   ok(ENGINE_NAMES.includes(name), name + " has an engine number");
   ok(Array.isArray(eng.defaults) && eng.defaults.length === 8, name + ": its 8 defaults");
-  const kinds = panels(name);
+  const gl = graphs(name), kinds = [...new Set([...panels(name), ...gl.map((g) => g.id)])];
+  if (eng.graphs) for (const g of eng.graphs) ok(g.id && g.title && g.why && [0, 1, 2].includes(g.page ?? 0) && eng.draw && eng.draw[g.id], `${name} ${g.id}: titled, explained, drawn`);
   const sets = [{ what: "defaults", e: eng.defaults, p: {} }, ...(eng.examples || []).map((x) => ({ what: x.name, e: x.e, p: x.p || {} }))];
   for (let k = 0; k < 8; k++) for (const v of [0, 31, 64, 96, 127]) { const e = eng.defaults.slice(); e[k] = v; sets.push({ what: `E${k}=${v}`, e, p: {} }); }
   for (const s of sets) {
@@ -59,12 +60,18 @@ for (const name of names) {
     for (const kind of kinds) finitePic(picture(kind, name, p), `${name} ${s.what} ${kind} (ENV mod)`);
   }
   // a value of the first page moves the first picture, one of the second the second (where the engine has them)
-  for (const [kind, ks] of [["osc", [0, 1, 2, 3]], ["filter", [4, 5, 6, 7]]]) {
+  const pageOf = [["osc", 1], ["filter", 2], ...gl.filter((g) => g.page && !g.still).map((g) => [g.id, g.page])];
+  for (const [kind, pg] of pageOf) {
+    const ks = pg === 1 ? [0, 1, 2, 3] : [4, 5, 6, 7];
     if (!kinds.includes(kind) || eng.still === kind) continue;
     const p0 = base(); eng.defaults.forEach((v, i) => (p0[PE0 + i] = v));
     const a = JSON.stringify(picture(kind, name, p0));
     const moved = ks.some((k) => [0, 40, 90, 127].some((v) => { const p = p0.slice(); p[PE0 + k] = v; return JSON.stringify(picture(kind, name, p)) !== a; }));
     ok(moved, `${name}: the ${kind} picture follows its page's values`);
+  }
+  for (const g of gl) {                                                      // what the editor knows beyond the sound
+    const p = base(); eng.defaults.forEach((v, i) => (p[PE0 + i] = v));
+    finitePic(picture(g.id, name, p, { data: { fm6Bank: [], samples: {} } }), `${name} ${g.id} (empty data)`);
   }
 }
 ok(engineOf(0) === "ANALOG" && engineOf("analog") === "ANALOG" && engineOf(1) === null, "engine by number or name");
