@@ -294,7 +294,7 @@ export function songUnpack4(c) {
 // places on MODE PAT, and the song's own drums (kit + values). The editor's model of it: s.v5 = {pl[16], arp[8], dkit, dathi, dp[64]}
 export const SONG5 = { place: 24, PL: 7, NPL: 16, arp: 136, ARPL: 9, NARP: 7, dkit: 208, dathi: 209, dp: 210, NDR: 64, LV_OWN: 0xFF, PAN_OWN: -128 };
 export const emptyPlace = () => ({ on: false, user: 0, e: 0, p: 0, mpat: false, mute: false, level: null, pan: null, pat: 0, layer: 0 });
-export const defaultDrums = () => { const dp = new Array(SONG5.NDR).fill(0); dp[P_LEVEL] = SONG4.LV_DEF; return { dkit: 0, dathi: 0, dp }; };
+export const defaultDrums = () => { const dp = new Array(SONG5.NDR).fill(0); dp[P_LEVEL] = SONG4.LV_DEF; dp[63] = 2085 & 255; return { dkit: 0, dathi: 2085 >> 8, dp }; };   // (as the unit saves a song with no drums: kit 1, P_AT 2085)
 // the places a v5 record holds, from its bytes
 export function unpack5(c) {
   const F = SONG5, pl = [], arp = [];
@@ -347,7 +347,7 @@ export function song4to5(c4) {
   }
   ar.forEach((a, j) => c.set(a, F.arp + j * F.ARPL));
   if (dr !== 0xFF) { c[F.dkit] = c4[G.dkit]; c[F.dathi] = c4[G.dathi]; c.set(c4.subarray(G.dp, G.dp + G.NDR), F.dp); }
-  else { const d = defaultDrums(); d.dkit = 1; c[F.dkit] = d.dkit; c[F.dathi] = d.dathi; c[F.dp] = d.dp[0]; }
+  else { const d = defaultDrums(); c[F.dkit] = d.dkit; c[F.dathi] = d.dathi; c[F.dp] = d.dp[0]; c[F.dp + 63] = d.dp[63]; }
   return c;
 }
 // v5 -> the editor's legacy v4 projection (for the views that still read s.snd / s.ref): places keep their index, no drum place

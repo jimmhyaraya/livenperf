@@ -1008,7 +1008,7 @@ function drumsCard5(s) {
     h("p", { class: "note" }, T("v5DrumsNote")),
     h("div", { class: "grid" },
       f(T("v5Kit"), names ? sel(names.map((n, i) => [i, n || `${T("v5Kit")} ${i + 1}`]), v.dkit, (x) => { ch5(s, () => { v.dkit = x; }); render(); })
-        : h("input", { type: "number", min: 1, max: 64, value: v.dkit + 1, oninput: (e) => ch5(s, () => { v.dkit = Math.max(0, Math.min(63, Math.round(+e.target.value || 1) - 1)); }) })),
+        : h("input", { type: "number", min: 1, max: 46, value: Math.min(46, v.dkit + 1), oninput: (e) => ch5(s, () => { v.dkit = Math.max(0, Math.min(45, Math.round(+e.target.value || 1) - 1)); }) })),
       f(T("v5Level"), val(0, 0, 127, 104)),
       f(T("v5Pan"), pan),
       h("label", { class: "f row" }, h("input", { type: "checkbox", checked: !!v.dp[40], onchange: (e) => ch5(s, () => { v.dp[40] = e.target.checked ? 1 : 0; }) }), h("span", {}, T("v5Mute"))),
@@ -1771,11 +1771,12 @@ function fadersCard(so) {
 function pedalsTab() {
   const so = st.setobj;
   const codeEditor = (i) => {
-    const c = so.ped[i], kind = c === LNP.PED_OFF ? "off" : c < 128 ? "cc" : "note", val = c === LNP.PED_OFF ? 0 : c & 127;
-    const set = (k, v) => { so.ped[i] = k === "off" ? LNP.PED_OFF : k === "cc" ? Math.max(0, Math.min(127, v)) : 0x80 + Math.max(1, Math.min(127, v)); render(); };
+    const OFF = i >= 13 ? 0 : LNP.PED_OFF;                  // (STOP and ALL MUTE: 0 is OFF, and they take a CC only)
+    const c = so.ped[i], kind = c === OFF ? "off" : c < 128 ? "cc" : "note", val = c === OFF ? 0 : c & 127;
+    const set = (k, v) => { so.ped[i] = k === "off" ? OFF : k === "cc" ? Math.max(0, Math.min(127, v)) : 0x80 + Math.max(1, Math.min(127, v)); render(); };
     return h("div", { class: "code" },
       h("select", { onchange: (e) => set(e.target.value, e.target.value === "note" ? 60 : 20 + i) },
-        opt("off", T("off"), kind), opt("cc", "CC", kind), opt("note", "NOTE", kind)),
+        opt("off", T("off"), kind), opt("cc", "CC", kind), i < 13 ? opt("note", "NOTE", kind) : null),
       kind === "off" ? null : h("input", { type: "number", min: kind === "cc" ? 0 : 1, max: 127, value: val, onchange: (e) => set(kind, +e.target.value) }));
   };
   const dup = new Set(so.ped.filter((c, i) => c !== LNP.PED_OFF && so.ped.indexOf(c) !== i));
