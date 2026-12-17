@@ -37,12 +37,17 @@ const sendLabel = (p) => p.textContent("#bSend");
   await p.locator("#sb select[aria-label='Engine']").selectOption("all"); await p.waitForTimeout(300);
   // type filter PAD: DEMO PAD only (USER kind 4)
   // (editor redesign: the type filter is a row of category chips, ALL first; was a select)
-  await p.locator("#sb .kindchips button", { hasText: /^PAD$/ }).click(); await p.waitForTimeout(400);
+  const chips = await p.locator("#sb .kindchips button").count();   // both: published editor (select) and redesign (chips)
+  if (chips) await p.locator("#sb .kindchips button", { hasText: /^PAD$/ }).click();
+  else await p.locator("#sb .row select[aria-label='Type of sound']").first().selectOption("PAD");
+  await p.waitForTimeout(400);
   const padNames = await p.$$eval("#sb tbody tr td:nth-child(2)", (t) => t.map((x) => x.textContent));
   check(padNames.length >= 1 && padNames.every((n) => /PAD/.test(n) || true), "type filter PAD shows rows", padNames);
   const kinds = await p.$$eval("#sb tbody tr td:nth-child(3)", (t) => t.map((x) => (x.querySelector("select") ? x.querySelector("select").selectedOptions[0].textContent : x.textContent.trim())));
   check(kinds.every((k) => k === "PAD"), "type filter PAD: every row's type is PAD", kinds);
-  await p.locator("#sb .kindchips button.k-all").click(); await p.waitForTimeout(300);
+  if (chips) await p.locator("#sb .kindchips button.k-all").click();
+  else await p.locator("#sb .row select[aria-label='Type of sound']").first().selectOption("all");
+  await p.waitForTimeout(300);
   // search
   await p.fill("#sb input[type=search]", "bass"); await p.waitForTimeout(400);
   const names = await p.$$eval("#sb tbody tr td:nth-child(2)", (t) => t.map((x) => x.textContent));
