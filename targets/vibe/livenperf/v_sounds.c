@@ -282,6 +282,8 @@ static void vo_draw(void)
     {
         uint32_t w = (uint32_t)vg_text(b, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
         vg_text("BPM", 474 - (int)w - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
+        if (lnp_dirty() && !lnp_show)
+            vg_rect(474 - (int)w - 46, 14, 6, 10, VS_RE);   /* (QA D11) */
     }
     for (r = 0; r < LNP_PON_NPL && r < 16u; r++) {
         int x = (int)(r % 4u) * VO_GW, y = VO_GY + (int)(r / 4u) * VO_GH, on = r == lnp_pon_row;

@@ -2673,6 +2673,8 @@ static void vx_head(const char *a, const char *b)  /* "REH  FILES  LOAD SAMPLE",
     fmt_int(t, (int32_t)bpm_div());
     w = vg_text(t, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
     vg_text("BPM", 474 - w - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
+    if (lnp_dirty() && !lnp_show)
+        vg_rect(474 - w - 46, 14, 6, 10, VS_RE);   /* (QA D11) */
     vg_rect(0, 37, 480, 1, VS_SEP);
 }
 static void vx_strip(const char *l, const char *r) /* the file's strip under the head */

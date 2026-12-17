@@ -139,6 +139,8 @@ static void vg_head(void)
     fmt_int(b, (int32_t)bpm_div());
     w = vg_text(b, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
     vg_text("BPM", 474 - w - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
+    if (lnp_dirty() && !lnp_show)
+        vg_rect(474 - w - 46, 14, 6, 10, VS_RE);   /* (QA D11) */
     vg_rect(0, 37, 480, 1, VS_SEP);
     vg_pages();
     vg_rect(0, 40, 480, 27, VS_BG2);

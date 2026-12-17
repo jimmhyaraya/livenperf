@@ -751,6 +751,8 @@ static void vs_brw_head2(int tab)                  /* tab: 0 SOUNDS, 1 BROWSE li
     fmt_int(b, (int32_t)bpm_div());
     w = (uint32_t)vg_text(b, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
     vg_text("BPM", 474 - (int)w - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
+    if (lnp_dirty() && !lnp_show)
+        vg_rect(474 - (int)w - 46, 14, 6, 10, VS_RE);   /* (QA D11: the red mark on every header, at once) */
     vg_rect(0, 37, 480, 1, VS_SEP);
     if (tab < 0)
         return;
