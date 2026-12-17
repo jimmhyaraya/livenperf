@@ -5,7 +5,7 @@
 // The firmware is the single source of truth: change lnp_song.c first, then this table.
 
 export const LNP = {
-  SND: 7, PER_BANK: 3, BANKS: 9, SONGS: 27, SETMAX: 32, SCN: 8, UGR: 8, UGRL: 6, PA0: 11, PA: 14,
+  SND: 7, PER_BANK: 3, BANKS: 9, SONGS: 27, SETMAX: 32, SCN: 8, UGR: 8, UGRL: 6, PA0: 11, PA: 15,
   USED: 0xA6, VER: 2, SET_MAGIC: 0x3154534C, NONE: 0xFF, SCN_USED: 0x5C, PED_OK: 0xA5, EXT_OK: 0x5E, PED_OFF: 0x80,
   UP_PMAX: 72, ARP_PATN: 16,
   NREF: 9, SNDS: 16, REF_NONE: 0, REF_FAC: 1, REF_USR: 2,   // (0.7) sounds 8..16 of a song, by reference (lnp_ref_t)
@@ -65,7 +65,7 @@ export const SCOL = ["#6E9BE0", "#6CBE8C", "#E3CF5C", "#E0664A", "#D05470", "#B7
 export const SCOLN = ["BLUE", "GREEN", "YELLW", "ORANG", "RED", "PINK", "CYAN", "WHITE"];
 export const DRUM_LANE = ["KICK", "KICK 2", "SNARE", "CLAP", "HAT", "OPEN HAT", "PEDAL", "RIM",
   "SNARE 2", "LOW TOM", "HI TOM", "CRASH", "RIDE", "SHAKER", "CONGA", "COWBELL"];
-export const PED_ACTION = ["SONG-", "SONG+", "PART-", "PART+", "TAP", "PART#", "SND-", "SND+", "LATCH", "MUTE", "PUNCH", "END", "DROP", "STOP"];   // (2.0: SND-/SND+ step the sound, MUTE mutes the drums, STOP lets the ringing sounds go; STOP is kept in ext[5])
+export const PED_ACTION = ["SONG-", "SONG+", "PART-", "PART+", "TAP", "PART#", "SND-", "SND+", "LATCH", "DRUMS", "PUNCH", "END", "DROP", "STOP", "MUTE"];   // (2.0: SND-/SND+ step the sound, MUTE mutes the drums, STOP lets the ringing sounds go; STOP is kept in ext[5])
 export const PED_STOP_DEFAULT = 86;   // (2.0: STOP's CC lives in ext[7]: < 0x80 the CC, else (1.x's VEL mark) the default)
 export const QUANT = ["NOW", "1 BAR", "2 BARS", "4 BARS"];
 
@@ -451,11 +451,11 @@ export function decodeSetobj(b) {
       row: [0, 1, 2, 3, 4, 5].map((r) => (has ? v.getUint32(p + 8 + 4 * r, true) : 0)) });
   }
   // the pedal map: defaults CC 20..32 (lnp_boot), the stored one when its mark is there
-  const ped = PED_ACTION.map((_, i) => (i === 12 ? 85 : i === 13 ? PED_STOP_DEFAULT : 20 + i));   // (DROP CC 85: 32 is the bank select's LSB)
+  const ped = PED_ACTION.map((_, i) => (i === 12 ? 85 : i === 13 ? PED_STOP_DEFAULT : i === 14 ? 0 : 20 + i));   // (DROP CC 85: 32 is the bank select's LSB)
   if (len >= S.ext && o[S.ped + LNP.PA0] === LNP.PED_OK) for (let i = 0; i < LNP.PA0; i++) ped[i] = o[S.ped + i];
   else if (len >= S.ext && o[S.ped + LNP.PA0 - 1] === LNP.PED_OK) for (let i = 0; i < LNP.PA0 - 1; i++) ped[i] = o[S.ped + i];
   let quant = 0, countIn = 0;
-  if (len >= S.size && o[S.ext] === LNP.EXT_OK) { quant = o[S.ext + 1] & 3; countIn = o[S.ext + 2] & 1; ped[11] = o[S.ext + 3]; ped[12] = o[S.ext + 4]; if (o[S.ext + 7] < 0x80 && o[S.ext + 7]) ped[13] = o[S.ext + 7]; }   // (2.0: ext[7] STOP's CC; 0 or a 1.x mark >= 0x80 = the default)
+  if (len >= S.size && o[S.ext] === LNP.EXT_OK) { quant = o[S.ext + 1] & 3; countIn = o[S.ext + 2] & 1; ped[11] = o[S.ext + 3]; ped[12] = o[S.ext + 4]; const st7 = o[S.ext + 7]; if (st7 >= 1 && st7 < 0x80) ped[13] = st7; else if (st7 === 0x80) ped[13] = 0; const m5 = o[S.ext + 5] ^ 0x80; if (o[S.ext + 5] && m5 < 0x80) ped[14] = m5; }   // (ext[7] STOP: 1..127 its CC, 0x80 OFF, else 86; ext[5] master MUTE = code ^ 0x80, 0 OFF)   // (2.0: ext[7] STOP's CC; 0 or a 1.x mark >= 0x80 = the default)
   const r2 = set.rsv[2];
   const out = { raw: o, len, set, scn, ugr, ped, quant, countIn,
     mono: (r2 >> 1) & 1, midi: decodeMidi(o, set), fad: decodeFad(o, len) };
@@ -531,9 +531,16 @@ export function encodeSetobj(d) {
   for (let i = 0; i < LNP.PA0; i++) o[S.ped + i] = d.ped[i];
   o[S.ped + LNP.PA0] = LNP.PED_OK;
   o[S.ext] = LNP.EXT_OK; o[S.ext + 1] = d.quant & 3; o[S.ext + 2] = d.countIn & 1; o[S.ext + 3] = d.ped[11]; o[S.ext + 4] = d.ped[12];
-  if (d.ped[13] !== undefined) {                         // (ext[7]: a CC < 0x80 is STOP's; the default writes nothing, or 0x80 over a CC set before)
-    if (d.ped[13] !== PED_STOP_DEFAULT && d.ped[13] > 0 && d.ped[13] < 0x80) o[S.ext + 7] = d.ped[13];
-    else if (o[S.ext + 7] > 0 && o[S.ext + 7] < 0x80) o[S.ext + 7] = 0x80;
+  // (ext[7] STOP: its CC, 0x80 OFF, the default 86 leaves a byte of 0 or >= 0xC0 as it came; ext[5] master MUTE = code ^ 0x80, 0 OFF)
+  if (d.ped[13] !== undefined) {
+    const v = d.ped[13], b7 = o[S.ext + 7];
+    if (v === 0) o[S.ext + 7] = 0x80;
+    else if (v !== PED_STOP_DEFAULT) o[S.ext + 7] = v;
+    else if (b7 >= 1 && b7 < 0xC0) o[S.ext + 7] = PED_STOP_DEFAULT;
+  }
+  if (d.ped[14] !== undefined) {
+    const v = d.ped[14];
+    if (v > 0 && v < 0x80) o[S.ext + 5] = v ^ 0x80; else if (o[S.ext + 5] && (o[S.ext + 5] ^ 0x80) < 0x80) o[S.ext + 5] = 0;
   }
   return o;
 }
