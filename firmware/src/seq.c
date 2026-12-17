@@ -3250,6 +3250,7 @@ static void __attribute__((noinline)) midi_cc(track_t *t, uint32_t cc, uint32_t 
     if (!d || d->max <= d->min)
         return;
     *slot = (int16_t)(d->min + ((int32_t)value * (d->max - d->min) + 63) / 127);
+    lnp_on_cc_mix(t, slot);                           /* LIVEnPERF 2.0: CC 7 / 10, momentary (lnp_seq.c) */
 }
 
 /* MIDI clock in (GLO > SYSTEM > SYNC = USB or TRS; after Felucca 1.0's midi_clock.c, from contributions by

@@ -610,6 +610,11 @@ int main(void)
         lnp_min_what(w);
         CHECK(!strcmp(w, "N40/10 > DRUMS"), "7: LAST IN: %s", w);
         midi(0x89u, 40u, 0u);
+        lnp_mpc_off = 1;                                 /* (QA QW-V20-M3) a PC, PC off: nothing done, said so */
+        midi(0xC0u | ((lnp_pch - 1u) & 15u), 5u, 0u);
+        lnp_min_what(w);
+        CHECK(strstr(w, "PC6/") == w && strstr(w, " > IGNORED"), "M3: LAST IN: a PC with PC off: %s", w);
+        lnp_mpc_off = 0;
         lnp_stage = 0;
         open_page(GR_LPED);                              /* M7: the pedal's LEARN, the remote's rules */
         lnp_pact = LNP_PA_SONGU;
@@ -632,6 +637,13 @@ int main(void)
         CHECK(lnp_ped[LNP_PA_SONGU] == 128u + 72u && !strcmp(ui.msg, "USED BY PLAY"), "M7: the remote's PLAY: (%s)",
               ui.msg);
         midi(0xB0u, 112u, 0u);
+        lnp_plearn = 1;                                  /* (QA QW-V20-M1) LEARN armed, HOME to STAGE: let go */
+        lnp_poll();
+        CHECK(lnp_plearn, "M1: LEARN armed on MIDI 5");
+        lnp_stage = 1;
+        lnp_poll();
+        CHECK(!lnp_plearn && !lnp_ppend, "M1: STAGE: LEARN let go (%u %u)", lnp_plearn, lnp_ppend);
+        lnp_stage = 0;
         lnp_plearn = 0;
         lnp_ped[LNP_PA_SONGU] = 21u;
         lnp_ped_sync();

@@ -679,6 +679,53 @@ UI_SMALL static void lnp_pv_keep(void)                   /* (1.2) the sound hear
 }
 
 static lnp_snd_t lnp_snd_gone;                   /* (lnp_capture's: a place's record kept, off the stack) */
+/* (2.0, QA Web M2, the coordinator) CC 7 / CC 10 over MIDI are momentary, as the tempo ALGORITHM moves: not "unsaved",
+ * SAVE / STORE writes them (lnp_seq.h lnp_ccm_on, set in seq.c midi_cc). The place each track holds, taken for the
+ * values MIDI set since the last look */
+UI_SMALL static void lnp_ccm_bind(void)
+{
+    uint32_t t, m;
+    fm1_irq_off();
+    m = lnp_ccm_new;
+    lnp_ccm_new = 0;
+    fm1_irq_on();
+    for (t = 0; t < NTRK; t++)
+        if ((m >> t) & 1u)
+            lnp_ccm_pl[t] = (uint8_t)(t == TRK_DRUM ? LNP_PL_DRUM : lnp_tsnd[t]);
+}
+UI_SMALL static void lnp_ccm_off(uint32_t t)            /* track t's: gone (another sound on it, another song) */
+{
+    fm1_irq_off();
+    lnp_ccm_on &= (uint8_t)~(3u << (2u * (t % NTRK)));
+    lnp_ccm_new &= (uint8_t)~(1u << (t % NTRK));
+    fm1_irq_on();
+}
+static const int16_t *lnp_ccm_val(uint32_t t, uint32_t b)   /* what CC 7 (b 0) / CC 10 (b 1) set on track t */
+{
+    return b ? &trk[t % NTRK].p[P_PAN] : t == TRK_DRUM ? &song.g[G_DRLVL] : &trk[t % NTRK].p[P_LEVEL];
+}
+static int lnp_ccm_holds(uint32_t t, uint32_t b)         /* 1: track t's level / pan still as MIDI set it */
+{
+    return ((lnp_ccm_on >> (2u * t + b)) & 1u) && *lnp_ccm_val(t, b) == lnp_ccm_v[t][b];
+}
+/* a capture s of song k (o: as stored) with the values MIDI set put back as stored */
+UI_SMALL static void lnp_ccm_back(lnp_song_t *s, const lnp_song_t *o, uint32_t k)
+{
+    uint32_t t, b, n;
+    lnp_ccm_bind();
+    for (t = 0; t < NTRK; t++)
+        for (b = 0; b < 2u; b++)
+            if (lnp_ccm_holds(t, b) && (n = lnp_ccm_pl[t]) == (t == TRK_DRUM ? LNP_PL_DRUM : lnp_tsnd[t]) &&
+                n <= LNP_PL_DRUM)
+                lnp_sp_set(&s->snd[n], b ? P_PAN : P_LEVEL, LNP_SP(&o->snd[n], b ? P_PAN : P_LEVEL));
+    if (lnp_mix_k != k + 1u)
+        return;
+    for (n = 0; n < LNP_SNDS; n++)                       /* (the places off the players, as they were left: lnp_snd_on) */
+        if (((lnp_mix_has >> n) & 1u) && n != lnp_tsnd[0] && n != lnp_tsnd[1] && n != lnp_tsnd[2])
+            for (b = 0; b < 2u; b++)
+                if ((lnp_mix_mom >> (2u * n + b)) & 1u)
+                    lnp_sp_set(&s->snd[n], b ? P_PAN : P_LEVEL, LNP_SP(&o->snd[n], b ? P_PAN : P_LEVEL));
+}
 UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as they are now -> s (its name kept) */
 {
     uint32_t i, j;
@@ -984,6 +1031,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     lnp_latch_off();                                     /* (8: the pedal's LATCH let go with the song) */
     lnp_lay_k = 0, lnp_lay_cp = LNP_NONE;               /* (2.0, E7: a LAYER not saved: gone, as the levels) */
     lnp_mix_k = 0;                                       /* (2.0, E30: the levels kept, gone with the song) */
+    lnp_ccm_off(0), lnp_ccm_off(1), lnp_ccm_off(2), lnp_ccm_off(TRK_DRUM);   /* (2.0, QA Web M2: MIDI's, with it) */
     if (lnp_set_dirty && !lnp_show)
         lnp_set_save();                                  /* (the scenes edited of the song before: kept) */
     song.g[G_BPM] = (int16_t)clamp(s->bpm, GP[G_BPM].min, GP[G_BPM].max);
@@ -1375,15 +1423,35 @@ UI_SMALL static void lnp_snd_on(uint32_t ti, uint32_t n)
     track_t *t = &trk[ti % NTRK];
     uint32_t o = lnp_tsnd[ti % NTRK < NPART ? ti % NTRK : 0u];
     if (!is_drum(t) && o < LNP_SNDS && o != n && lnp_cur != LNP_NONE && !(lnp_pv.on && lnp_pv.trk == ti)) {
+        uint32_t b;
         if (lnp_mix_k != lnp_cur + 1u)                   /* (2.0, QA QW-V20-E30: the sound it leaves keeps its level */
-            lnp_mix_k = (uint8_t)(lnp_cur + 1u), lnp_mix_has = 0;   /* and pan until SAVE, MIX's rows one by one) */
+            lnp_mix_k = (uint8_t)(lnp_cur + 1u), lnp_mix_has = 0, lnp_mix_mom = 0;   /* and pan until SAVE, MIX's rows
+                                                         * one by one) */
         lnp_mix_lv[o] = (int8_t)(t->p[P_LEVEL] & 127);
         lnp_mix_pn[o] = (int8_t)clamp(t->p[P_PAN], -64, 63);
         lnp_mix_has |= (uint16_t)(1u << o);
+        lnp_ccm_bind();                                  /* (2.0, QA Web M2: what MIDI set there, momentary still) */
+        lnp_mix_mom &= ~(3u << (2u * o));
+        for (b = 0; b < 2u; b++)
+            if (ti % NTRK < NPART && lnp_ccm_holds(ti % NTRK, b) && lnp_ccm_pl[ti % NTRK] == o)
+                lnp_mix_mom |= 1u << (2u * o + b);
     }
     lnp_snd_to(t, s, n, 0);
-    if (!is_drum(t) && n < LNP_SNDS && lnp_mix_k == lnp_cur + 1u && ((lnp_mix_has >> n) & 1u))
+    if (!is_drum(t) && ti % NTRK < NPART && lnp_tsnd[ti % NTRK] != n)
+        lnp_ccm_off(ti);                                 /* (M2: another sound on it) */
+    if (!is_drum(t) && n < LNP_SNDS && lnp_mix_k == lnp_cur + 1u && ((lnp_mix_has >> n) & 1u)) {
+        uint32_t b, m = (lnp_mix_mom >> (2u * n)) & 3u;
         t->p[P_LEVEL] = lnp_mix_lv[n], t->p[P_PAN] = lnp_mix_pn[n];   /* (E30: back as it was left) */
+        lnp_mix_mom &= ~(3u << (2u * n));
+        for (b = 0; b < 2u; b++)                         /* (M2: as MIDI left it, momentary again) */
+            if ((m >> b) & 1u) {
+                fm1_irq_off();
+                lnp_ccm_v[ti % NTRK][b] = t->p[b ? P_PAN : P_LEVEL];
+                lnp_ccm_pl[ti % NTRK] = (uint8_t)n;
+                lnp_ccm_on |= (uint8_t)(1u << (2u * (ti % NTRK) + b));
+                fm1_irq_on();
+            }
+    }
     if (!is_drum(t)) {
         lnp_tsnd[ti] = (uint8_t)n;
         t->p[P_MUTE] = 0;

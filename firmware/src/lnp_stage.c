@@ -815,6 +815,7 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
     s = (lnp_song_t *)lnp_stage_buf();                    /* (the editor's snapshot, if any, is gone) */
     memcpy(s, o, sizeof *s);
     lnp_capture(s, lnp_cur);
+    lnp_ccm_back(s, o, lnp_cur);                         /* (2.0, QA Web M2: CC 7 / 10 over MIDI, as the tempo below) */
     if (lnp_cap_nobpm || (lnp_bpm_mom >= 0 && song.g[G_BPM] == lnp_bpm_mom))
         s->bpm = o->bpm;                                 /* (1.4.4, the coordinator: a tempo tapped is not asked for;
                                                           * 2.0, E28: ALGORITHM's or TAP's, while it stands, is not

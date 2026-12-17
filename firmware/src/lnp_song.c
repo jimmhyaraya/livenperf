@@ -595,6 +595,8 @@ static uint8_t lnp_lay_cp = 0xFFu, lnp_lay_snap[LNP_SNDS];   /* (QA E21) KNOB 2'
 static uint8_t lnp_mix_k;                        /* song + 1 (0: none kept) */
 static uint16_t lnp_mix_has;                     /* the places kept */
 static int8_t lnp_mix_lv[LNP_SNDS], lnp_mix_pn[LNP_SNDS];
+static uint32_t lnp_mix_mom;                     /* (2.0, QA Web M2) kept as MIDI CC 7 / 10 left them: bit 2n level, 2n + 1
+                                                  * pan (momentary: lnp_ccm_back) */
 UI_SMALL static void lnp_mix_apply(lnp_song_t *s, uint32_t k)
 {
     uint32_t n;

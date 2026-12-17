@@ -244,6 +244,14 @@ static void lnp_on_mel_tick(track_t *t);
 static void lnp_grid_block(void);
 static void lnp_count_in(uint32_t n);
 static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
+/* (2.0, QA Web M2, the coordinator) CC 7 / CC 10 over MIDI, as the tempo ALGORITHM moves (lnp_bpm_mom): momentary, not
+ * "unsaved"; SAVE / STORE writes them. Per track (the drums' level is GLO's G_DRLVL): the value MIDI set and the place
+ * it was on (lnp_ccm_on: bit 2t level, 2t + 1 pan; the place taken by the UI, lnp_parts.c lnp_ccm_bind); lnp_cap_crc
+ * takes the stored one while it stands (lnp_stage.c) */
+static volatile uint8_t lnp_ccm_on, lnp_ccm_new;   /* (new: set here, its place not taken yet: lnp_ccm_bind) */
+static volatile int16_t lnp_ccm_v[NTRK][2];
+static uint8_t lnp_ccm_pl[NTRK];
+static void lnp_on_cc_mix(const track_t *t, const int16_t *slot);   /* seq.c midi_cc: a value the map set */
 #if LNP_AT
 static int lnp_on_at_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);   /* (2.0-A) a keyboard's pressure */
 #endif

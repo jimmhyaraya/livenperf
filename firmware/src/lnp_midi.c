@@ -376,8 +376,8 @@ UI_SMALL static void lnp_poll(void)
     }
     if (lnp_gpv.on && (lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_LGRV))
         lnp_gpv_end(1);                                  /* (GROOVES left: the drum steps given back) */
-    if ((lnp_plearn || lnp_ppend) && cur_page()->graph != GR_LPED)
-        lnp_plearn = 0, lnp_ppend = 0;                                  /* (8: LEARN only on MIDI 5) */
+    if ((lnp_plearn || lnp_ppend) && (lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_LPED))
+        lnp_plearn = 0, lnp_ppend = 0;                   /* (8: LEARN only on MIDI 5; 2.0, QA QW-V20-M1: HOME to STAGE leaves it too) */
     if (arp_prec && (cur_page()->graph != GR_LPAT || arp_prec != song.sel + 1u || ui.home))
         arp_prec = 0;                                    /* (6.3: REC only on ARP PAT, on its track) */
     if (lnp_cue != LNP_NONE && !song.playing)

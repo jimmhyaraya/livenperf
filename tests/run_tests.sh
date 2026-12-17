@@ -399,7 +399,9 @@ for v in "" -DLNP_MT_SPIN; do                            # (Linux's mutex with p
 done
 gcc -O1 -g -fsanitize=thread -w -DNOLOCK -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_mt_nolock" tests/lnp_mt_test.c -lm -lpthread
 run "the same without the lock: TSan sees the races (the test is able to)" \
-    sh -c '! env TSAN_OPTIONS="halt_on_error=1 exitcode=66" "$0" 5000 > /dev/null 2>&1' "$OUT/lnp_mt_nolock"   # (5000 as the
-# CI's vibe.yml: at 3000, under the whole suite's load, TSan missed the races 2 runs in 2; alone it sees them)
+    sh -c 'for i in 1 2 3; do env TSAN_OPTIONS="halt_on_error=1 exitcode=66" "$0" 5000 > /dev/null 2>&1 || exit 0; done; exit 1' \
+    "$OUT/lnp_mt_nolock"   # (5000 as the CI's vibe.yml: at 3000, under the whole suite's load, TSan missed the races 2
+# runs in 2, alone it sees them; at 5000 it still missed them once under load (suite8): up to 3 runs, one that sees them
+# is enough: the check is that the test can see a race, TSan's scheduling is not deterministic)
 
 [ $fail -eq 0 ] && echo "ALL HOST TESTS PASSED" || { echo "HOST TESTS FAILED"; exit 1; }

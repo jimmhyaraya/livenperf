@@ -663,6 +663,38 @@ int main(void)
                 CHECK(!lnp_mix_k && lnp_mix_val(a, &pn) == la && pn == 5, "E30: not saved (9), loaded again: gone (%d)",
                       pn);
             }
+            {   /* (QA QW-V20-M2, the coordinator) CC 7 / CC 10 over MIDI: momentary as the tempo ALGORITHM moves: not
+                 * unsaved (on the player, off it as left), SAVE writes them; a knob after them: unsaved */
+                uint32_t a = lnp_place_of(0), b = lnp_place_of(3), u0, u1, u2, u3, s0;
+                lnp_load_now(2);
+                frames(3);
+                ui_400ms();
+                lnp_play_place(a);
+                midi_cc(&trk[song.sel], 7u, 30u);
+                midi_cc(&trk[song.sel], 10u, 100u);
+                midi_cc(TDRUM, 7u, 20u);
+                frames(1);
+                ui_400ms();
+                u0 = (uint32_t)lnp_unsaved();
+                lnp_play_place(b);                           /* (a off the players, its level as MIDI left it) */
+                ui_400ms();
+                u1 = (uint32_t)lnp_unsaved();
+                lnp_play_place(a);
+                u2 = (uint32_t)lnp_unsaved();
+                CHECK(!u0 && !u1 && !u2 && trk[song.sel].p[P_LEVEL] == 30 && trk[song.sel].p[P_PAN] > 0,
+                      "M2: CC 7 / 10 not unsaved (%u %u %u, level %d pan %d)", u0, u1, u2, trk[song.sel].p[P_LEVEL],
+                      trk[song.sel].p[P_PAN]);
+                s0 = lnp_put(2, 1) == 0 && (c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2)->pl[a].level == 30u &&
+                     c5->pl[a].pan > 0;
+                CHECK(s0, "M2: SAVE writes them (level %u pan %d)", c5->pl[a].level, c5->pl[a].pan);
+                trk[song.sel].p[P_LEVEL] = 31;               /* (a knob, after) */
+                ui_400ms();
+                u3 = (uint32_t)lnp_unsaved();
+                CHECK(u3, "M2: a knob after MIDI: unsaved");
+                lnp_load_now(2);
+                frames(2);
+                CHECK(!lnp_ccm_on, "M2: another load: MIDI's gone (%x)", lnp_ccm_on);
+            }
             c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2;
             *c5 = keep;
             lnp_sc_gone();

@@ -449,6 +449,20 @@ static void lnp_count_in(uint32_t n)
 }
 
 /* ------------------------------------------------------- MIDI in (events_block) --- */
+/* (2.0, QA Web M2) the standard map set slot of track t: CC 7 or CC 10, momentary (lnp_seq.h lnp_ccm_on) */
+static void lnp_on_cc_mix(const track_t *t, const int16_t *slot)
+{
+    uint32_t ti = trk_index(t) % NTRK, b;
+    if (slot == &t->p[P_LEVEL] || (ti == TRK_DRUM && slot == &song.g[G_DRLVL]))
+        b = 0;
+    else if (slot == &t->p[P_PAN])
+        b = 1;
+    else
+        return;
+    lnp_ccm_v[ti][b] = *slot;
+    lnp_ccm_new |= (uint8_t)(1u << ti);
+    lnp_ccm_on |= (uint8_t)(1u << (2u * ti + b));
+}
 /* a message on the Show channel, for the UI (1: taken, it goes nowhere else) */
 static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {

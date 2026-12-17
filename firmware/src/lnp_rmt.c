@@ -408,7 +408,7 @@ UI_SMALL static void lnp_min_what(char *b)
         if (lnp_rc[i] == code && lnp_rc_ch(i) == ch)
             w = LNP_RCN[i];
     if (w[0] == 'I') {
-        if (ch == lnp_pch)
+        if (ch == lnp_pch && s != 12u)                   /* (QA QW-V20-M3: a PC with PC off does nothing: IGNORED) */
             w = s == 9u ? "KEYS" : "SOUND";
         else if (s == 9u && song.g[G_DRCH] && ch == (uint32_t)song.g[G_DRCH])
             w = "DRUMS";

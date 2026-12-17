@@ -664,5 +664,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - LIVEnPERF 2.0 (QA QF-59, the Auditor's M1): engines.c phys_render_draws, its loop bounded by the arena's size
   ((i + 1) * sz <= sizeof eng_arena[0]), as eng_phys can hold. (QA NV-15) hal/smk_input.h smk__extq: smk_ext_touch, an
   ext key or a DAW / DRUM KIT / STEPS pad hit, read by lnp_pads_poll (a no to a question armed).
+- LIVEnPERF 2.0 (QA QW-V20-M2, the coordinator): seq.c midi_cc, after the value is set: lnp_on_cc_mix(t, slot)
+  (lnp_seq.c): CC 7 / CC 10 of the standard map are momentary, not "unsaved", as the tempo ALGORITHM moves; SAVE / STORE
+  writes them (lnp_parts.c lnp_ccm_back). tests/lnp_bk_test.c "M2".
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
