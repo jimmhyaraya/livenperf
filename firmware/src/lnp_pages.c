@@ -3000,6 +3000,13 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
             else
                 lnp_pv_end(1);
             lnp_play_place(n);
+            {                                        /* (QA NV-13: said, as PUT ON says it, "3: HOUSEORG") */
+                char m[24];
+                fmt_int(m, (int32_t)n + 1);
+                str_cpy(m + str_len(m), ": ", sizeof m - str_len(m));
+                lnp_snd_label(m + str_len(m), lnp_cur, n);
+                ui_message(m);
+            }
         }
     } else if (slot == 4u && lnp_act_run) {          /* ENTRY (1.1, Jim 2026-12-11): NOW, or BAR (on the 1) */
         if (lnp_snd_kind(s, n) == LNP_SND_EMPTY) {
