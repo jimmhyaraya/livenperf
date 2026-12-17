@@ -90,7 +90,9 @@ static void vw_pick_touch(int x, int y)
     int c = (x - VW_PX) / VW_PSX, r = (y - VW_PY) / VW_PSY;
     if (x < VW_PX || y < VW_PY || c > 3 || r > 3 || (x - VW_PX) % VW_PSX >= VW_PW || (y - VW_PY) % VW_PSY >= VW_PH)
         return;
+#ifndef lnp_pick                                   /* (2.0: no PICK, the core's lnp_pick is a constant 0) */
     lnp_pick = 0;                                  /* (as a white key, lnp_pick_key: picked, PICK closed) */
+#endif
     ui.force = 1;
     if (!lnp_snd_pick((uint32_t)(r * 4 + c)))
         ui_message("NO SUCH SOUND");
