@@ -1135,7 +1135,10 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             return;
         }
         lnp_pv_osel = 0;                                 /* (0.9: browsed with KNOB 1: the keys' sound is the one chosen) */
-        lnp_pv_end(lnp_place_trk(n) < NPART || lnp_pv.trk != song.sel);   /* (what was heard: given back before) */
+        if (lnp_pv.on && lnp_pv.snd == n && lnp_pv.trk < NPART)
+            lnp_pv_keep();                               /* (the sound heard: stays on its player, chosen there) */
+        else
+            lnp_pv_end(1);                               /* (another heard: given back first) */
         lnp_play_place(n);
         open_family(FAM_EDIT);
     } else if (g == GR_LGRV) {                           /* GROOVES: the drum track's GRID (as SEQ) */

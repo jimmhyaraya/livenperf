@@ -71,8 +71,9 @@ static void dest1(uint32_t n)                           /* (1.4) SEND TO: KNOB 1
 static void to_send(uint32_t r)                          /* (1.4.1) USE: PUT ON, KNOB 1 on row r (3 OTHER PLACE, 4 USER), SAVE */
 {
     uint32_t i;
+    r = LNP_PON_NPL + r - 3u;                            /* (2.0: after the 16 places) */
     press(B_SAVE);
-    for (i = 0; i < 10u && lnp_pon_on() && lnp_pon_row != r; i++) {
+    for (i = 0; i < 40u && lnp_pon_on() && lnp_pon_row != r; i++) {
         encs[panel.enc[EN_K1]] += lnp_pon_row < r ? 1 : -1;
         frames(2);
     }
@@ -96,17 +97,17 @@ int main(void)
         CHECK(!lnp_used(i), "only song 1 (%u used)", (unsigned)i);
     CHECK(lnp_set.n == 1u && lnp_set.slot[0] == 0u, "the set: MY ATUN alone (%u)", (unsigned)lnp_set.n);
     CHECK(lnp_cur == 0u && lnp_stage && !lnp_show, "boots on it, STAGE, rehearsal (%u)", (unsigned)lnp_cur);
-    for (i = 0; i < LNP_SND; i++)
-        CHECK(lnp_snd_kind(s, i) == (i == 6u ? LNP_SND_DRUM : LNP_SND_PART), "sound %u's kind", (unsigned)i + 1u);
-    for (i = 0; i < LNP_NREF; i++)
-        CHECK(s->ref[i].kind == LNP_REF_FAC, "sound %u: a factory reference", (unsigned)(i + LNP_SND + 1u));
+    for (i = 0; i < LNP_SNDS; i++)                      /* (2.0: 15 factory references in a row, place 16 free) */
+        CHECK(lnp_snd_kind(s, i) == (i == LNP_SNDS - 1u ? LNP_SND_EMPTY : LNP_SND_PART) && !lnp_su(&s->snd[i]),
+              "sound %u's kind", (unsigned)i + 1u);
+    CHECK(s->snd[LNP_PL_DRUM].kind == LNP_SND_DRUM, "2.0: the song's own drums");
     {
         char nm[16];
         lnp_snd_label(nm, 0, 0);                         /* (1.4.1: the preset's name, the song keeps none) */
         CHECK(!strncmp(nm, "TINE EP", 8), "sound 1 TINE EP (%s)", nm);
     }
-    CHECK(lnp_tsnd[0] == 0u && lnp_tsnd[1] == 3u && lnp_tsnd[2] == 4u && lnp_drum_snd == 6u,
-          "PART A: sounds 1, 4, 5, the drums 7 (%u %u %u %u)", lnp_tsnd[0], lnp_tsnd[1], lnp_tsnd[2], lnp_drum_snd);
+    CHECK(lnp_tsnd[0] == 0u && (!lnp_parts_on || (lnp_tsnd[1] == 3u && lnp_tsnd[2] == 4u)) && lnp_drum_snd == LNP_PL_DRUM,
+          "PART A: sound 1 (with parts: 4, 5), the song's drums (%u %u %u)", lnp_tsnd[0], lnp_tsnd[1], lnp_tsnd[2]);
     CHECK(!strncmp(lnp_scn[0].name, "PART A", 6), "the part's name");
     {   /* (1.4.5, Jim) PLAY on the factory song: the drums play (its part: the groove POP) */
         char g[12];
@@ -138,17 +139,18 @@ int main(void)
           "EDIT held 1 s: BROWSE, ALL, on the track's sound, KNOB 4 USE (%u %u)", cur_page()->graph, lnp_bsel);
     CHECK(!strcmp(cur_page()->title, "BROWSE"), "the page: BROWSE (%s)", cur_page()->title);
 
-    /* (1.4.1, Jim 2026-12-14) USE: PUT ON, T1 T2 T3 (the selected track's row first), OTHER PLACE..., USER...; KNOB 2,
-     * 3 nothing; HOME back */
+    /* (2.0, coordinator 2026-12-17) USE: PUT ON, the song's 16 places (the one holding the sound heard first), OTHER
+     * SONG..., USER...; KNOB 2, 3 nothing; HOME back */
     press(B_SAVE);
     {
         char nm[16], n2[16];
-        CHECK(lnp_pon_on() == LNP_PON_BRW && lnp_pon_row == 0u && lnp_pon_rows() == 5u && lnp_acts() &&
-                  lnp_acts()->g == GR_PON, "USE, SAVE: PUT ON, on T1 (%u)", lnp_pon_row);
+        CHECK(lnp_pon_on() == LNP_PON_BRW && lnp_pon_row == lnp_tsnd[song.sel] && lnp_pon_rows() == LNP_PON_NPL + 2u &&
+                  lnp_acts() && lnp_acts()->g == GR_PON, "USE, SAVE: PUT ON, on the place it is in (%u)", lnp_pon_row);
         lnp_pon_label(nm, 1);
-        lnp_snd_label(n2, lnp_cur, lnp_tsnd[1]);
-        CHECK(!strcmp(lnp_pon_tag(1), "T2") && !strcmp(nm, n2) && !strcmp(lnp_pon_tag(3), "OTHER PLACE..."),
-              "PUT ON: T2 with the sound it plays, OTHER PLACE... (%s)", nm);
+        lnp_snd_label(n2, lnp_cur, 1);
+        CHECK(!strcmp(lnp_pon_tag(1), "2") && !strcmp(lnp_pon_tag(15), "16") && !strcmp(nm, n2) &&
+                  !strcmp(lnp_pon_tag(LNP_PON_NPL), "OTHER SONG..."),
+              "PUT ON: place 2 with what it holds, 16, OTHER SONG... (%s)", nm);
         encs[panel.enc[EN_K2]] += 1;
         encs[panel.enc[EN_K3]] += 1;
         frames(3);
@@ -427,7 +429,7 @@ int main(void)
             const lnp_song_t *m = lnp_song(0);
             *w = *m, w->name[0] = 'X';
             lnp_su_set(&w->snd[2], b + 1u);
-            CHECK(lnp_wput(5, LNP_NONE) == 0 && lnp_used(5) && lnp_user_songs(b) == 1u && !lnp_user_songs(a),
+            CHECK(lnp_wput(5) == 0 && lnp_used(5) && lnp_user_songs(b) == 1u && !lnp_user_songs(a),
                   "U%u in song 6", (unsigned)b + 1u);
             row_to(LNP_BO + b);
             act_to(5);
@@ -436,7 +438,7 @@ int main(void)
             frames(UI_ARM_T + 10u);                      /* (not confirmed: the question goes) */
             w = lnp_wget(5);
             memset(w, 0, sizeof *w);
-            CHECK(lnp_wput(5, LNP_NONE) == 0 && !lnp_used(5) && !lnp_user_songs(b), "song 6 gone");
+            CHECK(lnp_wput(5) == 0 && !lnp_used(5) && !lnp_user_songs(b), "song 6 gone");
         }
         row_to(LNP_BO + b);
         act_to(5);
@@ -554,7 +556,7 @@ int main(void)
               lnp_song(lnp_cur)->snd[m].engine, (unsigned)eng, lnp_song(lnp_cur)->snd[m].preset, (unsigned)pre);
     }
 
-    /* the drums: 1..7 only */
+    /* the drums: into no place (2.0: the song's own, the KIT page) */
     go_home();
     frames(3);
     song.sel = TRK_DRUM;
@@ -562,7 +564,7 @@ int main(void)
     press(B_SAVE);
     dest1(8);
     press(B_SAVE);
-    CHECK(!lnp_lconf && !strcmp(ui.msg, "NO DRUMS IN 8-16"), "drums to 9: %s", ui.msg);
+    CHECK(!lnp_lconf && !strcmp(ui.msg, "THE DRUMS: KIT PAGE"), "2.0: the drums into a place: %s", ui.msg);
     press(B_HOME);
     song.sel = 0;
 
@@ -576,10 +578,10 @@ int main(void)
     song.playing = 0;
     press(B_HOME);
 
-    {   /* (1.4.1, Jim 2026-12-14) PUT ON: a sound heard on T1 onto T2 (no place free: T2's own, SAVE twice), T2 on it,
-         * T1 its own again and still selected, the part keeps it; the same sound onto T3: its place, nothing written. SOUNDS:
-         * KNOB 2 does nothing, TO asks the track */
-        uint32_t s1 = lnp_tsnd[0], p, e, pr, fe;
+    {   /* (2.0) PUT ON: another sound heard goes into a place of the song: MY ATUN's place 16 free, the default; a taken
+         * place asks once; the place put is the chosen sound, the part keeps it; the same sound again: its place, nothing
+         * written. SOUNDS: KNOB 2 does nothing, TO chooses the sound */
+        uint32_t s1 = lnp_tsnd[0], e, pr, fe;
         char nm[16];
         go_home();
         frames(3);
@@ -589,59 +591,29 @@ int main(void)
         frames(3);
         e = TSEL->eng_req, pr = TSEL->preset;
         CHECK(!TSEL->user && (e != lnp_song(lnp_cur)->snd[s1].engine || pr != lnp_song(lnp_cur)->snd[s1].preset),
-              "PUT ON: another factory sound heard on T1 (%u %u)", (unsigned)e, (unsigned)pr);
+              "PUT ON: another factory sound heard (%u %u)", (unsigned)e, (unsigned)pr);
         press(B_SAVE);
-        encs[panel.enc[EN_K1]] += 1;
+        CHECK(lnp_pon_on() && (lnp_pon_same() != LNP_NONE || lnp_pon_row == LNP_SNDS - 1u),
+              "PUT ON: on the first free place, 16 (%u)", lnp_pon_row + 1u);
+        encs[panel.enc[EN_K1]] -= 14;                    /* (place 2: taken) */
         frames(2);
-        CHECK(lnp_pon_on() && lnp_pon_row == 1u, "PUT ON: KNOB 1 on T2 (%u)", lnp_pon_row);
-        fe = fl_erases;
-        p = lnp_tsnd[1];
-        press(B_SAVE);                                   /* (MY ATUN: its 16 places taken, T2's own replaced) */
-        CHECK(lnp_pon_on() && lnp_pon_cf && fl_erases == fe, "PUT ON, no place free: SAVE once asks");
-        {                                                /* (QA) a silent track, no place free: nowhere, said */
-            uint8_t t1 = lnp_tsnd[1];
-            uint32_t hw = 0;
-            lnp_tsnd[1] = LNP_NONE;
-            CHECK(lnp_pon_place(1, &hw) == LNP_NONE && hw == 3u, "PUT ON on a silent track, the song full: nowhere (%u)",
-                  (unsigned)hw);
-            lnp_tsnd[1] = t1;
-        }
-        press(B_SAVE);
-        lnp_snd_label(nm, lnp_cur, p);
-        CHECK(!lnp_pon_src && lnp_tsnd[1] == p && p < LNP_SNDS && lnp_csong(lnp_cur)->plc[p].kind == LNP_SND_PART &&
-                  lnp_csong(lnp_cur)->plc[p].engine == e && lnp_csong(lnp_cur)->plc[p].preset == pr && fl_erases != fe &&
-                  !strncmp(ui.msg, "T2: ", 4) && !strcmp(ui.msg + 4, nm),
-              "SAVE: into place %u of the song, said (%s)", (unsigned)p + 1u, ui.msg);
-        CHECK(trk[1].eng_req == e && trk[1].preset == pr && lnp_scn[0].snd[1] == p && song.sel == 0u && lnp_tsnd[0] == s1 &&
-                  trk[0].eng_req == lnp_song(lnp_cur)->snd[s1].engine && cur_page()->graph == GR_BROWSE,
-              "T2 plays it, the part keeps it; T1 selected, its own sound (%u)", trk[0].eng_req);
-        lnp_bgo(lnp_bsel, 0);
-        if (TSEL->eng_req != e || TSEL->preset != pr)
-            set_engine_of(TSEL, e), apply_preset_to(TSEL, pr), TSEL->engine = TSEL->eng_req, TSEL->user = 0;
-        press(B_SAVE);
-        encs[panel.enc[EN_K1]] += 2;
-        frames(2);
+        CHECK(lnp_pon_on() && lnp_pon_row == 1u && lnp_pon_taken(1), "PUT ON: KNOB 1 on place 2, taken (%u)", lnp_pon_row);
         fe = fl_erases;
         press(B_SAVE);
-        CHECK(lnp_tsnd[2] == p && fl_erases == fe && trk[2].eng_req == e, "the same sound onto T3: its place (%u), nothing "
-              "written", (unsigned)lnp_tsnd[2] + 1u);
-        {
-            lnp_song_t *w = lnp_wget(lnp_cur);
-            memset(&w->ref[LNP_NREF - 1u], 0, sizeof w->ref[0]);
-            CHECK(lnp_wput(lnp_cur, lnp_drum_snd) == 0 && lnp_snd_kind(lnp_song(lnp_cur), LNP_SNDS - 1u) == LNP_SND_EMPTY,
-                  "place 16 emptied");
-        }
-        hold_edit(1100);
-        encs[panel.enc[EN_K1]] += 3;
-        frames(3);
-        e = TSEL->eng_req, pr = TSEL->preset;
+        CHECK(lnp_pon_on() && lnp_pon_cf && fl_erases == fe, "PUT ON on a taken place: SAVE once asks");
         press(B_SAVE);
-        encs[panel.enc[EN_K1]] += 2;
-        frames(2);
+        lnp_snd_label(nm, lnp_cur, 1);
+        CHECK(!lnp_pon_src && lnp_place == 1u && lnp_tsnd[song.sel] == 1u && lnp_song(lnp_cur)->snd[1].engine == e &&
+                  lnp_song(lnp_cur)->snd[1].preset == pr && fl_erases != fe && !strncmp(ui.msg, "2: ", 3) &&
+                  !strcmp(ui.msg + 3, nm),
+              "SAVE again: into place 2 of the song, chosen, said (%s)", ui.msg);
+        CHECK(trk[song.sel].eng_req == e && trk[song.sel].preset == pr && cur_page()->graph == GR_BROWSE,
+              "the chosen sound plays it (%u)", trk[song.sel].eng_req);
         press(B_SAVE);
-        CHECK(!lnp_pon_src && lnp_tsnd[2] == LNP_SNDS - 1u && trk[2].eng_req == e && trk[2].preset == pr &&
-                  lnp_csong(lnp_cur)->plc[LNP_SNDS - 1u].preset == pr && lnp_tsnd[1] == p,
-              "a place free: SAVE once, T3 on place 16 (%u), T2 as it was", (unsigned)lnp_tsnd[2] + 1u);
+        fe = fl_erases;
+        CHECK(lnp_pon_on() && lnp_pon_row == 1u && !lnp_pon_taken(1), "PUT ON again: on its place, 2, not taken");
+        press(B_SAVE);
+        CHECK(!lnp_pon_src && lnp_place == 1u && fl_erases == fe, "the same sound: its place, nothing written");
         go_home();
         frames(3);
         lnp_open_graph(GR_LSND);
@@ -649,16 +621,12 @@ int main(void)
         lnp_snd_sel = (uint8_t)s1;
         lnp_knob(GR_LSND, 1, 1);
         lnp_knob(GR_LSND, 1, -1);
-        CHECK(song.sel == 0u && lnp_tsnd[0] == s1 && !lnp_pon_src, "SOUNDS: KNOB 2 neither selects nor puts (%u)", song.sel);
+        CHECK(lnp_place == 1u && !lnp_pon_src, "SOUNDS: KNOB 2 neither chooses nor puts (%u)", lnp_place);
         lnp_act_run = 1;
         lnp_knob(GR_LSND, 1, 1);
         lnp_act_run = 0;
-        CHECK(lnp_pon_on() == s1 + 1u && lnp_pon_rows() == 3u && lnp_pon_row == 0u, "SOUNDS, TO: PUT ON (%u)", lnp_pon_src);
-        encs[panel.enc[EN_K1]] += 1;
-        frames(2);
-        press(B_SAVE);
-        CHECK(!lnp_pon_src && lnp_tsnd[1] == s1 && lnp_scn[0].snd[1] == s1 && !strncmp(ui.msg, "T2: ", 4),
-              "SOUNDS, TO, T2, SAVE: T2 on it (%s)", ui.msg);
+        CHECK(!lnp_pon_src && lnp_place == s1 && lnp_tsnd[song.sel] == s1, "2.0: SOUNDS, TO: the sound chosen (%u)",
+              lnp_place);
         go_home();
         frames(3);
     }

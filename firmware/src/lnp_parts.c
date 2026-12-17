@@ -1279,8 +1279,8 @@ static void lnp_snd_label(char *b, uint32_t k, uint32_t n);
 #endif
 #if LNP_ATUN
 static const char *const LNP_ATUN_SND[LNP_SNDS] = {"TINE EP", "STAGE EP",   /* (1.1: no sample in the template) */ "SOUL ORGAN", "WARM PAD", "SUB BASS",
-    "SYNC LEAD", 0, "BRASS SECT", "PD STRING", "MINI BASS", "ACID SAW", "CHOIR AAH", "80S POLY", "BIG STRING", "NYLON GTR",
-    "8BIT ARP"};
+    "SYNC LEAD", "BRASS SECT", "PD STRING", "MINI BASS", "ACID SAW", "CHOIR AAH", "80S POLY", "BIG STRING", "NYLON GTR",
+    "8BIT ARP", 0};                                      /* (2.0: 15 in a row, place 16 free; the drums the song's own) */
 UI_SMALL static void lnp_atun(void)
 {
     lnp_song_t *s = lnp_wget(0);
@@ -1288,10 +1288,8 @@ UI_SMALL static void lnp_atun(void)
     memset(lnp_wbk, 0, LNP_BANK_LEN);                    /* (a new unit: its first bank, MY ATUN alone) */
     memset(s, 0, sizeof *s);
     for (i = 0; i < LNP_SNDS; i++) {
-        if (!LNP_ATUN_SND[i]) {
-            lnp_snd_from(&s->snd[i], TRK_DRUM);          /* (the factory kit) */
+        if (!LNP_ATUN_SND[i])
             continue;
-        }
         for (e = 0, p = 0; e < NENGINES; e++) {
             for (p = 0; p < ENGINES[e]->npresets && !str_eq(ENGINES[e]->presets[p].name, LNP_ATUN_SND[i]); p++)
                 ;
@@ -1304,6 +1302,7 @@ UI_SMALL static void lnp_atun(void)
         s->snd[i].engine = (uint8_t)e, s->snd[i].preset = (uint8_t)p;
         s->snd[i].p[P_LEVEL] = LNP_LV5_OWN, s->snd[i].p[P_PAN] = LNP_PAN_OWN;
     }
+    lnp_snd_from(&s->snd[LNP_PL_DRUM], TRK_DRUM);        /* (the factory kit) */
     s->used = LNP_USED, s->ver = LNP_VER5, s->np = P_COUNT;
     s->root = 0, s->scale = 1, s->sig = 0;               /* C MAJ, 4/4 */
     s->bpm = 100;

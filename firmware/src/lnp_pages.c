@@ -109,7 +109,7 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
 {
     const lnp_snd_t *d = &lnp_song(k)->snd[n % (LNP_PL_DRUM + 1u)];   /* (2.0: 16 alike, the drums' after) */
     uint32_t i;
-    if (d->kind == LNP_SND_EMPTY) {
+    if (lnp_snd_kind(lnp_song(k), n % (LNP_PL_DRUM + 1u)) == LNP_SND_EMPTY) {   /* (an erased reference too) */
         char nm[13];
         for (i = 0; k == lnp_cur && i < NPART && lnp_tsnd[i] != n % (LNP_PL_DRUM + 1u); i++)
             ;
@@ -1780,8 +1780,12 @@ UI_SMALL static uint32_t lnp_user_songs(uint32_t k)      /* (1.4.1) how many son
     uint32_t i, n, c = 0;
     for (i = 0; i < LNP_SONGS; i++) {
         const lnp_csong_t *s = lnp_csong(i);
+        const lnp_pl5_t *q = ((const lnp_c5song_t *)s)->pl;   /* (2.0: v5 by record, as stored) */
         for (n = 0; lnp_used(i) && n < LNP_SNDS; n++)
-            if ((s->plc[n].kind & LNP_PL_KIND) == LNP_SND_PART && s->plc[n].ulo + 256u * s->plc[n].uhi == k + 1u) {
+            if (s->ver == LNP_VER5 ? (q[n].f & LNP_F5_KIND) == 1u && (q[n].rhi & 0x80u) &&
+                                         ((uint32_t)q[n].rlo | (q[n].rhi & 0x7Fu) << 8) == k + 1u
+                                   : (s->plc[n].kind & LNP_PL_KIND) == LNP_SND_PART &&
+                                         s->plc[n].ulo + 256u * s->plc[n].uhi == k + 1u) {
                 c++;
                 break;
             }
@@ -2755,89 +2759,77 @@ UI_SMALL static int lnp_lib_store(void)                  /* 1: stored (1.4) */
     ui_message("SOUND STORED");
     return 1;
 }
-/* (1.4.1, Jim 2026-12-14, UX Expert) PUT ON: BROWSE's USE and SOUNDS' TO ask which track plays the sound: T1 T2 T3
- * with what each plays now (BROWSE: then OTHER PLACE..., USER..., SEND TO's); a drum sound, DR alone. SAVE puts it
- * there. BROWSE's sound (the selected track's) goes into a place of the song: the one it is in already, else a free
- * one, else the track's own (SAVE twice); the track selected stays selected (ALGORITHM's), with its sound back */
-UI_SMALL static uint32_t lnp_pon_on(void)                /* 0 off; LNP_PON_BRW; the song's sound + 1 (SOUNDS) */
+/* (2.0, coordinator and UX 2026-12-17) PUT ON: BROWSE's USE puts the sound heard into the song: a place 1-16 (the one
+ * that holds it already, else the first free, else the chosen sound's), no player to pick. A place taken by another
+ * sound: SAVE asks once (SAVE AGAIN: REPLACE). Then that place is the chosen sound. Rows past the 16: OTHER SONG...,
+ * USER... (SEND TO, on it). (1.4.1's rows T1 T2 T3: gone, as the tracks) */
+UI_SMALL static uint32_t lnp_pon_on(void)                /* 0 off; LNP_PON_BRW */
 {
     if (lnp_pon_src && (ui.page != lnp_pon_pg || ui.home || ui.menu || lnp_stage || lnp_cur == LNP_NONE))
         lnp_pon_src = 0;
     return lnp_pon_src;
 }
-UI_SMALL static uint32_t lnp_pon_rows(void)
+UI_SMALL static uint32_t lnp_pon_rows(void) { return LNP_PON_NPL + 2u; }
+UI_SMALL static uint32_t lnp_pon_same(void)              /* the place that holds the sound heard already, else LNP_NONE */
 {
-    return lnp_pon_src == LNP_PON_BRW ? 5u
-           : lnp_snd_kind(lnp_song(lnp_cur), lnp_pon_src - 1u) == LNP_SND_DRUM ? 1u : NPART;
+    const lnp_song_t *s = lnp_song(lnp_cur);
+    uint32_t m, u = TSEL->user;
+    for (m = 0; m < LNP_SNDS; m++)
+        if (lnp_snd_kind(s, m) == LNP_SND_PART && (u ? lnp_su(&s->snd[m]) == u
+                                                     : !lnp_su(&s->snd[m]) && s->snd[m].engine == TSEL->eng_req &&
+                                                           s->snd[m].preset == TSEL->preset))
+            return m;
+    return LNP_NONE;
 }
-UI_SMALL static void lnp_pon_open(uint32_t src)          /* src: LNP_PON_BRW, or the song's sound */
+UI_SMALL static int lnp_pon_taken(uint32_t r)            /* (the VIBE's grid too) place r holds another sound */
 {
-    lnp_pon_src = (uint8_t)(src == LNP_PON_BRW ? src : src + 1u), lnp_pon_pg = (uint8_t)ui.page;
+    return r < LNP_PON_NPL && r != lnp_pon_same() && lnp_snd_kind(lnp_song(lnp_cur), r) != LNP_SND_EMPTY;
+}
+UI_SMALL static void lnp_pon_open(uint32_t src)          /* src: LNP_PON_BRW */
+{
+    uint32_t m;
+    (void)src;
+    lnp_pon_src = LNP_PON_BRW, lnp_pon_pg = (uint8_t)ui.page;
     lnp_pon_cf = 0, lnp_act = 0;
-    lnp_pon_row = (uint8_t)(song.sel < NPART && song.sel < lnp_pon_rows() ? song.sel : 0u);
+    if ((m = lnp_pon_same()) == LNP_NONE)
+        for (m = 0; m < LNP_SNDS && lnp_snd_kind(lnp_song(lnp_cur), m) != LNP_SND_EMPTY; m++)
+            ;
+    lnp_pon_row = (uint8_t)(m < LNP_SNDS ? m : lnp_place < LNP_SNDS ? lnp_place : 0u);
     ui.arm = 0, ui.force = 1;
 }
-/* where BROWSE's sound goes for track t: *how 2 in the song already, 0 a free place, 1 the track's own, 3 none (LNP_NONE) */
-UI_SMALL static uint32_t lnp_pon_place(uint32_t t, uint32_t *how)
+UI_SMALL static void lnp_pon_label(char *b, uint32_t r)  /* row r: what place r holds (b holds 16) */
 {
-    const lnp_csong_t *c = lnp_csong(lnp_cur);
-    const lnp_song_t *s = lnp_song(lnp_cur);
-    uint32_t m, u = TSEL->user, f = LNP_NONE;
-    for (m = 0; c && m < LNP_SNDS; m++) {
-        const lnp_plc_t *p = &c->plc[m];
-        uint32_t k = lnp_snd_kind(s, m);
-        if (k == LNP_SND_PART && (u ? p->ulo + 256u * p->uhi == u
-                                    : !(p->ulo | p->uhi) && p->engine == TSEL->eng_req && p->preset == TSEL->preset)) {
-            *how = 2;
-            return m;
-        }
-        if (f == LNP_NONE && k == LNP_SND_EMPTY && lnp_snd_trk(m) >= NTRK)
-            f = m;
-    }
-    if (f == LNP_NONE && lnp_tsnd[t] >= LNP_SNDS) {
-        *how = 3;                                        /* (QA: a silent track, the song full: nowhere) */
-        return LNP_NONE;
-    }
-    *how = f == LNP_NONE;
-    return f != LNP_NONE ? f : lnp_tsnd[t];
-}
-UI_SMALL static void lnp_pon_label(char *b, uint32_t r)  /* row r: "T2", what it plays now (b holds 16) */
-{
-    uint32_t w = r < NPART ? lnp_tsnd[r] : LNP_NONE;
-    if (lnp_pon_src != LNP_PON_BRW && lnp_pon_rows() == 1u)
-        w = lnp_drum_snd;
-    if (w < LNP_SNDS)
-        lnp_snd_label(b, lnp_cur, w);
+    if (r < LNP_PON_NPL)
+        lnp_snd_label(b, lnp_cur, r);
     else
-        str_cpy(b, "--", 16);
+        b[0] = 0;
 }
-static const char *const LNP_PON_T[5] = {"T1", "T2", "T3", "OTHER PLACE...", "USER..."};
+static const char *const LNP_PON_T[2] = {"OTHER SONG...", "USER..."};
 UI_SMALL static const char *lnp_pon_tag(uint32_t r)
 {
-    return lnp_pon_src != LNP_PON_BRW && lnp_pon_rows() == 1u ? "DR" : LNP_PON_T[r % 5u];
+    static char t[4];
+    if (r >= LNP_PON_NPL)
+        return LNP_PON_T[(r - LNP_PON_NPL) & 1u];
+    t[0] = r >= 9u ? '1' : (char)('1' + r), t[1] = r >= 9u ? (char)('0' + r - 9u) : 0, t[2] = 0;
+    return t;
 }
 UI_SMALL static void lnp_pon_cols(void)
 {
     lnp_act_cols(3);
-    draw_column(0, "ON", lnp_pon_row < NPART || lnp_pon_rows() == 1u ? lnp_pon_tag(lnp_pon_row)
-                         : lnp_pon_row == 3u ? "PLACE" : "USER", "", VAL(0u), -1, ICON_AUTO);
+    draw_column(0, "ON", lnp_pon_row < LNP_PON_NPL ? lnp_pon_tag(lnp_pon_row) : lnp_pon_row == LNP_PON_NPL ? "SONG" : "USER",
+                "", VAL(0u), -1, ICON_AUTO);
     draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
     draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
 }
-UI_SMALL static int lnp_pon_box(void)                    /* the rows, over the page's graph */
+UI_SMALL static int lnp_pon_box(void)                    /* the rows, over the page's graph (5 seen, the cursor's) */
 {
     static uint32_t last;
     char nm[16], b[16], hd[24];
-    uint32_t r, n = lnp_pon_rows(), h, how = 0;
+    uint32_t r, n = lnp_pon_rows(), h, f;
     const char *ask;
-    if (lnp_pon_src == LNP_PON_BRW)
-        lnp_up_name(nm);
-    else
-        lnp_snd_label(nm, lnp_cur, lnp_pon_src - 1u);
-    if (lnp_pon_src == LNP_PON_BRW && lnp_pon_row < NPART)
-        lnp_pon_place(lnp_pon_row, &how);
-    ask = lnp_bw(lnp_pon_cf ? "SAVE AGAIN: REPLACE" : how == 1u ? "SAVE: REPLACE  HOME: BACK"
-                 : how == 3u ? "SONG FULL      HOME: BACK" : "SAVE: PUT ON   HOME: BACK");
+    lnp_up_name(nm);
+    ask = lnp_bw(lnp_pon_cf ? "SAVE AGAIN: REPLACE" : lnp_pon_row >= LNP_PON_NPL ? "SAVE: SEND TO  HOME: BACK"
+                 : lnp_pon_taken(lnp_pon_row) ? "SAVE: REPLACE  HOME: BACK" : "SAVE: PUT ON   HOME: BACK");
     str_cpy(hd, "PUT ", sizeof hd);
     str_cpy(hd + 4, nm, 13);
     str_cpy(hd + str_len(hd), " ON", sizeof hd - str_len(hd));
@@ -2845,16 +2837,15 @@ UI_SMALL static int lnp_pon_box(void)                    /* the rows, over the p
     if (!ui.force && h == last)
         return 1;
     last = h;
+    f = (uint32_t)clamp((int32_t)lnp_pon_row - 2, 0, (int32_t)n - 5);
     cv_begin(240, H_GRAPH, C_BLACK);
     cv_oy = 0;
     cv_text(120 - (int32_t)text_w(&FONT_S, hd) / 2, 4, &FONT_S, hd, C_WHITE);
-    for (r = 0; r < n; r++) {
-        int32_t y = 22 + (int32_t)r * 17;
-        b[0] = 0;
-        if (r < NPART || n == 1u)
-            lnp_pon_label(b, r);
-        lnp_row(y, r < NPART || n == 1u ? lnp_pon_tag(r) : "", r < NPART || n == 1u ? b : lnp_pon_tag(r),
-                r == lnp_pon_row, r < NPART || n == 1u ? C_HI : C_GRAY, 0, 0);
+    for (r = f; r < n && r < f + 5u; r++) {
+        int32_t y = 22 + (int32_t)(r - f) * 17;
+        lnp_pon_label(b, r);
+        lnp_row(y, r < LNP_PON_NPL ? lnp_pon_tag(r) : "", r < LNP_PON_NPL ? b : lnp_pon_tag(r), r == lnp_pon_row,
+                r < LNP_PON_NPL ? C_HI : C_GRAY, 0, 0);
     }
     cv_text(120 - (int32_t)text_w(&FONT_S, ask) / 2, 108, &FONT_S, ask, C_GRAY);
     cv_blit_from(0, Y_GRAPH, 0);
@@ -2868,58 +2859,35 @@ UI_SMALL static void lnp_pon_knob(int32_t s)
 }
 UI_SMALL static void lnp_pon_save(void)
 {
-    uint32_t r = lnp_pon_row, t = song.sel, p, n = r, how = 0, m;
+    uint32_t r = lnp_pon_row, t = song.sel;
     char b[24];
-    if (lnp_pon_src == LNP_PON_BRW && r >= NPART) {          /* OTHER PLACE..., USER...: SEND TO, on it */
+    if (r >= LNP_PON_NPL) {                              /* OTHER SONG..., USER...: SEND TO, on it */
         lnp_pon_src = 0, lnp_usub = 1, lnp_usub_pg = (uint8_t)ui.page, lnp_lconf = 0;
-        lnp_ldest = (uint16_t)(r == 3u ? 0xFFFFu : LNP_LDST_USER + lnp_ufree() % UP_SLOTS);
+        lnp_ldest = (uint16_t)(r == LNP_PON_NPL ? 0xFFFFu : LNP_LDST_USER + lnp_ufree() % UP_SLOTS);
         return;
     }
-    if (lnp_pon_src == LNP_PON_BRW) {
-        if (song.playing) {                              /* (a flash write: stopped only) */
-            ui_message("STOP TO SAVE");
-            return;
-        }
-        if ((p = lnp_pon_place(r, &how)) >= LNP_SNDS) {
-            ui_message("NO PLACE FOR IT");
-            return;
-        }
-        if (how == 1u && !lnp_pon_cf) {
-            lnp_pon_cf = 1;
-            return;
-        }
-        if (how != 2u && lnp_put_snd_to(lnp_cur, p, t, UP_SLOTS) != 0) {
-            ui_message("STORE FAILED");
-            return;
-        }
-        m = lnp_tsnd[t];
-        if (n != t) {                                    /* (the track selected: its own sound back) */
-            lnp_snd_to(&trk[n], lnp_song(lnp_cur), p, 1);
-            if (m < LNP_SNDS && m != p && lnp_snd_kind(lnp_song(lnp_cur), m) != LNP_SND_EMPTY)
-                lnp_snd_to(TSEL, lnp_song(lnp_cur), m, 1);
-        }
-        lnp_snd_stored(p, n);
-        trk[n].p[P_MUTE] = 0;
-        lnp_bun_take();                                  /* (1.4.3: put on, kept) */
-    } else {                                             /* SOUNDS: the song's sound onto the track */
-        p = lnp_pon_src - 1u;
-        lnp_pv_end(1);
-        if (lnp_pon_rows() == 1u) {
-            n = TRK_DRUM;
-            lnp_snd_to(&trk[TRK_DRUM], lnp_song(lnp_cur), p, 1);
-        } else {
-            lnp_snd_to(&trk[n], lnp_song(lnp_cur), p, 1);
-            lnp_tsnd[n] = (uint8_t)p;
-            trk[n].p[P_MUTE] = 0;
-        }
+    if (song.playing) {                                  /* (a flash write: stopped only) */
+        ui_message("STOP TO SAVE");
+        return;
     }
-    if (n < NPART) {                                     /* (kept: the part playing, PART 1 with the parts hidden) */
-        lnp_scn[lnp_parts_on ? lnp_scene % LNP_SCN : 0u].snd[n] = (uint8_t)p;
-        lnp_set_touch();
+    if (lnp_pon_taken(r) && !lnp_pon_cf) {
+        lnp_pon_cf = 1, ui.force = 1;
+        return;
     }
-    str_cpy(b, n < NPART ? LNP_PON_T[n] : "DR", sizeof b);
-    str_cpy(b + 2, ": ", sizeof b - 2);
-    lnp_snd_label(b + 4, lnp_cur, p);
+    if (t >= NPART || (r != lnp_pon_same() && lnp_put_snd_to(lnp_cur, r, t, UP_SLOTS) != 0)) {
+        ui_message("STORE FAILED");
+        return;
+    }
+    lnp_snd_stored(r, t);                                /* (the player heard: place r now, the chosen sound) */
+    trk[t].p[P_MUTE] = 0;
+    lnp_bun_take();                                      /* (1.4.3: put on, kept) */
+    lnp_place = (uint8_t)r;
+    lnp_scn[lnp_parts_on ? lnp_scene % LNP_SCN : 0u].snd[lnp_parts_on ? t : 0u] = (uint8_t)r;
+    lnp_set_touch();
+    lnp_gen++;
+    str_cpy(b, lnp_pon_tag(r), sizeof b);
+    str_cpy(b + str_len(b), ": ", sizeof b - str_len(b));
+    lnp_snd_label(b + str_len(b), lnp_cur, r);
     lnp_pon_src = 0;
     ui_message(b);
 }
@@ -2960,11 +2928,16 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
         lnp_pv_osel = 0;
         lnp_knob_snd(slot, steps);
         return;
-    } else if (slot == 1u) {                         /* TO: PUT ON, the track that plays it (1.4.1) */
-        if (lnp_snd_kind(s, n) == LNP_SND_EMPTY)
+    } else if (slot == 1u) {                         /* TO (2.0): the sound chosen (it is in the song already) */
+        if (lnp_snd_kind(s, n) == LNP_SND_EMPTY) {
             ui_message("EMPTY SOUND");
-        else
-            lnp_pon_open(n);
+        } else {
+            if (lnp_pv.on && lnp_pv.snd == n && lnp_pv.trk < NPART)
+                lnp_pv_keep();
+            else
+                lnp_pv_end(1);
+            lnp_play_place(n);
+        }
     } else if (slot == 4u && lnp_act_run) {          /* ENTRY (1.1, Jim 2026-12-11): NOW, or BAR (on the 1) */
         if (lnp_snd_kind(s, n) == LNP_SND_EMPTY) {
             ui_message("EMPTY SOUND");
