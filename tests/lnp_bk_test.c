@@ -528,6 +528,36 @@ int main(void)
             lnp_load_now(2);
             frames(3);
         }
+        {   /* (2.0, coordinator on QA QW-V20-E9) a place whose USER sound is erased stays in the list as EMPTY; chosen,
+             * it plays its engine's INIT */
+            lnp_c5song_t *c5 = (lnp_c5song_t *)lnp_bank_xip[0] + 2, keep = *c5;
+            uint32_t u = UP_SLOTS, n0, n1, i0, k1;
+            char nm[16], eng[12];
+            while (u-- && up_used(u))
+                ;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+            n0 = lnp_nsounds();
+            c5->pl[15].f = 1u, c5->pl[15].rhi = (uint8_t)((LNP_R5_USER | (u + 1u)) >> 8), c5->pl[15].rlo = (uint8_t)(u + 1u);
+            c5->pl[15].level = 0xFFu, c5->pl[15].pan = LNP_PAN_OWN;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+            n1 = lnp_nsounds();
+            i0 = lnp_list_pos(15);
+            k1 = lnp_place_info(15, nm, eng);
+            lnp_play_place(15);
+            frames(2);
+            CHECK(u < UP_SLOTS && n1 == n0 + 1u && i0 == n1 - 1u && k1 == 2u && str_eq(nm, "EMPTY") && lnp_place == 15u &&
+                      song.sel < NPART && lnp_tsnd[song.sel] == 15u,
+                  "E9: an erased USER sound listed as EMPTY (%u -> %u sounds, at %u, kind %u, %s), chosen (%u)", n0, n1, i0,
+                  k1, nm, lnp_place);
+            *c5 = keep;
+            lnp_sc_gone();
+            lnp_load_now(2);
+            frames(3);
+        }
     }
 
     /* STATS (96) and STATS_CLR (97, lnp_stats.c): version 1, LNP_ST_N values of 5 x 7 bits; read only */

@@ -13,9 +13,16 @@
 static uint8_t lnp_mix_dr;                              /* MIX: its cursor on the DRUMS row (lnp_mix_*; a sound chosen: off) */
 
 
-UI_SMALL static int lnp_place_ok(uint32_t n)      /* place n holds a synth sound (not the drums, not empty) */
+/* place n holds a synth sound (not the drums, not empty). (2.0, coordinator on QA QW-V20-E9) a reference whose USER
+ * sound was erased, or whose preset is gone, stays in the list as "EMPTY": a place that vanished confuses; chosen,
+ * it plays its engine's INIT (lnp_sound_put, as 1.4) */
+UI_SMALL static int lnp_place_ok(uint32_t n)
 {
-    return lnp_cur != LNP_NONE && n < LNP_SNDS && lnp_snd_kind(lnp_song(lnp_cur), n) == LNP_SND_PART;
+    return lnp_cur != LNP_NONE && n < LNP_SNDS && lnp_song(lnp_cur)->snd[n].kind == LNP_SND_PART;
+}
+UI_SMALL static int lnp_place_gone(uint32_t n)    /* listed, its sound gone (lnp_snd_kind: empty) */
+{
+    return lnp_place_ok(n) && lnp_snd_kind(lnp_song(lnp_cur), n) != LNP_SND_PART;
 }
 UI_SMALL static uint32_t lnp_nsounds(void)
 {
@@ -220,8 +227,12 @@ UI_SMALL static uint32_t lnp_place_info(uint32_t place, char *nm, char *eng)
     if (!lnp_place_ok(place))
         return 0;
     d = &lnp_song(lnp_cur)->snd[place];
-    lnp_snd_label(nm, lnp_cur, place);
     su = lnp_su(d);
+    if (lnp_place_gone(place)) {
+        str_cpy(nm, "EMPTY", 6);
+        return su ? 2u : 1u;
+    }
+    lnp_snd_label(nm, lnp_cur, place);
     e = d->engine;
     if (su && su <= UP_SLOTS && up_used(su - 1u))
         e = up_crec(su - 1u)->engine;
