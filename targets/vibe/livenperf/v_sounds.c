@@ -230,6 +230,10 @@ static void vn_touch(int x, int y)                 /* a DOWN on SOUNDS */
 #define VO_GW 120
 static const vs_key VO_K[6] = {{0, 0, VA_NONE}, {0, 0, VA_NONE}, {"SONG...", "OTHER", VA_NONE},
                                {"USER...", "SEND TO", VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (Back: back; DATA: SAVE) */
+static int vo_same(uint32_t r)                     /* place r already holds this very sound */
+{
+    return r < LNP_PON_NPL && !lnp_pon_taken(r) && lnp_snd_kind(lnp_song(lnp_cur), r) != LNP_SND_EMPTY;
+}
 static void vo_draw(void)
 {
     char nm[16], b[16], hd[32];
@@ -248,19 +252,22 @@ static void vo_draw(void)
     for (r = 0; r < LNP_PON_NPL && r < 16u; r++) {
         int x = (int)(r % 4u) * VO_GW, y = VO_GY + (int)(r / 4u) * VO_GH, on = r == lnp_pon_row;
         int taken = lnp_pon_taken(r), same = !taken && lnp_snd_kind(lnp_song(lnp_cur), r) != LNP_SND_EMPTY;
-        uint32_t c = on ? VS_AM : taken ? VS_MID : VS_SEP;
+        uint32_t c = on ? VS_AM : taken ? VS_SEP : VS_MID;   /* (UX: the free ones bright, the taken ones dim) */
         vg_rect(x + 2, y + 2, VO_GW - 4, VO_GH - 4, on ? VS_AM : VS_BG2);
         vg_frame(x + 2, y + 2, VO_GW - 4, VO_GH - 4, 1, c);
         vg_text(lnp_pon_tag(r), x + 8, y + 6, VG_BOLD, on ? 0x000000 : VS_HI, VG_LEFT);
         if (taken || same) {
-            lnp_pon_label(b, r);
+            char eg[10];
+            if (!lnp_place_info(r, b, eg))         /* (the full name, not the 8-letter label) */
+                lnp_pon_label(b, r);
             while (str_len(b) > 1u && vg_text_width(b, VG_SMALL) > VO_GW - 16)
                 b[str_len(b) - 1u] = 0;
-            vg_text(b, x + 8, y + 28, VG_SMALL, on ? 0x000000 : same ? VS_GR : VS_MID, VG_LEFT);
+            vg_text(b, x + 8, y + 28, VG_SMALL, on ? 0x000000 : same ? VS_GR : VS_DIM, VG_LEFT);
         } else
-            vg_text("FREE", x + 8, y + 28, VG_SMALL, on ? 0x000000 : VS_DIM, VG_LEFT);
+            vg_text("FREE", x + 8, y + 28, VG_BOLD, on ? 0x000000 : VS_HI, VG_LEFT);
     }
     ask = lnp_pon_cf ? "SAVE AGAIN: REPLACE" : lnp_pon_row >= LNP_PON_NPL ? "SAVE: SEND TO"
+          : vo_same(lnp_pon_row) ? "ALREADY HERE"
           : lnp_pon_taken(lnp_pon_row) ? "SAVE: REPLACE WHAT IT HOLDS" : "SAVE: PUT IT HERE";
     vg_rect(0, 263, 480, 17, lnp_pon_cf ? 0xFFFFFF : 0x000000);
     vg_text(ask, 240, 263, VG_BOLD, lnp_pon_cf ? 0x000000 : VS_AM, VG_CENTER);
@@ -284,9 +291,10 @@ static void vo_touch(int x, int y)                 /* a DOWN on PUT ON: a cell p
         uint32_t r = (uint32_t)((y - VO_GY) / VO_GH) * 4u + (uint32_t)(x / VO_GW);
         if (r >= LNP_PON_NPL)
             return;
-        if (r == lnp_pon_row)
-            vs_act(VA_SAVE);
-        else
+        if (r == lnp_pon_row) {
+            if (!vo_same(r))                       /* (UX: ALREADY HERE, SAVE does nothing) */
+                vs_act(VA_SAVE);
+        } else
             lnp_pon_knob((int32_t)r - (int32_t)lnp_pon_row);
     } else if (y >= 282) {
         vo_key(x / 80);
