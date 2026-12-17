@@ -6,11 +6,17 @@
  * 4-bit format (anti-aliased fonts); the advance and bitmap widths (text_w: the layout of 2.5, unchanged); the data
  * size. Exit status: the number of failed checks.
  * LIVEnPERF (2026-12-05, Jim): FONT_S holds ASCII only (32..126); every other character draws as '?', checked here
- * against the BDF; the hashes below are of that font (the glyphs 32..126 the same pixels and widths as before). */
+ * against the BDF; the hashes below are of that font (the glyphs 32..126 the same pixels and widths as before).
+ * LIVEnPERF 2.0 (image D, UX 2026-12-17): S = the LNP letter 8x16 (assets/fonts/lnp-8x16.bdf, Spleen with the 4 and
+ * Y redrawn), L its own 16 x 32 letter (lnp-16x32b.bdf; no longer S at 2x): both checked pixel for pixel against
+ * their BDF; the advances are still 2.5's (8 and 16: no layout moves). LNP_FONT_L=lnp-16x32.bdf builds (the
+ * comparison emulator) pass -DFONT_L_BDF and -DFONT_L_ANY (no fixed hash). */
 #include <stdint.h>
-#define FONT_S_HASH 0x6848c161u         /* Terminus Bold, capitals (2.6), ASCII (LIVEnPERF) */
-#define FONT_L_HASH 0xd1b0daa5u
-#define FONT_W_HASH 0xf29980c4u         /* the widths of 2.5 (the regular font's), of 32..126 */
+#define FONT_S_HASH 0x91658aecu         /* the LNP letter 8x16, capitals, ASCII */
+#define FONT_L_HASH 0x8168d596u         /* the LNP letter 16x32 (3 px strokes) */
+#ifndef FONT_L_BDF
+#define FONT_L_BDF "assets/fonts/lnp-16x32b.bdf"
+#endif
 #define NG ((uint32_t)FONT_S.last - FONT_S.first + 1u)   /* FONT_S's glyphs */
 #include <stdio.h>
 #include <string.h>
@@ -50,67 +56,83 @@ static uint32_t render_all(const felucca_font_t *f, uint32_t ch_hi)
     cv_text(2, 18, &FONT_S, "\xdc\xe9\xb0\xb1 kick snare", 0x07E0u);
     return hash_cv(h);
 }
-/* the BDF's bitmaps, 16 rows of 8 pixels a character */
-static uint8_t bdf[256][16], bdf_has[256];
-static int bdf_read(const char *path)
+static uint32_t capital(uint32_t c) { return (c >= 'a' && c <= 'z') || (c >= 0xE0u && c <= 0xFEu && c != 0xF7u) ? c - 32u : c; }
+/* a BDF's bitmaps (full-cell glyphs, as the LNP letters): rows of 8 or 16 pixels a character, left-aligned in 16 bits */
+static uint16_t bdf[256][32];
+static uint8_t bdf_has[256];
+static int bdf_read(const char *path, int rows)
 {
     FILE *f = fopen(path, "r");
     char ln[128];
     int enc = -1, row = -1;
     if (!f) return 0;
+    memset(bdf, 0, sizeof bdf), memset(bdf_has, 0, sizeof bdf_has);
     while (fgets(ln, sizeof ln, f)) {
         unsigned v;
         if (!strncmp(ln, "ENCODING ", 9)) enc = atoi(ln + 9), row = -1;
         else if (!strncmp(ln, "BITMAP", 6)) row = 0;
-        else if (!strncmp(ln, "ENDCHAR", 7)) { if (enc >= 0 && enc < 256 && row == 16) bdf_has[enc] = 1; row = -1; }
-        else if (row >= 0 && row < 16 && enc >= 0 && enc < 256 && sscanf(ln, "%x", &v) == 1) bdf[enc][row++] = (uint8_t)v;
+        else if (!strncmp(ln, "ENDCHAR", 7)) { if (enc >= 0 && enc < 256 && row == rows) bdf_has[enc] = 1; row = -1; }
+        else if (row >= 0 && row < rows && enc >= 0 && enc < 256 && sscanf(ln, "%x", &v) == 1)
+            bdf[enc][row++] = (uint16_t)(rows == 16 ? v << 8 : v);
     }
     fclose(f);
     return 1;
 }
-static uint32_t capital(uint32_t c) { return (c >= 'a' && c <= 'z') || (c >= 0xE0u && c <= 0xFEu && c != 0xF7u) ? c - 32u : c; }
+/* every character c0..c1 of font f: the BDF's pixels of its capital, nothing else in its (cell + 2 pad) box */
+static uint32_t bdf_wrong(const felucca_font_t *f, uint32_t cw, uint32_t c0, uint32_t c1, uint32_t *n)
+{
+    uint32_t c, x, y, wrong = 0, bw = cw + 2u * f->pad;
+    char s[2] = {0, 0};
+    for (c = c0; c <= c1; c++) {
+        uint32_t k = capital(c);
+        if (c >= 127u && c < 160u) continue;            /* (C1 controls: '?') */
+        if (!bdf_has[k] || k > f->last) k = '?';        /* (LIVEnPERF: past the font, '?') */
+        cv_begin(bw, f->h, 0);
+        s[0] = (char)c;
+        cv_text(f->pad, 0, f, s, 0xFFFFu);
+        for (y = 0; y < f->h; y++)
+            for (x = 0; x < bw; x++) {
+                int on = x >= f->pad && x < f->pad + cw && ((bdf[k][y] >> (15u - (x - f->pad))) & 1u);
+                wrong += (cv_px[y * bw + x] != 0) != on;
+            }
+        (*n)++;
+    }
+    return wrong;
+}
 
 int main(int argc, char **argv)
 {
-    uint32_t hs = render_all(&FONT_S, 255u), hl = render_all(&FONT_L, 95u), wsum = 0, c;
-    for (c = 0; c < NG; c++) wsum = wsum * 31u + FONT_S.adv[c] * 7u + FONT_S.bw[c];
-    for (c = 0; c < 64u; c++) wsum = wsum * 31u + FONT_L.adv[c] * 7u + FONT_L.bw[c];
+    uint32_t hs = render_all(&FONT_S, 255u), hl = render_all(&FONT_L, 95u), c, n = 0, wrong, adv = 1;
     if (argc > 1) {
-        printf("%08x %08x %08x %u\n", hs, hl, wsum, (unsigned)sizeof FONT_S_DATA);
+        printf("%08x %08x %u %u\n", hs, hl, (unsigned)sizeof FONT_S_DATA, (unsigned)sizeof FONT_L_DATA);
         return 0;
     }
-    {   /* every character: the BDF's pixels of its capital, nothing else in its 12 x 16 box */
-        uint32_t c, x, y, wrong = 0, n = 0;
-        char s[2] = {0, 0};
-        int got = bdf_read("assets/fonts/ter-u16b.bdf");
-        for (c = 32; got && c < 256u; c++) {
-            uint32_t k = capital(c);
-            if (c >= 127u && c < 160u) continue;            /* (C1 controls: '?') */
-            if (!bdf_has[k] || k > FONT_S.last) k = '?';    /* (LIVEnPERF: past ASCII, '?') */
-            cv_begin(12, 16, 0);
-            s[0] = (char)c;
-            cv_text(FONT_PAD, 0, &FONT_S, s, 0xFFFFu);
-            for (y = 0; y < 16u; y++)
-                for (x = 0; x < 12u; x++) {
-                    int on = x >= FONT_PAD && x < FONT_PAD + 8u && ((bdf[k][y] >> (7u - (x - FONT_PAD))) & 1u);
-                    wrong += (cv_px[y * 12u + x] != 0) != on;
-                }
-            n++;
-        }
-        check(got && n == 191u && wrong == 0, "every character 32..255: Terminus Bold, its capital (past ASCII: '?')");
+    {
+        uint32_t x;
+        int got = bdf_read("assets/fonts/lnp-8x16.bdf", 16);
+        wrong = got ? bdf_wrong(&FONT_S, 8u, 32u, 255u, &n) : 1u;
+        check(got && n == 191u && wrong == 0, "every character 32..255: the LNP letter 8x16, its capital (past ASCII: '?')");
+        n = 0, got = bdf_read(FONT_L_BDF, 32);
+        wrong = got ? bdf_wrong(&FONT_L, 16u, 32u, 126u, &n) : 1u;
+        check(got && n == 95u && wrong == 0, "FONT_L: every character 32..126, the LNP letter 16x32 (past '_': '?')");
         cv_begin(240, 16, 0); cv_text(0, 0, &FONT_S, "kick snare h\xfcgelton", 0xFFFFu); x = hash_cv(1u);
         cv_begin(240, 16, 0); cv_text(0, 0, &FONT_S, "KICK SNARE H\xdcGELTON", 0xFFFFu);
         check(x == hash_cv(1u) && text_w(&FONT_S, "kick") == text_w(&FONT_S, "KICK"), "lower case shows as capitals, in the same place");
     }
     check(hs == FONT_S_HASH, "FONT_S: every glyph, 4 colours, 6 places (clipped)");
-    check(hl == FONT_L_HASH, "FONT_L (2x): every glyph, 4 colours, 6 places (clipped): S's bitmaps at 2x");
-    check(wsum == FONT_W_HASH, "advance and bitmap widths unchanged (the layout)");
+#ifndef FONT_L_ANY
+    check(hl == FONT_L_HASH, "FONT_L: every glyph, 4 colours, 6 places (clipped)");
+#endif
+    for (c = 0; c < NG; c++) adv &= FONT_S.adv[c] == 8u;
+    for (c = 0; c < 64u; c++) adv &= FONT_L.adv[c] == 16u;
+    check(adv && FONT_S.h == 16u && FONT_L.h == 32u, "advances 8 and 16, heights 16 and 32: the layout of 2.5 (nothing moves)");
     {   /* the 4-bit path (anti-aliased fonts) still draws: FONT_S unpacked to 2 pixels a byte, the same pixels */
         static uint8_t d4[21504];
         static uint16_t off4[224];
         uint32_t n4 = 0;
-        felucca_font_t s4 = FONT_S, l4 = FONT_L;
-        uint32_t g, n = 0, y, xx;
+        felucca_font_t s4 = FONT_S;
+        uint32_t g, y, xx;
+        n = 0;
         for (g = 0; g < NG; g++)
             n4 += FONT_S.h * ((FONT_S.bw[g] + 1u) / 2u);
         for (g = 0; g < NG; g++) {
@@ -124,11 +146,11 @@ int main(int argc, char **argv)
                 }
             n += FONT_S.h * bpr;
         }
-        s4.data = l4.data = d4; s4.off = l4.off = off4; s4.bits = l4.bits = 0;
-        check(n == n4 && render_all(&s4, 255u) == FONT_S_HASH && render_all(&l4, 95u) == FONT_L_HASH,
-              "the 4-bit format (anti-aliased fonts) still draws the same pixels");
+        s4.data = d4; s4.off = off4; s4.bits = 0;
+        check(n == n4 && render_all(&s4, 255u) == FONT_S_HASH, "the 4-bit format (anti-aliased fonts) still draws the same pixels");
     }
-    check(sizeof FONT_S_DATA == NG * 24u && NG == 95u && FONT_S.bits == 1u, "the Terminus bitmaps at 1 bit a pixel: 95 glyphs, 2280 bytes");
+    check(sizeof FONT_S_DATA == NG * 24u && NG == 95u && FONT_S.bits == 1u, "S at 1 bit a pixel: 95 glyphs, 2280 bytes");
+    check(sizeof FONT_L_DATA == 64u * 80u && FONT_L.bits == 1u && FONT_L.sh == 0u, "L its own bitmaps at 1 bit a pixel: 64 glyphs, 5120 bytes");
     printf("%s\n", bad ? "FONT TEST FAILED" : "font test passed");
     return bad;
 }
