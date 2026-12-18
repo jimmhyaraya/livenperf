@@ -375,9 +375,12 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
             uint32_t dl = (26u << 16) + (uint32_t)((sine_i(punch.lfo) + 32768) * 240),
                      dr = (26u << 16) + (uint32_t)((sine_i(punch.lfo + 0x40000000u) + 32768) * 240);
             int32_t el = ring_raw_q16((punch.w << 16) - dl), er = ring_raw_q16((punch.w << 16) - dr);
+            int32_t fk = punch.t < 64u ? (int32_t)(punch.t * 9000u >> 6) : 9000;   /* LIVEnPERF 2.2: the feedback in
+                                                         * over the FADE's 64 samples (at once, its first echo 26
+                                                         * samples on was a step: tests/lnp_ramp_test.c) */
             punch.lfo += binc >> 2;
             punch_ring[punch.w & (PUNCH_N - 1u)] =       /* feedback (the ring is the delay line) */
-                (int16_t)clamp((m >> 3) + (((el + er) * 9000) >> 15), -32768, 32767);
+                (int16_t)clamp((m >> 3) + (((el + er) * fk) >> 15), -32768, 32767);
             wl = ((x + (el << 3)) * 5) >> 3;
             wr = ((y + (er << 3)) * 5) >> 3;
             break;
