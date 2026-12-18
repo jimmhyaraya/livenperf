@@ -11,7 +11,7 @@
    "size": 651202,
    "sha256": "992e497d5157b04534089e18f3a325574f976c5fd343cb727129f1fb54b7a5bf",
    "enabled": true,
-   "warn": "resume"
+   "warn": "xiao"
   },
   "elite": {
    "name": "SMK-37 Elite",
@@ -22,7 +22,7 @@
    "size": 651206,
    "sha256": "6d73ee8e90cac9bf7796ecb1d3037627399e2a3afd34df17f93647ce2876d80d",
    "enabled": true,
-   "warn": "resume"
+   "warn": "xiao"
   }
  },
  "beta": true,

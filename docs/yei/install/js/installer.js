@@ -5,11 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=f77d1629";
-import { checkPackage, modelOf } from "./pkg.js?v=f77d1629";
-import * as EX from "./examples.js?v=f77d1629";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=f77d1629";
-import { FM6 } from "./fm6.js?v=f77d1629";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=205a8043";
+import { checkPackage, modelOf } from "./pkg.js?v=205a8043";
+import * as EX from "./examples.js?v=205a8043";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=205a8043";
+import { FM6 } from "./fm6.js?v=205a8043";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
