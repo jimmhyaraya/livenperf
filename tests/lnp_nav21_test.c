@@ -35,6 +35,8 @@
  *  18. QA N21-06: HOME held 3 s on PRESETS, a row tried: the preset given back first, Show without NOT SAVED. V21-05 /
  *      S21-08: a preset edited, the bank changed anyway (asked, then again; in Show; loaded by itself): the edit gone
  *      with it, no player keeps it; the next bank does not ask, SAVE and Show do not say PRESET NOT STORED
+ *  19. PLACES > STORE onto the edited preset's own place: kept as a USER sound (its own, or a new one for a factory
+ *      preset) that the place plays: nothing unsaved, no NOT SAVED; the bank loaded again has the edit
  *  lnp_nav21_test shots DIR: the screens as PPM images (STAGE, the lists, PLACES) */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -628,6 +630,47 @@ int main(int argc, char **argv)
              fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
              CHECK(lnp_cur != c && !(ui.msg_t && strstr(ui.msg, "NOT SAVED")), "S21-08 %u: the next bank at once (%u, %s)",
                    i, lnp_cur, ui.msg_t ? ui.msg : ""));
+
+    /* 19. PLACES > STORE onto the preset's own place: the edit kept (a USER sound, the place plays it), nothing left to
+     *     ask; the bank loaded again has it. Again: the same USER sound */
+    FORK(uint32_t c = lnp_cur, t = song.sel, pl = lnp_tsnd[song.sel], n0 = up_count(), u;
+         int16_t a;
+         CHECK(t < NPART && pl < LNP_SNDS && user_of(&trk[t]) >= UP_SLOTS, "STORE: a factory preset on place %u", pl);
+         trk[t].p[P_ATK] = (int16_t)(trk[t].p[P_ATK] < 60 ? trk[t].p[P_ATK] + 20 : trk[t].p[P_ATK] - 20);
+         a = trk[t].p[P_ATK];
+         frames(2);
+         CHECK(lnp_snd_edited(t), "STORE: edited");
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2);
+         CHECK(ui.msg_t && strstr(ui.msg, "STORE"), "STORE: asked (%s)", ui.msg);
+         lnp_knob_snd(5, 1); frames(2);
+         u = user_of(&trk[t]);
+         CHECK(ui.msg_t && strstr(ui.msg, "PRESET STORED IN U") && u < UP_SLOTS && up_count() == n0 + 1u,
+               "STORE: a new USER sound (%s, user %u, %u used)", ui.msg, u, up_count());
+         CHECK(!lnp_snd_edited(t) && !lnp_unsaved() && lnp_tsnd[t] == pl && trk[t].p[P_ATK] == a,
+               "STORE: nothing unsaved, the edit heard (edited %d, unsaved %d, ATK %d)", lnp_snd_edited(t), lnp_unsaved(),
+               trk[t].p[P_ATK]);
+         CHECK(lnp_su(&lnp_song(c)->snd[pl]) == u + 1u, "STORE: place %u plays it (%u)", pl, lnp_su(&lnp_song(c)->snd[pl]));
+         stage(); fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+         CHECK(lnp_cur != c && !(ui.msg_t && strstr(ui.msg, "NOT SAVED")), "STORE: the next bank at once (%u, %s)", lnp_cur,
+               ui.msg_t ? ui.msg : "");
+         lnp_load_now(c); frames(3);
+         t = lnp_place_trk(pl);
+         CHECK(t < NPART && trk[t].p[P_ATK] == a && user_of(&trk[t]) == u && !lnp_snd_edited(t),
+               "STORE: loaded again, the edit there (ATK %d, was %d)", t < NPART ? trk[t].p[P_ATK] : -1, a);
+         track_select(t); frames(2);
+         trk[t].p[P_ATK] = (int16_t)(a + 3); frames(2);
+         CHECK(lnp_snd_edited(t), "STORE: a USER sound edited");
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2); lnp_knob_snd(5, 1); frames(2);
+         CHECK(user_of(&trk[t]) == u && up_count() == n0 + 1u && !lnp_snd_edited(t) && !lnp_unsaved(),
+               "STORE again: into its own USER sound (user %u, %u used, %s)", user_of(&trk[t]), up_count(), ui.msg));
+    FORK(uint32_t t = song.sel, pl = lnp_tsnd[song.sel];   /* (not edited: the place as before, no USER sound) */
+         uint32_t n0 = up_count();
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2); lnp_knob_snd(5, 1); frames(2);
+         CHECK(ui.msg_t && !strcmp(ui.msg, "PRESET STORED") && up_count() == n0 && user_of(&trk[t]) >= UP_SLOTS,
+               "STORE, nothing edited: PRESET STORED, no USER sound (%s, %u used)", ui.msg, up_count()));
 
 #if BOARD_SMK37
     FORK(uint32_t c = lnp_cur;                          /* the SMK's >: as the wheel */
