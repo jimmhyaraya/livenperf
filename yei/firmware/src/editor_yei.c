@@ -28,13 +28,13 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
         ed_yei_b14(yei_store_count());
         ed_b((uint32_t)yei_order_custom());
         return 1;
-    case ED_YEI_ORDER_GET: {                               /* start, count (1..128) -> start, count, total, custom,
+    case ED_YEI_ORDER_GET: {                               /* start, count (1..64) -> start, count, total, custom,
                                                             * count x preset */
         uint32_t s0, cnt, n = yei_order_count();
         if (na != 3u)
             return 0;
         s0 = ed_yei_u14(a);
-        cnt = a[2] > 128u ? 128u : a[2];
+        cnt = a[2] > 64u ? 64u : a[2];
         cnt = s0 >= n ? 0u : s0 + cnt > n ? n - s0 : cnt;
         ed_yei_b14(s0);
         ed_b(cnt);

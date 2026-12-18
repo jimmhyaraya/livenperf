@@ -7,8 +7,7 @@
  * A log in its own flash area (SMK-37: FL_YEI_LO..FL_YEI_HI = 0xB1000..0xBAFFF, ten 4 KiB sectors in FL_DATA, the
  * store's spare). Nothing is mirrored in RAM but an index preset -> slot (one byte each) and the order's bitmap.
  *   sector: 0 magic "YEIS", 4 u16 version, 6 u16 slots a sector (19), 8 u32 retired (FF.. = in use), 12 u32 CRC of
- *           0..7; 16 eight sequence pairs (seq, ~seq): the first written with the header, the others "bump" a sector
- *           that holds only live entries to the newest place without copying it (see ys_room); then 19 entries.
+ *           0..7, 16 u32 sequence, 20 its complement, 24 8 bytes FF; then 19 entries from offset 32.
  *   entry (208 B): u16 key (kind << 12 | n), u16 aux, u32 gen, u32 0, u32 CRC of the rest, 192 B payload.
  *           REC n = preset, payload = upreset.c's up_rec_t; DEL n = preset (back to factory); CLR (every preset back
  *           to factory); ORD n = chunk 0..5 of the order (aux its length, gen the order's generation; 96 presets a
@@ -16,13 +15,14 @@
  * Entries are only appended: a save is one entry (208 B, one or two page programs) in the newest sector. The log is
  * read in sector-sequence then slot order: the last entry of a preset wins. Each write is CRC checked and read back;
  * a cut write is an entry that fails its CRC (skipped); an entry slot is free only when all its bytes are 0xFF.
- * Space: a new sector is opened while two or more are free (one always stays spare). With one free, the OLDEST sector
- * is compacted: its live entries are written into the spare first, the spare's header LAST, then the old sector
- * is retired (its retired word programmed); a cut anywhere leaves either the old sector in charge (the half written
- * spare is not valid: erased when it is next opened) or both (the copies are newer: the same content). Deletions and
- * CLR die with the oldest sector (nothing older is left for them to hide). An oldest sector that is all live is
- * bumped instead (a sequence pair: no erase, no copy). So a save programs one entry and, now and then, erases one
- * sector (as a user preset save, upreset.c up_put, erases one every time).
+ * Space: a new sector is opened while two or more are free (one always stays spare). With one free, a sector is
+ * compacted: the one with the most dead entries (the oldest on a tie). Its live entries are written into the spare,
+ * the spare's header (a new, highest sequence) LAST, then the old sector is retired (its retired word programmed). A
+ * cut anywhere leaves either the old sector in charge (the half written spare is not valid: erased when it is next
+ * opened) or both (the copies are newer and the same). What lives: a REC the index points to, the order's chunks, a
+ * DEL that still hides a REC in an older sector (no newer DEL / CLR does); a CLR that still hides something is never
+ * dropped: such a sector is compacted only once it is the oldest. So a save programs one entry and, now and then,
+ * erases one sector (as a user preset save, upreset.c up_put, erases one every time).
  * Erases only ever in FL_YEI_LO..FL_YEI_HI (storage_hw.c st_erase / st_prog: FL_STORE_OK on top). */
 #include "yei_store.h"
 
@@ -39,8 +39,7 @@ uint8_t yei_store_gen;
 #define YS_SEC 0x1000u
 #define YS_MAGIC 0x53494559u                    /* "YEIS" */
 #define YS_VER 1u
-#define YS_NSEQ 8u                              /* sequence pairs a sector (1 + 7 bumps) */
-#define YS_HDR (16u + YS_NSEQ * 8u)             /* 80 */
+#define YS_HDR 32u
 #define YS_ESZ 208u
 #define YS_NSL ((YS_SEC - YS_HDR) / YS_ESZ)     /* 19 entries a sector */
 #define YS_NSLOT (YS_NSEC * YS_NSL)
@@ -72,7 +71,6 @@ static uint8_t ys_pbm[YEI_PRESET_MAX / 8u] __attribute__((section(".pool")));   
 static struct {
     uint32_t sseq[YS_NSEC];                     /* a sector's sequence, 0: not in use (free, retired, foreign) */
     uint8_t sfill[YS_NSEC];                     /* its next free slot */
-    uint8_t sbump[YS_NSEC];                     /* sequence pairs used (written or cut) */
     uint32_t seq_max;                           /* the newest sequence seen */
     uint32_t gen_max;                           /* the newest order generation seen */
     uint32_t ord_gen;                           /* the order in use (0: none) */
@@ -151,23 +149,14 @@ static int ys_ent_ok(const ys_ent_t *e)
 }
 static uint32_t ys_nch(uint32_t n) { return n ? (n + YS_OPC - 1u) / YS_OPC : 1u; }   /* chunks of an order of n */
 
-/* sector header: in use -> its sequence (> 0), else 0; *bumps the pairs used */
-static uint32_t ys_head_seq(uint32_t sec, uint8_t *bumps)
+/* sector header: in use -> its sequence (> 0), else 0 */
+static uint32_t ys_head_seq(uint32_t sec)
 {
-    uint32_t h[YS_HDR / 4u], i, seq = 0;
-    *bumps = 0;
+    uint32_t h[6];
     if (st_read(ys_sec(sec), h, sizeof h) || h[0] != YS_MAGIC || (h[1] & 0xFFFFu) != YS_VER || h[1] >> 16 != YS_NSL ||
-        h[2] != 0xFFFFFFFFu || h[3] != st_crc32(h, 8u))
+        h[2] != 0xFFFFFFFFu || h[3] != st_crc32(h, 8u) || h[4] != ~h[5] || !h[4])
         return 0;
-    for (i = 0; i < YS_NSEQ; i++) {
-        uint32_t a = h[4u + 2u * i], b = h[5u + 2u * i];
-        if (a == 0xFFFFFFFFu && b == 0xFFFFFFFFu)
-            break;
-        *bumps = (uint8_t)(i + 1u);
-        if (a == ~b && a)
-            seq = a;                            /* the last whole pair (a cut one is skipped) */
-    }
-    return seq;
+    return h[4];
 }
 
 static int ys_bit(const uint8_t *bm, uint32_t p) { return bm[p >> 3] >> (p & 7u) & 1u; }
@@ -198,17 +187,18 @@ static void ys_order_check(void)               /* the stored order's bitmap; a b
 }
 
 /* the whole area -> the index (boot; tests after a simulated power cut) */
+#define YS_NCAND 8u                             /* order generations followed while reading the log */
 static void ys_scan(void)
 {
-    uint32_t order[YS_NSEC], n = 0, i, j;
-    uint32_t cand_gen = 0, cand_n = 0, cand_have = 0, act_n = 0, act_gen = 0;
-    uint8_t cand_slot[YS_NOC], act_slot[YS_NOC];
+    uint32_t order[YS_NSEC], n = 0, i, j, best = YS_NCAND;
+    struct { uint32_t gen; uint16_t n; uint8_t have, slot[YS_NOC]; } cand[YS_NCAND];
     ys_ent_t e;
     memset(&ys, 0, sizeof ys);
+    memset(cand, 0, sizeof cand);
     memset(ys_idx, YS_NONE, sizeof ys_idx);
     memset(ys_obm, 0, sizeof ys_obm);
     for (i = 0; i < YS_NSEC; i++) {
-        ys.sseq[i] = ys_head_seq(i, &ys.sbump[i]);
+        ys.sseq[i] = ys_head_seq(i);
         if (!ys.sseq[i])
             continue;
         if (ys.sseq[i] > ys.seq_max)
@@ -221,7 +211,7 @@ static void ys_scan(void)
         uint32_t sec = order[j], k;
         ys.sfill[sec] = YS_NSL;
         for (k = 0; k < YS_NSL; k++) {
-            uint32_t s = sec * YS_NSL + k, kind, p;
+            uint32_t s = sec * YS_NSL + k, kind, p, c, lo;
             if (st_read(ys_addr(s), &e, sizeof e))
                 continue;
             if (e.key == 0xFFFFu && ys_blank(ys_addr(s), YS_ESZ)) {
@@ -232,44 +222,44 @@ static void ys_scan(void)
                 continue;                       /* a cut or damaged entry: skipped */
             kind = e.key >> 12;
             p = e.key & 0xFFFu;
-            if (kind == YK_REC)
+            if (kind == YK_REC) {
                 ys_idx[p] = (uint8_t)s;
-            else if (kind == YK_DEL)
+            } else if (kind == YK_DEL) {
                 ys_idx[p] = YS_NONE;
-            else if (kind == YK_CLR)
+            } else if (kind == YK_CLR) {
                 memset(ys_idx, YS_NONE, sizeof ys_idx);
-            else {                              /* YK_ORD */
+            } else {                            /* YK_ORD: its generation's chunks, in any order (copies too) */
                 if (e.gen > ys.gen_max)
                     ys.gen_max = e.gen;
-                if (e.gen == act_gen && e.aux == act_n) {
-                    act_slot[p] = (uint8_t)s;   /* (a compaction's copy) */
-                } else if (e.gen == cand_gen && e.aux == cand_n) {
-                    cand_slot[p] = (uint8_t)s;
-                    cand_have |= 1u << p;
-                } else if (e.gen > act_gen && e.gen > cand_gen) {
-                    cand_gen = e.gen;
-                    cand_n = e.aux;
-                    cand_have = 1u << p;
-                    cand_slot[p] = (uint8_t)s;
-                } else {
+                for (c = 0, lo = 0; c < YS_NCAND && cand[c].gen != e.gen; c++)
+                    if (cand[c].gen < cand[lo].gen)
+                        lo = c;
+                if (c == YS_NCAND) {            /* a new one in the place of the oldest (an unused place first) */
+                    if (cand[lo].gen > e.gen)
+                        continue;
+                    c = lo;
+                    cand[c].gen = e.gen;
+                    cand[c].n = e.aux;
+                    cand[c].have = 0;
+                }
+                if (cand[c].n != e.aux)
                     continue;
-                }
-                if (cand_gen && cand_have == (1u << ys_nch(cand_n)) - 1u) {
-                    act_gen = cand_gen;
-                    act_n = cand_n;
-                    memcpy(act_slot, cand_slot, sizeof act_slot);
-                    cand_gen = cand_have = 0;
-                }
+                cand[c].have |= (uint8_t)(1u << p);
+                cand[c].slot[p] = (uint8_t)s;
             }
         }
     }
     for (i = 0; i < YEI_PRESET_MAX; i++)
         ys.nrec += ys_idx[i] != YS_NONE;
-    ys.ord_gen = act_gen;
-    ys.ord_n = (uint16_t)act_n;
-    memcpy(ys.ord_slot, act_slot, sizeof ys.ord_slot);
-    if (act_gen)
+    for (i = 0; i < YS_NCAND; i++)              /* the newest whole generation */
+        if (cand[i].gen && cand[i].have == (1u << ys_nch(cand[i].n)) - 1u && (best == YS_NCAND || cand[i].gen > cand[best].gen))
+            best = i;
+    if (best < YS_NCAND) {
+        ys.ord_gen = cand[best].gen;
+        ys.ord_n = cand[best].n;
+        memcpy(ys.ord_slot, cand[best].slot, sizeof ys.ord_slot);
         ys_order_check();
+    }
     ys.ok = 1;
     ys.ready = 1;
 }
@@ -332,23 +322,107 @@ static int ys_commit(uint32_t sec)              /* the header with the next sequ
         return -7;
     ys.seq_max = seq;
     ys.sseq[sec] = seq;
-    ys.sbump[sec] = 1;
     return 0;
 }
 
-/* slot s (a REC or ORD entry) holds what the index says: it must survive a compaction */
-static int ys_live(uint32_t s, const ys_ent_t *e)
+/* what an entry of sector v is to a compaction of v (ys_ctx: the other sectors' entries) */
+typedef struct {
+    uint8_t older_rec[YEI_PRESET_MAX / 8u];     /* a REC of the preset in a sector older than v */
+    uint8_t newer_del[YEI_PRESET_MAX / 8u];     /* a DEL of it in a newer one */
+    uint8_t any_older, newer_clr;
+} ys_ctx_t;
+static void ys_context(uint32_t v, ys_ctx_t *c)   /* (headers only: a cut entry counts as what it says, which keeps more) */
 {
-    uint32_t kind = e->key >> 12, n = e->key & 0xFFFu, c;
+    uint32_t sec, k;
+    ys_ent_t e;
+    memset(c, 0, sizeof *c);
+    for (sec = 0; sec < YS_NSEC; sec++) {
+        if (!ys.sseq[sec] || sec == v)
+            continue;
+        for (k = 0; k < ys.sfill[sec]; k++) {
+            uint32_t kind, p;
+            if (st_read(ys_addr(sec * YS_NSL + k), &e, 16u))
+                continue;
+            kind = e.key >> 12;
+            p = e.key & 0xFFFu;
+            if (ys.sseq[sec] < ys.sseq[v] && kind == YK_REC && p < YEI_PRESET_MAX) {
+                ys_set(c->older_rec, p);
+                c->any_older = 1;
+            } else if (ys.sseq[sec] > ys.sseq[v] && kind == YK_DEL && p < YEI_PRESET_MAX) {
+                ys_set(c->newer_del, p);
+            } else if (ys.sseq[sec] > ys.sseq[v] && kind == YK_CLR) {
+                c->newer_clr = 1;
+            }
+        }
+    }
+}
+/* 0 dead, 1 live (to be copied), 2 a CLR still needed (cannot be moved: v is not compacted) */
+static int ys_live(uint32_t s, const ys_ent_t *e, const ys_ctx_t *c)
+{
+    uint32_t kind = e->key >> 12, n = e->key & 0xFFFu, k;
     if (kind == YK_REC)
         return n < YEI_PRESET_MAX && ys_idx[n] == s;
+    if (kind == YK_DEL)                         /* it still hides an older REC (and nothing newer does) */
+        return n < YEI_PRESET_MAX && ys_idx[n] == YS_NONE && !c->newer_clr && !ys_bit(c->newer_del, n) &&
+               ys_bit(c->older_rec, n);
+    if (kind == YK_CLR)
+        return c->any_older && !c->newer_clr ? 2 : 0;
     if (kind != YK_ORD)
         return 0;
-    for (c = 0; c < YS_NOC; c++)
-        if ((ys.ord_gen && c < ys_nch(ys.ord_n) && ys.ord_slot[c] == s) ||
-            (ys.pend_gen && c < ys.pend_next && ys.pend_slot[c] == s))
+    for (k = 0; k < YS_NOC; k++)
+        if ((ys.ord_gen && k < ys_nch(ys.ord_n) && ys.ord_slot[k] == s) ||
+            (ys.pend_gen && k < ys.pend_next && ys.pend_slot[k] == s))
             return 1;
     return 0;
+}
+/* sector v's entries that must survive -> from[], their count; -1 a CLR that is still needed, -2 a read error */
+static int ys_survivors(uint32_t v, uint8_t *from)
+{
+    ys_ctx_t c;
+    ys_ent_t e;
+    uint32_t i, live = 0;
+    ys_context(v, &c);
+    for (i = 0; i < ys.sfill[v]; i++) {
+        uint32_t s = v * YS_NSL + i;
+        int l;
+        if (st_read(ys_addr(s), &e, sizeof e))
+            return -2;
+        if (!ys_ent_ok(&e))
+            continue;
+        if ((l = ys_live(s, &e, &c)) == 2)
+            return -1;
+        if (l)
+            from[live++] = (uint8_t)s;
+    }
+    return (int)live;
+}
+/* a cheap lower bound of sector v's dead entries (RECs and chunks the index left, DELs of presets saved since);
+ * -1: it holds a CLR and is not the oldest (left alone) */
+static int ys_dead_est(uint32_t v, int oldest)
+{
+    ys_ent_t e;
+    uint32_t i, dead = 0;
+    for (i = 0; i < ys.sfill[v]; i++) {
+        uint32_t s = v * YS_NSL + i, kind, p, k, live = 0;
+        if (st_read(ys_addr(s), &e, 16u))
+            return 0;
+        kind = e.key >> 12;
+        p = e.key & 0xFFFu;
+        if (kind == YK_REC)
+            live = p < YEI_PRESET_MAX && ys_idx[p] == s;
+        else if (kind == YK_DEL)
+            live = !oldest && p < YEI_PRESET_MAX && ys_idx[p] == YS_NONE;
+        else if (kind == YK_CLR) {
+            if (!oldest)
+                return -1;
+        } else if (kind == YK_ORD) {
+            for (k = 0; k < YS_NOC; k++)
+                live |= (ys.ord_gen && k < ys_nch(ys.ord_n) && ys.ord_slot[k] == s) ||
+                        (ys.pend_gen && k < ys.pend_next && ys.pend_slot[k] == s);
+        }
+        dead += !live;
+    }
+    return (int)dead;
 }
 static void ys_moved(uint32_t from, uint32_t to)   /* the index follows a copy */
 {
@@ -364,38 +438,25 @@ static void ys_moved(uint32_t from, uint32_t to)   /* the index follows a copy *
     }
 }
 
-/* the oldest sector v: retired when nothing in it lives; bumped when everything does; else its live entries into a
- * free sector, that sector's header last, then v retired. 0 done, < 0 a flash error */
+/* sector v compacted: retired when nothing in it lives, else its survivors into a free sector, that sector's
+ * header last, then v retired. 0 done, 1 v cannot be compacted now (a CLR still needed, or no free sector for its
+ * survivors), < 0 a flash error */
 static int ys_compact(uint32_t v)
 {
     uint8_t from[YS_NSL];
-    uint32_t i, live = 0, d;
-    int f, rc;
+    uint32_t i, d;
+    int f, rc, live;
     ys_ent_t e;
-    for (i = 0; i < ys.sfill[v]; i++) {
-        uint32_t s = v * YS_NSL + i;
-        if (st_read(ys_addr(s), &e, 16u))
-            return -7;
-        if (ys_live(s, &e))
-            from[live++] = (uint8_t)s;
-    }
-    if (live && live == ys.sfill[v] && live == YS_NSL && ys.sbump[v] < YS_NSEQ) {   /* all live: bump it */
-        uint32_t pr[2], off = ys_sec(v) + 16u + ys.sbump[v] * 8u, seq = ys.seq_max + 1u;
-        pr[0] = seq;
-        pr[1] = ~seq;
-        ys.sbump[v]++;                          /* (used, written or not) */
-        if (ys_prog(off, pr, 8u) || !ys_same(off, pr, 8u))
-            return -7;
-        ys.seq_max = seq;
-        ys.sseq[v] = seq;
-        return 0;
-    }
+    if ((live = ys_survivors(v, from)) == -1)
+        return 1;
+    if (live < 0)
+        return -7;
     if (live) {
         if ((f = ys_free_after((int)v)) < 0)
-            return -7;                          /* (no spare: cannot happen, see ys_room) */
+            return 1;
         if ((rc = ys_prepare((uint32_t)f)) != 0)
             return rc;
-        for (i = 0; i < live; i++) {
+        for (i = 0; i < (uint32_t)live; i++) {
             d = (uint32_t)f * YS_NSL + i;
             if (st_read(ys_addr(from[i]), &e, sizeof e) || !ys_ent_ok(&e) || ys_prog(ys_addr(d), &e, sizeof e) ||
                 !ys_same(ys_addr(d), &e, sizeof e))
@@ -404,7 +465,7 @@ static int ys_compact(uint32_t v)
         if ((rc = ys_commit((uint32_t)f)) != 0)
             return rc;
         ys.sfill[f] = (uint8_t)live;
-        for (i = 0; i < live; i++)
+        for (i = 0; i < (uint32_t)live; i++)
             ys_moved(from[i], (uint32_t)f * YS_NSL + i);
     }
     {
@@ -418,9 +479,11 @@ static int ys_compact(uint32_t v)
 /* room for one entry in the newest sector: 0, or < 0 */
 static int ys_room(void)
 {
-    uint32_t it;
+    uint32_t it, sec;
     int h, rc;
-    for (it = 0; it < 4u * YS_NSEC + YS_NSEQ; it++) {
+    for (it = 0; it < 2u * YS_NSEC; it++) {
+        int best = -1, best_dead = -1, old = ys_oldest(), done = 0;
+        uint32_t tried = 0;
         h = ys_head();
         if (h >= 0 && ys.sfill[h] < YS_NSL)
             return 0;
@@ -431,8 +494,33 @@ static int ys_room(void)
             ys.sfill[f] = 0;
             continue;
         }
-        if ((rc = ys_compact((uint32_t)ys_oldest())) != 0)
-            return rc;
+        /* one free sector (none after a cut between a copy's header and the retire: then a sector with nothing live,
+         * retired without a copy): compact the sector with the most dead entries, the oldest on a tie; one that
+         * cannot be compacted now is passed over */
+        while (!done && tried != (1u << YS_NSEC) - 1u) {
+            best = -1;
+            best_dead = -1;
+            for (sec = 0; sec < YS_NSEC; sec++) {
+                int dd;
+                if (!ys.sseq[sec] || (int)sec == h || (tried >> sec & 1u))
+                    continue;
+                dd = ys_dead_est(sec, (int)sec == old);
+                if (dd < 0) {
+                    tried |= 1u << sec;
+                    continue;
+                }
+                if (dd > best_dead || (dd == best_dead && ys.sseq[sec] < ys.sseq[best]))
+                    best = (int)sec, best_dead = dd;
+            }
+            if (best < 0)
+                break;
+            tried |= 1u << best;
+            if ((rc = ys_compact((uint32_t)best)) < 0)
+                return rc;
+            done = rc == 0;
+        }
+        if (!done)
+            return YEI_EFULL;                   /* (nothing could be compacted: not with 128 records at most) */
     }
     return YEI_EFULL;
 }
