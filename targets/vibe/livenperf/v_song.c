@@ -192,6 +192,19 @@ static void vl_set_draw(void)
     }
 }
 
+/* (2.2, UX "read at 1 metre": the marked row's name at 16 px caps, VG_BIG; the current font only where it does not fit) */
+static int vl_bigf(const char *nm, int maxw)
+{
+    return vg_text_width(nm, VG_BIG) <= maxw ? VG_BIG : VG_MED;
+}
+static void vl_name(const char *nm, int x, int y, int maxw, int sel, uint32_t col)   /* y: the font's row y (VG_MED's) */
+{
+    if (sel && vl_bigf(nm, maxw) == VG_BIG)
+        vg_text(nm, x, y - 5, VG_BIG, col, VG_LEFT);   /* (caps centred on VG_MED's) */
+    else
+        vg_text(nm, x, y, VG_MED, col, VG_LEFT);
+}
+
 /* ---- SETLIST > ADD SONG: the songs to pick from (QA VB-07; the core's lnp_graph_pick): NEW SONG, then the saved ---- */
 static void vl_pick_draw(void)
 {
@@ -208,7 +221,7 @@ static void vl_pick_draw(void)
             vg_rect(0, y, 480, 23, VS_AM);
         if (!i) {
             vg_text("+", 18, y + 4, VG_BOLD, sel ? 0x000000 : VS_DIM, VG_LEFT);
-            vg_text(VT("NEW SONG", "NEW BANK"), 64, y + 4, VG_MED, sel ? 0x000000 : VS_HI, VG_LEFT);
+            vl_name(VT("NEW SONG", "NEW BANK"), 64, y + 4, 330, sel, sel ? 0x000000 : VS_HI);
             continue;
         }
         k = l[i - 1u];
@@ -216,7 +229,7 @@ static void vl_pick_draw(void)
         lnp_slot_label(tag, k);
         vg_text(tag, 18, y + 4, VG_BOLD, sel ? 0x000000 : VS_MID, VG_LEFT);
         lnp_name(k, nm);
-        vg_text(nm, 64, y + 4, VG_MED, sel ? 0x000000 : VS_HI, VG_LEFT);
+        vl_name(nm, 64, y + 4, 330, sel, sel ? 0x000000 : VS_HI);
         if (lnp_in_set(k))
             vg_text(VT("IN SET", "IN LIST"), 470, y + 4, VG_SMALL, sel ? 0x000000 : VS_MID, VG_RIGHT);
     }
@@ -258,7 +271,7 @@ static void vl_lib_draw(void)
             lnp_name(k, nm);
         else
             str_cpy(nm, "EMPTY", sizeof nm);
-        vg_text(nm, 64, y + 4, VG_MED, sel ? 0x000000 : used ? VS_HI : VS_DIM, VG_LEFT);
+        vl_name(nm, 64, y + 4, 132, sel, sel ? 0x000000 : used ? VS_HI : VS_DIM);   /* (to the PRESETS count at 200) */
 #if LNP_V21
         if (used) {                                /* (2.1, UX: "15 PRESETS"; counted once a bank, until it changes) */
             char c[14];
@@ -343,9 +356,10 @@ static void vl_song_draw(void)
                 char n12[16];
                 if (!dr)
                     vs_nm12(p, n12);
-                while (!dr && str_len(n12) > 1u && vg_text_width(n12, VG_MED) > 134)
-                    n12[str_len(n12) - 1u] = 0;
-                vg_text(dr ? "DRUMS" : n12, 38, y + 1, VG_MED, sel ? VS_AM : dr && sv.muted ? VS_DIM : VS_HI, VG_LEFT);
+                if (!(sel && vl_bigf(n12, 134) == VG_BIG))
+                    while (!dr && str_len(n12) > 1u && vg_text_width(n12, VG_MED) > 134)
+                        n12[str_len(n12) - 1u] = 0;
+                vl_name(dr ? "DRUMS" : n12, 38, y + 1, 134, (int)sel, sel ? VS_AM : dr && sv.muted ? VS_DIM : VS_HI);
             }
             vg_text(dr ? sv.kitnm : sv.s[r].kind == 2u ? "USER" : sv.s[r].eng, 176, y + 2, VG_SMALL, VS_DIM, VG_LEFT);
             vg_rect(290, y + 8, 120, 3, VS_SEP);
@@ -436,7 +450,7 @@ static void vl_mix_draw(void)
             vg_frame(4, y, 472, 23, 1, VS_AM);
         vg_rect(10, y + 3, 24, 17, c);
         vg_text(b, 22, y + 3, VG_BOLD, 0x000000, VG_CENTER);
-        vg_text(nm, 42, y + 3, VG_MED, on ? VS_AM : dr && lnp_drums_muted() ? VS_DIM : VS_HI, VG_LEFT);
+        vl_name(nm, 42, y + 3, 150, on, on ? VS_AM : dr && lnp_drums_muted() ? VS_DIM : VS_HI);   /* (to the engine at 196) */
         if (dr && lnp_drums_muted())
             str_cpy(eng, "MUTED", sizeof eng);
         vg_text(eng, 196, y + 4, VG_SMALL, dr ? VS_RE : VS_DIM, VG_LEFT);
