@@ -101,7 +101,9 @@ xplat() {
         done
     done
     XP_HIGH=1 "$OUT/lnp_xplat_smk" make "$OUT/xp_h.bk" "$OUT/xp_h.fp" >/dev/null || return 1
-    sed '/^song 5/,$d; /^ sound /d' "$OUT/xp_h.fp" > "$OUT/xp_h.head"   # (the SMK plays velocity its own way: voice.c LNP_VEL_SMK)
+    "$OUT/lnp_xplat_smk" take "$OUT/xp_h.bk" "$OUT/xp_h-smk.fp" >/dev/null || return 1   # (2.0.1: against the SMK's own
+    # load of it, as the moves above: the make's players are where its edits left them, 2.0.1 SCR-3 lnp_player_for)
+    sed '/^song 5/,$d; /^ sound /d' "$OUT/xp_h-smk.fp" > "$OUT/xp_h.head"   # (the SMK plays velocity its own way: voice.c LNP_VEL_SMK)
     for d in fm1 vibe; do
         "$OUT/lnp_xplat_$d" take "$OUT/xp_h.bk" "$OUT/xp_h-$d.fp" | grep -v "left out\| ok$\|: control " && return 1
         sed '/^song 5/,$d; /^ sound /d' "$OUT/xp_h-$d.fp" | cmp -s - "$OUT/xp_h.head" || { echo "lnp_xplat: the SMK's U601 on $d"; return 1; }
