@@ -456,12 +456,13 @@ UI_SMALL static void lnp_snd_forget(uint32_t t)          /* (2.1, V21-05) track 
     ui.force = 1;
 }
 UI_SMALL static const char *lnp_saved_msg(void)          /* "BANK SAVED", or that a sound's edit is not with it (2.1:
-                                                          * ui.msg holds 23, no room for the colon's space) */
+                                                          * ui.msg holds 23; QA M21-18: the colon's space, "SAVED: PRESET
+                                                          * NOT STORED" is 24, so the edit's, 22) */
 {
     uint32_t t;
     for (t = 0; t < NPART; t++)
         if (lnp_snd_edited(t))
-            return "SAVED:PRESET NOT STORED";
+            return "SAVED: EDIT NOT STORED";
     return "BANK SAVED";
 }
 /* track t's sound -> d (the mute is the scene's: d keeps its own, 0 when d was empty) */
@@ -1014,8 +1015,12 @@ UI_SMALL static void lnp_smp_fb(void)
     char b[24];
     for (tr = 0; tr < NPART; tr++) {
         int ed;
-        if (!lnp_smp_subbed(tr))
+        if (!lnp_smp_subbed(tr) && ((lnp_smp_sub >> tr) & 1u)) {
+            uint32_t n = str_len(ui.msg);
             lnp_smp_sub &= (uint8_t)~(1u << tr);         /* (another sound picked since: a save keeps that one) */
+            if (ui.msg_t && n >= 14u && str_eq(ui.msg + n - 14u, " NOT INSTALLED"))
+                ui.msg_t = 0, ui.force = 1;              /* (2.1, QA L21-01: its notice goes with it, PRESETS' next row) */
+        }
         if (!lnp_smp_out(&trk[tr])) {
             lnp_smp_warned &= (uint8_t)~(1u << tr);
             continue;

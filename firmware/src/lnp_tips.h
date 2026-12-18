@@ -28,7 +28,8 @@ static const char *const LNP_TIPS[] = {
     "SHOW NEVER WRITES MEMORY",
 #if BOARD_SMK37                                          /* (2.1, UX: 26 letters at most, each) */
     "KNOB BNK+FADR BNK: PADS", "PADS: THE BANK'S PRESETS", "PAD PRESSURE SHAPES PRESET",
-    "GLO > FADERS: ASSIGN THEM", "FADERS PICK UP, NO JUMPS", "PEDAL: NEXT BANK OR PART", "K1 MASTER, K2 BANK",
+    "GLO > FADERS: ASSIGN THEM", "FADERS PICK UP, NO JUMPS", "PEDAL: NEXT BANK", "K1 MASTER, K2 BANK",   /* (QA M21-21:
+                                                         * no PART, the parts hidden; was .. NEXT BANK OR PART) */
     "K5-K8 EDIT THE SCREEN", "PADS: PRESET-/+ TAP DRUMS", "GLO > INFO: VERSION",
 #endif
 };
@@ -49,8 +50,9 @@ static const uint8_t LNP_GD_HL[LNP_GD_N] = {0, 8, 3, 1, 2, 5, 6, 7};
 #else
 #define LNP_GD_N 1u
 static const char *const LNP_GD_BIG[LNP_GD_N] = {"SAVE:\nALL PRESETS"};
-static const char *const LNP_GD_SMALL[LNP_GD_N] = {"WELCOME TO LIVENPERF\nEVERY PRESET BY TYPE OR ENGINE"};   /* (2.1,
-                                                         * UX: PRESET, KNOB 2 TYPE and KNOB 3 ENGINE on PRESETS) */
+static const char *const LNP_GD_SMALL[LNP_GD_N] = {"WELCOME TO LIVENPERF\nEVERY PRESET, BY TYPE/ENGINE"};   /* (2.1,
+                                                         * UX: PRESET, KNOB 2 TYPE and KNOB 3 ENGINE on PRESETS; QA M21-19:
+                                                         * 28 letters, 8 px each side, was 30 edge to edge) */
 #endif
 /* (1.2.3, Jim) STAGE, stopped, on a unit as new: the way to every sound, where the tips go, till LIBRARY is opened
  * (2.1: SAVE, as the line under it says; that line shows the knobs then) */

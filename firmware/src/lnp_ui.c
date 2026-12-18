@@ -424,14 +424,14 @@ UI_SMALL static int32_t lnp_head_pick(void)
 }
 /* LIVEnPERF (Jim 2026-12-04, screens 41, 42 "out of the norm"): KIT and SOUND in the pages' own frame: the header,
  * the four columns, the 16 pads in the graph, the footer (SND KIT 1/2, 2/2); the knobs as before (drum_screen_input) */
-UI_SMALL static void drum_std_cols(void)
+UI_SMALL static void drum_std_cols(void)               /* (2.1, QA M21-10 / M21-20: KNOB 1 the DRUM, was SOUND) */
 {
     char v[8];
     uint32_t kit = drum_kit();
     if (!drum_page) {                                   /* GRID (Jim F1): the lane, the step, its hit and level */
         const dstep_t *s = &TDRUM->dstep[drum_cursor];
         uint32_t len = (uint32_t)clamp(TDRUM->p[P_SLEN], 1, 64), on = dstep_has(s, drum_lane);
-        draw_column(0, "SOUND", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
+        draw_column(0, "DRUM", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
         fmt_int(v, drum_cursor + 1);
         draw_column(1, "STEP", v, "", VAL(1u), (int32_t)drum_cursor * 1000 / (int32_t)(len > 1u ? len - 1u : 1u), ICON_AUTO);
         draw_column(2, "HIT", on ? "ON" : "--", "", VAL(2u), on ? 1000 : 0, ICON_AUTO);
@@ -442,7 +442,7 @@ UI_SMALL static void drum_std_cols(void)
         return;
     }
     if (drum_page == 2u) {
-        draw_column(0, "SOUND", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
+        draw_column(0, "DRUM", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
         fmt_int(v, drum_tune[drum_lane]);
         if (drum_tune[drum_lane] > 0) { v[0] = '+'; fmt_int(v + 1, drum_tune[drum_lane]); }
         draw_column(1, "TUNE", v, "", VAL(1u), (drum_tune[drum_lane] - DRUM_TUNE_MIN) * 1000 / (DRUM_TUNE_MAX - DRUM_TUNE_MIN),
@@ -839,12 +839,16 @@ UI_SMALL static void lnp_on_drum_open(void)        /* EDIT on the drums: their K
 /* (ui_input) a button or a key pressed (2.0, QA NV-09, the manual: "anything else cancels it"): a question armed is
  * not asked any more (lnp_arm_poll), as a knob turned (panel_enc); SAVE, its answer, not. LIBRARY's (SEND TO's)
  * question too */
+static void lnp_ls_no(void);                             /* (2.1, QA N21-10: the lists' NOT SAVED, lnp_stage.c) */
+static int lnp_ls_hold(uint32_t g, uint32_t row);
 UI_SMALL static void lnp_on_touch(uint32_t pressed, uint32_t notes)
 {
     lnp_touched |= 0x80u;                                /* (2.1, QA N21-01: SAVE too, lnp_bw_poll) */
     if (!(pressed & ~(1u << panel.btn[B_SAVE])) && !notes)
         return;
     lnp_turned = 1;
+    lnp_ls_no();                                         /* (2.1, QA N21-10: a button but SAVE, a key: the lists' NOT
+                                                          * SAVED is a no, before SAVE in this same pass is read) */
     if (lnp_lconf)
         lnp_lconf = 0, ui.force = 1;
 }
@@ -948,9 +952,9 @@ UI_SMALL static int lnp_on_oct(uint32_t b)          /* recording PAT: OCT- a res
 }
 /* (2.0, Jim 2026-12-17: no T1 / T2 / T3) ALGORITHM: on STAGE (and Show) the tempo (SELECT the sounds, ui_input.c).
  * (2.0.1, Jim 2026-12-18: off STAGE it changed the song's sound under the page, turned by mistake while walking the
- * menus) elsewhere KNOB 1's, the blue knob (the SMK's K5): its steps handed to KNOB 1 (lnp_on_enc), a list's rows or the
- * page's first value, as KNOB 1 itself; the drums' pages and GROOVE too (was the tempo); not where KNOB 1 picks the
- * song's sound or kit. Never SLOOP's track */
+ * menus) elsewhere KNOB 1's, the blue knob (the SMK's K5): its steps handed to KNOB 1 (lnp_on_enc), the page's first
+ * value, as KNOB 1 itself; the drums' pages and GROOVE too (was the tempo); not where KNOB 1 picks the song's sound or
+ * kit, nor on 2.1's three lists (QA N21-11). Never SLOOP's track */
 UI_SMALL static int lnp_on_algo(int32_t s)
 {
     if (LNP_SEQ_UI)
@@ -966,6 +970,12 @@ UI_SMALL static int lnp_on_algo(int32_t s)
                            : ui.home || pg->scope == SC_TRK || pg->graph == GR_LSND || pg->graph == GR_LSCN ||
                                  pg->graph == GR_LSCNL)
             return 1;
+        if (!lnp_stage && !lnp_show && pg->fam == FAM_SAVE && lnp_level(pg) == 1u)
+            return 1;                                    /* (2.1, QA N21-11: the three lists, PRESETS, BANKS, BANK LIST,
+                                                          * PUT IN BANK's places and ADD's picker too: nothing. Their rows
+                                                          * have KNOB 1 and the presets' wheel; PRESETS' row is the preset
+                                                          * heard, PUT IN BANK's the place written: AMP-01's rule, and
+                                                          * 2.0.1's ALL SOUNDS, where ALGORITHM did nothing) */
     }
     fm1_irq_off();
     lnp_rmt_steps(EN_K1, s);

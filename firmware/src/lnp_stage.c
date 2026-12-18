@@ -386,6 +386,8 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         int32_t hr;
         lnp_pick_draw(0);                                /* (UX Expert, Jim 2026-12-05: the pages' header, level 0) */
         hr = lnp_head_marks(1);                          /* the transport, the battery, REH's unsaved mark */
+        uint32_t bq;                                     /* (2.1, QA M21-12: "--" kept "BANK " where "1/1" would not:
+                                                          * one form, SHOW 3/3 and SHOW --; measured as "n/n") */
         x = (uint32_t)cv_text(44, 2, &FONT_S, lnp_mute ? "MUTE" : lnp_drop ? "DROP" : lnp_show ? "SHOW" : "REH",
                               lnp_show || lnp_mute || lnp_drop ? RGB(255, 60, 60) : C_AMB) + 7u;
         str_cpy(b, "BANK ", sizeof b);           /* (2.1, Jim: BANK 3/16, was SONG) */
@@ -396,6 +398,7 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         } else {
             str_cpy(b + 5, "--", 3);
         }
+        bq = at >= 0 ? 0u : 8u;
         pt[0] = 0;
         i = 0;
         if (lnp_cur != LNP_NONE && lnp_parts_on) {       /* the scene: "PART 2/3", "VERSO 2/3" when named */
@@ -407,7 +410,7 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
             str_cpy(kn + str_len(kn), "/", 2);
             fmt_int(kn + str_len(kn), (int32_t)lnp_scn_count());
             w = text_w(&FONT_S, kn);                     /* (no room: "BANK " goes, then the part's name shortens) */
-            if (x + text_w(&FONT_S, b) + 7u + text_w(&FONT_S, pt) + w > LNP_HEAD_R)
+            if (x + text_w(&FONT_S, b) + bq + 7u + text_w(&FONT_S, pt) + w > LNP_HEAD_R)
                 i = 5;
             while (str_len(pt) > 1u && x + text_w(&FONT_S, b + i) + 7u + text_w(&FONT_S, pt) + w > LNP_HEAD_R)
                 LNP_CUTN(pt, str_len(pt) - 1u);
@@ -418,7 +421,7 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
             char tb3[12];
             fmt_int(tb3, song.g[G_BPM]);
             str_cpy(tb3 + str_len(tb3), " BPM", 5);
-            if (hr - text_w(&FONT_S, tb3) <= (int32_t)(x + text_w(&FONT_S, b) + 7u))
+            if (hr - text_w(&FONT_S, tb3) <= (int32_t)(x + text_w(&FONT_S, b) + bq + 7u))
                 i = 5;
         }
         x = (uint32_t)cv_text((int32_t)x, 2, &FONT_S, b + i, C_GRAY) + 7u;
@@ -486,6 +489,8 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
                 lnp_fitn(nx2, 12);
                 str_cpy(pt, "NEXT BANK: ", sizeof pt);
                 str_cpy(pt + 11, nx2, sizeof pt - 11u);
+            } else {                                     /* (2.1, QA M21-13: not an empty band) */
+                str_cpy(pt, lnp_set.n ? "NOT IN THE LIST" : "THE LIST IS EMPTY", sizeof pt);
             }
         } else if (!lnp_scn_name(lnp_scene, nm)) {
             str_cpy(nm, "PART ", sizeof nm);
@@ -1200,6 +1205,37 @@ UI_SMALL static void lnp_open_lists(void)
     }
     lnp_open_graph(g);
 }
+/* (2.1, QA N21-10, the rule of N21-01 on the lists) BANKS' and BANK LIST's SAVE (LOAD) on another bank, edits not saved:
+ * "NOT SAVED: AGAIN TO GO" is asked for that row. Its answer is SAVE again on the same row within its 2 s; another row,
+ * another page, a knob turned, a button but SAVE or a key is a no (the text gone): the next SAVE asks again. A NOT SAVED
+ * asked elsewhere (a pedal, a PC, the levels' wheel) is no answer here. lnp_ls_at: the list's graph and its row asked for
+ * (lnp_slot on BANKS, lnp_pos on BANK LIST); lnp_ls_nsv: lnp_nsv as it asked (0: nothing asked) */
+static uint32_t lnp_ls_nsv;
+static uint16_t lnp_ls_at;
+UI_SMALL static void lnp_ls_no(void)
+{
+    if (!lnp_ls_nsv)
+        return;
+    if (lnp_nsv == lnp_ls_nsv)
+        lnp_nsv = 0;
+    lnp_ls_nsv = 0;
+    if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
+        ui.msg_t = 0, ui.force = 1;
+}
+UI_SMALL static int lnp_ls_hold(uint32_t g, uint32_t row)   /* 1: asked now (or still to answer), nothing done */
+{
+    uint16_t at = (uint16_t)(g << 8 | (row & 0xFFu));
+    if (lnp_ls_nsv && (lnp_nsv != lnp_ls_nsv || lnp_ls_at != at || (lnp_touched & 0x7Fu)))
+        lnp_ls_no();                                     /* (another row, a knob turned in this pass: asked again) */
+    if (!lnp_ls_nsv)
+        lnp_nsv = 0;                                     /* (a NOT SAVED asked elsewhere: not this row's answer) */
+    if (lnp_nsv_hold()) {
+        lnp_ls_nsv = lnp_nsv, lnp_ls_at = at;
+        return 1;
+    }
+    lnp_ls_nsv = 0;
+    return 0;
+}
 UI_SMALL static void lnp_level_down(uint32_t g)
 {
     uint32_t k, t;
@@ -1260,7 +1296,8 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             ui_message("NO BANK HERE");
             return;
         }
-        if (k != lnp_cur && lnp_nsv_hold())              /* (1.4.4, QF-04: rehearsal, NOT SAVED: SAVE again goes) */
+        if (k != lnp_cur && lnp_ls_hold(g, g == GR_LSET ? lnp_pos : lnp_slot))   /* (1.4.4, QF-04: rehearsal, NOT
+                                                         * SAVED: SAVE again goes; 2.1, N21-10: on the same row) */
             return;
         if (g == GR_LSET)                                /* (the place picked: a song can be there twice) */
             lnp_want = lnp_pos;
@@ -1489,8 +1526,8 @@ UI_SMALL static int lnp_lists_wheel(uint32_t role, int32_t s)   /* role turned s
     if ((role == EN_SELECT) == !LNP_LISTS_SWAP)
         return lnp_pon_on() ? 1 : lnp_page_step(s);     /* (the pages; 2.1, UX: not out of PUT IN BANK's places, which
                                                           * left for BANKS unsaid: there nothing, HOME is the way back) */
-    fm1_irq_off();                                       /* (the rows: KNOB 1's steps this pass, as ALGORITHM's, */
-    lnp_rmt_steps(EN_K1, s);                             /* lnp_on_algo) */
+    fm1_irq_off();                                       /* (the rows: KNOB 1's steps this pass, as the remote's, */
+    lnp_rmt_steps(EN_K1, s);                             /* lnp_rmt_steps) */
     fm1_irq_on();
     return 1;
 }
@@ -1527,6 +1564,8 @@ UI_SMALL static void lnp_bw_poll(void)
 {
     uint8_t t = lnp_touched;
     lnp_touched = 0;
+    if (t & 0x7Fu)
+        lnp_ls_no();                                     /* (2.1, QA N21-10: a knob turned, the lists' NOT SAVED: no) */
     if (!lnp_bw_q || !lnp_nsv || !(t & (uint8_t)~(1u << EN_PRESET))) {
         lnp_bw_q = (uint8_t)(lnp_bw_q && lnp_nsv);
         return;
@@ -1742,6 +1781,8 @@ UI_SMALL static void lnp_show_list_draw(void)
             if ((int32_t)i == cq)
                 cv_text(200, y, &FONT_S, "NXT", C_AMB);
         }
+        if (!lnp_set.n && !half)                         /* (2.1, QA F21-02 / M21-13: said, as the wheels say it) */
+            cv_text(120 - (int32_t)text_w(&FONT_S, "THE LIST IS EMPTY") / 2, 22 + 17, &FONT_S, "THE LIST IS EMPTY", C_DIM);
         if (half) {                                     /* the footer, as every page's (Jim F2): the setlist, k/n */
             str_cpy(tag, "BANK LIST ", sizeof tag);
             fmt_int(tag + str_len(tag), at >= 0 ? at + 1 : 0);
@@ -1754,7 +1795,8 @@ UI_SMALL static void lnp_show_list_draw(void)
             cv_text(58, Y_FOOT - 120 + 10, &FONT_S, nm, C_AMB);
 #endif
             cv_text(236 - (int32_t)text_w(&FONT_S, tag), Y_FOOT - 120 + 10, &FONT_S, tag, C_GRAY);
-            lnp_foot_msg(100);
+            lnp_foot_msg(Y_FOOT - 120 - 23);             /* (2.1, QA M21-14: above the footer's line, as STAGE's above its
+                                                          * hint; over the last row while it is said, not the footer) */
         }
         cv_blit(0, half * 120);
     }

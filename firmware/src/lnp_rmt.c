@@ -529,14 +529,14 @@ static const lnp_ghl_t LNP_GH_PLAY[] = {{"QUANT: A BANK ASKED FOR", 14, 4, 4, 0}
                                         {"DUCK: KICK DIPS THE SYNTHS", 0, 0, 2, 3},
 #endif
 };
-static const lnp_ghl_t LNP_GH_VEL[] = {{"PLAYED", 152, 24, 2, 0xFF},
-                                       {"-> GIVEN", 152, 38, 2, 0xFF},
+static const lnp_ghl_t LNP_GH_VEL[] = {{"PLAYED", 148, 24, 2, 0xFF},   /* (2.1, QA M21-19: x 148, was 152: 11 letters */
+                                       {"-> GIVEN", 148, 38, 2, 0xFF},   /* end at 236, not on the screen's edge) */
 #if BOARD_SMK37
-                                       {"KEYS, PADS", 152, 60, 1, 0xFF},
-                                       {"AND MIDI IN", 152, 74, 1, 0xFF},
+                                       {"KEYS, PADS", 148, 60, 1, 0xFF},
+                                       {"AND MIDI IN", 148, 74, 1, 0xFF},
 #else
-                                       {"MIDI IN", 152, 60, 1, 0xFF},
-                                       {"(KEYS: 100)", 152, 74, 1, 0xFF},
+                                       {"MIDI IN", 148, 60, 1, 0xFF},
+                                       {"(KEYS: 100)", 148, 74, 1, 0xFF},
 #endif
 #if LNP_GH_ALL
                                        {"CURVE: SOFT, HARD, S, FIXED", 0, 0, 2, 0},

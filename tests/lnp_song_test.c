@@ -1427,7 +1427,8 @@ int main(void)
                 frames(1);
             hold_btn(B_SAVE, 0);
             frames(3);
-            CHECK(!strcmp(ui.msg, "SAVED:PRESET NOT STORED"), "1.4.3: SAVE held, a sound edited: said (%s)", ui.msg);
+            CHECK(!strcmp(ui.msg, "SAVED: EDIT NOT STORED"), "1.4.3: SAVE held, a sound edited: said (%s)", ui.msg);   /* (2.1,
+                                                          * QA M21-18: was SAVED:PRESET NOT STORED, no space) */
             set_engine_of(t, ke);
             apply_preset_to(t, kp);
             fm1_irq_off();
@@ -1998,6 +1999,10 @@ int main(void)
             CHECK(s12->snd[6].kind == LNP_SND_EMPTY && trk[0].eng_req == ENGI_TINE && lnp_tsnd[0] == 0 && !lnp_pv.on,
                   "back as it was (kind %u, eng %u)", s12->snd[6].kind, trk[0].eng_req);
             song.sel = 0;                                /* INIT (batch 3: TOOLS gone, an action of SOUNDS) */
+            lnp_knob(GR_LSND, 6, 1);                     /* (2.1, QA F21-03: INIT is the row's, place 7 here, empty: */
+            CHECK(!strcmp(ui.msg, "EMPTY PLACE") && !ui.arm, "SOUNDS > INIT on an empty place: said, not asked (%s)",
+                  ui.msg);                               /* said, no question; then on place 1, track 1's, as before) */
+            lnp_knob(GR_LSND, 0, -6);
             lnp_knob(GR_LSND, 6, 1);
             CHECK(strstr(ui.msg, "INIT") != 0 && trk[0].eng_req == ENGI_TINE, "SOUNDS > INIT: SAVE once asks (%s)", ui.msg);
             lnp_knob(GR_LSND, 6, 1);
