@@ -288,6 +288,9 @@ static void glide_set(track_t *t, voice_t *v, int glide)
     }
 }
 
+#if FELUCCA_JUNO
+#include "yei_velo.h"                                  /* Yei 0.2: VELOCITY per synth */
+#endif
 static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int glide)
 {
     const engine_t *e = ENGINES[t->engine];
@@ -411,6 +414,9 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         return;
     }
     vel = mod_note(t, note, vel);                       /* the matrix's VEL / KEY / RAND (1.5.6: VEL as a destination) */
+#if FELUCCA_JUNO
+    vel = velo_apply(t->engine, vel);                   /* Yei 0.2: the synth's VELOCITY curve (yei_velo.h; J-106 OFF: 127) */
+#endif
     for (i = 0; i < NVOICE; i++)
         any |= t->v[i].gate;
     if (!any) {                                        /* fresh phrase: LFO retrigger (TRIG NOTE) and fade */
@@ -744,8 +750,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 m.envq15 = e->ownenv ? 0 : env;
 #endif
 #if FELUCCA_JUNO
-            if (t->engine == ENGI_JUNO)                 /* Jr-106: no velocity, as the Juno-106 (every key full) */
-                m.amp1 = mulq15(env, 127 * 258);
+            if (t->engine == ENGI_JUNO && velo_get(0) == VELO_OFF)   /* Jr-106: no velocity, as the Juno-106 (every key */
+                m.amp1 = mulq15(env, 127 * 258);                     /* full, UNISON too); Yei 0.2: MENU's VELO OFF */
             else
 #endif
             m.amp1 = e->ownenv ? env : mulq15(env, v->vel * 258);
