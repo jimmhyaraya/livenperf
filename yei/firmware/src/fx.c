@@ -1157,13 +1157,30 @@ static __attribute__((noinline)) void scope_take_mix(uint32_t n)
 }
 
 /* the master with the FX layer's effects between its level and master_out (perform.c) */
+static int32_t mg_q8 = -1;               /* Yei Edition 0.1.1 (Jim: VOLUME clicked): MASTER as it reaches the mix, Q8 */
+/* MASTER's gain for this block, ramped sample by sample (Felucca / Jr-106 applied the knob's level as a step at each
+ * block: turning VOLUME clicked). Returns the gain at the block's start (Q8) and in *d the step per sample; the level
+ * moves a quarter of the way to the knob's each block (about 3 ms), so a step of the knob is never a step of the gain */
+static int32_t master_ramp(uint32_t n, int32_t *d)
+{
+    int32_t tgt = (fx_usb_fixed ? MASTER_FULL : (int32_t)song.master_q12) << 8, g0, e, nx;
+    if (mg_q8 < 0)
+        mg_q8 = tgt;
+    g0 = mg_q8;
+    e = tgt - g0;
+    nx = e > -1024 && e < 1024 ? tgt : g0 + e / 4;
+    *d = n ? (nx - g0) / (int32_t)n : 0;
+    mg_q8 = g0 + *d * (int32_t)n;
+    return g0;
+}
 static __attribute__((noinline)) void perf_master(int32_t *out, uint32_t n)
 {
     uint32_t i;
-    int32_t mg = fx_usb_fixed ? MASTER_FULL : (int32_t)song.master_q12;   /* (USB LEVEL FIXED: MASTER after) */
+    int32_t md, mg = master_ramp(n, &md);
     for (i = 0; i < n; i++) {
-        mix_l[i] = (((mix_l[i] + wet[i]) >> 2) * mg) >> 10;
-        mix_r[i] = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
+        mg += md;
+        mix_l[i] = (((mix_l[i] + wet[i]) >> 2) * (mg >> 8)) >> 10;
+        mix_r[i] = (((mix_r[i] + wet[i]) >> 2) * (mg >> 8)) >> 10;
     }
     perf_block(mix_l, mix_r, n);
     for (i = 0; i < n; i++) {
@@ -1234,7 +1251,6 @@ static void mix_block(int32_t *out, uint32_t n)
 {
     uint32_t i;
     int perf;
-    int32_t mg = fx_usb_fixed ? MASTER_FULL : (int32_t)song.master_q12;   /* (USB LEVEL FIXED: MASTER after) */
     for (i = 0; i < n; i++)
         send_c[i] = send_d[i] = send_r[i] = mix_l[i] = mix_r[i] = 0;
     events_block(n);
@@ -1284,9 +1300,12 @@ static void mix_block(int32_t *out, uint32_t n)
         perf_master(out, n);
         return;
     }
+    int32_t md, mg = master_ramp(n, &md);
     for (i = 0; i < n; i++) {
-        int32_t l = (((mix_l[i] + wet[i]) >> 2) * mg) >> 10;
-        int32_t r = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
+        int32_t l, r;
+        mg += md;                                       /* (MASTER ramped: master_ramp) */
+        l = (((mix_l[i] + wet[i]) >> 2) * (mg >> 8)) >> 10;
+        r = (((mix_r[i] + wet[i]) >> 2) * (mg >> 8)) >> 10;
         master_out(&l, &r);
         out[2u * i] = l;
         out[2u * i + 1u] = r;
