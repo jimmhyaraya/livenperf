@@ -565,14 +565,17 @@ static void case_pads_play(void)
         }
         CHECK("SMK-PD-33", ok, "PLAY: the notes rise from the bottom-left pad");
     }
-    /* a pad held, the track changed (K4), then let go: the note on the first track ends */
+    /* a pad held, the sound changed, then let go: the note on the first player ends. (2.0.1, Jim 2026-12-18) K4
+     * (ALGORITHM) on a page does nothing now (it changed the song's sound under the page): the sound is changed as
+     * STAGE's SELECT does (lnp_sound_step) */
     pad_on(8, 100); frames(3);
     held = lnp_pp_note[8];
     knob(4, 1); frames(3);
-    CHECK("SMK-PD-34", song.sel == 1u, "K4 (ALGORITHM): the next track on a page (sel %u)", song.sel);
+    CHECK("SMK-PD-34", song.sel == 0u, "K4 (ALGORITHM) on a page: nothing (sel %u)", song.sel);
+    lnp_sound_step(1); frames(3);
     pad_off(8); frames(20);
-    CHECK("SMK-PD-34", notes_quiet(why, sizeof why), "PLAY: held across a track change (note %u): %s", held, why);
-    knob(4, -1);
+    CHECK("SMK-PD-34", notes_quiet(why, sizeof why), "PLAY: held across a sound change (note %u): %s", held, why);
+    lnp_sound_step(-1); frames(3);
     /* a pad held, the mode changed, let go */
     pad_on(9, 100); frames(3);
     pads_set_mode(2);

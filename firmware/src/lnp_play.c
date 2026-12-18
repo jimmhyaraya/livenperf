@@ -165,6 +165,25 @@ UI_SMALL static void lnp_sound_step(int32_t d)
         i = (uint32_t)clamp((int32_t)i + d, 0, (int32_t)n - 1);
     lnp_play_place(lnp_place_of(i));
 }
+/* (2.0.1, Jim 2026-12-18) STAGE shows the chosen sound big; the list of four only while searching: one detent alone
+ * changes the sound and the big view stays (the next one known); a second within LNP_SNDL_MS, or two in one frame, shows
+ * the list, until LNP_SNDL_MS after the last. The knobs only (SELECT, PRESETS in Show): pads, pedal, MIDI keep it big */
+#define LNP_SNDL_MS 1000u
+static uint32_t lnp_sndl_t, lnp_sndl_until;              /* the last detent's time; the list shown until (0: big) */
+UI_SMALL static int lnp_snd_listing(void)                /* 1: STAGE shows the list (the ports too) */
+{
+    if (lnp_sndl_until && (int32_t)(fm1_ms - lnp_sndl_until) >= 0)
+        lnp_sndl_until = 0;
+    return lnp_sndl_until != 0u;
+}
+UI_SMALL static void lnp_sound_knob(int32_t d)
+{
+    uint32_t now = fm1_ms;
+    if (lnp_snd_listing() || d > 1 || d < -1 || (lnp_sndl_t && now - lnp_sndl_t < LNP_SNDL_MS))
+        lnp_sndl_until = (now + LNP_SNDL_MS) | 1u;
+    lnp_sndl_t = now | 1u;
+    lnp_sound_step(d);
+}
 UI_SMALL static void lnp_ring_stop(void)         /* STOP ▶: every sound still ringing, not the chosen one, not the drums */
 {
     uint32_t t, any = 0;

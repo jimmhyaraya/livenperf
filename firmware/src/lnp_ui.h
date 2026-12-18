@@ -213,6 +213,8 @@ static uint32_t lnp_place_of(uint32_t i);
 static uint32_t lnp_list_pos(uint32_t place);
 static void lnp_play_place(uint32_t place);
 static void lnp_sound_step(int32_t d);
+static void lnp_sound_knob(int32_t d);                  /* (2.0.1) STAGE's knob: the list while searching (lnp_play.c) */
+static int lnp_snd_listing(void);
 static uint32_t lnp_place_trk(uint32_t place);
 static int lnp_place_ringing(uint32_t place);
 static int lnp_trk_rings(uint32_t t);

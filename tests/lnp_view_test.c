@@ -266,7 +266,7 @@ static void show_hint(void)
     lnp_cue = LNP_NONE, ui.msg_t = 0;
     lnp_stage = 1, lnp_show = 1, ui.home = 0, ui.menu = 0, ui.force = 1;
     ui_frame(), ui_frame(), ui_frame();
-    CHECK(hint_is("PRESETS: SOUND", 104) && !hint_is("SELECT: SOUND", 104), "Show's hint: PRESETS: SOUND");
+    CHECK(hint_is("EDIT<SONG>GLO", 104) && !hint_is("PRESETS: SOUND", 104), "Show's hint: EDIT<SONG>GLO (BF-F-02)");
     lnp_show = 0, lnp_stage = 0, ui.force = 1;
     ui_frame();
 }
@@ -307,6 +307,45 @@ static void mix_frame(void)
     go(page_of(GR_LSET, 0));
 }
 
+/* (2.0.1, Jim 2026-12-18) STAGE: the chosen sound big; one detent alone keeps it big, a second within 1 s (or two at
+ * once) shows the list of four, until 1 s after the last */
+static void stage_big(void)
+{
+    uint32_t i;
+    if (lnp_cur == LNP_NONE)
+        lnp_put(1, 1), lnp_set_save();
+    lnp_stage = 1, lnp_show = 0, ui.home = 0, ui.menu = 0, ui.force = 1;
+    fm1_ms += 2000u;
+    ui_frame();
+    if (lnp_nsounds() < 3u) {
+        CHECK(0, "STAGE big: the song has %u sounds", lnp_nsounds());
+        return;
+    }
+    lnp_play_place(lnp_place_of(0));
+    ui_frame();
+    CHECK(!lnp_snd_listing(), "STAGE: the chosen sound big");
+    lnp_sound_knob(1);
+    fm1_ms += 300u, ui_frame();
+    CHECK(!lnp_snd_listing() && lnp_list_pos(lnp_place) == 1u, "STAGE: one detent, the next sound (%u), still big",
+          lnp_list_pos(lnp_place));
+    lnp_sound_knob(1);
+    fm1_ms += 300u, ui_frame();
+    CHECK(lnp_snd_listing() && lnp_list_pos(lnp_place) == 2u, "STAGE: a second within 1 s: the list (%u)",
+          lnp_list_pos(lnp_place));
+    for (i = 0; i < 5u; i++)
+        fm1_ms += 100u, ui_frame();
+    CHECK(lnp_snd_listing(), "STAGE: the list ~0.9 s after the last detent (ui_frame: 16 ms each)");
+    fm1_ms += 200u, ui_frame();
+    CHECK(!lnp_snd_listing(), "STAGE: 1 s after the last: big again");
+    fm1_ms += 2000u;
+    lnp_sound_knob(-2);
+    ui_frame();
+    CHECK(lnp_snd_listing(), "STAGE: two detents at once: the list");
+    fm1_ms += 2000u, ui_frame();
+    lnp_stage = 0, ui.force = 1;
+    ui_frame();
+}
+
 int main(void)
 {
     harness_init();
@@ -320,9 +359,10 @@ int main(void)
     sounds();
     still();
     show_hint();
+    stage_big();
     mix_frame();
     if (fails)
         return 1;
-    printf("lnp_view: ok (columns, bipolar, title k/n, footer, rows, SOUNDS / BROWSE, head, the song's sounds, pages still, Show's hint, MIX's frame)\n");
+    printf("lnp_view: ok (columns, bipolar, title k/n, footer, rows, SOUNDS / BROWSE, head, the song's sounds, pages still, Show's hint, STAGE big, MIX's frame)\n");
     return 0;
 }

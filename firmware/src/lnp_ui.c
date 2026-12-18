@@ -926,20 +926,21 @@ UI_SMALL static int lnp_on_oct(uint32_t b)          /* recording PAT: OCT- a res
         ui_message("PAT FULL: UNDO / CLEAR");
     return 1;
 }
-/* (2.0, Jim 2026-12-17: no T1 / T2 / T3) ALGORITHM: on STAGE and the drums' four pages the tempo (SELECT the sounds,
- * ui_input.c); elsewhere the song's sounds, the page then on the one chosen. 0: SLOOP's (the track), no song */
+/* (2.0, Jim 2026-12-17: no T1 / T2 / T3) ALGORITHM: on STAGE (and Show) the tempo (SELECT the sounds, ui_input.c).
+ * (2.0.1, Jim 2026-12-18: off STAGE it changed the song's sound under the page, turned by mistake while walking the
+ * menus) elsewhere KNOB 1's, the blue knob (the SMK's K5): its steps handed to KNOB 1 (lnp_on_enc), a list's rows or the
+ * page's first value, as KNOB 1 itself; the drums' pages and GROOVE too (was the tempo). Never SLOOP's track */
 UI_SMALL static int lnp_on_algo(int32_t s)
 {
     if (LNP_SEQ_UI)
         return 0;
-    if (lnp_stage || on_drum_page() || (!ui.home && cur_page()->graph == GR_LGRV)) {   /* (QA QF-58, the coordinator:
-                                                         * the drums' pages, GROOVE too: the tempo, not the sound) */
+    if (lnp_stage) {
         lnp_tempo_step(accel(EN_ALGO, s, 200));
         return 1;
     }
-    if (!lnp_nsounds())
-        return 0;
-    lnp_sound_step(s);                                   /* (QA VIBE D3: every detent) */
+    fm1_irq_off();
+    lnp_rmt_steps(EN_K1, s);
+    fm1_irq_on();
     return 1;
 }
 UI_SMALL static int lnp_on_knob(uint32_t k, int32_t s)   /* on STAGE, the performance knobs (not the page under it) */

@@ -150,6 +150,12 @@ UI_SMALL static void lnp_snd_label(char *b, uint32_t k, uint32_t n)   /* song k'
         str_cpy(b, nm, lnp_lbl_n + 1u);
     }
 }
+UI_SMALL static void lnp_snd_label12(char *b, uint32_t s, uint32_t r)   /* (2.0.1, QA P201-01: PUT ON's list and */
+{                                                                       /* its messages, 12 letters; b holds 13) */
+    lnp_lbl_n = 12;
+    lnp_snd_label(b, s, r);
+    lnp_lbl_n = 8;
+}
 /* GLO's pages, what each is for, in the footer in place of the track's sound (Jim, UX Expert 2026-12-05): by the
  * page's place in GLO, 1..11 / 1..13 (the SMK; 2.0 a port with FADERS 1..12) (14 letters at most) */
 static const char *const LNP_GLO_TI[] = {"CLICK + SYNC", "LIVE TIMING", "KEY VELOCITY", "MIDI CHANNELS", "MIDI OPTIONS",
@@ -2899,7 +2905,7 @@ UI_SMALL static int lnp_lib_box(void)                    /* the question, over B
         if (n >= LNP_LDST_USER)
             up_name(n - LNP_LDST_USER, old + 5);
         else
-            lnp_snd_label(old + 5, n / LNP_SNDS, n % LNP_SNDS);
+            lnp_snd_label12(old + 5, n / LNP_SNDS, n % LNP_SNDS);
     }
     h = str_hash(str_hash(str_hash(str_hash(2166136261u, nm), to), old), ask);
     if (!ui.force && h == last)
@@ -3020,7 +3026,7 @@ UI_SMALL static void lnp_pon_open(uint32_t src)          /* src: LNP_PON_BRW */
 UI_SMALL static void lnp_pon_label(char *b, uint32_t r)  /* row r: what place r holds (b holds 16) */
 {
     if (r < LNP_PON_NPL)
-        lnp_snd_label(b, lnp_cur, r);
+        lnp_snd_label12(b, lnp_cur, r);
     else
         b[0] = 0;
 }
@@ -3115,7 +3121,7 @@ UI_SMALL static void lnp_pon_save(void)
     lnp_gen++;
     str_cpy(b, lnp_pon_tag(r), sizeof b);
     str_cpy(b + str_len(b), ": ", sizeof b - str_len(b));
-    lnp_snd_label(b + str_len(b), lnp_cur, r);
+    lnp_snd_label12(b + str_len(b), lnp_cur, r);
     lnp_pon_src = 0;
     ui_message(b);
 }
@@ -3178,7 +3184,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
                 char m[24];
                 fmt_int(m, (int32_t)n + 1);
                 str_cpy(m + str_len(m), ": ", sizeof m - str_len(m));
-                lnp_snd_label(m + str_len(m), lnp_cur, n);
+                lnp_snd_label12(m + str_len(m), lnp_cur, n);
                 ui_message(m);
             }
         }

@@ -122,8 +122,9 @@ UI_SMALL static int32_t lnp_head_marks(int stage)
         cv_rect(mx, 7, 5, 5, RGB(255, 60, 60));
     if (LNP_SMK_PLAY)                                    /* (the SMK-37: its pads play / load sounds, KNOB BANK +
                                                          * FADER BANK) */
-        mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, LNP_SMK_PLAY == 2u ? "SNDS" : LNP_SMK_PLAY == 3u ? "TRKS" : "PADS",
-                          C_AMB);                        /* (2.0, QA QF-21: PADS in PLAY only; SONG + TRACKS: TRKS) */
+        mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, LNP_SMK_PLAY == 2u ? "SNDS" : LNP_SMK_PLAY == 3u ? "SONG" : "PADS",
+                          C_AMB);                        /* (2.0, QA QF-21: PADS in PLAY only; 2.0.1, QA P201-H-01:
+                                                         * PADS: SONGS says SONG) */
 #if LNP_TEST
     if (lnp_t_on)                                        /* (the hardware tests: unlocked, lnp_test.c) */
         mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, "TEST", RGB(255, 60, 60));
@@ -279,6 +280,47 @@ UI_SMALL static void lnp_stage_sounds(void)              /* four of the song's s
         cv_text(8, LNP_SY_ROWS + 3, &FONT_S, "NO SOUNDS YET", C_DIM);
         cv_text(8, LNP_SY_ROWS + 25, &FONT_S, lnp_bw(LNP_HINT_SND), C_DIM);
         return;
+    }
+    if (sel < n && !lnp_snd_listing()) {                 /* (2.0.1, Jim 2026-12-18) playing: the chosen sound big, its
+                                                          * neighbours small; the list only while searching */
+        uint32_t p = lnp_place_of(sel);
+        int32_t x;
+        lnp_lbl_n = 12;
+        x = (int32_t)lnp_place_info(p, nm, eng);
+        lnp_lbl_n = 8;
+        if (x) {
+            char b[24];
+            lnp_fitn(nm, 12);
+            fmt_int(b, (int32_t)sel + 1);
+            str_cpy(b + str_len(b), " / ", sizeof b - str_len(b));
+            fmt_int(b + str_len(b), (int32_t)n);
+            cv_text(6, LNP_SY_ROWS + 1, &FONT_S, b, C_DIM);
+            eng[9] = 0;
+            cv_text(234 - text_w(&FONT_S, eng), LNP_SY_ROWS + 1, &FONT_S, eng, C_DIM);
+            cv_text(120 - (int32_t)text_w(&FONT_L, nm) / 2, LNP_SY_ROWS + 22, &FONT_L, nm, C_AMB);
+            if (lay != LNP_NONE && lay < LNP_SNDS) {
+                lnp_lbl_n = 12;
+                str_cpy(b, "+ LAYER ", sizeof b);
+                x = (int32_t)lnp_place_info(lay, b + 8, eng);
+                lnp_lbl_n = 8;
+                if (x)
+                    cv_text(120 - (int32_t)text_w(&FONT_S, b) / 2, LNP_SY_ROWS + 56, &FONT_S, b, RGB(190, 120, 255));
+            }
+            for (r = 0; r < 2u; r++) {                   /* the one before, the one after */
+                if (r ? sel + 1u >= n : !sel)
+                    continue;
+                lnp_lbl_n = 12;
+                str_cpy(b, r ? "" : "< ", sizeof b);
+                x = (int32_t)lnp_place_info(lnp_place_of(r ? sel + 1u : sel - 1u), b + str_len(b), eng);
+                lnp_lbl_n = 8;
+                if (!x)
+                    continue;
+                if (r)
+                    str_cpy(b + str_len(b), " >", sizeof b - str_len(b));
+                cv_text(r ? 234 - (int32_t)text_w(&FONT_S, b) : 6, LNP_SY_ROWS + 72, &FONT_S, b, C_DIM);
+            }
+            return;
+        }
     }
     first = sel < n && n > 4u ? (uint32_t)clamp((int32_t)sel - 1, 0, (int32_t)n - 4) : 0u;
     for (r = 0; r < 4u && first + r < n; r++) {
@@ -550,8 +592,9 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         uint32_t turn = fm1_ms / 4000u % (song.playing ? 2u : 4u);   /* (in turns; 2.0: the sounds and the tempo) */
         const char *hn = BOARD_SMK37 ? "K3: SOUND  K4: BPM" : "PRESETS: SOUND  ALGO: BPM";   /* (QA
                                                           * QW-V20-E12: the knobs as printed; SELECT's role is printed PRESETS) */
-        const char *hh = lnp_show ? (BOARD_SMK37 ? "K3: SOUND" : "PRESETS: SOUND") :   /* (QA QF-63: as rehearsal's;
-                                                          * fixed: Show's screen still with nothing touched, QA fuzz) */
+        const char *hh = lnp_show ? (BOARD_SMK37 ? "BT<SONG>GLOBE" : "EDIT<SONG>GLO") :   /* (2.0.1, QA BF-F-02,
+                                                          * coordinator: Show's way to the songs, fixed: Show's screen
+                                                          * still with nothing touched, QA fuzz) */
                          lnp_cur == LNP_NONE ? "SAVE: NEW SONG" :
                          !tip ? hn :                     /* (2.0, UX: the new gesture, fixed while no tip shows) */
                          turn == 3u ? "SEQ: THE DRUMS" : turn == 2u ? LNP_HINT_SND : turn ? hn :
@@ -609,7 +652,8 @@ UI_SMALL static void lnp_stage_draw(void)
                    (uint32_t)lnp_tip_on * 0x3A7u ^ (uint32_t)lnp_tip_i * 0x9Du ^ (mo > 0) * 0x1F1Fu ^   /* (1.0: the tips) */
                    (uint32_t)lnp_place * 0x2F1D3u ^ (uint32_t)lnp_drums_muted() * 0x6A09Eu ^ lnp_nsounds() * 0x3C6Fu ^
                    (uint32_t)(lnp_trk_rings(0) | lnp_trk_rings(1) << 1 | lnp_trk_rings(2) << 2) * 0x1A2B3u ^
-                   (uint32_t)song.g[G_BPM] * 0x9F3Bu;    /* (2.0: the sounds, the drums, the tempo in the right column) */
+                   (uint32_t)song.g[G_BPM] * 0x9F3Bu ^   /* (2.0: the sounds, the drums, the tempo in the right column) */
+                   (uint32_t)lnp_snd_listing() * 0x5A5A3u;   /* (2.0.1: the sounds' list or the chosen one big) */
     uint32_t bt = lnp_beat_now(&x);                      /* (1.2: the beat) */
     int32_t at = lnp_at(lnp_cur, lnp_spos);
     uint32_t sb = (uint32_t)batt_shown(), sh = fm1_ms / 4000u % 6u;   /* (the battery, the hint's turn, the tip moving:) */
@@ -958,7 +1002,8 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
             lnp_tempo_step(accel(EN_ALGO, st, 200));
             lnp_gen++;
         } else if (st && (k == EN_SELECT || k == EN_PRESET) && !lnp_show_list) {
-            lnp_sound_step(st);                          /* (2.0, Jim) the song's sounds; nothing saved (D3: every detent) */
+            lnp_sound_knob(st);                          /* (2.0, Jim) the song's sounds; nothing saved (D3: every detent;
+                                                          * 2.0.1: the list shown while searching) */
             ui.force = 1;
         } else if (st)
             locked = 1;
