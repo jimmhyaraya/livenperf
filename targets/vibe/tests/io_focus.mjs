@@ -77,7 +77,7 @@ b = frameBox();
 ok(b && b.y0 > 278, `DATA: the row, F1 ${JSON.stringify(b)}`);
 turn(VE.DATA, 1);                                        // F2 SOUNDS
 tap(VB.ENTER); step(0.4);
-ok(view() === 2, `ENTER on F2: PRESETS, the lists (2.1) (view ${view()})`);
+ok(view() === 9, `ENTER on F2: BANK PRESETS, the first list (2.2) (view ${view()})`);
 shot('focus-sounds');
 b = frameBox();
 ok(b !== null, `FOCUS stays on in PRESETS ${JSON.stringify(b)}`);
@@ -86,7 +86,7 @@ for (let i = 0; i < 20; i++) turn(VE.DATA, -1);
 b = frameBox();
 ok(b && b.x0 < 10 && b.y1 < 45, `DATA back to the pick ${JSON.stringify(b)}`);
 tap(VB.ENTER); turn(VE.DATA, 2); step(0.3); tap(VB.ENTER); step(0.4);   // (2.1: A in the lists, the tabs)
-ok(view() === 6, `A by DATA in the lists: BANK LIST (view ${view()})`);
+ok(view() === 2, `A by DATA in the lists: ALL PRESETS, the third tab (2.2) (view ${view()})`);
 tap(VB.RETURN); step(0.4); tap(VB.RETURN); step(0.4);   // (FOCUS takes the first RETURN, the second goes up)
 ok(view() === 1, `RETURN: back to STAGE (view ${view()})`);
 if (!frameBox()) { tap(VB.ENTER, 0.8); step(0.2); }   // (FOCUS on again)

@@ -11,10 +11,10 @@ static const char *vl_title(uint32_t o)           /* a tab's name: the core's (M
 {
 #if LNP_V21                                        /* (2.1, Jim: PRESETS, BANKS, BANK LIST; the bank's PLACES .. MIX) */
     switch (PAGES[o].graph) {
-    case GR_BROWSE: return "PRESETS";
+    case GR_BROWSE: return "ALL PRESETS";
     case GR_LLIB: return "BANKS";
-    case GR_LSET: return "BANK LIST";
-    case GR_LSND: return "PLACES";
+    case GR_LSET: return "BANK ORDER";
+    case GR_LSND: return "BANK PRESETS";
     case GR_LSONG: return "BANK";
     case GR_LSCN2: return "DRUMS";
     case GR_LSCNL: return "LAYER";

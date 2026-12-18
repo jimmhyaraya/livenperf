@@ -98,7 +98,7 @@ enum { VA_NONE, VA_MODE, VA_TAP, VA_PREV, VA_NEXT, VA_GLO, VA_SAVE, VA_PUNCH, VA
                                                                   * F1..F6; UX Expert / Jim may move them) */
 /* (Jim 2026-12-16, via UX Expert: the screen does not repeat the VIBE's own keys. HOME is Back (RETURN), held 3 s
  * rehearsal / SHOW; SAVE is DATA pressed; PLAY STOP REC the transport; the house key the host's) */
-static const vs_key VS_REH_K[6] = {{"GLO", 0, VA_GLO}, {VT("SOUNDS", "ALL"), VT(0, "PRESETS"), VA_SNDS}, {"TAP", 0, VA_TAP},
+static const vs_key VS_REH_K[6] = {{"GLO", 0, VA_GLO}, {VT("SOUNDS", "BANK"), VT(0, "PRESETS"), VA_SNDS}, {"TAP", 0, VA_TAP},
                                    {"PADS", 0, VA_PADS}, {VT("<SONG", "<BANK"), 0, VA_PREV}, {VT("SONG>", "BANK>"), 0, VA_NEXT}};
 static const vs_key VS_SHOW_K[6] = {{"PUNCH", 0, VA_PUNCH}, {"DROP", 0, VA_DROP}, {"LATCH", 0, VA_LATCH},
                                     {"PADS", 0, VA_PADS}, {VT("<SONG", "<BANK"), 0, VA_PREV}, {VT("SONG>", "BANK>"), 0, VA_NEXT}};
@@ -117,9 +117,8 @@ static void vs_act(uint32_t a)                     /* (the control flow: the mai
 {
     switch (a) {
     case VA_SNDS: {                                /* SOUNDS: the song's sounds, on the one the track plays */
-#if LNP_V21                                        /* (2.1, UX: F2 PRESETS, the list of every preset) */
-        lnp_open_graph(GR_BROWSE);
-        ui.force = 1;
+#if LNP_V21                                        /* (2.2: F2 BANK PRESETS, as ENTER on STAGE: the core's own way in) */
+        vq_put(VQ_TAP, B_SAVE, 80, 0);
         break;
 #endif
         uint32_t m = song.sel == TRK_DRUM ? lnp_drum_snd : lnp_tsnd[song.sel % NPART];
@@ -259,12 +258,26 @@ static void vs_labels(void)                        /* the keys' captions for the
     for (i = 0; i < 6; i++)
         vibe_label(VB_F1 + i, K && K[i].cap ? K[i].cap : "");
 }
-#if LNP_VIEW_SOUNDS
+#if LNP_VIEW_SOUNDS && LNP_V22                     /* (2.2, UX lectura-1m 15: read at 1 m) */
+#define VS_SY 74                                   /* the preset's amber band, or the cards: y 74-130 */
+#define VS_SH 56
+#define VS_KY 150                                  /* the knobs right under it */
+#define VS_BY 192                                  /* the banks before / after: y 192-218 */
+#define VS_BH 26
+#define VS_DY 224                                  /* the drums' strip: y 224-250 */
+#define VS_DH 26
+#elif LNP_VIEW_SOUNDS
 #define VS_SY 114                                  /* the cards: y 114-182 */
 #define VS_SH 68
+#define VS_KY 224
 #define VS_DY 186                                  /* the drums' strip: y 186-218 (32 px: a finger on a phone panel) */
 #define VS_DH 32
+#endif
+#if LNP_VIEW_SOUNDS
 static void vs_snd_touch(int x, int y);
+#endif
+#ifndef VS_KY
+#define VS_KY 224
 #endif
 static int vs_touch(const vibe_event *e)           /* 1: taken by the native stage */
 {
@@ -368,7 +381,7 @@ static void vs_header(void)
         x += w + 4;
     }
     fmt_int(b, (int32_t)bpm_div());
-    i = (uint32_t)vg_text(b, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
+    i = (uint32_t)vg_text(b, 474, 4, VG_BIG, LNP_V22 ? 0xFFFFFF : VS_HI, VG_RIGHT);   /* (2.2, UX: white) */
     vg_text("BPM", 474 - (int)i - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
     if (lnp_dirty() && !lnp_show)
         vg_rect(474 - (int)i - 46, 14, 6, 10, VS_RE);   /* (REH: not saved, the zones' red mark) */
@@ -389,7 +402,7 @@ static void vs_band(void)                          /* the band: the part, or the
             lnp_name(lnp_set.slot[at + 1], nm + 6);
         } else {
 #if LNP_V21   /* (2.1, coordinator on QA V21-01: no NEXT, the way to the lists instead) */
-            str_cpy(nm, lnp_show ? "RETURN: BANK LIST" : "ENTER: ALL PRESETS", sizeof nm);
+            str_cpy(nm, lnp_show ? "RETURN: BANK ORDER" : "ENTER: BANK PRESETS", sizeof nm);
 #else
             str_cpy(nm, at >= 0 ? "END OF THE SET" : "", sizeof nm);
 #endif   /* (QA VB-27: the state; LAST SONG is the
@@ -496,6 +509,46 @@ static void vs_sounds(void)
     if (vs_big()) {                                /* (2.0.1, Jim 2026-12-18, Core 2d51d0f) playing: the chosen sound
                                                     * big; the four cards only while SELECT searches (lnp_snd_listing) */
         const lnp_vsnd_t *s = &vs_v.s[vs_v.sel];
+#if LNP_V22                                        /* (2.2, UX lectura-1m 15) the preset in black on an amber band, 32 px;
+                                                    * under it, small and dim: the one before, the engine, the one after */
+        {
+            const lnp_vsnd_t *pv = vs_v.sel ? &vs_v.s[vs_v.sel - 1u] : 0, *nx = vs_v.sel + 1u < vs_v.n ? &vs_v.s[vs_v.sel + 1u] : 0;
+            int f = VG_BIG | VG_X2;
+            char nm[16];
+            vg_rect(6, VS_SY, 468, VS_SH, VS_AM);
+            vs_nm12(s->place, b);
+            if (vg_text_width(b, f) > 456)
+                f = VG_BIG;
+            while (str_len(b) > 1u && vg_text_width(b, f) > 456)
+                b[str_len(b) - 1u] = 0;
+            vg_text(b, 240, f == VG_BIG ? VS_SY + 14 : VS_SY + 4, f, 0x000000, VG_CENTER);
+            if (s->ring)
+                vg_text("\xE2\x96\xB6", 466, VS_SY + 4, VG_SMALL, 0x000000, VG_RIGHT);
+            if (pv) {
+                vs_nm12(pv->place, nm);
+                str_cpy(b, "< ", sizeof b), str_cpy(b + 2, nm, sizeof b - 2);
+                vg_text(b, 10, VS_SY + VS_SH + 3, VG_SMALL, VS_DIM, VG_LEFT);
+            }
+            if (nx) {
+                vs_nm12(nx->place, nm);
+                str_cpy(b, nm, sizeof b), str_cpy(b + str_len(b), " >", sizeof b - str_len(b));
+                vg_text(b, 470, VS_SY + VS_SH + 3, VG_SMALL, VS_DIM, VG_RIGHT);
+            }
+            if (s->layer != 0xFFu) {
+                uint32_t j;
+                str_cpy(b, "+ LAYER", sizeof b);
+                for (j = 0; j < vs_v.n; j++)
+                    if (vs_v.s[j].place == s->layer)
+                        vs_nm12(vs_v.s[j].place, nm), str_cpy(b + 7, " ", 2), str_cpy(b + 8, nm, sizeof b - 8);
+                vg_text(b, 240, VS_SY + VS_SH + 3, VG_SMALL, 0xAA78DC, VG_CENTER);
+            } else {
+                vg_text(s->kind == 2 ? "USER" : s->eng, 240, VS_SY + VS_SH + 3, VG_SMALL, VS_DIM, VG_CENTER);
+            }
+        }
+        if (0) {
+#else
+        {
+#endif
         vg_rect(10, VS_SY, 460, VS_SH, vg_mix(0x000000, VS_AM, 0.18f));
         vg_frame(10, VS_SY, 460, VS_SH, 2, VS_AM);
         /* (coordinator, QA VBF-SCR-16, D2: one count on STAGE, the place's SOUND k/16 beside the song; no "n / N") */
@@ -536,6 +589,7 @@ static void vs_sounds(void)
             vg_text(b, k == 0u ? 18 : k == 1u ? 240 : 462, VS_SY + 50, VG_SMALL, k == 1u ? 0xAA78DC : VS_DIM,
                     k == 0u ? VG_LEFT : k == 1u ? VG_CENTER : VG_RIGHT);
         }
+        }                                          /* (2.2: the old big view's, off) */
     }
     for (k = 0; k < 4u && vs_v.first + k < vs_v.n && !vs_big(); k++) {
         const lnp_vsnd_t *s = &vs_v.s[vs_v.first + k];
@@ -553,16 +607,18 @@ static void vs_sounds(void)
             vs_nm12(s->place, b);
             if (!b[0])
                 str_cpy(b, s->nm, sizeof b);
-            if (vg_text_width(b, VG_MED) > 101)
+            if (LNP_V22 && sel && vg_text_width(b, VG_BIG) <= 101)
+                f = VG_BIG;                        /* (2.2, UX: the marked card at 16 px) */
+            else if (vg_text_width(b, VG_MED) > 101)
                 f = VG_SMALL;
             while (str_len(b) > 1u && vg_text_width(b, f) > 101)
                 b[str_len(b) - 1u] = 0;
-            vg_text(b, x + 5, VS_SY + (f == VG_MED ? 26 : 29), f, sel ? VS_HI : VS_AM, VG_LEFT);
+            vg_text(b, x + 5, VS_SY + (f == VG_BIG ? (LNP_V22 ? 21 : 24) : f == VG_MED ? 26 : 29), f, sel ? VS_HI : VS_AM, VG_LEFT);
         }
         if (s->ring)                               /* still ringing on its own (LATCH, held, its arp) */
-            vg_text("\xE2\x96\xB6 RINGING", x + 5, VS_SY + 50, VG_SMALL, VS_GR, VG_LEFT);
+            vg_text("\xE2\x96\xB6 RINGING", x + 5, VS_SY + VS_SH - 16, VG_SMALL, VS_GR, VG_LEFT);
         else if (s->layer != 0xFFu)
-            vg_text("+ LAYER", x + 5, VS_SY + 50, VG_SMALL, 0xAA78DC, VG_LEFT);
+            vg_text("+ LAYER", x + 5, VS_SY + VS_SH - 16, VG_SMALL, 0xAA78DC, VG_LEFT);
     }
     if (vs_v.first && !vs_big())                   /* more to the left / right: ◀ ▶ (B) scroll */
         vg_text("\xE2\x97\x80", 2, VS_SY + 26, VG_BOLD, VS_AM, VG_LEFT);
@@ -572,27 +628,38 @@ static void vs_sounds(void)
                                                     * cards and SOUNDS: SOUND 4/16) */
     fmt_int(b, (int32_t)i);
     str_cpy(b + str_len(b), "/16", sizeof b - str_len(b));
+#if LNP_V22                                        /* (2.2, UX: PRESET k/16 small, right of the bank's name) */
+    vg_text(b, 470, 50, VG_BOLD, VS_HI, VG_RIGHT);
+    vg_text("PRESET", 470 - vg_text_width(b, VG_BOLD) - 6, 50, VG_SMALL, VS_DIM, VG_RIGHT);
+#else
     vg_text(VT("SOUND", "PRESET"), 470 - vg_text_width(b, VG_BIG) - 6, 82, VG_SMALL, VS_DIM, VG_RIGHT);
     vg_text(b, 470, 72, VG_BIG, VS_HI, VG_RIGHT);
+#endif
     {                                              /* the drums: their own strip, never a sound of the list */
         uint32_t dc = vs_v.muted ? VS_DIM : VS_RE;
         vg_rect(10, VS_DY, 460, VS_DH, vg_mix(0x000000, dc, vs_v.muted ? 0.06f : 0.16f));
         vg_frame(10, VS_DY, 460, VS_DH, 1, dc);
-        vg_text("DRUMS", 18, VS_DY + 8, VG_BOLD, dc, VG_LEFT);
+        vg_text("DRUMS", 18, VS_DY + VS_DH / 2 - 8, VG_BOLD, dc, VG_LEFT);
         str_cpy(b, !vs_v.groove[0] || str_eq(vs_v.groove, "OFF") ? "NO GROOVE" : vs_v.groove, sizeof b);
-        vg_text(b, 90, VS_DY + 8, VG_BOLD, vs_v.muted ? VS_DIM : VS_HI, VG_LEFT);
-        vg_text(vs_v.kitnm, 250, VS_DY + 9, VG_SMALL, VS_MID, VG_LEFT);
+        vg_text(b, 90, VS_DY + VS_DH / 2 - 8, VG_BOLD, vs_v.muted ? VS_DIM : VS_HI, VG_LEFT);
+        vg_text(vs_v.kitnm, 250, VS_DY + VS_DH / 2 - 7, VG_SMALL, VS_MID, VG_LEFT);
         if (vs_v.muted)
-            vg_text("MUTED", 462, VS_DY + 8, VG_BOLD, VS_RE, VG_RIGHT);
+            vg_text("MUTED", 462, VS_DY + VS_DH / 2 - 8, VG_BOLD, VS_RE, VG_RIGHT);
         else {
-            vg_rect(392, VS_DY + 13, 70, 6, VS_SEP);
-            vg_rect(392, VS_DY + 13, (int)((uint32_t)vs_v.level * 70u / 127u), 6, VS_RE);
+            vg_rect(392, VS_DY + VS_DH / 2 - 3, 70, 6, VS_SEP);
+            vg_rect(392, VS_DY + VS_DH / 2 - 3, (int)((uint32_t)vs_v.level * 70u / 127u), 6, VS_RE);
         }
     }
 }
 static void vs_snd_touch(int x, int y)             /* a DOWN in the cards or the strip (rehearsal and SHOW) */
 {
     uint32_t k;
+#if LNP_V22
+    if (y >= VS_BY && y < VS_BY + VS_BH) {         /* (2.2) the bank before / after: <BANK / BANK> */
+        vs_act(x < 240 ? VA_PREV : VA_NEXT);
+        return;
+    }
+#endif
     if (y >= VS_DY && y < VS_DY + VS_DH) {
         if (lnp_show)
             lnp_drums_mute_toggle();
@@ -630,28 +697,30 @@ static void vs_knobs(void)                         /* the STAGE knobs: FILTER fr
     int32_t v[3];
     int c;
     v[0] = song.g[G_FILT], v[1] = fx_space, v[2] = song.g[G_DUST];
+#if !LNP_V22
     vg_rect(0, 220, 480, 1, VS_SEP);
+#endif
     for (c = 0; c < 4; c++) {
         int x = VS_CX[c];
         uint32_t col = VS_TCOL[c];
-        vg_text(KN[c], x + 4, 224, VG_BOLD, c == 3 && lnp_pon ? VS_RE : col, VG_LEFT);
+        vg_text(KN[c], x + 4, VS_KY, VG_BOLD, c == 3 && lnp_pon ? VS_RE : col, VG_LEFT);
         if (c < 3) {
             fmt_int(b, v[c]);
-            vg_text(b, x + 4, 238, VG_BIG, VS_HI, VG_LEFT);
-            vg_rect(x + 62, 250, 46, 5, VS_SEP);
+            vg_text(b, x + 4, VS_KY + 14, VG_BIG, VS_HI, VG_LEFT);
+            vg_rect(x + 62, VS_KY + 26, 46, 5, VS_SEP);
             if (c == 0) {
                 int w = (int)(v[0] * 23 / 64);
-                vg_rect(w < 0 ? x + 85 + w : x + 85, 250, w < 0 ? -w : w, 5, col);
-                vg_rect(x + 85, 248, 1, 9, VS_DIM);
+                vg_rect(w < 0 ? x + 85 + w : x + 85, VS_KY + 26, w < 0 ? -w : w, 5, col);
+                vg_rect(x + 85, VS_KY + 24, 1, 9, VS_DIM);
             } else {
-                vg_rect(x + 62, 250, (int)(v[c] * 46 / 127), 5, col);
+                vg_rect(x + 62, VS_KY + 26, (int)(v[c] * 46 / 127), 5, col);
             }
         } else {
             str_cpy(b, PUNCH_NAME[lnp_pfx % PUNCH_NFX], sizeof b);
-            vg_text(b, x + 4, 238, VG_BIG, lnp_pon ? VS_RE : VS_HI, VG_LEFT);
+            vg_text(b, x + 4, VS_KY + 14, VG_BIG, lnp_pon ? VS_RE : VS_HI, VG_LEFT);
         }
         if (c < 3)
-            vg_rect(x + 114, 224, 1, 52, VS_SEP);
+            vg_rect(x + 114, VS_KY, LNP_V22 ? 1 : 1, LNP_V22 ? 38 : 52, VS_SEP);
     }
 }
 
@@ -673,6 +742,13 @@ static void vs_keys(void)
         default: break;
         }
         vg_rect(a + 2, 284, 76, 34, on ? (red ? VS_RE : VS_AM) : VS_BG2);
+#if LNP_V22
+        if (on && lnp_show && (k[i].act == VA_PUNCH || k[i].act == VA_DROP || k[i].act == VA_LATCH) &&
+            vg_text_width(k[i].cap, VG_BIG) <= 74) {   /* (2.2, UX: a state lit, read from 1 m) */
+            vg_text(k[i].cap, a + 40, 288, VG_BIG, 0x000000, VG_CENTER);
+            continue;
+        }
+#endif
         if (!on)
             vg_frame(a + 2, 284, 76, 34, 1, red ? VS_RE : k[i].act == VA_SAVE ? VS_HI : VS_MID);
         if (sub) {
@@ -716,6 +792,49 @@ static int vs_msg_ok(void)                         /* (UX Expert c) no FM-1 hint
             return 0;
     return 1;
 }
+#if LNP_V22
+static void vs_banks(void)                         /* (2.2, UX lectura-1m 15) the bank before / after in their colours */
+{
+    int at = lnp_cur != LNP_NONE ? lnp_at(lnp_cur, lnp_spos) : -1, side;
+    for (side = 0; side < 2; side++) {
+        int x = side ? 242 : 6, k = at < 0 ? -1 : side ? (at + 1 < (int)lnp_set.n ? (int)lnp_set.slot[at + 1] : -1)
+                                                         : (at > 0 ? (int)lnp_set.slot[at - 1] : -1);
+        char nm[24], b[28];
+        if (k < 0) {
+            vg_frame(x, VS_BY, 232, VS_BH, 1, VS_SEP);
+            if (at >= 0)
+                vg_text(side ? "LAST BANK" : "FIRST BANK", x + 116, VS_BY + 5, VG_BOLD, VS_DIM, VG_CENTER);
+            continue;
+        }
+        vg_rect(x, VS_BY, 232, VS_BH, vs_565(LNP_SCOL[lnp_song_col((uint32_t)k)]));
+        lnp_name((uint32_t)k, nm);
+        do {
+            str_cpy(b, side ? "" : "< ", sizeof b);
+            str_cpy(b + str_len(b), nm, sizeof b - str_len(b));
+            if (side)
+                str_cpy(b + str_len(b), " >", sizeof b - str_len(b));
+            if (vg_text_width(b, VG_BIG) <= 224 || str_len(nm) <= 1u)
+                break;
+            nm[str_len(nm) - 1u] = 0;
+        } while (1);
+        vg_text(b, x + 116, VS_BY + 1, VG_BIG, 0x000000, VG_CENTER);
+    }
+}
+static void vs_help_line(void)                     /* (2.2) the band's hint, small over the keys; what waits, blinking */
+{
+    char b[24];
+    if (lnp_cue != LNP_NONE) {
+        str_cpy(b, "> ", sizeof b), lnp_name(lnp_cue, b + 2);
+        if ((v_sn_ms / 400u) & 1u)
+            vg_text(b, 240, 260, VG_BOLD, VS_AM, VG_CENTER);
+        return;
+    }
+    if (lnp_show)
+        vg_text("RETURN: BANK ORDER", 470, 260, VG_SMALL, VS_DIM, VG_RIGHT);
+    else
+        vg_text("ENTER: BANK PRESETS", 240, 260, VG_SMALL, VS_DIM, VG_CENTER);
+}
+#endif
 static void vs_draw(void)
 {
     char nm[24];
@@ -724,12 +843,25 @@ static void vs_draw(void)
 #if LNP_V21
     v_list_msg();
 #endif
+#if !LNP_V22
     vs_band();
+#endif
     if (lnp_cur != LNP_NONE)
         lnp_name(lnp_cur, nm);
     else
         str_cpy(nm, VT("NO SONG", "NO BANK"), sizeof nm);
-#if LNP_VIEW_SOUNDS
+#if LNP_VIEW_SOUNDS && LNP_V22
+    {                                              /* (2.2, UX: the bank's name ~24 px in its colour) */
+        uint32_t n = str_len(nm);
+        int f = VG_MED | VG_X2;
+        while (n > 1u && vg_text_width(nm, f) > 330)
+            nm[--n] = 0;
+        vg_text(nm, 10, 40, f, lnp_cur != LNP_NONE ? vs_565(LNP_SCOL[lnp_song_col(lnp_cur)]) : VS_DIM, VG_LEFT);
+    }
+    vs_sounds();
+    vs_banks();
+    vs_help_line();
+#elif LNP_VIEW_SOUNDS
     {                                              /* (2.0) the song's name smaller, left: SOUND k/n at its right */
         uint32_t n = str_len(nm);
         while (n > 1u && vg_text_width(nm, VG_BIG) > 340)
@@ -744,8 +876,8 @@ static void vs_draw(void)
     vs_knobs();
     vs_keys();
     if (ui.msg_t && vs_msg_ok()) {                 /* a message: the white bar (zones: the momentary's place) */
-        vg_rect(0, 263, 480, 17, 0xFFFFFF);
-        vg_text(ui.msg, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
+        vg_rect(0, LNP_V22 ? 257 : 263, 480, LNP_V22 ? 21 : 17, 0xFFFFFF);
+        vg_text(ui.msg, 240, LNP_V22 ? 259 : 263, VG_BOLD, 0x000000, VG_CENTER);
     }
     if (ring)                                      /* HOME held (a pedal, a key): the 3 s to the other mode */
         vg_rect(0, 278, (int)(ring * 480u / 1000u), 3, lnp_show ? VS_AM : VS_RE);

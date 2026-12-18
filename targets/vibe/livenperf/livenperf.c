@@ -24,6 +24,9 @@
 #ifndef LNP_V21
 #define LNP_V21 1                 /* (2.1, Jim 2026-12-18: presets first) PRESET, BANK, BANK LIST on the port's screens (the core 2.1, a6de79f) */
 #endif
+#ifndef LNP_V22
+#define LNP_V22 1                 /* (2.2, Jim 2026-12-18) STAGE read at 1 m (UX ux/lectura-1m 15), four lists */
+#endif
 #if LNP_V21
 #define VT(old, new) new          /* (2.1) the port's words: SOUND > PRESET, SONG > BANK, SETLIST > BANK LIST */
 #else
@@ -134,7 +137,8 @@ static int v_in_lists(void)                        /* (2.1) PRESETS, BANKS, BANK
 {
     const page_t *pg = cur_page();
     return !lnp_stage && !ui.home && !ui.menu && pg->fam == FAM_SAVE &&
-           (pg->graph == GR_BROWSE || pg->graph == GR_LLIB || pg->graph == GR_LSET);
+           (pg->graph == GR_BROWSE || pg->graph == GR_LLIB || pg->graph == GR_LSET ||
+            (pg->graph == GR_LSND && lnp_level(pg) == 1u));   /* (2.2: BANK PRESETS, the first list) */
 }
 static void v_list_msg(void)                       /* (2.1, UX: a message of one list not left on another) */
 {
@@ -450,7 +454,7 @@ static const char *const V_HELP[] = {
     "ENCODERS 1-4", "the page's knobs 1-4", "A", "the bank \xC2\xB7 in lists: the tabs",
     "B", "the preset \xC2\xB7 lists: rows \xC2\xB7 else pages", "DATA", "tempo on STAGE \xC2\xB7 elsewhere: KNOB 1",
     "K1-K6", "SEL ENV LFO ARP FX: edit the preset \xC2\xB7 SEQ: drums", "RETURN", "back (held 3 s: SHOW / REH)",
-    "DATA PUSH / ENTER", "STAGE: all presets \xC2\xB7 else down (held: store)", "ENTER held", "FOCUS: DATA walks, ENTER presses",
+    "DATA PUSH / ENTER", "STAGE: bank presets \xC2\xB7 else down (held: store)", "ENTER held", "FOCUS: DATA walks, ENTER presses",
     "PLAY  STOP  REC  OCT", "transport; REC: TAP; OCT: octave", "F1-F6", "the row on screen",
     "TOUCH", "rows, tabs, tracks; pick: up; ENTER value: ENTER"};
 #else
@@ -466,7 +470,7 @@ static const char *const V_HELP[] = {
  * control closes it (that press does nothing else); the HOME help above has it all again */
 static const char *const V_QUICK[] = {
 #if LNP_V21                                        /* (2.1, UX: the most used first; what ENTER gives, not "down") */
-    "B", "the preset \xC2\xB7 in lists: the rows", "DATA PUSH / ENTER", "on STAGE: all presets, banks, bank list",
+    "B", "the preset \xC2\xB7 in lists: the rows", "DATA PUSH / ENTER", "on STAGE: bank presets, banks, all presets",
     "A", "the bank \xC2\xB7 in lists: the tabs", "RETURN", "back (held 3 s: SHOW / REH)",
     "DATA", "tempo on STAGE \xC2\xB7 elsewhere: KNOB 1", "K1-K6", "SEL ENV LFO ARP FX: edit the preset \xC2\xB7 SEQ: drums",
     "PLAY", "the bank plays", "DATA PUSH held", "store the bank",
