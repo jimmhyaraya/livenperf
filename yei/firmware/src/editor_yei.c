@@ -129,14 +129,28 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
         return 1;
     }
     case ED_YEI_PUT: {                                     /* preset, engine, name, values, pattern [..] (UP_PUT's
-                                                            * after its slot byte) -> preset, rc */
+                                                            * after its slot byte) -> preset, rc. The record may also
+                                                            * be exactly as YEI_GET sends it: kind 0 then the category
+                                                            * (no 16 hi bytes); UP_PUT's forms stay accepted */
         up_rec_t r;
-        uint32_t p, slot, rc;
+        uint8_t q[3u + 12u + 2u * P_COUNT + 32u + 18u];    /* (a kind-0 record with its 16 hi bytes put back) */
+        const uint8_t *src = a + 1;
+        uint32_t p, slot, rc, nsrc = na - 1u, nm, end;
         if (na < 4u)
             return 0;
         p = ed_yei_u14(a);
         /* up_parse wants a slot byte first: a[1] (the preset's high 7 bits, 0..3 < UP_SLOTS) stands in for it */
-        rc = p < YEI_PRESET_MAX && !up_parse(a + 1, na - 1u, &r, &slot) && ys_fits(p, r.engine) ? 0u : 1u;
+        for (nm = 0; 2u + nm < nsrc && src[2u + nm]; nm++)
+            ;
+        end = 3u + nm + 2u * P_COUNT + 32u;                 /* up_parse's: the kind byte */
+        if (nsrc == end + 2u && src[end] == 0u && end + 18u <= sizeof q) {
+            memcpy(q, src, end + 1u);                      /* ..kind 0, 16 x hi 0, the category */
+            memset(q + end + 1u, 0, 16u);
+            q[end + 17u] = src[end + 1u];
+            src = q;
+            nsrc = end + 18u;
+        }
+        rc = p < YEI_PRESET_MAX && !up_parse(src, nsrc, &r, &slot) && ys_fits(p, r.engine) ? 0u : 1u;
         if (!rc) {
             int16_t v[P_COUNT];
             up_values(&r, v);                              /* each value inside its range */

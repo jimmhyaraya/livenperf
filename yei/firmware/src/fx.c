@@ -957,6 +957,29 @@ static int32_t send_c[CTL], send_d[CTL], send_r[CTL], wet[CTL], mix_l[CTL], mix_
  * perf_mute_sd) and passes DIST by (the spread of a distorted chord is its voices' clean difference). The sends
  * take b, mono, as before. SPRD 0, MONO or LEGATO: mix_part's own loop, bit for bit as before. The cost: a block's
  * clear and sum of spread_buf, the side and a wider mix loop, per part; per voice none (it picks its buffer) */
+/* x * g (then >> 10 or >> 12) without a signed overflow (audit Y-M1: J-106 at a high LEVEL with loud voices reached
+ * x * gl = 4096 * -640954). mlim(g) gives the x range in which x * g fits int32 exactly, so clamping x to it changes
+ * nothing where the product fitted (bit for bit as before: tests/yei_arp_test.c A-10's hash) and turns what used to wrap
+ * into a full-scale click into the largest product that fits. Per block: one division per gain; per sample: compares */
+typedef struct { int32_t lo, hi; } mlim_t;
+static inline mlim_t mlim(int32_t g)
+{
+    mlim_t m;
+    uint32_t a = g < 0 ? 0u - (uint32_t)g : (uint32_t)g, big = a ? 0x80000000u / a : 0x80000000u;
+    int32_t small = a ? (int32_t)(0x7FFFFFFFu / a) : 0x7FFFFFFF;
+    if (big > 0x7FFFFFFFu)
+        big = 0x7FFFFFFFu;                              /* (|g| 1: INT32_MIN itself left out, b >> 2 never is) */
+    if (g < 0) {
+        m.lo = -small;
+        m.hi = (int32_t)big;
+    } else {
+        m.lo = -(int32_t)big;
+        m.hi = small;
+    }
+    return m;
+}
+static inline int32_t mlx(int32_t x, mlim_t m) { return x < m.lo ? m.lo : x > m.hi ? m.hi : x; }
+
 static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_t n SM_DECL)
 {
     int32_t *d = SPREAD_BUF(t);
@@ -977,8 +1000,9 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
     slicer_track_sd(t, b, d, n);
     if ((pf.mute >> (t - trk)) & 1u)
         perf_mute_sd((uint32_t)(t - trk), b, d, n);
+    mlim_t ml = mlim(lvl), mlm = mlim(glm), mld = mlim(gld), mrm = mlim(grm), mrd = mlim(grd);
     for (i = 0; i < n; i++) {
-        int32_t x = ((b[i] >> 2) * lvl) >> 10, a = x < 0 ? -x : x, y = ((d[i] >> 2) * lvl) >> 10;
+        int32_t x = (mlx(b[i] >> 2, ml) * lvl) >> 10, a = x < 0 ? -x : x, y = (mlx(d[i] >> 2, ml) * lvl) >> 10;
         int32_t xs = clamp(x, -xmax, xmax);
         if (a > pk)
             pk = a;
@@ -988,8 +1012,8 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
             SM(d)[i] += mulq15(xs, dl);
         if (r)
             SM(v)[i] += mulq15(xs, r);
-        SM(l)[i] += ((x * glm) >> 12) + ((y * gld) >> 12);
-        SM(r)[i] += ((x * grm) >> 12) + ((y * grd) >> 12);
+        SM(l)[i] += ((mlx(x, mlm) * glm) >> 12) + ((mlx(y, mld) * gld) >> 12);
+        SM(r)[i] += ((mlx(x, mrm) * grm) >> 12) + ((mlx(y, mrd) * grd) >> 12);
     }
     t->peak = pk;
 }
@@ -1068,9 +1092,10 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
         int32_t d = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
         int32_t xmax = 0x7FFFFFFF / ((d > r ? d : r) | 1);
+        mlim_t ml = mlim(lvl), mll = mlim(gl), mlr = mlim(gr);
         juno_chorus(js, juno_cho_mode(t->p[P_CHOR]), b, js->l, js->r, n);
         for (i = 0; i < n; i++) {
-            int32_t xl = ((js->l[i] >> 2) * lvl) >> 10, xr = ((js->r[i] >> 2) * lvl) >> 10;
+            int32_t xl = (mlx(js->l[i] >> 2, ml) * lvl) >> 10, xr = (mlx(js->r[i] >> 2, ml) * lvl) >> 10;
             int32_t xs = clamp((xl + xr) >> 1, -xmax, xmax), a = xl < 0 ? -xl : xl, ar = xr < 0 ? -xr : xr;
             if (ar > a)
                 a = ar;
@@ -1080,8 +1105,8 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
                 SM(d)[i] += mulq15(xs, d);
             if (r)
                 SM(v)[i] += mulq15(xs, r);
-            SM(l)[i] += (xl * gl) >> 12;
-            SM(r)[i] += (xr * gr) >> 12;
+            SM(l)[i] += (mlx(xl, mll) * gl) >> 12;     /* (Y-M1: no int32 overflow at a high LEVEL) */
+            SM(r)[i] += (mlx(xr, mlr) * gr) >> 12;
         }
         t->peak = pk;
     } else
@@ -1093,8 +1118,9 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         int32_t c = t->p[P_CHOR] * 258, d = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
         int32_t xmax = c > d ? c : d;
         xmax = 0x7FFFFFFF / ((xmax > r ? xmax : r) | 1);   /* sends: loud chords at a high LEVEL */
+        mlim_t ml = mlim(lvl), mll = mlim(gl), mlr = mlim(gr);
         for (i = 0; i < n; i++) {
-            int32_t x = ((b[i] >> 2) * lvl) >> 10, a = x < 0 ? -x : x;   /* pre-shift: 8 loud voices */
+            int32_t x = (mlx(b[i] >> 2, ml) * lvl) >> 10, a = x < 0 ? -x : x;   /* pre-shift: 8 loud voices */
             int32_t xs = clamp(x, -xmax, xmax);         /* sends: mulq15 would overflow */
             if (a > pk)
                 pk = a;
@@ -1104,8 +1130,8 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
                 SM(d)[i] += mulq15(xs, d);
             if (r)
                 SM(v)[i] += mulq15(xs, r);
-            SM(l)[i] += (x * gl) >> 12;
-            SM(r)[i] += (x * gr) >> 12;
+            SM(l)[i] += (mlx(x, mll) * gl) >> 12;      /* (Y-M1: no int32 overflow at a high LEVEL) */
+            SM(r)[i] += (mlx(x, mlr) * gr) >> 12;
         }
         t->peak = pk;
     }

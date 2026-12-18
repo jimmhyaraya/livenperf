@@ -127,18 +127,17 @@ export class YeiDevice {
     if (g.used || !Number.isInteger(n) || n < 1) throw new Error("cannot tell the record size (YEI_GET)");
     return (this.P = n);
   }
-  /** YEI_GET's record -> YEI_PUT's: GET sends "kind [, 16 x hi], category" but PUT takes the category only after
-   *  "kind, 16 x hi" (upreset.c up_parse: the record ends at the pattern, + 17 or + 18 bytes): a kind 0 gets 16 zero
-   *  hi bytes before its category. */
+  /** YEI_GET's record -> YEI_PUT's: the same bytes. YEI_PUT takes a record exactly as YEI_GET sends it
+   *  ("kind [, 16 x hi], category"; editor_yei.c), and still UP_PUT's forms (no kind; kind, 16 x hi [, category]).
+   *  Checked against P_COUNT here so a record of another firmware is refused before anything is sent. */
   toPut(rec, P = this.P) {
     if (!P) throw new Error("P_COUNT unknown");
     let k = 1;
     while (k < rec.length && rec[k] !== 0) k++;
     const end = k + 1 + 2 * P + 32;                          // the kind byte
-    if (rec.length === end) return rec.slice();              // (no kind: as it is)
     const kind = rec[end];
-    if (kind === 1 && rec.length === end + 18) return rec.slice();
-    if (kind === 0 && rec.length === end + 2) return [...rec.slice(0, end + 1), ...new Array(16).fill(0), rec[end + 1]];
+    if (rec.length === end || (kind === 0 && rec.length === end + 2) ||
+        (kind <= 1 && (rec.length === end + 17 || rec.length === end + 18))) return rec.slice();
     throw new Error("a record of another size (another firmware's P_COUNT?)");
   }
   /** YEI_PUT (87) of a YEI_GET record -> rc */

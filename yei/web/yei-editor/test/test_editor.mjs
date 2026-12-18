@@ -46,8 +46,17 @@ await viaDirect(async (d) => {
   const blank = (await d.get(1)).rec;                         // engine 0, name "", values, pattern, kind, category
   const tail = blank.slice(2);                                // after engine and the empty name's 0
   const rec = (eng, nm) => [eng, ...[...nm].map((c) => c.charCodeAt(0)), 0, ...tail];
-  const raw = await d.link.request(CMD.PUT, [...b14(0), ...rec(13, "RAW")]);
-  ok(raw[2] === 1, "protocol: a YEI_GET record sent back as it is (kind 0, category, no hi bytes) is refused (rc 1)");
+  const raw = await d.link.request(CMD.PUT, [...b14(1), ...rec(13, "RAW")]);
+  const rawBack = (await d.get(1)).rec;
+  const back = await d.link.request(CMD.PUT, [...b14(1), ...rawBack]);   // (stored: its values in range now)
+  ok(raw[2] === 0 && back[2] === 0 && (await d.get(1)).rec.join(",") === rawBack.join(","),
+    "protocol: a YEI_GET record sent back as it is (kind 0, category, no hi bytes) is taken (rc 0), read back the same");
+  const r0 = rawBack, old = [...r0.slice(0, -1), ...new Array(16).fill(0), r0[r0.length - 1]];
+  const oldRc = (await d.link.request(CMD.PUT, [...b14(2), ...old]))[2];
+  ok(oldRc === 0 && (await d.get(2)).rec.join(",") === r0.join(","),
+    "protocol: UP_PUT's form (kind 0, 16 zero hi bytes, category) still taken, read back as YEI_GET's");
+  ok(d.toPut(r0).join(",") === r0.join(","), "toPut: a YEI_GET record goes out as it is");
+  ok((await d.reset(1)) === 0 && (await d.reset(2)) === 0, "protocol: those two back to factory (YEI_RESET)");
   for (const [p, e, n] of SEED) ok((await d.put(p, rec(e, n))) === 0, `seed: YEI_PUT ${p} "${n}" (engine ${e})`);
   ok((await d.put(257, rec(13, "WRONG"))) === 1, "seed: a J-106 sound refused on a J-MONO preset (rc 1: the real ys_fits)");
   const inf = await d.info();

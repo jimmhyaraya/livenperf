@@ -1257,7 +1257,7 @@ by the two-byte preset number. A version saved on the device (BT) has no pattern
 | 84 YEI_ORDER_SET | total (2 bytes, 0..presets), chunk 0..5, count 0..96, count × preset (2 bytes) | rc, chunk, in use (1 when this chunk completed the order: it is in use from now on) |
 | 85 YEI_LIST | start (2 bytes: an index among the edited presets, in number order), count 1..32 | start (2 bytes), count, total (2 bytes: edited), count × (preset (2 bytes), engine, name string) |
 | 86 YEI_GET | preset (2 bytes) | preset (2 bytes), used (0/1), engine, name, P_COUNT × v14, 16 × (note, flags), kind [, 16 × hi], category (`UP_GET`'s; used 0: the same shape, all 0, name "") |
-| 87 YEI_PUT | preset (2 bytes), engine, name, P_COUNT × v14, 16 × (note, flags) [, kind, 16 × hi [, category]] | preset (2 bytes), rc |
+| 87 YEI_PUT | preset (2 bytes), engine, name, P_COUNT × v14, 16 × (note, flags) [, kind, 16 × hi [, category]], or exactly as `YEI_GET` sends it (kind 0 then the category, no hi bytes) | preset (2 bytes), rc |
 | 88 YEI_RESET | preset (2 bytes) | preset (2 bytes), rc: back to factory (0 also when it had no user's version) |
 | 89 YEI_RESET_ALL | — | rc: every preset back to factory (the order stays) |
 

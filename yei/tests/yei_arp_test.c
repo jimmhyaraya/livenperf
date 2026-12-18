@@ -388,6 +388,44 @@ static void t_juno_hpf(void)
     yquiet(0, 0);
 }
 
+/* ------------------------------------------------------- audit Y-M1 (2nd audit) --- */
+/* J-106 at LEVEL 127, every key, saw + pulse + SUB + NOISE, the VCF open and the HPF's boost: fx.c mix_part /
+ * mix_spread multiplied the part's x by the pan gain in int32 and overflowed (UBSan: fx.c:1107 4096 * -640954, the
+ * wrap a full-scale click). Now x is held to the range where the product fits. Under UBSan (run_tests.sh builds this
+ * test without -fwrapv) an overflow there stops the run. Every chorus mode, centre and hard pans, SPRD on and off; the
+ * part's peak must pass 524287 (where x * 4096 stops fitting), so the case is really reached */
+static void t_level_overflow(void)
+{
+    static const int16_t PAN[3] = {0, -64, 63};
+    uint32_t b, i, k;
+    int32_t tpk = 0;
+    for (k = 0; k < 12u; k++) {
+        track_t *t;
+        ysetup();
+        yload(0);
+        t = TSEL;
+        for (i = 0; i < 8u; i++)                       /* saw + pulse, PW, SUB, NOISE, VCF open, RES, HPF boost, KYBD */
+            t->p[P_E0 + i] = (int16_t)(i == 0u ? 2 : i == 5u ? (int)(k % 4u) * 30 : i >= 6u ? 0 : 127);
+        t->p[P_LEVEL] = 127;
+        t->p[P_CHOR] = (int16_t)(k % 3u);
+        t->p[P_PAN] = PAN[(k / 3u) % 3u];
+        t->p[P_SPRD] = (int16_t)(k >= 9u ? 127 : 0);
+        jr_turn(0, 0);
+        t->peak = 0;
+        fm1_in.notes = 0x7FFFFFFu;
+        for (b = 0; b < 1500u; b++) {
+            yblocks(1);
+            if (t->peak > tpk)
+                tpk = t->peak;
+        }
+        fm1_in.notes = 0;
+        yblocks(1500);
+    }
+    CK(tpk > 524287, "Y-M1", "J-106 at LEVEL 127, every key, HPF boost, chorus 0-2, pans, SPRD: no int32 overflow in the "
+                             "mix (UBSan), part peak %d (> 524287: x * 4096 past int32)", (int)tpk);
+    yquiet(0, 0);
+}
+
 /* ---------------------------------------------------------------- the fuzz --- */
 static uint32_t yrs = 0x2545F491u;
 static uint32_t yrnd(void)
@@ -467,6 +505,7 @@ int main(void)
     t_load_midi();
     t_switch_with_keys();
     t_juno_hpf();
+    t_level_overflow();
     t_fuzz(f ? (uint32_t)atoi(f) : 3000u);
     printf("yei arp: %s (%d FAIL)\n", nfail ? "FAILED" : "all ok", nfail);
     return nfail != 0;

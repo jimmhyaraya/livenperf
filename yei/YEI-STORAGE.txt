@@ -53,7 +53,9 @@ LAYOUT (format 1)
 HOW
 
   Read: sectors by sequence, entries in slot order; the last REC / DEL / CLR of a preset decides. The order in use
-  is the newest generation whose chunks are all there (copies count). RAM keeps only the index preset -> slot (one
+  is the newest generation whose chunks are all there (copies count); uploads cut short (a refused chunk, a power
+  cut, the last chunk never sent) leave newer incomplete generations, any number of them, which never hide it (one
+  pass over the log per generation tried, newest first: 2nd audit Y-M2). RAM keeps only the index preset -> slot (one
   byte each) and the order's bitmap; a load reads the record from flash (st_read, 256-byte IRQ-off windows).
   Write: one entry appended to the newest sector (1 or 2 page programs, never across a page), read back.
   Space: a new sector is opened (erased unless it reads erased) while two or more sectors are free, so one always

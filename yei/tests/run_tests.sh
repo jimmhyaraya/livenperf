@@ -269,13 +269,14 @@ run "Yei Edition panel: groups, < / >, GROUP, PATCH, SAVE / BACK TO FACTORY / WR
     sh tests/yei_render.sh build/yei
 # the arpeggiator (tests/yei_arp_test.c: QA YEI-A-02 / 07 / 08 / 10): in time over 60 s, through a preset load (ARP, HOLD,
 # the keys), ARP on / off with keys down, J-106 driven hard; a fuzz with MIDI IN: nothing left sounding (and under ASan +
-# UBSan, the flags of drumfuzz). After yei_render.sh: it needs build/gen's yei_files.h
+# UBSan, the flags of drumfuzz but WITHOUT -fwrapv: the 2nd audit's Y-M1, a signed overflow in fx.c's mix at J-106's
+# LEVEL 127, was hidden by -fwrapv; the test's Y-M1 case reaches it). After yei_render.sh: it needs build/gen's yei_files.h
 $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_arp_test" tests/yei_arp_test.c -lm
 run "Yei Edition arp: in time (60 s), a preset load keeps ARP / HOLD / the keys, ARP on / off with keys down, fuzz" \
     "$OUT/yei_arp_test"
-$CC -g -fwrapv -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w \
+$CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_arp_san" tests/yei_arp_test.c -lm
-run "the same under ASan + UBSan, a longer fuzz" env FUZZ=8000 ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_arp_san"
+run "the same under ASan + UBSan (no -fwrapv: signed overflow is caught), J-106 at LEVEL 127, a longer fuzz" env FUZZ=8000 ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_arp_san"
 
 [ -f build/felucca.fwsc ] || { echo "run ./build.sh first"; exit 1; }
 

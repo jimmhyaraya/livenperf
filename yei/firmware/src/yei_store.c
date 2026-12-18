@@ -190,15 +190,60 @@ static void ys_order_check(void)               /* the stored order's bitmap; a b
 }
 
 static int ys_fits(uint32_t p, uint32_t engine);
+/* the order in use after a scan: the NEWEST WHOLE generation in the log (2nd audit, Y-M2). A generation whose upload was
+ * cut (a refused chunk, the transport started, USB unplugged, a power cut mid-transfer, the last chunk never sent) is
+ * left in flash incomplete and newer than the one in use; any number of them, and copies of the in-use chunks moved
+ * by a compaction to a newer sector, must not hide it. So no table of candidates that could evict it: one pass over
+ * the log per generation tried, newest first (the newest below the last one tried, and its chunks); the first whole
+ * one is the order. Usually the newest is whole: one pass (16-byte heads; an entry read whole only when it is a chunk
+ * of the generation followed). The flash format is unchanged */
+static void ys_scan_order(const uint32_t *order, uint32_t n)
+{
+    uint32_t bound = 0xFFFFFFFFu;
+    ys_ent_t e;
+    for (;;) {
+        uint32_t gen = 0, cn = 0, have = 0, j, k;
+        uint8_t slot[YS_NOC];
+        memset(slot, YS_NONE, sizeof slot);
+        for (j = 0; j < n; j++) {
+            uint32_t sec = order[j];
+            for (k = 0; k < ys.sfill[sec]; k++) {
+                uint32_t s = sec * YS_NSL + k, c;
+                if (st_read(ys_addr(s), &e, 16u) || e.key >> 12 != YK_ORD || !e.gen || e.gen >= bound ||
+                    e.gen < gen)
+                    continue;
+                if (st_read(ys_addr(s), &e, sizeof e) || !ys_ent_ok(&e))
+                    continue;                   /* (a cut or damaged entry) */
+                c = e.key & 0xFFFu;
+                if (e.gen > gen) {              /* a newer generation: followed from here on */
+                    gen = e.gen;
+                    cn = e.aux;
+                    have = 0;
+                    memset(slot, YS_NONE, sizeof slot);
+                } else if (e.aux != cn)
+                    continue;                   /* (the first chunk seen gives the generation's length) */
+                have |= 1u << c;
+                slot[c] = (uint8_t)s;           /* (a later copy: the one that lives) */
+            }
+        }
+        if (!gen)
+            return;                             /* none whole: the natural order */
+        if (have == (1u << ys_nch(cn)) - 1u) {
+            ys.ord_gen = gen;
+            ys.ord_n = (uint16_t)cn;
+            memcpy(ys.ord_slot, slot, sizeof ys.ord_slot);
+            ys_order_check();
+            return;
+        }
+        bound = gen;                            /* incomplete (an upload cut short): the next older one */
+    }
+}
 /* the whole area -> the index (boot; tests after a simulated power cut) */
-#define YS_NCAND 8u                             /* order generations followed while reading the log */
 static void ys_scan(void)
 {
-    uint32_t order[YS_NSEC], n = 0, i, j, best = YS_NCAND;
-    struct { uint32_t gen; uint16_t n; uint8_t have, slot[YS_NOC]; } cand[YS_NCAND];
+    uint32_t order[YS_NSEC], n = 0, i, j;
     ys_ent_t e;
     memset(&ys, 0, sizeof ys);
-    memset(cand, 0, sizeof cand);
     memset(ys_idx, YS_NONE, sizeof ys_idx);
     memset(ys_obm, 0, sizeof ys_obm);
     for (i = 0; i < YS_NSEC; i++) {
@@ -216,7 +261,7 @@ static void ys_scan(void)
         uint32_t sec = order[j], k;
         ys.sfill[sec] = 0;
         for (k = 0; k < YS_NSL; k++) {
-            uint32_t s = sec * YS_NSL + k, kind, p, c, lo;
+            uint32_t s = sec * YS_NSL + k, kind, p;
             if (st_read(ys_addr(s), &e, sizeof e)) {
                 ys.sfill[sec] = (uint8_t)(k + 1u);
                 continue;
@@ -244,38 +289,14 @@ static void ys_scan(void)
                 ys_idx[p] = YS_NONE;
             } else if (kind == YK_CLR) {
                 memset(ys_idx, YS_NONE, sizeof ys_idx);
-            } else {                            /* YK_ORD: its generation's chunks, in any order (copies too) */
-                if (e.gen > ys.gen_max)
-                    ys.gen_max = e.gen;
-                for (c = 0, lo = 0; c < YS_NCAND && cand[c].gen != e.gen; c++)
-                    if (cand[c].gen < cand[lo].gen)
-                        lo = c;
-                if (c == YS_NCAND) {            /* a new one in the place of the oldest (an unused place first) */
-                    if (cand[lo].gen > e.gen)
-                        continue;
-                    c = lo;
-                    cand[c].gen = e.gen;
-                    cand[c].n = e.aux;
-                    cand[c].have = 0;
-                }
-                if (cand[c].n != e.aux)
-                    continue;
-                cand[c].have |= (uint8_t)(1u << p);
-                cand[c].slot[p] = (uint8_t)s;
+            } else if (e.gen > ys.gen_max) {    /* YK_ORD: the order is found after (ys_scan_order) */
+                ys.gen_max = e.gen;
             }
         }
     }
     for (i = 0; i < YEI_PRESET_MAX; i++)
         ys.nrec += ys_idx[i] != YS_NONE;
-    for (i = 0; i < YS_NCAND; i++)              /* the newest whole generation */
-        if (cand[i].gen && cand[i].have == (1u << ys_nch(cand[i].n)) - 1u && (best == YS_NCAND || cand[i].gen > cand[best].gen))
-            best = i;
-    if (best < YS_NCAND) {
-        ys.ord_gen = cand[best].gen;
-        ys.ord_n = cand[best].n;
-        memcpy(ys.ord_slot, cand[best].slot, sizeof ys.ord_slot);
-        ys_order_check();
-    }
+    ys_scan_order(order, n);
     ys.ok = 1;
     ys.ready = 1;
     ys.idle_todo = 1;
