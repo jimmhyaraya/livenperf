@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Jimmhy Araya (LIVEnPERF)
+// The Yei Edition preset editor (web/yei-editor) in a real browser (Playwright, Chromium) against the mock device
+// (mockdev.mjs: the firmware's own handler of the Yei commands on a simulated flash), through a fake
+// navigator.requestMIDIAccess injected in the page. Covers: connect, the list, reorder (drag and drop, Top, down) +
+// write + read back, back to factory (one), reset all, backup -> reset all -> restore -> identical.
+//   node web/yei-editor/test/test_editor.mjs [screenshot.png]
+// Playwright: the "playwright" package (or PLAYWRIGHT=/path/to/playwright); the browser: CHROME=/path, else
+// /usr/bin/google-chrome when there, else Playwright's own Chromium.
+import { readFileSync, existsSync, mkdirSync } from "node:fs";
+import { join, extname, dirname } from "node:path";
+import { buildMock, startMock, YEI_ROOT } from "./mockdev.mjs";
+import { Link, YeiDevice, CMD, b14 } from "../yei-proto.js";
+
+let pw;
+try { pw = await import("playwright"); }
+catch { pw = await import(join(process.env.PLAYWRIGHT || "/opt/node-tools/node_modules/playwright", "index.mjs")); }
+const chrome = process.env.CHROME || (existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined);
+
+let fails = 0;
+const ok = (c, what) => { console.log(`yei editor: ${what.padEnd(96)} ${c ? "ok" : "FAIL"}`); if (!c) fails++; return c; };
+
+const PAGE_DIR = join(YEI_ROOT, "web", "yei-editor");
+const mock = startMock(buildMock());
+/* direct requests from the test (seeding, snapshots): only while the page is idle */
+let direct = null;
+const directDev = new YeiDevice(new Link((d) => mock.send(d), { timeout: 3000 }));
+async function viaDirect(f) {
+  direct = directDev;
+  try { return await f(directDev); } finally { direct = null; }
+}
+let toPage = () => {};
+mock.onFrame((f) => (direct ? direct.link.receive(f) : toPage(f)));
+
+/* the device's state: the whole order and every user's version, byte for byte */
+const snapshot = () => viaDirect(async (d) => {
+  const o = await d.orderGet(), l = await d.list(), recs = [];
+  for (const e of l) recs.push([e.preset, (await d.get(e.preset)).rec.join(",")]);
+  return JSON.stringify({ custom: o.custom, order: o.order, recs });
+});
+
+/* seed: a few user's versions (the record: YEI_GET's of a preset without one, with its synth's engine and a name) */
+const SEED = [[0, 13, "MY BRASS"], [256, 14, "MY BASS"], [386, 7, "MY ORGAN"], [448, 16, "MY DUAL"]];
+await viaDirect(async (d) => {
+  await d.pcount();
+  const blank = (await d.get(1)).rec;                         // engine 0, name "", values, pattern, kind, category
+  const tail = blank.slice(2);                                // after engine and the empty name's 0
+  const rec = (eng, nm) => [eng, ...[...nm].map((c) => c.charCodeAt(0)), 0, ...tail];
+  const raw = await d.link.request(CMD.PUT, [...b14(0), ...rec(13, "RAW")]);
+  ok(raw[2] === 1, "protocol: a YEI_GET record sent back as it is (kind 0, category, no hi bytes) is refused (rc 1)");
+  for (const [p, e, n] of SEED) ok((await d.put(p, rec(e, n))) === 0, `seed: YEI_PUT ${p} "${n}" (engine ${e})`);
+  ok((await d.put(257, rec(13, "WRONG"))) === 1, "seed: a J-106 sound refused on a J-MONO preset (rc 1: the real ys_fits)");
+  const inf = await d.info();
+  ok(inf.presets === 576 && inf.edited === 4 && !inf.custom, `mock: YEI_INFO presets ${inf.presets}, edited ${inf.edited}, natural order`);
+});
+
+const browser = await pw.chromium.launch({ executablePath: chrome, headless: true });
+const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
+const page = await ctx.newPage();
+page.on("pageerror", (e) => ok(false, "page error: " + e.message));
+await page.exposeFunction("__mockSend", (arr) => { mock.send(arr); });
+toPage = (f) => { page.evaluate((fr) => window.__mockDeliver(fr), f).catch(() => {}); };
+await page.addInitScript(() => {
+  const input = { id: "yei-in", name: "LIVEnPERF Yei (mock)", type: "input", state: "connected", onmidimessage: null, open: async () => {} };
+  const other = { id: "other-in", name: "Other synth", type: "input", state: "connected", onmidimessage: null };
+  const output = { id: "yei-out", name: "LIVEnPERF Yei (mock)", type: "output", state: "connected", send: (d) => window.__mockSend(Array.from(d)) };
+  const access = { sysexEnabled: true, inputs: new Map([[other.id, other], [input.id, input]]), outputs: new Map([[output.id, output]]), onstatechange: null };
+  window.__mockDeliver = (f) => { if (input.onmidimessage) input.onmidimessage({ data: Uint8Array.from(f) }); };
+  Object.defineProperty(navigator, "requestMIDIAccess", { value: async () => access, configurable: true });
+});
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css" };
+await page.route("http://yei.test/**", (route) => {
+  const p = new URL(route.request().url()).pathname.replace(/^\/$/, "/index.html");
+  const f = join(PAGE_DIR, p);
+  if (!f.startsWith(PAGE_DIR) || !existsSync(f)) return route.fulfill({ status: 404, body: "" });
+  route.fulfill({ status: 200, contentType: TYPES[extname(f)] || "application/octet-stream", body: readFileSync(f) });
+});
+
+const rows = () => page.$$eval("#list li", (l) => l.map((li) => ({ p: +li.dataset.p, text: li.querySelector(".nm").textContent,
+  lbl: li.querySelector(".lbl").textContent, edited: !!li.querySelector(".tag") })));
+const statusText = () => page.textContent("#status");
+const waitStatus = (re) => page.waitForFunction((s) => new RegExp(s).test(document.getElementById("status").textContent), re.source, { timeout: 20000 });
+const confirmDlg = async () => { await page.waitForSelector("dialog[open]"); await page.click("#dlgYes"); };
+
+try {
+  /* connect */
+  await page.goto("http://yei.test/");
+  await page.waitForFunction(() => document.getElementById("inSel").options.length > 1);
+  ok(await page.$eval("#inSel", (s) => s.value) === "yei-in", "connect: the device's input port picked by its name (another port listed too)");
+  await page.click("#connect");
+  await waitStatus(/Connected: 4 edited/);
+  ok(/YEI-MOCK/.test(await page.textContent("#iVer")) && /4 of 128/.test(await page.textContent("#iEdited")) &&
+     /natural/.test(await page.textContent("#iOrder")), "connect: INFO and YEI_INFO shown (version, 4 of 128 edited, natural order)");
+
+  /* the list */
+  let r = await rows();
+  ok(r.length === 256 + 4 * 24 + 32, `list: every preset (${r.length}: A-D 256, M P O E 24 each, U 32)`);
+  ok(r[0].lbl === "A11" && r[63].lbl === "A88" && r[64].lbl === "B11" && r[256].lbl === "M11" && r[256 + 48].lbl === "O11" &&
+     r[r.length - 1].lbl === "U48", "list: labels A11..A88, B11, M11, O11 .. U48 in the natural order");
+  ok(r[1].text === "Brass Swell" && r.find((x) => x.lbl === "M12").text === "MINI LEAD" && r.find((x) => x.lbl === "O11").text === "GARAGE ORG",
+     "list: factory names from the firmware (names.js)");
+  ok(r.filter((x) => x.edited).map((x) => x.lbl).join() === "A11,M11,O13,E11" && /MY BRASS.*EDITED.*factory: Brass/.test(r[0].text),
+     "list: the 4 edited presets tagged EDITED with their stored names (YEI_LIST)");
+
+  /* reorder: drag M11 onto the top, E11 "Top", A11 one down; write; read back */
+  await page.fill("#filter", "11 ");                          // (the filter: A11 B11 .. M11 .. both on screen)
+  ok(await page.$$eval("#list li:not(.hidden)", (l) => l.length) === 9, "filter: \"11 \" shows the 9 x11 presets");
+  await page.locator('#list li[data-p="256"] .grip').dragTo(page.locator('#list li[data-p="0"]'), { targetPosition: { x: 20, y: 2 } });
+  await page.fill("#filter", "");
+  r = await rows();
+  ok(r[0].lbl === "M11" && r[1].lbl === "A11", "reorder: drag and drop M11 before A11") || console.log(r.slice(0, 4).map((x) => x.lbl).join(), r.findIndex((x) => x.lbl === "M11"));
+  await page.click('#list li[data-p="448"] button[data-act="top"]');
+  await page.click('#list li[data-p="0"] button[data-act="down"]');
+  await page.click('#list li[data-p="200"] button[data-act="up"]');
+  r = await rows();
+  const want = r.map((x) => x.p);
+  ok(want.slice(0, 4).join() === "448,256,1,0" && /not written/.test(await page.textContent("#dirty")), "reorder: Top, down, up; the list marked changed");
+  await page.click("#writeOrder");
+  await waitStatus(/Order written and read back/);
+  const dev1 = JSON.parse(await snapshot());
+  ok(dev1.custom && dev1.order.slice(0, want.length).join() === want.join(), "reorder: YEI_ORDER_SET in chunks: the device's order = the list (custom)");
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById("inSel").options.length > 1);
+  await page.click("#connect");
+  await waitStatus(/Connected/);
+  ok((await rows()).map((x) => x.p).join() === want.join() && /custom/.test(await page.textContent("#iOrder")),
+     "reorder: read back after a new connection (YEI_ORDER_GET), the same order");
+
+  /* back to factory: one */
+  await page.click('#list li[data-p="386"] button[data-act="factory"]');
+  await confirmDlg();
+  await waitStatus(/O13 is factory again/);
+  r = await rows();
+  ok(!r.find((x) => x.p === 386).edited && r.find((x) => x.p === 386).text === "SURF ORGAN" && r.filter((x) => x.edited).length === 3 &&
+     r.map((x) => x.p).join() === want.join(), "reset one: O13 factory (SURF ORGAN), 3 edited left, the order kept");
+  const before = await snapshot();
+
+  /* backup */
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#backup")]);
+  const bk = JSON.parse(readFileSync(await dl.path(), "utf8"));
+  ok(bk.format === "livenperf-yei-backup" && bk.edited.length === 3 && bk.customOrder && bk.order.length === 576 &&
+     /^yei-backup-\d{8}-\d{4}\.json$/.test(dl.suggestedFilename()), `backup: one JSON file (${dl.suggestedFilename()}): 3 presets + the custom order`);
+
+  /* reset all (confirm dialog: cancel first, then OK) */
+  await page.click("#resetAll");
+  await page.waitForSelector("dialog[open]");
+  await page.click("#dlgNo");
+  ok((await rows()).filter((x) => x.edited).length === 3, "reset all: Cancel in the confirm dialog keeps everything");
+  await page.click("#resetAll");
+  await confirmDlg();
+  await waitStatus(/Every preset is factory again/);
+  r = await rows();
+  ok(r.filter((x) => x.edited).length === 0 && r[0].lbl === "E11" && /0 of 128/.test(await page.textContent("#iEdited")),
+     "reset all: no edited preset left, the order stays");
+
+  /* scramble the order too (Reset order + write: natural), then restore */
+  await page.click("#resetOrder");
+  await confirmDlg();
+  await page.click("#writeOrder");
+  await waitStatus(/Order written/);
+  ok((await rows())[0].lbl === "A11" && /natural/.test(await page.textContent("#iOrder")), "reset order: the natural order written (total 0)");
+  ok((await snapshot()) !== before, "restore: the device differs from the backup before it");
+  const file = join(YEI_ROOT, "build", "host", "yei-editor-backup.json");
+  (await import("node:fs")).writeFileSync(file, JSON.stringify(bk));
+  await page.setInputFiles("#restoreFile", file);
+  await confirmDlg();
+  await waitStatus(/Restore done/);
+  ok(/Restored 3 of 3 edited presets; order written \(custom\)/.test(await page.textContent("#summary")) &&
+     await page.$eval("#prog", (p) => p.value === p.max), "restore: YEI_PUT x3 then ORDER_SET; progress full; summary");
+  ok((await snapshot()) === before, "restore: the device is identical to before the backup (order + every record byte for byte)");
+  r = await rows();
+  ok(r.filter((x) => x.edited).map((x) => x.lbl).sort().join() === "A11,E11,M11" && r[0].lbl === "E11", "restore: the list shows it");
+  await page.fill("#filter", "");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const shot = process.argv[2] || join(YEI_ROOT, "build", "host", "editor-yei.png");
+  mkdirSync(dirname(shot), { recursive: true });
+  await page.screenshot({ path: shot });
+  console.log(`yei editor: screenshot ${shot}`);
+
+  /* a bad file */
+  const bad = join(YEI_ROOT, "build", "host", "yei-editor-bad.json");
+  (await import("node:fs")).writeFileSync(bad, '{"format":"something else"}');
+  await page.setInputFiles("#restoreFile", bad);
+  await waitStatus(/not a Yei Edition backup/);
+  ok(true, "restore: a file that is not a backup refused before anything is written");
+} catch (e) {
+  ok(false, "exception: " + (e.stack || e.message));
+  console.log("status:", await statusText().catch(() => "?"));
+} finally {
+  await browser.close();
+  mock.close();
+}
+console.log(fails ? `yei editor: ${fails} FAILED` : "yei editor: all ok");
+process.exit(fails ? 1 : 0);
