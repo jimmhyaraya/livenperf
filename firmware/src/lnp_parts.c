@@ -990,9 +990,13 @@ UI_SMALL static void lnp_smp_fb(void)
     char b[24];
     for (tr = 0; tr < NPART; tr++) {
         int ed;
-        if (!lnp_smp_subbed(tr))
+        if (!lnp_smp_subbed(tr) && ((lnp_smp_sub >> tr) & 1u)) {
+            uint32_t n = str_len(ui.msg);
             lnp_smp_sub &= (uint8_t)~(1u << tr);         /* (another sound picked since: a save keeps that one) */
         if (!lnp_smp_out(&trk[tr])) {
+            if (ui.msg_t && n >= 14u && str_eq(ui.msg + n - 14u, " NOT INSTALLED"))
+                ui.msg_t = 0, ui.force = 1;              /* (2.1, QA L21-01: its notice goes with it, PRESETS' next row) */
+        }
             lnp_smp_warned &= (uint8_t)~(1u << tr);
             continue;
         }
