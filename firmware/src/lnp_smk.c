@@ -224,7 +224,7 @@ UI_SMALL static void lnp_graph_at(void)
 {
     uint32_t v = (uint32_t)TSEL->p[P_AT], on = LNP_AT_SENS(v) && LNP_AT_DST(v) && LNP_AT_AMT(v);
     static const char *const W[LNP_AT_NDST] = {"", "THE PITCH BENDS", "THE FILTER MOVES", "THE TONE CHANGES", "IT VIBRATES"};
-    cv_text(14, 4, &FONT_S, "THIS SOUND, PRESSED HARDER:", C_HI);
+    cv_text(14, 4, &FONT_S, "PRESS THIS PRESET HARDER:", C_HI);
     cv_text(14, 22, &FONT_S, on ? W[LNP_AT_DST(v) % LNP_AT_NDST] : "IT STAYS AS IT IS", on ? C_HI : C_DIM);
     cv_text(14, 44, &FONT_S, "PADS IN PLAY: KNOB BANK + FADER BANK", C_GRAY);
     cv_text(14, 62, &FONT_S, "MIDI OUT: CHANNEL AFTERTOUCH", C_GRAY);
