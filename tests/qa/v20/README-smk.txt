@@ -47,6 +47,10 @@ QUÉ PRUEBA (IDs SMK20-<área>-<n>)
      más tenue y de vuelta; ST-7 nada más cambia; ST-8 SHOW; ST-9 SHOW: mute momentáneo (la canción siguiente trae el
      suyo, nada escrito, al salir de SHOW nada queda); ST-10 REH: el mute es de la canción (sin guardar); ST-11
      SONG+TRACKS: pad 13 LATCH, 14 apagado; ST-12 una nota soltada (solo su release) no cuenta como ">".
+ TAP (2.1, Jim 2026-12-18) en STAGE el slot 10 (pad 11) es TAP, donde estaba STOP > (ST-3 y ST-12 quedan en
+     SONG+TRACKS): SMK21-TAP-1 cinco toques a 480 ms = 125 BPM, nada más cambia, no queda "sin guardar" (REH y SHOW;
+     SHOW sin flash: ST-9); TAP-2 el toque cuenta en el ms del golpe (HAL smk_pick_ms), no en el del cuadro; TAP-3
+     mantenido: blanco; TAP-4 su luz es la de PLAY (lnp_pled): encendido en los tiempos, apagado entre ellos.
  SL  SL-1 K3 recorre la lista (con huecos) y se detiene en los extremos ("LAST SOUND"), las teclas tocan el elegido;
      SL-2 K4 = tempo +-1, nada más cambia; SL-3 / SL-4 lo mismo en SHOW.
  LA  LA-1..3 4 sonidos (el 1º con LATCH, 2º y 3º con tecla sostenida): máximo 3 sonando, el elegido hace más tiempo

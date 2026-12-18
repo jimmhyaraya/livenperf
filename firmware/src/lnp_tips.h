@@ -13,7 +13,7 @@ static const char *const LNP_TIPS[] = {
 #if BOARD_SMK37
     "KNOB BNK+FADR BNK: PADS MODE", "PADS: TAP THE BANK'S PRESETS", "PAD PRESSURE SHAPES THE SOUND",
     "GLO > FADERS: ASSIGN FADERS", "FADERS PICK UP, NO JUMPS", "PEDAL JACK: NEXT BANK OR PART", "K1 MASTER, K2 BANK",
-    "K5-K8 EDIT THE SCREEN", "PADS: PRESET -/+, STOP, DRUMS", "GLO > INFO: VERSION, CREDITS",
+    "K5-K8 EDIT THE SCREEN", "PADS: PRESET -/+, TAP, DRUMS", "GLO > INFO: VERSION, CREDITS",
 #endif
 };
 /* (1.0) the first-power-on GUIDE (lnp_stage.c lnp_gd_draw): big lines of 15 letters, small ones of 30. (1.2.3, Jim)

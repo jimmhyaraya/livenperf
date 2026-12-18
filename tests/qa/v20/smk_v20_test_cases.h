@@ -25,6 +25,9 @@
 #define QA_V20_SP_STOP 10u
 #define QA_V20_SP_DRUMS 11u
 #endif
+#ifndef QA_V20_SP_TAP
+#define QA_V20_SP_TAP 10u                                /* (2.1, Jim 2026-12-18: STAGE's TAP, where STOP > was) */
+#endif
 #ifndef QA_V20_SND_PAD
 #define QA_V20_SND_PAD(place) (place)
 #endif
@@ -691,6 +694,33 @@ static void st_four(int show, uint32_t mode)             /* mode 0 STAGE, 3 SONG
     pad_tap(QA_V20_SP_SNDM); frames(3);
     CHECK(i1, v20_chosen() == v20_pl(0), "SOUND- back: %u", v20_chosen());
     v20_others("SMK20-ST-7", "SOUND-", &a, "chosen");
+    if (!mode) {                                         /* (2.1) STAGE: TAP, as REC (STOP > on SONG+TRACKS' pads) */
+        uint32_t t0 = fm1_ms, seen0 = 0, seen1 = 0, k;
+        int16_t b0 = song.g[G_BPM];
+        v20_state(&a);
+        CHECK("SMK21-TAP-1", lnp_smk_stage == 1u, "STAGE: pads %u", lnp_smk_stage);
+        for (i = 0; i < 5u; i++) {                       /* 30 frames, 480 ms apart: 125 BPM */
+            if (!i) t0 = fm1_ms;
+            pad_on(QA_V20_SP_TAP, 100); frames(1);
+            if (!i) CHECK("SMK21-TAP-2", lnp_tp_t[lnp_tp_j & 15u] == t0, "TAP pad: the hit's ms (%u), not the frame's (%u)",
+                          lnp_tp_t[lnp_tp_j & 15u], t0);
+            if (!i) CHECK("SMK21-TAP-3", pad_lum(QA_V20_SP_TAP) == 600u, "TAP pad held: white (%u)", pad_lum(QA_V20_SP_TAP));
+            pad_off(QA_V20_SP_TAP); frames(29);
+        }
+        CHECK("SMK21-TAP-1", song.g[G_BPM] == 125 && b0 != 125, "TAP pad x5 at 480 ms: 125 BPM (%d, was %d)", song.g[G_BPM], b0);
+        v20_others("SMK21-TAP-1", "TAP", &a, "bpm");
+        CHECK("SMK21-TAP-1", !lnp_unsaved(), "TAP pad: the tempo momentary, not unsaved");
+        for (k = 0; k < 60u; k++) {                      /* (the light: PLAY's, lit on the beats, dark between) */
+            frames(1);
+            if (pad_lum(QA_V20_SP_TAP)) seen1++; else seen0++;
+            CHECK("SMK21-TAP-4", (pad_lum(QA_V20_SP_TAP) != 0u) == (lnp_pled != 1u), "TAP light %u, PLAY's clock state %u",
+                  pad_lum(QA_V20_SP_TAP), lnp_pled);
+        }
+        CHECK("SMK21-TAP-4", seen0 && seen1, "TAP: lit on the beats (%u), dark between (%u)", seen1, seen0);
+        if (lnp_bg && !song.playing) { transport_req = 2; frames(5); }   /* (the background clock off again) */
+        song.g[G_BPM] = b0, lnp_bpm_mom = b0;
+        frames(3);
+    } else {
     /* STOP >: lets go the sounds still ringing (LATCH), not the chosen one; not the transport */
     v20_state(&a);
     ui.msg[0] = 0;
@@ -733,6 +763,7 @@ static void st_four(int show, uint32_t mode)             /* mode 0 STAGE, 3 SONG
         CHECK("SMK20-ST-3", song.playing, "STOP > (the transport playing): it stopped the transport");
         press(SPLAY); frames(10);
     }
+    }                                                    /* (2.1: STOP >, SONG+TRACKS only) */
     if (song.playing) { transport_req = 2; frames(5); }
     /* DRUMS: the drums muted / back, said on the screen and by the pad */
     if (lnp_drums_muted()) lnp_drums_mute(0);
