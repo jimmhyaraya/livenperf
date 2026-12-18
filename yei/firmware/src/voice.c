@@ -353,6 +353,9 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
                 static uint32_t seed = 0x1234567u;          /* in phase they stack, evenly spread they cancel */
                 seed = seed * 1664525u + 1013904223u;
                 v->ph[0] += seed;
+#if FELUCCA_JUNO
+                yei_uni_spread(t, v, seed);                 /* Yei Edition: LADDER's / POLYMOD's other oscillators */
+#endif
             }
         } else {                                            /* legato: new pitch, same envelope */
             v->note = (uint8_t)note;

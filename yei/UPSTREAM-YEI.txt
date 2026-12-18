@@ -9,3 +9,14 @@ with the SMK-37 layer by M. Geisler (genkigenki). All their notices are kept unc
 
 Yei Edition changes (LIVEnPERF project, Jim Araya, 2026-12-18) are marked "Yei Edition" in the sources.
 Engines LADDER and POLYMOD come from LIVEnPERF (GPL-3.0-only, Copyright (C) 2026 Jimmhy Araya).
+
+Engines (Yei Edition, 2026-12-18), from LIVEnPERF branch v20-sounds (GPL-3.0-only, Copyright (C) 2026 Jimmhy Araya):
+  firmware/src/eng_ladder.c    LADDER (J-MONO, engine 14): LIVEnPERF firmware/src/eng_ladder.c, DSP unchanged,
+                               ported to Felucca's engine_t; presets 12..23 and LADDER_X added (Yei Edition).
+  firmware/src/eng_polymod.c   POLYMOD (J-FIVE, engine 15): LIVEnPERF firmware/src/eng_polymod.c, likewise.
+  firmware/engines/src/eng_wheel.c   WHEEL (J-COMBO, engine 7) stays Felucca-Engines' (MIT); its COMBO registrations
+                               (REG 16..23 and the WT_COMBO tone) were written in LIVEnPERF (eng_drawbar.c, which
+                               descends from this WHEEL) and are GPL-3.0-only; so are the COMBO presets and WHEEL_X.
+                               The file as a whole is therefore distributed here under GPL-3.0-only.
+  firmware/engines/src/wt_combo.h    WT_COMBO, copied from LIVEnPERF firmware/src/wave_tables.h (generated there by
+                               tools/gen_wavetables.py), GPL-3.0-only.

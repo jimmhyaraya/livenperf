@@ -1007,6 +1007,7 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, FELUCCA_FM4 ? 181 : 0, 162, 67
 #endif
 #if FELUCCA_JUNO
                                              550,   /* JUNO: an estimate (3.4x ANALOG on the host) */
+                                             300, 300,  /* Yei Edition: LADDER, POLYMOD (tests/yei_engines_test.c: x JUNO) */
 #endif
 };
 #endif

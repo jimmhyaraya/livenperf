@@ -1380,6 +1380,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
 #if FELUCCA_JUNO
     if (e == &ENG_JUNO)                               /* Jr-106: the rest of the patch (LFO, DCO LFO, VCA, RANGE ..) */
         juno_patch_x(t, pi);
+    yei_preset_x(t->p, t->eng_req % NENGINES, pi);    /* Yei Edition: LADDER, POLYMOD, COMBO: glide, LFO, level .. */
 #endif
     load_end(t);
 }
