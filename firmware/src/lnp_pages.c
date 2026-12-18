@@ -2756,9 +2756,22 @@ UI_SMALL static void lnp_knob_set(uint32_t slot, int32_t steps)
         lnp_pos = (uint8_t)to;
         lnp_set_touch();
     } else if (slot == 3u && steps > 0 && lnp_pos < lnp_set.n) {
+        static uint32_t t4;                              /* (2.2, Auditor L4 of 2.1: KNOB 4's last detent; asked by */
+        static uint8_t ask4;                             /* it: the answer a detent after a rest, as the bank wheel's
+                                                          * LNP_BW_REST, so a fast turn never answers its own question) */
+        uint32_t now = fm1_ms;
+        int rest = now - t4 >= 400u;
+        t4 = now;
+        if (ask4 && !rest && lnp_nsv) {
+            lnp_gen++;
+            return;
+        }
+        ask4 = 0;
         lnp_nsv_src = LNP_NS_KNOB(EN_K1 + 3u);          /* (2.1, S21-10: KNOB 4 again, on the same row) */
         if (!lnp_nsv_hold(lnp_pos))                      /* (1.4.4, QF-04: rehearsal, NOT SAVED: again goes) */
             lnp_go(lnp_set.slot[lnp_pos]);
+        else
+            ask4 = 1;                                    /* (asked now) */
     } else if (slot == 4u && lnp_pos < lnp_set.n && lnp_armed(0xDCu, "REMOVE")) {   /* (the song stays in SONGS) */
         uint32_t i;
         for (i = lnp_pos; i + 1u < lnp_set.n; i++)

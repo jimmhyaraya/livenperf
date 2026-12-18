@@ -1427,6 +1427,26 @@ int main(int argc, char **argv)
          CHECK(lnp_cur == w && WR() == wr && lnp_scn_pk == LNP_NONE && lnp_set_dirty, "27 same: nothing waits, nothing "
                "written, the set still to save (%u, %u)", lnp_scn_pk, WR() - wr));
 
+    /* 29. (2.2, Auditor L4 of 2.1) KNOB 4 GO on BANK LIST (lnp_knob_set's slot 3: KNOB 4 itself where there is no
+     *     ACTION knob, LNP_SEQ_UI; here called as a frame's steps), edits not saved: one fast turn of detents over
+     *     frames asks, it does not answer its own question; a detent after a rest goes */
+    FORK(uint32_t c = lnp_cur, w;
+         press(B_SAVE); knob(EN_PRESET, 2);
+         CHECK(g_now() == GR_LSET, "29: BANK LIST (%x)", g_now());
+         lnp_pos = (uint8_t)(lnp_at(lnp_cur, lnp_spos) == 1 ? 2 : 1); frames(2);
+         w = lnp_set.slot[lnp_pos];
+         edit_preset();
+         ui.msg_t = 0;
+         fm1_ms += 600;
+         lnp_knob_set(3, 1); frames(1); fm1_ms += 20; lnp_knob_set(3, 1); frames(1); fm1_ms += 20; lnp_knob_set(3, 1);
+         frames(3);
+         CHECK(lnp_cur == c && lnp_cue == LNP_NONE && NSV_ASKED(), "29: a fast turn: asked, not answered (%u, %s)",
+               lnp_cur, MSG_NOW());
+         fm1_ms += 500;
+         lnp_knob_set(3, 1); frames(3);
+         CHECK(lnp_cur == w && !NSV_ASKED(), "29: a detent after a rest: it goes (%u, want %u, %s)", lnp_cur, w,
+               MSG_NOW()));
+
 #if BOARD_SMK37
     /* 28. (2.2, Auditor L3 of 2.1) a MIDI pedal's TAP leaves no id for the next frame: the SMK's own pedal jack asking
      *     NOT SAVED just after it is answered by its own second press (was: keyed to the MIDI pedal, a third press) */
