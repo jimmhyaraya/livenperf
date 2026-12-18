@@ -4091,6 +4091,15 @@ int main(void)
         frames(2);
         CHECK(t->eng_req == ENGI_FM6 && !strncmp(ui.msg, "PIANO NOT INSTALLED", 19),
               "1.1: without PIANO in a slot it plays FM6 TINE EP and says so (%u, %s)", t->eng_req, ui.msg);
+        {   /* 2.0.1 (QA VIBE VBF-SCR-17): BROWSE's USE on it: the warning, not TINE EP put on (or sent to) the song */
+            uint8_t s0 = song.sel;
+            song.sel = (uint8_t)(t - trk);
+            ui.msg[0] = 0;
+            lnp_brw_act(LA_USE);
+            CHECK(!lnp_pon_on() && !lnp_usub_on() && !strcmp(ui.msg, "SAMPLES NOT INSTALLED"),
+                  "2.0.1: USE on a sound without its samples: the warning only (%s)", ui.msg);
+            song.sel = s0;
+        }
         {   /* 1.2 (Jim, Elite): SOUND + onto that sound says the warning at once, never its name first */
             static lnp_csong_t sb[LNP_PER_BANK];
             static lnp_song_t w;
