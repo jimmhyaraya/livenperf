@@ -1180,11 +1180,10 @@ UI_SMALL static void lnp_pick_open(uint32_t k)
  * the keys play, every type and engine (as EDIT held did, 1.0) */
 UI_SMALL static void lnp_open_lists(void)
 {
-    uint32_t i, g = lnp_lists_pg < NPAGES && lnp_level(&PAGES[lnp_lists_pg]) == 1u ? PAGES[lnp_lists_pg].graph : GR_BROWSE;
-    for (i = 0; i < lnp_set.n && lnp_set.slot[i] != lnp_cur; i++)
-        ;
-    if (i < lnp_set.n)
-        lnp_pos = (uint8_t)i;                            /* (the cursor on the bank loaded) */
+    uint32_t g = lnp_lists_pg < NPAGES && lnp_level(&PAGES[lnp_lists_pg]) == 1u ? PAGES[lnp_lists_pg].graph : GR_BROWSE;
+    int32_t i = lnp_at(lnp_cur, lnp_spos);
+    if (i >= 0)
+        lnp_pos = (uint8_t)i;                            /* (the cursor on the bank loaded, its place if twice) */
     if (lnp_cur != LNP_NONE)
         lnp_slot = lnp_cur;
     if (g == GR_BROWSE && lnp_stage) {
