@@ -86,11 +86,12 @@ def crc32(b):
 def parse_info(f):
     """INFO's reply: the version string (ASCII up to the first byte < 32) and the LIVEnPERF tail: lnp_proto, LNP_VER,
     set_ver, and from 0.6 the board (0 FM-1, 1 SMK-37 Pro, 2 VIBE; set_ver is 3 or more, so a byte of 0-2 is it), from
-    2.1 the version (21: major * 10 + minor) after it."""
+    2.1 the version (21: major * 10 + minor) after it; 2.2: 100 + it from a development build (no --release)."""
     body = f[5:-1]
     z = body.index(0) if 0 in body else len(body)
     txt = bytes(b for b in body[:z] if 32 <= b < 127).decode("ascii", "replace")
-    rel = body[-1] if len(body) >= 5 and body[-1] >= 21 and body[-2] <= 2 else None   # (2.1: then the version, 21)
+    rel = body[-1] if len(body) >= 5 and body[-1] >= 21 and body[-2] <= 2 else None   # (2.1: then the version, 21;
+    #                                                                     2.2: a development build's 122, lnp_ver.h)
     if rel is not None:
         body = body[:-1]
     nb = len(body) >= 4 and body[-1] <= 2

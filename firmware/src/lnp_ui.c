@@ -848,7 +848,8 @@ UI_SMALL static void lnp_on_touch(uint32_t pressed, uint32_t notes)
             lnp_nsv_touch(LNP_NS_BTN(b));
     for (b = 0; lnp_tch_pad && notes >> b; b++)
         if ((notes >> b) & 1u)
-            lnp_nsv_touch(LNP_NS_PAD(b));
+            lnp_nsv_touch((lnp_tch_bnk >> b) & 1u ? LNP_NS_PAD(b) : LNP_NS_PADX(b));   /* (2.2, S21-15: a pad that asks
+                                                         * for no bank is a no to the cue's question too) */
     if (notes && !lnp_tch_pad)
         lnp_nsv_touch(LNP_NS_KEYS);
     if (!(pressed & ~(1u << panel.btn[B_SAVE])) && !notes)
@@ -959,7 +960,7 @@ UI_SMALL static int lnp_on_oct(uint32_t b)          /* recording PAT: OCT- a res
  * (2.0.1, Jim 2026-12-18: off STAGE it changed the song's sound under the page, turned by mistake while walking the
  * menus) elsewhere KNOB 1's, the blue knob (the SMK's K5): its steps handed to KNOB 1 (lnp_on_enc), the page's first
  * value, as KNOB 1 itself; the drums' pages and GROOVE too (was the tempo); not where KNOB 1 picks the song's sound or
- * kit, nor on 2.1's three lists (QA N21-11). Never SLOOP's track */
+ * kit, nor on 2.1's three lists (QA N21-11), nor on GLO's two maps (2.2, QA N21-13). Never SLOOP's track */
 UI_SMALL static int lnp_on_algo(int32_t s)
 {
     if (LNP_SEQ_UI)
@@ -975,6 +976,9 @@ UI_SMALL static int lnp_on_algo(int32_t s)
                            : ui.home || pg->scope == SC_TRK || pg->graph == GR_LSND || pg->graph == GR_LSCN ||
                                  pg->graph == GR_LSCNL)
             return 1;
+        if (pg->graph == GR_LPED || pg->graph == GR_LRMT)
+            return 1;                                    /* (2.2, QA N21-13: GLO's PEDAL MAP and REMOTE MAP, lists of
+                                                          * rows as the three below: nothing either) */
         if (!lnp_stage && !lnp_show && pg->fam == FAM_SAVE && lnp_level(pg) == 1u)
             return 1;                                    /* (2.1, QA N21-11: the three lists, PRESETS, BANKS, BANK LIST,
                                                           * PUT IN BANK's places and ADD's picker too: nothing. Their rows

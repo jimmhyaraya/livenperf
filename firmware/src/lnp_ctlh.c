@@ -124,6 +124,7 @@ UI_SMALL static void lnp_ctlh_input(void)
             lnp_nsv_touch(LNP_NS_CTLH(i));              /* (2.1, S21-10 / S21-11: NOT SAVED, the same one answers) */
             lnp_nsv_src = LNP_NS_CTLH(i);
             lnp_song_dir(i ? 1 : -1);
+            lnp_nsv_src = 0;                             /* (2.2, Auditor L3 of 2.1) */
             lnp_show_list = 0;
         } else {
             uint32_t r = lnp_lists_pages_role();
@@ -143,6 +144,7 @@ UI_SMALL static void lnp_ctlh_input(void)
         lnp_nsv_src = LNP_NS_CTLH(8u);
         if (!lnp_show)
             lnp_scene_step(1);
+        lnp_nsv_src = 0;                                 /* (2.2, Auditor L3 of 2.1: not left for another control) */
     }
     if (ev & 16u) {
         if (lnp_ctlh_pdn && lnp_show && !lnp_ctlh_plong)

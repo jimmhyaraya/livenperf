@@ -310,9 +310,10 @@ UI_SMALL static void lnp_scn_default(lnp_scn_t *sc)     /* scene 1: sounds 1, 2,
 }
 UI_SMALL static void lnp_scn_read(uint32_t k, lnp_scn_t *sc)    /* song k's scenes (none stored: the default) */
 {
+    const lnp_scn_t *o = lnp_scn_of(k);                  /* (2.2, M1: a bank left while playing: its scenes waiting) */
     uint32_t i, t;
-    if (lnp_setobj_xip && k < LNP_SONGS && lnp_setobj_xip->scn[k][0].used == LNP_SCN_USED)
-        memcpy(sc, lnp_setobj_xip->scn[k], sizeof(lnp_scn_t) * LNP_SCN);
+    if (o)
+        memcpy(sc, o, sizeof(lnp_scn_t) * LNP_SCN);
     else
         lnp_scn_default(sc);
     for (i = 0; i < LNP_SCN; i++) {                      /* (damaged values: silent) */
@@ -457,12 +458,13 @@ UI_SMALL static void lnp_snd_forget(uint32_t t)          /* (2.1, V21-05) track 
 }
 UI_SMALL static const char *lnp_saved_msg(void)          /* "BANK SAVED", or that a sound's edit is not with it (2.1:
                                                           * ui.msg holds 23; QA M21-18: the colon's space, "SAVED: PRESET
-                                                          * NOT STORED" is 24, so the edit's, 22) */
+                                                          * NOT STORED" is 24, so the edit's, 22; 2.2, QA NF-03: one form
+                                                          * for SAVE, Show and a player taken, PRESET UNSTORED, 22 at most) */
 {
     uint32_t t;
     for (t = 0; t < NPART; t++)
         if (lnp_snd_edited(t))
-            return "SAVED: EDIT NOT STORED";
+            return "SAVED: PRESET UNSTORED";
     return "BANK SAVED";
 }
 /* track t's sound -> d (the mute is the scene's: d keeps its own, 0 when d was empty) */
@@ -1009,18 +1011,21 @@ static int lnp_smp_out(const track_t *t)
     uint32_t si = (uint32_t)t->p[P_E0] % SMP_NALL;
     return lnp_smp_fb_on && !is_drum(t) && ENGINES[t->eng_req % NENGINES] == &ENG_SAMPLE && si < SMP_NSETS && smp_res(si) >= SMP_NALL;
 }
+UI_SMALL static void lnp_smp_unsub(uint32_t tr)         /* track tr's own sound again, not TINE EP for a SAMPLE one */
+{
+    uint32_t n = str_len(ui.msg);
+    lnp_smp_sub &= (uint8_t)~(1u << tr);
+    if (ui.msg_t && n >= 14u && str_eq(ui.msg + n - 14u, " NOT INSTALLED"))
+        ui.msg_t = 0, ui.force = 1;                      /* (2.1, QA L21-01: its notice goes with it, PRESETS' next row) */
+}
 UI_SMALL static void lnp_smp_fb(void)
 {
     uint32_t tr;
     char b[24];
     for (tr = 0; tr < NPART; tr++) {
         int ed;
-        if (!lnp_smp_subbed(tr) && ((lnp_smp_sub >> tr) & 1u)) {
-            uint32_t n = str_len(ui.msg);
-            lnp_smp_sub &= (uint8_t)~(1u << tr);         /* (another sound picked since: a save keeps that one) */
-            if (ui.msg_t && n >= 14u && str_eq(ui.msg + n - 14u, " NOT INSTALLED"))
-                ui.msg_t = 0, ui.force = 1;              /* (2.1, QA L21-01: its notice goes with it, PRESETS' next row) */
-        }
+        if (!lnp_smp_subbed(tr) && ((lnp_smp_sub >> tr) & 1u))
+            lnp_smp_unsub(tr);                           /* (another sound picked since: a save keeps that one) */
         if (!lnp_smp_out(&trk[tr])) {
             lnp_smp_warned &= (uint8_t)~(1u << tr);
             continue;
@@ -1081,6 +1086,25 @@ UI_SMALL static int32_t lnp_at(uint32_t k, uint32_t at)
             return (int32_t)i;
     return -1;
 }
+/* (2.2, Auditor M1 of 2.1) a bank left while playing, the set not saved: the scenes it leaves wait in RAM (lnp_scn_pd)
+ * for the set's save once stopped (lnp_midi.c: stopped, 1.5 s, quiet), read meanwhile as stored (lnp_scn_of). The same as
+ * kept: nothing to hold. A second bank's own edits while another's wait (one take, two banks' scenes changed): the set
+ * written now, as 2.1 did (nothing lost; one bank's waiting only) */
+UI_SMALL static void lnp_scn_keep(void)
+{
+    lnp_scn_t sc[LNP_SCN];
+    if (lnp_cur >= LNP_SONGS)
+        return;
+    lnp_scn_read(lnp_cur, sc);
+    if (!memcmp(sc, lnp_scn, sizeof sc))
+        return;
+    if (lnp_scn_pk != LNP_NONE && lnp_scn_pk != lnp_cur) {
+        lnp_set_save();
+        return;
+    }
+    memcpy(lnp_scn_pd, lnp_scn, sizeof lnp_scn_pd);
+    lnp_scn_pk = lnp_cur;
+}
 UI_SMALL static void lnp_load_now(uint32_t k)
 {
     const lnp_song_t *s = lnp_song(k);
@@ -1099,8 +1123,12 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     lnp_lay_k = 0, lnp_lay_cp = LNP_NONE;               /* (2.0, E7: a LAYER not saved: gone, as the levels) */
     lnp_mix_k = 0;                                       /* (2.0, E30: the levels kept, gone with the song) */
     lnp_ccm_off(0), lnp_ccm_off(1), lnp_ccm_off(2), lnp_ccm_off(TRK_DRUM);   /* (2.0, QA Web M2: MIDI's, with it) */
-    if (lnp_set_dirty && !lnp_show)
-        lnp_set_save();                                  /* (the scenes edited of the song before: kept) */
+    if (lnp_set_dirty && !lnp_show) {                    /* (the scenes edited of the song before: kept) */
+        if (!song.playing)
+            lnp_set_save();
+        else
+            lnp_scn_keep();                              /* (2.2, Auditor M1 of 2.1: no flash write at the bar) */
+    }
     song.g[G_BPM] = (int16_t)clamp(s->bpm, GP[G_BPM].min, GP[G_BPM].max);
     lnp_bpm_mom = -1;                                    /* (E28: the song's own tempo) */
     song.g[G_SWING] = (int16_t)clamp(s->swing, GP[G_SWING].min, GP[G_SWING].max);
@@ -1324,10 +1352,11 @@ UI_SMALL static uint32_t lnp_scn_col(uint32_t n)           /* scene n's colour, 
 /* (1.1) song k's colour (its PART 1's, as kept with the set), 0..7, without loading it */
 UI_SMALL static uint32_t lnp_song_col(uint32_t k)
 {
+    const lnp_scn_t *o = lnp_scn_of(k);                  /* (2.2, M1: waiting, else stored) */
     uint32_t c;
     if (k == lnp_cur)
         return lnp_scn_col(0);
-    c = lnp_setobj_xip && k < LNP_SONGS && lnp_setobj_xip->scn[k][0].used == LNP_SCN_USED ? lnp_setobj_xip->scn[k][0].col & 15u : 0u;
+    c = o ? o[0].col & 15u : 0u;
     return c >= 1u && c <= 8u ? c - 1u : k % 8u;
 }
 /* scene n's name (b holds 7; spaces at the end dropped), 0 when it has none */
@@ -1413,12 +1442,17 @@ UI_SMALL static void lnp_nsv_ask(uint32_t key)          /* the question, asked b
 }
 UI_SMALL static int lnp_ns_bank(uint32_t id)            /* a control that can ask for a bank (the cue held's answer) */
 {
-    uint32_t k = id >> 8;
+    uint32_t k = id >> 8, c = id & 0xFFu;
 #if BOARD_SMK37
     if (id == LNP_NS_BTN(SMK_BTN_LEFT) || id == LNP_NS_BTN(SMK_BTN_RIGHT))
         return 1;
 #endif
-    return id == LNP_NS_KNOB(EN_PRESET) || id == LNP_NS_PC || k == 3u || k == 5u || k == 6u;   /* (a pedal, a pad) */
+    if (k == 3u)                                         /* (2.2, QA S21-15: a pedal mapped to BANK- / BANK+, or PART- / */
+        return c != LNP_PED_OFF && (c == lnp_ped[LNP_PA_SONGD] || c == lnp_ped[LNP_PA_SONGU] ||   /* PART+ (the parts */
+               (!lnp_parts_on && (c == lnp_ped[LNP_PA_SCND] || c == lnp_ped[LNP_PA_SCNU])));   /* hidden: a bank); TAP,
+                                                         * LATCH, PUNCH, a MUTE are a no) */
+    return id == LNP_NS_KNOB(EN_PRESET) || id == LNP_NS_PC || k == 5u || k == 6u;   /* (a bank's pad: LNP_NS_PAD, the
+                                                         * others LNP_NS_PADX, lnp_tch_bnk; the controller's < >, pedals) */
 }
 /* a control touched (lnp_on_touch, lnp_bw_poll, the pedals' and a PC's): not the one that asked: no, the question
  * gone, its text with it. The cue held's question: any control that asks for a bank may answer it, for its bank */
@@ -1470,22 +1504,26 @@ UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next 
                                                          * the parts hidden: the previous / next song of the set */
 {
     int32_t n = (int32_t)(lnp_qscn != LNP_NONE ? lnp_qscn : lnp_scene) + d;
+    uint32_t key;
     if (!lnp_parts_on) {
         lnp_step(d);
         return;
     }
+    key = lnp_nsv_src << 16 | 0x4000u | ((uint32_t)n & 0xFFFu);   /* (2.2, Auditor L2 of 2.1: keyed as a bank's, the */
+    lnp_nsv_src = 0;                                     /* control that asked and the part: 0x4000 | n) */
     if (lnp_cur == LNP_NONE)
         return;
     if (n < 0 || n >= (int32_t)lnp_scn_count()) {
         ui_message(n < 0 ? "FIRST PART" : "LAST PART");
         return;
     }
-    if (!lnp_show && n != (int32_t)lnp_scene && (!lnp_nsv || (int32_t)(fm1_ms - lnp_nsv) > 2000) && lnp_unsaved()) {   /* rehearsal, edits not saved: */
-        lnp_nsv = fm1_ms | 1u, lnp_nsv_key = 0;          /* a new scene may load over them, so a second press goes */
-        ui_message("NOT SAVED: AGAIN TO GO");
+    if (!lnp_show && n != (int32_t)lnp_scene && lnp_unsaved() &&   /* rehearsal, edits not saved: a new scene may */
+        !(lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= 2000 && lnp_nsv_key == key)) {   /* load over them: asked; the same
+                                                         * control for the same part again within 2 s goes */
+        lnp_nsv_ask(key);
         return;
     }
-    lnp_nsv = 0;
+    lnp_nsv = 0, lnp_nsv_key = 0;
     lnp_scene_go((uint32_t)n);
 }
 
