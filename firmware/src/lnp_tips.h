@@ -4,7 +4,7 @@
  * SMK-37 its printed ones by lnp_bw (lnp_smkw.c). One line of 30 letters at most, after that */
 /* (2.1, UX) STAGE's knobs, as printed: the presets' wheel the preset, the banks' wheel the bank (a tip, and the line
  * under the tips when that one is the tip: lnp_stage.c) */
-#define LNP_TIP_KNOBS (BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS: PRESET  SELECT: BANK")
+#define LNP_TIP_KNOBS (BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS=PRESET SELECT=BANK")   /* (QA OBS-21-1: 26 letters, still) */
 static const char *const LNP_TIPS[] = {
     LNP_TIP_KNOBS,                                       /* (E12: as printed; 2.0, UX: the new gesture first; 2.1, UX:
                                                          * the two wheels, the presets' and the banks') */
@@ -30,7 +30,7 @@ static const char *const LNP_GD_BIG[LNP_GD_N] = {"WELCOME TO\nLIVENPERF", "SAVE:
                                                  "HOME = BACK\nSAVE = ENTER", "K1 VOLUME\nK2 BANK", "FADERS",
                                                  "HOLD HOME 3S:\nSHOW MODE", "PRESS SAVE\nTO PLAY"};
 static const char *const LNP_GD_SMALL[LNP_GD_N] = {"PLAY FIRST, LEARN LATER", "TAP A PAD: THE BANK'S PRESETS",
-                                                   "FILTER SPACE DUST PUNCH", "", "K3 PRESET OR PAGE, K4 TEMPO",
+                                                   "FILTER SPACE DUST PUNCH", "", "K3 PRESET, K4 TEMPO",
                                                    "MIX AND EFFECTS\nGLO > FADERS", "SAFE ON STAGE", ""};
 /* what each screen lights: 0 the screen, 1 HOME + SAVE, 2 K1-K3, 3 K5-K8, 5 the faders, 6 HOME, 7 SAVE, 8 SAVE + the
  * pads (2.1; EDIT + the pads before) */

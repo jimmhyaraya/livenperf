@@ -387,7 +387,7 @@ int main(int argc, char **argv)
     {
         int knobs = 0, algo = 0, seq = 0, song = 0, old = 0;
         for (i = 0; i < LNP_NTIP; i++) {
-            knobs += !strcmp(LNP_TIPS[i], BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS: PRESET  SELECT: BANK");
+            knobs += !strcmp(LNP_TIPS[i], BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS=PRESET SELECT=BANK");
             algo += !strcmp(LNP_TIPS[i], BOARD_SMK37 ? "K4: BPM" : "ALGO: BPM");
             seq += !strcmp(LNP_TIPS[i], "SEQ: THE DRUMS");
             song += !strcmp(LNP_TIPS[i], "A BANK CAN BE A SONG");
@@ -401,7 +401,7 @@ int main(int argc, char **argv)
               "the welcome: %s", LNP_GD_SMALL[0]);
     }
     FORK(stage(); lnp_tips = 1; lnp_set.rsv[2] |= LNP_R2_ALLS; frames(3);   /* (the tip is SAVE: ALL PRESETS: the knobs */
-         CHECK(hint_is(BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS: PRESET  SELECT: BANK", 4),   /* under it) */
+         CHECK(hint_is(BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS=PRESET SELECT=BANK", 4),   /* under it) */
                "STAGE: the line under SAVE: ALL PRESETS names the wheels"));
 
     /* 13. a notice belongs to its page */
