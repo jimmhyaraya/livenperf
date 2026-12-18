@@ -1,47 +1,47 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=0d2b63b9";
-import { Store } from "./store.js?v=0d2b63b9";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=0d2b63b9";
+import { STR } from "./i18n.js?v=acb29e6f";
+import { Store } from "./store.js?v=acb29e6f";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=acb29e6f";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=0d2b63b9";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=0d2b63b9";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=0d2b63b9";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=0d2b63b9";
-import * as PT from "./transport.js?v=0d2b63b9";
-import { playPanel } from "./play.js?v=0d2b63b9";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=acb29e6f";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=acb29e6f";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=acb29e6f";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=acb29e6f";
+import * as PT from "./transport.js?v=acb29e6f";
+import { playPanel } from "./play.js?v=acb29e6f";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=0d2b63b9";
-import * as BK from "./backup.js?v=0d2b63b9";
-import { USER_KINDS } from "./soundfile.js?v=0d2b63b9";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=0d2b63b9";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=0d2b63b9";
-import * as EX from "./examples.js?v=0d2b63b9";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=0d2b63b9";
-import { FM6 } from "./fm6.js?v=0d2b63b9";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=0d2b63b9";
+import * as PG from "./patgrid.js?v=acb29e6f";
+import * as BK from "./backup.js?v=acb29e6f";
+import { USER_KINDS } from "./soundfile.js?v=acb29e6f";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=acb29e6f";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=acb29e6f";
+import * as EX from "./examples.js?v=acb29e6f";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=acb29e6f";
+import { FM6 } from "./fm6.js?v=acb29e6f";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=acb29e6f";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=0d2b63b9";
-import * as VZ from "./viz.js?v=0d2b63b9";
-import { libWrap } from "./libpanel.js?v=0d2b63b9";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=0d2b63b9";
-import { KINDS, kindOfPreset } from "./kinds.js?v=0d2b63b9";
-import { Community, NOTES_MAX } from "./community.js?v=0d2b63b9";
-import { COMMUNITY } from "./community-config.js?v=0d2b63b9";
-import * as GL from "./glo.js?v=0d2b63b9";
-import { helpIcon, helpClose } from "./help.js?v=0d2b63b9";
-import { DEV_STR } from "./i18n-device.js?v=0d2b63b9";
+import { SoundEditor, groupsFor } from "./sound.js?v=acb29e6f";
+import * as VZ from "./viz.js?v=acb29e6f";
+import { libWrap } from "./libpanel.js?v=acb29e6f";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=acb29e6f";
+import { KINDS, kindOfPreset } from "./kinds.js?v=acb29e6f";
+import { Community, NOTES_MAX } from "./community.js?v=acb29e6f";
+import { COMMUNITY } from "./community-config.js?v=acb29e6f";
+import * as GL from "./glo.js?v=acb29e6f";
+import { helpIcon, helpClose } from "./help.js?v=acb29e6f";
+import { DEV_STR } from "./i18n-device.js?v=acb29e6f";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=0d2b63b9";
+import { PED_STR } from "./i18n-pedals.js?v=acb29e6f";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=0d2b63b9";
+import { SETLIB_STR } from "./i18n-setlib.js?v=acb29e6f";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=0d2b63b9";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=0d2b63b9";
+import { SND_STR } from "./i18n-sounds.js?v=acb29e6f";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=acb29e6f";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.31.4";
+export const EDITOR_VERSION = "0.32.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -76,7 +76,7 @@ const NAMES_ID = 96;
 let namesOnUnit = false;
 async function namesRead() {
   namesOnUnit = false;
-  if (!dev) return;
+  if (!dev || is21()) return;
   try {
     const it = (await bkList(dev.rq)).find((x) => x.id === NAMES_ID);
     if (!it || it.len !== 4) return;
@@ -86,14 +86,40 @@ async function namesRead() {
   } catch (e) { console.warn("NAMES", e); }
 }
 async function namesWrite() {
-  if (!dev || !namesOnUnit) return;
+  if (!dev || !namesOnUnit || is21()) return;
   try { await bkWrite(dev.rq, NAMES_ID, Uint8Array.from([0x4E, names === "banks" ? 1 : 0, 0, 0])); }
   catch (e) { sayErr(e); }
 }
+// (2.1, Jim 2026-12-18: "the presets first") the unit says PRESET (before: sound), BANK (song), BANK LIST (setlist): one word, no SETUP NAMES.
+// A unit of 2.1 or later (its identity, FM-1_5672nn with nn >= 10) is always in the bank words and in the preset words
+const is21 = () => {
+  if (typeof dev === "undefined" || !dev) return false;
+  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel >= 21;   // (INFO's last byte: the firmware's own word)
+  if (dev.id && dev.id.version) return dev.id.version >= 567210;
+  const m = /^(\d+)\.(\d+)/.exec((typeof st !== "undefined" && st && st.info && st.info.version) || "");   // (the emulator and a dev build: INFO's version)
+  return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 1));
+};
+const PED21 = { "SONG-": "BANK-", "SONG+": "BANK+", "SND-": "PRST-", "SND+": "PRST+" }, PADS21 = { SOUNDS: "PRESETS", "SONG+TRACKS": "BANKS" };
+const PW = {
+  en: [[/\bSounds\b/g, "Presets"], [/\bsounds\b/g, "presets"], [/\bSOUNDS\b/g, "PRESETS"], [/\bSound\b/g, "Preset"], [/\bsound\b/g, "preset"], [/\bSOUND\b/g, "PRESET"]],
+  es: [[/\bSonidos\b/g, "Presets"], [/\bsonidos\b/g, "presets"], [/\bSONIDOS\b/g, "PRESETS"], [/\bSonido\b/g, "Preset"], [/\bsonido\b/g, "preset"], [/\bSONIDO\b/g, "PRESET"]],
+};
+for (const l of ["en", "es"]) PW[l].push([/\bSND-/g, "PRST-"], [/\bSND\+/g, "PRST+"]);
+function presetWords(s) {
+  if (!is21()) return s;
+  if (Array.isArray(s)) return s.map(presetWords);
+  if (typeof s !== "string") return s;
+  return s.split(/(\{[^}]*\})/).map((x) => { if (x[0] === "{") return x; for (const [a, b] of PW[lang] || PW.en) x = x.replace(a, b); return x; }).join("");
+}
 function bankWords(s) {
-  if (names !== "banks") return s;
+  if (names !== "banks" && !is21()) return presetWords(s);
+  if (names !== "banks" || is21()) s = bankWords1(s);
+  return presetWords(s);
+}
+function bankWords1(s) {
   if (Array.isArray(s)) return s.map(bankWords);
   if (typeof s !== "string") return s;
+  if (is21()) s = s.replace(/SONG\+TRACKS/g, "BANKS");
   return s.split(/(\{[^}]*\})/).map((x) => {           // (the {placeholders} as they are)
     if (x[0] === "{") return x;
     for (const [a, b] of BW[lang] || BW.en) x = x.replace(a, b);
@@ -193,6 +219,7 @@ function header() {
   for (const e of document.querySelectorAll("[data-t]")) e.textContent = T(e.dataset.t);
   for (const e of document.querySelectorAll("[data-tip]")) e.title = T(e.dataset.tip);   // (Jim: what each button is for)
   $("bLang").textContent = T("lang");
+  $("sNames").hidden = is21(); if ($("sNames").previousElementSibling && $("sNames").previousElementSibling.classList.contains("hlp")) $("sNames").previousElementSibling.hidden = is21();   // (2.1: one word, no SETUP NAMES)
   for (const a of document.querySelectorAll("footer.foot a")) if (/emu/.test(a.getAttribute("href"))) a.textContent = T("emu");   // (QW-31-H09)
   const s = $("status");
   s.textContent = dev ? T("connectedTo", { name: dev.label || dev.name }) : st.source === "file" ? T("fromFile") : T("notConnected");
@@ -217,7 +244,8 @@ async function connect(how) {
     const onLost = () => { dev = null; glo = null; unitName = null; smpN = null; say(T("noDevice"), "err"); header(); };
     users = null;
     smpN = null;
-    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5 }[new URLSearchParams(location.search).get("fw")] || 0, vel: new URLSearchParams(location.search).get("fw") === "2.0", engines: new URLSearchParams(location.search).get("engines") });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
+    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0", "2.1"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5, "2.1": 5 }[new URLSearchParams(location.search).get("fw")] || 0, vel: ["2.0", "2.1"].includes(new URLSearchParams(location.search).get("fw")), engines: new URLSearchParams(location.search).get("engines") });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
+    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "2.1") dev.id = { text: "FM-1_567210", model: "FM-1", version: 567210 };   // (2.1: PRESET, BANK, BANK LIST)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
@@ -2020,7 +2048,7 @@ function pedalsTab() {
   };
   const dup = new Set(so.ped.filter((c, i) => c !== LNP.PED_OFF && so.ped.indexOf(c) !== i));
   const acts = PED_ACTION.map((a, i) => [a, i]).filter(([, i]) => is20() || i < 13);   // (a 1.x unit has 13 actions; 9 is its MUTE)
-  const rows = acts.map(([a0, i]) => { const a = !is20() && i === 9 ? "MUTE" : a0; return h("tr", { class: dup.has(so.ped[i]) ? "dup" : "" }, h("td", {}, h("b", {}, a), pHelp("ped.act." + a, a)), h("td", {}, codeEditor(i)),
+  const rows = acts.map(([a0, i]) => { const a = !is20() && i === 9 ? "MUTE" : a0; return h("tr", { class: dup.has(so.ped[i]) ? "dup" : "" }, h("td", {}, h("b", {}, is21() && PED21[a] || a), pHelp("ped.act." + a, is21() && PED21[a] || a)), h("td", {}, codeEditor(i)),
     h("td", { class: "h" }, dup.has(so.ped[i]) ? h("span", { class: "dupw" }, "⚠ " + T("pedDup")) : T("pedHelp")[a] || "")); });
   return [
     h("section", { class: "card" }, h("h2", {}, T("pedals"), pHelp("ped.card", T("pedals"))),
@@ -2183,7 +2211,7 @@ function deviceTab() {
         f(T("output"), sel([[0, T("stereo")], [1, T("mono")]], so.mono, (v) => { so.mono = v; touched(); }), "", "output"),
         smk ? bit("lr", "< >", GL.LR, "", "lr") : null,
         smk ? bit("mode", "MODE", GL.MODE, T("tipGloMode"), "mode") : null,
-        smk ? bit("pads", "PADS", GL.PADS, T("tipGloPads"), "pads") : null) : h("p", { class: "note" }, T("gloNoSet"))),
+        smk ? bit("pads", "PADS", is21() ? GL.PADS.map((x) => PADS21[x] || x) : GL.PADS, T("tipGloPads"), "pads") : null) : h("p", { class: "note" }, T("gloNoSet"))),
     rem ? h("section", { class: "card" }, h("h2", {}, T("gloRemTitle"), helpIcon("glo.remote", { h, T, name: "REMOTE" })), h("p", { class: "note" }, T("gloRemNote")),
       clash.size ? h("p", { class: "banner err" }, "⚠ " + T("gloRemClash")) : null,
       h("div", { class: "tablewrap dev" }, h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("gloRemCtl"), hi("remctl", T("gloRemCtl"))), h("th", {}, T("gloRemSends"), hi("remmsg", T("gloRemSends"))), h("th", {}, T("gloRemCh"), hi("remch", T("gloRemCh"))), h("th", {}, ""))),
