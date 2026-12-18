@@ -288,7 +288,7 @@ export const YEI_NAMES = {
   },
   {
    "letter": "M",
-   "synth": "J-MONO",
+   "synth": "J-MINI",
    "engine": 14,
    "names": [
     "MINI BASS",
@@ -319,7 +319,7 @@ export const YEI_NAMES = {
   },
   {
    "letter": "P",
-   "synth": "J-FIVE",
+   "synth": "J-PRO",
    "engine": 15,
    "names": [
     "SYNC SWEEP",
@@ -381,7 +381,7 @@ export const YEI_NAMES = {
   },
   {
    "letter": "E",
-   "synth": "J-80",
+   "synth": "JC80",
    "engine": 16,
    "names": [
     "DUAL BRASS",

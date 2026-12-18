@@ -14,10 +14,10 @@ firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr
 | Synth | Inspired by | Engine |
 | --- | --- | --- |
 | J-106 | a 1984 six-voice polysynth and its 1982 sibling (groups A-D) | JUNO (Jr-106) |
-| J-MONO | a classic three-oscillator mono synth (group M) | LADDER (LIVEnPERF) |
-| J-FIVE | a classic five-voice polysynth with poly-mod (group P) | POLYMOD (LIVEnPERF) |
+| J-MINI | a classic three-oscillator mono synth (group M) | LADDER (LIVEnPERF) |
+| J-PRO | a classic five-voice polysynth with poly-mod (group P) | POLYMOD (LIVEnPERF) |
 | J-COMBO | a 60s transistor combo organ (group O) | WHEEL, combo registrations |
-| J-80 | a classic eight-voice dual-layer polysynth (group E) | DUAL |
+| JC80 | a classic eight-voice dual-layer polysynth (group E) | DUAL |
 
 Every synth has the same layout: eight knobs in three pages (pad 1 changes page), its parameters always on screen as
 bars, its switches on the lit pads, the faders as the envelope, the arpeggiator, and SEQ / SEQ PLAY as the synth's
@@ -40,7 +40,7 @@ other knob and pad is the preset's (BT saves it), but HOLD and ARP (played, not 
 
 Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 PULSE, 5 SAW, 6 PWM, 7 ENV +/-, 8 VCA, 9 CHORUS OFF, 10 CHORUS I, 11 CHORUS II, 12 CHORUS I+II, 13 LFO TRIG, 14 HOLD, 15 ARP, 16 MANUAL
 
-#### J-MONO
+#### J-MINI
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
@@ -50,7 +50,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 PULSE, 5 SAW, 6 PWM, 7 ENV +/-, 8 VCA, 9 CHOR
 
 Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 SAW, 5 TRI, 6 SQR, 7 PULSE, 8 GLIDE, 9 OSC 2 +7, 10 OSC 2 +12, 11 OSC 2 -12, 12 LEGATO, 13 LFO TRIG, 14 HOLD, 15 ARP, 16 MANUAL
 
-#### J-FIVE
+#### J-PRO
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
@@ -70,7 +70,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9
 
 Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 VIB ON, 5 VIB FAST, 6 PERC, 7 ROTARY, 8 BASS, 9 GARAGE, 10 SKA, 11 SURF, 12 PSYCH, 13 BRIGHT, 14 HOLD, 15 ARP, 16 DEEP
 
-#### J-80
+#### JC80
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
@@ -81,8 +81,8 @@ Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 VIB ON, 5 VIB FAST, 6 PERC, 7 ROTARY, 8 BASS,
 Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 LAYER I, 11 LAYER II, 12 I+II, 13 LFO WAVE, 14 HOLD, 15 ARP, 16 MANUAL
 
 J-COMBO's REGISTRATION (K1) steps only the 8 COMBO registrations, by the pads' names: GARAGE SKA SURF PSYCH BRIGHT
-MELLOW DEEP SOLO (MELLOW and SOLO are on K1 only). A pad that switches something off and on again (J-MONO GLIDE,
-J-COMBO VIB ON and PERC, J-FIVE B LO FREQ) puts back the value the preset had; after another preset is loaded, its
+MELLOW DEEP SOLO (MELLOW and SOLO are on K1 only). A pad that switches something off and on again (J-MINI GLIDE,
+J-COMBO VIB ON and PERC, J-PRO B LO FREQ) puts back the value the preset had; after another preset is loaded, its
 default.
 
 ## Presets

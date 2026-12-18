@@ -14,12 +14,12 @@
  * Fixed point as ANALOG: Q15 signals, the stages' coefficient Q16 (1 - its pole, from SVF_G's tan, once a block).
  *
  * Yei Edition (LIVEnPERF Yei Edition, 2026-12-18): ported from LIVEnPERF (branch v20-sounds, firmware/src/eng_ladder.c)
- * to Felucca's engine_t: J-MONO's voice, engine 14 (core.h ENGI_LADDER). The DSP is LIVEnPERF's, unchanged. What
+ * to Felucca's engine_t: J-MINI's voice, engine 14 (core.h ENGI_LADDER). The DSP is LIVEnPERF's, unchanged. What
  * LIVEnPERF's host gave it and this one does not: its engine_t's fil_page / color / macro (none here; macro is .knob),
  * UNISON's spread of all three oscillators (voice.c: engines.c yei_uni_spread), the presets' extra parameters
  * (preset_t.x: LADDER_X, set by engines.c yei_preset_x) with their level trims (LIVEnPERF's preset_trim.h folded into
  * P_LEVEL) and its glide times (LIVEnPERF's RATE glide takes GLIDE's time for an octave, Felucca's 0.19 of it: the
- * values here are LIVEnPERF's + 23, the same time). Added for the J-MONO panel: P_ED_FX (unused by Felucca's other
+ * values here are LIVEnPERF's + 23, the same time). Added for the J-MINI panel: P_ED_FX (unused by Felucca's other
  * engines) is the pulse width, PW (0 = the square, as before; +-63 narrower either way), on PLS. Presets 12..23 are
  * Yei Edition's. */
 static const char *const N_LADDER_WAVE[] = {"SAW", "TRI", "SQR", "PLS"};
@@ -124,7 +124,7 @@ static void ladder_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
 
 static const preset_t LADDER_PRESETS[] = {
     /* name, {WAVE, WAV2, DTN, OSC2, OSC3, CUT, EMPH, DRV}, {A D S R}, fenv, mono (LIVEnPERF's 0..11, as they were;
-     * their glide and transpose: LADDER_X). Yei Edition: J-MONO is a mono synth, every preset mono (LEGATO; the stabs
+     * their glide and transpose: LADDER_X). Yei Edition: J-MINI is a mono synth, every preset mono (LEGATO; the stabs
      * and the bell plain MONO, LADDER_X; the eight that were POLY have their LEVEL trims measured again, mono, as
      * tests/yei_engines_test.c LEVELS=1 gives them); LIVEnPERF had FAT BRASS, INIT, SWEEP PAD, FAT STAB in POLY */
     {"MINI BASS", {0, 0, 6, 100, 90, 40, 50, 40}, {0, 64, 70, 20}, 50, 1, FX(0, 0, 0, 4)},                 /* M11 */
@@ -140,7 +140,7 @@ static const preset_t LADDER_PRESETS[] = {
     {"SOFT LEAD", {1, 2, 6, 80, 0, 56, 20, 10}, {10, 80, 110, 50}, 20, 1, FX(0, 10, 30, 30)},
     {"SWEEP PAD", {0, 0, 14, 127, 0, 30, 60, 20}, {80, 100, 110, 90}, 50, 1, FX(0, 20, 20, 56)},
     {"FAT STAB", {0, 0, 12, 127, 80, 56, 30, 40}, {0, 70, 30, 20}, 60, 1, FX(0, 10, 14, 24)},
-    /* (Yei Edition: J-MONO's group M, banks 2 and 3; WAV2 = osc 2's wave + 4 x its interval, LADDER_IV) */
+    /* (Yei Edition: J-MINI's group M, banks 2 and 3; WAV2 = osc 2's wave + 4 x its interval, LADDER_IV) */
     {"FUNK BASS", {2, 2, 4, 100, 0, 50, 60, 40}, {0, 50, 30, 14}, 60, 1, FX(0, 0, 0, 4)},
     {"SUB BASS", {1, 13, 0, 90, 100, 40, 10, 10}, {0, 80, 110, 20}, 10, 1, FX(0, 0, 0, 2)},
     {"ACID LADR", {0, 0, 0, 100, 0, 42, 100, 60}, {0, 50, 20, 12}, 63, 1, FX(0, 0, 20, 6)},

@@ -24,7 +24,7 @@ WHERE (SMK-37, BOARD_SMK37; hal/fm1_flash_map.h FL_YEI_LO / FL_YEI_HI)
 
 LAYOUT (format 1)
 
-  The key space is 576 preset numbers (YEI_PRESET_MAX; 512 before J-80's group E). The layout did not change:
+  The key space is 576 preset numbers (YEI_PRESET_MAX; 512 before JC80's group E). The layout did not change:
   a key holds n < 4096, an order still fits 6 chunks of 96. A firmware with the old 512 reads a store written with
   576 as it always did, minus the records of 512..575 and an order longer than 512 (refused as malformed: the
   natural order then).

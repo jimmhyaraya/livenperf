@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition: J-MONO's panel (the classic three-oscillator mono synth; LADDER, eng_ladder.c, engine 14), as the approved
- * design has it (edicion-especial/fuente/build.py SYN: J-MONO), on the panel framework (yei_panel.h).
+/* Yei Edition: J-MINI's panel (the classic three-oscillator mono synth; LADDER, eng_ladder.c, engine 14), as the approved
+ * design has it (edicion-especial/fuente/build.py SYN: J-MINI), on the panel framework (yei_panel.h).
  *   K1..K8   OSC:    OSC 1 WAVE, OSC 2 (wave + interval), PULSE WIDTH, DETUNE, OSC 2 LEVEL, OSC 3 LEVEL, GLIDE, DRIVE
  *            FILTER: CUTOFF, EMPHASIS, CONTOUR (the filter envelope, signed), LFO > FILTER, LFO RATE, LFO > PITCH, TUNE,
  *                    LEVEL
@@ -11,7 +11,7 @@
  *   (P_ED_FX, eng_ladder.c ladder_shape: the PULSE wave's width, 5.0 = square).
  *   PADS     KNOBS RANGE GROUP | SAW TRI SQR PULSE (OSC 1's wave) | GLIDE (on / off, the time kept) |
  *            OSC 2 +7 +12 -12 (its interval; the lit one again: unison) | LEGATO (on: MONO legato, off: MONO, each
- *            note retriggered; J-MONO is never POLY: every preset of group M loads MONO or LEGATO, eng_ladder.c) |
+ *            note retriggered; J-MINI is never POLY: every preset of group M loads MONO or LEGATO, eng_ladder.c) |
  *            LFO TRIG HOLD ARP MANUAL (as J-106's)
  *   SEQ      held: GLIDE the other way (a portamento pedal: on with the time GLIDE keeps, or off), back on the release
  *   SEQ PLAY held: vibrato (LFO > PITCH 3 at the LFO's rate), off on the release */
@@ -82,7 +82,7 @@ static void ymono_seq(int which, int held)
 
 const yei_panel_t YEI_PMONO = {
     .engi = ENGI_LADDER,
-    .logo = "J-MONO",
+    .logo = "J-MINI",
     .model = "MONO",
     .band = 0x7A45,               /* #7a4a2a */
     .band2 = 0x2924,              /* #2b2420 */

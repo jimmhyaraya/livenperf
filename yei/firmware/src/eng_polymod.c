@@ -13,7 +13,7 @@
  * PLS's width: the track's SHP (LFO > SHP for PWM). B into the filter: the coefficient every 8 samples.
  *
  * Yei Edition (LIVEnPERF Yei Edition, 2026-12-18): ported from LIVEnPERF (branch v20-sounds, firmware/src/eng_polymod.c)
- * to Felucca's engine_t: J-FIVE's voice, engine 15 (core.h ENGI_POLYMOD), five voices (.poly 5, as the panel says).
+ * to Felucca's engine_t: J-PRO's voice, engine 15 (core.h ENGI_POLYMOD), five voices (.poly 5, as the panel says).
  * The DSP is LIVEnPERF's, unchanged. As eng_ladder.c (its header): no fil_page / color / macro; UNISON's spread of
  * both oscillators by engines.c yei_uni_spread; the presets' extra parameters, trims and glide times in POLYMOD_X;
  * PW (P_ED_FX) moves the pulse's width (0 = as before: the square). Presets 12..23 are Yei Edition's. */
@@ -97,7 +97,7 @@ static const preset_t POLYMOD_PRESETS[] = {
     {"GROWL BASS", {2, 0, 7, 40, 60, 1, 76, 40}, {0, 70, 90, 20}, 50, 1, FX(0, 0, 0, 6)},
     {"METAL KEYS", {1, 1, 24, 40, 80, 3, 70, 20}, {0, 70, 40, 50}, 20, 0, FX(0, 20, 24, 40)},
     {"SWEEP LEAD", {2, 2, 12, 0, 100, 0, 70, 30}, {2, 80, 110, 36}, 30, 1, FX(0, 0, 30, 26)},
-    /* (Yei Edition: J-FIVE's group P, banks 2 and 3) */
+    /* (Yei Edition: J-PRO's group P, banks 2 and 3) */
     {"OCT BRASS", {0, 0, 12, 60, 0, 0, 50, 20}, {20, 80, 100, 40}, 45, 0, FX(0, 20, 12, 30)},
     {"SCREAM SYN", {2, 0, 0, 0, 127, 0, 84, 40}, {0, 80, 100, 30}, 30, 1, FX(0, 0, 26, 24)},
     {"80S SYNC", {2, 2, 0, 40, 100, 0, 80, 20}, {2, 70, 90, 30}, 20, 1, FX(0, 10, 24, 24)},
@@ -161,7 +161,7 @@ static const engine_t ENG_POLYMOD = {
     .presets = POLYMOD_PRESETS,
     .npresets = NELEM(POLYMOD_PRESETS),
     .knob = {P_E4, P_E6, P_E7, P_REL},
-    .poly = 5,                     /* (Yei Edition: J-FIVE, five voices; LIVEnPERF: 0, all) */
+    .poly = 5,                     /* (Yei Edition: J-PRO, five voices; LIVEnPERF: 0, all) */
     .note_on = polymod_note_on,
     .render = polymod_render,
 };

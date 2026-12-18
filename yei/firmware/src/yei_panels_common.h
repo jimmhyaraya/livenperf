@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition: what the panel tables of J-MONO, J-FIVE and J-COMBO (yei_panels_mono.c, yei_panels_five.c,
+/* Yei Edition: what the panel tables of J-MINI, J-PRO and J-COMBO (yei_panels_mono.c, yei_panels_five.c,
  * yei_panels_combo.c) share: the knob codes of the global controls, the FX page (J-106's, jr106.c JR_NF), and the pad
  * functions every synth has (RANGE, LFO TRIG, HOLD, ARP, MANUAL). Included by each of the three files, once (the
  * firmware is one translation unit: they come after yei_panel.h, ui.c and the framework's yei_put / yei_manual).
@@ -40,7 +40,7 @@ static void yei_put(track_t *t, uint32_t id, int32_t v);
 static void yei_put_moment(track_t *t, uint32_t id, int32_t v);
 static void yei_manual(void);
 
-/* YEI-P-13: a value a pad keeps to put back (J-MONO GLIDE's time, J-FIVE B's wave before LO FREQ, J-COMBO VIB ON's
+/* YEI-P-13: a value a pad keeps to put back (J-MINI GLIDE's time, J-PRO B's wave before LO FREQ, J-COMBO VIB ON's
  * depth and PERC's kind) belongs to the preset it was taken from: any load (another preset, the same one again, BACK
  * TO FACTORY: jr106.c jr_load_gen) forgets it, and the pad puts back its default */
 typedef struct { uint32_t gen; int16_t v; } ypn_keep_t;

@@ -39,7 +39,7 @@ static const menu_credit_t MENU_CREDITS[] = {
 #if YEI
     {"LIVEnPERF Yei Edition", MC_TITLE},     /* the edition: who makes it, what it adds (Auditor L-B1 / L-M3) */
     {"by Jimmhy Araya. (C) 2026 Jimmhy Araya, GPL-3.0-only.", MC_TEXT},
-    {"Five synths: J-106, J-MONO, J-FIVE, J-COMBO, J-80. The J-MONO and J-FIVE voices come from LIVEnPERF; J-80 and the preset store are the edition's.", MC_TEXT},
+    {"Five synths: J-106, J-MINI, J-PRO, J-COMBO, JC80. The J-MINI and J-PRO voices come from LIVEnPERF; JC80 and the preset store are the edition's.", MC_TEXT},
     {"Built on Jr-106 by FLM Firmware Lab (Fabio Lopes Music), on Felucca and the Ultramaster KR-106; their credits follow, unchanged.", MC_TEXT},
     {"https://github.com/jimmhyaraya/livenperf", MC_URL},
     {"", MC_TEXT},

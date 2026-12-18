@@ -4,9 +4,9 @@
 
 The **LIVEnPERF Yei Edition** is by Jimmhy Araya (LIVEnPERF, <https://livenperf.jimmhy.band>, source:
 <https://github.com/jimmhyaraya/livenperf>, folder `yei/`), (C) 2026 Jimmhy Araya, GPL-3.0-only: five synths for the
-M-VAVE SMK-37 Pro and Elite (J-106, J-MONO, J-FIVE, J-COMBO, J-80), the panel framework, transparent preset editing
-and the preset store, the Yei editor and the browser emulator. The J-MONO and J-FIVE voices (LADDER, POLYMOD) and the
-COMBO organ tone come from LIVEnPERF; J-80 (DUAL) was written for the edition.
+M-VAVE SMK-37 Pro and Elite (J-106, J-MINI, J-PRO, J-COMBO, JC80), the panel framework, transparent preset editing
+and the preset store, the Yei editor and the browser emulator. The J-MINI and J-PRO voices (LADDER, POLYMOD) and the
+COMBO organ tone come from LIVEnPERF; JC80 (DUAL) was written for the edition.
 
 It is built on, and thanks, everything credited below, unchanged: **Jr-106** by FLM Firmware Lab (Fabio Lopes
 Music), the **Ultramaster KR-106** (Karl LaRocca, David Mansfield), **Felucca** by Leo Kuroshita (Hügelton

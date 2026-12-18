@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition: J-FIVE's panel (the five-voice polysynth with POLY MOD; POLYMOD, eng_polymod.c, engine 15), as the approved
- * design has it (edicion-especial/fuente/build.py SYN: J-FIVE), on the panel framework (yei_panel.h).
+/* Yei Edition: J-PRO's panel (the five-voice polysynth with POLY MOD; POLYMOD, eng_polymod.c, engine 15), as the approved
+ * design has it (edicion-especial/fuente/build.py SYN: J-PRO), on the panel framework (yei_panel.h).
  *   K1..K8   OSC:     OSC A WAVE, OSC B WAVE, OSC B TUNE (semitones above A; LO FREQ: its rate), OSC B LEVEL,
  *                     PULSE WIDTH (P_ED_FX: the pulses' width, 5.0 = square), GLIDE, TUNE, LEVEL
  *            MOD+FLT: CUTOFF, RESONANCE, FILTER ENV (signed), POLY MOD (amount), PM DEST (the route: E>A B>A E>PW B>PW
@@ -106,7 +106,7 @@ static void yfive_seq(int which, int held)
 
 const yei_panel_t YEI_PFIVE = {
     .engi = ENGI_POLYMOD,
-    .logo = "J-FIVE",
+    .logo = "J-PRO",
     .model = "POLY 5",
     .band = 0xBC85,               /* #b8902f */
     .band2 = 0x18E3,              /* #1d1d1f */

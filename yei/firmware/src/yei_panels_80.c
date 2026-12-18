@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition: J-80's panel (inspired by a classic 1977 eight-voice polysynth; DUAL, eng_dual.c, engine 16) on the
+/* Yei Edition: JC80's panel (inspired by a classic 1977 eight-voice polysynth; DUAL, eng_dual.c, engine 16) on the
  * panel framework (yei_panel.h).
  *   K1..K8   LAYERS:  LAYER I WAVE, LAYER II WAVE, DETUNE II (cents, signed), BALANCE (I .. I+II .. II), PULSE WIDTH
  *                     (P_ED_FX), PWM (LFO > SHP), TREMOLO (LFO > AMP), GLIDE
@@ -20,7 +20,7 @@
 #define Y80_LYR 0xC8486Au        /* pads: the layers' waves */
 #define Y80_BAL 0xE0526Eu        /* .. the balance */
 #define Y80_LFO 0xF08A5Du        /* .. the LFO */
-#define Y80_PRF 0x8C5AD8u        /* .. HOLD ARP MANUAL (as J-FIVE's) */
+#define Y80_PRF 0x8C5AD8u        /* .. HOLD ARP MANUAL (as J-PRO's) */
 
 /* the balance's three positions (BALANCE, P_E3) */
 static uint32_t y80_bal(const track_t *t)
@@ -112,7 +112,7 @@ static void y80_seq(int which, int held)
 
 const yei_panel_t YEI_P80 = {
     .engi = ENGI_DUAL,
-    .logo = "J-80",
+    .logo = "JC80",
     .model = "80",
     .band = 0x88E7,               /* #8b1e3f */
     .band2 = 0x2842,              /* #2a0a14 */

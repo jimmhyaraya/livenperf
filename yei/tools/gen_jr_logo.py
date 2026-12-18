@@ -6,7 +6,7 @@ two pixels a byte, the left one in the high nibble). Set in Unbounded Black (SIL
 fetches it), drawn 4x larger and reduced, then every third row cleared: the horizontal stripes, sharp at the
 screen's own pixels. Without the font the UI font stands in.
     gen_jr_logo.py OUT.h [YEI.h]
-Yei Edition: with YEI.h, the five synths' logos the same way (J-106, J-MONO, J-FIVE, J-COMBO, J-80) as YEI_LOGOS[], the
+Yei Edition: with YEI.h, the five synths' logos the same way (J-106, J-MINI, J-PRO, J-COMBO, JC80) as YEI_LOGOS[], the
 panel's logo text -> its bitmap (jr106.c jr_draw_logo)."""
 import sys
 from pathlib import Path
@@ -36,7 +36,7 @@ def font(px):
     return f, False
 
 
-YEI = ["J-106", "J-MONO", "J-FIVE", "J-COMBO", "J-80"]
+YEI = ["J-106", "J-MINI", "J-PRO", "J-COMBO", "JC80"]
 
 
 def render(text, f):

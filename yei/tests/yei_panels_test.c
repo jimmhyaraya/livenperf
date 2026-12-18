@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition: the panel tables of J-MONO, J-FIVE, J-COMBO and J-80 (firmware/src/yei_panels_*.c) on the host, with the
+/* Yei Edition: the panel tables of J-MINI, J-PRO, J-COMBO and JC80 (firmware/src/yei_panels_*.c) on the host, with the
  * engines and parameters of the firmware (hostsim.c) and the framework's helpers stubbed (yei_put: jr106.c jr_put's
  * write; yei_manual; ui_say):
  *   1. every knob of the OSC / FILTER .. pages is a real parameter (a track parameter or the engine's E0..E7, or one of

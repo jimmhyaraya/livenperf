@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Fabio Lopes Music (FLM Firmware Lab)
  * Jr-106: the SMK-37 Pro's panel and screen for the JUNO engine (eng_juno.c), as the approved panel map has them.
  * LIVEnPERF Yei Edition: the same panel made table-driven, one yei_panel_t per synth (yei_panel.h, yei_panels_*.c):
- * J-106 (JUNO), J-MONO (LADDER), J-FIVE (POLYMOD), J-COMBO (WHEEL), J-80 (DUAL). The selected track's engine picks the panel
+ * J-106 (JUNO), J-MINI (LADDER), J-PRO (POLYMOD), J-COMBO (WHEEL), JC80 (DUAL). The selected track's engine picks the panel
  * (yei_panel_for); active while that track plays a Yei synth and the screen is on HOME with no menu, layer or dialog
  * open (jr_active). Anything else is Felucca as ever.
  *   K1..K8      three pages of the panel's (yei_page_t), PAD 1 (KNOBS) or KNOB BANK cycles them, each in its colour.
@@ -17,7 +17,7 @@
  *   PADS        SWITCHES layer: pad 1 KNOBS and pad 3 GROUP (the framework's), the others the synth's (pad_press /
  *               pad_lit; J-106: RANGE PULSE SAW PWM-LFO/MAN ENV+/- ENV/GATE | CHORUS OFF I II I+II, LFO TRIG, HOLD, ARP,
  *               MANUAL). PATCH layer (PATCH tapped): top row = BANK, bottom row = NUMBER, OCT- / OCT+ = the group
- *               (A B: 106, C D: 60, M: J-MONO, P: J-FIVE, O: J-COMBO, E: J-80, U: the user's; an empty group is skipped)
+ *               (A B: 106, C D: 60, M: J-MINI, P: J-PRO, O: J-COMBO, E: JC80, U: the user's; an empty group is skipped)
  *   PATCH       tap: the PATCH layer; held: the menu (Felucca's HOME; Yei: RESTORE ALL there). < / > and K4 on Felucca
  *               pages: the presets in the order yei_order_at gives (yei_store.c; the web editor sets it)
  *   BT          tap: SAVE in place (the user's version of the preset, yei_store_save; a U preset: its slot again);
@@ -50,7 +50,7 @@ static int16_t jr_host_fader[4];
 #include "yei_panel.h"
 #define YEI_NPRESETS YEI_NPRESET                     /* the store's key space: the 576 preset numbers (yei_panel.h) */
 #include "yei_store.h"
-#include "yei_logos.h"                               /* tools/gen_jr_logo.py: the striped J-106, J-MONO .. */
+#include "yei_logos.h"                               /* tools/gen_jr_logo.py: the striped J-106, J-MINI .. */
 static int up_store(uint32_t k, const char *name);  /* (upreset.c) */
 static int jr_user_info(uint32_t k, char *name);    /* (upreset.c: 1 = slot k holds a Yei synth's sound, its name) */
 static void apply_preset_rec(track_t *t, uint32_t pi, const preset_t *over);   /* (ui.c) */
@@ -588,7 +588,7 @@ static int jr_load_q(uint32_t idx, int quiet)
     else if (up_load(idx % YEI_GSIZE) == 0)
         TSEL->user = (uint8_t)(idx % YEI_GSIZE + 1u);
 #ifdef ENGI_LADDER
-    if (eng_idx(TSEL->eng_req) == ENGI_LADDER && TSEL->p[P_VOICE] == V_POLY)   /* (QA P-16 / P-18: J-MONO is mono, */
+    if (eng_idx(TSEL->eng_req) == ENGI_LADDER && TSEL->p[P_VOICE] == V_POLY)   /* (QA P-16 / P-18: J-MINI is mono, */
         TSEL->p[P_VOICE] = V_LEGATO;                    /* also a U slot saved in POLY) */
 #endif
     jr_dirty = 0;

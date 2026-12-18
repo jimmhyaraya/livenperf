@@ -8,8 +8,8 @@ import { Link, YeiDevice, rcText } from "./yei-proto.js";
 
 const $ = (id) => document.getElementById(id);
 const GS = YEI_NAMES.gsize, GROUPS = YEI_NAMES.groups;
-const SYNTH_COLOR = { "J-106": "var(--g106)", "J-MONO": "var(--gmono)", "J-FIVE": "var(--gfive)", "J-COMBO": "var(--gcombo)",
-  "J-80": "var(--g80)", USER: "var(--guser)" };
+const SYNTH_COLOR = { "J-106": "var(--g106)", "J-MINI": "var(--gmono)", "J-PRO": "var(--gfive)", "J-COMBO": "var(--gcombo)",
+  "JC80": "var(--g80)", USER: "var(--guser)" };
 const BACKUP_FORMAT = "livenperf-yei-backup";
 
 /* ---- the presets (the firmware's numbering) ---- */

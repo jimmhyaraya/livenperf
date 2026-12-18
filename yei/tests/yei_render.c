@@ -144,33 +144,33 @@ int main(int argc, char **argv)
            "power-on: track 1 J-106, A11 (preset number 0)");
     ycheck(yei_panel_for(ENGI_JUNO) == &YEI_P106 && yei_panel_for(ENGI_WHEEL) == &YEI_PCOMBO &&
            yei_panel_for(ENGI_DUAL) == &YEI_P80 && !yei_panel_for(ENGI_FM6),
-           "yei_panel_for: JUNO J-106, WHEEL J-COMBO, DUAL J-80, FM6 none");
+           "yei_panel_for: JUNO J-106, WHEEL J-COMBO, DUAL JC80, FM6 none");
     jr_patch_step(1);
     ycheck(jr_cur(TSEL) == 1u && TSEL->preset == 1u, "> : A11 -> A12");
     jr_patch_step(-1);
     jr_patch_step(-1);
     c = jr_cur(TSEL);
     ycheck(c == YEI_GE * YEI_GSIZE + yg_count(YEI_GE) - 1u && eng_idx(TSEL->eng_req) == ENGI_DUAL &&
-           jr_pn() == &YEI_P80, "< from A11: the last of group E (U empty): DUAL, J-80");
+           jr_pn() == &YEI_P80, "< from A11: the last of group E (U empty): DUAL, JC80");
     jr_patch_step(1);
     ycheck(jr_cur(TSEL) == 0u && eng_idx(TSEL->eng_req) == ENGI_JUNO && jr_pn() == &YEI_P106,
            "> from there: A11 again, back to JUNO and J-106");
     yload(3u * 64u + 63u);                              /* D88 */
     jr_patch_step(1);
     ycheck(jr_cur(TSEL) == YEI_GM * YEI_GSIZE && eng_idx(TSEL->eng_req) == ENGI_LADDER && jr_pn() == &YEI_PMONO,
-           "> from D88: M11, LADDER, J-MONO");
+           "> from D88: M11, LADDER, J-MINI");
     yload(2u * 64u + 8u * 2u + 4u);                     /* C35 */
     jr_group = YEI_GC;
     jr_pad(2);
     ycheck(jr_cur(TSEL) == 3u * 64u + 20u, "GROUP (pad 3): C35 -> D35");
     jr_pad(2);
-    ycheck(jr_cur(TSEL) == YEI_GM * 64u + 20u && jr_pn() == &YEI_PMONO, "GROUP: D35 -> M35 (J-MONO)");
+    ycheck(jr_cur(TSEL) == YEI_GM * 64u + 20u && jr_pn() == &YEI_PMONO, "GROUP: D35 -> M35 (J-MINI)");
     jr_pad(2);
-    ycheck(jr_cur(TSEL) == YEI_GP * 64u + 20u && jr_pn() == &YEI_PFIVE, "GROUP: -> P35 (J-FIVE)");
+    ycheck(jr_cur(TSEL) == YEI_GP * 64u + 20u && jr_pn() == &YEI_PFIVE, "GROUP: -> P35 (J-PRO)");
     jr_pad(2);
     ycheck(jr_cur(TSEL) == YEI_GO * 64u + 20u && jr_pn() == &YEI_PCOMBO, "GROUP: -> O35 (J-COMBO)");
     jr_pad(2);
-    ycheck(jr_cur(TSEL) == YEI_GE * 64u + 20u && jr_pn() == &YEI_P80, "GROUP: -> E35 (J-80)");
+    ycheck(jr_cur(TSEL) == YEI_GE * 64u + 20u && jr_pn() == &YEI_P80, "GROUP: -> E35 (JC80)");
     jr_pad(2);                                           /* U35: empty */
     jr_pad(2);
     ycheck(jr_cur(TSEL) == 20u && jr_group == YEI_GA, "GROUP: .. -> U (banks 1-4) -> A35");
@@ -253,12 +253,12 @@ int main(int argc, char **argv)
         ybutton(B_REC, 2100);
         ycheck(!yei_store_edited(1) && TSEL->p[P_TRANS] == f_tr && TSEL->p[P_LEVEL] == f_lv,
                "P-01/P-02: SEQ REC held 2 s: RANGE and LEVEL back to factory too");
-        yload(OTHER[0]);                                 /* J-FIVE P11 the same */
+        yload(OTHER[0]);                                 /* J-PRO P11 the same */
         TSEL->p[P_TRANS] = (int16_t)(p_tr[0] == 12 ? 0 : 12);
         ybutton(B_SAVE, 100);
         ybutton(B_REC, 2100);
         ycheck(!yei_store_edited(OTHER[0]) && TSEL->p[P_TRANS] == p_tr[0] && TSEL->p[P_LEVEL] == p_lv[0],
-               "P-01: J-FIVE P11 saved at another RANGE, SEQ REC held 2 s: its factory RANGE");
+               "P-01: J-PRO P11 saved at another RANGE, SEQ REC held 2 s: its factory RANGE");
         TSEL->p[P_TRANS] = -24;
         TSEL->p[P_LEVEL] = 50;
         jr_store(3, 0);                                  /* WRITE to U14 */
@@ -272,7 +272,7 @@ int main(int argc, char **argv)
     {
         static project_t pj;
         static project_store_t st;
-        jr_load(YEI_GU * 64u + 3u);                      /* U14, J-FIVE's sound */
+        jr_load(YEI_GU * 64u + 3u);                      /* U14, J-PRO's sound */
         project_capture(&pj);
         ycheck(proj_pack(&st, &pj) && pj.rsv == 4u, "G-02: the session holds track 1's U slot");
         yload(5);
@@ -398,7 +398,7 @@ int main(int argc, char **argv)
             memset(&t->step[k], 0, sizeof t->step[k]);
     }
 
-    /* YEI-P-03: RANGE's LED on J-MONO / J-FIVE / J-COMBO / J-80: brighter than off (10 %) in every position */
+    /* YEI-P-03: RANGE's LED on J-MINI / J-PRO / J-COMBO / JC80: brighter than off (10 %) in every position */
     ysetup();
     {
         static const yei_panel_t *const PN[4] = {&YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
@@ -434,7 +434,7 @@ int main(int argc, char **argv)
 
     /* YEI-P-05 / A-04: the momentary SEQ functions: never into another preset, never stuck */
     ysetup();
-    yload(YEI_GM * YEI_GSIZE);                          /* J-MONO M11 */
+    yload(YEI_GM * YEI_GSIZE);                          /* J-MINI M11 */
     {
         track_t *t = TSEL;
         int32_t p0, p1;
@@ -444,7 +444,7 @@ int main(int argc, char **argv)
         t->p[P_LD_PIT] = 20;                            /* (M11 edited) */
         p0 = 20;
         ybtn_down(B_PLAY);                              /* vibrato held */
-        ycheck(t->p[P_LD_PIT] == 3 && !jr_dirty, "P-05: J-MONO SEQ PLAY held: vibrato, no asterisk");
+        ycheck(t->p[P_LD_PIT] == 3 && !jr_dirty, "P-05: J-MINI SEQ PLAY held: vibrato, no asterisk");
         jr_patch_step(1);                               /* > : M12 */
         ybtn_up(B_PLAY);
         ycheck(jr_cur(t) == YEI_GM * YEI_GSIZE + 1u && t->p[P_LD_PIT] == p1 && !jr_dirty,
@@ -461,7 +461,7 @@ int main(int argc, char **argv)
         {
             int32_t g = t->p[P_GLIDE];
             ybtn_down(B_SEQ);
-            ycheck(t->p[P_GLIDE] != g, "P-05: J-MONO SEQ after a synth change while held: works at once");
+            ycheck(t->p[P_GLIDE] != g, "P-05: J-MINI SEQ after a synth change while held: works at once");
             ybtn_up(B_SEQ);
             ycheck(t->p[P_GLIDE] == g, "P-05: .. back on the release");
             ybtn_down(B_PLAY);                          /* another screen while held (ARP, FX, the menu) */
@@ -475,16 +475,16 @@ int main(int argc, char **argv)
             ybtn_up(B_PLAY);
             ycheck(t->p[P_LD_PIT] == p1, "P-05: .. and its release later: nothing");
         }
-        yload(YEI_GE * YEI_GSIZE);                      /* J-80: TOUCH held, J-106 loaded, let go */
+        yload(YEI_GE * YEI_GSIZE);                      /* JC80: TOUCH held, J-106 loaded, let go */
         ybtn_down(B_SEQ);
-        ycheck(t->at == 127, "P-05: J-80 SEQ held: TOUCH (pressure 127)");
+        ycheck(t->at == 127, "P-05: JC80 SEQ held: TOUCH (pressure 127)");
         yload(0);
         ybtn_up(B_SEQ);
         ycheck(t->at == 0, "P-05: .. J-106 loaded while held: no pressure left");
         yload(YEI_GE * YEI_GSIZE);
         ybtn_down(B_SEQ);
         jr_patch_step(-1);
-        ycheck(t->at == 0, "P-05: J-80 TOUCH held, < : the pressure off at once");
+        ycheck(t->at == 0, "P-05: JC80 TOUCH held, < : the pressure off at once");
         ybtn_up(B_SEQ);
     }
     /* YEI-A-05: BT with a SEQ function held saves the preset's value, not the momentary one */
@@ -494,7 +494,7 @@ int main(int argc, char **argv)
         track_t *t = TSEL;
         int32_t g = t->p[P_GLIDE];
         ybtn_down(B_SEQ);
-        ycheck(t->p[P_GLIDE] != g, "A-05: J-MONO M11 SEQ held: GLIDE the other way");
+        ycheck(t->p[P_GLIDE] != g, "A-05: J-MINI M11 SEQ held: GLIDE the other way");
         ybutton(B_SAVE, 50);
         ybtn_up(B_SEQ);
         yload(YEI_GM * YEI_GSIZE + 1u);
@@ -504,7 +504,7 @@ int main(int argc, char **argv)
         yei_store_reset(YEI_GM * YEI_GSIZE);
     }
 
-    /* YEI-P-06: J-MONO is mono */
+    /* YEI-P-06: J-MINI is mono */
     ysetup();
     {
         uint32_t k, ok = 1;
@@ -512,7 +512,7 @@ int main(int argc, char **argv)
             yload(YEI_GM * YEI_GSIZE + k);
             ok &= TSEL->p[P_VOICE] == V_MONO || TSEL->p[P_VOICE] == V_LEGATO;
         }
-        ycheck(ok, "P-06: every J-MONO preset loads MONO or LEGATO, none POLY");
+        ycheck(ok, "P-06: every J-MINI preset loads MONO or LEGATO, none POLY");
         yload(YEI_GM * YEI_GSIZE);
         TSEL->p[P_VOICE] = V_LEGATO;
         jr_pad(11);
@@ -739,10 +739,10 @@ int main(int argc, char **argv)
     }
     {   /* YEI-P-13: what a pad keeps to put back (GLIDE, VIB ON, PERC, B LO FREQ) is forgotten by a load */
         struct { uint32_t g; const yei_panel_t *pn; int pad; uint32_t id; int16_t set, def; const char *what; } C[4] = {
-            {YEI_GM, &YEI_PMONO, 7, P_GLIDE, 90, YM_GLIDE_DEF, "YEI-P-13: J-MONO GLIDE: what it kept is forgotten by a load"},
+            {YEI_GM, &YEI_PMONO, 7, P_GLIDE, 90, YM_GLIDE_DEF, "YEI-P-13: J-MINI GLIDE: what it kept is forgotten by a load"},
             {YEI_GO, &YEI_PCOMBO, 3, P_LD_PIT, 40, YC_VIB_DEF, "YEI-P-13: J-COMBO VIB ON: the same"},
             {YEI_GO, &YEI_PCOMBO, 5, P_E4, 4, 1, "YEI-P-13: J-COMBO PERC: the same"},
-            {YEI_GP, &YEI_PFIVE, 9, P_E1, 2, 0, "YEI-P-13: J-FIVE B LO FREQ: the same"}};
+            {YEI_GP, &YEI_PFIVE, 9, P_E1, 2, 0, "YEI-P-13: J-PRO B LO FREQ: the same"}};
         uint32_t c, i;
         for (c = 0; c < 4u; c++) {
             int ok = 1;
@@ -774,7 +774,7 @@ int main(int argc, char **argv)
         }
         yload(0);
     }
-    {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX VOL RTY DTY TIM, J-106 / J-MONO / J-FIVE TUNE */
+    {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX VOL RTY DTY TIM, J-106 / J-MINI / J-PRO TUNE */
         static const yei_panel_t *const PN[5] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
         static const uint32_t NG[5] = {5, 5, 5, 4, 4};
         uint32_t y, pg, k, n;
@@ -805,19 +805,19 @@ int main(int argc, char **argv)
         jr_boot();
         ycheck(!ui.msg_t, "YEI-G-10: .. once (not on the next boot)");
     }
-    yload(YEI_GM * YEI_GSIZE);                          /* J-MONO: M11 */
+    yload(YEI_GM * YEI_GSIZE);                          /* J-MINI: M11 */
     jr_page = 0;
     ydraw();
     yshot("jmono");
-    yload(YEI_GP * YEI_GSIZE + 1u);                     /* J-FIVE: P12, its second page */
+    yload(YEI_GP * YEI_GSIZE + 1u);                     /* J-PRO: P12, its second page */
     jr_page = 1;
     jr_hot = 3;
     ydraw();
     yshot("jfive");
     jr_page = 0;
-    yload(YEI_GE * YEI_GSIZE);                          /* J-80: E11 (DUAL BRASS), its LAYERS page */
+    yload(YEI_GE * YEI_GSIZE);                          /* JC80: E11 (DUAL BRASS), its LAYERS page */
     ycheck(eng_idx(TSEL->eng_req) == ENGI_DUAL && jr_pn() == &YEI_P80 && jr_cur(TSEL) == YEI_GE * YEI_GSIZE,
-           "E11: DUAL, the J-80 panel");
+           "E11: DUAL, the JC80 panel");
     ydraw();
     yshot("j80_layers");
     jr_page = 1;

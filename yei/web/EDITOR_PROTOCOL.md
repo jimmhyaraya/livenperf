@@ -1243,7 +1243,7 @@ LIVEnPERF Yei Edition (an SMK-37 build: `firmware/src/yei_store.c`, `firmware/sr
 in flash and linked to N: the device loads it whenever N is opened, and "back to factory" deletes it. The < / > order
 of the presets is a separate table of preset numbers, set here (the web editor's drag and drop); moving a preset never
 breaks its link. A **preset number** is two 7-bit bytes, LSB first: 0..575 (the device has `YEI_NPRESETS` of them,
-`YEI_INFO` says how many; the key space is 576, 512 before J-80's group E). Firmware without the Yei store (any other Felucca / Jr-106 build)
+`YEI_INFO` says how many; the key space is 576, 512 before JC80's group E). Firmware without the Yei store (any other Felucca / Jr-106 build)
 answers none of these commands. A build without flash answers them with rc 2 for every write.
 
 Records are the user presets' records (v2 above: engine, name 1..12 chars, P_COUNT × v14, the 16-step pattern, the
