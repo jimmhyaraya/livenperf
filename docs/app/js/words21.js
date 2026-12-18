@@ -25,7 +25,7 @@ const EN = {
   openAsk: "Replace the bank list and banks in the app with this file? Your pedal and MIDI maps stay. Nothing is sent until SEND.",
   badFile: "This file is not a LIVEnPERF bank list or backup.",
   about: "Prepare the show on the phone: the bank list, the banks, lyrics, and an automatic backup of the FM-1 on every connection. In SHOW the FM-1 saves nothing, so nothing here can change the show.",
-  pfPrev: "PRESET −", pfNext: "PRESET +", demoNextSong: "BANK +", demoSound: "PRESET +", slotName: "BANK {n}",
+  pfPrev: "PRESET −", pfNext: "PRESET +", demoNextSong: "BANK +", demoSound: "PRESET +", slotName: "BANK {n}", slotShort: "B",
 };
 const ES = {
   tour1: "Tu teléfono junto al FM-1: la BANK LIST y las letras en el escenario, controles de interpretación, grabaciones del ensayo y respaldo automático. El FM-1 siempre manda en el show: si el teléfono falla, la música sigue.",
@@ -49,8 +49,8 @@ const ES = {
   openAsk: "¿Reemplazar la BANK LIST y los bancos de la app con este archivo? Tus mapas de pedal y MIDI se mantienen. No se envía nada hasta ENVIAR.",
   badFile: "Este archivo no es una BANK LIST ni un respaldo de LIVEnPERF.",
   about: "Prepara el show en el teléfono: la BANK LIST, los bancos, las letras y un respaldo automático del FM-1 en cada conexión. En SHOW el FM-1 no guarda nada, así que nada de aquí puede cambiar el show.",
-  pfPrev: "PRESET −", pfNext: "PRESET +", demoNextSong: "BANK +", demoSound: "PRESET +", slotName: "BANK {n}",
+  pfPrev: "PRESET −", pfNext: "PRESET +", demoNextSong: "BANK +", demoSound: "PRESET +", slotName: "BANK {n}", slotShort: "B",
 };
 // the words before 2.1 for the keys only this file adds (the rest falls back to i18n.js)
-export const OLD = { pfPrev: "SOUND −", pfNext: "SOUND +", demoNextSong: "SONG +", demoSound: "SOUND +", slotName: "SONG {n}", setSub: "" };
+export const OLD = { pfPrev: "SOUND −", pfNext: "SOUND +", demoNextSong: "SONG +", demoSound: "SOUND +", slotName: "SONG {n}", slotShort: "S", setSub: "" };
 export const W21 = { en: EN, es: ES };

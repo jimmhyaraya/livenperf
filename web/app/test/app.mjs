@@ -212,6 +212,8 @@ await test("help (2.1): the unit's PRESETS / BANKS / BANK LIST / PLACES / BANK f
   for (const [scr, i] of [["SHOW BANK LIST", 2], ["BANK LIST", 3], ["BANKS", 4], ["BANK", 5], ["PLACES", 6], ["PRESETS", 7]]) {
     assert.equal(locate(old, { screen: scr }).n, i, scr + " on the 2.0 annex"); assert.equal(locate(nw, { screen: scr }).n, i, scr + " on the 2.1 annex");
   }
+  assert.equal(locate(mk(["SONG", "DRUMS"]), { screen: "PART DRUMS" }).n, 2, "2.1-dev's PART DRUMS: the DRUMS page");
+  assert.equal(locate(mk(["SONG", "BANK (2/6)"]), { screen: "BANK" }).n, 2, "the unit's own name, with a suffix, wins over the alias");
 });
 console.log(`app: ${n} tests passed (total)`);
 await test("STATS status: playing / SHOW known; a firmware without STATS: unknown", async () => {

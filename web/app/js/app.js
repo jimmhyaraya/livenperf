@@ -148,13 +148,12 @@ const stateBanner = () => STATE_KEYS.includes(lastKey) && !$("banner").hidden;
 // (2.1) is this unit 2.1 or later? the demo says; a unit: see unitV21 (Core: how 2.1 tells itself)
 function unitV21(c) {
   if (backend && backend.kind === "demo") return !!backend.v21;
-  if (c.info && (c.info.rel >= 21 || c.info.lnp >= 3)) return true;   // (INFO's LIVEnPERF release byte, asked of Core)
-  return c.info && c.info.lnp >= 2 ? null : false;                     // (a 2.0 or 2.1 unit: its screen names say which)
+  return !!(c.info && (c.info.rel >= 21 || c.info.lnp >= 3));   // (INFO's LIVEnPERF release byte: 0 on 2.0.x and older)
 }
 const SCREENS21 = new Set(["PRESETS", "BANKS", "BANK LIST", "SHOW BANK LIST", "PLACES", "BANK"]);
 async function onReady() {
   const c = conn;
-  { const v = unitV21(c); if (v != null) setW21(v); }   // (null: unknown, the last unit's words stay)
+  setW21(unitV21(c));
   banner(null);
   needRead = true;
   if (c.quiet) return readNow(c);
@@ -361,7 +360,7 @@ function viewStage() {
         h("button", { class: "small", onclick: () => backend.sim.drums() }, "DRUMS")] : null)) : null;
   const view = [
     dots,
-    h("h1", { class: "big" }, sg ? sg.name || "S" + String(L.song + 1).padStart(2, "0") : "—"),
+    h("h1", { class: "big" }, sg ? sg.name || T("slotShort") + String(L.song + 1).padStart(2, "0") : "—"),
     h("p", { class: "sub" }, sg ? [partsShown(L) ? `${partName(L.song, L.part)} ${L.part + 1} / ${nParts}` : null, keyLabel(sg), SIG[sg.sig] || ""].filter(Boolean).join(" · ") : ""),
     h("div", { class: "card lyrics" }, secs.length ? secs.map((x) => h("div", { class: "sec" + (x.part === L.part ? " on" : ""), "data-part": x.part ?? "" },
       x.title ? h("div", { class: "st" }, x.title) : null, x.lines.map((l) => h("div", { class: isChordLine(l) ? "ch" : "ly" }, l || "\u00a0"))))
