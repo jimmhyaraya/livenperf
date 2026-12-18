@@ -115,7 +115,8 @@ firmware side exists.
 
 2. SAFETY (as approved by Jim: D1 mixed)
    - Never in a release: the whole of cmd 98 is under LNP_TEST; the CI names the file
-     felucca-<ver>-test.fwsc and never attaches it to a Release.
+     felucca-<ver>-test.fwsc (the FM-1's from 2.1: livenperf-fm1-<ver>-test.fwsc; the SMK-37's
+     livenperf-smk37[-elite]-<ver>-test.fwsc) and never attaches it to a Release.
    - Unlock window 60 s; a real control takes it back at once (rc 3 to every command until the next
      UNLOCK): a key or button closed on the matrix's own scan, or a knob's contacts moved. (A knob
      resting between two detents may chatter: turn it to a detent before a run.)
@@ -135,7 +136,8 @@ firmware side exists.
      leave the hash as it was (the table, above).
    - Size: the release has none of it (LNP_TEST=0: no code; checked by the golden renders and the
      size of the release build). The test build: lnp_test.c + lnp_dhash.h.
-   - Build: LNP_TEST=1 sh build.sh --release X.Y -> build/felucca-X.Y-test.fwsc. The workflow builds it
+   - Build: LNP_TEST=1 sh build.sh --release X.Y -> build/felucca-X.Y-test.fwsc (from 2.1:
+     build/livenperf-fm1-X.Y-test.fwsc). The workflow builds it
      on release/v* and release-check, before the release's own, as the run's artifact; never on a
      Release.
    - Host test: tests/lnp_test_test.c (in tests/run_tests.sh).
