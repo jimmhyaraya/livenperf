@@ -848,7 +848,8 @@ UI_SMALL static void lnp_on_touch(uint32_t pressed, uint32_t notes)
             lnp_nsv_touch(LNP_NS_BTN(b));
     for (b = 0; lnp_tch_pad && notes >> b; b++)
         if ((notes >> b) & 1u)
-            lnp_nsv_touch(LNP_NS_PAD(b));
+            lnp_nsv_touch((lnp_tch_bnk >> b) & 1u ? LNP_NS_PAD(b) : LNP_NS_PADX(b));   /* (2.2, S21-15: a pad that asks
+                                                         * for no bank is a no to the cue's question too) */
     if (notes && !lnp_tch_pad)
         lnp_nsv_touch(LNP_NS_KEYS);
     if (!(pressed & ~(1u << panel.btn[B_SAVE])) && !notes)

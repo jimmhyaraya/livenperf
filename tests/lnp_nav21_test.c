@@ -1459,6 +1459,50 @@ int main(int argc, char **argv)
          CHECK(lnp_cur == w && !NSV_ASKED(), "29: a detent after a rest: it goes (%u, want %u, %s)", lnp_cur, w,
                MSG_NOW()));
 
+    /* 30. (2.2, QA S21-15 / NF-01) the cue's question (a clean cue, an edit after it, STOP: "NOT SAVED: AGAIN TO GO") is
+     *     a no to a pedal that asks for no bank (TAP, LATCH, PUNCH, DR MUTE) and to a STAGE pad that asks for none (the
+     *     SMK's TAP pad): the wheel after it asks again, the edit kept. A BANK+ pedal still answers it (that bank) */
+#if BOARD_SMK37 && LNP_PADS
+#define CQ_N 6u
+#else
+#define CQ_N 5u
+#endif
+    for (k = 0; k < CQ_N; k++)
+        FORK(uint32_t c = lnp_cur, w, j;
+             static const uint8_t PA[5] = {LNP_PA_TAP, LNP_PA_LATCH, LNP_PA_PUNCH, LNP_PA_MUTE, LNP_PA_SONGU};
+#if BOARD_SMK37 && LNP_PADS
+             if (k == 5u)
+                 lnp_smk_play = 0, frames(3);            /* (the pads' STAGE mode) */
+#endif
+             track_select(0); frames(2);
+             press(B_PLAY); fm1_ms += 1000; frames(5);
+             fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+             w = lnp_cue;
+             edit_preset();
+             press(B_PLAY); frames(5);
+             CHECK(!song.playing && w != LNP_NONE && lnp_cur == c && lnp_cue == LNP_NONE && NSV_ASKED(),
+                   "30 %u: STOP: the cue's question (%u, %s)", k, lnp_cur, MSG_NOW());
+             fm1_ms += 300;
+             if (k < 5u) {
+                 j = lnp_ped[PA[k]];
+                 pedal(j, 127), fm1_ms += 100, pedal(j, 0);
+             }
+#if BOARD_SMK37 && LNP_PADS
+             else {
+                 CHECK(lnp_smk_stage == 1u, "30: the pads on STAGE (%u)", lnp_smk_stage);
+                 smk__padq(LNP_SP_TAP, 100), frames(3), smk__padq(LNP_SP_TAP, 0), frames(3);
+             }
+#endif
+             if (k == 4u) {
+                 CHECK(lnp_cur == w && !NSV_ASKED(), "30 BANK+: the pedal for that bank answers (%u, want %u, %s)", lnp_cur,
+                       w, MSG_NOW());
+             } else {
+                 CHECK(lnp_cur == c && !NSV_ASKED(), "30 %u: the question gone (%u, %s)", k, lnp_cur, MSG_NOW());
+                 fm1_ms += 300; knob_now(EN_PRESET, 1); frames(3);
+                 CHECK(lnp_cur == c && NSV_ASKED() && lnp_snd_edited(0), "30 %u: then the wheel asks again, the edit kept "
+                       "(%u, %s)", k, lnp_cur, MSG_NOW());
+             });
+
 #if BOARD_SMK37
     /* 28. (2.2, Auditor L3 of 2.1) a MIDI pedal's TAP leaves no id for the next frame: the SMK's own pedal jack asking
      *     NOT SAVED just after it is answered by its own second press (was: keyed to the MIDI pedal, a third press) */

@@ -1438,12 +1438,17 @@ UI_SMALL static void lnp_nsv_ask(uint32_t key)          /* the question, asked b
 }
 UI_SMALL static int lnp_ns_bank(uint32_t id)            /* a control that can ask for a bank (the cue held's answer) */
 {
-    uint32_t k = id >> 8;
+    uint32_t k = id >> 8, c = id & 0xFFu;
 #if BOARD_SMK37
     if (id == LNP_NS_BTN(SMK_BTN_LEFT) || id == LNP_NS_BTN(SMK_BTN_RIGHT))
         return 1;
 #endif
-    return id == LNP_NS_KNOB(EN_PRESET) || id == LNP_NS_PC || k == 3u || k == 5u || k == 6u;   /* (a pedal, a pad) */
+    if (k == 3u)                                         /* (2.2, QA S21-15: a pedal mapped to BANK- / BANK+, or PART- / */
+        return c != LNP_PED_OFF && (c == lnp_ped[LNP_PA_SONGD] || c == lnp_ped[LNP_PA_SONGU] ||   /* PART+ (the parts */
+               (!lnp_parts_on && (c == lnp_ped[LNP_PA_SCND] || c == lnp_ped[LNP_PA_SCNU])));   /* hidden: a bank); TAP,
+                                                         * LATCH, PUNCH, a MUTE are a no) */
+    return id == LNP_NS_KNOB(EN_PRESET) || id == LNP_NS_PC || k == 5u || k == 6u;   /* (a bank's pad: LNP_NS_PAD, the
+                                                         * others LNP_NS_PADX, lnp_tch_bnk; the controller's < >, pedals) */
 }
 /* a control touched (lnp_on_touch, lnp_bw_poll, the pedals' and a PC's): not the one that asked: no, the question
  * gone, its text with it. The cue held's question: any control that asks for a bank may answer it, for its bank */
