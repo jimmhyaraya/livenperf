@@ -24,7 +24,7 @@ request). LIVEnPERF adds:
               A V4 object (3,828 B) written to a V5 unit keeps the unit's faders (firmware); opening a file without
               faders in the editor keeps the unit's too.
               ext[5], ext[6], ext[7] (firmware today, lnp_song.c): ext[5] = 0x5B parts shown (0 hidden), ext[6] = 0xA0 | the
-              SMK's pads mode (0 STAGE, 1 PLAY, 2 SOUNDS, 3 SONG+TRACKS), ext[7] = 0xC0 | 0.9's KEY VELOCITY (written, not
+              SMK's pads mode (0 STAGE, 1 PLAY, 2 SOUNDS, 3 SONG+TRACKS, 4 ENGINE: firmware 2.0.1), ext[7] = 0xC0 | 0.9's KEY VELOCITY (written, not
               read since 1.2). Pad pressure is per sound (P_AT). (cc2d037's ext[5]/ext[6] pad pressure: gone.)
               rsv[0]: bit 0 SHOW at power-off, 1 TIPS OFF, 2 GUIDE seen, 3-4 the SMK's < > (AUTO SONGS PAGES OFF), 5 TAP
               8THS, 7 the 1.0 mark; rsv[2]: bit 1 OUTPUT MONO, 2-6 the PUNCH effect (punch.c order), 7 internal.
