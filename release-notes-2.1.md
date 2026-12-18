@@ -4,7 +4,7 @@ On the SMK-37 the buttons keep their printed names: SAVE is PARA, HOME is PATCH,
 
 ## What is new
 - One word for each thing, everywhere on the unit: PRESET (was sound), BANK (was song; a bank can be a song) and BANK LIST (was setlist). The pages are PRESETS, BANKS, BANK LIST, PLACES and BANK, and a bank without a name shows its slot, B01, B02… (was S01). The pedal and remote actions are BANK-, BANK+, PRST- and PRST+, with the same codes as before, so your pedal and remote mappings still work. The SMK-37 pad modes are STAGE, PLAY, PRESETS, BANKS and ENGINE. GLO > SETUP no longer has NAMES (songs or banks).
-- STAGE keeps the preset big. The PRESETS wheel (SMK-37: K3) works the same way: one step plays the next preset, a second step right after shows the list, and the big view comes back 1 s later. SELECT (SMK-37: K2) now changes the bank directly in rehearsal, in BANK LIST order, with no list in between. While playing, the next bank is cued, as with the pedal.
+- STAGE shows the preset that plays in big letters, in rehearsal and in SHOW. The PRESETS wheel (SMK-37: K3): one step plays the next preset, a second step right after shows the list, and the big view comes back 1 s later. SELECT (SMK-37: K2) now changes the bank directly in rehearsal, in BANK LIST order, with no list in between. While playing, the next bank is cued, as with the pedal.
 - SAVE on STAGE opens three lists side by side:
   - PRESETS: every preset. KNOB 1 plays each one as you scroll, KNOB 2 filters by TYPE (ALL, USER, BASS, KEYS… and FAV last) and KNOB 3 by engine. SAVE is PUT IN BANK. HOME gives back the preset you had before.
   - BANKS: SAVE opens the bank and its pages: PLACES, BANK, NAME, DRUMS, LAYER, MIX.
