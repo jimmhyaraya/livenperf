@@ -12,6 +12,6 @@ static const char *lnp_names(const char *s)
 #define LNX_MK 0x4Eu
 static void lnx_put(uint8_t *b) { b[0] = LNX_MK, b[1] = 1u, b[2] = b[3] = 0; }
 static void lnx_take(const uint8_t *b) { (void)b; }
-/* (1.1-2.0: NAMES = BANKS put the banks' list before the set's, lnp_ui.c lnp_pg_ord; 2.1: no option, that order is the
- * level tree's own) */
-#define lnp_banks 0u
+/* (1.1-2.0: NAMES = BANKS put the banks' list before the set's, lnp_ui.c lnp_pg_ord, lnp_stage.c lnp_open_lv1; 2.1: no
+ * option sets it, 0: that order is the level tree's own) */
+static uint8_t lnp_banks;
