@@ -37,7 +37,7 @@ static void vn_keys_draw(const vs_key *K, const char *const sub[6], uint32_t dea
             vg_frame(a + 2, 284, 76, 34, 1, K[i].act == VA_SAVE ? VS_HI : VS_MID);
         if (sb && *sb) {
             vg_text(K[i].cap, a + 40, 285, VG_BOLD, on ? 0x000000 : dd ? VS_DIM : VS_HI, VG_CENTER);
-            vg_text(sb, a + 40, 301, VG_SMALL, on ? 0x000000 : VS_DIM, VG_CENTER);
+            vg_text(sb, a + 40, 301, VG_SMALL, on ? 0x000000 : K[i].act == VA_SNDS ? VS_HI : VS_DIM, VG_CENTER);
         } else {
             vg_text(K[i].cap, a + 40, 293, VG_BOLD, on ? 0x000000 : dd ? VS_DIM : VS_HI, VG_CENTER);
         }

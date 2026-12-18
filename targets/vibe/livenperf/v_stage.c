@@ -98,7 +98,7 @@ enum { VA_NONE, VA_MODE, VA_TAP, VA_PREV, VA_NEXT, VA_GLO, VA_SAVE, VA_PUNCH, VA
                                                                   * F1..F6; UX Expert / Jim may move them) */
 /* (Jim 2026-12-16, via UX Expert: the screen does not repeat the VIBE's own keys. HOME is Back (RETURN), held 3 s
  * rehearsal / SHOW; SAVE is DATA pressed; PLAY STOP REC the transport; the house key the host's) */
-static const vs_key VS_REH_K[6] = {{"GLO", 0, VA_GLO}, {VT("SOUNDS", "PRESETS"), 0, VA_SNDS}, {"TAP", 0, VA_TAP},
+static const vs_key VS_REH_K[6] = {{"GLO", 0, VA_GLO}, {VT("SOUNDS", "ALL"), VT(0, "PRESETS"), VA_SNDS}, {"TAP", 0, VA_TAP},
                                    {"PADS", 0, VA_PADS}, {VT("<SONG", "<BANK"), 0, VA_PREV}, {VT("SONG>", "BANK>"), 0, VA_NEXT}};
 static const vs_key VS_SHOW_K[6] = {{"PUNCH", 0, VA_PUNCH}, {"DROP", 0, VA_DROP}, {"LATCH", 0, VA_LATCH},
                                     {"PADS", 0, VA_PADS}, {VT("<SONG", "<BANK"), 0, VA_PREV}, {VT("SONG>", "BANK>"), 0, VA_NEXT}};
@@ -670,7 +670,7 @@ static void vs_keys(void)
             vg_frame(a + 2, 284, 76, 34, 1, red ? VS_RE : k[i].act == VA_SAVE ? VS_HI : VS_MID);
         if (sub) {
             vg_text(k[i].cap, a + 40, 285, VG_BOLD, on ? 0x000000 : red ? VS_RE : VS_HI, VG_CENTER);
-            vg_text(sub, a + 40, 301, VG_SMALL, on ? 0x000000 : VS_DIM, VG_CENTER);
+            vg_text(sub, a + 40, 301, VG_SMALL, on ? 0x000000 : k[i].act == VA_SNDS ? VS_HI : VS_DIM, VG_CENTER);   /* (UX V21-02: ALL / PRESETS, both lit) */
         } else {
             vg_text(k[i].cap, a + 40, 293, VG_BOLD, on ? 0x000000 : VS_HI, VG_CENTER);
         }
