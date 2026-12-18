@@ -3,10 +3,7 @@
 # "no longer seen": take its line out, so the check is required again.   Format: QW-id | regex (JavaScript)
 QW-E1 | QW-E1\b
 QW-E2 | QW-E2\b
-QW-E3 | QW-E3\b
-QW-E4 | QW-E4\b
 QW-E9 | QW-E9\b
-QW-N1 | QW-N1\b
 QW-S1 | QW-S1\b
 QW-S2 | QW-S2\b|emulator closed: the header does not keep saying Connected
 QW-S3 | QW-S3\b

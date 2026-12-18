@@ -19,6 +19,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const slow = await Q.serve(dir, { delay: { "/install/firmware/": 2500 } });   // a slow download (2.5 s)
   const betaMan = clone(base); betaMan.beta = true;
   const beta = await Q.serve(Q.site(betaMan));
+  const noBetaMan = clone(base); noBetaMan.beta = false;   // packages.json may have beta on or off: test both on purpose
+  const noBeta = await Q.serve(Q.site(noBetaMan));
   const open = (s, us, o) => Q.openPage(browser, s, us, o);
 
   if (want("dbl")) {   /* double click on Install */
@@ -182,7 +184,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       ok((await text(page, "h1")) === "Instalar LIVEnPERF" && (await page.getAttribute("html", "lang")) === "es", "?lang=es: Spanish, <html lang=es>");
       await connect(page); await page.check("input[value=pro]");
       const w = await text(page, "#warnT"), href = await page.getAttribute("#warnLink", "href"), go = await text(page, "#go");
-      ok(/apaga y enciende el teclado/.test(w) && /XIAO/.test(w) && /1\.4\.1 guarda las canciones/.test(w) && href === "../manual/es/#recovery" && go === `Instalar LIVEnPERF ${base.version} en el SMK-37 Pro`, `ES: warning, recovery link ${href}, button '${go}'`);
+      ok(/apaga y enciende el teclado/.test(w) && /XIAO/.test(w) && (!base.models.pro.note || /1\.4\.1 guarda las canciones/.test(w)) && href === "../manual/es/#recovery" && go === `Instalar LIVEnPERF ${base.version} en el SMK-37 Pro`, `ES: warning, recovery link ${href}, button '${go}'`);
       await Q.shot(page, "inst-390-es-pro-aviso.png");
       await page.click("#lang");
       ok((await page.getAttribute("#warnLink", "href")) === "../manual/#recovery" && /switch the keyboard off and on/.test(await text(page, "#warnT")), "switched to EN: recovery link ../manual/#recovery, warning in EN");
@@ -210,7 +212,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
   }
   if (want("beta")) {
-    for (const [s, b] of [[srv, false], [beta, true]]) {
+    for (const [s, b] of [[noBeta, false], [beta, true]]) {
       const { page, ctx } = await open(s, []);
       const en = await page.isVisible("#betaBox") ? await text(page, "#betaBox") : "";
       await page.click("#lang");
@@ -259,7 +261,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
 
   await browser.close();
-  for (const s of [srv, slow, beta]) s.close();
+  for (const s of [srv, slow, beta, noBeta]) s.close();
   const res = Q.result();
   console.log(res.failed ? `QA UI: ${res.failed} FAIL, ${res.passed} ok` : `QA UI: all ${res.passed} ok`);
   process.exit(res.failed ? 1 : 0);
