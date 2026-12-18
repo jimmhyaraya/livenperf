@@ -12,9 +12,9 @@
 //   1.4: 42 x 90 B (UP3, 3784 B): a file of either layout is written in the unit's, slot k as slot k
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=0b64a07a";
-import { readInfo, bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=0b64a07a";
-import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=0b64a07a";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=d024f518";
+import { readInfo, bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=d024f518";
+import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=d024f518";
 
 // does the file's (or move's) songs need a newer unit than songVer? (v4: 1.4.1's, v5: 2.0's; older songs go to any)
 export const songsNewer = (m, songVer) => { const F = songLayOf(m); return F.v >= 4 && (songVer || 0) < F.v; };

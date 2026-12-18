@@ -4,11 +4,12 @@
 // Receives a context from app.js; every drop goes through app.js's own paths (pickTake5, dropSound5).
 let slot = null;                                       // the song shown (null: the selected one)
 
-import { KCOL } from "./labels.js?v=0b64a07a";
+import { KCOL } from "./labels.js?v=d024f518";
 const songs5 = (c) => c.st.songs.filter((s) => s && s.used && c.v5on(s));
 
 export function libPanel(c) {
   const { h, T, st } = c;
+  const hp = c.hp || ((e) => e), hq = c.hq || (() => null);          // (help, js/help.js: app.js passes them)
   const ss = songs5(c);
   if (!ss.length) return null;
   const s = ss.find((x) => x.slot === slot) || ss.find((x) => x.slot === c.cur()) || ss[0];
@@ -29,10 +30,10 @@ export function libPanel(c) {
   });
   const kn = c.kitNames && c.kitNames(), kit = (kn && kn[s.v5.dkit]) || `${T("v5Kit")} ${s.v5.dkit + 1}`;
   // the title IS the song selector: one control, in the big LNP letter (a name with accents falls back to the system font)
-  const sel = h("select", { class: "lpname" + (/[^\x20-\x7e]/.test(slotName(s)) ? " nolnp" : ""), title: T("lpSong"), "aria-label": T("lpSong") + ": " + T("lpTitle"), onchange: (e) => { slot = +e.target.value; c.render(); } },
-    ss.map((x) => h("option", { value: x.slot, selected: x.slot === s.slot }, slotName(x))));
+  const sel = hp(h("select", { class: "lpname" + (/[^\x20-\x7e]/.test(slotName(s)) ? " nolnp" : ""), title: T("lpSong"), "aria-label": T("lpSong") + ": " + T("lpTitle"), onchange: (e) => { slot = +e.target.value; c.render(); } },
+    ss.map((x) => h("option", { value: x.slot, selected: x.slot === s.slot }, slotName(x)))), "snd.lp.song");
   return h("aside", { class: "libpanel", id: "libpanel", "aria-label": T("lpTitle") },
-    sel,
+    sel, hq("snd.lp", T("lpTitle")),
     c.undoBar ? c.undoBar("drop") : null,
     h("p", { class: "note" }, T("lpHint", { n: c.list5(s).length })),
     h("ol", {}, rows),
