@@ -86,6 +86,9 @@ int main(void)
               song.g[G_ROUTE] == 2 && song.g[G_CHOTH] == 1 && lnp_mpc_off,
           "factory channels: PLAY 1, CTRL and PEDAL SAME (1), MULTI OFF, PC OFF; SLOOP's IN = CH 1, OTHER OFF");
     CHECK(lnp_ped[LNP_PA_DROP] == 85u, "DROP's pedal: CC 85 by default (%u)", lnp_ped[LNP_PA_DROP]);
+    CHECK(!strcmp(LNP_RCN[18], "PRESET") && !strcmp(LNP_RCN[19], "BANK") && lnp_rc[18] == 86u && lnp_rc[19] == 87u &&
+              lnp_rc[20] == 88u, "2.1, UX: the wheels named PRESET (CC 86) and BANK (CC 87), ALGO CC 88 (%s %u, %s %u)",
+          LNP_RCN[18], lnp_rc[18], LNP_RCN[19], lnp_rc[19]);   /* (PAGES and LEVELS before; the codes as they were) */
 
     /* PLAY over MIDI on CONTROL's channel (SAME: 1); channel 3: nobody's, ignored (Jim 2026-12-05) */
     midi(0xB2u, 112u, 127u);

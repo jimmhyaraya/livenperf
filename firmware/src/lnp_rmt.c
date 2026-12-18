@@ -10,7 +10,9 @@
  * rmt[] (one map for the unit). The audio side: lnp_seq.c lnp_on_rmt_msg; GLO > REMOTE, REMOTE 2 here */
 static const char *const LNP_RCN[LNP_RC] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ",
                                             "PLAY", "REC", "OCT-", "OCT+", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4",
-                                            "PAGES", "LEVELS", "ALGO", "FILTER", "SPACE", "DUST", "PUNCH"};
+                                            "PRESET", "BANK", "ALGO", "FILTER", "SPACE", "DUST", "PUNCH"};
+/* (2.1, UX) the two wheels by what they turn on STAGE: SELECT's role (CC 86, PAGES before) the preset, PRESETS' role
+ * (CC 87, LEVELS before) the bank; names only, the codes and the stored map as they were */
 static const uint8_t LNP_RDEF[LNP_RC - 14u] = {116, 117, 118, 119, 86, 87, 88, 3, 9, 14, 15};
 static uint8_t lnp_rsel;                                 /* GLO > REMOTE: the control picked */
 static uint16_t lnp_rpend;                               /* (what LEARN took, to be confirmed: 0x8000 | ch << 8 | code) */
