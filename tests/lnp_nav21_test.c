@@ -995,6 +995,17 @@ int main(int argc, char **argv)
          CHECK(lnp_pon_on() && lnp_pon_row == r, "N21-11: PUT IN BANK, ALGORITHM: the place kept (%u, was %u)", lnp_pon_row,
                r);
          CHECK((uint32_t)song.g[G_BPM] == b, "N21-11: the tempo kept (%d)", song.g[G_BPM]));
+    FORK(uint32_t r;                                     /* (2.2) N21-13: GLO's PEDAL MAP, REMOTE MAP */
+         lnp_open_graph(GR_LPED); frames(2);
+         r = lnp_pact; knob(EN_ALGO, 3);
+         CHECK(g_now() == GR_LPED && lnp_pact == r, "N21-13: PEDAL MAP, ALGORITHM: the row kept (%u, was %u)", lnp_pact, r);
+         knob(EN_K1, 1);
+         CHECK(lnp_pact == r + 1u, "N21-13: PEDAL MAP, KNOB 1: the next row (%u)", lnp_pact);
+         lnp_open_graph(GR_LRMT); frames(2);
+         r = lnp_rsel; knob(EN_ALGO, 3);
+         CHECK(g_now() == GR_LRMT && lnp_rsel == r, "N21-13: REMOTE MAP, ALGORITHM: the row kept (%u, was %u)", lnp_rsel, r);
+         knob(EN_K1, 1);
+         CHECK(lnp_rsel == r + 1u, "N21-13: REMOTE MAP, KNOB 1: the next row (%u)", lnp_rsel));
     FORK(uint32_t v, v2;                                 /* L21-01 */
          press(B_SAVE);
          CHECK(g_now() == GR_BROWSE, "L21-01: PRESETS");
