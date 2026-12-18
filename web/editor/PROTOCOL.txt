@@ -37,6 +37,12 @@ request). LIVEnPERF adds:
               rmt[54] bit 2 the SMK's MODE CONTROL (2.0; lnp_bk accepts it from PR #37). Device tab: js/glo.js.
      41 + b   song bank b. Since 1.4.1 (lnp_song4.h): b = 0..1, 14 x lnp_csong_t of 274 B = 3,836 B (references and the
               mix). Before: b = 0..8, 3 x lnp_song_t of 1,280 B (1.4: 7 banks of 4 x 784 B). An empty song is all zeros.
+     96       NAMES (1.4.1, firmware/src/lnp_bk.c LNP_BK_NAMES; the Global group, after 11 10 1): 4 B {0x4E, 0 SONGS /
+              1 BANKS, 0, 0} (lnp_names.h). From 2.1 the unit has no NAMES option, always BANKS: BK_GET 96 always reads
+              4E 01 00 00. BK_PUT 96 takes 4E 00 and 4E 01 (rc 0) and changes nothing; anything else (another marker,
+              a byte 1 above 1, a length other than 4) rc 2. So a check after a restore that compares what was sent
+              with what is read back (the CRC of each object) must tolerate 96: a 2.0.x backup with SONGS (4E 00 ..)
+              reads back 4E 01 00 00. A 2.1 backup carries 4E 01; a 2.0.x unit that receives it starts with BANKS.
    BK_LIST lists 40..49 (length 0: never saved). Before its snapshot the FM-1 saves what is pending (stopped and not
    in SHOW only).
    A commit is checked as a load: structural errors answer rc 2 (lengths, magics, versions, names, sound kinds,
