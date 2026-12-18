@@ -772,6 +772,37 @@ int main(int argc, char **argv)
                "R1 own, the USER write fails: said, the place on it, the edit still there (%s, stored ATK %d)", ui.msg,
                v[P_ATK]));
 
+    /* 21. (2.1, QA fuzz B) PLACES > STORE onto another, empty place (an edited factory preset): that place is the bank's
+     *     chosen one now, as PUT IN BANK records it: the bank loaded again plays it, the edit there; onto its own place
+     *     nothing more to write */
+    FORK(uint32_t c = lnp_cur, t = song.sel, m, u, h, sd;
+         int16_t a;
+         const lnp_song_t *s = lnp_song(c);
+         for (m = 0; m < LNP_SNDS && lnp_snd_kind(s, m) != LNP_SND_EMPTY; m++)
+             ;
+         edit_preset();
+         t = song.sel, a = trk[t].p[P_ATK];
+         CHECK(m < LNP_SNDS && m != lnp_tsnd[t] && user_of(&trk[t]) >= UP_SLOTS, "B: an empty place %u", m);
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)m; frames(2);
+         lnp_knob_snd(5, 1); frames(2); lnp_knob_snd(5, 1); frames(2);
+         u = user_of(&trk[t]);
+         CHECK(u < UP_SLOTS && lnp_tsnd[t] == m && lnp_place == m && !lnp_snd_edited(t) && !lnp_unsaved(),
+               "B: stored in a USER sound, the player on place %u (%u, %s)", m, lnp_tsnd[t], ui.msg);
+         CHECK(lnp_scn[0].snd[0] == m || lnp_parts_on, "B: the bank's chosen place %u (%u)", m, lnp_scn[0].snd[0]);
+         stage(); fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+         CHECK(lnp_cur != c && !(ui.msg_t && strstr(ui.msg, "NOT SAVED")), "B: the next bank at once (%u)", lnp_cur);
+         lnp_load_now(c); frames(3);
+         h = lnp_place_trk(m);
+         CHECK(lnp_place == m && h < NPART && trk[h].p[P_ATK] == a && user_of(&trk[h]) == u,
+               "B: loaded again, place %u chosen and playing the edit (place %u, player %u, ATK %d, want %d)", m, lnp_place,
+               h, h < NPART ? trk[h].p[P_ATK] : -1, a);
+         trk[h].p[P_ATK] = (int16_t)(a + 2); frames(2);
+         lnp_set_save(); sd = lnp_set_dirty;
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)m; frames(2);
+         lnp_knob_snd(5, 1); frames(2); lnp_knob_snd(5, 1); frames(2);
+         CHECK(!sd && !lnp_set_dirty && user_of(&trk[h]) == u && !lnp_snd_edited(h),
+               "B: STORE onto its own place: the list not written again (dirty %u)", lnp_set_dirty));
+
     if (fails)
         printf("lnp_nav21: %d failures\n", fails);
     else

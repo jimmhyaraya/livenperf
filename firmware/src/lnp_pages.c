@@ -3190,6 +3190,20 @@ UI_SMALL static void lnp_store_q(uint32_t t)
     str_cpy(b + str_len(b), " BANKS", sizeof b - str_len(b));
     ui_message(b);
 }
+/* (2.1, QA fuzz B) STORE put the player on place n: the bank's chosen place now, as PUT IN BANK records it (loaded
+ * again, that place plays); the same one already: nothing to write */
+UI_SMALL static void lnp_store_chosen(uint32_t n, uint32_t t)
+{
+    lnp_scn_t *sc = &lnp_scn[lnp_parts_on ? lnp_scene % LNP_SCN : 0u];
+    uint32_t j = lnp_parts_on ? t : 0u;
+    if (is_drum(&trk[t % NTRK]) || n >= LNP_SNDS)
+        return;
+    lnp_place = (uint8_t)n;
+    if (sc->snd[j] != n) {
+        sc->snd[j] = (uint8_t)n;
+        lnp_set_touch();
+    }
+}
 UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
 {
     const lnp_song_t *s = lnp_song(lnp_cur);
@@ -3298,6 +3312,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
             if (up_store(k, lnp_up_name(nm)) != 0 || !up_used(k)) {
                 if (own) {                           /* (the place written, playing it; the edit still not stored) */
                     lnp_snd_stored(n, t);
+                    lnp_store_chosen(n, t);
                     str_cpy(b, "STORE FAILED: ", sizeof b), up_slot_label(b + 14, k);
                     ui_message(b);
                 } else {
@@ -3310,6 +3325,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
         }
         if (own || lnp_put_snd(n, t) == 0) {
             lnp_snd_stored(n, t);
+            lnp_store_chosen(n, t);
             str_cpy(b, "PRESET STORED", sizeof b);
             if (k < UP_SLOTS)
                 str_cpy(b + 13, " IN ", sizeof b - 13), up_slot_label(b + 17, k);
