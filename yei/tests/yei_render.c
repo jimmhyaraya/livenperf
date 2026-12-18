@@ -109,14 +109,21 @@ int main(int argc, char **argv)
            "> from there: A11 again, back to JUNO and J-106");
     yload(3u * 64u + 63u);                              /* D88 */
     jr_patch_step(1);
-    ycheck(jr_cur(TSEL) == YEI_GO * YEI_GSIZE && eng_idx(TSEL->eng_req) == ENGI_WHEEL, "> from D88: O11 (M, P empty)");
+    ycheck(jr_cur(TSEL) == YEI_GM * YEI_GSIZE && eng_idx(TSEL->eng_req) == ENGI_LADDER && jr_pn() == &YEI_PMONO,
+           "> from D88: M11, LADDER, J-MONO");
     yload(2u * 64u + 8u * 2u + 4u);                     /* C35 */
     jr_group = YEI_GC;
     jr_pad(2);
     ycheck(jr_cur(TSEL) == 3u * 64u + 20u, "GROUP (pad 3): C35 -> D35");
     jr_pad(2);
-    ycheck(jr_cur(TSEL) == 3u * 64u + 20u && jr_group == YEI_GO, "GROUP: D35 -> O (has fewer banks: stays, says so)");
-    jr_pad(2);                                           /* U35: past its banks */
+    ycheck(jr_cur(TSEL) == YEI_GM * 64u + 20u && jr_pn() == &YEI_PMONO, "GROUP: D35 -> M35 (J-MONO)");
+    jr_pad(2);
+    ycheck(jr_cur(TSEL) == YEI_GP * 64u + 20u && jr_pn() == &YEI_PFIVE, "GROUP: -> P35 (J-FIVE)");
+    jr_pad(2);
+    ycheck(jr_cur(TSEL) == YEI_GO * 64u + 20u && jr_pn() == &YEI_PCOMBO, "GROUP: -> O35 (J-COMBO)");
+    jr_pad(2);
+    ycheck(jr_cur(TSEL) == YEI_GE * 64u + 20u && jr_pn() == &YEI_P80, "GROUP: -> E35 (J-80)");
+    jr_pad(2);                                           /* U35: empty */
     jr_pad(2);
     ycheck(jr_cur(TSEL) == 20u && jr_group == YEI_GA, "GROUP: .. -> U (banks 1-4) -> A35");
 
@@ -240,16 +247,16 @@ int main(int argc, char **argv)
     jr_write = 0;
     yload(YEI_GO * YEI_GSIZE + 1u);                     /* J-COMBO (the stand-in panel) with WHEEL's preset */
     ydraw();
-    yshot("stub_combo");
+    yshot("jcombo");
     yload(0);
     jr_force = &YEI_PMONO;
     ydraw();
-    yshot("stub_mono");
+    yshot("jmono");
     jr_force = &YEI_PFIVE;
     jr_page = 1;
     jr_hot = 3;
     ydraw();
-    yshot("stub_five");
+    yshot("jfive");
     jr_force = 0;
     jr_page = 0;
     yload(YEI_GE * YEI_GSIZE);                          /* J-80: E11 (DUAL BRASS), its LAYERS page */
