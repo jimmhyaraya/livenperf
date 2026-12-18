@@ -10,7 +10,7 @@
   ],
   "play": "https://livenperf.jimmhy.band/yei/emu/",
   "cheat": "https://livenperf.jimmhy.band/yei/",
-  "image": "docs/yei/fmhub.png",
+  "image": "docs/fmhub.png",
   "color": "#8B1E3F",
   "sounds": "no samples: synthesised voices only. Factory patches: the J-106 groups use the Juno-106 (SysEx) and Juno-60 (tape) patch data as shipped in Ultramaster KR-106 and Jr-106 (GPL-3.0); J-MONO, J-FIVE, J-COMBO and J-80 presets are LIVEnPERF's own (GPL-3.0). Roland, Juno, Moog, Minimoog, Sequential, Prophet, Yamaha, CS-80 and Farfisa are trademarks of their owners, named only to describe what inspired each synth; not affiliated with them, nor with M-VAVE.",
   "built_on": [

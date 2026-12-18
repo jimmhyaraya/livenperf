@@ -1,0 +1,24 @@
+name: build
+# LIVEnPERF Yei Edition: the SMK-37 Pro and Elite packages (the run's artifact "packages"; nothing is published).
+on:
+  push:
+  workflow_dispatch:
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    uses: zvenson/fm1-build/.github/workflows/build.yml@v1
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    with:
+      build: |
+        python3 -m pip install -q fonttools Pillow
+        FELUCCA_SLICE=0 FELUCCA_JUNO=1 BOARD=smk37 MODEL=elite sh ./build.sh --release 0.1
+        mv build/felucca-smk37-elite-0.1.fwsc build/livenperf-yei-smk37-elite-0.1.fwsc
+        FELUCCA_SLICE=0 FELUCCA_JUNO=1 BOARD=smk37 sh ./build.sh --release 0.1
+        mv build/felucca-smk37-0.1.fwsc build/livenperf-yei-smk37-pro-0.1.fwsc
+        ls -la build
+      packages: build/*.fwsc
