@@ -3189,16 +3189,15 @@ UI_SMALL static void lnp_store_q(uint32_t t)
     ui_message(b);
 }
 /* (2.1, QA fuzz B) STORE put the player on place n: the bank's chosen place now, as PUT IN BANK records it (loaded
- * again, that place plays); the same one already: nothing to write */
+ * again, that place plays); the same one already: nothing to write. 2.0's places only: with the parts (T1-T3,
+ * LNP_PARTS_KEEP) STORE stores into a sound, the parts' sounds stay as their SCENES page made them */
 UI_SMALL static void lnp_store_chosen(uint32_t n, uint32_t t)
 {
-    lnp_scn_t *sc = &lnp_scn[lnp_parts_on ? lnp_scene % LNP_SCN : 0u];
-    uint32_t j = lnp_parts_on ? t : 0u;
-    if (is_drum(&trk[t % NTRK]) || n >= LNP_SNDS)
+    if (lnp_parts_on || is_drum(&trk[t % NTRK]) || n >= LNP_SNDS)
         return;
     lnp_place = (uint8_t)n;
-    if (sc->snd[j] != n) {
-        sc->snd[j] = (uint8_t)n;
+    if (lnp_scn[0].snd[0] != n) {
+        lnp_scn[0].snd[0] = (uint8_t)n;
         lnp_set_touch();
     }
 }
