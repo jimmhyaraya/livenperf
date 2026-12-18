@@ -95,14 +95,15 @@ int main(int argc, char **argv)
     ycheck(eng_idx(TSEL->eng_req) == ENGI_JUNO && jr_pn() == &YEI_P106 && jr_cur(TSEL) == 0u,
            "power-on: track 1 J-106, A11 (preset number 0)");
     ycheck(yei_panel_for(ENGI_JUNO) == &YEI_P106 && yei_panel_for(ENGI_WHEEL) == &YEI_PCOMBO &&
-           !yei_panel_for(ENGI_FM6), "yei_panel_for: JUNO J-106, WHEEL J-COMBO, FM6 none");
+           yei_panel_for(ENGI_DUAL) == &YEI_P80 && !yei_panel_for(ENGI_FM6),
+           "yei_panel_for: JUNO J-106, WHEEL J-COMBO, DUAL J-80, FM6 none");
     jr_patch_step(1);
     ycheck(jr_cur(TSEL) == 1u && TSEL->preset == 1u, "> : A11 -> A12");
     jr_patch_step(-1);
     jr_patch_step(-1);
     c = jr_cur(TSEL);
-    ycheck(c == YEI_GO * YEI_GSIZE + yg_count(YEI_GO) - 1u && eng_idx(TSEL->eng_req) == ENGI_WHEEL &&
-           jr_pn() == &YEI_PCOMBO, "< from A11: the last of group O (U empty, M P not in this build): WHEEL, J-COMBO");
+    ycheck(c == YEI_GE * YEI_GSIZE + yg_count(YEI_GE) - 1u && eng_idx(TSEL->eng_req) == ENGI_DUAL &&
+           jr_pn() == &YEI_P80, "< from A11: the last of group E (U empty): DUAL, J-80");
     jr_patch_step(1);
     ycheck(jr_cur(TSEL) == 0u && eng_idx(TSEL->eng_req) == ENGI_JUNO && jr_pn() == &YEI_P106,
            "> from there: A11 again, back to JUNO and J-106");
@@ -251,6 +252,23 @@ int main(int argc, char **argv)
     yshot("stub_five");
     jr_force = 0;
     jr_page = 0;
+    yload(YEI_GE * YEI_GSIZE);                          /* J-80: E11 (DUAL BRASS), its LAYERS page */
+    ycheck(eng_idx(TSEL->eng_req) == ENGI_DUAL && jr_pn() == &YEI_P80 && jr_cur(TSEL) == YEI_GE * YEI_GSIZE,
+           "E11: DUAL, the J-80 panel");
+    ydraw();
+    yshot("j80_layers");
+    jr_page = 1;
+    jr_hot = 0;
+    ydraw();
+    yshot("j80_filter");
+    jr_page = 0;
+    jr_patch = 1;
+    jr_group = YEI_GE;
+    jr_bank = 1;
+    ydraw();
+    yshot("j80_patch");
+    jr_patch = 0;
+    yload(0);
     ui.confirm = CF_YEI_RESTORE;
     ydraw();
     yshot("restore_all_dialog");

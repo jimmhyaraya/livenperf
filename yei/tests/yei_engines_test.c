@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition: host tests of the engines J-MONO (LADDER, 14), J-FIVE (POLYMOD, 15) and J-COMBO (WHEEL's COMBO sounds, 7),
+/* Yei Edition: host tests of the engines J-MONO (LADDER, 14), J-FIVE (POLYMOD, 15), J-COMBO (WHEEL's COMBO sounds, 7)
+ * and J-80 (DUAL, 16),
  * with the same sources as the firmware (through hostsim.c, as regress.c):
  *   1. every factory preset of the three loads as ui.c apply_preset_to loads it (the defaults, the preset, the
  *      engines.c yei_preset_x extras): every value in its range, the names short and free of trademarks;
@@ -11,13 +12,14 @@
  *      LEVELS=1 next to JUNO's (the trims of the presets: eng_ladder.c LADDER_X ..);
  *   4. CPU: ns per sample per voice of each preset with 8 keys held (the engine's voice cap), against JUNO's heaviest
  *      of its first 64 patches (hostsim.c tracks_cost: the fastest of four 2 s stretches, idle subtracted). The ratio
- *      is checked against YEI_CPU_MAX x JUNO (CPU=0 skips this part).
+ *      is checked against YEI_CPU_MAX x JUNO, J-80's against YEI_CPU_MAX80 (its eight voices) (CPU=0 skips this part).
  *   build/host/yei_engines_test      (tests/run_tests.sh builds and runs it) */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
 
 #define YEI_CPU_MAX 1.6           /* a J-MONO / J-FIVE / J-COMBO voice: at most this many JUNO voices */
+#define YEI_CPU_MAX80 1.0         /* a J-80 voice: at most one JUNO voice (eight of them, the JUNO six) */
 #define LIM_RAW (8 * 32768)       /* one voice into track_render: at most 8x full scale (a Q15 voice is out << 1 of VOICE_FS;
                                    * the ladder's resonance and the mixer drive go past it by design, as in LIVEnPERF);
                                    * past this, a sum of eight could wrap int32 in fx.c */
@@ -25,8 +27,10 @@
 #define LIM_QUIET 250
 
 /* the engines, their group's first preset, the first of Yei Edition's own (before it: LIVEnPERF's, with its trims) */
-static const struct { uint32_t e, p0, own; const char *panel; } YE[3] = {
-    {ENGI_LADDER, 0, 12, "J-MONO"}, {ENGI_POLYMOD, 0, 12, "J-FIVE"}, {ENGI_WHEEL, WHEEL_COMBO_P0, WHEEL_COMBO_P0 + 7, "J-COMBO"},
+#define NYE 4u
+static const struct { uint32_t e, p0, own; const char *panel; double cpu; } YE[NYE] = {
+    {ENGI_LADDER, 0, 12, "J-MONO", YEI_CPU_MAX}, {ENGI_POLYMOD, 0, 12, "J-FIVE", YEI_CPU_MAX},
+    {ENGI_WHEEL, WHEEL_COMBO_P0, WHEEL_COMBO_P0 + 7, "J-COMBO", YEI_CPU_MAX}, {ENGI_DUAL, 0, 0, "J-80", YEI_CPU_MAX80},
 };
 static int fails;
 #define FAIL(...) (printf("FAIL: " __VA_ARGS__), printf("\n"), fails++)
@@ -84,7 +88,8 @@ static void check_load(uint32_t e, uint32_t pi, cres_t *res)
     const engine_t *en = ENGINES[e];
     const char *nm = en->presets[pi].name;
     static const char *const TM[] = {"JUNO", "MOOG", "MINIMOOG", "PROPHET", "FARFISA", "VOX", "HAMMOND", "ROLAND",
-                                     "SEQUENTIAL", "OBERHEIM", "KORG", "YAMAHA", "LESLIE", "CONTINENTAL"};
+                                     "SEQUENTIAL", "OBERHEIM", "KORG", "YAMAHA", "LESLIE", "CONTINENTAL", "CS-80", "CS80",
+                                     "VANGELIS", "BLADE", "RUNNER", "CHARIOTS"};
     track_t *t = &trk[0];
     uint32_t i, k;
     (void)res;
@@ -237,10 +242,10 @@ int main(void)
 {
     uint32_t y, pi, nv;
     int levels = getenv("LEVELS") != 0, cpu = !getenv("CPU") || atoi(getenv("CPU")) != 0;
-    double juno_db[256], jmed, juno_v = 0, juno_sum = 0, worst[3] = {0};
+    double juno_db[256], jmed, juno_v = 0, juno_sum = 0, worst[NYE] = {0};
     const char *juno_worst = "";
-    uint32_t nj = 0, i, j, np[3] = {0};
-    for (y = 0; y < 3u; y++) {
+    uint32_t nj = 0, i, j, np[NYE] = {0};
+    for (y = 0; y < NYE; y++) {
         const engine_t *en = ENGINES[YE[y].e];
         np[y] = en->npresets - YE[y].p0;
         if (np[y] < 16u || np[y] > 32u || np[y] % 8u)
@@ -255,8 +260,8 @@ int main(void)
                        en->presets[pi].name, r.dc == 0xFFu ? "every pitch" : "some pitches");
         }
     }
-    printf("yei: %u + %u + %u presets loaded (every value in range, names ok), engines alone: sound, headroom, DC: %s\n",
-           np[0], np[1], np[2], fails ? "FAIL" : "ok");
+    printf("yei: %u + %u + %u + %u presets loaded (every value in range, names ok), engines alone: sound, headroom, DC: %s\n",
+           np[0], np[1], np[2], np[3], fails ? "FAIL" : "ok");
     /* the loudness reference: JUNO's 256 patches, their median */
     for (pi = 0; pi < 256u; pi += levels ? 1u : 8u) {
         cres_t r;
@@ -273,7 +278,7 @@ int main(void)
                 juno_db[j] = d;
             }
     jmed = juno_db[nj / 2u];
-    for (y = 0; y < 3u; y++) {
+    for (y = 0; y < NYE; y++) {
         const engine_t *en = ENGINES[YE[y].e];
         for (pi = YE[y].p0; pi < en->npresets; pi++) {
             cres_t r = child(check_mix, YE[y].e, pi);
@@ -308,7 +313,7 @@ int main(void)
     }
     printf("yei: CPU, ns per sample per voice (host, idle %.1f ns subtracted); JUNO mean %.1f, heaviest %.1f (%s)\n",
            idle_ns, juno_sum / 64.0, juno_v, juno_worst);
-    for (y = 0; y < 3u; y++) {
+    for (y = 0; y < NYE; y++) {
         const engine_t *en = ENGINES[YE[y].e];
         double sum = 0;
         const char *wn = "";
@@ -324,8 +329,8 @@ int main(void)
                        v, nv, v / juno_v);
         }
         printf("yei: %-7s (%s) mean %6.1f, heaviest %6.1f ns/voice (%s): %.2f x JUNO's heaviest %s\n", YE[y].panel,
-               en->name, sum / np[y], worst[y], wn, worst[y] / juno_v, worst[y] <= YEI_CPU_MAX * juno_v ? "ok" : "FAIL");
-        if (worst[y] > YEI_CPU_MAX * juno_v)
+               en->name, sum / np[y], worst[y], wn, worst[y] / juno_v, worst[y] <= YE[y].cpu * juno_v ? "ok" : "FAIL");
+        if (worst[y] > YE[y].cpu * juno_v)
             fails++;
     }
     return fails != 0;

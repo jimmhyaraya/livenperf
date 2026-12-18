@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Fabio Lopes Music (FLM Firmware Lab)
  * Jr-106: the SMK-37 Pro's panel and screen for the JUNO engine (eng_juno.c), as the approved panel map has them.
  * LIVEnPERF Yei Edition: the same panel made table-driven, one yei_panel_t per synth (yei_panel.h, yei_panels_*.c):
- * J-106 (JUNO), J-MONO (LADDER), J-FIVE (POLYMOD), J-COMBO (WHEEL). The selected track's engine picks the panel
+ * J-106 (JUNO), J-MONO (LADDER), J-FIVE (POLYMOD), J-COMBO (WHEEL), J-80 (DUAL). The selected track's engine picks the panel
  * (yei_panel_for); active while that track plays a Yei synth and the screen is on HOME with no menu, layer or dialog
  * open (jr_active). Anything else is Felucca as ever.
  *   K1..K8      three pages of the panel's (yei_page_t), PAD 1 (KNOBS) or KNOB BANK cycles them, each in its colour.
@@ -17,7 +17,7 @@
  *   PADS        SWITCHES layer: pad 1 KNOBS and pad 3 GROUP (the framework's), the others the synth's (pad_press /
  *               pad_lit; J-106: RANGE PULSE SAW PWM-LFO/MAN ENV+/- ENV/GATE | CHORUS OFF I II I+II, LFO TRIG, HOLD, ARP,
  *               MANUAL). PATCH layer (PATCH tapped): top row = BANK, bottom row = NUMBER, OCT- / OCT+ = the group
- *               (A B: 106, C D: 60, M: J-MONO, P: J-FIVE, O: J-COMBO, U: the user's; an empty group is skipped)
+ *               (A B: 106, C D: 60, M: J-MONO, P: J-FIVE, O: J-COMBO, E: J-80, U: the user's; an empty group is skipped)
  *   PATCH       tap: the PATCH layer; held: the menu (Felucca's HOME; Yei: RESTORE ALL there). < / > and K4 on Felucca
  *               pages: the presets in the order yei_order_at gives (yei_store.c; the web editor sets it)
  *   BT          tap: SAVE in place (the user's version of the preset, yei_store_save; a U preset: its slot again);
@@ -27,7 +27,7 @@
  *               loaded again); a tap does nothing
  *   MOD wheel   vibrato from the LFO (voice.c), as pushing the Juno's bender lever
  * Every preset load goes through yei_store_load first (the user's version, when there is one; the EDITED tag).
- * Preset numbers (yei_panel.h): group * 64 + bank * 8 + number, groups A B C D M P O U. */
+ * Preset numbers (yei_panel.h): group * 64 + bank * 8 + number, groups A B C D M P O E U. */
 #if (BOARD_SMK37 || defined(JR_HOST)) && FELUCCA_JUNO
 #define JR106 1
 #if defined(JR_HOST) && !BOARD_SMK37                /* tests/yei_render.c: the screen alone, on the host */
@@ -45,7 +45,7 @@ static int16_t jr_host_fader[4];
 #define JR_FADER(i) fm1_in.fader[i]
 #endif
 #include "yei_panel.h"
-#define YEI_NPRESETS YEI_NPRESET                     /* the store's key space: the 512 preset numbers (yei_panel.h) */
+#define YEI_NPRESETS YEI_NPRESET                     /* the store's key space: the 576 preset numbers (yei_panel.h) */
 #include "yei_store.h"
 #include "yei_logos.h"                               /* tools/gen_jr_logo.py: the striped J-106, J-MONO .. */
 static int up_store(uint32_t k, const char *name);  /* (upreset.c) */
@@ -65,8 +65,13 @@ static void apply_preset_rec(track_t *t, uint32_t pi, const preset_t *over);   /
 #else
 #define YEI_E_FIVE YEI_NOENG
 #endif
+#ifdef ENGI_DUAL
+#define YEI_E_80 ENGI_DUAL
+#else
+#define YEI_E_80 YEI_NOENG
+#endif
 #define JR_NUSER 32u                   /* U group: Felucca's user slots, banks 1..4 */
-/* the groups: A B C D the JUNO's 256 (the Juno-106's, the Juno-60's), M P O each synth's own, U the user's */
+/* the groups: A B C D the JUNO's 256 (the Juno-106's, the Juno-60's), M P O E each synth's own, U the user's */
 static const yei_group_t YEI_GROUPS[YEI_NGRP] = {
     {'A', &YEI_P106, ENGI_JUNO, 0, 64, "106", 0xFF6E14},
     {'B', &YEI_P106, ENGI_JUNO, 64, 64, "106", 0xFFC800},
@@ -75,6 +80,7 @@ static const yei_group_t YEI_GROUPS[YEI_NGRP] = {
     {'M', &YEI_PMONO, YEI_E_MONO, 0, 0, "MONO", 0xC98A4B},
     {'P', &YEI_PFIVE, YEI_E_FIVE, 0, 0, "POLY 5", 0xF2C94C},
     {'O', &YEI_PCOMBO, ENGI_WHEEL, 5, 24, "COMBO", 0xD62828},    /* WHEEL_PRESETS[5..28] (eng_wheel.c WHEEL_COMBO_P0) */
+    {'E', &YEI_P80, YEI_E_80, 0, 0, "80", 0x8B1E3F},
     {'U', 0, YEI_NOENG, 0, JR_NUSER, "USER", 0xC8C8C8},
 };
 
@@ -101,9 +107,9 @@ static uint16_t jr_caught_of = 0xFFFF;                           /* .. for this 
 
 const yei_panel_t *yei_panel_for(uint8_t engi)
 {
-    static const yei_panel_t *const P[4] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO};
+    static const yei_panel_t *const P[5] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
     uint32_t i;
-    for (i = 0; i < 4u; i++)
+    for (i = 0; i < 5u; i++)
         if (P[i]->engi == engi && engi != YEI_NOENG)
             return P[i];
     return 0;
@@ -590,13 +596,13 @@ static uint32_t jr_group_step(uint32_t g, int32_t d)
     return g;
 }
 
-/* GROUP (pad 3): A -> B -> C -> D -> M -> P -> O -> U -> A (the empty ones skipped), the same bank and number (as the
+/* GROUP (pad 3): A -> B -> C -> D -> M -> P -> O -> E -> U -> A (the empty ones skipped), the same bank and number (as the
  * Juno's GROUP button) */
 static void jr_group_next(void)
 {
     uint32_t cur = jr_cur(TSEL), pos = cur == YEI_NONE ? 0u : cur % YEI_GSIZE;
     jr_group = (uint8_t)jr_group_step(jr_group, 1);
-    if (pos >= yg_count(jr_group)) {                    /* (U has banks 1..4; M P O as many as their presets) */
+    if (pos >= yg_count(jr_group)) {                    /* (U has banks 1..4; M P O E as many as their presets) */
         jr_say_banks(jr_group);
         return;
     }

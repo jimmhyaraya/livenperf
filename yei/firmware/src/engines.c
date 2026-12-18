@@ -50,6 +50,7 @@ typedef struct { int8_t x[8]; } yei_px_t;
 #include "eng_juno.c"           /* JUNO: the Juno-106 (Jr-106; the KR-106's constants, GPL-3.0) */
 #include "eng_ladder.c"         /* Yei Edition: LADDER (J-MONO), from LIVEnPERF (GPL-3.0-only) */
 #include "eng_polymod.c"        /* Yei Edition: POLYMOD (J-FIVE), from LIVEnPERF; uses eng_ladder.c's lad4 */
+#include "eng_dual.c"           /* Yei Edition: DUAL (J-80); uses eng_ladder.c's ladder_shape */
 #endif
 
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
@@ -78,6 +79,7 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_JUNO,                   /* 13 (Jr-106: in SLICE's place) */
     &ENG_LADDER,                 /* 14 (Yei Edition: ENGI_LADDER, J-MONO) */
     &ENG_POLYMOD,                /* 15 (Yei Edition: ENGI_POLYMOD, J-FIVE) */
+    &ENG_DUAL,                   /* 16 (Yei Edition: ENGI_DUAL, J-80) */
 #endif
 };
 
@@ -93,6 +95,8 @@ static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
         x = &LADDER_X[pi];
     else if (e == ENGI_POLYMOD && pi < NELEM(POLYMOD_X))
         x = &POLYMOD_X[pi];
+    else if (e == ENGI_DUAL && pi < NELEM(DUAL_X))
+        x = &DUAL_X[pi];
     else if (e == ENGI_WHEEL && pi < NELEM(WHEEL_X))
         x = &WHEEL_X[pi];
     if (!x)
@@ -117,6 +121,8 @@ static void yei_uni_spread(track_t *t, voice_t *v, uint32_t r)
         v->ph[2] += r >> 1;
     } else if (t->engine == ENGI_POLYMOD) {
         v->ph[1] += uni_turns(r, v->pitch16, t->p[P_E2] * 16);
+    } else if (t->engine == ENGI_DUAL) {
+        v->ph[1] += uni_turns(r, v->pitch16, t->p[P_E2] * 16 / 100);
     }
 }
 #endif
@@ -169,8 +175,8 @@ static const char *snd_missing(const track_t *t, uint32_t *code)
  * stores and the protocol hold them); only this table orders them */
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #if FELUCCA_JUNO
-    13, 14, 15, 7,               /* Yei Edition: J-106 (JUNO), J-MONO (LADDER), J-FIVE (POLYMOD), J-COMBO (WHEEL); the
-                                  * other engines stay in the code, nothing picks them */
+    13, 14, 15, 7, 16,           /* Yei Edition: J-106 (JUNO), J-MONO (LADDER), J-FIVE (POLYMOD), J-COMBO (WHEEL), J-80
+                                  * (DUAL); the other engines stay in the code, nothing picks them */
 #else
     0,                           /* ANALOG */
     12,                          /* FM6 */

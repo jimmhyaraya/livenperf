@@ -354,7 +354,7 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
                 seed = seed * 1664525u + 1013904223u;
                 v->ph[0] += seed;
 #if FELUCCA_JUNO
-                yei_uni_spread(t, v, seed);                 /* Yei Edition: LADDER's / POLYMOD's other oscillators */
+                yei_uni_spread(t, v, seed);                 /* Yei Edition: LADDER's / POLYMOD's / DUAL's others */
 #endif
             }
         } else {                                            /* legato: new pitch, same envelope */

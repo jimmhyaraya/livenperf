@@ -331,8 +331,8 @@ int main(void)
         check("save_named: a name of 13 or one with a control character refused (nothing written)",
               yei_store_save_named(8, "THIRTEEN CHRS") == YEI_EARG && yei_store_save_named(8, "A\tB") == YEI_EARG &&
               !yei_store_edited(8));
-        check("preset numbers past 511 refused", yei_store_save(512) == YEI_EARG && yei_store_reset(600) == YEI_EARG &&
-              !yei_store_edited(512) && yei_store_load(9999, &pr, nm) == 0);
+        check("preset numbers past 575 refused", yei_store_save(YEI_PRESET_MAX) == YEI_EARG &&
+              yei_store_reset(600) == YEI_EARG && !yei_store_edited(YEI_PRESET_MAX) && yei_store_load(9999, &pr, nm) == 0);
         song.playing = 1;
         {
             uint64_t p0 = progs;
@@ -731,8 +731,8 @@ int main(void)
         static uint16_t l[YEI_NPRESETS];
         wipe();
         n = request(ED_YEI_INFO, a, 0);
-        check("82 YEI_INFO: format 1, YEI_NPRESETS, 512, 128, 0 edited, no order", n == 10 && rep[0] == 1 &&
-              ed_yei_u14(rep + 1) == YEI_NPRESETS && ed_yei_u14(rep + 3) == 512 && ed_yei_u14(rep + 5) == 128 &&
+        check("82 YEI_INFO: format 1, YEI_NPRESETS, 576, 128, 0 edited, no order", n == 10 && rep[0] == 1 &&
+              ed_yei_u14(rep + 1) == YEI_NPRESETS && ed_yei_u14(rep + 3) == YEI_PRESET_MAX && ed_yei_u14(rep + 5) == 128 &&
               ed_yei_u14(rep + 7) == 0 && rep[9] == 0);
         for (i = 0; i < YEI_NPRESETS; i++)
             l[i] = (uint16_t)((i * 37u + 11u) % YEI_NPRESETS);
@@ -804,9 +804,9 @@ int main(void)
             request(ED_YEI_PUT, a, 4 + 2u * P_COUNT + 32u);
             check("87 YEI_PUT with an empty name: rc 1, the stored one kept", rep[2] == 1 && yei_store_edited(300) &&
                   (yei_store_load(300, 0, nm), !strcmp(nm, "YEI PUT")));
-            a[0] = 0; a[1] = 4;                          /* 512 */
+            a[0] = YEI_PRESET_MAX & 127u; a[1] = YEI_PRESET_MAX >> 7;   /* 576: past the key space */
             request(ED_YEI_RESET, a, 2);
-            check("88 YEI_RESET 512: rc 1", rep[2] == 1);
+            check("88 YEI_RESET 576: rc 1", rep[2] == 1);
             a[0] = 300 & 127; a[1] = 300 >> 7;
             song.playing = 1;
             request(ED_YEI_RESET, a, 2);

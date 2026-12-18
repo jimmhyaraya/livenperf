@@ -181,21 +181,22 @@ Jr-106's track).
 | **M** | MONO | as many as it has | J-MONO's presets |
 | **P** | POLY 5 | as many as it has | J-FIVE's presets |
 | **O** | COMBO | as many as it has | J-COMBO's presets |
-| **U** | USER | 1–4 | your 32 sounds (of any of the four synths), U11–U48 |
+| **E** | 80 | 1–3 | J-80's presets (two layers a voice, eight voices) |
+| **U** | USER | 1–4 | your 32 sounds (of any of the five synths), U11–U48 |
 
 Each synth is its group(s): choosing a preset of another group plays it on that synth, and the screen, pads, colours
 and knobs change with it. Inside the firmware a preset is numbered group × 64 + bank × 8 + number (A11 = 0, M11 = 256,
-U11 = 448): the web editor's order and the edited versions use these numbers.
+E11 = 448, U11 = 512): the web editor's order and the edited versions use these numbers.
 
 A patch is named by its group, bank and number, like the Juno: **A15** is group A, bank 1, number 5.
 
 ### Choosing a patch
 
 - **< / >**: one patch at a time, through all the groups (empty U slots are skipped), in the order set in the web
-  editor (by default A11 ... D88, M, P, O, U).
+  editor (by default A11 ... D88, M, P, O, E, U).
 - **PATCH layer**: tap PATCH. Top row = **BANK 1–8**, bottom row = **NUMBER 1–8**: press a bank, then a number,
   and the patch loads. **OCT− / OCT+** choose the group. The screen lists the 8 patches of the bank.
-- **Pad 3 (GROUP)**: the same bank and number in the next group (A15 → B15 → C15 ... M P O U); a group with fewer
+- **Pad 3 (GROUP)**: the same bank and number in the next group (A15 → B15 → C15 ... M P O E U); a group with fewer
   banks says so.
 
 When you change a sound, an **asterisk** appears after its name (*Moving Strings\**), like the Juno-106's MANUAL

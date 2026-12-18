@@ -13,9 +13,9 @@
 #                   (tests/target_budget.txt, +10 %; exact, static).
 #   voices          the budget of 8, steal fades, MONO / LEGATO / UNISON keep their note, the VOICE cap,
 #                   no hanging notes on any MIDI / key routing.
-# YEI (tests/yei_engines_test.c, tests/yei_panels_test.c): Yei Edition's engines LADDER POLYMOD and WHEEL's COMBO
-#                   sounds (every preset: load, ranges, names, sound, headroom, mix, levels, CPU per voice against JUNO),
-#                   the J-MONO / J-FIVE / J-COMBO panel tables and their pad functions.
+# YEI (tests/yei_engines_test.c, tests/yei_panels_test.c): Yei Edition's engines LADDER POLYMOD DUAL and WHEEL's
+#                   COMBO sounds (every preset: load, ranges, names, sound, headroom, mix, levels, CPU per voice against
+#                   JUNO), the J-MONO / J-FIVE / J-COMBO / J-80 panel tables and their pad functions.
 # FELUCCA-ENGINES (engines/tests, MIT): ANALOG LOFI TRIO WHEEL NOISE on their own host against their golden renders,
 #                   once with their own tables and once with build/gen's (the two generators agree).
 # ENGINE MEMORY (tests/union_test.c, 1.5): engine switches on a part (every pair and A -> B -> A of the engines that
@@ -425,9 +425,9 @@ if [ -f build/gen/felucca_tables.h ]; then
     mkdir -p build/reverb_demo
     run "REVERB TYPE: ROOM / SPRING bit-identical, SPRING and HALL decay / stability / level, HALL silence / stereo / ringing, model changes, cost, demos" "$OUT/reverb_test" build/fx_demo build/reverb_demo
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_engines_test" tests/yei_engines_test.c -lm
-    run "Yei Edition: J-MONO (LADDER), J-FIVE (POLYMOD), J-COMBO (WHEEL COMBO): every preset loads, sounds, no overflow / clipping, levels, CPU per voice vs JUNO" "$OUT/yei_engines_test"
+    run "Yei Edition: J-MONO (LADDER), J-FIVE (POLYMOD), J-COMBO (WHEEL COMBO), J-80 (DUAL): every preset loads, sounds, no overflow / clipping, levels, CPU per voice vs JUNO" "$OUT/yei_engines_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_panels_test" tests/yei_panels_test.c -lm
-    run "Yei Edition: the J-MONO / J-FIVE / J-COMBO panel tables (every knob a real parameter) and their pads" "$OUT/yei_panels_test"
+    run "Yei Edition: the J-MONO / J-FIVE / J-COMBO / J-80 panel tables (every knob a real parameter) and their pads" "$OUT/yei_panels_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm
     run "regression: golden renders, health, voices, CPU budget (2ND CORE OFF: one core)" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
     $CC -O2 -w -DFELUCCA_CPU2=0 -Ibuild/gen -Ifirmware/src -o "$OUT/regress_cpu2_0" tests/regress.c -lm

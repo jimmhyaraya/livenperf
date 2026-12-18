@@ -24,6 +24,11 @@ WHERE (SMK-37, BOARD_SMK37; hal/fm1_flash_map.h FL_YEI_LO / FL_YEI_HI)
 
 LAYOUT (format 1)
 
+  The key space is 576 preset numbers (YEI_PRESET_MAX; 512 before J-80's group E). The layout did not change:
+  a key holds n < 4096, an order still fits 6 chunks of 96. A firmware with the old 512 reads a store written with
+  576 as it always did, minus the records of 512..575 and an order longer than 512 (refused as malformed: the
+  natural order then).
+
   sector (4096 B):
     0   u32 magic "YEIS" (0x53494559)
     4   u16 format 1, u16 entries a sector (19)
@@ -33,11 +38,11 @@ LAYOUT (format 1)
     24  8 bytes 0xFF
     32  19 entries x 208 B (to 3984), then 112 B unused
   entry (208 B):
-    0   u16 key = kind << 12 | n      1 REC n = preset 0..511 (payload: upreset.c up_rec_t, 192 B: any engine)
+    0   u16 key = kind << 12 | n      1 REC n = preset 0..575 (payload: upreset.c up_rec_t, 192 B: any engine)
                                       2 DEL n = preset (back to factory)
                                       3 CLR (every preset back to factory; the order stays)
                                       4 ORD n = chunk 0..5 of the order (96 preset numbers, u16 LE)
-    2   u16 aux (ORD: the order's length 0..512)
+    2   u16 aux (ORD: the order's length 0..576)
     4   u32 gen (ORD: the order's generation, > 0)
     8   u32 0
     12  u32 CRC-32 of bytes 0..11 and the payload
@@ -67,7 +72,7 @@ HOW
 
 COST
 
-  RAM: index 512 B + two order bitmaps 128 B (.pool) + state 92 B (.bss) = 732 B. No records mirrored. Stack: about
+  RAM: index 576 B + two order bitmaps 144 B (.pool) + state 92 B (.bss) = 812 B. No records mirrored. Stack: about
   0.8 KiB in a compaction, as up_load's in a load.
   Flash time: a save = one 208-byte entry (no erase) most of the time; at most one sector erase in one save (tests:
   20000 random operations, 1 erase every ~15 operations; one preset saved 3000 times over 127 others: 1 erase every

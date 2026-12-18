@@ -8,7 +8,7 @@ typedef struct {
 } favorites_t;
 static favorites_t favorites __attribute__((section(".pool")));
 /* the engines with favourites: rows 14 and 15 hold MIDI LEARN's map and the custom palette (midi_learn.c, below), so
- * Yei Edition's LADDER (14) and POLYMOD (15) have none */
+ * Yei Edition's LADDER (14), POLYMOD (15) and DUAL (16) have none */
 #define FAV_NENG 14u
 static int favorite_has(uint32_t engine, uint32_t preset)
 {

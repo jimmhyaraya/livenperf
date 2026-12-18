@@ -1242,8 +1242,8 @@ LIVEnPERF Yei Edition (an SMK-37 build: `firmware/src/yei_store.c`, `firmware/sr
 `yei/YEI-STORAGE.txt`). Any preset (factory included) can hold one edited sound, "the user's version of preset N", kept
 in flash and linked to N: the device loads it whenever N is opened, and "back to factory" deletes it. The < / > order
 of the presets is a separate table of preset numbers, set here (the web editor's drag and drop); moving a preset never
-breaks its link. A **preset number** is two 7-bit bytes, LSB first: 0..511 (the device has `YEI_NPRESETS` of them,
-`YEI_INFO` says how many; the key space is 512). Firmware without the Yei store (any other Felucca / Jr-106 build)
+breaks its link. A **preset number** is two 7-bit bytes, LSB first: 0..575 (the device has `YEI_NPRESETS` of them,
+`YEI_INFO` says how many; the key space is 576, 512 before J-80's group E). Firmware without the Yei store (any other Felucca / Jr-106 build)
 answers none of these commands. A build without flash answers them with rc 2 for every write.
 
 Records are the user presets' records (v2 above: engine, name 1..12 chars, P_COUNT × v14, the 16-step pattern, the
@@ -1252,7 +1252,7 @@ by the two-byte preset number. A version saved on the device (BT) has no pattern
 
 | cmd | Request args | Reply args |
 | --- | --- | --- |
-| 82 YEI_INFO | — | format (1), presets (2 bytes: `YEI_NPRESETS`), key space (2 bytes: 512), capacity (2 bytes: 128), edited (2 bytes: how many user's versions there are), custom order (0/1) |
+| 82 YEI_INFO | — | format (1), presets (2 bytes: `YEI_NPRESETS`), key space (2 bytes: 576), capacity (2 bytes: 128), edited (2 bytes: how many user's versions there are), custom order (0/1) |
 | 83 YEI_ORDER_GET | start (2 bytes), count 1..64 | start (2 bytes), count, total (2 bytes: = presets), custom (0/1), count × preset (2 bytes). count is cut at 64 and at the end (start ≥ total: 0) |
 | 84 YEI_ORDER_SET | total (2 bytes, 0..presets), chunk 0..5, count 0..96, count × preset (2 bytes) | rc, chunk, in use (1 when this chunk completed the order: it is in use from now on) |
 | 85 YEI_LIST | start (2 bytes: an index among the edited presets, in number order), count 1..32 | start (2 bytes), count, total (2 bytes: edited), count × (preset (2 bytes), engine, name string) |
@@ -1261,7 +1261,7 @@ by the two-byte preset number. A version saved on the device (BT) has no pattern
 | 88 YEI_RESET | preset (2 bytes) | preset (2 bytes), rc: back to factory (0 also when it had no user's version) |
 | 89 YEI_RESET_ALL | — | rc: every preset back to factory (the order stays) |
 
-rc: 0 ok, 1 arguments (a preset ≥ 512, a malformed record or frame, an order chunk out of turn, a duplicate or a preset
+rc: 0 ok, 1 arguments (a preset ≥ 576, a malformed record or frame, an order chunk out of turn, a duplicate or a preset
 ≥ presets in the order), 2 flash (a write failed or the build has no store; nothing changed), 3 full (128 user's
 versions already: `YEI_PUT` of a preset without one), 4 the transport runs and does not stop in 100 ms (the device
 stops it first, as for `UP_PUT`).
