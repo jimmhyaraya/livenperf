@@ -40,6 +40,13 @@ static void yei_put(track_t *t, uint32_t id, int32_t v);
 static void yei_put_moment(track_t *t, uint32_t id, int32_t v);
 static void yei_manual(void);
 
+/* YEI-P-13: a value a pad keeps to put back (J-MONO GLIDE's time, J-FIVE B's wave before LO FREQ, J-COMBO VIB ON's
+ * depth and PERC's kind) belongs to the preset it was taken from: any load (another preset, the same one again, BACK
+ * TO FACTORY: jr106.c jr_load_gen) forgets it, and the pad puts back its default */
+typedef struct { uint32_t gen; int16_t v; } ypn_keep_t;
+static int16_t ypn_kept(const ypn_keep_t *k, int16_t def) { return k->gen == jr_load_gen && k->v ? k->v : def; }
+static void ypn_keep(ypn_keep_t *k, int16_t v) { k->gen = jr_load_gen; k->v = v; }
+
 /* RANGE: 32' 16' 8' 4' (P_TRANS -24 -12 0 +12, the 106's three and the bass presets' 32'); the position 0..3 */
 static uint32_t ypn_range(const track_t *t)
 {

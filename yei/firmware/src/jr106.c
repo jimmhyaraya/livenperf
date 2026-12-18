@@ -428,6 +428,12 @@ static void jr_turn(uint32_t j, int32_t s)
     case YEI_K_PWM:                                     /* PWM: the width (MAN) or the LFO depth (LFO) */
         jr_step(t, jr_pwm_lfo(t) ? P_LD_SHP : P_E1, s, j, 0);
         return;
+    case YEI_K_CREG: {                                  /* J-COMBO REGISTRATION: the 8 COMBO ones, as an enum */
+        int32_t i = jr_creg(t->p[P_E0]);
+        i = i < 0 ? (s > 0 ? 0 : 7) : clamp(i + s, 0, 7);
+        jr_put(t, P_E0, JR_CRG[i]);
+        return;
+    }
     default:
         if (k->param < P_COUNT)
             jr_step(t, k->param, s, j, k->show);
@@ -477,6 +483,15 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
         } else
             jr_fmt10(v, x, d->min, d->max);
         return d->max > d->min ? (x - d->min) * 100 / (d->max - d->min) : 0;
+    case YEI_K_CREG:
+        x = jr_creg(t->p[P_E0]);
+        if (x >= 0) {
+            str_cpy(v, JR_CRN[x], 24);
+            return x * 100 / 7;
+        }
+        d = track_desc(t, P_E0);                        /* (a tonewheel registration: the engine's name) */
+        param_format(d, clamp(t->p[P_E0], d->min, d->max), v, &unit);
+        return 0;
     case YEI_K_PWM:
         if (jr_pwm_lfo(t))
             str_cpy(n + str_len(n), " LFO", 16 - str_len(n));
@@ -1172,6 +1187,7 @@ static int32_t jr_draw_logo(const yei_panel_t *pn)
     return cv_text(5, CAP_IN(S, 24), &AF_S, pn->logo ? pn->logo : "", JR_WHITE);
 }
 
+static char jr_arp_txt[16];            /* (tests) the arpeggio's state the status bar shows */
 static void jr_draw_status(const yei_panel_t *pn)
 {
     static uint32_t last;
@@ -1197,22 +1213,33 @@ static void jr_draw_status(const yei_panel_t *pn)
         int32_t x0 = x + 4;
         cv_text_in(x0, CAP_IN(S, 24), HEAD_BAT_X - 6 - x0, &AF_S, ui.msg, JR_WHITE, JR_BLACK);
     } else {
-        int32_t xl = x + 6;                             /* (nothing over the logo: what does not fit is left out) */
-        x = HEAD_BAT_X - 6;
-        x = cv_text_r(x, CAP_IN(S, 24), &AF_S, pgn, pc, JR_BLACK) - 8;
+        int32_t xl = x + 6, xr = HEAD_BAT_X - 6;        /* (nothing over the logo: what does not fit is left out) */
+        char pb[8];
+        jr_arp_txt[0] = 0;
         if (arp) {                                      /* "UPDN", "CHORD HOLD", "HOLD" (no arpeggio: the notes held) */
             const char *mn = mode ? N_AMODE[mode] : "";
             int32_t sw = st && st[0] ? text_w(&AF_S, st) + 4 : 0, k;
-            for (k = 0; k < 3; k++) {                   /* (too long with the panel's state: HOLD as H, then ARP) */
-                str_cpy(ab, k == 2 ? "ARP" : mn, sizeof ab);
-                if (k < 2 && (arp & 0x100))
-                    str_cpy(ab + str_len(ab), k ? mode ? " H" : "H" : mode ? " HOLD" : "HOLD", sizeof ab - str_len(ab));
-                if (x - text_w(&AF_S, ab) - 16 - sw >= xl)
+            /* YEI-A-13: too long with the panel's state and the page's name: HOLD as H; then the page's name cut to
+             * its first 3 letters ("VIB", "VOI": its colour says the rest); then ARP (H) */
+            for (k = 0; k < 5; k++) {
+                str_cpy(ab, k == 4 ? "ARP" : mn, sizeof ab);
+                if (arp & 0x100) {
+                    int sh = k == 1 || k == 3 || k == 4;   /* (H) */
+                    if (ab[0])
+                        str_cpy(ab + str_len(ab), " ", sizeof ab - str_len(ab));
+                    str_cpy(ab + str_len(ab), sh ? "H" : "HOLD", sizeof ab - str_len(ab));
+                }
+                str_cpy(pb, pgn, k >= 2 && str_len(pgn) > 4u ? 4u : sizeof pb);
+                if (xr - text_w(&AF_S, pb) - 8 - text_w(&AF_S, ab) - 16 - sw >= xl)
                     break;
             }
+            x = cv_text_r(xr, CAP_IN(S, 24), &AF_S, pb, pc, JR_BLACK) - 8;
+            str_cpy(jr_arp_txt, ab, sizeof jr_arp_txt);
             x = cv_text_r(x, CAP_IN(S, 24), &AF_S, ab, JR_AMBER, JR_BLACK) - 10;
             cv_rrect(x + 1, 9, 6, 6, 3, JR_AMBER, JR_BLACK);
             x -= 6;
+        } else {
+            x = cv_text_r(xr, CAP_IN(S, 24), &AF_S, pgn, pc, JR_BLACK) - 8;
         }
         if (st && st[0] && x - text_w(&AF_S, st) >= xl)   /* the panel's state (J-106: the chorus mode) */
             cv_text_r(x, CAP_IN(S, 24), &AF_S, st, JR_TEAL, JR_BLACK);
@@ -1432,6 +1459,8 @@ static void jr_draw_center(const yei_panel_t *pn)
 /* at power-on (main.c, after the session restored): one instrument. Track 1 plays a Yei synth (an old session with
  * another engine goes back to J-106's A11) with its patch loaded again through the store, as the Juno at power-on
  * (changes that were not saved are gone); tracks 2..4 play JUNO, muted; HOME on the panel's screen */
+static uint8_t jr_old_cleared;                 /* main.c, from storage.c st_owner_cleared: another firmware's data was
+                                                * cleared on this boot (host tests set it) */
 static void jr_boot(void)
 {
     uint32_t i;
@@ -1462,6 +1491,12 @@ static void jr_boot(void)
     jr_dirty = 0;
     ui.home = 1;
     ui.force = 1;
+    if (jr_old_cleared) {                               /* YEI-G-10: the first boot after another firmware (LIVEnPERF)
+                                                         * cleared its data: said once (the tag is ours from now on) */
+        jr_old_cleared = 0;
+        ui_message("OLD DATA CLEARED");
+        ui.msg_t = 250;
+    }
 }
 
 /* the whole screen (ui_draw.c ui_draw_page, on HOME with a Yei synth's track) */

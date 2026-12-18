@@ -35,6 +35,16 @@ static const char *const N_JUNO_HPF[] = {"0", "1", "2", "3"};
 /* CHO (the chorus send) of a JUNO track: the 106's chorus buttons (params.c track_desc, fx.c mix_part) */
 static const char *const N_JUNO_CHO[] = {"OFF", "I", "II", "I+II"};
 static const param_desc_t JUNO_CHO = {"CHO", F_ENUM, 0, 3, 0, N_JUNO_CHO, 0};
+/* YEI-P-10: the LFO's depth to the VCF and the pulse width's ENV / LFO depths reach +64 here (B27, B32, B76: VCF LFO
+ * 64; C18: P_ED_SHP 64, juno_patches.h): a JUNO track's range is -64..64 (params.c juno_desc: track_desc,
+ * param_desc_of), so a load, a save, a project and the knobs keep 64 as it is (the sound unchanged; before: 63 after
+ * a save) */
+static const param_desc_t JUNO_LD64[3] = {{"FLT", F_BIPCT, -64, 64, 0, 0, 0}, {"SHP", F_BIPCT, -64, 64, 0, 0, 0},
+                                          {"SHP", F_BIPCT, -64, 64, 0, 0, 0}};
+static const param_desc_t *juno_desc(uint32_t id)   /* 0: the common one */
+{
+    return id == P_LD_FLT ? &JUNO_LD64[0] : id == P_LD_SHP ? &JUNO_LD64[1] : id == P_ED_SHP ? &JUNO_LD64[2] : 0;
+}
 
 #define JUNO_CGL 64                                   /* the FREQ glide: q8 a block (32 samples) */
 

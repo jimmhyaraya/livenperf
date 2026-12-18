@@ -2,7 +2,8 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* Yei Edition: J-COMBO's panel (the 60s transistor combo organ; WHEEL with its COMBO registrations, eng_wheel.c, engine 7),
  * as the approved design has it (edicion-especial/fuente/build.py SYN: J-COMBO), on the panel framework (yei_panel.h).
- *   K1..K8   VOICES:  REGISTRATION (WHEEL's REG: its 16 tonewheel ones and the 8 COMBO ones), SUB 16', BODY 8' 4', TOP
+ *   K1..K8   VOICES:  REGISTRATION (the 8 COMBO ones only, by the pads' names, YEI_K_CREG: GARAGE SKA SURF PSYCH
+ *                     BRIGHT MELLOW DEEP SOLO; YEI-P-12), SUB 16', BODY 8' 4', TOP
  *                     (-8..+8 on the registration's bars), PERCUSSION, KEY CLICK, DRIVE, LEVEL
  *            VIBRATO: VIB DEPTH (LFO > PITCH), VIB RATE (the LFO's), ROTARY (OFF SLOW FAST), VIB DELAY (the LFO's fade-in),
  *                     CHORUS (the send), REVERB (the send), TREMOLO (LFO > AMP), GLIDE
@@ -26,25 +27,24 @@
 
 /* pads 8..12 and 15: six of the COMBO registrations (eng_wheel.c DRW_REG 16..23); 13 HOLD, 14 ARP (pads 14 and 15,
  * as the other synths) */
-static int yc_reg_of(int p) { return p >= 8 && p <= 12 ? p - 8 : p == 15 ? 5 : -1; }
-static const uint8_t YC_REG[6] = {20, 18, 19, 22, 17, 21};   /* (MELLOW C-SFT and SOLO C-FLT: on K1 REG) */
-static int16_t yc_vib = YC_VIB_DEF;              /* the depth VIB ON puts back */
-static int16_t yc_perc = 1;                      /* the PERC kind PERC puts back (2ND) */
+static int yc_reg_of(int p) { return p >= 8 && p <= 12 ? p - 8 : p == 15 ? 6 : -1; }   /* -> yei_panel.h JR_CRG / JR_CRN
+                                                * (MELLOW 5 and SOLO 7: on K1 REG, YEI_K_CREG, by those names) */
+static ypn_keep_t yc_vib;                        /* the depth VIB ON puts back (this load's, YEI-P-13) */
+static ypn_keep_t yc_perc;                       /* the PERC kind PERC puts back (default 2ND) */
 
 static void ycombo_press(int p)
 {
     track_t *t = TSEL;
     static const char *const ROT[3] = {"OFF", "SLOW", "FAST"};
-    static const char *const RN[6] = {"GARAGE", "SKA", "SURF", "PSYCH", "BRIGHT", "DEEP"};
     if (ypn_common_pad(t, p, -1, 13, 14, -1))  /* (RANGE, HOLD, ARP: no LFO TRIG or MANUAL pads) */
         return;
     switch (p) {
     case 3:                                     /* VIB ON */
         if (t->p[P_LD_PIT]) {
-            yc_vib = t->p[P_LD_PIT];
+            ypn_keep(&yc_vib, t->p[P_LD_PIT]);
             yei_put(t, P_LD_PIT, 0);
         } else {
-            yei_put(t, P_LD_PIT, yc_vib ? yc_vib : YC_VIB_DEF);
+            yei_put(t, P_LD_PIT, ypn_kept(&yc_vib, YC_VIB_DEF));
         }
         ui_say("VIBRATO ", t->p[P_LD_PIT] ? "ON" : "OFF");
         break;
@@ -54,10 +54,10 @@ static void ycombo_press(int p)
         break;
     case 5:                                     /* PERC */
         if (t->p[P_E4]) {
-            yc_perc = t->p[P_E4];
+            ypn_keep(&yc_perc, t->p[P_E4]);
             yei_put(t, P_E4, 0);
         } else {
-            yei_put(t, P_E4, yc_perc ? yc_perc : 1);
+            yei_put(t, P_E4, ypn_kept(&yc_perc, 1));
         }
         ui_say("PERC ", t->p[P_E4] ? "ON" : "OFF");
         break;
@@ -74,11 +74,11 @@ static void ycombo_press(int p)
     }
     default:
         if (yc_reg_of(p) >= 0) {                /* a registration */
-            yei_put(t, P_E0, YC_REG[yc_reg_of(p)]);
+            yei_put(t, P_E0, JR_CRG[yc_reg_of(p)]);
             yei_put(t, P_E1, 0);
             yei_put(t, P_E2, 0);
             yei_put(t, P_E3, 0);
-            ui_say("REGISTRATION ", RN[yc_reg_of(p)]);
+            ui_say("REGISTRATION ", JR_CRN[yc_reg_of(p)]);
         }
         break;
     }
@@ -96,7 +96,7 @@ static int ycombo_lit(int p)
     case 5: return t->p[P_E4] != 0;
     case 6: return t->p[P_E7] != 0;
     case 7: return t->p[P_TRANS] < 0 && t->p[P_VOICE] == V_LEGATO;
-    default: return yc_reg_of(p) >= 0 && t->p[P_E0] == YC_REG[yc_reg_of(p)];
+    default: return yc_reg_of(p) >= 0 && t->p[P_E0] == JR_CRG[yc_reg_of(p)];
     }
 }
 
@@ -120,7 +120,7 @@ const yei_panel_t YEI_PCOMBO = {
     .band2 = 0x38A2,              /* #3a1416 */
     .seg = 0xD145,                /* #d62828 */
     .pg = {
-        {"VOICES", YC_C_VOI, {{"REG", "REGISTRATION", P_E0, 1, 0}, {"SUB", "SUB 16'", P_E1, 2, 0},
+        {"VOICES", YC_C_VOI, {{"REG", "REGISTRATION", YEI_K_CREG, 1, 0}, {"SUB", "SUB 16'", P_E1, 2, 0},
                               {"BDY", "BODY 8' 4'", P_E2, 2, 0}, {"TOP", "TOP", P_E3, 2, 0},
                               {"PRC", "PERCUSSION", P_E4, 1, 0}, {"CLK", "KEY CLICK", P_E5, 0, 0},
                               {"DRV", "DRIVE", P_E6, 0, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}},

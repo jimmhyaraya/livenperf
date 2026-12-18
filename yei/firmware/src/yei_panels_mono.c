@@ -21,7 +21,7 @@
 #define YM_C_FLT 0xFC67u         /* #ff8c3a */
 #define YM_GLIDE_DEF 53          /* GLIDE pad on with no time kept: LIVEnPERF's 30 (eng_ladder.c LADDER_GL) */
 
-static int16_t ym_glide = YM_GLIDE_DEF;          /* the time GLIDE (pad 8) puts back */
+static ypn_keep_t ym_glide;                      /* the time GLIDE (pad 8) puts back (this load's, YEI-P-13) */
 
 static void ymono_press(int p)
 {
@@ -36,10 +36,10 @@ static void ymono_press(int p)
         ui_say("OSC 1 ", W[p - 3]);
     } else if (p == 7) {                        /* GLIDE: off keeps its time for on */
         if (t->p[P_GLIDE]) {
-            ym_glide = t->p[P_GLIDE];
+            ypn_keep(&ym_glide, t->p[P_GLIDE]);
             yei_put(t, P_GLIDE, 0);
         } else {
-            yei_put(t, P_GLIDE, ym_glide ? ym_glide : YM_GLIDE_DEF);
+            yei_put(t, P_GLIDE, ypn_kept(&ym_glide, YM_GLIDE_DEF));
         }
         ui_say("GLIDE ", t->p[P_GLIDE] ? "ON" : "OFF");
     } else if (p >= 8 && p <= 10) {             /* OSC 2's interval (WAV2's bits 2..4), the lit one: back to unison */
@@ -74,7 +74,7 @@ static void ymono_seq(int which, int held)
 {
     track_t *t = TSEL;
     if (which == 0)
-        ypn_momentary(&ym_seq[0], t, P_GLIDE, t->p[P_GLIDE] ? 0 : ym_glide ? ym_glide : YM_GLIDE_DEF, held,
+        ypn_momentary(&ym_seq[0], t, P_GLIDE, t->p[P_GLIDE] ? 0 : ypn_kept(&ym_glide, YM_GLIDE_DEF), held,
                       t->p[P_GLIDE] && held > 0 ? "GLIDE OFF: " : "GLIDE ");
     else
         ypn_momentary(&ym_seq[1], t, P_LD_PIT, 3, held, "VIBRATO ");

@@ -316,6 +316,9 @@ static void fm1_main(void)
     autosave_boot(boot_clean);                /* (1.2) the last session's music, under the splash */
 #if BOARD_SMK37 && FELUCCA_JUNO
     yei_store_init();                         /* Yei Edition: the user's versions of the presets, the order (yei_store.c) */
+#if FELUCCA_FLASH
+    jr_old_cleared = st_owner_cleared;        /* (YEI-G-10: jr_boot says OLD DATA CLEARED, once) */
+#endif
     jr_boot();                                /* Jr-106: track 1 JUNO, the others muted, the Jr-106 screen (jr106.c) */
 #endif
     for (ms = 0; ms < 400u; ms += 10u) {      /* the splash; the pot followed (MIDI IN plays under it) */
@@ -414,6 +417,14 @@ static void fm1_main(void)
         ui_input();
         settings_poll();                              /* queued settings save: only while stopped */
         autosave_poll();                              /* (1.2) the music, stopped and idle: project.c */
+        {                                             /* Yei Edition (YEI-G-05): a store sector erased ahead of
+                                                       * the saves, after 1 s with nothing sounding, stopped */
+            static uint32_t ys_busy_ms;
+            if (!autosave_quiet())
+                ys_busy_ms = fm1_ms;
+            else if (fm1_ms - ys_busy_ms >= 1000u)
+                yei_store_idle();
+        }
         felucca_dbg.stage = 2;
 #if BOARD_SMK37
         smk_grid();

@@ -35,6 +35,8 @@ static long cut_bytes = -1, cut_erase = -1;      /* the power goes after that ma
 static int dead;                                 /* .. and stays off */
 static int wp;                                   /* write protected: programs and erases "succeed", nothing changes */
 static int fail_progs;                           /* the next n programs fail without writing (YEI-G-01) */
+static int late_mode, late_skip;                 /* YEI-G-11: after late_skip good programs, one that writes its bytes
+                                                  * and returns an error (1: a timeout) or writes nothing and errs (2) */
 static uint64_t progs, erases_n;
 static uint32_t erases_at[16];                   /* per sector of the area (wear) */
 static uint32_t outside, wraps;
@@ -70,6 +72,15 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
         wraps++;
     if (off < AREA_LO || off + n > AREA_HI)
         outside++;
+    if (late_mode && !late_skip--) {
+        int m = late_mode;
+        late_mode = 0;
+        late_skip = 0;
+        if (m == 1)
+            for (i = 0; i < n; i++)
+                nor[off + i] &= s[i];
+        return -4;
+    }
     if (fail_progs > 0) {                        /* (the driver's fl_enter / WEL failing: -2 / -3, nothing written) */
         fail_progs--;
         return -2;
@@ -778,6 +789,85 @@ int main(void)
               yei_store_edited(30) && !yei_store_edited(31) && yei_store_edited(32) && ys_put_rec(33, &r) == 0 &&
               (reboot(), yei_store_edited(32) && yei_store_edited(33)));
         fail_progs = 0;
+    }
+
+    /* ---- YEI-G-11: a driver error after the entry was written: the result is what a power-on reads ---- */
+    {
+        up_rec_t r1, r2, g;
+        wipe();
+        rand_rec(&r1, 41);
+        ys_put_rec(81, &r1);
+        while (ys_addr(ys_head() * YS_NSL + ys.sfill[ys_head()]) / 256u ==
+               (ys_addr(ys_head() * YS_NSL + ys.sfill[ys_head()]) + YS_ESZ - 1u) / 256u)
+            ys_put_rec(82, &r1);                     /* (the next entry crosses a page: two programs) */
+        rand_rec(&r2, 42);
+        late_skip = 1, late_mode = 1;                /* the first page fine, the last one written, then -4 */
+        rc = ys_put_rec(81, &r2);
+        check("YEI-G-11: a timeout after a page was written, the rest written too: SAVED (rc 0), RAM = flash",
+              rc == 0 && ys_get_rec(81, &g) && !memcmp(&g, &r2, sizeof g) &&
+              (reboot(), ys_get_rec(81, &g) && !memcmp(&g, &r2, sizeof g)));
+        while (ys_addr(ys_head() * YS_NSL + ys.sfill[ys_head()]) / 256u ==
+               (ys_addr(ys_head() * YS_NSL + ys.sfill[ys_head()]) + YS_ESZ - 1u) / 256u)
+            ys_put_rec(82, &r1);
+        late_skip = 1, late_mode = 2;                /* the first page written, the second not, -4: a cut entry */
+        rand_rec(&r1, 43);
+        rc = ys_put_rec(81, &r1);
+        check("YEI-G-11: an entry written in part: FAILED, the old version stays in RAM and after a power-on",
+              rc == YEI_EFLASH && ys_get_rec(81, &g) && !memcmp(&g, &r2, sizeof g) &&
+              (reboot(), ys_get_rec(81, &g) && !memcmp(&g, &r2, sizeof g)) && ys_put_rec(83, &r1) == 0 &&
+              (reboot(), yei_store_edited(83) && ys_get_rec(81, &g) && !memcmp(&g, &r2, sizeof g)));
+        late_skip = 0, late_mode = 1;                /* back to factory: the DEL's first page written, then -4 */
+        rc = yei_store_reset(81);
+        check("YEI-G-11: BACK TO FACTORY written but the driver errs: done (rc 0), factory now and after a power-on",
+              rc == 0 && !yei_store_edited(81) && (reboot(), !yei_store_edited(81) && yei_store_edited(83)));
+        late_mode = 0;
+    }
+
+    /* ---- YEI-G-05: the erases a save needs are done ahead, at idle time ---- */
+    {
+        up_rec_t r;
+        uint32_t n, idle_er = 0, save_er = 0, k;
+        uint64_t e0;
+        int ok = 1;
+        wipe();
+        memset(&M, 0, sizeof M);
+        for (n = 0; n < 600u; n++) {
+            uint32_t p = rnd() % 120u;
+            rand_rec(&r, n);
+            e0 = erases_n;
+            if (ys_put_rec(p, &r) == 0) {
+                M.has[p] = 1;
+                M.r[p] = r;
+            } else {
+                ok = 0;
+            }
+            save_er += (uint32_t)(erases_n - e0);
+            e0 = erases_n;
+            for (k = 0; k < 20u && yei_store_idle(); k++)
+                ;
+            idle_er += (uint32_t)(erases_n - e0);
+        }
+        check("YEI-G-05: 600 saves (store over 128 sectors' worth), idle between them: no save erases, idle does",
+              ok && save_er == 0 && idle_er > 20u && same_as(&M) && (reboot(), same_as(&M)));
+        printf("yei store: G-05: %u erases at idle, %u in saves (ok %d same %d)\n", idle_er, save_er, ok, same_as(&M));
+        /* a power cut in an idle erase: the store as it was, and it goes on */
+        for (n = 0; n < 40u; n++) {
+            uint32_t p = rnd() % 120u;
+            rand_rec(&r, 1000u + n);
+            if (ys_put_rec(p, &r) == 0)
+                M.has[p] = 1, M.r[p] = r;
+            cut_erase = 0;
+            if (yei_store_idle()) {
+                reboot();
+                ok &= same_as(&M);
+            }
+            cut_erase = -1;
+            dead = 0;
+        }
+        check("YEI-G-05: a power cut in each idle erase: the store as before it, saves go on", ok && same_as(&M) &&
+              (reboot(), same_as(&M)));
+        check("YEI-G-05: nothing to do once every free sector is erased (no erase, no scan)",
+              ({ while (yei_store_idle()) ; e0 = erases_n; !yei_store_idle() && erases_n == e0; }));
     }
 
     /* ---- the editor's commands ---- */

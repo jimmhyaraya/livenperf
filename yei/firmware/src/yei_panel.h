@@ -51,6 +51,23 @@ const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */
 #define YEI_K_TUNE    0xF4u        /* fine tune, global, in cents (G_TUNE) */
 #define YEI_K_ENV     0xF5u        /* P_ED_FLT's amount 0.0 .. 10.0; its sign is a pad's (yei_env_flip): "ENV -" */
 #define YEI_K_PWM     0xF6u        /* J-106: the pulse width (P_E1, MAN) or its LFO depth (P_LD_SHP, LFO): pad PWM */
+#define YEI_K_CREG    0xF7u        /* J-COMBO: REGISTRATION (P_E0) through the 8 COMBO ones only (eng_wheel.c REG 16..23),
+                                    * by the pads' names (JR_CRN / JR_CRG below): GARAGE SKA SURF PSYCH BRIGHT MELLOW
+                                    * DEEP SOLO (a tonewheel one, from older data: its own name, the first turn to GARAGE /
+                                    * SOLO) */
+
+/* J-COMBO's COMBO registrations (YEI_K_CREG, the pads: yei_panels_combo.c) in the panel's order, by the pads' names */
+static const char *const JR_CRN[8] = {"GARAGE", "SKA", "SURF", "PSYCH", "BRIGHT", "MELLOW", "DEEP", "SOLO"};
+static const uint8_t JR_CRG[8] = {20, 18, 19, 22, 17, 23, 21, 16};   /* eng_wheel.c C-FUL C-STR C-RED C-MIX C-248
+                                                                    * C-SFT C-BAS C-FLT */
+static inline int32_t jr_creg(int32_t v)                /* the position of REG v in JR_CRG, -1: not a COMBO one */
+{
+    int32_t i;
+    for (i = 0; i < 8; i++)
+        if (JR_CRG[i] == v)
+            return i;
+    return -1;
+}
 
 /* ---- the preset numbers (yei_store.c, yei_order_*, the web editor): group * 64 + bank * 8 + number ----
  * A B C D: J-106 (JUNO's 256 factory patches), M: J-MONO, P: J-FIVE, O: J-COMBO, E: J-80 (each engine's own preset

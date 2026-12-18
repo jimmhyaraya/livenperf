@@ -20,7 +20,7 @@
 #define YF_C_OSC 0xF649u         /* #f2c94c */
 #define YF_C_MOD 0xFCCAu         /* #ff9a52 */
 
-static uint8_t yf_wb = 0;                        /* B's wave before LO FREQ */
+static ypn_keep_t yf_wb;                         /* B's wave before LO FREQ + 1 (this load's, YEI-P-13; SAW) */
 
 static void yfive_press(int p)
 {
@@ -45,9 +45,9 @@ static void yfive_press(int p)
         break;
     case 9:                                     /* LO FREQ on / off */
         if (wb == 3) {
-            yei_put(t, P_E1, yf_wb % 3u);
+            yei_put(t, P_E1, (ypn_kept(&yf_wb, 1) - 1) % 3);
         } else {
-            yf_wb = (uint8_t)wb;
+            ypn_keep(&yf_wb, (int16_t)(wb + 1));
             yei_put(t, P_E1, 3);
         }
         ui_say("B LO FREQ ", t->p[P_E1] == 3 ? "ON" : "OFF");

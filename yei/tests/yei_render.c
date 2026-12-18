@@ -634,6 +634,155 @@ int main(int argc, char **argv)
     yload(YEI_GO * YEI_GSIZE + 1u);                     /* J-COMBO: O12 */
     ydraw();
     yshot("jcombo");
+    {   /* YEI-P-12: K1 REGISTRATION steps the 8 COMBO registrations only, by the pads' names */
+        static const char *const W[8] = {"GARAGE", "SKA", "SURF", "PSYCH", "BRIGHT", "MELLOW", "DEEP", "SOLO"};
+        char n[16], v[24];
+        int ok = 1, i;
+        yload(YEI_GO * YEI_GSIZE);                      /* O11 GARAGE ORG */
+        jr_page = 0;
+        for (i = 0; i < 12; i++) {
+            jr_kshow(0, n, v);
+            ok &= !strcmp(v, W[i < 7 ? i : 7]) && jr_creg(TSEL->p[P_E0]) == (i < 7 ? i : 7);
+            jr_turn(0, 1);
+        }
+        for (i = 0; i < 12; i++)
+            jr_turn(0, -1);
+        jr_kshow(0, n, v);
+        ok &= !strcmp(v, "GARAGE") && TSEL->p[P_E0] == 20;
+        ycheck(ok, "YEI-P-12: J-COMBO K1 REG: GARAGE .. SOLO, the 8 COMBO registrations only, by the pads' names");
+        ok = 1;
+        for (i = 0; i < 24; i++) {                      /* every COMBO preset: K1 names its registration */
+            yload(YEI_GO * YEI_GSIZE + (uint32_t)(i / 8 * 8 + i % 8));
+            jr_kshow(0, n, v);
+            ok &= jr_creg(TSEL->p[P_E0]) >= 0 && !strcmp(v, W[jr_creg(TSEL->p[P_E0])]);
+            if (TSEL->p[P_E0] == 23 || TSEL->p[P_E0] == 16)
+                ok &= !strcmp(v, TSEL->p[P_E0] == 23 ? "MELLOW" : "SOLO");
+        }
+        ycheck(ok, "YEI-P-12: the 24 J-COMBO presets: K1 shows the registration's pad name (MELLOW / SOLO too)");
+        TSEL->p[P_E0] = 5;                              /* (a tonewheel one, older data) */
+        jr_kshow(0, n, v);
+        ok = !strcmp(v, "BLUES");
+        jr_turn(0, 1);
+        ycheck(ok && TSEL->p[P_E0] == 20, "YEI-P-12: a tonewheel registration shows its name; K1 then goes to GARAGE");
+        yload(YEI_GO * YEI_GSIZE + 1u);
+    }
+    {   /* YEI-A-13: the arp's mode and HOLD on the status bar, every synth, every page (no bare "ARP") */
+        static const uint32_t G[5] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE};
+        uint32_t g, pg, m, h;
+        int ok = 1;
+        for (g = 0; g < 5u; g++) {
+            yload(G[g] * YEI_GSIZE);
+            TSEL->p[P_CHOR] = 0;
+            for (pg = 0; pg < 3u; pg++)
+                for (m = 0; m < NELEM(N_AMODE); m++)
+                    for (h = 0; h < 2u; h++) {
+                        char want[16];
+                        if (!m && !h)
+                            continue;
+                        jr_page = (uint8_t)pg;
+                        TSEL->p[P_AMODE] = (int16_t)m;
+                        TSEL->p[P_AHOLD] = (int16_t)h;
+                        ydraw();
+                        str_cpy(want, m ? N_AMODE[m] : "", sizeof want);
+                        if (strncmp(jr_arp_txt, want, strlen(want)) ||
+                            (h && !strchr(jr_arp_txt + strlen(want), 'H'))) {
+                            ok = 0;
+                            printf("yei: A-13 %s page %u mode %s hold %u: '%s'\n", jr_pn()->logo, pg, N_AMODE[m], h,
+                                   jr_arp_txt);
+                        }
+                    }
+            TSEL->p[P_AMODE] = 0;
+            TSEL->p[P_AHOLD] = 0;
+        }
+        jr_page = 0;
+        ycheck(ok, "YEI-A-13: the arp's mode and HOLD (or H) fit on the status bar of every synth's every page");
+        yload(YEI_GO * YEI_GSIZE + 1u);
+        jr_page = 0;
+        TSEL->p[P_AMODE] = AM_UPDN;
+        TSEL->p[P_AHOLD] = 1;
+        ydraw();
+        yshot("jcombo_arp_hold");
+        TSEL->p[P_AMODE] = 0;
+        TSEL->p[P_AHOLD] = 0;
+    }
+    {   /* YEI-P-10: every J-106 factory patch saved unchanged and opened again: every value as it was (B27, B32, B76
+         * VCF LFO and C18 P_ED_SHP are 64: not clamped to 63) */
+        static int16_t f[P_COUNT];
+        uint32_t i, bad = 0, n64 = 0;
+        for (i = 0; i < 256u; i++) {
+            yload(i);
+            memcpy(f, TSEL->p, sizeof f);
+            n64 += TSEL->p[P_LD_FLT] == 64 || TSEL->p[P_LD_SHP] == 64 || TSEL->p[P_ED_SHP] == 64;
+            jr_save_here();
+            yload((i + 1u) % 256u);
+            yload(i);
+            if (memcmp(f, TSEL->p, sizeof f))
+                for (uint32_t q = 0; q < P_COUNT; q++)
+                    if (f[q] != TSEL->p[q])
+                        bad++, printf("yei: P-10 %c%u%u: parameter %u %d -> %d by save + load\n", 'A' + i / 64u,
+                                      i / 8u % 8u + 1u, i % 8u + 1u, q, f[q], TSEL->p[q]);
+            yei_store_reset((uint16_t)i);
+        }
+        ycheck(!bad && n64 == 4u, "YEI-P-10: the 256 J-106 patches saved unchanged come back the same (the four at 64)");
+        yload(64u + 8u + 6u);                           /* B27: K5 VCF LFO 10.0 at 64 */
+        {
+            char n[16], v[24];
+            const yei_knob_t *k;
+            for (i = 0; i < 8u; i++)
+                if ((k = jr_knob(i)) && k->param == P_LD_FLT)
+                    break;
+            jr_kshow(i, n, v);
+            ycheck(i < 8u && TSEL->p[P_LD_FLT] == 64 && !strcmp(v, "10.0") &&
+                   (jr_turn(i, -1), jr_glide_flush(TSEL), TSEL->p[P_LD_FLT] == 63),
+                   "YEI-P-10: B27's VCF LFO 64 reads 10.0, a click down 63");
+        }
+    }
+    {   /* YEI-P-13: what a pad keeps to put back (GLIDE, VIB ON, PERC, B LO FREQ) is forgotten by a load */
+        struct { uint32_t g; const yei_panel_t *pn; int pad; uint32_t id; int16_t set, def; const char *what; } C[4] = {
+            {YEI_GM, &YEI_PMONO, 7, P_GLIDE, 90, YM_GLIDE_DEF, "YEI-P-13: J-MONO GLIDE: what it kept is forgotten by a load"},
+            {YEI_GO, &YEI_PCOMBO, 3, P_LD_PIT, 40, YC_VIB_DEF, "YEI-P-13: J-COMBO VIB ON: the same"},
+            {YEI_GO, &YEI_PCOMBO, 5, P_E4, 4, 1, "YEI-P-13: J-COMBO PERC: the same"},
+            {YEI_GP, &YEI_PFIVE, 9, P_E1, 2, 0, "YEI-P-13: J-FIVE B LO FREQ: the same"}};
+        uint32_t c, i;
+        for (c = 0; c < 4u; c++) {
+            int ok = 1;
+            yload(C[c].g * YEI_GSIZE);
+            TSEL->p[C[c].id] = C[c].set;                /* (this preset's value, edited) */
+            C[c].pn->pad_press(C[c].pad);               /* off: kept */
+            C[c].pn->pad_press(C[c].pad);               /* on: the kept value back */
+            ok &= TSEL->p[C[c].id] == C[c].set;
+            C[c].pn->pad_press(C[c].pad);               /* off again, then another preset (with it off) */
+            for (i = 1; i < 24u; i++) {
+                yload(C[c].g * YEI_GSIZE + i / 8u * 8u + i % 8u);
+                if (C[c].id == P_E1 ? TSEL->p[P_E1] != 3 : !TSEL->p[C[c].id])
+                    break;
+            }
+            if (C[c].id == P_E1) {                      /* (LO FREQ: on first, B's wave kept is this preset's) */
+                int16_t wb = TSEL->p[P_E1];
+                C[c].pn->pad_press(C[c].pad);
+                C[c].pn->pad_press(C[c].pad);
+                ok &= TSEL->p[P_E1] == wb;
+                yload(C[c].g * YEI_GSIZE);
+                TSEL->p[P_E1] = 3;                      /* (LO FREQ on in the preset: off puts back SAW, not wb) */
+                C[c].pn->pad_press(C[c].pad);
+                ok &= TSEL->p[P_E1] == 0;
+            } else {
+                C[c].pn->pad_press(C[c].pad);
+                ok &= i < 24u && TSEL->p[C[c].id] == C[c].def;
+            }
+            ycheck(ok, C[c].what);
+        }
+        yload(0);
+    }
+    {   /* YEI-G-10: the first boot after another firmware's data was cleared says so, once */
+        jr_old_cleared = 1;
+        jr_boot();
+        ycheck(ui.msg_t && !strcmp(ui.msg, "OLD DATA CLEARED") && !jr_old_cleared,
+               "YEI-G-10: OLD DATA CLEARED on the boot that cleared another firmware's data");
+        ui.msg_t = 0;
+        jr_boot();
+        ycheck(!ui.msg_t, "YEI-G-10: .. once (not on the next boot)");
+    }
     yload(YEI_GM * YEI_GSIZE);                          /* J-MONO: M11 */
     jr_page = 0;
     ydraw();

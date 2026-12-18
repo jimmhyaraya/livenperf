@@ -83,6 +83,7 @@ static struct {
     uint8_t pend_slot[YS_NOC];
     uint16_t nrec;
     uint8_t ready, ok;
+    uint8_t idle_todo;                          /* YEI-G-05: a free sector may need an erase (yei_store_idle) */
     uint16_t erases;                            /* (tests: erases so far) */
 } ys;
 
@@ -277,6 +278,7 @@ static void ys_scan(void)
     }
     ys.ok = 1;
     ys.ready = 1;
+    ys.idle_todo = 1;
 }
 
 static int ys_head(void)                        /* the newest sector in use, -1 none */
@@ -333,7 +335,8 @@ static int ys_commit(uint32_t sec)              /* the header with the next sequ
     h[3] = st_crc32(h, 8u);
     h[4] = seq;
     h[5] = ~seq;
-    if (ys_prog(ys_sec(sec), h, sizeof h) || !ys_same(ys_sec(sec), h, sizeof h))
+    ys_prog(ys_sec(sec), h, sizeof h);          /* (YEI-G-11: what the flash holds decides, not the driver's rc) */
+    if (!ys_same(ys_sec(sec), h, sizeof h))
         return -7;
     ys.seq_max = seq;
     ys.sseq[sec] = seq;
@@ -473,8 +476,8 @@ static int ys_compact(uint32_t v)
             return rc;
         for (i = 0; i < (uint32_t)live; i++) {
             d = (uint32_t)f * YS_NSL + i;
-            if (st_read(ys_addr(from[i]), &e, sizeof e) || !ys_ent_ok(&e) || ys_prog(ys_addr(d), &e, sizeof e) ||
-                !ys_same(ys_addr(d), &e, sizeof e))
+            if (st_read(ys_addr(from[i]), &e, sizeof e) || !ys_ent_ok(&e) ||
+                (ys_prog(ys_addr(d), &e, sizeof e), !ys_same(ys_addr(d), &e, sizeof e)))
                 return -7;                      /* (the copy is not valid until its header: v still holds all) */
         }
         if ((rc = ys_commit((uint32_t)f)) != 0)
@@ -486,6 +489,7 @@ static int ys_compact(uint32_t v)
     {
         static const uint32_t ZERO = 0;
         ys.sseq[v] = 0;                         /* retired (a cut program: not all 1s, retired as well) */
+        ys.idle_todo = 1;                       /* (erased at idle time, yei_store_idle) */
         st_prog(ys_sec(v) + 8u, &ZERO, 4u);
     }
     return 0;
@@ -553,12 +557,20 @@ static int ys_append(ys_ent_t *e)
     s = (uint32_t)h * YS_NSL + ys.sfill[h];
     e->rsv = 0;
     e->crc = ys_crc(e);
-    if (ys_prog(ys_addr(s), e, sizeof *e) || !ys_same(ys_addr(s), e, sizeof *e)) {
-        /* YEI-G-01: a program that wrote nothing leaves the slot free (the next write tries it again); one that wrote
-         * a part uses it (its CRC fails: skipped when read). Never a blank slot before used ones that the RAM state
-         * counts on (ys_scan reads past holes as well) */
-        if (!ys_blank(ys_addr(s), YS_ESZ))
+    /* YEI-G-11: the result is what the flash holds (what a power-on will read), not the driver's rc: an error after
+     * the whole entry was programmed (a timeout on the last page; a DEL / CLR's data is all in its first page) is a
+     * success. Else: YEI-G-01, a program that wrote nothing leaves the slot free (the next write tries it again); one
+     * that wrote a part uses it and is made unreadable for sure (its key programmed to 0: no kind, skipped when read,
+     * even when the part written passes its CRC). Never a blank slot before used ones that the RAM state counts on
+     * (ys_scan reads past holes as well) */
+    ys_prog(ys_addr(s), e, sizeof *e);
+    if (!ys_same(ys_addr(s), e, sizeof *e)) {
+        if (!ys_blank(ys_addr(s), YS_ESZ)) {
+            static const uint16_t KEY0 = 0;
+            st_prog(ys_addr(s), &KEY0, 2u);
             ys.sfill[h]++;
+        }
+        ys.idle_todo = 1;
         return YEI_EFLASH;
     }
     ys.sfill[h]++;
@@ -670,6 +682,26 @@ void yei_store_init(void)
                                                          * not ready, every preset factory; the next call scans) */
         return;
     ys_scan();
+}
+/* YEI-G-05: a save that needs a sector erases it (~40 ms of silence) unless it is erased already. The main loop
+ * calls this while nothing sounds and the transport is stopped (main.c, project.c autosave_quiet): a free sector
+ * (not in use: retired, a cut copy, another version's) that is not blank is erased now, one a call, so the saves
+ * after it find their sector ready. Power cuts: the same erase ys_prepare does, of a sector nothing reads (the
+ * sectors in use are never touched); a cut one is not blank and is erased again (or by ys_prepare). 1 = erased */
+int yei_store_idle(void)
+{
+    uint32_t i;
+    if (!ys.ready || !ys.ok || !ys.idle_todo)
+        return 0;
+    for (i = 0; i < YS_NSEC; i++)
+        if (!ys.sseq[i] && !ys_blank(ys_sec(i), YS_SEC)) {
+            ys.erases++;
+            if (st_erase(ys_sec(i)) || !ys_blank(ys_sec(i), YS_SEC))
+                ys.idle_todo = 0;               /* (a flash error: left to ys_prepare, not retried every pass) */
+            return 1;
+        }
+    ys.idle_todo = 0;
+    return 0;
 }
 /* (before yei_store_init, or without the flash: ys.ready 0, the .pool index not read: every preset factory) */
 static int ys_in(uint32_t preset) { return ys.ready && preset < YEI_PRESET_MAX && ys_idx[preset] != YS_NONE; }
@@ -784,6 +816,7 @@ static int ys_get_rec(uint32_t p, up_rec_t *r)
 static int ys_ord_begin(uint32_t n) { (void)n; return YEI_EFLASH; }
 static int ys_ord_chunk(uint32_t c, const uint16_t *v, uint32_t cnt) { (void)c; (void)v; (void)cnt; return YEI_EFLASH; }
 void yei_store_init(void) {}
+int yei_store_idle(void) { return 0; }
 int yei_store_edited(uint16_t preset) { return preset < YEI_PRESET_MAX && ys_has[preset]; }
 static int ys_in(uint32_t preset) { return yei_store_edited((uint16_t)preset); }
 uint16_t yei_store_count(void)
@@ -818,6 +851,7 @@ static int ys_get_rec(uint32_t p, up_rec_t *r) { (void)p; (void)r; return 0; }
 static int ys_ord_begin(uint32_t n) { (void)n; return YEI_EFLASH; }
 static int ys_ord_chunk(uint32_t c, const uint16_t *v, uint32_t cnt) { (void)c; (void)v; (void)cnt; return YEI_EFLASH; }
 void yei_store_init(void) {}
+int yei_store_idle(void) { return 0; }
 int yei_store_edited(uint16_t preset) { (void)preset; return 0; }
 static int ys_in(uint32_t preset) { (void)preset; return 0; }
 uint16_t yei_store_count(void) { return 0; }
