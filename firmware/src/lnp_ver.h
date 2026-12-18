@@ -6,11 +6,9 @@
  * release: 122 while 2.2 is made, a 2.2 release 22 (web/editor/PROTOCOL.txt 1) */
 #ifndef LNP_VER_H
 #define LNP_VER_H
-#define LNP_DEV_X 2
+#define LNP_DEV_VERSION "2.2-DEV"                 /* (a literal: web/emu/build.sh reads it; tests/lnp_bk_test.c: */
+#define LNP_DEV_X 2                               /* X and Y the same as its) */
 #define LNP_DEV_Y 2
-#define LNP_DEV_S_(x) #x
-#define LNP_DEV_S(x) LNP_DEV_S_(x)
-#define LNP_DEV_VERSION LNP_DEV_S(LNP_DEV_X) "." LNP_DEV_S(LNP_DEV_Y) "-DEV"
 #define LNP_DEV_REL (100u + LNP_DEV_X * 10u + LNP_DEV_Y)
 _Static_assert(LNP_DEV_X <= 9 && LNP_DEV_Y <= 9 && LNP_DEV_REL < 128u, "INFO's last byte: 7 bits");
 #endif

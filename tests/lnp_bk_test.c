@@ -15,6 +15,7 @@
  *   - STATS (lnp_stats.c) reads the counters, STATS_CLR puts the counts of trouble back to 0; nothing written */
 #define LNP_PARTS_KEEP 1                      /* (1.1: the parts gone from the unit; their code tested) */
 #include "editor_host.c"
+#include "lnp_ver.h"                                     /* (2.2: the development version, checked below) */
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { printf("lnp_bk: FAIL " __VA_ARGS__); printf("\n"); fails++; } } while (0)
@@ -134,12 +135,15 @@ int main(void)
               rx_last[rx_n - 4] == 3u && rx_last[rx_n - 3] == 0u && rx_last[rx_n - 2] == LNP_REL && rx_last[rx_n - 7] == ED_PROTO,
           "INFO: SLOOP's protocol byte, then 2 (2.0), LNP_VER5, 3, the board (0: the FM-1), the version (2.1; %u)",
           rx_last[rx_n - 2]);
-#ifdef LNP_DEV_REL                                       /* (2.2, Auditor L6 of 2.1: no --release: a development build's,
+#if LNP_REL >= 100u                                     /* (2.2, Auditor L6 of 2.1: no --release: a development build's,
                                                           * 100 + X * 10 + Y, never a release's X * 10 + Y) */
-    CHECK(LNP_REL == LNP_DEV_REL && LNP_DEV_REL == 100u + LNP_DEV_X * 10u + LNP_DEV_Y && LNP_DEV_REL >= 121u &&
-          LNP_DEV_REL < 128u && !strcmp(LNP_DEV_VERSION, "2.2-DEV"), "INFO: a development build says %u (%s)", LNP_REL,
-          LNP_DEV_VERSION);
+    CHECK(LNP_REL == LNP_DEV_REL && LNP_DEV_REL == 100u + LNP_DEV_X * 10u + LNP_DEV_Y && LNP_DEV_REL >= 122u &&
+          LNP_DEV_REL < 128u && !strcmp(lnp_version() + 1, LNP_DEV_VERSION), "INFO: a development build says %u, "
+          "the screen %s (want v%s)", LNP_REL, lnp_version(), LNP_DEV_VERSION);
 #endif
+    CHECK(LNP_DEV_VERSION[0] == '0' + LNP_DEV_X && LNP_DEV_VERSION[1] == '.' && LNP_DEV_VERSION[2] == '0' + LNP_DEV_Y &&
+          !strcmp(LNP_DEV_VERSION + 3, "-DEV"), "lnp_ver.h: %s is X.Y-DEV, X %u, Y %u", LNP_DEV_VERSION, LNP_DEV_X,
+          LNP_DEV_Y);
 
     /* LIST in Show: nothing saved (the set waits) */
     lnp_show = 1;
