@@ -300,8 +300,8 @@ UI_SMALL static void lnp_stage_sounds(void)              /* four of the song's s
             cv_text(120 - (int32_t)text_w(&FONT_L, nm) / 2, LNP_SY_ROWS + 22, &FONT_L, nm, C_AMB);
             if (lay != LNP_NONE && lay < LNP_SNDS) {
                 lnp_lbl_n = 12;
-                str_cpy(b, "+ ", sizeof b);
-                x = (int32_t)lnp_place_info(lay, b + 2, eng);
+                str_cpy(b, "+ LAYER ", sizeof b);
+                x = (int32_t)lnp_place_info(lay, b + 8, eng);
                 lnp_lbl_n = 8;
                 if (x)
                     cv_text(120 - (int32_t)text_w(&FONT_S, b) / 2, LNP_SY_ROWS + 56, &FONT_S, b, RGB(190, 120, 255));

@@ -537,6 +537,16 @@ static void screen_check(void)
         viol("C_SNDNAME", sg, "%s: the chosen sound \"%s\" (place %u) not drawn", where_(), v.s[pos_now() - 1u].nm,
              QA_CHOSEN());
     sg_(sg, sizeof sg, "rows");
+#ifdef LNP_SNDL_MS                                         /* (2.0.1, Jim 2026-12-18: the chosen sound big, the ones
+                                                         * before / after it small; the list of four while searching) */
+    if (!lnp_snd_listing()) {
+        for (i = pos_now() > 1u ? pos_now() - 2u : 0u; pos_now() && i < pos_now() + 1u && i < v.n; i++)
+            if (!name_drawn(v.s[i].nm))
+                viol("C_LIST4", sg, "%s: big view, sound %u \"%s\" (chosen %u of %u) not drawn", where_(), i + 1u,
+                     v.s[i].nm, pos_now(), v.n);
+        return;
+    }
+#endif
     for (i = v.first; i < v.first + 4u && i < v.n; i++)
         if (!name_drawn(v.s[i].nm))
             viol("C_LIST4", sg, "%s: list row %u \"%s\" (rows %u..%u of %u) not drawn", where_(), i + 1u, v.s[i].nm,
