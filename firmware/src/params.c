@@ -504,7 +504,7 @@ static const page_t PAGES[] = {
 #if LNP_SEQ_UI
     {"SONG", FAM_SAVE, SC_GLOBAL, GR_LSONG, {0xFF, 0xFF, 0xFF, 0xFF}},     /* BPM KEY SCALE SIG */
 #else
-    {"BANK", FAM_SAVE, SC_GLOBAL, GR_LSONG, {0xFF, 0xFF, 0xFF, 0xFF}},     /* (SONG) BPM KEY SCALE SIG */
+    {"BANK", FAM_SAVE, SC_GLOBAL, GR_LSONG, {0xFF, 0xFF, 0xFF, 0xFF}},     /* (LIVEnPERF 2.1: was SONG) BPM KEY SCALE SIG */
 #endif
     {"NAME", FAM_SAVE, SC_GLOBAL, GR_LNAME, {0xFF, 0xFF, 0xFF, 0xFF}},     /* the loaded song's name: POS CHAR DEL SAVE */
     {"PARTS", FAM_SAVE, SC_GLOBAL, GR_LSCN, {0xFF, 0xFF, 0xFF, 0xFF}},    /* SCENE, the sound of tracks 1..3 */

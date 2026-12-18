@@ -112,6 +112,7 @@ editor.c      ed_bk_commit        lnp_on_bk_commit()            40..49 checked, 
 editor.c      ed_tdesc            e->desc                       DESC: an engine's mode labels (SYNC / SUB), as shown
 panel.c       panel_enc           + lnp_on_enc()                the MIDI remote's knob steps (0.5)
 panel.c       panel_enc           + lnp_turned                  (1.4.3, QA QF-03) a knob turned: a question armed is not asked any more
+panel.c       panel_enc           + lnp_touched                 (2.1, QA N21-01) which role turned: the wheel's NOT SAVED (lnp_stage.c lnp_bw_poll)
 ui_input.c    remote_poll         LNP_RMT_ON()                  the remote's buttons kept with SLOOP's REMOTE off
 ui_input.c    remote_poll         keep = lnp_rtrs               USB gone: the buttons held by TRS stay held
 ui_input.c    ui_input            !lnp_on_algo(s)               (2.0) ALGORITHM: the tempo on STAGE; 2.0.1 KNOB 1's elsewhere
@@ -437,7 +438,7 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   the pages through lnp_pg_ord (lnp_ui.c, own; lnp_ui.h declares it), as lnp_page_walk does; SAVE on STAGE and HOME
   from the song's level open the level with lnp_open_lv1 (lnp_stage.c). (2.1: gone, see 2.1 below.)
 - (1.2.1, Jim 2026-12-12) SETLIST's ADD SONG: one row; SAVE opens the songs to pick from (lnp_spk, lnp_ui.h; drawn
-  over the setlist, lnp_pages.c lnp_graph_pick). ui_draw.c draw_foot titles it ADD TO SET (marked). No KNOB 2 pick,
+  over the setlist, lnp_pages.c lnp_graph_pick). ui_draw.c draw_foot titles it ADD TO LIST (marked; ADD TO SET until 2.1). No KNOB 2 pick,
   no CHANGE, no NEW SONG row (NEW SONG is the picker's first).
 - (Jim 2026-12-12) A page without a graph: after a knob turns, that knob alone, large (lnp_pages.c lnp_focus_draw,
   lnp_focus_sig; a wave's shape drawn). ui_draw.c (marked): graph_big asks lnp_focus_draw first, graph_signature hashes
@@ -555,7 +556,10 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   queued whole (lnp_sx_out). Read only.
 - (2.1, Jim 2026-12-18: the presets first) params.c PAGES (!LNP_SEQ_UI): level 1 PRESETS (GR_BROWSE), BANKS, BANK
   LIST, then PLACES (GR_LSND) first on level 2 and BANK for SONG; BROWSE no longer after SOUNDS. ui_draw.c page_pos
-  walks PAGES in order again: 1.2.1's lnp_pg_ord (above) is gone.
+  walks PAGES in order again: 1.2.1's lnp_pg_ord (above) is gone. params.c's BANK row (marked) was SONG. ui_draw.c
+  draw_foot: SETLIST's picker titled ADD TO LIST (was ADD TO SET, 1.2.1 above).
+- (2.1, QA SMK: TAP on a pad) hal/smk_input.h (marked): smk_pick_ms, the ms of the last hit of a "pick" pad, written
+  in smk__padq with smk_pick_hits; lnp_pads.c lnp_pad_ms reads it for the TAP pad (the hit's time, not the frame's).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
