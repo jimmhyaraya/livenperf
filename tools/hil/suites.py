@@ -674,7 +674,8 @@ def _smk_play(c, on):
 @test("smk_pads", needs=("test", "smk"))
 def t_smk_pads(c):
     """the stage pads: a part pad cues / plays its part, DRUMS mutes the drums and back (2.0: the bottom row SOUND-
-    SOUND+ STOP DRUMS, no track pads), PUNCH's pressure sets its depth"""
+    SOUND+ STOP DRUMS, no track pads; 2.1: PRESET- PRESET+ TAP DRUMS), TAP taps the tempo (not STOP >), PUNCH's
+    pressure sets its depth"""
     st = _smk(c)
     if st is None:
         return SKIP("not an SMK-37 Pro")
@@ -698,6 +699,25 @@ def t_smk_pads(c):
     dr2 = _state(c)["smk"]["mutedr"]
     if dr1 == dr0 or dr2 != dr0:
         bad.append("DRUMS pad: mute %d -> %d -> %d" % (dr0, dr1, dr2))
+    # (2.1, Jim 2026-12-18) bottom row, 3rd pad: TAP (was STOP >, which always says NOTHING RINGING or STOPPED). The
+    # tempo is not in TEST STATE: what is checked is that nothing else moves; then the background clock it started off
+    t0 = _state(c)
+    for _ in range(4):
+        _pads(c, 1 << 10, wait=60); _pads(c, 0, wait=420)
+    t1 = _state(c)
+    if t1["message"] in ("NOTHING RINGING", "STOPPED"):
+        bad.append("TAP pad: still STOP > (%s)" % t1["message"])
+    if (t1["song"], t1["part"], t1["playing"], t1["smk"]["mutedr"]) != (t0["song"], t0["part"], t0["playing"],
+                                                                     t0["smk"]["mutedr"]):
+        bad.append("TAP pad: song %d part %d playing %d drums %d -> %d %d %d %d" % (
+            t0["song"], t0["part"], t0["playing"], t0["smk"]["mutedr"], t1["song"], t1["part"], t1["playing"],
+            t1["smk"]["mutedr"]))
+    if not t0["playing"]:                                       # (PLAY: on the clock's next 1; then STOP, and PLAY
+        c.t.remote_button("PLAY")                               # twice: WAIT 1, CLOCK OFF, as to_rehearsal_stopped,
+        c.t.wait(2500)                                          # staying in SHOW if it was)
+        for w in (800, 300, 800):
+            c.t.remote_button("PLAY")
+            c.t.wait(w)
     _pads(c, 1 << 12, press=0, wait=200)                        # (PUNCH held, touched)
     lo = _state(c)["smk"]["pwet"]
     _pads(c, 1 << 12, press=127, wait=200)                      # (pressed hard)
@@ -707,7 +727,7 @@ def t_smk_pads(c):
     if not (lo < hi and hi == rel["pdepth"] and rel["pwet"] == rel["pdepth"]):
         bad.append("PUNCH pressure: touched %d, hard %d, let go %d (depth %d)" % (lo, hi, rel["pwet"], rel["pdepth"]))
     c.t.test(1)
-    return FAIL("; ".join(bad)) if bad else PASS("part, DRUMS, PUNCH %d..%d of %d%s" % (lo, hi, rel["pdepth"], note),
+    return FAIL("; ".join(bad)) if bad else PASS("part, DRUMS, TAP, PUNCH %d..%d of %d%s" % (lo, hi, rel["pdepth"], note),
                                                   part_from=part0)
 
 

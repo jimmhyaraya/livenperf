@@ -4,8 +4,9 @@
  * default, a port's when it sets them, the VIBE's), taken out of lnp_smk.c as they were (Jim 2026-12-16: the pads keep
  * their four modes, STAGE, PLAY, SOUNDS, SONG+TRACKS, wherever LIVEnPERF runs; 2.0.1 a fifth, ENGINE). The pads, lit
  * and read every UI frame:
- *   STAGE        the top row the song's parts (or the set's songs), the bottom SOUND- SOUND+ STOP > DRUMS, PUNCH,
- *                DROP, LATCH, END
+ *   STAGE        the top row the song's parts (or the set's songs), the bottom PRESET- PRESET+ TAP DRUMS, PUNCH,
+ *                DROP, LATCH, END (2.1, Jim 2026-12-18: TAP TEMPO on a pad, where 2.0 had STOP >; STOP > stays on
+ *                BANKS' pads, the pedal and the remote)
  *   PLAY         an instrument for the chosen sound (its scale), with pressure
  *   SOUNDS       pad n the song's place n: chosen (2.0, lnp_play_place)
  *   SONG+TRACKS  the set's songs; SOUND- SOUND+ STOP > DRUMS; LATCH; the song before / after
@@ -61,6 +62,12 @@ static const uint8_t LNP_SMK_PAL[NTRK][3] = {{40, 124, 255}, {30, 204, 112}, {25
 #define LNP_SMK_TOP(p) ((p) < 8u)                        /* hardware pads 0..7: the top row, 8..15 the bottom */
 /* (2.0 "sounds", Jim 2026-12-17) the bottom row: SOUND- SOUND+ STOP > DRUMS (were T1 T2 T3 DR), then the stage's */
 enum { LNP_SP_SDN = 8, LNP_SP_SUP, LNP_SP_STOP, LNP_SP_DRUMS, LNP_SP_PUNCH, LNP_SP_DROP, LNP_SP_LATCH, LNP_SP_END };
+/* (2.1, Jim 2026-12-18: "TAP TEMPO on a pad is better than on the small button") STAGE's third pad of the bottom row
+ * (pad 11; a port's number 2) taps the tempo as REC does (lnp_ui.c lnp_tap: momentary until SAVE, nothing written in
+ * SHOW), at the hit's ms. It was STOP > (lit only while another sound still rang, mostly LATCH's: LATCH's own pad lets
+ * that go); STOP > stays on BANKS' pads, the pedal and the remote. Lit with PLAY's light (lnp_seq.c lnp_pled_blk) */
+#define LNP_SP_TAP LNP_SP_STOP
+static volatile uint32_t lnp_pad_hms;                    /* lnp_pad_in: the last pad taken, its hit's ms */
 static uint8_t lnp_smk_stage;                            /* the pads now: 1 the stage's, 2 SOUNDS', 0 the UI's */
 static uint16_t lnp_smk_held;                            /* stage pads held (hardware pad bits) */
 static uint8_t lnp_smk_muted;                            /* (2.0: none; the drums' mute in SHOW is the core's) */
@@ -78,7 +85,8 @@ static void lnp_smk_scol(uint8_t *c)                     /* (2.0) the sounds' co
     lnp_smk_565(LNP_SCOL[lnp_cur != LNP_NONE ? lnp_song_col(lnp_cur) : 0u], c);
 }
 /* (2.0) SOUND- SOUND+ STOP > DRUMS (STAGE, SONG+TRACKS): - + the song's colour, dark at the list's end; STOP > white
- * while a sound other than the chosen one still sounds; DRUMS its colour, barely when muted. Held: full */
+ * while a sound other than the chosen one still sounds (2.1: SONG+TRACKS only, STAGE's TAP there); DRUMS its colour,
+ * barely when muted. Held: full */
 UI_SMALL static void lnp_smk_four_leds(void)
 {
     static const uint8_t WHITE[3] = {200, 200, 200};
@@ -96,7 +104,9 @@ UI_SMALL static void lnp_smk_four_leds(void)
         lnp_pad_led(LNP_SP_SUP, 0, 0, 0);
     else
         lnp_smk_dim(LNP_SP_SUP, c, LNP_PAD_DN(LNP_SP_SUP) ? 0u : 3u);
-    if (ring)
+    if (lnp_smk_stage == 1u)
+        ;                                                /* (2.1: STAGE's TAP there, lnp_smk_tap_led) */
+    else if (ring)
         lnp_smk_dim(LNP_SP_STOP, WHITE, LNP_PAD_DN(LNP_SP_STOP) ? 0u : 1u);
     else
         lnp_pad_led(LNP_SP_STOP, 0, 0, 0);
@@ -116,6 +126,31 @@ UI_SMALL static void lnp_smk_four(uint32_t p)            /* (2.0) one of them hi
         ui_message(lnp_drums_muted() ? "DRUMS MUTED" : "DRUMS ON");
     }
     ui.force = 1;
+}
+
+/* (2.1) TAP's light: PLAY's, from the clock (lnp_pled: playing full on the 1, mid on the beats; stopped with the
+ * background clock mid on the 1, low on the beats; dark between them and after a TAP's move); no clock (stopped, or
+ * recording): dim, available; a tap (here or REC) or the pad held: white, as REC's flash */
+#define LNP_TAP_COL {0, 200, 220}
+UI_SMALL static void lnp_smk_tap_led(void)
+{
+    static const uint8_t TAP[3] = LNP_TAP_COL, WHITE[3] = {200, 200, 200};
+    uint32_t st = lnp_pled;
+    if (LNP_PAD_DN(LNP_SP_TAP) || fm1_ms - lnp_tap_t < 120u)
+        lnp_smk_dim(LNP_SP_TAP, WHITE, 0u);
+    else if (st == 1u)
+        lnp_pad_led(LNP_SP_TAP, 0, 0, 0);
+    else
+        lnp_smk_dim(LNP_SP_TAP, TAP, st == 4u ? 0u : st == 3u ? 2u : st == 2u ? 4u : 3u);
+}
+UI_SMALL static uint32_t lnp_pad_ms(void)                /* the TAP pad's hit, its ms (the frame's if none near) */
+{
+    uint32_t t = lnp_pad_hms;
+#if BOARD_SMK37
+    if (fm1_ms - smk_pick_ms < fm1_ms - t)
+        t = smk_pick_ms;                                 /* (the SMK's own pads: its HAL's) */
+#endif
+    return fm1_ms - t < 200u ? t : fm1_ms;
 }
 
 /* the stage pads' lights (lnp_smk_leds, every UI frame) */
@@ -152,6 +187,7 @@ UI_SMALL static void lnp_smk_stage_leds(void)
             lnp_smk_dim(p, c, p == lnp_scene ? 0u : 3u);
     }
     lnp_smk_four_leds();
+    lnp_smk_tap_led();
     lnp_smk_dim(LNP_SP_PUNCH, PUNCH, lnp_pon ? 0u : 3u);
     lnp_smk_dim(LNP_SP_DROP, DROP, lnp_drop ? 0u : 3u);
     lnp_smk_dim(LNP_SP_LATCH, WHITE, lnp_latch ? 0u : 4u);
@@ -664,7 +700,10 @@ UI_SMALL static void lnp_smk_press(uint32_t p)
             ui_message("NO SUCH PART");
         return;
     }
-    if (p >= LNP_SP_SDN && p <= LNP_SP_DRUMS) {          /* (2.0: SOUND- SOUND+ STOP > DRUMS) */
+    if (p == LNP_SP_TAP) {                               /* (2.1: TAP, as REC; ui.bpm_t shows the tempo) */
+        lnp_tap(lnp_pad_ms());
+        ui.force = 1;
+    } else if (p >= LNP_SP_SDN && p <= LNP_SP_DRUMS) {   /* (2.0: PRESET- PRESET+ DRUMS) */
         lnp_smk_four(p);
     } else if (p == LNP_SP_PUNCH) {
         lnp_punch_hold(1);
@@ -722,6 +761,7 @@ static int lnp_pad_in(uint32_t n, uint32_t v)
     lnp_pad_xdn |= (uint16_t)b;
     if (lnp_pad_pick & b) {
         lnp_pad_xhit |= (uint16_t)b;
+        lnp_pad_hms = fm1_ms;                            /* (2.1: TAP's ms) */
         return 1;
     }
     if (lnp_pad_play) {
