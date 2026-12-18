@@ -154,14 +154,14 @@ int main(void)
         lnp_pon_label(nm, 1);
         lnp_snd_label(n2, lnp_cur, 1);
         CHECK(!strcmp(lnp_pon_tag(1), "2") && !strcmp(lnp_pon_tag(15), "16") && !strcmp(nm, n2) &&
-                  !strcmp(lnp_pon_tag(LNP_PON_NPL), "OTHER SONG..."),
-              "PUT ON: place 2 with what it holds, 16, OTHER SONG... (%s)", nm);
+                  !strcmp(lnp_pon_tag(LNP_PON_NPL), "OTHER BANK..."),
+              "PUT ON: place 2 with what it holds, 16, OTHER BANK... (%s)", nm);
         encs[panel.enc[EN_K2]] += 1;
         encs[panel.enc[EN_K3]] += 1;
         frames(3);
         CHECK(!lnp_btype && !lnp_lib_eng && lnp_pon_on() && song.sel == 0u, "PUT ON: KNOB 2, 3 do nothing");
         press(B_HOME);
-        CHECK(!lnp_pon_src && cur_page()->graph == GR_BROWSE && !strcmp(ui.msg, "NOT PUT ON"), "PUT ON, HOME: %s", ui.msg);
+        CHECK(!lnp_pon_src && cur_page()->graph == GR_BROWSE && !strcmp(ui.msg, "NOT PUT IN BANK"), "PUT ON, HOME: %s", ui.msg);
     }
     /* OTHER PLACE...: SEND TO, on the song's sound the track plays; KNOB 1 where; a taken place SAVE twice; HOME NOT SENT */
     to_send(3);
@@ -183,7 +183,7 @@ int main(void)
     press(B_SAVE);
     press(B_SAVE);
     s = lnp_song(0);
-    CHECK(fl_erases != sets && !strcmp(ui.msg, "SOUND STORED") && cur_page()->graph == GR_LSND && lnp_snd_sel == 1u,
+    CHECK(fl_erases != sets && !strcmp(ui.msg, "PRESET STORED") && cur_page()->graph == GR_LSND && lnp_snd_sel == 1u,
           "SAVE twice: stored in SONG 2, SOUNDS on it (%s)", ui.msg);
     CHECK(s->snd[1].engine == trk[0].eng_req, "sound 2 is the track's (%u, %u)", s->snd[1].engine, trk[0].eng_req);
 
@@ -439,7 +439,7 @@ int main(void)
             row_to(LNP_BO + b);
             act_to(5);
             press(B_SAVE);
-            CHECK(up_used(b) && !strcmp(ui.msg, "IN 1 SONG: SAVE AGAIN"), "ERASE, SAVE once: in a song, said (%s)", ui.msg);
+            CHECK(up_used(b) && !strcmp(ui.msg, "IN 1 BANK: SAVE AGAIN"), "ERASE, SAVE once: in a song, said (%s)", ui.msg);
             frames(UI_ARM_T + 10u);                      /* (not confirmed: the question goes) */
             w = lnp_wget(5);
             memset(w, 0, sizeof *w);
@@ -506,7 +506,7 @@ int main(void)
         press(B_SAVE);
         CHECK(lnp_usub_on() == 2u && ui.uslot == ff2, "ALL: NEW, its screen (%u)", lnp_usub);
         press(B_HOME);
-        CHECK(!lnp_usub && !strcmp(ui.msg, "NO NEW SOUND") && cur_page()->graph == GR_BROWSE, "HOME: %s", ui.msg);
+        CHECK(!lnp_usub && !strcmp(ui.msg, "NO NEW PRESET") && cur_page()->graph == GR_BROWSE, "HOME: %s", ui.msg);
         press(B_SAVE);
         e0 = lnp_new_eng();
         encs[panel.enc[EN_K1]] += 1;

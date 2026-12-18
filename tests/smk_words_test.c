@@ -37,8 +37,8 @@ int main(void)
     t("SELECT T1, T2 OR T3", "SELECT T1, T2 OR T3", 24);
     t("HOLD SAVE: SAVE SONG", "HOLD PARA: SAVE SONG", 24);
     t("HOLD SAVE TO SAVE", "HOLD PARA TO SAVE", 24);
-    t("SAVE:SETLIST  HOME 3S:SHOW", "PARA:SETLIST  PATCH 3S:SHOW", 48);
-    t("SAVE: NEW SONG", "PARA: NEW SONG", 24);
+    t("SAVE:BANK LIST  HOME 3S:SHOW", "PARA:BANK LIST  PATCH 3S:SHOW", 48);   /* (2.1 names) */
+    t("SAVE: NEW BANK", "PARA: NEW BANK", 24);
     t("SAVE: STORE   HOME: NO", "PARA: STORE   PATCH: NO", 48);
     t("SAVE: REPLACE   HOME: NO", "PARA: REPLACE   PATCH: NO", 48);
     t("SAVE TWICE: CHANGE", "PARA TWICE: CHANGE", 24);
@@ -47,8 +47,10 @@ int main(void)
     t("NEW PART: PRESS SAVE", "NEW PART: PRESS PARA", 24);
     t("SAVE FAILED", "SAVE FAILED", 24);
     t("STOP TO SAVE", "STOP TO SAVE", 24);
-    t("SONG SAVED", "SONG SAVED", 24);
-    t("SOUND STORED", "SOUND STORED", 24);
+    t("BANK SAVED", "BANK SAVED", 24);
+    t("PRESET STORED", "PRESET STORED", 24);
+    t("PADS: PRESETS", "PADS: PRESETS", 24);              /* (2.1: PRESETS a word, not the knob, with no ":") */
+    t("NO BANK: BANKS > SAVE", "NO BANK: BANKS > SAVE", 24);
     t("SELECT T1, T2 OR T3", "SELECT T1, T2 OR T3", 24);
     t("HOLD 3 S: SHOW", "HOLD 3 S: SHOW", 24);
     t("REC ON (KNOB 1), PLAY NOTES", "REC ON (K5), PLAY NOTES", 48);   /* (1.0, Jim: K1 is MASTER on the SMK-37) */
@@ -60,7 +62,7 @@ int main(void)
     t("SEL HELD IN SHOW: DROP DRUMS", "SCALE HELD IN SHOW: DROP DRUMS", 48);
     t("TAP REC TWICE: TAP TEMPO", "TAP SEQ REC TWICE: TAP TEMPO", 48);
     t("HOLD HOME 3S: SHOW MODE", "HOLD PATCH 3S: SHOW MODE", 48);
-    t("HOLD SAVE 1 S: SAVE THE SONG", "HOLD PARA 1 S: SAVE THE SONG", 48);
+    t("HOLD SAVE 1 S: SAVE THE BANK", "HOLD PARA 1 S: SAVE THE BANK", 48);
     {   /* (1.0) the tips and the GUIDE's lines fit, as the SMK-37 says them: 30 small letters, 15 big ones */
         uint32_t i, k;
         for (i = 0; i < sizeof LNP_TIPS / sizeof LNP_TIPS[0]; i++) {

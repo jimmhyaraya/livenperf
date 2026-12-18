@@ -371,8 +371,8 @@ int main(void)
         midi(0xB0u, 21u, 127u);
         midi(0xB0u, 21u, 0u);
         frames(2);
-        CHECK(lnp_rc[11] == 7u && lnp_cur == c0 && strstr(ui.msg, "USED BY PEDAL SONG+"), "LEARN CC 21: used by the "
-              "pedal's SONG+, not done (%s)", ui.msg);
+        CHECK(lnp_rc[11] == 7u && lnp_cur == c0 && strstr(ui.msg, "USED BY PEDAL BANK+"), "LEARN CC 21: used by the "
+              "pedal's BANK+ (2.1, was SONG+), not done (%s)", ui.msg);
         lnp_rlrn = 0;
     }
     {                                                    /* QA C10-1: CODE past the codes taken (and the reserved) */
@@ -605,7 +605,7 @@ int main(void)
         midi(0xB0u, 21u, 127u);
         midi(0xB0u, 21u, 0u);
         lnp_min_what(w);
-        CHECK(!strcmp(w, "C21/1 > SONG+"), "7: LAST IN: %s", w);
+        CHECK(!strcmp(w, "C21/1 > BANK+"), "7: LAST IN: %s", w);
         midi(0x99u, 40u, 90u);
         lnp_min_what(w);
         CHECK(!strcmp(w, "N40/10 > DRUMS"), "7: LAST IN: %s", w);

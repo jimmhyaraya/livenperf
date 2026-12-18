@@ -39,13 +39,13 @@ int main(void)
     /* 1 */
     CHECK(lnp_smk_play == 2u, "a unit as new: SOUNDS (%u)", lnp_smk_play);
     {   /* (2.0.1) STAGE > PLAY > SOUNDS > SONGS > ENGINE > STAGE */
-        static const char *const W[5] = {"PADS: SONGS", "PADS: ENGINE", "PADS: STAGE", "PADS: PLAY", "PADS: SOUNDS"};
+        static const char *const W[5] = {"PADS: BANKS", "PADS: ENGINE", "PADS: STAGE", "PADS: PLAY", "PADS: PRESETS"};   /* (2.1 names) */
         for (i = 0; i < 5u; i++) {
             lnp_pads_mode_next();
             CHECK(lnp_smk_play == (3u + i) % 5u && !strcmp(ui.msg, W[i]), "step %u: mode %u (%s)", i, lnp_smk_play, ui.msg);
         }
     }
-    CHECK(lnp_smk_play == 2u && !strcmp(ui.msg, "PADS: SOUNDS"), "five steps: round (%u, %s)", lnp_smk_play, ui.msg);
+    CHECK(lnp_smk_play == 2u && !strcmp(ui.msg, "PADS: PRESETS"), "five steps: round (%u, %s)", lnp_smk_play, ui.msg);
     lnp_smk_play = 4;                                    /* (2.0.1: ENGINE kept in the setlist object, 0xA4) */
     lnp_set_touch();
     lnp_set_save();
