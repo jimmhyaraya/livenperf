@@ -66,7 +66,7 @@ export function demoBackend(opts = {}) {
     stopRing() { sim.ringing = []; sim.push(); },
   };
   return {
-    kind: "demo", device: dev, sim,
+    kind: "demo", device: dev, sim, v21: !!opts.v21,
     available: () => true,
     async list() { return plugged ? [{ id: "demo", name: "Demo FM-1" }] : []; },
     async open() {

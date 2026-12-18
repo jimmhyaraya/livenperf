@@ -204,6 +204,15 @@ await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 
   const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
   assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
 });
+await test("help (2.1): the unit's PRESETS / BANKS / BANK LIST / PLACES / BANK find the 2.1 annex, or the 2.0 one's BROWSE / SONGS / SETLIST / SOUNDS / SONG", async () => {
+  const { locate } = await import("../js/help.js");
+  const mk = (ts) => ts.map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  const old = mk(["STAGE", "SHOW SETLIST", "SETLIST", "SONGS", "SONG", "SOUNDS", "BROWSE"]);
+  const nw = mk(["STAGE", "SHOW BANK LIST", "BANK LIST", "BANKS", "BANK", "PLACES", "PRESETS"]);
+  for (const [scr, i] of [["SHOW BANK LIST", 2], ["BANK LIST", 3], ["BANKS", 4], ["BANK", 5], ["PLACES", 6], ["PRESETS", 7]]) {
+    assert.equal(locate(old, { screen: scr }).n, i, scr + " on the 2.0 annex"); assert.equal(locate(nw, { screen: scr }).n, i, scr + " on the 2.1 annex");
+  }
+});
 console.log(`app: ${n} tests passed (total)`);
 await test("STATS status: playing / SHOW known; a firmware without STATS: unknown", async () => {
   const be = demoBackend({ latency: 0 }), c = new Connection(be, fast);

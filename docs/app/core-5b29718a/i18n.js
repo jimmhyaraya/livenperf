@@ -25,6 +25,7 @@ export const STR = {
     reading: "Reading...", sending: "Sending...", readOk: "Read: {songs} songs, {set} in the set.", sendOk: "Sent: {n} change(s). The FM-1 has them.",
     nothingToSend: "Nothing changed.", fileOk: "File loaded. Send it to write it to the FM-1.", badFile: "This is not a LIVEnPERF backup, or it is damaged.",
     unsaved: "There are changes not sent to the FM-1. Leave anyway?", confirmRead: "Reading replaces the changes you have not sent. Continue?",
+    helpLabel: "Help", helpClose: "Close help",
     tabSet: "Set & songs", tabPedals: "Pedals & play", tabGrooves: "Grooves", tabPatterns: "Patterns", tabAbout: "Help",
     setlist: "Setlist", setEmpty: "The set is empty. Add songs from the library.", library: "Song library", slot: "Slot",
     add: "Add to set", remove: "Remove from set", up: "Up", down: "Down", newSong: "New song", duplicate: "Duplicate to...", erase: "Erase",
@@ -67,6 +68,7 @@ export const STR = {
     reading: "Leyendo...", sending: "Enviando...", readOk: "Leído: {songs} canciones, {set} en el set.", sendOk: "Enviado: {n} cambio(s). El FM-1 ya los tiene.",
     nothingToSend: "No hay cambios.", fileOk: "Archivo cargado. Envíalo para escribirlo en el FM-1.", badFile: "No es un respaldo de LIVEnPERF, o está dañado.",
     unsaved: "Hay cambios sin enviar al FM-1. ¿Salir igual?", confirmRead: "Leer reemplaza los cambios que no has enviado. ¿Continuar?",
+    helpLabel: "Ayuda", helpClose: "Cerrar ayuda",
     tabSet: "Set y canciones", tabPedals: "Pedalera y play", tabGrooves: "Grooves", tabPatterns: "Patrones", tabAbout: "Ayuda",
     setlist: "Setlist", setEmpty: "El set está vacío. Agrega canciones desde la biblioteca.", library: "Biblioteca de canciones", slot: "Espacio",
     add: "Agregar al set", remove: "Quitar del set", up: "Subir", down: "Bajar", newSong: "Canción nueva", duplicate: "Duplicar en...", erase: "Borrar",
@@ -895,3 +897,9 @@ Object.assign(STR.es, { kindAdd: "+ TIPO", cardHear: "Escuchar", cardStop: "Sona
 
 Object.assign(STR.en, { "quant$20": "QUANT (a song asked for while playing comes on the bar)" });
 Object.assign(STR.es, { "quant$20": "QUANT (la canción pedida mientras suena entra en el compás)" });
+Object.assign(STR.en, { noAnswer: "The unit did not answer (command {n}). Check the USB cable and that no other program (a DAW, another browser tab) is using the unit's MIDI port, then press Read to check what reached it." });
+Object.assign(STR.es, { noAnswer: "El equipo no respondió (comando {n}). Revisa el cable USB y que ningún otro programa (un DAW u otra pestaña del navegador) esté usando el puerto MIDI del equipo; luego pulsa Leer para ver qué llegó." });
+Object.assign(STR.en, { patOn5: "This place plays the pattern with the song's own arpeggiator (MODE PAT). Pick the pattern below.", patOff5: "MODE PAT is off for this place: a pattern is stored but does not sound until it is on." });
+Object.assign(STR.es, { patOn5: "Este lugar toca el patrón con el arpegiador propio de la canción (MODE PAT). Elige el patrón abajo.", patOff5: "MODE PAT está apagado en este lugar: el patrón queda guardado pero no suena hasta encenderlo." });
+Object.assign(STR.en, { sendSoundOpen: "Close the sound editor before sending: the unit reloads the song and the open sound would change under your edits." });
+Object.assign(STR.es, { sendSoundOpen: "Cierra el editor de sonido antes de enviar: el equipo recarga la canción y el sonido abierto cambiaría bajo tus ediciones." });

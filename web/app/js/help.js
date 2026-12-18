@@ -7,11 +7,14 @@ export const norm = (s) => String(s || "").toUpperCase().replace(/\s*\(GLO \d+\/
 
 // en: the English entries (titles and groups are matched there; the same number is the entry in any language)
 // (2.0) names STATE sub 3 gives that the 2.0 manual calls otherwise (firmware 2.0 lnp_sv_screen kept 1.x's): -> the annex's
-const ALIAS = { "DRUMS GRID": "GRID", "DRUMS KIT": "KIT", "DRUMS SOUND": "DRUM", "STAGE LAYER": "STAGE" };
+const ALIAS = { "DRUMS GRID": "GRID", "DRUMS KIT": "KIT", "DRUMS SOUND": "DRUM", "STAGE LAYER": "STAGE",
+  // (2.1, spec-nav-2.1) a 2.1 unit's names while the help still has the 2.0 annex: used only when the annex has no screen
+  // of the unit's name
+  "PRESETS": "BROWSE", "BANKS": "SONGS", "BANK LIST": "SETLIST", "SHOW BANK LIST": "SHOW SETLIST", "PLACES": "SOUNDS", "BANK": "SONG" };
 export function locate(en, { screen, stage, show, level }) {
   if (!en || !en.length) return null;
   if (screen) {
-    const a = ALIAS[norm(screen)], t = norm(a && en.some((x) => norm(x.title) === a) ? a : screen), e = en.find((x) => norm(x.title) === t) || en.find((x) => norm(x.title).startsWith(t + " ("));
+    const n0 = norm(screen), a = ALIAS[n0], t = a && !en.some((x) => norm(x.title) === n0) && en.some((x) => norm(x.title) === a) ? a : n0, e = en.find((x) => norm(x.title) === t) || en.find((x) => norm(x.title).startsWith(t + " ("));
     if (e) return { n: e.n, exact: true };
   }
   if (stage) return { n: (en.find((x) => x.title === (show ? "SHOW STAGE" : "STAGE")) || en[0]).n, exact: !screen };
