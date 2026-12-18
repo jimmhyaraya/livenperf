@@ -592,9 +592,10 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         uint32_t turn = fm1_ms / 4000u % (song.playing ? 2u : 4u);   /* (in turns; 2.0: the sounds and the tempo) */
         const char *hn = BOARD_SMK37 ? "K3: SOUND  K4: BPM" : "PRESETS: SOUND  ALGO: BPM";   /* (QA
                                                           * QW-V20-E12: the knobs as printed; SELECT's role is printed PRESETS) */
-        const char *hh = lnp_show ? (BOARD_SMK37 ? "BT<SONG>GLOBE" : "EDIT<SONG>GLO") :   /* (2.0.1, QA BF-F-02,
+        const char *hh = lnp_show ? (BOARD_SMK37 ? "GLOBE<SONG>BT" : "EDIT<SONG>GLO") :   /* (2.0.1, QA BF-F-02,
                                                           * coordinator: Show's way to the songs, fixed: Show's screen
-                                                          * still with nothing touched, QA fuzz) */
+                                                          * still with nothing touched, QA fuzz; 2.0.2, Marketing: on the
+                                                          * SMK GLOBE is the song before, BT the next, as B_GLO below) */
                          lnp_cur == LNP_NONE ? "SAVE: NEW SONG" :
                          !tip ? hn :                     /* (2.0, UX: the new gesture, fixed while no tip shows) */
                          turn == 3u ? "SEQ: THE DRUMS" : turn == 2u ? LNP_HINT_SND : turn ? hn :
