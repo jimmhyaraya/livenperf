@@ -128,12 +128,19 @@ static int8_t vb_label(uint32_t vb)               /* VIBE button -> FM-1 label (
 #ifndef V_LIST_SWAP
 #define V_LIST_SWAP 1                              /* (2.1) 0: the lists' wheels as the core's spec (A rows, B tabs) */
 #endif
-#if LNP_V21 && V_LIST_SWAP
+#if LNP_V21
 static int v_in_lists(void)                        /* (2.1) PRESETS, BANKS, BANK LIST: the level of the lists */
 {
     const page_t *pg = cur_page();
     return !lnp_stage && !ui.home && !ui.menu && pg->fam == FAM_SAVE &&
            (pg->graph == GR_BROWSE || pg->graph == GR_LLIB || pg->graph == GR_LSET);
+}
+static void v_list_msg(void)                       /* (2.1, UX: a message of one list not left on another) */
+{
+    static uint8_t last = 0xFFu;
+    if (last != 0xFFu && last != ui.page && v_in_lists())
+        ui.msg_t = 0, ui.msg[0] = 0;
+    last = (uint8_t)ui.page;
 }
 #endif
 static int8_t ve_role(uint32_t ve)                /* VIBE encoder -> FM-1 encoder role (EN_*), -1 = none */
@@ -437,8 +444,8 @@ void vibe_on_init(float sample_rate)
 #define V_HSW_SET(i) (v_help_sw[((unsigned)(i) >> 5) & 3u] |= 1u << ((unsigned)(i) & 31u))
 static uint32_t v_help_sw[4];                       /* (VB-08) the buttons whose release the help swallows */
 static const char *const V_HELP[] = {
-    "ENCODERS 1-4", "the page's knobs 1-4", "A", VT("levels: STAGE, SETLIST, SONG, SOUNDS", "STAGE: the bank; lists: the row"),
-    "B", VT("STAGE: the sound; elsewhere: pages", "STAGE: the preset; elsewhere: pages"), "DATA", "STAGE: tempo; elsewhere: KNOB 1",
+    "ENCODERS 1-4", "the page's knobs 1-4", "A", VT("levels: STAGE, SETLIST, SONG, SOUNDS", "STAGE: the bank; lists: the tabs"),
+    "B", VT("STAGE: the sound; elsewhere: pages", "STAGE: the preset; lists: rows; else pages"), "DATA", "STAGE: tempo; elsewhere: KNOB 1",
     "K1-K6", VT("SEL ENV LFO ARP FX: sound; SEQ: drums", "SEL ENV LFO ARP FX: preset; SEQ: drums"), "RETURN", "up a level (held 3 s: SHOW / REH)",
     "DATA PUSH / ENTER", VT("SAVE: one level down (DATA held: store)", "SAVE: down; STAGE: the lists (held: store)"), "ENTER held", "FOCUS: DATA walks, ENTER presses",
     "PLAY  STOP  REC  OCT", "transport; REC: TAP; OCT: octave", "F1-F6", "the row on screen",
@@ -448,7 +455,7 @@ static const char *const V_HELP[] = {
  * control closes it (that press does nothing else); the HOME help above has it all again */
 static const char *const V_QUICK[] = {
     "DATA PUSH / ENTER", VT("SAVE: one level down (DATA held: store)", "SAVE: down; STAGE: the lists (held: store)"), "RETURN", "up a level (held 3 s: SHOW / REH)",
-    "A", VT("levels: STAGE, SETLIST, SONG, SOUNDS", "STAGE: the bank; lists: the row"), "B", VT("STAGE: the sound; elsewhere: pages", "STAGE: the preset; elsewhere: pages"),
+    "A", VT("levels: STAGE, SETLIST, SONG, SOUNDS", "STAGE: the bank; lists: the tabs"), "B", VT("STAGE: the sound; elsewhere: pages", "STAGE: the preset; lists: rows; else pages"),
     "DATA", "STAGE: tempo; elsewhere: KNOB 1", "K1-K6", VT("SEL ENV LFO ARP FX: sound; SEQ: drums", "SEL ENV LFO ARP FX: preset; SEQ: drums"),
     "PLAY", VT("the song plays", "the bank plays"), "F1-F6 / TOUCH", "the row on screen, rows and tabs",
     "HOME", "every control, any time", "", "ANY BUTTON OR KNOB: START"};

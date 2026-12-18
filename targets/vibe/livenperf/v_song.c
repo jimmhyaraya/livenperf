@@ -75,7 +75,8 @@ static void vl_head(void)
     else
         vg_rect(40, 11, 14, 14, VS_HI);
     w = vg_text(lnp_show ? "SHOW" : "REH", 64, 10, VG_BOLD, lnp_show ? VS_RE : VS_AM, VG_LEFT);
-    if (pg->graph == GR_LSONG || pg->graph == GR_LSCN2 || pg->graph == GR_LSCNL || pg->graph == GR_TRK) {
+    if (pg->graph == GR_LSONG || pg->graph == GR_LSCN2 || pg->graph == GR_LSCNL || pg->graph == GR_TRK ||
+        (LNP_V21 && pg->graph == GR_LLIB)) {       /* (2.1, UX: BANKS says the loaded one, as PRESETS) */
         str_cpy(b, VT("SONG ", "BANK "), sizeof b);
         if (at >= 0) {
             fmt_int(b + 5, at + 1);
@@ -88,7 +89,14 @@ static void vl_head(void)
         fmt_int(b, (int32_t)lnp_set.n);
         str_cpy(b + str_len(b), lnp_set.n == 1u ? VT(" SONG IN THE SET", " BANK IN THE LIST") : VT(" SONGS IN THE SET", " BANKS IN THE LIST"), 19);
     }
-    vg_text(b, 64 + w + 12, 10, VG_SMALL, VS_MID, VG_LEFT);
+    {
+        int bw = vg_text(b, 64 + w + 12, 10, VG_SMALL, VS_MID, VG_LEFT);
+        if (LNP_V21 && pg->graph == GR_LLIB && lnp_cur != LNP_NONE) {
+            char nm[14];
+            lnp_name(lnp_cur, nm);
+            vg_text(nm, 64 + w + 12 + bw + 8, 10, VG_BOLD, VS_HI, VG_LEFT);
+        }
+    }
     fmt_int(b, (int32_t)bpm_div());
     w = vg_text(b, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
     vg_text("BPM", 474 - w - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
@@ -331,7 +339,14 @@ static void vl_song_draw(void)
                 fmt_int(b, (int32_t)p + 1);
             vg_rect(8, y + 1, 22, 17, c);
             vg_text(b, 19, y + 1, VG_BOLD, 0x000000, VG_CENTER);
-            vg_text(dr ? "DRUMS" : sv.s[r].nm, 38, y + 1, VG_MED, sel ? VS_AM : dr && sv.muted ? VS_DIM : VS_HI, VG_LEFT);
+            {
+                char n12[16];
+                if (!dr)
+                    vs_nm12(p, n12);
+                while (!dr && str_len(n12) > 1u && vg_text_width(n12, VG_MED) > 134)
+                    n12[str_len(n12) - 1u] = 0;
+                vg_text(dr ? "DRUMS" : n12, 38, y + 1, VG_MED, sel ? VS_AM : dr && sv.muted ? VS_DIM : VS_HI, VG_LEFT);
+            }
             vg_text(dr ? sv.kitnm : sv.s[r].kind == 2u ? "USER" : sv.s[r].eng, 176, y + 2, VG_SMALL, VS_DIM, VG_LEFT);
             vg_rect(290, y + 8, 120, 3, VS_SEP);
             vg_rect(290, y + 8, (int)(lv * 120u / 127u), 3, c);
@@ -439,6 +454,9 @@ static void vl_mix_draw(void)
 }
 static void vl_draw(void)
 {
+#if LNP_V21
+    v_list_msg();
+#endif
     const char *sub[6] = {0, 0, 0, 0, 0, 0};
     uint32_t g = cur_page()->graph;
     vl_head();
@@ -468,7 +486,8 @@ static void vl_draw(void)
     }
     else
         vg_rows(), vg_knobs();                     /* PART DRUMS, PART LINK: a row a knob, the core's values */
-    vn_keys_draw(vl_keys(), sub, 0u);
+    vn_keys_draw(vl_keys(), sub, LNP_V21 && g == GR_LLIB && !(lnp_cur != LNP_NONE && lnp_slot == lnp_cur) ? 2u : 0u);   /* (2.1, UX:
+                                                    * NAME dim on a bank not loaded) */
     vn_msg();
 }
 static void vl_key(int i)                          /* (the control flow) */

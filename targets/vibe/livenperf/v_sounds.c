@@ -112,7 +112,11 @@ static void vn_rows(void)
         if (on)
             vg_rect(0, y, 480, 23, VS_AM);
         fmt_int(tag, (int32_t)n + 1);
+        lnp_lbl_n = 12;                            /* (2.1, UX: the full name, as STAGE and PRESETS) */
         lnp_snd_label(nm, lnp_cur, n);
+        lnp_lbl_n = 8;
+        while (str_len(nm) > 1u && vg_text_width(nm, VG_MED) > 132)
+            nm[str_len(nm) - 1u] = 0;
         cl = on ? 0x000000 : kd == LNP_SND_EMPTY ? VS_DIM : n >= LNP_SND && !LNP_VIEW_SOUNDS ? VS_MID : VS_HI;
         c2 = on ? 0x000000 : VS_DIM;
         vg_text(tag, 12, y + 4, VG_BOLD, c2, VG_LEFT);
@@ -197,7 +201,12 @@ static void vn_knobs(void)                         /* as lnp_cols_snd: SOUND n/1
         vg_rect(VS_CX[2] + 4, 266, 100, 3, VS_SEP);
         vg_rect(VS_CX[2] + 4, 266, (int)(l * 100u / 127u), 3, VS_TCOL[2]);
     }
-    vn_knob4(VS_CX[3], "SAVE", t ? LNP_AN[t->a[lnp_act % t->n] >> 3] : "", VS_TCOL[3], t != 0, 1);
+    {
+        const char *av = t ? LNP_AN[t->a[lnp_act % t->n] >> 3] : "";
+        if (LNP_V21 && str_eq(av, "ENTER"))
+            av = "EDIT";                           /* (2.1, UX: ENTER and what it does; here the preset's pages) */
+        vn_knob4(VS_CX[3], VT("SAVE", "ENTER"), av, VS_TCOL[3], t != 0, 1);
+    }
 }
 static int vn_full(void)
 {
@@ -314,7 +323,7 @@ static void vo_draw(void)
     }
     ask = ui.msg_t && ui.arm && ui.arm_t ? ui.msg : lnp_pon_row >= LNP_PON_NPL ? "SAVE: SEND TO"
           : vo_same(lnp_pon_row) ? "ALREADY HERE"
-          : lnp_pon_taken(lnp_pon_row) ? "SAVE: REPLACE WHAT IT HOLDS" : "SAVE: PUT IT HERE";
+          : lnp_pon_taken(lnp_pon_row) ? VT("SAVE: REPLACE WHAT IT HOLDS", "ENTER: REPLACE WHAT IT HOLDS") : VT("SAVE: PUT IT HERE", "ENTER: PUT IT HERE");
     {                                              /* (QA VB-40: the core's armed question, REPLACE n, in the bar) */
         int q = ui.msg_t && ui.arm && ui.arm_t;
         vg_rect(0, 263, 480, 17, q ? 0xFFFFFF : 0x000000);

@@ -949,6 +949,14 @@ static void vs_brw_knobs(void)                     /* as lnp_brw_cols: KNOB 1 th
         up_slot_label(v, s & 0x7FFFu);
     else
         fmt_int(v, (int32_t)r + 1);
+#if LNP_V21                                        /* (2.1, UX: PRESET 74/299, as POS 1/1 and PRESET 1/16) */
+    str_cpy(lb, "PRESET", sizeof lb);
+    if (m && lnp_bsel && !(s != LNP_BNONE && (s & 0x8000u))) {
+        fmt_int(v, (int32_t)r + 1);
+        str_cpy(v + str_len(v), "/", sizeof v - str_len(v));
+        fmt_int(v + str_len(v), (int32_t)m);
+    }
+#endif
     vg_rect(0, 220, 480, 1, VS_SEP);
     {
         const char *L[4] = {lb, "TYPE", "ENGINE", VT("SAVE", "ENTER")};
@@ -959,7 +967,10 @@ static void vs_brw_knobs(void)                     /* as lnp_brw_cols: KNOB 1 th
             int x = VS_CX[c];
             vg_text(L[c], x + 4, 224, VG_BOLD, VS_TCOL[c], VG_LEFT);
             vg_text(V[c], x + 4, 238, VG_BIG, lit[c] ? VS_HI : VS_DIM, VG_LEFT);
-            if (c == 0 && m > 1u) {
+            if (c == 0 && m > 1u && LNP_V21) {        /* (2.1: under the value, as POS and PRESET elsewhere) */
+                vg_rect(x + 4, 266, 100, 3, VS_SEP);
+                vg_rect(x + 4, 266, (int)(r * 100u / (m - 1u)) + 1, 3, VS_TCOL[0]);
+            } else if (c == 0 && m > 1u) {
                 vg_rect(x + 62, 250, 46, 5, VS_SEP);
                 vg_rect(x + 62, 250, (int)(r * 46u / (m - 1u)) + 1, 5, VS_TCOL[0]);
             }
@@ -1009,6 +1020,9 @@ static void vs_brw_keys(void)
 }
 static void vs_brw_draw(void)
 {
+#if LNP_V21
+    v_list_msg();
+#endif
     vs_brw_head();
     vs_brw_rows();
     vs_brw_knobs();
