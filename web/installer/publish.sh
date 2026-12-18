@@ -30,7 +30,7 @@ for f in js/*.js ../fm1ota.js ../editor/js/examples.js ../editor/js/proto.js ../
   sed -e "s/\(from \"\.\/[a-z0-9]*\.js\)\"/\1?v=$BUILD\"/g" "$f" > "$OUT/js/$(basename "$f")"
 done
 if [ "$FLAVOR" = yei ]; then
-  sed -i -e 's|<title>LIVEnPERF installer</title>|<title>LIVEnPERF Yei Edition installer</title>|' -e 's|<b>LIVEnPERF</b>|<b>LIVEnPERF · Yei Edition</b>|' -e 's|href="\.\./editor/"|href="../../editor/"|' -e 's|href="\.\./manual/"|href="../../manual/"|' "$OUT/index.html"
+  sed -i -e 's|<title>LIVEnPERF installer</title>|<title>LIVEnPERF Yei Edition installer</title>|' -e 's|<b>LIVEnPERF</b>|<b>LIVEnPERF Yei Edition</b>|' -e 's|href="\.\./editor/"|href="../../editor/"|' -e 's|href="\.\./manual/"|href="../../manual/"|' "$OUT/index.html"
   sed -i -e 's|"\.\./samples/examples/"|"../../samples/examples/"|' -e 's|"\.\./fm6/examples/|"../../fm6/examples/|' "$OUT/js/installer.js"
 fi
 cp pick.svg "$OUT/"; cp $MANIFEST "$OUT/packages.json"
