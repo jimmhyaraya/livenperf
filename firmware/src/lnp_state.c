@@ -69,7 +69,7 @@ UI_SMALL static const char *lnp_sv_screen(void)
     if (ui.menu)
         return "MENU";
     if (lnp_show && lnp_show_list)
-        return "SHOW BANK LIST";
+        return "SHOW BANK ORDER";                        /* (2.2, Jim: was SHOW BANK LIST) */
     if (lnp_stage || lnp_show)                         /* (2.0.1, App AP-4: the screen's and the 2.0 manual's names, */
         return lnp_show ? "SHOW STAGE" : "STAGE";      /* as lnp_ui.c's title: SEQ held is STAGE's, no page of its own) */
     if (on_drum_page() || (!ui.home && pg->graph == GR_LGRV))

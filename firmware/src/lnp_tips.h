@@ -7,6 +7,14 @@
  * (tests/smk_words_test.c, lnp_stage_strip_test.c) */
 /* (2.1, UX) STAGE's knobs, as printed: the presets' wheel the preset, the banks' wheel the bank (a tip, and the line
  * under the tips when that one is the tip: lnp_stage.c) */
+#ifndef LNP_TIPS_H
+#define LNP_TIPS_H                                       /* (2.2: lnp_song.c includes it first, lnp_stage.c again) */
+/* (2.2, Jim on the Elite) STAGE's help in rehearsal, the power-on hint, a unit as new's tip: SAVE on STAGE always opens
+ * BANK PRESETS (2.1: SAVE: ALL PRESETS; 0.7's EDIT held 1 s, LIBRARY, kept as a way: lnp_hold). Show's: HOME, the
+ * banks' order (2.1: BANK LIST); the SMK's PATCH: BANK ORDER is 136 px, wider than the 132 beside PCH DRP LAT, so
+ * there HOME: ORDER (lnp_stage.c lnp_stage_half leaves out a hint that does not fit) */
+#define LNP_HINT_ALLP "SAVE: BANK PRESETS"
+#define LNP_HINT_ORDER "HOME: BANK ORDER"   /* (2.2: the SMK says PATCH: BANK ORDER, lnp_bw; it fits beside the pads' mode in the 1 m footer) */
 #define LNP_TIP_KNOBS (BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS=PRESET SELECT=BANK")   /* (QA OBS-21-1: 26 letters, still) */
 static const char *const LNP_TIPS[] = {
     LNP_TIP_KNOBS,                                       /* (E12: as printed; 2.0, UX: the new gesture first; 2.1, UX:
@@ -38,7 +46,7 @@ static const char *const LNP_TIPS[] = {
  * before); K2 the bank (the levels before) */
 #if BOARD_SMK37
 #define LNP_GD_N 8u
-static const char *const LNP_GD_BIG[LNP_GD_N] = {"WELCOME TO\nLIVENPERF", "SAVE:\nALL PRESETS", "K5-K8\nSHAPE IT",
+static const char *const LNP_GD_BIG[LNP_GD_N] = {"WELCOME TO\nLIVENPERF", "SAVE:\nBANK PRESETS", "K5-K8\nSHAPE IT",
                                                  "HOME = BACK\nSAVE = ENTER", "K1 VOLUME\nK2 BANK", "FADERS",
                                                  "HOLD HOME 3S:\nSHOW MODE", "PRESS SAVE\nTO PLAY"};
 static const char *const LNP_GD_SMALL[LNP_GD_N] = {"PLAY FIRST, LEARN LATER", "TAP A PAD: THE BANK'S PRESETS",
@@ -49,11 +57,14 @@ static const char *const LNP_GD_SMALL[LNP_GD_N] = {"PLAY FIRST, LEARN LATER", "T
 static const uint8_t LNP_GD_HL[LNP_GD_N] = {0, 8, 3, 1, 2, 5, 6, 7};
 #else
 #define LNP_GD_N 1u
-static const char *const LNP_GD_BIG[LNP_GD_N] = {"SAVE:\nALL PRESETS"};
-static const char *const LNP_GD_SMALL[LNP_GD_N] = {"WELCOME TO LIVENPERF\nEVERY PRESET, BY TYPE/ENGINE"};   /* (2.1,
+static const char *const LNP_GD_BIG[LNP_GD_N] = {"SAVE:\nBANK PRESETS"};
+static const char *const LNP_GD_SMALL[LNP_GD_N] = {"WELCOME TO LIVENPERF\nSAVE AGAIN: EDIT THE PRESET"};   /* (2.1,
                                                          * UX: PRESET, KNOB 2 TYPE and KNOB 3 ENGINE on PRESETS; QA M21-19:
-                                                         * 28 letters, 8 px each side, was 30 edge to edge) */
+                                                         * 28 letters, 8 px each side, was 30 edge to edge. 2.2: SAVE opens
+                                                         * BANK PRESETS, SAVE there edits the one marked; was EVERY PRESET,
+                                                         * BY TYPE/ENGINE) */
 #endif
 /* (1.2.3, Jim) STAGE, stopped, on a unit as new: the way to every sound, where the tips go, till LIBRARY is opened
  * (2.1: SAVE, as the line under it says; that line shows the knobs then) */
-#define LNP_TIP_ALLS "SAVE: ALL PRESETS"
+#define LNP_TIP_ALLS LNP_HINT_ALLP
+#endif

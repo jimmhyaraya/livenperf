@@ -482,12 +482,15 @@ static const page_t PAGES[] = {
 #endif
     /* LIVEnPERF: the SAVE pages by level (lnp_ui.c lnp_level). 2.1 (Jim 2026-12-18, the presets first): 1 the lists
      * PRESETS, BANKS, BANK LIST in this order; 2 the bank's pages PLACES, BANK, NAME, DRUMS, LAYER (MIX after them);
-     * GROOVES (SEQ). SAVE tapped goes a level down, HOME up, the PRESETS knob (SELECT's role) walks a level's pages */
+     * GROOVES (SEQ). SAVE tapped goes a level down, HOME up, the PRESETS knob (SELECT's role) walks a level's pages.
+     * LIVEnPERF 2.2 (Jim, 2.1 on the unit): PRESETS is ALL PRESETS, PLACES is BANK PRESETS, BANK LIST is BANK ORDER;
+     * the lists are four, in the order of these four rows (the one table of it): BANK PRESETS 1/4, BANKS, ALL
+     * PRESETS, BANK ORDER 4/4; the bank's pages BANK 1/5 .. MIX 5/5 */
 #if !LNP_SEQ_UI
-    {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 1.4.1 BROWSE: every preset */
+    {"BANK PRESETS", FAM_SAVE, SC_GLOBAL, GR_LSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (SOUNDS) the bank's 16 places (LIVEnPERF 2.2: was PLACES) */
     {"BANKS", FAM_SAVE, SC_GLOBAL, GR_LLIB, {0xFF, 0xFF, 0xFF, 0xFF}},     /* (SONGS) SLOT LOAD ERASE SAVE */
-    {"BANK LIST", FAM_SAVE, SC_GLOBAL, GR_LSET, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (SETLIST, lnp_song.c) POS MOVE LOAD */
-    {"PLACES", FAM_SAVE, SC_GLOBAL, GR_LSND, {0xFF, 0xFF, 0xFF, 0xFF}},    /* (SOUNDS) the bank's 16 places */
+    {"ALL PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 1.4.1 BROWSE: every preset (2.2: was PRESETS) */
+    {"BANK ORDER", FAM_SAVE, SC_GLOBAL, GR_LSET, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (SETLIST, lnp_song.c) POS MOVE LOAD (2.2: was BANK LIST) */
 #else
     {"SETLIST", FAM_SAVE, SC_GLOBAL, GR_LSET, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF (lnp_song.c): POS SONG MOVE GO */
     {"SONGS", FAM_SAVE, SC_GLOBAL, GR_LLIB, {0xFF, 0xFF, 0xFF, 0xFF}},     /* SLOT LOAD ERASE SAVE */

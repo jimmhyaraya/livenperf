@@ -17,7 +17,6 @@ static uint8_t lnp_lib_back;                                    /* (2.1, QA N21-
 static uint8_t lnp_ret;                                         /* (2.1) a preset's or the drums' pages opened from another one:
                                                                  * HOME goes back there; 1 + its page, LNP_RET_MIX (lnp_ui.c) */
 #define LNP_RET_MIX 0xFFu
-static uint8_t lnp_lists_pg = 0xFFu;                            /* (2.1) the lists' page last shown (RAM; none: PRESETS) */
 static void lnp_bun_back(void);                                 /* (1.4.3) BROWSE's sound tried, given back (lnp_pages.c) */
 static uint8_t lnp_newnm;                                       /* (1.2.3, Jim) NAME opened for a song just made: ENTER saves, back on the set */
 static uint8_t lnp_fx_back;                                     /* (1.2.2, Jim) FX opened from a sound's page: 1 + that page, HOME goes back there */
@@ -141,6 +140,8 @@ static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m);
 static void lnp_glo_draw(uint32_t g);
 static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uint32_t *n);
 static int32_t lnp_foot_badge(const track_t *t, char *en);
+static uint8_t lnp_ft_bare;                                     /* (2.2, Jim: ALL PRESETS, BANK PRESETS) lnp_foot_title: the
+                                                                 * title whole, no sound's name beside it (ui_draw.c draw_foot) */
 static uint32_t lnp_pick_lv(void);
 static uint32_t lnp_head_sig(void);                             /* ui_draw.c draw_head: the pick's level, the states */
 static void lnp_head_state(void);                               /* .. the states (lnp_stage.c) */

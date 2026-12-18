@@ -300,8 +300,6 @@ UI_SMALL static void lnp_poll(void)
                                                           * QA N21-03: not back by HOME from a preset's page, its row) */
     lnp_lib_back = 0;
     lib_was = (uint8_t)lib;
-    if (!ui.home && !lnp_stage && !ui.menu && cur_page()->fam == FAM_SAVE && lnp_level(cur_page()) == 1u)
-        lnp_lists_pg = ui.page;                          /* (2.1: the lists' page last shown, by any way: SAVE on STAGE) */
     if (!LNP_SEQ_UI)
         lnp_brw_poll();                                  /* (1.4.1: BROWSE entered, its row) */
     lnp_arm_poll();                                      /* (1.4.3: a question armed and left behind: gone) */

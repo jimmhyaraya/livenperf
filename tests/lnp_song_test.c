@@ -876,10 +876,9 @@ int main(void)
         go_home();
         lnp_stage = 1;
         lnp_pos = 0;
-        lnp_lists_pg = 0xFFu;                            /* (2.1, Jim 2026-12-18: the presets first) */
         press(B_SAVE);
-        CHECK(!lnp_stage && cur_page()->graph == GR_BROWSE, "STAGE, SAVE: PRESETS (2.1; the SETLIST before)");
-        encs[panel.enc[EN_PRESET]] += 2, frames(2), fm1_ms += 200;   /* (the banks' wheel: BANK LIST; 2.1, the wheels
+        CHECK(!lnp_stage && cur_page()->graph == GR_LSND, "STAGE, SAVE: BANK PRESETS (2.2; 2.1 PRESETS, the SETLIST before)");
+        encs[panel.enc[EN_PRESET]] += 3, frames(2), fm1_ms += 200;   /* (the banks' wheel: BANK ORDER 4/4; 2.1, the wheels
                                                           * swapped on the lists, lnp_stage.c lnp_lists_wheel) */
         CHECK(cur_page()->graph == GR_LSET && lnp_pos < lnp_set.n && lnp_set.slot[lnp_pos] == lnp_cur,
               "the banks' wheel +2: BANK LIST, on the song loaded (pos %u)", (unsigned)lnp_pos);
@@ -1131,7 +1130,7 @@ int main(void)
         lnp_stage = 0;
         go_home();
         press(B_HOME);
-        CHECK(!lnp_stage && cur_page()->graph == GR_LSET, "MIX (TRACKS), HOME: SETLIST (2.1: the lists' last page; %u %u %u)", (unsigned)lnp_stage, (unsigned)cur_page()->graph, (unsigned)lnp_lists_pg);
+        CHECK(!lnp_stage && cur_page()->graph == GR_LLIB, "MIX (TRACKS), HOME: BANKS (2.2; 2.1 the lists' last page; %u %u)", (unsigned)lnp_stage, (unsigned)cur_page()->graph);
         open_family(FAM_GLO);
         press(B_HOME);
         CHECK(lnp_stage, "GLO, HOME: STAGE");
@@ -1728,7 +1727,7 @@ int main(void)
             {                                            /* UX Expert (Jim 2026-12-05; 1.4.1: BROWSE) beside SOUNDS */
                 uint32_t k, n, gq;
                 k = page_pos(&n);
-                CHECK(k == 1u && n == 3u, "UX: BROWSE is PRESETS 1/3 (2.1; %u/%u)", (unsigned)k, (unsigned)n);
+                CHECK(k == 1u && n == 3u, "UX: BROWSE is ALL PRESETS 1/3 (2.2; %u/%u)", (unsigned)k, (unsigned)n);
                 song.playing = 0;
                 lnp_snd_sel = lnp_tsnd[0];               /* (the track's own sound: stored back where it is) */
                 lnp_save_tap();
@@ -3474,11 +3473,11 @@ int main(void)
         go_home();
     }
     {   /* (1.2.3, Jim 2026-12-12) the setlist's level: its pages told apart in the footer. (2.1: three pages, their own
-         * names whatever NAMES says: PRESETS 1/3, BANKS 2/3, BANK LIST 3/3) */
+         * names whatever NAMES says: PRESETS 1/3, BANKS 2/3, BANK LIST 3/3; 2.2, Jim: ALL PRESETS 1/3) */
         char ti[20];
         uint32_t k = 0, n = 0, g;
         static const uint8_t G[3] = {GR_BROWSE, GR_LLIB, GR_LSET};
-        static const char *const T[3] = {"PRESETS", "BANKS", "BANK LIST"};
+        static const char *const T[3] = {"ALL PRESETS", "BANKS", "BANK LIST"};
         lnp_stage = 0;
         for (g = 0; g < 3u; g++) {
             open_page(G[g]);

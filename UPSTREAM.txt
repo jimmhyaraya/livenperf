@@ -574,6 +574,13 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   kx wide and ky tall (cv_rect), the advance times kx; 1 / 1 (the default) as before. Set only by lnp_gfx.h lnp_textk
   (FONT_S at 20, 30, 40 px, narrow or wide), which puts them back to 1. LNP_CUT_CHECK counts a scaled pixel left out.
   tests/lnp_stage22_test.c.
+- (LIVEnPERF 2.2, Jim on 2.1's unit: the two lists told apart) params.c PAGES (marked): PRESETS (GR_BROWSE) is ALL
+  PRESETS, PLACES (GR_LSND) is BANK PRESETS, BANK LIST (GR_LSET) is BANK ORDER (the footer, STATE's SCREEN, the TEST
+  state); the lists' four rows in their new order, BANK PRESETS, BANKS, ALL PRESETS, BANK ORDER (lnp_ui.c lnp_level:
+  GR_LSND on level 1; the order is these rows'). ui_draw.c draw_foot
+  (marked): after LNP_VIEW_FOOT, no sound's name when lnp_ft_bare (lnp_ui.c lnp_foot_title: those two pages' titles
+  whole, "BANK PRESETS 1/6" and a 10-letter name do not fit 240 px together). web/EDITOR_PROTOCOL.md: a note on the
+  names (web/editor/PROTOCOL.txt, 10). tests/lnp_nav21_test.c, lnp_bk_test.c "SCREEN".
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
