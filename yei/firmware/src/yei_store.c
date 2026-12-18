@@ -940,7 +940,7 @@ int yei_store_apply(uint16_t preset)
         return 1;
     up_values(&r, v);
     load_begin(t, UNDO_SOUND);
-    panic_req |= (uint8_t)(1u << song.sel);
+    load_req |= (uint8_t)(1u << song.sel);           /* (a preset load: the keys and the ARP go on, seq.c; YEI-A-02) */
 #if !FELUCCA_FM4
     if (r.engine == ENGI_DIGITAL) {
         int16_t p[P_COUNT];

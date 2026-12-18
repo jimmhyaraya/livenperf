@@ -267,6 +267,15 @@ done
 # (build/yei/*.png); no toolchain needed (it generates what it needs in build/gen)
 run "Yei Edition panel: groups, < / >, GROUP, PATCH, SAVE / BACK TO FACTORY / WRITE / RESTORE ALL, J-106 pads, screens" \
     sh tests/yei_render.sh build/yei
+# the arpeggiator (tests/yei_arp_test.c: QA YEI-A-02 / 07 / 08 / 10): in time over 60 s, through a preset load (ARP, HOLD,
+# the keys), ARP on / off with keys down, J-106 driven hard; a fuzz with MIDI IN: nothing left sounding (and under ASan +
+# UBSan, the flags of drumfuzz). After yei_render.sh: it needs build/gen's yei_files.h
+$CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_arp_test" tests/yei_arp_test.c -lm
+run "Yei Edition arp: in time (60 s), a preset load keeps ARP / HOLD / the keys, ARP on / off with keys down, fuzz" \
+    "$OUT/yei_arp_test"
+$CC -g -fwrapv -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w \
+    -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_arp_san" tests/yei_arp_test.c -lm
+run "the same under ASan + UBSan, a longer fuzz" env FUZZ=8000 ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_arp_san"
 
 [ -f build/felucca.fwsc ] || { echo "run ./build.sh first"; exit 1; }
 

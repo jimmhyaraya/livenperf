@@ -171,15 +171,16 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         JSTAGE(y2, s3, y3, (dth >> 8) & 0xFFFFFFu);
         y = ((y3 >> 3) * (JKR_OUT >> 2)) >> 10;        /* Q18 to our units (>> 3, >> 2 first: fits) */
         if (ha) {                                      /* the 106's HPF */
-            int32_t e = (y - hl) * ha + he;            /* (the step's remainder kept: a rounded one-pole this slow
-                                                        * stopped moving under |y - hl| < 119, a dead zone: grit on
-                                                        * quiet notes, an offset after them) */
+            /* (the step's remainder kept: a rounded one-pole this slow stopped moving under |y - hl| < 119, a dead
+             * zone: grit on quiet notes, an offset after them). YEI-A-10: the products in unsigned, wrapping as the
+             * int32 ones did (same output), defined */
+            int32_t e = (int32_t)((uint32_t)(y - hl) * (uint32_t)ha + (uint32_t)he);
             hl += e >> 15;
             he = e & 32767;
-            y = hpf ? y - hl : y + ((hl * 1925) >> 10);   /* 0: + 1.88 x the bass (+9 dB) */
+            y = hpf ? y - hl : y + ((int32_t)((uint32_t)hl * 1925u) >> 10);   /* 0: + 1.88 x the bass (+9 dB) */
         }
         y = clamp(y, -65535, 65535);
-        out[i] += voice_amp(y, m, i) << 1;
+        out[i] += voice_amp(y, m, i) * 2;          /* (YEI-A-10: not a shift of a negative) */
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
