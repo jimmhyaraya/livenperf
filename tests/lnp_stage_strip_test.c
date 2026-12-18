@@ -74,10 +74,11 @@ int main(void)
     printf("lnp_stage_strip_test: 2. 120 s with tips: %u whole screens, %u strips, at most %u px a frame\n", wh, st, mx);
     CHECK(wh <= 40u, "%u whole screens in 120 s with tips (a tip moving: its band only)", wh);
     same_as_whole("with a tip");
-    {   /* (QA BF2-01) every tip, at rest and moved to its end: its text inside the band (x 16 .. 224), never under the
-         * rounded end from 226; a moved one ends near it (its last letter seen) */
-        uint32_t i, x, y, r, nt = sizeof LNP_TIPS / sizeof LNP_TIPS[0];
-        uint16_t col = RGB(255, 226, 120);
+    {   /* (QA BF2-01; 2.2, UX 11: the bulb's band gone, the tips in the footer, a window x 8 .. 232) every tip, at rest
+         * and moved to its end: its text inside the window, never past it; a moved one ends near it (its last letter
+         * seen) */
+        uint32_t i, x, y, r, l, nt = sizeof LNP_TIPS / sizeof LNP_TIPS[0];
+        uint16_t col = C_DIM;
         for (i = 0; i < nt; i++) {
             uint32_t ph;
             for (ph = 0; ph < 2u; ph++) {
@@ -85,19 +86,20 @@ int main(void)
                 ui.force = 1;
                 ui_draw();
                 CHECK(lnp_tip_i == i, "tip %u: another one shown", i);
-                for (r = 0, y = LNP_SY_DOTS - 2; y < LNP_SY_DOTS + 16u; y++)
-                    for (x = 16; x < 240u; x++)
-                        if ((screen[y * 240u + x] == col || screen[y * 240u + x] == swap16(col)) && x > r)
-                            r = x;
-                if (ph || text_w(&FONT_S, lnp_bw(LNP_TIPS[i])) <= 208u)   /* (a wider one starts cut, then moves) */
-                    CHECK(r < 224u, "tip %u \"%s\"%s: its text reaches x %u (the band's end from 226)", i, lnp_bw(LNP_TIPS[i]),
-                          ph ? " moved" : "", r);
-                if (ph && text_w(&FONT_S, lnp_bw(LNP_TIPS[i])) > 208u)
-                    CHECK(r >= 212u, "tip %u moved: its end not seen (rightmost x %u)", i, r);
-                CHECK(ph || !BOARD_SMK37 || text_w(&FONT_S, lnp_bw(LNP_TIPS[i])) <= 208u, "SMK-37 tip %u \"%s\": %u px, wider "
-                      "than the band's 208 (2.1, UX: whole, never moving)", i, lnp_bw(LNP_TIPS[i]),
+                for (r = 0, l = 240, y = LNP_SY_HELP; y < LNP_SY_HELP + 16u; y++)
+                    for (x = 0; x < 240u; x++)
+                        if (screen[y * 240u + x] == col || screen[y * 240u + x] == swap16(col)) {
+                            r = x > r ? x : r;
+                            l = x < l ? x : l;
+                        }
+                CHECK(r < 232u && l >= 8u, "tip %u \"%s\"%s: its text at x %u .. %u (the window 8 .. 232)", i,
+                      lnp_bw(LNP_TIPS[i]), ph ? " moved" : "", l, r);
+                if (ph && text_w(&FONT_S, lnp_bw(LNP_TIPS[i])) > 224u)
+                    CHECK(r >= 220u, "tip %u moved: its end not seen (rightmost x %u)", i, r);
+                CHECK(ph || !BOARD_SMK37 || text_w(&FONT_S, lnp_bw(LNP_TIPS[i])) <= 224u, "SMK-37 tip %u \"%s\": %u px, wider "
+                      "than the footer's 224 (2.1, UX: whole, never moving)", i, lnp_bw(LNP_TIPS[i]),
                       (unsigned)text_w(&FONT_S, lnp_bw(LNP_TIPS[i])));
-                CHECK(ph || strlen(lnp_bw(LNP_TIPS[i])) <= 30u, "tip %u \"%s\": past 30 letters (the band's window moves "
+                CHECK(ph || strlen(lnp_bw(LNP_TIPS[i])) <= 30u, "tip %u \"%s\": past 30 letters (the window moves "
                       "28 of them, tb 40)", i, lnp_bw(LNP_TIPS[i]));
             }
         }

@@ -380,6 +380,12 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_nav21_${b%%:*}" tests/lnp_nav21_test.c -lm &&
     run "LIVEnPERF 2.1 (${b%%:*}): PRESETS BANKS BANK LIST, PLACES first; SAVE / HOME; the levels' knob: banks on STAGE, rows in the lists" "$OUT/lnp_nav21_${b%%:*}"
 done
+# LIVEnPERF 2.2 (ux/lectura-1m, Jim 2026-12-18): STAGE read at 1 m, FM-1 and SMK-37, ASan + UBSan, nothing cut
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_stage22_${b%%:*}" tests/lnp_stage22_test.c -lm &&
+    run "LIVEnPERF 2.2 (${b%%:*}): STAGE at 1 m: the bank in its colour, the amber band, the knobs, the bank line, no bulb, SHOW" "$OUT/lnp_stage22_${b%%:*}"
+done
 # LIVEnPERF 2.0 (Jim 2026-12-17): FM6's algorithm drawn on the unit (the ALG cell, the knob's large view), ASan + UBSan
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_alg_test" tests/lnp_alg_test.c -lm

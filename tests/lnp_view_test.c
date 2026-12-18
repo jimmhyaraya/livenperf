@@ -248,12 +248,15 @@ static void still(void)
 
 static int hint_is(const char *s, int32_t x0)   /* STAGE's last line, x0..236: this text, centred, and nothing else */
 {
-    int32_t x, y, ok = 1, ink = 0;
+    int32_t x, y, ok = 1, ink = 0, xe;
     cv_begin(240, 18, C_BLACK);
-    cv_text(x0 + ((236 - x0) - text_w(&FONT_S, s)) / 2, 0, &FONT_S, s, C_DIM);
-    for (y = 0; y < 18; y++)
-        for (x = x0; x < 236; x++) {
-            uint16_t a = cv_px[y * 240 + x], b = screen[(LNP_SY_FOOT + 2 + y) * 240 + x];
+    cv_text(x0 < 0 ? -x0 : x0 + ((236 - x0) - text_w(&FONT_S, s)) / 2, 0, &FONT_S, s, C_DIM);   /* (x0 < 0: left
+                                                     * at -x0, 2.2: the SMK's in Show, its pads' mode right of it) */
+    xe = x0 < 0 ? -x0 + text_w(&FONT_S, s) : 236;
+    x0 = x0 < 0 ? 0 : x0;
+    for (y = 0; y < 18 && LNP_SY_HELP + y < 240; y++)   /* (2.2: the help's row, rehearsal 222, Show 227) */
+        for (x = x0; x < xe; x++) {
+            uint16_t a = cv_px[y * 240 + x], b = screen[(LNP_SY_HELP + y) * 240 + x];
             ink += a != C_BLACK;
             ok &= a == b || a == swap16(b);
         }
@@ -266,7 +269,8 @@ static void show_hint(void)
     lnp_cue = LNP_NONE, ui.msg_t = 0;
     lnp_stage = 1, lnp_show = 1, ui.home = 0, ui.menu = 0, ui.force = 1;
     ui_frame(), ui_frame(), ui_frame();
-    CHECK(hint_is(BOARD_SMK37 ? "PATCH: BANK LIST" : "HOME: BANK LIST", 104) && !hint_is("PRESETS: PRESET", 104),
+    CHECK(hint_is(BOARD_SMK37 ? "PATCH: BANK LIST" : "HOME: BANK LIST", BOARD_SMK37 ? -4 : 4) && !hint_is("PRESETS: PRESET", 4),   /* (2.2:
+                                                          * alone on its line, centred, UX 13) */
           "Show's hint: HOME: BANK LIST (BF-F-02; 2.1, QA N21-04: was EDIT<BANK>GLO)");
     lnp_show = 0, lnp_stage = 0, ui.force = 1;
     ui_frame();
@@ -308,8 +312,9 @@ static void mix_frame(void)
     go(page_of(GR_LSET, 0));
 }
 
-/* (2.0.1, Jim 2026-12-18) STAGE: the chosen sound big; one detent alone keeps it big, a second within 1 s (or two at
- * once) shows the list of four, until 1 s after the last */
+/* (2.0.1, Jim 2026-12-18) STAGE: the chosen sound big; (2.2, Jim 2026-12-18) each of the first three detents in a row
+ * changes the preset and keeps it big, the fourth within 1 s of the one before (or four at once) shows the list, until
+ * 1 s after the last (2.0.1: the second) */
 static void stage_big(void)
 {
     uint32_t i;
@@ -318,20 +323,22 @@ static void stage_big(void)
     lnp_stage = 1, lnp_show = 0, ui.home = 0, ui.menu = 0, ui.force = 1;
     fm1_ms += 2000u;
     ui_frame();
-    if (lnp_nsounds() < 3u) {
+    if (lnp_nsounds() < 5u) {
         CHECK(0, "STAGE big: the song has %u sounds", lnp_nsounds());
         return;
     }
     lnp_play_place(lnp_place_of(0));
     ui_frame();
     CHECK(!lnp_snd_listing(), "STAGE: the chosen sound big");
+    for (i = 1; i <= 3u; i++) {
+        lnp_sound_knob(1);
+        fm1_ms += 300u, ui_frame();
+        CHECK(!lnp_snd_listing() && lnp_list_pos(lnp_place) == i, "STAGE: detent %u in a row, the next sound (%u), still "
+              "big", i, lnp_list_pos(lnp_place));
+    }
     lnp_sound_knob(1);
     fm1_ms += 300u, ui_frame();
-    CHECK(!lnp_snd_listing() && lnp_list_pos(lnp_place) == 1u, "STAGE: one detent, the next sound (%u), still big",
-          lnp_list_pos(lnp_place));
-    lnp_sound_knob(1);
-    fm1_ms += 300u, ui_frame();
-    CHECK(lnp_snd_listing() && lnp_list_pos(lnp_place) == 2u, "STAGE: a second within 1 s: the list (%u)",
+    CHECK(lnp_snd_listing() && lnp_list_pos(lnp_place) == 4u, "STAGE: a fourth within 1 s: the list (%u)",
           lnp_list_pos(lnp_place));
     for (i = 0; i < 5u; i++)
         fm1_ms += 100u, ui_frame();
@@ -339,16 +346,27 @@ static void stage_big(void)
     fm1_ms += 200u, ui_frame();
     CHECK(!lnp_snd_listing(), "STAGE: 1 s after the last: big again");
     fm1_ms += 2000u;
-    lnp_sound_knob(-2);
+    lnp_sound_knob(1), fm1_ms += 300u, ui_frame();
+    lnp_sound_knob(1), fm1_ms += 300u, ui_frame();
+    fm1_ms += 1100u, ui_frame();
+    lnp_sound_knob(1), fm1_ms += 300u, ui_frame();
+    lnp_sound_knob(1), fm1_ms += 300u, ui_frame();
+    CHECK(!lnp_snd_listing(), "STAGE: two, a rest of 1.4 s, two: still big (counted again after the rest)");
+    fm1_ms += 2000u;
+    lnp_sound_knob(-3);
     ui_frame();
-    CHECK(lnp_snd_listing(), "STAGE: two detents at once: the list");
+    CHECK(!lnp_snd_listing(), "STAGE: three detents at once: still big");
+    fm1_ms += 2000u;
+    lnp_sound_knob(-4);
+    ui_frame();
+    CHECK(lnp_snd_listing(), "STAGE: four detents at once: the list");
     fm1_ms += 2000u, ui_frame();
-    fm1_ms = (fm1_ms + 2u) & ~1u, ui_frame();            /* (QA AMP-S-02: two knobs in one pass, an even ms) */
+    fm1_ms = (fm1_ms + 2u) & ~1u, ui_frame();            /* (QA AMP-S-02: knobs in one pass, an even ms) */
     CHECK(!lnp_snd_listing(), "STAGE: big again");
-    lnp_sound_knob(1);
-    lnp_sound_knob(1);
+    for (i = 0; i < 4u; i++)
+        lnp_sound_knob(1);
     ui_frame();
-    CHECK(lnp_snd_listing(), "STAGE: two detents in one pass at an even ms: the list");
+    CHECK(lnp_snd_listing(), "STAGE: four detents in one pass at an even ms: the list");
     fm1_ms += 2000u, ui_frame();
     lnp_stage = 0, ui.force = 1;
     ui_frame();

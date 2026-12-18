@@ -102,12 +102,15 @@ static int foot_is(const char *t, uint32_t k, uint32_t n)
 }
 static int hint_is(const char *s, int32_t x0)   /* STAGE's last line, x0..236: this text, centred, and nothing else */
 {
-    int32_t x, y, ok = 1, ink = 0;
+    int32_t x, y, ok = 1, ink = 0, xe;
     cv_begin(240, 18, C_BLACK);
-    cv_text(x0 + ((236 - x0) - text_w(&FONT_S, s)) / 2, 0, &FONT_S, s, C_DIM);
-    for (y = 0; y < 18; y++)
-        for (x = x0; x < 236; x++) {
-            uint16_t a = cv_px[y * 240 + x], b = screen[(LNP_SY_FOOT + 2 + y) * 240 + x];
+    cv_text(x0 < 0 ? -x0 : x0 + ((236 - x0) - text_w(&FONT_S, s)) / 2, 0, &FONT_S, s, C_DIM);   /* (x0 < 0: left
+                                                     * at -x0, 2.2: the SMK's in Show, its pads' mode right of it) */
+    xe = x0 < 0 ? -x0 + text_w(&FONT_S, s) : 236;
+    x0 = x0 < 0 ? 0 : x0;
+    for (y = 0; y < 18 && LNP_SY_HELP + y < 240; y++)   /* (2.2: the help's row, rehearsal 222, Show 227) */
+        for (x = x0; x < xe; x++) {
+            uint16_t a = cv_px[y * 240 + x], b = screen[(LNP_SY_HELP + y) * 240 + x];
             ink += a != C_BLACK;
             ok &= a == b || a == swap16(b);
         }
@@ -126,15 +129,16 @@ static int ink_at(const char *s, int32_t x0, int32_t y0, uint16_t c)   /* (QX) t
         }
     return ok && ink > 10;
 }
-static int band_is(const char *s)                   /* (QX) STAGE's band: its colour, this text centred, nothing else */
+static int band_is(const char *s)                   /* (QX; 2.2: the bank line, NEXT / LAST BANK's band gone) STAGE's
+                                                     * bank line across: outlined, this text centred, nothing else */
 {
     int32_t x, y, ok = 1;
-    cv_begin(240, 18, C_BLACK);
-    lnp_rrect(0, 0, 240, 18, LNP_SCOL[lnp_scn_col(lnp_scene)]);
-    cv_text(120 - (int32_t)text_w(&FONT_S, s) / 2, 1, &FONT_S, s, C_BLACK);
-    for (y = 0; y < 18; y++)
+    cv_begin(240, 20, C_BLACK);
+    lnp_rframe(2, 0, 236, 20, C_DIM);
+    cv_text(120 - (int32_t)text_w(&FONT_S, s) / 2, 3, &FONT_S, s, C_DIM);
+    for (y = 0; y < 20; y++)
         for (x = 0; x < 240; x++) {
-            uint16_t a = cv_px[y * 240 + x], b = screen[(LNP_SY_BAND + y) * 240 + x];
+            uint16_t a = cv_px[y * 240 + x], b = screen[(LNP_SYM->line + y) * 240 + x];
             ok &= a == b || a == swap16(b);
         }
     return ok;
@@ -410,9 +414,9 @@ int main(int argc, char **argv)
     FORK(lnp_tips = 0; stage(); frames(3);
          CHECK(hint_is(BOARD_SMK37 ? "PARA: ALL PRESETS" : "SAVE: ALL PRESETS", 4), "STAGE's help: SAVE: ALL PRESETS"));
     FORK(lnp_show = 1; lnp_show_list = 0; lnp_cue = LNP_NONE; stage(); frames(3);
-         CHECK(hint_is(BOARD_SMK37 ? "PATCH: BANK LIST" : "HOME: BANK LIST", 104), "Show's help: HOME: BANK LIST");
-         fm1_ms += 9000; frames(3);
-         CHECK(hint_is(BOARD_SMK37 ? "PATCH: BANK LIST" : "HOME: BANK LIST", 104), "Show's help: still, 9 s on"));
+         CHECK(hint_is(BOARD_SMK37 ? "PATCH: BANK LIST" : "HOME: BANK LIST", BOARD_SMK37 ? -4 : 4), "Show's help: HOME: BANK LIST");
+         fm1_ms += 9000; frames(3);   /* (2.2, UX 13: alone on its line, centred, PCH DRP LAT above it) */
+         CHECK(hint_is(BOARD_SMK37 ? "PATCH: BANK LIST" : "HOME: BANK LIST", BOARD_SMK37 ? -4 : 4), "Show's help: still, 9 s on"));
 
     /* 12. the texts */
     FORK(press(B_SAVE);
@@ -465,9 +469,12 @@ int main(int argc, char **argv)
         CHECK(!strcmp(LNP_GD_SMALL[0], BOARD_SMK37 ? "PLAY FIRST, LEARN LATER" : "WELCOME TO LIVENPERF\nEVERY PRESET, BY TYPE/ENGINE"),
               "the welcome: %s", LNP_GD_SMALL[0]);
     }
-    FORK(stage(); lnp_tips = 1; lnp_set.rsv[2] |= LNP_R2_ALLS; frames(3);   /* (the tip is SAVE: ALL PRESETS: the knobs */
-         CHECK(hint_is(BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS=PRESET SELECT=BANK", 4),   /* under it) */
-               "STAGE: the line under SAVE: ALL PRESETS names the wheels"));
+    FORK(stage(); lnp_tips = 1; lnp_set.rsv[2] |= LNP_R2_ALLS; frames(3);   /* (2.2, UX 11: one help line, the tip in */
+         CHECK(hint_is(BOARD_SMK37 ? "PARA: ALL PRESETS" : "SAVE: ALL PRESETS", 4),   /* it: SAVE: ALL PRESETS, a unit */
+               "STAGE: the unit as new, the footer SAVE: ALL PRESETS");   /* as new; the wheels with the list) */
+         knob_now(EN_SELECT, 4); frames(2);   /* (2.2, Jim: the list from the fourth detent in a row) */
+         CHECK(lnp_snd_listing() && hint_is(BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS=PRESET SELECT=BANK", 4),
+               "STAGE: the presets' list, the footer names the wheels"));
 
     /* 13. a notice belongs to its page */
     FORK(press(B_SAVE);
@@ -1052,8 +1059,8 @@ int main(int argc, char **argv)
          lnp_show_list = 0; ui.force = 1; frames(2);
          CHECK(ink_at("BANK", 83, 2, C_GRAY) == bank && ink_at(bank ? "BANK --" : "--", 83, 2, C_GRAY),
                "M21-12: the header's one form, the list empty (BANK %s)", bank ? "kept" : "left out"));
-    FORK(lnp_set.n = 0; stage(); ui.force = 1; frames(2);   /* M21-13 b: STAGE's band said */
-         CHECK(band_is("THE LIST IS EMPTY"), "M21-13: STAGE's band, the list empty: THE LIST IS EMPTY"));
+    FORK(lnp_set.n = 0; stage(); ui.force = 1; frames(2);   /* M21-13 b: STAGE's bank line said (2.2: was the band) */
+         CHECK(band_is("THE LIST IS EMPTY"), "M21-13: STAGE's bank line, the list empty: THE LIST IS EMPTY"));
     FORK(uint32_t pl = lnp_tsnd[song.sel], r, t;           /* F21-03: INIT on the row */
          const lnp_song_t *sg = lnp_song(lnp_cur);
          for (r = 0; r < LNP_SNDS && (r == pl || lnp_snd_kind(sg, r) != LNP_SND_PART); r++)
