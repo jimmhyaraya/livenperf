@@ -325,7 +325,7 @@ static void vo_draw(void)
         } else
             vg_text("FREE", x + 8, y + 28, VG_BOLD, on ? 0x000000 : VS_HI, VG_LEFT);
     }
-    ask = ui.msg_t && ui.arm && ui.arm_t ? ui.msg : lnp_pon_row >= LNP_PON_NPL ? "SAVE: SEND TO"
+    ask = ui.msg_t && ui.arm && ui.arm_t ? ui.msg : lnp_pon_row >= LNP_PON_NPL ? VT("SAVE: SEND TO", "ENTER: SEND TO")
           : vo_same(lnp_pon_row) ? "ALREADY HERE"
           : lnp_pon_taken(lnp_pon_row) ? VT("SAVE: REPLACE WHAT IT HOLDS", "ENTER: REPLACE WHAT IT HOLDS") : VT("SAVE: PUT IT HERE", "ENTER: PUT IT HERE");
     {                                              /* (QA VB-40: the core's armed question, REPLACE n, in the bar) */

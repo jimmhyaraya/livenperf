@@ -3070,7 +3070,7 @@ static void vx_draw_sample(void)
         vg_text(v, bx + 8, 173, VG_BOLD, on ? VS_HI : VS_DIM, VG_LEFT);
     }
     if (vx_arm == 1u) {                            /* SAVE once on a slot in use */
-        vm_scpy(v, "SAVE AGAIN: REPLACE ", sizeof v);
+        vm_scpy(v, VT("SAVE AGAIN: REPLACE ", "ENTER AGAIN: REPLACE "), sizeof v);
         vm_scat(v, vm_slot_name[vx_slot], sizeof v);
         if (vx_used_cached(0, vx_slot) > 0) {      /* (UX: the count only when something uses it) */
             vm_scat(v, " (USED BY ", sizeof v);
@@ -3136,10 +3136,10 @@ static void vx_draw_dx7(void)
     }
     if (vx_arm == 2u || vx_arm == 3u) {
         if (vx_arm == 3u)
-            vm_scpy(v, "SAVE AGAIN: REPLACE B1-B27", sizeof v);
+            vm_scpy(v, VT("SAVE AGAIN: REPLACE B1-B27", "ENTER AGAIN: REPLACE B1-B27"), sizeof v);
         else {
             vx_fm6_name(nm, vm_bank + 16u + vx_to * 128u);
-            vm_scpy(v, "SAVE AGAIN: REPLACE ", sizeof v);
+            vm_scpy(v, VT("SAVE AGAIN: REPLACE ", "ENTER AGAIN: REPLACE "), sizeof v);
             vm_scat(v, nm, sizeof v);
             if (vx_used_cached(1, vx_to) > 0) {
                 vm_scat(v, " (USED BY ", sizeof v);
@@ -3231,7 +3231,7 @@ static void vx_draw_restore(void)
             vg_rect(0, y + 35, 480, 1, VS_SEP);
     }
     if (vx_arm == 4u) {
-        vm_scpy(vx_q, "SAVE AGAIN: RESTORE (A BACKUP OF THIS VIBE COMES FIRST)", sizeof vx_q);
+        vm_scpy(vx_q, VT("SAVE AGAIN: RESTORE (A BACKUP OF THIS VIBE COMES FIRST)", "ENTER AGAIN: RESTORE (A BACKUP OF THIS VIBE COMES FIRST)"), sizeof vx_q);
     }
     vg_rect(0, 220, 480, 1, VS_SEP);
     vx_frac(v, vx_grp, 4);

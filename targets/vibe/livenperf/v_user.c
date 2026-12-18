@@ -175,7 +175,9 @@ static int vu_place(uint32_t n, char *where, char *what)   /* place n's name and
     }
     if (lnp_snd_kind(lnp_song(n / LNP_SNDS), n % LNP_SNDS) == LNP_SND_EMPTY)
         return str_cpy(what, "FREE", 16), 0;
+    lnp_lbl_n = 12;                                /* (2.1, census: the names whole, 12 letters, not 8) */
     lnp_snd_label(what, n / LNP_SNDS, n % LNP_SNDS);
+    lnp_lbl_n = 8;
     return 1;
 }
 static int32_t vu_rows[VU_ROWS], vu_top = -1;
@@ -219,7 +221,7 @@ static void vu_send_draw(void)
     b[0] = 0;
     if (lnp_lconf) {                               /* (the second SAVE: the bar says what it does) */
         vu_place((uint32_t)cur, wh, wt);
-        str_cpy(b, "SAVE AGAIN: REPLACE ", sizeof b);
+        str_cpy(b, VT("SAVE AGAIN: REPLACE ", "ENTER AGAIN: REPLACE "), sizeof b);
         str_cpy(b + str_len(b), wt, 16);
         str_cpy(b + str_len(b), " IN ", 5);
         str_cpy(b + str_len(b), wh, sizeof b - str_len(b));
