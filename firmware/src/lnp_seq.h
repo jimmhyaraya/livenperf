@@ -104,6 +104,7 @@ static volatile uint32_t lnp_min;                       /* 1 << 31 | the status'
 #else
 #define LNP_MIN_REC(st, ch, d1, d2) ((void)0)
 #endif
+static volatile uint8_t lnp_mnote;                /* (2.2, QA NF-02) a MIDI note played came (lnp_seq.c), lnp_poll: a key */
 static volatile uint8_t lnp_msrc;                 /* the message under way came by TRS (seq.c events_block): USB gone, what
                                                  * TRS holds stays held (Auditor P2) */
 static volatile uint8_t lnp_mq_w, lnp_mq_r;

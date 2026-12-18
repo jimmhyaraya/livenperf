@@ -711,6 +711,11 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     int r = lnp_rmt_msg0(st, ch, d1, d2);
     if (r && st == 0x90u && d2)
         lnp_rmt_mus_off(ch, d1);
+    else if (!r && st == 0x90u && d2 && (LNP_DR_IN(st, ch) || (song.g[G_ROUTE] >= 2 ? ch + 2u == (uint32_t)song.g[G_ROUTE] :
+                                                                  !song.g[G_ROUTE] && midi_track(ch) != 0)))
+        lnp_mnote = 1;                                   /* (2.2, QA NF-02: a note the unit plays, as events_block routes
+                                                          * it, not a pedal's or the remote's: lnp_poll's no to NOT SAVED,
+                                                          * as a key of its own) */
     return r;
 }
 #if LNP_TEST

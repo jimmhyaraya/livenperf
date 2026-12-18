@@ -1503,6 +1503,36 @@ int main(int argc, char **argv)
                        "(%u, %s)", k, lnp_cur, MSG_NOW());
              });
 
+    /* 31. (2.2, QA NF-02) a MIDI note the unit plays (its channel routed to a track) is a no to NOT SAVED's question, as
+     *     a key of its own: the wheel's question and the cue's; the wheel after it asks again */
+#define MNOTE(ch, n, v) (midi_in_q[mi_w % MQ] = ((v) ? 0x09u : 0x08u) | (((v) ? 0x90u : 0x80u) | (ch)) << 8 | \
+                         (uint32_t)(n) << 16 | (uint32_t)(v) << 24, mi_w++, frames(2))
+    for (k = 0; k < 2u; k++)
+        FORK(uint32_t c = lnp_cur, ch;
+             if (song.g[G_ROUTE] >= 2)                   /* (IN = CH n: PLAY's channel) */
+                 ch = (uint32_t)song.g[G_ROUTE] - 2u;
+             else
+                 for (ch = 0; ch < 16u && !midi_track(ch); ch++)
+                     ;
+             CHECK(ch < 16u && song.g[G_ROUTE] != 1, "31: a channel that plays (%u, route %d)", ch, song.g[G_ROUTE]);
+             track_select(0); frames(2);
+             if (k) {                                    /* (the cue's question) */
+                 press(B_PLAY); fm1_ms += 1000; frames(5);
+                 fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+                 edit_preset();
+                 press(B_PLAY); frames(5);
+             } else {
+                 edit_preset();
+                 fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+             }
+             CHECK(lnp_cur == c && NSV_ASKED(), "31 %u: asked (%u, %s)", k, lnp_cur, MSG_NOW());
+             fm1_ms += 300;
+             MNOTE(ch, 60, 100); MNOTE(ch, 60, 0);
+             CHECK(lnp_cur == c && !NSV_ASKED(), "31 %u: a MIDI note: the question gone (%s)", k, MSG_NOW());
+             fm1_ms += 300; knob_now(EN_PRESET, 1); frames(3);
+             CHECK(lnp_cur == c && NSV_ASKED() && lnp_snd_edited(0), "31 %u: the wheel asks again, the edit kept (%u, %s)",
+                   k, lnp_cur, MSG_NOW()));
+
 #if BOARD_SMK37
     /* 28. (2.2, Auditor L3 of 2.1) a MIDI pedal's TAP leaves no id for the next frame: the SMK's own pedal jack asking
      *     NOT SAVED just after it is answered by its own second press (was: keyed to the MIDI pedal, a third press) */

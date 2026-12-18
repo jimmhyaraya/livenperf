@@ -315,6 +315,8 @@ UI_SMALL static void lnp_poll(void)
         ui_message(lnp_bgev == 1u ? "WAIT 1" : "CLOCK OFF");
         lnp_bgev = 0;
     }
+    if (lnp_mnote)                                       /* (2.2, QA NF-02: a MIDI note played, as a key: a no to NOT */
+        lnp_mnote = 0, lnp_nsv_touch(LNP_NS_KEYS);       /* SAVED's question, the cue's too) */
     lnp_midi_poll();
     lnp_rmt_poll();
     lnp_ctlh_input();                                    /* (2.0: an SMK-37 controller, lnp_ctlh.c) */
