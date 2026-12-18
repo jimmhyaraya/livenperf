@@ -14,10 +14,11 @@ cd "$(dirname "$0")/../.."
 ZIG=${ZIG:-python3 -m ziglang}
 $ZIG version >/dev/null 2>&1 || { echo "emu-yei: no Zig (pip install ziglang==0.13.0, or ZIG=/path/to/zig)"; exit 1; }
 OUT=${OUT:-build/emu-yei}
+YEI_VERSION=${YEI_VERSION:-v0.1}   # the version the splash and ABOUT show (the packages': CI's --release)
 mkdir -p "$OUT"
 # shellcheck disable=SC2086
 $ZIG cc --target=wasm32-wasi -mexec-model=reactor ${EMU_OPT:--O2} -ffp-contract=off -std=gnu99 -w ${EMU_CFLAGS:-} \
-    -Ibuild/gen -Ifirmware/src -s -Wl,-z,stack-size=1048576 \
+    "-DFELUCCA_VERSION=\"$YEI_VERSION\"" -Ibuild/gen -Ifirmware/src -s -Wl,-z,stack-size=1048576 \
     -o "$OUT/yei.wasm" web/emu-yei/yei_web.c
 # the build: a hash of what the page loads; its files are fetched with ?v=BUILD, so a publish is seen on a reload
 BUILD=$(cat "$OUT/yei.wasm" web/emu-yei/worklet.js web/emu-yei/index.html | sha256sum | cut -c1-8)
