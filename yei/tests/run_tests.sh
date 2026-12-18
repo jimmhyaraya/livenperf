@@ -19,6 +19,8 @@
 # YEI RAMP (tests/yei_ramp_test.c, 0.2): a part's LEVEL, PAN, sends and MASTER ramped per sample (fx.c tr_begin,
 #                   master_ramp): a knob jumping between blocks, the output's largest sample-to-sample jump ramped vs
 #                   stepped (as before), plain / SPREAD / Jr-106's chorus, every gain exactly at its target after.
+# YEI VELO (tests/yei_velo_test.c, 0.2): VELOCITY per synth (yei_velo.h): the curves, the defaults against 0.1.1's
+#                   renders (tests/yei_velo_base.h), every curve on the five synths, MIDI IN, the settings round trip.
 # YEI CLICK (tests/yei_click_test.c, 0.2): the five synths holding a note, a change between two blocks (CUT, RES, the
 #                   oscillator mixes, J-106's chorus OFF / I / II, a MONO retrigger, a voice stolen, a preset load):
 #                   the output's largest jump against the sound's own steepest step.
@@ -466,6 +468,13 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src \
         -o "$OUT/yei_click_san" tests/yei_click_test.c -lm
     run "the same under ASan + UBSan (no -fwrapv)" env ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_click_san"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_velo_test" tests/yei_velo_test.c -lm
+    run "Yei Edition 0.2: VELOCITY per synth (OFF SOFT NORMAL HARD): curves monotonic, defaults = 0.1.1's levels sample for sample, every curve on the five synths, MIDI IN through the curve" "$OUT/yei_velo_test"
+    $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src \
+        -o "$OUT/yei_velo_san" tests/yei_velo_test.c -lm
+    run "the same under ASan + UBSan (no -fwrapv)" env ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_velo_san"
+    $CC -O1 -w -DVELO_PERSIST -Ibuild/gen -Ifirmware/src -o "$OUT/yei_velo_persist" tests/yei_velo_test.c
+    run "Yei Edition 0.2: VELOCITY kept with the settings (round trip, older records, unknown bytes, DIGITAL's favourites)" "$OUT/yei_velo_persist"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_panels_test" tests/yei_panels_test.c -lm
     run "Yei Edition: the J-MINI / J-PRO / J-FISA / J-C80 panel tables (every knob a real parameter) and their pads" "$OUT/yei_panels_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm

@@ -1,0 +1,273 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* Yei Edition 0.2: VELOCITY per synth (firmware/src/yei_velo.h, voice.c trk_note_on, MENU > AUDIO > VELO SYNTH / VELO
+ * CURVE). The curves (1..127 -> 1..127, never falling, the ends kept, SOFT >= NORMAL >= HARD, NORMAL the velocity
+ * itself, OFF one level); the defaults (J-106 OFF, the other four NORMAL) reproduce 0.1.1's levels exactly: each synth's
+ * first preset, a note at velocity 32 / 64 / 127 through the real mix, its peak and a hash of every sample against
+ * the numbers 0.1.1's code gave (BASE, printed with BASELINE=1); every curve on every synth (OFF: the same note at any
+ * velocity; SOFT louder and HARD softer than NORMAL in between); a MIDI note goes through the curve too.
+ *   cc -O2 -w -Ibuild/gen -Ifirmware/src -o build/host/yei_velo_test tests/yei_velo_test.c -lm
+ * The settings round trip (settings_persist.c: import / export, older settings, unknown bytes, DIGITAL's favourites):
+ *   cc -O1 -w -DVELO_PERSIST -Ibuild/gen -Ifirmware/src -o build/host/yei_velo_persist tests/yei_velo_test.c */
+#ifndef VELO_PERSIST
+#define main hostsim_main
+#include "hostsim.c"
+#undef main
+
+static int fails;
+#define CHK(ok, ...) do { printf("yei velo: "); printf(__VA_ARGS__); printf("  %s\n", (ok) ? "ok" : "FAIL"); fails += !(ok); } while (0)
+
+static int32_t o[2 * CTL];
+static int busy_any(void)
+{
+    uint32_t p, i;
+    for (p = 0; p < NPART; p++)
+        for (i = 0; i < NVOICE; i++)
+            if (trk[p].v[i].active)
+                return 1;
+    return 0;
+}
+static void quiet(void)
+{
+    uint32_t p, k, i;
+    for (p = 0; p < NPART; p++)
+        for (k = 0; k < 128u; k++)
+            trk_note_off(&trk[p], k);
+    for (i = 0; i < 40000u && busy_any(); i++)
+        mix_block(o, CTL);
+}
+static void fresh(uint32_t e)
+{
+    uint32_t i;
+    track_t *t = &trk[0];
+    quiet();
+    host_tracks_init();
+    for (i = 0; i < NTRK; i++)
+        tr_on[i] = 0;
+    host_preset(t, e, 0);
+    yei_preset_x(t->p, e, 0);
+    t->p[P_DLY] = t->p[P_REV] = t->p[P_DIST] = 0;
+    t->p[P_PAN] = 0;
+}
+typedef struct { int32_t peak; uint32_t hash; } lvl_t;
+/* a note at vel, 300 blocks held: the peak and a hash of every sample. In a child process, from the state the test
+ * started with (the engines' free-running phases, the chorus, the noise: nothing carries over from another render) */
+static lvl_t render_here(uint32_t e, uint32_t vel)
+{
+    lvl_t r = {0, 2166136261u};
+    uint32_t b, i;
+    fresh(e);
+    trk_note_on(&trk[0], 60, vel);
+    for (b = 0; b < 300u; b++) {
+        mix_block(o, CTL);
+        for (i = 0; i < 2u * CTL; i++) {
+            int32_t x = o[i] < 0 ? -o[i] : o[i];
+            r.peak = x > r.peak ? x : r.peak;
+            r.hash = (r.hash ^ (uint32_t)o[i]) * 16777619u;
+        }
+    }
+    return r;
+}
+static lvl_t render(uint32_t e, uint32_t vel)
+{
+    lvl_t r = {-1, 0};
+    int fd[2];
+    pid_t pid;
+    fflush(stdout);
+    if (pipe(fd))
+        return r;
+    pid = fork();
+    if (!pid) {
+        r = render_here(e, vel);
+        if (write(fd[1], &r, sizeof r) != (ssize_t)sizeof r)
+            _exit(1);
+        _exit(0);
+    }
+    close(fd[1]);
+    if (read(fd[0], &r, sizeof r) != (ssize_t)sizeof r)
+        r.peak = -1;
+    close(fd[0]);
+    waitpid(pid, 0, 0);
+    return r;
+}
+
+static const uint8_t SYN[5] = {ENGI_JUNO, ENGI_LADDER, ENGI_POLYMOD, ENGI_WHEEL, ENGI_DUAL};
+static const char *const SYN_N[5] = {"J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80"};
+static const uint8_t VEL[3] = {32, 64, 127};
+/* 0.1.1 (04f0179's voice.c, before the curves): {peak, hash} per synth x velocity 32 64 127 */
+static const lvl_t BASE[5][3] = {
+#include "yei_velo_base.h"
+};
+
+int main(void)
+{
+    uint32_t s, k;
+    int base = getenv("BASELINE") != 0;
+    host_tracks_init();
+    if (base) {                                         /* (the table BASE: run on the code before the curves) */
+        for (s = 0; s < 5u; s++) {
+            printf("    {");
+            for (k = 0; k < 3u; k++) {
+                lvl_t r = render(SYN[s], VEL[k]);
+                printf("{%d, 0x%08Xu}%s", (int)r.peak, (unsigned)r.hash, k < 2u ? ", " : "");
+            }
+            printf("},   /* %s */\n", SYN_N[s]);
+        }
+        return 0;
+    }
+#ifdef YEI_VELO_H
+    {   /* the curves */
+        uint32_t c, v, mono = 1, ends = 1, order = 1, normal = 1;
+        for (c = VELO_SOFT; c <= VELO_HARD; c++)
+            for (v = 1; v <= 127u; v++) {
+                uint32_t y = velo_map(c, v);
+                ends &= y >= 1u && y <= 127u;
+                mono &= v == 1u || y >= velo_map(c, v - 1u);
+                normal &= c != VELO_NORMAL || y == v;
+            }
+        for (v = 1; v <= 127u; v++)
+            order &= velo_map(VELO_SOFT, v) >= v && velo_map(VELO_HARD, v) <= v && velo_map(VELO_OFF, v) == 127u;
+        CHK(mono && ends, "SOFT NORMAL HARD: 1..127 -> 1..127, never falling as the velocity grows");
+        CHK(velo_map(VELO_SOFT, 127) == 127u && velo_map(VELO_HARD, 127) == 127u && velo_map(VELO_HARD, 1) == 1u &&
+            velo_map(VELO_SOFT, 1) == 1u, "the ends kept: 1 -> 1, 127 -> 127");
+        CHK(order && normal, "SOFT >= NORMAL (the velocity itself) >= HARD everywhere, OFF always 127");
+        printf("yei velo: 32 / 64 / 100 -> SOFT %u %u %u, HARD %u %u %u\n", (unsigned)velo_map(VELO_SOFT, 32),
+               (unsigned)velo_map(VELO_SOFT, 64), (unsigned)velo_map(VELO_SOFT, 100), (unsigned)velo_map(VELO_HARD, 32),
+               (unsigned)velo_map(VELO_HARD, 64), (unsigned)velo_map(VELO_HARD, 100));
+        CHK(velo_map(VELO_SOFT, 64) > 64u && velo_map(VELO_HARD, 64) < 64u, "SOFT / HARD bend the middle (64)");
+        memset(yei_velo, 0, sizeof yei_velo);
+        CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_NORMAL && velo_get(2) == VELO_NORMAL &&
+            velo_get(3) == VELO_NORMAL && velo_get(4) == VELO_NORMAL, "defaults: J-106 OFF, the other four NORMAL");
+        CHK(velo_apply(ENGI_FM6, 33) == 33u && velo_apply(ENGI_DRUM, 33) == 33u, "the other engines: untouched");
+    }
+#endif
+    for (s = 0; s < 5u; s++) {                          /* the defaults: 0.1.1 exactly */
+        int same = 1;
+        for (k = 0; k < 3u; k++) {
+            lvl_t r = render(SYN[s], VEL[k]);
+            same &= r.peak == BASE[s][k].peak && r.hash == BASE[s][k].hash;
+        }
+        CHK(same, "%-6s default: peaks %6d %6d %6d at vel 32 64 127, every sample as 0.1.1", SYN_N[s],
+            (int)BASE[s][0].peak, (int)BASE[s][1].peak, (int)BASE[s][2].peak);
+    }
+#ifdef YEI_VELO_H
+    for (s = 0; s < 5u; s++) {                          /* every curve on every synth */
+        lvl_t off[3], c[4];
+        uint32_t m;
+        velo_set(s, VELO_OFF);
+        for (k = 0; k < 3u; k++)
+            off[k] = render(SYN[s], VEL[k]);
+        for (m = 0; m < VELO_N; m++) {
+            velo_set(s, m);
+            c[m] = render(SYN[s], 64);
+        }
+        velo_set(s, VELO_NORMAL);
+        {
+            lvl_t lo = render(SYN[s], 32), hi = render(SYN[s], 127);
+            CHK(off[0].hash == off[1].hash && off[1].hash == off[2].hash && off[2].hash == hi.hash && lo.peak < hi.peak,
+                "%-6s OFF: one level at any velocity (= NORMAL at 127, %d); NORMAL 32 -> %d", SYN_N[s], (int)hi.peak,
+                (int)lo.peak);
+        }
+        CHK(c[VELO_SOFT].peak > c[VELO_NORMAL].peak && c[VELO_NORMAL].peak > c[VELO_HARD].peak &&
+            c[VELO_OFF].peak >= c[VELO_SOFT].peak, "%-6s vel 64: OFF %6d >= SOFT %6d > NORMAL %6d > HARD %6d", SYN_N[s],
+            (int)c[VELO_OFF].peak, (int)c[VELO_SOFT].peak, (int)c[VELO_NORMAL].peak, (int)c[VELO_HARD].peak);
+        yei_velo[s] = 0;
+    }
+    {   /* a MIDI note (channel 1, MIDI IN's default routing) goes through the same curve */
+        uint32_t i, got = 0, p;
+        fresh(ENGI_LADDER);
+        velo_set(1, VELO_HARD);
+        midi_in_q[mi_w++ % MQ] = 0x09u | 0x90u << 8 | 60u << 16 | 64u << 24;
+        for (i = 0; i < 4u; i++)
+            mix_block(o, CTL);
+        for (p = 0; p < NPART; p++)
+            for (i = 0; i < NVOICE; i++)
+                if (trk[p].v[i].active && trk[p].engine == ENGI_LADDER)
+                    got = trk[p].v[i].vel;
+        CHK(got == velo_map(VELO_HARD, 64), "MIDI IN: note at 64 on J-MINI HARD plays at %u (the curve's %u)",
+            (unsigned)got, (unsigned)velo_map(VELO_HARD, 64));
+        midi_in_q[mi_w++ % MQ] = 0x08u | 0x80u << 8 | 60u << 16;
+        yei_velo[1] = 0;
+        quiet();
+    }
+#endif
+    printf("yei velo: %s\n", fails ? "FAILED" : "all ok");
+    return fails != 0;
+}
+
+#else /* VELO_PERSIST: the settings record (as tests/settings_test.c) */
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <assert.h>
+#define __attribute__(x)
+#define NENGINES 9u
+#define UP_SLOTS 32u
+#define ENGI_SAMPLE 4u
+#define ENGI_DRUM 10u
+#define SMP_SET_PERC 4u
+#define ENGI_JUNO 13u
+#define ENGI_WHEEL 7u
+#define ENGI_LADDER 14u
+#define ENGI_POLYMOD 15u
+#define ENGI_DUAL 16u
+#define ENGI_DIGITAL 1u                                 /* (the retired DIGITAL's favourites migrate to FM6's) */
+#define ENGI_FM6 2u
+#define FM4_NPRESETS 8u
+static const uint8_t FM4_TO_FM6[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+static uint8_t fx_lowcut;
+static void fm1_led_key(unsigned k, int on) { (void)k; (void)on; }
+static int fm1_enc_take(unsigned k) { (void)k; return 0; }
+static void lcd_sync(void) {}
+static void lcd_power(uint32_t s) { (void)s; }
+static void lcd_wake_now(void) {}
+static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
+{ (void)x; (void)y; (void)w; (void)h; (void)p; }
+#include "../firmware/src/gfx.c"
+#include "../firmware/src/panel.c"
+static void settings_save(void) {}
+#include "../firmware/src/yei_velo.h"
+#include "../firmware/src/favorites.c"
+#include "../firmware/src/settings_persist.c"
+static int fails;
+#define CHK(ok, what) do { printf("yei velo persist: %-90s %s\n", what, (ok) ? "ok" : "FAIL"); fails += !(ok); } while (0)
+int main(void)
+{
+    persist_t p = {0}, q;
+    uint32_t s;
+    p.magic = PERSIST_MAGIC;
+    p.panel = PANEL_DEFAULT;
+    assert(settings_import(&p, sizeof p) == 1);
+    CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_NORMAL && velo_get(4) == VELO_NORMAL,
+        "a setting without them (every older one): J-106 OFF, the others NORMAL");
+    for (s = 0; s < VELO_NSYN; s++)                     /* as MENU sets them (menu_items.c menu_put) */
+        velo_set(s, (s + 1u) % VELO_N);
+    memset(&q, 0, sizeof q);
+    settings_export(&q);
+    memset(yei_velo, 0, sizeof yei_velo);
+    memset(&favorites, 0, sizeof favorites);
+    assert(settings_import(&q, sizeof q) == 1);
+    {
+        int ok = 1;
+        for (s = 0; s < VELO_NSYN; s++)
+            ok &= velo_get(s) == (s + 1u) % VELO_N;
+        CHK(ok, "export -> import: every synth's curve back (SOFT NORMAL HARD OFF SOFT)");
+    }
+    {
+        persist_t r;
+        memset(&r, 0, sizeof r);
+        settings_export(&r);
+        CHK(!memcmp(&r, &q, sizeof r), "import -> export: the same record, byte for byte");
+    }
+    q.favorites.factory[VELO_ROW][VELO_AT] = 9;         /* unknown: the default */
+    q.favorites.factory[VELO_ROW][0] = 0x21;            /* DIGITAL's favourites (retired): cleared as before */
+    assert(settings_import(&q, sizeof q) == 1);
+    CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_NORMAL && velo_get(2) == VELO_HARD && velo_get(3) == VELO_OFF, "an unknown byte reads as the synth's default, the others kept");
+    CHK(!favorites.factory[VELO_ROW][0] || !FAV_NENG, "DIGITAL's own favourites byte still cleared (FM4 off)");
+    q.magic = 0x50455233u;                              /* PER3: no favourites at all */
+    assert(settings_import(&q, sizeof q - sizeof q.favorites) == 2);
+    CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_NORMAL && velo_get(2) == VELO_NORMAL, "PER3 record: the defaults");
+    printf("yei velo persist: %s\n", fails ? "FAILED" : "all ok");
+    return fails != 0;
+}
+#endif

@@ -1725,6 +1725,10 @@ static void ui_input(void)
             menu_close();
         } else {
             ui.menu = 1;                                /* (at the tab and row it was left at) */
+#if YEI
+            if (velo_syn(TSEL->eng_req) < VELO_NSYN)    /* (VELO SYNTH: the synth playing) */
+                velo_pick = (uint8_t)velo_syn(TSEL->eng_req);
+#endif
             ui.confirm = 0;                             /* (a clear dialog is cancelled, NAME too) */
             name_close();
             ui.force = 1;

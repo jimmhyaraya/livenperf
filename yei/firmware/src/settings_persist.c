@@ -15,6 +15,7 @@
  * [15][11]: PRESETS > LIST's category (1.2, Discussion #90, ui.c ui_lcat: 0 none = ALL / FAV as favorites.filter says);
  * [15][0..9], [12] (1.6, #244: CUSTOM, a palette of the user's: five RGB565 colours little endian, flags: ui.c ui_cpal); older
  * firmware keeps the bytes as saved and shows the built-in palette in persist_t.palette.
+ * [1][24..28] (Yei 0.2): VELOCITY per synth (yei_velo.h; row 1 is the retired DIGITAL's, its favourites byte 0 alone).
  * [15][14..23]: the FX layer's key map (1.2, ui_layer.c fx_keys: 16 white keys x 5 bits, perform.c perf_map_of; 0 = the
  * key's default, an unknown code too: kept as saved, a later firmware's effect survives a round trip here).
  * MENU's flags (ui.c PREF_*) are append-only bits whose 0 is the default: BPM LOCK (16) is clear in every older setting
@@ -83,7 +84,8 @@ static int settings_import(persist_t *p, int n)
         for (k = 0; k < FM4_NPRESETS; k++)
             if ((favorites.factory[ENGI_DIGITAL][0] >> k) & 1u)
                 favorites.factory[ENGI_FM6][FM4_TO_FM6[k] / 8u] |= (uint8_t)(1u << (FM4_TO_FM6[k] % 8u));
-        memset(favorites.factory[ENGI_DIGITAL], 0, sizeof favorites.factory[ENGI_DIGITAL]);
+        memset(favorites.factory[ENGI_DIGITAL], 0, (FM4_NPRESETS + 7u) / 8u);   /* (its presets' bits; Yei 0.2's
+                                                                                  * VELOCITY bytes further on kept) */
     }
 #endif
 #ifdef SMP_SET_PERC
@@ -94,6 +96,9 @@ static int settings_import(persist_t *p, int n)
 #endif
 #endif
     if (p->panel.magic == PANEL_MAGIC) panel = p->panel;
+#if defined(YEI_VELO_H) && !FELUCCA_FM4
+    velo_import(p->favorites.factory[VELO_ROW]);        /* Yei 0.2: VELOCITY per synth (yei_velo.h; 0 = the defaults) */
+#endif
     return current ? 1 : 2;
 }
 
@@ -109,5 +114,8 @@ static void settings_export(persist_t *p)
     p->bold = hold_to_stored(p->bold, settings_hold);
 #ifdef FELUCCA_FAVORITES
     memcpy(&p->favorites, &favorites, sizeof favorites);
+#endif
+#if defined(YEI_VELO_H) && !FELUCCA_FM4
+    memcpy(&p->favorites.factory[VELO_ROW][VELO_AT], yei_velo, VELO_NSYN);
 #endif
 }

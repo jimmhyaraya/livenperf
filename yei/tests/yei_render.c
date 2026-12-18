@@ -879,6 +879,24 @@ int main(int argc, char **argv)
     ui.menu_sel = MI_YRESTORE;
     ydraw();
     yshot("menu_restore_all");
+    /* ---- Yei 0.2: MENU > AUDIO > VELO SYNTH / VELO CURVE (yei_velo.h): J-MINI SOFT, its curve set at once ---- */
+    memset(yei_velo, 0, sizeof yei_velo);
+    ycheck(menu_get(MI_VSYN) < VELO_NSYN && velo_get(0) == VELO_OFF && velo_get(1) == VELO_NORMAL,
+           "VELO: the defaults (J-106 OFF, the others NORMAL)");
+    menu_put(MI_VSYN, 1);
+    menu_put(MI_VCRV, menu_step(MI_VCRV, -1));          /* NORMAL -> SOFT */
+    ycheck(velo_get(1) == VELO_SOFT && velo_get(0) == VELO_OFF && favorites.factory[VELO_ROW][VELO_AT + 1] == 2u &&
+           str_eq(menu_vname(MI_VSYN, menu_get(MI_VSYN)), "J-MINI") && str_eq(menu_vname(MI_VCRV, menu_get(MI_VCRV)), "SOFT") &&
+           MI_TAB[MI_VSYN] == MTAB_AUDIO && MI_TAB[MI_VCRV] == MTAB_AUDIO && mtab_rows(MTAB_AUDIO) <= MTAB_ROWS,
+           "VELO: MENU > AUDIO > VELO SYNTH J-MINI, VELO CURVE SOFT (set, its settings byte too)");
+    ui.menu_sel = MI_VCRV;
+    mt.pos = (int16_t)(MTAB_AUDIO * MT_ONE);            /* (the tab bar there, not sliding from SYSTEM) */
+    ui.force = 1;
+    ydraw();
+    yshot("menu_velocity");
+    menu_put(MI_VCRV, VELO_NORMAL);
+    memset(yei_velo, 0, sizeof yei_velo);
+    favorites.factory[VELO_ROW][VELO_AT + 1] = 0;
     ui.menu = 0;
     draw_splash();
     yshot("splash");

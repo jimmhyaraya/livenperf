@@ -88,6 +88,15 @@ MELLOW DEEP SOLO (MELLOW and SOLO are on K1 only). A pad that switches something
 J-FISA VIB ON and PERC, J-PRO B LO FREQ) puts back the value the preset had; after another preset is loaded, its
 default.
 
+### Velocity (0.2)
+
+Each synth has its own velocity setting, a keyboard setting (not part of the preset): **MENU > AUDIO > VELO SYNTH**
+picks the synth (the one you are playing when the menu opens), **VELO CURVE** sets its curve: **OFF** (every note at
+full level, as the Juno-106), **SOFT** (a light touch plays louder), **NORMAL** (the velocity as it comes), **HARD**
+(it takes a harder touch). J-106 starts at OFF, the other four at NORMAL (as in 0.1.x). Keys, MIDI IN, the steps and
+the arpeggiator all go through it; it reaches what velocity already does on each engine (the level, and the filter's
+accent over 110), nothing new. Kept with the settings (`firmware/src/yei_velo.h`).
+
 ## Presets
 
 - **< / >** step through every preset of every synth (on the button's release); **PATCH** shows the groups, banks and
