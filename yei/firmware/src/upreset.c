@@ -487,6 +487,10 @@ static int up_load(uint32_t k)
         for (i = 0; i < P_COUNT; i++)
             if (!param_kept(i))
                 t->p[i] = v[i];
+#if YEI && defined(ENGI_LADDER)
+        if (eng_idx(t->eng_req) == ENGI_LADDER && t->p[P_VOICE] == V_POLY)   /* (QA P-18/P-19: J-MONO is mono, */
+            t->p[P_VOICE] = V_LEGATO;                   /* on every path that loads a U slot: editor, ui, upreset) */
+#endif
         t->preset = 0;
         fm1_irq_on();
         upf_track_load(t, k);                           /* FM6: the preset's own patch (up_fm6.c) */
