@@ -2309,18 +2309,23 @@ UI_SMALL static void lnp_brw_knob(uint32_t k, int32_t s)  /* (lnp_ui.c lnp_on_kn
             lnp_bgo(v, 1);
     } else if (k == 1u && s) {                           /* TYPE: ALL USER BASS .. FX ---- FAV (2.1, UX, the coordinator:
                                                           * FAV last, not the first turn's dead end with none yet; the
-                                                          * values stay: 0 ALL, 1 FAV, 2 USER, 3 + BK_*, 11 ----) */
+                                                          * values stay: 0 ALL, 1 FAV, 2 USER, 3 + BK_*, 11 ----). (2.2,
+                                                          * UX) no wrap: ALL and FAV are its ends, a turn back from ALL
+                                                          * does not land on an empty FAV */
         static const uint8_t ORD[12] = {0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1};
         uint32_t i = 0, u, none = 1;
-        int32_t n = s % 12;
+        int32_t n = s < 0 ? -s : s, j;
         for (u = 0; u < UP_SLOTS && none; u++)           /* (2.1, QA F21-04: ---- is a USER preset with no type; */
             none = !up_used(u) || up_crec(u)->kind != 0u;   /* with none, not a stop of its own: 0/0 there said nothing) */
         while (i < 11u && ORD[i] != lnp_btype)
             i++;
-        for (n = n < 0 ? -n : n; n; n--) {
-            i = (i + (uint32_t)(12 + d)) % 12u;
-            if (ORD[i] == 11u && none)
-                i = (i + (uint32_t)(12 + d)) % 12u;
+        for (; n > 0; n--) {
+            j = (int32_t)i + d;
+            if (j >= 0 && j < 12 && ORD[j] == 11u && none)
+                j += d;
+            if (j < 0 || j >= 12)
+                break;
+            i = (uint32_t)j;
         }
         lnp_btype = ORD[i];
         lnp_bfix(1);

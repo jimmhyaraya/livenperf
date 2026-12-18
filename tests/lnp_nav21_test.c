@@ -1051,9 +1051,11 @@ int main(int argc, char **argv)
          for (i = 0; i < 24u; i++)
              knob(EN_K2, 1), seen |= lnp_btype == 11u;
          CHECK(seen == !none, "F21-04: TYPE ---- %s (untyped USER presets: %s)", seen ? "a stop" : "skipped", none ? "none" : "some");
+         CHECK(lnp_btype == 1u, "TYPE: FAV the end, no wrap (2.2, UX) (%u)", lnp_btype);
          for (i = 0; i < 24u; i++)
              knob(EN_K2, -1), seen |= lnp_btype == 11u;
-         CHECK(seen == !none, "F21-04: the other way too"));
+         CHECK(seen == !none, "F21-04: the other way too");
+         CHECK(lnp_btype == 0u, "TYPE: ALL the other end, no wrap to FAV (2.2, UX) (%u)", lnp_btype));
     FORK(press(B_SAVE);                                 /* M21-15 */
          for (i = 0; i < 40u && lnp_lib_eng != ENGI_SUPERSAW + 1u; i++)
              knob(EN_K3, 1);
