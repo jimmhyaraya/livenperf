@@ -592,6 +592,8 @@ static void case_pads_play(void)
     pad_off(10); frames(20);
     CHECK("SMK-PD-37", notes_quiet(why, sizeof why), "PLAY: held across a song change: %s", why);
     press(LEFT); frames(10);
+    if (ui.msg_t && strstr(ui.msg, "NOT SAVED"))         /* (2.1, S21-11: > asked, < asks its own; < again answers it) */
+        press(LEFT), frames(10);
     /* the drums */
     song.sel = TRK_DRUM; frames(2);
     pad_on(8, 100); frames(3);
