@@ -23,6 +23,68 @@ Every synth has the same layout: eight knobs in three pages (pad 1 changes page)
 bars, its switches on the lit pads, the faders as the envelope, the arpeggiator, and SEQ / SEQ PLAY as the synth's
 own functions. There is no sequencer.
 
+### The knobs and pads of each synth
+
+What the firmware does (yei_panels_*.c; where it differs from the design's table, this is what the engine has).
+K1..K8 are the eight knobs of the page shown; pad 1 (KNOBS) changes page. **(G)**: a global control, not part of the
+preset (not saved with it, the same on every preset): its label is drawn in teal with a small G after its name. Every
+other knob and pad is the preset's (BT saves it), but HOLD and ARP (played, not saved). Pad 2 RANGE steps 32' 16' 8' 4'; pad 3 GROUP the synths' groups.
+
+#### J-106
+
+| Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
+|---|---|---|---|---|---|---|---|---|
+| VCF | FREQ | RES | ENV | KYBD | VCF LFO | HPF | LFO RATE | LFO DELAY |
+| DCO | DCO LFO | PWM | SUB | NOISE | VCA LEVEL | PORTA | TUNE (G) | - |
+| FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
+
+Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 PULSE, 5 SAW, 6 PWM, 7 ENV +/-, 8 VCA, 9 CHORUS OFF, 10 CHORUS I, 11 CHORUS II, 12 CHORUS I+II, 13 LFO TRIG, 14 HOLD, 15 ARP, 16 MANUAL
+
+#### J-MONO
+
+| Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
+|---|---|---|---|---|---|---|---|---|
+| OSC | OSC 1 WAVE | OSC 2 WAVE | PULSE WIDTH | DETUNE | OSC 2 LEVEL | OSC 3 LEVEL | GLIDE | MIXER DRIVE |
+| FILTER | CUTOFF | EMPHASIS | CONTOUR | LFO > FILTER | LFO RATE | LFO > PITCH | TUNE (G) | LEVEL |
+| FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
+
+Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 SAW, 5 TRI, 6 SQR, 7 PULSE, 8 GLIDE, 9 OSC 2 +7, 10 OSC 2 +12, 11 OSC 2 -12, 12 LEGATO, 13 LFO TRIG, 14 HOLD, 15 ARP, 16 MANUAL
+
+#### J-FIVE
+
+| Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
+|---|---|---|---|---|---|---|---|---|
+| OSC | OSC A WAVE | OSC B WAVE | OSC B TUNE | OSC B LEVEL | PULSE WIDTH | GLIDE | TUNE (G) | LEVEL |
+| MOD+FLT | CUTOFF | RESONANCE | FILTER ENV | POLY MOD | PM DEST | LFO RATE | LFO > PITCH | LFO > FILTER |
+| FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
+
+Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9 B PULSE, 10 B LO FREQ, 11 PM>FREQ, 12 PM>PW, 13 PM>FILT, 14 HOLD, 15 ARP, 16 MANUAL
+
+#### J-COMBO
+
+| Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
+|---|---|---|---|---|---|---|---|---|
+| VOICES | REGISTRATION | SUB 16' | BODY 8' 4' | TOP | PERCUSSION | KEY CLICK | DRIVE | LEVEL |
+| VIBRATO | VIB DEPTH | VIB RATE | ROTARY | VIB DELAY | CHORUS | REVERB | TREMOLO | GLIDE |
+| FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
+
+Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 VIB ON, 5 VIB FAST, 6 PERC, 7 ROTARY, 8 BASS, 9 GARAGE, 10 SKA, 11 SURF, 12 PSYCH, 13 BRIGHT, 14 HOLD, 15 ARP, 16 DEEP
+
+#### J-80
+
+| Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
+|---|---|---|---|---|---|---|---|---|
+| LAYERS | LAYER I WAVE | LAYER II WAV | DETUNE II | BALANCE | PULSE WIDTH | PWM | TREMOLO | GLIDE |
+| FILTER | BRILLIANCE | RESONANCE | HPF | INITIAL LVL | ATTACK LVL | LFO RATE | LFO > PITCH | LFO > FILTER |
+| FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
+
+Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 LAYER I, 11 LAYER II, 12 I+II, 13 LFO WAVE, 14 HOLD, 15 ARP, 16 MANUAL
+
+J-COMBO's REGISTRATION (K1) steps only the 8 COMBO registrations, by the pads' names: GARAGE SKA SURF PSYCH BRIGHT
+MELLOW DEEP SOLO (MELLOW and SOLO are on K1 only). A pad that switches something off and on again (J-MONO GLIDE,
+J-COMBO VIB ON and PERC, J-FIVE B LO FREQ) puts back the value the preset had; after another preset is loaded, its
+default.
+
 ## Presets
 
 - **< / >** step through every preset of every synth; **PATCH** shows the groups, banks and numbers on the pads.

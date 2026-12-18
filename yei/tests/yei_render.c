@@ -774,6 +774,28 @@ int main(int argc, char **argv)
         }
         yload(0);
     }
+    {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX VOL RTY DTY TIM, J-106 / J-MONO / J-FIVE TUNE */
+        static const yei_panel_t *const PN[5] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
+        static const uint32_t NG[5] = {5, 5, 5, 4, 4};
+        uint32_t y, pg, k, n;
+        int ok = 1;
+        for (y = 0; y < 5u; y++) {
+            for (n = 0, pg = 0; pg < 3u; pg++)
+                for (k = 0; k < 8u; k++) {
+                    const yei_knob_t *kn = &PN[y]->pg[pg].k[k];
+                    if (jr_kglobal(kn)) {
+                        n++;
+                        ok &= kn->param >= YEI_K_VOLUME && kn->param <= YEI_K_TUNE;
+                    } else {
+                        ok &= kn->param < P_COUNT || kn->param == YEI_K_ENV || kn->param == YEI_K_PWM ||
+                              kn->param == YEI_K_CREG || !kn->lab || !kn->lab[0];
+                    }
+                }
+            if (n != NG[y])
+                ok = 0, printf("yei: P-14 %s: %u global knobs\n", PN[y]->logo, n);
+        }
+        ycheck(ok, "YEI-P-14: every global knob (VOLUME, REV TYPE, DLY TYPE, DLY TIME, TUNE) is drawn as one, no other");
+    }
     {   /* YEI-G-10: the first boot after another firmware's data was cleared says so, once */
         jr_old_cleared = 1;
         jr_boot();

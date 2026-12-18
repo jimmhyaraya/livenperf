@@ -1335,6 +1335,14 @@ static void jr_draw_bank(const yei_panel_t *pn)
 }
 
 /* the page's 8 bars, always: the knob touched last (or the first) framed white, its name and value above */
+/* YEI-P-14: a knob that is not the preset's (VOLUME, REV TYPE, DLY TYPE, DLY TIME, TUNE: globals, not saved with it) */
+static int jr_kglobal(const yei_knob_t *k)
+{
+    return k && (k->param == YEI_K_VOLUME || k->param == YEI_K_REVTYPE || k->param == YEI_K_DLYTYPE ||
+                 k->param == YEI_K_DLYTIME || k->param == YEI_K_TUNE);
+}
+/* .. its label's colour: teal (a G after the long name when it is the one shown); the preset's own: gray / white hot */
+#define JR_GLOBAL_COL JR_TEAL
 static void jr_center_knobs(const yei_panel_t *pn)
 {
     const yei_page_t *pg = &pn->pg[jr_page % 3u];
@@ -1361,10 +1369,15 @@ static void jr_center_knobs(const yei_panel_t *pn)
         } else {
             cv_rect(x + 10, 86 - hgt, 8, hgt, c);
         }
-        cv_text_in(x, 92, 28, &AF_S, kn->lab, hot ? JR_WHITE : JR_GRAY, JR_BLACK);
+        cv_text_in(x, 92, 28, &AF_S, kn->lab, jr_kglobal(kn) ? JR_GLOBAL_COL : hot ? JR_WHITE : JR_GRAY, JR_BLACK);
     }
-    jr_kshow(jr_knob(jr_hot) ? jr_hot : jr_first_knob(), n, v);
-    cv_text(10, 4, &AF_M, n, pg->col);
+    k = jr_knob(jr_hot) ? jr_hot : jr_first_knob();
+    jr_kshow(k, n, v);
+    if (jr_kglobal(jr_knob(k))) {                       /* "VOLUME G": global, not the preset's (YEI-P-14) */
+        int32_t x = cv_text(10, 4, &AF_M, n, JR_GLOBAL_COL);
+        cv_text(x + 6, 4, &AF_S, "G", JR_GLOBAL_COL);
+    } else
+        cv_text(10, 4, &AF_M, n, pg->col);
     cv_text_r(232, 4, &AF_M, v, JR_WHITE, JR_BLACK);
 }
 

@@ -79,6 +79,14 @@ COST
   ~19 saves). A user preset save (upreset.c up_put) erases a sector and programs 3080 B every time; the worst Yei
   operation is one erase + ~3.4 KiB programmed + ~340 header reads of 16 B. Saves are refused while the transport
   runs (YEI_EBUSY), as up_put's (an erase silences the audio, storage_hw.c).
+  Idle erase (YEI-G-05): the main loop, after 1 s with the transport stopped and nothing sounding (project.c
+  autosave_quiet), calls yei_store_idle: a free sector (retired, a cut copy, another version's) that does not read
+  erased is erased then, one a call, so a save finds its next sector erased and does not erase (tests: 600 saves
+  with idle time between them, 0 erases in a save). The sectors in use are never touched; a cut idle erase leaves a
+  sector that is not erased, erased again later (by the idle pass or by the save, as before).
+  Results (YEI-G-11): an entry's result is what the flash reads back, not the driver's return code: a program that
+  returned an error but left the whole entry written is a success (the RAM index follows it, as a power-on would);
+  one that wrote a part has its key programmed to 0 (never read), so SAVE FAILED / FACTORY FAILED is what stays.
   Wear: spread over the ten sectors (tests: 123..129 erases each after 20000 operations).
 
 API (yei_store.h; the panel calls it)
