@@ -1542,7 +1542,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
     case GR_LSETUP: {
         static const char *const MD[3] = {"ABS", "REL64", "REL2C"};
         draw_column(0, "KNOBS", MD[lnp_rmode % 3u], "", VAL(0u), -1, ICON_AUTO);   /* (the remote's, UX Expert) */
-        draw_column(1, "NAMES", lnp_banks ? "BANKS" : "SONGS", "", VAL(1u), -1, ICON_AUTO);   /* (1.1, Jim) */
+        draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);   /* (1.1-2.0 NAMES, SONGS or BANKS: 2.1 says BANK, lnp_names.h) */
         lnp_act_cols(3);                                 /* (KNOB 4: SETUP, RESET) */
         draw_column(2, "TIPS", lnp_tips ? "ON" : "OFF", "", VAL(2u), -1, ICON_AUTO);   /* (1.0: STAGE's tips) */
     }
@@ -3511,10 +3511,6 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
         if (slot == 0u) {
             lnp_rmode = (uint8_t)clamp((int32_t)lnp_rmode + steps, 0, 2);
             lnp_set_touch();
-        } else if (slot == 1u && !lnp_act_run) {        /* KNOB 2: NAMES, SONGS or BANKS (1.1, Jim; lnp_names.h) */
-            lnp_banks = steps > 0;
-            fav_dirty = 1, settings_later = 1;           /* (the settings' side record, saved when quiet) */
-            ui.force = 1;
         } else if (slot == 2u && !lnp_act_run) {        /* KNOB 3: TIPS (1.0) */
             lnp_tips = steps > 0;
             lnp_set.rsv[0] = (uint8_t)((LNP_R0_UP(lnp_set.rsv[0]) & ~LNP_R0_TIPOFF) | (lnp_tips ? 0u : LNP_R0_TIPOFF));
