@@ -376,7 +376,7 @@ static void vp_knobs(void)
     }
 }
 static const vs_key VP_K[6] = {{"GLO", 0, VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE>", 0, VA_PGN},
-                               {"STORE", "SOUND", VA_STORE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
+                               {"STORE", VT("SOUND", "PRESET"), VA_STORE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static void vp_keys(void)
 {
     int i, dirty = lnp_dirty();
@@ -410,7 +410,7 @@ static void vp_key(int i, int down)                /* (the control flow) F1-F6 o
         if (!down)
             return;
         if (lnp_cur == LNP_NONE || nn >= LNP_SNDS)
-            ui_message("NO SOUND PLACE");
+            ui_message(VT("NO SOUND PLACE", "NO PLACE"));
         else if (nn >= LNP_SND && is_drum(TSEL))
             ui_message("NO DRUMS IN 8-16");
         else if (!is_drum(TSEL)) {                 /* (QA VB-01 re-test) a sound's edits live in a USER sound: its own one,
@@ -436,7 +436,7 @@ static void vp_key(int i, int down)                /* (the control flow) F1-F6 o
         } else if (lnp_armed(0xD6u, "STORE")) {
             if (lnp_put_snd(nn, t) == 0) {
                 lnp_snd_stored(nn, t);
-                ui_message(nn >= LNP_SND ? "STORED AS ITS PRESET" : "SOUND STORED");
+                ui_message(nn >= LNP_SND ? "STORED AS ITS PRESET" : VT("SOUND STORED", "PRESET STORED"));
             } else
                 ui_message("STORE FAILED");
         }

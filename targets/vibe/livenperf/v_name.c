@@ -95,7 +95,7 @@ static void vk_draw(void)
     lnp_act = 0;                                   /* (DATA: SAVE's first action, the name's own) */
     t = lnp_acts();
     vs_brw_head2(-1);
-    vg_text(vk_user() ? "SOUND NAME" : "NAME", 12, 46, VG_SMALL, VS_DIM, VG_LEFT);
+    vg_text(vk_user() ? VT("SOUND NAME", "PRESET NAME") : "NAME", 12, 46, VG_SMALL, VS_DIM, VG_LEFT);
     for (i = 0, x = 112; i < 12; i++, x += 22) {   /* the name, the letter under edit marked */
         char c[2] = {b[i], 0};
         if (c[0] != ' ')

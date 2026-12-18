@@ -13,7 +13,7 @@ DIR=targets/vibe/livenperf; T=build/vibe/obj; OUT=build/vibe
 rm -rf "$T" build/vibe/zig-cache; mkdir -p "$T"
 # (zig's cache does not record __has_include: a port's new v_io.c / v_media.c came out missing. A fresh cache each time.)
 export ZIG_LOCAL_CACHE_DIR="$PWD/build/vibe/zig-cache" ZIG_GLOBAL_CACHE_DIR="$PWD/build/vibe/zig-cache"
-CF="-target wasm32-freestanding -O2 -ffast-math -fno-builtin-memset -matomics -mbulk-memory -I$SDK/sdk/include -I$SDK/sdk/src"
+CF="-target wasm32-freestanding -O2 -ffast-math -fno-builtin-memset -matomics -mbulk-memory -I$SDK/sdk/include -I$SDK/sdk/src ${VIBE_CFLAGS:-}"   # (VIBE_CFLAGS: e.g. -DLNP_V21=1)
 "$ZIG" cc $CF -w -I$DIR/freestanding -Ibuild/gen -Ifirmware/src -Ifirmware/hal -c -o "$T/livenperf.o" "$DIR/livenperf.c"
 "$ZIG" cc $CF -w -c -o "$T/vibe_sdk.o" "$SDK/sdk/src/vibe_sdk.c"
 "$ZIG" cc $CF -w -c -o "$T/vibe_font.o" "$SDK/sdk/src/vibe_font.c"

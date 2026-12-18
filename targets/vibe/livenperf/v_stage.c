@@ -52,7 +52,7 @@ static void v_tname(char *b, uint32_t t)           /* in a header: "SOUND 3", "D
         str_cpy(b, "DRUMS", 8);
         return;
     }
-    str_cpy(b, "SOUND ", 12);
+    str_cpy(b, VT("SOUND ", "PRESET "), 12);
     v_ttag(b + 6, t);
 #else
     v_ttag(b, t);
@@ -89,7 +89,7 @@ enum { VA_NONE, VA_MODE, VA_TAP, VA_PREV, VA_NEXT, VA_GLO, VA_SAVE, VA_PUNCH, VA
 /* (Jim 2026-12-16, via UX Expert: the screen does not repeat the VIBE's own keys. HOME is Back (RETURN), held 3 s
  * rehearsal / SHOW; SAVE is DATA pressed; PLAY STOP REC the transport; the house key the host's) */
 static const vs_key VS_REH_K[6] = {{"GLO", 0, VA_GLO}, {"SOUNDS", 0, VA_SNDS}, {"TAP", 0, VA_TAP},
-                                   {"PADS", 0, VA_PADS}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
+                                   {"PADS", 0, VA_PADS}, {VT("<SONG", "<BANK"), 0, VA_PREV}, {VT("SONG>", "BANK>"), 0, VA_NEXT}};
 static const vs_key VS_SHOW_K[6] = {{"PUNCH", 0, VA_PUNCH}, {"DROP", 0, VA_DROP}, {"LATCH", 0, VA_LATCH},
                                     {"PADS", 0, VA_PADS}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
                                     /* (Jim 2026-12-16: PADS on F4, the mode under it; in SHOW the tempo is REC tapped) */
@@ -319,7 +319,7 @@ static void vs_header(void)
         vg_rect(40, 11, 14, 14, VS_HI);
     x = 64 + vg_text(lnp_mute ? "MUTE" : lnp_drop ? "DROP" : lnp_show ? "SHOW" : "REH", 64, 10, VG_BOLD,
                      lnp_show || lnp_mute || lnp_drop ? VS_RE : VS_AM, VG_LEFT) + 12;
-    str_cpy(b, "SONG ", sizeof b);
+    str_cpy(b, VT("SONG ", "BANK "), sizeof b);
     if (at >= 0) {
         fmt_int(b + 5, at + 1);
         str_cpy(b + str_len(b), "/", 2);
@@ -459,7 +459,7 @@ static void vs_sounds(void)
     vs_read();
     if (!vs_v.n) {
         vg_frame(10, VS_SY, 460, VS_SH, 1, VS_SEP);
-        vg_text(lnp_cur == LNP_NONE ? "NO SONG" : "NO SOUNDS IN THIS SONG: SOUNDS (F2) ADDS ONE", 240, VS_SY + 26,
+        vg_text(lnp_cur == LNP_NONE ? VT("NO SONG", "NO BANK") : VT("NO SOUNDS IN THIS SONG: SOUNDS (F2) ADDS ONE", "NO PRESETS IN THIS BANK: SAVE, PRESETS"), 240, VS_SY + 26,
                 VG_BOLD, VS_DIM, VG_CENTER);
     }
     if (vs_big()) {                                /* (2.0.1, Jim 2026-12-18, Core 2d51d0f) playing: the chosen sound
@@ -534,7 +534,7 @@ static void vs_sounds(void)
                                                     * cards and SOUNDS: SOUND 4/16) */
     fmt_int(b, (int32_t)i);
     str_cpy(b + str_len(b), "/16", sizeof b - str_len(b));
-    vg_text("SOUND", 470 - vg_text_width(b, VG_BIG) - 6, 82, VG_SMALL, VS_DIM, VG_RIGHT);
+    vg_text(VT("SOUND", "PRESET"), 470 - vg_text_width(b, VG_BIG) - 6, 82, VG_SMALL, VS_DIM, VG_RIGHT);
     vg_text(b, 470, 72, VG_BIG, VS_HI, VG_RIGHT);
     {                                              /* the drums: their own strip, never a sound of the list */
         uint32_t dc = vs_v.muted ? VS_DIM : VS_RE;
@@ -740,7 +740,7 @@ static void vs_brw_rows(void)
     m = lnp_bcount(&r);
     vs_rown = 0;
     if (lnp_bsel >= LNP_BN || !lnp_bok(lnp_bsel)) {
-        vg_text(lnp_btype == 1u && !lnp_bnf ? "NO FAVOURITES YET" : "NO SOUND OF THESE", 240, 130, VG_MED, VS_DIM, VG_CENTER);
+        vg_text(lnp_btype == 1u && !lnp_bnf ? "NO FAVOURITES YET" : VT("NO SOUND OF THESE", "NO PRESET OF THESE"), 240, 130, VG_MED, VS_DIM, VG_CENTER);
         return;
     }
     for (i = 0; i < 3u; i++)
@@ -759,7 +759,7 @@ static void vs_brw_rows(void)
         if (sel)
             vg_rect(0, y, 480, 23, VS_AM);
         if (!v) {
-            vg_text(lnp_bnew ? "+ NEW SOUND, EDITED" : "+ NEW SOUND", 240, y + 4, VG_BOLD, sel ? 0x000000 : VS_HI, VG_CENTER);
+            vg_text(lnp_bnew ? VT("+ NEW SOUND, EDITED", "+ NEW PRESET, EDITED") : VT("+ NEW SOUND", "+ NEW PRESET"), 240, y + 4, VG_BOLD, sel ? 0x000000 : VS_HI, VG_CENTER);
             continue;
         }
         if (own) {

@@ -21,6 +21,15 @@
 #ifndef LNP_VERSION
 #define LNP_VERSION "2.0"             /* (INFO, the splash: the VIBE port's own; a release passes -DLNP_VERSION) */
 #endif
+#ifndef LNP_V21
+#define LNP_V21 0                 /* (2.1, Jim 2026-12-18: presets first) PRESET / BANK / BANK LIST on the port's screens; 1 once
+                                   * the core's 2.1 (claude/v21-nav, v21-names) is in */
+#endif
+#if LNP_V21
+#define VT(old, new) new          /* (2.1) the port's words: SOUND > PRESET, SONG > BANK, SETLIST > BANK LIST */
+#else
+#define VT(old, new) old
+#endif
 #define LNP_AT 1                  /* (2.0-A) a MIDI keyboard's pressure (channel or poly) plays the sound's AFTERTOUCH */
 #define LNP_PADS 1                /* (2.0) the pads' four modes (lnp_pads.c), the VIBE's 4 x 4 */
 #define LNP_FADERS 1              /* (2.0) a device's faders: GLO > FADERS */
@@ -411,20 +420,20 @@ void vibe_on_init(float sample_rate)
 #define V_HSW_SET(i) (v_help_sw[((unsigned)(i) >> 5) & 3u] |= 1u << ((unsigned)(i) & 31u))
 static uint32_t v_help_sw[4];                       /* (VB-08) the buttons whose release the help swallows */
 static const char *const V_HELP[] = {
-    "ENCODERS 1-4", "the page's knobs 1-4", "A", "levels: STAGE, SETLIST, SONG, SOUNDS",
-    "B", "STAGE: the sound; elsewhere: pages", "DATA", "STAGE: tempo; elsewhere: the sound",
-    "K1-K6", "SEL ENV LFO ARP FX: sound; SEQ: drums", "RETURN", "up a level (held 3 s: SHOW / REH)",
-    "DATA PUSH / ENTER", "SAVE: one level down (DATA held: store)", "ENTER held", "FOCUS: DATA walks, ENTER presses",
+    "ENCODERS 1-4", "the page's knobs 1-4", "A", VT("levels: STAGE, SETLIST, SONG, SOUNDS", "STAGE: the bank; lists: the row"),
+    "B", VT("STAGE: the sound; elsewhere: pages", "STAGE: the preset; elsewhere: pages"), "DATA", "STAGE: tempo; elsewhere: KNOB 1",
+    "K1-K6", VT("SEL ENV LFO ARP FX: sound; SEQ: drums", "SEL ENV LFO ARP FX: preset; SEQ: drums"), "RETURN", "up a level (held 3 s: SHOW / REH)",
+    "DATA PUSH / ENTER", VT("SAVE: one level down (DATA held: store)", "SAVE: down; STAGE: the lists (held: store)"), "ENTER held", "FOCUS: DATA walks, ENTER presses",
     "PLAY  STOP  REC  OCT", "transport; REC: TAP; OCT: octave", "F1-F6", "the row on screen",
     "TOUCH", "rows, tabs, tracks; pick: up; SAVE value: SAVE"};   /* (QA TRANSVERSAL-13: fits its row; Marketing's
                                                     * 2.0 audit: DATA and B as the core has them, RETURN by its name) */
 /* (Jim 2026-12-16, in REAPER: "which one is ENTER?") the first start's one screen: the way down, up and around. Any
  * control closes it (that press does nothing else); the HOME help above has it all again */
 static const char *const V_QUICK[] = {
-    "DATA PUSH / ENTER", "SAVE: one level down (DATA held: store)", "RETURN", "up a level (held 3 s: SHOW / REH)",
-    "A", "levels: STAGE, SETLIST, SONG, SOUNDS", "B", "STAGE: the sound; elsewhere: pages",
-    "DATA", "STAGE: tempo; elsewhere: the sound", "K1-K6", "SEL ENV LFO ARP FX: sound; SEQ: drums",
-    "PLAY", "the song plays", "F1-F6 / TOUCH", "the row on screen, rows and tabs",
+    "DATA PUSH / ENTER", VT("SAVE: one level down (DATA held: store)", "SAVE: down; STAGE: the lists (held: store)"), "RETURN", "up a level (held 3 s: SHOW / REH)",
+    "A", VT("levels: STAGE, SETLIST, SONG, SOUNDS", "STAGE: the bank; lists: the row"), "B", VT("STAGE: the sound; elsewhere: pages", "STAGE: the preset; elsewhere: pages"),
+    "DATA", "STAGE: tempo; elsewhere: KNOB 1", "K1-K6", VT("SEL ENV LFO ARP FX: sound; SEQ: drums", "SEL ENV LFO ARP FX: preset; SEQ: drums"),
+    "PLAY", VT("the song plays", "the bank plays"), "F1-F6 / TOUCH", "the row on screen, rows and tabs",
     "HOME", "every control, any time", "", "ANY BUTTON OR KNOB: START"};
 static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
 static int vu_event(const vibe_event *e);          /* (Port A, v_user.c) */
@@ -688,7 +697,7 @@ typedef struct { const char *cap; uint8_t label; } v_btn;
 static const v_btn V_REH[6] = {{"GLO", B_GLO}, {"EDIT", B_EDIT}, {"TAP", B_REC}, {0, 0},
                                {0, 0}, {0, 0}};   /* (Jim 2026-12-16: no HOME SAVE PLAY SHOW, the VIBE has them as keys) */
 static const v_btn V_SHOW[6] = {{"PUNCH", B_FX}, {"DROP", B_SCL}, {"LATCH", B_ARP}, {"TAP", B_REC},
-                                {"< SONG", B_EDIT}, {"SONG >", B_GLO}};
+                                {VT("< SONG", "< BANK"), B_EDIT}, {VT("SONG >", "BANK >"), B_GLO}};
 #define V_COL_X0 324
 #define V_COL_X1 401
 #define V_BW 73

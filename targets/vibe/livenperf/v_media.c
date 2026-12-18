@@ -26,7 +26,7 @@ enum {
     VM_E_NOSLOT, VM_E_EMPTY, VM_E_CHANGED, VM_E_BUSY, VM_E_NODEVICE, VM_E_CANCEL, VM_E_DAMAGED
 };
 static const char *const VM_ERR[] = { "OK", "NO MEDIA HERE", "NOWHERE TO WRITE", "FILE OR STICK GONE", "NOT A VALID FILE",
-    "STOP THE SONG FIRST", "LEAVE SHOW FIRST", "REFUSED: OTHER VERSION", "FLASH ERROR", "NO SUCH SLOT", "NO AUDIO",
+    VT("STOP THE SONG FIRST", "STOP THE BANK FIRST"), "LEAVE SHOW FIRST", "REFUSED: OTHER VERSION", "FLASH ERROR", "NO SUCH SLOT", "NO AUDIO",
     "CHANGED WHILE READING", "BUSY", "NOT READY", "CANCELLED", "BACKUP DAMAGED: NOTHING WRITTEN" };
 typedef struct {
     uint8_t job, busy, err, cut;           /* job: VM_*; busy 1 while it runs; err VM_E_* when it ended; cut: a WAV too long */
@@ -2488,7 +2488,7 @@ static const char *vx_err(uint32_t e)              /* (UX: the messages) */
          : e == VM_E_REFUSED ? (vx_task == VT_RESTORE ? "NEWER BACKUP: USE THE WEB EDITOR" : "REFUSED BY THE UNIT")
          : e == VM_E_BADFILE ? (vx_task == VT_SAMPLE ? "NOT A WAV OR AIFF FILE" : vx_task == VT_DX7 ? "NOT A DX7 FILE"
                                                                                    : "NOT A LIVENPERF BACKUP")
-         : e == VM_E_EMPTY ? "NO SOUND IN THIS FILE" : e == VM_E_CANCEL ? "STOPPED" : VM_ERR[e < 16u ? e : 0];
+         : e == VM_E_EMPTY ? VT("NO SOUND IN THIS FILE", "NO PRESET IN THIS FILE") : e == VM_E_CANCEL ? "STOPPED" : VM_ERR[e < 16u ? e : 0];
 }
 static int vx_open_ok(void) { return vg_on() && !lnp_show; }
 static int vm_files_here(void) { return vx_is_open && vx_open_ok(); }   /* FILES is GLO's page now */
@@ -2906,7 +2906,7 @@ static const vs_key *vm_files_keys(void) { return vx_scr == VX_TASKS ? VX_TK : v
 static void vx_draw_tasks(void)
 {
     static const char *const T[4][2] = {{"BACKUP TO FILE", "EVERYTHING ON THIS VIBE, IN ONE FILE"},
-                                        {"RESTORE FROM FILE", "SONGS, SOUNDS OR SAMPLES FROM A BACKUP"},
+                                        {"RESTORE FROM FILE", VT("SONGS, SOUNDS OR SAMPLES FROM A BACKUP", "BANKS, PRESETS OR SAMPLES FROM A BACKUP")},
                                         {"LOAD SAMPLE", "A WAV OR AIFF INTO USR1, USR2 OR USR3"},
                                         {"LOAD DX7 BANK", "VOICES FROM A .SYX BANK INTO FM6"}};
     uint32_t k;
@@ -3076,7 +3076,7 @@ static void vx_draw_sample(void)
             vm_scat(v, " (USED BY ", sizeof v);
             fmt_int(t, (int32_t)vx_used_cached(0, vx_slot));
             vm_scat(v, t, sizeof v);
-            vm_scat(v, vx_used_cached(0, vx_slot) == 1 ? " SOUND)" : " SOUNDS)", sizeof v);
+            vm_scat(v, vx_used_cached(0, vx_slot) == 1 ? VT(" SOUND)", " PRESET)") : VT(" SOUNDS)", " PRESETS)"), sizeof v);
         }
         vm_scpy(vx_q, v, sizeof vx_q);
     }
@@ -3125,7 +3125,7 @@ static void vx_draw_dx7(void)
             vx_fm6_name(nm, vm_bank + 16u + k * 128u);
             vm_scat(v, nm, sizeof v);
             fmt_int(t, (int32_t)vx_used_cached(1, k));
-            vm_scat(t, vx_used_cached(1, k) == 1 ? " SOUND" : " SOUNDS", sizeof t);
+            vm_scat(t, vx_used_cached(1, k) == 1 ? VT(" SOUND", " PRESET") : VT(" SOUNDS", " PRESETS"), sizeof t);
             vg_text("USED BY", 468 - vg_text_width(t, VG_SMALL) - 6, 199, VG_SMALL, VS_MID, VG_RIGHT);
             vg_text(t, 468, 199, VG_SMALL, VS_MID, VG_RIGHT);
         } else
@@ -3145,7 +3145,7 @@ static void vx_draw_dx7(void)
                 vm_scat(v, " (USED BY ", sizeof v);
                 fmt_int(t, (int32_t)vx_used_cached(1, vx_to));
                 vm_scat(v, t, sizeof v);
-                vm_scat(v, vx_used_cached(1, vx_to) == 1 ? " SOUND)" : " SOUNDS)", sizeof v);
+                vm_scat(v, vx_used_cached(1, vx_to) == 1 ? VT(" SOUND)", " PRESET)") : VT(" SOUNDS)", " PRESETS)"), sizeof v);
             }
         }
         vm_scpy(vx_q, v, sizeof vx_q);
@@ -3173,7 +3173,7 @@ static int vx_grp_has(uint32_t g)                  /* the file holds something o
 }
 static void vx_draw_restore(void)
 {
-    static const char *const G[4] = {"SONGS", "SOUNDS", "SAMPLES", "SETTINGS"};
+    static const char *const G[4] = {VT("SONGS", "BANKS"), VT("SOUNDS", "PRESETS"), "SAMPLES", "SETTINGS"};
     char v[64], t[32];
     uint32_t g;
     vx_head("RESTORE", 0);
@@ -3207,9 +3207,9 @@ static void vx_draw_restore(void)
         if (!has)
             vm_scpy(v, "NOT IN THIS FILE", sizeof v);
         else if (g == 0u)
-            vm_scpy(v, "SONGS, SETLIST AND PATTERNS", sizeof v);
+            vm_scpy(v, VT("SONGS, SETLIST AND PATTERNS", "BANKS, BANK LIST AND PATTERNS"), sizeof v);
         else if (g == 1u)
-            vm_scpy(v, "USER SOUNDS, FM6 VOICES, KITS", sizeof v);
+            vm_scpy(v, VT("USER SOUNDS, FM6 VOICES, KITS", "USER PRESETS, FM6 VOICES, KITS"), sizeof v);
         else if (g == 3u)
             vm_scpy(v, "MIDI, PEDAL AND REMOTE MAPS OF THAT UNIT", sizeof v);
         else {
@@ -3248,7 +3248,7 @@ static uint32_t vx_grp_of(uint32_t id)             /* (FILES' order: SONGS SOUND
 }
 static void vx_draw_prog(void)
 {
-    static const char *const G[4] = {"SONGS", "SOUNDS", "SAMPLES", "SETTINGS"};
+    static const char *const G[4] = {VT("SONGS", "BANKS"), VT("SOUNDS", "PRESETS"), "SAMPLES", "SETTINGS"};
     char v[40], t[12];
     int y = 76;
     const char *big = vm_st.what[0] ? vm_st.what : "WORKING";
@@ -3682,7 +3682,7 @@ static void vx_job_done(void)
     if (e) {
         vx_scr = vx_after == VX_PROG ? VX_TASKS : vx_after;
         if (vm_st.job == VM_RESTORE && (e == VM_E_GONE || e == VM_E_CANCEL) && vm_i > 1u) {
-            static const char *const G[4] = {"SONGS", "SOUNDS", "SAMPLES", "SETTINGS"};
+            static const char *const G[4] = {VT("SONGS", "BANKS"), VT("SOUNDS", "PRESETS"), "SAMPLES", "SETTINGS"};
             vx_say(e == VM_E_GONE ? "DRIVE REMOVED AT " : "STOPPED AT ", G[vx_grp_of(vm_plan[vm_i - 1u])]);
             if (e == VM_E_GONE)                    /* (QA VBF-FILES-13: the way back, the backup made just before) */
                 vm_scat(vx_bar, ": AUTO BACKUP KEPT", sizeof vx_bar);

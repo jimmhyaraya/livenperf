@@ -187,7 +187,7 @@ static void vn_knobs(void)                         /* as lnp_cols_snd: SOUND n/1
     if (h < NTRK && un && *un && str_len(lv) + str_len(un) < sizeof lv)   /* (QA VB-19: dB, as STAGE says it) */
         str_cpy(lv + str_len(lv), un, sizeof lv - str_len(lv));
     vg_rect(0, 220, 480, 1, VS_SEP);
-    vn_knob4(VS_CX[0], lnp_snd_sel >= LNP_SND && !LNP_VIEW_SOUNDS ? "PRESET" : "SOUND", v, VS_TCOL[0], 1, 0);   /* (QA VBF-SCR-9) */
+    vn_knob4(VS_CX[0], lnp_snd_sel >= LNP_SND && !LNP_VIEW_SOUNDS ? "PRESET" : VT("SOUND", "PRESET"), v, VS_TCOL[0], 1, 0);   /* (QA VBF-SCR-9) */
     vg_rect(VS_CX[0] + 4, 266, 100, 3, VS_SEP);
     vg_rect(VS_CX[0] + 4, 266, (int)((lnp_snd_sel + 1u) * 100u / LNP_SNDS), 3, VS_TCOL[0]);
     vn_knob4(VS_CX[1], "ON", VN_ON, VS_TCOL[1], h < NTRK, 0);
@@ -257,7 +257,7 @@ static void vn_touch(int x, int y)                 /* a DOWN on SOUNDS */
 #define VO_GY 40
 #define VO_GH 55
 #define VO_GW 120
-static const vs_key VO_K[6] = {{0, 0, VA_NONE}, {0, 0, VA_NONE}, {"SONG...", "OTHER", VA_NONE},
+static const vs_key VO_K[6] = {{0, 0, VA_NONE}, {0, 0, VA_NONE}, {VT("SONG...", "BANK..."), "OTHER", VA_NONE},
                                {"USER...", "SEND TO", VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (Back: back; DATA: SAVE) */
 static int vo_same(uint32_t r)                     /* place r already holds this very sound */
 {
@@ -276,7 +276,7 @@ static void vo_draw(void)
     vg_rect(0, 37, 480, 1, VS_SEP);
     str_cpy(hd, "PUT ", sizeof hd);
     str_cpy(hd + 4, nm, 14);
-    str_cpy(hd + str_len(hd), " IN SONG", sizeof hd - str_len(hd));
+    str_cpy(hd + str_len(hd), VT(" IN SONG", " IN BANK"), sizeof hd - str_len(hd));
     vg_text(hd, 40, 10, VG_BOLD, VS_HI, VG_LEFT);
     fmt_int(b, (int32_t)bpm_div());
     {

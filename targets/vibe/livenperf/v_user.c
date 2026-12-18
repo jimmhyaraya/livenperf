@@ -94,7 +94,7 @@ static void vu_new_draw(void)
         vu_etop = (uint8_t)(row - VU_EROWS + 1u);
     vs_brw_head2(-1);
     up_slot_label(t, ui.uslot);
-    str_cpy(b, "NEW SOUND IN ", sizeof b);
+    str_cpy(b, VT("NEW SOUND IN ", "NEW PRESET IN "), sizeof b);
     str_cpy(b + str_len(b), t, 8);
     str_cpy(b + str_len(b), ": PICK AN ENGINE", sizeof b - str_len(b));
     vu_band(b);
@@ -227,7 +227,7 @@ static void vu_send_draw(void)
     vg_rect(0, 220, 480, 1, VS_SEP);
     lnp_ldst_txt(v);
     vn_knob4(VS_CX[0], "TO", v, VS_TCOL[0], 1, 0);
-    vn_knob4(VS_CX[1], "WHERE", cur >= (int32_t)LNP_LDST_USER ? "USER" : "SONGS", VS_TCOL[1], 1, 0);
+    vn_knob4(VS_CX[1], "WHERE", cur >= (int32_t)LNP_LDST_USER ? "USER" : VT("SONGS", "BANKS"), VS_TCOL[1], 1, 0);
     vn_knob4(VS_CX[2], "", "", VS_TCOL[2], 0, 0);
     vn_knob4(VS_CX[3], "SAVE", taken ? "REPLACE" : "SEND", VS_TCOL[3], 1, 1);
     vn_keys_draw(VU_K, (const char *const[6]){0, 0, 0, 0, 0, 0}, 0u);
@@ -252,7 +252,7 @@ static void vu_where(int d)                        /* WHERE: the songs (the firs
         if (g < (int32_t)LNP_SONGS)
             vu_send_to(g * (int32_t)LNP_SNDS);
         else
-            ui_message("NO SONGS");
+            ui_message(VT("NO SONGS", "NO BANKS"));
     }
 }
 static void vu_send_touch(int x, int y)            /* a place: picked; the one picked: SAVE */

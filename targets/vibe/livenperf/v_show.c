@@ -56,7 +56,7 @@ static void vw_pick_draw(void)
     const lnp_song_t *s = lnp_cur != LNP_NONE ? lnp_song(lnp_cur) : 0;
     uint32_t n, drum = is_drum(TSEL), mine = song.sel == TRK_DRUM ? lnp_drum_snd : lnp_tsnd[song.sel % NPART];
     vs_header();
-    vg_text("PICK A SOUND FOR", 12, 46, VG_BOLD, VS_HI, VG_LEFT);
+    vg_text(VT("PICK A SOUND FOR", "PICK A PRESET FOR"), 12, 46, VG_BOLD, VS_HI, VG_LEFT);
     vw_tag(448, 45, song.sel, 0);
     vg_rect(0, 68, 480, 1, VS_SEP);
     for (n = 0; n < LNP_SNDS && n < 16u; n++) {
@@ -95,7 +95,7 @@ static void vw_pick_touch(int x, int y)
 #endif
     ui.force = 1;
     if (!lnp_snd_pick((uint32_t)(r * 4 + c)))
-        ui_message("NO SUCH SOUND");
+        ui_message(VT("NO SUCH SOUND", "NO SUCH PRESET"));
 }
 
 /* ---- SETLIST (SHOW) ---- */
@@ -111,7 +111,7 @@ static void vw_list_draw(void)
     int32_t at = lnp_at(lnp_cur, lnp_spos), cq = lnp_cue != LNP_NONE ? lnp_at(lnp_cue, lnp_qpos) : -1, f, row;
     char b[24];
     vs_header();
-    vg_text("SETLIST", 12, 46, VG_BOLD, VS_HI, VG_LEFT);
+    vg_text(VT("SETLIST", "BANK LIST"), 12, 46, VG_BOLD, VS_HI, VG_LEFT);
     fmt_int(b, at >= 0 ? at + 1 : 0);
     str_cpy(b + str_len(b), " OF ", 5);
     fmt_int(b + str_len(b), (int32_t)lnp_set.n);
@@ -179,7 +179,7 @@ static void vw_ask_draw(void)
     if (lnp_cur != LNP_NONE)
         lnp_name(lnp_cur, nm);
     else
-        str_cpy(nm, "THE SONG", sizeof nm);
+        str_cpy(nm, VT("THE SONG", "THE BANK"), sizeof nm);
     str_cpy(b, nm, sizeof b);
     str_cpy(b + str_len(b), " HAS CHANGES", sizeof b - str_len(b));
     vg_text(b, 240, 140, VG_BOLD, VS_HI, VG_CENTER);
