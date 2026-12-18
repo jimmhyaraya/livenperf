@@ -549,6 +549,10 @@ static void jr_apply(uint32_t idx)
     apply_preset_to(t, pi);                             /* the factory sound, then its user's version over it (all of */
     if (yei_store_edited((uint16_t)idx))                /* its parameters, yei_store_apply) */
         (void)yei_store_apply((uint16_t)idx);
+#ifdef ENGI_LADDER
+    if (G->engi == ENGI_LADDER && t->p[P_VOICE] == V_POLY)   /* (QA YEI-P-16) J-MONO is mono: a version saved in POLY */
+        t->p[P_VOICE] = V_LEGATO;                       /* before 49752e4 opens LEGATO */
+#endif
 }
 
 /* load patch idx: a factory one, or a U slot that holds a Yei synth's sound (an empty one says so) */
@@ -639,8 +643,26 @@ static void jr_group_next(void)
 }
 
 /* WRITE: the sound as it is now into U slot k, named as the patch it came from */
+/* (QA YEI-A-11) a save, BACK TO FACTORY or RESTORE ALL while the transport runs (started by the editor, a DAW's MIDI
+ * Start or its clock): there is no sequencer to stop on this keyboard, so it is stopped here first, as the editor's
+ * own confirmed save does (the flash erase would silence the audio) */
+static void jr_stop_first(void)
+{
+    uint32_t t0 = fm1_ms;
+    if (!transport_busy())
+        return;
+    transport_req = 2;
+#ifndef JR_HOST
+    while ((song.playing || chain_busy()) && fm1_ms - t0 < 100u)
+        fm1_wdt_feed();
+#else
+    (void)t0;
+#endif
+}
+
 static void jr_store(uint32_t k, const char *done)
 {
+    jr_stop_first();                                    /* (QA YEI-A-11) */
     track_t *t = TSEL;
     char n[17], l[4];
     int rc;
@@ -670,6 +692,7 @@ static void jr_store(uint32_t k, const char *done)
 /* BT tapped: SAVE in place, the user's version of the preset the track plays (a U preset: its slot again) */
 static void jr_save_here(void)
 {
+    jr_stop_first();                                    /* (QA YEI-A-11) */
     track_t *t = TSEL;
     uint32_t cur = jr_cur(t);
     if (cur == YEI_NONE) {
@@ -714,6 +737,7 @@ static void jr_write_toggle(void)
 /* SEQ REC held 2 s: the preset back to factory (its user's version deleted) and loaded again as it came */
 static void jr_factory(void)
 {
+    jr_stop_first();                                    /* (QA YEI-A-11) */
     uint32_t cur = jr_cur(TSEL);
     if (cur == YEI_NONE || cur / YEI_GSIZE == YEI_GU) {
         ui_message(cur == YEI_NONE ? "NO PRESET" : "U: NO FACTORY SOUND");
@@ -722,7 +746,7 @@ static void jr_factory(void)
     {
         int rc = yei_store_reset((uint16_t)cur);       /* 0 ok (or nothing to delete), < 0 YEI_E*: kept as it was */
         if (rc != YEI_OK) {
-            ui_message(rc == YEI_EBUSY ? "STOP FIRST: NOT RESET" : "FACTORY FAILED");
+            ui_message(rc == YEI_EBUSY ? "RESET: STOP FIRST" : "FACTORY FAILED");
             ui.force = 1;
             return;
         }
@@ -734,11 +758,12 @@ static void jr_factory(void)
 /* MENU > RESTORE ALL, after its dialog: every preset back to factory, the one playing loaded again as it came */
 static void jr_restore_all(void)
 {
+    jr_stop_first();                                    /* (QA YEI-A-11) */
     uint32_t cur = jr_cur(TSEL);
     int rc;
     jr_seq_cancel_all();
     if ((rc = yei_store_reset_all()) != YEI_OK) {
-        ui_message(rc == YEI_EBUSY ? "STOP FIRST: NOT RESTORED" : "RESTORE FAILED");
+        ui_message(rc == YEI_EBUSY ? "RESTORE: STOP FIRST" : "RESTORE FAILED");
         return;
     }
     if (cur != YEI_NONE && cur / YEI_GSIZE != YEI_GU)
