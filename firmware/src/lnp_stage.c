@@ -863,6 +863,9 @@ UI_SMALL static int lnp_home_poll(void)
 }
 UI_SMALL static void lnp_home_mode(void)                 /* HOME held 3 s: the other mode */
 {
+    if (!lnp_show && !lnp_stage && !ui.home && !ui.menu && cur_page()->graph == GR_BROWSE)
+        lnp_bun_back();                                  /* (2.1, QA N21-06: PRESETS left, the preset tried given back
+                                                         * first, as HOME tapped: not asked for as unsaved) */
     if (lnp_show)
         lnp_show_exit();
     else if (!lnp_ask && lnp_unsaved()) {

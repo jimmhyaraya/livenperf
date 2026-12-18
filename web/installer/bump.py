@@ -12,7 +12,8 @@ tag = f"_567{x}{y}{z}"
 here = os.path.dirname(os.path.abspath(__file__))
 path = os.path.join(here, "packages.json")
 m = json.load(open(path))
-CI = {"fm1": f"felucca-{ver}.fwsc", "pro": f"livenperf-smk37-{ver}.fwsc", "elite": f"livenperf-smk37-elite-{ver}.fwsc"}
+CI = {"fm1": f"livenperf-fm1-{ver}.fwsc" if os.path.exists(os.path.join(src, f"livenperf-fm1-{ver}.fwsc")) else f"felucca-{ver}.fwsc",   # (2.1: the hub's name)
+      "pro": f"livenperf-smk37-{ver}.fwsc", "elite": f"livenperf-smk37-elite-{ver}.fwsc"}
 OUT = {"fm1": f"livenperf-fm1-{ver}.fwsc", "pro": f"livenperf-smk37-pro-{ver}.fwsc", "elite": f"livenperf-smk37-elite-{ver}.fwsc"}
 for key, p in m["models"].items():
     raw = open(os.path.join(src, CI[key]), "rb").read()

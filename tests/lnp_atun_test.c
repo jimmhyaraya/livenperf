@@ -272,7 +272,7 @@ int main(void)
         encs[panel.enc[EN_K3]] += NENGINES + 1 - 10;
         frames(3);
         CHECK(lnp_lib_eng == 0u, "KNOB 3 past the last engine: ALL (%u)", lnp_lib_eng);
-        encs[panel.enc[EN_K2]] += 3;                     /* ALL FAV USER BASS */
+        encs[panel.enc[EN_K2]] += 2;                     /* ALL USER BASS (2.1: FAV last) */
         frames(3);
         CHECK(lnp_btype == 3u, "KNOB 2: BASS (%u)", lnp_btype);
         for (i2 = 0, ok = 1; i2 < 30u; i2++) {
@@ -308,7 +308,7 @@ int main(void)
             memcpy(fv, fav, sizeof fv);
             for (x = 0; x < FAV_N; x++)
                 fav[x] = FAV_NONE;
-            encs[panel.enc[EN_K2]] -= 2;                 /* BASS USER FAV */
+            encs[panel.enc[EN_K2]] -= 3;                 /* BASS USER ALL FAV (2.1: FAV last) */
             frames(3);
             CHECK(lnp_btype == 1u && (lnp_bsel >= LNP_BN || !lnp_bok(lnp_bsel)) && !lnp_acts(),
                   "TYPE FAV, none: no row, no action (%u)", lnp_bsel);
@@ -317,7 +317,7 @@ int main(void)
             CHECK(cur_page()->graph == GR_BROWSE && !lnp_usub_on() && lnp_btsid() == s1 && !ui.arm && !lnp_lconf,
                   "TYPE FAV, none: SAVE does nothing");
             memcpy(fav, fv, sizeof fv);
-            encs[panel.enc[EN_K2]] += 2;                 /* back to BASS */
+            encs[panel.enc[EN_K2]] += 3;                 /* back to BASS (FAV ALL USER BASS) */
             frames(3);
         }
         s0 = lnp_btsid(), b0 = lnp_bsel;
@@ -346,7 +346,7 @@ int main(void)
         memcpy(r.name, "FX TWO", 6);
         CHECK(!up_putc(b, &r), "U%u stored", (unsigned)b + 1u);
         hold_edit(1100);
-        encs[panel.enc[EN_K2]] += 10;                    /* ALL FAV USER BASS .. FX */
+        encs[panel.enc[EN_K2]] += 9;                     /* ALL USER BASS .. FX (2.1: FAV last) */
         frames(3);
         for (i = 0; i < NENGINES + 1u && lnp_lib_eng != e + 1u; i++) {
             encs[panel.enc[EN_K3]] += 1;
@@ -457,7 +457,7 @@ int main(void)
         CHECK(!up_used(b) && up_used(a) && lnp_bsel != LNP_BO + b && (lnp_bsel == LNP_BN || lnp_bok(lnp_bsel)), "SAVE again: U%u erased (%s), U%u kept",
               (unsigned)b + 1u, ui.msg, (unsigned)a + 1u);
         /* TYPE FAV: U(a) there */
-        encs[panel.enc[EN_K2]] -= 9;                     /* FX .. BASS USER FAV */
+        encs[panel.enc[EN_K2]] += 2;                     /* FX ---- FAV (2.1: FAV last) */
         frames(3);
         CHECK(lnp_btype == 1u, "KNOB 2: FAV (%u)", lnp_btype);
         encs[panel.enc[EN_K3]] -= (int32_t)NENGINES + 1;
@@ -477,7 +477,7 @@ int main(void)
     {
         uint32_t e = 3u, ff = first_free(), ff2, e0, e1, i;
         hold_edit(1100);
-        encs[panel.enc[EN_K2]] += 2;
+        encs[panel.enc[EN_K2]] += 1;                     /* ALL USER (2.1: FAV last) */
         frames(3);
         for (i = 0; i < NENGINES + 1u && lnp_lib_eng != e + 1u; i++) {
             encs[panel.enc[EN_K3]] += 1;
@@ -534,7 +534,7 @@ int main(void)
         while (a < UP_SLOTS && !up_used(a))
             a++;
         hold_edit(1100);
-        encs[panel.enc[EN_K2]] += 2;                     /* USER */
+        encs[panel.enc[EN_K2]] += 1;                     /* USER (2.1: FAV last, ALL USER) */
         frames(3);
         row_to(LNP_BO + a);
         act_to(0);

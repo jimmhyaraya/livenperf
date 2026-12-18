@@ -372,7 +372,8 @@ def main():
         raise SystemExit(f"MODEL={model}: pro, elite or mke, with BOARD=smk37")
     fm1pkg_make.set_board(BOARD)
     APP_SLOT = fm1pkg_make.APP_SLOT
-    stem = "felucca" if BOARD == "fm1" else "livenperf-" + BOARD   # (LIVEnPERF: the FM-1's keeps SLOOP's name)
+    stem = "felucca" if BOARD == "fm1" else "livenperf-" + BOARD   # (LIVEnPERF: the FM-1's keeps SLOOP's name; a 2.1+
+                                                                    # release's is livenperf-fm1-X.Y.fwsc, below)
     PRODUCT = fm1pkg_make.BOARDS[BOARD][2]
     if model != "pro":              # another model name: identity, loader and update record (fm1_cc.h SMK_MODEL)
         BOARD_DEFS[BOARD] = [*BOARD_DEFS[BOARD], f'-DSMK_MODEL="{MODELS[model]}"']
@@ -391,6 +392,8 @@ def main():
                                       # so, X.Y-beta; up to 1.0.1 every release had it)
         LNP_VER = a.release.upper()
         name = f"{stem}-{a.release}.fwsc"
+        if BOARD == "fm1" and (int(m[1]), int(m[2])) >= (2, 1):   # (2.1, The Firmware Hub: livenperf-fm1-X.Y.fwsc;
+            name = f"livenperf-fm1-{a.release}.fwsc"              # build/felucca.fwsc stays the development build's)
     if os.environ.get("LNP_TEST") == "1":   # LIVEnPERF: the hardware tests' build (cmd 98 TEST): its own name, never a
         name = name[:-5] + "-test.fwsc"     # release's (TEST-PROTOCOL.txt); INFO's version ends "-TEST"
         VERSION = (VERSION or "DEV") + "-TEST"

@@ -2279,8 +2279,14 @@ UI_SMALL static void lnp_brw_knob(uint32_t k, int32_t s)  /* (lnp_ui.c lnp_on_kn
         }
         if (v != lnp_bsel)
             lnp_bgo(v, 1);
-    } else if (k == 1u && s) {                           /* TYPE: ALL FAV USER BASS .. FX ---- */
-        lnp_btype = (uint8_t)(((int32_t)lnp_btype + s % 12 + 12) % 12);
+    } else if (k == 1u && s) {                           /* TYPE: ALL USER BASS .. FX ---- FAV (2.1, UX, the coordinator:
+                                                          * FAV last, not the first turn's dead end with none yet; the
+                                                          * values stay: 0 ALL, 1 FAV, 2 USER, 3 + BK_*, 11 ----) */
+        static const uint8_t ORD[12] = {0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1};
+        uint32_t i = 0;
+        while (i < 11u && ORD[i] != lnp_btype)
+            i++;
+        lnp_btype = ORD[((int32_t)i + s % 12 + 12) % 12];
         lnp_bfix(1);
     } else if (k == 2u && s) {                           /* the engine: ALL, ANALOG .. (not a retired one, 1.1) */
         for (; s; s -= d)
@@ -3238,9 +3244,32 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
     } else if (slot == 5u && drum) {
         ui_message("THE DRUMS: KIT PAGE");              /* (2.0: the drums are no place) */
     } else if (slot == 5u && lnp_armed(0xD6u, "STORE")) {   /* STORE: the selected track's sound into sound n */
+        char nm[16], b[24];
+        uint32_t k = UP_SLOTS;
+        lnp_pv_end(1);                               /* (the track's own sound, not one heard) */
+        if (lnp_snd_edited(t)) {                     /* (2.1, the coordinator: a place is a preset or USER sound by
+                                                      * reference, an edit is kept in a USER sound: its own, or a new
+                                                      * one for a factory preset, which the place then plays; as the
+                                                      * VIBE's STORE, VB-01) */
+            k = user_of(TSEL) < UP_SLOTS ? user_of(TSEL) : lnp_ufree();
+            if (k >= UP_SLOTS) {
+                ui_message("USER FULL");
+                lnp_gen++;
+                return;
+            }
+            if (up_store(k, lnp_up_name(nm)) != 0 || !up_used(k)) {
+                ui_message("STORE FAILED");
+                lnp_gen++;
+                return;
+            }
+            TSEL->user = (uint16_t)(k + 1u);         /* (its values as stored: not edited, no NOT SAVED) */
+        }
         if (lnp_put_snd(n, t) == 0) {
             lnp_snd_stored(n, t);
-            ui_message("PRESET STORED");
+            str_cpy(b, "PRESET STORED", sizeof b);
+            if (k < UP_SLOTS)
+                str_cpy(b + 13, " IN ", sizeof b - 13), up_slot_label(b + 17, k);
+            ui_message(b);
         } else {
             ui_message("STORE FAILED");
         }

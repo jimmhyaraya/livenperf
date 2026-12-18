@@ -59,6 +59,15 @@ int main(void)
          CHECK(!lnp_nsv_hold() && !strstr(ui.msg_t ? ui.msg : "", "NOT SAVED"), "the next song: no NOT SAVED");
          lnp_home_mode();
          CHECK(!lnp_ask && lnp_show, "HOME 3 s: Show, nothing asked"));
+    /* 1b. (2.1, the coordinator: E28 kept) ALGORITHM's tempo, then another bank loaded and this one again: nothing
+     *     written, the bank comes back with its own saved tempo */
+    FORK(uint32_t k0 = lnp_cur, k1 = k0 ? 0u : 1u; uint16_t f0 = lnp_song(k0)->bpm; knob(EN_ALGO, 3);
+         CHECK(song.g[G_BPM] != b0 && lnp_used(k1), "ALGORITHM on STAGE: the tempo (%d)", song.g[G_BPM]);
+         lnp_load_now(k1); frames(4);
+         CHECK(lnp_cur == k1 && lnp_song(k0)->bpm == f0, "the bank left: its tempo not written (%u, was %u)",
+               lnp_song(k0)->bpm, f0);
+         lnp_load_now(k0); frames(4);
+         CHECK(lnp_cur == k0 && song.g[G_BPM] == b0, "loaded again: the bank's saved tempo (%d, was %d)", song.g[G_BPM], b0));
     /* 2. a tempo tapped: the same */
     FORK(lnp_tap(fm1_ms); fm1_ms += 400; lnp_tap(fm1_ms); fm1_ms += 400; lnp_tap(fm1_ms); fm1_ms += 400; lnp_tap(fm1_ms);
          frames(2);
