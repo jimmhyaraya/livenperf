@@ -67,7 +67,6 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 
 <h2 id="what">1. Qué es</h2>
 <p>LIVEnPERF Yei Edition reúne cinco sintetizadores en un solo firmware para el SMK-37 Pro y Elite: <b>J-106</b>, <b>J-MONO</b>, <b>J-FIVE</b>, <b>J-80</b> y <b>J-COMBO</b>. Los cinco se tocan igual que Jr-106: las 8 perillas funcionan en 3 páginas, los 16 pads son los interruptores del sinte, los 4 faders son la envolvente ADSR y <kbd>PATCH</kbd> te deja elegir banco y número. La pantalla siempre muestra las ocho barras de las perillas (no hay osciloscopio). No hay secuenciador.</p>
-<!-- CHECK: la versión para Elite existe en el código (MODEL=elite), pero ningún paquete Elite se ha probado. -->
 
 <h2 id="choose">2. Elegir un sintetizador y un preset</h2>
 <p>Cada sinte tiene su propio grupo de presets. Si cargas un preset de otro grupo, cambias de sinte: la pantalla, los colores, las perillas y los pads cambian con él.</p>
@@ -96,16 +95,15 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h2 id="save">3. Editar y guardar</h2>
 <p>Gira una perilla, toca un pad o mueve un fader y oyes el cambio al instante. Aparece un <b>asterisco</b> después del nombre (<i>Combo Organ*</i>): el sonido ya no es el guardado. Al cargar un preset, el asterisco se va. Los cambios que no guardes se pierden al cargar otro preset o al apagar.</p>
 <p>Todo lo del panel es parte del preset, también RANGE y LEVEL. <b>ARP y HOLD no</b>: mira el <a href="#arp">arpegiador</a>.</p>
-<!-- CHECK: en el código VOLUME, TUNE, REV TYPE, DLY TYPE y DLY TIME son ajustes globales (no parámetros de pista). Confirmar si se guardan con el preset. -->
+<p>Algunos ajustes son del teclado, no del preset: <b>VOLUME</b>, <b>TUNE</b>, <b>REV TYPE</b>, <b>DLY TYPE</b> y <b>DLY TIME</b>. Se quedan como los dejaste al cambiar de preset. REV LEVEL, DLY LEVEL, DRIVE e INSERT van con el preset.</p>
 <div class="wrap"><table>
 <tr><th>Quieres…</th><th>Haz esto</th><th>Qué pasa</th></tr>
 <tr><td>Guardar sobre este preset</td><td>Toca <kbd>BT</kbd></td><td>La pantalla dice SAVED. El asterisco se va y aparece la marca blanca <b>EDITED</b>. La próxima vez que abras este preset tendrás tu versión. Los presets de fábrica también se pueden guardar así.</td></tr>
 <tr><td>Guardar como sonido nuevo</td><td>Mantén <kbd>BT</kbd> 2 s</td><td>WRITE: elige un banco U en la fila de arriba (pads 1–4) y luego un número en la fila de abajo. El sonido se guarda ahí con el nombre del preset de origen (por ejemplo WRITTEN U23). Si el lugar está ocupado, la pantalla dice <b>USED: TAP AGAIN</b>: toca el mismo pad otra vez para reemplazarlo. Toca <kbd>BT</kbd> o <kbd>PATCH</kbd> para cancelar.</td></tr>
 <tr><td>Volver a fábrica (un preset)</td><td>Mantén <kbd>SEQ REC</kbd> 2 s</td><td>BACK TO FACTORY: se borra tu versión de este preset y se vuelve a cargar el sonido de fábrica. Los lugares U no tienen sonido de fábrica.</td></tr>
-<tr><td>Volver a fábrica (todos)</td><td>Mantén <kbd>PATCH</kbd> (menú) → SYSTEM → <b>RESTORE ALL</b></td><td>La pantalla pregunta <b>RESTORE ALL PRESETS?</b> <kbd>OCT+</kbd> = YES, <kbd>OCT−</kbd> = NO. Todos los presets editados vuelven a fábrica. Tus sonidos U y tu orden de presets se quedan.</td></tr>
+<tr><td>Volver a fábrica (todos)</td><td>Mantén <kbd>PATCH</kbd> (menú) → SYSTEM → <b>RESTORE ALL</b></td><td>La pantalla pregunta <b>RESTORE ALL PRESETS?</b> <kbd>OCT+</kbd> = YES, <kbd>OCT−</kbd> = NO. Todos los presets editados vuelven a fábrica. Tus sonidos U y el orden que fijaste en el editor se quedan.</td></tr>
 </table></div>
-<!-- CHECK: las ayudas del menú en pantalla (ALGO TAB, PRESETS ROW, OCT+ OPEN) son de Felucca; confirmar qué botones del SMK-37 mueven entre pestañas y filas del menú. -->
-<!-- CHECK: RESTORE ALL borra las versiones editadas (yei_store_reset_all); según YEI-STORAGE.txt "the order stays". El código no toca los lugares U ahí. -->
+<p class="note"><b>En el menú</b> (mantén <kbd>PATCH</kbd> o pulsa <kbd>KNOB BANK</kbd>): K3 cambia de pestaña, K4 o <kbd>&lt;</kbd> <kbd>&gt;</kbd> recorren las filas, <kbd>OCT+</kbd> cambia un valor o entra, <kbd>OCT−</kbd> vuelve, y K5–K8 cambian los valores.</p>
 <p class="note">Hasta 128 presets pueden tener una versión editada al mismo tiempo. Si la pantalla dice <b>STOP FIRST</b>, detén lo que está sonando y guarda otra vez.</p>
 <div class="figs">
 <figure><img src="../../img/j106_changed.png" alt="Nombre del preset con asterisco" width="480" height="480" loading="lazy"><figcaption>Cambiado, sin guardar: el asterisco después del nombre.</figcaption></figure>
@@ -261,8 +259,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>15</td><td>HOLD</td><td>retención del arpegiador</td></tr>
 <tr><td>16</td><td>ARP</td><td>arpegiador sí / no</td></tr>
 </table></div>
-<p>Los registros MELLOW y SOLO están en la perilla K1 (REG), con los demás. J-COMBO no tiene pads LFO TRIG ni MANUAL. <kbd>SEQ</kbd> (mantenido): ROTARY FAST mientras lo mantienes. <kbd>SEQ PLAY</kbd>: ROTARY SLOW ↔ FAST.</p>
-<!-- CHECK: en pantalla K1 muestra los nombres cortos de los registros (p. ej. C-STR para SKA); MELLOW = C-SFT y SOLO = C-FLT según los comentarios del código. -->
+<p>Los registros MELLOW y SOLO están en la perilla K1 (REG), con los demás. K1 los muestra con nombre corto (C-STR es SKA, C-SFT es MELLOW, C-FLT es SOLO). J-COMBO no tiene pads LFO TRIG ni MANUAL. <kbd>SEQ</kbd> (mantenido): ROTARY FAST mientras lo mantienes. <kbd>SEQ PLAY</kbd>: ROTARY SLOW ↔ FAST.</p>
 <figure><img src="../../img/jcombo.png" alt="Página VOICES de J-COMBO" width="480" height="480" loading="lazy"><figcaption>J-COMBO, página VOICES: SKA ORGAN, registro C-STR, grupo O.</figcaption></figure>
 
 <h2 id="perf">5. Faders, FX y arpegiador</h2>
@@ -302,7 +299,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li>El primer arranque borra los ajustes del firmware original.</li>
 </ul>
 <p><b>Para volver atrás:</b> abre M-UPGRADE, elige el paquete V016 e inicia la actualización.</p>
-<!-- CHECK: V016 / "SMK-37 Pro_016.fwsc" es el paquete original del Pro según el README de Jr-106. Confirmar la versión y el nombre del paquete original del Elite. -->
+<p>El Elite tiene su propio paquete original V016: usa el del Elite, no el del Pro. Volver a fábrica funciona igual que con LIVEnPERF; todavía no se ha probado con la Yei Edition.</p>
 
 <h2 id="credits">7. Créditos y licencia</h2>
 <p>LIVEnPERF Yei Edition está hecho sobre:</p>

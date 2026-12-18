@@ -67,7 +67,6 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 
 <h2 id="what">1. What it is</h2>
 <p>LIVEnPERF Yei Edition puts five synths in one firmware for the SMK-37 Pro and Elite: <b>J-106</b>, <b>J-MONO</b>, <b>J-FIVE</b>, <b>J-80</b> and <b>J-COMBO</b>. You play all five the same way, as on Jr-106: the 8 knobs work in 3 pages, the 16 pads are the synth's switches, the 4 faders are the ADSR envelope, and <kbd>PATCH</kbd> lets you pick a bank and a number. The screen always shows the eight knob bars (there is no oscilloscope). There is no sequencer.</p>
-<!-- CHECK: the Elite build exists in the sources (MODEL=elite), but no Elite package has been tested. -->
 
 <h2 id="choose">2. Choosing a synth and a preset</h2>
 <p>Each synth has its own group of presets. When you load a preset from another group, you change synth: the screen, colours, knobs and pads change with it.</p>
@@ -96,16 +95,15 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h2 id="save">3. Editing and saving</h2>
 <p>Turn a knob, press a pad or move a fader and you hear the change at once. An <b>asterisk</b> appears after the name (<i>Combo Organ*</i>): the sound is not the stored one any more. Loading a preset clears it. Changes you do not save are lost when you load another preset or switch off.</p>
 <p>Everything on the panel is part of the preset, RANGE and LEVEL too. <b>ARP and HOLD are not</b>: see <a href="#arp">arpeggiator</a>.</p>
-<!-- CHECK: VOLUME, TUNE, REV TYPE, DLY TYPE and DLY TIME are global settings in the code (not track parameters). Confirm whether they are stored with a preset. -->
+<p>A few settings belong to the keyboard, not to the preset: <b>VOLUME</b>, <b>TUNE</b>, <b>REV TYPE</b>, <b>DLY TYPE</b> and <b>DLY TIME</b>. They stay as you set them when you change preset. REV LEVEL, DLY LEVEL, DRIVE and INSERT go with the preset.</p>
 <div class="wrap"><table>
 <tr><th>You want to…</th><th>Do this</th><th>What happens</th></tr>
 <tr><td>Save over this preset</td><td>Tap <kbd>BT</kbd></td><td>The screen says SAVED. The asterisk goes and a white <b>EDITED</b> tag appears. Next time you open this preset you get your version. Factory presets can be saved this way too.</td></tr>
 <tr><td>Save as a new sound</td><td>Hold <kbd>BT</kbd> 2 s</td><td>WRITE: pick a U bank on the top row (pads 1–4), then a number on the bottom row. The sound is saved there with the name of the preset it came from (WRITTEN U23, for example). If the slot is used, the screen says <b>USED: TAP AGAIN</b>: tap the same pad again to replace it. Tap <kbd>BT</kbd> or <kbd>PATCH</kbd> to cancel.</td></tr>
 <tr><td>Back to factory (one preset)</td><td>Hold <kbd>SEQ REC</kbd> 2 s</td><td>BACK TO FACTORY: your version of this preset is deleted and the factory sound loads again. U slots have no factory sound.</td></tr>
-<tr><td>Back to factory (all)</td><td>Hold <kbd>PATCH</kbd> (menu) → SYSTEM → <b>RESTORE ALL</b></td><td>The screen asks <b>RESTORE ALL PRESETS?</b> <kbd>OCT+</kbd> = YES, <kbd>OCT−</kbd> = NO. Every edited preset goes back to factory. Your U sounds and your preset order stay.</td></tr>
+<tr><td>Back to factory (all)</td><td>Hold <kbd>PATCH</kbd> (menu) → SYSTEM → <b>RESTORE ALL</b></td><td>The screen asks <b>RESTORE ALL PRESETS?</b> <kbd>OCT+</kbd> = YES, <kbd>OCT−</kbd> = NO. Every edited preset goes back to factory. Your U sounds and the order set in the editor stay.</td></tr>
 </table></div>
-<!-- CHECK: the menu's own on-screen hints (ALGO TAB, PRESETS ROW, OCT+ OPEN) are Felucca's; confirm which SMK-37 buttons move between tabs and rows in the menu. -->
-<!-- CHECK: RESTORE ALL resets the edited versions (yei_store_reset_all); per YEI-STORAGE.txt "the order stays". The code does not touch U slots there. -->
+<p class="note"><b>In the menu</b> (hold <kbd>PATCH</kbd>, or press <kbd>KNOB BANK</kbd>): K3 changes tab, K4 or <kbd>&lt;</kbd> <kbd>&gt;</kbd> move between rows, <kbd>OCT+</kbd> changes a value or opens it, <kbd>OCT−</kbd> goes back, and K5–K8 change values.</p>
 <p class="note">Up to 128 presets can hold an edited version at the same time. If the screen says <b>STOP FIRST</b>, stop what is playing and save again.</p>
 <div class="figs">
 <figure><img src="../img/j106_changed.png" alt="Preset name with an asterisk" width="480" height="480" loading="lazy"><figcaption>Changed, not saved: the asterisk after the name.</figcaption></figure>
@@ -261,8 +259,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>15</td><td>HOLD</td><td>arpeggiator hold</td></tr>
 <tr><td>16</td><td>ARP</td><td>arpeggiator on / off</td></tr>
 </table></div>
-<p>The registrations MELLOW and SOLO are on knob K1 (REG), with the others. J-COMBO has no LFO TRIG and no MANUAL pad. <kbd>SEQ</kbd> (hold): ROTARY FAST while held. <kbd>SEQ PLAY</kbd>: ROTARY SLOW ↔ FAST.</p>
-<!-- CHECK: on screen K1 shows the registrations' short names (e.g. C-STR for SKA); MELLOW = C-SFT and SOLO = C-FLT per the code comments. -->
+<p>The registrations MELLOW and SOLO are on knob K1 (REG), with the others. K1 shows them by their short names (C-STR is SKA, C-SFT is MELLOW, C-FLT is SOLO). J-COMBO has no LFO TRIG and no MANUAL pad. <kbd>SEQ</kbd> (hold): ROTARY FAST while held. <kbd>SEQ PLAY</kbd>: ROTARY SLOW ↔ FAST.</p>
 <figure><img src="../img/jcombo.png" alt="J-COMBO VOICES page" width="480" height="480" loading="lazy"><figcaption>J-COMBO, VOICES page: SKA ORGAN, registration C-STR, group O.</figcaption></figure>
 
 <h2 id="perf">5. Faders, FX and arpeggiator</h2>
@@ -302,7 +299,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li>The first start clears the stock firmware's settings.</li>
 </ul>
 <p><b>Going back:</b> open M-UPGRADE, choose the V016 package and start the upgrade.</p>
-<!-- CHECK: V016 / "SMK-37 Pro_016.fwsc" is the Pro's stock package per the Jr-106 README. Confirm the Elite's stock version and package name. -->
+<p>The Elite has its own stock V016 package: use the Elite one, not the Pro's. Going back to factory works as with LIVEnPERF; it has not been tried yet with the Yei Edition.</p>
 
 <h2 id="credits">7. Credits and licence</h2>
 <p>LIVEnPERF Yei Edition is built on:</p>

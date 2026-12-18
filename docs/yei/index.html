@@ -39,6 +39,8 @@ header.top a.home{font-family:"Big Shoulders Display",sans-serif;font-weight:900
 .screens{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .screens img{border-radius:8px;border:1px solid #33261a;width:100%;height:auto}
 .screens img:first-child{grid-column:span 2;grid-row:span 2}
+.splash{float:right;width:200px;height:auto;margin:0 0 12px 18px;border-radius:8px;border:1px solid #33261a}
+@media (max-width:600px){.splash{float:none;display:block;margin:0 auto 14px}}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
 .cta a{text-decoration:none;font-weight:600;padding:12px 18px;border-radius:8px;border:1px solid var(--amb);color:var(--amb)}
 .cta a.main{background:var(--amb);color:var(--bg)}
@@ -145,6 +147,7 @@ footer p{max-width:none}
 <section class="band warm">
   <div class="wrap">
     <h2><span lang="en">Try it, then install it</span><span lang="es">Pruébalo y luego instálalo</span></h2>
+<!-- SPLASH: add img/splash.png here once the capture shows the LIVEnPERF splash (the 18-dec capture still shows Jr-106 v0.7). -->
     <ol class="steps">
       <li><span lang="en"><b>Play it in your browser.</b> The <a href="emu/">emulator</a> runs the same firmware, with nothing to install.</span><span lang="es"><b>Tócalo en el navegador.</b> El <a href="emu/">emulador</a> corre el mismo firmware, sin instalar nada.</span></li>
       <li><span lang="en"><b>Back up your keyboard</b> and keep M-VAVE's stock package (V016) at hand: it is your way back.</span><span lang="es"><b>Respalda tu teclado</b> y ten a mano el paquete oficial de M-VAVE (V016): es tu camino de vuelta.</span></li>
