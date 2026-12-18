@@ -310,9 +310,10 @@ UI_SMALL static void lnp_scn_default(lnp_scn_t *sc)     /* scene 1: sounds 1, 2,
 }
 UI_SMALL static void lnp_scn_read(uint32_t k, lnp_scn_t *sc)    /* song k's scenes (none stored: the default) */
 {
+    const lnp_scn_t *o = lnp_scn_of(k);                  /* (2.2, M1: a bank left while playing: its scenes waiting) */
     uint32_t i, t;
-    if (lnp_setobj_xip && k < LNP_SONGS && lnp_setobj_xip->scn[k][0].used == LNP_SCN_USED)
-        memcpy(sc, lnp_setobj_xip->scn[k], sizeof(lnp_scn_t) * LNP_SCN);
+    if (o)
+        memcpy(sc, o, sizeof(lnp_scn_t) * LNP_SCN);
     else
         lnp_scn_default(sc);
     for (i = 0; i < LNP_SCN; i++) {                      /* (damaged values: silent) */
@@ -1081,6 +1082,25 @@ UI_SMALL static int32_t lnp_at(uint32_t k, uint32_t at)
             return (int32_t)i;
     return -1;
 }
+/* (2.2, Auditor M1 of 2.1) a bank left while playing, the set not saved: the scenes it leaves wait in RAM (lnp_scn_pd)
+ * for the set's save once stopped (lnp_midi.c: stopped, 1.5 s, quiet), read meanwhile as stored (lnp_scn_of). The same as
+ * kept: nothing to hold. A second bank's own edits while another's wait (one take, two banks' scenes changed): the set
+ * written now, as 2.1 did (nothing lost; one bank's waiting only) */
+UI_SMALL static void lnp_scn_keep(void)
+{
+    lnp_scn_t sc[LNP_SCN];
+    if (lnp_cur >= LNP_SONGS)
+        return;
+    lnp_scn_read(lnp_cur, sc);
+    if (!memcmp(sc, lnp_scn, sizeof sc))
+        return;
+    if (lnp_scn_pk != LNP_NONE && lnp_scn_pk != lnp_cur) {
+        lnp_set_save();
+        return;
+    }
+    memcpy(lnp_scn_pd, lnp_scn, sizeof lnp_scn_pd);
+    lnp_scn_pk = lnp_cur;
+}
 UI_SMALL static void lnp_load_now(uint32_t k)
 {
     const lnp_song_t *s = lnp_song(k);
@@ -1099,8 +1119,12 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     lnp_lay_k = 0, lnp_lay_cp = LNP_NONE;               /* (2.0, E7: a LAYER not saved: gone, as the levels) */
     lnp_mix_k = 0;                                       /* (2.0, E30: the levels kept, gone with the song) */
     lnp_ccm_off(0), lnp_ccm_off(1), lnp_ccm_off(2), lnp_ccm_off(TRK_DRUM);   /* (2.0, QA Web M2: MIDI's, with it) */
-    if (lnp_set_dirty && !lnp_show)
-        lnp_set_save();                                  /* (the scenes edited of the song before: kept) */
+    if (lnp_set_dirty && !lnp_show) {                    /* (the scenes edited of the song before: kept) */
+        if (!song.playing)
+            lnp_set_save();
+        else
+            lnp_scn_keep();                              /* (2.2, Auditor M1 of 2.1: no flash write at the bar) */
+    }
     song.g[G_BPM] = (int16_t)clamp(s->bpm, GP[G_BPM].min, GP[G_BPM].max);
     lnp_bpm_mom = -1;                                    /* (E28: the song's own tempo) */
     song.g[G_SWING] = (int16_t)clamp(s->swing, GP[G_SWING].min, GP[G_SWING].max);
@@ -1324,10 +1348,11 @@ UI_SMALL static uint32_t lnp_scn_col(uint32_t n)           /* scene n's colour, 
 /* (1.1) song k's colour (its PART 1's, as kept with the set), 0..7, without loading it */
 UI_SMALL static uint32_t lnp_song_col(uint32_t k)
 {
+    const lnp_scn_t *o = lnp_scn_of(k);                  /* (2.2, M1: waiting, else stored) */
     uint32_t c;
     if (k == lnp_cur)
         return lnp_scn_col(0);
-    c = lnp_setobj_xip && k < LNP_SONGS && lnp_setobj_xip->scn[k][0].used == LNP_SCN_USED ? lnp_setobj_xip->scn[k][0].col & 15u : 0u;
+    c = o ? o[0].col & 15u : 0u;
     return c >= 1u && c <= 8u ? c - 1u : k % 8u;
 }
 /* scene n's name (b holds 7; spaces at the end dropped), 0 when it has none */
