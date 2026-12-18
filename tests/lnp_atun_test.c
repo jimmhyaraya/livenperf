@@ -86,7 +86,7 @@ int main(void)
     uint32_t i, sets;
     harness_init();
     CHECK(flash_ok, "the harness's flash known");
-    CHECK(strcmp(ui.msg, "SAVE: ALL PRESETS") == 0 && ui.msg_t >= 90u, "power-on: the hint (%s, %u)", ui.msg,   /* (2.1) */
+    CHECK(strcmp(ui.msg, "SAVE: BANK PRESETS") == 0 && ui.msg_t >= 90u,   /* (2.2: was SAVE: ALL PRESETS) */ "power-on: the hint (%s, %u)", ui.msg,   /* (2.1) */
           (unsigned)ui.msg_t);
     frames(5);
 
@@ -234,14 +234,15 @@ int main(void)
             up_load_to(&trk[1], u);
             CHECK(trk[1].eng_req == eng && trk[1].p[5] == p5, "U%02u: the sound heard (eng %u/%u)", (unsigned)u + 1u,
                   trk[1].eng_req, (unsigned)eng);
-            encs[panel.enc[EN_PRESET]] += 1;             /* (2.1: BANKS, PRESETS' sibling (SOUNDS before); another sound
+            encs[panel.enc[EN_PRESET]] -= 1;             /* (2.1: BANKS, PRESETS' sibling (SOUNDS before); another sound
                                                           * on the track there; back. The lists' pages on the banks'
-                                                          * wheel, the wheels swapped there) */
+                                                          * wheel, the wheels swapped there; 2.2: BANKS 2/4 before ALL
+                                                          * PRESETS 3/4) */
             frames(3);
             CHECK(cur_page()->graph == GR_LLIB, "the banks' wheel: BANKS (%u)", cur_page()->graph);
             up_load(0);
             frames(2);
-            encs[panel.enc[EN_PRESET]] -= 1;
+            encs[panel.enc[EN_PRESET]] += 1;
             frames(3);
             CHECK(cur_page()->graph == GR_BROWSE && lnp_bsel == v && TSEL->eng_req == eng && TSEL->preset == pre &&
                       user_of(TSEL) >= UP_SLOTS,

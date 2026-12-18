@@ -98,6 +98,9 @@ shows it, as the manual's "Every screen" annex names it (STAGE, SHOW STAGE, SHOW
 FILTER (EDIT) / FILTER (FX); GLO's pages by their GLO names). The names follow the unit's words, so they change with
 a version that renames a screen: match them by text, never by position, and keep the old ones for older units.
   2.1  PRESETS, BANKS, BANK LIST (level 1, the lists); PLACES, BANK, NAME, DRUMS, LAYER, MIX (level 2, the bank's)
-  2.2  (Jim, 2.1 on the unit) PRESETS is ALL PRESETS (every preset of the unit, GR_BROWSE) and PLACES is BANK
-       PRESETS (the bank's 16 places, GR_LSND); the others as 2.1. INFO's rel tells them apart (21 / 22, 122 a 2.2
-       development build). The same names are in the TEST state (tools/hil, cmd 98) and the VIBE's lnp_view screen.
+  2.2  (Jim, 2.1 on the unit) PRESETS is ALL PRESETS (every preset of the unit, GR_BROWSE), PLACES is BANK
+       PRESETS (the bank's 16 places, GR_LSND), BANK LIST is BANK ORDER and SHOW BANK LIST is SHOW BANK ORDER. The
+       tree changed too: level 1 (STATE byte 18) is BANK PRESETS, BANKS, ALL PRESETS, BANK ORDER; level 2 is BANK,
+       NAME, DRUMS, LAYER, MIX (BANK PRESETS is no longer a level 2 screen). INFO's rel tells them apart (21 / 22,
+       122 a 2.2 development build). The same names are in the TEST state (tools/hil, cmd 98) and the VIBE's
+       lnp_view screen.

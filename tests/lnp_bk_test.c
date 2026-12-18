@@ -1145,7 +1145,7 @@ int main(void)
             {"DRUMS", FAM_TRK, 0, "GRID"}, {"GROOVES", FAM_SAVE, 0, "GROOVE"},   /* (2.0.1, AP-4: the 2.0 names) */
             {"PART LINK", FAM_SAVE, 0, "LAYER"}, {"PART DRUMS", FAM_SAVE, 0, "DRUMS"},   /* (2.1: its title, DRUMS 4/6) */
             {"BANK", FAM_SAVE, 0, "BANK"}, {"NAME", FAM_SAVE, 0, "NAME"}, {"BANKS", FAM_SAVE, 0, "BANKS"},
-            {"BANK LIST", FAM_SAVE, 0, "BANK LIST"}, {"ALL PRESETS", FAM_SAVE, 0, "ALL PRESETS"}};   /* (2.2: was PRESETS) */
+            {"BANK ORDER", FAM_SAVE, 0, "BANK ORDER"}, {"ALL PRESETS", FAM_SAVE, 0, "ALL PRESETS"}};   /* (2.2: was PRESETS) */
         uint8_t a1[1] = {3}, pg0 = ui.page, hm = ui.home, st = lnp_stage, sh = lnp_show, sl = lnp_show_list, dp = drum_page;
         uint32_t i, j;
         char why[48];
@@ -1168,7 +1168,8 @@ int main(void)
         CHECK(!strcmp((const char *)rx_last + 7, "SHOW STAGE"), "SCREEN: SHOW STAGE");
         lnp_show_list = 1;
         ed(99, a1, 1);
-        CHECK(!strcmp((const char *)rx_last + 7, "SHOW BANK LIST"), "SCREEN: SHOW BANK LIST (2.1, was SHOW SETLIST)");
+        CHECK(!strcmp((const char *)rx_last + 7, "SHOW BANK ORDER"), "SCREEN: SHOW BANK ORDER (2.2; 2.1 SHOW BANK LIST, "
+              "SHOW SETLIST before)");
         ui.menu = 1;
         ed(99, a1, 1);
         CHECK(!strcmp((const char *)rx_last + 7, "MENU"), "SCREEN: MENU");

@@ -17,7 +17,6 @@ static uint8_t lnp_lib_back;                                    /* (2.1, QA N21-
 static uint8_t lnp_ret;                                         /* (2.1) a preset's or the drums' pages opened from another one:
                                                                  * HOME goes back there; 1 + its page, LNP_RET_MIX (lnp_ui.c) */
 #define LNP_RET_MIX 0xFFu
-static uint8_t lnp_lists_pg = 0xFFu;                            /* (2.1) the lists' page last shown (RAM; none: PRESETS) */
 static void lnp_bun_back(void);                                 /* (1.4.3) BROWSE's sound tried, given back (lnp_pages.c) */
 static uint8_t lnp_newnm;                                       /* (1.2.3, Jim) NAME opened for a song just made: ENTER saves, back on the set */
 static uint8_t lnp_fx_back;                                     /* (1.2.2, Jim) FX opened from a sound's page: 1 + that page, HOME goes back there */

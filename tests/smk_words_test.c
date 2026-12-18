@@ -30,14 +30,15 @@ static void t(const char *in, const char *want, uint32_t cap)
 int main(void)
 {
     t("HOLD EDIT FOR SOUNDS", "HOLD BT FOR SOUNDS", 24);
-    t(LNP_TIP_ALLS, "PARA: ALL PRESETS", 30);   /* (1.2.3: STAGE's line on a unit as new; 2.1: SAVE, was HOLD BT 1 S: ALL SOUNDS) */
+    t(LNP_TIP_ALLS, "PARA: BANK PRESETS", 30);   /* (1.2.3: a unit as new; 2.1 SAVE: ALL PRESETS; 2.2 BANK PRESETS) */
     t("PRESETS: DRILL DOWN", "K2: DRILL DOWN", 24);                       /* (1.0, Jim 2026-12-09: K2 the levels; 1.2.3 DRILL) */
     t("SELECT >: NEXT PAGE", "K3 >: NEXT PAGE", 24);
     t("ALGORITHM: PICK TRACK", "K4: PICK TRACK", 24);
     t("SELECT T1, T2 OR T3", "SELECT T1, T2 OR T3", 24);
     t("HOLD SAVE: SAVE SONG", "HOLD PARA: SAVE SONG", 24);
     t("HOLD SAVE TO SAVE", "HOLD PARA TO SAVE", 24);
-    t("SAVE:BANK LIST  HOME 3S:SHOW", "PARA:BANK LIST  PATCH 3S:SHOW", 48);   /* (2.1 names) */
+    t("SAVE:BANK ORDER  HOME 3S:SHOW", "PARA:BANK ORDER  PATCH 3S:SHOW", 48);   /* (2.1 names; 2.2: BANK ORDER) */
+    t(LNP_HINT_ORDER, "PATCH: ORDER", 17);                /* (2.2: Show's line, 132 px beside PCH DRP LAT) */
     t("SAVE: NEW BANK", "PARA: NEW BANK", 24);
     t("SAVE: STORE   HOME: NO", "PARA: STORE   PATCH: NO", 48);
     t("SAVE: REPLACE   HOME: NO", "PARA: REPLACE   PATCH: NO", 48);

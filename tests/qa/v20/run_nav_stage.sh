@@ -35,7 +35,7 @@ echo "nav_stage: contract (lnp_play_place, lnp_place_of) $( [ "$CONTRACT" = 1 ] 
 # 2.1's (the presets first: SAVE / HOME, the PRESETS knob; lnp_lists_pg in firmware/src); CONTRACT21=0|1 forces it
 if [ -z "$CONTRACT21" ]; then
     CONTRACT21=0
-    grep -q 'lnp_lists_pg' firmware/src/*.h 2>/dev/null && CONTRACT21=1
+    grep -Eq 'lnp_lists_pg|lnp_lists_wheel' firmware/src/*.h 2>/dev/null && CONTRACT21=1
 fi
 CF="-O1 -w"
 [ -n "$ASAN" ] && CF="-O1 -g -w -fsanitize=address,undefined -fno-sanitize=shift-base -fno-omit-frame-pointer"

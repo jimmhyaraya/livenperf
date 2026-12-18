@@ -487,5 +487,6 @@ before 2.7 does not answer `LIVE`: the page keeps its mixer and keys (TRACK_MIX,
   `BK_PUT` of a preset bank, answers rc 3 while the song plays (as the panel refuses to save then): a
   flash erase silences the audio for about 50 ms.
 - **LIVEnPERF's screen names** (LIVEnPERF 2.2). STATE (cmd 99) sub 3 answers the name of the screen the unit shows
-  (web/editor/PROTOCOL.txt, 10). In 2.2 two were renamed: `PRESETS` is `ALL PRESETS` (every preset of the unit) and
-  `PLACES` is `BANK PRESETS` (the bank's 16 places). Match the names as text and keep the 2.1 ones for older units.
+  (web/editor/PROTOCOL.txt, 10). In 2.2 these were renamed: `PRESETS` is `ALL PRESETS` (every preset of the unit),
+  `PLACES` is `BANK PRESETS` (the bank's 16 places, now on level 1), `BANK LIST` is `BANK ORDER`, `SHOW BANK LIST` is
+  `SHOW BANK ORDER`. Match the names as text and keep the 2.1 ones for older units.

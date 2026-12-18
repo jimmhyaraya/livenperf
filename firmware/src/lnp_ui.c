@@ -22,6 +22,7 @@ UI_SMALL static void lnp_fitn(char *b, uint32_t n)
  * bank's pages (PLACES, BANK, NAME, DRUMS, LAYER; MIX), 3 a part's (the parts shown), 4 SOUNDS (the parts shown;
  * SLOOP's PRESETS, USER), 5 the grooves (SEQ). The PRESETS knob and the page counter keep to one level. (2.1, Jim 2026-12-18: the presets
  * first; PLACES, SOUNDS before, on the bank's level, BROWSE, PRESETS now, on the lists') */
+/* (2.2, Jim: 1 the lists BANK PRESETS, BANKS, ALL PRESETS, BANK ORDER; 2 the bank's BANK, NAME, DRUMS, LAYER, MIX) */
 #define LNP_LV_OFF 6u                                    /* a SAVE page hidden (the parts hidden: PART FILL, ARP, NAME) */
 static uint32_t lnp_level(const page_t *p)
 {
@@ -32,7 +33,8 @@ static uint32_t lnp_level(const page_t *p)
     case GR_LNAME:
         return 2;
     case GR_LSND:                                        /* (2.1: PLACES, the bank's first page; the parts shown, a */
-        return LNP_SEQ_UI || lnp_parts_on ? 4u : 2u;     /* test's only since 1.1: below PARTS, as before) */
+        return LNP_SEQ_UI || lnp_parts_on ? 4u : 1u;     /* test's only since 1.1: below PARTS, as before; 2.2, Jim:
+                                                          * BANK PRESETS, the lists' first) */
     case GR_LSCN2:                                       /* (0.7: the parts hidden, PART 1's drums and links are the */
     case GR_LSCNL:                                       /* song's, on its level; its tracks' sounds what they play when */
         return lnp_parts_on ? 3u : 2u;                   /* it is saved (lnp_put); FILL, ARP, NAME: LNP_LV_OFF) */
@@ -183,8 +185,6 @@ UI_SMALL static int lnp_page_step(int32_t s)
     lnp_spk = 0;                                        /* (1.2.1: SELECT out of SETLIST's picker) */
     ui.page = idx[to];
     ui.fam_last[fam] = ui.page;
-    if (lv == 1u && fam == FAM_SAVE)
-        lnp_lists_pg = ui.page;                         /* (2.1: SAVE on STAGE opens it again) */
     page_entered();
     return 1;
 }

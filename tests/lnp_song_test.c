@@ -873,10 +873,9 @@ int main(void)
         go_home();
         lnp_stage = 1;
         lnp_pos = 0;
-        lnp_lists_pg = 0xFFu;                            /* (2.1, Jim 2026-12-18: the presets first) */
         press(B_SAVE);
-        CHECK(!lnp_stage && cur_page()->graph == GR_BROWSE, "STAGE, SAVE: PRESETS (2.1; the SETLIST before)");
-        encs[panel.enc[EN_PRESET]] += 2, frames(2), fm1_ms += 200;   /* (the banks' wheel: BANK LIST; 2.1, the wheels
+        CHECK(!lnp_stage && cur_page()->graph == GR_LSND, "STAGE, SAVE: BANK PRESETS (2.2; 2.1 PRESETS, the SETLIST before)");
+        encs[panel.enc[EN_PRESET]] += 3, frames(2), fm1_ms += 200;   /* (the banks' wheel: BANK ORDER 4/4; 2.1, the wheels
                                                           * swapped on the lists, lnp_stage.c lnp_lists_wheel) */
         CHECK(cur_page()->graph == GR_LSET && lnp_pos < lnp_set.n && lnp_set.slot[lnp_pos] == lnp_cur,
               "the banks' wheel +2: BANK LIST, on the song loaded (pos %u)", (unsigned)lnp_pos);
@@ -1128,7 +1127,7 @@ int main(void)
         lnp_stage = 0;
         go_home();
         press(B_HOME);
-        CHECK(!lnp_stage && cur_page()->graph == GR_LSET, "MIX (TRACKS), HOME: SETLIST (2.1: the lists' last page; %u %u %u)", (unsigned)lnp_stage, (unsigned)cur_page()->graph, (unsigned)lnp_lists_pg);
+        CHECK(!lnp_stage && cur_page()->graph == GR_LLIB, "MIX (TRACKS), HOME: BANKS (2.2; 2.1 the lists' last page; %u %u)", (unsigned)lnp_stage, (unsigned)cur_page()->graph);
         open_family(FAM_GLO);
         press(B_HOME);
         CHECK(lnp_stage, "GLO, HOME: STAGE");
