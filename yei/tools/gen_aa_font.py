@@ -180,10 +180,14 @@ def huff_unpack(hc, data, n):
     return out
 
 
+# faces whose digits use proportional widths (footer "11" closes up; UX 0.2)
+PROPORTIONAL = {"K"}
+
+
 def emit(face, tracking, gamma, kern_min):
     name, font, px, (first, last), extras, ftrack, phases = face
     chars = [chr(c) for c in range(first, last + 1)] + [chr(c) for c in extras]
-    r = ar.raster_font(font, px, chars, tracking if ftrack is None else ftrack, gamma, True, kern_min, phases)
+    r = ar.raster_font(font, px, chars, tracking if ftrack is None else ftrack, gamma, name not in PROPORTIONAL, kern_min, phases)
     data, table, lines = bytearray(), [], []
     for ch in chars:
         adv16, ph = r["glyphs"][ch]

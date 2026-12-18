@@ -1,6 +1,22 @@
 # Changelog
 
-## LIVEnPERF Yei Edition 0.1.1 (beta) — December 2026
+## LIVEnPERF Yei Edition 0.2 (beta) — December 2026
+
+0.2 includes everything prepared for 0.1.1, which was not released on its own.
+
+- **No more clicks** when something changes while playing: VOLUME, track LEVEL, PAN and effect sends now glide per
+  sample; the J-106 chorus fades in and out; changing preset (also by Program Change) fades the old sound out in
+  under 3 ms; J-MINI and J-PRO retrigger without resetting the filter; J-C80's CUT and BRI glide.
+- **HOLD works like the 106's**: it sustains the chord also with the arpeggiator off, a new chord after all keys are
+  released replaces it, and only pressing HOLD again turns it off. Panic and All Notes Off clear it.
+- **Jump between synths**: hold < or > for 0.6 s to go to the previous or next synth (J-106, J-MINI, J-PRO, J-FISA,
+  J-C80); a tap still moves one preset.
+- **Velocity per synth**: MENU > AUDIO > VELO SYNTH / VELO CURVE turns velocity on or off and picks a curve (SOFT,
+  NORMAL, HARD) for each synth. The defaults keep the previous behaviour (J-106 without velocity, like the original).
+- **Shorter preset names** so every name shows large on screen (e.g. "Brass Ens.", "Dark Piano", "Combo Org. II").
+- The preset number in the footer uses proportional figures ("11" no longer looks spaced out).
+
+## LIVEnPERF Yei Edition 0.1.1 (beta, not released) — December 2026
 
 - **Install-cut protection** (from LIVEnPERF 0.8): the update loader writes the app's first sector last and checks it,
   and the update record is mirrored where the SMK-37's boot code finds it, so an update cut by a power loss resumes at
