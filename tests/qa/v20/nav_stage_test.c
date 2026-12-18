@@ -482,12 +482,12 @@ static void list_check(void)
         viol("C_VSOUNDS", sg, "%s: view muted %u, lnp_drums_muted %d", where_(), v.muted, QA_DRUM_MUTED());
 }
 /* what STAGE shows of the list (design A: "SOUND n/N", four rows, the chosen one marked) */
-static int sound_nn(uint32_t *n, uint32_t *N)              /* the last "SOUND n/N" drawn since tx_clear */
-{
+static int sound_nn(uint32_t *n, uint32_t *N)              /* the last "PRESET n/N" drawn since tx_clear (2.1: */
+{                                                          /* was SOUND n/N) */
     int32_t i;
     for (i = (int32_t)ntx - 1; i >= 0; i--) {
-        const char *p = strstr(qtx[i].s, "SOUND ");
-        if (p && sscanf(p + 6, "%u/%u", n, N) == 2)
+        const char *p = strstr(qtx[i].s, "PRESET ");
+        if (p && sscanf(p + 7, "%u/%u", n, N) == 2)
             return 1;
     }
     return 0;

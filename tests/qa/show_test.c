@@ -372,13 +372,19 @@ static void inv_screen(void)
         } else if (!tx_has(want, -1)) {
             viol("B_CUE", "a song waits (%s), not shown", nm);
         }
-        for (t = tx_pre("NEXT: ", 0); t; ) {               /* C: no other song named as the next one */
-            uint32_t i;
-            if (strcmp(t, want) && !list)
-                viol("C_BAND_CUE", "'%s' and '%s' on the same screen (the cue is %s)", t, want, nm);
-            for (i = 0; i < qa_ntx && qa_tx[i].s != t; i++)
-                ;
-            t = tx_pre("NEXT: ", i + 1u);
+        {                                                /* C: no other song named as the next one (2.1: the
+                                                          * band says "NEXT BANK: name", the cue "NEXT: name") */
+            static const char *const NP[2] = {"NEXT: ", "NEXT BANK: "};
+            uint32_t p;
+            for (p = 0; p < 2u; p++)
+                for (t = tx_pre(NP[p], 0); t; ) {
+                    uint32_t i;
+                    if (strcmp(t + strlen(NP[p]), nm) && !list)
+                        viol("C_BAND_CUE", "'%s' and '%s' on the same screen (the cue is %s)", t, want, nm);
+                    for (i = 0; i < qa_ntx && qa_tx[i].s != t; i++)
+                        ;
+                    t = tx_pre(NP[p], i + 1u);
+                }
         }
     }
     if (song.octave && plain) {
@@ -392,7 +398,7 @@ static void inv_screen(void)
     }
     /* C: what is shown = the state */
     if (list) {
-        snprintf(want, sizeof want, "SETLIST %d/%u", at >= 0 ? at + 1 : 0, lnp_set.n);
+        snprintf(want, sizeof want, "BANK LIST %d/%u", at >= 0 ? at + 1 : 0, lnp_set.n);   /* (2.1: was SETLIST) */
         if (!tx_has(want, -1))
             viol("C_LIST_POS", "SHOW SETLIST's footer is not '%s'", want);
         if (lnp_cue != LNP_NONE) {
@@ -425,9 +431,9 @@ static void inv_screen(void)
                     hr = 236 - 19 - 9 - (LNP_SMK_PLAY ? 38 : 0) - 5;
             char sb[16];
             if (at >= 0)
-                snprintf(sb, sizeof sb, "SONG %d/%u", at + 1, lnp_set.n);
+                snprintf(sb, sizeof sb, "BANK %d/%u", at + 1, lnp_set.n);   /* (2.1: was SONG) */
             else
-                snprintf(sb, sizeof sb, "SONG --");
+                snprintf(sb, sizeof sb, "BANK --");
             x += (int32_t)text_w(&FONT_S, sb) + 7;
             if (!lnp_parts_on && hr - (int32_t)text_w(&FONT_S, b2) <= x)
                 viol("C_BPM_ROOM", "BPM %d not on screen: \"%s\" + \"%s\" leave no room (x %d, right %d)%s",
@@ -437,12 +443,12 @@ static void inv_screen(void)
                 viol("C_BPM", "BPM %d not on screen", song.g[G_BPM]);
         }
     }
-    {   /* the place: "SONG 2/3" (or "2/3", "SONG --") */
+    {   /* the place: "BANK 2/3" (or "2/3", "BANK --"; 2.1: was SONG) */
         char a[24], b[24];
         if (at >= 0)
-            snprintf(a, sizeof a, "SONG %d/%u", at + 1, lnp_set.n), snprintf(b, sizeof b, "%d/%u", at + 1, lnp_set.n);
+            snprintf(a, sizeof a, "BANK %d/%u", at + 1, lnp_set.n), snprintf(b, sizeof b, "%d/%u", at + 1, lnp_set.n);
         else
-            strcpy(a, "SONG --"), strcpy(b, "--");
+            strcpy(a, "BANK --"), strcpy(b, "--");
         if (!tx_has(a, -1) && !tx_has(b, -1))
             viol("C_POS", "the place in the set (%s) not on screen", a);
     }
@@ -450,19 +456,19 @@ static void inv_screen(void)
         name_of(lnp_cur, nm);
         if (!tx_has(nm, -1))
             viol("C_NAME", "the song's name %s not on screen", nm);
-    } else if (!tx_has("NO SONG", -1)) {
-        viol("C_NAME", "no song: NO SONG not on screen");
+    } else if (!tx_has("NO BANK", -1)) {
+        viol("C_NAME", "no song: NO BANK not on screen");
     }
     if (lnp_cur != LNP_NONE && !lnp_parts_on && lnp_qscn == LNP_NONE && lnp_end_s == LNP_S_NONE) {   /* the band */
         if (at >= 0 && at + 1 < (int32_t)lnp_set.n) {
             char nx[16];
             name_of(lnp_set.slot[at + 1], nx);
             lnp_fitn(nx, 12);
-            snprintf(want, sizeof want, "NEXT: %s", nx);
+            snprintf(want, sizeof want, "NEXT BANK: %s", nx);   /* (2.1: was NEXT:) */
             if (!tx_has(want, -1))
                 viol("C_BAND", "the band does not say %s", want);
-        } else if (at >= 0 && !tx_has("LAST SONG", -1)) {
-            viol("C_BAND", "the last song: the band does not say LAST SONG");
+        } else if (at >= 0 && !tx_has("LAST BANK", -1)) {
+            viol("C_BAND", "the last song: the band does not say LAST BANK");
         }
     }
     if (lnp_cur != LNP_NONE && lnp_parts_on) {           /* "PART 2/3" */
@@ -471,7 +477,7 @@ static void inv_screen(void)
         snprintf(b, sizeof b, " %u/%u", lnp_scene + 1u, lnp_scn_count());
         for (i = 0; i < qa_ntx; i++)
             if (strlen(qa_tx[i].s) >= strlen(b) && !strcmp(qa_tx[i].s + strlen(qa_tx[i].s) - strlen(b), b) &&
-                strncmp(qa_tx[i].s, "SONG", 4))
+                strncmp(qa_tx[i].s, "BANK", 4))
                 ok = 1;
         if (!ok)
             viol("C_PART", "part%s not on screen", b);
