@@ -53,11 +53,9 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
   <span class="lang"><b>EN</b> · <a href="es/" hreflang="es" lang="es">ES</a></span>
 </div>
 
-<h1>LIVEnPERF Yei Edition<small>User manual · firmware for the M-VAVE SMK-37 Pro and Elite</small></h1>
-<!-- PENDING: release version shown here (the test packages are 0.1; the owner may call the release 2.1). -->
+<h1>LIVEnPERF Yei Edition<small>User manual · firmware for the M-VAVE SMK-37 Pro and Elite · version 0.1 (beta)</small></h1>
 
-<div class="beta"><b>Beta.</b> This is a test build. It has not been tested on hardware yet. Install it at your own risk, keep a backup, and <b>test your sounds before you play live</b>.</div>
-<!-- PENDING: change this box once the firmware has been tested on a real SMK-37 Pro and Elite. -->
+<div class="beta"><b>Beta.</b> This is a test build (0.1-test). It has been tried on a real SMK-37 Elite; not yet on the Pro. Install it at your own risk, keep a backup, and <b>test your sounds before you play live</b>.</div>
 
 <nav class="toc" aria-label="Contents">
 <ol>
@@ -172,7 +170,6 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>A preset is named by group, bank and number: <b>A15</b> is group A, bank 1, number 5. The groups go in this order: A → B → C → D → M → P → O → E → U.</p>
 <ul>
 <li><kbd>&lt;</kbd> / <kbd>&gt;</kbd>: the previous or next preset, through every group. Empty U slots are skipped. The order can be changed with the web editor.</li>
-<!-- PENDING: link to the Yei Edition web editor once it is published. -->
 <li><b>Pad 3 (GROUP)</b>: the same bank and number in the next group. If that group has fewer banks, the screen says so (for example <i>U HAS BANKS 1-4</i>) and nothing loads.</li>
 </ul>
 
@@ -698,7 +695,6 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>The keyboard also sends its sound over USB. MENU → AUDIO → USB LEVEL chooses whether it follows VOLUME.</p>
 <h3>Web editor</h3>
 <p>A web editor can set the order of the presets for <kbd>&lt;</kbd> / <kbd>&gt;</kbd> and read the settings.</p>
-<!-- PENDING: web editor link and what it can do in the Yei Edition. -->
 
 <h2 id="install">15. Install, update and going back</h2>
 <h3>Before you install</h3>
@@ -711,15 +707,13 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 </ul>
 <h3>Install</h3>
 <ul>
-<li><a href="../install/">Installer</a> — coming soon.</li>
-<li><a href="../emu/">Browser emulator</a> — try the five synths in your browser, coming soon.</li>
+<li><a href="../install/">Web installer</a>: Chrome or Edge on a computer, one package per model (Pro or Elite). Connect the USB cable directly and keep it connected until the keyboard restarts.</li>
+<li><a href="../emu/">Browser emulator</a> — try the five synths in your browser before you install.</li>
 </ul>
-<!-- PENDING: install steps (web installer page, M-UPGRADE, or tools/fm1_install.py) and the package names of the release. -->
 <h3>Update mode</h3>
 <p>Hold <kbd>OCT−</kbd> and <kbd>OCT+</kbd> together. After 2 s the screen counts down UPDATE MODE IN 3, 2, 1. At 5 s the keyboard shows UBOOT and waits for an update. Let go before the end to cancel (UPDATE CANCELLED). Use it only when an installer asks for it.</p>
 <h3>Updating to a new version</h3>
 <p>Install the new package the same way. Your edited presets, your U sounds and your settings stay: only another firmware's data is cleared at the first start.</p>
-<!-- PENDING: hardware testing: confirm on a real Pro and Elite that an update keeps them; installer steps for an update (whether each new version goes through M-UPGRADE again). -->
 <h3>Going back to the stock firmware</h3>
 <ol>
 <li>Open M-UPGRADE.</li>
@@ -727,7 +721,6 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li>Start the upgrade and keep the cable connected until the keyboard restarts.</li>
 </ol>
 <p>This works as with LIVEnPERF. It has not been tried yet with the Yei Edition.</p>
-<!-- PENDING: confirm the way back on a real Pro and Elite. -->
 
 <h2 id="faq">16. Troubleshooting and FAQ</h2>
 <dl>
@@ -761,7 +754,6 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <dd>Run MENU → SYSTEM → CALIBRATION.</dd>
 <dt><b>The keyboard does not start.</b></dt>
 <dd>Go back to the stock V016 package of your model with M-UPGRADE (see above).</dd>
-<!-- PENDING: recovery steps if the keyboard does not start, after hardware tests. -->
 </dl>
 
 <h2 id="messages">17. On-screen messages</h2>

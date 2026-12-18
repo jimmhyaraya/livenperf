@@ -53,11 +53,9 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
   <span class="lang"><a href="../" hreflang="en" lang="en">EN</a> · <b>ES</b></span>
 </div>
 
-<h1>LIVEnPERF Yei Edition<small>Manual de uso · firmware para el M-VAVE SMK-37 Pro y Elite</small></h1>
-<!-- PENDING: versión de la publicación que se muestra aquí (los paquetes de prueba son 0.1; el dueño puede llamar 2.1 a la publicación). -->
+<h1>LIVEnPERF Yei Edition<small>Manual de uso · firmware para el M-VAVE SMK-37 Pro y Elite · versión 0.1 (beta)</small></h1>
 
-<div class="beta"><b>Beta.</b> Esta es una versión de prueba. Todavía no se ha probado en el teclado real. Instálala bajo tu propio riesgo, guarda un respaldo y <b>prueba tus sonidos antes de tocar en vivo</b>.</div>
-<!-- PENDING: cambiar este aviso cuando el firmware se haya probado en un SMK-37 Pro y Elite reales. -->
+<div class="beta"><b>Beta.</b> Esta es una versión de prueba (0.1-test). Se probó en un SMK-37 Elite real; todavía no en el Pro. Instálala bajo tu propio riesgo, guarda un respaldo y <b>prueba tus sonidos antes de tocar en vivo</b>.</div>
 
 <nav class="toc" aria-label="Contenido">
 <ol>
@@ -172,7 +170,6 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>Un preset se nombra por grupo, banco y número: <b>A15</b> es el grupo A, banco 1, número 5. Los grupos van en este orden: A → B → C → D → M → P → O → E → U.</p>
 <ul>
 <li><kbd>&lt;</kbd> / <kbd>&gt;</kbd>: el preset anterior o siguiente, por todos los grupos. Se saltan los lugares U vacíos. El orden se puede cambiar con el editor web.</li>
-<!-- PENDING: enlace al editor web de la Yei Edition cuando esté publicado. -->
 <li><b>Pad 3 (GROUP)</b>: el mismo banco y número en el grupo siguiente. Si ese grupo tiene menos bancos, la pantalla lo dice (por ejemplo <i>U HAS BANKS 1-4</i>) y no carga nada.</li>
 </ul>
 
@@ -698,7 +695,6 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>El teclado también envía su sonido por USB. MENU → AUDIO → USB LEVEL elige si sigue a VOLUME.</p>
 <h3>Editor web</h3>
 <p>Un editor web puede ajustar el orden de los presets para <kbd>&lt;</kbd> / <kbd>&gt;</kbd> y leer los ajustes.</p>
-<!-- PENDING: enlace al editor web y qué puede hacer en la Yei Edition. -->
 
 <h2 id="install">15. Instalar, actualizar y volver atrás</h2>
 <h3>Antes de instalar</h3>
@@ -711,15 +707,13 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 </ul>
 <h3>Instalar</h3>
 <ul>
-<li><a href="../../install/">Instalador</a> — muy pronto.</li>
-<li><a href="../../emu/">Emulador en el navegador</a> — prueba los cinco sintes en tu navegador, muy pronto.</li>
+<li><a href="../../install/">Instalador web</a>: Chrome o Edge en un computador, un paquete por modelo (Pro o Elite). Conecta el cable USB directo y no lo desconectes hasta que el teclado se reinicie.</li>
+<li><a href="../../emu/">Emulador en el navegador</a> — prueba los cinco sintes en tu navegador antes de instalar.</li>
 </ul>
-<!-- PENDING: pasos de instalación (página del instalador web, M-UPGRADE o tools/fm1_install.py) y nombres de los paquetes de la publicación. -->
 <h3>Modo de actualización</h3>
 <p>Mantén <kbd>OCT−</kbd> y <kbd>OCT+</kbd> juntos. A los 2 s la pantalla cuenta UPDATE MODE IN 3, 2, 1. A los 5 s el teclado muestra UBOOT y espera una actualización. Suelta antes del final para cancelar (UPDATE CANCELLED). Úsalo solo cuando un instalador lo pida.</p>
 <h3>Actualizar a una versión nueva</h3>
 <p>Instala el paquete nuevo de la misma forma. Tus presets editados, tus sonidos U y tus ajustes se mantienen: en el primer arranque solo se borran los datos de otro firmware.</p>
-<!-- PENDING: pruebas en el teclado real: confirmar en un Pro y un Elite reales que una actualización los mantiene; pasos del instalador para actualizar (si cada versión nueva pasa otra vez por M-UPGRADE). -->
 <h3>Volver al firmware de fábrica</h3>
 <ol>
 <li>Abre M-UPGRADE.</li>
@@ -727,7 +721,6 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li>Inicia la actualización y deja el cable conectado hasta que el teclado se reinicie.</li>
 </ol>
 <p>Funciona igual que con LIVEnPERF. Todavía no se ha probado con la Yei Edition.</p>
-<!-- PENDING: confirmar la vuelta atrás en un Pro y un Elite reales. -->
 
 <h2 id="faq">16. Problemas y preguntas frecuentes</h2>
 <dl>
@@ -761,7 +754,6 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <dd>Usa MENU → SYSTEM → CALIBRATION.</dd>
 <dt><b>El teclado no arranca.</b></dt>
 <dd>Vuelve al paquete V016 de fábrica de tu modelo con M-UPGRADE (mira arriba).</dd>
-<!-- PENDING: pasos de recuperación si el teclado no arranca, después de las pruebas en el teclado real. -->
 </dl>
 
 <h2 id="messages">17. Mensajes en pantalla</h2>
