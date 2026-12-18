@@ -65,8 +65,8 @@ def jr106_faces(fallback):
     return [("J", f, 24, (32, 126), [], 0.0, PHASES_L),
             ("K", f, 28, (32, 32), [ord(c) for c in "-0123456789ABKN"], 0.0, PHASES_L),
             ("P", f, 34, (32, 126), [], 0.0, PHASES_L),
-            ("Q", f, 46, (32, 126), [], 0.0, PHASES_L),
-            ("R", f, 40, (32, 126), [], 0.0, PHASES_L)]
+            ("Q", f, 46, (32, 126), [], 0.0, 1),
+            ("R", f, 40, (32, 126), [], 0.0, 1)]
 
 
 def preset(name):
