@@ -60,7 +60,6 @@ static void vl_head(void)
 {
     char b[24];
     const page_t *pg = cur_page();
-    uint32_t i, x = 10;
     int at = lnp_at(lnp_cur, lnp_spos), w;
     vs_pick(6, 4, vl_lv(pg), 2);
     if (song.playing)
@@ -88,6 +87,11 @@ static void vl_head(void)
     if (lnp_dirty() && !lnp_show)
         vg_rect(474 - w - 46, 14, 6, 10, VS_RE);
     vg_rect(0, 37, 480, 1, VS_SEP);
+    vl_tabbar();
+}
+static void vl_tabbar(void)                        /* the level's pages as tabs (2.1: BROWSE's and SOUNDS' too) */
+{
+    uint32_t i, x = 10;
     vl_tabs();
     for (i = 0; i < vl_nt; i++) {                  /* the tabs: the pages' own names */
         const char *t = vl_title(vl_tab[i]);
@@ -436,6 +440,17 @@ static void vl_key(int i)                          /* (the control flow) */
     uint32_t a = vl_keys()[i % 6].act;
     if (a != VA_NONE)
         vs_act(a);
+}
+static int vl_tab_touch(int x)                     /* a touch on the tab bar: that page (1: a tab) */
+{
+    int t;
+    vl_tabs();
+    t = vl_tab_at(x);
+    if (t < 0)
+        return 0;
+    if ((uint32_t)t != vl_ct)
+        lnp_page_walk(t - (int)vl_ct), ui.force = 1;
+    return 1;
 }
 static void vl_touch(int x, int y)
 {

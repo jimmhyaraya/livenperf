@@ -93,7 +93,7 @@ static const vs_key VS_REH_K[6] = {{"GLO", 0, VA_GLO}, {"SOUNDS", 0, VA_SNDS}, {
 static const vs_key VS_SHOW_K[6] = {{"PUNCH", 0, VA_PUNCH}, {"DROP", 0, VA_DROP}, {"LATCH", 0, VA_LATCH},
                                     {"PADS", 0, VA_PADS}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
                                     /* (Jim 2026-12-16: PADS on F4, the mode under it; in SHOW the tempo is REC tapped) */
-static const char *const VS_PADM[LNP_PADS_N] = {"STAGE", "PLAY", "SOUNDS", "SONGS", "ENGINE"};   /* (2.0.1: + ENGINE) */
+static const char *const VS_PADM[LNP_PADS_N] = {"STAGE", "PLAY", VT("SOUNDS", "PRESETS"), VT("SONGS", "BANKS"), "ENGINE"};   /* (2.0.1: + ENGINE) */
 static const vs_key VS_BRW_K[6] = {{"GLO", 0, VA_GLO}, {"FAV", 0, VA_FAV}, {"PUT ON", 0, VA_PUTON},
                                    {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static int8_t vs_down = -1;                        /* the key under the finger */
@@ -141,7 +141,8 @@ static int vn_on(void), vo_on(void), vk_on(void), vl_on(void);
 static const vs_key VN_K[6], VO_K[6], VK_K[6];
 static const vs_key *vl_keys(void);
 static void vn_key(int i), vo_key(int i), vn_touch(int x, int y), vo_touch(int x, int y), vk_key(int i), vk_touch(int x, int y);
-static void vl_key(int i), vl_touch(int x, int y);
+static void vl_key(int i), vl_touch(int x, int y), vl_tabbar(void);
+static int vl_tab_touch(int x);
 static int vg_on(void);
 static uint8_t vg_index;                  /* (v_glo.c: the INDEX of GLO's pages is open) */
 static const vs_key *vg_keys(void);
@@ -819,6 +820,11 @@ static void vs_brw_head2(int tab)                  /* tab: 0 SOUNDS, 1 BROWSE li
     vg_rect(0, 37, 480, 1, VS_SEP);
     if (tab < 0)
         return;
+#if LNP_V21                                        /* (2.1) PRESETS 1/3 a sibling of BANKS, BANK LIST; PLACES of BANK .. */
+    vl_tabbar();
+    vg_rect(0, 68, 480, 1, VS_SEP);
+    return;
+#endif
     /* the tabs: SOUNDS, BROWSE */
     if (tab == 0)
         vg_rect(10, 42, 86, 25, VS_AM);
@@ -927,6 +933,10 @@ static void vs_brw_draw(void)
 static int vs_brw_touch(int x, int y)              /* a DOWN on BROWSE: 1 taken */
 {
     uint32_t r;
+#if LNP_V21
+    if (y >= 40 && y < 68)
+        return vl_tab_touch(x), 1;
+#endif
     if (y >= 40 && y < 68 && x >= 10 && x < 96) {  /* the SOUNDS tab */
         lnp_open_graph(GR_LSND);
         return 1;

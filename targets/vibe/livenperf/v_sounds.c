@@ -241,6 +241,12 @@ static void vn_key(int i)                          /* (the control flow) */
 }
 static void vn_touch(int x, int y)                 /* a DOWN on SOUNDS */
 {
+#if LNP_V21
+    if (y >= 40 && y < 68) {                       /* (2.1) PLACES among the bank's pages: the tab touched */
+        vl_tab_touch(x);
+        return;
+    }
+#endif
     if (y >= 40 && y < 68 && x >= 102 && x < 188) {   /* the BROWSE tab: the page after SOUNDS, as SELECT */
         lnp_page_walk(1);
         ui.force = 1;
