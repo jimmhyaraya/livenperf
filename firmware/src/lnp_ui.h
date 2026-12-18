@@ -113,6 +113,9 @@ static const char *lnp_up_name(char *nm);                       /* USER SAVE: th
 static int lnp_on_open_family(uint32_t fam);                    /* ui.c */
 static void lnp_on_family_opened(uint32_t fam);
 static int lnp_page_walk(int32_t s);
+static int lnp_page_step(int32_t s);                            /* (2.1) a step of a level's pages (lnp_ui.c) */
+static int lnp_lists_wheel(uint32_t role, int32_t s);           /* (2.1) the lists' wheels, swapped (lnp_stage.c) */
+static uint32_t lnp_lists_pages_role(void);
 static int lnp_on_draw_graph(void);                             /* ui_draw.c */
 #if BOARD_SMK37
 static void lnp_smk_words(char *b, uint32_t cap);               /* lnp_pages.c */

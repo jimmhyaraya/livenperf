@@ -132,9 +132,14 @@ UI_SMALL static int lnp_drum_sib(int32_t s)      /* SELECT on GROOVES or a drums
     ui.force = 1;
     return 1;
 }
-/* page_walk (LIVEnPERF; on STAGE too): SELECT within a level of the SAVE pages; TRACKS is MIX, the song's level's
- * last page, after NAME */
+/* page_walk (LIVEnPERF; on STAGE too): the pages' wheel (role EN_SELECT). On the three lists the wheels are swapped
+ * (2.1, lnp_stage.c lnp_lists_wheel): there it walks the rows; elsewhere the pages, lnp_page_step */
 UI_SMALL static int lnp_page_walk(int32_t s)
+{
+    return lnp_lists_wheel(EN_SELECT, s) || lnp_page_step(s);
+}
+/* page_step: a step within a level of the SAVE pages; TRACKS is MIX, the song's level's last page, after NAME */
+UI_SMALL static int lnp_page_step(int32_t s)
 {
     const page_t *pg = cur_page();
     uint32_t i, fam = pg->fam, n = 0, lv, trk = !LNP_SEQ_UI && (ui.home || pg->scope == SC_TRK), all;

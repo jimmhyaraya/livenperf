@@ -866,9 +866,10 @@ int main(void)
         lnp_lists_pg = 0xFFu;                            /* (2.1, Jim 2026-12-18: the presets first) */
         press(B_SAVE);
         CHECK(!lnp_stage && cur_page()->graph == GR_BROWSE, "STAGE, SAVE: PRESETS (2.1; the SETLIST before)");
-        encs[panel.enc[EN_SELECT]] += 2, frames(2), fm1_ms += 200;   /* (the pages' knob: BANK LIST) */
+        encs[panel.enc[EN_PRESET]] += 2, frames(2), fm1_ms += 200;   /* (the banks' wheel: BANK LIST; 2.1, the wheels
+                                                          * swapped on the lists, lnp_stage.c lnp_lists_wheel) */
         CHECK(cur_page()->graph == GR_LSET && lnp_pos < lnp_set.n && lnp_set.slot[lnp_pos] == lnp_cur,
-              "the pages' knob +2: BANK LIST, on the song loaded (pos %u)", (unsigned)lnp_pos);
+              "the banks' wheel +2: BANK LIST, on the song loaded (pos %u)", (unsigned)lnp_pos);
         press(B_HOME);
         press(B_SAVE);
         CHECK(cur_page()->graph == GR_LSET, "STAGE, SAVE again: BANK LIST, the lists' page last shown");
@@ -1063,7 +1064,7 @@ int main(void)
             go_home();
             lnp_stage = 1;
             press(B_SAVE);                               /* (2.1: the lists' last page, BANK LIST) */
-            encs[panel.enc[EN_SELECT]] -= 1, frames(2), fm1_ms += 200;   /* (the pages' knob) */
+            encs[panel.enc[EN_PRESET]] -= 1, frames(2), fm1_ms += 200;   /* (the banks' wheel: the lists' pages, 2.1) */
             CHECK(cur_page()->graph == GR_LLIB, "E3: PRESETS: SONGS (%u)", (unsigned)cur_page()->graph);
             encs[panel.enc[EN_K4]] += 3;
             frames(2);
@@ -1225,9 +1226,9 @@ int main(void)
                           strcmp(ui.msg, "ADDED TO THE SET") == 0,
                       "1.2.1 picker, SAVE: added at the end (twice is fine), the setlist on it (%s %u)", ui.msg, lnp_pos);
                 press(B_SAVE);
-                encs[panel.enc[EN_SELECT]] += 1;
+                encs[panel.enc[EN_PRESET]] += 1;         /* (2.1: the lists' pages, the banks' wheel) */
                 frames(2);
-                CHECK(!lnp_spk, "1.2.1 picker, SELECT: out of it");
+                CHECK(!lnp_spk, "1.2.1 picker, the banks' wheel: out of it");
                 open_page(GR_LSET);
             }
             lnp_pos = (uint8_t)n0;
@@ -1461,8 +1462,8 @@ int main(void)
             open_page(GR_LSONG);
         }
         {   /* (2.1, spec-nav-2.1, replaces 1.x's levels walked by the wheel) the levels' wheel (EN_PRESET): on STAGE the
-             * next / previous bank in BANK LIST's order, STAGE stays; in the three lists their rows (as KNOB 1);
-             * anywhere else nothing */
+             * next / previous bank in BANK LIST's order, STAGE stays; in the three lists their pages (2.1, the wheels
+             * swapped there: the rows on the presets' wheel, EN_SELECT, as KNOB 1); anywhere else nothing */
             uint32_t w = fl_erases + fl_progs, k;
             uint8_t c0, p0;
             go_home();
@@ -1486,11 +1487,19 @@ int main(void)
             open_page(GR_LSET);
             lnp_pos = 0, frames(2);
             p0 = lnp_set.n;
-            wheel(1);
+            encs[panel.enc[EN_SELECT]] += 1, frames(2), fm1_ms += 200;   /* (2.1, the coordinator: the wheels swapped on
+                                                          * the lists: the presets' wheel the rows, the banks' the pages) */
             CHECK(!lnp_stage && cur_page()->graph == GR_LSET && (lnp_pos == 1u || p0 < 2u),
-                  "wheel: BANK LIST, down: the next row, as KNOB 1 (%u)", (unsigned)lnp_pos);
+                  "presets' wheel: BANK LIST, down: the next row, as KNOB 1 (%u)", (unsigned)lnp_pos);
+            encs[panel.enc[EN_SELECT]] -= 1, frames(2), fm1_ms += 200;
+            CHECK(cur_page()->graph == GR_LSET && lnp_pos == 0u, "presets' wheel: BANK LIST, up: the row before (%u)",
+                  (unsigned)lnp_pos);
             wheel(-1);
-            CHECK(cur_page()->graph == GR_LSET && lnp_pos == 0u, "wheel: BANK LIST, up: the row before (%u)", (unsigned)lnp_pos);
+            CHECK(!lnp_stage && cur_page()->graph == GR_LLIB, "banks' wheel: BANK LIST, up: BANKS (%u)",
+                  (unsigned)cur_page()->graph);
+            wheel(1);
+            CHECK(cur_page()->graph == GR_LSET && fl_erases + fl_progs == w, "banks' wheel: BANKS, down: BANK LIST (%u)",
+                  (unsigned)cur_page()->graph);
             open_page(GR_LSND);
             k = ui.page;
             wheel(1);
@@ -1683,7 +1692,7 @@ int main(void)
             up_ui(1, sl);
             open_page(GR_LSET);
             lnp_slot = (uint8_t)((lnp_cur + 1u) % LNP_SONGS);
-            encs[panel.enc[EN_SELECT]] -= 1;             /* (2.1: BANKS is before BANK LIST) */
+            encs[panel.enc[EN_PRESET]] -= 1;             /* (2.1: BANKS is before BANK LIST; the banks' wheel) */
             frames(2);
             CHECK(cur_page()->graph == GR_LLIB && lnp_slot == lnp_cur, "N9: SONGS opens on the song loaded (%u, %u)",
                   (unsigned)lnp_slot, (unsigned)lnp_cur);
@@ -3717,16 +3726,16 @@ int main(void)
             CHECK(!lnp_stage && cur_page()->graph == GR_LLIB && lnp_slot == lnp_cur && k == 2u && n == 3u,
                   "1.2.1 BANKS: SAVE on STAGE opens the banks' list (last shown) on the song loaded, 2/3 (%u %u/%u)",
                   cur_page()->graph, k, n);
-            lnp_page_walk(1);
+            lnp_page_step(1);
             k = page_pos(&n);
             CHECK(cur_page()->graph == GR_LSET && k == 3u, "1.2.1 BANKS: SELECT on: the setlist, 3/3 (%u/%u)", k, n);
-            lnp_page_walk(-1);
+            lnp_page_step(-1);
             CHECK(cur_page()->graph == GR_LLIB, "1.2.1 BANKS: SELECT back: the banks' list");
             lnp_open_graph(GR_LSONG);
             lnp_home_tap();
             frames(2);
             CHECK(cur_page()->graph == GR_LLIB, "1.2.1 BANKS: HOME from the song's level: the banks' list (last shown)");
-            lnp_page_walk(1);
+            lnp_page_step(1);
             lnp_stage = 1;
             frames(2);
             lnp_save_tap();

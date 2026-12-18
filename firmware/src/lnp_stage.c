@@ -1456,9 +1456,41 @@ UI_SMALL static void lnp_home_tap(void)
  *   STAGE        the bank before / after in BANK LIST at once, no list (lnp_step: playing, it waits for STOP; the
  *                next detent from the one waiting). Edits not saved: NOT SAVED asks (lnp_nsv_hold); the answer is a
  *                detent after the knob rested (LNP_BW_REST), so the turn that asked never answers it
- *   the lists    PRESETS, BANKS, BANK LIST: KNOB 1's, the rows (and PUT IN BANK's places, ADD's picker)
+ *   the lists    PRESETS, BANKS, BANK LIST: the pages (the wheels swapped there, lnp_lists_wheel below)
  *   elsewhere    nothing (2.0.1: a knob turned by mistake changes nothing under the page)
  * GLO, a layer held: nothing. Show: lnp_show_input (unchanged) */
+/* (2.1, the coordinator 2026-12-18, final) THE LISTS' WHEELS, the one place they are decided. On the three lists
+ * (PRESETS 1/3, BANKS 2/3, BANK LIST 3/3; not on STAGE, HOME or the menu):
+ *   the presets' wheel (role EN_SELECT: the FM-1's printed PRESETS, the SMK-37's K3)  the ROWS, KNOB 1's steps
+ *                (PRESETS: each row heard, as KNOB 1; PUT IN BANK's places, ADD's picker too)
+ *   the banks' wheel (role EN_PRESET: the FM-1's printed SELECT, the SMK-37's K2), and the SMK's < >   the PAGES
+ *                PRESETS / BANKS / BANK LIST (lnp_page_step: out of PRESETS the preset given back, no wrap)
+ * LNP_LISTS_SWAP 0 puts them back as 2.1 had them first (the pages' wheel the pages, the levels' wheel the rows).
+ * Everywhere else the roles are as they were: the pages' wheel walks a level's pages (lnp_page_step), the levels'
+ * wheel nothing (STAGE: the bank) */
+#ifndef LNP_LISTS_SWAP
+#define LNP_LISTS_SWAP 1
+#endif
+UI_SMALL static int lnp_on_lists(void)                  /* 1: one of the three lists is shown (rehearsal) */
+{
+    const page_t *pg = cur_page();
+    return !LNP_SEQ_UI && !lnp_stage && !lnp_show && !ui.home && !ui.menu && pg->fam == FAM_SAVE && lnp_level(pg) == 1u;
+}
+UI_SMALL static uint32_t lnp_lists_pages_role(void)     /* the role whose steps walk the pages here (the SMK's < >) */
+{
+    return LNP_LISTS_SWAP && lnp_on_lists() ? EN_PRESET : EN_SELECT;
+}
+UI_SMALL static int lnp_lists_wheel(uint32_t role, int32_t s)   /* role turned s on a list: 1 done here */
+{
+    if (!s || !lnp_on_lists())
+        return 0;
+    if ((role == EN_SELECT) == !LNP_LISTS_SWAP)
+        return lnp_page_step(s);                         /* (the pages) */
+    fm1_irq_off();                                       /* (the rows: KNOB 1's steps this pass, as ALGORITHM's, */
+    lnp_rmt_steps(EN_K1, s);                             /* lnp_on_algo) */
+    fm1_irq_on();
+    return 1;
+}
 #define LNP_BW_MS 150u                                   /* (a bank a detent, at most one each 150 ms: the load's time) */
 #define LNP_BW_REST 400u
 static uint32_t lnp_bw_t, lnp_bw_at;                     /* the last detent; the last bank asked for */
@@ -1485,7 +1517,6 @@ UI_SMALL static void lnp_bank_wheel(int32_t s)
 }
 UI_SMALL static void lnp_lvl_wheel(void)
 {
-    const page_t *pg = cur_page();
     int32_t s;
     if (LNP_SEQ_UI || ui.menu || ui.hold_kind || layer_now() != LY_PLAY)
         return;
@@ -1497,10 +1528,8 @@ UI_SMALL static void lnp_lvl_wheel(void)
         return;
     if (lnp_stage) {
         lnp_bank_wheel(s);
-    } else if (!ui.home && pg->fam == FAM_SAVE && lnp_level(pg) == 1u) {
-        fm1_irq_off();                                   /* (as ALGORITHM, lnp_on_algo: KNOB 1's steps this pass) */
-        lnp_rmt_steps(EN_K1, s);
-        fm1_irq_on();
+    } else {
+        lnp_lists_wheel(EN_PRESET, s);                   /* (the lists: the pages, LNP_LISTS_SWAP; elsewhere nothing) */
     }
 }
 static void lnp_drums_open(uint32_t page);              /* (lnp_play.c) */
