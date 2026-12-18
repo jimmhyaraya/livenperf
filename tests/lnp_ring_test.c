@@ -126,7 +126,7 @@ int main(void)
                     trk[i].p[P_ATK] = (int16_t)(trk[i].p[P_ATK] < 100 ? trk[i].p[P_ATK] + 7 : trk[i].p[P_ATK] - 7);
             ui.msg[0] = 0;
             lnp_play_place(d != LNP_NONE ? d : c), blocks(2);
-            CHECK(str_eq(ui.msg, "LOST: SOUND NOT STORED"), "5: every player edited: the one taken said (%s)", ui.msg);
+            CHECK(str_eq(ui.msg, "LOST: PRESET NOT STORED"), "5: every player edited: the one taken said (%s)", ui.msg);
         }
     }
 

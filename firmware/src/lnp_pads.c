@@ -106,7 +106,7 @@ UI_SMALL static void lnp_smk_four(uint32_t p)            /* (2.0) one of them hi
 {
     if (p == LNP_SP_SDN || p == LNP_SP_SUP) {
         if (lnp_cur == LNP_NONE)
-            ui_message("NO SONG LOADED");
+            ui_message("NO BANK LOADED");
         else
             lnp_sound_step(p == LNP_SP_SDN ? -1 : 1);
     } else if (p == LNP_SP_STOP) {
@@ -639,7 +639,7 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
 UI_SMALL static void lnp_smk_sound(uint32_t p)
 {
     if (lnp_cur == LNP_NONE)                             /* (0.9, Jim: what to do, said) */
-        ui_message("NO SONG LOADED");
+        ui_message("NO BANK LOADED");
     else if (lnp_list_pos(p) == LNP_NONE)
         ui_message("EMPTY PLACE");
     else
@@ -657,7 +657,7 @@ UI_SMALL static void lnp_smk_press(uint32_t p)
     }
     if (LNP_SMK_TOP(p)) {                                /* a part: as a STAGE-layer key (QUANT: on its bar) */
         if (lnp_cur == LNP_NONE)
-            ui_message("NO SONG");
+            ui_message("NO BANK");
         else if (p < lnp_scn_count())
             lnp_scene_go(p);
         else
@@ -751,7 +751,7 @@ static void lnp_pads_rgb(uint8_t c[LNP_NPAD][3])
 UI_SMALL static void lnp_pads_mode_next(void)            /* STAGE -> PLAY -> SOUNDS -> SONG+TRACKS (2.0.1: said
                                                           * "PADS: SONGS", no tracks in 2.0) -> ENGINE (2.0.1) */
 {
-    static const char *const M[LNP_PADS_N] = {"PADS: STAGE", "PADS: PLAY", "PADS: SOUNDS", "PADS: SONGS", "PADS: ENGINE"};
+    static const char *const M[LNP_PADS_N] = {"PADS: STAGE", "PADS: PLAY", "PADS: PRESETS", "PADS: BANKS", "PADS: ENGINE"};
     lnp_smk_play = (uint8_t)((lnp_smk_play + 1u) % LNP_PADS_N);   /* (1.1: SONG + TRACKS; 2.0.1: ENGINE) */
     ui_message(M[lnp_smk_play]);
     lnp_set_touch();                                     /* (0.7: remembered, the setlist's ext[6]) */
@@ -888,7 +888,7 @@ _Static_assert(LNP_FD_DEST(2u) == LNP_FD_FILTER && LNP_FD_DEST(6u) == LNP_FD_MAS
 static const char *const LNP_FDN[LNP_FD_N] = {"OFF", "LEVEL", "FILTER", "SPACE", "DUST", "PUNCH", "MASTER", "REV",
                                               "DLY", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4", "PARAM", "CC"};
 /* (2.0 "sounds") a fader on the chosen sound or the drums: the codes of T1-T3 (1.x) read as SND */
-static const char *const LNP_FTN[NTRK + 1u] = {"SND", "SND", "SND", "SND", "DR"};
+static const char *const LNP_FTN[NTRK + 1u] = {"PRST", "PRST", "PRST", "PRST", "DR"};   /* (2.1: was SND) */
 #define LNP_FD_TRK(d) ((d) == LNP_FD_LEVEL || (d) == LNP_FD_REV || (d) == LNP_FD_DLY || (d) == LNP_FD_PARAM)
 #define LNP_FD_DB 3                                      /* the dead band, and how near counts as caught */
 _Static_assert(NTRK + 1u == 5u && LNP_FD_CPRM == 27u, "lnp_song.c: the codes' tracks");
@@ -1170,7 +1170,7 @@ UI_SMALL static void lnp_cols_fad(void)
     if (d == LNP_FD_CC)
         fmt_int(v, lnp_fd_arg(i)), draw_column(2, "CC", v, "", VAL(2u), -1, ICON_AUTO);
     else
-        draw_column(2, "SOUND", LNP_FD_TRK(d) ? LNP_FTN[lnp_fd_trk(i)] : "--", "", LNP_FD_TRK(d) ? VAL(2u) : C_DIM, -1,
+        draw_column(2, "ON", LNP_FD_TRK(d) ? LNP_FTN[lnp_fd_trk(i)] : "--", "", LNP_FD_TRK(d) ? VAL(2u) : C_DIM, -1,
                     ICON_AUTO);
     draw_column(3, "PARAM", d == LNP_FD_PARAM && lnp_fd_pdesc(i) ? lnp_fd_pdesc(i)->label : "--", "",
                 d == LNP_FD_PARAM ? VAL(3u) : C_DIM, -1, ICON_AUTO);

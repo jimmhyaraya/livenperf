@@ -108,7 +108,7 @@ static void api(void)
     CHECK(!lnp_glo_help(GR_LPED, 0, &m), "the pedal's page: its list, no help, with its channel on");
     CHECK(!lnp_glo_help(GR_LTCH, 4, &m), "PLAYER CH: no taken channel, four lines");
     s = lnp_glo_help(GR_LTCH, 2, &m);
-    CHECK(s && !strcmp(s, "P1-P3: THE 3 SOUND PLAYERS"), "PLAYER CH: the players said (%s)", s ? s : "-");
+    CHECK(s && !strcmp(s, "P1-P3: THE 3 PRESET PLAYERS"), "PLAYER CH: the players said (%s)", s ? s : "-");
     CHECK(!lnp_glo_help(GR_LGRV, 0, &m) && !lnp_glo_help(GR_LFAD, 0, &m), "a page without help: none");
     s = lnp_glo_help(GR_LINFO, 0, &m);                   /* INFO: the credits, no testers yet */
     CHECK(s && !strcmp(s, "BY JIMMHY ARAYA") && lnp_glo_help(GR_LINFO, 2, &m) && !lnp_glo_help(GR_LINFO, 3, &m),

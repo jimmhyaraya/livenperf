@@ -678,5 +678,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   writes them (lnp_parts.c lnp_ccm_back). tests/lnp_bk_test.c "M2".
 - LIVEnPERF 2.0 (QA BF-H-01): ui_studio.c drum_screen_input, ALGORITHM: lnp_on_algo first (the tempo on the drums'
   pages, as on STAGE and GROOVE), SLOOP's track_select only when it declines (LNP_SEQ_UI). tests/lnp_tempo_test.c 6.
+- LIVEnPERF 2.1 (Jim 2026-12-18, the names PRESET / BANK / BANK LIST): upreset.c up_ui "DRUMS: NO PRESET" (was DRUM
+  TRACK: NO SOUND), as lnp_pages.c says it. SLOOP's own song arranger texts (project.c, ui_song.c, ui_layers.c,
+  ui_studio.c, ui_input.c) keep SONG: that song is the arrangement, not a bank.
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

@@ -130,7 +130,7 @@ UI_SMALL static void lnp_play_place(uint32_t place)
         lnp_player_cut(t);
         lnp_snd_on(t, place);
         if (lost)
-            ui_message("LOST: SOUND NOT STORED");
+            ui_message("LOST: PRESET NOT STORED");
     }
     trk[t].p[P_MUTE] = 0;
     lnp_puse[t] = ++lnp_pclk;
@@ -158,7 +158,7 @@ UI_SMALL static void lnp_sound_step(int32_t d)
     if (i == LNP_NONE)
         i = d > 0 ? 0u : n - 1u;
     else if ((d < 0 && !i) || (d > 0 && i + 1u >= n)) {
-        ui_message(d < 0 ? "FIRST SOUND" : "LAST SOUND");
+        ui_message(d < 0 ? "FIRST PRESET" : "LAST PRESET");
         return;
     } else                                               /* (2.0, QA VIBE D3, the coordinator: a turn's detents all
                                                           * counted, up to the list's ends) */
@@ -336,7 +336,7 @@ UI_SMALL static void lnp_mix_walk(int32_t d)
         if (d < 0 && n)
             lnp_play_place(lnp_place_of(n - 1u));        /* (lnp_play_place: the cursor back on the sounds) */
         else
-            ui_message(n ? "THE DRUMS: LAST" : "NO SOUNDS YET");
+            ui_message(n ? "THE DRUMS: LAST" : "NO PRESETS YET");
     } else if (d > 0 && i + 1u >= n) {
         lnp_mix_dr = 1;
     } else {
@@ -366,7 +366,7 @@ UI_SMALL static int lnp_on_tracks_draw(void)     /* 1: MIX drawn (a song loaded)
 {
     static uint32_t rows;
     static char v[4][8];
-    static const char *const lab[4] = {"SOUND", "LEVEL", "SWING", "PAN"};
+    static const char *const lab[4] = {"PRESET", "LEVEL", "SWING", "PAN"};
     int32_t ratio[4], pn;
     uint32_t n, tot, cur, first, r, h, lv;
     char nm[16], eng[10], pb[6];
@@ -491,7 +491,7 @@ UI_SMALL static void lnp_knob_layer(uint32_t slot, int32_t steps)
     uint32_t n = lnp_nsounds(), i, c = 0, at = 0, l;
     uint8_t list[LNP_SNDS + 1u];
     if (lnp_place >= LNP_SNDS || !n) {
-        ui_message("CHOOSE A SOUND");
+        ui_message("CHOOSE A PRESET");
         return;
     }
     if (slot == 0u) {
@@ -531,7 +531,7 @@ UI_SMALL static void lnp_graph_layer(void)
     for (r = 0; r < 2u; r++) {
         uint32_t p = r ? l : lnp_place;
         int32_t y = 8 + (int32_t)r * 24;
-        cv_text(8, y, &FONT_S, r ? "+ LAYER" : "SOUND", r ? RGB(190, 120, 255) : C_AMB);
+        cv_text(8, y, &FONT_S, r ? "+ LAYER" : "PRESET", r ? RGB(190, 120, 255) : C_AMB);
         if (p < LNP_SNDS) {
             fmt_int(num, (int32_t)p + 1);
             cv_text(84, y, &FONT_S, num, C_DIM);
@@ -551,7 +551,7 @@ UI_SMALL static void lnp_graph_layer(void)
         str_cpy(h + str_len(h), ": KEYS PLAY BOTH", sizeof h - str_len(h));
         cv_text(8, 64, &FONT_S, h, C_DIM);
     } else {
-        cv_text(8, 64, &FONT_S, lnp_bw("KNOB 2: ADD A SOUND"), C_DIM);
+        cv_text(8, 64, &FONT_S, lnp_bw("KNOB 2: ADD A PRESET"), C_DIM);
         cv_text(8, 80, &FONT_S, "TO PLAY WITH IT", C_DIM);
     }
 }

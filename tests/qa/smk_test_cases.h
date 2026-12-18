@@ -1107,7 +1107,7 @@ static void case_bmap(void)
           lnp_view.col[0].lb, lnp_view.col[0].val);
     /* < > modes: SONGS (also on pages), PAGES (also on STAGE), OFF */
     {
-        static const char *const LR[4] = {"AUTO", "SONGS", "PAGES", "OFF"};
+        static const char *const LR[4] = {"AUTO", "BANKS", "PAGES", "OFF"};   /* (2.1: SONGS said BANKS) */
         uint32_t m, c0, pg;
         for (m = 1; m < 4u; m++) {
             open_glo_graph(GR_LMAP);
@@ -1536,10 +1536,11 @@ static void case_unsaved(void)
         pads_set_mode(0);
     }
 }
-/* the header's mark of the pads' mode (lnp_stage.c: PLAY "PADS", SOUNDS "SNDS"; the manual: PADS while PLAY is on) */
+/* the header's mark of the pads' mode (lnp_stage.c: PLAY "PADS", SOUNDS "SNDS", 2.1 "PRST"; the manual: PADS while PLAY
+ * is on) */
 static void case_header_mode(void)
 {
-    static const char *const W[4] = {"", "PADS", "SNDS", ""};
+    static const char *const W[4] = {"", "PADS", "PRST", ""};
     uint32_t m;
     force_stage();
     for (m = 0; m < 4u; m++) {
@@ -1549,8 +1550,8 @@ static void case_header_mode(void)
         if (W[m][0])
             CHECK("SMK-HD-1", drawn(W[m]), "mode %u: the header should say %s", m, W[m]);
         else
-            CHECK("SMK-HD-1", !drawn("PADS") && !drawn("SNDS"), "mode %u (%s): the header says %s", m,
-                  m ? "SONG+TRACKS" : "STAGE", drawn("PADS") ? "PADS (as PLAY)" : "SNDS");
+            CHECK("SMK-HD-1", !drawn("PADS") && !drawn("PRST"), "mode %u (%s): the header says %s", m,
+                  m ? "SONG+TRACKS" : "STAGE", drawn("PADS") ? "PADS (as PLAY)" : "PRST");
     }
     pads_set_mode(0);
 }

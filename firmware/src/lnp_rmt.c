@@ -380,8 +380,8 @@ UI_SMALL static void lnp_ch_lbl(char *b, uint32_t c)     /* "CH 5", "OFF" */
     fmt_int(b + 3, (int32_t)c);
 }
 #if LNP_MLAST
-/* (2.0, coordinator, QA MIDI 7) the last message in and what it came to, by the maps as they are now: "C21/1 > SONG+",
- * "N36/10 > DRUMS", "C74/1 > SOUND", "C21/5 > IGNORED"; none yet: "--" */
+/* (2.0, coordinator, QA MIDI 7) the last message in and what it came to, by the maps as they are now: "C21/1 > BANK+",
+ * "N36/10 > DRUMS", "C74/1 > PRESET", "C21/5 > IGNORED"; none yet: "--" */
 UI_SMALL static void lnp_min_what(char *b)
 {
     uint32_t m = lnp_min, s = (m >> 24) & 15u, ch = ((m >> 16) & 15u) + 1u, d1 = (m >> 8) & 0x7Fu, code, i;
@@ -403,13 +403,13 @@ UI_SMALL static void lnp_min_what(char *b)
         if (lnp_ped[i] == code)
             w = LNP_PAN[i];
     if (ch == lnp_mch && s == 12u && !lnp_mpc_off)
-        w = "SONG";
+        w = "BANK";
     for (i = 0; w[0] == 'I' && code < 256u && i < LNP_RC; i++)
         if (lnp_rc[i] == code && lnp_rc_ch(i) == ch)
             w = LNP_RCN[i];
     if (w[0] == 'I') {
         if (ch == lnp_pch && s != 12u)                   /* (QA QW-V20-M3: a PC with PC off does nothing: IGNORED) */
-            w = s == 9u ? "KEYS" : "SOUND";
+            w = s == 9u ? "KEYS" : "PRESET";
         else if (s == 9u && song.g[G_DRCH] && ch == (uint32_t)song.g[G_DRCH])
             w = "DRUMS";
         else if (lnp_multi && midi_own(ch - 1u))
@@ -519,7 +519,7 @@ typedef struct {
     uint8_t x, y, tone, knob;
 } lnp_ghl_t;
 #define LNP_GH_BW 0x80u
-static const lnp_ghl_t LNP_GH_PLAY[] = {{"QUANT: A SONG ASKED FOR", 14, 4, 4, 0},   /* (2.0.1, Web Dev: no parts since 1.1) */
+static const lnp_ghl_t LNP_GH_PLAY[] = {{"QUANT: A BANK ASKED FOR", 14, 4, 4, 0},   /* (2.0.1, Web Dev: no parts since 1.1) */
                                         {"COMES ON THE BAR", 14, 22, 4, 0},          /* (2.0.1, QA P201-H-02) */
                                         {"COUNT IN: A BAR OF CLICKS", 14, 44, 2, 1},
                                         {"BEFORE PLAY", 14, 62, 2, 1},
@@ -543,7 +543,7 @@ static const lnp_ghl_t LNP_GH_VEL[] = {{"PLAYED", 152, 24, 2, 0xFF},
                                        {"ENGINE: EACH HAS ITS CURVE", 0, 0, 2, 3},
 #endif
 };
-static const lnp_ghl_t LNP_GH_MCH[] = {{"KEYS PLAY THE SOUND IN USE", 14, 62, 2, 0}, {0, 14, 80, 1, 3},
+static const lnp_ghl_t LNP_GH_MCH[] = {{"KEYS PLAY THE PRESET IN USE", 14, 62, 2, 0}, {0, 14, 80, 1, 3},
 #if LNP_GH_ALL
                                        {"CTRL: REMOTE KNOBS, BUTTONS", 0, 0, 2, 1},
                                        {"PEDAL: FOOT SWITCHES AND PC", 0, 0, 2, 2},
@@ -556,12 +556,12 @@ static const lnp_ghl_t LNP_GH_GLOBAL[] = {{"CLICK: METRONOME (OR IN REC)", 0, 0,
                                           {"CLOCK: SENDS THE MIDI CLOCK", 0, 0, 2, 3}};   /* (no USB, TRS named:
                                                                                      * the VIBE's MIDI is its host's) */
 #endif
-static const lnp_ghl_t LNP_GH_MIDI[] = {{"PC n ON PEDAL CH: SONG n+1", 14, 4, 4, 0},   /* (DIM: PC off, or no PEDAL CH) */
+static const lnp_ghl_t LNP_GH_MIDI[] = {{"PC n ON PEDAL CH: BANK n+1", 14, 4, 4, 0},   /* (DIM: PC off, or no PEDAL CH) */
                                         {"OUT: THE KEYS, OR SEQ TOO", 14, 22, 4, 1},
                                         {"BEND: PITCH BEND RANGE", 14, 40, 4, 2},
                                         {"DRMAP: THE DRUMS' NOTES", 14, 58, 4, 3}};
 static const lnp_ghl_t LNP_GH_TCH[] = {{0, 14, 4, 4, 0xFF}, {0, 14, 22, 2, 0xFF},
-                                       {"P1-P3: THE 3 SOUND PLAYERS", 14, 44, 2, 0xFF},   /* (2.0, no T1-T3) */
+                                       {"P1-P3: THE 3 PRESET PLAYERS", 14, 44, 2, 0xFF},   /* (2.0, no T1-T3) */
                                        {"MIDI OUT: EACH PLAYER'S CH", 14, 62, 2, 0xFF}, {0, 14, 84, 1, 0xFF}};
 static const lnp_ghl_t LNP_GH_PED[] = {{"PEDAL CH OFF", 14, 22, 1, 0xFF}, {"SET IT IN GLO 4" LNP_GLO_OF, 14, 40, 1, 0xFF}};
 static const lnp_ghl_t LNP_GH_RMT[] = {{"REMOTE OFF", 14, 22, 1, 0xFF},
@@ -574,8 +574,8 @@ static const lnp_ghl_t LNP_GH_SETUP[] = {{"KNOB 4, SAVE: CALIB, RESET", 14, 4, 4
                                          {"CALIB: TEACH THE CONTROLS", 14, 26, 2, 3},
                                          {"LIGHTS, AUDIO: NEXT PAGE", 14, 44, 2, 0xFF},
                                          {"KNOBS: REMOTE ABS OR REL", 14, 62, 1, 0},   /* (1.4.3, QA E5) */
-                                         {"\1NAMES: SONGS OR BANKS", 14, 80, 1, 1},   /* (1.1, Jim; as it is) */
-                                         {"TIPS: STAGE  RESET: FACTORY", 14, 98, 1, 2}};   /* (1.1: VELO its own page) */
+                                         {"TIPS: STAGE  RESET: FACTORY", 14, 80, 1, 2}};   /* (1.1: VELO its own page; 2.1:
+                                                          * no NAMES) */
 static const lnp_ghl_t LNP_GH_SET2[] = {{"LIGHTS: THE BUTTONS' LEDS", 14, 4, 2, 0},
                                         {"OUTPUT: STEREO OR MONO", 14, 22, 2, 1},
                                         {"LOWCUT: LESS LOW END", 14, 40, 2, 2},
