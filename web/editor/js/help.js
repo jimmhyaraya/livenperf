@@ -126,7 +126,20 @@ function wireHosts() {
     viaKey = true;
     if (cur && !pinned && cur.anchor && !/^(Tab|Shift|Escape|Control|Alt|Meta)$/.test(e.key)) close();   // (a value changed or a letter typed: the text steps aside)
   }, true);
-  document.addEventListener("pointerdown", () => { viaKey = false; clearTimeout(tHost); }, true);
+  // (QW-31-H01) a touch screen has no hover: holding a finger on a control (0.55 s) opens its text, and the tap that follows does nothing
+  let tLong = 0, longX = 0, longY = 0, longDone = 0;
+  const longStop = () => clearTimeout(tLong);
+  document.addEventListener("pointerdown", (e) => {
+    viaKey = false; clearTimeout(tHost); longStop();
+    if (e.pointerType !== "touch") return;
+    const h = hostOf(e.target); if (!h || (e.target.closest && e.target.closest(".hlp"))) return;
+    longX = e.clientX; longY = e.clientY;
+    tLong = setTimeout(() => { if (!h.isConnected) return; longDone = Date.now(); open(h, hostText(h), h.dataset.hside, true, h); }, 550);
+  }, true);
+  document.addEventListener("pointermove", (e) => { if (e.pointerType === "touch" && Math.hypot(e.clientX - longX, e.clientY - longY) > 10) longStop(); }, true);
+  document.addEventListener("pointerup", longStop, true); document.addEventListener("pointercancel", longStop, true);
+  document.addEventListener("contextmenu", (e) => { if (Date.now() - longDone < 1500) e.preventDefault(); }, true);
+  document.addEventListener("click", (e) => { if (Date.now() - longDone < 700) { e.preventDefault(); e.stopPropagation(); longDone = 0; } }, true);
   document.addEventListener("focusin", (e) => {
     const h = hostOf(e.target);
     if (!h || !viaKey || pinned) return;

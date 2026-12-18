@@ -41,7 +41,7 @@ import { SND_STR } from "./i18n-sounds.js";
 import { helpOn as hOn, helpIcon as hIcon } from "./help.js";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.31.1";
+export const EDITOR_VERSION = "0.31.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -155,14 +155,16 @@ let sayTimer = 0;
 // (Jim 2026-12-18) the notices float (css #msg: fixed, bottom centre) and never push the page: a click on one closes it; ok and info fade after 7 s, errors and warnings stay
 function say(text, kind = "", again) {
   const m = $("msg"); said = again || null; m.textContent = text; m.className = "banner toast " + kind; m.hidden = !text;
-  clearTimeout(sayTimer); m.onclick = () => { m.hidden = true; };
+  m.setAttribute("role", kind === "err" || kind === "warn" ? "alert" : "status");
+  clearTimeout(sayTimer); m.onclick = () => { m.hidden = true; }; m.onmouseenter = () => clearTimeout(sayTimer);
   if (text && (kind === "ok" || kind === "")) sayTimer = setTimeout(() => { if (m.textContent === text) m.hidden = true; }, 7000);
 }
 const sayK = (k, vars, kind = "") => say(T(k, vars), kind, () => sayK(k, vars, kind));
 function sayErr(e) {
   console.error(e);
   const k = e && e.key;
-  if (k === "read") say(T("read_", { d: e.message }), "err");
+  const na = e && /^no answer to command (\d+)/.exec(e.message || "");
+  if (k === "read") say(na ? T("noAnswer", { n: na[1] }) : T("read_", { d: e.message }), "err");
   else if (k && STR.en[k]) sayK(k, { d: e.message }, k === "playing" || k === "showMode" ? "warn" : "err");
   else if (e && /^no answer to command (\d+)/.test(e.message || "")) say(T("noAnswer", { n: /(\d+)/.exec(e.message)[1] }), "err");
   else say(T("write", { d: (e && e.message) || e }), "err");
@@ -189,6 +191,7 @@ function header() {
   for (const e of document.querySelectorAll("[data-t]")) e.textContent = T(e.dataset.t);
   for (const e of document.querySelectorAll("[data-tip]")) e.title = T(e.dataset.tip);   // (Jim: what each button is for)
   $("bLang").textContent = T("lang");
+  for (const a of document.querySelectorAll("footer.foot a")) if (/emu/.test(a.getAttribute("href"))) a.textContent = T("emu");   // (QW-31-H09)
   const s = $("status");
   s.textContent = dev ? T("connectedTo", { name: dev.label || dev.name }) : st.source === "file" ? T("fromFile") : T("notConnected");
   s.className = "pill" + (dev ? " on" : "");
@@ -259,7 +262,7 @@ async function send() {
     }
     ids.length ? sayK("sendOk", { n }, "ok") : sayK("nothingToSend", null, "ok");
   } catch (e) {
-    if (e.done && e.done.length) sayK("partial", { done: e.done.map(objName).join(", "), left: e.left.map(objName).join(", "), why: T(e.key && STR.en[e.key] ? e.key : "write", { d: e.message }) }, "err");
+    if (e.done && e.done.length) sayK("partial", { done: e.done.map(objName).join(", "), left: e.left.map(objName).join(", "), why: /^no answer to command (\d+)/.test(e.message || "") ? T("noAnswer", { n: /(\d+)/.exec(e.message)[1] }) : T(e.key && STR.en[e.key] ? e.key : "write", { d: e.message }) }, "err");
     else sayErr(e);
   }
   finally { busy = false; progress(null); render(); }
@@ -721,6 +724,7 @@ const browseBtns = (tag) => (dev && st.info ? h("span", { class: "brw" },
   hp(h("button", { class: "small", title: T("tipBrwUp"), "aria-label": T("tipBrwUp"), onclick: () => browseStep(-1, tag) }, ic("up")), "snd.brwUp"),
   hp(h("button", { class: "small", title: T("tipBrwDn"), "aria-label": T("tipBrwDn"), onclick: () => browseStep(1, tag) }, ic("dn")), "snd.brwDn")) : null);
 window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { const m = $("msg"); if (m && !m.hidden && !document.querySelector(".hlp-pop:not([hidden])")) { m.hidden = true; clearTimeout(sayTimer); } }   // (QW-31-T02)
   if (undo && undo.ok && !undo.ok()) undo = null;
   if ((e.key === "z" || e.key === "Z") && (e.ctrlKey || e.metaKey) && !e.shiftKey && !sed && undo && undo.where === "drop") {   // (RD-25: Ctrl+Z undoes the last drop; a text field keeps its own)
     const tn = e.target && e.target.tagName;
@@ -1612,7 +1616,7 @@ function patternsTab() {
         p || u.length ? h("button", { class: "small danger", title: T("patClearTip2"), "aria-label": T("patClearTip"), onclick: () => clear(i) }, "X") : null));
   });
   return [card(T("patsTitle", { p: pLabel(patL().NPAT - 1) }), h("p", { class: "note" }, T("patsNote", { n: patL().EVN })),
-      h("div", { class: "tablewrap" }, h("table", { class: "snd pats" }, h("thead", {}, h("tr", {}, [["patThPat", "pat.thPat"], ["patThContent", "pat.thContent"], ["patThUsed", "pat.thUsed"], ["patThActs", "pat.thActs"]].map(([k, id]) => h("th", {}, T(k), pHelp(id, T(k)))))), h("tbody", {}, rows)))),
+      h("div", { class: "tablewrap", style: "overflow-x:auto;max-width:100%" }, h("table", { class: "snd pats" }, h("thead", {}, h("tr", {}, [["patThPat", "pat.thPat"], ["patThContent", "pat.thContent"], ["patThUsed", "pat.thUsed"], ["patThActs", "pat.thActs"]].map(([k, id]) => h("th", {}, T(k), pHelp(id, T(k)))))), h("tbody", {}, rows)))),
     card(T("patEditing", { p: pLabel(i0) }), h("div", { class: "sed" }, h("fieldset", { class: "pg pat" },
       usesText(i0).length ? h("p", { class: "note" }, T("patUsedBy", { u: usesText(i0).join(", ") })) : null,
       bank[i0] && patL() === PBANK_L.old ? h("div", { class: "row" }, pField(T("patNext"),
@@ -1658,8 +1662,9 @@ function soundEditor(s) {
     sed.fly.add(id);
     const x = sed;
     sq(async () => {
-      while (x.want[id] !== undefined) { const w = x.want[id]; delete x.want[id]; await x.se.set(x.d, id, w); }
-      x.fly.delete(id); touched(); redrawViz(x);
+      try { while (x.want[id] !== undefined) { const w = x.want[id]; delete x.want[id]; await x.se.set(x.d, id, w); } }
+      finally { x.fly.delete(id); }                        // (QW-31-S3: a control whose write got no answer must not stay "in flight")
+      touched(); redrawViz(x);
       if (x.d.kind !== 1 || id < st.info.pe0 || sed !== x) return;   // an engine id: the engine may rename or hide its others
       const ids = Array.from({ length: 8 }, (_, i) => st.info.pe0 + i), nd = await x.se.describe(x.d.engine, ids, true);
       if (sed === x && ids.some((i) => JSON.stringify(nd[i]) !== JSON.stringify(x.desc[i]))) { Object.assign(x.desc, nd); render(); }
@@ -2114,7 +2119,7 @@ function velCard() {
   const hv = (id, name) => helpIcon("glo." + id, { h, T, name });
   return h("section", { class: "card" }, h("h2", {}, T("gloVelT") + " (GLO > VELO)", hv("velo", "GLO > VELO")), h("p", { class: "note" }, T("gloVelOn")),
     h("div", { class: "tablewrap dev" }, h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("gloEngine")), h("th", {}, T("gloVelCurve"), hv("velcurve", T("gloVelCurve"))), h("th", {}, T("gloVelMin"), hv("velmin", T("gloVelMin"))), h("th", {}, "MAX", hv("velmax", "MAX")))), h("tbody", {}, rows))),
-    h("p", {}, h("button", { class: dirty ? "primary" : "", disabled: !dirty, title: T("tipGloVelApply"), onclick: gloVelApply }, T("gloApply"))));
+    h("p", {}, hp(h("button", { class: dirty ? "primary" : "", disabled: !dirty, title: T("tipGloVelApply"), onclick: gloVelApply }, T("gloApply")), "dev.velApply")));
 }
 function deviceTab() {
   if (!dev) return [h("section", { class: "card" }, h("h2", {}, T("tabDevice")), h("p", { class: "note" }, T("gloConnect")))];
@@ -2158,7 +2163,7 @@ function deviceTab() {
       h("h3", {}, "FX > DLY", hi("dly", "FX > DLY")), h("div", { class: "grid" }, ...page("dly")),
       h("h3", {}, "FX > REV / CHO", hi("rev", "FX > REV / CHO")), h("div", { class: "grid" }, ...page("rev")),
       tchBad.length ? h("p", { class: "banner warn" }, "⚠ " + T("gloTchTaken", { t: tchBad.map((d) => (is20() && d.label20) || d.label).join(", ") })) : null,
-      h("p", {}, h("button", { class: "small", title: T("tipGloReread"), onclick: () => gloLoad(true) }, T("gloReread")))),
+      h("p", {}, hp(h("button", { class: "small", title: T("tipGloReread"), onclick: () => gloLoad(true) }, T("gloReread")), "dev.reread"))),
     h("section", { class: "card" }, h("h2", {}, T("gloLights")), h("p", { class: "note" }, T("gloLightsNote")),
       s1 ? h("div", { class: "grid" },
         // (Elite B13: the other values here are kept at once, so these too: written on each change, no Apply)

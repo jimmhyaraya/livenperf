@@ -101,7 +101,7 @@ export class SoundEditor {
   }
   // take track t (remember it as it is, select it): close() gives it back. Used by open and to audition a DX7 voice
   async borrow(t, kind = 1) {
-    this._last = null;
+    this._last = null; this.before = null;
     const st = await this.state();
     if (st && st.show) throw new DeviceError("soundShow", "SHOW");
     const q = await this.ask(C.TRACK, []);
@@ -163,6 +163,7 @@ export class SoundEditor {
   // the track as it was before open, and the selection
   async close() {
     if (this.t == null) return;
+    if (!this.before) { this.t = null; return; }       // (QW-31-S4: the dump that opens a sound failed: nothing was borrowed to give back)
     const t = this.t, b = this.before;
     this.t = null;
     try {

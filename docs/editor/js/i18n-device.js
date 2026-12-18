@@ -98,6 +98,8 @@ export const DEV_STR = {
     "help.glo.velcurve": "LINEAR: loudness follows the touch. SOFT: a soft touch sounds louder. HARD: loud playing takes a strong touch. S: an S-shaped curve. FIXED: every note plays at one value.",
     "help.glo.velmin": "The softest velocity the curve gives (1 to 127). With FIXED it is the value every note plays at.",
     "help.glo.velmax": "The loudest velocity the curve gives (1 to 127). With FIXED it is not used.",
+  "help.dev.reread": "Reads these global settings from the unit again, for example after you turned a knob or changed a setting on the unit itself.",
+  "help.dev.velApply": "Writes the velocity curves you set here to the unit now. The button is available once a curve has changed.",
   },
   es: {
     tabDevice: "Equipo", tipTabDevice: "Los ajustes propios del equipo (GLO): reloj, MIDI, luces, mapa del remoto",
@@ -194,5 +196,7 @@ export const DEV_STR = {
     "help.glo.velcurve": "LINEAR: el volumen sigue al toque. SOFT: un toque suave suena más fuerte. HARD: tocar fuerte pide un toque firme. S: una curva en forma de S. FIXED: todas las notas suenan con un solo valor.",
     "help.glo.velmin": "La velocidad más suave que da la curva (1 a 127). Con FIXED es el valor con que suena toda nota.",
     "help.glo.velmax": "La velocidad más fuerte que da la curva (1 a 127). Con FIXED no se usa.",
+  "help.dev.reread": "Vuelve a leer estos ajustes globales del equipo, por ejemplo después de girar una perilla o cambiar un ajuste en el equipo mismo.",
+  "help.dev.velApply": "Escribe ahora en el equipo las curvas de velocidad que ajustaste aquí. El botón se habilita cuando una curva ha cambiado.",
   },
 };
