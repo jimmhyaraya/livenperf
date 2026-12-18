@@ -425,7 +425,9 @@ static void flash_who(char *b, size_t n)
 #if QA_V20_CONTRACT
 static uint32_t qa_place0;                                 /* lnp_place before the action (2.0's SELECT check) */
 #endif
-static int knob_act(uint32_t a) { return a >= A_ENC0 && ((a - A_ENC0) / 4u == EN_K1 || (a - A_ENC0) / 4u >= EN_K1); }
+static int knob_act(uint32_t a)                            /* KNOB 1..4, and ALGORITHM: KNOB 1's off STAGE (2.0.1, Jim
+                                                          * 2026-12-18), the tempo on STAGE: it saves as they do */
+{ return a >= A_ENC0 && ((a - A_ENC0) / 4u >= EN_K1 || (a - A_ENC0) / 4u == EN_ALGO); }
 static int arm_act(uint32_t a) { return a == A_SAVEK1 || a == A_SAVEK4 || a == A_SAVEALG; }
 static int save_act(uint32_t a) { return a == A_SAVE || a == A_SAVEH || a == A_SAVE2 || arm_act(a) || a == A_HOMESAVE; }
 static int song_page(void)                                 /* a page that saves itself (the song's level, the setlist) */
