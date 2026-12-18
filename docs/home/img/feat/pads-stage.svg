@@ -13,7 +13,7 @@
 <rect x="68" y="68" width="52" height="52" rx="7" fill="#2f5a3e"/>
 <text x="94" y="99" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" font-weight="700" fill="#f2e6d0">PRST+</text>
 <rect x="126" y="68" width="52" height="52" rx="7" fill="#4e4e4e"/>
-<text x="152" y="99" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" font-weight="700" fill="#f2e6d0">STOP▶</text>
+<text x="152" y="99" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" font-weight="700" fill="#f2e6d0">TAP</text>
 <rect x="184" y="68" width="52" height="52" rx="7" fill="#6b290a"/>
 <text x="210" y="99" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" font-weight="700" fill="#f2e6d0">DRUMS</text>
 <rect x="242" y="68" width="52" height="52" rx="7" fill="#FFB54A"/>
