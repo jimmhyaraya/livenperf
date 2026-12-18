@@ -5,7 +5,9 @@
  * the update loader's (loader.c) and ldr_core.c's record window: none of them may ever reach
  * the head 0x0-0x3FFF, BTIF / USRTRIM 0xC0000-0xC1FFF, USR 0xF4000-0xFDFFF or key_mac 0xFF000-;
  * the store's objects (storage.c), the FM6 voice bank (fm6_vbank.c) and the OTA staging (ota.c) lie
- * inside the allowed windows; ranges that wrap or straddle a boundary are refused. */
+ * inside the allowed windows; ranges that wrap or straddle a boundary are refused.
+ * Yei Edition: the preset store (yei_store.c, FL_YEI_LO..FL_YEI_HI = 0xB1000..0xBAFFF) inside FL_DATA, clear of every
+ * other object and of every protected range. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -79,6 +81,26 @@ int main(void)
                 distinct &= st_sector(o, c) != ST_SMK_VBANK && st_sector(o, c) < 0xAF000u;
         check("FM6 voice bank 0xB0000: in FL_DATA, its own sector; objects below the owner tag 0xAF000",
               distinct && FL_STORE_OK(ST_SMK_VBANK, 0x1000u) && ST_SMK_VBANK == 0xB0000u);
+    }
+    {   /* Yei Edition: the preset store (yei_store.c) */
+        uint32_t ok_in = 1, clash = 0;
+        for (s = FL_YEI_LO; s < FL_YEI_HI; s += 0x1000u) {
+            ok_in &= FL_GUARD(s, 0x1000u) && FL_STORE_OK(s, 0x1000u) && !FL_PROTECTED(s, 0x1000u) &&
+                     FL_GUARD(s + 0xF00u, 256u) && !protected_sector(s);
+            for (o = 0; o < OBJ_COUNT; o++)
+                for (c = 0; c < 2u; c++)
+                    clash += st_sector(o, c) == s;
+            clash += s == ST_SMK_VBANK || s == ST_OWNER_OFF || (s >= FL_OTA_LO && s < FL_OTA_HI) ||
+                     (s >= FL_SMP_LO && s < FL_STOCKTAG_HI);
+        }
+        check("Yei preset store 0xB1000-0xBAFFF: ten sectors, all in FL_DATA and the app's allow-list, none protected",
+              FL_YEI_LO == 0xB1000u && FL_YEI_HI == 0xBB000u && ok_in && FL_YEI_HI <= FL_DATA_HI &&
+              FL_YEI_LO == ST_SMK_VBANK + 0x1000u);
+        check("Yei preset store: no storage.c object, FM6 voice bank, owner tag, OTA staging or sample slot in it",
+              clash == 0);
+        check("Yei preset store: a range from its last sector on into BTIF refused, BTIF protected",
+              FL_GUARD(0xBA000u, 0x1000u) && !FL_GUARD(0xBA000u, 0x7000u) && FL_PROTECTED(0xBA000u, 0x7000u) &&
+              FL_PROTECTED(0xC0000u, 0x1000u));
     }
     check("storage.c: settings 0xAD000/0xAE000, projects from 0x9D000",
           st_sector(OBJ_SETTINGS, 0) == 0xAD000u && st_sector(OBJ_SETTINGS, 1) == 0xAE000u && st_sector(OBJ_PROJECT0, 0) == 0x9D000u);

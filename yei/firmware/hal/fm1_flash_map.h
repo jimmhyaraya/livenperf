@@ -25,6 +25,8 @@
  *   0x04000-0x9CFFF  app area (stock PRCT end)      update loader only (FL_APP)
  *   0x9D000-0xBAFFF  VM: Felucca store (projects, user presets, autosave, FM6 patches, settings,
  *                    owner tag 0xAF000, FM6 voice bank 0xB0000; storage.c)              FL_DATA
+ *                    Yei Edition: 0xB1000-0xBAFFF the user's versions of the presets and the preset order
+ *                    (yei_store.c, yei/YEI-STORAGE.txt)                                FL_YEI (in FL_DATA)
  *   0xBB000-0xBFFFF  VM: M-UPGRADE loader staging + update record (ota.c)          FL_OTA
  *   0xC0000-0xC0FFF  BTIF (BT pairing)              NEVER
  *   0xC1000-0xC1FFF  USRTRIM (key/pad/wheel calibration, "trimdat")   NEVER
@@ -53,6 +55,8 @@
 #define FL_DATA_HI      0x000BB000u
 #define FL_OTA_LO       0x000BB000u                /* M-UPGRADE loader staging, ota.c */
 #define FL_OTA_HI       0x000C0000u
+#define FL_YEI_LO       0x000B1000u                /* Yei Edition: the preset store (yei_store.c), ten sectors at */
+#define FL_YEI_HI       0x000BB000u                /* the top of FL_DATA, after the FM6 voice bank */
 #define FL_SMP_LO       0x000C2000u                /* user sample slots (eng_sample.c) */
 #define FL_SMP_HI       0x000EA000u
 /* USRFLASH is the stock firmware's mapping (global settings 0xC2000, 8 presets from 0xC3000) with its end marker
@@ -70,6 +74,8 @@
                              ((hi) <= FL_USRRES_LO || (lo) >= FL_USRRES_HI))
 _Static_assert(FL_WIN_SAFE(FL_DATA_LO, FL_DATA_HI), "SMK: FL_DATA overlaps a protected range");
 _Static_assert(FL_WIN_SAFE(FL_OTA_LO, FL_OTA_HI), "SMK: FL_OTA overlaps a protected range");
+_Static_assert(FL_WIN_SAFE(FL_YEI_LO, FL_YEI_HI) && FL_YEI_LO >= FL_DATA_LO && FL_YEI_HI <= FL_DATA_HI,
+               "SMK: the Yei store must lie inside FL_DATA");
 _Static_assert(FL_WIN_SAFE(FL_SMP_LO, FL_SMP_HI), "SMK: FL_SMP overlaps a protected range");
 _Static_assert(FL_WIN_SAFE(FL_STOCKTAG_LO, FL_STOCKTAG_HI) && FL_STOCKTAG_LO == FL_SMP_HI &&
                FL_STOCKTAG_OFF + 8u == FL_STOCKTAG_HI, "SMK: the stock marker sector");

@@ -18,7 +18,8 @@ static int tag_erases;
 static int st_read(uint32_t off, void *dst, uint32_t n) { memcpy(dst, nor + off, n); return 0; }
 static int st_erase(uint32_t off)
 {
-    if ((off & 0xFFFu) || !(FL_IN(off, 0x1000u, 0x9D000u, 0xAF000u) || off == 0xAF000u || off == 0xB0000u || off == 0xEA000u))
+    if ((off & 0xFFFu) || !(FL_IN(off, 0x1000u, 0x9D000u, 0xAF000u) || off == 0xAF000u || off == 0xB0000u || off == 0xEA000u ||
+                            FL_IN(off, 0x1000u, 0xB1000u, 0xBB000u)))      /* (Yei Edition: the preset store) */
         bad_write++;
     if (off == 0xEA000u)
         tag_erases++;
@@ -45,6 +46,7 @@ static void fill(void)
     memset(nor, 0xFF, sizeof nor);
     memset(nor + 0x9D000, 0x11, 0x12000);          /* objects */
     memset(nor + 0xB0000, 0x22, 0x1000);           /* voice bank */
+    memset(nor + 0xB1000, 0x55, 0xA000);           /* Yei Edition: the preset store */
     memset(nor + 0xC1000, 0x33, 0x1000);           /* USRTRIM: never touched */
     memset(nor + 0xC2000, 0x44, 0x1000);           /* a user sample */
 }
@@ -53,9 +55,11 @@ static int store_erased(void)
     uint32_t i;
     for (i = 0x9D000; i < 0xAF000; i++) if (nor[i] != 0xFF) return 0;
     for (i = 0xB0000; i < 0xB1000; i++) if (nor[i] != 0xFF) return 0;
+    for (i = 0xB1000; i < 0xBB000; i++) if (nor[i] != 0xFF) return 0;   /* (Yei Edition) */
     return 1;
 }
-static int others_kept(void) { return nor[0xC1000] == 0x33 && nor[0xC1FFF] == 0x33 && nor[0xC2000] == 0x44; }
+static int others_kept(void) { return nor[0xC1000] == 0x33 && nor[0xC1FFF] == 0x33 && nor[0xC2000] == 0x44 &&
+                                       nor[0xBB000] == 0xFF; }
 
 static void stock(void)                            /* the stock mapping as V016 writes it */
 {
@@ -92,14 +96,15 @@ int main(void)
     fill();
     memcpy(nor + 0xAF000, "SMK37DATAOTHER\0", 16);
     st_owner_check();
-    check("another firmware's store (another tag): cleared, tagged FELUCCA", store_erased() && st_owner_cleared &&
+    check("another firmware's store (another tag): cleared (the Yei preset store too), tagged FELUCCA", store_erased() && st_owner_cleared &&
           !memcmp(nor + 0xAF000, "SMK37DATAFELUCCA", 16));
     check("... calibration (USRTRIM) and samples untouched", others_kept());
     fill();
     memcpy(nor + 0xAF000, "SMK37DATAFELUCCA", 16);
     st_owner_cleared = 0;
     st_owner_check();
-    check("our own store: kept as it is", nor[0x9D000] == 0x11 && nor[0xB0000] == 0x22 && !st_owner_cleared);
+    check("our own store: kept as it is (Yei Edition: the preset store 0xB1000..0xBAFFF too)", nor[0x9D000] == 0x11 &&
+          nor[0xB0000] == 0x22 && nor[0xB1000] == 0x55 && nor[0xBAFFF] == 0x55 && !st_owner_cleared);
     fill();
     st_owner_check();
     check("an untagged store (FELUCCA_DATA_UNTAGGED_OK 0): cleared, tagged", store_erased() &&
@@ -142,7 +147,7 @@ int main(void)
     tag_erases = 0;
     st_owner_check();
     check("no marker: the marker sector never erased", tag_erases == 0);
-    check("nothing written outside FL_DATA's objects, the voice bank and the tag", bad_write == 0);
+    check("nothing written outside FL_DATA's objects, the voice bank, the Yei preset store and the tag", bad_write == 0);
     printf("%s\n", bad ? "SMK OWNER TEST FAILED" : "smk owner test passed");
     return bad != 0;
 }

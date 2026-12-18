@@ -45,6 +45,7 @@ static int16_t jr_host_fader[4];
 #define JR_FADER(i) fm1_in.fader[i]
 #endif
 #include "yei_panel.h"
+#define YEI_NPRESETS YEI_NPRESET                     /* the store's key space: the 512 preset numbers (yei_panel.h) */
 #include "yei_store.h"
 #include "yei_logos.h"                               /* tools/gen_jr_logo.py: the striped J-106, J-MONO .. */
 static int up_store(uint32_t k, const char *name);  /* (upreset.c) */
@@ -73,7 +74,7 @@ static const yei_group_t YEI_GROUPS[YEI_NGRP] = {
     {'D', &YEI_P106, ENGI_JUNO, 192, 64, "60", 0x00AAFF},
     {'M', &YEI_PMONO, YEI_E_MONO, 0, 0, "MONO", 0xC98A4B},
     {'P', &YEI_PFIVE, YEI_E_FIVE, 0, 0, "POLY 5", 0xF2C94C},
-    {'O', &YEI_PCOMBO, ENGI_WHEEL, 0, 0, "COMBO", 0xD62828},
+    {'O', &YEI_PCOMBO, ENGI_WHEEL, 5, 24, "COMBO", 0xD62828},    /* WHEEL_PRESETS[5..28] (eng_wheel.c WHEEL_COMBO_P0) */
     {'U', 0, YEI_NOENG, 0, JR_NUSER, "USER", 0xC8C8C8},
 };
 
@@ -515,10 +516,11 @@ static void jr_apply(uint32_t idx)
     char n[16];
     if (eng_idx(t->eng_req) != G->engi)
         set_engine_of(t, G->engi);
-    if (yei_store_load((uint16_t)idx, &p, n))
-        apply_preset_rec(t, pi, &p);
-    else
-        apply_preset_to(t, pi);
+    (void)p;
+    (void)n;
+    apply_preset_to(t, pi);                             /* the factory sound, then its user's version over it (all of */
+    if (yei_store_edited((uint16_t)idx))                /* its parameters, yei_store_apply) */
+        (void)yei_store_apply((uint16_t)idx);
 }
 
 /* load patch idx: a factory one, or a U slot that holds a Yei synth's sound (an empty one says so) */
@@ -642,11 +644,15 @@ static void jr_save_here(void)
         return;
     }
     jr_glide_flush(t);
-    if (yei_store_save((uint16_t)cur)) {
-        jr_dirty = 0;
-        ui_message("SAVED");
-    } else {
-        ui_message("SAVE FAILED");
+    {
+        int rc = yei_store_save((uint16_t)cur);         /* 0 ok, < 0 YEI_E* */
+        if (rc == YEI_OK) {
+            jr_dirty = 0;
+            ui_message("SAVED");
+        } else {
+            ui_message(rc == YEI_EBUSY ? "STOP FIRST, THEN SAVE" : rc == YEI_EFULL ? "SAVE: 128 EDITED, FULL"
+                                                                                  : "SAVE FAILED");
+        }
     }
     ui.force = 1;
 }
@@ -683,7 +689,7 @@ static void jr_factory(void)
 static void jr_restore_all(void)
 {
     uint32_t cur = jr_cur(TSEL);
-    if (!yei_store_reset_all()) {
+    if (yei_store_reset_all() != YEI_OK) {
         ui_message("RESTORE FAILED");
         return;
     }

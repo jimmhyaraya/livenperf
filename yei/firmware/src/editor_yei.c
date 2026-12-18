@@ -1,0 +1,167 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya (LIVEnPERF)
+ * Yei Edition: the editor's commands for the preset store (yei_store.c; web/EDITOR_PROTOCOL.md, "Yei Edition"):
+ * the < / > order (the web editor's drag and drop), the list of edited presets, one user's version read / written,
+ * back to factory (one, all). A preset number is two 7-bit bytes, LSB first (0..511). Large frames: handled in place
+ * (editor.c ed_service: every cmd from 11 up). */
+enum { ED_YEI_INFO = 82, ED_YEI_ORDER_GET, ED_YEI_ORDER_SET, ED_YEI_LIST, ED_YEI_GET, ED_YEI_PUT, ED_YEI_RESET,
+       ED_YEI_RESET_ALL };
+
+static uint32_t ed_yei_u14(const uint8_t *a) { return (uint32_t)(a[0] & 127u) | (uint32_t)(a[1] & 127u) << 7; }
+static void ed_yei_b14(uint32_t v) { ed_b(v); ed_b(v >> 7); }
+static uint32_t ed_yei_rc(int rc)              /* YEI_E* -> the reply's rc: 0 ok, 1 arguments, 2 flash, 3 full, 4 stop */
+{
+    return rc >= 0 ? 0u : rc == YEI_EARG ? 1u : rc == YEI_EFULL ? 3u : rc == YEI_EBUSY ? 4u : 2u;
+}
+
+static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = handled (reply in ed_out) */
+{
+    uint32_t i;
+    switch (cmd) {
+    case ED_YEI_INFO:                                      /* -> format, presets, key space, capacity, edited, custom */
+        if (na)
+            return 0;
+        ed_b(1);
+        ed_yei_b14(YEI_NPRESETS);
+        ed_yei_b14(YEI_PRESET_MAX);
+        ed_yei_b14(YEI_STORE_MAX);
+        ed_yei_b14(yei_store_count());
+        ed_b((uint32_t)yei_order_custom());
+        return 1;
+    case ED_YEI_ORDER_GET: {                               /* start, count (1..64) -> start, count, total, custom,
+                                                            * count x preset */
+        uint32_t s0, cnt, n = yei_order_count();
+        if (na != 3u)
+            return 0;
+        s0 = ed_yei_u14(a);
+        cnt = a[2] > 64u ? 64u : a[2];
+        cnt = s0 >= n ? 0u : s0 + cnt > n ? n - s0 : cnt;
+        ed_yei_b14(s0);
+        ed_b(cnt);
+        ed_yei_b14(n);
+        ed_b((uint32_t)yei_order_custom());
+        for (i = 0; i < cnt; i++)
+            ed_yei_b14(yei_order_at((uint16_t)(s0 + i)));
+        return 1;
+    }
+    case ED_YEI_ORDER_SET: {                               /* total, chunk, count, count x preset -> rc, chunk, in use */
+        uint16_t v[96];
+        uint32_t total, c, cnt;
+        int rc = 0, done = 0;
+        if (na < 4u)
+            return 0;
+        total = ed_yei_u14(a);
+        c = a[2];
+        cnt = a[3];
+        if (cnt > 96u || na != 4u + 2u * cnt) {
+            rc = YEI_EARG;
+        } else {
+            for (i = 0; i < cnt; i++)
+                v[i] = (uint16_t)ed_yei_u14(a + 4u + 2u * i);
+            if (ed_flash_stop())
+                rc = YEI_EBUSY;
+            else if (!c && (rc = ys_ord_begin(total)) != 0)
+                ;
+            else if ((rc = ys_ord_chunk(c, v, cnt)) > 0)
+                done = 1;
+        }
+        ed_b(ed_yei_rc(rc));
+        ed_b(c);
+        ed_b((uint32_t)done);
+        return 1;
+    }
+    case ED_YEI_LIST: {                                    /* start, count (1..32) -> start, count, total, count x
+                                                            * (preset, engine, name): the edited presets in number order */
+        uint32_t s0, cnt, total = yei_store_count(), p, k = 0, sent = 0;
+        if (na != 3u)
+            return 0;
+        s0 = ed_yei_u14(a);
+        cnt = a[2] > 32u ? 32u : a[2];
+        cnt = s0 >= total ? 0u : s0 + cnt > total ? total - s0 : cnt;
+        ed_yei_b14(s0);
+        ed_b(cnt);                                         /* (total counts the index's entries: cnt are there) */
+        ed_yei_b14(total);
+        for (p = 0; p < YEI_PRESET_MAX && sent < cnt; p++) {
+            up_rec_t r;
+            char nm[13] = {0};
+            uint32_t j, u;
+            if (!yei_store_edited((uint16_t)p) || k++ < s0)
+                continue;
+            u = (uint32_t)ys_get_rec(p, &r);
+            for (j = 0; u && j < 12u; j++)
+                nm[j] = r.name[j];
+            ed_yei_b14(p);
+            ed_b(u ? r.engine : 0u);
+            ed_str(nm, 12);
+            sent++;
+        }
+        return 1;
+    }
+    case ED_YEI_GET: {                                     /* preset -> preset, used, engine, name, P_COUNT x v14,
+                                                            * 16 x (note, flags), kind [, 16 x hi], category (UP_GET's) */
+        up_rec_t r;
+        int16_t v[P_COUNT];
+        char nm[13] = {0};
+        uint32_t p, u;
+        if (na != 2u)
+            return 0;
+        p = ed_yei_u14(a);
+        u = (uint32_t)ys_get_rec(p, &r);
+        if (u)
+            up_values(&r, v);
+        for (i = 0; u && i < 12u; i++)
+            nm[i] = r.name[i];
+        ed_yei_b14(p);
+        ed_b(u);
+        ed_b(u ? r.engine : 0u);
+        ed_str(nm, 12);
+        for (i = 0; i < P_COUNT; i++)
+            ed_v(u ? v[i] : 0);
+        for (i = 0; i < 16u; i++) {
+            ed_b(u ? r.note[i] & 0x7Fu : 0u);
+            ed_b(u ? r.flags[i] & 0x7Fu : 0u);
+        }
+        ed_b(u && up_grid(&r));
+        for (i = 0; u && up_grid(&r) && i < 16u; i++)
+            ed_b((uint32_t)(r.note[i] >> 7) | (uint32_t)(r.flags[i] >> 7) << 1);
+        ed_b(u ? up_cat_of(&r) : 0u);
+        return 1;
+    }
+    case ED_YEI_PUT: {                                     /* preset, engine, name, values, pattern [..] (UP_PUT's
+                                                            * after its slot byte) -> preset, rc */
+        up_rec_t r;
+        uint32_t p, slot, rc;
+        if (na < 4u)
+            return 0;
+        p = ed_yei_u14(a);
+        /* up_parse wants a slot byte first: a[1] (the preset's high 7 bits, 0..3 < UP_SLOTS) stands in for it */
+        rc = p < YEI_PRESET_MAX && !up_parse(a + 1, na - 1u, &r, &slot) ? 0u : 1u;
+        if (!rc) {
+            int16_t v[P_COUNT];
+            up_values(&r, v);                              /* each value inside its range */
+            for (i = 0; i < P_COUNT; i++)
+                up_set_value(&r, i, v[i]);
+            rc = ed_flash_stop() ? 4u : ed_yei_rc(ys_put_rec(p, &r));
+        }
+        ed_yei_b14(p);
+        ed_b(rc);
+        return 1;
+    }
+    case ED_YEI_RESET: {                                   /* preset -> preset, rc */
+        uint32_t p;
+        if (na != 2u)
+            return 0;
+        p = ed_yei_u14(a);
+        ed_yei_b14(p);
+        ed_b(p >= YEI_PRESET_MAX ? 1u : ed_flash_stop() ? 4u : ed_yei_rc(yei_store_reset((uint16_t)p)));
+        return 1;
+    }
+    case ED_YEI_RESET_ALL:                                 /* -> rc */
+        if (na)
+            return 0;
+        ed_b(ed_flash_stop() ? 4u : ed_yei_rc(yei_store_reset_all()));
+        return 1;
+    default:
+        return 0;
+    }
+}

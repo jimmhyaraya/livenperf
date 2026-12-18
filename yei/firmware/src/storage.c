@@ -66,7 +66,7 @@ static uint32_t st_crc32(const void *p, uint32_t n) { return ~st_crc32_add(0xFFF
  * A/B neighbours: projects 0x9D000..0xA4FFF, user preset banks 0xA5000..0xA8FFF, autosave 0xA9000 /
  * 0xAA000, the user presets' FM6 patches (OBJ_UPFM6, the pair of the retired OBJ_FM6BANK) 0xAB000 / 0xAC000,
  * settings 0xAD000 / 0xAE000; the store owner tag 0xAF000 (st_owner_check), the FM6 voice bank 0xB0000
- * (fm6_vbank.c FVB_HOME); 0xB1000..0xBAFFF spare. Never near BTIF / USRTRIM (0xC0000..0xC1FFF) or key_mac
+ * (fm6_vbank.c FVB_HOME); 0xB1000..0xBAFFF the Yei Edition preset store (yei_store.c, FL_YEI_LO..FL_YEI_HI). Never near BTIF / USRTRIM (0xC0000..0xC1FFF) or key_mac
  * (0xFF000). */
 #define ST_SMK_BASE 0x9D000u
 #define ST_SMK_PAIRS 9u
@@ -87,7 +87,8 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
 /* The owner of the store. The store area is the stock firmware's VM, so after an install it may hold the stock
  * firmware's (or any other firmware's) data, which Felucca must never parse as its own. The sector after the objects
  * (0xAF000) holds the tag "SMK37DATAFELUCCA". Tagged: load as ever. Anything else (another tag, or none): clear the
- * objects (0x9D000..0xAEFFF) and the FM6 voice bank (0xB0000), then write the tag. FELUCCA_DATA_UNTAGGED_OK 1 would
+ * objects (0x9D000..0xAEFFF), the FM6 voice bank (0xB0000) and (Yei Edition) the preset store (0xB1000..0xBAFFF),
+ * then write the tag. FELUCCA_DATA_UNTAGGED_OK 1 would
  * keep a store with an erased tag (0: the SMK build never wrote untagged data). User samples (FL_SMP) validate
  * themselves. Calibration, BT pairing and key_mac are outside FL_DATA: never touched. Called first in persist_boot
  * (project.c), before any store read. */
@@ -161,6 +162,8 @@ static void st_owner_check(void)
         for (s = 0; s < ST_SMK_SECTORS; s++)
             st_erase(ST_SMK_BASE + s * ST_SECTOR);
         st_erase(ST_SMK_VBANK);
+        for (s = FL_YEI_LO; s < FL_YEI_HI; s += ST_SECTOR)   /* Yei Edition: the preset store (yei_store.c) too */
+            st_erase(s);
         st_owner_cleared = 1;
     }
     st_erase(ST_OWNER_OFF);

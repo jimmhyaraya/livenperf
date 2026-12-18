@@ -1,0 +1,90 @@
+LIVEnPERF Yei Edition - the preset store (transparent preset editing, the < / > order)
+
+Sources: firmware/src/yei_store.h (API), firmware/src/yei_store.c (compiled at the end of upreset.c),
+firmware/src/editor_yei.c (editor cmds 82..89, web/EDITOR_PROTOCOL.md "Yei Edition"), tests/yei_store_test.c.
+
+WHERE (SMK-37, BOARD_SMK37; hal/fm1_flash_map.h FL_YEI_LO / FL_YEI_HI)
+
+  0x9D000-0xAEFFF  Felucca's storage.c objects (projects, user presets, autosave, FM6 patches, settings)  untouched
+  0xAF000          store owner tag                                                                       untouched
+  0xB0000          FM6 voice bank                                                                        untouched
+  0xB1000-0xBAFFF  YEI PRESET STORE: 10 sectors x 4 KiB = 40 KiB (was "spare" in storage.c's map)       NEW
+  0xBB000-0xBFFFF  OTA staging (FL_OTA)                                                                  untouched
+  0xC0000-0xC1FFF  BTIF / USRTRIM (Bluetooth pairing, calibration)                                       NEVER
+  0xF4000-0xFDFFF  stock USR resources, 0xFF000- key_mac                                                 NEVER
+
+  The area lies inside FL_DATA (0x9D000..0xBAFFF), so the flash driver's existing allow-list (FL_STORE_OK,
+  FL_GUARD) already admits it and refuses everything protected; nothing in the map's allow-lists changed.
+  Compile-time: FL_WIN_SAFE(FL_YEI_LO, FL_YEI_HI) and inside FL_DATA (fm1_flash_map.h), the area starts after the
+  FM6 voice bank (yei_store.c). tests/smk_flash_test.c checks every sector of it (allowed, not protected, no other
+  object, OTA or sample slot in it); tests/smk_owner_test.c checks it is cleared with the rest of the store when
+  the owner tag is not Felucca's (storage.c st_owner_check, extended), and kept when it is.
+  Jr-106 / Felucca do not use the area. The FM-1 build has no free area: there the store is compiled out (every
+  preset factory, the natural order, writes answer YEI_EFLASH).
+
+LAYOUT (format 1)
+
+  sector (4096 B):
+    0   u32 magic "YEIS" (0x53494559)
+    4   u16 format 1, u16 entries a sector (19)
+    8   u32 retired: 0xFFFFFFFF in use; programmed to 0 when the sector is retired (anything else: retired too)
+    12  u32 CRC-32 of bytes 0..7
+    16  u32 sequence (> 0, higher = newer), 20 u32 its complement
+    24  8 bytes 0xFF
+    32  19 entries x 208 B (to 3984), then 112 B unused
+  entry (208 B):
+    0   u16 key = kind << 12 | n      1 REC n = preset 0..511 (payload: upreset.c up_rec_t, 192 B: any engine)
+                                      2 DEL n = preset (back to factory)
+                                      3 CLR (every preset back to factory; the order stays)
+                                      4 ORD n = chunk 0..5 of the order (96 preset numbers, u16 LE)
+    2   u16 aux (ORD: the order's length 0..512)
+    4   u32 gen (ORD: the order's generation, > 0)
+    8   u32 0
+    12  u32 CRC-32 of bytes 0..11 and the payload
+    16  192 B payload
+  A sector header or entry that fails its CRC, a sector of another magic / format, a retired sector: not read.
+  An entry slot is free only when all its 208 bytes are 0xFF.
+
+HOW
+
+  Read: sectors by sequence, entries in slot order; the last REC / DEL / CLR of a preset decides. The order in use
+  is the newest generation whose chunks are all there (copies count). RAM keeps only the index preset -> slot (one
+  byte each) and the order's bitmap; a load reads the record from flash (st_read, 256-byte IRQ-off windows).
+  Write: one entry appended to the newest sector (1 or 2 page programs, never across a page), read back.
+  Space: a new sector is opened (erased unless it reads erased) while two or more sectors are free, so one always
+  stays spare. With one free: compaction of the sector with the most dead entries (the oldest on a tie): its live
+  entries are copied into the spare, the spare's header (with the next, highest sequence) is written LAST, then the
+  old sector is retired (one word). Live = a REC the index points to, the order's chunks (and those of an order being
+  written), a DEL that still hides an older REC (no newer DEL / CLR does). A CLR that still hides something is never
+  moved or dropped: its sector is compacted only once it is the oldest. Then deletions die with nothing left to hide.
+  Power cut: at any point the store is the state before or after the operation. A cut entry fails its CRC; a cut
+  compaction leaves the old sector in charge (the half-written spare has no valid header and is erased when next
+  opened) or both sectors valid with the same live data (the copies newer; the old sector, nothing live left in it,
+  is retired by the next compaction even with no free sector). An order of several chunks is in use only when all
+  are written.
+  Capacity: 128 user's versions (YEI_STORE_MAX; YEI_EFULL past it) + the order (<= 6 chunks) + an order being
+  written, in 9 sectors x 19 = 171 slots (one sector spare): there is always a sector with dead entries to compact.
+
+COST
+
+  RAM: index 512 B + two order bitmaps 128 B (.pool) + state 92 B (.bss) = 732 B. No records mirrored. Stack: about
+  0.8 KiB in a compaction, as up_load's in a load.
+  Flash time: a save = one 208-byte entry (no erase) most of the time; at most one sector erase in one save (tests:
+  20000 random operations, 1 erase every ~15 operations; one preset saved 3000 times over 127 others: 1 erase every
+  ~19 saves). A user preset save (upreset.c up_put) erases a sector and programs 3080 B every time; the worst Yei
+  operation is one erase + ~3.4 KiB programmed + ~340 header reads of 16 B. Saves are refused while the transport
+  runs (YEI_EBUSY), as up_put's (an erase silences the audio, storage_hw.c).
+  Wear: spread over the ten sectors (tests: 123..129 erases each after 20000 operations).
+
+API (yei_store.h; the panel calls it)
+
+  yei_store_init()             at boot (up_boot calls it; idempotent)
+  yei_store_edited(p)          1 = a user's version of p exists (the EDITED tag)
+  yei_store_apply(p)           that version -> the selected track (engine + every parameter but the track's own, as
+                               up_load); t->preset and t->user stay the panel's; 0 ok, 1 none
+  yei_store_load(p, &pr, name) 1 = exists: its name and a preset_t summary (factory format)
+  yei_store_save(p) / yei_store_save_named(p, name)   the selected track's sound (up_store's record) as p's version
+  yei_store_reset(p), yei_store_reset_all()           back to factory (the order stays)
+  yei_order_count(), yei_order_at(pos), yei_order_pos(p), yei_order_set(list, n), yei_order_custom()
+  yei_store_count(), yei_store_gen (+1 on every change)
+  YEI_NPRESETS (default 256): define it before including yei_store.h to the number of preset numbers the panel uses.

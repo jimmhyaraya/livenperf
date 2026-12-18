@@ -1,19 +1,56 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Fabio Lopes Music (FLM Firmware Lab)
- * LIVEnPERF Yei Edition: the user's versions of the presets and the < / > order (yei_store.c; yei_store_stub.c until
- * it lands). preset: a Yei preset number, group * 64 + bank * 8 + number (yei_panel.h YEI_GSIZE, YEI_NPRESET: A B C D
- * M P O U = groups 0..7). The panel (jr106.c) loads every preset through yei_store_load first, saves in place with
- * yei_store_save (BT tap), back to factory with yei_store_reset (SEQ REC held 2 s), RESTORE ALL (the menu) with
- * yei_store_reset_all, and steps < / > through yei_order_at(0 .. yei_order_count() - 1) (a number with nothing in
- * it is skipped). Needs core.h (preset_t). */
+ * Copyright (C) 2026 Jimmhy Araya (LIVEnPERF)
+ * Yei Edition: transparent preset editing, the storage side (yei_store.c; flash layout: yei/YEI-STORAGE.txt).
+ *
+ * "The user's version of preset N": any preset number 0..YEI_PRESET_MAX-1 (factory or not) may hold one edited
+ * sound, kept in its own log-structured flash area (SMK-37: 0xB1000..0xBAFFF), linked to N. Opening N loads that
+ * version if there is one (yei_store_apply), "back to factory" deletes it. The < / > order is a separate table of
+ * preset numbers (yei_order_*), set by the web editor; moving a preset never breaks its link.
+ *
+ * Included early (jr106.c, before storage.c and upreset.c): declarations only. The unity build compiles
+ * yei_store.c at the end of upreset.c. */
 #pragma once
 #include <stdint.h>
 
-void yei_store_init(void);
-int  yei_store_load(uint16_t preset, preset_t *out, char name[16]); /* 1 = the user's version exists (filled) */
-int  yei_store_save(uint16_t preset);   /* the selected track's sound as the user's version of 'preset' */
-int  yei_store_reset(uint16_t preset);  /* back to factory */
-int  yei_store_reset_all(void);
-int  yei_store_edited(uint16_t preset); /* 1 = has a user's version (EDITED tag) */
-uint16_t yei_order_count(void); uint16_t yei_order_at(uint16_t pos); /* the < / > order; default = natural order */
-int  yei_order_set(const uint16_t *list, uint16_t n);
+#define YEI_PRESET_MAX 512u              /* preset numbers 0..511 (the store's key space) */
+#ifndef YEI_NPRESETS
+#define YEI_NPRESETS 256u                /* the presets the firmware has (the panel defines it before this header:
+                                          * factory + the synths' groups (+ U, if the panel numbers U as presets));
+                                          * the default order is 0..YEI_NPRESETS-1 */
+#endif
+#define YEI_STORE_MAX 128u               /* edited presets (user's versions) the store holds at most */
+
+/* save / reset results */
+#define YEI_OK 0
+#define YEI_EFULL (-1)                   /* 128 user's versions already (save) */
+#define YEI_EFLASH (-2)                  /* a flash error, or no store on this build (nothing changed in RAM) */
+#define YEI_EBUSY (-3)                   /* the transport runs (a flash erase would silence the audio): stop first */
+#define YEI_EARG (-4)                    /* preset number out of range, bad list */
+
+void yei_store_init(void);                                       /* at boot, after storage init (idempotent; upreset.c
+                                                                  * up_boot calls it) */
+int yei_store_load(uint16_t preset, preset_t *out, char name[16]);   /* 1 = the user's version of 'preset' exists:
+                                                                  * *out its factory-format summary (out->name = name),
+                                                                  * name its stored name (<= 12 chars) */
+int yei_store_apply(uint16_t preset);                            /* the user's version -> the selected track's sound
+                                                                  * (engine, every parameter but the track's own, as
+                                                                  * upreset.c up_load): 0 ok, 1 none. t->preset and
+                                                                  * the steps are left as they are; t->user = 0 */
+int yei_store_save(uint16_t preset);                             /* the selected track's sound as the user's version
+                                                                  * of 'preset' (name kept if one exists, else
+                                                                  * "PRESET nnn"); 0 ok, < 0 YEI_E* */
+int yei_store_save_named(uint16_t preset, const char *name);     /* the same with its name (<= 12 printable chars;
+                                                                  * 0 or "": as yei_store_save) */
+int yei_store_reset(uint16_t preset);                            /* back to factory: 0 ok (also: nothing to delete) */
+int yei_store_reset_all(void);                                   /* every preset back to factory (the order stays) */
+int yei_store_edited(uint16_t preset);                           /* 1 = a user's version exists */
+uint16_t yei_store_count(void);                                  /* user's versions stored */
+extern uint8_t yei_store_gen;                                    /* +1 on every change (save, reset, order, editor) */
+
+uint16_t yei_order_count(void);                                  /* = YEI_NPRESETS */
+uint16_t yei_order_at(uint16_t pos);                             /* the preset at position pos (< / >) */
+uint16_t yei_order_pos(uint16_t preset);                         /* its position (YEI_NPRESETS if none) */
+int yei_order_set(const uint16_t *list, uint16_t n);             /* the order (n = 0: back to 0..N-1); presets
+                                                                  * missing from the list follow it in natural order.
+                                                                  * 0 ok, < 0 YEI_E* (duplicates, >= YEI_NPRESETS) */
+int yei_order_custom(void);                                      /* 1 = a stored order is in use */
