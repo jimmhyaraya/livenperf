@@ -392,7 +392,7 @@ function soundName(s, i) {
 // the emulator) as the instrument: it plays on one of its tracks while open (js/sound.js), and Done puts that track back
 let sed = null;                                        // the sound open: {slot, k, d, t, se, desc, names, busy, snap}
 let sedQ = Promise.resolve(), sedCache = null;         // (one change at a time on the wire; DESC / NAMES kept per device)
-const sq = (f) => (sedQ = sedQ.then(f).catch((e) => { console.error(e); if (sed) sed.busy = false; sayErr(e); render(); }));
+const sq = (f) => (sedQ = sedQ.then(async () => { while (busy) await new Promise((r) => setTimeout(r, 100)); return f(); }).catch((e) => { console.error(e); if (sed) sed.busy = false; sayErr(e); render(); }));
 // (0.17) sound k of a song, 0..15: 0 none, 1 synth, 2 drums (8..16: a reference, synth while it names one)
 const kindOf = (s, k) => (k < LNP.SND ? s.snd[k].kind : s.ref && s.ref[k - LNP.SND] && s.ref[k - LNP.SND].kind ? 1 : 0);
 // (0.17, Core) a deleted sound: the part tracks that played it go silent, as SOUNDS > CLEAR does on the unit (an empty

@@ -6,7 +6,7 @@
 // FM-1 took it, so the song gets exactly what the FM-1 would have stored. Closing puts back what that track had.
 // Commands (web/EDITOR_PROTOCOL.md): INFO, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, PRESET 8, DESC 5, NAMES 10,
 // STATS 96 (LIVEnPERF, read only: index 31 SHOW, 34 playing).
-import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=d024f518";
+import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=1aaf6fc9";
 
 const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, FM6_PUT: 69, STATS: 96, TRACK_PUT: 101 };
 export const DRUM_TRACK = 3;
@@ -78,8 +78,17 @@ export class SoundEditor {
   async dump(t) { return parseDump(await this.ask(C.TRACK_DUMP, [t])); }
   async select(t) { const a = await this.ask(C.TRACK, [t]); return a[0]; }
   async param(id, v) {
-    const a = await this.ask(C.TRACK_PARAM, [this.t, id, ...v14enc(v)]);
-    return a.length >= 4 ? v14dec(a[2], a[3]) : v;
+    const k = this.t + ":" + id, last = this._last || (this._last = new Map());
+    if (last.get(k) === v) return v;                  // the same value as the last confirmed one: the fw takes a repeat for an echo and stays silent
+    let a;
+    try { a = await this.ask(C.TRACK_PARAM, [this.t, id, ...v14enc(v)]); }
+    catch (e) {
+      if (!/no answer/.test(e && e.message || "")) throw e;
+      a = await this.ask(C.TRACK_PARAM, [this.t, id]);     // no answer: read the value back with a GET (its reply never looks like an echo)
+    }
+    const r = a.length >= 4 ? v14dec(a[2], a[3]) : v;
+    last.set(k, r);
+    return r;
   }
   // put sound d on track t (d's kind: 1 a synth sound on tracks 0..2, 2 drums on the drum track): remember the track
   // to put it back on close. -> the sound as the FM-1 took it ({engine, preset, p})
@@ -90,6 +99,7 @@ export class SoundEditor {
   }
   // take track t (remember it as it is, select it): close() gives it back. Used by open and to audition a DX7 voice
   async borrow(t, kind = 1) {
+    this._last = null;
     const st = await this.state();
     if (st && st.show) throw new DeviceError("soundShow", "SHOW");
     const q = await this.ask(C.TRACK, []);
