@@ -980,7 +980,10 @@ static void vs_brw_rows(void)
         c = sel ? 0x000000 : own ? VS_HI : VS_MID;
         c2 = sel ? 0x000000 : VS_DIM;
         vg_text(tag, 12, y + 4, VG_SMALL, c2, VG_LEFT);
-        vg_text(nm, 56, y + 4, VG_MED, c, VG_LEFT);
+        if (LNP_V22 && sel && vg_text_width(nm, VG_BIG) <= 118)
+            vg_text(nm, 56, y - 3, VG_BIG, c, VG_LEFT);   /* (2.2, UX: the marked row at 16 px) */
+        else
+            vg_text(nm, 56, y + 4, VG_MED, c, VG_LEFT);
         vg_text(N_ENGNAME[lnp_beng(s) % NENGINES], 176, y + 4, VG_SMALL, c2, VG_LEFT);
         vg_text(org, 264, y + 4, VG_SMALL, own ? c : c2, VG_LEFT);
         if (fv)
