@@ -1495,22 +1495,26 @@ UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next 
                                                          * the parts hidden: the previous / next song of the set */
 {
     int32_t n = (int32_t)(lnp_qscn != LNP_NONE ? lnp_qscn : lnp_scene) + d;
+    uint32_t key;
     if (!lnp_parts_on) {
         lnp_step(d);
         return;
     }
+    key = lnp_nsv_src << 16 | 0x4000u | ((uint32_t)n & 0xFFFu);   /* (2.2, Auditor L2 of 2.1: keyed as a bank's, the */
+    lnp_nsv_src = 0;                                     /* control that asked and the part: 0x4000 | n) */
     if (lnp_cur == LNP_NONE)
         return;
     if (n < 0 || n >= (int32_t)lnp_scn_count()) {
         ui_message(n < 0 ? "FIRST PART" : "LAST PART");
         return;
     }
-    if (!lnp_show && n != (int32_t)lnp_scene && (!lnp_nsv || (int32_t)(fm1_ms - lnp_nsv) > 2000) && lnp_unsaved()) {   /* rehearsal, edits not saved: */
-        lnp_nsv = fm1_ms | 1u, lnp_nsv_key = 0;          /* a new scene may load over them, so a second press goes */
-        ui_message("NOT SAVED: AGAIN TO GO");
+    if (!lnp_show && n != (int32_t)lnp_scene && lnp_unsaved() &&   /* rehearsal, edits not saved: a new scene may */
+        !(lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= 2000 && lnp_nsv_key == key)) {   /* load over them: asked; the same
+                                                         * control for the same part again within 2 s goes */
+        lnp_nsv_ask(key);
         return;
     }
-    lnp_nsv = 0;
+    lnp_nsv = 0, lnp_nsv_key = 0;
     lnp_scene_go((uint32_t)n);
 }
 
