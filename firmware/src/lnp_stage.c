@@ -1487,7 +1487,8 @@ UI_SMALL static int lnp_lists_wheel(uint32_t role, int32_t s)   /* role turned s
     if (!s || !lnp_on_lists())
         return 0;
     if ((role == EN_SELECT) == !LNP_LISTS_SWAP)
-        return lnp_page_step(s);                         /* (the pages) */
+        return lnp_pon_on() ? 1 : lnp_page_step(s);     /* (the pages; 2.1, UX: not out of PUT IN BANK's places, which
+                                                          * left for BANKS unsaid: there nothing, HOME is the way back) */
     fm1_irq_off();                                       /* (the rows: KNOB 1's steps this pass, as ALGORITHM's, */
     lnp_rmt_steps(EN_K1, s);                             /* lnp_on_algo) */
     fm1_irq_on();

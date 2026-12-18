@@ -1258,7 +1258,7 @@ UI_SMALL static void lnp_cols_set(void)
         draw_column(0, "POS", val, "", VAL(0u), -1, ICON_AUTO);
         draw_column(1, "BANK", "", "", C_DIM, -1, ICON_AUTO);
         draw_column(2, "MOVE", "", "", C_DIM, -1, ICON_AUTO);
-        draw_column(3, "SAVE", c ? "ADD" : "NEW", "", VAL(3u), -1, ICON_AUTO);
+        draw_column(3, lnp_bname(B_SAVE), c ? "ADD" : "NEW", "", VAL(3u), -1, ICON_AUTO);
         return;
     }
     fmt_int(val, (int32_t)lnp_pos + 1);
@@ -1274,7 +1274,7 @@ UI_SMALL static void lnp_cols_set(void)
     if (on)
         lnp_act_cols(3);
     else
-        draw_column(3, "SAVE", "ADD", "", VAL(3u), -1, ICON_AUTO);
+        draw_column(3, lnp_bname(B_SAVE), "ADD", "", VAL(3u), -1, ICON_AUTO);
     return;
 }
 UI_SMALL static void lnp_cols_song(void)
@@ -2469,8 +2469,8 @@ UI_SMALL static void lnp_act_cols(uint32_t from)        /* KNOB 4: ACTION; the k
     for (c = from; c < 3u; c++)
         if ((t->dead >> c) & 1u)
             draw_column(c, "", "", "", C_DIM, -1, ICON_AUTO);
-    draw_column(3, "SAVE", LNP_SEQ_UI ? "" : t->g == GR_LPED && lnp_plearn ? "PRESS" : lnp_act_name(t), "", VAL(3u), -1,
-                ICON_AUTO);
+    draw_column(3, lnp_bname(B_SAVE), LNP_SEQ_UI ? "" : t->g == GR_LPED && lnp_plearn ? "PRESS" : lnp_act_name(t), "",
+                VAL(3u), -1, ICON_AUTO);         /* (2.1, UX: the button that does it, as printed: the SMK's PARA) */
 }
 /* GLO > INFO (Jim 2026-12-08): the version, the model, who made it, what it stands on; a line kept for the testers */
 #define LNP_TESTERS ""                                   /* (the testers' names, when there are: one line, 28 letters) */

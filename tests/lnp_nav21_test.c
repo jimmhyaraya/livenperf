@@ -7,7 +7,8 @@
  *   3. the lists, the wheels swapped (2.1, the coordinator: lnp_stage.c lnp_lists_wheel): the presets' wheel (printed
  *      PRESETS, EN_SELECT; the SMK's K3) walks the rows as KNOB 1, each heard on the keys' player; the banks' wheel
  *      (printed SELECT, EN_PRESET; K2) the lists, no wrap, out of PRESETS the preset chosen again; HOME: the preset
- *      chosen again. PUT IN BANK's places, BANK LIST's ADD row: the presets' wheel too
+ *      chosen again. PUT IN BANK's places, BANK LIST's ADD row: the presets' wheel too; on PUT IN BANK's places
+ *      the banks' wheel (the SMK's < >) does nothing (2.1, UX: it left them for BANKS unsaid)
  *   4. BANKS: SAVE loads the bank and opens PLACES; HOME: BANKS again
  *   5. BANK LIST: SAVE loads (the list stays); the ADD row: the picker
  *   6. STAGE, the levels' knob: the next / previous bank at once, STAGE kept; edits not saved: NOT SAVED, the turn that
@@ -194,6 +195,8 @@ int main(int argc, char **argv)
                        PAGES[i].title);
                  lnp_open_graph(PAGES[i].graph); frames(2);
                  CHECK(page_pos(&k) == n + 1u && k == 3u, "%s: %u/%u", PAGES[i].title, page_pos(&k), k);
+                 CHECK(n < 3u && !strcmp(lnp_sv_screen(), T1[n]), "STATE's SCREEN on %s: %s", PAGES[i].title,
+                       lnp_sv_screen());   /* (2.1: the app's name, the screen's title) */
                  n++;
              }
          CHECK(n == 3u, "three lists (%u)", n);
@@ -255,8 +258,26 @@ int main(int argc, char **argv)
          knob(EN_SELECT, n ? -1 : 1);
          CHECK(lnp_pon_on() && g_now() == GR_BROWSE && lnp_pon_row != n,
                "the presets' wheel there: the places, as KNOB 1 (%u, was %u)", lnp_pon_row, n);
+         n = lnp_pon_row;                        /* (2.1, UX: the banks' wheel, the SMK's < >, left for BANKS unsaid) */
+         for (i = 0; i < 4u; i++) {
+             knob(EN_PRESET, i & 1u ? -1 : 1);
+             CHECK(lnp_pon_on() && g_now() == GR_BROWSE && lnp_pon_row == n, "the banks' wheel %+d on PUT IN BANK's "
+                   "places: nothing (%x, row %u, was %u)", i & 1u ? -1 : 1, g_now(), lnp_pon_row, n);
+         }
+#if BOARD_SMK37
+         for (i = 0; i < 2u; i++) {
+             fm1_in.buttons |= 1u << (SMK_BTN_RIGHT - i); frames(3);
+             fm1_in.buttons &= ~(3u << SMK_BTN_LEFT); frames(3);
+             CHECK(lnp_pon_on() && g_now() == GR_BROWSE && lnp_pon_row == n, "SMK %s on PUT IN BANK's places: nothing "
+                   "(%x, row %u)", i ? "<" : ">", g_now(), lnp_pon_row);
+         }
+#endif
+         knob(EN_SELECT, n ? -1 : 1);
+         CHECK(lnp_pon_on() && lnp_pon_row != n, "the presets' wheel after them: the places still (%u)", lnp_pon_row);
          press(B_HOME);
-         CHECK(!lnp_pon_on() && g_now() == GR_BROWSE, "HOME: the list again"));
+         CHECK(!lnp_pon_on() && g_now() == GR_BROWSE, "HOME: the list again");
+         knob(EN_PRESET, 1);
+         CHECK(g_now() == GR_LLIB, "the banks' wheel on PRESETS again: BANKS (%x)", g_now()));
 
     /* 4. BANKS: SAVE loads the bank and opens PLACES; HOME: BANKS */
     FORK(press(B_SAVE); knob(EN_PRESET, 1);
@@ -369,19 +390,30 @@ int main(int argc, char **argv)
     /* 12. the texts */
     FORK(press(B_SAVE);
          CHECK(!strcmp(col_val(3, 0), "PUT IN"), "PRESETS: KNOB 4 PUT IN (%s)", col_val(3, 0));
+         CHECK(!strcmp(col_val(3, 1), BOARD_SMK37 ? "PARA" : "SAVE"), "PRESETS: KNOB 4's head, the button as printed "
+               "(%s)", col_val(3, 1));       /* (2.1, UX: the SMK's PARA, never SAVE) */
          knob(EN_PRESET, 1);
          CHECK(g_now() == GR_LLIB && !strcmp(col_val(0, 1), "BANK") && col_val(0, 0)[0] == 'B' &&
                !strcmp(col_val(3, 0), "OPEN"), "BANKS: BANK %s, KNOB 4 OPEN (%s %s)", col_val(0, 0), col_val(0, 1),
                col_val(3, 0));
+         CHECK(!strcmp(col_val(3, 1), BOARD_SMK37 ? "PARA" : "SAVE"), "BANKS: KNOB 4's head (%s)", col_val(3, 1));
+         knob(EN_PRESET, 1);
+         CHECK(g_now() == GR_LSET && !strcmp(col_val(3, 1), BOARD_SMK37 ? "PARA" : "SAVE"),
+               "BANK LIST: KNOB 4's head (%s)", col_val(3, 1));
+         knob(EN_PRESET, -1);
          CHECK(foot_is("BANKS", 2u, 3u), "BANKS 2/3 (%s %u/%u)", lnp_view.title, lnp_view.k, lnp_view.n);
+         CHECK(!strcmp(lnp_sv_screen(), "BANKS"), "STATE's SCREEN BANKS (%s)", lnp_sv_screen());
          press(B_SAVE);
          CHECK(foot_is("PLACES", 1u, 6u), "PLACES 1/6 (%s %u/%u)", lnp_view.title, lnp_view.k, lnp_view.n);
+         CHECK(!strcmp(lnp_sv_screen(), "PLACES"), "STATE's SCREEN PLACES (%s)", lnp_sv_screen());
          {
              static const char *const T[5] = {"BANK", "NAME", "DRUMS", "LAYER", "MIX"};
              for (i = 0; i < 5u; i++) {
                  knob(EN_SELECT, 1);
                  CHECK(foot_is(T[i], i + 2u, 6u), "the bank's page %u: %s %u/6 (%s %u/%u)", i + 2u, T[i], i + 2u,
                        lnp_view.title, lnp_view.k, lnp_view.n);
+                 CHECK(!strcmp(lnp_sv_screen(), T[i]), "the bank's page %u: STATE's SCREEN %s, as its title (%s)",
+                       i + 2u, T[i], lnp_sv_screen());   /* (2.1, the coordinator: DRUMS, was PART DRUMS) */
              }
          }
          CHECK(!strcmp(col_val(0, 1), "PRESET") && !strcmp(col_val(0, 0), "1") && col_val(0, 2)[0] == '/',
@@ -399,7 +431,8 @@ int main(int argc, char **argv)
             old += strstr(LNP_TIPS[i], "FOR SOUNDS") || strstr(LNP_TIPS[i], "ALGO: BPM ") ||
                    strstr(LNP_TIPS[i], "PRESET  ALGO") || strstr(LNP_TIPS[i], "PRESET  K4");
         }
-        CHECK(knobs == 1 && algo == 1 && seq == 1 && song == 1 && !old && LNP_NTIP == (BOARD_SMK37 ? 24u : 14u),
+        CHECK(knobs == 1 && algo == 1 && seq == 1 && song == 1 && !old && LNP_NTIP == (BOARD_SMK37 ? 25u : 14u),   /* (2.1, UX: the SMK's
+              * K5-K8 tip two, K5 FILTER, K6 SPACE / K7 DUST, K8 PUNCH: 24 before) */
               "the tips: the wheels, ALGO: BPM, SEQ: THE DRUMS, A BANK CAN BE A SONG once each, nothing old (%u tips)",
               (unsigned)LNP_NTIP);
         CHECK(!strcmp(LNP_GD_SMALL[0], BOARD_SMK37 ? "PLAY FIRST, LEARN LATER" : "WELCOME TO LIVENPERF\nEVERY PRESET BY TYPE OR ENGINE"),

@@ -78,6 +78,8 @@ UI_SMALL static const char *lnp_sv_screen(void)
         return "MIX";
     if (pg->graph == GR_LSCNL && !lnp_parts_on)
         return "LAYER";
+    if (pg->graph == GR_LSCN2 && !lnp_parts_on)          /* (2.1, the coordinator: the bank's 4/6 as its title and the */
+        return "DRUMS";                                  /* 2.1 manual say it, lnp_ui.c lnp_foot_title; PART DRUMS before) */
     if (pg->fam == FAM_GLO) {
         k = page_pos(&n);
         return k >= 1u && k <= NELEM(LNP_GLO_TI) ? LNP_GLO_TI[k - 1u] : pg->title;
