@@ -9,7 +9,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LIVEnPERF Yei Edition — emulator</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%23d62828%22/%3E%3Crect x=%224%22 y=%224%22 width=%228%22 height=%228%22 fill=%22%23fff%22/%3E%3C/svg%3E">
-<meta name="description" content="LIVEnPERF Yei Edition running in the browser: five synths (J-106, J-MONO, J-FIVE, J-COMBO, J-80) on an emulated 37-key controller, built from the same code that runs on the keyboard.">
+<meta name="description" content="LIVEnPERF Yei Edition running in the browser: five synths (J-106, J-MINI, J-PRO, J-FISA, J-C80) on an emulated 37-key controller, built from the same code that runs on the keyboard.">
 <style>
 :root { --bg: #18181b; --fg: #e8e8ea; --dim: #9a9aa0; --body: #232326; --body2: #1b1b1e; --edge: #38383d;
         --btn: #2e2e33; --btn-fg: #b8b8be; --lit: #fff1c9; --accent: #d62828; color-scheme: dark; }
@@ -103,7 +103,7 @@ footer p { margin: 0 0 6px; }
 <body>
 <header>
   <h1>LIVEnPERF <span>Yei Edition</span> — emulator</h1>
-  <p>Five synths — J-106, J-MONO, J-FIVE, J-COMBO and J-80 — on a 37-key controller with a screen, 8 knobs, 4 faders and 16 pads, running in your browser from the same code as the firmware.</p>
+  <p>Five synths — J-106, J-MINI, J-PRO, J-FISA and J-C80 — on a 37-key controller with a screen, 8 knobs, 4 faders and 16 pads, running in your browser from the same code as the firmware.</p>
 </header>
 
 <div class="stage"><div class="scaler" id="scaler"><div class="device" id="device">
@@ -177,7 +177,7 @@ footer p { margin: 0 0 6px; }
   <div>
     <h2>The panel</h2>
     <ul>
-      <li><b>&lt; / &gt;</b> step through every patch of every synth. <b>PATCH</b> turns the pads into banks (top row) and numbers (bottom row); <b>OCT− / OCT+</b> then choose the group: A B C D (J-106), M (J-MONO), P (J-FIVE), O (J-COMBO), E (J-80), U (yours).</li>
+      <li><b>&lt; / &gt;</b> step through every patch of every synth. <b>PATCH</b> turns the pads into banks (top row) and numbers (bottom row); <b>OCT− / OCT+</b> then choose the group: A B C D (J-106), M (J-MINI), P (J-PRO), O (J-FISA), E (J-C80), U (yours).</li>
       <li><b>K1–K8</b> edit the page shown; <b>pad 1</b> or <b>KNOB BANK</b> changes the page. The other pads are the synth's switches.</li>
       <li><b>Faders</b>: the envelope (ATTACK, DECAY, SUSTAIN, RELEASE); <b>FADER BANK</b> switches to level, pan and the sends.</li>
       <li><b>BT</b> saves the sound; hold it 2 s to write it to the U group. Hold <b>SEQ REC</b> 2 s to go back to the factory sound. Hold <b>PATCH</b> for the menu.</li>
@@ -195,14 +195,14 @@ footer p { margin: 0 0 6px; }
 </section>
 
 <footer>
-  <p><b>LIVEnPERF Yei Edition</b> by jimmhy araya (LIVEnPERF). Built on <b>Jr-106</b> by Fabio Lopes Music (FLM Firmware Lab), with its J-106 voice ported from the <b>Ultramaster KR-106</b> (Karl LaRocca, David Mansfield), on <b>Felucca</b> by Leo Kuroshita (Hügelton Instruments), with the SMK-37 layer by M. Geisler (genkigenki) and the synth engines of <b>Felucca-Engines</b>. Web emulator after Felucca's and X0X's (charlesvestal). Build 8e4461a2.</p>
+  <p><b>LIVEnPERF Yei Edition</b> by Jimmhy Araya (LIVEnPERF). Built on <b>Jr-106</b> by Fabio Lopes Music (FLM Firmware Lab), with its J-106 voice ported from the <b>Ultramaster KR-106</b> (Karl LaRocca, David Mansfield), on <b>Felucca</b> by Leo Kuroshita (Hügelton Instruments), with the SMK-37 layer by M. Geisler (genkigenki) and the synth engines of <b>Felucca-Engines</b>. Web emulator after Felucca's and X0X's (charlesvestal). Build b68ff992.</p>
   <p>Free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU General Public License v3.0</a> (Felucca-Engines: MIT). It comes with no warranty. <a href="https://github.com/jimmhyaraya/livenperf">Source code</a>.</p>
   <p>Product names used here belong to their owners; this project is not affiliated with or endorsed by any keyboard or synthesizer maker.</p>
 </footer>
 
 <script type="module">
 const $ = (id) => document.getElementById(id);
-const BUILD = "8e4461a2", STORE_KEY = "livenperf-yei-emu-flash-v1";
+const BUILD = "b68ff992", STORE_KEY = "livenperf-yei-emu-flash-v1";
 let node = null, ctx = null, gain = null, ready = false;
 const post = (m) => { if (node) node.port.postMessage(m); };
 

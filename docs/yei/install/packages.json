@@ -1,26 +1,26 @@
 {
- "version": "0.1-test",
- "source": "Yei Edition test build 8b0ebf2 (edicion-especial/paquetes/0.1-test-8b0ebf2); identity family 568",
+ "version": "0.2-test",
+ "source": "Yei Edition test build d12ef12 (edicion-especial/paquetes/0.2-test-d12ef12); identity family 568",
  "models": {
   "pro": {
    "name": "SMK-37 Pro",
-   "product": "SMK-37 Pro_568010",
+   "product": "SMK-37 Pro_568020",
    "board": "smk",
-   "file": "yei-smk37-pro-0.1-test.fwsc",
-   "src": "yei-smk37-pro-0.1-test.fwsc",
-   "size": 651202,
-   "sha256": "992e497d5157b04534089e18f3a325574f976c5fd343cb727129f1fb54b7a5bf",
+   "file": "yei-smk37-pro-0.2-test.fwsc",
+   "src": "yei-smk37-pro-0.2-test.fwsc",
+   "size": 651566,
+   "sha256": "4b63176eac3539c0b29934930473d93c8c9e8112c5f9011b84dd6e8434c517d5",
    "enabled": true,
    "warn": "xiao"
   },
   "elite": {
    "name": "SMK-37 Elite",
-   "product": "SMK-37 Elite_568010",
+   "product": "SMK-37 Elite_568020",
    "board": "smk",
-   "file": "yei-smk37-elite-0.1-test.fwsc",
-   "src": "yei-smk37-elite-0.1-test.fwsc",
-   "size": 651206,
-   "sha256": "6d73ee8e90cac9bf7796ecb1d3037627399e2a3afd34df17f93647ce2876d80d",
+   "file": "yei-smk37-elite-0.2-test.fwsc",
+   "src": "yei-smk37-elite-0.2-test.fwsc",
+   "size": 651570,
+   "sha256": "b9c2938382aa4e356c1d3da043656f41744389de37bacf05f88177c954183d6c",
    "enabled": true,
    "warn": "xiao"
   }
