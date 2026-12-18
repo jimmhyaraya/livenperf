@@ -24,6 +24,10 @@ const assert = require("node:assert/strict");
   await p.locator("table tr").nth(2).locator("select[aria-label*='attern'], select[aria-label*='atrón']").selectOption("2"); await p.waitForTimeout(400);
   const cb2 = await p.locator("table tr").evaluateAll((rs) => rs.map((r) => { const c = r.querySelector("input[type=checkbox][aria-label*='PAT']"); const s = r.querySelector("select[aria-label*='attern'], select[aria-label*='atrón']"); return c ? [c.checked, s ? s.value : null] : null; }).filter(Boolean));
   assert.deepEqual(cb2[1], [true, "2"], "a pattern picked on the song page: MODE PAT on");
+  // QW-31-P3: "none" turns MODE PAT off again
+  await p.locator("table tr").nth(2).locator("select[aria-label*='attern'], select[aria-label*='atrón']").selectOption("0"); await p.waitForTimeout(400);
+  const cb3 = await p.locator("table tr").evaluateAll((rs) => rs.map((r) => { const c = r.querySelector("input[type=checkbox][aria-label*='PAT']"); const s = r.querySelector("select[aria-label*='attern'], select[aria-label*='atrón']"); return c ? [c.checked, s ? s.value : null] : null; }).filter(Boolean));
+  assert.deepEqual(cb3[1], [false, "0"], "no pattern: MODE PAT off");
   assert.deepEqual(errs, []); console.log("pat5 ok");
   await b.close();
 })();

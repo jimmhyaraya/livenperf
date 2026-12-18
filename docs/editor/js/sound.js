@@ -6,7 +6,7 @@
 // FM-1 took it, so the song gets exactly what the FM-1 would have stored. Closing puts back what that track had.
 // Commands (web/EDITOR_PROTOCOL.md): INFO, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, PRESET 8, DESC 5, NAMES 10,
 // STATS 96 (LIVEnPERF, read only: index 31 SHOW, 34 playing).
-import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=1aaf6fc9";
+import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=a36dd112";
 
 const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, FM6_PUT: 69, STATS: 96, TRACK_PUT: 101 };
 export const DRUM_TRACK = 3;
@@ -42,7 +42,9 @@ const parseDump = (a) => { const r = new Reader(a); const t = r.b(), engine = r.
 export class SoundEditor {
   constructor(rq, info) { this.rq = rq; this.info = info; this.descs = new Map(); this.names = new Map(); this.t = null; }
   seq() { this._seq = ((this._seq | 0) + 1) & 127; return this._seq; }   // 3rd PRESET byte: a rotating sequence so the reply never equals the request (fw takes it for an echo otherwise)
-  ask(cmd, args = [], timeout = 800) { return this.rq([cmd, args], { timeout, retries: 1 }); }
+  ask(cmd, args = [], timeout = 800) {
+    if (cmd === C.PRESET || cmd === C.TRACK || cmd === C.TRACK_PUT || cmd === C.FM6_PUT) this._last = null;   // the track's values change under us: forget what was confirmed
+    return this.rq([cmd, args], { timeout, retries: 1 }); }
   // {show, playing} or null (a firmware without STATS)
   async state() {
     try {

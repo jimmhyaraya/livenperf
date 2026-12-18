@@ -42,7 +42,9 @@ const parseDump = (a) => { const r = new Reader(a); const t = r.b(), engine = r.
 export class SoundEditor {
   constructor(rq, info) { this.rq = rq; this.info = info; this.descs = new Map(); this.names = new Map(); this.t = null; }
   seq() { this._seq = ((this._seq | 0) + 1) & 127; return this._seq; }   // 3rd PRESET byte: a rotating sequence so the reply never equals the request (fw takes it for an echo otherwise)
-  ask(cmd, args = [], timeout = 800) { return this.rq([cmd, args], { timeout, retries: 1 }); }
+  ask(cmd, args = [], timeout = 800) {
+    if (cmd === C.PRESET || cmd === C.TRACK || cmd === C.TRACK_PUT || cmd === C.FM6_PUT) this._last = null;   // the track's values change under us: forget what was confirmed
+    return this.rq([cmd, args], { timeout, retries: 1 }); }
   // {show, playing} or null (a firmware without STATS)
   async state() {
     try {

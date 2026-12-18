@@ -10,7 +10,7 @@
 // ENV and LFO stay the common ones: the ENV is the amplitude and goes to the filter, the LFO to PIT FLT AMP (a trance
 // gate). SHP does nothing here (the engine reads no m.shape), so no shape ghost.
 import { P, FS, F_HI, RESP_N, FREQS, NOTE16_C4, clamp, lerp, frac, saw, sine, noteHz, cutoffHz, freqX, dbY, sumDb, ladder,
-  responsePicture, fmtHz } from "./gr-core.js?v=1aaf6fc9";
+  responsePicture, fmtHz } from "./gr-core.js?v=a36dd112";
 
 // ---- the engine as the firmware computes it ---------------------------------------------------------------------------
 const SSW_OFF = [-3605, -2061, -640, 0, 652, 2037, 3521], SSW_SET = [[2, 5], [1, 6], [0, 7]];
