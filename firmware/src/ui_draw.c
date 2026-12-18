@@ -923,7 +923,7 @@ UI_SMALL static void draw_foot(void)
     if (!LNP_SEQ_UI && ui.menu)
         str_cpy(ti, lnp_menu_ti, sizeof ti);
     if (!LNP_SEQ_UI && lnp_spk && !lnp_stage)          /* LIVEnPERF 1.2.1: SETLIST's picker, not the songs' list */
-        str_cpy(ti, "ADD TO SET", sizeof ti);
+        str_cpy(ti, "ADD TO LIST", sizeof ti);
     LNP_VIEW_FOOT(ti, pn, ename);                       /* LIVEnPERF 2.0-A: the title, k / n, the sound (lnp_view.h) */
     str_cpy(s, ename, sizeof s);
     s[str_len(s) + 1u] = 0;

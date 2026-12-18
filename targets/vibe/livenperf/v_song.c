@@ -97,7 +97,7 @@ static uint32_t vl_col(uint32_t k) { return vs_565(LNP_SCOL[lnp_song_col(k) % 8u
 static const char *vl_act(void)
 {
     const lnp_acts_t *t = lnp_acts();
-    return t ? LNP_AN[t->a[lnp_act % t->n] >> 3] : "";
+    return t ? lnp_act_name(t) : "";                /* (2.1: as the unit says it: BANKS' OPEN) */
 }
 
 /* ---- SETLIST: four rows, large ---- */
@@ -175,7 +175,7 @@ static void vl_pick_draw(void)
         lnp_name(k, nm);
         vg_text(nm, 64, y + 4, VG_MED, sel ? 0x000000 : VS_HI, VG_LEFT);
         if (lnp_in_set(k))
-            vg_text("IN SET", 470, y + 4, VG_SMALL, sel ? 0x000000 : VS_MID, VG_RIGHT);
+            vg_text("IN LIST", 470, y + 4, VG_SMALL, sel ? 0x000000 : VS_MID, VG_RIGHT);
     }
     vg_rect(0, 220, 480, 1, VS_SEP);
     if (c)
@@ -213,7 +213,7 @@ static void vl_lib_draw(void)
             str_cpy(nm, "EMPTY", sizeof nm);
         vg_text(nm, 64, y + 4, VG_MED, sel ? 0x000000 : used ? VS_HI : VS_DIM, VG_LEFT);
         if (used && lnp_in_set(k))
-            vg_text("IN SET", 300, y + 4, VG_SMALL, sel ? 0x000000 : VS_MID, VG_LEFT);
+            vg_text("IN LIST", 300, y + 4, VG_SMALL, sel ? 0x000000 : VS_MID, VG_LEFT);
         if (k == lnp_cur)
             vg_text("LOADED", 470, y + 4, VG_SMALL, sel ? 0x000000 : VS_MID, VG_RIGHT);
         else if (k == lnp_cue)
@@ -221,7 +221,7 @@ static void vl_lib_draw(void)
     }
     vg_rect(0, 220, 480, 1, VS_SEP);
     lnp_slot_label(v, lnp_slot);
-    vn_knob4(VS_CX[0], "SLOT", v, VS_TCOL[0], 1, 0);
+    vn_knob4(VS_CX[0], "BANK", v, VS_TCOL[0], 1, 0);   /* (2.1, UX: BANK B01, was SLOT) */
     vg_rect(VS_CX[0] + 4, 266, 100, 3, VS_SEP);
     vg_rect(VS_CX[0] + 4, 266, (int)((lnp_slot + 1u) * 100u / LNP_SONGS), 3, VS_TCOL[0]);
     vn_knob4(VS_CX[1], "", "", VS_TCOL[1], 0, 0);

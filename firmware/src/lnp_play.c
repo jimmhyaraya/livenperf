@@ -369,7 +369,7 @@ UI_SMALL static int lnp_on_tracks_draw(void)     /* 1: MIX drawn (a song loaded)
     static const char *const lab[4] = {"PRESET", "LEVEL", "SWING", "PAN"};
     int32_t ratio[4], pn;
     uint32_t n, tot, cur, first, r, h, lv;
-    char nm[16], eng[10], pb[6];
+    char nm[16], eng[10], pb[6], un0[6];
     if (LNP_SEQ_UI || lnp_cur == LNP_NONE)
         return 0;
     if (ui.force) {
@@ -428,14 +428,13 @@ UI_SMALL static int lnp_on_tracks_draw(void)     /* 1: MIX drawn (a song loaded)
         }
     }
     lv = lnp_mix_val(cur < n ? lnp_place_of(cur) : LNP_PL_DRUM, &pn);
-    if (cur < n) {
-        lnp_lbl_n = 10;
-        lnp_place_info(lnp_place_of(cur), nm, eng);
-        lnp_lbl_n = 8;
+    un0[0] = 0;                                          /* (2.1, UX on a6de79f: the name squeezed, "TINEEP": its */
+    if (cur < n) {                                       /* place in the list instead, as PLACES' "1/16"; the name is */
+        fmt_int(v[0], (int32_t)cur + 1);                 /* on its row and in the footer) */
+        un0[0] = '/';
+        fmt_int(un0 + 1, (int32_t)n);
     } else
-        str_cpy(nm, "DRUMS", sizeof nm);
-    lnp_fitn(nm, 6);
-    str_cpy(v[0], nm, 8);
+        str_cpy(v[0], "DR", sizeof v[0]);
     {                                                    /* (2.0, QA QW-V20-E31: in dB, as SOUNDS and EDIT show it) */
         const char *un = "";
         char lb[12];
@@ -451,7 +450,7 @@ UI_SMALL static int lnp_on_tracks_draw(void)     /* 1: MIX drawn (a song loaded)
     ratio[2] = song.g[G_SWING] * 10;
     ratio[3] = (clamp(pn, -64, 63) + 64) * 1000 / 127;
     for (r = 0; r < 4u; r++)
-        draw_column(r, lab[r], v[r], "", VAL(r), ratio[r], ICON_AUTO);
+        draw_column(r, lab[r], v[r], r ? "" : un0, VAL(r), ratio[r], ICON_AUTO);
     draw_foot();
     return 1;
 }

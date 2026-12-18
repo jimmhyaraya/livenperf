@@ -41,7 +41,7 @@ typedef struct {
     uint32_t col_f, foot_f, rows_f;                     /* ui.frame of the last capture of each */
     uint32_t rows_key;                                  /* the screen the rows were drawn on (lnp_view_key) */
     lnp_vcol_t col[4];
-    char title[20];                                     /* "ENV DEST", "SOUNDS", "MENU", "ADD TO SET" (no k / n) */
+    char title[20];                                     /* "ENV DEST", "SOUNDS", "MENU", "ADD TO LIST" (no k / n) */
     uint8_t k, n;                                       /* the page's place in its level: 2 / 3 (0 / 0: none) */
     uint8_t track;                                      /* the selected track, 0.. */
     char sound[16], eng[10];                            /* the footer's sound (a song's, a USER's, a preset's) and engine */

@@ -353,7 +353,7 @@ int main(void)
         lnp_set.n = 0;
         ui.msg[0] = 0;
         lnp_step(1);
-        CHECK(strcmp(ui.msg, "THE SET IS EMPTY") == 0, "stage: no set, said (%s)", ui.msg);
+        CHECK(strcmp(ui.msg, "THE LIST IS EMPTY") == 0, "stage: no set, said (%s)", ui.msg);
         lnp_set.n = n0;
     }
     {   /* the song loaded taken out of the set (QA 16-dic): SONG > goes to the one now at its place */
@@ -1220,10 +1220,10 @@ int main(void)
                       "1.2.1 picker, HOME: the setlist's ADD row, nothing added");
                 press(B_SAVE);
                 lnp_addk = lnp_set.slot[0];              /* (a song in the set: marked, not barred) */
-                CHECK(lnp_in_set(lnp_addk), "1.2.1 picker: a song in the set, IN SET");
+                CHECK(lnp_in_set(lnp_addk), "1.2.1 picker: a song in the list, IN LIST");
                 press(B_SAVE);
                 CHECK(lnp_set.n == n0 + 1u && lnp_set.slot[n0] == lnp_set.slot[0] && !lnp_spk && lnp_pos == n0 &&
-                          strcmp(ui.msg, "ADDED TO THE SET") == 0,
+                          strcmp(ui.msg, "ADDED TO THE LIST") == 0,
                       "1.2.1 picker, SAVE: added at the end (twice is fine), the setlist on it (%s %u)", ui.msg, lnp_pos);
                 press(B_SAVE);
                 encs[panel.enc[EN_PRESET]] += 1;         /* (2.1: the lists' pages, the banks' wheel) */
@@ -3590,7 +3590,7 @@ int main(void)
         CHECK(a && lnp_tip() == a, "tips: one shown, for 8 s (%s)", a ? a : "-");
         fm1_ms += 1500;
         b2 = lnp_tip();
-        CHECK(b2 && b2 != a && b2 == LNP_TIPS[(lnp_tip_i) % LNP_NTIP] && LNP_NTIP == 12u, "tips: then the next, of the FM-1's 12 (2.0: SELECT: SOUND first; 2.1: A BANK CAN BE A SONG) (%s)",
+        CHECK(b2 && b2 != a && b2 == LNP_TIPS[(lnp_tip_i) % LNP_NTIP] && LNP_NTIP == 14u, "tips: then the next, of the FM-1's 14 (2.0: SELECT: SOUND first; 2.1: A BANK CAN BE A SONG; ALGO: BPM, SEQ: THE DRUMS) (%s)",
               b2 ? b2 : "-");
         song.playing = 1;
         CHECK(lnp_tip() == 0, "tips: none while playing");

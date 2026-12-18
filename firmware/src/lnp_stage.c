@@ -46,7 +46,7 @@ UI_SMALL static void lnp_step(int32_t d)
 {
     int32_t p = lnp_at(lnp_cur, lnp_spos), i = lnp_cue != LNP_NONE ? lnp_at(lnp_cue, lnp_qpos) : p;
     if (!lnp_set.n || (i >= 0 && (i + d < 0 || i + d >= (int32_t)lnp_set.n))) {
-        ui_message(!lnp_set.n ? "THE SET IS EMPTY" : d < 0 ? "FIRST BANK" : "LAST BANK");   /* (said, not silent; */
+        ui_message(!lnp_set.n ? "THE LIST IS EMPTY" : d < 0 ? "FIRST BANK" : "LAST BANK");   /* (said, not silent; */
         ui.msg_t = 90;                                   /* long enough to be read on stage: QA, Jim 2026-12-06) */
         return;
     }
@@ -594,8 +594,8 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         lnp_name((uint32_t)nx, b + 6);
         cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, b)) / 2, LNP_SY_FOOT + 2, &FONT_S, b, C_HI);
     } else {
-        const char *hn = BOARD_SMK37 ? "K3: PRESET  K4: BPM" : "PRESETS: PRESET  ALGO: BPM";   /* (QA
-                                                          * QW-V20-E12: the knobs as printed; SELECT's role is printed PRESETS) */
+        const char *hn = LNP_TIP_KNOBS;                  /* (QA QW-V20-E12: the knobs as printed; SELECT's role is
+                                                          * printed PRESETS; 2.1, UX: PRESET and BANK, lnp_tips.h) */
         const char *hh = lnp_show ? (BOARD_SMK37 ? "GLOBE<BANK>BT" : "EDIT<BANK>GLO") :   /* (2.0.1, QA BF-F-02,
                                                           * coordinator: Show's way to the songs, fixed: Show's screen
                                                           * still with nothing touched, QA fuzz; 2.0.2, Marketing: on the
@@ -1215,7 +1215,7 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             if (song.playing) {
                 ui_message("STOP TO SAVE");
             } else if (k >= LNP_SONGS || lnp_set.n >= LNP_SETMAX) {
-                ui_message(k >= LNP_SONGS ? "NO FREE SLOT" : "SET FULL");
+                ui_message(k >= LNP_SONGS ? "NO FREE SLOT" : "LIST FULL");
             } else if (lnp_put(k, 1) == 0) {
                 uint32_t n;
                 lnp_cur = (uint8_t)k;
@@ -1239,14 +1239,14 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             if (!lnp_used(lnp_addk)) {
                 ui_message("NO BANK HERE");
             } else if (lnp_set.n >= LNP_SETMAX) {
-                ui_message("SET FULL");
+                ui_message("LIST FULL");
             } else {
                 lnp_set.slot[lnp_set.n++] = lnp_addk;
                 lnp_set_touch();
                 lnp_pos = (uint8_t)(lnp_set.n - 1u);
                 lnp_spk = 0;
                 ui.force = 1;
-                ui_message("ADDED TO THE SET");
+                ui_message("ADDED TO THE LIST");
             }
             return;
         }

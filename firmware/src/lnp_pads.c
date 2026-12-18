@@ -322,7 +322,7 @@ UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
             if ((hits >> p) & 1u) {
                 int32_t at = lnp_at(lnp_cur, lnp_spos);
                 if (!lnp_set.n)
-                    ui_message("THE SET IS EMPTY");
+                    ui_message("THE LIST IS EMPTY");
                 else
                     lnp_set_go((at > 0 ? (uint32_t)at / 8u * 8u : 0u) + p);
             }

@@ -17,6 +17,12 @@
  *      pages' knob still walks a bank's pages (PLACES > BANK)
  *   9. HOME from a preset's or the drums' pages: back where their button opened them (PLACES, MIX, BANKS, STAGE)
  *  10. STAGE's help line: "SAVE: ALL PRESETS" in rehearsal (Show's EDIT<SONG>GLO: tests/lnp_view_test.c)
+ *  12. (2.1, UX on a6de79f) the texts: KNOB 4 PUT IN on PRESETS, BANK / OPEN on BANKS; the bank's pages by their own
+ *      names (NAME 3/6, DRUMS 4/6); MIX's first column the place, not a squeezed name; ADD TO LIST, IN LIST; the tips
+ *      (the wheels PRESET / BANK, ALGO: BPM, SEQ: THE DRUMS, A BANK CAN BE A SONG kept, no HOLD EDIT FOR SOUNDS) and
+ *      the line under them; the welcome's EVERY PRESET BY TYPE OR ENGINE
+ *  13. a notice belongs to its page: ENGINE .. from PRESETS gone on BANKS; NOT PUT IN BANK only from PUT IN BANK's
+ *      places, gone on STAGE; a notice said with the page change stays
  *  lnp_nav21_test shots DIR: the screens as PPM images (STAGE, the lists, PLACES) */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -58,6 +64,16 @@ static int fails;
 #define FORK(...) do { int st_; fflush(stdout); pid_t p_ = fork(); if (!p_) { fails = 0; __VA_ARGS__; fflush(stdout); \
                        _exit(fails ? 1 : 0); } waitpid(p_, &st_, 0); if (!WIFEXITED(st_) || WEXITSTATUS(st_)) fails++; } while (0)
 
+static const char *col_val(uint32_t c, int lb)      /* KNOB c's column as drawn now: its label or value */
+{
+    ui.force = 1, frames(1);
+    return !lnp_view_cols_now() ? "?" : lb == 2 ? lnp_view.col[c].un : lb ? lnp_view.col[c].lb : lnp_view.col[c].val;
+}
+static int foot_is(const char *t, uint32_t k, uint32_t n)
+{
+    ui.force = 1, frames(1);
+    return lnp_view_foot_now() && !strcmp(lnp_view.title, t) && lnp_view.k == k && lnp_view.n == n;
+}
 static int hint_is(const char *s, int32_t x0)   /* STAGE's last line, x0..236: this text, centred, and nothing else */
 {
     int32_t x, y, ok = 1, ink = 0;
@@ -125,6 +141,21 @@ int main(int argc, char **argv)
         press(B_HOME), shot(d, "09-banks-again");
         press(B_HOME), shot(d, "10-stage-again");
         knob(EN_PRESET, 1), shot(d, "11-stage-nextbank");
+        for (i = 0; i < 5u; i++) {                       /* (the bank's pages: PLACES 1/6 .. MIX 6/6) */
+            static const char *const NM[5] = {"13-bank-2", "14-name-3", "15-drums-4", "16-layer-5", "17-mix-6"};
+            stage(); press(B_SAVE); knob(EN_PRESET, -2); knob(EN_PRESET, 1); press(B_SAVE);   /* (BANKS > SAVE: PLACES) */
+            knob(EN_SELECT, (int32_t)i + 1), shot(d, NM[i]);
+            press(B_HOME), press(B_HOME);
+        }
+        stage(); lnp_tips = 1; ui_input_ms = fm1_ms; fm1_ms += 21000; frames(2);
+        for (i = 0; i < LNP_NTIP; i++) {                 /* (STAGE's tips, each) */
+            char nm[16];
+            snprintf(nm, sizeof nm, "20-tip-%02u", i);
+            lnp_tip_on = 1, lnp_tip_i = (uint8_t)((i + LNP_NTIP - 1u) % LNP_NTIP), lnp_tip_t = fm1_ms - 9000u;
+            ui.force = 1, frames(2), ppm(d, nm);
+        }
+        lnp_gd = 1, ui.force = 1, frames(3), ppm(d, "30-guide");
+        lnp_gd = 0, ui.force = 1, frames(3);
         lnp_show = 1, lnp_stage = 1, shot(d, "12-show");
         return 0;
     }
@@ -305,6 +336,72 @@ int main(int argc, char **argv)
     /* 10. STAGE's help line */
     FORK(lnp_tips = 0; stage(); frames(3);
          CHECK(hint_is(BOARD_SMK37 ? "PARA: ALL PRESETS" : "SAVE: ALL PRESETS", 4), "STAGE's help: SAVE: ALL PRESETS"));
+
+    /* 12. the texts */
+    FORK(press(B_SAVE);
+         CHECK(!strcmp(col_val(3, 0), "PUT IN"), "PRESETS: KNOB 4 PUT IN (%s)", col_val(3, 0));
+         knob(EN_PRESET, 1);
+         CHECK(g_now() == GR_LLIB && !strcmp(col_val(0, 1), "BANK") && col_val(0, 0)[0] == 'B' &&
+               !strcmp(col_val(3, 0), "OPEN"), "BANKS: BANK %s, KNOB 4 OPEN (%s %s)", col_val(0, 0), col_val(0, 1),
+               col_val(3, 0));
+         CHECK(foot_is("BANKS", 2u, 3u), "BANKS 2/3 (%s %u/%u)", lnp_view.title, lnp_view.k, lnp_view.n);
+         press(B_SAVE);
+         CHECK(foot_is("PLACES", 1u, 6u), "PLACES 1/6 (%s %u/%u)", lnp_view.title, lnp_view.k, lnp_view.n);
+         {
+             static const char *const T[5] = {"BANK", "NAME", "DRUMS", "LAYER", "MIX"};
+             for (i = 0; i < 5u; i++) {
+                 knob(EN_SELECT, 1);
+                 CHECK(foot_is(T[i], i + 2u, 6u), "the bank's page %u: %s %u/6 (%s %u/%u)", i + 2u, T[i], i + 2u,
+                       lnp_view.title, lnp_view.k, lnp_view.n);
+             }
+         }
+         CHECK(!strcmp(col_val(0, 1), "PRESET") && !strcmp(col_val(0, 0), "1") && col_val(0, 2)[0] == '/',
+               "MIX: PRESET 1/n, not a name squeezed (%s %s)", col_val(0, 0), col_val(0, 2)));
+    FORK(press(B_SAVE); knob(EN_PRESET, 2); knob(EN_SELECT, 10); press(B_SAVE);
+         CHECK(lnp_spk && foot_is("ADD TO LIST", lnp_view.k, lnp_view.n), "ADD: the picker, ADD TO LIST (%s)",
+               lnp_view.title));
+    {
+        int knobs = 0, algo = 0, seq = 0, song = 0, old = 0;
+        for (i = 0; i < LNP_NTIP; i++) {
+            knobs += !strcmp(LNP_TIPS[i], BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS: PRESET  SELECT: BANK");
+            algo += !strcmp(LNP_TIPS[i], BOARD_SMK37 ? "K4: BPM" : "ALGO: BPM");
+            seq += !strcmp(LNP_TIPS[i], "SEQ: THE DRUMS");
+            song += !strcmp(LNP_TIPS[i], "A BANK CAN BE A SONG");
+            old += strstr(LNP_TIPS[i], "FOR SOUNDS") || strstr(LNP_TIPS[i], "ALGO: BPM ") ||
+                   strstr(LNP_TIPS[i], "PRESET  ALGO") || strstr(LNP_TIPS[i], "PRESET  K4");
+        }
+        CHECK(knobs == 1 && algo == 1 && seq == 1 && song == 1 && !old && LNP_NTIP == (BOARD_SMK37 ? 24u : 14u),
+              "the tips: the wheels, ALGO: BPM, SEQ: THE DRUMS, A BANK CAN BE A SONG once each, nothing old (%u tips)",
+              (unsigned)LNP_NTIP);
+        CHECK(!strcmp(LNP_GD_SMALL[0], BOARD_SMK37 ? "PLAY FIRST, LEARN LATER" : "WELCOME TO LIVENPERF\nEVERY PRESET BY TYPE OR ENGINE"),
+              "the welcome: %s", LNP_GD_SMALL[0]);
+    }
+    FORK(stage(); lnp_tips = 1; lnp_set.rsv[2] |= LNP_R2_ALLS; frames(3);   /* (the tip is SAVE: ALL PRESETS: the knobs */
+         CHECK(hint_is(BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS: PRESET  SELECT: BANK", 4),   /* under it) */
+               "STAGE: the line under SAVE: ALL PRESETS names the wheels"));
+
+    /* 13. a notice belongs to its page */
+    FORK(press(B_SAVE);
+         knob(EN_K3, 1); frames(1);
+         CHECK(ui.msg_t && strstr(ui.msg, "ENGINE"), "PRESETS, KNOB 3: the engine said (%s)", ui.msg);
+         ENC_ADD(EN_PRESET, 1); frames(2);
+         CHECK(g_now() == GR_LLIB && !ui.msg_t, "BANKS: the engine's notice gone (%s)", ui.msg_t ? ui.msg : ""));
+    FORK(press(B_SAVE); press(B_HOME);
+         CHECK(lnp_stage && !(ui.msg_t && strstr(ui.msg, "PUT IN")), "PRESETS > HOME: nothing said of PUT IN BANK (%s)",
+               ui.msg_t ? ui.msg : ""));
+    FORK(press(B_SAVE); press(B_SAVE);
+         CHECK(lnp_pon_on(), "PRESETS > SAVE: PUT IN BANK's places");
+         bdown(B_HOME); frames(3); bup(B_HOME); frames(2);
+         CHECK(!lnp_pon_on() && ui.msg_t && !strcmp(ui.msg, "NOT PUT IN BANK"), "places > HOME: NOT PUT IN BANK (%s)",
+               ui.msg_t ? ui.msg : "");
+         bdown(B_HOME); frames(3); bup(B_HOME); frames(2);
+         CHECK(lnp_stage && !(ui.msg_t && !strcmp(ui.msg, "NOT PUT IN BANK")), "PRESETS > HOME: STAGE, the notice gone (%s)",
+               ui.msg_t ? ui.msg : ""));
+    FORK(lnp_open_graph(GR_LSND); frames(2);           /* (said in the pass that changes the page: it stays) */
+         ui_message("KEEP ME"); go_home(); frames(2);
+         CHECK(ui.msg_t && !strcmp(ui.msg, "KEEP ME"), "a notice said with the page change: kept (%s)", ui.msg);
+         lnp_open_graph(GR_LSND); frames(2);
+         CHECK(!ui.msg_t, "the next page change: gone"));
 
 #if BOARD_SMK37
     /* 11. the SMK-37: < and > on the lists walk them (a pages' step, lnp_smk.c), as K3 */

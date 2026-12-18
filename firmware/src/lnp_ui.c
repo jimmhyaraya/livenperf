@@ -192,6 +192,7 @@ UI_SMALL static int lnp_page_step(int32_t s)
 /* (0.9, Jim 2026-12-08) on the SMK-37 a message or a hint names its printed buttons (lnp_pages.c lnp_smk_words) */
 UI_SMALL static void lnp_on_say(char *m)
 {
+    lnp_say_n++;                                         /* (2.1: a notice said now, lnp_msg_poll) */
 #if BOARD_SMK37
     lnp_smk_words(m, sizeof ui.msg);
 #else
@@ -302,6 +303,8 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
     if (pg->fam == FAM_SAVE) {
         if (LVN[lnp_level(pg) % 6u][0])
             str_cpy(ti, LVN[lnp_level(pg) % 6u], 10);
+        if (lnp_level(pg) == 2u && !lnp_parts_on)   /* (2.1, UX: the bank's pages each by its own name: BANK, NAME, */
+            str_cpy(ti, pg->graph == GR_LSCN2 ? "DRUMS" : pg->title, 10);   /* DRUMS (PART DRUMS), as PLACES, MIX) */
         if (pg->graph == GR_LSCNL && !lnp_parts_on)
             str_cpy(ti, "LAYER", 10);                /* (2.0, UX: SONG 4/4 named for what it sets) */
         if (lnp_level(pg) == 2u)
