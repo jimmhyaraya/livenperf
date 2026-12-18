@@ -248,12 +248,15 @@ static void still(void)
 
 static int hint_is(const char *s, int32_t x0)   /* STAGE's last line, x0..236: this text, centred, and nothing else */
 {
-    int32_t x, y, ok = 1, ink = 0;
+    int32_t x, y, ok = 1, ink = 0, xe;
     cv_begin(240, 18, C_BLACK);
-    cv_text(x0 + ((236 - x0) - text_w(&FONT_S, s)) / 2, 0, &FONT_S, s, C_DIM);
-    for (y = 0; y < 18; y++)
-        for (x = x0; x < 236; x++) {
-            uint16_t a = cv_px[y * 240 + x], b = screen[(LNP_SY_FOOT + 2 + y) * 240 + x];
+    cv_text(x0 < 0 ? -x0 : x0 + ((236 - x0) - text_w(&FONT_S, s)) / 2, 0, &FONT_S, s, C_DIM);   /* (x0 < 0: left
+                                                     * at -x0, 2.2: the SMK's in Show, its pads' mode right of it) */
+    xe = x0 < 0 ? -x0 + text_w(&FONT_S, s) : 236;
+    x0 = x0 < 0 ? 0 : x0;
+    for (y = 0; y < 18 && LNP_SY_HELP + y < 240; y++)   /* (2.2: the help's row, rehearsal 222, Show 227) */
+        for (x = x0; x < xe; x++) {
+            uint16_t a = cv_px[y * 240 + x], b = screen[(LNP_SY_HELP + y) * 240 + x];
             ink += a != C_BLACK;
             ok &= a == b || a == swap16(b);
         }
@@ -266,7 +269,8 @@ static void show_hint(void)
     lnp_cue = LNP_NONE, ui.msg_t = 0;
     lnp_stage = 1, lnp_show = 1, ui.home = 0, ui.menu = 0, ui.force = 1;
     ui_frame(), ui_frame(), ui_frame();
-    CHECK(hint_is(BOARD_SMK37 ? "PATCH: BANK LIST" : "HOME: BANK LIST", 104) && !hint_is("PRESETS: PRESET", 104),
+    CHECK(hint_is(BOARD_SMK37 ? "PATCH: BANK LIST" : "HOME: BANK LIST", BOARD_SMK37 ? -4 : 4) && !hint_is("PRESETS: PRESET", 4),   /* (2.2:
+                                                          * alone on its line, centred, UX 13) */
           "Show's hint: HOME: BANK LIST (BF-F-02; 2.1, QA N21-04: was EDIT<BANK>GLO)");
     lnp_show = 0, lnp_stage = 0, ui.force = 1;
     ui_frame();

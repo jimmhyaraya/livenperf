@@ -332,7 +332,7 @@ static void inv_screen(void)
     char pn[12], nm[16], want[40];
     const char *t;
     int32_t at = at_now();
-    uint32_t list = lnp_show && lnp_show_list, pick = lnp_pick && !list, ask = lnp_ask && !list, plain;
+    uint32_t list = lnp_show && lnp_show_list, pick = lnp_pick && !list, ask = lnp_ask && !list, plain, sl;
     if (!inv_on || !lnp_stage || ui.menu || lnp_gd || ui.layer != LY_PLAY || ui.hold_kind)
         return;                                          /* (REH: a layer button held shows its layer's screen) */
     if (!lnp_show && on_drum_page())
@@ -352,9 +352,11 @@ static void inv_screen(void)
     if (lnp_latch && !tx_has("LAT", C_BLACK))
         viol(list ? "B_LIST_LATCH" : pick ? "B_PICK_LATCH" : ask ? "B_ASK_TOGGLES" : lnp_show ? "B_LATCH" : "B_LATCH_REH",
              "LATCH on, not shown (%s)", list ? "SHOW SETLIST" : pick ? "PICK" : lnp_show ? "SHOW" : "REH STAGE");
-    if (lnp_pon && !tx_has(pn, RED) && !tx_has("PCH", C_BLACK))
+    sl = !list && lnp_snd_listing();                     /* (2.2, UX 13: the presets' list, 1 s after the wheel's last
+                                                          * detent, lies over the knobs: PUNCH's column back with them) */
+    if (lnp_pon && !sl && !tx_has(pn, RED) && !tx_has("PCH", C_BLACK))
         viol(list ? "B_LIST_PUNCH" : "B_PUNCH", "PUNCH on, not shown (%s)", list ? "SHOW SETLIST" : "STAGE");
-    if (!tx_has(pn, -1))
+    if (!sl && !tx_has(pn, -1))
         viol(list ? "B_LIST_PFX" : "B_PFX", "PUNCH's effect (%s) not on screen (%s)", pn, list ? "SHOW SETLIST" : "STAGE");
     if (lnp_end_s != LNP_S_NONE && lnp_cur != LNP_NONE && !tx_has("> END", -1))
         viol(list ? "B_LIST_END" : "B_END", "END armed, not shown");
@@ -414,7 +416,11 @@ static void inv_screen(void)
         char b[16], b2[16];
         snprintf(b, sizeof b, "%d BPM ", song.g[G_BPM]);
         snprintf(b2, sizeof b2, "%d BPM", song.g[G_BPM]);
-        int ok = tx_pre(b, 0) || tx_has(b2, -1);
+        char b3[8];
+        snprintf(b3, sizeof b3, "%d", song.g[G_BPM]);
+        int ok = tx_pre(b, 0) || tx_has(b2, -1) ||
+                 (lnp_show && tx_has(b3, C_WHITE) && tx_has("BPM", -1));   /* (2.2, UX 13: Show's tempo white, 20 px,
+                                                          * "BPM" small beside it) */
         uint32_t i;
         for (i = 0; !ok && lnp_parts_on && i < qa_ntx; i++) {   /* (a part in the header: "C MAJ 4/4 90") */
             size_t n = strlen(qa_tx[i].s), m;
@@ -464,11 +470,22 @@ static void inv_screen(void)
             char nx[16];
             name_of(lnp_set.slot[at + 1], nx);
             lnp_fitn(nx, 12);
-            snprintf(want, sizeof want, "NEXT BANK: %s", nx);   /* (2.1: was NEXT:) */
+            snprintf(want, sizeof want, "%s >", nx);   /* (2.2, Jim: the bank line, the next bank right; 2.1: "NEXT
+                                                          * BANK: %s" on the band) */
             if (!tx_has(want, -1))
-                viol("C_BAND", "the band does not say %s", want);
+                viol("C_BAND", "the bank line does not say %s", want);
         } else if (at >= 0 && !tx_has("LAST BANK", -1)) {
-            viol("C_BAND", "the last song: the band does not say LAST BANK");
+            viol("C_BAND", "the last song: the bank line does not say LAST BANK");
+        }
+        if (at > 0) {                                    /* (2.2: the bank before, left) */
+            char pv[16];
+            name_of(lnp_set.slot[at - 1], pv);
+            lnp_fitn(pv, 12);
+            snprintf(want, sizeof want, "< %s", pv);
+            if (!tx_has(want, -1))
+                viol("C_BAND", "the bank line does not say %s", want);
+        } else if (at == 0 && !tx_has("FIRST BANK", -1)) {
+            viol("C_BAND", "the first bank: the bank line does not say FIRST BANK");
         }
     }
     if (lnp_cur != LNP_NONE && lnp_parts_on) {           /* "PART 2/3" */

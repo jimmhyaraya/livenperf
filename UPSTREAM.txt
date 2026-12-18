@@ -565,6 +565,10 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   never negative. CHIP (eng_chip.c) picks LOFI or TRIO by its sid every block, so a voice started by trio_note_on
   (its s[5] the cutoff drift, < 0 possible) can be rendered by lofi_render; a positive counter as before.
   tests/lnp_nav21_test.c (the LOFI section).
+- LIVEnPERF 2.2 (ux/lectura-1m, STAGE read at 1 m): gfx.c cv_text (marked): cv_kx / cv_ky, a 1-bit font's pixel drawn
+  kx wide and ky tall (cv_rect), the advance times kx; 1 / 1 (the default) as before. Set only by lnp_gfx.h lnp_textk
+  (FONT_S at 20, 30, 40 px, narrow or wide), which puts them back to 1. LNP_CUT_CHECK counts a scaled pixel left out.
+  tests/lnp_stage22_test.c.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
