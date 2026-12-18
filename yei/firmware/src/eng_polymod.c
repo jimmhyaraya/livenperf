@@ -99,14 +99,14 @@ static const preset_t POLYMOD_PRESETS[] = {
     {"SWEEP LEAD", {2, 2, 12, 0, 100, 0, 70, 30}, {2, 80, 110, 36}, 30, 1, FX(0, 0, 30, 26)},
     /* (Yei Edition: J-FIVE's group P, banks 2 and 3) */
     {"OCT BRASS", {0, 0, 12, 60, 0, 0, 50, 20}, {20, 80, 100, 40}, 45, 0, FX(0, 20, 12, 30)},
-    {"SCREAM SYN", {2, 0, 19, 0, 110, 0, 80, 40}, {0, 80, 100, 30}, 30, 1, FX(0, 0, 26, 24)},
-    {"80S SYNC", {2, 2, 12, 30, 70, 0, 76, 20}, {2, 70, 90, 30}, 20, 1, FX(0, 10, 24, 24)},
+    {"SCREAM SYN", {2, 0, 0, 0, 127, 0, 84, 40}, {0, 80, 100, 30}, 30, 1, FX(0, 0, 26, 24)},
+    {"80S SYNC", {2, 2, 0, 40, 100, 0, 80, 20}, {2, 70, 90, 30}, 20, 1, FX(0, 10, 24, 24)},
     {"STRINGS 5", {1, 3, 0, 0, 30, 3, 70, 10}, {60, 90, 120, 80}, 8, 0, FX(0, 40, 16, 56)},
     {"GLASS BELL", {1, 1, 24, 30, 100, 1, 95, 10}, {0, 60, 0, 80}, 0, 0, FX(0, 20, 30, 56)},                 /* P31 */
-    {"CLAV 5", {1, 0, 12, 40, 0, 0, 60, 30}, {0, 40, 0, 20}, 50, 0, FX(0, 0, 10, 16)},
-    {"VOX PAD", {0, 3, 20, 0, 40, 4, 58, 40}, {60, 90, 110, 80}, 20, 0, FX(0, 40, 20, 60)},
-    {"FIFTH STAB", {0, 0, 7, 50, 0, 0, 40, 30}, {0, 50, 30, 20}, 55, 0, FX(0, 10, 16, 24)},
-    {"PLUCK 5", {1, 1, 12, 40, 0, 0, 70, 10}, {0, 60, 0, 60}, 30, 0, FX(0, 20, 24, 40)},
+    {"CLAV 5", {1, 0, 12, 40, 0, 0, 80, 30}, {0, 70, 0, 20}, 50, 0, FX(0, 0, 10, 16)},
+    {"CHOIR PAD", {0, 3, 20, 0, 40, 4, 58, 40}, {60, 90, 110, 80}, 20, 0, FX(0, 40, 20, 60)},
+    {"FIFTH STAB", {0, 0, 7, 60, 0, 0, 56, 30}, {0, 60, 40, 20}, 55, 0, FX(0, 10, 16, 24)},
+    {"PLUCK 5", {1, 1, 12, 40, 0, 0, 82, 10}, {0, 72, 0, 60}, 30, 0, FX(0, 20, 24, 40)},
     {"WOW BASS", {0, 0, 12, 60, 0, 0, 30, 60}, {0, 60, 70, 20}, 60, 1, FX(0, 0, 0, 6)},
     {"PULSE BASS", {1, 2, 12, 50, 0, 0, 40, 30}, {0, 60, 80, 16}, 40, 1, FX(0, 0, 0, 6)},
     {"WAH CHORD", {0, 3, 30, 0, 90, 4, 60, 50}, {0, 64, 127, 30}, 0, 0, FX(0, 20, 16, 30)},
@@ -127,18 +127,18 @@ static const yei_px_t POLYMOD_X[NELEM(POLYMOD_PRESETS)] = {
     {{P_TRANS + 1, -24, POLYMOD_LV(21)}},                       /* GROWL BASS */
     {{POLYMOD_LV(17)}},                                         /* METAL KEYS */
     {{POLYMOD_GL(24), POLYMOD_LV(10)}},                         /* SWEEP LEAD */
-    {{POLYMOD_LV(-2)}},                                         /* OCT BRASS */
-    {{POLYMOD_GL(20), POLYMOD_LV(4)}},                          /* SCREAM SYN */
-    {{POLYMOD_GL(10), POLYMOD_LV(4)}},                          /* 80S SYNC */
-    {{P_LD_PIT + 1, 1, P_LRATE + 1, 84, POLYMOD_LV(-6)}},       /* STRINGS 5 */
-    {{POLYMOD_LV(10)}},                                         /* GLASS BELL */
-    {{POLYMOD_LV(8)}},                                          /* CLAV 5 */
-    {{POLYMOD_LV(-6)}},                                         /* VOX PAD */
-    {{POLYMOD_LV(4)}},                                          /* FIFTH STAB */
-    {{POLYMOD_LV(6)}},                                          /* PLUCK 5 */
-    {{P_TRANS + 1, -24, POLYMOD_LV(12)}},                       /* WOW BASS */
-    {{P_TRANS + 1, -24, POLYMOD_LV(12)}},                       /* PULSE BASS */
-    {{POLYMOD_LV(0)}},                                          /* WAH CHORD */
+    {{POLYMOD_LV(-3)}},                                         /* OCT BRASS */
+    {{POLYMOD_GL(20), POLYMOD_LV(14)}},                          /* SCREAM SYN */
+    {{POLYMOD_GL(10), POLYMOD_LV(12)}},                          /* 80S SYNC */
+    {{P_LD_PIT + 1, 1, P_LRATE + 1, 84, POLYMOD_LV(-5)}},       /* STRINGS 5 */
+    {{POLYMOD_LV(20)}},                                         /* GLASS BELL */
+    {{POLYMOD_LV(23)}},                                          /* CLAV 5 */
+    {{POLYMOD_LV(2)}},                                         /* CHOIR PAD */
+    {{POLYMOD_LV(12)}},                                          /* FIFTH STAB */
+    {{POLYMOD_LV(19)}},                                          /* PLUCK 5 */
+    {{P_TRANS + 1, -24, POLYMOD_LV(18)}},                       /* WOW BASS */
+    {{P_TRANS + 1, -24, POLYMOD_LV(19)}},                       /* PULSE BASS */
+    {{POLYMOD_LV(1)}},                                          /* WAH CHORD */
 };
 #undef POLYMOD_GL
 #undef POLYMOD_LV

@@ -139,9 +139,9 @@ static const preset_t LADDER_PRESETS[] = {
     {"SWEEP PAD", {0, 0, 14, 127, 0, 30, 60, 20}, {80, 100, 110, 90}, 50, 0, FX(0, 20, 20, 56)},
     {"FAT STAB", {0, 0, 12, 127, 80, 56, 30, 40}, {0, 70, 30, 20}, 60, 0, FX(0, 10, 14, 24)},
     /* (Yei Edition: J-MONO's group M, banks 2 and 3; WAV2 = osc 2's wave + 4 x its interval, LADDER_IV) */
-    {"FUNK BASS", {2, 2, 4, 80, 0, 36, 70, 30}, {0, 40, 20, 14}, 60, 1, FX(0, 0, 0, 4)},
+    {"FUNK BASS", {2, 2, 4, 100, 0, 50, 60, 40}, {0, 50, 30, 14}, 60, 1, FX(0, 0, 0, 4)},
     {"SUB BASS", {1, 13, 0, 90, 100, 40, 10, 10}, {0, 80, 110, 20}, 10, 1, FX(0, 0, 0, 2)},
-    {"ACID LADR", {0, 0, 0, 0, 0, 30, 105, 50}, {0, 45, 10, 12}, 63, 1, FX(0, 0, 20, 6)},
+    {"ACID LADR", {0, 0, 0, 100, 0, 42, 100, 60}, {0, 50, 20, 12}, 63, 1, FX(0, 0, 20, 6)},
     {"LUCKY LEAD", {2, 0, 10, 110, 0, 72, 40, 40}, {2, 80, 120, 40}, 20, 1, FX(0, 0, 30, 30)},
     {"FIFTH LEAD", {0, 4, 0, 100, 0, 70, 50, 40}, {2, 80, 110, 30}, 30, 1, FX(0, 0, 26, 22)},                /* M31 */
     {"OCTAVE LD", {0, 8, 6, 90, 0, 75, 40, 30}, {2, 80, 110, 34}, 30, 1, FX(0, 0, 26, 22)},
@@ -150,7 +150,7 @@ static const preset_t LADDER_PRESETS[] = {
     {"BRASS STAB", {0, 0, 10, 127, 60, 44, 30, 40}, {4, 60, 60, 24}, 50, 0, FX(0, 10, 12, 22)},
     {"HOLLOW PAD", {1, 9, 8, 100, 0, 50, 30, 10}, {70, 100, 110, 90}, 20, 0, FX(0, 40, 20, 60)},
     {"TINE BELL", {2, 18, 0, 90, 0, 100, 20, 0}, {0, 70, 0, 70}, 20, 0, FX(0, 20, 24, 44)},
-    {"ZAP BASS", {2, 2, 0, 100, 0, 20, 90, 40}, {0, 30, 0, 10}, 63, 1, FX(0, 0, 0, 4)},
+    {"ZAP BASS", {2, 2, 0, 100, 0, 36, 80, 50}, {0, 50, 20, 10}, 63, 1, FX(0, 0, 0, 4)},
 };
 #define LADDER_GL(g) P_GLIDE + 1, (g) + 23   /* LIVEnPERF's GLIDE g, the same time here (the header above) */
 #define LADDER_LV(trim) P_LEVEL + 1, 104 + (trim)   /* LEVEL's default + the trim, 1/2 dB */
@@ -170,18 +170,18 @@ static const yei_px_t LADDER_X[NELEM(LADDER_PRESETS)] = {
     {{LADDER_GL(20), LADDER_LV(2)}},                             /* SOFT LEAD */
     {{LADDER_LV(-12)}},                                          /* SWEEP PAD */
     {{LADDER_LV(14)}},                                           /* FAT STAB */
-    {{P_TRANS + 1, -24, LADDER_LV(10)}},                         /* FUNK BASS */
-    {{P_TRANS + 1, -12, LADDER_LV(4)}},                          /* SUB BASS */
-    {{LADDER_GL(30), P_TRANS + 1, -12, LADDER_LV(6)}},           /* ACID LADR */
-    {{LADDER_GL(46), P_LD_PIT + 1, 1, P_LRATE + 1, 88, LADDER_LV(0)}},   /* LUCKY LEAD */
-    {{LADDER_GL(30), LADDER_LV(-2)}},                            /* FIFTH LEAD */
+    {{P_TRANS + 1, -24, LADDER_LV(13)}},                         /* FUNK BASS */
+    {{P_TRANS + 1, -12, LADDER_LV(1)}},                          /* SUB BASS */
+    {{LADDER_GL(30), P_TRANS + 1, -12, LADDER_LV(19)}},           /* ACID LADR */
+    {{LADDER_GL(46), P_LD_PIT + 1, 1, P_LRATE + 1, 88, LADDER_LV(-7)}},   /* LUCKY LEAD */
+    {{LADDER_GL(30), LADDER_LV(-3)}},                            /* FIFTH LEAD */
     {{LADDER_GL(30), LADDER_LV(-2)}},                            /* OCTAVE LD */
-    {{LADDER_GL(36), P_LD_PIT + 1, 1, P_LRATE + 1, 90, LADDER_LV(0)}},   /* WHISTLE LD */
-    {{LADDER_LV(-6)}},                                           /* SOFT BRASS */
-    {{LADDER_LV(6)}},                                            /* BRASS STAB */
-    {{P_LD_FLT + 1, 6, P_LRATE + 1, 50, LADDER_LV(-10)}},        /* HOLLOW PAD */
-    {{LADDER_LV(4)}},                                            /* TINE BELL */
-    {{P_TRANS + 1, -12, P_ED_PIT + 1, 40, LADDER_LV(12)}},       /* ZAP BASS */
+    {{LADDER_GL(36), P_LD_PIT + 1, 1, P_LRATE + 1, 90, LADDER_LV(7)}},   /* WHISTLE LD */
+    {{LADDER_LV(-9)}},                                           /* SOFT BRASS */
+    {{LADDER_LV(-4)}},                                            /* BRASS STAB */
+    {{P_LD_FLT + 1, 6, P_LRATE + 1, 50, LADDER_LV(-12)}},        /* HOLLOW PAD */
+    {{LADDER_LV(10)}},                                            /* TINE BELL */
+    {{P_TRANS + 1, -12, P_ED_PIT + 1, 40, LADDER_LV(19)}},       /* ZAP BASS */
 };
 #undef LADDER_GL
 #undef LADDER_LV
