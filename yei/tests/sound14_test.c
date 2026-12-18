@@ -86,6 +86,8 @@ static void fresh(uint32_t e, uint32_t pi)        /* the boot state (no FX tails
     rng_state = 0x1234567u;
     mod_seed = 0x2545F491u;
     memset(trk, 0, sizeof trk);
+    memset(tr_on, 0, sizeof tr_on);                       /* (Yei 0.2: the parts' gain ramps start at their knobs) */
+    mg_q8 = -1;
     MOD_W_CLEAR();
     memset(sl, 0, sizeof sl);
     host_tracks_init();

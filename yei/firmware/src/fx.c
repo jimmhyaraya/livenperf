@@ -980,6 +980,101 @@ static inline mlim_t mlim(int32_t g)
 }
 static inline int32_t mlx(int32_t x, mlim_t m) { return x < m.lo ? m.lo : x > m.hi ? m.hi : x; }
 
+/* Yei Edition 0.2 (Jim: moving LEVEL clicked, as VOLUME did before 6c17768): a part's LEVEL, pan gains and sends
+ * ramped sample by sample, as MASTER (master_ramp). Felucca / Jr-106 applied them as a step at each block: a fader, a
+ * knob, a CC or the matrix moving them zippered. Per part the gains as they reach the mix (Q8): each block they move a
+ * quarter of the way to the knob's (about 3 ms; within 4 units: there at the block's end), linearly per sample. A part
+ * that falls silent (mix_part's early return) forgets them: the next note starts at the knob's values, no ramp from
+ * where they were (nor from 0 at power-on or a preset load while silent). While nothing moves (every gain at its
+ * target) mix_part's loops run as before, bit for bit; only a block that ramps takes the ramped loops */
+enum { TR_LVL, TR_GL, TR_GR, TR_C, TR_D, TR_R, TR_GLD, TR_GRD, TR_N };
+static int32_t tr_q8[NTRK][TR_N];                       /* the gains at the end of the last block, Q8 */
+static uint8_t tr_on[NTRK];                             /* 0: none yet (silent, power-on): start at the targets */
+static uint8_t tramp_off;                               /* the host tests (tests/yei_ramp_test.c): 1 = a step per block, as before */
+/* the gains g (integer targets in, the block's start out, Q8) and their steps per sample d (Q8) of part k's next n
+ * samples; 0: none moves (g the targets, d unset) */
+static __attribute__((noinline)) int tr_begin(uint32_t k, int32_t *g, int32_t *d, uint32_t n)
+{
+    int32_t *s = tr_q8[k % NTRK];
+    uint32_t i, mv = 0;
+    if (tramp_off)
+        tr_on[k % NTRK] = 0;
+    if (!tr_on[k % NTRK] || !n) {
+        tr_on[k % NTRK] = 1;
+        for (i = 0; i < TR_N; i++)
+            s[i] = g[i] * 256;
+        return 0;
+    }
+    for (i = 0; i < TR_N; i++)
+        mv |= (uint32_t)(s[i] != g[i] * 256);
+    if (!mv)
+        return 0;
+    for (i = 0; i < TR_N; i++) {
+        int32_t t = g[i] * 256, g0 = s[i], e = t - g0;
+        if (e > -1024 && e < 1024) {                    /* (the last stretch: the target at the block's end; the
+                                                         * division's rest, under one unit, a step at the next) */
+            d[i] = e / (int32_t)n;
+            s[i] = t;
+        } else {
+            d[i] = (e / 4) / (int32_t)n;
+            s[i] = g0 + d[i] * (int32_t)n;
+        }
+        g[i] = g0;
+    }
+    return 1;
+}
+/* mlim for a gain anywhere between a and b (Q0): the narrower of the two (a ramp stays between them) */
+static inline mlim_t mlim2(int32_t a, int32_t b)
+{
+    mlim_t x = mlim(a), y = mlim(b);
+    if (y.lo > x.lo)
+        x.lo = y.lo;
+    if (y.hi < x.hi)
+        x.hi = y.hi;
+    return x;
+}
+static inline int32_t tr_max(int32_t a, int32_t b) { return a > b ? a : b; }
+
+/* mix_spread's loop while a gain moves: g the gains at the block's start (Q8), gd their steps; the guards (mlim, xmax)
+ * for the larger of each gain's start and target, so they hold all through the block */
+static __attribute__((noinline)) void mix_spread_ramp(track_t *t, const int32_t *b, const int32_t *d, uint32_t n,
+                                                      const int32_t *g, const int32_t *gd SM_DECL)
+{
+    uint32_t i, k = (uint32_t)(t - trk) % NTRK;
+    const int32_t *e = tr_q8[k];                        /* (where the block ends) */
+    int32_t lv = g[TR_LVL], ll = g[TR_GL], rr = g[TR_GR], cc = g[TR_C], dd = g[TR_D], vv = g[TR_R], lx = g[TR_GLD],
+            rx = g[TR_GRD], pk = t->peak, xmax;
+    int32_t on_c = g[TR_C] | e[TR_C], on_d = g[TR_D] | e[TR_D], on_r = g[TR_R] | e[TR_R];
+    mlim_t ml = mlim2(lv >> 8, e[TR_LVL] >> 8), mlm = mlim2(ll >> 8, e[TR_GL] >> 8), mrm = mlim2(rr >> 8, e[TR_GR] >> 8);
+    mlim_t mld = mlim2(lx >> 8, e[TR_GLD] >> 8), mrd = mlim2(rx >> 8, e[TR_GRD] >> 8);
+    xmax = tr_max(tr_max(cc, e[TR_C]), tr_max(tr_max(dd, e[TR_D]), tr_max(vv, e[TR_R]))) >> 8;
+    xmax = 0x7FFFFFFF / (xmax | 1);
+    for (i = 0; i < n; i++) {
+        int32_t L, x, y, a, xs;
+        lv += gd[TR_LVL];
+        ll += gd[TR_GL];
+        rr += gd[TR_GR];
+        lx += gd[TR_GLD];
+        rx += gd[TR_GRD];
+        L = lv >> 8;
+        x = (mlx(b[i] >> 2, ml) * L) >> 10;
+        y = (mlx(d[i] >> 2, ml) * L) >> 10;
+        a = x < 0 ? -x : x;
+        xs = clamp(x, -xmax, xmax);
+        if (a > pk)
+            pk = a;
+        if (on_c)
+            SM(c)[i] += mulq15(xs, (cc += gd[TR_C]) >> 8);
+        if (on_d)
+            SM(d)[i] += mulq15(xs, (dd += gd[TR_D]) >> 8);
+        if (on_r)
+            SM(v)[i] += mulq15(xs, (vv += gd[TR_R]) >> 8);
+        SM(l)[i] += ((mlx(x, mlm) * (ll >> 8)) >> 12) + ((mlx(y, mld) * (lx >> 8)) >> 12);
+        SM(r)[i] += ((mlx(x, mrm) * (rr >> 8)) >> 12) + ((mlx(y, mrd) * (rx >> 8)) >> 12);
+    }
+    t->peak = pk;
+}
+
 static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_t n SM_DECL)
 {
     int32_t *d = SPREAD_BUF(t);
@@ -1000,6 +1095,11 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
     slicer_track_sd(t, b, d, n);
     if ((pf.mute >> (t - trk)) & 1u)
         perf_mute_sd((uint32_t)(t - trk), b, d, n);
+    int32_t g[TR_N] = {lvl, glm, grm, c, dl, r, gld, grd}, gd[TR_N];
+    if (tr_begin((uint32_t)(t - trk), g, gd, n)) {      /* a gain moving: the ramped loop (tr_begin) */
+        mix_spread_ramp(t, b, d, n, g, gd SM_ARG(sm));
+        return;
+    }
     mlim_t ml = mlim(lvl), mlm = mlim(glm), mld = mlim(gld), mrm = mlim(grm), mrd = mlim(grd);
     for (i = 0; i < n; i++) {
         int32_t x = (mlx(b[i] >> 2, ml) * lvl) >> 10, a = x < 0 ? -x : x, y = (mlx(d[i] >> 2, ml) * lvl) >> 10;
@@ -1043,6 +1143,45 @@ static juno_chorus_t jch[NTRK] __attribute__((section(".pool")));
 static inline uint32_t juno_cho_mode(int32_t c) { return c <= 0 ? 0u : c <= 3 ? (uint32_t)c : 2u; }   /* (a send from another engine: II) */
 #endif
 
+/* mix_part's loop while a gain moves (the plain part: l = r = b; Jr-106's chorus: its l and r, the sends their mean):
+ * g the gains at the block's start (Q8), gd their steps (tr_begin); the guards for the larger of start and target */
+static __attribute__((noinline)) void mix_stereo_ramp(track_t *t, const int32_t *bl, const int32_t *br, uint32_t n,
+                                                      const int32_t *g, const int32_t *gd SM_DECL)
+{
+    uint32_t i, k = (uint32_t)(t - trk) % NTRK;
+    const int32_t *e = tr_q8[k];
+    int32_t lv = g[TR_LVL], ll = g[TR_GL], rr = g[TR_GR], cc = g[TR_C], dd = g[TR_D], vv = g[TR_R], pk = t->peak, xmax;
+    int32_t on_c = g[TR_C] | e[TR_C], on_d = g[TR_D] | e[TR_D], on_r = g[TR_R] | e[TR_R];
+    mlim_t ml = mlim2(lv >> 8, e[TR_LVL] >> 8), mll = mlim2(ll >> 8, e[TR_GL] >> 8), mlr = mlim2(rr >> 8, e[TR_GR] >> 8);
+    xmax = tr_max(tr_max(cc, e[TR_C]), tr_max(tr_max(dd, e[TR_D]), tr_max(vv, e[TR_R]))) >> 8;
+    xmax = 0x7FFFFFFF / (xmax | 1);
+    for (i = 0; i < n; i++) {
+        int32_t L, xl, xr, a, ar, xs;
+        lv += gd[TR_LVL];
+        ll += gd[TR_GL];
+        rr += gd[TR_GR];
+        L = lv >> 8;
+        xl = (mlx(bl[i] >> 2, ml) * L) >> 10;
+        xr = bl == br ? xl : (mlx(br[i] >> 2, ml) * L) >> 10;
+        xs = clamp(bl == br ? xl : (xl + xr) >> 1, -xmax, xmax);
+        a = xl < 0 ? -xl : xl;
+        ar = xr < 0 ? -xr : xr;
+        if (ar > a)
+            a = ar;
+        if (a > pk)
+            pk = a;
+        if (on_c)
+            SM(c)[i] += mulq15(xs, (cc += gd[TR_C]) >> 8);
+        if (on_d)
+            SM(d)[i] += mulq15(xs, (dd += gd[TR_D]) >> 8);
+        if (on_r)
+            SM(v)[i] += mulq15(xs, (vv += gd[TR_R]) >> 8);
+        SM(l)[i] += (mlx(xl, mll) * (ll >> 8)) >> 12;
+        SM(r)[i] += (mlx(xr, mlr) * (rr >> 8)) >> 12;
+    }
+    t->peak = pk;
+}
+
 /* one synth part into the dry mix and the sends of sm (mx[0]; mx[1] on the second core); a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
 static void mix_part(track_t *t, uint32_t n SM_DECL)
@@ -1073,6 +1212,7 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
             ins_rest(t);                                /* TYPE OFF while silent: no fade-out left for the next note */
         if (MOD(t).on)
             mod_end(t);
+        tr_on[(uint32_t)(t - trk) % NTRK] = 0;          /* silent: the next note at the knobs' gains (tr_begin) */
         return;
     }
     if (T_SPREAD(t))
@@ -1092,8 +1232,12 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
         int32_t d = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
         int32_t xmax = 0x7FFFFFFF / ((d > r ? d : r) | 1);
+        int32_t g[TR_N] = {lvl, gl, gr, 0, d, r, 0, 0}, gd[TR_N];
         mlim_t ml = mlim(lvl), mll = mlim(gl), mlr = mlim(gr);
         juno_chorus(js, juno_cho_mode(t->p[P_CHOR]), b, js->l, js->r, n);
+        if (tr_begin((uint32_t)(t - trk), g, gd, n))   /* a gain moving: the ramped loop (tr_begin) */
+            mix_stereo_ramp(t, js->l, js->r, n, g, gd SM_ARG(sm));
+        else
         for (i = 0; i < n; i++) {
             int32_t xl = (mlx(js->l[i] >> 2, ml) * lvl) >> 10, xr = (mlx(js->r[i] >> 2, ml) * lvl) >> 10;
             int32_t xs = clamp((xl + xr) >> 1, -xmax, xmax), a = xl < 0 ? -xl : xl, ar = xr < 0 ? -xr : xr;
@@ -1108,7 +1252,8 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
             SM(l)[i] += (mlx(xl, mll) * gl) >> 12;     /* (Y-M1: no int32 overflow at a high LEVEL) */
             SM(r)[i] += (mlx(xr, mlr) * gr) >> 12;
         }
-        t->peak = pk;
+        if (pk > t->peak)
+            t->peak = pk;
     } else
 #endif
     if (!T_SPREAD(t)) {                                /* (the mix's values read after the calls: none is held over
@@ -1118,7 +1263,11 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         int32_t c = t->p[P_CHOR] * 258, d = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
         int32_t xmax = c > d ? c : d;
         xmax = 0x7FFFFFFF / ((xmax > r ? xmax : r) | 1);   /* sends: loud chords at a high LEVEL */
+        int32_t g[TR_N] = {lvl, gl, gr, c, d, r, 0, 0}, gd[TR_N];
         mlim_t ml = mlim(lvl), mll = mlim(gl), mlr = mlim(gr);
+        if (tr_begin((uint32_t)(t - trk), g, gd, n))   /* a gain moving: the ramped loop (tr_begin) */
+            mix_stereo_ramp(t, b, b, n, g, gd SM_ARG(sm));
+        else
         for (i = 0; i < n; i++) {
             int32_t x = (mlx(b[i] >> 2, ml) * lvl) >> 10, a = x < 0 ? -x : x;   /* pre-shift: 8 loud voices */
             int32_t xs = clamp(x, -xmax, xmax);         /* sends: mulq15 would overflow */
@@ -1133,7 +1282,8 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
             SM(l)[i] += (mlx(x, mll) * gl) >> 12;      /* (Y-M1: no int32 overflow at a high LEVEL) */
             SM(r)[i] += (mlx(x, mlr) * gr) >> 12;
         }
-        t->peak = pk;
+        if (pk > t->peak)
+            t->peak = pk;
     }
     if (pf.thr)
         perf_throw(t, b, SM(d), SM(v), n);              /* perform.c: REV / ECHO THROW (1.5.1), the sends towards full */
@@ -1164,13 +1314,14 @@ static int32_t mg_q8 = -1;               /* Yei Edition 0.1.1 (Jim: VOLUME click
 static int32_t master_ramp(uint32_t n, int32_t *d)
 {
     int32_t tgt = (fx_usb_fixed ? MASTER_FULL : (int32_t)song.master_q12) << 8, g0, e, nx;
-    if (mg_q8 < 0)
+    if (mg_q8 < 0 || tramp_off)
         mg_q8 = tgt;
     g0 = mg_q8;
     e = tgt - g0;
     nx = e > -1024 && e < 1024 ? tgt : g0 + e / 4;
     *d = n ? (nx - g0) / (int32_t)n : 0;
-    mg_q8 = g0 + *d * (int32_t)n;
+    mg_q8 = nx == tgt ? tgt : g0 + *d * (int32_t)n;   /* (0.2: the last stretch ends at the knob's level; the
+                                                         * division's rest had left it a unit under for good) */
     return g0;
 }
 static __attribute__((noinline)) void perf_master(int32_t *out, uint32_t n)
