@@ -15,7 +15,7 @@
 //   ENV     (the sound) the track's ADSR (faint) times the body's own decay: what is heard while the key is held and
 //           after (the presets keep SUS at 127 so the body's ring is the note, REL damps it)
 // A faithful approximation of the fixed-point code (the per-block coefficients, in float), not a simulation.
-import { P, FS, clamp, lerp, noteHz, NOTE16_C4, timeMs, esyncMs } from "./gr-core.js?v=acb29e6f";
+import { P, FS, clamp, lerp, noteHz, NOTE16_C4, timeMs, esyncMs } from "./gr-core.js?v=0fc976e0";
 
 const VEL = 100;                                                   // the velocity the pictures play
 const MODELS = ["MODAL", "STRNG", "MEMB", "SYMP"];
