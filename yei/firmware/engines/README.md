@@ -9,7 +9,7 @@ allocation, no library calls), written for a small 32-bit microcontroller at 44.
 | ANALOG | `src/eng_analog.c` | Two band-limited oscillators (saw, square, triangle, sine, PWM; hard sync and a sub oscillator), noise, drive, a trapezoidal state-variable filter (low-, band- or high-pass) |
 | LOFI | `src/eng_lofi.c` | A chip voice: pulse, triangle, saw, shift-register noise and a 32 x 4-bit wave memory (16 tables), bit depth, sample hold, pitch sweep, arpeggio, a stepped volume envelope |
 | TRIO | `src/eng_trio.c` | Three oscillators with ring modulation, hard sync and combined (AND) waves into a 12 dB/oct multimode filter |
-| WHEEL | `src/eng_wheel.c` | A tonewheel-style additive organ: nine drawbar partials, 16 registrations, percussion, key click, drive and a rotary effect |
+| WHEEL | `src/eng_wheel.c` | A tonewheel-style additive organ: nine drawbar partials, 16 registrations (+ 8 COMBO ones, Yei Edition: from LIVEnPERF, GPL-3.0-only, `src/wt_combo.h`), percussion, key click, drive and a rotary effect |
 | NOISE | `src/eng_noise.c` | White / pink / brown noise, random impulses and shift-register noise through a resonant filter, with drift and a bit crusher |
 
 Shared:
