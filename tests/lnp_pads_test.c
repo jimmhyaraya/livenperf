@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* LIVEnPERF 2.0: the pads' four modes and the faders' table on a board that is not the SMK-37 (LNP_PADS, LNP_FADERS on
  * the FM-1's host build, as a port sets them: the VIBE), through the API a port calls (lnp_pads.c):
- *   1. a unit as new: SOUNDS; the mode steps STAGE -> PLAY -> SOUNDS -> SONG+TRACKS and round
+ *   1. a unit as new: SOUNDS; the mode steps STAGE -> PLAY -> SOUNDS -> SONGS -> ENGINE and round, ENGINE kept
  *   2. away from STAGE in STAGE mode: a pad is the white key n (not taken, its release not taken either)
  *   3. STAGE: (2.0 "sounds") SOUND- SOUND+ STOP > DRUMS, PUNCH and DROP while held, LATCH toggles; the lights by pad
  *      number
@@ -9,6 +9,9 @@
  *   5. PLAY: a note on the chosen sound's player, its pressure, its release
  *   6. SONG+TRACKS: SOUND+, DRUMS, LATCH
  *   7. the faders: pickup (no jump: the message says which way), caught, the dead band, a new context caught again
+ *   8. (2.0.1) ENGINE: every engine's row, pad by pad (its value, its light, a knob's value lit), the spec's table
+ *      (label and the last pad's value), RESET, SHOW (given back at its end and at a part change, nothing written,
+ *      no red mark), the drums: dark, NO ENGINE
  * On the editor harness's RAM flash; the main loop's lnp_pads_poll after ui_leds, as main.c. */
 #define LNP_ATUN 1
 #define LNP_PADS 1
@@ -35,9 +38,21 @@ int main(void)
     frames(3);
     /* 1 */
     CHECK(lnp_smk_play == 2u, "a unit as new: SOUNDS (%u)", lnp_smk_play);
-    for (i = 0; i < 4u; i++)
-        lnp_pads_mode_next();
-    CHECK(lnp_smk_play == 2u && !strcmp(ui.msg, "PADS: SOUNDS"), "four steps: round (%u, %s)", lnp_smk_play, ui.msg);
+    {   /* (2.0.1) STAGE > PLAY > SOUNDS > SONGS > ENGINE > STAGE */
+        static const char *const W[5] = {"PADS: SONGS", "PADS: ENGINE", "PADS: STAGE", "PADS: PLAY", "PADS: SOUNDS"};
+        for (i = 0; i < 5u; i++) {
+            lnp_pads_mode_next();
+            CHECK(lnp_smk_play == (3u + i) % 5u && !strcmp(ui.msg, W[i]), "step %u: mode %u (%s)", i, lnp_smk_play, ui.msg);
+        }
+    }
+    CHECK(lnp_smk_play == 2u && !strcmp(ui.msg, "PADS: SOUNDS"), "five steps: round (%u, %s)", lnp_smk_play, ui.msg);
+    lnp_smk_play = 4;                                    /* (2.0.1: ENGINE kept in the setlist object, 0xA4) */
+    lnp_set_touch();
+    lnp_set_save();
+    lnp_smk_play = 0;
+    lnp_set_read();
+    CHECK(lnp_smk_play == 4u && lnp_setobj_xip->ext[6] == 0xA4u, "ENGINE kept (%u, ext[6] %02X)", lnp_smk_play,
+          lnp_setobj_xip->ext[6]);
     lnp_smk_play = 0;
     /* 2 */
     lnp_stage = 0;
@@ -269,6 +284,306 @@ int main(void)
         CHECK(lnp_ped[LNP_PA_MALL] == LNP_PED_OFF && lnp_setobj_xip->ext[5] == 0u, "pedal MUTE OFF: ext[5] 0, as 1.x writes");
         lnp_ped_sync();
         lnp_pedset = 0u, lnp_rmt_sync();
+    }
+    /* 8 (2.0.1) ENGINE */
+    {
+        /* the spec's table (modo-engine-pads-especificacion-es.txt, D2-D5 as decided), group by group: its pads, the
+         * engine's own label of the E it writes, the value its last pad gives from the group's first value */
+        static const struct {
+            uint8_t e, p0, p1;
+            const char *lb;
+            int16_t v;
+        } SP[] = {
+            {ENGI_ANALOG, 9, 15, "WAVE", 6}, {ENGI_ANALOG, 1, 4, "DTN", 64}, {ENGI_ANALOG, 5, 8, "DRV", 127},
+            {ENGI_ACID, 9, 10, "WAVE", 1}, {ENGI_ACID, 11, 14, "RES", 127}, {ENGI_ACID, 15, 15, "ACC", 110},
+            {ENGI_ACID, 1, 4, "DEC", 127}, {ENGI_ACID, 5, 8, "ENVM", 127},
+            {ENGI_BLADE, 9, 12, "BAL", 127}, {ENGI_BLADE, 13, 15, "SLOW", 127}, {ENGI_BLADE, 1, 4, "DTUN", 127},
+            {ENGI_BLADE, 5, 8, "TCH", 127},
+            {ENGI_CHIP, 9, 9, "CHIP", 0}, {ENGI_CHIP, 10, 15, "CHIP", 7}, {ENGI_CHIP, 1, 8, "WAVE", 7},
+            {ENGI_CLAV, 9, 12, "PICK", 3}, {ENGI_CLAV, 13, 15, "FILT", 2}, {ENGI_CLAV, 1, 4, "DEC", 127},
+            {ENGI_CLAV, 5, 8, "MUTE", 127},
+            {ENGI_DCO, 9, 9, "SAW", 110}, {ENGI_DCO, 10, 10, "PLS", 64}, {ENGI_DCO, 11, 11, "SUB", 80},
+            {ENGI_DCO, 12, 15, "CHOR", 3}, {ENGI_DCO, 1, 4, "HPF", 3}, {ENGI_DCO, 5, 7, "NOIS", 127},
+            {ENGI_DRAWBAR, 9, 15, "REG", 6}, {ENGI_DRAWBAR, 1, 3, "ROTR", 2}, {ENGI_DRAWBAR, 4, 8, "PERC", 4},
+            {ENGI_FM6, 9, 12, "FB", 7}, {ENGI_FM6, 13, 15, "DTUN", 127}, {ENGI_FM6, 1, 4, "MLVL", 63}, {ENGI_FM6, 5, 8, "MEG", 63},
+            {ENGI_FORMANT, 9, 12, "VOWL", 127}, {ENGI_FORMANT, 13, 15, "SHIFT", 12}, {ENGI_FORMANT, 1, 4, "BUZZ", 127},
+            {ENGI_FORMANT, 5, 8, "BRTH", 127},
+            {ENGI_LA, 9, 15, "ATK", 6}, {ENGI_LA, 1, 4, "WAVE", 3}, {ENGI_LA, 5, 8, "SWEL", 127},
+            {ENGI_LADDER, 9, 12, "WAVE", 3}, {ENGI_LADDER, 13, 15, "OSC2", 127}, {ENGI_LADDER, 1, 4, "EMPH", 127},
+            {ENGI_LADDER, 5, 8, "DRV", 127},
+            {ENGI_NOISE, 9, 12, "MODE", 3}, {ENGI_NOISE, 13, 15, "DRFT", 127}, {ENGI_NOISE, 1, 4, "COLR", 127},
+            {ENGI_NOISE, 5, 8, "DENS", 127},
+            {ENGI_OPS4, 9, 15, "ALG", 6}, {ENGI_OPS4, 1, 4, "IDX", 127}, {ENGI_OPS4, 5, 8, "MDEC", 127},
+            {ENGI_PHASE, 9, 15, "WAVE", 6}, {ENGI_PHASE, 1, 4, "DCW", 127}, {ENGI_PHASE, 5, 5, "LINE", 1},
+            {ENGI_PHASE, 6, 8, "FOLD", 127},
+            {ENGI_PHYS, 9, 12, "MODEL", 3}, {ENGI_PHYS, 13, 15, "EXC", 127}, {ENGI_PHYS, 1, 4, "DAMP", 127},
+            {ENGI_PHYS, 5, 8, "BRIT", 127},
+            {ENGI_POLYMOD, 9, 12, "WAVA", 3}, {ENGI_POLYMOD, 13, 15, "WAVB", 2}, {ENGI_POLYMOD, 1, 4, "ROUT", 3},
+            {ENGI_POLYMOD, 5, 8, "PMOD", 127},
+            {ENGI_REED, 9, 15, "REG", 6}, {ENGI_REED, 1, 4, "SHKE", 127}, {ENGI_REED, 5, 8, "BELW", 127},
+            {ENGI_SAMPLE, 9, 15, "SET", 6}, {ENGI_SAMPLE, 1, 1, "LOOP", 1}, {ENGI_SAMPLE, 2, 4, "BITS", 127},
+            {ENGI_SAMPLE, 5, 8, "DRV", 127},
+            {ENGI_SLICE, 9, 13, "DIV", 4}, {ENGI_SLICE, 14, 15, "MODE", 1}, {ENGI_SLICE, 1, 4, "SRC", 3},
+            {ENGI_SLICE, 5, 5, "REV", 1}, {ENGI_SLICE, 6, 8, "DCAY", 127},
+            {ENGI_STRINGS, 9, 12, "VLN", 127}, {ENGI_STRINGS, 13, 15, "ENS", 127}, {ENGI_STRINGS, 1, 4, "TONE", 127},
+            {ENGI_STRINGS, 5, 8, "CRSC", 127},
+            {ENGI_SUPERSAW, 9, 11, "SAWS", 2}, {ENGI_SUPERSAW, 12, 15, "DTUN", 127}, {ENGI_SUPERSAW, 1, 4, "MIX", 127},
+            {ENGI_SUPERSAW, 5, 8, "SUB", 127},
+            {ENGI_TINE, 9, 10, "MODE", 1}, {ENGI_TINE, 11, 13, "TREM", 127}, {ENGI_TINE, 14, 14, "BARK", 100},
+            {ENGI_TINE, 1, 4, "BELL", 127}, {ENGI_TINE, 5, 8, "DEC", 127},
+            {ENGI_WAVE, 9, 15, "TABL", 6}, {ENGI_WAVE, 1, 4, "POS", 127}, {ENGI_WAVE, 5, 8, "VECT", 127},
+        };
+#define EG_TAP(sp) tap(LNP_PP_DEG((uint32_t)(sp) - 1u))  /* (the spec's pad 1..16: slot sp - 1) */
+        track_t *t;
+        uint32_t k, j, n, seen = 0;
+        int16_t v8[8], s8[8];
+        uint32_t e0, p0;
+        lnp_show = 0, lnp_stage = 1, ui.menu = 0, ui.home = 1;
+        lnp_play_place(lnp_place_of(0));
+        lnp_smk_play = 4;
+        frames(2);
+        CHECK(lnp_smk_stage == 4u && lnp_pad_pick == 0xFFFFu, "ENGINE: every pad taken (%u)", lnp_smk_stage);
+        t = &trk[song.sel % NTRK];
+        CHECK(!is_drum(t), "ENGINE: a synth player chosen (%u)", song.sel);
+        /* the spec's table: every group of the firmware's there, each one's label, its last pad's value */
+        for (k = 0; k < NELEM(SP); k++) {
+            const lnp_eg_t *g;
+            const param_desc_t *d;
+            if (t->eng_req != SP[k].e)
+                set_engine_of(t, SP[k].e), frames(1);
+            g = lnp_eg_at(t, SP[k].p0 - 1u);
+            CHECK(g && LNP_EG_P0(g) == SP[k].p0 - 1u && LNP_EG_N(g) == SP[k].p1 - SP[k].p0 + 1u,
+                  "%s pads %u-%u: a group", ENGINES[SP[k].e]->name, SP[k].p0, SP[k].p1);
+            if (!g)
+                continue;
+            d = &ENGINES[SP[k].e]->edit[LNP_EG_E(g)];
+            CHECK(!strcmp(d->label, SP[k].lb), "%s pads %u-%u: %s (E%u: %s)", ENGINES[SP[k].e]->name, SP[k].p0, SP[k].p1,
+                  SP[k].lb, LNP_EG_E(g) + 1u, d->label);
+            if (SP[k].e == ENGI_CHIP && SP[k].p0 == 1u)
+                t->p[P_E0] = 5;                          /* (CHIP's waves: SID's 8) */
+            t->p[P_E0 + LNP_EG_E(g)] = (int16_t)(LNP_EG_K(g) == LNP_EG_R ? g->a : LNP_EV[g->a][0]);
+            frames(1);
+            EG_TAP(SP[k].p1);
+            CHECK(t->p[P_E0 + LNP_EG_E(g)] == SP[k].v, "%s pad %u: %s %d (%d)", ENGINES[SP[k].e]->name, SP[k].p1,
+                  SP[k].lb, SP[k].v, t->p[P_E0 + LNP_EG_E(g)]);
+        }
+        for (k = 0; k < NELEM(LNP_EG); k++)              /* (none of the firmware's groups left out of the spec's) */
+            for (j = 0; j < NELEM(SP); j++)
+                if (SP[j].e == LNP_EG[k].eng && SP[j].p0 - 1u == LNP_EG_P0(&LNP_EG[k]))
+                    seen++;
+        CHECK(seen == NELEM(LNP_EG) && NELEM(LNP_EG) == NELEM(SP), "the spec's groups: %u of %u (%u)", seen,
+              (uint32_t)NELEM(LNP_EG), (uint32_t)NELEM(SP));
+        /* every engine, every pad: its value, lit full; the step lit tapped: the first; a knob's value: its pad lit */
+        for (k = 0; k < NELEM(LNP_EG); k++) {
+            const lnp_eg_t *g = &LNP_EG[k];
+            uint32_t x = P_E0 + LNP_EG_E(g), cl = LNP_EG_C(g);
+            if (t->eng_req != g->eng)
+                set_engine_of(t, g->eng), frames(1);
+            if (g->eng == ENGI_CHIP && LNP_EG_E(g) == 1u)
+                t->p[P_E0] = 5;
+            for (j = 0; j < LNP_EG_N(g); j++) {
+                uint32_t p = LNP_EG_P0(g) + j, num = LNP_PP_DEG(p);
+                int32_t lo = LNP_EG_K(g) == LNP_EG_R ? g->a : LNP_EV[g->a][0], want;
+                want = LNP_EG_K(g) == LNP_EG_R ? g->a + (int32_t)j : LNP_EV[g->a][LNP_EG_K(g) == LNP_EG_T ? 1 : j];
+                t->p[x] = (int16_t)lo;
+                frames(1);
+                tap(num);
+                CHECK(t->p[x] == want, "%s pad %u: %d (%d)", ENGINES[g->eng]->name, p + 1u, want, t->p[x]);
+                {
+                    char m[40], val[8];
+                    const char *u;
+                    param_format(track_desc(t, x), want, val, &u);
+                    snprintf(m, sizeof m, "%s %s: %s%s", ENGINES[g->eng]->name, track_desc(t, x)->label, val, u);
+                    m[sizeof ui.msg - 1u] = 0;
+                    CHECK(!strcmp(ui.msg, m), "%s pad %u: said \"%s\" (\"%s\")", ENGINES[g->eng]->name, p + 1u, m, ui.msg);
+                }
+                frames(1);
+                CHECK(rgb(num, LNP_EG_COL[cl][0], LNP_EG_COL[cl][1], LNP_EG_COL[cl][2]), "%s pad %u: lit full (%u %u %u)",
+                      ENGINES[g->eng]->name, p + 1u, c[num][0], c[num][1], c[num][2]);
+                if (LNP_EG_K(g) != LNP_EG_R && (LNP_EG_K(g) == LNP_EG_T || j)) {
+                    tap(num);                            /* (T: the other; S: the step lit tapped, the first) */
+                    CHECK(t->p[x] == lo, "%s pad %u again: %d (%d)", ENGINES[g->eng]->name, p + 1u, lo, t->p[x]);
+                }
+                t->p[x] = (int16_t)want;                 /* (a knob there: its pad lit, the group's others not) */
+                if (LNP_EG_K(g) == LNP_EG_S && j)
+                    t->p[x] = (int16_t)(want - (want - LNP_EV[g->a][j - 1u]) / 3);   /* (nearer this step) */
+                frames(1);
+                for (n = 0; n < LNP_EG_N(g); n++) {
+                    uint32_t on = rgb(LNP_PP_DEG(LNP_EG_P0(g) + n), LNP_EG_COL[cl][0], LNP_EG_COL[cl][1], LNP_EG_COL[cl][2]);
+                    CHECK(on == (n == j || (LNP_EG_K(g) == LNP_EG_T)), "%s pad %u at %d (knob): pad %u %s",
+                          ENGINES[g->eng]->name, p + 1u, t->p[x], LNP_EG_P0(g) + n + 1u, on ? "lit" : "dim");
+                }
+            }
+        }
+        /* CHIP: LOFI's chips have 5 waves, the pads past them dark and taking nothing */
+        set_engine_of(t, ENGI_CHIP), frames(1);
+        EG_TAP(9);
+        CHECK(t->p[P_E0] == 0, "CHIP pad 9: 4BIT (%d)", t->p[P_E0]);
+        t->p[P_E1] = 1;
+        EG_TAP(8);
+        frames(1);
+        CHECK(t->p[P_E1] == 1 && rgb(LNP_PP_DEG(7u), 0, 0, 0), "CHIP 4BIT, pad 8: dark, nothing (%d)", t->p[P_E1]);
+        EG_TAP(5);
+        CHECK(t->p[P_E1] == 4 && !strcmp(ui.msg, "CHIP WAVE: WRAM"), "CHIP 4BIT, pad 5: WRAM (%d, %s)", t->p[P_E1], ui.msg);
+        /* RESET: the 8 values of the sound's preset */
+        set_engine_of(t, ENGI_DCO), frames(1);
+        apply_preset_to(t, 2u), frames(1);
+        for (k = 0; k < 8u; k++)
+            s8[k] = t->p[P_E0 + k];
+        EG_TAP(15), EG_TAP(9), EG_TAP(1), EG_TAP(7);    /* (DCO STRING: CHOR I+II, SAW off, HPF 0, NOIS full) */
+        for (k = 0, n = 0; k < 8u; k++)
+            n += t->p[P_E0 + k] != s8[k];
+        CHECK(n == 4u && t->p[P_E7] == 3 && !t->p[P_E1] && !t->p[P_E4] && t->p[P_E3] == 127, "DCO: the pads changed %u values",
+              n);
+        CHECK(lnp_snd_edited(song.sel), "DCO: rehearsal, the pads' change an edit, as a knob's");
+        EG_TAP(16);
+        for (k = 0, n = 0; k < 8u; k++)
+            n += t->p[P_E0 + k] != (int16_t)ENG_DCO.presets[2].e[k];
+        CHECK(!n && !strcmp(ui.msg, "DCO RESET"), "DCO RESET: preset %s's 8 values (%u differ, %s)", ENG_DCO.presets[2].name,
+              n, ui.msg);
+        frames(1);
+        CHECK(rgb(LNP_PP_DEG(15u), 150 >> 2, 60 >> 2, 255 >> 2), "RESET: violet");
+        /* SHOW: the pads act, given back at its end; nothing written, no red mark */
+        if (lnp_set.n < 2u) {                            /* (a second song in the set: this one as it is, saved again) */
+            uint32_t c0 = lnp_cur, k2 = c0 ? 0u : 1u;
+            CHECK(lnp_put(k2, 1) == 0, "a second song saved (%u)", k2);
+            lnp_set.slot[lnp_set.n++] = (uint8_t)k2;
+            lnp_set_touch();
+            lnp_set_save();
+            lnp_load_now(c0);
+            frames(2);
+        }
+        lnp_scn[1] = lnp_scn[0];                         /* (a second part, RAM only: the same sound) */
+        lnp_scn[1].used = LNP_SCN_USED;
+        lnp_tsnd[0] = lnp_tsnd[1] = lnp_tsnd[2] = LNP_NONE;   /* (the song's sound as saved first) */
+        lnp_play_place(lnp_place_of(0));
+        frames(1);
+        t = &trk[song.sel % NTRK];
+        lnp_show_enter();
+        frames(2);
+        lnp_smk_play = 4;
+        frames(2);
+        e0 = fl_erases, p0 = fl_progs;
+        for (k = 0; k < 8u; k++)
+            v8[k] = t->p[P_E0 + k];
+        CHECK(lnp_smk_stage == 4u && lnp_eg_has(t), "SHOW: ENGINE's pads (%u, %s)", lnp_smk_stage,
+              ENGINES[t->eng_req % NENGINES]->name);
+        for (k = 0; k < 16u; k++)
+            if (k != 15u)
+                EG_TAP(k + 1u);
+        for (k = 0, n = 0; k < 8u; k++)
+            n += t->p[P_E0 + k] != v8[k];
+        fm1_ms += 400, frames(2);
+        CHECK(n && !lnp_dirty(), "SHOW: the pads changed %u values, no red mark", n);
+        {                                                /* (a part change: given back, where the sound stays) */
+            uint32_t ti = (uint32_t)(t - trk), pl = lnp_tsnd[ti];
+            lnp_scene_apply(lnp_scene ? 0u : 1u, 0);
+            frames(2);
+            CHECK(lnp_tsnd[ti] == pl, "SHOW: part %u, the same sound on its player (%u %u)", lnp_scene + 1u, lnp_tsnd[ti], pl);
+            for (k = 0, n = 0; k < 8u; k++)
+                n += t->p[P_E0 + k] != v8[k];
+            CHECK(!n, "SHOW: a part change, the values given back (%u differ)", n);
+            CHECK(!lnp_eg_svm, "SHOW: a part change, nothing kept (%x)", lnp_eg_svm);
+            t = &trk[song.sel % NTRK];
+            for (k = 0; k < 8u; k++)
+                v8[k] = t->p[P_E0 + k];
+        }
+        for (k = 0; k < 7u; k++)
+            EG_TAP(k + 9u);
+        CHECK(lnp_eg_svm != 0u, "SHOW: the values before kept (%x)", lnp_eg_svm);
+        CHECK(lnp_set.n >= 2u, "SHOW: a set of songs (%u)", lnp_set.n);
+        if (lnp_set.n >= 2u) {                           /* (another song and back: each as saved, nothing kept) */
+            int32_t at = lnp_at(lnp_cur, lnp_spos);
+            uint32_t c0 = lnp_cur;
+            lnp_set_go(at > 0 ? 0u : 1u);
+            frames(5);
+            CHECK(lnp_cur != c0 && !lnp_eg_svm, "SHOW: another song (%u), nothing kept (%x)", lnp_cur, lnp_eg_svm);
+            lnp_set_go((uint32_t)(at > 0 ? at : 0));
+            frames(5);
+            t = &trk[song.sel % NTRK];
+            CHECK(lnp_cur == c0 && lnp_eg_saved(t, s8), "SHOW: back on song %u", lnp_cur);
+            for (k = 0, n = 0; k < 8u; k++)
+                n += t->p[P_E0 + k] != s8[k];
+            CHECK(!n, "SHOW: back on the song, its sound as saved (%u differ)", n);
+            for (k = 0; k < 8u; k++)
+                v8[k] = t->p[P_E0 + k];
+            for (k = 0; k < 7u; k++)
+                EG_TAP(k + 1u);
+        }
+        fm1_ms += 400, frames(2);
+        CHECK(fl_erases == e0 && fl_progs == p0, "SHOW: no flash written (%u erases, %u writes)", fl_erases - e0,
+              fl_progs - p0);
+        lnp_show_exit();
+        frames(2);
+        for (k = 0, n = 0; k < 8u; k++)
+            n += t->p[P_E0 + k] != v8[k];
+        CHECK(!n && !lnp_unsaved(), "SHOW left: the values as before (%u differ), not unsaved", n);
+        fm1_ms += 400, frames(2);
+        CHECK(!lnp_dirty(), "rehearsal: no red mark");
+        {   /* rehearsal: a pad's change as a knob's on its EDIT page (the sound edited, the header's mark the same) */
+            int dk, ek, dp, ep;
+            ui.home = 0, ui.page = (uint8_t)page_first(FAM_EDIT), ui.force = 1;
+            frames(2);
+            edit_param(0, 1);
+            fm1_ms += 400, frames(2);
+            dk = lnp_dirty(), ek = lnp_snd_edited(song.sel);
+            EG_TAP(16);
+            fm1_ms += 400, frames(2);
+            CHECK(!lnp_dirty() && !lnp_snd_edited(song.sel), "rehearsal: RESET after a knob, as saved");
+            for (k = 0; k < 7u; k++)
+                EG_TAP(k + 9u);
+            fm1_ms += 400, frames(2);
+            dp = lnp_dirty(), ep = lnp_snd_edited(song.sel);
+            CHECK(ek && ep && dk == dp, "rehearsal: the pads' change as a knob's (edited %d %d, mark %d %d)", ek, ep, dk, dp);
+            EG_TAP(16);
+            fm1_ms += 400, frames(2);
+            CHECK(!lnp_dirty() && !lnp_snd_edited(song.sel), "rehearsal: RESET, as saved");
+            ui.home = 1, ui.force = 1;
+        }
+        {   /* SHOW: the player's sound changed under the pads (the editor, a reload): nothing of the old one given back */
+            uint32_t e1;
+            lnp_show_enter();
+            frames(2);
+            t = &trk[song.sel % NTRK];
+            for (k = 0; k < 7u; k++)
+                EG_TAP(k + 1u);
+            CHECK(lnp_eg_svm, "SHOW again: kept");
+            e1 = t->eng_req == ENGI_FM6 ? ENGI_DCO : ENGI_FM6;
+            set_engine_of(t, e1);
+            for (k = 0; k < 8u; k++)
+                s8[k] = t->p[P_E0 + k];
+            frames(2);
+            CHECK(!lnp_eg_svm, "SHOW: another engine on the player, nothing kept (%x)", lnp_eg_svm);
+            lnp_show_exit();
+            frames(2);
+            for (k = 0, n = 0; k < 8u; k++)
+                n += t->p[P_E0 + k] != s8[k];
+            CHECK(!n, "SHOW left: the new engine's values untouched (%u differ)", n);
+            lnp_tsnd[0] = lnp_tsnd[1] = lnp_tsnd[2] = LNP_NONE;
+            lnp_play_place(lnp_place_of(0));
+            frames(2);
+        }
+        memset(&lnp_scn[1], 0, sizeof lnp_scn[1]);
+        /* the drums: dark, NO ENGINE, nothing changed */
+        {
+            uint32_t s0 = song.sel;
+            int16_t d[8];
+            song.sel = TRK_DRUM;
+            for (k = 0; k < 8u; k++)
+                d[k] = TDRUM->p[P_E0 + k];
+            frames(1);
+            for (k = 0, n = 0; k < 16u; k++)
+                n += !rgb(k, 0, 0, 0);
+            EG_TAP(9);
+            EG_TAP(16);
+            for (k = 0, j = 0; k < 8u; k++)
+                j += TDRUM->p[P_E0 + k] != d[k];
+            CHECK(!n && !j && !strcmp(ui.msg, "NO ENGINE"), "the drums: dark (%u lit), nothing changed (%u), %s", n, j,
+                  ui.msg);
+            song.sel = (uint8_t)s0;
+        }
+#undef EG_TAP
+        lnp_smk_play = 0;
     }
     printf(fails ? "lnp_pads: FAILED\n" : "lnp_pads: ok\n");
     return fails ? 1 : 0;

@@ -180,8 +180,10 @@ static char lnp_urn_nm[13];                                     /*       the nam
 static uint8_t lnp_lib_eng;                                     /* BROWSE's ENGINE: 0 ALL, e + 1 engine e (KNOB 3) */
 static void lnp_big(uint32_t y, const char *s, uint16_t col, uint32_t num, uint32_t den);
 #if LNP_PADS
-static uint8_t lnp_smk_play;                     /* the pads' mode: 0 the stage's, 1 PLAY (an instrument), 2 SOUNDS, 3 SONG+TRACKS (lnp_pads.c) */
+static uint8_t lnp_smk_play;                     /* the pads' mode: 0 the stage's, 1 PLAY (an instrument), 2 SOUNDS, 3 SONG+TRACKS (lnp_pads.c),
+                                                 * 4 ENGINE (2.0.1) */
 #define LNP_SMK_PLAY lnp_smk_play
+#define LNP_PADS_N 5u                            /* (the modes) */
 #else
 #define LNP_SMK_PLAY 0u
 #endif

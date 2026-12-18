@@ -227,7 +227,7 @@ int main(void)
     p0 = lnp_smk_play;
     cc(92u, 127u), cc(92u, 0u);
     frames(2);
-    CHECK(lnp_smk_play == (p0 + 1u) % 4u, "CC 92: the pads' next mode (%u)", lnp_smk_play);
+    CHECK(lnp_smk_play == (p0 + 1u) % LNP_PADS_N, "CC 92: the pads' next mode (%u)", lnp_smk_play);
     lnp_smk_play = 0;
 #endif
     /* 8 */

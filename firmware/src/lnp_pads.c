@@ -2,12 +2,14 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* (2.0) LIVEnPERF's pads and faders on any board that has them (LNP_PADS, LNP_FADERS: lnp_ui.h; the SMK-37's by
  * default, a port's when it sets them, the VIBE's), taken out of lnp_smk.c as they were (Jim 2026-12-16: the pads keep
- * their four modes, STAGE, PLAY, SOUNDS, SONG+TRACKS, wherever LIVEnPERF runs). The pads, lit and read every UI frame:
+ * their four modes, STAGE, PLAY, SOUNDS, SONG+TRACKS, wherever LIVEnPERF runs; 2.0.1 a fifth, ENGINE). The pads, lit
+ * and read every UI frame:
  *   STAGE        the top row the song's parts (or the set's songs), the bottom SOUND- SOUND+ STOP > DRUMS, PUNCH,
  *                DROP, LATCH, END
  *   PLAY         an instrument for the chosen sound (its scale), with pressure
  *   SOUNDS       pad n the song's place n: chosen (2.0, lnp_play_place)
  *   SONG+TRACKS  the set's songs; SOUND- SOUND+ STOP > DRUMS; LATCH; the song before / after
+ *   ENGINE       (2.0.1) the chosen sound's engine: its telling settings, a pad an option (lnp_eg_*)
  * A pad's NUMBER (what a port and the MIDI speak) is 0..15 from the bottom left, the bottom row 0-7, as the SMK's white
  * keys; inside, its SLOT is the SMK's hardware pad, the top row 0-7: LNP_PP_DEG turns either into the other.
  * The board gives the pads down, their pressure and the hits of the pads the main loop takes (the SMK: its HAL, Snoop37's
@@ -15,7 +17,7 @@
  *   lnp_pad_in(n, vel)        a pad hit (vel 1..127) or let go (0), on the audio side as the keys; 0: not taken (the
  *                             pad is the white key n, F3..G5: the board plays it as its key)
  *   lnp_pad_press(n, v)       its pressure now, 0..127 (the SMK: its own pads' from the HAL)
- *   lnp_pads_mode_next()      STAGE -> PLAY -> SOUNDS -> SONG+TRACKS (the SMK: KNOB BANK + FADER BANK)
+ *   lnp_pads_mode_next()      STAGE -> PLAY -> SOUNDS -> SONG+TRACKS -> ENGINE (the SMK: KNOB BANK + FADER BANK)
  *   lnp_pads_poll()           the main loop, every frame
  *   lnp_pads_leds(nl, dl, bl) ui_leds' picture -> the pads' colours
  *   lnp_pads_rgb(c)           the colours by pad number, 0..255
@@ -336,6 +338,285 @@ UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
         }
     }
 }
+/* (2.0.1, Jim 2026-12-18) ENGINE (KNOB BANK + FADER BANK, after SONGS; the Product Owner's
+ * modo-engine-pads-especificacion-es.txt): the 16 pads the chosen sound's engine, its telling settings as Jr-106's
+ * switches (a pad an option, dim off, full on, a colour a section): pads 9-15 (the bottom row) its main selector, pads
+ * 1-4 and 5-8 two groups; pad 16 RESET (its 8 values as its preset or USER sound has them). A pad writes E1..E8 of the
+ * player as a knob does (rehearsal: unsaved, kept by a save); in SHOW for the moment: given back at a part, a song or
+ * Show's end (lnp_eg_back). The lights follow the values (a knob, a preset). Kinds: R one of several (lit: the value),
+ * T two values (lit: not the first), S steps (lit: the nearest; the lit one tapped: the first). The drums, an engine
+ * with no row: dark, "NO ENGINE" */
+enum { LNP_EG_R, LNP_EG_T, LNP_EG_S };
+enum { LNP_EC_B, LNP_EC_O, LNP_EC_G, LNP_EC_C, LNP_EC_A };   /* oscillator, filter, level, chorus / layers, motion */
+static const uint8_t LNP_EG_COL[6][3] = {{40, 124, 255}, {255, 98, 26}, {30, 204, 112}, {0, 200, 200}, {255, 176, 0},
+                                         {150, 60, 255}};   /* (+ RESET's violet) */
+/* the steps (S: 3 or 4) and the two values (T) */
+enum { LNP_EV_P4, LNP_EV_P3, LNP_EV_DTN, LNP_EV_RES, LNP_EV_FB, LNP_EV_BI, LNP_EV_SEMI, LNP_EV_ACC, LNP_EV_SAW,
+       LNP_EV_PLS, LNP_EV_SUB, LNP_EV_BARK, LNP_EV_ON };
+static const int8_t LNP_EV[][4] = {{0, 43, 85, 127}, {0, 64, 127}, {0, 8, 25, 64}, {0, 50, 90, 127}, {0, 2, 4, 7},
+                                   {0, 21, 42, 63}, {-12, 0, 12}, {20, 110}, {0, 110}, {0, 64}, {0, 80}, {0, 100}, {0, 1}};
+/* a group: engine, first pad (1..16, the spec's: 1-8 the top row = the hardware's slots 0-7), pads, kind, E1..E8,
+ * colour; R its first value, T / S its values (LNP_EV) */
+#define ENGI_ANALOG 0u                                   /* (engines.c ENGINES[]: the ones core.h does not name) */
+#define ENGI_PHASE 2u
+#define ENGI_FORMANT 5u
+_Static_assert(ENGI_DRAWBAR == 7u, "ENGINES[]");
+typedef struct {
+    uint8_t eng, pn, ke;
+    int8_t a;
+} lnp_eg_t;
+#define EG(e, p, n, k, x, c, a) {ENGI_##e, (uint8_t)((p) - 1 | ((n) - 1) << 4), (uint8_t)((k) | ((x) - 1) << 2 | (c) << 5), (a)}
+#define R_ LNP_EG_R
+#define T_ LNP_EG_T
+#define S_ LNP_EG_S
+static const lnp_eg_t LNP_EG[] = {
+    EG(ANALOG, 9, 7, R_, 1, LNP_EC_B, 0), EG(ANALOG, 1, 4, S_, 2, LNP_EC_B, LNP_EV_DTN), EG(ANALOG, 5, 4, S_, 7, LNP_EC_O, LNP_EV_P4),
+    EG(ACID, 9, 2, R_, 1, LNP_EC_B, 0), EG(ACID, 11, 4, S_, 3, LNP_EC_O, LNP_EV_RES), EG(ACID, 15, 1, T_, 6, LNP_EC_A, LNP_EV_ACC),
+    EG(ACID, 1, 4, S_, 5, LNP_EC_A, LNP_EV_P4), EG(ACID, 5, 4, S_, 4, LNP_EC_O, LNP_EV_P4),
+    EG(BLADE, 9, 4, S_, 1, LNP_EC_C, LNP_EV_P4), EG(BLADE, 13, 3, S_, 5, LNP_EC_A, LNP_EV_P3),
+    EG(BLADE, 1, 4, S_, 4, LNP_EC_B, LNP_EV_P4), EG(BLADE, 5, 4, S_, 6, LNP_EC_A, LNP_EV_P4),
+    EG(CHIP, 9, 1, R_, 1, LNP_EC_B, 0), EG(CHIP, 10, 6, R_, 1, LNP_EC_B, 2),   /* (4BIT, 8BIT .. SIDHP: 4B/2, SIDNT the knob's) */
+    EG(CHIP, 1, 8, R_, 2, LNP_EC_B, 0),                                       /* (SID: TRIO's first 8; the others: LOFI's 5) */
+    EG(CLAV, 9, 4, R_, 1, LNP_EC_B, 0), EG(CLAV, 13, 3, R_, 2, LNP_EC_O, 0), EG(CLAV, 1, 4, S_, 4, LNP_EC_A, LNP_EV_P4),
+    EG(CLAV, 5, 4, S_, 8, LNP_EC_O, LNP_EV_P4),
+    EG(DCO, 9, 1, T_, 2, LNP_EC_B, LNP_EV_SAW), EG(DCO, 10, 1, T_, 1, LNP_EC_B, LNP_EV_PLS), EG(DCO, 11, 1, T_, 3, LNP_EC_B, LNP_EV_SUB),
+    EG(DCO, 12, 4, R_, 8, LNP_EC_C, 0), EG(DCO, 1, 4, R_, 5, LNP_EC_O, 0), EG(DCO, 5, 3, S_, 4, LNP_EC_G, LNP_EV_P3),
+    EG(DRAWBAR, 9, 7, R_, 1, LNP_EC_B, 0), EG(DRAWBAR, 1, 3, R_, 8, LNP_EC_C, 0), EG(DRAWBAR, 4, 5, R_, 5, LNP_EC_A, 0),
+    EG(FM6, 9, 4, S_, 2, LNP_EC_B, LNP_EV_FB), EG(FM6, 13, 3, S_, 7, LNP_EC_C, LNP_EV_P3), EG(FM6, 1, 4, S_, 3, LNP_EC_O, LNP_EV_BI),
+    EG(FM6, 5, 4, S_, 5, LNP_EC_A, LNP_EV_BI),
+    EG(FORMANT, 9, 4, S_, 1, LNP_EC_O, LNP_EV_P4), EG(FORMANT, 13, 3, S_, 4, LNP_EC_B, LNP_EV_SEMI),
+    EG(FORMANT, 1, 4, S_, 5, LNP_EC_B, LNP_EV_P4), EG(FORMANT, 5, 4, S_, 6, LNP_EC_G, LNP_EV_P4),
+    EG(LA, 9, 7, R_, 1, LNP_EC_B, 0), EG(LA, 1, 4, R_, 4, LNP_EC_B, 0), EG(LA, 5, 4, S_, 6, LNP_EC_A, LNP_EV_P4),
+    EG(LADDER, 9, 4, R_, 1, LNP_EC_B, 0), EG(LADDER, 13, 3, S_, 4, LNP_EC_G, LNP_EV_P3),   /* (OSC2's level: WAV2's interval the knob's) */
+    EG(LADDER, 1, 4, S_, 7, LNP_EC_O, LNP_EV_P4), EG(LADDER, 5, 4, S_, 8, LNP_EC_G, LNP_EV_P4),
+    EG(NOISE, 9, 4, R_, 1, LNP_EC_B, 0), EG(NOISE, 13, 3, S_, 7, LNP_EC_A, LNP_EV_P3), EG(NOISE, 1, 4, S_, 2, LNP_EC_O, LNP_EV_P4),
+    EG(NOISE, 5, 4, S_, 6, LNP_EC_G, LNP_EV_P4),
+    EG(OPS4, 9, 7, R_, 1, LNP_EC_B, 0), EG(OPS4, 1, 4, S_, 5, LNP_EC_O, LNP_EV_P4), EG(OPS4, 5, 4, S_, 6, LNP_EC_A, LNP_EV_P4),
+    EG(PHASE, 9, 7, R_, 1, LNP_EC_B, 0), EG(PHASE, 1, 4, S_, 3, LNP_EC_O, LNP_EV_P4), EG(PHASE, 5, 1, T_, 6, LNP_EC_B, LNP_EV_ON),
+    EG(PHASE, 6, 3, S_, 8, LNP_EC_G, LNP_EV_P3),
+    EG(PHYS, 9, 4, R_, 1, LNP_EC_B, 0), EG(PHYS, 13, 3, S_, 8, LNP_EC_G, LNP_EV_P3), EG(PHYS, 1, 4, S_, 4, LNP_EC_A, LNP_EV_P4),
+    EG(PHYS, 5, 4, S_, 3, LNP_EC_O, LNP_EV_P4),
+    EG(POLYMOD, 9, 4, R_, 1, LNP_EC_B, 0), EG(POLYMOD, 13, 3, R_, 2, LNP_EC_G, 0), EG(POLYMOD, 1, 4, R_, 6, LNP_EC_A, 0),
+    EG(POLYMOD, 5, 4, S_, 5, LNP_EC_O, LNP_EV_P4),
+    EG(REED, 9, 7, R_, 1, LNP_EC_B, 0), EG(REED, 1, 4, S_, 6, LNP_EC_A, LNP_EV_P4), EG(REED, 5, 4, S_, 5, LNP_EC_G, LNP_EV_P4),
+    EG(SAMPLE, 9, 7, R_, 1, LNP_EC_B, 0), EG(SAMPLE, 1, 1, T_, 4, LNP_EC_A, LNP_EV_ON), EG(SAMPLE, 2, 3, S_, 3, LNP_EC_G, LNP_EV_P3),
+    EG(SAMPLE, 5, 4, S_, 7, LNP_EC_O, LNP_EV_P4),                            /* (DRV: E7, the spec's E6 is empty) */
+#if FELUCCA_SLICE
+    EG(SLICE, 9, 5, R_, 2, LNP_EC_B, 0), EG(SLICE, 14, 2, R_, 5, LNP_EC_A, 0), EG(SLICE, 1, 4, R_, 1, LNP_EC_B, 0),
+    EG(SLICE, 5, 1, T_, 6, LNP_EC_A, LNP_EV_ON), EG(SLICE, 6, 3, S_, 7, LNP_EC_G, LNP_EV_P3),
+#endif
+    EG(STRINGS, 9, 4, S_, 1, LNP_EC_G, LNP_EV_P4), EG(STRINGS, 13, 3, S_, 6, LNP_EC_C, LNP_EV_P3),
+    EG(STRINGS, 1, 4, S_, 5, LNP_EC_O, LNP_EV_P4), EG(STRINGS, 5, 4, S_, 7, LNP_EC_A, LNP_EV_P4),
+    EG(SUPERSAW, 9, 3, R_, 3, LNP_EC_B, 0), EG(SUPERSAW, 12, 4, S_, 1, LNP_EC_C, LNP_EV_P4),
+    EG(SUPERSAW, 1, 4, S_, 2, LNP_EC_G, LNP_EV_P4), EG(SUPERSAW, 5, 4, S_, 4, LNP_EC_B, LNP_EV_P4),
+    EG(TINE, 9, 2, R_, 1, LNP_EC_B, 0), EG(TINE, 11, 3, S_, 5, LNP_EC_A, LNP_EV_P3), EG(TINE, 14, 1, T_, 3, LNP_EC_O, LNP_EV_BARK),
+    EG(TINE, 1, 4, S_, 2, LNP_EC_G, LNP_EV_P4), EG(TINE, 5, 4, S_, 4, LNP_EC_A, LNP_EV_P4),
+    EG(WAVE, 9, 7, R_, 1, LNP_EC_B, 0), EG(WAVE, 1, 4, S_, 2, LNP_EC_A, LNP_EV_P4), EG(WAVE, 5, 4, S_, 5, LNP_EC_C, LNP_EV_P4),
+#if LNP_CUERPO
+    EG(CUERPO, 9, 5, R_, 5, LNP_EC_B, 0), EG(CUERPO, 1, 4, R_, 1, LNP_EC_C, 0), EG(CUERPO, 5, 4, S_, 3, LNP_EC_A, LNP_EV_P4),
+#endif
+};
+#undef R_
+#undef T_
+#undef S_
+#undef EG
+#define LNP_EG_P0(g) ((g)->pn & 15u)                     /* its first slot */
+#define LNP_EG_N(g) (((g)->pn >> 4) + 1u)
+#define LNP_EG_K(g) ((g)->ke & 3u)
+#define LNP_EG_E(g) (((g)->ke >> 2) & 7u)
+#define LNP_EG_C(g) ((g)->ke >> 5)
+#define LNP_EG_RESET 15u                                 /* (pad 16) */
+static uint8_t lnp_eg_svm, lnp_eg_svs, lnp_eg_svp[NPART];   /* SHOW: the players whose values the pads moved, the part, */
+static uint16_t lnp_eg_svc;                              /* the song, each one's place, its sound (engine, preset, */
+static uint8_t lnp_eg_svk[NPART][2];                     /* USER), its values before */
+static uint16_t lnp_eg_svu[NPART];
+static int16_t lnp_eg_sv[NPART][8];
+UI_SMALL static track_t *lnp_eg_trk(void)                /* the chosen sound's player, 0: the drums */
+{
+    track_t *t = &trk[song.sel % NTRK];
+    return is_drum(t) ? 0 : t;
+}
+UI_SMALL static const lnp_eg_t *lnp_eg_at(const track_t *t, uint32_t p)   /* slot p's group, 0: none */
+{
+    uint32_t i;
+    for (i = 0; t && i < NELEM(LNP_EG); i++)
+        if (LNP_EG[i].eng == t->eng_req && p >= LNP_EG_P0(&LNP_EG[i]) && p < LNP_EG_P0(&LNP_EG[i]) + LNP_EG_N(&LNP_EG[i]))
+            return &LNP_EG[i];
+    return 0;
+}
+UI_SMALL static int lnp_eg_has(const track_t *t)         /* its engine has a row */
+{
+    uint32_t i;
+    for (i = 0; t && i < NELEM(LNP_EG); i++)
+        if (LNP_EG[i].eng == t->eng_req)
+            return 1;
+    return 0;
+}
+/* the value pad i of g gives (S: step i) */
+UI_SMALL static int32_t lnp_eg_val(const lnp_eg_t *g, uint32_t i)
+{
+    return LNP_EG_K(g) == LNP_EG_R ? g->a + (int32_t)i : LNP_EV[g->a][i];
+}
+/* the pad of g lit now: R the value's (none: LNP_NONE), T 1 on / 0 off, S the step nearest */
+UI_SMALL static uint32_t lnp_eg_lit(const track_t *t, const lnp_eg_t *g)
+{
+    int32_t v = t->p[P_E0 + LNP_EG_E(g)], d, best = 0x7FFF;
+    uint32_t i, n = LNP_EG_N(g), k = LNP_NONE;
+    if (LNP_EG_K(g) == LNP_EG_T)
+        return v != LNP_EV[g->a][0];
+    for (i = 0; i < n; i++) {
+        d = v - lnp_eg_val(g, i);
+        d = d < 0 ? -d : d;
+        if (LNP_EG_K(g) == LNP_EG_R ? !d : d < best)
+            best = d, k = i;
+    }
+    return k;
+}
+/* the 8 values its sound has as saved (its USER sound's, else its preset's); 0: none to go back to */
+UI_SMALL static int lnp_eg_saved(const track_t *t, int16_t *v8)
+{
+    uint32_t u = user_of(t), i;
+    if (u < UP_SLOTS) {
+        int16_t v[P_COUNT];
+        up_cvalues(up_crec(u), v);
+        for (i = 0; i < 8u; i++)
+            v8[i] = v[P_E0 + i];
+    } else {
+        const engine_t *e = ENGINES[t->eng_req % NENGINES];
+        if (!e->npresets || (uint32_t)(t - trk) >= NPART || lnp_smp_subbed((uint32_t)(t - trk)))
+            return 0;
+        for (i = 0; i < 8u; i++)
+            v8[i] = (int16_t)e->presets[t->preset % e->npresets].e[i];
+    }
+    return 1;
+}
+UI_SMALL static int lnp_eg_same(uint32_t k)             /* player k still on the sound kept */
+{
+    return lnp_tsnd[k] == lnp_eg_svp[k] && trk[k].eng_req == lnp_eg_svk[k][0] && trk[k].preset == lnp_eg_svk[k][1] &&
+           trk[k].user == lnp_eg_svu[k];
+}
+UI_SMALL static void lnp_eg_keep(const track_t *t)       /* SHOW: its values before the pads' first change */
+{
+    uint32_t k = (uint32_t)(t - trk), i;
+    if (!lnp_show || k >= NPART || ((lnp_eg_svm >> k) & 1u))
+        return;
+    if (!lnp_eg_svm)
+        lnp_eg_svc = (uint16_t)lnp_cur, lnp_eg_svs = lnp_scene;
+    lnp_eg_svm |= (uint8_t)(1u << k), lnp_eg_svp[k] = lnp_tsnd[k];
+    lnp_eg_svk[k][0] = t->eng_req, lnp_eg_svk[k][1] = t->preset, lnp_eg_svu[k] = t->user;
+    for (i = 0; i < 8u; i++)
+        lnp_eg_sv[k][i] = t->p[P_E0 + i];
+}
+UI_SMALL static void lnp_eg_back(void)                   /* SHOW's values given back (its end, a part change) */
+{
+    uint32_t k, i;
+    for (k = 0; k < NPART; k++)
+        if (((lnp_eg_svm >> k) & 1u) && lnp_cur == lnp_eg_svc && lnp_eg_same(k))
+            for (i = 0; i < 8u; i++)
+                trk[k].p[P_E0 + i] = lnp_eg_sv[k][i];
+    lnp_eg_svm = 0;
+}
+UI_SMALL static void lnp_eg_poll(void)                   /* every frame: SHOW's part changed; another song, a sound */
+{
+    uint32_t k;
+    if (!lnp_eg_svm)
+        return;
+    if (!lnp_show || lnp_cur != lnp_eg_svc)              /* (Show left by lnp_show_exit: given back there; a song */
+        lnp_eg_svm = 0;                                  /* loaded: its sounds as saved) */
+    else if (lnp_scene != lnp_eg_svs)
+        lnp_eg_back();
+    for (k = 0; k < NPART; k++)                          /* (another sound on that player: the song's, as saved) */
+        if (!lnp_eg_same(k))
+            lnp_eg_svm &= (uint8_t)~(1u << k);
+}
+UI_SMALL static void lnp_eg_leds(void)
+{
+    const track_t *t = lnp_eg_trk();
+    uint32_t p;
+    if (!lnp_eg_has(t)) {
+        for (p = 0; p < LNP_NPAD; p++)
+            lnp_pad_led(p, 0, 0, 0);
+        return;
+    }
+    for (p = 0; p < LNP_NPAD; p++) {
+        const lnp_eg_t *g = lnp_eg_at(t, p);
+        const param_desc_t *d;
+        uint32_t i, k;
+        int32_t v;
+        if (p == LNP_EG_RESET) {
+            lnp_smk_dim(p, LNP_EG_COL[5], LNP_PAD_DN(p) ? 0u : 2u);
+            continue;
+        }
+        if (!g) {
+            lnp_pad_led(p, 0, 0, 0);
+            continue;
+        }
+        i = p - LNP_EG_P0(g), k = lnp_eg_lit(t, g), v = lnp_eg_val(g, i);
+        d = track_desc(t, P_E0 + LNP_EG_E(g));
+        if (LNP_EG_K(g) == LNP_EG_R && (v < d->min || v > d->max))
+            lnp_pad_led(p, 0, 0, 0);                     /* (not this mode's: CHIP's LOFI waves) */
+        else if (LNP_EG_K(g) == LNP_EG_S)                /* (the steps up to the value: a bar) */
+            lnp_smk_dim(p, LNP_EG_COL[LNP_EG_C(g)], i == k ? 0u : i < k ? 2u : 3u);
+        else
+            lnp_smk_dim(p, LNP_EG_COL[LNP_EG_C(g)], (LNP_EG_K(g) == LNP_EG_T ? k != 0u : i == k) ? 0u : 3u);
+    }
+}
+UI_SMALL static void lnp_eg_say(const track_t *t, const param_desc_t *d, int32_t v)   /* "<ENGINE> <param>: <value>" */
+{
+    char b[40], val[8];
+    const char *u;
+    str_cpy(b, ENGINES[t->eng_req % NENGINES]->name, 12);
+    str_cpy(b + str_len(b), " ", 2);
+    if (!d) {
+        str_cpy(b + str_len(b), "RESET", 6);
+    } else {
+        param_format(d, v, val, &u);
+        str_cpy(b + str_len(b), d->label, 8);
+        str_cpy(b + str_len(b), ": ", 3);
+        str_cpy(b + str_len(b), val, 8);
+        str_cpy(b + str_len(b), u, 5);
+    }
+    ui_message(b);
+}
+UI_SMALL static void lnp_eg_tap(uint32_t p)
+{
+    track_t *t = lnp_eg_trk();
+    const lnp_eg_t *g = lnp_eg_at(t, p);
+    const param_desc_t *d;
+    int16_t v8[8];
+    uint32_t i, k, e;
+    int32_t v;
+    ui.force = 1;
+    if (!lnp_eg_has(t)) {
+        ui_message("NO ENGINE");
+        return;
+    }
+    if (p == LNP_EG_RESET) {                             /* the 8 values as saved */
+        if (lnp_eg_saved(t, v8)) {
+            lnp_eg_keep(t);
+            for (i = 0; i < 8u; i++)
+                t->p[P_E0 + i] = v8[i];
+        }
+        lnp_eg_say(t, 0, 0);
+        return;
+    }
+    if (!g)
+        return;
+    e = LNP_EG_E(g), i = p - LNP_EG_P0(g), k = lnp_eg_lit(t, g);
+    d = track_desc(t, P_E0 + e);
+    if (LNP_EG_K(g) == LNP_EG_T)
+        v = LNP_EV[g->a][k ? 0 : 1];
+    else if (LNP_EG_K(g) == LNP_EG_S && i == k)
+        v = LNP_EV[g->a][0];                             /* (the step lit tapped: the first, OFF) */
+    else
+        v = lnp_eg_val(g, i);
+    if (v < d->min || v > d->max)
+        return;                                          /* (a dark pad: not this mode's) */
+    lnp_eg_keep(t);
+    t->p[P_E0 + e] = (int16_t)v;
+    lnp_eg_say(t, track_desc(t, P_E0 + e), v);
+}
+
 UI_SMALL static void lnp_smk_sound(uint32_t p)
 {
     if (lnp_cur == LNP_NONE)                             /* (0.9, Jim: what to do, said) */
@@ -449,10 +730,10 @@ static void lnp_pads_rgb(uint8_t c[LNP_NPAD][3])
         c[n][2] = lnp_pad_c[LNP_PP_DEG(n)][2];
 }
 UI_SMALL static void lnp_pads_mode_next(void)            /* STAGE -> PLAY -> SOUNDS -> SONG+TRACKS (2.0.1: said
-                                                          * "PADS: SONGS", no tracks in 2.0) */
+                                                          * "PADS: SONGS", no tracks in 2.0) -> ENGINE (2.0.1) */
 {
-    static const char *const M[4] = {"PADS: STAGE", "PADS: PLAY", "PADS: SOUNDS", "PADS: SONGS"};
-    lnp_smk_play = (uint8_t)((lnp_smk_play + 1u) % 4u);   /* (1.1: SONG + TRACKS) */
+    static const char *const M[LNP_PADS_N] = {"PADS: STAGE", "PADS: PLAY", "PADS: SOUNDS", "PADS: SONGS", "PADS: ENGINE"};
+    lnp_smk_play = (uint8_t)((lnp_smk_play + 1u) % LNP_PADS_N);   /* (1.1: SONG + TRACKS; 2.0.1: ENGINE) */
     ui_message(M[lnp_smk_play]);
     lnp_set_touch();                                     /* (0.7: remembered, the setlist's ext[6]) */
     ui.force = 1;
@@ -478,6 +759,10 @@ UI_SMALL static void lnp_pads_leds(const uint8_t *nl, const uint8_t *dl, const u
         lnp_smk_st_leds();
         return;
     }
+    if (lnp_smk_stage == 4u) {
+        lnp_eg_leds();
+        return;
+    }
     if (lnp_smk_stage) {
         lnp_smk_stage_leds();
         return;
@@ -501,8 +786,9 @@ UI_SMALL static void lnp_pads_poll(void)
 {
     uint32_t st = (lnp_stage || lnp_show) && !lnp_smk_play, hits, p, f;
     if (lnp_smk_play >= 2u && !ui.menu && layer_now() == LY_PLAY)
-        st = lnp_smk_play;                               /* SOUNDS, 1.1 SONG + TRACKS (a layer held, the menu: their
-                                                          * pads, as before) */
+        st = lnp_smk_play;                               /* SOUNDS, 1.1 SONG + TRACKS, 2.0.1 ENGINE (a layer held, the
+                                                          * menu: their pads, as before) */
+    lnp_eg_poll();
     lnp_smk_pwet();
     lnp_smk_pressure();
 #if BOARD_SMK37
@@ -545,9 +831,13 @@ UI_SMALL static void lnp_pads_poll(void)
         return;
     }
     for (p = 0; p < LNP_NPAD; p++) {
-        if (st == 2u) {
-            if ((hits >> p) & 1u)
-                lnp_smk_sound(p);
+        if (st >= 2u) {
+            if ((hits >> p) & 1u) {
+                if (st == 2u)
+                    lnp_smk_sound(p);
+                else
+                    lnp_eg_tap(p);
+            }
             continue;
         }
         if ((hits >> p) & 1u) {

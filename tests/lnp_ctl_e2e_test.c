@@ -329,7 +329,7 @@ int main(int argc, char **argv)
     steps(2);
     P("b 0");
     steps(3);
-    CHECK(lnp_smk_play == (p0 + 1u) % 4u, "KNOB BANK + FADER BANK: the receiver's pads' next mode (%u)", lnp_smk_play);
+    CHECK(lnp_smk_play == (p0 + 1u) % LNP_PADS_N, "KNOB BANK + FADER BANK: the receiver's pads' next mode (%u)", lnp_smk_play);
     lnp_smk_play = 2, lnp_stage = 1;                     /* (SOUNDS on STAGE: the song's sounds' colours, no LED map needed) */
     steps(150);
     peer_q();
